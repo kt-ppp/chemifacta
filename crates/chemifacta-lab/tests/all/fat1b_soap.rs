@@ -412,7 +412,7 @@ fn acid_value_and_the_soap_kept_whole() {
     assert!(result.spent_lye.is_none() && !lab.state().lots.contains_key(soap::SPENT_LYE));
     let kept = Amounts::of(&lab.state().lots[soap::SOAP], &e).unwrap();
     assert!((kept.glycerol - glycerol).abs() < 1e-15 && glycerol > 0.0);
-    // Its free alkali, if any, reads from the burette.
+    // Its free alkali, if any, reads from the burette and as Fraction.
     let r = run(
         &mut lab,
         Operation::TitrateLot {
@@ -422,4 +422,59 @@ fn acid_value_and_the_soap_kept_whole() {
         },
     );
     assert!(r.measurements.iter().any(|m| m.unit == Unit::CubicMetre));
+    let fa = r
+        .measurements
+        .iter()
+        .find(|m| m.instrument == soap::FREE_ALKALI)
+        .unwrap();
+    assert_eq!(fa.unit, Unit::Fraction);
+    assert_eq!(fa.calibration, chemifacta_lab::Calibration::Calibrated);
+    assert!(fa.value > 0.0 && fa.maximum_error >= fa.standard_uncertainty);
+    // FAT1c analytical measurements: SV on tallow and AV on tallow match readings,
+    // while Acid on alkaline lye ends at once with no analytical reading.
+    let sv_step = run(
+        &mut lab,
+        Operation::TitrateLot {
+            lot: soap::TALLOW.into(),
+            sample_kg: 0.002,
+            method: Method::Saponification,
+        },
+    );
+    let sv = sv_step
+        .measurements
+        .iter()
+        .find(|m| m.instrument == soap::SAPONIFICATION_VALUE)
+        .unwrap();
+    assert_eq!(sv.unit, Unit::MilligramKohPerGram);
+    assert_eq!(sv.calibration, chemifacta_lab::Calibration::Calibrated);
+    assert!((sv.value - 195.0).abs() < 15.0, "{}", sv.value);
+    let av_step = run(
+        &mut lab,
+        Operation::TitrateLot {
+            lot: soap::TALLOW.into(),
+            sample_kg: 0.005,
+            method: Method::Acid,
+        },
+    );
+    let av = av_step
+        .measurements
+        .iter()
+        .find(|m| m.instrument == soap::ACID_VALUE)
+        .unwrap();
+    assert_eq!(av.unit, Unit::MilligramKohPerGram);
+    assert!((av.value - 2.0).abs() < 1.0, "{}", av.value);
+    let at_once = run(
+        &mut lab,
+        Operation::TitrateLot {
+            lot: soap::SOAP.into(),
+            sample_kg: 0.002,
+            method: Method::Acid,
+        },
+    );
+    assert!(
+        !at_once
+            .measurements
+            .iter()
+            .any(|m| m.instrument == soap::ACID_VALUE)
+    );
 }

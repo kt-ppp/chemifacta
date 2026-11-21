@@ -2757,3 +2757,92 @@ location_study.kiln.quartz_note,砂と石灰石は、調査で測った主な成
 location_study.kiln.quartz_note_lime,石灰石は、調査で測った主な成分のほかを石英として計算しています。
 location_study.build_details.glass_button,この場所にガラス工房を建てる
 location_study.build_details.lime_button,この場所に石灰窯を建てる
+soap_panel.title,油脂の実験
+soap_panel.samples,原料の選択
+soap_panel.name.tallow,獣脂
+soap_panel.name.olive_oil,オリーブ油
+soap_panel.name.coconut_oil,ヤシ油
+soap_panel.name.salt,食塩
+soap_panel.name.hard_water,硬水（カルシウム）
+soap_panel.name.magnesia_water,硬水（マグネシウム）
+soap_panel.name.soap_test,Clark の石けん液
+soap_panel.name.lye,苛性液
+soap_panel.name.mud,石灰泥
+soap_panel.name.soap,石けん
+soap_panel.name.spent,下の液
+soap_panel.name.solution,石けん液のフラスコ
+soap_panel.into,入れる容器
+soap_panel.into.pot,苛性化の釜
+soap_panel.into.kettle,石けん釜
+soap_panel.into.bottle,試験の瓶
+soap_panel.weigh_amount,量る量 %s g
+soap_panel.grams,%s g
+soap_panel.causticize,苛性化する
+soap_panel.stir_minutes,かき混ぜる時間 %d 分
+soap_panel.saponify,けん化する
+soap_panel.salt_out,塩析する
+soap_panel.salt_grams,食塩 %s g
+soap_panel.rest_minutes,休ませる時間 %d 分
+soap_panel.take_out,石けんを取り出す
+soap_panel.dose,硬水で試す
+soap_panel.dose_ml,一回に入れる石けん液 %s mL
+soap_panel.titrate,滴定する
+soap_panel.method.saponification,けん化価
+soap_panel.method.acid,酸価
+soap_panel.method.free_alkali,遊離アルカリ
+soap_panel.sample_grams,試料 %s g
+soap_panel.obs.oil_none,油は残っていない
+soap_panel.obs.oil_few,油が少し残る
+soap_panel.obs.oil_many,油が多く残る
+soap_panel.obs.soap,石けんができた
+soap_panel.obs.two_layers,二層に分かれた
+soap_panel.obs.curd,かすが浮く
+soap_panel.obs.sediment,沈殿がある
+soap_panel.obs.lather_none,泡が立たない
+soap_panel.obs.lather_breaks,泡がすぐ消える
+soap_panel.obs.lather_persists,泡が 5 分続く
+soap_panel.obs.hard_curd,かすが出た
+soap_panel.obs.at_once_saponification,煮たあと赤くない（すぐに終点）
+soap_panel.obs.at_once_acid,すぐに赤くなる（すぐに終点）
+soap_panel.obs.at_once_free_alkali,すぐに色が消える（すぐに終点）
+soap_panel.reading.sv,けん化価 %s mg KOH/g
+soap_panel.reading.av,酸価 %s mg KOH/g
+soap_panel.reading.free_alkali,遊離アルカリ %s %%（NaOH として）
+soap_panel.reading.clark,硬度 %s 度（Clark の表から）
+soap_panel.reading.burette,ビュレットの読み %s mL
+soap_panel.reading.balance,天秤 %s g
+soap_panel.refusal.short,材料が足りません。
+soap_panel.refusal.causticize_temperature,この温度では苛性化を計算できません。%d〜%d ℃ で試してください。
+soap_panel.refusal.lye_too_strong,苛性液が濃すぎて、計算できる範囲の外です。水を足してください。
+soap_panel.refusal.lye_unsolved,この苛性化は計算できませんでした。配合を見直してください。
+soap_panel.refusal.not_causticizing_charge,苛性化の釜にソーダ灰と消石灰と水を入れてください。
+soap_panel.refusal.no_water,水が入っていません。
+soap_panel.refusal.kettle_temperature,この温度ではけん化を扱えません。
+soap_panel.refusal.not_salt,塩析に使えるのは食塩だけです。
+soap_panel.refusal.nothing_to_salt_out,塩析するもの（石けん）がありません。
+soap_panel.refusal.no_soap,石けんがありません。
+soap_panel.refusal.bottle_measure,試験の瓶の水の量が、試験の決まりと違います。
+soap_panel.refusal.not_soap_solution,この試験に使えるのは Clark の石けん液だけです。
+soap_panel.refusal.sample_measure,試料の量が、滴定に使える範囲の外です。
+soap_panel.refusal.time,この時間は扱える範囲の外です。
+soap_panel.refusal.unsupported,この材料の成分は、石けんの計算で扱えません。
+soap_panel.refusal.occupied,この器具は使用中です。
+soap_panel.refusal.unknown_method,この分析の方法は扱えません。
+soap_panel.note.saponify,けん化は、最後まで進んだ上限として計算しています。速さは数えていません。
+soap_panel.note.causticize,苛性化は平衡で計算しています（15〜100 ℃）。
+soap_panel.note.salt_out,塩析の分かれ方は暫定の計算です。
+soap_panel.note.hardness,硬水で沈む石けんの量は、化学量論の上限です。
+soap_panel.note.clark,Clark の石けん液は、Clark（1847）の表から検定しています。
+soap_panel.note.fats,油脂の組成は、USDA FoodData Central（CC0）の代表の食品から取っています。
+soap_panel.predict_sv,予測するけん化価 %s mg KOH/g
+soap_panel.instrument.burette,ビュレット
+soap_panel.instrument.titration_sample,試料
+soap_panel.instrument.blank,空試験
+saved_text.soap.causticize,苛性化（{temperature} ℃、{minutes} 分）
+saved_text.soap.saponify,けん化（{temperature} ℃、{minutes} 分）
+saved_text.soap.salt_out,塩析（食塩 {grams} g）
+saved_text.soap.hardness,硬度の試験（Clark）
+saved_text.soap.titrate,滴定（{method}）
+saved_text.soap.prediction_sv,予測するけん化価 {value} mg KOH/g
+saved_text.soap.rationale_sv,けん化価の滴定
+saved_text.soap.rationale_hardness,硬度の試験

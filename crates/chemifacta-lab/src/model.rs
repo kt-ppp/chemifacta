@@ -879,6 +879,8 @@ pub enum Unit {
     Newton,
     /// CER1c-2: a testing machine's breaking stress.
     Pascal,
+    /// FAT1c: saponification or acid value, mg KOH per g.
+    MilligramKohPerGram,
 }
 
 /// No true value or species identity is included in a measurement.

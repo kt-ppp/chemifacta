@@ -40,6 +40,7 @@ const WORK_PANELS := {
 	"sulfuric": "sulfuric_panel.title",
 	"metallurgy": "metallurgy_panel.title",
 	"ceramics": "ceramics_panel.title",
+	"soap": "soap_panel.title",
 }
 const WORK_ACTIONS := {
 	"distill": "recovery_panel.ready.button_3",
@@ -77,6 +78,13 @@ const WORK_ACTIONS := {
 	"mould": "ceramics_panel.form",
 	"cure": "ceramics_panel.lime.cure",
 	"test": "ceramics_panel.lime.test",
+	# FAT1c 「油脂の実験」.
+	"causticize": "soap_panel.causticize",
+	"saponify": "soap_panel.saponify",
+	"salt_out": "soap_panel.salt_out",
+	"take_out": "soap_panel.take_out",
+	"dose": "soap_panel.dose",
+	"titrate": "soap_panel.titrate",
 }
 ## MET1c: the methods of metallurgy records (crates/chemifacta-research/src/saved.rs).
 const METALLURGY_CRUCIBLE := "るつぼ炉（{temperature} ℃、{atmosphere}、{minutes} 分）"
@@ -112,6 +120,16 @@ const CERAMICS_SHAPES := {"briquette": "ceramics_panel.lime.shape.briquette", "p
 const CERAMICS_PLACES := {"air": "ceramics_panel.lime.place.air", "moist": "ceramics_panel.lime.place.moist",
 	"sealed": "ceramics_panel.lime.place.sealed", "water": "ceramics_panel.lime.place.water"}
 const CERAMICS_MODES := {"tension": "ceramics_panel.lime.mode.tension", "compression": "ceramics_panel.lime.mode.compression"}
+## FAT1c: the methods, prediction and rationales of soap records.
+const SOAP_CAUSTICIZE := "苛性化（{temperature} ℃、{minutes} 分）"
+const SOAP_SAPONIFY := "けん化（{temperature} ℃、{minutes} 分）"
+const SOAP_SALT_OUT := "塩析（食塩 {grams} g）"
+const SOAP_HARDNESS := "硬度の試験（Clark）"
+const SOAP_TITRATE := "滴定（{method}）"
+const SOAP_PREDICTION_SV := "予測するけん化価 {value} mg KOH/g"
+const SOAP_RATIONALE_SV := "けん化価の滴定"
+const SOAP_RATIONALE_HARDNESS := "硬度の試験"
+const SOAP_METHODS := {"saponification": "soap_panel.method.saponification", "acid": "soap_panel.method.acid", "free_alkali": "soap_panel.method.free_alkali"}
 const PROCESS_NOTES := "プレイヤーが表示した工程計算結果。実測ではない。"
 ## Written by the Rust adapter as its own line of process-record notes.
 const PROCESS_ESTIMATE_NOTE := "M9 工程定常計算。実測・校正済み分析ではありません。純度はM6規約の計算推定値です。"
@@ -155,6 +173,10 @@ const EXACT := {
 	CERAMICS_RATIONALE_GLASS_MASS: "saved_text.ceramics.rationale_glass_mass",
 	CERAMICS_RATIONALE_CALCINE: "saved_text.ceramics.rationale_calcine",
 	CERAMICS_RATIONALE_STRENGTH: "saved_text.ceramics.rationale_strength",
+	# FAT1c.
+	SOAP_HARDNESS: "saved_text.soap.hardness",
+	SOAP_RATIONALE_SV: "saved_text.soap.rationale_sv",
+	SOAP_RATIONALE_HARDNESS: "saved_text.soap.rationale_hardness",
 	PROCESS_ESTIMATE_NOTE: "saved_text.process.estimate_note",
 }
 
@@ -260,6 +282,11 @@ const TEMPLATES := [
 	[LIME_TEST, "saved_text.ceramics.lime_test", {"mode": "strength_mode"}],
 	[CERAMICS_PREDICTION_GLASS_MASS, "saved_text.ceramics.prediction_glass_mass", {}],
 	[CERAMICS_PREDICTION_STRENGTH, "saved_text.ceramics.prediction_strength", {}],
+	[SOAP_CAUSTICIZE, "saved_text.soap.causticize", {"temperature": "integer", "minutes": "integer"}],
+	[SOAP_SAPONIFY, "saved_text.soap.saponify", {"temperature": "integer", "minutes": "integer"}],
+	[SOAP_SALT_OUT, "saved_text.soap.salt_out", {}],
+	[SOAP_TITRATE, "saved_text.soap.titrate", {"method": "soap_method"}],
+	[SOAP_PREDICTION_SV, "saved_text.soap.prediction_sv", {}],
 ]
 
 ## Generated special orders (crates/chemifacta-economy/src/saved.rs).
@@ -308,6 +335,11 @@ static func ceramics_prediction_glass_mass(grams: float) -> String:
 
 static func ceramics_prediction_strength(megapascals: float) -> String:
 	return CERAMICS_PREDICTION_STRENGTH.format({"value": "%.2f" % megapascals})
+
+
+## FAT1c: the stored statement of a saponification value prediction (mg KOH/g).
+static func soap_prediction_sv(mg_koh_per_g: float) -> String:
+	return SOAP_PREDICTION_SV.format({"value": "%.1f" % mg_koh_per_g})
 
 
 static func process_purpose(scale: String) -> String:
@@ -470,6 +502,8 @@ static func _value(value: String, kind: String) -> Variant:
 			return _tr(CERAMICS_PLACES[value]) if CERAMICS_PLACES.has(value) else null
 		"strength_mode":
 			return _tr(CERAMICS_MODES[value]) if CERAMICS_MODES.has(value) else null
+		"soap_method":
+			return _tr(SOAP_METHODS[value]) if SOAP_METHODS.has(value) else null
 		"whole_percent":
 			# Stored "N%" -> 「97%」.
 			var percent := value.trim_suffix("%")

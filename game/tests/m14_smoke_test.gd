@@ -152,6 +152,7 @@ func run() -> void:
 		archive.close()
 	var saved_archive := Archive.decode(FileAccess.get_file_as_string(SAVE))
 	check(saved_archive.get("ok", false), "compressed factory workspace decodes")
+	check(saved_archive.payload.has("soap_json") and saved_archive.payload.soap_json is String, "compressed workspace archive includes soap_json")
 	var saved_world: String = region.session.save_json()
 	var saved_economy: String = sandbox.session.export_json().json
 	check(saved_archive.payload.world_json == saved_world and saved_archive.payload.economy_json == saved_economy, "compressed factory workspace keeps original Rust JSON bytes")

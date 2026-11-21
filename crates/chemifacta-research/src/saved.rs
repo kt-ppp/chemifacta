@@ -156,6 +156,44 @@ pub fn lime_test(mode: &str) -> String {
     chemifacta_core::saved_text::fill(LIME_TEST, &[("mode", mode)])
 }
 
+/// FAT1c (fat1c-screens.md 研究ノート): the methods of the soap panel's
+/// records, stored as these originals. `{temperature}` and `{minutes}` are
+/// whole numbers (℃, minutes), `{grams}` is written by `metallurgy_number`;
+/// `{method}` is a key (`saponification`, `acid`, `free_alkali`).
+pub const SOAP_CAUSTICIZE: &str = "苛性化（{temperature} ℃、{minutes} 分）";
+pub const SOAP_SAPONIFY: &str = "けん化（{temperature} ℃、{minutes} 分）";
+pub const SOAP_SALT_OUT: &str = "塩析（食塩 {grams} g）";
+pub const SOAP_HARDNESS: &str = "硬度の試験（Clark）";
+pub const SOAP_TITRATE: &str = "滴定（{method}）";
+
+pub fn soap_causticize(temperature_c: f64, minutes: f64) -> String {
+    chemifacta_core::saved_text::fill(
+        SOAP_CAUSTICIZE,
+        &[
+            ("temperature", &whole(temperature_c)),
+            ("minutes", &whole(minutes)),
+        ],
+    )
+}
+
+pub fn soap_saponify(temperature_c: f64, minutes: f64) -> String {
+    chemifacta_core::saved_text::fill(
+        SOAP_SAPONIFY,
+        &[
+            ("temperature", &whole(temperature_c)),
+            ("minutes", &whole(minutes)),
+        ],
+    )
+}
+
+pub fn soap_salt_out(grams: f64) -> String {
+    chemifacta_core::saved_text::fill(SOAP_SALT_OUT, &[("grams", &metallurgy_number(grams))])
+}
+
+pub fn soap_titrate(method: &str) -> String {
+    chemifacta_core::saved_text::fill(SOAP_TITRATE, &[("method", method)])
+}
+
 pub const RATIONALE_TOWER: &str = "試験塔の入口と出口の濃度から性能を求めた";
 pub const RATIONALE_TITRATION: &str = "吸収液を逆滴定して回収率を測った";
 pub const RATIONALE_INDEPENDENT_SAMPLE: &str = "事前の予測と、別の試料で測った値を比べた";

@@ -62,6 +62,10 @@ pub const BURETTE: &str = "soap-burette";
 pub const TITRATION: &str = "soap-titration";
 /// The blank of a saponification value.
 pub const BLANK: &str = "soap-blank";
+/// FAT1c: analytical values computed from a titration's readings.
+pub const SAPONIFICATION_VALUE: &str = "soap-saponification-value";
+pub const ACID_VALUE: &str = "soap-acid-value";
+pub const FREE_ALKALI: &str = "soap-free-alkali";
 
 /// Density taken for a burette's soap solution or titrant, kg/m3
 /// [simplification].
@@ -280,6 +284,118 @@ fn reading(
     Ok(())
 }
 
+fn titration_reading(
+    b: &Bench,
+    method: Method,
+    elements: &ElementTable,
+    r: &mut StepResult,
+) -> Result<(), LabError> {
+    let sample = r
+        .measurements
+        .iter()
+        .rfind(|m| m.vessel == TITRATION && m.instrument == BALANCE)
+        .cloned();
+    let titre = r
+        .measurements
+        .iter()
+        .rfind(|m| m.vessel == TITRATION && m.instrument == BURETTE)
+        .cloned();
+    let (Some(sample), Some(titre)) = (sample, titre) else {
+        return Ok(());
+    };
+    let a = &soap::params::params().map_err(core)?.analysis;
+    let (instrument, unit, value, scale, v_unc_sq, v_err, cal_ok) = match method {
+        Method::Saponification => {
+            let Some(blank) = r
+                .measurements
+                .iter()
+                .rfind(|m| m.vessel == BLANK && m.instrument == BURETTE)
+                .cloned()
+            else {
+                return Ok(());
+            };
+            let value = analysis::saponification_value_from_readings(
+                blank.value,
+                titre.value,
+                sample.value,
+                elements,
+            )
+            .map_err(core)?;
+            let scale = a.back_acid_mol_per_m3
+                * analysis::koh_mg_per_mol(elements).map_err(core)?
+                / (sample.value * 1e3);
+            (
+                SAPONIFICATION_VALUE,
+                Unit::MilligramKohPerGram,
+                value,
+                scale,
+                titre.standard_uncertainty.powi(2) + blank.standard_uncertainty.powi(2),
+                titre.maximum_error + blank.maximum_error,
+                sample.calibration == Calibration::Calibrated
+                    && titre.calibration == Calibration::Calibrated
+                    && blank.calibration == Calibration::Calibrated,
+            )
+        }
+        Method::Acid => {
+            let value = analysis::acid_value_from_reading(titre.value, sample.value, elements)
+                .map_err(core)?;
+            let scale = a.acid_value_alkali_mol_per_m3
+                * analysis::koh_mg_per_mol(elements).map_err(core)?
+                / (sample.value * 1e3);
+            (
+                ACID_VALUE,
+                Unit::MilligramKohPerGram,
+                value,
+                scale,
+                titre.standard_uncertainty.powi(2),
+                titre.maximum_error,
+                sample.calibration == Calibration::Calibrated
+                    && titre.calibration == Calibration::Calibrated,
+            )
+        }
+        Method::FreeAlkali => {
+            let value = analysis::free_alkali_from_reading(titre.value, sample.value, elements)
+                .map_err(core)?;
+            let scale = a.free_alkali_acid_mol_per_m3
+                * analysis::naoh_kg_per_mol(elements).map_err(core)?
+                / sample.value;
+            (
+                FREE_ALKALI,
+                Unit::Fraction,
+                value,
+                scale,
+                titre.standard_uncertainty.powi(2),
+                titre.maximum_error,
+                sample.calibration == Calibration::Calibrated
+                    && titre.calibration == Calibration::Calibrated,
+            )
+        }
+    };
+    let resolution = (scale * titre.resolution).max(f64::MIN_POSITIVE);
+    let u_v = scale * v_unc_sq.sqrt();
+    let u_m = value.abs() * sample.standard_uncertainty / sample.value;
+    let standard_uncertainty = u_v.hypot(u_m).max(resolution / 12.0_f64.sqrt());
+    let e_m = value.abs() * sample.maximum_error
+        / (sample.value - sample.maximum_error).max(f64::MIN_POSITIVE);
+    let maximum_error = (scale * v_err + e_m).max(standard_uncertainty);
+    r.measurements.push(Measurement {
+        vessel: TITRATION.into(),
+        instrument: instrument.into(),
+        time_s: b.elapsed_s,
+        value,
+        unit,
+        resolution,
+        standard_uncertainty,
+        maximum_error,
+        calibration: if cal_ok {
+            Calibration::Calibrated
+        } else {
+            Calibration::Uncalibrated
+        },
+    });
+    Ok(())
+}
+
 impl Lab {
     /// FAT1b apparatus: the soap lots, pots, kettle, test bottle and
     /// titrations, on the metallurgy bench's lot handling.
@@ -467,8 +583,9 @@ impl Lab {
         b.lots.insert(kettle_id.into(), result.boil.product.clone());
         r.warnings.push(Warning::IdealDispensing);
         r.warnings.push(Warning::ReactionHeatUnevaluated);
-        reading(b, salt_kg, Unit::Kilogram, kettle_id, BALANCE, r, rng)?;
         let duration_s = kettle::salt_seconds(settings.rest_s).map_err(core)?;
+        self.advance(b, duration_s)?;
+        reading(b, salt_kg, Unit::Kilogram, kettle_id, BALANCE, r, rng)?;
         self.report_soap(
             r,
             SoapEvaluation::SaltOut {
@@ -478,7 +595,7 @@ impl Lab {
                 atmosphere_exchange_mol: negated(&gone),
             },
         );
-        self.advance(b, duration_s)
+        Ok(())
     }
 
     /// 「石けんを取り出す」.
@@ -616,6 +733,8 @@ impl Lab {
                 vessel: TITRATION.into(),
                 kind: ObservationKind::Soap(SoapObservation::TitratedAtOnce { method }),
             });
+        } else {
+            titration_reading(b, method, elements, r)?;
         }
         self.report_soap(
             r,

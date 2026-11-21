@@ -1777,3 +1777,309 @@ fn a_predicted_strength_reading_validates_the_claim() {
     assert_eq!(assessed.stage, KnowledgeStage::Verified);
     s.validate_deep().unwrap();
 }
+
+#[test]
+fn soap_panel_work_and_saponification_validation() {
+    use chemifacta_core::soap::{
+        analysis::Method,
+        causticize::CausticizeSettings,
+        kettle::{SaltSettings, SaponifySettings},
+    };
+    use chemifacta_lab::soap;
+    use chemifacta_research::{
+        ClaimId, DatumRef, Evidence, EvidenceId, EvidenceLimitation, EvidenceRef, EvidenceRole,
+        ExpectedOutcome, KnowledgeStage, PlayerOperation, Prediction, PredictionId, Quantity,
+        QuantityUnit, Stance,
+    };
+    let export =
+        |l: &ExperimentRecord| serde_json::json!({"serial": 1, "experiment": l}).to_string();
+    let mut s = WorkState::new(1, WorkConfig::bundled().unwrap()).unwrap();
+    let mut purse = Purse::new(1_000_000);
+    let mut notebook = Notebook::default();
+    let mut l = soap::soap_lab(11).unwrap();
+    let work = |s: &mut WorkState,
+                notebook: &mut Notebook,
+                purse: &mut Purse,
+                l: &mut Lab,
+                ops: Vec<Operation>,
+                action: &str| {
+        let before = export(&l.record());
+        for op in ops {
+            l.execute(op).unwrap();
+        }
+        let after = export(&l.record());
+        let job = s
+            .enqueue_panel(
+                1,
+                chemifacta_research::work::PanelWork {
+                    panel: "soap".into(),
+                    before: before.clone(),
+                    checkpoints: chemifacta_research::work::checkpoints(&before, vec![after])
+                        .unwrap(),
+                    action: action.into(),
+                },
+                String::new(),
+            )
+            .unwrap();
+        s.start_ready(purse).unwrap();
+        s.bind_start_events(|| notebook.reserve_event()).unwrap();
+        run_out(s, purse, job);
+        let ids = s.publish(notebook).unwrap();
+        s.confirm_delivery(job).unwrap();
+        ids[0]
+    };
+    // Causticizing record keeps its temperature and time method.
+    let caust = work(
+        &mut s,
+        &mut notebook,
+        &mut purse,
+        &mut l,
+        vec![
+            Operation::AddToSoapPot {
+                from: soap::SODA_ASH.into(),
+                pot: "soap-pot-1".into(),
+                mass_kg: 0.01,
+            },
+            Operation::AddToSoapPot {
+                from: soap::SLAKED_LIME.into(),
+                pot: "soap-pot-1".into(),
+                mass_kg: 0.008,
+            },
+            Operation::AddToSoapPot {
+                from: soap::WATER.into(),
+                pot: "soap-pot-1".into(),
+                mass_kg: 0.1,
+            },
+            Operation::CausticizeLye {
+                pot: "soap-pot-1".into(),
+                lye: "soap-lye-1".into(),
+                mud: "soap-mud-1".into(),
+                settings: CausticizeSettings {
+                    temperature_k: 298.15,
+                    stir_s: 1800.0,
+                },
+            },
+        ],
+        "causticize",
+    );
+    assert_eq!(
+        notebook.record(caust).unwrap().metadata.method,
+        "苛性化（25 ℃、30 分）"
+    );
+    // Partial saponification leaves measurable acyl chains in the soap.
+    let sap = work(
+        &mut s,
+        &mut notebook,
+        &mut purse,
+        &mut l,
+        vec![
+            Operation::AddToSoapPot {
+                from: soap::TALLOW.into(),
+                pot: "soap-kettle-1".into(),
+                mass_kg: 0.05,
+            },
+            Operation::AddToSoapPot {
+                from: "soap-lye-1".into(),
+                pot: "soap-kettle-1".into(),
+                mass_kg: 0.05,
+            },
+            Operation::SaponifyKettle {
+                kettle: "soap-kettle-1".into(),
+                settings: SaponifySettings {
+                    temperature_k: 363.15,
+                    hold_s: 3600.0,
+                },
+            },
+            Operation::SaltOutSoap {
+                kettle: "soap-kettle-1".into(),
+                salt: soap::SALT.into(),
+                salt_kg: 0.03,
+                settings: SaltSettings { rest_s: 86_400.0 },
+            },
+            Operation::TakeOutSoap {
+                kettle: "soap-kettle-1".into(),
+                soap: "soap-soap-1".into(),
+                spent_lye: "soap-spent-1".into(),
+            },
+            Operation::TitrateLot {
+                lot: "soap-soap-1".into(),
+                sample_kg: 0.002,
+                method: Method::Saponification,
+            },
+        ],
+        "saponify",
+    );
+    assert_eq!(
+        notebook.record(sap).unwrap().metadata.method,
+        "けん化（90 ℃、60 分）"
+    );
+    let sv_step_of = |notebook: &Notebook, id| {
+        notebook
+            .record(id)
+            .unwrap()
+            .steps
+            .iter()
+            .enumerate()
+            .find_map(|(i, st)| {
+                matches!(st.operation, PlayerOperation::TitrateLot { .. }).then(|| {
+                    let m_idx = st
+                        .report
+                        .measurements
+                        .iter()
+                        .position(|m| m.instrument == soap::SAPONIFICATION_VALUE)
+                        .unwrap();
+                    (i, m_idx, st.report.measurements[m_idx].value)
+                })
+            })
+            .unwrap()
+    };
+    let (sap_step, sap_m, predicted_sv) = sv_step_of(&notebook, sap);
+    let claim = ClaimId(1);
+    notebook
+        .add_claim(claim, "tallow partial boil SV".into())
+        .unwrap();
+    notebook
+        .set_hypothesis(
+            claim,
+            Some("partial saponification leaves measurable fat".into()),
+        )
+        .unwrap();
+    notebook
+        .link_evidence(
+            claim,
+            Evidence {
+                id: EvidenceId(1),
+                source: EvidenceRef {
+                    record: sap,
+                    step: sap_step,
+                    datum: DatumRef::Measurement(sap_m),
+                },
+                stance: Stance::Supports,
+                rationale: "けん化価の滴定".into(),
+                role: EvidenceRole::Observation,
+            },
+        )
+        .unwrap();
+    notebook
+        .register_prediction(
+            claim,
+            Prediction {
+                id: PredictionId(1),
+                statement: format!("予測するけん化価 {predicted_sv:.1} mg KOH/g"),
+                expected: ExpectedOutcome::Measurement(Quantity {
+                    value: predicted_sv,
+                    unit: QuantityUnit::MilligramKohPerGram,
+                    standard_uncertainty: 0.0,
+                    maximum_error: 5.0,
+                }),
+            },
+        )
+        .unwrap();
+    // Second independent titration on the soap sample uses a different method.
+    let second = work(
+        &mut s,
+        &mut notebook,
+        &mut purse,
+        &mut l,
+        vec![Operation::TitrateLot {
+            lot: "soap-soap-1".into(),
+            sample_kg: 0.002,
+            method: Method::Saponification,
+        }],
+        "titrate",
+    );
+    assert_eq!(
+        notebook.record(second).unwrap().metadata.method,
+        "滴定（saponification）"
+    );
+    let (sec_step, sec_m, _) = sv_step_of(&notebook, second);
+    notebook
+        .link_evidence(
+            claim,
+            Evidence {
+                id: EvidenceId(2),
+                source: EvidenceRef {
+                    record: second,
+                    step: sec_step,
+                    datum: DatumRef::Measurement(sec_m),
+                },
+                stance: Stance::Supports,
+                rationale: "けん化価の滴定".into(),
+                role: EvidenceRole::Validation {
+                    prediction: PredictionId(1),
+                    baseline: EvidenceId(1),
+                    control: None,
+                },
+            },
+        )
+        .unwrap();
+    let assessed = notebook.assess_claim(claim).unwrap();
+    let validation = assessed
+        .explanations
+        .iter()
+        .find(|e| e.evidence == EvidenceId(2))
+        .unwrap();
+    assert!(validation.limitations.is_empty(), "{validation:?}");
+    assert_eq!(assessed.stage, KnowledgeStage::Verified);
+    // An acid-value reading cannot validate a saponification-value baseline
+    // even though both carry MilligramKohPerGram.
+    let av = work(
+        &mut s,
+        &mut notebook,
+        &mut purse,
+        &mut l,
+        vec![Operation::TitrateLot {
+            lot: soap::TALLOW.into(),
+            sample_kg: 0.005,
+            method: Method::Acid,
+        }],
+        "titrate",
+    );
+    let av_step = notebook
+        .record(av)
+        .unwrap()
+        .steps
+        .iter()
+        .enumerate()
+        .find_map(|(i, st)| {
+            st.report
+                .measurements
+                .iter()
+                .position(|m| m.instrument == soap::ACID_VALUE)
+                .map(|m_idx| (i, m_idx))
+        })
+        .unwrap();
+    notebook
+        .link_evidence(
+            claim,
+            Evidence {
+                id: EvidenceId(3),
+                source: EvidenceRef {
+                    record: av,
+                    step: av_step.0,
+                    datum: DatumRef::Measurement(av_step.1),
+                },
+                stance: Stance::Supports,
+                rationale: "けん化価の滴定".into(),
+                role: EvidenceRole::Validation {
+                    prediction: PredictionId(1),
+                    baseline: EvidenceId(1),
+                    control: None,
+                },
+            },
+        )
+        .unwrap();
+    let assessed_mismatch = notebook.assess_claim(claim).unwrap();
+    let av_lim = assessed_mismatch
+        .explanations
+        .iter()
+        .find(|e| e.evidence == EvidenceId(3))
+        .unwrap();
+    assert!(
+        av_lim
+            .limitations
+            .contains(&EvidenceLimitation::ObservableMismatch),
+        "{av_lim:?}"
+    );
+    s.validate_deep().unwrap();
+}
