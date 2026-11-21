@@ -1,0 +1,120 @@
+# MET1b-2 wood carbonization in a laboratory crucible (2026-11-21).
+# Source: Rutherford, D.W., Wershaw, R.L. and Cox, L.G. (2005), Changes in
+# composition and porosity occurring during the thermal degradation of wood
+# and wood components, USGS Scientific Investigations Report 2004-5292
+# (ledger source usgs-sir2004-5292). Born-digital PDF; values copied from the
+# text layer and checked against the page.
+#  Method (printed pp.2-3): air-dried shavings, 10 to 20 g in open 250 mL
+#  porcelain crucibles placed in a preheated muffle furnace under ultra high
+#  purity nitrogen (< 1 ppm O2, three air changes per minute); yield by
+#  weighing before and after heating; C and H by combustion, ash at 750 C,
+#  oxygen by difference; C, H and O normalized to a dry and ash-free basis.
+#  Ash (printed p.12): unheated pine 0.54 %, poplar 0.53 %.
+#  Table 1 (printed p.4) percentage char remaining after heating;
+#  Tables 4, 5, 6 (printed pp.13-15) C, H, O of the char, dry ash-free.
+# Only the 1-hour rows are used: the report notes that the small amount of
+# oxygen in the nitrogen could account for some of the continued weight loss
+# at long heating times. The moisture of the air-dried feed is not tabulated:
+# the yield is taken as a fraction of the dry wood [assumption].
+schema_version = 1
+source = "usgs-sir2004-5292"
+hold_hours = 1.0
+charge_g = [10.0, 20.0]
+
+[[woods]]
+sample = "usgs-sir2004-5292-pine"
+description = "Ponderosa pine wood (Pinus ponderosa), cross-section of a log, shavings"
+ash_dry_percent = 0.54
+carbon_daf_percent = 51.2
+hydrogen_daf_percent = 6.31
+oxygen_daf_percent = 42.5
+locator = "SIR 2004-5292 Tables 4-6 (unheated), p.12 (ash)"
+
+[[woods]]
+sample = "usgs-sir2004-5292-poplar"
+description = "Poplar hardwood board (exact species unknown), lathe shavings"
+ash_dry_percent = 0.53
+carbon_daf_percent = 49.9
+hydrogen_daf_percent = 6.06
+oxygen_daf_percent = 44.0
+locator = "SIR 2004-5292 Tables 4-6 (unheated), p.12 (ash)"
+
+[[chars]]
+wood = "usgs-sir2004-5292-pine"
+temperature_c = 250.0
+yield_percent = 79.2
+carbon_daf_percent = 53.7
+hydrogen_daf_percent = 5.88
+oxygen_daf_percent = 40.4
+
+[[chars]]
+wood = "usgs-sir2004-5292-pine"
+temperature_c = 300.0
+yield_percent = 42.4
+carbon_daf_percent = 69.1
+hydrogen_daf_percent = 4.25
+oxygen_daf_percent = 26.6
+
+[[chars]]
+wood = "usgs-sir2004-5292-pine"
+temperature_c = 350.0
+yield_percent = 26.8
+carbon_daf_percent = 76.2
+hydrogen_daf_percent = 3.23
+oxygen_daf_percent = 20.5
+
+[[chars]]
+wood = "usgs-sir2004-5292-pine"
+temperature_c = 400.0
+yield_percent = 22.5
+carbon_daf_percent = 77.4
+hydrogen_daf_percent = 2.58
+oxygen_daf_percent = 20.0
+
+[[chars]]
+wood = "usgs-sir2004-5292-pine"
+temperature_c = 500.0
+yield_percent = 11.2
+carbon_daf_percent = 84.0
+hydrogen_daf_percent = 2.72
+oxygen_daf_percent = 13.3
+
+[[chars]]
+wood = "usgs-sir2004-5292-poplar"
+temperature_c = 250.0
+yield_percent = 75.9
+carbon_daf_percent = 53.4
+hydrogen_daf_percent = 5.66
+oxygen_daf_percent = 40.9
+
+[[chars]]
+wood = "usgs-sir2004-5292-poplar"
+temperature_c = 300.0
+yield_percent = 41.6
+carbon_daf_percent = 67.6
+hydrogen_daf_percent = 4.65
+oxygen_daf_percent = 27.8
+
+[[chars]]
+wood = "usgs-sir2004-5292-poplar"
+temperature_c = 350.0
+yield_percent = 27.1
+carbon_daf_percent = 76.2
+hydrogen_daf_percent = 3.30
+oxygen_daf_percent = 20.5
+
+[[chars]]
+wood = "usgs-sir2004-5292-poplar"
+temperature_c = 400.0
+yield_percent = 22.9
+carbon_daf_percent = 79.1
+hydrogen_daf_percent = 2.82
+oxygen_daf_percent = 18.0
+
+[[chars]]
+wood = "usgs-sir2004-5292-poplar"
+temperature_c = 500.0
+yield_percent = 16.0
+carbon_daf_percent = 86.6
+hydrogen_daf_percent = 2.62
+oxygen_daf_percent = 10.8

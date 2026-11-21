@@ -1,0 +1,99 @@
+# MET1b-2 ledger records (2026-11-21): carbonization products and sources.
+# Records carry no values; data are in data/metallurgy/*.toml and data/world/*.toml.
+schema_version = 1
+
+[[records]]
+id = "material.char"
+name = "low-temperature char"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Solid residue of a 500 C carbonization assay (semicoke). Defined by its element amounts; holds all coal ash."
+components = []
+
+[[records]]
+id = "material.tar_and_light_oil"
+name = "tar plus light oil"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Condensed oil of a 500 C assay (tar plus light oil, one yield in USBM RI 7561). Element composition within measured tars (USBM B569)."
+components = []
+
+[[records]]
+id = "material.carbonization_loss"
+name = "unrecovered carbonization products"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Part of a carbonization test charge not recovered in any weighed product (100 percent minus the printed total); its elements are the remainder of the element balance."
+components = []
+
+[[records]]
+id = "material.wood_volatiles"
+name = "wood carbonization volatiles"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Everything that leaves wood in a carbonization test (water, tar and gas together, not separated by the source). Element remainder of the char."
+components = []
+
+[[sources]]
+id = "usbm-ri7561"
+citation = "Gomez, M. and Donaven, D.J. (1971), Prediction of low-temperature carbonization properties of coal in advance of mining, US Bureau of Mines Report of Investigations 7561"
+url = "https://stacks.cdc.gov/view/cdc/237562/cdc_237562_DS1.pdf"
+retrieved = "2026-11-21"
+revision = "CDC Stacks cdc:237562 (scan); transcription in data/metallurgy/carbonization-ri7561.toml"
+sha256 = "3872c753c070c34ac2f3d668ba911d7bccef2e4eb3941cf3ff37c394eb83823a"
+permission = "cleared"
+terms_quote = "Public Domain"
+terms_url = "https://stacks.cdc.gov/view/cdc/237562"
+scope = "US Bureau of Mines (federal) report; the CDC Stacks record states Public Domain. Regression coefficients, variable definitions, Table 6-7 statistics and 29 Appendix A rows transcribed; the scan is not redistributed."
+
+[[sources]]
+id = "usbm-b510"
+citation = "Davis, J.D., Reynolds, D.A., Brewer, R.E., Naugle, B.W., Wolfson, D.E., Gibson, F.H. and Birge, G.W. (1952), Carbonizing properties: British Columbia, Matanuska Valley (Alaska), and Washington coals and blends of six of them with Lower Sunnyside (Utah) coals, US Bureau of Mines Bulletin 510"
+url = "https://dggs.alaska.gov/webpubs/usbm/b/text/b510.pdf"
+retrieved = "2026-11-21"
+revision = "Alaska DGGS library scan; transcription in data/metallurgy/carbonization-b510.toml"
+sha256 = "50e681ead64770baf99c9b4906370e6abdcf6328fa9642952031522490651b47"
+permission = "cleared"
+terms_quote = "Works produced by the federal government are not copyrighted under U.S. law."
+terms_url = "https://www.usa.gov/government-copyright"
+scope = "US Bureau of Mines bulletin (federal employees, printed by the GPO 1952). Numerical results of Tables 1, 5, 7 and 10 (single coals) transcribed; no figures or images redistributed."
+
+[[sources]]
+id = "usbm-b569"
+citation = "Gomez, M., Goodman, J.B. and Parry, V.F. (1958), General properties of low-temperature tar, US Bureau of Mines Bulletin 569"
+url = "https://digital.library.unt.edu/ark:/67531/metadc12839/m2/1/high_res_d/bulletin0569.pdf"
+retrieved = "2026-11-21"
+revision = "UNT Digital Library metadc12839 (scan); transcription in data/metallurgy/tar-b569.toml"
+sha256 = "2c8556399df69f73aea35dd3d362b357a22da04d4160c2f4c5d34af5b98de06d"
+permission = "cleared"
+terms_quote = "Works produced by the federal government are not copyrighted under U.S. law."
+terms_url = "https://www.usa.gov/government-copyright"
+scope = "US Bureau of Mines bulletin (federal employees). Table 5 tar elemental analyses transcribed; the table credits its coal-tar data to Bureau sources (its Table 6)."
+
+[[sources]]
+id = "usgs-sir2004-5292"
+citation = "Rutherford, D.W., Wershaw, R.L. and Cox, L.G. (2005), Changes in composition and porosity occurring during the thermal degradation of wood and wood components, USGS Scientific Investigations Report 2004-5292"
+url = "https://pubs.usgs.gov/sir/2004/5292/pdf/sir2004-5292.pdf"
+retrieved = "2026-11-21"
+revision = "USGS PDF; values in data/metallurgy/wood-char-usgs.toml"
+sha256 = "60b8ddc2fd408ca0eae31000dfaa70abe50e293d02e5ce062a6182edd5ad1ead"
+permission = "cleared"
+terms_quote = "USGS-authored or produced data and information are considered to be in the U.S. public domain"
+terms_url = "https://www.usgs.gov/faqs/are-usgs-reportspublications-copyrighted"
+scope = "USGS report by USGS staff. Table 1 and Tables 4-6 (1-hour rows, pine and poplar wood) and the unheated wood analyses transcribed."

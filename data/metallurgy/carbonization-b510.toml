@@ -1,0 +1,995 @@
+# MET1b-2 pilot-scale (BM-AGA) carbonization at 900 C (2026-11-21).
+# Source: Davis, J.D., Reynolds, D.A., Brewer, R.E., Naugle, B.W., Wolfson,
+# D.E., Gibson, F.H. and Birge, G.W. (1952), Carbonizing properties: British
+# Columbia, Matanuska Valley (Alaska), and Washington coals and blends of six
+# of them with Lower Sunnyside (Utah) coals, US Bureau of Mines Bulletin 510
+# (ledger source usbm-b510). Values transcribed from the page images:
+#  Table 1 (printed p.6, PDF p.14) coal analyses, as-carbonized basis;
+#  Table 5 (printed p.14, PDF p.22) yields, as-carbonized basis;
+#  Table 7 (printed p.16, PDF p.24) coke analyses, dry basis;
+#  Table 10 (printed p.29, PDF p.37) gas properties.
+# Table 5 footnote 1: "Coke, tar, ammonia, and light oil are reported
+# moisture-free; gas is reported as stripped of light oil and saturated with
+# water vapor at 60 F. and under a pressure equivalent to 30 inches of
+# mercury." Tests at 900 C in the 13-inch BM-AGA retort (printed p.13);
+# carbonizing times of the single coals 6.6 to 9.7 hours (printed p.13).
+# Single coals only (blends not transcribed). Coal ultimate analyses include
+# the hydrogen and oxygen of the moisture (C+H+N+O+S+ash = 100).
+schema_version = 1
+source = "usbm-b510"
+retort = "13-inch BM-AGA"
+wall_temperature_k = 1173.15
+carbonizing_hours = [6.6, 9.7]
+gas_reference = "saturated with water vapour at 60 F (288.706 K) and 30 in Hg (101.592 kPa); composition dry"
+[[entries]]
+sample = "usbm-b510-385"
+description = "No. 3 bed, Evan-Jones mine, Jonesville, Matanuska Valley, Alaska"
+usable = false
+exclusion = "Coke yield 63.2 % times coke ash 38.3 % gives 24.2 % of the coal, against 21.3 % coal ash: not explained by rounding (MET1b-2a 2.3). Kept for the record; not used."
+locators = "B510 Table 1 p.6, Table 5 p.14, Table 7 p.16, Table 10 p.29; coal No. 385"
+[entries.coal_percent]
+dry_mmf_fixed_carbon = 51.5
+moisture = 5.1
+volatile_matter = 36.8
+fixed_carbon = 36.8
+ash = 21.3
+hydrogen = 4.9
+carbon = 57.5
+nitrogen = 0.9
+oxygen = 15.0
+sulfur = 0.4
+air_drying_loss = 1.5
+[entries.yield_percent]
+coke = 63.2
+gas = 18.9
+tar = 4.5
+light_oil = 1.11
+free_ammonia = 0.142
+liquor = 9.8
+total = 97.7
+[entries.per_short_ton]
+gas_cubic_feet = 10000.0
+tar_gallons = 9.4
+light_oil_in_gas_gallons = 3.03
+light_oil_tar_to_170c_gallons = 0.46
+ammonium_sulfate_pounds = 21.6
+[entries.coke_dry_percent]
+volatile_matter = 2.3
+fixed_carbon = 59.4
+ash = 38.3
+hydrogen = 0.5
+carbon = 60.1
+nitrogen = 0.7
+oxygen = 0.1
+sulfur = 0.3
+heating_value_btu_per_lb = 9030.0
+[entries.gas]
+specific_gravity = 0.504
+btu_per_cubic_foot_determined = 546.0
+btu_per_cubic_foot_calculated = 533.0
+btu_per_pound_of_coal = 2730.0
+hydrogen_sulfide_grains_per_100_cubic_feet = 130.0
+[entries.gas.dry_volume_percent]
+carbon_dioxide = 7.5
+illuminants = 4.8
+oxygen = 0.5
+hydrogen = 45.9
+carbon_monoxide = 12.8
+methane = 26.7
+ethane = 0.4
+nitrogen = 1.4
+
+[[entries]]
+sample = "usbm-b510-386"
+description = "M-bed, Chickaloon mine, Alaska"
+usable = true
+locators = "B510 Table 1 p.6, Table 5 p.14, Table 7 p.16, Table 10 p.29; coal No. 386"
+[entries.coal_percent]
+dry_mmf_fixed_carbon = 76.6
+moisture = 2.6
+volatile_matter = 20.8
+fixed_carbon = 63.9
+ash = 12.7
+hydrogen = 4.6
+carbon = 75.1
+nitrogen = 1.3
+oxygen = 5.8
+sulfur = 0.5
+air_drying_loss = 1.2
+[entries.yield_percent]
+coke = 78.2
+gas = 13.0
+tar = 2.6
+light_oil = 0.6
+free_ammonia = 0.164
+liquor = 4.0
+total = 98.6
+[entries.per_short_ton]
+gas_cubic_feet = 10100.0
+tar_gallons = 5.5
+light_oil_in_gas_gallons = 1.65
+light_oil_tar_to_170c_gallons = 0.77
+ammonium_sulfate_pounds = 16.1
+[entries.coke_dry_percent]
+volatile_matter = 1.2
+fixed_carbon = 81.7
+ash = 17.1
+hydrogen = 0.6
+carbon = 80.3
+nitrogen = 1.1
+oxygen = 0.3
+sulfur = 0.6
+heating_value_btu_per_lb = 12050.0
+[entries.gas]
+specific_gravity = 0.342
+btu_per_cubic_foot_determined = 521.0
+btu_per_cubic_foot_calculated = 501.0
+btu_per_pound_of_coal = 2630.0
+hydrogen_sulfide_grains_per_100_cubic_feet = 100.0
+[entries.gas.dry_volume_percent]
+carbon_dioxide = 3.6
+illuminants = 1.4
+oxygen = 0.4
+hydrogen = 60.1
+carbon_monoxide = 6.3
+methane = 27.0
+ethane = 0.0
+nitrogen = 1.2
+
+[[entries]]
+sample = "usbm-b510-388"
+description = "British Columbia coal No. 388 (B510 Table 18)"
+usable = true
+locators = "B510 Table 1 p.6, Table 5 p.14, Table 7 p.16, Table 10 p.29; coal No. 388"
+[entries.coal_percent]
+dry_mmf_fixed_carbon = 64.4
+moisture = 3.1
+volatile_matter = 31.2
+fixed_carbon = 53.8
+ash = 11.9
+hydrogen = 5.0
+carbon = 71.2
+nitrogen = 1.1
+oxygen = 8.7
+sulfur = 2.1
+air_drying_loss = 1.9
+[entries.yield_percent]
+coke = 69.5
+gas = 15.0
+tar = 5.6
+light_oil = 1.25
+free_ammonia = 0.169
+liquor = 7.1
+total = 98.6
+[entries.per_short_ton]
+gas_cubic_feet = 9800.0
+tar_gallons = 10.4
+light_oil_in_gas_gallons = 3.42
+light_oil_tar_to_170c_gallons = 0.43
+ammonium_sulfate_pounds = 19.3
+[entries.coke_dry_percent]
+volatile_matter = 2.7
+fixed_carbon = 80.3
+ash = 17.0
+hydrogen = 0.6
+carbon = 79.2
+nitrogen = 1.1
+oxygen = 0.1
+sulfur = 2.0
+heating_value_btu_per_lb = 11930.0
+[entries.gas]
+specific_gravity = 0.404
+btu_per_cubic_foot_determined = 601.0
+btu_per_cubic_foot_calculated = 593.0
+btu_per_pound_of_coal = 2940.0
+hydrogen_sulfide_grains_per_100_cubic_feet = 870.0
+[entries.gas.dry_volume_percent]
+carbon_dioxide = 2.9
+illuminants = 5.5
+oxygen = 0.4
+hydrogen = 50.8
+carbon_monoxide = 6.8
+methane = 31.5
+ethane = 0.6
+nitrogen = 1.5
+
+[[entries]]
+sample = "usbm-b510-389"
+description = "T'Sable River mine, British Columbia"
+usable = true
+locators = "B510 Table 1 p.6, Table 5 p.14, Table 7 p.16, Table 10 p.29; coal No. 389"
+[entries.coal_percent]
+dry_mmf_fixed_carbon = 65.5
+moisture = 3.2
+volatile_matter = 29.5
+fixed_carbon = 53.0
+ash = 14.3
+hydrogen = 4.9
+carbon = 69.1
+nitrogen = 0.7
+oxygen = 9.2
+sulfur = 1.8
+air_drying_loss = 1.8
+[entries.yield_percent]
+coke = 71.2
+gas = 14.7
+tar = 4.4
+light_oil = 1.07
+free_ammonia = 0.131
+liquor = 6.6
+total = 98.1
+[entries.per_short_ton]
+gas_cubic_feet = 9550.0
+tar_gallons = 7.0
+light_oil_in_gas_gallons = 2.91
+light_oil_tar_to_170c_gallons = 0.3
+ammonium_sulfate_pounds = 15.8
+[entries.coke_dry_percent]
+volatile_matter = 3.2
+fixed_carbon = 76.5
+ash = 20.3
+hydrogen = 0.6
+carbon = 76.3
+nitrogen = 0.9
+oxygen = 0.1
+sulfur = 1.8
+heating_value_btu_per_lb = 11470.0
+[entries.gas]
+specific_gravity = 0.408
+btu_per_cubic_foot_determined = 584.0
+btu_per_cubic_foot_calculated = 583.0
+btu_per_pound_of_coal = 2790.0
+hydrogen_sulfide_grains_per_100_cubic_feet = 620.0
+[entries.gas.dry_volume_percent]
+carbon_dioxide = 3.3
+illuminants = 5.2
+oxygen = 0.3
+hydrogen = 50.4
+carbon_monoxide = 7.7
+methane = 31.0
+ethane = 0.5
+nitrogen = 1.6
+
+[[entries]]
+sample = "usbm-b510-390"
+description = "No. 9 bed, Elk River colliery, Crowsnest Pass, British Columbia"
+usable = true
+locators = "B510 Table 1 p.6, Table 5 p.14, Table 7 p.16, Table 10 p.29; coal No. 390"
+[entries.coal_percent]
+dry_mmf_fixed_carbon = 72.0
+moisture = 1.3
+volatile_matter = 25.6
+fixed_carbon = 63.0
+ash = 10.1
+hydrogen = 4.7
+carbon = 78.2
+nitrogen = 1.2
+oxygen = 5.4
+sulfur = 0.4
+air_drying_loss = 0.4
+[entries.yield_percent]
+coke = 76.7
+gas = 13.4
+tar = 3.9
+light_oil = 0.78
+free_ammonia = 0.192
+liquor = 3.7
+total = 98.7
+[entries.per_short_ton]
+gas_cubic_feet = 10350.0
+tar_gallons = 8.2
+light_oil_in_gas_gallons = 2.17
+light_oil_tar_to_170c_gallons = 0.29
+ammonium_sulfate_pounds = 18.3
+[entries.coke_dry_percent]
+volatile_matter = 1.9
+fixed_carbon = 84.9
+ash = 13.2
+hydrogen = 0.6
+carbon = 84.6
+nitrogen = 1.1
+oxygen = 0.1
+sulfur = 0.4
+heating_value_btu_per_lb = 12600.0
+[entries.gas]
+specific_gravity = 0.344
+btu_per_cubic_foot_determined = 558.0
+btu_per_cubic_foot_calculated = 556.0
+btu_per_pound_of_coal = 2890.0
+hydrogen_sulfide_grains_per_100_cubic_feet = 110.0
+[entries.gas.dry_volume_percent]
+carbon_dioxide = 1.9
+illuminants = 3.8
+oxygen = 0.4
+hydrogen = 57.8
+carbon_monoxide = 6.5
+methane = 28.1
+ethane = 0.3
+nitrogen = 1.2
+
+[[entries]]
+sample = "usbm-b510-391"
+description = "No. 10 bed, Elk River colliery, British Columbia"
+usable = true
+locators = "B510 Table 1 p.6, Table 5 p.14, Table 7 p.16, Table 10 p.29; coal No. 391"
+[entries.coal_percent]
+dry_mmf_fixed_carbon = 72.8
+moisture = 1.4
+volatile_matter = 24.3
+fixed_carbon = 61.7
+ash = 12.6
+hydrogen = 4.7
+carbon = 75.8
+nitrogen = 1.2
+oxygen = 5.4
+sulfur = 0.3
+air_drying_loss = 0.4
+[entries.yield_percent]
+coke = 76.9
+gas = 14.0
+tar = 3.7
+light_oil = 0.77
+free_ammonia = 0.177
+liquor = 3.7
+total = 99.3
+[entries.per_short_ton]
+gas_cubic_feet = 10400.0
+tar_gallons = 7.5
+light_oil_in_gas_gallons = 2.12
+light_oil_tar_to_170c_gallons = 0.17
+ammonium_sulfate_pounds = 16.9
+[entries.coke_dry_percent]
+volatile_matter = 2.3
+fixed_carbon = 81.8
+ash = 15.9
+hydrogen = 0.6
+carbon = 81.9
+nitrogen = 1.1
+oxygen = 0.1
+sulfur = 0.4
+heating_value_btu_per_lb = 12200.0
+[entries.gas]
+specific_gravity = 0.36
+btu_per_cubic_foot_determined = 570.0
+btu_per_cubic_foot_calculated = 588.0
+btu_per_pound_of_coal = 2960.0
+hydrogen_sulfide_grains_per_100_cubic_feet = 60.0
+[entries.gas.dry_volume_percent]
+carbon_dioxide = 2.0
+illuminants = 4.8
+oxygen = 0.4
+hydrogen = 55.2
+carbon_monoxide = 6.3
+methane = 30.2
+ethane = 0.1
+nitrogen = 1.0
+
+[[entries]]
+sample = "usbm-b510-392"
+description = "No. 3 bed, Elk River colliery, British Columbia"
+usable = false
+exclusion = "Coal ultimate analysis plus ash sums to 99.3 % as printed (Table 1). Not used until the printed row is checked."
+locators = "B510 Table 1 p.6, Table 5 p.14, Table 7 p.16, Table 10 p.29; coal No. 392"
+[entries.coal_percent]
+dry_mmf_fixed_carbon = 77.3
+moisture = 1.6
+volatile_matter = 18.8
+fixed_carbon = 55.8
+ash = 23.8
+hydrogen = 3.9
+carbon = 65.2
+nitrogen = 0.2
+oxygen = 5.9
+sulfur = 0.3
+air_drying_loss = 0.8
+[entries.yield_percent]
+coke = 82.3
+gas = 10.6
+tar = 2.0
+light_oil = 0.55
+free_ammonia = 0.159
+liquor = 3.4
+total = 99.0
+[entries.per_short_ton]
+gas_cubic_feet = 8850.0
+tar_gallons = 4.1
+light_oil_in_gas_gallons = 1.52
+light_oil_tar_to_170c_gallons = 0.06
+ammonium_sulfate_pounds = 15.3
+[entries.coke_dry_percent]
+volatile_matter = 1.6
+fixed_carbon = 70.8
+ash = 27.6
+hydrogen = 0.5
+carbon = 70.5
+nitrogen = 0.8
+oxygen = 0.2
+sulfur = 0.4
+heating_value_btu_per_lb = 10390.0
+[entries.gas]
+specific_gravity = 0.316
+btu_per_cubic_foot_determined = 507.0
+btu_per_cubic_foot_calculated = 505.0
+btu_per_pound_of_coal = 2240.0
+hydrogen_sulfide_grains_per_100_cubic_feet = 70.0
+[entries.gas.dry_volume_percent]
+carbon_dioxide = 2.2
+illuminants = 2.4
+oxygen = 0.4
+hydrogen = 62.2
+carbon_monoxide = 6.7
+methane = 25.0
+ethane = 0.0
+nitrogen = 1.1
+
+[[entries]]
+sample = "usbm-b510-393"
+description = "No. 4 bed, Elk River colliery, British Columbia"
+usable = true
+locators = "B510 Table 1 p.6, Table 5 p.14, Table 7 p.16, Table 10 p.29; coal No. 393"
+[entries.coal_percent]
+dry_mmf_fixed_carbon = 77.6
+moisture = 1.5
+volatile_matter = 19.5
+fixed_carbon = 61.4
+ash = 17.6
+hydrogen = 4.1
+carbon = 71.0
+nitrogen = 1.1
+oxygen = 5.8
+sulfur = 0.4
+air_drying_loss = 0.6
+[entries.yield_percent]
+coke = 81.5
+gas = 10.9
+tar = 2.2
+light_oil = 0.59
+free_ammonia = 0.182
+liquor = 3.5
+total = 98.9
+[entries.per_short_ton]
+gas_cubic_feet = 9300.0
+tar_gallons = 4.5
+light_oil_in_gas_gallons = 1.59
+light_oil_tar_to_170c_gallons = 0.06
+ammonium_sulfate_pounds = 17.5
+[entries.coke_dry_percent]
+volatile_matter = 1.6
+fixed_carbon = 78.3
+ash = 20.1
+hydrogen = 0.6
+carbon = 77.4
+nitrogen = 1.0
+oxygen = 0.5
+sulfur = 0.4
+heating_value_btu_per_lb = 11510.0
+[entries.gas]
+specific_gravity = 0.311
+btu_per_cubic_foot_determined = 518.0
+btu_per_cubic_foot_calculated = 516.0
+btu_per_pound_of_coal = 2410.0
+hydrogen_sulfide_grains_per_100_cubic_feet = 110.0
+[entries.gas.dry_volume_percent]
+carbon_dioxide = 1.9
+illuminants = 2.8
+oxygen = 0.4
+hydrogen = 62.2
+carbon_monoxide = 5.6
+methane = 25.9
+ethane = 0.0
+nitrogen = 1.2
+
+[[entries]]
+sample = "usbm-b510-394"
+description = "A-bed, Michel mine, British Columbia"
+usable = true
+locators = "B510 Table 1 p.6, Table 5 p.14, Table 7 p.16, Table 10 p.29; coal No. 394"
+[entries.coal_percent]
+dry_mmf_fixed_carbon = 73.2
+moisture = 1.6
+volatile_matter = 23.0
+fixed_carbon = 58.0
+ash = 17.4
+hydrogen = 4.3
+carbon = 70.5
+nitrogen = 1.3
+oxygen = 6.0
+sulfur = 0.5
+air_drying_loss = 0.6
+[entries.yield_percent]
+coke = 78.5
+gas = 12.3
+tar = 3.0
+light_oil = 0.7
+free_ammonia = 0.174
+liquor = 4.1
+total = 98.8
+[entries.per_short_ton]
+gas_cubic_feet = 9550.0
+tar_gallons = 6.2
+light_oil_in_gas_gallons = 1.9
+light_oil_tar_to_170c_gallons = 0.14
+ammonium_sulfate_pounds = 17.7
+[entries.coke_dry_percent]
+volatile_matter = 1.8
+fixed_carbon = 75.5
+ash = 22.7
+hydrogen = 0.5
+carbon = 74.8
+nitrogen = 1.1
+oxygen = 0.5
+sulfur = 0.4
+heating_value_btu_per_lb = 11160.0
+[entries.gas]
+specific_gravity = 0.342
+btu_per_cubic_foot_determined = 539.0
+btu_per_cubic_foot_calculated = 528.0
+btu_per_pound_of_coal = 2570.0
+hydrogen_sulfide_grains_per_100_cubic_feet = 130.0
+[entries.gas.dry_volume_percent]
+carbon_dioxide = 2.6
+illuminants = 3.3
+oxygen = 0.3
+hydrogen = 57.3
+carbon_monoxide = 6.2
+methane = 27.5
+ethane = 0.1
+nitrogen = 2.7
+
+[[entries]]
+sample = "usbm-b510-395"
+description = "B-bed, Michel mine, British Columbia"
+usable = true
+locators = "B510 Table 1 p.6, Table 5 p.14, Table 7 p.16, Table 10 p.29; coal No. 395"
+[entries.coal_percent]
+dry_mmf_fixed_carbon = 72.3
+moisture = 1.4
+volatile_matter = 25.4
+fixed_carbon = 63.5
+ash = 9.7
+hydrogen = 4.9
+carbon = 77.8
+nitrogen = 1.4
+oxygen = 5.5
+sulfur = 0.7
+air_drying_loss = 0.6
+[entries.yield_percent]
+coke = 76.3
+gas = 12.9
+tar = 4.4
+light_oil = 0.74
+free_ammonia = 0.198
+liquor = 4.1
+total = 98.6
+[entries.per_short_ton]
+gas_cubic_feet = 10150.0
+tar_gallons = 9.0
+light_oil_in_gas_gallons = 2.04
+light_oil_tar_to_170c_gallons = 0.28
+ammonium_sulfate_pounds = 20.4
+[entries.coke_dry_percent]
+volatile_matter = 2.2
+fixed_carbon = 85.2
+ash = 12.6
+hydrogen = 0.5
+carbon = 84.6
+nitrogen = 1.3
+oxygen = 0.4
+sulfur = 0.6
+heating_value_btu_per_lb = 12610.0
+[entries.gas]
+specific_gravity = 0.338
+btu_per_cubic_foot_determined = 567.0
+btu_per_cubic_foot_calculated = 549.0
+btu_per_pound_of_coal = 2880.0
+hydrogen_sulfide_grains_per_100_cubic_feet = 210.0
+[entries.gas.dry_volume_percent]
+carbon_dioxide = 1.9
+illuminants = 3.7
+oxygen = 0.4
+hydrogen = 57.3
+carbon_monoxide = 4.9
+methane = 29.2
+ethane = 0.2
+nitrogen = 2.4
+
+[[entries]]
+sample = "usbm-b510-401"
+description = "No. 5 Elk River bed (prospect), Aldridge Creek, British Columbia"
+usable = true
+locators = "B510 Table 1 p.6, Table 5 p.14, Table 7 p.16, Table 10 p.29; coal No. 401"
+[entries.coal_percent]
+dry_mmf_fixed_carbon = 71.4
+moisture = 3.2
+volatile_matter = 23.8
+fixed_carbon = 54.7
+ash = 18.3
+hydrogen = 4.4
+carbon = 67.5
+nitrogen = 1.5
+oxygen = 7.6
+sulfur = 0.7
+air_drying_loss = 1.9
+[entries.yield_percent]
+coke = 76.2
+gas = 12.0
+tar = 3.8
+light_oil = 0.71
+free_ammonia = 0.211
+liquor = 6.0
+total = 98.9
+[entries.per_short_ton]
+gas_cubic_feet = 9050.0
+tar_gallons = 7.9
+light_oil_in_gas_gallons = 1.96
+light_oil_tar_to_170c_gallons = 0.23
+ammonium_sulfate_pounds = 24.7
+[entries.coke_dry_percent]
+volatile_matter = 1.2
+fixed_carbon = 75.1
+ash = 23.7
+hydrogen = 0.6
+carbon = 73.6
+nitrogen = 1.3
+oxygen = 0.1
+sulfur = 0.7
+heating_value_btu_per_lb = 10880.0
+[entries.gas]
+specific_gravity = 0.351
+btu_per_cubic_foot_determined = 548.0
+btu_per_cubic_foot_calculated = 544.0
+btu_per_pound_of_coal = 2480.0
+hydrogen_sulfide_grains_per_100_cubic_feet = 230.0
+[entries.gas.dry_volume_percent]
+carbon_dioxide = 2.4
+illuminants = 3.2
+oxygen = 0.3
+hydrogen = 56.9
+carbon_monoxide = 6.0
+methane = 29.3
+ethane = 0.2
+nitrogen = 1.7
+
+[[entries]]
+sample = "usbm-b510-402"
+description = "No. 4 Elk River bed (prospect), Aldridge Creek, British Columbia"
+usable = true
+note = "Table 1 prints this row as a second 401; Tables 5, 7 and 10 order it as 402. Coke ultimate analysis plus ash sums to 100.6 % as printed."
+locators = "B510 Table 1 p.6, Table 5 p.14, Table 7 p.16, Table 10 p.29; coal No. 402"
+[entries.coal_percent]
+dry_mmf_fixed_carbon = 74.6
+moisture = 3.0
+volatile_matter = 23.3
+fixed_carbon = 65.9
+ash = 7.8
+hydrogen = 4.8
+carbon = 77.8
+nitrogen = 1.4
+oxygen = 7.5
+sulfur = 0.7
+air_drying_loss = 1.8
+[entries.yield_percent]
+coke = 76.7
+gas = 12.0
+tar = 3.5
+light_oil = 0.75
+free_ammonia = 0.278
+liquor = 5.8
+total = 99.0
+[entries.per_short_ton]
+gas_cubic_feet = 9800.0
+tar_gallons = 7.3
+light_oil_in_gas_gallons = 2.08
+light_oil_tar_to_170c_gallons = 0.19
+ammonium_sulfate_pounds = 28.4
+[entries.coke_dry_percent]
+volatile_matter = 1.3
+fixed_carbon = 88.0
+ash = 10.7
+hydrogen = 0.6
+carbon = 86.6
+nitrogen = 1.9
+oxygen = 0.1
+sulfur = 0.7
+heating_value_btu_per_lb = 12850.0
+[entries.gas]
+specific_gravity = 0.326
+btu_per_cubic_foot_determined = 550.0
+btu_per_cubic_foot_calculated = 526.0
+btu_per_pound_of_coal = 2700.0
+hydrogen_sulfide_grains_per_100_cubic_feet = 200.0
+[entries.gas.dry_volume_percent]
+carbon_dioxide = 1.4
+illuminants = 2.9
+oxygen = 0.4
+hydrogen = 59.2
+carbon_monoxide = 5.2
+methane = 29.2
+ethane = 0.3
+nitrogen = 1.4
+
+[[entries]]
+sample = "usbm-b510-399"
+description = "Peace River district, British Columbia"
+usable = true
+locators = "B510 Table 1 p.6, Table 5 p.14, Table 7 p.16, Table 10 p.29; coal No. 399"
+[entries.coal_percent]
+dry_mmf_fixed_carbon = 67.0
+moisture = 3.1
+volatile_matter = 30.7
+fixed_carbon = 61.3
+ash = 4.9
+hydrogen = 5.1
+carbon = 78.8
+nitrogen = 1.3
+oxygen = 9.2
+sulfur = 0.7
+air_drying_loss = 1.4
+[entries.yield_percent]
+coke = 70.9
+gas = 15.0
+tar = 5.1
+light_oil = 1.07
+free_ammonia = 0.184
+liquor = 6.9
+total = 99.2
+[entries.per_short_ton]
+gas_cubic_feet = 10400.0
+tar_gallons = 10.5
+light_oil_in_gas_gallons = 2.93
+light_oil_tar_to_170c_gallons = 0.43
+ammonium_sulfate_pounds = 23.6
+[entries.coke_dry_percent]
+volatile_matter = 1.3
+fixed_carbon = 91.6
+ash = 7.1
+hydrogen = 0.6
+carbon = 89.8
+nitrogen = 1.2
+oxygen = 0.7
+sulfur = 0.6
+heating_value_btu_per_lb = 13370.0
+[entries.gas]
+specific_gravity = 0.383
+btu_per_cubic_foot_determined = 574.0
+btu_per_cubic_foot_calculated = 565.0
+btu_per_pound_of_coal = 2980.0
+hydrogen_sulfide_grains_per_100_cubic_feet = 330.0
+[entries.gas.dry_volume_percent]
+carbon_dioxide = 2.3
+illuminants = 4.5
+oxygen = 0.3
+hydrogen = 53.3
+carbon_monoxide = 8.2
+methane = 30.2
+ethane = 0.0
+nitrogen = 1.1
+
+[[entries]]
+sample = "usbm-b510-400"
+description = "Robertson mine, Graham Island, British Columbia"
+usable = true
+locators = "B510 Table 1 p.6, Table 5 p.14, Table 7 p.16, Table 10 p.29; coal No. 400"
+[entries.coal_percent]
+dry_mmf_fixed_carbon = 68.9
+moisture = 2.9
+volatile_matter = 21.2
+fixed_carbon = 38.6
+ash = 37.3
+hydrogen = 3.7
+carbon = 49.4
+nitrogen = 0.7
+oxygen = 8.3
+sulfur = 0.6
+air_drying_loss = 0.9
+[entries.yield_percent]
+coke = 78.7
+gas = 10.6
+tar = 2.4
+light_oil = 0.61
+free_ammonia = 0.12
+liquor = 5.7
+total = 98.1
+[entries.per_short_ton]
+gas_cubic_feet = 7300.0
+tar_gallons = 4.9
+light_oil_in_gas_gallons = 1.68
+light_oil_tar_to_170c_gallons = 0.13
+ammonium_sulfate_pounds = 14.4
+[entries.coke_dry_percent]
+volatile_matter = 1.5
+fixed_carbon = 51.2
+ash = 47.3
+hydrogen = 0.3
+carbon = 51.2
+nitrogen = 0.6
+oxygen = 0.1
+sulfur = 0.5
+heating_value_btu_per_lb = 7570.0
+[entries.gas]
+specific_gravity = 0.384
+btu_per_cubic_foot_determined = 537.0
+btu_per_cubic_foot_calculated = 544.0
+btu_per_pound_of_coal = 1960.0
+hydrogen_sulfide_grains_per_100_cubic_feet = 200.0
+[entries.gas.dry_volume_percent]
+carbon_dioxide = 2.9
+illuminants = 4.0
+oxygen = 0.3
+hydrogen = 55.3
+carbon_monoxide = 9.1
+methane = 26.1
+ethane = 1.0
+nitrogen = 1.3
+
+[[entries]]
+sample = "usbm-b510-398"
+description = "Washington coal No. 398 (B510 Table 18)"
+usable = true
+locators = "B510 Table 1 p.6, Table 5 p.14, Table 7 p.16, Table 10 p.29; coal No. 398"
+[entries.coal_percent]
+dry_mmf_fixed_carbon = 55.7
+moisture = 4.8
+volatile_matter = 37.9
+fixed_carbon = 46.2
+ash = 11.1
+hydrogen = 5.7
+carbon = 69.8
+nitrogen = 1.8
+oxygen = 11.2
+sulfur = 0.4
+air_drying_loss = 3.3
+[entries.yield_percent]
+coke = 63.2
+gas = 17.5
+tar = 7.2
+light_oil = 1.25
+free_ammonia = 0.277
+liquor = 8.3
+total = 97.7
+[entries.per_short_ton]
+gas_cubic_feet = 10500.0
+tar_gallons = 14.6
+light_oil_in_gas_gallons = 3.45
+light_oil_tar_to_170c_gallons = 0.52
+ammonium_sulfate_pounds = 34.6
+[entries.coke_dry_percent]
+volatile_matter = 2.0
+fixed_carbon = 80.5
+ash = 17.5
+hydrogen = 0.5
+carbon = 79.9
+nitrogen = 1.5
+oxygen = 0.3
+sulfur = 0.3
+heating_value_btu_per_lb = 11940.0
+[entries.gas]
+specific_gravity = 0.443
+btu_per_cubic_foot_determined = 642.0
+btu_per_cubic_foot_calculated = 633.0
+btu_per_pound_of_coal = 3370.0
+hydrogen_sulfide_grains_per_100_cubic_feet = 130.0
+[entries.gas.dry_volume_percent]
+carbon_dioxide = 2.9
+illuminants = 6.9
+oxygen = 0.3
+hydrogen = 45.5
+carbon_monoxide = 8.1
+methane = 34.0
+ethane = 1.0
+nitrogen = 1.3
+
+[[entries]]
+sample = "usbm-b510-446"
+description = "Wilkeson No. 3 bed, Washington"
+usable = true
+locators = "B510 Table 1 p.6, Table 5 p.14, Table 7 p.16, Table 10 p.29; coal No. 446"
+[entries.coal_percent]
+dry_mmf_fixed_carbon = 63.3
+moisture = 3.8
+volatile_matter = 32.1
+fixed_carbon = 53.4
+ash = 10.7
+hydrogen = 5.5
+carbon = 71.9
+nitrogen = 2.0
+oxygen = 9.5
+sulfur = 0.4
+air_drying_loss = 2.3
+[entries.yield_percent]
+coke = 69.4
+gas = 15.4
+tar = 6.3
+light_oil = 1.2
+free_ammonia = 0.322
+liquor = 7.2
+total = 99.8
+[entries.per_short_ton]
+gas_cubic_feet = 10450.0
+tar_gallons = 12.7
+light_oil_in_gas_gallons = 3.32
+light_oil_tar_to_170c_gallons = 0.72
+ammonium_sulfate_pounds = 36.3
+[entries.coke_dry_percent]
+volatile_matter = 2.4
+fixed_carbon = 82.0
+ash = 15.6
+hydrogen = 0.5
+carbon = 81.3
+nitrogen = 1.9
+oxygen = 0.2
+sulfur = 0.5
+heating_value_btu_per_lb = 12070.0
+[entries.gas]
+specific_gravity = 0.392
+btu_per_cubic_foot_determined = 623.0
+btu_per_cubic_foot_calculated = 613.0
+btu_per_pound_of_coal = 3260.0
+hydrogen_sulfide_grains_per_100_cubic_feet = 170.0
+[entries.gas.dry_volume_percent]
+carbon_dioxide = 2.2
+illuminants = 5.6
+oxygen = 0.3
+hydrogen = 50.4
+carbon_monoxide = 5.7
+methane = 34.0
+ethane = 0.6
+nitrogen = 1.2
+
+[[entries]]
+sample = "usbm-b510-447"
+description = "Wilkeson No. 2 bed, Washington"
+usable = true
+locators = "B510 Table 1 p.6, Table 5 p.14, Table 7 p.16, Table 10 p.29; coal No. 447"
+[entries.coal_percent]
+dry_mmf_fixed_carbon = 65.0
+moisture = 2.0
+volatile_matter = 31.0
+fixed_carbon = 55.3
+ash = 11.7
+hydrogen = 5.2
+carbon = 73.2
+nitrogen = 2.2
+oxygen = 7.3
+sulfur = 0.4
+air_drying_loss = 0.2
+[entries.yield_percent]
+coke = 71.2
+gas = 14.9
+tar = 5.9
+light_oil = 1.13
+free_ammonia = 0.345
+liquor = 5.2
+total = 98.7
+[entries.per_short_ton]
+gas_cubic_feet = 10400.0
+tar_gallons = 12.0
+light_oil_in_gas_gallons = 3.11
+light_oil_tar_to_170c_gallons = 0.54
+ammonium_sulfate_pounds = 36.0
+[entries.coke_dry_percent]
+volatile_matter = 1.8
+fixed_carbon = 81.8
+ash = 16.4
+hydrogen = 0.5
+carbon = 80.3
+nitrogen = 1.9
+oxygen = 0.5
+sulfur = 0.4
+heating_value_btu_per_lb = 11970.0
+[entries.gas]
+specific_gravity = 0.382
+btu_per_cubic_foot_determined = 631.0
+btu_per_cubic_foot_calculated = 620.0
+btu_per_pound_of_coal = 3280.0
+hydrogen_sulfide_grains_per_100_cubic_feet = 190.0
+[entries.gas.dry_volume_percent]
+carbon_dioxide = 1.5
+illuminants = 5.8
+oxygen = 0.3
+hydrogen = 51.3
+carbon_monoxide = 5.3
+methane = 33.8
+ethane = 0.8
+nitrogen = 1.2
+

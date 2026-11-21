@@ -7,6 +7,8 @@
 //! coal fixed carbon is a test result, not elemental C.
 
 pub mod assay;
+pub mod balance;
+pub mod carbonization;
 pub mod equilibrium;
 pub mod lot;
 pub mod reduction;

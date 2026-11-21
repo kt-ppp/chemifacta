@@ -1,0 +1,1580 @@
+# MET1b-2 low-temperature (500 C) carbonization assay yields (2026-11-21).
+# Source: Gomez, M. and Donaven, D.J. (1971), Prediction of low-temperature
+# carbonization properties of coal in advance of mining, US Bureau of Mines
+# Report of Investigations 7561 (ledger source usbm-ri7561, public domain).
+# Appendix B (printed pp.63-67, PDF pp.69-73): response-surface regression
+# models in the variables of the proximate and ultimate analyses; coefficients
+# transcribed from the page images. Table 6 (printed p.11): ranges of the 299
+# construction samples; Table 7 (printed p.11): standard error of estimate.
+# Conditions (printed p.10): two Bureau bench-scale assay units, end
+# temperature 500 C ("Both assay units give essentially the same results").
+#
+# Checks of the transcription against Appendix A (printed pp.56-62):
+#  - Variable X(25) is printed as ((VD/FX)**3)*(OTC**3); the equations are
+#    reproduced only with (VD**3)*(OTC**3) (back-solved from three models).
+#    The model code uses VD**3 * OTC**3 (see `misprint` below).
+#  - The hydrogen equation (variables R(1)-R(38)) is NOT reproduced from the
+#    printed definitions (R(14) is printed twice; other misprints unresolved).
+#    It is transcribed for the record and flagged `usable = false`.
+#  - The other seven equations reproduce the 29 image-checked Appendix A rows
+#    in `[[validation_rows]]` with errors at or below the published standard
+#    errors (tests/all/carbonization.rs).
+schema_version = 1
+source = "usbm-ri7561"
+end_temperature_k = 773.15
+basis = "WAT = moisture as received; VD, FX, AD = volatile matter, fixed carbon, ash, dry; HY, CA, OX = hydrogen, carbon, oxygen, moisture- and ash-free; ratios atomic"
+misprint = "X(25) printed ((VD/FX)**3)*(OTC**3); used (VD**3)*(OTC**3)"
+[input_range_percent]
+# Table 6 (printed p.11), minimum and maximum of the construction samples.
+moisture_as_received = [0.8, 53.4]
+volatile_matter_dry = [7.1, 65.3]
+fixed_carbon_dry = [15.6, 79.6]
+ash_dry = [2.1, 66.1]
+sulfur_maf = [0.1, 6.7]
+hydrogen_maf = [3.1, 6.9]
+carbon_maf = [57.7, 93.0]
+oxygen_maf = [1.7, 35.4]
+
+[output_range_percent]
+# Table 6 (printed p.11): observed assay yields (maf) and gas components.
+char_maf_percent = [46.7, 99.2]
+tar_plus_light_oil_maf_percent = [0.1, 26.4]
+liquor_maf_percent = [0.3, 16.4]
+gas_plus_hydrogen_sulfide_maf_percent = [0.2, 28.0]
+carbon_dioxide_volume_percent = [0.6, 78.0]
+hydrogen_volume_percent = [4.6, 32.2]
+carbon_monoxide_volume_percent = [1.0, 24.5]
+methane_plus_ethane_volume_percent = [4.9, 76.8]
+[[models]]
+name = "char_maf_percent"
+label = "Char or coke, maf, percent"
+locator = "RI 7561 Appendix B, printed p.63 (PDF p.69)"
+standard_error = 1.256
+r_squared = 0.978
+usable = true
+intercept = 221.46222
+[[models.terms]]
+variable = "X1"
+coefficient = 32.183620
+[[models.terms]]
+variable = "X3"
+coefficient = 46.169168
+[[models.terms]]
+variable = "X4"
+coefficient = -19.347834
+[[models.terms]]
+variable = "X5"
+coefficient = 43.058645
+[[models.terms]]
+variable = "X6"
+coefficient = -846.76555
+[[models.terms]]
+variable = "X9"
+coefficient = 2733.2522
+[[models.terms]]
+variable = "X11"
+coefficient = -0.62215427
+[[models.terms]]
+variable = "X12"
+coefficient = -0.085351916
+[[models.terms]]
+variable = "X14"
+coefficient = -5.4813049
+[[models.terms]]
+variable = "X15"
+coefficient = 1922.8713
+[[models.terms]]
+variable = "X16"
+coefficient = -3386.8126
+[[models.terms]]
+variable = "X17"
+coefficient = 0.54185822
+[[models.terms]]
+variable = "X18"
+coefficient = -0.23898774
+[[models.terms]]
+variable = "X19"
+coefficient = 2.1491406
+[[models.terms]]
+variable = "X20"
+coefficient = 73.193038
+[[models.terms]]
+variable = "X21"
+coefficient = -1.2884805
+[[models.terms]]
+variable = "X24"
+coefficient = 377.67449
+[[models.terms]]
+variable = "X25"
+coefficient = -0.033821579
+[[models.terms]]
+variable = "X27"
+coefficient = -0.15598256
+[[models.terms]]
+variable = "X28"
+coefficient = -0.001544519
+[[models.terms]]
+variable = "X29"
+coefficient = -0.002110191
+[[models.terms]]
+variable = "X30"
+coefficient = -0.077262655
+[[models.terms]]
+variable = "X34"
+coefficient = -35.273247
+[[models.terms]]
+variable = "X35"
+coefficient = 1.3822052
+[[models.terms]]
+variable = "X36"
+coefficient = 0.042780998
+[[models.terms]]
+variable = "X42"
+coefficient = 0.054473745
+[[models.terms]]
+variable = "X44"
+coefficient = -0.019320818
+[[models.terms]]
+variable = "X45"
+coefficient = -2.2511796e-04
+[[models.terms]]
+variable = "X46"
+coefficient = 1.2134755e04
+[[models.terms]]
+variable = "X47"
+coefficient = -2.3363420e04
+[[models.terms]]
+variable = "X48"
+coefficient = 5.8615073e-06
+[[models.terms]]
+variable = "X49"
+coefficient = 3.6303535e-05
+[[models.terms]]
+variable = "X50"
+coefficient = -1.4916424e-07
+[[models.terms]]
+variable = "X51"
+coefficient = 0.001382880
+[[models.terms]]
+variable = "X52"
+coefficient = -2.4093266e-06
+[[models.terms]]
+variable = "X53"
+coefficient = -137.51632
+[[models.terms]]
+variable = "X57"
+coefficient = 0.003114825
+[[models.terms]]
+variable = "X59"
+coefficient = -0.050320964
+[[models.terms]]
+variable = "X61"
+coefficient = 1.1486147
+[[models.terms]]
+variable = "X64"
+coefficient = -0.057590954
+[[models.terms]]
+variable = "X65"
+coefficient = 5.4925028e-04
+[[models.terms]]
+variable = "X66"
+coefficient = 0.11030856
+[[models.terms]]
+variable = "X67"
+coefficient = -2.7530239e-06
+[[models.terms]]
+variable = "X69"
+coefficient = -13.013066
+
+[[models]]
+name = "tar_plus_light_oil_maf_percent"
+label = "Tar plus light oil, maf, percent"
+locator = "RI 7561 Appendix B, printed p.63 (PDF p.69)"
+standard_error = 1.21
+r_squared = 0.933
+usable = true
+intercept = -0.27135654
+[[models.terms]]
+variable = "X2"
+coefficient = -0.56500874
+[[models.terms]]
+variable = "X4"
+coefficient = -1.2228748
+[[models.terms]]
+variable = "X6"
+coefficient = 89.825966
+[[models.terms]]
+variable = "X11"
+coefficient = 0.20934083
+[[models.terms]]
+variable = "X12"
+coefficient = -0.45057226
+[[models.terms]]
+variable = "X13"
+coefficient = -345.69514
+[[models.terms]]
+variable = "X14"
+coefficient = -7.8579186
+[[models.terms]]
+variable = "X16"
+coefficient = 216.42048
+[[models.terms]]
+variable = "X17"
+coefficient = 1.8151494
+[[models.terms]]
+variable = "X21"
+coefficient = -0.61306565
+[[models.terms]]
+variable = "X22"
+coefficient = 7.9646624
+[[models.terms]]
+variable = "X25"
+coefficient = 7.0673889e-03
+[[models.terms]]
+variable = "X26"
+coefficient = -0.085182997
+[[models.terms]]
+variable = "X27"
+coefficient = 0.030422308
+[[models.terms]]
+variable = "X28"
+coefficient = -1.2355260e-03
+[[models.terms]]
+variable = "X29"
+coefficient = 9.9023017e-04
+[[models.terms]]
+variable = "X30"
+coefficient = -0.29929305
+[[models.terms]]
+variable = "X31"
+coefficient = -0.11665877
+[[models.terms]]
+variable = "X32"
+coefficient = 9.7992835e-03
+[[models.terms]]
+variable = "X35"
+coefficient = -0.47448345
+[[models.terms]]
+variable = "X36"
+coefficient = 8.5577059e-03
+[[models.terms]]
+variable = "X37"
+coefficient = -0.092982817
+[[models.terms]]
+variable = "X39"
+coefficient = -16.861318
+[[models.terms]]
+variable = "X40"
+coefficient = 70.628046
+[[models.terms]]
+variable = "X41"
+coefficient = 0.48575462
+[[models.terms]]
+variable = "X42"
+coefficient = -0.022791323
+[[models.terms]]
+variable = "X43"
+coefficient = 8.9389092
+[[models.terms]]
+variable = "X49"
+coefficient = -7.7380923e-06
+[[models.terms]]
+variable = "X52"
+coefficient = -4.9839396e-07
+[[models.terms]]
+variable = "X57"
+coefficient = 8.4309010e-04
+[[models.terms]]
+variable = "X59"
+coefficient = 0.053653806
+[[models.terms]]
+variable = "X60"
+coefficient = -5.8529524e-03
+[[models.terms]]
+variable = "X62"
+coefficient = 23.531214
+[[models.terms]]
+variable = "X63"
+coefficient = 7.3263891
+[[models.terms]]
+variable = "X67"
+coefficient = -2.1368505e-06
+[[models.terms]]
+variable = "X68"
+coefficient = 6.8999103e-10
+
+[[models]]
+name = "liquor_maf_percent"
+label = "Liquor (water of decomposition), maf, percent"
+locator = "RI 7561 Appendix B, printed p.63 (PDF p.69)"
+standard_error = 1.053
+r_squared = 0.894
+usable = true
+intercept = -3.8848206
+[[models.terms]]
+variable = "X2"
+coefficient = 0.28355428
+[[models.terms]]
+variable = "X4"
+coefficient = 13.038746
+[[models.terms]]
+variable = "X6"
+coefficient = 111.76612
+[[models.terms]]
+variable = "X12"
+coefficient = 0.39185069
+[[models.terms]]
+variable = "X13"
+coefficient = -745.41775
+[[models.terms]]
+variable = "X14"
+coefficient = 2.6950296
+[[models.terms]]
+variable = "X16"
+coefficient = 757.29638
+[[models.terms]]
+variable = "X18"
+coefficient = 0.30531031
+[[models.terms]]
+variable = "X19"
+coefficient = -1.4252732
+[[models.terms]]
+variable = "X20"
+coefficient = -14.333145
+[[models.terms]]
+variable = "X22"
+coefficient = -7.2289740
+[[models.terms]]
+variable = "X23"
+coefficient = -180.84954
+[[models.terms]]
+variable = "X25"
+coefficient = 0.014699489
+[[models.terms]]
+variable = "X27"
+coefficient = -0.086702255
+[[models.terms]]
+variable = "X28"
+coefficient = 0.002115919
+[[models.terms]]
+variable = "X30"
+coefficient = 0.088037092
+[[models.terms]]
+variable = "X31"
+coefficient = 0.15305030
+[[models.terms]]
+variable = "X32"
+coefficient = 0.051848037
+[[models.terms]]
+variable = "X33"
+coefficient = -116.87044
+[[models.terms]]
+variable = "X36"
+coefficient = -0.027533950
+[[models.terms]]
+variable = "X37"
+coefficient = 0.044581778
+[[models.terms]]
+variable = "X39"
+coefficient = 16.083492
+[[models.terms]]
+variable = "X41"
+coefficient = -1.1226932
+[[models.terms]]
+variable = "X44"
+coefficient = -0.052723794
+[[models.terms]]
+variable = "X46"
+coefficient = 2954.4452
+[[models.terms]]
+variable = "X48"
+coefficient = 3.8825346e-06
+[[models.terms]]
+variable = "X49"
+coefficient = -2.2072045e-05
+[[models.terms]]
+variable = "X50"
+coefficient = -1.3931404e-07
+[[models.terms]]
+variable = "X51"
+coefficient = -5.3957705e-04
+[[models.terms]]
+variable = "X52"
+coefficient = 1.7930411e-06
+[[models.terms]]
+variable = "X56"
+coefficient = 6.4729598e-08
+[[models.terms]]
+variable = "X57"
+coefficient = -0.001548456
+[[models.terms]]
+variable = "X60"
+coefficient = -0.002352490
+[[models.terms]]
+variable = "X61"
+coefficient = -0.57383726
+[[models.terms]]
+variable = "X62"
+coefficient = 26.634950
+[[models.terms]]
+variable = "X63"
+coefficient = -2.1501256
+[[models.terms]]
+variable = "X64"
+coefficient = 0.025380571
+[[models.terms]]
+variable = "X65"
+coefficient = -1.9025886e-04
+
+[[models]]
+name = "gas_plus_hydrogen_sulfide_maf_percent"
+label = "Gas plus hydrogen sulfide, maf, percent"
+locator = "RI 7561 Appendix B, printed p.64 (PDF p.70)"
+standard_error = 0.95
+r_squared = 0.963
+usable = true
+intercept = -6.0184154
+[[models.terms]]
+variable = "X1"
+coefficient = -35.498707
+[[models.terms]]
+variable = "X2"
+coefficient = 2.0704499
+[[models.terms]]
+variable = "X5"
+coefficient = -33.381720
+[[models.terms]]
+variable = "X6"
+coefficient = 296.22536
+[[models.terms]]
+variable = "X8"
+coefficient = -6.3864323
+[[models.terms]]
+variable = "X10"
+coefficient = -41.141590
+[[models.terms]]
+variable = "X11"
+coefficient = -0.23399852
+[[models.terms]]
+variable = "X12"
+coefficient = -0.085822443
+[[models.terms]]
+variable = "X14"
+coefficient = 4.1388844
+[[models.terms]]
+variable = "X15"
+coefficient = 319.52264
+[[models.terms]]
+variable = "X16"
+coefficient = -201.51733
+[[models.terms]]
+variable = "X18"
+coefficient = 0.56327253
+[[models.terms]]
+variable = "X20"
+coefficient = 16.233729
+[[models.terms]]
+variable = "X25"
+coefficient = 0.006490185
+[[models.terms]]
+variable = "X27"
+coefficient = 0.030348318
+[[models.terms]]
+variable = "X29"
+coefficient = 6.9644846e-04
+[[models.terms]]
+variable = "X31"
+coefficient = -0.092593731
+[[models.terms]]
+variable = "X32"
+coefficient = -0.015558931
+[[models.terms]]
+variable = "X34"
+coefficient = 4.4528134
+[[models.terms]]
+variable = "X36"
+coefficient = -0.050305684
+[[models.terms]]
+variable = "X37"
+coefficient = -0.014293127
+[[models.terms]]
+variable = "X38"
+coefficient = 2.7073665
+[[models.terms]]
+variable = "X45"
+coefficient = 4.2822848e-05
+[[models.terms]]
+variable = "X46"
+coefficient = -4089.5075
+[[models.terms]]
+variable = "X48"
+coefficient = -9.208024e-07
+[[models.terms]]
+variable = "X49"
+coefficient = -1.3282611e-05
+[[models.terms]]
+variable = "X52"
+coefficient = 6.2758381e-07
+[[models.terms]]
+variable = "X58"
+coefficient = 0.003260714
+[[models.terms]]
+variable = "X59"
+coefficient = -0.013007286
+[[models.terms]]
+variable = "X60"
+coefficient = 7.6346169e-04
+[[models.terms]]
+variable = "X63"
+coefficient = -3.7185676
+[[models.terms]]
+variable = "X64"
+coefficient = 0.056294025
+[[models.terms]]
+variable = "X65"
+coefficient = -6.4625439e-04
+[[models.terms]]
+variable = "X66"
+coefficient = -0.027685493
+[[models.terms]]
+variable = "X67"
+coefficient = -8.0910370e-06
+[[models.terms]]
+variable = "X68"
+coefficient = 1.7907827e-09
+
+[[models]]
+name = "carbon_dioxide_volume_percent"
+label = "Carbon dioxide, hydrogen-sulfide- and air-free, volume-percent"
+locator = "RI 7561 Appendix B, printed p.64 (PDF p.70)"
+standard_error = 3.386
+r_squared = 0.971
+usable = true
+intercept = 680.97160
+[[models.terms]]
+variable = "X1"
+coefficient = -123.08470
+[[models.terms]]
+variable = "X2"
+coefficient = 4.1654728
+[[models.terms]]
+variable = "X3"
+coefficient = 94.605726
+[[models.terms]]
+variable = "X4"
+coefficient = 24.681184
+[[models.terms]]
+variable = "X5"
+coefficient = -108.77495
+[[models.terms]]
+variable = "X6"
+coefficient = 1223.9861
+[[models.terms]]
+variable = "X7"
+coefficient = -0.48222554
+[[models.terms]]
+variable = "X9"
+coefficient = -6176.7428
+[[models.terms]]
+variable = "X12"
+coefficient = 0.44476145
+[[models.terms]]
+variable = "X13"
+coefficient = 787.83962
+[[models.terms]]
+variable = "X18"
+coefficient = 1.4117265
+[[models.terms]]
+variable = "X21"
+coefficient = 0.91603120
+[[models.terms]]
+variable = "X27"
+coefficient = -0.20243463
+[[models.terms]]
+variable = "X28"
+coefficient = -0.001911412
+[[models.terms]]
+variable = "X29"
+coefficient = 0.003458659
+[[models.terms]]
+variable = "X35"
+coefficient = 1.6409382
+[[models.terms]]
+variable = "X36"
+coefficient = -0.12692472
+[[models.terms]]
+variable = "X38"
+coefficient = 6.5145053
+[[models.terms]]
+variable = "X42"
+coefficient = 0.026200370
+[[models.terms]]
+variable = "X47"
+coefficient = -7.4270444e04
+[[models.terms]]
+variable = "X53"
+coefficient = -522.03015
+[[models.terms]]
+variable = "X56"
+coefficient = -1.7850579e-08
+[[models.terms]]
+variable = "X57"
+coefficient = -9.8858671e-04
+[[models.terms]]
+variable = "X59"
+coefficient = -0.078537858
+[[models.terms]]
+variable = "X61"
+coefficient = -1.2137389
+[[models.terms]]
+variable = "X62"
+coefficient = -37.675168
+[[models.terms]]
+variable = "X63"
+coefficient = -6.0204025
+[[models.terms]]
+variable = "X64"
+coefficient = 0.098975410
+[[models.terms]]
+variable = "X66"
+coefficient = 0.16955996
+[[models.terms]]
+variable = "X67"
+coefficient = -3.6477894e-05
+[[models.terms]]
+variable = "X68"
+coefficient = 2.6496037e-09
+[[models.terms]]
+variable = "X69"
+coefficient = -54.489966
+
+[[models]]
+name = "hydrogen_volume_percent"
+label = "Hydrogen, hydrogen-sulfide- and air-free, volume-percent"
+locator = "RI 7561 Appendix B, printed p.64 (PDF p.70)"
+standard_error = 2.432
+r_squared = 0.618
+usable = false
+note = "Not reproduced from the printed R-variable definitions; not used."
+intercept = -739.37445
+[[models.terms]]
+variable = "R1"
+coefficient = -1.2392230e06
+[[models.terms]]
+variable = "R2"
+coefficient = 6.7362046e06
+[[models.terms]]
+variable = "R3"
+coefficient = 110.58965
+[[models.terms]]
+variable = "R4"
+coefficient = 1.0910598e03
+[[models.terms]]
+variable = "R5"
+coefficient = -547.52067
+[[models.terms]]
+variable = "R6"
+coefficient = -16.332941
+[[models.terms]]
+variable = "R7"
+coefficient = -94.965721
+[[models.terms]]
+variable = "R8"
+coefficient = 60.161967
+[[models.terms]]
+variable = "R9"
+coefficient = -2.8146582
+[[models.terms]]
+variable = "R10"
+coefficient = 0.39554677
+[[models.terms]]
+variable = "R11"
+coefficient = 0.022768046
+[[models.terms]]
+variable = "R12"
+coefficient = 586.37746
+[[models.terms]]
+variable = "R13"
+coefficient = 56.303044
+[[models.terms]]
+variable = "R14"
+coefficient = -1.0203125
+[[models.terms]]
+variable = "R15"
+coefficient = 3.9115535e-07
+[[models.terms]]
+variable = "R16"
+coefficient = -0.54534689
+[[models.terms]]
+variable = "R17"
+coefficient = -0.17550351
+[[models.terms]]
+variable = "R18"
+coefficient = 1.7589676
+[[models.terms]]
+variable = "R19"
+coefficient = 9.4503483e-05
+[[models.terms]]
+variable = "R20"
+coefficient = -4.0307199e-07
+[[models.terms]]
+variable = "R21"
+coefficient = -8.4545731e-04
+[[models.terms]]
+variable = "R22"
+coefficient = -2.8364336e-03
+[[models.terms]]
+variable = "R23"
+coefficient = -6.8886649e-05
+[[models.terms]]
+variable = "R24"
+coefficient = -6.7077643e-06
+[[models.terms]]
+variable = "R25"
+coefficient = 1.1525743e-05
+[[models.terms]]
+variable = "R26"
+coefficient = -6.6828597e-05
+[[models.terms]]
+variable = "R27"
+coefficient = -5.5138690e03
+[[models.terms]]
+variable = "R28"
+coefficient = 1.4800974e04
+[[models.terms]]
+variable = "R29"
+coefficient = -1.3198005e05
+[[models.terms]]
+variable = "R30"
+coefficient = -0.33623727
+[[models.terms]]
+variable = "R31"
+coefficient = 1.8388064e-06
+[[models.terms]]
+variable = "R32"
+coefficient = 2.3490079e-03
+[[models.terms]]
+variable = "R33"
+coefficient = -3.9782900e-07
+[[models.terms]]
+variable = "R34"
+coefficient = 1.5884546e-11
+[[models.terms]]
+variable = "R35"
+coefficient = 9.3571196e-03
+[[models.terms]]
+variable = "R36"
+coefficient = -5.0991703e-07
+[[models.terms]]
+variable = "R37"
+coefficient = 2.4907140e-03
+[[models.terms]]
+variable = "R38"
+coefficient = 0.14992833
+
+[[models]]
+name = "carbon_monoxide_volume_percent"
+label = "Carbon monoxide, hydrogen-sulfide- and air-free, volume-percent"
+locator = "RI 7561 Appendix B, printed p.65 (PDF p.71)"
+standard_error = 1.28
+r_squared = 0.924
+usable = true
+intercept = 443.64648
+[[models.terms]]
+variable = "X1"
+coefficient = 82.630865
+[[models.terms]]
+variable = "X2"
+coefficient = 2.8676019
+[[models.terms]]
+variable = "X3"
+coefficient = 115.79421
+[[models.terms]]
+variable = "X5"
+coefficient = -9.9889246
+[[models.terms]]
+variable = "X8"
+coefficient = 377.41074
+[[models.terms]]
+variable = "X9"
+coefficient = -7765.2064
+[[models.terms]]
+variable = "X10"
+coefficient = -21.672450
+[[models.terms]]
+variable = "X11"
+coefficient = -0.88288681
+[[models.terms]]
+variable = "X12"
+coefficient = -0.44091839
+[[models.terms]]
+variable = "X14"
+coefficient = -1.6925388
+[[models.terms]]
+variable = "X15"
+coefficient = 854.81182
+[[models.terms]]
+variable = "X16"
+coefficient = -908.29579
+[[models.terms]]
+variable = "X17"
+coefficient = -0.98483329
+[[models.terms]]
+variable = "X21"
+coefficient = -4.4590743
+[[models.terms]]
+variable = "X22"
+coefficient = 8.1495257
+[[models.terms]]
+variable = "X24"
+coefficient = -472.39443
+[[models.terms]]
+variable = "X25"
+coefficient = 0.013369232
+[[models.terms]]
+variable = "X31"
+coefficient = -0.32017550
+[[models.terms]]
+variable = "X33"
+coefficient = 1057.4131
+[[models.terms]]
+variable = "X36"
+coefficient = 0.021608277
+[[models.terms]]
+variable = "X37"
+coefficient = 0.015111706
+[[models.terms]]
+variable = "X44"
+coefficient = -0.080591157
+[[models.terms]]
+variable = "X45"
+coefficient = 1.3937383e-04
+[[models.terms]]
+variable = "X48"
+coefficient = 8.4320858e-06
+[[models.terms]]
+variable = "X50"
+coefficient = -2.6791084e-07
+[[models.terms]]
+variable = "X51"
+coefficient = 6.7083980e-04
+[[models.terms]]
+variable = "X52"
+coefficient = -1.3747520e-06
+[[models.terms]]
+variable = "X53"
+coefficient = -453.99417
+[[models.terms]]
+variable = "X58"
+coefficient = -0.004719164
+[[models.terms]]
+variable = "X59"
+coefficient = 0.039370600
+[[models.terms]]
+variable = "X60"
+coefficient = -0.005971555
+[[models.terms]]
+variable = "X63"
+coefficient = -1.5252618
+[[models.terms]]
+variable = "X68"
+coefficient = 5.4170999e-10
+
+[[models]]
+name = "methane_plus_ethane_volume_percent"
+label = "Methane plus ethane, hydrogen-sulfide- and air-free, volume-percent"
+locator = "RI 7561 Appendix B, printed p.65 (PDF p.71)"
+standard_error = 3.498
+r_squared = 0.971
+usable = true
+intercept = 378.65632
+[[models.terms]]
+variable = "X2"
+coefficient = 4.9322773
+[[models.terms]]
+variable = "X3"
+coefficient = 168.76100
+[[models.terms]]
+variable = "X4"
+coefficient = -4.3015731
+[[models.terms]]
+variable = "X5"
+coefficient = 18.160378
+[[models.terms]]
+variable = "X6"
+coefficient = -763.71173
+[[models.terms]]
+variable = "X8"
+coefficient = 120.54108
+[[models.terms]]
+variable = "X11"
+coefficient = -1.4063491
+[[models.terms]]
+variable = "X14"
+coefficient = -6.0650409
+[[models.terms]]
+variable = "X21"
+coefficient = -1.9542979
+[[models.terms]]
+variable = "X23"
+coefficient = -887.25558
+[[models.terms]]
+variable = "X24"
+coefficient = 1241.8463
+[[models.terms]]
+variable = "X25"
+coefficient = -0.047267283
+[[models.terms]]
+variable = "X27"
+coefficient = -0.14011350
+[[models.terms]]
+variable = "X28"
+coefficient = 0.001908323
+[[models.terms]]
+variable = "X29"
+coefficient = -0.001175430
+[[models.terms]]
+variable = "X31"
+coefficient = 0.33578137
+[[models.terms]]
+variable = "X32"
+coefficient = 0.045282457
+[[models.terms]]
+variable = "X34"
+coefficient = 43.133330
+[[models.terms]]
+variable = "X36"
+coefficient = -0.057982207
+[[models.terms]]
+variable = "X39"
+coefficient = -10.366299
+[[models.terms]]
+variable = "X43"
+coefficient = -7.1792509
+[[models.terms]]
+variable = "X44"
+coefficient = 0.051569722
+[[models.terms]]
+variable = "X46"
+coefficient = 2.2579412e04
+[[models.terms]]
+variable = "X52"
+coefficient = 2.0241529e-06
+[[models.terms]]
+variable = "X53"
+coefficient = -494.71602
+[[models.terms]]
+variable = "X56"
+coefficient = -1.0246396e-07
+[[models.terms]]
+variable = "X58"
+coefficient = 0.016721453
+[[models.terms]]
+variable = "X59"
+coefficient = -0.040060657
+[[models.terms]]
+variable = "X60"
+coefficient = 0.010268730
+[[models.terms]]
+variable = "X61"
+coefficient = 1.3096783
+[[models.terms]]
+variable = "X63"
+coefficient = 21.540424
+[[models.terms]]
+variable = "X64"
+coefficient = -0.23834423
+[[models.terms]]
+variable = "X65"
+coefficient = 0.001936517
+[[models.terms]]
+variable = "X66"
+coefficient = -0.18828248
+[[models.terms]]
+variable = "X67"
+coefficient = 5.2017878e-05
+[[models.terms]]
+variable = "X68"
+coefficient = -5.7831170e-09
+
+# Appendix A rows checked against the page images (construction data, not independent).
+[[validation_rows]]
+locator = "RI 7561 Appendix A, printed p.56 (PDF p.62), data row 1"
+data_source = "RI 5260"
+moisture_as_received = 39.0
+volatile_matter_dry = 42.5
+fixed_carbon_dry = 44.2
+ash_dry = 13.3
+hydrogen_maf = 4.9
+carbon_maf = 72.0
+oxygen_maf = 19.1
+sulfur_maf = 3.0
+char_maf = 67.0
+tar_plus_light_oil_maf = 8.2
+liquor_maf = 11.3
+gas_plus_hydrogen_sulfide_maf = 13.6
+carbon_dioxide = 49.5
+hydrogen = 8.4
+carbon_monoxide = 12.6
+methane_plus_ethane = 28.5
+
+[[validation_rows]]
+locator = "RI 7561 Appendix A, printed p.56 (PDF p.62), data row 2"
+data_source = "RI 5260"
+moisture_as_received = 42.6
+volatile_matter_dry = 46.0
+fixed_carbon_dry = 39.4
+ash_dry = 14.6
+hydrogen_maf = 3.7
+carbon_maf = 65.7
+oxygen_maf = 28.4
+sulfur_maf = 0.9
+char_maf = 59.1
+tar_plus_light_oil_maf = 7.1
+liquor_maf = 8.1
+gas_plus_hydrogen_sulfide_maf = 25.8
+carbon_dioxide = 73.3
+hydrogen = 11.7
+carbon_monoxide = 7.8
+methane_plus_ethane = 7.5
+
+[[validation_rows]]
+locator = "RI 7561 Appendix A, printed p.56 (PDF p.62), data row 3"
+data_source = "RI 5260"
+moisture_as_received = 36.2
+volatile_matter_dry = 41.4
+fixed_carbon_dry = 48.6
+ash_dry = 10.0
+hydrogen_maf = 5.1
+carbon_maf = 72.8
+oxygen_maf = 19.9
+sulfur_maf = 1.0
+char_maf = 69.7
+tar_plus_light_oil_maf = 8.8
+liquor_maf = 10.4
+gas_plus_hydrogen_sulfide_maf = 11.0
+carbon_dioxide = 43.7
+hydrogen = 13.7
+carbon_monoxide = 12.3
+methane_plus_ethane = 29.4
+
+[[validation_rows]]
+locator = "RI 7561 Appendix A, printed p.56 (PDF p.62), data row 4"
+data_source = "RI 5260"
+moisture_as_received = 36.3
+volatile_matter_dry = 39.6
+fixed_carbon_dry = 49.9
+ash_dry = 10.5
+hydrogen_maf = 5.0
+carbon_maf = 73.9
+oxygen_maf = 19.3
+sulfur_maf = 0.7
+char_maf = 69.9
+tar_plus_light_oil_maf = 8.4
+liquor_maf = 10.8
+gas_plus_hydrogen_sulfide_maf = 11.9
+carbon_dioxide = 45.3
+hydrogen = 14.3
+carbon_monoxide = 12.3
+methane_plus_ethane = 27.1
+
+[[validation_rows]]
+locator = "RI 7561 Appendix A, printed p.56 (PDF p.62), data row 5"
+data_source = "RI 5260"
+moisture_as_received = 35.3
+volatile_matter_dry = 37.9
+fixed_carbon_dry = 52.7
+ash_dry = 9.4
+hydrogen_maf = 4.7
+carbon_maf = 74.4
+oxygen_maf = 19.1
+sulfur_maf = 0.7
+char_maf = 68.7
+tar_plus_light_oil_maf = 7.0
+liquor_maf = 11.0
+gas_plus_hydrogen_sulfide_maf = 13.2
+carbon_dioxide = 50.7
+hydrogen = 14.7
+carbon_monoxide = 10.0
+methane_plus_ethane = 24.3
+
+[[validation_rows]]
+locator = "RI 7561 Appendix A, printed p.56 (PDF p.62), data row 6"
+data_source = "RI 5260"
+moisture_as_received = 33.7
+volatile_matter_dry = 43.3
+fixed_carbon_dry = 41.8
+ash_dry = 14.9
+hydrogen_maf = 5.2
+carbon_maf = 73.2
+oxygen_maf = 18.4
+sulfur_maf = 2.1
+char_maf = 64.6
+tar_plus_light_oil_maf = 11.0
+liquor_maf = 10.0
+gas_plus_hydrogen_sulfide_maf = 14.2
+carbon_dioxide = 48.5
+hydrogen = 13.5
+carbon_monoxide = 9.6
+methane_plus_ethane = 27.7
+
+[[validation_rows]]
+locator = "RI 7561 Appendix A, printed p.56 (PDF p.62), data row 7"
+data_source = "RI 5260"
+moisture_as_received = 35.1
+volatile_matter_dry = 41.9
+fixed_carbon_dry = 45.2
+ash_dry = 12.9
+hydrogen_maf = 5.0
+carbon_maf = 73.1
+oxygen_maf = 18.2
+sulfur_maf = 2.7
+char_maf = 67.0
+tar_plus_light_oil_maf = 8.2
+liquor_maf = 11.1
+gas_plus_hydrogen_sulfide_maf = 13.4
+carbon_dioxide = 44.8
+hydrogen = 13.1
+carbon_monoxide = 10.3
+methane_plus_ethane = 30.8
+
+[[validation_rows]]
+locator = "RI 7561 Appendix A, printed p.56 (PDF p.62), data row 8"
+data_source = "RI 5260"
+moisture_as_received = 37.1
+volatile_matter_dry = 44.0
+fixed_carbon_dry = 44.7
+ash_dry = 11.3
+hydrogen_maf = 5.1
+carbon_maf = 72.4
+oxygen_maf = 19.7
+sulfur_maf = 1.8
+char_maf = 65.2
+tar_plus_light_oil_maf = 10.4
+liquor_maf = 10.4
+gas_plus_hydrogen_sulfide_maf = 14.0
+carbon_dioxide = 47.1
+hydrogen = 12.5
+carbon_monoxide = 11.7
+methane_plus_ethane = 27.8
+
+[[validation_rows]]
+locator = "RI 7561 Appendix A, printed p.56 (PDF p.62), data row 9"
+data_source = "RI 5260"
+moisture_as_received = 39.5
+volatile_matter_dry = 44.0
+fixed_carbon_dry = 42.6
+ash_dry = 13.4
+hydrogen_maf = 5.2
+carbon_maf = 72.0
+oxygen_maf = 18.4
+sulfur_maf = 3.2
+char_maf = 64.0
+tar_plus_light_oil_maf = 10.3
+liquor_maf = 10.6
+gas_plus_hydrogen_sulfide_maf = 15.0
+carbon_dioxide = 49.9
+hydrogen = 13.4
+carbon_monoxide = 10.0
+methane_plus_ethane = 25.4
+
+[[validation_rows]]
+locator = "RI 7561 Appendix A, printed p.56 (PDF p.62), data row 10"
+data_source = "RI 5260"
+moisture_as_received = 34.3
+volatile_matter_dry = 40.8
+fixed_carbon_dry = 43.4
+ash_dry = 15.8
+hydrogen_maf = 5.2
+carbon_maf = 72.7
+oxygen_maf = 19.3
+sulfur_maf = 1.8
+char_maf = 65.9
+tar_plus_light_oil_maf = 9.9
+liquor_maf = 11.2
+gas_plus_hydrogen_sulfide_maf = 13.1
+carbon_dioxide = 46.5
+hydrogen = 17.1
+carbon_monoxide = 8.9
+methane_plus_ethane = 26.8
+
+[[validation_rows]]
+locator = "RI 7561 Appendix A, printed p.56 (PDF p.62), data row 11"
+data_source = "RI 5260"
+moisture_as_received = 35.7
+volatile_matter_dry = 42.9
+fixed_carbon_dry = 43.9
+ash_dry = 13.2
+hydrogen_maf = 5.2
+carbon_maf = 73.1
+oxygen_maf = 18.6
+sulfur_maf = 2.1
+char_maf = 66.6
+tar_plus_light_oil_maf = 9.2
+liquor_maf = 10.3
+gas_plus_hydrogen_sulfide_maf = 13.6
+carbon_dioxide = 47.0
+hydrogen = 14.2
+carbon_monoxide = 11.6
+methane_plus_ethane = 26.4
+
+[[validation_rows]]
+locator = "RI 7561 Appendix A, printed p.56 (PDF p.62), data row 12"
+data_source = "RI 5260"
+moisture_as_received = 44.7
+volatile_matter_dry = 41.4
+fixed_carbon_dry = 47.2
+ash_dry = 11.4
+hydrogen_maf = 4.5
+carbon_maf = 71.5
+oxygen_maf = 21.5
+sulfur_maf = 1.5
+char_maf = 68.1
+tar_plus_light_oil_maf = 5.7
+liquor_maf = 9.7
+gas_plus_hydrogen_sulfide_maf = 16.4
+carbon_dioxide = 61.3
+hydrogen = 12.0
+carbon_monoxide = 11.9
+methane_plus_ethane = 14.3
+
+[[validation_rows]]
+locator = "RI 7561 Appendix A, printed p.56 (PDF p.62), data row 13"
+data_source = "RI 5260"
+moisture_as_received = 39.5
+volatile_matter_dry = 42.3
+fixed_carbon_dry = 46.3
+ash_dry = 11.4
+hydrogen_maf = 5.3
+carbon_maf = 73.2
+oxygen_maf = 19.1
+sulfur_maf = 1.2
+char_maf = 64.6
+tar_plus_light_oil_maf = 9.9
+liquor_maf = 11.1
+gas_plus_hydrogen_sulfide_maf = 14.1
+carbon_dioxide = 50.9
+hydrogen = 14.8
+carbon_monoxide = 12.0
+methane_plus_ethane = 21.5
+
+[[validation_rows]]
+locator = "RI 7561 Appendix A, printed p.56 (PDF p.62), data row 14"
+data_source = "RI 5260"
+moisture_as_received = 43.4
+volatile_matter_dry = 42.2
+fixed_carbon_dry = 45.3
+ash_dry = 12.5
+hydrogen_maf = 5.2
+carbon_maf = 72.5
+oxygen_maf = 19.9
+sulfur_maf = 1.4
+char_maf = 65.8
+tar_plus_light_oil_maf = 9.5
+liquor_maf = 10.3
+gas_plus_hydrogen_sulfide_maf = 14.2
+carbon_dioxide = 50.4
+hydrogen = 11.1
+carbon_monoxide = 12.1
+methane_plus_ethane = 25.6
+
+[[validation_rows]]
+locator = "RI 7561 Appendix A, printed p.56 (PDF p.62), data row 15"
+data_source = "RI 5260"
+moisture_as_received = 41.8
+volatile_matter_dry = 43.0
+fixed_carbon_dry = 45.3
+ash_dry = 11.7
+hydrogen_maf = 4.9
+carbon_maf = 73.3
+oxygen_maf = 19.2
+sulfur_maf = 1.6
+char_maf = 64.8
+tar_plus_light_oil_maf = 9.8
+liquor_maf = 10.6
+gas_plus_hydrogen_sulfide_maf = 15.0
+carbon_dioxide = 53.2
+hydrogen = 10.0
+carbon_monoxide = 14.1
+methane_plus_ethane = 21.9
+
+[[validation_rows]]
+locator = "RI 7561 Appendix A, printed p.56 (PDF p.62), data row 16"
+data_source = "RI 5260"
+moisture_as_received = 53.4
+volatile_matter_dry = 51.3
+fixed_carbon_dry = 32.2
+ash_dry = 16.5
+hydrogen_maf = 4.0
+carbon_maf = 63.9
+oxygen_maf = 28.4
+sulfur_maf = 2.5
+char_maf = 57.2
+tar_plus_light_oil_maf = 7.3
+liquor_maf = 7.6
+gas_plus_hydrogen_sulfide_maf = 28.0
+carbon_dioxide = 78.0
+hydrogen = 8.6
+carbon_monoxide = 8.1
+methane_plus_ethane = 4.9
+
+[[validation_rows]]
+locator = "RI 7561 Appendix A, printed p.56 (PDF p.62), data row 17"
+data_source = "RI 5260"
+moisture_as_received = 43.1
+volatile_matter_dry = 43.4
+fixed_carbon_dry = 46.2
+ash_dry = 10.4
+hydrogen_maf = 4.9
+carbon_maf = 69.9
+oxygen_maf = 22.9
+sulfur_maf = 1.2
+char_maf = 65.7
+tar_plus_light_oil_maf = 8.8
+liquor_maf = 11.3
+gas_plus_hydrogen_sulfide_maf = 14.1
+carbon_dioxide = 50.1
+hydrogen = 13.4
+carbon_monoxide = 13.4
+methane_plus_ethane = 22.5
+
+[[validation_rows]]
+locator = "RI 7561 Appendix A, printed p.62 (PDF p.68), data row 1"
+data_source = "Bull. 571"
+moisture_as_received = 2.2
+volatile_matter_dry = 22.1
+fixed_carbon_dry = 72.1
+ash_dry = 5.8
+hydrogen_maf = 4.9
+carbon_maf = 89.1
+oxygen_maf = 3.1
+sulfur_maf = 1.1
+char_maf = 86.6
+tar_plus_light_oil_maf = 7.8
+liquor_maf = 1.0
+gas_plus_hydrogen_sulfide_maf = 4.6
+carbon_dioxide = 3.4
+hydrogen = 17.3
+carbon_monoxide = 1.2
+methane_plus_ethane = 71.9
+
+[[validation_rows]]
+locator = "RI 7561 Appendix A, printed p.62 (PDF p.68), data row 2"
+data_source = "Bull. 571"
+moisture_as_received = 2.2
+volatile_matter_dry = 32.5
+fixed_carbon_dry = 64.4
+ash_dry = 3.1
+hydrogen_maf = 5.3
+carbon_maf = 87.0
+oxygen_maf = 5.5
+sulfur_maf = 0.6
+char_maf = 79.5
+tar_plus_light_oil_maf = 14.0
+liquor_maf = 0.8
+gas_plus_hydrogen_sulfide_maf = 5.6
+carbon_dioxide = 4.9
+hydrogen = 12.4
+carbon_monoxide = 3.6
+methane_plus_ethane = 70.3
+
+[[validation_rows]]
+locator = "RI 7561 Appendix A, printed p.62 (PDF p.68), data row 3"
+data_source = "Bull. 571"
+moisture_as_received = 1.6
+volatile_matter_dry = 17.7
+fixed_carbon_dry = 75.7
+ash_dry = 6.6
+hydrogen_maf = 4.6
+carbon_maf = 91.1
+oxygen_maf = 2.4
+sulfur_maf = 0.7
+char_maf = 91.3
+tar_plus_light_oil_maf = 4.2
+liquor_maf = 1.2
+gas_plus_hydrogen_sulfide_maf = 3.3
+carbon_dioxide = 1.6
+hydrogen = 23.2
+carbon_monoxide = 1.5
+methane_plus_ethane = 66.9
+
+[[validation_rows]]
+locator = "RI 7561 Appendix A, printed p.62 (PDF p.68), data row 4"
+data_source = "Bull. 571"
+moisture_as_received = 1.6
+volatile_matter_dry = 22.2
+fixed_carbon_dry = 74.9
+ash_dry = 2.9
+hydrogen_maf = 4.9
+carbon_maf = 89.8
+oxygen_maf = 3.0
+sulfur_maf = 0.7
+char_maf = 87.4
+tar_plus_light_oil_maf = 6.3
+liquor_maf = 1.7
+gas_plus_hydrogen_sulfide_maf = 4.6
+carbon_dioxide = 2.0
+hydrogen = 20.6
+carbon_monoxide = 1.0
+methane_plus_ethane = 70.8
+
+[[validation_rows]]
+locator = "RI 7561 Appendix A, printed p.62 (PDF p.68), data row 5"
+data_source = "Bull. 571"
+moisture_as_received = 16.3
+volatile_matter_dry = 41.3
+fixed_carbon_dry = 50.2
+ash_dry = 8.5
+hydrogen_maf = 5.3
+carbon_maf = 75.8
+oxygen_maf = 16.9
+sulfur_maf = 0.8
+char_maf = 68.9
+tar_plus_light_oil_maf = 9.8
+liquor_maf = 9.1
+gas_plus_hydrogen_sulfide_maf = 12.1
+carbon_dioxide = 46.4
+hydrogen = 10.4
+carbon_monoxide = 12.0
+methane_plus_ethane = 25.4
+
+[[validation_rows]]
+locator = "RI 7561 Appendix A, printed p.62 (PDF p.68), data row 6"
+data_source = "Bull. 571"
+moisture_as_received = 3.7
+volatile_matter_dry = 42.6
+fixed_carbon_dry = 46.1
+ash_dry = 11.3
+hydrogen_maf = 6.2
+carbon_maf = 81.0
+oxygen_maf = 10.4
+sulfur_maf = 0.6
+char_maf = 67.8
+tar_plus_light_oil_maf = 19.7
+liquor_maf = 6.2
+gas_plus_hydrogen_sulfide_maf = 6.3
+carbon_dioxide = 13.8
+hydrogen = 9.1
+carbon_monoxide = 7.5
+methane_plus_ethane = 62.0
+
+[[validation_rows]]
+locator = "RI 7561 Appendix A, printed p.62 (PDF p.68), data row 7"
+data_source = "Bull. 571"
+moisture_as_received = 23.1
+volatile_matter_dry = 48.1
+fixed_carbon_dry = 45.1
+ash_dry = 6.8
+hydrogen_maf = 5.8
+carbon_maf = 74.8
+oxygen_maf = 18.1
+sulfur_maf = 0.3
+char_maf = 63.5
+tar_plus_light_oil_maf = 16.5
+liquor_maf = 9.1
+gas_plus_hydrogen_sulfide_maf = 11.0
+carbon_dioxide = 36.0
+hydrogen = 7.6
+carbon_monoxide = 13.6
+methane_plus_ethane = 32.1
+
+[[validation_rows]]
+locator = "RI 7561 Appendix A, printed p.62 (PDF p.68), data row 8"
+data_source = "Bull. 571"
+moisture_as_received = 20.0
+volatile_matter_dry = 46.1
+fixed_carbon_dry = 38.0
+ash_dry = 15.9
+hydrogen_maf = 6.1
+carbon_maf = 73.7
+oxygen_maf = 18.9
+sulfur_maf = 0.3
+char_maf = 60.2
+tar_plus_light_oil_maf = 18.3
+liquor_maf = 10.0
+gas_plus_hydrogen_sulfide_maf = 11.6
+carbon_dioxide = 39.0
+hydrogen = 6.5
+carbon_monoxide = 13.5
+methane_plus_ethane = 31.9
+
+[[validation_rows]]
+locator = "RI 7561 Appendix A, printed p.62 (PDF p.68), data row 9"
+data_source = "Bull. 571"
+moisture_as_received = 21.1
+volatile_matter_dry = 44.2
+fixed_carbon_dry = 39.3
+ash_dry = 16.5
+hydrogen_maf = 5.9
+carbon_maf = 73.7
+oxygen_maf = 18.7
+sulfur_maf = 0.5
+char_maf = 62.7
+tar_plus_light_oil_maf = 16.7
+liquor_maf = 10.0
+gas_plus_hydrogen_sulfide_maf = 10.8
+carbon_dioxide = 36.7
+hydrogen = 7.6
+carbon_monoxide = 13.6
+methane_plus_ethane = 31.8
+
+[[validation_rows]]
+locator = "RI 7561 Appendix A, printed p.62 (PDF p.68), data row 10"
+data_source = "Bull. 571"
+moisture_as_received = 21.9
+volatile_matter_dry = 45.8
+fixed_carbon_dry = 40.4
+ash_dry = 13.8
+hydrogen_maf = 5.9
+carbon_maf = 73.8
+oxygen_maf = 18.5
+sulfur_maf = 0.6
+char_maf = 62.9
+tar_plus_light_oil_maf = 15.9
+liquor_maf = 9.7
+gas_plus_hydrogen_sulfide_maf = 11.6
+carbon_dioxide = 39.3
+hydrogen = 8.2
+carbon_monoxide = 13.0
+methane_plus_ethane = 28.8
+
+[[validation_rows]]
+locator = "RI 7561 Appendix A, printed p.62 (PDF p.68), data row 11"
+data_source = "Bull. 571"
+moisture_as_received = 21.7
+volatile_matter_dry = 46.5
+fixed_carbon_dry = 41.5
+ash_dry = 12.0
+hydrogen_maf = 5.8
+carbon_maf = 72.9
+oxygen_maf = 19.9
+sulfur_maf = 0.3
+char_maf = 62.1
+tar_plus_light_oil_maf = 16.0
+liquor_maf = 9.9
+gas_plus_hydrogen_sulfide_maf = 12.0
+carbon_dioxide = 40.9
+hydrogen = 7.5
+carbon_monoxide = 12.8
+methane_plus_ethane = 30.0
+
+[[validation_rows]]
+locator = "RI 7561 Appendix A, printed p.62 (PDF p.68), data row 12"
+data_source = "Bull. 571"
+moisture_as_received = 23.7
+volatile_matter_dry = 48.1
+fixed_carbon_dry = 45.5
+ash_dry = 6.4
+hydrogen_maf = 5.4
+carbon_maf = 71.8
+oxygen_maf = 21.6
+sulfur_maf = 0.3
+char_maf = 62.2
+tar_plus_light_oil_maf = 13.0
+liquor_maf = 12.2
+gas_plus_hydrogen_sulfide_maf = 12.5
+carbon_dioxide = 48.5
+hydrogen = 5.5
+carbon_monoxide = 15.0
+methane_plus_ethane = 24.5
+

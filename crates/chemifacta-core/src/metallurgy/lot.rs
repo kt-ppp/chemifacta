@@ -104,6 +104,49 @@ impl CoalAnalysis {
     }
 }
 
+/// Wood analysis of a tabulated sample: dry, ash fraction and the dry
+/// ash-free C, H, O mass fractions (no N or S reported).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct WoodAnalysis {
+    pub sample: String,
+    pub ash: f64,
+    pub carbon_daf: f64,
+    pub hydrogen_daf: f64,
+    pub oxygen_daf: f64,
+    pub source: String,
+}
+
+impl WoodAnalysis {
+    pub fn validate(&self) -> Result<(), Error> {
+        let parts = [
+            self.ash,
+            self.carbon_daf,
+            self.hydrogen_daf,
+            self.oxygen_daf,
+        ];
+        if parts.iter().any(|x| !nonnegative(*x) || *x > 1.0) {
+            return Err(Error::Input("wood analysis fractions must lie in [0, 1]"));
+        }
+        if (self.carbon_daf + self.hydrogen_daf + self.oxygen_daf - 1.0).abs() > 0.002 {
+            return Err(Error::Input("wood C, H, O (daf) must sum to 1"));
+        }
+        Ok(())
+    }
+
+    /// Same sample within the reporting precision.
+    pub fn same_as(&self, other: &Self) -> bool {
+        self.sample == other.sample
+            && [
+                (self.ash, other.ash),
+                (self.carbon_daf, other.carbon_daf),
+                (self.hydrogen_daf, other.hydrogen_daf),
+                (self.oxygen_daf, other.oxygen_daf),
+            ]
+            .iter()
+            .all(|(a, b)| (a - b).abs() <= 1e-9)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Lot {
     /// Ledger material record (e.g. `material.hematite_ore`).
@@ -113,11 +156,17 @@ pub struct Lot {
     pub origin: String,
     /// Reported analysis of the sample this lot was taken from, if any.
     pub coal_analysis: Option<CoalAnalysis>,
+    /// Reported analysis of a wood sample (MET1b-2). Omitted when absent, so
+    /// lots saved before MET1b-2 keep their bytes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wood_analysis: Option<WoodAnalysis>,
 }
 
 pub const WATER_RECORD: &str = "species.legacy_001";
 pub const COAL_ORGANIC_RECORD: &str = "material.coal_organic_matter";
 pub const COAL_ASH_RECORD: &str = "material.coal_ash";
+pub const WOOD_ORGANIC_RECORD: &str = "material.wood_organic_matter";
+pub const WOOD_ASH_RECORD: &str = "material.wood_ash";
 
 impl Lot {
     pub fn new(material: &str, origin: &str, components: Vec<Component>) -> Self {
@@ -126,6 +175,7 @@ impl Lot {
             components,
             origin: origin.into(),
             coal_analysis: None,
+            wood_analysis: None,
         }
     }
 
@@ -188,6 +238,48 @@ impl Lot {
             components,
             origin: analysis.sample.clone(),
             coal_analysis: Some(analysis.clone()),
+            wood_analysis: None,
+        })
+    }
+
+    /// A dry wood lot of `mass_kg` from its analysis: the organic matter as a
+    /// matrix with the dry ash-free C, H, O and the ash as an unresolved
+    /// material (MET1b-2, USGS SIR 2004-5292 woods).
+    pub fn wood(
+        analysis: &WoodAnalysis,
+        mass_kg: f64,
+        elements: &ElementTable,
+    ) -> Result<Self, Error> {
+        analysis.validate()?;
+        if !(mass_kg.is_finite() && mass_kg > 0.0) {
+            return Err(Error::Input("lot mass must be positive"));
+        }
+        let _ = elements;
+        let sum = analysis.carbon_daf + analysis.hydrogen_daf + analysis.oxygen_daf;
+        let organic_kg = mass_kg * (1.0 - analysis.ash);
+        Ok(Self {
+            material: "material.wood".into(),
+            components: vec![
+                Component::Matrix {
+                    record: WOOD_ORGANIC_RECORD.into(),
+                    mass_kg: organic_kg,
+                    mass_fractions: [
+                        ("C", analysis.carbon_daf / sum),
+                        ("H", analysis.hydrogen_daf / sum),
+                        ("O", analysis.oxygen_daf / sum),
+                    ]
+                    .into_iter()
+                    .map(|(e, x)| (e.to_owned(), x))
+                    .collect(),
+                },
+                Component::Unresolved {
+                    record: WOOD_ASH_RECORD.into(),
+                    mass_kg: mass_kg * analysis.ash,
+                },
+            ],
+            origin: analysis.sample.clone(),
+            coal_analysis: None,
+            wood_analysis: Some(analysis.clone()),
         })
     }
 
