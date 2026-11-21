@@ -325,6 +325,24 @@ pub enum Operation {
         product: String,
         pack_residue: Option<String>,
         settings: crate::metallurgy::FurnaceSettings,
+        /// MET1c: a flux lot (e.g. limestone) mixed into the charge before
+        /// firing. Omitted when none (older records keep their bytes).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        flux: Option<String>,
+    },
+    /// MET1c: weigh a whole lot on a balance (a product after a furnace or
+    /// retort run). Only the reading is produced; the lot is unchanged.
+    WeighLot {
+        lot: String,
+        instrument: String,
+    },
+    /// MET1c-2: wash used glassware with water from a stock: the vessels'
+    /// contents and the water go to the drain (they leave the bench, as an
+    /// exchange recorded with the step); used filter papers are replaced.
+    WashGlassware {
+        vessels: Vec<String>,
+        water: String,
+        water_kg: f64,
     },
     /// MET1b-1 laboratory retort: coal carbonized by a tabulated program;
     /// products caught as separate lots.
@@ -476,6 +494,11 @@ pub enum Color {
     RedViolet,
     Violet,
     OrangeRed,
+    /// MET1c-2 metallurgy lots (hematite, iron oxides, carbon, iron).
+    RedBrown,
+    Black,
+    Grey,
+    SilverGrey,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -529,6 +552,12 @@ pub enum ObservationKind {
     /// / 「沈殿はできなかった」.
     WhitePrecipitateFormed,
     NoPrecipitateFormed,
+    /// MET1c-2: a solid lot seen and tried with a magnet when it is weighed
+    /// (from its phases: only what can be seen).
+    LotAppearance {
+        color: Color,
+        magnetic: bool,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

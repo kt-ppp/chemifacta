@@ -521,7 +521,10 @@ pub(crate) fn industry_view(
                 "size":factory.size,"capacity_factor":factory.capacity_factor,
                 "ammonia_recovery_conditions":factory.ammonia_recovery_conditions,
                 "purification_active":purification_active,"purification_settings":purification_settings,
-                "waiting_days":factory.waiting_days,"missing_materials":missing,"start_day":factory.start_day}));
+                "waiting_days":factory.waiting_days,"missing_materials":missing,"start_day":factory.start_day,
+                // MET1c: 「焼鉱を倉庫に残す」 of a pyrite-fired lead chamber.
+                "keep_cinder":factory.keep_cinder,
+                "pyrite_fired":factory.lead_chamber.as_ref().is_some_and(|d| d.conditions.source == chemifacta_core::sulfuric_acid::SulfurSource::Pyrite)}));
         }
     }
     let mut warehouse = Vec::new();

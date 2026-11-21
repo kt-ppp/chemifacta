@@ -258,6 +258,39 @@ func built_mine() -> void:
 	await settle()
 	current_scene.refresh()
 	check(text_of("MineStatus") == words.running, "running again: " + text_of("MineStatus"))
+	await met1c_yard()
+
+
+## MET1c: 「採掘したものの扱い」, the yard and 「置き場から払い出す」: the whole yard
+## goes to the warehouse as a lot, listed under its name.
+func met1c_yard() -> void:
+	var mine: Dictionary = sandbox.session.call("mines_in", region.session, 1).mines[0]
+	var box: Control = panel().find_child("MineOutputBox", true, false)
+	check(box != null and box.visible == bool(mine.lot_supported), "MET1c the output choice for a mineral kept as a lot")
+	if not bool(mine.lot_supported): return
+	var choice: OptionButton = panel().find_child("MineOutput", true, false)
+	check(choice.get_item_text(choice.selected) == tr("mine.output.separated"), "MET1c separated by default")
+	check(panel().set_output("lots").get("ok", false), "MET1c the mine keeps whole ore at its yard")
+	check(sandbox.advance_days(1).get("ok", false), "MET1c a day of digging")
+	await settle()
+	current_scene.refresh()
+	mine = sandbox.session.call("mines_in", region.session, 1).mines[0]
+	check(float(mine.yard_t) > 0.0 and text_of("MineYard") == tr("mine.output.yard") % MinePanel.Map._tonnes(float(mine.yard_t)), "MET1c the ore at the yard: " + text_of("MineYard"))
+	check(button_of("MineYardIssue") != null and button_of("MineYardIssue").visible and button_of("MineYardIssue").text == tr("mine.output.issue"), "MET1c the issue button")
+	clean(panel(), "MET1c yard")
+	if not output.is_empty():
+		await scroll_to(button_of("MineYardIssue"))
+		await settle()
+		await RenderingServer.frame_post_draw
+		check(root.get_texture().get_image().save_png(output.path_join("met1c-mine-yard.png")) == OK, "save met1c-mine-yard.png")
+	check(panel().move_yard().get("ok", false), "MET1c the yard goes to the warehouse")
+	await settle()
+	var read: Dictionary = sandbox.session.call("mines_in", region.session, 1)
+	mine = read.mines[0]
+	var lots: Array = Inventory.ore_lots(read)
+	check(float(mine.yard_t) == 0.0 and lots.size() == 1 and str(lots[0].key) == "mine:%d" % int(mine.mine_id) and float(lots[0].kg) > 0.0, "MET1c the warehouse holds the yard's lot")
+	check(not load("res://scripts/metallurgy_panel.gd").lot_name("", lots[0].material).is_empty(), "MET1c the lot has its name")
+	check(panel().set_output("separated").get("ok", false), "MET1c back to separating")
 
 ## Spend silver on real equipment (as in ops1_smoke_test) until less than
 ## `keep` silver remains, avoiding a 30-day drain wait.

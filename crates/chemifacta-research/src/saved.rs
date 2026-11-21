@@ -42,6 +42,47 @@ pub fn work_panel_name(panel: &str, action: &str) -> String {
     chemifacta_core::saved_text::fill(WORK_PANEL_NAME, &[("panel", panel), ("action", action)])
 }
 
+/// MET1c (met1c-screens.md 研究ノート): the method of a metallurgy
+/// record, stored as these originals. `{temperature}` and `{minutes}` are
+/// whole numbers (℃, minutes), `{rate}` the heating rate in ℃/min as
+/// written by `metallurgy_number`, `{atmosphere}` a key (`air`,
+/// `charcoal`).
+pub const METALLURGY_CRUCIBLE: &str = "るつぼ炉（{temperature} ℃、{atmosphere}、{minutes} 分）";
+pub const METALLURGY_RETORT: &str = "乾留（最終 {temperature} ℃、{rate} ℃/分）";
+pub const METALLURGY_ASSAY: &str = "重量分析（鉄）";
+
+/// A number for a stored method: at most two decimals, no trailing zeros.
+pub fn metallurgy_number(value: f64) -> String {
+    let text = format!("{value:.2}");
+    let text = text.trim_end_matches('0').trim_end_matches('.');
+    if text == "-0" {
+        "0".into()
+    } else {
+        text.into()
+    }
+}
+
+pub fn metallurgy_crucible(temperature_c: f64, charcoal: bool, minutes: f64) -> String {
+    chemifacta_core::saved_text::fill(
+        METALLURGY_CRUCIBLE,
+        &[
+            ("temperature", &format!("{:.0}", temperature_c)),
+            ("atmosphere", if charcoal { "charcoal" } else { "air" }),
+            ("minutes", &format!("{:.0}", minutes)),
+        ],
+    )
+}
+
+pub fn metallurgy_retort(temperature_c: f64, rate_c_per_min: f64) -> String {
+    chemifacta_core::saved_text::fill(
+        METALLURGY_RETORT,
+        &[
+            ("temperature", &format!("{:.0}", temperature_c)),
+            ("rate", &metallurgy_number(rate_c_per_min)),
+        ],
+    )
+}
+
 pub const RATIONALE_TOWER: &str = "試験塔の入口と出口の濃度から性能を求めた";
 pub const RATIONALE_TITRATION: &str = "吸収液を逆滴定して回収率を測った";
 pub const RATIONALE_INDEPENDENT_SAMPLE: &str = "事前の予測と、別の試料で測った値を比べた";

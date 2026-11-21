@@ -1212,6 +1212,11 @@ pub struct RegionalIndustry {
     /// (left the regional account).
     #[serde(default, skip_serializing_if = "is_empty_stock")]
     lots_issued: Stock,
+    /// MET1c: whole-ore lots moved from a mine's yard to the regional
+    /// warehouse (「置き場から払い出す」), by mine id; the same mine's lots
+    /// are mixed into one. Omitted when there is none.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    depot_lots: BTreeMap<u64, mine::MineYard>,
     /// T1 display: freight on each link on the last advanced day. Never
     /// saved, never read by the simulation, ignored by equality.
     #[serde(skip)]
@@ -1563,6 +1568,7 @@ impl RegionalIndustry {
             mine_transit: BTreeMap::new(),
             mine_yards: BTreeMap::new(),
             lots_issued: Stock::default(),
+            depot_lots: BTreeMap::new(),
             day_flows: transport::DayFlows::default(),
             public_cache: transport::PublicCache::default(),
         };
@@ -3407,6 +3413,10 @@ impl RegionalIndustry {
         f.keep_cinder = keep;
         Ok(())
     }
+    /// MET1c: kept pyrites cinder in the depot, µg (the ledger's unit).
+    pub fn cinder_micrograms(&self) -> Result<u128> {
+        self.depot.get(CINDER_CARGO).map_or(Ok(0), mass)
+    }
     /// Kept pyrites cinder in the depot, g.
     pub fn cinder_grams(&self) -> Result<u64> {
         let m = self.depot.get(CINDER_CARGO).map_or(Ok(0), mass)?;
@@ -3418,6 +3428,14 @@ impl RegionalIndustry {
         &mut self,
         grams: u64,
     ) -> Result<chemifacta_core::metallurgy::lot::Lot> {
+        self.issue_cinder_micrograms(u128::from(grams) * 1_000_000)
+    }
+    /// MET1c: `issue_cinder_lot` by the ledger's own unit (µg), for bench
+    /// samples weighed to the milligram.
+    pub fn issue_cinder_micrograms(
+        &mut self,
+        take: u128,
+    ) -> Result<chemifacta_core::metallurgy::lot::Lot> {
         use chemifacta_core::metallurgy::{
             lot::{Component, Lot, species_molar_mass, species_molar_mass_formula},
             thermo::Species,
@@ -3428,7 +3446,6 @@ impl RegionalIndustry {
             .cloned()
             .ok_or_else(|| error("no cinder in the depot"))?;
         let total = mass(&stock)?;
-        let take = u128::from(grams) * 1_000_000;
         ensure(take > 0 && take <= total, "issue exceeds the kept cinder")?;
         let portion = portion(&stock, take, total)?;
         let elements = chemifacta_core::element::ElementTable::builtin().map_err(error)?;
@@ -5391,7 +5408,7 @@ impl RegionalIndustry {
         for t in self.mine_transit.values() {
             present = checked(present, mass(&t.stock)?)?;
         }
-        for y in self.mine_yards.values() {
+        for y in self.mine_yards.values().chain(self.depot_lots.values()) {
             present = checked(present, mass(&y.stock)?)?;
         }
         for s in self.warehouse.values() {

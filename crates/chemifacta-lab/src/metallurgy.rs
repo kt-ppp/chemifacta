@@ -148,6 +148,12 @@ pub enum MetallurgyEvaluation {
         mass_kg: f64,
         received_mol: BTreeMap<String, f64>,
     },
+    /// MET1c-2: glassware washed; `discarded_mol` are the elements that went
+    /// to the drain (vessel contents and wash water).
+    Washed {
+        discarded_mol: BTreeMap<String, f64>,
+        duration_s: f64,
+    },
 }
 
 impl MetallurgyEvaluation {
@@ -167,6 +173,9 @@ impl MetallurgyEvaluation {
                 ..
             } => atmosphere_exchange_mol.clone(),
             Self::Received { received_mol, .. } => received_mol.clone(),
+            Self::Washed { discarded_mol, .. } => {
+                discarded_mol.iter().map(|(e, n)| (e.clone(), -n)).collect()
+            }
             _ => BTreeMap::new(),
         }
     }
@@ -179,9 +188,93 @@ impl MetallurgyEvaluation {
             | Self::Digestion { duration_s, .. }
             | Self::Ignition { duration_s, .. } => *duration_s,
             Self::Received { .. } => 0.0,
+            Self::Washed { duration_s, .. } => *duration_s,
         }
     }
 }
+
+/// MET1c-2: washing one piece of glassware (rinse, scrub, rinse, drain)
+/// [provisional].
+pub const GLASS_WASH_S: f64 = 100.0;
+/// MET1c-2: wash water per piece of glassware [provisional].
+pub const GLASS_WASH_WATER_KG: f64 = 0.02;
+
+/// MET1c-2: what can be seen of a solid lot: its colour, and whether it
+/// sticks to a magnet (metallic iron or magnetite above 1 % of its mass).
+/// Colour by mass fractions, strongest pigment first: black (magnetite,
+/// wustite, carbon, coal or tar matter) at 5 %, red-brown (hematite) at 5 %,
+/// grey (metallic iron) at 5 %, brass yellow (pyrite) at 5 %, else white.
+/// Metallic iron above half the mass is grey; coke is silver-grey
+/// [simplification: from the phases only; grain size and lustre are not
+/// modelled]. `None` for lots that are not solids (tar, liquor, gas).
+pub fn appearance(lot: &Lot, elements: &ElementTable) -> Option<(Color, bool)> {
+    const SOLIDS: [&str; 10] = [
+        "material.crucible_product",
+        "material.charcoal",
+        "material.coke",
+        "material.char",
+        "material.coal",
+        "material.hematite_ore",
+        "material.pyrite_ore",
+        "material.limestone_ore",
+        "material.pyrite_cinder",
+        "material.field_sample",
+    ];
+    if !SOLIDS.contains(&lot.material.as_str()) {
+        return None;
+    }
+    let total = lot.mass_kg(elements).ok()?;
+    if !total.is_finite() || total <= 0.0 {
+        return None;
+    }
+    let kg = |species: Species| {
+        chemifacta_core::metallurgy::lot::species_molar_mass(species, elements)
+            .map(|m| lot.phase_mol(species) * m / total)
+            .unwrap_or(0.0)
+    };
+    let iron = kg(Species::Iron);
+    let magnetite = kg(Species::Magnetite);
+    let hematite = kg(Species::Hematite);
+    let mut black = magnetite + kg(Species::Wustite) + kg(Species::Carbon);
+    let mut pyrite = 0.0;
+    for c in &lot.components {
+        match c {
+            Component::Matrix { mass_kg, .. } => black += mass_kg / total,
+            Component::Chemical {
+                formula,
+                phase,
+                mol,
+                ..
+            } if formula == "FeS2" && phase == "s" => {
+                pyrite +=
+                    chemifacta_core::metallurgy::lot::species_molar_mass_formula(formula, elements)
+                        .map(|m| mol * m / total)
+                        .unwrap_or(0.0);
+            }
+            _ => {}
+        }
+    }
+    let color = if iron >= 0.5 {
+        Color::Grey
+    } else if lot.material == "material.coke" {
+        Color::SilverGrey
+    } else if black >= 0.05 {
+        Color::Black
+    } else if hematite >= 0.05 {
+        Color::RedBrown
+    } else if iron >= 0.05 {
+        Color::Grey
+    } else if pyrite >= 0.05 {
+        Color::Yellow
+    } else {
+        Color::White
+    };
+    Some((color, iron + magnetite >= 0.01))
+}
+
+/// MET1c: dissolved salts left on an ignited paper below this mass (1 % of
+/// the 0.1 mg balance division) are taken as driven off [simplification].
+pub const IGNITION_TRACE_KG: f64 = 1.0e-9;
 
 /// Weighing out a sample [provisional].
 pub const SAMPLING_S: f64 = 300.0;
@@ -200,6 +293,8 @@ pub fn operation_seconds(op: &Operation) -> Option<f64> {
         Operation::DigestInAcid { seconds, .. } => seconds.max(0.0),
         Operation::IgnitePrecipitate { seconds, .. } => seconds.max(0.0) + COOLING_S,
         Operation::CalculateIronFraction { .. } => 0.0,
+        Operation::WeighLot { .. } => 0.0,
+        Operation::WashGlassware { vessels, .. } => GLASS_WASH_S * vessels.len() as f64,
         _ => return None,
     })
 }
@@ -263,6 +358,53 @@ fn instrument(kind: InstrumentKind, resolution: f64, random_half_width: f64) -> 
 /// hydrochloric acid, 15 mol/L ammonia, glassware, filter papers, a crucible,
 /// an analytical balance and a pH meter. Nothing reacts on initialization.
 pub fn metallurgy_lab(seed: u64) -> Result<Lab, LabError> {
+    Lab::new_metallurgy(standard_bench(1, false)?, seed)
+}
+
+/// MET1c: glassware sets of the metallurgy panel's bench. Each iron assay
+/// takes a clean set (set 1 has the standard IDs) [provisional scenario
+/// setting: the bench holds this many sets, no washing-up is modelled].
+pub const ASSAY_SETS: usize = 8;
+/// MET1c: distilled water for washing precipitates on the panel's bench.
+pub const WASH_WATER: &str = "met-wash-water";
+pub const WASH_WATER_STOCK_M3: f64 = 2.0e-3;
+
+/// The assay glassware of set `n` (1-based; set 1 is the standard IDs).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AssaySet {
+    pub beaker: String,
+    pub filtrate: String,
+    pub residue_paper: String,
+    pub precipitate_paper: String,
+    pub waste: String,
+    pub crucible: String,
+}
+
+pub fn assay_set(n: usize) -> AssaySet {
+    let id = |base: &str| {
+        if n <= 1 {
+            base.to_owned()
+        } else {
+            format!("{base}-{n}")
+        }
+    };
+    AssaySet {
+        beaker: id(BEAKER),
+        filtrate: id(FILTRATE),
+        residue_paper: id(RESIDUE_PAPER),
+        precipitate_paper: id(PRECIPITATE_PAPER),
+        waste: id(WASTE),
+        crucible: id(CRUCIBLE),
+    }
+}
+
+/// MET1c: the metallurgy panel's bench: the standard bench with
+/// [`ASSAY_SETS`] glassware sets and a wash-water stock.
+pub fn metallurgy_panel_lab(seed: u64) -> Result<Lab, LabError> {
+    Lab::new_metallurgy(standard_bench(ASSAY_SETS, true)?, seed)
+}
+
+fn standard_bench(sets: usize, wash_water: bool) -> Result<Bench, LabError> {
     let elements = ElementTable::builtin().map_err(core_error)?;
     let mut bench = Bench::default();
     let hem_kg = chemifacta_core::metallurgy::lot::species_molar_mass(Species::Hematite, &elements)
@@ -353,31 +495,43 @@ pub fn metallurgy_lab(seed: u64) -> Result<Lab, LabError> {
             amount("NH3", Phase::Aqueous, AMMONIA_STOCK_M3 * AMMONIA_MOL_PER_M3),
         ],
     );
-    for id in [BEAKER, FILTRATE, WASTE] {
+    if wash_water {
         vessel(
-            id,
-            VesselKind::Beaker,
+            WASH_WATER,
+            VesselKind::ReagentBottle,
             Material::Borosilicate,
-            6e-4,
-            Vec::new(),
+            2.5e-3,
+            vec![water(WASH_WATER_STOCK_M3)],
         );
     }
-    for id in [RESIDUE_PAPER, PRECIPITATE_PAPER] {
+    for n in 1..=sets.max(1) {
+        let set = assay_set(n);
+        for id in [&set.beaker, &set.filtrate, &set.waste] {
+            vessel(
+                id,
+                VesselKind::Beaker,
+                Material::Borosilicate,
+                6e-4,
+                Vec::new(),
+            );
+        }
+        for id in [&set.residue_paper, &set.precipitate_paper] {
+            vessel(
+                id,
+                VesselKind::FilterPaper,
+                Material::Paper,
+                1e-4,
+                Vec::new(),
+            );
+        }
         vessel(
-            id,
-            VesselKind::FilterPaper,
-            Material::Paper,
-            1e-4,
+            &set.crucible,
+            VesselKind::Crucible,
+            Material::Porcelain,
+            3e-5,
             Vec::new(),
         );
     }
-    vessel(
-        CRUCIBLE,
-        VesselKind::Crucible,
-        Material::Porcelain,
-        3e-5,
-        Vec::new(),
-    );
     // Scenario instrument assumptions [provisional]: 0.1 mg balance.
     bench.instruments.insert(
         BALANCE.into(),
@@ -387,7 +541,7 @@ pub fn metallurgy_lab(seed: u64) -> Result<Lab, LabError> {
         PH_METER.into(),
         instrument(InstrumentKind::PhMeter, 0.01, 0.0),
     );
-    Lab::new_metallurgy(bench, seed)
+    Ok(bench)
 }
 
 impl Lab {
@@ -489,6 +643,9 @@ impl Lab {
         }
         self.put_lot(b, to, taken)?;
         r.warnings.push(Warning::IdealDispensing);
+        // MET1c: the balance is read when the weighing ends (the step's time,
+        // as the research notebook requires of every reading).
+        self.advance(b, SAMPLING_S)?;
         if let Some(i) = b.instruments.get(BALANCE) {
             r.measurements.push(crate::instruments::measure(
                 mass_kg,
@@ -506,7 +663,119 @@ impl Lab {
                 duration_s: SAMPLING_S,
             },
         )));
-        self.advance(b, SAMPLING_S)
+        Ok(())
+    }
+
+    /// MET1c: weigh a whole lot (reading only; the lot is unchanged).
+    pub(crate) fn weigh_lot(
+        &self,
+        b: &mut Bench,
+        lot: &str,
+        instrument: &str,
+        r: &mut StepResult,
+        rng: &mut u64,
+    ) -> Result<(), LabError> {
+        self.metallurgy()?;
+        let mass_kg = b
+            .lots
+            .get(lot)
+            .ok_or_else(|| LabError::MissingVessel(lot.into()))?
+            .mass_kg(&self.chemistry.elements)
+            .map_err(met)?;
+        let i = b
+            .instruments
+            .get(instrument)
+            .ok_or_else(|| LabError::MissingEquipment(instrument.into()))?;
+        if i.kind != InstrumentKind::Balance {
+            return Err(LabError::Invalid("weigh a lot on a balance".into()));
+        }
+        r.measurements.push(crate::instruments::measure(
+            mass_kg,
+            Unit::Kilogram,
+            lot,
+            instrument,
+            b.elapsed_s,
+            i,
+            rng,
+        )?);
+        // MET1c-2: a solid product is looked at and tried with a magnet.
+        if let Some((color, magnetic)) = appearance(&b.lots[lot], &self.chemistry.elements) {
+            r.observations.push(Observation {
+                vessel: lot.into(),
+                kind: ObservationKind::LotAppearance { color, magnetic },
+            });
+        }
+        Ok(())
+    }
+
+    /// MET1c-2: wash glassware: contents and wash water to the drain, papers
+    /// replaced, vessels back at room temperature. The heat they held is
+    /// counted as escaped (the bench's heat ledger stays closed).
+    pub(crate) fn wash_glassware(
+        &self,
+        b: &mut Bench,
+        vessels: &[String],
+        water: &str,
+        water_kg: f64,
+        r: &mut StepResult,
+    ) -> Result<(), LabError> {
+        self.metallurgy()?;
+        if vessels.is_empty() || vessels.iter().any(|v| v == water) {
+            return Err(LabError::Invalid("wash some glassware".into()));
+        }
+        let elements = &self.chemistry.elements;
+        let before = self.chemistry.bench_enthalpy(b)?;
+        let mut discarded = BTreeMap::new();
+        let count = |inventory: &[ChemicalAmount], map: &mut BTreeMap<String, f64>| {
+            for a in inventory {
+                let f = chemifacta_core::formula::Formula::parse(&a.formula, elements)
+                    .map_err(core_error)?;
+                for (e, n) in f.composition() {
+                    add(map, e, f64::from(*n) * a.mol);
+                }
+            }
+            Ok::<(), LabError>(())
+        };
+        // The water: from the stock bottle, all to the drain.
+        let mut stock = self.vessel(b, water)?.clone();
+        let needed = nonnegative(water_kg, "wash water")? / crate::chemistry::WATER_MOLAR_KG;
+        let held: f64 = stock
+            .inventory
+            .iter()
+            .filter(|a| a.formula == "H2O" && a.phase == Phase::Liquid)
+            .map(|a| a.mol)
+            .sum();
+        if needed > held {
+            return Err(LabError::Invalid("not enough wash water".into()));
+        }
+        let used = vec![amount("H2O", Phase::Liquid, needed)];
+        count(&used, &mut discarded)?;
+        for a in &mut stock.inventory {
+            if a.formula == "H2O" && a.phase == Phase::Liquid {
+                let take = a.mol.min(needed);
+                a.mol -= take;
+            }
+        }
+        stock.inventory.retain(|a| a.mol > 0.0);
+        b.vessels.insert(water.into(), stock);
+        for id in vessels {
+            let mut v = self.vessel(b, id)?.clone();
+            count(&v.inventory, &mut discarded)?;
+            v.inventory.clear();
+            v.temperature_k = REFERENCE_K;
+            v.equilibrium_ph = None;
+            v.mixed = false;
+            b.vessels.insert(id.clone(), v);
+        }
+        b.escaped_enthalpy_j += before - self.chemistry.bench_enthalpy(b)?;
+        let duration_s = GLASS_WASH_S * vessels.len() as f64;
+        r.warnings.push(Warning::Metallurgy(Box::new(
+            MetallurgyEvaluation::Washed {
+                discarded_mol: discarded,
+                duration_s,
+            },
+        )));
+        self.advance(b, duration_s)
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -515,6 +784,7 @@ impl Lab {
         b: &mut Bench,
         charge: &str,
         pack: Option<&str>,
+        flux: Option<&str>,
         product: &str,
         pack_residue: Option<&str>,
         settings: &FurnaceSettings,
@@ -523,7 +793,14 @@ impl Lab {
         self.metallurgy()?;
         nonnegative(settings.hold_s, "hold time")?;
         let elements = &self.chemistry.elements;
-        let lot = self.take_lot(b, charge)?;
+        let mut lot = self.take_lot(b, charge)?;
+        if let Some(id) = flux {
+            // The flux is mixed into the charge (composition-preserving: the
+            // components are added; the charge keeps its material name).
+            let mut added = self.take_lot(b, id)?;
+            added.material = lot.material.clone();
+            lot = lot.merged(&added).map_err(met)?;
+        }
         let pack_lot = match (settings.atmosphere, pack) {
             (FurnaceAtmosphere::Charcoal, Some(id)) => Some(self.take_lot(b, id)?),
             (FurnaceAtmosphere::Air, None) => None,
@@ -776,6 +1053,7 @@ impl Lab {
         let mut solids = Vec::new();
         let hydroxide = self.chemistry.species("Fe(OH)3", Phase::Solid)?;
         let mut ferric = 0.0;
+        let mut trace_kg = 0.0;
         for (s, n) in mix.amounts() {
             if *s == hydroxide {
                 ferric += n.0;
@@ -794,15 +1072,27 @@ impl Lab {
                     // Retained liquor: water, ammonium chloride and free acid
                     // or ammonia leave as vapour; anything else would stay.
                     if !self.volatile(s)? {
-                        return Err(LabError::Invalid(
-                            "wash the precipitate before ignition".into(),
-                        ));
+                        let kg = s
+                            .formula()
+                            .molar_mass(&self.chemistry.elements)
+                            .map_err(|e| LabError::Chemistry(e.to_string()))?
+                            .0;
+                        trace_kg += n.0 * kg;
                     }
                     for (e, a) in s.formula().composition() {
                         add(&mut exchange, e, -f64::from(*a) * n.0);
                     }
                 }
             }
+        }
+        // MET1c [simplification]: salts left from the liquor are refused
+        // (wash first) unless they are below IGNITION_TRACE_KG, 1 % of the
+        // balance's 0.1 mg division, which is taken as driven off with the
+        // liquor (a single wash never removes the last trace exactly).
+        if trace_kg > IGNITION_TRACE_KG {
+            return Err(LabError::Invalid(
+                "wash the precipitate before ignition".into(),
+            ));
         }
         if mix.total_charge().map_err(core_error)?.0.abs() > 1e-6 {
             return Err(LabError::Invalid("charged residue on the paper".into()));
@@ -892,7 +1182,9 @@ impl Lab {
             time_s: b.elapsed_s,
             value,
             unit: Unit::Fraction,
-            resolution: 0.0,
+            // MET1c: one balance division of the residue, as a fraction (a
+            // research record needs a positive resolution).
+            resolution: factor * i.resolution / sample_kg,
             standard_uncertainty: value * rel_u,
             maximum_error: value * rel_bound,
             calibration: i.calibration,
@@ -1006,6 +1298,7 @@ pub fn fire(lab: &mut Lab, settings: FurnaceSettings) -> Result<StepResult, LabE
         product: PRODUCT.into(),
         pack_residue: packed.then(|| PACK_RESIDUE.into()),
         settings,
+        flux: None,
     })
 }
 

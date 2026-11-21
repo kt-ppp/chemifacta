@@ -398,6 +398,8 @@ pub(crate) struct EconomySession {
     refused: u32,
     /// UI3: the bench estimate being calculated off the main thread.
     estimating: Option<crate::background::Background<Result<Value, research::ResearchFailure>>>,
+    /// MET1c-2: tool-panel estimates being calculated off the main thread.
+    panel_estimates: crate::background::Tickets<Result<Value, research::ResearchFailure>>,
     /// UI3: a bench request whose start is being prepared, with its draft.
     preparing: Option<(crate::background::Background<()>, GString)>,
     base: Base<RefCounted>,
@@ -417,6 +419,7 @@ impl IRefCounted for EconomySession {
             advancing: None,
             refused: 0,
             estimating: None,
+            panel_estimates: crate::background::Tickets::default(),
             preparing: None,
             base,
         }
