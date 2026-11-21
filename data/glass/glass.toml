@@ -1,0 +1,101 @@
+# CER1b-1 glass melting, forming and annealing: the provisional and
+# simplified settings of the model (docs/process/CER1b-1.md). Every number
+# here is a [provisional] game setting or a cited convention, not a measured
+# property of a glass; the measured data are glass-liquidus.toml (USGS
+# PP440-L) and glass-viscosity.toml (NBS).
+schema_version = 1
+classification = "provisional"
+
+[melt]
+# Highest furnace temperature: the last printed USGS B2131 rows of CO2, CaO,
+# and cristobalite (1800 K). Above it nothing is evaluated.
+maximum_k = 1800.0
+# The oxides outside Na2O-CaO-SiO2 (Al2O3, Fe2O3, MgO, K2O, ...) may make up
+# this share of the glass; up to it the ternary liquidus is used as it is.
+# They usually lower the liquidus of a soda-lime glass, so this errs on the
+# side of a batch judged not melted [provisional, as the slag's 10 %].
+other_oxides_max_percent = 5.0
+
+# Undissolved sand grains ("stones") and bubbles ("seeds") after the hold
+# [provisional model, no source]: the share left decays as exp(-t / tau)
+# with tau = reference_s * exp(-(dT - reference_superheat_k) / scale_k),
+# dT = furnace temperature - liquidus. A hotter melt (further above its
+# liquidus) dissolves grains and clears bubbles faster; grain size, the
+# crucible's depth and fining agents are not modelled.
+[stones]
+reference_superheat_k = 400.0
+reference_s = 7200.0
+scale_k = 100.0
+[bubbles]
+reference_superheat_k = 400.0
+reference_s = 21600.0
+scale_k = 100.0
+# Share left above which there are "many", below which "none" (between:
+# "a few") [provisional].
+[levels]
+many_above = 0.1
+none_below = 0.001
+
+# Viscosity (glass-viscosity.toml; CER1b-1.2). The oxides outside
+# Na2O-CaO-SiO2 (Al2O3, Fe2O3, MgO, K2O, ...) may make up this share of the
+# glass; they count as silica [provisional]. A glass whose SiO2 (mol %,
+# that silica included) lies within series_band_mol of the Bornhoeft-
+# Brueckner series (74 mol %) is taken on the series (case 1)
+# [provisional: the compositions are nominal; Karlsson's Al0, 2 mol % below
+# the series, lies within 0.15 of the series' curve at 875-1326 C, Jin's Si70,
+# 4.6 mol % below, 0.3-0.5 below it; the standard bench's glass is at
+# 74.6 mol %].
+# A glass within nbs710_match_percent of Standard Sample 710 in every oxide
+# of its analysis takes the measured 710 curve [design decision].
+[viscosity]
+other_oxides_max_percent = 2.0
+series_band_mol = 1.0
+nbs710_match_percent = 0.3
+
+# Colour from the iron of the glass, Fe2O3 mass % (all iron counted as
+# Fe2O3; its oxidation state is not modelled) [provisional thresholds; no
+# public-domain table was found, see the process note].
+[color]
+colorless_below = 0.05
+pale_green_below = 0.3
+green_below = 1.5
+
+# Forming range: between the working point (10^4 poise) and the softening
+# point (10^7.6 poise). The definitions are ASTM's (C162, cited by Lyon
+# 1974 [36]; C338 for the softening point, cited by NBS 1964); the ASTM text
+# was not consulted. Check: NBS 710's measured softening point 724 C is
+# 10^7.62 poise on its Fulcher curve (glass-viscosity.toml).
+[forming]
+working_point_log10_poise = 4.0
+softening_point_log10_poise = 7.6
+seconds = 600.0
+
+# Annealing: an annealed piece cools at this rate after its hold; a piece
+# cooled in the open air cracks [simplification: expansion not evaluated;
+# only a quench cracks]. A hold where the glass is softer than its
+# softening point slumps (when the viscosity can be evaluated there).
+[annealing]
+cool_k_per_s = 0.05
+air_cool_seconds = 1800.0
+
+[bench]
+# Bringing the furnace and crucible to temperature, s (as the MET1b-1
+# crucible furnace) [provisional].
+heat_up_seconds = 1800.0
+# Looking at a piece (colour, bubbles, grains, cracks), s [provisional].
+observe_seconds = 300.0
+# Initial stocks of the standard glass bench, kg, and their composition,
+# mass fractions [provisional scenario settings].
+sand_kg = 0.5
+sand_quartz = 0.96
+sand_kaolinite = 0.038
+sand_hematite = 0.002
+soda_ash_kg = 0.2
+limestone_kg = 0.2
+limestone_calcite = 0.95
+cullet_kg = 0.1
+# Cullet of the 1880 US census plate glass composition (CER1a 2.1):
+# SiO2 74, Na2O 13, CaO 13 mass %.
+cullet_sio2 = 0.74
+cullet_na2o = 0.13
+cullet_cao = 0.13

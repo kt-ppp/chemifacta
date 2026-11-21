@@ -1,0 +1,187 @@
+# CER1b-1.2 viscosity of soda-lime-silica glass (docs/process/CER1b-1.md
+# 12; decisions of docs/process/GLASSVISC1a.md). Lyon (1974) is on hold and
+# none of its numbers are here (they are a test fixture of chemifacta-core).
+#
+# Every value is converted to log10 viscosity in Pa s on load (1 poise =
+# 1 dPa s = 0.1 Pa s: subtract 1 from log10 poise). Temperatures in C.
+#
+# 1. Bornhoeft, H. and Brueckner, R. (1999), Glastech. Ber. Glass Sci.
+#    Technol. 72(10), 315-328 (ledger `bornhoft-bruckner-1999`, CC BY 3.0 DE).
+#    Table 1 p.319: the series (26 - x) Na2O . x CaO . 74 SiO2 (mol %,
+#    nominal), x = 0, 4, 7, 10, 13, 16. Table 2 p.320: VFT parameters
+#    log10 eta [Pa s] = A + B / (T - T0), B and T0 in C, fitted to Tg, the
+#    Littleton point TL and rotation viscometry below 10^5 Pa s (section
+#    3.2 p.319); Tg and TL as printed. Section 3.1 p.319: high-temperature
+#    measurements 750-1350 C. Read from the page image.
+#    Use (case 1, GLASSVISC1a): log10 eta at a common temperature is
+#    interpolated linearly in CaO mol % between the two neighbouring
+#    compositions, from max(Tg) of the pair to 1350 C [design decision: Tg is
+#    the curves' lowest fitted point, 1350 C the paper's highest measuring
+#    temperature; the rotation measurements' own end points are not given].
+# 2. Jin, Z. et al. (2025), J. Mater. Chem. B 13, 3448-3459 (ledger
+#    `jin-2025`, CC BY 3.0) Table 1 p.3448: analysed composition (mol %);
+#    data set Zenodo 10.5281/zenodo.14767351 v1 viscosity.csv (ledger
+#    `jin-2025-data`, CC BY 4.0): the low-viscosity (rotating cylinder)
+#    points of Si65 and Si70, as printed: 10000/T in 1/K and the log
+#    viscosity. The CSV heads its columns "log(dPa s)", but the paper plots
+#    the same points on a "Viscosity (log Pa s)" axis (Fig. 5a and b, p.3451)
+#    and gives the creep range as 10^8 to 10^13 Pa s (p.3456), which the
+#    low-temperature CSV values (8.75-13.23) match only in Pa s; the values
+#    are taken as log10 Pa s (`printed_unit` / `unit_used` below). Between
+#    the measured points of one glass the log viscosity is linear in 1/T
+#    [simplification]; outside its first and last point it has no value.
+#    Use (case 2, GLASSVISC1a): with the six compositions of the series,
+#    the ternary is split into triangles (mass fractions; the triangles
+#    below), and log10 eta is interpolated barycentrically where every
+#    vertex has a value at the temperature (high temperatures only: Jin
+#    could not measure 10^4-10^8 Pa s).
+# 3. Karlsson, S. (2021), data set 10.5878/e0r5-d487 v1 ALN1.txt (= Al0)
+#    (ledger `karlsson-2021`, CC BY 4.0): logEta in dPa s and the calibrated
+#    temperature `corr C` (the data set's README); nominal composition from
+#    the paper's Table 1 (J. Non-Cryst. Solids 573, 121149, CC BY 4.0).
+#    Not used by the game: the independent check of case 2.
+# 4. Napolitano, A. and Hawkins, E.G. (1964), J. Res. NBS 68A(5), 439-448
+#    (ledger `nbs-710-1964`). Standard Sample No. 710: batch composition
+#    p.440; the Fulcher equation of the combined data of laboratories A-E
+#    p.446, log10 v [poise] = -1.626 + 4236 / (T - 266), 560-1450 C (Table
+#    8, "Gen. eq (2)"); Table 6 the values at 1300 and 600 C with their
+#    standard deviations; Table 10 the softening, annealing and strain
+#    points. The single-composition reference curve.
+schema_version = 1
+classification = "empirical"
+
+[[sources]]
+id = "bornhoft-bruckner-1999"
+[[sources]]
+id = "jin-2025"
+[[sources]]
+id = "jin-2025-data"
+[[sources]]
+id = "karlsson-2021"
+[[sources]]
+id = "nbs-710-1964"
+
+[series]
+locator = "Bornhoeft and Brueckner (1999) Table 1 p.319 (mol %), Table 2 p.320 (VFT for eta in Pa s, Tg, TL in C), section 3.1 p.319 (750-1350 C)"
+sio2_mol = 74.0
+top_c = 1350.0
+
+[[series.glass]]
+id = "Na26Ca0"
+na2o_mol = 26.0
+cao_mol = 0.0
+a = -2.037
+b = 3432.22
+t0_c = 230.38
+tg_c = 475.0
+tl_c = 628.0
+[[series.glass]]
+id = "Na22Ca4"
+na2o_mol = 22.0
+cao_mol = 4.0
+a = -2.143
+b = 3536.58
+t0_c = 254.05
+tg_c = 499.0
+tl_c = 659.0
+[[series.glass]]
+id = "Na19Ca7"
+na2o_mol = 19.0
+cao_mol = 7.0
+a = -2.034
+b = 3353.07
+t0_c = 292.04
+tg_c = 526.0
+tl_c = 680.0
+[[series.glass]]
+id = "NCS"
+na2o_mol = 16.0
+cao_mol = 10.0
+a = -2.462
+b = 3950.51
+t0_c = 274.61
+tg_c = 542.0
+tl_c = 714.0
+[[series.glass]]
+id = "Na13Ca13"
+na2o_mol = 13.0
+cao_mol = 13.0
+a = -2.304
+b = 3728.35
+t0_c = 317.98
+tg_c = 574.0
+tl_c = 738.0
+[[series.glass]]
+id = "Na10Ca16"
+na2o_mol = 10.0
+cao_mol = 16.0
+a = -2.810
+b = 4318.85
+t0_c = 318.27
+tg_c = 604.0
+tl_c = 777.0
+
+[jin]
+locator = "Jin et al. (2025) Table 1 p.3448 (analysed mol %), Fig. 5 p.3451 (log Pa s), p.3456 (methods); Zenodo 14767351 v1 viscosity.csv, low-viscosity rows of columns Si65 and Si70"
+printed_unit = "log(dPa s)"
+unit_used = "log10 Pa s"
+
+[[jin.glass]]
+id = "Si70"
+# Analysed: SiO2 69.4 +/- 1.5, CaO 15.8 +/- 1.4, Na2O 14.8 +/- 0.2 mol %.
+na2o_mol = 14.8
+cao_mol = 15.8
+sio2_mol = 69.4
+# [10000/T in 1/K, log viscosity as printed], CSV file lines 17-24.
+points = [[7.74833, 2.67], [7.43439, 2.27], [7.30727, 2.14], [7.13063, 1.94], [7.02889, 1.84], [6.86295, 1.67], [6.62383, 1.43], [6.19732, 1.0]]
+[[jin.glass]]
+id = "Si65"
+# Analysed: SiO2 65.8 +/- 1.8, CaO 17.0 +/- 1.7, Na2O 17.2 +/- 0.4 mol %.
+na2o_mol = 17.2
+cao_mol = 17.0
+sio2_mol = 65.8
+# CSV file lines 16-24.
+points = [[7.14286, 1.64], [7.01754, 1.51], [6.89655, 1.39], [6.77966, 1.27], [6.66667, 1.16], [6.55738, 1.06], [6.45161, 0.96], [6.34921, 0.86], [6.25, 0.78]]
+
+# Case 2: triangles of the eight compositions (mass fractions), the Delaunay
+# triangulation of the points (tools/glass-liquidus-triangles.py's method;
+# checked by the core tests to cover the convex hull without overlap).
+[[triangles]]
+points = ["Na26Ca0", "Na22Ca4", "Si65"]
+[[triangles]]
+points = ["Na22Ca4", "Na19Ca7", "Si65"]
+[[triangles]]
+points = ["Na19Ca7", "NCS", "Si65"]
+[[triangles]]
+points = ["NCS", "Na13Ca13", "Si70"]
+[[triangles]]
+points = ["NCS", "Si70", "Si65"]
+[[triangles]]
+points = ["Na13Ca13", "Na10Ca16", "Si70"]
+[[triangles]]
+points = ["Si70", "Na10Ca16", "Si65"]
+
+[karlsson_al0]
+locator = "Karlsson (2021) data set 10.5878/e0r5-d487 v1 ALN1.txt (Al0), README variable list; paper Table 1 (nominal mol %)"
+na2o_mol = 16.0
+cao_mol = 12.0
+sio2_mol = 72.0
+# [corr C, logEta in dPa s], the file's 16 rows in order.
+points = [[1569.9, 1.61], [1546.0, 1.67], [1503.8, 1.78], [1465.5, 1.89], [1421.7, 2.02], [1371.9, 2.18], [1325.6, 2.35], [1268.7, 2.56], [1236.9, 2.70], [1190.7, 2.91], [1134.0, 3.19], [1076.8, 3.51], [1043.0, 3.72], [983.2, 4.14], [935.2, 4.52], [875.3, 5.07]]
+
+[nbs710]
+locator = "Composition p.440; Fulcher equation p.446 and Table 8 p.445 (Gen. eq (2), 560-1450 C); Table 6 p.445; Table 10 p.447"
+# Batch composition, wt % (p.440); R2O3 0.2 includes Fe2O3 0.02.
+composition = { SiO2 = 70.5, Na2O = 8.7, K2O = 7.7, CaO = 11.6, Sb2O3 = 1.1, SO3 = 0.2, R2O3 = 0.2 }
+# log10 poise.
+a = -1.626
+b = 4236.0
+t0_c = 266.0
+range_c = [560.0, 1450.0]
+# Table 6, combined laboratories A-E: log10 poise and standard deviation.
+check_1300 = [2.471, 0.003]
+check_600 = [11.057, 0.033]
+# Table 10 averages, C.
+softening_c = 724.0
+annealing_c = 546.0
+strain_c = 504.0

@@ -41,7 +41,7 @@ source = "project-candidates"
 [records.structure]
 formula = "Na2O"
 phase = "s"
-description = "Na2O as reported in an ash analysis (oxide basis); no heat data imported."
+description = "Na2O on the oxide basis: as reported in an ash analysis (MET1d-2b) and as the soda of a glass (CER1b-1). Only its formation enthalpy at 298.15 K is imported (USGS B2131 p.206)."
 components = []
 
 [[records]]
@@ -129,12 +129,12 @@ id = "usgs-pp440l"
 citation = "Morey, G.W. (1964), Phase-equilibrium relations of the common rock-forming oxides except water, USGS Professional Paper 440-L (Data of Geochemistry, 6th ed., chapter L)"
 url = "https://pubs.usgs.gov/pp/0440l/report.pdf"
 retrieved = "2026-11-21"
-revision = "Original USGS PDF (173 pages) retrieved by SLAG1a; Table 8 p.L16, Table 26 p.L71 (PDF p.82), Table 31 and figure 94 p.L125 (PDF p.136) read from the page images"
+revision = "Original USGS PDF (173 pages, SLAG1a); MET1d-2b Tables 8, 26, 31; CER1b-1 Tables 2, 3, 13, text and five readings of figure 20 (see scope)"
 sha256 = "6e9967175b2e75bd24d6d0c1031da87b8634c38a2d530db6006a74b840dff728"
 permission = "cleared"
 terms_quote = "USGS-authored or produced data and information are considered to be in the U.S. public domain"
 terms_url = "https://www.usgs.gov/faqs/are-usgs-reportspublications-copyrighted"
-scope = "USGS-authored compilation: invariant points and piercing points (temperatures and liquid compositions) only, with their table and page. Figures reproduced from other publishers are not copied. No USGS endorsement. Use (MET1d-2b.1, 2b.2): the ternary liquidus is applied unchanged to slags whose other oxides (all but CaO, Al2O3, SiO2 and MgO) make up at most 10 % and whose MgO is at most 10 % [provisional]; such oxides and MgO usually lower the liquidus, so the judgement errs on the side of a slag that does not flow (conservative). Where the 10 % MgO plane of the same field lies higher, the value interpolated toward it is used."
+scope = "USGS-authored compilation: invariant points and piercing points (temperatures and liquid compositions) only, with their table and page. Figures reproduced from other publishers are not copied. No USGS endorsement. Use (MET1d-2b.1, 2b.2): the ternary liquidus is applied unchanged to slags whose other oxides (all but CaO, Al2O3, SiO2 and MgO) make up at most 10 % and whose MgO is at most 10 % [provisional]; such oxides and MgO usually lower the liquidus, so the judgement errs on the side of a slag that does not flow (conservative). Where the 10 % MgO plane of the same field lies higher, the value interpolated toward it is used. CER1b-1: the Na2O-CaO-SiO2 liquidus of soda-lime glass batches (data/glass/glass-liquidus.toml, each point marked table, text or figure): Table 2 p.L2, Table 3 p.L9, Table 13 p.L33 (PDF p.44), text pp.L2-L3, L32, L35-L36, and five compositions READ FROM FIGURE 20 p.L32 (PDF p.43) at 300 dpi, values read from a figure, not printed numbers (estimate, about +/- 0.3 wt %): S 17.10/20.11/62.79 and T 10.08/17.21/72.71 Na2O/CaO/SiO2 at 1125 C, the quartz-tridymite boundary on the Na2O-SiO2 side 22.94/0/77.06 at 867 C, the tridymite-cristobalite boundary 11.16/0/88.84 and 0/34.87/65.13 at 1470 C (the temperatures are printed transition temperatures). The figure is the USGS drawing (based on Morey and Bowen 1925 and Segnit 1953), read for coordinates only, not copied."
 
 [[sources]]
 id = "rankin-wright-1915"

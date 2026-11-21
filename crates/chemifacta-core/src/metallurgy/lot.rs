@@ -261,6 +261,10 @@ pub struct Lot {
     /// saved before MET1d-2b keep their bytes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ash_analysis: Option<AshAnalysis>,
+    /// CER1b-1: the melting, forming and annealing history of a glass batch,
+    /// melt or glass. Omitted when absent, so other lots keep their bytes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub glass: Option<crate::glass::model::GlassState>,
 }
 
 pub const WATER_RECORD: &str = "species.legacy_001";
@@ -281,6 +285,7 @@ impl Lot {
             coal_analysis: None,
             wood_analysis: None,
             ash_analysis: None,
+            glass: None,
         }
     }
 
@@ -345,6 +350,7 @@ impl Lot {
             coal_analysis: Some(analysis.clone()),
             wood_analysis: None,
             ash_analysis: None,
+            glass: None,
         })
     }
 
@@ -387,6 +393,7 @@ impl Lot {
             coal_analysis: None,
             wood_analysis: Some(analysis.clone()),
             ash_analysis: None,
+            glass: None,
         })
     }
 
@@ -691,6 +698,9 @@ impl Lot {
         }
         if out.ash_analysis != other.ash_analysis {
             out.ash_analysis = None;
+        }
+        if out.glass != other.glass {
+            out.glass = None;
         }
         Ok(out)
     }
