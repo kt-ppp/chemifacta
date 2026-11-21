@@ -5535,6 +5535,12 @@ impl RegionalIndustry {
         ensure(
             self.conservation_audit(region)?.balanced,
             "integrated daily material conservation",
+        )?;
+        // MET1d-1: the works' element account, every day as well.
+        ensure(
+            self.works_store.is_empty() && self.works_released.is_empty()
+                || self.works_audit()?.balanced,
+            "works daily element account",
         )
     }
     pub fn validate(&self, region: &Region) -> Result<()> {

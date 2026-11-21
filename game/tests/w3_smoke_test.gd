@@ -760,6 +760,8 @@ func capture(node: Control, file: String) -> void:
 
 ## works_panel.gd's tonnes in a works row (the test cannot preload the panel).
 func _t(t: float) -> String:
+	# Rounded first, so 0.9999 t reads 1.00 (not 1.000).
+	t = snappedf(t, 0.001)
 	if t >= 100.0: return Bar.grouped("%d" % roundi(t))
 	if t >= 10.0: return "%.1f" % t
 	if t >= 1.0: return "%.2f" % t
@@ -804,11 +806,11 @@ func hills_works() -> void:
 	view.select_position(HILLS_CITY)
 	for index in range(6): await process_frame
 	var panel: VBoxContainer = view.works_panel
-	if not check(panel != null and panel.visible, "MET1d-1 「施設を建てる」 in the resources mode"): return
+	if not check(panel != null and panel.visible, "MET1d-1 the build section in the resources mode"): return
 	check(panel.heading.text == tr("works.panel.heading") and panel.description.text == tr("works.panel.description") and panel.description.theme_type_variation == "MutedLabel", "MET1d-1 the section's wording")
 	var names: Array = []
 	for index in range(panel.kind_choice.item_count): names.append(panel.kind_choice.get_item_text(index))
-	check(names == [tr("works.name.logging_camp"), tr("works.name.charcoal_kiln"), tr("works.name.coke_ovens")], "MET1d-1 伐採所・炭焼き窯・コークス炉 " + str(names))
+	check(names == [tr("works.name.logging_camp"), tr("works.name.charcoal_kiln"), tr("works.name.coke_ovens")], "MET1d-1 the three facility names " + str(names))
 	_choose(panel.kind_choice, "logging_camp")
 	panel._render()
 	panel.requote()
@@ -819,7 +821,8 @@ func hills_works() -> void:
 	check(panel.quote_lines[1].text == tr("mine.quote.crew") % 1, "MET1d-1 the camp's crew (mines' sentence)")
 	var camp_rate := panel.find_child("WorksFormRate_logging_camp", true, false) as SpinBox
 	var rate_box := camp_rate.get_parent().get_parent()
-	check((rate_box.get_child(0) as Label).text == "伐る量" and camp_rate.suffix == "t/日（乾いた木の量）", "MET1d-1 「伐る量 %s t/日（乾いた木の量）」 as the input")
+	var rate_text := tr("works.camp.rate").split("%s")
+	check((rate_box.get_child(0) as Label).text == rate_text[0].strip_edges() and camp_rate.suffix == rate_text[1].strip_edges(), "MET1d-1 the camp's amount as an input (label and unit around the number)")
 	camp_rate.value = 2.0
 	var built: Dictionary = panel.build()
 	if not check(built.get("ok", false), "MET1d-1 a logging camp " + JSON.stringify(built.get("error", {}))): return
@@ -827,7 +830,7 @@ func hills_works() -> void:
 	_choose(panel.kind_choice, "charcoal_kiln")
 	panel._render()
 	panel.requote()
-	check(panel.temperature_choice.visible and panel.temperature_choice.get_item_text(panel.temperature_choice.selected) == tr("works.kiln.temperature") % 400, "MET1d-1 「最終の温度 400 ℃」 of the kiln")
+	check(panel.temperature_choice.visible and panel.temperature_choice.get_item_text(panel.temperature_choice.selected) == tr("works.kiln.temperature") % 400, "MET1d-1 the kiln at 400 C")
 	await capture(panel.build_button, "met1d1-build.png")
 	built = panel.build()
 	if not check(built.get("ok", false), "MET1d-1 a charcoal kiln " + JSON.stringify(built.get("error", {}))): return
@@ -849,13 +852,13 @@ func hills_works() -> void:
 	for index in range(6): await process_frame
 	var camp_view: Dictionary = by_id[camp]
 	check(_text_of(inventory, "RegionalWorks_%d" % camp) == "%s · %s" % [tr("works.name.logging_camp"), tr("regional_inventory.refresh.running")], "MET1d-1 the camp's row")
-	check(_text_of(inventory, "WorksForestStock_%d" % camp) == tr("works.camp.stock") % _t(float(camp_view.forest_stock_t)) and _text_of(inventory, "WorksForestGrowth_%d" % camp) == tr("works.camp.growth") % _t(float(camp_view.forest_growth_t_per_year)), "MET1d-1 森林の残り・年の成長")
+	check(_text_of(inventory, "WorksForestStock_%d" % camp) == tr("works.camp.stock") % _t(float(camp_view.forest_stock_t)) and _text_of(inventory, "WorksForestGrowth_%d" % camp) == tr("works.camp.growth") % _t(float(camp_view.forest_growth_t_per_year)), "MET1d-1 the forest stock and growth rows")
 	await capture(inventory.find_child("WorksForestGrowth_%d" % camp, true, false), "met1d1-camp.png")
 	# The kiln: charcoal at 0.8 of the USGS pine yield at 400 C (22.5 %).
 	inventory.select_factory(kiln)
 	for index in range(6): await process_frame
-	check(_text_of(inventory, "WorksYield_%d" % kiln) == tr("works.kiln.yield") % 18.0, "MET1d-1 炭の収率 18.0% " + _text_of(inventory, "WorksYield_%d" % kiln))
-	check(_text_of(inventory, "WorksWood_%d" % kiln) == tr("works.kiln.wood") % "1.00" and _text_of(inventory, "WorksCharcoal_%d" % kiln) == tr("works.kiln.charcoal") % "0.180", "MET1d-1 木 1.00 t/日, 木炭 0.180 t/日")
+	check(_text_of(inventory, "WorksYield_%d" % kiln) == tr("works.kiln.yield") % 18.0, "MET1d-1 the charcoal yield 18.0 percent " + _text_of(inventory, "WorksYield_%d" % kiln))
+	check(_text_of(inventory, "WorksWood_%d" % kiln) == tr("works.kiln.wood") % "1.00" and _text_of(inventory, "WorksCharcoal_%d" % kiln) == tr("works.kiln.charcoal") % "0.180", "MET1d-1 the wood 1.00 t and charcoal 0.180 t rows")
 	await capture(inventory.find_child("WorksYield_%d" % kiln, true, false), "met1d1-kiln.png")
 	# The ovens: B510 No. 390 at 900 C.
 	inventory.select_factory(ovens)
@@ -867,13 +870,13 @@ func hills_works() -> void:
 	var note := inventory.find_child("WorksByproductNote_%d" % ovens, true, false) as Label
 	check(note != null and note.text == tr("works.ovens.note") and note.theme_type_variation == "MutedLabel", "MET1d-1 the byproducts' note")
 	var dispose := inventory.find_child("WorksDispose_%d" % ovens, true, false) as Button
-	check(dispose != null and not dispose.disabled and dispose.text == tr("works.ovens.dispose") % Bar.grouped(str(int(read.disposal_silver))), "MET1d-1 「副産物を処分する（%s 銀）」")
+	check(dispose != null and not dispose.disabled and dispose.text == tr("works.ovens.dispose") % Bar.grouped(str(int(read.disposal_silver))), "MET1d-1 the disposal button with its cost")
 	await capture(dispose, "met1d1-ovens.png")
 	# The warehouse: the works' items and the two seams of the coal.
 	for item in ["wood", "charcoal", "coke", "tar", "ammonia_liquor"]:
 		check(inventory.find_child("WarehouseWorks_" + item, true, false) != null, "MET1d-1 warehouse row " + item)
 	check(_text_of(inventory, "WarehouseWorks_wood").begins_with(tr("works.item.wood") + "  ") and _text_of(inventory, "WarehouseWorks_ammonia_liquor").begins_with(tr("works.item.liquor") + "  "), "MET1d-1 the items' names")
-	check(_text_of(inventory, "WarehouseLot_mine_%d_main" % mine_id).begins_with(tr("works.seam.main") + "  ") and _text_of(inventory, "WarehouseLot_mine_%d_pyritic_bench" % mine_id).begins_with(tr("works.seam.pyritic_bench") + "  "), "MET1d-1 石炭（主層）・石炭（黄鉄鉱を含む層）")
+	check(_text_of(inventory, "WarehouseLot_mine_%d_main" % mine_id).begins_with(tr("works.seam.main") + "  ") and _text_of(inventory, "WarehouseLot_mine_%d_pyritic_bench" % mine_id).begins_with(tr("works.seam.pyritic_bench") + "  "), "MET1d-1 the two coal seams by name")
 	await capture(inventory.find_child("WarehouseWorks_ammonia_liquor", true, false), "met1d1-warehouse.png")
 	var funds := float(sandbox.state().funds)
 	dispose.pressed.emit()
@@ -884,7 +887,7 @@ func hills_works() -> void:
 	inventory.select_factory(kiln)
 	for index in range(3): await process_frame
 	var pause := inventory.find_child("WorksPause_%d" % kiln, true, false) as Button
-	if check(pause != null, "MET1d-1 the kiln's 「休止」"):
+	if check(pause != null, "MET1d-1 the kiln's pause button"):
 		pause.pressed.emit()
 		for index in range(6): await process_frame
 		check(inventory.find_child("WorksResume_%d" % kiln, true, false) != null and _text_of(inventory, "RegionalWorks_%d" % kiln).ends_with(tr("factory_operation.status.paused")), "MET1d-1 the kiln is paused")

@@ -756,6 +756,11 @@ func metallurgy() -> void:
 	panel.final_temperature.value = 900
 	check(not panel.carbonize().get("ok", false) and panel.status.text == tr("metallurgy_panel.refusal.no_pilot"), "MET1c 900 C at bench scale has no pilot test")
 	check(not panel.fire().get("ok", false) and panel.status.text == tr("metallurgy_panel.refusal.unsupported"), "MET1c coal is not a crucible charge")
+	# MET1d-1 (MET1c's leftovers): the wash water's refusal and the notebook's
+	# names of the retort's solids (by their containers: 500 ℃ semicoke, wood charcoal).
+	check(panel.get_script().refusal_text({"error": {"kind": "metallurgy", "code": "water_short"}}) == tr("metallurgy_panel.refusal.water_short"), "MET1d-1 the wash water refusal")
+	var notebook_view: GDScript = load("res://scripts/research_notebook.gd")
+	check(notebook_view.vessel_name("met-semicoke-4") == tr("metallurgy_panel.name.char") and notebook_view.vessel_name("met-woodchar-4") == tr("metallurgy_panel.name.charcoal") and notebook_view.vessel_name("met-coke-4") == tr("metallurgy_panel.name.coke"), "MET1d-1 the notebook names the retort's solids")
 	await met1c_capture("refusal")
 	# UI3: the estimate and the request are worked out off the main thread.
 	sandbox.background_compute = true

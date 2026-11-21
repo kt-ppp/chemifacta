@@ -71,6 +71,11 @@ const AMBIENT_PA: f64 = 101_325.0;
 /// chemicals are counted from their integer micrograms).
 const ACCOUNT_TOLERANCE: f64 = 1e-9;
 
+/// Element amounts, mol, by symbol.
+type ElementMol = BTreeMap<String, f64>;
+/// A warehouse coal lot: its mine and, for a seam lot, its seam.
+type CoalLotKey = (u64, Option<String>);
+
 fn elements() -> Result<&'static ElementTable> {
     static TABLE: OnceLock<std::result::Result<ElementTable, String>> = OnceLock::new();
     TABLE
@@ -563,9 +568,7 @@ fn oven_reference(settings: &WorksSettings, entry: &PilotEntry) -> Result<(Lot, 
 /// Complete combustion of element amounts with dry air [simplification:
 /// stoichiometric air, C to CO2, H to H2O, S to SO2, N to N2; no CO, NOx or
 /// soot]: (the flue gas chemicals in kg, the air's element mol).
-fn combustion(
-    mol: &BTreeMap<String, f64>,
-) -> Result<(Vec<(Chemical, f64)>, BTreeMap<String, f64>)> {
+fn combustion(mol: &BTreeMap<String, f64>) -> Result<(Vec<(Chemical, f64)>, ElementMol)> {
     let get = |e: &str| mol.get(e).copied().unwrap_or(0.0).max(0.0);
     ensure(
         mol.keys()
@@ -1103,8 +1106,8 @@ impl RegionalIndustry {
             } else {
                 let ready = match works.kind {
                     WorksKind::LoggingCamp => self.camp_ready(region, &works)?,
-                    WorksKind::CharcoalKiln => self.kiln_ready(&works)?,
-                    WorksKind::CokeOvens => self.ovens_ready(&works)?,
+                    WorksKind::CharcoalKiln => self.kiln_ready()?,
+                    WorksKind::CokeOvens => self.ovens_ready()?,
                 };
                 match ready {
                     Err(reason) => works.reason = Some(reason),
@@ -1118,7 +1121,7 @@ impl RegionalIndustry {
                         let record = match works.kind {
                             WorksKind::LoggingCamp => self.cut_wood(region, &works, next_day)?,
                             WorksKind::CharcoalKiln => {
-                                self.burn_charcoal(region, settings, &works, next_day, emissions)?
+                                self.burn_charcoal(settings, &works, next_day, emissions)?
                             }
                             WorksKind::CokeOvens => {
                                 self.make_coke(settings, &works, next_day, emissions)?
@@ -1151,7 +1154,7 @@ impl RegionalIndustry {
             Ok(())
         })
     }
-    fn kiln_ready(&self, _works: &Works) -> Result<std::result::Result<(), WorksReason>> {
+    fn kiln_ready(&self) -> Result<std::result::Result<(), WorksReason>> {
         let wood = self.works_store.get(WOOD);
         Ok(match wood {
             Some(lot) if lot.wood_analysis.is_some() && lot_kg(lot)? > 0.0 => Ok(()),
@@ -1161,7 +1164,7 @@ impl RegionalIndustry {
     /// The warehouse coal lots the ovens can carbonize, in a fixed order
     /// (whole-ore lots by mine id, then seam lots by mine id and seam), and
     /// whether the warehouse holds any coal at all.
-    fn oven_coal(&self) -> Result<(Vec<(u64, Option<String>)>, bool)> {
+    fn oven_coal(&self) -> Result<(Vec<CoalLotKey>, bool)> {
         let mut usable = Vec::new();
         let mut any = false;
         let coal = |y: &MineYard| y.lot.material == "material.coal";
@@ -1185,7 +1188,7 @@ impl RegionalIndustry {
         }
         Ok((usable, any))
     }
-    fn ovens_ready(&self, _works: &Works) -> Result<std::result::Result<(), WorksReason>> {
+    fn ovens_ready(&self) -> Result<std::result::Result<(), WorksReason>> {
         let (usable, any) = self.oven_coal()?;
         Ok(if !usable.is_empty() {
             Ok(())
@@ -1221,7 +1224,6 @@ impl RegionalIndustry {
 
     fn burn_charcoal(
         &mut self,
-        region: &Region,
         settings: &WorksSettings,
         works: &Works,
         day: u64,
@@ -1230,7 +1232,6 @@ impl RegionalIndustry {
         let final_c = works
             .temperature_c
             .ok_or_else(|| error("kiln without a temperature"))?;
-        let _ = region;
         let wood = self
             .store_take(WOOD, works.grams_per_day as f64 / 1000.0)?
             .ok_or_else(|| error("kiln without wood"))?;

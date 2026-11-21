@@ -102,7 +102,7 @@ pub struct CoalQualRow {
 #[derive(Debug, Clone, PartialEq)]
 pub enum SeamSource {
     /// One measured COALQUAL v3.0 row (MET1b-2).
-    CoalQual(CoalQualRow),
+    CoalQual(Box<CoalQualRow>),
     /// The coal of a USBM B510 900 C pilot test, by its sample id (MET1d).
     Pilot(String),
 }
@@ -264,7 +264,7 @@ impl Region {
                     let pick =
                         mix(self.truth.seed ^ 0x434f_414c_5345_414d ^ (deposit.0 << 8) ^ i as u64)
                             % s.rows.len() as u64;
-                    SeamSource::CoalQual(s.rows[pick as usize].clone())
+                    SeamSource::CoalQual(Box::new(s.rows[pick as usize].clone()))
                 }
             };
             out.push(CoalSeam {

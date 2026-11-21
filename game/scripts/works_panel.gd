@@ -131,6 +131,8 @@ static func fill_temperatures(choice: OptionButton, temperatures: Array, chosen:
 ## Tonnes in a works row: whole tonnes from 100 t, then 3 significant figures
 ## down to 0.001 t (a day's tar of a small battery is tens of kilograms).
 static func tonnes(t: float) -> String:
+	# Rounded first, so 0.9999 t reads 1.00 (not 1.000).
+	t = snappedf(t, 0.001)
 	if t >= 100.0: return Bar.grouped("%d" % roundi(t))
 	if t >= 10.0: return "%.1f" % t
 	if t >= 1.0: return "%.2f" % t
