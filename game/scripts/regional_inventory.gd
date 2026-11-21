@@ -322,6 +322,11 @@ func soda_market_rows(state: Dictionary) -> void:
 static func export_price_text(price: float) -> String:
 	return str(snappedf(price, 0.001)).trim_suffix(".0")
 
+## ECON1 screens (addition): a market quote's mean price per kg of the
+## measured component, the basis of the merchant's price above it.
+static func market_price_per_kg(quote: Dictionary) -> float:
+	return float(quote.get("base_price_per_kg", 0.0)) * float(quote.get("demand_price_coefficient", 0.0))
+
 func not_bought_text(component: String) -> String:
 	return tr("RUST_ECONOMY_ERROR_EXPORT_NOT_BOUGHT") % [RegionWorkspace.city_name(shown_region()), Formula.format_formula(component, 0)]
 
@@ -356,7 +361,7 @@ func sell_export(component: String) -> Dictionary:
 	text.custom_minimum_size.x = 600
 	content.add_child(text)
 	if market.get("ok", false):
-		var comparison := View.label(tr("regional_inventory.sell_export.market_comparison") % Bar.grouped(str(int(market.amount))), "MutedLabel", true)
+		var comparison := View.label(tr("regional_inventory.sell_export.market_comparison") % [Bar.grouped(str(int(market.amount))), export_price_text(market_price_per_kg(market))], "MutedLabel", true)
 		comparison.name = "ExportMarketComparison"
 		comparison.custom_minimum_size.x = 600
 		content.add_child(comparison)

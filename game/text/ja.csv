@@ -1055,7 +1055,7 @@ regional_inventory.refresh.button_2,輸出商に売る
 regional_inventory.refresh.status_text,%s %s を市場で売りました（%s）。
 regional_inventory.refresh.status_text_2,%s %s を輸出商に %s 銀で売りました。
 regional_inventory.sell_export.dialog_dialog_text,%s %s を輸出商に売ります。買い取り価格は %s 銀/kg。
-regional_inventory.sell_export.market_comparison,同じロットを地域の市場で売ると %s 銀
+regional_inventory.sell_export.market_comparison,同じロットを地域の市場で売ると %s 銀（1 kg あたり %s 銀）
 regional_inventory.sell_export.lot_too_large,この量では、運賃が遠くの市場での値段を上回ります。量を減らせば買い取れます。
 regional_inventory.soda_market.incumbents_title,在来の生産者
 regional_inventory.soda_market.incumbents,前日の在来の生産 %s kg（能力の %d%%）

@@ -161,7 +161,10 @@ func run() -> void:
 	check(export_text != null and not export_text.text.contains("（"), "no parenthetical comparison in the merchant sentence")
 	var market_quote: Dictionary = sandbox.quote_sale("Na2CO3", false)
 	var comparison := export_dialog.find_child("ExportMarketComparison", true, false) as Label
-	check(market_quote.get("ok", false) and comparison != null and comparison.theme_type_variation == "MutedLabel" and comparison.text == tr("regional_inventory.sell_export.market_comparison") % inventory.Bar.grouped(str(int(market_quote.amount))), "the same lot at the region's market, on a muted line")
+	check(market_quote.get("ok", false) and comparison != null and comparison.theme_type_variation == "MutedLabel" and comparison.text == tr("regional_inventory.sell_export.market_comparison") % [inventory.Bar.grouped(str(int(market_quote.amount))), inventory.export_price_text(float(market_quote.base_price_per_kg) * float(market_quote.demand_price_coefficient))], "the same lot at the region's market, total and per kg, on a muted line")
+	# The per-kg figure is the lot's amount over its measured component (to the whole silver of the amount).
+	var measured := float(market_quote.mass_kg.value) * float(market_quote.quality_coefficient)
+	check(measured > 0.0 and absf(inventory.market_price_per_kg(market_quote) * measured - float(market_quote.amount)) < 1.0, "market per-kg price matches the lot's amount")
 	# ECON1 screens 4: a refused lot while the merchant buys smaller ones.
 	check(inventory.export_refusal_text({"code": "export_not_bought"}, "Na2CO3") == tr("regional_inventory.sell_export.lot_too_large") and inventory.export_refusal_text({"code": "other", "message": "x"}, "Na2CO3") == "x", "oversized lot wording")
 	# ECON1 screens 2–3: the soda-ash market under the warehouse's soda-ash row.

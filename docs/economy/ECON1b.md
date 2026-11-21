@@ -174,7 +174,7 @@ Godot の全スイートは流していない（TESTING 2 章：マージ時に�
 
 | 決定 | 実装（[regional_inventory.gd](../../game/scripts/regional_inventory.gd)・[ja.csv](../../game/text/ja.csv)） |
 |---|---|
-| 1. 輸出の確認の窓 | 文から「（地域の市場より安くなります）」を外した。窓の中身を 2 つのラベルの列にし（窓の文に子を足すと重なるため）、下に MutedLabel「同じロットを地域の市場で売ると %s 銀」。金額はその地域の市場の見積（同じロット・同じ時点、読むだけ）。 |
+| 1. 輸出の確認の窓 | 文から「（地域の市場より安くなります）」を外した。窓の中身を 2 つのラベルの列にし（窓の文に子を足すと重なるため）、下に MutedLabel「同じロットを地域の市場で売ると %s 銀（1 kg あたり %s 銀）」（1 kg あたりは設計書の末尾の追加）。金額はその地域の市場の見積（同じロット・同じ時点、読むだけ）。1 kg あたりは見積の平均の単価（基準価格×需要の係数、測った純分 1 kg あたり）で、上の行の買い取り価格と同じ基準・同じ 0.001 銀の丸め。 |
 | 2. 在来の生産者 | ソーダ灰の行（「市場で売る」「輸出商に売る」）の下に、小見出し「在来の生産者」（同じ欄の小見出しと同じ SectionTitle）、行「前日の在来の生産 %s kg（能力の %d%%）」、遠隔の市場の行「遠隔の市場の今日の取引 %s kg」。倉庫にソーダ灰がないときも出す。P7 のままの保存（在来の値がない）では出さない。 |
 | 3. 値段の下がり方 | 在来の行の下に MutedLabel 2 行、遠隔の市場の行の下に MutedLabel 1 行。文は決定のまま。 |
 | 4. 大きすぎるロット | 輸出商が断ったとき、その地域の輸出商の今の値段（最初の 1 kg）が正なら「この量では、運賃が遠くの市場での値段を上回ります。量を減らせば買い取れます。」、正でなければ今までの「…の輸出商は…を買い取りません。…」。確認の後で断られたときも同じ。 |
@@ -187,13 +187,13 @@ Godot の全スイートは流していない（TESTING 2 章：マージ時に�
 W3 の試験を描画つきで流して撮った（1280×720）。
 
 - [econ1b-2-soda-market.png](econ1b-2-soda-market.png)：港（地域 2）の倉庫の欄。輸出した後（倉庫は空）。前日に倉庫のソーダ灰を全部港の市場で売ったので、在来は止まっている（0.00 kg、能力の 0%）。遠隔の市場の今日の取引 534 kg。見出し・行・説明は欄の幅で折り返し、重なりや切れはない。
-- [econ1b-2-export-confirmation.png](econ1b-2-export-confirmation.png)：港の輸出の確認の窓。「Na₂CO₃ 535 kg を輸出商に売ります。買い取り価格は 63.995 銀/kg。」と、MutedLabel「同じロットを地域の市場で売ると 10,835 銀」。窓の大きさ・ボタンの位置は今まで（[sx1-export-confirmation.png](../godot/screenshots/sx1-export-confirmation.png)）と同じ。この場面では港の市場がその日の売却で下がっているので、輸出の方が高い（外した「（地域の市場より安くなります）」が正しくない例）。
+- [econ1b-2-export-confirmation.png](econ1b-2-export-confirmation.png)：港の輸出の確認の窓。「Na₂CO₃ 535 kg を輸出商に売ります。買い取り価格は 63.995 銀/kg。」と、MutedLabel「同じロットを地域の市場で売ると 10,835 銀（1 kg あたり 20.282 銀）」。窓の大きさ・ボタンの位置は今まで（[sx1-export-confirmation.png](../godot/screenshots/sx1-export-confirmation.png)）と同じ。この場面では港の市場がその日の売却で下がっているので、輸出の方が高い（外した「（地域の市場より安くなります）」が正しくない例）。
 - 欄が長くなったので、SX1 の撮影の前の「倉庫の欄がすべて見える」確認を「輸出商に売るボタンが見える」に変えた（在来の生産者の行はボタンの下に続き、欄をスクロールして見る）。
 
 ### 6.2 試験
 
-- SX1（[sx1_smoke_test.gd](../../game/tests/sx1_smoke_test.gd)）：窓の文（括弧なし）、比較の行（MutedLabel、地域の市場の見積の金額）、大きすぎるロットの文と他の誤りの文、本拠地の在来の行。72 → 76 checks。
+- SX1（[sx1_smoke_test.gd](../../game/tests/sx1_smoke_test.gd)）：窓の文（括弧なし）、比較の行（MutedLabel、地域の市場の見積の金額と 1 kg あたり）、1 kg あたり×測った純分が金額と 1 銀未満で一致すること、大きすぎるロットの文と他の誤りの文、本拠地の在来の行。72 → 77 checks。
 - W3（[w3_smoke_test.gd](../../game/tests/w3_smoke_test.gd)）：港の在来の行と説明 2 行（MutedLabel）、港の比較の行、輸出の後の遠隔の市場の行と説明、撮影 1 枚。205 → 223 checks（撮影つきは 245）。撮影の枚数の確認を 6＋8 から 6＋8＋3＋1 に直した。BAL6 で SX1 から W3 に移した輸出の 3 枚が数えられておらず、main でも撮影つきの W3 だけがこの確認で失敗していた。
 - Rust：[econ1b.rs](../../crates/chemifacta-economy/tests/all/econ1b.rs) に稼働率の確認を 2 つ。
-- 結果：`tools/test-godot.sh --only sx1,w3`（SX1 PASS 76、W3 PASS 223）、撮影つきの W3（PASS 245）と SX1（PASS 82）、`tools/test-rust.sh`（単体＋結合 990、文書 5、失敗 0）、clippy・fmt・`check-ui-text.py`（2,335 キー）・`check-ledger.py` はすべて通った。
+- 結果（1 kg あたりを足した後）：`tools/test-godot.sh --only sx1,w3`（SX1 PASS 77、W3 PASS 223）、撮影つきの W3（PASS 245）と SX1（PASS 82）、`tools/test-rust.sh`（単体＋結合 990、文書 5、失敗 0）、clippy・fmt・`check-ui-text.py`（2,335 キー）・`check-ledger.py` はすべて通った。
 

@@ -622,7 +622,7 @@ func port_merchant_sale(inventory: Node) -> bool:
 	check(export_text != null and export_text.text == tr("regional_inventory.sell_export.dialog_dialog_text") % [inventory.Formula.format_formula("Na2CO3", 0), inventory.quantity(float(merchant.mass_kg.value)), inventory.export_price_text(float(merchant.base_price_per_kg))], "merchant wording at the lot's price")
 	var port_quote: Dictionary = sandbox.quote_sale("Na2CO3", false)
 	var comparison := export_dialog.find_child("ExportMarketComparison", true, false) as Label
-	check(port_quote.get("ok", false) and comparison != null and comparison.text == tr("regional_inventory.sell_export.market_comparison") % Bar.grouped(str(int(port_quote.amount))), "the same lot at the port's market")
+	check(port_quote.get("ok", false) and comparison != null and comparison.text == tr("regional_inventory.sell_export.market_comparison") % [Bar.grouped(str(int(port_quote.amount))), inventory.export_price_text(float(port_quote.base_price_per_kg) * float(port_quote.demand_price_coefficient))], "the same lot at the port's market, total and per kg")
 	check(float(merchant.base_price_per_kg) < 70.74 and int(sandbox.state().funds) == money and W3.warehouse_kg(sandbox, 2) == mass, "lower export price and read-only confirmation")
 	await shot("export-confirmation", "sx1")
 	export_dialog.confirmed.emit()
