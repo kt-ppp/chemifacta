@@ -26,6 +26,8 @@ pub enum QuantityUnit {
     Watt,
     Fraction,
     Percent,
+    /// CER1c: a mortar's strength, Pa (the ceramics panel's prediction).
+    Pascal,
 }
 
 impl From<Unit> for QuantityUnit {

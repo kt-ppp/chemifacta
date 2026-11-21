@@ -259,6 +259,8 @@ func _build_header(parent: Control) -> void:
 	_button(row, tr("sulfuric_panel.title"), func(): load("res://scripts/sulfuric_panel.gd").open(self, "lab"), false, "OpenSulfuricAcid")
 	# MET1c: 「冶金の実験」 beside the other experiment panels.
 	_button(row, tr("metallurgy_panel.title"), func(): load("res://scripts/metallurgy_panel.gd").open(self, "lab"), false, "OpenMetallurgy")
+	# CER1c: 「窯業の実験」 beside 「冶金の実験」.
+	_button(row, tr("ceramics_panel.title"), func(): load("res://scripts/ceramics_panel.gd").open(self, "lab"), false, "OpenCeramics")
 	var navigation := _button(row, tr("lab_bench.build_header.button_2"), func(): get_tree().change_scene_to_file("res://scenes/formula_lab.tscn"))
 	_actions.erase(navigation)
 	_button(row, tr("lab_bench.build_header.button_3"), func():
@@ -283,6 +285,19 @@ func _build_header(parent: Control) -> void:
 		else:
 			load_experiment(), false, "LoadExperiment")
 	_button(row, tr("lab_bench.build_header.button_5"), _reset_experiment, false, "ResetExperiment")
+	# CER1c: with 「窯業の実験」 the header's buttons fit 1280 px only with
+	# narrower side margins (4 px instead of the theme's 8); no text is cut.
+	for child in row.get_children():
+		if child is Button and not child is OptionButton: _narrow(child)
+
+
+func _narrow(control: Button) -> void:
+	for state: String in ["normal", "hover", "pressed", "disabled", "focus"]:
+		if theme == null or not theme.has_stylebox(state, "Button"): continue
+		var style: StyleBox = theme.get_stylebox(state, "Button").duplicate()
+		style.content_margin_left = 4
+		style.content_margin_right = 4
+		control.add_theme_stylebox_override(state, style)
 
 
 func _build_library(parent: Control) -> void:
