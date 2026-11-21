@@ -1122,6 +1122,7 @@ fn finish(
         },
         facilities: Vec::new(),
         ledger: BoundaryLedger::default(),
+        forest_cuts: BTreeMap::new(),
     })
 }
 

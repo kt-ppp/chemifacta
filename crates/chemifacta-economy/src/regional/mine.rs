@@ -192,6 +192,106 @@ impl MiningMethod {
         }
     }
 }
+/// What a mine does with its ore (MET1b-2). `Separated` is the MINE1 rule
+/// (principal component to the warehouse, residue to the land);
+/// `Lots` keeps the whole ore at the mine as a composition-preserving lot
+/// for the metallurgy and carbonization processes (MET1a decision 1). The
+/// deposit is debited once either way.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MineOutput {
+    #[default]
+    Separated,
+    Lots,
+}
+impl MineOutput {
+    pub fn is_separated(&self) -> bool {
+        *self == Self::Separated
+    }
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::Separated => "separated",
+            Self::Lots => "lots",
+        }
+    }
+}
+/// Ore kept at a mine as dug (MET1b-2): the integer mass bookkeeping in the
+/// existing substances (`stock`) and the same ore as a composition-
+/// preserving lot (`lot`, for the new processes). One material, two views.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MineYard {
+    pub stock: Stock,
+    pub lot: chemifacta_core::metallurgy::lot::Lot,
+}
+/// Whether a mineral's ore can be kept as a composition-preserving lot.
+pub fn lot_supported(mineral: Mineral) -> bool {
+    matches!(
+        mineral,
+        Mineral::Coal | Mineral::Hematite | Mineral::Pyrite | Mineral::Limestone
+    )
+}
+/// The dug ore as a composition-preserving lot. Coal takes the deposit's
+/// measured seam mixture (MET1b-2 stage 2) at the dug mass (the deposit's
+/// C + SiO2 grams are only the purchase bookkeeping of the existing plants);
+/// other ores keep their mineral and gangue.
+pub fn ore_lot(
+    region: &Region,
+    deposit: DepositId,
+    mineral: Mineral,
+    ore: &chemifacta_world::MassInventory,
+) -> Result<chemifacta_core::metallurgy::lot::Lot> {
+    use chemifacta_core::metallurgy::{
+        lot::{Component, Lot, species_molar_mass},
+        thermo::Species,
+    };
+    let elements = chemifacta_core::element::ElementTable::builtin().map_err(error)?;
+    let kg = ore.total()?.0 as f64 / 1000.0;
+    ensure(kg > 0.0, "empty ore lot")?;
+    if mineral == Mineral::Coal {
+        let a = region
+            .coal_analysis(deposit, &elements)?
+            .ok_or_else(|| error("coal deposit without analysis"))?;
+        let reported = a.carbon + a.hydrogen + a.oxygen + a.nitrogen + a.sulfur + a.ash;
+        return Lot::coal(&a, kg / reported, &elements).map_err(error);
+    }
+    let material = match mineral {
+        Mineral::Hematite => "material.hematite_ore",
+        Mineral::Pyrite => "material.pyrite_ore",
+        Mineral::Limestone => "material.limestone_ore",
+        _ => return Err(error("no composition-preserving lot for this mineral")),
+    };
+    let mut components = Vec::new();
+    for (substance, grams) in ore.components() {
+        let g = grams.0 as f64 / 1000.0;
+        let phase = |species: Species| -> Result<Component> {
+            Ok(Component::Phase {
+                species,
+                mol: g / species_molar_mass(species, &elements).map_err(error)?,
+            })
+        };
+        components.push(match substance {
+            chemifacta_world::Substance::Fe2O3 => phase(Species::Hematite)?,
+            chemifacta_world::Substance::SiO2 => phase(Species::Quartz)?,
+            chemifacta_world::Substance::CaCO3 => phase(Species::Calcite)?,
+            chemifacta_world::Substance::FeS2 => Component::Chemical {
+                record: "species.legacy_071".into(),
+                formula: "FeS2".into(),
+                phase: "s".into(),
+                mol: g / chemifacta_core::metallurgy::lot::species_molar_mass_formula(
+                    "FeS2", &elements,
+                )
+                .map_err(error)?,
+            },
+            _ => return Err(error("ore component without a lot mapping")),
+        });
+    }
+    Ok(Lot::new(
+        material,
+        &format!("deposit-{}", deposit.0),
+        components,
+    ))
+}
 /// The feed material (and freight cargo) of a mineral's principal
 /// component; None for minerals no process takes.
 pub fn mineral_material(mineral: Mineral) -> Option<Material> {
@@ -292,6 +392,9 @@ pub struct Mine {
     /// paused or reassembling).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason: Option<MineReason>,
+    /// MET1b-2: separated principal component (MINE1) or whole-ore lots.
+    #[serde(default, skip_serializing_if = "MineOutput::is_separated")]
+    pub output: MineOutput,
 }
 impl Mine {
     pub fn material(&self) -> Result<Material> {
@@ -586,6 +689,7 @@ impl RegionalIndustry {
                 rate_change: None,
                 mined_grams: 0,
                 reason: None,
+                output: MineOutput::Separated,
             },
         );
         next.validate(region)?;
@@ -631,6 +735,55 @@ impl RegionalIndustry {
             from_day,
         });
         Ok(from_day)
+    }
+    /// MET1b-2: choose whether the mine separates its ore (MINE1) or keeps
+    /// whole-ore lots at its yard. Applies from the next day's digging.
+    pub fn set_mine_output(&mut self, id: u64, output: MineOutput) -> Result<()> {
+        let mine = self.mine_mut(id)?;
+        if output == MineOutput::Lots && !lot_supported(mine.mineral) {
+            return Err(refusal(MineRefusal::UnsupportedMineral));
+        }
+        mine.output = output;
+        Ok(())
+    }
+    /// The ore kept at a mine's yard (MET1b-2), if any.
+    pub fn mine_yard(&self, id: u64) -> Option<&MineYard> {
+        self.mine_yards.get(&id)
+    }
+    /// Issue `grams` of a mine's yard ore as a composition-preserving lot
+    /// to a new process or a laboratory (it leaves the regional account as
+    /// issued lots; the same ore is never counted twice).
+    pub fn issue_mine_lot(
+        &mut self,
+        id: u64,
+        grams: u64,
+    ) -> Result<chemifacta_core::metallurgy::lot::Lot> {
+        let yard = self
+            .mine_yards
+            .get(&id)
+            .ok_or_else(|| error("mine yard is empty"))?
+            .clone();
+        let total = mass(&yard.stock)?;
+        let take = u128::from(grams) * 1_000_000;
+        ensure(take > 0 && take <= total, "issue exceeds the mine yard")?;
+        let portion = super::portion(&yard.stock, take, total)?;
+        let fraction = mass(&portion)? as f64 / total as f64;
+        let (lot, rest_lot) = yard.lot.split(fraction).map_err(error)?;
+        let mut rest = yard.stock.clone();
+        subtract(&mut rest, &portion)?;
+        merge(&mut self.lots_issued, &portion)?;
+        if mass(&rest)? == 0 {
+            self.mine_yards.remove(&id);
+        } else {
+            self.mine_yards.insert(
+                id,
+                MineYard {
+                    stock: rest,
+                    lot: rest_lot,
+                },
+            );
+        }
+        Ok(lot)
     }
     /// 「休止」: the crew is disbanded; upkeep only.
     pub fn pause_mine(&mut self, id: u64) -> Result<()> {
@@ -814,6 +967,23 @@ impl RegionalIndustry {
         let mut world = region.clone();
         let ore = world.extract_ore(mine.deposit, Grams(grams))?;
         let raw = world_stock(&ore, Phase::Solid)?;
+        if mine.output == MineOutput::Lots {
+            // The whole ore stays at the mine yard: no separation, no
+            // residue, no freight (the new processes take it there).
+            let lot = ore_lot(region, mine.deposit, mine.mineral, &ore)?;
+            return Ok(Ok(Dug {
+                world,
+                ore,
+                ore_grams: grams,
+                lot: raw,
+                residue: Stock::default(),
+                logistics: None,
+                shipment: None,
+                freight: 0,
+                cargo: mine.material()?.cargo().into(),
+                yard: Some(lot),
+            }));
+        }
         let formula = Chemical::new(substance.formula(), Phase::Solid)?;
         let principal = raw.mass(&formula);
         let mut residue = raw.clone();
@@ -862,6 +1032,7 @@ impl RegionalIndustry {
             shipment,
             freight,
             cargo: material.cargo().into(),
+            yard: None,
         }))
     }
     fn commit_dig(
@@ -888,6 +1059,25 @@ impl RegionalIndustry {
                 dug.residue,
                 day,
             )?);
+        }
+        if let Some(lot) = dug.yard {
+            let yard = match self.mine_yards.remove(&mine.id) {
+                Some(mut y) => {
+                    merge(&mut y.stock, &dug.lot)?;
+                    y.lot = y.lot.merged(&lot).map_err(error)?;
+                    y
+                }
+                None => MineYard {
+                    stock: dug.lot,
+                    lot,
+                },
+            };
+            self.mine_yards.insert(mine.id, yard);
+            mine.mined_grams = mine
+                .mined_grams
+                .checked_add(dug.ore_grams)
+                .ok_or_else(|| error("mined overflow"))?;
+            return Ok(());
         }
         match (dug.logistics, dug.shipment) {
             (Some(logistics), Some(id)) => {
@@ -988,6 +1178,11 @@ impl RegionalIndustry {
                 "mine state",
             )?;
         }
+        let elements = chemifacta_core::element::ElementTable::builtin().map_err(error)?;
+        for (id, y) in &self.mine_yards {
+            ensure(*id > MINE_ID_BASE && mass(&y.stock)? > 0, "mine yard")?;
+            y.lot.validate(&elements).map_err(error)?;
+        }
         for (id, t) in &self.mine_transit {
             let shipment = self
                 .logistics
@@ -1015,4 +1210,6 @@ pub(super) struct Dug {
     shipment: Option<u64>,
     pub(super) freight: u64,
     cargo: String,
+    /// MET1b-2: the whole ore kept as a composition-preserving lot.
+    yard: Option<chemifacta_core::metallurgy::lot::Lot>,
 }

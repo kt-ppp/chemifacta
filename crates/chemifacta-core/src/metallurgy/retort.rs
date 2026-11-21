@@ -173,6 +173,10 @@ pub struct Carbonization {
     /// heating values; no value is invented.
     pub heat_evaluated: bool,
     pub assumptions: Vec<String>,
+    /// MET1b-2 branches: the data used and every observation with its model
+    /// value. Absent for the TP 140 table (its results keep their bytes).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fit: Option<super::carbonization::FitReport>,
 }
 
 pub fn table() -> Result<&'static [Entry], Error> {
@@ -197,9 +201,29 @@ pub fn table_source() -> &'static str {
     "usbm-tp140"
 }
 
-/// Carbonize a coal lot in the retort. The lot must carry the analysis of a
-/// tabulated sample, and the program must fall within that entry's conditions.
+/// Carbonize a lot in the retort: the MET1b-2 branches (500 C assay, 900 C
+/// pilot test, wood) at atmospheric pressure and their scales, otherwise the
+/// TP 140 vacuum table. Every branch answers only inside its own data.
 pub fn carbonize(
+    lot: &Lot,
+    settings: &RetortSettings,
+    elements: &ElementTable,
+) -> Result<Carbonization, Error> {
+    use super::carbonization::{self as c, Branch};
+    settings.validate()?;
+    lot.validate(elements)?;
+    match c::branch_for(lot, settings, elements)? {
+        Some(Branch::Assay500) => c::carbonize_assay(lot, settings, elements),
+        Some(Branch::Pilot900) => c::carbonize_pilot(lot, settings, elements),
+        Some(Branch::Wood) => c::carbonize_wood(lot, settings, elements),
+        None => carbonize_tp140(lot, settings, elements),
+    }
+}
+
+/// Carbonize a coal lot by the TP 140 table (MET1b-1). The lot must carry the
+/// analysis of a tabulated sample, and the program must fall within that
+/// entry's conditions.
+pub fn carbonize_tp140(
     lot: &Lot,
     settings: &RetortSettings,
     elements: &ElementTable,
@@ -383,13 +407,33 @@ pub fn carbonize(
         program_seconds: settings.program_seconds(),
         heat_evaluated: false,
         assumptions,
+        fit: None,
     };
     check_balance(lot, &result, elements)?;
     Ok(result)
 }
 
 fn check_balance(lot: &Lot, r: &Carbonization, elements: &ElementTable) -> Result<(), Error> {
-    let input = lot.element_mol(elements)?;
+    check_balance_with_addition(lot, r, &[0.0; 5], elements)
+}
+
+/// Element, unresolved-material and mass balance of a carbonization, with
+/// `addition` (mol, balance ELEMENTS order) entering besides the lot (air
+/// drawn into a pilot retort).
+pub(crate) fn check_balance_with_addition(
+    lot: &Lot,
+    r: &Carbonization,
+    addition: &[f64; 5],
+    elements: &ElementTable,
+) -> Result<(), Error> {
+    let mut input = lot.element_mol(elements)?;
+    let mut added_kg = 0.0;
+    for (e, n) in super::balance::ELEMENTS.iter().zip(addition) {
+        if *n != 0.0 {
+            *input.entry((*e).to_owned()).or_insert(0.0) += n;
+            added_kg += n * super::lot::molar_mass(e, elements)?;
+        }
+    }
     let mut output: BTreeMap<String, f64> = BTreeMap::new();
     let mut unresolved: BTreeMap<String, f64> = BTreeMap::new();
     for product in [&r.coke, &r.tar_and_loss, &r.liquor, &r.gas] {
@@ -414,7 +458,7 @@ fn check_balance(lot: &Lot, r: &Carbonization, elements: &ElementTable) -> Resul
             return Err(Error::Balance(format!("unresolved {k} not conserved")));
         }
     }
-    let mass_in = lot.mass_kg(elements)?;
+    let mass_in = lot.mass_kg(elements)? + added_kg;
     let mass_out: f64 = [&r.coke, &r.tar_and_loss, &r.liquor, &r.gas]
         .iter()
         .map(|l| l.mass_kg(elements))

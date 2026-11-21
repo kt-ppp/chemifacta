@@ -665,6 +665,11 @@ pub struct Factory {
     pub feeds: Vec<Feed>,
     pub outputs: BTreeMap<String, Stock>,
     pub byproducts: Stock,
+    /// MET1b-2: a pyrite-fired lead chamber keeps its pyrites cinder in the
+    /// regional depot for ironmaking instead of disposing of it with the
+    /// nitre cake (MET1a decision 1). Omitted when false.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub keep_cinder: bool,
     pub produced_days: u64,
     pub enabled: bool,
     settings: [f64; 11],
@@ -1200,6 +1205,13 @@ pub struct RegionalIndustry {
     /// MINE1: mine lots on their way to the warehouse, by shipment id.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     mine_transit: BTreeMap<u64, MineTransit>,
+    /// MET1b-2: whole-ore lots kept at mines, by mine id.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    mine_yards: BTreeMap<u64, mine::MineYard>,
+    /// MET1b-2: yard ore and cinder issued as composition-preserving lots
+    /// (left the regional account).
+    #[serde(default, skip_serializing_if = "is_empty_stock")]
+    lots_issued: Stock,
     /// T1 display: freight on each link on the last advanced day. Never
     /// saved, never read by the simulation, ignored by equality.
     #[serde(skip)]
@@ -1549,6 +1561,8 @@ impl RegionalIndustry {
             lines: transport::Lines::default(),
             mines: BTreeMap::new(),
             mine_transit: BTreeMap::new(),
+            mine_yards: BTreeMap::new(),
+            lots_issued: Stock::default(),
             day_flows: transport::DayFlows::default(),
             public_cache: transport::PublicCache::default(),
         };
@@ -3353,6 +3367,7 @@ impl RegionalIndustry {
                 feeds: quote.feeds,
                 outputs: quote.outputs,
                 byproducts: Stock::default(),
+                keep_cinder: false,
                 produced_days: 0,
                 enabled: true,
                 settings: stored(&quote.settings),
@@ -3375,6 +3390,79 @@ impl RegionalIndustry {
         Ok(id)
     }
     /// OPS1 「休止」 (false) and 「再開」 (true): see `pause` and `resume`.
+    /// MET1b-2: keep (or dispose of) the pyrites cinder of a pyrite-fired
+    /// lead chamber. Applies from the next day's run.
+    pub fn set_keep_cinder(&mut self, id: u64, keep: bool) -> Result<()> {
+        let f = self
+            .factories
+            .get_mut(&id)
+            .ok_or_else(|| error("missing factory"))?;
+        let pyrite = f.lead_chamber.as_ref().is_some_and(|d| {
+            d.conditions.source == chemifacta_core::sulfuric_acid::SulfurSource::Pyrite
+        });
+        ensure(
+            !keep || pyrite,
+            "only a pyrite-fired lead chamber has cinder",
+        )?;
+        f.keep_cinder = keep;
+        Ok(())
+    }
+    /// Kept pyrites cinder in the depot, g.
+    pub fn cinder_grams(&self) -> Result<u64> {
+        let m = self.depot.get(CINDER_CARGO).map_or(Ok(0), mass)?;
+        u64::try_from(m / 1_000_000).map_err(error)
+    }
+    /// MET1b-2: issue `grams` of the kept cinder as a composition-preserving
+    /// lot (iron(III) oxide as hematite, unburnt pyrite) for ironmaking.
+    pub fn issue_cinder_lot(
+        &mut self,
+        grams: u64,
+    ) -> Result<chemifacta_core::metallurgy::lot::Lot> {
+        use chemifacta_core::metallurgy::{
+            lot::{Component, Lot, species_molar_mass, species_molar_mass_formula},
+            thermo::Species,
+        };
+        let stock = self
+            .depot
+            .get(CINDER_CARGO)
+            .cloned()
+            .ok_or_else(|| error("no cinder in the depot"))?;
+        let total = mass(&stock)?;
+        let take = u128::from(grams) * 1_000_000;
+        ensure(take > 0 && take <= total, "issue exceeds the kept cinder")?;
+        let portion = portion(&stock, take, total)?;
+        let elements = chemifacta_core::element::ElementTable::builtin().map_err(error)?;
+        let mut components = Vec::new();
+        for (c, m) in portion.entries() {
+            let kg = m.0 as f64 / 1e9;
+            components.push(match c.formula() {
+                "Fe2O3" => Component::Phase {
+                    species: Species::Hematite,
+                    mol: kg / species_molar_mass(Species::Hematite, &elements).map_err(error)?,
+                },
+                "FeS2" => Component::Chemical {
+                    record: "species.legacy_071".into(),
+                    formula: "FeS2".into(),
+                    phase: "s".into(),
+                    mol: kg / species_molar_mass_formula("FeS2", &elements).map_err(error)?,
+                },
+                _ => return Err(error("cinder component")),
+            });
+        }
+        let mut rest = stock;
+        subtract(&mut rest, &portion)?;
+        merge(&mut self.lots_issued, &portion)?;
+        if mass(&rest)? == 0 {
+            self.depot.remove(CINDER_CARGO);
+        } else {
+            self.depot.insert(CINDER_CARGO.into(), rest);
+        }
+        Ok(Lot::new(
+            "material.pyrite_cinder",
+            "lead-chamber-cinder",
+            components,
+        ))
+    }
     pub fn set_enabled(&mut self, id: u64, enabled: bool) -> Result<()> {
         if enabled {
             self.resume(id).map(|_| ())
@@ -3801,6 +3889,17 @@ impl RegionalIndustry {
                         merge(self.warehouse.entry(id).or_default(), stock)?;
                     } else if port == "hydrochloric-acid" {
                         merge(&mut factory.byproducts, stock)?;
+                    } else if factory.keep_cinder
+                        && port == chemifacta_industry::lead_chamber::RESIDUE_PORT
+                    {
+                        let (cinder, rest) = split_cinder(stock)?;
+                        if mass(&cinder)? > 0 {
+                            let depot = self.depot.entry(CINDER_CARGO.into()).or_default();
+                            merge(depot, &cinder)?;
+                        }
+                        if mass(&rest)? > 0 {
+                            emissions.push(self.emission(&factory, port, rest, next_day)?);
+                        }
                     } else {
                         emissions.push(self.emission(&factory, port, stock.clone(), next_day)?);
                     }
@@ -5292,6 +5391,9 @@ impl RegionalIndustry {
         for t in self.mine_transit.values() {
             present = checked(present, mass(&t.stock)?)?;
         }
+        for y in self.mine_yards.values() {
+            present = checked(present, mass(&y.stock)?)?;
+        }
         for s in self.warehouse.values() {
             present = checked(present, mass(s)?)?;
         }
@@ -5303,6 +5405,7 @@ impl RegionalIndustry {
             .ok_or_else(|| error("water ownership ledger"))?;
         let exported = checked(exported, mass(&self.product_exports)?)?;
         let exported = checked(exported, mass(&self.interregion_out)?)?;
+        let exported = checked(exported, mass(&self.lots_issued)?)?;
         let inputs = checked(mass(&env.natural_inputs)?, mass(&self.external_inputs)?)?;
         let inputs = checked(inputs, mass(&self.interregion_in)?)?;
         let inputs = checked(inputs, mass(&self.ocean_inputs)?)?;
@@ -6264,10 +6367,33 @@ fn purchase_cost(feed: &Feed, c: &Costs) -> Result<u64> {
         charge_value(mass(lot)? as f64 / 1e9 * price)
     }
 }
+/// MET1b-2: depot cargo of the kept pyrites cinder.
+pub const CINDER_CARGO: &str = "pyrites-cinder";
+/// The cinder (iron(III) oxide and unburnt pyrite, solid) of a lead-chamber
+/// residue, and the rest of it (nitre cake, unburnt sulfur).
+pub fn split_cinder(stock: &Stock) -> Result<(Stock, Stock)> {
+    let mut cinder = Stock::default();
+    let mut rest = Stock::default();
+    for (c, m) in stock.entries() {
+        let part = Stock::new([(c.clone(), *m)])?;
+        if c.phase() == Phase::Solid && (c.formula() == "Fe2O3" || c.formula() == "FeS2") {
+            merge(&mut cinder, &part)?;
+        } else {
+            merge(&mut rest, &part)?;
+        }
+    }
+    Ok((cinder, rest))
+}
 fn operation_charges(f: &Factory, c: &Costs) -> Result<Vec<(LedgerCategory, u64, String)>> {
+    let mut outputs = f.outputs.clone();
+    if f.keep_cinder
+        && let Some(residue) = outputs.get_mut(chemifacta_industry::lead_chamber::RESIDUE_PORT)
+    {
+        *residue = split_cinder(residue)?.1;
+    }
     Ok(vec![(
         LedgerCategory::Disposal,
-        disposal_cost(&f.outputs, c)?,
+        disposal_cost(&outputs, c)?,
         crate::saved::method(f.method).into(),
     )])
 }
@@ -6506,6 +6632,7 @@ mod integration_boundaries {
             feeds: vec![],
             outputs: BTreeMap::new(),
             byproducts: Stock::default(),
+            keep_cinder: false,
             produced_days: 0,
             enabled: true,
             settings: stored(&SodaSettings::default()),

@@ -1,6 +1,8 @@
 mod bal3;
+mod coal_forest;
 mod config;
 mod markets;
+mod met1b2_lots;
 mod migration;
 mod mine1;
 mod ops1;

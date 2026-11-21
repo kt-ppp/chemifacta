@@ -79,6 +79,10 @@ struct HeldSample {
     analysis_days: u64,
     #[serde(with = "sample_serde")]
     sample: FieldSample,
+    /// MET1b-2: the land sample went to the metallurgy bench (once). Its
+    /// record stays here as the ownership trail. Omitted when false.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    transferred: bool,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -338,6 +342,7 @@ impl WorldState {
             component_assay,
             analysis_days: self.analysis_days,
             sample,
+            transferred: false,
         };
         held.report()?;
         self.region = region;
@@ -428,6 +433,33 @@ impl WorldState {
                         .flatten()
                 })
             })
+    }
+
+    /// MET1b-2: a completed land sample as a composition-preserving lot
+    /// (not yet handed over; see `mark_sample_transferred`).
+    pub(crate) fn sample_lot(
+        &self,
+        id: u64,
+    ) -> Result<chemifacta_core::metallurgy::lot::Lot, String> {
+        let refused = || crate::translation::source("RUST_COMMON_ERROR_INPUT");
+        let held = self
+            .samples
+            .iter()
+            .find(|h| h.id == SurveyId(id))
+            .ok_or_else(refused)?;
+        ensure(held.completed && !held.transferred, refused())?;
+        held.sample.lot(&self.region).map_err(reason)
+    }
+
+    /// MET1b-2: record that the sample went to the metallurgy bench.
+    pub(crate) fn mark_sample_transferred(&mut self, id: u64) -> Result<(), String> {
+        let held = self
+            .samples
+            .iter_mut()
+            .find(|h| h.id == SurveyId(id))
+            .ok_or_else(|| crate::translation::source("RUST_COMMON_ERROR_INPUT"))?;
+        held.transferred = true;
+        Ok(())
     }
 
     pub(crate) fn validate_samples(&self) -> Result<(), String> {
@@ -1107,6 +1139,20 @@ impl WorldSession {
         self.state.as_ref().ok_or_else(no_region)?.view()
     }
 
+    pub(crate) fn sample_lot(
+        &self,
+        id: u64,
+    ) -> Result<chemifacta_core::metallurgy::lot::Lot, String> {
+        self.state.as_ref().ok_or_else(no_region)?.sample_lot(id)
+    }
+
+    pub(crate) fn mark_sample_transferred(&mut self, id: u64) -> Result<(), String> {
+        self.state
+            .as_mut()
+            .ok_or_else(no_region)?
+            .mark_sample_transferred(id)
+    }
+
     pub(crate) fn world_snapshot(&self) -> Result<WorldState, String> {
         self.state.clone().ok_or_else(no_region)
     }
@@ -1251,6 +1297,50 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// MET1b-2: a completed land sample of the coal deposit goes to the
+    /// metallurgy bench once, as the deposit's measured coal; the bench
+    /// records it and replays; the world save keeps the hand-over.
+    #[test]
+    fn survey_land_sample_reaches_the_metallurgy_bench_once() {
+        use chemifacta_core::element::ElementTable;
+        let mut state = WorldState::generate(-42).unwrap();
+        let coal = state
+            .region
+            .truth()
+            .deposits()
+            .iter()
+            .find(|d| d.mineral == chemifacta_world::Mineral::Coal)
+            .unwrap()
+            .clone();
+        let id = state
+            .request_survey(i64::from(coal.position.x_m), i64::from(coal.position.z_m))
+            .unwrap();
+        // Not yet analysed at the central laboratory: refused.
+        assert!(state.sample_lot(id.0).is_err());
+        while !state.samples.iter().all(|s| s.completed) {
+            state.advance_days(1).unwrap();
+        }
+        let lot = state.sample_lot(id.0).unwrap();
+        let e = ElementTable::builtin().unwrap();
+        let analysis = state.region.coal_analysis(coal.id, &e).unwrap().unwrap();
+        assert_eq!(lot.coal_analysis.as_ref(), Some(&analysis));
+        assert!((lot.mass_kg(&e).unwrap() - ORE_SAMPLE_GRAMS as f64 / 1000.0).abs() < 1e-9);
+        let mut lab = chemifacta_lab::metallurgy::metallurgy_lab(1).unwrap();
+        lab.execute(chemifacta_lab::Operation::ReceiveLot {
+            to: "met-field-sample".into(),
+            lot: lot.clone(),
+        })
+        .unwrap();
+        let replayed = chemifacta_lab::Lab::replay(&lab.record()).unwrap();
+        assert_eq!(replayed.state(), lab.state());
+        state.mark_sample_transferred(id.0).unwrap();
+        assert!(state.sample_lot(id.0).is_err(), "only once");
+        let saved = state.save_json().unwrap();
+        let loaded = WorldState::load_json(&saved).unwrap();
+        assert_eq!(loaded.save_json().unwrap(), saved);
+        assert!(loaded.sample_lot(id.0).is_err());
     }
 
     fn lake_position(state: &WorldState) -> Position {
@@ -1716,6 +1806,7 @@ mod tests {
             component_assay: true,
             analysis_days: SURVEY_DAYS,
             sample,
+            transferred: false,
         };
         let report = held.report().unwrap();
         let measured = report

@@ -137,6 +137,28 @@ impl MetallurgySession {
         }))
     }
 
+    /// MET1b-2: put a completed survey land sample (`survey_id` of `world`)
+    /// on the bench in the empty container `to`. Returns the bench ids and
+    /// times only, never the sample's composition.
+    #[func]
+    fn receive_survey_sample(
+        &mut self,
+        mut world: Gd<crate::world_session::WorldSession>,
+        survey_id: i64,
+        to: GString,
+    ) -> VarDictionary {
+        response((|| {
+            let id = u64::try_from(survey_id).map_err(reason)?;
+            let lot = world.bind().sample_lot(id)?;
+            let out = self.step(Operation::ReceiveLot {
+                to: to.to_string(),
+                lot,
+            })?;
+            world.bind_mut().mark_sample_transferred(id)?;
+            Ok(out)
+        })())
+    }
+
     /// Crucible furnace on the standard containers (settings as JSON).
     #[func]
     fn fire_crucible(&mut self, settings: GString) -> VarDictionary {

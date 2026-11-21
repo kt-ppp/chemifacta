@@ -5,6 +5,7 @@ mod brine_data;
 mod brine_equilibrium;
 mod brine_partition;
 mod brine_purification;
+mod carbonization;
 mod conservation;
 mod foundations;
 mod high_temperature;

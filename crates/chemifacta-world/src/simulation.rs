@@ -735,6 +735,7 @@ impl Region {
         for report in self.knowledge.reports() {
             self.validate_survey_location(report)?;
         }
+        self.validate_forest()?;
         Ok(())
     }
 }
