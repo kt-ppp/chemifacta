@@ -300,8 +300,7 @@ func _show_notices(lines: Array) -> void:
 	_notices.offset_right = -12
 	_notices.offset_bottom = -12
 	var timer := get_tree().create_timer(8.0)
-	var shown := _notices
-	timer.timeout.connect(func(): if is_instance_valid(shown): shown.queue_free())
+	timer.timeout.connect(_notices.queue_free)
 
 
 func open_research() -> void:

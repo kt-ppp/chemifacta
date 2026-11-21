@@ -118,6 +118,10 @@ func _check_upstream_saved_text() -> void:
 	# Research predictions and evidence rationales.
 	check(SavedText.display("等価段の高さ 0.4500 m（±0.0500）") == _t("saved_text.recovery.prediction_hetp").format({"center": "0.4500", "half": "0.0500"}), "Tower prediction shows its catalog wording")
 	check(SavedText.display("段効率 0.6000（±0.1000）") == _t("saved_text.recovery.prediction_efficiency").format({"center": "0.6000", "half": "0.1000"}), "Stage-efficiency prediction shows its catalog wording")
+	check(SavedText.display(SavedText.FERTILIZER_HCL_GENERATE.format({"temperature": "550"})) == _t("saved_text.fertilizer.hcl_generate").format({"temperature": "550"}), "ACID2c HCl generation method shows its catalog wording")
+	check(SavedText.display(SavedText.FERTILIZER_SSP_CURE.format({"days": "14"})) == _t("saved_text.fertilizer.ssp_cure").format({"days": "14"}), "ACID2c superphosphate curing method shows its catalog wording")
+	check(SavedText.display(SavedText.FERTILIZER_PHOSPHORUS_ASSAY.format({"mode": "citrate"})) == _t("saved_text.fertilizer.phosphorus_assay").format({"mode": _t("fertilizer_panel.reading.from.citrate")}), "ACID2c phosphorus assay method translates its mode key")
+	check(SavedText.display(SavedText.fertilizer_prediction_p2o5(17.0)) == _t("saved_text.fertilizer.prediction_p2o5").format({"value": "17.0"}), "ACID2c P2O5 prediction shows its catalog wording")
 	# Ledger descriptions: only on the ledger; a notebook line stays as typed.
 	for original: String in SavedText.LEDGER_EXACT:
 		check(SavedText.ledger(original) == _t(SavedText.LEDGER_EXACT[original]), "Ledger original maps to its catalog text: " + original)

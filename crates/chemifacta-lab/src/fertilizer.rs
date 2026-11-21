@@ -75,6 +75,8 @@ pub const ASSAY_SAMPLE: &str = "fert-assay-sample";
 pub const BALANCE: &str = "fert-balance";
 pub const BURETTE: &str = "fert-burette";
 pub const THERMOMETER: &str = "fert-thermometer";
+/// Derived "P2O5/P in the sample" result from the player's weighings.
+pub const PHOSPHORUS_ANALYSIS: &str = "fert-phosphorus-analysis";
 
 /// Player-visible qualitative observations on the ACID2b bench (no
 /// compositions or true assay fractions).
@@ -936,11 +938,11 @@ impl Lab {
         let max_err = (factor * bal_max + value * bal_max) / (sample_kg - bal_max).max(1e-12);
         Ok(Measurement {
             vessel: IGNITED.into(),
-            instrument: BALANCE.into(),
+            instrument: PHOSPHORUS_ANALYSIS.into(),
             time_s: b.elapsed_s,
             value,
             unit: Unit::Fraction,
-            resolution: 0.0,
+            resolution: factor * bal.resolution / sample_kg.max(1e-12),
             standard_uncertainty: max_err / 3.0_f64.sqrt(),
             maximum_error: max_err,
             calibration: bal.calibration,

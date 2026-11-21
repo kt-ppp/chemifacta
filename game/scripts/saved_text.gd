@@ -40,6 +40,7 @@ const WORK_PANELS := {
 	"sulfuric": "sulfuric_panel.title",
 	"metallurgy": "metallurgy_panel.title",
 	"ceramics": "ceramics_panel.title",
+	"fertilizer": "fertilizer_panel.title",
 }
 const WORK_ACTIONS := {
 	"distill": "recovery_panel.ready.button_3",
@@ -77,6 +78,20 @@ const WORK_ACTIONS := {
 	"mould": "ceramics_panel.form",
 	"cure": "ceramics_panel.lime.cure",
 	"test": "ceramics_panel.lime.test",
+	# ACID2c 「酸と肥料の実験」.
+	"generate_hcl": "fertilizer_panel.hcl.generate",
+	"absorb_hcl": "fertilizer_panel.hcl.absorb",
+	"mix_superphosphate": "fertilizer_panel.superphosphate.mix",
+	"cure_superphosphate": "fertilizer_panel.superphosphate.cure",
+	"combine_ammonia": "fertilizer_panel.ammonium_sulfate.combine",
+	"crystallize_ammonium_sulfate": "fertilizer_panel.ammonium_sulfate.crystallize",
+	"extract_phosphorus": "fertilizer_panel.analysis.extract",
+	"precipitate_phosphorus": "fertilizer_panel.analysis.precipitate",
+	"ignite_pyrophosphate": "fertilizer_panel.analysis.ignite",
+	"calculate_phosphorus": "fertilizer_panel.analysis.calculate",
+	"titrate_acid": "fertilizer_panel.titrate",
+	"observe_fertilizer": "fertilizer_panel.observe",
+	"weigh_fertilizer": "fertilizer_panel.weigh",
 }
 ## MET1c: the methods of metallurgy records (crates/chemifacta-research/src/saved.rs).
 const METALLURGY_CRUCIBLE := "るつぼ炉（{temperature} ℃、{atmosphere}、{minutes} 分）"
@@ -112,6 +127,21 @@ const CERAMICS_SHAPES := {"briquette": "ceramics_panel.lime.shape.briquette", "p
 const CERAMICS_PLACES := {"air": "ceramics_panel.lime.place.air", "moist": "ceramics_panel.lime.place.moist",
 	"sealed": "ceramics_panel.lime.place.sealed", "water": "ceramics_panel.lime.place.water"}
 const CERAMICS_MODES := {"tension": "ceramics_panel.lime.mode.tension", "compression": "ceramics_panel.lime.mode.compression"}
+## ACID2c: the methods of acids and fertilizer records (crates/chemifacta-research/src/saved.rs).
+const FERTILIZER_HCL_GENERATE := "塩化水素の発生（{temperature} ℃）"
+const FERTILIZER_HCL_ABSORB := "塩酸の吸収"
+const FERTILIZER_SSP_MIX := "過リン酸石灰の混合"
+const FERTILIZER_SSP_CURE := "熟成（{days} 日）"
+const FERTILIZER_AMMONIUM_SULFATE := "硫安の晶析"
+const FERTILIZER_PHOSPHORUS_ASSAY := "リンの重量分析（{mode}）"
+const FERTILIZER_TITRATION := "酸の滴定"
+const FERTILIZER_PREDICTION_P2O5 := "予測する可給態の P₂O₅ {value} %"
+const FERTILIZER_RATIONALE_PHOSPHORUS := "リンの重量分析"
+const FERTILIZER_MODES := {
+	"water": "fertilizer_panel.reading.from.water",
+	"citrate": "fertilizer_panel.reading.from.citrate",
+	"acid": "fertilizer_panel.reading.from.acid",
+}
 const PROCESS_NOTES := "プレイヤーが表示した工程計算結果。実測ではない。"
 ## Written by the Rust adapter as its own line of process-record notes.
 const PROCESS_ESTIMATE_NOTE := "M9 工程定常計算。実測・校正済み分析ではありません。純度はM6規約の計算推定値です。"
@@ -155,6 +185,12 @@ const EXACT := {
 	CERAMICS_RATIONALE_GLASS_MASS: "saved_text.ceramics.rationale_glass_mass",
 	CERAMICS_RATIONALE_CALCINE: "saved_text.ceramics.rationale_calcine",
 	CERAMICS_RATIONALE_STRENGTH: "saved_text.ceramics.rationale_strength",
+	# ACID2c.
+	FERTILIZER_HCL_ABSORB: "saved_text.fertilizer.hcl_absorb",
+	FERTILIZER_SSP_MIX: "saved_text.fertilizer.ssp_mix",
+	FERTILIZER_AMMONIUM_SULFATE: "saved_text.fertilizer.ammonium_sulfate",
+	FERTILIZER_TITRATION: "saved_text.fertilizer.titration",
+	FERTILIZER_RATIONALE_PHOSPHORUS: "saved_text.fertilizer.rationale_phosphorus",
 	PROCESS_ESTIMATE_NOTE: "saved_text.process.estimate_note",
 }
 
@@ -260,6 +296,10 @@ const TEMPLATES := [
 	[LIME_TEST, "saved_text.ceramics.lime_test", {"mode": "strength_mode"}],
 	[CERAMICS_PREDICTION_GLASS_MASS, "saved_text.ceramics.prediction_glass_mass", {}],
 	[CERAMICS_PREDICTION_STRENGTH, "saved_text.ceramics.prediction_strength", {}],
+	[FERTILIZER_HCL_GENERATE, "saved_text.fertilizer.hcl_generate", {"temperature": "integer"}],
+	[FERTILIZER_SSP_CURE, "saved_text.fertilizer.ssp_cure", {"days": "integer"}],
+	[FERTILIZER_PHOSPHORUS_ASSAY, "saved_text.fertilizer.phosphorus_assay", {"mode": "phosphorus_mode"}],
+	[FERTILIZER_PREDICTION_P2O5, "saved_text.fertilizer.prediction_p2o5", {}],
 ]
 
 ## Generated special orders (crates/chemifacta-economy/src/saved.rs).
@@ -308,6 +348,11 @@ static func ceramics_prediction_glass_mass(grams: float) -> String:
 
 static func ceramics_prediction_strength(megapascals: float) -> String:
 	return CERAMICS_PREDICTION_STRENGTH.format({"value": "%.2f" % megapascals})
+
+
+## ACID2c: the stored statement of the acids and fertilizer panel's P2O5 prediction.
+static func fertilizer_prediction_p2o5(percent: float) -> String:
+	return FERTILIZER_PREDICTION_P2O5.format({"value": "%.1f" % percent})
 
 
 static func process_purpose(scale: String) -> String:
@@ -470,6 +515,8 @@ static func _value(value: String, kind: String) -> Variant:
 			return _tr(CERAMICS_PLACES[value]) if CERAMICS_PLACES.has(value) else null
 		"strength_mode":
 			return _tr(CERAMICS_MODES[value]) if CERAMICS_MODES.has(value) else null
+		"phosphorus_mode":
+			return _tr(FERTILIZER_MODES[value]) if FERTILIZER_MODES.has(value) else null
 		"whole_percent":
 			# Stored "N%" -> 「97%」.
 			var percent := value.trim_suffix("%")

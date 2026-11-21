@@ -13,12 +13,13 @@ use super::{Result, error, materials, time};
 use crate::require;
 
 /// Panels whose sessions can be deferred (their export JSON is opaque here).
-pub const PANELS: [&str; 5] = [
+pub const PANELS: [&str; 6] = [
     "recovery",
     "preheater",
     "sulfuric",
     "metallurgy",
     "ceramics",
+    "fertilizer",
 ];
 /// Largest panel export kept in a job (the panels' own save limit).
 pub const MAXIMUM_PANEL_BYTES: usize = 8 * 1024 * 1024;
@@ -270,6 +271,9 @@ pub(super) fn record_method(panel: &str, ops: &[&Operation]) -> Option<String> {
     if panel == "ceramics" {
         return ceramics_method(ops);
     }
+    if panel == "fertilizer" {
+        return fertilizer_method(ops);
+    }
     if panel != "metallurgy" {
         return None;
     }
@@ -363,6 +367,39 @@ fn ceramics_method(ops: &[&Operation]) -> Option<String> {
             chemifacta_core::lime::strength::StrengthMode::Tension => "tension",
             chemifacta_core::lime::strength::StrengthMode::Compression => "compression",
         })),
+        _ => None,
+    })
+}
+
+/// ACID2c: the stored method of an acids and fertilizer record: its first HCl
+/// generation, HCl absorption, superphosphate mixing, curing (of some days),
+/// ammonium sulfate crystallization, phosphorus gravimetric assay or acid
+/// titration; `None` (the work's name) for weighing, looking or mixing mother
+/// liquor only.
+fn fertilizer_method(ops: &[&Operation]) -> Option<String> {
+    use crate::saved;
+    use chemifacta_core::fertilizer::analysis::ExtractionMode;
+    const C: f64 = 273.15;
+    ops.iter().find_map(|op| match op {
+        Operation::GenerateHclGas { settings, .. } => {
+            Some(saved::fertilizer_hcl_generate(settings.temperature_k - C))
+        }
+        Operation::AbsorbHclGas { .. } => Some(saved::FERTILIZER_HCL_ABSORB.to_owned()),
+        Operation::MixSuperphosphate { .. } => Some(saved::FERTILIZER_SSP_MIX.to_owned()),
+        Operation::CureSuperphosphate { days, .. } if *days > 0.0 => {
+            Some(saved::fertilizer_ssp_cure(*days))
+        }
+        Operation::CrystallizeAmmoniumSulfate { .. } => {
+            Some(saved::FERTILIZER_AMMONIUM_SULFATE.to_owned())
+        }
+        Operation::ExtractPhosphorus { mode, .. } => {
+            Some(saved::fertilizer_phosphorus_assay(match mode {
+                ExtractionMode::Water => "water",
+                ExtractionMode::Citrate => "citrate",
+                ExtractionMode::AcidDigestion { .. } => "acid",
+            }))
+        }
+        Operation::TitrateFertilizerAcid { .. } => Some(saved::FERTILIZER_TITRATION.to_owned()),
         _ => None,
     })
 }
