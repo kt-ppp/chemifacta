@@ -1515,6 +1515,34 @@ mod tests {
         assert_eq!(compression["unevaluated"], "NoSeries");
         assert_eq!(tests[1]["number"], 2);
         assert_eq!(state(&moulded)["lime"]["unbroken"], 1);
+        // CER1c-2: the tension test is read by the testing machine (N, the
+        // spread of Sabin's five briquettes); compression, not evaluated, is
+        // not read.
+        let tests: Vec<_> = steps(&moulded, Side::Lime)
+            .iter()
+            .filter(|s| matches!(s.operation, Operation::TestStrength { .. }))
+            .collect();
+        let reading = &tests[0].result.measurements[0];
+        assert_eq!(reading.instrument, lime::TESTER);
+        assert_eq!(reading.unit, chemifacta_lab::Unit::Newton);
+        assert!((reading.value - load).abs() < 1e-9);
+        assert!(tests[1].result.measurements.is_empty());
+        // A cylinder (Oliveira's 36 mm) in the room's air: its broken face
+        // shows the carbonated depth; its strength is not evaluated.
+        let cylinder = worked(
+            moulded.clone(),
+            r#"[{"kind": "mortar", "rows": [
+            {"from": "lime-hydrate", "grams": 30, "role": "binder"},
+            {"from": "lime-sand", "grams": 170, "role": "sand"},
+            {"from": "lime-water", "grams": 30, "role": "water"}]},
+            {"kind": "mould", "shape": "cylinder", "count": 1, "demould_hours": 24},
+            {"kind": "cure", "place": "air", "days": 10},
+            {"kind": "test", "mode": "compression"}]"#,
+        );
+        let face = &state(&cylinder)["lime"]["strength"][0]["kind"]["Lime"]["Strength"];
+        assert_eq!(face["unevaluated"], "NoSeries");
+        let depth = face["front_mm"].as_f64().unwrap();
+        assert!(depth > 1.0 && depth < 18.0, "{depth}");
         // Refusals.
         assert_eq!(
             refused(

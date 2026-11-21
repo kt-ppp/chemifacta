@@ -98,12 +98,12 @@ const LIME_MOULD := "モルタルの成形（{shape}、{count} 本）"
 const LIME_CURE := "養生（{place}、{days} 日）"
 const LIME_TEST := "強度の試験（{mode}）"
 ## CER1c: the 「研究ノート」 column of 「窯業の実験」: the predictions'
-## statements ({value}: the melting temperature, ℃, a whole number; the
-## strength, MPa, two decimals) and the evidence rationales.
-const CERAMICS_PREDICTION_MELTING := "予測する溶ける温度 {value} ℃"
+## statements ({value}: the glass's mass, g, one decimal (CER1c-2: a balance
+## reading instead of the melting temperature); the strength, MPa, two
+## decimals) and the evidence rationales.
+const CERAMICS_PREDICTION_GLASS_MASS := "予測するガラスの重さ {value} g"
 const CERAMICS_PREDICTION_STRENGTH := "予測する強さ {value} MPa"
-const CERAMICS_RATIONALE_MELT := "ガラスの溶融の試験"
-const CERAMICS_RATIONALE_FORM := "成形の試験"
+const CERAMICS_RATIONALE_GLASS_MASS := "ガラスの重さの測定"
 const CERAMICS_RATIONALE_CALCINE := "焼成の試験"
 const CERAMICS_RATIONALE_STRENGTH := "強度の試験"
 ## The keys a ceramics method stores -> the panel's words.
@@ -152,8 +152,7 @@ const EXACT := {
 	PROCESS_NOTES: "saved_text.process.notes",
 	# CER1c.
 	LIME_SLAKE: "saved_text.ceramics.lime_slake",
-	CERAMICS_RATIONALE_MELT: "saved_text.ceramics.rationale_melt",
-	CERAMICS_RATIONALE_FORM: "saved_text.ceramics.rationale_form",
+	CERAMICS_RATIONALE_GLASS_MASS: "saved_text.ceramics.rationale_glass_mass",
 	CERAMICS_RATIONALE_CALCINE: "saved_text.ceramics.rationale_calcine",
 	CERAMICS_RATIONALE_STRENGTH: "saved_text.ceramics.rationale_strength",
 	PROCESS_ESTIMATE_NOTE: "saved_text.process.estimate_note",
@@ -259,7 +258,7 @@ const TEMPLATES := [
 	[LIME_MOULD, "saved_text.ceramics.lime_mould", {"shape": "shape", "count": "integer"}],
 	[LIME_CURE, "saved_text.ceramics.lime_cure", {"place": "place"}],
 	[LIME_TEST, "saved_text.ceramics.lime_test", {"mode": "strength_mode"}],
-	[CERAMICS_PREDICTION_MELTING, "saved_text.ceramics.prediction_melting", {}],
+	[CERAMICS_PREDICTION_GLASS_MASS, "saved_text.ceramics.prediction_glass_mass", {}],
 	[CERAMICS_PREDICTION_STRENGTH, "saved_text.ceramics.prediction_strength", {}],
 ]
 
@@ -303,8 +302,8 @@ static func metallurgy_prediction(percent: float) -> String:
 
 
 ## CER1c: the stored statements of the ceramics panel's predictions.
-static func ceramics_prediction_melting(celsius: float) -> String:
-	return CERAMICS_PREDICTION_MELTING.format({"value": str(int(round(celsius)))})
+static func ceramics_prediction_glass_mass(grams: float) -> String:
+	return CERAMICS_PREDICTION_GLASS_MASS.format({"value": "%.1f" % grams})
 
 
 static func ceramics_prediction_strength(megapascals: float) -> String:

@@ -1085,7 +1085,8 @@ static func lime_observation_text(name: String, seen: Dictionary) -> String:
 				say.call("ceramics_panel.lime.specimen.cracked")
 			if bool(data.get("broken", false)): say.call("ceramics_panel.lime.specimen.broken")
 		"Strength":
-			return strength_text(name, data)
+			var front := front_text(data)
+			return strength_text(name, data) + ("" if front.is_empty() else "\n" + front)
 	return ceramics_line("metallurgy_panel.observation", name, parts.filter(func(p): return not str(p).is_empty()))
 
 
@@ -1103,6 +1104,13 @@ static func strength_text(name: String, data: Dictionary) -> String:
 	var why := _seen(LIME_REASONS, data.get("unevaluated"))
 	if why.is_empty(): why = str(TranslationServer.translate(LIME_REASONS.NoSeries))
 	return head + str(TranslationServer.translate("ceramics_panel.lime.strength.unevaluated")) % why
+
+
+## CER1c-2: the carbonated depth the indicator shows on a broken face
+## (「壊した面にフェノールフタレインを吹くと、…」), empty when none was read.
+static func front_text(data: Dictionary) -> String:
+	if data.get("front_mm") == null: return ""
+	return str(TranslationServer.translate("ceramics_panel.lime.front")) % ("%.1f" % float(data.front_mm))
 
 
 ## `value` to `digits` significant figures (204.6 -> "205", 0.2110 -> "0.211").

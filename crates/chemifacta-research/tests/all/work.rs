@@ -1613,3 +1613,167 @@ fn ceramics_panel_work_names_its_records_by_the_run() {
     );
     s.validate_deep().unwrap();
 }
+
+/// CER1c-2: the testing machine's reading is a measurement, so a strength
+/// predicted before the work validates the claim (「検証済み」): NBS T308's
+/// 15:85 briquettes at 7 days, the first broken as the baseline, the second
+/// (another record and method, after the prediction) as the validation.
+#[test]
+fn a_predicted_strength_reading_validates_the_claim() {
+    use chemifacta_core::lime::mortar::{Curing, Shape};
+    use chemifacta_lab::lime;
+    use chemifacta_research::{
+        ClaimId, DatumRef, Evidence, EvidenceId, EvidenceRef, EvidenceRole, ExpectedOutcome,
+        KnowledgeStage, PlayerOperation, Prediction, PredictionId, Quantity, QuantityUnit, Stance,
+    };
+    let export = |l: &ExperimentRecord| serde_json::json!({"serial": 1, "lime": l}).to_string();
+    let mut s = WorkState::new(1, WorkConfig::bundled().unwrap()).unwrap();
+    let mut purse = Purse::new(1_000_000);
+    let mut notebook = Notebook::default();
+    let mut l = lime::lime_lab(3).unwrap();
+    let work = |s: &mut WorkState,
+                notebook: &mut Notebook,
+                purse: &mut Purse,
+                l: &mut Lab,
+                ops: Vec<Operation>,
+                action: &str| {
+        let before = export(&l.record());
+        for op in ops {
+            l.execute(op).unwrap();
+        }
+        let after = export(&l.record());
+        let job = s
+            .enqueue_panel(
+                1,
+                chemifacta_research::work::PanelWork {
+                    panel: "ceramics".into(),
+                    before: before.clone(),
+                    checkpoints: chemifacta_research::work::checkpoints(&before, vec![after])
+                        .unwrap(),
+                    action: action.into(),
+                },
+                String::new(),
+            )
+            .unwrap();
+        s.start_ready(purse).unwrap();
+        s.bind_start_events(|| notebook.reserve_event()).unwrap();
+        run_out(s, purse, job);
+        let ids = s.publish(notebook).unwrap();
+        s.confirm_delivery(job).unwrap();
+        ids[0]
+    };
+    let test = |k: u32| Operation::TestStrength {
+        specimen: format!("lime-specimen-4-{k}"),
+        mode: chemifacta_core::lime::strength::StrengthMode::Tension,
+    };
+    let mut ops: Vec<Operation> = [
+        (lime::HYDRATE, 0.03),
+        (lime::SAND, 0.17),
+        (lime::WATER, 0.03),
+    ]
+    .into_iter()
+    .map(|(from, kg)| Operation::AddToMortar {
+        from: from.into(),
+        mortar: "lime-mortar-1".into(),
+        mass_kg: kg,
+    })
+    .collect();
+    ops.push(Operation::MouldSpecimens {
+        mortar: "lime-mortar-1".into(),
+        shape: Shape::Briquette,
+        count: 2,
+        demould_s: 86_400.0,
+        prefix: "lime-specimen-4".into(),
+    });
+    ops.push(Operation::CureSpecimens {
+        specimens: vec!["lime-specimen-4-1".into(), "lime-specimen-4-2".into()],
+        curing: Curing::room().unwrap(),
+        days: 7.0,
+    });
+    ops.push(test(1));
+    let first = work(&mut s, &mut notebook, &mut purse, &mut l, ops, "mould");
+    let step_of = |notebook: &Notebook, id| {
+        notebook
+            .record(id)
+            .unwrap()
+            .steps
+            .iter()
+            .position(|st| matches!(st.operation, PlayerOperation::TestStrength { .. }))
+            .unwrap()
+    };
+    let claim = ClaimId(1);
+    notebook.add_claim(claim, "lime 15:85".into()).unwrap();
+    notebook
+        .set_hypothesis(claim, Some("air lime gains strength in a week".into()))
+        .unwrap();
+    let source = |record, step| EvidenceRef {
+        record,
+        step,
+        datum: DatumRef::Measurement(0),
+    };
+    notebook
+        .link_evidence(
+            claim,
+            Evidence {
+                id: EvidenceId(1),
+                source: source(first, step_of(&notebook, first)),
+                stance: Stance::Supports,
+                rationale: "強度の試験".into(),
+                role: EvidenceRole::Observation,
+            },
+        )
+        .unwrap();
+    // Predicted before the second test: 0.21 MPa within 0.03 MPa.
+    notebook
+        .register_prediction(
+            claim,
+            Prediction {
+                id: PredictionId(1),
+                statement: "予測する強さ 0.21 MPa".into(),
+                expected: ExpectedOutcome::Measurement(Quantity {
+                    value: 0.21e6,
+                    unit: QuantityUnit::Pascal,
+                    standard_uncertainty: 0.0,
+                    maximum_error: 0.03e6,
+                }),
+            },
+        )
+        .unwrap();
+    let second = work(
+        &mut s,
+        &mut notebook,
+        &mut purse,
+        &mut l,
+        vec![test(2)],
+        "test",
+    );
+    assert_eq!(
+        notebook.record(second).unwrap().metadata.method,
+        "強度の試験（tension）"
+    );
+    notebook
+        .link_evidence(
+            claim,
+            Evidence {
+                id: EvidenceId(2),
+                source: source(second, step_of(&notebook, second)),
+                stance: Stance::Supports,
+                rationale: "強度の試験".into(),
+                role: EvidenceRole::Validation {
+                    prediction: PredictionId(1),
+                    baseline: EvidenceId(1),
+                    control: None,
+                },
+            },
+        )
+        .unwrap();
+    let assessed = notebook.assess_claim(claim).unwrap();
+    let validation = assessed
+        .explanations
+        .iter()
+        .find(|e| e.evidence == EvidenceId(2))
+        .unwrap();
+    assert!(validation.limitations.is_empty(), "{validation:?}");
+    assert_eq!(assessed.stage, KnowledgeStage::Verified);
+    s.validate_deep().unwrap();
+}

@@ -494,22 +494,23 @@ func _build_notebook(right: VBoxContainer) -> void:
 func _render_prediction() -> void:
 	if predicted == null: return
 	var glass := side == GLASS
-	predicted.min_value = 25 if glass else 0
-	predicted.max_value = 1525 if glass else 10
-	predicted.step = 5 if glass else 0.01
-	predicted.suffix = "℃" if glass else "MPa"
-	predicted.set_value_no_signal(1100 if glass else 0.2)
-	tolerance.min_value = 1 if glass else 0.01
+	# CER1c-2: the glass's mass, g (the balance reads it), or the strength, MPa.
+	predicted.min_value = 0
+	predicted.max_value = 5000 if glass else 10
+	predicted.step = 0.1 if glass else 0.01
+	predicted.suffix = "g" if glass else "MPa"
+	predicted.set_value_no_signal(110 if glass else 0.2)
+	tolerance.min_value = 0.1 if glass else 0.01
 	tolerance.max_value = 500 if glass else 5
-	tolerance.step = 1 if glass else 0.01
-	tolerance.suffix = "℃" if glass else "MPa"
-	tolerance.value = 50 if glass else 0.05
+	tolerance.step = 0.1 if glass else 0.01
+	tolerance.suffix = "g" if glass else "MPa"
+	tolerance.value = 1 if glass else 0.05
 	_render_prediction_label()
 
 
 func _render_prediction_label() -> void:
 	if side == GLASS:
-		predicted_label.text = tr("ceramics_panel.glass.predict") % int(round(predicted.value))
+		predicted_label.text = tr("ceramics_panel.glass.predict") % ("%.1f" % predicted.value)
 	else:
 		predicted_label.text = tr("ceramics_panel.lime.predict") % ("%.2f" % predicted.value)
 
@@ -958,8 +959,8 @@ func predict() -> Dictionary:
 	var predictions: Array = []
 	for registered: Dictionary in item.get("predictions", {}).values():
 		predictions.append(registered.prediction)
-	var statement := SavedText.ceramics_prediction_melting(predicted.value) if side == GLASS else SavedText.ceramics_prediction_strength(predicted.value)
-	var expected := View.quantity(predicted.value + 273.15, "Kelvin", 0, tolerance.value) if side == GLASS else View.quantity(predicted.value * 1e6, "Pascal", 0, tolerance.value * 1e6)
+	var statement := SavedText.ceramics_prediction_glass_mass(predicted.value) if side == GLASS else SavedText.ceramics_prediction_strength(predicted.value)
+	var expected := View.quantity(predicted.value / 1000.0, "Kilogram", 0, tolerance.value / 1000.0) if side == GLASS else View.quantity(predicted.value * 1e6, "Pascal", 0, tolerance.value * 1e6)
 	return _notebook_result(NotebookWorkspace.notebook.register_prediction(int(item.id), {
 		"id": NotebookWorkspace.next_id(predictions), "statement": statement, "expected": {"Measurement": expected}}))
 
@@ -979,33 +980,39 @@ static func record_side(record: Dictionary) -> String:
 	return ""
 
 
-## The newest record of the bench shown that saw something, its datum and
-## the rationale's original: a glass melt or forming; a lime strength test,
-## else a burn.
+## The newest record of the bench shown with a reading, its datum and the
+## rationale's original (CER1c-2): the glass weighed with 「量る」 (「ガラスの
+## 重さの測定」); the testing machine's reading of a lime strength test, else
+## a burn's weighing or what was seen of it.
 func evidence_source() -> Dictionary:
 	if NotebookWorkspace.notebook == null: return {}
 	var listed: Array = NotebookWorkspace.notebook.get_state().get("records", [])
 	for index in range(listed.size() - 1, -1, -1):
 		var record: Dictionary = listed[index]
 		if record_side(record) != side: continue
-		var found: Dictionary = {}
-		var formed := false
+		var weighed: Dictionary = {}
+		var seen_burnt: Dictionary = {}
 		var burnt := false
 		for step_index in record.steps.size():
 			var step: Dictionary = record.steps[step_index]
 			var operation: Variant = step.operation
-			if operation is Dictionary:
-				formed = formed or operation.has("FormGlass")
-				burnt = burnt or operation.has("CalcineLot")
-				var seen: Array = step.report.get("observations", [])
-				if seen.is_empty(): continue
-				if side == LIME and operation.has("TestStrength"):
-					return {"source": {"record": record.metadata.id, "step": step_index, "datum": {"Observation": 0}}, "rationale": SavedText.CERAMICS_RATIONALE_STRENGTH}
-				if found.is_empty() and (operation.has("ObserveGlass") or operation.has("ObserveLime")):
-					found = {"record": record.metadata.id, "step": step_index, "datum": {"Observation": 0}}
-		if found.is_empty(): continue
-		if side == GLASS: return {"source": found, "rationale": SavedText.CERAMICS_RATIONALE_FORM if formed else SavedText.CERAMICS_RATIONALE_MELT}
-		if burnt: return {"source": found, "rationale": SavedText.CERAMICS_RATIONALE_CALCINE}
+			if not operation is Dictionary: continue
+			burnt = burnt or operation.has("CalcineLot")
+			var source := {"record": record.metadata.id, "step": step_index}
+			var measured: Array = step.report.get("measurements", [])
+			if side == GLASS and operation.has("WeighLot") and not measured.is_empty():
+				weighed = source.merged({"datum": {"Measurement": 0}})
+			if side == LIME and operation.has("TestStrength") and not measured.is_empty():
+				return {"source": source.merged({"datum": {"Measurement": 0}}), "rationale": SavedText.CERAMICS_RATIONALE_STRENGTH}
+			if side == LIME and operation.has("WeighLot") and not measured.is_empty():
+				weighed = source.merged({"datum": {"Measurement": 0}})
+			if side == LIME and operation.has("ObserveLime") and not step.report.get("observations", []).is_empty() and seen_burnt.is_empty():
+				seen_burnt = source.merged({"datum": {"Observation": 0}})
+		if side == GLASS and not weighed.is_empty():
+			return {"source": weighed, "rationale": SavedText.CERAMICS_RATIONALE_GLASS_MASS}
+		if side == LIME and burnt:
+			var found := weighed if not weighed.is_empty() else seen_burnt
+			if not found.is_empty(): return {"source": found, "rationale": SavedText.CERAMICS_RATIONALE_CALCINE}
 	return {}
 
 
@@ -1110,10 +1117,19 @@ func _result(parent: Node, text: String, variation: String, node_name: String) -
 	parent.add_child(line)
 
 
+## Whether a lot is the one the bench works on (a specimen: of its set).
+static func _current(lot: Variant, current: Variant) -> bool:
+	if not lot is Dictionary or not current is Dictionary: return false
+	var id := str(lot.get("id", ""))
+	var now := str(current.get("id", ""))
+	if id == now: return true
+	return str(lot.get("tag", "")) == "specimen" and str(current.get("tag", "")) == "specimen" and id.rsplit("-", true, 1)[0] == now.rsplit("-", true, 1)[0]
+
+
 ## The latest weighing, while its lot is still the one the bench works on.
 func _weighed_text(weighed: Variant, current: Variant) -> String:
 	if not weighed is Dictionary or not weighed.get("reading") is Dictionary: return ""
-	if not current is Dictionary or str(current.get("id", "")) != str(weighed.id): return ""
+	if not _current(weighed, current): return ""
 	var name := lot_name(str(weighed.id), str(weighed.tag), null)
 	return tr("metallurgy_panel.product") % [name, Metallurgy._grams(weighed.reading)]
 
@@ -1121,7 +1137,7 @@ func _weighed_text(weighed: Variant, current: Variant) -> String:
 func _render_glass_results(glass: Dictionary) -> void:
 	View.clear(glass_results)
 	var seen: Variant = glass.get("seen")
-	if seen is Dictionary and seen.get("kind") is Dictionary and seen.kind.get("Glass") is Dictionary:
+	if _current(seen, glass.get("current")) and seen.get("kind") is Dictionary and seen.kind.get("Glass") is Dictionary:
 		_result(glass_results, View.glass_observation_text(lot_name(str(seen.id), str(seen.tag), null), seen.kind.Glass), "NoteLabel", "GlassObservation")
 	_result(glass_results, _weighed_text(glass.get("weighed"), glass.get("current")), "MonoLabel", "GlassWeighed")
 	for key: String in GLASS_NOTES: glass_results.add_child(View.label(tr(key), "MutedLabel", true))
@@ -1130,7 +1146,7 @@ func _render_glass_results(glass: Dictionary) -> void:
 func _render_lime_results(lime: Dictionary) -> void:
 	View.clear(lime_results)
 	var seen: Variant = lime.get("seen")
-	if seen is Dictionary and seen.get("kind") is Dictionary and seen.kind.get("Lime") is Dictionary:
+	if _current(seen, lime.get("current")) and seen.get("kind") is Dictionary and seen.kind.get("Lime") is Dictionary:
 		_result(lime_results, View.lime_observation_text(lot_name(str(seen.id), str(seen.tag), null), seen.kind.Lime), "NoteLabel", "LimeObservation")
 	var index := 0
 	for tested: Dictionary in lime.get("strength", []):
@@ -1138,5 +1154,7 @@ func _render_lime_results(lime: Dictionary) -> void:
 		var data: Variant = tested.get("kind", {}).get("Lime", {}).get("Strength")
 		if data is Dictionary:
 			_result(lime_results, View.strength_text(View.ceramics_vessel(str(tested.id)), data), "MonoLabel", "LimeStrength_%d" % index)
+			# CER1c-2: what the indicator shows on the broken face.
+			_result(lime_results, View.front_text(data), "NoteLabel", "LimeFront_%d" % index)
 	_result(lime_results, _weighed_text(lime.get("weighed"), lime.get("current")), "MonoLabel", "LimeWeighed")
 	for key: String in LIME_NOTES: lime_results.add_child(View.label(tr(key), "MutedLabel", true))

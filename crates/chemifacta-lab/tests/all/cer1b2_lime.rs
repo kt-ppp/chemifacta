@@ -203,26 +203,42 @@ fn a_round_on_the_standard_bench() {
         })
         .unwrap();
     assert!(curing.co2_from_room_mol > 0.0 && curing.water_to_room_mol > 0.0);
-    let (load, why, front) = strength(&run(
+    let tested = run(
         &mut lab,
         Operation::TestStrength {
             specimen: ids(1),
             mode: StrengthMode::Tension,
         },
-    ));
+    );
+    let (load, why, front) = strength(&tested);
     assert_eq!(why, None);
     assert!((load.unwrap() - 46.0 * LBF_N).abs() < 1e-9);
+    // CER1c-2: the testing machine's reading: Sabin's row 1 (46 lbf, its
+    // five briquettes 26-58 lbf) in newtons, read at the end of the test.
+    let reading = &tested.measurements[0];
+    assert_eq!(reading.instrument, lime::TESTER);
+    assert_eq!(reading.unit, chemifacta_lab::Unit::Newton);
+    assert_eq!(reading.calibration, chemifacta_lab::Calibration::Calibrated);
+    assert!((reading.value - 46.0 * LBF_N).abs() < 1e-9);
+    assert!((reading.maximum_error - 20.0 * LBF_N).abs() < 1e-9);
+    assert!((reading.standard_uncertainty - 32.0 * LBF_N / 12f64.sqrt()).abs() < 1e-9);
+    assert!((reading.resolution - LBF_N).abs() < 1e-12);
+    assert_eq!(reading.time_s, tested.time_s);
+    assert_eq!(tested.player_view().measurements.len(), 1);
     // A briquette (25.4 mm) is smaller than the carbonation series' cylinders.
     assert_eq!(front, None);
     // Under water: not evaluated, not zero. Broken twice: refused.
-    let (load, why, _) = strength(&run(
+    let wet = run(
         &mut lab,
         Operation::TestStrength {
             specimen: ids(3),
             mode: StrengthMode::Tension,
         },
-    ));
+    );
+    let (load, why, _) = strength(&wet);
     assert_eq!((load, why), (None, Some(Unevaluated::Curing)));
+    // Not evaluated: no reading of the machine either.
+    assert!(wet.measurements.is_empty());
     let before = lab.state().clone();
     assert!(
         lab.execute(Operation::TestStrength {

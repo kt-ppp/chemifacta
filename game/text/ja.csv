@@ -2620,7 +2620,7 @@ ceramics_panel.glass.note.stones,粒と泡の量は、暫定の計算です。
 ceramics_panel.glass.note.heat,熱は、炭酸塩の分解と出るガスの分だけを数えています。
 ceramics_panel.glass.note.crack,割れは急に冷ましたときだけ判定しています（膨張は数えていません）。
 ceramics_panel.glass.note.color,色は、鉄の量だけから決めています。
-ceramics_panel.glass.predict,予測する溶ける温度 %d ℃
+ceramics_panel.glass.predict,予測するガラスの重さ %s g
 ceramics_panel.lime.calcine,焼く
 ceramics_panel.lime.covered,蓋をして
 ceramics_panel.lime.furnace_air,炉の空気の中で
@@ -2704,10 +2704,10 @@ saved_text.ceramics.lime_slake,消化
 saved_text.ceramics.lime_mould,モルタルの成形（{shape}、{count} 本）
 saved_text.ceramics.lime_cure,養生（{place}、{days} 日）
 saved_text.ceramics.lime_test,強度の試験（{mode}）
-saved_text.ceramics.prediction_melting,予測する溶ける温度 {value} ℃
+saved_text.ceramics.prediction_glass_mass,予測するガラスの重さ {value} g
 saved_text.ceramics.prediction_strength,予測する強さ {value} MPa
-saved_text.ceramics.rationale_melt,ガラスの溶融の試験
-saved_text.ceramics.rationale_form,成形の試験
+saved_text.ceramics.rationale_glass_mass,ガラスの重さの測定
 saved_text.ceramics.rationale_calcine,焼成の試験
 saved_text.ceramics.rationale_strength,強度の試験
 ceramics_panel.name.mortar,モルタル
+ceramics_panel.lime.front,壊した面にフェノールフタレインを吹くと、表面から %s mm は色が変わりません（炭酸化した部分）。

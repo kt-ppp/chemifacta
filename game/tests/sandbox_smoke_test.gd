@@ -857,6 +857,24 @@ func cer1c_choose(control: OptionButton, text: String) -> bool:
 	return false
 
 
+## CER1c-2: the newest reading linked as a validation of the bench's latest
+## prediction (against its first evidence) counts: with a hypothesis the
+## claim is 「検証済み」.
+func cer1c_verified(panel: Control, what: String) -> void:
+	panel.role.select(1)
+	check(panel.link_evidence().get("ok", false), "CER1c-2 the " + what + " validation is linked " + panel.status.text)
+	var id: int = panel._claim_id()
+	check(workspace.notebook.set_hypothesis(id, "cer1c " + what + " hypothesis").get("ok", false), "CER1c-2 the " + what + " hypothesis")
+	var assessed: Dictionary = workspace.notebook.assess_claim(id).get("assessment", {})
+	var limits: Array = []
+	for explained: Dictionary in assessed.get("explanations", []): limits.append(explained.get("limitations", []))
+	check(str(assessed.get("stage", "")) == "Verified", "CER1c-2 the " + what + " claim is verified: " + str(assessed.get("stage", "")) + " " + JSON.stringify(limits))
+	panel.role.select(0)
+	panel.refresh()
+	await frames()
+	check(panel.study_line.text.begins_with(str(panel.View.STAGES.get("Verified", "?"))), "CER1c-2 the column shows the " + what + " stage")
+
+
 func ceramics() -> void:
 	sandbox.research_time = true
 	sandbox.background_compute = false
@@ -937,8 +955,10 @@ func ceramics() -> void:
 	# The notebook column: a claim, its prediction and the evidence.
 	panel.claim.text = "cer1c glass claim"
 	check(panel.create_claim().get("ok", false), "CER1c a claim for the glass")
-	panel.predicted.value = 1100
-	check(panel.predicted_label.text == tr("ceramics_panel.glass.predict") % 1100, "CER1c the prediction's input")
+	# CER1c-2: the glass's mass, which the balance reads.
+	panel.predicted.value = 113.7
+	panel.tolerance.value = 1.0
+	check(panel.predicted_label.text == tr("ceramics_panel.glass.predict") % "113.7", "CER1c the prediction's input: " + panel.predicted_label.text)
 	check(panel.predict().get("ok", false), "CER1c the prediction is registered " + panel.status.text)
 	check(panel.link_evidence().get("ok", false), "CER1c the evidence is linked " + panel.status.text)
 	var linked := ""
@@ -947,8 +967,8 @@ func ceramics() -> void:
 		if str(item.statement) != "cer1c glass claim": continue
 		for evidence: Dictionary in item.get("evidence", {}).values(): linked = SavedText.display(evidence.rationale)
 		for registered: Dictionary in item.get("predictions", {}).values(): stated = SavedText.display(registered.prediction.statement)
-	check(linked == tr("saved_text.ceramics.rationale_form"), "CER1c the evidence's rationale is the forming test: " + linked)
-	check(stated == tr("saved_text.ceramics.prediction_melting").format({"value": "1100"}), "CER1c the prediction's statement: " + stated)
+	check(linked == tr("saved_text.ceramics.rationale_glass_mass"), "CER1c-2 the evidence's rationale is the glass's weighing: " + linked)
+	check(stated == tr("saved_text.ceramics.prediction_glass_mass").format({"value": "113.7"}), "CER1c-2 the prediction's statement: " + stated)
 	cer1c_clean(panel, "after the forming")
 	await cer1c_capture("glass-formed")
 	# The refusals' sentences (the bench is unchanged).
@@ -967,6 +987,16 @@ func ceramics() -> void:
 	await cer1c_capture("glass-refusal")
 	panel.clear_draft()
 	for code in panel.GLASS_REFUSALS: check(panel.refusal_text({"error": {"kind": "glass", "code": code}}) != panel.refusal_text({"error": {"kind": "glass", "code": "input"}}), "CER1c a glass sentence for " + code)
+	# CER1c-2: another melt of the same batch, weighed after the prediction,
+	# validates it (another record and method): the claim is verified.
+	panel.melt_temperature.value = 1450
+	panel.melt_hold.value = 60
+	panel.weigh_batch()
+	(panel.find_child("Melt", true, false) as Button).pressed.emit()
+	(panel.find_child("WeighGlass", true, false) as Button).pressed.emit()
+	if cer1c_request(panel, "the second melt"): await cer1c_deliver(panel)
+	await cer1c_verified(panel, "glass")
+	await cer1c_capture("glass-verified")
 	# 石灰と結合材：焼く、消化する.
 	panel.tab_lime.pressed.emit()
 	await frames()
@@ -1028,6 +1058,37 @@ func ceramics() -> void:
 	check(met1c_text(panel.records).contains(tr("saved_text.ceramics.lime_test").format({"mode": tr("ceramics_panel.lime.mode.tension")})), "CER1c the test's record method")
 	cer1c_clean(panel, "after the tests")
 	await cer1c_capture("lime-strength")
+	# CER1c-2: the machine's reading as evidence and a prediction; then a new
+	# mortar's briquette (validation) and a cylinder, whose broken face shows
+	# its carbonated depth.
+	panel.claim.text = "cer1c lime claim"
+	check(panel.create_claim().get("ok", false), "CER1c-2 a claim for the lime")
+	check(panel.link_evidence().get("ok", false), "CER1c-2 the strength reading is linked " + panel.status.text)
+	panel.predicted.value = 0.21
+	panel.tolerance.value = 0.03
+	check(panel.predicted_label.text == tr("ceramics_panel.lime.predict") % "0.21", "CER1c-2 the strength prediction's input")
+	check(panel.predict().get("ok", false), "CER1c-2 the strength prediction is registered " + panel.status.text)
+	panel.mix_mortar()
+	panel.mould_shape.select(0)
+	(panel.find_child("Mould", true, false) as Button).pressed.emit()
+	(panel.find_child("Cure", true, false) as Button).pressed.emit()
+	panel.test_mode.select(0)
+	(panel.find_child("TestStrength", true, false) as Button).pressed.emit()
+	panel.mix_mortar()
+	panel.mould_shape.select(2)
+	panel.mould_count.value = 1
+	(panel.find_child("Mould", true, false) as Button).pressed.emit()
+	(panel.find_child("Cure", true, false) as Button).pressed.emit()
+	panel.test_mode.select(1)
+	(panel.find_child("TestStrength", true, false) as Button).pressed.emit()
+	if cer1c_request(panel, "the second mortar"): await cer1c_deliver(panel)
+	var front := panel.find_child("LimeFront_1", true, false) as Label
+	check(front != null and front.text.begins_with(tr("ceramics_panel.lime.front").split("%s")[0]) and front.text.ends_with(tr("ceramics_panel.lime.front").split("%s")[1]), "CER1c-2 the broken face's carbonated depth: " + (front.text if front != null else ""))
+	var cylinder := panel.find_child("LimeStrength_1", true, false) as Label
+	check(cylinder != null and cylinder.text.ends_with(tr("ceramics_panel.lime.strength.unevaluated") % tr("ceramics_panel.lime.reason.no_series")), "CER1c-2 the cylinder's strength is not evaluated")
+	await cer1c_verified(panel, "lime")
+	cer1c_clean(panel, "after the cylinder")
+	await cer1c_capture("lime-front")
 	for code in panel.LIME_REFUSALS: check(panel.refusal_text({"error": {"kind": "lime", "code": code}}) != panel.refusal_text({"error": {"kind": "lime", "code": "input"}}), "CER1c a lime sentence for " + code)
 	# The survey's report has arrived: its land sample onto the glass bench.
 	panel.tab_glass.pressed.emit()

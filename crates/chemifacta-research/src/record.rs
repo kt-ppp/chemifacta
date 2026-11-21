@@ -26,8 +26,11 @@ pub enum QuantityUnit {
     Watt,
     Fraction,
     Percent,
-    /// CER1c: a mortar's strength, Pa (the ceramics panel's prediction).
+    /// CER1c: a mortar's strength, Pa (the ceramics panel's prediction and
+    /// the testing machine's stress).
     Pascal,
+    /// CER1c-2: a testing machine's breaking load, N.
+    Newton,
 }
 
 impl From<Unit> for QuantityUnit {
@@ -43,6 +46,8 @@ impl From<Unit> for QuantityUnit {
             Unit::Kelvin => Self::Kelvin,
             Unit::CubicMetre => Self::CubicMetre,
             Unit::Ph => Self::Ph,
+            Unit::Newton => Self::Newton,
+            Unit::Pascal => Self::Pascal,
         }
     }
 }
