@@ -5,6 +5,7 @@ const Bar = preload("res://scripts/sandbox_bar.gd")
 const Formula = preload("res://scripts/formula_display.gd")
 const ContactorPicker = preload("res://scripts/contactor_picker.gd")
 const MinePanel = preload("res://scripts/mine_panel.gd")
+const MetallurgyPanel = preload("res://scripts/metallurgy_panel.gd")
 ## Factory status codes from the regional view -> catalog keys (OPS1:
 ## "stopped" is a stop for lack of silver; paused/reassembling are the
 ## player's 「休止」 and the crew reassembled after 「再開」).
@@ -174,6 +175,9 @@ func refresh() -> void:
 				var chamber_label := View.label(chamber_lines[index], "NoteLabel" if index == 0 else "MonoLabel", true)
 				chamber_label.name = ["FactoryLeadConditions_%d", "FactoryLeadActual_%d"][index] % id
 				factory_details.add_child(chamber_label)
+			# MET1c: a pyrite-fired works can keep its cinder for ironmaking.
+			if bool(factory.get("pyrite_fired", false)):
+				add_keep_cinder(factory, id)
 		for history: Dictionary in state.get("recovery_history", []):
 			if int(history.factory_id) == id:
 				var actual := View.label(str(history.display), "MonoLabel", true)
@@ -243,6 +247,11 @@ func refresh() -> void:
 		var ore_row := View.label("%s  %s" % [MinePanel.item_name(str(item.cargo)), quantity(float(item.kg))], "MonoLabel", true)
 		ore_row.name = "WarehouseOre_" + str(item.cargo)
 		warehouse_rows.add_child(ore_row)
+	# MET1c: whole-ore lots moved from a mine's yard (the cinder is above).
+	for lot: Dictionary in ore_lots(SandboxWorkspace.session.call("mines_in", RegionWorkspace.session, shown_region()) if SandboxWorkspace.active and SandboxWorkspace.session != null else {}):
+		var lot_row := View.label("%s  %s" % [MetallurgyPanel.lot_name("", lot.material), quantity(float(lot.kg))], "MonoLabel", true)
+		lot_row.name = "WarehouseLot_" + str(lot.key).replace(":", "_")
+		warehouse_rows.add_child(lot_row)
 	var receipt: Variant = _latest_sale(false)
 	if receipt is Dictionary and JSON.stringify(receipt) != _market_receipt:
 		_market_receipt = JSON.stringify(receipt)
@@ -407,6 +416,40 @@ static func method_name(method: String) -> String:
 
 ## The regional warehouse's items other than product lots (`mines_in`), those
 ## holding any mass.
+## MET1c: the warehouse's whole-ore lots from mines (not the kept cinder,
+## which is a warehouse item of its own).
+static func ore_lots(read: Dictionary) -> Array:
+	var items: Array = []
+	if not read.get("ok", false): return items
+	for lot: Dictionary in read.get("warehouse_lots", []):
+		if str(lot.get("key", "")) != "cinder" and float(lot.get("kg", 0)) > 0.0: items.append(lot)
+	return items
+
+
+## MET1c: 「焼鉱を倉庫に残す」 and its note in the works' detail.
+func add_keep_cinder(factory: Dictionary, id: int) -> CheckBox:
+	var keep := CheckBox.new()
+	keep.name = "FactoryKeepCinder_%d" % id
+	keep.text = tr("factory_operation.keep_cinder")
+	keep.button_pressed = bool(factory.get("keep_cinder", false))
+	keep.toggled.connect(set_keep_cinder.bind(id))
+	factory_details.add_child(keep)
+	var keep_note := View.label(tr("factory_operation.keep_cinder_note"), "MutedLabel", true)
+	keep_note.name = "FactoryKeepCinderNote_%d" % id
+	factory_details.add_child(keep_note)
+	return keep
+
+
+## MET1c 「焼鉱を倉庫に残す」 of a pyrite-fired lead-chamber works.
+func set_keep_cinder(keep: bool, id: int) -> Dictionary:
+	var done: Dictionary = SandboxWorkspace.session.call("set_keep_cinder_in", RegionWorkspace.session, shown_region(), id, keep)
+	if not done.get("ok", false):
+		status.text = str(done.get("error", {}).get("message", ""))
+		return done
+	SandboxWorkspace.changed.emit()
+	return done
+
+
 static func ore_stock(read: Dictionary) -> Array:
 	var items: Array = []
 	if not read.get("ok", false): return items

@@ -17,7 +17,7 @@ pub type Materials = BTreeMap<String, f64>;
 /// Stock bottles the bench and the panels draw reagents from, metered as the
 /// elemental equivalent of the bottle's reagent (as `execute_lab` does), never
 /// from the hidden composition of an unknown sample.
-const STOCKS: [(&str, &str, &str, f64); 16] = [
+const STOCKS: [(&str, &str, &str, f64); 19] = [
     ("water", "H2O", "H", 2.0),
     ("saturated-brine", "NaCl", "Na", 1.0),
     ("sodium-carbonate", "Na2CO3", "Na", 2.0),
@@ -34,6 +34,10 @@ const STOCKS: [(&str, &str, &str, f64); 16] = [
     ("recovery-boiler", "H2O", "H", 2.0),
     ("recovery-titrant", "NaOH", "Na", 1.0),
     ("recovery-barium", "Ba(OH)2", "Ba", 1.0),
+    // MET1c metallurgy bench.
+    ("met-hydrochloric-acid", "HCl", "Cl", 1.0),
+    ("met-ammonia", "NH3", "N", 1.0),
+    ("met-wash-water", "H2O", "H", 2.0),
 ];
 
 /// One specimen's executed operations: the bench before the first, the

@@ -1561,18 +1561,24 @@ impl WorkState {
         // RT1b-3: the observations reach the notebook on the day, like the
         // bench's (one record per experiment the action carried out); the
         // panel's own 「ノートに記録」 adds its study's notes.
-        let mut groups: Vec<(usize, Vec<NotebookStep>)> = Vec::new();
+        let mut groups: Vec<(usize, Vec<NotebookStep>, Vec<&chemifacta_lab::Operation>)> =
+            Vec::new();
         for s in &steps[..prefix.min(steps.len())] {
             let step = NotebookStep {
                 operation: PlayerOperation::from(&s.step.operation),
                 report: s.step.result.player_view(),
             };
             match groups.last_mut() {
-                Some((record, list)) if *record == s.record => list.push(step),
-                _ => groups.push((s.record, vec![step])),
+                Some((record, list, ops)) if *record == s.record => {
+                    list.push(step);
+                    ops.push(&s.step.operation);
+                }
+                _ => groups.push((s.record, vec![step], vec![&s.step.operation])),
             }
         }
-        for (index, (_, list)) in groups.into_iter().enumerate() {
+        for (index, (_, list, ops)) in groups.into_iter().enumerate() {
+            // MET1c: a metallurgy record names its run (「るつぼ炉（…）」).
+            let method = panel::record_method(&work.panel, &ops).unwrap_or_else(|| method.clone());
             let note = NotebookRecord::from_player_steps(
                 RecordMetadata {
                     id: RecordId(0),

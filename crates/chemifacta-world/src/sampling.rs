@@ -274,6 +274,11 @@ fn river_contains(terrain: &Terrain, river: &River, position: Position) -> bool 
 
 impl FieldSample {
     /// MET1b-2: a land sample as a composition-preserving metallurgy lot.
+    /// MET1c: a land sample (ore or soil), not a water sample.
+    pub fn is_land(&self) -> bool {
+        self.ore.is_some()
+    }
+
     /// A coal deposit's sample carries the deposit's measured seam mixture;
     /// other samples keep their minerals (hematite, quartz, calcite, pyrite,
     /// carbon, sulfur). Water samples and other substances are refused.

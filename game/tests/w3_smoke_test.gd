@@ -16,6 +16,8 @@ const Bar = preload("res://scripts/sandbox_bar.gd")
 const Archive = preload("res://scripts/workspace_archive.gd")
 const W2 = preload("res://tests/w2_fixture.gd")
 const W3 = preload("res://tests/w3_fixture.gd")
+## MET1c-2: where the hills' (region 3) pyrite deposit lies (test only).
+const HILLS_PYRITE := Vector2(7000, 25000)
 const SavedText = preload("res://scripts/saved_text.gd")
 const SAVE := "user://w3-test.json"
 var failures := 0
@@ -142,6 +144,7 @@ func run() -> void:
 	await ledger_heading()
 	save_and_load()
 	await far_regions()
+	await hills_cinder()
 	finish()
 
 
@@ -657,3 +660,57 @@ func _merchant_receipt(number: int) -> Variant:
 		if int(sale.get("region", 1)) == number and bool(sale.get("exported", false)):
 			return sale
 	return null
+
+
+## MET1c-2: a pyrite-fired lead-chamber works in the hills (region 3, where
+## the pyrite is): its detail has 「焼鉱を倉庫に残す」 with its note, and the
+## works keeps its cinder once it is ticked.
+func hills_cinder() -> void:
+	check(region.set_region(3).get("ok", false), "MET1c-2 show region 3")
+	sandbox.borrow_loan("medium")
+	var based: Dictionary = sandbox.establish_base(3, "factory_site")
+	check(based.get("ok", false), "MET1c-2 a factory site in the hills " + JSON.stringify(based.get("error", {})))
+	# Test coordinates: the hills' pyrite deposit of the sandbox planet
+	# (seed 8141). The surveyed comparison of W3.source_positions has no
+	# lead-chamber cargo, so it lists no pyrite.
+	var surveyed: Dictionary = region.survey(HILLS_PYRITE)
+	check(surveyed.get("ok", false), "MET1c-2 the pyrite is surveyed")
+	check(sandbox.advance_days(3).get("ok", false), "MET1c-2 the report arrives")
+	var conditions: Dictionary = notebook.ensure_sulfuric().get_state().pilot_conditions.duplicate(true)
+	conditions["source"] = "Pyrite"
+	conditions["absorber"] = null
+	var compared: Dictionary = sandbox.compare_lead_chamber_sites(conditions, 0.25)
+	var candidates: Array = compared.get("sites", [])
+	if not check(compared.get("ok", false) and not candidates.is_empty(), "MET1c-2 lead-chamber sites in the hills " + JSON.stringify(compared.get("error", {}))): return
+	var built: Dictionary = sandbox.build_lead_chamber(int(candidates[0].candidate_id), conditions, 0.25)
+	if not check(built.get("ok", false), "MET1c-2 a pyrite-fired works in the hills " + JSON.stringify(built.get("error", {}))): return
+	var works: Dictionary = {}
+	for factory: Dictionary in sandbox.regional_state(3).get("factories", []):
+		if factory.get("method_code") == "lead_chamber": works = factory
+	if not check(not works.is_empty() and bool(works.get("pyrite_fired", false)) and not bool(works.get("keep_cinder", true)), "MET1c-2 the works burns pyrite and does not keep its cinder yet"): return
+	await screen("region_map")
+	var inventory: VBoxContainer = current_scene.inventory
+	inventory.select_factory(int(works.id))
+	for index in range(6): await process_frame
+	var keep := inventory.find_child("FactoryKeepCinder_%d" % int(works.id), true, false) as CheckBox
+	var note := inventory.find_child("FactoryKeepCinderNote_%d" % int(works.id), true, false) as Label
+	if not check(keep != null and note != null and keep.visible, "MET1c-2 the keep-cinder check of a pyrite works"): return
+	check(keep.text == tr("factory_operation.keep_cinder") and note.text == tr("factory_operation.keep_cinder_note") and note.theme_type_variation == "MutedLabel", "MET1c-2 its wording")
+	keep.button_pressed = true
+	for index in range(3): await process_frame
+	var kept := false
+	for factory: Dictionary in sandbox.regional_state(3).get("factories", []):
+		if int(factory.id) == int(works.id): kept = bool(factory.get("keep_cinder", false))
+	check(kept, "MET1c-2 the works keeps its cinder")
+	inventory.select_factory(int(works.id))
+	for index in range(6): await process_frame
+	keep = inventory.find_child("FactoryKeepCinder_%d" % int(works.id), true, false) as CheckBox
+	check(keep != null and keep.button_pressed, "MET1c-2 the check stays on")
+	note = inventory.find_child("FactoryKeepCinderNote_%d" % int(works.id), true, false) as Label
+	if not output.is_empty() and note != null:
+		var scroll: Node = note.get_parent()
+		while scroll != null and not scroll is ScrollContainer: scroll = scroll.get_parent()
+		if scroll != null: (scroll as ScrollContainer).ensure_control_visible(note)
+		for index in range(6): await process_frame
+		await RenderingServer.frame_post_draw
+		check(root.get_texture().get_image().save_png(output.path_join("met1c-lead-chamber-cinder.png")) == OK, "save met1c-lead-chamber-cinder.png")

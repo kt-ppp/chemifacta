@@ -207,6 +207,61 @@ pub enum PlayerOperation {
     FlameTest {
         vessel: String,
     },
+    /// MET1c metallurgy bench (SI units, as the laboratory operations).
+    SampleLot {
+        from: String,
+        to: String,
+        mass_kg: f64,
+    },
+    /// The lot's composition is backend truth, never an observation: only
+    /// the container it was put in.
+    ReceiveLot {
+        to: String,
+    },
+    FireCrucible {
+        charge: String,
+        pack: Option<String>,
+        product: String,
+        pack_residue: Option<String>,
+        settings: chemifacta_lab::metallurgy::FurnaceSettings,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        flux: Option<String>,
+    },
+    WeighLot {
+        lot: String,
+        instrument: String,
+    },
+    WashGlassware {
+        vessels: Vec<String>,
+        water: String,
+        water_kg: f64,
+    },
+    CarbonizeInRetort {
+        charge: String,
+        coke: String,
+        tar: String,
+        liquor: String,
+        gas: String,
+        settings: chemifacta_core::metallurgy::retort::RetortSettings,
+    },
+    DigestInAcid {
+        sample: String,
+        acid: String,
+        beaker: String,
+        acid_m3: f64,
+        seconds: f64,
+    },
+    IgnitePrecipitate {
+        paper: String,
+        crucible: String,
+        temperature_k: f64,
+        seconds: f64,
+    },
+    CalculateIronFraction {
+        balance: String,
+        residue_kg: f64,
+        sample_kg: f64,
+    },
     /// Redacted placeholder, preserving step indices without backend parameters.
     /// An application may hide it in the displayed action history.
     ModelConfiguration,
@@ -511,6 +566,88 @@ impl From<&Operation> for PlayerOperation {
             },
             Operation::Observe { vessel } => Self::Observe {
                 vessel: vessel.clone(),
+            },
+            Operation::SampleLot { from, to, mass_kg } => Self::SampleLot {
+                from: from.clone(),
+                to: to.clone(),
+                mass_kg: *mass_kg,
+            },
+            Operation::ReceiveLot { to, .. } => Self::ReceiveLot { to: to.clone() },
+            Operation::FireCrucible {
+                charge,
+                pack,
+                product,
+                pack_residue,
+                settings,
+                flux,
+            } => Self::FireCrucible {
+                charge: charge.clone(),
+                pack: pack.clone(),
+                product: product.clone(),
+                pack_residue: pack_residue.clone(),
+                settings: *settings,
+                flux: flux.clone(),
+            },
+            Operation::WeighLot { lot, instrument } => Self::WeighLot {
+                lot: lot.clone(),
+                instrument: instrument.clone(),
+            },
+            Operation::WashGlassware {
+                vessels,
+                water,
+                water_kg,
+            } => Self::WashGlassware {
+                vessels: vessels.clone(),
+                water: water.clone(),
+                water_kg: *water_kg,
+            },
+            Operation::CarbonizeInRetort {
+                charge,
+                coke,
+                tar,
+                liquor,
+                gas,
+                settings,
+            } => Self::CarbonizeInRetort {
+                charge: charge.clone(),
+                coke: coke.clone(),
+                tar: tar.clone(),
+                liquor: liquor.clone(),
+                gas: gas.clone(),
+                settings: *settings,
+            },
+            Operation::DigestInAcid {
+                sample,
+                acid,
+                beaker,
+                acid_m3,
+                seconds,
+            } => Self::DigestInAcid {
+                sample: sample.clone(),
+                acid: acid.clone(),
+                beaker: beaker.clone(),
+                acid_m3: *acid_m3,
+                seconds: *seconds,
+            },
+            Operation::IgnitePrecipitate {
+                paper,
+                crucible,
+                temperature_k,
+                seconds,
+            } => Self::IgnitePrecipitate {
+                paper: paper.clone(),
+                crucible: crucible.clone(),
+                temperature_k: *temperature_k,
+                seconds: *seconds,
+            },
+            Operation::CalculateIronFraction {
+                balance,
+                residue_kg,
+                sample_kg,
+            } => Self::CalculateIronFraction {
+                balance: balance.clone(),
+                residue_kg: *residue_kg,
+                sample_kg: *sample_kg,
             },
             // New backend operations are redacted until explicitly reviewed.
             _ => Self::ModelConfiguration,
@@ -856,6 +993,92 @@ impl PlayerOperation {
             Self::Observe { vessel } => Operation::Observe {
                 vessel: vessel.clone(),
             },
+            Self::SampleLot { from, to, mass_kg } => Operation::SampleLot {
+                from: from.clone(),
+                to: to.clone(),
+                mass_kg: *mass_kg,
+            },
+            Self::FireCrucible {
+                charge,
+                pack,
+                product,
+                pack_residue,
+                settings,
+                flux,
+            } => Operation::FireCrucible {
+                charge: charge.clone(),
+                pack: pack.clone(),
+                product: product.clone(),
+                pack_residue: pack_residue.clone(),
+                settings: *settings,
+                flux: flux.clone(),
+            },
+            Self::WeighLot { lot, instrument } => Operation::WeighLot {
+                lot: lot.clone(),
+                instrument: instrument.clone(),
+            },
+            Self::WashGlassware {
+                vessels,
+                water,
+                water_kg,
+            } => Operation::WashGlassware {
+                vessels: vessels.clone(),
+                water: water.clone(),
+                water_kg: *water_kg,
+            },
+            Self::CarbonizeInRetort {
+                charge,
+                coke,
+                tar,
+                liquor,
+                gas,
+                settings,
+            } => Operation::CarbonizeInRetort {
+                charge: charge.clone(),
+                coke: coke.clone(),
+                tar: tar.clone(),
+                liquor: liquor.clone(),
+                gas: gas.clone(),
+                settings: *settings,
+            },
+            Self::DigestInAcid {
+                sample,
+                acid,
+                beaker,
+                acid_m3,
+                seconds,
+            } => Operation::DigestInAcid {
+                sample: sample.clone(),
+                acid: acid.clone(),
+                beaker: beaker.clone(),
+                acid_m3: *acid_m3,
+                seconds: *seconds,
+            },
+            Self::IgnitePrecipitate {
+                paper,
+                crucible,
+                temperature_k,
+                seconds,
+            } => Operation::IgnitePrecipitate {
+                paper: paper.clone(),
+                crucible: crucible.clone(),
+                temperature_k: *temperature_k,
+                seconds: *seconds,
+            },
+            Self::CalculateIronFraction {
+                balance,
+                residue_kg,
+                sample_kg,
+            } => Operation::CalculateIronFraction {
+                balance: balance.clone(),
+                residue_kg: *residue_kg,
+                sample_kg: *sample_kg,
+            },
+            Self::ReceiveLot { .. } => {
+                return Err(ResearchError::Invalid(
+                    "a received lot comes from outside the bench".into(),
+                ));
+            }
             Self::ModelConfiguration => {
                 return Err(ResearchError::Invalid(
                     "redacted model configuration requires backend settings".into(),

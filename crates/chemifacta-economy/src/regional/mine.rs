@@ -750,6 +750,65 @@ impl RegionalIndustry {
     pub fn mine_yard(&self, id: u64) -> Option<&MineYard> {
         self.mine_yards.get(&id)
     }
+    /// MET1c: whole-ore lots in the regional warehouse, by mine id.
+    pub fn depot_lots(&self) -> &BTreeMap<u64, MineYard> {
+        &self.depot_lots
+    }
+    /// MET1c 「置き場から払い出す」: the whole yard of mine `id` goes to the
+    /// regional warehouse as a lot, mixed (components added, by mass) with
+    /// the lot already there from the same mine. Returns the µg moved. Only
+    /// the place changes: the regional account is the same.
+    pub fn move_mine_yard_to_depot(&mut self, id: u64) -> Result<u128> {
+        let yard = self
+            .mine_yards
+            .remove(&id)
+            .ok_or_else(|| error("mine yard is empty"))?;
+        let moved = mass(&yard.stock)?;
+        let lot = match self.depot_lots.remove(&id) {
+            Some(mut held) => {
+                merge(&mut held.stock, &yard.stock)?;
+                held.lot = held.lot.merged(&yard.lot).map_err(error)?;
+                held
+            }
+            None => yard,
+        };
+        self.depot_lots.insert(id, lot);
+        Ok(moved)
+    }
+    /// MET1c: issue `take` µg of the warehouse lot of mine `id` as a
+    /// composition-preserving lot (it leaves the regional account as an
+    /// issued lot, like `issue_mine_lot`).
+    pub fn issue_depot_lot(
+        &mut self,
+        id: u64,
+        take: u128,
+    ) -> Result<chemifacta_core::metallurgy::lot::Lot> {
+        let held = self
+            .depot_lots
+            .get(&id)
+            .ok_or_else(|| error("no such warehouse lot"))?
+            .clone();
+        let total = mass(&held.stock)?;
+        ensure(take > 0 && take <= total, "issue exceeds the warehouse lot")?;
+        let portion = super::portion(&held.stock, take, total)?;
+        let fraction = mass(&portion)? as f64 / total as f64;
+        let (lot, rest_lot) = held.lot.split(fraction).map_err(error)?;
+        let mut rest = held.stock.clone();
+        subtract(&mut rest, &portion)?;
+        merge(&mut self.lots_issued, &portion)?;
+        if mass(&rest)? == 0 {
+            self.depot_lots.remove(&id);
+        } else {
+            self.depot_lots.insert(
+                id,
+                MineYard {
+                    stock: rest,
+                    lot: rest_lot,
+                },
+            );
+        }
+        Ok(lot)
+    }
     /// Issue `grams` of a mine's yard ore as a composition-preserving lot
     /// to a new process or a laboratory (it leaves the regional account as
     /// issued lots; the same ore is never counted twice).
@@ -1179,7 +1238,7 @@ impl RegionalIndustry {
             )?;
         }
         let elements = chemifacta_core::element::ElementTable::builtin().map_err(error)?;
-        for (id, y) in &self.mine_yards {
+        for (id, y) in self.mine_yards.iter().chain(&self.depot_lots) {
             ensure(*id > MINE_ID_BASE && mass(&y.stock)? > 0, "mine yard")?;
             y.lot.validate(&elements).map_err(error)?;
         }

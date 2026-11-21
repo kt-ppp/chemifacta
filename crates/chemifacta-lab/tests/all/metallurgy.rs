@@ -156,6 +156,7 @@ fn met_fire_op(settings: FurnaceSettings) -> Operation {
         product: met::PRODUCT.into(),
         pack_residue: Some(met::PACK_RESIDUE.into()),
         settings,
+        flux: None,
     }
 }
 

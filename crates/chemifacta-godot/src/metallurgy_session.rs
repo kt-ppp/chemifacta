@@ -1,29 +1,131 @@
-//! MET1b-1 orchestration boundary: the metallurgy bench (crucible furnace,
-//! laboratory retort, gravimetric iron assay). Returns numbers and codes
-//! only, and for every operation the time it needs (for the RT1 research
-//! time model). No panel uses it yet (MET1c). The complete laboratory record
-//! stays in this backend archive and is replay-validated on restore; lot
-//! compositions and model results are never returned.
+//! MET1b-1 / MET1c orchestration boundary: the metallurgy panel's bench
+//! (crucible furnace, laboratory retort, gravimetric iron assay; docs/design/
+//! met1c-screens.md). Returns numbers, codes, container IDs and ledger
+//! material records only, never a lot's composition or a model result. The
+//! complete laboratory record stays in this backend archive and is
+//! replay-validated on restore.
+//!
+//! The panel's experiments are research work (RT1): `work_now` / `start_work`
+//! carry out a list of steps on a copy of the bench (replayed from its
+//! record) and return the export before and after each step; the research
+//! queue hands the last one back when the work has finished. Receiving a
+//! sample (from a survey or the warehouse) and calculating the iron fraction
+//! from recorded weighings are immediate (no bench time).
+use chemifacta_core::metallurgy::{
+    carbonization::Branch,
+    lot::{Component, Lot},
+    retort::RetortSettings,
+    thermo::{Species, Thermochemistry},
+};
 use chemifacta_lab::{
-    ExperimentRecord, Lab, Operation, Selection,
-    metallurgy::{self as met, FurnaceSettings, operation_seconds},
+    ExperimentRecord, Lab, LabError, Measurement, Operation, Selection, StepResult, Warning,
+    metallurgy::{
+        self as met, FurnaceAtmosphere, FurnaceHeating, FurnaceSettings, MetallurgyEvaluation,
+    },
 };
 use godot::prelude::*;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+use std::sync::OnceLock;
+
+/// Digestion in hydrochloric acid [provisional, as `met::assay_steps`].
+const DIGEST_SECONDS: f64 = 3600.0;
+/// Ignition at temperature before cooling [provisional, as `assay_steps`].
+const IGNITE_SECONDS: f64 = 1800.0;
+/// Wash water per wash and its displacement [provisional, the bench's wash].
+const WASH_WATER_KG: f64 = 0.02;
+const WASH_DISPLACEMENT: f64 = 0.98;
+/// Mother liquor left in the filter cake [provisional, the bench's
+/// filtration], so washing matters before ignition.
+const RETAINED_LIQUID_FRACTION: f64 = 0.05;
+/// The retort runs at the room's pressure (the panel has no vacuum pump).
+const RETORT_PRESSURE_PA: f64 = 101_325.0;
+const REFERENCE_K: f64 = 298.15;
+/// Ideal-gas molar volume at 0 ℃ and 1 atm, L/mol (gas volumes shown).
+const MOLAR_VOLUME_L: f64 = 22.414;
 
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct MetallurgyFile {
     serial: u64,
     experiment: Option<ExperimentRecord>,
+    /// MET1c-2: the research notebook's claim this panel's 「研究ノート」
+    /// column works on (its predictions and evidence). Omitted when none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    claim: Option<u64>,
 }
+
+/// One step of the panel's work (the screen sends a JSON array of these).
+#[derive(Debug, Clone, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+enum Step {
+    /// 「試料を量り取る」 from a lot on the bench into 「量り取った試料」.
+    Sample {
+        from: String,
+        grams: f64,
+    },
+    /// 「るつぼ炉で焼く」: the weighed sample in air or packed in charcoal.
+    Fire {
+        temperature_c: f64,
+        hold_minutes: f64,
+        packed: bool,
+        #[serde(default)]
+        pack_grams: f64,
+        #[serde(default)]
+        flux_grams: f64,
+    },
+    /// 「乾留する」: the weighed sample in the retort.
+    Carbonize {
+        final_c: f64,
+        rate_c_per_min: f64,
+        hold_minutes: f64,
+    },
+    Digest {
+        acid_ml: f64,
+    },
+    Ammonia {
+        ml: f64,
+    },
+    Filter,
+    Wash,
+    Ignite {
+        temperature_c: f64,
+    },
+    Weigh,
+    /// 「鉄の割合を計算する」 from this assay's own weighings (no bench time;
+    /// in a draft it is recorded with the weighing).
+    Calculate,
+    /// MET1c-2 「器具を洗う」: every used glassware set is washed and back.
+    Clean,
+}
+
+/// A refusal the screen words (`code`), or an internal problem.
+#[derive(Debug)]
+enum Fail {
+    Code(Value),
+    Other(String),
+}
+
+impl From<String> for Fail {
+    fn from(message: String) -> Self {
+        Fail::Other(message)
+    }
+}
+
+fn code(name: &str) -> Fail {
+    Fail::Code(json!({ "code": name }))
+}
+
+type Work = crate::background::Background<Result<(String, Vec<String>), Fail>>;
 
 #[derive(GodotClass)]
 #[class(base=RefCounted)]
 pub(crate) struct MetallurgySession {
     file: MetallurgyFile,
     live_lab: Option<Lab>,
+    work: Option<Work>,
+    /// MET1c-2: estimates (the steps on a copy) off the main thread.
+    estimates: crate::background::Tickets<Result<(String, Vec<String>), Fail>>,
     base: Base<RefCounted>,
 }
 
@@ -33,6 +135,8 @@ impl IRefCounted for MetallurgySession {
         Self {
             file: MetallurgyFile::default(),
             live_lab: None,
+            work: None,
+            estimates: crate::background::Tickets::default(),
             base,
         }
     }
@@ -42,64 +146,915 @@ fn reason(error: impl std::fmt::Display) -> String {
     error.to_string()
 }
 
-/// Containers on the bench: IDs and kinds only (no amounts or compositions;
-/// the player weighs).
-fn public_state(lab: Option<&Lab>) -> Value {
+fn thermo() -> Result<&'static Thermochemistry, Fail> {
+    static T: OnceLock<Result<Thermochemistry, String>> = OnceLock::new();
+    T.get_or_init(|| Thermochemistry::builtin().map_err(|e| e.to_string()))
+        .as_ref()
+        .map_err(|e| Fail::Other(e.clone()))
+}
+
+fn elements() -> &'static chemifacta_core::element::ElementTable {
+    static E: OnceLock<chemifacta_core::element::ElementTable> = OnceLock::new();
+    E.get_or_init(|| chemifacta_core::element::ElementTable::builtin().expect("element table"))
+}
+
+/// The screen's codes for the bench's refusals (met1c-screens.md 断るとき).
+fn classify(error: LabError, step: Option<&Step>) -> Fail {
+    let m = error.to_string();
+    let has = |parts: &[&str]| parts.iter().any(|p| m.contains(p));
+    if has(&[
+        "requested mass exceeds the lot",
+        "container does not exist",
+        "an empty lot cannot be received",
+    ]) {
+        return code("sample_short");
+    }
+    if has(&["acid insufficient", "acid volume exceeds the stock"]) {
+        return code("acid_short");
+    }
+    if has(&["too cool to ignite"]) {
+        return code("ignition_cool");
+    }
+    if has(&["wash the precipitate"]) {
+        return code("unwashed");
+    }
+    if has(&[
+        "crucible charge must be dry",
+        "raw organic matter is not a crucible charge",
+        "packing must be carbon",
+        "sample phase outside the assay model",
+        "stoichiometric FeO",
+    ]) {
+        return code("unsupported");
+    }
+    if has(&["coal analysis outside the RI 7561"]) {
+        return code("coal_outside");
+    }
+    if has(&["assay prediction outside the RI 7561 observed range"]) {
+        return code("prediction_outside");
+    }
+    if has(&["cannot be closed in the element balance"]) {
+        return code("element_balance");
+    }
+    if has(&["inconsistent in the source"]) {
+        return code("inconsistent");
+    }
+    if has(&[
+        "no pilot test",
+        "charge mass outside the pilot test scale",
+        "pilot test needs a coal",
+    ]) {
+        return code("no_pilot");
+    }
+    if has(&[
+        "no carbonization data for this wood",
+        "no wood carbonization data",
+        "char yield below the ash of the wood",
+    ]) {
+        return code("wood");
+    }
+    if has(&[
+        "no carbonization table entry",
+        "charge mass outside the tabulated",
+        "no assay data",
+        "charge mass outside the assay scale",
+        "lot composition differs",
+        "not a coal lot",
+        "coal without organic matter",
+        "assay needs a coal",
+        "assay variables need",
+        "retort program must be",
+    ]) {
+        // A 900 ℃ program at bench scale (or with another coal) has no
+        // pilot test: say so rather than the general sentence.
+        if let Some(Step::Carbonize { final_c, .. }) = step
+            && (final_c + 273.15 - 1173.15).abs() <= 10.0
+        {
+            return code("no_pilot");
+        }
+        return code("retort_range");
+    }
+    Fail::Other(m)
+}
+
+fn lab_of<'a>(file: &mut MetallurgyFile, live: &'a mut Option<Lab>) -> Result<&'a mut Lab, Fail> {
+    if live.is_none() {
+        let lab = match &file.experiment {
+            Some(record) => Lab::replay(record).map_err(reason)?,
+            None => {
+                let serial = file
+                    .serial
+                    .checked_add(1)
+                    .ok_or_else(|| "experiment ID overflow".to_string())?;
+                let lab = met::metallurgy_panel_lab(serial).map_err(reason)?;
+                file.serial = serial;
+                file.experiment = Some(lab.record());
+                lab
+            }
+        };
+        *live = Some(lab);
+    }
+    live.as_mut()
+        .ok_or_else(|| Fail::Other("no laboratory".into()))
+}
+
+fn execute(
+    file: &mut MetallurgyFile,
+    live: &mut Option<Lab>,
+    op: Operation,
+    step: Option<&Step>,
+) -> Result<StepResult, Fail> {
+    let lab = lab_of(file, live)?;
+    let result = lab.execute(op).map_err(|e| classify(e, step))?;
+    file.experiment = Some(lab.record());
+    Ok(result)
+}
+
+fn steps(file: &MetallurgyFile) -> &[chemifacta_lab::RecordedStep] {
+    file.experiment.as_ref().map_or(&[], |r| &r.steps[..])
+}
+
+/// A new lot container: tag and the step it is made in (never reused).
+fn new_id(file: &MetallurgyFile, tag: &str) -> String {
+    format!("met-{tag}-{}", steps(file).len() + 1)
+}
+
+fn tag_of(id: &str) -> &str {
+    match id {
+        met::ORE => "ore",
+        met::COAL => "coal",
+        met::CHARCOAL => "charcoal",
+        _ => id
+            .strip_prefix("met-")
+            .and_then(|rest| rest.rsplit_once('-'))
+            .map_or("stock", |(tag, _)| tag),
+    }
+}
+
+fn lot_kg(lab: &Lab, id: &str) -> Option<f64> {
+    lab.state().lots.get(id)?.mass_kg(elements()).ok()
+}
+
+/// 「量り取った試料」: the latest weighed sample still on the bench.
+fn weighed(file: &MetallurgyFile, lab: &Lab) -> Option<String> {
+    steps(file).iter().rev().find_map(|s| match &s.operation {
+        Operation::SampleLot { to, .. }
+            if tag_of(to) == "sample" && lab.state().lots.contains_key(to) =>
+        {
+            Some(to.clone())
+        }
+        _ => None,
+    })
+}
+
+/// The balance reading of the weighing that made lot `id`.
+fn weighing_of(file: &MetallurgyFile, id: &str) -> Option<Measurement> {
+    steps(file).iter().rev().find_map(|s| match &s.operation {
+        Operation::SampleLot { to, .. } if to == id => s.result.measurements.first().cloned(),
+        _ => None,
+    })
+}
+
+/// The iron assay in progress: its glassware and where the work stands.
+struct Assay {
+    set: usize,
+    glass: met::AssaySet,
+    sample: String,
+    /// Vessel holding the solution (none once it went to the waste).
+    liquid: Option<String>,
+    /// Filter paper of the latest filtration.
+    paper: Option<String>,
+    filtrations: usize,
+    ignited: bool,
+    /// The crucible's latest weighing, and the iron fraction calculated.
+    residue: Option<Measurement>,
+    iron: Option<Measurement>,
+    ammonia_ml: f64,
+    washed: usize,
+    /// Its glassware has been washed since (the assay is over).
+    cleaned: bool,
+}
+
+fn set_of_beaker(beaker: &str) -> Option<usize> {
+    (1..=met::ASSAY_SETS).find(|n| met::assay_set(*n).beaker == beaker)
+}
+
+/// MET1c-2: the glassware sets used by an assay and not washed since.
+fn used_sets(file: &MetallurgyFile) -> std::collections::BTreeSet<usize> {
+    let mut used = std::collections::BTreeSet::new();
+    for s in steps(file) {
+        match &s.operation {
+            Operation::DigestInAcid { beaker, .. } => {
+                used.extend(set_of_beaker(beaker));
+            }
+            Operation::WashGlassware { vessels, .. } => {
+                used.retain(|n| !vessels.contains(&met::assay_set(*n).beaker));
+            }
+            _ => {}
+        }
+    }
+    used
+}
+
+/// The vessels of a glassware set (all of them are washed).
+fn set_vessels(n: usize) -> Vec<String> {
+    let g = met::assay_set(n);
+    vec![
+        g.beaker,
+        g.filtrate,
+        g.residue_paper,
+        g.precipitate_paper,
+        g.waste,
+        g.crucible,
+    ]
+}
+
+fn assay(file: &MetallurgyFile) -> Option<Assay> {
+    let all = steps(file);
+    let start = all
+        .iter()
+        .rposition(|s| matches!(s.operation, Operation::DigestInAcid { .. }))?;
+    let Operation::DigestInAcid { sample, beaker, .. } = &all[start].operation else {
+        return None;
+    };
+    let set = set_of_beaker(beaker)?;
+    let glass = met::assay_set(set);
+    let mut a = Assay {
+        set,
+        sample: sample.clone(),
+        liquid: Some(glass.beaker.clone()),
+        paper: None,
+        filtrations: 0,
+        ignited: false,
+        residue: None,
+        iron: None,
+        ammonia_ml: 0.0,
+        washed: 0,
+        cleaned: false,
+        glass,
+    };
+    let mut stock = met::AMMONIA_STOCK_M3;
+    for s in &all[..start] {
+        if let Operation::Transfer { from, fraction, .. } = &s.operation
+            && from == met::AMMONIA
+        {
+            stock *= 1.0 - fraction;
+        }
+    }
+    for s in &all[start + 1..] {
+        match &s.operation {
+            Operation::FilterWet { from, paper, .. } => {
+                a.liquid = (*from == a.glass.beaker).then(|| a.glass.filtrate.clone());
+                a.paper = Some(paper.clone());
+                a.filtrations += 1;
+            }
+            Operation::Transfer { from, fraction, .. } if from == met::AMMONIA => {
+                a.ammonia_ml += stock * fraction * 1e6;
+                stock *= 1.0 - fraction;
+            }
+            Operation::WashCrystals { .. } => a.washed += 1,
+            Operation::IgnitePrecipitate { .. } => a.ignited = true,
+            Operation::Measure { vessel, .. } if *vessel == a.glass.crucible => {
+                a.residue = s.result.measurements.first().cloned();
+            }
+            Operation::CalculateIronFraction { .. } => {
+                a.iron = s.result.measurements.first().cloned();
+            }
+            Operation::WashGlassware { vessels, .. } if vessels.contains(&a.glass.beaker) => {
+                a.cleaned = true;
+            }
+            _ => {}
+        }
+    }
+    Some(a)
+}
+
+/// The assay steps can still be taken on (its glassware not washed yet).
+fn open_assay(file: &MetallurgyFile) -> Result<Assay, Fail> {
+    assay(file)
+        .filter(|a| !a.cleaned)
+        .ok_or_else(|| code("order"))
+}
+
+/// Aqueous ammonia left in its stock, m³ (from every earlier transfer).
+fn ammonia_left(file: &MetallurgyFile) -> f64 {
+    let mut stock = met::AMMONIA_STOCK_M3;
+    for s in steps(file) {
+        if let Operation::Transfer { from, fraction, .. } = &s.operation
+            && from == met::AMMONIA
+        {
+            stock *= 1.0 - fraction;
+        }
+    }
+    stock
+}
+
+/// Elements a crucible test brings together (charge, flux, packing carbon,
+/// air), for the furnace's temperature range.
+fn furnace_range(lab: &Lab, lots: &[&str]) -> Result<(f64, f64), Fail> {
+    let mut present: std::collections::BTreeSet<&str> = ["O", "N", "C"].into_iter().collect();
+    for id in lots {
+        if let Some(lot) = lab.state().lots.get(*id) {
+            for c in &lot.components {
+                if let Component::Phase { species, .. } = c {
+                    for (e, _) in species.composition() {
+                        present.insert(e);
+                    }
+                }
+            }
+        }
+    }
+    let t = thermo()?;
+    let species = Species::EQUILIBRIUM
+        .into_iter()
+        .filter(|s| s.composition().iter().all(|(e, _)| present.contains(e)));
+    Ok((REFERENCE_K, t.common_maximum(species)))
+}
+
+fn run_step(file: &mut MetallurgyFile, live: &mut Option<Lab>, step: &Step) -> Result<(), Fail> {
+    let positive = |x: f64| x.is_finite() && x > 0.0;
+    lab_of(file, live)?;
+    match step {
+        Step::Sample { from, grams } => {
+            if !positive(*grams) {
+                return Err(code("input"));
+            }
+            let lab = lab_of(file, live)?;
+            let available = lot_kg(lab, from).ok_or_else(|| code("sample_short"))?;
+            let kg = grams * 1e-3;
+            if kg > available * (1.0 + 1e-9) {
+                return Err(code("sample_short"));
+            }
+            let to = new_id(file, "sample");
+            execute(
+                file,
+                live,
+                Operation::SampleLot {
+                    from: from.clone(),
+                    to,
+                    mass_kg: kg.min(available),
+                },
+                Some(step),
+            )?;
+        }
+        Step::Fire {
+            temperature_c,
+            hold_minutes,
+            packed,
+            pack_grams,
+            flux_grams,
+        } => {
+            if !temperature_c.is_finite() || !hold_minutes.is_finite() || *hold_minutes < 0.0 {
+                return Err(code("input"));
+            }
+            let lab = lab_of(file, live)?;
+            let charge = weighed(file, lab).ok_or_else(|| code("sample_short"))?;
+            // Sources of the packing carbon and the flux on the bench.
+            let source = |lab: &Lab, material: &str, grams: f64| -> Result<String, Fail> {
+                let mut ids: Vec<&String> = lab
+                    .state()
+                    .lots
+                    .iter()
+                    .filter(|(_, l)| l.material == material)
+                    .map(|(id, _)| id)
+                    .collect();
+                ids.sort_by_key(|id| (id.as_str() != met::CHARCOAL, id.as_str().to_owned()));
+                ids.into_iter()
+                    .find(|id| lot_kg(lab, id).is_some_and(|kg| kg * (1.0 + 1e-9) >= grams * 1e-3))
+                    .cloned()
+                    .ok_or_else(|| code("sample_short"))
+            };
+            let pack_from = if *packed {
+                if !positive(*pack_grams) {
+                    return Err(code("input"));
+                }
+                Some(source(lab, "material.charcoal", *pack_grams)?)
+            } else {
+                None
+            };
+            let flux_from = if *flux_grams > 0.0 {
+                Some(source(lab, "material.limestone_ore", *flux_grams)?)
+            } else if *flux_grams < 0.0 || !flux_grams.is_finite() {
+                return Err(code("input"));
+            } else {
+                None
+            };
+            let mut together = vec![charge.as_str()];
+            together.extend(flux_from.as_deref());
+            let (low, high) = furnace_range(lab, &together)?;
+            let kelvin = temperature_c + 273.15;
+            if kelvin < low || kelvin > high {
+                return Err(Fail::Code(json!({"code": "temperature_range",
+                    "low_c": (low - 273.15).ceil(), "high_c": (high - 273.15).floor()})));
+            }
+            let weigh_into = |file: &mut MetallurgyFile,
+                              live: &mut Option<Lab>,
+                              from: &str,
+                              tag: &str,
+                              grams: f64|
+             -> Result<String, Fail> {
+                let to = new_id(file, tag);
+                let available = lot_kg(lab_of(file, live)?, from).unwrap_or(0.0);
+                execute(
+                    file,
+                    live,
+                    Operation::SampleLot {
+                        from: from.into(),
+                        to: to.clone(),
+                        mass_kg: (grams * 1e-3).min(available),
+                    },
+                    Some(step),
+                )?;
+                Ok(to)
+            };
+            let pack = match &pack_from {
+                Some(from) => Some(weigh_into(file, live, from, "pack", *pack_grams)?),
+                None => None,
+            };
+            let flux = match &flux_from {
+                Some(from) => Some(weigh_into(file, live, from, "flux", *flux_grams)?),
+                None => None,
+            };
+            let product = new_id(file, "product");
+            let residue = packed.then(|| new_id(file, "residue"));
+            let settings = FurnaceSettings {
+                heating: FurnaceHeating::Temperature { kelvin },
+                atmosphere: if *packed {
+                    FurnaceAtmosphere::Charcoal
+                } else {
+                    FurnaceAtmosphere::Air
+                },
+                hold_s: hold_minutes * 60.0,
+            };
+            execute(
+                file,
+                live,
+                Operation::FireCrucible {
+                    charge,
+                    pack,
+                    product: product.clone(),
+                    pack_residue: residue.clone(),
+                    settings,
+                    flux,
+                },
+                Some(step),
+            )
+            .map_err(|e| match e {
+                Fail::Other(m) if m.contains("printed") => {
+                    Fail::Code(json!({"code": "temperature_range",
+                        "low_c": (low - 273.15).ceil(), "high_c": (high - 273.15).floor()}))
+                }
+                other => other,
+            })?;
+            for lot in std::iter::once(product).chain(residue) {
+                execute(
+                    file,
+                    live,
+                    Operation::WeighLot {
+                        lot,
+                        instrument: met::BALANCE.into(),
+                    },
+                    Some(step),
+                )?;
+            }
+        }
+        Step::Carbonize {
+            final_c,
+            rate_c_per_min,
+            hold_minutes,
+        } => {
+            if !final_c.is_finite()
+                || !positive(*rate_c_per_min)
+                || !hold_minutes.is_finite()
+                || *hold_minutes < 0.0
+            {
+                return Err(code("input"));
+            }
+            let lab = lab_of(file, live)?;
+            let charge = weighed(file, lab).ok_or_else(|| code("sample_short"))?;
+            let ids = ["coke", "tar", "liquor", "gas"].map(|t| new_id(file, t));
+            execute(
+                file,
+                live,
+                Operation::CarbonizeInRetort {
+                    charge,
+                    coke: ids[0].clone(),
+                    tar: ids[1].clone(),
+                    liquor: ids[2].clone(),
+                    gas: ids[3].clone(),
+                    settings: RetortSettings {
+                        heating_rate_k_per_min: *rate_c_per_min,
+                        final_temperature_k: final_c + 273.15,
+                        hold_minutes: *hold_minutes,
+                        pressure_pa: RETORT_PRESSURE_PA,
+                    },
+                },
+                Some(step),
+            )?;
+            for lot in ids {
+                execute(
+                    file,
+                    live,
+                    Operation::WeighLot {
+                        lot,
+                        instrument: met::BALANCE.into(),
+                    },
+                    Some(step),
+                )?;
+            }
+        }
+        Step::Digest { acid_ml } => {
+            if !positive(*acid_ml) {
+                return Err(code("input"));
+            }
+            let lab = lab_of(file, live)?;
+            let sample = weighed(file, lab).ok_or_else(|| code("sample_short"))?;
+            let used = used_sets(file);
+            let set = (1..=met::ASSAY_SETS)
+                .find(|n| !used.contains(n))
+                .ok_or_else(|| code("glassware"))?;
+            execute(
+                file,
+                live,
+                Operation::DigestInAcid {
+                    sample,
+                    acid: met::ACID.into(),
+                    beaker: met::assay_set(set).beaker,
+                    acid_m3: acid_ml * 1e-6,
+                    seconds: DIGEST_SECONDS,
+                },
+                Some(step),
+            )?;
+        }
+        Step::Ammonia { ml } => {
+            if !positive(*ml) {
+                return Err(code("input"));
+            }
+            let a = open_assay(file)?;
+            let to = a.liquid.ok_or_else(|| code("order"))?;
+            let left = ammonia_left(file);
+            if ml * 1e-6 > left {
+                return Err(code("ammonia_short"));
+            }
+            execute(
+                file,
+                live,
+                Operation::Transfer {
+                    from: met::AMMONIA.into(),
+                    to,
+                    fraction: (ml * 1e-6 / left).min(1.0),
+                    selection: Selection::Liquid,
+                },
+                Some(step),
+            )?;
+        }
+        Step::Filter => {
+            let a = open_assay(file)?;
+            let from = a.liquid.ok_or_else(|| code("order"))?;
+            let (filtrate, paper) = if from == a.glass.beaker {
+                (a.glass.filtrate.clone(), a.glass.residue_paper.clone())
+            } else {
+                (a.glass.waste.clone(), a.glass.precipitate_paper.clone())
+            };
+            execute(
+                file,
+                live,
+                Operation::FilterWet {
+                    from,
+                    filtrate,
+                    paper,
+                    retained_liquid_fraction: RETAINED_LIQUID_FRACTION,
+                },
+                Some(step),
+            )?;
+        }
+        Step::Wash => {
+            let a = open_assay(file)?;
+            let paper = a.paper.ok_or_else(|| code("order"))?;
+            // The insoluble residue's washings join the filtrate (its iron is
+            // kept); the precipitate's go to the waste.
+            let waste = if paper == a.glass.residue_paper {
+                a.glass.filtrate.clone()
+            } else {
+                a.glass.waste.clone()
+            };
+            execute(
+                file,
+                live,
+                Operation::WashCrystals {
+                    paper,
+                    wash: met::WASH_WATER.into(),
+                    waste,
+                    wash_water_kg: WASH_WATER_KG,
+                    displacement_fraction: WASH_DISPLACEMENT,
+                },
+                Some(step),
+            )?;
+        }
+        Step::Ignite { temperature_c } => {
+            if !temperature_c.is_finite() {
+                return Err(code("input"));
+            }
+            let a = open_assay(file)?;
+            if a.ignited {
+                return Err(code("order"));
+            }
+            let paper = a.paper.ok_or_else(|| code("order"))?;
+            execute(
+                file,
+                live,
+                Operation::IgnitePrecipitate {
+                    paper,
+                    crucible: a.glass.crucible.clone(),
+                    temperature_k: temperature_c + 273.15,
+                    seconds: IGNITE_SECONDS,
+                },
+                Some(step),
+            )?;
+        }
+        Step::Weigh => {
+            let a = open_assay(file)?;
+            if !a.ignited {
+                return Err(code("order"));
+            }
+            let tare = lab_of(file, live)?
+                .state()
+                .vessels
+                .get(&a.glass.crucible)
+                .map(|v| v.spec.tare_kg)
+                .ok_or_else(|| code("order"))?;
+            execute(
+                file,
+                live,
+                Operation::Measure {
+                    vessel: a.glass.crucible.clone(),
+                    instrument: met::BALANCE.into(),
+                    tare_kg: tare,
+                },
+                Some(step),
+            )?;
+        }
+        Step::Calculate => {
+            let a = open_assay(file)?;
+            let residue = a.residue.ok_or_else(|| code("order"))?;
+            let sample = weighing_of(file, &a.sample).ok_or_else(|| code("order"))?;
+            execute(
+                file,
+                live,
+                Operation::CalculateIronFraction {
+                    balance: met::BALANCE.into(),
+                    residue_kg: residue.value,
+                    sample_kg: sample.value,
+                },
+                Some(step),
+            )?;
+        }
+        Step::Clean => {
+            let used = used_sets(file);
+            if used.is_empty() {
+                return Err(code("order"));
+            }
+            let vessels: Vec<String> = used.iter().flat_map(|n| set_vessels(*n)).collect();
+            let water_kg = met::GLASS_WASH_WATER_KG * vessels.len() as f64;
+            execute(
+                file,
+                live,
+                Operation::WashGlassware {
+                    vessels,
+                    water: met::WASH_WATER.into(),
+                    water_kg,
+                },
+                Some(step),
+            )
+            .map_err(|e| match e {
+                Fail::Other(m) if m.contains("not enough wash water") => code("water_short"),
+                other => other,
+            })?;
+        }
+    }
+    Ok(())
+}
+
+fn reading(m: &Measurement) -> Value {
+    json!({"value": m.value, "standard_uncertainty": m.standard_uncertainty,
+        "maximum_error": m.maximum_error, "resolution": m.resolution})
+}
+
+fn evaluation(result: &StepResult) -> Option<&MetallurgyEvaluation> {
+    result.warnings.iter().find_map(|w| match w {
+        Warning::Metallurgy(e) => Some(&**e),
+        _ => None,
+    })
+}
+
+fn gas_litres(lot: &Lot) -> Option<f64> {
+    let mut mol = 0.0;
+    let mut any = false;
+    for c in &lot.components {
+        match c {
+            Component::Phase { species, mol: n } if species.is_gas() => {
+                mol += n;
+                any = true;
+            }
+            Component::Chemical { phase, mol: n, .. } if phase == "g" => {
+                mol += n;
+                any = true;
+            }
+            Component::Phase { .. } | Component::Chemical { .. } => {}
+            Component::Matrix { .. } | Component::Unresolved { .. } => return None,
+        }
+    }
+    any.then_some(mol * MOLAR_VOLUME_L)
+}
+
+/// The latest furnace or retort run: its products (container tag, material
+/// record, the balance reading of each, a gas's volume) and its notes.
+fn last_run(file: &MetallurgyFile) -> Value {
+    let all = steps(file);
+    let Some(at) = all.iter().rposition(|s| {
+        matches!(
+            s.operation,
+            Operation::FireCrucible { .. } | Operation::CarbonizeInRetort { .. }
+        )
+    }) else {
+        return Value::Null;
+    };
+    let weighed = |id: &str| {
+        all[at + 1..].iter().find_map(|s| match &s.operation {
+            Operation::WeighLot { lot, .. } if lot == id => {
+                s.result.measurements.first().map(reading)
+            }
+            _ => None,
+        })
+    };
+    // MET1c-2: what was seen of a solid product when it was weighed.
+    let seen = |id: &str| {
+        all[at + 1..].iter().find_map(|s| match &s.operation {
+            Operation::WeighLot { lot, .. } if lot == id => {
+                s.result.observations.iter().find_map(|o| match &o.kind {
+                    chemifacta_lab::ObservationKind::LotAppearance { color, magnetic } => {
+                        Some(json!({"color": color, "magnetic": magnetic}))
+                    }
+                    _ => None,
+                })
+            }
+            _ => None,
+        })
+    };
+    let step = &all[at];
+    match (&step.operation, evaluation(&step.result)) {
+        (
+            Operation::FireCrucible {
+                product,
+                pack_residue,
+                ..
+            },
+            Some(MetallurgyEvaluation::Furnace { result, .. }),
+        ) => {
+            let mut products = vec![
+                json!({"tag": "product", "material": result.product.material,
+                "reading": weighed(product), "appearance": seen(product)}),
+            ];
+            if let (Some(id), Some(lot)) = (pack_residue, &result.pack_residue) {
+                products.push(json!({"tag": "residue", "material": lot.material,
+                    "reading": weighed(id), "appearance": seen(id)}));
+            }
+            json!({"kind": "furnace", "products": products})
+        }
+        (
+            Operation::CarbonizeInRetort {
+                coke,
+                tar,
+                liquor,
+                gas,
+                ..
+            },
+            Some(MetallurgyEvaluation::Retort { result, .. }),
+        ) => {
+            let products: Vec<Value> = [
+                ("coke", coke, &result.coke),
+                ("tar", tar, &result.tar_and_loss),
+                ("liquor", liquor, &result.liquor),
+                ("gas", gas, &result.gas),
+            ]
+            .into_iter()
+            .map(|(tag, id, lot)| {
+                json!({"tag": tag, "material": lot.material, "reading": weighed(id),
+                    "appearance": seen(id),
+                    "litres": if tag == "gas" { gas_litres(lot) } else { None }})
+            })
+            .collect();
+            let branch = match result.fit.as_ref().map(|f| f.branch) {
+                Some(Branch::Assay500) => "assay500",
+                Some(Branch::Pilot900) => "pilot900",
+                Some(Branch::Wood) => "wood",
+                None => "tp140",
+            };
+            // 500 ℃: the regression's standard error of each yield, g.
+            let errors: Vec<Value> = result
+                .fit
+                .iter()
+                .filter(|f| f.branch == Branch::Assay500)
+                .flat_map(|f| &f.residuals)
+                .filter_map(|r| {
+                    let tag = match r.label.as_str() {
+                        "char (maf), RI 7561" => "coke",
+                        "tar plus light oil, RI 7561" => "tar",
+                        "liquor (water of decomposition), RI 7561" => "liquor",
+                        "gas plus H2S, RI 7561" => "gas",
+                        _ => return None,
+                    };
+                    Some(json!({"tag": tag, "grams": r.sigma * 1e3}))
+                })
+                .collect();
+            json!({"kind": "retort", "products": products, "branch": branch,
+                "standard_errors": errors})
+        }
+        _ => Value::Null,
+    }
+}
+
+fn assay_view(file: &MetallurgyFile) -> Value {
+    let Some(a) = assay(file) else {
+        return Value::Null;
+    };
+    json!({
+        "set": a.set,
+        "liquid": a.liquid.as_ref().map(|l| if *l == a.glass.beaker { "beaker" } else { "filtrate" }),
+        "paper": a.paper.as_ref().map(|p| if *p == a.glass.residue_paper { "residue" } else { "precipitate" }),
+        "filtrations": a.filtrations,
+        "ammonia_ml": a.ammonia_ml,
+        "washed": a.washed,
+        "ignited": a.ignited,
+        "residue": a.residue.as_ref().map(reading),
+        "sample": weighing_of(file, &a.sample).as_ref().map(reading),
+        "iron": a.iron.as_ref().map(reading),
+    })
+}
+
+/// The bench for the panel: lots (container ID, tag, ledger material; a
+/// land sample's material is withheld), the weighed sample, the latest run
+/// and the assay. No amounts of matter other than the player's weighings.
+fn public_state(file: &MetallurgyFile, lab: Option<&Lab>) -> Value {
     let Some(lab) = lab else {
-        return json!({"ok": true, "bench": null});
+        return json!({"ok": true, "bench": null, "last_run": null, "assay": null,
+            "sets_left": met::ASSAY_SETS, "claim": file.claim});
     };
     let state = lab.state();
     let lots: Vec<Value> = state
         .lots
         .iter()
-        .map(|(id, lot)| json!({"id": id, "material": lot.material}))
+        .filter(|(id, _)| lot_kg(lab, id).is_some_and(|kg| kg > 0.0))
+        .map(|(id, lot)| {
+            let tag = tag_of(id);
+            json!({"id": id, "tag": tag, "kg": lot_kg(lab, id),
+                "material": if tag == "field" { Value::Null } else { json!(lot.material) }})
+        })
         .collect();
-    let vessels: Vec<Value> = state
-        .vessels
-        .iter()
-        .map(|(id, v)| json!({"id": id, "kind": v.spec.kind, "empty": v.inventory.is_empty()}))
-        .collect();
-    json!({"ok": true, "bench": {"elapsed_s": state.elapsed_s, "lots": lots, "vessels": vessels}})
+    let sample = weighed(file, lab);
+    json!({"ok": true,
+        "bench": {"elapsed_s": state.elapsed_s, "lots": lots},
+        "weighed": sample.as_ref().map(|id| json!({"id": id,
+            "reading": weighing_of(file, id).as_ref().map(reading)})),
+        "last_run": last_run(file),
+        "assay": assay_view(file),
+        "sets_left": met::ASSAY_SETS.saturating_sub(used_sets(file).len()),
+        "claim": file.claim,
+        "ammonia_left_ml": ammonia_left(file) * 1e6,
+    })
+}
+
+fn parse_steps(input: &str) -> Result<Vec<Step>, Fail> {
+    if input.len() > 64 * 1024 {
+        return Err(code("input"));
+    }
+    let steps: Vec<Step> = serde_json::from_str(input).map_err(|_| code("input"))?;
+    if steps.is_empty() || steps.len() > 32 {
+        return Err(code("input"));
+    }
+    Ok(steps)
+}
+
+/// Carry out `steps` on a copy of the file (bench replayed): the export
+/// before and after each step.
+fn work_on(mut file: MetallurgyFile, steps: &[Step]) -> Result<(String, Vec<String>), Fail> {
+    let before = serde_json::to_string(&file).map_err(reason)?;
+    let mut live = None;
+    let mut stages = Vec::with_capacity(steps.len());
+    for step in steps {
+        run_step(&mut file, &mut live, step)?;
+        stages.push(serde_json::to_string(&file).map_err(reason)?);
+    }
+    Ok((before, stages))
 }
 
 impl MetallurgySession {
-    fn fresh_bench(&mut self) -> Result<(), String> {
-        let serial = self
-            .file
-            .serial
-            .checked_add(1)
-            .ok_or("experiment ID overflow")?;
-        let lab = met::metallurgy_lab(serial).map_err(reason)?;
-        self.file.serial = serial;
-        self.file.experiment = Some(lab.record());
-        self.live_lab = Some(lab);
-        Ok(())
+    fn state_value(&self) -> Value {
+        public_state(&self.file, self.live_lab.as_ref())
     }
-
-    fn step(&mut self, op: Operation) -> Result<Value, String> {
-        if self.live_lab.is_none() {
-            self.fresh_bench()?;
-        }
-        let lab = self.live_lab.as_mut().ok_or("no active laboratory")?;
-        let seconds = operation_seconds(&op);
-        let result = lab.execute(op).map_err(reason)?;
-        self.file.experiment = Some(lab.record());
-        let view = result.player_view();
-        let measurements: Vec<Value> = view
-            .measurements
-            .iter()
-            .map(|m| {
-                json!({"container": m.vessel, "instrument": m.instrument, "value": m.value,
-                    "unit": m.unit, "standard_uncertainty": m.standard_uncertainty,
-                    "maximum_error": m.maximum_error, "resolution": m.resolution})
-            })
-            .collect();
-        let mut out = public_state(self.live_lab.as_ref());
-        out["seconds"] = json!(seconds);
-        out["measurements"] = json!(measurements);
-        out["notices"] = json!(view.notices);
-        out["observations"] = json!(view.observations);
-        Ok(out)
+    /// Make sure the bench exists (a fresh panel bench on first use).
+    fn ensure(&mut self) -> Result<(), Fail> {
+        lab_of(&mut self.file, &mut self.live_lab).map(|_| ())
     }
 }
 
@@ -107,158 +1062,222 @@ impl MetallurgySession {
 impl MetallurgySession {
     #[func]
     fn get_state(&self) -> VarDictionary {
-        dictionary(public_state(self.live_lab.as_ref()))
+        dictionary(self.state_value())
     }
 
-    /// Start a fresh standard bench (a new experiment record).
+    /// The bench's lot containers (a fresh bench is made on first use).
     #[func]
-    fn new_bench(&mut self) -> VarDictionary {
-        response(
-            self.fresh_bench()
-                .map(|()| public_state(self.live_lab.as_ref())),
-        )
+    fn open_bench(&mut self) -> VarDictionary {
+        respond(self.ensure().map(|()| self.state_value()))
     }
 
-    /// Time an operation needs, s, without running it (operation as JSON).
+    /// RT1: carry out `steps_json` (an array of steps) on a copy of the bench:
+    /// `{"before", "stages"}` (one export per step) for the research queue,
+    /// or the first refusal. The bench itself is unchanged.
     #[func]
-    fn operation_seconds(&self, operation: GString) -> VarDictionary {
-        response((|| {
-            let op: Operation = serde_json::from_str(&operation.to_string()).map_err(reason)?;
-            Ok(json!({"ok": true, "seconds": operation_seconds(&op)}))
+    fn work_now(&mut self, steps_json: GString) -> VarDictionary {
+        respond((|| {
+            self.ensure()?;
+            let steps = parse_steps(&steps_json.to_string())?;
+            let (before, stages) = work_on(self.file.clone(), &steps)?;
+            Ok(json!({"ok": true, "before": before, "stages": stages}))
         })())
     }
 
+    /// UI3: `work_now` off the main thread (`action` is `steps`, `args` the
+    /// steps' JSON). `poll_work` returns what `work_now` returns.
     #[func]
-    fn sample(&mut self, from: GString, to: GString, grams: f64) -> VarDictionary {
-        response(self.step(Operation::SampleLot {
-            from: from.to_string(),
-            to: to.to_string(),
-            mass_kg: grams * 1e-3,
-        }))
+    fn start_work(&mut self, action: GString, args: VarArray, _days: i64) -> VarDictionary {
+        if self.work.is_some() {
+            return respond(Err(Fail::Other(
+                crate::translation::source("RUST_PROCESS_ERROR_BUSY").into(),
+            )));
+        }
+        let steps = (|| {
+            if action != "steps" {
+                return Err(code("input"));
+            }
+            self.ensure()?;
+            let args = crate::background::Arguments::read(&args)?;
+            parse_steps(&args.text(0)?)
+        })();
+        let steps = match steps {
+            Ok(steps) => steps,
+            Err(e) => return respond(Err(e)),
+        };
+        let file = self.file.clone();
+        match Work::spawn("panel", move || work_on(file, &steps)) {
+            Ok(work) => {
+                self.work = Some(work);
+                dictionary(json!({"ok": true}))
+            }
+            Err(e) => respond(Err(Fail::Other(e))),
+        }
     }
 
-    /// MET1b-2: put a completed survey land sample (`survey_id` of `world`)
-    /// on the bench in the empty container `to`. Returns the bench ids and
-    /// times only, never the sample's composition.
+    /// MET1c-2: `work_now` for an estimate, off the main thread: a ticket for
+    /// `poll_estimate` (several estimates may be calculated at once).
+    #[func]
+    fn start_estimate(&mut self, steps_json: GString) -> VarDictionary {
+        let steps = match self
+            .ensure()
+            .and_then(|()| parse_steps(&steps_json.to_string()))
+        {
+            Ok(steps) => steps,
+            Err(e) => return respond(Err(e)),
+        };
+        let file = self.file.clone();
+        match Work::spawn("estimate", move || work_on(file, &steps)) {
+            Ok(work) => dictionary(json!({"ok": true, "ticket": self.estimates.insert(work)})),
+            Err(e) => respond(Err(Fail::Other(e))),
+        }
+    }
+
+    /// `pending` until the estimate's steps are done; then what `work_now`
+    /// returns (once).
+    #[func]
+    fn poll_estimate(&mut self, ticket: i64) -> VarDictionary {
+        match self.estimates.poll(ticket) {
+            None => dictionary(json!({"ok": true, "pending": true})),
+            Some(result) => {
+                respond(result.map_err(Fail::Other).and_then(|r| r).map(
+                    |(before, stages)| json!({"ok": true, "before": before, "stages": stages}),
+                ))
+            }
+        }
+    }
+
+    #[func]
+    fn discard_estimate(&mut self, ticket: i64) {
+        self.estimates.discard(ticket);
+    }
+
+    #[func]
+    fn poll_work(&mut self) -> VarDictionary {
+        let Some(work) = self.work.as_mut() else {
+            return respond(Err(Fail::Other(
+                crate::translation::source("RUST_PROCESS_ERROR_WORKER_MISSING").into(),
+            )));
+        };
+        match work.poll() {
+            None => dictionary(json!({"ok": true, "pending": true})),
+            Some(result) => {
+                self.work = None;
+                respond(result.map_err(Fail::Other).and_then(|r| r).map(
+                    |(before, stages)| json!({"ok": true, "before": before, "stages": stages}),
+                ))
+            }
+        }
+    }
+
+    /// 「調査の試料を受け取る」: survey `survey_id` of `world` (a land sample
+    /// whose report has arrived) is put on the bench as 「地面の試料」.
+    /// Refusals: `not_reported`, `already_received`, `water`, `unsupported`.
     #[func]
     fn receive_survey_sample(
         &mut self,
         mut world: Gd<crate::world_session::WorldSession>,
         survey_id: i64,
-        to: GString,
     ) -> VarDictionary {
-        response((|| {
-            let id = u64::try_from(survey_id).map_err(reason)?;
-            let lot = world.bind().sample_lot(id)?;
-            let out = self.step(Operation::ReceiveLot {
-                to: to.to_string(),
-                lot,
-            })?;
+        respond((|| {
+            let id = u64::try_from(survey_id).map_err(|_| code("not_reported"))?;
+            let lot = world.bind().bench_sample_lot(id).map_err(code)?;
+            self.ensure()?;
+            let to = new_id(&self.file, "field");
+            execute(
+                &mut self.file,
+                &mut self.live_lab,
+                Operation::ReceiveLot {
+                    to: to.clone(),
+                    lot,
+                },
+                None,
+            )?;
             world.bind_mut().mark_sample_transferred(id)?;
+            let mut out = self.state_value();
+            out["lot"] = json!(to);
             Ok(out)
         })())
     }
 
-    /// Crucible furnace on the standard containers (settings as JSON).
+    /// 「試料を量り取る」 from the warehouse: `grams` of the warehouse lot `key`
+    /// (`mine:<id>` or `cinder`) of region `region` go to the bench (they
+    /// leave the regional account here). Returns the new lot container
+    /// (`lot`); the weighing itself is the following research work.
     #[func]
-    fn fire_crucible(&mut self, settings: GString) -> VarDictionary {
-        response((|| {
-            let settings: FurnaceSettings =
-                serde_json::from_str(&settings.to_string()).map_err(reason)?;
-            let packed = settings.atmosphere == met::FurnaceAtmosphere::Charcoal;
-            self.step(Operation::FireCrucible {
-                charge: met::CHARGE.into(),
-                pack: packed.then(|| met::PACK.into()),
-                product: met::PRODUCT.into(),
-                pack_residue: packed.then(|| met::PACK_RESIDUE.into()),
-                settings,
-            })
+    fn receive_warehouse_lot(
+        &mut self,
+        mut economy: Gd<crate::economy_session::EconomySession>,
+        world: Gd<crate::world_session::WorldSession>,
+        region: i64,
+        key: GString,
+        grams: f64,
+    ) -> VarDictionary {
+        respond((|| {
+            if !(grams.is_finite() && grams > 0.0 && grams < 1e9) {
+                return Err(code("input"));
+            }
+            self.ensure()?;
+            let micrograms = (grams * 1e6).round() as u128;
+            let to = new_id(&self.file, "received");
+            let (file, live) = (&mut self.file, &mut self.live_lab);
+            let mut refused = None;
+            let issued = economy.bind_mut().issue_warehouse_lot(
+                world,
+                region,
+                &key.to_string(),
+                micrograms,
+                |lot| match execute(
+                    file,
+                    live,
+                    Operation::ReceiveLot {
+                        to: to.clone(),
+                        lot,
+                    },
+                    None,
+                ) {
+                    Ok(_) => Ok(()),
+                    Err(e) => {
+                        refused = Some(e);
+                        Err("bench refused the lot".into())
+                    }
+                },
+            );
+            if let Some(e) = refused {
+                return Err(e);
+            }
+            issued.map_err(|m| {
+                if m.contains("exceeds") || m.contains("no such") {
+                    code("sample_short")
+                } else {
+                    Fail::Other(m)
+                }
+            })?;
+            let mut out = self.state_value();
+            out["lot"] = json!(to);
+            Ok(out)
         })())
     }
 
-    /// Laboratory retort on the standard containers (program as JSON).
+    /// 「鉄の割合を計算する」 from the assay's own weighings (the ignited
+    /// residue and the weighed sample). Immediate: no bench time.
     #[func]
-    fn carbonize(&mut self, settings: GString) -> VarDictionary {
-        response((|| {
-            let settings = serde_json::from_str(&settings.to_string()).map_err(reason)?;
-            self.step(Operation::CarbonizeInRetort {
-                charge: met::RETORT_CHARGE.into(),
-                coke: met::COKE.into(),
-                tar: met::TAR.into(),
-                liquor: met::LIQUOR.into(),
-                gas: met::GAS.into(),
-                settings,
-            })
+    fn calculate_iron(&mut self) -> VarDictionary {
+        respond((|| {
+            self.ensure()?;
+            run_step(&mut self.file, &mut self.live_lab, &Step::Calculate)?;
+            Ok(self.state_value())
         })())
     }
 
+    /// MET1c-2: the notebook claim of the 「研究ノート」 column (0: none).
     #[func]
-    fn digest(&mut self, acid_ml: f64, minutes: f64) -> VarDictionary {
-        response(self.step(Operation::DigestInAcid {
-            sample: met::ASSAY_SAMPLE.into(),
-            acid: met::ACID.into(),
-            beaker: met::BEAKER.into(),
-            acid_m3: acid_ml * 1e-6,
-            seconds: minutes * 60.0,
-        }))
-    }
-
-    #[func]
-    fn filter(&mut self, from: GString, filtrate: GString, paper: GString) -> VarDictionary {
-        response(self.step(Operation::Filter {
-            from: from.to_string(),
-            filtrate: filtrate.to_string(),
-            paper: paper.to_string(),
-        }))
-    }
-
-    /// Pour aqueous ammonia from its stock into a vessel.
-    #[func]
-    fn add_ammonia(&mut self, to: GString, ml: f64) -> VarDictionary {
-        response(self.step(Operation::Transfer {
-            from: met::AMMONIA.into(),
-            to: to.to_string(),
-            fraction: ml * 1e-6 / met::AMMONIA_STOCK_M3,
-            selection: Selection::Liquid,
-        }))
-    }
-
-    #[func]
-    fn ignite(&mut self, paper: GString, temperature_c: f64, minutes: f64) -> VarDictionary {
-        response(self.step(Operation::IgnitePrecipitate {
-            paper: paper.to_string(),
-            crucible: met::CRUCIBLE.into(),
-            temperature_k: temperature_c + 273.15,
-            seconds: minutes * 60.0,
-        }))
-    }
-
-    #[func]
-    fn weigh(&mut self, vessel: GString, tare_g: f64) -> VarDictionary {
-        response(self.step(Operation::Measure {
-            vessel: vessel.to_string(),
-            instrument: met::BALANCE.into(),
-            tare_kg: tare_g * 1e-3,
-        }))
-    }
-
-    #[func]
-    fn measure_ph(&mut self, vessel: GString) -> VarDictionary {
-        response(self.step(Operation::Measure {
-            vessel: vessel.to_string(),
-            instrument: met::PH_METER.into(),
-            tare_kg: 0.0,
-        }))
-    }
-
-    /// Iron mass fraction from the player's own weighings.
-    #[func]
-    fn calculate_iron(&mut self, residue_g: f64, sample_g: f64) -> VarDictionary {
-        response(self.step(Operation::CalculateIronFraction {
-            balance: met::BALANCE.into(),
-            residue_kg: residue_g * 1e-3,
-            sample_kg: sample_g * 1e-3,
-        }))
+    fn set_claim(&mut self, id: i64) -> VarDictionary {
+        respond((|| {
+            let id = u64::try_from(id).map_err(|_| code("input"))?;
+            self.file.claim = (id > 0).then_some(id);
+            Ok(self.state_value())
+        })())
     }
 
     #[func]
@@ -266,34 +1285,46 @@ impl MetallurgySession {
         GString::from(&serde_json::to_string(&self.file).unwrap_or_default())
     }
 
+    /// The notebook is accepted for the panels' common call; the bench keeps
+    /// no notebook references.
     #[func]
-    fn restore_json(&mut self, input: GString) -> VarDictionary {
-        response((|| {
+    fn restore_json(
+        &mut self,
+        input: GString,
+        _notebook: Gd<crate::notebook_session::NotebookSession>,
+    ) -> VarDictionary {
+        respond((|| {
             let input = input.to_string();
             if input.len() > 8 * 1024 * 1024 {
-                return Err("metallurgy archive too large".into());
+                return Err(Fail::Other("metallurgy archive too large".into()));
             }
             let file: MetallurgyFile = serde_json::from_str(&input).map_err(reason)?;
             if file.serial > i64::MAX as u64 {
-                return Err("invalid metallurgy archive".into());
+                return Err(Fail::Other("invalid metallurgy archive".into()));
             }
-            self.live_lab = file
+            let live = file
                 .experiment
                 .as_ref()
                 .map(Lab::replay)
                 .transpose()
                 .map_err(reason)?;
+            self.live_lab = live;
             self.file = file;
-            Ok(public_state(self.live_lab.as_ref()))
+            Ok(self.state_value())
         })())
     }
 }
 
-fn response(value: Result<Value, String>) -> VarDictionary {
+fn respond(value: Result<Value, Fail>) -> VarDictionary {
     match value {
         Ok(value) => dictionary(value),
-        Err(error) => {
-            godot_warn!("MET1b-1 diagnostic: {error}");
+        Err(Fail::Code(mut refusal)) => {
+            refusal["kind"] = json!("metallurgy");
+            refusal["message"] = json!(crate::translation::source("RUST_COMMON_ERROR_INPUT"));
+            dictionary(json!({"ok": false, "error": refusal}))
+        }
+        Err(Fail::Other(error)) => {
+            godot_warn!("MET1c diagnostic: {error}");
             dictionary(json!({"ok": false, "error": {"kind": "Metallurgy",
                 "message": crate::translation::source("RUST_COMMON_ERROR_INPUT")}}))
         }
@@ -308,35 +1339,192 @@ fn dictionary(value: Value) -> VarDictionary {
 mod tests {
     use super::*;
 
+    fn file() -> (MetallurgyFile, Option<Lab>) {
+        let mut file = MetallurgyFile::default();
+        let mut live = None;
+        lab_of(&mut file, &mut live).unwrap();
+        (file, live)
+    }
+
     #[test]
     fn public_state_holds_no_lot_composition_and_reports_time() {
-        let mut lab = met::metallurgy_lab(1).unwrap();
-        lab.execute(Operation::SampleLot {
-            from: met::ORE.into(),
-            to: met::ASSAY_SAMPLE.into(),
-            mass_kg: 0.0005,
-        })
+        let (mut file, mut live) = file();
+        run_step(
+            &mut file,
+            &mut live,
+            &Step::Sample {
+                from: met::ORE.into(),
+                grams: 0.5,
+            },
+        )
         .unwrap();
-        let state = public_state(Some(&lab)).to_string();
+        let state = public_state(&file, live.as_ref()).to_string();
         for secret in ["Hematite", "Quartz", "mol", "mass_fractions", "Carbon"] {
             assert!(!state.contains(secret), "{secret}");
         }
-        let file = MetallurgyFile {
-            serial: 1,
-            experiment: Some(lab.record()),
-        };
         let text = serde_json::to_string(&file).unwrap();
         let back: MetallurgyFile = serde_json::from_str(&text).unwrap();
         assert!(Lab::replay(back.experiment.as_ref().unwrap()).is_ok());
-        let op = Operation::DigestInAcid {
-            sample: met::ASSAY_SAMPLE.into(),
-            acid: met::ACID.into(),
-            beaker: met::BEAKER.into(),
-            acid_m3: 1e-5,
-            seconds: 1800.0,
+    }
+
+    /// MET1c: the whole panel assay as research steps on a copy (one export
+    /// per step), the iron fraction from the player's weighings, the furnace
+    /// and retort products weighed, and the refusal codes the screen words.
+    #[test]
+    fn met1c_panel_steps_assay_furnace_retort_and_refusals() {
+        let (file, _) = file();
+        let steps: Vec<Step> = serde_json::from_str(
+            r#"[{"kind":"sample","from":"met-ore","grams":0.5},
+                {"kind":"digest","acid_ml":10},{"kind":"filter"},{"kind":"wash"},
+                {"kind":"ammonia","ml":6},{"kind":"filter"},{"kind":"wash"},
+                {"kind":"ignite","temperature_c":900},{"kind":"weigh"}]"#,
+        )
+        .unwrap();
+        let (before, stages) = work_on(file.clone(), &steps).unwrap();
+        assert_eq!(before, serde_json::to_string(&file).unwrap());
+        assert_eq!(stages.len(), steps.len());
+        let mut done: MetallurgyFile = serde_json::from_str(stages.last().unwrap()).unwrap();
+        let mut live = Some(Lab::replay(done.experiment.as_ref().unwrap()).unwrap());
+        let a = assay(&done).unwrap();
+        assert_eq!(a.set, 1);
+        assert!(a.residue.is_some() && a.ignited && a.washed == 2);
+        let residue = a.residue.unwrap().value;
+        let sample = weighing_of(&done, &a.sample).unwrap().value;
+        let r = execute(
+            &mut done,
+            &mut live,
+            Operation::CalculateIronFraction {
+                balance: met::BALANCE.into(),
+                residue_kg: residue,
+                sample_kg: sample,
+            },
+            None,
+        )
+        .unwrap();
+        let fe = &r.measurements[0];
+        let truth = 0.4 * 2.0 * 55.845 / 159.687;
+        assert!(
+            (fe.value - truth).abs() <= fe.maximum_error + 1e-3,
+            "{}",
+            fe.value
+        );
+        // A second assay takes the next glassware set.
+        let again: Vec<Step> = serde_json::from_str(
+            r#"[{"kind":"sample","from":"met-ore","grams":0.5},{"kind":"digest","acid_ml":10}]"#,
+        )
+        .unwrap();
+        let (_, stages) = work_on(done.clone(), &again).unwrap();
+        let next: MetallurgyFile = serde_json::from_str(stages.last().unwrap()).unwrap();
+        assert_eq!(assay(&next).unwrap().set, 2);
+        // MET1c-2 「器具を洗う」: both used sets are washed and set 1 is used
+        // again; the washed assay takes no more steps.
+        let washed: Vec<Step> = serde_json::from_str(r#"[{"kind":"clean"}]"#).unwrap();
+        let (_, stages) = work_on(next.clone(), &washed).unwrap();
+        let clean: MetallurgyFile = serde_json::from_str(stages.last().unwrap()).unwrap();
+        assert!(used_sets(&clean).is_empty());
+        let Operation::WashGlassware { vessels, .. } =
+            &super::steps(&clean).last().unwrap().operation
+        else {
+            panic!()
         };
-        let json = serde_json::to_string(&op).unwrap();
-        let parsed: Operation = serde_json::from_str(&json).unwrap();
-        assert_eq!(operation_seconds(&parsed), Some(1800.0));
+        assert_eq!(vessels.len(), 12);
+        match work_on(
+            clean.clone(),
+            &serde_json::from_str::<Vec<Step>>(r#"[{"kind":"filter"}]"#).unwrap(),
+        ) {
+            Err(Fail::Code(c)) => assert_eq!(c["code"], "order"),
+            other => panic!("{:?}", other.err()),
+        }
+        match work_on(clean.clone(), &washed) {
+            Err(Fail::Code(c)) => assert_eq!(c["code"], "order"),
+            other => panic!("{:?}", other.err()),
+        }
+        let (_, stages) = work_on(clean, &again).unwrap();
+        let reused: MetallurgyFile = serde_json::from_str(stages.last().unwrap()).unwrap();
+        assert_eq!(assay(&reused).unwrap().set, 1);
+        // Crucible furnace in charcoal: product and residue weighed.
+        let fire: Vec<Step> = serde_json::from_str(
+            r#"[{"kind":"sample","from":"met-ore","grams":2},
+                {"kind":"fire","temperature_c":1000,"hold_minutes":60,"packed":true,"pack_grams":10}]"#,
+        )
+        .unwrap();
+        let (_, stages) = work_on(file.clone(), &fire).unwrap();
+        let fired: MetallurgyFile = serde_json::from_str(stages.last().unwrap()).unwrap();
+        let run = last_run(&fired);
+        assert_eq!(run["kind"], "furnace");
+        assert_eq!(run["products"].as_array().unwrap().len(), 2);
+        // MET1c-2: reduced to iron in charcoal at 1000 C: grey and magnetic;
+        // the packing carbon left is black and not magnetic.
+        assert_eq!(
+            run["products"][0]["appearance"],
+            json!({"color": "Grey", "magnetic": true})
+        );
+        assert_eq!(
+            run["products"][1]["appearance"],
+            json!({"color": "Black", "magnetic": false})
+        );
+        assert!(run["products"][0]["reading"]["value"].as_f64().unwrap() > 0.0);
+        let text = run.to_string();
+        assert!(!text.contains("Iron") && !text.contains("mol"), "{text}");
+        // Out of the printed range: the range is given in ℃.
+        let hot: Vec<Step> = serde_json::from_str(
+            r#"[{"kind":"sample","from":"met-ore","grams":2},
+                {"kind":"fire","temperature_c":1500,"hold_minutes":60,"packed":false}]"#,
+        )
+        .unwrap();
+        match work_on(file.clone(), &hot) {
+            Err(Fail::Code(c)) => {
+                assert_eq!(c["code"], "temperature_range");
+                assert_eq!(c["low_c"], 25.0);
+                assert_eq!(c["high_c"], 1326.0);
+            }
+            other => panic!("{:?}", other.err()),
+        }
+        // No weighed sample, too little sample, acid, ignition, wash.
+        let refused = |json: &str| match work_on(
+            file.clone(),
+            &serde_json::from_str::<Vec<Step>>(json).unwrap(),
+        ) {
+            Err(Fail::Code(c)) => c["code"].as_str().unwrap().to_owned(),
+            other => panic!("{json}: {:?}", other.err()),
+        };
+        assert_eq!(
+            refused(r#"[{"kind":"digest","acid_ml":10}]"#),
+            "sample_short"
+        );
+        assert_eq!(
+            refused(r#"[{"kind":"sample","from":"met-ore","grams":500}]"#),
+            "sample_short"
+        );
+        assert_eq!(
+            refused(
+                r#"[{"kind":"sample","from":"met-ore","grams":0.5},{"kind":"digest","acid_ml":0.01}]"#
+            ),
+            "acid_short"
+        );
+        assert_eq!(
+            refused(
+                r#"[{"kind":"sample","from":"met-ore","grams":0.5},{"kind":"digest","acid_ml":10},
+                    {"kind":"filter"},{"kind":"ammonia","ml":6},{"kind":"filter"},
+                    {"kind":"ignite","temperature_c":300}]"#
+            ),
+            "ignition_cool"
+        );
+        // Retort: the standard coal (5 g) at 500 ℃ is below the assay scale,
+        // and 900 ℃ at bench scale has no pilot test.
+        assert_eq!(
+            refused(
+                r#"[{"kind":"sample","from":"met-coal","grams":5},
+                    {"kind":"carbonize","final_c":500,"rate_c_per_min":10,"hold_minutes":60}]"#
+            ),
+            "retort_range"
+        );
+        assert_eq!(
+            refused(
+                r#"[{"kind":"sample","from":"met-coal","grams":5},
+                    {"kind":"carbonize","final_c":900,"rate_c_per_min":10,"hold_minutes":60}]"#
+            ),
+            "no_pilot"
+        );
     }
 }
