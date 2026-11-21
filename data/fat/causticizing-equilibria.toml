@@ -1,16 +1,19 @@
-# FAT1b.1 selected supplement to brine-equilibria.toml for causticizing on the
-# soap bench (docs/process/FAT1b.md 13). Not full PHREEQC; selected and
-# converted by CHEMIFACTA (Claude Code worker), 2026-11-22: two reactions of the
-# pinned USGS PHREEQC llnl.dat copied with their analytic temperature laws,
-# combined into portlandite's solubility product. llnl.dat is LLNL's
+# FAT1b.1/FAT1b.2 selected supplement to brine-equilibria.toml and
+# brine-purification.toml for causticizing on the soap bench
+# (docs/process/FAT1b.md 13-14). Not full PHREEQC; selected and converted by
+# CHEMIFACTA (Claude Code worker), 2026-11-22: two reactions of the pinned USGS
+# PHREEQC llnl.dat copied with their analytic temperature laws, combined into
+# portlandite's solubility product; FAT1b.2 (coordinator's decision): only
+# their change from 298.15 K is used, the 298.15 K value is the PROC5
+# portlandite constant (one constant for the substance in the world). llnl.dat is LLNL's
 # thermo.com.V8.R6.230 in PHREEQC format (file header); the same pinned file is
 # used by CH1a (data/CH1a-sources.md). See data/PHREEQC-UserRightsNotice.txt.
 #
 # Why: the bundled portlandite constant (brine-purification.toml, minteq.v4.dat)
 # has only a constant enthalpy and is held to 288.15-308.15 K; pitzer.dat gives
 # portlandite at 25 C only (log_k -5.19, no temperature law). Calcite keeps the
-# pitzer.dat analytic law of brine-equilibria.toml. Appended to that file (no
-# header of its own), as brine-purification.toml is.
+# pitzer.dat analytic law of brine-equilibria.toml. Appended to that file with
+# brine-purification.toml (no header of its own), whose portlandite anchors it.
 [[sources]]
 id = "fat1b_llnl"
 url = "https://raw.githubusercontent.com/usgs-coupled-subtrees/phreeqc3-database/a7414b402658942ec706e8f751ac0878229add67/llnl.dat"
@@ -44,14 +47,15 @@ temperature_range_k = [273.15, 373.15]
 notes = "llnl.dat lines 6437-6443: log_k -13.9951, -delta_H 55.8146 kJ/mol, -analytic -6.7506e+1 -3.0619e-2 -1.9901e+3 2.8004e+1 -3.1033e+1, '-Range: 0-300' C. The analytic law gives -14.0162 at 298.15 K. Only for converting the llnl.dat portlandite reaction to its solubility product; the brine solution's acid-base speciation keeps the pitzer.dat water law."
 
 [[constants]]
-id = "portlandite_llnl"
+id = "portlandite_anchored"
 kind = "phase_dissolution"
 reaction = "Ca(OH)2(s) = Ca^2+ + 2 OH-"
-notes = "FAT1b.1 causticizing, 288.15-373.15 K on the soap bench. K = a_Ca * a_OH^2, pure solid activity one; llnl.dat acid dissolution plus twice llnl.dat water: log10 K = -5.486 at 298.15 K and -6.420 at 373.15 K. A mixed-database supplement (LLNL constant with pitzer.dat activities); the PROC5 portlandite (minteq, -5.190 at 298.15 K) is unchanged."
+notes = "FAT1b.2 causticizing, 288.15-373.15 K on the soap bench. K = a_Ca * a_OH^2, pure solid activity one. [estimate] log10 K(T) = portlandite(298.15 K) + L(T) - L(298.15 K), L = llnl.dat acid dissolution plus twice llnl.dat water (L = -5.486 at 298.15 K, -6.420 at 373.15 K): the 298.15 K value is the PROC5 constant (minteq 22.804 - 2 x 13.997 = -5.190, also pitzer.dat's log_k), the temperature change llnl.dat's analytic laws. -5.085 at 288.15 K, -6.125 at 373.15 K; within 0.011 of the PROC5 constant-enthalpy law over its 288.15-308.15 K. A mixed-database supplement with pitzer.dat activities."
 terms = [["fat1b_llnl_portlandite_acid", 1.0], ["fat1b_llnl_water", 2.0]]
+anchored_to = "portlandite"
 
 [[phases]]
-id = "portlandite_llnl"
+id = "portlandite_anchored"
 formula = "Ca(OH)2"
 products = [["Ca^2+", 1.0], ["OH-", 2.0]]
 water_coefficient = 0.0

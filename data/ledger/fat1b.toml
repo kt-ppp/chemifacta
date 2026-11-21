@@ -279,3 +279,38 @@ permission = "cleared"
 terms_quote = "This work is available under the Creative Commons, Public Domain Mark"
 terms_url = "http://creativecommons.org/publicdomain/mark/1.0/"
 scope = "Printed 1847; the author died in 1867. Used: the Table of the Soap Test Measures corresponding to 100 Test Measures of each Standard Solution (p.2; 0 to 16 degrees), the degree as one grain of chalk per gallon with the trial on 1000 grains, the 70th of a gallon (pp.2-3), calcium in any salt and equivalent magnesium salts alike (p.2), and the end point, a lather all over the surface for five minutes (p.1). Only numbers and the method are taken; the scan is not distributed."
+
+# FAT1b.2 (2026-11-22, coordinator's decision): the soap bench's portlandite
+# solubility product from 15 C to boiling. The values are an estimate made from
+# the PROC5 constant at 298.15 K and the change with temperature of two
+# analytic laws of the pinned USGS PHREEQC llnl.dat; the law itself is in
+# data/fat/causticizing-equilibria.toml, this table records its values.
+[[sources]]
+id = "usgs-phreeqc-llnl"
+citation = "USGS PHREEQC database llnl.dat (LLNL thermo.com.V8.R6.230 converted to PHREEQC format), usgs-coupled-subtrees/phreeqc3-database, fixed commit a7414b402658942ec706e8f751ac0878229add67"
+url = "https://raw.githubusercontent.com/usgs-coupled-subtrees/phreeqc3-database/a7414b402658942ec706e8f751ac0878229add67/llnl.dat"
+retrieved = "2026-11-22"
+revision = "Fixed commit a7414b40, 702,804 bytes (the copy CH1a records); lines 6437-6443 (H2O = OH- + H+) and 14875-14881 (Portlandite) read with their -analytic laws and -Range comments"
+sha256 = "1324b807f0f864806fc42df308f6ca7c5e8ce2ed8060d76351452f76beeb819b"
+permission = "cleared"
+terms_quote = "use, copy, modify, or distribute this software, and any derivative works"
+terms_url = "https://water.usgs.gov/water-resources/software/PHREEQC/Phreeqc_UserRightsNotice.txt"
+scope = "Related data of USGS PHREEQC; retain data/PHREEQC-UserRightsNotice.txt, access to the original, attribution (USGS, LLNL) and the modification notice (data/fat/causticizing-equilibria.toml states the selection, the conversion, the author and the date). Used: the temperature change of portlandite's solubility product (acid dissolution plus twice water), not its 298.15 K value. No USGS endorsement."
+
+[[properties]]
+id = "fat1b.portlandite.log10_solubility_product"
+record = "species.legacy_025"
+quantity = "log10_solubility_product"
+unit = "1"
+source = "usgs-phreeqc-llnl"
+locator = "llnl.dat lines 14875-14881 and 6437-6443 (analytic laws); the 298.15 K value is the PROC5 constant of data/brine-purification.toml (minteq.v4.dat 22.804 - 2 x 13.997 = -5.190, the log_k of pitzer.dat); data/fat/causticizing-equilibria.toml constant portlandite_anchored"
+permission = "cleared"
+classification = "estimated"
+evaluated = false
+legacy = false
+model = "table"
+values = [288.15, -5.0854, 298.15, -5.19, 323.15, -5.4668, 348.15, -5.7757, 373.15, -6.1246]
+notes = "CHEMIFACTA estimate (FAT1b.2): Ca(OH)2(s) = Ca2+ + 2 OH-, log10 K(T) = -5.190 + L(T) - L(298.15 K) with L the llnl.dat acid dissolution plus twice the llnl.dat water. One portlandite constant in the world at 298.15 K (PROC5's); llnl.dat's own value there is -5.486 (not used). Within 0.011 of PROC5's constant-enthalpy law over 288.15-308.15 K. Pure solid, activities on the molal scale (used with the pitzer.dat Pitzer model). Rounded to 4 decimals; the game evaluates the law."
+[properties.validity]
+temperature_k = { min = 288.15, max = 373.15 }
+pressure_pa = { min = 101325.0, max = 101325.0 }

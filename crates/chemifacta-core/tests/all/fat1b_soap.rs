@@ -262,9 +262,9 @@ fn causticizing_with_the_existing_equilibrium() {
     // A weaker liquor converts more (the direction FAT1a 4 gives).
     let dilute = caustic(10.0, 8.0, 500.0, 25.0).unwrap();
     assert!(dilute.calcite_formed_mol / dilute.carbonate_mol > conversion);
-    // FAT1b.1: 15 C to boiling (portlandite of llnl.dat, calcite of
-    // pitzer.dat); outside is refused. The conversion falls a little with the
-    // temperature (the constants' direction), and stays near 97 % at 100 C.
+    // FAT1b.1/.2: 15 C to boiling (portlandite: PROC5 at 25 C with llnl.dat's
+    // change; calcite of pitzer.dat); outside is refused. The conversion falls
+    // a little with the temperature (the constants' direction).
     let mut last = 1.0;
     for c in [15.0, 35.0, 50.0, 75.0] {
         let r = caustic(50.0, 40.0, 500.0, c).unwrap();
@@ -275,7 +275,7 @@ fn causticizing_with_the_existing_equilibrium() {
     let boiling = caustic(50.0, 40.0, 500.0, 100.0).unwrap();
     let hot = boiling.calcite_formed_mol / boiling.carbonate_mol;
     assert!(
-        (0.97..0.975).contains(&hot) && (hot - last).abs() < 1e-3,
+        (0.985..0.987).contains(&hot) && (hot - last).abs() < 1e-3,
         "{hot}"
     );
     for c in [14.0, 101.0] {
@@ -329,28 +329,156 @@ fn causticizing_with_the_existing_equilibrium() {
 
 #[test]
 fn causticizing_constants_of_the_pinned_phreeqc_files() {
-    use chemifacta_core::{brine_data::BrineDatabase, units::Temperature};
-    // FAT1b.1: llnl.dat portlandite (acid dissolution plus twice llnl.dat
-    // water) and pitzer.dat calcite, both analytic laws, over 15-100 C.
-    let db = BrineDatabase::from_toml(&format!(
-        "{}\n{}",
-        include_str!("../../../../data/brine-equilibria.toml"),
-        chemifacta_core::soap::causticize::CAUSTICIZING_EQUILIBRIA
-    ))
-    .unwrap();
+    use chemifacta_core::{
+        brine_data::{BrineDataWarning, BrineDatabase},
+        provenance::Conditions,
+        units::{Pressure, Temperature},
+    };
+    // FAT1b.2: portlandite is PROC5's constant at 298.15 K, changed with
+    // temperature by llnl.dat's analytic laws (acid dissolution plus twice
+    // llnl.dat water) [estimate]; calcite keeps pitzer.dat's law.
+    let base = include_str!("../../../../data/brine-equilibria.toml");
+    let supplement = chemifacta_core::soap::causticize::CAUSTICIZING_EQUILIBRIA;
+    let db = BrineDatabase::with_purification(&format!("{base}\n{supplement}")).unwrap();
     let k = |id: &str, t: f64| db.log10_k(id, Temperature(t)).unwrap();
-    assert!((k("portlandite_llnl", 298.15) + 5.4856).abs() < 1e-4);
-    assert!((k("portlandite_llnl", 373.15) + 6.4202).abs() < 1e-4);
+    let anchored = chemifacta_core::soap::causticize::PORTLANDITE_PHASE;
+    // One constant for the substance at 298.15 K.
+    assert!((k(anchored, 298.15) - k("portlandite", 298.15)).abs() < 1e-12);
+    assert!((k(anchored, 298.15) + 5.19).abs() < 1e-9);
+    // The change with temperature is llnl.dat's (its own 298.15 K value,
+    // -5.4856, is not used).
+    let llnl = |t: f64| {
+        let a = |c: [f64; 5]| c[0] + c[1] * t + c[2] / t + c[3] * t.log10() + c[4] / (t * t);
+        a([-83.848, -0.018373, 9315.4, 32.584, 145.38])
+            + 2.0 * a([-67.506, -0.030619, -1990.1, 28.004, -31.033])
+    };
+    assert!((llnl(298.15) + 5.4856).abs() < 1e-4);
+    for t in [288.15, 323.15, 348.15, 373.15] {
+        assert!(
+            (k(anchored, t) - k(anchored, 298.15) - (llnl(t) - llnl(298.15))).abs() < 1e-12,
+            "{t}"
+        );
+    }
+    assert!((k(anchored, 373.15) + 6.1246).abs() < 1e-4);
+    // Over PROC5's own range it stays within 0.011 of PROC5's law.
+    for t in [288.15, 298.15, 308.15] {
+        assert!((k(anchored, t) - k("portlandite", t)).abs() < 0.011, "{t}");
+    }
     // Retrograde: less soluble when hot.
-    assert!(k("portlandite_llnl", 373.15) < k("portlandite_llnl", 288.15));
-    let range = db.temperature_range("portlandite_llnl").unwrap();
+    assert!(k(anchored, 373.15) < k(anchored, 288.15));
+    let range = db.temperature_range(anchored).unwrap();
     assert!(range.min <= 288.15 && range.max >= 373.15);
     let calcite = db.temperature_range("calcite").unwrap();
     assert!(calcite.min <= 288.15 && calcite.max >= 373.15);
-    // The PROC5 constant is unchanged (minteq, 288.15-308.15 K).
+    // The compiled form gives the same values; the anchor is a warning.
+    let compiled = db.compile_constant(anchored).unwrap();
+    for t in [288.15, 298.15, 373.15] {
+        assert_eq!(compiled.log10_k(Temperature(t)).unwrap(), k(anchored, t));
+    }
+    assert!(db.warnings(anchored).unwrap().contains(
+        &BrineDataWarning::AnchoredAtReferenceTemperature {
+            anchor_constant_id: "portlandite".into()
+        }
+    ));
+    // The PROC5 constant itself is unchanged (minteq, 288.15-308.15 K), and
+    // the bundled databases print as before (no anchor field).
     let proc5 = BrineDatabase::purification().unwrap();
-    assert!((proc5.log10_k("portlandite", Temperature(298.15)).unwrap() + 5.19).abs() < 1e-3);
+    assert!((proc5.log10_k("portlandite", Temperature(298.15)).unwrap() + 5.19).abs() < 1e-9);
     assert!(proc5.log10_k("portlandite", Temperature(373.15)).is_err());
+    assert!(!format!("{:?}", BrineDatabase::builtin().unwrap()).contains("anchored_to"));
+    assert!(!format!("{proc5:?}").contains("anchored_to"));
+    // An anchor to itself, to a missing constant or to an anchored constant
+    // is refused.
+    let row = |id: &str, to: &str| {
+        format!(
+            "[[constants]]\nid = \"{id}\"\nkind = \"phase_dissolution\"\nreaction = \"x\"\nnotes = \"x\"\nterms = [[\"fat1b_llnl_water\", 1.0]]\nanchored_to = \"{to}\"\n"
+        )
+    };
+    for extra in [
+        row("self_anchor", "self_anchor"),
+        row("lost_anchor", "no_such_constant"),
+        row("chain_anchor", anchored),
+    ] {
+        assert!(
+            BrineDatabase::with_purification(&format!("{base}\n{supplement}\n{extra}")).is_err(),
+            "{extra}"
+        );
+    }
+    // The ledger records the law's values at its nodes.
+    let ledger = Ledger::builtin().unwrap();
+    let p = ledger
+        .property("fat1b.portlandite.log10_solubility_product")
+        .unwrap();
+    for t in [288.15, 298.15, 323.15, 348.15, 373.15] {
+        let v = p
+            .tabulated_at(Conditions {
+                temperature: Temperature(t),
+                pressure: Pressure(101325.0),
+                ionic_strength_mol_kg: None,
+            })
+            .unwrap()
+            .unwrap();
+        assert!((v - k(anchored, t)).abs() < 6e-5, "{t} {v}");
+    }
+}
+
+#[test]
+fn causticizing_at_25_c_is_the_fat1b_equilibrium() {
+    use chemifacta_core::{
+        brine::{self, BrineInput, BrineOptions, GasBoundary},
+        brine_data::BrineDatabase,
+        brine_purification::chained_charge_bound,
+        mixture::Mixture,
+        pitzer::PitzerDatabase,
+        species::{Phase, Species},
+        units::{AmountOfSubstance, Temperature},
+    };
+    // FAT1b.2: at 25 C the soap bench's pot is the equilibrium of FAT1b with
+    // PROC5's portlandite: 98.81 % at 50 g soda ash, 40 g slaked lime, 500 g
+    // water.
+    let e = e();
+    let soda = 0.05 / molar("Na2CO3");
+    let lime = 0.04 / molar("Ca(OH)2");
+    let mut m = Mixture::new();
+    for (f, p, n) in [
+        ("H2O", Phase::Liquid, 0.5 / molar("H2O")),
+        ("Na+", Phase::Aqueous, 2.0 * soda),
+        ("CO3^2-", Phase::Aqueous, soda),
+        ("Ca(OH)2", Phase::Solid, lime),
+    ] {
+        m.set_amount(Species::parse(f, p, &e).unwrap(), AmountOfSubstance(n))
+            .unwrap();
+    }
+    let bound = chained_charge_bound(&m).unwrap();
+    let proc5 = brine::equilibrate(
+        &BrineInput {
+            inventory: m,
+            temperature: Temperature(298.15),
+            gas: GasBoundary::None,
+        },
+        &BrineDatabase::purification().unwrap(),
+        &PitzerDatabase::builtin().unwrap(),
+        &e,
+        &BrineOptions {
+            enabled_solids: ["calcite", "portlandite", "halite"]
+                .map(str::to_owned)
+                .to_vec(),
+            tolerance: 1e-13,
+            reuse_activity_state: true,
+            input_charge_tolerance_c: bound,
+            ..BrineOptions::default()
+        },
+    )
+    .unwrap();
+    let calcite = Species::parse("CaCO3", Phase::Solid, &e).unwrap();
+    let reference = proc5.inventory.amount(&calcite).0 / soda;
+    let r = caustic(50.0, 40.0, 500.0, 25.0).unwrap();
+    let conversion = r.calcite_formed_mol / r.carbonate_mol;
+    assert!(
+        (conversion - reference).abs() < 1e-9,
+        "{conversion} {reference}"
+    );
+    assert!((conversion - 0.9881).abs() < 1e-4, "{conversion}");
 }
 
 fn boil(kettle: &Lot, c: f64, hours: f64) -> Result<kettle::SaponifyResult, Error> {

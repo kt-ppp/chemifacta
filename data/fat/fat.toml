@@ -8,10 +8,11 @@ schema_version = 1
 classification = "provisional"
 
 # Causticizing: soda ash and slaked lime in water, solved with the existing
-# Na-Ca-CO3-OH equilibrium (Pitzer; calcite and portlandite). FAT1b.1:
-# portlandite's solubility product is the analytic law of the pinned USGS
-# PHREEQC llnl.dat (data/fat/causticizing-equilibria.toml; the source's range
-# 0-300 C, the software's 273.15-373.15 K), so the historical boiling
+# Na-Ca-CO3-OH equilibrium (Pitzer; calcite and portlandite). FAT1b.1/.2:
+# portlandite's solubility product is the PROC5 constant at 25 C changed with
+# temperature by the analytic laws of the pinned USGS PHREEQC llnl.dat
+# (data/fat/causticizing-equilibria.toml; the source's range 0-300 C, the
+# software's 273.15-373.15 K) [estimate], so the historical boiling
 # causticizing is evaluated up to 100 C (FAT1a 4: the temperature law is the
 # source's, not a 25 C Ksp extrapolated). Below 15 C the carbonate bound
 # below is not under soda ash's solubility, so the pot stays above it.

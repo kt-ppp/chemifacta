@@ -80,7 +80,7 @@ impl std::fmt::Debug for SourceReaction {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct BrineConstant {
     pub id: String,
@@ -90,6 +90,29 @@ pub struct BrineConstant {
     /// (source reaction ID, signed multiplier). Inversion negates log K;
     /// summing balanced reactions adds their log K values.
     pub terms: Vec<(String, f64)>,
+    /// FAT1b.2: the constant's value at 298.15 K is that of this other
+    /// constant (the same reaction); the terms give only the change from
+    /// 298.15 K: log K(T) = anchor(298.15) + terms(T) - terms(298.15)
+    /// [estimate]. Absent in the bundled rows.
+    #[serde(default)]
+    pub anchored_to: Option<String>,
+}
+
+// Preserve the debug fingerprints of rows without an anchor (the lab's
+// manifest hashes the database's Debug output).
+impl std::fmt::Debug for BrineConstant {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut d = f.debug_struct("BrineConstant");
+        d.field("id", &self.id)
+            .field("kind", &self.kind)
+            .field("reaction", &self.reaction)
+            .field("notes", &self.notes)
+            .field("terms", &self.terms);
+        if self.anchored_to.is_some() {
+            d.field("anchored_to", &self.anchored_to);
+        }
+        d.finish()
+    }
 }
 
 /// Pure-solid dissolution, with water separated from solute products. Formula
@@ -121,6 +144,11 @@ pub enum BrineDataWarning {
     IdealGasFugacityApproximation,
     /// Source standard pressure is 1 atm; no pressure correction is applied.
     StandardPressureOnly,
+    /// FAT1b.2: the value at 298.15 K is another constant's; only the change
+    /// with temperature comes from this constant's terms [estimate].
+    AnchoredAtReferenceTemperature {
+        anchor_constant_id: String,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -271,6 +299,20 @@ impl BrineDatabase {
                 ));
             }
         }
+        for row in db.constants.values() {
+            if let Some(anchor) = &row.anchored_to
+                && (anchor == &row.id
+                    || !db
+                        .constants
+                        .get(anchor)
+                        .is_some_and(|a| a.anchored_to.is_none() && a.kind == row.kind))
+            {
+                return Err(BrineDataError::Invalid(format!(
+                    "invalid anchor of constant {}",
+                    row.id
+                )));
+            }
+        }
         let elements =
             ElementTable::builtin().map_err(|e| BrineDataError::Invalid(e.to_string()))?;
         for phase in doc.phases {
@@ -372,6 +414,11 @@ impl BrineDatabase {
         if row.kind == ConstantKind::Henry {
             warnings.push(BrineDataWarning::IdealGasFugacityApproximation);
         }
+        if let Some(anchor) = &row.anchored_to {
+            warnings.push(BrineDataWarning::AnchoredAtReferenceTemperature {
+                anchor_constant_id: anchor.clone(),
+            });
+        }
         Ok(warnings)
     }
 
@@ -387,14 +434,28 @@ impl BrineDatabase {
                 max: range.max,
             });
         }
-        let mut value = 0.0;
-        for (source_id, multiplier) in &row.terms {
-            value += multiplier * source_log10_k(&self.source_reactions[source_id], t)?;
-        }
+        let value = self.terms_log10_k(row, t)? + self.anchor_offset(row)?;
         if !value.is_finite() {
             return Err(BrineDataError::Nonfinite(id.into()));
         }
         Ok(value)
+    }
+
+    fn terms_log10_k(&self, row: &BrineConstant, t: f64) -> Result<f64, BrineDataError> {
+        let mut value = 0.0;
+        for (source_id, multiplier) in &row.terms {
+            value += multiplier * source_log10_k(&self.source_reactions[source_id], t)?;
+        }
+        Ok(value)
+    }
+
+    /// anchor(298.15) - terms(298.15) for an anchored constant, else 0.
+    fn anchor_offset(&self, row: &BrineConstant) -> Result<f64, BrineDataError> {
+        let Some(anchor) = &row.anchored_to else {
+            return Ok(0.0);
+        };
+        let reference = Temperature(REFERENCE_TEMPERATURE_K);
+        Ok(self.log10_k(anchor, reference)? - self.terms_log10_k(row, REFERENCE_TEMPERATURE_K)?)
     }
 
     pub fn evaluate(
@@ -439,6 +500,7 @@ impl BrineDatabase {
             id: row.id.as_str(),
             range,
             terms,
+            offset: self.anchor_offset(row)?,
         })
     }
 
@@ -457,6 +519,8 @@ pub struct CompiledConstant<'a> {
     id: &'a str,
     range: Range,
     terms: Vec<(&'a SourceReaction, f64)>,
+    /// FAT1b.2: an anchored constant's offset (0 for others).
+    offset: f64,
 }
 
 impl<'a> CompiledConstant<'a> {
@@ -470,7 +534,7 @@ impl<'a> CompiledConstant<'a> {
                 max: self.range.max,
             });
         }
-        let mut value = 0.0;
+        let mut value = self.offset;
         for (source, multiplier) in &self.terms {
             value += multiplier * source_log10_k(source, t)?;
         }
