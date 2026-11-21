@@ -12,6 +12,7 @@ mod cer1b1_glass;
 mod cer1b2_lime;
 mod cer1d_kilns;
 mod conservation;
+mod elec1b_electro;
 mod fat1b_soap;
 mod foundations;
 mod high_temperature;

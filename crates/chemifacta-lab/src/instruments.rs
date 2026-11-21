@@ -37,7 +37,11 @@ pub(crate) fn measure(
     rng: &mut u64,
 ) -> Result<Measurement, LabError> {
     let mut bias = i.systematic_bias;
-    if i.kind == InstrumentKind::PhMeter && i.calibration == Calibration::Uncalibrated {
+    if matches!(
+        i.kind,
+        InstrumentKind::PhMeter | InstrumentKind::Voltmeter | InstrumentKind::Ammeter
+    ) && i.calibration == Calibration::Uncalibrated
+    {
         bias += i.uncalibrated_bias;
     }
     let error = (2.0 * uniform(rng) - 1.0) * i.random_half_width;

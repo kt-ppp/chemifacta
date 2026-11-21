@@ -4,6 +4,7 @@ pub mod ammonia_recovery;
 mod brine_adapter;
 pub mod brine_purification;
 mod chemistry;
+pub mod electro;
 pub mod fertilizer;
 pub mod glass;
 pub mod lime;
@@ -96,6 +97,9 @@ pub struct Lab {
     /// ACID2b acid and fertilizer bench (HCl absorption, superphosphate,
     /// ammonium sulfate, phosphorus gravimetric analysis, acid titration).
     fertilizer_mode: bool,
+    /// ELEC1b electrochemistry bench (Daniell cells, series/parallel banks,
+    /// water electrolysis, copper coulometer, voltmeter/ammeter/gas burette).
+    electro_mode: bool,
     equilibrium_settings: std::collections::BTreeMap<String, EquilibriumSettings>,
     chemistry: Chemistry,
     initial: Bench,
@@ -167,6 +171,7 @@ impl Lab {
             lime_mode: false,
             soap_mode: false,
             fertilizer_mode: false,
+            electro_mode: false,
             formation_offset_j: 0.0,
             equilibrium_settings: Default::default(),
             seed,
@@ -313,6 +318,12 @@ impl Lab {
                     *expected.elements_mol.entry(element.clone()).or_default() += n;
                 }
             }
+            // ELEC1b vented H2/O2 electrolysis gas leaving to hood when uncollected.
+            if let Warning::Electro(e) = warning {
+                for (element, n) in e.atmosphere_exchange() {
+                    *expected.elements_mol.entry(element.clone()).or_default() += n;
+                }
+            }
         }
         check_conservation(&expected, &result.after, self.brine_mode)?;
         let heat = &mut result.heat;
@@ -369,7 +380,14 @@ impl Lab {
     fn for_record(record: &ExperimentRecord) -> Result<Self, LabError> {
         // MET1c: the metallurgy bench too (as `replay`), so research work can
         // replay a prefix of its record.
-        let lab = if record.manifest.models.iter().any(|x| x == soap::MODEL_TAG) {
+        let lab = if record
+            .manifest
+            .models
+            .iter()
+            .any(|x| x == electro::MODEL_TAG)
+        {
+            Self::new_electro(record.initial.clone(), record.seed)?
+        } else if record.manifest.models.iter().any(|x| x == soap::MODEL_TAG) {
             Self::new_soap(record.initial.clone(), record.seed)?
         } else if record
             .manifest
@@ -420,7 +438,14 @@ impl Lab {
     }
 
     pub fn replay(record: &ExperimentRecord) -> Result<Self, LabError> {
-        let mut lab = if record.manifest.models.iter().any(|x| x == soap::MODEL_TAG) {
+        let mut lab = if record
+            .manifest
+            .models
+            .iter()
+            .any(|x| x == electro::MODEL_TAG)
+        {
+            Self::new_electro(record.initial.clone(), record.seed)?
+        } else if record.manifest.models.iter().any(|x| x == soap::MODEL_TAG) {
             Self::new_soap(record.initial.clone(), record.seed)?
         } else if record
             .manifest
@@ -530,6 +555,11 @@ impl Lab {
                         }
                     }
                     if let Warning::Fertilizer(e) = w {
+                        for (element, n) in e.atmosphere_exchange() {
+                            *expected.elements_mol.entry(element.clone()).or_default() += n;
+                        }
+                    }
+                    if let Warning::Electro(e) = w {
                         for (element, n) in e.atmosphere_exchange() {
                             *expected.elements_mol.entry(element.clone()).or_default() += n;
                         }
@@ -701,6 +731,10 @@ impl Lab {
             } else if h.power_w != 0.0 {
                 return Err(LabError::Invalid("powered heater has no vessel".into()));
             }
+        }
+        for cell in bench.electro_cells.values() {
+            cell.validate(&self.chemistry.elements)
+                .map_err(|e| LabError::Invalid(e.to_string()))?;
         }
         self.chemistry.totals(bench)?;
         Ok(())
@@ -1232,6 +1266,157 @@ impl Lab {
                 self.titrate_fertilizer_acid_op(b, lot, *sample_kg, r, rng)?
             }
             Operation::ObserveFertilizer { lot } => self.observe_fertilizer_op(b, lot, r)?,
+            Operation::PrepareElectroSolution {
+                solvent,
+                solvent_kg,
+                salt,
+                salt_kg,
+                into,
+            } => self.prepare_electro_solution_op(
+                b,
+                solvent,
+                *solvent_kg,
+                salt,
+                *salt_kg,
+                into,
+                r,
+                rng,
+            )?,
+            Operation::AssembleDaniellCell {
+                id,
+                zinc_stock,
+                zinc_kg,
+                copper_stock,
+                copper_kg,
+                anolyte_stock,
+                anolyte_kg,
+                catholyte_stock,
+                catholyte_kg,
+                area_m2,
+                gap_m,
+                diaphragm_ohm,
+                thermal_mode,
+            } => self.assemble_daniell_cell_op(
+                b,
+                id,
+                zinc_stock,
+                *zinc_kg,
+                copper_stock,
+                *copper_kg,
+                anolyte_stock,
+                *anolyte_kg,
+                catholyte_stock,
+                *catholyte_kg,
+                *area_m2,
+                *gap_m,
+                *diaphragm_ohm,
+                *thermal_mode,
+                r,
+                rng,
+            )?,
+            Operation::AssembleElectrolysisCell {
+                id,
+                anode_stock,
+                anode_kg,
+                cathode_stock,
+                cathode_kg,
+                bath_stock,
+                bath_kg,
+                area_m2,
+                gap_m,
+                stirred,
+                thermal_mode,
+            } => self.assemble_electrolysis_cell_op(
+                b,
+                id,
+                anode_stock,
+                *anode_kg,
+                cathode_stock,
+                *cathode_kg,
+                bath_stock,
+                *bath_kg,
+                *area_m2,
+                *gap_m,
+                *stirred,
+                *thermal_mode,
+                r,
+                rng,
+            )?,
+            Operation::MeasureOpenCircuitVoltage {
+                strings,
+                wiring_ohm,
+            } => self.measure_open_circuit_voltage_op(b, strings, *wiring_ohm, r, rng)?,
+            Operation::DischargeDaniellBattery {
+                strings,
+                wiring_ohm,
+                load_mode,
+                duration_s,
+            } => self.discharge_daniell_battery_op(
+                b,
+                strings,
+                *wiring_ohm,
+                *load_mode,
+                *duration_s,
+                r,
+                rng,
+            )?,
+            Operation::ElectrolyzeWithBattery {
+                cell,
+                strings,
+                wiring_ohm,
+                duration_s,
+                h2_collector,
+                o2_collector,
+            } => self.electrolyze_with_battery_op(
+                b,
+                cell,
+                strings,
+                *wiring_ohm,
+                *duration_s,
+                h2_collector.as_deref(),
+                o2_collector.as_deref(),
+                r,
+                rng,
+            )?,
+            Operation::ElectrolyzeWithPowerSupply {
+                cell,
+                drive,
+                duration_s,
+                h2_collector,
+                o2_collector,
+            } => self.electrolyze_with_power_supply_op(
+                b,
+                cell,
+                *drive,
+                *duration_s,
+                h2_collector.as_deref(),
+                o2_collector.as_deref(),
+                r,
+                rng,
+            )?,
+            Operation::WeighElectroElectrode { cell, side } => {
+                self.weigh_electro_electrode_op(b, cell, *side, r, rng)?
+            }
+            Operation::MeasureElectroGasVolume {
+                gas_lot,
+                wet_over_water,
+            } => self.measure_electro_gas_volume_op(b, gas_lot, *wet_over_water, r, rng)?,
+            Operation::DisassembleElectroCell {
+                cell,
+                anode_out,
+                cathode_out,
+                anolyte_out,
+                catholyte_out,
+            } => self.disassemble_electro_cell_op(
+                b,
+                cell,
+                anode_out,
+                cathode_out,
+                anolyte_out,
+                catholyte_out.as_deref(),
+                r,
+            )?,
+            Operation::ObserveElectro { target } => self.observe_electro_op(b, target, r)?,
             Operation::ConfigureEquilibrium { vessel, settings } => {
                 if !self.brine_mode {
                     return Err(LabError::Invalid(
@@ -1444,6 +1629,11 @@ impl Lab {
                     InstrumentKind::AmmoniaConcentration => {
                         return Err(LabError::Invalid(
                             "use the test tower concentration assay".into(),
+                        ));
+                    }
+                    InstrumentKind::Voltmeter | InstrumentKind::Ammeter => {
+                        return Err(LabError::Invalid(
+                            "use the electrochemistry bench to read a voltmeter or ammeter".into(),
                         ));
                     }
                     InstrumentKind::Balance => (

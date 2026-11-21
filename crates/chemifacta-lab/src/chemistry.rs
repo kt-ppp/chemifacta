@@ -290,6 +290,13 @@ impl Chemistry {
             charge_c += lot.charge(&self.elements).map_err(core_error)?
                 * chemifacta_core::units::FARADAY_CONSTANT_C_PER_MOL;
         }
+        for cell in bench.electro_cells.values() {
+            for (e, n) in cell.element_mol(&self.elements).map_err(core_error)? {
+                *elements_mol.entry(e).or_insert(0.0) += n;
+            }
+            charge_c += cell.charge(&self.elements).map_err(core_error)?
+                * chemifacta_core::units::FARADAY_CONSTANT_C_PER_MOL;
+        }
         Ok(ConservedTotals {
             elements_mol,
             charge_c,

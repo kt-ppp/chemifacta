@@ -4,6 +4,7 @@ mod brine_laboratory;
 mod brine_purification;
 mod cer1b1_glass;
 mod cer1b2_lime;
+mod elec1b_electro;
 mod fat1b_soap;
 mod laboratory;
 mod metallurgy;
