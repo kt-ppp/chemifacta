@@ -1,4 +1,5 @@
 mod bal3;
+mod coal_forest;
 mod config;
 mod markets;
 mod migration;

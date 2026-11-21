@@ -594,6 +594,16 @@ pub struct BoundaryLedger {
     /// to hold the constant sea level against net evaporation (W1).
     #[serde(default, skip_serializing_if = "empty_water")]
     pub ocean_in: WaterParcel,
+    /// MET1b-2 forests: dry wood cut and the regrowth realized between cuts
+    /// (a boundary inflow), g. Omitted when zero (older saves keep bytes).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub wood_harvested_g: u64,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub forest_growth_g: u64,
+}
+
+fn is_zero(v: &u64) -> bool {
+    *v == 0
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -617,6 +627,10 @@ pub struct RegionTruth {
     pub(crate) sites: Vec<Site>,
     pub(crate) facilities: Vec<Facility>,
     pub(crate) ledger: BoundaryLedger,
+    /// MET1b-2 forest cuts by cell index (row-major). Omitted when empty, so
+    /// every earlier save keeps its exact bytes; absent cells are mature.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub(crate) forest_cuts: std::collections::BTreeMap<u32, crate::ForestCut>,
 }
 
 impl RegionTruth {

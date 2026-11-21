@@ -1,0 +1,53 @@
+# MET1b-2 forests per terrain cell (MET1b-2a decision 4, section 5).
+# Provisional scenario inputs [provisional], not observations: the two values
+# per region kind are the comparison inputs of MET1b-2a section 5 (dry
+# standing stock per hectare of woodland and normal net growth), chosen with
+# the region climates of data/planet/planet.toml in view. No IPCC or FAO value
+# is used. Woodland share per geology [provisional]; lake/sea cells (at the
+# generated lake level) and the city cell have none; in the dry basins
+# (precipitation/evaporation below 0.3) only cells on or next to a mapped
+# channel carry woodland (riparian woods).
+# Wood composition: the earth-analogue wood of USGS SIR 2004-5292 (dry
+# ash-free C, H, O and ash) named per region kind [provisional choice].
+schema_version = 1
+classification = "provisional"
+source = "docs/process/MET1b-2a.md section 5 (scenario inputs)"
+dry_ratio_per_mille = 300
+
+[geology_woodland_ppm]
+evaporite = 0
+alluvium = 500000
+carbonate_hills = 300000
+coal_bearing_sediments = 400000
+sandstone = 300000
+volcanic = 200000
+
+[kinds.salt_lake_basin]
+stock_kg_per_ha = 40000
+growth_kg_per_ha_per_year = 300
+wood = "usgs-sir2004-5292-pine"
+
+[kinds.coastal_port]
+stock_kg_per_ha = 160000
+growth_kg_per_ha_per_year = 2000
+wood = "usgs-sir2004-5292-poplar"
+
+[kinds.coal_iron_hills]
+stock_kg_per_ha = 80000
+growth_kg_per_ha_per_year = 1000
+wood = "usgs-sir2004-5292-pine"
+
+[kinds.volcanic_field]
+stock_kg_per_ha = 100000
+growth_kg_per_ha_per_year = 1400
+wood = "usgs-sir2004-5292-pine"
+
+[kinds.alluvial_plain]
+stock_kg_per_ha = 160000
+growth_kg_per_ha_per_year = 2500
+wood = "usgs-sir2004-5292-poplar"
+
+[kinds.arid_plateau]
+stock_kg_per_ha = 20000
+growth_kg_per_ha_per_year = 100
+wood = "usgs-sir2004-5292-pine"

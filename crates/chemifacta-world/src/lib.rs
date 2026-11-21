@@ -3,6 +3,8 @@
 #![forbid(unsafe_code)]
 
 mod archive;
+mod coal;
+mod forest;
 mod generation;
 mod knowledge;
 mod landscape;
@@ -11,6 +13,8 @@ mod model;
 mod sampling;
 mod simulation;
 
+pub use coal::{COALQUAL_SOURCE, CoalQualRow, CoalSeam};
+pub use forest::{ForestAudit, ForestCell, ForestCut, WoodHarvest};
 pub use generation::{GenerationConfig, hot_spring_water, seawater_mg_per_kg_water};
 pub use knowledge::*;
 pub use material::*;

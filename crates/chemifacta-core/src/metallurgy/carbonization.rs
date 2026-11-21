@@ -769,7 +769,10 @@ fn chemical(record: &str, formula: &str, phase: &str, mol: f64) -> Option<Compon
 
 /// The coal lot must still be the coal as analysed.
 fn check_coal_lot(lot: &Lot, a: &CoalAnalysis, elements: &ElementTable) -> Result<f64, Error> {
-    let mass = lot.mass_kg(elements)?;
+    // The weighed mass of the lot is the nominal mass times the reported
+    // ultimate sum (rounded analyses sum to 100 +/- 0.2 %).
+    let reported = a.carbon + a.hydrogen + a.oxygen + a.nitrogen + a.sulfur + a.ash;
+    let mass = lot.mass_kg(elements)? / reported;
     let reference = Lot::coal(a, mass, elements)?;
     let same = reference.element_mol(elements)?;
     let actual = lot.element_mol(elements)?;
