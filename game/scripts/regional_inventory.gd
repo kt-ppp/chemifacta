@@ -243,6 +243,9 @@ func refresh() -> void:
 			if _merchant_refuses(state, component):
 				export_button.disabled = true
 				export_button.tooltip_text = not_bought_text(component)
+			soda_market_rows(state)
+	# ECON1 screens 2–3: the soda-ash market also without soda ash in the warehouse.
+	soda_market_rows(state)
 	for item: Dictionary in stock:
 		var ore_row := View.label("%s  %s" % [MinePanel.item_name(str(item.cargo)), quantity(float(item.kg))], "MonoLabel", true)
 		ore_row.name = "WarehouseOre_" + str(item.cargo)
@@ -279,6 +282,40 @@ func _merchant_refuses(state: Dictionary, component: String) -> bool:
 			return float(item.get("export_price_per_kg", 0.0)) <= 0.0
 	return false
 
+## ECON1 screens 2–3 (docs/design/econ1-screens.md): the soda-ash market's
+## incumbent producers and the remote market under the soda-ash row of the
+## warehouse. Nothing for a save still priced by P7 (no incumbent data).
+func soda_market_rows(state: Dictionary) -> void:
+	if warehouse_rows.find_child("SodaIncumbentsTitle", false, false) != null: return
+	var market := {}
+	for item: Dictionary in state.get("market", []):
+		if str(item.get("component", "")) == "Na2CO3": market = item
+	var merchant := {}
+	for item: Dictionary in state.get("exports", []):
+		if str(item.get("component", "")) == "Na2CO3": merchant = item
+	var incumbents: Variant = market.get("incumbent_supply_previous_day_kg")
+	var remote: Variant = merchant.get("remote_supplied_today_kg")
+	if incumbents == null and remote == null: return
+	var title := View.label(tr("regional_inventory.soda_market.incumbents_title"), "SectionTitle")
+	title.name = "SodaIncumbentsTitle"
+	warehouse_rows.add_child(title)
+	if incumbents != null:
+		var share := roundi(float(market.get("incumbent_utilization_previous_day", 0.0)) * 100.0)
+		var row := View.label(tr("regional_inventory.soda_market.incumbents") % [Bar.mass_number(float(incumbents)), share], "MonoLabel", true)
+		row.name = "SodaIncumbents"
+		warehouse_rows.add_child(row)
+		for key: String in ["regional_inventory.soda_market.note_day", "regional_inventory.soda_market.note_incumbents"]:
+			var note := View.label(tr(key), "MutedLabel", true)
+			note.name = "SodaMarketNote_" + key.get_slice(".", 2)
+			warehouse_rows.add_child(note)
+	if remote != null:
+		var row := View.label(tr("regional_inventory.soda_market.remote") % Bar.mass_number(float(remote)), "MonoLabel", true)
+		row.name = "SodaRemoteMarket"
+		warehouse_rows.add_child(row)
+		var note := View.label(tr("regional_inventory.soda_market.note_remote"), "MutedLabel", true)
+		note.name = "SodaMarketNote_note_remote"
+		warehouse_rows.add_child(note)
+
 ## ECON1b: the merchant's price of a lot is the mean remote price over the
 ## lot, so it is shown to 0.001 silver (the reference prices 59.714 and 68.54
 ## read as before).
@@ -288,24 +325,47 @@ static func export_price_text(price: float) -> String:
 func not_bought_text(component: String) -> String:
 	return tr("RUST_ECONOMY_ERROR_EXPORT_NOT_BOUGHT") % [RegionWorkspace.city_name(shown_region()), Formula.format_formula(component, 0)]
 
+## Why the merchant refused a lot: its freight eats the remote price at any
+## quantity (BAL6), or (ECON1 screens 4) this lot is too large for the remote
+## market and a smaller one would sell; any other error as reported.
+func export_refusal_text(error: Dictionary, component: String) -> String:
+	if str(error.get("code", "")) != "export_not_bought": return str(error.get("message", ""))
+	var state: Dictionary = SandboxWorkspace.regional_state(shown_region()) if SandboxWorkspace.active else {}
+	if state.is_empty() or _merchant_refuses(state, component): return not_bought_text(component)
+	return tr("regional_inventory.sell_export.lot_too_large")
+
 func sell_export(component: String) -> Dictionary:
 	var quote: Dictionary = SandboxWorkspace.quote_sale(component, true, shown_region())
 	if not quote.get("ok", false):
-		var error: Dictionary = quote.get("error", {})
-		status.text = not_bought_text(component) if str(error.get("code", "")) == "export_not_bought" else str(error.get("message", ""))
+		status.text = export_refusal_text(quote.get("error", {}), component)
 		return quote
+	# ECON1 screens 1: the same lot at the region's own market, for comparison.
+	var market: Dictionary = SandboxWorkspace.quote_sale(component, false, shown_region())
 	var dialog := ConfirmationDialog.new()
 	dialog.name = "WarehouseExportConfirmation"
 	dialog.title = tr("regional_inventory.refresh.button_2")
-	dialog.dialog_autowrap = true
 	dialog.max_size = Vector2i(760, 480)
-	dialog.dialog_text = tr("regional_inventory.sell_export.dialog_dialog_text") % [Formula.format_formula(str(quote.component), 0), quantity(float(quote.mass_kg.value)), export_price_text(float(quote.base_price_per_kg))]
+	# The sentence and its muted comparison line as one column (the dialog's
+	# own text would overlap an added child).
+	var content := VBoxContainer.new()
+	content.name = "ExportContent"
+	content.add_theme_constant_override("separation", 8)
+	dialog.add_child(content)
+	var text := View.label(tr("regional_inventory.sell_export.dialog_dialog_text") % [Formula.format_formula(str(quote.component), 0), quantity(float(quote.mass_kg.value)), export_price_text(float(quote.base_price_per_kg))], "", true)
+	text.name = "ExportText"
+	text.custom_minimum_size.x = 600
+	content.add_child(text)
+	if market.get("ok", false):
+		var comparison := View.label(tr("regional_inventory.sell_export.market_comparison") % Bar.grouped(str(int(market.amount))), "MutedLabel", true)
+		comparison.name = "ExportMarketComparison"
+		comparison.custom_minimum_size.x = 600
+		content.add_child(comparison)
 	dialog.get_ok_button().text = tr("regional_inventory.refresh.button_2")
 	dialog.get_cancel_button().text = tr("regional_inventory.sell_export.button")
 	View.style_dialog(dialog, preload("res://themes/instrument.tres"))
 	dialog.confirmed.connect(func():
 		var sale: Dictionary = SandboxWorkspace.sell(component, true, shown_region())
-		status.text = "" if sale.get("ok", false) else str(sale.get("error", {}).get("message", ""))
+		status.text = "" if sale.get("ok", false) else export_refusal_text(sale.get("error", {}), component)
 		SandboxWorkspace.changed.emit()
 		dialog.queue_free())
 	dialog.canceled.connect(dialog.queue_free)

@@ -1054,7 +1054,15 @@ regional_inventory.refresh.button,市場で売る
 regional_inventory.refresh.button_2,輸出商に売る
 regional_inventory.refresh.status_text,%s %s を市場で売りました（%s）。
 regional_inventory.refresh.status_text_2,%s %s を輸出商に %s 銀で売りました。
-regional_inventory.sell_export.dialog_dialog_text,%s %s を輸出商に売ります。買い取り価格は %s 銀/kg（地域の市場より安くなります）。
+regional_inventory.sell_export.dialog_dialog_text,%s %s を輸出商に売ります。買い取り価格は %s 銀/kg。
+regional_inventory.sell_export.market_comparison,同じロットを地域の市場で売ると %s 銀
+regional_inventory.sell_export.lot_too_large,この量では、運賃が遠くの市場での値段を上回ります。量を減らせば買い取れます。
+regional_inventory.soda_market.incumbents_title,在来の生産者
+regional_inventory.soda_market.incumbents,前日の在来の生産 %s kg（能力の %d%%）
+regional_inventory.soda_market.note_day,同じ日にたくさん売るほど、1 kg あたりの代金は下がります。値段は日がたつと戻ります。
+regional_inventory.soda_market.note_incumbents,値段が下がると、費用の高い在来の生産者から作るのをやめます。
+regional_inventory.soda_market.remote,遠隔の市場の今日の取引 %s kg
+regional_inventory.soda_market.note_remote,ほかの港からの輸出も、遠隔の市場の値段を下げます。
 regional_inventory.sell_export.button,閉じる
 regional_inventory.sell_market.text,この操作はいまはできません。
 regional_inventory.sell_market.dialog_dialog_text,%s %s を %s の市場で売ります。推定価格は %s（純度 %s）。運ぶのに %d 日かかります。

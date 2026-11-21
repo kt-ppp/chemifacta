@@ -78,6 +78,7 @@ fn soda_ash_clears_at_its_reference_price_and_falls_with_the_day_supply() {
     // No player supply: the incumbents fill the reference demand at P0.
     assert_eq!(start.marginal_price_per_kg, 70.74);
     assert!((start.incumbent_supply_previous_day_kg.unwrap() - d0).abs() < 1e-9);
+    assert_eq!(start.incumbent_utilization_previous_day, Some(0.5));
     assert_eq!(start.consumed_kg, Some(0.0));
     // A small lot is paid almost P0 (P7 paid up to ×1.738 for it).
     let small = e.market_quote("Na2CO3", &lot("Na2CO3", 0.5)).unwrap();
@@ -114,6 +115,8 @@ fn soda_ash_clears_at_its_reference_price_and_falls_with_the_day_supply() {
     let next = soda(&e.market_view()).clone();
     let incumbents = next.incumbent_supply_previous_day_kg.unwrap();
     assert!(incumbents < d0);
+    let utilization = next.incumbent_utilization_previous_day.unwrap();
+    assert!((incumbents - utilization * 2.0 * d0).abs() < 1e-9);
     let x = after.marginal_price_per_kg / 70.74;
     let buyers = d0 / x.sqrt();
     assert!((buyers - (sold + incumbents)).abs() < 1e-9 * buyers);

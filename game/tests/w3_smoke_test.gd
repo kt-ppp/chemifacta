@@ -59,7 +59,7 @@ func finish() -> void:
 			file.store_string(JSON.stringify({"shots": shots, "texts": texts, "findings": findings}, "  "))
 			file.close()
 		check(findings.is_empty(), "no internal names or placeholders on screen: %s" % JSON.stringify(findings))
-		check(shots.size() == 6 + 8, "six W3 and eight W3.1 screenshots")
+		check(shots.size() == 6 + 8 + 3 + 1, "six W3, eight W3.1, three SX1 merchant and one ECON1b screenshots")
 	print("W3 PASS / %d checks" % checks if failures == 0 else "FAIL: W3 %d / %d" % [failures, checks])
 	quit(0 if failures == 0 else 1)
 
@@ -368,6 +368,12 @@ func port_sales() -> void:
 		if panel_scroll != null:
 			panel_scroll.ensure_control_visible(inventory.find_child("WarehouseRows", true, false))
 	await shot("warehouse-sale")
+	# ECON1 screens 2–3: the port's incumbent producers under the soda-ash row.
+	var incumbents := inventory.find_child("SodaIncumbents", true, false) as Label
+	check(inventory.find_child("SodaIncumbentsTitle", true, false) != null and incumbents != null and incumbents.text == tr("regional_inventory.soda_market.incumbents") % [Bar.mass_number(float(port_market.incumbent_supply_previous_day_kg)), roundi(float(port_market.incumbent_utilization_previous_day) * 100.0)], "the port's incumbent producers")
+	for note: String in ["note_day", "note_incumbents"]:
+		var label := inventory.find_child("SodaMarketNote_" + note, true, false) as Label
+		check(label != null and label.theme_type_variation == "MutedLabel" and label.text == tr("regional_inventory.soda_market." + note), "soda market note " + note)
 	var home_before: Dictionary = sandbox.regional_state(1)
 	dialog.confirmed.emit()
 	for index in range(2): await process_frame
@@ -612,12 +618,30 @@ func port_merchant_sale(inventory: Node) -> bool:
 	for index in range(2): await process_frame
 	var export_dialog := inventory.find_child("WarehouseExportConfirmation", true, false) as ConfirmationDialog
 	if not check(export_dialog != null, "export confirmation"): return false
-	check(export_dialog.dialog_text == tr("regional_inventory.sell_export.dialog_dialog_text") % [inventory.Formula.format_formula("Na2CO3", 0), inventory.quantity(float(merchant.mass_kg.value)), inventory.export_price_text(float(merchant.base_price_per_kg))], "merchant wording at the lot's price")
+	var export_text := export_dialog.find_child("ExportText", true, false) as Label
+	check(export_text != null and export_text.text == tr("regional_inventory.sell_export.dialog_dialog_text") % [inventory.Formula.format_formula("Na2CO3", 0), inventory.quantity(float(merchant.mass_kg.value)), inventory.export_price_text(float(merchant.base_price_per_kg))], "merchant wording at the lot's price")
+	var port_quote: Dictionary = sandbox.quote_sale("Na2CO3", false)
+	var comparison := export_dialog.find_child("ExportMarketComparison", true, false) as Label
+	check(port_quote.get("ok", false) and comparison != null and comparison.text == tr("regional_inventory.sell_export.market_comparison") % Bar.grouped(str(int(port_quote.amount))), "the same lot at the port's market")
 	check(float(merchant.base_price_per_kg) < 70.74 and int(sandbox.state().funds) == money and W3.warehouse_kg(sandbox, 2) == mass, "lower export price and read-only confirmation")
 	await shot("export-confirmation", "sx1")
 	export_dialog.confirmed.emit()
 	for index in range(2): await process_frame
 	check(W3.warehouse_kg(sandbox, 2) < 0.000001, "sold inventory transferred once")
+	# ECON1 screens 2: the remote market took today's lot (also with an empty warehouse).
+	inventory.refresh()
+	var remote_row := inventory.find_child("SodaRemoteMarket", true, false) as Label
+	var remote_kg := float(W3.merchant(sandbox.regional_state(2)).get("remote_supplied_today_kg", 0.0))
+	check(remote_kg > 0.0 and remote_row != null and remote_row.text == tr("regional_inventory.soda_market.remote") % Bar.mass_number(remote_kg), "the remote market's trade today")
+	check(inventory.find_child("SodaMarketNote_note_remote", true, false) != null, "remote market note")
+	if not output.is_empty() and remote_row != null:
+		var market_scroll: Node = inventory.get_parent()
+		while market_scroll != null and not market_scroll is ScrollContainer:
+			market_scroll = market_scroll.get_parent()
+		if market_scroll != null:
+			for index in range(2): await process_frame
+			market_scroll.ensure_control_visible(inventory.find_child("SodaMarketNote_note_remote", true, false))
+		await shot("soda-market", "econ1b")
 	check(int(sandbox.state().funds) == money - int(merchant.transport_cost), "transport paid at dispatch, no early income")
 	check(_merchant_receipt(2) == null, "receipt waits for city arrival")
 	var reserved := W3.merchant(sandbox.regional_state(2))

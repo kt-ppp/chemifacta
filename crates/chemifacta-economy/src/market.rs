@@ -177,6 +177,12 @@ fn incumbent_previous_day_kg(
     Some(day.incumbent_utilization_previous_day * r.settings.incumbent_capacity_ratio * demand)
 }
 
+/// The model's previous-day incumbent utilization of a city market.
+fn incumbent_utilization(data: &SaveData, region: u32, component: &str) -> Option<f64> {
+    let r = residual_of(data, component)?;
+    Some(r.markets.get(&region)?.incumbent_utilization_previous_day)
+}
+
 /// The marginal price after `supply` of the day at reference price `base`:
 /// P7's curve (its expression as before ECON1b), or model A for its
 /// component.
@@ -398,6 +404,11 @@ pub(crate) fn city_views(data: &SaveData, region: u32) -> Result<Vec<MarketView>
                     &p.component,
                     demand,
                 ),
+                incumbent_utilization_previous_day: incumbent_utilization(
+                    data,
+                    region,
+                    &p.component,
+                ),
                 consumed_kg: residual_of(data, &p.component)
                     .and_then(|r| r.markets.get(&region))
                     .map(|d| d.consumed_kg),
@@ -541,6 +552,10 @@ pub struct MarketView {
     /// (kg/day of the pure component). Absent for P7 products.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub incumbent_supply_previous_day_kg: Option<f64>,
+    /// ECON1b model A: the share of the incumbents' capacity that ran on the
+    /// previous day (0–1). Absent for P7 products.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub incumbent_utilization_previous_day: Option<f64>,
     /// ECON1b model A: measured pure kg the player supplied since the model
     /// started, all consumed by the city's buyers. Absent for P7 products.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -586,6 +601,7 @@ pub(crate) fn views(data: &SaveData) -> Vec<MarketView> {
                     &p.component,
                     demand,
                 ),
+                incumbent_utilization_previous_day: incumbent_utilization(data, 1, &p.component),
                 consumed_kg: residual_of(data, &p.component)
                     .and_then(|r| r.markets.get(&1))
                     .map(|d| d.consumed_kg),
