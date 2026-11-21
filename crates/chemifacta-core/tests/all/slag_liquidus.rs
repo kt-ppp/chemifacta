@@ -109,21 +109,35 @@ fn magnesia_other_oxides_and_the_range() {
     };
     let t5 = at(5.0).kelvin().unwrap();
     assert!((t5 - 0.5 * (t0 + t10)).abs() < 1e-6, "{t0} {t5} {t10}");
-    assert!((t10 - t0).abs() > 0.5, "the 10 % plane differs: {t0} {t10}");
+    // Here the 10 % plane lies higher (MET1d-2b.2: the higher value wins).
+    assert!(t10 > *t0 + 0.5, "the 10 % plane is higher here: {t0} {t10}");
     assert_eq!(at(10.5), Liquidus::Outside(OutOfRange::Magnesia));
-    // The CaSiO3 field has no triangle on the 10 % plane: up to 1 % MgO is
-    // counted with the other oxides, more is outside the range.
-    match liquidus(35.0, 5.0, 60.0, 0.5, 0.0).unwrap() {
+    // Where the 10 % plane lies lower (the anorthite field), the ternary value
+    // as it is (MgO lowers the liquidus: conservative).
+    let an = ternary(20.0, 25.0, 55.0).kelvin().unwrap();
+    match liquidus(20.0, 25.0, 55.0, 100.0 / 9.0, 0.0).unwrap() {
         Liquidus::Within {
-            magnesia: Magnesia::Minor,
+            magnesia: Magnesia::Ternary,
             kelvin,
-            ..
-        } => assert!((kelvin - k(1408.0)).abs() < 1e-6),
+            field,
+        } => assert!(field == "an" && kelvin == an, "{field} {kelvin} {an}"),
         other => panic!("{other:?}"),
     }
+    // The CaSiO3 field has no triangle on the 10 % plane: up to 10 % MgO the
+    // ternary value (rich-ore charcoal slags), more is outside the range.
+    for mgo in [0.5, 3.0, 11.0] {
+        match liquidus(35.0, 5.0, 60.0, mgo, 0.0).unwrap() {
+            Liquidus::Within {
+                magnesia: Magnesia::Ternary,
+                kelvin,
+                ..
+            } => assert!((kelvin - k(1408.0)).abs() < 1e-6),
+            other => panic!("{other:?}"),
+        }
+    }
     assert_eq!(
-        liquidus(35.0, 5.0, 60.0, 3.0, 0.0).unwrap(),
-        Liquidus::Outside(OutOfRange::MagnesiaField)
+        liquidus(35.0, 5.0, 60.0, 11.2, 0.0).unwrap(),
+        Liquidus::Outside(OutOfRange::Magnesia)
     );
     // The other oxides (FeO, alkalis, the unresolved ash ...) up to 10 % of
     // the slag (MET1d-2b.1), with the ternary value unchanged.
@@ -135,16 +149,12 @@ fn magnesia_other_oxides_and_the_range() {
         liquidus(35.0, 5.0, 60.0, 0.0, 11.2).unwrap(),
         Liquidus::Outside(OutOfRange::OtherOxides)
     );
-    // MgO counted as a minor oxide adds to the same 10 %.
+    // MgO has its own 10 % (it no longer adds to the other oxides).
     assert!(
-        liquidus(35.0, 5.0, 60.0, 0.5, 10.5)
+        liquidus(35.0, 5.0, 60.0, 5.0, 11.0)
             .unwrap()
             .kelvin()
             .is_some()
-    );
-    assert_eq!(
-        liquidus(35.0, 5.0, 60.0, 0.9, 10.5).unwrap(),
-        Liquidus::Outside(OutOfRange::OtherOxides)
     );
     assert_eq!(
         liquidus(0.0, 0.0, 0.0, 0.0, 3.0).unwrap(),
@@ -178,7 +188,8 @@ fn the_hearth_follows_the_slag_within_the_data() {
     let j = slag::judge_slag([40.0, 5.0, 55.0, 0.0, 12.0], floor, cap, 0.0).unwrap();
     assert_eq!(j.liquidus, Liquidus::Outside(OutOfRange::OtherOxides));
     assert!(!j.flows && (j.hearth_k - k(1449.0)).abs() < 1e-6);
-    let j = slag::judge_slag([35.0, 5.0, 60.0, 3.0, 0.0], floor, cap, 0.0).unwrap();
+    let j = slag::judge_slag([35.0, 5.0, 60.0, 12.0, 0.0], floor, cap, 0.0).unwrap();
+    assert_eq!(j.liquidus, Liquidus::Outside(OutOfRange::Magnesia));
     assert!(!j.flows && (j.hearth_k - k(1408.0)).abs() < 1e-6);
     let j = slag::judge_slag([55.0, 5.0, 40.0, 0.0, 20.0], floor, cap, 0.0).unwrap();
     assert!(!j.flows && j.hearth_k == cap);

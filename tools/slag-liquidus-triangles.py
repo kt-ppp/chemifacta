@@ -131,7 +131,9 @@ def evaluate(data, triangles, comp):
     if not t0:
         return None, None, found
     code, value = max(t0.items(), key=lambda kv: kv[1])
-    if mgo > 0 and (10, code) in found:
+    # MET1d-2b.2: MgO takes the ternary value unless the 10 % plane of the
+    # same field lies higher there.
+    if mgo > 0 and (10, code) in found and found[(10, code)] > value:
         value += mgo / data['mgo_plane_percent'] * (found[(10, code)] - value)
     return code, value, found
 

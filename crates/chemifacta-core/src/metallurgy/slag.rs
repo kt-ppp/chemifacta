@@ -8,17 +8,20 @@
 //! tools/slag-liquidus-triangles.py). The liquidus of a slag is the linear
 //! (barycentric) interpolation in the triangle that holds its CaO:Al2O3:SiO2
 //! ratio; on a field boundary the higher field wins (the liquidus is the
-//! first crystal to appear). MgO up to 10 % is interpolated linearly between
-//! the two planes when the 10 % plane has a triangle of the same field there;
-//! otherwise MgO up to 1 % is counted with the other oxides [provisional]
-//! and the ternary value is used. The other oxides (everything but CaO,
-//! Al2O3, SiO2 and interpolated MgO) may make up at most 10 % of the slag
-//! [provisional, MET1d-2b.1], and up to that share the ternary value is used
-//! as it is: such oxides (FeO, MnO, the alkalis, ...) usually lower the
-//! liquidus, so the judgement errs on the side of a slag that does not flow
-//! and of a hotter hearth [conservative simplification]. Outside these limits
-//! the slag is outside the measured range:
-//! no value is made up. Viscosity is not modelled: a slag above its liquidus
+//! first crystal to appear). MgO (of CaO + Al2O3 + SiO2 + MgO) up to 10 %
+//! takes the ternary value as it is (MET1d-2b.2): in blast-furnace slags MgO
+//! mostly lowers the liquidus (the reason for dolomite fluxes), so this is
+//! conservative; where the 10 % plane of PP440-L Table 31 has a triangle of
+//! the same field and lies higher than the ternary value (the melilite field
+//! near the CaSiO3 boundary, up to 77 C), the value interpolated toward that
+//! plane is used instead. The other oxides (everything but CaO, Al2O3, SiO2
+//! and MgO) may make up at most 10 % of the slag [provisional, MET1d-2b.1],
+//! and up to that share the ternary value is used as it is: such oxides
+//! (FeO, MnO, the alkalis, ...) usually lower the liquidus, so the judgement
+//! errs on the side of a slag that does not flow and of a hotter hearth
+//! [conservative simplification]. Above 10 % MgO, above 10 % other oxides or
+//! with a ratio in no triangle the slag is outside the measured range: no
+//! value is made up. Viscosity is not modelled: a slag above its liquidus
 //! counts as flowing [simplification].
 //! Deterministic: fixed data order, no randomness.
 
@@ -94,9 +97,6 @@ struct Prepared {
 /// liquidus is used unchanged (the other oxides usually lower it: a
 /// conservative judgement).
 pub const OTHER_OXIDES_MAX_PERCENT: f64 = 10.0;
-/// MgO counted with the other oxides where the 10 % plane has no triangle of
-/// the field, % [provisional, coordinator's answer (2)].
-pub const MGO_MINOR_PERCENT: f64 = 1.0;
 
 /// Ternary plane coordinates of a CaO, Al2O3, SiO2 composition (any scale).
 fn xy(cao: f64, al2o3: f64, sio2: f64) -> (f64, f64) {
@@ -220,8 +220,6 @@ pub enum OutOfRange {
     Composition,
     /// More MgO than the 10 % plane.
     Magnesia,
-    /// MgO above 1 % where the 10 % plane has no triangle of the same field.
-    MagnesiaField,
     /// The oxides outside the system exceed 10 % of the slag.
     OtherOxides,
 }
@@ -230,10 +228,11 @@ pub enum OutOfRange {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Magnesia {
     None,
-    /// Linear between the 0 and 10 % planes of the same field.
+    /// The ternary value as it is (MgO usually lowers it: conservative).
+    Ternary,
+    /// Linear toward the 10 % plane of the same field, where that plane lies
+    /// higher than the ternary value.
     Interpolated,
-    /// Up to 1 %, counted with the other oxides (ternary value).
-    Minor,
 }
 
 /// The liquidus of a slag or why it cannot be evaluated.
@@ -304,20 +303,18 @@ pub fn liquidus(cao: f64, al2o3: f64, sio2: f64, mgo: f64, other: f64) -> Result
         return Ok(Liquidus::Outside(OutOfRange::Composition));
     };
     let plane = data.mgo_plane_percent as u32;
-    let (kelvin, magnesia, minor) = if mgo <= 0.0 {
-        (t0, Magnesia::None, other)
-    } else if let Some((t10, _)) = on_plane(&data.triangles, plane, Some(&field), p) {
-        (
-            t0 + mgo_percent / data.mgo_plane_percent * (t10 - t0),
-            Magnesia::Interpolated,
-            other,
-        )
-    } else if mgo_percent <= MGO_MINOR_PERCENT + 1e-9 {
-        (t0, Magnesia::Minor, other + mgo)
+    let (kelvin, magnesia) = if mgo <= 0.0 {
+        (t0, Magnesia::None)
     } else {
-        return Ok(Liquidus::Outside(OutOfRange::MagnesiaField));
+        match on_plane(&data.triangles, plane, Some(&field), p) {
+            Some((t10, _)) if t10 > t0 => (
+                t0 + mgo_percent / data.mgo_plane_percent * (t10 - t0),
+                Magnesia::Interpolated,
+            ),
+            _ => (t0, Magnesia::Ternary),
+        }
     };
-    if 100.0 * minor / total > OTHER_OXIDES_MAX_PERCENT + 1e-9 {
+    if 100.0 * other / total > OTHER_OXIDES_MAX_PERCENT + 1e-9 {
         return Ok(Liquidus::Outside(OutOfRange::OtherOxides));
     }
     Ok(Liquidus::Within {
@@ -378,9 +375,7 @@ pub fn judge_slag(
     let [cao, al2o3, sio2, mgo, other] = masses;
     let l = liquidus(cao, al2o3, sio2, mgo, other)?;
     let mut j = judge(l, floor_k, cap_k, superheat_k);
-    if let Liquidus::Outside(
-        OutOfRange::OtherOxides | OutOfRange::Magnesia | OutOfRange::MagnesiaField,
-    ) = j.liquidus
+    if let Liquidus::Outside(OutOfRange::OtherOxides | OutOfRange::Magnesia) = j.liquidus
         && let Some(k) = ternary_kelvin(cao, al2o3, sio2)?
     {
         j.hearth_k = (k + superheat_k).clamp(floor_k, cap_k);

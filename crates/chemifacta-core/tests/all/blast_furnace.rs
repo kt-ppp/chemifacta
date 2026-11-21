@@ -879,57 +879,51 @@ fn report_met1d2b_table() {
             15.0,
         );
     }
-    // MET1d-2b.1: rich ores, where the fuel's ash is much of the slag: the
-    // share of the other oxides (and of MgO) and the judgement with the 10 %
-    // limit; the 5 % limit of MET1d-2b for comparison.
+    // MET1d-2b.1/2b.2: rich ores, where the fuel's ash is much of the slag:
+    // the share of the other oxides and of MgO and the judgement (MgO and the
+    // other oxides each up to 10 %, the ternary value). CaO/SiO2 = B2 sets the
+    // limestone on the ore's silica only (the ash's lime comes on top).
     out.push(String::new());
-    out.push("rich ores: 10 t/d, cold blast, B2 1.0".to_owned());
+    out.push("rich ores: 10 t/d, cold blast".to_owned());
     out.push(
-        "| fuel | Fe2O3 | slag t/t | other % | MgO % | judgement (10 %) | judgement with 5 % |"
+        "| fuel | Fe2O3 | B2 (limestone) | slag t/t | fuel t/t | slag CaO/SiO2 | other % | MgO % | judgement |"
             .to_owned(),
     );
+    let mut rich: Vec<(&str, &Lot, f64, f64)> = Vec::new();
     for (name, fuel) in [("coke", &coke), ("charcoal", &charcoal)] {
         for fe in [0.6, 0.7, 0.8, 0.85, 0.9, 0.95] {
-            let (o, l) = make_ore(10.0, fe, 1.0);
-            let c = run_with(&o, Some(&l), fuel, 15.0, 10.0);
-            let s = &c.smelt;
-            let e = els();
-            let kg = |sp: Species| s.slag.phase_mol(sp) * species_molar_mass(sp, &e).unwrap();
-            let total = s.slag.mass_kg(&e).unwrap();
-            let mgo = kg(Species::Periclase);
-            let other =
-                total - kg(Species::Lime) - kg(Species::Corundum) - kg(Species::Quartz) - mgo;
-            let system = total - other - mgo;
-            let mgo_share = 100.0 * mgo / (system + mgo);
-            let minor_mgo = matches!(
-                &s.judgement.liquidus,
-                Liquidus::Within {
-                    magnesia: chemifacta_core::metallurgy::slag::Magnesia::Minor,
-                    ..
-                }
-            );
-            let counted = other + if minor_mgo { mgo } else { 0.0 };
-            let verdict = |j: &Liquidus| match j {
-                Liquidus::Within { kelvin, field, .. } => {
-                    format!("{:.0} C ({field})", kelvin - 273.15)
-                }
-                Liquidus::Outside(r) => format!("out {r:?}"),
-            };
-            let with5 = match &s.judgement.liquidus {
-                Liquidus::Within { .. } if 100.0 * counted / total > 5.0 => {
-                    "out OtherOxides".to_owned()
-                }
-                other_case => verdict(other_case),
-            };
-            out.push(format!(
-                "| {name} | {fe} | {:.2} | {:.1} | {:.2} | {} | {} |",
-                total / s.pig_iron.mass_kg(&e).unwrap(),
-                100.0 * other / total,
-                mgo_share,
-                verdict(&s.judgement.liquidus),
-                with5
-            ));
+            rich.push((name, fuel, fe, 1.0));
         }
+    }
+    for b2 in [0.6, 0.3, 0.0] {
+        rich.push(("charcoal", &charcoal, 0.95, b2));
+    }
+    for (name, fuel, fe, b2) in rich {
+        let (o, l) = make_ore(10.0, fe, b2.max(1e-9));
+        let c = run_with(&o, Some(&l), fuel, 15.0, 10.0);
+        let s = &c.smelt;
+        let e = els();
+        let kg = |sp: Species| s.slag.phase_mol(sp) * species_molar_mass(sp, &e).unwrap();
+        let total = s.slag.mass_kg(&e).unwrap();
+        let mgo = kg(Species::Periclase);
+        let other = total - kg(Species::Lime) - kg(Species::Corundum) - kg(Species::Quartz) - mgo;
+        let system = total - other - mgo;
+        let verdict = match &s.judgement.liquidus {
+            Liquidus::Within { kelvin, field, .. } => format!(
+                "{:.0} C ({field}), {}",
+                kelvin - 273.15,
+                if s.judgement.flows { "flows" } else { "held" }
+            ),
+            Liquidus::Outside(r) => format!("out {r:?}"),
+        };
+        out.push(format!(
+            "| {name} | {fe} | {b2} | {:.2} | {:.2} | {:.2} | {:.1} | {:.2} | {verdict} |",
+            total / s.pig_iron.mass_kg(&e).unwrap(),
+            c.fuel_per_t,
+            kg(Species::Lime) / kg(Species::Quartz),
+            100.0 * other / total,
+            100.0 * mgo / (system + mgo),
+        ));
     }
     out.push(String::new());
     out.push(
