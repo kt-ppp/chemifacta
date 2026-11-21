@@ -625,19 +625,19 @@ fn the_soda_ash_market_is_unchanged_until_glass_displaces_the_incumbents() {
     assert!(loaded.economy().ware_market_started(Ware::Lime));
 }
 
-/// Known issue (docs/process/CER1d.md 9 章, reported to the coordinator): a
-/// coal-fired kiln's SO2, deposited in the water a Solvay factory draws,
-/// reaches its process, whose high-temperature data has no SO2(aq): the day
-/// fails (here on day 16). The coke ovens' SO2 (MET1d-1) can do the same.
-/// Kept ignored as the reproduction until the feed or the data is fixed.
+/// CER1d (the coordinator's answer to question 3, case B): a coal-fired
+/// kiln's SO2, deposited in the water a Solvay factory draws, used to reach
+/// its process, whose high-temperature data has no SO2(aq), and the day
+/// failed (on day 16 of this run). Now the species the process has no data
+/// for returns upstream with the water's rest, the day goes on, and the
+/// factory's day records what passed.
 #[test]
-#[ignore]
-fn known_issue_so2_in_a_soda_factorys_water() {
+fn a_kilns_so2_in_a_soda_factorys_water_returns_upstream() {
     use chemifacta_economy::regional::FactorySize;
     use chemifacta_process::soda::{SodaRoute, SodaSettings};
     let mut world = planet(&[2]);
     let node = crate::support::city_node(&world, 2);
-    world
+    let factory = world
         .build_factory(
             2,
             node,
@@ -660,10 +660,148 @@ fn known_issue_so2_in_a_soda_factorys_water() {
             Some(KilnForm::Lime(KilnFuel::Coal)),
         )
         .unwrap();
-    for day in 0..40 {
+    let so2 = chemifacta_environment::Chemical::new("SO2", chemifacta_environment::Phase::Aqueous)
+        .unwrap();
+    let mut bypassed = 0u128;
+    for _ in 0..40 {
         move_yards(&mut world, 2, &mines);
-        if let Err(e) = world.advance_day() {
-            panic!("day {day}: {e:?}");
+        let report = world.advance_day().unwrap();
+        if let Some(day) = report
+            .regions
+            .get(&2)
+            .and_then(|r| r.factories.get(&factory))
+        {
+            for feed in &day.feeds {
+                for (formula, ug) in &feed.bypassed {
+                    assert_eq!(formula, so2.formula(), "only SO2(aq) is passed back here");
+                    bypassed += ug;
+                }
+            }
         }
+        audits(&world);
     }
+    assert!(
+        bypassed > 0,
+        "the SO2 reached the intake and went back upstream"
+    );
+    // The factory kept producing.
+    assert!(world.region(2).unwrap().industry().factories()[&factory].produced_days > 20);
+}
+
+/// The same with the coke ovens' SO2 (MET1d-1): region 3's main seam coked
+/// at the city by a Solvay factory drawing the region's water.
+#[test]
+fn the_coke_ovens_so2_in_a_soda_factorys_water_returns_upstream() {
+    use chemifacta_economy::regional::FactorySize;
+    use chemifacta_process::soda::{SodaRoute, SodaSettings};
+    let mut world = planet(&[3]);
+    let node = crate::support::city_node(&world, 3);
+    let factory = world
+        .build_factory(
+            3,
+            node,
+            SodaRoute::Solvay,
+            SodaSettings::default(),
+            FactorySize::Pilot,
+            1.0,
+        )
+        .unwrap();
+    let coal = world
+        .build_mine(3, deposit(&world, 3, Mineral::Coal), 30_000_000)
+        .unwrap();
+    world
+        .with_region(3, |_, industry, _| {
+            industry.set_mine_output(coal, MineOutput::Lots)?;
+            Ok(())
+        })
+        .unwrap();
+    let at = city(&world, 3);
+    world
+        .build_works(3, WorksKind::CokeOvens, at, 25_000_000, None, None)
+        .unwrap();
+    let mut bypassed = 0u128;
+    for _ in 0..40 {
+        move_yards(&mut world, 3, &[coal]);
+        let report = world.advance_day().unwrap();
+        if let Some(day) = report
+            .regions
+            .get(&3)
+            .and_then(|r| r.factories.get(&factory))
+        {
+            bypassed += day
+                .feeds
+                .iter()
+                .flat_map(|f| f.bypassed.iter())
+                .map(|(_, ug)| ug)
+                .sum::<u128>();
+        }
+        audits(&world);
+    }
+    println!("coke ovens: {bypassed} ug passed back upstream");
+    assert!(bypassed > 0, "the ovens' SO2 reached the intake");
+    assert!(world.region(3).unwrap().industry().factories()[&factory].produced_days > 20);
+    assert!(item_kg(&world, 3, works::COKE) > 0.0);
+}
+
+/// The saltworks (SALT1b-2: its brine port keeps the whole brine) on region
+/// 1's lake with a coal-fired lime kiln at the city goes on.
+#[test]
+fn a_saltworks_on_a_lake_with_a_kilns_so2_goes_on() {
+    use chemifacta_economy::regional::{FactoryDesign, FactorySize};
+    use chemifacta_industry::saltworks::SaltworksConditions;
+    let mut world = planet(&[]);
+    let fresh = world.config().generate_region(world.seed(), 1).unwrap();
+    let knowledge = fully_surveyed_knowledge(&fresh).unwrap();
+    world
+        .with_region(1, |r, industry, _| {
+            for report in knowledge.reports() {
+                industry.apply_survey(r, report.clone())?;
+            }
+            Ok(())
+        })
+        .unwrap();
+    let node = crate::support::city_node(&world, 1);
+    let works = world
+        .build_factory_design(
+            1,
+            node,
+            FactoryDesign::Saltworks(SaltworksConditions::improved(0.85)),
+            FactorySize::Pilot,
+            1.0,
+            None,
+        )
+        .unwrap();
+    let mines = lime_and_coal(&mut world, 1, 12_000_000);
+    let at = city(&world, 1);
+    world
+        .build_kiln_works(
+            1,
+            WorksKind::LimeKiln,
+            at,
+            10_000_000,
+            None,
+            None,
+            Some(KilnForm::Lime(KilnFuel::Coal)),
+        )
+        .unwrap();
+    let so2 = chemifacta_environment::Chemical::new("SO2", chemifacta_environment::Phase::Aqueous)
+        .unwrap();
+    let mut seen = 0u128;
+    for _ in 0..40 {
+        move_yards(&mut world, 1, &mines);
+        world.advance_day().unwrap();
+        audits(&world);
+        let f = &world.region(1).unwrap().industry().factories()[&works];
+        seen = seen.max(
+            f.feeds
+                .iter()
+                .map(|feed| feed.stock.mass(&so2).0)
+                .sum::<u128>(),
+        );
+    }
+    // In this run the kiln's SO2 does not reach the saltworks' brine (it
+    // reads 0); the saltworks goes on. Whether its process tolerates SO2(aq)
+    // is not established here (docs/process/CER1d.md 9 章).
+    println!("saltworks: up to {seen} ug of SO2(aq) in its brine port");
+    assert!(world.region(1).unwrap().industry().factories()[&works].produced_days > 20);
 }

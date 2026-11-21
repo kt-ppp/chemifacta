@@ -1380,6 +1380,11 @@ pub struct FeedDay {
     /// CH1b: an acid port's source of the lot ordered today (None for other
     /// ports, and when nothing was ordered).
     pub acid_supply: Option<AcidSupply>,
+    /// CER1d (the coordinator's answer to question 3, case B): dissolved
+    /// species of today's lot the process has no data for (formula, µg),
+    /// returned upstream with the water's rest instead of entering the
+    /// process [simplification]. Empty for most lots.
+    pub bypassed: Vec<(String, u128)>,
 }
 /// The replenishment of one feed port after production.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -1504,6 +1509,9 @@ struct Procurement {
     transport: u64,
     disposal: u64,
     same_site: Option<Stock>,
+    /// CER1d: dissolved species the process has no data for, returned
+    /// upstream with the rest of the water (empty for most lots).
+    bypassed: Stock,
 }
 
 /// A regional day between `begin_stage` and `finish_stage` (W4).
@@ -4082,6 +4090,7 @@ impl RegionalIndustry {
                                 replenishment,
                                 arrival_day: None,
                                 acid_supply,
+                                bypassed: Vec::new(),
                             });
                         }
                     };
@@ -4233,8 +4242,14 @@ impl RegionalIndustry {
                             transport,
                             disposal,
                             same_site,
+                            bypassed,
                         })) => {
                             outcome(Replenishment::Procured, merchant_acid);
+                            if let Some(d) = feed_days.iter_mut().find(|d| d.port == feed.port) {
+                                for (c, m) in bypassed.entries() {
+                                    d.bypassed.push((c.formula().to_owned(), m.0));
+                                }
+                            }
                             funds -= cost + transport + disposal;
                             if cost > 0 {
                                 charges.push((
@@ -4758,6 +4773,7 @@ impl RegionalIndustry {
         // saltworks keeps the whole brine (SALT1b-2). Other intakes keep the
         // species they take; the rest returns upstream.
         let mut cleaned = Vec::new();
+        let mut bypassed = Stock::default();
         let raw_lot = if raw_brine {
             let water = Chemical::new("H2O", Phase::Liquid)?;
             let lot = Stock::new(
@@ -4767,7 +4783,14 @@ impl RegionalIndustry {
                     .map(|(c, m)| (c.clone(), *m)),
             )?;
             subtract(&mut raw, &lot)?;
-            Some(brine::canonical_brine_stock(&lot)?)
+            // CER1d (question 3, case B): a dissolved species the process
+            // has no data for (e.g. SO2(aq) from a kiln's flue gas) stays
+            // with the water returned upstream.
+            let canonical = brine::canonical_brine_stock(&lot)?;
+            let (taken, passed) = process_takes(&canonical)?;
+            merge(&mut raw, &passed)?;
+            bypassed = passed;
+            Some(taken)
         } else if whole_brine {
             Some(std::mem::take(&mut raw))
         } else {
@@ -4913,6 +4936,7 @@ impl RegionalIndustry {
             transport,
             disposal: upstream_disposal,
             same_site,
+            bypassed,
         }))
     }
     /// MINE1: the part of the regional warehouse's `cargo` stock that is
@@ -6488,6 +6512,35 @@ struct FeedSurplus {
     ports: Vec<(usize, Stock)>,
     water: Stock,
     other: Stock,
+}
+/// CER1d (the coordinator's answer to question 3, case B): a canonical
+/// raw-brine lot split into what the soda process can evaluate (species its
+/// high-temperature data hold) and the rest (e.g. SO2(aq) from a kiln's flue
+/// gas), which is returned upstream instead of failing the day.
+fn process_takes(stock: &Stock) -> Result<(Stock, Stock)> {
+    let model = process_model()?;
+    let Some(db) = model.thermochemistry.as_ref() else {
+        return Ok((stock.clone(), Stock::default()));
+    };
+    let mut taken = Vec::new();
+    let mut passed = Vec::new();
+    for (c, m) in stock.entries() {
+        let phase = match c.phase() {
+            Phase::Gas => chemifacta_core::species::Phase::Gas,
+            Phase::Liquid => chemifacta_core::species::Phase::Liquid,
+            Phase::Solid => chemifacta_core::species::Phase::Solid,
+            Phase::Aqueous => chemifacta_core::species::Phase::Aqueous,
+        };
+        let known = model
+            .species(c.formula(), phase)
+            .is_ok_and(|s| db.get(&s).is_some());
+        if known {
+            taken.push((c.clone(), *m));
+        } else {
+            passed.push((c.clone(), *m));
+        }
+    }
+    Ok((Stock::new(taken)?, Stock::new(passed)?))
 }
 /// CH1b / SALT1b-2: what the ports of `material` (sulfuric acid, salt) hold
 /// beyond the species of their daily lot (H2SO4; halite).
