@@ -1,0 +1,407 @@
+# ACID2b ledger records (2026-11-22): phases, aqueous phosphate ions, lots of the acid and fertilizer bench, and sources.
+# Records carry no values; thermochemistry is in usgs-b2131.toml and provisional/simplified settings are in data/fertilizer/fertilizer.toml.
+schema_version = 1
+
+[[records]]
+id = "substance.whitlockite"
+name = "whitlockite"
+aliases = ["beta-tricalcium phosphate"]
+kind = "crystal"
+priority = "one"
+domain = "b,d"
+source = "project-candidates"
+[records.structure]
+formula = "Ca3(PO4)2"
+phase = "s"
+description = "Ca3(PO4)2 (USGS B2131 WHITLOCKITE, printed p.30 and p.300). The principal calcium phosphate of bone ash and the tricalcium phosphate component of phosphate rock."
+components = []
+
+[[records]]
+id = "substance.fluorapatite"
+name = "fluorapatite"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "d"
+source = "project-candidates"
+[records.structure]
+formula = "Ca5(PO4)3F"
+phase = "s"
+description = "Ca5(PO4)3F (USGS B2131 FLUORAPATITE, printed p.30 and p.301). The principal phosphate mineral of sedimentary and hard-rock phosphate deposits."
+components = []
+
+[[records]]
+id = "substance.hydroxyapatite"
+name = "hydroxyapatite"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "b,d"
+source = "project-candidates"
+[records.structure]
+formula = "Ca5(PO4)3OH"
+phase = "s"
+description = "Ca5(PO4)3OH (USGS B2131 HYDROXYAPATITE, printed p.30 and p.302). The hydroxyl end-member apatite of bone mineral and low-fluorine phosphate lots."
+components = []
+
+[[records]]
+id = "substance.monocalcium_phosphate_monohydrate"
+name = "monocalcium phosphate monohydrate"
+aliases = ["MCPM"]
+kind = "crystal"
+priority = "one"
+domain = "d,i"
+source = "project-candidates"
+[records.structure]
+formula = "Ca(H2PO4)2·H2O"
+phase = "s"
+description = "Ca(H2PO4)2·H2O, the water-soluble calcium phosphate formed when bone ash or phosphate rock is acidulated with sulfuric acid."
+components = []
+
+[[records]]
+id = "substance.dicalcium_phosphate_dihydrate"
+name = "dicalcium phosphate dihydrate"
+aliases = ["brushite", "DCPD"]
+kind = "crystal"
+priority = "one"
+domain = "d,i"
+source = "project-candidates"
+[records.structure]
+formula = "CaHPO4·2H2O"
+phase = "s"
+description = "CaHPO4·2H2O (brushite), the citrate-soluble (available, non-water-soluble) calcium phosphate formed during under-acidulation or curing."
+components = []
+
+[[records]]
+id = "substance.strengite"
+name = "strengite"
+aliases = ["iron(III) phosphate dihydrate"]
+kind = "crystal"
+priority = "one"
+domain = "d"
+source = "project-candidates"
+[records.structure]
+formula = "FePO4·2H2O"
+phase = "s"
+description = "FePO4·2H2O (USGS B2131 STRENGITE, printed p.30). Representative insoluble iron(III) phosphate formed by reversion when iron oxide impurities react with soluble phosphate."
+components = []
+
+[[records]]
+id = "substance.berlinite"
+name = "berlinite"
+aliases = ["aluminium phosphate"]
+kind = "crystal"
+priority = "one"
+domain = "d"
+source = "project-candidates"
+[records.structure]
+formula = "AlPO4"
+phase = "s"
+description = "AlPO4 (USGS B2131 BERLINITE, printed p.30). Representative insoluble aluminium phosphate formed by reversion when alumina impurities react with soluble phosphate."
+components = []
+
+[[records]]
+id = "substance.fluorite"
+name = "fluorite"
+aliases = ["fluorspar"]
+kind = "crystal"
+priority = "one"
+domain = "d"
+source = "project-candidates"
+[records.structure]
+formula = "CaF2"
+phase = "s"
+description = "CaF2 (USGS B2131 FLUORITE, printed p.24 and p.258)."
+components = []
+
+[[records]]
+id = "substance.hydrogen_fluoride"
+name = "hydrogen fluoride"
+aliases = []
+kind = "molecule"
+priority = "one"
+domain = "d,e"
+source = "project-candidates"
+[records.structure]
+formula = "HF"
+phase = "g"
+description = "HF ideal gas (USGS B2131 HYDROGEN FLUORIDE, printed p.24 and p.259). Evolved when fluorapatite is acidulated with sulfuric acid [simplification: SiF4 not split out]."
+components = []
+
+[[records]]
+id = "substance.mascagnite"
+name = "mascagnite"
+aliases = ["ammonium sulfate, crystalline"]
+kind = "crystal"
+priority = "one"
+domain = "d,i"
+source = "project-candidates"
+[records.structure]
+formula = "(NH4)2SO4"
+phase = "s"
+description = "(NH4)2SO4 orthorhombic crystals (USGS B2131 MASCAGNITE, printed p.29 and p.294). The solid salt crystallized from ammonia liquor neutralized with sulfuric acid."
+components = []
+
+[[records]]
+id = "substance.magnesium_ammonium_phosphate_hexahydrate"
+name = "magnesium ammonium phosphate hexahydrate"
+aliases = ["struvite"]
+kind = "crystal"
+priority = "one"
+domain = "d,e"
+source = "project-candidates"
+[records.structure]
+formula = "MgNH4PO4·6H2O"
+phase = "s"
+description = "MgNH4PO4·6H2O, the crystalline precipitate thrown down by magnesia mixture in the gravimetric determination of phosphorus before ignition to Mg2P2O7."
+components = []
+
+[[records]]
+id = "substance.magnesium_pyrophosphate"
+name = "magnesium pyrophosphate"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "d,e"
+source = "project-candidates"
+[records.structure]
+formula = "Mg2P2O7"
+phase = "s"
+description = "Mg2P2O7, the anhydrous weighing form obtained by igniting magnesium ammonium phosphate hexahydrate in the gravimetric determination of phosphorus."
+components = []
+
+[[records]]
+id = "aqueous.po4_3minus"
+name = "phosphate ion"
+aliases = []
+kind = "ion"
+priority = "one"
+domain = "d,e"
+source = "project-candidates"
+[records.structure]
+formula = "PO4^3-"
+phase = "aq"
+description = "PO4^3-(aq) standard state (USGS B2131 printed p.18)."
+components = []
+
+[[records]]
+id = "aqueous.h2po4_minus"
+name = "dihydrogen phosphate ion"
+aliases = []
+kind = "ion"
+priority = "one"
+domain = "d,e"
+source = "project-candidates"
+[records.structure]
+formula = "H2PO4-"
+phase = "aq"
+description = "H2PO4-(aq), the principal dissolved phosphate species in an aqueous or weak-acid analytical extract."
+components = []
+
+[[records]]
+id = "aqueous.hpo4_2minus"
+name = "hydrogen phosphate ion"
+aliases = []
+kind = "ion"
+priority = "one"
+domain = "d,e"
+source = "project-candidates"
+[records.structure]
+formula = "HPO4^2-"
+phase = "aq"
+description = "HPO4^2-(aq) in aqueous phosphate extracts."
+components = []
+
+[[records]]
+id = "aqueous.h3po4_aq"
+name = "phosphoric acid, aqueous"
+aliases = []
+kind = "molecule"
+priority = "one"
+domain = "d,e"
+source = "project-candidates"
+[records.structure]
+formula = "H3PO4"
+phase = "aq"
+description = "Undissociated aqueous orthophosphoric acid H3PO4(aq) in acid digests."
+components = []
+
+[[records]]
+id = "material.bone_ash"
+name = "bone ash"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "b,d"
+source = "project-candidates"
+[records.structure]
+description = "Calcined bone ash lot (ACID2b): whitlockite Ca3(PO4)2 and/or hydroxyapatite Ca5(PO4)3OH with calcium carbonate CaCO3, silica SiO2 and moisture in the lot's stated amounts."
+components = ["substance.whitlockite", "substance.hydroxyapatite", "species.legacy_023", "substance.quartz", "species.legacy_001"]
+
+[[records]]
+id = "material.phosphate_rock"
+name = "phosphate rock"
+aliases = []
+kind = "natural_feed"
+priority = "one"
+domain = "d"
+source = "project-candidates"
+[records.structure]
+description = "Phosphate rock lot as mined or ground (ACID2b): fluorapatite Ca5(PO4)3F (with optional whitlockite or hydroxyapatite) and its gangue and impurities (calcite CaCO3, quartz SiO2, hematite Fe2O3, alumina Al2O3, moisture H2O) in the lot's stated amounts."
+components = ["substance.fluorapatite", "substance.whitlockite", "substance.hydroxyapatite", "species.legacy_023", "substance.quartz", "species.legacy_072", "substance.alumina", "species.legacy_001"]
+
+[[records]]
+id = "material.sulfuric_acid"
+name = "sulfuric acid solution"
+aliases = ["chamber acid", "Glover acid"]
+kind = "material"
+priority = "one"
+domain = "d,e"
+source = "project-candidates"
+[records.structure]
+description = "Aqueous sulfuric acid lot (ACID2b): H2SO4(l) and H2O(l) in the lot's stated amounts (e.g. 50 deg Be chamber acid at ~62.3 wt % H2SO4 or 60 deg Be acid at ~77.7 wt % H2SO4)."
+components = ["species.legacy_047", "species.legacy_001"]
+
+[[records]]
+id = "material.hydrochloric_acid"
+name = "hydrochloric acid solution"
+aliases = ["muriatic acid"]
+kind = "material"
+priority = "one"
+domain = "d,e"
+source = "project-candidates"
+[records.structure]
+description = "Aqueous hydrochloric acid lot recovered from the water absorption tower (ACID2b): H+(aq), Cl-(aq) and H2O(l) in the lot's stated amounts."
+components = ["species.legacy_003", "species.legacy_011", "species.legacy_001"]
+
+[[records]]
+id = "material.hcl_generator_gas"
+name = "hydrogen chloride off-gas"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "d,e"
+source = "project-candidates"
+[records.structure]
+description = "Gas stream from a salt-and-sulfuric-acid pan/roaster or leaving a water absorption tower (ACID2b): HCl(g), water vapour H2O(g) and carrier gases (N2, O2, CO2)."
+components = ["species.legacy_048", "species.legacy_002", "species.legacy_054", "species.legacy_053", "species.legacy_015"]
+
+[[records]]
+id = "material.salt_cake"
+name = "salt cake"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "d,e"
+source = "project-candidates"
+[records.structure]
+description = "Solid residue of reacting common salt with sulfuric acid (ACID2b): sodium sulfate Na2SO4, sodium hydrogen sulfate NaHSO4, unreacted NaCl and remaining acid or moisture."
+components = ["species.legacy_036", "species.legacy_046", "species.legacy_020", "species.legacy_047", "species.legacy_001"]
+
+[[records]]
+id = "material.superphosphate"
+name = "ordinary superphosphate"
+aliases = ["acid phosphate", "superphosphate of lime"]
+kind = "formulation"
+priority = "one"
+domain = "d,i"
+source = "project-candidates"
+[records.structure]
+description = "Ordinary superphosphate lot after mixing and curing (ACID2b): water-soluble monocalcium phosphate monohydrate Ca(H2PO4)2·H2O, citrate-soluble dicalcium phosphate dihydrate CaHPO4·2H2O, gypsum CaSO4·2H2O, anhydrite CaSO4, unreacted calcium phosphates, iron and aluminium phosphate reversion products (FePO4·2H2O, AlPO4), gangue (quartz, unreacted oxides/calcite), free H2SO4 and free moisture H2O."
+components = ["substance.monocalcium_phosphate_monohydrate", "substance.dicalcium_phosphate_dihydrate", "substance.whitlockite", "substance.fluorapatite", "substance.hydroxyapatite", "species.legacy_035", "species.legacy_034", "substance.strengite", "substance.berlinite", "species.legacy_047", "species.legacy_023", "substance.quartz", "species.legacy_072", "substance.alumina", "species.legacy_001"]
+
+[[records]]
+id = "material.ammonium_sulfate_crystal"
+name = "ammonium sulfate crystals"
+aliases = ["sulfate of ammonia"]
+kind = "material"
+priority = "one"
+domain = "d,i"
+source = "project-candidates"
+[records.structure]
+description = "Crystallized ammonium sulfate lot separated from its mother liquor (ACID2b): crystalline mascagnite (NH4)2SO4 with any entrained moisture or co-crystallized ammonium chloride."
+components = ["substance.mascagnite", "species.legacy_030", "species.legacy_001"]
+
+[[records]]
+id = "material.ammonium_sulfate_mother_liquor"
+name = "ammonium sulfate mother liquor"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "d,i"
+source = "project-candidates"
+[records.structure]
+description = "Aqueous mother liquor remaining after ammonium sulfate crystallization (ACID2b): water H2O(l) with saturated dissolved NH4+(aq) and SO4^2-(aq), any excess acid H+(aq), chloride Cl-(aq) and unvolatilized NH3(aq)."
+components = ["species.legacy_001", "species.legacy_019", "species.legacy_012", "species.legacy_011", "species.legacy_003", "species.legacy_018"]
+
+[[records]]
+id = "material.phosphate_extract"
+name = "phosphate analytical extract"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "d,e"
+source = "project-candidates"
+[records.structure]
+description = "Filtered aqueous extract or acid digest of a phosphate sample on the analytical bench (ACID2b), holding the extracted phosphorus before precipitation with magnesia mixture."
+components = ["species.legacy_001", "aqueous.h3po4_aq", "aqueous.h2po4_minus", "aqueous.hpo4_2minus", "species.legacy_003", "species.legacy_011", "species.legacy_012", "species.legacy_007"]
+
+[[records]]
+id = "material.phosphate_precipitate"
+name = "magnesium ammonium phosphate precipitate"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "d,e"
+source = "project-candidates"
+[records.structure]
+description = "Filtered precipitate of magnesium ammonium phosphate hexahydrate MgNH4PO4·6H2O prior to ignition (ACID2b)."
+components = ["substance.magnesium_ammonium_phosphate_hexahydrate", "species.legacy_001"]
+
+[[records]]
+id = "material.ignited_pyrophosphate"
+name = "ignited magnesium pyrophosphate"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "d,e"
+source = "project-candidates"
+[records.structure]
+description = "Anhydrous Mg2P2O7 residue in the crucible after igniting magnesium ammonium phosphate hexahydrate for gravimetric weighing (ACID2b)."
+components = ["substance.magnesium_pyrophosphate"]
+
+[[sources]]
+id = "us-census-1900-chemicals"
+citation = "Munroe, C.E. and Chatard, T.M. (1902), Twelfth Census of the United States, Taken in the Year 1900, Manufactures, Part IV, Selected Industries: Chemicals and Allied Products, Census Bulletin No. 210 (Vol. X, Part IV, pp. 525-679), Washington: United States Census Office"
+url = "https://www2.census.gov/library/publications/decennial/1900/volume-10/1900_v10-p4-12.pdf"
+retrieved = "2026-11-21"
+revision = "US Census Bureau PDF (158 pages); Table 9 p.534, muriatic acid p.538, fertilizers and superphosphate pp.561-567 read from the text and page images"
+sha256 = "9a7405de0adaddf7930668a0977b2d15fbef464ad9b450109364bbf6405a27e7"
+permission = "cleared"
+terms_quote = "Copyright protection under this title is not available for any work of the United States Government"
+terms_url = "https://www.copyright.gov/title17/92chap1.html#105"
+scope = "Work of the United States Census Office (federal government), published 1902 (also public domain in the United States by publication date before 1931). Used for historical comparison in ACID2a section 6 and ACID2b (not fitted into model parameters): Table 9 p.534 (chamber acid 50 deg Be = 62.18-62.5 % H2SO4, 60 deg Be = 77.67 %, 66 deg Be = 93.19 %); p.538 (muriatic acid 20 deg Be); p.564 (ordinary superphosphate manufacture from equal weights of ground phosphate rock ~60 % BPL and 50 deg Be chamber acid with ~10 % hot gas and steam loss of H2O, CO2 and fluorine compounds, yielding 2,000 lb superphosphate from 2,222 lb mix, i.e. 556 kg rock + 556 kg chamber acid -> 1,000 kg superphosphate). No images redistributed."
+
+[[sources]]
+id = "usgs-ar21-1901-phosphate"
+citation = "Parker, E.W. (1901), Twenty-First Annual Report of the United States Geological Survey to the Secretary of the Interior, 1899-1900, Part VI (continued): Mineral Resources of the United States, 1899 — Nonmetallic Products, Except Coal and Oil (Phosphate Rock, Sulfur and Pyrite), Washington: Government Printing Office"
+url = "https://pubs.usgs.gov/ar/21-6b/report.pdf"
+retrieved = "2026-11-21"
+revision = "Original USGS PDF (646 pages); Phosphate Rock section read for commercial rock grades and mining districts"
+sha256 = "991de92941a6372dbbbd5872aede65e1acdeb9409493792f813017ea86ef26fb"
+permission = "cleared"
+terms_quote = "USGS-authored or produced data and information are considered to be in the U.S. public domain"
+terms_url = "https://www.usgs.gov/faqs/are-usgs-reportspublications-copyrighted"
+scope = "USGS Annual Report authored by USGS staff and printed by the Government Printing Office (1901). Used for historical context of South Carolina and Florida phosphate rock grades (55-78 % BPL, corresponding to ~25-36 % P2O5). No third-party tables or figures redistributed."
+
+[[sources]]
+id = "nbs-moreno-1966"
+citation = "Moreno, E.C., Gregory, T.M. and Brown, W.E. (1966), Solubility of CaHPO4·2H2O and formation of ion pairs in the system Ca(OH)2 - H3PO4 - H2O at 37.5 C, Journal of Research of the National Bureau of Standards 70A(6), 545-552"
+url = "https://nvlpubs.nist.gov/nistpubs/jres/70A/jresv70An6p545_A1b.pdf"
+retrieved = "2026-11-21"
+revision = "Original NIST PDF (8 pages)"
+sha256 = "00b36f838e61f2fb6afe03d618a3cf768eee5ac55d6ca3d4e677cf308c06cf13"
+permission = "on_hold"
+terms_quote = "Research Associates, American Dental Association, National Bureau of Standards, Washington, D.C. 20234"
+terms_url = "https://www.nist.gov/open/copyright-fair-use-and-licensing-statements-srd-data-software-and-technical-series-publications"
+scope = "ON HOLD (ACID2a / ACID2b 2026-11-22): the authors were Research Associates of the American Dental Association at NBS, not NBS federal employees, and the NIST public-domain statement covers works authored by NIST employees only; furthermore, the dilute 37.5 C brushite solubility data do not cover concentrated superphosphate pastes. Zero numerical values are imported into the ledger or used by the solver."

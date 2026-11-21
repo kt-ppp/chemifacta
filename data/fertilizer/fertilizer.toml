@@ -1,0 +1,129 @@
+# ACID2b provisional and simplified settings of the acid and fertilizer model (2026-11-22).
+# Nothing here is a measured property; thermochemical values at 298.15 K are in data/ledger/usgs-b2131.toml.
+schema_version = 1
+classification = "provisional"
+
+[hcl_generator]
+# Salt + H2SO4 reaction temperature range [provisional], K (350 K to 950 K).
+minimum_k = 350.0
+maximum_k = 950.0
+# Roasting onset temperature above which NaHSO4 + NaCl -> Na2SO4 + HCl proceeds [provisional], K (523.15 K = 250 C).
+roasting_onset_k = 523.15
+roasting_full_k = 773.15
+# Characteristic reaction time constant for the pan/roaster hold [simplification], s.
+time_constant_s = 900.0
+# Setup + cooling time around the hold for RT1 research time [provisional], s.
+handling_s = 1200.0
+
+[hcl_absorption]
+# Allowed inlet water/coolant temperature range [provisional], K.
+minimum_inlet_k = 273.15
+boiling_k = 373.15
+# Maximum HCl mass fraction upper bound at 293.15 K (20 C) and at 373.15 K (100 C) [simplification:
+# finite-concentration HCl-H2O VLE tables have unconfirmed permissions; this linear upper bound
+# decreases from 38 wt % at 293.15 K to the ~20 wt % boiling limit at 373.15 K].
+max_mass_fraction_at_293k = 0.38
+max_mass_fraction_at_boiling = 0.20
+reference_vle_k = 293.15
+# Specific heat capacity of liquid water/acid for the absorber thermal balance [provisional], J/(kg K).
+liquid_cp_j_per_kg_k = 4184.0
+# Default operation duration for a bench absorption pass [provisional], s.
+handling_s = 600.0
+
+[superphosphate]
+# Initial share of the stoichiometric acidulation bound reached during mixing and den solidification
+# before multi-day curing [simplification].
+initial_conversion_share = 0.78
+# Curing time constant [provisional], days, and days at which the stoichiometric upper bound is reached
+# [simplification: TASK item 2, no cleared curing kinetic table in the ledger].
+curing_time_constant_days = 4.0
+upper_bound_days = 14.0
+maximum_curing_days = 365.0
+# Share of remaining unreacted phosphate that reacts with monocalcium phosphate during curing when free
+# H2SO4 is exhausted to form citrate-soluble dicalcium phosphate dihydrate [simplification].
+dcpd_conversion_share = 0.65
+# Share of iron and aluminium oxide impurities that react with acid/MCPM during mixing and full curing
+# to form insoluble strengite (FePO4·2H2O) and berlinite (AlPO4) [simplification].
+initial_reversion_share = 0.15
+cured_reversion_share = 0.30
+# Fraction of free liquid water driven off as steam by exothermic mixing heat per mole of H2SO4 reacted,
+# mol H2O(g) per mol H2SO4 reacted, capped by available free water after hydration [simplification].
+steam_evaporated_per_mol_acid = 1.35
+# Free moisture + free acid mass fraction threshold above which the product is a wet sticky paste
+# rather than a friable solid [provisional].
+wet_paste_threshold = 0.12
+# Bench mixing and solidification handling time for RT1 [provisional], s (1 hour mixing + den setting).
+mix_handling_s = 3600.0
+
+[ammonium_sulfate]
+# Allowed crystallization temperature range [provisional], K.
+minimum_k = 273.15
+maximum_k = 373.15
+# Linear solubility bound of (NH4)2SO4 in water [simplification], kg (NH4)2SO4 per kg H2O:
+# s(T) = solubility_at_273k + solubility_slope_per_k * (T - 273.15).
+solubility_at_273k_kg_per_kg_water = 0.706
+solubility_slope_per_k = 0.00334
+# Base fraction of uncaptured or unneutralized free NH3(aq) that volatilizes as NH3(g) even with
+# zero water evaporation; scales to 1.0 as evaporate_water_share -> 1.0 [simplification].
+base_unneutralized_volatilization_share = 0.35
+# Maximum allowed water evaporation share in a crystallization batch [provisional].
+maximum_evaporate_share = 0.98
+# Bench neutralization, evaporation and crystallization time for RT1 [provisional], s.
+crystallize_s = 2400.0
+
+[analysis]
+# Sample mass bounds for analytical titration and gravimetric phosphorus assay [provisional], kg.
+minimum_sample_kg = 0.0005
+maximum_sample_kg = 0.250
+# Standard NaOH titrant concentration for acid titration [provisional], mol/L (= kmol/m3).
+standard_naoh_mol_per_l = 1.0
+# Burette resolution and random half-width [provisional], m3 (0.05 mL = 5e-8 m3).
+burette_resolution_m3 = 5.0e-8
+burette_half_width_m3 = 5.0e-8
+# Minimum and maximum ignition temperature for MgNH4PO4·6H2O -> Mg2P2O7 [provisional], K.
+minimum_ignition_k = 873.15
+maximum_ignition_k = 1473.15
+# RT1 operation durations [provisional], s.
+titrate_s = 600.0
+extract_s = 1800.0
+precipitate_s = 1800.0
+ignite_s = 2700.0
+observe_s = 60.0
+
+[bench]
+# Standard ACID2b bench stocks [provisional].
+salt_kg = 1.0
+salt_nacl_fraction = 0.985
+salt_water_fraction = 0.015
+chamber_acid_kg = 2.0
+chamber_acid_h2so4_fraction = 0.623
+strong_acid_kg = 1.0
+strong_acid_h2so4_fraction = 0.777
+water_kg = 5.0
+# Calcined bone ash: 78 % Ca3(PO4)2 (~35.7 % P2O5), 12 % CaCO3, 8 % SiO2, 2 % H2O.
+bone_ash_kg = 1.0
+bone_ash_whitlockite = 0.78
+bone_ash_calcite = 0.12
+bone_ash_quartz = 0.08
+bone_ash_water = 0.02
+# South Carolina land rock (~60 % BPL = 27.5 % P2O5): 65.1 % Ca5(PO4)3F, 11.0 % CaCO3, 18.9 % SiO2,
+# 2.0 % Fe2O3, 1.5 % Al2O3, 1.5 % H2O.
+sc_rock_kg = 1.0
+sc_rock_fluorapatite = 0.651
+sc_rock_calcite = 0.110
+sc_rock_quartz = 0.189
+sc_rock_hematite = 0.020
+sc_rock_alumina = 0.015
+sc_rock_water = 0.015
+# High-grade Florida rock (32.0 % P2O5 comparison basis, ACID2a section 6): 75.77 % Ca5(PO4)3F,
+# 6.0 % CaCO3, 12.23 % SiO2, 2.5 % Fe2O3, 2.0 % Al2O3, 1.5 % H2O.
+fl_rock_kg = 1.0
+fl_rock_fluorapatite = 0.7577
+fl_rock_calcite = 0.0600
+fl_rock_quartz = 0.1223
+fl_rock_hematite = 0.0250
+fl_rock_alumina = 0.0200
+fl_rock_water = 0.0150
+# Coke-oven ammonia liquor stock (MET1d-1 / MET1b-2 retort liquor, 2.5 wt % NH3 in water).
+ammonia_liquor_kg = 2.0
+ammonia_liquor_nh3_fraction = 0.025

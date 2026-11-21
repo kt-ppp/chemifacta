@@ -4,6 +4,7 @@ pub mod ammonia_recovery;
 mod brine_adapter;
 pub mod brine_purification;
 mod chemistry;
+pub mod fertilizer;
 pub mod glass;
 pub mod lime;
 pub use brine_adapter::*;
@@ -89,6 +90,9 @@ pub struct Lab {
     /// CER1b-2 lime bench (lots as the metallurgy bench, lime operations;
     /// specimens cure with the clock).
     lime_mode: bool,
+    /// ACID2b acid and fertilizer bench (HCl absorption, superphosphate,
+    /// ammonium sulfate, phosphorus gravimetric analysis, acid titration).
+    fertilizer_mode: bool,
     equilibrium_settings: std::collections::BTreeMap<String, EquilibriumSettings>,
     chemistry: Chemistry,
     initial: Bench,
@@ -158,6 +162,7 @@ impl Lab {
             metallurgy_mode: false,
             glass_mode: false,
             lime_mode: false,
+            fertilizer_mode: false,
             formation_offset_j: 0.0,
             equilibrium_settings: Default::default(),
             seed,
@@ -291,6 +296,13 @@ impl Lab {
                     *expected.elements_mol.entry(element.clone()).or_default() += n;
                 }
             }
+            // ACID2b gases leaving to the hood/room and analytical aliquots
+            // or filtrates leaving to the drain.
+            if let Warning::Fertilizer(e) = warning {
+                for (element, n) in e.atmosphere_exchange() {
+                    *expected.elements_mol.entry(element.clone()).or_default() += n;
+                }
+            }
         }
         check_conservation(&expected, &result.after, self.brine_mode)?;
         let heat = &mut result.heat;
@@ -347,7 +359,14 @@ impl Lab {
     fn for_record(record: &ExperimentRecord) -> Result<Self, LabError> {
         // MET1c: the metallurgy bench too (as `replay`), so research work can
         // replay a prefix of its record.
-        let lab = if record.manifest.models.iter().any(|x| x == lime::MODEL_TAG) {
+        let lab = if record
+            .manifest
+            .models
+            .iter()
+            .any(|x| x == fertilizer::MODEL_TAG)
+        {
+            Self::new_fertilizer(record.initial.clone(), record.seed)?
+        } else if record.manifest.models.iter().any(|x| x == lime::MODEL_TAG) {
             Self::new_lime(record.initial.clone(), record.seed)?
         } else if record.manifest.models.iter().any(|x| x == glass::MODEL_TAG) {
             Self::new_glass(record.initial.clone(), record.seed)?
@@ -389,7 +408,14 @@ impl Lab {
     }
 
     pub fn replay(record: &ExperimentRecord) -> Result<Self, LabError> {
-        let mut lab = if record.manifest.models.iter().any(|x| x == lime::MODEL_TAG) {
+        let mut lab = if record
+            .manifest
+            .models
+            .iter()
+            .any(|x| x == fertilizer::MODEL_TAG)
+        {
+            Self::new_fertilizer(record.initial.clone(), record.seed)?
+        } else if record.manifest.models.iter().any(|x| x == lime::MODEL_TAG) {
             Self::new_lime(record.initial.clone(), record.seed)?
         } else if record.manifest.models.iter().any(|x| x == glass::MODEL_TAG) {
             Self::new_glass(record.initial.clone(), record.seed)?
@@ -480,6 +506,11 @@ impl Lab {
                         }
                     }
                     if let Warning::Lime(e) = w {
+                        for (element, n) in e.atmosphere_exchange() {
+                            *expected.elements_mol.entry(element.clone()).or_default() += n;
+                        }
+                    }
+                    if let Warning::Fertilizer(e) = w {
                         for (element, n) in e.atmosphere_exchange() {
                             *expected.elements_mol.entry(element.clone()).or_default() += n;
                         }
@@ -1035,6 +1066,119 @@ impl Lab {
                     *sample_kg,
                 )?);
             }
+            Operation::GenerateHclGas {
+                salt,
+                salt_kg,
+                acid,
+                acid_kg,
+                residue,
+                off_gas,
+                settings,
+            } => self.generate_hcl_gas_op(
+                b, salt, *salt_kg, acid, *acid_kg, residue, off_gas, settings, r, rng,
+            )?,
+            Operation::AbsorbHclGas {
+                gas,
+                absorbent,
+                absorbent_kg,
+                recovered_acid,
+                residual_gas,
+                settings,
+            } => self.absorb_hcl_gas_op(
+                b,
+                gas,
+                absorbent,
+                *absorbent_kg,
+                recovered_acid,
+                residual_gas,
+                settings,
+                r,
+                rng,
+            )?,
+            Operation::MixSuperphosphate {
+                phosphate,
+                phosphate_kg,
+                acid,
+                acid_kg,
+                product,
+            } => self.mix_superphosphate_op(
+                b,
+                phosphate,
+                *phosphate_kg,
+                acid,
+                *acid_kg,
+                product,
+                r,
+                rng,
+            )?,
+            Operation::CureSuperphosphate { lot, days } => {
+                self.cure_superphosphate_op(b, lot, *days, r)?
+            }
+            Operation::CombineAmmoniaFeeds {
+                from,
+                into,
+                mass_kg,
+            } => self.combine_ammonia_feeds_op(b, from, into, *mass_kg, r, rng)?,
+            Operation::CrystallizeAmmoniumSulfate {
+                liquor,
+                liquor_kg,
+                acid,
+                acid_kg,
+                crystals,
+                mother_liquor,
+                settings,
+            } => self.crystallize_ammonium_sulfate_op(
+                b,
+                liquor,
+                *liquor_kg,
+                acid,
+                *acid_kg,
+                crystals,
+                mother_liquor,
+                settings,
+                r,
+                rng,
+            )?,
+            Operation::ExtractPhosphorus {
+                sample,
+                sample_kg,
+                extract,
+                mode,
+            } => self.extract_phosphorus_op(b, sample, *sample_kg, extract, *mode, r, rng)?,
+            Operation::PrecipitatePhosphorus {
+                extract,
+                precipitate,
+                magnesia_mg_mol,
+                ammonia_nh3_mol,
+            } => self.precipitate_phosphorus_op(
+                b,
+                extract,
+                precipitate,
+                *magnesia_mg_mol,
+                *ammonia_nh3_mol,
+                r,
+            )?,
+            Operation::IgnitePyrophosphate {
+                precipitate,
+                ignited,
+                temperature_k,
+            } => self.ignite_pyrophosphate_op(b, precipitate, ignited, *temperature_k, r, rng)?,
+            Operation::CalculatePhosphorusFraction {
+                pyrophosphate_kg,
+                sample_kg,
+                as_p2o5,
+            } => {
+                r.measurements.push(self.calculate_phosphorus_fraction_op(
+                    b,
+                    *pyrophosphate_kg,
+                    *sample_kg,
+                    *as_p2o5,
+                )?);
+            }
+            Operation::TitrateFertilizerAcid { lot, sample_kg } => {
+                self.titrate_fertilizer_acid_op(b, lot, *sample_kg, r, rng)?
+            }
+            Operation::ObserveFertilizer { lot } => self.observe_fertilizer_op(b, lot, r)?,
             Operation::ConfigureEquilibrium { vessel, settings } => {
                 if !self.brine_mode {
                     return Err(LabError::Invalid(

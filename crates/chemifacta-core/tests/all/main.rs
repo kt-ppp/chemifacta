@@ -1,3 +1,4 @@
+mod acid2b_fertilizer;
 mod alkali;
 mod ammonia_recovery;
 mod aqueous_equilibrium;
