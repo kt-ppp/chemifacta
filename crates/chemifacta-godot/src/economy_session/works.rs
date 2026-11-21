@@ -762,5 +762,50 @@ mod tests {
         assert_eq!(store[0]["item"], "charcoal");
         // The view never carries element amounts or analyses.
         assert!(!v.to_string().contains("element") && !v.to_string().contains("analysis"));
+        // MET1d-2: a blast furnace without ore in the warehouse.
+        let input = FurnaceInput {
+            fuel: FurnaceFuel::Charcoal,
+            limestone_kg_per_t: 500,
+            stove: false,
+            blast_c: None,
+        };
+        let quote = runtime
+            .quote_works(
+                &region,
+                &economy,
+                WorksKind::BlastFurnace,
+                at,
+                2_000_000,
+                None,
+                Some(input),
+            )
+            .unwrap();
+        let q = quote_view(&quote, 1);
+        assert_eq!(q["furnace"]["fuel"], "charcoal");
+        assert_eq!(q["furnace"]["limestone_t_per_t"], 0.5);
+        assert!(q["stove_silver"].as_u64().unwrap() > 0);
+        let furnace = runtime
+            .build_works_in(
+                &region,
+                WorksKind::BlastFurnace,
+                at,
+                2_000_000,
+                None,
+                Some(input),
+                &mut economy,
+                chemifacta_economy::LedgerRegion::HOME,
+            )
+            .unwrap();
+        runtime.advance_day(&mut region, &mut economy).unwrap();
+        let v = works_view(&runtime.works()[&furnace], &runtime, &region, settings);
+        assert_eq!(v["kind"], "blast_furnace");
+        assert_eq!(v["reason"], "no_ore");
+        assert_eq!(v["furnace"]["stove"], false);
+        assert_eq!(v["furnace"]["blast_c"], Value::Null);
+        assert_eq!(v["furnace"]["hold_up_t"], 0.0);
+        assert!(v["furnace"]["ambient_c"].as_f64().is_some());
+        assert!(!v.to_string().contains("element") && !v.to_string().contains("mol"));
+        // The pig iron market started with the furnace.
+        assert!(pig_iron_view(&economy, 1).is_object());
     }
 }

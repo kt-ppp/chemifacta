@@ -1072,8 +1072,8 @@ func hills_furnace() -> void:
 	for index in range(6): await process_frame
 	var dialog := inventory.find_child("PigIronSaleConfirmation", true, false) as ConfirmationDialog
 	if check(dialog != null and dialog.dialog_text == tr("works.pig_iron.sell_dialog") % [Bar.mass_text(float(quote.mass_kg)), region.city_name(3), Bar.grouped(str(int(quote.amount))), str(snappedf(float(quote.price_per_kg), 0.001)).trim_suffix(".0")], "MET1d-2 the pig iron sale's confirmation " + (dialog.dialog_text if dialog != null else "")):
-		await RenderingServer.frame_post_draw
 		if not output.is_empty():
+			await RenderingServer.frame_post_draw
 			check(root.get_texture().get_image().save_png(output.path_join("met1d2-sale.png")) == OK, "save met1d2-sale.png")
 		dialog.confirmed.emit()
 		for index in range(6): await process_frame
