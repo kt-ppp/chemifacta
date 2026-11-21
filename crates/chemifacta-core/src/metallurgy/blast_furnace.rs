@@ -877,13 +877,12 @@ fn slag_masses(a: &Amounts, p: &Products, st: &States) -> SlagMasses {
 /// The liquidus judgement of a slag's masses (the furnace's hearth rule).
 fn judgement_of(s: &SlagMasses) -> Result<Judgement, Error> {
     let m = &data()?.model;
-    let liquidus = slag::liquidus(s.cao, s.al2o3, s.sio2, s.mgo, s.other)?;
-    Ok(slag::judge(
-        liquidus,
+    slag::judge_slag(
+        [s.cao, s.al2o3, s.sio2, s.mgo, s.other],
         m.hearth_k,
         m.hearth_max_k,
         m.slag_superheat_k,
-    ))
+    )
 }
 
 /// Enthalpies of the pig iron and slag at the hearth.
@@ -1175,7 +1174,10 @@ pub fn fuel_needed(
             low = mid;
         }
     }
-    Ok(Some(high))
+    // A hair above the bracket's end, so that the lots built from it (whose
+    // amounts round differently from the per-kg sums) stay on the closing
+    // side where the slag's judgement changes with its ash (MET1d-2b.1).
+    Ok(Some(high * (1.0 + 1e-9)))
 }
 
 fn check_operation(op: &Operation) -> Result<(), Error> {

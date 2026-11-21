@@ -125,15 +125,25 @@ fn magnesia_other_oxides_and_the_range() {
         liquidus(35.0, 5.0, 60.0, 3.0, 0.0).unwrap(),
         Liquidus::Outside(OutOfRange::MagnesiaField)
     );
-    // The other oxides (FeO, alkalis, the unresolved ash ...) up to 5 %.
+    // The other oxides (FeO, alkalis, the unresolved ash ...) up to 10 % of
+    // the slag (MET1d-2b.1), with the ternary value unchanged.
+    assert_eq!(
+        liquidus(35.0, 5.0, 60.0, 0.0, 11.0).unwrap().kelvin(),
+        ternary(35.0, 5.0, 60.0).kelvin()
+    );
+    assert_eq!(
+        liquidus(35.0, 5.0, 60.0, 0.0, 11.2).unwrap(),
+        Liquidus::Outside(OutOfRange::OtherOxides)
+    );
+    // MgO counted as a minor oxide adds to the same 10 %.
     assert!(
-        liquidus(35.0, 5.0, 60.0, 0.0, 5.0)
+        liquidus(35.0, 5.0, 60.0, 0.5, 10.5)
             .unwrap()
             .kelvin()
             .is_some()
     );
     assert_eq!(
-        liquidus(35.0, 5.0, 60.0, 0.0, 5.3).unwrap(),
+        liquidus(35.0, 5.0, 60.0, 0.9, 10.5).unwrap(),
         Liquidus::Outside(OutOfRange::OtherOxides)
     );
     assert_eq!(
@@ -161,6 +171,22 @@ fn the_hearth_follows_the_slag_within_the_data() {
     // Outside the measured range: not flowing, the hearth at the floor.
     let j = judge(ternary(20.0, 0.0, 80.0), floor, cap, 0.0);
     assert!(!j.flows && j.hearth_k == floor);
+    // MET1d-2b.1: outside the range only through the other oxides or MgO,
+    // the slag does not flow but the hearth stays at the ternary liquidus
+    // (more ash over the limit must not make the hearth cheaper); without a
+    // ternary value the hearth is at the floor.
+    let j = slag::judge_slag([40.0, 5.0, 55.0, 0.0, 12.0], floor, cap, 0.0).unwrap();
+    assert_eq!(j.liquidus, Liquidus::Outside(OutOfRange::OtherOxides));
+    assert!(!j.flows && (j.hearth_k - k(1449.0)).abs() < 1e-6);
+    let j = slag::judge_slag([35.0, 5.0, 60.0, 3.0, 0.0], floor, cap, 0.0).unwrap();
+    assert!(!j.flows && (j.hearth_k - k(1408.0)).abs() < 1e-6);
+    let j = slag::judge_slag([55.0, 5.0, 40.0, 0.0, 20.0], floor, cap, 0.0).unwrap();
+    assert!(!j.flows && j.hearth_k == cap);
+    let j = slag::judge_slag([20.0, 0.0, 80.0, 0.0, 0.0], floor, cap, 0.0).unwrap();
+    assert!(!j.flows && j.hearth_k == floor);
+    // Within the range, the same as `judge`.
+    let j = slag::judge_slag([40.0, 5.0, 55.0, 0.0, 1.0], floor, cap, 0.0).unwrap();
+    assert_eq!(j, judge(ternary(40.0, 5.0, 55.0), floor, cap, 0.0));
     // Deterministic.
     assert_eq!(
         format!("{:?}", ternary(37.3, 12.1, 50.6)),

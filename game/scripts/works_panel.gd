@@ -516,8 +516,8 @@ static func add_details(details: VBoxContainer, works: Dictionary, read: Diction
 	var remove := View.button(details, str(TranslationServer.translate("works.button.remove")), func(): confirm_remove(details, id, kind, region))
 	remove.name = "WorksRemove_%d" % id
 	# The simplifications of the works (design 「追加 2」7; MET1d-2 the furnace's;
-	# MET1d-2b: the third line is the liquidus note instead of the alumina one).
-	var notes: Array = ["works.furnace.note_model", "works.furnace.note_slag", "works.furnace.note_liquidus"] if kind == "blast_furnace" else ["works.note.simplified"]
+	# MET1d-2b.1: the model note and the liquidus note only).
+	var notes: Array = ["works.furnace.note_model", "works.furnace.note_liquidus"] if kind == "blast_furnace" else ["works.note.simplified"]
 	for index in notes.size():
 		var simplified := View.label(str(TranslationServer.translate(str(notes[index]))), "MutedLabel", true)
 		simplified.name = ("WorksNote_%d" % id) + ("" if index == 0 else "_%d" % index)

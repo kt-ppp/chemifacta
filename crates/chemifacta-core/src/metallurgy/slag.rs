@@ -12,8 +12,12 @@
 //! the two planes when the 10 % plane has a triangle of the same field there;
 //! otherwise MgO up to 1 % is counted with the other oxides [provisional]
 //! and the ternary value is used. The other oxides (everything but CaO,
-//! Al2O3, SiO2 and interpolated MgO) may make up at most 5 % of the slag
-//! [provisional]. Outside these limits the slag is outside the measured range:
+//! Al2O3, SiO2 and interpolated MgO) may make up at most 10 % of the slag
+//! [provisional, MET1d-2b.1], and up to that share the ternary value is used
+//! as it is: such oxides (FeO, MnO, the alkalis, ...) usually lower the
+//! liquidus, so the judgement errs on the side of a slag that does not flow
+//! and of a hotter hearth [conservative simplification]. Outside these limits
+//! the slag is outside the measured range:
 //! no value is made up. Viscosity is not modelled: a slag above its liquidus
 //! counts as flowing [simplification].
 //! Deterministic: fixed data order, no randomness.
@@ -86,8 +90,10 @@ struct Prepared {
 }
 
 /// Share of the slag the oxides outside the system may make up, %
-/// [provisional, coordinator's answer (2)].
-pub const OTHER_OXIDES_MAX_PERCENT: f64 = 5.0;
+/// [provisional; MET1d-2b 5 %, MET1d-2b.1 10 %]. Up to it the ternary
+/// liquidus is used unchanged (the other oxides usually lower it: a
+/// conservative judgement).
+pub const OTHER_OXIDES_MAX_PERCENT: f64 = 10.0;
 /// MgO counted with the other oxides where the 10 % plane has no triangle of
 /// the field, % [provisional, coordinator's answer (2)].
 pub const MGO_MINOR_PERCENT: f64 = 1.0;
@@ -216,7 +222,7 @@ pub enum OutOfRange {
     Magnesia,
     /// MgO above 1 % where the 10 % plane has no triangle of the same field.
     MagnesiaField,
-    /// The oxides outside the system exceed 5 % of the slag.
+    /// The oxides outside the system exceed 10 % of the slag.
     OtherOxides,
 }
 
@@ -345,4 +351,39 @@ pub fn judge(liquidus: Liquidus, floor_k: f64, cap_k: f64, superheat_k: f64) -> 
         hearth_k,
         flows,
     }
+}
+
+/// The ternary liquidus of a CaO:Al2O3:SiO2 ratio alone (MgO and the other
+/// oxides left out), K; None outside the triangles.
+pub fn ternary_kelvin(cao: f64, al2o3: f64, sio2: f64) -> Result<Option<f64>, Error> {
+    let data = prepared()?;
+    if cao + al2o3 + sio2 <= 0.0 {
+        return Ok(None);
+    }
+    Ok(on_plane(&data.triangles, 0, None, xy(cao, al2o3, sio2)).map(|(k, _)| k))
+}
+
+/// The judgement of a slag from its masses ([`liquidus`] and [`judge`]). A
+/// slag outside the range only through its MgO or its other oxides still has
+/// a CaO:Al2O3:SiO2 ratio inside the triangles: it does not flow, and its
+/// hearth stays at that ternary liquidus (MET1d-2b.1), so the heat a charge
+/// needs does not drop when more fuel ash pushes its slag over a limit. A
+/// slag without a ternary value has the hearth at the floor.
+pub fn judge_slag(
+    masses: [f64; 5],
+    floor_k: f64,
+    cap_k: f64,
+    superheat_k: f64,
+) -> Result<Judgement, Error> {
+    let [cao, al2o3, sio2, mgo, other] = masses;
+    let l = liquidus(cao, al2o3, sio2, mgo, other)?;
+    let mut j = judge(l, floor_k, cap_k, superheat_k);
+    if let Liquidus::Outside(
+        OutOfRange::OtherOxides | OutOfRange::Magnesia | OutOfRange::MagnesiaField,
+    ) = j.liquidus
+        && let Some(k) = ternary_kelvin(cao, al2o3, sio2)?
+    {
+        j.hearth_k = (k + superheat_k).clamp(floor_k, cap_k);
+    }
+    Ok(j)
 }

@@ -2518,7 +2518,6 @@ works.furnace.top_gas,炉頂ガス %s m³/日（うち熱風炉で燃やす %s m
 works.furnace.slag_stiff,スラグが流れにくく、炉の働きが落ちています。石灰石の量を見直してください。
 works.furnace.heat_short,炉の熱が足りず、生産が落ちています。
 works.furnace.note_model,高炉は、反応が平衡に近づく上限と熱の収支から計算しています。炉の中の詳しい流れは計算していません。
-works.furnace.note_slag,スラグが流れるかどうかは、組成の範囲で判定しています（暫定）。
 works.furnace.note_liquidus,スラグが流れるかどうかは、組成から液になる温度を補間して判定しています。粘りけは数えていません。
 works.furnace.slag_out_of_range,このスラグの組成は、判定に使う測定の範囲の外です。
 works.slag.dispose,スラグを処分する（%s 銀）
