@@ -2497,6 +2497,34 @@ works.error.not_land,この地点には建てられません（陸ではあり�
 works.error.temperature,この温度では計算できません。%d〜%d ℃ で選んでください。
 works.button.remove,撤去する
 works.confirm.remove,%sを撤去します。建設費は戻りません。よろしいですか？
-works.legend,△ 伐採所　□ 炭焼き窯　◆ コークス炉
+works.legend,△ 伐採所　□ 炭焼き窯　◆ コークス炉　▲ 高炉
 works.note.simplified,窯と炉の収率は、研究室とパイロットの試験の値をそのまま使っています。運ぶ日数と運賃はまだ数えていません。
 works.result.disposed,副産物を処分しました（%s 銀）。
+works.name.blast_furnace,高炉
+works.furnace.rate,1 日に装入する鉱石の量 %s t
+works.furnace.fuel,燃料
+works.furnace.limestone,石灰石（鉱石 1 t あたり）%s t
+works.furnace.blast,送風の温度 %d ℃
+works.furnace.stove_check,熱風炉をつける（建設費 %s 銀）
+works.furnace.stove_button,熱風炉をつける
+works.furnace.stove_confirm,熱風炉をつけます。建設費 %s 銀。よろしいですか？
+works.furnace.cold_blast,熱風炉がないので、送風は外気の温度です。
+works.furnace.pig_iron,銑鉄 %s t/日
+works.furnace.slag,スラグ %s t/日
+works.furnace.fuel_line,燃料 %s t/日（銑鉄 1 t あたり %s t）
+works.furnace.limestone_line,石灰石 %s t/日
+works.furnace.top_gas,炉頂ガス %s m³/日（うち熱風炉で燃やす %s m³）
+works.furnace.slag_stiff,スラグが流れにくく、炉の働きが落ちています。石灰石の量を見直してください。
+works.furnace.heat_short,炉の熱が足りず、生産が落ちています。
+works.furnace.note_model,高炉は、反応が平衡に近づく上限と熱の収支から計算しています。炉の中の詳しい流れは計算していません。
+works.furnace.note_slag,スラグが流れるかどうかは、組成の範囲で判定しています（暫定）。
+works.furnace.note_alumina,スラグにアルミナ（Al₂O₃）がないため、実際には固まるはずの組成でも、流れるものとして扱っています（簡略化。次の段階で直します）。
+works.reason.no_ore,倉庫に鉱石がないため、止まっています。
+works.reason.no_fuel,倉庫に燃料がないため、止まっています。
+works.reason.no_limestone,倉庫に石灰石がないため、止まっています。
+works.reason.ore_out_of_range,この鉱石は、高炉で計算できる範囲の外です。
+works.reason.furnace_out_of_range,この装入は、高炉で計算できる範囲の外です。
+works.result.stove,熱風炉をつけました（%s 銀）。送風の温度は %d ℃ から始めます。
+works.item.pig_iron,銑鉄
+works.item.slag,スラグ
+works.pig_iron.sell_dialog,銑鉄 %s を %s の市場で売ります。代金の見込みは %s 銀（1 kg あたり %s 銀）。

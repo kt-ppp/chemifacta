@@ -27,6 +27,11 @@ const HILLS_CITY := Vector2(20000, 30000)
 ## marks show side by side on the map.
 const HILLS_KILN := Vector2(30750, 26500)
 const HILLS_OVENS := Vector2(15000, 30000)
+## MET1d-2 (test only): the hills' hematite and limestone deposits and the
+## blast furnace's point.
+const HILLS_HEMATITE := Vector2(21250, 7500)
+const HILLS_LIMESTONE := Vector2(28250, 25500)
+const HILLS_FURNACE := Vector2(17500, 30000)
 const SavedText = preload("res://scripts/saved_text.gd")
 const SAVE := "user://w3-test.json"
 var failures := 0
@@ -155,6 +160,7 @@ func run() -> void:
 	await far_regions()
 	await hills_cinder()
 	await hills_works()
+	await hills_furnace()
 	finish()
 
 
@@ -814,7 +820,7 @@ func hills_works() -> void:
 	check(panel.heading.text == tr("works.panel.heading") and panel.description.text == tr("works.panel.description") and panel.description.theme_type_variation == "MutedLabel", "MET1d-1 the section's wording")
 	var names: Array = []
 	for index in range(panel.kind_choice.item_count): names.append(panel.kind_choice.get_item_text(index))
-	check(names == [tr("works.name.logging_camp"), tr("works.name.charcoal_kiln"), tr("works.name.coke_ovens")], "MET1d-1 the three facility names " + str(names))
+	check(names == [tr("works.name.logging_camp"), tr("works.name.charcoal_kiln"), tr("works.name.coke_ovens"), tr("works.name.blast_furnace")], "MET1d-1 the facility names (MET1d-2: and the blast furnace) " + str(names))
 	_choose(panel.kind_choice, "logging_camp")
 	panel._render()
 	panel.requote()
@@ -940,3 +946,153 @@ func hills_works() -> void:
 			dialog.confirmed.emit()
 			for index in range(6): await process_frame
 			check(inventory.find_child("RegionalWorks_%d" % kiln, true, false) == null and not session.call("works_in", region.session, 3).works.any(func(w): return int(w.works_id) == kiln), "MET1d-1.1 the kiln is removed")
+
+
+## MET1d-2 (docs/design/met1d-iron-industry.md 「画面（MET1d-2）」): in the hills
+## a hematite mine (lots only) and a limestone quarry feed a blast furnace on
+## the coke of hills_works' ovens; the build form, the map's ▲, the furnace's
+## details, its states, the warehouse's pig iron and slag, the pig iron market
+## (sale and incumbents) and the stove retrofit.
+func hills_furnace() -> void:
+	var session: RefCounted = sandbox.session
+	check(region.set_region(3).get("ok", false), "MET1d-2 show region 3")
+	check(region.survey(HILLS_HEMATITE).get("ok", false), "MET1d-2 the hematite is surveyed")
+	check(region.survey(HILLS_LIMESTONE).get("ok", false), "MET1d-2 the limestone is surveyed")
+	check(sandbox.advance_days(3).get("ok", false), "MET1d-2 the reports arrive")
+	var mine_ids: Array = []
+	for at: Vector2 in [HILLS_HEMATITE, HILLS_LIMESTONE]:
+		var site: Dictionary = session.call("mine_site_in", region.session, 3, int(at.x), int(at.y))
+		if not check(site.get("ok", false), "MET1d-2 the deposit at %s %s" % [at, JSON.stringify(site.get("error", {}))]): return
+		var mine: Dictionary = session.call("build_mine_in", region.session, 3, int(site.deposit_id), 2.0)
+		if not check(mine.get("ok", false), "MET1d-2 a mine at %s %s" % [at, JSON.stringify(mine.get("error", {}))]): return
+		mine_ids.append(int(mine.mine_id))
+	# The hematite mine keeps lots only: no choice, no separation.
+	var hematite: Dictionary = {}
+	for m: Dictionary in session.call("mines_in", region.session, 3).get("mines", []):
+		if int(m.mine_id) == int(mine_ids[0]): hematite = m
+	check(bool(hematite.get("lots_only", false)) and str(hematite.get("output", "")) == "lots", "MET1d-2 the hematite mine keeps lots")
+	check(not session.call("set_mine_output_in", region.session, 3, int(mine_ids[0]), "separated").get("ok", false), "MET1d-2 a hematite mine cannot separate")
+	check(session.call("set_mine_output_in", region.session, 3, int(mine_ids[1]), "lots").get("ok", false), "MET1d-2 the limestone is kept as lots")
+	check(sandbox.advance_days(1).get("ok", false), "MET1d-2 a day of digging")
+	for id: int in mine_ids:
+		check(session.call("move_mine_yard_in", region.session, 3, id).get("ok", false), "MET1d-2 the yard %d goes to the warehouse" % id)
+	await screen("region_map")
+	var view: Control = current_scene
+	view.set_mode("resources")
+	view.select_position(HILLS_FURNACE)
+	for index in range(6): await process_frame
+	var panel: VBoxContainer = view.works_panel
+	_choose(panel.kind_choice, "blast_furnace")
+	panel.kind_choice.item_selected.emit(panel.kind_choice.selected)
+	for index in range(6): await process_frame
+	var site: Dictionary = session.call("works_site_in", region.session, 3, int(HILLS_FURNACE.x), int(HILLS_FURNACE.y))
+	var ambient := roundf(float(site.get("ambient_c", 0.0)))
+	check(panel.furnace_box.visible and not panel.temperature_choice.visible and panel.form.visible, "MET1d-2 the furnace's inputs")
+	var rate: SpinBox = panel._rate_rows["blast_furnace"]
+	var rate_text: PackedStringArray = tr("works.furnace.rate").split("%s")
+	check((rate.get_parent().get_parent().get_child(0) as Label).text == rate_text[0].strip_edges() and rate.suffix == rate_text[1].strip_edges(), "MET1d-2 the ore amount's label and unit")
+	var fuel: OptionButton = panel.furnace.fuel
+	var fuels: Array = []
+	for index in range(fuel.item_count): fuels.append(fuel.get_item_text(index))
+	check(fuels == [tr("works.item.charcoal"), tr("works.item.coke")] and str(fuel.get_item_metadata(fuel.selected)) == "coke", "MET1d-2 the fuel choice " + str(fuels))
+	check(panel.furnace_box.get_children().any(func(c): return c is Label and c.text == tr("works.furnace.fuel")), "MET1d-2 the fuel choice's label")
+	var limestone: SpinBox = panel.furnace.limestone
+	var limestone_text: PackedStringArray = tr("works.furnace.limestone").split("%s")
+	check((limestone.get_parent().get_parent().get_child(0) as Label).text == limestone_text[0].strip_edges() and limestone.suffix == limestone_text[1].strip_edges() and limestone.value == 1.0, "MET1d-2 the limestone's label, unit and 1 t")
+	var blast: SpinBox = panel.furnace.blast
+	var blast_text: PackedStringArray = tr("works.furnace.blast").split("%d")
+	check((blast.get_parent().get_parent().get_child(0) as Label).text == blast_text[0].strip_edges() and blast.suffix == blast_text[1].strip_edges(), "MET1d-2 the blast's label and unit")
+	check(not blast.editable and blast.value == ambient and panel.furnace.cold.visible and panel.furnace.cold.text == tr("works.furnace.cold_blast") and panel.furnace.cold.theme_type_variation == "MutedLabel", "MET1d-2 a cold blast at the outside air (%s C)" % ambient)
+	var stove: CheckBox = panel.furnace.stove
+	check(not panel.quote.is_empty() and stove.text == tr("works.furnace.stove_check") % Bar.grouped(str(int(panel.quote.stove_silver))), "MET1d-2 the stove's choice with its cost " + stove.text)
+	var cold_cost := int(panel.quote.get("construction_silver", 0))
+	stove.button_pressed = true
+	for index in range(6): await process_frame
+	check(blast.editable and blast.value == 200.0 and not panel.furnace.cold.visible and int(panel.quote.get("construction_silver", 0)) == cold_cost + int(panel.quote.stove_silver), "MET1d-2 with a stove the blast starts at 200 C and the stove is paid")
+	stove.button_pressed = false
+	for index in range(6): await process_frame
+	check(not blast.editable and blast.value == ambient and int(panel.quote.get("construction_silver", 0)) == cold_cost, "MET1d-2 without the stove again")
+	check(panel.quote_lines[0].visible and not panel.build_button.disabled, "MET1d-2 the furnace's estimate " + panel.quote_error.text)
+	await capture(panel.build_button, "met1d2-build.png")
+	var built: Dictionary = panel.build()
+	if not check(built.get("ok", false), "MET1d-2 a blast furnace " + JSON.stringify(built.get("error", {}))): return
+	var furnace := int(built.works_id)
+	check(panel.result.text == tr("works.result.built") % [tr("works.name.blast_furnace"), tr("works.result.place") % ["17.50", "30.00"]], "MET1d-2 the built sentence " + panel.result.text)
+	for index in range(6): await process_frame
+	var marks: Array = view.map._data.get("works", [])
+	check(marks.any(func(w): return str(w.kind) == "blast_furnace"), "MET1d-2 the furnace's mark on the map")
+	check(tr("works.legend").ends_with("▲ " + tr("works.name.blast_furnace")) and view.legend.text.contains(tr("works.legend")), "MET1d-2 the legend's ▲")
+	view.select_position(Vector2(25000, 15000))
+	for index in range(6): await process_frame
+	await capture(view.legend, "met1d2-map.png")
+	# The refusals and states from their codes.
+	var works_script: GDScript = panel.get_script()
+	check(works_script.error_text({"error": {"kind": "works", "code": "invalid_blast"}, "limits": {"min_blast_c": 100, "max_blast_c": 800}}) == tr("works.error.temperature") % [100, 800], "MET1d-2 the blast refusal with its range")
+	for code: String in ["no_ore", "no_fuel", "no_limestone"]:
+		check(works_script.reason_lines({"status": "stopped", "reason": code, "kind": "blast_furnace"}, 3) == [[tr("works.reason." + code), "MutedLabel"]], "MET1d-2 the reason " + code)
+	for code: String in ["ore_out_of_range", "furnace_out_of_range"]:
+		check(works_script.reason_lines({"status": "stopped", "reason": code, "kind": "blast_furnace"}, 3) == [[tr("works.reason." + code), "WarningLabel"]], "MET1d-2 the refusal " + code)
+	check(works_script.reason_lines({"status": "running", "kind": "blast_furnace", "last": {"furnace": {"slag_stiff": true, "heat_short": true}}}, 3) == [[tr("works.furnace.slag_stiff"), "MutedLabel"], [tr("works.furnace.heat_short"), "MutedLabel"]], "MET1d-2 the stiff slag and short heat lines")
+	check(sandbox.advance_days(1).get("ok", false), "MET1d-2 a day of the furnace")
+	for index in range(6): await process_frame
+	var inventory: VBoxContainer = view.inventory
+	inventory.select_factory(furnace)
+	for index in range(6): await process_frame
+	var read: Dictionary = session.call("works_in", region.session, 3)
+	var item: Dictionary = {}
+	for w: Dictionary in read.get("works", []):
+		if int(w.works_id) == furnace: item = w
+	if not check(item.get("last") is Dictionary and item.last.get("furnace") is Dictionary, "MET1d-2 the furnace worked " + str(item.get("reason"))): return
+	var f: Dictionary = item.last.furnace
+	var outputs: Dictionary = item.last.outputs_t
+	check(_text_of(inventory, "RegionalWorks_%d" % furnace).begins_with(tr("works.name.blast_furnace") + " · "), "MET1d-2 the furnace's row")
+	check(_text_of(inventory, "WorksPigIron_%d" % furnace) == tr("works.furnace.pig_iron") % _t(float(outputs.pig_iron)) and float(outputs.pig_iron) > 0.0, "MET1d-2 the pig iron row")
+	check(_text_of(inventory, "WorksSlag_%d" % furnace) == tr("works.furnace.slag") % _t(float(outputs.slag)), "MET1d-2 the slag row")
+	check(_text_of(inventory, "WorksFuel_%d" % furnace) == tr("works.furnace.fuel_line") % [_t(float(f.fuel_t)), "%.2f" % float(f.fuel_t_per_t_pig)], "MET1d-2 the fuel row " + _text_of(inventory, "WorksFuel_%d" % furnace))
+	check(_text_of(inventory, "WorksLimestone_%d" % furnace) == tr("works.furnace.limestone_line") % _t(float(f.limestone_t)), "MET1d-2 the limestone row")
+	check(_text_of(inventory, "WorksTopGas_%d" % furnace) == tr("works.furnace.top_gas") % [Bar.grouped("%d" % roundi(float(f.top_gas_m3))), "0"], "MET1d-2 the top gas row (no stove)")
+	for pair: Array in [["WorksNote_%d" % furnace, "works.furnace.note_model"], ["WorksNote_%d_1" % furnace, "works.furnace.note_slag"], ["WorksNote_%d_2" % furnace, "works.furnace.note_alumina"]]:
+		var note := inventory.find_child(str(pair[0]), true, false) as Label
+		check(note != null and note.text == tr(str(pair[1])) and note.theme_type_variation == "MutedLabel", "MET1d-2 the note " + str(pair[1]))
+	var cold_note := inventory.find_child("WorksFurnace_%dColdBlast" % furnace, true, false) as Label
+	check(cold_note != null and cold_note.visible and cold_note.text == tr("works.furnace.cold_blast"), "MET1d-2 the cold blast's note in the details")
+	var stove_button := inventory.find_child("WorksStove_%d" % furnace, true, false) as Button
+	check(stove_button != null and stove_button.text == tr("works.furnace.stove_button"), "MET1d-2 the stove's button")
+	await capture(inventory.find_child("WorksTopGas_%d" % furnace, true, false), "met1d2-furnace.png")
+	# The warehouse: pig iron (sold at the city market) and slag.
+	check(_text_of(inventory, "WarehouseWorks_pig_iron").begins_with(tr("works.item.pig_iron") + "  ") and _text_of(inventory, "WarehouseWorks_slag").begins_with(tr("works.item.slag") + "  "), "MET1d-2 the pig iron and slag in the warehouse")
+	var market: Dictionary = read.get("pig_iron_market", {})
+	check(_text_of(inventory, "PigIronIncumbentsTitle") == tr("regional_inventory.soda_market.incumbents_title"), "MET1d-2 the pig iron incumbents' heading")
+	check(_text_of(inventory, "PigIronIncumbents") == tr("regional_inventory.soda_market.incumbents") % [Bar.mass_number(float(market.get("incumbent_supply_previous_day_kg", 0.0))), roundi(float(market.get("incumbent_utilization_previous_day", 0.0)) * 100.0)], "MET1d-2 the pig iron incumbents' row " + _text_of(inventory, "PigIronIncumbents"))
+	var sell := inventory.find_child("WarehouseSell_pig_iron", true, false) as Button
+	if not check(sell != null and sell.text == tr("regional_inventory.refresh.button"), "MET1d-2 the sell button for pig iron"): return
+	await capture(inventory.find_child("PigIronMarketNote_note_incumbents", true, false), "met1d2-warehouse.png")
+	var quote: Dictionary = session.call("quote_pig_iron_in", region.session, 3)
+	sell.pressed.emit()
+	for index in range(6): await process_frame
+	var dialog := inventory.find_child("PigIronSaleConfirmation", true, false) as ConfirmationDialog
+	if check(dialog != null and dialog.dialog_text == tr("works.pig_iron.sell_dialog") % [Bar.mass_text(float(quote.mass_kg)), region.city_name(3), Bar.grouped(str(int(quote.amount))), str(snappedf(float(quote.price_per_kg), 0.001)).trim_suffix(".0")], "MET1d-2 the pig iron sale's confirmation " + (dialog.dialog_text if dialog != null else "")):
+		await RenderingServer.frame_post_draw
+		if not output.is_empty():
+			check(root.get_texture().get_image().save_png(output.path_join("met1d2-sale.png")) == OK, "save met1d2-sale.png")
+		dialog.confirmed.emit()
+		for index in range(6): await process_frame
+		check(inventory.find_child("WarehouseWorks_pig_iron", true, false) == null and inventory.status.text == tr("regional_inventory.refresh.status_text") % [tr("works.item.pig_iron"), Bar.mass_text(float(quote.mass_kg)), Bar.money(int(quote.amount))], "MET1d-2 the pig iron is sold " + inventory.status.text)
+	# 「熱風炉をつける」 on the built furnace.
+	inventory.select_factory(furnace)
+	for index in range(6): await process_frame
+	stove_button = inventory.find_child("WorksStove_%d" % furnace, true, false) as Button
+	if not check(stove_button != null, "MET1d-2 the stove's button again"): return
+	var funds := float(sandbox.state().funds)
+	stove_button.pressed.emit()
+	for index in range(6): await process_frame
+	var stove_dialog := inventory.find_child("WorksStoveConfirmation", true, false) as ConfirmationDialog
+	var silver := int(item.furnace.stove_silver)
+	if check(stove_dialog != null and stove_dialog.dialog_text == tr("works.furnace.stove_confirm") % Bar.grouped(str(silver)), "MET1d-2 the stove's confirmation"):
+		stove_dialog.confirmed.emit()
+		for index in range(6): await process_frame
+		check(_text_of(inventory, "WorksNotice_%d" % furnace) == tr("works.result.stove") % [Bar.grouped(str(silver)), 200], "MET1d-2 the stove's sentence " + _text_of(inventory, "WorksNotice_%d" % furnace))
+		check(is_equal_approx(float(sandbox.state().funds), funds - float(silver)), "MET1d-2 the stove is paid")
+		var hot := inventory.find_child("WorksFurnace_%dBlast" % furnace, true, false) as SpinBox
+		check(hot != null and hot.editable and hot.value == 200.0 and inventory.find_child("WorksStove_%d" % furnace, true, false) == null, "MET1d-2 the blast can be set with the stove")
+		await capture(inventory.find_child("WorksNotice_%d" % furnace, true, false), "met1d2-stove.png")

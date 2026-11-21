@@ -146,6 +146,8 @@ fn mine_view(m: &Mine, industry: &RegionalIndustry, settings: &MineSettings) -> 
         // MET1c: 「採掘したものの扱い」 and the ore kept at the yard.
         "output": m.output.code(),
         "lot_supported": chemifacta_economy::regional::mine::lot_supported(m.mineral),
+        // MET1d-2: a hematite mine keeps lots only (no choice shown).
+        "lots_only": chemifacta_economy::regional::mine::lots_only(m.mineral),
         "yard_t": industry.mine_yard(m.id).map_or(0.0, |y| {
             y.stock.entries().values().map(|g| g.0 as f64).sum::<f64>() / 1e12
         }) + industry.mine_seam_yard(m.id).map_or(0.0, |seams| {

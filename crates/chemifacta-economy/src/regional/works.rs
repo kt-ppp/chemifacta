@@ -1985,12 +1985,13 @@ impl RegionalIndustry {
             .as_ref()
             .ok_or_else(|| error("blast furnace without its settings"))?;
         if self.furnace_lots(ORE_MATERIAL).is_empty() {
+            let e = elements()?;
             let other_iron = self.cinder_micrograms()? > 0
                 || self.depot_lots.values().any(|y| {
                     y.lot.material != LIMESTONE_MATERIAL
                         && y.lot.material != "material.coal"
                         && y.lot
-                            .element_mol(elements().unwrap_or_else(|_| unreachable!()))
+                            .element_mol(e)
                             .is_ok_and(|m| m.get("Fe").is_some_and(|n| *n > 0.0))
                 });
             return Ok(Err(if other_iron {

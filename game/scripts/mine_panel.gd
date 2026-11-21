@@ -299,6 +299,8 @@ func _render_mine() -> void:
 	rate_spin.set_value_no_signal(float((change as Dictionary).ore_t_per_day) if change is Dictionary else float(mine.ore_t_per_day))
 	mined_line.text = tr("mine.mined") % Map._tonnes(float(mine.get("mined_t", 0)))
 	output_box.visible = bool(mine.get("lot_supported", false))
+	# MET1d-2: a hematite mine keeps whole-ore lots only (decision Q3 A).
+	output_choice.get_parent().visible = not bool(mine.get("lots_only", false))
 	View.choose(output_choice, str(mine.get("output", "separated")))
 	var yard := float(mine.get("yard_t", 0.0))
 	yard_line.text = tr("mine.output.yard") % Map._tonnes(yard)

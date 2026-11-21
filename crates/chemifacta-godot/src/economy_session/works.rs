@@ -10,7 +10,7 @@ use crate::economy_session::mines::MineRefusal;
 use crate::planet_view::Refusal;
 use chemifacta_economy::regional::{
     OperationSettings, RegionalError, RegionalIndustry,
-    works::{self, Works, WorksKind, WorksQuote, WorksSettings},
+    works::{self, FurnaceFuel, FurnaceInput, Works, WorksKind, WorksQuote, WorksSettings},
 };
 use chemifacta_planet::{PlanetError, RegionNumber};
 use chemifacta_world::{Position, Region};
@@ -68,6 +68,59 @@ fn position_arg(x_m: i64, z_m: i64) -> Result<Position, String> {
 fn temperature_arg(temperature_c: i64) -> Option<u32> {
     u32::try_from(temperature_c).ok()
 }
+/// MET1d-2: the furnace form from the screen (`fuel` code, limestone in
+/// tonnes per tonne of ore, the stove, its blast temperature or -1).
+fn furnace_arg(
+    fuel: &GString,
+    limestone_t_per_t: f64,
+    stove: bool,
+    blast_c: i64,
+) -> Result<FurnaceInput, MineRefusal> {
+    let fuel = FurnaceFuel::from_code(&fuel.to_string())
+        .ok_or_else(|| MineRefusal::Other(Refusal::from(err("furnace fuel"))))?;
+    if !limestone_t_per_t.is_finite() || !(0.0..=1000.0).contains(&limestone_t_per_t) {
+        return Err(MineRefusal::Code(json!({"code": "invalid_limestone"})));
+    }
+    Ok(FurnaceInput {
+        fuel,
+        limestone_kg_per_t: (limestone_t_per_t * 1000.0).round() as u32,
+        stove,
+        blast_c: if stove {
+            temperature_arg(blast_c)
+        } else {
+            None
+        },
+    })
+}
+/// The region's mean air temperature, C (「送風の温度」 of a cold blast,
+/// decision Q4: shown as the outside air, counted at 25 C).
+fn ambient_c(region: &Region) -> f64 {
+    f64::from(region.truth().climate().mean_temperature_millikelvin) / 1000.0 - 273.15
+}
+/// The furnace form's limits for the screen.
+fn furnace_limits(settings: &WorksSettings) -> Value {
+    json!({
+        "min_blast_c": settings.furnace.min_hot_blast_c,
+        "max_blast_c": settings.max_hot_blast_k().map(|k| (k - 273.15).round()).unwrap_or(0.0),
+        "default_blast_c": settings.furnace.default_hot_blast_c,
+        "max_limestone_t_per_t": f64::from(settings.furnace.max_limestone_kg_per_t) / 1000.0,
+    })
+}
+fn pig_iron_view(economy: &chemifacta_economy::Economy, n: RegionNumber) -> Value {
+    match economy.pig_iron_view(n) {
+        Ok(Some(v)) => json!({
+            "reference_price_per_kg": v.reference_price_per_kg,
+            "marginal_price_per_kg": v.marginal_price_per_kg,
+            "demand_kg_per_day": v.demand_kg_per_day,
+            "supplied_today_kg": v.supplied_today_kg,
+            "incumbent_supply_previous_day_kg": v.incumbent_supply_previous_day_kg,
+            "incumbent_utilization_previous_day": v.incumbent_utilization_previous_day,
+            "incumbent_capacity_kg_per_day": v.incumbent_capacity_kg_per_day,
+            "consumed_kg": v.consumed_kg,
+        }),
+        _ => Value::Null,
+    }
+}
 fn quote_view(q: &WorksQuote, n: RegionNumber) -> Value {
     json!({
         "region": n,
@@ -78,6 +131,13 @@ fn quote_view(q: &WorksQuote, n: RegionNumber) -> Value {
         "crew": q.crew_count,
         "daily_silver": q.daily_silver(),
         "costs": {"wages": q.wages_per_day, "upkeep": q.upkeep_per_day},
+        "stove_silver": q.stove_silver,
+        "furnace": q.furnace.map(|f| json!({
+            "fuel": f.fuel.code(),
+            "limestone_t_per_t": f64::from(f.limestone_kg_per_t) / 1000.0,
+            "stove": f.stove,
+            "blast_c": f.blast_c,
+        })),
     })
 }
 fn record_view(w: &Works) -> Value {
@@ -102,6 +162,20 @@ fn record_view(w: &Works) -> Value {
         } else {
             Value::Null
         },
+        // MET1d-2: the furnace's day (no composition).
+        "furnace": r.furnace.as_ref().map(|f| json!({
+            "fuel_t": f.fuel_kg / 1000.0,
+            "fuel_t_per_t_pig": if f.pig_iron_kg > 0.0 { json!(f.fuel_kg / f.pig_iron_kg) } else { Value::Null },
+            "limestone_t": f.limestone_kg / 1000.0,
+            "pig_iron_t": f.pig_iron_kg / 1000.0,
+            "slag_made_t": f.slag_made_kg / 1000.0,
+            "top_gas_m3": f.top_gas_m3,
+            "stove_gas_m3": f.stove_gas_m3,
+            "blast_c": f.blast_k - 273.15,
+            "charge_share": f.charge_share,
+            "slag_stiff": f.slag_stiff,
+            "heat_short": f.heat_short,
+        })),
     })
 }
 fn works_view(
@@ -139,6 +213,19 @@ fn works_view(
     {
         v["forest_stock_t"] = json!(f.stock_g as f64 / 1e6);
         v["forest_growth_t_per_year"] = json!(f.growth_g_per_year as f64 / 1e6);
+    }
+    if let Some(f) = &w.furnace {
+        v["furnace"] = json!({
+            "fuel": f.fuel.code(),
+            "limestone_t_per_t": f64::from(f.limestone_kg_per_t) / 1000.0,
+            "stove": f.stove,
+            "blast_c": f.blast_c,
+            "ambient_c": ambient_c(region),
+            "hold_up_t": f.hold_up.as_ref()
+                .and_then(|l| l.mass_kg(&chemifacta_core::element::ElementTable::builtin().ok()?).ok())
+                .map_or(0.0, |kg| kg / 1000.0),
+            "stove_silver": settings.stove_silver(w.grams_per_day).unwrap_or(0),
+        });
     }
     if w.kind == WorksKind::CharcoalKiln {
         v["temperatures"] = json!(
@@ -201,6 +288,9 @@ impl EconomySession {
                 "land": land,
                 "temperatures": region.forest_wood_sample().ok()
                     .and_then(|s| works::kiln_temperatures(&s).ok()).unwrap_or_default(),
+                // MET1d-2: the furnace form's outside air and limits.
+                "ambient_c": ambient_c(region),
+                "furnace_limits": furnace_limits(WorksSettings::bundled().map_err(err)?),
             }))
         })())
     }
@@ -430,7 +520,164 @@ impl EconomySession {
                 "byproducts_kg": works::BYPRODUCTS.iter()
                     .map(|i| industry.works_item_kg(i).unwrap_or(0.0)).sum::<f64>(),
                 "reassembly_days": OperationSettings::bundled().map_err(err)?.crew_reassembly_days,
+                "ambient_c": ambient_c(state.region()),
+                "furnace_limits": furnace_limits(settings),
+                "pig_iron_market": pig_iron_view(planet.economy(), n),
             }))
+        })())
+    }
+
+    /// MET1d-2 「施設を建てる」の見積り of a blast furnace: ore `t_per_day`,
+    /// `fuel` (`charcoal`, `coke`), limestone per tonne of ore, the stove and
+    /// its blast temperature (-1: the stove's default). Read only.
+    #[func]
+    #[allow(clippy::too_many_arguments)] // The form's inputs.
+    fn quote_furnace_in(
+        &self,
+        world: Gd<WorldSession>,
+        region: i64,
+        x_m: i64,
+        z_m: i64,
+        t_per_day: f64,
+        fuel: GString,
+        limestone_t_per_t: f64,
+        stove: bool,
+        blast_c: i64,
+    ) -> VarDictionary {
+        works_response((|| {
+            let n = region_arg(region)?;
+            let grams = grams_arg(t_per_day)?;
+            let at = position_arg(x_m, z_m)?;
+            let input = furnace_arg(&fuel, limestone_t_per_t, stove, blast_c)?;
+            let planet = self.assembled(&world)?;
+            let quote = planet
+                .quote_works(n, WorksKind::BlastFurnace, at, grams, None, Some(input))
+                .map_err(works_refusal)?;
+            let mut v = quote_view(&quote, n);
+            v["ok"] = json!(true);
+            Ok(v)
+        })())
+    }
+
+    /// MET1d-2 「建設する」 of a blast furnace (with the stove if chosen).
+    #[func]
+    #[allow(clippy::too_many_arguments)] // The form's inputs.
+    fn build_furnace_in(
+        &mut self,
+        world: Gd<WorldSession>,
+        region: i64,
+        x_m: i64,
+        z_m: i64,
+        t_per_day: f64,
+        fuel: GString,
+        limestone_t_per_t: f64,
+        stove: bool,
+        blast_c: i64,
+    ) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
+        works_response((|| {
+            let n = region_arg(region)?;
+            let grams = grams_arg(t_per_day)?;
+            let at = position_arg(x_m, z_m)?;
+            let input = furnace_arg(&fuel, limestone_t_per_t, stove, blast_c)?;
+            self.mine_command(world, |planet| {
+                let id = planet
+                    .build_works(n, WorksKind::BlastFurnace, at, grams, None, Some(input))
+                    .map_err(works_refusal)?;
+                let state = planet.region(n).map_err(crate::planet_view::refusal)?;
+                let industry = state.industry();
+                Ok(json!({"works_id": id, "region": n,
+                    "works": works_view(&industry.works()[&id], industry, state.region(),
+                        WorksSettings::bundled().map_err(err)?)}))
+            })
+        })())
+    }
+
+    /// MET1d-2: a furnace's fuel, limestone and (with a stove) blast
+    /// temperature, from the next day (「次の日から新しい量で動かします。」).
+    #[func]
+    fn set_furnace_in(
+        &mut self,
+        world: Gd<WorldSession>,
+        region: i64,
+        works_id: i64,
+        fuel: GString,
+        limestone_t_per_t: f64,
+        blast_c: i64,
+    ) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
+        works_response((|| {
+            let n = region_arg(region)?;
+            let id = id_arg(works_id)?;
+            let input = furnace_arg(&fuel, limestone_t_per_t, blast_c >= 0, blast_c)?;
+            self.mine_command(world, |planet| {
+                planet
+                    .set_furnace(n, id, input.fuel, input.limestone_kg_per_t, input.blast_c)
+                    .map_err(works_refusal)?;
+                Ok(json!({"works_id": id, "region": n}))
+            })
+        })())
+    }
+
+    /// MET1d-2 「熱風炉をつける」 on a built furnace: `silver` paid (ledger
+    /// original 「建設」).
+    #[func]
+    fn add_stove_in(
+        &mut self,
+        world: Gd<WorldSession>,
+        region: i64,
+        works_id: i64,
+    ) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
+        works_response((|| {
+            let n = region_arg(region)?;
+            let id = id_arg(works_id)?;
+            self.mine_command(world, |planet| {
+                let silver = planet.add_stove(n, id).map_err(works_refusal)?;
+                let blast = WorksSettings::bundled()
+                    .map_err(err)?
+                    .furnace
+                    .default_hot_blast_c;
+                Ok(json!({"works_id": id, "region": n, "silver": silver, "blast_c": blast}))
+            })
+        })())
+    }
+
+    /// MET1d-2 「市場で売る」 of the region's pig iron: the quote (all of it,
+    /// by weight). Read only.
+    #[func]
+    fn quote_pig_iron_in(&self, world: Gd<WorldSession>, region: i64) -> VarDictionary {
+        works_response((|| {
+            let n = region_arg(region)?;
+            let planet = self.assembled(&world)?;
+            let quote = planet.quote_pig_iron(n).map_err(works_refusal)?;
+            Ok(
+                json!({"ok": true, "region": n, "mass_kg": quote.mass_kg.value,
+                "amount": quote.amount,
+                "price_per_kg": quote.base_price_per_kg * quote.demand_price_coefficient}),
+            )
+        })())
+    }
+
+    /// MET1d-2: sell the region's pig iron at its city (paid on arrival).
+    #[func]
+    fn sell_pig_iron_in(&mut self, world: Gd<WorldSession>, region: i64) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
+        works_response((|| {
+            let n = region_arg(region)?;
+            self.mine_command(world, |planet| {
+                let sale = planet.sell_pig_iron(n).map_err(works_refusal)?;
+                Ok(json!({"region": n, "mass_kg": sale.quote.mass_kg.value,
+                    "amount": sale.quote.amount, "settlement_day": sale.settlement_day}))
+            })
         })())
     }
 }

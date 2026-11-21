@@ -378,6 +378,31 @@ struct Amounts {
     ash: BTreeMap<String, f64>,
 }
 
+impl Amounts {
+    /// These amounts plus `factor` times `other` (a burden and its fuel).
+    fn plus_scaled(&self, other: &Self, factor: f64) -> Self {
+        let mut ash = self.ash.clone();
+        for (record, kg) in &other.ash {
+            *ash.entry(record.clone()).or_default() += kg * factor;
+        }
+        Self {
+            fe: self.fe + factor * other.fe,
+            oxide_o: self.oxide_o + factor * other.oxide_o,
+            cao: self.cao + factor * other.cao,
+            calcite: self.calcite + factor * other.calcite,
+            sio2: self.sio2 + factor * other.sio2,
+            fixed_c: self.fixed_c + factor * other.fixed_c,
+            volatile_co: self.volatile_co + factor * other.volatile_co,
+            h2: self.h2 + factor * other.h2,
+            n2: self.n2 + factor * other.n2,
+            s: self.s + factor * other.s,
+            p: self.p + factor * other.p,
+            fuel_h298: self.fuel_h298 + factor * other.fuel_h298,
+            ash,
+        }
+    }
+}
+
 fn burden_lot(lot: &Lot, a: &mut Amounts, thermo: &Thermochemistry) -> Result<f64, Error> {
     let mut h = 0.0;
     for c in &lot.components {
@@ -489,10 +514,36 @@ struct States {
     sio2_h: f64,
     x_w: f64,
     estimated: bool,
+    /// Molar masses, kg/mol.
+    fe_kg: f64,
+    c_kg: f64,
+    si_kg: f64,
+    s_kg: f64,
+    p_kg: f64,
+    cao_kg: f64,
+    sio2_kg: f64,
+    /// CO, CO2, N2, H2 at the lowest top-gas temperature, J/mol.
+    gas_min: [f64; 4],
 }
 
-fn states(thermo: &Thermochemistry, blast_k: f64) -> Result<States, Error> {
+const TOP_GAS: [Species; 4] = [
+    Species::CarbonMonoxide,
+    Species::CarbonDioxide,
+    Species::Nitrogen,
+    Species::Hydrogen,
+];
+
+fn states(
+    thermo: &Thermochemistry,
+    blast_k: f64,
+    elements: &ElementTable,
+) -> Result<States, Error> {
     let m = &data()?.model;
+    let kg = |s: Species| species_molar_mass(s, elements);
+    let mut gas_min = [0.0; 4];
+    for (h, s) in gas_min.iter_mut().zip(TOP_GAS) {
+        *h = thermo.at(s, m.top_gas_min_k)?.enthalpy_j_per_mol;
+    }
     let (r, h) = (m.reserve_zone_k, m.hearth_k);
     let mut estimated = false;
     let mut at = |s: Species, k: f64| -> Result<f64, Error> {
@@ -526,6 +577,14 @@ fn states(thermo: &Thermochemistry, blast_k: f64) -> Result<States, Error> {
         sio2_h: at(Species::Quartz, h)?,
         x_w: wustite_iron_oxidation(thermo, r)?,
         estimated,
+        fe_kg: kg(Species::Iron)?,
+        c_kg: kg(Species::Carbon)?,
+        si_kg: kg(Species::Silicon)?,
+        s_kg: super::lot::species_molar_mass_formula("S", elements)?,
+        p_kg: super::lot::species_molar_mass_formula("P", elements)?,
+        cao_kg: kg(Species::Lime)?,
+        sio2_kg: kg(Species::Quartz)?,
+        gas_min,
     })
 }
 
@@ -543,22 +602,14 @@ struct Products {
     slag_h: f64,
 }
 
-fn products(a: &Amounts, st: &States, elements: &ElementTable) -> Result<Products, Error> {
+fn products(a: &Amounts, st: &States) -> Result<Products, Error> {
     let m = &data()?.model;
-    let kg = |s: Species| species_molar_mass(s, elements);
-    let (fe_kg, c_kg, si_kg) = (
-        kg(Species::Iron)?,
-        kg(Species::Carbon)?,
-        kg(Species::Silicon)?,
-    );
-    let s_kg = super::lot::species_molar_mass_formula("S", elements)?;
-    let p_kg = super::lot::species_molar_mass_formula("P", elements)?;
+    let (fe_kg, c_kg, si_kg, s_kg, p_kg) = (st.fe_kg, st.c_kg, st.si_kg, st.s_kg, st.p_kg);
     let m_fe = a.fe * fe_kg;
     let p_pig = a.p * m.phosphorus_to_metal;
     // Sulfur: (S in slag, %) = L (S in pig, %), with the slag and pig masses
     // before the sulfur itself [simplification].
-    let slag0 =
-        a.cao * kg(Species::Lime)? + a.sio2 * kg(Species::Quartz)? + a.ash.values().sum::<f64>();
+    let slag0 = a.cao * st.cao_kg + a.sio2 * st.sio2_kg + a.ash.values().sum::<f64>();
     let pig0 = m_fe / (1.0 - m.pig_carbon_mass_fraction - m.pig_silicon_mass_fraction);
     let s_pig = a.s / (1.0 + m.sulfur_slag_metal_ratio * slag0 / pig0.max(1e-300));
     let base = m_fe + s_pig * s_kg + p_pig * p_kg;
@@ -629,27 +680,25 @@ fn balance(c_t: f64, a: &Amounts, p: &Products, st: &States, op: &Operation) -> 
     }
 }
 
-/// Tuyere carbon for a given fixed carbon (the carbon equation is
-/// increasing in c_t).
+/// Tuyere carbon for a given fixed carbon, in closed form: the carbon
+/// equation c_t + direct + n_C + 2 n_Si = fixed is linear in c_t on each side
+/// of the point where the gas reduces all the wustite. 0 when the fixed
+/// carbon does not even cover the reductions (the caller sees the shortfall
+/// in `Balance::carbon`).
 fn tuyere_carbon(fixed_c: f64, a: &Amounts, p: &Products, st: &States, op: &Operation) -> f64 {
-    let f = |c: f64| balance(c, a, p, st, op).carbon - fixed_c;
-    if f(0.0) >= 0.0 {
-        return 0.0;
-    }
-    let mut high = fixed_c.max(1.0);
-    while f(high) < 0.0 {
-        high *= 2.0;
-    }
-    let mut low = 0.0;
-    for _ in 0..BISECTION_STEPS {
-        let mid = 0.5 * (low + high);
-        if f(mid) < 0.0 {
-            low = mid;
-        } else {
-            high = mid;
-        }
-    }
-    high
+    let wustite = a.fe / 0.947;
+    let k = op.scale.gas_utilization * st.x_w;
+    let share = k / (1.0 + k);
+    let rest = fixed_c - p.n_c - 2.0 * p.n_si;
+    // Some wustite left for carbon: c_t (1 - share) = rest - w + share (w + 2 n_Si).
+    let partial = (rest - wustite + share * (wustite + 2.0 * p.n_si)) / (1.0 - share);
+    let c_t = if share * (partial + wustite + 2.0 * p.n_si) < wustite {
+        partial
+    } else {
+        // The gas reduces all of it: no direct reduction.
+        rest
+    };
+    c_t.max(0.0)
 }
 
 /// The top gas for a state (CO, CO2, N2, H2), mol; None when the gas cannot
@@ -734,15 +783,8 @@ fn gather(
 
 /// Whether the charge with this fuel closes both balances (lower zone and
 /// whole furnace with the top gas at its lowest temperature).
-fn feasible(
-    thermo: &Thermochemistry,
-    charge: &Charge,
-    st: &States,
-    op: &Operation,
-    elements: &ElementTable,
-) -> Result<bool, Error> {
-    let a = &charge.amounts;
-    let p = &products(a, st, elements)?;
+fn feasible(a: &Amounts, burden_h298: f64, st: &States, op: &Operation) -> Result<bool, Error> {
+    let p = &products(a, st)?;
     let c_t = tuyere_carbon(a.fixed_c, a, p, st, op);
     let b = balance(c_t, a, p, st, op);
     if b.carbon > a.fixed_c * (1.0 + 1e-12) + 1e-12 || b.lower_surplus < 0.0 {
@@ -751,8 +793,14 @@ fn feasible(
     let Some(gas) = top_gas(&b, a) else {
         return Ok(false);
     };
-    let h_in = charge.burden_h298 + a.fuel_h298 + b.blast_o2 * st.o2_b + b.blast_n2 * st.n2_b;
-    Ok(overall_surplus(thermo, h_in, p, &gas, data()?.model.top_gas_min_k, op)? >= 0.0)
+    let h_in = burden_h298 + a.fuel_h298 + b.blast_o2 * st.o2_b + b.blast_n2 * st.n2_b;
+    let gas_h: f64 = TOP_GAS
+        .iter()
+        .zip(st.gas_min)
+        .map(|(s, h)| gas.get(s).copied().unwrap_or(0.0) * h)
+        .sum();
+    let loss = op.scale.loss_lower_j_per_day + op.scale.loss_upper_j_per_day;
+    Ok(h_in - p.pig_h - p.slag_h - gas_h - loss >= 0.0)
 }
 
 /// The slag window on the four-oxide sum (decision Q2 A).
@@ -799,11 +847,19 @@ pub fn fuel_needed(
     if unit_kg <= 0.0 {
         return Err(Error::Input("fuel lot is empty"));
     }
-    let st = states(thermo, op.blast_k)?;
+    let st = states(thermo, op.blast_k, elements)?;
     let base = gather(thermo, ore, flux, &fuel.scaled(0.0), elements)?;
+    // The fuel's amounts per kg (the balances take the burden plus kg times
+    // these; no lot is built inside the search).
+    let mut per_kg = Amounts::default();
+    fuel_lot(&fuel.scaled(1.0 / unit_kg), &mut per_kg, thermo, elements)?;
     let with = |kg: f64| -> Result<bool, Error> {
-        let charge = gather(thermo, ore, flux, &fuel.scaled(kg / unit_kg), elements)?;
-        feasible(thermo, &charge, &st, op, elements)
+        feasible(
+            &base.amounts.plus_scaled(&per_kg, kg),
+            base.burden_h298,
+            &st,
+            op,
+        )
     };
     // Bracket: from the iron's mass upwards (the fuel of any real furnace is
     // of that order); give up beyond 1,000 times.
@@ -855,10 +911,10 @@ pub fn smelt(
 ) -> Result<Smelt, Error> {
     check_operation(op)?;
     let m = &data()?.model;
-    let st = states(thermo, op.blast_k)?;
+    let st = states(thermo, op.blast_k, elements)?;
     let charge = gather(thermo, ore, flux, fuel, elements)?;
     let a = &charge.amounts;
-    let p = products(a, &st, elements)?;
+    let p = products(a, &st)?;
     let c_t = tuyere_carbon(a.fixed_c, a, &p, &st, op);
     let b = balance(c_t, a, &p, &st, op);
     let scale = a.fixed_c.max(1.0);
@@ -978,10 +1034,10 @@ pub fn pig_iron_kg(
     flux: Option<&Lot>,
     elements: &ElementTable,
 ) -> Result<f64, Error> {
-    let st = states(thermo, REFERENCE_K)?;
+    let st = states(thermo, REFERENCE_K, elements)?;
     let empty = Lot::new("material.coke", "", Vec::new());
     let charge = gather(thermo, ore, flux, &empty, elements)?;
-    let p = products(&charge.amounts, &st, elements)?;
+    let p = products(&charge.amounts, &st)?;
     pig_lot(&p, "").mass_kg(elements)
 }
 
@@ -993,10 +1049,10 @@ pub fn charge_slag_window(
     flux: Option<&Lot>,
     elements: &ElementTable,
 ) -> Result<SlagWindow, Error> {
-    let st = states(thermo, REFERENCE_K)?;
+    let st = states(thermo, REFERENCE_K, elements)?;
     let empty = Lot::new("material.coke", "", Vec::new());
     let charge = gather(thermo, ore, flux, &empty, elements)?;
-    let p = products(&charge.amounts, &st, elements)?;
+    let p = products(&charge.amounts, &st)?;
     let kg = |s: Species, n: f64| species_molar_mass(s, elements).map(|m| m * n);
     slag_window(
         kg(Species::Lime, charge.amounts.cao)?,

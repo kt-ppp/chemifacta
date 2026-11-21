@@ -268,6 +268,13 @@ func refresh() -> void:
 		var item_row := View.label("%s  %s" % [WorksPanel.item_name(str(item.item)), quantity(float(item.kg))], "MonoLabel", true)
 		item_row.name = "WarehouseWorks_" + str(item.item)
 		warehouse_rows.add_child(item_row)
+		# MET1d-2: pig iron sells at the city market (by weight), the
+		# incumbent producers under its row as soda ash's.
+		if str(item.item) == "pig_iron":
+			var sell_iron := View.button(warehouse_rows, tr("regional_inventory.refresh.button"), sell_pig_iron)
+			sell_iron.name = "WarehouseSell_pig_iron"
+			pig_iron_market_rows(works_read)
+	pig_iron_market_rows(works_read)
 	var receipt: Variant = _latest_sale(false)
 	if receipt is Dictionary and JSON.stringify(receipt) != _market_receipt:
 		_market_receipt = JSON.stringify(receipt)
@@ -328,6 +335,56 @@ func soda_market_rows(state: Dictionary) -> void:
 		var note := View.label(tr("regional_inventory.soda_market.note_remote"), "MutedLabel", true)
 		note.name = "SodaMarketNote_note_remote"
 		warehouse_rows.add_child(note)
+
+## MET1d-2 (design 「画面（MET1d-2）」, ECON1 screens 2–3): the pig iron
+## market's incumbent producers (the city's charcoal furnaces and imports)
+## once the market has started (the region's first blast furnace).
+func pig_iron_market_rows(works_read: Dictionary) -> void:
+	if warehouse_rows.find_child("PigIronIncumbentsTitle", false, false) != null: return
+	var market: Variant = works_read.get("pig_iron_market")
+	if not market is Dictionary: return
+	var title := View.label(tr("regional_inventory.soda_market.incumbents_title"), "SectionTitle")
+	title.name = "PigIronIncumbentsTitle"
+	warehouse_rows.add_child(title)
+	var share := roundi(float(market.get("incumbent_utilization_previous_day", 0.0)) * 100.0)
+	var row := View.label(tr("regional_inventory.soda_market.incumbents") % [Bar.mass_number(float(market.get("incumbent_supply_previous_day_kg", 0.0))), share], "MonoLabel", true)
+	row.name = "PigIronIncumbents"
+	warehouse_rows.add_child(row)
+	for key: String in ["regional_inventory.soda_market.note_day", "regional_inventory.soda_market.note_incumbents"]:
+		var note := View.label(tr(key), "MutedLabel", true)
+		note.name = "PigIronMarketNote_" + key.get_slice(".", 2)
+		warehouse_rows.add_child(note)
+
+
+## MET1d-2 「市場で売る」 of the region's pig iron (all of it, by weight):
+## 「銑鉄 %s を %s の市場で売ります。代金の見込みは %s 銀（1 kg あたり %s 銀）。」.
+func sell_pig_iron() -> Dictionary:
+	var quote: Dictionary = SandboxWorkspace.session.call("quote_pig_iron_in", RegionWorkspace.session, shown_region())
+	if not quote.get("ok", false):
+		status.text = WorksPanel.error_text(quote)
+		return quote
+	var dialog := ConfirmationDialog.new()
+	dialog.name = "PigIronSaleConfirmation"
+	dialog.title = tr("regional_inventory.refresh.button")
+	dialog.dialog_autowrap = true
+	dialog.max_size = Vector2i(760, 480)
+	dialog.dialog_text = tr("works.pig_iron.sell_dialog") % [quantity(float(quote.mass_kg)), RegionWorkspace.city_name(shown_region()), Bar.grouped(str(int(quote.amount))), export_price_text(float(quote.price_per_kg))]
+	dialog.get_ok_button().text = tr("regional_inventory.refresh.button")
+	dialog.get_cancel_button().text = tr("regional_inventory.sell_export.button")
+	View.style_dialog(dialog, preload("res://themes/instrument.tres"))
+	dialog.confirmed.connect(func():
+		var sale: Dictionary = SandboxWorkspace.session.call("sell_pig_iron_in", RegionWorkspace.session, shown_region())
+		if sale.get("ok", false):
+			status.text = tr("regional_inventory.refresh.status_text") % [WorksPanel.item_name("pig_iron"), quantity(float(sale.mass_kg)), Bar.money(int(sale.amount))]
+		else:
+			status.text = WorksPanel.error_text(sale)
+		SandboxWorkspace.changed.emit()
+		dialog.queue_free())
+	dialog.canceled.connect(dialog.queue_free)
+	add_child(dialog)
+	dialog.popup_centered(Vector2i(640, 200))
+	return quote
+
 
 ## ECON1b: the merchant's price of a lot is the mean remote price over the
 ## lot, so it is shown to 0.001 silver (the reference prices 59.714 and 68.54
