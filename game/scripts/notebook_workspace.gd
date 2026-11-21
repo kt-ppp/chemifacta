@@ -109,7 +109,6 @@ func start_challenge(seed: int = 12345) -> Dictionary:
 	ceramics = null
 	fertilizer = null
 	soap = null
-	challenge = null
 	record_links = {}
 	active_template = 0
 	active_sample = 0
