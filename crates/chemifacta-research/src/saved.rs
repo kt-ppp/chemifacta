@@ -83,6 +83,79 @@ pub fn metallurgy_retort(temperature_c: f64, rate_c_per_min: f64) -> String {
     )
 }
 
+/// CER1c (cer1c-screens.md 研究ノート): the methods of the ceramics panel's
+/// records, stored as these originals. `{temperature}`, `{minutes}` and
+/// `{count}` are whole numbers (℃, minutes), `{days}` written by
+/// `metallurgy_number`; `{ventilation}` (`covered`, `air`), `{shape}`
+/// (`briquette`, `prism`, `cylinder`, `slab_one`, `slab_two`), `{place}`
+/// (`air`, `moist`, `sealed`, `water`) and `{mode}` (`tension`,
+/// `compression`) are keys.
+pub const GLASS_MELT: &str = "ガラスの溶融（{temperature} ℃、{minutes} 分）";
+pub const GLASS_FORM: &str = "成形（{temperature} ℃）";
+pub const GLASS_ANNEAL: &str = "徐冷（{temperature} ℃、{minutes} 分）";
+pub const LIME_CALCINE: &str = "石灰の焼成（{temperature} ℃、{minutes} 分、{ventilation}）";
+pub const LIME_SLAKE: &str = "消化";
+pub const LIME_MOULD: &str = "モルタルの成形（{shape}、{count} 本）";
+pub const LIME_CURE: &str = "養生（{place}、{days} 日）";
+pub const LIME_TEST: &str = "強度の試験（{mode}）";
+
+fn whole(value: f64) -> String {
+    format!("{value:.0}")
+}
+
+pub fn glass_melt(temperature_c: f64, minutes: f64) -> String {
+    chemifacta_core::saved_text::fill(
+        GLASS_MELT,
+        &[
+            ("temperature", &whole(temperature_c)),
+            ("minutes", &whole(minutes)),
+        ],
+    )
+}
+
+pub fn glass_form(temperature_c: f64) -> String {
+    chemifacta_core::saved_text::fill(GLASS_FORM, &[("temperature", &whole(temperature_c))])
+}
+
+pub fn glass_anneal(temperature_c: f64, minutes: f64) -> String {
+    chemifacta_core::saved_text::fill(
+        GLASS_ANNEAL,
+        &[
+            ("temperature", &whole(temperature_c)),
+            ("minutes", &whole(minutes)),
+        ],
+    )
+}
+
+pub fn lime_calcine(temperature_c: f64, minutes: f64, covered: bool) -> String {
+    chemifacta_core::saved_text::fill(
+        LIME_CALCINE,
+        &[
+            ("temperature", &whole(temperature_c)),
+            ("minutes", &whole(minutes)),
+            ("ventilation", if covered { "covered" } else { "air" }),
+        ],
+    )
+}
+
+pub fn lime_mould(shape: &str, count: u32) -> String {
+    chemifacta_core::saved_text::fill(
+        LIME_MOULD,
+        &[("shape", shape), ("count", &count.to_string())],
+    )
+}
+
+pub fn lime_cure(place: &str, days: f64) -> String {
+    chemifacta_core::saved_text::fill(
+        LIME_CURE,
+        &[("place", place), ("days", &metallurgy_number(days))],
+    )
+}
+
+pub fn lime_test(mode: &str) -> String {
+    chemifacta_core::saved_text::fill(LIME_TEST, &[("mode", mode)])
+}
+
 pub const RATIONALE_TOWER: &str = "試験塔の入口と出口の濃度から性能を求めた";
 pub const RATIONALE_TITRATION: &str = "吸収液を逆滴定して回収率を測った";
 pub const RATIONALE_INDEPENDENT_SAMPLE: &str = "事前の予測と、別の試料で測った値を比べた";

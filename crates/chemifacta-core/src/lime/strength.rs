@@ -5,6 +5,8 @@
 //! of data/lime/lime.toml; the value is the series' mean (the spread of
 //! its briquettes is kept with the data, not drawn). Outside every usable
 //! series the strength is not evaluated, which is not a zero strength.
+//! CER1c-2: the testing machine reads that value with the spread of the
+//! same series ([`spread`]).
 
 use std::sync::OnceLock;
 
@@ -162,6 +164,67 @@ pub enum StrengthReading {
         row: u32,
     },
     Unevaluated(Unevaluated),
+}
+
+/// CER1c-2 (cer1c-screens.md 追加): the testing machine's reading of a
+/// series value, SI (N for a printed load, Pa for a printed stress): the
+/// value, the lowest and highest of the same series (the point's own
+/// briquettes when the table prints them, as Sabin's; else the lowest and
+/// highest of the series' points, as NBS T308 prints one value per age)
+/// [provisional, adopted by the coordinator], and the printed resolution (Sabin's whole pounds,
+/// NBS's tenths of a psi) [estimate: from the printed digits].
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Spread {
+    pub value: f64,
+    pub lowest: f64,
+    pub highest: f64,
+    pub resolution: f64,
+    /// The series printed a load (N), not a stress (Pa).
+    pub load: bool,
+}
+
+/// The reading's [`Spread`] (`None` when the strength is not evaluated).
+pub fn spread(reading: &StrengthReading) -> Result<Option<Spread>, Error> {
+    let (id, row) = match reading {
+        StrengthReading::Load { series, row, .. } | StrengthReading::Stress { series, row, .. } => {
+            (series, *row)
+        }
+        StrengthReading::Unevaluated(_) => return Ok(None),
+    };
+    let s = series()?
+        .iter()
+        .find(|s| s.id == *id)
+        .ok_or_else(|| Error::Data(format!("strength series {id}")))?;
+    let p = s
+        .points
+        .iter()
+        .find(|p| p.row == row)
+        .ok_or_else(|| Error::Data(format!("strength series {id} row {row}")))?;
+    let (lowest, highest) = match (p.lowest, p.highest) {
+        (Some(low), Some(high)) => (low, high),
+        _ => s
+            .points
+            .iter()
+            .fold((f64::INFINITY, f64::NEG_INFINITY), |(low, high), q| {
+                (low.min(q.mean), high.max(q.mean))
+            }),
+    };
+    let (factor, step, load) = match s.quantity {
+        Quantity::LoadLbf => (LBF_N, 1.0, true),
+        Quantity::StressPsi => (PSI_MPA * 1e6, 0.1, false),
+    };
+    if !(lowest <= p.mean && p.mean <= highest) {
+        return Err(Error::Data(format!(
+            "strength series {id} row {row} spread"
+        )));
+    }
+    Ok(Some(Spread {
+        value: p.mean * factor,
+        lowest: lowest * factor,
+        highest: highest * factor,
+        resolution: step * factor,
+        load,
+    }))
 }
 
 /// Why a strength is not evaluated.

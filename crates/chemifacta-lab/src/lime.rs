@@ -50,6 +50,9 @@ pub const SLAKED: &str = "lime-slaked";
 pub const MORTAR: &str = "lime-mortar";
 pub const SPECIMEN: &str = "lime-specimen";
 pub const BALANCE: &str = "lime-balance";
+/// CER1c-2: the tensile and compression testing machine (its reading is the
+/// series value, with the series' spread as its uncertainty).
+pub const TESTER: &str = "lime-testing-machine";
 
 /// What is seen of a lime lot (no composition).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -544,8 +547,27 @@ impl Lab {
             }),
         });
         let duration_s = mortar::test_seconds().map_err(core)?;
+        let spread = chemifacta_core::lime::strength::spread(&result.reading).map_err(core)?;
         self.report_lime(r, LimeEvaluation::Test { result, duration_s });
-        self.advance(b, duration_s)
+        self.advance(b, duration_s)?;
+        // CER1c-2: the machine's reading at the end of the test: the series'
+        // value; the conservative bound covers the same series' lowest and
+        // highest, the standard uncertainty is that range as a uniform
+        // distribution [simplification].
+        if let Some(s) = spread {
+            r.measurements.push(Measurement {
+                vessel: id.into(),
+                instrument: TESTER.into(),
+                time_s: b.elapsed_s,
+                value: s.value,
+                unit: if s.load { Unit::Newton } else { Unit::Pascal },
+                resolution: s.resolution,
+                standard_uncertainty: (s.highest - s.lowest) / 12f64.sqrt(),
+                maximum_error: (s.highest - s.value).max(s.value - s.lowest),
+                calibration: Calibration::Calibrated,
+            });
+        }
+        Ok(())
     }
 
     /// Bring every specimen up to the bench clock (after an operation).

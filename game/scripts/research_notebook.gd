@@ -964,6 +964,19 @@ static func operation_text(operation: Variant) -> String:
 		"DigestInAcid": return str(TranslationServer.translate("metallurgy_panel.assay.digest"))
 		"IgnitePrecipitate": return str(TranslationServer.translate("metallurgy_panel.assay.ignite"))
 		"CalculateIronFraction": return str(TranslationServer.translate("metallurgy_panel.assay.calculate"))
+		# CER1c 「窯業の実験」: the panel's buttons.
+		"AddToBatch": return str(TranslationServer.translate("ceramics_panel.glass.weigh_batch"))
+		"MeltBatch": return str(TranslationServer.translate("ceramics_panel.glass.melt"))
+		"FormGlass", "MouldSpecimens": return str(TranslationServer.translate("ceramics_panel.form"))
+		"AnnealGlass":
+			if str(data.get("cooling", "")) == "InAir": return str(TranslationServer.translate("ceramics_panel.glass.cool_in_air"))
+			return str(TranslationServer.translate("ceramics_panel.glass.anneal"))
+		"ObserveGlass", "ObserveLime": return str(TranslationServer.translate("ceramics_panel.observe"))
+		"CalcineLot": return str(TranslationServer.translate("ceramics_panel.lime.calcine"))
+		"SlakeLime": return str(TranslationServer.translate("ceramics_panel.lime.slake"))
+		"AddToMortar": return str(TranslationServer.translate("ceramics_panel.lime.mortar"))
+		"CureSpecimens": return str(TranslationServer.translate("ceramics_panel.lime.cure"))
+		"TestStrength": return str(TranslationServer.translate("ceramics_panel.lime.test"))
 	return str(TranslationServer.translate("research_notebook.operation_text.text_26"))
 
 
@@ -979,6 +992,11 @@ static func observation_text(kind: Variant, vessel: String = "") -> String:
 		# MET1c-2: a metallurgy lot seen when weighed: 「%s：%s。%s。」.
 		if name == "LotAppearance" and kind[name] is Dictionary:
 			return lot_appearance_text(vessel_name(vessel), kind[name])
+		# CER1c: what is seen of a glass and of a lime lot (the panel's lines).
+		if name == "Glass" and kind[name] is Dictionary:
+			return glass_observation_text(vessel_name(vessel), kind[name])
+		if name == "Lime" and kind[name] is Dictionary:
+			return lime_observation_text(vessel_name(vessel), kind[name])
 		if kind[name] is Dictionary and kind[name].has("color"):
 			color = "（" + color_name(str(kind[name].color)) + "）"
 	return str({"WhitePrecipitateFormed": str(TranslationServer.translate("recovery_panel.preheater.observation.white_precipitate")), "NoPrecipitateFormed": str(TranslationServer.translate("recovery_panel.preheater.observation.no_precipitate")), "PungentGasEvolving": str(TranslationServer.translate("research_notebook.observation_text.pungent_gas_evolving")), "GasEvolutionStopped": str(TranslationServer.translate("research_notebook.observation_text.gas_evolution_stopped")), "PrecipitateAppeared": str(TranslationServer.translate("research_notebook.observation_text.precipitate_appeared")), "SolidPresent": str(TranslationServer.translate("research_notebook.observation_text.solid_present")), "Turbid": str(TranslationServer.translate("research_notebook.observation_text.turbid")), "SolidDisappeared": str(TranslationServer.translate("research_notebook.observation_text.solid_disappeared")), "NoVisibleChange": str(TranslationServer.translate("research_notebook.prediction_dialog.text_4")), "SolventLevelFell": str(TranslationServer.translate("research_notebook.observation_text.solvent_level_fell")), "FlameColor": str(TranslationServer.translate("research_notebook.observation_text.flame_color")), "FlameMasked": str(TranslationServer.translate("research_notebook.observation_text.flame_masked")),
@@ -992,6 +1010,114 @@ static func observation_text(kind: Variant, vessel: String = "") -> String:
 static func lot_appearance_text(name: String, seen: Dictionary) -> String:
 	var magnet := str(TranslationServer.translate("metallurgy_panel.magnetic" if bool(seen.get("magnetic", false)) else "metallurgy_panel.not_magnetic"))
 	return str(TranslationServer.translate("metallurgy_panel.observation")) % [name, color_name(str(seen.get("color", ""))), magnet]
+
+
+## CER1c: 「%s：%s。%s。」 — the name, then each thing seen (as many as there
+## are), in the pieces of the catalog's line `key`.
+static func ceramics_line(key: String, name: String, parts: Array) -> String:
+	var pieces := str(TranslationServer.translate(key)).split("%s")
+	if parts.is_empty() or pieces.size() < 4: return ""
+	return pieces[0] + name + pieces[1] + pieces[2].join(PackedStringArray(parts)) + pieces[pieces.size() - 1]
+
+
+const GLASS_STATES := {"NotReacted": "ceramics_panel.glass.state.not_reacted", "PartlyMelted": "ceramics_panel.glass.state.partly_melted",
+	"Melted": "ceramics_panel.glass.state.melted", "Unjudged": "ceramics_panel.glass.state.unjudged"}
+const GLASS_COLORS := {"Colorless": "ceramics_panel.glass.color.colorless", "PaleGreen": "ceramics_panel.glass.color.pale_green",
+	"Green": "ceramics_panel.glass.color.green", "DarkGreen": "ceramics_panel.glass.color.dark_green"}
+const GLASS_STONES := {"None": "ceramics_panel.glass.stones.none", "Few": "ceramics_panel.glass.stones.few", "Many": "ceramics_panel.glass.stones.many"}
+const GLASS_BUBBLES := {"None": "ceramics_panel.glass.bubbles.none", "Few": "ceramics_panel.glass.bubbles.few", "Many": "ceramics_panel.glass.bubbles.many"}
+const GLASS_SHAPES := {"Lump": "ceramics_panel.glass.shape.lump", "Formed": "ceramics_panel.glass.shape.formed",
+	"TooFluid": "ceramics_panel.glass.shape.too_fluid", "TooStiff": "ceramics_panel.glass.shape.too_stiff"}
+const LIME_UNBURNT := {"None": "ceramics_panel.lime.unburnt.none", "Few": "ceramics_panel.lime.unburnt.few", "Many": "ceramics_panel.lime.unburnt.many"}
+const LIME_UNSLAKED := {"None": "ceramics_panel.lime.unslaked.none", "Few": "ceramics_panel.lime.unslaked.few", "Many": "ceramics_panel.lime.unslaked.many"}
+const LIME_FORMS := {"Dry": "ceramics_panel.lime.form.dry", "Damp": "ceramics_panel.lime.form.damp", "Putty": "ceramics_panel.lime.form.putty"}
+const LIME_REASONS := {"NoSeries": "ceramics_panel.lime.reason.no_series", "Binder": "ceramics_panel.lime.reason.binder",
+	"Cracked": "ceramics_panel.lime.reason.cracked", "Curing": "ceramics_panel.lime.reason.curing", "OutsideSeries": "ceramics_panel.lime.reason.outside_series"}
+
+
+static func _seen(table: Dictionary, value: Variant) -> String:
+	return str(TranslationServer.translate(table[str(value)])) if value != null and table.has(str(value)) else ""
+
+
+## 「%s：%s。%s。%s。」 (name: state. colour. grains. bubbles.), then the
+## shape and how it cooled (cer1c-screens.md 結果).
+static func glass_observation_text(name: String, seen: Dictionary) -> String:
+	var parts: Array = []
+	for part in [_seen(GLASS_STATES, seen.get("state")), _seen(GLASS_COLORS, seen.get("color")),
+			_seen(GLASS_STONES, seen.get("stones")), _seen(GLASS_BUBBLES, seen.get("bubbles"))]:
+		if not part.is_empty(): parts.append(part)
+	# A batch that did not react is still a powder: no shape, nothing cooled.
+	if str(seen.get("state", "")) != "NotReacted":
+		var shape := _seen(GLASS_SHAPES, seen.get("shape"))
+		if not shape.is_empty(): parts.append(shape)
+		if bool(seen.get("cooled", false)):
+			if bool(seen.get("cracked", false)): parts.append(str(TranslationServer.translate("ceramics_panel.glass.cooling.cracked")))
+			if bool(seen.get("slumped", false)): parts.append(str(TranslationServer.translate("ceramics_panel.glass.cooling.slumped")))
+			if not bool(seen.get("cracked", false)) and not bool(seen.get("slumped", false)):
+				parts.append(str(TranslationServer.translate("ceramics_panel.glass.cooling.cooled")))
+	return ceramics_line("ceramics_panel.glass.observation", name, parts)
+
+
+## 「%s：%s。%s。」 of a burnt lot, a slaked lime, a specimen or a strength test.
+static func lime_observation_text(name: String, seen: Dictionary) -> String:
+	if seen.is_empty(): return ""
+	var kind := str(seen.keys()[0])
+	var data: Dictionary = seen[kind] if seen[kind] is Dictionary else {}
+	var parts: Array = []
+	var say := func(key: String): parts.append(str(TranslationServer.translate(key)))
+	match kind:
+		"Burnt":
+			var unburnt := _seen(LIME_UNBURNT, data.get("unburnt"))
+			if not unburnt.is_empty(): parts.append(unburnt)
+		"Slaked":
+			parts.append(_seen(LIME_UNSLAKED, data.get("unslaked")))
+			if bool(data.get("grit", false)): say.call("ceramics_panel.lime.grit")
+			parts.append(_seen(LIME_FORMS, data.get("form")))
+			if bool(data.get("heated", false)): say.call("ceramics_panel.lime.heated")
+		"Specimen":
+			if bool(data.get("in_mould", false)): say.call("ceramics_panel.lime.specimen.in_mould")
+			elif bool(data.get("under_water", false)): say.call("ceramics_panel.lime.specimen.under_water")
+			elif bool(data.get("dry", false)): say.call("ceramics_panel.lime.specimen.dry")
+			if bool(data.get("firm", false)): say.call("ceramics_panel.lime.specimen.firm")
+			# The core's crack is the swelling of lime slaking late.
+			if bool(data.get("cracked", false)):
+				say.call("ceramics_panel.lime.specimen.swollen")
+				say.call("ceramics_panel.lime.specimen.cracked")
+			if bool(data.get("broken", false)): say.call("ceramics_panel.lime.specimen.broken")
+		"Strength":
+			var front := front_text(data)
+			return strength_text(name, data) + ("" if front.is_empty() else "\n" + front)
+	return ceramics_line("metallurgy_panel.observation", name, parts.filter(func(p): return not str(p).is_empty()))
+
+
+## A strength test: 「引張の強さ %s MPa」「圧縮の強さ %s MPa」 when the
+## series gives a stress, 「引張の破断の荷重 %s N」 when it gives a load, else
+## 「強さは評価できません（%s）。」 with the reason.
+static func strength_text(name: String, data: Dictionary) -> String:
+	var pieces := str(TranslationServer.translate("metallurgy_panel.observation")).split("%s")
+	var head := pieces[0] + name + pieces[1]
+	var compression := str(data.get("mode", "")) == "compression"
+	if data.get("stress_mpa") != null:
+		return head + str(TranslationServer.translate("ceramics_panel.lime.strength.compression_mpa" if compression else "ceramics_panel.lime.strength.tension_mpa")) % significant(float(data.stress_mpa), 3) + pieces[pieces.size() - 1]
+	if data.get("load_n") != null and not compression:
+		return head + str(TranslationServer.translate("ceramics_panel.lime.strength.tension_n")) % significant(float(data.load_n), 3) + pieces[pieces.size() - 1]
+	var why := _seen(LIME_REASONS, data.get("unevaluated"))
+	if why.is_empty(): why = str(TranslationServer.translate(LIME_REASONS.NoSeries))
+	return head + str(TranslationServer.translate("ceramics_panel.lime.strength.unevaluated")) % why
+
+
+## CER1c-2: the carbonated depth the indicator shows on a broken face
+## (「壊した面にフェノールフタレインを吹くと、…」), empty when none was read.
+static func front_text(data: Dictionary) -> String:
+	if data.get("front_mm") == null: return ""
+	return str(TranslationServer.translate("ceramics_panel.lime.front")) % ("%.1f" % float(data.front_mm))
+
+
+## `value` to `digits` significant figures (204.6 -> "205", 0.2110 -> "0.211").
+static func significant(value: float, digits: int) -> String:
+	if value == 0.0: return "0"
+	var decimals := clampi(digits - 1 - int(floor(log(absf(value)) / log(10.0))), 0, 6)
+	return String.num(value, decimals)
 
 
 static func color_name(color: String) -> String:
@@ -1067,9 +1193,37 @@ static func metallurgy_vessel(id: String) -> String:
 	return ""
 
 
+## CER1c: the ceramics benches' stocks and lots (`cer-melt-4`,
+## `lime-specimen-9-2` ...), named as the panel names them.
+static func ceramics_vessel(id: String) -> String:
+	if not (id.begins_with("cer-") or id.begins_with("lime-")): return ""
+	var stocks := {"cer-sand": "ceramics_panel.name.sand", "cer-soda-ash": "ceramics_panel.name.soda_ash", "cer-limestone": "ceramics_panel.name.limestone",
+		"cer-cullet": "ceramics_panel.name.cullet", "lime-limestone": "ceramics_panel.name.limestone", "lime-clayey-limestone": "ceramics_panel.name.clayey_limestone",
+		"lime-quicklime": "ceramics_panel.name.quicklime", "lime-hydrate": "ceramics_panel.name.slaked_lime", "lime-sand": "ceramics_panel.name.lime_sand", "lime-water": "ceramics_panel.name.water"}
+	if stocks.has(id): return str(TranslationServer.translate(stocks[id]))
+	var parts := id.split("-")
+	if parts.size() < 3: return ""
+	match parts[1]:
+		"batch": return str(TranslationServer.translate("ceramics_panel.glass.batch"))
+		"melt": return str(TranslationServer.translate("metallurgy_panel.name.crucible"))
+		"piece": return str(TranslationServer.translate("ceramics_panel.tab.glass"))
+		"charge": return str(TranslationServer.translate("metallurgy_panel.name.weighed"))
+		"burnt": return str(TranslationServer.translate("ceramics_panel.name.burnt"))
+		"slaked": return str(TranslationServer.translate("ceramics_panel.name.slaked"))
+		"mortar": return str(TranslationServer.translate("ceramics_panel.name.mortar"))
+		"field": return str(TranslationServer.translate("metallurgy_panel.name.field_sample"))
+		"specimen":
+			if parts.size() >= 4 and parts[3].is_valid_int():
+				return str(TranslationServer.translate("ceramics_panel.name.specimen_number")) % int(parts[3])
+			return str(TranslationServer.translate("ceramics_panel.name.specimen"))
+	return ""
+
+
 static func vessel_name(id: String) -> String:
 	var metallurgy := metallurgy_vessel(id)
 	if not metallurgy.is_empty(): return metallurgy
+	var ceramics := ceramics_vessel(id)
+	if not ceramics.is_empty(): return ceramics
 	# CH1c-2: a lead-chamber works' daily readout (「鉛室」).
 	if id.begins_with("acid-factory-") or (id.begins_with("region-") and id.contains("-acid-factory-")):
 		return str(TranslationServer.translate("sulfuric_panel.lead_chamber"))
@@ -1120,7 +1274,9 @@ static func instrument_name(id: String) -> String:
 		"lead-chamber-pilot-absorber-inlet-nox": str(TranslationServer.translate("sulfuric_panel.instrument_inlet")), "lead-chamber-pilot-nox-recovery": str(TranslationServer.translate("sulfuric_panel.instrument_nox_recovery")),
 		# MET1c: the metallurgy bench's balance, pH meter and calculated iron fraction.
 		"met-balance": str(TranslationServer.translate("research_notebook.instrument_name.balance")), "met-ph": str(TranslationServer.translate("research_notebook.instrument_name.recovery_ph")),
-		"met-iron-analysis": str(TranslationServer.translate("metallurgy_panel.instrument.iron"))}.get(id, id))
+		"met-iron-analysis": str(TranslationServer.translate("metallurgy_panel.instrument.iron")),
+		# CER1c: the ceramics benches' balances.
+		"cer-balance": str(TranslationServer.translate("research_notebook.instrument_name.balance")), "lime-balance": str(TranslationServer.translate("research_notebook.instrument_name.balance"))}.get(id, id))
 
 
 static func notice_text(notices: Array) -> String:

@@ -13,7 +13,13 @@ use super::{Result, error, materials, time};
 use crate::require;
 
 /// Panels whose sessions can be deferred (their export JSON is opaque here).
-pub const PANELS: [&str; 4] = ["recovery", "preheater", "sulfuric", "metallurgy"];
+pub const PANELS: [&str; 5] = [
+    "recovery",
+    "preheater",
+    "sulfuric",
+    "metallurgy",
+    "ceramics",
+];
 /// Largest panel export kept in a job (the panels' own save limit).
 pub const MAXIMUM_PANEL_BYTES: usize = 8 * 1024 * 1024;
 
@@ -261,6 +267,9 @@ pub fn checkpoints(before: &str, afters: Vec<String>) -> Result<Vec<Checkpoint>>
 /// crucible furnace or retort run it contains, else the iron assay; `None`
 /// (the work's name) for weighing only or a self-heated furnace.
 pub(super) fn record_method(panel: &str, ops: &[&Operation]) -> Option<String> {
+    if panel == "ceramics" {
+        return ceramics_method(ops);
+    }
     if panel != "metallurgy" {
         return None;
     }
@@ -301,4 +310,59 @@ pub(super) fn record_method(panel: &str, ops: &[&Operation]) -> Option<String> {
             )
         })
         .then(|| crate::saved::METALLURGY_ASSAY.to_owned())
+}
+
+/// CER1c: the stored method of a ceramics record: its first melt, forming,
+/// annealing, burn, slaking, moulding, curing (of some days) or strength
+/// test; `None` (the work's name) for weighing, cooling in the air or
+/// looking only.
+fn ceramics_method(ops: &[&Operation]) -> Option<String> {
+    use crate::saved;
+    use chemifacta_core::glass::model::Cooling;
+    use chemifacta_core::lime::{calcine::Ventilation, mortar::Shape};
+    const C: f64 = 273.15;
+    ops.iter().find_map(|op| match op {
+        Operation::MeltBatch { settings, .. } => Some(saved::glass_melt(
+            settings.temperature_k - C,
+            settings.hold_s / 60.0,
+        )),
+        Operation::FormGlass { temperature_k, .. } => Some(saved::glass_form(temperature_k - C)),
+        Operation::AnnealGlass {
+            cooling: Cooling::Annealed { hold_k, hold_s },
+            ..
+        } => Some(saved::glass_anneal(hold_k - C, hold_s / 60.0)),
+        Operation::CalcineLot { settings, .. } => Some(saved::lime_calcine(
+            settings.temperature_k - C,
+            settings.hold_s / 60.0,
+            settings.ventilation == Ventilation::Covered,
+        )),
+        Operation::SlakeLime { .. } => Some(saved::LIME_SLAKE.to_owned()),
+        Operation::MouldSpecimens { shape, count, .. } => Some(saved::lime_mould(
+            match shape {
+                Shape::Briquette => "briquette",
+                Shape::Prism { .. } => "prism",
+                Shape::Cylinder { .. } => "cylinder",
+                Shape::Slab { faces: 1, .. } => "slab_one",
+                Shape::Slab { .. } => "slab_two",
+            },
+            *count,
+        )),
+        Operation::CureSpecimens { curing, days, .. } if *days > 0.0 => {
+            use chemifacta_core::lime::mortar::Curing;
+            Some(saved::lime_cure(
+                match curing {
+                    Curing::Air { .. } => "air",
+                    Curing::Moist => "moist",
+                    Curing::Sealed => "sealed",
+                    Curing::Water => "water",
+                },
+                *days,
+            ))
+        }
+        Operation::TestStrength { mode, .. } => Some(saved::lime_test(match mode {
+            chemifacta_core::lime::strength::StrengthMode::Tension => "tension",
+            chemifacta_core::lime::strength::StrengthMode::Compression => "compression",
+        })),
+        _ => None,
+    })
 }

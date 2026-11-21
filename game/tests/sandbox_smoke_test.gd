@@ -238,6 +238,7 @@ func run() -> void:
 	check(not sandbox.session.run_template(template_note, 999, template_lab).ok and sandbox.session.export_json().json == unchanged, "invalid template preserves economy")
 	await research_work()
 	await metallurgy()
+	await ceramics()
 	await ui3()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
 	if failures == 0: print("S SANDBOX PASS / %d checks" % checks)
@@ -809,3 +810,329 @@ func metallurgy() -> void:
 	panel.get_parent().queue_free()
 	await frames()
 	sandbox.background_compute = false
+
+
+## CER1c (docs/design/cer1c-screens.md): 「窯業の実験」 from the bench header,
+## its two benches, every operation drafted and requested as research work,
+## what is seen, the strength and why it is not evaluated, the refusals'
+## sentences, the notebook column (record methods, prediction, evidence)
+## and a save.
+func cer1c_capture(name: String) -> void:
+	if capture_dir.is_empty(): return
+	for index in range(6): await process_frame
+	await RenderingServer.frame_post_draw
+	check(root.get_texture().get_image().save_png(capture_dir.path_join("cer1c-" + name + ".png")) == OK, "capture cer1c " + name)
+
+
+func cer1c_clean(panel: Node, where: String) -> void:
+	var text := met1c_text(panel)
+	for token in ["TODO", "cer-", "lime-", "material.", "ceramics_panel.", "metallurgy_panel.", "RUST_", "Quartz", "Calcite", "Kaolinite", "%s", "%d", "{"]:
+		check(not text.contains(token), "CER1c " + where + " shows no internal text " + token)
+
+
+func cer1c_deliver(panel: Control) -> void:
+	var job: Dictionary = PanelWork.pending("ceramics")
+	check(not job.is_empty() and job.get("expected_day") != null, "CER1c the work is pending with its day")
+	if job.is_empty(): return
+	var day := int(sandbox.state().day)
+	check(sandbox.advance_days(maxi(1, int(job.expected_day) - day)).get("ok", false), "CER1c days pass")
+	panel.refresh()
+	await frames()
+	check(PanelWork.pending("ceramics").is_empty(), "CER1c the work has arrived")
+
+
+## Request the panel's draft; true when it was requested.
+func cer1c_request(panel: Control, what: String) -> bool:
+	var response: Dictionary = panel.request_draft()
+	check(response.get("ok", false), "CER1c " + what + " is requested " + panel.status.text)
+	return response.get("ok", false)
+
+
+func cer1c_choose(control: OptionButton, text: String) -> bool:
+	for index in control.item_count:
+		if control.get_item_text(index) == text:
+			control.select(index)
+			control.item_selected.emit(index)
+			return true
+	return false
+
+
+## CER1c-2: the newest reading linked as a validation of the bench's latest
+## prediction (against its first evidence) counts: with a hypothesis the
+## claim is 「検証済み」.
+func cer1c_verified(panel: Control, what: String) -> void:
+	panel.role.select(1)
+	check(panel.link_evidence().get("ok", false), "CER1c-2 the " + what + " validation is linked " + panel.status.text)
+	var id: int = panel._claim_id()
+	check(workspace.notebook.set_hypothesis(id, "cer1c " + what + " hypothesis").get("ok", false), "CER1c-2 the " + what + " hypothesis")
+	var assessed: Dictionary = workspace.notebook.assess_claim(id).get("assessment", {})
+	var limits: Array = []
+	for explained: Dictionary in assessed.get("explanations", []): limits.append(explained.get("limitations", []))
+	check(str(assessed.get("stage", "")) == "Verified", "CER1c-2 the " + what + " claim is verified: " + str(assessed.get("stage", "")) + " " + JSON.stringify(limits))
+	panel.role.select(0)
+	panel.refresh()
+	await frames()
+	check(panel.study_line.text.begins_with(str(panel.View.STAGES.get("Verified", "?"))), "CER1c-2 the column shows the " + what + " stage")
+
+
+func ceramics() -> void:
+	sandbox.research_time = true
+	sandbox.background_compute = false
+	var regions: Node = root.get_node("RegionWorkspace")
+	# A land sample whose report arrives while the lime cures.
+	check(regions.survey(Vector2(28600, 25100)).get("ok", false), "CER1c a survey sample is taken")
+	await navigate("lab_bench")
+	var bench: Control = current_scene
+	var open_button: Button = bench.find_child("OpenCeramics", true, false)
+	check(open_button != null and open_button.text == tr("ceramics_panel.title"), "CER1c the bench header has the ceramics button")
+	check(open_button != null and open_button.get_global_rect().end.x <= 1281, "CER1c the header button is on the screen")
+	var last_button: Control = bench.find_child("ResetExperiment", true, false)
+	check(last_button != null and last_button.get_global_rect().end.x <= 1281, "CER1c the header's last button is on the screen too")
+	open_button.pressed.emit()
+	await frames()
+	var panel: Control = bench.find_child("CeramicsPanel", true, false)
+	check(panel != null, "CER1c the panel opens")
+	if panel == null: return
+	for column in ["CeramicsSamplesScroll", "CeramicsOperationsScroll", "CeramicsNotebookScroll"]:
+		var scroll: Control = panel.find_child(column, true, false)
+		check(scroll != null and scroll.get_global_rect().end.x <= 1281, "CER1c three columns on the screen: " + column)
+	check(panel.tab_glass.text == tr("ceramics_panel.tab.glass") and panel.tab_lime.text == tr("ceramics_panel.tab.lime") and panel.tab_glass.button_pressed, "CER1c the switch shows the glass first")
+	# ガラス：配合 (the standard stocks with their grams), weighed as work.
+	var sand: OptionButton = panel.batch_rows[0].sources
+	check(sand.get_item_text(sand.selected) == tr("metallurgy_panel.item_standard") % [tr("ceramics_panel.name.sand"), "500"], "CER1c the sand row's standard stock: " + sand.get_item_text(sand.selected))
+	var survey_listed := false
+	for item: Dictionary in panel.batch_rows[0].items: if str(item.kind) == "survey": survey_listed = true
+	check(survey_listed and not panel.batch_rows[1].items.any(func(i): return str(i.kind) == "survey"), "CER1c a survey's land sample may go in the sand row, not in the soda ash row")
+	check(panel.weigh_batch().get("draft", false) and panel.find_child("DraftStep_1", true, false) != null, "CER1c the batch weighing goes into the draft")
+	await frames()
+	check(panel.draft_estimate.visible and panel.draft_estimate.text.begins_with(tr("research_work.panel.estimate_time").split("%s")[0]), "CER1c the draft has its estimate: " + panel.draft_estimate.text)
+	var job_named := false
+	if cer1c_request(panel, "the batch"):
+		await frames()
+		var job: Dictionary = PanelWork.pending("ceramics")
+		check(panel.pending_line.text == tr("research_work.panel.arrives") % int(job.get("expected_day", 0)) and panel.status.text == panel.pending_line.text, "CER1c the result day is shown")
+		for item: Dictionary in sandbox.research_state().get("jobs", []):
+			if PanelWork.ResearchJobs.job_name(item) == tr("research_work.job.panel_name") % [tr("ceramics_panel.title"), tr("ceramics_panel.glass.weigh_batch")]: job_named = true
+		check(job_named, "CER1c the work is named by the panel and the batch weighing")
+		check((panel.find_child("Melt", true, false) as Button).disabled and not panel.tab_lime.disabled, "CER1c the panel waits for the work (the switch stays)")
+		await cer1c_deliver(panel)
+	check(panel.batch_line.visible and panel.batch_line.text == tr("ceramics_panel.glass.batch_guide") % ["133.6", "113.7"], "CER1c the batch guide from the readings: " + panel.batch_line.text)
+	cer1c_clean(panel, "with the batch")
+	# The guide line is under the rows: the left column is scrolled to it.
+	(panel.find_child("Melt", true, false) as Button).pressed.emit()
+	await frames()
+	panel._left_scroll.scroll_vertical = int(panel._left_scroll.get_v_scroll_bar().max_value)
+	await cer1c_capture("glass-batch")
+	panel.clear_draft()
+	# Melted at 1450 C for two days, looked at and weighed.
+	panel.melt_temperature.value = 1450
+	panel.melt_hold.value = 2880
+	(panel.find_child("Melt", true, false) as Button).pressed.emit()
+	(panel.find_child("ObserveGlass", true, false) as Button).pressed.emit()
+	(panel.find_child("WeighGlass", true, false) as Button).pressed.emit()
+	check(panel.draft.size() == 3 and panel.draft_action(panel._draft_steps()) == "melt", "CER1c the melt, look and weighing in one draft named by the melt")
+	if cer1c_request(panel, "the melt"): await cer1c_deliver(panel)
+	var seen := panel.find_child("GlassObservation", true, false) as Label
+	var melted_line: String = View_line([tr("ceramics_panel.glass.state.melted"), tr("ceramics_panel.glass.color.pale_green"), tr("ceramics_panel.glass.stones.none"), tr("ceramics_panel.glass.bubbles.few"), tr("ceramics_panel.glass.shape.lump")])
+	check(seen != null and seen.text == melted_line, "CER1c what is seen of the melt: " + (seen.text if seen != null else ""))
+	var weighed := panel.find_child("GlassWeighed", true, false) as Label
+	check(weighed != null and weighed.text.begins_with(tr("metallurgy_panel.name.crucible")), "CER1c the melt is weighed")
+	for key: String in panel.GLASS_NOTES: check(met1c_text(panel.glass_results).contains(tr(key)), "CER1c the glass note under the result: " + key)
+	cer1c_clean(panel, "after the melt")
+	await cer1c_capture("glass-melted")
+	# Formed at 1000 C and annealed.
+	(panel.find_child("FormGlass", true, false) as Button).pressed.emit()
+	(panel.find_child("Anneal", true, false) as Button).pressed.emit()
+	(panel.find_child("ObserveGlass", true, false) as Button).pressed.emit()
+	if cer1c_request(panel, "the forming"): await cer1c_deliver(panel)
+	seen = panel.find_child("GlassObservation", true, false) as Label
+	var formed_line: String = View_line([tr("ceramics_panel.glass.state.melted"), tr("ceramics_panel.glass.color.pale_green"), tr("ceramics_panel.glass.stones.none"), tr("ceramics_panel.glass.bubbles.few"), tr("ceramics_panel.glass.shape.formed"), tr("ceramics_panel.glass.cooling.cooled")], tr("ceramics_panel.tab.glass"))
+	check(seen != null and seen.text == formed_line, "CER1c what is seen of the formed glass: " + (seen.text if seen != null else ""))
+	var records_text := met1c_text(panel.records)
+	for method in [tr("saved_text.ceramics.glass_melt").format({"temperature": "1450", "minutes": "2880"}), tr("saved_text.ceramics.glass_form").format({"temperature": "1000"})]:
+		check(records_text.contains(method), "CER1c the notebook column lists the record " + method + ": " + records_text)
+	check(records_text.contains(tr("research_work.job.panel_name") % [tr("ceramics_panel.title"), tr("ceramics_panel.glass.weigh_batch")]), "CER1c a weighing only is named by the work")
+	# The notebook column: a claim, its prediction and the evidence.
+	panel.claim.text = "cer1c glass claim"
+	check(panel.create_claim().get("ok", false), "CER1c a claim for the glass")
+	# CER1c-2: the glass's mass, which the balance reads.
+	panel.predicted.value = 113.7
+	panel.tolerance.value = 1.0
+	check(panel.predicted_label.text == tr("ceramics_panel.glass.predict") % "113.7", "CER1c the prediction's input: " + panel.predicted_label.text)
+	check(panel.predict().get("ok", false), "CER1c the prediction is registered " + panel.status.text)
+	check(panel.link_evidence().get("ok", false), "CER1c the evidence is linked " + panel.status.text)
+	var linked := ""
+	var stated := ""
+	for item: Dictionary in workspace.notebook.get_state().get("claims", []):
+		if str(item.statement) != "cer1c glass claim": continue
+		for evidence: Dictionary in item.get("evidence", {}).values(): linked = SavedText.display(evidence.rationale)
+		for registered: Dictionary in item.get("predictions", {}).values(): stated = SavedText.display(registered.prediction.statement)
+	check(linked == tr("saved_text.ceramics.rationale_glass_mass"), "CER1c-2 the evidence's rationale is the glass's weighing: " + linked)
+	check(stated == tr("saved_text.ceramics.prediction_glass_mass").format({"value": "113.7"}), "CER1c-2 the prediction's statement: " + stated)
+	cer1c_clean(panel, "after the forming")
+	await cer1c_capture("glass-formed")
+	# The refusals' sentences (the bench is unchanged).
+	var exported: String = panel.session.export_json()
+	(panel.find_child("FormGlass", true, false) as Button).pressed.emit()
+	check(not panel.request_draft().get("ok", false) and panel.status.text == tr("ceramics_panel.glass.refusal.already_worked"), "CER1c forming twice is refused: " + panel.status.text)
+	panel.clear_draft()
+	panel.melt_temperature.value = 1600
+	panel.weigh_batch()
+	(panel.find_child("Melt", true, false) as Button).pressed.emit()
+	check(not panel.request_draft().get("ok", false) and panel.status.text == tr("ceramics_panel.glass.refusal.furnace_range"), "CER1c the furnace's range: " + panel.status.text)
+	check(panel.session.export_json() == exported, "CER1c a refusal leaves the benches")
+	cer1c_clean(panel, "with a refusal")
+	await frames()
+	panel._left_scroll.scroll_vertical = int(panel._left_scroll.get_v_scroll_bar().max_value)
+	await cer1c_capture("glass-refusal")
+	panel.clear_draft()
+	for code in panel.GLASS_REFUSALS: check(panel.refusal_text({"error": {"kind": "glass", "code": code}}) != panel.refusal_text({"error": {"kind": "glass", "code": "input"}}), "CER1c a glass sentence for " + code)
+	# CER1c-2: another melt of the same batch, weighed after the prediction,
+	# validates it (another record and method): the claim is verified.
+	panel.melt_temperature.value = 1450
+	panel.melt_hold.value = 60
+	panel.weigh_batch()
+	(panel.find_child("Melt", true, false) as Button).pressed.emit()
+	(panel.find_child("WeighGlass", true, false) as Button).pressed.emit()
+	if cer1c_request(panel, "the second melt"): await cer1c_deliver(panel)
+	await cer1c_verified(panel, "glass")
+	await cer1c_capture("glass-verified")
+	# 石灰と結合材：焼く、消化する.
+	panel.tab_lime.pressed.emit()
+	await frames()
+	check(panel.lime_center.visible and not panel.glass_center.visible and panel.predicted_label.text == tr("ceramics_panel.lime.predict") % "0.20", "CER1c the switch shows the lime bench")
+	check(cer1c_choose(panel.lime_source.sources, tr("metallurgy_panel.item_standard") % [tr("ceramics_panel.name.limestone"), "1,000"]), "CER1c the limestone is chosen")
+	panel.lime_grams.value = 50
+	panel.sample()
+	(panel.find_child("Calcine", true, false) as Button).pressed.emit()
+	(panel.find_child("ObserveLime", true, false) as Button).pressed.emit()
+	(panel.find_child("WeighLime", true, false) as Button).pressed.emit()
+	if cer1c_request(panel, "the burn"): await cer1c_deliver(panel)
+	seen = panel.find_child("LimeObservation", true, false) as Label
+	check(seen != null and seen.text == tr("metallurgy_panel.observation").split("%s")[0] + tr("ceramics_panel.name.burnt") + tr("metallurgy_panel.observation").split("%s")[1] + tr("ceramics_panel.lime.unburnt.none") + tr("metallurgy_panel.observation").split("%s")[3], "CER1c what is seen of the burnt lime: " + (seen.text if seen != null else ""))
+	weighed = panel.find_child("LimeWeighed", true, false) as Label
+	check(weighed != null and weighed.text.begins_with(tr("ceramics_panel.name.burnt")), "CER1c the burnt lime is weighed")
+	check(met1c_text(panel.records).contains(tr("saved_text.ceramics.lime_calcine").format({"temperature": "1000", "minutes": "120", "ventilation": tr("ceramics_panel.lime.furnace_air")})), "CER1c the burn's record method")
+	cer1c_clean(panel, "after the burn")
+	await cer1c_capture("lime-burnt")
+	panel.slake_water.value = 56
+	(panel.find_child("Slake", true, false) as Button).pressed.emit()
+	(panel.find_child("ObserveLime", true, false) as Button).pressed.emit()
+	if cer1c_request(panel, "the slaking"): await cer1c_deliver(panel)
+	seen = panel.find_child("LimeObservation", true, false) as Label
+	check(seen != null and seen.text.begins_with(tr("ceramics_panel.name.slaked")) and seen.text.contains(tr("ceramics_panel.lime.unslaked.none")) and seen.text.contains(tr("ceramics_panel.lime.heated")), "CER1c what is seen of the slaked lime: " + (seen.text if seen != null else ""))
+	check(met1c_text(panel.records).contains(tr("saved_text.ceramics.lime_slake")), "CER1c the slaking's record method")
+	await cer1c_capture("lime-slaked")
+	# Slaking again: nothing burnt is left.
+	(panel.find_child("Slake", true, false) as Button).pressed.emit()
+	check(not panel.request_draft().get("ok", false) and panel.status.text == tr("ceramics_panel.lime.refusal.not_quicklime"), "CER1c only quicklime is slaked: " + panel.status.text)
+	panel.clear_draft()
+	# 練る (the standard slaked lime, 15:85 as NBS T308), briquettes, a week in
+	# the room's air, looked at.
+	check(cer1c_choose(panel.mortar_rows[0].sources, tr("metallurgy_panel.item_standard") % [tr("ceramics_panel.name.slaked_lime"), "1,000"]), "CER1c the bench's slaked lime for the mortar")
+	panel.mix_mortar()
+	(panel.find_child("Mould", true, false) as Button).pressed.emit()
+	panel.cure_days.value = 7
+	(panel.find_child("Cure", true, false) as Button).pressed.emit()
+	(panel.find_child("ObserveLime", true, false) as Button).pressed.emit()
+	check(panel.draft_action(panel._draft_steps()) == "mould", "CER1c the mortar's work is named by the moulding")
+	if cer1c_request(panel, "the curing"): await cer1c_deliver(panel)
+	seen = panel.find_child("LimeObservation", true, false) as Label
+	check(seen != null and seen.text.begins_with(tr("ceramics_panel.name.specimen_number") % 1) and seen.text.contains(tr("ceramics_panel.lime.specimen.dry")), "CER1c what is seen of the cured specimen: " + (seen.text if seen != null else ""))
+	records_text = met1c_text(panel.records)
+	check(records_text.contains(tr("saved_text.ceramics.lime_mould").format({"shape": tr("ceramics_panel.lime.shape.briquette"), "count": "2"})), "CER1c the moulding's record method: " + records_text)
+	cer1c_clean(panel, "after the curing")
+	await cer1c_capture("lime-cured")
+	# 強度を試す: a stress from NBS T308 (7 days, 15:85), compression not
+	# evaluated (no series), with the strength note.
+	panel.test_mode.select(0)
+	(panel.find_child("TestStrength", true, false) as Button).pressed.emit()
+	panel.test_mode.select(1)
+	(panel.find_child("TestStrength", true, false) as Button).pressed.emit()
+	if cer1c_request(panel, "the tests"): await cer1c_deliver(panel)
+	var tension := panel.find_child("LimeStrength_1", true, false) as Label
+	var compression := panel.find_child("LimeStrength_2", true, false) as Label
+	check(tension != null and tension.text.contains(tr("ceramics_panel.lime.strength.tension_mpa").split("%s")[0]) and tension.text.contains("MPa"), "CER1c the tension test gives a stress: " + (tension.text if tension != null else ""))
+	check(compression != null and compression.text.ends_with(tr("ceramics_panel.lime.strength.unevaluated") % tr("ceramics_panel.lime.reason.no_series")), "CER1c compression is not evaluated, with its reason: " + (compression.text if compression != null else ""))
+	check(met1c_text(panel.lime_results).contains(tr("ceramics_panel.lime.note.strength")), "CER1c the strength note")
+	check(met1c_text(panel.records).contains(tr("saved_text.ceramics.lime_test").format({"mode": tr("ceramics_panel.lime.mode.tension")})), "CER1c the test's record method")
+	cer1c_clean(panel, "after the tests")
+	await cer1c_capture("lime-strength")
+	# CER1c-2: the machine's reading as evidence and a prediction; then a new
+	# mortar's briquette (validation) and a cylinder, whose broken face shows
+	# its carbonated depth.
+	panel.claim.text = "cer1c lime claim"
+	check(panel.create_claim().get("ok", false), "CER1c-2 a claim for the lime")
+	check(panel.link_evidence().get("ok", false), "CER1c-2 the strength reading is linked " + panel.status.text)
+	panel.predicted.value = 0.21
+	panel.tolerance.value = 0.03
+	check(panel.predicted_label.text == tr("ceramics_panel.lime.predict") % "0.21", "CER1c-2 the strength prediction's input")
+	check(panel.predict().get("ok", false), "CER1c-2 the strength prediction is registered " + panel.status.text)
+	panel.mix_mortar()
+	panel.mould_shape.select(0)
+	(panel.find_child("Mould", true, false) as Button).pressed.emit()
+	(panel.find_child("Cure", true, false) as Button).pressed.emit()
+	panel.test_mode.select(0)
+	(panel.find_child("TestStrength", true, false) as Button).pressed.emit()
+	panel.mix_mortar()
+	panel.mould_shape.select(2)
+	panel.mould_count.value = 1
+	(panel.find_child("Mould", true, false) as Button).pressed.emit()
+	(panel.find_child("Cure", true, false) as Button).pressed.emit()
+	panel.test_mode.select(1)
+	(panel.find_child("TestStrength", true, false) as Button).pressed.emit()
+	if cer1c_request(panel, "the second mortar"): await cer1c_deliver(panel)
+	var front := panel.find_child("LimeFront_1", true, false) as Label
+	check(front != null and front.text.begins_with(tr("ceramics_panel.lime.front").split("%s")[0]) and front.text.ends_with(tr("ceramics_panel.lime.front").split("%s")[1]), "CER1c-2 the broken face's carbonated depth: " + (front.text if front != null else ""))
+	var cylinder := panel.find_child("LimeStrength_1", true, false) as Label
+	check(cylinder != null and cylinder.text.ends_with(tr("ceramics_panel.lime.strength.unevaluated") % tr("ceramics_panel.lime.reason.no_series")), "CER1c-2 the cylinder's strength is not evaluated")
+	await cer1c_verified(panel, "lime")
+	cer1c_clean(panel, "after the cylinder")
+	await cer1c_capture("lime-front")
+	for code in panel.LIME_REFUSALS: check(panel.refusal_text({"error": {"kind": "lime", "code": code}}) != panel.refusal_text({"error": {"kind": "lime", "code": "input"}}), "CER1c a lime sentence for " + code)
+	# The survey's report has arrived: its land sample onto the glass bench.
+	panel.tab_glass.pressed.emit()
+	await frames()
+	var land := -1
+	for index in panel.batch_rows[0].items.size():
+		if str(panel.batch_rows[0].items[index].kind) == "survey": land = index
+	check(land >= 0, "CER1c the survey's land sample is listed in the sand row")
+	if land >= 0:
+		var listed: OptionButton = panel.batch_rows[0].sources
+		check(listed.get_item_text(land).begins_with(tr("metallurgy_panel.name.field_sample")), "CER1c the land sample's item: " + listed.get_item_text(land))
+		panel._left_scroll.scroll_vertical = 0
+		listed.show_popup()
+		await cer1c_capture("glass-sources")
+		listed.get_popup().hide()
+		panel.batch_rows[0].sources.select(land)
+		panel._source_chosen()
+		check(panel.receive_button.visible, "CER1c the receive button for a land sample")
+		check(panel.receive().get("ok", false), "CER1c the land sample is received " + panel.status.text)
+		var chosen: OptionButton = panel.batch_rows[0].sources
+		check(chosen.get_item_text(chosen.selected).begins_with(tr("metallurgy_panel.name.field_sample")), "CER1c the received sample is on the bench: " + chosen.get_item_text(chosen.selected))
+	# UI3: the estimate off the main thread.
+	sandbox.background_compute = true
+	(panel.find_child("ObserveGlass", true, false) as Button).pressed.emit()
+	check(not panel._estimating.is_empty() and not panel.draft_estimate.visible, "CER1c UI3 the estimate is worked out off the main thread")
+	check(await until(func(): return panel._estimating.is_empty()), "CER1c UI3 the estimate arrives")
+	check(panel.draft_estimate.visible, "CER1c UI3 the estimate is shown")
+	sandbox.background_compute = false
+	panel.clear_draft()
+	# Saved and loaded with the rest of the workspace.
+	var facility: Node = root.get_node("FacilityWorkspace")
+	if facility.ensure_data().layout.units.is_empty():
+		facility.data = load("res://scripts/facility_data.gd").new()
+		facility.data.set_scale("LAB")
+	exported = panel.session.export_json()
+	check(workspace.save_workspace(SAVE).get("ok", false), "CER1c the workspace saves")
+	var loaded: Dictionary = workspace.load_workspace(SAVE)
+	check(loaded.get("ok", false), "CER1c the workspace loads " + JSON.stringify(loaded.get("error", {})))
+	check(workspace.ensure_ceramics().export_json() == exported, "CER1c the benches are the same after loading")
+	panel.get_parent().queue_free()
+	await frames()
+
+
+## 「%s：%s。…」 of the ceramics panel (as research_notebook.gd builds it).
+func View_line(parts: Array, name: String = "") -> String:
+	var pieces := tr("ceramics_panel.glass.observation").split("%s")
+	return pieces[0] + (name if not name.is_empty() else tr("metallurgy_panel.name.crucible")) + pieces[1] + pieces[2].join(PackedStringArray(parts)) + pieces[pieces.size() - 1]

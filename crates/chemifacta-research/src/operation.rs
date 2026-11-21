@@ -262,6 +262,66 @@ pub enum PlayerOperation {
         residue_kg: f64,
         sample_kg: f64,
     },
+    /// CER1c ceramics benches, glass and lime (SI units, as the laboratory
+    /// operations).
+    AddToBatch {
+        from: String,
+        batch: String,
+        mass_kg: f64,
+    },
+    MeltBatch {
+        batch: String,
+        melt: String,
+        settings: chemifacta_core::glass::model::MeltSettings,
+    },
+    FormGlass {
+        melt: String,
+        piece: String,
+        temperature_k: f64,
+    },
+    AnnealGlass {
+        piece: String,
+        cooling: chemifacta_core::glass::model::Cooling,
+    },
+    ObserveGlass {
+        lot: String,
+    },
+    CalcineLot {
+        charge: String,
+        product: String,
+        settings: chemifacta_core::lime::calcine::CalcineSettings,
+    },
+    SlakeLime {
+        lime: String,
+        water: String,
+        water_kg: f64,
+        product: String,
+        settings: chemifacta_core::lime::slake::SlakeSettings,
+    },
+    AddToMortar {
+        from: String,
+        mortar: String,
+        mass_kg: f64,
+    },
+    MouldSpecimens {
+        mortar: String,
+        shape: chemifacta_core::lime::mortar::Shape,
+        count: u32,
+        demould_s: f64,
+        prefix: String,
+    },
+    CureSpecimens {
+        specimens: Vec<String>,
+        curing: chemifacta_core::lime::mortar::Curing,
+        days: f64,
+    },
+    ObserveLime {
+        lot: String,
+    },
+    TestStrength {
+        specimen: String,
+        mode: chemifacta_core::lime::strength::StrengthMode,
+    },
     /// Redacted placeholder, preserving step indices without backend parameters.
     /// An application may hide it in the displayed action history.
     ModelConfiguration,
@@ -648,6 +708,96 @@ impl From<&Operation> for PlayerOperation {
                 balance: balance.clone(),
                 residue_kg: *residue_kg,
                 sample_kg: *sample_kg,
+            },
+            Operation::AddToBatch {
+                from,
+                batch,
+                mass_kg,
+            } => Self::AddToBatch {
+                from: from.clone(),
+                batch: batch.clone(),
+                mass_kg: *mass_kg,
+            },
+            Operation::MeltBatch {
+                batch,
+                melt,
+                settings,
+            } => Self::MeltBatch {
+                batch: batch.clone(),
+                melt: melt.clone(),
+                settings: *settings,
+            },
+            Operation::FormGlass {
+                melt,
+                piece,
+                temperature_k,
+            } => Self::FormGlass {
+                melt: melt.clone(),
+                piece: piece.clone(),
+                temperature_k: *temperature_k,
+            },
+            Operation::AnnealGlass { piece, cooling } => Self::AnnealGlass {
+                piece: piece.clone(),
+                cooling: *cooling,
+            },
+            Operation::ObserveGlass { lot } => Self::ObserveGlass { lot: lot.clone() },
+            Operation::CalcineLot {
+                charge,
+                product,
+                settings,
+            } => Self::CalcineLot {
+                charge: charge.clone(),
+                product: product.clone(),
+                settings: *settings,
+            },
+            Operation::SlakeLime {
+                lime,
+                water,
+                product,
+                water_kg,
+                settings,
+            } => Self::SlakeLime {
+                lime: lime.clone(),
+                water: water.clone(),
+                product: product.clone(),
+                water_kg: *water_kg,
+                settings: *settings,
+            },
+            Operation::AddToMortar {
+                from,
+                mortar,
+                mass_kg,
+            } => Self::AddToMortar {
+                from: from.clone(),
+                mortar: mortar.clone(),
+                mass_kg: *mass_kg,
+            },
+            Operation::MouldSpecimens {
+                mortar,
+                prefix,
+                shape,
+                count,
+                demould_s,
+            } => Self::MouldSpecimens {
+                mortar: mortar.clone(),
+                prefix: prefix.clone(),
+                shape: *shape,
+                count: *count,
+                demould_s: *demould_s,
+            },
+            Operation::CureSpecimens {
+                specimens,
+                curing,
+                days,
+            } => Self::CureSpecimens {
+                specimens: specimens.clone(),
+                curing: *curing,
+                days: *days,
+            },
+            Operation::ObserveLime { lot } => Self::ObserveLime { lot: lot.clone() },
+            Operation::TestStrength { specimen, mode } => Self::TestStrength {
+                specimen: specimen.clone(),
+                mode: *mode,
             },
             // New backend operations are redacted until explicitly reviewed.
             _ => Self::ModelConfiguration,
@@ -1073,6 +1223,96 @@ impl PlayerOperation {
                 balance: balance.clone(),
                 residue_kg: *residue_kg,
                 sample_kg: *sample_kg,
+            },
+            Self::AddToBatch {
+                from,
+                batch,
+                mass_kg,
+            } => Operation::AddToBatch {
+                from: from.clone(),
+                batch: batch.clone(),
+                mass_kg: *mass_kg,
+            },
+            Self::MeltBatch {
+                batch,
+                melt,
+                settings,
+            } => Operation::MeltBatch {
+                batch: batch.clone(),
+                melt: melt.clone(),
+                settings: *settings,
+            },
+            Self::FormGlass {
+                melt,
+                piece,
+                temperature_k,
+            } => Operation::FormGlass {
+                melt: melt.clone(),
+                piece: piece.clone(),
+                temperature_k: *temperature_k,
+            },
+            Self::AnnealGlass { piece, cooling } => Operation::AnnealGlass {
+                piece: piece.clone(),
+                cooling: *cooling,
+            },
+            Self::ObserveGlass { lot } => Operation::ObserveGlass { lot: lot.clone() },
+            Self::CalcineLot {
+                charge,
+                product,
+                settings,
+            } => Operation::CalcineLot {
+                charge: charge.clone(),
+                product: product.clone(),
+                settings: *settings,
+            },
+            Self::SlakeLime {
+                lime,
+                water,
+                product,
+                water_kg,
+                settings,
+            } => Operation::SlakeLime {
+                lime: lime.clone(),
+                water: water.clone(),
+                product: product.clone(),
+                water_kg: *water_kg,
+                settings: *settings,
+            },
+            Self::AddToMortar {
+                from,
+                mortar,
+                mass_kg,
+            } => Operation::AddToMortar {
+                from: from.clone(),
+                mortar: mortar.clone(),
+                mass_kg: *mass_kg,
+            },
+            Self::MouldSpecimens {
+                mortar,
+                prefix,
+                shape,
+                count,
+                demould_s,
+            } => Operation::MouldSpecimens {
+                mortar: mortar.clone(),
+                prefix: prefix.clone(),
+                shape: *shape,
+                count: *count,
+                demould_s: *demould_s,
+            },
+            Self::CureSpecimens {
+                specimens,
+                curing,
+                days,
+            } => Operation::CureSpecimens {
+                specimens: specimens.clone(),
+                curing: *curing,
+                days: *days,
+            },
+            Self::ObserveLime { lot } => Operation::ObserveLime { lot: lot.clone() },
+            Self::TestStrength { specimen, mode } => Operation::TestStrength {
+                specimen: specimen.clone(),
+                mode: *mode,
             },
             Self::ReceiveLot { .. } => {
                 return Err(ResearchError::Invalid(

@@ -39,6 +39,7 @@ const WORK_PANELS := {
 	"preheater": "facility.build_ui.button",
 	"sulfuric": "sulfuric_panel.title",
 	"metallurgy": "metallurgy_panel.title",
+	"ceramics": "ceramics_panel.title",
 }
 const WORK_ACTIONS := {
 	"distill": "recovery_panel.ready.button_3",
@@ -63,6 +64,19 @@ const WORK_ACTIONS := {
 	"calculate_iron": "metallurgy_panel.assay.calculate",
 	"iron_assay": "metallurgy_panel.assay.title",
 	"clean_glassware": "metallurgy_panel.assay.clean",
+	# CER1c 「窯業の実験」 ("sample" and "weigh" are the metallurgy panel's words).
+	"batch": "ceramics_panel.glass.weigh_batch",
+	"melt": "ceramics_panel.glass.melt",
+	"form": "ceramics_panel.form",
+	"anneal": "ceramics_panel.glass.anneal",
+	"cool_in_air": "ceramics_panel.glass.cool_in_air",
+	"observe": "ceramics_panel.observe",
+	"calcine": "ceramics_panel.lime.calcine",
+	"slake": "ceramics_panel.lime.slake",
+	"mortar": "ceramics_panel.lime.mortar",
+	"mould": "ceramics_panel.form",
+	"cure": "ceramics_panel.lime.cure",
+	"test": "ceramics_panel.lime.test",
 }
 ## MET1c: the methods of metallurgy records (crates/chemifacta-research/src/saved.rs).
 const METALLURGY_CRUCIBLE := "るつぼ炉（{temperature} ℃、{atmosphere}、{minutes} 分）"
@@ -74,6 +88,30 @@ const METALLURGY_ASSAY := "重量分析（鉄）"
 const METALLURGY_PREDICTION := "予測する鉄の割合 {value}%"
 const METALLURGY_RATIONALE_CRUCIBLE := "るつぼ炉の試験"
 const METALLURGY_RATIONALE_RETORT := "乾留の試験"
+## CER1c: the methods of ceramics records (crates/chemifacta-research/src/saved.rs).
+const GLASS_MELT := "ガラスの溶融（{temperature} ℃、{minutes} 分）"
+const GLASS_FORM := "成形（{temperature} ℃）"
+const GLASS_ANNEAL := "徐冷（{temperature} ℃、{minutes} 分）"
+const LIME_CALCINE := "石灰の焼成（{temperature} ℃、{minutes} 分、{ventilation}）"
+const LIME_SLAKE := "消化"
+const LIME_MOULD := "モルタルの成形（{shape}、{count} 本）"
+const LIME_CURE := "養生（{place}、{days} 日）"
+const LIME_TEST := "強度の試験（{mode}）"
+## CER1c: the 「研究ノート」 column of 「窯業の実験」: the predictions'
+## statements ({value}: the glass's mass, g, one decimal (CER1c-2: a balance
+## reading instead of the melting temperature); the strength, MPa, two
+## decimals) and the evidence rationales.
+const CERAMICS_PREDICTION_GLASS_MASS := "予測するガラスの重さ {value} g"
+const CERAMICS_PREDICTION_STRENGTH := "予測する強さ {value} MPa"
+const CERAMICS_RATIONALE_GLASS_MASS := "ガラスの重さの測定"
+const CERAMICS_RATIONALE_CALCINE := "焼成の試験"
+const CERAMICS_RATIONALE_STRENGTH := "強度の試験"
+## The keys a ceramics method stores -> the panel's words.
+const CERAMICS_SHAPES := {"briquette": "ceramics_panel.lime.shape.briquette", "prism": "ceramics_panel.lime.shape.prism",
+	"cylinder": "ceramics_panel.lime.shape.cylinder", "slab_one": "ceramics_panel.lime.shape.slab_one", "slab_two": "ceramics_panel.lime.shape.slab_two"}
+const CERAMICS_PLACES := {"air": "ceramics_panel.lime.place.air", "moist": "ceramics_panel.lime.place.moist",
+	"sealed": "ceramics_panel.lime.place.sealed", "water": "ceramics_panel.lime.place.water"}
+const CERAMICS_MODES := {"tension": "ceramics_panel.lime.mode.tension", "compression": "ceramics_panel.lime.mode.compression"}
 const PROCESS_NOTES := "プレイヤーが表示した工程計算結果。実測ではない。"
 ## Written by the Rust adapter as its own line of process-record notes.
 const PROCESS_ESTIMATE_NOTE := "M9 工程定常計算。実測・校正済み分析ではありません。純度はM6規約の計算推定値です。"
@@ -112,6 +150,11 @@ const EXACT := {
 	"97質量%・提出量・検査精度・報酬はM6の暫定ゲーム設定。依頼主は乾燥物基準のNaCl推定純度・提出量・合否と商人としての品質所見を返す。品質所見の閾値はゲーム上の簡略化。食品としての安全性や規格適合を保証する基準ではない。": "saved_text.challenge.provisional_note",
 	PROCESS_METHOD: "saved_text.process.method",
 	PROCESS_NOTES: "saved_text.process.notes",
+	# CER1c.
+	LIME_SLAKE: "saved_text.ceramics.lime_slake",
+	CERAMICS_RATIONALE_GLASS_MASS: "saved_text.ceramics.rationale_glass_mass",
+	CERAMICS_RATIONALE_CALCINE: "saved_text.ceramics.rationale_calcine",
+	CERAMICS_RATIONALE_STRENGTH: "saved_text.ceramics.rationale_strength",
 	PROCESS_ESTIMATE_NOTE: "saved_text.process.estimate_note",
 }
 
@@ -208,6 +251,15 @@ const TEMPLATES := [
 	[METALLURGY_CRUCIBLE, "saved_text.metallurgy.crucible", {"temperature": "integer", "atmosphere": "atmosphere", "minutes": "integer"}],
 	[METALLURGY_RETORT, "saved_text.metallurgy.retort", {"temperature": "integer"}],
 	[METALLURGY_PREDICTION, "saved_text.metallurgy.prediction", {}],
+	[GLASS_MELT, "saved_text.ceramics.glass_melt", {"temperature": "integer", "minutes": "integer"}],
+	[GLASS_FORM, "saved_text.ceramics.glass_form", {"temperature": "integer"}],
+	[GLASS_ANNEAL, "saved_text.ceramics.glass_anneal", {"temperature": "integer", "minutes": "integer"}],
+	[LIME_CALCINE, "saved_text.ceramics.lime_calcine", {"temperature": "integer", "minutes": "integer", "ventilation": "ventilation"}],
+	[LIME_MOULD, "saved_text.ceramics.lime_mould", {"shape": "shape", "count": "integer"}],
+	[LIME_CURE, "saved_text.ceramics.lime_cure", {"place": "place"}],
+	[LIME_TEST, "saved_text.ceramics.lime_test", {"mode": "strength_mode"}],
+	[CERAMICS_PREDICTION_GLASS_MASS, "saved_text.ceramics.prediction_glass_mass", {}],
+	[CERAMICS_PREDICTION_STRENGTH, "saved_text.ceramics.prediction_strength", {}],
 ]
 
 ## Generated special orders (crates/chemifacta-economy/src/saved.rs).
@@ -247,6 +299,15 @@ static func challenge_procedure_title(attempt: int) -> String:
 ## MET1c-2: the stored statement of an iron-fraction prediction (%).
 static func metallurgy_prediction(percent: float) -> String:
 	return METALLURGY_PREDICTION.format({"value": "%.1f" % percent})
+
+
+## CER1c: the stored statements of the ceramics panel's predictions.
+static func ceramics_prediction_glass_mass(grams: float) -> String:
+	return CERAMICS_PREDICTION_GLASS_MASS.format({"value": "%.1f" % grams})
+
+
+static func ceramics_prediction_strength(megapascals: float) -> String:
+	return CERAMICS_PREDICTION_STRENGTH.format({"value": "%.2f" % megapascals})
 
 
 static func process_purpose(scale: String) -> String:
@@ -397,6 +458,18 @@ static func _value(value: String, kind: String) -> Variant:
 				"air": return _tr("metallurgy_panel.atmosphere.air")
 				"charcoal": return _tr("metallurgy_panel.crucible.charcoal")
 			return null
+		"ventilation":
+			# CER1c: 「蓋をして」「炉の空気の中で」 of a burn.
+			match value:
+				"covered": return _tr("ceramics_panel.lime.covered")
+				"air": return _tr("ceramics_panel.lime.furnace_air")
+			return null
+		"shape":
+			return _tr(CERAMICS_SHAPES[value]) if CERAMICS_SHAPES.has(value) else null
+		"place":
+			return _tr(CERAMICS_PLACES[value]) if CERAMICS_PLACES.has(value) else null
+		"strength_mode":
+			return _tr(CERAMICS_MODES[value]) if CERAMICS_MODES.has(value) else null
 		"whole_percent":
 			# Stored "N%" -> 「97%」.
 			var percent := value.trim_suffix("%")
