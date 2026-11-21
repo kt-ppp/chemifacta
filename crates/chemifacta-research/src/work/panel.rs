@@ -5,7 +5,7 @@
 //! the job and is handed back to the panel when the job has physically
 //! finished. Durations and materials come from the experiment records the
 //! action added, with the same work model as the bench.
-use chemifacta_lab::{Bench, ExperimentRecord, Lab, ModelManifest, RecordedStep};
+use chemifacta_lab::{Bench, ExperimentRecord, Lab, ModelManifest, Operation, RecordedStep};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -13,7 +13,7 @@ use super::{Result, error, materials, time};
 use crate::require;
 
 /// Panels whose sessions can be deferred (their export JSON is opaque here).
-pub const PANELS: [&str; 3] = ["recovery", "preheater", "sulfuric"];
+pub const PANELS: [&str; 4] = ["recovery", "preheater", "sulfuric", "metallurgy"];
 /// Largest panel export kept in a job (the panels' own save limit).
 pub const MAXIMUM_PANEL_BYTES: usize = 8 * 1024 * 1024;
 
@@ -255,4 +255,50 @@ pub fn checkpoints(before: &str, afters: Vec<String>) -> Result<Vec<Checkpoint>>
             })
         })
         .collect()
+}
+
+/// MET1c: the stored method of a metallurgy record from its operations: the
+/// crucible furnace or retort run it contains, else the iron assay; `None`
+/// (the work's name) for weighing only or a self-heated furnace.
+pub(super) fn record_method(panel: &str, ops: &[&Operation]) -> Option<String> {
+    if panel != "metallurgy" {
+        return None;
+    }
+    for op in ops {
+        match op {
+            Operation::FireCrucible { settings, .. } => {
+                use chemifacta_lab::metallurgy::{FurnaceAtmosphere, FurnaceHeating};
+                let FurnaceHeating::Temperature { kelvin } = settings.heating else {
+                    return None;
+                };
+                return Some(crate::saved::metallurgy_crucible(
+                    kelvin - 273.15,
+                    settings.atmosphere == FurnaceAtmosphere::Charcoal,
+                    settings.hold_s / 60.0,
+                ));
+            }
+            Operation::CarbonizeInRetort { settings, .. } => {
+                return Some(crate::saved::metallurgy_retort(
+                    settings.final_temperature_k - 273.15,
+                    settings.heating_rate_k_per_min,
+                ));
+            }
+            _ => {}
+        }
+    }
+    ops.iter()
+        .any(|op| {
+            matches!(
+                op,
+                Operation::DigestInAcid { .. }
+                    | Operation::Filter { .. }
+                    | Operation::FilterWet { .. }
+                    | Operation::Transfer { .. }
+                    | Operation::WashCrystals { .. }
+                    | Operation::IgnitePrecipitate { .. }
+                    | Operation::Measure { .. }
+                    | Operation::CalculateIronFraction { .. }
+            )
+        })
+        .then(|| crate::saved::METALLURGY_ASSAY.to_owned())
 }

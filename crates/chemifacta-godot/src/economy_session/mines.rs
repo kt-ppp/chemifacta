@@ -143,7 +143,34 @@ fn mine_view(m: &Mine, industry: &RegionalIndustry, settings: &MineSettings) -> 
             "from_day": c.from_day,
         })),
         "mined_t": m.mined_grams as f64 / 1e6,
+        // MET1c: 「採掘したものの扱い」 and the ore kept at the yard.
+        "output": m.output.code(),
+        "lot_supported": chemifacta_economy::regional::mine::lot_supported(m.mineral),
+        "yard_t": industry.mine_yard(m.id).map_or(0.0, |y| {
+            y.stock.entries().values().map(|g| g.0 as f64).sum::<f64>() / 1e12
+        }),
     })
+}
+/// MET1c: the whole-ore lots in a region's warehouse and its kept cinder,
+/// for the metallurgy panel and the warehouse list: key (`mine:<id>` or
+/// `cinder`), material record, kg. No composition.
+fn warehouse_lots_view(industry: &RegionalIndustry) -> Result<Value, String> {
+    let mut out: Vec<Value> = industry
+        .depot_lots()
+        .iter()
+        .map(|(id, held)| {
+            json!({"key": format!("mine:{id}"), "material": held.lot.material,
+                "kg": held.stock.entries().values().map(|g| g.0 as f64).sum::<f64>() / 1e9})
+        })
+        .collect();
+    let cinder = industry.cinder_micrograms().map_err(err)?;
+    if cinder > 0 {
+        out.push(
+            json!({"key": "cinder", "material": "material.pyrite_cinder",
+            "kg": cinder as f64 / 1e9}),
+        );
+    }
+    Ok(Value::Array(out))
 }
 fn warehouse_view(industry: &RegionalIndustry) -> Value {
     Value::Array(
@@ -401,7 +428,107 @@ impl EconomySession {
                     .map(|m| mine_view(m, industry, settings)).collect::<Vec<_>>(),
                 "reassembly_days": OperationSettings::bundled().map_err(err)?.crew_reassembly_days,
                 "warehouse": warehouse_view(industry),
+                "warehouse_lots": warehouse_lots_view(industry)?,
             }))
+        })())
+    }
+
+    /// MET1c 「採掘したものの扱い」: `separated` (分けて倉庫へ入れる) or `lots`
+    /// (鉱石のまま置き場に積む). Applies from the next day's digging.
+    #[func]
+    fn set_mine_output_in(
+        &mut self,
+        world: Gd<WorldSession>,
+        region: i64,
+        mine: i64,
+        output: GString,
+    ) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
+        mine_response((|| {
+            let n = region_arg(region)?;
+            let id = id_arg(mine)?;
+            let output = match output.to_string().as_str() {
+                "separated" => chemifacta_economy::regional::mine::MineOutput::Separated,
+                "lots" => chemifacta_economy::regional::mine::MineOutput::Lots,
+                _ => return Err(MineRefusal::Other(Refusal::from(err("mine output")))),
+            };
+            self.mine_command(world, |planet| {
+                planet
+                    .with_region(n, |_, industry, _| {
+                        industry.set_mine_output(id, output)?;
+                        Ok(())
+                    })
+                    .map_err(mine_refusal)?;
+                Ok(json!({"mine_id": id, "region": n, "output": output.code()}))
+            })
+        })())
+    }
+
+    /// MET1c 「置き場から払い出す」: the mine's whole yard goes to the regional
+    /// warehouse as a lot (`moved_kg`).
+    #[func]
+    fn move_mine_yard_in(
+        &mut self,
+        world: Gd<WorldSession>,
+        region: i64,
+        mine: i64,
+    ) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
+        mine_response((|| {
+            let n = region_arg(region)?;
+            let id = id_arg(mine)?;
+            self.mine_command(world, |planet| {
+                let moved = planet
+                    .with_region(
+                        n,
+                        |_, industry, _| Ok(industry.move_mine_yard_to_depot(id)?),
+                    )
+                    .map_err(mine_refusal)?;
+                Ok(json!({"mine_id": id, "region": n, "moved_kg": moved as f64 / 1e9}))
+            })
+        })())
+    }
+
+    /// MET1c: the whole-ore lots and kept cinder of region `region`'s
+    /// warehouse (`warehouse_lots_view`). Read only.
+    #[func]
+    fn warehouse_lots_in(&self, world: Gd<WorldSession>, region: i64) -> VarDictionary {
+        mine_response((|| {
+            let n = region_arg(region)?;
+            let planet = self.assembled(&world)?;
+            let state = planet.region(n).map_err(crate::planet_view::refusal)?;
+            Ok(json!({"ok": true, "region": n, "lots": warehouse_lots_view(state.industry())?}))
+        })())
+    }
+
+    /// MET1c 「焼鉱を倉庫に残す」 of a pyrite-fired lead-chamber works.
+    #[func]
+    fn set_keep_cinder_in(
+        &mut self,
+        world: Gd<WorldSession>,
+        region: i64,
+        factory: i64,
+        keep: bool,
+    ) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
+        mine_response((|| {
+            let n = region_arg(region)?;
+            let id = id_arg(factory)?;
+            self.mine_command(world, |planet| {
+                planet
+                    .with_region(n, |_, industry, _| {
+                        industry.set_keep_cinder(id, keep)?;
+                        Ok(())
+                    })
+                    .map_err(mine_refusal)?;
+                Ok(json!({"factory_id": id, "region": n, "keep_cinder": keep}))
+            })
         })())
     }
 
@@ -449,6 +576,48 @@ impl EconomySession {
 }
 
 impl EconomySession {
+    /// MET1c: issue `micrograms` of the warehouse lot `key` (`mine:<id>` or
+    /// `cinder`) of region `region` and hand it to `take` (the metallurgy
+    /// bench). The world changes only if `take` succeeds.
+    pub(crate) fn issue_warehouse_lot(
+        &mut self,
+        world: Gd<WorldSession>,
+        region: i64,
+        key: &str,
+        micrograms: u128,
+        take: impl FnOnce(chemifacta_core::metallurgy::lot::Lot) -> Result<(), String>,
+    ) -> Result<(), String> {
+        if self.advancing.is_some() {
+            return Err(crate::translation::source("RUST_ECONOMY_ERROR_ADVANCING").into());
+        }
+        let n = region_arg(region)?;
+        let mine = match key {
+            "cinder" => None,
+            other => Some(
+                other
+                    .strip_prefix("mine:")
+                    .and_then(|id| id.parse::<u64>().ok())
+                    .ok_or_else(|| err("warehouse lot"))?,
+            ),
+        };
+        self.planet_command(world, |planet| {
+            let lot = planet
+                .with_region(n, |_, industry, _| {
+                    Ok(match mine {
+                        Some(id) => industry.issue_depot_lot(id, micrograms)?,
+                        None => industry.issue_cinder_micrograms(micrograms)?,
+                    })
+                })
+                .map_err(crate::planet_view::refusal)?;
+            take(lot).map_err(Refusal::from)?;
+            Ok(json!({}))
+        })
+        .map(|_| ())
+        .map_err(|r| match r {
+            Refusal::Player(m) | Refusal::Internal(m) => m,
+        })
+    }
+
     /// `planet_command` keeping the mine refusal codes.
     fn mine_command(
         &mut self,

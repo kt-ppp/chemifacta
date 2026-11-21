@@ -323,7 +323,16 @@ impl Lab {
     }
 
     fn for_record(record: &ExperimentRecord) -> Result<Self, LabError> {
+        // MET1c: the metallurgy bench too (as `replay`), so research work can
+        // replay a prefix of its record.
         let lab = if record
+            .manifest
+            .models
+            .iter()
+            .any(|x| x == metallurgy::MODEL_TAG)
+        {
+            Self::new_metallurgy(record.initial.clone(), record.seed)?
+        } else if record
             .manifest
             .models
             .iter()
@@ -882,15 +891,20 @@ impl Lab {
                 product,
                 pack_residue,
                 settings,
+                flux,
             } => self.fire_crucible(
                 b,
                 charge,
                 pack.as_deref(),
+                flux.as_deref(),
                 product,
                 pack_residue.as_deref(),
                 settings,
                 r,
             )?,
+            Operation::WeighLot { lot, instrument } => {
+                self.weigh_lot(b, lot, instrument, r, rng)?
+            }
             Operation::CarbonizeInRetort {
                 charge,
                 coke,

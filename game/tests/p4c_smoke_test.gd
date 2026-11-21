@@ -68,6 +68,33 @@ func finish() -> void:
 	print("P4C PASS %d checks" % checks if failures == 0 else "FAIL: P4C %d/%d" % [failures, checks])
 	quit(0 if failures == 0 else 1)
 
+## MET1c: 「焼鉱を倉庫に残す」 only for a pyrite-fired works. Region 1 has no
+## pyrite deposit to build one at, so the part the detail adds for such a
+## works is put into the sulfur works' detail (its wording and layout); the
+## native session refuses it for the sulfur works, and the screen says so.
+func met1c_cinder(_sulfur_site: int) -> void:
+	var inventory: VBoxContainer = current_scene.inventory
+	var works := -1
+	for factory: Dictionary in sandbox.regional_state().get("factories", []):
+		if factory.get("method_code") == "lead_chamber":
+			works = int(factory.id)
+			check(not bool(factory.get("pyrite_fired", true)) and not bool(factory.get("keep_cinder", true)), "MET1c the sulfur works has no cinder")
+	check(inventory.find_child("FactoryKeepCinder_%d" % works, true, false) == null, "MET1c a sulfur-fired works shows no cinder check")
+	check(load("res://scripts/mine_panel.gd").item_name("pyrites-cinder") == tr("metallurgy_panel.name.cinder"), "MET1c the warehouse item is named")
+	var keep: CheckBox = inventory.add_keep_cinder({"pyrite_fired": true, "keep_cinder": false}, works)
+	await settle()
+	var note := inventory.find_child("FactoryKeepCinderNote_%d" % works, true, false) as Label
+	check(keep.text == tr("factory_operation.keep_cinder") and note != null and note.text == tr("factory_operation.keep_cinder_note") and note.theme_type_variation == "MutedLabel", "MET1c the keep-cinder wording")
+	clean(inventory, "MET1c keep cinder")
+	if not output.is_empty():
+		await scroll_to(note)
+		await settle()
+		await RenderingServer.frame_post_draw
+		check(root.get_texture().get_image().save_png(output.path_join("met1c-lead-chamber-cinder.png")) == OK, "save met1c-lead-chamber-cinder.png")
+	var refused: Dictionary = inventory.set_keep_cinder(true, works)
+	check(not refused.get("ok", true) and not inventory.status.text.is_empty(), "MET1c a sulfur works cannot keep cinder")
+
+
 func run() -> void:
 	var arguments := OS.get_cmdline_user_args()
 	output = arguments[0] if not arguments.is_empty() else ""
@@ -87,6 +114,7 @@ func run() -> void:
 	var site := await comparison_status_and_routes()
 	if site < 0: finish(); return
 	await works_detail(site)
+	await met1c_cinder(site)
 	finish()
 
 ## The status line under the comparison; the lead chamber's routes on the map.

@@ -139,6 +139,59 @@ fn a_coal_mine_keeps_whole_ore_lots_with_the_measured_coal() {
     };
     assert!(carbonize(&sample, &program, &e).is_ok());
     assert!(world.conservation_audit().unwrap().balanced);
+    // MET1c 「置き場から払い出す」: the whole yard goes to the warehouse as a
+    // lot (the place changes, not the account); a second move mixes into
+    // the same lot; the bench takes grams from it (they leave the account).
+    let yard_ug = |w: &World| {
+        w.region(3)
+            .unwrap()
+            .industry()
+            .mine_yard(mine)
+            .map_or(0, |y| y.stock.entries().values().map(|m| m.0).sum::<u128>())
+    };
+    let moved = world
+        .with_region(3, |_, industry, _| {
+            Ok(industry.move_mine_yard_to_depot(mine)?)
+        })
+        .unwrap();
+    assert!(moved > 0 && yard_ug(&world) == 0);
+    assert!(world.conservation_audit().unwrap().balanced);
+    world.advance_day().unwrap();
+    let second = yard_ug(&world);
+    assert!(second > 0, "the mine kept digging into its yard");
+    world
+        .with_region(3, |_, industry, _| {
+            Ok(industry.move_mine_yard_to_depot(mine)?)
+        })
+        .unwrap();
+    let held = &world.region(3).unwrap().industry().depot_lots()[&mine];
+    let held_ug: u128 = held.stock.entries().values().map(|m| m.0).sum();
+    assert_eq!(held_ug, moved + second);
+    assert!(
+        (held.lot.mass_kg(&e).unwrap() - held_ug as f64 / 1e9).abs() < 1e-6 * held_ug as f64 / 1e9
+    );
+    assert_eq!(held.lot.coal_analysis.as_ref(), Some(&analysis));
+    assert!(world.conservation_audit().unwrap().balanced);
+    let bytes = world.save_json().unwrap();
+    assert_eq!(
+        World::load_json(&bytes).unwrap().save_json().unwrap(),
+        bytes
+    );
+    let bench = world
+        .with_region(3, |_, industry, _| {
+            Ok(industry.issue_depot_lot(mine, 25_500_000)?)
+        })
+        .unwrap();
+    assert!((bench.mass_kg(&e).unwrap() - 0.0255).abs() < 1e-9);
+    assert!(world.conservation_audit().unwrap().balanced);
+    assert!(
+        world
+            .with_region(3, |_, industry, _| Ok(industry
+                .issue_depot_lot(mine, held_ug)
+                .is_err()))
+            .unwrap(),
+        "more than the warehouse holds"
+    );
     // An unknown mine is refused.
     assert!(
         world

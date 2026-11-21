@@ -1325,3 +1325,137 @@ fn measure_long_standing_work() {
         );
     }
 }
+
+/// MET1c: metallurgy panel work (crucible furnace in charcoal; the iron
+/// assay) is timed from its own operations, costs its reagents and writes a
+/// record whose method names the run (「るつぼ炉（…）」「重量分析（鉄）」).
+#[test]
+fn metallurgy_panel_work_names_its_record_by_the_run() {
+    use chemifacta_lab::metallurgy::{
+        self as met, FurnaceAtmosphere, FurnaceHeating, FurnaceSettings,
+    };
+    let export = |record: &ExperimentRecord| {
+        serde_json::json!({"serial": 1, "experiment": record}).to_string()
+    };
+    let mut s = WorkState::new(1, WorkConfig::bundled().unwrap()).unwrap();
+    let mut purse = Purse::new(1_000_000);
+    let mut lab = met::metallurgy_panel_lab(1).unwrap();
+    let before = export(&lab.record());
+    for op in [
+        Operation::SampleLot {
+            from: met::ORE.into(),
+            to: "met-sample-1".into(),
+            mass_kg: 0.002,
+        },
+        Operation::SampleLot {
+            from: met::CHARCOAL.into(),
+            to: "met-pack-2".into(),
+            mass_kg: 0.01,
+        },
+        Operation::FireCrucible {
+            charge: "met-sample-1".into(),
+            pack: Some("met-pack-2".into()),
+            product: "met-product-3".into(),
+            pack_residue: Some("met-residue-3".into()),
+            settings: FurnaceSettings {
+                heating: FurnaceHeating::Temperature { kelvin: 1273.15 },
+                atmosphere: FurnaceAtmosphere::Charcoal,
+                hold_s: 3600.0,
+            },
+            flux: None,
+        },
+        Operation::WeighLot {
+            lot: "met-product-3".into(),
+            instrument: met::BALANCE.into(),
+        },
+    ] {
+        lab.execute(op).unwrap();
+    }
+    let fired = export(&lab.record());
+    let work = chemifacta_research::work::PanelWork {
+        panel: "metallurgy".into(),
+        before: before.clone(),
+        checkpoints: chemifacta_research::work::checkpoints(&before, vec![fired.clone()]).unwrap(),
+        action: "fire_crucible".into(),
+    };
+    let estimate = s.estimate_panel(1, &work).unwrap();
+    // Heat-up, hold and cooling are set by the player: nothing hidden.
+    assert!(!estimate.minimum);
+    assert!(estimate.timing.physical_seconds >= 1800.0 + 3600.0 + 1800.0);
+    let job = s.enqueue_panel(1, work, String::new()).unwrap();
+    s.start_ready(&mut purse).unwrap();
+    run_out(&mut s, &mut purse, job);
+    assert_eq!(
+        s.delivery("metallurgy").unwrap().after.as_deref(),
+        Some(fired.as_str())
+    );
+    let mut notebook = Notebook::default();
+    let ids = s.publish(&mut notebook).unwrap();
+    assert_eq!(
+        notebook.record(ids[0]).unwrap().metadata.method,
+        "るつぼ炉（1000 ℃、charcoal、60 分）"
+    );
+    s.confirm_delivery(job).unwrap();
+    // The assay: the acid and ammonia are bought for the work.
+    let mut lab = Lab::replay(&lab.record()).unwrap();
+    let before = export(&lab.record());
+    lab.execute(Operation::SampleLot {
+        from: met::ORE.into(),
+        to: "met-sample-9".into(),
+        mass_kg: 0.0005,
+    })
+    .unwrap();
+    // As the panel does it: wet filtrations, both papers washed (the residue's
+    // washings into the filtrate), the iron fraction from the weighings.
+    let wet = |from: &str, filtrate: &str, paper: &str| Operation::FilterWet {
+        from: from.into(),
+        filtrate: filtrate.into(),
+        paper: paper.into(),
+        retained_liquid_fraction: 0.05,
+    };
+    let wash = |paper: &str, waste: &str| Operation::WashCrystals {
+        paper: paper.into(),
+        wash: met::WASH_WATER.into(),
+        waste: waste.into(),
+        wash_water_kg: 0.02,
+        displacement_fraction: 0.98,
+    };
+    let weighed = lab.record().steps.last().unwrap().result.measurements[0].value;
+    let mut steps = met::assay_steps(1e-5, 6e-6);
+    if let Operation::DigestInAcid { sample, .. } = &mut steps[0] {
+        *sample = "met-sample-9".into();
+    }
+    steps[1] = wet(met::BEAKER, met::FILTRATE, met::RESIDUE_PAPER);
+    steps.insert(2, wash(met::RESIDUE_PAPER, met::FILTRATE));
+    steps[4] = wet(met::FILTRATE, met::WASTE, met::PRECIPITATE_PAPER);
+    steps.insert(5, wash(met::PRECIPITATE_PAPER, met::WASTE));
+    for op in steps {
+        lab.execute(op).unwrap();
+    }
+    let residue = lab.record().steps.last().unwrap().result.measurements[0].value;
+    lab.execute(Operation::CalculateIronFraction {
+        balance: met::BALANCE.into(),
+        residue_kg: residue,
+        sample_kg: weighed,
+    })
+    .unwrap();
+    let assayed = export(&lab.record());
+    let work = chemifacta_research::work::PanelWork {
+        panel: "metallurgy".into(),
+        before: before.clone(),
+        checkpoints: chemifacta_research::work::checkpoints(&before, vec![assayed]).unwrap(),
+        action: "iron_assay".into(),
+    };
+    let job = s.enqueue_panel(1, work, String::new()).unwrap();
+    s.start_ready(&mut purse).unwrap();
+    assert!(purse.bought.iter().any(|(j, m, _)| *j == job
+        && m.contains_key("reagent:HCl")
+        && m.contains_key("reagent:NH3")));
+    run_out(&mut s, &mut purse, job);
+    let ids = s.publish(&mut notebook).unwrap();
+    assert_eq!(
+        notebook.record(ids[0]).unwrap().metadata.method,
+        "重量分析（鉄）"
+    );
+    s.validate_deep().unwrap();
+}

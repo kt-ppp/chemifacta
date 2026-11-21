@@ -10,6 +10,8 @@ var notebook: RefCounted
 var recovery: RefCounted
 var sulfuric: RefCounted
 var preheater: RefCounted
+## MET1c: the metallurgy panel's bench (「冶金の実験」).
+var metallurgy: RefCounted
 var challenge: RefCounted
 var intro_page := 0
 var hints_closed := false
@@ -54,6 +56,13 @@ func ensure_preheater() -> RefCounted:
 	return preheater
 
 
+func ensure_metallurgy() -> RefCounted:
+	ensure_sessions()
+	if metallurgy == null:
+		metallurgy = ClassDB.instantiate("MetallurgySession")
+	return metallurgy
+
+
 func start_challenge(seed: int = 12345) -> Dictionary:
 	var candidate_lab: RefCounted = ClassDB.instantiate("LabSession")
 	var candidate_challenge: RefCounted = ClassDB.instantiate("ChallengeSession")
@@ -69,6 +78,7 @@ func start_challenge(seed: int = 12345) -> Dictionary:
 	recovery = null
 	sulfuric = null
 	preheater = null
+	metallurgy = null
 	record_links = {}
 	active_template = 0
 	active_sample = 0
@@ -87,6 +97,7 @@ func start_free() -> void:
 	recovery = null
 	sulfuric = null
 	preheater = null
+	metallurgy = null
 	challenge = null
 	record_links = {}
 	active_template = 0
@@ -191,7 +202,10 @@ func save_workspace(path: String = SAVE_PATH) -> Dictionary:
 	var preheater_json: String = ensure_preheater().export_json()
 	if preheater_json.is_empty() or preheater_json.to_utf8_buffer().size() > 8 * 1024 * 1024:
 		return failure(tr("notebook_workspace.save_workspace.error_2"), "notebook_workspace.save_workspace.error_2")
-	var payload := JSON.stringify({"facility_json": facility_json, "schema": Archive.SCHEMA, "economic_revision": Archive.ECONOMIC_REVISION, "notebook_json": note.json, "lab_json": experiment.json, "lab_specimen": int(lab.research_specimen()) if lab.has_method("research_specimen") else 0, "recovery_json": recovery_json, "sulfuric_json": sulfuric_json, "preheater_json": preheater_json,
+	var metallurgy_json: String = ensure_metallurgy().export_json()
+	if metallurgy_json.is_empty() or metallurgy_json.to_utf8_buffer().size() > 8 * 1024 * 1024:
+		return failure(tr("notebook_workspace.save_workspace.error_2"), "notebook_workspace.save_workspace.error_2")
+	var payload := JSON.stringify({"facility_json": facility_json, "schema": Archive.SCHEMA, "economic_revision": Archive.ECONOMIC_REVISION, "notebook_json": note.json, "lab_json": experiment.json, "lab_specimen": int(lab.research_specimen()) if lab.has_method("research_specimen") else 0, "recovery_json": recovery_json, "sulfuric_json": sulfuric_json, "preheater_json": preheater_json, "metallurgy_json": metallurgy_json,
 		"economy_json": economy.json, "world_json": RegionWorkspace.session.save_json(),
 		"sandbox_active": SandboxWorkspace.active, "speed": SandboxWorkspace.speed, "elapsed_hours": SandboxWorkspace.elapsed_hours,
 		"challenge_json": quest.json, "intro_page": intro_page, "hints_closed": hints_closed,
@@ -330,6 +344,11 @@ func load_workspace(path: String = SAVE_PATH) -> Dictionary:
 		if not payload.preheater_json is String: return failure(tr("notebook_workspace.load_workspace.error_16"), "notebook_workspace.load_workspace.error_16")
 		var preheater_restored: Dictionary = candidate_preheater.restore_json(payload.preheater_json, candidate_note)
 		if not preheater_restored.get("ok", false): return preheater_restored
+	var candidate_metallurgy: RefCounted = ClassDB.instantiate("MetallurgySession")
+	if payload.has("metallurgy_json"):
+		if not payload.metallurgy_json is String: return failure(tr("notebook_workspace.load_workspace.error_16"), "notebook_workspace.load_workspace.error_16")
+		var metallurgy_restored: Dictionary = candidate_metallurgy.restore_json(payload.metallurgy_json, candidate_note)
+		if not metallurgy_restored.get("ok", false): return metallurgy_restored
 		# RT1b-2: the bench shows a specimen in research custody: mark the
 	# restored session as its mirror again (never live material).
 	var lab_specimen := _read_id(payload.get("lab_specimen", 0))
@@ -347,6 +366,7 @@ func load_workspace(path: String = SAVE_PATH) -> Dictionary:
 	recovery = candidate_recovery
 	sulfuric = candidate_sulfuric
 	preheater = candidate_preheater
+	metallurgy = candidate_metallurgy
 	lab = candidate_lab
 	challenge = candidate_challenge
 	intro_page = saved_intro

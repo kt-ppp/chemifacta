@@ -38,6 +38,7 @@ const WORK_PANELS := {
 	"recovery": "facility.build_ui.button",
 	"preheater": "facility.build_ui.button",
 	"sulfuric": "sulfuric_panel.title",
+	"metallurgy": "metallurgy_panel.title",
 }
 const WORK_ACTIONS := {
 	"distill": "recovery_panel.ready.button_3",
@@ -49,7 +50,23 @@ const WORK_ACTIONS := {
 	"burn": "sulfuric_panel.burn",
 	"test_precipitate": "sulfuric_panel.add_acid",
 	"absorber_test": "sulfuric_panel.tab_absorber",
+	# MET1c 「冶金の実験」.
+	"sample": "metallurgy_panel.weigh",
+	"fire_crucible": "metallurgy_panel.crucible.fire",
+	"carbonize": "metallurgy_panel.retort.run",
+	"digest": "metallurgy_panel.assay.digest",
+	"add_ammonia": "metallurgy_panel.assay.ammonia",
+	"filter": "metallurgy_panel.assay.filter",
+	"wash": "metallurgy_panel.assay.wash",
+	"ignite": "metallurgy_panel.assay.ignite",
+	"weigh": "metallurgy_panel.assay.weigh",
+	"calculate_iron": "metallurgy_panel.assay.calculate",
+	"iron_assay": "metallurgy_panel.assay.title",
 }
+## MET1c: the methods of metallurgy records (crates/chemifacta-research/src/saved.rs).
+const METALLURGY_CRUCIBLE := "るつぼ炉（{temperature} ℃、{atmosphere}、{minutes} 分）"
+const METALLURGY_RETORT := "乾留（最終 {temperature} ℃、{rate} ℃/分）"
+const METALLURGY_ASSAY := "重量分析（鉄）"
 const PROCESS_NOTES := "プレイヤーが表示した工程計算結果。実測ではない。"
 ## Written by the Rust adapter as its own line of process-record notes.
 const PROCESS_ESTIMATE_NOTE := "M9 工程定常計算。実測・校正済み分析ではありません。純度はM6規約の計算推定値です。"
@@ -158,6 +175,7 @@ const QUALITY_FINDINGS := {
 	"苦みがある": "saved_text.challenge.finding_bitter",
 	"湿気を吸って固まりやすい": "saved_text.challenge.finding_hygroscopic",
 	"水に溶かすと濁る": "saved_text.challenge.finding_cloudy",
+	METALLURGY_ASSAY: "saved_text.metallurgy.assay",
 }
 
 ## [stored template, catalog key, {placeholder: how its value is shown}].
@@ -178,6 +196,8 @@ const TEMPLATES := [
 	[WORK_BENCH_NAME_MANY, "saved_text.research.bench_name_many", {"sample": "specimen", "others": "integer", "operations": "integer"}],
 	[WORK_BENCH_NAME, "saved_text.research.bench_name", {"sample": "specimen", "operations": "integer"}],
 	[WORK_PANEL_NAME, "saved_text.research.panel_name", {"panel": "work_panel", "action": "work_action"}],
+	[METALLURGY_CRUCIBLE, "saved_text.metallurgy.crucible", {"temperature": "integer", "atmosphere": "atmosphere", "minutes": "integer"}],
+	[METALLURGY_RETORT, "saved_text.metallurgy.retort", {"temperature": "integer"}],
 ]
 
 ## Generated special orders (crates/chemifacta-economy/src/saved.rs).
@@ -356,6 +376,12 @@ static func _value(value: String, kind: String) -> Variant:
 			return panel_name(value) if WORK_PANELS.has(value) else null
 		"work_action":
 			return action_name(value) if WORK_ACTIONS.has(value) else null
+		"atmosphere":
+			# MET1c: 「空気中」「炭に埋めて」 of a crucible run.
+			match value:
+				"air": return _tr("metallurgy_panel.atmosphere.air")
+				"charcoal": return _tr("metallurgy_panel.crucible.charcoal")
+			return null
 		"whole_percent":
 			# Stored "N%" -> 「97%」.
 			var percent := value.trim_suffix("%")

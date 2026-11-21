@@ -325,6 +325,16 @@ pub enum Operation {
         product: String,
         pack_residue: Option<String>,
         settings: crate::metallurgy::FurnaceSettings,
+        /// MET1c: a flux lot (e.g. limestone) mixed into the charge before
+        /// firing. Omitted when none (older records keep their bytes).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        flux: Option<String>,
+    },
+    /// MET1c: weigh a whole lot on a balance (a product after a furnace or
+    /// retort run). Only the reading is produced; the lot is unchanged.
+    WeighLot {
+        lot: String,
+        instrument: String,
     },
     /// MET1b-1 laboratory retort: coal carbonized by a tabulated program;
     /// products caught as separate lots.

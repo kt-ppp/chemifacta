@@ -4,6 +4,8 @@ const SavedText = preload("res://scripts/saved_text.gd")
 const T = preload("res://tests/text_check.gd")
 const Archive = preload("res://scripts/workspace_archive.gd")
 const Fixture = preload("res://tests/challenge_fixture.gd")
+## MET1c: research_panel_work.gd (loaded at run time: it names the autoloads).
+var PanelWork: GDScript
 const SAVE := "user://s-test.json"
 var checks := 0
 var failures := 0
@@ -235,6 +237,7 @@ func run() -> void:
 	var unchanged: String = sandbox.session.export_json().json
 	check(not sandbox.session.run_template(template_note, 999, template_lab).ok and sandbox.session.export_json().json == unchanged, "invalid template preserves economy")
 	await research_work()
+	await metallurgy()
 	await ui3()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
 	if failures == 0: print("S SANDBOX PASS / %d checks" % checks)
@@ -534,3 +537,203 @@ func ui3_bench(before: String) -> void:
 	sandbox.background_compute = false
 	check(saved(ASYNC) == saved(SYNC), "UI3 the request off the main thread is the synchronous one")
 	for path: String in [SYNC, ASYNC]: DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+
+## MET1c (docs/design/met1c-screens.md): 「冶金の実験」 from the bench header.
+## Samples (a survey's land sample, the bench's lots), weighing and the
+## furnace as research work, the iron assay drafted and requested at once,
+## the results, the refusals' sentences, the notebook's record and a save.
+func met1c_capture(name: String) -> void:
+	if capture_dir.is_empty(): return
+	for index in range(6): await process_frame
+	await RenderingServer.frame_post_draw
+	check(root.get_texture().get_image().save_png(capture_dir.path_join("met1c-" + name + ".png")) == OK, "capture met1c " + name)
+
+
+func met1c_text(node: Node) -> String:
+	var text := ""
+	if node is CanvasItem and not (node as CanvasItem).visible: return ""
+	if node is Label: text += (node as Label).text + "\n"
+	elif node is Button: text += (node as Button).text + "\n"
+	for child in node.get_children(): text += met1c_text(child)
+	return text
+
+
+func met1c_clean(panel: Node, where: String) -> void:
+	var text := met1c_text(panel)
+	for token in ["TODO", "met-", "material.", "metallurgy_panel.", "RUST_", "Hematite", "Quartz", "%s", "%d", "{"]:
+		check(not text.contains(token), "MET1c " + where + " shows no internal text " + token)
+
+
+## Days until the panel's work has arrived (its pending line is gone).
+func met1c_deliver(panel: Control) -> void:
+	var job: Dictionary = PanelWork.pending("metallurgy")
+	check(not job.is_empty() and job.get("expected_day") != null, "MET1c the work is pending with its day")
+	if job.is_empty(): return
+	var day := int(sandbox.state().day)
+	check(sandbox.advance_days(maxi(1, int(job.expected_day) - day)).get("ok", false), "MET1c days pass")
+	panel.refresh()
+	await frames()
+	check(PanelWork.pending("metallurgy").is_empty(), "MET1c the work has arrived")
+
+
+func metallurgy() -> void:
+	PanelWork = load("res://scripts/research_panel_work.gd")
+	sandbox.research_time = true
+	sandbox.background_compute = false
+	# A land sample of the survey (the limestone deposit mine1b mines).
+	var regions: Node = root.get_node("RegionWorkspace")
+	var surveyed: Dictionary = regions.survey(Vector2(28500, 25000))
+	check(surveyed.get("ok", false), "MET1c a survey sample is taken")
+	await navigate("lab_bench")
+	var bench: Control = current_scene
+	var open_button: Button = bench.find_child("OpenMetallurgy", true, false)
+	check(open_button != null and open_button.text == tr("metallurgy_panel.title"), "MET1c the bench header has the metallurgy button")
+	check(open_button != null and open_button.get_global_rect().end.x <= 1281, "MET1c the header button is on the screen")
+	open_button.pressed.emit()
+	await frames()
+	var panel: Control = bench.find_child("MetallurgyPanel", true, false)
+	check(panel != null, "MET1c the panel opens")
+	if panel == null: return
+	for column in ["MetallurgySamplesScroll", "MetallurgyOperationsScroll", "MetallurgyNotebookScroll"]:
+		var scroll: Control = panel.find_child(column, true, false)
+		check(scroll != null and scroll.get_global_rect().end.x <= 1281, "MET1c three columns on the screen: " + column)
+	# The report has not arrived: the sample is listed and refused.
+	var sources: OptionButton = panel.sources
+	var survey_index := -1
+	for index in sources.item_count:
+		if str(panel._sources[index].kind) == "survey": survey_index = index
+	check(survey_index >= 0 and sources.get_item_text(survey_index).begins_with(tr("metallurgy_panel.name.field_sample")), "MET1c the survey sample is listed")
+	sources.select(survey_index)
+	panel._render_source()
+	check(panel.receive_button.visible, "MET1c the receive button for a survey sample")
+	var early: Dictionary = panel.receive()
+	check(not early.get("ok", false) and panel.status.text == tr("metallurgy_panel.refusal.not_reported"), "MET1c a sample without its report is refused")
+	check(sandbox.advance_days(2).get("ok", false), "MET1c the report arrives")
+	panel.refresh()
+	survey_index = -1
+	for index in sources.item_count:
+		if str(panel._sources[index].kind) == "survey": survey_index = index
+	sources.select(survey_index)
+	panel._render_source()
+	check(panel.receive_button.visible and sources.get_item_text(survey_index) == tr("metallurgy_panel.sample_survey") % [tr("metallurgy_panel.name.field_sample"), regions.region_name(1), int(sources.get_item_text(survey_index).get_slice(" ", sources.get_item_text(survey_index).get_slice_count(" ") - 2))], "MET1c the survey sample's item")
+	sources.show_popup()
+	await met1c_capture("sample-list")
+	sources.get_popup().hide()
+	var received: Dictionary = panel.receive()
+	check(received.get("ok", false), "MET1c the survey's land sample is received " + panel.status.text)
+	if received.get("ok", false):
+		check(not panel.receive().get("ok", true), "MET1c a received sample is not listed again")
+		check(str(panel._source().get("kind", "")) == "bench" and sources.get_item_text(sources.selected) == tr("metallurgy_panel.name.field_sample"), "MET1c the received sample is on the bench as a ground sample")
+	# The bench's ore: weighed as research work.
+	var ore_index := -1
+	for index in sources.item_count:
+		if sources.get_item_text(index) == tr("metallurgy_panel.name.ore"): ore_index = index
+	check(ore_index >= 0, "MET1c the bench's ore is listed")
+	sources.select(ore_index)
+	panel._render_source()
+	panel.grams.value = 2.0
+	await frames()
+	check(panel.weigh_estimate.visible and panel.weigh_estimate.text.begins_with(tr("research_work.panel.estimate_time").split("%s")[0]), "MET1c the weighing has its estimate")
+	await met1c_capture("panel")
+	var weighed: Dictionary = panel.weigh()
+	check(weighed.get("ok", false), "MET1c the weighing is requested")
+	await frames()
+	var job: Dictionary = PanelWork.pending("metallurgy")
+	check(panel.pending_line.text == tr("research_work.panel.arrives") % int(job.get("expected_day", 0)), "MET1c the result day is shown")
+	check((panel.find_child("FireCrucible", true, false) as Button).disabled, "MET1c the panel waits for its work")
+	var research: Dictionary = sandbox.research_state()
+	var named := false
+	for item: Dictionary in research.get("jobs", []):
+		if PanelWork.ResearchJobs.job_name(item) == tr("research_work.job.panel_name") % [tr("metallurgy_panel.title"), tr("metallurgy_panel.weigh")]: named = true
+	check(named, "MET1c the work is named by the panel and its button")
+	await met1c_capture("requested")
+	await met1c_deliver(panel)
+	check(panel.weighed_line.visible and panel.weighed_line.text.begins_with(tr("metallurgy_panel.name.weighed")), "MET1c the weighed sample with its weighing")
+	# The crucible furnace in charcoal.
+	panel.atmosphere.select(1)
+	panel.refresh()
+	check(panel.pack.visible, "MET1c the packing carbon input when packed in charcoal")
+	check(panel.fire().get("ok", false), "MET1c the furnace is requested")
+	await met1c_deliver(panel)
+	var products: Array = panel.results.get_children().filter(func(n): return str(n.name).begins_with("MetallurgyProduct_"))
+	check(products.size() == 2 and str(products[0].text).begins_with(tr("metallurgy_panel.name.crucible")) and str(products[1].text).begins_with(tr("metallurgy_panel.name.pack_residue")), "MET1c the furnace's products are weighed")
+	check(met1c_text(panel.results).contains(tr("metallurgy_panel.crucible.note")), "MET1c the equilibrium bound is said under the result")
+	met1c_clean(panel, "after the furnace")
+	await met1c_capture("furnace-result")
+	# The notebook has the run, named by its conditions.
+	var crucible_method := tr("saved_text.metallurgy.crucible").format({"temperature": "1000", "atmosphere": tr("metallurgy_panel.crucible.charcoal"), "minutes": "60"})
+	var recorded := false
+	for item: Dictionary in workspace.notebook.get_state().records:
+		if SavedText.display(item.metadata.method) == crucible_method: recorded = true
+	check(recorded, "MET1c the record's method names the furnace run")
+	check(met1c_text(panel.records).contains(crucible_method) and met1c_text(panel.records).contains(tr("research_work.notebook.dates").split("%d")[0]), "MET1c the notebook column lists the record with its days")
+	# The iron assay as one work (weigh first).
+	sources.select(ore_index)
+	panel._render_source()
+	panel.grams.value = 0.5
+	check(panel.weigh().get("ok", false), "MET1c the assay sample is requested")
+	await met1c_deliver(panel)
+	for step in ["digest", "filter", "wash", "ammonia", "filter", "wash", "ignite", "weigh"]:
+		panel.add_step(step)
+	panel.calculate()
+	await frames()
+	check(panel.draft.size() == 9 and panel.find_child("AssayDraftStep_9", true, false) != null, "MET1c the assay steps go into the draft")
+	check(panel.draft_estimate.visible and not panel.draft_estimate.text.is_empty(), "MET1c the draft has its estimate")
+	met1c_clean(panel, "with the draft")
+	panel.find_child("MetallurgyOperationsScroll", true, false).scroll_vertical = 100000
+	await met1c_capture("assay-draft")
+	check(panel.request_draft().get("ok", false) and panel.draft.is_empty(), "MET1c the assay is requested")
+	await met1c_deliver(panel)
+	check(panel.iron_line.visible and panel.iron_line.text.begins_with(tr("metallurgy_panel.assay.result").split("%.2f")[0]), "MET1c the iron fraction line from the assay")
+	var assay: Dictionary = panel.session.get_state().assay
+	check(absf(float(assay.iron.value) - 0.4 * 2.0 * 55.845 / 159.687) < 0.003, "MET1c the iron fraction is the ore's within the weighing error")
+	var assayed := false
+	for item: Dictionary in workspace.notebook.get_state().records:
+		if SavedText.display(item.metadata.method) == tr("saved_text.metallurgy.assay"): assayed = true
+	check(assayed, "MET1c the assay record names the gravimetric assay")
+	await met1c_capture("assay-result")
+	# Refusals: the bench's 5 g of coal is below the 500 ℃ assay's scale;
+	# coal is not a crucible charge; an assay without a weighed sample.
+	panel.add_step("digest")
+	check(not panel.request_draft().get("ok", false) and panel.status.text == tr("metallurgy_panel.refusal.sample_short"), "MET1c a step without a weighed sample is refused")
+	panel.clear_draft()
+	var coal_index := -1
+	for index in sources.item_count:
+		if sources.get_item_text(index) == tr("metallurgy_panel.name.coal"): coal_index = index
+	sources.select(coal_index)
+	panel._render_source()
+	panel.grams.value = 5.0
+	check(panel.weigh().get("ok", false), "MET1c the coal is weighed")
+	await met1c_deliver(panel)
+	check(not panel.carbonize().get("ok", false) and panel.status.text == tr("metallurgy_panel.refusal.retort_range"), "MET1c the retort refuses outside its data")
+	panel.final_temperature.value = 900
+	check(not panel.carbonize().get("ok", false) and panel.status.text == tr("metallurgy_panel.refusal.no_pilot"), "MET1c 900 C at bench scale has no pilot test")
+	check(not panel.fire().get("ok", false) and panel.status.text == tr("metallurgy_panel.refusal.unsupported"), "MET1c coal is not a crucible charge")
+	await met1c_capture("refusal")
+	# UI3: the request is prepared off the main thread; the panel waits.
+	sandbox.background_compute = true
+	for index in sources.item_count:
+		if sources.get_item_text(index) == tr("metallurgy_panel.name.ore"): sources.select(index)
+	panel._render_source()
+	panel.grams.value = 0.5
+	var begun: Dictionary = panel.weigh()
+	check(begun.get("pending", false) and panel._working and (panel.find_child("FireCrucible", true, false) as Button).disabled, "MET1c UI3 the request is prepared off the main thread")
+	check(await until(func(): return not panel._working), "MET1c UI3 the request is made")
+	check(not PanelWork.pending("metallurgy").is_empty() and panel.status.text == panel.pending_line.text, "MET1c UI3 the work waits and the status says when")
+	sandbox.background_compute = false
+	await met1c_deliver(panel)
+	# Saved and loaded with the rest of the workspace (an empty plot, as UI3
+	# does: the market check above leaves a plot that does not load).
+	var facility: Node = root.get_node("FacilityWorkspace")
+	if facility.ensure_data().layout.units.is_empty():
+		facility.data = load("res://scripts/facility_data.gd").new()
+		facility.data.set_scale("LAB")
+	var exported: String = panel.session.export_json()
+	check(workspace.save_workspace(SAVE).get("ok", false), "MET1c the workspace saves")
+	var loaded: Dictionary = workspace.load_workspace(SAVE)
+	check(loaded.get("ok", false), "MET1c the workspace loads " + JSON.stringify(loaded.get("error", {})))
+	check(workspace.ensure_metallurgy().export_json() == exported, "MET1c the bench is the same after loading")
+	panel.get_parent().queue_free()
+	await frames()
+	sandbox.background_compute = false

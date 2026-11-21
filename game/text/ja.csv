@@ -2336,3 +2336,95 @@ research_work.estimate.materials,試薬と燃料 約 %s 銀
 research_work.panel.estimate_time,見込み：%s（第 %d 日に結果）
 research_work.panel.estimate_time_minimum,見込み：%s 以上（第 %d 日以降に結果）
 research_work.panel.materials,材料 約 %s 銀
+metallurgy_panel.title,冶金の実験
+metallurgy_panel.column.samples,試料と条件
+metallurgy_panel.column.operations,操作
+metallurgy_panel.samples,試料
+metallurgy_panel.sample_survey,%s（%s で採取、第 %d 日）
+metallurgy_panel.sample_warehouse,%s（倉庫、%s kg）
+metallurgy_panel.no_samples,試料がありません。地域の画面で陸の試料を採るか、倉庫に鉱石や石炭を入れてください。
+metallurgy_panel.receive,調査の試料を受け取る
+metallurgy_panel.weigh_amount,量り取る量 %s g
+metallurgy_panel.weigh,試料を量り取る
+metallurgy_panel.crucible.title,るつぼ炉
+metallurgy_panel.crucible.description,試料をるつぼに入れて炉で焼きます。空気中で焼くか、炭に埋めて焼くかを選べます。
+metallurgy_panel.crucible.temperature,温度 %d ℃
+metallurgy_panel.crucible.hold,保持の時間 %d 分
+metallurgy_panel.crucible.air,空気中で
+metallurgy_panel.crucible.charcoal,炭に埋めて
+metallurgy_panel.crucible.pack,詰める炭 %s g
+metallurgy_panel.crucible.flux,融剤（石灰石）%s g
+metallurgy_panel.crucible.fire,るつぼ炉で焼く
+metallurgy_panel.crucible.note,るつぼ炉の結果は、反応が平衡まで進んだときの上限です。反応の速さは含めていません。
+metallurgy_panel.retort.title,乾留（レトルト）
+metallurgy_panel.retort.description,石炭や木を、空気を断って加熱し、コークスや炭・タール・液・ガスに分けます。
+metallurgy_panel.retort.final,最終の温度 %d ℃
+metallurgy_panel.retort.rate,昇温の速さ %s ℃/分
+metallurgy_panel.retort.hold,保持の時間 %d 分
+metallurgy_panel.retort.run,乾留する
+metallurgy_panel.retort.heat_note,乾留に要る熱は計算していません。
+metallurgy_panel.retort.tar_note,タールの量には、捕集できずに失われた分も含みます。
+metallurgy_panel.retort.note_500,500 ℃ の結果は、試験の回帰式による予測です（標準誤差 %s）。
+metallurgy_panel.retort.note_900,900 ℃ の結果は、同じ石炭のパイロット試験の再現です。
+metallurgy_panel.assay.title,鉄の分析
+metallurgy_panel.assay.description,試料を塩酸に溶かし、アンモニア水で鉄を水酸化鉄として沈め、ろ過して強熱し、酸化鉄(III) として量ります。
+metallurgy_panel.assay.digest,塩酸で溶かす
+metallurgy_panel.assay.acid,塩酸 %s mL
+metallurgy_panel.assay.ammonia,アンモニア水を加える
+metallurgy_panel.assay.ammonia_ml,アンモニア水 %s mL
+metallurgy_panel.assay.filter,ろ過する
+metallurgy_panel.assay.wash,沈殿を洗う
+metallurgy_panel.assay.ignite,強熱する
+metallurgy_panel.assay.weigh,量る
+metallurgy_panel.assay.calculate,鉄の割合を計算する
+metallurgy_panel.assay.result,鉄の割合 %.2f %%（強熱した酸化鉄(III) %s g から）
+metallurgy_panel.product,%s　%s g
+metallurgy_panel.gas_volume,%s L（0 ℃・1 気圧）
+metallurgy_panel.atmosphere.air,空気中
+metallurgy_panel.name.coal,石炭
+metallurgy_panel.name.ore,鉱石
+metallurgy_panel.name.pyrite_ore,黄鉄鉱の鉱石
+metallurgy_panel.name.limestone_ore,石灰石（採ったまま）
+metallurgy_panel.name.cinder,焼鉱
+metallurgy_panel.name.field_sample,地面の試料
+metallurgy_panel.name.charcoal,木炭
+metallurgy_panel.name.coke,コークス
+metallurgy_panel.name.char,半成コークス
+metallurgy_panel.name.tar,タール
+metallurgy_panel.name.tar_and_light_oil,タールと軽油
+metallurgy_panel.name.loss,回収できなかった分
+metallurgy_panel.name.wood_volatiles,木から出た揮発分
+metallurgy_panel.name.liquor,乾留の液
+metallurgy_panel.name.gas,乾留のガス
+metallurgy_panel.name.crucible,るつぼの中身
+metallurgy_panel.name.weighed,量り取った試料
+metallurgy_panel.name.pack_residue,残った炭
+metallurgy_panel.refusal.retort_range,この石炭とこの条件の乾留は、計算できる範囲の外です（出典のデータがありません）。
+metallurgy_panel.refusal.temperature_range,この温度は計算できる範囲の外です。%d〜%d ℃ で試してください。
+metallurgy_panel.refusal.acid_short,塩酸が足りません。試料をすべて溶かすには、もっと多くの塩酸が要ります。
+metallurgy_panel.refusal.ignition_cool,強熱の温度が低すぎます。600 ℃ 以上にしてください。
+metallurgy_panel.refusal.unwashed,沈殿に塩が残っています。洗ってから強熱してください。
+metallurgy_panel.refusal.sample_short,試料が足りません。
+metallurgy_panel.refusal.not_reported,この試料の報告がまだ届いていません。
+metallurgy_panel.refusal.already_received,この試料はもう受け取っています。
+metallurgy_panel.refusal.water,水の試料は冶金の実験に使えません。実験台で調べてください。
+metallurgy_panel.refusal.unsupported,この試料の成分は、冶金の実験で扱えません。
+metallurgy_panel.refusal.coal_outside,この石炭は、計算に使う試験の石炭の範囲の外です。
+metallurgy_panel.refusal.prediction_outside,この条件での予測は、試験で観測された範囲の外です。
+metallurgy_panel.refusal.element_balance,この石炭の分析では元素の収支が合いません。分析し直してください。
+metallurgy_panel.refusal.no_pilot,この石炭・条件・規模のパイロット試験のデータがありません。
+metallurgy_panel.refusal.inconsistent,この石炭の試験のデータに不整合があるため、計算できません。
+metallurgy_panel.refusal.wood,木の乾留は、この温度と時間では計算できません。
+metallurgy_panel.vessel.ammonia,アンモニア水
+metallurgy_panel.apparatus.crucible,るつぼ
+metallurgy_panel.instrument.iron,鉄の割合
+saved_text.metallurgy.crucible,るつぼ炉（{temperature} ℃、{atmosphere}、{minutes} 分）
+saved_text.metallurgy.retort,乾留（最終 {temperature} ℃、{rate} ℃/分）
+saved_text.metallurgy.assay,重量分析（鉄）
+mine.output.title,採掘したものの扱い
+mine.output.separated,分けて倉庫へ入れる
+mine.output.lots,鉱石のまま置き場に積む
+mine.output.yard,置き場の鉱石 %s t
+mine.output.issue,置き場から払い出す
+factory_operation.keep_cinder,焼鉱を倉庫に残す
+factory_operation.keep_cinder_note,黄鉄鉱を焼いた後に残る焼鉱（酸化鉄）を、捨てずに倉庫に残します。製鉄の原料に使えます。

@@ -19,7 +19,9 @@ const ITEM_KEYS := {"limestone": "RUST_REGIONAL_MATERIAL_LIMESTONE", "coal": "RU
 	"sodium_nitrate": "regional_inventory.nitre", "sulfuric_acid": "RUST_REGIONAL_MATERIAL_ACID",
 	"salt": "RUST_REGIONAL_MATERIAL_SALT", "ammonia_pressure": "RUST_REGIONAL_MATERIAL_AMMONIA",
 	"carbon_dioxide": "RUST_REGIONAL_MATERIAL_CO2", "water": "RUST_REGIONAL_MATERIAL_WATER",
-	"brine": "RUST_REGIONAL_MATERIAL_BRINE"}
+	"brine": "RUST_REGIONAL_MATERIAL_BRINE",
+	# MET1c: the pyrites cinder a lead-chamber works keeps (「焼鉱」).
+	"pyrites-cinder": "metallurgy_panel.name.cinder"}
 ## The status codes of a mine -> catalog keys (OPS1's sentences; `mine.status.stopped`
 ## 「停止中」 is the state of a stop for exhaustion, a full or closed road).
 const STATUS_KEYS := {"running": "regional_inventory.refresh.running", "paused": "factory_operation.status.paused",
@@ -45,6 +47,11 @@ var reasons: VBoxContainer
 var rate_spin: SpinBox
 var apply_button: Button
 var mined_line: Label
+## MET1c: 「採掘したものの扱い」, the ore at the yard and 「置き場から払い出す」.
+var output_box: VBoxContainer
+var output_choice: OptionButton
+var yard_line: Label
+var yard_button: Button
 var pause_button: Button
 var remove_button: Button
 var result: Label
@@ -112,6 +119,20 @@ func _init() -> void:
 	mined_line = View.label("", "MonoLabel", true)
 	mined_line.name = "MineMined"
 	mine_box.add_child(mined_line)
+	output_box = VBoxContainer.new()
+	output_box.name = "MineOutputBox"
+	output_box.add_theme_constant_override("separation", 6)
+	mine_box.add_child(output_box)
+	output_choice = View.option(output_box, tr("mine.output.title"))
+	output_choice.name = "MineOutput"
+	View.add_option(output_choice, tr("mine.output.separated"), "separated")
+	View.add_option(output_choice, tr("mine.output.lots"), "lots")
+	output_choice.item_selected.connect(func(_index: int): set_output(str(View.value(output_choice))))
+	yard_line = View.label("", "MonoLabel", true)
+	yard_line.name = "MineYard"
+	output_box.add_child(yard_line)
+	yard_button = View.button(output_box, tr("mine.output.issue"), move_yard)
+	yard_button.name = "MineYardIssue"
 	var buttons := View.row(mine_box)
 	pause_button = View.button(buttons, "", toggle_pause)
 	pause_button.name = "MinePause"
@@ -277,6 +298,12 @@ func _render_mine() -> void:
 	var change: Variant = mine.get("rate_change")
 	rate_spin.set_value_no_signal(float((change as Dictionary).ore_t_per_day) if change is Dictionary else float(mine.ore_t_per_day))
 	mined_line.text = tr("mine.mined") % Map._tonnes(float(mine.get("mined_t", 0)))
+	output_box.visible = bool(mine.get("lot_supported", false))
+	View.choose(output_choice, str(mine.get("output", "separated")))
+	var yard := float(mine.get("yard_t", 0.0))
+	yard_line.text = tr("mine.output.yard") % Map._tonnes(yard)
+	yard_line.visible = yard > 0.0 or str(mine.get("output", "")) == "lots"
+	yard_button.visible = yard > 0.0
 	var paused := code == "paused"
 	pause_button.text = tr("factory_operation.button.resume") if paused else tr("factory_operation.button.pause")
 	pause_button.name = "MineResume" if paused else "MinePause"
@@ -311,6 +338,31 @@ func apply_rate() -> Dictionary:
 	result.theme_type_variation = "MutedLabel"
 	_render()
 	return changed_rate
+
+
+## MET1c 「採掘したものの扱い」: separate into the warehouse (MINE1) or keep
+## the whole ore at the yard (from the next day's digging).
+func set_output(output: String) -> Dictionary:
+	if mine.is_empty() or output == str(mine.get("output", "")): return {"ok": true}
+	var done: Dictionary = session().call("set_mine_output_in", RegionWorkspace.session, RegionWorkspace.region, int(mine.mine_id), output)
+	if not done.get("ok", false):
+		_show_error(done)
+		return done
+	result.text = ""
+	_after_change()
+	return done
+
+
+## MET1c 「置き場から払い出す」: the whole yard goes to the warehouse as a lot.
+func move_yard() -> Dictionary:
+	if mine.is_empty(): return {"ok": false}
+	var done: Dictionary = session().call("move_mine_yard_in", RegionWorkspace.session, RegionWorkspace.region, int(mine.mine_id))
+	if not done.get("ok", false):
+		_show_error(done)
+		return done
+	result.text = ""
+	_after_change()
+	return done
 
 
 ## 「休止」 or 「再開」 (OPS1's rules: a paused mine pays its upkeep only).

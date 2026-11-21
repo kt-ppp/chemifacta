@@ -257,6 +257,8 @@ func _build_header(parent: Control) -> void:
 	row.add_child(spacer)
 	_button(row, tr("lab_bench.build_header.button"), func(): load("res://scripts/recovery_panel.gd").open(self, "lab"), false, "OpenAmmoniaRecovery")
 	_button(row, tr("sulfuric_panel.title"), func(): load("res://scripts/sulfuric_panel.gd").open(self, "lab"), false, "OpenSulfuricAcid")
+	# MET1c: 「冶金の実験」 beside the other experiment panels.
+	_button(row, tr("metallurgy_panel.title"), func(): load("res://scripts/metallurgy_panel.gd").open(self, "lab"), false, "OpenMetallurgy")
 	var navigation := _button(row, tr("lab_bench.build_header.button_2"), func(): get_tree().change_scene_to_file("res://scenes/formula_lab.tscn"))
 	_actions.erase(navigation)
 	_button(row, tr("lab_bench.build_header.button_3"), func():

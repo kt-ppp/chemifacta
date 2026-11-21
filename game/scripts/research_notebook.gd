@@ -955,6 +955,15 @@ static func operation_text(operation: Variant) -> String:
 		"Indicate": return str(TranslationServer.translate("research_notebook.operation_text.text_23"))
 		"Evaporate": return str(TranslationServer.translate("research_notebook.operation_text.text_24")) % float(data.get("water_kg", 0))
 		"Dry": return str(TranslationServer.translate("research_notebook.operation_text.text_25"))
+		# MET1c 「冶金の実験」: the panel's buttons.
+		"SampleLot": return str(TranslationServer.translate("metallurgy_panel.weigh"))
+		"ReceiveLot": return str(TranslationServer.translate("metallurgy_panel.receive"))
+		"FireCrucible": return str(TranslationServer.translate("metallurgy_panel.crucible.fire"))
+		"WeighLot": return str(TranslationServer.translate("metallurgy_panel.assay.weigh"))
+		"CarbonizeInRetort": return str(TranslationServer.translate("metallurgy_panel.retort.run"))
+		"DigestInAcid": return str(TranslationServer.translate("metallurgy_panel.assay.digest"))
+		"IgnitePrecipitate": return str(TranslationServer.translate("metallurgy_panel.assay.ignite"))
+		"CalculateIronFraction": return str(TranslationServer.translate("metallurgy_panel.assay.calculate"))
 	return str(TranslationServer.translate("research_notebook.operation_text.text_26"))
 
 
@@ -1023,7 +1032,28 @@ static func works_display_name(works: Dictionary) -> String:
 	return str(TranslationServer.translate("factory_operation.factory_name")) % [regional.method_name(method), place]
 
 
+## MET1c: the metallurgy bench's glassware and stocks (each assay has a set
+## of its own: `met-beaker-2` ...).
+static func metallurgy_vessel(id: String) -> String:
+	if not id.begins_with("met-"): return ""
+	var base := id
+	var tail := id.get_slice("-", id.get_slice_count("-") - 1)
+	if tail.is_valid_int(): base = id.trim_suffix("-" + tail)
+	match base:
+		"met-ammonia": return str(TranslationServer.translate("metallurgy_panel.vessel.ammonia"))
+		"met-hydrochloric-acid": return str(TranslationServer.translate("RUST_LAB_REAGENT_ACID"))
+		"met-wash-water": return str(TranslationServer.translate("RUST_LAB_REAGENT_WATER"))
+		"met-beaker": return str(TranslationServer.translate("research_notebook.vessel_name.beaker"))
+		"met-filtrate": return str(TranslationServer.translate("research_notebook.vessel_name.filtrate"))
+		"met-waste": return str(TranslationServer.translate("research_notebook.vessel_name.waste"))
+		"met-residue-paper", "met-precipitate-paper": return str(TranslationServer.translate("RUST_LAB_VESSEL_FILTER"))
+		"met-crucible": return str(TranslationServer.translate("metallurgy_panel.apparatus.crucible"))
+	return ""
+
+
 static func vessel_name(id: String) -> String:
+	var metallurgy := metallurgy_vessel(id)
+	if not metallurgy.is_empty(): return metallurgy
 	# CH1c-2: a lead-chamber works' daily readout (「鉛室」).
 	if id.begins_with("acid-factory-") or (id.begins_with("region-") and id.contains("-acid-factory-")):
 		return str(TranslationServer.translate("sulfuric_panel.lead_chamber"))
@@ -1071,7 +1101,10 @@ static func instrument_name(id: String) -> String:
 		"nitrous-test-recovery": str(TranslationServer.translate("research_notebook.instrument_name.test_tower_measured_stripping_recovery")),
 		# CH1c-2: the works' readouts and the pilot's absorber.
 		"factory-lead-chamber-conversion": str(TranslationServer.translate("sulfuric_panel.instrument_conversion")), "factory-lead-chamber-nitre": str(TranslationServer.translate("sulfuric_panel.instrument_nitre")),
-		"lead-chamber-pilot-absorber-inlet-nox": str(TranslationServer.translate("sulfuric_panel.instrument_inlet")), "lead-chamber-pilot-nox-recovery": str(TranslationServer.translate("sulfuric_panel.instrument_nox_recovery"))}.get(id, id))
+		"lead-chamber-pilot-absorber-inlet-nox": str(TranslationServer.translate("sulfuric_panel.instrument_inlet")), "lead-chamber-pilot-nox-recovery": str(TranslationServer.translate("sulfuric_panel.instrument_nox_recovery")),
+		# MET1c: the metallurgy bench's balance, pH meter and calculated iron fraction.
+		"met-balance": str(TranslationServer.translate("research_notebook.instrument_name.balance")), "met-ph": str(TranslationServer.translate("research_notebook.instrument_name.recovery_ph")),
+		"met-iron-analysis": str(TranslationServer.translate("metallurgy_panel.instrument.iron"))}.get(id, id))
 
 
 static func notice_text(notices: Array) -> String:

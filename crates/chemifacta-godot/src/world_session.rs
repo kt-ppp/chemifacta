@@ -435,20 +435,43 @@ impl WorldState {
             })
     }
 
-    /// MET1b-2: a completed land sample as a composition-preserving lot
-    /// (not yet handed over; see `mark_sample_transferred`).
-    pub(crate) fn sample_lot(
+    /// MET1c: the sample as a lot for the metallurgy bench, or why not
+    /// (`not_reported`, `already_received`, `water`, `unsupported`).
+    pub(crate) fn bench_sample_lot(
         &self,
         id: u64,
-    ) -> Result<chemifacta_core::metallurgy::lot::Lot, String> {
-        let refused = || crate::translation::source("RUST_COMMON_ERROR_INPUT");
+    ) -> Result<chemifacta_core::metallurgy::lot::Lot, &'static str> {
         let held = self
             .samples
             .iter()
             .find(|h| h.id == SurveyId(id))
-            .ok_or_else(refused)?;
-        ensure(held.completed && !held.transferred, refused())?;
-        held.sample.lot(&self.region).map_err(reason)
+            .ok_or("not_reported")?;
+        if held.transferred {
+            return Err("already_received");
+        }
+        if !held.completed {
+            return Err("not_reported");
+        }
+        if !held.sample.is_land() {
+            return Err("water");
+        }
+        held.sample.lot(&self.region).map_err(|_| "unsupported")
+    }
+
+    /// MET1c: the samples the metallurgy panel lists (not yet received):
+    /// id, the day it was taken, whether the report has arrived, land or
+    /// water. Nothing of the composition.
+    pub(crate) fn bench_samples(&self) -> Value {
+        Value::Array(
+            self.samples
+                .iter()
+                .filter(|h| !h.transferred)
+                .map(|h| {
+                    json!({"id": h.id.0, "day": h.requested_day, "reported": h.completed,
+                        "land": h.sample.is_land()})
+                })
+                .collect(),
+        )
     }
 
     /// MET1b-2: record that the sample went to the metallurgy bench.
@@ -1068,6 +1091,17 @@ impl WorldSession {
         })())
     }
 
+    /// MET1c: the samples the metallurgy panel lists (`bench_samples`).
+    #[func]
+    fn metallurgy_samples(&self) -> VarDictionary {
+        response(
+            self.state
+                .as_ref()
+                .ok_or_else(no_region)
+                .map(|s| json!({"ok": true, "samples": s.bench_samples()})),
+        )
+    }
+
     #[func]
     fn get_view(&self) -> VarDictionary {
         response(
@@ -1139,11 +1173,14 @@ impl WorldSession {
         self.state.as_ref().ok_or_else(no_region)?.view()
     }
 
-    pub(crate) fn sample_lot(
+    pub(crate) fn bench_sample_lot(
         &self,
         id: u64,
-    ) -> Result<chemifacta_core::metallurgy::lot::Lot, String> {
-        self.state.as_ref().ok_or_else(no_region)?.sample_lot(id)
+    ) -> Result<chemifacta_core::metallurgy::lot::Lot, &'static str> {
+        self.state
+            .as_ref()
+            .ok_or("not_reported")?
+            .bench_sample_lot(id)
     }
 
     pub(crate) fn mark_sample_transferred(&mut self, id: u64) -> Result<(), String> {
@@ -1318,11 +1355,11 @@ mod tests {
             .request_survey(i64::from(coal.position.x_m), i64::from(coal.position.z_m))
             .unwrap();
         // Not yet analysed at the central laboratory: refused.
-        assert!(state.sample_lot(id.0).is_err());
+        assert!(state.bench_sample_lot(id.0).is_err());
         while !state.samples.iter().all(|s| s.completed) {
             state.advance_days(1).unwrap();
         }
-        let lot = state.sample_lot(id.0).unwrap();
+        let lot = state.bench_sample_lot(id.0).unwrap();
         let e = ElementTable::builtin().unwrap();
         let analysis = state.region.coal_analysis(coal.id, &e).unwrap().unwrap();
         assert_eq!(lot.coal_analysis.as_ref(), Some(&analysis));
@@ -1336,11 +1373,11 @@ mod tests {
         let replayed = chemifacta_lab::Lab::replay(&lab.record()).unwrap();
         assert_eq!(replayed.state(), lab.state());
         state.mark_sample_transferred(id.0).unwrap();
-        assert!(state.sample_lot(id.0).is_err(), "only once");
+        assert!(state.bench_sample_lot(id.0).is_err(), "only once");
         let saved = state.save_json().unwrap();
         let loaded = WorldState::load_json(&saved).unwrap();
         assert_eq!(loaded.save_json().unwrap(), saved);
-        assert!(loaded.sample_lot(id.0).is_err());
+        assert!(loaded.bench_sample_lot(id.0).is_err());
     }
 
     fn lake_position(state: &WorldState) -> Position {
