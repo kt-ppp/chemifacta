@@ -1,0 +1,532 @@
+# ORG1b ledger records (2026-11-29): canonical organic molecular structure graphs (first 12 organic substances
+# plus o/m/p-nitrotoluene positional isomers), unidentified organic residue material, and the ChEBI CC BY 4.0 source.
+schema_version = 1
+
+[[sources]]
+id = "chebi"
+citation = "Chemical Entities of Biological Interest (ChEBI), EMBL-EBI, records CHEBI:16716 (benzene), CHEBI:17578 (toluene), CHEBI:16482 (naphthalene), CHEBI:35298 (anthracene), CHEBI:15882 (phenol), CHEBI:17790 (methanol), CHEBI:15366 (acetic acid), CHEBI:30089 (acetate), CHEBI:15347 (acetone), CHEBI:17296 (aniline), CHEBI:27798 (nitrobenzene), CHEBI:16866 (alizarin), CHEBI:749117 (indigo), CHEBI:33098 (2-nitrotoluene), CHEBI:39931 (3-nitrotoluene), CHEBI:35227 (4-nitrotoluene)"
+url = "https://www.ebi.ac.uk/chebi/"
+retrieved = "2026-11-29"
+revision = "ChEBI public compound JSON and V2000 molfile API responses retrieved 2026-11-29; sha256 is that of CHEBI:16716 V2000 molfile (per-record JSON and molfile SHA-256 digests are listed in docs/core/ORG1b.md)"
+sha256 = "f3a9f045a889f79227a2a81886c7cbbdbe47e06b888cb38bee28966232d85c30"
+permission = "cleared"
+terms_quote = "The data on this website is available under the Creative Commons License (CC BY 4.0)"
+terms_url = "https://www.ebi.ac.uk/chebi/about"
+scope = "Attribution: Chemical Entities of Biological Interest (ChEBI), EMBL-EBI, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Used: molecular graph connectivity (atoms, formal charges, bond orders, aromaticity, double-bond stereochemistry), formula, net charge, SMILES, Standard InChI and Standard InChIKey for the 12 stage-1 organic substances, acetate and o/m/p-nitrotoluene positional isomers. Changes by CHEMIFACTA 2026-11-29: V2000 molfile connection tables and M CHG lines converted to TOML GraphAtom/GraphBond arrays with explicit attached hydrogen counts and aromatic 6-ring flags. No endorsement by EMBL-EBI."
+
+[[records]]
+id = "substance.methanol"
+name = "methanol"
+aliases = ["methyl alcohol", "wood spirit"]
+kind = "molecule"
+priority = "one"
+domain = "c,f,h,i"
+source = "chebi"
+[records.structure]
+formula = "CH4O"
+phase = "l"
+description = "Methanol CH3OH (ChEBI CHEBI:17790), liquid reference state; canonical identity of the methanol name slot (candidate.c09_001)."
+components = []
+[records.structure.graph]
+source = "chebi"
+chebi_id = "CHEBI:17790"
+smiles = "CO"
+inchi = "InChI=1S/CH4O/c1-2/h2H,1H3"
+inchi_key = "OKKJLVBELUTLKV-UHFFFAOYSA-N"
+atoms = [
+    { element = "C", hydrogens = 3 },
+    { element = "O", hydrogens = 1 },
+]
+bonds = [
+    { atoms = [0, 1], order = 1 },
+]
+
+[[records]]
+id = "substance.acetic_acid"
+name = "acetic acid"
+aliases = ["ethanoic acid", "glacial acetic acid"]
+kind = "molecule"
+priority = "one"
+domain = "c,f,h,i"
+source = "chebi"
+[records.structure]
+formula = "C2H4O2"
+phase = "l"
+description = "Acetic acid CH3COOH (ChEBI CHEBI:15366), pure liquid reference state; canonical identity of the acetic acid name slot (candidate.c12_002). Distinct from methyl formate and glycolaldehyde (same C2H4O2 formula)."
+components = []
+[records.structure.graph]
+source = "chebi"
+chebi_id = "CHEBI:15366"
+smiles = "CC(=O)O"
+inchi = "InChI=1S/C2H4O2/c1-2(3)4/h1H3,(H,3,4)"
+inchi_key = "QTBSBXVTEAMEQO-UHFFFAOYSA-N"
+atoms = [
+    { element = "C" },
+    { element = "O", hydrogens = 1 },
+    { element = "C", hydrogens = 3 },
+    { element = "O" },
+]
+bonds = [
+    { atoms = [0, 3], order = 2 },
+    { atoms = [1, 0], order = 1 },
+    { atoms = [2, 0], order = 1 },
+]
+
+[[records]]
+id = "substance.acetone"
+name = "acetone"
+aliases = ["propan-2-one", "dimethyl ketone"]
+kind = "molecule"
+priority = "one"
+domain = "f,h,i"
+source = "chebi"
+[records.structure]
+formula = "C3H6O"
+phase = "l"
+description = "Acetone (CH3)2CO (ChEBI CHEBI:15347), liquid reference state; canonical identity of the acetone name slot (candidate.c11_021). Distinct from propanal and other C3H6O isomers."
+components = []
+[records.structure.graph]
+source = "chebi"
+chebi_id = "CHEBI:15347"
+smiles = "CC(C)=O"
+inchi = "InChI=1S/C3H6O/c1-3(2)4/h1-2H3"
+inchi_key = "CSCPPACGZOOCGX-UHFFFAOYSA-N"
+atoms = [
+    { element = "C", hydrogens = 3 },
+    { element = "C" },
+    { element = "C", hydrogens = 3 },
+    { element = "O" },
+]
+bonds = [
+    { atoms = [1, 0], order = 1 },
+    { atoms = [2, 1], order = 1 },
+    { atoms = [3, 1], order = 2 },
+]
+
+[[records]]
+id = "substance.aniline"
+name = "aniline"
+aliases = ["phenylamine", "aminobenzene"]
+kind = "molecule"
+priority = "one"
+domain = "f,g,h,i"
+source = "chebi"
+[records.structure]
+formula = "C6H7N"
+phase = "l"
+description = "Aniline C6H5NH2 (ChEBI CHEBI:17296), liquid reference state; canonical identity of the aniline name slot (candidate.c16_020)."
+components = []
+[records.structure.graph]
+source = "chebi"
+chebi_id = "CHEBI:17296"
+smiles = "Nc1ccccc1"
+inchi = "InChI=1S/C6H7N/c7-6-4-2-1-3-5-6/h1-5H,7H2"
+inchi_key = "PAYRUJLWNCNPSJ-UHFFFAOYSA-N"
+atoms = [
+    { element = "C", hydrogens = 1 },
+    { element = "C", hydrogens = 1 },
+    { element = "C" },
+    { element = "C", hydrogens = 1 },
+    { element = "C", hydrogens = 1 },
+    { element = "C", hydrogens = 1 },
+    { element = "N", hydrogens = 2 },
+]
+bonds = [
+    { atoms = [1, 0], order = 2, aromatic = true },
+    { atoms = [2, 1], order = 1, aromatic = true },
+    { atoms = [6, 2], order = 1 },
+    { atoms = [3, 0], order = 1, aromatic = true },
+    { atoms = [4, 2], order = 2, aromatic = true },
+    { atoms = [4, 5], order = 1, aromatic = true },
+    { atoms = [5, 3], order = 2, aromatic = true },
+]
+
+[[records]]
+id = "substance.nitrobenzene"
+name = "nitrobenzene"
+aliases = ["oil of mirbane"]
+kind = "molecule"
+priority = "one"
+domain = "f,g,h,i"
+source = "chebi"
+[records.structure]
+formula = "C6H5NO2"
+phase = "l"
+description = "Nitrobenzene C6H5NO2 (ChEBI CHEBI:27798), liquid reference state; canonical identity of the nitrobenzene name slot (candidate.c16_055)."
+components = []
+[records.structure.graph]
+source = "chebi"
+chebi_id = "CHEBI:27798"
+smiles = "O=[N+]([O-])c1ccccc1"
+inchi = "InChI=1S/C6H5NO2/c8-7(9)6-4-2-1-3-5-6/h1-5H"
+inchi_key = "LQNUZADURLCDLV-UHFFFAOYSA-N"
+atoms = [
+    { element = "O", formal_charge = -1 },
+    { element = "N", formal_charge = 1 },
+    { element = "O" },
+    { element = "C" },
+    { element = "C", hydrogens = 1 },
+    { element = "C", hydrogens = 1 },
+    { element = "C", hydrogens = 1 },
+    { element = "C", hydrogens = 1 },
+    { element = "C", hydrogens = 1 },
+]
+bonds = [
+    { atoms = [1, 0], order = 1 },
+    { atoms = [2, 1], order = 2 },
+    { atoms = [3, 1], order = 1 },
+    { atoms = [3, 4], order = 1, aromatic = true },
+    { atoms = [5, 3], order = 2, aromatic = true },
+    { atoms = [6, 5], order = 1, aromatic = true },
+    { atoms = [7, 6], order = 2, aromatic = true },
+    { atoms = [8, 7], order = 1, aromatic = true },
+    { atoms = [8, 4], order = 2, aromatic = true },
+]
+
+[[records]]
+id = "substance.alizarin"
+name = "alizarin"
+aliases = ["1,2-dihydroxyanthraquinone"]
+kind = "crystal"
+priority = "one"
+domain = "f"
+source = "chebi"
+[records.structure]
+formula = "C14H8O4"
+phase = "s"
+description = "Alizarin 1,2-dihydroxyanthraquinone C14H8O4 (ChEBI CHEBI:16866), crystalline reference state; canonical identity of the alizarin name slot (candidate.c24_034)."
+components = []
+[records.structure.graph]
+source = "chebi"
+chebi_id = "CHEBI:16866"
+smiles = "O=C1c2ccccc2C(=O)c2c1ccc(O)c2O"
+inchi = "InChI=1S/C14H8O4/c15-10-6-5-9-11(14(10)18)13(17)8-4-2-1-3-7(8)12(9)16/h1-6,15,18H"
+inchi_key = "RGCKGOZRHPZPFP-UHFFFAOYSA-N"
+atoms = [
+    { element = "C", hydrogens = 1 },
+    { element = "C", hydrogens = 1 },
+    { element = "C" },
+    { element = "C" },
+    { element = "C" },
+    { element = "O" },
+    { element = "C" },
+    { element = "C" },
+    { element = "C", hydrogens = 1 },
+    { element = "C" },
+    { element = "O" },
+    { element = "C", hydrogens = 1 },
+    { element = "C", hydrogens = 1 },
+    { element = "C", hydrogens = 1 },
+    { element = "C" },
+    { element = "O", hydrogens = 1 },
+    { element = "C" },
+    { element = "O", hydrogens = 1 },
+]
+bonds = [
+    { atoms = [0, 1], order = 2, aromatic = true },
+    { atoms = [0, 12], order = 1, aromatic = true },
+    { atoms = [1, 2], order = 1, aromatic = true },
+    { atoms = [2, 3], order = 2, aromatic = true },
+    { atoms = [2, 9], order = 1 },
+    { atoms = [3, 13], order = 1, aromatic = true },
+    { atoms = [3, 4], order = 1 },
+    { atoms = [13, 12], order = 2, aromatic = true },
+    { atoms = [4, 5], order = 2 },
+    { atoms = [4, 6], order = 1 },
+    { atoms = [6, 7], order = 2, aromatic = true },
+    { atoms = [6, 14], order = 1, aromatic = true },
+    { atoms = [7, 8], order = 1, aromatic = true },
+    { atoms = [7, 9], order = 1 },
+    { atoms = [8, 11], order = 2, aromatic = true },
+    { atoms = [11, 16], order = 1, aromatic = true },
+    { atoms = [16, 14], order = 2, aromatic = true },
+    { atoms = [9, 10], order = 2 },
+    { atoms = [14, 15], order = 1 },
+    { atoms = [16, 17], order = 1 },
+]
+
+[[records]]
+id = "substance.indigo"
+name = "indigo"
+aliases = ["indigotin", "(2E)-2-(3-oxo-1,3-dihydro-2H-indol-2-ylidene)-1,2-dihydro-3H-indol-3-one"]
+kind = "crystal"
+priority = "one"
+domain = "f"
+source = "chebi"
+[records.structure]
+formula = "C16H10N2O2"
+phase = "s"
+description = "Indigo C16H10N2O2 (ChEBI CHEBI:749117), crystalline reference state with trans (E) central C=C double bond; canonical identity of the indigo name slot (candidate.c24_035, duplicate target of candidate.c24_036 synthetic indigo)."
+components = []
+[records.structure.graph]
+source = "chebi"
+chebi_id = "CHEBI:749117"
+smiles = "O=C1/C(=C2\\Nc3ccccc3C2=O)Nc2ccccc21"
+inchi = "InChI=1S/C16H10N2O2/c19-15-9-5-1-3-7-11(9)17-13(15)14-16(20)10-6-2-4-8-12(10)18-14/h1-8,17-18H/b14-13+"
+inchi_key = "COHYTHOBJLSHDF-BUHFOSPRSA-N"
+atoms = [
+    { element = "C", hydrogens = 1 },
+    { element = "C", hydrogens = 1 },
+    { element = "C", hydrogens = 1 },
+    { element = "C", hydrogens = 1 },
+    { element = "C" },
+    { element = "C" },
+    { element = "N", hydrogens = 1 },
+    { element = "C" },
+    { element = "C" },
+    { element = "O" },
+    { element = "C" },
+    { element = "C" },
+    { element = "N", hydrogens = 1 },
+    { element = "O" },
+    { element = "C" },
+    { element = "C" },
+    { element = "C", hydrogens = 1 },
+    { element = "C", hydrogens = 1 },
+    { element = "C", hydrogens = 1 },
+    { element = "C", hydrogens = 1 },
+]
+bonds = [
+    { atoms = [3, 0], order = 1, aromatic = true },
+    { atoms = [8, 9], order = 2 },
+    { atoms = [4, 5], order = 1, aromatic = true },
+    { atoms = [7, 10], order = 2, stereo = "e" },
+    { atoms = [10, 11], order = 1 },
+    { atoms = [1, 2], order = 1, aromatic = true },
+    { atoms = [11, 15], order = 1 },
+    { atoms = [14, 12], order = 1 },
+    { atoms = [12, 10], order = 1 },
+    { atoms = [2, 5], order = 2, aromatic = true },
+    { atoms = [11, 13], order = 2 },
+    { atoms = [0, 1], order = 2, aromatic = true },
+    { atoms = [4, 3], order = 2, aromatic = true },
+    { atoms = [14, 15], order = 2, aromatic = true },
+    { atoms = [5, 6], order = 1 },
+    { atoms = [15, 16], order = 1, aromatic = true },
+    { atoms = [6, 7], order = 1 },
+    { atoms = [16, 17], order = 2, aromatic = true },
+    { atoms = [7, 8], order = 1 },
+    { atoms = [17, 18], order = 1, aromatic = true },
+    { atoms = [8, 4], order = 1 },
+    { atoms = [18, 19], order = 2, aromatic = true },
+    { atoms = [19, 14], order = 1, aromatic = true },
+]
+
+[[records]]
+id = "substance.o_nitrotoluene"
+name = "o-nitrotoluene"
+aliases = ["2-nitrotoluene", "1-methyl-2-nitrobenzene"]
+kind = "molecule"
+priority = "two"
+domain = "f,g,h,i"
+source = "chebi"
+[records.structure]
+formula = "C7H7NO2"
+phase = "l"
+description = "2-Nitrotoluene (ortho-nitrotoluene) C7H7NO2 (ChEBI CHEBI:33098), liquid reference state; positional isomer of the nitrotoluene family slot (candidate.c16_058, priority two)."
+components = []
+[records.structure.graph]
+source = "chebi"
+chebi_id = "CHEBI:33098"
+smiles = "Cc1ccccc1[N+](=O)[O-]"
+inchi = "InChI=1S/C7H7NO2/c1-6-4-2-3-5-7(6)8(9)10/h2-5H,1H3"
+inchi_key = "PLAZTCDQAHEYBI-UHFFFAOYSA-N"
+atoms = [
+    { element = "C", hydrogens = 1 },
+    { element = "C", hydrogens = 1 },
+    { element = "C", hydrogens = 1 },
+    { element = "C", hydrogens = 1 },
+    { element = "C" },
+    { element = "C", hydrogens = 3 },
+    { element = "C" },
+    { element = "O", formal_charge = -1 },
+    { element = "O" },
+    { element = "N", formal_charge = 1 },
+]
+bonds = [
+    { atoms = [4, 0], order = 1, aromatic = true },
+    { atoms = [4, 6], order = 2, aromatic = true },
+    { atoms = [0, 1], order = 2, aromatic = true },
+    { atoms = [1, 2], order = 1, aromatic = true },
+    { atoms = [2, 3], order = 2, aromatic = true },
+    { atoms = [3, 6], order = 1, aromatic = true },
+    { atoms = [4, 5], order = 1 },
+    { atoms = [6, 9], order = 1 },
+    { atoms = [7, 9], order = 1 },
+    { atoms = [9, 8], order = 2 },
+]
+
+[[records]]
+id = "substance.m_nitrotoluene"
+name = "m-nitrotoluene"
+aliases = ["3-nitrotoluene", "1-methyl-3-nitrobenzene"]
+kind = "molecule"
+priority = "two"
+domain = "f,g,h,i"
+source = "chebi"
+[records.structure]
+formula = "C7H7NO2"
+phase = "l"
+description = "3-Nitrotoluene (meta-nitrotoluene) C7H7NO2 (ChEBI CHEBI:39931), liquid reference state; positional isomer of the nitrotoluene family slot (candidate.c16_058, priority two)."
+components = []
+[records.structure.graph]
+source = "chebi"
+chebi_id = "CHEBI:39931"
+smiles = "Cc1cccc([N+](=O)[O-])c1"
+inchi = "InChI=1S/C7H7NO2/c1-6-3-2-4-7(5-6)8(9)10/h2-5H,1H3"
+inchi_key = "QZYHIOPPLUPUJF-UHFFFAOYSA-N"
+atoms = [
+    { element = "C", hydrogens = 1 },
+    { element = "C", hydrogens = 1 },
+    { element = "C", hydrogens = 1 },
+    { element = "C" },
+    { element = "C", hydrogens = 3 },
+    { element = "C", hydrogens = 1 },
+    { element = "C" },
+    { element = "O", formal_charge = -1 },
+    { element = "N", formal_charge = 1 },
+    { element = "O" },
+]
+bonds = [
+    { atoms = [3, 0], order = 2, aromatic = true },
+    { atoms = [3, 2], order = 1, aromatic = true },
+    { atoms = [0, 6], order = 1, aromatic = true },
+    { atoms = [6, 1], order = 2, aromatic = true },
+    { atoms = [1, 5], order = 1, aromatic = true },
+    { atoms = [5, 2], order = 2, aromatic = true },
+    { atoms = [3, 4], order = 1 },
+    { atoms = [6, 8], order = 1 },
+    { atoms = [8, 7], order = 1 },
+    { atoms = [8, 9], order = 2 },
+]
+
+[[records]]
+id = "substance.p_nitrotoluene"
+name = "p-nitrotoluene"
+aliases = ["4-nitrotoluene", "1-methyl-4-nitrobenzene"]
+kind = "crystal"
+priority = "two"
+domain = "f,g,h,i"
+source = "chebi"
+[records.structure]
+formula = "C7H7NO2"
+phase = "s"
+description = "4-Nitrotoluene (para-nitrotoluene) C7H7NO2 (ChEBI CHEBI:35227), crystalline reference state; positional isomer of the nitrotoluene family slot (candidate.c16_058, priority two)."
+components = []
+[records.structure.graph]
+source = "chebi"
+chebi_id = "CHEBI:35227"
+smiles = "Cc1ccc([N+](=O)[O-])cc1"
+inchi = "InChI=1S/C7H7NO2/c1-6-2-4-7(5-3-6)8(9)10/h2-5H,1H3"
+inchi_key = "ZPTVNYMJQHSSEA-UHFFFAOYSA-N"
+atoms = [
+    { element = "C", hydrogens = 1 },
+    { element = "C", hydrogens = 1 },
+    { element = "C", hydrogens = 1 },
+    { element = "C" },
+    { element = "C", hydrogens = 1 },
+    { element = "C" },
+    { element = "C", hydrogens = 3 },
+    { element = "O" },
+    { element = "N", formal_charge = 1 },
+    { element = "O", formal_charge = -1 },
+]
+bonds = [
+    { atoms = [4, 5], order = 1, aromatic = true },
+    { atoms = [4, 1], order = 2, aromatic = true },
+    { atoms = [5, 0], order = 2, aromatic = true },
+    { atoms = [0, 2], order = 1, aromatic = true },
+    { atoms = [2, 3], order = 2, aromatic = true },
+    { atoms = [3, 1], order = 1, aromatic = true },
+    { atoms = [5, 6], order = 1 },
+    { atoms = [3, 8], order = 1 },
+    { atoms = [7, 8], order = 2 },
+    { atoms = [8, 9], order = 1 },
+]
+
+[[records]]
+id = "material.unidentified_organic_residue"
+name = "unidentified organic residue"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "f"
+source = "project-candidates"
+[records.structure]
+description = "Unmeasured or unidentified organic remainder stream (ORG1b): preserves exact elemental amounts, electric charge and mass when a legacy formula is isomer-ambiguous or when a reaction record reports less than 100 percent selectivity to identified product pathways."
+components = []
+
+[[bindings]]
+namespace = "org1"
+key = "benzene"
+record = "substance.benzene"
+
+[[bindings]]
+namespace = "org1"
+key = "toluene"
+record = "substance.toluene"
+
+[[bindings]]
+namespace = "org1"
+key = "naphthalene"
+record = "substance.naphthalene"
+
+[[bindings]]
+namespace = "org1"
+key = "anthracene"
+record = "substance.anthracene"
+
+[[bindings]]
+namespace = "org1"
+key = "phenol"
+record = "substance.phenol"
+
+[[bindings]]
+namespace = "org1"
+key = "methanol"
+record = "substance.methanol"
+
+[[bindings]]
+namespace = "org1"
+key = "acetic_acid"
+record = "substance.acetic_acid"
+
+[[bindings]]
+namespace = "org1"
+key = "acetone"
+record = "substance.acetone"
+
+[[bindings]]
+namespace = "org1"
+key = "aniline"
+record = "substance.aniline"
+
+[[bindings]]
+namespace = "org1"
+key = "nitrobenzene"
+record = "substance.nitrobenzene"
+
+[[bindings]]
+namespace = "org1"
+key = "alizarin"
+record = "substance.alizarin"
+
+[[bindings]]
+namespace = "org1"
+key = "indigo"
+record = "substance.indigo"
+
+[[bindings]]
+namespace = "org1"
+key = "o_nitrotoluene"
+record = "substance.o_nitrotoluene"
+
+[[bindings]]
+namespace = "org1"
+key = "m_nitrotoluene"
+record = "substance.m_nitrotoluene"
+
+[[bindings]]
+namespace = "org1"
+key = "p_nitrotoluene"
+record = "substance.p_nitrotoluene"

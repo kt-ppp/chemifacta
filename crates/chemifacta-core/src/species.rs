@@ -1,6 +1,7 @@
 //! M1 species identity = composition, net charge, and phase.
 //! Isomers and solid polymorphs cannot yet be distinguished.
 
+use serde::{Deserialize, Serialize};
 use std::{fmt, str::FromStr};
 
 use thiserror::Error;
@@ -10,11 +11,15 @@ use crate::{
     formula::{Formula, FormulaError},
 };
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum Phase {
+    #[serde(rename = "s")]
     Solid,
+    #[serde(rename = "l")]
     Liquid,
+    #[serde(rename = "g")]
     Gas,
+    #[serde(rename = "aq")]
     Aqueous,
 }
 

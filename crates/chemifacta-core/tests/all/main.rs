@@ -19,6 +19,7 @@ mod foundations;
 mod high_temperature;
 mod ledger;
 mod metallurgy;
+mod org1b_organic;
 mod pitzer;
 mod preheater;
 mod slag_liquidus;
