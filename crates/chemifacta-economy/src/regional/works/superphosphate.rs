@@ -547,6 +547,7 @@ impl RegionalIndustry {
                     released_kg,
                     fluorine_gas_kg: mix_hf_kg + released_hf_kg,
                 }),
+                soap: None,
                 haul_silver: 0,
                 wages_silver: 0,
             },

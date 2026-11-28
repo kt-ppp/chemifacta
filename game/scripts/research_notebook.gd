@@ -622,7 +622,9 @@ func _prediction_dialog() -> void:
 	for entry in [[tr("research_notebook.prediction_dialog.text"), "Measurement"], [tr("research_notebook.prediction_dialog.text_2"), "PrecipitateAppeared"], [tr("research_notebook.prediction_dialog.text_3"), "SolidPresent"], [tr("research_notebook.prediction_dialog.text_4"), "NoVisibleChange"]]:
 		add_option(kind, entry[0], entry[1])
 	var unit := option(content, tr("research_notebook.prediction_dialog.unit"))
-	for entry in [["pH", "Ph"], [tr("research_notebook.prediction_dialog.text_5"), "Kelvin"], [tr("research_notebook.prediction_dialog.text_6"), "Kilogram"], [tr("research_notebook.prediction_dialog.text_7"), "CubicMetre"]]:
+	for entry in [["pH", "Ph"], [tr("research_notebook.prediction_dialog.text_5"), "Kelvin"], [tr("research_notebook.prediction_dialog.text_6"), "Kilogram"], [tr("research_notebook.prediction_dialog.text_7"), "CubicMetre"],
+		[tr("research_notebook.prediction_dialog.volt"), "Volt"], [tr("research_notebook.prediction_dialog.ampere"), "Ampere"], [tr("research_notebook.prediction_dialog.coulomb"), "Coulomb"],
+		[tr("research_notebook.prediction_dialog.joule"), "Joule"], [tr("research_notebook.prediction_dialog.ohm"), "Ohm"]]:
 		add_option(unit, entry[0], entry[1])
 	var predicted := number(content, tr("research_notebook.prediction_dialog.predicted"), -100000, 100000, 0.001, 7)
 	var bound := number(content, tr("research_notebook.prediction_dialog.bound"), 0, 100000, 0.001, 0.1)
@@ -999,6 +1001,18 @@ static func operation_text(operation: Variant) -> String:
 		"DoseSoapSolution": return str(TranslationServer.translate("soap_panel.dose"))
 		"TitrateLot": return str(TranslationServer.translate("soap_panel.titrate"))
 		"ObserveSoap": return str(TranslationServer.translate("ceramics_panel.observe"))
+		# ELEC1c 「電気の実験」: the panel's buttons.
+		"PrepareElectroSolution": return str(TranslationServer.translate("elec_panel.prepare_solution"))
+		"AssembleDaniellCell": return str(TranslationServer.translate("elec_panel.assemble_daniell"))
+		"AssembleElectrolysisCell": return str(TranslationServer.translate("elec_panel.assemble_electrolysis"))
+		"MeasureOpenCircuitVoltage": return str(TranslationServer.translate("elec_panel.measure_voltage"))
+		"DischargeDaniellBattery": return str(TranslationServer.translate("elec_panel.discharge"))
+		"ElectrolyzeWithBattery": return str(TranslationServer.translate("elec_panel.electrolyze_battery"))
+		"ElectrolyzeWithPowerSupply": return str(TranslationServer.translate("elec_panel.electrolyze_supply"))
+		"WeighElectroElectrode": return str(TranslationServer.translate("elec_panel.weigh_electrodes"))
+		"MeasureElectroGasVolume": return str(TranslationServer.translate("elec_panel.measure_gas"))
+		"DisassembleElectroCell": return str(TranslationServer.translate("elec_panel.disassemble"))
+		"ObserveElectro": return str(TranslationServer.translate("ceramics_panel.observe"))
 	return str(TranslationServer.translate("research_notebook.operation_text.text_26"))
 
 
@@ -1024,6 +1038,9 @@ static func observation_text(kind: Variant, vessel: String = "") -> String:
 		# FAT1c: what is seen on the soap bench (lot, hardness test, endpoint at once).
 		if name == "Soap" and kind[name] is Dictionary:
 			return soap_observation_text(vessel_name(vessel), kind[name])
+		# ELEC1c: what is seen on the electricity bench (cell or lot).
+		if name == "Electro" and kind[name] is Dictionary:
+			return elec_observation_text(vessel_name(vessel), kind[name])
 		if kind[name] is Dictionary and kind[name].has("color"):
 			color = "（" + color_name(str(kind[name].color)) + "）"
 	return str({"WhitePrecipitateFormed": str(TranslationServer.translate("recovery_panel.preheater.observation.white_precipitate")), "NoPrecipitateFormed": str(TranslationServer.translate("recovery_panel.preheater.observation.no_precipitate")), "PungentGasEvolving": str(TranslationServer.translate("research_notebook.observation_text.pungent_gas_evolving")), "GasEvolutionStopped": str(TranslationServer.translate("research_notebook.observation_text.gas_evolution_stopped")), "PrecipitateAppeared": str(TranslationServer.translate("research_notebook.observation_text.precipitate_appeared")), "SolidPresent": str(TranslationServer.translate("research_notebook.observation_text.solid_present")), "Turbid": str(TranslationServer.translate("research_notebook.observation_text.turbid")), "SolidDisappeared": str(TranslationServer.translate("research_notebook.observation_text.solid_disappeared")), "NoVisibleChange": str(TranslationServer.translate("research_notebook.prediction_dialog.text_4")), "SolventLevelFell": str(TranslationServer.translate("research_notebook.observation_text.solvent_level_fell")), "FlameColor": str(TranslationServer.translate("research_notebook.observation_text.flame_color")), "FlameMasked": str(TranslationServer.translate("research_notebook.observation_text.flame_masked")),
@@ -1148,6 +1165,71 @@ static func soap_observation_text(name: String, seen: Dictionary) -> String:
 				var at_once := _seen(SOAP_AT_ONCE, data.get("method"))
 				if not at_once.is_empty(): parts.append(at_once)
 	return ceramics_line("metallurgy_panel.observation", name, parts.filter(func(p): return not str(p).is_empty()))
+
+
+const ELEC_APPEARANCE := {
+	"SilveryWhiteMetal": "elec_panel.obs.silvery_white_metal",
+	"RedBrownMetal": "elec_panel.obs.red_brown_metal",
+	"BlueGrayMetal": "elec_panel.obs.blue_gray_metal",
+	"DullBlackRod": "elec_panel.obs.dull_black_rod",
+	"DeepBlueLiquid": "elec_panel.obs.deep_blue_liquid",
+	"PaleBlueLiquid": "elec_panel.obs.pale_blue_liquid",
+	"ColorlessLiquid": "elec_panel.obs.colorless_liquid",
+	"BlueCrystals": "elec_panel.obs.blue_crystals",
+	"WhiteCrystals": "elec_panel.obs.white_crystals",
+	"ColorlessGas": "elec_panel.obs.colorless_gas",
+}
+const ELEC_GAS_RATE := {
+	"None": "elec_panel.obs.gas_none",
+	"GentleBubbling": "elec_panel.obs.gas_gentle",
+	"BriskBubbling": "elec_panel.obs.gas_brisk",
+	"VigorousBubbling": "elec_panel.obs.gas_vigorous",
+}
+
+
+static func elec_appearance(code: Variant) -> String:
+	return _seen(ELEC_APPEARANCE, code)
+
+
+static func elec_gas_rate(code: Variant) -> String:
+	return _seen(ELEC_GAS_RATE, code)
+
+
+static func elec_cell_lines(cell: Dictionary) -> Array[String]:
+	var fmt := str(TranslationServer.translate("fertilizer_panel.observation.line"))
+	var lines: Array[String] = []
+	for spec: Array in [
+		["elec_panel.obs.catholyte", ELEC_APPEARANCE, "catholyte_color"],
+		["elec_panel.obs.anolyte", ELEC_APPEARANCE, "anolyte_color"],
+		["elec_panel.obs.anode", ELEC_APPEARANCE, "anode_metal"],
+		["elec_panel.obs.cathode", ELEC_APPEARANCE, "cathode_metal"],
+		["elec_panel.obs.cathode_gas", ELEC_GAS_RATE, "cathode_gas"],
+		["elec_panel.obs.anode_gas", ELEC_GAS_RATE, "anode_gas"],
+	]:
+		var seen_text := _seen(spec[1], cell.get(spec[2]))
+		if not seen_text.is_empty():
+			lines.append(fmt % [str(TranslationServer.translate(spec[0])), seen_text])
+	if bool(cell.get("fresh_copper_deposit", false)):
+		lines.append(str(TranslationServer.translate("elec_panel.obs.fresh_copper_deposit")))
+	if bool(cell.get("depleted", false)):
+		lines.append(str(TranslationServer.translate("elec_panel.obs.depleted")))
+	return lines
+
+
+## ELEC1c: 「%s：%s。」 of a lot, or each side of a Daniell / electrolysis cell.
+static func elec_observation_text(name: String, seen: Dictionary) -> String:
+	if seen.is_empty(): return ""
+	var lot: Variant = seen.get("Lot", seen.get("lot"))
+	if lot is Dictionary:
+		var appearance := elec_appearance(lot.get("appearance"))
+		if appearance.is_empty(): return ""
+		return str(TranslationServer.translate("fertilizer_panel.observation.line")) % [name, appearance]
+	var cell: Variant = seen.get("Cell", seen.get("cell"))
+	if cell is Dictionary:
+		var lines := elec_cell_lines(cell)
+		if lines.is_empty(): return ""
+		return (name + "\n" if not name.is_empty() else "") + "\n".join(lines)
+	return ""
 
 
 ## A strength test: 「引張の強さ %s MPa」「圧縮の強さ %s MPa」 when the
@@ -1383,6 +1465,41 @@ static func soap_vessel(id: String) -> String:
 	return ""
 
 
+## ELEC1c: the electricity bench's stocks, containers and cells (`elec-cell-1`, …).
+static func elec_vessel(id: String) -> String:
+	if not id.begins_with("elec-"): return ""
+	var stocks := {
+		"elec-zinc-plate": "elec_panel.name.zinc_plate",
+		"elec-copper-plate": "elec_panel.name.copper_plate",
+		"elec-platinum-strip": "elec_panel.name.platinum_strip",
+		"elec-graphite-rod": "elec_panel.name.graphite_rod",
+		"elec-cuso4-1m": "elec_panel.name.cuso4_1m",
+		"elec-cuso4-05m": "elec_panel.name.cuso4_05m",
+		"elec-cuso4-005m": "elec_panel.name.cuso4_005m",
+		"elec-znso4-1m": "elec_panel.name.znso4_1m",
+		"elec-h2so4-1m": "elec_panel.name.h2so4_1m",
+		"elec-na2so4-05m": "elec_panel.name.na2so4_05m",
+		"elec-k2so4-05m": "elec_panel.name.k2so4_05m",
+		"elec-kcl-1m": "elec_panel.name.kcl_1m",
+		"elec-water": "elec_panel.name.water",
+		"elec-chalcanthite": "elec_panel.name.chalcanthite",
+		"elec-goslarite": "elec_panel.name.goslarite",
+	}
+	if stocks.has(id): return str(TranslationServer.translate(stocks[id]))
+	var parts := id.split("-")
+	if parts.size() < 3: return ""
+	match parts[1]:
+		"daniell": return str(TranslationServer.translate("elec_panel.tab.battery"))
+		"cell": return str(TranslationServer.translate("elec_panel.tab.electrolysis"))
+		"cathode_gas": return str(TranslationServer.translate("elec_panel.obs.cathode_gas"))
+		"anode_gas": return str(TranslationServer.translate("elec_panel.obs.anode_gas"))
+		"used_anode": return str(TranslationServer.translate("elec_panel.obs.anode"))
+		"used_cathode": return str(TranslationServer.translate("elec_panel.obs.cathode"))
+		"used_anolyte", "used_catholyte": return str(TranslationServer.translate("elec_panel.name.used_liquid"))
+		"prepared": return str(TranslationServer.translate("regional_inventory.phase.aqueous"))
+	return ""
+
+
 static func vessel_name(id: String) -> String:
 	var metallurgy := metallurgy_vessel(id)
 	if not metallurgy.is_empty(): return metallurgy
@@ -1392,6 +1509,8 @@ static func vessel_name(id: String) -> String:
 	if not fertilizer.is_empty(): return fertilizer
 	var soap := soap_vessel(id)
 	if not soap.is_empty(): return soap
+	var elec := elec_vessel(id)
+	if not elec.is_empty(): return elec
 	# CH1c-2: a lead-chamber works' daily readout (「鉛室」).
 	if id.begins_with("acid-factory-") or (id.begins_with("region-") and id.contains("-acid-factory-")):
 		return str(TranslationServer.translate("sulfuric_panel.lead_chamber"))
@@ -1453,7 +1572,13 @@ static func instrument_name(id: String) -> String:
 		# FAT1c: the soap bench's balance, burette and analytical titration values.
 		"soap-balance": str(TranslationServer.translate("research_notebook.instrument_name.balance")), "soap-burette": str(TranslationServer.translate("soap_panel.instrument.burette")),
 		"soap-saponification-value": str(TranslationServer.translate("soap_panel.method.saponification")), "soap-acid-value": str(TranslationServer.translate("soap_panel.method.acid")),
-		"soap-free-alkali": str(TranslationServer.translate("soap_panel.method.free_alkali"))}.get(id, id))
+		"soap-free-alkali": str(TranslationServer.translate("soap_panel.method.free_alkali")),
+		# ELEC1c: the electricity bench's instruments.
+		"elec-voltmeter": str(TranslationServer.translate("elec_panel.instrument.voltmeter")),
+		"elec-ammeter": str(TranslationServer.translate("elec_panel.instrument.ammeter")),
+		"elec-balance": str(TranslationServer.translate("elec_panel.instrument.balance")),
+		"elec-thermometer": str(TranslationServer.translate("elec_panel.instrument.thermometer")),
+		"elec-gas-burette": str(TranslationServer.translate("elec_panel.instrument.gas_burette"))}.get(id, id))
 
 
 static func notice_text(notices: Array) -> String:

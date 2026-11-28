@@ -20,6 +20,7 @@ pub mod kettle;
 pub mod lots;
 pub mod params;
 pub mod view;
+pub mod works;
 
 use std::collections::BTreeMap;
 
@@ -67,6 +68,9 @@ pub const GLYCEROL_RECORD: &str = "substance.glycerol";
 pub const UNSAPONIFIABLE_RECORD: &str = "material.fat_unsaponifiable";
 pub const UNIDENTIFIED_RECORD: &str = "material.fat_unidentified";
 pub const FAT_ASH_RECORD: &str = "material.fat_ash";
+/// Mineral/evaporite impurities carried in industrial soda ash or salt lots;
+/// inert and settled into the factory's mud/scum rather than entering the curd.
+pub const REAGENT_IMPURITY_RECORD: &str = "material.soap_reagent_impurity";
 pub const PORTLANDITE_RECORD: &str = "species.legacy_025";
 pub const SODA_RECORD: &str = "species.legacy_027";
 pub const SALT_RECORD: &str = "species.legacy_020";
@@ -308,7 +312,12 @@ impl Amounts {
                     Species::Quartz
                     | Species::Hematite
                     | Species::Kaolinite
-                    | Species::Corundum => a.inert.push(c.clone()),
+                    | Species::Corundum
+                    | Species::Periclase
+                    | Species::Cristobalite
+                    | Species::Pseudowollastonite
+                    | Species::Magnetite
+                    | Species::Wustite => a.inert.push(c.clone()),
                     _ => return Err(OUTSIDE),
                 },
                 Component::Chemical {
@@ -354,14 +363,23 @@ impl Amounts {
                         .position(|(_, rec, form)| (r, f, p) == (*rec, *form, SOLID))
                     {
                         a.solids[i] += mol;
+                    } else if matches!(
+                        (r, f, p),
+                        (crate::lime::LARNITE_RECORD, "Ca2SiO4", SOLID)
+                            | (crate::lime::GEHLENITE_RECORD, "Ca2Al2SiO7", SOLID)
+                            | ("substance.quartz", "SiO2", crate::lime::CLAY_PHASE)
+                            | ("substance.alumina", "Al2O3", crate::lime::CLAY_PHASE)
+                    ) {
+                        a.inert.push(c.clone());
                     } else {
                         return Err(OUTSIDE);
                     }
                 }
                 Component::Unresolved { record, .. } => match record.as_str() {
-                    UNSAPONIFIABLE_RECORD | UNIDENTIFIED_RECORD | FAT_ASH_RECORD => {
-                        a.inert.push(c.clone())
-                    }
+                    UNSAPONIFIABLE_RECORD
+                    | UNIDENTIFIED_RECORD
+                    | FAT_ASH_RECORD
+                    | REAGENT_IMPURITY_RECORD => a.inert.push(c.clone()),
                     _ => return Err(OUTSIDE),
                 },
                 Component::Matrix { .. } => return Err(OUTSIDE),

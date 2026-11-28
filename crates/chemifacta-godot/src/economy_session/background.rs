@@ -191,6 +191,89 @@ pub(crate) fn compute_day(inputs: DayInputs) -> Result<DayOutcome, String> {
         day: day.day,
         region,
     }));
+    if planet.economy().soap_market_started() {
+        for &n in day.regions.keys() {
+            if let Ok(Some(view)) = planet.economy().soap_market_view(n, 0.0) {
+                for (order_kg, last, cargo) in [
+                    (view.tallow_order_kg_per_day, view.last_tallow_buy, "tallow"),
+                    (
+                        view.coconut_oil_order_kg_per_day,
+                        view.last_coconut_buy,
+                        "coconut_oil",
+                    ),
+                ] {
+                    if order_kg <= 0.0 {
+                        continue;
+                    }
+                    match last {
+                        Some(chemifacta_economy::FeedBuyOutcome::ShortSupply {
+                            bought_kg, ..
+                        }) => {
+                            notices.push(PlanetNotice::SoapFeedShort {
+                                day: day.day,
+                                region: n,
+                                cargo: cargo.into(),
+                                bought_kg,
+                            });
+                        }
+                        Some(chemifacta_economy::FeedBuyOutcome::InsufficientFunds { .. }) => {
+                            notices.push(PlanetNotice::SoapFeedNoFunds {
+                                day: day.day,
+                                region: n,
+                                cargo: cargo.into(),
+                            });
+                        }
+                        _ => {}
+                    }
+                }
+            }
+        }
+    }
+    if planet.economy().fertilizer_market_started() {
+        for &n in day.regions.keys() {
+            if let Ok(Some(view)) = planet.economy().fertilizer_view(n) {
+                for (order_kg, last, cargo) in [
+                    (
+                        view.phosphate_rock_order_kg_per_day,
+                        view.last_rock_buy,
+                        "phosphate_rock",
+                    ),
+                    (
+                        view.bone_ash_order_kg_per_day,
+                        view.last_bone_ash_buy,
+                        "bone_ash",
+                    ),
+                ] {
+                    if order_kg <= 0.0 {
+                        continue;
+                    }
+                    match last {
+                        Some(chemifacta_economy::FertilizerBuyOutcome::ShortSupply {
+                            bought_kg,
+                            ..
+                        }) => {
+                            notices.push(PlanetNotice::FertilizerFeedShort {
+                                day: day.day,
+                                region: n,
+                                cargo: cargo.into(),
+                                bought_kg,
+                            });
+                        }
+                        Some(chemifacta_economy::FertilizerBuyOutcome::InsufficientFunds {
+                            ..
+                        }) => {
+                            notices.push(PlanetNotice::FertilizerFeedNoFunds {
+                                day: day.day,
+                                region: n,
+                                cargo: cargo.into(),
+                            });
+                        }
+                        _ => {}
+                    }
+                }
+            }
+        }
+    }
     let excess = notices
         .len()
         .saturating_sub(crate::planet_view::NOTICE_LIMIT);

@@ -183,6 +183,19 @@ pub fn fertilizer_phosphorus_assay(mode: &str) -> String {
     chemifacta_core::saved_text::fill(FERTILIZER_PHOSPHORUS_ASSAY, &[("mode", mode)])
 }
 
+/// ELEC1c (elec1c-screens.md 研究ノート): the methods of the electricity
+/// panel's records, stored as these originals. `{source}` is a key
+/// (`battery`, `supply`). The evidence rationales are the same originals.
+pub const ELEC_EMF: &str = "起電力の測定";
+pub const ELEC_DISCHARGE: &str = "電池の放電";
+pub const ELEC_ELECTROLYSIS: &str = "電気分解（{source}）";
+pub const ELEC_WEIGH: &str = "電極の秤量";
+pub const ELEC_GAS_VOLUME: &str = "気体の体積の測定";
+
+pub fn elec_electrolysis(source: &str) -> String {
+    chemifacta_core::saved_text::fill(ELEC_ELECTROLYSIS, &[("source", source)])
+}
+
 /// FAT1c (fat1c-screens.md 研究ノート): the methods of the soap panel's
 /// records, stored as these originals. `{temperature}` and `{minutes}` are
 /// whole numbers (℃, minutes), `{grams}` is written by `metallurgy_number`;

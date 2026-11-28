@@ -78,6 +78,8 @@ var iron_limits: Dictionary = {}
 var iron_build_button: Button
 ## CER1d.1: 「この場所にガラス工房を建てる」「この場所に石灰窯を建てる」.
 var kiln_build_button: Button
+## FAT1d: 「この場所に石けん工場を建てる」.
+var soap_build_button: Button
 var _iron_ticket := -1
 ## CER1d: 「ガラス」「石灰」: the left column's 「窯：るつぼ窯」/「窯：蓄熱式」 (glass).
 var kiln_controls: VBoxContainer
@@ -242,6 +244,7 @@ func _build_controls(parent: Node) -> void:
 		View.add_option(route, tr("location_study.build_controls.iron_coke"), "iron_coke")
 		View.add_option(route, tr("location_study.build_controls.glass"), "glass")
 		View.add_option(route, tr("location_study.build_controls.lime"), "lime")
+		View.add_option(route, tr("location_study.build_controls.soap"), "soap")
 	_build_lead_controls(rows)
 	_build_saltworks_controls(rows)
 	_build_iron_controls(rows)
@@ -453,9 +456,13 @@ func iron_mode() -> bool:
 func kiln_mode() -> bool:
 	return route != null and str(View.value(route)) in ["glass", "lime"]
 
-## The works comparisons computed off the main thread (iron, glass, lime).
+## FAT1d: 「石けん」.
+func soap_mode() -> bool:
+	return route != null and str(View.value(route)) == "soap"
+
+## The works comparisons computed off the main thread (iron, glass, lime, soap).
 func works_mode() -> bool:
-	return iron_mode() or kiln_mode()
+	return iron_mode() or kiln_mode() or soap_mode()
 
 ## CER1d: 「窯：るつぼ窯」 before research, 「窯：蓄熱式」 after (glass only).
 func _sync_kiln_label() -> void:
@@ -565,17 +572,19 @@ func _sync_route() -> void:
 	var sw := saltworks_mode()
 	var iron := iron_mode()
 	var kiln := kiln_mode()
-	var special := lead or sw or iron or kiln
+	var soap := soap_mode()
+	var special := lead or sw or iron or kiln or soap
 	if lead_controls != null: lead_controls.visible = lead
 	if saltworks_controls != null: saltworks_controls.visible = sw
 	if iron_controls != null: iron_controls.visible = iron
 	if kiln_controls != null: kiln_controls.visible = kiln and str(View.value(route)) == "glass"
 	if soda_controls != null: soda_controls.visible = not special
-	if build_button != null: build_button.visible = not (iron or kiln)
+	if build_button != null: build_button.visible = not (iron or kiln or soap)
 	if iron_build_button != null: iron_build_button.visible = iron
 	if kiln_build_button != null:
 		kiln_build_button.visible = kiln
 		kiln_build_button.text = tr("location_study.build_details.glass_button") if str(View.value(route)) == "glass" else tr("location_study.build_details.lime_button")
+	if soap_build_button != null: soap_build_button.visible = soap
 	if stage_row != null:
 		for key in stage_buttons: stage_buttons[key].visible = not (lead or sw)
 	if route_filter != null: route_filter.visible = not special
@@ -585,6 +594,7 @@ func _sync_route() -> void:
 	if notice != null:
 		notice.text = tr("location_study.build_ui.notice_iron") if iron else (tr("location_study.build_ui.notice_saltworks") if sw else (tr("location_study.build_ui.notice_acid") if lead else tr("location_study.build_ui.notice")))
 		if kiln: notice.text = tr("location_study.build_ui.notice_glass") if str(View.value(route)) == "glass" else tr("location_study.build_ui.notice_lime")
+		if soap: notice.text = tr("location_study.build_ui.notice_soap")
 	if comparison != null: comparison.visible = not (lead or sw)
 	if lead: stage_key = "lead"
 	elif sw: stage_key = "saltworks"
@@ -659,6 +669,9 @@ func _build_details(parent: Node) -> void:
 	kiln_build_button = View.button(rows, tr("location_study.build_details.glass_button"), request_kiln_build)
 	kiln_build_button.name = "LocationKilnBuild"
 	kiln_build_button.visible = false
+	soap_build_button = View.button(rows, tr("location_study.build_details.soap_button"), request_soap_build)
+	soap_build_button.name = "LocationSoapBuild"
+	soap_build_button.visible = false
 	build_button.name = "BuildRegionalFactory"
 	build_button.visible = SandboxWorkspace.active
 	build_button.theme_type_variation = "AccentButton"
@@ -869,6 +882,7 @@ func _set_computing(on: bool) -> void:
 	build_button.disabled = on or selected().is_empty()
 	if iron_build_button != null: iron_build_button.disabled = on or selected().is_empty()
 	if kiln_build_button != null: kiln_build_button.disabled = on or selected().is_empty()
+	if soap_build_button != null: soap_build_button.disabled = on or selected().is_empty()
 
 func _accept_comparison(next: Dictionary, started: int) -> void:
 	if not next.get("ok",false):
@@ -977,6 +991,19 @@ func request_kiln_build() -> Dictionary:
 	get_tree().change_scene_to_file("res://scenes/region_map.tscn")
 	return request
 
+## FAT1d: 「この場所に石けん工場を建てる」 opens the map's build form at the chosen
+## site with the comparison's optimal tallow blend and fuel (when estimated).
+func request_soap_build() -> Dictionary:
+	var item := selected()
+	if item.is_empty() or not soap_mode(): return {}
+	var request := {"kind": "soap_works"}
+	if item.has("tallow_percent"): request["tallow_percent"] = int(item.tallow_percent)
+	if str(item.get("fuel", "")) != "": request["fuel"] = str(item.fuel)
+	RegionWorkspace.selected = Vector2(float(item.x_m), float(item.z_m))
+	RegionWorkspace.pending_works = request
+	get_tree().change_scene_to_file("res://scenes/region_map.tscn")
+	return request
+
 ## MET1d-3: start the iron comparison off the main thread (UI3). The
 ## laboratory's carbonized woods count as analysed fuel.
 func _start_iron(started: int) -> void:
@@ -984,9 +1011,11 @@ func _start_iron(started: int) -> void:
 	var lab := PackedStringArray()
 	if NotebookWorkspace.metallurgy != null: lab = NotebookWorkspace.metallurgy.carbonized_samples()
 	var begun: Dictionary
-	# CER1d: the glassworks' or lime kiln's comparison (no conditions).
+	# CER1d: the glassworks' or lime kiln's comparison; FAT1d: soap comparison.
 	if kiln_mode():
 		begun = SandboxWorkspace.session.call("start_compare_kiln_in", RegionWorkspace.session, RegionWorkspace.region, str(View.value(route)), lab)
+	elif soap_mode():
+		begun = SandboxWorkspace.session.call("start_compare_soap_in", RegionWorkspace.session, RegionWorkspace.region, lab)
 	else:
 		begun = SandboxWorkspace.session.call("start_compare_iron_in", RegionWorkspace.session, RegionWorkspace.region, JSON.stringify(iron_conditions()), lab)
 	if not begun.get("ok", false):
@@ -1031,7 +1060,7 @@ func _accept_iron(compared: Dictionary, started: int) -> void:
 	var unestimated := bool(compared.get("unestimated", false))
 	var limits: Variant = compared.get("limits")
 	if limits is Dictionary: iron_limits = limits
-	if not kiln_mode(): iron_ambient_c = float(compared.get("before", {}).get("blast_c", iron_ambient_c))
+	if not kiln_mode() and not soap_mode(): iron_ambient_c = float(compared.get("before", {}).get("blast_c", iron_ambient_c))
 	result = {"ok": true, "map": map_data, "before": iron_stage(compared.get("before", {}), code, unestimated), "after": iron_stage(compared.get("after", {}), code, unestimated), "economics_available": true}
 	if stage_key not in ["before", "after"]: stage_key = "after"
 	_sync_iron_blast()
@@ -1070,12 +1099,15 @@ static func iron_stage(view: Dictionary, code: String, unestimated: bool) -> Dic
 		var item := {"id": int(site.candidate_id), "x_m": float(site.x_m), "z_m": float(site.z_m), "route": code}
 		if site.get("unestimated", true):
 			item["unestimated"] = true
+			if site.has("unestimated_water"): item["unestimated_water"] = bool(site.unestimated_water)
 		else:
 			item["total_cost_per_t"] = float(site.total_cost_per_t)
 			item["iron_groups"] = site.get("iron_groups", {})
 			item["slag_t_per_t"] = float(site.get("slag_t_per_t", 0.0))
-			# CER1d.1: the kiln's cheapest fuel there (its build request).
+			# CER1d.1: the kiln's cheapest fuel there (its build request); FAT1d: blend & hardness.
 			if site.has("fuel"): item["fuel"] = str(site.fuel)
+			if site.has("tallow_percent"): item["tallow_percent"] = int(site.tallow_percent)
+			if site.has("water_hardness_mg_l"): item["water_hardness_mg_l"] = float(site.water_hardness_mg_l)
 			var flows := []
 			for leg: Dictionary in site.get("transport", []):
 				# CER1d: the product's haul to the city is an outgoing leg.
@@ -1085,7 +1117,7 @@ static func iron_stage(view: Dictionary, code: String, unestimated: bool) -> Dic
 				best = item.id
 				best_item = item
 		candidates.append(item)
-	return {"candidates": candidates, "best_id": best, "best": best_item if best != null else null, "iron": true, "kiln": code in ["glass", "lime"], "unestimated": unestimated, "blast_c": float(view.get("blast_c", 0.0))}
+	return {"candidates": candidates, "best_id": best, "best": best_item if best != null else null, "iron": true, "kiln": code in ["glass", "lime"], "soap": code == "soap", "unestimated": unestimated, "blast_c": float(view.get("blast_c", 0.0))}
 
 func _best_id(stage: Dictionary) -> int:
 	return int(stage.best_id) if stage.get("best_id") != null else (int(stage.candidates[0].id) if not stage.get("candidates", []).is_empty() else -1)
@@ -1124,6 +1156,7 @@ func _render_stage() -> void:
 	build_button.disabled = item.is_empty() or computing
 	iron_build_button.disabled = item.is_empty() or computing
 	kiln_build_button.disabled = item.is_empty() or computing
+	soap_build_button.disabled = item.is_empty() or computing
 	_render_intakes(item)
 	_render_investment(_intake_quote)
 	_render_recovery_note(stage, item)
@@ -1154,8 +1187,8 @@ func _render_stage() -> void:
 			if lead: legend.text = lead_prediction_text(stage.get("prediction", {}))
 			elif sw: legend.text = tr("RUST_INDUSTRY_SALTWORKS_BRINE_UNESTIMATED")
 			# MET1d-3: the ore or the fuel not analysed; CER1d.1: the sand
-			# (glass) or the limestone (lime).
-			elif iron: legend.text = kiln_unestimated_text(item) if bool(stage.get("kiln", false)) else tr("location_study.iron.unestimated")
+			# (glass) or the limestone (lime); FAT1d: unanalyzed site water.
+			elif iron: legend.text = tr("location_study.soap.unestimated_water") if bool(stage.get("soap", false)) else (kiln_unestimated_text(item) if bool(stage.get("kiln", false)) else tr("location_study.iron.unestimated"))
 			else: legend.text = _unestimated_legend(stage, tr("location_study.render_stage.legend_unestimated"))
 		return
 	selected_title.text = tr("location_study.render_stage.selected_title_text_3") % [int(item.id),_route_name(item),tr("location_study.render_stage.text") if int(item.id)==_best_id(stage) else "",float(item.x_m)/1000,float(item.z_m)/1000]
@@ -1163,8 +1196,8 @@ func _render_stage() -> void:
 	chart.visible = true
 	chart.set_costs(item)
 	# The lead chamber's comparison has no energy ledger; saltworks shows its pond area.
-	# MET1d-3: ironmaking shows its slag.
-	if iron: energy.text = "" if bool(stage.get("kiln", false)) else tr("location_study.iron.slag") % ("%.2f" % float(item.get("slag_t_per_t", 0.0)))
+	# MET1d-3: ironmaking shows its slag; FAT1d: soap shows its site water hardness.
+	if iron: energy.text = (tr("location_study.soap.hardness_line") % ("%.1f" % float(item.get("water_hardness_mg_l", 0.0)))) if bool(stage.get("soap", false)) else ("" if bool(stage.get("kiln", false)) else tr("location_study.iron.slag") % ("%.2f" % float(item.get("slag_t_per_t", 0.0))))
 	elif sw: energy.text = tr("location_study.saltworks.pond_area") % Bar.area_text(float(item.get("pond_area_m2", 0.0)))
 	elif lead: energy.text = ""
 	else: energy.text = tr("location_study.render_stage.energy_text_2") % [float(item.energy_gj_per_t),float(item.co2_kg_per_t)]
@@ -1196,8 +1229,10 @@ func _render_recovery_note(stage: Dictionary, item: Dictionary) -> void:
 	var sw := bool(stage.get("saltworks", false))
 	if bool(stage.get("iron", false)):
 		# MET1d-3: why there is no cost, or what the estimate assumes;
-		# CER1d.1: the glass and lime comparisons' texts.
-		if not item.is_empty() and bool(stage.get("kiln", false)):
+		# CER1d.1: the glass and lime comparisons' texts; FAT1d: soap water & feedstock note.
+		if not item.is_empty() and bool(stage.get("soap", false)):
+			recovery_note.text = tr("location_study.soap.unestimated_water") if item.get("unestimated", false) else tr("location_study.soap.feedstock_note")
+		elif not item.is_empty() and bool(stage.get("kiln", false)):
 			recovery_note.text = kiln_unestimated_text(item) if item.get("unestimated", false) else kiln_note(item)
 		elif not item.is_empty():
 			recovery_note.text = tr("location_study.iron.unestimated") if item.get("unestimated", false) else tr("location_study.iron.quartz_note")
@@ -1252,6 +1287,7 @@ func _route_name(item: Dictionary) -> String:
 	if code == "iron_coke": return tr("location_study.build_controls.iron_coke")
 	if code == "glass": return tr("location_study.build_controls.glass")
 	if code == "lime": return tr("location_study.build_controls.lime")
+	if code == "soap": return tr("location_study.build_controls.soap")
 	if code == "lead_chamber": return tr("RUST_INDUSTRY_ROUTE_LEAD_CHAMBER")
 	return tr("location_study.build_controls.text_2") if code == "leblanc" else tr("location_study.build_controls.text_3")
 
@@ -1290,8 +1326,8 @@ func _material_name(key: String) -> String:
 	return str({"salt":tr("location_study.material_name.salt"),"brine":tr("location_study.material_name.brine"),"limestone":tr("location_study.material_name.limestone"),"fuel_carbon":tr("location_study.material_name.fuel_carbon"),"reducing_carbon":tr("location_study.material_name.reducing_carbon"),"sulfur":tr("location_study.material_name.sulfur"),"ammonia":tr("location_study.material_name.ammonia"),"water":tr("location_study.material_name.water"),"product":tr("location_study.material_name.product"),"sulfuric_acid":tr("location_study.material_name.sulfuric_acid"),"solid_waste":tr("location_study.material_name.solid_waste"),"liquid_waste":tr("location_study.material_name.liquid_waste"),"recovered_acid":tr("location_study.material_name.recovered_acid"),"carbon_dioxide":"CO₂",
 		# MET1d-3: the furnace's inputs (the warehouse names).
 		"ore":tr("metallurgy_panel.name.ore"),"charcoal":tr("works.item.charcoal"),"coke":tr("works.item.coke"),
-		# CER1d: the glassworks' and lime kiln's inputs and products.
-		"sand":tr("works.item.sand"),"soda_ash":tr("RUST_REGIONAL_MATERIAL_SODA"),"coal":tr("works.kiln_fuel.coal"),"wood":tr("works.item.wood"),"glass":tr("works.item.glass"),"quicklime":tr("works.item.quicklime")}.get(key,key))
+		# CER1d: the glassworks' and lime kiln's inputs and products; FAT1d: feedstocks and soap.
+		"sand":tr("works.item.sand"),"soda_ash":tr("RUST_REGIONAL_MATERIAL_SODA"),"coal":tr("works.kiln_fuel.coal"),"wood":tr("works.item.wood"),"glass":tr("works.item.glass"),"quicklime":tr("works.item.quicklime"),"tallow":tr("works.item.tallow"),"coconut_oil":tr("works.item.coconut_oil"),"soap":tr("works.item.soap")}.get(key,key))
 
 ## OPS1: the selected site's water intake choices, quoted for the shown
 ## method, conditions and design factor.

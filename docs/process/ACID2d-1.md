@@ -18,8 +18,8 @@
 | 3c. 硫酸の調達と停止 | その地域の鉛室硫酸（工場倉庫）と他地域からの輸送在庫（`depot["sulfuric_acid"]`）のみから取る。商人の硫酸は買わず、不足時は停止（`NoSulfuricAcid`）する。 |
 | 3d. 立地の比較 | 「過リン酸石灰」の立地比較は `ACID2d-2` へ送る。 |
 | 4. 売る窓の成分表示 | 倉庫品目（`works:superphosphate`）から採取した試料の最新分析記録を表示する。測った成分だけを `・` でつなぎ（`窒素 %s %%` / `リン酸 %s %%（%s）` / `カリ %s %%`）、未測定は出さず、`0` は `0 %`、記録なし時は「成分：まだ分析していません（値段は買い手が自分で量った成分で決まります）」を出す。 |
-| 5a. 「施設を建てる」説明文 | 現時点では「石灰窯・過リン酸石灰工場」とする（石けん工場がまだ `main` 未合流のため）。 |
-| 5b. 買い付けの窓 | Rust 側（在庫・注文 API・保存・試験）まで実装する。画面の買い付けの窓は `fat1d-soapworks` 合流後に共通形へ合わせるため、仮の入力は作らない。 |
+| 5a. 「施設を建てる」説明文 | `ACID2d-1.1` で `main`（FAT1d・FAT1d.1・elec 合流済み）をマージし、「石灰窯・石けん工場・過リン酸石灰工場」へ更新（凡例も `○ 石けん工場　◁ 過リン酸石灰工場` を併載）。 |
+| 5b. 買い付けの窓 | `ACID2d-1` で Rust 側（在庫・注文 API・保存・試験）を実装し、`ACID2d-1.1` で `FAT1d` の買い付けの窓に統合：港 R2 に「リン鉱石（港への到着 %s t/年まで）」、各都市に「骨灰（買える量 %s t/年）」、釦「買い付けを設定する」、日次不足・資金不足通知を接続。 |
 
 ## 1. 実装
 
@@ -29,8 +29,8 @@
 | 肥料市場・土の計算 | [fertilizer_market.rs](../../crates/chemifacta-economy/src/fertilizer_market.rs)、[config.rs](../../crates/chemifacta-economy/src/config.rs)、[market.rs](../../crates/chemifacta-economy/src/market.rs)、[lib.rs](../../crates/chemifacta-economy/src/lib.rs) | 地質割合＋降水/蒸発比（`P/E`）から `[w_N, w_P2O5, w_K2O]` と耕地面積を算出し、地域別ハードコードなしで N・P₂O₅・K₂O の 3 市場を解決。ロット含有成分 × 形の効き目係数（可溶性 1.0、クエン酸可溶/不溶性 P₂O₅ `0.5`）× 日次上限 `H`（超過分価値 `0`）での積算見積・売却、`incumbent_capacity_kg` 出力、R2 リン鉱石・都市骨灰の日次購入プール・買付注文・余剰骨配分。 |
 | 過リン酸石灰工場 | [superphosphate.rs](../../crates/chemifacta-economy/src/regional/works/superphosphate.rs)、[works.rs](../../crates/chemifacta-economy/src/regional/works.rs)、[regional.rs](../../crates/chemifacta-economy/src/regional.rs)、[saved.rs](../../crates/chemifacta-economy/src/saved.rs) | 施設種別 `SuperphosphateWorks`、`0.1〜36 t/日` の連続入力と比例人員（4〜12 人）、地域の鉛室倉庫＋輸送硫酸在庫からの酸引き当て（商人酸購入なし）、`ACID2b::superphosphate` 混合・固化・置き場（`den`、`curing_days` `1〜365` 日・既定 `14` 日）での熟成放出、ガス（`CO2` / `HF` / `H2O`）の大気排出、撤去時の置き場放出、元素・質量の `works_audit` 計上、`BENCH_ITEMS`（`phosphate_rock` / `bone_ash` / `superphosphate`）払い出し、日次原料到着処理。 |
 | 惑星統合・保存移行 | [world.rs](../../crates/chemifacta-planet/src/world.rs)、[network.rs](../../crates/chemifacta-planet/src/network.rs) | 全地域の `soil_profile`（`config.slots` + `generation` `P/E`）計算、`World::new` で 1 日目から市場開設、旧セーブ（`schema_version < 4` 等・W4 レガシー書庫除く）読込時の市場自動開設、物流・地域間輸送の `phosphate_rock` / `bone_ash` / `superphosphate` 対応、`quote_fertilizer` / `sell_fertilizer` / `fertilizer_sale_freight` / `set_fertilizer_feed_order`。 |
-| Godot 橋渡し | [works.rs (godot)](../../crates/chemifacta-godot/src/economy_session/works.rs)、[economy_session.rs](../../crates/chemifacta-godot/src/economy_session.rs)、[fertilizer_session.rs](../../crates/chemifacta-godot/src/fertilizer_session.rs)、[planet_view.rs](../../crates/chemifacta-godot/src/planet_view.rs) | 過リン酸石灰工場の見積・建設・設定変更・肥料売却見積・売却・買付注文 API、実験台からの倉庫試料分析結果（`warehouse_origins` / `warehouse_assays`）の永続追跡、地域間輸送 `ShipmentRequest` の `WorksItem` 在庫参照修正。 |
-| 画面・文言・試験 | [works_panel.gd](../../game/scripts/works_panel.gd)、[regional_inventory.gd](../../game/scripts/regional_inventory.gd)、[region_map.gd](../../game/scripts/region_map.gd)、[metallurgy_panel.gd](../../game/scripts/metallurgy_panel.gd)、[saved_text.gd](../../game/scripts/saved_text.gd)、[ja.csv](../../game/text/ja.csv)、[acid2d1_smoke_test.gd](../../game/tests/acid2d1_smoke_test.gd)、[test-godot.sh](../../tools/test-godot.sh)、[capture-acid2d1.sh](../../tools/capture-acid2d1.sh) | 設計どおりの画面文言・地図マーク `◁` と凡例・停止理由・置き場と HF ガス表示・注記・肥料市場行・不足成分表示・売る窓（分析前/分析後・運賃）・倉庫品目の分析台連携。 |
+| Godot 橋渡し | [works.rs (godot)](../../crates/chemifacta-godot/src/economy_session/works.rs)、[background.rs](../../crates/chemifacta-godot/src/economy_session/background.rs)、[economy_session.rs](../../crates/chemifacta-godot/src/economy_session.rs)、[fertilizer_session.rs](../../crates/chemifacta-godot/src/fertilizer_session.rs)、[planet_view.rs](../../crates/chemifacta-godot/src/planet_view.rs) | 過リン酸石灰工場の見積・建設・設定変更・肥料売却見積・売却・買付注文 API、トン単位買付ビュー項目、日次買付不足・資金不足通知、実験台からの倉庫試料分析結果（`warehouse_origins` / `warehouse_assays`）の永続追跡、地域間輸送 `ShipmentRequest` の `WorksItem` 在庫参照修正。 |
+| 画面・文言・試験 | [works_panel.gd](../../game/scripts/works_panel.gd)、[regional_inventory.gd](../../game/scripts/regional_inventory.gd)、[region_map.gd](../../game/scripts/region_map.gd)、[planet.gd](../../game/scripts/planet.gd)、[metallurgy_panel.gd](../../game/scripts/metallurgy_panel.gd)、[saved_text.gd](../../game/scripts/saved_text.gd)、[ja.csv](../../game/text/ja.csv)、[acid2d1_smoke_test.gd](../../game/tests/acid2d1_smoke_test.gd)、[w3_smoke_test.gd](../../game/tests/w3_smoke_test.gd)、[test-godot.sh](../../tools/test-godot.sh)、[capture-acid2d1.sh](../../tools/capture-acid2d1.sh) | 設計どおりの画面文言・地図マーク `◁` と凡例・停止理由・置き場と HF ガス表示・注記・肥料市場行・不足成分表示・`FAT1d` 共通買付行／買付設定ダイアログ（`リン鉱石`・`骨灰`）・売る窓（分析前/分析後・運賃）・倉庫品目の分析台連携。 |
 
 ## 2. 照らし合わせ（合わせ込みはしていない）
 
@@ -74,36 +74,36 @@
 
 ## 4. 試験と性能
 
-### 4.1 Rust 試験
-- `bash tools/test-rust.sh`：全ワークスペース単体・統合・文書テスト合格（`proc5/economy-{1,10}.json.pf1` は `ECON1b` と同様に 1 日目肥料市場状態 `fertilizer` の追加分のみ更新、それ以外の全フィールドと `world` / `runtime` / `legacy` / `w4` / `migration` は一致）。
-- `cargo test -p chemifacta-economy --test all acid2d1_superphosphate::`：4 tests passed（骨灰・リン鉱石枠と取り合い、人員境界と範囲外拒否、原料/鉛室硫酸不足での停止と商人酸非購入、置き場熟成・HF 排出・撤去回収を含む保存則）。
-- `cargo test -p chemifacta-planet --test all acid2d1_fertmarket::`：3 tests passed（旧 schema セーブ読込での市場開始・決定論、`FERTMKT1a` 5.3 条件と R5 採算、地質・気候式の網羅検証）。
-- `cargo test -p chemifacta-godot --lib`：128 passed（4 ignored の PERF3 ベンチ含む）。`acid2d1_superphosphate_and_fertilizer_views_keep_numbers_only_and_sort_deficiencies` と `draft_work_steps_run_all_four_tabs_and_restore` 等が合格。
+### 4.1 Rust 試験（`ACID2d-1.1`：`main` `ce1a0f4` マージ後）
+- `bash tools/test-rust.sh`：`1147` 単体・統合テスト＋`5` 文書テスト（計 **`1152` passed, `0` failed**、`16` ignored PERF 等）。`proc5/economy-{1,10}.json.pf1` は `ECON1b` と同様に 1 日目肥料市場状態 `fertilizer` の追加分のみ更新、それ以外の全フィールドと `world` / `runtime` / `legacy` / `w4` / `migration` は一致。
+- `acid2d1_superphosphate::`：骨灰・リン鉱石枠と取り合い、人員境界と範囲外拒否、原料/鉛室硫酸不足での停止と商人酸非購入、置き場熟成・HF 排出・撤去回収を含む保存則。
+- `acid2d1_fertmarket::`：旧 schema セーブ読込での市場開始・決定論、`FERTMKT1a` 5.3 条件と R5 採算、地質・気候式の網羅検証。
+- `chemifacta-godot` 単体試験：`acid2d1_superphosphate_and_fertilizer_views_keep_numbers_only_and_sort_deficiencies`・`fat1d_soapworks_and_market_views_enforce_water_analysis_privacy_and_codes`・`soapworks_fuel_per_t_uses_daily_soap_output` 等が合格。
 - `cargo clippy --workspace --all-targets -- -D warnings`・`cargo fmt --all -- --check`：警告・差分なし。
-- `python3 tools/check-ledger.py`・`python3 tools/check-ui-text.py`：合格（`2869 keys; 0 uncatalogued Japanese literals; 242 documented non-UI exceptions`）。
+- `python3 tools/check-ledger.py`・`python3 tools/check-ui-text.py`：合格（`3035 keys; 0 uncatalogued Japanese literals; 252 documented non-UI exceptions`）。
 
-### 4.2 性能（PERF3 基準・`--release` Thin LTO）
-- `measure_w1 3 6`（6 地域惑星）：130.041 / 80.876 / 104.467 ms/day、中央値 **`104.467 ms/day`**（目標 `≤ 150 ms/day` 達成）。
-- `regional_day 1`（地域 1・1 基 `1.0×` スカラー）：mean `20.05 ms/day`、steady `19.12 ms/day`。
-- `regional_day 10`（地域 1・10 基 `0.1×` スカラー）：mean `23.46 ms/day`、steady `22.63 ms/day`（目標 `≤ 100 ms/day` 達成）。
+### 4.2 性能（PERF3 基準・`--release` Thin LTO、`FAT1d.1` 合流後再計測）
+- `regional_day 1`（地域 1・1 基 `1.0×` スカラー）：mean **`6.51 ms/day`**（`6.508 ms`）、steady **`5.91 ms/day`**（目標 `< 20 ms/day` 達成／マージ前 `20.05 ms/day`）。
+- `regional_day 10`（地域 1・10 基 `0.1×` スカラー）：mean **`11.39 ms/day`**（`11.390 ms`）、steady **`10.69 ms/day`**（目標 `≤ 100 ms/day` 達成／マージ前 `23.46 ms/day`）。
+- `measure_w1 3 6`（6 地域惑星）：98.748 / 47.579 / 45.170 ms/day、中央値 **`47.58 ms/day`**（`47.579 ms`、目標 `≤ 150 ms/day` 達成／マージ前 `104.467 ms/day`）。
 
 ### 4.3 Godot スイート
-- `bash tools/test-godot.sh --only acid2d1,w3,text`：`text`、`acid2d1`（149 checks、無ヘッドレス・保存監査・未分析/分析後売却確認含む）、`w3` 合格。
+- `bash tools/test-godot.sh --only acid2d1,w3,text`：`text`（3035 messages）、`w3`（535 checks、`fat1d_soapworks` 含む）、`acid2d1`（218 checks、施設説明文・R1 骨灰/R2 リン鉱石買い付け設定・日送りと輸送・保存監査・未分析/分析後売却確認含む）すべて合格。
 
 ## 5. 画面と撮影
 
-`tools/capture-acid2d1.sh` により `1280×720` で以下 5 枚を [docs/godot/](../godot/) に保存し、全画像を視覚確認して地図記号の配置・凡例・詳細スクロール切れ・市場行収まり・売る窓を確認した。
+`tools/capture-acid2d1.sh` により `1280×720` で以下 6 枚を [docs/godot/](../godot/) に保存し、全画像を視覚確認して地図記号・凡例（`○ 石けん工場　◁ 過リン酸石灰工場`）・詳細・買付設定ダイアログ・市場行収まり・売る窓を確認した。
 
-- [acid2d1-map.png](../godot/acid2d1-map.png)：`資源の調査` での `◁` 地図マークと凡例 `◁ 過リン酸石灰工場`、建設後メッセージ。
+- [acid2d1-map.png](../godot/acid2d1-map.png)：`資源の調査` での `◁` 地図マークと凡例 `○ 石けん工場　◁ 過リン酸石灰工場`、建設後メッセージ。
 - [acid2d1-works-detail.png](../godot/acid2d1-works-detail.png)：過リン酸石灰工場の詳細（`過リン酸石灰`・`硫酸`・`熟成中 %s t（%d 日後から倉庫へ）`・`出るガス（ふっ素の化合物） %s kg/日`・動力/大気注記）。
-- [acid2d1-market.png](../godot/acid2d1-market.png)：倉庫の `リン鉱石`・`肥料（過リン酸石灰）`（市場で売るボタン）、市場 `肥料` の N/P₂O₅/K₂O 単価・`この地域の土に足りないもの：窒素・リン酸`・注記・`在来の肥料（厩肥・骨粉・木灰）`。
+- [acid2d1-feed-dialog.png](../godot/acid2d1-feed-dialog.png)：`ACID2d-1.1` で追加した `FAT1d` 共通の買付設定の窓（`リン鉱石を買う（オルデ港）`・毎日買う量 `10.0 t`・値段 `0.9 銀/kg`・今日買える量・届け先）。
+- [acid2d1-market.png](../godot/acid2d1-market.png)：倉庫・市場 `肥料` の N/P₂O₅/K₂O 単価・`この地域の土に足りないもの：窒素・リン酸`・注記・買付行 `骨灰（買える量 105 t/年）`＋`買い付けを設定する`・`在来の肥料（厩肥・骨粉・木灰）`。
 - [acid2d1-sell-unassayed.png](../godot/acid2d1-sell-unassayed.png)：分析前の売る窓（`成分：まだ分析していません（値段は買い手が自分で量った成分で決まります）` と運賃行）。
 - [acid2d1-sell-assayed.png](../godot/acid2d1-sell-assayed.png)：実験台で倉庫の過リン酸石灰を水抽出・リン分析した後の売る窓（`成分：リン酸 16.7 %（水に溶ける分）` のみ表示）。
 
 ## 6. 残りと TODO
 
 - **ACID2d-2**：硫安工場（コークス炉のアンモニア水＋硫酸）、ルブラン法ソーダ工場の HCl 吸収塔、立地の比較（「過リン酸石灰」「硫安」）。
-- **買い付けの窓 UI**：`fat1d-soapworks` ブランチのマージ後、FAT1d の買い付けの窓と同じ形で「リン鉱石（港への到着 %s t/年まで）」「骨灰（買える量 %s t/年）」の画面入力を接続する（`TODO`、決定 5b）。
 - **生の骨・有機の窒素**：都市での生の骨の扱いと有機性窒素の分解・供給モデル（決定 1）。
 - **在来肥料の源泉別内訳行**：厩肥・骨粉・木灰それぞれの日量内訳を表示するかは未設計のため未実装（`TODO`）。
 - **海成リン鉱床の現地調査・採掘**：世界地質へのリン鉱床の配置と採掘（ACID2d 設計 4 の後段階）。

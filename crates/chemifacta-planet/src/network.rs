@@ -43,8 +43,10 @@ fn is_zero(n: &u64) -> bool {
 /// their own.
 pub fn physical_cargo(cargo: &str) -> &str {
     match cargo {
-        "hematite_ore" | "charcoal" | "coke" | "pig_iron" | "wood" | "river_sand"
+        "hematite_ore" | "charcoal" | "coke" | "pig_iron" | "wood" | "river_sand" | "mud_scum"
         | "phosphate_rock" | "bone_ash" | "superphosphate" => "coal",
+        "tallow" | "coconut_oil" => "water",
+        "soap" | "quicklime" => "soda_ash",
         other => other,
     }
 }
@@ -163,7 +165,9 @@ impl InterRegionNetwork {
     ) -> Result<SaltFreight> {
         Self::cargo_freight(config, catalog, from, to, "coal")
     }
-    fn cargo_freight(
+    /// Cheapest inter-region freight of 1 t of `cargo` from `from` to `to`
+    /// over the planet's road and sea routes (ties by region number). Pure.
+    pub fn cargo_freight(
         config: &PlanetConfig,
         catalog: &Catalog,
         from: RegionNumber,

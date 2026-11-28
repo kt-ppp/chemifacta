@@ -35,30 +35,30 @@ use chemifacta_core::{
 };
 
 /// The depot cargo of soda ash received from other regions.
-const SODA_ASH_CARGO: &str = "soda_ash";
+pub(super) const SODA_ASH_CARGO: &str = "soda_ash";
 /// The soda-ash component of the warehouses (measured by the market).
-const SODA_ASH: &str = "Na2CO3";
+pub(super) const SODA_ASH: &str = "Na2CO3";
 /// Below this share of the set charge the works does not fire (as the
 /// blast furnace's hundredth).
-const MIN_SHARE: f64 = 0.01;
+pub(super) const MIN_SHARE: f64 = 0.01;
 
 /// Where a glassworks' soda ash comes from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-enum SodaSource {
+pub(super) enum SodaSource {
     Factory(u64),
     Depot,
 }
 
 /// A share of the region's soda ash, the cheapest haul first.
-struct SodaDraw {
+pub(super) struct SodaDraw {
     /// (source, µg to take, freight silver per kg).
-    parts: Vec<(SodaSource, u128, f64)>,
-    kg: f64,
+    pub(super) parts: Vec<(SodaSource, u128, f64)>,
+    pub(super) kg: f64,
     /// The composition of the draw (for the plan).
-    lot: Option<Lot>,
+    pub(super) lot: Option<Lot>,
 }
 impl SodaDraw {
-    fn freight(&self, share: f64) -> f64 {
+    pub(super) fn freight(&self, share: f64) -> f64 {
         self.parts
             .iter()
             .map(|(_, ug, rate)| ((*ug as f64) * share).floor() / 1e9 * rate)
@@ -67,12 +67,12 @@ impl SodaDraw {
 }
 
 /// How a day's fuel is taken.
-enum FuelTake {
+pub(super) enum FuelTake {
     Lots(Box<Draw>),
     Item(&'static str, ItemPlan),
 }
 impl FuelTake {
-    fn freight(&self) -> f64 {
+    pub(super) fn freight(&self) -> f64 {
         match self {
             Self::Lots(d) => d.freight(1.0),
             Self::Item(_, p) => p.freight,
@@ -151,25 +151,28 @@ pub(super) fn gas_list(off_gas: &BTreeMap<String, f64>) -> Result<Vec<(Chemical,
     Ok(out)
 }
 
-fn ash_record(fuel: KilnFuel) -> &'static str {
+pub(super) fn ash_record(fuel: KilnFuel) -> &'static str {
     match fuel {
         KilnFuel::Coal => "material.coal_ash",
         KilnFuel::Charcoal | KilnFuel::Wood => WOOD_ASH_RECORD,
     }
 }
 
-fn kiln_error(e: chemifacta_core::metallurgy::Error) -> RegionalError {
+pub(super) fn kiln_error(e: chemifacta_core::metallurgy::Error) -> RegionalError {
     error(e)
 }
 
 impl RegionalIndustry {
-    /// CER1d: the soda ash the region holds for a glassworks: the soda
-    /// factories' warehouses (by factory id) and the depot of soda ash from
-    /// other regions, with where each lies.
-    fn soda_stocks(&self) -> Result<Vec<(SodaSource, Option<Position>, &Stock)>> {
+    /// CER1d / FAT1d: the stocks held by `FactoryProduct` factory warehouses
+    /// and the matching inter-region `depot` cargo.
+    pub(super) fn product_depot_stocks(
+        &self,
+        product: super::super::FactoryProduct,
+        depot_cargo: &str,
+    ) -> Result<Vec<(SodaSource, Option<Position>, &Stock)>> {
         let mut out = Vec::new();
         for (id, f) in &self.factories {
-            if f.product() != super::super::FactoryProduct::SodaAsh {
+            if f.product() != product {
                 continue;
             }
             if let Some(stock) = self.warehouse.get(id)
@@ -178,12 +181,18 @@ impl RegionalIndustry {
                 out.push((SodaSource::Factory(*id), Some(f.position), stock));
             }
         }
-        if let Some(stock) = self.depot.get(SODA_ASH_CARGO)
+        if let Some(stock) = self.depot.get(depot_cargo)
             && mass(stock)? > 0
         {
             out.push((SodaSource::Depot, None, stock));
         }
         Ok(out)
+    }
+    /// CER1d: the soda ash the region holds for a glassworks: the soda
+    /// factories' warehouses (by factory id) and the depot of soda ash from
+    /// other regions, with where each lies.
+    pub(super) fn soda_stocks(&self) -> Result<Vec<(SodaSource, Option<Position>, &Stock)>> {
+        self.product_depot_stocks(super::super::FactoryProduct::SodaAsh, SODA_ASH_CARGO)
     }
     /// kg of soda ash a glassworks could take (all places).
     pub fn glassworks_soda_ash_kg(&self) -> Result<f64> {
@@ -193,15 +202,19 @@ impl RegionalIndustry {
         }
         Ok(ug as f64 / 1e9)
     }
-    fn soda_draw(
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn product_depot_draw(
         &self,
+        product: super::super::FactoryProduct,
+        depot_cargo: &str,
+        convert: fn(&Stock) -> Result<Lot>,
         kg: f64,
         road: &mut Haul,
         region: &Region,
         to: Position,
     ) -> Result<SodaDraw> {
         let mut ordered = Vec::new();
-        for (source, place, stock) in self.soda_stocks()? {
+        for (source, place, stock) in self.product_depot_stocks(product, depot_cargo)? {
             if let Some(rate) = road.per_kg(region, road.at(place), to)? {
                 ordered.push((source, rate, stock));
             }
@@ -223,7 +236,7 @@ impl RegionalIndustry {
                 continue;
             }
             left -= take;
-            let part = soda_lot(&super::super::portion(stock, take, total)?)?;
+            let part = convert(&super::super::portion(stock, take, total)?)?;
             draw.kg += take as f64 / 1e9;
             draw.lot = Some(match draw.lot {
                 Some(l) => l.merged(&part).map_err(error)?,
@@ -233,9 +246,13 @@ impl RegionalIndustry {
         }
         Ok(draw)
     }
-    /// Take `share` of a soda draw: it leaves the warehouses (and the
-    /// regional mass account, as an issued lot).
-    fn take_soda(&mut self, draw: &SodaDraw, share: f64) -> Result<Option<Lot>> {
+    pub(super) fn dry_take_product_depot(
+        &self,
+        depot_cargo: &str,
+        convert: fn(&Stock) -> Result<Lot>,
+        draw: &SodaDraw,
+        share: f64,
+    ) -> Result<Option<Lot>> {
         let mut taken = Stock::default();
         for (source, ug, _) in &draw.parts {
             let take = ((*ug as f64) * share).floor() as u128;
@@ -244,10 +261,37 @@ impl RegionalIndustry {
             }
             let stock = match source {
                 SodaSource::Factory(id) => self.warehouse.get(id),
-                SodaSource::Depot => self.depot.get(SODA_ASH_CARGO),
+                SodaSource::Depot => self.depot.get(depot_cargo),
+            }
+            .ok_or_else(|| error("works warehouse draw"))?;
+            let total = mass(stock)?;
+            let part = super::super::portion(stock, take.min(total), total)?;
+            merge(&mut taken, &part)?;
+        }
+        if mass(&taken)? == 0 {
+            return Ok(None);
+        }
+        Ok(Some(convert(&taken)?))
+    }
+    pub(super) fn take_product_depot(
+        &mut self,
+        depot_cargo: &str,
+        convert: fn(&Stock) -> Result<Lot>,
+        draw: &SodaDraw,
+        share: f64,
+    ) -> Result<Option<Lot>> {
+        let mut taken = Stock::default();
+        for (source, ug, _) in &draw.parts {
+            let take = ((*ug as f64) * share).floor() as u128;
+            if take == 0 {
+                continue;
+            }
+            let stock = match source {
+                SodaSource::Factory(id) => self.warehouse.get(id),
+                SodaSource::Depot => self.depot.get(depot_cargo),
             }
             .cloned()
-            .ok_or_else(|| error("glassworks soda ash"))?;
+            .ok_or_else(|| error("works warehouse draw"))?;
             let total = mass(&stock)?;
             let part = super::super::portion(&stock, take.min(total), total)?;
             let mut rest = stock;
@@ -258,9 +302,9 @@ impl RegionalIndustry {
                 }
                 SodaSource::Depot => {
                     if mass(&rest)? == 0 {
-                        self.depot.remove(SODA_ASH_CARGO);
+                        self.depot.remove(depot_cargo);
                     } else {
-                        self.depot.insert(SODA_ASH_CARGO.into(), rest);
+                        self.depot.insert(depot_cargo.into(), rest);
                     }
                 }
             }
@@ -270,7 +314,29 @@ impl RegionalIndustry {
         if mass(&taken)? == 0 {
             return Ok(None);
         }
-        Ok(Some(soda_lot(&taken)?))
+        Ok(Some(convert(&taken)?))
+    }
+    pub(super) fn soda_draw(
+        &self,
+        kg: f64,
+        road: &mut Haul,
+        region: &Region,
+        to: Position,
+    ) -> Result<SodaDraw> {
+        self.product_depot_draw(
+            super::super::FactoryProduct::SodaAsh,
+            SODA_ASH_CARGO,
+            soda_lot,
+            kg,
+            road,
+            region,
+            to,
+        )
+    }
+    /// Take `share` of a soda draw: it leaves the warehouses (and the
+    /// regional mass account, as an issued lot).
+    pub(super) fn take_soda(&mut self, draw: &SodaDraw, share: f64) -> Result<Option<Lot>> {
+        self.take_product_depot(SODA_ASH_CARGO, soda_lot, draw, share)
     }
     /// Every coal lot of the warehouse (whole lots, seam lots, received).
     fn coal_lot_keys(&self) -> Vec<LotKey> {
@@ -319,14 +385,14 @@ impl RegionalIndustry {
         Ok(draw)
     }
     /// Whether the warehouse holds any of a kiln fuel.
-    fn kiln_fuel_held(&self, fuel: KilnFuel) -> Result<bool> {
+    pub(super) fn kiln_fuel_held(&self, fuel: KilnFuel) -> Result<bool> {
         Ok(match fuel.item() {
             None => !self.coal_lot_keys().is_empty(),
             Some(item) => self.works_item_kg(item)? > 0.0,
         })
     }
     /// The fuel the works can reach by road: its mixture (1 kg) and kg.
-    fn fuel_reach(
+    pub(super) fn fuel_reach(
         &self,
         fuel: KilnFuel,
         road: &mut Haul,
@@ -355,7 +421,7 @@ impl RegionalIndustry {
         let lot_mass = lot_kg(&lot)?;
         Ok(Some((lot.scaled(1.0 / lot_mass), kg)))
     }
-    fn fuel_take(
+    pub(super) fn fuel_take(
         &self,
         fuel: KilnFuel,
         kg: f64,
@@ -377,7 +443,7 @@ impl RegionalIndustry {
     /// Take the planned fuel (coal lots leave the regional account and
     /// enter the works'; the works' own wood and charcoal are already in
     /// it).
-    fn take_fuel(&mut self, take: &FuelTake) -> Result<Option<Lot>> {
+    pub(super) fn take_fuel(&mut self, take: &FuelTake) -> Result<Option<Lot>> {
         match take {
             FuelTake::Lots(d) => {
                 let lot = self.take_draw(d, 1.0)?;
@@ -390,7 +456,7 @@ impl RegionalIndustry {
         }
     }
     /// Burn a kiln's fuel: its flue gas into the air, its ash on the land.
-    fn burn_fuel(
+    pub(super) fn burn_fuel(
         &mut self,
         works: &Works,
         fuel: KilnFuel,
@@ -704,6 +770,7 @@ impl RegionalIndustry {
                     exit_k: heat.exit_k,
                 }),
                 superphosphate: None,
+                soap: None,
                 haul_silver: 0,
                 wages_silver: 0,
             },
@@ -793,6 +860,7 @@ impl RegionalIndustry {
                     exit_k: heat.exit_k,
                 }),
                 superphosphate: None,
+                soap: None,
                 haul_silver: 0,
                 wages_silver: 0,
             },

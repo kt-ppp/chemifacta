@@ -35,6 +35,11 @@ pub fn fertilizer_feedstock(feed: crate::FertilizerFeedstock) -> &'static str {
         crate::FertilizerFeedstock::BoneAsh => LEDGER_BONE_ASH,
     }
 }
+/// FAT1d: feedstock purchases and soap sales / works construction.
+pub const LEDGER_TALLOW: &str = "獣脂";
+pub const LEDGER_COCONUT_OIL: &str = "ヤシ油";
+pub const LEDGER_SOAP: &str = "石けん";
+pub const LEDGER_SOAP_WORKS: &str = "石けん工場";
 
 /// Ledger description of a loan's borrowing and repayments.
 pub(crate) fn loan_name(kind: crate::loan::LoanKind) -> &'static str {

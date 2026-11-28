@@ -133,3 +133,9 @@ max_curing_days = 365
 # stoichiometric Ca3(PO4)2+CaCO3 for bone ash].
 phosphate_rock_h2so4_per_kg = 0.622302
 bone_ash_h2so4_per_kg = 0.610900
+
+[soap_works]
+# 4 crews at 1.36 t fat per 4-day batch (= 0.340 t fat / op-day; SOAPMKT1a).
+t_per_person_day = 0.0851
+# Kettle pans, masonry setting, causticizers and lye vats (P).
+plant_silver_per_t_per_day = 150000

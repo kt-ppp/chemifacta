@@ -187,7 +187,7 @@ pub(crate) fn equilibrate(
                 .to_vec(),
             tolerance: 1e-13,
             reuse_activity_state: true,
-            input_charge_tolerance_c: bound,
+            input_charge_tolerance_c: bound.max(1e-8),
             ..BrineOptions::default()
         },
     )

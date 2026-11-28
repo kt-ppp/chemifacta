@@ -51,9 +51,14 @@ pub fn view(lot: &Lot, elements: &ElementTable) -> Result<SoapView, Error> {
         ]
         .iter()
         .any(|s| a.solid(*s) > 0.0)
-            || a.inert.iter().any(
-                |c| matches!(c, crate::metallurgy::lot::Component::Phase { mol, .. } if *mol > 0.0),
-            ),
+            || a.inert.iter().any(|c| {
+                matches!(
+                    c,
+                    crate::metallurgy::lot::Component::Phase { mol, .. }
+                        | crate::metallurgy::lot::Component::Chemical { mol, .. }
+                        if *mol > 0.0
+                )
+            }),
     })
 }
 

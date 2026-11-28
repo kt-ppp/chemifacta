@@ -31,6 +31,32 @@ pub(crate) enum PlanetNotice {
     },
     /// The expedition report of `region` arrived on `day`.
     Surveyed { day: u64, region: RegionNumber },
+    /// FAT1d: daily feedstock purchase fell short of the pool.
+    SoapFeedShort {
+        day: u64,
+        region: RegionNumber,
+        cargo: String,
+        bought_kg: f64,
+    },
+    /// FAT1d: daily feedstock purchase skipped for insufficient funds.
+    SoapFeedNoFunds {
+        day: u64,
+        region: RegionNumber,
+        cargo: String,
+    },
+    /// ACID2d-1: daily fertilizer feedstock purchase fell short of the pool.
+    FertilizerFeedShort {
+        day: u64,
+        region: RegionNumber,
+        cargo: String,
+        bought_kg: f64,
+    },
+    /// ACID2d-1: daily fertilizer feedstock purchase skipped for insufficient funds.
+    FertilizerFeedNoFunds {
+        day: u64,
+        region: RegionNumber,
+        cargo: String,
+    },
 }
 
 fn code<T: Serialize>(value: &T) -> Result<Value, String> {
@@ -61,6 +87,11 @@ pub(crate) fn cargo_label(cargo: &str) -> &'static str {
         "phosphate_rock" => crate::translation::source("RUST_PLANET_CARGO_PHOSPHATE_ROCK"),
         "bone_ash" => crate::translation::source("RUST_PLANET_CARGO_BONE_ASH"),
         "superphosphate" => crate::translation::source("RUST_PLANET_CARGO_SUPERPHOSPHATE"),
+        // FAT1d
+        "tallow" => crate::translation::source("RUST_PLANET_CARGO_TALLOW"),
+        "coconut_oil" => crate::translation::source("RUST_PLANET_CARGO_COCONUT_OIL"),
+        "soap" => crate::translation::source("RUST_PLANET_CARGO_SOAP"),
+        "quicklime" => crate::translation::source("RUST_PLANET_CARGO_QUICKLIME"),
         // Only the factory products / depot lots above can enter inter-region
         // freight.
         _ => crate::translation::source("RUST_PLANET_CARGO_OTHER"),
@@ -367,8 +398,15 @@ pub(crate) fn planet_view(world: &World, notices: &[PlanetNotice]) -> Result<Val
         .iter()
         .map(|n| {
             let mut value = code(n)?;
-            if let PlanetNotice::Arrived { cargo, .. } = n {
-                value["cargo_label"] = json!(cargo_label(cargo));
+            match n {
+                PlanetNotice::Arrived { cargo, .. }
+                | PlanetNotice::SoapFeedShort { cargo, .. }
+                | PlanetNotice::SoapFeedNoFunds { cargo, .. }
+                | PlanetNotice::FertilizerFeedShort { cargo, .. }
+                | PlanetNotice::FertilizerFeedNoFunds { cargo, .. } => {
+                    value["cargo_label"] = json!(cargo_label(cargo));
+                }
+                PlanetNotice::Surveyed { .. } => {}
             }
             Ok(value)
         })

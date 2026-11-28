@@ -166,8 +166,10 @@ impl PackedState {
     fn pack(env: &Environment) -> Result<Self> {
         let mut dictionary = Dictionary::default();
         let mut kinds = Vec::new();
-        let mut nodes = Vec::with_capacity(env.nodes.len());
-        for n in env.nodes.values() {
+        let mut nodes = Vec::with_capacity(env.stocks.len());
+        for &slot in &env.routing.by_id_slots {
+            let n = &env.routing.meta[slot];
+            let stock = &env.stocks[slot];
             let kind = if let Some(id) = kinds.iter().position(|k| *k == n.kind) {
                 id
             } else {
@@ -180,17 +182,17 @@ impl PackedState {
                 n.position.z_m,
                 n.downstream,
                 u32::try_from(kind).map_err(|_| Error::Overflow)?,
-                dictionary.stock(&n.stock)?,
+                dictionary.stock(stock)?,
                 dictionary.stock(&n.annual_input)?,
             ));
         }
-        let mut land = Vec::with_capacity(env.land.len());
-        for cell in env.land.values() {
+        let mut land = Vec::with_capacity(env.land_stocks.len());
+        for (m, stock) in env.routing.land_meta.iter().zip(env.land_stocks.iter()) {
             land.push((
-                cell.id,
-                cell.position.x_m,
-                cell.position.z_m,
-                dictionary.stock(&cell.stock)?,
+                m.id,
+                m.position.x_m,
+                m.position.z_m,
+                dictionary.stock(stock)?,
             ));
         }
         let surfaces = env
@@ -363,12 +365,12 @@ impl PackedState {
             });
         }
         let world_grid = self.world_grid.map(PackedGrid::unpack).transpose()?;
-        Ok(Environment {
-            day: self.day,
-            nodes: Arc::new(nodes),
-            land: Arc::new(land),
-            surfaces: Arc::new(surfaces),
-            intakes: Arc::new(
+        Environment::from_parts(
+            self.day,
+            nodes,
+            land,
+            Arc::new(surfaces),
+            Arc::new(
                 self.intakes
                     .into_iter()
                     .map(|(city_id, water_node)| Intake {
@@ -378,15 +380,11 @@ impl PackedState {
                     .collect(),
             ),
             air,
-            initial: at(&stocks, self.initial)?.clone(),
+            at(&stocks, self.initial)?.clone(),
             ledger,
             last_plumes,
             world_grid,
-            order: Arc::default(),
-            routing: Arc::default(),
-            audit: AuditCache::default(),
-            deposits: DepositCache::default(),
-        })
+        )
     }
 }
 

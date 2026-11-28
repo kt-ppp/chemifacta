@@ -5,6 +5,7 @@ mod city_markets;
 mod econ1b;
 mod economy;
 mod exports;
+mod fat1d_soapworks;
 mod loans;
 mod mine1;
 mod ops1;

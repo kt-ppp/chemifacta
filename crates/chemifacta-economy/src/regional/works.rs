@@ -54,6 +54,7 @@ use std::{
 };
 
 mod kilns;
+pub mod soap;
 pub use kilns::grade_code;
 mod superphosphate;
 pub use superphosphate::{
@@ -76,11 +77,16 @@ pub const SLAG: &str = "slag";
 /// CER1d: the glassworks' and lime kilns' products.
 pub const GLASS: &str = "glass";
 pub const QUICKLIME: &str = "quicklime";
+/// FAT1d: the soap works' feeds, product, and solid mud/scum residue.
+pub const SOAP: &str = "soap";
+pub const TALLOW: &str = "tallow";
+pub const COCONUT_OIL: &str = "coconut_oil";
+pub const MUD_SCUM: &str = "mud_scum";
 /// ACID2d-1: phosphate rock, bone ash and cured superphosphate fertilizer.
 pub const PHOSPHATE_ROCK: &str = "phosphate_rock";
 pub const BONE_ASH: &str = "bone_ash";
 pub const SUPERPHOSPHATE: &str = "superphosphate";
-pub const ITEMS: [&str; 12] = [
+pub const ITEMS: [&str; 16] = [
     WOOD,
     CHARCOAL,
     COKE,
@@ -90,6 +96,10 @@ pub const ITEMS: [&str; 12] = [
     SLAG,
     GLASS,
     QUICKLIME,
+    SOAP,
+    TALLOW,
+    COCONUT_OIL,
+    MUD_SCUM,
     PHOSPHATE_ROCK,
     BONE_ASH,
     SUPERPHOSPHATE,
@@ -197,6 +207,8 @@ pub struct WorksSettings {
     /// ACID2d-1.
     pub superphosphate_works: KindSettings,
     pub superphosphate: SuperphosphateSettings,
+    /// FAT1d.
+    pub soap_works: KindSettings,
 }
 /// CER1d: the glassworks' form limits and the regenerative retrofit.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -283,6 +295,7 @@ impl WorksSettings {
                     &self.coke_ovens,
                     &self.glassworks,
                     &self.lime_kiln,
+                    &self.soap_works,
                     &self.superphosphate_works,
                 ]
                 .iter()
@@ -317,6 +330,7 @@ impl WorksSettings {
             WorksKind::Glassworks => &self.glassworks,
             WorksKind::LimeKiln => &self.lime_kiln,
             WorksKind::SuperphosphateWorks => &self.superphosphate_works,
+            WorksKind::SoapWorks => &self.soap_works,
         }
     }
     /// CER1d 「蓄熱式の窯にする（建設費 {銀} 銀）」 for a glassworks of
@@ -410,17 +424,20 @@ pub enum WorksKind {
     Glassworks,
     /// CER1d 「石灰窯」
     LimeKiln,
+    /// FAT1d 「石けん工場」
+    SoapWorks,
     /// ACID2d-1 「過リン酸石灰工場」
     SuperphosphateWorks,
 }
 impl WorksKind {
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::LoggingCamp,
         Self::CharcoalKiln,
         Self::CokeOvens,
         Self::BlastFurnace,
         Self::Glassworks,
         Self::LimeKiln,
+        Self::SoapWorks,
         Self::SuperphosphateWorks,
     ];
     pub fn code(self) -> &'static str {
@@ -431,6 +448,7 @@ impl WorksKind {
             Self::BlastFurnace => "blast_furnace",
             Self::Glassworks => "glassworks",
             Self::LimeKiln => "lime_kiln",
+            Self::SoapWorks => "soap_works",
             Self::SuperphosphateWorks => "superphosphate_works",
         }
     }
@@ -478,6 +496,13 @@ pub enum WorksReason {
     NoBoneAsh,
     /// ACID2d-1 「倉庫に硫酸がないため、止まっています。」
     NoSulfuricAcid,
+    /// FAT1d: soap works feedstock/reactant/water shortages.
+    NoFat,
+    NoTallow,
+    NoCoconutOil,
+    NoQuicklime,
+    NoSalt,
+    NoWater,
 }
 impl WorksReason {
     pub fn code(self) -> &'static str {
@@ -497,6 +522,12 @@ impl WorksReason {
             Self::NoPhosphateRock => "no_phosphate_rock",
             Self::NoBoneAsh => "no_bone_ash",
             Self::NoSulfuricAcid => "no_sulfuric_acid",
+            Self::NoFat => "no_fat",
+            Self::NoTallow => "no_tallow",
+            Self::NoCoconutOil => "no_coconut_oil",
+            Self::NoQuicklime => "no_quicklime",
+            Self::NoSalt => "no_salt",
+            Self::NoWater => "no_water",
         }
     }
 }
@@ -605,6 +636,65 @@ pub struct KilnRecord {
     /// The day's heat (J): process, wall loss; and the flue gas exit, K.
     pub process_j: f64,
     pub wall_j: f64,
+    pub exit_k: f64,
+}
+/// FAT1d: a soap works' form inputs (applied from the next batch).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SoapInput {
+    /// Total fat charge per 4-day batch, g.
+    pub batch_fat_grams: u64,
+    /// Tallow share of batch fat, 0..=100 % (rest is coconut oil).
+    pub tallow_percent: u32,
+    pub fuel: KilnFuel,
+}
+/// FAT1d: in-progress kettle contents held across the 4-day batch cycle.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SoapKettleBatch {
+    pub fat_kg: f64,
+    pub tallow_percent: u32,
+    pub days_done: u64,
+    pub days_total: u64,
+    pub water_node: u32,
+    pub soap: Lot,
+    pub mud_scum: Lot,
+    pub effluent_stock: Stock,
+    pub off_gas_mol: BTreeMap<String, f64>,
+    pub heat: chemifacta_core::soap::works::SoapBatchHeat,
+    pub causticizers: u64,
+    pub active_fraction: f64,
+    pub mean_soap_molar_mass_kg_per_mol: f64,
+    pub free_alkali_oh_mol_per_kg: f64,
+    pub hardness_loss_soap_kg: f64,
+    pub fuel_burned_kg: f64,
+    pub batch_fuel_kg: f64,
+}
+/// FAT1d: soap works state stored inside `Works`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SoapWorksState {
+    pub input: SoapInput,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub in_batch: Option<SoapKettleBatch>,
+}
+/// FAT1d: what a soap works did on its last running day.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SoapRecord {
+    pub fuel: KilnFuel,
+    pub fuel_kg: f64,
+    pub batch_fat_kg: f64,
+    pub tallow_percent: u32,
+    pub days_done: u64,
+    pub days_total: u64,
+    pub batch_complete: bool,
+    pub soap_kg: f64,
+    pub active_fraction: f64,
+    pub mud_scum_kg: f64,
+    pub hardness_loss_soap_kg: f64,
+    pub causticizers: u64,
+    pub heat_total_j: f64,
     pub exit_k: f64,
 }
 /// MET1d-2: the furnace's form (「燃料」「石灰石（鉱石 1 t あたり）」
@@ -730,6 +820,9 @@ pub struct WorksRecord {
     /// ACID2d-1: a superphosphate works' day.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub superphosphate: Option<SuperphosphateRecord>,
+    /// FAT1d: a soap works' running day.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub soap: Option<SoapRecord>,
     /// MET1d-3: the day's freight of the materials (silver) and the crew's
     /// wages (for 「1 日の費用」). Omitted when 0 (records from before).
     #[serde(default, skip_serializing_if = "is_zero")]
@@ -780,6 +873,9 @@ pub struct Works {
     /// ACID2d-1: a superphosphate works' feed, curing time and curing den.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub superphosphate: Option<SuperphosphateState>,
+    /// FAT1d: a soap works' settings and active kettle batch.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub soapworks: Option<SoapWorksState>,
 }
 impl Works {
     pub fn status(&self, today: u64) -> WorksStatus {
@@ -952,6 +1048,10 @@ pub enum WorksRefusal {
     InvalidSuperphosphate,
     /// ACID2d-1: no superphosphate in the warehouse to sell.
     NoSuperphosphate,
+    /// FAT1d: invalid soap works settings or missing soap / mud-scum.
+    InvalidSoap,
+    NoSoap,
+    NoMudScum,
 }
 impl WorksRefusal {
     pub fn code(self) -> &'static str {
@@ -973,6 +1073,9 @@ impl WorksRefusal {
             Self::NoQuicklime => "no_quicklime",
             Self::InvalidSuperphosphate => "invalid_superphosphate",
             Self::NoSuperphosphate => "no_superphosphate",
+            Self::InvalidSoap => "invalid_soap",
+            Self::NoSoap => "no_soap",
+            Self::NoMudScum => "no_mud_scum",
         }
     }
 }
@@ -1002,6 +1105,8 @@ pub struct WorksQuote {
     pub regenerative_silver: Option<u64>,
     /// ACID2d-1: the superphosphate works' feed and curing days.
     pub superphosphate: Option<SuperphosphateInput>,
+    /// FAT1d: the soap works' form.
+    pub soap: Option<SoapInput>,
 }
 impl WorksQuote {
     /// 「1 日の費用 … 銀」.
@@ -1418,6 +1523,7 @@ impl RegionalIndustry {
             furnace,
             kiln,
             None,
+            None,
         )
     }
 
@@ -1440,6 +1546,30 @@ impl RegionalIndustry {
             None,
             None,
             Some(input),
+            None,
+        )
+    }
+
+    /// FAT1d 「石けん工場」 quote (read only).
+    pub fn quote_soap_works(
+        &self,
+        region: &Region,
+        economy: &crate::Economy,
+        position: Position,
+        soap: SoapInput,
+    ) -> Result<WorksQuote> {
+        let rate_g = soap.batch_fat_grams.div_ceil(4);
+        self.quote_works_inner(
+            region,
+            economy,
+            WorksKind::SoapWorks,
+            position,
+            rate_g,
+            None,
+            None,
+            None,
+            None,
+            Some(soap),
         )
     }
 
@@ -1455,9 +1585,17 @@ impl RegionalIndustry {
         furnace: Option<FurnaceInput>,
         kiln: Option<KilnForm>,
         superphosphate: Option<SuperphosphateInput>,
+        soap: Option<SoapInput>,
     ) -> Result<WorksQuote> {
         self.check_region(region)?;
         let settings = WorksSettings::bundled()?;
+        let soap = match (kind, soap) {
+            (WorksKind::SoapWorks, Some(s)) => Some(soap::checked_soap(settings, s)?),
+            (WorksKind::SoapWorks, None) => return Err(refusal(WorksRefusal::InvalidSoap)),
+            (_, None) => None,
+            (_, Some(_)) => return Err(refusal(WorksRefusal::InvalidSoap)),
+        };
+        let grams_per_day = soap.map_or(grams_per_day, |s| s.batch_fat_grams.div_ceil(4));
         if grams_per_day == 0 || grams_per_day > settings.max_grams_per_day {
             return Err(refusal(WorksRefusal::InvalidRate));
         }
@@ -1554,11 +1692,13 @@ impl RegionalIndustry {
             kiln,
             regenerative_silver,
             superphosphate,
+            soap,
         })
     }
 
     /// 「建設する」: build a works (its construction cost is booked now).
     #[allow(clippy::too_many_arguments)] // The form's inputs and the accounts.
+    #[allow(clippy::too_many_arguments)]
     pub fn build_works_in(
         &mut self,
         region: &Region,
@@ -1571,7 +1711,90 @@ impl RegionalIndustry {
         economy: &mut crate::Economy,
         ledger_region: crate::LedgerRegion,
     ) -> Result<u64> {
-        let quote = self.quote_works(
+        self.build_works_inner(
+            region,
+            kind,
+            position,
+            grams_per_day,
+            temperature_c,
+            furnace,
+            kiln,
+            None,
+            None,
+            true,
+            economy,
+            ledger_region,
+        )
+    }
+
+    pub fn build_soap_works_in(
+        &mut self,
+        region: &Region,
+        position: Position,
+        soap: SoapInput,
+        economy: &mut crate::Economy,
+        ledger_region: crate::LedgerRegion,
+    ) -> Result<u64> {
+        self.build_soap_works_with_market(region, position, soap, true, economy, ledger_region)
+    }
+
+    /// Planet-layer entry point that defers `ensure_soap_market` to `World`,
+    /// which knows every region's city intake water hardness.
+    pub fn build_soap_works_for_planet_in(
+        &mut self,
+        region: &Region,
+        position: Position,
+        soap: SoapInput,
+        economy: &mut crate::Economy,
+        ledger_region: crate::LedgerRegion,
+    ) -> Result<u64> {
+        self.build_soap_works_with_market(region, position, soap, false, economy, ledger_region)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn build_soap_works_with_market(
+        &mut self,
+        region: &Region,
+        position: Position,
+        soap: SoapInput,
+        start_soap_market: bool,
+        economy: &mut crate::Economy,
+        ledger_region: crate::LedgerRegion,
+    ) -> Result<u64> {
+        let rate_g = soap.batch_fat_grams.div_ceil(4);
+        self.build_works_inner(
+            region,
+            WorksKind::SoapWorks,
+            position,
+            rate_g,
+            None,
+            None,
+            None,
+            None,
+            Some(soap),
+            start_soap_market,
+            economy,
+            ledger_region,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn build_works_inner(
+        &mut self,
+        region: &Region,
+        kind: WorksKind,
+        position: Position,
+        grams_per_day: u64,
+        temperature_c: Option<u32>,
+        furnace: Option<FurnaceInput>,
+        kiln: Option<KilnForm>,
+        superphosphate: Option<SuperphosphateInput>,
+        soap: Option<SoapInput>,
+        start_soap_market: bool,
+        economy: &mut crate::Economy,
+        ledger_region: crate::LedgerRegion,
+    ) -> Result<u64> {
+        let quote = self.quote_works_inner(
             region,
             economy,
             kind,
@@ -1580,8 +1803,10 @@ impl RegionalIndustry {
             temperature_c,
             furnace,
             kiln,
+            superphosphate,
+            soap,
         )?;
-        self.insert_quoted_works(region, economy, ledger_region, quote)
+        self.insert_quoted_works(region, economy, ledger_region, start_soap_market, quote)
     }
 
     /// ACID2d-1: build a superphosphate works from `input`.
@@ -1596,7 +1821,7 @@ impl RegionalIndustry {
     ) -> Result<u64> {
         let quote =
             self.quote_superphosphate_works(region, economy, position, grams_per_day, input)?;
-        self.insert_quoted_works(region, economy, ledger_region, quote)
+        self.insert_quoted_works(region, economy, ledger_region, false, quote)
     }
 
     fn insert_quoted_works(
@@ -1604,6 +1829,7 @@ impl RegionalIndustry {
         region: &Region,
         economy: &mut crate::Economy,
         ledger_region: crate::LedgerRegion,
+        start_soap_market: bool,
         quote: WorksQuote,
     ) -> Result<u64> {
         let kind = quote.kind;
@@ -1628,6 +1854,20 @@ impl RegionalIndustry {
             }
             WorksKind::LimeKiln => {
                 account.ensure_ware_market(crate::Ware::Lime)?;
+            }
+            WorksKind::SoapWorks if start_soap_market && !account.soap_market_started() => {
+                let h = next
+                    .environment
+                    .intakes()
+                    .first()
+                    .and_then(|i| {
+                        next.environment
+                            .water_hardness_caco3_mg_l(i.water_node)
+                            .ok()
+                            .flatten()
+                    })
+                    .unwrap_or(0.0);
+                account.ensure_soap_market(BTreeMap::from([(1, h)]))?;
             }
             _ => {}
         }
@@ -1672,6 +1912,10 @@ impl RegionalIndustry {
                     feed: sp.feed,
                     curing_days: sp.curing_days,
                     den: Vec::new(),
+                }),
+                soapworks: quote.soap.map(|input| SoapWorksState {
+                    input,
+                    in_batch: None,
                 }),
             },
         );
@@ -2011,9 +2255,20 @@ impl RegionalIndustry {
         economy: &mut crate::Economy,
         ledger_region: crate::LedgerRegion,
     ) -> Result<u64> {
-        let cost = self.slag_disposal_silver()?;
-        if !self.works_store.contains_key(SLAG) {
-            return Err(refusal(WorksRefusal::NoSlag));
+        self.dispose_works_solid_item(SLAG, WorksRefusal::NoSlag, region, economy, ledger_region)
+    }
+
+    pub(super) fn dispose_works_solid_item(
+        &mut self,
+        item: &str,
+        empty_refusal: WorksRefusal,
+        region: &Region,
+        economy: &mut crate::Economy,
+        ledger_region: crate::LedgerRegion,
+    ) -> Result<u64> {
+        let cost = charge_value(self.works_item_kg(item)? * bundled_costs()?.solid_waste_per_kg)?;
+        if !self.works_store.contains_key(item) {
+            return Err(refusal(empty_refusal));
         }
         let warehouse = self.warehouse_node(region)?;
         let position = self
@@ -2034,9 +2289,10 @@ impl RegionalIndustry {
             )?;
         }
         let day = next.day + 1;
-        for (place, slag) in next.split_by_place(SLAG)? {
-            let (port, at) = place_port("disposal-slag", place, position);
-            next.release_lot(0, &port, ReleaseTo::Land, at, slag, day)?;
+        let port_prefix = format!("disposal-{}", item.replace('_', "-"));
+        for (place, part) in next.split_by_place(item)? {
+            let (port, at) = place_port(&port_prefix, place, position);
+            next.release_lot(0, &port, ReleaseTo::Land, at, part, day)?;
         }
         next.validate(region)?;
         *self = next;
@@ -2180,6 +2436,21 @@ impl RegionalIndustry {
         }
         Ok(plan)
     }
+    /// Preview `store_take` without mutating `self.works_store`.
+    pub(super) fn dry_store_take(&self, item: &str, kg: f64) -> Result<Option<Lot>> {
+        let Some(held) = self.works_store.get(item) else {
+            return Ok(None);
+        };
+        let total = lot_kg(held)?;
+        if total <= 0.0 {
+            return Ok(None);
+        }
+        if kg >= total {
+            return Ok(Some(held.clone()));
+        }
+        let (taken, _) = held.split(kg / total).map_err(error)?;
+        Ok(Some(taken))
+    }
     /// Take up to `kg` of a warehouse item (proportional split). None when
     /// the item is not held. The places are the caller's.
     fn store_take(&mut self, item: &str, kg: f64) -> Result<Option<Lot>> {
@@ -2248,6 +2519,34 @@ impl RegionalIndustry {
         Ok(())
     }
 
+    pub(super) fn emit_water(
+        &mut self,
+        works: &Works,
+        water_node: u32,
+        port: &str,
+        stock: Stock,
+        day: u64,
+        emissions: &mut Vec<chemifacta_environment::Emission>,
+    ) -> Result<()> {
+        if mass(&stock)? == 0 {
+            return Ok(());
+        }
+        self.works_account.emitted.add_stock(&stock)?;
+        merge(&mut self.works_emitted, &stock)?;
+        emissions.push(chemifacta_environment::Emission {
+            day,
+            facility_id: works.id,
+            port: port.into(),
+            position: chemifacta_environment::Point {
+                x_m: i64::from(works.position.x_m),
+                z_m: i64::from(works.position.z_m),
+            },
+            release: chemifacta_environment::Release::Water(water_node),
+            stock,
+        });
+        Ok(())
+    }
+
     /// The upkeep of every works today.
     pub(super) fn works_upkeep(&self) -> Result<u64> {
         let settings = WorksSettings::bundled()?;
@@ -2304,6 +2603,9 @@ impl RegionalIndustry {
             {
                 works.grams_per_day = change.grams_per_day;
                 works.crew_count = change.crew_count;
+                if let Some(st) = works.soapworks.as_mut() {
+                    st.input.batch_fat_grams = change.grams_per_day.saturating_mul(4);
+                }
                 works.rate_change = None;
             }
             let reassembling = works.crew_ready_day.is_some_and(|d| next_day < d);
@@ -2336,6 +2638,7 @@ impl RegionalIndustry {
                     WorksKind::SuperphosphateWorks => {
                         self.superphosphate_ready(settings, &works)?
                     }
+                    WorksKind::SoapWorks => self.soap_works_ready(&works, region)?,
                 };
                 match ready {
                     Err(reason) => works.reason = Some(reason),
@@ -2378,6 +2681,9 @@ impl RegionalIndustry {
                                         .mix_superphosphate_works(
                                             settings, &mut works, next_day, released, emissions, at,
                                         )?,
+                                    WorksKind::SoapWorks => {
+                                        self.step_soap_works(&mut works, next_day, emissions, at)?
+                                    }
                                     _ => self.smelt_iron(
                                         settings, &mut works, next_day, emissions, at,
                                     )?,
@@ -2541,6 +2847,7 @@ impl RegionalIndustry {
             furnace: None,
             kiln: None,
             superphosphate: None,
+            soap: None,
             haul_silver: 0,
             wages_silver: 0,
         })
@@ -2622,6 +2929,7 @@ impl RegionalIndustry {
                 furnace: None,
                 kiln: None,
                 superphosphate: None,
+                soap: None,
                 haul_silver: 0,
                 wages_silver: 0,
             },
@@ -2674,6 +2982,7 @@ impl RegionalIndustry {
             furnace: None,
             kiln: None,
             superphosphate: None,
+            soap: None,
             haul_silver: 0,
             wages_silver: 0,
         };
@@ -2814,6 +3123,13 @@ impl RegionalIndustry {
         {
             held.add_lot(&batch.lot)?;
         }
+        for batch in self
+            .works
+            .values()
+            .filter_map(|w| w.soapworks.as_ref()?.in_batch.as_ref())
+        {
+            soap::batch_held_tally(batch, &mut held)?;
+        }
         let mut released = Tally::default();
         for r in self.works_released.values() {
             released.add_lot(&r.lot)?;
@@ -2883,6 +3199,7 @@ impl RegionalIndustry {
                     && (w.kind == WorksKind::Glassworks) == w.glassworks.is_some()
                     && (w.kind == WorksKind::LimeKiln) == w.lime_fuel.is_some()
                     && (w.kind == WorksKind::SuperphosphateWorks) == w.superphosphate.is_some()
+                    && (w.kind == WorksKind::SoapWorks) == w.soapworks.is_some()
                     && w.glassworks
                         .is_none_or(|g| checked_batch(settings, g.input).is_ok())
                     && w.superphosphate.as_ref().is_none_or(|s| {
@@ -2898,6 +3215,19 @@ impl RegionalIndustry {
                             && s.den
                                 .iter()
                                 .all(|b| b.ready_day > b.mix_day && b.lot.mass_kg(e).is_ok())
+                    })
+                    && w.soapworks.as_ref().is_none_or(|s| {
+                        soap::checked_soap(settings, s.input).is_ok()
+                            && w.rate_change
+                                .as_ref()
+                                .map_or(w.grams_per_day, |c| c.grams_per_day)
+                                == s.input.batch_fat_grams.div_ceil(4)
+                            && s.in_batch.as_ref().is_none_or(|b| {
+                                b.days_done > 0
+                                    && b.days_done < b.days_total
+                                    && b.soap.validate(e).is_ok()
+                                    && b.mud_scum.validate(e).is_ok()
+                            })
                     })
                     && w.furnace.as_ref().is_none_or(|f| {
                         checked_furnace(
@@ -3317,6 +3647,7 @@ impl RegionalIndustry {
             }),
             kiln: None,
             superphosphate: None,
+            soap: None,
             haul_silver: 0,
             wages_silver: 0,
         };

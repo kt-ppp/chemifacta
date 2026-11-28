@@ -135,6 +135,9 @@ pub(crate) struct MarketState {
     pub(crate) lime: Option<crate::ceramics_market::WareMarkets>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) fertilizer: Option<crate::fertilizer_market::FertilizerMarkets>,
+    /// FAT1d: wash-based soap market and feedstock pools.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) soap: Option<crate::soap_market::SoapMarkets>,
 }
 
 impl MarketState {
@@ -166,6 +169,7 @@ impl MarketState {
                 crate::fertilizer_market::new_home(settings.default_population, f)
                     .expect("validated fertilizer market settings")
             }),
+            soap: None,
         }
     }
 }
@@ -218,12 +222,17 @@ fn city_curve(
     demand: f64,
 ) -> Result<crate::residual::Curve, EconomyError> {
     let curve = r.settings.curve();
-    Ok(
-        match crate::ceramics_market::soda_link(data, region, demand)? {
-            Some((elastic, fixed)) => curve.linked(elastic, fixed),
-            None => curve,
-        },
-    )
+    let glass = crate::ceramics_market::glass_soda_terms(data, region, demand)?;
+    let soap = crate::soap_market::soap_soda_terms(data, region, demand);
+    Ok(match (glass, soap) {
+        (None, None) => curve,
+        _ => {
+            let (gs, gf) = glass.unwrap_or((0.0, 0.0));
+            let (ss, sf) = soap.unwrap_or((0.0, 0.0));
+            let elastic = (1.0 - (gs + ss).min(0.99)).max(0.0);
+            curve.linked(elastic, gf + sf)
+        }
+    })
 }
 
 /// The marginal price after `supply` of the day at reference price `base`:
@@ -367,6 +376,7 @@ pub(crate) fn open_city(
     region: u32,
     settings: CityMarketSettings,
     fertilizer_soil: Option<crate::fertilizer_market::RegionSoilProfile>,
+    soap_hardness_mg_l: Option<f64>,
 ) -> Result<(), EconomyError> {
     require(region >= 2, "the founding region keeps its own market")?;
     require(
@@ -394,6 +404,19 @@ pub(crate) fn open_city(
     crate::iron_market::open_city(data, region);
     crate::ceramics_market::open_city(data, region);
     crate::fertilizer_market::on_open_city(data, region, &city, fertilizer_soil)?;
+    let mult = city
+        .settings
+        .demand_multipliers
+        .iter()
+        .find(|d| d.component == "Na2CO3")
+        .map_or(1.0, |d| d.multiplier);
+    crate::soap_market::add_city(
+        data,
+        region,
+        city.settings.population,
+        mult,
+        soap_hardness_mg_l.unwrap_or(0.0),
+    )?;
     Ok(())
 }
 

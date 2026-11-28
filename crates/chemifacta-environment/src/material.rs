@@ -314,31 +314,7 @@ impl Hash for Stock {
     fn hash<H: Hasher>(&self, state: &mut H) {
         // Exact equality still resolves every hash collision. Cached hashes
         // are derived only; map iteration never selects a simulation result.
-        let fingerprint = self
-            .0
-            .as_ref()
-            .filter(|d| !d.entries.is_empty())
-            .map(|data| {
-                *data.fingerprint.get_or_init(|| {
-                    // Equal chemicals have equal model identities (or, when
-                    // the identity is 0, equal formulas), so this agrees with
-                    // Eq without hashing every formula string (W4).
-                    let mut hash = FastHasher::default();
-                    for (c, m) in &data.entries {
-                        if c.model_identity != 0 {
-                            hash.write_u64(u64::from(c.model_identity));
-                        } else {
-                            hash.write(c.formula().as_bytes());
-                        }
-                        hash.write_u64(c.phase as u64);
-                        hash.write_u64(m.0 as u64);
-                        hash.write_u64((m.0 >> 64) as u64);
-                    }
-                    hash.finish()
-                })
-            })
-            .unwrap_or(0);
-        state.write_u64(fingerprint);
+        state.write_u64(self.fingerprint());
     }
 }
 impl Serialize for Stock {
@@ -393,64 +369,144 @@ impl From<Stock> for Vec<Material> {
     }
 }
 impl Stock {
+    #[inline]
+    pub(crate) fn fingerprint(&self) -> u64 {
+        self.0
+            .as_ref()
+            .filter(|d| !d.entries.is_empty())
+            .map(|data| {
+                *data.fingerprint.get_or_init(|| {
+                    // Equal chemicals have equal model identities (or, when
+                    // the identity is 0, equal formulas), so this agrees with
+                    // Eq without hashing every formula string (W4).
+                    let mut hash = FastHasher::default();
+                    for (c, m) in &data.entries {
+                        if c.model_identity != 0 {
+                            hash.write_u64(u64::from(c.model_identity));
+                        } else {
+                            hash.write(c.formula().as_bytes());
+                        }
+                        hash.write_u64(c.phase as u64);
+                        hash.write_u64(m.0 as u64);
+                        hash.write_u64((m.0 >> 64) as u64);
+                    }
+                    hash.finish()
+                })
+            })
+            .unwrap_or(0)
+    }
     /// The same two checked additions and complete-mixing division as a reach
     /// update, keeping temporary arrival/mixed entries off the Arc heap.
     /// `deficit` is the water (µg) withdrawals took from the reach's holdup
     /// (BAL3): the arriving water first restores it, at most all of it, and
     /// only the rest of the arriving volume flows on. With no deficit the
     /// reach discharges exactly its arriving volume, as before.
+    pub(crate) fn mix_reach_fast(
+        &self,
+        upstream: &Self,
+        natural: &Self,
+        deficit: u128,
+        before_water: Micrograms,
+        nat_water: Micrograms,
+    ) -> Result<(Self, Self, Micrograms, Micrograms)> {
+        let up_water = upstream.water_mass().0;
+        let water = up_water.checked_add(nat_water.0).ok_or(Error::Overflow)?;
+        let available = before_water.0.checked_add(water).ok_or(Error::Overflow)?;
+        let outflow = water - deficit.min(water);
+
+        let a = self.items();
+        let b = upstream.items();
+        let c = natural.items();
+        let (mut i, mut j, mut k) = (0, 0, 0);
+        let (mut s_sum, mut u_sum, mut n_sum) = (0u128, 0u128, 0u128);
+        let cap = a.len().max(b.len()).max(c.len()) + 4;
+        let mut remaining = Vec::with_capacity(cap);
+        let mut discharged = if outflow != 0 {
+            Vec::with_capacity(cap)
+        } else {
+            Vec::new()
+        };
+        let (mut rem_water, mut dis_water) = (0u128, 0u128);
+
+        while i < a.len() || j < b.len() || k < c.len() {
+            let mut key: Option<&Chemical> = None;
+            if let Some((ca, _)) = a.get(i) {
+                key = Some(ca);
+            }
+            if let Some((cb, _)) = b.get(j)
+                && key.is_none_or(|cur| cb < cur)
+            {
+                key = Some(cb);
+            }
+            if let Some((cc, _)) = c.get(k)
+                && key.is_none_or(|cur| cc < cur)
+            {
+                key = Some(cc);
+            }
+            let chem = key.expect("non-empty cursor");
+            let mut sum = 0u128;
+            if let Some((ca, ma)) = a.get(i)
+                && ca == chem
+            {
+                s_sum = s_sum.checked_add(ma.0).ok_or(Error::Overflow)?;
+                sum = sum.checked_add(ma.0).ok_or(Error::Overflow)?;
+                i += 1;
+            }
+            if let Some((cb, mb)) = b.get(j)
+                && cb == chem
+            {
+                u_sum = u_sum.checked_add(mb.0).ok_or(Error::Overflow)?;
+                sum = sum.checked_add(mb.0).ok_or(Error::Overflow)?;
+                j += 1;
+            }
+            if let Some((cc, mc)) = c.get(k)
+                && cc == chem
+            {
+                n_sum = n_sum.checked_add(mc.0).ok_or(Error::Overflow)?;
+                sum = sum.checked_add(mc.0).ok_or(Error::Overflow)?;
+                k += 1;
+            }
+            let is_water = chem.model_identity == 1 && chem.phase == Phase::Liquid;
+            let amount = if outflow != 0 {
+                sum.checked_mul(outflow).ok_or(Error::Overflow)? / available
+            } else {
+                0
+            };
+            let rem = sum - amount;
+            if rem != 0 {
+                if is_water {
+                    rem_water = rem;
+                }
+                remaining.push((chem.clone(), Micrograms(rem)));
+            }
+            if amount != 0 {
+                if is_water {
+                    dis_water = amount;
+                }
+                discharged.push((chem.clone(), Micrograms(amount)));
+            }
+        }
+        let arrival_total = u_sum.checked_add(n_sum).ok_or(Error::Overflow)?;
+        s_sum.checked_add(arrival_total).ok_or(Error::Overflow)?;
+        Ok((
+            Self::from_sorted_with_water(remaining, Micrograms(rem_water)),
+            Self::from_sorted_with_water(discharged, Micrograms(dis_water)),
+            Micrograms(water),
+            Micrograms(rem_water),
+        ))
+    }
+    #[cfg(test)]
     pub(crate) fn mix_reach(
         &self,
         upstream: &Self,
         natural: &Self,
         deficit: u128,
     ) -> Result<(Self, Self, Micrograms)> {
-        let arrival_total = upstream
-            .total()?
-            .0
-            .checked_add(natural.total()?.0)
-            .ok_or(Error::Overflow)?;
-        self.total()?
-            .0
-            .checked_add(arrival_total)
-            .ok_or(Error::Overflow)?;
-        let water = upstream
-            .water_mass()
-            .0
-            .checked_add(natural.water_mass().0)
-            .ok_or(Error::Overflow)?;
-        let available = self
-            .water_mass()
-            .0
-            .checked_add(water)
-            .ok_or(Error::Overflow)?;
-        let mut remaining = self.items().to_vec();
-        for (c, m) in upstream.iter().chain(natural.iter()) {
-            match remaining.binary_search_by(|(key, _)| key.cmp(c)) {
-                Ok(i) => {
-                    remaining[i].1.0 = remaining[i].1.0.checked_add(m.0).ok_or(Error::Overflow)?
-                }
-                Err(i) => remaining.insert(i, (c.clone(), *m)),
-            }
-        }
-        let outflow = water - deficit.min(water);
-        let mut discharged = Vec::new();
-        if outflow != 0 {
-            discharged.reserve(remaining.len());
-            for (c, m) in &mut remaining {
-                let amount = m.0.checked_mul(outflow).ok_or(Error::Overflow)? / available;
-                if amount != 0 {
-                    discharged.push((c.clone(), Micrograms(amount)));
-                    m.0 -= amount;
-                }
-            }
-            remaining.retain(|(_, m)| m.0 != 0);
-        }
-        Ok((
-            Self::from_sorted(remaining),
-            Self::from_sorted(discharged),
-            Micrograms(water),
-        ))
+        let before_water = self.water_mass();
+        let nat_water = natural.water_mass();
+        let (remaining, discharged, water, _) =
+            self.mix_reach_fast(upstream, natural, deficit, before_water, nat_water)?;
+        Ok((remaining, discharged, water))
     }
     /// Sum every component for a full inventory audit, without creating and
     /// invalidating an Arc-backed stock for each input compartment.
@@ -477,6 +533,29 @@ impl Stock {
                 water: OnceLock::new(),
             })))
         }
+    }
+    fn from_sorted_with_water(entries: Vec<(Chemical, Micrograms)>, water: Micrograms) -> Self {
+        if entries.is_empty() {
+            Self::default()
+        } else {
+            let water_cell = OnceLock::new();
+            let _ = water_cell.set(water);
+            Self(Some(Arc::new(StockData {
+                entries,
+                map: OnceLock::new(),
+                fingerprint: OnceLock::new(),
+                water: water_cell,
+            })))
+        }
+    }
+    pub fn items_slice(&self) -> &[(Chemical, Micrograms)] {
+        self.items()
+    }
+    pub fn add_stock(&mut self, other: &Self) -> Result<()> {
+        self.add(other)
+    }
+    pub fn all_gas(&self) -> bool {
+        self.items().iter().all(|(c, _)| c.phase == Phase::Gas)
     }
     fn items(&self) -> &[(Chemical, Micrograms)] {
         self.0
@@ -559,16 +638,80 @@ impl Stock {
         }
         if self.items().is_empty() {
             *self = other.clone();
-            return self.total().map(|_| ());
+            return Ok(());
         }
-        let entries = self.writable();
-        for (c, m) in other.iter() {
-            match entries.binary_search_by(|(key, _)| key.cmp(c)) {
-                Ok(i) => entries[i].1.0 = entries[i].1.0.checked_add(m.0).ok_or(Error::Overflow)?,
-                Err(i) => entries.insert(i, (c.clone(), *m)),
+        let a = self.items();
+        let b = other.items();
+        if a.len() == b.len()
+            && self
+                .0
+                .as_ref()
+                .is_some_and(|arc| Arc::strong_count(arc) == 1)
+            && a.iter().zip(b.iter()).all(|((ca, _), (cb, _))| ca == cb)
+        {
+            let mut total = 0u128;
+            let mut water = 0u128;
+            for ((ca, ma), (_, mb)) in a.iter().zip(b.iter()) {
+                let sum = ma.0.checked_add(mb.0).ok_or(Error::Overflow)?;
+                total = total.checked_add(sum).ok_or(Error::Overflow)?;
+                if ca.model_identity == 1 && ca.phase == Phase::Liquid {
+                    water = sum;
+                }
             }
+            let data = Arc::make_mut(self.0.as_mut().expect("non-empty"));
+            for ((_, dst), (_, src)) in data.entries.iter_mut().zip(b.iter()) {
+                dst.0 += src.0;
+            }
+            data.map.take();
+            data.fingerprint.take();
+            data.water = OnceLock::new();
+            let _ = data.water.set(Micrograms(water));
+            return Ok(());
         }
-        self.total().map(|_| ())
+        let (mut i, mut j) = (0, 0);
+        let mut total = 0u128;
+        let mut water = 0u128;
+        let mut merged = Vec::with_capacity(a.len() + b.len());
+        while i < a.len() || j < b.len() {
+            let (chem, mass) = match (a.get(i), b.get(j)) {
+                (Some((ca, ma)), Some((cb, mb))) => match ca.cmp(cb) {
+                    std::cmp::Ordering::Less => {
+                        i += 1;
+                        (ca, ma.0)
+                    }
+                    std::cmp::Ordering::Greater => {
+                        j += 1;
+                        (cb, mb.0)
+                    }
+                    std::cmp::Ordering::Equal => {
+                        i += 1;
+                        j += 1;
+                        (ca, ma.0.checked_add(mb.0).ok_or(Error::Overflow)?)
+                    }
+                },
+                (Some((ca, ma)), None) => {
+                    i += 1;
+                    (ca, ma.0)
+                }
+                (None, Some((cb, mb))) => {
+                    j += 1;
+                    (cb, mb.0)
+                }
+                (None, None) => break,
+            };
+            total = total.checked_add(mass).ok_or(Error::Overflow)?;
+            if chem.model_identity == 1 && chem.phase == Phase::Liquid {
+                water = mass;
+            }
+            merged.push((chem.clone(), Micrograms(mass)));
+        }
+        let data = Arc::make_mut(self.0.get_or_insert_with(|| Arc::new(StockData::default())));
+        data.entries = merged;
+        data.map.take();
+        data.fingerprint.take();
+        data.water = OnceLock::new();
+        let _ = data.water.set(Micrograms(water));
+        Ok(())
     }
     pub(crate) fn add_scaled(&mut self, other: &Self, count: usize) -> Result<()> {
         for (c, m) in other.iter() {
@@ -711,7 +854,6 @@ impl Hasher for FastHasher {
         self.write_u64(value as u64);
     }
 }
-pub(crate) type FastBuild = std::hash::BuildHasherDefault<FastHasher>;
 
 pub(crate) fn rounded_ug(kg: f64) -> Result<u128> {
     // Bound far below the float/u128 cast saturation edge.

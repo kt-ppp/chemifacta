@@ -1347,6 +1347,168 @@ impl World {
             Ok(industry.make_regenerative(works, economy, ledger_region(number))?)
         })
     }
+    /// FAT1d: quote building a soap works in region `number`.
+    pub fn quote_soap_works(
+        &self,
+        number: RegionNumber,
+        position: Position,
+        soap: chemifacta_economy::regional::works::SoapInput,
+    ) -> Result<chemifacta_economy::regional::works::WorksQuote> {
+        self.factory_allowed(number)?;
+        let state = self.region(number)?;
+        Ok(state
+            .industry
+            .quote_soap_works(&state.region, &self.economy, position, soap)?)
+    }
+    /// FAT1d: build a soap works in region `number`, opening the soap market on
+    /// first build.
+    pub fn build_soap_works(
+        &mut self,
+        number: RegionNumber,
+        position: Position,
+        soap: chemifacta_economy::regional::works::SoapInput,
+    ) -> Result<u64> {
+        self.factory_allowed(number)?;
+        let id = self.with_region(number, |region, industry, economy| {
+            Ok(industry.build_soap_works_for_planet_in(
+                region,
+                position,
+                soap,
+                economy,
+                ledger_region(number),
+            )?)
+        })?;
+        self.ensure_soap_markets()?;
+        Ok(id)
+    }
+    /// FAT1d: update a built soap works' next batch size, tallow blend, and fuel.
+    pub fn set_soapworks(
+        &mut self,
+        number: RegionNumber,
+        works: u64,
+        soap: chemifacta_economy::regional::works::SoapInput,
+    ) -> Result<()> {
+        self.with_region(number, |_, industry, _| {
+            Ok(industry.set_soapworks(works, soap)?)
+        })
+    }
+    /// FAT1d 「泥とかすを処分する」 silver cost in region `number`.
+    pub fn mud_scum_disposal_silver(&self, number: RegionNumber) -> Result<u64> {
+        Ok(self.region(number)?.industry.mud_scum_disposal_silver()?)
+    }
+    /// FAT1d 「泥とかすを処分する」 in region `number`: returns silver paid.
+    pub fn dispose_works_mud_scum(&mut self, number: RegionNumber) -> Result<u64> {
+        self.with_region(number, |region, industry, economy| {
+            Ok(industry.dispose_works_mud_scum(region, economy, ledger_region(number))?)
+        })
+    }
+    /// FAT1d: city river intake water hardness (`mg/L` as `CaCO3`). Generated for
+    /// unestablished slots with the exact same `Environment::from_region` function.
+    pub fn city_water_hardness_mg_l(&self, number: RegionNumber) -> Result<f64> {
+        if let Some(state) = self.regions.get(&number) {
+            return Ok(crate::soap_site::region_city_intake_hardness(
+                &state.region,
+                state.industry.environment(),
+            )?
+            .1);
+        }
+        let region = self.config.generate_region(self.seed, number)?;
+        let env = chemifacta_environment::Environment::from_region(region.truth())?;
+        Ok(crate::soap_site::region_city_intake_hardness(&region, &env)?.1)
+    }
+    /// FAT1d: whether region `number`'s city water intake target has been
+    /// analyzed (`CaCl2` and `MgCl2`) in `region.knowledge()`.
+    pub fn city_water_analyzed(&self, number: RegionNumber) -> Result<bool> {
+        let Some(state) = self.regions.get(&number) else {
+            return Ok(false);
+        };
+        let env = state.industry.environment();
+        let (intake_node, _) = crate::soap_site::region_city_intake_hardness(&state.region, env)?;
+        let node_targets = crate::soap_site::water_targets_by_node(&state.region, env)?;
+        let analyzed = crate::soap_site::analyzed_water_targets(&state.region);
+        Ok(node_targets
+            .get(&intake_node)
+            .is_some_and(|ts| ts.iter().any(|t| analyzed.contains(t))))
+    }
+    /// FAT1d: analyzed city river water hardness (`None` until analyzed).
+    pub fn analyzed_city_water_hardness_mg_l(&self, number: RegionNumber) -> Result<Option<f64>> {
+        if self.city_water_analyzed(number)? {
+            Ok(Some(self.city_water_hardness_mg_l(number)?))
+        } else {
+            Ok(None)
+        }
+    }
+    /// FAT1d: start the wash-based soap market if not started yet.
+    pub fn ensure_soap_markets(&mut self) -> Result<bool> {
+        if self.economy.soap_market_started() {
+            return Ok(false);
+        }
+        let mut hardness = BTreeMap::new();
+        for &n in self.regions.keys() {
+            hardness.insert(n, self.city_water_hardness_mg_l(n)?);
+        }
+        Ok(self.economy.ensure_soap_market(hardness)?)
+    }
+    /// FAT1d: read-only soap & feedstock view of region `number`'s city.
+    pub fn soap_market_view(
+        &self,
+        number: RegionNumber,
+    ) -> Result<Option<chemifacta_economy::SoapMarketView>> {
+        let hardness = self.city_water_hardness_mg_l(number)?;
+        Ok(self.economy.soap_market_view(number, hardness)?)
+    }
+    /// FAT1d: set daily buying rate (`kg/day`, 0 stops) of tallow or coconut oil
+    /// in region `number`.
+    pub fn set_soap_feed_order(
+        &mut self,
+        number: RegionNumber,
+        feedstock: chemifacta_economy::Feedstock,
+        kg_per_day: f64,
+    ) -> Result<()> {
+        self.ensure_soap_markets()?;
+        Ok(self
+            .economy
+            .set_soap_feed_order(number, feedstock, kg_per_day)?)
+    }
+    /// FAT1d: quote selling region `number`'s soap at its city market.
+    pub fn quote_soap_sale(&self, number: RegionNumber) -> Result<chemifacta_economy::SoapQuote> {
+        let state = self.region(number)?;
+        let (kg, active, mean_mm, free_alkali) = state.industry.soap_sale_properties()?;
+        Ok(self
+            .economy
+            .soap_quote_in(number, kg, active, mean_mm, free_alkali)?)
+    }
+    /// FAT1d: freight of region `number`'s soap from its places to its city.
+    pub fn soap_sale_freight(&self, number: RegionNumber) -> Result<u64> {
+        let state = self.region(number)?;
+        Ok(state
+            .industry
+            .item_sale_freight(&state.region, chemifacta_economy::regional::works::SOAP)?)
+    }
+    /// FAT1d: sell region `number`'s warehouse soap at its city market, booking
+    /// regional haul freight after the receipt.
+    pub fn sell_soap(
+        &mut self,
+        number: RegionNumber,
+    ) -> Result<chemifacta_economy::MarketSaleReport> {
+        self.with_region(number, |region, industry, economy| {
+            let item = chemifacta_economy::regional::works::SOAP;
+            let kg = industry.works_item_kg(item)?;
+            let freight = industry.item_sale_freight(region, item)?;
+            let (_, active, mean_mm, free_alkali) = industry.soap_sale_properties()?;
+            let sale = economy.sell_soap_in(number, kg, active, mean_mm, free_alkali, 0)?;
+            if freight > 0 {
+                economy.expense_in(
+                    LedgerCategory::Transport,
+                    freight,
+                    saved::LEDGER_TRANSPORT,
+                    ledger_region(number),
+                )?;
+            }
+            industry.take_soap_for_sale()?;
+            Ok(sale)
+        })
+    }
     /// CER1d 「市場で売る」 the region's glass or quicklime (all of it) at its
     /// city: the quote, read only.
     pub fn quote_ware(
@@ -1648,7 +1810,8 @@ impl World {
                 let soil = (!economy.is_legacy_archive())
                     .then(|| self.soil_profile(n))
                     .transpose()?;
-                economy.open_city_market_with_soil(n, settings, soil)?;
+                let hardness = self.city_water_hardness_mg_l(n)?;
+                economy.open_city_market_with_region_data(n, settings, soil, Some(hardness))?;
             }
             economy.ensure_residual_market()?;
             self.economy = economy;
@@ -1780,8 +1943,13 @@ impl World {
             let soil = (!next.economy.is_legacy_archive())
                 .then(|| next.soil_profile(number))
                 .transpose()?;
-            next.economy
-                .open_city_market_with_soil(number, settings, soil)?;
+            let hardness = next.city_water_hardness_mg_l(number)?;
+            next.economy.open_city_market_with_region_data(
+                number,
+                settings,
+                soil,
+                Some(hardness),
+            )?;
         }
         *self = next;
         Ok(base)
@@ -1926,6 +2094,13 @@ impl World {
         self.check_calendar()?;
         // Planet saves from before W3: open the missing city markets first.
         self.ensure_city_markets()?;
+        if self.economy.soap_market_started() {
+            let mut hardness = BTreeMap::new();
+            for &n in self.regions.keys() {
+                hardness.insert(n, self.city_water_hardness_mg_l(n)?);
+            }
+            self.economy.update_soap_hardness(hardness)?;
+        }
         // Regions in number order share one budget of committable silver.
         let mut budget = RegionalIndustry::day_budget(&self.economy, extra)?;
         let staged = self.stage_regions(extra, external, &mut budget)?;
@@ -1950,6 +2125,15 @@ impl World {
             )?;
         }
         let today = self.economy.day();
+        for d in &economy.feedstock_deliveries {
+            let state = self
+                .regions
+                .get_mut(&d.region)
+                .ok_or(PlanetError::Missing("feedstock destination region"))?;
+            state
+                .industry
+                .receive_feedstock(d.feedstock, d.micrograms, today)?;
+        }
         let mut arrivals = Vec::new();
         for shipment in self.network.take_arrivals(today) {
             let q = &shipment.quote;

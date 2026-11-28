@@ -17,8 +17,8 @@ pub use world::WorldGrid;
 
 use serde::{Deserialize, Serialize};
 use std::{
-    collections::{BTreeMap, BTreeSet, HashMap, hash_map::Entry},
-    sync::Arc,
+    collections::{BTreeMap, BTreeSet},
+    sync::{Arc, OnceLock},
 };
 use thiserror::Error;
 
@@ -160,13 +160,34 @@ pub struct UnsupportedProcess {
     pub description: String,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct WaterMeta {
+    id: u32,
+    position: Point,
+    downstream: Option<u32>,
+    kind: WaterKind,
+    annual_input: Stock,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct LandMeta {
+    id: u32,
+    position: Point,
+}
+
 /// Derived topology and interned annual inputs, rebuilt on validated loading.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 struct Routing {
+    dense_slots: Vec<u32>,
     slots: BTreeMap<u32, usize>,
+    by_id_slots: Vec<usize>,
+    meta: Vec<WaterMeta>,
     downstream: Vec<Option<usize>>,
-    node_indices: Vec<usize>,
+    land_dense_slots: Vec<u32>,
+    land_slots: BTreeMap<u32, usize>,
+    land_meta: Vec<LandMeta>,
     annual_classes: Vec<Stock>,
+    annual_water: Vec<u128>,
     annual_class: Vec<usize>,
     annual_counts: Vec<usize>,
     /// Holdup water (µg) of each reach slot (BAL3): one day of the natural
@@ -177,11 +198,67 @@ struct Routing {
     lakes: Vec<u32>,
 }
 
+/// Lazy BTreeMap view for legacy `water_nodes()` / `land_cells()` callers; rebuilt only on demand.
+#[derive(Debug)]
+struct LazyMapCache<T>(OnceLock<BTreeMap<u32, T>>);
+impl<T> Default for LazyMapCache<T> {
+    fn default() -> Self {
+        Self(OnceLock::new())
+    }
+}
+impl<T> Clone for LazyMapCache<T> {
+    fn clone(&self) -> Self {
+        Self::default()
+    }
+}
+impl<T> PartialEq for LazyMapCache<T> {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
+}
+
 /// Owns all environmental inventories. No camera, LOD, region visibility or
 /// economic events are inputs. Save/restore through save_json/load_json only.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Debug, Clone)]
 pub struct Environment {
+    day: u64,
+    stocks: Arc<Vec<Stock>>,
+    land_stocks: Arc<Vec<Stock>>,
+    surfaces: Arc<Vec<Surface>>,
+    intakes: Arc<Vec<Intake>>,
+    air: AirModel,
+    initial: Stock,
+    ledger: BoundaryLedger,
+    last_plumes: Vec<Plume>,
+    world_grid: Option<WorldGrid>,
+    order: Arc<Vec<u32>>,
+    routing: Arc<Routing>,
+    audit: AuditCache,
+    deposits: DepositCache,
+    nodes_cache: LazyMapCache<WaterNode>,
+    land_cache: LazyMapCache<LandCell>,
+}
+
+impl PartialEq for Environment {
+    fn eq(&self, other: &Self) -> bool {
+        self.day == other.day
+            && self.stocks == other.stocks
+            && self.routing.meta == other.routing.meta
+            && self.land_stocks == other.land_stocks
+            && self.routing.land_meta == other.routing.land_meta
+            && self.surfaces == other.surfaces
+            && self.intakes == other.intakes
+            && self.air == other.air
+            && self.initial == other.initial
+            && self.ledger == other.ledger
+            && self.last_plumes == other.last_plumes
+            && self.world_grid == other.world_grid
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct EnvironmentWire {
     day: u64,
     #[serde(with = "shared")]
     nodes: Arc<BTreeMap<u32, WaterNode>>,
@@ -196,14 +273,69 @@ pub struct Environment {
     ledger: BoundaryLedger,
     last_plumes: Vec<Plume>,
     world_grid: Option<WorldGrid>,
-    #[serde(skip)]
-    order: Arc<Vec<u32>>,
-    #[serde(skip)]
-    routing: Arc<Routing>,
-    #[serde(skip)]
-    audit: AuditCache,
-    #[serde(skip)]
-    deposits: DepositCache,
+}
+
+impl Serialize for Environment {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> std::result::Result<S::Ok, S::Error> {
+        let mut nodes = BTreeMap::new();
+        for &slot in &self.routing.by_id_slots {
+            let m = &self.routing.meta[slot];
+            nodes.insert(
+                m.id,
+                WaterNode {
+                    id: m.id,
+                    position: m.position,
+                    downstream: m.downstream,
+                    kind: m.kind.clone(),
+                    stock: self.stocks[slot].clone(),
+                    annual_input: m.annual_input.clone(),
+                },
+            );
+        }
+        let mut land = BTreeMap::new();
+        for (slot, m) in self.routing.land_meta.iter().enumerate() {
+            land.insert(
+                m.id,
+                LandCell {
+                    id: m.id,
+                    position: m.position,
+                    stock: self.land_stocks[slot].clone(),
+                },
+            );
+        }
+        EnvironmentWire {
+            day: self.day,
+            nodes: Arc::new(nodes),
+            land: Arc::new(land),
+            surfaces: self.surfaces.clone(),
+            intakes: self.intakes.clone(),
+            air: self.air.clone(),
+            initial: self.initial.clone(),
+            ledger: self.ledger.clone(),
+            last_plumes: self.last_plumes.clone(),
+            world_grid: self.world_grid.clone(),
+        }
+        .serialize(s)
+    }
+}
+
+impl<'de> Deserialize<'de> for Environment {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> std::result::Result<Self, D::Error> {
+        let w = EnvironmentWire::deserialize(d)?;
+        Self::from_parts(
+            w.day,
+            Arc::unwrap_or_clone(w.nodes),
+            Arc::unwrap_or_clone(w.land),
+            w.surfaces,
+            w.intakes,
+            w.air,
+            w.initial,
+            w.ledger,
+            w.last_plumes,
+            w.world_grid,
+        )
+        .map_err(serde::de::Error::custom)
+    }
 }
 
 /// Air deposition of yesterday's plumes (W4). `AirModel::deposit` is a pure
@@ -263,37 +395,112 @@ impl Environment {
                 "duplicate land cell",
             )?;
         }
-        let mut state = Self {
+        let mut state = Self::from_parts(
             day,
-            nodes: Arc::new(node_map),
-            land: Arc::new(land_map),
-            surfaces: Arc::new(surfaces),
-            intakes: Arc::new(intakes),
+            node_map,
+            land_map,
+            Arc::new(surfaces),
+            Arc::new(intakes),
             air,
-            initial: Stock::default(),
-            ledger: BoundaryLedger::default(),
-            last_plumes: Vec::new(),
-            world_grid: None,
-            order: Arc::default(),
-            routing: Arc::default(),
-            audit: AuditCache::default(),
-            deposits: DepositCache::default(),
-        };
+            Stock::default(),
+            BoundaryLedger::default(),
+            Vec::new(),
+            None,
+        )?;
         Arc::make_mut(&mut state.intakes).sort_by_key(|i| i.city_id);
         Arc::make_mut(&mut state.surfaces)
             .sort_by_key(|s| (s.target, s.position.x_m, s.position.z_m));
         state.initial = state.present()?;
-        state.rebuild()?;
         state.validate()?;
         Ok(state)
+    }
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn from_parts(
+        day: u64,
+        node_map: BTreeMap<u32, WaterNode>,
+        land_map: BTreeMap<u32, LandCell>,
+        surfaces: Arc<Vec<Surface>>,
+        intakes: Arc<Vec<Intake>>,
+        air: AirModel,
+        initial: Stock,
+        ledger: BoundaryLedger,
+        last_plumes: Vec<Plume>,
+        world_grid: Option<WorldGrid>,
+    ) -> Result<Self> {
+        let mut state = Self {
+            day,
+            stocks: Arc::default(),
+            land_stocks: Arc::default(),
+            surfaces,
+            intakes,
+            air,
+            initial,
+            ledger,
+            last_plumes,
+            world_grid,
+            order: Arc::default(),
+            routing: Arc::default(),
+            audit: AuditCache::default(),
+            deposits: DepositCache::default(),
+            nodes_cache: LazyMapCache::default(),
+            land_cache: LazyMapCache::default(),
+        };
+        state.rebuild_from_map(node_map, land_map)?;
+        Ok(state)
+    }
+    #[inline]
+    fn slot_of(&self, id: u32) -> Option<usize> {
+        if let Some(&s) = self.routing.dense_slots.get(id as usize) {
+            return (s != u32::MAX).then_some(s as usize);
+        }
+        self.routing.slots.get(&id).copied()
+    }
+    #[inline]
+    fn land_slot_of(&self, id: u32) -> Option<usize> {
+        if let Some(&s) = self.routing.land_dense_slots.get(id as usize) {
+            return (s != u32::MAX).then_some(s as usize);
+        }
+        self.routing.land_slots.get(&id).copied()
+    }
+    #[inline]
+    pub fn contains_land_cell(&self, id: u32) -> bool {
+        self.land_slot_of(id).is_some()
+    }
+    #[inline]
+    pub fn water_node_stock(&self, id: u32) -> Option<&Stock> {
+        let slot = self.slot_of(id)?;
+        Some(&self.stocks[slot])
+    }
+    #[inline]
+    pub fn water_node_kind(&self, id: u32) -> Option<&WaterKind> {
+        let slot = self.slot_of(id)?;
+        Some(&self.routing.meta[slot].kind)
+    }
+    #[inline]
+    pub fn water_node_position(&self, id: u32) -> Option<Point> {
+        let slot = self.slot_of(id)?;
+        Some(self.routing.meta[slot].position)
+    }
+    #[inline]
+    pub fn water_node_downstream(&self, id: u32) -> Option<Option<u32>> {
+        let slot = self.slot_of(id)?;
+        Some(self.routing.meta[slot].downstream)
+    }
+    #[inline]
+    pub fn contains_water_node(&self, id: u32) -> bool {
+        self.slot_of(id).is_some()
+    }
+    #[inline]
+    pub fn water_node_len(&self) -> usize {
+        self.stocks.len()
     }
     /// Holdup water (µg) a reach keeps (BAL3): one day of the natural water of
     /// its catchment. A reach below it (after withdrawals) restores it from
     /// its arriving water before the rest flows on. None for a lake or an
     /// unknown node.
     pub fn reach_holdup(&self, node: u32) -> Option<Micrograms> {
-        let slot = *self.routing.slots.get(&node)?;
-        matches!(self.nodes[&node].kind, WaterKind::Reach)
+        let slot = self.slot_of(node)?;
+        matches!(self.routing.meta[slot].kind, WaterKind::Reach)
             .then(|| Micrograms(self.routing.holdups[slot]))
     }
 
@@ -303,6 +510,23 @@ impl Environment {
     /// dry-season minimum flow will be exposed here for intake checks.
     pub fn reach_min_daily_flow(&self, node: u32) -> Option<Micrograms> {
         self.reach_holdup(node)
+    }
+    /// Sum of minimum daily flows (µg/day) of all reaches draining directly into `target`.
+    pub fn tributary_min_daily_flow(&self, target: u32) -> Result<Micrograms> {
+        let target_slot = self
+            .slot_of(target)
+            .ok_or_else(|| Error::Invalid("missing water node".into()))?;
+        let mut total = 0u128;
+        for (slot, meta) in self.routing.meta.iter().enumerate() {
+            if self.routing.downstream[slot] == Some(target_slot)
+                && matches!(meta.kind, WaterKind::Reach)
+            {
+                total = total
+                    .checked_add(self.routing.holdups[slot])
+                    .ok_or(Error::Overflow)?;
+            }
+        }
+        Ok(Micrograms(total))
     }
     /// Water (µg) that the daily update `day` with these `emissions` routes
     /// into `node` (BAL3): water released into the network that reaches it
@@ -316,20 +540,16 @@ impl Environment {
         day: u64,
         emissions: &[Emission],
     ) -> Result<Micrograms> {
-        let target = *self
-            .routing
-            .slots
-            .get(&node)
+        let target = self
+            .slot_of(node)
             .ok_or_else(|| Error::Invalid("missing arrival node".into()))?;
         let mut incoming = vec![0u128; self.order.len()];
         // Slots downstream of a lake, whose arrival this preview cannot give.
         let mut unknown = vec![false; self.order.len()];
         for e in emissions {
             if let Release::Water(id) = e.release {
-                let slot = *self
-                    .routing
-                    .slots
-                    .get(&id)
+                let slot = self
+                    .slot_of(id)
                     .ok_or_else(|| Error::Invalid("missing water release".into()))?;
                 incoming[slot] = incoming[slot]
                     .checked_add(e.stock.water_mass().0)
@@ -337,7 +557,7 @@ impl Environment {
             }
         }
         let phase = u128::from((day.max(1) - 1) % 365);
-        for (slot, id) in self.order.iter().enumerate() {
+        for (slot, meta) in self.routing.meta.iter().enumerate() {
             if slot == target {
                 ensure(!unknown[slot], "arrival below a lake")?;
                 return Ok(Micrograms(incoming[slot]));
@@ -345,17 +565,17 @@ impl Environment {
             let Some(next) = self.routing.downstream[slot] else {
                 continue;
             };
-            let node = &self.nodes[id];
-            if !matches!(node.kind, WaterKind::Reach) {
+            if !matches!(meta.kind, WaterKind::Reach) {
                 unknown[next] = true;
                 continue;
             }
             unknown[next] |= unknown[slot];
-            let annual = node.annual_input.water_mass().0;
+            let annual = meta.annual_input.water_mass().0;
             let natural = annual.checked_mul(phase + 1).ok_or(Error::Overflow)? / 365
                 - annual.checked_mul(phase).ok_or(Error::Overflow)? / 365;
             let arrival = incoming[slot].checked_add(natural).ok_or(Error::Overflow)?;
-            let deficit = self.routing.holdups[slot].saturating_sub(node.stock.water_mass().0);
+            let deficit =
+                self.routing.holdups[slot].saturating_sub(self.stocks[slot].water_mass().0);
             incoming[next] = incoming[next]
                 .checked_add(arrival - deficit.min(arrival))
                 .ok_or(Error::Overflow)?;
@@ -365,20 +585,16 @@ impl Environment {
     /// Immediate conservative extraction before production. This is a transfer
     /// to a caller-owned parcel, recorded as water export in this subsystem.
     pub fn extract_water(&mut self, node: u32, liters: u64) -> Result<Stock> {
-        let mut stock = self
-            .nodes
-            .get(&node)
-            .ok_or_else(|| Error::Invalid("missing extraction node".into()))?
-            .stock
-            .clone();
+        let slot = self
+            .slot_of(node)
+            .ok_or_else(|| Error::Invalid("missing extraction node".into()))?;
+        let mut stock = self.stocks[slot].clone();
         let parcel = stock.withdraw_water(u128::from(liters) * 1_000_000_000)?;
         let mut exported = self.ledger.water_exports.clone();
         exported.add(&parcel)?;
         self.audit = AuditCache::default();
-        Arc::make_mut(&mut self.nodes)
-            .get_mut(&node)
-            .expect("checked extraction node")
-            .stock = stock;
+        self.nodes_cache = LazyMapCache::default();
+        Arc::make_mut(&mut self.stocks)[slot] = stock;
         self.ledger.water_exports = exported;
         Ok(parcel)
     }
@@ -388,12 +604,10 @@ impl Environment {
     /// `extract_water`, a transfer to a caller-owned parcel recorded as water
     /// export in this subsystem.
     pub fn extract_parcel(&mut self, node: u32, parcel: &Stock) -> Result<Stock> {
-        let mut stock = self
-            .nodes
-            .get(&node)
-            .ok_or_else(|| Error::Invalid("missing extraction node".into()))?
-            .stock
-            .clone();
+        let slot = self
+            .slot_of(node)
+            .ok_or_else(|| Error::Invalid("missing extraction node".into()))?;
+        let mut stock = self.stocks[slot].clone();
         for (c, m) in parcel.entries() {
             if m.0 > stock.mass(c).0 {
                 return Err(Error::Invalid("parcel withdrawal exceeds stock".into()));
@@ -403,30 +617,55 @@ impl Environment {
         let mut exported = self.ledger.water_exports.clone();
         exported.add(parcel)?;
         self.audit = AuditCache::default();
-        Arc::make_mut(&mut self.nodes)
-            .get_mut(&node)
-            .expect("checked extraction node")
-            .stock = stock;
+        self.nodes_cache = LazyMapCache::default();
+        Arc::make_mut(&mut self.stocks)[slot] = stock;
         self.ledger.water_exports = exported;
         Ok(parcel.clone())
     }
     pub fn lake_node(&self) -> Option<u32> {
-        if self.order.len() == self.nodes.len() && !self.nodes.is_empty() {
+        if self.order.len() == self.stocks.len() && !self.stocks.is_empty() {
             return self.routing.lakes.first().copied();
         }
-        self.nodes
-            .values()
-            .find(|n| matches!(n.kind, WaterKind::Lake { .. }))
-            .map(|n| n.id)
+        None
     }
     pub fn day(&self) -> u64 {
         self.day
     }
     pub fn water_nodes(&self) -> &BTreeMap<u32, WaterNode> {
-        &self.nodes
+        self.nodes_cache.0.get_or_init(|| {
+            let mut map = BTreeMap::new();
+            for &slot in &self.routing.by_id_slots {
+                let m = &self.routing.meta[slot];
+                map.insert(
+                    m.id,
+                    WaterNode {
+                        id: m.id,
+                        position: m.position,
+                        downstream: m.downstream,
+                        kind: m.kind.clone(),
+                        stock: self.stocks[slot].clone(),
+                        annual_input: m.annual_input.clone(),
+                    },
+                );
+            }
+            map
+        })
     }
     pub fn land_cells(&self) -> &BTreeMap<u32, LandCell> {
-        &self.land
+        self.land_cache.0.get_or_init(|| {
+            let mut map = BTreeMap::new();
+            for (slot, m) in self.routing.land_meta.iter().enumerate() {
+                map.insert(
+                    m.id,
+                    LandCell {
+                        id: m.id,
+                        position: m.position,
+                        stock: self.land_stocks[slot].clone(),
+                    },
+                );
+            }
+            map
+        })
     }
     pub fn intakes(&self) -> &[Intake] {
         &self.intakes
@@ -444,9 +683,13 @@ impl Environment {
         self.world_grid.as_ref()
     }
 
-    fn rebuild(&mut self) -> Result<()> {
-        let mut degrees: BTreeMap<u32, usize> = self.nodes.keys().map(|id| (*id, 0)).collect();
-        for (id, node) in self.nodes.iter() {
+    fn rebuild_from_map(
+        &mut self,
+        mut node_map: BTreeMap<u32, WaterNode>,
+        land_map: BTreeMap<u32, LandCell>,
+    ) -> Result<()> {
+        let mut degrees: BTreeMap<u32, usize> = node_map.keys().map(|id| (*id, 0)).collect();
+        for (id, node) in &node_map {
             ensure(*id == node.id, "water id mismatch")?;
             if let Some(next) = node.downstream {
                 *degrees
@@ -458,10 +701,10 @@ impl Environment {
             .iter()
             .filter_map(|(id, n)| (*n == 0).then_some(*id))
             .collect();
-        let mut order = Vec::with_capacity(self.nodes.len());
+        let mut order = Vec::with_capacity(node_map.len());
         while let Some(id) = ready.pop_first() {
             order.push(id);
-            if let Some(next) = self.nodes[&id].downstream {
+            if let Some(next) = node_map[&id].downstream {
                 let n = degrees.get_mut(&next).expect("checked id");
                 *n -= 1;
                 if *n == 0 {
@@ -469,80 +712,147 @@ impl Environment {
                 }
             }
         }
-        self.order = Arc::new(order);
-        ensure(
-            self.order.len() == self.nodes.len(),
-            "cyclic drainage network",
-        )?;
+        ensure(order.len() == node_map.len(), "cyclic drainage network")?;
+        let lakes = node_map
+            .values()
+            .filter(|n| matches!(n.kind, WaterKind::Lake { .. }))
+            .map(|n| n.id)
+            .collect();
+        let max_id = node_map.keys().next_back().copied().unwrap_or(0) as usize;
+        let dense_slots =
+            if !node_map.is_empty() && max_id <= node_map.len().saturating_mul(2) + 1024 {
+                let mut d = vec![u32::MAX; max_id + 1];
+                for (i, &id) in order.iter().enumerate() {
+                    d[id as usize] = i as u32;
+                }
+                d
+            } else {
+                Vec::new()
+            };
+        let slots: BTreeMap<u32, usize> =
+            order.iter().enumerate().map(|(i, id)| (*id, i)).collect();
+        let by_id_slots: Vec<usize> = slots.values().copied().collect();
+        let mut land_meta = Vec::with_capacity(land_map.len());
+        let mut land_stocks = Vec::with_capacity(land_map.len());
+        let mut land_slots = BTreeMap::new();
+        for (id, cell) in land_map {
+            ensure(id == cell.id, "land id mismatch")?;
+            land_slots.insert(id, land_meta.len());
+            land_meta.push(LandMeta {
+                id: cell.id,
+                position: cell.position,
+            });
+            land_stocks.push(cell.stock);
+        }
+        let max_land_id = land_meta.last().map(|m| m.id as usize).unwrap_or(0);
+        let land_dense_slots =
+            if !land_meta.is_empty() && max_land_id <= land_meta.len().saturating_mul(2) + 1024 {
+                let mut d = vec![u32::MAX; max_land_id + 1];
+                for (i, m) in land_meta.iter().enumerate() {
+                    d[m.id as usize] = i as u32;
+                }
+                d
+            } else {
+                Vec::new()
+            };
         let mut routing = Routing {
-            lakes: self
-                .nodes
-                .values()
-                .filter(|n| matches!(n.kind, WaterKind::Lake { .. }))
-                .map(|n| n.id)
-                .collect(),
-            slots: self
-                .order
-                .iter()
-                .enumerate()
-                .map(|(i, id)| (*id, i))
-                .collect(),
+            dense_slots,
+            slots,
+            by_id_slots,
+            land_dense_slots,
+            land_slots,
+            land_meta,
+            lakes,
             ..Routing::default()
         };
-        // Only immutable entries participate in Ord; OnceLock view/hash caches
-        // are excluded from Eq/Ord/Hash and cannot change a dictionary key.
         #[allow(clippy::mutable_key_type)]
         let mut classes = BTreeMap::new();
-        let node_indices: BTreeMap<_, _> = self
-            .nodes
-            .keys()
-            .enumerate()
-            .map(|(i, id)| (*id, i))
-            .collect();
-        for id in self.order.iter() {
-            let node = &self.nodes[id];
-            routing.node_indices.push(node_indices[id]);
+        let mut stocks = Vec::with_capacity(order.len());
+        routing.meta.reserve(order.len());
+        for &id in &order {
+            let node = node_map.remove(&id).expect("ordered id");
             routing
                 .downstream
-                .push(node.downstream.map(|id| routing.slots[&id]));
+                .push(node.downstream.map(|d| routing.slots[&d]));
             let next = classes.len();
             let class = *classes.entry(node.annual_input.clone()).or_insert(next);
             if class == routing.annual_classes.len() {
+                routing.annual_water.push(node.annual_input.water_mass().0);
                 routing.annual_classes.push(node.annual_input.clone());
                 routing.annual_counts.push(0);
             }
             routing.annual_class.push(class);
             routing.annual_counts[class] += 1;
+            routing.meta.push(WaterMeta {
+                id: node.id,
+                position: node.position,
+                downstream: node.downstream,
+                kind: node.kind,
+                annual_input: node.annual_input,
+            });
+            stocks.push(node.stock);
         }
         // Reach holdups: natural annual water accumulated downstream through
-        // reaches only (a lake starts its own account), one day of it. Order
-        // is topological, so every upstream slot is final before its
-        // downstream one. Saturating: a sum beyond u128 only arises from
-        // inputs whose daily update is rejected as an overflow anyway.
-        let mut natural = vec![0u128; self.order.len()];
-        routing.holdups = vec![0; self.order.len()];
-        for (slot, id) in self.order.iter().enumerate() {
-            let node = &self.nodes[id];
-            if !matches!(node.kind, WaterKind::Reach) {
+        // reaches only (a lake starts its own account), one day of it.
+        let mut natural = vec![0u128; order.len()];
+        routing.holdups = vec![0; order.len()];
+        for slot in 0..order.len() {
+            if !matches!(routing.meta[slot].kind, WaterKind::Reach) {
                 continue;
             }
-            natural[slot] = natural[slot].saturating_add(node.annual_input.water_mass().0);
+            natural[slot] =
+                natural[slot].saturating_add(routing.meta[slot].annual_input.water_mass().0);
             routing.holdups[slot] = natural[slot] / 365;
             if let Some(next) = routing.downstream[slot]
-                && matches!(self.nodes[&self.order[next]].kind, WaterKind::Reach)
+                && matches!(routing.meta[next].kind, WaterKind::Reach)
             {
                 natural[next] = natural[next].saturating_add(natural[slot]);
             }
         }
+        self.order = Arc::new(order);
         self.routing = Arc::new(routing);
+        self.stocks = Arc::new(stocks);
+        self.land_stocks = Arc::new(land_stocks);
+        self.nodes_cache = LazyMapCache::default();
+        self.land_cache = LazyMapCache::default();
         Ok(())
+    }
+    fn rebuild(&mut self) -> Result<()> {
+        let mut node_map = BTreeMap::new();
+        for slot in 0..self.routing.meta.len() {
+            let m = &self.routing.meta[slot];
+            node_map.insert(
+                m.id,
+                WaterNode {
+                    id: m.id,
+                    position: m.position,
+                    downstream: m.downstream,
+                    kind: m.kind.clone(),
+                    stock: self.stocks[slot].clone(),
+                    annual_input: m.annual_input.clone(),
+                },
+            );
+        }
+        let mut land_map = BTreeMap::new();
+        for (slot, m) in self.routing.land_meta.iter().enumerate() {
+            land_map.insert(
+                m.id,
+                LandCell {
+                    id: m.id,
+                    position: m.position,
+                    stock: self.land_stocks[slot].clone(),
+                },
+            );
+        }
+        self.rebuild_from_map(node_map, land_map)
     }
     fn present(&self) -> Result<Stock> {
         Stock::sum(
-            self.nodes
-                .values()
-                .map(|node| &node.stock)
-                .chain(self.land.values().map(|cell| &cell.stock)),
+            self.stocks.iter().chain(
+                self.land_stocks
+                    .iter()
+                    .filter(|s| !s.items_slice().is_empty()),
+            ),
         )
     }
     /// Full audit of every water node and land cell against the boundary
@@ -582,31 +892,42 @@ impl Environment {
             grid.validate(self)?;
         }
         ensure(
-            !self.nodes.is_empty() && self.order.len() == self.nodes.len(),
+            !self.stocks.is_empty() && self.order.len() == self.stocks.len(),
             "empty/unbuilt drainage",
         )?;
-        for node in self.nodes.values() {
-            node.stock.validate()?;
-            node.annual_input.validate()?;
+        for (slot, meta) in self.routing.meta.iter().enumerate() {
+            let stock = &self.stocks[slot];
+            stock.validate()?;
+            meta.annual_input.validate()?;
             if let WaterKind::Lake {
                 area_m2,
                 annual_rain_mm,
                 annual_evaporation_mm,
                 capacity_liters,
-            } = node.kind
+            } = meta.kind
             {
                 ensure(
                     area_m2 > 0
                         && annual_rain_mm <= 100_000
                         && annual_evaporation_mm <= 100_000
-                        && node.stock.water_mass().0 <= u128::from(capacity_liters) * 1_000_000_000,
+                        && stock.water_mass().0 <= u128::from(capacity_liters) * 1_000_000_000,
                     "lake parameters/capacity",
                 )?;
             }
         }
-        for (id, cell) in self.land.iter() {
-            ensure(*id == cell.id, "land id mismatch")?;
-            cell.stock.validate()?;
+        ensure(
+            self.land_stocks.len() == self.routing.land_meta.len(),
+            "land length mismatch",
+        )?;
+        for (slot, (m, stock)) in self
+            .routing
+            .land_meta
+            .iter()
+            .zip(self.land_stocks.iter())
+            .enumerate()
+        {
+            ensure(self.land_slot_of(m.id) == Some(slot), "land id mismatch")?;
+            stock.validate()?;
         }
         let mut targets = BTreeSet::new();
         for s in self.surfaces.iter() {
@@ -619,7 +940,7 @@ impl Environment {
         let mut city_ids = BTreeSet::new();
         for intake in self.intakes.iter() {
             ensure(
-                city_ids.insert(intake.city_id) && self.nodes.contains_key(&intake.water_node),
+                city_ids.insert(intake.city_id) && self.contains_water_node(intake.water_node),
                 "invalid intake",
             )?;
         }
@@ -644,15 +965,13 @@ impl Environment {
     fn check_target(&self, target: SurfaceTarget) -> Result<()> {
         ensure(
             match target {
-                SurfaceTarget::Water(id) => self.nodes.contains_key(&id),
-                SurfaceTarget::Land(id) => self.land.contains_key(&id),
+                SurfaceTarget::Water(id) => self.contains_water_node(id),
+                SurfaceTarget::Land(id) => self.contains_land_cell(id),
             },
             "missing surface target",
         )
     }
-    /// Atomic daily update. On invalid input, overflow or unavailable water,
-    /// neither inventories nor date/diagnostics change.
-    pub fn advance_day(&mut self, mut forcing: DayForcing) -> Result<DayReport> {
+    fn validate_forcing(&self, forcing: &mut DayForcing) -> Result<()> {
         ensure(
             self.day.checked_add(1).ok_or(Error::Overflow)? == forcing.day,
             "expected next day",
@@ -675,35 +994,42 @@ impl Environment {
             e.stock.validate()?;
             match e.release {
                 Release::Water(id) => {
-                    ensure(self.nodes.contains_key(&id), "missing water release")?
+                    ensure(self.contains_water_node(id), "missing water release")?
                 }
-                Release::Land(id) => ensure(self.land.contains_key(&id), "missing land release")?,
-                Release::Air => ensure(
-                    e.stock
-                        .iter()
-                        .map(|(c, _)| c)
-                        .all(|c| c.phase() == Phase::Gas),
-                    "nongas air release",
-                )?,
+                Release::Land(id) => ensure(self.contains_land_cell(id), "missing land release")?,
+                Release::Air => ensure(e.stock.all_gas(), "nongas air release")?,
             }
         }
         ensure(
             forcing
                 .withdrawals_liters
                 .keys()
-                .all(|id| self.nodes.contains_key(id)),
+                .all(|&id| self.contains_water_node(id)),
             "missing withdrawal node",
         )?;
+        Ok(())
+    }
+    /// Atomic daily update. On invalid input, overflow or unavailable water,
+    /// neither inventories nor date/diagnostics change.
+    pub fn advance_day(&mut self, mut forcing: DayForcing) -> Result<DayReport> {
+        self.validate_forcing(&mut forcing)?;
         let mut next = self.clone();
-        let (report, present) = next.advance_inner(forcing)?;
-        // The present inventory was summed over the same final stocks while
-        // they were updated; tests (debug builds) also recompute it from
-        // every compartment.
-        let audit = next.audit_of(present?)?;
-        debug_assert_eq!(audit, next.full_conservation_audit()?);
-        ensure(audit.balanced, "daily conservation")?;
-        next.audit = AuditCache(Some(Arc::new(audit)));
+        let report = next.advance_day_validated(forcing)?;
         *self = next;
+        Ok(report)
+    }
+    /// In-place daily update for callers (`RegionalIndustry::stage_environment`)
+    /// that already work on a day copy and discard it on error.
+    pub fn advance_day_in_place(&mut self, mut forcing: DayForcing) -> Result<DayReport> {
+        self.validate_forcing(&mut forcing)?;
+        self.advance_day_validated(forcing)
+    }
+    fn advance_day_validated(&mut self, forcing: DayForcing) -> Result<DayReport> {
+        let (report, present) = self.advance_inner(forcing)?;
+        let audit = self.audit_of(present?)?;
+        debug_assert_eq!(audit, self.full_conservation_audit()?);
+        ensure(audit.balanced, "daily conservation")?;
+        self.audit = AuditCache(Some(Arc::new(audit)));
         Ok(report)
     }
     /// The daily update and, separately, the exact sum of all final water and
@@ -711,6 +1037,8 @@ impl Environment {
     /// as the audit that follows the update in the original order).
     fn advance_inner(&mut self, forcing: DayForcing) -> Result<(DayReport, Result<Stock>)> {
         self.audit = AuditCache::default();
+        self.nodes_cache = LazyMapCache::default();
+        self.land_cache = LazyMapCache::default();
         let previous_deposits = std::mem::take(&mut self.deposits).0;
         let mut deposits_today: Vec<DepositMemo> = Vec::new();
         let mut incoming = vec![Stock::default(); self.order.len()];
@@ -718,12 +1046,13 @@ impl Environment {
         for e in forcing.emissions {
             self.ledger.emissions.add(&e.stock)?;
             match e.release {
-                Release::Water(id) => incoming[self.routing.slots[&id]].add(&e.stock)?,
-                Release::Land(id) => Arc::make_mut(&mut self.land)
-                    .get_mut(&id)
-                    .expect("checked land")
-                    .stock
-                    .add(&e.stock)?,
+                Release::Water(id) => {
+                    incoming[self.slot_of(id).expect("checked id")].add(&e.stock)?
+                }
+                Release::Land(id) => {
+                    let slot = self.land_slot_of(id).expect("checked land");
+                    Arc::make_mut(&mut self.land_stocks)[slot].add(&e.stock)?;
+                }
                 Release::Air => {
                     let plume = Plume {
                         facility_id: e.facility_id,
@@ -758,13 +1087,12 @@ impl Environment {
                     for (target, stock) in deposits {
                         match target {
                             SurfaceTarget::Water(id) => {
-                                incoming[self.routing.slots[&id]].add(&stock)?
+                                incoming[self.slot_of(id).expect("checked id")].add(&stock)?
                             }
-                            SurfaceTarget::Land(id) => Arc::make_mut(&mut self.land)
-                                .get_mut(&id)
-                                .expect("checked land")
-                                .stock
-                                .add(&stock)?,
+                            SurfaceTarget::Land(id) => {
+                                let slot = self.land_slot_of(id).expect("checked land");
+                                Arc::make_mut(&mut self.land_stocks)[slot].add(&stock)?;
+                            }
                         }
                     }
                     self.ledger.air_exports.add(&exported)?;
@@ -789,12 +1117,13 @@ impl Environment {
             // Check lake rain too: only take the fast path when every prefix
             // of the original positive ledger additions is known to fit.
             let mut including_rain = input.clone();
-            for node in self.routing.lakes.iter().map(|id| &self.nodes[id]) {
+            for &lake_id in &self.routing.lakes {
+                let slot = self.slot_of(lake_id).expect("checked lake");
                 if let WaterKind::Lake {
                     area_m2,
                     annual_rain_mm,
                     ..
-                } = node.kind
+                } = self.routing.meta[slot].kind
                 {
                     including_rain.add(&annual_water_slice(
                         area_m2,
@@ -810,26 +1139,20 @@ impl Environment {
         if let Some(input) = aggregate {
             self.ledger.natural_inputs = input;
         }
-        let mut water = Vec::with_capacity(self.nodes.len());
-        // Memoize exact local inputs, never a "steady" classification. Every
-        // reach still receives its actual routed daily parcel and is audited.
-        #[allow(clippy::mutable_key_type)] // Stock caches never change equality/hash.
-        let mut reach_mixes = HashMap::with_hasher(FastBuild::default());
+        let n_nodes = self.stocks.len();
+        let mut water = Vec::with_capacity(n_nodes);
+        let mut reach_mixes = MixCache::with_capacity(n_nodes);
         let mut present = StockSum::default();
         let mut present_error = None;
         let mut flagged = Vec::new();
-        let nodes = Arc::make_mut(&mut self.nodes);
-        // Take disjoint mutable references by their precomputed sorted index.
-        // Each node occurs once in the validated topological order.
-        let mut ordered_nodes: Vec<_> = nodes.values_mut().map(Some).collect();
-        for (slot, id) in self.order.iter().enumerate() {
-            let node = ordered_nodes[self.routing.node_indices[slot]]
-                .take()
-                .expect("ordered id");
-            let before_water = node.stock.water_mass();
-            let class = self.routing.annual_class[slot];
-            // On exceptional quantities replay additions at their original
-            // nodes, preserving which error wins if a withdrawal also fails.
+        let routing = self.routing.clone();
+        let has_withdrawals = !forcing.withdrawals_liters.is_empty();
+        let stocks = Arc::make_mut(&mut self.stocks);
+        for (slot, stock) in stocks.iter_mut().enumerate() {
+            let node_meta = &routing.meta[slot];
+            let id = node_meta.id;
+            let before_water = stock.water_mass();
+            let class = routing.annual_class[slot];
             let natural = annual[class].as_ref().map_err(Clone::clone)?;
             if !aggregated {
                 self.ledger.natural_inputs.add(natural)?;
@@ -838,28 +1161,40 @@ impl Environment {
             let incoming_water;
             let mut rain_water = Micrograms(0);
             let mut evaporated_water = Micrograms(0);
-            let discharged = match node.kind {
+            let mut known_after_water = None;
+            let discharged = match node_meta.kind {
                 WaterKind::Reach => {
-                    // BAL3: water withdrawn from the holdup is restored from
-                    // today's arrival before the rest flows on.
-                    let deficit = self.routing.holdups[slot].saturating_sub(before_water.0);
-                    // Compare the exact pre-mix parcels before allocating an
-                    // arrival. The class identifies an immutable annual input,
-                    // and therefore the exact natural parcel on this day.
-                    match reach_mixes.entry((node.stock.clone(), upstream, class, deficit)) {
-                        Entry::Occupied(entry) => {
-                            let (remaining, discharged, water): &(Stock, Stock, Micrograms) =
-                                entry.get();
-                            node.stock = remaining.clone();
-                            incoming_water = *water;
-                            discharged.clone()
+                    let deficit = routing.holdups[slot].saturating_sub(before_water.0);
+                    match reach_mixes.get(stock, &upstream, class, deficit) {
+                        Ok(hit) => {
+                            *stock = hit.remaining.clone();
+                            incoming_water = hit.incoming_water;
+                            known_after_water = Some(hit.after_water);
+                            hit.discharged.clone()
                         }
-                        Entry::Vacant(entry) => {
-                            let (remaining, discharged, water) =
-                                node.stock.mix_reach(&entry.key().1, natural, deficit)?;
-                            node.stock = remaining;
-                            incoming_water = water;
-                            entry.insert((node.stock.clone(), discharged.clone(), incoming_water));
+                        Err(hash) => {
+                            let nat_water = Micrograms(natural.water_mass().0);
+                            let (remaining, discharged, w, rem_water) = stock.mix_reach_fast(
+                                &upstream,
+                                natural,
+                                deficit,
+                                before_water,
+                                nat_water,
+                            )?;
+                            let prev_stock = std::mem::replace(stock, remaining.clone());
+                            incoming_water = w;
+                            known_after_water = Some(rem_water);
+                            reach_mixes.insert(
+                                hash,
+                                prev_stock,
+                                upstream,
+                                class,
+                                deficit,
+                                remaining,
+                                discharged.clone(),
+                                incoming_water,
+                                rem_water,
+                            );
                             discharged
                         }
                     }
@@ -873,59 +1208,58 @@ impl Environment {
                     let mut arrival = upstream;
                     arrival.add(natural)?;
                     incoming_water = arrival.water_mass();
-                    node.stock.add(&arrival)?;
+                    stock.add(&arrival)?;
                     let rain = annual_water_slice(area_m2, annual_rain_mm, forcing.day)?;
                     rain_water = rain.water_mass();
                     self.ledger.natural_inputs.add(&rain)?;
-                    node.stock.add(&rain)?;
+                    stock.add(&rain)?;
                     let potential =
                         annual_water_slice(area_m2, annual_evaporation_mm, forcing.day)?
                             .water_mass()
                             .0;
-                    let actual = potential.min(node.stock.water_mass().0);
-                    node.stock.remove(&Chemical::water(), actual)?;
+                    let actual = potential.min(stock.water_mass().0);
+                    stock.remove(&Chemical::water(), actual)?;
                     self.ledger.evaporated.add_one(Chemical::water(), actual)?;
                     evaporated_water = Micrograms(actual);
-                    let discharge_water = node
-                        .stock
+                    let discharge_water = stock
                         .water_mass()
                         .0
                         .saturating_sub(u128::from(capacity_liters) * 1_000_000_000);
-                    node.stock.withdraw_water(discharge_water)?
+                    stock.withdraw_water(discharge_water)?
                 }
             };
-            if let Some(downstream) = self.routing.downstream[slot] {
+            if let Some(downstream) = routing.downstream[slot] {
                 incoming[downstream].add(&discharged)?;
             } else {
                 self.ledger.water_exports.add(&discharged)?;
             }
-            let withdrawn =
-                if let Some(liters) = forcing.withdrawals_liters.get(id).filter(|n| **n != 0) {
-                    let parcel = node
-                        .stock
-                        .withdraw_water(u128::from(*liters) * 1_000_000_000)?;
-                    self.ledger.water_exports.add(&parcel)?;
-                    parcel
-                } else {
-                    Stock::default()
-                };
+            let withdrawn = if has_withdrawals
+                && let Some(liters) = forcing.withdrawals_liters.get(&id).filter(|n| **n != 0)
+            {
+                known_after_water = None;
+                let parcel = stock.withdraw_water(u128::from(*liters) * 1_000_000_000)?;
+                self.ledger.water_exports.add(&parcel)?;
+                parcel
+            } else {
+                Stock::default()
+            };
             if present_error.is_none()
-                && let Err(e) = present.add(&node.stock)
+                && let Err(e) = present.add(stock)
             {
                 present_error = Some(e);
             }
-            if node.stock.has_unsupported() {
-                flagged.push(*id);
+            if stock.has_unsupported() {
+                flagged.push(id);
             }
             water.push(WaterDay {
-                id: *id,
+                id,
                 before_water,
                 incoming_water,
                 rain_water,
                 evaporated_water,
                 discharged,
                 withdrawn,
-                after_water: node.stock.water_mass(),
+                after_water: known_after_water.unwrap_or_else(|| stock.water_mass()),
             });
         }
         ensure(
@@ -933,9 +1267,10 @@ impl Environment {
             "unrouted daily water",
         )?;
         self.day = forcing.day;
-        for cell in self.land.values() {
-            if present_error.is_none()
-                && let Err(e) = present.add(&cell.stock)
+        for stock in self.land_stocks.iter() {
+            if !stock.items_slice().is_empty()
+                && present_error.is_none()
+                && let Err(e) = present.add(stock)
             {
                 present_error = Some(e);
             }
@@ -946,10 +1281,13 @@ impl Environment {
         flagged.sort_unstable();
         let mut unsupported = Vec::new();
         for id in flagged {
-            unsupported_notes("water", id, &self.nodes[&id].stock, &mut unsupported);
+            let slot = self.slot_of(id).expect("flagged node");
+            unsupported_notes("water", id, &self.stocks[slot], &mut unsupported);
         }
-        for cell in self.land.values() {
-            unsupported_notes("land", cell.id, &cell.stock, &mut unsupported);
+        for (m, stock) in self.routing.land_meta.iter().zip(self.land_stocks.iter()) {
+            if stock.has_unsupported() {
+                unsupported_notes("land", m.id, stock, &mut unsupported);
+            }
         }
         debug_assert_eq!(unsupported, self.unsupported_processes());
         let report = DayReport {
@@ -968,14 +1306,139 @@ impl Environment {
     pub fn unsupported_processes(&self) -> Vec<UnsupportedProcess> {
         let mut reports = Vec::new();
         for (kind, id, stock) in self
-            .nodes
-            .values()
-            .map(|n| ("water", n.id, &n.stock))
-            .chain(self.land.values().map(|n| ("land", n.id, &n.stock)))
+            .routing
+            .by_id_slots
+            .iter()
+            .map(|&slot| ("water", self.routing.meta[slot].id, &self.stocks[slot]))
+            .chain(
+                self.routing
+                    .land_meta
+                    .iter()
+                    .zip(self.land_stocks.iter())
+                    .map(|(m, stock)| ("land", m.id, stock)),
+            )
         {
             unsupported_notes(kind, id, stock, &mut reports);
         }
         reports
+    }
+}
+
+struct MixEntry {
+    hash: u64,
+    stock: Stock,
+    upstream: Stock,
+    class: usize,
+    deficit: u128,
+    remaining: Stock,
+    discharged: Stock,
+    incoming_water: Micrograms,
+    after_water: Micrograms,
+}
+
+struct MixCache {
+    buckets: Vec<(u64, u32)>,
+    entries: Vec<MixEntry>,
+}
+
+impl MixCache {
+    fn with_capacity(nodes: usize) -> Self {
+        let cap = (nodes.min(16_384).saturating_mul(2))
+            .next_power_of_two()
+            .max(64);
+        Self {
+            buckets: vec![(0, u32::MAX); cap],
+            entries: Vec::with_capacity(cap / 2),
+        }
+    }
+    #[inline]
+    fn key_hash(stock: &Stock, upstream: &Stock, class: usize, deficit: u128) -> u64 {
+        let mut h = stock.fingerprint();
+        h = (h.rotate_left(13) ^ upstream.fingerprint()).wrapping_mul(0x9e37_79b9_7f4a_7c15);
+        h = (h ^ (class as u64)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        if deficit != 0 {
+            h = (h ^ (deficit as u64) ^ ((deficit >> 64) as u64))
+                .wrapping_mul(0x94d0_49bb_1331_11eb);
+        }
+        (h ^ (h >> 30)) | 1
+    }
+    #[inline]
+    fn bucket_index(hash: u64, mask: usize) -> usize {
+        ((hash ^ (hash >> 32)) as usize) & mask
+    }
+    #[inline]
+    fn get(
+        &self,
+        stock: &Stock,
+        upstream: &Stock,
+        class: usize,
+        deficit: u128,
+    ) -> std::result::Result<&MixEntry, u64> {
+        let hash = Self::key_hash(stock, upstream, class, deficit);
+        let mask = self.buckets.len() - 1;
+        let mut b = Self::bucket_index(hash, mask);
+        loop {
+            let (bh, bi) = self.buckets[b];
+            if bh == 0 {
+                return Err(hash);
+            }
+            if bh == hash {
+                let e = &self.entries[bi as usize];
+                if e.class == class
+                    && e.deficit == deficit
+                    && e.stock == *stock
+                    && e.upstream == *upstream
+                {
+                    return Ok(e);
+                }
+            }
+            b = (b + 1) & mask;
+        }
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn insert(
+        &mut self,
+        hash: u64,
+        stock: Stock,
+        upstream: Stock,
+        class: usize,
+        deficit: u128,
+        remaining: Stock,
+        discharged: Stock,
+        incoming_water: Micrograms,
+        after_water: Micrograms,
+    ) {
+        if self.entries.len() * 2 >= self.buckets.len() {
+            let new_len = self.buckets.len() * 2;
+            let mask = new_len - 1;
+            let mut buckets = vec![(0, u32::MAX); new_len];
+            for (i, e) in self.entries.iter().enumerate() {
+                let mut b = Self::bucket_index(e.hash, mask);
+                while buckets[b].0 != 0 {
+                    b = (b + 1) & mask;
+                }
+                buckets[b] = (e.hash, i as u32);
+            }
+            self.buckets = buckets;
+        }
+        let mask = self.buckets.len() - 1;
+        let mut b = Self::bucket_index(hash, mask);
+        while self.buckets[b].0 != 0 {
+            b = (b + 1) & mask;
+        }
+        let id = self.entries.len() as u32;
+        self.buckets[b] = (hash, id);
+        self.entries.push(MixEntry {
+            hash,
+            stock,
+            upstream,
+            class,
+            deficit,
+            remaining,
+            discharged,
+            incoming_water,
+            after_water,
+        });
     }
 }
 
@@ -1198,29 +1661,18 @@ mod w4 {
         type Corrupt = fn(&mut Environment, &Stock);
         let corruptions: [(&str, Corrupt); 6] = [
             ("reach", |e, s| {
-                Arc::make_mut(&mut e.nodes)
-                    .get_mut(&1)
-                    .unwrap()
-                    .stock
-                    .add(s)
-                    .unwrap()
+                let slot = e.slot_of(1).unwrap();
+                Arc::make_mut(&mut e.stocks)[slot].add(s).unwrap()
             }),
             ("lake", |e, s| {
-                Arc::make_mut(&mut e.nodes)
-                    .get_mut(&3)
-                    .unwrap()
-                    .stock
-                    .add(s)
-                    .unwrap()
+                let slot = e.slot_of(3).unwrap();
+                Arc::make_mut(&mut e.stocks)[slot].add(s).unwrap()
             }),
             // Land cell 2 receives nothing today: only the audit visits it.
             ("untouched land", |e, s| {
-                Arc::make_mut(&mut e.land)
-                    .get_mut(&2)
-                    .unwrap()
-                    .stock
-                    .add(s)
-                    .unwrap()
+                let slot = e.land_slot_of(2).unwrap();
+                Arc::make_mut(&mut e.land_stocks)[slot].add(s).unwrap();
+                e.land_cache = LazyMapCache::default();
             }),
             ("ledger", |e, s| e.ledger.natural_inputs.add(s).unwrap()),
             ("exports", |e, s| e.ledger.water_exports.add(s).unwrap()),

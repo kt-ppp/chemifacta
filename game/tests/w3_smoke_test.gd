@@ -168,6 +168,7 @@ func run() -> void:
 	await hills_furnace()
 	await hills_location()
 	await hills_kilns()
+	await fat1d_soapworks()
 	finish()
 
 
@@ -827,7 +828,7 @@ func hills_works() -> void:
 	check(panel.heading.text == tr("works.panel.heading") and panel.description.text == tr("works.panel.description") and panel.description.theme_type_variation == "MutedLabel", "MET1d-1 the section's wording")
 	var names: Array = []
 	for index in range(panel.kind_choice.item_count): names.append(panel.kind_choice.get_item_text(index))
-	check(names == [tr("works.name.logging_camp"), tr("works.name.charcoal_kiln"), tr("works.name.coke_ovens"), tr("works.name.blast_furnace"), tr("works.name.glassworks"), tr("works.name.lime_kiln"), tr("works.name.superphosphate_works")], "MET1d-1 the facility names (MET1d-2: and the blast furnace; CER1d: the glassworks and lime kiln; ACID2d-1: superphosphate works) " + str(names))
+	check(names == [tr("works.name.logging_camp"), tr("works.name.charcoal_kiln"), tr("works.name.coke_ovens"), tr("works.name.blast_furnace"), tr("works.name.glassworks"), tr("works.name.lime_kiln"), tr("works.name.soap_works"), tr("works.name.superphosphate_works")], "MET1d-1 the facility names (MET1d-2: blast furnace; CER1d: glassworks & lime kiln; FAT1d: soap works; ACID2d-1: superphosphate works) " + str(names))
 	_choose(panel.kind_choice, "logging_camp")
 	panel._render()
 	panel.requote()
@@ -1298,7 +1299,7 @@ func hills_kilns() -> void:
 	for index in range(6): await process_frame
 	var marks: Array = view.map._data.get("works", [])
 	check(marks.any(func(w): return str(w.kind) == "glassworks") and marks.any(func(w): return str(w.kind) == "lime_kiln"), "CER1d the marks on the map")
-	check(tr("works.legend").contains("◎ " + tr("works.name.glassworks") + "　▽ " + tr("works.name.lime_kiln")) and tr("works.legend").ends_with("◁ " + tr("works.name.superphosphate_works")) and view.legend.text.contains(tr("works.legend")), "CER1d the legend's ◎ ▽ and ACID2d-1 ◁")
+	check(tr("works.legend").contains("◎ " + tr("works.name.glassworks") + "　▽ " + tr("works.name.lime_kiln") + "　○ " + tr("works.name.soap_works")) and tr("works.legend").ends_with("◁ " + tr("works.name.superphosphate_works")) and view.legend.text.contains(tr("works.legend")), "CER1d ◎ ▽, FAT1d ○, ACID2d-1 ◁ in legend")
 	view.select_position(Vector2(25000, 15000))
 	for index in range(6): await process_frame
 	await capture(view.legend, "cer1d-map.png")
@@ -1447,3 +1448,284 @@ func hills_kilns() -> void:
 		check(works.current_kind() == "lime_kiln" and str(works.lime.fuel.get_item_metadata(works.lime.fuel.selected)) == str(chosen.fuel) and works.lime_box.visible, "CER1d.1 the lime kiln with the comparison's fuel " + str(chosen.fuel))
 		check(region.pending_works.is_empty(), "CER1d.1 the request is taken once")
 		await capture(works.build_button, "cer1d-build-from-study.png")
+
+
+## FAT1d (docs/design/fat1-soap.md): soapworks (4-day kettle cycle, hold-up,
+## mud disposal, ○ map mark), tallow & R2 coconut-oil feedstock purchase dialogs,
+## wash-demand soap market with unanalyzed vs analyzed city water hardness, and
+## location comparison (unestimated water before analysis -> ranked after).
+func fat1d_soapworks() -> void:
+	var session: RefCounted = sandbox.session
+	# First check Region 3 (hills, where no rivers/lakes are surveyed yet) for 「石けん」 location study:
+	# unanalyzed water must refuse hardness estimation rather than guessing.
+	check(region.set_region(3).get("ok", false), "FAT1d start in R3 (water unanalyzed)")
+	await screen("location_study")
+	var study: Control = current_scene
+	for index in range(6): await process_frame
+	_choose(study.route, "soap")
+	study.route.item_selected.emit(study.route.selected)
+	study.refresh()
+	for index in range(8): await process_frame
+	check(study.notice.text == tr("location_study.build_ui.notice_soap") and study.soap_build_button.visible, "FAT1d soap study notice and build button")
+	check(bool(study.result.get("before", {}).get("unestimated", false)) and study.selected_total.text == tr("location_study.render_stage.selected_total_text_2") % "？", "FAT1d soap unestimated before water analysis")
+	check(study.recovery_note.text == tr("location_study.soap.unestimated_water") and study.legend.text == tr("location_study.soap.unestimated_water"), "FAT1d unestimated water note and legend")
+	await capture(study.legend, "fat1d-location-unestimated.png")
+
+	# Switch to port R2 (which already has surveyed limestone, coal, sea, and a soda works).
+	check(region.set_region(2).get("ok", false), "FAT1d switch to port R2")
+	await screen("location_study")
+	study = current_scene
+	for index in range(6): await process_frame
+	_choose(study.route, "saltworks")
+	study.route.item_selected.emit(study.route.selected)
+	study.refresh()
+	for index in range(8): await process_frame
+	var sw_site: Dictionary = study.selected()
+	var sw_cond: Dictionary = study.saltworks_conditions()
+	sw_cond["solar_fraction"] = 1.0
+	sw_cond["drying_fraction"] = 0.0
+	var sw_built: Dictionary = sandbox.build_saltworks(int(sw_site.get("id", 0)), sw_cond, 1.0)
+	if not check(sw_built.get("ok", false), "FAT1d solar saltworks in R2: " + JSON.stringify(sw_built.get("error", {}))): return
+
+	# Build R2 limestone & coal mines + a lime kiln (all already surveyed by port_map) so R2 is self-sufficient.
+	var r2_sources: Array = W3.source_positions(region)
+	var r2_lime_at := Vector2.INF
+	var r2_coal_at := Vector2.INF
+	for src: Dictionary in r2_sources:
+		if str(src.get("material", "")) == "limestone": r2_lime_at = src.at
+		elif str(src.get("material", "")) == "fuel_carbon": r2_coal_at = src.at
+	check(r2_lime_at.is_finite() and r2_coal_at.is_finite(), "FAT1d R2 limestone and coal surveyed coordinates")
+	var r2_mines: Array = []
+	for pt: Vector2 in [r2_lime_at, r2_coal_at]:
+		var msite: Dictionary = session.call("mine_site_in", region.session, 2, int(pt.x), int(pt.y))
+		if check(msite.get("ok", false), "FAT1d R2 mine site at %s" % str(pt)):
+			var built_m: Dictionary = session.call("build_mine_in", region.session, 2, int(msite.deposit_id), 6.0)
+			if check(built_m.get("ok", false), "FAT1d R2 mine built"):
+				var mid := int(built_m.mine_id)
+				check(session.call("set_mine_output_in", region.session, 2, mid, "lots").get("ok", false), "FAT1d R2 mine lots mode")
+				r2_mines.append(mid)
+	check(session.call("build_lime_kiln_in", region.session, 2, int(r2_lime_at.x), int(r2_lime_at.y), 3.0, "coal").get("ok", false), "FAT1d R2 lime kiln built")
+
+	# Pick up to 2 rivers nearest to R2 city so intake river water is surveyed within pending-survey limit (16).
+	await screen("region_map")
+	var view: Control = current_scene
+	view.set_mode("resources")
+	var city_pt := Vector2(float(region.dto.cities[0].x_m), float(region.dto.cities[0].z_m)) if not region.dto.get("cities", []).is_empty() else Vector2(20000, 20000)
+	var river_entries: Array = []
+	for rv: Dictionary in region.dto.get("rivers", []):
+		var path: Array = rv.get("path", [])
+		if not path.is_empty():
+			var mid: Vector2 = path[path.size() / 2]
+			var best_d := INF
+			var best_pt := mid
+			for p: Vector2 in path:
+				var d := p.distance_to(city_pt)
+				if d < best_d:
+					best_d = d
+					best_pt = p
+			river_entries.append({"d": best_d, "pt": best_pt, "mid": mid})
+	river_entries.sort_custom(func(a: Dictionary, b: Dictionary): return float(a.d) < float(b.d))
+	check(not river_entries.is_empty(), "FAT1d R2 has rivers to sample")
+	for idx in range(mini(2, river_entries.size())):
+		check(region.survey(river_entries[idx].pt).get("ok", false), "FAT1d survey R2 river #%d" % idx)
+
+	# Choose soap_works in build panel at a valid riverside point (try city then river midpoints).
+	var panel: VBoxContainer = view.works_panel
+	_choose(panel.kind_choice, "soap_works")
+	panel.kind_choice.item_selected.emit(panel.kind_choice.selected)
+	var site_ok := false
+	var candidates_try: Array = [city_pt]
+	for entry: Dictionary in river_entries:
+		candidates_try.append(entry.pt)
+		candidates_try.append(entry.mid)
+	for pt: Vector2 in candidates_try:
+		view.select_position(pt)
+		for index in range(6): await process_frame
+		if panel.quote_lines[0].visible and not panel.build_button.disabled:
+			site_ok = true
+			break
+	if not check(site_ok, "FAT1d valid riverside point for soapworks " + panel.quote_error.text): return
+
+	check(panel.description.text.contains(tr("works.name.soap_works")), "FAT1d build description names soapworks")
+	check(panel.soap_box.visible and not panel.glass_box.visible and not panel.lime_box.visible, "FAT1d soapworks form box visible")
+	var soap_rate: SpinBox = panel._rate_rows["soap_works"]
+	var soap_rate_text := tr("works.soap.rate").split("%s")
+	check((soap_rate.get_parent().get_parent().get_child(0) as Label).text == soap_rate_text[0].strip_edges() and soap_rate.suffix == soap_rate_text[1].strip_edges() and is_equal_approx(soap_rate.value, 1.36), "FAT1d batch fat rate label, unit and 1.36 t default")
+	var tallow_spin: SpinBox = panel.soap.tallow
+	check(tallow_spin.suffix == "%" and roundi(tallow_spin.value) == 60, "FAT1d tallow percent default 60%% with % suffix")
+	check(_text_of(panel.soap_box, "WorksFormSoapTallowNote") == tr("works.soap.tallow_note"), "FAT1d tallow remainder note")
+	var fuel_opt: OptionButton = panel.soap.fuel
+	check(str(fuel_opt.get_item_metadata(fuel_opt.selected)) == "wood", "FAT1d default fuel wood")
+	await capture(panel.build_button, "fat1d-build-soap.png")
+	# Use a 0.5 t batch with R2 coal so daily tallow supply (initial +197 kg/d + excess) covers 300 kg on day 1.
+	soap_rate.value = 0.5
+	_choose(fuel_opt, "coal")
+	for index in range(4): await process_frame
+
+	var built: Dictionary = panel.build()
+	if not check(built.get("ok", false), "FAT1d build soapworks " + JSON.stringify(built.get("error", {}))): return
+	var soap_id := int(built.works_id)
+	for index in range(6): await process_frame
+	var marks: Array = view.map._data.get("works", [])
+	check(marks.any(func(w): return str(w.kind) == "soap_works"), "FAT1d ○ mark on map")
+	check(tr("works.legend").contains("○ " + tr("works.name.soap_works")) and view.legend.text.contains(tr("works.legend")), "FAT1d legend ○")
+	check(view.legend.autowrap_mode != TextServer.AUTOWRAP_OFF and not view.legend.clip_text and view.legend.get_line_count() >= 2 and view.legend.get_visible_line_count() == view.legend.get_line_count(), "FAT1d legend wraps without clipping (%d/%d lines)" % [view.legend.get_visible_line_count(), view.legend.get_line_count()])
+	await capture(view.legend, "fat1d-map.png")
+
+	# Reason code translations for soap works.
+	var works_script: GDScript = panel.get_script()
+	for code: String in ["no_fat", "no_tallow", "no_coconut_oil", "no_quicklime", "no_salt", "no_water"]:
+		check(works_script.reason_lines({"status": "stopped", "reason": code, "kind": "soap_works"}, 3) == [[tr("works.reason." + code), "MutedLabel"]], "FAT1d reason " + code)
+
+	# Advance 18 days (moving mine yards after day 1 & day 10) so river surveys, quicklime, coal and salt accumulate.
+	check(sandbox.advance_days(1).get("ok", false), "FAT1d R2 mines dig day 1")
+	for mid: int in r2_mines: session.call("move_mine_yard_in", region.session, 2, mid)
+	check(sandbox.advance_days(9).get("ok", false), "FAT1d advance 9 days")
+	for mid: int in r2_mines: session.call("move_mine_yard_in", region.session, 2, mid)
+	check(sandbox.advance_days(8).get("ok", false), "FAT1d finish 18-day R2 survey & production prep")
+	for index in range(6): await process_frame
+
+	# Check R2 inventory: feedstock rows (both tallow & R2 coconut oil) and soap incumbent row.
+	var inventory: VBoxContainer = view.inventory
+	var read: Dictionary = session.call("works_in", region.session, 2)
+	var mkt: Dictionary = read.get("soap_market", {})
+	check(bool(mkt.get("started", false)) and bool(mkt.get("water_analyzed", false)) and bool(mkt.get("coconut_oil_port", false)), "FAT1d R2 soap market started, port & river water analyzed")
+	check(_text_of(inventory, "SoapFeedTallowRow") == tr("works.feed.tallow_row") % _t(float(mkt.tallow_annual_cap_t)), "FAT1d tallow row: " + _text_of(inventory, "SoapFeedTallowRow"))
+	check(_text_of(inventory, "SoapFeedCoconutRow") == tr("works.feed.coconut_row") % _t(float(mkt.coconut_oil_annual_cap_t)), "FAT1d coconut row: " + _text_of(inventory, "SoapFeedCoconutRow"))
+	check(_text_of(inventory, "SoapIncumbentsTitle") == tr("regional_inventory.soap_market.incumbents_title"), "FAT1d soap incumbents title")
+	check(_text_of(inventory, "SoapIncumbents") == tr("regional_inventory.soda_market.incumbents") % [Bar.mass_number(float(mkt.incumbent_wet_kg_per_day)), roundi(float(mkt.incumbent_utilization_previous_day) * 100.0)], "FAT1d soap incumbents row")
+
+	# Configure standing daily purchases via dialog for both tallow and coconut oil.
+	var tallow_btn := inventory.find_child("SoapFeedConfigure_tallow", true, false) as Button
+	if check(tallow_btn != null and tallow_btn.text == tr("works.feed.configure_button"), "FAT1d tallow buy button"):
+		tallow_btn.pressed.emit()
+		for index in range(6): await process_frame
+		var fdlg := inventory.find_child("SoapFeedDialog", true, false) as ConfirmationDialog
+		if check(fdlg != null and fdlg.title == tr("works.feed.dialog_title") % [tr("works.item.tallow"), region.city_name(2)], "FAT1d tallow dialog title"):
+			check(_text_of(fdlg, "SoapFeedStopNote") == tr("works.feed.stop_note"), "FAT1d dialog stop note")
+			check(fdlg.get_ok_button().text == tr("works.feed.confirm_button"), "FAT1d dialog OK button")
+			var frate := fdlg.find_child("SoapFeedRate", true, false) as SpinBox
+			frate.value = 1.0
+			fdlg.confirmed.emit()
+			for index in range(6): await process_frame
+			check(inventory.status.text == tr("works.feed.notice_set") % [tr("works.item.tallow"), _t(1.0)], "FAT1d tallow order set: " + inventory.status.text)
+	var coco_btn := inventory.find_child("SoapFeedConfigure_coconut_oil", true, false) as Button
+	if check(coco_btn != null, "FAT1d coconut buy button"):
+		coco_btn.pressed.emit()
+		for index in range(6): await process_frame
+		var fdlg := inventory.find_child("SoapFeedDialog", true, false) as ConfirmationDialog
+		if check(fdlg != null, "FAT1d coconut dialog open"):
+			var frate := fdlg.find_child("SoapFeedRate", true, false) as SpinBox
+			frate.value = 1.0
+			for index in range(6): await process_frame
+			if not output.is_empty():
+				await RenderingServer.frame_post_draw
+				check(root.get_texture().get_image().save_png(output.path_join("fat1d-feed-dialog.png")) == OK, "save fat1d-feed-dialog.png")
+			fdlg.confirmed.emit()
+			for index in range(6): await process_frame
+			check(inventory.status.text == tr("works.feed.notice_set") % [tr("works.item.coconut_oil"), _t(1.0)], "FAT1d coconut order set")
+
+	# Advance 2 days of buying so >= 300 kg tallow (394 kg) & >= 200 kg coconut oil arrive,
+	# then stop ongoing orders (also verifying short-supply & stop notices) before starting Batch 1.
+	var pre_mkt: Variant = session.call("works_in", region.session, 2).get("soap_market")
+	check(sandbox.advance_days(2).get("ok", false), "FAT1d days 1-2 purchase feedstocks")
+	var post_buy_read: Dictionary = session.call("works_in", region.session, 2)
+	check(post_buy_read.get("store", []).any(func(i): return str(i.item) == "tallow") and post_buy_read.get("store", []).any(func(i): return str(i.item) == "coconut_oil"), "FAT1d tallow and coconut oil arrived in store (pre=%s post=%s store=%s)" % [JSON.stringify(pre_mkt), JSON.stringify(post_buy_read.get("soap_market")), JSON.stringify(post_buy_read.get("store"))])
+	# Stop ongoing feed orders now so no further daily buying happens while Batch 1 runs.
+	for feed_name: String in ["tallow", "coconut_oil"]:
+		var btn := inventory.find_child("SoapFeedConfigure_" + feed_name, true, false) as Button
+		btn.pressed.emit()
+		for index in range(4): await process_frame
+		var fdlg := inventory.find_child("SoapFeedDialog", true, false) as ConfirmationDialog
+		(fdlg.find_child("SoapFeedRate", true, false) as SpinBox).value = 0.0
+		fdlg.confirmed.emit()
+		for index in range(4): await process_frame
+		check(inventory.status.text == tr("works.feed.notice_stopped") % tr("works.item." + feed_name), "FAT1d stop feed notice for " + feed_name)
+
+	# Advance 1 day -> batch starts (in_batch day 1 of 4).
+	check(sandbox.advance_days(1).get("ok", false), "FAT1d day 1 of kettle batch")
+	inventory.select_factory(soap_id)
+	for index in range(6): await process_frame
+	var mid_read: Dictionary = session.call("works_in", region.session, 2)
+	var mid_soap := {}
+	for w: Dictionary in mid_read.get("works", []):
+		if int(w.works_id) == soap_id: mid_soap = w
+	check(inventory.find_child("WorksSoapInBatch_%d" % soap_id, true, false) != null and inventory.find_child("WorksSoapNextEnd_%d" % soap_id, true, false) != null, "FAT1d mid-batch status and next_end shown (works=%s store=%s funds=%s)" % [JSON.stringify(mid_soap), JSON.stringify(mid_read.get("store", [])), str(sandbox.state().funds)])
+
+	# Advance 3 days -> 4-day batch completes, producing soap & mud_scum!
+	check(sandbox.advance_days(3).get("ok", false), "FAT1d batch completes on day 4")
+	inventory.select_factory(soap_id)
+	for index in range(6): await process_frame
+	read = session.call("works_in", region.session, 2)
+	var soap_w := {}
+	for w: Dictionary in read.get("works", []):
+		if int(w.works_id) == soap_id: soap_w = w
+	var last_val: Variant = soap_w.get("last")
+	var sp: Dictionary = (last_val as Dictionary).get("soap", {}) if last_val is Dictionary else {}
+	if not check(bool(sp.get("batch_complete", false)) and float(sp.get("soap_t", 0.0)) > 0.0, "FAT1d completed soap batch recorded " + JSON.stringify(soap_w)): return
+	check(inventory.find_child("WorksSoap_%d" % soap_id, true, false) != null and inventory.find_child("WorksSoapMud_%d" % soap_id, true, false) != null and inventory.find_child("WorksSoapHardnessLoss_%d" % soap_id, true, false) != null, "FAT1d soap, mud and hardness loss lines")
+	var sp_per_t := float(sp.get("fuel_t_per_t", 0.0))
+	var expected_per_t := float(sp.get("fuel_t", 0.0)) * float(sp.get("days_total", 4)) / float(sp.get("soap_t", 1.0))
+	check(absf(sp_per_t - expected_per_t) <= 1e-6 * maxf(1.0, expected_per_t), "FAT1d fuel_t_per_t uses daily soap (got=%.6f expected=%.6f)" % [sp_per_t, expected_per_t])
+	var hardness_lbl := inventory.find_child("WorksSoapHardnessLoss_%d" % soap_id, true, false) as Label
+	var fuel_lbl := inventory.find_child("WorksSoapFuel_%d" % soap_id, true, false) as Label
+	check(hardness_lbl != null and hardness_lbl.text == tr("works.soap.hardness_loss") % ("%.1f" % float(sp.get("hardness_loss_soap_kg", 0.0))), "FAT1d hardness loss text: " + (hardness_lbl.text if hardness_lbl != null else "null"))
+	check(fuel_lbl != null and fuel_lbl.text == tr("works.soap.fuel_line") % [works_script.tonnes(float(sp.get("fuel_t", 0.0))), "%.2f" % sp_per_t], "FAT1d fuel line text: " + (fuel_lbl.text if fuel_lbl != null else "null"))
+	for pair: Array in [["WorksNote_%d" % soap_id, "works.soap.note_heat"], ["WorksNote_%d_1" % soap_id, "works.soap.note_glycerin"]]:
+		var n := inventory.find_child(str(pair[0]), true, false) as Label
+		check(n != null and n.text == tr(str(pair[1])) and n.theme_type_variation == "MutedLabel", "FAT1d note " + str(pair[1]))
+	await capture(inventory.find_child("WorksNote_%d_1" % soap_id, true, false), "fat1d-soapworks.png")
+
+	# Dispose mud_scum, verify warehouse soap, test both unanalyzed & analyzed sale dialogs.
+	check(_text_of(inventory, "WarehouseWorks_soap").begins_with(tr("works.item.soap") + "  "), "FAT1d soap in warehouse")
+	check(_text_of(inventory, "WarehouseWorks_mud_scum").begins_with(tr("works.item.mud_scum") + "  "), "FAT1d mud_scum in warehouse")
+	await capture(inventory.find_child("SoapMarketNote_note_incumbents", true, false), "fat1d-warehouse.png")
+	var mud_btn := inventory.find_child("WarehouseDispose_mud_scum", true, false) as Button
+	if check(mud_btn != null, "FAT1d dispose mud button"):
+		var mud_silver := int(read.get("mud_scum_disposal_silver", 0))
+		mud_btn.pressed.emit()
+		for index in range(6): await process_frame
+		check(inventory.find_child("WarehouseWorks_mud_scum", true, false) == null and inventory.status.text == tr("works.result.mud_disposed") % Bar.grouped(str(mud_silver)), "FAT1d mud disposed: " + inventory.status.text)
+
+	# Unanalyzed city water hardness dialog check.
+	var mock_unanalyzed := {"mass_kg": 100.0, "silver": 3600, "effective_price_per_kg": 36.0, "active_fraction": 0.61, "water_analyzed": false, "washes": 4000.0, "freight_silver": 50}
+	var udlg: ConfirmationDialog = inventory.soap_sale_dialog(mock_unanalyzed)
+	for index in range(4): await process_frame
+	check(_text_of(udlg, "SoapSaleHardness") == tr("works.soap.sell_hardness_unmeasured") and udlg.find_child("SoapSaleWashes", true, false) == null and _text_of(udlg, "SoapSaleActive") == tr("works.soap.sell_active") % 61, "FAT1d unanalyzed city water dialog")
+	udlg.canceled.emit()
+	for index in range(3): await process_frame
+
+	# Real sale dialog with analyzed city water hardness.
+	var sell_btn := inventory.find_child("WarehouseSell_soap", true, false) as Button
+	if check(sell_btn != null, "FAT1d sell soap button"):
+		var sq: Dictionary = session.call("quote_soap_sale_in", region.session, 2)
+		sell_btn.pressed.emit()
+		for index in range(6): await process_frame
+		var sdlg := inventory.find_child("SoapSaleConfirmation", true, false) as ConfirmationDialog
+		if check(sdlg != null and _text_of(sdlg, "SoapSaleActive") == tr("works.soap.sell_active") % roundi(float(sq.active_fraction) * 100.0) and _text_of(sdlg, "SoapSaleHardness") == tr("works.soap.sell_hardness") % ("%.1f" % float(sq.water_hardness_mg_l)) and _text_of(sdlg, "SoapSaleWashes") == tr("works.soap.sell_washes") % Bar.grouped(str(roundi(float(sq.washes)))), "FAT1d analyzed city hardness & washes in sale dialog"):
+			if not output.is_empty():
+				await RenderingServer.frame_post_draw
+				check(root.get_texture().get_image().save_png(output.path_join("fat1d-soap-sale.png")) == OK, "save fat1d-soap-sale.png")
+			sdlg.confirmed.emit()
+			for index in range(6): await process_frame
+			check(inventory.find_child("WarehouseWorks_soap", true, false) == null and inventory.status.text == tr("regional_inventory.refresh.status_text") % [tr("works.item.soap"), Bar.mass_text(float(sq.mass_kg)), Bar.money(int(sq.silver))], "FAT1d soap sold: " + inventory.status.text)
+
+	# Analyzed Location Comparison for 「石けん」 in R2, then open build form from chosen site.
+	await screen("location_study")
+	study = current_scene
+	for index in range(6): await process_frame
+	_choose(study.route, "soap")
+	study.route.item_selected.emit(study.route.selected)
+	study.refresh()
+	for index in range(8): await process_frame
+	var sitem: Dictionary = study.selected()
+	if check(sitem.has("total_cost_per_t"), "FAT1d R2 soap location estimated after river survey: " + JSON.stringify(study.result.get("after", {})).left(300)):
+		check(study.energy.text == tr("location_study.soap.hardness_line") % ("%.1f" % float(sitem.water_hardness_mg_l)) and study.recovery_note.text == tr("location_study.soap.feedstock_note"), "FAT1d location hardness and feedstock notes")
+		await capture(study.soap_build_button, "fat1d-location-soap.png")
+		study.soap_build_button.pressed.emit()
+		for index in range(12): await process_frame
+		var map_after: Control = current_scene
+		var p_after: VBoxContainer = map_after.get("works_panel") if map_after != null else null
+		if check(p_after != null and p_after.visible, "FAT1d build form opens from soap comparison"):
+			check(p_after.current_kind() == "soap_works" and roundi((p_after.soap.tallow as SpinBox).value) == int(sitem.tallow_percent) and str(p_after.soap.fuel.get_item_metadata(p_after.soap.fuel.selected)) == str(sitem.fuel), "FAT1d pre-filled soap_works from location study")
+			await capture(p_after.build_button, "fat1d-build-from-study.png")

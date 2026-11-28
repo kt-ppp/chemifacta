@@ -64,6 +64,13 @@ impl ConservationAudit {
     }
 }
 
+#[derive(Debug, Clone)]
+pub struct OreDebit {
+    index: usize,
+    remaining: MassInventory,
+    ledger: MassInventory,
+}
+
 impl Region {
     pub fn generate(seed: u64) -> Result<Self, WorldError> {
         Self::generate_with(seed, &GenerationConfig::bundled()?)
@@ -124,23 +131,43 @@ impl Region {
         self.knowledge.apply(report)
     }
 
-    pub fn extract_ore(
-        &mut self,
+    pub fn preview_extract_ore(
+        &self,
         id: DepositId,
         amount: Grams,
-    ) -> Result<MassInventory, WorldError> {
+    ) -> Result<(MassInventory, OreDebit), WorldError> {
         let index = self
             .truth
             .deposits
             .iter()
             .position(|d| d.id == id)
             .ok_or(WorldError::Missing("deposit"))?;
-        let mut stock = self.truth.deposits[index].stock.clone();
-        let parcel = stock.withdraw(amount)?;
+        let mut remaining = self.truth.deposits[index].stock.clone();
+        let parcel = remaining.withdraw(amount)?;
         let mut ledger = self.truth.ledger.ore_extracted.clone();
         ledger.credit(&parcel)?;
-        self.truth.deposits[index].stock = stock;
-        self.truth.ledger.ore_extracted = ledger;
+        Ok((
+            parcel,
+            OreDebit {
+                index,
+                remaining,
+                ledger,
+            },
+        ))
+    }
+
+    pub fn apply_ore_debit(&mut self, debit: OreDebit) {
+        self.truth.deposits[debit.index].stock = debit.remaining;
+        self.truth.ledger.ore_extracted = debit.ledger;
+    }
+
+    pub fn extract_ore(
+        &mut self,
+        id: DepositId,
+        amount: Grams,
+    ) -> Result<MassInventory, WorldError> {
+        let (parcel, debit) = self.preview_extract_ore(id, amount)?;
+        self.apply_ore_debit(debit);
         Ok(parcel)
     }
 

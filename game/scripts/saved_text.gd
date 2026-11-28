@@ -42,6 +42,7 @@ const WORK_PANELS := {
 	"ceramics": "ceramics_panel.title",
 	"fertilizer": "fertilizer_panel.title",
 	"soap": "soap_panel.title",
+	"elec": "elec_panel.title",
 }
 const WORK_ACTIONS := {
 	"distill": "recovery_panel.ready.button_3",
@@ -100,6 +101,18 @@ const WORK_ACTIONS := {
 	"take_out": "soap_panel.take_out",
 	"dose": "soap_panel.dose",
 	"titrate": "soap_panel.titrate",
+	# ELEC1c 「電気の実験」.
+	"prepare_solution": "elec_panel.prepare_solution",
+	"assemble_daniell": "elec_panel.assemble_daniell",
+	"assemble_electrolysis": "elec_panel.assemble_electrolysis",
+	"measure_voltage": "elec_panel.measure_voltage",
+	"discharge": "elec_panel.discharge",
+	"electrolyze_battery": "elec_panel.electrolyze_battery",
+	"electrolyze_supply": "elec_panel.electrolyze_supply",
+	"weigh_electrodes": "elec_panel.weigh_electrodes",
+	"measure_gas": "elec_panel.measure_gas",
+	"disassemble": "elec_panel.disassemble",
+	"calibrate": "elec_panel.calibrate",
 }
 ## MET1c: the methods of metallurgy records (crates/chemifacta-research/src/saved.rs).
 const METALLURGY_CRUCIBLE := "るつぼ炉（{temperature} ℃、{atmosphere}、{minutes} 分）"
@@ -160,6 +173,14 @@ const SOAP_PREDICTION_SV := "予測するけん化価 {value} mg KOH/g"
 const SOAP_RATIONALE_SV := "けん化価の滴定"
 const SOAP_RATIONALE_HARDNESS := "硬度の試験"
 const SOAP_METHODS := {"saponification": "soap_panel.method.saponification", "acid": "soap_panel.method.acid", "free_alkali": "soap_panel.method.free_alkali"}
+## ELEC1c: the methods, prediction and rationales of electricity records.
+const ELEC_EMF := "起電力の測定"
+const ELEC_DISCHARGE := "電池の放電"
+const ELEC_ELECTROLYSIS := "電気分解（{source}）"
+const ELEC_WEIGH := "電極の秤量"
+const ELEC_GAS_VOLUME := "気体の体積の測定"
+const ELEC_PREDICTION_EMF := "予測する起電力 {value} V"
+const ELEC_SOURCES := {"battery": "elec_panel.tab.battery", "supply": "elec_panel.source.supply"}
 const PROCESS_NOTES := "プレイヤーが表示した工程計算結果。実測ではない。"
 ## Written by the Rust adapter as its own line of process-record notes.
 const PROCESS_ESTIMATE_NOTE := "M9 工程定常計算。実測・校正済み分析ではありません。純度はM6規約の計算推定値です。"
@@ -213,6 +234,11 @@ const EXACT := {
 	SOAP_HARDNESS: "saved_text.soap.hardness",
 	SOAP_RATIONALE_SV: "saved_text.soap.rationale_sv",
 	SOAP_RATIONALE_HARDNESS: "saved_text.soap.rationale_hardness",
+	# ELEC1c.
+	ELEC_EMF: "saved_text.elec.emf",
+	ELEC_DISCHARGE: "saved_text.elec.discharge",
+	ELEC_WEIGH: "saved_text.elec.weigh",
+	ELEC_GAS_VOLUME: "saved_text.elec.gas_volume",
 	PROCESS_ESTIMATE_NOTE: "saved_text.process.estimate_note",
 }
 
@@ -253,6 +279,11 @@ const LEDGER_EXACT := {
 	"肥料": "saved_text.ledger.fertilizer",
 	"リン鉱石": "saved_text.ledger.material_phosphate_rock",
 	"骨灰": "saved_text.ledger.material_bone_ash",
+	# FAT1d: soap feedstock purchases, soap sales, and soap works.
+	"獣脂": "works.item.tallow",
+	"ヤシ油": "works.item.coconut_oil",
+	"石けん": "works.item.soap",
+	"石けん工場": "works.name.soap_works",
 }
 
 ## Clients of the founding region's orders (generated, data/economy/orders.toml
@@ -331,6 +362,8 @@ const TEMPLATES := [
 	[SOAP_SALT_OUT, "saved_text.soap.salt_out", {}],
 	[SOAP_TITRATE, "saved_text.soap.titrate", {"method": "soap_method"}],
 	[SOAP_PREDICTION_SV, "saved_text.soap.prediction_sv", {}],
+	[ELEC_ELECTROLYSIS, "saved_text.elec.electrolysis", {"source": "elec_source"}],
+	[ELEC_PREDICTION_EMF, "saved_text.elec.prediction_emf", {}],
 ]
 
 ## Generated special orders (crates/chemifacta-economy/src/saved.rs).
@@ -389,6 +422,11 @@ static func fertilizer_prediction_p2o5(percent: float) -> String:
 ## FAT1c: the stored statement of a saponification value prediction (mg KOH/g).
 static func soap_prediction_sv(mg_koh_per_g: float) -> String:
 	return SOAP_PREDICTION_SV.format({"value": "%.1f" % mg_koh_per_g})
+
+
+## ELEC1c: the stored statement of an open-circuit EMF prediction (V).
+static func elec_prediction_emf(volts: float) -> String:
+	return ELEC_PREDICTION_EMF.format({"value": "%.2f" % volts})
 
 
 static func process_purpose(scale: String) -> String:
@@ -555,6 +593,8 @@ static func _value(value: String, kind: String) -> Variant:
 			return _tr(FERTILIZER_MODES[value]) if FERTILIZER_MODES.has(value) else null
 		"soap_method":
 			return _tr(SOAP_METHODS[value]) if SOAP_METHODS.has(value) else null
+		"elec_source":
+			return _tr(ELEC_SOURCES[value]) if ELEC_SOURCES.has(value) else null
 		"whole_percent":
 			# Stored "N%" -> 「97%」.
 			var percent := value.trim_suffix("%")

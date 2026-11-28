@@ -8,6 +8,7 @@ mod iron_site;
 mod kiln_site;
 mod knowledge;
 mod network;
+mod soap_site;
 mod world;
 
 pub use config::*;
@@ -15,6 +16,7 @@ pub use iron_site::*;
 pub use kiln_site::*;
 pub use knowledge::*;
 pub use network::*;
+pub use soap_site::*;
 pub use world::*;
 
 use chemifacta_logistics::Incompatibility;

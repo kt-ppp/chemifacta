@@ -1223,6 +1223,11 @@ research_notebook.prediction_dialog.unit,量・単位
 research_notebook.prediction_dialog.text_5,温度 / K
 research_notebook.prediction_dialog.text_6,質量 / kg
 research_notebook.prediction_dialog.text_7,体積 / m³
+research_notebook.prediction_dialog.volt,電圧 / V
+research_notebook.prediction_dialog.ampere,電流 / A
+research_notebook.prediction_dialog.coulomb,電気の量 / C
+research_notebook.prediction_dialog.joule,エネルギー / J
+research_notebook.prediction_dialog.ohm,抵抗 / Ω
 research_notebook.prediction_dialog.predicted,予測値
 research_notebook.prediction_dialog.bound,予測の誤差上限
 research_notebook.prediction_dialog.text_8,事前予測を登録しました。この予測を確かめる実験を行ってください。
@@ -2459,7 +2464,7 @@ saved_text.metallurgy.prediction,予測する鉄の割合 {value}%
 saved_text.metallurgy.rationale_crucible,るつぼ炉の試験
 saved_text.metallurgy.rationale_retort,乾留の試験
 works.panel.heading,施設を建てる
-works.panel.description,選んだ地点に、伐採所・炭焼き窯・コークス炉・高炉・ガラス工房・石灰窯・過リン酸石灰工場を建てます。伐採所のほかは、この地域の倉庫から材料を取り、できたものを倉庫に戻します。
+works.panel.description,選んだ地点に、伐採所・炭焼き窯・コークス炉・高炉・ガラス工房・石灰窯・石けん工場・過リン酸石灰工場を建てます。伐採所のほかは、この地域の倉庫から材料を取り、できたものを倉庫に戻します。
 works.name.logging_camp,伐採所
 works.name.charcoal_kiln,炭焼き窯
 works.name.coke_ovens,コークス炉
@@ -2499,7 +2504,7 @@ works.error.not_land,この地点には建てられません（陸ではあり�
 works.error.temperature,この温度では計算できません。%d〜%d ℃ で選んでください。
 works.button.remove,撤去する
 works.confirm.remove,%sを撤去します。建設費は戻りません。よろしいですか？
-works.legend,△ 伐採所　□ 炭焼き窯　◆ コークス炉　▲ 高炉　◎ ガラス工房　▽ 石灰窯　◁ 過リン酸石灰工場
+works.legend,△ 伐採所　□ 炭焼き窯　◆ コークス炉　▲ 高炉　◎ ガラス工房　▽ 石灰窯　○ 石けん工場　◁ 過リン酸石灰工場
 works.note.simplified,窯と炉の収率は、研究室とパイロットの試験の値をそのまま使っています。運賃は数えていますが、運ぶ日数は数えていません。
 works.result.disposed,副産物を処分しました（%s 銀）。
 works.name.blast_furnace,高炉
@@ -2990,3 +2995,164 @@ saved_text.soap.rationale_hardness,硬度の試験
 saved_text.ledger.fertilizer,肥料
 saved_text.ledger.material_phosphate_rock,リン鉱石
 saved_text.ledger.material_bone_ash,骨灰
+works.feed.phosphate_rock_row,リン鉱石（港への到着 %s t/年まで）
+works.feed.bone_ash_row,骨灰（買える量 %s t/年）
+RUST_PLANET_CARGO_TALLOW,獣脂
+RUST_PLANET_CARGO_COCONUT_OIL,ヤシ油
+RUST_PLANET_CARGO_SOAP,石けん
+RUST_PLANET_CARGO_QUICKLIME,生石灰
+works.name.soap_works,石けん工場
+works.item.soap,石けん
+works.item.tallow,獣脂
+works.item.coconut_oil,ヤシ油
+works.item.mud_scum,泥とかす
+works.soap.rate,1 回の仕込みで使う油脂 %s t（4 日ごと）
+works.soap.tallow_percent,獣脂の割合 %d %%
+works.soap.tallow_note,残りはヤシ油です。
+works.soap.soap_line,石けん %s t/仕込み（活性分 %d %%・苛性化槽 %d 槽）
+works.soap.fuel_line,燃料 %s t/日（石けん 1 t あたり %s t）
+works.soap.mud_line,泥とかす %s t/仕込み
+works.soap.hardness_loss,水の硬さで失われる石けん %s kg/仕込み
+works.soap.next_end,次の仕込みの終わり：%d 日
+works.soap.in_batch,仕込みの途中です。
+works.soap.note_heat,熱の収支と釜の放熱は暫定です（反応熱は未評価）。
+works.soap.note_glycerin,グリセロールの川での分解は数えていません。
+works.soap.dispose,泥とかすを処分する（%s 銀）
+works.result.mud_disposed,泥とかすを処分しました（%s 銀）。
+works.soap.sell_dialog,石けん %s を %s の市場で売ります。代金の見込みは %s 銀（1 kg あたり %s 銀）。
+works.soap.sell_hardness,この都市の水の硬さ %s mg/L（CaCO₃ として）
+works.soap.sell_washes,この量で洗える回数 %s 回
+works.soap.sell_hardness_unmeasured,この都市の水の硬さ：まだ分析していません
+works.soap.sell_active,活性分 %s %%（在来品 70 %%）
+works.reason.no_fat,倉庫に油脂がないため、止まっています。
+works.reason.no_tallow,倉庫に獣脂が足りないため、止まっています。
+works.reason.no_coconut_oil,倉庫にヤシ油が足りないため、止まっています。
+works.reason.no_quicklime,倉庫に生石灰がないため、止まっています。
+works.reason.no_salt,倉庫に塩がないため、止まっています。
+works.reason.no_water,取れる川の水がないため、止まっています。
+regional_inventory.soap_market.incumbents_title,在来の生産者（石けん）
+works.feed.tallow_row,獣脂（買える量 %s t/年）
+works.feed.coconut_row,ヤシ油（港への到着 %s t/年まで）
+works.feed.configure_button,買い付けを設定する
+works.feed.dialog_title,%s を買う（%s）
+works.feed.rate_label,毎日買う量 %s t
+works.feed.stop_note,0 にすると買い付けを止めます。
+works.feed.price_line,値段 1 kg あたり %s 銀
+works.feed.available_line,今日買える量 %s t
+works.feed.destination_line,届け先：%s の倉庫
+works.feed.confirm_button,設定する
+works.feed.notice_set,%s の買い付けを、毎日 %s t にしました。
+works.feed.notice_stopped,%s の買い付けを止めました。
+works.feed.notice_short,%s が足りず、今日は %s t だけ買いました。
+location_study.build_controls.soap,石けん
+location_study.build_ui.notice_soap,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ 石けん 1 t あたり
+location_study.soap.unestimated_water,石けんの費用は、工場の地点の水を分析するまで見積もれません。
+location_study.soap.hardness_line,工場の水の硬さ %s mg/L
+location_study.soap.feedstock_note,獣脂とヤシ油は市場の値段、ソーダ灰は都市の基準の値段で数えています。
+location_study.build_details.soap_button,この場所に石けん工場を建てる
+regional_inventory.species.glycerol,グリセロール（C₃H₈O₃）
+elec_panel.title,電気の実験
+elec_panel.tab.battery,電池
+elec_panel.tab.electrolysis,電気分解
+elec_panel.name.zinc_plate,亜鉛の板
+elec_panel.name.copper_plate,銅の板
+elec_panel.name.platinum_strip,白金の細板
+elec_panel.name.graphite_rod,黒鉛の棒
+elec_panel.name.cuso4_1m,硫酸銅の液（1 mol/kg）
+elec_panel.name.cuso4_05m,硫酸銅の液（0.5 mol/kg）
+elec_panel.name.cuso4_005m,硫酸銅の液（0.05 mol/kg）
+elec_panel.name.znso4_1m,硫酸亜鉛の液（1 mol/kg）
+elec_panel.name.h2so4_1m,薄い硫酸（1 mol/kg）
+elec_panel.name.na2so4_05m,硫酸ナトリウムの液（0.5 mol/kg）
+elec_panel.name.k2so4_05m,硫酸カリウムの液（0.5 mol/kg）
+elec_panel.name.kcl_1m,塩化カリウムの液（1 mol/kg）
+elec_panel.name.water,水
+elec_panel.name.chalcanthite,胆礬（硫酸銅の結晶）
+elec_panel.name.goslarite,皓礬（硫酸亜鉛の結晶）
+elec_panel.name.prepared_copper_sulfate,つくった硫酸銅の液
+elec_panel.name.prepared_zinc_sulfate,つくった硫酸亜鉛の液
+elec_panel.name.used_zinc_plate,使った亜鉛の板
+elec_panel.name.used_copper_plate,使った銅の板
+elec_panel.name.used_platinum_strip,使った白金の細板
+elec_panel.name.used_graphite_rod,使った黒鉛の棒
+elec_panel.name.used_liquid,使った液
+elec_panel.instrument_section,器具
+elec_panel.calibrate,校正する
+elec_panel.instrument.voltmeter,電圧計
+elec_panel.instrument.ammeter,電流計
+elec_panel.instrument.balance,天秤
+elec_panel.instrument.thermometer,温度計
+elec_panel.instrument.gas_burette,気体のビュレット
+elec_panel.prepare_solution,液をつくる
+elec_panel.assemble_daniell,ダニエル電池を組む
+elec_panel.assemble_electrolysis,電気分解の槽を組む
+elec_panel.measure_voltage,電池の電圧を測る
+elec_panel.discharge,電池で電流を流す
+elec_panel.electrolyze_battery,電池で電気分解する
+elec_panel.electrolyze_supply,電源で電気分解する
+elec_panel.weigh_electrodes,電極を量る
+elec_panel.measure_gas,気体の量を測る
+elec_panel.disassemble,槽をばらす
+elec_panel.input.minutes,時間 %s 分
+elec_panel.input.resistance,つなぐ抵抗 %s Ω
+elec_panel.input.battery_count,電池の数 %d
+elec_panel.input.current,電流 %s A
+elec_panel.wiring.series,直列
+elec_panel.wiring.parallel,並列
+elec_panel.source.supply,電源
+elec_panel.note.power_supply,"電源は、決めた電流を流し続ける装置として計算しています。発電機と配線は、のちの研究で扱います。"
+elec_panel.note.uncalibrated_meters,電圧計と電流計は、校正するまで少しずれた値を示します。
+elec_panel.reading.voltage,電圧 %s V
+elec_panel.reading.current,電流 %s A
+elec_panel.reading.charge,流した電気の量 %s C
+elec_panel.reading.balance,天秤 %s g
+elec_panel.reading.gas,気体 %s mL（%s ℃、%s kPa）
+elec_panel.reading.temperature,液の温度 %s ℃
+elec_panel.obs.silvery_white_metal,銀白色の金属
+elec_panel.obs.red_brown_metal,赤褐色の金属
+elec_panel.obs.blue_gray_metal,青みがかった灰色の金属
+elec_panel.obs.dull_black_rod,つやのない黒い棒
+elec_panel.obs.deep_blue_liquid,濃い青の液
+elec_panel.obs.pale_blue_liquid,薄い青の液
+elec_panel.obs.colorless_liquid,無色の液
+elec_panel.obs.blue_crystals,青い結晶
+elec_panel.obs.white_crystals,白い結晶
+elec_panel.obs.colorless_gas,無色の気体
+elec_panel.obs.gas_none,泡は出ていない
+elec_panel.obs.gas_gentle,静かに泡が出る
+elec_panel.obs.gas_brisk,さかんに泡が出る
+elec_panel.obs.gas_vigorous,激しく泡が出る
+elec_panel.obs.catholyte,陰極の側の液
+elec_panel.obs.anolyte,陽極の側の液
+elec_panel.obs.anode,陽極
+elec_panel.obs.cathode,陰極
+elec_panel.obs.cathode_gas,陰極の気体
+elec_panel.obs.anode_gas,陽極の気体
+elec_panel.obs.fresh_copper_deposit,陰極に新しい銅が付いた
+elec_panel.obs.depleted,電池が使い切られた
+elec_panel.refusal.short,材料が足りません。
+elec_panel.refusal.temperature_range,温度は 0〜100 ℃ にしてください。
+elec_panel.refusal.pressure_range,圧力は 50〜500 kPa にしてください。
+elec_panel.refusal.concentration_range,この液は濃すぎて、計算で扱えません（イオンの合計 5 mol/kg まで）。
+elec_panel.refusal.unsupported_chloride,塩化物の液の電気分解は、塩素が出るため、まだ扱えません。
+elec_panel.refusal.invalid_electrode,この組み合わせの電極は使えません。
+elec_panel.refusal.invalid_electrolyte,この液は、この槽では使えません。
+elec_panel.refusal.invalid_circuit,回路がつながっていません。
+elec_panel.refusal.current_limit,この電流は、器具の扱える範囲を超えています。
+elec_panel.refusal.occupied_or_collector,この器具は使用中です。
+elec_panel.refusal.invalid_setting,設定を確かめてください。
+elec_panel.refusal.unknown_mode,この方法は扱えません。
+elec_panel.note.exchange_current,電極の反応の速さ（交換電流密度）は、出典が見つかるまでの暫定の値です。
+elec_panel.note.viscosity,濃い硫酸銅・硫酸亜鉛の液の粘りは近似です。
+elec_panel.note.heat_capacity,液と気体の熱容量は、温度の範囲で一定として計算しています。
+elec_panel.predict_emf,予測する起電力 %s V
+elec_panel.result_group,%s（第 %d 日）
+elec_panel.prepare_solvent,溶かす水
+elec_panel.prepare_salt,溶かす結晶
+elec_panel.bath_liquid,槽の液
+saved_text.elec.emf,起電力の測定
+saved_text.elec.discharge,電池の放電
+saved_text.elec.electrolysis,電気分解（{source}）
+saved_text.elec.weigh,電極の秤量
+saved_text.elec.gas_volume,気体の体積の測定
+saved_text.elec.prediction_emf,予測する起電力 {value} V

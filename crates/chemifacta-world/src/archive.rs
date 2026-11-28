@@ -199,7 +199,7 @@ impl Serialize for Terrain {
             side: self.side,
             spacing_m: self.spacing_m,
             elevations_mm: &self.elevations_mm,
-            geology: Codes::encode(&self.geology),
+            geology: Codes::encode(&*self.geology),
             downstream: Codes::encode(&steps),
             sea_level_mm: self.sea_level_mm,
         }
@@ -236,12 +236,12 @@ impl<'de> Deserialize<'de> for Terrain {
         Ok(Terrain {
             side: t.side,
             spacing_m: t.spacing_m,
-            elevations_mm: t.elevations_mm,
-            geology,
-            downstream,
+            elevations_mm: std::sync::Arc::new(t.elevations_mm),
+            geology: std::sync::Arc::new(geology),
+            downstream: std::sync::Arc::new(downstream),
             sea_level_mm: t.sea_level_mm,
-            sorted_bed_mm: Vec::new(),
-            sorted_bed_q: Vec::new(),
+            sorted_bed_mm: std::sync::Arc::new(Vec::new()),
+            sorted_bed_q: std::sync::Arc::new(Vec::new()),
         })
     }
 }

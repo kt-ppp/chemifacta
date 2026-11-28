@@ -116,7 +116,7 @@ func _works_by_id(session: RefCounted, reg: int, works_id: int) -> Dictionary:
 
 func finish() -> void:
 	if not output.is_empty() and DisplayServer.get_name() != "headless":
-		check(shots.size() == 5, "five ACID2d-1 screenshots (%d)" % shots.size())
+		check(shots.size() == 6, "six ACID2d-1 screenshots (%d)" % shots.size())
 	print("ACID2D1 PASS %d checks" % checks if failures == 0 else "FAIL: ACID2D1 %d/%d" % [failures, checks])
 	quit(0 if failures == 0 else 1)
 
@@ -153,7 +153,9 @@ func run() -> void:
 	await settle()
 	var panel: VBoxContainer = view.get("works_panel")
 	if not check(panel != null, "works_panel exists"): finish(); return
-	check(panel.description.text == tr("works.panel.description") and panel.description.text.contains(tr("works.name.lime_kiln") + tr("planet.list_separator") + tr("works.name.superphosphate_works")), "Decision 5a: works.panel.description says lime_kiln + superphosphate_works")
+	var WorksScript := load("res://scripts/works_panel.gd") as GDScript
+	var list_sep := tr("planet.list_separator")
+	check(panel.description.text == tr("works.panel.description") and panel.description.text.contains(tr("works.name.lime_kiln") + list_sep + tr("works.name.soap_works") + list_sep + tr("works.name.superphosphate_works")), "works.panel.description names lime_kiln, soap_works, and superphosphate_works")
 	check(_choose(panel.kind_choice, "superphosphate_works"), "superphosphate_works in kind_choice")
 	panel.kind_choice.item_selected.emit(panel.kind_choice.selected)
 	await settle()
@@ -201,19 +203,31 @@ func run() -> void:
 	check(str(_works_by_id(session, 1, sp_id).get("reason", "")) == "no_bone_ash", "stop reason no_bone_ash")
 	inv = current_scene.inventory
 	check(visible_text(inv).contains(tr("works.reason.no_bone_ash")), "no_bone_ash sentence visible")
-	check(session.call("set_fertilizer_feed_order_in", region.session, 1, "bone_ash", 500.0).get("ok", false), "R1 bone_ash standing order accepted")
+	var r1_fert: Dictionary = session.call("works_in", region.session, 1).get("fertilizer_market", {})
+	check(_text_of(inv, "FertilizerFeedBoneAshRow") == tr("works.feed.bone_ash_row") % WorksScript.tonnes(float(r1_fert.get("bone_ash_annual_cap_t", 0.0))), "R1 bone_ash cap row")
+	check(inv.find_child("FertilizerFeedRockRow", true, false) == null, "R1 non-port has no phosphate_rock row")
+	await _configure_feed_via_ui(inv, WorksScript, "bone_ash", region.city_name(1), 0.5)
 
-	# 3. Establish R2 port base, buy phosphate_rock in R2 & ship to R1 BEFORE LeadChamber -> no_sulfuric_acid!
+	# 3. Establish R2 port base, configure phosphate_rock via FAT1d feed dialog (screenshot), buy phosphate_rock in R2 & ship to R1 BEFORE LeadChamber -> no_sulfuric_acid!
 	check(W3.finish_expeditions(sandbox, [2]), "R2 expedition arrived")
 	check(sandbox.establish_base(2, "factory_site").get("ok", false), "factory site in port R2")
-	check(session.call("set_fertilizer_feed_order_in", region.session, 2, "phosphate_rock", 10000.0).get("ok", false), "R2 phosphate_rock standing order")
-	check(sandbox.advance_days(4).get("ok", false), "R2 buys phosphate_rock")
+	check(sandbox.advance_days(1).get("ok", false), "R2 port receives day 1 rock quota before opening feed dialog")
+	check(region.set_region(2).get("ok", false), "switch displayed region to port R2")
+	await screen("region_map")
+	inv = current_scene.inventory
+	var r2_fert: Dictionary = session.call("works_in", region.session, 2).get("fertilizer_market", {})
+	check(_text_of(inv, "FertilizerFeedRockRow") == tr("works.feed.phosphate_rock_row") % WorksScript.tonnes(float(r2_fert.get("phosphate_rock_annual_cap_t", 0.0))), "R2 phosphate_rock port row: " + _text_of(inv, "FertilizerFeedRockRow"))
+	check(_text_of(inv, "FertilizerFeedBoneAshRow") == tr("works.feed.bone_ash_row") % WorksScript.tonnes(float(r2_fert.get("bone_ash_annual_cap_t", 0.0))), "R2 bone_ash row")
+	await _configure_feed_via_ui(inv, WorksScript, "phosphate_rock", region.city_name(2), 10.0, "acid2d1-feed-dialog.png")
+	check(sandbox.advance_days(3).get("ok", false), "R2 buys phosphate_rock")
 	var rock_src := W2.source(W2.region(sandbox.planet_state(), 2), "phosphate_rock")
 	if not check(not rock_src.is_empty(), "R2 planet sources include phosphate_rock"): finish(); return
 	check(str(rock_src.label) == tr("works.item.phosphate_rock"), "phosphate_rock shipment label matches item")
 	var ship_kg := minf(8000.0, floor(float(rock_src.get("kg", 0.0)) - 1.0))
 	var ship_res: Dictionary = sandbox.send_shipment(2, 1, "road", str(rock_src.source), ship_kg)
 	check(ship_res.get("ok", false), "ship phosphate_rock R2 -> R1 (rock=" + JSON.stringify(rock_src) + ", res=" + JSON.stringify(ship_res) + ")")
+	check(region.set_region(1).get("ok", false), "switch displayed region back to R1")
+	await screen("region_map")
 
 	# Switch R1 works back to phosphate_rock (3.6 t/day, 14 curing days).
 	inv = current_scene.inventory
@@ -291,7 +305,7 @@ func run() -> void:
 	var ssp_row := inv.find_child("WarehouseWorks_superphosphate", true, false) as Label
 	var sell_btn := inv.find_child("WarehouseSell_superphosphate", true, false) as Button
 	if not check(ssp_row != null and ssp_row.text.begins_with(tr("works.item.superphosphate")) and sell_btn != null, "warehouse shows superphosphate and sell button"): finish(); return
-	for market_node in ["FertilizerMarketTitle", "FertilizerPrice_n", "FertilizerPrice_p2o5", "FertilizerPrice_k2o", "FertilizerDeficiency", "FertilizerMarketNote", "FertilizerIncumbentsTitle", "FertilizerIncumbents"]:
+	for market_node in ["FertilizerMarketTitle", "FertilizerPrice_n", "FertilizerPrice_p2o5", "FertilizerPrice_k2o", "FertilizerDeficiency", "FertilizerMarketNote", "FertilizerFeedBoneAshRow", "FertilizerFeedConfigure_bone_ash", "FertilizerIncumbentsTitle", "FertilizerIncumbents"]:
 		check(inv.find_child(market_node, true, false) != null, "market section contains " + market_node)
 	check(_text_of(inv, "FertilizerMarketTitle") == tr("regional_inventory.fertilizer_market.title"), "market title matches fertilizer")
 	check(_text_of(inv, "FertilizerIncumbentsTitle") == tr("regional_inventory.fertilizer_market.incumbents_title"), "incumbents subheading")
@@ -373,6 +387,9 @@ func run() -> void:
 	check(int(sandbox.state().funds) > funds_before, "sale increases silver")
 	check(sandbox.planet_audit().get("balanced", false), "planet conservation audit balanced after full flow")
 
+	# Stop R1 bone_ash feed order via UI and verify notice_stopped.
+	await _configure_feed_via_ui(inv, WorksScript, "bone_ash", region.city_name(1), 0.0)
+
 	# Quick check on RegionalInventory percentage formatting helper (Decision 4 zero rule).
 	var inv_script: GDScript = load("res://scripts/regional_inventory.gd")
 	var expected_all := tr("works.fertilizer.sell_composition") % sep.join([
@@ -383,6 +400,34 @@ func run() -> void:
 	check(inv_script.fertilizer_composition_text({"analyzed": true, "n_percent": 0.0, "p2o5_percent": 17.26, "p2o5_mode": "citrate", "k2o_percent": 0.0}) == expected_all, "Decision 4 zero & separator formatting")
 
 	finish()
+
+
+func _configure_feed_via_ui(
+	inv: VBoxContainer,
+	works_script: GDScript,
+	feed_code: String,
+	city: String,
+	tonnes_per_day: float,
+	shot_name: String = "",
+) -> void:
+	var btn := inv.find_child("FertilizerFeedConfigure_" + feed_code, true, false) as Button
+	if not check(btn != null and btn.text == tr("works.feed.configure_button"), "%s buy button present" % feed_code): return
+	btn.pressed.emit()
+	await settle()
+	var dlg := inv.find_child("FertilizerFeedDialog", true, false) as ConfirmationDialog
+	if not check(dlg != null and dlg.title == tr("works.feed.dialog_title") % [tr("works.item." + feed_code), city], "%s dialog title" % feed_code): return
+	check(_text_of(dlg, "FertilizerFeedStopNote") == tr("works.feed.stop_note"), "%s dialog stop note" % feed_code)
+	check(dlg.get_ok_button().text == tr("works.feed.confirm_button"), "%s dialog confirm button" % feed_code)
+	check(visible_text(dlg).contains(city), "%s dialog shows destination city" % feed_code)
+	(dlg.find_child("FertilizerFeedRate", true, false) as SpinBox).value = tonnes_per_day
+	await settle()
+	clean(dlg, "%s feed dialog" % feed_code)
+	if not shot_name.is_empty():
+		await shot(shot_name)
+	dlg.confirmed.emit()
+	await settle()
+	var expected := (tr("works.feed.notice_stopped") % tr("works.item." + feed_code)) if tonnes_per_day <= 0.0 else (tr("works.feed.notice_set") % [tr("works.item." + feed_code), works_script.tonnes(tonnes_per_day)])
+	check(inv.status.text == expected, "%s notice (%s): %s" % [feed_code, expected, inv.status.text])
 
 
 func _text_of(view: Node, node_name: String) -> String:

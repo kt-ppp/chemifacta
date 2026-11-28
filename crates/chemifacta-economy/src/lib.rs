@@ -37,6 +37,10 @@ pub use fertilizer_market::{
     FertilizerMarketView, FertilizerQuote, GEOLOGY_KEYS, LotNutrientAssay, Nutrient,
     NutrientMarketView, RegionSoilProfile, lot_nutrients,
 };
+mod soap_market;
+pub use soap_market::{
+    FeedBuyOutcome, Feedstock, FeedstockDelivery, SoapMarketSettings, SoapMarketView, SoapQuote,
+};
 pub mod saved;
 use market::MarketState;
 pub use market::{
@@ -334,6 +338,8 @@ pub struct DayReport {
     pub loan_payments: Vec<LoanRepaymentReport>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub fertilizer_deliveries: Vec<FertilizerFeedDelivery>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub feedstock_deliveries: Vec<FeedstockDelivery>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -452,6 +458,8 @@ enum Command {
         settings: CityMarketSettings,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         fertilizer_soil: Option<RegionSoilProfile>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        soap_hardness_mg_l: Option<f64>,
     },
     /// ECON1b: a save that began with P7 starts model A (soda ash) today.
     AdoptResidualMarket {
@@ -500,6 +508,30 @@ enum Command {
         effective_n_kg: f64,
         effective_p2o5_kg: f64,
         effective_k2o_kg: f64,
+        transport_days: u64,
+    },
+    /// FAT1d: start the wash-based soap market and feedstock supply pools.
+    AdoptSoapMarket {
+        settings: SoapMarketSettings,
+        region_hardness_mg_l: Vec<(u32, f64)>,
+    },
+    /// FAT1d: configure daily buying rate (kg/day) of tallow or coconut oil.
+    SetSoapFeedOrder {
+        region: u32,
+        feedstock: Feedstock,
+        kg_per_day: f64,
+    },
+    /// FAT1d: sync city river water hardness (Ca + Mg as CaCO3 mg/L).
+    UpdateSoapHardness {
+        hardness_mg_l: Vec<(u32, f64)>,
+    },
+    /// FAT1d: sell soap (by weight, active fraction and chain molar mass).
+    SellSoap {
+        region: u32,
+        kg: f64,
+        active_fraction: f64,
+        mean_soap_kg_per_mol: f64,
+        free_alkali_oh_mol_per_kg: f64,
         transport_days: u64,
     },
     Accept {
@@ -777,7 +809,7 @@ impl Economy {
         region: u32,
         settings: CityMarketSettings,
     ) -> Result<(), EconomyError> {
-        self.open_city_market_with_soil(region, settings, None)
+        self.open_city_market_with_region_data(region, settings, None, None)
     }
 
     /// ACID2d-1: open a region's city market with its derived regional soil profile.
@@ -787,10 +819,37 @@ impl Economy {
         settings: CityMarketSettings,
         fertilizer_soil: Option<RegionSoilProfile>,
     ) -> Result<(), EconomyError> {
+        self.open_city_market_with_region_data(region, settings, fertilizer_soil, None)
+    }
+
+    /// FAT1d: open a region's city market with its city intake water hardness.
+    pub fn open_city_market_with_hardness(
+        &mut self,
+        region: u32,
+        settings: CityMarketSettings,
+        soap_hardness_mg_l: Option<f64>,
+    ) -> Result<(), EconomyError> {
+        self.open_city_market_with_region_data(region, settings, None, soap_hardness_mg_l)
+    }
+
+    /// Open a region's city market with both its derived soil profile and water hardness.
+    pub fn open_city_market_with_region_data(
+        &mut self,
+        region: u32,
+        settings: CityMarketSettings,
+        fertilizer_soil: Option<RegionSoilProfile>,
+        soap_hardness_mg_l: Option<f64>,
+    ) -> Result<(), EconomyError> {
+        let soap_hardness_mg_l = if self.soap_market_started() {
+            soap_hardness_mg_l
+        } else {
+            None
+        };
         self.commit(Command::OpenCityMarket {
             region,
             settings,
             fertilizer_soil,
+            soap_hardness_mg_l,
         })?;
         Ok(())
     }
@@ -875,6 +934,105 @@ impl Economy {
             region,
             kg,
             grades: grades.clone(),
+            transport_days,
+        })? {
+            ResultData::Sale(v) => Ok(v),
+            _ => unreachable!(),
+        }
+    }
+
+    /// FAT1d: start the soap market and feedstock supply pools across open cities.
+    pub fn ensure_soap_market(
+        &mut self,
+        region_hardness_mg_l: BTreeMap<u32, f64>,
+    ) -> Result<bool, EconomyError> {
+        if self.data.state.market.is_none() || soap_market::adopted(&self.data) {
+            return Ok(false);
+        }
+        self.commit(Command::AdoptSoapMarket {
+            settings: SoapMarketSettings::bundled()?,
+            region_hardness_mg_l: region_hardness_mg_l.into_iter().collect(),
+        })?;
+        Ok(true)
+    }
+
+    /// FAT1d: whether the soap market has started.
+    pub fn soap_market_started(&self) -> bool {
+        soap_market::adopted(&self.data)
+    }
+
+    /// FAT1d: read-only soap & feedstock view of a region's city.
+    pub fn soap_market_view(
+        &self,
+        region: u32,
+        current_hardness_mg_l: f64,
+    ) -> Result<Option<SoapMarketView>, EconomyError> {
+        soap_market::view(&self.data, region, current_hardness_mg_l)
+    }
+
+    /// FAT1d: configure daily purchase target (kg/day, 0 stops) of tallow or coconut oil.
+    pub fn set_soap_feed_order(
+        &mut self,
+        region: u32,
+        feedstock: Feedstock,
+        kg_per_day: f64,
+    ) -> Result<(), EconomyError> {
+        self.commit(Command::SetSoapFeedOrder {
+            region,
+            feedstock,
+            kg_per_day,
+        })?;
+        Ok(())
+    }
+
+    /// FAT1d: sync city river water hardness (mg/L as CaCO3).
+    pub fn update_soap_hardness(
+        &mut self,
+        hardness_mg_l: BTreeMap<u32, f64>,
+    ) -> Result<(), EconomyError> {
+        if self.soap_market_started() {
+            self.commit(Command::UpdateSoapHardness {
+                hardness_mg_l: hardness_mg_l.into_iter().collect(),
+            })?;
+        }
+        Ok(())
+    }
+
+    /// FAT1d: quote selling `kg` of soap at a region's city.
+    pub fn soap_quote_in(
+        &self,
+        region: u32,
+        kg: f64,
+        active_fraction: f64,
+        mean_soap_kg_per_mol: f64,
+        free_alkali_oh_mol_per_kg: f64,
+    ) -> Result<SoapQuote, EconomyError> {
+        soap_market::quote(
+            &self.data,
+            region,
+            kg,
+            active_fraction,
+            mean_soap_kg_per_mol,
+            free_alkali_oh_mol_per_kg,
+        )
+    }
+
+    /// FAT1d: sell soap at a region's city; paid upon transport arrival.
+    pub fn sell_soap_in(
+        &mut self,
+        region: u32,
+        kg: f64,
+        active_fraction: f64,
+        mean_soap_kg_per_mol: f64,
+        free_alkali_oh_mol_per_kg: f64,
+        transport_days: u64,
+    ) -> Result<MarketSaleReport, EconomyError> {
+        match self.commit(Command::SellSoap {
+            region,
+            kg,
+            active_fraction,
+            mean_soap_kg_per_mol,
+            free_alkali_oh_mol_per_kg,
             transport_days,
         })? {
             ResultData::Sale(v) => Ok(v),
@@ -1185,20 +1343,19 @@ impl Economy {
     }
 
     pub fn advance_day(&mut self, equipment_count: u64) -> Result<DayReport, EconomyError> {
-        match self.commit(Command::AdvanceDay { equipment_count })? {
-            ResultData::Day(v) => Ok(v),
-            _ => unreachable!(),
-        }
+        self.advance_day_reserving(equipment_count, 0)
     }
 
-    /// Reserve `reserved_silver` (regional upkeep and production charges) before
-    /// executing standing fertilizer feedstock buy orders on the day rollover.
+    /// Advance day while reserving `reserved_silver` for regional day charges
+    /// booked immediately after in `RegionalIndustry::book_days`.
     pub fn advance_day_reserving(
         &mut self,
         equipment_count: u64,
         reserved_silver: u64,
     ) -> Result<DayReport, EconomyError> {
-        let cmd = if reserved_silver == 0 || !fertilizer_market::has_active_orders(&self.data) {
+        let needs_reserve =
+            soap_market::adopted(&self.data) || fertilizer_market::has_active_orders(&self.data);
+        let cmd = if reserved_silver == 0 || !needs_reserve {
             Command::AdvanceDay { equipment_count }
         } else {
             Command::AdvanceDayReserved {
@@ -1470,7 +1627,8 @@ impl Economy {
         require(
             replay == *self,
             "saved economy state differs from deterministic replay",
-        )
+        )?;
+        soap_market::validate(&self.data)
     }
 
     /// The log replayed from `base` (or the initial state). Snapshots are
@@ -1641,8 +1799,15 @@ fn apply(data: &mut SaveData, command: &Command) -> Result<ResultData, EconomyEr
             region,
             settings,
             fertilizer_soil,
+            soap_hardness_mg_l,
         } => {
-            market::open_city(data, *region, settings.clone(), fertilizer_soil.clone())?;
+            market::open_city(
+                data,
+                *region,
+                settings.clone(),
+                fertilizer_soil.clone(),
+                *soap_hardness_mg_l,
+            )?;
             Ok(ResultData::Updated)
         }
         Command::AdoptResidualMarket { settings } => {
@@ -1739,6 +1904,61 @@ fn apply(data: &mut SaveData, command: &Command) -> Result<ResultData, EconomyEr
             } else {
                 settle_sale(data, quote, LedgerCategory::Sale)
             }
+        }
+        Command::AdoptSoapMarket {
+            settings,
+            region_hardness_mg_l,
+        } => {
+            soap_market::adopt(data, settings.clone(), region_hardness_mg_l)?;
+            Ok(ResultData::Updated)
+        }
+        Command::SetSoapFeedOrder {
+            region,
+            feedstock,
+            kg_per_day,
+        } => {
+            soap_market::set_feed_order(data, *region, *feedstock, *kg_per_day)?;
+            Ok(ResultData::Updated)
+        }
+        Command::UpdateSoapHardness { hardness_mg_l } => {
+            for &(region, h) in hardness_mg_l {
+                soap_market::set_hardness(data, region, h)?;
+            }
+            Ok(ResultData::Updated)
+        }
+        Command::SellSoap {
+            region,
+            kg,
+            active_fraction,
+            mean_soap_kg_per_mol,
+            free_alkali_oh_mol_per_kg,
+            transport_days,
+        } => {
+            let sq = soap_market::sell(
+                data,
+                *region,
+                *kg,
+                *active_fraction,
+                *mean_soap_kg_per_mol,
+                *free_alkali_oh_mol_per_kg,
+            )?;
+            let exact = |value: f64| InspectionValue {
+                value,
+                resolution: 0.0,
+                standard_uncertainty: 0.0,
+                maximum_error: 0.0,
+            };
+            let quote = MarketQuote {
+                component: saved::LEDGER_SOAP.into(),
+                mass_kg: exact(sq.kg),
+                purity: exact(sq.active_fraction),
+                quality_coefficient: 1.0,
+                base_price_per_kg: sq.effective_price_per_kg,
+                demand_price_coefficient: 1.0,
+                amount: sq.silver,
+                transport_days: *transport_days,
+            };
+            settle_sale(data, quote, LedgerCategory::Sale)
         }
         Command::Export {
             component,
@@ -1981,6 +2201,25 @@ fn apply_advance_day(
             region,
         )?;
     }
+    let feedstock_deliveries = soap_market::advance_day(data, reserved_silver)?;
+    for delivery in &feedstock_deliveries {
+        let desc = match delivery.feedstock {
+            Feedstock::Tallow => saved::LEDGER_TALLOW,
+            Feedstock::CoconutOil => saved::LEDGER_COCONUT_OIL,
+        };
+        let region = LedgerRegion {
+            region: delivery.region,
+            destination: None,
+        };
+        post_in(
+            &mut data.state,
+            LedgerCategory::FuelAndRawMaterial,
+            delivery.spent_silver,
+            desc,
+            false,
+            region,
+        )?;
+    }
     data.state.generator.last_processed_day = day;
     if data.schema_version == SCHEMA {
         // W4: entries older than DETAIL_DAYS join their month's row.
@@ -1996,6 +2235,7 @@ fn apply_advance_day(
         expired_orders,
         loan_payments,
         fertilizer_deliveries,
+        feedstock_deliveries,
     }))
 }
 
