@@ -2,6 +2,7 @@
 //! active species, reaction models, inventory keys, or their numerical results.
 use crate::{
     element::ElementTable,
+    formula::Formula,
     provenance::Validity,
     species::{Phase, Species},
 };
@@ -15,7 +16,7 @@ use thiserror::Error;
 mod packs;
 pub const VERSION: &str = "ledger-1";
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Permission {
     Cleared,
@@ -77,7 +78,7 @@ pub struct Record {
     pub duplicate_of: Option<String>,
     pub structure: Option<Structure>,
 }
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Structure {
     pub formula: Option<String>,
@@ -85,6 +86,447 @@ pub struct Structure {
     pub description: String,
     /// Unknown composition is explicit; never a fictitious fixed molecular formula.
     pub components: Vec<String>,
+    /// Molecular structure graph for canonical chemical identities (ORG1b).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub graph: Option<MolecularGraph>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AtomStereo {
+    TetrahedralCw,
+    TetrahedralCcw,
+    R,
+    S,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BondStereo {
+    E,
+    Z,
+    Cis,
+    Trans,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GraphAtom {
+    pub element: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub isotope: Option<u16>,
+    #[serde(default)]
+    pub formal_charge: i32,
+    /// Attached natural-abundance neutral hydrogens not listed as separate atom nodes.
+    #[serde(default)]
+    pub hydrogens: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stereo: Option<AtomStereo>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GraphBond {
+    pub atoms: [usize; 2],
+    pub order: u8,
+    #[serde(default)]
+    pub aromatic: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stereo: Option<BondStereo>,
+}
+
+/// Molecular structure graph attached to a canonical ledger record (ORG1b).
+/// SMILES and InChI are cross-check annotations and never alter the canonical record ID.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MolecularGraph {
+    pub source: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chebi_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub smiles: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inchi: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inchi_key: Option<String>,
+    pub atoms: Vec<GraphAtom>,
+    #[serde(default)]
+    pub bonds: Vec<GraphBond>,
+}
+
+impl MolecularGraph {
+    /// Elemental composition computed directly from the graph's atoms and attached hydrogens.
+    pub fn composition(&self) -> Result<BTreeMap<String, u32>, LedgerError> {
+        if self.atoms.is_empty() {
+            return Err(invalid("molecular graph must have at least one atom"));
+        }
+        let mut counts: BTreeMap<String, u32> = BTreeMap::new();
+        for atom in &self.atoms {
+            let entry = counts.entry(atom.element.clone()).or_default();
+            *entry = entry
+                .checked_add(1)
+                .ok_or_else(|| invalid("atom count overflow in molecular graph"))?;
+            if atom.hydrogens > 0 {
+                let h_entry = counts.entry("H".to_owned()).or_default();
+                *h_entry = h_entry
+                    .checked_add(atom.hydrogens)
+                    .ok_or_else(|| invalid("hydrogen count overflow in molecular graph"))?;
+            }
+        }
+        Ok(counts)
+    }
+
+    /// Net integer formal charge computed directly from the graph's atoms.
+    pub fn net_charge(&self) -> Result<i32, LedgerError> {
+        let mut charge = 0_i32;
+        for atom in &self.atoms {
+            charge = charge
+                .checked_add(atom.formal_charge)
+                .ok_or_else(|| invalid("formal charge overflow in molecular graph"))?;
+        }
+        Ok(charge)
+    }
+
+    /// Validate graph topology, element symbols, isotopes, bond orders, stereo,
+    /// connectedness, organic valences, and exact match with `expected_formula`.
+    pub fn validate(
+        &self,
+        expected_formula: &Formula,
+        elements: &ElementTable,
+    ) -> Result<(), LedgerError> {
+        if !text(&self.source) {
+            return Err(invalid("molecular graph requires a source ID"));
+        }
+        for opt in [&self.chebi_id, &self.smiles, &self.inchi, &self.inchi_key]
+            .into_iter()
+            .flatten()
+        {
+            if !text(opt) {
+                return Err(invalid("empty molecular graph annotation"));
+            }
+        }
+        if self.atoms.is_empty() {
+            return Err(invalid("molecular graph must have at least one atom"));
+        }
+        let n = self.atoms.len();
+        for (idx, atom) in self.atoms.iter().enumerate() {
+            let el = elements.get(&atom.element).ok_or_else(|| {
+                invalid(format!("unknown element {:?} at atom {idx}", atom.element))
+            })?;
+            if atom.element == "H" && atom.hydrogens > 0 {
+                return Err(invalid(format!(
+                    "explicit H atom {idx} cannot carry implicit hydrogens"
+                )));
+            }
+            if let Some(mass_number) = atom.isotope
+                && (mass_number < u16::from(el.atomic_number) || mass_number > 350)
+            {
+                return Err(invalid(format!(
+                    "invalid isotope mass number {mass_number} for {} at atom {idx}",
+                    atom.element
+                )));
+            }
+        }
+        let mut seen_edges = BTreeSet::new();
+        let mut bond_order_sum = vec![0_u32; n];
+        let mut adj = vec![Vec::<usize>::new(); n];
+        for (bidx, bond) in self.bonds.iter().enumerate() {
+            let [u, v] = bond.atoms;
+            if u >= n || v >= n || u == v {
+                return Err(invalid(format!(
+                    "invalid bond endpoints [{u}, {v}] at bond {bidx} (atom count {n})"
+                )));
+            }
+            if !(1..=3).contains(&bond.order) {
+                return Err(invalid(format!(
+                    "invalid bond order {} at bond {bidx}",
+                    bond.order
+                )));
+            }
+            if bond.stereo.is_some() && bond.order != 2 {
+                return Err(invalid(format!(
+                    "bond stereo requires a double bond at bond {bidx}"
+                )));
+            }
+            let edge = (u.min(v), u.max(v));
+            if !seen_edges.insert(edge) {
+                return Err(invalid(format!(
+                    "duplicate bond between atoms {} and {}",
+                    edge.0, edge.1
+                )));
+            }
+            bond_order_sum[u] += u32::from(bond.order);
+            bond_order_sum[v] += u32::from(bond.order);
+            adj[u].push(v);
+            adj[v].push(u);
+        }
+        if n > 1 {
+            let mut visited = vec![false; n];
+            let mut stack = vec![0_usize];
+            visited[0] = true;
+            let mut count = 1_usize;
+            while let Some(u) = stack.pop() {
+                for &v in &adj[u] {
+                    if !visited[v] {
+                        visited[v] = true;
+                        count += 1;
+                        stack.push(v);
+                    }
+                }
+            }
+            if count != n {
+                return Err(invalid("disconnected molecular graph"));
+            }
+        }
+        for (idx, atom) in self.atoms.iter().enumerate() {
+            let valence = bond_order_sum[idx] + atom.hydrogens;
+            let ok = match (atom.element.as_str(), atom.formal_charge) {
+                ("H", 0) => valence == 1,
+                ("H", 1 | -1) => valence == 0,
+                ("C", 0) => valence == 4,
+                ("C", 1 | -1) => valence == 3,
+                ("N", 0) => valence == 3 || valence == 5,
+                ("N", 1) => valence == 4,
+                ("N", -1) => valence == 2,
+                ("O", 0) => valence == 2,
+                ("O", 1) => valence == 3,
+                ("O", -1) => valence == 1,
+                ("F" | "Cl" | "Br" | "I", 0) => valence == 1,
+                ("F" | "Cl" | "Br" | "I", -1) => valence == 0,
+                _ => true,
+            };
+            if !ok {
+                return Err(invalid(format!(
+                    "invalid valence {valence} for {} (formal_charge {}) at atom {idx}",
+                    atom.element, atom.formal_charge
+                )));
+            }
+        }
+        let comp = self.composition()?;
+        if &comp != expected_formula.composition() {
+            return Err(invalid(format!(
+                "molecular graph composition {comp:?} does not match formula {:?}",
+                expected_formula.composition()
+            )));
+        }
+        let charge = self.net_charge()?;
+        if charge != expected_formula.charge_number() {
+            return Err(invalid(format!(
+                "molecular graph net charge {charge} does not match formula charge {}",
+                expected_formula.charge_number()
+            )));
+        }
+        Ok(())
+    }
+
+    /// True if `self` and `other` have identical molecular graph connectivity,
+    /// atom identities (element, isotope, formal charge, attached hydrogens, atom stereo),
+    /// and bond types (aromatic bonds match across Kekule shifts; non-aromatic bonds
+    /// match by order and bond stereo), independent of atom index ordering or SMILES/InChI strings.
+    pub fn is_isomorphic_to(&self, other: &Self) -> bool {
+        let mut a = self.clone();
+        let mut b = other.clone();
+        a.fold_explicit_hydrogens();
+        b.fold_explicit_hydrogens();
+        let n = a.atoms.len();
+        if n != b.atoms.len() || a.bonds.len() != b.bonds.len() {
+            return false;
+        }
+        if n == 0 {
+            return true;
+        }
+        // Build adjacency signatures per atom: (aromatic_deg, non_arom_order_sum, total_deg)
+        let adj_a = a.adjacency_table();
+        let adj_b = b.adjacency_table();
+        let sig_a: Vec<_> = (0..n).map(|i| a.atom_signature(i, &adj_a[i])).collect();
+        let sig_b: Vec<_> = (0..n).map(|i| b.atom_signature(i, &adj_b[i])).collect();
+        let mut sorted_a = sig_a.clone();
+        let mut sorted_b = sig_b.clone();
+        sorted_a.sort();
+        sorted_b.sort();
+        if sorted_a != sorted_b {
+            return false;
+        }
+        // Order atoms of `a` by rarest signature first for fast backtracking.
+        let mut order: Vec<usize> = (0..n).collect();
+        order.sort_by_key(|&i| {
+            let matches = sig_b.iter().filter(|&&s| s == sig_a[i]).count();
+            (matches, std::cmp::Reverse(adj_a[i].len()), i)
+        });
+        let mut map_a_to_b = vec![None::<usize>; n];
+        let mut used_b = vec![false; n];
+        #[allow(clippy::too_many_arguments)]
+        fn search(
+            step: usize,
+            order: &[usize],
+            sig_a: &[AtomSig<'_>],
+            sig_b: &[AtomSig<'_>],
+            adj_a: &[Vec<(usize, EdgeLabel)>],
+            adj_b: &[Vec<(usize, EdgeLabel)>],
+            map_a_to_b: &mut [Option<usize>],
+            used_b: &mut [bool],
+        ) -> bool {
+            if step == order.len() {
+                return true;
+            }
+            let u = order[step];
+            for v in 0..sig_b.len() {
+                if used_b[v] || sig_a[u] != sig_b[v] {
+                    continue;
+                }
+                let consistent = adj_a[u].iter().all(|&(u2, edge_label)| {
+                    if let Some(v2) = map_a_to_b[u2] {
+                        adj_b[v].contains(&(v2, edge_label))
+                    } else {
+                        true
+                    }
+                });
+                if !consistent {
+                    continue;
+                }
+                map_a_to_b[u] = Some(v);
+                used_b[v] = true;
+                if search(
+                    step + 1,
+                    order,
+                    sig_a,
+                    sig_b,
+                    adj_a,
+                    adj_b,
+                    map_a_to_b,
+                    used_b,
+                ) {
+                    return true;
+                }
+                map_a_to_b[u] = None;
+                used_b[v] = false;
+            }
+            false
+        }
+        search(
+            0,
+            &order,
+            &sig_a,
+            &sig_b,
+            &adj_a,
+            &adj_b,
+            &mut map_a_to_b,
+            &mut used_b,
+        )
+    }
+
+    fn fold_explicit_hydrogens(&mut self) {
+        // Fold explicit natural-abundance neutral H atom nodes bonded by a single bond
+        // to a non-H atom into that heavy atom's `hydrogens` count so heavy-atom and
+        // explicit-H representations compare identically.
+        if self.atoms.iter().all(|a| a.element != "H") {
+            return;
+        }
+        let n = self.atoms.len();
+        let mut degree = vec![0_usize; n];
+        for b in &self.bonds {
+            degree[b.atoms[0]] += 1;
+            degree[b.atoms[1]] += 1;
+        }
+        let mut remove = vec![false; n];
+        for b in &self.bonds {
+            if b.order != 1 || b.aromatic || b.stereo.is_some() {
+                continue;
+            }
+            let [u, v] = b.atoms;
+            for (h_idx, heavy_idx) in [(u, v), (v, u)] {
+                let h_atom = &self.atoms[h_idx];
+                if h_atom.element == "H"
+                    && h_atom.isotope.is_none()
+                    && h_atom.formal_charge == 0
+                    && h_atom.hydrogens == 0
+                    && h_atom.stereo.is_none()
+                    && degree[h_idx] == 1
+                    && self.atoms[heavy_idx].element != "H"
+                {
+                    remove[h_idx] = true;
+                    self.atoms[heavy_idx].hydrogens += 1;
+                }
+            }
+        }
+        if !remove.iter().any(|&r| r) {
+            return;
+        }
+        let mut new_index = vec![None::<usize>; n];
+        let mut kept_atoms = Vec::new();
+        for (i, atom) in self.atoms.drain(..).enumerate() {
+            if !remove[i] {
+                new_index[i] = Some(kept_atoms.len());
+                kept_atoms.push(atom);
+            }
+        }
+        self.atoms = kept_atoms;
+        self.bonds = self
+            .bonds
+            .drain(..)
+            .filter_map(|mut b| {
+                let u = new_index[b.atoms[0]]?;
+                let v = new_index[b.atoms[1]]?;
+                b.atoms = [u, v];
+                Some(b)
+            })
+            .collect();
+    }
+
+    fn adjacency_table(&self) -> Vec<Vec<(usize, EdgeLabel)>> {
+        let mut adj = vec![Vec::new(); self.atoms.len()];
+        for b in &self.bonds {
+            let label = EdgeLabel {
+                effective_order: if b.aromatic { 0 } else { b.order },
+                aromatic: b.aromatic,
+                stereo: b.stereo,
+            };
+            adj[b.atoms[0]].push((b.atoms[1], label));
+            adj[b.atoms[1]].push((b.atoms[0], label));
+        }
+        for list in &mut adj {
+            list.sort();
+        }
+        adj
+    }
+
+    fn atom_signature<'a>(&'a self, idx: usize, neighbors: &[(usize, EdgeLabel)]) -> AtomSig<'a> {
+        let atom = &self.atoms[idx];
+        let arom_count = neighbors.iter().filter(|(_, e)| e.aromatic).count();
+        let non_arom_order_sum: u32 = neighbors
+            .iter()
+            .map(|(_, e)| u32::from(e.effective_order))
+            .sum();
+        AtomSig {
+            element: atom.element.as_str(),
+            isotope: atom.isotope,
+            formal_charge: atom.formal_charge,
+            hydrogens: atom.hydrogens,
+            stereo: atom.stereo,
+            degree: neighbors.len(),
+            arom_count,
+            non_arom_order_sum,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+struct EdgeLabel {
+    effective_order: u8,
+    aromatic: bool,
+    stereo: Option<BondStereo>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+struct AtomSig<'a> {
+    element: &'a str,
+    isotope: Option<u16>,
+    formal_charge: i32,
+    hydrogens: u32,
+    stereo: Option<AtomStereo>,
+    degree: usize,
+    arom_count: usize,
+    non_arom_order_sum: u32,
 }
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -93,7 +535,7 @@ pub struct Binding {
     pub key: String,
     pub record: String,
 }
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Evidence {
     Measured,
@@ -346,6 +788,23 @@ impl Ledger {
                         let phase = p.parse::<Phase>().map_err(|e| invalid(e.to_string()))?;
                         let species = Species::parse(f, phase, &elements)
                             .map_err(|e| invalid(e.to_string()))?;
+                        if let Some(graph) = &s.graph {
+                            let g_source = inner.sources.get(&graph.source).ok_or_else(|| {
+                                invalid(format!(
+                                    "missing molecular graph source {:?} on {}",
+                                    graph.source, r.id
+                                ))
+                            })?;
+                            if g_source.permission != Permission::Cleared {
+                                return Err(invalid(format!(
+                                    "molecular graph source {:?} on {} must be cleared",
+                                    graph.source, r.id
+                                )));
+                            }
+                            graph
+                                .validate(species.formula(), &elements)
+                                .map_err(|e| invalid(format!("{}: {e}", r.id)))?;
+                        }
                         // Only the explicitly selected legacy binding defines the old
                         // species identity; other structural states may share a formula.
                         if inner
@@ -356,7 +815,14 @@ impl Ledger {
                             return Err(invalid("ambiguous old species"));
                         }
                     }
-                    (None, None) => (),
+                    (None, None) => {
+                        if s.graph.is_some() {
+                            return Err(invalid(format!(
+                                "molecular graph on {} requires formula and phase",
+                                r.id
+                            )));
+                        }
+                    }
                     _ => return Err(invalid("formula/phase pair")),
                 }
             }

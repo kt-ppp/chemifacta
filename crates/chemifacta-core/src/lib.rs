@@ -25,6 +25,7 @@ pub mod ledger;
 pub mod lime;
 pub mod metallurgy;
 pub mod mixture;
+pub mod organic;
 pub mod pitzer;
 pub mod provenance;
 pub mod reaction;
