@@ -44,7 +44,8 @@ fn is_zero(n: &u64) -> bool {
 pub fn physical_cargo(cargo: &str) -> &str {
     match cargo {
         "hematite_ore" | "charcoal" | "coke" | "pig_iron" | "wood" | "river_sand" | "mud_scum"
-        | "phosphate_rock" | "bone_ash" | "superphosphate" => "coal",
+        | "phosphate_rock" | "bone_ash" | "superphosphate" | "ammonium_sulfate" => "coal",
+        "hydrochloric_acid" => "recovered_hydrochloric_acid",
         "tallow" | "coconut_oil" => "water",
         "soap" | "quicklime" => "soda_ash",
         other => other,

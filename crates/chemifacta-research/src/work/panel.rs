@@ -408,6 +408,7 @@ fn fertilizer_method(ops: &[&Operation]) -> Option<String> {
             }))
         }
         Operation::TitrateFertilizerAcid { .. } => Some(saved::FERTILIZER_TITRATION.to_owned()),
+        Operation::AssayAmmonia { .. } => Some(saved::FERTILIZER_AMMONIA_ASSAY.to_owned()),
         _ => None,
     })
 }

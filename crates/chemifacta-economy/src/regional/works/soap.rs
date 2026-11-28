@@ -383,7 +383,7 @@ impl RegionalIndustry {
         Ok(Lot::new(soap::MATERIAL_MIX, "soap-works", components))
     }
 
-    fn water_node_at_works(&self, pos: Position) -> Result<u32> {
+    pub(super) fn water_node_at_works(&self, pos: Position) -> Result<u32> {
         self.environment
             .world_grid()
             .and_then(|g| g.water_node_at(pos))
@@ -759,9 +759,11 @@ impl RegionalIndustry {
                 outputs_kg,
                 gas_m3: None,
                 heating_gas_m3: None,
+                coke_scrubber_nh3_kg: None,
                 furnace: None,
                 kiln: None,
                 superphosphate: None,
+                ammonium_sulfate: None,
                 soap: Some(soap_rec),
                 haul_silver: 0,
                 wages_silver: 0,

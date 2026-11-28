@@ -167,6 +167,7 @@ pub const FERTILIZER_SSP_CURE: &str = "熟成（{days} 日）";
 pub const FERTILIZER_AMMONIUM_SULFATE: &str = "硫安の晶析";
 pub const FERTILIZER_PHOSPHORUS_ASSAY: &str = "リンの重量分析（{mode}）";
 pub const FERTILIZER_TITRATION: &str = "酸の滴定";
+pub const FERTILIZER_AMMONIA_ASSAY: &str = "アンモニアの定量";
 
 pub fn fertilizer_hcl_generate(temperature_c: f64) -> String {
     chemifacta_core::saved_text::fill(

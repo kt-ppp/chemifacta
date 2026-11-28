@@ -35,6 +35,15 @@ t_per_person_day = 2.5
 # for the tar and the ammonia liquor (P).
 plant_silver_per_t_per_day = 60000
 
+# ACID2d-2 (docs/design/acid2-acids-fertilizer.md 追加の決定 1): coke-oven gas scrubber
+# capturing volatile free NH3 into ammonia_liquor with water.
+[coke_scrubber]
+plant_silver_per_t_per_day = 15000
+# Provisional free-NH3 capture fraction (ammonia_recovery is brine+CO2 strip only) (P).
+capture_fraction = 0.90
+# Scrub wash water drawn at the works per kg of coal carbonized (P), kg H2O / kg coal.
+water_per_kg_coal = 0.05
+
 [kiln]
 # Share of the dry wood burned in the kiln for its heat (P, MET1b-2a 6.2):
 # the whole-kiln yield 0.25 on dry wood (burned wood included) against the
@@ -138,4 +147,43 @@ bone_ash_h2so4_per_kg = 0.610900
 # 4 crews at 1.36 t fat per 4-day batch (= 0.340 t fat / op-day; SOAPMKT1a).
 t_per_person_day = 0.0851
 # Kettle pans, masonry setting, causticizers and lye vats (P).
-plant_silver_per_t_per_day = 150000
+plant_silver_per_t_per_day = 15000
+
+# ACID2d-2 (docs/design/acid2-acids-fertilizer.md Decision 8 & 追加の決定 3, FERTMKT1a Table 5-B):
+# ammonium sulfate works (historic Feldmann still + H2SO4 saturator).
+# Crew: 2 up to 5 t/day (0.1..=5 t/day), linear to 6 at 50 t/day (P).
+[ammonium_sulfate_works]
+t_per_person_day = 2.5
+plant_silver_per_t_per_day = 15000
+
+[ammonium_sulfate]
+min_grams_per_day = 100_000
+max_grams_per_day = 50_000_000
+pilot_grams_per_day = 5_000_000
+pilot_crew = 2
+ind_crew = 6
+# Share of feed liquor water carried overhead into the saturator as steam (P).
+still_overhead_water_share = 0.05
+# Saturator evaporation fraction of saturator water per cycle & cooling temperature, K (P).
+saturator_evaporate_water_share = 0.92
+saturator_temperature_k = 303.15
+saturator_contact_ntu = 6.0
+# Still steam enthalpy from fuel.toml [ammonia].boiler_efficiency = 0.6667 (Rankine/Clark).
+ambient_k = 298.15
+boiling_k = 373.15
+water_cp_j_per_kg_k = 4184.0
+water_latent_j_per_kg = 2_257_000.0
+boiler_efficiency = 0.6667
+
+# ACID2d-2 (docs/design/acid2-acids-fertilizer.md Decision 7 & 追加の決定 4, FERTMKT1a 4.3):
+# Leblanc salt-cake furnace HCl packed-stone absorption tower (proportional to tower volume).
+[hcl_absorber]
+# ~150 m3 for INDUSTRY 1.0 (~49.69 t NaCl/day) -> ~3.0 m3/(t NaCl/day) [Lunge Vol.II, P].
+tower_m3_per_t_nacl_per_day = 3.0
+silver_per_m3 = 2000
+# Lunge concentrated-acid water ratio 1.40-1.46 kg H2O/kg NaCl (default 1.43, range 0..=5) [S/P].
+default_water_per_kg_nacl = 1.43
+max_water_per_kg_nacl = 5.0
+# Scale-invariant tower contact NTU (~98.9% capture at default 1.43 water ratio) & cooling UA/t [P].
+contact_ntu = 4.5
+cooling_w_per_k_per_t_nacl_day = 600.00

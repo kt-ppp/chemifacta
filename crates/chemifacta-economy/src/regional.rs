@@ -699,9 +699,29 @@ pub struct Factory {
     /// water per kg NaCl); absent in earlier saves (adopted on loading).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub salt_feed: Option<chemifacta_process::soda::SaltFeedDesign>,
+    /// ACID2d-2: attachable packed-stone HCl absorption tower on a Leblanc
+    /// (`Sulfate`) factory; omitted on older or un-equipped factories.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hcl_absorber: Option<HclAbsorberState>,
     // Derived from immutable process inputs; never a physical/saved inventory.
     #[serde(skip)]
     process_cache: ProcessCache,
+}
+/// ACID2d-2: Leblanc factory HCl packed absorption tower state & last-day run telemetry.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HclAbsorberState {
+    pub construction_silver: u64,
+    /// Player-configured wash water per kg daily NaCl feed (`0..=5`, default `1.43`).
+    pub water_per_kg_nacl: f64,
+    #[serde(default)]
+    pub last_recovered_kg_per_day: f64,
+    #[serde(default)]
+    pub last_hcl_mass_fraction: f64,
+    #[serde(default)]
+    pub last_emitted_hcl_kg_per_day: f64,
+    #[serde(default)]
+    pub last_recovery_fraction: f64,
 }
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -969,14 +989,18 @@ impl Factory {
     /// Fixed installation cost (OPS1 upkeep base). Legacy plans without
     /// sized purification retain their historical deterministic calculation.
     pub fn construction_silver(&self) -> Result<u64> {
+        let extra = self
+            .hcl_absorber
+            .as_ref()
+            .map_or(0, |a| a.construction_silver);
         if let Some(installation) = &self.purification_installation {
-            return Ok(installation.construction_silver);
+            return Ok(installation.construction_silver.saturating_add(extra));
         }
         // SALT1b-2: the installation as bought.
         if let Some(design) = &self.saltworks {
-            return Ok(design.installation.construction_silver);
+            return Ok(design.installation.construction_silver.saturating_add(extra));
         }
-        match (self.method.soda_route(), &self.lead_chamber) {
+        let base = match (self.method.soda_route(), &self.lead_chamber) {
             (Some(route), None) => construction_silver(
                 process_model()?,
                 route,
@@ -988,10 +1012,11 @@ impl Factory {
                     .direct_heat_equipment
                     .as_deref()
                     .unwrap_or_default(),
-            ),
-            (None, Some(design)) => lead_chamber_construction_silver(design),
-            _ => Err(error("factory method and design disagree")),
-        }
+            )?,
+            (None, Some(design)) => lead_chamber_construction_silver(design)?,
+            _ => return Err(error("factory method and design disagree")),
+        };
+        Ok(base.saturating_add(extra))
     }
     /// OPS1 daily upkeep (whole silver, rounded down), paid in every state.
     pub fn upkeep_silver_per_day(&self) -> Result<u64> {
@@ -1257,6 +1282,10 @@ pub struct RegionalIndustry {
     /// Omitted when empty.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     glass_grades: BTreeMap<String, f64>,
+    /// ACID2d-2: volatile free NH3 (mol) captured into `works_store[LIQUOR]`
+    /// by coke-oven gas scrubbers (remaining NH3 is fixed NH4+ needing lime).
+    #[serde(default, skip_serializing_if = "is_zero_f64")]
+    liquor_free_nh3_mol: f64,
     /// T1 display: freight on each link on the last advanced day. Never
     /// saved, never read by the simulation, ignored by equality.
     #[serde(skip)]
@@ -1268,6 +1297,9 @@ pub struct RegionalIndustry {
 }
 fn is_empty_stock(stock: &Stock) -> bool {
     stock.items_slice().is_empty()
+}
+fn is_zero_f64(v: &f64) -> bool {
+    *v == 0.0
 }
 /// Where an inter-region lot is taken from (W1).
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -1300,7 +1332,7 @@ pub struct LotDispatch {
 }
 /// MET1d-3: the works items that may go to another region (fuel and pig
 /// iron; decision 2).
-pub const SHIPPABLE_WORKS_ITEMS: [&str; 10] = [
+pub const SHIPPABLE_WORKS_ITEMS: [&str; 12] = [
     works::CHARCOAL,
     works::COKE,
     works::PIG_IRON,
@@ -1311,6 +1343,8 @@ pub const SHIPPABLE_WORKS_ITEMS: [&str; 10] = [
     works::PHOSPHATE_ROCK,
     works::BONE_ASH,
     works::SUPERPHOSPHATE,
+    works::HYDROCHLORIC_ACID,
+    works::AMMONIUM_SULFATE,
 ];
 /// MET1d-3: the shipment cargo of a warehouse lot's material (None: not
 /// shipped).
@@ -1672,6 +1706,7 @@ impl RegionalIndustry {
             received_lots: BTreeMap::new(),
             carbonized: Default::default(),
             glass_grades: BTreeMap::new(),
+            liquor_free_nh3_mol: 0.0,
             day_flows: transport::DayFlows::default(),
             public_cache: transport::PublicCache::default(),
         };
@@ -3492,6 +3527,7 @@ impl RegionalIndustry {
                 lead_chamber: quote.lead_chamber,
                 saltworks: quote.saltworks,
                 salt_feed: quote.settings.salt_feed.clone(),
+                hcl_absorber: None,
                 process_cache: ProcessCache::default(),
             },
         );
@@ -3502,6 +3538,113 @@ impl RegionalIndustry {
         *region = world;
         *economy = account;
         Ok(id)
+    }
+    /// ACID2d-2: daily NaCl mass fed to a Leblanc (`Sulfate`) factory, kg/day.
+    pub fn leblanc_salt_kg_per_day(&self, id: u64) -> Result<f64> {
+        let f = self
+            .factories
+            .get(&id)
+            .ok_or_else(|| error("missing factory"))?;
+        if f.method != FactoryMethod::Sulfate {
+            return Err(RegionalError::Works(works::WorksRefusal::InvalidHclAbsorber));
+        }
+        let salt_feed = f
+            .feeds
+            .iter()
+            .find(|fd| fd.material == Material::Salt)
+            .ok_or_else(|| error("leblanc factory missing salt feed"))?;
+        let nacl = Chemical::new("NaCl", Phase::Solid)?;
+        let kg = salt_feed
+            .daily_stock
+            .entries()
+            .get(&nacl)
+            .map_or(0, |m| m.0) as f64
+            / 1e9;
+        if kg > 0.0 {
+            Ok(kg)
+        } else {
+            Ok(mass(&salt_feed.daily_stock)? as f64 / 1e9)
+        }
+    }
+
+    /// ACID2d-2: quote construction silver and water bounds `(cost_silver, default_kg_day, max_kg_day)`
+    /// for a Leblanc factory's optional HCl absorption tower.
+    pub fn hcl_absorber_quote(&self, id: u64) -> Result<(u64, f64, f64)> {
+        let cfg = &works::WorksSettings::bundled()?.hcl_absorber;
+        let nacl_kg = self.leblanc_salt_kg_per_day(id)?;
+        let tower_m3 = cfg.tower_m3_per_t_nacl_per_day * (nacl_kg / 1000.0);
+        let cost = ((tower_m3 * cfg.silver_per_m3 as f64).ceil() as u64).max(1);
+        Ok((
+            cost,
+            cfg.default_water_per_kg_nacl * nacl_kg,
+            cfg.max_water_per_kg_nacl * nacl_kg,
+        ))
+    }
+
+    /// ACID2d-2 「塩酸の吸収塔を付ける（建設費 %s 銀）」: attach packed HCl absorber to Leblanc factory.
+    pub fn add_hcl_absorber(
+        &mut self,
+        id: u64,
+        region: &Region,
+        economy: &mut Economy,
+        ledger_region: crate::LedgerRegion,
+    ) -> Result<u64> {
+        let cfg = &works::WorksSettings::bundled()?.hcl_absorber;
+        let (cost, _, _) = self.hcl_absorber_quote(id)?;
+        let f_existing = self
+            .factories
+            .get(&id)
+            .ok_or_else(|| error("missing factory"))?;
+        if f_existing.method != FactoryMethod::Sulfate || f_existing.hcl_absorber.is_some() {
+            return Err(RegionalError::Works(works::WorksRefusal::InvalidHclAbsorber));
+        }
+        let mut next = self.clone();
+        let mut account = economy.clone();
+        account.expense_in(
+            LedgerCategory::Construction,
+            cost,
+            crate::saved::LEDGER_CONSTRUCTION,
+            ledger_region,
+        )?;
+        let f = next
+            .factories
+            .get_mut(&id)
+            .ok_or_else(|| error("missing factory"))?;
+        f.hcl_absorber = Some(HclAbsorberState {
+            construction_silver: cost,
+            water_per_kg_nacl: cfg.default_water_per_kg_nacl,
+            last_recovered_kg_per_day: 0.0,
+            last_hcl_mass_fraction: 0.0,
+            last_emitted_hcl_kg_per_day: 0.0,
+            last_recovery_fraction: 0.0,
+        });
+        next.validate(region)?;
+        *self = next;
+        *economy = account;
+        Ok(cost)
+    }
+
+    /// ACID2d-2 「吸収塔の水 %s t/日」: update absorber water flow (kg/day), validated in `0..=5 * daily_nacl_kg`.
+    pub fn set_hcl_absorber_water(&mut self, id: u64, water_kg_per_day: f64) -> Result<()> {
+        let cfg = &works::WorksSettings::bundled()?.hcl_absorber;
+        let nacl_kg = self.leblanc_salt_kg_per_day(id)?;
+        let max_kg = cfg.max_water_per_kg_nacl * nacl_kg;
+        if !(water_kg_per_day.is_finite()
+            && water_kg_per_day >= 0.0
+            && water_kg_per_day <= max_kg + 1e-6)
+        {
+            return Err(RegionalError::Works(works::WorksRefusal::InvalidHclAbsorber));
+        }
+        let f = self
+            .factories
+            .get_mut(&id)
+            .ok_or_else(|| error("missing factory"))?;
+        let abs = f
+            .hcl_absorber
+            .as_mut()
+            .ok_or(RegionalError::Works(works::WorksRefusal::InvalidHclAbsorber))?;
+        abs.water_per_kg_nacl = (water_kg_per_day / nacl_kg).clamp(0.0, cfg.max_water_per_kg_nacl);
+        Ok(())
     }
     /// OPS1 「休止」 (false) and 「再開」 (true): see `pause` and `resume`.
     /// MET1b-2: keep (or dispose of) the pyrites cinder of a pyrite-fired
@@ -3878,8 +4021,14 @@ impl RegionalIndustry {
             let day = if factory.saltworks.is_some() {
                 factory.upkeep_silver_per_day()?
             } else {
-                operation
-                    .factory_upkeep_per_day(factory.method, factory.process()?.construction_silver)
+                let extra = factory
+                    .hcl_absorber
+                    .as_ref()
+                    .map_or(0, |a| a.construction_silver);
+                operation.factory_upkeep_per_day(
+                    factory.method,
+                    factory.process()?.construction_silver.saturating_add(extra),
+                )
             };
             upkeep = upkeep
                 .checked_add(day)
@@ -3914,6 +4063,12 @@ impl RegionalIndustry {
             let mut factory = self.factories.remove(&id).expect("factory id");
             if !factory.enabled {
                 factory.status = FactoryStatus::Stopped;
+                if let Some(abs) = factory.hcl_absorber.as_mut() {
+                    abs.last_recovered_kg_per_day = 0.0;
+                    abs.last_hcl_mass_fraction = 0.0;
+                    abs.last_emitted_hcl_kg_per_day = 0.0;
+                    abs.last_recovery_fraction = 0.0;
+                }
                 days.insert(
                     id,
                     FactoryDay {
@@ -3936,8 +4091,74 @@ impl RegionalIndustry {
                 .iter()
                 .map(|f| contains(&f.stock, &f.daily_stock))
                 .collect();
-            let ready = ready_ports.iter().all(|r| *r);
-            let mut operating = operation_charges(&factory, costs)?;
+            let absorber_water = if factory.method == FactoryMethod::Sulfate
+                && let Some(abs) = factory.hcl_absorber.as_ref()
+                && abs.water_per_kg_nacl > 0.0
+            {
+                let nacl = Chemical::new("NaCl", Phase::Solid)?;
+                let nacl_kg = factory
+                    .feeds
+                    .iter()
+                    .find(|fd| fd.material == Material::Salt)
+                    .map_or(Ok(0.0), |fd| -> Result<f64> {
+                        let k = fd.daily_stock.entries().get(&nacl).map_or(0, |m| m.0) as f64 / 1e9;
+                        if k > 0.0 {
+                            Ok(k)
+                        } else {
+                            Ok(mass(&fd.daily_stock)? as f64 / 1e9)
+                        }
+                    })?;
+                let need_liters = (abs.water_per_kg_nacl * nacl_kg).round() as u64;
+                if need_liters > 0 {
+                    let intake_info = factory.feeds.iter().find(|f| f.material == Material::Water).map(|f| {
+                        let pos = self.logistics.network().nodes()[&f.source.node].position;
+                        let water_node = match f.source.origin {
+                            Origin::Lake(_) => self.environment.lake_node(),
+                            _ => self.environment.world_grid().and_then(|g| g.water_node_at(pos)),
+                        };
+                        (pos, water_node)
+                    });
+                    match intake_info {
+                        Some((pos, Some(water_node)))
+                            if !self.intake_salted(region, pos, operation)?
+                                && preview_water(&self.environment, water_node, need_liters).is_ok() =>
+                        {
+                            Some((true, Some((water_node, need_liters, nacl_kg))))
+                        }
+                        _ => Some((false, None)),
+                    }
+                } else {
+                    Some((true, None))
+                }
+            } else {
+                None
+            };
+            let absorber_ready = absorber_water.is_none_or(|(ok, _)| ok);
+            let ready = ready_ports.iter().all(|r| *r) && absorber_ready;
+            let mut hcl_absorber_plan = if factory.method == FactoryMethod::Sulfate
+                && !reassembling
+                && ready
+                && let Some(gas_stock) = factory.outputs.get("hcl-emission")
+                && let Some(mut abs_next) = factory.hcl_absorber.clone()
+            {
+                let (extract, h2o_ug, daily_nacl_kg) =
+                    if let Some((_, Some((water_node, liters, nacl_kg)))) = absorber_water {
+                        let preview = preview_water(&self.environment, water_node, liters)?;
+                        let (h2o_ug, _) = split_water_bystanders(&preview)?;
+                        (Some((water_node, liters)), h2o_ug, nacl_kg)
+                    } else {
+                        (None, 0, 0.0)
+                    };
+                let res = absorb_leblanc_hcl(gas_stock, h2o_ug, daily_nacl_kg, &mut abs_next)?;
+                Some((extract, abs_next, res))
+            } else {
+                None
+            };
+            let mut operating = operation_charges_for(
+                &factory,
+                costs,
+                hcl_absorber_plan.as_ref().map(|(_, _, res)| &res.residual),
+            )?;
             let process = factory.process()?;
             let heat = charge_value(process.heat_gj_per_day * costs.external_heat_per_gj)?;
             if heat > 0 {
@@ -4025,15 +4246,64 @@ impl RegionalIndustry {
                     }
                 }
                 merge(&mut self.external_inputs, &process.external_inputs)?;
+                if let Some((extract, abs_next, _)) = hcl_absorber_plan.as_ref() {
+                    if let Some((water_node, liters)) = extract {
+                        let water_stock = self.environment.extract_water(*water_node, *liters)?;
+                        merge(&mut self.internal_water, &water_stock)?;
+                        let (_, bystander) = split_water_bystanders(&water_stock)?;
+                        if let Some(bystander) = bystander {
+                            emissions.push(chemifacta_environment::Emission {
+                                day: next_day,
+                                facility_id: factory.id,
+                                port: "hcl-absorber-blowdown".into(),
+                                position: chemifacta_environment::Point {
+                                    x_m: i64::from(factory.position.x_m),
+                                    z_m: i64::from(factory.position.z_m),
+                                },
+                                release: chemifacta_environment::Release::Water(*water_node),
+                                stock: bystander,
+                            });
+                        }
+                    }
+                    factory.hcl_absorber = Some(abs_next.clone());
+                }
+                let absorber_res = hcl_absorber_plan.take().map(|(_, _, res)| res);
                 let mut outgoing = Stock::default();
                 let product_port = factory.product().port();
-                for (port, stock) in &factory.outputs {
+                let factory_pos = factory.position;
+                let outputs = factory.outputs.clone();
+                let keep_cinder = factory.keep_cinder;
+                for (port, stock) in &outputs {
                     merge(&mut outgoing, stock)?;
                     if port == product_port {
                         merge(self.warehouse.entry(id).or_default(), stock)?;
+                    } else if port == "hcl-emission"
+                        && let Some(res) = absorber_res.as_ref()
+                    {
+                        if let Some((rec_stock, rec_lot)) = res.recovered.as_ref() {
+                            merge(&mut self.lots_issued, rec_stock)?;
+                            self.works_account.inputs.add_lot(rec_lot)?;
+                            self.store_add_at(
+                                works::HYDROCHLORIC_ACID,
+                                rec_lot.clone(),
+                                Some(factory_pos),
+                            )?;
+                        }
+                        self.process_rounding_ug = self
+                            .process_rounding_ug
+                            .checked_add(res.rounding_ug)
+                            .ok_or_else(|| error("rounding overflow"))?;
+                        if mass(&res.residual)? > 0 {
+                            emissions.push(self.emission(
+                                &factory,
+                                port,
+                                res.residual.clone(),
+                                next_day,
+                            )?);
+                        }
                     } else if port == "hydrochloric-acid" {
                         merge(&mut factory.byproducts, stock)?;
-                    } else if factory.keep_cinder
+                    } else if keep_cinder
                         && port == chemifacta_industry::lead_chamber::RESIDUE_PORT
                     {
                         let (cinder, rest) = split_cinder(stock)?;
@@ -4086,6 +4356,12 @@ impl RegionalIndustry {
                     idle = Some(IdleReason::Funds);
                 }
                 factory.waiting_days += 1;
+                if let Some(abs) = factory.hcl_absorber.as_mut() {
+                    abs.last_recovered_kg_per_day = 0.0;
+                    abs.last_hcl_mass_fraction = 0.0;
+                    abs.last_emitted_hcl_kg_per_day = 0.0;
+                    abs.last_recovery_fraction = 0.0;
+                }
             }
             if wages_paid {
                 crews = crews
@@ -5810,12 +6086,14 @@ impl RegionalIndustry {
             "integrated daily material conservation",
         )?;
         // MET1d-1: the works' element account, every day as well.
-        let has_den = self
-            .works
-            .values()
-            .any(|w| w.superphosphate.as_ref().is_some_and(|s| !s.den.is_empty()));
+        let has_hold = self.works.values().any(|w| {
+            w.superphosphate.as_ref().is_some_and(|s| !s.den.is_empty())
+                || w.ammonium_sulfate
+                    .as_ref()
+                    .is_some_and(|a| a.mother_liquor.is_some())
+        });
         ensure(
-            (self.works_store.is_empty() && self.works_released.is_empty() && !has_den)
+            (self.works_store.is_empty() && self.works_released.is_empty() && !has_hold)
                 || self.works_audit()?.balanced,
             "works daily element account",
         )
@@ -6028,6 +6306,16 @@ impl RegionalIndustry {
                     )?;
                 }
                 _ => return Err(error("factory method and design disagree")),
+            }
+            if let Some(abs) = &f.hcl_absorber {
+                let max_ratio = works::WorksSettings::bundled()?.hcl_absorber.max_water_per_kg_nacl;
+                ensure(
+                    f.method == FactoryMethod::Sulfate
+                        && abs.construction_silver > 0
+                        && abs.water_per_kg_nacl.is_finite()
+                        && (0.0..=max_ratio).contains(&abs.water_per_kg_nacl),
+                    "hcl absorber state",
+                )?;
             }
             let mut ports = std::collections::BTreeSet::new();
             ensure(
@@ -6699,6 +6987,145 @@ fn stock_vessel(stock: &Stock) -> Result<chemifacta_lab::Vessel> {
     }
     Ok(vessel)
 }
+struct AbsorbedHclOutcome {
+    recovered: Option<(Stock, chemifacta_core::metallurgy::lot::Lot)>,
+    residual: Stock,
+    rounding_ug: i128,
+}
+
+fn absorb_leblanc_hcl(
+    gas_stock: &Stock,
+    absorbent_h2o_ug: u128,
+    daily_nacl_kg: f64,
+    absorber: &mut HclAbsorberState,
+) -> Result<AbsorbedHclOutcome> {
+    use chemifacta_core::{
+        element::ElementTable,
+        fertilizer::{
+            Amounts, CL_MINUS_RECORD, H_PLUS_RECORD, MATERIAL_HYDROCHLORIC_ACID, MATERIAL_WATER,
+            hcl::{HclAbsorptionSettings, absorb_hcl},
+            lots,
+            params::params as fert_params,
+        },
+        metallurgy::lot::{Component, Lot, species_molar_mass_formula},
+    };
+    let hcl_chem = Chemical::new("HCl", Phase::Gas)?;
+    let h2o_gas_chem = Chemical::new("H2O", Phase::Gas)?;
+    let gas_hcl_ug = gas_stock.entries().get(&hcl_chem).map_or(0, |m| m.0);
+    let gas_h2o_ug = gas_stock.entries().get(&h2o_gas_chem).map_or(0, |m| m.0);
+    let gas_hcl_kg = gas_hcl_ug as f64 / 1e9;
+    let gas_h2o_kg = gas_h2o_ug as f64 / 1e9;
+
+    if absorber.water_per_kg_nacl <= 0.0 || absorbent_h2o_ug == 0 || gas_hcl_kg <= 0.0 {
+        absorber.last_recovered_kg_per_day = 0.0;
+        absorber.last_hcl_mass_fraction = 0.0;
+        absorber.last_emitted_hcl_kg_per_day = gas_hcl_kg;
+        absorber.last_recovery_fraction = 0.0;
+        return Ok(AbsorbedHclOutcome {
+            recovered: None,
+            residual: gas_stock.clone(),
+            rounding_ug: 0,
+        });
+    }
+
+    let cfg = &works::WorksSettings::bundled()?.hcl_absorber;
+    let fert_p = fert_params().map_err(error)?;
+    let elements = ElementTable::builtin().map_err(|e| error(e.to_string()))?;
+    let m = |f: &str| species_molar_mass_formula(f, &elements).map_err(error);
+    let (h_m, cl_m, h2o_m, hcl_m) = (m("H")?, m("Cl")?, m("H2O")?, m("HCl")?);
+    let gas_lot = lots::hcl_gas_stream(
+        gas_hcl_kg / hcl_m,
+        gas_h2o_kg / h2o_m,
+        0.0,
+        "leblanc-salt-cake",
+    )
+    .map_err(error)?;
+    let water_kg = absorbent_h2o_ug as f64 / 1e9;
+    let water_lot = lots::water(water_kg, "absorber-water", &elements).map_err(error)?;
+    let ua_w_per_k = cfg.cooling_w_per_k_per_t_nacl_day
+        * (daily_nacl_kg / 1000.0).max(1e-6)
+        * (86_400.0 / fert_p.hcl_absorption.handling_s);
+    let res = absorb_hcl(
+        &gas_lot,
+        &water_lot,
+        HclAbsorptionSettings {
+            inlet_temperature_k: 293.15,
+            cooling_conductance_w_per_k: ua_w_per_k,
+            contact_ntu: cfg.contact_ntu,
+        },
+        &elements,
+    )
+    .map_err(error)?;
+
+    let rec_amt = Amounts::of(&res.recovered_acid).map_err(error)?;
+    let h_kg = rec_amt.h_plus * h_m;
+    let cl_kg = rec_amt.cl_minus * cl_m;
+    let rec_w_kg = rec_amt.water * h2o_m;
+    let rec_stock = kg_stock([
+        (Chemical::new("H+", Phase::Aqueous)?, h_kg),
+        (Chemical::new("Cl-", Phase::Aqueous)?, cl_kg),
+        (Chemical::new("H2O", Phase::Liquid)?, rec_w_kg),
+    ])?;
+
+    let mut lot_components = Vec::new();
+    let ug_mass = |s: &Stock, c: &Chemical| s.entries().get(c).map_or(0.0, |v| v.0 as f64 / 1e9);
+    let h_q = ug_mass(&rec_stock, &Chemical::new("H+", Phase::Aqueous)?);
+    let cl_q = ug_mass(&rec_stock, &Chemical::new("Cl-", Phase::Aqueous)?);
+    let w_q = ug_mass(&rec_stock, &Chemical::new("H2O", Phase::Liquid)?);
+    if w_q > 0.0 {
+        lot_components.push(Component::Chemical {
+            record: MATERIAL_WATER.into(),
+            formula: "H2O".into(),
+            phase: "l".into(),
+            mol: w_q / h2o_m,
+        });
+    }
+    if h_q > 0.0 {
+        lot_components.push(Component::Chemical {
+            record: H_PLUS_RECORD.into(),
+            formula: "H+".into(),
+            phase: "aq".into(),
+            mol: h_q / h_m,
+        });
+    }
+    if cl_q > 0.0 {
+        lot_components.push(Component::Chemical {
+            record: CL_MINUS_RECORD.into(),
+            formula: "Cl-".into(),
+            phase: "aq".into(),
+            mol: cl_q / cl_m,
+        });
+    }
+    let rec_lot = Lot::new(MATERIAL_HYDROCHLORIC_ACID, "leblanc-hcl-absorber", lot_components);
+
+    let res_amt = Amounts::of(&res.residual_gas).map_err(error)?;
+    let res_stock = kg_stock([
+        (hcl_chem.clone(), res_amt.hcl_gas * hcl_m),
+        (h2o_gas_chem, res_amt.steam * h2o_m),
+    ])?;
+
+    let out_ug = i128::try_from(mass(&rec_stock)?.saturating_add(mass(&res_stock)?))
+        .map_err(error)?;
+    let in_ug = i128::try_from(mass(gas_stock)?.saturating_add(absorbent_h2o_ug)).map_err(error)?;
+    let rounding_ug = out_ug - in_ug;
+
+    let res_hcl_kg = res_stock.entries().get(&hcl_chem).map_or(0.0, |m| m.0 as f64 / 1e9);
+    absorber.last_recovered_kg_per_day = mass(&rec_stock)? as f64 / 1e9;
+    absorber.last_hcl_mass_fraction = res.recovered_hcl_mass_fraction;
+    absorber.last_emitted_hcl_kg_per_day = res_hcl_kg;
+    absorber.last_recovery_fraction = if gas_hcl_kg > 0.0 {
+        (1.0 - res_hcl_kg / gas_hcl_kg).clamp(0.0, 1.0)
+    } else {
+        res.contact_transfer_fraction
+    };
+
+    Ok(AbsorbedHclOutcome {
+        recovered: (mass(&rec_stock)? > 0).then_some((rec_stock, rec_lot)),
+        residual: res_stock,
+        rounding_ug,
+    })
+}
+
 fn material_price(m: Material, c: &Costs) -> f64 {
     match m {
         Material::Salt => c.salt_per_kg,
@@ -6779,12 +7206,35 @@ pub fn split_cinder(stock: &Stock) -> Result<(Stock, Stock)> {
     }
     Ok((cinder, rest))
 }
-fn operation_charges(f: &Factory, c: &Costs) -> Result<Vec<(LedgerCategory, u64, String)>> {
+fn split_water_bystanders(water_stock: &Stock) -> Result<(u128, Option<Stock>)> {
+    let h2o = Chemical::new("H2O", Phase::Liquid)?;
+    let mut h2o_ug = 0u128;
+    let mut bystander_entries = Vec::new();
+    for (c, m) in water_stock.entries() {
+        if *c == h2o {
+            h2o_ug += m.0;
+        } else {
+            bystander_entries.push((c.clone(), *m));
+        }
+    }
+    let bystander = (!bystander_entries.is_empty())
+        .then(|| Stock::new(bystander_entries))
+        .transpose()?;
+    Ok((h2o_ug, bystander))
+}
+fn operation_charges_for(
+    f: &Factory,
+    c: &Costs,
+    hcl_emission_override: Option<&Stock>,
+) -> Result<Vec<(LedgerCategory, u64, String)>> {
     let mut outputs = f.outputs.clone();
     if f.keep_cinder
         && let Some(residue) = outputs.get_mut(chemifacta_industry::lead_chamber::RESIDUE_PORT)
     {
         *residue = split_cinder(residue)?.1;
+    }
+    if let Some(residual_hcl) = hcl_emission_override {
+        outputs.insert("hcl-emission".into(), residual_hcl.clone());
     }
     Ok(vec![(
         LedgerCategory::Disposal,
@@ -7037,6 +7487,7 @@ mod integration_boundaries {
             lead_chamber: None,
             saltworks: None,
             salt_feed: None,
+            hcl_absorber: None,
             process_cache: ProcessCache::default(),
         };
         let first = factory.process().unwrap();

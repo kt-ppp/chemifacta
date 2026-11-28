@@ -2282,6 +2282,7 @@ mod tests {
             outputs_kg: [("quicklime".to_owned(), 340.0)].into_iter().collect(),
             gas_m3: None,
             heating_gas_m3: None,
+            coke_scrubber_nh3_kg: None,
             furnace: None,
             kiln: Some(chemifacta_economy::regional::works::KilnRecord {
                 fuel: KilnFuel::Coal,
@@ -2296,6 +2297,7 @@ mod tests {
                 exit_k: 573.15,
             }),
             superphosphate: None,
+            ammonium_sulfate: None,
             soap: None,
             haul_silver: 0,
             wages_silver: 0,
@@ -2508,9 +2510,11 @@ mod tests {
                 outputs_kg: BTreeMap::from([(works::SOAP.into(), 749.0)]),
                 gas_m3: None,
                 heating_gas_m3: None,
+                coke_scrubber_nh3_kg: None,
                 furnace: None,
                 kiln: None,
                 superphosphate: None,
+                ammonium_sulfate: None,
                 soap: Some(SoapRecord {
                     fuel: KilnFuel::Wood,
                     fuel_kg: 36.0,
@@ -2530,10 +2534,14 @@ mod tests {
                 haul_silver: 10,
                 wages_silver: 60,
             }),
+            gas_m3: None,
+            heating_gas_m3: None,
             furnace: None,
             glassworks: None,
             lime_fuel: None,
             superphosphate: None,
+            ammonium_sulfate: None,
+            has_scrubber: false,
             soapworks: None,
         };
         let rv = record_view(&w);
