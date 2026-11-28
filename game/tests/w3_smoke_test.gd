@@ -828,7 +828,7 @@ func hills_works() -> void:
 	check(panel.heading.text == tr("works.panel.heading") and panel.description.text == tr("works.panel.description") and panel.description.theme_type_variation == "MutedLabel", "MET1d-1 the section's wording")
 	var names: Array = []
 	for index in range(panel.kind_choice.item_count): names.append(panel.kind_choice.get_item_text(index))
-	check(names == [tr("works.name.logging_camp"), tr("works.name.charcoal_kiln"), tr("works.name.coke_ovens"), tr("works.name.blast_furnace"), tr("works.name.glassworks"), tr("works.name.lime_kiln"), tr("works.name.soap_works")], "MET1d-1 the facility names (MET1d-2: blast furnace; CER1d: glassworks & lime kiln; FAT1d: soap works) " + str(names))
+	check(names == [tr("works.name.logging_camp"), tr("works.name.charcoal_kiln"), tr("works.name.coke_ovens"), tr("works.name.blast_furnace"), tr("works.name.glassworks"), tr("works.name.lime_kiln"), tr("works.name.soap_works"), tr("works.name.superphosphate_works")], "MET1d-1 the facility names (MET1d-2: blast furnace; CER1d: glassworks & lime kiln; FAT1d: soap works; ACID2d-1: superphosphate works) " + str(names))
 	_choose(panel.kind_choice, "logging_camp")
 	panel._render()
 	panel.requote()
@@ -1299,7 +1299,7 @@ func hills_kilns() -> void:
 	for index in range(6): await process_frame
 	var marks: Array = view.map._data.get("works", [])
 	check(marks.any(func(w): return str(w.kind) == "glassworks") and marks.any(func(w): return str(w.kind) == "lime_kiln"), "CER1d the marks on the map")
-	check(tr("works.legend").contains("◎ " + tr("works.name.glassworks") + "　▽ " + tr("works.name.lime_kiln")) and view.legend.text.contains(tr("works.legend")), "CER1d the legend's ◎ ▽")
+	check(tr("works.legend").contains("◎ " + tr("works.name.glassworks") + "　▽ " + tr("works.name.lime_kiln") + "　○ " + tr("works.name.soap_works")) and tr("works.legend").ends_with("◁ " + tr("works.name.superphosphate_works")) and view.legend.text.contains(tr("works.legend")), "CER1d ◎ ▽, FAT1d ○, ACID2d-1 ◁ in legend")
 	view.select_position(Vector2(25000, 15000))
 	for index in range(6): await process_frame
 	await capture(view.legend, "cer1d-map.png")
@@ -1568,7 +1568,7 @@ func fat1d_soapworks() -> void:
 	for index in range(6): await process_frame
 	var marks: Array = view.map._data.get("works", [])
 	check(marks.any(func(w): return str(w.kind) == "soap_works"), "FAT1d ○ mark on map")
-	check(tr("works.legend").ends_with("○ " + tr("works.name.soap_works")) and view.legend.text.contains(tr("works.legend")), "FAT1d legend ○")
+	check(tr("works.legend").contains("○ " + tr("works.name.soap_works")) and view.legend.text.contains(tr("works.legend")), "FAT1d legend ○")
 	check(view.legend.autowrap_mode != TextServer.AUTOWRAP_OFF and not view.legend.clip_text and view.legend.get_line_count() >= 2 and view.legend.get_visible_line_count() == view.legend.get_line_count(), "FAT1d legend wraps without clipping (%d/%d lines)" % [view.legend.get_visible_line_count(), view.legend.get_line_count()])
 	await capture(view.legend, "fat1d-map.png")
 

@@ -285,6 +285,10 @@ func refresh() -> void:
 			var sell_ware_button := View.button(warehouse_rows, tr("regional_inventory.refresh.button"), sell_ware.bind(ware))
 			sell_ware_button.name = "WarehouseSell_" + str(item.item)
 			ware_market_rows(works_read, ware)
+		if str(item.item) == "superphosphate":
+			var sell_fert_button := View.button(warehouse_rows, tr("regional_inventory.refresh.button"), sell_fertilizer)
+			sell_fert_button.name = "WarehouseSell_superphosphate"
+			fertilizer_market_rows(works_read)
 		# MET1d-2b 「スラグを処分する（%s 銀）」 under the slag row.
 		if str(item.item) == "slag":
 			var dispose_slag := View.button(warehouse_rows, tr("works.slag.dispose") % Bar.grouped(str(int(works_read.get("slag_disposal_silver", 0)))), dispose_works_slag)
@@ -299,6 +303,7 @@ func refresh() -> void:
 			dispose_mud.name = "WarehouseDispose_mud_scum"
 	pig_iron_market_rows(works_read)
 	for ware in ["glass", "lime"]: ware_market_rows(works_read, ware)
+	fertilizer_market_rows(works_read)
 	soap_market_rows(works_read)
 	var receipt: Variant = _latest_sale(false)
 	if receipt is Dictionary and JSON.stringify(receipt) != _market_receipt:
@@ -400,6 +405,129 @@ func ware_market_rows(works_read: Dictionary, ware: String) -> void:
 		var note := View.label(tr(key), "MutedLabel", true)
 		note.name = prefix + "MarketNote_" + key.get_slice(".", 2)
 		warehouse_rows.add_child(note)
+
+
+## ACID2d-1: the fertilizer market (N, P2O5, K2O marginal prices, soil
+## deficiency weights > 1, market note, and incumbent supply).
+func fertilizer_market_rows(works_read: Dictionary) -> void:
+	if warehouse_rows.find_child("FertilizerMarketTitle", false, false) != null: return
+	var market: Variant = works_read.get("fertilizer_market")
+	if not market is Dictionary or not bool((market as Dictionary).get("started", false)): return
+	var m: Dictionary = market
+	var title := View.label(tr("regional_inventory.fertilizer_market.title"), "SectionTitle")
+	title.name = "FertilizerMarketTitle"
+	warehouse_rows.add_child(title)
+	var price_keys := {
+		"n": ["FertilizerPrice_n", "regional_inventory.fertilizer_market.n_price"],
+		"p2o5": ["FertilizerPrice_p2o5", "regional_inventory.fertilizer_market.p2o5_price"],
+		"k2o": ["FertilizerPrice_k2o", "regional_inventory.fertilizer_market.k2o_price"],
+	}
+	var total_incumbent_supply := 0.0
+	var total_incumbent_cap := 0.0
+	for nv: Dictionary in m.get("nutrients", []):
+		var code := str(nv.get("nutrient", ""))
+		total_incumbent_supply += float(nv.get("incumbent_supply_previous_day_kg", 0.0))
+		total_incumbent_cap += float(nv.get("incumbent_capacity_kg", 0.0))
+		if price_keys.has(code):
+			var spec: Array = price_keys[code]
+			var row := View.label(tr(str(spec[1])) % export_price_text(float(nv.get("marginal_price_per_kg", 0.0))), "MonoLabel", true)
+			row.name = str(spec[0])
+			warehouse_rows.add_child(row)
+	var nut_names := {
+		"n": tr("regional_inventory.fertilizer_market.nutrient_n"),
+		"p2o5": tr("regional_inventory.fertilizer_market.nutrient_p2o5"),
+		"k2o": tr("regional_inventory.fertilizer_market.nutrient_k2o"),
+	}
+	var def_names: PackedStringArray = []
+	for code: Variant in m.get("deficient", []):
+		if nut_names.has(str(code)):
+			def_names.append(str(nut_names[str(code)]))
+	var def_text := tr("regional_inventory.fertilizer_market.deficiency_none") if def_names.is_empty() else str(tr("planet.list_separator")).join(def_names)
+	var def_row := View.label(tr("regional_inventory.fertilizer_market.deficiency") % def_text, "MonoLabel", true)
+	def_row.name = "FertilizerDeficiency"
+	warehouse_rows.add_child(def_row)
+	var note := View.label(tr("regional_inventory.fertilizer_market.note"), "MutedLabel", true)
+	note.name = "FertilizerMarketNote"
+	warehouse_rows.add_child(note)
+	if bool(m.get("phosphate_rock_port", false)):
+		_add_feedstock_row("phosphate_rock", m, "works.feed.phosphate_rock_row", "FertilizerFeedRockRow", "FertilizerFeedConfigure_phosphate_rock", "FertilizerFeed", "set_fertilizer_feed_order_in", 1000.0)
+	_add_feedstock_row("bone_ash", m, "works.feed.bone_ash_row", "FertilizerFeedBoneAshRow", "FertilizerFeedConfigure_bone_ash", "FertilizerFeed", "set_fertilizer_feed_order_in", 1000.0)
+	var inc_title := View.label(tr("regional_inventory.fertilizer_market.incumbents_title"), "NoteLabel", true)
+	inc_title.name = "FertilizerIncumbentsTitle"
+	warehouse_rows.add_child(inc_title)
+	var share := roundi((total_incumbent_supply / total_incumbent_cap) * 100.0) if total_incumbent_cap > 0.0 else 0
+	var inc_row := View.label(tr("regional_inventory.soda_market.incumbents") % [Bar.mass_number(total_incumbent_supply), share], "MonoLabel", true)
+	inc_row.name = "FertilizerIncumbents"
+	warehouse_rows.add_child(inc_row)
+	for key: String in ["regional_inventory.soda_market.note_day", "regional_inventory.soda_market.note_incumbents"]:
+		var inc_note := View.label(tr(key), "MutedLabel", true)
+		inc_note.name = "FertilizerMarketNote_" + key.get_slice(".", 2)
+		warehouse_rows.add_child(inc_note)
+
+
+static func _assay_percent_text(value: float) -> String:
+	return "0" if absf(value) < 0.05 else "%.1f" % value
+
+
+static func fertilizer_composition_text(quote: Dictionary) -> String:
+	if not bool(quote.get("analyzed", false)):
+		return str(TranslationServer.translate("works.fertilizer.sell_unassayed"))
+	var parts: PackedStringArray = []
+	if quote.get("n_percent") != null:
+		parts.append(str(TranslationServer.translate("works.fertilizer.comp_n")) % _assay_percent_text(float(quote.n_percent)))
+	if quote.get("p2o5_percent") != null:
+		var mode := str(quote.get("p2o5_mode", "water"))
+		var from_key := "fertilizer_panel.reading.from." + mode
+		parts.append(str(TranslationServer.translate("works.fertilizer.comp_p2o5")) % [_assay_percent_text(float(quote.p2o5_percent)), str(TranslationServer.translate(from_key))])
+	if quote.get("k2o_percent") != null:
+		parts.append(str(TranslationServer.translate("works.fertilizer.comp_k2o")) % _assay_percent_text(float(quote.k2o_percent)))
+	if parts.is_empty():
+		return str(TranslationServer.translate("works.fertilizer.sell_unassayed"))
+	return str(TranslationServer.translate("works.fertilizer.sell_composition")) % str(TranslationServer.translate("planet.list_separator")).join(parts)
+
+
+## ACID2d-1 「市場で売る」 of the region's cured superphosphate.
+func sell_fertilizer() -> Dictionary:
+	var fert: Variant = NotebookWorkspace.fertilizer if is_instance_valid(NotebookWorkspace) else null
+	var quote: Dictionary = SandboxWorkspace.session.call("quote_fertilizer_in", RegionWorkspace.session, shown_region(), fert)
+	if not quote.get("ok", false):
+		status.text = WorksPanel.error_text(quote)
+		return quote
+	var dialog := ConfirmationDialog.new()
+	dialog.name = "FertilizerSaleConfirmation"
+	dialog.title = tr("regional_inventory.refresh.button")
+	dialog.max_size = Vector2i(760, 480)
+	var content := VBoxContainer.new()
+	content.name = "FertilizerSaleContent"
+	content.add_theme_constant_override("separation", 8)
+	dialog.add_child(content)
+	var text := View.label(tr("works.fertilizer.sell_dialog") % [quantity(float(quote.mass_kg)), RegionWorkspace.city_name(shown_region()), Bar.grouped(str(int(quote.amount))), export_price_text(float(quote.price_per_kg))], "", true)
+	text.name = "FertilizerSaleText"
+	text.custom_minimum_size.x = 600
+	content.add_child(text)
+	var comp := View.label(fertilizer_composition_text(quote), "MutedLabel", true)
+	comp.name = "FertilizerSaleComposition"
+	comp.custom_minimum_size.x = 600
+	content.add_child(comp)
+	var freight := View.label(tr("works.pig_iron.sell_freight") % Bar.grouped(str(int(quote.get("freight_silver", 0)))), "MutedLabel", true)
+	freight.name = "FertilizerSaleFreight"
+	freight.custom_minimum_size.x = 600
+	content.add_child(freight)
+	dialog.get_ok_button().text = tr("regional_inventory.refresh.button")
+	dialog.get_cancel_button().text = tr("regional_inventory.sell_export.button")
+	View.style_dialog(dialog, preload("res://themes/instrument.tres"))
+	dialog.confirmed.connect(func():
+		var sale: Dictionary = SandboxWorkspace.session.call("sell_fertilizer_in", RegionWorkspace.session, shown_region())
+		if sale.get("ok", false):
+			status.text = tr("regional_inventory.refresh.status_text") % [WorksPanel.item_name("superphosphate"), quantity(float(sale.mass_kg)), Bar.money(int(sale.amount))]
+		else:
+			status.text = WorksPanel.error_text(sale)
+		SandboxWorkspace.changed.emit()
+		dialog.queue_free())
+	dialog.canceled.connect(dialog.queue_free)
+	add_child(dialog)
+	dialog.popup_centered(Vector2i(640, 240))
+	return quote
 
 
 ## CER1d 「市場で売る」 of the region's glass or quicklime (all of it, by
@@ -522,23 +650,33 @@ func dispose_works_mud_scum() -> Dictionary:
 	return done
 
 
+## FAT1d / ACID2d-1: helper for city/port feedstock purchase row + "買い付けを設定する" button.
+func _add_feedstock_row(
+	feedstock: String,
+	market: Dictionary,
+	row_key: String,
+	row_name: String,
+	btn_name: String,
+	dialog_prefix: String,
+	command: String,
+	rate_scale: float,
+) -> void:
+	var row := View.label(tr(row_key) % WorksPanel.tonnes(float(market.get(feedstock + "_annual_cap_t", 0.0))), "MonoLabel", true)
+	row.name = row_name
+	warehouse_rows.add_child(row)
+	var btn := View.button(warehouse_rows, tr("works.feed.configure_button"), func(): _configure_feedstock(feedstock, market, dialog_prefix, command, rate_scale))
+	btn.name = btn_name
+
+
 ## FAT1d: tallow / R2 coconut-oil feedstock purchase pools + soap incumbent row.
 func soap_market_rows(works_read: Dictionary) -> void:
 	if warehouse_rows.find_child("SoapIncumbentsTitle", false, false) != null: return
 	var market: Variant = works_read.get("soap_market")
 	if not market is Dictionary or not bool((market as Dictionary).get("started", false)): return
 	var m: Dictionary = market
-	var tallow_row := View.label(tr("works.feed.tallow_row") % WorksPanel.tonnes(float(m.get("tallow_annual_cap_t", 0.0))), "MonoLabel", true)
-	tallow_row.name = "SoapFeedTallowRow"
-	warehouse_rows.add_child(tallow_row)
-	var tallow_btn := View.button(warehouse_rows, tr("works.feed.configure_button"), func(): configure_feedstock("tallow", m))
-	tallow_btn.name = "SoapFeedConfigure_tallow"
+	_add_feedstock_row("tallow", m, "works.feed.tallow_row", "SoapFeedTallowRow", "SoapFeedConfigure_tallow", "SoapFeed", "set_soap_feed_order_in", 1.0)
 	if bool(m.get("coconut_oil_port", false)):
-		var coco_row := View.label(tr("works.feed.coconut_row") % WorksPanel.tonnes(float(m.get("coconut_oil_annual_cap_t", 0.0))), "MonoLabel", true)
-		coco_row.name = "SoapFeedCoconutRow"
-		warehouse_rows.add_child(coco_row)
-		var coco_btn := View.button(warehouse_rows, tr("works.feed.configure_button"), func(): configure_feedstock("coconut_oil", m))
-		coco_btn.name = "SoapFeedConfigure_coconut_oil"
+		_add_feedstock_row("coconut_oil", m, "works.feed.coconut_row", "SoapFeedCoconutRow", "SoapFeedConfigure_coconut_oil", "SoapFeed", "set_soap_feed_order_in", 1.0)
 	var title := View.label(tr("regional_inventory.soap_market.incumbents_title"), "SectionTitle")
 	title.name = "SoapIncumbentsTitle"
 	warehouse_rows.add_child(title)
@@ -554,35 +692,46 @@ func soap_market_rows(works_read: Dictionary) -> void:
 
 ## FAT1d: dialog to configure daily tallow or coconut-oil buying (0 stops).
 func configure_feedstock(feedstock: String, market: Dictionary) -> ConfirmationDialog:
+	return _configure_feedstock(feedstock, market, "SoapFeed", "set_soap_feed_order_in", 1.0)
+
+
+## Shared FAT1d / ACID2d-1 feedstock buying dialog (daily tonnes/day, 0 stops).
+func _configure_feedstock(
+	feedstock: String,
+	market: Dictionary,
+	prefix: String,
+	command: String,
+	rate_scale: float,
+) -> ConfirmationDialog:
 	var item_label := WorksPanel.item_name(feedstock)
 	var city := RegionWorkspace.city_name(shown_region())
 	var dialog := ConfirmationDialog.new()
-	dialog.name = "SoapFeedDialog"
+	dialog.name = prefix + "Dialog"
 	dialog.title = tr("works.feed.dialog_title") % [item_label, city]
 	dialog.max_size = Vector2i(760, 480)
 	var content := VBoxContainer.new()
-	content.name = "SoapFeedContent"
+	content.name = prefix + "Content"
 	content.add_theme_constant_override("separation", 8)
 	dialog.add_child(content)
-	var rate := WorksPanel.value_row(content, "works.feed.rate_label", "SoapFeedRate", "%s", 0.0, 500.0, 0.01)
+	var rate := WorksPanel.value_row(content, "works.feed.rate_label", prefix + "Rate", "%s", 0.0, 500.0, 0.01)
 	rate.value = float(market.get(feedstock + "_order_t_per_day", 0.0))
 	var stop_note := View.label(tr("works.feed.stop_note"), "MutedLabel", true)
-	stop_note.name = "SoapFeedStopNote"
+	stop_note.name = prefix + "StopNote"
 	content.add_child(stop_note)
 	var price := View.label(tr("works.feed.price_line") % export_price_text(float(market.get(feedstock + "_price_per_kg", 0.0))), "MonoLabel", true)
-	price.name = "SoapFeedPrice"
+	price.name = prefix + "Price"
 	content.add_child(price)
 	var avail := View.label(tr("works.feed.available_line") % WorksPanel.tonnes(float(market.get(feedstock + "_available_t", 0.0))), "MonoLabel", true)
-	avail.name = "SoapFeedAvailable"
+	avail.name = prefix + "Available"
 	content.add_child(avail)
 	var dest := View.label(tr("works.feed.destination_line") % city, "MutedLabel", true)
-	dest.name = "SoapFeedDestination"
+	dest.name = prefix + "Destination"
 	content.add_child(dest)
 	dialog.get_ok_button().text = tr("works.feed.confirm_button")
 	dialog.get_cancel_button().text = tr("mine.panel.cancel")
 	View.style_dialog(dialog, preload("res://themes/instrument.tres"))
 	dialog.confirmed.connect(func():
-		var done: Dictionary = SandboxWorkspace.session.call("set_soap_feed_order_in", RegionWorkspace.session, shown_region(), feedstock, rate.value)
+		var done: Dictionary = SandboxWorkspace.session.call(command, RegionWorkspace.session, shown_region(), feedstock, rate.value * rate_scale)
 		if done.get("ok", false):
 			status.text = (tr("works.feed.notice_stopped") % item_label) if rate.value <= 0.0 else (tr("works.feed.notice_set") % [item_label, WorksPanel.tonnes(rate.value)])
 		else:

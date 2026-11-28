@@ -428,9 +428,9 @@ func notice_lines(today_only: bool = false) -> Array:
 			lines.append(tr("planet.notice.arrived") % [region_name(int(notice.from)), str(notice.cargo_label), MapView.kg_text(float(notice.kg))])
 		elif notice.kind == "surveyed":
 			lines.append(survey_sentence(region(int(notice.region))))
-		elif notice.kind == "soap_feed_short":
+		elif notice.kind in ["soap_feed_short", "fertilizer_feed_short"]:
 			lines.append(tr("works.feed.notice_short") % [str(notice.cargo_label), ("%.2f" % (float(notice.bought_kg) / 1000.0)).trim_suffix("0").trim_suffix(".")])
-		elif notice.kind == "soap_feed_no_funds":
+		elif notice.kind in ["soap_feed_no_funds", "fertilizer_feed_no_funds"]:
 			lines.append(tr("factory_operation.reason.purchase_funds") % [str(notice.cargo_label), region_name(int(notice.region))])
 	return lines
 

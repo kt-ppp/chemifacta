@@ -761,6 +761,7 @@ impl RegionalIndustry {
                 heating_gas_m3: None,
                 furnace: None,
                 kiln: None,
+                superphosphate: None,
                 soap: Some(soap_rec),
                 haul_silver: 0,
                 wages_silver: 0,

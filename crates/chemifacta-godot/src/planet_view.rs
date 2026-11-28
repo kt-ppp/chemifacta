@@ -44,6 +44,19 @@ pub(crate) enum PlanetNotice {
         region: RegionNumber,
         cargo: String,
     },
+    /// ACID2d-1: daily fertilizer feedstock purchase fell short of the pool.
+    FertilizerFeedShort {
+        day: u64,
+        region: RegionNumber,
+        cargo: String,
+        bought_kg: f64,
+    },
+    /// ACID2d-1: daily fertilizer feedstock purchase skipped for insufficient funds.
+    FertilizerFeedNoFunds {
+        day: u64,
+        region: RegionNumber,
+        cargo: String,
+    },
 }
 
 fn code<T: Serialize>(value: &T) -> Result<Value, String> {
@@ -70,6 +83,11 @@ pub(crate) fn cargo_label(cargo: &str) -> &'static str {
         "charcoal" => crate::translation::source("RUST_PLANET_CARGO_CHARCOAL"),
         "coke" => crate::translation::source("RUST_PLANET_CARGO_COKE"),
         "pig_iron" => crate::translation::source("RUST_PLANET_CARGO_PIG_IRON"),
+        // ACID2d-1
+        "phosphate_rock" => crate::translation::source("RUST_PLANET_CARGO_PHOSPHATE_ROCK"),
+        "bone_ash" => crate::translation::source("RUST_PLANET_CARGO_BONE_ASH"),
+        "superphosphate" => crate::translation::source("RUST_PLANET_CARGO_SUPERPHOSPHATE"),
+        // FAT1d
         "tallow" => crate::translation::source("RUST_PLANET_CARGO_TALLOW"),
         "coconut_oil" => crate::translation::source("RUST_PLANET_CARGO_COCONUT_OIL"),
         "soap" => crate::translation::source("RUST_PLANET_CARGO_SOAP"),
@@ -383,7 +401,9 @@ pub(crate) fn planet_view(world: &World, notices: &[PlanetNotice]) -> Result<Val
             match n {
                 PlanetNotice::Arrived { cargo, .. }
                 | PlanetNotice::SoapFeedShort { cargo, .. }
-                | PlanetNotice::SoapFeedNoFunds { cargo, .. } => {
+                | PlanetNotice::SoapFeedNoFunds { cargo, .. }
+                | PlanetNotice::FertilizerFeedShort { cargo, .. }
+                | PlanetNotice::FertilizerFeedNoFunds { cargo, .. } => {
                     value["cargo_label"] = json!(cargo_label(cargo));
                 }
                 PlanetNotice::Surveyed { .. } => {}

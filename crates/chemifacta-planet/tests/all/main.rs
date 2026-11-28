@@ -1,3 +1,4 @@
+mod acid2d1_fertmarket;
 mod bal3;
 mod cer1d_glassworks;
 mod coal_forest;

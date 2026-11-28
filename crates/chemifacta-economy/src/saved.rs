@@ -24,6 +24,17 @@ pub const LEDGER_UPKEEP: &str = "維持費";
 pub const LEDGER_RESEARCHER_WAGES: &str = "研究員の給与";
 /// RT1b-2: the apparatus of one more laboratory bench.
 pub const LEDGER_BENCH_APPARATUS: &str = "実験台の器具";
+/// ACID2d-1: fertilizer sales and raw phosphate feedstock purchases.
+pub const LEDGER_FERTILIZER: &str = "肥料";
+pub const LEDGER_PHOSPHATE_ROCK: &str = "リン鉱石";
+pub const LEDGER_BONE_ASH: &str = "骨灰";
+
+pub fn fertilizer_feedstock(feed: crate::FertilizerFeedstock) -> &'static str {
+    match feed {
+        crate::FertilizerFeedstock::PhosphateRock => LEDGER_PHOSPHATE_ROCK,
+        crate::FertilizerFeedstock::BoneAsh => LEDGER_BONE_ASH,
+    }
+}
 /// FAT1d: feedstock purchases and soap sales / works construction.
 pub const LEDGER_TALLOW: &str = "獣脂";
 pub const LEDGER_COCONUT_OIL: &str = "ヤシ油";

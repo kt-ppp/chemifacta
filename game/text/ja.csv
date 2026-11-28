@@ -2464,7 +2464,7 @@ saved_text.metallurgy.prediction,予測する鉄の割合 {value}%
 saved_text.metallurgy.rationale_crucible,るつぼ炉の試験
 saved_text.metallurgy.rationale_retort,乾留の試験
 works.panel.heading,施設を建てる
-works.panel.description,選んだ地点に、伐採所・炭焼き窯・コークス炉・高炉・ガラス工房・石灰窯・石けん工場を建てます。伐採所のほかは、この地域の倉庫から材料を取り、できたものを倉庫に戻します。
+works.panel.description,選んだ地点に、伐採所・炭焼き窯・コークス炉・高炉・ガラス工房・石灰窯・石けん工場・過リン酸石灰工場を建てます。伐採所のほかは、この地域の倉庫から材料を取り、できたものを倉庫に戻します。
 works.name.logging_camp,伐採所
 works.name.charcoal_kiln,炭焼き窯
 works.name.coke_ovens,コークス炉
@@ -2504,7 +2504,7 @@ works.error.not_land,この地点には建てられません（陸ではあり�
 works.error.temperature,この温度では計算できません。%d〜%d ℃ で選んでください。
 works.button.remove,撤去する
 works.confirm.remove,%sを撤去します。建設費は戻りません。よろしいですか？
-works.legend,△ 伐採所　□ 炭焼き窯　◆ コークス炉　▲ 高炉　◎ ガラス工房　▽ 石灰窯　○ 石けん工場
+works.legend,△ 伐採所　□ 炭焼き窯　◆ コークス炉　▲ 高炉　◎ ガラス工房　▽ 石灰窯　○ 石けん工場　◁ 過リン酸石灰工場
 works.note.simplified,窯と炉の収率は、研究室とパイロットの試験の値をそのまま使っています。運賃は数えていますが、運ぶ日数は数えていません。
 works.result.disposed,副産物を処分しました（%s 銀）。
 works.name.blast_furnace,高炉
@@ -2584,9 +2584,45 @@ works.lime.note_burn,窯の中で石灰石はすべて焼けるとしていま�
 works.glass.sell_dialog,ガラス %s を %s の市場で売ります。代金の見込みは %s 銀（1 kg あたり %s 銀）。
 works.lime.sell_dialog,生石灰 %s を %s の市場で売ります。代金の見込みは %s 銀（1 kg あたり %s 銀）。
 works.glass.grade,品位の係数 %s（色・粒・泡から）
+works.name.superphosphate_works,過リン酸石灰工場
+works.superphosphate.rate,1 日に混ぜるリン酸の原料 %s t
+works.superphosphate.feed,原料
+works.superphosphate.days,熟成の日数 %d 日
+works.superphosphate.output,過リン酸石灰 %s t/日
+works.superphosphate.acid,硫酸 %s t/日
+works.superphosphate.den,熟成中 %s t（%d 日後から倉庫へ）
+works.superphosphate.fluorine_gas,出るガス（ふっ素の化合物） %s kg/日
+works.superphosphate.note_power,混ぜるときの動力は数えていません。
+works.superphosphate.note_fluorine,出るふっ素の化合物は大気へ出しています。
+works.reason.no_phosphate_rock,倉庫にリン鉱石がないため、止まっています。
+works.reason.no_bone_ash,倉庫に骨灰がないため、止まっています。
+works.reason.no_sulfuric_acid,倉庫に硫酸がないため、止まっています。
+works.item.phosphate_rock,リン鉱石
+works.item.bone_ash,骨灰
+works.item.superphosphate,肥料（過リン酸石灰）
+RUST_PLANET_CARGO_PHOSPHATE_ROCK,リン鉱石
+RUST_PLANET_CARGO_BONE_ASH,骨灰
+RUST_PLANET_CARGO_SUPERPHOSPHATE,肥料（過リン酸石灰）
+works.fertilizer.sell_dialog,肥料（過リン酸石灰） %s を %s の市場で売ります。代金の見込みは %s 銀（1 kg あたり %s 銀）。
+works.fertilizer.sell_composition,成分：%s
+works.fertilizer.comp_n,窒素 %s %%
+works.fertilizer.comp_p2o5,リン酸 %s %%（%s）
+works.fertilizer.comp_k2o,カリ %s %%
+works.fertilizer.sell_unassayed,成分：まだ分析していません（値段は買い手が自分で量った成分で決まります）
 mine.note.sand_washing,砂は採掘所で洗って、粘土の細かい粒を除いています（暫定）。洗いの水は数えていません。
 regional_inventory.glass_market.incumbents_title,在来の生産者（ガラス）
 regional_inventory.lime_market.incumbents_title,在来の生産者（石灰）
+regional_inventory.fertilizer_market.title,肥料
+regional_inventory.fertilizer_market.incumbents_title,在来の肥料（厩肥・骨粉・木灰）
+regional_inventory.fertilizer_market.n_price,窒素 %s 銀/kg
+regional_inventory.fertilizer_market.p2o5_price,リン酸 %s 銀/kg
+regional_inventory.fertilizer_market.k2o_price,カリ %s 銀/kg
+regional_inventory.fertilizer_market.deficiency,この地域の土に足りないもの：%s
+regional_inventory.fertilizer_market.deficiency_none,特にありません
+regional_inventory.fertilizer_market.nutrient_n,窒素
+regional_inventory.fertilizer_market.nutrient_p2o5,リン酸
+regional_inventory.fertilizer_market.nutrient_k2o,カリ
+regional_inventory.fertilizer_market.note,肥料の値段は、窒素・リン酸・カリの量で決まります。土に足りない成分ほど高く売れます。
 location_study.build_controls.glass,ガラス
 location_study.build_controls.lime,石灰
 location_study.build_ui.notice_glass,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ ガラス 1 t あたり
@@ -2956,6 +2992,11 @@ saved_text.soap.titrate,滴定（{method}）
 saved_text.soap.prediction_sv,予測するけん化価 {value} mg KOH/g
 saved_text.soap.rationale_sv,けん化価の滴定
 saved_text.soap.rationale_hardness,硬度の試験
+saved_text.ledger.fertilizer,肥料
+saved_text.ledger.material_phosphate_rock,リン鉱石
+saved_text.ledger.material_bone_ash,骨灰
+works.feed.phosphate_rock_row,リン鉱石（港への到着 %s t/年まで）
+works.feed.bone_ash_row,骨灰（買える量 %s t/年）
 RUST_PLANET_CARGO_TALLOW,獣脂
 RUST_PLANET_CARGO_COCONUT_OIL,ヤシ油
 RUST_PLANET_CARGO_SOAP,石けん
