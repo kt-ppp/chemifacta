@@ -1569,6 +1569,7 @@ func fat1d_soapworks() -> void:
 	var marks: Array = view.map._data.get("works", [])
 	check(marks.any(func(w): return str(w.kind) == "soap_works"), "FAT1d ○ mark on map")
 	check(tr("works.legend").ends_with("○ " + tr("works.name.soap_works")) and view.legend.text.contains(tr("works.legend")), "FAT1d legend ○")
+	check(view.legend.autowrap_mode != TextServer.AUTOWRAP_OFF and not view.legend.clip_text and view.legend.get_line_count() >= 2 and view.legend.get_visible_line_count() == view.legend.get_line_count(), "FAT1d legend wraps without clipping (%d/%d lines)" % [view.legend.get_visible_line_count(), view.legend.get_line_count()])
 	await capture(view.legend, "fat1d-map.png")
 
 	# Reason code translations for soap works.
@@ -1663,6 +1664,13 @@ func fat1d_soapworks() -> void:
 	var sp: Dictionary = (last_val as Dictionary).get("soap", {}) if last_val is Dictionary else {}
 	if not check(bool(sp.get("batch_complete", false)) and float(sp.get("soap_t", 0.0)) > 0.0, "FAT1d completed soap batch recorded " + JSON.stringify(soap_w)): return
 	check(inventory.find_child("WorksSoap_%d" % soap_id, true, false) != null and inventory.find_child("WorksSoapMud_%d" % soap_id, true, false) != null and inventory.find_child("WorksSoapHardnessLoss_%d" % soap_id, true, false) != null, "FAT1d soap, mud and hardness loss lines")
+	var sp_per_t := float(sp.get("fuel_t_per_t", 0.0))
+	var expected_per_t := float(sp.get("fuel_t", 0.0)) * float(sp.get("days_total", 4)) / float(sp.get("soap_t", 1.0))
+	check(absf(sp_per_t - expected_per_t) <= 1e-6 * maxf(1.0, expected_per_t), "FAT1d fuel_t_per_t uses daily soap (got=%.6f expected=%.6f)" % [sp_per_t, expected_per_t])
+	var hardness_lbl := inventory.find_child("WorksSoapHardnessLoss_%d" % soap_id, true, false) as Label
+	var fuel_lbl := inventory.find_child("WorksSoapFuel_%d" % soap_id, true, false) as Label
+	check(hardness_lbl != null and hardness_lbl.text == tr("works.soap.hardness_loss") % ("%.1f" % float(sp.get("hardness_loss_soap_kg", 0.0))), "FAT1d hardness loss text: " + (hardness_lbl.text if hardness_lbl != null else "null"))
+	check(fuel_lbl != null and fuel_lbl.text == tr("works.soap.fuel_line") % [works_script.tonnes(float(sp.get("fuel_t", 0.0))), "%.2f" % sp_per_t], "FAT1d fuel line text: " + (fuel_lbl.text if fuel_lbl != null else "null"))
 	for pair: Array in [["WorksNote_%d" % soap_id, "works.soap.note_heat"], ["WorksNote_%d_1" % soap_id, "works.soap.note_glycerin"]]:
 		var n := inventory.find_child(str(pair[0]), true, false) as Label
 		check(n != null and n.text == tr(str(pair[1])) and n.theme_type_variation == "MutedLabel", "FAT1d note " + str(pair[1]))
@@ -1683,7 +1691,7 @@ func fat1d_soapworks() -> void:
 	var mock_unanalyzed := {"mass_kg": 100.0, "silver": 3600, "effective_price_per_kg": 36.0, "active_fraction": 0.61, "water_analyzed": false, "washes": 4000.0, "freight_silver": 50}
 	var udlg: ConfirmationDialog = inventory.soap_sale_dialog(mock_unanalyzed)
 	for index in range(4): await process_frame
-	check(_text_of(udlg, "SoapSaleHardness") == tr("works.soap.sell_hardness_unmeasured") and _text_of(udlg, "SoapSaleActive") == tr("works.soap.sell_active") % 61, "FAT1d unanalyzed city water dialog")
+	check(_text_of(udlg, "SoapSaleHardness") == tr("works.soap.sell_hardness_unmeasured") and udlg.find_child("SoapSaleWashes", true, false) == null and _text_of(udlg, "SoapSaleActive") == tr("works.soap.sell_active") % 61, "FAT1d unanalyzed city water dialog")
 	udlg.canceled.emit()
 	for index in range(3): await process_frame
 
@@ -1694,7 +1702,7 @@ func fat1d_soapworks() -> void:
 		sell_btn.pressed.emit()
 		for index in range(6): await process_frame
 		var sdlg := inventory.find_child("SoapSaleConfirmation", true, false) as ConfirmationDialog
-		if check(sdlg != null and _text_of(sdlg, "SoapSaleHardness") == tr("works.soap.sell_hardness") % ["%.1f" % float(sq.water_hardness_mg_l), Bar.grouped(str(roundi(float(sq.washes))))], "FAT1d analyzed city hardness & washes in sale dialog"):
+		if check(sdlg != null and _text_of(sdlg, "SoapSaleActive") == tr("works.soap.sell_active") % roundi(float(sq.active_fraction) * 100.0) and _text_of(sdlg, "SoapSaleHardness") == tr("works.soap.sell_hardness") % ("%.1f" % float(sq.water_hardness_mg_l)) and _text_of(sdlg, "SoapSaleWashes") == tr("works.soap.sell_washes") % Bar.grouped(str(roundi(float(sq.washes)))), "FAT1d analyzed city hardness & washes in sale dialog"):
 			if not output.is_empty():
 				await RenderingServer.frame_post_draw
 				check(root.get_texture().get_image().save_png(output.path_join("fat1d-soap-sale.png")) == OK, "save fat1d-soap-sale.png")

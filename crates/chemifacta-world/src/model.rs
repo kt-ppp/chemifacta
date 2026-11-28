@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use serde::{Deserialize, Serialize};
 
 use crate::{
@@ -33,21 +35,21 @@ pub enum Geology {
 pub struct Terrain {
     pub(crate) side: u32,
     pub(crate) spacing_m: u32,
-    pub(crate) elevations_mm: Vec<u32>,
-    pub(crate) geology: Vec<Geology>,
-    pub(crate) downstream: Vec<Option<Cell>>,
+    pub(crate) elevations_mm: Arc<Vec<u32>>,
+    pub(crate) geology: Arc<Vec<Geology>>,
+    pub(crate) downstream: Arc<Vec<Option<Cell>>>,
     /// Open-sea boundary (W1 coastal regions): the region's water body is part
     /// of a sea held at this constant surface elevation. Absent for closed basins,
     /// whose spill level is the lowest rim cell (all pre-W1 saves; not saved).
     pub(crate) sea_level_mm: Option<u32>,
     /// Derived geometry cache, rebuilt and checked on load, never authoritative
     /// (not saved).
-    pub(crate) sorted_bed_mm: Vec<u32>,
+    pub(crate) sorted_bed_mm: Arc<Vec<u32>>,
     /// Coast only: (height, quadrature weight 1/2/4 quarters) of every cell
     /// below sea level. Sea cells on the open boundary carry half/quarter area,
     /// exactly like the M10 catchment quadrature, so land + sea = extent².
     /// Not saved.
-    pub(crate) sorted_bed_q: Vec<(u32, u8)>,
+    pub(crate) sorted_bed_q: Arc<Vec<(u32, u8)>>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -188,21 +190,22 @@ impl Terrain {
             }
         }
         let spill = self.spill_elevation_mm()?;
-        self.sorted_bed_mm = self
+        let mut sorted_bed_mm: Vec<u32> = self
             .elevations_mm
             .iter()
             .copied()
             .filter(|h| *h < spill)
             .collect();
-        self.sorted_bed_mm.sort_unstable();
-        self.sorted_bed_q.clear();
+        sorted_bed_mm.sort_unstable();
+        self.sorted_bed_mm = Arc::new(sorted_bed_mm);
+        let mut sorted_bed_q = Vec::new();
         if self.sea_level_mm.is_some() {
             require(
                 (u64::from(self.spacing_m) * u64::from(self.spacing_m)).is_multiple_of(4),
                 "coastal spacing must give quarter-cell areas in whole m²",
             )?;
             let last = self.side - 1;
-            self.sorted_bed_q = self
+            sorted_bed_q = self
                 .cells()
                 .filter_map(|c| {
                     let h = self.elevation_mm(c)?;
@@ -213,8 +216,9 @@ impl Terrain {
                     })
                 })
                 .collect();
-            self.sorted_bed_q.sort_unstable();
+            sorted_bed_q.sort_unstable();
         }
+        self.sorted_bed_q = Arc::new(sorted_bed_q);
         Ok(())
     }
     /// Quadrature-weighted hypsometry of an open sea (constant sea level).
@@ -242,7 +246,7 @@ impl Terrain {
         }
         let mut area = 0_u128;
         let mut weighted = 0_u128;
-        for &(height, w) in &self.sorted_bed_q {
+        for &(height, w) in &*self.sorted_bed_q {
             let needed = u128::from(height) * area - weighted;
             if needed >= u128::from(water.0) && area > 0 {
                 break;
@@ -290,7 +294,7 @@ impl Terrain {
         }
         let mut count = 0_u128;
         let mut bed_sum = 0_u128;
-        for &height in &self.sorted_bed_mm {
+        for &height in &*self.sorted_bed_mm {
             let needed = (u128::from(height) * count - bed_sum) * cell_area;
             if needed >= u128::from(water.0) && count > 0 {
                 break;

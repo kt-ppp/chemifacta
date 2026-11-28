@@ -28,10 +28,14 @@ fn protocol() -> AssayProtocol {
 }
 
 fn setup_world(regions: &[RegionNumber], analyze_water: bool) -> World {
+    setup_world_seeded(SEED, regions, analyze_water)
+}
+
+fn setup_world_seeded(seed: u64, regions: &[RegionNumber], analyze_water: bool) -> World {
     let mut eco = Economy::new(12).unwrap();
     eco.credit(LedgerCategory::Sale, 800_000_000, "FAT1d test capital")
         .unwrap();
-    let mut world = World::new(PlanetConfig::bundled().unwrap(), SEED, eco).unwrap();
+    let mut world = World::new(PlanetConfig::bundled().unwrap(), seed, eco).unwrap();
     // Ensure HOME_REGION (1) also has surveys + water analysis when active.
     let home_fresh = world
         .config()
@@ -776,4 +780,187 @@ fn old_save_before_fat1d_loads_upgrades_and_enforces_range_refusals() {
     assert!(loaded.dispose_works_mud_scum(2).is_err());
     assert!(loaded.quote_soap_sale(2).is_err());
     assert!(loaded.sell_soap(2).is_err());
+}
+
+#[test]
+fn solvay_effluent_hardens_olde_port_intake_and_reduces_soap_washes() {
+    // Seed 8141 Olde Port (Region 2): city water intake begins soft, then receives
+    // Solvay CaCl2 effluent when the soda factory operates on the city intake reach,
+    // sharply raising CaCO3-equivalent hardness and reducing soap market washes/value.
+    let mut world = setup_world_seeded(8141, &[2], true);
+    let h_natural = world.city_water_hardness_mg_l(2).unwrap();
+    assert!(
+        h_natural > 10.0 && h_natural < 80.0,
+        "Olde Port natural river hardness should be soft: {h_natural}"
+    );
+
+    // Buy feedstock while Olde Port's river is still natural & soft (~41 mg/L),
+    // before building Solvay (hard effluent later consumes incumbent tallow capacity).
+    world
+        .set_soap_feed_order(2, Feedstock::Tallow, 600.0)
+        .unwrap();
+    world
+        .set_soap_feed_order(2, Feedstock::CoconutOil, 600.0)
+        .unwrap();
+    for _ in 0..20 {
+        world.advance_day().unwrap();
+    }
+    world
+        .set_soap_feed_order(2, Feedstock::Tallow, 0.0)
+        .unwrap();
+    world
+        .set_soap_feed_order(2, Feedstock::CoconutOil, 0.0)
+        .unwrap();
+    assert!(
+        item_kg(&world, 2, works::TALLOW) >= 350.0,
+        "tallow={}",
+        item_kg(&world, 2, works::TALLOW)
+    );
+    assert!(item_kg(&world, 2, works::COCONUT_OIL) >= 250.0);
+
+    // Build R1 saltworks + R2 coal/limestone/lime kiln + Solvay at Olde Port's city_node(2)
+    // (same siting as W3 `port_factory`).
+    let salt_node = city_node(&world, HOME_REGION);
+    let r1_salt = world
+        .build_factory_design(
+            HOME_REGION,
+            salt_node,
+            FactoryDesign::Saltworks(SaltworksConditions::improved(0.85)),
+            FactorySize::Pilot,
+            1.0,
+            None,
+        )
+        .unwrap();
+    let coal = world
+        .build_mine(2, deposit(&world, 2, Mineral::Coal), 8_000_000)
+        .unwrap();
+    let lime = world
+        .build_mine(2, deposit(&world, 2, Mineral::Limestone), 8_000_000)
+        .unwrap();
+    world
+        .with_region(2, |_, industry, _| {
+            industry.set_mine_output(coal, MineOutput::Lots)?;
+            industry.set_mine_output(lime, MineOutput::Lots)?;
+            Ok(())
+        })
+        .unwrap();
+    let lime_at = deposit_pos(&world, 2, Mineral::Limestone);
+    world
+        .build_kiln_works(
+            2,
+            WorksKind::LimeKiln,
+            lime_at,
+            3_000_000,
+            None,
+            None,
+            Some(KilnForm::Lime(KilnFuel::Coal)),
+        )
+        .unwrap();
+    let mines = vec![(2, coal), (2, lime)];
+    let city_at = city_node(&world, 2);
+    let r2_soda = world
+        .build_factory(
+            2,
+            city_at,
+            SodaRoute::Solvay,
+            SodaSettings::default(),
+            FactorySize::Pilot,
+            1.0,
+        )
+        .unwrap();
+
+    for _ in 0..25 {
+        move_mines(&mut world, &mines);
+        world.advance_day().unwrap();
+    }
+    let salt_src = ShipmentSource::Warehouse { factory: r1_salt };
+    let route = route_between(&world, HOME_REGION, 2, &salt_src, 1000.0);
+    let sq = world
+        .quote_shipment(HOME_REGION, 2, route, &salt_src, 1000.0)
+        .unwrap();
+    world.send(HOME_REGION, 2, route, salt_src, 1000.0).unwrap();
+    for _ in 0..=sq.days {
+        move_mines(&mut world, &mines);
+        world.advance_day().unwrap();
+    }
+
+    let (_, soap_pos) = wet_candidate(&world, 2);
+    let soap_id = world
+        .build_soap_works(
+            2,
+            soap_pos,
+            SoapInput {
+                batch_fat_grams: 500_000,
+                tallow_percent: 60,
+                fuel: KilnFuel::Coal,
+            },
+        )
+        .unwrap();
+    for _ in 0..6 {
+        move_mines(&mut world, &mines);
+        world.advance_day().unwrap();
+        if item_kg(&world, 2, works::SOAP) > 100.0 {
+            break;
+        }
+    }
+    assert!(
+        item_kg(&world, 2, works::SOAP) > 100.0,
+        "soap_kg={} reason={:?}",
+        item_kg(&world, 2, works::SOAP),
+        works_of(&world, 2, soap_id).reason
+    );
+
+    // Soap market hardness updates at the start of each `World::advance_day`;
+    // advance one day and check exact parity with the previous day's intake hardness.
+    let h_hard_prev = world.city_water_hardness_mg_l(2).unwrap();
+    move_mines(&mut world, &mines);
+    world.advance_day().unwrap();
+    let h_hard = world.city_water_hardness_mg_l(2).unwrap();
+    assert!(
+        h_hard_prev > 2000.0 && h_hard > 2000.0,
+        "Solvay CaCl2 effluent at Olde Port intake must raise hardness > 2000 mg/L, got prev={h_hard_prev} cur={h_hard}"
+    );
+    let q_hard = world.quote_soap_sale(2).unwrap();
+    assert!(
+        (q_hard.hardness_mg_l - h_hard_prev).abs() < 1e-6,
+        "quote hardness={} expected={}",
+        q_hard.hardness_mg_l,
+        h_hard_prev
+    );
+
+    // Pause Solvay so river flushes toward natural baseline while keeping the same soap lot.
+    world.pause_factory(2, r2_soda).unwrap();
+    for _ in 0..20 {
+        world.advance_day().unwrap();
+    }
+    let h_flushed_prev = world.city_water_hardness_mg_l(2).unwrap();
+    world.advance_day().unwrap();
+    let h_flushed = world.city_water_hardness_mg_l(2).unwrap();
+    assert!(
+        h_flushed_prev < 100.0 && h_flushed < 100.0,
+        "River intake should flush back below 100 mg/L after Solvay pauses: prev={h_flushed_prev} cur={h_flushed}"
+    );
+    let q_soft = world.quote_soap_sale(2).unwrap();
+    assert!(
+        (q_soft.hardness_mg_l - h_flushed_prev).abs() < 1e-6,
+        "soft quote hardness={} expected={}",
+        q_soft.hardness_mg_l,
+        h_flushed_prev
+    );
+    // Because opening_hardness was anchored on natural soft water while incumbent
+    // capacity stayed fixed in kg of soap, CaCl2 hardness cuts washes per kg (`q_hard.washes`)
+    // steeply compared to flushed soft water on the exact same warehouse soap lot.
+    assert!(
+        q_hard.washes * 2.0 < q_soft.washes,
+        "hard-water washes ({}) must be much lower than soft-water washes ({})",
+        q_hard.washes,
+        q_soft.washes
+    );
+    assert!(
+        q_hard.silver != q_soft.silver && q_hard.effective_price_per_kg > 0.0,
+        "hard={} soft={}",
+        q_hard.silver,
+        q_soft.silver
+    );
+    audits(&world);
 }

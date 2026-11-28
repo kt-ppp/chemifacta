@@ -2971,7 +2971,7 @@ works.soap.tallow_note,残りはヤシ油です。
 works.soap.soap_line,石けん %s t/仕込み（活性分 %d %%・苛性化槽 %d 槽）
 works.soap.fuel_line,燃料 %s t/日（石けん 1 t あたり %s t）
 works.soap.mud_line,泥とかす %s t/仕込み
-works.soap.hardness_loss,水の硬さで失った石けん %s kg
+works.soap.hardness_loss,水の硬さで失われる石けん %s kg/仕込み
 works.soap.next_end,次の仕込みの終わり：%d 日
 works.soap.in_batch,仕込みの途中です。
 works.soap.note_heat,熱の収支と釜の放熱は暫定です（反応熱は未評価）。
@@ -2979,9 +2979,10 @@ works.soap.note_glycerin,グリセロールの川での分解は数えていま�
 works.soap.dispose,泥とかすを処分する（%s 銀）
 works.result.mud_disposed,泥とかすを処分しました（%s 銀）。
 works.soap.sell_dialog,石けん %s を %s の市場で売ります。代金の見込みは %s 銀（1 kg あたり %s 銀）。
-works.soap.sell_hardness,この都市の水の硬さ %s mg/L ／ 見込む洗う回数 %s 回
+works.soap.sell_hardness,この都市の水の硬さ %s mg/L（CaCO₃ として）
+works.soap.sell_washes,この量で洗える回数 %s 回
 works.soap.sell_hardness_unmeasured,この都市の水の硬さ：まだ分析していません
-works.soap.sell_active,この石けんの活性分 %d %%（基準 70 %% との比べ）
+works.soap.sell_active,活性分 %s %%（在来品 70 %%）
 works.reason.no_fat,倉庫に油脂がないため、止まっています。
 works.reason.no_tallow,倉庫に獣脂が足りないため、止まっています。
 works.reason.no_coconut_oil,倉庫にヤシ油が足りないため、止まっています。

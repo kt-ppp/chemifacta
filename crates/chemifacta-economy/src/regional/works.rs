@@ -2284,6 +2284,21 @@ impl RegionalIndustry {
         }
         Ok(plan)
     }
+    /// Preview `store_take` without mutating `self.works_store`.
+    pub(super) fn dry_store_take(&self, item: &str, kg: f64) -> Result<Option<Lot>> {
+        let Some(held) = self.works_store.get(item) else {
+            return Ok(None);
+        };
+        let total = lot_kg(held)?;
+        if total <= 0.0 {
+            return Ok(None);
+        }
+        if kg >= total {
+            return Ok(Some(held.clone()));
+        }
+        let (taken, _) = held.split(kg / total).map_err(error)?;
+        Ok(Some(taken))
+    }
     /// Take up to `kg` of a warehouse item (proportional split). None when
     /// the item is not held. The places are the caller's.
     fn store_take(&mut self, item: &str, kg: f64) -> Result<Option<Lot>> {

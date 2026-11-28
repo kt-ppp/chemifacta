@@ -622,11 +622,17 @@ func soap_sale_dialog(quote: Dictionary) -> ConfirmationDialog:
 	active.name = "SoapSaleActive"
 	active.custom_minimum_size.x = 600
 	content.add_child(active)
-	var hardness_text: String = (tr("works.soap.sell_hardness") % ["%.1f" % float(quote.get("water_hardness_mg_l", 0.0)), Bar.grouped(str(roundi(float(quote.get("washes", 0.0)))))]) if bool(quote.get("water_analyzed", false)) else tr("works.soap.sell_hardness_unmeasured")
+	var analyzed := bool(quote.get("water_analyzed", false))
+	var hardness_text: String = (tr("works.soap.sell_hardness") % ("%.1f" % float(quote.get("water_hardness_mg_l", 0.0)))) if analyzed else tr("works.soap.sell_hardness_unmeasured")
 	var hardness := View.label(hardness_text, "MutedLabel", true)
 	hardness.name = "SoapSaleHardness"
 	hardness.custom_minimum_size.x = 600
 	content.add_child(hardness)
+	if analyzed:
+		var washes := View.label(tr("works.soap.sell_washes") % Bar.grouped(str(roundi(float(quote.get("washes", 0.0))))), "MutedLabel", true)
+		washes.name = "SoapSaleWashes"
+		washes.custom_minimum_size.x = 600
+		content.add_child(washes)
 	var freight := View.label(tr("works.pig_iron.sell_freight") % Bar.grouped(str(int(quote.get("freight_silver", 0)))), "MutedLabel", true)
 	freight.name = "SoapSaleFreight"
 	freight.custom_minimum_size.x = 600

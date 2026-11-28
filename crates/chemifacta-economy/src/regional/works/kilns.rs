@@ -246,6 +246,33 @@ impl RegionalIndustry {
         }
         Ok(draw)
     }
+    pub(super) fn dry_take_product_depot(
+        &self,
+        depot_cargo: &str,
+        convert: fn(&Stock) -> Result<Lot>,
+        draw: &SodaDraw,
+        share: f64,
+    ) -> Result<Option<Lot>> {
+        let mut taken = Stock::default();
+        for (source, ug, _) in &draw.parts {
+            let take = ((*ug as f64) * share).floor() as u128;
+            if take == 0 {
+                continue;
+            }
+            let stock = match source {
+                SodaSource::Factory(id) => self.warehouse.get(id),
+                SodaSource::Depot => self.depot.get(depot_cargo),
+            }
+            .ok_or_else(|| error("works warehouse draw"))?;
+            let total = mass(stock)?;
+            let part = super::super::portion(stock, take.min(total), total)?;
+            merge(&mut taken, &part)?;
+        }
+        if mass(&taken)? == 0 {
+            return Ok(None);
+        }
+        Ok(Some(convert(&taken)?))
+    }
     pub(super) fn take_product_depot(
         &mut self,
         depot_cargo: &str,

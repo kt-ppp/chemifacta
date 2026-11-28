@@ -207,8 +207,12 @@ pub fn water_hardness_mol_per_kg(stock: &Stock) -> Result<Option<(f64, f64)>> {
         return Ok(None);
     }
     let (mut ca_mol, mut mg_mol) = (0.0_f64, 0.0_f64);
-    for (c, m) in stock.entries() {
+    for (c, m) in stock.iter() {
         if c.phase() == Phase::Solid {
+            continue;
+        }
+        let formula = c.formula();
+        if !formula.contains("Ca") && !formula.contains("Mg") {
             continue;
         }
         let parsed = c.parsed();
@@ -230,7 +234,14 @@ pub fn water_hardness_caco3_mg_l(stock: &Stock) -> Result<Option<f64>> {
     let Some((ca, mg)) = water_hardness_mol_per_kg(stock)? else {
         return Ok(None);
     };
-    let caco3_kg_per_mol = crate::material::Chemical::new("CaCO3", Phase::Solid)?.molar_mass_kg();
+    static CACO3_KG_PER_MOL: std::sync::OnceLock<f64> = std::sync::OnceLock::new();
+    let caco3_kg_per_mol = match CACO3_KG_PER_MOL.get() {
+        Some(&v) => v,
+        None => {
+            let v = crate::material::Chemical::new("CaCO3", Phase::Solid)?.molar_mass_kg();
+            *CACO3_KG_PER_MOL.get_or_init(|| v)
+        }
+    };
     // 1 mol CaCO3 = caco3_kg_per_mol * 1e6 mg -> mol/kg * caco3_kg_per_mol * 1e6 = mg/L.
     Ok(Some((ca + mg) * caco3_kg_per_mol * 1e6))
 }
@@ -238,21 +249,15 @@ pub fn water_hardness_caco3_mg_l(stock: &Stock) -> Result<Option<f64>> {
 impl Environment {
     pub fn water_indicators(&self, id: u32) -> Result<WaterIndicators> {
         water_indicators(
-            &self
-                .nodes
-                .get(&id)
-                .ok_or_else(|| Error::Invalid("missing water indicator node".into()))?
-                .stock,
+            self.water_node_stock(id)
+                .ok_or_else(|| Error::Invalid("missing water indicator node".into()))?,
         )
     }
     /// FAT1d: hardness as mg CaCO3 / L (per kg solvent H2O) at water node `id`.
     pub fn water_hardness_caco3_mg_l(&self, id: u32) -> Result<Option<f64>> {
         water_hardness_caco3_mg_l(
-            &self
-                .nodes
-                .get(&id)
-                .ok_or_else(|| Error::Invalid("missing water indicator node".into()))?
-                .stock,
+            self.water_node_stock(id)
+                .ok_or_else(|| Error::Invalid("missing water indicator node".into()))?,
         )
     }
     pub fn hcl_air_indicator(&self, position: Point) -> Result<Indicator> {
@@ -322,7 +327,10 @@ impl Environment {
                     city_id: intake.city_id,
                     water_node: intake.water_node,
                     water: self.water_indicators(intake.water_node)?,
-                    hcl_air: self.hcl_air_indicator(self.nodes[&intake.water_node].position)?,
+                    hcl_air: self.hcl_air_indicator(
+                        self.water_node_position(intake.water_node)
+                            .ok_or_else(|| Error::Invalid("missing intake node".into()))?,
+                    )?,
                 })
             })
             .collect()

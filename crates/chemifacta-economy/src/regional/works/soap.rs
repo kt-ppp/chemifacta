@@ -443,9 +443,8 @@ impl RegionalIndustry {
         let need_liters = need_water_kg.ceil() as u64;
         let have_water_ug = self
             .environment
-            .water_nodes()
-            .get(&water_node)
-            .map_or(0, |n| n.stock.water_mass().0);
+            .water_node_stock(water_node)
+            .map_or(0, |s| s.water_mass().0);
         if have_water_ug < u128::from(need_liters) * 1_000_000_000 {
             return Ok(Err(WorksReason::NoWater));
         }
@@ -521,60 +520,52 @@ impl RegionalIndustry {
             let water_liters = (fat_kg * total_w).ceil() as u64;
             let have_w = self
                 .environment
-                .water_nodes()
-                .get(&water_node)
-                .map_or(0, |n| n.stock.water_mass().0);
+                .water_node_stock(water_node)
+                .map_or(0, |s| s.water_mass().0);
             if have_w < u128::from(water_liters) * 1_000_000_000 {
                 return Ok(Err(WorksReason::NoWater));
             }
-            let preview_batch_fuel = {
-                // Estimate batch fuel using exact planned compositions on a trial read
-                let fat_l = {
-                    let t = if let Some(tp) = &tallow_plan {
-                        self.works_store
-                            .get(TALLOW)
-                            .map(|l| l.scaled((tp.kg / lot_kg(l).unwrap_or(1.0)).min(1.0)))
-                    } else {
-                        None
-                    };
-                    let c = if let Some(cp) = &coco_plan {
-                        self.works_store
-                            .get(COCONUT_OIL)
-                            .map(|l| l.scaled((cp.kg / lot_kg(l).unwrap_or(1.0)).min(1.0)))
-                    } else {
-                        None
-                    };
-                    Self::mix_fats(t, c)?
-                };
-                let soda_l = soda_plan.lot.as_ref().expect("checked");
-                let lime_l = {
-                    let full = self.works_store.get(QUICKLIME).expect("checked");
-                    full.scaled((lime_plan.kg / lot_kg(full)?).min(1.0))
-                };
-                let salt_l = salt_plan.lot.as_ref().expect("checked");
-                let sample_stock = &self.environment.water_nodes()[&water_node].stock;
-                let w_parcel = super::super::portion(
-                    sample_stock,
-                    u128::from(water_liters) * 1_000_000_000,
-                    sample_stock.water_mass().0,
-                )?;
-                let (w_c, w_k, _) =
-                    river_water_parts(&w_parcel, f.causticize_water_per_fat_kg / total_w, e)?;
-                let out = run_batch(
-                    SoapBatchInput {
-                        fat: &fat_l,
-                        soda_ash: soda_l,
-                        quicklime: &lime_l,
-                        salt: salt_l,
-                        water_causticize: &w_c,
-                        water_kettle: &w_k,
-                    },
-                    e,
-                )
-                .map_err(error)?;
-                out.heat.fuel_kg(&fuel).map_err(error)?
+            let t_dry = match &tallow_plan {
+                Some(p) => self.dry_store_take(TALLOW, p.parts.iter().map(|x| x.1).sum())?,
+                None => None,
             };
-            let day1_fuel_kg = preview_batch_fuel / core_settings.works.batch_days as f64;
+            let c_dry = match &coco_plan {
+                Some(p) => self.dry_store_take(COCONUT_OIL, p.parts.iter().map(|x| x.1).sum())?,
+                None => None,
+            };
+            let fat_taken = Self::mix_fats(t_dry, c_dry)?;
+            let soda_taken = self
+                .dry_take_product_depot(
+                    super::kilns::SODA_ASH_CARGO,
+                    soap_soda_lot,
+                    &soda_plan,
+                    1.0,
+                )?
+                .ok_or_else(|| error("soap soda ash"))?;
+            let lime_taken = self
+                .dry_store_take(QUICKLIME, lime_plan.parts.iter().map(|x| x.1).sum())?
+                .ok_or_else(|| error("soap quicklime"))?;
+            let salt_taken = self
+                .dry_take_product_depot(SALT_CARGO, salt_lot, &salt_plan, 1.0)?
+                .ok_or_else(|| error("soap salt"))?;
+            let water_stock =
+                super::super::preview_water(&self.environment, water_node, water_liters)?;
+            let (w_c, w_k, bystander) =
+                river_water_parts(&water_stock, f.causticize_water_per_fat_kg / total_w, e)?;
+            let out = run_batch(
+                SoapBatchInput {
+                    fat: &fat_taken,
+                    soda_ash: &soda_taken,
+                    quicklime: &lime_taken,
+                    salt: &salt_taken,
+                    water_causticize: &w_c,
+                    water_kettle: &w_k,
+                },
+                e,
+            )
+            .map_err(error)?;
+            let batch_fuel_kg = out.heat.fuel_kg(&fuel).map_err(error)?;
+            let day1_fuel_kg = batch_fuel_kg / core_settings.works.batch_days as f64;
             if fuel_reach + 1e-6 < day1_fuel_kg {
                 return Ok(Err(WorksReason::NoFuel));
             }
@@ -599,7 +590,14 @@ impl RegionalIndustry {
                 freight,
                 water_node,
                 water_liters,
-                total_w,
+                out,
+                bystander,
+                batch_fuel_kg,
+                fat_taken,
+                soda_taken,
+                lime_taken,
+                salt_taken,
+                water_stock,
             ));
         }
 
@@ -613,7 +611,14 @@ impl RegionalIndustry {
             freight,
             water_node,
             water_liters,
-            total_w,
+            out,
+            bystander,
+            batch_fuel_kg,
+            fat_expected,
+            soda_expected,
+            lime_expected,
+            salt_expected,
+            water_expected,
         )) = start_plans
         {
             let t_lot = match &tallow_plan {
@@ -638,23 +643,13 @@ impl RegionalIndustry {
             self.works_account.inputs.add_lot(&salt_taken)?;
             let water_stock = self.environment.extract_water(water_node, water_liters)?;
             self.works_account.inputs.add_stock(&water_stock)?;
+            debug_assert_eq!(fat_taken, fat_expected);
+            debug_assert_eq!(soda_taken, soda_expected);
+            debug_assert_eq!(lime_taken, lime_expected);
+            debug_assert_eq!(salt_taken, salt_expected);
+            debug_assert_eq!(water_stock, water_expected);
 
-            let (w_c, w_k, bystander) =
-                river_water_parts(&water_stock, f.causticize_water_per_fat_kg / total_w, e)?;
-            let out = run_batch(
-                SoapBatchInput {
-                    fat: &fat_taken,
-                    soda_ash: &soda_taken,
-                    quicklime: &lime_taken,
-                    salt: &salt_taken,
-                    water_causticize: &w_c,
-                    water_kettle: &w_k,
-                },
-                e,
-            )
-            .map_err(error)?;
             let eff_stock = effluent_stock(&out.effluent_aq, &bystander, e)?;
-            let batch_fuel_kg = out.heat.fuel_kg(&fuel).map_err(error)?;
             let fuel_taken = self
                 .take_fuel(&fuel_take)?
                 .ok_or_else(|| error("soap works fuel"))?;

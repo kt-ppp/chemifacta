@@ -50,14 +50,16 @@ fn fan_lobe(inward: i64, across: i64) -> i64 {
 
 pub(crate) fn sculpt(terrain: &mut Terrain, center: Cell, seed: u64, c: &GenerationConfig) {
     let side = terrain.side as usize;
+    let cells: Vec<_> = terrain.cells().collect();
     // Preserve the explicit zero-noise, zero-curvature planar configuration.
     // It remains useful for measuring distance/grade effects independently of
     // geomorphology. Normal scenarios use the fault/erosion model below.
     if c.noise_amplitude_mm == 0 && c.quadratic_slope_mm == 0 {
-        for cell in terrain.cells().collect::<Vec<_>>() {
+        let elev = std::sync::Arc::make_mut(&mut terrain.elevations_mm);
+        for cell in cells {
             let dx = cell.x.abs_diff(center.x);
             let dz = cell.z.abs_diff(center.z);
-            terrain.elevations_mm.push(
+            elev.push(
                 c.floor_elevation_mm
                     + (dx + dz) * c.ring_slope_mm
                     + cell.x.saturating_sub(center.x + 12) * 2000
@@ -69,7 +71,8 @@ pub(crate) fn sculpt(terrain: &mut Terrain, center: Cell, seed: u64, c: &Generat
     }
     // Coordinates normalized to 125 m in the 40 km reference region. Changing
     // sampling resolution preserves the large-scale geography, including hosts.
-    for cell in terrain.cells().collect::<Vec<_>>() {
+    let elev = std::sync::Arc::make_mut(&mut terrain.elevations_mm);
+    for cell in cells {
         let x = cell.x * 320 / (c.side - 1);
         let z = cell.z * 320 / (c.side - 1);
         let dx = i64::from(x) - i64::from(center.x * 320 / (c.side - 1));
@@ -106,10 +109,10 @@ pub(crate) fn sculpt(terrain: &mut Terrain, center: Cell, seed: u64, c: &Generat
         let h = i64::from(c.floor_elevation_mm)
             + (base + relief) * parameter_scale / 1000
             + i64::from(noise(seed, x, z, 8, c.noise_amplitude_mm));
-        terrain.elevations_mm.push(h as u32);
+        elev.push(h as u32);
     }
     let floor_index = center.z as usize * side + center.x as usize;
-    terrain.elevations_mm[floor_index] = c.floor_elevation_mm;
+    elev[floor_index] = c.floor_elevation_mm;
     // Fixed iteration counts, stable heap keys and stable row order. Conditioning
     // connects minor closed hollows to the terminal lake without routing uphill.
     condition(terrain, floor_index);
@@ -127,7 +130,9 @@ pub(crate) fn sculpt_coast(terrain: &mut Terrain, root: Cell, seed: u64, c: &Gen
     let side = terrain.side as usize;
     let sea = i64::from(c.sea_level_mm.unwrap_or(0));
     let shelf = i64::from(c.shelf_depth_mm.unwrap_or(0));
-    for cell in terrain.cells().collect::<Vec<_>>() {
+    let cells: Vec<_> = terrain.cells().collect();
+    let elev = std::sync::Arc::make_mut(&mut terrain.elevations_mm);
+    for cell in cells {
         let x = i64::from(cell.x * 320 / (c.side - 1));
         let z = i64::from(cell.z * 320 / (c.side - 1));
         // Shoreline (reference units from the north edge): a bay around x=175,
@@ -158,13 +163,13 @@ pub(crate) fn sculpt_coast(terrain: &mut Terrain, root: Cell, seed: u64, c: &Gen
             sea - 1_000 - (shelf - 1_000) * (-d).min(open) / open
                 + i64::from(noise(seed ^ 97, x as u32, z as u32, 16, 800))
         };
-        terrain.elevations_mm.push(
+        elev.push(
             (h + i64::from(noise(seed, x as u32, z as u32, 8, c.noise_amplitude_mm / 4))) as u32,
         );
     }
     let root_index = root.z as usize * side + root.x as usize;
     let deepest = (sea - shelf - 1_000).max(0) as u32;
-    terrain.elevations_mm[root_index] = deepest;
+    elev[root_index] = deepest;
     condition(terrain, root_index);
     for _ in 0..12 {
         erode(terrain, root_index);
@@ -219,7 +224,9 @@ pub(crate) fn sculpt_plain(terrain: &mut Terrain, root: Cell, seed: u64, c: &Gen
     let rx = i64::from(root.x * 320 / (c.side - 1));
     let rz = i64::from(root.z * 320 / (c.side - 1));
     let depth = i64::from(c.initial_lake_depth_mm);
-    for cell in terrain.cells().collect::<Vec<_>>() {
+    let cells: Vec<_> = terrain.cells().collect();
+    let elev = std::sync::Arc::make_mut(&mut terrain.elevations_mm);
+    for cell in cells {
         let x = cell.x * 320 / (c.side - 1);
         let z = cell.z * 320 / (c.side - 1);
         let d = (i64::from(x) - plain_axis(seed, z)).abs();
@@ -238,11 +245,11 @@ pub(crate) fn sculpt_plain(terrain: &mut Terrain, root: Cell, seed: u64, c: &Gen
             h -= depth * (PLAIN_BOWL_RADIUS.pow(2) - r2) / PLAIN_BOWL_RADIUS.pow(2);
         }
         h += i64::from(noise(seed, x, z, 8, c.noise_amplitude_mm / 4));
-        terrain.elevations_mm.push(h.max(0) as u32);
+        elev.push(h.max(0) as u32);
     }
     let root_index = root.z as usize * side + root.x as usize;
-    let lowest = *terrain.elevations_mm.iter().min().unwrap_or(&0);
-    terrain.elevations_mm[root_index] = lowest.min(terrain.elevations_mm[root_index]);
+    let lowest = *elev.iter().min().unwrap_or(&0);
+    elev[root_index] = lowest.min(elev[root_index]);
     condition(terrain, root_index);
     for _ in 0..4 {
         erode(terrain, root_index);
@@ -269,9 +276,10 @@ pub(crate) fn plain_geology(cell: Cell, height: u32, seed: u64, c: &GenerationCo
 /// hollows represent unresolved alluvial infill; this is generation only.
 pub(crate) fn condition(t: &mut Terrain, root: usize) {
     let side = t.side as usize;
-    let mut seen = vec![false; t.elevations_mm.len()];
-    t.downstream = vec![None; t.elevations_mm.len()];
-    let mut queue = BinaryHeap::from([Reverse((t.elevations_mm[root], root))]);
+    let elev = std::sync::Arc::make_mut(&mut t.elevations_mm);
+    let mut seen = vec![false; elev.len()];
+    let mut down = vec![None; elev.len()];
+    let mut queue = BinaryHeap::from([Reverse((elev[root], root))]);
     seen[root] = true;
     while let Some(Reverse((height, index))) = queue.pop() {
         for next in neighbours(index, side) {
@@ -279,41 +287,44 @@ pub(crate) fn condition(t: &mut Terrain, root: usize) {
                 continue;
             }
             seen[next] = true;
-            t.elevations_mm[next] = t.elevations_mm[next].max(height + 1);
-            t.downstream[next] = Some(Cell {
+            elev[next] = elev[next].max(height + 1);
+            down[next] = Some(Cell {
                 x: (index % side) as u32,
                 z: (index / side) as u32,
             });
-            queue.push(Reverse((t.elevations_mm[next], next)));
+            queue.push(Reverse((elev[next], next)));
         }
     }
     // Re-evaluate steepest descent after infilling, rather than retaining a
     // discovery-order spanning tree through slopes.
-    for i in 0..t.elevations_mm.len() {
-        t.downstream[i] = neighbours(i, side)
-            .filter(|&n| t.elevations_mm[n] < t.elevations_mm[i])
-            .min_by_key(|&n| (t.elevations_mm[n], n))
+    for i in 0..elev.len() {
+        down[i] = neighbours(i, side)
+            .filter(|&n| elev[n] < elev[i])
+            .min_by_key(|&n| (elev[n], n))
             .map(|n| Cell {
                 x: (n % side) as u32,
                 z: (n / side) as u32,
             });
     }
+    t.downstream = std::sync::Arc::new(down);
 }
 
 /// Transfer equal cell volumes downslope (uniform-area interior approximation).
 /// Stream-power incision and talus relaxation; no calibrated years implied.
 fn erode(t: &mut Terrain, root: usize) {
     let side = t.side as usize;
-    let mut order: Vec<_> = (0..t.elevations_mm.len()).collect();
-    order.sort_unstable_by_key(|&i| Reverse((t.elevations_mm[i], i)));
+    let elev = std::sync::Arc::make_mut(&mut t.elevations_mm);
+    let down = &t.downstream;
+    let mut order: Vec<_> = (0..elev.len()).collect();
+    order.sort_unstable_by_key(|&i| Reverse((elev[i], i)));
     let mut flow = vec![1_u64; order.len()];
     let mut delta = vec![0_i64; order.len()];
     let mut sediment = vec![0_u64; order.len()];
     for &i in &order {
-        if let Some(n) = t.downstream[i] {
+        if let Some(n) = down[i] {
             let j = n.z as usize * side + n.x as usize;
             flow[j] += flow[i];
-            let drop = t.elevations_mm[i] - t.elevations_mm[j];
+            let drop = elev[i] - elev[j];
             let capacity = (flow[i].isqrt() * u64::from(drop) / 800).min(6000);
             if sediment[i] < capacity {
                 let incision = (capacity - sediment[i]).min(u64::from(drop) / 4);
@@ -329,8 +340,8 @@ fn erode(t: &mut Terrain, root: usize) {
             delta[i] += sediment[i] as i64;
         }
         // Fixed talus threshold 0.55 m/m; transfer to one steepest neighbour.
-        if let Some(j) = neighbours(i, side).min_by_key(|&j| (t.elevations_mm[j], j)) {
-            let excess = t.elevations_mm[i].saturating_sub(t.elevations_mm[j] + t.spacing_m * 550);
+        if let Some(j) = neighbours(i, side).min_by_key(|&j| (elev[j], j)) {
+            let excess = elev[i].saturating_sub(elev[j] + t.spacing_m * 550);
             let talus = (excess / 8).min(4000);
             delta[i] -= i64::from(talus);
             delta[j] += i64::from(talus);
@@ -339,9 +350,9 @@ fn erode(t: &mut Terrain, root: usize) {
     // The terminal cell is the sediment sink too; preserve it as the unique
     // minimum by applying infill conditioning after conservative redistribution.
     for (i, d) in delta.into_iter().enumerate() {
-        t.elevations_mm[i] = (i64::from(t.elevations_mm[i]) + d) as u32;
+        elev[i] = (i64::from(elev[i]) + d) as u32;
     }
-    debug_assert!(t.elevations_mm[root] > 0);
+    debug_assert!(elev[root] > 0);
 }
 
 #[cfg(test)]
@@ -352,18 +363,20 @@ mod tests {
         let mut t = Terrain {
             side: 9,
             spacing_m: 125,
-            elevations_mm: (0..81)
-                .map(|i| {
-                    let x = (i % 9_i32 - 4).unsigned_abs();
-                    let z = (i / 9_i32 - 4).unsigned_abs();
-                    280_000 + (x + z) * 80_000 + (x * x + z * z) * 6_000
-                })
-                .collect(),
-            downstream: vec![],
-            geology: vec![],
+            elevations_mm: std::sync::Arc::new(
+                (0..81)
+                    .map(|i| {
+                        let x = (i % 9_i32 - 4).unsigned_abs();
+                        let z = (i / 9_i32 - 4).unsigned_abs();
+                        280_000 + (x + z) * 80_000 + (x * x + z * z) * 6_000
+                    })
+                    .collect(),
+            ),
+            downstream: std::sync::Arc::new(vec![]),
+            geology: std::sync::Arc::new(vec![]),
             sea_level_mm: None,
-            sorted_bed_mm: vec![],
-            sorted_bed_q: vec![],
+            sorted_bed_mm: std::sync::Arc::new(vec![]),
+            sorted_bed_q: std::sync::Arc::new(vec![]),
         };
         condition(&mut t, 40);
         let initial = t.elevations_mm.clone();

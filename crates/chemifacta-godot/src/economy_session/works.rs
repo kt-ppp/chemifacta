@@ -366,7 +366,11 @@ fn record_view(w: &Works) -> Value {
         "soap": r.soap.as_ref().map(|s| json!({
             "fuel": s.fuel.code(),
             "fuel_t": s.fuel_kg / 1000.0,
-            "fuel_t_per_t": if s.soap_kg > 0.0 { json!(s.fuel_kg / s.soap_kg) } else { Value::Null },
+            "fuel_t_per_t": if s.soap_kg > 0.0 && s.days_total > 0 {
+                json!(s.fuel_kg * (s.days_total as f64) / s.soap_kg)
+            } else {
+                Value::Null
+            },
             "batch_fat_t": s.batch_fat_kg / 1000.0,
             "tallow_percent": s.tallow_percent,
             "days_done": s.days_done,
@@ -2129,5 +2133,83 @@ mod tests {
         assert_eq!(stage["sites"][1]["iron_groups"]["raw"], 20000.0);
         assert_eq!(stage["sites"][1]["fuel"], "wood");
         assert!(!stage.to_string().contains("oleate") && !stage.to_string().contains("Ca^2+"));
+    }
+
+    #[test]
+    fn soapworks_fuel_per_t_uses_daily_soap_output() {
+        use chemifacta_economy::regional::works::{SoapRecord, WorksRecord};
+
+        let w = Works {
+            id: 42,
+            kind: WorksKind::SoapWorks,
+            position: Position {
+                x_m: 1000,
+                z_m: 1000,
+            },
+            cell: None,
+            grams_per_day: 340_000,
+            temperature_c: None,
+            crew_count: 6,
+            construction_silver: 1000,
+            start_day: 1,
+            enabled: true,
+            crew_ready_day: None,
+            rate_change: None,
+            reason: None,
+            processed_grams: 0,
+            last: Some(WorksRecord {
+                day: 24,
+                input_kg: 0.0,
+                outputs_kg: BTreeMap::from([(works::SOAP.into(), 749.0)]),
+                gas_m3: None,
+                heating_gas_m3: None,
+                furnace: None,
+                kiln: None,
+                soap: Some(SoapRecord {
+                    fuel: KilnFuel::Wood,
+                    fuel_kg: 36.0,
+                    batch_fat_kg: 500.0,
+                    tallow_percent: 60,
+                    days_done: 4,
+                    days_total: 4,
+                    batch_complete: true,
+                    soap_kg: 749.0,
+                    active_fraction: 0.61,
+                    mud_scum_kg: 100.0,
+                    hardness_loss_soap_kg: 0.5,
+                    causticizers: 2,
+                    heat_total_j: 1.0e8,
+                    exit_k: 450.0,
+                }),
+                haul_silver: 10,
+                wages_silver: 60,
+            }),
+            furnace: None,
+            glassworks: None,
+            lime_fuel: None,
+            soapworks: None,
+        };
+        let rv = record_view(&w);
+        let fuel_per_t = rv["soap"]["fuel_t_per_t"].as_f64().unwrap();
+        let expected = 36.0 / (749.0 / 4.0);
+        assert!(
+            (fuel_per_t - expected).abs() < 1e-12,
+            "got {fuel_per_t}, expected {expected}"
+        );
+
+        let mut zero_w = w.clone();
+        zero_w.last.as_mut().unwrap().soap.as_mut().unwrap().soap_kg = 0.0;
+        assert!(record_view(&zero_w)["soap"]["fuel_t_per_t"].is_null());
+
+        let mut zero_days = w;
+        zero_days
+            .last
+            .as_mut()
+            .unwrap()
+            .soap
+            .as_mut()
+            .unwrap()
+            .days_total = 0;
+        assert!(record_view(&zero_days)["soap"]["fuel_t_per_t"].is_null());
     }
 }

@@ -156,11 +156,10 @@ pub(crate) fn region_city_intake_hardness(
         .and_then(|city| env.intakes().iter().find(|i| i.city_id == city.id))
         .or_else(|| env.intakes().first())
         .ok_or(PlanetError::Missing("city water intake"))?;
-    let node = env
-        .water_nodes()
-        .get(&intake.water_node)
+    let stock = env
+        .water_node_stock(intake.water_node)
         .ok_or(PlanetError::Missing("city intake water node"))?;
-    let hardness = chemifacta_environment::water_hardness_caco3_mg_l(&node.stock)?.unwrap_or(0.0);
+    let hardness = chemifacta_environment::water_hardness_caco3_mg_l(stock)?.unwrap_or(0.0);
     Ok((intake.water_node, hardness))
 }
 

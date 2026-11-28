@@ -147,3 +147,32 @@
   - 川におけるグリセロールの分解速度・溶存酸素への影響モデル。
   - けん化反応熱・中和熱の熱収支への組み込み（現在は窯壁放熱の暫定値のみ）。
   - 都市水道以外の複数取水や、立地比較画面での混合配合比率の任意条件比較 UI（現段階は既定 3 配合と燃料の自動最安比較のみ表示し、設計にない新設文言は追加していない）。
+
+---
+
+## 7. FAT1d.1（レビュー対応）
+
+設計書 [fat1-soap.md](../design/fat1-soap.md) の「FAT1d.1（レビュー、2026-11-28）」全 5 項目と画像撮り直しを完了した：
+
+1. **売る窓の都市水硬度 `2635.4 mg/L`（オルデ港）の原因特定と試験**：
+   - **原因**：シード `8141` の地域 2（オルデ港）では、W3 で建設したソルベイ式ソーダ工場（`city_node`＝`(21000, 21250)`）の `cacl2-effluent` 排水先が、オルデ港の都市取水点（川ノード `13769`・保有水量 `251,712.3 kg`）と同一流路（0 ホップ上流〜同区間）になっているため。
+   - `CaCO₃` 当量換算（`0.100086 kg/mol`・溶存 Ca/Mg のみ対象）および取水点選定に誤りはなく、自然河川のバックグラウンド硬度約 `41.3 mg/L` に対しソーダ工場稼働で取水河硬度が `> 2,000 mg/L`（`improved_conditions` 設定で `2635.4 mg/L`）へ上昇し、同量の石けんで洗える回数（`washes`）が大きく低下する物理通りの挙動であることを確認した。
+   - [fat1d_soapworks.rs](../../crates/chemifacta-planet/tests/all/fat1d_soapworks.rs) に `solvay_effluent_hardens_olde_port_intake_and_reduces_soap_washes` を追加（自然硬度 `10〜80 mg/L` → ソーダ工場稼働時 `> 2,000 mg/L`・見積硬度反映 → 停止 20 日で `< 100 mg/L` へ回復、硬水時 `q_hard.washes * 2.0 < q_soft.washes`・全保存則成立を検証）。
+2. **燃料行の「石けん 1 t あたり」の算出修正**：
+   - [economy_session/works.rs](../../crates/chemifacta-godot/src/economy_session/works.rs) の `fuel_t_per_t` を「1 日の燃料 ÷ 1 日あたりの石けん（`soap_kg / days_total`）」へ修正し、単体テスト `soapworks_fuel_per_t_uses_daily_soap_output` と [w3_smoke_test.gd](../../game/tests/w3_smoke_test.gd) での表示値検証（`0.036 t/日（石けん 1 t あたり 0.19 t）`）を追加。
+3. **文言の設計準拠**：
+   - [ja.csv](../../game/text/ja.csv) を「水の硬さで失われる石けん %s kg/仕込み」「活性分 %s %%（在来品 70 %%）」「この都市の水の硬さ %s mg/L（CaCO₃ として）」「この量で洗える回数 %s 回」へ更新。
+   - [regional_inventory.gd](../../game/scripts/regional_inventory.gd) で `soap_sale_dialog` を分析済み時は硬度と洗える回数の 2 行表示、未分析時は洗える回数非表示に分岐し、[w3_smoke_test.gd](../../game/tests/w3_smoke_test.gd) で両方を確認。
+4. **地図の凡例折り返し確認**：
+   - [region.gd](../../game/scripts/region.gd) の `legend`（`AUTOWRAP_WORD_SMART`）で `△ 伐採所 □ 炭焼き窯 ◆ コークス炉 ▲ 高炉` と `◎ ガラス工房 ▽ 石灰窯 ○ 石けん工場` が 2 行へ切れ・重なりなく折り返されることを [fat1d-map.png](../godot/fat1d-map.png) 目視および `w3_smoke_test.gd` の行数・非クリップ検査で確認。
+5. **日送り・工場・市場計算の軽量化（実測）**：
+   - `RegionalIndustry::intake_floor_mm` / `water_intakes_with`（[regional.rs](../../crates/chemifacta-economy/src/regional.rs)）の毎工場 `water_nodes()` 構築を `water_node_stock()`・`tributary_min_daily_flow()` へ置換し、熱点での `.entries()` を `.items_slice()` へ変更。
+   - `Environment`（[lib.rs](../../crates/chemifacta-environment/src/lib.rs), [material.rs](../../crates/chemifacta-environment/src/material.rs), [indicators.rs](../../crates/chemifacta-environment/src/indicators.rs), [save.rs](../../crates/chemifacta-environment/src/save.rs), [world.rs](../../crates/chemifacta-environment/src/world.rs)）の `nodes` と `25,921` セル `land` を `Arc<Vec<Stock>>` + `Routing` メタ配列＋遅延 `BTreeMap` キャッシュへ分離し、`works=true` 時の大気沈着での `BTreeMap<u32, LandCell>` 複製を解消。線形 `mix_reach_fast`・オープンアドレス `MixCache`・`advance_day_in_place`・硬度 `CaCO3` モル質量キャッシュを導入。
+   - `Terrain` の大きな不変配列を `Arc<Vec<_>>` 化し、`preview_extract_ore` / `apply_ore_debit`（[simulation.rs](../../crates/chemifacta-world/src/simulation.rs)）で採掘試算の `Region` 複製を除去。
+   - 石けん・石灰窯仕込み開始時（[regional/works/soap.rs](../../crates/chemifacta-economy/src/regional/works/soap.rs), [works.rs](../../crates/chemifacta-economy/src/regional/works.rs), [kilns.rs](../../crates/chemifacta-economy/src/regional/works/kilns.rs)）の `run_batch` 二重呼び出しを `dry_store_take` / `dry_take_product_depot` で 1 回へ統合（`debug_assert_eq!`・`perf1` / `w4` バイト一致・保存則維持）。
+   - 同一環境（同 VM CPU）での `73c2208` 対比実測（`regional_day --release`）：
+     - `1` 地域（`works=false`）：`mean_ms` `18.041 ms → 7.289 ms`（`steady_day_ms` `17.178 ms → 6.588 ms`）
+     - `1` 地域（`works=true`）：`mean_ms` `20.662 ms → 10.435 ms`（`steady_day_ms` `19.720 ms → 9.474 ms`、基準 `<= 20 ms` に対し約半分へ短縮。参考：FAT1d 当初の別環境計測 `19.962 ms`）
+     - `10` 工場（`works=false`）：`mean_ms` `23.050 ms → 16.724 ms`（`steady_day_ms` `22.229 ms → 15.542 ms`、基準 `<= 100 ms`）
+6. **撮り直し**：
+   - `./tools/capture-w3.sh`（`W3 PASS / 601 checks`）後、[fat1d-map.png](../godot/fat1d-map.png)・[fat1d-soapworks.png](../godot/fat1d-soapworks.png)・[fat1d-soap-sale.png](../godot/fat1d-soap-sale.png) を更新し、全文字の表示・折り返し・`0.19 t`・`2635.4 mg/L（CaCO₃ として）`・`1,388 回` を目視確認した。
