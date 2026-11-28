@@ -1,0 +1,29 @@
+# FAT1d / SOAPMKT1a: provisional soap market and feedstock supply settings.
+schema_version = 1
+classification = "provisional"
+
+[soap]
+reference_price_per_kg = 36.0
+kg_per_person_year = 2.00
+elasticity = 0.5
+incumbent_active_fraction = 0.70
+incumbent_fat_kg_per_soap_kg = 0.67862
+incumbent_tallow_share = 0.60
+incumbent_coconut_share = 0.40
+soda_incumbent_share = 0.55
+soda_ash_per_incumbent_soap_kg = 0.13539
+wash_volume_liters = 20.0
+wash_target_active_kg = 0.015
+
+[[soap.bands]]
+name = "incumbent_soapmakers"
+capacity_ratio = 2.0
+cost_low_ratio = 0.70
+cost_high_ratio = 1.30
+
+[feedstock]
+tallow_price_per_kg = 32.0
+coconut_oil_price_per_kg = 35.0
+tallow_cap_kg_per_person_year = 1.8
+coconut_oil_port_region = 2
+coconut_oil_cap_kg_per_year = 100000.0

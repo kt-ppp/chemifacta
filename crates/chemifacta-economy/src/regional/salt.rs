@@ -488,7 +488,9 @@ pub(super) fn lake_brine_in(environment: &Environment, region: &Region) -> Resul
         .lake_node()
         .ok_or_else(|| error("missing lake"))?;
     lake_brine(
-        &environment.water_nodes()[&node].stock,
+        environment
+            .water_node_stock(node)
+            .ok_or_else(|| error("missing lake node"))?,
         region_temperature_k(region),
     )
 }

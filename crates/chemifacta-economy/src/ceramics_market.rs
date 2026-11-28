@@ -484,10 +484,8 @@ pub(crate) fn close_day(data: &mut SaveData, region: u32) -> Result<(), EconomyE
 }
 
 /// The glass market's link into a city's soda-ash demand of reference
-/// `soda_demand` kg/day: (the elastic share of D0, the incumbent
-/// glassworks' firm purchases per D0). None before the glass market started
-/// (the soda-ash curve as before, bit for bit).
-pub(crate) fn soda_link(
+/// `soda_demand` kg/day: `(baseline_share, firm_incumbent_share)`.
+pub(crate) fn glass_soda_terms(
     data: &SaveData,
     region: u32,
     soda_demand: f64,
@@ -516,10 +514,19 @@ pub(crate) fn soda_link(
     let incumbent_glass =
         day.incumbent_utilization_previous_day * m.settings.capacity_ratio() * glass_demand;
     let firm = incumbent_glass * soda_per_person / m.settings.kg_per_person_year;
-    Ok(Some((
-        (soda_demand - glass_part) / soda_demand,
-        firm / soda_demand,
-    )))
+    Ok(Some((glass_part / soda_demand, firm / soda_demand)))
+}
+
+#[allow(dead_code)]
+pub(crate) fn soda_link(
+    data: &SaveData,
+    region: u32,
+    soda_demand: f64,
+) -> Result<Option<(f64, f64)>, EconomyError> {
+    let Some((share, firm)) = glass_soda_terms(data, region, soda_demand)? else {
+        return Ok(None);
+    };
+    Ok(Some((1.0 - share, firm)))
 }
 
 #[cfg(test)]

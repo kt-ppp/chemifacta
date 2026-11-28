@@ -51,12 +51,14 @@ impl WorldGrid {
             "world grid shape",
         )?;
         ensure(
-            self.water_nodes.iter().all(|id| env.nodes.contains_key(id))
+            self.water_nodes
+                .iter()
+                .all(|&id| env.contains_water_node(id))
                 && self
                     .land_cells
                     .iter()
                     .flatten()
-                    .all(|id| env.land.contains_key(id)),
+                    .all(|&id| env.contains_land_cell(id)),
             "world grid references",
         )
     }

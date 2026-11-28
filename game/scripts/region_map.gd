@@ -533,6 +533,11 @@ func _draw_works_mark(center: Vector2, kind: String) -> void:
 			draw_arc(center, radius, 0.0, TAU, 24, Color("11151B"), 4.0, true)
 			draw_arc(center, radius, 0.0, TAU, 24, ACCENT, 1.6, true)
 		return
+	if kind == "soap_works":
+		# FAT1d: ○ soap works (single ring with dark edge as ◇).
+		draw_arc(center, 6.0, 0.0, TAU, 24, Color("11151B"), 5.0, true)
+		draw_arc(center, 6.0, 0.0, TAU, 24, ACCENT, 2.0, true)
+		return
 	if kind == "blast_furnace":
 		# MET1d-2: a filled ▲ on a dark backing (as the ◆).
 		draw_colored_polygon(PackedVector2Array([center + Vector2(0, -10), center + Vector2(9, 7), center + Vector2(-9, 7)]), Color("11151B"))

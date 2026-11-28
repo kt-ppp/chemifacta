@@ -14,15 +14,15 @@ const MinePanel = preload("res://scripts/mine_panel.gd")
 const RATE_MIN := 0.1
 const RATE_MAX := 500.0
 const RATE_DEFAULT := 1.0
-const KINDS := ["logging_camp", "charcoal_kiln", "coke_ovens", "blast_furnace", "glassworks", "lime_kiln"]
-const NAME_KEYS := {"logging_camp": "works.name.logging_camp", "charcoal_kiln": "works.name.charcoal_kiln", "coke_ovens": "works.name.coke_ovens", "blast_furnace": "works.name.blast_furnace", "glassworks": "works.name.glassworks", "lime_kiln": "works.name.lime_kiln"}
+const KINDS := ["logging_camp", "charcoal_kiln", "coke_ovens", "blast_furnace", "glassworks", "lime_kiln", "soap_works"]
+const NAME_KEYS := {"logging_camp": "works.name.logging_camp", "charcoal_kiln": "works.name.charcoal_kiln", "coke_ovens": "works.name.coke_ovens", "blast_furnace": "works.name.blast_furnace", "glassworks": "works.name.glassworks", "lime_kiln": "works.name.lime_kiln", "soap_works": "works.name.soap_works"}
 ## The daily amount of each works: 「伐る量 %s t/日（乾いた木の量）」, 「1 日に焼く木の量
 ## %s t」, 「1 日に乾留する原炭の量 %s t」 (the input's label and unit around %s).
-const RATE_KEYS := {"logging_camp": "works.camp.rate", "charcoal_kiln": "works.kiln.rate", "coke_ovens": "works.ovens.rate", "blast_furnace": "works.furnace.rate", "glassworks": "works.glass.rate", "lime_kiln": "works.lime.rate"}
-## CER1d: the daily amounts the form starts at (t of batch, t of limestone).
-const RATE_DEFAULTS := {"glassworks": 0.5, "lime_kiln": 4.0}
+const RATE_KEYS := {"logging_camp": "works.camp.rate", "charcoal_kiln": "works.kiln.rate", "coke_ovens": "works.ovens.rate", "blast_furnace": "works.furnace.rate", "glassworks": "works.glass.rate", "lime_kiln": "works.lime.rate", "soap_works": "works.soap.rate"}
+## CER1d/FAT1d: the amounts the form starts at (glass batch/d, lime limestone/d, soap fat/batch).
+const RATE_DEFAULTS := {"glassworks": 0.5, "lime_kiln": 4.0, "soap_works": 1.36}
 ## The works' warehouse items (`works_in` store) -> catalog names.
-const ITEM_KEYS := {"wood": "works.item.wood", "charcoal": "works.item.charcoal", "coke": "works.item.coke", "tar": "works.item.tar", "ammonia_liquor": "works.item.liquor", "pig_iron": "works.item.pig_iron", "slag": "works.item.slag", "glass": "works.item.glass", "quicklime": "works.item.quicklime"}
+const ITEM_KEYS := {"wood": "works.item.wood", "charcoal": "works.item.charcoal", "coke": "works.item.coke", "tar": "works.item.tar", "ammonia_liquor": "works.item.liquor", "pig_iron": "works.item.pig_iron", "slag": "works.item.slag", "glass": "works.item.glass", "quicklime": "works.item.quicklime", "soap": "works.item.soap", "tallow": "works.item.tallow", "coconut_oil": "works.item.coconut_oil", "mud_scum": "works.item.mud_scum"}
 ## CER1d (design 「CER1d の設計」画面): the kilns' 「燃料」 (「石炭」「木炭」「木材」),
 ## the glassworks' batch parts per tonne (label key, form default) and the
 ## glass's colour names (TODO: a name for dark green; the green's name for now).
@@ -32,6 +32,8 @@ const BATCH_PARTS := [["sand", "works.glass.sand", 0.62], ["soda_ash", "works.gl
 const GLASS_COLOR_KEYS := {"colorless": "lab_bench.color_names.colorless", "pale_green": "lab_bench.color_names.pale_green", "green": "lab_bench.color_names.green", "dark_green": "ceramics_panel.glass.color.dark_green"}
 ## CER1d: the glassworks' reasons (MutedLabel; 「溶けきりません」 a WarningLabel).
 const KILN_REASON_KEYS := {"no_sand": "works.reason.no_sand", "no_soda_ash": "works.reason.no_soda_ash"}
+## FAT1d: soap works stoppage reasons (MutedLabel).
+const SOAP_REASON_KEYS := {"no_fat": "works.reason.no_fat", "no_tallow": "works.reason.no_tallow", "no_coconut_oil": "works.reason.no_coconut_oil", "no_soda_ash": "works.reason.no_soda_ash", "no_quicklime": "works.reason.no_quicklime", "no_salt": "works.reason.no_salt", "no_fuel": "works.reason.no_fuel", "no_water": "works.reason.no_water"}
 ## MET1d-2: the furnace's fuels (their warehouse item names) and form defaults.
 const FUELS := ["charcoal", "coke"]
 const LIMESTONE_DEFAULT := 1.0
@@ -58,6 +60,9 @@ var glass_box: VBoxContainer
 var glass: Dictionary = {}
 var lime_box: VBoxContainer
 var lime: Dictionary = {}
+## FAT1d: the soap works' tallow percentage and fuel.
+var soap_box: VBoxContainer
+var soap: Dictionary = {}
 var quote_lines: Array[Label] = []
 var quote_error: Label
 var build_button: Button
@@ -101,6 +106,9 @@ func _init() -> void:
 	# One amount input per kind (each with its own label and unit), shown for the chosen kind.
 	for kind in KINDS:
 		var spin := rate_row(form, str(RATE_KEYS[kind]), "WorksFormRate_" + kind)
+		if kind == "soap_works":
+			spin.step = 0.01
+			spin.max_value = 2000.0
 		if RATE_DEFAULTS.has(kind): spin.value = float(RATE_DEFAULTS[kind])
 		spin.value_changed.connect(func(_value: float): requote())
 		_rate_rows[kind] = spin
@@ -135,6 +143,13 @@ func _init() -> void:
 		(inputs.fuel as OptionButton).item_selected.connect(func(_index: int): requote())
 		for part: SpinBox in (inputs.parts as Dictionary).values():
 			part.value_changed.connect(func(_value: float): requote())
+	soap_box = VBoxContainer.new()
+	soap_box.name = "WorksFormSoap"
+	soap_box.add_theme_constant_override("separation", 6)
+	form.add_child(soap_box)
+	soap = soap_inputs(soap_box, "WorksFormSoap")
+	(soap.tallow as SpinBox).value_changed.connect(func(_value: float): requote())
+	(soap.fuel as OptionButton).item_selected.connect(func(_index: int): requote())
 	for index in range(3):
 		var line := View.label("", "", true)
 		line.name = "WorksQuoteLine%d" % index
@@ -205,7 +220,7 @@ static func value_row(parent: Control, key: String, node_name: String, placehold
 	spin.min_value = low
 	spin.max_value = high
 	spin.step = step
-	spin.suffix = parts[1].strip_edges() if parts.size() > 1 else ""
+	spin.suffix = parts[1].strip_edges().replace("%%", "%") if parts.size() > 1 else ""
 	spin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	spin.custom_minimum_size = Vector2(120, 28)
 	row.add_child(spin)
@@ -264,6 +279,25 @@ static func kiln_args(inputs: Dictionary) -> Array:
 		if parts.has(str(entry[0])): out.append((parts[str(entry[0])] as SpinBox).value)
 	out.append(str(View.value(inputs.fuel)))
 	return out
+
+
+## FAT1d: soap works inputs (tallow share %, remainder note, fuel).
+static func soap_inputs(parent: Control, prefix: String) -> Dictionary:
+	var tallow := value_row(parent, "works.soap.tallow_percent", prefix + "Tallow", "%d", 0.0, 100.0, 1.0)
+	tallow.rounded = true
+	tallow.value = 60
+	var note := View.label(str(TranslationServer.translate("works.soap.tallow_note")), "MutedLabel", true)
+	note.name = prefix + "TallowNote"
+	parent.add_child(note)
+	var fuel := View.option(parent, str(TranslationServer.translate("works.furnace.fuel")))
+	fuel.name = prefix + "Fuel"
+	for item in KILN_FUELS: View.add_option(fuel, kiln_fuel_name(item), item)
+	View.choose(fuel, "wood")
+	return {"tallow": tallow, "fuel": fuel}
+
+
+static func soap_args(inputs: Dictionary) -> Array:
+	return [roundi((inputs.tallow as SpinBox).value), str(View.value(inputs.fuel))]
 
 
 static func kiln_fuel_name(fuel: String) -> String:
@@ -329,7 +363,7 @@ static func error_text(refused: Dictionary, temperatures: Array = []) -> String:
 			return str(TranslationServer.translate("works.error.temperature")) % [int(limits.get("min_blast_c", 0)), int(limits.get("max_blast_c", 0))]
 		"funds": return str(TranslationServer.translate("mine.error.funds")) % Bar.grouped(str(int(error.get("required", 0))))
 		"factory_site": return str(TranslationServer.translate("mine.error.factory_site"))
-		"invalid_rate", "unknown_works", "no_byproducts", "invalid_limestone", "invalid_furnace", "no_pig_iron", "invalid_batch", "invalid_kiln", "no_glass", "no_quicklime": return str(TranslationServer.translate("RUST_COMMON_ERROR_DATA"))
+		"invalid_rate", "unknown_works", "no_byproducts", "invalid_limestone", "invalid_furnace", "no_pig_iron", "invalid_batch", "invalid_kiln", "no_glass", "no_quicklime", "invalid_soap", "no_soap", "no_mud_scum": return str(TranslationServer.translate("RUST_COMMON_ERROR_DATA"))
 	return str(error.get("message", TranslationServer.translate("region.result.text")))
 
 
@@ -374,6 +408,9 @@ func _render() -> void:
 	furnace_box.visible = kind == "blast_furnace"
 	glass_box.visible = kind == "glassworks"
 	lime_box.visible = kind == "lime_kiln"
+	soap_box.visible = kind == "soap_works"
+	if kind == "soap_works":
+		(_rate_rows[kind] as SpinBox).max_value = 2000.0
 	var stove := (furnace.stove as CheckBox).button_pressed
 	var blast: SpinBox = furnace.blast
 	if stove != blast.editable or (not stove and blast.value != roundf(float(site.get("ambient_c", 0.0)))):
@@ -396,6 +433,8 @@ func requote() -> void:
 		read = session().callv("quote_glassworks_in", [RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y), (_rate_rows[kind] as SpinBox).value] + kiln_args(glass))
 	elif kind == "lime_kiln":
 		read = session().callv("quote_lime_kiln_in", [RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y), (_rate_rows[kind] as SpinBox).value] + kiln_args(lime))
+	elif kind == "soap_works":
+		read = session().callv("quote_soap_works_in", [RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y), (_rate_rows[kind] as SpinBox).value] + soap_args(soap))
 	else:
 		read = session().call("quote_works_in", RegionWorkspace.session, RegionWorkspace.region, kind, roundi(at.x), roundi(at.y), (_rate_rows[kind] as SpinBox).value, _temperature(kind))
 	if read.get("ok", false):
@@ -419,6 +458,15 @@ func apply_request(request: Dictionary) -> void:
 		View.choose(kind_choice, kind)
 		var inputs: Dictionary = glass if kind == "glassworks" else lime
 		if request.has("fuel") and str(request.fuel) in KILN_FUELS: View.choose(inputs.fuel, str(request.fuel))
+		_render()
+		requote()
+		return
+	if kind == "soap_works":
+		View.choose(kind_choice, kind)
+		if request.has("tallow_percent"):
+			(soap.tallow as SpinBox).set_value_no_signal(clampf(float(request.tallow_percent), 0.0, 100.0))
+		if request.has("fuel") and str(request.fuel) in KILN_FUELS:
+			View.choose(soap.fuel, str(request.fuel))
 		_render()
 		requote()
 		return
@@ -465,6 +513,8 @@ func build() -> Dictionary:
 		built = session().callv("build_glassworks_in", [RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y), (_rate_rows[kind] as SpinBox).value] + kiln_args(glass))
 	elif kind == "lime_kiln":
 		built = session().callv("build_lime_kiln_in", [RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y), (_rate_rows[kind] as SpinBox).value] + kiln_args(lime))
+	elif kind == "soap_works":
+		built = session().callv("build_soap_works_in", [RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y), (_rate_rows[kind] as SpinBox).value] + soap_args(soap))
 	else:
 		built = session().call("build_works_in", RegionWorkspace.session, RegionWorkspace.region, kind, roundi(at.x), roundi(at.y), (_rate_rows[kind] as SpinBox).value, _temperature(kind))
 	if not built.get("ok", false):
@@ -535,6 +585,8 @@ static func reason_lines(item: Dictionary, days: int) -> Array:
 			return [[str(TranslationServer.translate(FURNACE_REASON_KEYS[str(item.reason)])), "MutedLabel"]]
 		"no_sand", "no_soda_ash":
 			return [[str(TranslationServer.translate(KILN_REASON_KEYS[str(item.reason)])), "MutedLabel"]]
+		"no_fat", "no_tallow", "no_coconut_oil", "no_quicklime", "no_salt", "no_water":
+			return [[str(TranslationServer.translate(SOAP_REASON_KEYS[str(item.reason)])), "MutedLabel"]]
 		"not_melting":
 			return [[str(TranslationServer.translate("works.reason.not_melting")), "WarningLabel"]]
 		"ore_out_of_range", "furnace_out_of_range":
@@ -566,11 +618,12 @@ static func add_details(details: VBoxContainer, works: Dictionary, read: Diction
 	var id := int(works.works_id)
 	var kind := str(works.kind)
 	details.add_child(View.label(str(TranslationServer.translate("regional_inventory.refresh.label")) % [float(works.get("x_m", 0)) / 1000.0, float(works.get("z_m", 0)) / 1000.0], "MonoLabel"))
-	var spin := rate_row(details, str(RATE_KEYS.get(kind, "")), "WorksRate_%d" % id)
-	var change: Variant = works.get("rate_change")
-	spin.set_value_no_signal(float((change as Dictionary).t_per_day) if change is Dictionary else float(works.get("t_per_day", RATE_DEFAULT)))
-	var apply := View.button(spin.get_parent(), str(TranslationServer.translate("mine.rate.apply")), func(): _command("set_works_rate_in", [id, spin.value], region, func(_done: Dictionary): return str(TranslationServer.translate("works.result.rate_changed"))))
-	apply.name = "WorksRateApply_%d" % id
+	if kind != "soap_works":
+		var spin := rate_row(details, str(RATE_KEYS.get(kind, "")), "WorksRate_%d" % id)
+		var change: Variant = works.get("rate_change")
+		spin.set_value_no_signal(float((change as Dictionary).t_per_day) if change is Dictionary else float(works.get("t_per_day", RATE_DEFAULT)))
+		var apply := View.button(spin.get_parent(), str(TranslationServer.translate("mine.rate.apply")), func(): _command("set_works_rate_in", [id, spin.value], region, func(_done: Dictionary): return str(TranslationServer.translate("works.result.rate_changed"))))
+		apply.name = "WorksRateApply_%d" % id
 	var last: Variant = works.get("last")
 	var outputs: Dictionary = (last as Dictionary).get("outputs_t", {}) if last is Dictionary else {}
 	var input_t := float((last as Dictionary).get("input_t", 0.0)) if last is Dictionary else 0.0
@@ -614,6 +667,23 @@ static func add_details(details: VBoxContainer, works: Dictionary, read: Diction
 				else:
 					lines = [["WorksQuicklime_%d", "works.lime.quicklime", [tonnes(float(outputs.get("quicklime", 0.0)))]],
 						["WorksKilnFuel_%d", "works.lime.fuel_line", [tonnes(float(k.get("fuel_t", 0.0))), per]]]
+		"soap_works":
+			add_soap_settings(details, works, read, region)
+			var st: Dictionary = works.get("soapworks", {})
+			var batch: Variant = st.get("in_batch")
+			if batch is Dictionary:
+				lines.append(["WorksSoapInBatch_%d", "works.soap.in_batch", []])
+				lines.append(["WorksSoapNextEnd_%d", "works.soap.next_end", [int((batch as Dictionary).get("next_end_day", 0))]])
+			var sp: Variant = (last as Dictionary).get("soap") if last is Dictionary else null
+			if sp is Dictionary:
+				var sd: Dictionary = sp
+				if bool(sd.get("batch_complete", false)):
+					lines.append(["WorksSoap_%d", "works.soap.soap_line", [tonnes(float(sd.get("soap_t", 0.0))), roundi(float(sd.get("active_fraction", 0.0)) * 100.0), int(sd.get("causticizers", 0))]])
+					lines.append(["WorksSoapMud_%d", "works.soap.mud_line", [tonnes(float(sd.get("mud_scum_t", 0.0)))]])
+					lines.append(["WorksSoapHardnessLoss_%d", "works.soap.hardness_loss", ["%.1f" % float(sd.get("hardness_loss_soap_kg", 0.0))]])
+				var per_t: Variant = sd.get("fuel_t_per_t")
+				var per := "%.2f" % float(per_t) if per_t != null else "—"
+				lines.append(["WorksSoapFuel_%d", "works.soap.fuel_line", [tonnes(float(sd.get("fuel_t", 0.0))), per]])
 		"coke_ovens":
 			if last is Dictionary:
 				lines = [["WorksCoke_%d", "works.ovens.coke", [tonnes(float(outputs.get("coke", 0.0)))]],
@@ -623,7 +693,8 @@ static func add_details(details: VBoxContainer, works: Dictionary, read: Diction
 					["WorksGas_%d", "works.ovens.gas", [Bar.grouped("%d" % roundi(float((last as Dictionary).get("gas_m3", 0.0)))), Bar.grouped("%d" % roundi(float((last as Dictionary).get("heating_gas_m3", 0.0))))]]]
 	for entry: Array in lines:
 		var text := str(TranslationServer.translate(str(entry[1])))
-		var line := View.label(text % entry[2], "MonoLabel", true)
+		var formatted := text if (entry[2] as Array).is_empty() else (text % entry[2])
+		var line := View.label(formatted, "MonoLabel", true)
 		line.name = str(entry[0]) % id
 		details.add_child(line)
 	# MET1d-3: the last working day's cost, the haul of its materials included.
@@ -648,6 +719,7 @@ static func add_details(details: VBoxContainer, works: Dictionary, read: Diction
 	# CER1d: the kilns' heat balance note (the lime kiln's whole burn too).
 	if kind == "glassworks": notes = ["works.kiln.note_heat"]
 	elif kind == "lime_kiln": notes = ["works.kiln.note_heat", "works.lime.note_burn"]
+	elif kind == "soap_works": notes = ["works.soap.note_heat", "works.soap.note_glycerin"]
 	for index in notes.size():
 		var simplified := View.label(str(TranslationServer.translate(str(notes[index]))), "MutedLabel", true)
 		simplified.name = ("WorksNote_%d" % id) + ("" if index == 0 else "_%d" % index)
@@ -700,6 +772,25 @@ static func add_kiln_settings(details: VBoxContainer, works: Dictionary, read: D
 		var silver := int(state.get("regenerative_silver", 0))
 		var rebuild := View.button(details, str(TranslationServer.translate("works.glass.regenerative_button")) % Bar.grouped(str(silver)), func(): confirm_regenerative(details, id, silver, region))
 		rebuild.name = "WorksRegenerative_%d" % id
+
+
+## FAT1d: soap works' batch fat, tallow percent, and fuel (from next batch).
+static func add_soap_settings(details: VBoxContainer, works: Dictionary, read: Dictionary, region: int) -> void:
+	var id := int(works.works_id)
+	var state: Dictionary = works.get("soapworks", {})
+	var inp: Dictionary = state.get("input", {})
+	var limits: Dictionary = read.get("soap_limits", {})
+	var rate := rate_row(details, "works.soap.rate", "WorksRate_%d" % id)
+	rate.step = 0.01
+	rate.min_value = float(limits.get("min_batch_t", 0.1))
+	rate.max_value = float(limits.get("max_batch_t", 2000.0))
+	rate.set_value_no_signal(float(inp.get("batch_fat_t", float(limits.get("default_batch_t", 1.36)))))
+	var inputs := soap_inputs(details, "WorksSoap_%d" % id)
+	(inputs.tallow as SpinBox).set_value_no_signal(float(inp.get("tallow_percent", 60)))
+	View.choose(inputs.fuel, str(inp.get("fuel", "wood")))
+	var apply := View.button(details, str(TranslationServer.translate("mine.rate.apply")), func():
+		_command("set_soapworks_in", [id, rate.value, roundi((inputs.tallow as SpinBox).value), str(View.value(inputs.fuel))], region, func(_done: Dictionary): return str(TranslationServer.translate("works.result.rate_changed"))))
+	apply.name = "WorksSoapApply_%d" % id
 
 
 ## 「蓄熱式の窯に改造します。建設費 %s 銀。よろしいですか？」, then

@@ -4808,6 +4808,385 @@ fn kiln_compare(args: &Args) {
     }
 }
 
+// ---------------------------------------------------------------- soap (FAT1d)
+
+fn soap_compare(args: &Args) {
+    let seed: u64 = arg(args, "seed", &SEED.to_string()).parse().unwrap();
+    let world = setup_soap_survey_world(seed);
+    println!("# soap_compare: seed {seed}; compare_soap_sites per candidate (silver per t soap)");
+    println!(
+        "region,site,water_mg_l,tallow_pct,fuel,active,loss_kg,soap_t_day,total_t,raw_t,fuel_t,transport_t,waste_t,fixed_t"
+    );
+    let none = std::collections::BTreeSet::new();
+    for n in 1..=6 {
+        let Ok(cmp) = world.compare_soap_sites(n, &none) else {
+            continue;
+        };
+        for s in cmp.sites {
+            let Some(e) = s.estimate else {
+                println!("{n},{},unanalyzed,,,,,,,,,,", s.site.0);
+                continue;
+            };
+            let raw: f64 = e
+                .costs
+                .iter()
+                .filter(|(k, _)| k.starts_with("raw:"))
+                .map(|(_, v)| *v)
+                .sum();
+            let fuel: f64 = e
+                .costs
+                .iter()
+                .filter(|(k, _)| k.starts_with("fuel:"))
+                .map(|(_, v)| *v)
+                .sum();
+            let transport: f64 = e
+                .costs
+                .iter()
+                .filter(|(k, _)| k.starts_with("transport:"))
+                .map(|(_, v)| *v)
+                .sum();
+            let waste = e.costs.get("waste:mud_scum").copied().unwrap_or(0.0);
+            let fixed = e.costs.get("wages").copied().unwrap_or(0.0)
+                + e.costs.get("upkeep").copied().unwrap_or(0.0)
+                + e.costs.get("capital").copied().unwrap_or(0.0);
+            println!(
+                "{n},{},{:.2},{},{},{:.4},{:.4},{:.4},{:.2},{:.2},{:.2},{:.2},{:.2},{:.2}",
+                s.site.0,
+                e.water_hardness_mg_l,
+                e.tallow_percent,
+                e.fuel.code(),
+                e.active_fraction,
+                e.hardness_loss_kg_per_batch,
+                e.soap_t_per_day,
+                e.total_cost_per_t,
+                raw,
+                fuel,
+                transport,
+                waste,
+                fixed
+            );
+        }
+    }
+}
+
+fn setup_soap_survey_world(seed: u64) -> World {
+    use chemifacta_world::{AssayProtocol, Grams, SurveyId, WaterLiters};
+    let mut econ = Economy::new(seed).unwrap();
+    econ.credit(LedgerCategory::Sale, 500_000_000, CAPITAL_TEXT)
+        .unwrap();
+    let mut world = World::new(PlanetConfig::bundled().unwrap(), seed, econ).unwrap();
+    for n in 2..=6 {
+        let _ = world.send_expedition(n);
+    }
+    while (2..=6).any(|n| world.knowledge().region(n).unwrap().report.is_none()) {
+        world.advance_day().unwrap();
+    }
+    let proto = AssayProtocol {
+        grade_resolution_ppm: 1000,
+        salinity_resolution_mg_per_water_liter: 100,
+    };
+    for n in 1..=6 {
+        if n > 1 {
+            let _ = world.establish(n, BaseKind::FactorySite);
+        }
+        let mut fresh = world.config().generate_region(world.seed(), n).unwrap();
+        let day = world.day();
+        for _ in 0..day {
+            fresh.advance_day().unwrap();
+        }
+        let knowledge = fully_surveyed_knowledge(&fresh).unwrap();
+        let mut next_id = knowledge
+            .reports()
+            .iter()
+            .map(|rep| rep.id.0)
+            .max()
+            .unwrap_or(0)
+            + 1;
+        let terrain = fresh.truth().terrain().clone();
+        let mut pts = Vec::new();
+        for rv in fresh.truth().rivers() {
+            if let Some(pos) = rv
+                .path
+                .iter()
+                .filter_map(|c| terrain.position(*c))
+                .find(|p| {
+                    fresh
+                        .surface_target(*p)
+                        .is_ok_and(|t| t == chemifacta_world::SurveyTarget::River(rv.id))
+                })
+            {
+                pts.push(pos);
+            }
+        }
+        if let Some(lp) = fresh
+            .truth()
+            .lakes()
+            .first()
+            .and_then(|l| terrain.position(l.minimum))
+        {
+            pts.push(lp);
+        }
+        let mut water_reports = Vec::new();
+        for p in pts {
+            if let Ok(sample) = fresh.sample_surface(p, Grams(1000), WaterLiters(10))
+                && let Ok(report) = sample.analyse(SurveyId(next_id), proto)
+            {
+                next_id += 1;
+                water_reports.push(report);
+            }
+        }
+        world
+            .with_region(n, |r, industry, _| {
+                for rep in knowledge.reports() {
+                    industry.apply_survey(r, rep.clone())?;
+                }
+                for rep in water_reports {
+                    industry.apply_survey(r, rep)?;
+                }
+                Ok(())
+            })
+            .unwrap();
+    }
+    world
+}
+
+fn soap(args: &Args) {
+    use chemifacta_economy::Feedstock;
+    use chemifacta_economy::regional::{
+        mine::MineOutput,
+        works::{self, KilnForm, KilnFuel, SoapInput, WorksKind},
+    };
+    use chemifacta_world::Mineral;
+    let seed: u64 = arg(args, "seed", &SEED.to_string()).parse().unwrap();
+    let days: u64 = arg(args, "days", "28").parse().unwrap();
+    let tallow_pct: u32 = arg(args, "tallow", "60").parse().unwrap();
+    println!("# soap rank: seed {seed}, {days} days after first batch start, tallow={tallow_pct}%");
+    println!(
+        "region,site,fuel,water_mg_l,active,loss_kg_batch,batches,soap_t,feed_t,fuel_t_t,feed_silver_t,labor_upkeep_t,freight_t,total_silver_t,est_total_t"
+    );
+    let base = setup_soap_survey_world(seed);
+    let none = std::collections::BTreeSet::new();
+    for n in 1..=6 {
+        let Ok(cmp) = base.compare_soap_sites(n, &none) else {
+            continue;
+        };
+        let Some(best) = cmp
+            .sites
+            .iter()
+            .filter_map(|s| s.estimate.as_ref().map(|e| (s, e)))
+            .min_by(|a, b| a.1.total_cost_per_t.total_cmp(&b.1.total_cost_per_t))
+        else {
+            continue;
+        };
+        let mut world = setup_soap_survey_world(seed);
+        let mut mines = Vec::new();
+        let r1 = world.region(1).unwrap().region();
+        let r1_shore = PublicScenario::build(r1, r1.knowledge())
+            .ok()
+            .and_then(|t| t.shore_sites.values().next().copied())
+            .or_else(|| {
+                world
+                    .region(1)
+                    .unwrap()
+                    .industry()
+                    .site_candidates(r1)
+                    .ok()
+                    .and_then(|v| v.first().map(|(id, _)| *id))
+            });
+        let r1_salt = r1_shore.and_then(|site| {
+            world
+                .build_factory_design(
+                    1,
+                    site,
+                    FactoryDesign::Saltworks(SaltworksConditions::improved(0.85)),
+                    FactorySize::Pilot,
+                    1.0,
+                    None,
+                )
+                .ok()
+        });
+        for dep_n in [1, 2, n] {
+            if world.region(dep_n).is_err() {
+                continue;
+            }
+            for min in [Mineral::Coal, Mineral::Limestone] {
+                if let Some((id, pos)) = iron_deposit(&world, dep_n, min)
+                    && let Ok(m_id) = world.build_mine(dep_n, id, 6_000_000)
+                {
+                    let _ = world.with_region(dep_n, |_, ind, _| {
+                        if !chemifacta_economy::regional::mine::lots_only(min) {
+                            ind.set_mine_output(m_id, MineOutput::Lots)?;
+                        }
+                        Ok(())
+                    });
+                    mines.push((dep_n, m_id));
+                    if min == Mineral::Limestone && dep_n == n {
+                        let _ = world.build_kiln_works(
+                            n,
+                            WorksKind::LimeKiln,
+                            pos,
+                            2_000_000,
+                            None,
+                            None,
+                            Some(KilnForm::Lime(best.1.fuel)),
+                        );
+                    }
+                }
+            }
+        }
+        let n_reg = world.region(n).unwrap().region();
+        let n_cand = world
+            .region(n)
+            .unwrap()
+            .industry()
+            .site_candidates(n_reg)
+            .unwrap()[0]
+            .0;
+        let _ = world.build_factory(
+            n,
+            n_cand,
+            SodaRoute::Solvay,
+            SodaSettings::default(),
+            FactorySize::Pilot,
+            1.0,
+        );
+        if best.1.fuel == KilnFuel::Wood {
+            let forest = iron_forest(&world, n);
+            let _ = world.build_works(n, WorksKind::LoggingCamp, forest, 2_000_000, None, None);
+        }
+        if tallow_pct > 0 {
+            let _ = world.set_soap_feed_order(n, Feedstock::Tallow, 400.0);
+        }
+        if tallow_pct < 100 {
+            let _ = world.set_soap_feed_order(2, Feedstock::CoconutOil, 400.0);
+        }
+        let move_all = |w: &mut World, ms: &[(RegionNumber, u64)]| {
+            for &(rn, mid) in ms {
+                let _ = w.with_region(rn, |_, ind, _| {
+                    if ind.mine_yard(mid).is_some() || ind.mine_seam_yard(mid).is_some() {
+                        ind.move_mine_yard_to_depot(mid)?;
+                    }
+                    Ok(())
+                });
+            }
+        };
+        for _ in 0..25 {
+            move_all(&mut world, &mines);
+            world.advance_day().unwrap();
+        }
+        if n != 1
+            && let Some(salt_f) = r1_salt
+        {
+            let src = ShipmentSource::Warehouse { factory: salt_f };
+            for k in [RouteKind::Road, RouteKind::Sea] {
+                if world.quote_shipment(1, n, k, &src, 2000.0).is_ok() {
+                    let _ = world.send(1, n, k, src, 2000.0);
+                    break;
+                }
+            }
+        }
+        if n != 2 && tallow_pct < 100 {
+            let src = ShipmentSource::WorksItem {
+                item: works::COCONUT_OIL.into(),
+            };
+            for k in [RouteKind::Road, RouteKind::Sea] {
+                if world.quote_shipment(2, n, k, &src, 4000.0).is_ok() {
+                    let _ = world.send(2, n, k, src, 4000.0);
+                    break;
+                }
+            }
+        }
+        for _ in 0..15 {
+            move_all(&mut world, &mines);
+            world.advance_day().unwrap();
+        }
+        let day_before = world.economy().player_view().day;
+        let soap_id = world
+            .build_soap_works(
+                n,
+                best.0.position,
+                SoapInput {
+                    batch_fat_grams: 1_360_000,
+                    tallow_percent: tallow_pct,
+                    fuel: best.1.fuel,
+                },
+            )
+            .unwrap();
+        let mut batches = 0u64;
+        let mut fuel_burned = 0.0_f64;
+        let mut last_active = 0.0_f64;
+        let mut last_loss = 0.0_f64;
+        for _ in 0..days {
+            move_all(&mut world, &mines);
+            world.advance_day().unwrap();
+            let today = world.day();
+            let w = &world.region(n).unwrap().industry().works()[&soap_id];
+            if let Some(last) = w.last.as_ref()
+                && last.day == today
+                && let Some(sr) = last.soap.as_ref()
+            {
+                fuel_burned += sr.fuel_kg;
+                if sr.batch_complete {
+                    batches += 1;
+                    last_active = sr.active_fraction;
+                    last_loss = sr.hardness_loss_soap_kg;
+                }
+            }
+        }
+        let soap_kg = world
+            .region(n)
+            .unwrap()
+            .industry()
+            .works_item_kg(works::SOAP)
+            .unwrap_or(0.0);
+        let soap_t = soap_kg / 1000.0;
+        let view = world.economy().player_view();
+        let day_after = view.day;
+        let mut feed_silver = 0u64;
+        let mut labor_upkeep = 0u64;
+        let mut freight = 0u64;
+        for entry in view
+            .ledger
+            .into_iter()
+            .filter(|e| e.day > day_before && e.day <= day_after && e.amount < 0)
+        {
+            let neg = (-entry.amount) as u64;
+            match entry.category {
+                LedgerCategory::FuelAndRawMaterial => feed_silver += neg,
+                LedgerCategory::Labor | LedgerCategory::Upkeep => labor_upkeep += neg,
+                LedgerCategory::Transport => freight += neg,
+                _ => {}
+            }
+        }
+        let total = feed_silver + labor_upkeep + freight;
+        if soap_t > 0.0 {
+            println!(
+                "{n},{},{},{:.2},{:.4},{:.4},{batches},{soap_t:.3},{:.3},{:.3},{:.2},{:.2},{:.2},{:.2},{:.2}",
+                best.0.site.0,
+                best.1.fuel.code(),
+                best.1.water_hardness_mg_l,
+                last_active,
+                last_loss,
+                f64::from(batches as u32) * 1.36,
+                (fuel_burned / 1000.0) / soap_t,
+                feed_silver as f64 / soap_t,
+                labor_upkeep as f64 / soap_t,
+                freight as f64 / soap_t,
+                total as f64 / soap_t,
+                best.1.total_cost_per_t
+            );
+        } else {
+            println!(
+                "{n},{},{},{:.2},0,0,{batches},0,0,0,0,0,0,0,{:.2}",
+                best.0.site.0,
+                best.1.fuel.code(),
+                best.1.water_hardness_mg_l,
+                best.1.total_cost_per_t
+            );
+        }
+    }
+}
+
 fn main() {
     let mut argv = std::env::args().skip(1);
     let mode = argv.next().unwrap_or_else(|| "prices".into());
@@ -4828,6 +5207,8 @@ fn main() {
         "iron_compare" => iron_compare(&args),
         "glass" => glass(&args),
         "kiln_compare" => kiln_compare(&args),
+        "soap" => soap(&args),
+        "soap_compare" => soap_compare(&args),
         m => panic!("mode {m}: prices or play"),
     }
 }

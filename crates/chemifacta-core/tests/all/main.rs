@@ -14,6 +14,7 @@ mod cer1d_kilns;
 mod conservation;
 mod elec1b_electro;
 mod fat1b_soap;
+mod fat1d_works;
 mod foundations;
 mod high_temperature;
 mod ledger;

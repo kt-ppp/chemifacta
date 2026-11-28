@@ -2464,7 +2464,7 @@ saved_text.metallurgy.prediction,予測する鉄の割合 {value}%
 saved_text.metallurgy.rationale_crucible,るつぼ炉の試験
 saved_text.metallurgy.rationale_retort,乾留の試験
 works.panel.heading,施設を建てる
-works.panel.description,選んだ地点に、伐採所・炭焼き窯・コークス炉・高炉・ガラス工房・石灰窯を建てます。伐採所のほかは、この地域の倉庫から材料を取り、できたものを倉庫に戻します。
+works.panel.description,選んだ地点に、伐採所・炭焼き窯・コークス炉・高炉・ガラス工房・石灰窯・石けん工場を建てます。伐採所のほかは、この地域の倉庫から材料を取り、できたものを倉庫に戻します。
 works.name.logging_camp,伐採所
 works.name.charcoal_kiln,炭焼き窯
 works.name.coke_ovens,コークス炉
@@ -2504,7 +2504,7 @@ works.error.not_land,この地点には建てられません（陸ではあり�
 works.error.temperature,この温度では計算できません。%d〜%d ℃ で選んでください。
 works.button.remove,撤去する
 works.confirm.remove,%sを撤去します。建設費は戻りません。よろしいですか？
-works.legend,△ 伐採所　□ 炭焼き窯　◆ コークス炉　▲ 高炉　◎ ガラス工房　▽ 石灰窯
+works.legend,△ 伐採所　□ 炭焼き窯　◆ コークス炉　▲ 高炉　◎ ガラス工房　▽ 石灰窯　○ 石けん工場
 works.note.simplified,窯と炉の収率は、研究室とパイロットの試験の値をそのまま使っています。運賃は数えていますが、運ぶ日数は数えていません。
 works.result.disposed,副産物を処分しました（%s 銀）。
 works.name.blast_furnace,高炉
@@ -2956,6 +2956,60 @@ saved_text.soap.titrate,滴定（{method}）
 saved_text.soap.prediction_sv,予測するけん化価 {value} mg KOH/g
 saved_text.soap.rationale_sv,けん化価の滴定
 saved_text.soap.rationale_hardness,硬度の試験
+RUST_PLANET_CARGO_TALLOW,獣脂
+RUST_PLANET_CARGO_COCONUT_OIL,ヤシ油
+RUST_PLANET_CARGO_SOAP,石けん
+RUST_PLANET_CARGO_QUICKLIME,生石灰
+works.name.soap_works,石けん工場
+works.item.soap,石けん
+works.item.tallow,獣脂
+works.item.coconut_oil,ヤシ油
+works.item.mud_scum,泥とかす
+works.soap.rate,1 回の仕込みで使う油脂 %s t（4 日ごと）
+works.soap.tallow_percent,獣脂の割合 %d %%
+works.soap.tallow_note,残りはヤシ油です。
+works.soap.soap_line,石けん %s t/仕込み（活性分 %d %%・苛性化槽 %d 槽）
+works.soap.fuel_line,燃料 %s t/日（石けん 1 t あたり %s t）
+works.soap.mud_line,泥とかす %s t/仕込み
+works.soap.hardness_loss,水の硬さで失われる石けん %s kg/仕込み
+works.soap.next_end,次の仕込みの終わり：%d 日
+works.soap.in_batch,仕込みの途中です。
+works.soap.note_heat,熱の収支と釜の放熱は暫定です（反応熱は未評価）。
+works.soap.note_glycerin,グリセロールの川での分解は数えていません。
+works.soap.dispose,泥とかすを処分する（%s 銀）
+works.result.mud_disposed,泥とかすを処分しました（%s 銀）。
+works.soap.sell_dialog,石けん %s を %s の市場で売ります。代金の見込みは %s 銀（1 kg あたり %s 銀）。
+works.soap.sell_hardness,この都市の水の硬さ %s mg/L（CaCO₃ として）
+works.soap.sell_washes,この量で洗える回数 %s 回
+works.soap.sell_hardness_unmeasured,この都市の水の硬さ：まだ分析していません
+works.soap.sell_active,活性分 %s %%（在来品 70 %%）
+works.reason.no_fat,倉庫に油脂がないため、止まっています。
+works.reason.no_tallow,倉庫に獣脂が足りないため、止まっています。
+works.reason.no_coconut_oil,倉庫にヤシ油が足りないため、止まっています。
+works.reason.no_quicklime,倉庫に生石灰がないため、止まっています。
+works.reason.no_salt,倉庫に塩がないため、止まっています。
+works.reason.no_water,取れる川の水がないため、止まっています。
+regional_inventory.soap_market.incumbents_title,在来の生産者（石けん）
+works.feed.tallow_row,獣脂（買える量 %s t/年）
+works.feed.coconut_row,ヤシ油（港への到着 %s t/年まで）
+works.feed.configure_button,買い付けを設定する
+works.feed.dialog_title,%s を買う（%s）
+works.feed.rate_label,毎日買う量 %s t
+works.feed.stop_note,0 にすると買い付けを止めます。
+works.feed.price_line,値段 1 kg あたり %s 銀
+works.feed.available_line,今日買える量 %s t
+works.feed.destination_line,届け先：%s の倉庫
+works.feed.confirm_button,設定する
+works.feed.notice_set,%s の買い付けを、毎日 %s t にしました。
+works.feed.notice_stopped,%s の買い付けを止めました。
+works.feed.notice_short,%s が足りず、今日は %s t だけ買いました。
+location_study.build_controls.soap,石けん
+location_study.build_ui.notice_soap,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ 石けん 1 t あたり
+location_study.soap.unestimated_water,石けんの費用は、工場の地点の水を分析するまで見積もれません。
+location_study.soap.hardness_line,工場の水の硬さ %s mg/L
+location_study.soap.feedstock_note,獣脂とヤシ油は市場の値段、ソーダ灰は都市の基準の値段で数えています。
+location_study.build_details.soap_button,この場所に石けん工場を建てる
+regional_inventory.species.glycerol,グリセロール（C₃H₈O₃）
 elec_panel.title,電気の実験
 elec_panel.tab.battery,電池
 elec_panel.tab.electrolysis,電気分解

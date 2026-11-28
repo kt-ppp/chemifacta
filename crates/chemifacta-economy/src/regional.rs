@@ -250,17 +250,12 @@ fn checked(a: u128, b: u128) -> Result<u128> {
     a.checked_add(b).ok_or_else(|| error("mass overflow"))
 }
 fn merge(a: &mut Stock, b: &Stock) -> Result<()> {
-    *a = Stock::new(
-        a.entries()
-            .iter()
-            .chain(b.entries())
-            .map(|(c, m)| (c.clone(), *m)),
-    )?;
+    a.add_stock(b)?;
     Ok(())
 }
 fn subtract(a: &mut Stock, b: &Stock) -> Result<()> {
     let mut entries = a.entries().clone();
-    for (c, m) in b.entries() {
+    for (c, m) in b.items_slice() {
         let n = entries
             .get(c)
             .copied()
@@ -276,7 +271,7 @@ fn subtract(a: &mut Stock, b: &Stock) -> Result<()> {
 fn portion(a: &Stock, n: u128, d: u128) -> Result<Stock> {
     ensure(d > 0 && n <= d, "stock fraction")?;
     Ok(Stock::new(
-        a.entries()
+        a.items_slice()
             .iter()
             .map(|(c, m)| {
                 Ok((
@@ -309,11 +304,9 @@ fn kg_stock(entries: impl IntoIterator<Item = (Chemical, f64)>) -> Result<Stock>
     )?)
 }
 fn preview_water(environment: &Environment, node: u32, liters: u64) -> Result<Stock> {
-    let source = &environment
-        .water_nodes()
-        .get(&node)
-        .ok_or_else(|| chemifacta_environment::Error::Invalid("missing extraction node".into()))?
-        .stock;
+    let source = environment
+        .water_node_stock(node)
+        .ok_or_else(|| chemifacta_environment::Error::Invalid("missing extraction node".into()))?;
     let water = u128::from(liters) * 1_000_000_000;
     let available = source.water_mass().0;
     if water > available {
@@ -328,7 +321,7 @@ fn preview_water(environment: &Environment, node: u32, liters: u64) -> Result<St
     // Preserve Environment::extract_water's typed overflow: procurement treats
     // it as an unavailable port, while unrelated daily production can continue.
     let entries = source
-        .entries()
+        .items_slice()
         .iter()
         .map(|(chemical, mass)| {
             Ok((
@@ -352,7 +345,7 @@ fn dissolved_mg_per_kg(stock: &Stock) -> Result<u64> {
         return Ok(u64::MAX);
     }
     let dissolved = stock
-        .entries()
+        .items_slice()
         .iter()
         .filter(|(c, _)| c.phase() == Phase::Aqueous)
         .try_fold(0u128, |sum, (_, m)| checked(sum, m.0))?;
@@ -1274,7 +1267,7 @@ pub struct RegionalIndustry {
     public_cache: transport::PublicCache,
 }
 fn is_empty_stock(stock: &Stock) -> bool {
-    stock.entries().is_empty()
+    stock.items_slice().is_empty()
 }
 /// Where an inter-region lot is taken from (W1).
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -1307,7 +1300,15 @@ pub struct LotDispatch {
 }
 /// MET1d-3: the works items that may go to another region (fuel and pig
 /// iron; decision 2).
-pub const SHIPPABLE_WORKS_ITEMS: [&str; 3] = [works::CHARCOAL, works::COKE, works::PIG_IRON];
+pub const SHIPPABLE_WORKS_ITEMS: [&str; 7] = [
+    works::CHARCOAL,
+    works::COKE,
+    works::PIG_IRON,
+    works::TALLOW,
+    works::COCONUT_OIL,
+    works::SOAP,
+    works::QUICKLIME,
+];
 /// MET1d-3: the shipment cargo of a warehouse lot's material (None: not
 /// shipped).
 pub fn lot_cargo(material: &str) -> Option<&'static str> {
@@ -1715,7 +1716,13 @@ impl RegionalIndustry {
             .environment
             .lake_node()
             .ok_or_else(|| error("missing environmental lake"))?;
-        let liters = self.environment.water_nodes()[&id].stock.water_mass().0 / 1_000_000_000;
+        let liters = self
+            .environment
+            .water_node_stock(id)
+            .ok_or_else(|| error("missing environmental lake"))?
+            .water_mass()
+            .0
+            / 1_000_000_000;
         region.project_lake_water(WaterLiters(u64::try_from(liters).map_err(error)?))?;
         Ok(())
     }
@@ -2889,14 +2896,17 @@ impl IntakeRule<'_> {
     ) -> Result<Option<u32>> {
         let terrain = region.truth().terrain();
         let mut level = terrain.sea_level_mm();
-        if let Some(lake) = self.environment.lake_node()
-            && dissolved_mg_per_kg(&self.environment.water_nodes()[&lake].stock)?
-                > settings.fresh_water_max_dissolved_mg_per_kg
-        {
-            let lake = terrain
-                .lake_geometry(region.lake_water_projection())?
-                .surface_elevation_mm;
-            level = Some(level.map_or(lake, |sea| sea.max(lake)));
+        if let Some(lake) = self.environment.lake_node() {
+            let stock = self
+                .environment
+                .water_node_stock(lake)
+                .ok_or_else(|| error("missing environmental lake"))?;
+            if dissolved_mg_per_kg(stock)? > settings.fresh_water_max_dissolved_mg_per_kg {
+                let lake = terrain
+                    .lake_geometry(region.lake_water_projection())?
+                    .surface_elevation_mm;
+                level = Some(level.map_or(lake, |sea| sea.max(lake)));
+            }
         }
         let rules = chemifacta_industry::SiteRules::bundled()?;
         Ok(level.map(|l| rules.floor_mm(l)))
@@ -3061,14 +3071,7 @@ impl IntakeRule<'_> {
             self.environment.lake_node(),
             topology.shores.values().next(),
         ) {
-            let mut inflow = 0u128;
-            for node in self.environment.water_nodes().values() {
-                if node.downstream == Some(lake)
-                    && let Some(h) = self.environment.reach_min_daily_flow(node.id)
-                {
-                    inflow = checked(inflow, h.0)?;
-                }
-            }
+            let inflow = self.environment.tributary_min_daily_flow(lake)?.0;
             sources.push((
                 shore,
                 topology.network.nodes()[&shore].position,
@@ -3098,8 +3101,11 @@ impl IntakeRule<'_> {
             // Only fresh water (coordinator decision B): a salt lake or the
             // sea would become free distilled water through the upstream
             // purification approximation.
-            let dissolved =
-                dissolved_mg_per_kg(&self.environment.water_nodes()[&water_node].stock)?;
+            let dissolved = dissolved_mg_per_kg(
+                self.environment
+                    .water_node_stock(water_node)
+                    .ok_or_else(|| error("missing water node"))?,
+            )?;
             if dissolved > settings.fresh_water_max_dissolved_mg_per_kg {
                 continue;
             }
@@ -3654,13 +3660,15 @@ impl RegionalIndustry {
         let mut world = region.clone();
         let mut account = economy.clone();
         let mut freight = external.to_vec();
-        let staged = next.stage_day(
+        let mut pending = next.begin_stage(
             &mut world,
             &account,
             extra_equipment_count,
             &mut freight,
             &mut budget,
         )?;
+        next.stage_environment(&mut pending)?;
+        let staged = next.finish_stage(&mut world, pending)?;
         let economy_report =
             Self::book_days(&mut account, &[(crate::LedgerRegion::HOME, &staged)])?;
         *self = next;
@@ -3773,7 +3781,7 @@ impl RegionalIndustry {
             .forcing
             .take()
             .ok_or_else(|| error("environment already staged"))?;
-        pending.environment = Some(self.environment.advance_day(forcing)?);
+        pending.environment = Some(self.environment.advance_day_in_place(forcing)?);
         Ok(())
     }
     /// W4: the last part of the staged day (see `begin_stage`): projection,
@@ -3815,7 +3823,7 @@ impl RegionalIndustry {
         };
         // Regional crew totals and the host's existing LAB equipment charge
         // share the wage API; only regional trains change staffing semantics.
-        let mut account_report = economy.advance_day(labor_people)?;
+        let mut account_report = economy.advance_day_reserving(labor_people, charge_sum)?;
         for (region, day) in staged {
             for (category, amount, description) in &day.charges {
                 if *amount > 0 {
@@ -3984,9 +3992,9 @@ impl RegionalIndustry {
                         let vapour = Stock::new(
                             surplus
                                 .water
-                                .entries()
-                                .values()
-                                .map(|m| Ok((Chemical::new("H2O", Phase::Gas)?, *m)))
+                                .items_slice()
+                                .iter()
+                                .map(|(_, m)| Ok((Chemical::new("H2O", Phase::Gas)?, *m)))
                                 .collect::<Result<Vec<_>>>()?,
                         )?;
                         emissions.push(self.emission(&factory, water_port, vapour, next_day)?);
@@ -4246,7 +4254,7 @@ impl RegionalIndustry {
                         })) => {
                             outcome(Replenishment::Procured, merchant_acid);
                             if let Some(d) = feed_days.iter_mut().find(|d| d.port == feed.port) {
-                                for (c, m) in bypassed.entries() {
+                                for (c, m) in bypassed.items_slice() {
                                     d.bypassed.push((c.formula().to_owned(), m.0));
                                 }
                             }
@@ -4470,13 +4478,27 @@ impl RegionalIndustry {
         let Some(node) = self.environment.lake_node() else {
             return Ok(None);
         };
-        let sea = &self.environment.water_nodes()[&node];
+        let sea_kind = self
+            .environment
+            .water_node_kind(node)
+            .ok_or_else(|| error("missing environmental lake"))?
+            .clone();
+        let sea_pos = self
+            .environment
+            .water_node_position(node)
+            .ok_or_else(|| error("missing environmental lake"))?;
+        let sea_water = self
+            .environment
+            .water_node_stock(node)
+            .ok_or_else(|| error("missing environmental lake"))?
+            .water_mass()
+            .0;
         let chemifacta_environment::WaterKind::Lake {
             area_m2,
             annual_rain_mm,
             annual_evaporation_mm,
             capacity_liters,
-        } = sea.kind
+        } = sea_kind
         else {
             return Ok(None);
         };
@@ -4498,7 +4520,7 @@ impl RegionalIndustry {
         // reach has restored the holdup that withdrawals lowered.
         let arriving = self.environment.arriving_water(node, day, emissions)?.0;
         let capacity = u128::from(capacity_liters) * 1_000_000_000;
-        let end = checked(checked(sea.stock.water_mass().0, arriving)?, rain)?;
+        let end = checked(checked(sea_water, arriving)?, rain)?;
         let end = end.saturating_sub(evaporation);
         let water = capacity.saturating_sub(end);
         if water == 0 {
@@ -4520,7 +4542,7 @@ impl RegionalIndustry {
             day,
             facility_id: 0,
             port: "ocean-boundary".into(),
-            position: sea.position,
+            position: sea_pos,
             release: Release::Water(node),
             stock: Stock::new(entries.into_iter().filter(|(_, m)| m.0 > 0))?,
         }))
@@ -4540,7 +4562,7 @@ impl RegionalIndustry {
             .environment
             .world_grid()
             .ok_or_else(|| error("missing environmental grid"))?;
-        let release = if stock.entries().keys().all(|c| c.phase() == Phase::Gas) {
+        let release = if stock.all_gas() {
             Release::Air
         } else if stock.water_mass().0 > 0 {
             Release::Water(
@@ -4602,7 +4624,7 @@ impl RegionalIndustry {
         // Prepare on small local values. A rejected port must not copy or mutate
         // unrelated factories, environmental nodes, or the whole regional state.
         let mut water_debit = None;
-        let mut ore_world = None;
+        let mut ore_debit = None;
         let mut external_inputs = self.external_inputs.clone();
         let mut internal_water = self.internal_water.clone();
         let mut industrial_ore = self.industrial_ore.clone();
@@ -4660,7 +4682,10 @@ impl RegionalIndustry {
                 let partitioned = whole_brine || view.as_ref().is_some_and(|v| v.crust.is_some());
                 let source = match &view {
                     Some(v) => &v.liquor,
-                    None => &self.environment.water_nodes()[&node].stock,
+                    None => self
+                        .environment
+                        .water_node_stock(node)
+                        .ok_or_else(|| error("lake node"))?,
                 };
                 if source.water_mass().0 == 0 {
                     return Err(RegionalError::Unavailable(feed.material));
@@ -4680,12 +4705,12 @@ impl RegionalIndustry {
                         .div_ceil(available)
                         .div_ceil(1_000_000_000);
                 }
-                for (c, m) in sourcing.entries().iter().filter(|_| !raw_brine) {
+                for (c, m) in sourcing.items_slice().iter().filter(|_| !raw_brine) {
                     if c.formula() == "H2O" {
                         continue;
                     }
                     let available = source
-                        .entries()
+                        .items_slice()
                         .iter()
                         .filter(|(x, _)| x.formula() == c.formula())
                         .map(|(_, m)| m.0)
@@ -4719,7 +4744,7 @@ impl RegionalIndustry {
                     .ok_or_else(|| error("surveyed deposit missing"))?;
                 let substance = deposit.mineral.principal_component();
                 let demand = sourcing
-                    .entries()
+                    .items_slice()
                     .iter()
                     .filter(|(c, _)| {
                         c.formula()
@@ -4741,9 +4766,8 @@ impl RegionalIndustry {
                         + 2)
                 };
                 let mut grams = ore_for(demand)?;
-                let mut prospective = region.clone();
-                let mut ore =
-                    prospective.extract_ore(id, Grams(u64::try_from(grams).map_err(error)?))?;
+                let (mut ore, mut debit) =
+                    region.preview_extract_ore(id, Grams(u64::try_from(grams).map_err(error)?))?;
                 // MINE1: the whole grams of a low-grade ore may round its
                 // principal component below the lot (by less than a gram per
                 // component); dig the shortfall's ore more. Lots that were
@@ -4754,11 +4778,12 @@ impl RegionalIndustry {
                         break;
                     }
                     grams += ore_for(demand - got)?;
-                    prospective = region.clone();
-                    ore =
-                        prospective.extract_ore(id, Grams(u64::try_from(grams).map_err(error)?))?;
+                    let next = region
+                        .preview_extract_ore(id, Grams(u64::try_from(grams).map_err(error)?))?;
+                    ore = next.0;
+                    debit = next.1;
                 }
-                ore_world = Some(prospective);
+                ore_debit = Some(debit);
                 industrial_ore = MassInventory::new(
                     industrial_ore
                         .components()
@@ -4777,9 +4802,9 @@ impl RegionalIndustry {
         let raw_lot = if raw_brine {
             let water = Chemical::new("H2O", Phase::Liquid)?;
             let lot = Stock::new(
-                raw.entries()
+                raw.items_slice()
                     .iter()
-                    .filter(|(c, _)| **c != water)
+                    .filter(|(c, _)| *c != water)
                     .map(|(c, m)| (c.clone(), *m)),
             )?;
             subtract(&mut raw, &lot)?;
@@ -4905,8 +4930,8 @@ impl RegionalIndustry {
                 }
             }
         }
-        if let Some(world) = ore_world {
-            *region = world;
+        if let Some(debit) = ore_debit {
+            region.apply_ore_debit(debit);
         }
         if let Some(logistics) = prospective_logistics {
             self.logistics = logistics;
@@ -5755,7 +5780,13 @@ impl RegionalIndustry {
             .ok_or_else(|| error("missing lake"))?;
         ensure(
             u128::from(region.lake_water_projection().0)
-                == self.environment.water_nodes()[&node].stock.water_mass().0 / 1_000_000_000,
+                == self
+                    .environment
+                    .water_node_stock(node)
+                    .ok_or_else(|| error("missing lake"))?
+                    .water_mass()
+                    .0
+                    / 1_000_000_000,
             "lake read projection mismatch",
         )?;
         ensure(
@@ -5778,8 +5809,10 @@ impl RegionalIndustry {
             .ok_or_else(|| error("missing lake"))?;
         ensure(
             u128::from(region.lake_water_projection().0)
-                == self.environment.water_nodes()[&lake_node]
-                    .stock
+                == self
+                    .environment
+                    .water_node_stock(lake_node)
+                    .ok_or_else(|| error("missing lake"))?
                     .water_mass()
                     .0
                     / 1_000_000_000,
@@ -6597,7 +6630,10 @@ fn load_stock(
     }
 }
 fn contains(stock: &Stock, target: &Stock) -> bool {
-    target.entries().iter().all(|(c, m)| stock.mass(c).0 >= m.0)
+    target
+        .items_slice()
+        .iter()
+        .all(|(c, m)| stock.mass(c).0 >= m.0)
 }
 /// How many whole daily lots `stock` holds, counted up to `limit` (T1).
 fn lots_held(stock: &Stock, lot: &Stock, limit: u64) -> Result<u64> {

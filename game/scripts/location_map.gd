@@ -59,7 +59,7 @@ func _draw() -> void:
 		draw_polyline(points, color, 2.0, true)
 		var source := points[0]
 		draw_circle(source, 4.0, color, true, -1, true)
-		var source_name: String = str({"salt":tr("location_map.draw.salt"),"brine":tr("location_map.draw.brine"),"limestone":tr("location_map.draw.limestone"),"fuel_carbon":tr("location_map.draw.fuel_carbon"),"reducing_carbon":tr("location_map.draw.reducing_carbon"),"sulfur":tr("location_map.draw.sulfur"),"sulfuric_acid":tr("location_map.draw.sulfuric_acid")}.get(flow.get("material_code", flow.get("material")),""))
+		var source_name: String = str({"salt":tr("location_map.draw.salt"),"brine":tr("location_map.draw.brine"),"limestone":tr("location_map.draw.limestone"),"fuel_carbon":tr("location_map.draw.fuel_carbon"),"reducing_carbon":tr("location_map.draw.reducing_carbon"),"sulfur":tr("location_map.draw.sulfur"),"sulfuric_acid":tr("location_map.draw.sulfuric_acid"),"tallow":tr("works.item.tallow"),"coconut_oil":tr("works.item.coconut_oil"),"soda_ash":tr("RUST_REGIONAL_MATERIAL_SODA"),"quicklime":tr("works.item.quicklime"),"coal":tr("works.kiln_fuel.coal"),"wood":tr("works.item.wood"),"charcoal":tr("works.item.charcoal")}.get(flow.get("material_code", flow.get("material")),""))
 		# P4c: the lead chamber's flows carry their own (catalog) material name
 		# for what the map has no short name of (nitre, pyrite).
 		if source_name.is_empty() and flow.has("material_code"): source_name = str(flow.material)

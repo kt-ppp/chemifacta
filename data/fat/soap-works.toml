@@ -1,0 +1,40 @@
+# FAT1d: soap works formulation and provisional kettle heat model (docs/design/fat1-soap.md).
+schema_version = 1
+classification = "provisional"
+
+[works]
+batch_days = 4
+reference_fat_kg_per_batch = 1360.0
+causticizer_volume_m3 = 3.0
+
+[formulation]
+# Fixed batch ratios per 1 kg fat charged at batch start (FAT1a / FAT1b / FAT1d).
+# Causticizing water stays below fat.toml's 1.0 mol/kg carbonate equilibrium ceiling;
+# pan wash water enters the kettle boil; excess boil steam concentrates before salting.
+soda_ash_per_fat_kg = 0.240
+quicklime_per_fat_kg = 0.135
+causticize_water_per_fat_kg = 2.500
+kettle_water_per_fat_kg = 0.700
+salt_per_fat_kg = 0.250
+evap_steam_per_fat_kg = 1.000
+
+[causticize]
+temperature_c = 90.0
+stir_hours = 2.0
+
+[kettle]
+boil_temperature_c = 100.0
+hold_hours = 6.0
+salt_rest_hours = 2.0
+
+[thermal]
+# Provisional open-kettle + brick-setting surface heat loss and stack flue exit.
+reference_surface_area_m2 = 16.0
+area_exponent = 0.6666666667
+surface_loss_w_per_m2_k = 20.0
+heating_hours_per_batch = 36.0
+flue_exit_c = 350.0
+fat_cp_j_per_kg_k = 2000.0
+water_cp_j_per_kg_k = 4184.0
+solids_cp_j_per_kg_k = 950.0
+water_latent_j_per_kg = 2257000.0

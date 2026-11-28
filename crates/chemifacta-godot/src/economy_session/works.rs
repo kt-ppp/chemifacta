@@ -11,8 +11,8 @@ use crate::planet_view::Refusal;
 use chemifacta_economy::regional::{
     OperationSettings, RegionalError, RegionalIndustry,
     works::{
-        self, FurnaceFuel, FurnaceInput, GlassInput, KilnForm, KilnFuel, Works, WorksKind,
-        WorksQuote, WorksSettings,
+        self, FurnaceFuel, FurnaceInput, GlassInput, KilnForm, KilnFuel, SoapInput, Works,
+        WorksKind, WorksQuote, WorksRefusal, WorksSettings,
     },
 };
 use chemifacta_planet::{PlanetError, RegionNumber};
@@ -143,6 +143,92 @@ fn glass_view(g: &GlassInput) -> Value {
         "fuel": g.fuel.code(),
     })
 }
+fn soap_arg(
+    batch_fat_t: f64,
+    tallow_percent: i64,
+    fuel: &GString,
+) -> Result<SoapInput, MineRefusal> {
+    let invalid = || MineRefusal::Code(json!({"code": WorksRefusal::InvalidSoap.code()}));
+    if !batch_fat_t.is_finite() || batch_fat_t <= 0.0 || batch_fat_t >= 1e6 {
+        return Err(invalid());
+    }
+    let batch_fat_grams = (batch_fat_t * 1_000_000.0).round() as u64;
+    let tallow_percent = u32::try_from(tallow_percent).map_err(|_| invalid())?;
+    let fuel = kiln_fuel_arg(fuel)?;
+    Ok(SoapInput {
+        batch_fat_grams,
+        tallow_percent,
+        fuel,
+    })
+}
+fn soap_view(s: &SoapInput) -> Value {
+    json!({
+        "batch_fat_t": s.batch_fat_grams as f64 / 1_000_000.0,
+        "tallow_percent": s.tallow_percent,
+        "fuel": s.fuel.code(),
+    })
+}
+fn feedstock_arg(code: &GString) -> Result<chemifacta_economy::Feedstock, MineRefusal> {
+    match code.to_string().as_str() {
+        "tallow" => Ok(chemifacta_economy::Feedstock::Tallow),
+        "coconut_oil" => Ok(chemifacta_economy::Feedstock::CoconutOil),
+        _ => Err(MineRefusal::Other(Refusal::from(err("feedstock")))),
+    }
+}
+fn soap_market_json(planet: &chemifacta_planet::World, n: RegionNumber) -> Result<Value, String> {
+    let analyzed = planet.city_water_analyzed(n).map_err(err)?;
+    let hardness = if analyzed {
+        planet.analyzed_city_water_hardness_mg_l(n).map_err(err)?
+    } else {
+        None
+    };
+    let view = planet.soap_market_view(n).map_err(err)?;
+    let settings = chemifacta_economy::SoapMarketSettings::bundled().map_err(err)?;
+    let (min_ratio, max_ratio) = settings
+        .bands
+        .iter()
+        .fold((f64::INFINITY, 0.0_f64), |(lo, hi), b| {
+            (lo.min(b.cost_low_ratio), hi.max(b.cost_high_ratio))
+        });
+    let min_ratio = if min_ratio.is_finite() {
+        min_ratio
+    } else {
+        1.0
+    };
+    let Some(v) = view else {
+        return Ok(json!({
+            "started": false,
+            "water_analyzed": analyzed,
+            "current_hardness_mg_l": hardness,
+            "tallow_price_per_kg": settings.tallow_price_per_kg,
+            "coconut_oil_price_per_kg": settings.coconut_oil_price_per_kg,
+            "coconut_oil_port": n == settings.coconut_oil_port_region,
+            "incumbent_min_silver_per_kg": settings.reference_price_per_kg * min_ratio,
+            "incumbent_max_silver_per_kg": settings.reference_price_per_kg * max_ratio,
+        }));
+    };
+    Ok(json!({
+        "started": true,
+        "water_analyzed": analyzed,
+        "current_hardness_mg_l": hardness,
+        "opening_hardness_mg_l": if analyzed { Some(v.opening_hardness_mg_l) } else { None },
+        "tallow_price_per_kg": v.tallow_price_per_kg,
+        "coconut_oil_price_per_kg": v.coconut_oil_price_per_kg,
+        "tallow_annual_cap_t": v.tallow_annual_cap_kg / 1000.0,
+        "coconut_oil_annual_cap_t": v.coconut_oil_annual_cap_kg / 1000.0,
+        "tallow_available_t": v.tallow_available_kg / 1000.0,
+        "coconut_oil_available_t": v.coconut_oil_available_kg / 1000.0,
+        "tallow_order_t_per_day": v.tallow_order_kg_per_day / 1000.0,
+        "coconut_oil_order_t_per_day": v.coconut_oil_order_kg_per_day / 1000.0,
+        "coconut_oil_port": v.coconut_oil_port,
+        "incumbent_wet_kg_per_day": v.incumbent_wet_kg_per_day,
+        "incumbent_utilization_previous_day": v.incumbent_utilization_previous_day,
+        "reference_price_per_kg": v.reference_price_per_kg,
+        "marginal_price_per_kg": v.marginal_price_per_kg,
+        "incumbent_min_silver_per_kg": v.reference_price_per_kg * min_ratio,
+        "incumbent_max_silver_per_kg": v.reference_price_per_kg * max_ratio,
+    }))
+}
 /// CER1d: a ware code from the screen (`glass`, `lime`).
 fn ware_arg(ware: &GString) -> Result<chemifacta_economy::Ware, MineRefusal> {
     match ware.to_string().as_str() {
@@ -220,6 +306,7 @@ fn quote_view(q: &WorksQuote, n: RegionNumber) -> Value {
         "glass": match &q.kiln { Some(KilnForm::Glass(g)) => glass_view(g), _ => Value::Null },
         "lime_fuel": match &q.kiln { Some(KilnForm::Lime(f)) => json!(f.code()), _ => Value::Null },
         "regenerative_silver": q.regenerative_silver,
+        "soap": q.soap.as_ref().map(soap_view),
     })
 }
 fn record_view(w: &Works) -> Value {
@@ -275,6 +362,29 @@ fn record_view(w: &Works) -> Value {
             "heat_short": k.heat_short,
             "furnace": k.furnace.map(|f| f.code()),
             "color": k.grade.as_deref().and_then(|g| g.split('/').next()),
+        })),
+        "soap": r.soap.as_ref().map(|s| json!({
+            "fuel": s.fuel.code(),
+            "fuel_t": s.fuel_kg / 1000.0,
+            "fuel_t_per_t": if s.soap_kg > 0.0 && s.days_total > 0 {
+                json!(s.fuel_kg * (s.days_total as f64) / s.soap_kg)
+            } else {
+                Value::Null
+            },
+            "batch_fat_t": s.batch_fat_kg / 1000.0,
+            "tallow_percent": s.tallow_percent,
+            "days_done": s.days_done,
+            "days_total": s.days_total,
+            "batch_complete": s.batch_complete,
+            "soap_t": s.soap_kg / 1000.0,
+            "soap_kg": s.soap_kg,
+            "active_fraction": s.active_fraction,
+            "mud_scum_t": s.mud_scum_kg / 1000.0,
+            "mud_scum_kg": s.mud_scum_kg,
+            "hardness_loss_soap_kg": s.hardness_loss_soap_kg,
+            "causticizers": s.causticizers,
+            "heat_total_mj": s.heat_total_j / 1e6,
+            "exit_c": s.exit_k - 273.15,
         })),
     })
 }
@@ -336,6 +446,26 @@ fn works_view(
     }
     if let Some(f) = w.lime_fuel {
         v["lime_fuel"] = json!(f.code());
+    }
+    if let Some(st) = &w.soapworks {
+        let e = ElementTable::builtin().ok();
+        v["soapworks"] = json!({
+            "input": soap_view(&st.input),
+            "in_batch": st.in_batch.as_ref().map(|b| json!({
+                "days_done": b.days_done,
+                "days_total": b.days_total,
+                "next_end_day": today + b.days_total.saturating_sub(b.days_done),
+                "fat_t": b.fat_kg / 1000.0,
+                "tallow_percent": b.tallow_percent,
+                "causticizers": b.causticizers,
+                "soap_t": e.as_ref().and_then(|el| b.soap.mass_kg(el).ok()).map_or(0.0, |kg| kg / 1000.0),
+                "mud_scum_t": e.as_ref().and_then(|el| b.mud_scum.mass_kg(el).ok()).map_or(0.0, |kg| kg / 1000.0),
+                "active_fraction": b.active_fraction,
+                "hardness_loss_soap_kg": b.hardness_loss_soap_kg,
+                "fuel_burned_t": b.fuel_burned_kg / 1000.0,
+                "batch_fuel_t": b.batch_fuel_kg / 1000.0,
+            })),
+        });
     }
     if w.kind == WorksKind::CharcoalKiln {
         v["temperatures"] = json!(
@@ -645,6 +775,8 @@ impl EconomySession {
                 "disposal_silver": industry.byproduct_disposal_silver().map_err(err)?,
                 // MET1d-2b 「スラグを処分する（%s 銀）」.
                 "slag_disposal_silver": industry.slag_disposal_silver().map_err(err)?,
+                // FAT1d 「泥とかすを処分する（%s 銀）」.
+                "mud_scum_disposal_silver": industry.mud_scum_disposal_silver().map_err(err)?,
                 "byproducts_kg": works::BYPRODUCTS.iter()
                     .map(|i| industry.works_item_kg(i).unwrap_or(0.0)).sum::<f64>(),
                 "reassembly_days": OperationSettings::bundled().map_err(err)?.crew_reassembly_days,
@@ -655,6 +787,14 @@ impl EconomySession {
                 "glass_market": ware_view(planet.economy(), chemifacta_economy::Ware::Glass, n),
                 "lime_market": ware_view(planet.economy(), chemifacta_economy::Ware::Lime, n),
                 "max_part_t_per_t": f64::from(settings.glass.max_part_kg_per_t) / 1000.0,
+                // FAT1d: city soap market / feedstocks (water hardness gated on analysis) and form limits.
+                "soap_market": soap_market_json(&planet, n).map_err(err)?,
+                "soap_limits": json!({
+                    "min_batch_t": 0.1,
+                    "max_batch_t": (settings.max_grams_per_day.saturating_mul(4)) as f64 / 1_000_000.0,
+                    "default_batch_t": 1.36,
+                    "default_tallow_percent": 60,
+                }),
             }))
         })())
     }
@@ -1309,6 +1449,318 @@ impl EconomySession {
             Err(e) => response(Err(e)),
         }
     }
+
+    /// FAT1d: quote a soap works at (x_m, z_m) of `region`. Read only.
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn quote_soap_works_in(
+        &self,
+        world: Gd<WorldSession>,
+        region: i64,
+        x_m: i64,
+        z_m: i64,
+        batch_fat_t: f64,
+        tallow_percent: i64,
+        fuel: GString,
+    ) -> VarDictionary {
+        works_response((|| -> Result<Value, MineRefusal> {
+            let n = region_arg(region)?;
+            let pos = position_arg(x_m, z_m)?;
+            let soap = soap_arg(batch_fat_t, tallow_percent, &fuel)?;
+            let planet = self.assembled(&world).map_err(err)?;
+            let quote = planet
+                .quote_soap_works(n, pos, soap)
+                .map_err(works_refusal)?;
+            let mut v = quote_view(&quote, n);
+            v["ok"] = json!(true);
+            Ok(v)
+        })())
+    }
+
+    /// FAT1d: build a soap works at (x_m, z_m) of `region`.
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn build_soap_works_in(
+        &mut self,
+        world: Gd<WorldSession>,
+        region: i64,
+        x_m: i64,
+        z_m: i64,
+        batch_fat_t: f64,
+        tallow_percent: i64,
+        fuel: GString,
+    ) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
+        works_response((|| -> Result<Value, MineRefusal> {
+            let n = region_arg(region)?;
+            let pos = position_arg(x_m, z_m)?;
+            let soap = soap_arg(batch_fat_t, tallow_percent, &fuel)?;
+            self.mine_command(world, |planet| {
+                let id = planet
+                    .build_soap_works(n, pos, soap)
+                    .map_err(works_refusal)?;
+                let state = planet.region(n).map_err(crate::planet_view::refusal)?;
+                let industry = state.industry();
+                Ok(json!({
+                    "works_id": id,
+                    "region": n,
+                    "works": works_view(
+                        &industry.works()[&id],
+                        industry,
+                        state.region(),
+                        WorksSettings::bundled().map_err(err)?,
+                    ),
+                }))
+            })
+        })())
+    }
+
+    /// FAT1d: change a soap works' batch size, blend, or fuel (applied from next batch).
+    #[func]
+    fn set_soapworks_in(
+        &mut self,
+        world: Gd<WorldSession>,
+        region: i64,
+        works_id: i64,
+        batch_fat_t: f64,
+        tallow_percent: i64,
+        fuel: GString,
+    ) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
+        works_response((|| -> Result<Value, MineRefusal> {
+            let n = region_arg(region)?;
+            let id = id_arg(works_id)?;
+            let soap = soap_arg(batch_fat_t, tallow_percent, &fuel)?;
+            self.mine_command(world, |planet| {
+                planet.set_soapworks(n, id, soap).map_err(works_refusal)?;
+                Ok(json!({"works_id": id, "region": n}))
+            })
+        })())
+    }
+
+    /// FAT1d 「泥とかすを処分する（%s 銀）」.
+    #[func]
+    fn dispose_mud_scum_in(&mut self, world: Gd<WorldSession>, region: i64) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
+        works_response((|| -> Result<Value, MineRefusal> {
+            let n = region_arg(region)?;
+            self.mine_command(world, |planet| {
+                let silver = planet.dispose_works_mud_scum(n).map_err(works_refusal)?;
+                Ok(json!({"region": n, "silver": silver}))
+            })
+        })())
+    }
+
+    /// FAT1d: configure daily feedstock standing purchase rate (t/day; 0 stops).
+    #[func]
+    fn set_soap_feed_order_in(
+        &mut self,
+        world: Gd<WorldSession>,
+        region: i64,
+        feedstock: GString,
+        tonnes_per_day: f64,
+    ) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
+        works_response((|| -> Result<Value, MineRefusal> {
+            let n = region_arg(region)?;
+            let feed = feedstock_arg(&feedstock)?;
+            if !tonnes_per_day.is_finite() || tonnes_per_day < 0.0 || tonnes_per_day >= 1e9 {
+                return Err(MineRefusal::Other(Refusal::from(err(
+                    "invalid feedstock rate",
+                ))));
+            }
+            let code = feedstock.to_string();
+            self.mine_command(world, |planet| {
+                planet
+                    .set_soap_feed_order(n, feed, tonnes_per_day * 1000.0)
+                    .map_err(works_refusal)?;
+                Ok(json!({
+                    "region": n,
+                    "feedstock": code,
+                    "tonnes_per_day": tonnes_per_day,
+                }))
+            })
+        })())
+    }
+
+    /// FAT1d: quote selling warehouse soap in `region`'s city (hardness gated on analysis). Read only.
+    #[func]
+    fn quote_soap_sale_in(&self, world: Gd<WorldSession>, region: i64) -> VarDictionary {
+        works_response((|| -> Result<Value, MineRefusal> {
+            let n = region_arg(region)?;
+            let planet = self.assembled(&world).map_err(err)?;
+            let analyzed = planet.city_water_analyzed(n).map_err(works_refusal)?;
+            let hardness = if analyzed {
+                planet
+                    .analyzed_city_water_hardness_mg_l(n)
+                    .map_err(works_refusal)?
+            } else {
+                None
+            };
+            let quote = planet.quote_soap_sale(n).map_err(works_refusal)?;
+            let freight = planet.soap_sale_freight(n).map_err(works_refusal)?;
+            Ok(json!({
+                "ok": true,
+                "region": n,
+                "mass_kg": quote.kg,
+                "active_fraction": quote.active_fraction,
+                "mean_soap_kg_per_mol": quote.mean_soap_kg_per_mol,
+                "free_alkali_oh_mol_per_kg": quote.free_alkali_oh_mol_per_kg,
+                "water_analyzed": analyzed,
+                "water_hardness_mg_l": hardness,
+                "washes": quote.washes,
+                "silver": quote.silver,
+                "effective_price_per_kg": quote.effective_price_per_kg,
+                "marginal_price_per_kg": quote.marginal_price_per_kg,
+                "freight_silver": freight,
+            }))
+        })())
+    }
+
+    /// FAT1d: sell warehouse soap in `region`'s city.
+    #[func]
+    fn sell_soap_in(&mut self, world: Gd<WorldSession>, region: i64) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
+        works_response((|| -> Result<Value, MineRefusal> {
+            let n = region_arg(region)?;
+            self.mine_command(world, |planet| {
+                let sale = planet.sell_soap(n).map_err(works_refusal)?;
+                Ok(json!({
+                    "region": n,
+                    "mass_kg": sale.quote.mass_kg.value,
+                    "amount": sale.quote.amount,
+                    "settlement_day": sale.settlement_day,
+                }))
+            })
+        })())
+    }
+
+    /// FAT1d: location comparison for a soap works off the main thread.
+    #[func]
+    fn start_compare_soap_in(
+        &mut self,
+        world: Gd<WorldSession>,
+        region: i64,
+        lab_samples: PackedStringArray,
+    ) -> VarDictionary {
+        let job = (|| -> Result<super::background::Job, String> {
+            let n = region_arg(region)?;
+            let lab: std::collections::BTreeSet<String> = lab_samples
+                .as_slice()
+                .iter()
+                .map(|s| s.to_string())
+                .collect();
+            let planet = self.assembled(&world)?;
+            Ok(Box::new(move || {
+                let c = planet.compare_soap_sites(n, &lab).map_err(planet_error)?;
+                let stage = soap_stage_view(&c);
+                Ok(json!({
+                    "ok": true,
+                    "region": n,
+                    "route": "soap",
+                    "unestimated": c.unestimated,
+                    "unestimated_water": c.unestimated_water,
+                    "before": stage.clone(),
+                    "after": stage,
+                }))
+            }))
+        })();
+        let work = match job {
+            Ok(job) => crate::background::Background::spawn("soap", job),
+            Err(e) => Ok(crate::background::Background::ready(Err(e))),
+        };
+        match work {
+            Ok(work) => dictionary(json!({"ok": true, "ticket": self.quotes.insert(work)})),
+            Err(e) => response(Err(e)),
+        }
+    }
+}
+
+fn soap_stage_view(c: &chemifacta_planet::SoapComparison) -> Value {
+    let sites: Vec<Value> = c
+        .sites
+        .iter()
+        .map(|s| {
+            if !s.water_analyzed {
+                return json!({
+                    "candidate_id": s.site.0,
+                    "x_m": s.position.x_m,
+                    "z_m": s.position.z_m,
+                    "water_analyzed": false,
+                    "unestimated": true,
+                    "unestimated_water": true,
+                });
+            }
+            match &s.estimate {
+                None => json!({
+                    "candidate_id": s.site.0,
+                    "x_m": s.position.x_m,
+                    "z_m": s.position.z_m,
+                    "water_analyzed": true,
+                    "unestimated": true,
+                    "unestimated_water": false,
+                }),
+                Some(e) => {
+                    let group = |prefix: &str| -> f64 {
+                        e.costs
+                            .iter()
+                            .filter(|(k, _)| k.split(':').next() == Some(prefix))
+                            .map(|(_, v)| *v)
+                            .sum()
+                    };
+                    json!({
+                        "candidate_id": s.site.0,
+                        "x_m": s.position.x_m,
+                        "z_m": s.position.z_m,
+                        "water_analyzed": true,
+                        "unestimated": false,
+                        "unestimated_water": false,
+                        "total_cost_per_t": e.total_cost_per_t,
+                        "costs": e.costs,
+                        "iron_groups": {
+                            "raw": group("raw"),
+                            "fuel": group("fuel"),
+                            "waste": group("waste"),
+                            "transport": group("transport"),
+                            "wages": group("wages"),
+                            "upkeep": group("upkeep"),
+                            "capital": group("capital"),
+                        },
+                        "fuel": e.fuel.code(),
+                        "tallow_percent": e.tallow_percent,
+                        "fuel_t_per_t": e.fuel_t_per_t,
+                        "soap_t_per_batch": e.soap_t_per_batch,
+                        "product_t_per_day": e.soap_t_per_day,
+                        "soap_t_per_day": e.soap_t_per_day,
+                        "water_hardness_mg_l": e.water_hardness_mg_l,
+                        "hardness_loss_kg_per_batch": e.hardness_loss_kg_per_batch,
+                        "active_fraction": e.active_fraction,
+                        "transport": e.legs.iter().map(|l| json!({
+                            "material": l.material,
+                            "kg_per_t": l.kg_per_t,
+                            "distance_km": l.km,
+                            "cost_per_t": l.cost_per_t,
+                            "outgoing": l.outgoing,
+                            "source_region": l.source.region,
+                            "source_x_m": l.source.position.x_m,
+                            "source_z_m": l.source.position.z_m,
+                        })).collect::<Vec<_>>(),
+                    })
+                }
+            }
+        })
+        .collect();
+    json!({"sites": sites})
 }
 
 #[cfg(test)]
@@ -1540,6 +1992,7 @@ mod tests {
                 wall_j: 2.0e10,
                 exit_k: 573.15,
             }),
+            soap: None,
             haul_silver: 0,
             wages_silver: 0,
         });
@@ -1617,5 +2070,146 @@ mod tests {
         assert_eq!(groups["capital"], 3.0);
         assert_eq!(v["sites"][1]["unestimated"], true);
         assert!(!v.to_string().contains("mol") && !v.to_string().contains("Fe2O3"));
+    }
+
+    #[test]
+    fn fat1d_soapworks_and_market_views_enforce_water_analysis_privacy_and_codes() {
+        let eco = chemifacta_economy::Economy::new(12).unwrap();
+        let planet = chemifacta_planet::World::new(
+            chemifacta_planet::PlanetConfig::bundled().unwrap(),
+            8141,
+            eco,
+        )
+        .unwrap();
+        let unanalyzed_market = soap_market_json(&planet, 1).unwrap();
+        assert_eq!(unanalyzed_market["water_analyzed"], false);
+        assert!(unanalyzed_market["current_hardness_mg_l"].is_null());
+
+        let cmp = chemifacta_planet::SoapComparison {
+            unestimated: false,
+            unestimated_water: false,
+            sites: vec![
+                chemifacta_planet::SoapSite {
+                    site: chemifacta_logistics::NodeId(5),
+                    position: Position { x_m: 500, z_m: 750 },
+                    water_analyzed: false,
+                    estimate: None,
+                },
+                chemifacta_planet::SoapSite {
+                    site: chemifacta_logistics::NodeId(7),
+                    position: Position {
+                        x_m: 1000,
+                        z_m: 1250,
+                    },
+                    water_analyzed: true,
+                    estimate: Some(chemifacta_planet::SoapEstimate {
+                        total_cost_per_t: 32000.0,
+                        costs: BTreeMap::from([
+                            ("raw:tallow".into(), 20000.0),
+                            ("fuel:wood".into(), 50.0),
+                            ("waste:mud_scum".into(), 10.0),
+                            ("transport:tallow".into(), 100.0),
+                            ("wages".into(), 300.0),
+                            ("upkeep".into(), 200.0),
+                            ("capital".into(), 100.0),
+                        ]),
+                        tallow_percent: 60,
+                        fuel: KilnFuel::Wood,
+                        fuel_t_per_t: 0.21,
+                        soap_t_per_batch: 2.2,
+                        soap_t_per_day: 0.55,
+                        water_hardness_mg_l: 21.5,
+                        hardness_loss_kg_per_batch: 0.4,
+                        active_fraction: 0.61,
+                        legs: Vec::new(),
+                    }),
+                },
+            ],
+        };
+        let stage = soap_stage_view(&cmp);
+        assert_eq!(stage["sites"][0]["unestimated_water"], true);
+        assert!(stage["sites"][0].get("water_hardness_mg_l").is_none());
+        assert_eq!(stage["sites"][1]["water_hardness_mg_l"], 21.5);
+        assert_eq!(stage["sites"][1]["iron_groups"]["raw"], 20000.0);
+        assert_eq!(stage["sites"][1]["fuel"], "wood");
+        assert!(!stage.to_string().contains("oleate") && !stage.to_string().contains("Ca^2+"));
+    }
+
+    #[test]
+    fn soapworks_fuel_per_t_uses_daily_soap_output() {
+        use chemifacta_economy::regional::works::{SoapRecord, WorksRecord};
+
+        let w = Works {
+            id: 42,
+            kind: WorksKind::SoapWorks,
+            position: Position {
+                x_m: 1000,
+                z_m: 1000,
+            },
+            cell: None,
+            grams_per_day: 340_000,
+            temperature_c: None,
+            crew_count: 6,
+            construction_silver: 1000,
+            start_day: 1,
+            enabled: true,
+            crew_ready_day: None,
+            rate_change: None,
+            reason: None,
+            processed_grams: 0,
+            last: Some(WorksRecord {
+                day: 24,
+                input_kg: 0.0,
+                outputs_kg: BTreeMap::from([(works::SOAP.into(), 749.0)]),
+                gas_m3: None,
+                heating_gas_m3: None,
+                furnace: None,
+                kiln: None,
+                soap: Some(SoapRecord {
+                    fuel: KilnFuel::Wood,
+                    fuel_kg: 36.0,
+                    batch_fat_kg: 500.0,
+                    tallow_percent: 60,
+                    days_done: 4,
+                    days_total: 4,
+                    batch_complete: true,
+                    soap_kg: 749.0,
+                    active_fraction: 0.61,
+                    mud_scum_kg: 100.0,
+                    hardness_loss_soap_kg: 0.5,
+                    causticizers: 2,
+                    heat_total_j: 1.0e8,
+                    exit_k: 450.0,
+                }),
+                haul_silver: 10,
+                wages_silver: 60,
+            }),
+            furnace: None,
+            glassworks: None,
+            lime_fuel: None,
+            soapworks: None,
+        };
+        let rv = record_view(&w);
+        let fuel_per_t = rv["soap"]["fuel_t_per_t"].as_f64().unwrap();
+        let expected = 36.0 / (749.0 / 4.0);
+        assert!(
+            (fuel_per_t - expected).abs() < 1e-12,
+            "got {fuel_per_t}, expected {expected}"
+        );
+
+        let mut zero_w = w.clone();
+        zero_w.last.as_mut().unwrap().soap.as_mut().unwrap().soap_kg = 0.0;
+        assert!(record_view(&zero_w)["soap"]["fuel_t_per_t"].is_null());
+
+        let mut zero_days = w;
+        zero_days
+            .last
+            .as_mut()
+            .unwrap()
+            .soap
+            .as_mut()
+            .unwrap()
+            .days_total = 0;
+        assert!(record_view(&zero_days)["soap"]["fuel_t_per_t"].is_null());
     }
 }

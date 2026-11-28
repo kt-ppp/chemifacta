@@ -545,12 +545,12 @@ pub(crate) fn generate(seed: u64, config: &GenerationConfig) -> Result<RegionTru
     let mut terrain = Terrain {
         side: config.side,
         spacing_m: config.spacing_m,
-        elevations_mm: Vec::new(),
-        geology: Vec::new(),
-        downstream: Vec::new(),
+        elevations_mm: std::sync::Arc::new(Vec::new()),
+        geology: std::sync::Arc::new(Vec::new()),
+        downstream: std::sync::Arc::new(Vec::new()),
         sea_level_mm: if coast { config.sea_level_mm } else { None },
-        sorted_bed_mm: Vec::new(),
-        sorted_bed_q: Vec::new(),
+        sorted_bed_mm: std::sync::Arc::new(Vec::new()),
+        sorted_bed_q: std::sync::Arc::new(Vec::new()),
     };
     // 1. Fault ranges, piedmont fans, terraces and deterministic erosion.
     if coast {
@@ -568,6 +568,7 @@ pub(crate) fn generate(seed: u64, config: &GenerationConfig) -> Result<RegionTru
     let sea = config.sea_level_mm.unwrap_or(0);
     // 3. Fictional lithology follows low depositional basin, east sedimentary
     // hills, southwest buried coal basin, and northern volcanic highlands.
+    let mut geology_vec = Vec::with_capacity(terrain.elevations_mm.len());
     for cell in terrain.cells().collect::<Vec<_>>() {
         let height = terrain
             .elevation_mm(cell)
@@ -598,8 +599,9 @@ pub(crate) fn generate(seed: u64, config: &GenerationConfig) -> Result<RegionTru
         } else {
             Geology::Sandstone
         };
-        terrain.geology.push(geology);
+        geology_vec.push(geology);
     }
+    terrain.geology = std::sync::Arc::new(geology_vec);
     terrain.rebuild()?;
     let (initial_level, stock) = if coast {
         coast_sea(&terrain, sea)?
