@@ -18,6 +18,8 @@ var ceramics: RefCounted
 var fertilizer: RefCounted
 ## FAT1c: the soap panel's bench (「油脂の実験」).
 var soap: RefCounted
+## ELEC1c: the electricity panel's bench (「電気の実験」).
+var elec: RefCounted
 var challenge: RefCounted
 var intro_page := 0
 var hints_closed := false
@@ -90,6 +92,13 @@ func ensure_soap() -> RefCounted:
 	return soap
 
 
+func ensure_elec() -> RefCounted:
+	ensure_sessions()
+	if elec == null:
+		elec = ClassDB.instantiate("ElecSession")
+	return elec
+
+
 func start_challenge(seed: int = 12345) -> Dictionary:
 	var candidate_lab: RefCounted = ClassDB.instantiate("LabSession")
 	var candidate_challenge: RefCounted = ClassDB.instantiate("ChallengeSession")
@@ -109,6 +118,7 @@ func start_challenge(seed: int = 12345) -> Dictionary:
 	ceramics = null
 	fertilizer = null
 	soap = null
+	elec = null
 	record_links = {}
 	active_template = 0
 	active_sample = 0
@@ -131,6 +141,7 @@ func start_free() -> void:
 	ceramics = null
 	fertilizer = null
 	soap = null
+	elec = null
 	challenge = null
 	record_links = {}
 	active_template = 0
@@ -247,7 +258,10 @@ func save_workspace(path: String = SAVE_PATH) -> Dictionary:
 	var soap_json: String = ensure_soap().export_json()
 	if soap_json.is_empty() or soap_json.to_utf8_buffer().size() > 8 * 1024 * 1024:
 		return failure(tr("notebook_workspace.save_workspace.error_2"), "notebook_workspace.save_workspace.error_2")
-	var payload := JSON.stringify({"facility_json": facility_json, "schema": Archive.SCHEMA, "economic_revision": Archive.ECONOMIC_REVISION, "notebook_json": note.json, "lab_json": experiment.json, "lab_specimen": int(lab.research_specimen()) if lab.has_method("research_specimen") else 0, "recovery_json": recovery_json, "sulfuric_json": sulfuric_json, "preheater_json": preheater_json, "metallurgy_json": metallurgy_json, "ceramics_json": ceramics_json, "fertilizer_json": fertilizer_json, "soap_json": soap_json,
+	var elec_json: String = ensure_elec().export_json()
+	if elec_json.is_empty() or elec_json.to_utf8_buffer().size() > 8 * 1024 * 1024:
+		return failure(tr("notebook_workspace.save_workspace.error_2"), "notebook_workspace.save_workspace.error_2")
+	var payload := JSON.stringify({"facility_json": facility_json, "schema": Archive.SCHEMA, "economic_revision": Archive.ECONOMIC_REVISION, "notebook_json": note.json, "lab_json": experiment.json, "lab_specimen": int(lab.research_specimen()) if lab.has_method("research_specimen") else 0, "recovery_json": recovery_json, "sulfuric_json": sulfuric_json, "preheater_json": preheater_json, "metallurgy_json": metallurgy_json, "ceramics_json": ceramics_json, "fertilizer_json": fertilizer_json, "soap_json": soap_json, "elec_json": elec_json,
 		"economy_json": economy.json, "world_json": RegionWorkspace.session.save_json(),
 		"sandbox_active": SandboxWorkspace.active, "speed": SandboxWorkspace.speed, "elapsed_hours": SandboxWorkspace.elapsed_hours,
 		"challenge_json": quest.json, "intro_page": intro_page, "hints_closed": hints_closed,
@@ -406,6 +420,11 @@ func load_workspace(path: String = SAVE_PATH) -> Dictionary:
 		if not payload.soap_json is String: return failure(tr("notebook_workspace.load_workspace.error_16"), "notebook_workspace.load_workspace.error_16")
 		var soap_restored: Dictionary = candidate_soap.restore_json(payload.soap_json, candidate_note)
 		if not soap_restored.get("ok", false): return soap_restored
+	var candidate_elec: RefCounted = ClassDB.instantiate("ElecSession")
+	if payload.has("elec_json"):
+		if not payload.elec_json is String: return failure(tr("notebook_workspace.load_workspace.error_16"), "notebook_workspace.load_workspace.error_16")
+		var elec_restored: Dictionary = candidate_elec.restore_json(payload.elec_json, candidate_note)
+		if not elec_restored.get("ok", false): return elec_restored
 	# RT1b-2: the bench shows a specimen in research custody: mark the
 	# restored session as its mirror again (never live material).
 	var lab_specimen := _read_id(payload.get("lab_specimen", 0))
@@ -427,6 +446,7 @@ func load_workspace(path: String = SAVE_PATH) -> Dictionary:
 	ceramics = candidate_ceramics
 	fertilizer = candidate_fertilizer
 	soap = candidate_soap
+	elec = candidate_elec
 	lab = candidate_lab
 	challenge = candidate_challenge
 	intro_page = saved_intro

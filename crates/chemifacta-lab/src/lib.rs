@@ -80,6 +80,7 @@ pub enum LabError {
 }
 
 /// True state is backend-only. Use StepResult::player_view for M5 presentation.
+#[derive(Clone)]
 pub struct Lab {
     formation_offset_j: f64,
     brine_mode: bool,

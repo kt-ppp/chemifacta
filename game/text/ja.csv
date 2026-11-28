@@ -1223,6 +1223,11 @@ research_notebook.prediction_dialog.unit,量・単位
 research_notebook.prediction_dialog.text_5,温度 / K
 research_notebook.prediction_dialog.text_6,質量 / kg
 research_notebook.prediction_dialog.text_7,体積 / m³
+research_notebook.prediction_dialog.volt,電圧 / V
+research_notebook.prediction_dialog.ampere,電流 / A
+research_notebook.prediction_dialog.coulomb,電気の量 / C
+research_notebook.prediction_dialog.joule,エネルギー / J
+research_notebook.prediction_dialog.ohm,抵抗 / Ω
 research_notebook.prediction_dialog.predicted,予測値
 research_notebook.prediction_dialog.bound,予測の誤差上限
 research_notebook.prediction_dialog.text_8,事前予測を登録しました。この予測を確かめる実験を行ってください。
@@ -2951,3 +2956,104 @@ saved_text.soap.titrate,滴定（{method}）
 saved_text.soap.prediction_sv,予測するけん化価 {value} mg KOH/g
 saved_text.soap.rationale_sv,けん化価の滴定
 saved_text.soap.rationale_hardness,硬度の試験
+elec_panel.title,電気の実験
+elec_panel.tab.battery,電池
+elec_panel.tab.electrolysis,電気分解
+elec_panel.name.zinc_plate,亜鉛の板
+elec_panel.name.copper_plate,銅の板
+elec_panel.name.platinum_strip,白金の細板
+elec_panel.name.graphite_rod,黒鉛の棒
+elec_panel.name.cuso4_1m,硫酸銅の液（1 mol/kg）
+elec_panel.name.cuso4_05m,硫酸銅の液（0.5 mol/kg）
+elec_panel.name.cuso4_005m,硫酸銅の液（0.05 mol/kg）
+elec_panel.name.znso4_1m,硫酸亜鉛の液（1 mol/kg）
+elec_panel.name.h2so4_1m,薄い硫酸（1 mol/kg）
+elec_panel.name.na2so4_05m,硫酸ナトリウムの液（0.5 mol/kg）
+elec_panel.name.k2so4_05m,硫酸カリウムの液（0.5 mol/kg）
+elec_panel.name.kcl_1m,塩化カリウムの液（1 mol/kg）
+elec_panel.name.water,水
+elec_panel.name.chalcanthite,胆礬（硫酸銅の結晶）
+elec_panel.name.goslarite,皓礬（硫酸亜鉛の結晶）
+elec_panel.name.prepared_copper_sulfate,つくった硫酸銅の液
+elec_panel.name.prepared_zinc_sulfate,つくった硫酸亜鉛の液
+elec_panel.name.used_zinc_plate,使った亜鉛の板
+elec_panel.name.used_copper_plate,使った銅の板
+elec_panel.name.used_platinum_strip,使った白金の細板
+elec_panel.name.used_graphite_rod,使った黒鉛の棒
+elec_panel.name.used_liquid,使った液
+elec_panel.instrument_section,器具
+elec_panel.calibrate,校正する
+elec_panel.instrument.voltmeter,電圧計
+elec_panel.instrument.ammeter,電流計
+elec_panel.instrument.balance,天秤
+elec_panel.instrument.thermometer,温度計
+elec_panel.instrument.gas_burette,気体のビュレット
+elec_panel.prepare_solution,液をつくる
+elec_panel.assemble_daniell,ダニエル電池を組む
+elec_panel.assemble_electrolysis,電気分解の槽を組む
+elec_panel.measure_voltage,電池の電圧を測る
+elec_panel.discharge,電池で電流を流す
+elec_panel.electrolyze_battery,電池で電気分解する
+elec_panel.electrolyze_supply,電源で電気分解する
+elec_panel.weigh_electrodes,電極を量る
+elec_panel.measure_gas,気体の量を測る
+elec_panel.disassemble,槽をばらす
+elec_panel.input.minutes,時間 %s 分
+elec_panel.input.resistance,つなぐ抵抗 %s Ω
+elec_panel.input.battery_count,電池の数 %d
+elec_panel.input.current,電流 %s A
+elec_panel.wiring.series,直列
+elec_panel.wiring.parallel,並列
+elec_panel.source.supply,電源
+elec_panel.note.power_supply,"電源は、決めた電流を流し続ける装置として計算しています。発電機と配線は、のちの研究で扱います。"
+elec_panel.note.uncalibrated_meters,電圧計と電流計は、校正するまで少しずれた値を示します。
+elec_panel.reading.voltage,電圧 %s V
+elec_panel.reading.current,電流 %s A
+elec_panel.reading.charge,流した電気の量 %s C
+elec_panel.reading.balance,天秤 %s g
+elec_panel.reading.gas,気体 %s mL（%s ℃、%s kPa）
+elec_panel.reading.temperature,液の温度 %s ℃
+elec_panel.obs.silvery_white_metal,銀白色の金属
+elec_panel.obs.red_brown_metal,赤褐色の金属
+elec_panel.obs.blue_gray_metal,青みがかった灰色の金属
+elec_panel.obs.dull_black_rod,つやのない黒い棒
+elec_panel.obs.deep_blue_liquid,濃い青の液
+elec_panel.obs.pale_blue_liquid,薄い青の液
+elec_panel.obs.colorless_liquid,無色の液
+elec_panel.obs.blue_crystals,青い結晶
+elec_panel.obs.white_crystals,白い結晶
+elec_panel.obs.colorless_gas,無色の気体
+elec_panel.obs.gas_none,泡は出ていない
+elec_panel.obs.gas_gentle,静かに泡が出る
+elec_panel.obs.gas_brisk,さかんに泡が出る
+elec_panel.obs.gas_vigorous,激しく泡が出る
+elec_panel.obs.catholyte,陰極の側の液
+elec_panel.obs.anolyte,陽極の側の液
+elec_panel.obs.anode,陽極
+elec_panel.obs.cathode,陰極
+elec_panel.obs.cathode_gas,陰極の気体
+elec_panel.obs.anode_gas,陽極の気体
+elec_panel.obs.fresh_copper_deposit,陰極に新しい銅が付いた
+elec_panel.obs.depleted,電池が使い切られた
+elec_panel.refusal.short,材料が足りません。
+elec_panel.refusal.temperature_range,温度は 0〜100 ℃ にしてください。
+elec_panel.refusal.pressure_range,圧力は 50〜500 kPa にしてください。
+elec_panel.refusal.concentration_range,この液は濃すぎて、計算で扱えません（イオンの合計 5 mol/kg まで）。
+elec_panel.refusal.unsupported_chloride,塩化物の液の電気分解は、塩素が出るため、まだ扱えません。
+elec_panel.refusal.invalid_electrode,この組み合わせの電極は使えません。
+elec_panel.refusal.invalid_electrolyte,この液は、この槽では使えません。
+elec_panel.refusal.invalid_circuit,回路がつながっていません。
+elec_panel.refusal.current_limit,この電流は、器具の扱える範囲を超えています。
+elec_panel.refusal.occupied_or_collector,この器具は使用中です。
+elec_panel.refusal.invalid_setting,設定を確かめてください。
+elec_panel.refusal.unknown_mode,この方法は扱えません。
+elec_panel.note.exchange_current,電極の反応の速さ（交換電流密度）は、出典が見つかるまでの暫定の値です。
+elec_panel.note.viscosity,濃い硫酸銅・硫酸亜鉛の液の粘りは近似です。
+elec_panel.note.heat_capacity,液と気体の熱容量は、温度の範囲で一定として計算しています。
+elec_panel.predict_emf,予測する起電力 %s V
+saved_text.elec.emf,起電力の測定
+saved_text.elec.discharge,電池の放電
+saved_text.elec.electrolysis,電気分解（{source}）
+saved_text.elec.weigh,電極の秤量
+saved_text.elec.gas_volume,気体の体積の測定
+saved_text.elec.prediction_emf,予測する起電力 {value} V

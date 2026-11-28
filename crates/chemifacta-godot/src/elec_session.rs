@@ -578,7 +578,7 @@ fn reading_json(m: &Measurement) -> Value {
     })
 }
 
-fn find<'a>(s: &'a RecordedStep, unit: Unit) -> Option<&'a Measurement> {
+fn find(s: &RecordedStep, unit: Unit) -> Option<&Measurement> {
     s.result.measurements.iter().find(|m| m.unit == unit)
 }
 
@@ -608,6 +608,26 @@ fn cells_view(lab: &Lab) -> Vec<Value> {
     out
 }
 
+/// Whether an electrical run logged the high-concentration divalent viscosity
+/// approximation warning (`Warning::Electro` inner report warnings).
+fn has_viscosity_warning(s: &RecordedStep) -> bool {
+    s.result.warnings.iter().any(|w| match w {
+        chemifacta_lab::Warning::Electro(e) => match e.as_ref() {
+            electro::ElectroEvaluation::DischargeBattery { report, .. } => {
+                !report.warnings.is_empty()
+            }
+            electro::ElectroEvaluation::ElectrolyzeWithBattery {
+                report, battery, ..
+            } => !report.warnings.is_empty() || !battery.warnings.is_empty(),
+            electro::ElectroEvaluation::ElectrolyzeWithPowerSupply { report, .. } => {
+                !report.warnings.is_empty()
+            }
+            _ => false,
+        },
+        _ => false,
+    })
+}
+
 /// Readings of a run (voltage, current, charge from the current reading and
 /// the time, liquid temperature).
 fn run_view(s: &RecordedStep, duration_s: f64) -> Value {
@@ -618,6 +638,7 @@ fn run_view(s: &RecordedStep, duration_s: f64) -> Value {
         "charge_c": current.map(|m| m.value * duration_s),
         "temperature": find(s, Unit::Kelvin).map(reading_json),
         "minutes": duration_s / 60.0,
+        "viscosity_warning": has_viscosity_warning(s),
     })
 }
 
@@ -701,6 +722,8 @@ fn readings_view(file: &ElecFile, lab: &Lab) -> Value {
             _ => {}
         }
     }
+    let viscosity_warning = discharge["viscosity_warning"].as_bool().unwrap_or(false)
+        || electrolysis["viscosity_warning"].as_bool().unwrap_or(false);
     json!({
         "voltage": voltage,
         "discharge": discharge,
@@ -708,6 +731,7 @@ fn readings_view(file: &ElecFile, lab: &Lab) -> Value {
         "weighed": weighed,
         "gas": gas,
         "seen": seen,
+        "viscosity_warning": viscosity_warning,
     })
 }
 
@@ -744,9 +768,12 @@ fn parse_steps(input: &str) -> Result<Vec<Step>, Fail> {
     Ok(parsed)
 }
 
-fn work_on(mut file: ElecFile, steps: &[Step]) -> Result<(String, Vec<String>), Fail> {
+fn work_on(
+    mut file: ElecFile,
+    mut live_lab: Option<Lab>,
+    steps: &[Step],
+) -> Result<(String, Vec<String>), Fail> {
     let before = serde_json::to_string(&file).map_err(reason)?;
-    let mut live_lab = None;
     let mut stages = Vec::with_capacity(steps.len());
     for step in steps {
         run_step(&mut file, &mut live_lab, step)?;
@@ -814,7 +841,7 @@ impl ElecSession {
         respond((|| {
             self.ensure()?;
             let steps = parse_steps(&steps_json.to_string())?;
-            let (before, stages) = work_on(self.file.clone(), &steps)?;
+            let (before, stages) = work_on(self.file.clone(), self.live_lab.clone(), &steps)?;
             Ok(json!({"ok": true, "before": before, "stages": stages}))
         })())
     }
@@ -841,7 +868,8 @@ impl ElecSession {
             Err(e) => return respond(Err(e)),
         };
         let file = self.file.clone();
-        match Work::spawn("panel", move || work_on(file, &steps)) {
+        let live_lab = self.live_lab.clone();
+        match Work::spawn("panel", move || work_on(file, live_lab, &steps)) {
             Ok(work) => {
                 self.work = Some(work);
                 dictionary(json!({"ok": true}))
@@ -879,7 +907,8 @@ impl ElecSession {
             Err(e) => return respond(Err(e)),
         };
         let file = self.file.clone();
-        match Work::spawn("estimate", move || work_on(file, &steps)) {
+        let live_lab = self.live_lab.clone();
+        match Work::spawn("estimate", move || work_on(file, live_lab, &steps)) {
             Ok(work) => dictionary(json!({"ok": true, "ticket": self.estimates.insert(work)})),
             Err(e) => respond(Err(Fail::Other(e))),
         }
@@ -1056,6 +1085,8 @@ mod tests {
         let i = b["discharge"]["current"]["value"].as_f64().unwrap();
         let q = b["discharge"]["charge_c"].as_f64().unwrap();
         assert!(i > 0.0 && (q - i * 300.0).abs() < 1e-9);
+        assert_eq!(b["discharge"]["viscosity_warning"], json!(true));
+        assert_eq!(b["viscosity_warning"], json!(true));
         // Three cells in series electrolyze acidified water: 2:1 gas.
         run(&mut file, &mut lab, daniell());
         run(&mut file, &mut lab, daniell());
@@ -1294,4 +1325,3 @@ mod tests {
         assert!(parse_steps("[{\"kind\": \"melt\"}]").is_err());
     }
 }
-

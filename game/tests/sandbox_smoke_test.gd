@@ -250,6 +250,7 @@ func run() -> void:
 	if part("ceramics"): await ceramics()
 	if part("fertilizer"): await fertilizer()
 	if part("fat1c"): await fat1c()
+	if part("elec"): await elec()
 	if part("ui4"): await ui4()
 	if part("ui3"): await ui3()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
@@ -1591,11 +1592,11 @@ func ui4() -> void:
 	if menu == null: return
 	check(row.find_child("ResearchLaboratory", true, false) != null and row.find_child("ResearchBench", true, false) != null, "UI4 the laboratory and bench choices are in the header")
 	var popup := menu.get_popup()
-	var expected := ["lab_bench.build_header.button", "sulfuric_panel.title", "metallurgy_panel.title", "ceramics_panel.title", "soap_panel.title", "fertilizer_panel.title", "lab_bench.build_header.button_2"]
+	var expected := ["lab_bench.build_header.button", "sulfuric_panel.title", "metallurgy_panel.title", "ceramics_panel.title", "soap_panel.title", "fertilizer_panel.title", "elec_panel.title", "lab_bench.build_header.button_2"]
 	check(popup.item_count == expected.size(), "UI4 the menu has %d screens (%d)" % [expected.size(), popup.item_count])
 	for index in range(mini(popup.item_count, expected.size())):
 		check(popup.get_item_text(index) == tr(expected[index]) and not popup.is_item_disabled(index), "UI4 menu item %d is %s" % [index, expected[index]])
-	for name in ["OpenAmmoniaRecovery", "OpenSulfuricAcid", "OpenMetallurgy", "OpenCeramics", "OpenSoap", "OpenFertilizer"]:
+	for name in ["OpenAmmoniaRecovery", "OpenSulfuricAcid", "OpenMetallurgy", "OpenCeramics", "OpenSoap", "OpenFertilizer", "OpenElectro"]:
 		check(row.find_child(name, true, false) == null, "UI4 no separate header button " + name)
 	for name in ["SaveExperiment", "LoadExperiment", "ResetExperiment"]:
 		check(row.find_child(name, true, false) is Button, "UI4 the header keeps the button " + name)
@@ -1657,3 +1658,237 @@ func ui4_capture(name: String) -> void:
 	for index in range(6): await process_frame
 	await RenderingServer.frame_post_draw
 	check(root.get_texture().get_image().save_png(capture_dir.path_join("ui4-" + name + ".png")) == OK, "capture ui4 " + name)
+
+
+func elec1c_capture(name: String) -> void:
+	if capture_dir.is_empty(): return
+	for index in range(6): await process_frame
+	await RenderingServer.frame_post_draw
+	check(root.get_texture().get_image().save_png(capture_dir.path_join("elec1c-" + name + ".png")) == OK, "capture elec1c " + name)
+
+
+func elec1c_clean(panel: Node, where: String) -> void:
+	var text := met1c_text(panel)
+	for token in ["TODO", "elec-", "elec_panel.", "metallurgy_panel.", "ceramics_panel.", "fertilizer_panel.", "RUST_", "%s", "%d", "{"]:
+		check(not text.contains(token), "ELEC1c " + where + " shows no internal text " + token)
+
+
+func elec1c_deliver(panel: Control) -> void:
+	var job: Dictionary = PanelWork.pending("elec")
+	check(not job.is_empty() and job.get("expected_day") != null, "ELEC1c the work is pending with its day")
+	if job.is_empty(): return
+	var day := int(sandbox.state().day)
+	check(sandbox.advance_days(maxi(1, int(job.expected_day) - day)).get("ok", false), "ELEC1c days pass")
+	panel.refresh()
+	await frames()
+	check(PanelWork.pending("elec").is_empty(), "ELEC1c the work has arrived")
+
+
+func elec1c_request(panel: Control, what: String) -> bool:
+	var response: Dictionary = panel.request_draft()
+	check(response.get("ok", false), "ELEC1c " + what + " is requested " + panel.status.text)
+	return response.get("ok", false)
+
+
+func elec1c_choose_option(control: OptionButton, prefix: String) -> bool:
+	for i in control.item_count:
+		if control.get_item_text(i).begins_with(prefix):
+			control.select(i)
+			control.item_selected.emit(i)
+			return true
+	return false
+
+
+func elec() -> void:
+	PanelWork = load("res://scripts/research_panel_work.gd")
+	sandbox.research_time = true
+	sandbox.background_compute = false
+	await navigate("lab_bench")
+	var bench: Control = current_scene
+	check(BenchMenu.text(bench, "OpenElectro") == tr("elec_panel.title"), "ELEC1c the bench's experiment menu lists the electro screen")
+	check(BenchMenu.choose(bench, "OpenElectro"), "ELEC1c the electro screen is chosen from the menu")
+	await frames()
+	var panel: Control = bench.find_child("ElecPanel", true, false)
+	check(panel != null, "ELEC1c the panel opens")
+	if panel == null: return
+	for column in ["ElecSamplesScroll", "ElecOperationsScroll", "ElecNotebookScroll"]:
+		var scroll: Control = panel.find_child(column, true, false)
+		check(scroll != null and scroll.get_global_rect().end.x <= 1281, "ELEC1c three columns on the screen: " + column)
+	check(panel.tab_battery.button_pressed and panel.tab_battery.text == tr("elec_panel.tab.battery") and panel.tab_electrolysis.text == tr("elec_panel.tab.electrolysis"), "ELEC1c battery and electrolysis tabs")
+	var expected_stocks := [
+		tr("elec_panel.name.zinc_plate"), tr("elec_panel.name.copper_plate"), tr("elec_panel.name.platinum_strip"), tr("elec_panel.name.graphite_rod"),
+		tr("elec_panel.name.cuso4_1m"), tr("elec_panel.name.cuso4_05m"), tr("elec_panel.name.cuso4_005m"), tr("elec_panel.name.znso4_1m"),
+		tr("elec_panel.name.h2so4_1m"), tr("elec_panel.name.na2so4_05m"), tr("elec_panel.name.k2so4_05m"), tr("elec_panel.name.kcl_1m"), tr("elec_panel.name.water"),
+		tr("elec_panel.name.chalcanthite"), tr("elec_panel.name.goslarite"),
+	]
+	for index in expected_stocks.size():
+		check(index < panel.source_choice.item_count and panel.source_choice.get_item_text(index).begins_with(expected_stocks[index]), "ELEC1c standard stock order %d" % index)
+	check(panel.instrument_status.text == tr("lab_bench.measurement_parts.text"), "ELEC1c voltmeter starts uncalibrated")
+
+	# 1. Uncalibrated Daniell cell OCV (> 1.15 V) -> baseline observation & prior prediction (1.10 +/- 0.02 V).
+	(panel.find_child("AssembleDaniell", true, false) as Button).pressed.emit()
+	(panel.find_child("MeasureVoltage", true, false) as Button).pressed.emit()
+	check(panel.draft_action(panel._draft_steps()) == "measure_voltage", "ELEC1c measure_voltage action chosen for draft")
+	if elec1c_request(panel, "uncalibrated OCV"): await elec1c_deliver(panel)
+	var uncal_v: Variant = panel._bench().get("voltage")
+	check(uncal_v is Dictionary and not bool(uncal_v.get("calibrated", true)) and float(uncal_v.get("value", 0.0)) > 1.15, "ELEC1c uncalibrated OCV biased above 1.15 V")
+	panel.claim.text = "elec1c daniell emf claim"
+	check(panel.create_claim().get("ok", false), "ELEC1c claim created")
+	check(panel.link_evidence().get("ok", false), "ELEC1c OCV baseline observation linked")
+	panel.predicted.value = 1.10
+	panel.tolerance.value = 0.02
+	check(panel.predicted_label.text == (tr("elec_panel.predict_emf") % "1.10"), "ELEC1c EMF prediction label matches spec")
+	check(panel.predict().get("ok", false), "ELEC1c EMF prediction registered")
+
+	# 2. Calibrate voltmeter (job: 「電気の実験：校正する」), assemble Daniell #2, discharge across 10 ohm, validate EMF.
+	(panel.find_child("ElecCalibrate", true, false) as Button).pressed.emit()
+	if elec1c_request(panel, "calibrate voltmeter"):
+		await frames()
+		var cal_named := false
+		for item: Dictionary in sandbox.research_state().get("jobs", []):
+			if PanelWork.ResearchJobs.job_name(item) == (tr("research_work.job.panel_name") % [tr("elec_panel.title"), tr("elec_panel.calibrate")]):
+				cal_named = true
+		check(cal_named, "ELEC1c calibration job named panel:calibrate")
+		await elec1c_deliver(panel)
+	check(panel.instrument_status.text == tr("lab_bench.measurement_parts.calibration"), "ELEC1c voltmeter is now calibrated")
+	(panel.find_child("AssembleDaniell", true, false) as Button).pressed.emit()
+	panel.discharge_minutes.value = 0.3
+	panel.discharge_resistance.value = 10.0
+	(panel.find_child("DischargeBattery", true, false) as Button).pressed.emit()
+	(panel.find_child("MeasureVoltage", true, false) as Button).pressed.emit()
+	(panel.find_child("WeighBattery", true, false) as Button).pressed.emit()
+	(panel.find_child("ObserveBattery", true, false) as Button).pressed.emit()
+	if elec1c_request(panel, "calibrated Daniell discharge and EMF"): await elec1c_deliver(panel)
+	var cal_v: Variant = panel._bench().get("voltage")
+	check(cal_v is Dictionary and bool(cal_v.get("calibrated", false)) and absf(float(cal_v.get("value", 0.0)) - 1.10) < 0.02, "ELEC1c calibrated EMF near 1.10 V")
+	panel.role.select(1)
+	check(panel.link_evidence().get("ok", false), "ELEC1c EMF validation linked")
+	var cid: int = panel._claim_id()
+	check(workspace.notebook.set_hypothesis(cid, "Zn-Cu Daniell cell has about 1.10 V OCV").get("ok", false), "ELEC1c hypothesis set")
+	var assessed: Dictionary = workspace.notebook.assess_claim(cid).get("assessment", {})
+	check(str(assessed.get("stage", "")) == "Verified", "ELEC1c EMF claim verified: " + JSON.stringify(assessed))
+	panel.role.select(0)
+	panel.refresh()
+	await frames()
+	var bat_text := met1c_text(panel.results)
+	check(bat_text.contains(" V") and bat_text.contains(" A") and bat_text.contains(" C") and bat_text.contains(tr("elec_panel.note.viscosity")), "ELEC1c battery readings and viscosity warning shown")
+	check(met1c_text(panel.records).contains(tr("saved_text.elec.discharge")) and met1c_text(panel.records).contains(tr("saved_text.elec.emf")), "ELEC1c records show discharge and EMF methods")
+	elec1c_clean(panel, "battery")
+	await panel._scroll_to_results()
+	await elec1c_capture("battery")
+
+	# 3. Prepare solution & assemble 3rd Daniell cell cleanly before electrolysis.
+	(panel.find_child("PrepareSolution", true, false) as Button).pressed.emit()
+	(panel.find_child("AssembleDaniell", true, false) as Button).pressed.emit()
+	if elec1c_request(panel, "prepare solution and 3rd Daniell cell"): await elec1c_deliver(panel)
+	check(elec1c_choose_option(panel.source_choice, tr("elec_panel.name.prepared_copper_sulfate")), "ELEC1c prepared copper sulfate listed")
+
+	# 4. Copper coulometer with power supply (0.25 A, 0.5 min) -> both electrodes weighed + fresh copper deposit.
+	panel.tab_electrolysis.pressed.emit()
+	await frames()
+	check(panel.tab_electrolysis.button_pressed, "ELEC1c switched to electrolysis tab")
+	check(elec1c_choose_option(panel.cell_anode, tr("elec_panel.name.copper_plate")), "ELEC1c choose Cu anode")
+	check(elec1c_choose_option(panel.cell_cathode, tr("elec_panel.name.copper_plate")), "ELEC1c choose Cu cathode")
+	check(elec1c_choose_option(panel.cell_bath, tr("elec_panel.name.cuso4_1m")), "ELEC1c choose CuSO4 1M bath")
+	panel.cell_anode_grams.value = 20.0
+	panel.cell_cathode_grams.value = 20.0
+	panel.cell_bath_grams.value = 200.0
+	panel.supply_current.value = 0.25
+	panel.supply_minutes.value = 0.5
+	(panel.find_child("AssembleElectrolysis", true, false) as Button).pressed.emit()
+	(panel.find_child("ElectrolyzeSupply", true, false) as Button).pressed.emit()
+	(panel.find_child("WeighElectrolysis", true, false) as Button).pressed.emit()
+	(panel.find_child("ObserveElectrolysis", true, false) as Button).pressed.emit()
+	if elec1c_request(panel, "copper coulometer"): await elec1c_deliver(panel)
+	var cat_lbl := panel.find_child("ElecWeigh_cathode", true, false) as Label
+	var an_lbl := panel.find_child("ElecWeigh_anode", true, false) as Label
+	check(cat_lbl != null and an_lbl != null and cat_lbl.text.begins_with(tr("elec_panel.obs.cathode")) and an_lbl.text.begins_with(tr("elec_panel.obs.anode")), "ELEC1c both electrodes weighed")
+	check(met1c_text(panel.results).contains(tr("elec_panel.obs.fresh_copper_deposit")), "ELEC1c fresh copper deposit observed")
+	check(met1c_text(panel.records).contains(tr("saved_text.elec.electrolysis").format({"source": tr("elec_panel.source.supply")})), "ELEC1c power supply electrolysis recorded")
+	elec1c_clean(panel, "copper coulometer")
+	await panel._scroll_to_results()
+	await elec1c_capture("copper")
+
+	# 5. Disassemble copper cell, then 3 Daniell cells in series electrolyzing 1 mol/kg H2SO4 -> 2:1 gas volume.
+	(panel.find_child("DisassembleElectrolysis", true, false) as Button).pressed.emit()
+	check(elec1c_choose_option(panel.cell_anode, tr("elec_panel.name.platinum_strip")), "ELEC1c choose Pt anode")
+	check(elec1c_choose_option(panel.cell_cathode, tr("elec_panel.name.platinum_strip")), "ELEC1c choose Pt cathode")
+	check(elec1c_choose_option(panel.cell_bath, tr("elec_panel.name.h2so4_1m")), "ELEC1c choose H2SO4 1M bath")
+	panel.cell_anode_grams.value = 15.0
+	panel.cell_cathode_grams.value = 15.0
+	panel.cell_bath_grams.value = 200.0
+	(panel.find_child("AssembleElectrolysis", true, false) as Button).pressed.emit()
+	panel.battery_count.value = 3
+	panel.battery_wiring.select(0)
+	panel.electrolysis_battery_minutes.value = 2.0
+	(panel.find_child("ElectrolyzeBattery", true, false) as Button).pressed.emit()
+	(panel.find_child("ObserveElectrolysis", true, false) as Button).pressed.emit()
+	if elec1c_request(panel, "battery water electrolysis"): await elec1c_deliver(panel)
+	var water_text := met1c_text(panel.results)
+	check(water_text.contains(tr("elec_panel.note.power_supply")) == false and met1c_text(panel.electrolysis_center).contains(tr("elec_panel.note.power_supply")), "ELEC1c power supply MutedLabel sits under supply op")
+	check(water_text.contains(tr("elec_panel.obs.cathode_gas")) and water_text.contains(tr("elec_panel.note.viscosity")), "ELEC1c water electrolysis bubbling & battery viscosity note")
+	elec1c_clean(panel, "water electrolysis")
+	await panel._scroll_to_results()
+	await elec1c_capture("water")
+
+	(panel.find_child("MeasureGas", true, false) as Button).pressed.emit()
+	if elec1c_request(panel, "measure gas volumes"): await elec1c_deliver(panel)
+	var gases: Array = panel._bench().get("gas", [])
+	var cat_ml := 0.0
+	var an_ml := 0.0
+	var cat_err := 0.0
+	var an_err := 0.0
+	for g: Dictionary in gases:
+		if str(g.get("tag", "")) == "cathode_gas":
+			cat_ml = float(g.volume.value) * 1e6
+			cat_err = float(g.volume.maximum_error) * 1e6
+		elif str(g.get("tag", "")) == "anode_gas":
+			an_ml = float(g.volume.value) * 1e6
+			an_err = float(g.volume.maximum_error) * 1e6
+	check(cat_ml > 0.7 and an_ml > 0.3 and absf(cat_ml - 2.0 * an_ml) <= cat_err + 2.0 * an_err + 0.05, "ELEC1c gas volume ratio ~2:1 (%s vs %s)" % [cat_ml, an_ml])
+	var gas_text := met1c_text(panel.results)
+	check(gas_text.contains(" mL（") and gas_text.contains("kPa"), "ELEC1c gas burette reading shown")
+	elec1c_clean(panel, "gas volume")
+	await panel._scroll_to_results()
+	await elec1c_capture("gas")
+
+	# 6. Chloride refusal leaves bench unchanged + all 12 refusal codes + disassemble battery + UI3 + save/load.
+	var exported: String = panel.session.export_json()
+	check(elec1c_choose_option(panel.cell_anode, tr("elec_panel.name.graphite_rod")), "ELEC1c choose graphite anode for KCl")
+	check(elec1c_choose_option(panel.cell_cathode, tr("elec_panel.name.graphite_rod")), "ELEC1c choose graphite cathode for KCl")
+	check(elec1c_choose_option(panel.cell_bath, tr("elec_panel.name.kcl_1m")), "ELEC1c choose KCl 1M bath")
+	(panel.find_child("AssembleElectrolysis", true, false) as Button).pressed.emit()
+	check(not panel.request_draft().get("ok", true) and panel.status.text == tr("elec_panel.refusal.unsupported_chloride"), "ELEC1c chloride refusal: " + panel.status.text)
+	check(panel.session.export_json() == exported, "ELEC1c refusal leaves bench unchanged")
+	await elec1c_capture("refusal")
+	panel.clear_draft()
+	for code in panel.REFUSALS:
+		check(panel.refusal_text({"error": {"kind": "electro", "code": code}}) != panel.refusal_text({"error": {"kind": "electro", "code": "input"}}), "ELEC1c refusal text for " + code)
+
+	panel.tab_battery.pressed.emit()
+	await frames()
+	(panel.find_child("DisassembleBattery", true, false) as Button).pressed.emit()
+	if elec1c_request(panel, "disassemble battery"): await elec1c_deliver(panel)
+	check(elec1c_choose_option(panel.source_choice, tr("elec_panel.name.used_zinc_plate")), "ELEC1c used zinc plate listed")
+	check(elec1c_choose_option(panel.source_choice, tr("elec_panel.name.used_liquid")), "ELEC1c used liquid listed")
+
+	# UI3 off-main-thread estimate.
+	sandbox.background_compute = true
+	(panel.find_child("ObserveBattery", true, false) as Button).pressed.emit()
+	check(not panel._estimating.is_empty() and not panel.draft_estimate.visible, "ELEC1c UI3 estimate runs off main thread")
+	check(await until(func(): return panel._estimating.is_empty()), "ELEC1c UI3 estimate arrives")
+	check(panel.draft_estimate.visible, "ELEC1c UI3 estimate is shown")
+	sandbox.background_compute = false
+	panel.clear_draft()
+
+	# Save and load preserves ElecSession.
+	var facility: Node = root.get_node("FacilityWorkspace")
+	if facility.ensure_data().layout.units.is_empty():
+		facility.data = load("res://scripts/facility_data.gd").new()
+		facility.data.set_scale("LAB")
+	exported = panel.session.export_json()
+	check(workspace.save_workspace(SAVE).get("ok", false), "ELEC1c workspace saves")
+	var loaded: Dictionary = workspace.load_workspace(SAVE)
+	check(loaded.get("ok", false) and workspace.ensure_elec().export_json() == exported, "ELEC1c bench identical after reload")
+	panel.get_parent().queue_free()
+	await frames()

@@ -17,6 +17,7 @@ use crate::{LabError, model::*};
 pub(crate) const REFERENCE_K: f64 = 298.15;
 pub(crate) const WATER_MOLAR_KG: f64 = 0.018015;
 
+#[derive(Clone)]
 pub(crate) struct Chemistry {
     pub brine_mode: bool,
     pub elements: ElementTable,
