@@ -1504,8 +1504,7 @@ impl RegionalIndustry {
         } else {
             None
         };
-        let grams_per_day = soap
-            .map_or(grams_per_day, |s| s.batch_fat_grams.div_ceil(4));
+        let grams_per_day = soap.map_or(grams_per_day, |s| s.batch_fat_grams.div_ceil(4));
         if grams_per_day == 0 || grams_per_day > settings.max_grams_per_day {
             return Err(refusal(WorksRefusal::InvalidRate));
         }
@@ -1619,6 +1618,7 @@ impl RegionalIndustry {
             furnace,
             kiln,
             None,
+            true,
             economy,
             ledger_region,
         )
@@ -1632,6 +1632,32 @@ impl RegionalIndustry {
         economy: &mut crate::Economy,
         ledger_region: crate::LedgerRegion,
     ) -> Result<u64> {
+        self.build_soap_works_with_market(region, position, soap, true, economy, ledger_region)
+    }
+
+    /// Planet-layer entry point that defers `ensure_soap_market` to `World`,
+    /// which knows every region's city intake water hardness.
+    pub fn build_soap_works_for_planet_in(
+        &mut self,
+        region: &Region,
+        position: Position,
+        soap: SoapInput,
+        economy: &mut crate::Economy,
+        ledger_region: crate::LedgerRegion,
+    ) -> Result<u64> {
+        self.build_soap_works_with_market(region, position, soap, false, economy, ledger_region)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn build_soap_works_with_market(
+        &mut self,
+        region: &Region,
+        position: Position,
+        soap: SoapInput,
+        start_soap_market: bool,
+        economy: &mut crate::Economy,
+        ledger_region: crate::LedgerRegion,
+    ) -> Result<u64> {
         let rate_g = soap.batch_fat_grams.div_ceil(4);
         self.build_works_inner(
             region,
@@ -1642,6 +1668,7 @@ impl RegionalIndustry {
             None,
             None,
             Some(soap),
+            start_soap_market,
             economy,
             ledger_region,
         )
@@ -1658,6 +1685,7 @@ impl RegionalIndustry {
         furnace: Option<FurnaceInput>,
         kiln: Option<KilnForm>,
         soap: Option<SoapInput>,
+        start_soap_market: bool,
         economy: &mut crate::Economy,
         ledger_region: crate::LedgerRegion,
     ) -> Result<u64> {
@@ -1693,21 +1721,19 @@ impl RegionalIndustry {
             WorksKind::LimeKiln => {
                 account.ensure_ware_market(crate::Ware::Lime)?;
             }
-            WorksKind::SoapWorks => {
-                if !account.soap_market_started() {
-                    let h = next
-                        .environment
-                        .intakes()
-                        .first()
-                        .and_then(|i| {
-                            next.environment
-                                .water_hardness_caco3_mg_l(i.water_node)
-                                .ok()
-                                .flatten()
-                        })
-                        .unwrap_or(0.0);
-                    account.ensure_soap_market(BTreeMap::from([(1, h)]))?;
-                }
+            WorksKind::SoapWorks if start_soap_market && !account.soap_market_started() => {
+                let h = next
+                    .environment
+                    .intakes()
+                    .first()
+                    .and_then(|i| {
+                        next.environment
+                            .water_hardness_caco3_mg_l(i.water_node)
+                            .ok()
+                            .flatten()
+                    })
+                    .unwrap_or(0.0);
+                account.ensure_soap_market(BTreeMap::from([(1, h)]))?;
             }
             _ => {}
         }

@@ -7,7 +7,7 @@ use std::{collections::BTreeMap, sync::OnceLock};
 use serde::{Deserialize, Serialize};
 
 use super::{
-    Amounts, Error, FAT_ASH_RECORD, Lot, MATERIAL_MIX, MATERIAL_SOAP,
+    Amounts, Error, FAT_ASH_RECORD, Lot, MATERIAL_MIX, MATERIAL_SOAP, REAGENT_IMPURITY_RECORD,
     causticize::{CausticizeSettings, causticize},
     check_conserved,
     kettle::{SaltSettings, SaponifySettings, salt_out, saponify, take_out},
@@ -191,7 +191,10 @@ pub fn run_batch(
     elements: &ElementTable,
 ) -> Result<SoapBatchOutput, Error> {
     let settings = works_settings()?;
-    let fat_kg = input.fat.mass_kg(elements).map_err(|e| Error::Data(e.to_string()))?;
+    let fat_kg = input
+        .fat
+        .mass_kg(elements)
+        .map_err(|e| Error::Data(e.to_string()))?;
     if !(fat_kg.is_finite() && fat_kg > 0.0) {
         return Err(Error::Input("fat mass must be positive"));
     }
@@ -226,9 +229,12 @@ pub fn run_batch(
         },
         elements,
     )?;
-    let caust_liquor_kg = caust_pot.mass_kg(elements).map_err(|e| Error::Data(e.to_string()))?;
-    let causticizers =
-        (caust_liquor_kg / 1000.0 / settings.works.causticizer_volume_m3).ceil().max(1.0) as u64;
+    let caust_liquor_kg = caust_pot
+        .mass_kg(elements)
+        .map_err(|e| Error::Data(e.to_string()))?;
+    let causticizers = (caust_liquor_kg / 1000.0 / settings.works.causticizer_volume_m3)
+        .ceil()
+        .max(1.0) as u64;
 
     // 2. Boil & saponify (with kettle wash water bringing hardness into contact with soap)
     let boil_charge = mix_lots(&[input.fat, &caust_res.lye, input.water_kettle]);
@@ -244,8 +250,8 @@ pub fn run_batch(
     // 3. Open-kettle boiling steam evaporation prior to salting out
     let mut off_gas_mol = sap.off_gas_mol.clone();
     let mut boil_amt = Amounts::of(&sap.product, elements)?;
-    let h2o_mm = species_molar_mass_formula("H2O", elements)
-        .map_err(|e| Error::Data(e.to_string()))?;
+    let h2o_mm =
+        species_molar_mass_formula("H2O", elements).map_err(|e| Error::Data(e.to_string()))?;
     let target_evap_mol = (settings.formulation.evap_steam_per_fat_kg * fat_kg) / h2o_mm;
     let evap_mol = target_evap_mol.min(boil_amt.water * 0.45).max(0.0);
     boil_amt.water -= evap_mol;
@@ -253,12 +259,38 @@ pub fn run_batch(
         *off_gas_mol.entry("H2O".into()).or_default() += evap_mol;
     }
     let evap_steam_kg = evap_mol * h2o_mm;
-    let concentrated = boil_amt.lot(MATERIAL_MIX, &input.fat.origin);
 
-    // 4. Salt out & take out curd + spent lye
+    // 4. Salt out & take out curd + spent lye (industrial salt may carry moisture
+    // and co-crystallized evaporite ions/impurities alongside NaCl).
+    let mut salt_amt = Amounts::of(input.salt, elements)?;
+    let na_cl = salt_amt.solid(crate::soap::Solid::Salt);
+    if na_cl <= 0.0
+        || salt_amt.chains() > 0.0
+        || salt_amt.glyceryl > 0.0
+        || salt_amt.glycerol > 0.0
+        || salt_amt.solid(crate::soap::Solid::SodaAsh) > 0.0
+        || salt_amt.solid(crate::soap::Solid::Portlandite) > 0.0
+        || salt_amt.solid(crate::soap::Solid::Calcite) > 0.0
+        || salt_amt.solid(crate::soap::Solid::Quicklime) > 0.0
+    {
+        return Err(Error::Input("salt out with common salt"));
+    }
+    *salt_amt.solid_mut(crate::soap::Solid::Salt) = 0.0;
+    let pure_salt_amt = Amounts {
+        solids: {
+            let mut x = [0.0; crate::soap::SOLIDS.len()];
+            x[crate::soap::Solid::Salt as usize] = na_cl;
+            x
+        },
+        ..Amounts::default()
+    };
+    let with_salt_brine = boil_amt
+        .plus(&salt_amt)
+        .lot(MATERIAL_MIX, &input.fat.origin);
+    let pure_salt = pure_salt_amt.lot(crate::soap::MATERIAL_SALT, &input.salt.origin);
     let salted = salt_out(
-        &concentrated,
-        input.salt,
+        &with_salt_brine,
+        &pure_salt,
         SaltSettings {
             rest_s: settings.kettle.salt_rest_hours * 3600.0,
         },
@@ -293,7 +325,11 @@ pub fn run_batch(
     }
     let mut kept_inert = Vec::new();
     for c in curd_amt.inert.drain(..) {
-        if matches!(&c, Component::Unresolved { record, .. } if record == FAT_ASH_RECORD) {
+        if matches!(
+            &c,
+            Component::Unresolved { record, .. }
+                if record == FAT_ASH_RECORD || record == REAGENT_IMPURITY_RECORD
+        ) {
             scum_amt.inert.push(c);
         } else {
             kept_inert.push(c);
@@ -332,7 +368,9 @@ pub fn run_batch(
 
     let total_soap_mol: f64 = curd_amt.soap.values().sum();
     let pure_soap_kg = curd_amt.soap_kg(elements)?;
-    let soap_lot_kg = soap_lot.mass_kg(elements).map_err(|e| Error::Data(e.to_string()))?;
+    let soap_lot_kg = soap_lot
+        .mass_kg(elements)
+        .map_err(|e| Error::Data(e.to_string()))?;
     let active_fraction = if soap_lot_kg > 0.0 {
         pure_soap_kg / soap_lot_kg
     } else {
@@ -355,7 +393,8 @@ pub fn run_batch(
     let ambient_c = 25.0_f64;
     let dt_caust = (settings.causticize.temperature_c - ambient_c).max(0.0);
     let dt_boil = (settings.kettle.boil_temperature_c - ambient_c).max(0.0);
-    let dt_reheat = (settings.kettle.boil_temperature_c - settings.causticize.temperature_c).max(0.0);
+    let dt_reheat =
+        (settings.kettle.boil_temperature_c - settings.causticize.temperature_c).max(0.0);
     let lye_kg = caust_res
         .lye
         .mass_kg(elements)
@@ -371,10 +410,8 @@ pub fn run_batch(
     let evap_j = evap_steam_kg * th.water_latent_j_per_kg;
     let area_m2 = th.reference_surface_area_m2
         * (fat_kg / settings.works.reference_fat_kg_per_batch).powf(th.area_exponent);
-    let wall_j = area_m2
-        * th.surface_loss_w_per_m2_k
-        * dt_boil
-        * (th.heating_hours_per_batch * 3600.0);
+    let wall_j =
+        area_m2 * th.surface_loss_w_per_m2_k * dt_boil * (th.heating_hours_per_batch * 3600.0);
     let total_j = sensible_j + evap_j + wall_j;
 
     Ok(SoapBatchOutput {

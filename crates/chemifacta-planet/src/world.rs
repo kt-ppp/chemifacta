@@ -1243,7 +1243,7 @@ impl World {
     ) -> Result<u64> {
         self.factory_allowed(number)?;
         let id = self.with_region(number, |region, industry, economy| {
-            Ok(industry.build_soap_works_in(
+            Ok(industry.build_soap_works_for_planet_in(
                 region,
                 position,
                 soap,
@@ -1261,7 +1261,9 @@ impl World {
         works: u64,
         soap: chemifacta_economy::regional::works::SoapInput,
     ) -> Result<()> {
-        self.with_region(number, |_, industry, _| Ok(industry.set_soapworks(works, soap)?))
+        self.with_region(number, |_, industry, _| {
+            Ok(industry.set_soapworks(works, soap)?)
+        })
     }
     /// FAT1d 「泥とかすを処分する」 silver cost in region `number`.
     pub fn mud_scum_disposal_silver(&self, number: RegionNumber) -> Result<u64> {
@@ -1358,7 +1360,10 @@ impl World {
     }
     /// FAT1d: sell region `number`'s warehouse soap at its city market, booking
     /// regional haul freight after the receipt.
-    pub fn sell_soap(&mut self, number: RegionNumber) -> Result<chemifacta_economy::MarketSaleReport> {
+    pub fn sell_soap(
+        &mut self,
+        number: RegionNumber,
+    ) -> Result<chemifacta_economy::MarketSaleReport> {
         self.with_region(number, |region, industry, economy| {
             let item = chemifacta_economy::regional::works::SOAP;
             let kg = industry.works_item_kg(item)?;

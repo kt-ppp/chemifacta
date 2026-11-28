@@ -249,6 +249,11 @@ const LEDGER_EXACT := {
 	# CH1b: lead-chamber raw materials (existing catalog wording).
 	"黄鉄鉱": "planet.resource.pyrite",
 	"硝石": "sulfuric_panel.reagent_nitre",
+	# FAT1d: soap feedstock purchases, soap sales, and soap works.
+	"獣脂": "works.item.tallow",
+	"ヤシ油": "works.item.coconut_oil",
+	"石けん": "works.item.soap",
+	"石けん工場": "works.name.soap_works",
 }
 
 ## Clients of the founding region's orders (generated, data/economy/orders.toml

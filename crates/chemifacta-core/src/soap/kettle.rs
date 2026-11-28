@@ -16,8 +16,8 @@ use crate::{
 
 use super::{
     Amounts, Chain, ChainAmount, Error, Ion, MATERIAL_MIX, MATERIAL_SALTED, MATERIAL_SOAP,
-    MATERIAL_SPENT_LYE, Solid, add_to, chain_list, check_conserved, element_mol_of, params::params,
-    take_proportional, total,
+    MATERIAL_SPENT_LYE, REAGENT_IMPURITY_RECORD, Solid, add_to, chain_list, check_conserved,
+    element_mol_of, params::params, take_proportional, total,
 };
 
 /// What one boil did, mol.
@@ -450,12 +450,13 @@ pub fn take_out(kettle: &Lot, elements: &ElementTable) -> Result<TakeOutResult, 
     curd.acyl = std::mem::take(&mut lower.acyl);
     curd.acid = std::mem::take(&mut lower.acid);
     curd.glyceryl = std::mem::take(&mut lower.glyceryl);
-    // Unsaponifiable matter rises with the curd; minerals settle.
-    let (up, down): (Vec<Component>, Vec<Component>) = lower
-        .inert
-        .iter()
-        .cloned()
-        .partition(|c| matches!(c, Component::Unresolved { .. }));
+    // Unsaponifiable fat matter rises with the curd; minerals and reagent impurities settle.
+    let (up, down): (Vec<Component>, Vec<Component>) = lower.inert.iter().cloned().partition(|c| {
+        matches!(
+            c,
+            Component::Unresolved { record, .. } if record != REAGENT_IMPURITY_RECORD
+        )
+    });
     curd.inert = up;
     lower.inert = down;
     // The curd's water holds the liquor at the lye's composition.

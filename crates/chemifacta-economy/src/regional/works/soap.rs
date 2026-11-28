@@ -21,9 +21,10 @@
 use super::*;
 use chemifacta_core::{
     kiln::{self, Fuel},
-    metallurgy::lot::{Component, species_molar_mass_formula},
+    metallurgy::lot::{Component, species_molar_mass, species_molar_mass_formula},
     soap::{
-        self, Amounts, IONS, Ion, MATERIAL_WATER, SALT_RECORD,
+        self, Amounts, IONS, Ion, MATERIAL_SODA_ASH, MATERIAL_WATER, REAGENT_IMPURITY_RECORD,
+        SALT_RECORD, SODA_RECORD,
         works::{SoapBatchInput, run_batch, works_settings},
     },
 };
@@ -44,38 +45,109 @@ pub(super) fn checked_soap(settings: &WorksSettings, input: SoapInput) -> Result
     Ok(input)
 }
 
-fn salt_lot(stock: &Stock) -> Result<Lot> {
+fn push_ion_pair(
+    components: &mut Vec<Component>,
+    cation: Ion,
+    anion: Ion,
+    cation_stoich: f64,
+    anion_stoich: f64,
+    mol: f64,
+) {
+    components.push(Component::Chemical {
+        record: cation.record().into(),
+        formula: cation.formula().into(),
+        phase: "aq".into(),
+        mol: cation_stoich * mol,
+    });
+    components.push(Component::Chemical {
+        record: anion.record().into(),
+        formula: anion.formula().into(),
+        phase: "aq".into(),
+        mol: anion_stoich * mol,
+    });
+}
+
+fn reagent_lot_from_stock(
+    stock: &Stock,
+    material: &str,
+    origin: &str,
+    map_soda: bool,
+) -> Result<Lot> {
     let e = elements()?;
-    let nacl = Chemical::new(SALT_FORMULA, Phase::Solid)?;
-    let h2o = Chemical::new("H2O", Phase::Liquid)?;
+    let nacl_s = Chemical::new(SALT_FORMULA, Phase::Solid)?;
+    let nacl_aq = Chemical::new(SALT_FORMULA, Phase::Aqueous)?;
+    let h2o_l = Chemical::new("H2O", Phase::Liquid)?;
+    let cacl2_s = Chemical::new("CaCl2", Phase::Solid)?;
+    let cacl2_aq = Chemical::new("CaCl2", Phase::Aqueous)?;
+    let mgcl2_s = Chemical::new("MgCl2", Phase::Solid)?;
+    let mgcl2_aq = Chemical::new("MgCl2", Phase::Aqueous)?;
+    let soda_s = Chemical::new(super::kilns::SODA_ASH, Phase::Solid)?;
+    let caco3_s = Chemical::new("CaCO3", Phase::Solid)?;
+    let naoh_s = Chemical::new("NaOH", Phase::Solid)?;
     let mut components = Vec::new();
     for (c, m) in stock.entries() {
         let kg = m.0 as f64 / 1e9;
         if kg <= 0.0 {
             continue;
         }
-        if *c == nacl {
+        if *c == nacl_s || *c == nacl_aq {
             components.push(Component::Chemical {
                 record: SALT_RECORD.into(),
                 formula: SALT_FORMULA.into(),
                 phase: "s".into(),
                 mol: kg / species_molar_mass_formula(SALT_FORMULA, e).map_err(error)?,
             });
-        } else if *c == h2o {
+        } else if *c == h2o_l {
             components.push(Component::Chemical {
                 record: MATERIAL_WATER.into(),
                 formula: "H2O".into(),
                 phase: "l".into(),
                 mol: kg / species_molar_mass_formula("H2O", e).map_err(error)?,
             });
+        } else if *c == cacl2_s || *c == cacl2_aq {
+            let mol = kg / species_molar_mass_formula("CaCl2", e).map_err(error)?;
+            push_ion_pair(&mut components, Ion::Calcium, Ion::Chloride, 1.0, 2.0, mol);
+        } else if *c == mgcl2_s || *c == mgcl2_aq {
+            let mol = kg / species_molar_mass_formula("MgCl2", e).map_err(error)?;
+            push_ion_pair(
+                &mut components,
+                Ion::Magnesium,
+                Ion::Chloride,
+                1.0,
+                2.0,
+                mol,
+            );
+        } else if map_soda && *c == soda_s {
+            components.push(Component::Chemical {
+                record: SODA_RECORD.into(),
+                formula: super::kilns::SODA_ASH.into(),
+                phase: "s".into(),
+                mol: kg / species_molar_mass_formula(super::kilns::SODA_ASH, e).map_err(error)?,
+            });
+        } else if map_soda && *c == caco3_s {
+            components.push(Component::Phase {
+                species: Species::Calcite,
+                mol: kg / species_molar_mass(Species::Calcite, e).map_err(error)?,
+            });
+        } else if map_soda && *c == naoh_s {
+            let mol = kg / species_molar_mass_formula("NaOH", e).map_err(error)?;
+            push_ion_pair(&mut components, Ion::Sodium, Ion::Hydroxide, 1.0, 1.0, mol);
         } else {
             components.push(Component::Unresolved {
-                record: format!("salt:{}", c.formula()),
+                record: REAGENT_IMPURITY_RECORD.into(),
                 mass_kg: kg,
             });
         }
     }
-    Ok(Lot::new("material.salt", "salt", components))
+    Ok(Lot::new(material, origin, components))
+}
+
+fn salt_lot(stock: &Stock) -> Result<Lot> {
+    reagent_lot_from_stock(stock, "material.salt", "salt", false)
+}
+
+fn soap_soda_lot(stock: &Stock) -> Result<Lot> {
+    reagent_lot_from_stock(stock, MATERIAL_SODA_ASH, "soda-ash", true)
 }
 
 /// Convert drawn river `water_stock` into causticizing water `Lot`, kettle
@@ -89,7 +161,18 @@ pub fn river_water_parts(
     let mut amt = Amounts::default();
     let mut bystander = Stock::default();
     let mm = |f: &str| species_molar_mass_formula(f, e).map_err(error);
-    let ion_map: BTreeMap<&str, Ion> = IONS.iter().map(|(i, _, f)| (*f, *i)).collect();
+    let canon =
+        |f: &str, p: Phase| -> Result<String> { Ok(Chemical::new(f, p)?.formula().to_owned()) };
+    let f_h2o = canon("H2O", Phase::Liquid)?;
+    let f_nacl = canon("NaCl", Phase::Aqueous)?;
+    let f_cacl2 = canon("CaCl2", Phase::Aqueous)?;
+    let f_mgcl2 = canon("MgCl2", Phase::Aqueous)?;
+    let f_hcl = canon("HCl", Phase::Aqueous)?;
+    let f_naoh = canon("NaOH", Phase::Aqueous)?;
+    let mut ion_map: BTreeMap<String, (Ion, &'static str)> = BTreeMap::new();
+    for (ion, _, raw_formula) in IONS {
+        ion_map.insert(canon(raw_formula, Phase::Aqueous)?, (ion, raw_formula));
+    }
 
     for (c, m) in water_stock.entries() {
         let kg = m.0 as f64 / 1e9;
@@ -97,41 +180,80 @@ pub fn river_water_parts(
             continue;
         }
         let formula = c.formula();
-        match formula {
-            "H2O" => amt.water += kg / mm("H2O")?,
-            "C3H8O3" => amt.glycerol += kg / mm("C3H8O3")?,
-            "NaCl" => {
-                let mol = kg / mm("NaCl")?;
-                *amt.ion_mut(Ion::Sodium) += mol;
-                *amt.ion_mut(Ion::Chloride) += mol;
-            }
-            "CaCl2" => {
-                let mol = kg / mm("CaCl2")?;
-                *amt.ion_mut(Ion::Calcium) += mol;
-                *amt.ion_mut(Ion::Chloride) += 2.0 * mol;
-            }
-            "MgCl2" => {
-                let mol = kg / mm("MgCl2")?;
-                *amt.ion_mut(Ion::Magnesium) += mol;
-                *amt.ion_mut(Ion::Chloride) += 2.0 * mol;
-            }
-            "HCl" => {
-                let mol = kg / mm("HCl")?;
-                *amt.ion_mut(Ion::Hydrogen) += mol;
-                *amt.ion_mut(Ion::Chloride) += mol;
-            }
-            "NaOH" => {
-                let mol = kg / mm("NaOH")?;
-                *amt.ion_mut(Ion::Sodium) += mol;
-                *amt.ion_mut(Ion::Hydroxide) += mol;
-            }
-            _ => {
-                if let Some(&ion) = ion_map.get(formula) {
-                    *amt.ion_mut(ion) += kg / mm(formula)?;
-                } else {
-                    let s = Stock::new([(c.clone(), *m)])?;
+        if formula == f_h2o {
+            amt.water += kg / mm("H2O")?;
+        } else if formula == f_nacl {
+            let mol = kg / mm("NaCl")?;
+            *amt.ion_mut(Ion::Sodium) += mol;
+            *amt.ion_mut(Ion::Chloride) += mol;
+        } else if formula == f_cacl2 {
+            let mol = kg / mm("CaCl2")?;
+            *amt.ion_mut(Ion::Calcium) += mol;
+            *amt.ion_mut(Ion::Chloride) += 2.0 * mol;
+        } else if formula == f_mgcl2 {
+            let mol = kg / mm("MgCl2")?;
+            *amt.ion_mut(Ion::Magnesium) += mol;
+            *amt.ion_mut(Ion::Chloride) += 2.0 * mol;
+        } else if formula == f_hcl {
+            let mol = kg / mm("HCl")?;
+            *amt.ion_mut(Ion::Hydrogen) += mol;
+            *amt.ion_mut(Ion::Chloride) += mol;
+        } else if formula == f_naoh {
+            let mol = kg / mm("NaOH")?;
+            *amt.ion_mut(Ion::Sodium) += mol;
+            *amt.ion_mut(Ion::Hydroxide) += mol;
+        } else if let Some(&(ion, raw_f)) = ion_map.get(formula) {
+            *amt.ion_mut(ion) += kg / mm(raw_f)?;
+        } else {
+            let s = Stock::new([(c.clone(), *m)])?;
+            super::super::merge(&mut bystander, &s)?;
+        }
+    }
+    // Keep `amt` and `bystander` mutually charge-balanced if bystander carried an
+    // external ion (such as SO4^2- or K+) whose counter-ion sits in `amt`.
+    let q_mol = amt.ion(Ion::Hydrogen)
+        + amt.ion(Ion::Sodium)
+        + 2.0 * amt.ion(Ion::Calcium)
+        + 2.0 * amt.ion(Ion::Magnesium)
+        + amt.ion(Ion::MagnesiumHydroxide)
+        - amt.ion(Ion::Hydroxide)
+        - amt.ion(Ion::Chloride)
+        - 2.0 * amt.ion(Ion::Carbonate)
+        - amt.ion(Ion::Bicarbonate);
+    if q_mol > 1e-12 {
+        let mut need = q_mol;
+        for (ion, z) in [(Ion::Sodium, 1.0), (Ion::Hydrogen, 1.0)] {
+            let have = amt.ion(ion);
+            let mv = (need / z).min(have);
+            if mv > 0.0 {
+                *amt.ion_mut(ion) -= mv;
+                let ug = (mv * mm(ion.formula())? * 1e9).round() as u128;
+                if ug > 0 {
+                    let s = Stock::new([(
+                        Chemical::new(ion.formula(), Phase::Aqueous)?,
+                        Micrograms(ug),
+                    )])?;
                     super::super::merge(&mut bystander, &s)?;
                 }
+                need -= mv * z;
+            }
+        }
+    } else if q_mol < -1e-12 {
+        let mut need = -q_mol;
+        for ion in [Ion::Chloride, Ion::Bicarbonate, Ion::Hydroxide] {
+            let have = amt.ion(ion);
+            let mv = need.min(have);
+            if mv > 0.0 {
+                *amt.ion_mut(ion) -= mv;
+                let ug = (mv * mm(ion.formula())? * 1e9).round() as u128;
+                if ug > 0 {
+                    let s = Stock::new([(
+                        Chemical::new(ion.formula(), Phase::Aqueous)?,
+                        Micrograms(ug),
+                    )])?;
+                    super::super::merge(&mut bystander, &s)?;
+                }
+                need -= mv;
             }
         }
     }
@@ -231,6 +353,28 @@ impl RegionalIndustry {
         self.take_product_depot(SALT_CARGO, salt_lot, draw, share)
     }
 
+    fn soap_soda_draw(
+        &self,
+        kg: f64,
+        road: &mut Haul,
+        region: &Region,
+        to: Position,
+    ) -> Result<super::kilns::SodaDraw> {
+        self.product_depot_draw(
+            super::super::FactoryProduct::SodaAsh,
+            super::kilns::SODA_ASH_CARGO,
+            soap_soda_lot,
+            kg,
+            road,
+            region,
+            to,
+        )
+    }
+
+    fn take_soap_soda(&mut self, draw: &super::kilns::SodaDraw, share: f64) -> Result<Option<Lot>> {
+        self.take_product_depot(super::kilns::SODA_ASH_CARGO, soap_soda_lot, draw, share)
+    }
+
     fn mix_fats(tallow: Option<Lot>, coconut: Option<Lot>) -> Result<Lot> {
         let mut components = Vec::new();
         for lot in [tallow, coconut].into_iter().flatten() {
@@ -295,8 +439,7 @@ impl RegionalIndustry {
             return Ok(Err(WorksReason::NoSalt));
         }
         let water_node = self.water_node_at_works(works.position)?;
-        let need_water_kg =
-            fat_kg * (f.causticize_water_per_fat_kg + f.kettle_water_per_fat_kg);
+        let need_water_kg = fat_kg * (f.causticize_water_per_fat_kg + f.kettle_water_per_fat_kg);
         let need_liters = need_water_kg.ceil() as u64;
         let have_water_ug = self
             .environment
@@ -326,12 +469,11 @@ impl RegionalIndustry {
         let pos = works.position;
         let fuel_kind = state.input.fuel;
 
-        let Some((fuel_lot, fuel_reach)) =
-            self.fuel_reach(fuel_kind, at.road, at.region, pos)?
+        let Some((fuel_lot, fuel_reach)) = self.fuel_reach(fuel_kind, at.road, at.region, pos)?
         else {
             return Ok(Err(WorksReason::NoFuel));
         };
-        let fuel: Fuel = kiln::fuel(&fuel_lot, e).map_err(|err| error(err))?;
+        let fuel: Fuel = kiln::fuel(&fuel_lot, e).map_err(error)?;
 
         // Either continue an active kettle batch (days 2..=4) or begin a fresh one.
         let mut active = state.in_batch;
@@ -360,7 +502,7 @@ impl RegionalIndustry {
                 None
             };
             let req_soda = fat_kg * f.soda_ash_per_fat_kg;
-            let soda_plan = self.soda_draw(req_soda, at.road, at.region, pos)?;
+            let soda_plan = self.soap_soda_draw(req_soda, at.road, at.region, pos)?;
             if soda_plan.kg < req_soda - 1e-6 {
                 return Ok(Err(WorksReason::NoSodaAsh));
             }
@@ -416,11 +558,8 @@ impl RegionalIndustry {
                     u128::from(water_liters) * 1_000_000_000,
                     sample_stock.water_mass().0,
                 )?;
-                let (w_c, w_k, _) = river_water_parts(
-                    &w_parcel,
-                    f.causticize_water_per_fat_kg / total_w,
-                    e,
-                )?;
+                let (w_c, w_k, _) =
+                    river_water_parts(&w_parcel, f.causticize_water_per_fat_kg / total_w, e)?;
                 let out = run_batch(
                     SoapBatchInput {
                         fat: &fat_l,
@@ -487,7 +626,7 @@ impl RegionalIndustry {
             };
             let fat_taken = Self::mix_fats(t_lot, c_lot)?;
             let soda_taken = self
-                .take_soda(&soda_plan, 1.0)?
+                .take_soap_soda(&soda_plan, 1.0)?
                 .ok_or_else(|| error("soap soda ash"))?;
             self.works_account.inputs.add_lot(&soda_taken)?;
             let lime_taken = self
@@ -499,13 +638,9 @@ impl RegionalIndustry {
             self.works_account.inputs.add_lot(&salt_taken)?;
             let water_stock = self.environment.extract_water(water_node, water_liters)?;
             self.works_account.inputs.add_stock(&water_stock)?;
-            super::super::merge(&mut self.internal_water, &water_stock)?;
 
-            let (w_c, w_k, bystander) = river_water_parts(
-                &water_stock,
-                f.causticize_water_per_fat_kg / total_w,
-                e,
-            )?;
+            let (w_c, w_k, bystander) =
+                river_water_parts(&water_stock, f.causticize_water_per_fat_kg / total_w, e)?;
             let out = run_batch(
                 SoapBatchInput {
                     fat: &fat_taken,
@@ -545,8 +680,7 @@ impl RegionalIndustry {
             (batch, fuel_taken, freight, true)
         } else {
             let mut batch = active.take().expect("checked");
-            let day_fuel_kg =
-                batch.heat.fuel_kg(&fuel).map_err(error)? / batch.days_total as f64;
+            let day_fuel_kg = batch.heat.fuel_kg(&fuel).map_err(error)? / batch.days_total as f64;
             if fuel_reach + 1e-6 < day_fuel_kg {
                 if let Some(st) = works.soapworks.as_mut() {
                     st.in_batch = Some(batch);
@@ -682,14 +816,8 @@ impl RegionalIndustry {
             crate::soap_market::Feedstock::Tallow => (TALLOW, "tallow"),
             crate::soap_market::Feedstock::CoconutOil => (COCONUT_OIL, "coconut_oil"),
         };
-        let (lot, _) = soap::lots::fat(
-            fat_id,
-            kg,
-            0.0,
-            &format!("market-day-{day}"),
-            e,
-        )
-        .map_err(error)?;
+        let (lot, _) =
+            soap::lots::fat(fat_id, kg, 0.0, &format!("market-day-{day}"), e).map_err(error)?;
         self.works_account.inputs.add_lot(&lot)?;
         self.store_add_at(item, lot, None)
     }
@@ -704,7 +832,13 @@ impl RegionalIndustry {
         economy: &mut crate::Economy,
         ledger_region: crate::LedgerRegion,
     ) -> Result<u64> {
-        self.dispose_works_solid_item(MUD_SCUM, WorksRefusal::NoMudScum, region, economy, ledger_region)
+        self.dispose_works_solid_item(
+            MUD_SCUM,
+            WorksRefusal::NoMudScum,
+            region,
+            economy,
+            ledger_region,
+        )
     }
 
     /// Read-only weighted properties of all soap currently held in `works_store[SOAP]`:

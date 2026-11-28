@@ -50,7 +50,10 @@ fn glycerol_solute_preserves_aqueous_ph_and_conservation() {
     // And adding C3H8O3 to a pH-valid electrolyte solution (H2O + NaCl) leaves pH intact:
     let nacl = Chemical::new("NaCl", Phase::Aqueous).unwrap();
     let mut with_salt = Stock::new([
-        (Chemical::new("H2O", Phase::Liquid).unwrap(), Micrograms(1_000_000_000_000)),
+        (
+            Chemical::new("H2O", Phase::Liquid).unwrap(),
+            Micrograms(1_000_000_000_000),
+        ),
         (nacl, Micrograms(100_000_000)),
     ])
     .unwrap();
@@ -60,7 +63,10 @@ fn glycerol_solute_preserves_aqueous_ph_and_conservation() {
             .entries()
             .iter()
             .map(|(c, m)| (c.clone(), *m))
-            .chain([(Chemical::new("C3H8O3", Phase::Aqueous).unwrap(), Micrograms(50_000_000_000))]),
+            .chain([(
+                Chemical::new("C3H8O3", Phase::Aqueous).unwrap(),
+                Micrograms(50_000_000_000),
+            )]),
     )
     .unwrap();
     assert_eq!(water_indicators(&with_salt).unwrap().ph.value, salt_only_ph);
@@ -74,9 +80,7 @@ fn hardness_caco3_mg_l_sums_dissolved_ca_and_mg() {
     let cacl2 = Chemical::new("CaCl2", Phase::Aqueous).unwrap();
     let mgcl2 = Chemical::new("MgCl2", Phase::Aqueous).unwrap();
     let e = chemifacta_core::element::ElementTable::builtin().unwrap();
-    let mm = |f: &str| {
-        chemifacta_core::metallurgy::lot::species_molar_mass_formula(f, &e).unwrap()
-    };
+    let mm = |f: &str| chemifacta_core::metallurgy::lot::species_molar_mass_formula(f, &e).unwrap();
     let caco3_kg_per_mol = mm("CaCO3");
     let ca_ug = (0.3_f64 * mm("CaCl2") * 1e9).round() as u128;
     let mg_ug = (0.2_f64 * mm("MgCl2") * 1e9).round() as u128;
@@ -91,5 +95,8 @@ fn hardness_caco3_mg_l_sums_dissolved_ca_and_mg() {
     assert!((mg - 0.0002).abs() < 1e-8);
     let hardness = water_hardness_caco3_mg_l(&stock).unwrap().unwrap();
     let expected = 0.0005 * caco3_kg_per_mol * 1e6;
-    assert!((hardness - expected).abs() < 1e-4, "{hardness} vs {expected}");
+    assert!(
+        (hardness - expected).abs() < 1e-4,
+        "{hardness} vs {expected}"
+    );
 }

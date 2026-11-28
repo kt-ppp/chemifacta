@@ -29,7 +29,10 @@ fn soap_market_wash_demand_active_content_and_soda_replacement() {
     assert_eq!(base_soda.population, 30_000);
 
     // Start soap market with baseline 40 mg/L hardness in region 1.
-    assert!(econ.ensure_soap_market(BTreeMap::from([(1, 40.0)])).unwrap());
+    assert!(
+        econ.ensure_soap_market(BTreeMap::from([(1, 40.0)]))
+            .unwrap()
+    );
     let view = econ.soap_market_view(1, 40.0).unwrap().unwrap();
     assert!(view.started);
     // SOAPMKT1a 6 check case: pop 30k -> D0 = 60 t/yr = 164.3836 kg/day; tallow cap = 54 t/yr.
@@ -43,32 +46,23 @@ fn soap_market_wash_demand_active_content_and_soda_replacement() {
         .into_iter()
         .find(|v| v.component == "Na2CO3")
         .unwrap();
-    assert!(
-        (soda_eq.marginal_price_per_kg / base_soda.marginal_price_per_kg - 1.0).abs() < 1e-12
-    );
+    assert!((soda_eq.marginal_price_per_kg / base_soda.marginal_price_per_kg - 1.0).abs() < 1e-12);
 
     // Higher active-content soap fetches higher silver/kg per wash equivalence.
-    let q70 = econ
-        .soap_quote_in(1, 50.0, 0.70, 0.304443, 0.0)
-        .unwrap();
-    let q84 = econ
-        .soap_quote_in(1, 50.0, 0.84, 0.304443, 0.0)
-        .unwrap();
+    let q70 = econ.soap_quote_in(1, 50.0, 0.70, 0.304443, 0.0).unwrap();
+    let q84 = econ.soap_quote_in(1, 50.0, 0.84, 0.304443, 0.0).unwrap();
     assert!(q84.effective_price_per_kg > q70.effective_price_per_kg * 1.15);
     assert!(q84.marginal_price_per_kg > q70.marginal_price_per_kg * 1.19);
 
     // Free alkali is recorded without changing sell price (Decision 11).
-    let q_alk = econ
-        .soap_quote_in(1, 50.0, 0.70, 0.304443, 0.25)
-        .unwrap();
+    let q_alk = econ.soap_quote_in(1, 50.0, 0.70, 0.304443, 0.25).unwrap();
     assert_eq!(q_alk.silver, q70.silver);
 
     // Hard water raises wet soap needed per wash -> higher demand in kg/day when river hardens,
     // and higher active-content or lighter-chain soap fares better.
-    econ.update_soap_hardness(BTreeMap::from([(1, 200.0)])).unwrap();
-    let hard_q70 = econ
-        .soap_quote_in(1, 50.0, 0.70, 0.304443, 0.0)
+    econ.update_soap_hardness(BTreeMap::from([(1, 200.0)]))
         .unwrap();
+    let hard_q70 = econ.soap_quote_in(1, 50.0, 0.70, 0.304443, 0.0).unwrap();
     assert!(hard_q70.washes < q70.washes);
 
     // Selling displaces incumbent soap makers on the next day -> lowers incumbent soda ash purchase!
@@ -112,19 +106,28 @@ fn feedstock_pools_accumulate_after_incumbent_and_standing_buy_orders_execute() 
         sulfuric_acid_price_per_kg: None,
     };
     econ.open_city_market(2, city2).unwrap();
-    econ.ensure_soap_market(BTreeMap::from([(1, 30.0), (2, 20.0)])).unwrap();
+    econ.ensure_soap_market(BTreeMap::from([(1, 30.0), (2, 20.0)]))
+        .unwrap();
 
     // Coconut oil only at port R2 (refused at region 1)
-    assert!(econ.set_soap_feed_order(1, Feedstock::CoconutOil, 100.0).is_err());
-    econ.set_soap_feed_order(2, Feedstock::CoconutOil, 1000.0).unwrap();
-    econ.set_soap_feed_order(1, Feedstock::Tallow, 50.0).unwrap();
+    assert!(
+        econ.set_soap_feed_order(1, Feedstock::CoconutOil, 100.0)
+            .is_err()
+    );
+    econ.set_soap_feed_order(2, Feedstock::CoconutOil, 1000.0)
+        .unwrap();
+    econ.set_soap_feed_order(1, Feedstock::Tallow, 50.0)
+        .unwrap();
 
     // Day 1: R2 net coconut oil < 1000 -> ShortSupply; R1 net tallow ~81 kg -> Bought 50 kg!
     let rep1 = econ.advance_day(0).unwrap();
     assert_eq!(rep1.feedstock_deliveries.len(), 2);
     let r1_v = econ.soap_market_view(1, 30.0).unwrap().unwrap();
     let r2_v = econ.soap_market_view(2, 20.0).unwrap().unwrap();
-    assert!(matches!(r1_v.last_tallow_buy, Some(FeedBuyOutcome::Bought { .. })));
+    assert!(matches!(
+        r1_v.last_tallow_buy,
+        Some(FeedBuyOutcome::Bought { .. })
+    ));
     assert!(matches!(
         r2_v.last_coconut_buy,
         Some(FeedBuyOutcome::ShortSupply { .. })
@@ -137,7 +140,10 @@ fn feedstock_pools_accumulate_after_incumbent_and_standing_buy_orders_execute() 
         .unwrap()
         .micrograms as f64
         / 1e9;
-    assert!((180.0..=230.0).contains(&r2_coco_bought_kg), "{r2_coco_bought_kg}");
+    assert!(
+        (180.0..=230.0).contains(&r2_coco_bought_kg),
+        "{r2_coco_bought_kg}"
+    );
 
     // Save/load round-trip preserves pools and replay determinism
     let json = serde_json::to_string(&econ).unwrap();
@@ -170,10 +176,11 @@ fn soap_works_quotes_builds_and_reports_missing_materials() {
         .build_soap_works_in(&region, pos, input, &mut econ, Default::default())
         .unwrap();
     industry.advance_day(&mut region, &mut econ).unwrap();
-    assert_eq!(
-        industry.works()[&soap_id].reason,
-        Some(WorksReason::NoFuel)
+    assert_eq!(industry.works()[&soap_id].reason, Some(WorksReason::NoFuel));
+    assert!(
+        industry
+            .shipment_stock(&ShipmentSource::WorksItem { item: SOAP.into() })
+            .is_ok()
     );
-    assert!(industry.shipment_stock(&ShipmentSource::WorksItem { item: SOAP.into() }).is_ok());
     let _ = (WorksKind::SoapWorks, TALLOW, COCONUT_OIL, MUD_SCUM);
 }

@@ -133,9 +133,9 @@ pub(crate) fn analyzed_water_targets(region: &Region) -> BTreeSet<SurveyTarget> 
         .filter(|r| matches!(r.target, SurveyTarget::River(_) | SurveyTarget::Lake(_)))
         .filter(|r| {
             let has = |sub| {
-                r.measurements.iter().any(|m| {
-                    m.property == Property::DissolvedComponentMgPerWaterLiter(sub)
-                })
+                r.measurements
+                    .iter()
+                    .any(|m| m.property == Property::DissolvedComponentMgPerWaterLiter(sub))
             };
             has(Substance::CaCl2) && has(Substance::MgCl2)
         })
@@ -389,14 +389,21 @@ impl World {
         }
 
         let catalog = shown.industry().logistics().catalog();
-        let mut between: BTreeMap<(RegionNumber, &'static str), Option<(f64, f64)>> = BTreeMap::new();
+        let mut between: BTreeMap<(RegionNumber, &'static str), Option<(f64, f64)>> =
+            BTreeMap::new();
         for entry in &all {
             let n = entry.source.region;
             if n != number {
                 between.entry((n, entry.cargo)).or_insert_with(|| {
-                    InterRegionNetwork::cargo_freight(self.config(), catalog, n, number, entry.cargo)
-                        .ok()
-                        .map(|f| (f.freight_per_kg, f.distance_km as f64))
+                    InterRegionNetwork::cargo_freight(
+                        self.config(),
+                        catalog,
+                        n,
+                        number,
+                        entry.cargo,
+                    )
+                    .ok()
+                    .map(|f| (f.freight_per_kg, f.distance_km as f64))
                 });
             }
         }
@@ -458,9 +465,13 @@ impl World {
             .collect::<Result<Vec<_>>>()?;
 
         let economy = self.economy();
-        let day_cost =
-            works::works_day_cost(economy, WorksKind::SoapWorks, SOAP_BATCH_FAT_GRAMS / 4, false)
-                .map_err(invalid)?;
+        let day_cost = works::works_day_cost(
+            economy,
+            WorksKind::SoapWorks,
+            SOAP_BATCH_FAT_GRAMS / 4,
+            false,
+        )
+        .map_err(invalid)?;
         let batch_wages = day_cost.wages * batch_days;
         let batch_upkeep = day_cost.upkeep * batch_days;
         let batch_capital = day_cost.capital * batch_days;
@@ -633,24 +644,23 @@ impl World {
 
                     let mut c: BTreeMap<String, f64> = BTreeMap::new();
                     let mut legs = Vec::new();
-                    let mut add_leg =
-                        |c: &mut BTreeMap<String, f64>,
-                         material: &'static str,
-                         kg: f64,
-                         rate: (f64, f64),
-                         source: &IronSource,
-                         outgoing: bool| {
-                            let cost = kg * rate.0 * per_t;
-                            *c.entry(format!("transport:{material}")).or_insert(0.0) += cost;
-                            legs.push(SoapLeg {
-                                material,
-                                kg_per_t: kg * per_t,
-                                km: rate.1,
-                                cost_per_t: cost,
-                                source: source.clone(),
-                                outgoing,
-                            });
-                        };
+                    let mut add_leg = |c: &mut BTreeMap<String, f64>,
+                                       material: &'static str,
+                                       kg: f64,
+                                       rate: (f64, f64),
+                                       source: &IronSource,
+                                       outgoing: bool| {
+                        let cost = kg * rate.0 * per_t;
+                        *c.entry(format!("transport:{material}")).or_insert(0.0) += cost;
+                        legs.push(SoapLeg {
+                            material,
+                            kg_per_t: kg * per_t,
+                            km: rate.1,
+                            cost_per_t: cost,
+                            source: source.clone(),
+                            outgoing,
+                        });
+                    };
 
                     if t_kg > 0.0
                         && let Some((ti, trate)) = tallow_src
@@ -668,21 +678,35 @@ impl World {
                             "raw:coconut_oil".into(),
                             c_kg * soap_mkt.coconut_oil_price_per_kg * per_t,
                         );
-                        add_leg(
-                            &mut c,
-                            "coconut_oil",
-                            c_kg,
-                            crate_r,
-                            &all[ci].source,
-                            false,
-                        );
+                        add_leg(&mut c, "coconut_oil", c_kg, crate_r, &all[ci].source, false);
                     }
                     c.insert("raw:soda_ash".into(), soda_kg * soda_price * per_t);
-                    add_leg(&mut c, "soda_ash", soda_kg, soda_rate, &all[soda_i].source, false);
+                    add_leg(
+                        &mut c,
+                        "soda_ash",
+                        soda_kg,
+                        soda_rate,
+                        &all[soda_i].source,
+                        false,
+                    );
                     c.insert("raw:quicklime".into(), lime_kg * lime_price * per_t);
-                    add_leg(&mut c, "quicklime", lime_kg, lime_rate, &all[lime_i].source, false);
+                    add_leg(
+                        &mut c,
+                        "quicklime",
+                        lime_kg,
+                        lime_rate,
+                        &all[lime_i].source,
+                        false,
+                    );
                     c.insert("raw:salt".into(), salt_kg * salt_price * per_t);
-                    add_leg(&mut c, "salt", salt_kg, salt_rate, &all[salt_i].source, false);
+                    add_leg(
+                        &mut c,
+                        "salt",
+                        salt_kg,
+                        salt_rate,
+                        &all[salt_i].source,
+                        false,
+                    );
 
                     let fuel_name = kind.kind.code();
                     c.insert(format!("fuel:{fuel_name}"), fuel_kg * fuel_unit * per_t);
@@ -691,7 +715,14 @@ impl World {
                         KilnFuel::Wood => "wood",
                         KilnFuel::Charcoal => "charcoal",
                     };
-                    add_leg(&mut c, fuel_material, fuel_kg, fuel_rate, &fuel.source, false);
+                    add_leg(
+                        &mut c,
+                        fuel_material,
+                        fuel_kg,
+                        fuel_rate,
+                        &fuel.source,
+                        false,
+                    );
 
                     if mud_kg > 0.0 {
                         c.insert("waste:mud_scum".into(), mud_kg * waste_price * per_t);
@@ -760,11 +791,10 @@ fn river_portion(stock: &Stock, need_water_ug: u128, avail_water_ug: u128) -> Re
         .entries()
         .iter()
         .map(|(c, m)| {
-            let scaled = m
-                .0
-                .checked_mul(need_water_ug)
-                .ok_or(PlanetError::Overflow)?
-                / avail_water_ug;
+            let scaled =
+                m.0.checked_mul(need_water_ug)
+                    .ok_or(PlanetError::Overflow)?
+                    / avail_water_ug;
             Ok((c.clone(), chemifacta_environment::Micrograms(scaled)))
         })
         .collect::<Result<Vec<_>>>()?;

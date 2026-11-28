@@ -202,6 +202,7 @@ impl RegionalIndustry {
         }
         Ok(ug as f64 / 1e9)
     }
+    #[allow(clippy::too_many_arguments)]
     pub(super) fn product_depot_draw(
         &self,
         product: super::super::FactoryProduct,

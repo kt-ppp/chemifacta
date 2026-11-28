@@ -785,6 +785,11 @@ impl Economy {
         settings: CityMarketSettings,
         soap_hardness_mg_l: Option<f64>,
     ) -> Result<(), EconomyError> {
+        let soap_hardness_mg_l = if self.soap_market_started() {
+            soap_hardness_mg_l
+        } else {
+            None
+        };
         self.commit(Command::OpenCityMarket {
             region,
             settings,
@@ -1177,7 +1182,7 @@ impl Economy {
         equipment_count: u64,
         reserved_silver: u64,
     ) -> Result<DayReport, EconomyError> {
-        let cmd = if reserved_silver == 0 {
+        let cmd = if !soap_market::adopted(&self.data) || reserved_silver == 0 {
             Command::AdvanceDay { equipment_count }
         } else {
             Command::AdvanceDayReserved {

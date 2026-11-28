@@ -602,8 +602,9 @@ impl World {
             .washing
             .sand_quartz_recovery;
         let mine_cost = |src: &IronSource, kg: f64| mine_unit_cost(self, economy, src, kg);
-        let fuel_cost =
-            |src: &IronSource, kind: &FuelKind, kg: f64| fuel_unit_cost(self, economy, src, kind, kg);
+        let fuel_cost = |src: &IronSource, kind: &FuelKind, kg: f64| {
+            fuel_unit_cost(self, economy, src, kind, kg)
+        };
         let shown_road = roads
             .get_mut(&number)
             .ok_or(PlanetError::Missing("region road"))?;

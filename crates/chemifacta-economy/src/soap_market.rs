@@ -161,8 +161,7 @@ impl SoapMarketSettings {
             "invalid wash soap parameters",
         )?;
         let h_mol_per_kg = (hardness_caco3_mg_l * 1e-6) / CACO3_KG_PER_MOL;
-        let loss_active_kg =
-            2.0 * self.wash_volume_liters * h_mol_per_kg * mean_soap_kg_per_mol;
+        let loss_active_kg = 2.0 * self.wash_volume_liters * h_mol_per_kg * mean_soap_kg_per_mol;
         Ok((self.wash_target_active_kg + loss_active_kg) / active_fraction)
     }
 }
@@ -309,10 +308,16 @@ impl<'a> CurveEval<'a> {
             .map(|b| b.cost_high_ratio)
             .fold(0.0, f64::max);
         let cap_ratio: f64 = self.settings.bands.iter().map(|b| b.capacity_ratio).sum();
-        let high_demand_p =
-            self.c0 * root_neg((cap_ratio * self.d0_wet / self.w_inc).min(0.5 * self.n0) / self.n0, self.settings.elasticity);
+        let high_demand_p = self.c0
+            * root_neg(
+                (cap_ratio * self.d0_wet / self.w_inc).min(0.5 * self.n0) / self.n0,
+                self.settings.elasticity,
+            );
         let mut lo = floor_p.min(self.c0 * 0.1);
-        let mut hi = 4.0 * (high_band * self.p0() * self.w_inc).max(high_demand_p).max(self.c0);
+        let mut hi = 4.0
+            * (high_band * self.p0() * self.w_inc)
+                .max(high_demand_p)
+                .max(self.c0);
         for _ in 0..SEARCH_STEPS {
             let mid = 0.5 * (lo + hi);
             if self.residual_washes(mid) > u_washes {
@@ -491,7 +496,10 @@ pub(crate) fn validate(data: &SaveData) -> Result<(), EconomyError> {
     };
     soap.settings.validate()?;
     for (&r, m) in &soap.markets {
-        require(r == 1 || data.state.cities.contains_key(&r), "unknown soap market region")?;
+        require(
+            r == 1 || data.state.cities.contains_key(&r),
+            "unknown soap market region",
+        )?;
         validate_region_soap(m)?;
     }
     Ok(())
@@ -520,10 +528,7 @@ pub(crate) fn validate_region_soap(m: &RegionSoapMarket) -> Result<(), EconomyEr
 }
 
 pub(crate) fn adopted(data: &SaveData) -> bool {
-    data.state
-        .market
-        .as_ref()
-        .is_some_and(|m| m.soap.is_some())
+    data.state.market.as_ref().is_some_and(|m| m.soap.is_some())
 }
 
 pub(crate) fn adopt(
@@ -592,7 +597,7 @@ pub(crate) fn set_feed_order(
     kg_per_day: f64,
 ) -> Result<(), EconomyError> {
     require(
-        kg_per_day.is_finite() && kg_per_day >= 0.0 && kg_per_day <= 1_000_000_000.0,
+        kg_per_day.is_finite() && (0.0..=1_000_000_000.0).contains(&kg_per_day),
         "invalid daily purchase order",
     )?;
     let soap = data
@@ -630,62 +635,59 @@ pub fn view(
         Ok(v) => v,
         Err(_) => return Ok(None),
     };
-    if let Some(soap) = data.state.market.as_ref().and_then(|m| m.soap.as_ref()) {
-        if let Some(m) = soap.markets.get(&region) {
-            let s = &soap.settings;
-            let w_inc = s.wet_soap_per_wash_kg(
-                m.current_hardness_mg_l,
-                s.incumbent_active_fraction,
-                REFERENCE_SOAP_KG_PER_MOL,
-            )?;
-            let eval = CurveEval {
-                settings: s,
-                n0: m.baseline_washes_per_day,
-                c0: s.reference_price_per_kg * m.baseline_wash_kg,
-                d0_wet: m.baseline_wet_kg_per_day,
-                w_inc,
-            };
-            let p_wash = eval.price_per_wash(m.today_washes);
-            let marginal_price_per_kg = p_wash / w_inc;
-            let cap_ratio: f64 = s.bands.iter().map(|b| b.capacity_ratio).sum();
-            let incumbent_washes = m.incumbent_utilization_previous_day * cap_ratio * m.baseline_washes_per_day;
-            let is_port = region == s.coconut_oil_port_region;
-            return Ok(Some(SoapMarketView {
-                region,
-                started: true,
-                population: pop,
-                opening_hardness_mg_l: m.opening_hardness_mg_l,
-                current_hardness_mg_l: m.current_hardness_mg_l,
-                incumbent_wet_kg_per_day: incumbent_washes * w_inc,
-                incumbent_utilization_previous_day: m.incumbent_utilization_previous_day,
-                reference_price_per_kg: s.reference_price_per_kg,
-                marginal_price_per_kg,
-                baseline_wet_kg_per_day: m.baseline_wet_kg_per_day,
-                tallow_price_per_kg: s.tallow_price_per_kg,
-                tallow_annual_cap_kg: s.tallow_cap_kg_per_person_year * (pop as f64),
-                tallow_available_kg: m.tallow_pool_kg,
-                tallow_order_kg_per_day: m.tallow_order_kg_per_day,
-                last_tallow_buy: m.last_tallow_buy.clone(),
-                coconut_oil_port: is_port,
-                coconut_oil_price_per_kg: s.coconut_oil_price_per_kg,
-                coconut_oil_annual_cap_kg: if is_port {
-                    s.coconut_oil_cap_kg_per_year
-                } else {
-                    0.0
-                },
-                coconut_oil_available_kg: if is_port {
-                    m.coconut_oil_pool_kg
-                } else {
-                    0.0
-                },
-                coconut_oil_order_kg_per_day: if is_port {
-                    m.coconut_oil_order_kg_per_day
-                } else {
-                    0.0
-                },
-                last_coconut_buy: m.last_coconut_buy.clone(),
-            }));
-        }
+    if let Some(soap) = data.state.market.as_ref().and_then(|m| m.soap.as_ref())
+        && let Some(m) = soap.markets.get(&region)
+    {
+        let s = &soap.settings;
+        let w_inc = s.wet_soap_per_wash_kg(
+            m.current_hardness_mg_l,
+            s.incumbent_active_fraction,
+            REFERENCE_SOAP_KG_PER_MOL,
+        )?;
+        let eval = CurveEval {
+            settings: s,
+            n0: m.baseline_washes_per_day,
+            c0: s.reference_price_per_kg * m.baseline_wash_kg,
+            d0_wet: m.baseline_wet_kg_per_day,
+            w_inc,
+        };
+        let p_wash = eval.price_per_wash(m.today_washes);
+        let marginal_price_per_kg = p_wash / w_inc;
+        let cap_ratio: f64 = s.bands.iter().map(|b| b.capacity_ratio).sum();
+        let incumbent_washes =
+            m.incumbent_utilization_previous_day * cap_ratio * m.baseline_washes_per_day;
+        let is_port = region == s.coconut_oil_port_region;
+        return Ok(Some(SoapMarketView {
+            region,
+            started: true,
+            population: pop,
+            opening_hardness_mg_l: m.opening_hardness_mg_l,
+            current_hardness_mg_l: m.current_hardness_mg_l,
+            incumbent_wet_kg_per_day: incumbent_washes * w_inc,
+            incumbent_utilization_previous_day: m.incumbent_utilization_previous_day,
+            reference_price_per_kg: s.reference_price_per_kg,
+            marginal_price_per_kg,
+            baseline_wet_kg_per_day: m.baseline_wet_kg_per_day,
+            tallow_price_per_kg: s.tallow_price_per_kg,
+            tallow_annual_cap_kg: s.tallow_cap_kg_per_person_year * (pop as f64),
+            tallow_available_kg: m.tallow_pool_kg,
+            tallow_order_kg_per_day: m.tallow_order_kg_per_day,
+            last_tallow_buy: m.last_tallow_buy.clone(),
+            coconut_oil_port: is_port,
+            coconut_oil_price_per_kg: s.coconut_oil_price_per_kg,
+            coconut_oil_annual_cap_kg: if is_port {
+                s.coconut_oil_cap_kg_per_year
+            } else {
+                0.0
+            },
+            coconut_oil_available_kg: if is_port { m.coconut_oil_pool_kg } else { 0.0 },
+            coconut_oil_order_kg_per_day: if is_port {
+                m.coconut_oil_order_kg_per_day
+            } else {
+                0.0
+            },
+            last_coconut_buy: m.last_coconut_buy.clone(),
+        }));
     }
     // Read-only equilibrium preview before MarketState.soap has been started.
     let s = SoapMarketSettings::bundled()?;
@@ -866,7 +868,8 @@ pub(crate) fn advance_day(
         let tallow_cap = settings.tallow_cap_kg_per_person_year * pop;
         let tallow_inc_kg =
             inc_kg_today * settings.incumbent_fat_kg_per_soap_kg * settings.incumbent_tallow_share;
-        m.tallow_pool_kg = (m.tallow_pool_kg + tallow_cap / 365.0 - tallow_inc_kg).clamp(0.0, tallow_cap);
+        m.tallow_pool_kg =
+            (m.tallow_pool_kg + tallow_cap / 365.0 - tallow_inc_kg).clamp(0.0, tallow_cap);
 
         // 2. Coconut oil replenishment at port region R2 (incumbent's 40% share subtracted first)
         let is_port = r == settings.coconut_oil_port_region;
@@ -966,12 +969,10 @@ pub(crate) fn soap_soda_terms(
         return None;
     }
     let s = &soap.settings;
-    let baseline_soda = m.baseline_wet_kg_per_day
-        * s.soda_incumbent_share
-        * s.soda_ash_per_incumbent_soap_kg;
-    let firm_soda = m.previous_incumbent_kg
-        * s.soda_incumbent_share
-        * s.soda_ash_per_incumbent_soap_kg;
+    let baseline_soda =
+        m.baseline_wet_kg_per_day * s.soda_incumbent_share * s.soda_ash_per_incumbent_soap_kg;
+    let firm_soda =
+        m.previous_incumbent_kg * s.soda_incumbent_share * s.soda_ash_per_incumbent_soap_kg;
     Some((
         (baseline_soda / soda_demand).clamp(0.0, 1.0),
         (firm_soda / soda_demand).max(0.0),

@@ -69,10 +69,6 @@ impl PublicScenario {
             // nitre in sacks).
             ("pyrite", CargoState::BulkSolid, false),
             ("sodium_nitrate", CargoState::BaggedSolid, false),
-            // FAT1d: tallow and coconut oil in liquid barrels; soap in sacks.
-            ("tallow", CargoState::Liquid, false),
-            ("coconut_oil", CargoState::Liquid, false),
-            ("soap", CargoState::BaggedSolid, false),
         ] {
             catalog.cargo.push(CargoDefinition {
                 id: id.into(),

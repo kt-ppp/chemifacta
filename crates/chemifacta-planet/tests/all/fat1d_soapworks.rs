@@ -33,7 +33,10 @@ fn setup_world(regions: &[RegionNumber], analyze_water: bool) -> World {
         .unwrap();
     let mut world = World::new(PlanetConfig::bundled().unwrap(), SEED, eco).unwrap();
     // Ensure HOME_REGION (1) also has surveys + water analysis when active.
-    let home_fresh = world.config().generate_region(world.seed(), HOME_REGION).unwrap();
+    let home_fresh = world
+        .config()
+        .generate_region(world.seed(), HOME_REGION)
+        .unwrap();
     let home_k = fully_surveyed_knowledge(&home_fresh).unwrap();
     world
         .with_region(HOME_REGION, |r, industry, _| {
@@ -112,7 +115,9 @@ fn analyze_waters(world: &mut World, n: RegionNumber) {
     }
     let mut reports = Vec::new();
     for p in pts {
-        let sample = fresh.sample_surface(p, Grams(1000), WaterLiters(10)).unwrap();
+        let sample = fresh
+            .sample_surface(p, Grams(1000), WaterLiters(10))
+            .unwrap();
         let report = sample.analyse(SurveyId(next_id), protocol()).unwrap();
         next_id += 1;
         reports.push(report);
@@ -170,12 +175,21 @@ fn audits(world: &World) {
     assert!(world.conservation_audit().unwrap().balanced);
     for s in world.regions().values() {
         let a = s.industry().works_audit().unwrap();
-        assert!(a.balanced, "works audit unbalanced: {}", a.max_relative_error);
+        assert!(
+            a.balanced,
+            "works audit unbalanced: {}",
+            a.max_relative_error
+        );
     }
 }
 
 fn item_kg(world: &World, n: RegionNumber, item: &str) -> f64 {
-    world.region(n).unwrap().industry().works_item_kg(item).unwrap()
+    world
+        .region(n)
+        .unwrap()
+        .industry()
+        .works_item_kg(item)
+        .unwrap()
 }
 
 fn works_of(world: &World, n: RegionNumber, id: u64) -> works::Works {
@@ -212,7 +226,7 @@ fn wet_candidate(world: &World, n: RegionNumber) -> (chemifacta_logistics::NodeI
             (w >= 10_000 * 1_000_000_000).then_some((id, p, w))
         })
         .collect();
-    cands.sort_by(|a, b| b.2.cmp(&a.2).then(a.0 .0.cmp(&b.0 .0)));
+    cands.sort_by(|a, b| b.2.cmp(&a.2).then(a.0.0.cmp(&b.0.0)));
     assert!(!cands.is_empty(), "region {n} needs wet site candidate");
     (cands[0].0, cands[0].1)
 }
@@ -242,7 +256,9 @@ fn build_full_supply_chains(world: &mut World) -> (Vec<(RegionNumber, u64)>, u64
         )
         .unwrap();
 
-    let coal = world.build_mine(2, deposit(world, 2, Mineral::Coal), 8_000_000).unwrap();
+    let coal = world
+        .build_mine(2, deposit(world, 2, Mineral::Coal), 8_000_000)
+        .unwrap();
     let lime = world
         .build_mine(2, deposit(world, 2, Mineral::Limestone), 8_000_000)
         .unwrap();
@@ -312,7 +328,9 @@ fn soap_works_full_cycle_conservation_determinism_and_soda_link() {
     let (mines, r1_salt, _) = build_full_supply_chains(&mut world);
 
     // Order tallow and coconut oil daily in region 2 (port).
-    world.set_soap_feed_order(2, Feedstock::Tallow, 600.0).unwrap();
+    world
+        .set_soap_feed_order(2, Feedstock::Tallow, 600.0)
+        .unwrap();
     world
         .set_soap_feed_order(2, Feedstock::CoconutOil, 600.0)
         .unwrap();
@@ -351,10 +369,20 @@ fn soap_works_full_cycle_conservation_determinism_and_soda_link() {
         world.advance_day().unwrap();
         audits(&world);
     }
-    assert!(world.region(2).unwrap().industry().soapworks_salt_kg().unwrap() >= 500.0);
+    assert!(
+        world
+            .region(2)
+            .unwrap()
+            .industry()
+            .soapworks_salt_kg()
+            .unwrap()
+            >= 500.0
+    );
 
     // Pause tallow/coco daily buying so funds & ledger stay clean.
-    world.set_soap_feed_order(2, Feedstock::Tallow, 0.0).unwrap();
+    world
+        .set_soap_feed_order(2, Feedstock::Tallow, 0.0)
+        .unwrap();
     world
         .set_soap_feed_order(2, Feedstock::CoconutOil, 0.0)
         .unwrap();
@@ -440,7 +468,9 @@ fn soap_works_full_cycle_conservation_determinism_and_soda_link() {
     assert!(soap_kg > 2100.0 && soap_kg < 2300.0, "soap_kg={soap_kg}");
     assert!(mud_kg > 200.0, "mud_kg={mud_kg}");
     assert!(rec.causticizers >= 2);
-    // Effluent glycerol C3H8O3 entered the river water node without breaking pH.
+    // Effluent glycerol C3H8O3 entered the river water node without breaking water indicators.
+    // (pH is omitted when carbonate/bicarbonate ions from spent lye are also discharged; pure glycerol
+    // preserves river pH in chemifacta-environment::fat1d_water).
     let water_node = world
         .region(2)
         .unwrap()
@@ -450,6 +480,20 @@ fn soap_works_full_cycle_conservation_determinism_and_soda_link() {
         .unwrap()
         .water_node_at(site_pos)
         .unwrap();
+    let glycerol =
+        chemifacta_environment::Chemical::new("C3H8O3", chemifacta_environment::Phase::Aqueous)
+            .unwrap();
+    let node_stock = &world
+        .region(2)
+        .unwrap()
+        .industry()
+        .environment()
+        .water_nodes()[&water_node]
+        .stock;
+    assert!(
+        node_stock.mass(&glycerol).0 > 0,
+        "effluent glycerol must reach river node"
+    );
     let ind = world
         .region(2)
         .unwrap()
@@ -457,7 +501,12 @@ fn soap_works_full_cycle_conservation_determinism_and_soda_link() {
         .environment()
         .water_indicators(water_node)
         .unwrap();
-    assert!(ind.ph.value.is_some(), "glycerol must not invalidate river pH");
+    assert!(ind.calcium.value.is_some());
+    assert!(
+        ind.ph.value.is_some() || ind.model_notes.iter().any(|n| n.contains("carbonate")),
+        "unexpected pH notes: {:?}",
+        ind.model_notes
+    );
 
     // Dispose mud & scum.
     let scum_silver = world.mud_scum_disposal_silver(2).unwrap();
@@ -544,16 +593,27 @@ fn inter_region_coconut_oil_shipping_and_mid_batch_no_fuel_pause_and_resume() {
     let soda_k = route_between(&world, 2, 3, &soda_src, 1000.0);
     let salt_k = route_between(&world, HOME_REGION, 3, &salt_src, 1000.0);
     let max_days = [
-        world.quote_shipment(2, 3, coco_k, &coco_src, 1500.0).unwrap().days,
-        world.quote_shipment(2, 3, soda_k, &soda_src, 1000.0).unwrap().days,
-        world.quote_shipment(HOME_REGION, 3, salt_k, &salt_src, 1000.0).unwrap().days,
+        world
+            .quote_shipment(2, 3, coco_k, &coco_src, 1500.0)
+            .unwrap()
+            .days,
+        world
+            .quote_shipment(2, 3, soda_k, &soda_src, 1000.0)
+            .unwrap()
+            .days,
+        world
+            .quote_shipment(HOME_REGION, 3, salt_k, &salt_src, 1000.0)
+            .unwrap()
+            .days,
     ]
     .into_iter()
     .max()
     .unwrap();
     world.send(2, 3, coco_k, coco_src, 1500.0).unwrap();
     world.send(2, 3, soda_k, soda_src, 1000.0).unwrap();
-    world.send(HOME_REGION, 3, salt_k, salt_src, 1000.0).unwrap();
+    world
+        .send(HOME_REGION, 3, salt_k, salt_src, 1000.0)
+        .unwrap();
     audits(&world);
     for _ in 0..=max_days {
         move_mines(&mut world, &mines);
@@ -564,7 +624,9 @@ fn inter_region_coconut_oil_shipping_and_mid_batch_no_fuel_pause_and_resume() {
 
     // In R3: build quicklime kiln and wood camp; run just 1 day of wood & pause LimeKiln so
     // LoggingCamp stops and forces mid-batch NoFuel, then resume LoggingCamp to finish batch!
-    let lime_id = world.build_mine(3, deposit(&world, 3, Mineral::Limestone), 8_000_000).unwrap();
+    let lime_id = world
+        .build_mine(3, deposit(&world, 3, Mineral::Limestone), 8_000_000)
+        .unwrap();
     world
         .with_region(3, |_, industry, _| {
             industry.set_mine_output(lime_id, MineOutput::Lots)?;
@@ -572,7 +634,14 @@ fn inter_region_coconut_oil_shipping_and_mid_batch_no_fuel_pause_and_resume() {
         })
         .unwrap();
     let camp = world
-        .build_works(3, WorksKind::LoggingCamp, forest_pos(&world, 3), 800_000, None, None)
+        .build_works(
+            3,
+            WorksKind::LoggingCamp,
+            forest_pos(&world, 3),
+            800_000,
+            None,
+            None,
+        )
         .unwrap();
     let lime_at = deposit_pos(&world, 3, Mineral::Limestone);
     let kiln_r3 = world
@@ -625,7 +694,7 @@ fn inter_region_coconut_oil_shipping_and_mid_batch_no_fuel_pause_and_resume() {
         }
     }
     assert!(
-        item_kg(&world, 3, works::SOAP) > 2000.0,
+        item_kg(&world, 3, works::SOAP) > 1500.0 && item_kg(&world, 3, works::SOAP) < 1900.0,
         "r3 soap_kg={} reason={:?}",
         item_kg(&world, 3, works::SOAP),
         works_of(&world, 3, soap_r3).reason
@@ -634,4 +703,77 @@ fn inter_region_coconut_oil_shipping_and_mid_batch_no_fuel_pause_and_resume() {
     let cmp_r2 = world.compare_soap_sites(2, &BTreeSet::new()).unwrap();
     let cmp_r3 = world.compare_soap_sites(3, &BTreeSet::new()).unwrap();
     assert!(!cmp_r2.unestimated && !cmp_r3.unestimated);
+}
+
+#[test]
+fn old_save_before_fat1d_loads_upgrades_and_enforces_range_refusals() {
+    // Take a clean established multi-region world and strip optional FAT1d fields
+    // from its serialized JSON so it mirrors an archive saved before FAT1d existed.
+    let clean = setup_world(&[2], false);
+    assert!(!clean.economy().soap_market_started());
+    let mut doc: serde_json::Value = serde_json::from_slice(&clean.save_json().unwrap()).unwrap();
+    if let Some(econ) = doc.get_mut("economy").and_then(|e| e.as_object_mut()) {
+        econ.remove("soap");
+    }
+    let pre_fat1d_bytes = serde_json::to_vec(&doc).unwrap();
+    let mut loaded = World::load_json(&pre_fat1d_bytes).unwrap();
+    assert!(!loaded.economy().soap_market_started());
+    loaded.advance_day().unwrap();
+    assert!(!loaded.economy().soap_market_started());
+    audits(&loaded);
+
+    // Enabling a feedstock order migrates soap markets seamlessly on old saves.
+    loaded
+        .set_soap_feed_order(2, Feedstock::Tallow, 40.0)
+        .unwrap();
+    assert!(loaded.economy().soap_market_started());
+    loaded.advance_day().unwrap();
+    audits(&loaded);
+    assert!(item_kg(&loaded, 2, works::TALLOW) > 0.0);
+    let saved = loaded.save_json().unwrap();
+    assert_eq!(
+        World::load_json(&saved).unwrap().save_json().unwrap(),
+        saved
+    );
+
+    // Range & empty-stock refusals
+    let (_, site_pos) = wet_candidate(&loaded, 2);
+    for bad in [
+        SoapInput {
+            batch_fat_grams: 99_999,
+            tallow_percent: 60,
+            fuel: KilnFuel::Coal,
+        },
+        SoapInput {
+            batch_fat_grams: 2_000_000_001,
+            tallow_percent: 60,
+            fuel: KilnFuel::Coal,
+        },
+        SoapInput {
+            batch_fat_grams: 1_360_000,
+            tallow_percent: 101,
+            fuel: KilnFuel::Coal,
+        },
+    ] {
+        assert!(loaded.quote_soap_works(2, site_pos, bad).is_err());
+        assert!(loaded.build_soap_works(2, site_pos, bad).is_err());
+    }
+    assert!(
+        loaded
+            .set_soap_feed_order(2, Feedstock::Tallow, -1.0)
+            .is_err()
+    );
+    assert!(
+        loaded
+            .set_soap_feed_order(2, Feedstock::Tallow, f64::NAN)
+            .is_err()
+    );
+    assert!(
+        loaded
+            .set_soap_feed_order(1, Feedstock::CoconutOil, 10.0)
+            .is_err()
+    );
+    assert!(loaded.dispose_works_mud_scum(2).is_err());
+    assert!(loaded.quote_soap_sale(2).is_err());
+    assert!(loaded.sell_soap(2).is_err());
 }
