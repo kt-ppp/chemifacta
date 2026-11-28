@@ -13,7 +13,7 @@ use super::{Result, error, materials, time};
 use crate::require;
 
 /// Panels whose sessions can be deferred (their export JSON is opaque here).
-pub const PANELS: [&str; 7] = [
+pub const PANELS: [&str; 8] = [
     "recovery",
     "preheater",
     "sulfuric",
@@ -21,6 +21,7 @@ pub const PANELS: [&str; 7] = [
     "ceramics",
     "fertilizer",
     "soap",
+    "elec",
 ];
 /// Largest panel export kept in a job (the panels' own save limit).
 pub const MAXIMUM_PANEL_BYTES: usize = 8 * 1024 * 1024;
@@ -278,6 +279,9 @@ pub(super) fn record_method(panel: &str, ops: &[&Operation]) -> Option<String> {
     if panel == "soap" {
         return soap_method(ops);
     }
+    if panel == "elec" {
+        return elec_method(ops);
+    }
     if panel != "metallurgy" {
         return None;
     }
@@ -431,6 +435,23 @@ fn soap_method(ops: &[&Operation]) -> Option<String> {
             Method::Acid => "acid",
             Method::FreeAlkali => "free_alkali",
         })),
+        _ => None,
+    })
+}
+
+/// ELEC1c: the stored method of an electricity record: its first
+/// open-circuit voltage, discharge, electrolysis (battery or power supply),
+/// electrode weighing or gas volume; `None` (the work's name) for making a
+/// liquid, assembling, calibrating, looking or taking apart only.
+fn elec_method(ops: &[&Operation]) -> Option<String> {
+    use crate::saved;
+    ops.iter().find_map(|op| match op {
+        Operation::MeasureOpenCircuitVoltage { .. } => Some(saved::ELEC_EMF.to_owned()),
+        Operation::DischargeDaniellBattery { .. } => Some(saved::ELEC_DISCHARGE.to_owned()),
+        Operation::ElectrolyzeWithBattery { .. } => Some(saved::elec_electrolysis("battery")),
+        Operation::ElectrolyzeWithPowerSupply { .. } => Some(saved::elec_electrolysis("supply")),
+        Operation::WeighElectroElectrode { .. } => Some(saved::ELEC_WEIGH.to_owned()),
+        Operation::MeasureElectroGasVolume { .. } => Some(saved::ELEC_GAS_VOLUME.to_owned()),
         _ => None,
     })
 }

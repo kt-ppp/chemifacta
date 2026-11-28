@@ -152,6 +152,11 @@ func _check_upstream_saved_text() -> void:
 	check(SavedText.display(SavedText.SOAP_TITRATE.format({"method": "saponification"})) == _t("saved_text.soap.titrate").format({"method": _t("soap_panel.method.saponification")}), "Soap titration method translates method key")
 	check(SavedText.display(SavedText.soap_prediction_sv(195.0)) == _t("saved_text.soap.prediction_sv").format({"value": "195.0"}), "Soap SV prediction uses catalog wording")
 	check(SavedText.display(SavedText.SOAP_HARDNESS) == _t("saved_text.soap.hardness") and SavedText.display(SavedText.SOAP_RATIONALE_SV) == _t("saved_text.soap.rationale_sv") and SavedText.display(SavedText.SOAP_RATIONALE_HARDNESS) == _t("saved_text.soap.rationale_hardness"), "Soap exact methods and rationales translate")
+	# ELEC1c electricity saved-text methods, prediction and rationales.
+	check(SavedText.display(SavedText.ELEC_EMF) == _t("saved_text.elec.emf") and SavedText.display(SavedText.ELEC_DISCHARGE) == _t("saved_text.elec.discharge") and SavedText.display(SavedText.ELEC_WEIGH) == _t("saved_text.elec.weigh") and SavedText.display(SavedText.ELEC_GAS_VOLUME) == _t("saved_text.elec.gas_volume"), "Elec exact methods and rationales translate")
+	check(SavedText.display(SavedText.ELEC_ELECTROLYSIS.format({"source": "battery"})) == _t("saved_text.elec.electrolysis").format({"source": _t("elec_panel.tab.battery")}) and SavedText.display(SavedText.ELEC_ELECTROLYSIS.format({"source": "supply"})) == _t("saved_text.elec.electrolysis").format({"source": _t("elec_panel.source.supply")}), "Elec electrolysis method translates source key")
+	check(SavedText.display(SavedText.elec_prediction_emf(1.10)) == _t("saved_text.elec.prediction_emf").format({"value": "1.10"}), "Elec EMF prediction uses catalog wording")
+	check(SavedText.panel_name("elec") == _t("elec_panel.title") and SavedText.action_name("calibrate") == _t("elec_panel.calibrate"), "Elec work panel and calibration action translate")
 	# tools/check-ui-text.py checks that the mapped note equals the data file.
 
 
