@@ -292,6 +292,7 @@ const EXPERIMENT_SCREENS: Array = [
 	["OpenCeramics", "ceramics_panel.title", "res://scripts/ceramics_panel.gd"],
 	["OpenSoap", "soap_panel.title", "res://scripts/soap_panel.gd"],
 	["OpenFertilizer", "fertilizer_panel.title", "res://scripts/fertilizer_panel.gd"],
+	["OpenElectro", "elec_panel.title", "res://scripts/elec_panel.gd"],
 	["OpenFormulaLab", "lab_bench.build_header.button_2", ""],
 ]
 

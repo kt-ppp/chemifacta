@@ -350,6 +350,24 @@ pub fn electro_lab(seed: u64) -> Result<Lab, LabError> {
     Lab::new_electro(standard_bench()?, seed)
 }
 
+/// ELEC1c 「電気の実験」: the standard bench with the voltmeter and the
+/// ammeter not yet calibrated (they read with their uncalibrated bias until
+/// the player calibrates them).
+pub fn panel_bench() -> Result<Bench, LabError> {
+    let mut bench = standard_bench()?;
+    for id in [VOLTMETER, AMMETER] {
+        if let Some(meter) = bench.instruments.get_mut(id) {
+            meter.calibration = Calibration::Uncalibrated;
+        }
+    }
+    Ok(bench)
+}
+
+/// ELEC1c: the electricity panel's laboratory ([`panel_bench`]).
+pub fn panel_lab(seed: u64) -> Result<Lab, LabError> {
+    Lab::new_electro(panel_bench()?, seed)
+}
+
 fn reading(
     b: &Bench,
     truth: f64,

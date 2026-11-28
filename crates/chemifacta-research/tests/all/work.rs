@@ -2431,3 +2431,291 @@ fn soap_panel_work_and_saponification_validation() {
     );
     s.validate_deep().unwrap();
 }
+
+#[test]
+fn elec_panel_work_names_its_records_and_validates_emf_prediction() {
+    use chemifacta_core::electro::cell::{BatteryLoadMode, ElectrolysisDriveMode, ThermalMode};
+    use chemifacta_lab::electro::{self, ElectrodeSide};
+    use chemifacta_research::{
+        ClaimId, DatumRef, Evidence, EvidenceId, EvidenceRef, EvidenceRole, ExpectedOutcome,
+        KnowledgeStage, PlayerOperation, Prediction, PredictionId, Quantity, QuantityUnit, Stance,
+    };
+    let export =
+        |l: &ExperimentRecord| serde_json::json!({"serial": 1, "experiment": l}).to_string();
+    let mut s = WorkState::new(1, WorkConfig::bundled().unwrap()).unwrap();
+    let mut purse = Purse::new(1_000_000);
+    let mut notebook = Notebook::default();
+    let mut l = electro::panel_lab(7).unwrap();
+    let run_panel = |s: &mut WorkState,
+                     notebook: &mut Notebook,
+                     purse: &mut Purse,
+                     l: &mut Lab,
+                     ops: Vec<Operation>,
+                     action: &str| {
+        let before = export(&l.record());
+        for op in ops {
+            l.execute(op).unwrap();
+        }
+        let after = export(&l.record());
+        let job = s
+            .enqueue_panel(
+                1,
+                chemifacta_research::work::PanelWork {
+                    panel: "elec".into(),
+                    before: before.clone(),
+                    checkpoints: chemifacta_research::work::checkpoints(&before, vec![after])
+                        .unwrap(),
+                    action: action.into(),
+                },
+                String::new(),
+            )
+            .unwrap();
+        s.start_ready(purse).unwrap();
+        s.bind_start_events(|| notebook.reserve_event()).unwrap();
+        for _ in 0..25 {
+            if s.jobs()[&job].status != JobStatus::Running {
+                break;
+            }
+            day(s, purse);
+        }
+        assert_eq!(s.jobs()[&job].status, JobStatus::Completed);
+        let ids = s.publish(notebook).unwrap();
+        s.confirm_delivery(job).unwrap();
+        ids[0]
+    };
+    let d = &chemifacta_core::electro::params::params()
+        .unwrap()
+        .cell_defaults;
+    let daniell = |id: &str| Operation::AssembleDaniellCell {
+        id: id.into(),
+        zinc_stock: electro::ZINC_PLATE.into(),
+        zinc_kg: 0.04,
+        copper_stock: electro::COPPER_PLATE.into(),
+        copper_kg: 0.04,
+        anolyte_stock: electro::ZNSO4_1M.into(),
+        anolyte_kg: 0.2,
+        catholyte_stock: electro::CUSO4_1M.into(),
+        catholyte_kg: 0.2,
+        area_m2: d.daniell_area_m2,
+        gap_m: d.daniell_gap_m,
+        diaphragm_ohm: d.daniell_diaphragm_ohm,
+        thermal_mode: ThermalMode::Isothermal,
+    };
+    let ocv = |id: &str| Operation::MeasureOpenCircuitVoltage {
+        strings: vec![vec![id.into()]],
+        wiring_ohm: 0.0,
+    };
+    let method = |notebook: &Notebook, id| notebook.record(id).unwrap().metadata.method.clone();
+    let volt_of = |notebook: &Notebook, id| {
+        let record = notebook.record(id).unwrap();
+        record
+            .steps
+            .iter()
+            .enumerate()
+            .rev()
+            .find_map(|(i, st)| {
+                matches!(
+                    st.operation,
+                    PlayerOperation::MeasureOpenCircuitVoltage { .. }
+                )
+                .then_some((i, st.report.measurements[0].value))
+            })
+            .unwrap()
+    };
+
+    // 1. Assemble and read the EMF with the uncalibrated voltmeter.
+    let first = run_panel(
+        &mut s,
+        &mut notebook,
+        &mut purse,
+        &mut l,
+        vec![daniell("elec-daniell-1"), ocv("elec-daniell-1")],
+        "measure_voltage",
+    );
+    assert_eq!(method(&notebook, first), "起電力の測定");
+    assert!(volt_of(&notebook, first).1 > 1.15);
+    // 2. Calibrating alone keeps the work's name.
+    let calibrated = run_panel(
+        &mut s,
+        &mut notebook,
+        &mut purse,
+        &mut l,
+        vec![Operation::Calibrate {
+            instrument: electro::VOLTMETER.into(),
+            systematic_bias: 0.0,
+        }],
+        "calibrate",
+    );
+    assert_eq!(method(&notebook, calibrated), "elec：calibrate");
+    // 3. A discharge, then the EMF: the baseline observation.
+    let discharge = run_panel(
+        &mut s,
+        &mut notebook,
+        &mut purse,
+        &mut l,
+        vec![
+            Operation::DischargeDaniellBattery {
+                strings: vec![vec!["elec-daniell-1".into()]],
+                wiring_ohm: 0.0,
+                load_mode: BatteryLoadMode::ExternalResistor {
+                    resistance_ohm: 10.0,
+                },
+                duration_s: 300.0,
+            },
+            ocv("elec-daniell-1"),
+        ],
+        "discharge",
+    );
+    assert_eq!(method(&notebook, discharge), "電池の放電");
+    let claim = ClaimId(1);
+    notebook
+        .add_claim(claim, "Daniell cell EMF".into())
+        .unwrap();
+    notebook
+        .set_hypothesis(claim, Some("a zinc-copper cell gives about 1.1 V".into()))
+        .unwrap();
+    let source = |record, step| EvidenceRef {
+        record,
+        step,
+        datum: DatumRef::Measurement(0),
+    };
+    notebook
+        .link_evidence(
+            claim,
+            Evidence {
+                id: EvidenceId(1),
+                source: source(discharge, volt_of(&notebook, discharge).0),
+                stance: Stance::Supports,
+                rationale: "起電力の測定".into(),
+                role: EvidenceRole::Observation,
+            },
+        )
+        .unwrap();
+    notebook
+        .register_prediction(
+            claim,
+            Prediction {
+                id: PredictionId(1),
+                statement: "予測する起電力 1.10 V".into(),
+                expected: ExpectedOutcome::Measurement(Quantity {
+                    value: 1.10,
+                    unit: QuantityUnit::Volt,
+                    standard_uncertainty: 0.0,
+                    maximum_error: 0.02,
+                }),
+            },
+        )
+        .unwrap();
+    // 4. A new cell, calibrated EMF: the prediction is verified.
+    let second = run_panel(
+        &mut s,
+        &mut notebook,
+        &mut purse,
+        &mut l,
+        vec![daniell("elec-daniell-2"), ocv("elec-daniell-2")],
+        "measure_voltage",
+    );
+    assert!((volt_of(&notebook, second).1 - 1.10).abs() < 0.02);
+    notebook
+        .link_evidence(
+            claim,
+            Evidence {
+                id: EvidenceId(2),
+                source: source(second, volt_of(&notebook, second).0),
+                stance: Stance::Supports,
+                rationale: "起電力の測定".into(),
+                role: EvidenceRole::Validation {
+                    prediction: PredictionId(1),
+                    baseline: EvidenceId(1),
+                    control: None,
+                },
+            },
+        )
+        .unwrap();
+    let assessed = notebook.assess_claim(claim).unwrap();
+    let validation = assessed
+        .explanations
+        .iter()
+        .find(|e| e.evidence == EvidenceId(2))
+        .unwrap();
+    assert!(validation.limitations.is_empty(), "{validation:?}");
+    assert_eq!(assessed.stage, KnowledgeStage::Verified);
+
+    // 5. Electrolysis by the battery and by the power supply, weighing and gas.
+    let water = run_panel(
+        &mut s,
+        &mut notebook,
+        &mut purse,
+        &mut l,
+        vec![
+            daniell("elec-daniell-3"),
+            Operation::AssembleElectrolysisCell {
+                id: "elec-cell-4".into(),
+                anode_stock: electro::PLATINUM_STRIP.into(),
+                anode_kg: 0.015,
+                cathode_stock: electro::PLATINUM_STRIP.into(),
+                cathode_kg: 0.015,
+                bath_stock: electro::H2SO4_1M.into(),
+                bath_kg: 0.2,
+                area_m2: d.electrolysis_area_m2,
+                gap_m: d.electrolysis_gap_m,
+                stirred: false,
+                thermal_mode: ThermalMode::Isothermal,
+            },
+            Operation::ElectrolyzeWithBattery {
+                cell: "elec-cell-4".into(),
+                strings: vec![vec![
+                    "elec-daniell-3".into(),
+                    "elec-daniell-2".into(),
+                    "elec-daniell-1".into(),
+                ]],
+                wiring_ohm: 0.0,
+                duration_s: 600.0,
+                h2_collector: Some("elec-cathode_gas-5".into()),
+                o2_collector: Some("elec-anode_gas-5".into()),
+            },
+        ],
+        "electrolyze_battery",
+    );
+    assert_eq!(method(&notebook, water), "電気分解（battery）");
+    let gas = run_panel(
+        &mut s,
+        &mut notebook,
+        &mut purse,
+        &mut l,
+        vec![Operation::MeasureElectroGasVolume {
+            gas_lot: "elec-cathode_gas-5".into(),
+            wet_over_water: true,
+        }],
+        "measure_gas",
+    );
+    assert_eq!(method(&notebook, gas), "気体の体積の測定");
+    let supply = run_panel(
+        &mut s,
+        &mut notebook,
+        &mut purse,
+        &mut l,
+        vec![Operation::ElectrolyzeWithPowerSupply {
+            cell: "elec-cell-4".into(),
+            drive: ElectrolysisDriveMode::ConstantCurrent { current_a: 0.05 },
+            duration_s: 300.0,
+            h2_collector: Some("elec-cathode_gas-6".into()),
+            o2_collector: Some("elec-anode_gas-6".into()),
+        }],
+        "electrolyze_supply",
+    );
+    assert_eq!(method(&notebook, supply), "電気分解（supply）");
+    let weigh = run_panel(
+        &mut s,
+        &mut notebook,
+        &mut purse,
+        &mut l,
+        vec![Operation::WeighElectroElectrode {
+            cell: "elec-cell-4".into(),
+            side: ElectrodeSide::Cathode,
+        }],
+        "weigh_electrodes",
+    );
+    assert_eq!(method(&notebook, weigh), "電極の秤量");
+    s.validate_deep().unwrap();
+}
