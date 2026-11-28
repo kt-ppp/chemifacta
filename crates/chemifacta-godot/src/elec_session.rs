@@ -1,33 +1,122 @@
-//! ELEC1b electrochemistry bench Godot orchestration boundary (`ElecSession`):
-//! - Dissolve sulfate salts into aqueous electrolyte lots;
+//! ELEC1b / ELEC1c electrochemistry Godot orchestration boundary
+//! (`ElecSession`) for the screen 「電気の実験」:
+//! - Dissolve blue or white vitriol into water or an electrolyte (「液をつくる」);
 //! - Assemble Daniell cells (`Zn | ZnSO4 || CuSO4 | Cu`) and electrolysis /
-//!   copper coulometer cells;
-//! - Measure open-circuit voltage of single, series, or parallel Daniell banks;
-//! - Discharge Daniell banks under constant current or resistor load;
-//! - Drive water electrolysis or copper deposition from a Daniell battery bank
-//!   or laboratory DC power supply, with optional H2/O2 gas collection;
-//! - Weigh cell electrodes, measure gas burette volume, calibrate meters,
-//!   observe qualitatively, and disassemble cells back into bench lots.
+//!   copper deposition cells;
+//! - Measure the open-circuit voltage of the newest Daniell cell, discharge it
+//!   across a resistor, drive the newest electrolysis cell from the newest
+//!   Daniell cells (in series or in parallel) or from the bench power supply
+//!   (constant current), always collecting the gases;
+//! - Weigh both electrodes, measure both collected gases over water, calibrate
+//!   an instrument, observe qualitatively and take a cell apart;
+//! - Draft step execution (`work_now`, `start_work`, `poll_work`,
+//!   `start_estimate`, `poll_estimate`, `discard_estimate`) and notebook claim
+//!   binding, as the other experiment panels.
 //!
-//! Returns numbers, refusal codes, qualitative observation enums, and container
-//! IDs only, plus operation duration (`seconds`) for RT1. Backend evaluations,
-//! formulas, and exact internal compositions stay in the replay-validated
-//! archive and are never exposed.
+//! Returns readings, refusal codes, qualitative observation enums and
+//! container IDs only, plus the operation duration (`seconds`) for RT1.
+//! Backend evaluations, formulas and exact compositions stay in the
+//! replay-validated archive and are never exposed.
 
-use chemifacta_core::electro::cell::{BatteryLoadMode, ElectrolysisDriveMode, ThermalMode};
+use std::sync::OnceLock;
+
+use chemifacta_core::{
+    electro::{
+        ATMOSPHERIC_PRESSURE_PA,
+        cell::{BatteryLoadMode, ElectrolysisDriveMode, ThermalMode},
+        params::params,
+    },
+    element::ElementTable,
+};
 use chemifacta_lab::{
-    ExperimentRecord, Lab, LabError, Operation,
-    electro::{self, ElectroCellSlot, ElectrodeSide, operation_seconds},
+    Calibration, ExperimentRecord, Lab, LabError, Measurement, ObservationKind, Operation,
+    RecordedStep, Unit,
+    electro::{self, ElectroCellSlot, ElectroObservation, ElectrodeSide, operation_seconds},
 };
 use godot::prelude::*;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+
+use crate::background::{Background, Tickets};
+
+type Work = Background<Result<(String, Vec<String>), Fail>>;
+
+const PREFIX: &str = "elec";
+/// Lead resistance of the bench wiring, ohm (the cells' own diaphragm and
+/// contact resistances are in ELEC1b's cell defaults).
+const WIRING_OHM: f64 = 0.0;
+/// Most Daniell cells one battery may join.
+const MAXIMUM_BATTERY_CELLS: u32 = 12;
+
+fn elements() -> &'static ElementTable {
+    static TABLE: OnceLock<ElementTable> = OnceLock::new();
+    TABLE.get_or_init(|| ElementTable::builtin().expect("bundled element table"))
+}
 
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ElecFile {
     serial: u64,
     experiment: Option<ExperimentRecord>,
+    #[serde(default)]
+    claim: Option<u64>,
+}
+
+/// One step in an ELEC1c draft (`work_now`, `start_work`, `start_estimate`).
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+enum Step {
+    /// 「液をつくる」: `salt_grams` of a crystal into `solvent_grams` of water
+    /// or an electrolyte.
+    PrepareSolution {
+        solvent: String,
+        solvent_grams: f64,
+        salt: String,
+        salt_grams: f64,
+    },
+    /// 「ダニエル電池を組む」.
+    AssembleDaniell {
+        zinc: String,
+        zinc_grams: f64,
+        copper: String,
+        copper_grams: f64,
+        anolyte: String,
+        anolyte_grams: f64,
+        catholyte: String,
+        catholyte_grams: f64,
+    },
+    /// 「電気分解の槽を組む」.
+    AssembleElectrolysis {
+        anode: String,
+        anode_grams: f64,
+        cathode: String,
+        cathode_grams: f64,
+        bath: String,
+        bath_grams: f64,
+    },
+    /// 「電池の電圧を測る」 (the newest Daniell cell, circuit open).
+    MeasureVoltage,
+    /// 「電池で電流を流す」 (the newest Daniell cell across a resistor).
+    Discharge { minutes: f64, resistance_ohm: f64 },
+    /// 「電池で電気分解する」 (the newest `cells` Daniell cells).
+    ElectrolyzeBattery {
+        cells: u32,
+        series: bool,
+        minutes: f64,
+    },
+    /// 「電源で電気分解する」 (constant current).
+    ElectrolyzeSupply { current_a: f64, minutes: f64 },
+    /// 「電極を量る」: both electrodes of the newest cell (`auto:battery`,
+    /// `auto:electrolysis`).
+    WeighElectrodes { cell: String },
+    /// 「気体の量を測る」: the newest collected gases, over water.
+    MeasureGas,
+    /// 「槽をばらす」: the newest cell (`auto:battery`, `auto:electrolysis`).
+    Disassemble { cell: String },
+    /// 「観察する」: the newest cell (`auto:…`) or a lot.
+    Observe { target: String },
+    /// 「校正する」.
+    Calibrate { instrument: String },
 }
 
 #[derive(Debug)]
@@ -47,6 +136,8 @@ impl From<String> for Fail {
 pub(crate) struct ElecSession {
     file: ElecFile,
     live_lab: Option<Lab>,
+    work: Option<Work>,
+    estimates: Tickets<Result<(String, Vec<String>), Fail>>,
     base: Base<RefCounted>,
 }
 
@@ -56,6 +147,8 @@ impl IRefCounted for ElecSession {
         Self {
             file: ElecFile::default(),
             live_lab: None,
+            work: None,
+            estimates: Tickets::default(),
             base,
         }
     }
@@ -141,138 +234,681 @@ fn classify(error: LabError) -> Fail {
     }
 }
 
-pub(crate) fn parse_thermal_mode(code: &str) -> Option<ThermalMode> {
-    match code {
-        "isothermal" => Some(ThermalMode::Isothermal),
-        "adiabatic" => Some(ThermalMode::Adiabatic),
-        _ => None,
+fn ensure_lab<'a>(file: &mut ElecFile, live_lab: &'a mut Option<Lab>) -> Result<&'a mut Lab, Fail> {
+    if live_lab.is_none() {
+        let lab = match &file.experiment {
+            Some(record) => Lab::replay(record).map_err(reason)?,
+            None => {
+                let lab = electro::panel_lab(1).map_err(reason)?;
+                file.experiment = Some(lab.record());
+                lab
+            }
+        };
+        *live_lab = Some(lab);
+    }
+    live_lab
+        .as_mut()
+        .ok_or_else(|| Fail::Other("no electricity bench".into()))
+}
+
+/// Execute `op`; the IDs it names were made with `file.serial + 1`, which
+/// becomes the file's serial.
+fn execute_on(file: &mut ElecFile, live_lab: &mut Option<Lab>, op: Operation) -> Result<(), Fail> {
+    let lab = ensure_lab(file, live_lab)?;
+    lab.execute(op).map_err(classify)?;
+    file.experiment = Some(lab.record());
+    file.serial += 1;
+    Ok(())
+}
+
+fn new_id(file: &ElecFile, tag: &str) -> String {
+    format!("{PREFIX}-{tag}-{}", file.serial + 1)
+}
+
+fn steps(file: &ElecFile) -> &[RecordedStep] {
+    file.experiment.as_ref().map_or(&[], |r| &r.steps)
+}
+
+fn lot_kg(lab: &Lab, id: &str) -> Option<f64> {
+    lab.state().lots.get(id)?.mass_kg(elements()).ok()
+}
+
+/// Tag of a bench container ID (`elec-zinc-plate` -> `"zinc_plate"`,
+/// `elec-prepared-5` -> `"prepared"`).
+fn tag_of(id: &str) -> &str {
+    match id {
+        electro::ZINC_PLATE => "zinc_plate",
+        electro::COPPER_PLATE => "copper_plate",
+        electro::PLATINUM_STRIP => "platinum_strip",
+        electro::GRAPHITE_ROD => "graphite_rod",
+        electro::CUSO4_1M => "cuso4_1m",
+        electro::CUSO4_05M => "cuso4_05m",
+        electro::CUSO4_005M => "cuso4_005m",
+        electro::ZNSO4_1M => "znso4_1m",
+        electro::H2SO4_1M => "h2so4_1m",
+        electro::NA2SO4_05M => "na2so4_05m",
+        electro::K2SO4_05M => "k2so4_05m",
+        electro::KCL_1M => "kcl_1m",
+        electro::WATER => "water",
+        electro::CHALCANTHITE => "chalcanthite",
+        electro::GOSLARITE => "goslarite",
+        _ => {
+            let mut parts = id.split('-');
+            if parts.next() == Some(PREFIX) {
+                parts.next().unwrap_or("")
+            } else {
+                ""
+            }
+        }
     }
 }
 
-pub(crate) fn parse_electrode_side(code: &str) -> Option<ElectrodeSide> {
-    match code {
-        "anode" => Some(ElectrodeSide::Anode),
-        "cathode" => Some(ElectrodeSide::Cathode),
-        _ => None,
+fn serial_of(id: &str) -> u64 {
+    id.rsplit('-')
+        .next()
+        .and_then(|s| s.parse::<u64>().ok())
+        .unwrap_or(0)
+}
+
+fn cell_kind(slot: &ElectroCellSlot) -> &'static str {
+    match slot {
+        ElectroCellSlot::Daniell(_) => "battery",
+        ElectroCellSlot::Electrolysis(_) => "electrolysis",
     }
 }
 
-fn parse_battery_topology_json(json_str: &str) -> Result<Vec<Vec<String>>, Fail> {
-    serde_json::from_str::<Vec<Vec<String>>>(json_str).map_err(|_| Fail::Code("invalid_circuit"))
-}
-
-/// Containers and assembled cells on the bench: IDs and public tags/modes
-/// only (never compositions, internal amounts, or concentrations).
-fn public_state(lab: Option<&Lab>) -> Value {
-    let Some(lab) = lab else {
-        return json!({"ok": true, "bench": null});
-    };
-    let state = lab.state();
-    let lots: Vec<Value> = state
-        .lots
-        .iter()
-        .map(|(id, lot)| json!({"id": id, "material": lot.material}))
-        .collect();
-    let cells: Vec<Value> = state
+/// The bench's cells of `kind` (`battery`, `electrolysis`), newest first.
+fn cells_of(lab: &Lab, kind: &str) -> Vec<String> {
+    let mut ids: Vec<&String> = lab
+        .state()
         .electro_cells
         .iter()
-        .map(|(id, slot)| match slot {
-            ElectroCellSlot::Daniell(c) => json!({
-                "id": id,
-                "kind": "daniell",
-                "area_m2": c.area_m2,
-                "gap_m": c.gap_m,
-                "thermal_mode": c.thermal_mode,
-            }),
-            ElectroCellSlot::Electrolysis(c) => json!({
-                "id": id,
-                "kind": "electrolysis",
-                "area_m2": c.area_m2,
-                "gap_m": c.gap_m,
-                "stirred": c.stirred,
-                "thermal_mode": c.thermal_mode,
-            }),
-        })
+        .filter(|(_, slot)| cell_kind(slot) == kind)
+        .map(|(id, _)| id)
         .collect();
-    json!({
-        "ok": true,
-        "bench": {
-            "elapsed_s": state.elapsed_s,
-            "lots": lots,
-            "cells": cells
+    ids.sort_by_key(|id| std::cmp::Reverse((serial_of(id), (*id).clone())));
+    ids.into_iter().cloned().collect()
+}
+
+/// The newest cell named by `auto:battery` / `auto:electrolysis`.
+fn resolve_cell(lab: &Lab, target: &str) -> Result<String, Fail> {
+    let kind = target
+        .strip_prefix("auto:")
+        .filter(|k| ["battery", "electrolysis"].contains(k))
+        .ok_or(Fail::Code("unknown_mode"))?;
+    cells_of(lab, kind)
+        .into_iter()
+        .next()
+        .ok_or(Fail::Code("invalid_circuit"))
+}
+
+/// The newest non-empty lot of `tag`.
+fn newest_lot(lab: &Lab, tag: &str) -> Option<String> {
+    lab.state()
+        .lots
+        .keys()
+        .filter(|id| tag_of(id) == tag && lot_kg(lab, id).is_some_and(|kg| kg > 0.0))
+        .max_by_key(|id| serial_of(id))
+        .cloned()
+}
+
+fn positive(x: f64) -> bool {
+    x.is_finite() && x > 0.0
+}
+
+fn require_lot_kg(lab: &Lab, id: &str, grams: f64) -> Result<f64, Fail> {
+    if !positive(grams) {
+        return Err(Fail::Code("invalid_setting"));
+    }
+    let available = lot_kg(lab, id).ok_or(Fail::Code("short"))?;
+    let kg = grams * 1e-3;
+    if kg > available * (1.0 + 1e-9) {
+        return Err(Fail::Code("short"));
+    }
+    Ok(kg.min(available))
+}
+
+fn seconds_of(minutes: f64) -> Result<f64, Fail> {
+    if minutes.is_finite() && minutes > 0.0 && minutes <= 24.0 * 60.0 {
+        Ok(minutes * 60.0)
+    } else {
+        Err(Fail::Code("invalid_setting"))
+    }
+}
+
+fn run_step(file: &mut ElecFile, live_lab: &mut Option<Lab>, step: &Step) -> Result<(), Fail> {
+    let d = params().map_err(reason)?.cell_defaults.clone();
+    let lab = ensure_lab(file, live_lab)?;
+    let op = match step {
+        Step::PrepareSolution {
+            solvent,
+            solvent_grams,
+            salt,
+            salt_grams,
+        } => Operation::PrepareElectroSolution {
+            solvent: solvent.clone(),
+            solvent_kg: require_lot_kg(lab, solvent, *solvent_grams)?,
+            salt: salt.clone(),
+            salt_kg: require_lot_kg(lab, salt, *salt_grams)?,
+            into: new_id(file, "prepared"),
+        },
+        Step::AssembleDaniell {
+            zinc,
+            zinc_grams,
+            copper,
+            copper_grams,
+            anolyte,
+            anolyte_grams,
+            catholyte,
+            catholyte_grams,
+        } => Operation::AssembleDaniellCell {
+            id: new_id(file, "daniell"),
+            zinc_stock: zinc.clone(),
+            zinc_kg: require_lot_kg(lab, zinc, *zinc_grams)?,
+            copper_stock: copper.clone(),
+            copper_kg: require_lot_kg(lab, copper, *copper_grams)?,
+            anolyte_stock: anolyte.clone(),
+            anolyte_kg: require_lot_kg(lab, anolyte, *anolyte_grams)?,
+            catholyte_stock: catholyte.clone(),
+            catholyte_kg: require_lot_kg(lab, catholyte, *catholyte_grams)?,
+            area_m2: d.daniell_area_m2,
+            gap_m: d.daniell_gap_m,
+            diaphragm_ohm: d.daniell_diaphragm_ohm,
+            thermal_mode: ThermalMode::Isothermal,
+        },
+        Step::AssembleElectrolysis {
+            anode,
+            anode_grams,
+            cathode,
+            cathode_grams,
+            bath,
+            bath_grams,
+        } => Operation::AssembleElectrolysisCell {
+            id: new_id(file, "cell"),
+            anode_stock: anode.clone(),
+            anode_kg: require_lot_kg(lab, anode, *anode_grams)?,
+            cathode_stock: cathode.clone(),
+            cathode_kg: require_lot_kg(lab, cathode, *cathode_grams)?,
+            bath_stock: bath.clone(),
+            bath_kg: require_lot_kg(lab, bath, *bath_grams)?,
+            area_m2: d.electrolysis_area_m2,
+            gap_m: d.electrolysis_gap_m,
+            stirred: false,
+            thermal_mode: ThermalMode::Isothermal,
+        },
+        Step::MeasureVoltage => Operation::MeasureOpenCircuitVoltage {
+            strings: vec![vec![resolve_cell(lab, "auto:battery")?]],
+            wiring_ohm: WIRING_OHM,
+        },
+        Step::Discharge {
+            minutes,
+            resistance_ohm,
+        } => {
+            if !(resistance_ohm.is_finite() && *resistance_ohm >= 0.0) {
+                return Err(Fail::Code("invalid_setting"));
+            }
+            Operation::DischargeDaniellBattery {
+                strings: vec![vec![resolve_cell(lab, "auto:battery")?]],
+                wiring_ohm: WIRING_OHM,
+                load_mode: BatteryLoadMode::ExternalResistor {
+                    resistance_ohm: *resistance_ohm,
+                },
+                duration_s: seconds_of(*minutes)?,
+            }
         }
+        Step::ElectrolyzeBattery {
+            cells,
+            series,
+            minutes,
+        } => {
+            if *cells == 0 || *cells > MAXIMUM_BATTERY_CELLS {
+                return Err(Fail::Code("invalid_setting"));
+            }
+            let cell = resolve_cell(lab, "auto:electrolysis")?;
+            let battery: Vec<String> = cells_of(lab, "battery")
+                .into_iter()
+                .take(*cells as usize)
+                .collect();
+            if battery.len() < *cells as usize {
+                return Err(Fail::Code("invalid_circuit"));
+            }
+            let strings = if *series {
+                vec![battery]
+            } else {
+                battery.into_iter().map(|id| vec![id]).collect()
+            };
+            Operation::ElectrolyzeWithBattery {
+                cell,
+                strings,
+                wiring_ohm: WIRING_OHM,
+                duration_s: seconds_of(*minutes)?,
+                h2_collector: Some(new_id(file, "cathode_gas")),
+                o2_collector: Some(new_id(file, "anode_gas")),
+            }
+        }
+        Step::ElectrolyzeSupply { current_a, minutes } => {
+            if !positive(*current_a) {
+                return Err(Fail::Code("invalid_setting"));
+            }
+            Operation::ElectrolyzeWithPowerSupply {
+                cell: resolve_cell(lab, "auto:electrolysis")?,
+                drive: ElectrolysisDriveMode::ConstantCurrent {
+                    current_a: *current_a,
+                },
+                duration_s: seconds_of(*minutes)?,
+                h2_collector: Some(new_id(file, "cathode_gas")),
+                o2_collector: Some(new_id(file, "anode_gas")),
+            }
+        }
+        Step::WeighElectrodes { cell } => {
+            let cell = resolve_cell(lab, cell)?;
+            for side in [ElectrodeSide::Cathode, ElectrodeSide::Anode] {
+                execute_on(
+                    file,
+                    live_lab,
+                    Operation::WeighElectroElectrode {
+                        cell: cell.clone(),
+                        side,
+                    },
+                )?;
+            }
+            return Ok(());
+        }
+        Step::MeasureGas => {
+            let gases: Vec<String> = ["cathode_gas", "anode_gas"]
+                .iter()
+                .filter_map(|tag| newest_lot(lab, tag))
+                .collect();
+            if gases.is_empty() {
+                return Err(Fail::Code("short"));
+            }
+            for gas_lot in gases {
+                execute_on(
+                    file,
+                    live_lab,
+                    Operation::MeasureElectroGasVolume {
+                        gas_lot,
+                        wet_over_water: true,
+                    },
+                )?;
+            }
+            return Ok(());
+        }
+        Step::Disassemble { cell } => {
+            let id = resolve_cell(lab, cell)?;
+            let daniell = cell.as_str() == "auto:battery";
+            Operation::DisassembleElectroCell {
+                cell: id,
+                anode_out: new_id(file, "used_anode"),
+                cathode_out: new_id(file, "used_cathode"),
+                anolyte_out: new_id(file, "used_anolyte"),
+                catholyte_out: daniell.then(|| new_id(file, "used_catholyte")),
+            }
+        }
+        Step::Observe { target } => {
+            let target = if target.starts_with("auto:") {
+                resolve_cell(lab, target)?
+            } else if lot_kg(lab, target).is_some_and(|kg| kg > 0.0) {
+                target.clone()
+            } else {
+                return Err(Fail::Code("short"));
+            };
+            Operation::ObserveElectro { target }
+        }
+        Step::Calibrate { instrument } => {
+            if !lab.state().instruments.contains_key(instrument) {
+                return Err(Fail::Code("unknown_mode"));
+            }
+            Operation::Calibrate {
+                instrument: instrument.clone(),
+                systematic_bias: 0.0,
+            }
+        }
+    };
+    execute_on(file, live_lab, op)
+}
+
+fn reading_json(m: &Measurement) -> Value {
+    json!({
+        "value": m.value,
+        "standard_uncertainty": m.standard_uncertainty,
+        "maximum_error": m.maximum_error,
+        "resolution": m.resolution,
+        "calibrated": m.calibration == Calibration::Calibrated,
     })
 }
 
+fn find<'a>(s: &'a RecordedStep, unit: Unit) -> Option<&'a Measurement> {
+    s.result.measurements.iter().find(|m| m.unit == unit)
+}
+
+fn lots_view(lab: &Lab) -> Vec<Value> {
+    lab.state()
+        .lots
+        .iter()
+        .filter(|(id, _)| lot_kg(lab, id).is_some_and(|kg| kg > 0.0))
+        .map(|(id, lot)| {
+            json!({
+                "id": id,
+                "tag": tag_of(id),
+                "kg": lot_kg(lab, id),
+                "material": lot.material,
+            })
+        })
+        .collect()
+}
+
+fn cells_view(lab: &Lab) -> Vec<Value> {
+    let mut out = Vec::new();
+    for kind in ["battery", "electrolysis"] {
+        for id in cells_of(lab, kind) {
+            out.push(json!({"id": id, "kind": kind}));
+        }
+    }
+    out
+}
+
+/// Readings of a run (voltage, current, charge from the current reading and
+/// the time, liquid temperature).
+fn run_view(s: &RecordedStep, duration_s: f64) -> Value {
+    let current = find(s, Unit::Ampere);
+    json!({
+        "voltage": find(s, Unit::Volt).map(reading_json),
+        "current": current.map(reading_json),
+        "charge_c": current.map(|m| m.value * duration_s),
+        "temperature": find(s, Unit::Kelvin).map(reading_json),
+        "minutes": duration_s / 60.0,
+    })
+}
+
+fn readings_view(file: &ElecFile, lab: &Lab) -> Value {
+    let mut voltage = Value::Null;
+    let mut discharge = Value::Null;
+    let mut electrolysis = Value::Null;
+    let mut weighed: Vec<Value> = Vec::new();
+    let mut gas: Vec<Value> = Vec::new();
+    let mut seen: Vec<Value> = Vec::new();
+    let kind_of = |id: &str| -> &'static str {
+        match tag_of(id) {
+            "daniell" => "battery",
+            "cell" => "electrolysis",
+            _ => "",
+        }
+    };
+    for s in steps(file).iter().rev() {
+        match &s.operation {
+            Operation::MeasureOpenCircuitVoltage { .. } if voltage.is_null() => {
+                voltage = find(s, Unit::Volt).map_or(Value::Null, reading_json);
+            }
+            Operation::DischargeDaniellBattery { duration_s, .. } if discharge.is_null() => {
+                discharge = run_view(s, *duration_s);
+            }
+            Operation::ElectrolyzeWithBattery { duration_s, .. } if electrolysis.is_null() => {
+                electrolysis = run_view(s, *duration_s);
+                electrolysis["source"] = json!("battery");
+            }
+            Operation::ElectrolyzeWithPowerSupply { duration_s, .. } if electrolysis.is_null() => {
+                electrolysis = run_view(s, *duration_s);
+                electrolysis["source"] = json!("supply");
+            }
+            Operation::WeighElectroElectrode { cell, side } => {
+                let kind = kind_of(cell);
+                let side = match side {
+                    ElectrodeSide::Anode => "anode",
+                    ElectrodeSide::Cathode => "cathode",
+                };
+                if !weighed
+                    .iter()
+                    .any(|v| v["kind"] == kind && v["side"] == side)
+                    && let Some(m) = find(s, Unit::Kilogram)
+                {
+                    weighed.push(json!({"kind": kind, "side": side, "reading": reading_json(m)}));
+                }
+            }
+            Operation::MeasureElectroGasVolume { gas_lot, .. } => {
+                let tag = tag_of(gas_lot);
+                if !gas.iter().any(|v| v["tag"] == tag)
+                    && let Some(m) = find(s, Unit::CubicMetre)
+                {
+                    gas.push(json!({
+                        "tag": tag,
+                        "volume": reading_json(m),
+                        "temperature": find(s, Unit::Kelvin).map(reading_json),
+                        "pressure_kpa": ATMOSPHERIC_PRESSURE_PA / 1000.0,
+                    }));
+                }
+            }
+            Operation::ObserveElectro { target } => {
+                let key = if kind_of(target).is_empty() {
+                    tag_of(target)
+                } else {
+                    kind_of(target)
+                };
+                if seen.iter().any(|v| v["key"] == key) {
+                    continue;
+                }
+                for o in &s.result.observations {
+                    if let ObservationKind::Electro(view) = &o.kind {
+                        let view = match view {
+                            ElectroObservation::Cell(c) => json!({"cell": c}),
+                            ElectroObservation::Lot(l) => json!({"lot": l}),
+                        };
+                        let material = lab.state().lots.get(target).map(|l| l.material.clone());
+                        seen.push(json!({"key": key, "target": target, "material": material, "view": view}));
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    json!({
+        "voltage": voltage,
+        "discharge": discharge,
+        "electrolysis": electrolysis,
+        "weighed": weighed,
+        "gas": gas,
+        "seen": seen,
+    })
+}
+
+/// Containers and cells on the bench (IDs, tags and materials; amounts of
+/// lots as the balance shows them), plus the latest readings and
+/// observations. Never compositions or concentrations.
+fn public_state(file: &ElecFile, lab: Option<&Lab>) -> Value {
+    let Some(lab) = lab else {
+        return json!({"ok": true, "bench": null, "claim": file.claim});
+    };
+    let state = lab.state();
+    let calibrated: serde_json::Map<String, Value> = state
+        .instruments
+        .iter()
+        .map(|(id, i)| (id.clone(), json!(i.calibration == Calibration::Calibrated)))
+        .collect();
+    let mut bench = readings_view(file, lab);
+    bench["elapsed_s"] = json!(state.elapsed_s);
+    bench["lots"] = json!(lots_view(lab));
+    bench["cells"] = json!(cells_view(lab));
+    bench["calibrated"] = Value::Object(calibrated);
+    json!({"ok": true, "claim": file.claim, "bench": bench})
+}
+
+fn parse_steps(input: &str) -> Result<Vec<Step>, Fail> {
+    if input.len() > 64 * 1024 {
+        return Err(Fail::Code("invalid_setting"));
+    }
+    let parsed: Vec<Step> =
+        serde_json::from_str(input).map_err(|_| Fail::Code("invalid_setting"))?;
+    if parsed.is_empty() || parsed.len() > 32 {
+        return Err(Fail::Code("invalid_setting"));
+    }
+    Ok(parsed)
+}
+
+fn work_on(mut file: ElecFile, steps: &[Step]) -> Result<(String, Vec<String>), Fail> {
+    let before = serde_json::to_string(&file).map_err(reason)?;
+    let mut live_lab = None;
+    let mut stages = Vec::with_capacity(steps.len());
+    for step in steps {
+        run_step(&mut file, &mut live_lab, step)?;
+        stages.push(serde_json::to_string(&file).map_err(reason)?);
+    }
+    Ok((before, stages))
+}
+
 impl ElecSession {
+    fn ensure(&mut self) -> Result<(), Fail> {
+        ensure_lab(&mut self.file, &mut self.live_lab)?;
+        Ok(())
+    }
+
     fn fresh_bench(&mut self) -> Result<(), Fail> {
         let serial = self
             .file
             .serial
             .checked_add(1)
             .ok_or_else(|| "experiment ID overflow".to_string())?;
-        let lab = electro::electro_lab(serial).map_err(reason)?;
+        let lab = electro::panel_lab(serial).map_err(reason)?;
         self.file.serial = serial;
         self.file.experiment = Some(lab.record());
         self.live_lab = Some(lab);
         Ok(())
     }
 
-    fn step(&mut self, op: Operation) -> Result<Value, Fail> {
-        if self.live_lab.is_none() {
-            self.fresh_bench()?;
-        }
-        let lab = self
-            .live_lab
-            .as_mut()
-            .ok_or_else(|| "no active laboratory".to_string())?;
-        let out = step(lab, op)?;
-        self.file.experiment = Some(lab.record());
-        Ok(out)
+    fn restore(&mut self, input: &str) -> Result<Value, Fail> {
+        let (file, lab) = restore(input)?;
+        self.work = None;
+        self.estimates = Tickets::default();
+        self.live_lab = lab;
+        self.file = file;
+        Ok(public_state(&self.file, self.live_lab.as_ref()))
     }
-}
-
-fn step(lab: &mut Lab, op: Operation) -> Result<Value, Fail> {
-    let seconds = operation_seconds(&op);
-    let result = lab.execute(op).map_err(classify)?;
-    let view = result.player_view();
-    let measurements: Vec<Value> = view
-        .measurements
-        .iter()
-        .map(|m| {
-            json!({
-                "container": m.vessel,
-                "instrument": m.instrument,
-                "value": m.value,
-                "unit": m.unit,
-                "standard_uncertainty": m.standard_uncertainty,
-                "maximum_error": m.maximum_error,
-                "resolution": m.resolution,
-                "calibration": m.calibration
-            })
-        })
-        .collect();
-    let mut out = public_state(Some(lab));
-    out["seconds"] = json!(seconds);
-    out["measurements"] = json!(measurements);
-    out["notices"] = json!(view.notices);
-    out["observations"] = json!(view.observations);
-    Ok(out)
 }
 
 #[godot_api]
 impl ElecSession {
     #[func]
     fn get_state(&self) -> VarDictionary {
-        dictionary(public_state(self.live_lab.as_ref()))
+        dictionary(public_state(&self.file, self.live_lab.as_ref()))
+    }
+
+    #[func]
+    fn open_bench(&mut self) -> VarDictionary {
+        respond(
+            self.ensure()
+                .map(|()| public_state(&self.file, self.live_lab.as_ref())),
+        )
     }
 
     #[func]
     fn new_bench(&mut self) -> VarDictionary {
         respond(
             self.fresh_bench()
-                .map(|()| public_state(self.live_lab.as_ref())),
+                .map(|()| public_state(&self.file, self.live_lab.as_ref())),
         )
+    }
+
+    /// RT1: carry out `steps_json` on a copy of the bench: `{"before", "stages"}`
+    /// for the research queue, or the first refusal. The bench itself is unchanged.
+    #[func]
+    fn work_now(&mut self, steps_json: GString) -> VarDictionary {
+        respond((|| {
+            self.ensure()?;
+            let steps = parse_steps(&steps_json.to_string())?;
+            let (before, stages) = work_on(self.file.clone(), &steps)?;
+            Ok(json!({"ok": true, "before": before, "stages": stages}))
+        })())
+    }
+
+    /// UI3: `work_now` off the main thread (`action` is `steps`, `args` the
+    /// steps' JSON). `poll_work` returns what `work_now` returns.
+    #[func]
+    fn start_work(&mut self, action: GString, args: VarArray, _days: i64) -> VarDictionary {
+        if self.work.is_some() {
+            return respond(Err(Fail::Other(
+                crate::translation::source("RUST_PROCESS_ERROR_BUSY").into(),
+            )));
+        }
+        let steps = (|| {
+            if action != "steps" {
+                return Err(Fail::Code("unknown_mode"));
+            }
+            self.ensure()?;
+            let args = crate::background::Arguments::read(&args)?;
+            parse_steps(&args.text(0)?)
+        })();
+        let steps = match steps {
+            Ok(steps) => steps,
+            Err(e) => return respond(Err(e)),
+        };
+        let file = self.file.clone();
+        match Work::spawn("panel", move || work_on(file, &steps)) {
+            Ok(work) => {
+                self.work = Some(work);
+                dictionary(json!({"ok": true}))
+            }
+            Err(e) => respond(Err(Fail::Other(e))),
+        }
+    }
+
+    #[func]
+    fn poll_work(&mut self) -> VarDictionary {
+        let Some(work) = self.work.as_mut() else {
+            return respond(Err(Fail::Other(
+                crate::translation::source("RUST_PROCESS_ERROR_WORKER_MISSING").into(),
+            )));
+        };
+        match work.poll() {
+            None => dictionary(json!({"ok": true, "pending": true})),
+            Some(result) => {
+                self.work = None;
+                respond(result.map_err(Fail::Other).and_then(|r| r).map(
+                    |(before, stages)| json!({"ok": true, "before": before, "stages": stages}),
+                ))
+            }
+        }
+    }
+
+    /// `work_now` for an estimate, off the main thread.
+    #[func]
+    fn start_estimate(&mut self, steps_json: GString) -> VarDictionary {
+        let steps = match self
+            .ensure()
+            .and_then(|()| parse_steps(&steps_json.to_string()))
+        {
+            Ok(steps) => steps,
+            Err(e) => return respond(Err(e)),
+        };
+        let file = self.file.clone();
+        match Work::spawn("estimate", move || work_on(file, &steps)) {
+            Ok(work) => dictionary(json!({"ok": true, "ticket": self.estimates.insert(work)})),
+            Err(e) => respond(Err(Fail::Other(e))),
+        }
+    }
+
+    #[func]
+    fn poll_estimate(&mut self, ticket: i64) -> VarDictionary {
+        match self.estimates.poll(ticket) {
+            None => dictionary(json!({"ok": true, "pending": true})),
+            Some(result) => {
+                respond(result.map_err(Fail::Other).and_then(|r| r).map(
+                    |(before, stages)| json!({"ok": true, "before": before, "stages": stages}),
+                ))
+            }
+        }
+    }
+
+    #[func]
+    fn discard_estimate(&mut self, ticket: i64) {
+        self.estimates.discard(ticket);
+    }
+
+    #[func]
+    fn set_claim(&mut self, id: i64) -> VarDictionary {
+        respond((|| {
+            let id = u64::try_from(id).map_err(|_| Fail::Code("invalid_setting"))?;
+            self.file.claim = (id > 0).then_some(id);
+            Ok(public_state(&self.file, self.live_lab.as_ref()))
+        })())
     }
 
     #[func]
@@ -284,298 +920,17 @@ impl ElecSession {
     }
 
     #[func]
-    fn prepare_solution(
-        &mut self,
-        solvent: GString,
-        solvent_grams: f64,
-        salt: GString,
-        salt_grams: f64,
-        into: GString,
-    ) -> VarDictionary {
-        respond(self.step(Operation::PrepareElectroSolution {
-            solvent: solvent.to_string(),
-            solvent_kg: solvent_grams * 1e-3,
-            salt: salt.to_string(),
-            salt_kg: salt_grams * 1e-3,
-            into: into.to_string(),
-        }))
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    #[func]
-    fn assemble_daniell_cell(
-        &mut self,
-        id: GString,
-        zinc_stock: GString,
-        zinc_grams: f64,
-        copper_stock: GString,
-        copper_grams: f64,
-        anolyte_stock: GString,
-        anolyte_grams: f64,
-        catholyte_stock: GString,
-        catholyte_grams: f64,
-        area_cm2: f64,
-        gap_cm: f64,
-        diaphragm_ohm: f64,
-        thermal_mode_code: GString,
-    ) -> VarDictionary {
-        respond((|| {
-            let thermal_mode = parse_thermal_mode(&thermal_mode_code.to_string())
-                .ok_or(Fail::Code("unknown_mode"))?;
-            self.step(Operation::AssembleDaniellCell {
-                id: id.to_string(),
-                zinc_stock: zinc_stock.to_string(),
-                zinc_kg: zinc_grams * 1e-3,
-                copper_stock: copper_stock.to_string(),
-                copper_kg: copper_grams * 1e-3,
-                anolyte_stock: anolyte_stock.to_string(),
-                anolyte_kg: anolyte_grams * 1e-3,
-                catholyte_stock: catholyte_stock.to_string(),
-                catholyte_kg: catholyte_grams * 1e-3,
-                area_m2: area_cm2 * 1e-4,
-                gap_m: gap_cm * 1e-2,
-                diaphragm_ohm,
-                thermal_mode,
-            })
-        })())
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    #[func]
-    fn assemble_electrolysis_cell(
-        &mut self,
-        id: GString,
-        anode_stock: GString,
-        anode_grams: f64,
-        cathode_stock: GString,
-        cathode_grams: f64,
-        bath_stock: GString,
-        bath_grams: f64,
-        area_cm2: f64,
-        gap_cm: f64,
-        stirred: bool,
-        thermal_mode_code: GString,
-    ) -> VarDictionary {
-        respond((|| {
-            let thermal_mode = parse_thermal_mode(&thermal_mode_code.to_string())
-                .ok_or(Fail::Code("unknown_mode"))?;
-            self.step(Operation::AssembleElectrolysisCell {
-                id: id.to_string(),
-                anode_stock: anode_stock.to_string(),
-                anode_kg: anode_grams * 1e-3,
-                cathode_stock: cathode_stock.to_string(),
-                cathode_kg: cathode_grams * 1e-3,
-                bath_stock: bath_stock.to_string(),
-                bath_kg: bath_grams * 1e-3,
-                area_m2: area_cm2 * 1e-4,
-                gap_m: gap_cm * 1e-2,
-                stirred,
-                thermal_mode,
-            })
-        })())
-    }
-
-    #[func]
-    fn measure_open_circuit_voltage(
-        &mut self,
-        strings_json: GString,
-        wiring_ohm: f64,
-    ) -> VarDictionary {
-        respond((|| {
-            let strings = parse_battery_topology_json(&strings_json.to_string())?;
-            self.step(Operation::MeasureOpenCircuitVoltage {
-                strings,
-                wiring_ohm,
-            })
-        })())
-    }
-
-    #[func]
-    fn discharge_battery_resistor(
-        &mut self,
-        strings_json: GString,
-        wiring_ohm: f64,
-        resistance_ohm: f64,
-        duration_s: f64,
-    ) -> VarDictionary {
-        respond((|| {
-            let strings = parse_battery_topology_json(&strings_json.to_string())?;
-            self.step(Operation::DischargeDaniellBattery {
-                strings,
-                wiring_ohm,
-                load_mode: BatteryLoadMode::ExternalResistor { resistance_ohm },
-                duration_s,
-            })
-        })())
-    }
-
-    #[func]
-    fn discharge_battery_current(
-        &mut self,
-        strings_json: GString,
-        wiring_ohm: f64,
-        current_a: f64,
-        duration_s: f64,
-    ) -> VarDictionary {
-        respond((|| {
-            let strings = parse_battery_topology_json(&strings_json.to_string())?;
-            self.step(Operation::DischargeDaniellBattery {
-                strings,
-                wiring_ohm,
-                load_mode: BatteryLoadMode::ConstantCurrent { current_a },
-                duration_s,
-            })
-        })())
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    #[func]
-    fn electrolyze_with_battery(
-        &mut self,
-        cell: GString,
-        strings_json: GString,
-        wiring_ohm: f64,
-        duration_s: f64,
-        h2_collector: GString,
-        o2_collector: GString,
-    ) -> VarDictionary {
-        respond((|| {
-            let strings = parse_battery_topology_json(&strings_json.to_string())?;
-            let opt = |s: GString| {
-                let st = s.to_string();
-                if st.is_empty() { None } else { Some(st) }
-            };
-            self.step(Operation::ElectrolyzeWithBattery {
-                cell: cell.to_string(),
-                strings,
-                wiring_ohm,
-                duration_s,
-                h2_collector: opt(h2_collector),
-                o2_collector: opt(o2_collector),
-            })
-        })())
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    #[func]
-    fn electrolyze_constant_voltage(
-        &mut self,
-        cell: GString,
-        voltage_v: f64,
-        duration_s: f64,
-        h2_collector: GString,
-        o2_collector: GString,
-    ) -> VarDictionary {
-        let opt = |s: GString| {
-            let st = s.to_string();
-            if st.is_empty() { None } else { Some(st) }
-        };
-        respond(self.step(Operation::ElectrolyzeWithPowerSupply {
-            cell: cell.to_string(),
-            drive: ElectrolysisDriveMode::ConstantVoltage { voltage_v },
-            duration_s,
-            h2_collector: opt(h2_collector),
-            o2_collector: opt(o2_collector),
-        }))
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    #[func]
-    fn electrolyze_constant_current(
-        &mut self,
-        cell: GString,
-        current_a: f64,
-        duration_s: f64,
-        h2_collector: GString,
-        o2_collector: GString,
-    ) -> VarDictionary {
-        let opt = |s: GString| {
-            let st = s.to_string();
-            if st.is_empty() { None } else { Some(st) }
-        };
-        respond(self.step(Operation::ElectrolyzeWithPowerSupply {
-            cell: cell.to_string(),
-            drive: ElectrolysisDriveMode::ConstantCurrent { current_a },
-            duration_s,
-            h2_collector: opt(h2_collector),
-            o2_collector: opt(o2_collector),
-        }))
-    }
-
-    #[func]
-    fn weigh_electrode(&mut self, cell: GString, side_code: GString) -> VarDictionary {
-        respond((|| {
-            let side =
-                parse_electrode_side(&side_code.to_string()).ok_or(Fail::Code("unknown_mode"))?;
-            self.step(Operation::WeighElectroElectrode {
-                cell: cell.to_string(),
-                side,
-            })
-        })())
-    }
-
-    #[func]
-    fn measure_gas_volume(&mut self, gas_lot: GString, wet_over_water: bool) -> VarDictionary {
-        respond(self.step(Operation::MeasureElectroGasVolume {
-            gas_lot: gas_lot.to_string(),
-            wet_over_water,
-        }))
-    }
-
-    #[func]
-    fn disassemble_cell(
-        &mut self,
-        cell: GString,
-        anode_out: GString,
-        cathode_out: GString,
-        anolyte_out: GString,
-        catholyte_out: GString,
-    ) -> VarDictionary {
-        let cath_opt = {
-            let s = catholyte_out.to_string();
-            if s.is_empty() { None } else { Some(s) }
-        };
-        respond(self.step(Operation::DisassembleElectroCell {
-            cell: cell.to_string(),
-            anode_out: anode_out.to_string(),
-            cathode_out: cathode_out.to_string(),
-            anolyte_out: anolyte_out.to_string(),
-            catholyte_out: cath_opt,
-        }))
-    }
-
-    #[func]
-    fn observe(&mut self, target: GString) -> VarDictionary {
-        respond(self.step(Operation::ObserveElectro {
-            target: target.to_string(),
-        }))
-    }
-
-    #[func]
-    fn calibrate_meter(&mut self, instrument: GString, systematic_bias: f64) -> VarDictionary {
-        respond(self.step(Operation::Calibrate {
-            instrument: instrument.to_string(),
-            systematic_bias,
-        }))
-    }
-
-    #[func]
     fn export_json(&self) -> GString {
         GString::from(&serde_json::to_string(&self.file).unwrap_or_default())
     }
 
     #[func]
-    fn restore_json(&mut self, input: GString) -> VarDictionary {
+    fn restore_json(
+        &mut self,
+        input: GString,
+        _notebook: Gd<crate::notebook_session::NotebookSession>,
+    ) -> VarDictionary {
         respond(self.restore(&input.to_string()))
-    }
-}
-
-impl ElecSession {
-    fn restore(&mut self, input: &str) -> Result<Value, Fail> {
-        let (file, lab) = restore(input)?;
-        self.live_lab = lab;
-        self.file = file;
-        Ok(public_state(self.live_lab.as_ref()))
     }
 }
 
@@ -608,7 +963,7 @@ fn respond(value: Result<Value, Fail>) -> VarDictionary {
             }
         })),
         Err(Fail::Other(error)) => {
-            godot_warn!("ELEC1b diagnostic: {error}");
+            godot_warn!("ELEC1c diagnostic: {error}");
             dictionary(json!({
                 "ok": false,
                 "error": {
@@ -627,145 +982,316 @@ fn dictionary(value: Value) -> VarDictionary {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chemifacta_core::electro::params::params;
 
-    fn run(lab: &mut Lab, op: Operation) -> Value {
-        step(lab, op).unwrap()
+    fn run(file: &mut ElecFile, lab: &mut Option<Lab>, step: Step) {
+        run_step(file, lab, &step).unwrap_or_else(|e| panic!("{step:?}: {e:?}"));
     }
 
-    fn code(lab: &mut Lab, op: Operation) -> &'static str {
-        let before = lab.state().clone();
-        match step(lab, op) {
-            Err(Fail::Code(c)) => {
-                assert_eq!(lab.state(), &before, "a refusal leaves the bench unchanged");
-                c
-            }
+    /// The refusal code of `step`; the bench (file) is left as it was.
+    fn code(file: &mut ElecFile, lab: &mut Option<Lab>, step: Step) -> &'static str {
+        ensure_lab(file, lab).unwrap();
+        let before = serde_json::to_string(&*file).unwrap();
+        let mut copy = file.clone();
+        let mut live = None;
+        let out = match run_step(&mut copy, &mut live, &step) {
+            Err(Fail::Code(c)) => c,
             Err(Fail::Other(m)) => panic!("internal: {m}"),
-            Ok(v) => panic!("unexpectedly succeeded: {v}"),
+            Ok(()) => panic!("unexpectedly succeeded: {step:?}"),
+        };
+        assert_eq!(serde_json::to_string(&copy).unwrap(), before);
+        out
+    }
+
+    fn daniell() -> Step {
+        Step::AssembleDaniell {
+            zinc: electro::ZINC_PLATE.into(),
+            zinc_grams: 40.0,
+            copper: electro::COPPER_PLATE.into(),
+            copper_grams: 40.0,
+            anolyte: electro::ZNSO4_1M.into(),
+            anolyte_grams: 200.0,
+            catholyte: electro::CUSO4_1M.into(),
+            catholyte_grams: 200.0,
         }
     }
 
-    #[test]
-    fn public_state_codes_refusals_without_leaks_and_restores_via_replay() {
-        let mut lab = electro::electro_lab(17).unwrap();
-        let d = &params().unwrap().cell_defaults;
+    fn bench(file: &ElecFile, lab: &Option<Lab>) -> Value {
+        public_state(file, lab.as_ref())["bench"].clone()
+    }
 
-        // Chloride electrolyte rejected in ELEC1b cell with clean code & untouched state
+    #[test]
+    fn draft_steps_battery_electrolysis_gas_calibration_and_restore() {
+        let mut file = ElecFile::default();
+        let mut lab = None;
+        // Uncalibrated meters until 「校正する」.
+        run(&mut file, &mut lab, daniell());
+        run(&mut file, &mut lab, Step::MeasureVoltage);
+        let b = bench(&file, &lab);
+        assert_eq!(b["calibrated"][electro::VOLTMETER], json!(false));
+        let uncalibrated = b["voltage"]["value"].as_f64().unwrap();
+        assert!(uncalibrated > 1.15, "{uncalibrated}");
+        assert_eq!(b["voltage"]["calibrated"], json!(false));
+        run(
+            &mut file,
+            &mut lab,
+            Step::Calibrate {
+                instrument: electro::VOLTMETER.into(),
+            },
+        );
+        run(&mut file, &mut lab, Step::MeasureVoltage);
+        let b = bench(&file, &lab);
+        let emf = b["voltage"]["value"].as_f64().unwrap();
+        assert!((emf - 1.10).abs() < 0.02, "{emf}");
+        assert_eq!(b["voltage"]["calibrated"], json!(true));
+        // Discharge through 10 ohm: current, charge from the reading and time.
+        run(
+            &mut file,
+            &mut lab,
+            Step::Discharge {
+                minutes: 5.0,
+                resistance_ohm: 10.0,
+            },
+        );
+        let b = bench(&file, &lab);
+        let i = b["discharge"]["current"]["value"].as_f64().unwrap();
+        let q = b["discharge"]["charge_c"].as_f64().unwrap();
+        assert!(i > 0.0 && (q - i * 300.0).abs() < 1e-9);
+        // Three cells in series electrolyze acidified water: 2:1 gas.
+        run(&mut file, &mut lab, daniell());
+        run(&mut file, &mut lab, daniell());
+        run(
+            &mut file,
+            &mut lab,
+            Step::AssembleElectrolysis {
+                anode: electro::PLATINUM_STRIP.into(),
+                anode_grams: 15.0,
+                cathode: electro::PLATINUM_STRIP.into(),
+                cathode_grams: 15.0,
+                bath: electro::H2SO4_1M.into(),
+                bath_grams: 200.0,
+            },
+        );
+        run(
+            &mut file,
+            &mut lab,
+            Step::ElectrolyzeBattery {
+                cells: 3,
+                series: true,
+                minutes: 30.0,
+            },
+        );
+        run(&mut file, &mut lab, Step::MeasureGas);
+        let b = bench(&file, &lab);
+        assert_eq!(b["electrolysis"]["source"], json!("battery"));
+        let volume = |tag: &str| {
+            b["gas"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|g| g["tag"] == tag)
+                .unwrap()["volume"]["value"]
+                .as_f64()
+                .unwrap()
+        };
+        let ratio = volume("cathode_gas") / volume("anode_gas");
+        assert!((ratio - 2.0).abs() < 0.1, "{ratio}");
+        // Power supply: copper on a copper cathode; both electrodes weighed.
+        run(
+            &mut file,
+            &mut lab,
+            Step::Disassemble {
+                cell: "auto:electrolysis".into(),
+            },
+        );
+        run(
+            &mut file,
+            &mut lab,
+            Step::AssembleElectrolysis {
+                anode: electro::COPPER_PLATE.into(),
+                anode_grams: 20.0,
+                cathode: electro::COPPER_PLATE.into(),
+                cathode_grams: 20.0,
+                bath: electro::CUSO4_1M.into(),
+                bath_grams: 200.0,
+            },
+        );
+        run(
+            &mut file,
+            &mut lab,
+            Step::ElectrolyzeSupply {
+                current_a: 0.1,
+                minutes: 30.0,
+            },
+        );
+        run(
+            &mut file,
+            &mut lab,
+            Step::WeighElectrodes {
+                cell: "auto:electrolysis".into(),
+            },
+        );
+        run(
+            &mut file,
+            &mut lab,
+            Step::Observe {
+                target: "auto:electrolysis".into(),
+            },
+        );
+        let b = bench(&file, &lab);
+        let side = |s: &str| {
+            b["weighed"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|w| w["kind"] == "electrolysis" && w["side"] == s)
+                .unwrap()["reading"]["value"]
+                .as_f64()
+                .unwrap()
+        };
+        // Faraday: 0.1 A x 1800 s / 2F x 63.546 g/mol = 0.0593 g of copper.
+        assert!(((side("cathode") - 0.020) * 1e3 - 0.0593).abs() < 0.003);
+        assert!(((0.020 - side("anode")) * 1e3 - 0.0593).abs() < 0.003);
+        assert_eq!(b["electrolysis"]["source"], json!("supply"));
+        assert!(
+            b["seen"][0]["view"]["cell"]["fresh_copper_deposit"]
+                .as_bool()
+                .unwrap()
+        );
+        let text = serde_json::to_string(&public_state(&file, lab.as_ref())).unwrap();
+        for forbidden in ["Cu^2+", "Zn^2+", "SO4^2-", "H2SO4", "mol_per_kg"] {
+            assert!(!text.contains(forbidden), "leaked {forbidden}");
+        }
+        // Prepared solution and taken-apart cells keep their tags.
+        run(
+            &mut file,
+            &mut lab,
+            Step::PrepareSolution {
+                solvent: electro::WATER.into(),
+                solvent_grams: 100.0,
+                salt: electro::CHALCANTHITE.into(),
+                salt_grams: 10.0,
+            },
+        );
+        run(
+            &mut file,
+            &mut lab,
+            Step::Disassemble {
+                cell: "auto:battery".into(),
+            },
+        );
+        let tags: Vec<String> = bench(&file, &lab)["lots"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|l| l["tag"].as_str().unwrap().to_owned())
+            .collect();
+        for tag in [
+            "prepared",
+            "used_anode",
+            "used_cathode",
+            "used_anolyte",
+            "used_catholyte",
+            "cathode_gas",
+            "anode_gas",
+        ] {
+            assert!(tags.iter().any(|t| t == tag), "{tag}: {tags:?}");
+        }
+        // Export and replay.
+        let encoded = serde_json::to_string(&file).unwrap();
+        let (restored, restored_lab) = restore(&encoded).unwrap();
+        assert_eq!(restored_lab.unwrap().state(), lab.unwrap().state());
+        assert_eq!(restored.serial, file.serial);
+    }
+
+    #[test]
+    fn refusals_leave_the_bench_unchanged() {
+        let mut file = ElecFile::default();
+        let mut lab = None;
+        assert_eq!(
+            code(&mut file, &mut lab, Step::MeasureVoltage),
+            "invalid_circuit"
+        );
         assert_eq!(
             code(
+                &mut file,
                 &mut lab,
-                Operation::AssembleElectrolysisCell {
-                    id: "bad-kcl".into(),
-                    anode_stock: electro::PLATINUM_STRIP.into(),
-                    anode_kg: 0.01,
-                    cathode_stock: electro::PLATINUM_STRIP.into(),
-                    cathode_kg: 0.01,
-                    bath_stock: electro::KCL_1M.into(),
-                    bath_kg: 0.1,
-                    area_m2: d.electrolysis_area_m2,
-                    gap_m: d.electrolysis_gap_m,
-                    stirred: false,
-                    thermal_mode: ThermalMode::Isothermal,
+                Step::AssembleElectrolysis {
+                    anode: electro::PLATINUM_STRIP.into(),
+                    anode_grams: 10.0,
+                    cathode: electro::PLATINUM_STRIP.into(),
+                    cathode_grams: 10.0,
+                    bath: electro::KCL_1M.into(),
+                    bath_grams: 100.0,
                 },
             ),
             "unsupported_chloride"
         );
-
-        // Wrong electrode polarity for Daniell cell
         assert_eq!(
             code(
+                &mut file,
                 &mut lab,
-                Operation::AssembleDaniellCell {
-                    id: "bad-dan".into(),
-                    zinc_stock: electro::COPPER_PLATE.into(),
-                    zinc_kg: 0.02,
-                    copper_stock: electro::COPPER_PLATE.into(),
-                    copper_kg: 0.02,
-                    anolyte_stock: electro::ZNSO4_1M.into(),
-                    anolyte_kg: 0.1,
-                    catholyte_stock: electro::CUSO4_1M.into(),
-                    catholyte_kg: 0.1,
-                    area_m2: d.daniell_area_m2,
-                    gap_m: d.daniell_gap_m,
-                    diaphragm_ohm: d.daniell_diaphragm_ohm,
-                    thermal_mode: ThermalMode::Isothermal,
+                Step::AssembleDaniell {
+                    zinc: electro::COPPER_PLATE.into(),
+                    zinc_grams: 20.0,
+                    copper: electro::COPPER_PLATE.into(),
+                    copper_grams: 20.0,
+                    anolyte: electro::ZNSO4_1M.into(),
+                    anolyte_grams: 100.0,
+                    catholyte: electro::CUSO4_1M.into(),
+                    catholyte_grams: 100.0,
                 },
             ),
             "invalid_electrode"
         );
-
-        // Build two Daniell cells & drive a Pt water electrolysis cell
-        for id in ["d1", "d2"] {
-            run(
-                &mut lab,
-                Operation::AssembleDaniellCell {
-                    id: id.into(),
-                    zinc_stock: electro::ZINC_PLATE.into(),
-                    zinc_kg: 0.04,
-                    copper_stock: electro::COPPER_PLATE.into(),
-                    copper_kg: 0.04,
-                    anolyte_stock: electro::ZNSO4_1M.into(),
-                    anolyte_kg: 0.2,
-                    catholyte_stock: electro::CUSO4_1M.into(),
-                    catholyte_kg: 0.2,
-                    area_m2: d.daniell_area_m2,
-                    gap_m: d.daniell_gap_m,
-                    diaphragm_ohm: d.daniell_diaphragm_ohm,
-                    thermal_mode: ThermalMode::Isothermal,
-                },
-            );
-        }
-        // Duplicate cell in circuit rejected cleanly
         assert_eq!(
             code(
+                &mut file,
                 &mut lab,
-                Operation::MeasureOpenCircuitVoltage {
-                    strings: vec![vec!["d1".into(), "d1".into()]],
-                    wiring_ohm: 0.0,
+                Step::PrepareSolution {
+                    solvent: electro::WATER.into(),
+                    solvent_grams: 1.0e9,
+                    salt: electro::CHALCANTHITE.into(),
+                    salt_grams: 1.0,
+                },
+            ),
+            "short"
+        );
+        assert_eq!(
+            code(
+                &mut file,
+                &mut lab,
+                Step::Calibrate {
+                    instrument: "elec-nothing".into(),
+                },
+            ),
+            "unknown_mode"
+        );
+        run(&mut file, &mut lab, daniell());
+        assert_eq!(
+            code(
+                &mut file,
+                &mut lab,
+                Step::ElectrolyzeBattery {
+                    cells: 1,
+                    series: true,
+                    minutes: 1.0,
                 },
             ),
             "invalid_circuit"
         );
-
-        run(
-            &mut lab,
-            Operation::AssembleElectrolysisCell {
-                id: "h2o".into(),
-                anode_stock: electro::PLATINUM_STRIP.into(),
-                anode_kg: 0.015,
-                cathode_stock: electro::PLATINUM_STRIP.into(),
-                cathode_kg: 0.015,
-                bath_stock: electro::H2SO4_1M.into(),
-                bath_kg: 0.2,
-                area_m2: d.electrolysis_area_m2,
-                gap_m: d.electrolysis_gap_m,
-                stirred: false,
-                thermal_mode: ThermalMode::Adiabatic,
-            },
+        assert_eq!(
+            code(
+                &mut file,
+                &mut lab,
+                Step::Discharge {
+                    minutes: -1.0,
+                    resistance_ohm: 10.0,
+                },
+            ),
+            "invalid_setting"
         );
-        let run_out = run(
-            &mut lab,
-            Operation::ElectrolyzeWithBattery {
-                cell: "h2o".into(),
-                strings: vec![vec!["d1".into(), "d2".into()]],
-                wiring_ohm: 0.02,
-                duration_s: 90.0,
-                h2_collector: Some("coll-h2".into()),
-                o2_collector: Some("coll-o2".into()),
-            },
-        );
-        let text = serde_json::to_string(&run_out).unwrap();
-        for forbidden in ["Cu^2+", "Zn^2+", "SO4^2-", "H2SO4", "kappa_s_per_m"] {
-            assert!(!text.contains(forbidden), "leaked {forbidden}: {text}");
-        }
-
-        // Archive export & replay validation on restore
-        let file = ElecFile {
-            serial: 1,
-            experiment: Some(lab.record()),
-        };
-        let encoded = serde_json::to_string(&file).unwrap();
-        let (_, restored) = restore(&encoded).unwrap();
-        assert_eq!(restored.unwrap().state(), lab.state());
+        assert_eq!(code(&mut file, &mut lab, Step::MeasureGas), "short");
+        assert!(parse_steps("[{\"kind\": \"melt\"}]").is_err());
     }
 }
+
