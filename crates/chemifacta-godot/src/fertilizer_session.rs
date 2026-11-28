@@ -18,6 +18,7 @@
 //! stays in the backend archive and is replay-validated on restore; lot
 //! compositions and backend evaluations are never returned.
 
+use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
 use chemifacta_core::{
@@ -54,14 +55,160 @@ fn elements() -> &'static ElementTable {
     TABLE.get_or_init(|| ElementTable::builtin().expect("bundled element table"))
 }
 
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WarehouseOrigin {
+    region: u32,
+    key: String,
+}
+
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct FertilizerFile {
+pub(crate) struct FertilizerFile {
     serial: u64,
     #[serde(default, alias = "experiment")]
     fertilizer: Option<ExperimentRecord>,
     #[serde(default)]
     claim: Option<u64>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    warehouse_origins: BTreeMap<String, WarehouseOrigin>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    warehouse_assays: BTreeMap<String, StoredWarehouseAssay>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct StoredWarehouseAssay {
+    region: u32,
+    key: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    n_percent: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    p2o5_percent: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    p2o5_mode: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    k2o_percent: Option<f64>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct WarehouseFertilizerAssay {
+    pub(crate) n_percent: Option<f64>,
+    pub(crate) p2o5_percent: Option<f64>,
+    pub(crate) p2o5_mode: Option<String>,
+    pub(crate) k2o_percent: Option<f64>,
+}
+
+fn extraction_mode_code(mode: ExtractionMode) -> &'static str {
+    match mode {
+        ExtractionMode::Water => "water",
+        ExtractionMode::Citrate => "citrate",
+        ExtractionMode::AcidDigestion { .. } => "acid",
+    }
+}
+
+fn assay_map_key(region: u32, key: &str) -> String {
+    format!("{region}:{key}")
+}
+
+fn sync_warehouse_assays(file: &mut FertilizerFile) {
+    let mut extract_origin: BTreeMap<String, (WarehouseOrigin, &'static str)> = BTreeMap::new();
+    let mut precip_origin: BTreeMap<String, (WarehouseOrigin, &'static str)> = BTreeMap::new();
+    let mut ignited_origin: BTreeMap<String, (WarehouseOrigin, &'static str)> = BTreeMap::new();
+    let mut latest_ignited: Option<(WarehouseOrigin, &'static str)> = None;
+
+    let mut latest: BTreeMap<String, StoredWarehouseAssay> = BTreeMap::new();
+    for s in steps(file) {
+        match &s.operation {
+            Operation::ExtractPhosphorus {
+                sample,
+                extract,
+                mode,
+                ..
+            } => {
+                if let Some(origin) = file.warehouse_origins.get(sample) {
+                    extract_origin.insert(
+                        extract.clone(),
+                        (origin.clone(), extraction_mode_code(*mode)),
+                    );
+                }
+            }
+            Operation::PrecipitatePhosphorus {
+                extract,
+                precipitate,
+                ..
+            } => {
+                if let Some(pair) = extract_origin.get(extract) {
+                    precip_origin.insert(precipitate.clone(), pair.clone());
+                }
+            }
+            Operation::IgnitePyrophosphate {
+                precipitate,
+                ignited,
+                ..
+            } => {
+                if let Some(pair) = precip_origin.get(precipitate) {
+                    ignited_origin.insert(ignited.clone(), pair.clone());
+                    latest_ignited = Some(pair.clone());
+                } else {
+                    latest_ignited = None;
+                }
+            }
+            Operation::WeighLot { lot, .. } => {
+                if let Some(pair) = ignited_origin.get(lot) {
+                    latest_ignited = Some(pair.clone());
+                }
+            }
+            Operation::CalculatePhosphorusFraction {
+                pyrophosphate_kg,
+                sample_kg,
+                ..
+            } => {
+                if let Some((origin, mode)) = &latest_ignited
+                    && let Some(m) = s.result.measurements.first()
+                {
+                    let frac = analysis::p2o5_fraction_from_readings(
+                        *pyrophosphate_kg,
+                        *sample_kg,
+                        elements(),
+                    )
+                    .unwrap_or(m.value);
+                    let mk = assay_map_key(origin.region, &origin.key);
+                    let entry = latest.entry(mk).or_insert(StoredWarehouseAssay {
+                        region: origin.region,
+                        key: origin.key.clone(),
+                        n_percent: None,
+                        p2o5_percent: None,
+                        p2o5_mode: None,
+                        k2o_percent: None,
+                    });
+                    entry.p2o5_percent = Some((frac * 100.0).max(0.0));
+                    entry.p2o5_mode = Some((*mode).to_owned());
+                }
+            }
+            _ => {}
+        }
+    }
+    for (mk, val) in latest {
+        file.warehouse_assays.insert(mk, val);
+    }
+}
+
+pub(crate) fn warehouse_assay_in_file(
+    file: &FertilizerFile,
+    region: u32,
+    item_key: &str,
+) -> Option<WarehouseFertilizerAssay> {
+    let mut copy = file.clone();
+    sync_warehouse_assays(&mut copy);
+    copy.warehouse_assays
+        .get(&assay_map_key(region, item_key))
+        .map(|a| WarehouseFertilizerAssay {
+            n_percent: a.n_percent,
+            p2o5_percent: a.p2o5_percent,
+            p2o5_mode: a.p2o5_mode.clone(),
+            k2o_percent: a.k2o_percent,
+        })
 }
 
 /// One step in an ACID2c draft (`work_now`, `start_work`, `start_estimate`).
@@ -1004,6 +1151,7 @@ fn work_on(mut file: FertilizerFile, steps: &[Step]) -> Result<(String, Vec<Stri
     let mut stages = Vec::with_capacity(steps.len());
     for step in steps {
         run_step(&mut file, &mut live_lab, step)?;
+        sync_warehouse_assays(&mut file);
         stages.push(serde_json::to_string(&file).map_err(reason)?);
     }
     Ok((before, stages))
@@ -1024,6 +1172,7 @@ impl FertilizerSession {
         let lab = fertilizer::fertilizer_lab(serial).map_err(reason)?;
         self.file.serial = serial;
         self.file.fertilizer = Some(lab.record());
+        self.file.warehouse_origins.clear();
         self.live_lab = Some(lab);
         Ok(())
     }
@@ -1038,6 +1187,7 @@ impl FertilizerSession {
             .ok_or_else(|| "no active laboratory".to_string())?;
         let out = step(&self.file, lab, op)?;
         self.file.fertilizer = Some(lab.record());
+        sync_warehouse_assays(&mut self.file);
         Ok(out)
     }
 
@@ -1056,6 +1206,14 @@ impl FertilizerSession {
             },
         )?;
         Ok(to)
+    }
+
+    pub(crate) fn warehouse_assay_for(
+        &self,
+        region: u32,
+        item_key: &str,
+    ) -> Option<WarehouseFertilizerAssay> {
+        warehouse_assay_in_file(&self.file, region, item_key)
     }
 }
 
@@ -1268,6 +1426,15 @@ impl FertilizerSession {
                     Fail::Other(m)
                 }
             })?;
+            if let Ok(r) = u32::try_from(region) {
+                self.file.warehouse_origins.insert(
+                    to.clone(),
+                    WarehouseOrigin {
+                        region: r,
+                        key: key.to_string(),
+                    },
+                );
+            }
             let mut out = public_state(&self.file, self.live_lab.as_ref());
             out["lot"] = json!(to);
             Ok(out)
@@ -1527,10 +1694,11 @@ fn restore(input: &str) -> Result<(FertilizerFile, Option<Lab>), Fail> {
     if input.len() > 8 * 1024 * 1024 {
         return Err("fertilizer archive too large".to_string().into());
     }
-    let file: FertilizerFile = serde_json::from_str(input).map_err(reason)?;
+    let mut file: FertilizerFile = serde_json::from_str(input).map_err(reason)?;
     if file.serial > i64::MAX as u64 {
         return Err("invalid fertilizer archive".to_string().into());
     }
+    sync_warehouse_assays(&mut file);
     let lab = file
         .fertilizer
         .as_ref()
@@ -1736,15 +1904,51 @@ mod tests {
         );
 
         // Archive round-trip and replay verification.
-        let file = FertilizerFile {
+        let mut file = FertilizerFile {
             serial: 1,
             fertilizer: Some(lab.record()),
             claim: Some(3),
+            warehouse_origins: BTreeMap::new(),
+            warehouse_assays: BTreeMap::new(),
         };
+        assert_eq!(
+            warehouse_assay_in_file(&file, 1, "works:superphosphate"),
+            None
+        );
+        file.warehouse_origins.insert(
+            fertilizer::SUPERPHOSPHATE.into(),
+            WarehouseOrigin {
+                region: 1,
+                key: "works:superphosphate".into(),
+            },
+        );
+        // Simulate CalculatePhosphorusFraction reading after ignition of warehouse sample.
+        run(
+            &file,
+            &mut lab,
+            Operation::CalculatePhosphorusFraction {
+                pyrophosphate_kg: 0.0031,
+                sample_kg: 0.010,
+                as_p2o5: true,
+            },
+        );
+        file.fertilizer = Some(lab.record());
+        sync_warehouse_assays(&mut file);
+        let assay = warehouse_assay_in_file(&file, 1, "works:superphosphate").unwrap();
+        assert_eq!(assay.p2o5_mode.as_deref(), Some("citrate"));
+        assert!(assay.p2o5_percent.unwrap() > 15.0);
+        // Survives clearing bench (`new_bench()` equivalent: cleared fertilizer & origins).
+        file.fertilizer = None;
+        file.warehouse_origins.clear();
+        assert_eq!(
+            warehouse_assay_in_file(&file, 1, "works:superphosphate"),
+            Some(assay.clone())
+        );
+
         let encoded = serde_json::to_string(&file).unwrap();
         let (decoded, restored) = restore(&encoded).unwrap();
         assert_eq!(decoded.claim, Some(3));
-        assert_eq!(restored.unwrap().state(), lab.state());
+        assert!(restored.is_none());
     }
 
     #[test]

@@ -57,6 +57,10 @@ pub(crate) fn cargo_label(cargo: &str) -> &'static str {
         "charcoal" => crate::translation::source("RUST_PLANET_CARGO_CHARCOAL"),
         "coke" => crate::translation::source("RUST_PLANET_CARGO_COKE"),
         "pig_iron" => crate::translation::source("RUST_PLANET_CARGO_PIG_IRON"),
+        // ACID2d-1
+        "phosphate_rock" => crate::translation::source("RUST_PLANET_CARGO_PHOSPHATE_ROCK"),
+        "bone_ash" => crate::translation::source("RUST_PLANET_CARGO_BONE_ASH"),
+        "superphosphate" => crate::translation::source("RUST_PLANET_CARGO_SUPERPHOSPHATE"),
         // Only the factory products / depot lots above can enter inter-region
         // freight.
         _ => crate::translation::source("RUST_PLANET_CARGO_OTHER"),

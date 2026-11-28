@@ -8,11 +8,14 @@
 use super::*;
 use crate::economy_session::mines::MineRefusal;
 use crate::planet_view::Refusal;
-use chemifacta_economy::regional::{
-    OperationSettings, RegionalError, RegionalIndustry,
-    works::{
-        self, FurnaceFuel, FurnaceInput, GlassInput, KilnForm, KilnFuel, Works, WorksKind,
-        WorksQuote, WorksSettings,
+use chemifacta_economy::{
+    FertilizerFeedstock,
+    regional::{
+        OperationSettings, RegionalError, RegionalIndustry,
+        works::{
+            self, FurnaceFuel, FurnaceInput, GlassInput, KilnForm, KilnFuel, SuperphosphateInput,
+            Works, WorksKind, WorksQuote, WorksSettings,
+        },
     },
 };
 use chemifacta_planet::{PlanetError, RegionNumber};
@@ -220,6 +223,10 @@ fn quote_view(q: &WorksQuote, n: RegionNumber) -> Value {
         "glass": match &q.kiln { Some(KilnForm::Glass(g)) => glass_view(g), _ => Value::Null },
         "lime_fuel": match &q.kiln { Some(KilnForm::Lime(f)) => json!(f.code()), _ => Value::Null },
         "regenerative_silver": q.regenerative_silver,
+        "superphosphate": q.superphosphate.map(|sp| json!({
+            "feed": sp.feed.code(),
+            "curing_days": sp.curing_days,
+        })),
     })
 }
 fn record_view(w: &Works) -> Value {
@@ -275,6 +282,17 @@ fn record_view(w: &Works) -> Value {
             "heat_short": k.heat_short,
             "furnace": k.furnace.map(|f| f.code()),
             "color": k.grade.as_deref().and_then(|g| g.split('/').next()),
+        })),
+        "superphosphate": r.superphosphate.as_ref().map(|sp| json!({
+            "feed": sp.feed.code(),
+            "curing_days": sp.curing_days,
+            "feed_t": sp.feed_kg / 1000.0,
+            "acid_t": sp.acid_kg / 1000.0,
+            "h2so4_t": sp.h2so4_kg / 1000.0,
+            "den_t": sp.den_kg / 1000.0,
+            "den_batches": sp.den_batches,
+            "released_t": sp.released_kg / 1000.0,
+            "fluorine_gas_kg": sp.fluorine_gas_kg,
         })),
     })
 }
@@ -336,6 +354,25 @@ fn works_view(
     }
     if let Some(f) = w.lime_fuel {
         v["lime_fuel"] = json!(f.code());
+    }
+    if let Some(sp) = &w.superphosphate {
+        let day = industry.day();
+        let next_release_days = sp
+            .den
+            .iter()
+            .map(|b| b.ready_day.saturating_sub(day).max(1))
+            .min();
+        let den_kg: f64 = chemifacta_core::element::ElementTable::builtin()
+            .ok()
+            .map(|el| sp.den.iter().filter_map(|b| b.lot.mass_kg(&el).ok()).sum())
+            .unwrap_or(0.0);
+        v["superphosphate"] = json!({
+            "feed": sp.feed.code(),
+            "curing_days": sp.curing_days,
+            "den_t": den_kg / 1000.0,
+            "den_batches": sp.den.len(),
+            "next_release_days": next_release_days,
+        });
     }
     if w.kind == WorksKind::CharcoalKiln {
         v["temperatures"] = json!(
@@ -654,7 +691,16 @@ impl EconomySession {
                 // CER1d: the glass and lime markets, the form's limit.
                 "glass_market": ware_view(planet.economy(), chemifacta_economy::Ware::Glass, n),
                 "lime_market": ware_view(planet.economy(), chemifacta_economy::Ware::Lime, n),
+                "fertilizer_market": fertilizer_view(planet.economy(), n),
                 "max_part_t_per_t": f64::from(settings.glass.max_part_kg_per_t) / 1000.0,
+                "superphosphate_limits": {
+                    "min_t_per_day": settings.superphosphate.min_grams_per_day as f64 / 1e6,
+                    "max_t_per_day": settings.superphosphate.max_grams_per_day as f64 / 1e6,
+                    "pilot_t_per_day": settings.superphosphate.pilot_grams_per_day as f64 / 1e6,
+                    "default_curing_days": settings.superphosphate.default_curing_days,
+                    "min_curing_days": settings.superphosphate.min_curing_days,
+                    "max_curing_days": settings.superphosphate.max_curing_days,
+                },
             }))
         })())
     }
@@ -1091,13 +1137,264 @@ impl EconomySession {
             let n = region_arg(region)?;
             let ware = ware_arg(&ware)?;
             self.mine_command(world, |planet| {
-                let sale = planet.sell_ware(n, ware).map_err(works_refusal)?;
-                Ok(
-                    json!({"region": n, "ware": ware.code(), "mass_kg": sale.quote.mass_kg.value,
-                    "amount": sale.quote.amount, "settlement_day": sale.settlement_day}),
-                )
+                match planet.sell_ware(n, ware).map_err(works_refusal) {
+                    Ok(sale) => Ok(json!({
+                        "region": n,
+                        "ware": ware.code(),
+                        "mass_kg": sale.quote.mass_kg.value,
+                        "amount": sale.quote.amount,
+                        "settlement_day": sale.settlement_day,
+                    })),
+                    Err(e) => Err(e),
+                }
             })
         })())
+    }
+
+    /// ACID2d-1: quote building a superphosphate works (feed = phosphate_rock | bone_ash,
+    /// curing_days = 1..=365, rate = 0.1..=36 t/day).
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn quote_superphosphate_works_in(
+        &self,
+        world: Gd<WorldSession>,
+        region: i64,
+        x_m: i64,
+        z_m: i64,
+        t_per_day: f64,
+        feed: GString,
+        curing_days: i64,
+    ) -> VarDictionary {
+        works_response((|| {
+            let n = region_arg(region)?;
+            let grams = grams_arg(t_per_day)?;
+            let at = position_arg(x_m, z_m)?;
+            let input = superphosphate_arg(&feed, curing_days)?;
+            let planet = self.assembled(&world)?;
+            let quote = planet
+                .quote_superphosphate_works(n, at, grams, input)
+                .map_err(works_refusal)?;
+            let mut v = quote_view(&quote, n);
+            v["ok"] = json!(true);
+            Ok(v)
+        })())
+    }
+
+    /// ACID2d-1 「建設する」 of a superphosphate works.
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn build_superphosphate_works_in(
+        &mut self,
+        world: Gd<WorldSession>,
+        region: i64,
+        x_m: i64,
+        z_m: i64,
+        t_per_day: f64,
+        feed: GString,
+        curing_days: i64,
+    ) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
+        works_response((|| {
+            let n = region_arg(region)?;
+            let grams = grams_arg(t_per_day)?;
+            let at = position_arg(x_m, z_m)?;
+            let input = superphosphate_arg(&feed, curing_days)?;
+            self.mine_command(world, |planet| {
+                let id = planet
+                    .build_superphosphate_works(n, at, grams, input)
+                    .map_err(works_refusal)?;
+                let state = planet.region(n).map_err(crate::planet_view::refusal)?;
+                let industry = state.industry();
+                Ok(json!({
+                    "works_id": id,
+                    "region": n,
+                    "works": works_view(
+                        &industry.works()[&id],
+                        industry,
+                        state.region(),
+                        WorksSettings::bundled().map_err(err)?,
+                    ),
+                }))
+            })
+        })())
+    }
+
+    /// ACID2d-1: change a superphosphate works' feed or curing days (for new batches).
+    #[func]
+    fn set_superphosphate_works_in(
+        &mut self,
+        world: Gd<WorldSession>,
+        region: i64,
+        works_id: i64,
+        feed: GString,
+        curing_days: i64,
+    ) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
+        works_response((|| {
+            let n = region_arg(region)?;
+            let id = id_arg(works_id)?;
+            let input = superphosphate_arg(&feed, curing_days)?;
+            self.mine_command(world, |planet| {
+                planet
+                    .set_superphosphate_works(n, id, input)
+                    .map_err(works_refusal)?;
+                Ok(json!({"works_id": id, "region": n}))
+            })
+        })())
+    }
+
+    /// ACID2d-1 「市場で売る」 of the region's cured superphosphate: market valuation
+    /// plus the latest bench assay of a sample taken from that warehouse item, if any.
+    #[func]
+    fn quote_fertilizer_in(
+        &self,
+        world: Gd<WorldSession>,
+        region: i64,
+        fertilizer: Variant,
+    ) -> VarDictionary {
+        works_response((|| {
+            let n = region_arg(region)?;
+            let planet = self.assembled(&world)?;
+            let quote = planet.quote_fertilizer(n).map_err(works_refusal)?;
+            let freight = planet.fertilizer_sale_freight(n).map_err(works_refusal)?;
+            let assay = fertilizer
+                .try_to::<Gd<crate::fertilizer_session::FertilizerSession>>()
+                .ok()
+                .and_then(|fs| fs.bind().warehouse_assay_for(n, "works:superphosphate"));
+            Ok(json!({
+                "ok": true,
+                "region": n,
+                "mass_kg": quote.total_mass_kg,
+                "amount": quote.silver,
+                "freight_silver": freight,
+                "price_per_kg": quote.effective_price_per_kg,
+                "analyzed": assay.is_some(),
+                "n_percent": assay.as_ref().and_then(|a| a.n_percent),
+                "p2o5_percent": assay.as_ref().and_then(|a| a.p2o5_percent),
+                "p2o5_mode": assay.as_ref().and_then(|a| a.p2o5_mode.clone()),
+                "k2o_percent": assay.as_ref().and_then(|a| a.k2o_percent),
+            }))
+        })())
+    }
+
+    /// ACID2d-1: sell the region's cured superphosphate at its city market.
+    #[func]
+    fn sell_fertilizer_in(&mut self, world: Gd<WorldSession>, region: i64) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
+        works_response((|| {
+            let n = region_arg(region)?;
+            self.mine_command(world, |planet| {
+                let sale = planet.sell_fertilizer(n).map_err(works_refusal)?;
+                Ok(json!({
+                    "region": n,
+                    "mass_kg": sale.quote.mass_kg.value,
+                    "amount": sale.quote.amount,
+                    "settlement_day": sale.settlement_day,
+                }))
+            })
+        })())
+    }
+
+    /// ACID2d-1: set a region's standing daily feedstock purchase order
+    /// (`phosphate_rock` at port R2, `bone_ash` at any urban city market).
+    #[func]
+    fn set_fertilizer_feed_order_in(
+        &mut self,
+        world: Gd<WorldSession>,
+        region: i64,
+        feedstock: GString,
+        kg_per_day: f64,
+    ) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
+        works_response((|| {
+            let n = region_arg(region)?;
+            let feed = FertilizerFeedstock::from_code(&feedstock.to_string())
+                .ok_or_else(|| MineRefusal::Code(json!({"code": "invalid_superphosphate"})))?;
+            self.mine_command(world, |planet| {
+                planet
+                    .set_fertilizer_feed_order(n, feed, kg_per_day)
+                    .map_err(works_refusal)?;
+                Ok(json!({
+                    "region": n,
+                    "feedstock": feed.code(),
+                    "kg_per_day": kg_per_day,
+                }))
+            })
+        })())
+    }
+}
+
+fn superphosphate_arg(
+    feed: &GString,
+    curing_days: i64,
+) -> Result<SuperphosphateInput, MineRefusal> {
+    let feed = FertilizerFeedstock::from_code(&feed.to_string())
+        .ok_or_else(|| MineRefusal::Code(json!({"code": "invalid_superphosphate"})))?;
+    let curing_days = u64::try_from(curing_days)
+        .map_err(|_| MineRefusal::Code(json!({"code": "invalid_superphosphate"})))?;
+    Ok(SuperphosphateInput { feed, curing_days })
+}
+
+fn fertilizer_view(economy: &chemifacta_economy::Economy, n: RegionNumber) -> Value {
+    match economy.fertilizer_view(n) {
+        Ok(Some(v)) => {
+            let names = ["n", "p2o5", "k2o"];
+            let mut weighted: Vec<(&str, f64, usize)> = v
+                .soil_weights
+                .iter()
+                .enumerate()
+                .filter(|&(_, &w)| w > 1.0)
+                .map(|(i, &w)| (names[i], w, i))
+                .collect();
+            weighted.sort_by(|a, b| b.1.total_cmp(&a.1).then_with(|| a.2.cmp(&b.2)));
+            let deficient: Vec<&str> = weighted.into_iter().map(|(c, _, _)| c).collect();
+            let nutrients: Vec<Value> = v
+                .nutrients
+                .iter()
+                .map(|nv| {
+                    json!({
+                        "nutrient": nv.nutrient.code(),
+                        "reference_price_per_kg": nv.reference_price_per_kg,
+                        "marginal_price_per_kg": nv.marginal_price_per_kg,
+                        "demand_kg_per_day": nv.demand_kg_per_day,
+                        "daily_cap_kg": nv.daily_cap_kg,
+                        "supplied_today_kg": nv.supplied_today_kg,
+                        "supplied_previous_day_kg": nv.supplied_previous_day_kg,
+                        "incumbent_supply_previous_day_kg": nv.incumbent_supply_previous_day_kg,
+                        "incumbent_utilization_previous_day": nv.incumbent_utilization_previous_day,
+                        "incumbent_capacity_kg": nv.incumbent_capacity_kg,
+                        "consumed_kg": nv.consumed_kg,
+                    })
+                })
+                .collect();
+            json!({
+                "started": v.started,
+                "population": v.population,
+                "soil_weights": v.soil_weights,
+                "deficient": deficient,
+                "arable_ha_per_person": v.arable_ha_per_person,
+                "arable_ha": v.arable_ha,
+                "nutrients": nutrients,
+                "phosphate_rock_port": v.phosphate_rock_port,
+                "phosphate_rock_price_per_kg": v.phosphate_rock_price_per_kg,
+                "phosphate_rock_annual_cap_kg": v.phosphate_rock_annual_cap_kg,
+                "phosphate_rock_available_kg": v.phosphate_rock_available_kg,
+                "phosphate_rock_order_kg_per_day": v.phosphate_rock_order_kg_per_day,
+                "bone_ash_price_per_kg": v.bone_ash_price_per_kg,
+                "bone_ash_annual_cap_kg": v.bone_ash_annual_cap_kg,
+                "bone_ash_available_kg": v.bone_ash_available_kg,
+                "bone_ash_order_kg_per_day": v.bone_ash_order_kg_per_day,
+            })
+        }
+        _ => Value::Null,
     }
 }
 
@@ -1540,6 +1837,7 @@ mod tests {
                 wall_j: 2.0e10,
                 exit_k: 573.15,
             }),
+            superphosphate: None,
             haul_silver: 0,
             wages_silver: 0,
         });
@@ -1617,5 +1915,46 @@ mod tests {
         assert_eq!(groups["capital"], 3.0);
         assert_eq!(v["sites"][1]["unestimated"], true);
         assert!(!v.to_string().contains("mol") && !v.to_string().contains("Fe2O3"));
+    }
+
+    #[test]
+    fn acid2d1_superphosphate_and_fertilizer_views_keep_numbers_only_and_sort_deficiencies() {
+        let mut region = Region::generate(0x4348454d).unwrap();
+        let mut runtime = RegionalIndustry::new(&mut region).unwrap();
+        let mut economy = chemifacta_economy::Economy::new(3).unwrap();
+        economy
+            .credit(
+                chemifacta_economy::LedgerCategory::Sale,
+                50_000_000,
+                "ACID2d-1 view test",
+            )
+            .unwrap();
+        let at = region.truth().cities()[0].position;
+        let sp = runtime
+            .build_superphosphate_works_in(
+                &region,
+                at,
+                3_600_000,
+                SuperphosphateInput {
+                    feed: FertilizerFeedstock::PhosphateRock,
+                    curing_days: 14,
+                },
+                &mut economy,
+                chemifacta_economy::LedgerRegion::HOME,
+            )
+            .unwrap();
+        let settings = WorksSettings::bundled().unwrap();
+        let v = works_view(&runtime.works()[&sp], &runtime, &region, settings);
+        assert_eq!(v["kind"], "superphosphate_works");
+        assert_eq!(v["crew"], 4);
+        assert_eq!(v["superphosphate"]["feed"], "phosphate_rock");
+        assert_eq!(v["superphosphate"]["curing_days"], 14);
+        assert_eq!(v["superphosphate"]["den_batches"], 0);
+        assert!(!v.to_string().contains("element") && !v.to_string().contains("Ca5(PO4)3F"));
+
+        let fm = fertilizer_view(&economy, 1);
+        assert_eq!(fm["started"], true);
+        assert_eq!(fm["deficient"], json!(["n", "p2o5"]));
+        assert_eq!(fm["nutrients"].as_array().unwrap().len(), 3);
     }
 }

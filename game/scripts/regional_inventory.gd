@@ -284,12 +284,17 @@ func refresh() -> void:
 			var sell_ware_button := View.button(warehouse_rows, tr("regional_inventory.refresh.button"), sell_ware.bind(ware))
 			sell_ware_button.name = "WarehouseSell_" + str(item.item)
 			ware_market_rows(works_read, ware)
+		if str(item.item) == "superphosphate":
+			var sell_fert_button := View.button(warehouse_rows, tr("regional_inventory.refresh.button"), sell_fertilizer)
+			sell_fert_button.name = "WarehouseSell_superphosphate"
+			fertilizer_market_rows(works_read)
 		# MET1d-2b 「スラグを処分する（%s 銀）」 under the slag row.
 		if str(item.item) == "slag":
 			var dispose_slag := View.button(warehouse_rows, tr("works.slag.dispose") % Bar.grouped(str(int(works_read.get("slag_disposal_silver", 0)))), dispose_works_slag)
 			dispose_slag.name = "WarehouseDispose_slag"
 	pig_iron_market_rows(works_read)
 	for ware in ["glass", "lime"]: ware_market_rows(works_read, ware)
+	fertilizer_market_rows(works_read)
 	var receipt: Variant = _latest_sale(false)
 	if receipt is Dictionary and JSON.stringify(receipt) != _market_receipt:
 		_market_receipt = JSON.stringify(receipt)
@@ -390,6 +395,126 @@ func ware_market_rows(works_read: Dictionary, ware: String) -> void:
 		var note := View.label(tr(key), "MutedLabel", true)
 		note.name = prefix + "MarketNote_" + key.get_slice(".", 2)
 		warehouse_rows.add_child(note)
+
+
+## ACID2d-1: the fertilizer market (N, P2O5, K2O marginal prices, soil
+## deficiency weights > 1, market note, and incumbent supply).
+func fertilizer_market_rows(works_read: Dictionary) -> void:
+	if warehouse_rows.find_child("FertilizerMarketTitle", false, false) != null: return
+	var market: Variant = works_read.get("fertilizer_market")
+	if not market is Dictionary or not bool((market as Dictionary).get("started", false)): return
+	var m: Dictionary = market
+	var title := View.label(tr("regional_inventory.fertilizer_market.title"), "SectionTitle")
+	title.name = "FertilizerMarketTitle"
+	warehouse_rows.add_child(title)
+	var price_keys := {
+		"n": ["FertilizerPrice_n", "regional_inventory.fertilizer_market.n_price"],
+		"p2o5": ["FertilizerPrice_p2o5", "regional_inventory.fertilizer_market.p2o5_price"],
+		"k2o": ["FertilizerPrice_k2o", "regional_inventory.fertilizer_market.k2o_price"],
+	}
+	var total_incumbent_supply := 0.0
+	var total_incumbent_cap := 0.0
+	for nv: Dictionary in m.get("nutrients", []):
+		var code := str(nv.get("nutrient", ""))
+		total_incumbent_supply += float(nv.get("incumbent_supply_previous_day_kg", 0.0))
+		total_incumbent_cap += float(nv.get("incumbent_capacity_kg", 0.0))
+		if price_keys.has(code):
+			var spec: Array = price_keys[code]
+			var row := View.label(tr(str(spec[1])) % export_price_text(float(nv.get("marginal_price_per_kg", 0.0))), "MonoLabel", true)
+			row.name = str(spec[0])
+			warehouse_rows.add_child(row)
+	var nut_names := {
+		"n": tr("regional_inventory.fertilizer_market.nutrient_n"),
+		"p2o5": tr("regional_inventory.fertilizer_market.nutrient_p2o5"),
+		"k2o": tr("regional_inventory.fertilizer_market.nutrient_k2o"),
+	}
+	var def_names: PackedStringArray = []
+	for code: Variant in m.get("deficient", []):
+		if nut_names.has(str(code)):
+			def_names.append(str(nut_names[str(code)]))
+	var def_text := tr("regional_inventory.fertilizer_market.deficiency_none") if def_names.is_empty() else str(tr("planet.list_separator")).join(def_names)
+	var def_row := View.label(tr("regional_inventory.fertilizer_market.deficiency") % def_text, "MonoLabel", true)
+	def_row.name = "FertilizerDeficiency"
+	warehouse_rows.add_child(def_row)
+	var note := View.label(tr("regional_inventory.fertilizer_market.note"), "MutedLabel", true)
+	note.name = "FertilizerMarketNote"
+	warehouse_rows.add_child(note)
+	var inc_title := View.label(tr("regional_inventory.fertilizer_market.incumbents_title"), "NoteLabel", true)
+	inc_title.name = "FertilizerIncumbentsTitle"
+	warehouse_rows.add_child(inc_title)
+	var share := roundi((total_incumbent_supply / total_incumbent_cap) * 100.0) if total_incumbent_cap > 0.0 else 0
+	var inc_row := View.label(tr("regional_inventory.soda_market.incumbents") % [Bar.mass_number(total_incumbent_supply), share], "MonoLabel", true)
+	inc_row.name = "FertilizerIncumbents"
+	warehouse_rows.add_child(inc_row)
+	for key: String in ["regional_inventory.soda_market.note_day", "regional_inventory.soda_market.note_incumbents"]:
+		var inc_note := View.label(tr(key), "MutedLabel", true)
+		inc_note.name = "FertilizerMarketNote_" + key.get_slice(".", 2)
+		warehouse_rows.add_child(inc_note)
+
+
+static func _assay_percent_text(value: float) -> String:
+	return "0" if absf(value) < 0.05 else "%.1f" % value
+
+
+static func fertilizer_composition_text(quote: Dictionary) -> String:
+	if not bool(quote.get("analyzed", false)):
+		return str(TranslationServer.translate("works.fertilizer.sell_unassayed"))
+	var parts: PackedStringArray = []
+	if quote.get("n_percent") != null:
+		parts.append(str(TranslationServer.translate("works.fertilizer.comp_n")) % _assay_percent_text(float(quote.n_percent)))
+	if quote.get("p2o5_percent") != null:
+		var mode := str(quote.get("p2o5_mode", "water"))
+		var from_key := "fertilizer_panel.reading.from." + mode
+		parts.append(str(TranslationServer.translate("works.fertilizer.comp_p2o5")) % [_assay_percent_text(float(quote.p2o5_percent)), str(TranslationServer.translate(from_key))])
+	if quote.get("k2o_percent") != null:
+		parts.append(str(TranslationServer.translate("works.fertilizer.comp_k2o")) % _assay_percent_text(float(quote.k2o_percent)))
+	if parts.is_empty():
+		return str(TranslationServer.translate("works.fertilizer.sell_unassayed"))
+	return str(TranslationServer.translate("works.fertilizer.sell_composition")) % str(TranslationServer.translate("planet.list_separator")).join(parts)
+
+
+## ACID2d-1 「市場で売る」 of the region's cured superphosphate.
+func sell_fertilizer() -> Dictionary:
+	var fert: Variant = NotebookWorkspace.fertilizer if is_instance_valid(NotebookWorkspace) else null
+	var quote: Dictionary = SandboxWorkspace.session.call("quote_fertilizer_in", RegionWorkspace.session, shown_region(), fert)
+	if not quote.get("ok", false):
+		status.text = WorksPanel.error_text(quote)
+		return quote
+	var dialog := ConfirmationDialog.new()
+	dialog.name = "FertilizerSaleConfirmation"
+	dialog.title = tr("regional_inventory.refresh.button")
+	dialog.max_size = Vector2i(760, 480)
+	var content := VBoxContainer.new()
+	content.name = "FertilizerSaleContent"
+	content.add_theme_constant_override("separation", 8)
+	dialog.add_child(content)
+	var text := View.label(tr("works.fertilizer.sell_dialog") % [quantity(float(quote.mass_kg)), RegionWorkspace.city_name(shown_region()), Bar.grouped(str(int(quote.amount))), export_price_text(float(quote.price_per_kg))], "", true)
+	text.name = "FertilizerSaleText"
+	text.custom_minimum_size.x = 600
+	content.add_child(text)
+	var comp := View.label(fertilizer_composition_text(quote), "MutedLabel", true)
+	comp.name = "FertilizerSaleComposition"
+	comp.custom_minimum_size.x = 600
+	content.add_child(comp)
+	var freight := View.label(tr("works.pig_iron.sell_freight") % Bar.grouped(str(int(quote.get("freight_silver", 0)))), "MutedLabel", true)
+	freight.name = "FertilizerSaleFreight"
+	freight.custom_minimum_size.x = 600
+	content.add_child(freight)
+	dialog.get_ok_button().text = tr("regional_inventory.refresh.button")
+	dialog.get_cancel_button().text = tr("regional_inventory.sell_export.button")
+	View.style_dialog(dialog, preload("res://themes/instrument.tres"))
+	dialog.confirmed.connect(func():
+		var sale: Dictionary = SandboxWorkspace.session.call("sell_fertilizer_in", RegionWorkspace.session, shown_region())
+		if sale.get("ok", false):
+			status.text = tr("regional_inventory.refresh.status_text") % [WorksPanel.item_name("superphosphate"), quantity(float(sale.mass_kg)), Bar.money(int(sale.amount))]
+		else:
+			status.text = WorksPanel.error_text(sale)
+		SandboxWorkspace.changed.emit()
+		dialog.queue_free())
+	dialog.canceled.connect(dialog.queue_free)
+	add_child(dialog)
+	dialog.popup_centered(Vector2i(640, 240))
+	return quote
 
 
 ## CER1d 「市場で売る」 of the region's glass or quicklime (all of it, by

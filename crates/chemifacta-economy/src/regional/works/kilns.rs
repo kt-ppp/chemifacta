@@ -138,7 +138,7 @@ fn soda_lot(stock: &Stock) -> Result<Lot> {
 }
 
 /// Chemicals of a lot's gas (CO2 and steam, mol) as a flue list.
-fn gas_list(off_gas: &BTreeMap<String, f64>) -> Result<Vec<(Chemical, f64)>> {
+pub(super) fn gas_list(off_gas: &BTreeMap<String, f64>) -> Result<Vec<(Chemical, f64)>> {
     let e = elements()?;
     let mut out = Vec::new();
     for (formula, mol) in off_gas {
@@ -703,6 +703,7 @@ impl RegionalIndustry {
                     wall_j: heat.wall_j,
                     exit_k: heat.exit_k,
                 }),
+                superphosphate: None,
                 haul_silver: 0,
                 wages_silver: 0,
             },
@@ -791,6 +792,7 @@ impl RegionalIndustry {
                     wall_j: heat.wall_j,
                     exit_k: heat.exit_k,
                 }),
+                superphosphate: None,
                 haul_silver: 0,
                 wages_silver: 0,
             },

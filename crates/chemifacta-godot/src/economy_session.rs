@@ -1858,7 +1858,7 @@ impl EconomySession {
                 .map_err(crate::planet_view::refusal)?;
             let lot = &planet.network().shipments()[&id];
             value["shipment"] = json!(id);
-            value["kg"] = json!(lot.lot.total().map_err(err)?.0 as f64 / 1e9);
+            value["kg"] = json!(lot.micrograms().map_err(err)? as f64 / 1e9);
             Ok(value)
         }))
     }
@@ -1996,13 +1996,12 @@ impl ShipmentRequest {
         if !kg.is_finite() || kg <= 0.0 || kg >= 1e15 {
             return Err(err("shipment amount").into());
         }
-        let (_, stock) = planet
+        let (_, available) = planet
             .region(from)
             .map_err(crate::planet_view::refusal)?
             .industry()
-            .shipment_stock(&source)
+            .shipment_micrograms(&source)
             .map_err(|e| crate::planet_view::refusal(e.into()))?;
-        let available = stock.total().map_err(err)?.0;
         // The screen shows stock to 1 g; more than half a gram over it is more
         // than the warehouse holds (the World itself would ship what is there).
         let requested = (kg * 1e9).floor() as u128;

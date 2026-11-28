@@ -10,20 +10,22 @@
 use std::collections::BTreeMap;
 
 use chemifacta_economy::{
-    CityMarketSettings, DayReport, DemandMultiplier, Economy, ExportSettings, LedgerCategory,
-    LedgerRegion,
+    CityMarketSettings, DayReport, DemandMultiplier, Economy, ExportSettings, FertilizerFeedstock,
+    FertilizerMarketSettings, FertilizerMarketView, FertilizerQuote, LedgerCategory, LedgerRegion,
+    RegionSoilProfile,
     regional::{
         CRUST_SALT_PROVENANCE, FactoryDay, FactoryDesign, FactoryQuote, FactorySize,
         LocalTraditionalSalt, MERCHANT_SALT_PROVENANCE, MaterialAudit, MerchantPrices,
         MerchantSalt, PendingStage, PurificationSettings, RegionalDayReport, RegionalIndustry,
         ShipmentSource, StagedDay, local_traditional_salt,
+        works::{SuperphosphateInput, WorksQuote, WorksRefusal},
     },
     saved,
 };
 use chemifacta_environment::{Chemical, Micrograms, Stock};
 use chemifacta_logistics::{LogisticsState, NodeId};
 use chemifacta_process::soda::{SodaRoute, SodaSettings};
-use chemifacta_world::{Mineral, Position, Region, RegionKind, Site, SiteId};
+use chemifacta_world::{Geology, Mineral, Position, Region, RegionKind, Site, SiteId};
 use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
 
@@ -371,7 +373,7 @@ impl World {
         let mut region = config.generate_region(seed, HOME_REGION)?;
         let industry = RegionalIndustry::new(&mut region)?;
         let knowledge = PlanetKnowledge::new(&config);
-        let world = Self {
+        let mut world = Self {
             config,
             seed,
             knowledge,
@@ -382,6 +384,19 @@ impl World {
             execution: Execution::default(),
         };
         world.check_calendar()?;
+        if !world.economy.is_legacy_archive() {
+            let home_soil = world.soil_profile(HOME_REGION)?;
+            let matches_home = world
+                .economy
+                .fertilizer_view(HOME_REGION)?
+                .is_some_and(|v| {
+                    v.soil_weights == home_soil.weights
+                        && v.arable_ha_per_person == home_soil.arable_ha_per_person
+                });
+            if !matches_home {
+                world.ensure_fertilizer_markets()?;
+            }
+        }
         Ok(world)
     }
     /// Wrap an existing single-region game (M14/PERF1/BAL2 state, Workspace
@@ -442,8 +457,11 @@ impl World {
         let industry = RegionalIndustry::load_json(runtime_json, &region)?;
         let economy: Economy = serde_json::from_slice(economy_json)
             .map_err(|e| PlanetError::Invalid(e.to_string()))?;
-        let world = Self::from_single_region(config, region, industry, economy)?;
+        let mut world = Self::from_single_region(config, region, industry, economy)?;
         world.validate()?;
+        if !world.economy.is_legacy_archive() {
+            world.ensure_fertilizer_markets()?;
+        }
         Ok(world)
     }
 
@@ -1213,6 +1231,115 @@ impl World {
             Ok(industry.set_lime_kiln_fuel(works, fuel)?)
         })
     }
+    /// ACID2d-1: quote building a superphosphate works in region `number`.
+    pub fn quote_superphosphate_works(
+        &self,
+        number: RegionNumber,
+        position: Position,
+        grams_per_day: u64,
+        input: SuperphosphateInput,
+    ) -> Result<WorksQuote> {
+        self.factory_allowed(number)?;
+        let state = self.region(number)?;
+        Ok(state.industry.quote_superphosphate_works(
+            &state.region,
+            &self.economy,
+            position,
+            grams_per_day,
+            input,
+        )?)
+    }
+    /// ACID2d-1: build a superphosphate works in region `number`.
+    pub fn build_superphosphate_works(
+        &mut self,
+        number: RegionNumber,
+        position: Position,
+        grams_per_day: u64,
+        input: SuperphosphateInput,
+    ) -> Result<u64> {
+        self.factory_allowed(number)?;
+        self.with_region(number, |region, industry, economy| {
+            Ok(industry.build_superphosphate_works_in(
+                region,
+                position,
+                grams_per_day,
+                input,
+                economy,
+                ledger_region(number),
+            )?)
+        })
+    }
+    /// ACID2d-1: change a superphosphate works' feed or curing days.
+    pub fn set_superphosphate_works(
+        &mut self,
+        number: RegionNumber,
+        works: u64,
+        input: SuperphosphateInput,
+    ) -> Result<()> {
+        self.with_region(number, |_, industry, _| {
+            Ok(industry.set_superphosphate_works(works, input)?)
+        })
+    }
+    /// ACID2d-1: read region `number`'s fertilizer market state, soil deficiency weights and
+    /// arable area, and standing feedstock purchase pools.
+    pub fn fertilizer_market_view(
+        &self,
+        number: RegionNumber,
+    ) -> Result<Option<FertilizerMarketView>> {
+        Ok(self.economy.fertilizer_view(number)?)
+    }
+    /// ACID2d-1: set standing daily purchase rate (kg/day) of phosphate rock (R2 port) or urban bone ash.
+    pub fn set_fertilizer_feed_order(
+        &mut self,
+        number: RegionNumber,
+        feedstock: FertilizerFeedstock,
+        kg_per_day: f64,
+    ) -> Result<()> {
+        self.economy
+            .set_fertilizer_feed_order(number, feedstock, kg_per_day)?;
+        Ok(())
+    }
+    /// ACID2d-1: quote selling region `number`'s warehouse superphosphate at its city market.
+    pub fn quote_fertilizer(&self, number: RegionNumber) -> Result<FertilizerQuote> {
+        let state = self.region(number)?;
+        let lot = state.industry.superphosphate_lot().ok_or_else(|| {
+            PlanetError::from(chemifacta_economy::regional::RegionalError::Works(
+                WorksRefusal::NoSuperphosphate,
+            ))
+        })?;
+        Ok(self.economy.fertilizer_quote_lot_in(number, lot)?)
+    }
+    /// ACID2d-1: freight of hauling region `number`'s warehouse superphosphate to its city.
+    pub fn fertilizer_sale_freight(&self, number: RegionNumber) -> Result<u64> {
+        let state = self.region(number)?;
+        Ok(state.industry.superphosphate_sale_freight(&state.region)?)
+    }
+    /// ACID2d-1: sell region `number`'s warehouse superphosphate on its city market.
+    pub fn sell_fertilizer(
+        &mut self,
+        number: RegionNumber,
+    ) -> Result<chemifacta_economy::MarketSaleReport> {
+        self.with_region(number, |region, industry, economy| {
+            let lot = industry
+                .superphosphate_lot()
+                .ok_or(chemifacta_economy::regional::RegionalError::Works(
+                    WorksRefusal::NoSuperphosphate,
+                ))?
+                .clone();
+            let freight = industry.superphosphate_sale_freight(region)?;
+            let sale = economy.sell_fertilizer_lot_in(number, &lot, 0)?;
+            if freight > 0 {
+                economy.expense_in(
+                    LedgerCategory::Transport,
+                    freight,
+                    saved::LEDGER_TRANSPORT,
+                    ledger_region(number),
+                )?;
+            }
+            industry.take_superphosphate_for_sale()?;
+            Ok(sale)
+        })
+    }
     /// CER1d 「蓄熱式の窯にする」 on a built glassworks: returns the silver
     /// paid.
     pub fn make_regenerative(&mut self, number: RegionNumber, works: u64) -> Result<u64> {
@@ -1476,11 +1603,35 @@ impl World {
             sulfuric_acid_price_per_kg: Some(merchant.sulfuric_acid_per_kg),
         })
     }
+    /// ACID2d-1: derive soil nutrient deficiency weights & arable ha/person for slot `number`
+    /// from its geology proportions and climate P/E ratio.
+    pub fn soil_profile(&self, number: RegionNumber) -> Result<RegionSoilProfile> {
+        let slot = self.config.slot(number)?;
+        let cfg = self.config.generation_config(number)?;
+        let mut geology = BTreeMap::new();
+        for &(g, share) in &slot.geology {
+            *geology.entry(geology_key(g).to_owned()).or_insert(0.0) += f64::from(share);
+        }
+        let pe_ratio =
+            f64::from(cfg.annual_precipitation_mm) / f64::from(cfg.annual_evaporation_mm.max(1));
+        let settings = FertilizerMarketSettings::bundled()?;
+        Ok(settings.soil_profile(&geology, pe_ratio)?)
+    }
+    /// ACID2d-1: initialize or synchronize regional fertilizer markets on open regions.
+    pub fn ensure_fertilizer_markets(&mut self) -> Result<bool> {
+        if self.economy.is_legacy_archive() {
+            return Ok(false);
+        }
+        let mut soil = BTreeMap::new();
+        for &n in self.regions.keys() {
+            soil.insert(n, self.soil_profile(n)?);
+        }
+        Ok(self.economy.ensure_fertilizer_markets(soil)?)
+    }
     /// Open the city market of every established region beyond the founding
     /// one that has none yet (planet saves from before W3), then (ECON1b)
-    /// start the soda-ash residual market in a save that began with P7.
-    /// Returns whether anything changed. New regions open theirs in
-    /// `establish`; a new game starts with the residual market.
+    /// start the soda-ash residual market in a save that began with P7, and
+    /// ensure ACID2d-1 fertilizer markets. Returns whether anything changed.
     pub fn ensure_city_markets(&mut self) -> Result<bool> {
         let missing: Vec<RegionNumber> = self
             .regions
@@ -1489,16 +1640,24 @@ impl World {
             .filter(|&n| n != HOME_REGION && !self.economy.has_city_market(n))
             .collect();
         let adopt = self.economy.residual_market_pending();
-        if missing.is_empty() && !adopt {
-            return Ok(false);
+        let mut changed = false;
+        if !missing.is_empty() || adopt {
+            let mut economy = self.economy.clone();
+            for n in missing {
+                let settings = self.city_market_settings(n)?;
+                let soil = (!economy.is_legacy_archive())
+                    .then(|| self.soil_profile(n))
+                    .transpose()?;
+                economy.open_city_market_with_soil(n, settings, soil)?;
+            }
+            economy.ensure_residual_market()?;
+            self.economy = economy;
+            changed = true;
         }
-        let mut economy = self.economy.clone();
-        for n in missing {
-            economy.open_city_market(n, self.city_market_settings(n)?)?;
+        if self.ensure_fertilizer_markets()? {
+            changed = true;
         }
-        economy.ensure_residual_market()?;
-        self.economy = economy;
-        Ok(true)
+        Ok(changed)
     }
 
     /// Survey party cost and dates for a rumoured region (not sent).
@@ -1618,7 +1777,11 @@ impl World {
         // The city's market opens with the region (W3).
         if new_region && number != HOME_REGION && !next.economy.has_city_market(number) {
             let settings = next.city_market_settings(number)?;
-            next.economy.open_city_market(number, settings)?;
+            let soil = (!next.economy.is_legacy_archive())
+                .then(|| next.soil_profile(number))
+                .transpose()?;
+            next.economy
+                .open_city_market_with_soil(number, settings, soil)?;
         }
         *self = next;
         Ok(base)
@@ -1768,6 +1931,24 @@ impl World {
         let staged = self.stage_regions(extra, external, &mut budget)?;
         let booking: Vec<_> = staged.iter().map(|(n, d)| (ledger_region(*n), d)).collect();
         let economy = RegionalIndustry::book_days(&mut self.economy, &booking)?;
+        for delivery in &economy.fertilizer_deliveries {
+            let state = self
+                .regions
+                .get_mut(&delivery.region)
+                .ok_or(PlanetError::Missing("fertilizer delivery region"))?;
+            let city = state
+                .region
+                .truth()
+                .cities()
+                .first()
+                .ok_or(PlanetError::Missing("region city"))?
+                .position;
+            state.industry.receive_fertilizer_feedstock(
+                delivery.feedstock,
+                delivery.micrograms,
+                city,
+            )?;
+        }
         let today = self.economy.day();
         let mut arrivals = Vec::new();
         for shipment in self.network.take_arrivals(today) {
@@ -2186,7 +2367,7 @@ impl World {
                 "duplicate region",
             )?;
         }
-        let world = Self {
+        let mut world = Self {
             config: save.config,
             seed: save.seed,
             knowledge: save.knowledge,
@@ -2197,7 +2378,21 @@ impl World {
             execution: Execution::default(),
         };
         world.validate()?;
+        if !world.economy.is_legacy_archive() {
+            world.ensure_fertilizer_markets()?;
+        }
         Ok(world)
+    }
+}
+
+fn geology_key(g: Geology) -> &'static str {
+    match g {
+        Geology::Evaporite => "evaporite",
+        Geology::Alluvium => "alluvium",
+        Geology::CarbonateHills => "carbonate_hills",
+        Geology::CoalBearingSediments => "coal_bearing_sediments",
+        Geology::Sandstone => "sandstone",
+        Geology::Volcanic => "volcanic",
     }
 }
 

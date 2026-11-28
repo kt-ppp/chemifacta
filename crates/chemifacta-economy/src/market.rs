@@ -33,6 +33,9 @@ pub struct MarketSettings {
     /// settings in its log. Absent: P7 for every product.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub residual: Option<ResidualSettings>,
+    /// ACID2d-1: N/P2O5/K2O fertilizer market, soil weights & feedstock pools.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fertilizer: Option<crate::fertilizer_market::FertilizerMarketSettings>,
 }
 
 impl MarketSettings {
@@ -98,6 +101,9 @@ impl MarketSettings {
         if let Some(residual) = &self.residual {
             residual.validate(self)?;
         }
+        if let Some(fertilizer) = &self.fertilizer {
+            fertilizer.validate()?;
+        }
         Ok(())
     }
 }
@@ -127,6 +133,8 @@ pub(crate) struct MarketState {
     pub(crate) glass: Option<crate::ceramics_market::WareMarkets>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) lime: Option<crate::ceramics_market::WareMarkets>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) fertilizer: Option<crate::fertilizer_market::FertilizerMarkets>,
 }
 
 impl MarketState {
@@ -154,6 +162,10 @@ impl MarketState {
             pig_iron: None,
             glass: None,
             lime: None,
+            fertilizer: settings.fertilizer.as_ref().map(|f| {
+                crate::fertilizer_market::new_home(settings.default_population, f)
+                    .expect("validated fertilizer market settings")
+            }),
         }
     }
 }
@@ -354,6 +366,7 @@ pub(crate) fn open_city(
     data: &mut SaveData,
     region: u32,
     settings: CityMarketSettings,
+    fertilizer_soil: Option<crate::fertilizer_market::RegionSoilProfile>,
 ) -> Result<(), EconomyError> {
     require(region >= 2, "the founding region keeps its own market")?;
     require(
@@ -367,14 +380,12 @@ pub(crate) fn open_city(
         .map(|p| (p.component.clone(), Supply::default()))
         .collect();
     let exports = crate::export::ExportState::opened(settings.exports.clone(), data);
-    data.state.cities.insert(
-        region,
-        CityMarket {
-            settings,
-            supply,
-            exports,
-        },
-    );
+    let city = CityMarket {
+        settings,
+        supply,
+        exports,
+    };
+    data.state.cities.insert(region, city.clone());
     // ECON1b: a city opened under model A starts at its equilibrium.
     if let Some(r) = data.state.market.as_mut().and_then(|m| m.residual.as_mut()) {
         let curve = r.settings.curve();
@@ -382,6 +393,7 @@ pub(crate) fn open_city(
     }
     crate::iron_market::open_city(data, region);
     crate::ceramics_market::open_city(data, region);
+    crate::fertilizer_market::on_open_city(data, region, &city, fertilizer_soil)?;
     Ok(())
 }
 

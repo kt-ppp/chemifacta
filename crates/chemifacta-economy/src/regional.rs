@@ -1307,7 +1307,14 @@ pub struct LotDispatch {
 }
 /// MET1d-3: the works items that may go to another region (fuel and pig
 /// iron; decision 2).
-pub const SHIPPABLE_WORKS_ITEMS: [&str; 3] = [works::CHARCOAL, works::COKE, works::PIG_IRON];
+pub const SHIPPABLE_WORKS_ITEMS: [&str; 6] = [
+    works::CHARCOAL,
+    works::COKE,
+    works::PIG_IRON,
+    works::PHOSPHATE_ROCK,
+    works::BONE_ASH,
+    works::SUPERPHOSPHATE,
+];
 /// MET1d-3: the shipment cargo of a warehouse lot's material (None: not
 /// shipped).
 pub fn lot_cargo(material: &str) -> Option<&'static str> {
@@ -3663,6 +3670,19 @@ impl RegionalIndustry {
         )?;
         let economy_report =
             Self::book_days(&mut account, &[(crate::LedgerRegion::HOME, &staged)])?;
+        if !economy_report.fertilizer_deliveries.is_empty() {
+            let city = world
+                .truth()
+                .cities()
+                .first()
+                .ok_or_else(|| error("region city"))?
+                .position;
+            for d in &economy_report.fertilizer_deliveries {
+                if d.region == crate::LedgerRegion::HOME.region {
+                    next.receive_fertilizer_feedstock(d.feedstock, d.micrograms, city)?;
+                }
+            }
+        }
         *self = next;
         *region = world;
         *economy = account;
@@ -3815,7 +3835,7 @@ impl RegionalIndustry {
         };
         // Regional crew totals and the host's existing LAB equipment charge
         // share the wage API; only regional trains change staffing semantics.
-        let mut account_report = economy.advance_day(labor_people)?;
+        let mut account_report = economy.advance_day_reserving(labor_people, charge_sum)?;
         for (region, day) in staged {
             for (category, amount, description) in &day.charges {
                 if *amount > 0 {
@@ -5763,8 +5783,12 @@ impl RegionalIndustry {
             "integrated daily material conservation",
         )?;
         // MET1d-1: the works' element account, every day as well.
+        let has_den = self
+            .works
+            .values()
+            .any(|w| w.superphosphate.as_ref().is_some_and(|s| !s.den.is_empty()));
         ensure(
-            self.works_store.is_empty() && self.works_released.is_empty()
+            (self.works_store.is_empty() && self.works_released.is_empty() && !has_den)
                 || self.works_audit()?.balanced,
             "works daily element account",
         )

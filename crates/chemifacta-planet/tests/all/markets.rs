@@ -184,11 +184,15 @@ fn planet_saves_from_before_w3_open_their_markets_on_the_next_day() {
     }
     let economy = &mut save["economy"];
     economy["state"].as_object_mut().unwrap().remove("cities");
-    // Nor the ECON1b soda-ash model (a W2 save priced everything by P7).
+    // Nor the ECON1b soda-ash model or ACID2d fertilizer market (W2 saves predate both).
     economy["config"]["market"]
         .as_object_mut()
         .unwrap()
         .remove("residual");
+    economy["config"]["market"]
+        .as_object_mut()
+        .unwrap()
+        .remove("fertilizer");
     for state in ["state", "base"] {
         if let Some(market) = economy
             .get_mut(state)
@@ -196,6 +200,7 @@ fn planet_saves_from_before_w3_open_their_markets_on_the_next_day() {
             .and_then(Value::as_object_mut)
         {
             market.remove("residual");
+            market.remove("fertilizer");
         }
     }
     // A snapshot market now equal to the current one is written as shared.

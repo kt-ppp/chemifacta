@@ -113,3 +113,23 @@ plant_silver_per_t_per_day = 10000
 regenerative_plant_silver_per_t_per_day = 150000
 # The most of one batch part per tonne of batch the form accepts, kg (P).
 max_part_kg_per_t = 2000
+
+# ACID2d-1 (docs/design/acid2-acids-fertilizer.md Decisions 2-3, FERTMKT1a Table 5-B):
+# superphosphate works. Crew: 4 up to 3.6 t/day (PILOT), proportional to 12 at 36 t/day (IND) [P].
+[superphosphate_works]
+t_per_person_day = 0.9
+plant_silver_per_t_per_day = 15000
+
+[superphosphate]
+min_grams_per_day = 100_000
+max_grams_per_day = 36_000_000
+pilot_grams_per_day = 3_600_000
+pilot_crew = 4
+ind_crew = 12
+default_curing_days = 14
+min_curing_days = 1
+max_curing_days = 365
+# Fixed pure H2SO4 mass ratio per kg of dry feed [P: 1900 US Census 346/556 for fl_rock,
+# stoichiometric Ca3(PO4)2+CaCO3 for bone ash].
+phosphate_rock_h2so4_per_kg = 0.622302
+bone_ash_h2so4_per_kg = 0.610900

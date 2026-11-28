@@ -31,6 +31,12 @@ mod ceramics_market;
 pub use ceramics_market::{
     GLASS, GlassGrade, GlassGradeSettings, LIME, Ware, WareSettings, WareView,
 };
+mod fertilizer_market;
+pub use fertilizer_market::{
+    FertilizerBuyOutcome, FertilizerFeedDelivery, FertilizerFeedstock, FertilizerMarketSettings,
+    FertilizerMarketView, FertilizerQuote, GEOLOGY_KEYS, LotNutrientAssay, Nutrient,
+    NutrientMarketView, RegionSoilProfile, lot_nutrients,
+};
 pub mod saved;
 use market::MarketState;
 pub use market::{
@@ -326,6 +332,8 @@ pub struct DayReport {
     pub expired_orders: Vec<String>,
     #[serde(default)]
     pub loan_payments: Vec<LoanRepaymentReport>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fertilizer_deliveries: Vec<FertilizerFeedDelivery>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -442,6 +450,8 @@ enum Command {
     OpenCityMarket {
         region: u32,
         settings: CityMarketSettings,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        fertilizer_soil: Option<RegionSoilProfile>,
     },
     /// ECON1b: a save that began with P7 starts model A (soda ash) today.
     AdoptResidualMarket {
@@ -473,6 +483,25 @@ enum Command {
         grades: BTreeMap<String, f64>,
         transport_days: u64,
     },
+    /// ACID2d-1: initialize or update regional fertilizer markets & soil profiles.
+    EnsureFertilizerMarkets {
+        soil_by_region: Vec<(u32, RegionSoilProfile)>,
+    },
+    /// ACID2d-1: set standing daily purchase rate (kg/day) of phosphate rock or bone ash.
+    SetFertilizerFeedOrder {
+        region: u32,
+        feedstock: FertilizerFeedstock,
+        kg_per_day: f64,
+    },
+    /// ACID2d-1: sell a fertilizer lot priced by nutrient sub-markets & efficacy.
+    SellFertilizer {
+        region: u32,
+        total_mass_kg: f64,
+        effective_n_kg: f64,
+        effective_p2o5_kg: f64,
+        effective_k2o_kg: f64,
+        transport_days: u64,
+    },
     Accept {
         id: String,
     },
@@ -488,6 +517,10 @@ enum Command {
     },
     AdvanceDay {
         equipment_count: u64,
+    },
+    AdvanceDayReserved {
+        equipment_count: u64,
+        reserved_silver: u64,
     },
     Post {
         category: LedgerCategory,
@@ -641,7 +674,11 @@ impl Economy {
     /// byte as revision 7d2e1dc. Loading that archive gives a current one.
     #[doc(hidden)]
     pub fn new_legacy_archive(seed: u64) -> Result<Self, EconomyError> {
-        let mut economy = Self::new(seed)?;
+        let mut config = EconomyConfig::bundled()?;
+        if let Some(m) = &mut config.market {
+            m.fertilizer = None;
+        }
+        let mut economy = Self::with_config(seed, config, OrderDefinition::bundled()?)?;
         economy.data.schema_version = LEGACY_SCHEMA;
         Ok(economy)
     }
@@ -740,7 +777,21 @@ impl Economy {
         region: u32,
         settings: CityMarketSettings,
     ) -> Result<(), EconomyError> {
-        self.commit(Command::OpenCityMarket { region, settings })?;
+        self.open_city_market_with_soil(region, settings, None)
+    }
+
+    /// ACID2d-1: open a region's city market with its derived regional soil profile.
+    pub fn open_city_market_with_soil(
+        &mut self,
+        region: u32,
+        settings: CityMarketSettings,
+        fertilizer_soil: Option<RegionSoilProfile>,
+    ) -> Result<(), EconomyError> {
+        self.commit(Command::OpenCityMarket {
+            region,
+            settings,
+            fertilizer_soil,
+        })?;
         Ok(())
     }
 
@@ -853,6 +904,121 @@ impl Economy {
         match self.commit(Command::SellPigIron {
             region,
             kg,
+            transport_days,
+        })? {
+            ResultData::Sale(v) => Ok(v),
+            _ => unreachable!(),
+        }
+    }
+
+    /// ACID2d-1: initialize or update fertilizer markets and soil profiles across
+    /// all open regions (used when migrating older saves or custom planet configs).
+    pub fn ensure_fertilizer_markets(
+        &mut self,
+        soil_by_region: BTreeMap<u32, RegionSoilProfile>,
+    ) -> Result<bool, EconomyError> {
+        if self.data.state.market.is_none() {
+            return Ok(false);
+        }
+        let mut probe = self.data.clone();
+        if !fertilizer_market::ensure_markets(&mut probe, soil_by_region.clone())? {
+            return Ok(false);
+        }
+        self.commit(Command::EnsureFertilizerMarkets {
+            soil_by_region: soil_by_region.into_iter().collect(),
+        })?;
+        Ok(true)
+    }
+
+    /// ACID2d-1: whether the regional fertilizer market has started.
+    pub fn fertilizer_market_started(&self) -> bool {
+        fertilizer_market::adopted(&self.data)
+    }
+
+    /// ACID2d-1: inspect region `region`'s fertilizer sub-markets, soil weights,
+    /// arable area, and standing feedstock purchase pools.
+    pub fn fertilizer_view(
+        &self,
+        region: u32,
+    ) -> Result<Option<FertilizerMarketView>, EconomyError> {
+        fertilizer_market::view(&self.data, region)
+    }
+
+    /// ACID2d-1: quote selling a physical fertilizer lot at region `region`'s city market.
+    pub fn fertilizer_quote_lot_in(
+        &self,
+        region: u32,
+        lot: &chemifacta_core::metallurgy::lot::Lot,
+    ) -> Result<FertilizerQuote, EconomyError> {
+        let fert = self
+            .data
+            .state
+            .market
+            .as_ref()
+            .and_then(|m| m.fertilizer.as_ref())
+            .ok_or_else(|| EconomyError::Invalid("fertilizer market not started".into()))?;
+        let elements = chemifacta_core::element::ElementTable::builtin()
+            .map_err(|e| EconomyError::Invalid(e.to_string()))?;
+        let assay = lot_nutrients(lot, &fert.settings, &elements)?;
+        fertilizer_market::quote(
+            &self.data,
+            region,
+            assay.total_mass_kg,
+            assay.effective_n_kg,
+            assay.effective_p2o5_kg,
+            assay.effective_k2o_kg,
+        )
+    }
+
+    /// ACID2d-1: quote selling explicit effective nutrient masses (kg) at `region`.
+    pub fn fertilizer_quote_in(
+        &self,
+        region: u32,
+        total_mass_kg: f64,
+        effective_n_kg: f64,
+        effective_p2o5_kg: f64,
+        effective_k2o_kg: f64,
+    ) -> Result<FertilizerQuote, EconomyError> {
+        fertilizer_market::quote(
+            &self.data,
+            region,
+            total_mass_kg,
+            effective_n_kg,
+            effective_p2o5_kg,
+            effective_k2o_kg,
+        )
+    }
+
+    /// ACID2d-1: configure standing daily purchase rate (kg/day) of phosphate rock
+    /// (port region R2) or urban bone ash.
+    pub fn set_fertilizer_feed_order(
+        &mut self,
+        region: u32,
+        feedstock: FertilizerFeedstock,
+        kg_per_day: f64,
+    ) -> Result<(), EconomyError> {
+        self.commit(Command::SetFertilizerFeedOrder {
+            region,
+            feedstock,
+            kg_per_day,
+        })?;
+        Ok(())
+    }
+
+    /// ACID2d-1: sell a physical fertilizer lot at region `region`'s city market.
+    pub fn sell_fertilizer_lot_in(
+        &mut self,
+        region: u32,
+        lot: &chemifacta_core::metallurgy::lot::Lot,
+        transport_days: u64,
+    ) -> Result<MarketSaleReport, EconomyError> {
+        let fq = self.fertilizer_quote_lot_in(region, lot)?;
+        match self.commit(Command::SellFertilizer {
+            region,
+            total_mass_kg: fq.total_mass_kg,
+            effective_n_kg: fq.effective_n_kg,
+            effective_p2o5_kg: fq.effective_p2o5_kg,
+            effective_k2o_kg: fq.effective_k2o_kg,
             transport_days,
         })? {
             ResultData::Sale(v) => Ok(v),
@@ -1020,6 +1186,27 @@ impl Economy {
 
     pub fn advance_day(&mut self, equipment_count: u64) -> Result<DayReport, EconomyError> {
         match self.commit(Command::AdvanceDay { equipment_count })? {
+            ResultData::Day(v) => Ok(v),
+            _ => unreachable!(),
+        }
+    }
+
+    /// Reserve `reserved_silver` (regional upkeep and production charges) before
+    /// executing standing fertilizer feedstock buy orders on the day rollover.
+    pub fn advance_day_reserving(
+        &mut self,
+        equipment_count: u64,
+        reserved_silver: u64,
+    ) -> Result<DayReport, EconomyError> {
+        let cmd = if reserved_silver == 0 || !fertilizer_market::has_active_orders(&self.data) {
+            Command::AdvanceDay { equipment_count }
+        } else {
+            Command::AdvanceDayReserved {
+                equipment_count,
+                reserved_silver,
+            }
+        };
+        match self.commit(cmd)? {
             ResultData::Day(v) => Ok(v),
             _ => unreachable!(),
         }
@@ -1278,6 +1465,7 @@ impl Economy {
                 ));
             }
         }
+        fertilizer_market::validate(&self.data)?;
         let replay = self.replay(true)?;
         require(
             replay == *self,
@@ -1307,11 +1495,13 @@ impl Economy {
 
     /// A schema 2 archive's history, replayed with the current meaning.
     fn migrate(&self) -> Result<Self, EconomyError> {
-        let mut current = Self::with_config(
-            self.data.seed,
-            self.data.config.clone(),
-            self.data.definitions.clone(),
-        )?;
+        let mut config = self.data.config.clone();
+        if let Some(m) = &mut config.market
+            && m.fertilizer.is_none()
+        {
+            m.fertilizer = Some(FertilizerMarketSettings::bundled()?);
+        }
+        let mut current = Self::with_config(self.data.seed, config, self.data.definitions.clone())?;
         for command in self.data.commands.iter() {
             current.commit(command.clone())?;
         }
@@ -1363,7 +1553,10 @@ impl Economy {
         // grows with the ledger or the log.
         let mut next = self.data.clone();
         let result = apply(&mut next, &command)?;
-        let day_update = matches!(command, Command::AdvanceDay { .. });
+        let day_update = matches!(
+            command,
+            Command::AdvanceDay { .. } | Command::AdvanceDayReserved { .. }
+        );
         next.commands.push(command);
         if snapshots && day_update && next.schema_version == SCHEMA && snapshot_day(next.state.day)
         {
@@ -1444,8 +1637,12 @@ fn apply(data: &mut SaveData, command: &Command) -> Result<ResultData, EconomyEr
             )?;
             settle_sale(data, quote, LedgerCategory::Export)
         }
-        Command::OpenCityMarket { region, settings } => {
-            market::open_city(data, *region, settings.clone())?;
+        Command::OpenCityMarket {
+            region,
+            settings,
+            fertilizer_soil,
+        } => {
+            market::open_city(data, *region, settings.clone(), fertilizer_soil.clone())?;
             Ok(ResultData::Updated)
         }
         Command::AdoptResidualMarket { settings } => {
@@ -1481,6 +1678,67 @@ fn apply(data: &mut SaveData, command: &Command) -> Result<ResultData, EconomyEr
             quote.transport_days = *transport_days;
             ceramics_market::record_sale(data, *ware, *region, *kg)?;
             settle_sale(data, quote, LedgerCategory::Sale)
+        }
+        Command::EnsureFertilizerMarkets { soil_by_region } => {
+            let map: BTreeMap<u32, RegionSoilProfile> = soil_by_region.iter().cloned().collect();
+            fertilizer_market::ensure_markets(data, map)?;
+            Ok(ResultData::Updated)
+        }
+        Command::SetFertilizerFeedOrder {
+            region,
+            feedstock,
+            kg_per_day,
+        } => {
+            fertilizer_market::set_feed_order(data, *region, *feedstock, *kg_per_day)?;
+            Ok(ResultData::Updated)
+        }
+        Command::SellFertilizer {
+            region,
+            total_mass_kg,
+            effective_n_kg,
+            effective_p2o5_kg,
+            effective_k2o_kg,
+            transport_days,
+        } => {
+            let fq = fertilizer_market::sell(
+                data,
+                *region,
+                *total_mass_kg,
+                *effective_n_kg,
+                *effective_p2o5_kg,
+                *effective_k2o_kg,
+            )?;
+            let exact = |value: f64| InspectionValue {
+                value,
+                resolution: 0.0,
+                standard_uncertainty: 0.0,
+                maximum_error: 0.0,
+            };
+            let quote = MarketQuote {
+                component: saved::LEDGER_FERTILIZER.into(),
+                mass_kg: exact(fq.total_mass_kg),
+                purity: exact(
+                    ((fq.effective_n_kg + fq.effective_p2o5_kg + fq.effective_k2o_kg)
+                        / fq.total_mass_kg)
+                        .min(1.0),
+                ),
+                quality_coefficient: 1.0,
+                base_price_per_kg: fq.effective_price_per_kg,
+                demand_price_coefficient: 1.0,
+                amount: fq.silver,
+                transport_days: *transport_days,
+            };
+            if quote.amount == 0 {
+                Ok(ResultData::Sale(MarketSaleReport {
+                    quote,
+                    consume_submission: false,
+                    credited_funds: 0,
+                    total_funds: data.state.funds,
+                    settlement_day: data.state.day,
+                }))
+            } else {
+                settle_sale(data, quote, LedgerCategory::Sale)
+            }
         }
         Command::Export {
             component,
@@ -1613,72 +1871,11 @@ fn apply(data: &mut SaveData, command: &Command) -> Result<ResultData, EconomyEr
                 *region,
             )?))
         }
-        Command::AdvanceDay { equipment_count } => {
-            let day = data
-                .state
-                .day
-                .checked_add(1)
-                .ok_or(EconomyError::Overflow)?;
-            let labor_cost = equipment_count
-                .checked_mul(data.config.labor_per_equipment_day)
-                .filter(|v| *v <= MAX_MONEY)
-                .ok_or(EconomyError::Overflow)?;
-            data.state.day = day;
-            let mut still_pending = Vec::new();
-            for sale in std::mem::take(&mut data.state.pending_sales) {
-                if sale.arrival_day <= day {
-                    post(
-                        &mut data.state,
-                        sale.category,
-                        sale.amount,
-                        &sale.component,
-                        true,
-                    )?;
-                } else {
-                    still_pending.push(sale);
-                }
-            }
-            data.state.pending_sales = still_pending;
-            let loan_payments = loan::advance(data)?;
-            let labor_paid = labor_cost <= data.state.funds;
-            if labor_paid && labor_cost > 0 {
-                post(
-                    &mut data.state,
-                    LedgerCategory::Labor,
-                    labor_cost,
-                    saved::LEDGER_LABOR,
-                    false,
-                )?;
-            }
-            let mut expired_orders = vec![];
-            for order in &mut data.state.orders {
-                if order.state == OrderState::Accepted
-                    && order.deadline_day.is_some_and(|d| day > d)
-                {
-                    order.state = OrderState::Expired;
-                    expired_orders.push(order.definition.id.clone());
-                }
-            }
-            market::advance(data)?;
-            market::advance_cities(data)?;
-            market::advance_remote(data);
-            export::advance(data);
-            data.state.generator.last_processed_day = day;
-            if data.schema_version == SCHEMA {
-                // W4: entries older than DETAIL_DAYS join their month's row.
-                data.state
-                    .ledger
-                    .summarize_through(ledger::summary_cutoff(day), data.config.days_per_month)?;
-            }
-            Ok(ResultData::Day(DayReport {
-                day,
-                labor_cost,
-                labor_paid,
-                total_funds: data.state.funds,
-                expired_orders,
-                loan_payments,
-            }))
-        }
+        Command::AdvanceDay { equipment_count } => apply_advance_day(data, *equipment_count, 0),
+        Command::AdvanceDayReserved {
+            equipment_count,
+            reserved_silver,
+        } => apply_advance_day(data, *equipment_count, *reserved_silver),
         Command::Sell {
             component,
             inventory,
@@ -1715,6 +1912,91 @@ fn apply(data: &mut SaveData, command: &Command) -> Result<ResultData, EconomyEr
             settle_sale(data, quote, LedgerCategory::Sale)
         }
     }
+}
+
+fn apply_advance_day(
+    data: &mut SaveData,
+    equipment_count: u64,
+    reserved_silver: u64,
+) -> Result<ResultData, EconomyError> {
+    let day = data
+        .state
+        .day
+        .checked_add(1)
+        .ok_or(EconomyError::Overflow)?;
+    let labor_cost = equipment_count
+        .checked_mul(data.config.labor_per_equipment_day)
+        .filter(|v| *v <= MAX_MONEY)
+        .ok_or(EconomyError::Overflow)?;
+    data.state.day = day;
+    let mut still_pending = Vec::new();
+    for sale in std::mem::take(&mut data.state.pending_sales) {
+        if sale.arrival_day <= day {
+            post(
+                &mut data.state,
+                sale.category,
+                sale.amount,
+                &sale.component,
+                true,
+            )?;
+        } else {
+            still_pending.push(sale);
+        }
+    }
+    data.state.pending_sales = still_pending;
+    let loan_payments = loan::advance(data)?;
+    let labor_paid = labor_cost <= data.state.funds;
+    if labor_paid && labor_cost > 0 {
+        post(
+            &mut data.state,
+            LedgerCategory::Labor,
+            labor_cost,
+            saved::LEDGER_LABOR,
+            false,
+        )?;
+    }
+    let mut expired_orders = vec![];
+    for order in &mut data.state.orders {
+        if order.state == OrderState::Accepted && order.deadline_day.is_some_and(|d| day > d) {
+            order.state = OrderState::Expired;
+            expired_orders.push(order.definition.id.clone());
+        }
+    }
+    market::advance(data)?;
+    market::advance_cities(data)?;
+    market::advance_remote(data);
+    export::advance(data);
+    let fertilizer_deliveries = fertilizer_market::advance_day(data, reserved_silver)?;
+    for delivery in &fertilizer_deliveries {
+        let region = LedgerRegion {
+            region: delivery.region,
+            destination: None,
+        };
+        post_in(
+            &mut data.state,
+            LedgerCategory::FuelAndRawMaterial,
+            delivery.spent_silver,
+            saved::fertilizer_feedstock(delivery.feedstock),
+            false,
+            region,
+        )?;
+    }
+    data.state.generator.last_processed_day = day;
+    if data.schema_version == SCHEMA {
+        // W4: entries older than DETAIL_DAYS join their month's row.
+        data.state
+            .ledger
+            .summarize_through(ledger::summary_cutoff(day), data.config.days_per_month)?;
+    }
+    Ok(ResultData::Day(DayReport {
+        day,
+        labor_cost,
+        labor_paid,
+        total_funds: data.state.funds,
+        expired_orders,
+        loan_payments,
+        fertilizer_deliveries,
+    }))
 }
 
 fn settle_sale(

@@ -82,7 +82,11 @@ impl EconomyConfig {
         if let Some(config) = BUNDLED.get() {
             return Ok(config.clone());
         }
-        let config = Self::from_toml(include_str!("../../../data/economy/config.toml"))?;
+        let mut config = Self::from_toml(include_str!("../../../data/economy/config.toml"))?;
+        if let Some(m) = &mut config.market {
+            m.fertilizer = Some(crate::fertilizer_market::FertilizerMarketSettings::bundled()?);
+        }
+        config.validate()?;
         let _ = BUNDLED.set(config.clone());
         Ok(config)
     }

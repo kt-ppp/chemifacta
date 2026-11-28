@@ -55,6 +55,11 @@ use std::{
 
 mod kilns;
 pub use kilns::grade_code;
+mod superphosphate;
+pub use superphosphate::{
+    SuperphosphateDenBatch, SuperphosphateInput, SuperphosphateRecord, SuperphosphateSettings,
+    SuperphosphateState,
+};
 
 /// Works ids live apart from factory and mine ids (environmental releases
 /// are keyed by id).
@@ -71,8 +76,23 @@ pub const SLAG: &str = "slag";
 /// CER1d: the glassworks' and lime kilns' products.
 pub const GLASS: &str = "glass";
 pub const QUICKLIME: &str = "quicklime";
-pub const ITEMS: [&str; 9] = [
-    WOOD, CHARCOAL, COKE, TAR, LIQUOR, PIG_IRON, SLAG, GLASS, QUICKLIME,
+/// ACID2d-1: phosphate rock, bone ash and cured superphosphate fertilizer.
+pub const PHOSPHATE_ROCK: &str = "phosphate_rock";
+pub const BONE_ASH: &str = "bone_ash";
+pub const SUPERPHOSPHATE: &str = "superphosphate";
+pub const ITEMS: [&str; 12] = [
+    WOOD,
+    CHARCOAL,
+    COKE,
+    TAR,
+    LIQUOR,
+    PIG_IRON,
+    SLAG,
+    GLASS,
+    QUICKLIME,
+    PHOSPHATE_ROCK,
+    BONE_ASH,
+    SUPERPHOSPHATE,
 ];
 /// CER1d: the sand lots the glassworks take from the warehouse.
 pub const SAND_MATERIAL: &str = "material.river_sand";
@@ -82,8 +102,15 @@ pub const LIMESTONE_MATERIAL: &str = "material.limestone_ore";
 /// 298.15 K: the first printed USGS row; colder air is taken at it
 /// [simplification, decision Q4].
 const COLD_BLAST_K: f64 = 298.15;
-/// Items the metallurgy bench may take from the warehouse (design 「追加 2」9).
-pub const BENCH_ITEMS: [&str; 3] = [WOOD, CHARCOAL, COKE];
+/// Items the research/analysis bench may take from the warehouse.
+pub const BENCH_ITEMS: [&str; 6] = [
+    WOOD,
+    CHARCOAL,
+    COKE,
+    PHOSPHATE_ROCK,
+    BONE_ASH,
+    SUPERPHOSPHATE,
+];
 /// The byproducts the player disposes of (「副産物を処分する」).
 pub const BYPRODUCTS: [&str; 2] = [TAR, LIQUOR];
 /// Ideal-gas molar volume at 0 C and 1 atm, m3/mol (R x 273.15 K /
@@ -167,6 +194,9 @@ pub struct WorksSettings {
     pub glassworks: KindSettings,
     pub lime_kiln: KindSettings,
     pub glass: GlassworksSettings,
+    /// ACID2d-1.
+    pub superphosphate_works: KindSettings,
+    pub superphosphate: SuperphosphateSettings,
 }
 /// CER1d: the glassworks' form limits and the regenerative retrofit.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -253,9 +283,11 @@ impl WorksSettings {
                     &self.coke_ovens,
                     &self.glassworks,
                     &self.lime_kiln,
+                    &self.superphosphate_works,
                 ]
                 .iter()
                 .all(|k| positive(k.t_per_person_day))
+                && self.superphosphate.validate().is_ok()
                 && self.glass.max_part_kg_per_t > 0
                 && (0.0..1.0).contains(&self.kiln.fuel_wood_fraction)
                 && positive(self.kiln.heating_rate_k_per_min)
@@ -284,6 +316,7 @@ impl WorksSettings {
             WorksKind::BlastFurnace => &self.blast_furnace,
             WorksKind::Glassworks => &self.glassworks,
             WorksKind::LimeKiln => &self.lime_kiln,
+            WorksKind::SuperphosphateWorks => &self.superphosphate_works,
         }
     }
     /// CER1d 「蓄熱式の窯にする（建設費 {銀} 銀）」 for a glassworks of
@@ -316,6 +349,16 @@ impl WorksSettings {
     /// The crew of a works handling `grams_per_day`: whole persons, at least
     /// one.
     pub fn crew(&self, kind: WorksKind, grams_per_day: u64) -> Result<u64> {
+        if kind == WorksKind::SuperphosphateWorks {
+            let sp = &self.superphosphate;
+            if grams_per_day <= sp.pilot_grams_per_day {
+                return Ok(sp.pilot_crew);
+            }
+            let span = (sp.max_grams_per_day - sp.pilot_grams_per_day) as f64;
+            let frac = ((grams_per_day - sp.pilot_grams_per_day) as f64 / span).clamp(0.0, 1.0);
+            let crew = sp.pilot_crew as f64 + frac * (sp.ind_crew - sp.pilot_crew) as f64;
+            return Ok(crew.round() as u64);
+        }
         let crew = (grams_per_day as f64 / 1e6 / self.kind(kind).t_per_person_day)
             .ceil()
             .max(1.0);
@@ -367,15 +410,18 @@ pub enum WorksKind {
     Glassworks,
     /// CER1d 「石灰窯」
     LimeKiln,
+    /// ACID2d-1 「過リン酸石灰工場」
+    SuperphosphateWorks,
 }
 impl WorksKind {
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::LoggingCamp,
         Self::CharcoalKiln,
         Self::CokeOvens,
         Self::BlastFurnace,
         Self::Glassworks,
         Self::LimeKiln,
+        Self::SuperphosphateWorks,
     ];
     pub fn code(self) -> &'static str {
         match self {
@@ -385,6 +431,7 @@ impl WorksKind {
             Self::BlastFurnace => "blast_furnace",
             Self::Glassworks => "glassworks",
             Self::LimeKiln => "lime_kiln",
+            Self::SuperphosphateWorks => "superphosphate_works",
         }
     }
     pub fn from_code(code: &str) -> Option<Self> {
@@ -425,6 +472,12 @@ pub enum WorksReason {
     /// ください。」 (the batch does not melt at the furnace's temperature, or
     /// lies outside the liquidus data).
     NotMelting,
+    /// ACID2d-1 「倉庫にリン鉱石がないため、止まっています。」
+    NoPhosphateRock,
+    /// ACID2d-1 「倉庫に骨灰がないため、止まっています。」
+    NoBoneAsh,
+    /// ACID2d-1 「倉庫に硫酸がないため、止まっています。」
+    NoSulfuricAcid,
 }
 impl WorksReason {
     pub fn code(self) -> &'static str {
@@ -441,6 +494,9 @@ impl WorksReason {
             Self::NoSand => "no_sand",
             Self::NoSodaAsh => "no_soda_ash",
             Self::NotMelting => "not_melting",
+            Self::NoPhosphateRock => "no_phosphate_rock",
+            Self::NoBoneAsh => "no_bone_ash",
+            Self::NoSulfuricAcid => "no_sulfuric_acid",
         }
     }
 }
@@ -671,6 +727,9 @@ pub struct WorksRecord {
     /// CER1d: a glassworks' or lime kiln's day.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub kiln: Option<KilnRecord>,
+    /// ACID2d-1: a superphosphate works' day.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub superphosphate: Option<SuperphosphateRecord>,
     /// MET1d-3: the day's freight of the materials (silver) and the crew's
     /// wages (for 「1 日の費用」). Omitted when 0 (records from before).
     #[serde(default, skip_serializing_if = "is_zero")]
@@ -718,6 +777,9 @@ pub struct Works {
     /// CER1d: a lime kiln's fuel.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lime_fuel: Option<KilnFuel>,
+    /// ACID2d-1: a superphosphate works' feed, curing time and curing den.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub superphosphate: Option<SuperphosphateState>,
 }
 impl Works {
     pub fn status(&self, today: u64) -> WorksStatus {
@@ -886,6 +948,10 @@ pub enum WorksRefusal {
     /// CER1d: no glass or quicklime in the warehouse to sell.
     NoGlass,
     NoQuicklime,
+    /// ACID2d-1: invalid feed / curing days or wrong works kind.
+    InvalidSuperphosphate,
+    /// ACID2d-1: no superphosphate in the warehouse to sell.
+    NoSuperphosphate,
 }
 impl WorksRefusal {
     pub fn code(self) -> &'static str {
@@ -905,6 +971,8 @@ impl WorksRefusal {
             Self::InvalidKiln => "invalid_kiln",
             Self::NoGlass => "no_glass",
             Self::NoQuicklime => "no_quicklime",
+            Self::InvalidSuperphosphate => "invalid_superphosphate",
+            Self::NoSuperphosphate => "no_superphosphate",
         }
     }
 }
@@ -932,6 +1000,8 @@ pub struct WorksQuote {
     /// regenerative furnace for a glassworks (shown on its detail).
     pub kiln: Option<KilnForm>,
     pub regenerative_silver: Option<u64>,
+    /// ACID2d-1: the superphosphate works' feed and curing days.
+    pub superphosphate: Option<SuperphosphateInput>,
 }
 impl WorksQuote {
     /// 「1 日の費用 … 銀」.
@@ -1335,6 +1405,57 @@ impl RegionalIndustry {
         furnace: Option<FurnaceInput>,
         kiln: Option<KilnForm>,
     ) -> Result<WorksQuote> {
+        if matches!(kind, WorksKind::SuperphosphateWorks) {
+            return Err(refusal(WorksRefusal::InvalidSuperphosphate));
+        }
+        self.quote_works_inner(
+            region,
+            economy,
+            kind,
+            position,
+            grams_per_day,
+            temperature_c,
+            furnace,
+            kiln,
+            None,
+        )
+    }
+
+    /// ACID2d-1 「過リン酸石灰工場」の見積り (read only).
+    pub fn quote_superphosphate_works(
+        &self,
+        region: &Region,
+        economy: &crate::Economy,
+        position: Position,
+        grams_per_day: u64,
+        input: SuperphosphateInput,
+    ) -> Result<WorksQuote> {
+        self.quote_works_inner(
+            region,
+            economy,
+            WorksKind::SuperphosphateWorks,
+            position,
+            grams_per_day,
+            None,
+            None,
+            None,
+            Some(input),
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn quote_works_inner(
+        &self,
+        region: &Region,
+        economy: &crate::Economy,
+        kind: WorksKind,
+        position: Position,
+        grams_per_day: u64,
+        temperature_c: Option<u32>,
+        furnace: Option<FurnaceInput>,
+        kiln: Option<KilnForm>,
+        superphosphate: Option<SuperphosphateInput>,
+    ) -> Result<WorksQuote> {
         self.check_region(region)?;
         let settings = WorksSettings::bundled()?;
         if grams_per_day == 0 || grams_per_day > settings.max_grams_per_day {
@@ -1397,6 +1518,16 @@ impl RegionalIndustry {
             (_, None) => None,
             (_, Some(_)) => return Err(refusal(WorksRefusal::InvalidKiln)),
         };
+        let superphosphate = match (kind, superphosphate) {
+            (WorksKind::SuperphosphateWorks, Some(sp)) => Some(
+                superphosphate::checked_superphosphate(settings, grams_per_day, sp)?,
+            ),
+            (WorksKind::SuperphosphateWorks, None) => {
+                return Err(refusal(WorksRefusal::InvalidSuperphosphate));
+            }
+            (_, None) => None,
+            (_, Some(_)) => return Err(refusal(WorksRefusal::InvalidSuperphosphate)),
+        };
         let regenerative_silver = match kind {
             WorksKind::Glassworks => Some(settings.regenerative_silver(grams_per_day)?),
             _ => None,
@@ -1422,6 +1553,7 @@ impl RegionalIndustry {
             stove_silver,
             kiln,
             regenerative_silver,
+            superphosphate,
         })
     }
 
@@ -1449,6 +1581,34 @@ impl RegionalIndustry {
             furnace,
             kiln,
         )?;
+        self.insert_quoted_works(region, economy, ledger_region, quote)
+    }
+
+    /// ACID2d-1: build a superphosphate works from `input`.
+    pub fn build_superphosphate_works_in(
+        &mut self,
+        region: &Region,
+        position: Position,
+        grams_per_day: u64,
+        input: SuperphosphateInput,
+        economy: &mut crate::Economy,
+        ledger_region: crate::LedgerRegion,
+    ) -> Result<u64> {
+        let quote =
+            self.quote_superphosphate_works(region, economy, position, grams_per_day, input)?;
+        self.insert_quoted_works(region, economy, ledger_region, quote)
+    }
+
+    fn insert_quoted_works(
+        &mut self,
+        region: &Region,
+        economy: &mut crate::Economy,
+        ledger_region: crate::LedgerRegion,
+        quote: WorksQuote,
+    ) -> Result<u64> {
+        let kind = quote.kind;
+        let position = quote.position;
+        let grams_per_day = quote.grams_per_day;
         let mut next = self.clone();
         let mut account = economy.clone();
         account.expense_in(
@@ -1508,6 +1668,11 @@ impl RegionalIndustry {
                     Some(KilnForm::Lime(f)) => Some(f),
                     _ => None,
                 },
+                superphosphate: quote.superphosphate.map(|sp| SuperphosphateState {
+                    feed: sp.feed,
+                    curing_days: sp.curing_days,
+                    den: Vec::new(),
+                }),
             },
         );
         next.validate(region)?;
@@ -1682,6 +1847,12 @@ impl RegionalIndustry {
         }
         let today = self.day + 1;
         let works = self.works_mut(id)?;
+        if works.kind == WorksKind::SuperphosphateWorks
+            && (grams_per_day < settings.superphosphate.min_grams_per_day
+                || grams_per_day > settings.superphosphate.max_grams_per_day)
+        {
+            return Err(refusal(WorksRefusal::InvalidRate));
+        }
         let crew = settings.crew(works.kind, grams_per_day)?;
         if grams_per_day == works.grams_per_day {
             works.rate_change = None;
@@ -1761,6 +1932,13 @@ impl RegionalIndustry {
         // warehouse's slag.
         if let Some(hold_up) = works.furnace.and_then(|f| f.hold_up) {
             self.store_add_at(SLAG, hold_up, Some(works.position))?;
+        }
+        // ACID2d-1: release uncured den batches into the warehouse on demolition
+        // so element conservation remains intact.
+        if let Some(sp) = works.superphosphate {
+            for batch in sp.den {
+                self.store_add_at(SUPERPHOSPHATE, batch.lot, Some(works.position))?;
+            }
         }
         Ok(())
     }
@@ -2052,7 +2230,7 @@ impl RegionalIndustry {
         self.works_released.insert(key, next);
         Ok(())
     }
-    fn emit_flue(
+    pub(super) fn emit_flue(
         &mut self,
         works: &Works,
         port: &str,
@@ -2136,6 +2314,7 @@ impl RegionalIndustry {
                 .crew_count
                 .checked_mul(labor_rate)
                 .ok_or_else(|| error("labor overflow"))?;
+            let released = self.release_superphosphate_den(&mut works, next_day, emissions)?;
             if !works.enabled {
                 works.reason = None;
             } else if reassembling {
@@ -2154,6 +2333,9 @@ impl RegionalIndustry {
                     WorksKind::BlastFurnace => self.furnace_ready(&works)?,
                     WorksKind::Glassworks => self.glassworks_ready(&works)?,
                     WorksKind::LimeKiln => self.lime_kiln_ready(&works)?,
+                    WorksKind::SuperphosphateWorks => {
+                        self.superphosphate_ready(settings, &works)?
+                    }
                 };
                 match ready {
                     Err(reason) => works.reason = Some(reason),
@@ -2192,6 +2374,10 @@ impl RegionalIndustry {
                                     WorksKind::LimeKiln => {
                                         self.burn_lime(&works, next_day, emissions, at)?
                                     }
+                                    WorksKind::SuperphosphateWorks => self
+                                        .mix_superphosphate_works(
+                                            settings, &mut works, next_day, released, emissions, at,
+                                        )?,
                                     _ => self.smelt_iron(
                                         settings, &mut works, next_day, emissions, at,
                                     )?,
@@ -2354,6 +2540,7 @@ impl RegionalIndustry {
             heating_gas_m3: None,
             furnace: None,
             kiln: None,
+            superphosphate: None,
             haul_silver: 0,
             wages_silver: 0,
         })
@@ -2434,6 +2621,7 @@ impl RegionalIndustry {
                 heating_gas_m3: None,
                 furnace: None,
                 kiln: None,
+                superphosphate: None,
                 haul_silver: 0,
                 wages_silver: 0,
             },
@@ -2485,6 +2673,7 @@ impl RegionalIndustry {
             heating_gas_m3: Some(0.0),
             furnace: None,
             kiln: None,
+            superphosphate: None,
             haul_silver: 0,
             wages_silver: 0,
         };
@@ -2617,6 +2806,14 @@ impl RegionalIndustry {
         {
             held.add_lot(hold_up)?;
         }
+        for batch in self
+            .works
+            .values()
+            .filter_map(|w| w.superphosphate.as_ref())
+            .flat_map(|s| s.den.iter())
+        {
+            held.add_lot(&batch.lot)?;
+        }
         let mut released = Tally::default();
         for r in self.works_released.values() {
             released.add_lot(&r.lot)?;
@@ -2685,8 +2882,23 @@ impl RegionalIndustry {
                     && (w.kind == WorksKind::BlastFurnace) == w.furnace.is_some()
                     && (w.kind == WorksKind::Glassworks) == w.glassworks.is_some()
                     && (w.kind == WorksKind::LimeKiln) == w.lime_fuel.is_some()
+                    && (w.kind == WorksKind::SuperphosphateWorks) == w.superphosphate.is_some()
                     && w.glassworks
                         .is_none_or(|g| checked_batch(settings, g.input).is_ok())
+                    && w.superphosphate.as_ref().is_none_or(|s| {
+                        superphosphate::checked_superphosphate(
+                            settings,
+                            w.grams_per_day,
+                            SuperphosphateInput {
+                                feed: s.feed,
+                                curing_days: s.curing_days,
+                            },
+                        )
+                        .is_ok()
+                            && s.den
+                                .iter()
+                                .all(|b| b.ready_day > b.mix_day && b.lot.mass_kg(e).is_ok())
+                    })
                     && w.furnace.as_ref().is_none_or(|f| {
                         checked_furnace(
                             settings,
@@ -3104,6 +3316,7 @@ impl RegionalIndustry {
                 height_m: op.scale.height_m,
             }),
             kiln: None,
+            superphosphate: None,
             haul_silver: 0,
             wages_silver: 0,
         };

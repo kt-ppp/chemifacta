@@ -249,6 +249,10 @@ const LEDGER_EXACT := {
 	# CH1b: lead-chamber raw materials (existing catalog wording).
 	"黄鉄鉱": "planet.resource.pyrite",
 	"硝石": "sulfuric_panel.reagent_nitre",
+	# ACID2d-1: fertilizer market & feedstocks.
+	"肥料": "saved_text.ledger.fertilizer",
+	"リン鉱石": "saved_text.ledger.material_phosphate_rock",
+	"骨灰": "saved_text.ledger.material_bone_ash",
 }
 
 ## Clients of the founding region's orders (generated, data/economy/orders.toml
