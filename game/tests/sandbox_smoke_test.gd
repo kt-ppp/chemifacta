@@ -4,6 +4,7 @@ const SavedText = preload("res://scripts/saved_text.gd")
 const T = preload("res://tests/text_check.gd")
 const Archive = preload("res://scripts/workspace_archive.gd")
 const Fixture = preload("res://tests/challenge_fixture.gd")
+const BenchMenu = preload("res://tests/bench_menu.gd")
 ## MET1c: research_panel_work.gd (loaded at run time: it names the autoloads).
 var PanelWork: GDScript
 const SAVE := "user://s-test.json"
@@ -13,6 +14,8 @@ var sandbox: Node
 var workspace: Node
 ## RT1b-2: screenshots of research work, only when an output folder is given.
 var capture_dir := ""
+## UI4: the parts to run (empty = all).
+var only_parts: PackedStringArray = []
 
 func _initialize() -> void:
 	call_deferred("run")
@@ -25,6 +28,9 @@ func check(condition: bool, message: String) -> void:
 
 func frames() -> void:
 	for index in range(5): await process_frame
+
+func part(name: String) -> bool:
+	return only_parts.is_empty() or only_parts.has(name)
 
 func capture(name: String) -> void:
 	if capture_dir.is_empty(): return
@@ -45,6 +51,7 @@ func run() -> void:
 	root.size = Vector2i(1280, 720)
 	var arguments := OS.get_cmdline_user_args()
 	if not arguments.is_empty(): capture_dir = arguments[0]
+	if arguments.size() > 1: only_parts = arguments[1].split(",", false)
 	sandbox = root.get_node("SandboxWorkspace")
 	workspace = root.get_node("NotebookWorkspace")
 	var reference: RefCounted = ClassDB.instantiate("EconomySession")
@@ -236,11 +243,15 @@ func run() -> void:
 	check(reagent_entry.category == "reagent" and int(reagent_entry.amount) < 0 and sandbox.state().funds == balance_before + int(reagent_entry.amount), "template replay pays actual reagent charge")
 	var unchanged: String = sandbox.session.export_json().json
 	check(not sandbox.session.run_template(template_note, 999, template_lab).ok and sandbox.session.export_json().json == unchanged, "invalid template preserves economy")
-	await research_work()
-	await metallurgy()
-	await ceramics()
-	await fat1c()
-	await ui3()
+	# UI4: a second argument (a comma list such as "ui4") runs only those
+	# parts after the common start, for screenshots; the suite runs them all.
+	if part("research_work"): await research_work()
+	if part("metallurgy"): await metallurgy()
+	if part("ceramics"): await ceramics()
+	if part("fertilizer"): await fertilizer()
+	if part("fat1c"): await fat1c()
+	if part("ui4"): await ui4()
+	if part("ui3"): await ui3()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
 	if failures == 0: print("S SANDBOX PASS / %d checks" % checks)
 	quit(0 if failures == 0 else 1)
@@ -589,10 +600,11 @@ func metallurgy() -> void:
 	check(surveyed.get("ok", false), "MET1c a survey sample is taken")
 	await navigate("lab_bench")
 	var bench: Control = current_scene
-	var open_button: Button = bench.find_child("OpenMetallurgy", true, false)
-	check(open_button != null and open_button.text == tr("metallurgy_panel.title"), "MET1c the bench header has the metallurgy button")
-	check(open_button != null and open_button.get_global_rect().end.x <= 1281, "MET1c the header button is on the screen")
-	open_button.pressed.emit()
+	# UI4: the screen is chosen from the header's 「実験の画面 ▾」 menu.
+	var open_button: MenuButton = BenchMenu.menu(bench)
+	check(BenchMenu.text(bench, "OpenMetallurgy") == tr("metallurgy_panel.title"), "MET1c the bench's experiment menu lists the metallurgy screen")
+	check(open_button != null and open_button.get_global_rect().end.x <= 1281, "MET1c the header's experiment menu is on the screen")
+	check(BenchMenu.choose(bench, "OpenMetallurgy"), "MET1c the metallurgy screen is chosen from the menu")
 	await frames()
 	var panel: Control = bench.find_child("MetallurgyPanel", true, false)
 	check(panel != null, "MET1c the panel opens")
@@ -884,12 +896,13 @@ func ceramics() -> void:
 	check(regions.survey(Vector2(28600, 25100)).get("ok", false), "CER1c a survey sample is taken")
 	await navigate("lab_bench")
 	var bench: Control = current_scene
-	var open_button: Button = bench.find_child("OpenCeramics", true, false)
-	check(open_button != null and open_button.text == tr("ceramics_panel.title"), "CER1c the bench header has the ceramics button")
-	check(open_button != null and open_button.get_global_rect().end.x <= 1281, "CER1c the header button is on the screen")
+	# UI4: the screen is chosen from the header's 「実験の画面 ▾」 menu.
+	var open_button: MenuButton = BenchMenu.menu(bench)
+	check(BenchMenu.text(bench, "OpenCeramics") == tr("ceramics_panel.title"), "CER1c the bench's experiment menu lists the ceramics screen")
+	check(open_button != null and open_button.get_global_rect().end.x <= 1281, "CER1c the header's experiment menu is on the screen")
 	var last_button: Control = bench.find_child("ResetExperiment", true, false)
 	check(last_button != null and last_button.get_global_rect().end.x <= 1281, "CER1c the header's last button is on the screen too")
-	open_button.pressed.emit()
+	check(BenchMenu.choose(bench, "OpenCeramics"), "CER1c the ceramics screen is chosen from the menu")
 	await frames()
 	var panel: Control = bench.find_child("CeramicsPanel", true, false)
 	check(panel != null, "CER1c the panel opens")
@@ -1139,6 +1152,189 @@ func View_line(parts: Array, name: String = "") -> String:
 	return pieces[0] + (name if not name.is_empty() else tr("metallurgy_panel.name.crucible")) + pieces[1] + pieces[2].join(PackedStringArray(parts)) + pieces[pieces.size() - 1]
 
 
+func acid2c_capture(name: String) -> void:
+	var dir := capture_dir if not capture_dir.is_empty() else OS.get_environment("CHEMIFACTA_ACID2C_CAPTURE")
+	if dir.is_empty() or DisplayServer.get_name() == "headless": return
+	for index in range(6): await process_frame
+	await RenderingServer.frame_post_draw
+	check(root.get_texture().get_image().save_png(dir.path_join("acid2c-" + name + ".png")) == OK, "capture acid2c " + name)
+
+
+func acid2c_clean(panel: Node, where: String) -> void:
+	var text := met1c_text(panel)
+	for token in ["TODO", "fert-", "material.", "species.", "fertilizer_panel.", "saved_text.", "RUST_", "Ca5(PO4)3F", "(NH4)2SO4", "%s", "%d", "{"]:
+		check(not text.contains(token), "ACID2c " + where + " shows no internal text " + token)
+
+
+func acid2c_deliver(panel: Control) -> void:
+	var job: Dictionary = PanelWork.pending("fertilizer")
+	check(not job.is_empty() and job.get("expected_day") != null, "ACID2c the work is pending with its day")
+	if job.is_empty(): return
+	var day := int(sandbox.state().day)
+	check(sandbox.advance_days(maxi(1, int(job.expected_day) - day)).get("ok", false), "ACID2c days pass")
+	panel.refresh()
+	await frames()
+	check(PanelWork.pending("fertilizer").is_empty(), "ACID2c the work has arrived")
+
+
+func acid2c_request(panel: Control, what: String) -> bool:
+	var response: Dictionary = panel.request_draft()
+	check(response.get("ok", false), "ACID2c " + what + " is requested " + panel.status.text)
+	return response.get("ok", false)
+
+
+func fertilizer() -> void:
+	PanelWork = load("res://scripts/research_panel_work.gd")
+	sandbox.research_time = true
+	sandbox.background_compute = false
+	await navigate("lab_bench")
+	var bench: Control = current_scene
+	# UI4: the screen is chosen from the header's 「実験の画面 ▾」 menu.
+	var open_button: MenuButton = BenchMenu.menu(bench)
+	check(BenchMenu.text(bench, "OpenFertilizer") == tr("fertilizer_panel.title"), "ACID2c the bench's experiment menu lists the fertilizer screen")
+	check(open_button != null and open_button.get_global_rect().end.x <= 1281, "ACID2c the header's experiment menu is on the screen")
+	var last_button: Control = bench.find_child("ResetExperiment", true, false)
+	check(last_button != null and last_button.get_global_rect().end.x <= 1281, "ACID2c the header's last button is on the screen too")
+	check(BenchMenu.choose(bench, "OpenFertilizer"), "ACID2c the fertilizer screen is chosen from the menu")
+	await frames()
+	var panel: Control = bench.find_child("FertilizerPanel", true, false)
+	check(panel != null, "ACID2c the panel opens")
+	if panel == null: return
+	for column in ["FertilizerSamplesScroll", "FertilizerOperationsScroll", "FertilizerNotebookScroll"]:
+		var scroll: Control = panel.find_child(column, true, false)
+		check(scroll != null and scroll.get_global_rect().end.x <= 1281, "ACID2c three columns on the screen: " + column)
+	check(panel.tab_hcl.text == tr("fertilizer_panel.tab.hcl") and panel.tab_superphosphate.text == tr("fertilizer_panel.tab.superphosphate") and panel.tab_ammonium_sulfate.text == tr("fertilizer_panel.tab.ammonium_sulfate") and panel.tab_analysis.text == tr("fertilizer_panel.tab.analysis") and panel.tab_hcl.button_pressed, "ACID2c the four switches")
+
+	# 1. 塩酸：塩化水素を出す → 水で吸収する → 酸を滴定する
+	(panel.find_child("GenerateHcl", true, false) as Button).pressed.emit()
+	check(panel.draft.size() == 1 and panel.draft_estimate.visible, "ACID2c HCl generation goes into the draft with its estimate")
+	if acid2c_request(panel, "HCl generation"):
+		await frames()
+		var job_named := false
+		for item: Dictionary in sandbox.research_state().get("jobs", []):
+			if PanelWork.ResearchJobs.job_name(item) == tr("research_work.job.panel_name") % [tr("fertilizer_panel.title"), tr("fertilizer_panel.hcl.generate")]:
+				job_named = true
+		check(job_named, "ACID2c the work is named by the panel and HCl generation")
+		await acid2c_deliver(panel)
+	(panel.find_child("AbsorbHcl", true, false) as Button).pressed.emit()
+	if acid2c_request(panel, "HCl absorption"):
+		await acid2c_deliver(panel)
+	(panel.find_child("TitrateAcid", true, false) as Button).pressed.emit()
+	(panel.find_child("ObserveFertilizer", true, false) as Button).pressed.emit()
+	if acid2c_request(panel, "HCl titration"):
+		await acid2c_deliver(panel)
+	var hcl_text := met1c_text(panel.hcl_results)
+	check(hcl_text.contains(tr("fertilizer_panel.name.hydrochloric_acid")) and hcl_text.contains(tr("fertilizer_panel.reading.hcl").split("%s")[0]) and hcl_text.contains(tr("fertilizer_panel.note.hcl")), "ACID2c recovered HCl, titration strength and note: " + hcl_text)
+	acid2c_clean(panel, "after HCl absorption and titration")
+	await acid2c_capture("hcl")
+
+	# 2. 過リン酸石灰：硫酸と混ぜて固める → 熟成させる（14 日）→ 観察する
+	panel.tab_superphosphate.pressed.emit()
+	await frames()
+	(panel.find_child("MixSuperphosphate", true, false) as Button).pressed.emit()
+	if acid2c_request(panel, "superphosphate mixing"):
+		await acid2c_deliver(panel)
+	panel.ssp_cure_days.value = 14
+	(panel.find_child("CureSuperphosphate", true, false) as Button).pressed.emit()
+	(panel.find_child("ObserveFertilizer", true, false) as Button).pressed.emit()
+	if acid2c_request(panel, "superphosphate curing"):
+		await acid2c_deliver(panel)
+	var ssp_text := met1c_text(panel.ssp_results)
+	check(ssp_text.contains(tr("fertilizer_panel.name.superphosphate")) and ssp_text.contains(tr("fertilizer_panel.observation.porous_solid")) and ssp_text.contains(tr("fertilizer_panel.note.superphosphate")), "ACID2c cured superphosphate observation and note: " + ssp_text)
+	acid2c_clean(panel, "after superphosphate curing")
+	await acid2c_capture("superphosphate")
+
+	# 3. 硫安：中和して煮詰めて結晶にする → 母液と混ぜる
+	panel.tab_ammonium_sulfate.pressed.emit()
+	await frames()
+	(panel.find_child("CrystallizeAmmoniumSulfate", true, false) as Button).pressed.emit()
+	(panel.find_child("ObserveFertilizer", true, false) as Button).pressed.emit()
+	if acid2c_request(panel, "ammonium sulfate crystallization"):
+		await acid2c_deliver(panel)
+	var as_text := met1c_text(panel.as_results)
+	check(as_text.contains(tr("fertilizer_panel.name.ammonium_sulfate")) and as_text.contains(tr("fertilizer_panel.observation.white_crystals")) and as_text.contains(tr("fertilizer_panel.note.ammonium_sulfate")), "ACID2c ammonium sulfate crystals and note: " + as_text)
+	acid2c_clean(panel, "after ammonium sulfate crystallization")
+	await acid2c_capture("ammonium-sulfate")
+
+	# 4. リンの分析：リンを溶かし出す → マグネシア混液で沈める → 沈殿を強熱する → リンの割合を計算する
+	panel.tab_analysis.pressed.emit()
+	await frames()
+	panel.analysis_mode.select(0)
+	(panel.find_child("ExtractPhosphorus", true, false) as Button).pressed.emit()
+	(panel.find_child("PrecipitatePhosphorus", true, false) as Button).pressed.emit()
+	(panel.find_child("IgnitePyrophosphate", true, false) as Button).pressed.emit()
+	(panel.find_child("CalculatePhosphorus", true, false) as Button).pressed.emit()
+	if acid2c_request(panel, "water-soluble phosphorus assay"):
+		await acid2c_deliver(panel)
+	var p2o5_line := panel.find_child("AssayP2o5", true, false) as Label
+	var p_line := panel.find_child("AssayP", true, false) as Label
+	check(p2o5_line != null and p2o5_line.text.contains(tr("fertilizer_panel.reading.from.water")) and p_line != null, "ACID2c phosphorus assay readings: " + (p2o5_line.text if p2o5_line != null else ""))
+
+	# Notebook claim, baseline evidence, prospective P2O5 prediction, then citrate assay validation -> Verified
+	panel.claim.text = "acid2c superphosphate p2o5 claim"
+	check(panel.create_claim().get("ok", false), "ACID2c create claim")
+	check(panel.link_evidence().get("ok", false), "ACID2c link baseline evidence " + panel.status.text)
+	panel.predicted.value = 17.0
+	panel.tolerance.value = 2.0
+	check(panel.predicted_label.text == tr("fertilizer_panel.predict") % "17.0", "ACID2c prediction label: " + panel.predicted_label.text)
+	check(panel.predict().get("ok", false), "ACID2c register prediction " + panel.status.text)
+	panel.analysis_mode.select(1)
+	(panel.find_child("ExtractPhosphorus", true, false) as Button).pressed.emit()
+	(panel.find_child("PrecipitatePhosphorus", true, false) as Button).pressed.emit()
+	(panel.find_child("IgnitePyrophosphate", true, false) as Button).pressed.emit()
+	(panel.find_child("CalculatePhosphorus", true, false) as Button).pressed.emit()
+	if acid2c_request(panel, "citrate phosphorus assay"):
+		await acid2c_deliver(panel)
+	await cer1c_verified(panel, "fertilizer")
+	var records_text := met1c_text(panel.records)
+	for method in [
+		tr("saved_text.fertilizer.phosphorus_assay").format({"mode": tr("fertilizer_panel.reading.from.water")}),
+		tr("saved_text.fertilizer.phosphorus_assay").format({"mode": tr("fertilizer_panel.reading.from.citrate")}),
+		tr("saved_text.fertilizer.ammonium_sulfate"),
+		tr("saved_text.fertilizer.ssp_cure").format({"days": "14"}),
+		tr("saved_text.fertilizer.ssp_mix"),
+		tr("saved_text.fertilizer.titration"),
+	]:
+		check(records_text.contains(method), "ACID2c notebook column lists method " + method + ": " + records_text)
+	acid2c_clean(panel, "after phosphorus assay verification")
+	await acid2c_capture("analysis")
+
+	# 5. Refusal check (bench unchanged) and all refusal codes
+	var exported: String = panel.session.export_json()
+	panel.analysis_ignite_temperature.value = 400
+	(panel.find_child("ExtractPhosphorus", true, false) as Button).pressed.emit()
+	(panel.find_child("PrecipitatePhosphorus", true, false) as Button).pressed.emit()
+	(panel.find_child("IgnitePyrophosphate", true, false) as Button).pressed.emit()
+	check(not panel.request_draft().get("ok", false) and panel.status.text == tr("fertilizer_panel.refusal.ignition_temperature"), "ACID2c ignition temperature refusal: " + panel.status.text)
+	check(panel.session.export_json() == exported, "ACID2c a refusal leaves the bench unchanged")
+	acid2c_clean(panel, "with refusal")
+	await acid2c_capture("refusal")
+	panel.clear_draft()
+	for code in panel.REFUSALS:
+		if code == "input": continue
+		check(panel.refusal_text({"error": {"kind": "fertilizer", "code": code}}) != panel.refusal_text({"error": {"kind": "fertilizer", "code": "input"}}), "ACID2c a refusal sentence for " + code)
+
+	# 6. UI3 background estimate and workspace save/load round-trip
+	sandbox.background_compute = true
+	(panel.find_child("ObserveFertilizer", true, false) as Button).pressed.emit()
+	check(not panel._estimating.is_empty() and not panel.draft_estimate.visible, "ACID2c UI3 estimate off the main thread")
+	check(await until(func(): return panel._estimating.is_empty()), "ACID2c UI3 estimate arrives")
+	check(panel.draft_estimate.visible, "ACID2c UI3 estimate shown")
+	sandbox.background_compute = false
+	panel.clear_draft()
+	var facility: Node = root.get_node("FacilityWorkspace")
+	if facility.ensure_data().layout.units.is_empty():
+		facility.data = load("res://scripts/facility_data.gd").new()
+		facility.data.set_scale("LAB")
+	exported = panel.session.export_json()
+	check(workspace.save_workspace(SAVE).get("ok", false), "ACID2c workspace saves")
+	var loaded: Dictionary = workspace.load_workspace(SAVE)
+	check(loaded.get("ok", false), "ACID2c workspace loads " + JSON.stringify(loaded.get("error", {})))
+	check(workspace.ensure_fertilizer().export_json() == exported, "ACID2c bench is identical after loading")
+	panel.get_parent().queue_free()
+	await frames()
+
+
 ## FAT1c (docs/design/fat1c-screens.md): 「油脂の実験」 from the bench header,
 ## all 10 standard stocks, draft & RT1 work/estimates, causticizing/saponifying/
 ## salting out/taking out/Clark hardness test/titration, refusals, notes
@@ -1183,17 +1379,19 @@ func fat1c_choose(panel: Control, prefix: String) -> bool:
 
 
 func fat1c() -> void:
+	PanelWork = load("res://scripts/research_panel_work.gd")
 	sandbox.research_time = true
 	sandbox.background_compute = false
 	await navigate("lab_bench")
 	var bench: Control = current_scene
-	var open_button: Button = bench.find_child("OpenSoap", true, false)
-	check(open_button != null and open_button.text == tr("soap_panel.title"), "FAT1c the bench header has the soap button")
-	check(open_button != null and open_button.get_global_rect().end.x <= 1281, "FAT1c the header button is on the screen")
+	# UI4: the screen is chosen from the header's 「実験の画面 ▾」 menu.
+	var open_button: MenuButton = BenchMenu.menu(bench)
+	check(BenchMenu.text(bench, "OpenSoap") == tr("soap_panel.title"), "FAT1c the bench's experiment menu lists the soap screen")
+	check(open_button != null and open_button.get_global_rect().end.x <= 1281, "FAT1c the header's experiment menu is on the screen")
 	var last_button: Control = bench.find_child("ResetExperiment", true, false)
 	check(last_button != null and last_button.get_global_rect().end.x <= 1281, "FAT1c the header's last button stays on the screen")
 	await fat1c_capture("header")
-	open_button.pressed.emit()
+	check(BenchMenu.choose(bench, "OpenSoap"), "FAT1c the soap screen is chosen from the menu")
 	await frames()
 	var panel: Control = bench.find_child("SoapPanel", true, false)
 	check(panel != null, "FAT1c the panel opens")
@@ -1375,3 +1573,87 @@ func fat1c() -> void:
 	check(workspace.ensure_soap().export_json() == exported, "FAT1c soap bench identical after reload")
 	panel.get_parent().queue_free()
 	await frames()
+
+
+## UI4 (ui4-bench-header.md): the bench header is 「CHEMIFACTA／実験台」, the
+## laboratory and bench choices, one 「実験の画面 ▾」 menu and 保存・読込・初期化;
+## nothing overlaps, nothing is cut at 1280 px, the menu lists the screens in
+## the former buttons' order and opens with the mouse or the keyboard.
+func ui4() -> void:
+	sandbox.research_time = true
+	await navigate("lab_bench")
+	var bench: Control = current_scene
+	var row: Control = bench.find_child("BenchHeader", true, false)
+	check(row != null, "UI4 the bench header row")
+	if row == null: return
+	var menu: MenuButton = BenchMenu.menu(bench)
+	check(menu != null and menu.text == tr("lab_bench.build_header.experiment_screens"), "UI4 the header has the experiment menu")
+	if menu == null: return
+	check(row.find_child("ResearchLaboratory", true, false) != null and row.find_child("ResearchBench", true, false) != null, "UI4 the laboratory and bench choices are in the header")
+	var popup := menu.get_popup()
+	var expected := ["lab_bench.build_header.button", "sulfuric_panel.title", "metallurgy_panel.title", "ceramics_panel.title", "soap_panel.title", "fertilizer_panel.title", "lab_bench.build_header.button_2"]
+	check(popup.item_count == expected.size(), "UI4 the menu has %d screens (%d)" % [expected.size(), popup.item_count])
+	for index in range(mini(popup.item_count, expected.size())):
+		check(popup.get_item_text(index) == tr(expected[index]) and not popup.is_item_disabled(index), "UI4 menu item %d is %s" % [index, expected[index]])
+	for name in ["OpenAmmoniaRecovery", "OpenSulfuricAcid", "OpenMetallurgy", "OpenCeramics", "OpenSoap", "OpenFertilizer"]:
+		check(row.find_child(name, true, false) == null, "UI4 no separate header button " + name)
+	for name in ["SaveExperiment", "LoadExperiment", "ResetExperiment"]:
+		check(row.find_child(name, true, false) is Button, "UI4 the header keeps the button " + name)
+	# Left to right: each control starts after the previous one ends, at its
+	# full minimum width, inside 1280 px, below the shared bar.
+	var bar := bench.get_node_or_null("SandboxBar") as Control
+	var previous := -1.0
+	for child in row.get_children():
+		var control := child as Control
+		if control == null or not control.visible: continue
+		var rect := control.get_global_rect()
+		check(rect.position.x >= previous + 1.0, "UI4 %s does not overlap its left neighbour (%.1f < %.1f)" % [control.name, rect.position.x, previous])
+		check(rect.size.x + 0.5 >= control.get_combined_minimum_size().x and rect.position.x >= 0 and rect.end.x <= 1280, "UI4 %s is whole and on the screen" % control.name)
+		check(bar == null or rect.position.y >= bar.get_global_rect().end.y, "UI4 %s is below the shared bar" % control.name)
+		previous = rect.end.x
+	var heading: Control = row.find_child("ScreenHeading", true, false)
+	var laboratory: Label = null
+	for child in row.get_children():
+		if child is Label and laboratory == null: laboratory = child
+	check(heading != null and laboratory != null and laboratory.text == tr("research_work.bench.laboratory") and laboratory.get_global_rect().position.x - heading.get_global_rect().end.x >= 12, "UI4 the laboratory label keeps a gap after the title")
+	await ui4_capture("header")
+	# Mouse: the menu opens under its button, inside the screen.
+	menu.show_popup()
+	await frames()
+	check(popup.visible and Rect2(0, 0, 1280, 720).encloses(Rect2(popup.position, popup.size)), "UI4 the open menu is on the screen")
+	await ui4_capture("menu")
+	popup.hide()
+	await frames()
+	# Keyboard: focus the menu, Enter opens it, Down and Enter choose 「硫酸の製造」.
+	menu.grab_focus()
+	await ui4_key(KEY_ENTER)
+	check(popup.visible, "UI4 Enter opens the focused menu")
+	await ui4_key(KEY_DOWN)
+	if popup.get_focused_item() < 1: await ui4_key(KEY_DOWN)
+	check(popup.get_focused_item() == 1, "UI4 the arrow keys move in the menu (%d)" % popup.get_focused_item())
+	await ui4_key(KEY_ENTER)
+	await frames()
+	var layer := bench.get_node_or_null("ToolPanelLayer")
+	check(layer != null and not popup.visible, "UI4 Enter on an item opens its screen")
+	check(menu.disabled, "UI4 the menu is disabled while a screen is open")
+	if layer != null: layer.queue_free()
+	await frames()
+	check(not menu.disabled, "UI4 the menu comes back when the screen closes")
+
+
+func ui4_key(key: Key) -> void:
+	for pressed in [true, false]:
+		var event := InputEventKey.new()
+		event.keycode = key
+		event.physical_keycode = key
+		event.pressed = pressed
+		Input.parse_input_event(event)
+		await process_frame
+	await process_frame
+
+
+func ui4_capture(name: String) -> void:
+	if capture_dir.is_empty(): return
+	for index in range(6): await process_frame
+	await RenderingServer.frame_post_draw
+	check(root.get_texture().get_image().save_png(capture_dir.path_join("ui4-" + name + ".png")) == OK, "capture ui4 " + name)

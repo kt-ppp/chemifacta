@@ -1,0 +1,113 @@
+# ELEC1b provisional and simplified electrochemical parameters (2026-11-22).
+# Nothing here is a measured property; thermochemical values at 298.15 K are in data/ledger/elec1b.toml
+# (USGS B2131), and electrolyte transport/speciation constants are in data/elec/phreeqc-conductivity.toml
+# (USGS PHREEQC phreeqc.dat).
+schema_version = 1
+classification = "provisional"
+
+[validity]
+# Aqueous cell operating temperature range [provisional], K.
+minimum_k = 273.15
+maximum_k = 373.15
+# Gas manifold / ambient pressure range [provisional], Pa.
+minimum_pa = 50000.0
+maximum_pa = 500000.0
+# Maximum total stoichiometric solute ion molality where PHREEQC conductivity and Debye-Huckel activity apply [provisional], mol/kg H2O.
+max_molality_mol_per_kgw = 5.0
+# Threshold above which missing Cu2+/Zn2+ Jones-Dole viscosity terms reduce high-concentration accuracy [simplification].
+divalent_viscosity_warn_molality = 0.5
+# Maximum substep duration for cell integration [simplification], s.
+max_substep_s = 10.0
+
+[thermal]
+# Liquid water/electrolyte specific heat capacity [provisional], J/(kg K).
+solution_cp_j_per_kg_k = 4184.0
+# Metallic/graphite solid heat capacities at 298.15 K from USGS B2131 tables [simplification: constant over 273-373 K], J/(mol K).
+cu_cp_j_per_mol_k = 24.43
+zn_cp_j_per_mol_k = 25.39
+pt_cp_j_per_mol_k = 25.81
+graphite_cp_j_per_mol_k = 8.52
+# Ideal diatomic gas Cp at 298.15 K [provisional/simplification: constant over 273-373 K], J/(mol K).
+h2_cp_j_per_mol_k = 28.84
+o2_cp_j_per_mol_k = 29.38
+
+[cell_defaults]
+# Default bench Daniell cell dimensions and separator/lead resistance [provisional].
+daniell_area_m2 = 2.0e-3        # 20 cm^2 active immersed electrode area
+daniell_gap_m = 0.04            # 4 cm electrode-to-electrode spacing
+daniell_diaphragm_ohm = 1.2     # porous earthenware pot resistance [provisional]
+# Default bench electrolysis cell dimensions [provisional].
+electrolysis_area_m2 = 4.0e-4   # 4 cm^2 foil/plate active area
+electrolysis_gap_m = 0.03       # 3 cm spacing
+electrolysis_diaphragm_ohm = 0.05 # wiring / contact resistance [provisional]
+# Mass-transfer coefficients [provisional], m/s.
+km_unstirred_m_per_s = 1.5e-5
+km_stirred_m_per_s = 5.0e-5
+# Default ambient heat-loss conductance for adiabatic vs bench thermal estimate [provisional], W/K (0 in strict Adiabatic mode).
+default_ambient_ua_w_per_k = 0.0
+
+[kinetics]
+# Provisional Butler-Volmer / Tafel parameters [provisional]:
+# j0 (exchange current density at 298.15 K, A/m^2) and charge-transfer symmetry alpha.
+# Open-access journal compilations were blocked or lacked uniform provenance (see docs/process/ELEC1b.md).
+# Values preserve physical catalytic ordering (Pt >> C/Cu > Zn for HER; metallic deposition faster than OER).
+alpha_default = 0.5
+# Hydrogen evolution (HER, 2 H+ + 2 e- -> H2):
+her_j0_pt_a_per_m2 = 10.0       # ~1 mA/cm^2 [provisional]
+her_j0_cu_a_per_m2 = 1.0e-2     # ~1 uA/cm^2 [provisional]
+her_j0_zn_a_per_m2 = 1.0e-4     # ~0.01 uA/cm^2 [provisional]
+her_j0_graphite_a_per_m2 = 5.0e-3
+# Oxygen evolution (OER, 2 H2O -> O2 + 4 H+ + 4 e-):
+oer_j0_pt_a_per_m2 = 1.0e-2
+oer_j0_graphite_a_per_m2 = 1.0e-3
+oer_j0_cu_passivated_a_per_m2 = 1.0e-4
+# Cu2+ / Cu metal deposition & dissolution:
+cu_j0_a_per_m2 = 20.0
+# Zn2+ / Zn metal anodic dissolution (and deposition):
+zn_j0_a_per_m2 = 20.0
+# Trace nucleation floor concentration (mol/kgw) used only when an active electrode is immersed in salt-free supporting acid, avoiding log(0) [simplification].
+trace_ion_molality = 1.0e-6
+
+[instruments]
+# Provisional meter accuracy and uncalibrated bias specs [provisional].
+voltmeter_resolution_v = 1.0e-3
+voltmeter_half_width_v = 2.0e-3
+voltmeter_uncalibrated_bias_v = 0.08
+ammeter_resolution_a = 1.0e-4
+ammeter_half_width_a = 2.0e-4
+ammeter_uncalibrated_bias_a = 0.015
+balance_resolution_kg = 1.0e-7
+balance_half_width_kg = 1.0e-7
+thermometer_resolution_k = 0.05
+thermometer_half_width_k = 0.05
+gas_burette_resolution_m3 = 1.0e-7
+gas_burette_half_width_m3 = 2.0e-7
+
+[bench]
+# Standard ELEC1b laboratory stocks [provisional].
+zinc_plate_kg = 0.250
+copper_plate_kg = 0.250
+platinum_strip_kg = 0.050
+graphite_rod_kg = 0.100
+cuso4_1m_kg = 1.500
+cuso4_05m_kg = 1.500
+cuso4_005m_kg = 1.000
+znso4_1m_kg = 1.500
+h2so4_1m_kg = 1.500
+na2so4_05m_kg = 1.000
+k2so4_05m_kg = 1.000
+kcl_1m_kg = 0.500
+water_kg = 2.000
+chalcanthite_kg = 0.500
+goslarite_kg = 0.500
+
+[timing]
+# RT1 physical bench operation durations [provisional], s.
+assemble_cell_s = 300.0
+disassemble_cell_s = 240.0
+weigh_electrode_s = 60.0
+measure_voltage_s = 15.0
+measure_gas_volume_s = 45.0
+prepare_solution_s = 180.0
+observe_s = 30.0
+calibrate_s = 120.0

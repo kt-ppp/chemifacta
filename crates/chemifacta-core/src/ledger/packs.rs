@@ -224,6 +224,10 @@ pub(super) const ALL: &[(&str, &str)] = &[
         "usgs-b2131.toml",
         include_str!("../../../../data/ledger/usgs-b2131.toml"),
     ),
+    (
+        "elec1b.toml",
+        include_str!("../../../../data/ledger/elec1b.toml"),
+    ),
 ];
 pub(super) const LEGACY: &[(&str, &str)] = &[
     (

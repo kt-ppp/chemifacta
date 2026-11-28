@@ -156,6 +156,33 @@ pub fn lime_test(mode: &str) -> String {
     chemifacta_core::saved_text::fill(LIME_TEST, &[("mode", mode)])
 }
 
+/// ACID2c (acid2c-screens.md 研究ノート): the methods of the acids and
+/// fertilizer panel's records, stored as these originals. `{temperature}` and
+/// `{days}` are whole numbers (℃, days); `{mode}` (`water`, `citrate`, `acid`)
+/// is a key.
+pub const FERTILIZER_HCL_GENERATE: &str = "塩化水素の発生（{temperature} ℃）";
+pub const FERTILIZER_HCL_ABSORB: &str = "塩酸の吸収";
+pub const FERTILIZER_SSP_MIX: &str = "過リン酸石灰の混合";
+pub const FERTILIZER_SSP_CURE: &str = "熟成（{days} 日）";
+pub const FERTILIZER_AMMONIUM_SULFATE: &str = "硫安の晶析";
+pub const FERTILIZER_PHOSPHORUS_ASSAY: &str = "リンの重量分析（{mode}）";
+pub const FERTILIZER_TITRATION: &str = "酸の滴定";
+
+pub fn fertilizer_hcl_generate(temperature_c: f64) -> String {
+    chemifacta_core::saved_text::fill(
+        FERTILIZER_HCL_GENERATE,
+        &[("temperature", &whole(temperature_c))],
+    )
+}
+
+pub fn fertilizer_ssp_cure(days: f64) -> String {
+    chemifacta_core::saved_text::fill(FERTILIZER_SSP_CURE, &[("days", &whole(days))])
+}
+
+pub fn fertilizer_phosphorus_assay(mode: &str) -> String {
+    chemifacta_core::saved_text::fill(FERTILIZER_PHOSPHORUS_ASSAY, &[("mode", mode)])
+}
+
 /// FAT1c (fat1c-screens.md 研究ノート): the methods of the soap panel's
 /// records, stored as these originals. `{temperature}` and `{minutes}` are
 /// whole numbers (℃, minutes), `{grams}` is written by `metallurgy_number`;

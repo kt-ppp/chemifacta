@@ -977,6 +977,19 @@ static func operation_text(operation: Variant) -> String:
 		"AddToMortar": return str(TranslationServer.translate("ceramics_panel.lime.mortar"))
 		"CureSpecimens": return str(TranslationServer.translate("ceramics_panel.lime.cure"))
 		"TestStrength": return str(TranslationServer.translate("ceramics_panel.lime.test"))
+		# ACID2c 「酸と肥料の実験」: the panel's buttons.
+		"GenerateHclGas": return str(TranslationServer.translate("fertilizer_panel.hcl.generate"))
+		"AbsorbHclGas": return str(TranslationServer.translate("fertilizer_panel.hcl.absorb"))
+		"MixSuperphosphate": return str(TranslationServer.translate("fertilizer_panel.superphosphate.mix"))
+		"CureSuperphosphate": return str(TranslationServer.translate("fertilizer_panel.superphosphate.cure"))
+		"CombineAmmoniaFeeds": return str(TranslationServer.translate("fertilizer_panel.ammonium_sulfate.combine"))
+		"CrystallizeAmmoniumSulfate": return str(TranslationServer.translate("fertilizer_panel.ammonium_sulfate.crystallize"))
+		"ExtractPhosphorus": return str(TranslationServer.translate("fertilizer_panel.analysis.extract"))
+		"PrecipitatePhosphorus": return str(TranslationServer.translate("fertilizer_panel.analysis.precipitate"))
+		"IgnitePyrophosphate": return str(TranslationServer.translate("fertilizer_panel.analysis.ignite"))
+		"CalculatePhosphorusFraction": return str(TranslationServer.translate("fertilizer_panel.analysis.calculate"))
+		"TitrateFertilizerAcid": return str(TranslationServer.translate("fertilizer_panel.titrate"))
+		"ObserveFertilizer": return str(TranslationServer.translate("fertilizer_panel.observe"))
 		# FAT1c 「油脂の実験」: the panel's buttons.
 		"AddToSoapPot": return str(TranslationServer.translate("metallurgy_panel.assay.weigh"))
 		"CausticizeLye": return str(TranslationServer.translate("soap_panel.causticize"))
@@ -1006,6 +1019,8 @@ static func observation_text(kind: Variant, vessel: String = "") -> String:
 			return glass_observation_text(vessel_name(vessel), kind[name])
 		if name == "Lime" and kind[name] is Dictionary:
 			return lime_observation_text(vessel_name(vessel), kind[name])
+		if name == "Fertilizer":
+			return fertilizer_observation_text(vessel_name(vessel), kind[name])
 		# FAT1c: what is seen on the soap bench (lot, hardness test, endpoint at once).
 		if name == "Soap" and kind[name] is Dictionary:
 			return soap_observation_text(vessel_name(vessel), kind[name])
@@ -1158,6 +1173,36 @@ static func front_text(data: Dictionary) -> String:
 	return str(TranslationServer.translate("ceramics_panel.lime.front")) % ("%.1f" % float(data.front_mm))
 
 
+const FERTILIZER_VIEWS := {
+	"GranularSolid": "fertilizer_panel.observation.granular_ore",
+	"FinePowder": "fertilizer_panel.observation.white_powder",
+	"FriableCake": "fertilizer_panel.observation.porous_solid",
+	"WetStickyPaste": "fertilizer_panel.observation.sticky_paste",
+	"CrystallineSalt": "fertilizer_panel.observation.white_crystals",
+	"ClearLiquid": "fertilizer_panel.observation.clear_liquid",
+	"FumingLiquid": "fertilizer_panel.observation.fuming_acid",
+	"AmmoniacalLiquor": "fertilizer_panel.observation.ammonia_liquor",
+	"PungentGas": "fertilizer_panel.observation.pungent_gas",
+}
+
+
+## ACID2c: 「%s：%s。」 of a fertilizer lot, titration or crystallization.
+static func fertilizer_observation_text(name: String, seen: Variant) -> String:
+	if seen is String:
+		if seen == "TitratedAtOnce":
+			return str(TranslationServer.translate("fertilizer_panel.observation.titrated_at_once"))
+		if seen == "UndersaturatedMotherLiquor":
+			return str(TranslationServer.translate("fertilizer_panel.observation.undersaturated"))
+		if FERTILIZER_VIEWS.has(seen):
+			return str(TranslationServer.translate("fertilizer_panel.observation.line")) % [name, str(TranslationServer.translate(FERTILIZER_VIEWS[seen]))]
+	if seen is Dictionary:
+		var inner: Variant = seen.get("Lot", seen)
+		var code := str(inner.get("state", "")) if inner is Dictionary else str(inner)
+		if FERTILIZER_VIEWS.has(code):
+			return str(TranslationServer.translate("fertilizer_panel.observation.line")) % [name, str(TranslationServer.translate(FERTILIZER_VIEWS[code]))]
+	return ""
+
+
 ## `value` to `digits` significant figures (204.6 -> "205", 0.2110 -> "0.211").
 static func significant(value: float, digits: int) -> String:
 	if value == 0.0: return "0"
@@ -1264,6 +1309,51 @@ static func ceramics_vessel(id: String) -> String:
 	return ""
 
 
+## ACID2c: the acids and fertilizer bench's stocks and lots (`fert-salt`,
+## `fert-superphosphate-5` ...), named as the panel names them.
+static func fertilizer_vessel(id: String) -> String:
+	if not id.begins_with("fert-"): return ""
+	var stocks := {
+		"fert-salt": "fertilizer_panel.name.salt",
+		"fert-chamber-acid": "fertilizer_panel.name.chamber_acid",
+		"fert-strong-acid": "fertilizer_panel.name.strong_acid",
+		"fert-water": "fertilizer_panel.name.water",
+		"fert-bone-ash": "fertilizer_panel.name.bone_ash",
+		"fert-sc-phosphate-rock": "fertilizer_panel.name.sc_phosphate_rock",
+		"fert-fl-phosphate-rock": "fertilizer_panel.name.fl_phosphate_rock",
+		"fert-ammonia-liquor": "fertilizer_panel.name.ammonia_liquor",
+		"fert-salt-cake": "fertilizer_panel.name.salt_cake",
+		"fert-hcl-gas": "fertilizer_panel.name.hcl_gas",
+		"fert-hydrochloric-acid": "fertilizer_panel.name.hydrochloric_acid",
+		"fert-tail-gas": "fertilizer_panel.name.tail_gas",
+		"fert-superphosphate": "fertilizer_panel.name.superphosphate",
+		"fert-ammonium-sulfate": "fertilizer_panel.name.ammonium_sulfate",
+		"fert-mother-liquor": "fertilizer_panel.name.mother_liquor",
+		"fert-phosphate-extract": "fertilizer_panel.name.extract",
+		"fert-phosphate-precipitate": "fertilizer_panel.name.precipitate",
+		"fert-ignited-pyrophosphate": "fertilizer_panel.name.ignited",
+		"fert-titration": "fertilizer_panel.titrate",
+		"fert-assay-sample": "metallurgy_panel.name.weighed",
+	}
+	if stocks.has(id): return str(TranslationServer.translate(stocks[id]))
+	var parts := id.split("-")
+	if parts.size() < 3: return ""
+	match parts[1]:
+		"salt_cake": return str(TranslationServer.translate("fertilizer_panel.name.salt_cake"))
+		"hcl_gas": return str(TranslationServer.translate("fertilizer_panel.name.hcl_gas"))
+		"hydrochloric_acid": return str(TranslationServer.translate("fertilizer_panel.name.hydrochloric_acid"))
+		"tail_gas": return str(TranslationServer.translate("fertilizer_panel.name.tail_gas"))
+		"superphosphate": return str(TranslationServer.translate("fertilizer_panel.name.superphosphate"))
+		"ammonium_sulfate": return str(TranslationServer.translate("fertilizer_panel.name.ammonium_sulfate"))
+		"mother_liquor": return str(TranslationServer.translate("fertilizer_panel.name.mother_liquor"))
+		"extract": return str(TranslationServer.translate("fertilizer_panel.name.extract"))
+		"precipitate": return str(TranslationServer.translate("fertilizer_panel.name.precipitate"))
+		"ignited": return str(TranslationServer.translate("fertilizer_panel.name.ignited"))
+		"field": return str(TranslationServer.translate("metallurgy_panel.name.field_sample"))
+		"received": return str(TranslationServer.translate("metallurgy_panel.name.weighed"))
+	return ""
+
+
 ## FAT1c: the soap bench's stocks and containers (`soap-pot-1`,
 ## `soap-soap-8` ...), named as the panel names them.
 static func soap_vessel(id: String) -> String:
@@ -1298,6 +1388,8 @@ static func vessel_name(id: String) -> String:
 	if not metallurgy.is_empty(): return metallurgy
 	var ceramics := ceramics_vessel(id)
 	if not ceramics.is_empty(): return ceramics
+	var fertilizer := fertilizer_vessel(id)
+	if not fertilizer.is_empty(): return fertilizer
 	var soap := soap_vessel(id)
 	if not soap.is_empty(): return soap
 	# CH1c-2: a lead-chamber works' daily readout (「鉛室」).
@@ -1353,6 +1445,11 @@ static func instrument_name(id: String) -> String:
 		"met-iron-analysis": str(TranslationServer.translate("metallurgy_panel.instrument.iron")),
 		# CER1c: the ceramics benches' balances.
 		"cer-balance": str(TranslationServer.translate("research_notebook.instrument_name.balance")), "lime-balance": str(TranslationServer.translate("research_notebook.instrument_name.balance")),
+		# ACID2c: the acids and fertilizer bench's instruments.
+		"fert-balance": str(TranslationServer.translate("research_notebook.instrument_name.balance")),
+		"fert-burette": str(TranslationServer.translate("research_notebook.instrument_name.recovery_volume")),
+		"fert-thermometer": str(TranslationServer.translate("research_notebook.instrument_name.thermometer")),
+		"fert-phosphorus-analysis": str(TranslationServer.translate("saved_text.fertilizer.rationale_phosphorus")),
 		# FAT1c: the soap bench's balance, burette and analytical titration values.
 		"soap-balance": str(TranslationServer.translate("research_notebook.instrument_name.balance")), "soap-burette": str(TranslationServer.translate("soap_panel.instrument.burette")),
 		"soap-saponification-value": str(TranslationServer.translate("soap_panel.method.saponification")), "soap-acid-value": str(TranslationServer.translate("soap_panel.method.acid")),

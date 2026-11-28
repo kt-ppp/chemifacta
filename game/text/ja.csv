@@ -328,6 +328,7 @@ lab_bench.build_header.text,✓ 課題・実験・研究ノートを保存しま
 lab_bench.build_header.button_4,読込
 lab_bench.build_header.text_2,✓ 課題・実験・研究ノートを読み込みました
 lab_bench.build_header.button_5,初期化
+lab_bench.build_header.experiment_screens,実験の画面 ▾
 lab_bench.build_library.content,試薬・器具
 lab_bench.build_library.label,試薬を選ぶと、状態を確認できます
 lab_bench.build_library.label_2,試薬棚
@@ -591,7 +592,7 @@ location_map.draw.fuel_carbon,燃料
 location_map.draw.reducing_carbon,還元炭素
 location_map.draw.sulfur,硫黄
 location_map.draw.sulfuric_acid,硫酸
-location_map.draw.legend,比較に使える、調べたの供給源がありません
+location_map.draw.legend,比較に使える、調べた供給源がありません
 location_map.get_tooltip.text,"候補 #%d
 東 %.2f km ／ 南 %.2f km"
 location_map.get_tooltip.text_2,"候補 #%d ／ %s
@@ -2757,6 +2758,110 @@ location_study.kiln.quartz_note,砂と石灰石は、調査で測った主な成
 location_study.kiln.quartz_note_lime,石灰石は、調査で測った主な成分のほかを石英として計算しています。
 location_study.build_details.glass_button,この場所にガラス工房を建てる
 location_study.build_details.lime_button,この場所に石灰窯を建てる
+fertilizer_panel.title,酸と肥料の実験
+fertilizer_panel.tab.hcl,塩酸
+fertilizer_panel.tab.superphosphate,過リン酸石灰
+fertilizer_panel.tab.ammonium_sulfate,硫安
+fertilizer_panel.tab.analysis,リンの分析
+fertilizer_panel.name.salt,食塩
+fertilizer_panel.name.chamber_acid,鉛室の硫酸（50° Bé）
+fertilizer_panel.name.strong_acid,濃い硫酸（60° Bé）
+fertilizer_panel.name.water,水
+fertilizer_panel.name.bone_ash,骨灰
+fertilizer_panel.name.sc_phosphate_rock,リン鉱石（中品位）
+fertilizer_panel.name.fl_phosphate_rock,リン鉱石（高品位）
+fertilizer_panel.name.ammonia_liquor,アンモニア水
+fertilizer_panel.name.salt_cake,芒硝（塩ケーキ）
+fertilizer_panel.name.hcl_gas,塩化水素のガス
+fertilizer_panel.name.hydrochloric_acid,回収した塩酸
+fertilizer_panel.name.tail_gas,塔から出るガス
+fertilizer_panel.name.superphosphate,過リン酸石灰
+fertilizer_panel.name.ammonium_sulfate,硫安
+fertilizer_panel.name.mother_liquor,硫安の母液
+fertilizer_panel.name.extract,リンの抽出液
+fertilizer_panel.name.precipitate,リン酸アンモニウムマグネシウムの沈殿
+fertilizer_panel.name.ignited,強熱した残り（Mg₂P₂O₇）
+fertilizer_panel.hcl.generate,塩化水素を出す
+fertilizer_panel.hcl.temperature,炉の温度 %d ℃
+fertilizer_panel.hcl.absorb,水で吸収する
+fertilizer_panel.hcl.water,水 %s g
+fertilizer_panel.hcl.inlet_temperature,入口の水温 %d ℃
+fertilizer_panel.hcl.contact_ntu,接触の強さ %s
+fertilizer_panel.hcl.contact_note,接触の強さは、塔の高さと詰め物の多さの目安です。
+fertilizer_panel.superphosphate.mix,硫酸と混ぜて固める
+fertilizer_panel.superphosphate.cure,熟成させる
+fertilizer_panel.superphosphate.days,日数 %d 日
+fertilizer_panel.ammonium_sulfate.combine,母液と混ぜる
+fertilizer_panel.ammonium_sulfate.crystallize,中和して煮詰めて結晶にする
+fertilizer_panel.ammonium_sulfate.evaporate,蒸発させる水の割合 %d %%
+fertilizer_panel.ammonium_sulfate.temperature,結晶にする温度 %d ℃
+fertilizer_panel.analysis.extract,リンを溶かし出す
+fertilizer_panel.analysis.mode.water,水で
+fertilizer_panel.analysis.mode.citrate,クエン酸で
+fertilizer_panel.analysis.mode.acid,強い酸で全部
+fertilizer_panel.analysis.precipitate,マグネシア混液で沈める
+fertilizer_panel.analysis.ignite,沈殿を強熱する
+fertilizer_panel.analysis.ignite_temperature,温度 %d ℃
+fertilizer_panel.analysis.calculate,リンの割合を計算する
+fertilizer_panel.titrate,酸を滴定する
+fertilizer_panel.observe,観察する
+fertilizer_panel.weigh,量る
+fertilizer_panel.observation.line,%s：%s。
+fertilizer_panel.observation.granular_ore,粒の鉱石
+fertilizer_panel.observation.white_powder,白い細かい粉
+fertilizer_panel.observation.porous_solid,乾いてもろい、穴の多い塊
+fertilizer_panel.observation.sticky_paste,酸が残って湿った、べたつく練り物
+fertilizer_panel.observation.white_crystals,白い結晶
+fertilizer_panel.observation.clear_liquid,無色の澄んだ液
+fertilizer_panel.observation.fuming_acid,空気中で白い煙を出す強い酸
+fertilizer_panel.observation.ammonia_liquor,アンモニアのにおいのする液
+fertilizer_panel.observation.pungent_gas,鼻を刺すにおいのガス
+fertilizer_panel.observation.titrated_at_once,滴定を始める前に終点になった（遊離の酸はない）
+fertilizer_panel.observation.undersaturated,液が飽和していないので結晶は出ず、母液だけが残った
+fertilizer_panel.reading.p2o5,P₂O₅ %s %%（%sから）
+fertilizer_panel.reading.from.water,水に溶ける分
+fertilizer_panel.reading.from.citrate,クエン酸に溶ける分
+fertilizer_panel.reading.from.acid,全部
+fertilizer_panel.reading.p,P %s %%
+fertilizer_panel.reading.hcl,塩酸の濃さ %s %%
+fertilizer_panel.reading.balance,天秤 %s g
+fertilizer_panel.reading.burette,ビュレットの読み %s mL
+fertilizer_panel.refusal.short,試料の量が足りません。
+fertilizer_panel.refusal.generator_temperature,塩酸発生炉の温度が範囲外です（150〜600 ℃）。
+fertilizer_panel.refusal.not_salt,食塩には塩化ナトリウムが必要です。
+fertilizer_panel.refusal.not_sulfuric_acid,硫酸のロットを選んでください。
+fertilizer_panel.refusal.absorber_temperature,吸収塔に入れる水の温度が範囲外です（0〜60 ℃）。
+fertilizer_panel.refusal.no_hcl_gas,ガスに塩化水素が含まれていません。
+fertilizer_panel.refusal.not_absorbent,吸収には水か薄い塩酸を使ってください。
+fertilizer_panel.refusal.invalid_ntu,接触の強さは正の値にしてください。
+fertilizer_panel.refusal.not_phosphate_feed,過リン酸石灰には骨灰かリン鉱石を使ってください。
+fertilizer_panel.refusal.not_superphosphate,熟成できるのは過リン酸石灰だけです。
+fertilizer_panel.refusal.curing_days,熟成の日数が範囲外です（0〜365 日）。
+fertilizer_panel.refusal.not_ammonia_liquor,アンモニア水か硫安の母液を選んでください。
+fertilizer_panel.refusal.evaporate_range,蒸発させる水の割合が範囲外です（0〜98 %）。
+fertilizer_panel.refusal.crystallize_temperature,結晶にする温度が範囲外です（0〜100 ℃）。
+fertilizer_panel.refusal.sample_measure,分析に使う試料の量が範囲外です（0.1〜50 g）。
+fertilizer_panel.refusal.not_phosphate_extract,沈殿させるにはリンの抽出液が必要です。
+fertilizer_panel.refusal.not_precipitate,強熱するにはリン酸アンモニウムマグネシウムの沈殿が必要です。
+fertilizer_panel.refusal.ignition_temperature,強熱の温度が範囲外です（600〜1100 ℃）。
+fertilizer_panel.refusal.reading_overflow,天秤の読みから求めたリンの割合が 1 を超えています。量り直しが必要です。
+fertilizer_panel.refusal.unsupported,この台では扱えない成分が含まれています。
+fertilizer_panel.refusal.occupied,すでに試料が入っている容器には移せません。
+fertilizer_panel.refusal.input,値を確かめてください。
+fertilizer_panel.note.hcl,塩酸の吸収は、水の量・冷やし方・接触の強さから計算しています。濃い塩酸の気液平衡は、利用条件の確かなデータがそろうまで上限で計算しています（暫定）。
+fertilizer_panel.note.superphosphate,過リン酸石灰の熟成は、出典の範囲の上限で計算しています。
+fertilizer_panel.note.ammonium_sulfate,硫安の結晶の出方は、溶けやすさの値から計算しています。
+fertilizer_panel.note.analysis,リンの量は、強熱した Mg₂P₂O₇ の重さから計算しています。
+fertilizer_panel.predict,予測する可給態の P₂O₅ %s %%
+saved_text.fertilizer.hcl_generate,塩化水素の発生（{temperature} ℃）
+saved_text.fertilizer.hcl_absorb,塩酸の吸収
+saved_text.fertilizer.ssp_mix,過リン酸石灰の混合
+saved_text.fertilizer.ssp_cure,熟成（{days} 日）
+saved_text.fertilizer.ammonium_sulfate,硫安の晶析
+saved_text.fertilizer.phosphorus_assay,リンの重量分析（{mode}）
+saved_text.fertilizer.titration,酸の滴定
+saved_text.fertilizer.prediction_p2o5,予測する可給態の P₂O₅ {value} %
+saved_text.fertilizer.rationale_phosphorus,リンの重量分析
 soap_panel.title,油脂の実験
 soap_panel.samples,原料の選択
 soap_panel.name.tallow,獣脂

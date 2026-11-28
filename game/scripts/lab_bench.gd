@@ -73,6 +73,7 @@ var _amount: SpinBox
 var _dispensing_tool: OptionButton
 var _operation_pages: Array[Control] = []
 var _tab_buttons: Array[Button] = []
+var _experiment_menu: MenuButton
 var _active_tab := 0
 var _history_toggle: Button
 var _history_scroll: ScrollContainer
@@ -248,7 +249,7 @@ func _build_ui() -> void:
 
 func _build_header(parent: Control) -> void:
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 2)
+	row.name = "BenchHeader"
 	parent.add_child(row)
 	NotebookBench.View.screen_title(row, tr("lab_bench.build_header.label"))
 	if SandboxWorkspace.active and SandboxWorkspace.research_time:
@@ -256,16 +257,7 @@ func _build_header(parent: Control) -> void:
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(spacer)
-	_button(row, tr("lab_bench.build_header.button"), func(): load("res://scripts/recovery_panel.gd").open(self, "lab"), false, "OpenAmmoniaRecovery")
-	_button(row, tr("sulfuric_panel.title"), func(): load("res://scripts/sulfuric_panel.gd").open(self, "lab"), false, "OpenSulfuricAcid")
-	# MET1c: 「冶金の実験」 beside the other experiment panels.
-	_button(row, tr("metallurgy_panel.title"), func(): load("res://scripts/metallurgy_panel.gd").open(self, "lab"), false, "OpenMetallurgy")
-	# CER1c: 「窯業の実験」 beside 「冶金の実験」.
-	_button(row, tr("ceramics_panel.title"), func(): load("res://scripts/ceramics_panel.gd").open(self, "lab"), false, "OpenCeramics")
-	# FAT1c: 「油脂の実験」 beside 「窯業の実験」.
-	_button(row, tr("soap_panel.title"), func(): load("res://scripts/soap_panel.gd").open(self, "lab"), false, "OpenSoap")
-	var navigation := _button(row, tr("lab_bench.build_header.button_2"), func(): get_tree().change_scene_to_file("res://scenes/formula_lab.tscn"))
-	_actions.erase(navigation)
+	_build_experiment_menu(row)
 	_button(row, tr("lab_bench.build_header.button_3"), func():
 		if NotebookWorkspace.is_challenge():
 			var result: Dictionary = NotebookWorkspace.save_workspace()
@@ -288,19 +280,47 @@ func _build_header(parent: Control) -> void:
 		else:
 			load_experiment(), false, "LoadExperiment")
 	_button(row, tr("lab_bench.build_header.button_5"), _reset_experiment, false, "ResetExperiment")
-	# CER1c / FAT1c: with 「窯業の実験」 and 「油脂の実験」 the header's buttons
-	# fit 1280 px only with narrower side margins (2 px instead of 8); no text is cut.
-	for child in row.get_children():
-		if child is Button and not child is OptionButton: _narrow(child)
 
 
-func _narrow(control: Button) -> void:
-	for state: String in ["normal", "hover", "pressed", "disabled", "focus"]:
-		if theme == null or not theme.has_stylebox(state, "Button"): continue
-		var style: StyleBox = theme.get_stylebox(state, "Button").duplicate()
-		style.content_margin_left = 2
-		style.content_margin_right = 2
-		control.add_theme_stylebox_override(state, style)
+## UI4: the experiment screens, in the order of the former header buttons:
+## [item name, catalog key of the item's text, panel script ("" = the formula
+## lab scene)]. The item names are the former buttons' node names.
+const EXPERIMENT_SCREENS: Array = [
+	["OpenAmmoniaRecovery", "lab_bench.build_header.button", "res://scripts/recovery_panel.gd"],
+	["OpenSulfuricAcid", "sulfuric_panel.title", "res://scripts/sulfuric_panel.gd"],
+	["OpenMetallurgy", "metallurgy_panel.title", "res://scripts/metallurgy_panel.gd"],
+	["OpenCeramics", "ceramics_panel.title", "res://scripts/ceramics_panel.gd"],
+	["OpenSoap", "soap_panel.title", "res://scripts/soap_panel.gd"],
+	["OpenFertilizer", "fertilizer_panel.title", "res://scripts/fertilizer_panel.gd"],
+	["OpenFormulaLab", "lab_bench.build_header.button_2", ""],
+]
+
+
+## UI4: one 「実験の画面 ▾」 menu instead of a button per screen, so the header
+## fits 1280 px at the theme's own sizes. Mouse: click, then the item;
+## keyboard: focus, Enter, arrows, Enter.
+func _build_experiment_menu(row: HBoxContainer) -> void:
+	_experiment_menu = MenuButton.new()
+	_experiment_menu.name = "ExperimentScreens"
+	_experiment_menu.text = tr("lab_bench.build_header.experiment_screens")
+	_experiment_menu.flat = false
+	_experiment_menu.focus_mode = Control.FOCUS_ALL
+	row.add_child(_experiment_menu)
+	var popup := _experiment_menu.get_popup()
+	for index in range(EXPERIMENT_SCREENS.size()):
+		popup.add_item(tr(EXPERIMENT_SCREENS[index][1]), index)
+		popup.set_item_metadata(index, EXPERIMENT_SCREENS[index][0])
+	popup.id_pressed.connect(_open_experiment_screen)
+
+
+func _open_experiment_screen(id: int) -> void:
+	if id < 0 or id >= EXPERIMENT_SCREENS.size():
+		return
+	var script_path: String = EXPERIMENT_SCREENS[id][2]
+	if script_path.is_empty():
+		get_tree().change_scene_to_file("res://scenes/formula_lab.tscn")
+	else:
+		load(script_path).open(self, "lab")
 
 
 func _build_library(parent: Control) -> void:
@@ -1254,6 +1274,11 @@ func _failure(message: String) -> Dictionary:
 func _set_actions_enabled(enabled: bool) -> void:
 	for button: Button in _actions:
 		button.disabled = not enabled
+	# The experiment panels need the session; the formula lab does not.
+	if _experiment_menu != null:
+		var popup := _experiment_menu.get_popup()
+		for index in range(popup.item_count):
+			popup.set_item_disabled(index, not enabled and not str(EXPERIMENT_SCREENS[index][2]).is_empty())
 
 
 func _panel(parent: Control, title: String, width: int = 0) -> VBoxContainer:
@@ -1416,6 +1441,10 @@ func research_mode() -> bool:
 
 
 func _build_research_header(row: HBoxContainer) -> void:
+	# UI4: a clear gap between the title and 「研究所」.
+	var gap := Control.new()
+	gap.custom_minimum_size.x = 8
+	row.add_child(gap)
 	row.add_child(_label(tr("research_work.bench.laboratory"), "NoteLabel"))
 	_lab_choice = OptionButton.new()
 	_lab_choice.name = "ResearchLaboratory"
