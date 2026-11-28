@@ -295,12 +295,12 @@ func _dropdown(parent: Control, node_name: String) -> OptionButton:
 func _grams_spin(parent: Control, node_name: String, initial: float, maximum: float = 5000.0) -> SpinBox:
 	var control := SpinBox.new()
 	control.name = node_name
-	control.min_value = 0.01
+	control.min_value = 0.1
 	control.max_value = maximum
-	control.step = 0.5
+	control.step = 0.1
 	control.value = initial
 	control.suffix = " g"
-	control.custom_minimum_size = Vector2(96, 24)
+	control.custom_minimum_size = Vector2(88, 24)
 	control.value_changed.connect(func(_v: float):
 		if not draft.is_empty(): _refresh_estimates())
 	parent.add_child(control)
@@ -347,7 +347,7 @@ func _formatted_spin(parent: Control, key: String, minimum: float, maximum: floa
 
 
 func _build_samples(parent: Control) -> void:
-	var frame := View.panel(parent, tr("ceramics_panel.column.samples"), 350)
+	var frame := View.panel(parent, tr("ceramics_panel.column.samples"), 385)
 	_left_scroll = View.scrollbox(frame)
 	_left_scroll.name = "ElecSamplesScroll"
 	var left := View.column(_left_scroll)
@@ -361,10 +361,10 @@ func _build_samples(parent: Control) -> void:
 	View.button(src_row, tr("ceramics_panel.observe"), _queue_observe_lot).name = "ObserveLot"
 
 	left.add_child(View.label(tr("elec_panel.prepare_solution"), "NoteLabel"))
-	var sol_pair := _feed_row(left, "PrepareSolvent", "", 100.0)
+	var sol_pair := _feed_row(left, "PrepareSolvent", "elec_panel.prepare_solvent", 100.0, true)
 	prepare_solvent = sol_pair[0]
 	prepare_solvent_grams = sol_pair[1]
-	var salt_pair := _feed_row(left, "PrepareSalt", "", 10.0)
+	var salt_pair := _feed_row(left, "PrepareSalt", "elec_panel.prepare_salt", 10.0, true)
 	prepare_salt = salt_pair[0]
 	prepare_salt_grams = salt_pair[1]
 
@@ -393,7 +393,7 @@ func _build_samples(parent: Control) -> void:
 	var ec_pair := _feed_row(electrolysis_left, "ElectrolysisCathode", "elec_panel.obs.cathode", 15.0, true)
 	cell_cathode = ec_pair[0]
 	cell_cathode_grams = ec_pair[1]
-	var eb_pair := _feed_row(electrolysis_left, "ElectrolysisBath", "", 200.0)
+	var eb_pair := _feed_row(electrolysis_left, "ElectrolysisBath", "elec_panel.bath_liquid", 200.0, true)
 	cell_bath = eb_pair[0]
 	cell_bath_grams = eb_pair[1]
 
@@ -433,7 +433,7 @@ func _build_operations(parent: Control) -> void:
 	View.button(bat_top, tr("elec_panel.assemble_daniell"), _queue_assemble_daniell).name = "AssembleDaniell"
 	View.button(bat_top, tr("elec_panel.measure_voltage"), func(): add_step({"kind": "measure_voltage"})).name = "MeasureVoltage"
 	battery_center.add_child(HSeparator.new())
-	discharge_minutes = _formatted_spin(battery_center, "elec_panel.input.minutes", 0.1, 1440.0, 0.5, 5.0, "DischargeMinutes")
+	discharge_minutes = _formatted_spin(battery_center, "elec_panel.input.minutes", 0.1, 1440.0, 0.1, 5.0, "DischargeMinutes")
 	discharge_resistance = _formatted_spin(battery_center, "elec_panel.input.resistance", 0.0, 10000.0, 0.5, 10.0, "DischargeResistance")
 	View.button(battery_center, tr("elec_panel.discharge"), func():
 		add_step({"kind": "discharge", "minutes": discharge_minutes.value, "resistance_ohm": discharge_resistance.value})).name = "DischargeBattery"
@@ -455,12 +455,12 @@ func _build_operations(parent: Control) -> void:
 	battery_wiring = _dropdown(bat_cfg, "ElectrolysisWiring")
 	View.add_option(battery_wiring, tr("elec_panel.wiring.series"), true)
 	View.add_option(battery_wiring, tr("elec_panel.wiring.parallel"), false)
-	electrolysis_battery_minutes = _formatted_spin(electrolysis_center, "elec_panel.input.minutes", 0.1, 1440.0, 0.5, 10.0, "ElectrolysisBatteryMinutes")
+	electrolysis_battery_minutes = _formatted_spin(electrolysis_center, "elec_panel.input.minutes", 0.1, 1440.0, 0.1, 10.0, "ElectrolysisBatteryMinutes")
 	View.button(electrolysis_center, tr("elec_panel.electrolyze_battery"), func():
 		add_step({"kind": "electrolyze_battery", "cells": int(round(battery_count.value)), "series": bool(View.value(battery_wiring)), "minutes": electrolysis_battery_minutes.value})).name = "ElectrolyzeBattery"
 	electrolysis_center.add_child(HSeparator.new())
 	supply_current = _formatted_spin(electrolysis_center, "elec_panel.input.current", 0.01, 10.0, 0.01, 0.10, "ElectrolysisSupplyCurrent")
-	supply_minutes = _formatted_spin(electrolysis_center, "elec_panel.input.minutes", 0.1, 1440.0, 0.5, 30.0, "ElectrolysisSupplyMinutes")
+	supply_minutes = _formatted_spin(electrolysis_center, "elec_panel.input.minutes", 0.1, 1440.0, 0.1, 30.0, "ElectrolysisSupplyMinutes")
 	View.button(electrolysis_center, tr("elec_panel.electrolyze_supply"), func():
 		add_step({"kind": "electrolyze_supply", "current_a": supply_current.value, "minutes": supply_minutes.value})).name = "ElectrolyzeSupply"
 	var supply_note := View.label(tr("elec_panel.note.power_supply"), "MutedLabel", true)
@@ -1051,7 +1051,7 @@ func refresh() -> void:
 	_render_sources()
 	_render_instruments(bench)
 	_render_results(bench)
-	var snapshot := JSON.stringify([active_tab, bench.get("voltage"), bench.get("discharge"), bench.get("electrolysis"), bench.get("weighed"), bench.get("gas"), bench.get("seen")])
+	var snapshot := JSON.stringify([active_tab, bench.get("batches"), bench.get("voltage"), bench.get("discharge"), bench.get("electrolysis"), bench.get("weighed"), bench.get("gas"), bench.get("seen")])
 	if snapshot != _shown_results and not _shown_results.is_empty():
 		_scroll_to_results.call_deferred()
 	_shown_results = snapshot
@@ -1061,69 +1061,113 @@ func refresh() -> void:
 
 func _scroll_to_results() -> void:
 	for _i in range(2): await get_tree().process_frame
-	if is_instance_valid(_operations_scroll):
-		_operations_scroll.scroll_vertical = int(_operations_scroll.get_v_scroll_bar().max_value)
+	if is_instance_valid(_operations_scroll) and is_instance_valid(results):
+		_operations_scroll.scroll_vertical = maxi(0, int(results.position.y) - 8)
 
 
-func _result(text: String, variation: String, node_name: String) -> void:
+func _group_result(parent: Control, text: String, variation: String, node_name: String) -> void:
 	if text.is_empty(): return
 	var line := View.label(text, variation, true)
 	line.name = node_name
-	results.add_child(line)
+	parent.add_child(line)
 
 
-func _render_run_readings(run: Dictionary, prefix: String) -> void:
+func _render_run_readings(parent: Control, run: Dictionary, prefix: String) -> void:
 	if run.get("voltage") is Dictionary:
-		_result(tr("elec_panel.reading.voltage") % _measure_text(run.voltage, 1.0, 3), "MonoLabel", prefix + "Voltage")
+		_group_result(parent, tr("elec_panel.reading.voltage") % _measure_text(run.voltage, 1.0, 3), "MonoLabel", prefix + "Voltage")
 	if run.get("current") is Dictionary:
-		_result(tr("elec_panel.reading.current") % _measure_text(run.current, 1.0, 3), "MonoLabel", prefix + "Current")
+		_group_result(parent, tr("elec_panel.reading.current") % _measure_text(run.current, 1.0, 3), "MonoLabel", prefix + "Current")
 	if run.get("charge_c") != null:
-		_result(tr("elec_panel.reading.charge") % View.significant(float(run.charge_c), 4), "MonoLabel", prefix + "Charge")
+		_group_result(parent, tr("elec_panel.reading.charge") % View.significant(float(run.charge_c), 4), "MonoLabel", prefix + "Charge")
 	if run.get("temperature") is Dictionary:
-		_result(tr("elec_panel.reading.temperature") % _temp_text(run.temperature), "MonoLabel", prefix + "Temperature")
+		_group_result(parent, tr("elec_panel.reading.temperature") % _temp_text(run.temperature), "MonoLabel", prefix + "Temperature")
+
+
+func _elec_records() -> Array:
+	if NotebookWorkspace.notebook == null: return []
+	var out: Array = []
+	for record: Dictionary in NotebookWorkspace.notebook.get_state().get("records", []):
+		if record_is_elec(record):
+			out.append(record)
+	return out
+
+
+func _batch_heading(batch: Dictionary, elec_records: Array, dates: Dictionary) -> String:
+	var action := str(batch.get("action", ""))
+	var work_name := str(tr("research_work.job.panel_name") % [tr("elec_panel.title"), SavedText.action_name(action)]) if not action.is_empty() else str(tr("elec_panel.title"))
+	var day := _day
+	var b_idx := int(batch.get("batch_index", -1))
+	var b_cnt := int(batch.get("batch_count", 0))
+	if b_idx >= 0 and b_cnt > 0 and elec_records.size() >= b_cnt:
+		var record: Dictionary = elec_records[elec_records.size() - b_cnt + b_idx]
+		var span: Variant = dates.get("records", {}).get(str(int(record.metadata.id)))
+		if span is Dictionary:
+			day = int(span.completed_day)
+	elif SandboxWorkspace.active:
+		day = int(SandboxWorkspace.state().get("day", _day))
+	return tr("elec_panel.result_group") % [work_name, day]
+
+
+func _render_batch(group: Control, batch: Dictionary, idx: int, elec_records: Array, dates: Dictionary) -> void:
+	var prefix := "Elec" if idx == 0 else ("ElecBatch_%d_" % idx)
+	_group_result(group, _batch_heading(batch, elec_records, dates), "NoteLabel", "ElecBatchHeading_%d" % idx)
+	if batch.get("voltage") is Dictionary:
+		_group_result(group, tr("elec_panel.reading.voltage") % _measure_text(batch.voltage, 1.0, 3), "MonoLabel", prefix + "Voltage")
+	var discharge: Variant = batch.get("discharge")
+	if discharge is Dictionary:
+		_render_run_readings(group, discharge, prefix + "Discharge")
+	var electrolysis: Variant = batch.get("electrolysis")
+	if electrolysis is Dictionary:
+		_render_run_readings(group, electrolysis, prefix + "Electrolysis")
+	for tag: String in ["cathode_gas", "anode_gas"]:
+		for gas: Dictionary in batch.get("gas", []):
+			if str(gas.get("tag", "")) == tag and gas.get("volume") is Dictionary:
+				var vol := _measure_text(gas.volume, 1e6, 1)
+				var temp := _temp_text(gas.get("temperature"))
+				var kpa := "%.1f" % float(gas.get("pressure_kpa", 101.325))
+				_group_result(group, tr("elec_panel.obs." + tag) + "　" + (tr("elec_panel.reading.gas") % [vol, temp, kpa]), "MonoLabel", prefix + "Gas_" + tag)
+	var weighed: Array = batch.get("weighed", [])
+	for side_key: String in ["cathode", "anode"]:
+		for item: Dictionary in weighed:
+			if str(item.get("side", "")) == side_key and item.get("reading") is Dictionary:
+				_group_result(group, tr("elec_panel.obs." + side_key) + "　" + (tr("elec_panel.reading.balance") % _measure_text(item.reading, 1000.0, 3)), "MonoLabel", prefix + "Weigh_" + side_key)
+	var cal_idx := 0
+	for inst_id: Variant in batch.get("calibrated", []):
+		cal_idx += 1
+		_group_result(group, _instrument_label(str(inst_id)) + "　" + tr("lab_bench.measurement_parts.calibration"), "NoteLabel", "%sCalibrated_%d" % [prefix, cal_idx])
+	var seen_index := 0
+	for entry: Dictionary in batch.get("seen", []):
+		var key := str(entry.get("key", ""))
+		var view: Variant = entry.get("view")
+		if not view is Dictionary: continue
+		if view.has("cell"):
+			for line: String in View.elec_cell_lines(view.cell):
+				seen_index += 1
+				_group_result(group, line, "NoteLabel", "%sCellObs_%d" % [prefix, seen_index])
+		elif view.has("lot"):
+			var lot_label := lot_name(str(entry.get("target", "")), key, entry.get("material"))
+			seen_index += 1
+			_group_result(group, View.elec_observation_text(lot_label, view), "NoteLabel", "%sLotObs_%d" % [prefix, seen_index])
+	var has_run := discharge is Dictionary or electrolysis is Dictionary
+	if has_run:
+		_group_result(group, tr("elec_panel.note.exchange_current"), "MutedLabel", prefix + "NoteExchange")
+	if bool(batch.get("viscosity_warning", false)):
+		_group_result(group, tr("elec_panel.note.viscosity"), "MutedLabel", prefix + "NoteViscosity")
+	if has_run:
+		_group_result(group, tr("elec_panel.note.heat_capacity"), "MutedLabel", prefix + "NoteHeat")
 
 
 func _render_results(bench: Dictionary) -> void:
 	View.clear(results)
-	var viscosity := false
-	if active_tab == "battery":
-		if bench.get("voltage") is Dictionary:
-			_result(tr("elec_panel.reading.voltage") % _measure_text(bench.voltage, 1.0, 3), "MonoLabel", "ElecVoltage")
-		var discharge: Variant = bench.get("discharge")
-		if discharge is Dictionary:
-			_render_run_readings(discharge, "ElecDischarge")
-			viscosity = bool(discharge.get("viscosity_warning", false))
-	else:
-		var electrolysis: Variant = bench.get("electrolysis")
-		if electrolysis is Dictionary:
-			_render_run_readings(electrolysis, "ElecElectrolysis")
-			viscosity = bool(electrolysis.get("viscosity_warning", false))
-		for tag: String in ["cathode_gas", "anode_gas"]:
-			for gas: Dictionary in bench.get("gas", []):
-				if str(gas.get("tag", "")) == tag and gas.get("volume") is Dictionary:
-					var vol := _measure_text(gas.volume, 1e6, 1)
-					var temp := _temp_text(gas.get("temperature"))
-					var kpa := "%.1f" % float(gas.get("pressure_kpa", 101.325))
-					_result(tr("elec_panel.obs." + tag) + "　" + (tr("elec_panel.reading.gas") % [vol, temp, kpa]), "MonoLabel", "ElecGas_" + tag)
-	var weighed: Array = bench.get("weighed", [])
-	for side_key: String in ["cathode", "anode"]:
-		for item: Dictionary in weighed:
-			if str(item.get("kind", "")) == active_tab and str(item.get("side", "")) == side_key and item.get("reading") is Dictionary:
-				_result(tr("elec_panel.obs." + side_key) + "　" + (tr("elec_panel.reading.balance") % _measure_text(item.reading, 1000.0, 3)), "MonoLabel", "ElecWeigh_" + side_key)
-	var seen_index := 0
-	for entry: Dictionary in bench.get("seen", []):
-		var key := str(entry.get("key", ""))
-		var view: Variant = entry.get("view")
-		if not view is Dictionary: continue
-		if view.has("cell") and key == active_tab:
-			for line: String in View.elec_cell_lines(view.cell):
-				seen_index += 1
-				_result(line, "NoteLabel", "ElecCellObs_%d" % seen_index)
-		elif view.has("lot"):
-			var lot_label := lot_name(str(entry.get("target", "")), key, entry.get("material"))
-			seen_index += 1
-			_result(View.elec_observation_text(lot_label, view), "NoteLabel", "ElecLotObs_%d" % seen_index)
-	_result(tr("elec_panel.note.exchange_current"), "MutedLabel", "ElecNoteExchange")
-	if viscosity:
-		_result(tr("elec_panel.note.viscosity"), "MutedLabel", "ElecNoteViscosity")
-	_result(tr("elec_panel.note.heat_capacity"), "MutedLabel", "ElecNoteHeat")
+	var batches: Array = bench.get("batches", [])
+	if batches.is_empty(): return
+	var elec_records := _elec_records()
+	var dates: Dictionary = SandboxWorkspace.session.research_record_dates() if SandboxWorkspace.active and SandboxWorkspace.session != null and SandboxWorkspace.session.has_method("research_record_dates") else {}
+	var count := mini(3, batches.size())
+	for idx in count:
+		if idx > 0:
+			results.add_child(HSeparator.new())
+		var group := View.column(results)
+		group.name = "ElecBatch_%d" % idx
+		group.add_theme_constant_override("separation", 2)
+		_render_batch(group, batches[idx], idx, elec_records, dates)

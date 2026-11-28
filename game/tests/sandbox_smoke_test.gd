@@ -1714,6 +1714,10 @@ func elec() -> void:
 	for column in ["ElecSamplesScroll", "ElecOperationsScroll", "ElecNotebookScroll"]:
 		var scroll: Control = panel.find_child(column, true, false)
 		check(scroll != null and scroll.get_global_rect().end.x <= 1281, "ELEC1c three columns on the screen: " + column)
+	check((panel.find_child("PrepareSolventLabel", true, false) as Label).text == tr("elec_panel.prepare_solvent"), "ELEC1c prepare_solvent heading shown")
+	check((panel.find_child("PrepareSaltLabel", true, false) as Label).text == tr("elec_panel.prepare_salt"), "ELEC1c prepare_salt heading shown")
+	check((panel.find_child("ElectrolysisBathLabel", true, false) as Label).text == tr("elec_panel.bath_liquid"), "ELEC1c bath_liquid heading shown")
+	check(absf(panel.prepare_solvent_grams.value - 100.0) < 1e-6 and absf(panel.cell_anode_grams.value - 15.0) < 1e-6, "ELEC1c gram spinboxes keep exact whole grams without 0.01 snap")
 	check(panel.tab_battery.button_pressed and panel.tab_battery.text == tr("elec_panel.tab.battery") and panel.tab_electrolysis.text == tr("elec_panel.tab.electrolysis"), "ELEC1c battery and electrolysis tabs")
 	var expected_stocks := [
 		tr("elec_panel.name.zinc_plate"), tr("elec_panel.name.copper_plate"), tr("elec_panel.name.platinum_strip"), tr("elec_panel.name.graphite_rod"),
@@ -1770,6 +1774,8 @@ func elec() -> void:
 	panel.role.select(0)
 	panel.refresh()
 	await frames()
+	var bat_head := panel.find_child("ElecBatchHeading_0", true, false) as Label
+	check(bat_head != null and bat_head.text.begins_with(tr("research_work.job.panel_name") % [tr("elec_panel.title"), tr("elec_panel.discharge")]), "ELEC1c newest batch heading shows discharge job name")
 	var bat_text := met1c_text(panel.results)
 	check(bat_text.contains(" V") and bat_text.contains(" A") and bat_text.contains(" C") and bat_text.contains(tr("elec_panel.note.viscosity")), "ELEC1c battery readings and viscosity warning shown")
 	check(met1c_text(panel.records).contains(tr("saved_text.elec.discharge")) and met1c_text(panel.records).contains(tr("saved_text.elec.emf")), "ELEC1c records show discharge and EMF methods")
@@ -1783,19 +1789,32 @@ func elec() -> void:
 	if elec1c_request(panel, "prepare solution and 3rd Daniell cell"): await elec1c_deliver(panel)
 	check(elec1c_choose_option(panel.source_choice, tr("elec_panel.name.prepared_copper_sulfate")), "ELEC1c prepared copper sulfate listed")
 
-	# 4. Copper coulometer with power supply (0.25 A, 0.5 min) -> both electrodes weighed + fresh copper deposit.
+	# 4. Copper coulometer: calibrate ammeter, assemble & pre-weigh both Cu electrodes, then 0.25 A x 1.0 min -> Faraday Δm ≈ ± Q*63.546/(2F).
 	panel.tab_electrolysis.pressed.emit()
 	await frames()
 	check(panel.tab_electrolysis.button_pressed, "ELEC1c switched to electrolysis tab")
+	check(elec1c_choose_option(panel.instrument_choice, tr("elec_panel.instrument.ammeter")), "ELEC1c select ammeter")
 	check(elec1c_choose_option(panel.cell_anode, tr("elec_panel.name.copper_plate")), "ELEC1c choose Cu anode")
 	check(elec1c_choose_option(panel.cell_cathode, tr("elec_panel.name.copper_plate")), "ELEC1c choose Cu cathode")
 	check(elec1c_choose_option(panel.cell_bath, tr("elec_panel.name.cuso4_1m")), "ELEC1c choose CuSO4 1M bath")
 	panel.cell_anode_grams.value = 20.0
 	panel.cell_cathode_grams.value = 20.0
 	panel.cell_bath_grams.value = 200.0
-	panel.supply_current.value = 0.25
-	panel.supply_minutes.value = 0.5
+	check(absf(panel.cell_anode_grams.value - 20.0) < 1e-6 and absf(panel.cell_cathode_grams.value - 20.0) < 1e-6 and absf(panel.cell_bath_grams.value - 200.0) < 1e-6, "ELEC1c copper setup keeps exact 20.0 g and 200.0 g")
+	(panel.find_child("ElecCalibrate", true, false) as Button).pressed.emit()
 	(panel.find_child("AssembleElectrolysis", true, false) as Button).pressed.emit()
+	(panel.find_child("WeighElectrolysis", true, false) as Button).pressed.emit()
+	if elec1c_request(panel, "copper coulometer calibrate and pre-weigh"): await elec1c_deliver(panel)
+	var pre_cat_g := 0.0
+	var pre_an_g := 0.0
+	for item: Dictionary in panel._bench().get("batches", [])[0].get("weighed", []):
+		if str(item.get("side", "")) == "cathode": pre_cat_g = float(item.reading.value) * 1000.0
+		elif str(item.get("side", "")) == "anode": pre_an_g = float(item.reading.value) * 1000.0
+	check(absf(pre_cat_g - 20.0) < 0.001 and absf(pre_an_g - 20.0) < 0.001, "ELEC1c pre-electrolysis weights are exact 20.000 g (%s, %s)" % [pre_cat_g, pre_an_g])
+
+	panel.supply_current.value = 0.25
+	panel.supply_minutes.value = 1.0
+	check(absf(panel.supply_current.value - 0.25) < 1e-6 and absf(panel.supply_minutes.value - 1.0) < 1e-6, "ELEC1c supply current and minutes keep exact values")
 	(panel.find_child("ElectrolyzeSupply", true, false) as Button).pressed.emit()
 	(panel.find_child("WeighElectrolysis", true, false) as Button).pressed.emit()
 	(panel.find_child("ObserveElectrolysis", true, false) as Button).pressed.emit()
@@ -1803,7 +1822,20 @@ func elec() -> void:
 	var cat_lbl := panel.find_child("ElecWeigh_cathode", true, false) as Label
 	var an_lbl := panel.find_child("ElecWeigh_anode", true, false) as Label
 	check(cat_lbl != null and an_lbl != null and cat_lbl.text.begins_with(tr("elec_panel.obs.cathode")) and an_lbl.text.begins_with(tr("elec_panel.obs.anode")), "ELEC1c both electrodes weighed")
-	check(met1c_text(panel.results).contains(tr("elec_panel.obs.fresh_copper_deposit")), "ELEC1c fresh copper deposit observed")
+	var cu_batch: Dictionary = panel._bench().get("batches", [])[0]
+	var charge_c := float(cu_batch.electrolysis.charge_c)
+	var post_cat_g := 0.0
+	var post_an_g := 0.0
+	for item: Dictionary in cu_batch.get("weighed", []):
+		if str(item.get("side", "")) == "cathode": post_cat_g = float(item.reading.value) * 1000.0
+		elif str(item.get("side", "")) == "anode": post_an_g = float(item.reading.value) * 1000.0
+	var dm_cat_mg := (post_cat_g - pre_cat_g) * 1000.0
+	var dm_an_mg := (post_an_g - pre_an_g) * 1000.0
+	var faraday_mg := charge_c * 63.546 / (2.0 * 96485.33212) * 1000.0
+	check(absf(charge_c - 15.0) < 0.2 and dm_cat_mg > 4.0 and dm_an_mg < -4.0 and absf(dm_cat_mg - faraday_mg) < 0.25 and absf(-dm_an_mg - faraday_mg) < 0.25, "ELEC1c Faraday delta matches Q (%s mg vs +%s / %s mg)" % [faraday_mg, dm_cat_mg, dm_an_mg])
+	var batch0 := panel.find_child("ElecBatch_0", true, false) as Control
+	var batch1 := panel.find_child("ElecBatch_1", true, false) as Control
+	check(batch0 != null and batch1 != null and met1c_text(batch0).contains(tr("elec_panel.obs.fresh_copper_deposit")), "ELEC1c fresh copper deposit observed in copper batch")
 	check(met1c_text(panel.records).contains(tr("saved_text.elec.electrolysis").format({"source": tr("elec_panel.source.supply")})), "ELEC1c power supply electrolysis recorded")
 	elec1c_clean(panel, "copper coulometer")
 	await panel._scroll_to_results()
@@ -1824,8 +1856,11 @@ func elec() -> void:
 	(panel.find_child("ElectrolyzeBattery", true, false) as Button).pressed.emit()
 	(panel.find_child("ObserveElectrolysis", true, false) as Button).pressed.emit()
 	if elec1c_request(panel, "battery water electrolysis"): await elec1c_deliver(panel)
-	var water_text := met1c_text(panel.results)
-	check(water_text.contains(tr("elec_panel.note.power_supply")) == false and met1c_text(panel.electrolysis_center).contains(tr("elec_panel.note.power_supply")), "ELEC1c power supply MutedLabel sits under supply op")
+	var water_batch := panel.find_child("ElecBatch_0", true, false) as Control
+	check(water_batch != null and panel.find_child("ElecBatch_2", true, false) != null and panel.find_child("ElecBatch_3", true, false) == null, "ELEC1c results show at most 3 work groups newest first")
+	var water_text := met1c_text(water_batch)
+	check(not water_text.contains(tr("elec_panel.reading.balance").split(" ")[0]), "ELEC1c water electrolysis group has no leftover copper balance weights")
+	check(met1c_text(panel.results).contains(tr("elec_panel.note.power_supply")) == false and met1c_text(panel.electrolysis_center).contains(tr("elec_panel.note.power_supply")), "ELEC1c power supply MutedLabel sits under supply op")
 	check(water_text.contains(tr("elec_panel.obs.cathode_gas")) and water_text.contains(tr("elec_panel.note.viscosity")), "ELEC1c water electrolysis bubbling & battery viscosity note")
 	elec1c_clean(panel, "water electrolysis")
 	await panel._scroll_to_results()
@@ -1846,8 +1881,11 @@ func elec() -> void:
 			an_ml = float(g.volume.value) * 1e6
 			an_err = float(g.volume.maximum_error) * 1e6
 	check(cat_ml > 0.7 and an_ml > 0.3 and absf(cat_ml - 2.0 * an_ml) <= cat_err + 2.0 * an_err + 0.05, "ELEC1c gas volume ratio ~2:1 (%s vs %s)" % [cat_ml, an_ml])
-	var gas_text := met1c_text(panel.results)
+	var gas_batch := panel.find_child("ElecBatch_0", true, false) as Control
+	var gas_text := met1c_text(gas_batch)
 	check(gas_text.contains(" mL（") and gas_text.contains("kPa"), "ELEC1c gas burette reading shown")
+	check(not gas_text.contains(tr("elec_panel.note.viscosity")) and not gas_text.contains(tr("elec_panel.reading.balance").split(" ")[0]), "ELEC1c gas group has no CuSO4 viscosity note or balance lines")
+	check(panel.find_child("ElecBatch_2", true, false) != null and panel.find_child("ElecBatch_3", true, false) == null, "ELEC1c gas screen caps results to 3 newest work groups")
 	elec1c_clean(panel, "gas volume")
 	await panel._scroll_to_results()
 	await elec1c_capture("gas")

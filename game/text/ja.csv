@@ -3051,6 +3051,10 @@ elec_panel.note.exchange_current,電極の反応の速さ（交換電流密度�
 elec_panel.note.viscosity,濃い硫酸銅・硫酸亜鉛の液の粘りは近似です。
 elec_panel.note.heat_capacity,液と気体の熱容量は、温度の範囲で一定として計算しています。
 elec_panel.predict_emf,予測する起電力 %s V
+elec_panel.result_group,%s（第 %d 日）
+elec_panel.prepare_solvent,溶かす水
+elec_panel.prepare_salt,溶かす結晶
+elec_panel.bath_liquid,槽の液
 saved_text.elec.emf,起電力の測定
 saved_text.elec.discharge,電池の放電
 saved_text.elec.electrolysis,電気分解（{source}）

@@ -53,6 +53,15 @@ fn elements() -> &'static ElementTable {
     TABLE.get_or_init(|| ElementTable::builtin().expect("bundled element table"))
 }
 
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WorkBatch {
+    start: usize,
+    end: usize,
+    #[serde(default)]
+    action: Option<String>,
+}
+
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ElecFile {
@@ -60,6 +69,8 @@ struct ElecFile {
     experiment: Option<ExperimentRecord>,
     #[serde(default)]
     claim: Option<u64>,
+    #[serde(default)]
+    works: Vec<WorkBatch>,
 }
 
 /// One step in an ELEC1c draft (`work_now`, `start_work`, `start_estimate`).
@@ -642,13 +653,87 @@ fn run_view(s: &RecordedStep, duration_s: f64) -> Value {
     })
 }
 
-fn readings_view(file: &ElecFile, lab: &Lab) -> Value {
+fn step_action(step: &Step) -> &'static str {
+    match step {
+        Step::PrepareSolution { .. } => "prepare_solution",
+        Step::AssembleDaniell { .. } => "assemble_daniell",
+        Step::AssembleElectrolysis { .. } => "assemble_electrolysis",
+        Step::MeasureVoltage => "measure_voltage",
+        Step::Discharge { .. } => "discharge",
+        Step::ElectrolyzeBattery { .. } => "electrolyze_battery",
+        Step::ElectrolyzeSupply { .. } => "electrolyze_supply",
+        Step::WeighElectrodes { .. } => "weigh_electrodes",
+        Step::MeasureGas => "measure_gas",
+        Step::Disassemble { .. } => "disassemble",
+        Step::Observe { .. } => "observe",
+        Step::Calibrate { .. } => "calibrate",
+    }
+}
+
+fn draft_action(steps: &[Step]) -> &'static str {
+    const MAIN: [&str; 6] = [
+        "electrolyze_battery",
+        "electrolyze_supply",
+        "discharge",
+        "measure_voltage",
+        "weigh_electrodes",
+        "measure_gas",
+    ];
+    for step in steps {
+        let action = step_action(step);
+        if MAIN.contains(&action) {
+            return action;
+        }
+    }
+    steps.first().map_or("prepare_solution", step_action)
+}
+
+fn op_action(op: &Operation) -> &'static str {
+    match op {
+        Operation::ElectrolyzeWithBattery { .. } => "electrolyze_battery",
+        Operation::ElectrolyzeWithPowerSupply { .. } => "electrolyze_supply",
+        Operation::DischargeDaniellBattery { .. } => "discharge",
+        Operation::MeasureOpenCircuitVoltage { .. } => "measure_voltage",
+        Operation::WeighElectroElectrode { .. } => "weigh_electrodes",
+        Operation::MeasureElectroGasVolume { .. } => "measure_gas",
+        Operation::AssembleDaniellCell { .. } => "assemble_daniell",
+        Operation::AssembleElectrolysisCell { .. } => "assemble_electrolysis",
+        Operation::PrepareElectroSolution { .. } => "prepare_solution",
+        Operation::DisassembleElectroCell { .. } => "disassemble",
+        Operation::ObserveElectro { .. } => "observe",
+        Operation::Calibrate { .. } => "calibrate",
+        _ => "prepare_solution",
+    }
+}
+
+fn infer_slice_action(slice: &[RecordedStep]) -> &'static str {
+    const MAIN: [&str; 6] = [
+        "electrolyze_battery",
+        "electrolyze_supply",
+        "discharge",
+        "measure_voltage",
+        "weigh_electrodes",
+        "measure_gas",
+    ];
+    for s in slice {
+        let action = op_action(&s.operation);
+        if MAIN.contains(&action) {
+            return action;
+        }
+    }
+    slice
+        .first()
+        .map_or("prepare_solution", |s| op_action(&s.operation))
+}
+
+fn slice_readings(slice: &[RecordedStep], lab: &Lab) -> Value {
     let mut voltage = Value::Null;
     let mut discharge = Value::Null;
     let mut electrolysis = Value::Null;
     let mut weighed: Vec<Value> = Vec::new();
     let mut gas: Vec<Value> = Vec::new();
     let mut seen: Vec<Value> = Vec::new();
+    let mut calibrated: Vec<String> = Vec::new();
     let kind_of = |id: &str| -> &'static str {
         match tag_of(id) {
             "daniell" => "battery",
@@ -656,7 +741,7 @@ fn readings_view(file: &ElecFile, lab: &Lab) -> Value {
             _ => "",
         }
     };
-    for s in steps(file).iter().rev() {
+    for s in slice.iter().rev() {
         match &s.operation {
             Operation::MeasureOpenCircuitVoltage { .. } if voltage.is_null() => {
                 voltage = find(s, Unit::Volt).map_or(Value::Null, reading_json);
@@ -705,7 +790,10 @@ fn readings_view(file: &ElecFile, lab: &Lab) -> Value {
                 } else {
                     kind_of(target)
                 };
-                if seen.iter().any(|v| v["key"] == key) {
+                if seen
+                    .iter()
+                    .any(|v| v["key"] == key && v["target"] == *target)
+                {
                     continue;
                 }
                 for o in &s.result.observations {
@@ -719,9 +807,15 @@ fn readings_view(file: &ElecFile, lab: &Lab) -> Value {
                     }
                 }
             }
+            Operation::Calibrate { instrument, .. }
+                if !calibrated.iter().any(|x| x == instrument) =>
+            {
+                calibrated.push(instrument.clone());
+            }
             _ => {}
         }
     }
+    calibrated.reverse();
     let viscosity_warning = discharge["viscosity_warning"].as_bool().unwrap_or(false)
         || electrolysis["viscosity_warning"].as_bool().unwrap_or(false);
     json!({
@@ -731,8 +825,46 @@ fn readings_view(file: &ElecFile, lab: &Lab) -> Value {
         "weighed": weighed,
         "gas": gas,
         "seen": seen,
+        "calibrated": calibrated,
         "viscosity_warning": viscosity_warning,
     })
+}
+
+fn readings_view(file: &ElecFile, lab: &Lab) -> Value {
+    const MAX_SHOWN_BATCHES: usize = 3;
+    let all_steps = steps(file);
+    let mut out = slice_readings(all_steps, lab);
+    let mut batches = Vec::new();
+    if file.works.is_empty() {
+        if !all_steps.is_empty() {
+            let mut item = slice_readings(all_steps, lab);
+            item["batch_index"] = json!(0);
+            item["batch_count"] = json!(1);
+            item["action"] = json!(infer_slice_action(all_steps));
+            batches.push(item);
+        }
+    } else {
+        let total = file.works.len();
+        for (idx, w) in file.works.iter().enumerate().rev().take(MAX_SHOWN_BATCHES) {
+            let start = w.start.min(all_steps.len());
+            let end = w.end.min(all_steps.len());
+            if start >= end {
+                continue;
+            }
+            let slice = &all_steps[start..end];
+            let mut item = slice_readings(slice, lab);
+            let action = w
+                .action
+                .as_deref()
+                .unwrap_or_else(|| infer_slice_action(slice));
+            item["batch_index"] = json!(idx);
+            item["batch_count"] = json!(total);
+            item["action"] = json!(action);
+            batches.push(item);
+        }
+    }
+    out["batches"] = Value::Array(batches);
+    out
 }
 
 /// Containers and cells on the bench (IDs, tags and materials; amounts of
@@ -774,9 +906,22 @@ fn work_on(
     steps: &[Step],
 ) -> Result<(String, Vec<String>), Fail> {
     let before = serde_json::to_string(&file).map_err(reason)?;
+    let start = self::steps(&file).len();
+    let action = Some(draft_action(steps).to_owned());
+    let batch_index = file.works.len();
     let mut stages = Vec::with_capacity(steps.len());
     for step in steps {
         run_step(&mut file, &mut live_lab, step)?;
+        let end = self::steps(&file).len();
+        if file.works.len() == batch_index {
+            file.works.push(WorkBatch {
+                start,
+                end,
+                action: action.clone(),
+            });
+        } else {
+            file.works[batch_index].end = end;
+        }
         stages.push(serde_json::to_string(&file).map_err(reason)?);
     }
     Ok((before, stages))
@@ -797,6 +942,7 @@ impl ElecSession {
         let lab = electro::panel_lab(serial).map_err(reason)?;
         self.file.serial = serial;
         self.file.experiment = Some(lab.record());
+        self.file.works.clear();
         self.live_lab = Some(lab);
         Ok(())
     }
@@ -1232,6 +1378,140 @@ mod tests {
         let (restored, restored_lab) = restore(&encoded).unwrap();
         assert_eq!(restored_lab.unwrap().state(), lab.unwrap().state());
         assert_eq!(restored.serial, file.serial);
+    }
+
+    fn apply_work(file: &mut ElecFile, lab: &mut Option<Lab>, steps: &[Step]) {
+        let (_, stages) = work_on(file.clone(), lab.clone(), steps)
+            .unwrap_or_else(|e| panic!("{steps:?}: {e:?}"));
+        let (next_file, next_lab) = restore(stages.last().unwrap()).unwrap();
+        *file = next_file;
+        *lab = next_lab;
+    }
+
+    #[test]
+    fn copper_coulometer_faraday_and_work_batches() {
+        let mut file = ElecFile::default();
+        let mut lab = None;
+        ensure_lab(&mut file, &mut lab).unwrap();
+        // 1. Calibrate instruments & assemble 3 Daniell cells across separate batches.
+        apply_work(
+            &mut file,
+            &mut lab,
+            &[Step::Calibrate {
+                instrument: electro::AMMETER.into(),
+            }],
+        );
+        apply_work(&mut file, &mut lab, &[daniell(), daniell(), daniell()]);
+        // 2. Assemble Cu/Cu/CuSO4(1M) coulometer and weigh BEFORE electrolysis.
+        apply_work(
+            &mut file,
+            &mut lab,
+            &[
+                Step::AssembleElectrolysis {
+                    anode: electro::COPPER_PLATE.into(),
+                    anode_grams: 20.0,
+                    cathode: electro::COPPER_PLATE.into(),
+                    cathode_grams: 20.0,
+                    bath: electro::CUSO4_1M.into(),
+                    bath_grams: 200.0,
+                },
+                Step::WeighElectrodes {
+                    cell: "auto:electrolysis".into(),
+                },
+            ],
+        );
+        let side_kg = |batch: &Value, s: &str| {
+            batch["weighed"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|w| w["side"] == s)
+                .unwrap()["reading"]["value"]
+                .as_f64()
+                .unwrap()
+        };
+        let b_pre = bench(&file, &lab);
+        let pre_batch = &b_pre["batches"][0];
+        assert_eq!(pre_batch["action"], json!("weigh_electrodes"));
+        let pre_cathode = side_kg(pre_batch, "cathode");
+        let pre_anode = side_kg(pre_batch, "anode");
+        assert!((pre_cathode - 0.020).abs() < 1e-6);
+        assert!((pre_anode - 0.020).abs() < 1e-6);
+
+        // 3. Electrolyze at 0.25 A for 1.0 min (15.0 C) and weigh AFTER electrolysis.
+        apply_work(
+            &mut file,
+            &mut lab,
+            &[
+                Step::ElectrolyzeSupply {
+                    current_a: 0.25,
+                    minutes: 1.0,
+                },
+                Step::WeighElectrodes {
+                    cell: "auto:electrolysis".into(),
+                },
+                Step::Observe {
+                    target: "auto:electrolysis".into(),
+                },
+            ],
+        );
+        let b_cu = bench(&file, &lab);
+        let cu_batch = &b_cu["batches"][0];
+        assert_eq!(cu_batch["action"], json!("electrolyze_supply"));
+        assert_eq!(cu_batch["viscosity_warning"], json!(true));
+        let charge_c = cu_batch["electrolysis"]["charge_c"].as_f64().unwrap();
+        let dm_cathode = side_kg(cu_batch, "cathode") - pre_cathode;
+        let dm_anode = side_kg(cu_batch, "anode") - pre_anode;
+        let expected_kg = charge_c * 63.546e-3 / (2.0 * 96485.33212);
+        assert!(dm_cathode > 0.0 && dm_anode < 0.0);
+        assert!(
+            (dm_cathode - expected_kg).abs() < 1e-6,
+            "{dm_cathode} vs {expected_kg}"
+        );
+        assert!(
+            (dm_anode + expected_kg).abs() < 1e-6,
+            "{dm_anode} vs -{expected_kg}"
+        );
+
+        // 4. Water electrolysis (H2SO4) then gas measurement: at most 3 batches, newest first, no bleed.
+        apply_work(
+            &mut file,
+            &mut lab,
+            &[
+                Step::Disassemble {
+                    cell: "auto:electrolysis".into(),
+                },
+                Step::AssembleElectrolysis {
+                    anode: electro::PLATINUM_STRIP.into(),
+                    anode_grams: 15.0,
+                    cathode: electro::PLATINUM_STRIP.into(),
+                    cathode_grams: 15.0,
+                    bath: electro::H2SO4_1M.into(),
+                    bath_grams: 200.0,
+                },
+                Step::ElectrolyzeBattery {
+                    cells: 3,
+                    series: true,
+                    minutes: 2.0,
+                },
+                Step::Observe {
+                    target: "auto:electrolysis".into(),
+                },
+            ],
+        );
+        apply_work(&mut file, &mut lab, &[Step::MeasureGas]);
+        let b_gas = bench(&file, &lab);
+        let batches = b_gas["batches"].as_array().unwrap();
+        assert_eq!(batches.len(), 3);
+        assert_eq!(batches[0]["action"], json!("measure_gas"));
+        assert_eq!(batches[0]["gas"].as_array().unwrap().len(), 2);
+        assert!(batches[0]["weighed"].as_array().unwrap().is_empty());
+        assert_eq!(batches[0]["viscosity_warning"], json!(false));
+        assert_eq!(batches[1]["action"], json!("electrolyze_battery"));
+        assert!(batches[1]["weighed"].as_array().unwrap().is_empty());
+        assert!(batches[1]["gas"].as_array().unwrap().is_empty());
+        assert_eq!(batches[2]["action"], json!("electrolyze_supply"));
+        assert_eq!(batches[2]["weighed"].as_array().unwrap().len(), 2);
     }
 
     #[test]
