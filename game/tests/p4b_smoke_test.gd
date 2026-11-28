@@ -13,6 +13,7 @@ extends SceneTree
 ## same recovery sentence. With a directory it also saves loc1-*.png.
 const Uncertainty = preload("res://scripts/uncertainty_text.gd")
 const Fixture = preload("res://tests/m14_fixture.gd")
+const BenchMenu = preload("res://tests/bench_menu.gd")
 var checks := 0
 var failures := 0
 var output := ""
@@ -124,9 +125,13 @@ func heading_while_open(scene: String, opener: String, capture: String) -> void:
 	var bar_buttons := buttons(view.find_child("SandboxBar", true, false))
 	var bar_before := states(bar_buttons)
 	check(heading_buttons.size() >= 2 and bar_buttons.size() >= 5, scene + ": heading (%d) and top bar (%d) buttons" % [heading_buttons.size(), bar_buttons.size()])
+	# UI4: the bench's screens are items of its 「実験の画面 ▾」 menu; the
+	# notebook and facility keep their buttons.
 	var open := row.find_child(opener, true, false) as Button
-	if not check(open != null and not open.disabled, scene + ": " + opener + " can be pressed"): return
-	open.pressed.emit()
+	if open != null:
+		if not check(not open.disabled, scene + ": " + opener + " can be pressed"): return
+		open.pressed.emit()
+	elif not check(BenchMenu.choose(view, opener), scene + ": " + opener + " can be chosen from the menu"): return
 	await settle()
 	var layer := view.get_node_or_null("ToolPanelLayer")
 	if not check(layer != null, scene + ": the panel opens"): return

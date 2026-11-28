@@ -1,5 +1,6 @@
 extends SceneTree
 const T = preload("res://tests/text_check.gd")
+const BenchMenu = preload("res://tests/bench_menu.gd")
 ## Exercises the real Rust boundary from GDScript; exits nonzero on any failure.
 
 var failures := 0
@@ -216,8 +217,13 @@ func _test_ui() -> void:
 	check(not view.error_label.text.is_empty(), "UI displays error feedback")
 	for frame in range(3):
 		await process_frame
-	var soap_button := view.find_child("OpenSoap", true, false) as Button
-	check(soap_button != null and soap_button.text == str(TranslationServer.translate("soap_panel.title")), "Bench header exposes soap panel button")
+	# UI4: the experiment screens are one 「実験の画面 ▾」 menu in the header.
+	var menu := BenchMenu.menu(view)
+	check(menu != null and menu.text == str(TranslationServer.translate("lab_bench.build_header.experiment_screens")), "Bench header has the experiment screens menu")
+	check(BenchMenu.text(view, "OpenSoap") == str(TranslationServer.translate("soap_panel.title")), "The menu lists the soap panel")
+	check(view.find_child("OpenSoap", true, false) == null, "No separate soap button is left in the header")
+	check(menu != null and menu.focus_mode == Control.FOCUS_ALL and not menu.flat, "The menu is a framed button that takes keyboard focus")
+	check(menu != null and Rect2(0, 0, 1280, 720).encloses(menu.get_global_rect()) and Rect2(0, 0, 1280, 720).encloses((view.find_child("ResetExperiment", true, false) as Control).get_global_rect()), "The menu and the reset button stay on the screen")
 	_check_layout(view)
 	var visible_rows := 0
 	for row: Control in view._log_rows.get_children():
