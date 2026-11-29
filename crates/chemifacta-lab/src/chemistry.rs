@@ -320,6 +320,17 @@ impl Chemistry {
                 *elements_mol.entry(e).or_insert(0.0) += n;
             }
         }
+        // PET1c oil lots and rock samples.
+        if !bench.petroleum_lots.is_empty() || !bench.petroleum_rocks.is_empty() {
+            let oils: Vec<_> = bench.petroleum_lots.values().collect();
+            let rocks: Vec<_> = bench.petroleum_rocks.values().map(|r| &r.lot).collect();
+            for (key, n) in
+                chemifacta_core::petroleum_refining::totals(&oils, &rocks, &self.elements)
+                    .map_err(crate::petroleum::pet)?
+            {
+                *elements_mol.entry(key).or_insert(0.0) += n;
+            }
+        }
         for cell in bench.electro_cells.values() {
             for (e, n) in cell.element_mol(&self.elements).map_err(core_error)? {
                 *elements_mol.entry(e).or_insert(0.0) += n;

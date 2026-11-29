@@ -4,18 +4,20 @@
 //! remaining stock of a reservoir or bed, or a result not yet reported
 //! (`Region::petroleum_known`). Refusals are `{"ok": false, "error":
 //! {"kind": "petroleum", "code": …}}` with the codes of
-//! `PetroleumRefusal::code` plus `funds` (with `required` silver) and
-//! `factory_site`.
+//! `PetroleumRefusal::code` plus `funds` (with `required` silver),
+//! `factory_site`, `amount` and `bench` (PET1c, with the bench's `reason`).
 use super::*;
-use crate::planet_view::Refusal;
+use crate::{petroleum_lab_session::PetroleumLabSession, planet_view::Refusal};
+use chemifacta_core::metallurgy::lot::{Component, Lot, species_molar_mass_formula};
+use chemifacta_core::petroleum_refining::{OilOrigin, PetroleumSample, RockGround, RockSample};
 use chemifacta_economy::regional::{
     BedPit, DrillQuote, MineSettings, OilWell, PitQuote, RegionalError, RegionalIndustry, Rig,
     WellQuote,
 };
 use chemifacta_planet::{PlanetError, RegionNumber};
 use chemifacta_world::{
-    CrudeAssay, Finding, KnownHole, KnownHoleState, KnownMap, KnownNote, PetroleumData,
-    PetroleumKnown, Position, Reading, Region, SeepAssay,
+    BedKind, CrudeAssay, CrudeFamily, Finding, KnownHole, KnownHoleState, KnownMap, KnownNote,
+    PetroleumData, PetroleumKnown, Position, Reading, Region, SeepAssay,
 };
 
 enum Refused {
@@ -58,6 +60,122 @@ fn reply(result: Result<Value, Refused>) -> VarDictionary {
             dictionary(json!({"ok": false, "error": code}))
         }
         Err(Refused::Other(refusal)) => planet_response(Err(refusal)),
+    }
+}
+
+/// What goes to the petroleum bench from a region.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum SampleSource {
+    /// The tank filled by a well.
+    Crude,
+    /// The rock piled by a pit.
+    Rock,
+    /// The warehouse of a lead-chamber factory.
+    Acid,
+}
+
+impl SampleSource {
+    fn parse(code: &str) -> Option<Self> {
+        match code {
+            "crude" => Some(Self::Crude),
+            "rock" => Some(Self::Rock),
+            "acid" => Some(Self::Acid),
+            _ => None,
+        }
+    }
+}
+
+/// The H2SO4 and water of a chamber acid lot.
+fn acid_sample(lot: &Lot) -> chemifacta_planet::Result<PetroleumSample> {
+    let invalid = || PlanetError::Invalid("petroleum bench sample: acid lot".into());
+    let table = chemifacta_core::element::ElementTable::builtin().map_err(|_| invalid())?;
+    let (mut h2so4_kg, mut water_kg) = (0.0, 0.0);
+    for component in &lot.components {
+        let Component::Chemical { formula, mol, .. } = component else {
+            return Err(invalid());
+        };
+        let molar = species_molar_mass_formula(formula, &table).map_err(|_| invalid())?;
+        match formula.as_str() {
+            "H2SO4" => h2so4_kg += mol * molar,
+            "H2O" => water_kg += mol * molar,
+            _ => return Err(invalid()),
+        }
+    }
+    Ok(PetroleumSample::Acid { h2so4_kg, water_kg })
+}
+
+/// PET1c: give out `grams` of the crude in the tank filled by well `id`, of
+/// the rock piled by pit `id`, or of the acid in the warehouse of the
+/// lead-chamber factory `id`, as a sample for the petroleum bench. The bench
+/// gets the crude's make-up, or the rock with what a retort can win from its
+/// bed; neither is shown to the player.
+fn bench_sample(
+    region: &Region,
+    industry: &mut RegionalIndustry,
+    source: SampleSource,
+    id: u64,
+    grams: u64,
+) -> chemifacta_planet::Result<PetroleumSample> {
+    if source == SampleSource::Acid {
+        return acid_sample(&industry.issue_chamber_acid(id, grams)?);
+    }
+    let missing = |what: &str| PlanetError::Invalid(format!("petroleum bench sample: no {what}"));
+    let system = &region
+        .petroleum()
+        .ok_or_else(|| missing("petroleum record"))?
+        .system;
+    // The tank or pile is read before it is drawn on (an emptied one goes).
+    let tank = industry
+        .petroleum_works()
+        .tanks()
+        .get(&id)
+        .map(|t| t.structure);
+    let pile = industry
+        .petroleum_works()
+        .piles()
+        .get(&id)
+        .map(|p| (p.bed, p.kind));
+    let one_matrix = |lot: &Lot| match lot.components.as_slice() {
+        [
+            Component::Matrix {
+                mass_kg,
+                mass_fractions,
+                ..
+            },
+        ] => Some((*mass_kg, mass_fractions.clone())),
+        _ => None,
+    };
+    if source == SampleSource::Crude {
+        let lot = industry.issue_crude(region, id, grams)?;
+        let family = tank
+            .and_then(|s| system.structure(s))
+            .and_then(|s| s.family)
+            .ok_or_else(|| missing("crude family"))?;
+        let (mass_kg, fractions) = one_matrix(&lot).ok_or_else(|| missing("crude lot"))?;
+        Ok(PetroleumSample::Crude {
+            origin: match family {
+                CrudeFamily::Paraffinic => OilOrigin::Paraffinic,
+                CrudeFamily::Naphthenic => OilOrigin::Naphthenic,
+                CrudeFamily::SourHeavy => OilOrigin::SourHeavy,
+            },
+            mass_kg,
+            fractions,
+        })
+    } else {
+        let lot = industry.issue_bed_rock(region, id, grams)?;
+        let (bed, kind) = pile.ok_or_else(|| missing("rock pile"))?;
+        let bed = system.bed(bed).ok_or_else(|| missing("organic bed"))?;
+        Ok(PetroleumSample::Rock(Box::new(RockSample {
+            lot,
+            ground: RockGround {
+                kind: match kind {
+                    BedKind::OilShale => OilOrigin::Shale,
+                    BedKind::CannelCoal => OilOrigin::Cannel,
+                },
+                oil_l_per_t: bed.oil_l_per_t,
+                ammonium_sulfate_g_per_t: bed.ammonium_sulfate_g_per_t,
+            },
+        })))
     }
 }
 
@@ -538,6 +656,48 @@ impl EconomySession {
         })())
     }
 
+    /// PET1c: carry `grams` from the tank filled by well `id` (`kind`:
+    /// `crude`), from the rock pile of pit `id` (`rock`) or from the acid
+    /// warehouse of lead-chamber factory `id` (`acid`) to the petroleum
+    /// bench. The stock is drawn only if the bench takes the sample.
+    /// Returns the bench container.
+    #[func]
+    fn send_petroleum_to_bench_in(
+        &mut self,
+        world: Gd<WorldSession>,
+        region: i64,
+        kind: GString,
+        id: i64,
+        grams: i64,
+        mut bench: Gd<PetroleumLabSession>,
+    ) -> VarDictionary {
+        if let Some(busy) = self.refuse_while_busy() {
+            return busy;
+        }
+        reply((|| {
+            let n = region_number(region)?;
+            let id = facility_id(id)?;
+            let grams = u64::try_from(grams)
+                .ok()
+                .filter(|g| *g > 0)
+                .ok_or_else(|| code("amount"))?;
+            let source =
+                SampleSource::parse(&kind.to_string()).ok_or_else(|| code("unknown_facility"))?;
+            self.petroleum_command(world, |planet| {
+                let sample = planet
+                    .with_region(n, |region, industry, _| {
+                        bench_sample(region, industry, source, id, grams)
+                    })
+                    .map_err(refused)?;
+                let container = bench
+                    .bind_mut()
+                    .receive_sample(sample)
+                    .map_err(|reason| Refused::Code(json!({"code": "bench", "reason": reason})))?;
+                Ok(json!({"region": n, "id": id, "grams": grams, "container": container}))
+            })
+        })())
+    }
+
     /// `action`: `cancel_drill`, `pause_well`, `resume_well`, `remove_well`,
     /// `pause_pit`, `resume_pit` or `remove_pit` on `id`. A resume returns
     /// `start_day`.
@@ -657,5 +817,248 @@ mod tests {
         assert_eq!(view["known"]["holes"][0]["state"], "drilling");
         assert_eq!(view["rigs"][0]["status"], "running");
         assert_eq!(view["known"]["holes"][0]["drilled_m"], 90.0);
+    }
+
+    /// A planet whose home has a bed and a seeping oil field, worked until
+    /// there is rock on the pile and oil in the tank. Returns the planet and
+    /// the pit's and well's ids.
+    fn worked_planet() -> (World, u64, u64) {
+        let config = PlanetConfig::bundled().unwrap();
+        let slots: Vec<_> = config.slots.iter().map(|s| (s.number, s.kind)).collect();
+        let seed = (0x4348_454d..)
+            .find(|&seed| {
+                let home = &chemifacta_world::petroleum_plan(seed, &slots).unwrap()[&HOME_REGION];
+                home.bed.is_some() && home.conventional.is_some_and(|c| c.seep)
+            })
+            .unwrap();
+        let mut economy = Economy::new(12).unwrap();
+        economy
+            .credit(LedgerCategory::Sale, 200_000_000, "test capital")
+            .unwrap();
+        let mut planet = World::new(config, seed, economy).unwrap();
+        let system = planet.petroleum_system(HOME_REGION).unwrap();
+        for at in [system.beds[0].position, system.seeps[0].position] {
+            planet.observe_petroleum(HOME_REGION, at, 2).unwrap();
+        }
+        planet
+            .map_petroleum(HOME_REGION, system.seeps[0].position, 2)
+            .unwrap();
+        for _ in 0..2 {
+            planet.advance_day().unwrap();
+        }
+        let pit = planet
+            .build_pit(HOME_REGION, system.beds[0].id, 4_000_000)
+            .unwrap();
+        let field = system
+            .structures
+            .iter()
+            .find(|s| s.charge == chemifacta_world::Charge::Oil)
+            .unwrap();
+        let ring = (field.gas_cap_radius_m + field.hydrocarbon_radius_m) / 2;
+        let at = [(1_i64, 0_i64), (-1, 0), (0, 1), (0, -1)]
+            .into_iter()
+            .map(|(dx, dz)| Position {
+                x_m: (i64::from(field.position.x_m) + dx * i64::from(ring)).max(0) as u32,
+                z_m: (i64::from(field.position.z_m) + dz * i64::from(ring)).max(0) as u32,
+            })
+            .find(|&p| planet.quote_drill(HOME_REGION, p, 600_000).is_ok())
+            .unwrap();
+        planet.start_drill(HOME_REGION, at, 600_000, 2).unwrap();
+        let hole = planet
+            .region(HOME_REGION)
+            .unwrap()
+            .region()
+            .petroleum_known()
+            .holes[0]
+            .id;
+        let rigs = |planet: &World| {
+            let state = planet.region(HOME_REGION).unwrap();
+            state.industry().petroleum_works().rigs().len()
+        };
+        for _ in 0..250 {
+            if rigs(&planet) == 0 {
+                break;
+            }
+            planet.advance_day().unwrap();
+        }
+        for _ in 0..2 {
+            planet.advance_day().unwrap();
+        }
+        let well = planet.build_well(HOME_REGION, hole).unwrap();
+        for _ in 0..10 {
+            planet.advance_day().unwrap();
+        }
+        (planet, pit, well)
+    }
+
+    #[test]
+    fn crude_and_bed_rock_go_from_the_ground_to_the_bench() {
+        use crate::petroleum_lab_session::tests::bench_taking;
+        use chemifacta_core::petroleum_refining::{retort, stock};
+        let (mut planet, pit, well) = worked_planet();
+        let held = |planet: &World| {
+            let state = planet.region(HOME_REGION).unwrap();
+            let works = state.industry().petroleum_works();
+            (works.tanks()[&well].grams, works.piles()[&pit].grams)
+        };
+        let (oil_g, rock_g) = held(&planet);
+        let mut take = |source, id, grams| {
+            planet.with_region(HOME_REGION, |region, industry, _| {
+                bench_sample(region, industry, source, id, grams)
+            })
+        };
+        let crude = take(SampleSource::Crude, well, 2_000).unwrap();
+        let rock = take(SampleSource::Rock, pit, 2_000).unwrap();
+        // More than is there, a pit asked for oil, or no acid works:
+        // nothing is drawn.
+        assert!(take(SampleSource::Crude, well, u64::MAX).is_err());
+        assert!(take(SampleSource::Crude, pit, 1_000).is_err());
+        assert!(take(SampleSource::Rock, well, 1_000).is_err());
+        assert!(take(SampleSource::Acid, well, 1_000).is_err());
+        assert_eq!(held(&planet), (oil_g - 2_000, rock_g - 2_000));
+        assert!(planet.conservation_audit().unwrap().balanced);
+
+        let PetroleumSample::Crude {
+            mass_kg,
+            ref fractions,
+            ..
+        } = crude
+        else {
+            panic!("{crude:?}");
+        };
+        assert_eq!(mass_kg, 2.0);
+        let data = PetroleumData::bundled().unwrap();
+        assert!(data.families.iter().any(|f| &f.fractions == fractions));
+        let PetroleumSample::Rock(ref sample) = rock else {
+            panic!("{rock:?}");
+        };
+        retort::retort(sample, &stock::water_lot(5.0)).unwrap();
+
+        for (sample, material) in [
+            (crude.clone(), "material.crude_oil"),
+            (rock.clone(), sample.lot.material.as_str()),
+        ] {
+            let view = bench_taking(sample).unwrap();
+            let field = view["bench"]["lots"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|l| l["id"] == "petroleum-field-1")
+                .unwrap();
+            assert_eq!(field["material"], material);
+            assert!((field["kg"].as_f64().unwrap() - 2.0).abs() < 1e-9);
+            assert_eq!(view["bench"]["batches"][0]["action"], "petroleum_receive");
+            let text = view.to_string();
+            for hidden in ["fractions", "oil_l_per_t", "ground", "paraffinic\":"] {
+                assert!(!text.contains(hidden), "{hidden} in {text}");
+            }
+        }
+    }
+
+    /// A chamber acid lot of the regional works reaches the bench as its
+    /// H2SO4 and water; anything else in it is refused.
+    #[test]
+    fn a_chamber_acid_lot_is_its_acid_and_water() {
+        use crate::petroleum_lab_session::tests::bench_taking;
+        let part = |formula: &str, mol| Component::Chemical {
+            record: "material.sulfuric_acid".into(),
+            formula: formula.into(),
+            phase: "l".into(),
+            mol,
+        };
+        let lot = Lot::new(
+            "material.sulfuric_acid",
+            "acid",
+            vec![part("H2SO4", 10.0), part("H2O", 15.0)],
+        );
+        let sample = acid_sample(&lot).unwrap();
+        let PetroleumSample::Acid { h2so4_kg, water_kg } = sample else {
+            panic!("{sample:?}");
+        };
+        assert!((h2so4_kg - 0.980_8).abs() < 1e-3, "{h2so4_kg}");
+        assert!((water_kg - 0.270_2).abs() < 1e-3, "{water_kg}");
+        let view = bench_taking(sample).unwrap();
+        let field = view["bench"]["lots"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|l| l["id"] == "petroleum-field-1")
+            .unwrap();
+        assert_eq!(field["material"], "material.sulfuric_acid");
+        assert_eq!(field["form"], "chemical");
+        let mut other = lot.clone();
+        other.components.push(part("NaCl", 1.0));
+        assert!(acid_sample(&other).is_err());
+    }
+
+    /// The bench's own stocks are PET1b's: its crude families, and oil by
+    /// volume at the same density.
+    #[test]
+    fn the_bench_stocks_are_the_planets() {
+        let data = PetroleumData::bundled().unwrap();
+        let settings = chemifacta_core::petroleum_refining::data::settings().unwrap();
+        for rules in &data.families {
+            let bench = match rules.family {
+                CrudeFamily::Paraffinic => &settings.bench.paraffinic,
+                CrudeFamily::Naphthenic => &settings.bench.naphthenic,
+                CrudeFamily::SourHeavy => &settings.bench.sour_heavy,
+            };
+            assert_eq!(bench, &rules.fractions, "{:?}", rules.family);
+        }
+        assert_eq!(
+            settings.retort_oil_volume.kg_per_l * 1000.0,
+            data.retort_oil_g_per_l as f64
+        );
+        for rules in &data.bed_rules {
+            let bench = match rules.bed {
+                BedKind::OilShale => &settings.bench.shale,
+                BedKind::CannelCoal => &settings.bench.cannel,
+            };
+            assert_eq!(bench.organic, rules.organic, "{:?}", rules.bed);
+        }
+    }
+
+    /// Every bed the planet rules can make goes through the retort: the
+    /// yields scale with the organic matter, so the ends of each range cover
+    /// them.
+    #[test]
+    fn every_bed_the_rules_can_make_goes_through_the_retort() {
+        use chemifacta_core::petroleum_refining::{retort, stock};
+        const PPM: u64 = 1_000_000;
+        let data = PetroleumData::bundled().unwrap();
+        for rules in &data.bed_rules {
+            for mineral in rules.mineral_ppm {
+                for conversion in rules.oil_conversion_ppm {
+                    for recovery in rules.ammonia_recovery_ppm {
+                        // As the world derives a bed's yields.
+                        let organic_g = PPM - mineral;
+                        let nitrogen_g =
+                            organic_g * (rules.organic["N"] * PPM as f64).round() as u64 / PPM;
+                        let ground = RockGround {
+                            kind: match rules.bed {
+                                BedKind::OilShale => OilOrigin::Shale,
+                                BedKind::CannelCoal => OilOrigin::Cannel,
+                            },
+                            oil_l_per_t: (organic_g * conversion / PPM / data.retort_oil_g_per_l)
+                                as u32,
+                            ammonium_sulfate_g_per_t: (nitrogen_g * recovery / PPM * 132_140
+                                / 28_014)
+                                as u32,
+                        };
+                        let rock = RockSample::new(
+                            ground,
+                            "test",
+                            5.0,
+                            mineral as f64 / PPM as f64,
+                            &rules.organic,
+                        )
+                        .unwrap();
+                        retort::retort(&rock, &stock::water_lot(5.0)).unwrap_or_else(|e| {
+                            panic!("{:?} {mineral} {conversion} {recovery}: {e}", rules.bed)
+                        });
+                    }
+                }
+            }
+        }
     }
 }

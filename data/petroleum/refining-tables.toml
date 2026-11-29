@@ -1,0 +1,168 @@
+# PET1c: numbers read from the page images of public domain sources
+# (docs/process/PET1c.md). Used only while their ledger sources are cleared;
+# a test checks that the ledger values agree. Percentages of the yield tables
+# are the printed ones; the sources do not say whether they are by volume or
+# by weight, and the model reads them as volume (refinery practice)
+# [unconfirmed].
+schema_version = 1
+sources = ["redwood-1913-v2", "peckham-1885", "bell-1923"]
+retrieved = "2026-11-30"
+
+# ---------------------------------------------------------------------------
+# Yield tables, one per oil. "wax" is the paraffin the table lists apart; it
+# distils with the heavy oil and is taken from it by chilling and pressing.
+# ---------------------------------------------------------------------------
+
+# Redwood II p.45, Table LXXIV (from Peckham): straight-run products of
+# Eastern United States crude of 45 B. The illuminating oil is printed as 50
+# to 54; 54 closes the table at 100.
+[tables.paraffinic]
+source = "redwood-1913-v2"
+locator = "p.45 Table LXXIV; p.44 (45 B crude, 45 B burning oil, naphtha gravities); p.45 (32 B pressed oil)"
+crude_baume = 45.0
+naphtha = 16.5
+kerosene = 54.0
+heavy = 17.5
+wax = 2.0
+loss = 10.0
+# The naphtha rows of the table with their gravities (Baume, p.44).
+naphtha_parts = [
+    { name = "gasoline", percent = 1.5, baume = 86.5 },
+    { name = "c_naphtha", percent = 10.0, baume = 70.0 },
+    { name = "b_naphtha", percent = 2.5, baume = 65.5 },
+    { name = "a_naphtha", percent = 2.5, baume = 62.0 },
+]
+kerosene_baume = 45.0
+heavy_baume = 32.0
+# p.44: the still of the second distillation leaves about 3 % coke and loses
+# about 2 %.
+coke = 3.0
+still_loss = 2.0
+
+# Redwood II p.49, Table LXXVI (Engler): Balakhani-Sabuntchi crude, specific
+# gravity 0.865 to 0.870. The printed ranges are read at their middles; the
+# loss is what they leave. Product gravities: p.50, Table LXXVII.
+[tables.naphthenic]
+source = "redwood-1913-v2"
+locator = "p.49 Table LXXVI; p.50 Table LXXVII (specific gravities)"
+crude_specific_gravity = 0.8675
+naphtha_range = [5.0, 6.0]
+kerosene_range = [27.0, 33.0]
+middle_range = [5.0, 6.0]
+residue_range = [50.0, 60.0]
+naphtha_specific_gravity = 0.750
+kerosene_specific_gravity = 0.825
+middle_specific_gravity = 0.865
+residue_specific_gravity = 0.912
+
+# Bell (1923) p.7, "Mixed South Texas: 22 B. Gravity", skimming yields.
+[tables.sour_heavy]
+source = "bell-1923"
+locator = "p.7 Mixed South Texas, skimming yields"
+crude_baume = 22.0
+kerosene = 5.5
+middle = 27.0
+residue = 65.8
+loss = 1.7
+# "18 B fuel oil".
+residue_baume = 18.0
+
+# Redwood II p.124, Table XCV, Young's company 1895: finished products of
+# Scottish crude shale oil. Its footnote: the loss is largely basic matter
+# taken out by sulphuric acid as tar; the paraffin is refined or half
+# refined, its refining loss within the loss. Coke: p.108. Crude gravity:
+# p.107. Naphtha gravity: p.105.
+[tables.retort_oil]
+source = "redwood-1913-v2"
+locator = "p.124 Table XCV (Young); p.105, p.107, p.108"
+naphtha = 6.09
+kerosene = 31.84
+heavy = 23.97
+wax = 13.53
+loss = 24.57
+crude_specific_gravity_range = [0.860, 0.890]
+naphtha_specific_gravity_range = [0.730, 0.740]
+coke_range = [3.0, 4.0]
+# p.107, Beilby: nitrogen of average Scotch shale oil, percent.
+nitrogen_range = [1.16, 1.45]
+
+# ---------------------------------------------------------------------------
+# Fire test: Peckham (1885) p.219, burning and flashing points of lamp oil
+# No. 7 with benzine of 65 B added (percent added to the oil).
+# ---------------------------------------------------------------------------
+[fire_test]
+source = "peckham-1885"
+locator = "p.219, mixtures of oils and naphtha, No. 7"
+added_percent = [0.0, 1.0, 3.0, 5.0, 10.0]
+burning_point_f = [135.0, 129.0, 123.0, 116.0, 102.0]
+flashing_point_f = [118.0, 112.0, 103.0, 96.0, 83.0]
+# Redwood II p.44: the burning oil of the Table LXXIV refinery after its
+# treatment and redistillation over soda has a fire test of 125 F.
+base_source = "redwood-1913-v2"
+base_locator = "p.44"
+base_burning_point_f = 125.0
+
+# ---------------------------------------------------------------------------
+# Treatment. Redwood II p.41: kerosene is agitated with about 1 1/2 % of
+# sulphuric acid of 66 B, then with 1 % of caustic soda solution of 12 B,
+# 9 3/4 h in all (acid agitation, settling and washing 7 1/4 h; soda and final
+# washing 2 1/2 h). p.44: the Peckham refinery uses 4 oz of acid a gallon and
+# 2 % of alkali solution.
+# ---------------------------------------------------------------------------
+[treatment]
+source = "redwood-1913-v2"
+locator = "p.41; p.44"
+acid_volume_percent_low = 1.5
+acid_fluid_ounces_per_gallon_high = 4.0
+soda_volume_percent_low = 1.0
+soda_volume_percent_high = 2.0
+soda_baume = 12.0
+acid_hours = 7.25
+soda_hours = 2.5
+
+# ---------------------------------------------------------------------------
+# Paraffin. Redwood II p.44-45: the heavy oil is chilled a week in an
+# ice-house at 26 F and pressed; the scale is 3/4 lb a gallon of that oil.
+# ---------------------------------------------------------------------------
+[wax]
+source = "redwood-1913-v2"
+locator = "pp.44-45"
+chill_temperature_f = 26.0
+chill_days = 7.0
+scale_pounds_per_gallon = 0.75
+
+# ---------------------------------------------------------------------------
+# Retorting. Redwood II p.100: oil is driven off at about 900 F; the spent
+# shale then meets steam at about 1300 F for its ammonia; the shale takes
+# about 24 h to pass the retort; steam of 80 to 120 gallons of water a ton.
+# p.105: the first condensate is about 75 % ammonia liquor and 25 % oil.
+# ---------------------------------------------------------------------------
+[retort]
+source = "redwood-1913-v2"
+locator = "p.100; p.105"
+oil_temperature_f = 900.0
+steam_temperature_f = 1300.0
+passage_hours = 24.0
+steam_gallons_per_ton = [80.0, 120.0]
+condensate_liquor_percent = 75.0
+
+# ---------------------------------------------------------------------------
+# Comparison only (never used by the model).
+# ---------------------------------------------------------------------------
+[comparison]
+# p.124, Broxburn company: naphtha; burning oil with gas oil; lubricating
+# oil; paraffin; loss.
+broxburn = [3.0, 39.0, 18.0, 10.0, 30.0]
+# p.50, Table LXXVII, average Baku crude: benzine, kerosene, solar, residue.
+baku_average = [2.0, 30.0, 4.0, 60.0]
+# p.50, Table LXXVIII, Balakhani crude of 0.874: gasoline, kerosene I + II.
+balakhani_trial = [6.0, 27.0]
+# Peckham p.219: Dr. White's oil with 65 B benzine, flashing points only
+# (percent added, F); and oil No. 8 (percent added, burning point F).
+white_added_percent = [0.0, 1.0, 2.0, 5.0, 10.0]
+white_flashing_point_f = [113.0, 103.0, 92.0, 83.0, 59.0]
+oil_8_added_percent = [0.0, 2.0, 10.0]
+oil_8_burning_point_f = [125.0, 120.0, 107.0]
+# Peckham p.219, oil No. 1 (86 F flash, 107 F burn): distilling off 4 % and
+# 10.6 % (percent off, flashing F, burning F).
+removal = [[4.0, 96.0, 112.0], [10.6, 110.0, 124.0]]

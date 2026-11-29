@@ -23,5 +23,6 @@ mod t1b1;
 mod t1c;
 mod w4_economy;
 
+mod pet1c_acid;
 mod proc5;
 mod rt1;
