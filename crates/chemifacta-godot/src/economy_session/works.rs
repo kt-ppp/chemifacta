@@ -1466,12 +1466,23 @@ impl EconomySession {
             let planet = self.assembled(&world)?;
             let quote = planet.quote_ware(n, ware).map_err(works_refusal)?;
             let freight = planet.ware_sale_freight(n, ware).map_err(works_refusal)?;
-            Ok(json!({"ok": true, "region": n, "ware": ware.code(),
+            let mut v = json!({"ok": true, "region": n, "ware": ware.code(),
                 "mass_kg": quote.mass_kg.value, "amount": quote.amount,
                 "freight_silver": freight,
                 "quality_coefficient": quote.quality_coefficient,
                 "price_per_kg": quote.base_price_per_kg * quote.demand_price_coefficient
-                    * quote.quality_coefficient}))
+                    * quote.quality_coefficient});
+            // ELEC2d.1: bleaching powder's strength, which sets its quality.
+            if ware == chemifacta_economy::Ware::BleachingPowder {
+                let state = planet.region(n).map_err(crate::planet_view::refusal)?;
+                let grades = state.industry().bleach_grades().map_err(err)?;
+                v["available_chlorine_percent"] = json!(
+                    grades
+                        .get(chemifacta_economy::AVAILABLE_CHLORINE)
+                        .map(|f| f * 100.0)
+                );
+            }
+            Ok(v)
         })())
     }
 

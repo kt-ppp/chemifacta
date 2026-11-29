@@ -515,6 +515,12 @@ static func error_text(refused: Dictionary, temperatures: Array = []) -> String:
 		"no_forest": return str(TranslationServer.translate("works.error.no_forest"))
 		"not_land": return str(TranslationServer.translate("works.error.not_land"))
 		"not_river": return str(TranslationServer.translate("works.power.error.not_river"))
+		# ELEC2d.1: a flat reach and the forms' ranges.
+		"no_head": return str(TranslationServer.translate("works.power.error.no_head"))
+		"invalid_power": return str(TranslationServer.translate("works.error.power_range")) % [str(int(error.get("min", 0))), Bar.grouped(str(int(error.get("max", 0))))]
+		"invalid_cells": return str(TranslationServer.translate("works.error.cells_range")) % [int(error.get("min", 0)), int(error.get("max", 0))]
+		"invalid_draw": return str(TranslationServer.translate("works.error.draw_range"))
+		"invalid_chamber": return str(TranslationServer.translate("works.error.floor_range")) % [str(int(error.get("min", 0))), Bar.grouped(str(int(error.get("max", 0))))]
 		"invalid_temperature":
 			var low := int(temperatures.min()) if not temperatures.is_empty() else 0
 			var high := int(temperatures.max()) if not temperatures.is_empty() else 0
@@ -524,7 +530,7 @@ static func error_text(refused: Dictionary, temperatures: Array = []) -> String:
 			return str(TranslationServer.translate("works.error.temperature")) % [int(limits.get("min_blast_c", 0)), int(limits.get("max_blast_c", 0))]
 		"funds": return str(TranslationServer.translate("mine.error.funds")) % Bar.grouped(str(int(error.get("required", 0))))
 		"factory_site": return str(TranslationServer.translate("mine.error.factory_site"))
-		"invalid_rate", "unknown_works", "no_byproducts", "invalid_limestone", "invalid_furnace", "no_pig_iron", "invalid_batch", "invalid_kiln", "no_glass", "no_quicklime", "invalid_superphosphate", "no_fertilizer", "invalid_soap", "no_soap", "no_mud_scum", "invalid_ammonium_sulfate", "no_ammonium_sulfate", "invalid_scrubber", "invalid_hcl_absorber", "no_tar", "no_liquor", "no_head", "invalid_power", "invalid_chlor_alkali", "invalid_chamber", "anodes_new", "no_caustic", "no_bleaching_powder": return str(TranslationServer.translate("RUST_COMMON_ERROR_DATA"))
+		"invalid_rate", "unknown_works", "no_byproducts", "invalid_limestone", "invalid_furnace", "no_pig_iron", "invalid_batch", "invalid_kiln", "no_glass", "no_quicklime", "invalid_superphosphate", "no_fertilizer", "invalid_soap", "no_soap", "no_mud_scum", "invalid_ammonium_sulfate", "no_ammonium_sulfate", "invalid_scrubber", "invalid_hcl_absorber", "no_tar", "no_liquor", "invalid_chlor_alkali", "anodes_new", "no_caustic", "no_bleaching_powder": return str(TranslationServer.translate("RUST_COMMON_ERROR_DATA"))
 	return str(error.get("message", TranslationServer.translate("region.result.text")))
 
 

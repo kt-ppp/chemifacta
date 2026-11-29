@@ -3,14 +3,16 @@ extends SceneTree
 ## - 「動力所」 (a steam engine in region 1 and a water wheel in region 2) and
 ##   「食塩電解工場」 with its 「さらし粉の室」 built from the map's forms
 ## - The cells' day rows, the notes, 「陽極を取り替える」 and the map's ☆ / ◈
-## - 「さらし粉」「苛性ソーダ」 sales and their markets' incumbents
+## - 「さらし粉」「苛性ソーダ」 sales (their strength and NaOH lines) and their
+##   markets' incumbents
+## - ELEC2d.1: the forms' range refusals and 「陽極の取り替え」 in the costs
 ## - 「苛性ソーダ（食塩の電気分解）」 location comparison (「蒸気」「水車」) and
 ##   「この場所に食塩電解工場を建てる」
 ## With an output directory argument, saves the `elec2d-*.png` screenshots.
 const Fixture = preload("res://tests/m14_fixture.gd")
 const W2 = preload("res://tests/w2_fixture.gd")
 const W3 = preload("res://tests/w3_fixture.gd")
-const SHOTS := 9
+const SHOTS := 11
 var checks := 0
 var failures := 0
 var output := ""
@@ -149,6 +151,19 @@ func _land_near(session: RefCounted, reg: int, near: Vector2) -> Vector2:
 	return Vector2.INF
 
 
+## ELEC2d.1 (design 10 章): each form's own sentence for a value outside it.
+func _check_refusals(session: RefCounted) -> void:
+	var panel_script: GDScript = load("res://scripts/works_panel.gd")
+	var at := Vector2i(14000, 31250)
+	var power: Dictionary = session.call("quote_power_house_in", region.session, 1, at.x, at.y, "single_exhaust", 5, "coal")
+	check(panel_script.error_text(power) == tr("works.error.power_range") % ["10", "40"], "power range: " + panel_script.error_text(power))
+	var many: Dictionary = session.call("quote_chlor_alkali_in", region.session, 1, at.x, at.y, 0, "magnetite", 1.5, "liquor")
+	check(panel_script.error_text(many) == tr("works.error.cells_range") % [1, 1000], "cells range: " + panel_script.error_text(many))
+	var strong: Dictionary = session.call("quote_chlor_alkali_in", region.session, 1, at.x, at.y, 27, "magnetite", 2.5, "liquor")
+	check(panel_script.error_text(strong) == tr("works.error.draw_range"), "draw range: " + panel_script.error_text(strong))
+	check(panel_script.error_text({"ok": false, "error": {"kind": "works", "code": "no_head"}}) == tr("works.power.error.no_head"), "no head sentence")
+
+
 func finish() -> void:
 	if not output.is_empty() and DisplayServer.get_name() != "headless":
 		check(shots.size() == SHOTS, "%d ELEC2d screenshots (%d)" % [SHOTS, shots.size()])
@@ -198,6 +213,7 @@ func run() -> void:
 				check(session.call("set_mine_output_in", region.session, 1, int(built.mine_id), "lots").get("ok", false), "mine lots")
 				mines[str(read.get("mineral", source.material))] = source.at
 	print("ELEC2D mines: ", mines.keys())
+	_check_refusals(session)
 	var lime_at: Vector2 = mines.get("limestone", Vector2.INF)
 	var coal_at: Vector2 = mines.get("coal", Vector2.INF)
 	if not check(lime_at != Vector2.INF and coal_at != Vector2.INF, "R1 coal and limestone mines"): finish(); return
@@ -244,6 +260,9 @@ func run() -> void:
 	if check(dialog != null and dialog.visible, "chamber confirmation"):
 		clean(dialog, "chamber confirmation")
 		await shot("elec2d-chamber-confirm.png")
+		var floor_refused: Dictionary = session.call("add_bleach_chamber_in", region.session, 1, cells_id, 0)
+		var floor_text: String = load("res://scripts/works_panel.gd").error_text(floor_refused)
+		check(floor_text == tr("works.error.floor_range") % ["1", "20,000"], "floor range: " + floor_text)
 		dialog.confirmed.emit()
 		await settle()
 	_advance(session, 3)
@@ -290,7 +309,10 @@ func run() -> void:
 		await settle()
 		var sale_dialog := inv.find_child("ElecSaleConfirmation", true, false) as ConfirmationDialog
 		if check(sale_dialog != null and sale_dialog.visible, "bleach sale dialog"):
+			var grade := _text_of(sale_dialog, "ElecSaleGrade")
+			check(grade.begins_with(tr("works.elec.sell_bleach_grade").get_slice("%s", 0)) and grade.contains("36 %"), "bleach strength line: " + grade)
 			clean(sale_dialog, "bleach sale dialog")
+			await shot("elec2d-sell-bleach.png")
 			sale_dialog.confirmed.emit()
 			await settle()
 			check(int(sandbox.state().funds) > funds, "bleach sale pays")
@@ -305,7 +327,10 @@ func run() -> void:
 		sell_caustic.pressed.emit()
 		await settle()
 		var sale_dialog := inv.find_child("ElecSaleConfirmation", true, false) as ConfirmationDialog
-		if check(sale_dialog != null, "caustic sale dialog"):
+		if check(sale_dialog != null and sale_dialog.visible, "caustic sale dialog"):
+			check(_text_of(sale_dialog, "ElecSaleGrade") == tr("works.elec.sell_pure_note"), "caustic NaOH line")
+			clean(sale_dialog, "caustic sale dialog")
+			await shot("elec2d-sell-caustic.png")
 			sale_dialog.confirmed.emit()
 			await settle()
 			check(int(sandbox.state().funds) > funds, "caustic sale pays")
@@ -322,6 +347,8 @@ func run() -> void:
 	var best_steam: Dictionary = view.selected()
 	check(best_steam.has("total_cost_per_t"), "steam estimate")
 	check(view.recovery_note.text.begins_with(tr("location_study.caustic.note_history")), "historical note: " + view.recovery_note.text)
+	check("anodes" in view.chart.keys and tr("location_study.caustic.anodes") in view.chart.names, "anodes apart in the cost rows")
+	check(float(best_steam.get("iron_groups", {}).get("anodes", 0.0)) > 0.0, "anode cost shown")
 	check(view.notice.text.ends_with(tr("location_study.build_ui.notice_caustic").get_slice("／ ", 2)), "unit notice")
 	clean(view, "steam comparison")
 	await shot("elec2d-compare-steam.png")
@@ -337,6 +364,7 @@ func run() -> void:
 	await settle()
 	var best_water: Dictionary = view.selected()
 	check(best_water.has("total_cost_per_t") and best_water.get("head_m") != null, "water estimate with a head")
+	check(view.recovery_note.text.contains(tr("location_study.caustic.history_line").get_slice("%s", 0)), "water history figures: " + view.recovery_note.text)
 	clean(view, "water comparison")
 	await shot("elec2d-compare-water.png")
 

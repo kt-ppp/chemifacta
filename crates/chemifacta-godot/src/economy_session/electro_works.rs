@@ -27,6 +27,29 @@ const DEFAULT_CELLS: u32 = 27;
 fn code_refusal(r: WorksRefusal) -> MineRefusal {
     MineRefusal::Code(json!({"code": r.code()}))
 }
+/// ELEC2d.1: a range refusal with the numbers its sentence names.
+fn ranged(refusal: MineRefusal, code: WorksRefusal, low: u64, high: u64) -> MineRefusal {
+    match refusal {
+        MineRefusal::Code(mut v) if v["code"] == code.code() => {
+            v["min"] = json!(low);
+            v["max"] = json!(high);
+            MineRefusal::Code(v)
+        }
+        other => other,
+    }
+}
+fn power_ranged(refusal: MineRefusal, engine: Engine) -> MineRefusal {
+    let (low, high) = power::settings().map_or((0, 0), |s| s.rating_range(engine));
+    ranged(refusal, WorksRefusal::InvalidPower, low, high)
+}
+fn cells_ranged(refusal: MineRefusal) -> MineRefusal {
+    let high = ChlorAlkaliSettings::bundled().map_or(0, |s| s.cell.maximum_cells);
+    ranged(refusal, WorksRefusal::InvalidCells, 1, u64::from(high))
+}
+fn chamber_ranged(refusal: MineRefusal) -> MineRefusal {
+    let high = ChlorAlkaliSettings::bundled().map_or(0, |s| s.chamber.maximum_floor_m2);
+    ranged(refusal, WorksRefusal::InvalidChamber, 1, u64::from(high))
+}
 fn engine_arg(engine: &GString) -> Result<Engine, MineRefusal> {
     Engine::from_code(&engine.to_string()).ok_or_else(|| code_refusal(WorksRefusal::InvalidPower))
 }
@@ -49,7 +72,7 @@ fn finish_arg(finish: &GString) -> Result<CausticFinish, MineRefusal> {
 }
 fn centimolar(draw_mol_per_l: f64) -> Result<u32, MineRefusal> {
     if !draw_mol_per_l.is_finite() || !(0.0..=100.0).contains(&draw_mol_per_l) {
-        return Err(code_refusal(WorksRefusal::InvalidChlorAlkali));
+        return Err(code_refusal(WorksRefusal::InvalidDraw));
     }
     Ok((draw_mol_per_l * 100.0).round() as u32)
 }
@@ -58,9 +81,11 @@ fn power_arg(
     rated_kw: i64,
     fuel: &GString,
 ) -> Result<PowerHouseInput, MineRefusal> {
+    let engine = engine_arg(engine)?;
     Ok(PowerHouseInput {
-        engine: engine_arg(engine)?,
-        rated_kw: u32::try_from(rated_kw).map_err(|_| code_refusal(WorksRefusal::InvalidPower))?,
+        engine,
+        rated_kw: u32::try_from(rated_kw)
+            .map_err(|_| power_ranged(code_refusal(WorksRefusal::InvalidPower), engine))?,
         fuel: kiln_fuel_arg(fuel)
             .map_err(|_| MineRefusal::Code(json!({"code": KILN_FUEL_ERROR})))?,
     })
@@ -72,7 +97,8 @@ fn cells_arg(
     finish: &GString,
 ) -> Result<ChlorAlkaliInput, MineRefusal> {
     Ok(ChlorAlkaliInput {
-        cells: u32::try_from(cells).map_err(|_| code_refusal(WorksRefusal::InvalidChlorAlkali))?,
+        cells: u32::try_from(cells)
+            .map_err(|_| cells_ranged(code_refusal(WorksRefusal::InvalidCells)))?,
         anode: anode_arg(anode)?,
         draw_centimol_per_l: centimolar(draw_mol_per_l)?,
         finish: finish_arg(finish)?,
@@ -239,10 +265,6 @@ fn elec_stage_view(c: &ElecComparison) -> Value {
                         .map(|(_, v)| *v)
                         .sum()
                 };
-                let mut costs = e.costs.clone();
-                // The anodes' replacement is part of the upkeep on screen.
-                let anodes = costs.remove("anodes").unwrap_or(0.0);
-                *costs.entry("upkeep".into()).or_default() += anodes;
                 let flow = e.head_m.and_then(|h| {
                     power::water_flow_m3_s(f64::from(e.design.power.rated_kw), h).ok()
                 });
@@ -253,14 +275,16 @@ fn elec_stage_view(c: &ElecComparison) -> Value {
                     "river_cell": s.site >= RIVER_SITE_BASE,
                     "unestimated": false,
                     "total_cost_per_t": e.total_cost_per_t,
-                    "costs": costs,
+                    "costs": e.costs,
                     "iron_groups": {
                         "raw": group("raw"),
                         "fuel": group("fuel"),
                         "waste": 0.0,
                         "transport": group("transport"),
                         "wages": group("wages"),
-                        "upkeep": group("upkeep") + anodes,
+                        "upkeep": group("upkeep"),
+                        // ELEC2d.1 「陽極の取り替え」, apart from the upkeep.
+                        "anodes": group("anodes"),
                         "capital": group("capital"),
                     },
                     "power": power_input_view(&e.design.power),
@@ -335,7 +359,7 @@ impl EconomySession {
             let planet = self.assembled(&world)?;
             let quote = planet
                 .quote_power_house(n, at, input)
-                .map_err(works_refusal)?;
+                .map_err(|e| power_ranged(works_refusal(e), input.engine))?;
             let mut v = quote_view(&quote, n);
             v["ok"] = json!(true);
             Ok(v)
@@ -365,7 +389,7 @@ impl EconomySession {
             self.mine_command(world, |planet| {
                 let id = planet
                     .build_power_house(n, at, input)
-                    .map_err(works_refusal)?;
+                    .map_err(|e| power_ranged(works_refusal(e), input.engine))?;
                 built_view(planet, n, id)
             })
         })())
@@ -418,7 +442,7 @@ impl EconomySession {
             let planet = self.assembled(&world)?;
             let quote = planet
                 .quote_chlor_alkali_works(n, at, input)
-                .map_err(works_refusal)?;
+                .map_err(|e| cells_ranged(works_refusal(e)))?;
             let mut v = quote_view(&quote, n);
             v["ok"] = json!(true);
             Ok(v)
@@ -449,7 +473,7 @@ impl EconomySession {
             self.mine_command(world, |planet| {
                 let id = planet
                     .build_chlor_alkali_works(n, at, input)
-                    .map_err(works_refusal)?;
+                    .map_err(|e| cells_ranged(works_refusal(e)))?;
                 built_view(planet, n, id)
             })
         })())
@@ -497,12 +521,12 @@ impl EconomySession {
         works_response((|| {
             let n = region_arg(region)?;
             let id = id_arg(works_id)?;
-            let floor =
-                u32::try_from(floor_m2).map_err(|_| code_refusal(WorksRefusal::InvalidChamber))?;
+            let floor = u32::try_from(floor_m2)
+                .map_err(|_| chamber_ranged(code_refusal(WorksRefusal::InvalidChamber)))?;
             self.mine_command(world, |planet| {
                 let silver = planet
                     .add_bleach_chamber(n, id, floor)
-                    .map_err(works_refusal)?;
+                    .map_err(|e| chamber_ranged(works_refusal(e)))?;
                 Ok(json!({"works_id": id, "region": n, "silver": silver}))
             })
         })())

@@ -16,12 +16,13 @@
 //! chlorine, with the other gases; its effect in the air is not evaluated).
 //!
 //! The chamber slakes the day's quicklime (warehouse slaked lime first), the
-//! lime's other contents going to waste. The open pan boils the liquor to
+//! lime's other contents going to waste. The open pan takes the liquor to
 //! 50 % NaOH with 1 % NaCl [provisional]; the salt that falls out goes back
-//! to the brine the same day. The pan takes the exhaust heat of the cell's
-//! steam engines first, then coal [design; an exhaust at about 100 C could
-//! only warm the strongest liquor, which boils above 140 C
-//! (simplification)].
+//! to the brine the same day. The exhaust of the cell's steam engines (about
+//! 100 C) heats shallow pans held below the boil that evaporate from their
+//! surface, up to about 29 % NaOH where the salt saturates the liquor
+//! (ELEC2d.1) [simplification]; from there to 50 %, and whatever the exhaust
+//! does not cover, coal fires the pan.
 
 use super::power_house::{PowerPool, SupplyPart, steam_flue, terrain_cell};
 use super::*;
@@ -202,6 +203,10 @@ pub struct PanSettings {
     pub water_kg_per_kg_reference_coal: f64,
     pub reference_coal_j_per_kg: f64,
     pub water_latent_j_per_kg: f64,
+    /// Where the exhaust-heated shallow pans stop (ELEC2d.1): NaOH and the
+    /// salt still dissolved, mass fractions.
+    pub exhaust_naoh_mass_fraction: f64,
+    pub exhaust_salt_mass_fraction: f64,
     pub product_naoh_mass_fraction: f64,
     pub product_salt_mass_fraction: f64,
 }
@@ -263,6 +268,10 @@ impl ChlorAlkaliSettings {
                 && positive(p.water_kg_per_kg_reference_coal)
                 && positive(p.reference_coal_j_per_kg)
                 && positive(p.water_latent_j_per_kg)
+                && p.exhaust_naoh_mass_fraction > 0.0
+                && p.exhaust_naoh_mass_fraction < p.product_naoh_mass_fraction
+                && p.exhaust_salt_mass_fraction >= 0.0
+                && p.exhaust_naoh_mass_fraction + p.exhaust_salt_mass_fraction < 1.0
                 && p.product_naoh_mass_fraction > 0.0
                 && p.product_salt_mass_fraction >= 0.0
                 && p.product_naoh_mass_fraction + p.product_salt_mass_fraction < 1.0)
@@ -336,11 +345,11 @@ pub(super) fn checked_chlor_alkali(input: ChlorAlkaliInput) -> Result<ChlorAlkal
     let s = ChlorAlkaliSettings::bundled()?;
     let c = cell_house::settings().map_err(error)?;
     let draw = input.draw_mol_per_l();
-    if input.cells == 0
-        || input.cells > s.cell.maximum_cells
-        || !(c.minimum_draw_mol_per_l - 1e-9..=c.maximum_draw_mol_per_l + 1e-9).contains(&draw)
-    {
-        return Err(refusal(WorksRefusal::InvalidChlorAlkali));
+    if input.cells == 0 || input.cells > s.cell.maximum_cells {
+        return Err(refusal(WorksRefusal::InvalidCells));
+    }
+    if !(c.minimum_draw_mol_per_l - 1e-9..=c.maximum_draw_mol_per_l + 1e-9).contains(&draw) {
+        return Err(refusal(WorksRefusal::InvalidDraw));
     }
     Ok(input)
 }
@@ -357,6 +366,9 @@ pub struct PanSplit {
     pub recovered_salt_mol: f64,
     /// Water boiled off, mol.
     pub evaporated_water_mol: f64,
+    /// Of it, what the exhaust-heated shallow pans can take: down to about
+    /// 29 % NaOH (ELEC2d.1).
+    pub exhaust_water_mol: f64,
 }
 
 /// Boil a catholyte down to the pan's product.
@@ -378,10 +390,18 @@ pub fn pan_split(liquor: &Liquor) -> Result<PanSplit> {
         chlorate_mol: liquor.chlorate_mol,
         salt_solid_mol: 0.0,
     };
+    // The shallow pans' end: the liquor at the exhaust's strength, with the
+    // salt still dissolved there.
+    let mid_kg = naoh_kg / p.exhaust_naoh_mass_fraction;
+    let mid_salt_mol = (p.exhaust_salt_mass_fraction * mid_kg / molar("NaCl")?).min(salt_mol);
+    let mid_water_kg =
+        mid_kg - naoh_kg - mid_salt_mol * molar("NaCl")? - liquor.chlorate_mol * molar("NaClO3")?;
+    let mid_water = (mid_water_kg / molar("H2O")?).clamp(water, liquor.water_mol);
     Ok(PanSplit {
         product,
         recovered_salt_mol: salt_mol - kept,
         evaporated_water_mol: liquor.water_mol - water,
+        exhaust_water_mol: liquor.water_mol - mid_water,
     })
 }
 
@@ -707,7 +727,8 @@ impl RegionalIndustry {
         if let Some(pan) = &bank.plan.pan {
             let p = &settings.pan;
             let water_kg = pan.evaporated_water_mol * faradays * molar("H2O")?;
-            let by_exhaust = water_kg.min(power.exhaust_j / p.water_latent_j_per_kg);
+            let by_exhaust = (pan.exhaust_water_mol * faradays * molar("H2O")?)
+                .min(power.exhaust_j / p.water_latent_j_per_kg);
             exhaust_used_j = by_exhaust * p.water_latent_j_per_kg;
             let rest_kg = water_kg - by_exhaust;
             if rest_kg > 1e-9 {
@@ -1200,7 +1221,7 @@ impl RegionalIndustry {
             .chlor_alkali
             .as_mut()
             .filter(|s| s.chamber_floor_m2.is_none())
-            .ok_or_else(|| refusal(WorksRefusal::InvalidChamber))?;
+            .ok_or_else(|| refusal(WorksRefusal::InvalidChlorAlkali))?;
         state.chamber_floor_m2 = Some(floor_m2);
         let cells = state.input.cells;
         let cost = settings.chamber_silver(floor_m2);

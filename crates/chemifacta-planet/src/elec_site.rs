@@ -7,8 +7,9 @@
 //! pure NaOH from a power house and a cell house with its chamber on that
 //! point, per day of 24 hours. Steam: the single engine on 27 cells, the
 //! Corliss engine on 150 and the compound engine on 300 (the cheapest per
-//! tonne is shown); water: the wheel on 27 cells, on a river cell with a
-//! fall (the ten river cells with the most power join the road candidates).
+//! tonne is shown); water: the wheel on 27, 150 and 300 cells where its
+//! reach can give the power (ELEC2d.1), on a river cell with a fall (the
+//! ten river cells with the most power join the road candidates).
 //! Each takes the cheaper anode, draw-off strength (1, 1.5 or 2 mol/L) and
 //! finishing. The engine is rated at the load, the chamber sized to the day's
 //! bleaching powder.
@@ -69,7 +70,8 @@ impl PowerMode {
             _ => None,
         }
     }
-    /// The engines and cell counts compared (added decision 5).
+    /// The engines and cell counts compared (added decision 5; ELEC2d.1: the
+    /// wheel at the same three, where its reach can give the power).
     fn sizes(self) -> &'static [(Engine, u32)] {
         match self {
             Self::Steam => &[
@@ -77,7 +79,11 @@ impl PowerMode {
                 (Engine::Corliss, 150),
                 (Engine::Compound, 300),
             ],
-            Self::Water => &[(Engine::WaterWheel, 27)],
+            Self::Water => &[
+                (Engine::WaterWheel, 27),
+                (Engine::WaterWheel, 150),
+                (Engine::WaterWheel, 300),
+            ],
         }
     }
 }
@@ -130,7 +136,8 @@ pub struct ElecEstimate {
     pub bleach_t_per_t: f64,
     /// The water wheel's head, m.
     pub head_m: Option<f64>,
-    /// The same design at 3.3 and 3.8 MWh of DC per tonne of NaOH.
+    /// The same design at 3.3 and 3.8 MWh of DC per tonne of NaOH (the
+    /// cheapest design that fits where the site cannot give it that).
     pub historical_low_per_t: Option<f64>,
     pub historical_high_per_t: Option<f64>,
     pub legs: Vec<ElecLeg>,
@@ -212,13 +219,15 @@ fn flows(o: &Candidate, mwh_per_t: Option<f64>) -> Result<Option<Flows>> {
         _ => 0.0,
     };
     let pan = &ChlorAlkaliSettings::bundled()?.pan;
-    let pan_water_kg = o
-        .plan
-        .pan
-        .as_ref()
-        .map_or(0.0, |s| s.evaporated_water_mol * faradays)
-        * molar("H2O")?;
-    let pan_coal_water_kg = (pan_water_kg - exhaust_j / pan.water_latent_j_per_kg).max(0.0);
+    // ELEC2d.1: the exhaust only takes the shallow pans' share; a fire the
+    // rest.
+    let (evaporated_mol, exhaust_share_mol) = o.plan.pan.as_ref().map_or((0.0, 0.0), |s| {
+        (s.evaporated_water_mol, s.exhaust_water_mol)
+    });
+    let water = molar("H2O")?;
+    let by_exhaust_kg =
+        (exhaust_share_mol * faradays * water).min(exhaust_j / pan.water_latent_j_per_kg);
+    let pan_coal_water_kg = (evaporated_mol * faradays * water - by_exhaust_kg).max(0.0);
     let (product, product_kg) = match o.finish {
         CausticFinish::OpenPan => ("caustic_soda", naoh_kg / pan.product_naoh_mass_fraction),
         CausticFinish::Liquor => {
@@ -582,10 +591,28 @@ impl World {
             }
             let estimate = match best {
                 Some((mut est, k)) => {
+                    // The chosen design at a historical direct current; when
+                    // its load is more than the site's wheel or the engine
+                    // can give, the cheapest design that fits at that
+                    // current.
                     let mut at_mwh = |m: f64| -> Result<Option<f64>> {
-                        Ok(self
-                            .elec_estimate(&options[k], Some(m), &inputs, &mut coal_unit)?
-                            .map(|e| e.total_cost_per_t))
+                        if let Some(e) =
+                            self.elec_estimate(&options[k], Some(m), &inputs, &mut coal_unit)?
+                        {
+                            return Ok(Some(e.total_cost_per_t));
+                        }
+                        let mut cheapest: Option<f64> = None;
+                        for o in &options {
+                            if let Some(e) =
+                                self.elec_estimate(o, Some(m), &inputs, &mut coal_unit)?
+                            {
+                                cheapest = Some(
+                                    cheapest
+                                        .map_or(e.total_cost_per_t, |c| c.min(e.total_cost_per_t)),
+                                );
+                            }
+                        }
+                        Ok(cheapest)
                     };
                     est.historical_low_per_t = at_mwh(HISTORICAL_MWH_PER_T.0)?;
                     est.historical_high_per_t = at_mwh(HISTORICAL_MWH_PER_T.1)?;

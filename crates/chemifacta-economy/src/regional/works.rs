@@ -1217,8 +1217,13 @@ pub enum WorksRefusal {
     NoHead,
     /// ELEC2d: a rating outside the engine's range.
     InvalidPower,
-    /// ELEC2d: a cell house form outside its range or the wrong works.
+    /// ELEC2d: a cell house form the screen does not offer, or the wrong
+    /// works.
     InvalidChlorAlkali,
+    /// ELEC2d.1 「槽の数は %d〜%d にしてください。」
+    InvalidCells,
+    /// ELEC2d.1 「抜き出す苛性の濃さは 1〜2 mol/L にしてください。」
+    InvalidDraw,
     /// ELEC2d: a chamber floor outside its range, or a chamber already
     /// fitted.
     InvalidChamber,
@@ -1262,6 +1267,8 @@ impl WorksRefusal {
             Self::NoHead => "no_head",
             Self::InvalidPower => "invalid_power",
             Self::InvalidChlorAlkali => "invalid_chlor_alkali",
+            Self::InvalidCells => "invalid_cells",
+            Self::InvalidDraw => "invalid_draw",
             Self::InvalidChamber => "invalid_chamber",
             Self::AnodesNew => "anodes_new",
             Self::NoCaustic => "no_caustic",

@@ -6,7 +6,7 @@ use chemifacta_core::power::Engine;
 use chemifacta_economy::{
     Economy, Feedstock, LedgerCategory, Ware,
     regional::{
-        FactoryDesign, FactorySize, ShipmentSource,
+        FactoryDesign, FactorySize, RegionalError, ShipmentSource,
         mine::MineOutput,
         works::{
             self, CausticFinish, CellLimit, ChlorAlkaliInput, KilnForm, KilnFuel, PowerHouseInput,
@@ -19,6 +19,11 @@ use chemifacta_planet::*;
 use chemifacta_world::{DepositId, Mineral, Position};
 
 const SEED: u64 = 0x4641_5431;
+
+/// Whether a planet error is this works refusal.
+fn refused(error: &PlanetError, why: WorksRefusal) -> bool {
+    matches!(error, PlanetError::Regional(RegionalError::Works(r)) if *r == why)
+}
 
 fn setup_world() -> World {
     let mut eco = Economy::new(12).unwrap();
@@ -250,17 +255,31 @@ fn steam_power_feeds_the_cells_with_conservation_determinism_and_markets() {
     assert_eq!(cells_quote.construction_silver, 27 * (6000 + 1000));
     assert_eq!(cells_quote.crew_count, 4);
 
-    // Out of range.
+    // Out of range: each form's own refusal.
     for bad in [steam(5), steam(41)] {
-        assert!(world.quote_power_house(2, site, bad).is_err());
+        let e = world.quote_power_house(2, site, bad).unwrap_err();
+        assert!(refused(&e, WorksRefusal::InvalidPower), "{e:?}");
     }
-    for bad in [
-        input(0, 200, CausticFinish::Liquor),
-        input(1001, 200, CausticFinish::Liquor),
-        input(27, 99, CausticFinish::Liquor),
-        input(27, 201, CausticFinish::Liquor),
+    for (bad, why) in [
+        (
+            input(0, 200, CausticFinish::Liquor),
+            WorksRefusal::InvalidCells,
+        ),
+        (
+            input(1001, 200, CausticFinish::Liquor),
+            WorksRefusal::InvalidCells,
+        ),
+        (
+            input(27, 99, CausticFinish::Liquor),
+            WorksRefusal::InvalidDraw,
+        ),
+        (
+            input(27, 201, CausticFinish::Liquor),
+            WorksRefusal::InvalidDraw,
+        ),
     ] {
-        assert!(world.quote_chlor_alkali_works(2, site, bad).is_err());
+        let e = world.quote_chlor_alkali_works(2, site, bad).unwrap_err();
+        assert!(refused(&e, why), "{why:?} {e:?}");
     }
 
     let cells = world
@@ -276,7 +295,8 @@ fn steam_power_feeds_the_cells_with_conservation_determinism_and_markets() {
     );
 
     for floor in [0, 20_001] {
-        assert!(world.add_bleach_chamber(2, cells, floor).is_err());
+        let e = world.add_bleach_chamber(2, cells, floor).unwrap_err();
+        assert!(refused(&e, WorksRefusal::InvalidChamber), "{e:?}");
     }
     let chamber = world.add_bleach_chamber(2, cells, 32).unwrap();
     assert_eq!(chamber, 32 * 1800);
@@ -303,8 +323,23 @@ fn steam_power_feeds_the_cells_with_conservation_determinism_and_markets() {
     assert!(record.naoh_kg > 80.0 && record.naoh_kg < 95.0, "{record:?}");
     assert!(record.bleach_kg > 180.0 && record.bleach_kg < 260.0);
     assert!((0.33..0.37).contains(&record.bleach_available_fraction));
-    // The exhaust of the engine covers the open pan.
-    assert!(record.pan_coal_kg < 1e-9 && record.pan_exhaust_gj > 0.1);
+    // ELEC2d.1: the engine's exhaust takes the shallow pans (down to about
+    // 29 % NaOH), a fire the rest to 50 %.
+    assert!(record.pan_coal_kg > 0.0, "{record:?}");
+    let plan = works::cell_house_plan(
+        chemifacta_core::electro::chlor_alkali::AnodeMaterial::Magnetite,
+        2.0,
+        CausticFinish::OpenPan,
+    )
+    .unwrap();
+    let pan = plan.pan.as_ref().unwrap();
+    let faradays = record.naoh_kg / (plan.template.per_faraday.product.oh_mol * 0.039_997);
+    let exhaust_water_kg = pan.exhaust_water_mol * faradays * 0.018_015;
+    assert!(
+        (record.pan_exhaust_gj * 1e9 / 2.257e6 - exhaust_water_kg).abs() < 1e-3 * exhaust_water_kg,
+        "{} {exhaust_water_kg}",
+        record.pan_exhaust_gj * 1e9 / 2.257e6
+    );
     let power = works_of(&world, 2, ph).last.unwrap().power.unwrap();
     assert!((power.kwh - record.dc_kwh).abs() < 1e-6 * record.dc_kwh);
     // Part load: the coal per kWh lies above the full-load figure
@@ -518,12 +553,26 @@ fn water_wheel_stands_on_a_river_and_moves_no_water() {
             .find(|p| !on_river(*p))
             .unwrap()
     };
-    let refused = world.quote_power_house(2, off, wheel).unwrap_err();
-    assert!(
-        refused.to_string().contains("not_river") || format!("{refused:?}").contains("NotRiver"),
-        "{refused:?}"
-    );
-    let _ = WorksRefusal::NotRiver;
+    let e = world.quote_power_house(2, off, wheel).unwrap_err();
+    assert!(refused(&e, WorksRefusal::NotRiver), "{e:?}");
+    // A river cell without a fall to the cells below: refused as such. (On
+    // these terrains every such cell is a lake's, so the build form would
+    // first refuse it as not land.)
+    {
+        let region = world.region(2).unwrap().region();
+        let terrain = region.truth().terrain();
+        let flat = region
+            .truth()
+            .rivers()
+            .iter()
+            .flat_map(|r| r.path.iter())
+            .filter_map(|c| terrain.position(*c))
+            .find_map(|p| works::water_wheel_site(region, p).err());
+        assert!(
+            matches!(flat, Some(RegionalError::Works(WorksRefusal::NoHead))),
+            "{flat:?}"
+        );
+    }
 
     let at = best_wheel_site(&world, 2);
     let quote = world.quote_power_house(2, at, wheel).unwrap();
@@ -629,6 +678,13 @@ fn location_study_moves_between_the_coalfield_and_the_river_with_a_head() {
             .any(|l| l.material == "coal" && l.source.region == steam_region)
     );
     assert!(water.head_m.is_some_and(|h| h > 5.0), "{:?}", water.head_m);
+    // ELEC2d.1: the wheel is compared at 27, 150 and 300 cells; where its
+    // reach gives the power, a larger bank is cheaper than 27 cells.
+    assert!(
+        water.design.cells.cells > 27,
+        "{}",
+        water.design.cells.cells
+    );
     for e in [&steam, &water] {
         let sum: f64 = e.costs.values().sum();
         assert!((sum - e.total_cost_per_t).abs() < 1e-6 * sum);
@@ -638,5 +694,29 @@ fn location_study_moves_between_the_coalfield_and_the_river_with_a_head() {
         );
         assert!(e.total_cost_per_t < low && low < high);
         assert!(e.dc_mwh_per_t < 3.3);
+    }
+}
+
+/// ELEC2d.1: the shallow pans stop at about 29 % NaOH; at 1-2 mol/L draw
+/// they take most of the water, and a fire the last part to 50 %.
+#[test]
+fn the_exhaust_pans_stop_where_the_salt_saturates() {
+    use chemifacta_core::electro::chlor_alkali::AnodeMaterial;
+    for (draw, low, high) in [(1.0, 0.92, 0.97), (1.5, 0.89, 0.95), (2.0, 0.84, 0.90)] {
+        let plan =
+            works::cell_house_plan(AnodeMaterial::Carbon, draw, CausticFinish::OpenPan).unwrap();
+        let liquor = &plan.template.per_faraday.product;
+        let pan = plan.pan.as_ref().unwrap();
+        let share = pan.exhaust_water_mol / pan.evaporated_water_mol;
+        assert!((low..high).contains(&share), "{draw}: {share}");
+        // The liquor the shallow pans leave: 29 % NaOH, 4.3 % salt.
+        let water_kg = (liquor.water_mol - pan.exhaust_water_mol) * 0.018_015;
+        let naoh_kg = liquor.oh_mol * 0.039_997;
+        let rest = naoh_kg / 0.29 - naoh_kg - water_kg;
+        let salt_and_chlorate = naoh_kg / 0.29 * 0.043 + liquor.chlorate_mol * 0.106_44;
+        assert!(
+            (rest - salt_and_chlorate).abs() < 1e-3 * naoh_kg,
+            "{draw}: {rest}"
+        );
     }
 }

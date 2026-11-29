@@ -471,6 +471,15 @@ func elec_sale_dialog(item: String, quote: Dictionary) -> ConfirmationDialog:
 	text.name = "ElecSaleText"
 	text.custom_minimum_size.x = 600
 	content.add_child(text)
+	# ELEC2d.1: the powder's strength and quality, or that caustic soda is
+	# counted by its NaOH.
+	var grade_text := tr("works.elec.sell_pure_note")
+	if bleach:
+		grade_text = tr("works.elec.sell_bleach_grade") % ["%.1f" % float(quote.get("available_chlorine_percent", 0.0)), "%.2f" % float(quote.get("quality_coefficient", 1.0))]
+	var grade := View.label(grade_text, "MutedLabel", true)
+	grade.name = "ElecSaleGrade"
+	grade.custom_minimum_size.x = 600
+	content.add_child(grade)
 	var freight := View.label(tr("works.pig_iron.sell_freight") % Bar.grouped(str(int(quote.get("freight_silver", 0)))), "MutedLabel", true)
 	freight.name = "ElecSaleFreight"
 	freight.custom_minimum_size.x = 600
@@ -488,7 +497,7 @@ func elec_sale_dialog(item: String, quote: Dictionary) -> ConfirmationDialog:
 		dialog.queue_free())
 	dialog.canceled.connect(dialog.queue_free)
 	add_child(dialog)
-	dialog.popup_centered(Vector2i(640, 240))
+	dialog.popup_centered(Vector2i(640, 260))
 	return dialog
 
 

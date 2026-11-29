@@ -3271,6 +3271,14 @@ location_study.caustic.note_history,史料の電力（苛性 1 t に 3.3〜3.8 M
 location_study.caustic.history_line,史料の電力の場合 %s〜%s 銀/t
 location_study.caustic.unestimated,苛性ソーダの費用は、食塩と石炭（水車なら川）を調べるまで見積もれません。
 location_study.build_details.caustic_button,この場所に食塩電解工場を建てる
+works.power.error.no_head,この川の区画には落差がないため、水車は建てられません。
+works.error.power_range,定格は %s〜%s kW にしてください。
+works.error.cells_range,槽の数は %d〜%d にしてください。
+works.error.draw_range,抜き出す苛性の濃さは 1〜2 mol/L にしてください。
+works.error.floor_range,室の床は %s〜%s m² にしてください。
+works.elec.sell_pure_note,量と値段は NaOH の純分で数えています。
+works.elec.sell_bleach_grade,有効塩素 %s %%（基準 36 %%、品位の係数 %s）
+location_study.caustic.anodes,陽極の取り替え
 RUST_PLANET_CARGO_CAUSTIC_LIQUOR,苛性ソーダの液
 RUST_PLANET_CARGO_CAUSTIC_SODA,苛性ソーダ
 RUST_PLANET_CARGO_BLEACHING_POWDER,さらし粉

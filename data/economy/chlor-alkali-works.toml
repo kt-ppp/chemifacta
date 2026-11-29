@@ -47,6 +47,15 @@ water_kg_per_kg_reference_coal = 5.6
 reference_coal_j_per_kg = 25.8e6
 # Heat per kg of water when the pan is heated by exhaust steam.
 water_latent_j_per_kg = 2.257e6
+# ELEC2d.1 (coordinator): an engine's exhaust, about 100 C, cannot boil the
+# liquor (it boils at 104-111 C at 1 atm, above 140 C at 50 %), so it heats
+# shallow pans held below the boil (about 90 C) that evaporate from their
+# surface [simplification], up to where the salt saturates the liquor, about
+# 29 % NaOH (the top of the core's Pitzer range: about 10.8 mol NaOH and
+# 1.1 mol dissolved NaCl per kg of water, 4.3 % NaCl). From there to 50 %
+# only a fire.
+exhaust_naoh_mass_fraction = 0.29
+exhaust_salt_mass_fraction = 0.043
 # The product: 50 % NaOH, with 1 % NaCl left in it (the rest of the salt
 # falls out and goes back to the brine).
 product_naoh_mass_fraction = 0.50
