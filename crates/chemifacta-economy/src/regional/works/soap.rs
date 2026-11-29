@@ -1154,8 +1154,17 @@ impl RegionalIndustry {
                 }
                 r.acid_short = matches!(glycerin, Some(GlycerinChoice::NoAcid));
             }
+            // FAT1e.1: the sodium sulfate that crystallizes as the pans boil
+            // goes to the works' mud and scum.
+            let mut mud_scum = out.mud_scum;
             let glycerin = match glycerin {
                 Some(GlycerinChoice::Run(plan)) => {
+                    let sulfate = &plan.out.sulfate.components;
+                    if !sulfate.is_empty() {
+                        let crystals =
+                            Lot::new(&mud_scum.material, &mud_scum.origin, sulfate.clone());
+                        mud_scum = mud_scum.merged(&crystals).map_err(error)?;
+                    }
                     Some(self.take_glycerin(*plan, recovery_fuel_kg)?)
                 }
                 _ => None,
@@ -1174,7 +1183,7 @@ impl RegionalIndustry {
                 days_total: core_settings.works.batch_days,
                 water_node,
                 soap: out.soap,
-                mud_scum: out.mud_scum,
+                mud_scum,
                 effluent_stock: eff_stock,
                 off_gas_mol: out.off_gas_mol,
                 heat: out.heat,

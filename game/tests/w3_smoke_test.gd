@@ -1592,7 +1592,7 @@ func fat1e_glycerin() -> void:
 				made = soap.glycerin
 				break
 	if not check(not made.is_empty(), "FAT1e a recovered batch " + JSON.stringify(_soap_works_state(session)) + JSON.stringify(session.call("works_in", region.session, 2).get("store", []))): return
-	check(float(made.purity_percent) > 40.0 and float(made.purity_percent) <= 80.1 and float(made.salt_kg) > 0.0 and float(made.acid_kg) > 0.0, "FAT1e batch numbers " + JSON.stringify(made))
+	check(float(made.purity_percent) > 75.0 and float(made.purity_percent) <= 80.1 and float(made.salt_kg) > 0.0 and float(made.acid_kg) > 0.0, "FAT1e batch numbers " + JSON.stringify(made))
 
 	await screen("region_map")
 	view = current_scene

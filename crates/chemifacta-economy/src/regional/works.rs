@@ -795,12 +795,13 @@ pub struct SoapKettleBatch {
     pub glycerin: Option<GlycerinBatch>,
 }
 /// FAT1e: what the recovery makes of a batch's spent lye, held until the
-/// batch ends.
+/// batch ends (the sodium sulfate that crystallized is in the batch's mud
+/// and scum).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct GlycerinBatch {
     pub crude: Lot,
-    /// The salt crystallized out, for the next salting-out.
+    /// The salt (NaCl) crystallized out, for the next salting-out.
     pub salt: Lot,
     pub off_gas_mol: BTreeMap<String, f64>,
     pub glycerol_kg: f64,

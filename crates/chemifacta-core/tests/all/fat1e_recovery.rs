@@ -16,6 +16,7 @@ use chemifacta_core::{
         recovery::{
             MATERIAL_CRUDE_GLYCERIN, RECOVERY_SOURCE, RecoveryInput, RecoveryOutput,
             RecoverySettings, acid_demand_mol, glycerol_kg, hydrochloric_h_mol, run_recovery,
+            solubilities_at_boil,
         },
         works::{SoapBatchInput, run_batch, works_settings},
     },
@@ -135,7 +136,7 @@ fn assert_balanced(before: &[&Lot], out: &RecoveryOutput, e: &ElementTable) {
         }
     }
     let mut b: BTreeMap<String, f64> = BTreeMap::new();
-    for lot in [&out.crude, &out.salt] {
+    for lot in [&out.crude, &out.salt, &out.sulfate] {
         for (el, n) in lot.element_mol(e).unwrap() {
             *b.entry(el).or_default() += n;
         }
@@ -159,7 +160,10 @@ fn assert_balanced(before: &[&Lot], out: &RecoveryOutput, e: &ElementTable) {
         );
     }
     let in_kg: f64 = before.iter().map(|l| mass(l, e)).sum();
-    let out_kg = mass(&out.crude, e) + mass(&out.salt, e) + gas_kg(&out.off_gas_mol, e);
+    let out_kg = mass(&out.crude, e)
+        + mass(&out.salt, e)
+        + mass(&out.sulfate, e)
+        + gas_kg(&out.off_gas_mol, e);
     assert!((in_kg - out_kg).abs() < 1e-6 * in_kg, "{in_kg} {out_kg}");
 }
 
@@ -245,38 +249,92 @@ fn the_yield_is_of_the_size_the_old_works_report() {
     }
 }
 
+/// The moles of `formula` in a lot.
+fn lot_mol(lot: &Lot, formula: &str) -> f64 {
+    lot.components
+        .iter()
+        .map(|c| match c {
+            Component::Chemical {
+                formula: f, mol, ..
+            } if f == formula => *mol,
+            _ => 0.0,
+        })
+        .sum()
+}
+
+/// The crude's dissolved sodium chloride and sulfate, mol per kg of its water.
+fn dissolved(out: &RecoveryOutput, e: &ElementTable) -> (f64, f64) {
+    let water_kg = lot_mol(&out.crude, "H2O") * molar("H2O", e);
+    (
+        lot_mol(&out.crude, "Cl-") / water_kg,
+        lot_mol(&out.crude, "SO4^2-") / water_kg,
+    )
+}
+
 #[test]
-fn sulfuric_acid_leaves_sodium_sulfate_in_the_crude() {
+fn the_sodium_sulfate_the_water_cannot_hold_leaves_with_the_salt() {
     let e = ElementTable::builtin().unwrap();
     let lye = spent_lye(100, &e);
     let demand = acid_demand_mol(&lye, &e).unwrap();
-    // Hydrochloric acid for half, sulfuric acid for the rest.
-    let hcl = hydrochloric(0.5 * demand, 10.0, &e);
-    let sulf = sulfuric(0.25 * demand, &e);
+    let (nacl_alone, sulfate_alone) = solubilities_at_boil(&e).unwrap();
+    // The NaCl-water and Na2SO4-water solubilities at 100 C.
+    assert!((6.0..7.5).contains(&nacl_alone), "{nacl_alone}");
+    assert!((2.5..3.5).contains(&sulfate_alone), "{sulfate_alone}");
+    let nothing = empty();
     let carried = chemifacta_core::soap::lots::salt(0.4, "river", &e).unwrap();
-    let out = run_recovery(
-        RecoveryInput {
-            lye: &lye,
-            carried: &carried,
-            hydrochloric: Some(&hcl),
-            sulfuric: Some(&sulf),
-        },
-        &e,
-    )
-    .unwrap();
-    assert_balanced(&[&lye, &carried, &hcl, &sulf], &out, &e);
-    assert!(out.purity < 0.75, "purity {}", out.purity);
-    let sulfate: f64 = out
-        .crude
-        .components
-        .iter()
-        .map(|c| match c {
-            Component::Chemical { formula, mol, .. } if formula == "SO4^2-" => *mol,
-            _ => 0.0,
-        })
-        .sum();
-    assert!((sulfate - 0.25 * demand).abs() < 1e-9 * demand);
-    assert!(out.crude.unresolved_kg().contains_key("acid:test-impurity"));
+    let run = |hcl: Option<&Lot>, sulf: &Lot, carried: &Lot| {
+        let out = run_recovery(
+            RecoveryInput {
+                lye: &lye,
+                carried,
+                hydrochloric: hcl,
+                sulfuric: Some(sulf),
+            },
+            &e,
+        )
+        .unwrap();
+        let mut before = vec![&lye, carried, sulf];
+        before.extend(hcl);
+        assert_balanced(&before, &out, &e);
+        out
+    };
+    // All with sulfuric acid, then half of it with hydrochloric acid.
+    let all = run(None, &sulfuric(0.5 * demand, &e), &nothing);
+    let half = hydrochloric(0.5 * demand, 10.0, &e);
+    let some = run(Some(&half), &sulfuric(0.25 * demand, &e), &carried);
+    for (out, sulfate_in) in [(&all, 0.5 * demand), (&some, 0.25 * demand)] {
+        assert!(out.recovered_sulfate_kg > 0.0 && out.recovered_salt_kg > 0.0);
+        assert!((mass(&out.sulfate, &e) - out.recovered_sulfate_kg).abs() < 1e-9);
+        // What does not crystallize stays dissolved in the crude.
+        let left = lot_mol(&out.crude, "SO4^2-") + lot_mol(&out.sulfate, "Na2SO4");
+        assert!((left - sulfate_in).abs() < 1e-9 * sulfate_in);
+        // The two crystals part: the salt for the next batch is NaCl alone.
+        assert_eq!(lot_mol(&out.salt, "Na2SO4"), 0.0);
+        assert!(lot_mol(&out.salt, "NaCl") > 0.0);
+        assert_eq!(lot_mol(&out.sulfate, "NaCl"), 0.0);
+        // Each salt dissolves less than alone; the crude keeps only what
+        // dissolves, and comes near the target.
+        let (cl, so4) = dissolved(out, &e);
+        assert!(cl < nacl_alone && so4 < 0.5 * sulfate_alone, "{cl} {so4}");
+        assert!(out.purity > 0.77 && out.purity < 0.80, "{}", out.purity);
+    }
+    // With both solids present at one temperature the liquor is fixed (the
+    // phase rule), however much of each crystallized.
+    let (a, b) = (dissolved(&all, &e), dissolved(&some, &e));
+    assert!((a.0 - b.0).abs() < 1e-3 * a.0, "{a:?} {b:?}");
+    assert!((a.1 - b.1).abs() < 1e-3 * a.1, "{a:?} {b:?}");
+    assert!(
+        some.crude
+            .unresolved_kg()
+            .contains_key("acid:test-impurity")
+    );
+    // A little sulfuric acid: its sulfate stays dissolved.
+    let most = hydrochloric(0.97 * demand, 10.0, &e);
+    let little = run(Some(&most), &sulfuric(0.015 * demand, &e), &nothing);
+    assert_eq!(little.recovered_sulfate_kg, 0.0);
+    assert!(little.sulfate.components.is_empty());
+    assert!((lot_mol(&little.crude, "SO4^2-") - 0.015 * demand).abs() < 1e-9 * demand);
+    assert!(little.purity < 0.80 && little.purity > all.purity - 0.02);
 }
 
 #[test]
@@ -370,5 +428,28 @@ fn report_recovery_numbers() {
             out.heat.total_j / 1e9,
             out.heat.fuel_kg(&coal).unwrap()
         );
+        let sulf = sulfuric(0.5 * demand, &e);
+        let s = run_recovery(
+            RecoveryInput {
+                lye: &lye,
+                carried: &nothing,
+                hydrochloric: None,
+                sulfuric: Some(&sulf),
+            },
+            &e,
+        )
+        .unwrap();
+        let (cl, so4) = dissolved(&s, &e);
+        eprintln!(
+            "tallow {tallow} with H2SO4: crude {:.2} kg, purity {:.4}, salt back {:.1} kg, Na2SO4 to scum {:.2} kg, dissolved Na2SO4 {:.2} kg, NaCl {cl:.3} and Na2SO4 {so4:.3} mol/kg water, coal {:.1} kg",
+            s.crude_kg,
+            s.purity,
+            s.recovered_salt_kg,
+            s.recovered_sulfate_kg,
+            lot_mol(&s.crude, "SO4^2-") * molar("Na2SO4", &e),
+            s.heat.fuel_kg(&coal).unwrap()
+        );
     }
+    let (nacl, sulfate) = solubilities_at_boil(&e).unwrap();
+    eprintln!("alone at 100 C: NaCl {nacl:.3}, Na2SO4 {sulfate:.3} mol/kg water");
 }

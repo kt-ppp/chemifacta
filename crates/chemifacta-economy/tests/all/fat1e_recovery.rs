@@ -342,8 +342,21 @@ fn recovery_takes_the_lye_returns_the_salt_and_conserves() {
     f.industry.validate(&f.region).unwrap();
 }
 
+/// The moles of `formula` in a lot.
+fn lot_mol(lot: &Lot, formula: &str) -> f64 {
+    lot.components
+        .iter()
+        .map(|c| match c {
+            Component::Chemical {
+                formula: f, mol, ..
+            } if f == formula => *mol,
+            _ => 0.0,
+        })
+        .sum()
+}
+
 #[test]
-fn without_acid_the_lye_goes_to_the_river_and_sulfuric_lowers_the_purity() {
+fn without_acid_the_lye_goes_to_the_river_and_sulfuric_sends_sulfate_to_the_scum() {
     let mut f = fixture();
     f.add_recovery();
     f.supply(3.0);
@@ -361,20 +374,28 @@ fn without_acid_the_lye_goes_to_the_river_and_sulfuric_lowers_the_purity() {
     assert_eq!(f.item_kg(GLYCERIN), 0.0);
     assert!(f.river_glycerol_ug() > 0);
 
-    // With sulfuric acid for the rest: the recovery runs, and the sodium
-    // sulfate stays in the crude.
+    // With sulfuric acid for the rest: the recovery runs; the sodium sulfate
+    // the crude's water cannot hold goes to the scum with the soap's, and
+    // only salt goes back (FAT1e.1).
     f.give_sulfuric(100.0);
     f.days(1);
     let s = f.state();
     assert!(!s.recovery.as_ref().unwrap().acid_short);
-    let g = s.in_batch.unwrap().glycerin.unwrap();
+    let batch = s.in_batch.unwrap();
+    let g = batch.glycerin.clone().unwrap();
     assert!(g.hydrochloric_kg > 0.0 && g.sulfuric_kg > 0.0, "{g:?}");
     assert_eq!(f.item_kg(HYDROCHLORIC_ACID), 0.0);
-    assert!(g.purity < 0.75, "{}", g.purity);
-    assert!(g.crude.components.iter().any(|c| {
-        matches!(c, Component::Chemical { formula, mol, .. } if formula == "SO4^2-" && *mol > 0.0)
-    }));
+    let scum_sulfate = lot_mol(&batch.mud_scum, "Na2SO4");
+    assert!(scum_sulfate > 0.0);
+    assert!(lot_mol(&g.crude, "SO4^2-") > 0.0);
+    assert_eq!(lot_mol(&g.salt, "Na2SO4"), 0.0);
+    assert!(lot_mol(&g.salt, "NaCl") > 0.0);
+    assert!(g.purity > 0.75 && g.purity < 0.80, "{}", g.purity);
     f.days(3);
+    // The scum reaches the warehouse with its sulfate.
+    let scum = f.industry.works_store().get(works::MUD_SCUM).unwrap();
+    assert!((lot_mol(scum, "Na2SO4") - scum_sulfate).abs() < 1e-9 * scum_sulfate);
+    f.industry.validate(&f.region).unwrap();
 }
 
 #[test]
