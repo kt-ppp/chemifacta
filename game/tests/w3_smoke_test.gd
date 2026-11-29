@@ -16,6 +16,7 @@ const Bar = preload("res://scripts/sandbox_bar.gd")
 const Archive = preload("res://scripts/workspace_archive.gd")
 const W2 = preload("res://tests/w2_fixture.gd")
 const W3 = preload("res://tests/w3_fixture.gd")
+const Fixture = preload("res://tests/m14_fixture.gd")
 ## MET1c-2: where the hills' (region 3) pyrite deposit lies (test only).
 const HILLS_PYRITE := Vector2(7000, 25000)
 ## MET1d-1 (test only): the hills' coal deposit, its richest forest cell and
@@ -169,6 +170,7 @@ func run() -> void:
 	await hills_location()
 	await hills_kilns()
 	await fat1d_soapworks()
+	if failures == 0: await fat1e_glycerin()
 	finish()
 
 
@@ -1459,6 +1461,188 @@ func hills_kilns() -> void:
 		await capture(works.build_button, "cer1d-build-from-study.png")
 
 
+## FAT1d's soap works and R2 mines, which FAT1e goes on with.
+var fat1d_soap_id := -1
+var fat1d_mines: Array = []
+
+
+func _soap_works_state(session: RefCounted) -> Dictionary:
+	for w: Dictionary in session.call("works_in", region.session, 2).get("works", []):
+		if int(w.works_id) == fat1d_soap_id: return w
+	return {}
+
+
+func _no_internal_text(node: Node, where: String) -> void:
+	var lines: Array[String] = []
+	_visible(node, lines)
+	var text := "\n".join(lines)
+	for token in ["TODO", "RUST_", "works.", "regional_inventory.", "glycerin", "{", "%s", "%d", "%%"]:
+		check(not text.contains(token), where + " shows no internal text " + token)
+
+
+## FAT1e (docs/design/fat1-soap.md, 「FAT1e の設計」): sulfuric acid from a
+## region-1 lead chamber shipped to the port, 「グリセリンの回収を付ける」 on
+## the FAT1d soap works, a batch recovered from its spent lye, the glycerin
+## market's incumbents and the sale of the crude.
+func fat1e_glycerin() -> void:
+	var session: RefCounted = sandbox.session
+	var works_script: GDScript = load("res://scripts/works_panel.gd")
+	# Coconut oil only (the warehouse holds it; the port's soapmakers leave
+	# little tallow).
+	check(session.call("set_soapworks_in", region.session, 2, fat1d_soap_id, 0.5, 0, "coal").get("ok", false), "FAT1e coconut batches")
+	# Attach the recovery in the port (the confirmation, then the notice).
+	check(region.set_region(2).get("ok", false), "FAT1e port")
+	await screen("region_map")
+	var view: Control = current_scene
+	view.set_mode("resources")
+	var inventory: VBoxContainer = view.inventory
+	inventory.select_factory(fat1d_soap_id)
+	for index in range(6): await process_frame
+	var w := _soap_works_state(session)
+	var silver := int(w.get("soapworks", {}).get("recovery_silver", 0))
+	var attach := inventory.find_child("WorksGlycerinAttach_%d" % fat1d_soap_id, true, false) as Button
+	if not check(attach != null and attach.text == tr("works.glycerin.attach_button") % Bar.grouped(str(silver)) and silver == 625, "FAT1e attach button (0.125 t fat a day, 625 silver) %d" % silver): return
+	var note := inventory.find_child("WorksNote_%d_1" % fat1d_soap_id, true, false) as Label
+	check(note != null and note.text == tr("works.soap.note_glycerin"), "FAT1e note before attaching")
+	attach.pressed.emit()
+	for index in range(6): await process_frame
+	var confirmation := inventory.find_child("WorksGlycerinConfirmation", true, false) as ConfirmationDialog
+	if not check(confirmation != null and confirmation.dialog_text == tr("works.glycerin.confirm") % Bar.grouped(str(silver)) and confirmation.get_ok_button().text == tr("works.glycerin.ok"), "FAT1e confirmation"): return
+	_no_internal_text(confirmation, "FAT1e confirmation")
+	if not output.is_empty():
+		for index in range(6): await process_frame
+		await RenderingServer.frame_post_draw
+		check(root.get_texture().get_image().save_png(output.path_join("../fat1e-confirm.png")) == OK, "save fat1e-confirm.png")
+	confirmation.confirmed.emit()
+	for index in range(8): await process_frame
+	inventory = current_scene.inventory
+	inventory.select_factory(fat1d_soap_id)
+	for index in range(6): await process_frame
+	check(_text_of(inventory, "WorksNotice_%d" % fat1d_soap_id) == tr("works.glycerin.attached") % Bar.grouped(str(silver)), "FAT1e attached notice: " + _text_of(inventory, "WorksNotice_%d" % fat1d_soap_id))
+	check(inventory.find_child("WorksGlycerinAttach_%d" % fat1d_soap_id, true, false) == null, "FAT1e no second attach button")
+	note = inventory.find_child("WorksNote_%d_1" % fat1d_soap_id, true, false) as Label
+	check(note != null and note.text == tr("works.glycerin.note_recovered"), "FAT1e note after attaching")
+
+	# Without acid in the port the next batch goes without recovery.
+	var short_shown := false
+	for day in range(8):
+		for mid: int in fat1d_mines: session.call("move_mine_yard_in", region.session, 2, mid)
+		check(sandbox.advance_days(1).get("ok", false), "FAT1e day without acid")
+		if bool(_soap_works_state(session).get("soapworks", {}).get("recovery", {}).get("acid_short", false)):
+			short_shown = true
+			break
+	if not check(short_shown, "FAT1e a batch short of acid " + JSON.stringify(_soap_works_state(session))): return
+	await screen("region_map")
+	inventory = current_scene.inventory
+	inventory.select_factory(fat1d_soap_id)
+	for index in range(6): await process_frame
+	check(_text_of(inventory, "WorksGlycerinNoAcid_%d" % fat1d_soap_id) == tr("works.glycerin.reason.no_acid"), "FAT1e short of acid line: " + _text_of(inventory, "WorksGlycerinNoAcid_%d" % fat1d_soap_id))
+
+	check(region.set_region(1).get("ok", false), "FAT1e back to region 1")
+	var study := Fixture.comparison(region)
+	Fixture.survey_sources(sandbox, region, study)
+	sandbox.borrow_loan("medium")
+	var conditions: Dictionary = notebook.ensure_sulfuric().get_state().pilot_conditions.duplicate(true)
+	var compared: Dictionary = sandbox.compare_lead_chamber_sites(conditions, 0.25)
+	if not check(compared.get("ok", false) and not compared.get("sites", []).is_empty(), "FAT1e lead chamber sites " + JSON.stringify(compared.get("error", {}))): return
+	var acid_built: Dictionary = sandbox.build_lead_chamber(int(compared.sites[0].candidate_id), conditions, 0.25)
+	if not check(acid_built.get("ok", false), "FAT1e lead chamber in region 1 " + JSON.stringify(acid_built.get("error", {}))): return
+	var acid := {}
+	for day in range(40):
+		check(sandbox.advance_days(1).get("ok", false), "FAT1e acid day")
+		acid = W2.source(W2.region(sandbox.planet_state(), 1), "sulfuric_acid")
+		if float(acid.get("kg", 0.0)) >= 100.0: break
+	if not check(float(acid.get("kg", 0.0)) >= 100.0, "FAT1e acid made " + JSON.stringify(acid)): return
+	var sent: Dictionary = sandbox.send_shipment(1, 2, "road", str(acid.source), 100.0)
+	if not sent.get("ok", false):
+		sent = sandbox.send_shipment(1, 2, "sea", str(acid.source), 100.0)
+	if not check(sent.get("ok", false) and int(sent.get("days", 0)) > 0, "FAT1e acid shipped " + JSON.stringify(sent)): return
+	# The money is needed for the days after: every factory but the
+	# saltworks (the port's soda works spends the most), the lime kiln, and
+	# the other regions' works and mines rest (the soap works uses their
+	# stocks), and the soap works while the acid is on its way.
+	for n: int in [1, 2, 3]:
+		for factory: Dictionary in sandbox.regional_state(n).get("factories", []):
+			if str(factory.get("method_code", "")) != "saltworks":
+				check(sandbox.pause_factory(n, int(factory.id)).get("ok", false), "FAT1e pause factory %d" % int(factory.id))
+	for n: int in [1, 3, 4, 5, 6]:
+		for other: Dictionary in session.call("works_in", region.session, n).get("works", []):
+			session.call("pause_works_in", region.session, n, int(other.works_id))
+		for mine: Dictionary in session.call("mines_in", region.session, n).get("mines", []):
+			session.call("pause_mine_in", region.session, n, int(mine.mine_id))
+	for other: Dictionary in session.call("works_in", region.session, 2).get("works", []):
+		if str(other.kind) == "lime_kiln":
+			check(session.call("pause_works_in", region.session, 2, int(other.works_id)).get("ok", false), "FAT1e pause lime kiln")
+	sandbox.borrow_loan("short")
+	check(session.call("pause_works_in", region.session, 2, fat1d_soap_id).get("ok", false), "FAT1e pause soap works")
+	check(sandbox.advance_days(int(sent.days) + 1).get("ok", false), "FAT1e acid arrives")
+	session.call("sell_soap_in", region.session, 2)
+	check(session.call("resume_works_in", region.session, 2, fat1d_soap_id).get("ok", false), "FAT1e resume soap works")
+
+	check(region.set_region(2).get("ok", false), "FAT1e port again")
+	var made := {}
+	for day in range(60):
+		for mid: int in fat1d_mines: session.call("move_mine_yard_in", region.session, 2, mid)
+		if not check(sandbox.advance_days(1).get("ok", false), "FAT1e day"): return
+		w = _soap_works_state(session)
+		var last: Variant = w.get("last")
+		if last is Dictionary and (last as Dictionary).get("soap") is Dictionary:
+			var soap: Dictionary = (last as Dictionary).soap
+			if bool(soap.get("batch_complete", false)) and soap.get("glycerin") is Dictionary:
+				made = soap.glycerin
+				break
+	if not check(not made.is_empty(), "FAT1e a recovered batch " + JSON.stringify(_soap_works_state(session)) + JSON.stringify(session.call("works_in", region.session, 2).get("store", []))): return
+	check(float(made.purity_percent) > 75.0 and float(made.purity_percent) <= 80.1 and float(made.salt_kg) > 0.0 and float(made.acid_kg) > 0.0, "FAT1e batch numbers " + JSON.stringify(made))
+
+	await screen("region_map")
+	view = current_scene
+	view.set_mode("resources")
+	inventory = view.inventory
+	inventory.select_factory(fat1d_soap_id)
+	for index in range(6): await process_frame
+	var rows := {
+		"WorksGlycerinCrude_%d": tr("works.glycerin.crude_line") % ["%.1f" % float(made.crude_kg), "%.1f" % float(made.purity_percent)],
+		"WorksGlycerinAcid_%d": tr("works.glycerin.acid_line") % ("%.1f" % float(made.acid_kg)),
+		"WorksGlycerinSalt_%d": tr("works.glycerin.salt_line") % ("%.1f" % float(made.salt_kg)),
+		"WorksGlycerinFuel_%d": tr("works.glycerin.fuel_line") % works_script.tonnes(float(made.fuel_t)),
+	}
+	for key: String in rows:
+		check(_text_of(inventory, key % fat1d_soap_id) == rows[key], "FAT1e row %s: %s" % [key, _text_of(inventory, key % fat1d_soap_id)])
+	_no_internal_text(inventory, "FAT1e soap works details")
+	await capture(inventory.find_child("WorksNote_%d_1" % fat1d_soap_id, true, false), "../fat1e-soapworks.png")
+
+	# The warehouse's crude and the glycerin market under it.
+	var read: Dictionary = session.call("works_in", region.session, 2)
+	var market: Variant = read.get("glycerin_market")
+	if not check(market is Dictionary, "FAT1e glycerin market"): return
+	check(_text_of(inventory, "WarehouseWorks_crude_glycerin").begins_with(tr("works.item.crude_glycerin") + "  "), "FAT1e crude in warehouse")
+	check(_text_of(inventory, "GlycerinIncumbentsTitle") == tr("regional_inventory.glycerin_market.incumbents_title"), "FAT1e incumbents title")
+	check(_text_of(inventory, "GlycerinIncumbents") == tr("regional_inventory.soda_market.incumbents") % [Bar.mass_number(float(market.incumbent_supply_previous_day_kg)), roundi(float(market.incumbent_utilization_previous_day) * 100.0)], "FAT1e incumbents row: " + _text_of(inventory, "GlycerinIncumbents"))
+	await capture(inventory.find_child("GlycerinMarketNote_note_incumbents", true, false), "../fat1e-market.png")
+
+	# Its sale: by the crude's own mass; the composition not analysed.
+	var sell := inventory.find_child("WarehouseSell_crude_glycerin", true, false) as Button
+	if not check(sell != null, "FAT1e sell button"): return
+	var quote: Dictionary = session.call("quote_ware_in", region.session, 2, "glycerin")
+	check(quote.get("ok", false) and absf(float(quote.mass_kg) - float(read.store.filter(func(i): return str(i.item) == "crude_glycerin")[0].kg)) < 1e-6, "FAT1e quote by the crude's mass " + JSON.stringify(quote))
+	sell.pressed.emit()
+	for index in range(6): await process_frame
+	var sale := inventory.find_child("GlycerinSaleConfirmation", true, false) as ConfirmationDialog
+	if not check(sale != null and _text_of(sale, "GlycerinSaleComposition") == tr("works.glycerin.sell_composition"), "FAT1e sale window"): return
+	check(_text_of(sale, "GlycerinSaleText").begins_with(tr("works.item.crude_glycerin")), "FAT1e sale names the crude: " + _text_of(sale, "GlycerinSaleText"))
+	_no_internal_text(sale, "FAT1e sale window")
+	if not output.is_empty():
+		for index in range(6): await process_frame
+		await RenderingServer.frame_post_draw
+		check(root.get_texture().get_image().save_png(output.path_join("../fat1e-sell.png")) == OK, "save fat1e-sell.png")
+	var funds := int(sandbox.state().funds)
+	sale.confirmed.emit()
+	for index in range(8): await process_frame
+	check(int(sandbox.state().funds) > funds, "FAT1e sale paid")
+	check(current_scene.inventory.status.text.begins_with(tr("works.market_item.glycerin")), "FAT1e sold sentence: " + current_scene.inventory.status.text)
+	check(sandbox.planet_audit().get("balanced", false), "FAT1e planet conservation")
+
+
 ## FAT1d (docs/design/fat1-soap.md): soapworks (4-day kettle cycle, hold-up,
 ## mud disposal, ○ map mark), tallow & R2 coconut-oil feedstock purchase dialogs,
 ## wash-demand soap market with unanalyzed vs analyzed city water hardness, and
@@ -1574,6 +1758,8 @@ func fat1d_soapworks() -> void:
 	var built: Dictionary = panel.build()
 	if not check(built.get("ok", false), "FAT1d build soapworks " + JSON.stringify(built.get("error", {}))): return
 	var soap_id := int(built.works_id)
+	fat1d_soap_id = soap_id
+	fat1d_mines = r2_mines
 	for index in range(6): await process_frame
 	var marks: Array = view.map._data.get("works", [])
 	check(marks.any(func(w): return str(w.kind) == "soap_works"), "FAT1d ○ mark on map")

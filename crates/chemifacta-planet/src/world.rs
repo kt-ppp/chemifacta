@@ -1344,6 +1344,24 @@ impl World {
             Ok(industry.add_bleach_chamber(works, floor_m2, economy, ledger_region(number))?)
         })
     }
+    /// FAT1e: what the glycerin recovery of a soap works would cost.
+    pub fn quote_glycerin_recovery(&self, number: RegionNumber, works: u64) -> Result<u64> {
+        Ok(self
+            .region(number)?
+            .industry
+            .glycerin_recovery_quote(works)?)
+    }
+    /// FAT1e 「グリセリンの回収を付ける」: the silver paid.
+    pub fn add_glycerin_recovery(&mut self, number: RegionNumber, works: u64) -> Result<u64> {
+        // The glycerin market follows the soap market's cities.
+        self.region(number)?
+            .industry
+            .glycerin_recovery_quote(works)?;
+        self.ensure_soap_markets()?;
+        self.with_region(number, |_, industry, economy| {
+            Ok(industry.add_glycerin_recovery(works, economy, ledger_region(number))?)
+        })
+    }
     /// ELEC2d 「陽極を取り替える」: the silver paid.
     pub fn replace_anodes(&mut self, number: RegionNumber, works: u64) -> Result<u64> {
         self.with_region(number, |_, industry, economy| {
@@ -1787,6 +1805,9 @@ impl World {
                 }
                 chemifacta_economy::Ware::Caustic => {
                     industry.take_item_for_sale(item, WorksRefusal::NoCaustic)?;
+                }
+                chemifacta_economy::Ware::Glycerin => {
+                    industry.take_item_for_sale(item, WorksRefusal::NoGlycerin)?;
                 }
             }
             Ok(sale)
@@ -2822,6 +2843,7 @@ fn ware_item(ware: chemifacta_economy::Ware) -> &'static str {
         chemifacta_economy::Ware::Lime => works::QUICKLIME,
         chemifacta_economy::Ware::BleachingPowder => works::BLEACHING_POWDER,
         chemifacta_economy::Ware::Caustic => works::CAUSTIC_SODA,
+        chemifacta_economy::Ware::Glycerin => works::GLYCERIN,
     }
 }
 
@@ -2842,6 +2864,17 @@ fn ware_goods(
             (industry.works_item_kg(item)?, industry.bleach_grades()?)
         }
         chemifacta_economy::Ware::Caustic => (industry.caustic_naoh_kg(item)?, Default::default()),
+        chemifacta_economy::Ware::Glycerin => {
+            let kg = industry.crude_glycerin_pure_kg()?;
+            if kg <= 0.0 {
+                return Err(PlanetError::Regional(
+                    chemifacta_economy::regional::RegionalError::Works(
+                        chemifacta_economy::regional::works::WorksRefusal::NoGlycerin,
+                    ),
+                ));
+            }
+            (kg, Default::default())
+        }
     })
 }
 

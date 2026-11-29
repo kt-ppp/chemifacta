@@ -82,11 +82,11 @@ pub(crate) fn databases() -> Result<&'static (BrineDatabase, PitzerDatabase), Er
     .map_err(Clone::clone)
 }
 
-fn species(formula: &str, phase: Phase, e: &ElementTable) -> Result<Species, Error> {
+pub(crate) fn species(formula: &str, phase: Phase, e: &ElementTable) -> Result<Species, Error> {
     Species::parse(formula, phase, e).map_err(|x| Error::Data(x.to_string()))
 }
 
-fn put(m: &mut Mixture, s: Species, n: f64) -> Result<(), Error> {
+pub(crate) fn put(m: &mut Mixture, s: Species, n: f64) -> Result<(), Error> {
     let have = m.amount(&s).0;
     m.set_amount(s, AmountOfSubstance(have + n))
         .map_err(|e| Error::Data(e.to_string()))

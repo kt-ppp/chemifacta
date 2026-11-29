@@ -479,7 +479,7 @@ enum Command {
     /// lime kiln).
     AdoptWareMarket {
         ware: Ware,
-        settings: WareSettings,
+        settings: Box<WareSettings>,
     },
     /// CER1d: sell glass (by weight, its grades: code → kg) or quicklime (by
     /// weight, no grades) at a region's city market. ELEC2d: bleaching powder
@@ -894,7 +894,7 @@ impl Economy {
         }
         self.commit(Command::AdoptWareMarket {
             ware,
-            settings: WareSettings::bundled(ware)?,
+            settings: Box::new(WareSettings::bundled(ware)?),
         })?;
         Ok(true)
     }
@@ -1831,7 +1831,7 @@ fn apply(data: &mut SaveData, command: &Command) -> Result<ResultData, EconomyEr
             settle_sale(data, quote, LedgerCategory::Sale)
         }
         Command::AdoptWareMarket { ware, settings } => {
-            ceramics_market::adopt(data, *ware, settings.clone())?;
+            ceramics_market::adopt(data, *ware, (**settings).clone())?;
             Ok(ResultData::Updated)
         }
         Command::SellWare {
@@ -2637,7 +2637,7 @@ fn ware_quote(
     // strength; the quality coefficient carries its own strength.
     let (market_kg, quality_coefficient) = match ware {
         Ware::Glass => (kg, ceramics_market::glass_grade_coefficient(data, grades)?),
-        Ware::Lime | Ware::Caustic => {
+        Ware::Lime | Ware::Caustic | Ware::Glycerin => {
             require(grades.is_empty(), "this ware has no grades")?;
             (kg, 1.0)
         }

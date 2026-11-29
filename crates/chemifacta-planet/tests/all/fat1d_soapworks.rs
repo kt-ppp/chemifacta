@@ -27,7 +27,7 @@ fn protocol() -> AssayProtocol {
     }
 }
 
-fn setup_world(regions: &[RegionNumber], analyze_water: bool) -> World {
+pub(crate) fn setup_world(regions: &[RegionNumber], analyze_water: bool) -> World {
     setup_world_seeded(SEED, regions, analyze_water)
 }
 
@@ -196,7 +196,7 @@ fn item_kg(world: &World, n: RegionNumber, item: &str) -> f64 {
         .unwrap()
 }
 
-fn works_of(world: &World, n: RegionNumber, id: u64) -> works::Works {
+pub(crate) fn works_of(world: &World, n: RegionNumber, id: u64) -> works::Works {
     world.region(n).unwrap().industry().works()[&id].clone()
 }
 
@@ -215,7 +215,10 @@ fn move_mines(world: &mut World, mines: &[(RegionNumber, u64)]) {
 
 /// Find a buildable site candidate in `n` that has ample river/watershed water
 /// (`>= 10_000 L`) on day 1, preferring candidates with the largest flow.
-fn wet_candidate(world: &World, n: RegionNumber) -> (chemifacta_logistics::NodeId, Position) {
+pub(crate) fn wet_candidate(
+    world: &World,
+    n: RegionNumber,
+) -> (chemifacta_logistics::NodeId, Position) {
     let s = world.region(n).unwrap();
     let env = s.industry().environment();
     let grid = env.world_grid().unwrap();

@@ -16,6 +16,14 @@
 //! 0.1992 / 1.60 kg/kg, not price-elastic). At the equilibrium the two make
 //! the old D0; when the player's glass displaces the incumbents, they buy
 //! less soda ash (`soda_link`).
+//!
+//! FAT1e (docs/design/fat1-soap.md): crude glycerin, by its pure glycerol.
+//! Its incumbents are the soapmakers' own recovery, so their capacity each day
+//! is the recoverable glycerol of the city's incumbent soap of the day before
+//! (the soap market's), and the city's demand follows its opening soap demand;
+//! at the opening they clear at P0. Above the top of their costs glycerin
+//! comes in from outside [simplification], so a day without local soapmaking
+//! does not price it without bound.
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
@@ -31,6 +39,12 @@ pub const LIME: &str = "lime";
 /// ELEC2d: the salt electrolysis works' wares.
 pub const BLEACHING_POWDER: &str = "bleaching_powder";
 pub const CAUSTIC: &str = "caustic_soda";
+/// FAT1e.
+pub const GLYCERIN: &str = "glycerin";
+/// FAT1e: glycerin from outside the city, offered at the price ceiling:
+/// this many times the city's demand, over this width about the ceiling.
+const OUTSIDE_CAPACITY_RATIO: f64 = 1000.0;
+const OUTSIDE_WIDTH: f64 = 0.02;
 
 /// The wares (glass and lime of CER1d; bleaching powder and caustic soda of
 /// ELEC2d, whose market model is the same).
@@ -42,14 +56,17 @@ pub enum Ware {
     BleachingPowder,
     /// Caustic soda by its pure NaOH.
     Caustic,
+    /// FAT1e: crude glycerin by its pure glycerol.
+    Glycerin,
 }
 
 impl Ware {
-    pub const ALL: [Self; 4] = [
+    pub const ALL: [Self; 5] = [
         Self::Glass,
         Self::Lime,
         Self::BleachingPowder,
         Self::Caustic,
+        Self::Glycerin,
     ];
     pub fn code(self) -> &'static str {
         match self {
@@ -57,6 +74,7 @@ impl Ware {
             Self::Lime => LIME,
             Self::BleachingPowder => BLEACHING_POWDER,
             Self::Caustic => CAUSTIC,
+            Self::Glycerin => GLYCERIN,
         }
     }
 }
@@ -210,6 +228,15 @@ pub struct WareSettings {
     /// of the day).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub causticizing: Option<CausticizingCost>,
+    /// Glycerin: the incumbents are the city's soapmakers; their capacity of
+    /// a day is this much glycerol per kg of their soap of the day before,
+    /// and the demand follows the city's opening soap demand
+    /// (`kg_per_person_year` per the soap's).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub incumbent_soap_kg_per_kg: Option<f64>,
+    /// Glycerin: the price, over P0, at which glycerin comes in from outside.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub outside_price_ratio: Option<f64>,
 }
 
 #[derive(Deserialize)]
@@ -218,6 +245,13 @@ struct SettingsFile {
     schema_version: u32,
     glass: WareSettings,
     lime: WareSettings,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct GlycerinFile {
+    schema_version: u32,
+    glycerin: WareSettings,
 }
 
 #[derive(Deserialize)]
@@ -253,6 +287,13 @@ impl WareSettings {
                     _ => file.caustic,
                 }
             }
+            Ware::Glycerin => {
+                let file: GlycerinFile =
+                    toml::from_str(include_str!("../../../data/economy/glycerin-market.toml"))
+                        .map_err(invalid)?;
+                require(file.schema_version == 1, "glycerin market schema")?;
+                file.glycerin
+            }
         };
         settings.validate(ware)?;
         Ok(settings)
@@ -264,15 +305,30 @@ impl WareSettings {
                 .all()
                 .iter()
                 .all(|x| x.is_finite() && (0.0..=1.0).contains(x) && *x > 0.0),
-            (Ware::Lime | Ware::BleachingPowder | Ware::Caustic, None) => true,
+            (Ware::Lime | Ware::BleachingPowder | Ware::Caustic | Ware::Glycerin, None) => true,
             _ => false,
         };
         let soda_ok = match (ware, self.soda_ash_kg_per_person_year) {
             (Ware::Glass, Some(s)) => s.is_finite() && s > 0.0 && s < self.kg_per_person_year,
             // A kg of caustic takes more than a kg of soda ash.
             (Ware::Caustic, Some(s)) => s.is_finite() && s > 0.0,
-            (Ware::Lime | Ware::BleachingPowder, None) => true,
+            (Ware::Lime | Ware::BleachingPowder | Ware::Glycerin, None) => true,
             _ => false,
+        };
+        let linked_ok = match (
+            ware,
+            self.incumbent_soap_kg_per_kg,
+            self.outside_price_ratio,
+        ) {
+            (Ware::Glycerin, Some(r), Some(top)) => {
+                r.is_finite()
+                    && (0.001..0.2).contains(&r)
+                    && top.is_finite()
+                    && self.bands.iter().all(|b| b.cost_high_ratio <= top)
+                    && top <= 100.0
+            }
+            (Ware::Glycerin, _, _) => false,
+            (_, r, top) => r.is_none() && top.is_none(),
         };
         let chlorine_ok = match (ware, self.reference_available_chlorine) {
             (Ware::BleachingPowder, Some(f)) => f.is_finite() && (0.05..1.0).contains(&f),
@@ -309,7 +365,8 @@ impl WareSettings {
                 && grade_ok
                 && soda_ok
                 && chlorine_ok
-                && causticizing_ok,
+                && causticizing_ok
+                && linked_ok,
             "invalid ware market settings",
         )
     }
@@ -324,6 +381,50 @@ impl WareSettings {
     }
 }
 
+/// A ware's curve of the day, relative to the city's demand `d0`, and its
+/// incumbents' capacity, kg a day. Glycerin's capacity follows the city's
+/// soapmakers, and outside glycerin comes in above their costs.
+fn day_curve(
+    data: &SaveData,
+    settings: &WareSettings,
+    region: u32,
+    d0: f64,
+) -> Result<(Curve, f64), EconomyError> {
+    let (Some(per_soap), Some(top)) = (
+        settings.incumbent_soap_kg_per_kg,
+        settings.outside_price_ratio,
+    ) else {
+        return Ok((settings.curve(), settings.capacity_ratio() * d0));
+    };
+    let (incumbent_soap_kg, _, _) = crate::soap_market::soapmakers(data, region)
+        .ok_or_else(|| EconomyError::Invalid("glycerin needs the soap market".into()))?;
+    let capacity = per_soap * incumbent_soap_kg;
+    // The bands keep their costs; their capacity follows the soapmakers (a
+    // sliver at least, so that the shares stay defined).
+    let scale = (capacity / (settings.capacity_ratio() * d0)).max(1e-9);
+    let mut bands: Vec<IncumbentBand> = settings
+        .bands
+        .iter()
+        .map(|b| IncumbentBand {
+            capacity_ratio: b.capacity_ratio * scale,
+            ..b.clone()
+        })
+        .collect();
+    bands.push(IncumbentBand {
+        name: "outside".into(),
+        capacity_ratio: OUTSIDE_CAPACITY_RATIO,
+        cost_low_ratio: top,
+        cost_high_ratio: top + OUTSIDE_WIDTH,
+    });
+    Ok((Curve::of(settings.elasticity, &bands), capacity))
+}
+
+/// The share of the local incumbents' capacity running at price `x` (without
+/// what comes from outside).
+fn local_utilization(settings: &WareSettings, x: f64) -> f64 {
+    settings.curve().utilization(x)
+}
+
 /// One city's day of a ware.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -333,6 +434,10 @@ pub(crate) struct WareDay {
     pub(crate) incumbent_utilization_previous_day: f64,
     /// What the player sold since the market started (all consumed).
     pub(crate) consumed_kg: f64,
+    /// Glycerin: the incumbents' output of the day before, kg (their capacity
+    /// changes from day to day).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) incumbent_supply_previous_day_kg: Option<f64>,
 }
 
 impl WareDay {
@@ -342,6 +447,7 @@ impl WareDay {
             previous_day_kg: 0.0,
             incumbent_utilization_previous_day: curve.utilization(curve.price(0.0)),
             consumed_kg: 0.0,
+            incumbent_supply_previous_day_kg: None,
         }
     }
 }
@@ -379,6 +485,7 @@ fn slot(data: &SaveData, ware: Ware) -> Option<&WareMarkets> {
         Ware::Lime => m.lime.as_ref(),
         Ware::BleachingPowder => m.bleaching_powder.as_ref(),
         Ware::Caustic => m.caustic.as_ref(),
+        Ware::Glycerin => m.glycerin.as_ref(),
     }
 }
 
@@ -389,6 +496,7 @@ fn slot_mut(data: &mut SaveData, ware: Ware) -> Option<&mut WareMarkets> {
         Ware::Lime => m.lime.as_mut(),
         Ware::BleachingPowder => m.bleaching_powder.as_mut(),
         Ware::Caustic => m.caustic.as_mut(),
+        Ware::Glycerin => m.glycerin.as_mut(),
     }
 }
 
@@ -417,6 +525,13 @@ fn days_per_year(data: &SaveData) -> Result<f64, EconomyError> {
 fn demand(data: &SaveData, settings: &WareSettings, region: u32) -> Result<f64, EconomyError> {
     let people = population(data, region)
         .ok_or_else(|| EconomyError::Invalid(format!("no city market in region {region}")))?;
+    // FAT1e: glycerin follows the city's opening soap demand (with its
+    // multiplier): half of what its soapmakers could recover.
+    if settings.incumbent_soap_kg_per_kg.is_some() {
+        let (_, soap_kg_per_day, soap_kg_per_person) = crate::soap_market::soapmakers(data, region)
+            .ok_or_else(|| EconomyError::Invalid("glycerin needs the soap market".into()))?;
+        return Ok(soap_kg_per_day * settings.kg_per_person_year / soap_kg_per_person);
+    }
     Ok(people as f64 * settings.kg_per_person_year / days_per_year(data)?)
 }
 
@@ -437,6 +552,10 @@ pub(crate) fn adopt(
         "the glass and lime markets need the demand model",
     )?;
     require(!adopted(data, ware), "the market has started")?;
+    require(
+        settings.incumbent_soap_kg_per_kg.is_none() || crate::soap_market::adopted(data),
+        "glycerin needs the soap market",
+    )?;
     let curve = settings.curve();
     let mut days = BTreeMap::from([(1, WareDay::opened(&curve))]);
     for region in data.state.cities.keys() {
@@ -456,6 +575,7 @@ pub(crate) fn adopt(
         Ware::Lime => state.lime = markets,
         Ware::BleachingPowder => state.bleaching_powder = markets,
         Ware::Caustic => state.caustic = markets,
+        Ware::Glycerin => state.glycerin = markets,
     }
     Ok(())
 }
@@ -484,8 +604,7 @@ pub(crate) fn view(
         return Ok(None);
     };
     let d0 = demand(data, &m.settings, region)?;
-    let curve = m.settings.curve();
-    let capacity = m.settings.capacity_ratio() * d0;
+    let (curve, capacity) = day_curve(data, &m.settings, region, d0)?;
     let p0 = reference_price(data, &m.settings, region)?;
     Ok(Some(WareView {
         ware: ware.code().into(),
@@ -496,7 +615,9 @@ pub(crate) fn view(
         supplied_today_kg: day.today_kg,
         marginal_price_per_kg: p0 * curve.price(day.today_kg / d0),
         incumbent_capacity_kg_per_day: capacity,
-        incumbent_supply_previous_day_kg: day.incumbent_utilization_previous_day * capacity,
+        incumbent_supply_previous_day_kg: day
+            .incumbent_supply_previous_day_kg
+            .unwrap_or(day.incumbent_utilization_previous_day * capacity),
         incumbent_utilization_previous_day: day.incumbent_utilization_previous_day,
         consumed_kg: day.consumed_kg,
     }))
@@ -517,7 +638,8 @@ pub(crate) fn quote(
         .ok_or_else(|| EconomyError::Invalid(format!("no city market in region {region}")))?;
     require(kg.is_finite() && kg > 0.0, "invalid sale quantity")?;
     let d0 = demand(data, &m.settings, region)?;
-    let coefficient = m.settings.curve().lot_coefficient(day.today_kg, kg, d0)?;
+    let (curve, _) = day_curve(data, &m.settings, region, d0)?;
+    let coefficient = curve.lot_coefficient(day.today_kg, kg, d0)?;
     Ok((reference_price(data, &m.settings, region)?, coefficient))
 }
 
@@ -602,11 +724,22 @@ pub(crate) fn close_day(data: &mut SaveData, region: u32) -> Result<(), EconomyE
             continue;
         }
         let d0 = demand(data, &m.settings, region)?;
-        let curve = m.settings.curve();
+        let (curve, capacity) = day_curve(data, &m.settings, region, d0)?;
+        let linked = m.settings.incumbent_soap_kg_per_kg.is_some();
+        let today = m.markets[&region].today_kg;
+        let price = curve.price(today / d0);
+        let utilization = if linked {
+            local_utilization(&m.settings, price)
+        } else {
+            curve.utilization(price)
+        };
         let day = slot_mut(data, ware)
             .and_then(|m| m.markets.get_mut(&region))
             .expect("checked above");
-        day.incumbent_utilization_previous_day = curve.utilization(curve.price(day.today_kg / d0));
+        day.incumbent_utilization_previous_day = utilization;
+        if linked {
+            day.incumbent_supply_previous_day_kg = Some(utilization * capacity);
+        }
         day.previous_day_kg = day.today_kg;
         day.today_kg = 0.0;
     }
