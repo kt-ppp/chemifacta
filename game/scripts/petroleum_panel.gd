@@ -1,11 +1,11 @@
 extends VBoxContainer
-## PET1b (docs/process/PET1b.md): the 「油」 section of the 資源の調査 map mode,
+## PET1b (docs/process/PET1b.md, docs/design/pet1b-screens.md): the 「油」
+## section of the 資源の調査 map mode,
 ## under the mines' and works' sections: looking at the selected point
 ## (observation, geological map), the results near it, drilling at it, the
 ## region's boreholes and wells, and the beds found. The native session keeps
 ## the rules and returns numbers and codes only; this panel builds the lines.
-## Its own sentences are placeholders (`TODO(pet.…)` in the catalog) until the
-## coordinator writes them; map marks wait for the coordinator's design.
+## The map's marks are drawn by region_map.gd from the same `petroleum_in`.
 const View = preload("res://scripts/research_notebook.gd")
 const Bar = preload("res://scripts/sandbox_bar.gd")
 const NEAR_NOTE_M := 600.0
@@ -88,6 +88,9 @@ func _init() -> void:
 	result.name = "PetroleumResult"
 	add_child(result)
 	result.visible = false
+	var note := View.label(tr("pet.panel.note"), "MutedLabel", true)
+	note.name = "PetroleumNote"
+	add_child(note)
 
 
 func _box(node_name: String) -> VBoxContainer:
@@ -166,8 +169,19 @@ static func _km(value: float) -> String:
 	return "%.1f" % (value / 1000.0)
 
 
+## Whole kilograms with the game's thousands separator (「1,235 kg」).
+static func _whole(value: float) -> String:
+	return Bar.grouped("%.0f" % value)
+
+
 static func _reading(r: Dictionary, digits: int) -> Array:
 	return [String.num(float(r.get("value", 0)), digits), String.num(float(r.get("uncertainty", 0)), digits)]
+
+
+## 「比重」: the bridge gives kg/m³; the line shows the ratio to water
+## (0.801), the water taken as 1,000 kg/m³.
+static func _gravity(r: Dictionary) -> Array:
+	return ["%.3f" % (float(r.get("value", 0)) / 1000.0), "%.3f" % (float(r.get("uncertainty", 0)) / 1000.0)]
 
 
 ## The notes taken near the selected point and the maps that cover it,
@@ -222,7 +236,7 @@ static func finding_text(finding: Dictionary) -> String:
 			return str(TranslationServer.translate("pet.note.outcrop")) % ([str(TranslationServer.translate(BED_KEYS.get(str(finding.bed), "")))]
 				+ _reading(finding.oil_l_per_t, 0) + _reading(finding.ammonium_sulfate_kg_per_t, 0) + _reading(finding.residue_percent, 1))
 		"oil_seep":
-			return str(TranslationServer.translate("pet.note.oil_seep")) % (_reading(finding.density_kg_per_m3, 0) + _reading(finding.sulfur_percent, 2))
+			return str(TranslationServer.translate("pet.note.oil_seep")) % (_gravity(finding.density_kg_per_m3) + _reading(finding.sulfur_percent, 2))
 		"bitumen":
 			return str(TranslationServer.translate("pet.note.bitumen")) % _reading(finding.bitumen_percent, 1)
 		"gas_seep":
@@ -325,10 +339,11 @@ func _render_holes() -> void:
 		if state != "reported": continue
 		_line(holes_box, tr(RESULT_KEYS.get(str(hole.result), "pet.result.dry")))
 		if hole.get("flow_test_kg_per_day") != null:
-			_line(holes_box, tr("pet.hole.flow_test") % _reading(hole.flow_test_kg_per_day, 0))
+			var flow: Dictionary = hole.flow_test_kg_per_day
+			_line(holes_box, tr("pet.hole.flow_test") % [_whole(float(flow.value)), _whole(float(flow.uncertainty))])
 		if hole.get("crude") != null:
 			var crude: Dictionary = hole.crude
-			_line(holes_box, tr("pet.hole.crude") % (_reading(crude.density_kg_per_m3, 0) + _reading(crude.sulfur_percent, 2)))
+			_line(holes_box, tr("pet.hole.crude") % (_gravity(crude.density_kg_per_m3) + _reading(crude.sulfur_percent, 2)))
 			if bool(crude.get("wax_on_cooling", false)):
 				_line(holes_box, tr("pet.hole.wax"))
 		if str(hole.result) != "oil": continue
@@ -361,7 +376,7 @@ func _well(well_id: Variant) -> Dictionary:
 func _render_well(well: Dictionary) -> void:
 	var id := int(well.well_id)
 	_status_lines(holes_box, well)
-	_line(holes_box, tr("pet.well.output") % ["%.0f" % float(well.last_oil_kg), "%.0f" % float(well.last_water_kg),
+	_line(holes_box, tr("pet.well.output") % [_whole(float(well.last_oil_kg)), _whole(float(well.last_water_kg)),
 		"%.1f" % float(well.produced_oil_t)])
 	for tank: Dictionary in data.get("tanks", []):
 		if int(tank.well_id) == id:

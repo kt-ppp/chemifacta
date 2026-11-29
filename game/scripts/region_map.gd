@@ -30,6 +30,8 @@ const TEXT := Color("E4EAF1")
 const MUTED := Color("93A1B0")
 const ACCENT := Color("3BC4B0")
 const WARNING := Color("F0B44A")
+## PET1b: the brown of the anticline and outcrop marks.
+const OIL_BROWN := Color("C8935A")
 const WATER := Color("5FB4F0")
 const UNKNOWN := Color("51575E")
 ## T1b 交通 (docs/design/transport-infrastructure.md 3): built lines and the
@@ -156,7 +158,7 @@ func legend_text() -> String:
 		"resources":
 			# MET1d-1.1 / MET1d-2 / CER1d: 「△ 伐採所　□ 炭焼き窯　◆ コークス炉　▲ 高炉
 			# ◎ ガラス工房　▽ 石灰窯」.
-			return tr("region_map.legend_text.text_4") + "\n" + tr("works.legend")
+			return tr("region_map.legend_text.text_4") + "\n" + tr("works.legend") + "\n" + tr("pet.map.legend")
 		"cities":
 			return tr("region_map.legend_text.text_5")
 		"transport":
@@ -514,6 +516,119 @@ func _draw_reports() -> void:
 			# aside so both marks show.
 			var shift := Vector2(-15, -9) if kind == "power_house" and _shares_point(pos) else Vector2.ZERO
 			_draw_works_mark(_screen(pos) + shift, kind)
+	_draw_petroleum()
+
+
+## PET1b (docs/design/pet1b-screens.md): what the player knows of the
+## region's oil (a `petroleum_in` reply) as map marks, in drawing order: the
+## anticlines of every map in hand (each with its estimated radius), the
+## outcrops of beds without a pit, boreholes without a well, wells and pits.
+static func petroleum_marks(oil: Dictionary) -> Array:
+	var marks: Array = []
+	var known: Dictionary = oil.get("known", {})
+	var drawn := {}
+	for sheet: Dictionary in known.get("maps", []):
+		var found: Variant = sheet.get("result")
+		if not found is Dictionary: continue
+		for fold: Dictionary in found.get("anticlines", []):
+			var at := _mark_position(fold)
+			# The same map drawn again gives the same estimate: draw it once.
+			var key := "%s %d" % [str(at), int(fold.radius_m)]
+			if drawn.has(key): continue
+			drawn[key] = true
+			marks.append({"kind": "anticline", "position": at, "radius_m": float(fold.radius_m)})
+	for bed: Dictionary in known.get("beds", []):
+		if bed.get("pit_id") == null:
+			marks.append({"kind": "outcrop", "position": _mark_position(bed)})
+	for hole: Dictionary in known.get("holes", []):
+		if hole.get("well_id") == null:
+			marks.append({"kind": "hole", "position": _mark_position(hole)})
+	for well: Dictionary in oil.get("wells", []):
+		marks.append({"kind": "well", "position": _mark_position(well)})
+	for pit: Dictionary in oil.get("pits", []):
+		marks.append({"kind": "pit", "position": _mark_position(pit)})
+	return marks
+
+
+static func _mark_position(item: Dictionary) -> Vector2:
+	var p: Dictionary = item.get("position", {})
+	return Vector2(float(p.get("x_m", 0)), float(p.get("z_m", 0)))
+
+
+func _draw_petroleum() -> void:
+	var marks := petroleum_marks(_data.get("oil", {}))
+	var others: Array[Vector2] = []
+	for mark: Dictionary in marks:
+		if str(mark.kind) != "anticline" and _on_map(mark.position):
+			others.append(_screen(mark.position))
+	for mark: Dictionary in marks:
+		var pos: Vector2 = mark.position
+		if not _on_map(pos): continue
+		var center := _screen(pos)
+		if str(mark.kind) == "anticline":
+			_draw_estimate_circle(center, float(mark.radius_m) / _extent * _map_rect().size.x)
+			center = arch_position(center, others)
+		_draw_oil_mark(center, str(mark.kind))
+
+
+## Where the ∩ of an anticline estimated at `anchor` (px) is drawn: under a
+## borehole, well, pit or outcrop it moves aside to 17 px from the nearest
+## one (as the ☆ power house does); the dashed circle stays at the estimate.
+static func arch_position(anchor: Vector2, others: Array[Vector2]) -> Vector2:
+	var nearest := Vector2.INF
+	for other: Vector2 in others:
+		if anchor.distance_to(other) < anchor.distance_to(nearest):
+			nearest = other
+	if not nearest.is_finite() or anchor.distance_to(nearest) >= 15.0:
+		return anchor
+	var away := anchor - nearest
+	var direction := away.normalized() if away.length() > 0.5 else Vector2(-15, -9).normalized()
+	return nearest + direction * 17.0
+
+
+## An anticline's estimated range: a dashed circle.
+func _draw_estimate_circle(center: Vector2, radius: float) -> void:
+	var count := maxi(8, roundi(TAU * radius / 9.0))
+	var map := _map_rect()
+	for index in range(count):
+		var from := TAU * index / count
+		var to := from + TAU * 0.55 / count
+		if not map.has_point(center + Vector2.from_angle((from + to) * 0.5) * radius): continue
+		draw_arc(center, radius, from, to, 4, Color("11151B"), 3.5, true)
+		draw_arc(center, radius, from, to, 4, OIL_BROWN, 1.5, true)
+
+
+## 「∩ 背斜」「≡ 露頭」 in brown; 「⊙ 試掘の穴」「⊕ 油井」「▣ 採掘場」 in the
+## accent colour of the player's works; each on a dark edge as the ◇.
+func _draw_oil_mark(center: Vector2, kind: String) -> void:
+	var edge := Color("11151B")
+	match kind:
+		"anticline":
+			var arch := PackedVector2Array([center + Vector2(-5, 6)])
+			for index in range(9):
+				arch.append(center + Vector2(0, -1) + Vector2.from_angle(PI + PI * index / 8.0) * 5.0)
+			arch.append(center + Vector2(5, 6))
+			draw_polyline(arch, edge, 5.0, true)
+			draw_polyline(arch, OIL_BROWN, 2.0, true)
+		"outcrop":
+			for y: float in [-4.0, 0.0, 4.0]:
+				draw_line(center + Vector2(-7, y), center + Vector2(7, y), edge, 4.0, true)
+			for y: float in [-4.0, 0.0, 4.0]:
+				draw_line(center + Vector2(-6, y), center + Vector2(6, y), OIL_BROWN, 1.8, true)
+		"hole":
+			draw_arc(center, 6.0, 0.0, TAU, 24, edge, 5.0, true)
+			draw_arc(center, 6.0, 0.0, TAU, 24, ACCENT, 1.6, true)
+			draw_circle(center, 3.2, edge, true, -1, true)
+			draw_circle(center, 2.0, ACCENT, true, -1, true)
+		"well":
+			draw_circle(center, 9.0, edge, true, -1, true)
+			draw_arc(center, 7.0, 0.0, TAU, 28, ACCENT, 1.6, true)
+			draw_line(center + Vector2(-7, 0), center + Vector2(7, 0), ACCENT, 1.6, true)
+			draw_line(center + Vector2(0, -7), center + Vector2(0, 7), ACCENT, 1.6, true)
+		"pit":
+			draw_rect(Rect2(center - Vector2(8, 8), Vector2(16, 16)), edge)
+			draw_rect(Rect2(center - Vector2(6, 6), Vector2(12, 12)), ACCENT, false, 1.6)
+			draw_rect(Rect2(center - Vector2(3, 3), Vector2(6, 6)), ACCENT)
 
 
 ## Whether another works than a power house lies within a terrain cell of `pos`.
