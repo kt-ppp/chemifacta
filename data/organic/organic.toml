@@ -1,0 +1,81 @@
+# ORG1c settings of the coal-tar fractionation and the bench still that are NOT
+# measurements: every number is [暫定] (provisional game setting) unless its
+# comment says otherwise (docs/core/ORG1c.md section 5). Measured data are in
+# coal-tar-fractions.toml, ethanol-water-vle.toml and thermal.toml.
+schema_version = 1
+classification = "provisional"
+
+[tar]
+# Heat balance of a tar run: no cleared heat capacity or heat of vaporization
+# of the works fractions was found [暫定; for scale, Smithsonian Table 248
+# gives liquid naphthalene 0.396 cal/g/K at 80-85 C = 1.66 kJ/kg/K].
+oil_heat_capacity_j_per_kg_k = 1800.0
+pitch_heat_capacity_j_per_kg_k = 1500.0
+oil_latent_heat_j_per_kg = 320000.0
+feed_temperature_k = 298.15
+receiver_temperature_k = 298.15
+# Share of the distillate that stays wetting the still head and condenser.
+holdup_fraction = 0.005
+# A cut is seen to leave crystals on cooling when naphthalene and anthracene
+# together are at least this mass fraction of it.
+solids_on_cooling_fraction = 0.01
+# Charge a bench still takes.
+minimum_charge_kg = 0.05
+maximum_charge_kg = 5.0
+# The works data are for distillation at atmospheric pressure.
+minimum_pressure_pa = 95000.0
+maximum_pressure_pa = 105000.0
+
+[binary]
+# Rayleigh's and Noyes and Warfel's measurements are at atmospheric pressure;
+# the 5 % window is [暫定] and the boiling points are not corrected inside it.
+minimum_pressure_pa = 95000.0
+maximum_pressure_pa = 105000.0
+# Cut temperatures (K, at the still head). The boiling points run from
+# 351.324 (96 %) to 373.15 (water); a boundary at or above water's would
+# boil the pot dry and is refused.
+minimum_cut_temperature_k = 345.0
+maximum_cut_temperature_k = 373.0
+minimum_charge_kg = 0.05
+maximum_charge_kg = 5.0
+# [simplification] A plain retort is one equilibrium stage. The stages of the
+# column are [暫定]; the player measures them with a reflux sample.
+simple_retort_stages = 1.0
+fractionating_column_stages = 3.0
+maximum_stages = 20.0
+# Shares of the distillate held by the apparatus and lost uncondensed.
+holdup_fraction = 0.01
+vent_fraction = 0.002
+# Numerical: Simpson steps for each cut of the Rayleigh equation.
+integration_steps = 400
+
+[reflux]
+# Total-reflux sample for calibrating the stages: boil at total reflux, then
+# draw a small sample from the head. A larger share would let the pot change.
+minimum_reflux_s = 600.0
+maximum_reflux_s = 14400.0
+maximum_sample_fraction = 0.05
+
+[strength]
+# Strength of a spirit from its specific gravity (as Rayleigh determined it).
+resolution = 0.001
+random_half_width = 0.002
+
+[time]
+# RT1 bench operation durations, s [暫定: structure of docs/design/research-time.md
+# and data/research/work.toml; the heater power is that file's 500 W].
+prepare_s = 300.0
+still_setup_s = 900.0
+cut_switch_s = 180.0
+cooling_s = 1800.0
+strength_s = 600.0
+observe_s = 300.0
+heater_power_w = 500.0
+
+[bench]
+# The standard bench's tar is the 900 C pilot test of one B510 coal run by the
+# carbonization model (retort product, not a made-up composition).
+tar_coal_sample = "usbm-b510-390"
+tar_coal_charge_kg = 45.0
+ethanol_kg = 2.0
+water_kg = 4.0

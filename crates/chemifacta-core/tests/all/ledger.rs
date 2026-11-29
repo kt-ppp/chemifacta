@@ -36,11 +36,21 @@ fn complete_names_bindings_permissions_and_unchanged_models() {
         assert!(a.binding("brine_phase", &phase.id).is_some());
     }
     // New values come only from reviewed, cleared sources: the USGS B2131
-    // tables and (FAT1b.2) the PHREEQC llnl.dat estimate of portlandite.
+    // tables, (FAT1b.2) the PHREEQC llnl.dat estimate of portlandite and
+    // (ORG1c) the public-domain coal-tar, ethanol-water and heat tables
+    // checked against their page images (docs/core/ORG1c.md).
     for p in a.properties().filter(|p| !p.legacy) {
         assert_eq!(p.permission, Permission::Cleared);
         assert!(
-            ["usgs-b2131", "usgs-phreeqc-llnl"].contains(&p.source.as_str()),
+            [
+                "usgs-b2131",
+                "usgs-phreeqc-llnl",
+                "rayleigh-1902",
+                "lunge-1909",
+                "gardner-1915",
+                "smithsonian-1921",
+            ]
+            .contains(&p.source.as_str()),
             "{}",
             p.id
         );

@@ -291,6 +291,25 @@ impl Chemistry {
             charge_c += lot.charge(&self.elements).map_err(core_error)?
                 * chemifacta_core::units::FARADAY_CONSTANT_C_PER_MOL;
         }
+        // ORG1c organic lots: elements, charge and any mass without a
+        // reported composition.
+        if !bench.organic_lots.is_empty() {
+            let ledger = crate::organic::ledger()?;
+            for lot in bench.organic_lots.values() {
+                let organic =
+                    |e: chemifacta_core::organic::OrganicError| LabError::Chemistry(e.to_string());
+                for (e, n) in lot.element_mol(&ledger, &self.elements).map_err(organic)? {
+                    *elements_mol.entry(e).or_insert(0.0) += n;
+                }
+                for u in lot.unidentified.iter().filter(|u| u.element_mol.is_empty()) {
+                    *elements_mol
+                        .entry(format!("unresolved:{}", u.label))
+                        .or_insert(0.0) += u.mass_kg;
+                }
+                charge_c += lot.charge_mol(&ledger, &self.elements).map_err(organic)?
+                    * chemifacta_core::units::FARADAY_CONSTANT_C_PER_MOL;
+            }
+        }
         for cell in bench.electro_cells.values() {
             for (e, n) in cell.element_mol(&self.elements).map_err(core_error)? {
                 *elements_mol.entry(e).or_insert(0.0) += n;

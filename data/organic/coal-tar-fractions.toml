@@ -1,0 +1,267 @@
+# ORG1c: distillation fractions of one high-temperature coal tar and the
+# recovered yields of five representative components
+# (docs/design/org1-organic.md decision 3; docs/process/ORG1a.md sections 2,
+# 4, 6; docs/core/ORG1c.md).
+#
+# Every value was checked 2026-11-29 against the Internet Archive text (SHA-256
+# in data/ledger/org1c.toml) and, for the tables, against the page images.
+# Leaf numbers are Internet Archive image numbers (/page/nNNN).
+#
+# [simplification] The cut masses and the component yields come from different
+# works tars: the cuts from Kraemer and Spilker's Silesian gas-coal tar, the
+# yields from Roscoe's Lancashire gas tar, and the split of phenols and
+# naphthalene over the cuts from Lunge and Schmid's Germania coke-oven tar. No
+# cleared single measurement reports all three for one tar. The result is a
+# measured aggregate, not a multicomponent phase equilibrium.
+#
+# The true CONTENT of the five components in a tar, and the fraction of that
+# content a works recovers, were not found in any cleared measurement
+# (docs/core/ORG1c.md section 3). The identified amount in the cuts is
+# therefore the measured RECOVERED yield, a lower bound of the content; the
+# rest of the component content stays in the unidentified remainder.
+schema_version = 1
+source = "lunge-1909"
+secondary_sources = ["gardner-1915"]
+retrieved = "2026-11-29"
+
+# Kraemer and Spilker, Lunge (1909) p. 416 (leaf 441), table "Results of
+# Distillation per cent.", No. I "Worked tar from Silesian gas-coal". The row
+# is internally consistent: 2.1 + 12.0 + 9.2 + 18.0 = 41.3 total oils, and
+# water 3.0 + pitch 55.1 + oils 41.3 = 99.4, leaving 0.6 % by difference.
+[reference_tar]
+id = "kraemer_spilker_1905_silesian_gas_tar"
+locator = "Lunge (1909), p. 416 (leaf 441), Kraemer and Spilker, table No. I"
+water_percent = 3.0
+loss_percent_by_difference = 0.6
+pitch_percent = 55.1
+# p. 116: the light oil of the Glassport tar boils "80 to 170". Used only for
+# the heat balance (the vapour temperature of the first cut).
+light_oil_start_temperature_c = 80.0
+
+# Cut boundaries. 170, 230 and 270 C are the change-over points of "a large
+# German works" (Lunge p. 360, leaf 385; the same intervals p. 116, leaf 141,
+# which also gives 80 C as the start of the light oil). The end of the
+# anthracene oil is not a printed cut point: it is set at 360 C, the still
+# temperature Lunge gives for the end of a run to hard pitch (p. 370, leaf
+# 395) [design decision]. Specific gravities are the column headings of the
+# p. 416 table (the pitch has none there).
+[[reference_tar.cuts]]
+id = "light_oil"
+record = "material.tar_light_oil"
+upper_temperature_c = 170.0
+percent = 2.1
+specific_gravity_min = 0.910
+specific_gravity_max = 0.950
+
+[[reference_tar.cuts]]
+id = "middle_oil"
+record = "material.tar_middle_oil"
+upper_temperature_c = 230.0
+percent = 12.0
+specific_gravity_min = 1.01
+specific_gravity_max = 1.01
+
+[[reference_tar.cuts]]
+id = "heavy_oil"
+record = "material.tar_heavy_oil"
+upper_temperature_c = 270.0
+percent = 9.2
+specific_gravity_min = 1.04
+specific_gravity_max = 1.04
+
+[[reference_tar.cuts]]
+id = "anthracene_oil"
+record = "material.tar_anthracene_oil"
+upper_temperature_c = 360.0
+percent = 18.0
+specific_gravity_min = 1.10
+specific_gravity_max = 1.10
+
+# Recovered yields of the five representative components: Table I of Roscoe's
+# Royal Institution discourse of 16 April 1886, "average of Manchester and
+# Salford tar", reprinted in Gardner (1915) p. 114 (leaf 129; checked on the
+# page image) and in Lunge (1909) pp. 412-413. Pounds from 12 gallons of gas
+# tar weighing 139.2 lb (sp. gr. 1.16). The table does not state the water in
+# the tar; the yields are applied per kg of dry tar [simplification].
+[roscoe_1886]
+tar_pounds = 139.2
+
+# `cut_shares`: how the recovered amount divides over the cuts. Phenol and
+# naphthalene follow Lunge and Schmid's cut-by-cut recovery from the Germania
+# coke-oven tar (Lunge p. 115, leaf 140: crude phenols 0.25 / 1.56 / 0.42 %
+# from light / middle / creosote oil; crude naphthalene 4.54 / 3.15 % from
+# middle / creosote oil). Benzene and toluene are in the light oil (the same
+# analysis rectifies the benzol from the washed light oil) and anthracene in
+# the anthracene oil (the same analysis takes crude anthracene from it).
+# Boiling points: Lunge pp. 162-163 (leaves 187-188), table of constituents.
+[[components]]
+record = "substance.benzene"
+roscoe_pounds = 1.10
+boiling_point_c = 81.1
+cut_shares = { light_oil = 1.0 }
+
+[[components]]
+record = "substance.toluene"
+roscoe_pounds = 0.90
+boiling_point_c = 111.0
+cut_shares = { light_oil = 1.0 }
+
+[[components]]
+record = "substance.phenol"
+roscoe_pounds = 1.5
+boiling_point_c = 184.0
+cut_shares = { light_oil = 0.25, middle_oil = 1.56, heavy_oil = 0.42 }
+
+[[components]]
+record = "substance.naphthalene"
+roscoe_pounds = 6.30
+boiling_point_c = 218.0
+cut_shares = { middle_oil = 4.54, heavy_oil = 3.15 }
+
+[[components]]
+record = "substance.anthracene"
+roscoe_pounds = 0.46
+boiling_point_c = 360.0
+cut_shares = { anthracene_oil = 1.0 }
+
+# ---------------------------------------------------------------------------
+# Comparisons with other tars (never fitted). Percent by weight of the raw tar
+# (water included), as printed. Where a printed row does not add up to 100 it
+# is kept as printed and noted.
+
+[[historical_tars]]
+id = "lunge_schmid_1887_germania_coke_tar"
+locator = "Lunge (1909), p. 114 (leaf 139)"
+water = 0.0
+light_oil = 6.55
+middle_oil = 10.54
+heavy_oil = 7.62
+anthracene_oil = 44.35
+pitch = 30.55
+loss = 0.39
+note = "water 'trace'"
+
+[[historical_tars]]
+id = "lunge_schmid_1887_hibernia_coke_tar"
+locator = "Lunge (1909), p. 114 (leaf 139)"
+water = 3.84
+light_oil = 4.88
+middle_oil = 14.14
+heavy_oil = 9.99
+anthracene_oil = 22.65
+pitch = 43.41
+loss = 1.09
+note = ""
+
+[[historical_tars]]
+id = "glassport_semet_solvay_coke_tar"
+locator = "Lunge (1909), p. 116 (leaf 141)"
+water = 2.3
+light_oil = 3.7
+middle_oil = 9.8
+heavy_oil = 12.0
+anthracene_oil = 4.3
+pitch = 67.0
+loss = 0.9
+note = ""
+
+[[historical_tars]]
+id = "warsaw_horizontal_retort_tar"
+locator = "Lunge (1909), p. 24 (leaf 49)"
+water = 3.5
+light_oil = 3.10
+middle_oil = 7.68
+heavy_oil = 10.15
+anthracene_oil = 11.64
+pitch = 62.00
+loss = 2.03
+note = "printed row adds to 100.10"
+
+[[historical_tars]]
+id = "warsaw_vertical_retort_tar"
+locator = "Lunge (1909), p. 24 (leaf 49)"
+water = 2.17
+light_oil = 5.85
+middle_oil = 12.32
+heavy_oil = 11.95
+anthracene_oil = 15.96
+pitch = 49.75
+loss = 2.00
+note = ""
+
+[[historical_tars]]
+id = "kraemer_spilker_ii_saxon_gas_tar"
+locator = "Lunge (1909), p. 416 (leaf 441), No. II"
+water = 4.9
+light_oil = 2.5
+middle_oil = 12.9
+heavy_oil = 11.2
+anthracene_oil = 15.2
+pitch = 52.2
+loss = 1.1
+note = "loss by difference"
+
+[[historical_tars]]
+id = "kraemer_spilker_iii_english_coal_coast_tar"
+locator = "Lunge (1909), p. 416 (leaf 441), No. III"
+water = 3.1
+light_oil = 3.3
+middle_oil = 9.4
+heavy_oil = 7.0
+anthracene_oil = 17.0
+pitch = 59.9
+loss = 0.0
+note = "printed total oils 37.0, but the four oils add to 36.7; with the printed oils the row adds to 99.7"
+
+[[historical_tars]]
+id = "kraemer_spilker_iv_saar_tar"
+locator = "Lunge (1909), p. 416 (leaf 441), No. IV"
+water = 4.1
+light_oil = 3.8
+middle_oil = 10.8
+heavy_oil = 8.6
+anthracene_oil = 12.1
+pitch = 59.4
+loss = 1.5
+note = "printed total oils 35.0, but the four oils add to 35.3; loss by difference from the printed total"
+
+# Kraemer and Spilker's "yield from normal tars", percent (p. 416).
+[normal_tar_ranges]
+locator = "Lunge (1909), p. 416 (leaf 441)"
+light_oil = [2.0, 3.0]
+middle_oil = [10.0, 12.0]
+heavy_oil = [8.0, 10.0]
+anthracene_oil = [16.0, 18.0]
+
+# Final products, percent of tar (ranges as [low, high]).
+[[historical_products]]
+id = "haeussermann_1881_german_coal_tar"
+locator = "Lunge (1909), p. 415 (leaf 440), checked on the page image"
+benzene = [0.6, 0.6]
+toluene = [0.4, 0.4]
+naphthalene = [8.0, 12.0]
+phenol = [5.0, 6.0]
+anthracene = [0.25, 0.30]
+note = "'phenol 5 to 6 per cent' is far above the other records (Roscoe 1.08 %, Germania crude phenols 2.23 %); kept as printed"
+
+[[historical_products]]
+id = "schultz_rhenish_tar_works"
+locator = "Lunge (1909), pp. 415-416 (leaves 440-441)"
+benzene_and_toluene = [1.00, 1.00]
+naphthalene = [2.00, 2.00]
+anthracene = [0.33, 0.33]
+note = "'purified benzol (for aniline and as a detergent)', pure anthracene and pure naphthalene"
+
+# Lunge and Schmid: pure anthracene inside the crude anthracene pressed from
+# the anthracene oil (percent of tar x percent purity), p. 114.
+[[historical_anthracene_in_crude]]
+id = "germania"
+locator = "Lunge (1909), p. 114 (leaf 139)"
+crude_percent_of_tar = 4.13
+pure_percent_of_crude = 12.90
+
+[[historical_anthracene_in_crude]]
+id = "hibernia"
+locator = "Lunge (1909), p. 114 (leaf 139)"
+crude_percent_of_tar = 0.93
+pure_percent_of_crude = 25.67

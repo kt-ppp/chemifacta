@@ -105,6 +105,9 @@ pub enum InstrumentKind {
     /// ELEC1b voltage and current meters.
     Voltmeter,
     Ammeter,
+    /// ORG1c: the strength of a spirit from its specific gravity (ethanol
+    /// mass fraction).
+    Hydrometer,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -152,6 +155,11 @@ pub struct Bench {
     /// ELEC1b assembled galvanic and electrolytic cells keyed by container ID.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub electro_cells: BTreeMap<String, crate::electro::ElectroCellSlot>,
+    /// ORG1c structure-ID organic lots (spirits, tar cuts, pitch) by
+    /// container ID. Never serialized when empty, so older records keep
+    /// their bytes.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub organic_lots: BTreeMap<String, chemifacta_core::organic::OrganicLot>,
 }
 
 impl Default for Bench {
@@ -166,6 +174,7 @@ impl Default for Bench {
             escaped_enthalpy_j: 0.0,
             lots: BTreeMap::new(),
             electro_cells: BTreeMap::new(),
+            organic_lots: BTreeMap::new(),
         }
     }
 }
@@ -709,6 +718,52 @@ pub enum Operation {
     ObserveElectro {
         target: String,
     },
+    /// ORG1c: weigh part of an organic lot (a spirit, a distillate) into a
+    /// flask; only spirits are mixed.
+    PourOrganic {
+        from: String,
+        to: String,
+        mass_kg: f64,
+    },
+    /// ORG1c 「分留する」: take `charge_kg` of the coal tar of a retort tar
+    /// vessel and distil it into the measured works cuts; one receiver for
+    /// each cut temperature, the rest to `residue`.
+    DistillCoalTar {
+        source: String,
+        charge_kg: f64,
+        receivers: Vec<String>,
+        residue: String,
+        settings: chemifacta_core::organic_still::tar::TarStillSettings,
+    },
+    /// ORG1c 「分留する」: distil a flask of ethanol and water by
+    /// still-head temperature.
+    DistillSpirit {
+        charge: String,
+        receivers: Vec<String>,
+        residue: String,
+        settings: chemifacta_core::organic_still::binary::BinaryStillSettings,
+    },
+    /// ORG1c: boil a spirit at total reflux and draw a head sample; the
+    /// pot stays in `charge`.
+    SampleAtTotalReflux {
+        charge: String,
+        sample: String,
+        settings: chemifacta_core::organic_still::binary::RefluxSettings,
+    },
+    /// ORG1c: strength of a spirit by specific gravity (a hydrometer).
+    MeasureSpiritStrength {
+        lot: String,
+    },
+    /// ORG1c: theoretical stages from the player's pot and head-sample
+    /// strength readings, never from the inventory.
+    CalculateStillStages {
+        pot_fraction: f64,
+        distillate_fraction: f64,
+    },
+    /// ORG1c: look at a lot on the organic bench.
+    ObserveOrganic {
+        lot: String,
+    },
     /// Per-vessel selection for the opt-in M3c adapter. Recorded and replayed.
     ConfigureEquilibrium {
         vessel: String,
@@ -899,6 +954,8 @@ pub enum ObservationKind {
     Fertilizer(crate::fertilizer::FertilizerObservation),
     /// ELEC1b: qualitative visual observation of a lot or cell (no composition).
     Electro(crate::electro::ElectroObservation),
+    /// ORG1c: what is seen of a lot on the organic bench (no composition).
+    Organic(chemifacta_core::organic_still::view::OrganicView),
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -925,6 +982,8 @@ pub enum Warning {
     Fertilizer(Box<crate::fertilizer::FertilizerEvaluation>),
     /// ELEC1b backend truth (voltages, currents, efficiencies, heat balance); redacted.
     Electro(Box<crate::electro::ElectroEvaluation>),
+    /// ORG1c backend truth (distillation runs and compositions); redacted.
+    Organic(Box<crate::organic::OrganicEvaluation>),
     /// M3c opt-in caloric proxy; physical reaction/solute heat is unevaluated.
     UncalibratedBrineCaloricProxy {
         missing_species: Vec<String>,
@@ -993,6 +1052,8 @@ pub enum Unit {
     Coulomb,
     Joule,
     Ohm,
+    /// ORG1c: theoretical stages of a still (a count).
+    TheoreticalStages,
 }
 
 /// No true value or species identity is included in a measurement.

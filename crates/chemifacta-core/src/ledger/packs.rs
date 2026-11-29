@@ -232,6 +232,10 @@ pub(super) const ALL: &[(&str, &str)] = &[
         "org1b.toml",
         include_str!("../../../../data/ledger/org1b.toml"),
     ),
+    (
+        "org1c.toml",
+        include_str!("../../../../data/ledger/org1c.toml"),
+    ),
 ];
 pub(super) const LEGACY: &[(&str, &str)] = &[
     (
