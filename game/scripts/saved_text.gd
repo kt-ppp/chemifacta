@@ -48,6 +48,8 @@ const WORK_PANELS := {
 	"chlor-alkali": "elec_panel.title",
 	# ORG1d-2: the dyeing tab's work is the organic screen's.
 	"dyeing": "organic_panel.title",
+	# HP1c 「高圧の実験」.
+	"high-pressure": "hp_panel.title",
 }
 const WORK_ACTIONS := {
 	"distill": "recovery_panel.ready.button_3",
@@ -136,6 +138,18 @@ const WORK_ACTIONS := {
 	"salt_observe": "ceramics_panel.observe",
 	"salt_absorb": "salt_panel.absorb",
 	"salt_assay": "salt_panel.assay",
+	"hp_wash": "hp_panel.op.wash",
+	"hp_deoxidize": "hp_panel.op.deoxidize",
+	"hp_burn": "hp_panel.op.burn",
+	"hp_mix": "lab_bench.build_bench.button_2",
+	"hp_dry": "hp_panel.op.dry",
+	"hp_compress": "hp_panel.op.compress",
+	"hp_synthesis": "hp_panel.op.synthesis",
+	"hp_titrate": "hp_panel.op.titrate",
+	"hp_water": "hp_panel.op.water",
+	"hp_analyse": "hp_panel.op.analyse",
+	"hp_weigh": "organic_panel.weigh",
+	"hp_observe": "ceramics_panel.observe",
 	# ORG1d-2 「有機の実験」の染色.
 	"dyeing_cut": "dyeing_panel.op.cut",
 	"dyeing_oil": "dyeing_panel.op.oil",
@@ -230,6 +244,14 @@ const SALT_BLEACH := "さらし粉づくり"
 const SALT_CHLORINE := "有効塩素の測定"
 const SALT_PREDICTION_EFFICIENCY := "予測する電流効率 {value} %"
 const SALT_ANODES := {"magnetite": "salt_panel.anode.magnetite", "carbon": "salt_panel.anode.carbon"}
+## HP1c: the high-pressure bench's record methods, rationales and prediction
+## originals (crates/chemifacta-research/src/saved.rs). The gas analysis
+## original is the salt bench's.
+const HP_SYNTHESIS := "アンモニアの合成（{pressure} atm・{temperature} ℃）"
+const HP_TITRATE := "アンモニアの滴定"
+const HP_WATER := "水分の測定"
+const HP_ANALYSE := SALT_GAS
+const HP_PREDICTION_AMMONIA := "予測するアンモニア {value} %（出口のガス）"
 ## ORG1d-2: the dyeing bench's record methods and rationale originals
 ## (crates/chemifacta-research/src/saved.rs); the placeholders are the dyeing
 ## core's codes, `{tests}` several of them joined by 「・」.
@@ -313,6 +335,9 @@ const EXACT := {
 	SALT_CATHOLYTE: "saved_text.salt.catholyte",
 	SALT_BLEACH: "saved_text.salt.bleach",
 	SALT_CHLORINE: "saved_text.salt.chlorine",
+	# HP1c.
+	HP_TITRATE: "saved_text.hp.titrate",
+	HP_WATER: "saved_text.hp.water",
 	PROCESS_ESTIMATE_NOTE: "saved_text.process.estimate_note",
 }
 
@@ -444,6 +469,8 @@ const TEMPLATES := [
 	[DYEING_TEST, "saved_text.dyeing.test", {"tests": "dye_tests"}],
 	[SALT_ELECTROLYSIS, "saved_text.salt.electrolysis", {"anode": "salt_anode"}],
 	[SALT_PREDICTION_EFFICIENCY, "saved_text.salt.prediction_efficiency", {}],
+	[HP_SYNTHESIS, "saved_text.hp.synthesis", {"pressure": "integer", "temperature": "integer"}],
+	[HP_PREDICTION_AMMONIA, "saved_text.hp.prediction_ammonia", {}],
 ]
 
 ## Generated special orders (crates/chemifacta-economy/src/saved.rs).
@@ -517,6 +544,11 @@ static func organic_prediction_stages(stages: float) -> String:
 ## ELEC2c: the stored statement of a current-efficiency prediction (%).
 static func salt_prediction_efficiency(percent: float) -> String:
 	return SALT_PREDICTION_EFFICIENCY.format({"value": "%.1f" % percent})
+
+
+## HP1c: the stored statement of an off-gas ammonia prediction (%).
+static func hp_prediction_ammonia(percent: float) -> String:
+	return HP_PREDICTION_AMMONIA.format({"value": "%.1f" % percent})
 
 
 static func process_purpose(scale: String) -> String:

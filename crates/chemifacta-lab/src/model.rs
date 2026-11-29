@@ -108,6 +108,10 @@ pub enum InstrumentKind {
     /// ORG1c: the strength of a spirit from its specific gravity (ethanol
     /// mass fraction).
     Hydrometer,
+    /// HP1c: an integrating electricity meter on a motor.
+    ElectricityMeter,
+    /// HP1c: a steam flow meter on a steam engine's supply.
+    SteamMeter,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -164,6 +168,11 @@ pub struct Bench {
     /// serialized when empty, so older records keep their bytes.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub dye_samples: BTreeMap<String, chemifacta_core::dyeing::ClothSample>,
+    /// HP1b gas holders and cylinders (gas at a pressure and temperature) by
+    /// container ID. Never serialized when empty, so older records keep
+    /// their bytes.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub pressure_gases: BTreeMap<String, chemifacta_core::high_pressure::GasCharge>,
 }
 
 impl Default for Bench {
@@ -180,6 +189,7 @@ impl Default for Bench {
             electro_cells: BTreeMap::new(),
             organic_lots: BTreeMap::new(),
             dye_samples: BTreeMap::new(),
+            pressure_gases: BTreeMap::new(),
         }
     }
 }
@@ -885,6 +895,103 @@ pub enum Operation {
         lot: String,
         sample_kg: f64,
     },
+    /// HP1b: wash (cool) gas with water from a water stock.
+    HpWashGas {
+        gas: String,
+        gas_mol: f64,
+        water: String,
+        water_kg: f64,
+        water_temperature_k: f64,
+        into: String,
+        water_into: String,
+    },
+    /// HP1b: pass gas over heated copper to burn its oxygen; water above
+    /// saturation after cooling to the room goes into `water_into`.
+    HpDeoxidizeGas {
+        gas: String,
+        gas_mol: f64,
+        bed_temperature_k: f64,
+        into: String,
+        water_into: String,
+    },
+    /// HP1b: burn hydrogen with air (hydrogen in excess) and cool the gas;
+    /// the water condensed goes into `water_into`.
+    HpBurnHydrogen {
+        hydrogen: String,
+        hydrogen_mol: f64,
+        air: String,
+        air_mol: f64,
+        cooling_temperature_k: f64,
+        into: String,
+        water_into: String,
+    },
+    /// HP1b: mix two gases held at one pressure.
+    HpMixGases {
+        first: String,
+        first_mol: f64,
+        second: String,
+        second_mol: f64,
+        into: String,
+    },
+    /// HP1b: pass gas over fresh quicklime or caustic soda from a stock.
+    HpDryGas {
+        gas: String,
+        gas_mol: f64,
+        agent: chemifacta_core::high_pressure::purification::DryingAgent,
+        stock: String,
+        agent_kg: f64,
+        into: String,
+        spent_into: String,
+    },
+    /// HP1b: compress gas in stages with cooling, driven by motor or steam.
+    HpCompressGas {
+        gas: String,
+        gas_mol: f64,
+        outlet_pressure_pa: f64,
+        stages: u32,
+        cooling_temperature_k: f64,
+        drive: chemifacta_core::high_pressure::compression::Drive,
+        into: String,
+        water_into: String,
+    },
+    /// HP1b: pass gas from a cylinder through the synthesis tube at a
+    /// space velocity for a time, condense ammonia in the cold receiver
+    /// and let the rest down into a holder.
+    HpRunSynthesisTube {
+        gas: String,
+        catalyst: String,
+        catalyst_kg: f64,
+        bed_temperature_k: f64,
+        space_velocity_per_h: f64,
+        duration_s: f64,
+        condenser_temperature_k: f64,
+        liquid_into: String,
+        off_gas_into: String,
+    },
+    /// HP1b: absorb a gas sample's ammonia in standard sulfuric acid,
+    /// back-titrate and meter the rest.
+    HpTitrateAmmonia {
+        gas: String,
+        sample_m3: f64,
+        acid_m3: f64,
+    },
+    /// HP1b: dry a gas sample through a weighed tube (no ammonia).
+    HpMeasureGasWater {
+        gas: String,
+        sample_m3: f64,
+    },
+    /// HP1b: Hempel burette analysis of CO2, O2 and H2 (no ammonia).
+    HpAnalyseGas {
+        gas: String,
+    },
+    /// HP1b: weigh a lot on the high-pressure bench.
+    HpWeighLot {
+        lot: String,
+    },
+    /// HP1b: look at a holder or lot on the high-pressure bench.
+    HpObserve {
+        target: String,
+    },
     /// Per-vessel selection for the opt-in M3c adapter. Recorded and replayed.
     ConfigureEquilibrium {
         vessel: String,
@@ -1080,6 +1187,8 @@ pub enum ObservationKind {
     /// ORG1d: what is seen of a cloth or bath, or what the old books say of
     /// a tested piece (no composition).
     Dye(chemifacta_core::dyeing::view::DyeView),
+    /// HP1b: what is seen at the high-pressure bench (no composition).
+    HighPressure(crate::high_pressure::HighPressureObservation),
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -1108,6 +1217,9 @@ pub enum Warning {
     Electro(Box<crate::electro::ElectroEvaluation>),
     /// ORG1c backend truth (distillation runs and compositions); redacted.
     Organic(Box<crate::organic::OrganicEvaluation>),
+    /// HP1b backend truth (gas compositions, work, heat, conversion);
+    /// redacted.
+    HighPressure(Box<crate::high_pressure::HighPressureEvaluation>),
     /// M3c opt-in caloric proxy; physical reaction/solute heat is unevaluated.
     UncalibratedBrineCaloricProxy {
         missing_species: Vec<String>,
@@ -1182,6 +1294,8 @@ pub enum Unit {
     SpecificGravity,
     /// ELEC2c: mol per litre of liquor.
     MolPerLitre,
+    /// HP1c: an electricity meter's reading, kWh.
+    KilowattHour,
 }
 
 /// No true value or species identity is included in a measurement.

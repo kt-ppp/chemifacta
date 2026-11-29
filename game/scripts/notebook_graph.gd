@@ -8,7 +8,7 @@ static var UNITS: Dictionary:
 			"Second": "s", "Pascal": "Pa", "Newton": "N", "MolPerKilogramWater": "mol/kg-water", "Metre": "m", "Watt": "W", "Fraction": str(TranslationServer.translate("notebook_graph.units.fraction")), "Percent": "%",
 			"KilogramPerDay": str(TranslationServer.translate("notebook_graph.units.kilogram_per_day")), "ChamberCubicMetre": "m³", "KilogramPerCubicMetre": "g/L", "KilogramPerTonne": "kg/t", "MilligramKohPerGram": "mg KOH/g", "GramPerKilogramLiquor": str(TranslationServer.translate("notebook_graph.units.gram_per_kg_liquor")),
 			"Volt": "V", "Ampere": "A", "Coulomb": "C", "Joule": "J", "Ohm": "Ω",
-			"TheoreticalStages": str(TranslationServer.translate("notebook_graph.units.theoretical_stages")), "SpecificGravity": "", "MolPerLitre": "mol/L"}
+			"TheoreticalStages": str(TranslationServer.translate("notebook_graph.units.theoretical_stages")), "SpecificGravity": "", "MolPerLitre": "mol/L", "KilowattHour": "kWh"}
 var points: Array = []
 var x_unit := ""
 var y_unit := ""

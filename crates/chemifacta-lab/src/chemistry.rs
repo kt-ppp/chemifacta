@@ -311,6 +311,15 @@ impl Chemistry {
                     * chemifacta_core::units::FARADAY_CONSTANT_C_PER_MOL;
             }
         }
+        for gas in bench.pressure_gases.values() {
+            for (e, n) in gas
+                .amounts
+                .element_mol(&self.elements)
+                .map_err(crate::high_pressure::hp)?
+            {
+                *elements_mol.entry(e).or_insert(0.0) += n;
+            }
+        }
         for cell in bench.electro_cells.values() {
             for (e, n) in cell.element_mol(&self.elements).map_err(core_error)? {
                 *elements_mol.entry(e).or_insert(0.0) += n;

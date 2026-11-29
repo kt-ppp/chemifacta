@@ -1,0 +1,813 @@
+# HP1b ledger records (2026-11-30): gases of the high-pressure ammonia work.
+# Ammonia thermochemistry from USGS B2131 (page image of printed p.121); NASA
+# Glenn 9-coefficient fits (NASA/TP-2002-211556) for the gases B2131 does not
+# reach below 298.15 K and for the nitrogen oxides; critical constants and
+# vapour pressures from NBS Circular 279 (1925), NBS Circular 142 (1923) and
+# International Critical Tables vol. III (1928); dry air from ICT vol. I
+# (1926); measured ammonia equilibrium constants from ICT vol. VII (1930),
+# used only as a comparison. Every table was checked on page images, and the
+# NASA coefficients reproduce the report's 298.15 K heats of formation.
+schema_version = 1
+
+[[records]]
+id = "substance.dinitrogen_tetroxide"
+name = "dinitrogen tetroxide"
+aliases = ["nitrogen tetroxide"]
+kind = "molecule"
+priority = "one"
+domain = "d,e"
+source = "project-candidates"
+[records.structure]
+formula = "N2O4"
+phase = "g"
+description = "Dinitrogen tetroxide N2O4(g)."
+components = []
+
+[[records]]
+id = "substance.sodium_hydroxide"
+name = "sodium hydroxide"
+aliases = ["caustic soda"]
+kind = "crystal"
+priority = "one"
+domain = "d,e"
+source = "project-candidates"
+[records.structure]
+formula = "NaOH"
+phase = "s"
+description = "Sodium hydroxide NaOH(s), solid caustic soda."
+components = []
+
+[[records]]
+id = "material.fused_iron_catalyst"
+name = "fused iron ammonia catalyst"
+aliases = ["promoted iron catalyst"]
+kind = "material"
+priority = "one"
+domain = "d,e"
+source = "project-candidates"
+[records.structure]
+description = "Iron catalyst made by fusing iron oxide with potash and alumina and reducing it (about 98 Fe, 1 K2O, 1 Al2O3 by mass; U.S. Fixed Nitrogen Research Laboratory type)."
+components = ["substance.iron", "substance.potassium_oxide", "substance.alumina"]
+
+[[records]]
+id = "material.reduced_iron_catalyst"
+name = "reduced iron catalyst"
+aliases = ["unpromoted iron catalyst"]
+kind = "material"
+priority = "one"
+domain = "d,e"
+source = "project-candidates"
+[records.structure]
+description = "Catalyst of reduced iron without promoters."
+components = ["substance.iron"]
+
+[[records]]
+id = "material.dry_air"
+name = "dry air"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "d,e"
+source = "project-candidates"
+[records.structure]
+description = "Dry air at sea level (ICT vol. I p.393)."
+components = ["species.legacy_054", "species.legacy_053", "element.ar", "species.legacy_015"]
+
+[[sources]]
+id = "nasa-tp-2002-211556"
+citation = "B.J. McBride, M.J. Zehe and S. Gordon, NASA Glenn Coefficients for Calculating Thermodynamic Properties of Individual Species, NASA/TP-2002-211556 (Glenn Research Center, 2002), Appendix D (9-coefficient fits, reference pressure 1 bar, R = 8.314510 J/(mol K))"
+url = "https://ntrs.nasa.gov/citations/20020085330"
+retrieved = "2026-11-30"
+revision = "NTRS submission 20020085330, PDF as served by ntrs.nasa.gov"
+sha256 = "0ab4154b0fdeac29581f8d047a4cb6836c138c0b41da8f28990ef7d3e2756765"
+permission = "cleared"
+terms_quote = "\"determinationType\": \"GOV_PUBLIC_USE_PERMITTED\""
+terms_url = "https://ntrs.nasa.gov/api/citations/20020085330"
+scope = "NTRS rights record read 2026-11-30: copyright determinationType GOV_PUBLIC_USE_PERMITTED, containsThirdPartyMaterial false, distribution PUBLIC. Only the coefficients of H2, N2, NH3, H2O, O2, Ar, CO2, NO, NO2, N2O4 and HNO3 are transcribed; each set was checked against the report heats of formation at 298.15 K and for continuity at 1000 K."
+
+[[sources]]
+id = "nbs-circular-279"
+citation = "S.F. Pickering, Relations between the Temperatures, Pressures, and Densities of Gases, Circular of the Bureau of Standards No. 279 (Washington: Government Printing Office, December 3, 1925; printed 1926), Table 16, Critical constants of substances, printed p.61"
+url = "https://nvlpubs.nist.gov/nistpubs/Legacy/circ/nbscircular279.pdf"
+retrieved = "2026-11-30"
+revision = "NIST legacy publication PDF, 90 pages"
+sha256 = "23bb328867acfc2587130c3b343d7fc140466409662e39f0a1aaa18bd7177583"
+permission = "cleared"
+terms_quote = "Works authored by NIST employees are not subject to Copyright protection within the United States; foreign rights are reserved. To the extent NIST may assert rights outside of the United States, the public is granted the non-exclusive, perpetual, paid-up, royalty-free, worldwide right to reprint works in all formats including print, electronically, and online, and in all subsequent editions, and derivative works."
+terms_url = "https://www.nist.gov/open/copyright-fair-use-and-licensing-statements-srd-data-software-and-technical-series-publications"
+scope = "NIST Technical Series statement read 2026-11-30 (page SHA-256 ddb46459b2aff753e7f74a577c0169f0780815b1b7b90bf915952bb72a182b88). NBS publication, also a U.S. government work published in 1925. Not Standard Reference Data. Only the ammonia critical temperature and pressure (printed p.61, checked on the page image) are transcribed."
+
+[[sources]]
+id = "nbs-circular-142"
+citation = "Bureau of Standards, Tables of Thermodynamic Properties of Ammonia, Circular No. 142, 1st edition (Washington: Government Printing Office, April 16, 1923), Table 1 (saturated ammonia, printed pp.18-21) and Table 4 (liquid ammonia, printed p.30)"
+url = "https://nvlpubs.nist.gov/nistpubs/Legacy/circ/nbscircular142.pdf"
+retrieved = "2026-11-30"
+revision = "NIST legacy publication PDF, 58 pages"
+sha256 = "00cf6e2b36f8c6290ecf5f183b4d1e80fda4500b97fd67b6bd0ca945d4578c2c"
+permission = "cleared"
+terms_quote = "Works authored by NIST employees are not subject to Copyright protection within the United States; foreign rights are reserved. To the extent NIST may assert rights outside of the United States, the public is granted the non-exclusive, perpetual, paid-up, royalty-free, worldwide right to reprint works in all formats including print, electronically, and online, and in all subsequent editions, and derivative works."
+terms_url = "https://www.nist.gov/open/copyright-fair-use-and-licensing-statements-srd-data-software-and-technical-series-publications"
+scope = "NIST Technical Series statement read 2026-11-30. NBS publication, also a U.S. government work published in 1923. Not Standard Reference Data. The 5 degree F rows of saturation pressure and latent heat (Table 1, page images of pp.18-21) and of liquid volume (Table 4, p.30) from -60 to 125 degrees F are transcribed. The circular defines 1 Btu as 1054.1 J."
+
+[[sources]]
+id = "ict-vol1-1926"
+citation = "International Critical Tables of Numerical Data, Physics, Chemistry and Technology, vol. I (National Research Council; McGraw-Hill, 1926), W.J. Humphreys, Composition of the Atmosphere, Table 1 (dry air at sea level), printed p.393"
+url = "https://archive.org/details/internationalcri0001nati"
+retrieved = "2026-11-30"
+revision = "Internet Archive scan internationalcri0001nati; sha256 of its OCR text, values read from the page image"
+sha256 = "f60e899fdb33731a4afa3cf98a8b1523581443600c11eade6f777c54b58b9654"
+permission = "cleared"
+terms_quote = "On January 1, 2022, copyrighted works from 1926 will enter the US public domain"
+terms_url = "https://web.law.duke.edu/cspd/publicdomainday/2022/"
+scope = "Published 1926, public domain in the United States; terms outside the US not checked. Only the N2, O2, Ar and CO2 volume shares are transcribed."
+
+[[sources]]
+id = "ict-vol3-1928"
+citation = "International Critical Tables of Numerical Data, Physics, Chemistry and Technology, vol. III (National Research Council; McGraw-Hill, 1928), C.A. Crommelin, Vapor Pressures of the Atmospheric Gases, Part II (vapour pressures above one atmosphere), printed pp.203-204"
+url = "https://archive.org/details/internationalcri0003nati"
+retrieved = "2026-11-30"
+revision = "Internet Archive scan internationalcri0003nati; sha256 of its OCR text, values read from the page images"
+sha256 = "00c36bffb9c9637627e1c6d43dc5a8574f6c241cac17df5689f7f4e1d5f53701"
+permission = "cleared"
+terms_quote = "On January 1, 2024, thousands of copyrighted works from 1928 will enter the US public domain"
+terms_url = "https://web.law.duke.edu/cspd/publicdomainday/2024/"
+scope = "Published 1928, public domain in the United States; terms outside the US not checked. Only the critical points and the vapour-pressure equations or rows of H2, N2, O2 and Ar are transcribed (T = t + 273.1 as printed there)."
+
+[[sources]]
+id = "ict-vol7-1930"
+citation = "International Critical Tables of Numerical Data, Physics, Chemistry and Technology, vol. VII (National Research Council; McGraw-Hill, 1930), equilibrium constants of gas reactions, 1/2 N2 + 3/2 H2 = NH3, printed p.239"
+url = "https://archive.org/details/internationalcri0007nati_i6r6"
+retrieved = "2026-11-30"
+revision = "Internet Archive scan internationalcri0007nati_i6r6; sha256 of its OCR text, values read from the page image"
+sha256 = "9063b119d987aad1ce72050ae8a6447d05419ee33fc47d81c53257e8a694fdc6"
+permission = "cleared"
+terms_quote = "On January 1, 2026, thousands of copyrighted works from 1930 enter the US public domain"
+terms_url = "https://web.law.duke.edu/cspd/publicdomainday/2026/"
+scope = "Published 1930, public domain in the United States since 2026-01-01; terms outside the US not checked. The K_p rows of the ammonia synthesis are transcribed as a comparison only; no model constant is fitted to them."
+
+[[properties]]
+id = "usgs.ammonia.formation_enthalpy"
+record = "species.legacy_032"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.121, PDF p.127; ammonia, ideal gas; ΔfH° at 298.15 K"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [-45900.0]
+notes = "Read on the page image. Differs from the inherited NBS -46.11 kJ/mol of the legacy packs, which stay unchanged."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.ammonia.heat_capacity"
+record = "species.legacy_032"
+quantity = "heat_capacity"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.121, PDF p.127; ammonia, ideal gas; column Cp°"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 35.68, 300.0, 35.72, 400.0, 38.59, 500.0, 41.99, 600.0, 45.32, 700.0, 48.44, 800.0, 51.34, 900.0, 54.03, 1000.0, 56.52, 1100.0, 58.82, 1200.0, 60.96, 1300.0, 62.94, 1400.0, 64.77, 1500.0, 66.45, 1600.0, 68.0, 1700.0, 69.42, 1800.0, 70.71]
+notes = "Read on the page image."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1800.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.ammonia.entropy"
+record = "species.legacy_032"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.121, PDF p.127; ammonia, ideal gas; column S°"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 192.77, 300.0, 192.99, 400.0, 203.63, 500.0, 212.6, 600.0, 220.56, 700.0, 227.78, 800.0, 234.44, 900.0, 240.65, 1000.0, 246.47, 1100.0, 251.96, 1200.0, 257.18, 1300.0, 262.13, 1400.0, 266.87, 1500.0, 271.39, 1600.0, 275.73, 1700.0, 279.9, 1800.0, 283.9]
+notes = "Read on the page image."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1800.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.ammonia.enthalpy_increment"
+record = "species.legacy_032"
+quantity = "enthalpy_increment"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.121, PDF p.127; ammonia, ideal gas; column (H°T-H°298)/T, multiplied by T"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 0.0, 300.0, 66.0, 400.0, 3772.0, 500.0, 7800.0, 600.0, 12168.0, 700.0, 16856.0, 800.0, 21848.0, 900.0, 27117.0, 1000.0, 32650.0, 1100.0, 38412.0, 1200.0, 44412.0, 1300.0, 50609.0, 1400.0, 56994.0, 1500.0, 63555.0, 1600.0, 70272.0, 1700.0, 77146.0, 1800.0, 84150.0]
+notes = "Increment = T x the printed (H-H298)/T, rounded to 1 J/mol."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1800.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "nasa.hydrogen.coefficients"
+record = "substance.hydrogen"
+quantity = "nasa9_coefficients"
+unit = "NASA-9 (Cp/R terms a1..a7, b1, b2)"
+source = "nasa-tp-2002-211556"
+locator = "NASA/TP-2002-211556 Appendix D, species H2; intervals up to 6000 K"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [200.0, 1000.0, 40783.2321, -800.918604, 8.21470201, -0.01269714457, 1.753605076e-05, -1.20286027e-08, 3.36809349e-12, 2682.484665, -30.43788844, 1000.0, 6000.0, 560812.801, -837.150474, 2.975364532, 0.001252249124, -3.74071619e-07, 5.9366252e-11, -3.6069941e-15, 5339.82441, -2.202774769]
+notes = "Groups of 11: T_min, T_max, a1..a7, b1, b2. H includes the heat of formation."
+[properties.validity]
+temperature_k = { min = 200.0, max = 6000.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "nasa.hydrogen.formation_enthalpy"
+record = "substance.hydrogen"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "nasa-tp-2002-211556"
+locator = "NASA/TP-2002-211556 Appendix D, species H2 header, heat of formation at 298.15 K"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [0.0]
+notes = "Header value; the coefficients reproduce it."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "nasa.nitrogen.coefficients"
+record = "species.legacy_054"
+quantity = "nasa9_coefficients"
+unit = "NASA-9 (Cp/R terms a1..a7, b1, b2)"
+source = "nasa-tp-2002-211556"
+locator = "NASA/TP-2002-211556 Appendix D, species N2; intervals up to 6000 K"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [200.0, 1000.0, 22103.71497, -381.846182, 6.08273836, -0.00853091441, 1.384646189e-05, -9.62579362e-09, 2.519705809e-12, 710.846086, -10.76003744, 1000.0, 6000.0, 587712.406, -2239.249073, 6.06694922, -0.00061396855, 1.491806679e-07, -1.923105485e-11, 1.061954386e-15, 12832.10415, -15.86640027]
+notes = "Groups of 11: T_min, T_max, a1..a7, b1, b2. H includes the heat of formation."
+[properties.validity]
+temperature_k = { min = 200.0, max = 6000.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "nasa.nitrogen.formation_enthalpy"
+record = "species.legacy_054"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "nasa-tp-2002-211556"
+locator = "NASA/TP-2002-211556 Appendix D, species N2 header, heat of formation at 298.15 K"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [0.0]
+notes = "Header value; the coefficients reproduce it."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "nasa.ammonia.coefficients"
+record = "species.legacy_032"
+quantity = "nasa9_coefficients"
+unit = "NASA-9 (Cp/R terms a1..a7, b1, b2)"
+source = "nasa-tp-2002-211556"
+locator = "NASA/TP-2002-211556 Appendix D, species NH3; intervals up to 6000 K"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [200.0, 1000.0, -76812.2615, 1270.951578, -3.89322913, 0.02145988418, -2.183766703e-05, 1.317385706e-08, -3.33232206e-12, -12648.86413, 43.66014588, 1000.0, 6000.0, 2452389.535, -8040.89424, 12.71346201, -0.000398018658, 3.55250275e-08, 2.53092357e-12, -3.32270053e-16, 43861.9196, -64.62330602]
+notes = "Groups of 11: T_min, T_max, a1..a7, b1, b2. H includes the heat of formation."
+[properties.validity]
+temperature_k = { min = 200.0, max = 6000.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "nasa.ammonia.formation_enthalpy"
+record = "species.legacy_032"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "nasa-tp-2002-211556"
+locator = "NASA/TP-2002-211556 Appendix D, species NH3 header, heat of formation at 298.15 K"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [-45940.0]
+notes = "Header value; the coefficients reproduce it."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "nasa.water_vapour.coefficients"
+record = "species.legacy_002"
+quantity = "nasa9_coefficients"
+unit = "NASA-9 (Cp/R terms a1..a7, b1, b2)"
+source = "nasa-tp-2002-211556"
+locator = "NASA/TP-2002-211556 Appendix D, species H2O; intervals up to 6000 K"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [200.0, 1000.0, -39479.6083, 575.573102, 0.931782653, 0.00722271286, -7.34255737e-06, 4.95504349e-09, -1.336933246e-12, -33039.7431, 17.24205775, 1000.0, 6000.0, 1034972.096, -2412.698562, 4.64611078, 0.002291998307, -6.83683048e-07, 9.42646893e-11, -4.82238053e-15, -13842.86509, -7.97814851]
+notes = "Groups of 11: T_min, T_max, a1..a7, b1, b2. H includes the heat of formation."
+[properties.validity]
+temperature_k = { min = 200.0, max = 6000.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "nasa.water_vapour.formation_enthalpy"
+record = "species.legacy_002"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "nasa-tp-2002-211556"
+locator = "NASA/TP-2002-211556 Appendix D, species H2O header, heat of formation at 298.15 K"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [-241826.0]
+notes = "Header value; the coefficients reproduce it."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "nasa.oxygen.coefficients"
+record = "species.legacy_053"
+quantity = "nasa9_coefficients"
+unit = "NASA-9 (Cp/R terms a1..a7, b1, b2)"
+source = "nasa-tp-2002-211556"
+locator = "NASA/TP-2002-211556 Appendix D, species O2; intervals up to 6000 K"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [200.0, 1000.0, -34255.6342, 484.700097, 1.119010961, 0.00429388924, -6.83630052e-07, -2.0233727e-09, 1.039040018e-12, -3391.45487, 18.4969947, 1000.0, 6000.0, -1037939.022, 2344.830282, 1.819732036, 0.001267847582, -2.188067988e-07, 2.053719572e-11, -8.19346705e-16, -16890.10929, 17.38716506]
+notes = "Groups of 11: T_min, T_max, a1..a7, b1, b2. H includes the heat of formation."
+[properties.validity]
+temperature_k = { min = 200.0, max = 6000.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "nasa.oxygen.formation_enthalpy"
+record = "species.legacy_053"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "nasa-tp-2002-211556"
+locator = "NASA/TP-2002-211556 Appendix D, species O2 header, heat of formation at 298.15 K"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [0.0]
+notes = "Header value; the coefficients reproduce it."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "nasa.argon.coefficients"
+record = "element.ar"
+quantity = "nasa9_coefficients"
+unit = "NASA-9 (Cp/R terms a1..a7, b1, b2)"
+source = "nasa-tp-2002-211556"
+locator = "NASA/TP-2002-211556 Appendix D, species Ar; intervals up to 6000 K"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [200.0, 1000.0, 0.0, 0.0, 2.5, 0.0, 0.0, 0.0, 0.0, -745.375, 4.37967491, 1000.0, 6000.0, 20.10538475, -0.0599266107, 2.500069401, -3.99214116e-08, 1.20527214e-11, -1.819015576e-15, 1.078576636e-19, -744.993961, 4.37918011]
+notes = "Groups of 11: T_min, T_max, a1..a7, b1, b2. H includes the heat of formation."
+[properties.validity]
+temperature_k = { min = 200.0, max = 6000.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "nasa.argon.formation_enthalpy"
+record = "element.ar"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "nasa-tp-2002-211556"
+locator = "NASA/TP-2002-211556 Appendix D, species Ar header, heat of formation at 298.15 K"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [0.0]
+notes = "Header value; the coefficients reproduce it."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "nasa.carbon_dioxide.coefficients"
+record = "species.legacy_015"
+quantity = "nasa9_coefficients"
+unit = "NASA-9 (Cp/R terms a1..a7, b1, b2)"
+source = "nasa-tp-2002-211556"
+locator = "NASA/TP-2002-211556 Appendix D, species CO2; intervals up to 6000 K"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [200.0, 1000.0, 49436.5054, -626.411601, 5.30172524, 0.002503813816, -2.127308728e-07, -7.68998878e-10, 2.849677801e-13, -45281.9846, -7.04827944, 1000.0, 6000.0, 117696.2419, -1788.791477, 8.29152319, -9.22315678e-05, 4.86367688e-09, -1.891053312e-12, 6.33003659e-16, -39083.5059, -26.52669281]
+notes = "Groups of 11: T_min, T_max, a1..a7, b1, b2. H includes the heat of formation."
+[properties.validity]
+temperature_k = { min = 200.0, max = 6000.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "nasa.carbon_dioxide.formation_enthalpy"
+record = "species.legacy_015"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "nasa-tp-2002-211556"
+locator = "NASA/TP-2002-211556 Appendix D, species CO2 header, heat of formation at 298.15 K"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [-393510.0]
+notes = "Header value; the coefficients reproduce it."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "nasa.nitric_oxide.coefficients"
+record = "species.legacy_065"
+quantity = "nasa9_coefficients"
+unit = "NASA-9 (Cp/R terms a1..a7, b1, b2)"
+source = "nasa-tp-2002-211556"
+locator = "NASA/TP-2002-211556 Appendix D, species NO; intervals up to 6000 K"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [200.0, 1000.0, -11439.16503, 153.6467592, 3.43146873, -0.002668592368, 8.48139912e-06, -7.68511105e-09, 2.386797655e-12, 9098.21441, 6.72872549, 1000.0, 6000.0, 223901.8716, -1289.651623, 5.43393603, -0.00036560349, 9.88096645e-08, -1.416076856e-11, 9.38018462e-16, 17503.17656, -8.50166909]
+notes = "Groups of 11: T_min, T_max, a1..a7, b1, b2. H includes the heat of formation."
+[properties.validity]
+temperature_k = { min = 200.0, max = 6000.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "nasa.nitric_oxide.formation_enthalpy"
+record = "species.legacy_065"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "nasa-tp-2002-211556"
+locator = "NASA/TP-2002-211556 Appendix D, species NO header, heat of formation at 298.15 K"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [91271.31]
+notes = "Header value; the coefficients reproduce it."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "nasa.nitrogen_dioxide.coefficients"
+record = "species.legacy_066"
+quantity = "nasa9_coefficients"
+unit = "NASA-9 (Cp/R terms a1..a7, b1, b2)"
+source = "nasa-tp-2002-211556"
+locator = "NASA/TP-2002-211556 Appendix D, species NO2; intervals up to 6000 K"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [200.0, 1000.0, -56420.3878, 963.308572, -2.434510974, 0.01927760886, -1.874559328e-05, 9.14549773e-09, -1.777647635e-12, -1547.925037, 40.6785121, 1000.0, 6000.0, 721300.157, -3832.6152, 11.13963285, -0.002238062246, 6.54772343e-07, -7.6113359e-11, 3.32836105e-15, 25024.97403, -43.0513004]
+notes = "Groups of 11: T_min, T_max, a1..a7, b1, b2. H includes the heat of formation."
+[properties.validity]
+temperature_k = { min = 200.0, max = 6000.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "nasa.nitrogen_dioxide.formation_enthalpy"
+record = "species.legacy_066"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "nasa-tp-2002-211556"
+locator = "NASA/TP-2002-211556 Appendix D, species NO2 header, heat of formation at 298.15 K"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [34193.019]
+notes = "Header value; the coefficients reproduce it."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "nasa.dinitrogen_tetroxide.coefficients"
+record = "substance.dinitrogen_tetroxide"
+quantity = "nasa9_coefficients"
+unit = "NASA-9 (Cp/R terms a1..a7, b1, b2)"
+source = "nasa-tp-2002-211556"
+locator = "NASA/TP-2002-211556 Appendix D, species N2O4; intervals up to 6000 K"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [200.0, 1000.0, -38047.5144, 561.282889, -0.2083648324, 0.0388708782, -4.42241226e-05, 2.49881231e-08, -5.67910238e-12, -3310.79473, 29.6392484, 1000.0, 6000.0, -458284.376, -1604.749805, 16.74102133, -0.000509138508, 1.14363467e-07, -1.316288176e-11, 5.97631662e-16, 4306.90052, -65.6945038]
+notes = "Groups of 11: T_min, T_max, a1..a7, b1, b2. H includes the heat of formation."
+[properties.validity]
+temperature_k = { min = 200.0, max = 6000.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "nasa.dinitrogen_tetroxide.formation_enthalpy"
+record = "substance.dinitrogen_tetroxide"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "nasa-tp-2002-211556"
+locator = "NASA/TP-2002-211556 Appendix D, species N2O4 header, heat of formation at 298.15 K"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [11110.919]
+notes = "Header value; the coefficients reproduce it."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "nasa.nitric_acid_vapour.coefficients"
+record = "species.legacy_067"
+quantity = "nasa9_coefficients"
+unit = "NASA-9 (Cp/R terms a1..a7, b1, b2)"
+source = "nasa-tp-2002-211556"
+locator = "NASA/TP-2002-211556 Appendix D, species HNO3; intervals up to 6000 K"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [200.0, 1000.0, 9202.86901, 109.3774496, -0.452104245, 0.02984914503, -3.1906355e-05, 1.720931528e-08, -3.78264983e-12, -17640.48507, 27.46644879, 1000.0, 6000.0, -94978.0964, -2733.024468, 14.49426995, -0.000782186805, 1.702693665e-07, -1.930543961e-11, 8.87045512e-16, -4882.51778, -59.28392985]
+notes = "Groups of 11: T_min, T_max, a1..a7, b1, b2. H includes the heat of formation."
+[properties.validity]
+temperature_k = { min = 200.0, max = 6000.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "nasa.nitric_acid_vapour.formation_enthalpy"
+record = "species.legacy_067"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "nasa-tp-2002-211556"
+locator = "NASA/TP-2002-211556 Appendix D, species HNO3 header, heat of formation at 298.15 K"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [-133912.869]
+notes = "Header value; the coefficients reproduce it."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "ict3.hydrogen.critical_point"
+record = "substance.hydrogen"
+quantity = "critical_point"
+unit = "degC, atm"
+source = "ict-vol3-1928"
+locator = "ICT vol. III p.203, critical point (bold row) of the table above one atmosphere"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [-239.91, 12.8]
+notes = "Critical temperature (Celsius, Leiden scale) and pressure (atm). Matches NBS Circular 279 Table 16."
+[properties.validity]
+
+[[properties]]
+id = "ict3.nitrogen.critical_point"
+record = "species.legacy_054"
+quantity = "critical_point"
+unit = "degC, atm"
+source = "ict-vol3-1928"
+locator = "ICT vol. III p.204, critical point (bold row) of the table above one atmosphere"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [-147.13, 33.49]
+notes = "Critical temperature (Celsius, Leiden scale) and pressure (atm). Matches NBS Circular 279 Table 16."
+[properties.validity]
+
+[[properties]]
+id = "ict3.argon.critical_point"
+record = "element.ar"
+quantity = "critical_point"
+unit = "degC, atm"
+source = "ict-vol3-1928"
+locator = "ICT vol. III p.203, critical point (bold row) of the table above one atmosphere"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [-122.44, 47.996]
+notes = "Critical temperature (Celsius, Leiden scale) and pressure (atm). Matches NBS Circular 279 Table 16."
+[properties.validity]
+
+[[properties]]
+id = "ict3.oxygen.critical_point"
+record = "species.legacy_053"
+quantity = "critical_point"
+unit = "degC, atm"
+source = "ict-vol3-1928"
+locator = "ICT vol. III p.204, critical point (bold row) of the table above one atmosphere"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [-118.82, 49.713]
+notes = "Critical temperature (Celsius, Leiden scale) and pressure (atm). Matches NBS Circular 279 Table 16."
+[properties.validity]
+
+[[properties]]
+id = "nbs279.ammonia.critical_point"
+record = "species.legacy_032"
+quantity = "critical_point"
+unit = "degC, atm"
+source = "nbs-circular-279"
+locator = "NBS Circular 279 Table 16, printed p.61, Ammonia"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [132.4, 111.5]
+notes = "The table prints 405.5 K with 0 C = 273.1 K; the Celsius value is kept."
+[properties.validity]
+
+[[properties]]
+id = "ict3.hydrogen.vapour_pressure"
+record = "substance.hydrogen"
+quantity = "vapour_pressure_equation"
+unit = "atm, K"
+source = "ict-vol3-1928"
+locator = "ICT vol. III p.203, H2 above one atmosphere: T log10 p = c0 + c1 T + c2 T^2 + c3 T^3 + c4 T^4, T = t + 273.1"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [-56.605, 3.8015, -0.10458, 0.003321, -3.219e-05]
+notes = "For p > 1 atm."
+[properties.validity]
+temperature_k = { min = 20.36, max = 33.19 }
+
+[[properties]]
+id = "ict3.nitrogen.vapour_pressure"
+record = "species.legacy_054"
+quantity = "vapour_pressure_equation"
+unit = "atm, K"
+source = "ict-vol3-1928"
+locator = "ICT vol. III p.204: log10 p = A + B/T + C/T^2 + D/T^3, T = t + 273.1"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [5.76381, -853.522, 54372.3, -1783500.0]
+notes = "For p > 1 atm."
+[properties.validity]
+temperature_k = { min = 77.32, max = 125.97 }
+
+[[properties]]
+id = "ict3.argon.vapour_pressure"
+record = "element.ar"
+quantity = "vapour_pressure_equation"
+unit = "atm, K"
+source = "ict-vol3-1928"
+locator = "ICT vol. III p.203: log10 p = A + B/T + C/T^2 + D/T^3, T = t + 273.1"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [4.85033, -634.391, 30769.09, -1076464.0]
+notes = "For p > 1 atm."
+[properties.validity]
+temperature_k = { min = 87.44, max = 150.66 }
+
+[[properties]]
+id = "ict3.oxygen.vapour_pressure"
+record = "species.legacy_053"
+quantity = "vapour_pressure_rows"
+unit = "degC, atm"
+source = "ict-vol3-1928"
+locator = "ICT vol. III p.204, O2 above one atmosphere"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [-118.82, 49.713, -118.88, 49.64, -125.28, 38.571, -135.96, 24.528, -149.25, 12.506, -154.87, 9.096, -182.95, 1.0]
+notes = "Pairs (t, p)."
+[properties.validity]
+temperature_k = { min = 90.15, max = 154.28 }
+
+[[properties]]
+id = "nbs142.ammonia.saturation"
+record = "species.legacy_032"
+quantity = "saturation_rows"
+unit = "degF, lbf/in2 abs, Btu/lb, ft3/lb"
+source = "nbs-circular-142"
+locator = "NBS Circular 142 Table 1 pp.18-21 (pressure, latent heat) and Table 4 p.30 (liquid volume), 5 degF rows"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [-60.0, 5.55, 610.8, 0.02278, -55.0, 6.54, 607.5, 0.02288, -50.0, 7.67, 604.3, 0.02299, -45.0, 8.95, 600.9, 0.0231, -40.0, 10.41, 597.6, 0.02322, -35.0, 12.05, 594.2, 0.02333, -30.0, 13.9, 590.7, 0.02345, -25.0, 15.98, 587.2, 0.02357, -20.0, 18.3, 583.6, 0.02369, -15.0, 20.88, 580.0, 0.02381, -10.0, 23.74, 576.4, 0.02393, -5.0, 26.92, 572.6, 0.02406, 0.0, 30.42, 568.9, 0.02419, 5.0, 34.27, 565.0, 0.02432, 10.0, 38.51, 561.1, 0.02446, 15.0, 43.14, 557.1, 0.0246, 20.0, 48.21, 553.1, 0.02474, 25.0, 53.73, 548.9, 0.02488, 30.0, 59.74, 544.8, 0.02503, 35.0, 66.26, 540.5, 0.02518, 40.0, 73.32, 536.2, 0.02533, 45.0, 80.96, 531.8, 0.02548, 50.0, 89.19, 527.3, 0.02564, 55.0, 98.06, 522.8, 0.02581, 60.0, 107.6, 518.1, 0.02597, 65.0, 117.8, 513.4, 0.02614, 70.0, 128.8, 508.6, 0.02632, 75.0, 140.5, 503.7, 0.0265, 80.0, 153.0, 498.7, 0.02668, 85.0, 166.4, 493.6, 0.02687, 90.0, 180.6, 488.5, 0.02707, 95.0, 195.8, 483.2, 0.02727, 100.0, 211.9, 477.8, 0.02747, 105.0, 228.9, 472.3, 0.02769, 110.0, 247.0, 466.7, 0.0279, 115.0, 266.2, 460.9, 0.02813, 120.0, 286.4, 455.0, 0.02836, 125.0, 307.8, 448.9, 0.0286]
+notes = "Groups of 4: temperature, saturation pressure, latent heat of vaporization, liquid specific volume. Table 4 marks 125 degF latent heat as extrapolated."
+[properties.validity]
+temperature_k = { min = 222.0389, max = 324.8167 }
+
+[[properties]]
+id = "ict1.dry_air.composition"
+record = "material.dry_air"
+quantity = "volume_shares"
+unit = "1e-4 v/v"
+source = "ict-vol1-1926"
+locator = "ICT vol. I p.393 Table 1: N2, O2, A, CO2"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [7803.0, 2099.0, 94.0, 3.0]
+notes = "H2 (1), Ne, He, Kr, Xe (together about 1.2 parts) are not carried."
+[properties.validity]
+
+[[properties]]
+id = "ict7.ammonia.synthesis_kp"
+record = "species.legacy_032"
+quantity = "synthesis_equilibrium_kp"
+unit = "atm, K, atm^-1"
+source = "ict-vol7-1930"
+locator = "ICT vol. VII p.239, 1/2 N2 + 3/2 H2 = NH3, K_p of partial pressures"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [10.0, 598.1, 0.0401, 10.0, 623.1, 0.0266, 10.0, 648.1, 0.0181, 10.0, 673.1, 0.0129, 10.0, 698.1, 0.00919, 10.0, 723.1, 0.00659, 10.0, 748.1, 0.00516, 10.0, 773.1, 0.00381, 30.0, 623.1, 0.0273, 30.0, 648.1, 0.0184, 30.0, 673.1, 0.0129, 30.0, 698.1, 0.00919, 30.0, 723.1, 0.00676, 30.0, 748.1, 0.00515, 30.0, 773.1, 0.00386, 50.0, 623.1, 0.0278, 50.0, 648.1, 0.0186, 50.0, 673.1, 0.013, 50.0, 698.1, 0.00932, 50.0, 723.1, 0.0069, 50.0, 748.1, 0.00513, 50.0, 773.1, 0.00388, 100.0, 648.1, 0.0202, 100.0, 673.1, 0.0137, 100.0, 698.1, 0.00987, 100.0, 723.1, 0.00725, 100.0, 748.1, 0.00532, 100.0, 773.1, 0.00402, 300.0, 723.1, 0.00884, 300.0, 748.1, 0.00674, 300.0, 773.1, 0.00498, 600.0, 723.1, 0.01294, 600.0, 748.1, 0.00895, 600.0, 773.1, 0.00651, 1000.0, 723.1, 0.02328, 1000.0, 748.1, 0.01493]
+notes = "Groups of 3: total pressure, temperature, K_p. Comparison only."
+[properties.validity]
+temperature_k = { min = 598.1, max = 773.1 }
+pressure_pa = { min = 1013250.0, max = 101325000.0 }

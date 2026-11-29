@@ -5,7 +5,10 @@
 //! the job and is handed back to the panel when the job has physically
 //! finished. Durations and materials come from the experiment records the
 //! action added, with the same work model as the bench.
-use chemifacta_lab::{Bench, ExperimentRecord, Lab, ModelManifest, Operation, RecordedStep};
+use chemifacta_lab::{
+    Bench, ExperimentRecord, Lab, ModelManifest, Operation, RecordedStep, StepResult, Warning,
+    high_pressure::HighPressureEvaluation,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -13,7 +16,7 @@ use super::{Result, error, materials, time};
 use crate::require;
 
 /// Panels whose sessions can be deferred (their export JSON is opaque here).
-pub const PANELS: [&str; 11] = [
+pub const PANELS: [&str; 12] = [
     "recovery",
     "preheater",
     "sulfuric",
@@ -25,6 +28,7 @@ pub const PANELS: [&str; 11] = [
     "organic",
     "chlor-alkali",
     "dyeing",
+    "high-pressure",
 ];
 /// Largest panel export kept in a job (the panels' own save limit).
 pub const MAXIMUM_PANEL_BYTES: usize = 8 * 1024 * 1024;
@@ -276,6 +280,9 @@ pub(super) fn record_method(panel: &str, ops: &[&Operation], details: &[String])
     if panel == "chlor-alkali" {
         return salt_method(ops, details.first().map(String::as_str));
     }
+    if panel == "high-pressure" {
+        return high_pressure_method(ops, details);
+    }
     if panel == "dyeing" {
         return dyeing_method(ops, details);
     }
@@ -486,12 +493,58 @@ fn salt_method(ops: &[&Operation], anode: Option<&str>) -> Option<String> {
     })
 }
 
+/// HP1c: the stored method of a high-pressure record: its first synthesis
+/// run (named by the cylinder's pressure and the bed temperature; the work's
+/// name when the runs differ), ammonia titration, water measurement or gas
+/// analysis; `None` (the work's name) for preparing gases, weighing or
+/// looking only.
+fn high_pressure_method(ops: &[&Operation], details: &[String]) -> Option<String> {
+    use crate::saved;
+    let first = ops.iter().find(|op| {
+        matches!(
+            op,
+            Operation::HpRunSynthesisTube { .. }
+                | Operation::HpTitrateAmmonia { .. }
+                | Operation::HpMeasureGasWater { .. }
+                | Operation::HpAnalyseGas { .. }
+        )
+    })?;
+    match first {
+        Operation::HpRunSynthesisTube { .. } => {
+            let run = details.first()?;
+            if details.iter().any(|d| d != run) {
+                return None;
+            }
+            let (atm, celsius) = run.split_once(',')?;
+            Some(saved::hp_synthesis(atm, celsius))
+        }
+        Operation::HpTitrateAmmonia { .. } => Some(saved::HP_TITRATE.to_owned()),
+        Operation::HpMeasureGasWater { .. } => Some(saved::HP_WATER.to_owned()),
+        _ => Some(saved::HP_ANALYSE.to_owned()),
+    }
+}
+
 /// What a record's name needs from the bench after a step: the anode key
-/// (`carbon`, `magnetite`) of the salt cell a run passed current through, or
-/// `fibre,mordant,dyestuff` of a dyed cloth.
-pub(super) fn step_detail(op: &Operation, after: &Bench) -> Option<String> {
+/// (`carbon`, `magnetite`) of the salt cell a run passed current through,
+/// `fibre,mordant,dyestuff` of a dyed cloth, or `atm,celsius` of a
+/// synthesis run (the cylinder's pressure and the bed temperature, both
+/// shown to the player).
+pub(super) fn step_detail(op: &Operation, after: &Bench, result: &StepResult) -> Option<String> {
     use chemifacta_core::electro::chlor_alkali::AnodeMaterial;
     match op {
+        Operation::HpRunSynthesisTube {
+            bed_temperature_k, ..
+        } => result.warnings.iter().find_map(|w| match w {
+            Warning::HighPressure(e) => match e.as_ref() {
+                HighPressureEvaluation::Synthesis { feed, .. } => Some(format!(
+                    "{:.0},{:.0}",
+                    feed.pressure_pa / chemifacta_core::high_pressure::ATM_PA,
+                    bed_temperature_k - 273.15
+                )),
+                _ => None,
+            },
+            _ => None,
+        }),
         Operation::RunDiaphragmCell { cell, .. } => match after.electro_cells.get(cell)? {
             chemifacta_lab::electro::ElectroCellSlot::Diaphragm(c) => Some(
                 match c.anode_material {

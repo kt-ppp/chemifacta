@@ -211,6 +211,23 @@ pub const SALT_CATHOLYTE: &str = "陰極の側の液の滴定";
 pub const SALT_BLEACH: &str = "さらし粉づくり";
 pub const SALT_CHLORINE: &str = "有効塩素の測定";
 
+/// HP1c (hp1c-screens.md 研究ノート): the methods of the high-pressure
+/// bench's records, stored as these originals. `{pressure}` is whole atm
+/// (the cylinder's), `{temperature}` whole ℃ (the bed's). The gas analysis
+/// original is the salt bench's. The evidence rationales are the titration
+/// and analysis originals.
+pub const HP_SYNTHESIS: &str = "アンモニアの合成（{pressure} atm・{temperature} ℃）";
+pub const HP_TITRATE: &str = "アンモニアの滴定";
+pub const HP_WATER: &str = "水分の測定";
+pub const HP_ANALYSE: &str = "ガスの分析";
+
+pub fn hp_synthesis(pressure_atm: &str, temperature_c: &str) -> String {
+    chemifacta_core::saved_text::fill(
+        HP_SYNTHESIS,
+        &[("pressure", pressure_atm), ("temperature", temperature_c)],
+    )
+}
+
 /// ORG1d-2 (org1d2-screens.md 研究ノート): the methods of the dyeing bench's
 /// records, stored as these originals. `{fibre}` (`wool`, `cotton`),
 /// `{mordant}` (`none`, `alum`, `iron`) and `{dyestuff}` (`madder`,
