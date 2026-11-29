@@ -1,9 +1,11 @@
 extends PanelContainer
-## ELEC1c electrochemistry screen (「電気の実験」): two tabs (電池 / 電気分解),
+## ELEC1c electrochemistry screen (「電気の実験」): the tabs 電池 / 電気分解,
 ## three columns — sources, cell feeds and instrument calibration (left);
 ## solution making, cell operations, draft queue, readings, qualitative notes
 ## (centre); and the research notebook (right). The native ElecSession owns the
-## bench and chemistry; this script renders its state and drafts.
+## bench and chemistry; this script renders its state and drafts. ELEC2c adds
+## the tab 食塩の電気分解, whose own three columns, bench and research work are
+## salt_cell_view.gd.
 
 const KEY := "elec"
 const View = preload("res://scripts/research_notebook.gd")
@@ -11,8 +13,10 @@ const Work = preload("res://scripts/research_panel_work.gd")
 const SavedText = preload("res://scripts/saved_text.gd")
 const Metallurgy = preload("res://scripts/metallurgy_panel.gd")
 const UncertaintyText = preload("res://scripts/uncertainty_text.gd")
+const SaltView = preload("res://scripts/salt_cell_view.gd")
 
-const KEEP := ["CloseElecPanel", "TabBattery", "TabElectrolysis", "ElecSamplesScroll", "ElecOperationsScroll", "ElecNotebookScroll"]
+const KEEP := ["CloseElecPanel", "TabBattery", "TabElectrolysis", "TabSalt", "ElecSamplesScroll", "ElecOperationsScroll", "ElecNotebookScroll"]
+const TABS := ["battery", "electrolysis", "salt"]
 
 const STOCK_NAMES := {
 	"elec-zinc-plate": "elec_panel.name.zinc_plate",
@@ -95,6 +99,12 @@ var status: Label
 var active_tab := "battery"
 var tab_battery: Button
 var tab_electrolysis: Button
+var tab_salt: Button
+## The battery and electrolysis columns (locked by their research work).
+var elec_columns: HBoxContainer
+## ELEC2c: the salt electrolysis tab, made when it is first shown.
+var salt: SaltView
+var _shell: VBoxContainer
 # Left: sources, feeds and instrument calibration
 var _left_scroll: ScrollContainer
 var source_choice: OptionButton
@@ -236,6 +246,9 @@ func _ready() -> void:
 	tab_electrolysis = View.button(header, tr("elec_panel.tab.electrolysis"), select_tab.bind("electrolysis"))
 	tab_electrolysis.name = "TabElectrolysis"
 	tab_electrolysis.toggle_mode = true
+	tab_salt = View.button(header, tr("salt_panel.tab"), select_tab.bind("salt"))
+	tab_salt.name = "TabSalt"
+	tab_salt.toggle_mode = true
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(spacer)
@@ -244,12 +257,14 @@ func _ready() -> void:
 		if owner_screen.has_method("refresh"): owner_screen.refresh()
 		get_parent().queue_free()).name = "CloseElecPanel"
 
-	var body := View.row(shell)
-	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	body.add_theme_constant_override("separation", 10)
-	_build_samples(body)
-	_build_operations(body)
-	_build_notebook(body)
+	_shell = shell
+	elec_columns = View.row(shell)
+	elec_columns.name = "ElecColumns"
+	elec_columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	elec_columns.add_theme_constant_override("separation", 10)
+	_build_samples(elec_columns)
+	_build_operations(elec_columns)
+	_build_notebook(elec_columns)
 	status = View.label("", "DangerLabel", true)
 	status.name = "ElecStatus"
 	shell.add_child(status)
@@ -263,9 +278,14 @@ func _world_changed() -> void:
 
 
 func select_tab(which: String) -> void:
-	if which not in ["battery", "electrolysis"] or which == active_tab: return
+	if which not in TABS or which == active_tab: return
 	active_tab = which
 	status.text = ""
+	if which == "salt" and salt == null:
+		salt = SaltView.new()
+		salt.name = "SaltCellView"
+		salt.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		_shell.add_child(salt)
 	_sync_tabs()
 	refresh()
 
@@ -274,6 +294,11 @@ func _sync_tabs() -> void:
 	if tab_battery == null: return
 	tab_battery.set_pressed_no_signal(active_tab == "battery")
 	tab_electrolysis.set_pressed_no_signal(active_tab == "electrolysis")
+	tab_salt.set_pressed_no_signal(active_tab == "salt")
+	elec_columns.visible = active_tab != "salt"
+	status.visible = active_tab != "salt"
+	if salt != null: salt.visible = active_tab == "salt"
+	if active_tab == "salt": return
 	battery_left.visible = active_tab == "battery"
 	electrolysis_left.visible = active_tab == "electrolysis"
 	battery_center.visible = active_tab == "battery"
@@ -788,11 +813,11 @@ func _request(steps: Array, action: String, anchor: Control = null) -> Dictionar
 			if is_instance_valid(_preparing): _preparing.queue_free()
 			_preparing = null
 			if not is_inside_tree(): return
-			Work.lock(self, false, KEEP)
+			Work.lock(elec_columns, false, KEEP)
 			_worked(response))
 		if begun.get("ok", false):
 			_working = true
-			Work.lock(self, true, KEEP)
+			Work.lock(elec_columns, true, KEEP)
 			_preparing = Work.ResearchJobs.preparing_label(anchor if anchor != null else pending_line)
 		else:
 			status.text = refusal_text(begun)
@@ -1040,8 +1065,9 @@ func _render_records() -> void:
 func refresh() -> void:
 	if session == null or status == null: return
 	if SandboxWorkspace.active: _day = int(SandboxWorkspace.state().get("day", 0))
+	if salt != null and salt.visible: salt.refresh()
 	var job := Work.pending(KEY)
-	Work.lock(self, not job.is_empty() or _working, KEEP)
+	Work.lock(elec_columns, not job.is_empty() or _working, KEEP)
 	pending_line.text = Work.pending_text(job) if not job.is_empty() else ""
 	pending_line.visible = not pending_line.text.is_empty()
 	if not job.is_empty(): status.text = pending_line.text

@@ -14,6 +14,7 @@ use crate::ledger::{Ledger, Permission};
 pub const TAR_SOURCE: &str = include_str!("../../../../data/organic/coal-tar-fractions.toml");
 pub const VLE_SOURCE: &str = include_str!("../../../../data/organic/ethanol-water-vle.toml");
 pub const THERMAL_SOURCE: &str = include_str!("../../../../data/organic/thermal.toml");
+pub const DENSITY_SOURCE: &str = include_str!("../../../../data/organic/ethanol-density.toml");
 pub const SETTINGS_SOURCE: &str = include_str!("../../../../data/organic/organic.toml");
 
 const CELSIUS_ZERO_K: f64 = 273.15;
@@ -384,6 +385,35 @@ pub fn thermal() -> Result<&'static Thermal, StillError> {
                 latent_j_per_kg: f.water.latent_heat_cal_per_g * j,
             },
         })
+    })
+}
+
+// ----------------------------------------------------- specific gravity
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DensityData {
+    schema_version: u32,
+    source: String,
+    pub retrieved: String,
+    /// The temperature of the gravities (sample and water), C.
+    pub temperature_c: f64,
+    /// Specific gravity at 0, 1, ... 100 % ethanol by weight.
+    pub specific_gravity: Vec<f64>,
+}
+
+pub fn density() -> Result<&'static DensityData, StillError> {
+    static D: OnceLock<Result<DensityData, StillError>> = OnceLock::new();
+    cached(&D, || {
+        let d: DensityData = parse(DENSITY_SOURCE)?;
+        if d.schema_version != 1
+            || d.specific_gravity.len() != 101
+            || d.specific_gravity.windows(2).any(|w| w[0] <= w[1])
+        {
+            return Err(StillError::Data("specific gravity table".into()));
+        }
+        cleared(&[d.source.as_str()])?;
+        Ok(d)
     })
 }
 

@@ -10,6 +10,12 @@
 //! - pass chlorine over slaked lime (`AbsorbChlorine`) and titrate the powder
 //!   for available chlorine (`AssayAvailableChlorine`).
 //!
+//! ELEC2c: the catholyte titration also states the caustic soda and salt per
+//! litre (from the two mass fractions, at 25 C) and, for a catholyte charged
+//! without caustic soda and untouched since the cell was taken apart, weighs
+//! the whole liquor first and works out the cathode current efficiency from
+//! that weighing, the ammeter and the clock, and the caustic soda read.
+//!
 //! Weighing the electrodes, looking and taking the cell apart are the ELEC1b
 //! operations. The chlorine is always collected: the anode gas collector is
 //! required. Chemistry stays in `chemifacta_core::electro::chlor_alkali`;
@@ -23,7 +29,7 @@ use chemifacta_core::{
     electro::{
         ATMOSPHERIC_PRESSURE_PA,
         chlor_alkali::{
-            DiaphragmCell, DiaphragmRunReport, DiaphragmStop, assay, bleach, lots,
+            DiaphragmCell, DiaphragmRunReport, DiaphragmStop, Liquor, assay, bleach, lots,
             params::{CHLOR_ALKALI_SOURCE, params},
         },
         ict,
@@ -60,6 +66,8 @@ pub const BURETTE: &str = "ca-burette";
 pub const ALKALI_TITRATION: &str = "ca-alkali-titration";
 pub const CHLORIDE_TITRATION: &str = "ca-chloride-titration";
 pub const BLEACH_TITRATION: &str = "ca-bleach-titration";
+/// ELEC2c: the whole catholyte on the balance before the sample is taken.
+pub const CATHOLYTE_WHOLE: &str = "ca-catholyte-whole";
 pub const GAS_HOLDER: &str = "ca-gas-holder";
 pub const GAS_SAMPLE: &str = "ca-gas-sample";
 pub const GAS_AFTER_CHLORINE: &str = "ca-gas-after-chlorine";
@@ -69,6 +77,10 @@ pub const GAS_AFTER_OXYGEN: &str = "ca-gas-after-oxygen";
 // Results computed from the readings (instrument names of the derived values).
 pub const NAOH_FRACTION: &str = "ca-sodium-hydroxide-fraction";
 pub const NACL_FRACTION: &str = "ca-sodium-chloride-fraction";
+/// ELEC2c: mol/L and g/L at 25 C from the two mass fractions.
+pub const NAOH_CONCENTRATION: &str = "ca-sodium-hydroxide-concentration";
+pub const NACL_CONCENTRATION: &str = "ca-sodium-chloride-concentration";
+pub const CURRENT_EFFICIENCY: &str = "ca-current-efficiency";
 pub const AVAILABLE_CHLORINE: &str = "ca-available-chlorine";
 pub const GAS_CHLORINE_SHARE: &str = "ca-gas-chlorine-share";
 pub const GAS_CARBON_DIOXIDE_SHARE: &str = "ca-gas-carbon-dioxide-share";
@@ -95,6 +107,10 @@ pub enum ChlorAlkaliEvaluation {
     Assemble {
         id: String,
         duration_s: f64,
+        /// ELEC2c: caustic soda was in the catholyte charged, so no current
+        /// efficiency can be read from its caustic soda afterwards.
+        #[serde(default)]
+        catholyte_caustic: bool,
     },
     Run {
         report: Box<DiaphragmRunReport>,
@@ -224,7 +240,7 @@ fn derived(
     r: &mut StepResult,
     vessel: &str,
     name: &str,
-    value: f64,
+    (value, unit): (f64, Unit),
     parts: &[(&Measurement, f64)],
     time_s: f64,
 ) {
@@ -244,7 +260,7 @@ fn derived(
         instrument: name.into(),
         time_s,
         value,
-        unit: Unit::Fraction,
+        unit,
         resolution,
         standard_uncertainty,
         maximum_error: e.max(standard_uncertainty),
@@ -254,6 +270,118 @@ fn derived(
             Calibration::Uncalibrated
         },
     });
+}
+
+/// The whole catholyte (kg) and, for each run, the ammeter reading and the
+/// time the current flowed (s).
+type Electrolysis = (f64, Vec<(Measurement, f64)>);
+
+fn salt_evaluation(step: &RecordedStep) -> Option<&ChlorAlkaliEvaluation> {
+    step.result.warnings.iter().find_map(|w| match w {
+        Warning::Electro(e) => match e.as_ref() {
+            ElectroEvaluation::ChlorAlkali(e) => Some(e.as_ref()),
+            _ => None,
+        },
+        _ => None,
+    })
+}
+
+/// The catholyte mass a salt cell was taken apart with.
+fn disassembled(step: &RecordedStep) -> Option<f64> {
+    step.result.warnings.iter().find_map(|w| match w {
+        Warning::Electro(e) => match e.as_ref() {
+            ElectroEvaluation::DisassembleCell { catholyte_kg, .. } => *catholyte_kg,
+            _ => None,
+        },
+        _ => None,
+    })
+}
+
+/// ELEC2c: NaOH mol/L and NaCl g/L of the two mass fractions read in this
+/// step (a titration finished at once counts as none of that salt and states
+/// no concentration).
+fn concentrations(r: &mut StepResult, time_s: f64) -> Result<(), LabError> {
+    let read = |name: &str| {
+        r.measurements
+            .iter()
+            .find(|m| m.instrument == name)
+            .cloned()
+    };
+    let (naoh, nacl) = (read(NAOH_FRACTION), read(NACL_FRACTION));
+    let value = |m: &Option<Measurement>| m.as_ref().map_or(0.0, |m| m.value.max(0.0));
+    let (w1, w2) = (value(&naoh), value(&nacl));
+    let at = |w1: f64, w2: f64| assay::catholyte_concentrations_from_readings(w1, w2).map_err(core);
+    let here = at(w1, w2)?;
+    const STEP: f64 = 1e-6;
+    let by_naoh = at(w1 + STEP, w2)?;
+    let by_nacl = at(w1, w2 + STEP)?;
+    for (shown, vessel, name, unit) in [
+        (
+            &naoh,
+            ALKALI_TITRATION,
+            NAOH_CONCENTRATION,
+            Unit::MolPerLitre,
+        ),
+        (
+            &nacl,
+            CHLORIDE_TITRATION,
+            NACL_CONCENTRATION,
+            Unit::KilogramPerCubicMetre,
+        ),
+    ] {
+        if shown.is_none() {
+            continue;
+        }
+        let pick = |c: (f64, f64)| {
+            if name == NAOH_CONCENTRATION { c.0 } else { c.1 }
+        };
+        let mut parts = Vec::new();
+        if let Some(m) = &naoh {
+            parts.push((m, (pick(by_naoh) - pick(here)) / STEP));
+        }
+        if let Some(m) = &nacl {
+            parts.push((m, (pick(by_nacl) - pick(here)) / STEP));
+        }
+        derived(r, vessel, name, (pick(here), unit), &parts, time_s);
+    }
+    Ok(())
+}
+
+/// ELEC2c: the current efficiency from the whole liquor's weighing, the
+/// ammeter and clock of every run and the caustic soda read in this step.
+fn current_efficiency(
+    r: &mut StepResult,
+    passed: &[(Measurement, f64)],
+    time_s: f64,
+) -> Result<(), LabError> {
+    let find = |vessel: Option<&str>, name: &str| {
+        r.measurements
+            .iter()
+            .find(|m| vessel.is_none_or(|v| m.vessel == v) && m.instrument == name)
+            .cloned()
+    };
+    let (Some(naoh), Some(whole)) = (
+        find(None, NAOH_FRACTION),
+        find(Some(CATHOLYTE_WHOLE), BALANCE),
+    ) else {
+        return Ok(());
+    };
+    let charge_c: f64 = passed.iter().map(|(m, s)| m.value * s).sum();
+    let value =
+        assay::current_efficiency_from_readings(naoh.value, whole.value, charge_c).map_err(core)?;
+    let mut parts = vec![(&naoh, value / naoh.value), (&whole, value / whole.value)];
+    for (reading, seconds) in passed {
+        parts.push((reading, -value * seconds / charge_c));
+    }
+    derived(
+        r,
+        ALKALI_TITRATION,
+        CURRENT_EFFICIENCY,
+        (value, Unit::Fraction),
+        &parts,
+        time_s,
+    );
+    Ok(())
 }
 
 fn drained(lot: &Lot, elements: &ElementTable) -> Result<BTreeMap<String, f64>, LabError> {
@@ -347,6 +475,8 @@ impl Lab {
         requests.extend(box_salt);
         let parts = take_lot_portions(self, b, &requests)?;
         let elements = &self.chemistry.elements;
+        let (charged, _) = Liquor::from_lot(&parts[2], elements).map_err(core)?;
+        let catholyte_caustic = charged.oh_mol > 1e-9;
         let cell = DiaphragmCell::new(
             &parts[0],
             &parts[1],
@@ -371,6 +501,7 @@ impl Lab {
             ChlorAlkaliEvaluation::Assemble {
                 id: id.into(),
                 duration_s,
+                catholyte_caustic,
             },
         );
         Ok(())
@@ -562,7 +693,7 @@ impl Lab {
                     vec![own(0, -f[3] * inv), own(3, inv)],
                 ),
             ] {
-                derived(r, GAS_SAMPLE, name, value, &parts, time);
+                derived(r, GAS_SAMPLE, name, (value, Unit::Fraction), &parts, time);
             }
         }
         event(
@@ -592,12 +723,24 @@ impl Lab {
         rng: &mut u64,
     ) -> Result<(), LabError> {
         self.chlor_alkali()?;
+        let electrolysis = self.catholyte_electrolysis(b, lot)?;
         let parts = take_lot_portions(self, b, &[(lot, sample_kg)])?;
         let elements = &self.chemistry.elements;
         let truth = assay::titrate_catholyte(&parts[0], elements).map_err(core)?;
         let drained_mol = drained(&parts[0], elements)?;
         let duration_s = params().map_err(core)?.timing.titrate_catholyte_s;
         self.advance(b, duration_s)?;
+        if let Some((whole_kg, _)) = &electrolysis {
+            reading(
+                b,
+                *whole_kg,
+                Unit::Kilogram,
+                CATHOLYTE_WHOLE,
+                BALANCE,
+                r,
+                rng,
+            )?;
+        }
         reading(b, sample_kg, Unit::Kilogram, lot, BALANCE, r, rng)?;
         let weighed = last(r, lot).cloned();
         for (where_, name, litres, from_readings) in [
@@ -626,6 +769,10 @@ impl Lab {
                 rng,
             )?;
         }
+        concentrations(r, b.elapsed_s)?;
+        if let Some((_, passed)) = &electrolysis {
+            current_efficiency(r, passed, b.elapsed_s)?;
+        }
         self.report_salt(
             r,
             ChlorAlkaliEvaluation::TitrateCatholyte {
@@ -635,6 +782,74 @@ impl Lab {
             },
         );
         Ok(())
+    }
+
+    /// ELEC2c: what the current efficiency of the liquor `lot` is read from,
+    /// from this bench's own history: its whole mass and, for each run of the
+    /// cell it came out of, the ammeter reading and the time the current
+    /// flowed (s). `None` unless it is the catholyte of a salt cell charged
+    /// without caustic soda, current was passed, and nothing has been taken
+    /// from it since.
+    fn catholyte_electrolysis(
+        &self,
+        b: &Bench,
+        lot: &str,
+    ) -> Result<Option<Electrolysis>, LabError> {
+        let Some((apart, cell, out_kg)) = self.steps.iter().enumerate().rev().find_map(|(i, s)| {
+            match (&s.operation, disassembled(s)) {
+                (
+                    Operation::DisassembleElectroCell {
+                        cell,
+                        catholyte_out: Some(out),
+                        ..
+                    },
+                    Some(kg),
+                ) if out == lot => Some((i, cell, kg)),
+                _ => None,
+            }
+        }) else {
+            return Ok(None);
+        };
+        let Some(held) = b.lots.get(lot) else {
+            return Ok(None);
+        };
+        let whole_kg = held.mass_kg(&self.chemistry.elements).map_err(core)?;
+        if (whole_kg - out_kg).abs() > 1e-9 {
+            return Ok(None);
+        }
+        let before = &self.steps[..apart];
+        let Some(charged) = before.iter().rposition(|s| {
+            matches!(&s.operation, Operation::AssembleDiaphragmCell { cell: c, .. } if c == cell)
+        }) else {
+            return Ok(None);
+        };
+        if !matches!(
+            salt_evaluation(&before[charged]),
+            Some(ChlorAlkaliEvaluation::Assemble {
+                catholyte_caustic: false,
+                ..
+            })
+        ) {
+            return Ok(None);
+        }
+        let mut passed = Vec::new();
+        for s in &before[charged + 1..] {
+            if !matches!(&s.operation, Operation::RunDiaphragmCell { cell: c, .. } if c == cell) {
+                continue;
+            }
+            let ammeter = s
+                .result
+                .measurements
+                .iter()
+                .find(|m| m.vessel == *cell && m.unit == Unit::Ampere);
+            match (ammeter, salt_evaluation(s)) {
+                (Some(reading), Some(ChlorAlkaliEvaluation::Run { report, .. })) => {
+                    passed.push((reading.clone(), report.run_s));
+                }
+                _ => return Ok(None),
+            }
+        }
+        Ok((!passed.is_empty()).then_some((whole_kg, passed)))
     }
 
     /// Read the burette (m3) and compute the result from the weighing and it.
@@ -670,7 +885,7 @@ impl Lab {
             r,
             where_,
             name,
-            value,
+            (value, Unit::Fraction),
             &[(&titre, per_m3), (weighed, -value / weighed.value)],
             b.elapsed_s,
         );

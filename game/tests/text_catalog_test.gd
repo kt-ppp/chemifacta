@@ -157,6 +157,17 @@ func _check_upstream_saved_text() -> void:
 	check(SavedText.display(SavedText.ELEC_ELECTROLYSIS.format({"source": "battery"})) == _t("saved_text.elec.electrolysis").format({"source": _t("elec_panel.tab.battery")}) and SavedText.display(SavedText.ELEC_ELECTROLYSIS.format({"source": "supply"})) == _t("saved_text.elec.electrolysis").format({"source": _t("elec_panel.source.supply")}), "Elec electrolysis method translates source key")
 	check(SavedText.display(SavedText.elec_prediction_emf(1.10)) == _t("saved_text.elec.prediction_emf").format({"value": "1.10"}), "Elec EMF prediction uses catalog wording")
 	check(SavedText.panel_name("elec") == _t("elec_panel.title") and SavedText.action_name("calibrate") == _t("elec_panel.calibrate"), "Elec work panel and calibration action translate")
+	# ORG1e organic saved-text methods and the stage prediction.
+	check(SavedText.display(SavedText.ORGANIC_TAR.format({"still": "column"})) == _t("saved_text.organic.tar").format({"still": _t("organic_panel.still.column")}) and SavedText.display(SavedText.ORGANIC_SPIRIT) == _t("saved_text.organic.spirit"), "Organic fractionation methods translate")
+	check(SavedText.display(SavedText.ORGANIC_STAGES) == _t("saved_text.organic.stages") and SavedText.display(SavedText.ORGANIC_GRAVITY) == _t("saved_text.organic.gravity"), "Organic calibration and gravity originals translate")
+	check(SavedText.display(SavedText.organic_prediction_stages(3.0)) == _t("saved_text.organic.prediction_stages").format({"value": "3.0"}), "Organic stage prediction uses catalog wording")
+	# ELEC2c salt electrolysis saved-text methods and the efficiency prediction.
+	check(SavedText.display(SavedText.SALT_ELECTROLYSIS.format({"anode": "magnetite"})) == _t("saved_text.salt.electrolysis").format({"anode": _t("salt_panel.anode.magnetite")}) and SavedText.display(SavedText.SALT_GAS) == _t("saved_text.salt.gas"), "Salt run and gas methods translate")
+	check(not SavedText.SALT_ELECTROLYSIS.contains(" ") and not _t("saved_text.salt.electrolysis").contains(" "), "The salt run method has no space before the anode word")
+	check(SavedText.display(SavedText.SALT_CATHOLYTE) == _t("saved_text.salt.catholyte") and SavedText.display(SavedText.SALT_BLEACH) == _t("saved_text.salt.bleach") and SavedText.display(SavedText.SALT_CHLORINE) == _t("saved_text.salt.chlorine"), "Salt analysis originals translate")
+	check(SavedText.display(SavedText.salt_prediction_efficiency(74.0)) == _t("saved_text.salt.prediction_efficiency").format({"value": "74.0"}), "Salt efficiency prediction uses catalog wording")
+	check(SavedText.panel_name("chlor-alkali") == _t("elec_panel.title") and SavedText.action_name("salt_titrate") == _t("salt_panel.titrate") and SavedText.action_name("salt_run") == _t("salt_panel.run"), "The salt tab's work is named for the electricity screen")
+	check(SavedText.panel_name("organic") == _t("organic_panel.title") and SavedText.action_name("organic_distill") == _t("organic_panel.distill") and SavedText.action_name("organic_stages") == _t("organic_panel.calculate_stages"), "Organic work panel and actions translate")
 	# tools/check-ui-text.py checks that the mapped note equals the data file.
 
 

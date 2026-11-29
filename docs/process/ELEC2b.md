@@ -150,6 +150,8 @@ Sutton, *A Systematic Handbook of Volumetric Analysis*, 7 版（archive.org `sys
 
 塩水を作る 600 s、槽を組む 900 s、通電は昇温 1,800 s＋通電の時間、ガスの分析 1,800 s、陰極液の滴定 1,800 s、塩素を吸わせる 600 s＋時間、有効塩素の滴定 1,200 s。秤量・観察・分解は ELEC1b の時間を使う。
 
+**ELEC2c で追加**：陰極の側の液の滴定で、濃さ（mol/L・g/L、25 ℃）を出し、条件を満たす液は全体を量って電流効率を読みから計算する。[ELEC2c](../godot/ELEC2c.md) の「中核に足した読み」を参照。
+
 ## 5. 暫定の値（`data/elec/chlor-alkali.toml`）
 
 | 値 | 設定 |

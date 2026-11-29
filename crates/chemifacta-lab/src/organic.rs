@@ -50,6 +50,8 @@ pub const HYDROMETER: &str = "organic-hydrometer";
 pub const CALCULATION: &str = "organic-still-calculation";
 /// The derived "theoretical stages" of the calculation.
 pub const STAGES: &str = "organic-still-stages";
+/// The ethanol mass fraction worked out from a gravity reading.
+pub const STRENGTH: &str = "organic-ethanol-fraction";
 
 /// Backend truth of an organic bench operation (redacted from the player).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -167,6 +169,7 @@ pub(crate) fn data_fingerprint() -> String {
         data::TAR_SOURCE,
         data::VLE_SOURCE,
         data::THERMAL_SOURCE,
+        data::DENSITY_SOURCE,
         data::SETTINGS_SOURCE,
     ]
     .concat();
@@ -639,7 +642,8 @@ impl Lab {
         Ok(())
     }
 
-    /// 「比重で濃さを測る」.
+    /// 「比重で濃さを測る」: the hydrometer reads the gravity of a sample at
+    /// 15 C, and the strength is worked out from that reading alone.
     pub(crate) fn measure_spirit_strength(
         &self,
         b: &mut Bench,
@@ -657,15 +661,31 @@ impl Lab {
         }
         let duration_s = settings()?.time.strength_s;
         self.advance(b, duration_s)?;
-        read(
-            b,
-            spirit.strength(),
-            Unit::Fraction,
-            lot,
-            HYDROMETER,
-            r,
-            rng,
-        )?;
+        let gravity = binary::specific_gravity(spirit.strength()).map_err(still)?;
+        read(b, gravity, Unit::SpecificGravity, lot, HYDROMETER, r, rng)?;
+        let gravity_reading = r
+            .measurements
+            .iter()
+            .rfind(|m| m.instrument == HYDROMETER && m.vessel == lot)
+            .cloned()
+            .ok_or_else(|| LabError::MissingEquipment(HYDROMETER.into()))?;
+        let (strength, per_gravity) =
+            binary::strength_from_gravity(gravity_reading.value).map_err(still)?;
+        // The reading's resolution and uncertainty carried to the strength.
+        let resolution = (per_gravity * gravity_reading.resolution).max(f64::MIN_POSITIVE);
+        let standard_uncertainty =
+            (per_gravity * gravity_reading.standard_uncertainty).max(resolution / 12.0_f64.sqrt());
+        r.measurements.push(Measurement {
+            vessel: lot.into(),
+            instrument: STRENGTH.into(),
+            time_s: b.elapsed_s,
+            value: strength,
+            unit: Unit::Fraction,
+            resolution,
+            standard_uncertainty,
+            maximum_error: (per_gravity * gravity_reading.maximum_error).max(standard_uncertainty),
+            calibration: gravity_reading.calibration,
+        });
         self.report_organic(r, OrganicEvaluation::Strength { duration_s });
         Ok(())
     }
@@ -693,10 +713,19 @@ impl Lab {
         } else {
             i.uncalibrated_bias.abs()
         };
-        // As an instrument reading: sqrt(a^2/3 + r^2/12 + b^2), a + r/2 + |b|.
-        let u =
+        // The gravity reading's uncertainty, sqrt(a^2/3 + r^2/12 + b^2), and
+        // bound, a + r/2 + |b|, carried to each strength through the table.
+        let gravity_u =
             (i.random_half_width.powi(2) / 3.0 + i.resolution.powi(2) / 12.0 + bias.powi(2)).sqrt();
-        let bound = i.random_half_width + i.resolution / 2.0 + bias;
+        let gravity_bound = i.random_half_width + i.resolution / 2.0 + bias;
+        let per_gravity = |strength: f64| -> Result<f64, LabError> {
+            let gravity = binary::specific_gravity(strength).map_err(still)?;
+            Ok(binary::strength_from_gravity(gravity).map_err(still)?.1)
+        };
+        let (kp, kd) = (
+            per_gravity(pot_fraction)?,
+            per_gravity(distillate_fraction)?,
+        );
         // Change of the stages for a change of one strength (one side only
         // where the other leaves the equilibrium's range).
         let slope = |dp: f64, dd: f64, h: f64| -> f64 {
@@ -714,22 +743,25 @@ impl Lab {
                 (None, None) => f64::INFINITY,
             }
         };
-        let h = bound.max(1e-5);
+        let h = (gravity_bound * kp.max(kd)).max(1e-5);
         let (sp, sd) = (slope(1.0, 0.0, h), slope(0.0, 1.0, h));
-        let standard_uncertainty = (sp * u).hypot(sd * u);
-        let maximum_error = (sp + sd) * bound;
+        let standard_uncertainty = (sp * kp * gravity_u).hypot(sd * kd * gravity_u);
+        let maximum_error = (sp * kp + sd * kd) * gravity_bound;
         if !(standard_uncertainty.is_finite() && maximum_error.is_finite()) {
             return Err(LabError::Invalid(
                 "strength readings too close to the edge of the equilibrium".into(),
             ));
         }
+        // The smallest change of stages one step of the gravity reading makes.
+        let resolution = ((sp * kp).max(sd * kd) * i.resolution).max(f64::MIN_POSITIVE);
+        let standard_uncertainty = standard_uncertainty.max(resolution / 12.0_f64.sqrt());
         r.measurements.push(Measurement {
             vessel: CALCULATION.into(),
             instrument: STAGES.into(),
             time_s: b.elapsed_s,
             value: stages,
             unit: Unit::TheoreticalStages,
-            resolution: 0.0,
+            resolution,
             standard_uncertainty,
             maximum_error: maximum_error.max(standard_uncertainty),
             calibration: i.calibration,

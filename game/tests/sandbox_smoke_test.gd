@@ -251,6 +251,8 @@ func run() -> void:
 	if part("fertilizer"): await fertilizer()
 	if part("fat1c"): await fat1c()
 	if part("elec"): await elec()
+	if part("salt"): await salt()
+	if part("organic"): await organic()
 	if part("ui4"): await ui4()
 	if part("ui3"): await ui3()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
@@ -1576,6 +1578,569 @@ func fat1c() -> void:
 	await frames()
 
 
+func org1e_capture(name: String) -> void:
+	if capture_dir.is_empty(): return
+	for index in range(6): await process_frame
+	await RenderingServer.frame_post_draw
+	check(root.get_texture().get_image().save_png(capture_dir.path_join("org1e-" + name + ".png")) == OK, "capture org1e " + name)
+
+
+func org1e_clean(panel: Node, where: String) -> void:
+	var text := met1c_text(panel)
+	for token in ["TODO", "organic-", "organic_panel.", "organic_", "metallurgy_panel.", "elec_panel.", "material.", "substance.", "auto:", "RUST_", "%s", "%d", "{"]:
+		check(not text.contains(token), "ORG1e " + where + " shows no internal text " + token)
+
+
+func org1e_deliver(panel: Control) -> void:
+	var job: Dictionary = PanelWork.pending("organic")
+	check(not job.is_empty() and job.get("expected_day") != null, "ORG1e the work is pending with its day")
+	if job.is_empty(): return
+	var day := int(sandbox.state().day)
+	check(sandbox.advance_days(maxi(1, int(job.expected_day) - day)).get("ok", false), "ORG1e days pass")
+	panel.refresh()
+	await frames()
+	check(PanelWork.pending("organic").is_empty(), "ORG1e the work has arrived")
+
+
+## Requests the draft as research work and delivers it.
+func org1e_work(panel: Control, what: String) -> void:
+	var response: Dictionary = panel.request_draft()
+	check(response.get("ok", false), "ORG1e " + what + " is requested " + panel.status.text)
+	if response.get("ok", false): await org1e_deliver(panel)
+
+
+func org1e_press(panel: Control, button: String) -> void:
+	(panel.find_child(button, true, false) as Button).pressed.emit()
+
+
+func org1e_pour(panel: Control, from_key: String, grams: float) -> void:
+	check(elec1c_choose_option(panel.source_choice, tr(from_key)), "ORG1e choose " + from_key)
+	panel.grams.value = grams
+	org1e_press(panel, "OrganicPour")
+
+
+## One calibration of the column: the flask's gravity, a total reflux sample,
+## its gravity and the stages.
+func org1e_calibration(panel: Control) -> void:
+	org1e_pour(panel, "organic_panel.name.ethanol", 50.0)
+	org1e_pour(panel, "organic_panel.name.water", 950.0)
+	var target: OptionButton = panel.find_child("OrganicStagesStrengthTarget", true, false)
+	check(elec1c_choose_option(target, tr("organic_panel.name.flask")), "ORG1e strength of the flask")
+	org1e_press(panel, "OrganicStagesStrength")
+	org1e_press(panel, "OrganicReflux")
+	check(elec1c_choose_option(target, tr("organic_panel.name.sample")), "ORG1e strength of the sample")
+	org1e_press(panel, "OrganicStagesStrength")
+	org1e_press(panel, "OrganicStages")
+
+
+## ORG1e (org1e-screens.md): the organic experiment screen.
+func organic() -> void:
+	PanelWork = load("res://scripts/research_panel_work.gd")
+	sandbox.research_time = true
+	sandbox.background_compute = false
+	await navigate("lab_bench")
+	var bench: Control = current_scene
+	check(BenchMenu.text(bench, "OpenOrganic") == tr("organic_panel.title"), "ORG1e the bench's experiment menu lists the organic screen")
+	var menu := BenchMenu.menu(bench)
+	menu.show_popup()
+	await frames()
+	check(menu.get_popup().position.y + menu.get_popup().size.y <= 721, "ORG1e the experiment menu fits the screen")
+	await org1e_capture("menu")
+	menu.get_popup().hide()
+	check(BenchMenu.choose(bench, "OpenOrganic"), "ORG1e the organic screen is chosen from the menu")
+	await frames()
+	var panel: Control = bench.find_child("OrganicPanel", true, false)
+	check(panel != null, "ORG1e the panel opens")
+	if panel == null: return
+	for column in ["OrganicSamplesScroll", "OrganicOperationsScroll", "OrganicNotebookScroll"]:
+		var scroll: Control = panel.find_child(column, true, false)
+		check(scroll != null and scroll.get_global_rect().end.x <= 1281, "ORG1e three columns on the screen: " + column)
+	check((panel.find_child("TabTar", true, false) as Button).button_pressed and (panel.find_child("TabSpirit", true, false) as Button).text == tr("organic_panel.tab.spirit") and (panel.find_child("TabStages", true, false) as Button).text == tr("organic_panel.tab.stages"), "ORG1e three tabs, the tar tab first")
+	var stocks := ["organic_panel.name.retort_tar", "organic_panel.name.ethanol", "organic_panel.name.water"]
+	for index in stocks.size():
+		check(index < panel.source_choice.item_count and panel.source_choice.get_item_text(index).begins_with(tr(stocks[index])), "ORG1e standard stock order %d" % index)
+	check((panel.find_child("OrganicNote_3", true, false) as Label).text == tr("organic_panel.note.tar_heat"), "ORG1e tar notes")
+	org1e_clean(panel, "tar start")
+	await org1e_capture("tar-controls")
+
+	# 1. The retort's tar fractionated at the four measured temperatures.
+	org1e_press(panel, "OrganicDistillTar")
+	check(panel.draft_action(panel._draft_steps()) == "organic_distill", "ORG1e a tar run is a distillation work")
+	await org1e_work(panel, "tar fractionation")
+	var tar_text := met1c_text(panel.results)
+	var products := ["light_oil", "middle_oil", "heavy_oil", "anthracene_oil"]
+	for index in 4:
+		var cut: Label = panel.results.find_child("Organic0TarCut_%d" % (index + 1), true, false)
+		check(cut != null and cut.text.contains(tr("organic_panel.product." + products[index])), "ORG1e tar cut %d is shown with its product" % (index + 1))
+	check(tar_text.contains(tr("organic_panel.product.pitch")) and panel.results.find_child("Organic0TarHeat", true, false) != null, "ORG1e the pitch and the heat are shown")
+	check(tar_text.contains(tr("research_work.job.panel_name") % [tr("organic_panel.title"), tr("organic_panel.distill")]), "ORG1e the batch heading names the work")
+	check(met1c_text(panel.records).contains(tr("saved_text.organic.tar").format({"still": tr("organic_panel.still.retort")})), "ORG1e the record method names the still")
+	check(elec1c_choose_option(panel.source_choice, tr("organic_panel.product.anthracene_oil")), "ORG1e the anthracene oil is listed")
+	org1e_press(panel, "OrganicObserve")
+	check(elec1c_choose_option(panel.source_choice, tr("organic_panel.product.pitch")), "ORG1e the pitch is listed")
+	org1e_press(panel, "OrganicObserve")
+	await org1e_work(panel, "looking at the oils")
+	var seen_text := met1c_text(panel.results.find_child("OrganicBatch_0", true, false))
+	check(seen_text.contains(tr("organic_panel.obs.green_oil")) and seen_text.contains(tr("organic_panel.obs.black_pitch")), "ORG1e what is seen of the oils: " + seen_text)
+	org1e_clean(panel, "tar")
+	await panel._scroll_to_results()
+	await org1e_capture("tar")
+
+	# 2. A calibration and, in the same work, a distillation of that wash
+	# (recorded as an alcohol fractionation).
+	(panel.find_child("TabStages", true, false) as Button).pressed.emit()
+	await frames()
+	check((panel.find_child("OrganicStagesStrengthTargetLabel", true, false) as Label).text == tr("organic_panel.strength_target"), "ORG1e the liquid to measure is named")
+	org1e_press(panel, "OrganicStages")
+	check(not panel.request_draft().get("ok", true) and panel.status.text == tr("organic_panel.refusal.stage_readings"), "ORG1e stages without readings are refused: " + panel.status.text)
+	panel.clear_draft()
+	org1e_calibration(panel)
+	(panel.find_child("TabSpirit", true, false) as Button).pressed.emit()
+	await frames()
+	check((panel.find_child("OrganicSpiritCutLabel_1", true, false) as Label).text == tr("organic_panel.cut") % [1, "82"], "ORG1e the alcohol cuts are numbers")
+	panel._operations_scroll.scroll_vertical = 0
+	await org1e_capture("spirit-controls")
+	(panel.find_child("OrganicSpiritStill", true, false) as OptionButton).select(1)
+	org1e_press(panel, "OrganicDistillSpirit")
+	await org1e_work(panel, "calibration and alcohol fractionation")
+	check(met1c_text(panel.records).contains(tr("saved_text.organic.spirit")), "ORG1e the alcohol fractionation record")
+	var spirit_target: OptionButton = panel.find_child("OrganicSpiritStrengthTarget", true, false)
+	check(elec1c_choose_option(spirit_target, tr("organic_panel.name.receiver") % 2), "ORG1e a receiver can be measured")
+	org1e_press(panel, "OrganicSpiritStrength")
+	check(elec1c_choose_option(spirit_target, tr("organic_panel.product.residue")), "ORG1e the still residue can be measured")
+	org1e_press(panel, "OrganicSpiritStrength")
+	await org1e_work(panel, "strengths of the cuts")
+	var spirit_text := met1c_text(panel.results)
+	check(panel.results.find_child("Organic0Gravity_1", true, false) != null and spirit_text.contains(tr("organic_panel.name.receiver") % 2), "ORG1e the gravity of a receiver is shown")
+	check(panel.results.find_child("Organic1SpiritCut_2", true, false) != null and panel.results.find_child("Organic1SpiritFirstDrop", true, false) != null, "ORG1e the spirit cuts and the first drop are shown")
+	org1e_clean(panel, "spirit")
+	await panel._scroll_to_results()
+	panel._operations_scroll.ensure_control_visible(panel.results.find_child("Organic1SpiritHeat", true, false))
+	await org1e_capture("spirit")
+	panel.claim.text = "org1e column stages"
+	check(panel.create_claim().get("ok", false), "ORG1e claim created")
+	check(str(panel.evidence_source().get("rationale", "")) == SavedText.ORGANIC_GRAVITY, "ORG1e the newest record offers its gravity")
+
+	# 3. The first calibration's stages are the baseline, then a prediction
+	# and a new calibration alone.
+	(panel.find_child("TabStages", true, false) as Button).pressed.emit()
+	await frames()
+	var first_calibration := {}
+	for record: Dictionary in workspace.notebook.get_state().get("records", []):
+		if str(record.metadata.method) != SavedText.ORGANIC_SPIRIT: continue
+		for index in record.steps.size():
+			var operation: Variant = record.steps[index].operation
+			if operation is Dictionary and operation.has("CalculateStillStages"):
+				first_calibration = {"record": record.metadata.id, "step": index, "datum": {"Measurement": panel._measurement_index(record.steps[index], "organic-still-stages")}}
+	check(not first_calibration.is_empty(), "ORG1e the first calibration is in the alcohol record")
+	var cid: int = panel._claim_id()
+	check(workspace.notebook.link_evidence(cid, {"id": 1, "source": first_calibration, "stance": "Supports", "rationale": SavedText.ORGANIC_STAGES, "role": "Observation"}).get("ok", false), "ORG1e baseline stages linked")
+	panel.predicted.value = 3.0
+	panel.tolerance.value = 0.5
+	check(panel.predicted_label.text == tr("organic_panel.predict_stages") % "3.0", "ORG1e the prediction label")
+	check(panel.predict().get("ok", false), "ORG1e stage prediction registered")
+	panel._operations_scroll.scroll_vertical = 0
+	await org1e_capture("stages-controls")
+	org1e_calibration(panel)
+	check(panel.draft_action(panel._draft_steps()) == "organic_stages", "ORG1e a calibration is a stage work")
+	await org1e_work(panel, "second calibration")
+	var stages_label: Label = panel.results.find_child("Organic0Stages", true, false)
+	check(stages_label != null and stages_label.text.begins_with(tr("organic_panel.reading.stages").split("%s")[0]), "ORG1e the stages are shown")
+	check(panel.results.find_child("Organic0RefluxHead", true, false) != null and panel.results.find_child("Organic0Gravity_2", true, false) != null and panel.results.find_child("OrganicBatch_3", true, false) == null, "ORG1e reflux head, two gravities, at most three batches")
+	var weighed: Label = panel.results.find_child("Organic0Pour_1", true, false)
+	var weighed_water: Label = panel.results.find_child("Organic0Pour_2", true, false)
+	check(weighed != null and weighed.text.begins_with(tr("organic_panel.name.ethanol")) and weighed_water != null and weighed_water.text.begins_with(tr("organic_panel.name.water")), "ORG1e each weighing is named by what was poured")
+	var newest_work := met1c_text(panel.results.find_child("OrganicBatch_0", true, false))
+	check(newest_work.contains(tr("organic_panel.name.flask_numbered") % 2) and newest_work.contains(tr("organic_panel.name.sample_numbered") % 2), "ORG1e the second flask and sample are numbered: " + newest_work)
+	check(elec1c_choose_option(panel.source_choice, tr("organic_panel.name.sample_numbered") % 1) and elec1c_choose_option(panel.source_choice, tr("organic_panel.name.sample_numbered") % 2) and elec1c_choose_option(panel.source_choice, tr("organic_panel.name.flask_numbered") % 2), "ORG1e the containers are listed by number")
+	var order: Array = panel.results.find_child("OrganicBatch_0", true, false).get_children().map(func(c: Node): return str(c.name))
+	check(order.find("Organic0Gravity_1") < order.find("Organic0RefluxHead") and order.find("Organic0RefluxHead") < order.find("Organic0Gravity_2") and order.find("Organic0Gravity_2") < order.find("Organic0Stages"), "ORG1e the results are in the order of the work")
+	check(order.has("Organic0RefluxStep"), "ORG1e the total reflux is named inside a stage work")
+	check(met1c_text(panel.records).contains(tr("saved_text.organic.stages")), "ORG1e the stage record")
+	panel.role.select(1)
+	check(panel.link_evidence().get("ok", false), "ORG1e stage validation linked: " + panel.status.text)
+	check(workspace.notebook.set_hypothesis(cid, "the column makes about three stages").get("ok", false), "ORG1e hypothesis set")
+	var assessed: Dictionary = workspace.notebook.assess_claim(cid).get("assessment", {})
+	check(str(assessed.get("stage", "")) == "Verified", "ORG1e stage claim verified: " + JSON.stringify(assessed))
+	panel.role.select(0)
+	panel.refresh()
+	await frames()
+	check(panel.study_line.text.begins_with(str(panel.View.STAGES.get("Verified", "?"))), "ORG1e the column shows the verified stage")
+	org1e_clean(panel, "stages")
+	await panel._scroll_to_results()
+	await org1e_capture("stages")
+	var notebook_scroll: ScrollContainer = panel.find_child("OrganicNotebookScroll", true, false)
+	notebook_scroll.scroll_vertical = int(panel.records.position.y)
+	await org1e_capture("notebook")
+	notebook_scroll.scroll_vertical = 0
+
+	# 4. A refusal leaves the bench unchanged.
+	(panel.find_child("TabTar", true, false) as Button).pressed.emit()
+	await frames()
+	var exported := str(panel.session.export_json())
+	for entry: Array in [[1, 230.0], [2, 170.0]]:
+		var choice: OptionButton = panel.find_child("OrganicTarCut_%d" % entry[0], true, false)
+		for index in choice.item_count:
+			if is_equal_approx(float(choice.get_item_metadata(index)), entry[1]):
+				choice.select(index)
+				choice.item_selected.emit(index)
+	panel.tar_grams.value = 100.0
+	org1e_press(panel, "OrganicDistillTar")
+	check(not panel.request_draft().get("ok", true) and panel.status.text == tr("organic_panel.refusal.cut_order"), "ORG1e cut order refusal: " + panel.status.text)
+	check(panel.session.export_json() == exported, "ORG1e a refusal leaves the bench unchanged")
+	await org1e_capture("refusal")
+	panel.clear_draft()
+	for code in panel.REFUSALS:
+		if code != "input":
+			check(panel.refusal_text({"error": {"kind": "organic", "code": code}}) != panel.refusal_text({"error": {"kind": "organic", "code": "input"}}), "ORG1e refusal text for " + code)
+	for index in 3:
+		org1e_press(panel, "OrganicTarRemoveCut")
+	check(panel.tar_cuts.size() == 1 and panel.find_child("OrganicTarCut_2", true, false) == null, "ORG1e tar cuts can be removed down to one")
+	org1e_press(panel, "OrganicTarAddCut")
+	check(panel.tar_cuts.size() == 2, "ORG1e a tar cut can be added")
+
+	# UI3 off-main-thread estimate.
+	sandbox.background_compute = true
+	check(elec1c_choose_option(panel.source_choice, tr("organic_panel.name.water")), "ORG1e choose water")
+	org1e_press(panel, "OrganicObserve")
+	check(not panel._estimating.is_empty() and not panel.draft_estimate.visible, "ORG1e UI3 estimate runs off main thread")
+	check(await until(func(): return panel._estimating.is_empty()), "ORG1e UI3 estimate arrives")
+	check(panel.draft_estimate.visible, "ORG1e UI3 estimate is shown")
+	sandbox.background_compute = false
+	panel.clear_draft()
+
+	# Save and load preserves OrganicSession.
+	var facility: Node = root.get_node("FacilityWorkspace")
+	if facility.ensure_data().layout.units.is_empty():
+		facility.data = load("res://scripts/facility_data.gd").new()
+		facility.data.set_scale("LAB")
+	exported = panel.session.export_json()
+	check(workspace.save_workspace(SAVE).get("ok", false), "ORG1e workspace saves")
+	var loaded: Dictionary = workspace.load_workspace(SAVE)
+	check(loaded.get("ok", false) and workspace.ensure_organic().export_json() == exported, "ORG1e bench identical after reload")
+	panel.get_parent().queue_free()
+	await frames()
+
+
+func elec2c_capture(name: String) -> void:
+	if capture_dir.is_empty(): return
+	for index in range(6): await process_frame
+	await RenderingServer.frame_post_draw
+	check(root.get_texture().get_image().save_png(capture_dir.path_join("elec2c-" + name + ".png")) == OK, "capture elec2c " + name)
+
+
+func elec2c_clean(view: Node, where: String) -> void:
+	var text := met1c_text(view)
+	for token in ["TODO", "ca-", "salt_panel.", "elec_panel.", "metallurgy_panel.", "ceramics_panel.", "chlor", "salt_", "auto:", "RUST_", "%s", "%d", "{"]:
+		check(not text.contains(token), "ELEC2c " + where + " shows no internal text " + token)
+
+
+func elec2c_deliver(view: Control) -> void:
+	var job: Dictionary = PanelWork.pending("chlor-alkali")
+	check(not job.is_empty() and job.get("expected_day") != null, "ELEC2c the work is pending with its day")
+	if job.is_empty(): return
+	var day := int(sandbox.state().day)
+	check(sandbox.advance_days(maxi(1, int(job.expected_day) - day)).get("ok", false), "ELEC2c days pass")
+	view.refresh()
+	await frames()
+	check(PanelWork.pending("chlor-alkali").is_empty(), "ELEC2c the work has arrived")
+
+
+## Requests the draft as research work and delivers it.
+func elec2c_work(view: Control, what: String) -> void:
+	var response: Dictionary = view.request_draft()
+	check(response.get("ok", false), "ELEC2c " + what + " is requested " + view.status.text)
+	if response.get("ok", false): await elec2c_deliver(view)
+
+
+func elec2c_press(view: Control, button: String) -> void:
+	(view.find_child(button, true, false) as Button).pressed.emit()
+
+
+func elec2c_choose(control: OptionButton, prefix: String, what: String) -> void:
+	check(elec1c_choose_option(control, prefix), "ELEC2c " + what + " can be chosen: " + prefix)
+
+
+## Two brines (the catholyte's about 170 g/L, the anolyte's saturated).
+func elec2c_brines(view: Control) -> void:
+	for entry: Array in [[550.0, 104.5], [400.0, 200.0]]:
+		view.water_grams.value = entry[0]
+		view.salt_grams.value = entry[1]
+		elec2c_press(view, "SaltPrepareBrine")
+
+
+## The newest container whose list text begins with `name`.
+func elec2c_newest(control: OptionButton, name: String) -> int:
+	for index in range(control.item_count - 1, -1, -1):
+		if control.get_item_text(index).begins_with(name) and not str(control.get_item_metadata(index)).begins_with("auto:"): return index
+	return -1
+
+
+func elec2c_pick_newest(control: OptionButton, name: String, back: int = 0) -> String:
+	var found := []
+	for index in range(control.item_count - 1, -1, -1):
+		if control.get_item_text(index).begins_with(name) and not str(control.get_item_metadata(index)).begins_with("auto:"): found.append(index)
+	check(found.size() > back, "ELEC2c a container named " + name + " is listed")
+	if found.size() <= back: return ""
+	control.select(found[back])
+	control.item_selected.emit(found[back])
+	return str(control.get_item_metadata(found[back]))
+
+
+func elec2c_grams_of(view: Control, id: String) -> float:
+	for item: Dictionary in view.source_items:
+		if str(item.id) == id: return snappedf(float(item.kg) * 1000.0 - 0.05, 0.1)
+	return 0.0
+
+
+## Charges the cell from the two newest brines with the chosen electrodes.
+func elec2c_assemble(view: Control, anode: String, cathode: String, box_salt: float) -> void:
+	elec2c_choose(view.anode_choice, anode, "anode")
+	elec2c_choose(view.cathode_choice, cathode, "cathode")
+	var brine := tr("salt_panel.name.brine")
+	var anolyte := elec2c_pick_newest(view.anolyte_choice, brine)
+	var catholyte := elec2c_pick_newest(view.catholyte_choice, brine, 1)
+	view.anolyte_grams.value = elec2c_grams_of(view, anolyte)
+	view.catholyte_grams.value = elec2c_grams_of(view, catholyte)
+	view.box_salt_grams.value = box_salt
+	elec2c_press(view, "SaltAssemble")
+
+
+func elec2c_batch_text(view: Control) -> String:
+	return met1c_text(view.results.find_child("SaltBatch_0", true, false))
+
+
+func elec2c_find(view: Control, suffix: String) -> Label:
+	var group: Node = view.results.find_child("SaltBatch_0", true, false)
+	if group == null: return null
+	for child: Node in group.get_children():
+		if str(child.name).ends_with(suffix): return child as Label
+	return null
+
+
+func elec2c_show(view: Control, suffix: String, name: String) -> void:
+	await view._scroll_to_results()
+	var target := elec2c_find(view, suffix)
+	if target != null: view._operations_scroll.ensure_control_visible(target)
+	await elec2c_capture(name)
+
+
+## ELEC2c (elec2c-screens.md): the salt electrolysis tab.
+func salt() -> void:
+	PanelWork = load("res://scripts/research_panel_work.gd")
+	sandbox.research_time = true
+	sandbox.background_compute = false
+	await navigate("lab_bench")
+	var bench: Control = current_scene
+	check(BenchMenu.choose(bench, "OpenElectro"), "ELEC2c the electricity screen opens")
+	await frames()
+	var panel: Control = bench.find_child("ElecPanel", true, false)
+	check(panel != null, "ELEC2c the panel opens")
+	if panel == null: return
+	check(panel.tab_salt.text == tr("salt_panel.tab") and panel.salt == null, "ELEC2c the third tab, made when first shown")
+	panel.tab_salt.pressed.emit()
+	await frames()
+	var view: Control = panel.salt
+	check(view != null and view.is_visible_in_tree() and not panel.elec_columns.visible and panel.tab_salt.button_pressed, "ELEC2c the salt tab replaces the electricity columns")
+	for column in ["SaltSamplesScroll", "SaltOperationsScroll", "SaltNotebookScroll"]:
+		var scroll: Control = view.find_child(column, true, false)
+		check(scroll != null and scroll.get_global_rect().end.x <= 1281 and scroll.size.x > 200, "ELEC2c three columns on the screen: " + column)
+	for entry: Array in [["SaltCellSection", "salt_panel.section.cell"], ["SaltAnalysisSection", "salt_panel.section.analysis"], ["SaltBleachSection", "salt_panel.section.bleach"]]:
+		check((view.find_child(str(entry[0]) + "Title", true, false) as Label).text == tr(entry[1]), "ELEC2c section " + str(entry[1]))
+	var warning: Label = view.find_child("SaltChlorineNote", true, false)
+	check(warning != null and warning.text == tr("salt_panel.note.chlorine") and warning.is_visible_in_tree(), "ELEC2c the chlorine warning is shown")
+	var stocks := ["salt", "water", "slaked_lime", "magnetite_anode", "carbon_anode", "iron_cathode"]
+	for index in stocks.size():
+		check(index < view.source_choice.item_count and view.source_choice.get_item_text(index).begins_with(tr("salt_panel.name." + stocks[index])), "ELEC2c standard stock order %d" % index)
+	elec2c_clean(view, "start")
+
+	# 1. Brine, then the cell charged with a carbon anode.
+	elec2c_brines(view)
+	check(view.draft_action(view._draft_steps()) == "salt_brine", "ELEC2c brine work")
+	await elec2c_work(view, "two brines")
+	check(met1c_text(view.results).contains(tr("salt_panel.name.brine_numbered") % 1) and met1c_text(view.results).contains(tr("salt_panel.name.brine_numbered") % 2), "ELEC2c the brines are weighed, each by its number")
+	elec2c_assemble(view, tr("salt_panel.name.carbon_anode"), tr("salt_panel.name.iron_cathode"), 400.0)
+	check((view.find_child("SaltCatholyteGramsLabel", true, false) as Label).text == tr("salt_panel.input.catholyte") % elec2c_number(view.catholyte_grams.value), "ELEC2c the catholyte input names its grams")
+	view._operations_scroll.scroll_vertical = 0
+	await elec2c_capture("assemble")
+	await elec2c_work(view, "assembling the cell")
+
+	# 2. A day of current at 85 C, then looking and weighing the electrodes.
+	view.current_a.value = 1.5
+	view.run_hours.value = 20.0
+	view.run_temperature.value = 85
+	elec2c_press(view, "SaltRun")
+	elec2c_press(view, "SaltObserveCell")
+	elec2c_press(view, "SaltWeighElectrodes")
+	check(view.draft_action(view._draft_steps()) == "salt_run" and view.draft.size() == 4, "ELEC2c a run names its work; both electrodes are weighed")
+	await elec2c_work(view, "the run")
+	var voltage := elec2c_find(view, "RunVoltage")
+	check(voltage != null and voltage.text.contains("→"), "ELEC2c start and end voltage")
+	check(elec2c_find(view, "RunCurrent") != null and elec2c_find(view, "RunCharge") != null and elec2c_find(view, "RunTemperature") != null and elec2c_find(view, "RunStopped") == null, "ELEC2c current, charge and temperature")
+	var run_text := elec2c_batch_text(view)
+	check(run_text.contains(tr("salt_panel.obs.salt_in_anode_box")) and run_text.contains(tr("salt_panel.obs.yellowish_liquid")) and run_text.contains(tr("salt_panel.section.cell")), "ELEC2c the cell as seen: " + run_text)
+	check(elec2c_find(view, "Weigh_anode") != null and elec2c_find(view, "Weigh_cathode") != null, "ELEC2c both electrodes on the balance")
+	check(met1c_text(view.records).contains(tr("saved_text.salt.electrolysis").format({"anode": tr("salt_panel.anode.carbon")})), "ELEC2c the run record names the carbon anode")
+	elec2c_clean(view, "run")
+	await elec2c_show(view, "RunVoltage", "run")
+
+	# 3. Both cell gases.
+	elec2c_choose(view.gas_choice, tr("salt_panel.name.anode_gas"), "anode gas")
+	elec2c_press(view, "SaltAnalyseGas")
+	elec2c_choose(view.gas_choice, tr("salt_panel.name.cathode_gas"), "cathode gas")
+	elec2c_press(view, "SaltAnalyseGas")
+	await elec2c_work(view, "gas analyses")
+	for suffix in ["Chlorine", "Oxygen", "CarbonDioxide", "Hydrogen"]:
+		check(elec2c_find(view, suffix) != null, "ELEC2c gas line " + suffix)
+	check(elec2c_batch_text(view).contains(tr("salt_panel.obs.gas_burns")), "ELEC2c the cathode gas burns")
+	check(met1c_text(view.records).contains(tr("saved_text.salt.gas")), "ELEC2c the gas record")
+	elec2c_clean(view, "gas")
+	await elec2c_show(view, "Chlorine", "gas")
+
+	# 4. The catholyte titrated after taking the cell apart: the first current
+	# efficiency, the claim's baseline and a prior prediction.
+	elec2c_press(view, "SaltDisassemble")
+	elec2c_choose(view.titrate_choice, tr("salt_panel.name.catholyte"), "catholyte")
+	view.titrate_grams.value = 10.0
+	elec2c_press(view, "SaltTitrate")
+	check(view.draft_action(view._draft_steps()) == "salt_titrate", "ELEC2c a titration names its work")
+	await elec2c_work(view, "catholyte titration")
+	for suffix in ["SodiumHydroxide", "SodiumChloride", "Efficiency"]:
+		check(elec2c_find(view, suffix) != null, "ELEC2c titration line " + suffix)
+	check(met1c_text(view.records).contains(tr("saved_text.salt.catholyte")), "ELEC2c the titration record")
+	elec2c_clean(view, "titration")
+	await elec2c_show(view, "Efficiency", "titration")
+	view.claim.text = "elec2c salt cell efficiency"
+	check(view.create_claim().get("ok", false), "ELEC2c claim created")
+	check(str(view.evidence_source().get("rationale", "")) == SavedText.SALT_CATHOLYTE and view.link_evidence().get("ok", false), "ELEC2c efficiency baseline linked: " + view.status.text)
+	var measured: Dictionary = view._bench().get("catholyte", {}).get("current_efficiency", {})
+	view.predicted.value = snappedf(float(measured.get("value", 0.0)) * 100.0, 0.1)
+	view.tolerance.value = 5.0
+	check(view.predicted_label.text == tr("salt_panel.predict_efficiency") % ("%.1f" % view.predicted.value), "ELEC2c the prediction label")
+	check(view.predict().get("ok", false), "ELEC2c efficiency prediction registered")
+
+	# 5. Chlorine over slaked lime and the powder's available chlorine.
+	view.lime_grams.value = 40.0
+	view.absorb_temperature.value = 35
+	view.absorb_hours.value = 4.0
+	elec2c_press(view, "SaltAbsorb")
+	elec2c_press(view, "SaltAssay")
+	check(view.draft_action(view._draft_steps()) == "salt_absorb", "ELEC2c the absorption names the work")
+	await elec2c_work(view, "bleaching powder")
+	check(elec2c_find(view, "Powder") != null and elec2c_find(view, "AvailableChlorine") != null, "ELEC2c the powder and its available chlorine")
+	check(met1c_text(view.records).contains(tr("saved_text.salt.bleach")), "ELEC2c the bleaching record")
+	elec2c_choose(view.source_choice, tr("salt_panel.name.powder"), "powder")
+	elec2c_press(view, "SaltObserveLot")
+	await elec2c_work(view, "looking at the powder")
+	check(elec2c_batch_text(view).contains(tr("salt_panel.obs.white_powder")) and elec2c_batch_text(view).contains(tr("salt_panel.name.powder_numbered") % 1), "ELEC2c the first powder is white")
+	check(met1c_text(view.records).contains(tr("salt_panel.name.powder_numbered") % 1), "ELEC2c the notebook calls the powder by the same number")
+	await view._scroll_to_results()
+	elec2c_clean(view, "bleach")
+	await elec2c_capture("bleach")
+
+	# 6. A second cell run, taken apart and titrated in one work (another
+	# method): the prediction is verified.
+	elec2c_brines(view)
+	await elec2c_work(view, "two more brines")
+	elec2c_assemble(view, tr("salt_panel.name.anode") + "（", tr("salt_panel.name.cathode") + "（", 300.0)
+	view.run_hours.value = 20.0
+	elec2c_press(view, "SaltRun")
+	elec2c_press(view, "SaltDisassemble")
+	elec2c_choose(view.titrate_choice, tr("salt_panel.name.catholyte"), "the new catholyte")
+	elec2c_press(view, "SaltTitrate")
+	await elec2c_work(view, "second cell")
+	check(elec2c_find(view, "Efficiency") != null, "ELEC2c the second current efficiency")
+	for key: String in ["anode_gas_numbered", "cathode_gas_numbered", "anolyte_numbered", "catholyte_numbered"]:
+		var second := tr("salt_panel.name." + key) % 2
+		check(view.source_items.any(func(item: Dictionary): return str(item.name) == second), "ELEC2c the second cell's products are numbered: " + second)
+	check(view.source_items.any(func(item: Dictionary): return str(item.name) == tr("salt_panel.name.catholyte_numbered") % 1), "ELEC2c the first catholyte keeps its number")
+	view.role.select(1)
+	check(view.link_evidence().get("ok", false), "ELEC2c efficiency validation linked: " + view.status.text)
+	var cid: int = view._claim_id()
+	check(workspace.notebook.set_hypothesis(cid, "twenty hours at 1.5 A gives about the same efficiency").get("ok", false), "ELEC2c hypothesis set")
+	var assessed: Dictionary = workspace.notebook.assess_claim(cid).get("assessment", {})
+	check(str(assessed.get("stage", "")) == "Verified", "ELEC2c efficiency claim verified: " + JSON.stringify(assessed))
+	view.role.select(0)
+	view.refresh()
+	await frames()
+	check(view.study_line.text.begins_with(str(view.View.STAGES.get("Verified", "?"))), "ELEC2c the column shows the verified stage")
+	var notebook_scroll: ScrollContainer = view.find_child("SaltNotebookScroll", true, false)
+	await view._scroll_to_results()
+	notebook_scroll.scroll_vertical = maxi(0, int(view.study_line.position.y) - 40)
+	await elec2c_capture("notebook")
+	notebook_scroll.scroll_vertical = 0
+
+	# 7. A cell charged with the used liquors: a refusal first, then a long
+	# run the supply cuts out; no current efficiency from a caustic charge.
+	elec2c_choose(view.anode_choice, tr("salt_panel.name.anode") + "（", "used anode")
+	elec2c_choose(view.cathode_choice, tr("salt_panel.name.cathode") + "（", "used cathode")
+	var catholyte := elec2c_pick_newest(view.catholyte_choice, tr("salt_panel.name.catholyte"))
+	var anolyte := elec2c_pick_newest(view.anolyte_choice, tr("salt_panel.name.anolyte"))
+	view.catholyte_grams.value = elec2c_grams_of(view, catholyte)
+	view.anolyte_grams.value = elec2c_grams_of(view, anolyte)
+	view.box_salt_grams.value = 100.0
+	elec2c_press(view, "SaltAssemble")
+	await elec2c_work(view, "assembling with used liquors")
+	var exported := str(view.session.export_json())
+	view.run_temperature.value = 101
+	elec2c_press(view, "SaltRun")
+	check(not view.request_draft().get("ok", true) and view.status.text == tr("salt_panel.refusal.temperature_range"), "ELEC2c temperature refusal: " + view.status.text)
+	check(view.session.export_json() == exported, "ELEC2c a refusal leaves the bench unchanged")
+	await view._scroll_to_results()
+	view._operations_scroll.scroll_vertical = maxi(0, int(view.draft_rows.position.y) - 30)
+	await elec2c_capture("refusal")
+	view.clear_draft()
+	for code in view.REFUSALS:
+		if code != "input":
+			check(view.refusal_text({"error": {"kind": "salt_cell", "code": code}}) != view.refusal_text({"error": {"kind": "salt_cell", "code": "input"}}), "ELEC2c refusal text for " + code)
+	view.run_temperature.value = 85
+	view.run_hours.value = 200.0
+	elec2c_press(view, "SaltRun")
+	elec2c_press(view, "SaltDisassemble")
+	elec2c_choose(view.titrate_choice, tr("salt_panel.name.catholyte"), "the last catholyte")
+	elec2c_press(view, "SaltTitrate")
+	await elec2c_work(view, "a long run")
+	var stopped := elec2c_find(view, "RunStopped")
+	check(stopped != null and stopped.text == tr("salt_panel.stopped.concentration_range"), "ELEC2c the supply cut out is told")
+	check(elec2c_find(view, "SodiumHydroxide") != null and elec2c_find(view, "Efficiency") == null, "ELEC2c no efficiency from a caustic charge")
+	elec2c_clean(view, "stopped")
+	await elec2c_show(view, "RunStopped", "stopped")
+	check(view.results.find_child("SaltBatch_3", true, false) == null, "ELEC2c at most three works are shown")
+
+	# UI3 off-main-thread estimate.
+	sandbox.background_compute = true
+	elec2c_choose(view.source_choice, tr("salt_panel.name.water"), "water")
+	elec2c_press(view, "SaltObserveLot")
+	check(not view._estimating.is_empty() and not view.draft_estimate.visible, "ELEC2c UI3 estimate runs off main thread")
+	check(await until(func(): return view._estimating.is_empty()), "ELEC2c UI3 estimate arrives")
+	check(view.draft_estimate.visible, "ELEC2c UI3 estimate is shown")
+	sandbox.background_compute = false
+	view.clear_draft()
+
+	# The electricity tabs are as before.
+	panel.tab_battery.pressed.emit()
+	await frames()
+	check(panel.elec_columns.visible and not view.visible and not (panel.find_child("AssembleDaniell", true, false) as Button).disabled, "ELEC2c the battery tab returns")
+	panel.tab_salt.pressed.emit()
+	await frames()
+
+	# Save and load preserves the salt cell bench.
+	var facility: Node = root.get_node("FacilityWorkspace")
+	if facility.ensure_data().layout.units.is_empty():
+		facility.data = load("res://scripts/facility_data.gd").new()
+		facility.data.set_scale("LAB")
+	exported = view.session.export_json()
+	check(workspace.save_workspace(SAVE).get("ok", false), "ELEC2c workspace saves")
+	var loaded: Dictionary = workspace.load_workspace(SAVE)
+	check(loaded.get("ok", false) and workspace.ensure_chlor_alkali().export_json() == exported, "ELEC2c bench identical after reload")
+	panel.get_parent().queue_free()
+	await frames()
+
+
+func elec2c_number(value: float) -> String:
+	return load("res://scripts/metallurgy_panel.gd")._number_text(value)
+
+
 ## UI4 (ui4-bench-header.md): the bench header is 「CHEMIFACTA／実験台」, the
 ## laboratory and bench choices, one 「実験の画面 ▾」 menu and 保存・読込・初期化;
 ## nothing overlaps, nothing is cut at 1280 px, the menu lists the screens in
@@ -1592,11 +2157,11 @@ func ui4() -> void:
 	if menu == null: return
 	check(row.find_child("ResearchLaboratory", true, false) != null and row.find_child("ResearchBench", true, false) != null, "UI4 the laboratory and bench choices are in the header")
 	var popup := menu.get_popup()
-	var expected := ["lab_bench.build_header.button", "sulfuric_panel.title", "metallurgy_panel.title", "ceramics_panel.title", "soap_panel.title", "fertilizer_panel.title", "elec_panel.title", "lab_bench.build_header.button_2"]
+	var expected := ["lab_bench.build_header.button", "sulfuric_panel.title", "metallurgy_panel.title", "ceramics_panel.title", "soap_panel.title", "fertilizer_panel.title", "elec_panel.title", "organic_panel.title", "lab_bench.build_header.button_2"]
 	check(popup.item_count == expected.size(), "UI4 the menu has %d screens (%d)" % [expected.size(), popup.item_count])
 	for index in range(mini(popup.item_count, expected.size())):
 		check(popup.get_item_text(index) == tr(expected[index]) and not popup.is_item_disabled(index), "UI4 menu item %d is %s" % [index, expected[index]])
-	for name in ["OpenAmmoniaRecovery", "OpenSulfuricAcid", "OpenMetallurgy", "OpenCeramics", "OpenSoap", "OpenFertilizer", "OpenElectro"]:
+	for name in ["OpenAmmoniaRecovery", "OpenSulfuricAcid", "OpenMetallurgy", "OpenCeramics", "OpenSoap", "OpenFertilizer", "OpenElectro", "OpenOrganic"]:
 		check(row.find_child(name, true, false) == null, "UI4 no separate header button " + name)
 	for name in ["SaveExperiment", "LoadExperiment", "ResetExperiment"]:
 		check(row.find_child(name, true, false) is Button, "UI4 the header keeps the button " + name)

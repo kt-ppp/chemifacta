@@ -191,6 +191,10 @@ pub enum ElectroEvaluation {
     DisassembleCell {
         id: String,
         duration_s: f64,
+        /// ELEC2c: the salt cell's catholyte as it came out, kg (the current
+        /// efficiency is read only while nothing has been taken from it).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        catholyte_kg: Option<f64>,
     },
     Observe {
         duration_s: f64,
@@ -1125,6 +1129,7 @@ impl Lab {
             .electro_cells
             .remove(cell_id)
             .ok_or_else(|| LabError::MissingVessel(cell_id.into()))?;
+        let mut catholyte_kg = None;
         match slot {
             ElectroCellSlot::Daniell(c) => {
                 let c_out = catholyte_out.ok_or_else(|| {
@@ -1145,6 +1150,7 @@ impl Lab {
                     LabError::Invalid("disassembling a salt cell requires catholyte_out".into())
                 })?;
                 let [anode, cathode, anolyte, catholyte] = c.lots();
+                catholyte_kg = Some(catholyte.mass_kg(&self.chemistry.elements).map_err(core)?);
                 b.lots.insert(anode_out.into(), anode);
                 b.lots.insert(cathode_out.into(), cathode);
                 b.lots.insert(anolyte_out.into(), anolyte);
@@ -1158,6 +1164,7 @@ impl Lab {
             ElectroEvaluation::DisassembleCell {
                 id: cell_id.into(),
                 duration_s,
+                catholyte_kg,
             },
         );
         Ok(())

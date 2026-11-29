@@ -3275,3 +3275,199 @@ RUST_PLANET_CARGO_CAUSTIC_LIQUOR,苛性ソーダの液
 RUST_PLANET_CARGO_CAUSTIC_SODA,苛性ソーダ
 RUST_PLANET_CARGO_BLEACHING_POWDER,さらし粉
 RUST_PLANET_CARGO_SLAKED_LIME,消石灰
+organic_panel.title,有機の実験
+organic_panel.tab.tar,タールの分留
+organic_panel.tab.spirit,アルコールの分留
+organic_panel.tab.stages,塔の段数を測る
+organic_panel.name.retort_tar,レトルトのタール（900 ℃ の乾留）
+organic_panel.name.ethanol,エタノール
+organic_panel.name.water,水
+organic_panel.name.flask,フラスコ
+organic_panel.name.receiver,受け器 %d
+organic_panel.name.holdup,蒸留器に残った分
+organic_panel.name.sample,試料
+organic_panel.product.light_oil,軽油
+organic_panel.product.middle_oil,中油
+organic_panel.product.heavy_oil,重油（クレオソート油）
+organic_panel.product.anthracene_oil,アントラセン油
+organic_panel.product.pitch,ピッチ
+organic_panel.product.joined_cut,まとめて受けた留分
+organic_panel.product.residue,蒸留の残り
+organic_panel.weigh,量る
+organic_panel.distill,分留する
+organic_panel.still,蒸留器
+organic_panel.still.retort,レトルト
+organic_panel.still.column,分留塔
+organic_panel.cut,区切り %d：%s ℃
+organic_panel.add_cut,区切りを足す
+organic_panel.remove_cut,区切りを消す
+organic_panel.reflux,全還流して少し取る
+organic_panel.reflux_minutes,還流の時間 %d 分
+organic_panel.sample_grams,取る量 %s g
+organic_panel.measure_strength,比重で濃さを測る
+organic_panel.calculate_stages,段数を計算する
+organic_panel.reading.cut,留分 %d（〜%s ℃） %s g
+organic_panel.reading.head,塔頂の温度 %s ℃
+organic_panel.reading.gravity,比重 %s（%s ℃）
+organic_panel.reading.ethanol,エタノール %s %%（質量）
+organic_panel.reading.stages,理論段 %s ± %s 段
+organic_panel.reading.heat,加えた熱 %s kJ
+organic_panel.obs.clear_liquid,澄んだ液
+organic_panel.obs.black_tar,黒いタール
+organic_panel.obs.tar_oil,タールの油
+organic_panel.obs.green_oil,緑がかった油
+organic_panel.obs.tar_residue,途中で止めた残り
+organic_panel.obs.black_pitch,黒いピッチ
+organic_panel.obs.floats,水に浮く
+organic_panel.obs.sinks,水に沈む
+organic_panel.obs.crystals,冷やすと結晶が出る
+organic_panel.refusal.short,材料が足りません。
+organic_panel.refusal.no_tar,この容器にはタールがありません。
+organic_panel.refusal.tar_cut,タールの区切りは、測ったことのある温度（170・230・270・360 ℃）から選んでください。
+organic_panel.refusal.tar_composition,このタールは、測ったことのある高温のタールと組成が違うため、分留を計算できません。
+organic_panel.refusal.charge,仕込みの量が扱える範囲の外です。
+organic_panel.refusal.cut_range,区切りの温度が扱える範囲の外です。
+organic_panel.refusal.cut_order,区切りの温度は低い順に並べてください。
+organic_panel.refusal.not_spirit,この液はエタノールと水だけではないため、計算できません。
+organic_panel.refusal.above_azeotrope,エタノールが 96 % 以上の液は分留できません（共沸の点）。
+organic_panel.refusal.sample,取る量が多すぎます（仕込みの 5 % まで）。
+organic_panel.refusal.reflux_time,還流の時間は 10〜240 分にしてください。
+organic_panel.refusal.no_alcohol,この液にはエタノールがありません。
+organic_panel.refusal.not_richer,塔頂の試料が缶の液より薄いため、段数を計算できません。
+organic_panel.refusal.too_rich,塔頂の試料が共沸の点に近すぎて、段数を計算できません。
+organic_panel.refusal.strength_edge,比重の読みが表の端にあり、濃さを決められません。
+organic_panel.refusal.nothing_to_see,この容器には見るものがありません。
+organic_panel.refusal.occupied,この器具は使用中です。
+organic_panel.refusal.input,入力を確かめてください。
+organic_panel.note.aggregate,タールの分留は、測ったことのあるタールの留分の量からの集約です（多くの成分の平衡は計算していません）。
+organic_panel.note.measured_cuts,タールの区切りは、測ったことのある温度だけ選べます。
+organic_panel.note.tar_heat,タールの比熱と蒸発熱は暫定の値です。
+organic_panel.note.vle,エタノールと水の平衡は、Rayleigh（1902）の測定の間をつないで計算しています。
+organic_panel.note.column_stages,分留塔の段数は暫定の値です。
+organic_panel.predict_stages,予測する理論段 %s 段
+research_notebook.prediction_dialog.theoretical_stages,段数 / 段
+notebook_graph.units.theoretical_stages,段
+saved_text.organic.tar,タールの分留（{still}）
+saved_text.organic.spirit,アルコールの分留
+saved_text.organic.stages,塔の段数の測定
+saved_text.organic.gravity,比重の測定
+saved_text.organic.prediction_stages,予測する理論段 {value} 段
+organic_panel.name.flask_numbered,フラスコ %d
+organic_panel.name.sample_numbered,試料 %d
+organic_panel.strength_target,測る液
+organic_panel.refusal.stage_readings,段数を計算するには、缶の液と塔頂の試料の比重を先に測ってください。
+salt_panel.tab,食塩の電気分解
+salt_panel.section.cell,槽
+salt_panel.section.analysis,分析
+salt_panel.section.bleach,さらし粉
+salt_panel.name.salt,食塩
+salt_panel.name.water,水
+salt_panel.name.slaked_lime,消石灰
+salt_panel.name.magnetite_anode,磁鉄鉱の陽極
+salt_panel.name.carbon_anode,炭素の陽極
+salt_panel.name.iron_cathode,鉄の陰極
+salt_panel.name.brine,食塩水
+salt_panel.name.anode,陽極
+salt_panel.name.cathode,陰極
+salt_panel.name.anolyte,陽極の側の液
+salt_panel.name.catholyte,陰極の側の液
+salt_panel.name.anode_gas,陽極のガス
+salt_panel.name.cathode_gas,陰極のガス
+salt_panel.name.powder,さらし粉
+salt_panel.name.off_gas,吸われなかったガス
+salt_panel.anode.magnetite,磁鉄鉱
+salt_panel.anode.carbon,炭素
+salt_panel.prepare_brine,食塩水をつくる
+salt_panel.input.water,水 %s g
+salt_panel.input.salt,食塩 %s g
+salt_panel.assemble,隔膜の槽を組む
+salt_panel.input.catholyte,陰極の側の液 %s g
+salt_panel.input.anolyte,陽極の側の液 %s g
+salt_panel.input.box_salt,陽極の箱に足す食塩 %s g
+salt_panel.run,通電する
+salt_panel.input.current,電流 %s A
+salt_panel.input.hours,時間 %s 時間
+salt_panel.input.temperature,温度 %d ℃
+salt_panel.vent_hydrogen,水素は外へ出す
+salt_panel.note.partition,仕切りは素焼きの板です。計算は工場のセメントの隔膜の値を使っています。
+salt_panel.analyse_gas,ガスを調べる
+salt_panel.titrate,陰極の側の液を滴定する
+salt_panel.absorb,塩素を消石灰に吸わせる
+salt_panel.input.lime,消石灰 %s g
+salt_panel.assay,有効塩素を測る
+salt_panel.note.strength,55 ℃ を超えると、さらし粉の強さが落ちます。
+salt_panel.note.chlorine,塩素は毒です。陽極のガスはすべて集めて、消石灰に吸わせます。
+salt_panel.reading.voltage_range,電圧 %s → %s V
+salt_panel.reading.sodium_hydroxide,苛性ソーダ %s mol/L
+salt_panel.reading.sodium_chloride,食塩 %s g/L
+salt_panel.reading.available_chlorine,有効塩素 %s %%
+salt_panel.reading.chlorine,塩素 %s %%（陽極のガス）
+salt_panel.reading.oxygen,酸素 %s %%（陽極のガス）
+salt_panel.reading.carbon_dioxide,二酸化炭素 %s %%（陽極のガス）
+salt_panel.reading.hydrogen,水素 %s %%（陰極のガス）
+salt_panel.reading.current_efficiency,電流効率 %s %%（読みから計算）
+salt_panel.obs.colorless_liquid,無色の液
+salt_panel.obs.yellowish_liquid,黄色みがかった液
+salt_panel.obs.white_crystals,白い結晶
+salt_panel.obs.white_powder,白い粉
+salt_panel.obs.greenish_yellow_gas,黄緑色のガス
+salt_panel.obs.colorless_gas,無色のガス
+salt_panel.obs.black_solid,黒い固まり
+salt_panel.obs.iron_sheet,鉄の板
+salt_panel.obs.undissolved_crystals,溶け残りの結晶がある
+salt_panel.obs.black_particles,黒い粒が混じる
+salt_panel.obs.damp,湿っている
+salt_panel.obs.anode_crumbling,陽極が崩れ始めている
+salt_panel.obs.salt_in_anode_box,陽極の箱に食塩が残っている
+salt_panel.obs.salt_in_cathode_chamber,陰極の側に食塩が出ている
+salt_panel.obs.temperature,温度 %s ℃
+salt_panel.obs.titrated_at_once,滴定を始める前に終点になった
+salt_panel.obs.gas_burns,残ったガスは燃える
+salt_panel.obs.gas_not_burns,残ったガスは燃えない
+salt_panel.stopped.anode_consumed,陽極が尽きたため、通電を止めました。
+salt_panel.stopped.salt_exhausted,食塩がなくなったため、通電を止めました。
+salt_panel.stopped.water_exhausted,水がなくなったため、通電を止めました。
+salt_panel.stopped.concentration_range,液が濃くなりすぎたため、通電を止めました（計算できる範囲の外）。
+salt_panel.stopped.boiling,液が沸いたため、通電を止めました。
+salt_panel.refusal.short,材料が足りません。
+salt_panel.refusal.input,入力を確かめてください。
+salt_panel.refusal.current,この電流は、この槽では流せません。
+salt_panel.refusal.temperature_range,温度は 0〜100 ℃ にしてください。
+salt_panel.refusal.pressure_range,圧力が扱える範囲の外です。
+salt_panel.refusal.concentration_range,この液は濃すぎて計算できません。
+salt_panel.refusal.activity_range,この液は計算できる範囲の外です。
+salt_panel.refusal.boiling,液が沸く温度です。
+salt_panel.refusal.salt_exhausted,食塩が足りません。
+salt_panel.refusal.water_exhausted,水が足りません。
+salt_panel.refusal.anode_consumed,陽極が尽きています。
+salt_panel.refusal.unsupported_electrolyte,この液は、この槽では使えません。
+salt_panel.refusal.invalid_electrode,この電極は使えません。
+salt_panel.refusal.not_solid_salt,固体の食塩を選んでください。
+salt_panel.refusal.not_brine,食塩水を選んでください。
+salt_panel.refusal.not_liquor,陰極の側の液を選んでください。
+salt_panel.refusal.no_cell,槽がありません。
+salt_panel.refusal.occupied,この器具は使用中です。
+salt_panel.refusal.no_chlorine,塩素がありません。
+salt_panel.refusal.not_chlorine_gas,陽極のガスを選んでください。
+salt_panel.refusal.not_lime,消石灰を選んでください。
+salt_panel.refusal.not_cell_gas,槽のガスを選んでください。
+salt_panel.refusal.sample_measure,試料の量が分析の範囲の外です。
+salt_panel.refusal.sludge_in_sample,試料に泥が混じっていて分析できません。
+salt_panel.refusal.time,時間が扱える範囲の外です。
+salt_panel.refusal.unsolved,計算が収まりませんでした。条件を変えてください。
+salt_panel.note.kinetics,電極の反応の速さは暫定の値です。
+salt_panel.note.conductivity,濃い液の伝導度は International Critical Tables（1929）の表から、活量は Pitzer の式から計算しています。
+salt_panel.note.voltage,槽の電圧は史料より低く出ます（母線・気泡・接点の抵抗を数えていません）。
+salt_panel.predict_efficiency,予測する電流効率 %s %%
+saved_text.salt.electrolysis,食塩の電気分解（{anode}の陽極）
+saved_text.salt.gas,ガスの分析
+saved_text.salt.catholyte,陰極の側の液の滴定
+saved_text.salt.bleach,さらし粉づくり
+saved_text.salt.chlorine,有効塩素の測定
+saved_text.salt.prediction_efficiency,予測する電流効率 {value} %
+salt_panel.name.brine_numbered,食塩水 %d
+salt_panel.name.anode_gas_numbered,陽極のガス %d
+salt_panel.name.cathode_gas_numbered,陰極のガス %d
+salt_panel.name.anolyte_numbered,陽極の側の液 %d
+salt_panel.name.catholyte_numbered,陰極の側の液 %d
+salt_panel.name.powder_numbered,さらし粉 %d

@@ -94,6 +94,7 @@ fn tar_op(kg: f64, receivers: &[&str], celsius: &[f64], residue: &str) -> Operat
         receivers: ids(receivers),
         residue: residue.into(),
         settings: TarStillSettings {
+            still: StillKind::SimpleRetort,
             cut_temperatures_k: cuts(celsius),
             pressure_pa: ATM,
         },
@@ -169,8 +170,8 @@ fn full_run() -> (Lab, Vec<StepResult>) {
     ] {
         out.push(run(&mut lab, op));
     }
-    let pot = reading(&out[7], "wash", organic::HYDROMETER);
-    let head = reading(&out[9], "head", organic::HYDROMETER);
+    let pot = reading(&out[7], "wash", organic::STRENGTH);
+    let head = reading(&out[9], "head", organic::STRENGTH);
     out.push(run(
         &mut lab,
         Operation::CalculateStillStages {
@@ -228,8 +229,12 @@ fn a_day_at_the_organic_bench() {
         ]
     );
 
-    // The wash is 5 % and the calibration finds the column near 3 stages.
-    let pot = reading(&out[7], "wash", organic::HYDROMETER);
+    // The wash is 5 %: the hydrometer reads its gravity, the strength is
+    // worked out from the reading, and the calibration finds the column near
+    // 3 stages.
+    let gravity = reading(&out[7], "wash", organic::HYDROMETER);
+    assert!((gravity - 0.99120).abs() < 0.001, "{gravity}");
+    let pot = reading(&out[7], "wash", organic::STRENGTH);
     assert!((pot - 0.05).abs() < 0.003, "{pot}");
     let stages = out[10]
         .measurements

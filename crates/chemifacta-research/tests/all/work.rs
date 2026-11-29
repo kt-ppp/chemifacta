@@ -2719,3 +2719,577 @@ fn elec_panel_work_names_its_records_and_validates_emf_prediction() {
     assert_eq!(method(&notebook, weigh), "電極の秤量");
     s.validate_deep().unwrap();
 }
+
+#[test]
+fn organic_panel_work_names_records_charges_fuel_and_verifies_stages() {
+    use chemifacta_core::organic_still::{
+        binary::{BinaryStillSettings, RefluxSettings, StillKind},
+        tar::TarStillSettings,
+    };
+    use chemifacta_lab::organic;
+    use chemifacta_research::{
+        ClaimId, DatumRef, Evidence, EvidenceId, EvidenceLimitation, EvidenceRef, EvidenceRole,
+        ExpectedOutcome, KnowledgeStage, PlayerOperation, Prediction, PredictionId, Quantity,
+        QuantityUnit, Stance,
+    };
+    let export =
+        |l: &ExperimentRecord| serde_json::json!({"serial": 1, "experiment": l}).to_string();
+    let mut s = WorkState::new(1, WorkConfig::bundled().unwrap()).unwrap();
+    let mut purse = Purse::new(1_000_000);
+    let mut notebook = Notebook::default();
+    let mut l = organic::organic_lab(5).unwrap();
+    let work = |s: &mut WorkState,
+                notebook: &mut Notebook,
+                purse: &mut Purse,
+                l: &mut Lab,
+                ops: Vec<Operation>,
+                action: &str| {
+        let before = export(&l.record());
+        for op in ops {
+            l.execute(op).unwrap();
+        }
+        let after = export(&l.record());
+        let job = s
+            .enqueue_panel(
+                1,
+                chemifacta_research::work::PanelWork {
+                    panel: "organic".into(),
+                    before: before.clone(),
+                    checkpoints: chemifacta_research::work::checkpoints(&before, vec![after])
+                        .unwrap(),
+                    action: action.into(),
+                },
+                String::new(),
+            )
+            .unwrap();
+        s.start_ready(purse).unwrap();
+        s.bind_start_events(|| notebook.reserve_event()).unwrap();
+        run_out(s, purse, job);
+        let ids = s.publish(notebook).unwrap();
+        s.confirm_delivery(job).unwrap();
+        ids[0]
+    };
+    let method_of = |notebook: &Notebook, id| notebook.record(id).unwrap().metadata.method.clone();
+
+    // A tar run: its method names the still, and the burner's heat is bought
+    // as fuel.
+    let bought = purse.bought.len();
+    let tar = work(
+        &mut s,
+        &mut notebook,
+        &mut purse,
+        &mut l,
+        vec![Operation::DistillCoalTar {
+            source: organic::TAR.into(),
+            charge_kg: 1.5,
+            receivers: vec!["a".into(), "b".into()],
+            residue: "c".into(),
+            settings: TarStillSettings {
+                still: StillKind::FractionatingColumn,
+                cut_temperatures_k: vec![443.15, 503.15],
+                pressure_pa: 101_325.0,
+            },
+        }],
+        "organic_distill",
+    );
+    assert_eq!(method_of(&notebook, tar), "タールの分留（column）");
+    assert!(matches!(
+        notebook.record(tar).unwrap().steps[0].operation,
+        PlayerOperation::DistillCoalTar { .. }
+    ));
+    let fuel: f64 = purse.bought[bought..]
+        .iter()
+        .filter_map(|(_, items, _)| items.get("raw:fuel").copied())
+        .sum();
+    assert!(fuel > 0.02, "{fuel}");
+
+    let wash = |l: &mut Lab, to: &str| {
+        for (from, kg) in [(organic::ETHANOL, 0.05), (organic::WATER, 0.95)] {
+            l.execute(Operation::PourOrganic {
+                from: from.into(),
+                to: to.into(),
+                mass_kg: kg,
+            })
+            .unwrap();
+        }
+    };
+    // One calibration: the pot's gravity, the total reflux, the sample's
+    // gravity and the stages from the two readings; `distill` also distils
+    // the pot in the same work.
+    let calibration = |s: &mut WorkState,
+                       notebook: &mut Notebook,
+                       purse: &mut Purse,
+                       l: &mut Lab,
+                       flask: &str,
+                       distill: bool| {
+        wash(l, flask);
+        let sample = format!("{flask}-head");
+        let mut trial = Lab::replay(&l.record()).unwrap();
+        let mut readings = Vec::new();
+        let measure = |lab: &mut Lab, lot: &str| {
+            lab.execute(Operation::MeasureSpiritStrength { lot: lot.into() })
+                .unwrap()
+                .measurements
+                .iter()
+                .find(|m| m.instrument == organic::STRENGTH)
+                .unwrap()
+                .value
+        };
+        let reflux = Operation::SampleAtTotalReflux {
+            charge: flask.into(),
+            sample: sample.clone(),
+            settings: RefluxSettings {
+                still: StillKind::FractionatingColumn,
+                sample_kg: 0.01,
+                reflux_s: 1800.0,
+                pressure_pa: 101_325.0,
+            },
+        };
+        readings.push(measure(&mut trial, flask));
+        trial.execute(reflux.clone()).unwrap();
+        readings.push(measure(&mut trial, &sample));
+        let mut ops = vec![
+            Operation::MeasureSpiritStrength { lot: flask.into() },
+            reflux,
+            Operation::MeasureSpiritStrength { lot: sample },
+            Operation::CalculateStillStages {
+                pot_fraction: readings[0],
+                distillate_fraction: readings[1],
+            },
+        ];
+        if distill {
+            ops.push(Operation::DistillSpirit {
+                charge: flask.into(),
+                receivers: vec![format!("{flask}-cut")],
+                residue: format!("{flask}-rest"),
+                settings: BinaryStillSettings {
+                    still: StillKind::FractionatingColumn,
+                    cut_temperatures_k: vec![368.15],
+                    pressure_pa: 101_325.0,
+                },
+            });
+        }
+        work(s, notebook, purse, l, ops, "organic_stages")
+    };
+    // A calibration in the same work as a distillation is recorded under the
+    // distillation's method.
+    let first = calibration(&mut s, &mut notebook, &mut purse, &mut l, "f1", true);
+    assert_eq!(method_of(&notebook, first), "アルコールの分留");
+    let stages_of = |notebook: &Notebook, id| {
+        notebook
+            .record(id)
+            .unwrap()
+            .steps
+            .iter()
+            .enumerate()
+            .find_map(|(i, st)| {
+                st.report
+                    .measurements
+                    .iter()
+                    .position(|m| m.instrument == organic::STAGES)
+                    .map(|m| (i, m, st.report.measurements[m].value))
+            })
+            .unwrap()
+    };
+    let (step, datum, n) = stages_of(&notebook, first);
+    assert!((n - 3.0).abs() < 0.5, "{n}");
+    let claim = ClaimId(1);
+    notebook.add_claim(claim, "column stages".into()).unwrap();
+    notebook
+        .set_hypothesis(claim, Some("the column makes about three stages".into()))
+        .unwrap();
+    let evidence = |id, record, step, datum, role| Evidence {
+        id: EvidenceId(id),
+        source: EvidenceRef {
+            record,
+            step,
+            datum: DatumRef::Measurement(datum),
+        },
+        stance: Stance::Supports,
+        rationale: "塔の段数の測定".into(),
+        role,
+    };
+    notebook
+        .link_evidence(
+            claim,
+            evidence(1, first, step, datum, EvidenceRole::Observation),
+        )
+        .unwrap();
+    notebook
+        .register_prediction(
+            claim,
+            Prediction {
+                id: PredictionId(1),
+                statement: "予測する理論段 3.0 段".into(),
+                expected: ExpectedOutcome::Measurement(Quantity {
+                    value: 3.0,
+                    unit: QuantityUnit::TheoreticalStages,
+                    standard_uncertainty: 0.0,
+                    maximum_error: 0.5,
+                }),
+            },
+        )
+        .unwrap();
+    let second = calibration(&mut s, &mut notebook, &mut purse, &mut l, "f2", false);
+    assert_eq!(method_of(&notebook, second), "塔の段数の測定");
+    let (step, datum, _) = stages_of(&notebook, second);
+    let validation = EvidenceRole::Validation {
+        prediction: PredictionId(1),
+        baseline: EvidenceId(1),
+        control: None,
+    };
+    notebook
+        .link_evidence(claim, evidence(2, second, step, datum, validation.clone()))
+        .unwrap();
+    let assessed = notebook.assess_claim(claim).unwrap();
+    assert_eq!(assessed.stage, KnowledgeStage::Verified, "{assessed:?}");
+    // The research rule (as on the other benches): a validation by the same
+    // method as its baseline needs a control.
+    let third = calibration(&mut s, &mut notebook, &mut purse, &mut l, "f3", false);
+    let (step, datum, _) = stages_of(&notebook, third);
+    let same = ClaimId(2);
+    notebook.add_claim(same, "same method".into()).unwrap();
+    notebook
+        .set_hypothesis(same, Some("the same method again".into()))
+        .unwrap();
+    let (s_step, s_datum, _) = stages_of(&notebook, second);
+    notebook
+        .link_evidence(
+            same,
+            evidence(11, second, s_step, s_datum, EvidenceRole::Observation),
+        )
+        .unwrap();
+    notebook
+        .register_prediction(
+            same,
+            Prediction {
+                id: PredictionId(1),
+                statement: "予測する理論段 3.0 段".into(),
+                expected: ExpectedOutcome::Measurement(Quantity {
+                    value: 3.0,
+                    unit: QuantityUnit::TheoreticalStages,
+                    standard_uncertainty: 0.0,
+                    maximum_error: 0.5,
+                }),
+            },
+        )
+        .unwrap();
+    notebook
+        .link_evidence(
+            same,
+            evidence(
+                12,
+                third,
+                step,
+                datum,
+                EvidenceRole::Validation {
+                    prediction: PredictionId(1),
+                    baseline: EvidenceId(11),
+                    control: None,
+                },
+            ),
+        )
+        .unwrap();
+    let blocked = notebook.assess_claim(same).unwrap();
+    assert!(
+        blocked.explanations.iter().any(|e| e
+            .limitations
+            .contains(&EvidenceLimitation::SameMethodWithoutValidControl)),
+        "{blocked:?}"
+    );
+    // A gravity reading is not a stage measurement.
+    let gravity = work(
+        &mut s,
+        &mut notebook,
+        &mut purse,
+        &mut l,
+        vec![Operation::MeasureSpiritStrength { lot: "f2".into() }],
+        "organic_strength",
+    );
+    assert_eq!(method_of(&notebook, gravity), "比重の測定");
+    notebook
+        .link_evidence(claim, evidence(3, gravity, 0, 0, validation))
+        .unwrap();
+    let lim = notebook.assess_claim(claim).unwrap();
+    assert!(
+        lim.explanations
+            .iter()
+            .find(|e| e.evidence == EvidenceId(3))
+            .unwrap()
+            .limitations
+            .contains(&EvidenceLimitation::ObservableMismatch),
+        "{lim:?}"
+    );
+    s.validate_deep().unwrap();
+}
+
+#[test]
+fn salt_panel_work_names_records_and_verifies_the_current_efficiency() {
+    use chemifacta_lab::chlor_alkali::{self, CURRENT_EFFICIENCY, GAS_CHLORINE_SHARE};
+    use chemifacta_research::{
+        ClaimId, DatumRef, Evidence, EvidenceId, EvidenceLimitation, EvidenceRef, EvidenceRole,
+        ExpectedOutcome, KnowledgeStage, PlayerOperation, Prediction, PredictionId, Quantity,
+        QuantityUnit, RecordId, Stance,
+    };
+    let export =
+        |l: &ExperimentRecord| serde_json::json!({"serial": 1, "experiment": l}).to_string();
+    let mut s = WorkState::new(1, WorkConfig::bundled().unwrap()).unwrap();
+    let mut purse = Purse::new(1_000_000);
+    let mut notebook = Notebook::default();
+    let mut l = chlor_alkali::chlor_alkali_lab(5).unwrap();
+    let elements = chemifacta_core::element::ElementTable::builtin().unwrap();
+    let work = |s: &mut WorkState,
+                notebook: &mut Notebook,
+                purse: &mut Purse,
+                l: &mut Lab,
+                ops: Vec<Operation>,
+                action: &str| {
+        let before = export(&l.record());
+        for op in ops {
+            l.execute(op).unwrap();
+        }
+        let after = export(&l.record());
+        let job = s
+            .enqueue_panel(
+                1,
+                chemifacta_research::work::PanelWork {
+                    panel: "chlor-alkali".into(),
+                    before: before.clone(),
+                    checkpoints: chemifacta_research::work::checkpoints(&before, vec![after])
+                        .unwrap(),
+                    action: action.into(),
+                },
+                String::new(),
+            )
+            .unwrap();
+        s.start_ready(purse).unwrap();
+        s.bind_start_events(|| notebook.reserve_event()).unwrap();
+        run_out(s, purse, job);
+        let ids = s.publish(notebook).unwrap();
+        s.confirm_delivery(job).unwrap();
+        ids[0]
+    };
+    let method_of = |notebook: &Notebook, id| notebook.record(id).unwrap().metadata.method.clone();
+    let mass = |l: &Lab, id: &str| l.state().lots[id].mass_kg(&elements).unwrap();
+    // Catholyte and anolyte brines for two cells.
+    let mut brines = Vec::new();
+    for n in 1..=2 {
+        for (name, water, salt) in [("cat", 0.55, 0.1045), ("an", 0.4, 0.2)] {
+            brines.push(Operation::PrepareSaltBrine {
+                solvent: chlor_alkali::WATER.into(),
+                solvent_kg: water,
+                salt: chlor_alkali::SALT.into(),
+                salt_kg: salt,
+                into: format!("{name}-{n}"),
+            });
+        }
+    }
+    let made = work(
+        &mut s,
+        &mut notebook,
+        &mut purse,
+        &mut l,
+        brines,
+        "salt_brine",
+    );
+    assert_eq!(method_of(&notebook, made), "chlor-alkali：salt_brine");
+    let assemble = |l: &Lab, n: u32, anode: &str, cathode: &str| Operation::AssembleDiaphragmCell {
+        cell: "salt-cell".into(),
+        anode: anode.into(),
+        anode_kg: mass(l, anode),
+        cathode: cathode.into(),
+        cathode_kg: mass(l, cathode),
+        catholyte: format!("cat-{n}"),
+        catholyte_kg: mass(l, &format!("cat-{n}")),
+        anolyte: format!("an-{n}"),
+        anolyte_kg: mass(l, &format!("an-{n}")),
+        box_salt: chlor_alkali::SALT.into(),
+        box_salt_kg: 0.3,
+    };
+    let run = |n: u32| Operation::RunDiaphragmCell {
+        cell: "salt-cell".into(),
+        current_a: 1.5,
+        duration_s: 20.0 * 3600.0,
+        temperature_k: 358.15,
+        anode_gas: format!("anode-gas-{n}"),
+        cathode_gas: None,
+    };
+    let apart = |n: u32| Operation::DisassembleElectroCell {
+        cell: "salt-cell".into(),
+        anode_out: format!("anode-{n}"),
+        cathode_out: format!("cathode-{n}"),
+        anolyte_out: format!("anolyte-{n}"),
+        catholyte_out: Some(format!("catholyte-{n}")),
+    };
+    let titrate = |n: u32| Operation::TitrateCatholyte {
+        lot: format!("catholyte-{n}"),
+        sample_kg: 0.010,
+    };
+    // The first cell: the run in one work, the titration in the next.
+    let ops = vec![
+        assemble(
+            &l,
+            1,
+            chlor_alkali::CARBON_ANODE,
+            chlor_alkali::IRON_CATHODE,
+        ),
+        run(1),
+    ];
+    let first_run = work(&mut s, &mut notebook, &mut purse, &mut l, ops, "salt_run");
+    assert_eq!(
+        method_of(&notebook, first_run),
+        "食塩の電気分解（carbonの陽極）"
+    );
+    let first = work(
+        &mut s,
+        &mut notebook,
+        &mut purse,
+        &mut l,
+        vec![apart(1), titrate(1)],
+        "salt_titrate",
+    );
+    assert_eq!(method_of(&notebook, first), "陰極の側の液の滴定");
+    assert!(matches!(
+        notebook.record(first).unwrap().steps[1].operation,
+        PlayerOperation::TitrateCatholyte { .. }
+    ));
+    let datum = |notebook: &Notebook, id: RecordId, instrument: &str| {
+        notebook
+            .record(id)
+            .unwrap()
+            .steps
+            .iter()
+            .enumerate()
+            .find_map(|(i, st)| {
+                st.report
+                    .measurements
+                    .iter()
+                    .position(|m| m.instrument == instrument)
+                    .map(|m| (i, m, st.report.measurements[m].value))
+            })
+            .unwrap_or_else(|| panic!("no {instrument} in {id:?}"))
+    };
+    let (step, at, efficiency) = datum(&notebook, first, CURRENT_EFFICIENCY);
+    assert!((0.5..0.9).contains(&efficiency), "{efficiency}");
+    let claim = ClaimId(1);
+    notebook.add_claim(claim, "salt cell".into()).unwrap();
+    notebook
+        .set_hypothesis(claim, Some("a day at 1.5 A gives about this".into()))
+        .unwrap();
+    let evidence = |id, record, step, at, role| Evidence {
+        id: EvidenceId(id),
+        source: EvidenceRef {
+            record,
+            step,
+            datum: DatumRef::Measurement(at),
+        },
+        stance: Stance::Supports,
+        rationale: "陰極の側の液の滴定".into(),
+        role,
+    };
+    notebook
+        .link_evidence(
+            claim,
+            evidence(1, first, step, at, EvidenceRole::Observation),
+        )
+        .unwrap();
+    notebook
+        .register_prediction(
+            claim,
+            Prediction {
+                id: PredictionId(1),
+                statement: "予測する電流効率 70.0 %".into(),
+                expected: ExpectedOutcome::Measurement(Quantity {
+                    value: efficiency,
+                    unit: QuantityUnit::Fraction,
+                    standard_uncertainty: 0.0,
+                    maximum_error: 0.05,
+                }),
+            },
+        )
+        .unwrap();
+    // The second cell, run and titrated in one work: another method.
+    let ops = vec![
+        assemble(&l, 2, "anode-1", "cathode-1"),
+        run(2),
+        Operation::AnalyseCellGas {
+            gas_lot: "anode-gas-2".into(),
+        },
+        apart(2),
+        titrate(2),
+    ];
+    let second = work(&mut s, &mut notebook, &mut purse, &mut l, ops, "salt_run");
+    assert_eq!(
+        method_of(&notebook, second),
+        "食塩の電気分解（carbonの陽極）"
+    );
+    let (step, at, _) = datum(&notebook, second, CURRENT_EFFICIENCY);
+    let validation = EvidenceRole::Validation {
+        prediction: PredictionId(1),
+        baseline: EvidenceId(1),
+        control: None,
+    };
+    notebook
+        .link_evidence(claim, evidence(2, second, step, at, validation.clone()))
+        .unwrap();
+    let assessed = notebook.assess_claim(claim).unwrap();
+    assert_eq!(assessed.stage, KnowledgeStage::Verified, "{assessed:?}");
+    // The chlorine share of the anode gas is another observable.
+    let (step, at, _) = datum(&notebook, second, GAS_CHLORINE_SHARE);
+    notebook
+        .link_evidence(claim, evidence(3, second, step, at, validation))
+        .unwrap();
+    let limited = notebook.assess_claim(claim).unwrap();
+    assert!(
+        limited
+            .explanations
+            .iter()
+            .find(|e| e.evidence == EvidenceId(3))
+            .unwrap()
+            .limitations
+            .contains(&EvidenceLimitation::ObservableMismatch),
+        "{limited:?}"
+    );
+    // The analyses and the bleaching powder name their own records.
+    let gas = work(
+        &mut s,
+        &mut notebook,
+        &mut purse,
+        &mut l,
+        vec![Operation::AnalyseCellGas {
+            gas_lot: "anode-gas-1".into(),
+        }],
+        "salt_gas",
+    );
+    assert_eq!(method_of(&notebook, gas), "ガスの分析");
+    let bleach = work(
+        &mut s,
+        &mut notebook,
+        &mut purse,
+        &mut l,
+        vec![Operation::AbsorbChlorine {
+            lime: chlor_alkali::SLAKED_LIME.into(),
+            lime_kg: 0.05,
+            gas: "anode-gas-1".into(),
+            temperature_k: 308.15,
+            exposure_s: 6.0 * 3600.0,
+            into: "powder".into(),
+            off_gas: "off-gas".into(),
+        }],
+        "salt_absorb",
+    );
+    assert_eq!(method_of(&notebook, bleach), "さらし粉づくり");
+    let assay = work(
+        &mut s,
+        &mut notebook,
+        &mut purse,
+        &mut l,
+        vec![Operation::AssayAvailableChlorine {
+            lot: "powder".into(),
+            sample_kg: 0.005,
+        }],
+        "salt_assay",
+    );
+    assert_eq!(method_of(&notebook, assay), "有効塩素の測定");
+    s.validate_deep().unwrap();
+}

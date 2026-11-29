@@ -57,9 +57,10 @@ maximum_reflux_s = 14400.0
 maximum_sample_fraction = 0.05
 
 [strength]
-# Strength of a spirit from its specific gravity (as Rayleigh determined it).
-resolution = 0.001
-random_half_width = 0.002
+# The hydrometer reads a sample's specific gravity at 15 C (as Rayleigh found
+# strengths from gravities); the strength follows from ethanol-density.toml.
+resolution = 0.0001
+random_half_width = 0.0002
 
 [time]
 # RT1 bench operation durations, s [暫定: structure of docs/design/research-time.md

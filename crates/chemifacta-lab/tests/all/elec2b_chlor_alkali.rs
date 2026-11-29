@@ -2,13 +2,17 @@
 //! titrations, bleaching powder, readings only, RT1 times, replay and old
 //! records.
 
-use chemifacta_core::electro::chlor_alkali::DiaphragmStop;
+use chemifacta_core::electro::{
+    FARADAY_C_PER_MOL,
+    chlor_alkali::{DiaphragmStop, Liquor, assay},
+};
 use chemifacta_lab::{
     ExperimentRecord, Lab, LabError, Measurement, ObservationKind, Operation, StepResult, Unit,
     Warning,
     chlor_alkali::{
-        self, AVAILABLE_CHLORINE, ChlorAlkaliEvaluation, ChlorAlkaliEvent, GAS_CHLORINE_SHARE,
-        GAS_OXYGEN_SHARE, GAS_RESIDUE_SHARE, NACL_FRACTION, NAOH_FRACTION, chlor_alkali_lab,
+        self, AVAILABLE_CHLORINE, CATHOLYTE_WHOLE, CURRENT_EFFICIENCY, ChlorAlkaliEvaluation,
+        ChlorAlkaliEvent, GAS_CHLORINE_SHARE, GAS_OXYGEN_SHARE, GAS_RESIDUE_SHARE,
+        NACL_CONCENTRATION, NACL_FRACTION, NAOH_CONCENTRATION, NAOH_FRACTION, chlor_alkali_lab,
         operation_seconds,
     },
     electro::{ElectroEvaluation, ElectroObservation, ElectrodeSide, electro_lab},
@@ -182,6 +186,10 @@ fn salt_cell_gases_titrations_bleaching_powder_and_replay() {
             catholyte_out: Some("catholyte".into()),
         },
     );
+    // ELEC2c: the liquor as it came out, for the truths below.
+    let elements = chemifacta_core::element::ElementTable::builtin().unwrap();
+    let (liquor, _) = Liquor::from_lot(&lab.state().lots["catholyte"], &elements).unwrap();
+    let whole_kg = mass(&lab, "catholyte");
     let t = run(
         &mut lab,
         Operation::TitrateCatholyte {
@@ -195,6 +203,47 @@ fn salt_cell_gases_titrations_bleaching_powder_and_replay() {
     assert!((0.03..0.09).contains(&naoh.value), "{naoh:?}");
     assert!((0.07..0.16).contains(&nacl.value), "{nacl:?}");
     assert!(naoh.maximum_error < 0.002);
+    // ELEC2c: the whole liquor is weighed first and the current efficiency
+    // comes from that weighing, the ammeter and clock and the caustic read.
+    let whole = t
+        .measurements
+        .iter()
+        .find(|m| m.vessel == CATHOLYTE_WHOLE)
+        .unwrap();
+    assert!((whole.value - whole_kg).abs() <= whole.maximum_error);
+    let efficiency = reading(&t, CURRENT_EFFICIENCY);
+    let truly = liquor.oh_mol / (1.5 * report.run_s / FARADAY_C_PER_MOL);
+    assert!(
+        (efficiency.value - truly).abs() <= efficiency.maximum_error + 1e-3,
+        "{efficiency:?} {truly}"
+    );
+    assert!((0.5..0.9).contains(&efficiency.value), "{efficiency:?}");
+    // mol/L and g/L at 25 C from the two fractions read.
+    let (molar, grams) =
+        assay::catholyte_concentrations_from_readings(naoh.value, nacl.value).unwrap();
+    let shown = reading(&t, NAOH_CONCENTRATION);
+    assert_eq!((shown.value, shown.unit), (molar, Unit::MolPerLitre));
+    let shown = reading(&t, NACL_CONCENTRATION);
+    assert_eq!(
+        (shown.value, shown.unit),
+        (grams, Unit::KilogramPerCubicMetre)
+    );
+    assert!((1.0..2.5).contains(&molar) && (80.0..200.0).contains(&grams));
+    // A second sample of the same liquor: it is no longer whole.
+    let again = run(
+        &mut lab,
+        Operation::TitrateCatholyte {
+            lot: "catholyte".into(),
+            sample_kg: 0.010,
+        },
+    );
+    assert!(
+        again
+            .measurements
+            .iter()
+            .all(|m| { m.instrument != CURRENT_EFFICIENCY && m.vessel != CATHOLYTE_WHOLE })
+    );
+    reading(&again, NAOH_CONCENTRATION);
 
     let b = run(
         &mut lab,
@@ -319,4 +368,70 @@ fn records_from_before_elec2b_still_replay() {
     assert_eq!(record.steps.len(), 5);
     let lab = Lab::replay(&record).unwrap();
     assert_eq!(lab.record(), record);
+}
+
+/// ELEC2c: no current efficiency from a catholyte charged with caustic soda.
+#[test]
+fn a_caustic_charge_gives_no_current_efficiency() {
+    let mut lab = chlor_alkali_lab(6).unwrap();
+    charge_cell(&mut lab, chlor_alkali::MAGNETITE_ANODE, 0.4);
+    electrolyse(&mut lab, 6.0);
+    let apart = |lab: &mut Lab, n: u32| {
+        run(
+            lab,
+            Operation::DisassembleElectroCell {
+                cell: "salt-cell".into(),
+                anode_out: format!("anode-{n}"),
+                cathode_out: format!("cathode-{n}"),
+                anolyte_out: format!("anolyte-{n}"),
+                catholyte_out: Some(format!("catholyte-{n}")),
+            },
+        )
+    };
+    apart(&mut lab, 1);
+    let (catholyte_kg, anolyte_kg) = (mass(&lab, "catholyte-1"), mass(&lab, "anolyte-1"));
+    let (anode_kg, cathode_kg) = (mass(&lab, "anode-1"), mass(&lab, "cathode-1"));
+    run(
+        &mut lab,
+        Operation::AssembleDiaphragmCell {
+            cell: "salt-cell".into(),
+            anode: "anode-1".into(),
+            anode_kg,
+            cathode: "cathode-1".into(),
+            cathode_kg,
+            catholyte: "catholyte-1".into(),
+            catholyte_kg,
+            anolyte: "anolyte-1".into(),
+            anolyte_kg,
+            box_salt: chlor_alkali::SALT.into(),
+            box_salt_kg: 0.1,
+        },
+    );
+    run(
+        &mut lab,
+        Operation::RunDiaphragmCell {
+            cell: "salt-cell".into(),
+            current_a: 1.5,
+            duration_s: 3600.0,
+            temperature_k: T,
+            anode_gas: "anode-gas-2".into(),
+            cathode_gas: None,
+        },
+    );
+    apart(&mut lab, 2);
+    let t = run(
+        &mut lab,
+        Operation::TitrateCatholyte {
+            lot: "catholyte-2".into(),
+            sample_kg: 0.010,
+        },
+    );
+    reading(&t, NAOH_FRACTION);
+    assert!(
+        t.measurements
+            .iter()
+            .all(|m| m.instrument != CURRENT_EFFICIENCY)
+    );
+    let record = lab.record();
+    assert_eq!(Lab::replay(&record).unwrap().record(), record);
 }
