@@ -299,7 +299,7 @@ pub fn operation_seconds(op: &Operation) -> Option<f64> {
     })
 }
 
-fn met(e: MetError) -> LabError {
+pub(crate) fn met(e: MetError) -> LabError {
     match e {
         MetError::Input(m) | MetError::Range(m) | MetError::Solve(m) => {
             LabError::Invalid(m.to_owned())
@@ -676,12 +676,14 @@ impl Lab {
         rng: &mut u64,
     ) -> Result<(), LabError> {
         self.metallurgy()?;
-        let mass_kg = b
-            .lots
-            .get(lot)
-            .ok_or_else(|| LabError::MissingVessel(lot.into()))?
-            .mass_kg(&self.chemistry.elements)
-            .map_err(met)?;
+        // ORG1c: organic lots are weighed here too.
+        let mass_kg = match (b.lots.get(lot), b.organic_lots.get(lot)) {
+            (Some(found), _) => found.mass_kg(&self.chemistry.elements).map_err(met)?,
+            (None, Some(found)) => found
+                .mass_kg(&crate::organic::ledger()?, &self.chemistry.elements)
+                .map_err(|e| LabError::Chemistry(e.to_string()))?,
+            (None, None) => return Err(LabError::MissingVessel(lot.into())),
+        };
         let i = b
             .instruments
             .get(instrument)
@@ -699,7 +701,9 @@ impl Lab {
             rng,
         )?);
         // MET1c-2: a solid product is looked at and tried with a magnet.
-        if let Some((color, magnetic)) = appearance(&b.lots[lot], &self.chemistry.elements) {
+        if let Some(found) = b.lots.get(lot)
+            && let Some((color, magnetic)) = appearance(found, &self.chemistry.elements)
+        {
             r.observations.push(Observation {
                 vessel: lot.into(),
                 kind: ObservationKind::LotAppearance { color, magnetic },

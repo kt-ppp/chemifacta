@@ -1,0 +1,82 @@
+# ORG1c: ethanol-water vapour-liquid equilibrium at atmospheric pressure
+# (docs/design/org1-organic.md decision 3; docs/core/ORG1c.md). Used to run
+# the bench still and to calibrate its number of theoretical stages.
+#
+# Lord Rayleigh (J.W. Strutt) (1902), "On the Distillation of Binary
+# Mixtures", Phil. Mag. (6) 4(23), pp. 521-537, DOI 10.1080/14786440209462876
+# (ledger source rayleigh-1902; Internet Archive item londonedinburgh641902lond,
+# text SHA-256 in data/ledger/org1c.toml). Checked 2026-11-29: all 12
+# equilibrium pairs (p. 529) and all 22 boiling points (p. 531) match.
+schema_version = 1
+source = "rayleigh-1902"
+retrieved = "2026-11-29"
+volatile_record = "substance.ethanol"
+heavy_record = "species.legacy_001"
+pressure_pa = 101325.0
+
+# Minimum-boiling mixture, 96 % alcohol by weight (Noyes and Warfel 1901, as
+# quoted by Rayleigh pp. 526-527 and 531): there vapour and liquid have the
+# same composition.
+azeotrope_ethanol_mass_fraction = 0.96
+
+# p. 527: for very weak mixtures the vapour is "12" times the liquid,
+# approximately. Comparison only: the model interpolates the measured points
+# (the chord from pure water to the first point has slope 8.9).
+dilute_mass_enrichment_slope = 12.0
+
+# p. 529, "Alcohol and Water" (the 1898 series): strengths by weight.
+# `used = false`: Rayleigh finds the vapour weaker than the liquid at 95.55 %
+# and writes that "the difference ... is not to be trusted" (pp. 529-530).
+# The 96 % minimum-boiling point takes its place.
+equilibrium_points = [
+    { day = "1898-05-04", liquid = 0.01970, vapour = 0.1750, used = true },
+    { day = "1898-05-03", liquid = 0.03982, vapour = 0.3159, used = true },
+    { day = "1898-05-05", liquid = 0.0601, vapour = 0.3979, used = true },
+    { day = "1898-05-09", liquid = 0.0988, vapour = 0.5145, used = true },
+    { day = "1898-05-10", liquid = 0.2586, vapour = 0.6803, used = true },
+    { day = "1898-05-13", liquid = 0.4562, vapour = 0.7412, used = true },
+    { day = "1898-05-16", liquid = 0.6606, vapour = 0.7976, used = true },
+    { day = "1898-05-17", liquid = 0.7739, vapour = 0.8414, used = true },
+    { day = "1898-05-20", liquid = 0.8221, vapour = 0.8622, used = true },
+    { day = "1898-05-23", liquid = 0.8594, vapour = 0.8849, used = true },
+    { day = "1898-05-24", liquid = 0.9241, vapour = 0.9284, used = true },
+    { day = "1898-05-25", liquid = 0.9555, vapour = 0.9545, used = false },
+]
+
+# p. 531, "from Noyes and Warfel's table": [alcohol by weight %, boiling point
+# C] at atmospheric pressure.
+boiling_points_c = [
+    [0.0, 100.00],
+    [10.0, 91.80],
+    [20.0, 87.32],
+    [26.0, 85.41],
+    [35.0, 83.87],
+    [48.0, 82.43],
+    [55.0, 81.77],
+    [65.0, 80.438],
+    [75.0, 79.505],
+    [80.0, 79.050],
+    [85.0, 78.645],
+    [90.0, 78.323],
+    [91.0, 78.270],
+    [92.0, 78.259],
+    [93.0, 78.227],
+    [94.0, 78.195],
+    [95.0, 78.177],
+    [96.0, 78.174],
+    [97.0, 78.181],
+    [98.0, 78.205],
+    [99.0, 78.243],
+    [100.0, 78.300],
+]
+
+# pp. 536-537: Rayleigh's continuous still of two copper spirals (12 m of
+# 15 mm tube; upper bath 77 C, lower bath 100 C), fed with 20, 40, 60 and 75 %
+# alcohol. Water left at the bottom held at most 0.5 % alcohol and the top
+# product 89.0 % (weakest, from the 20 % feed) to 90.3 % (strongest). A
+# comparison only; the bench still is not fitted to it.
+[spiral_benchmark]
+feed_ethanol_mass_fractions = [0.20, 0.40, 0.60, 0.75]
+weakest_top_mass_fraction = 0.890
+strongest_top_mass_fraction = 0.903
+maximum_bottom_mass_fraction = 0.005

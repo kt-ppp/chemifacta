@@ -8,6 +8,7 @@ mod elec1b_electro;
 mod fat1b_soap;
 mod laboratory;
 mod metallurgy;
+mod org1c_organic;
 mod preheater;
 mod r3c;
 mod salt_lake;

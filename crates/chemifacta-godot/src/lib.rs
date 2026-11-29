@@ -18,6 +18,7 @@ mod lab_session;
 mod lime_session;
 mod metallurgy_session;
 mod notebook_session;
+mod organic_session;
 mod planet_view;
 mod preheater_session;
 mod process_session;

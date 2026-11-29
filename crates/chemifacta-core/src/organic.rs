@@ -234,6 +234,9 @@ pub struct OrganicLot {
     pub ledger: Option<LedgerStamp>,
     pub material: String,
     pub origin: String,
+    /// Empty for a lot that is all unidentified (e.g. pitch); the TOML form
+    /// then has no `components` table.
+    #[serde(default)]
     pub components: Vec<OrganicComponent>,
     #[serde(default)]
     pub unidentified: Vec<UnidentifiedComposition>,

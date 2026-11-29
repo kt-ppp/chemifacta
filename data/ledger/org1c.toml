@@ -1,0 +1,505 @@
+# ORG1c ledger records (2026-11-29): ethanol (ChEBI CC BY 4.0 structure), the
+# four oil cuts of coal tar, the bench-still materials, and the cleared
+# public-domain measurements the coal-tar aggregate and the ethanol-water still
+# use (Rayleigh 1902, Lunge 1909, Roscoe 1886 in Gardner 1915, Smithsonian
+# Physical Tables 1921). The same numbers are kept in data/organic/ for the
+# model; a test checks that the two agree.
+schema_version = 1
+
+[[sources]]
+id = "rayleigh-1902"
+citation = "Lord Rayleigh (J.W. Strutt) (1902), On the Distillation of Binary Mixtures, Philosophical Magazine, Series 6, Vol. 4, No. 23, pp. 521-537, DOI 10.1080/14786440209462876"
+url = "https://archive.org/details/londonedinburgh641902lond"
+retrieved = "2026-11-29"
+revision = "Internet Archive item londonedinburgh641902lond, djvu text; sha256 is that of londonedinburgh641902lond_djvu.txt"
+sha256 = "5f585fbc7ff376a272a6fa443f0af5f29918038abeebcbcc2fdd8ab3efd7dea8"
+permission = "cleared"
+terms_quote = "Public domain: published in 1902 (US public domain: published before 1931); the author died in 1919."
+terms_url = "https://archive.org/details/londonedinburgh641902lond"
+scope = "Used: the 1898 alcohol-water table of liquid and vapour strengths by weight (p. 529), Noyes and Warfel's boiling points as quoted (p. 531) with the 96 % minimum-boiling mixture (pp. 526-527, 531), the dilute ratio 12 (p. 527) and the spiral-still trials (pp. 536-537, comparison only). Only numbers are transcribed."
+
+[[sources]]
+id = "lunge-1909"
+citation = "Lunge, G. (1909), Coal-Tar and Ammonia, 4th edition, Part I, Gurney and Jackson, London"
+url = "https://archive.org/details/coaltarammonia01lunguoft"
+retrieved = "2026-11-29"
+revision = "Internet Archive item coaltarammonia01lunguoft, djvu text; sha256 is that of coaltarammonia01lunguoft_djvu.txt"
+sha256 = "53648a0b155b5adde6b13067f45f6d43140d56d63b7ea83dd16a246df059584f"
+permission = "cleared"
+terms_quote = "Public domain: published in 1909 (US public domain: published before 1931); the author died in 1923."
+terms_url = "https://archive.org/details/coaltarammonia01lunguoft"
+scope = "Used: cut temperatures (pp. 116, 360; still temperature at the end p. 370), Kraemer and Spilker's distillation results at four German works (p. 416), Lunge and Schmid's Germania and Hibernia coke-oven tars with the cut-by-cut recovery (pp. 114-115), Haeussermann's and Schultz's yields (pp. 415-416), the Glassport and Warsaw tars (pp. 116, 24) and boiling points of constituents (pp. 162-163). Only numbers are transcribed."
+
+[[sources]]
+id = "gardner-1915"
+citation = "Gardner, W.M. (ed.) (1915), The British Coal-Tar Industry, Williams and Norgate, London: Sir H.E. Roscoe, Royal Institution discourse of 16 April 1886, Table I (p. 114)"
+url = "https://archive.org/details/britishcoaltarin00gardrich"
+retrieved = "2026-11-29"
+revision = "Internet Archive item britishcoaltarin00gardrich, djvu text and page image n129; sha256 is that of britishcoaltarin00gardrich_djvu.txt"
+sha256 = "6882d46c607198106cff22b6fbe8c667abb5e2249f4184efac8d1235739f712d"
+permission = "cleared"
+terms_quote = "Public domain: published in 1915 (US public domain: published before 1931). The table is Roscoe's of 1886 (Roscoe died in 1915); only its numbers are transcribed."
+terms_url = "https://archive.org/details/britishcoaltarin00gardrich"
+scope = "Used: Table I, average yields from 12 gallons (139.2 lb, sp. gr. 1.16) of Manchester and Salford gas tar: benzene 1.10, toluene 0.90, phenol 1.5, naphthalene 6.30, anthracene 0.46 lb (checked on the page image)."
+
+[[sources]]
+id = "smithsonian-1921"
+citation = "Fowle, F.E. (ed.), Smithsonian Physical Tables, reprint of the seventh revised edition, Smithsonian Miscellaneous Collections vol. 71, no. 1 (publication 2539), Washington: Smithsonian Institution, 1921"
+url = "https://archive.org/details/smithsphystables00smitrich"
+retrieved = "2026-11-29"
+revision = "Internet Archive item smithsphystables00smitrich, djvu text and page images n269, n272, n275; sha256 is that of smithsphystables00smitrich_djvu.txt"
+sha256 = "5ae5992106e0fa1d3b7561b171921b3f0104d13e74d7f752c13a039f6737a476"
+permission = "cleared"
+terms_quote = "Public domain: published in 1921 (US public domain: published before 1931). Table 259 reprints Peabody's 1909 steam table; only numbers are transcribed."
+terms_url = "https://archive.org/details/smithsphystables00smitrich"
+scope = "Used: Table 248 (liquid ethyl alcohol heat capacity at 40 C), Table 254 (ethyl alcohol heat of vaporization at 78.1 C), Table 259 (heat of the liquid water at 25 and 100 C and its heat of vaporization at 100 C), checked on the page images."
+
+[[records]]
+id = "substance.ethanol"
+name = "ethanol"
+aliases = ["ethyl alcohol", "common alcohol", "spirit of wine"]
+kind = "molecule"
+priority = "one"
+domain = "c,f,h,i"
+source = "chebi"
+[records.structure]
+formula = "C2H6O"
+phase = "l"
+description = "Ethanol CH3CH2OH (ChEBI CHEBI:16236), liquid reference state; canonical identity of the ethanol name slot (candidate.c09_002). Distinct from dimethyl ether CH3OCH3 (same C2H6O formula)."
+components = []
+[records.structure.graph]
+source = "chebi"
+chebi_id = "CHEBI:16236"
+smiles = "CCO"
+inchi = "InChI=1S/C2H6O/c1-2-3/h3H,2H2,1H3"
+inchi_key = "LFQSCWFLJHTTHZ-UHFFFAOYSA-N"
+atoms = [
+    { element = "C", hydrogens = 3 },
+    { element = "C", hydrogens = 2 },
+    { element = "O", hydrogens = 1 },
+]
+bonds = [
+    { atoms = [0, 1], order = 1 },
+    { atoms = [1, 2], order = 1 },
+]
+
+[[records]]
+id = "material.tar_light_oil"
+name = "coal-tar light oil"
+aliases = ["crude light oil", "first light oil"]
+kind = "material"
+priority = "one"
+domain = "f,l1"
+source = "project-candidates"
+[records.structure]
+description = "First oil cut of high-temperature coal tar, up to 170 C (Lunge 1909 pp. 116, 360). In the ORG1c aggregate it holds the measured recovered benzene, toluene and a share of phenol, plus an element-conserving unidentified remainder."
+components = ["substance.benzene", "substance.toluene", "substance.phenol", "material.unidentified_organic_residue"]
+
+[[records]]
+id = "material.tar_middle_oil"
+name = "coal-tar middle oil"
+aliases = ["carbolic oil"]
+kind = "material"
+priority = "one"
+domain = "f,l1"
+source = "project-candidates"
+[records.structure]
+description = "Second oil cut of high-temperature coal tar, 170-230 C (Lunge 1909 pp. 116, 360). In the ORG1c aggregate it holds most of the recovered phenol and naphthalene, plus an element-conserving unidentified remainder."
+components = ["substance.phenol", "substance.naphthalene", "material.unidentified_organic_residue"]
+
+[[records]]
+id = "material.tar_heavy_oil"
+name = "coal-tar heavy oil"
+aliases = ["creosote oil", "dead oil"]
+kind = "material"
+priority = "one"
+domain = "f,l1"
+source = "project-candidates"
+[records.structure]
+description = "Third oil cut of high-temperature coal tar (creosote oil), 230-270 C (Lunge 1909 pp. 116, 360). In the ORG1c aggregate it holds the rest of the recovered naphthalene and phenol, plus an element-conserving unidentified remainder."
+components = ["substance.naphthalene", "substance.phenol", "material.unidentified_organic_residue"]
+
+[[records]]
+id = "material.tar_anthracene_oil"
+name = "coal-tar anthracene oil"
+aliases = ["green oil"]
+kind = "material"
+priority = "one"
+domain = "f,l1"
+source = "project-candidates"
+[records.structure]
+description = "Fourth oil cut of high-temperature coal tar (anthracene oil), above 270 C (Lunge 1909 pp. 116, 360); ORG1c ends it at 360 C, the still temperature at the end of a run to hard pitch (p. 370) [design decision]. It holds the recovered anthracene; phenanthrene, carbazole and others stay unidentified."
+components = ["substance.anthracene", "material.unidentified_organic_residue"]
+
+[[records]]
+id = "material.ethanol_water_mixture"
+name = "aqueous ethanol mixture"
+aliases = ["alcohol-water mixture"]
+kind = "material"
+priority = "one"
+domain = "f"
+source = "project-candidates"
+[records.structure]
+description = "Binary liquid mixture of ethanol (substance.ethanol) and water (species.legacy_001) for bench distillation and the calibration of the still against Rayleigh (1902)."
+components = ["substance.ethanol", "species.legacy_001"]
+
+[[records]]
+id = "material.organic_distillate_cut"
+name = "organic distillate cut"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "f"
+source = "project-candidates"
+[records.structure]
+description = "Temperature-delimited distillate cut collected from the bench fractional distillation still (ORG1c)."
+components = []
+
+[[records]]
+id = "material.organic_still_residue"
+name = "organic distillation residue"
+aliases = ["still bottoms"]
+kind = "material"
+priority = "one"
+domain = "f"
+source = "project-candidates"
+[records.structure]
+description = "Liquid left in the still pot at the end of a bench distillation (ORG1c); a tar run stopped before 360 C leaves the uncut oils and pitch here."
+components = []
+
+[[records]]
+id = "material.organic_still_holdup"
+name = "distillation apparatus holdup"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "f"
+source = "project-candidates"
+[records.structure]
+description = "Liquid inventory retained wetting the still head, column, and condenser walls during a distillation run (ORG1c; tracked explicitly so cuts + residue + vent + holdup = feed)."
+components = []
+
+[[records]]
+id = "material.organic_still_vent"
+name = "distillation uncondensed vent loss"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "f"
+source = "project-candidates"
+[records.structure]
+description = "Uncondensed vapour escaping through the condenser vent during a distillation run (ORG1c; tracked explicitly so cuts + residue + vent + holdup = feed)."
+components = []
+
+[[properties]]
+id = "org1c.ethanol_water.equilibrium_pairs"
+record = "substance.ethanol"
+quantity = "vle_ethanol_mass_fraction_liquid_vapour_pairs"
+unit = "1"
+source = "rayleigh-1902"
+locator = "Rayleigh (1902), p. 529, table Alcohol and Water (1898)"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [0.01970, 0.1750, 0.03982, 0.3159, 0.0601, 0.3979, 0.0988, 0.5145, 0.2586, 0.6803, 0.4562, 0.7412, 0.6606, 0.7976, 0.7739, 0.8414, 0.8221, 0.8622, 0.8594, 0.8849, 0.9241, 0.9284, 0.9555, 0.9545]
+notes = "12 pairs [liquid, vapour] ethanol mass fraction at atmospheric pressure, in table order. The last pair (95.55 %) is not used by the model: Rayleigh calls its difference not to be trusted (pp. 529-530)."
+[properties.validity]
+temperature_k = { min = 351.324, max = 373.15 }
+pressure_pa = { min = 95000.0, max = 105000.0 }
+
+[[properties]]
+id = "org1c.ethanol_water.boiling_points"
+record = "substance.ethanol"
+quantity = "boiling_point_c_by_ethanol_mass_percent"
+unit = "mass percent, degC"
+source = "rayleigh-1902"
+locator = "Rayleigh (1902), p. 531, from Noyes and Warfel (1901)"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [0.0, 100.00, 10.0, 91.80, 20.0, 87.32, 26.0, 85.41, 35.0, 83.87, 48.0, 82.43, 55.0, 81.77, 65.0, 80.438, 75.0, 79.505, 80.0, 79.050, 85.0, 78.645, 90.0, 78.323, 91.0, 78.270, 92.0, 78.259, 93.0, 78.227, 94.0, 78.195, 95.0, 78.177, 96.0, 78.174, 97.0, 78.181, 98.0, 78.205, 99.0, 78.243, 100.0, 78.300]
+notes = "22 pairs [alcohol mass percent, boiling point degC] at atmospheric pressure; minimum 78.174 degC at 96 %."
+[properties.validity]
+temperature_k = { min = 351.324, max = 373.15 }
+pressure_pa = { min = 95000.0, max = 105000.0 }
+
+[[properties]]
+id = "org1c.ethanol_water.azeotrope"
+record = "substance.ethanol"
+quantity = "azeotrope_ethanol_mass_fraction"
+unit = "1"
+source = "rayleigh-1902"
+locator = "Rayleigh (1902), pp. 526-527 and 531 (Noyes and Warfel)"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [0.96]
+notes = "Minimum-boiling mixture; vapour and liquid have the same strength."
+[properties.validity]
+temperature_k = { min = 351.324, max = 351.324 }
+pressure_pa = { min = 95000.0, max = 105000.0 }
+
+[[properties]]
+id = "org1c.coal_tar.cut_percent"
+record = "material.coal_tar"
+quantity = "distillation_cut_percent_of_raw_tar"
+unit = "percent"
+source = "lunge-1909"
+locator = "Lunge (1909), p. 416, Kraemer and Spilker No. I; cut temperatures pp. 116, 360, 370"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "table"
+values = [443.15, 2.1, 503.15, 12.0, 543.15, 9.2, 633.15, 18.0]
+notes = "[upper cut temperature K, percent of raw tar] for light, middle, creosote and anthracene oil. 633.15 K is not a printed cut point: ORG1c ends the anthracene oil at the 360 C still temperature of p. 370 [design decision]."
+[properties.validity]
+temperature_k = { min = 443.15, max = 633.15 }
+pressure_pa = { min = 95000.0, max = 105000.0 }
+
+[[properties]]
+id = "org1c.coal_tar.pitch_water_loss_percent"
+record = "material.coal_tar"
+quantity = "distillation_pitch_water_loss_percent_of_raw_tar"
+unit = "percent"
+source = "lunge-1909"
+locator = "Lunge (1909), p. 416, Kraemer and Spilker No. I"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [55.1, 3.0, 0.6]
+notes = "[pitch, water, loss by difference] percent of raw tar of the same row."
+[properties.validity]
+temperature_k = { min = 443.15, max = 633.15 }
+pressure_pa = { min = 95000.0, max = 105000.0 }
+
+[[properties]]
+id = "org1c.coal_tar.roscoe_1886_benzene"
+record = "substance.benzene"
+quantity = "recovered_pounds_from_139_2_lb_gas_tar"
+unit = "lb"
+source = "gardner-1915"
+locator = "Gardner (1915), p. 114, Table I (Roscoe 1886)"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [1.10]
+notes = "Recovered product from 12 gallons (139.2 lb) of Manchester and Salford gas tar; a lower bound of the content."
+[properties.validity]
+temperature_k = { min = 353.15, max = 633.15 }
+pressure_pa = { min = 95000.0, max = 105000.0 }
+
+[[properties]]
+id = "org1c.coal_tar.roscoe_1886_toluene"
+record = "substance.toluene"
+quantity = "recovered_pounds_from_139_2_lb_gas_tar"
+unit = "lb"
+source = "gardner-1915"
+locator = "Gardner (1915), p. 114, Table I (Roscoe 1886)"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [0.90]
+notes = "Recovered product from 12 gallons (139.2 lb) of Manchester and Salford gas tar; a lower bound of the content."
+[properties.validity]
+temperature_k = { min = 353.15, max = 633.15 }
+pressure_pa = { min = 95000.0, max = 105000.0 }
+
+[[properties]]
+id = "org1c.coal_tar.roscoe_1886_phenol"
+record = "substance.phenol"
+quantity = "recovered_pounds_from_139_2_lb_gas_tar"
+unit = "lb"
+source = "gardner-1915"
+locator = "Gardner (1915), p. 114, Table I (Roscoe 1886)"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [1.5]
+notes = "Recovered product from 12 gallons (139.2 lb) of Manchester and Salford gas tar; a lower bound of the content."
+[properties.validity]
+temperature_k = { min = 353.15, max = 633.15 }
+pressure_pa = { min = 95000.0, max = 105000.0 }
+
+[[properties]]
+id = "org1c.coal_tar.roscoe_1886_naphthalene"
+record = "substance.naphthalene"
+quantity = "recovered_pounds_from_139_2_lb_gas_tar"
+unit = "lb"
+source = "gardner-1915"
+locator = "Gardner (1915), p. 114, Table I (Roscoe 1886)"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [6.30]
+notes = "Recovered product from 12 gallons (139.2 lb) of Manchester and Salford gas tar; a lower bound of the content."
+[properties.validity]
+temperature_k = { min = 353.15, max = 633.15 }
+pressure_pa = { min = 95000.0, max = 105000.0 }
+
+[[properties]]
+id = "org1c.coal_tar.roscoe_1886_anthracene"
+record = "substance.anthracene"
+quantity = "recovered_pounds_from_139_2_lb_gas_tar"
+unit = "lb"
+source = "gardner-1915"
+locator = "Gardner (1915), p. 114, Table I (Roscoe 1886)"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [0.46]
+notes = "Recovered product from 12 gallons (139.2 lb) of Manchester and Salford gas tar; a lower bound of the content."
+[properties.validity]
+temperature_k = { min = 353.15, max = 633.15 }
+pressure_pa = { min = 95000.0, max = 105000.0 }
+
+[[properties]]
+id = "org1c.coal_tar.germania_phenols_by_cut"
+record = "substance.phenol"
+quantity = "crude_phenols_percent_by_cut_of_tar"
+unit = "percent"
+source = "lunge-1909"
+locator = "Lunge (1909), p. 115, Lunge and Schmid, Germania tar"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [0.25, 1.56, 0.42]
+notes = "Crude phenols from light, middle and creosote oil, percent of tar; used only as shares."
+[properties.validity]
+temperature_k = { min = 353.15, max = 543.15 }
+pressure_pa = { min = 95000.0, max = 105000.0 }
+
+[[properties]]
+id = "org1c.coal_tar.germania_naphthalene_by_cut"
+record = "substance.naphthalene"
+quantity = "crude_naphthalene_percent_by_cut_of_tar"
+unit = "percent"
+source = "lunge-1909"
+locator = "Lunge (1909), p. 115, Lunge and Schmid, Germania tar"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [4.54, 3.15]
+notes = "Crude naphthalene from middle and creosote oil, percent of tar; used only as shares."
+[properties.validity]
+temperature_k = { min = 443.15, max = 543.15 }
+pressure_pa = { min = 95000.0, max = 105000.0 }
+
+[[properties]]
+id = "org1c.ethanol.liquid_heat_capacity"
+record = "substance.ethanol"
+quantity = "liquid_specific_heat_capacity"
+unit = "cal/(g K)"
+source = "smithsonian-1921"
+locator = "Smithsonian Physical Tables (1921), Table 248, p. 228"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [0.648]
+notes = "At 40 C (Regnault); held constant over the still range [simplification]."
+[properties.validity]
+temperature_k = { min = 313.15, max = 313.15 }
+pressure_pa = { min = 95000.0, max = 105000.0 }
+
+[[properties]]
+id = "org1c.ethanol.heat_of_vaporization"
+record = "substance.ethanol"
+quantity = "heat_of_vaporization"
+unit = "cal/g"
+source = "smithsonian-1921"
+locator = "Smithsonian Physical Tables (1921), Table 254, p. 231"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [205.0]
+notes = "At 78.1 C (Wirtz)."
+[properties.validity]
+temperature_k = { min = 351.25, max = 351.25 }
+pressure_pa = { min = 95000.0, max = 105000.0 }
+
+[[properties]]
+id = "org1c.water.heat_of_liquid"
+record = "species.legacy_001"
+quantity = "heat_of_the_liquid_from_0_c_at_25_and_100_c"
+unit = "cal/g"
+source = "smithsonian-1921"
+locator = "Smithsonian Physical Tables (1921), Table 259, p. 234"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [25.05, 100.2]
+notes = "Heat of the liquid at 25 and 100 C; the mean heat capacity between them is used."
+[properties.validity]
+temperature_k = { min = 298.15, max = 373.15 }
+pressure_pa = { min = 95000.0, max = 105000.0 }
+
+[[properties]]
+id = "org1c.water.heat_of_vaporization"
+record = "species.legacy_001"
+quantity = "heat_of_vaporization"
+unit = "cal/g"
+source = "smithsonian-1921"
+locator = "Smithsonian Physical Tables (1921), Table 259, p. 234"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [538.7]
+notes = "At 100 C and 760 mm."
+[properties.validity]
+temperature_k = { min = 373.15, max = 373.15 }
+pressure_pa = { min = 95000.0, max = 105000.0 }
+
+[[bindings]]
+namespace = "org1"
+key = "ethanol"
+record = "substance.ethanol"
+
+[[bindings]]
+namespace = "org1"
+key = "tar_light_oil"
+record = "material.tar_light_oil"
+
+[[bindings]]
+namespace = "org1"
+key = "tar_middle_oil"
+record = "material.tar_middle_oil"
+
+[[bindings]]
+namespace = "org1"
+key = "tar_heavy_oil"
+record = "material.tar_heavy_oil"
+
+[[bindings]]
+namespace = "org1"
+key = "tar_anthracene_oil"
+record = "material.tar_anthracene_oil"

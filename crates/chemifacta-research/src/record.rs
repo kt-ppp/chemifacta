@@ -39,6 +39,8 @@ pub enum QuantityUnit {
     Coulomb,
     Joule,
     Ohm,
+    /// ORG1c: theoretical stages of a still (a count).
+    TheoreticalStages,
 }
 
 impl From<Unit> for QuantityUnit {
@@ -62,6 +64,7 @@ impl From<Unit> for QuantityUnit {
             Unit::Coulomb => Self::Coulomb,
             Unit::Joule => Self::Joule,
             Unit::Ohm => Self::Ohm,
+            Unit::TheoreticalStages => Self::TheoreticalStages,
         }
     }
 }

@@ -26,6 +26,7 @@ pub mod lime;
 pub mod metallurgy;
 pub mod mixture;
 pub mod organic;
+pub mod organic_still;
 pub mod pitzer;
 pub mod provenance;
 pub mod reaction;

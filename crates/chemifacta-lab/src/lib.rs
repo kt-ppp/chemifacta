@@ -15,6 +15,7 @@ mod test_tower;
 pub use salt_operations::FLAME_ASSUMPTIONS;
 pub mod metallurgy;
 pub mod model;
+pub mod organic;
 pub mod preheater;
 pub mod salt_lake;
 pub mod samples;
@@ -101,6 +102,9 @@ pub struct Lab {
     /// ELEC1b electrochemistry bench (Daniell cells, series/parallel banks,
     /// water electrolysis, copper coulometer, voltmeter/ammeter/gas burette).
     electro_mode: bool,
+    /// ORG1c organic bench (coal-tar cuts and the ethanol-water still; retort
+    /// tars as metallurgy lots, distillates as organic lots).
+    organic_mode: bool,
     equilibrium_settings: std::collections::BTreeMap<String, EquilibriumSettings>,
     chemistry: Chemistry,
     initial: Bench,
@@ -173,6 +177,7 @@ impl Lab {
             soap_mode: false,
             fertilizer_mode: false,
             electro_mode: false,
+            organic_mode: false,
             formation_offset_j: 0.0,
             equilibrium_settings: Default::default(),
             seed,
@@ -325,6 +330,12 @@ impl Lab {
                     *expected.elements_mol.entry(element.clone()).or_default() += n;
                 }
             }
+            // ORG1c vapour lost uncondensed from the still.
+            if let Warning::Organic(e) = warning {
+                for (element, n) in e.atmosphere_exchange() {
+                    *expected.elements_mol.entry(element.clone()).or_default() += n;
+                }
+            }
         }
         check_conservation(&expected, &result.after, self.brine_mode)?;
         let heat = &mut result.heat;
@@ -385,6 +396,13 @@ impl Lab {
             .manifest
             .models
             .iter()
+            .any(|x| x == organic::MODEL_TAG)
+        {
+            Self::new_organic(record.initial.clone(), record.seed)?
+        } else if record
+            .manifest
+            .models
+            .iter()
             .any(|x| x == electro::MODEL_TAG)
         {
             Self::new_electro(record.initial.clone(), record.seed)?
@@ -440,6 +458,13 @@ impl Lab {
 
     pub fn replay(record: &ExperimentRecord) -> Result<Self, LabError> {
         let mut lab = if record
+            .manifest
+            .models
+            .iter()
+            .any(|x| x == organic::MODEL_TAG)
+        {
+            Self::new_organic(record.initial.clone(), record.seed)?
+        } else if record
             .manifest
             .models
             .iter()
@@ -561,6 +586,11 @@ impl Lab {
                         }
                     }
                     if let Warning::Electro(e) = w {
+                        for (element, n) in e.atmosphere_exchange() {
+                            *expected.elements_mol.entry(element.clone()).or_default() += n;
+                        }
+                    }
+                    if let Warning::Organic(e) = w {
                         for (element, n) in e.atmosphere_exchange() {
                             *expected.elements_mol.entry(element.clone()).or_default() += n;
                         }
@@ -736,6 +766,16 @@ impl Lab {
         for cell in bench.electro_cells.values() {
             cell.validate(&self.chemistry.elements)
                 .map_err(|e| LabError::Invalid(e.to_string()))?;
+        }
+        if !bench.organic_lots.is_empty() {
+            let ledger = organic::ledger()?;
+            for (id, lot) in &bench.organic_lots {
+                if id.is_empty() || bench.lots.contains_key(id) || bench.vessels.contains_key(id) {
+                    return Err(LabError::Invalid("organic lot container ID".into()));
+                }
+                lot.validate(&ledger, &self.chemistry.elements)
+                    .map_err(|e| LabError::Invalid(e.to_string()))?;
+            }
         }
         self.chemistry.totals(bench)?;
         Ok(())
@@ -1418,6 +1458,37 @@ impl Lab {
                 r,
             )?,
             Operation::ObserveElectro { target } => self.observe_electro_op(b, target, r)?,
+            Operation::PourOrganic { from, to, mass_kg } => {
+                self.pour_organic(b, from, to, *mass_kg, r, rng)?
+            }
+            Operation::DistillCoalTar {
+                source,
+                charge_kg,
+                receivers,
+                residue,
+                settings,
+            } => {
+                self.distill_coal_tar(b, source, *charge_kg, receivers, residue, settings, r, rng)?
+            }
+            Operation::DistillSpirit {
+                charge,
+                receivers,
+                residue,
+                settings,
+            } => self.distill_spirit(b, charge, receivers, residue, settings, r, rng)?,
+            Operation::SampleAtTotalReflux {
+                charge,
+                sample,
+                settings,
+            } => self.sample_at_total_reflux(b, charge, sample, settings, r, rng)?,
+            Operation::MeasureSpiritStrength { lot } => {
+                self.measure_spirit_strength(b, lot, r, rng)?
+            }
+            Operation::CalculateStillStages {
+                pot_fraction,
+                distillate_fraction,
+            } => self.calculate_still_stages(b, *pot_fraction, *distillate_fraction, r)?,
+            Operation::ObserveOrganic { lot } => self.observe_organic(b, lot, r)?,
             Operation::ConfigureEquilibrium { vessel, settings } => {
                 if !self.brine_mode {
                     return Err(LabError::Invalid(
@@ -1635,6 +1706,11 @@ impl Lab {
                     InstrumentKind::Voltmeter | InstrumentKind::Ammeter => {
                         return Err(LabError::Invalid(
                             "use the electrochemistry bench to read a voltmeter or ammeter".into(),
+                        ));
+                    }
+                    InstrumentKind::Hydrometer => {
+                        return Err(LabError::Invalid(
+                            "use the organic bench to take a spirit's strength".into(),
                         ));
                     }
                     InstrumentKind::Balance => (
