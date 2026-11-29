@@ -366,6 +366,15 @@ fn region_arg(region: i64) -> Result<RegionNumber, String> {
 /// Where an acid port takes its next lot. CH1c-2 / BAL7b: a city merchant's
 /// lot carries its unit price (H2SO4, silver/kg) for 「硫酸：{都市名} の商人から
 /// 買います（{単価} 銀/kg）」, using the feed's resolved price when present.
+/// ECON2b-1: a built works' merchant acid price: what it paid on its latest
+/// day of buying from the market, else its feed's (the quote's mean price, or
+/// before the markets the city's flat price).
+pub(crate) fn factory_acid_price(factory: &chemifacta_economy::regional::Factory) -> Option<f64> {
+    factory
+        .merchant_price_paid(chemifacta_economy::MerchantChemical::SulfuricAcid)
+        .or_else(|| acid_merchant_price(&factory.feeds))
+}
+
 pub(crate) fn acid_merchant_price(feeds: &[chemifacta_economy::regional::Feed]) -> Option<f64> {
     feeds
         .iter()
@@ -637,7 +646,7 @@ impl EconomySession {
                         FactoryProduct::SodaAsh => "soda_ash",
                         FactoryProduct::SulfuricAcid => "sulfuric_acid",
                         FactoryProduct::Salt => "salt",
-                    },"acid_supply":acid_supply_code_with(supply, acid_merchant_price(&f.feeds))}));
+                    },"acid_supply":acid_supply_code_with(supply, factory_acid_price(f))}));
                 }
             }
             let depot = industry

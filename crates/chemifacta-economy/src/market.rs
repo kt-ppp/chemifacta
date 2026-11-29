@@ -143,6 +143,10 @@ pub(crate) struct MarketState {
     pub(crate) glycerin: Option<crate::ceramics_market::WareMarkets>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) fertilizer: Option<crate::fertilizer_market::FertilizerMarkets>,
+    /// ECON2b-1: the merchant's sulfuric acid and ammonia in model A, both
+    /// ways (absent until `adopt_chemical_markets`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) chemicals: Option<crate::chemical_market::ChemicalMarkets>,
     /// FAT1d: wash-based soap market and feedstock pools.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) soap: Option<crate::soap_market::SoapMarkets>,
@@ -180,6 +184,7 @@ impl MarketState {
                 crate::fertilizer_market::new_home(settings.default_population, f)
                     .expect("validated fertilizer market settings")
             }),
+            chemicals: None,
             soap: None,
         }
     }
@@ -350,7 +355,7 @@ impl CityMarketSettings {
         )?;
         self.exports.validate(&data.config)
     }
-    fn multiplier(&self, component: &str) -> f64 {
+    pub(crate) fn multiplier(&self, component: &str) -> f64 {
         self.demand_multipliers
             .iter()
             .find(|m| m.component == component)
@@ -388,6 +393,7 @@ pub(crate) fn open_city(
     settings: CityMarketSettings,
     fertilizer_soil: Option<crate::fertilizer_market::RegionSoilProfile>,
     soap_hardness_mg_l: Option<f64>,
+    acid_freight_per_kg: Option<f64>,
 ) -> Result<(), EconomyError> {
     require(region >= 2, "the founding region keeps its own market")?;
     require(
@@ -412,6 +418,7 @@ pub(crate) fn open_city(
         let curve = r.settings.curve();
         r.markets.insert(region, ResidualDay::opened(&curve, 0.0));
     }
+    crate::chemical_market::open_city(data, region, acid_freight_per_kg)?;
     crate::iron_market::open_city(data, region);
     crate::ceramics_market::open_city(data, region);
     crate::fertilizer_market::on_open_city(data, region, &city, fertilizer_soil)?;
@@ -456,7 +463,7 @@ pub(crate) fn city_views(data: &SaveData, region: u32) -> Result<Vec<MarketView>
         .as_ref()
         .ok_or_else(|| EconomyError::Invalid("city markets need the demand model".into()))?;
     let city = city(data, region)?;
-    Ok(settings
+    let mut views: Vec<MarketView> = settings
         .products
         .iter()
         .map(|p| {
@@ -498,7 +505,11 @@ pub(crate) fn city_views(data: &SaveData, region: u32) -> Result<Vec<MarketView>
                     .map(|d| d.consumed_kg),
             }
         })
-        .collect())
+        .collect();
+    for view in &mut views {
+        crate::chemical_market::overlay(data, region, view);
+    }
+    Ok(views)
 }
 
 /// The BAL2 integral of `price_coefficient` on this city's own pressure.
@@ -519,6 +530,10 @@ pub(crate) fn city_price_coefficient(
         .supply
         .get(component)
         .ok_or_else(|| EconomyError::UnknownPrice(component.into()))?;
+    if let Some(mean) = crate::chemical_market::sale_coefficient(data, region, component, quantity)?
+    {
+        return Ok(mean);
+    }
     if let Some(r) = residual_of(data, component) {
         return city_curve(data, r, region, demand)?.lot_coefficient(
             supply.today_kg,
@@ -565,7 +580,32 @@ pub(crate) fn record_city_supply(
     require(total.is_finite(), "market supply overflow")?;
     supply.today_kg = total;
     record_consumed(data, region, component, quantity);
+    crate::chemical_market::record_sale(data, region, component, quantity);
     Ok(())
+}
+
+/// ECON2b-1: the buyers' city of `region` for a merchant chemical: its
+/// population and its demand multiplier for `component` (1 where it has
+/// none). None: no city market.
+pub(crate) fn city_population(data: &SaveData, region: u32, component: &str) -> Option<(u64, f64)> {
+    if region == 1 {
+        return data.state.market.as_ref().map(|m| (m.population, 1.0));
+    }
+    data.state
+        .cities
+        .get(&region)
+        .map(|c| (c.settings.population, c.settings.multiplier(component)))
+}
+
+/// ECON2b-1: the player's sales of `component` in the city of `region`
+/// today and on the previous day (None: the save does not sell it).
+pub(crate) fn city_supply(data: &SaveData, region: u32, component: &str) -> Option<(f64, f64)> {
+    let supply = if region == 1 {
+        data.state.market.as_ref()?.supply.get(component)
+    } else {
+        data.state.cities.get(&region)?.supply.get(component)
+    }?;
+    Some((supply.today_kg, supply.previous_day_kg))
 }
 
 /// ECON1b: what the player supplies to a model-A market, its buyers consume.
@@ -601,6 +641,7 @@ pub(crate) fn advance_cities(data: &mut SaveData) -> Result<(), EconomyError> {
     for region in regions {
         let today = city_today(data, region)?;
         close_residual_day(data, region, &today);
+        crate::chemical_market::close_day(data, region);
         crate::iron_market::close_day(data, region)?;
         crate::ceramics_market::close_day(data, region)?;
         let city = data.state.cities.get_mut(&region).expect("listed city");
@@ -676,7 +717,7 @@ pub(crate) fn views(data: &SaveData) -> Vec<MarketView> {
         return vec![];
     };
     // Configuration declaration order is stable; never depend on hash iteration.
-    settings
+    let mut views: Vec<MarketView> = settings
         .products
         .iter()
         .map(|p| {
@@ -717,7 +758,11 @@ pub(crate) fn views(data: &SaveData) -> Vec<MarketView> {
                     .map(|d| d.consumed_kg),
             }
         })
-        .collect()
+        .collect();
+    for view in &mut views {
+        crate::chemical_market::overlay(data, 1, view);
+    }
+    views
 }
 
 fn daily_demand(settings: &MarketSettings, state: &MarketState, component: &str) -> f64 {
@@ -744,6 +789,9 @@ pub(crate) fn price_coefficient(
     };
     let demand = daily_demand(settings, state, component);
     let supply = &state.supply[component];
+    if let Some(mean) = crate::chemical_market::sale_coefficient(data, 1, component, quantity)? {
+        return Ok(mean);
+    }
     if let Some(r) = residual_of(data, component) {
         return city_curve(data, r, 1, demand)?.lot_coefficient(supply.today_kg, quantity, demand);
     }
@@ -781,6 +829,7 @@ pub(crate) fn record_supply(
         require(total.is_finite(), "market supply overflow")?;
         supply.today_kg = total;
         record_consumed(data, 1, component, quantity);
+        crate::chemical_market::record_sale(data, 1, component, quantity);
     }
     Ok(())
 }
@@ -795,6 +844,7 @@ pub(crate) fn advance(data: &mut SaveData) -> Result<(), EconomyError> {
         .map(|(c, s)| (c.clone(), (s.today_kg, daily_demand(settings, state, c))))
         .collect();
     close_residual_day(data, 1, &today);
+    crate::chemical_market::close_day(data, 1);
     crate::iron_market::close_day(data, 1)?;
     crate::ceramics_market::close_day(data, 1)?;
     let Some(state) = &mut data.state.market else {

@@ -517,7 +517,7 @@ pub(crate) fn industry_view(
                 .map_or(Value::Null, |supply| {
                     crate::economy_session::acid::acid_supply_code_with(
                         supply,
-                        crate::economy_session::acid::acid_merchant_price(&factory.feeds),
+                        crate::economy_session::acid::factory_acid_price(factory),
                     )
                 });
             let purification_settings = factory.brine_purification.as_ref().map(|d| d.conditions);

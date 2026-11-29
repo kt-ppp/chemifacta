@@ -1,0 +1,59 @@
+# ECON2b-1 (docs/design/econ2-merchant-prices.md, docs/economy/ECON2a.md):
+# the merchant's sulfuric acid and ammonia as two-sided model A markets in
+# every city, captured into a save by one replayed command
+# (adopt_chemical_markets) when a new game starts, or on an older save's next
+# day. The prices of the sources are in silver per kg of the pure substance;
+# every market value is [provisional] unless marked otherwise.
+schema_version = 1
+classification = "provisional"
+
+[sulfuric_acid]
+# Dossie 1758 p.158: sulfur's method brought the wholesale price of oil of
+# vitriol down to 4d a pound (95.6 % assumed, as in BAL7b) [from sources].
+reference_price_per_kg = 30.75
+# D0: BAL7b's 0.20 kg/person/year (decision 2).
+kg_per_person_year = 0.20
+elasticity = 0.5
+# The bell makers: capacity 2 D0, costs 0.6-1.4 P0.
+incumbent_capacity_ratio = 2.0
+incumbent_cost_low_ratio = 0.6
+incumbent_cost_high_ratio = 1.4
+# Green vitriol distilling, the older and dearer method (Dossie's 10d-12d a
+# pound, its middle) [from sources]; no limit on the quantity [provisional].
+outside_price_per_kg = 84.56
+# The city's acid freight (BAL7b F2) is added to both prices.
+regional_freight = true
+
+[ammonia]
+# Ure 1839 p.1081: crude sal ammoniac about 1799 [from sources] (decision 4).
+reference_price_per_kg = 692.4
+# D0 [provisional, no source]: about 9 % of the ammonia in the dry bones a
+# person leaves in a year (decision 5, ECON2a 2.3).
+kg_per_person_year = 0.015
+elasticity = 0.5
+incumbent_capacity_ratio = 2.0
+incumbent_cost_low_ratio = 0.6
+incumbent_cost_high_ratio = 1.4
+# Imported sal ammoniac at P0, without a limit [provisional]: a buyer pays
+# what it paid before; a seller's own supply brings the price down.
+outside_price_per_kg = 692.4
+regional_freight = false
+
+# Decision 7: the laboratory's reagents at the new reference prices (BAL2's
+# rule: pure price x kg/mol x 5).
+[[reagent_prices]]
+formula = "H2SO4"
+# 30.75 x 0.098072 x 5
+silver_per_mol = 15.07857
+[[reagent_prices]]
+formula = "NH3"
+# 692.4 x 0.017031 x 5 (unchanged)
+silver_per_mol = 58.961322
+
+# The pilot plant's raw materials, bought by the kg at the reference price.
+[[operating_prices]]
+item = "sulfuric_acid"
+silver_per_kg = 30.75
+[[operating_prices]]
+item = "ammonia"
+silver_per_kg = 692.4

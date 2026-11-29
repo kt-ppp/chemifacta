@@ -184,7 +184,8 @@ fn planet_saves_from_before_w3_open_their_markets_on_the_next_day() {
     }
     let economy = &mut save["economy"];
     economy["state"].as_object_mut().unwrap().remove("cities");
-    // Nor the ECON1b soda-ash model or ACID2d fertilizer market (W2 saves predate both).
+    // Nor the ECON1b soda-ash model, the ACID2d fertilizer market or the
+    // ECON2b merchant chemical markets (W2 saves predate all three).
     economy["config"]["market"]
         .as_object_mut()
         .unwrap()
@@ -201,6 +202,7 @@ fn planet_saves_from_before_w3_open_their_markets_on_the_next_day() {
         {
             market.remove("residual");
             market.remove("fertilizer");
+            market.remove("chemicals");
         }
     }
     // A snapshot market now equal to the current one is written as shared.
@@ -228,17 +230,20 @@ fn planet_saves_from_before_w3_open_their_markets_on_the_next_day() {
     economy["commands"]
         .as_array_mut()
         .unwrap()
-        .retain(|c| c["action"] != "open_city_market");
+        .retain(|c| c["action"] != "open_city_market" && c["action"] != "adopt_chemical_markets");
     let old = serde_json::to_vec(&save).unwrap();
     let mut loaded = World::load_json(&old).unwrap();
     assert!(!loaded.economy().has_city_market(2));
     assert!(loaded.config().slot(2).unwrap().market.is_none());
     assert!(loaded.economy().residual_market_pending());
+    assert!(loaded.economy().chemical_markets_pending());
     // The bundled slot values open the port's market on the next day, and
-    // the soda-ash model starts with it (ECON1b).
+    // the soda-ash model starts with it (ECON1b), as do the merchant
+    // chemical markets (ECON2b).
     loaded.advance_day().unwrap();
     assert!(loaded.economy().has_city_market(2));
     assert!(!loaded.economy().residual_market_pending());
+    assert!(loaded.economy().chemical_markets_started());
     assert!(
         soda(&loaded.economy().market_view_in(2).unwrap())
             .incumbent_supply_previous_day_kg
@@ -476,7 +481,14 @@ fn f2_sulfuric_acid_prices_follow_sulfur_pyrite_regions_and_legacy_saves_load() 
         .into_iter()
         .find(|v| v.component == "H2SO4")
         .unwrap();
-    assert!((acid_market.marginal_price_per_kg - p2 * scale).abs() < 1e-9);
+    // ECON2b: the city's acid sales start from the merchant market's
+    // reference price with the same freight (30.75 + F2).
+    let freight = world
+        .merchant_prices(2)
+        .unwrap()
+        .sulfuric_acid_freight_per_kg;
+    assert!((p2 - 84.56 - freight).abs() < 1e-9);
+    assert!((acid_market.marginal_price_per_kg - (30.75 + freight)).abs() < 1e-9);
 
     // Building a sulfate factory in region 2 via the UI path (`!dissolved_salt`)
     // preserves `sulfuric_acid_per_kg` on its H2SO4 feed.
@@ -505,7 +517,10 @@ fn f2_sulfuric_acid_prices_follow_sulfur_pyrite_regions_and_legacy_saves_load() 
         .iter()
         .find(|f| f.material == chemifacta_industry::Material::SulfuricAcid)
         .and_then(|f| f.silver_per_kg);
-    assert_eq!(feed_price, Some(p2));
+    // ECON2b: the feed keeps the mean price quoted at the works' own daily
+    // quantity (between the bell makers and green vitriol, with freight).
+    let quoted = feed_price.unwrap();
+    assert!((30.75 + freight..=p2 + 1e-9).contains(&quoted), "{quoted}");
 
     // Legacy save compatibility (no version bump):
     // 1) A pre-BAL7b `CityMarketSettings` JSON without `sulfuric_acid_price_per_kg`

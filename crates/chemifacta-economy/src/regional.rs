@@ -12,11 +12,13 @@ pub use salt::{
 };
 pub mod capacity;
 pub mod haul;
+mod merchant;
+pub use merchant::MerchantRecord;
 pub mod mine;
 pub mod operation;
 pub mod transport;
 pub mod works;
-use crate::{Economy, EconomyError, LedgerCategory};
+use crate::{Economy, EconomyError, LedgerCategory, MerchantBook, MerchantChemical};
 pub use capacity::{CapacityEvaluation, CapacitySettings, FactorySize};
 use chemifacta_core::ammonia_recovery::{
     ABSORBER_STAGE_EFFICIENCY, RecoveryConditions, STRIPPER_STAGE_EFFICIENCY,
@@ -515,6 +517,8 @@ impl MerchantPrices {
             imported_salt_per_kg: costs.salt_per_kg + freight_per_kg,
             salt: None,
             sulfuric_acid_per_kg: costs.sulfuric_acid_per_kg,
+            sulfuric_acid_freight_per_kg: 0.0,
+            market: None,
         })
     }
     /// SALT1b-4 (rules 1-3): `with_import_freight` together with the city
@@ -613,6 +617,12 @@ pub struct MerchantPrices {
     /// region's city merchant (cheapest delivery from a region with sulfur
     /// or pyrite).
     pub sulfuric_acid_per_kg: f64,
+    /// ECON2b-1: the freight part of that price, which the merchant chemical
+    /// markets add to both of their acid prices.
+    pub sulfuric_acid_freight_per_kg: f64,
+    /// ECON2b-1: the city's merchant chemical market as a new works would
+    /// meet it (None before the markets: the prices above).
+    pub market: Option<MerchantBook>,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum FactoryStatus {
@@ -692,6 +702,10 @@ pub struct Factory {
     /// absent for soda-ash factories, so their saves keep their bytes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lead_chamber: Option<LeadChamberDesign>,
+    /// ECON2b-1: the latest day's purchases from the merchant chemical
+    /// markets; absent before the markets (older saves keep their bytes).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub merchant_last: BTreeMap<MerchantChemical, MerchantRecord>,
     /// SALT1b-2: the design of a saltworks (`method` Saltworks).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub saltworks: Option<SaltworksDesign>,
@@ -1383,6 +1397,9 @@ pub struct StagedDay {
     /// T1: freight that entered each link today (cargo and nominal load).
     /// Report only.
     pub link_flows: BTreeMap<chemifacta_logistics::LinkId, chemifacta_logistics::LinkFlow>,
+    /// ECON2b-1: what the region's works bought from the merchant chemical
+    /// markets today, µg of each chemical (its silver is in `charges`).
+    pub merchant_purchases: BTreeMap<MerchantChemical, u64>,
 }
 /// One factory's day (BAL3 diagnostic): whether it produced, why not, and
 /// what each feed port's replenishment did. Report only: never saved and
@@ -1558,6 +1575,8 @@ struct Procurement {
     /// CER1d: dissolved species the process has no data for, returned
     /// upstream with the rest of the water (empty for most lots).
     bypassed: Stock,
+    /// ECON2b-1: the lot as bought from a merchant chemical market.
+    chemical: Option<merchant::ChemicalPurchase>,
 }
 
 /// A regional day between `begin_stage` and `finish_stage` (W4).
@@ -1575,6 +1594,8 @@ pub struct PendingStage {
     crews: u64,
     /// T1: freight that entered each link today.
     link_flows: BTreeMap<chemifacta_logistics::LinkId, chemifacta_logistics::LinkFlow>,
+    /// ECON2b-1: today's merchant chemical purchases.
+    merchant_purchases: BTreeMap<MerchantChemical, u64>,
 }
 // Bundled model and prices are immutable compiled inputs. Cache only successful
 // construction; invalid bundled inputs still return the original typed error.
@@ -2440,6 +2461,9 @@ impl RegionalIndustry {
             costs.sulfuric_acid_per_kg = p.sulfuric_acid_per_kg;
         }
         let costs = &costs;
+        // ECON2b-1: the city's merchant chemical market as a new works meets
+        // it (None before the markets).
+        let market = prices.as_ref().and_then(|p| p.market.clone());
         let labor = crate::EconomyConfig::bundled()?.labor_per_equipment_day;
         let (
             plan,
@@ -2674,6 +2698,16 @@ impl RegionalIndustry {
             .find(|f| f.material == Material::SulfuricAcid)
             .map(|f| self.acid_supply_for(f, None))
             .transpose()?;
+        // ECON2b-1: merchant acid and ammonia at the mean price of this
+        // works' own day added to today's market.
+        let merchant_costs = match &market {
+            Some(book) => merchant::quote_feeds(
+                &mut feeds,
+                book,
+                acid_supply.is_some_and(|s| s != AcidSupply::Merchant),
+            )?,
+            None => BTreeMap::new(),
+        };
         let mut operating = crew_count
             .checked_mul(labor)
             .ok_or_else(|| error("labor overflow"))?;
@@ -2683,6 +2717,8 @@ impl RegionalIndustry {
             operating = operating
                 .checked_add(if own_acid {
                     0
+                } else if let Some(&cost) = merchant_costs.get(&feed.port) {
+                    cost
                 } else {
                     purchase_cost(feed, costs)?
                 })
@@ -2791,7 +2827,24 @@ impl RegionalIndustry {
                 conversion,
             )?;
         let mut costs = bundled_costs()?.clone();
-        costs.sulfuric_acid_per_kg = prices.sulfuric_acid_per_kg;
+        // ECON2b-1: the nitre pot's merchant acid at the mean price of this
+        // works' day added to today's market.
+        costs.sulfuric_acid_per_kg = match &prices.market {
+            Some(book) => {
+                let pot_kg = plan
+                    .loads
+                    .iter()
+                    .filter(|l| l.port == chemifacta_industry::lead_chamber::POT_ACID_PORT)
+                    .map(|l| l.mass_kg_per_t_product)
+                    .sum::<f64>()
+                    * plan.metrics.product_h2so4_kg_per_day
+                    / 1000.0;
+                book.quote(MerchantChemical::SulfuricAcid, pot_kg)
+                    .map_err(error)?
+                    .silver_per_kg
+            }
+            None => prices.sulfuric_acid_per_kg,
+        };
         let evaluation = Evaluator {
             network: &topology.network,
             catalog: &topology.catalog,
@@ -3533,6 +3586,7 @@ impl RegionalIndustry {
                 equipment_count: quote.equipment_count,
                 crew_ready_day: None,
                 lead_chamber: quote.lead_chamber,
+                merchant_last: BTreeMap::new(),
                 saltworks: quote.saltworks,
                 salt_feed: quote.settings.salt_feed.clone(),
                 hcl_absorber: None,
@@ -3945,7 +3999,36 @@ impl RegionalIndustry {
         external: &mut [LogisticsState],
         budget: &mut u64,
     ) -> Result<PendingStage> {
-        self.advance_physical(region, economy, extra_equipment_count, external, budget)
+        self.begin_stage_prepared_in(
+            crate::LedgerRegion::HOME.region,
+            region,
+            economy,
+            extra_equipment_count,
+            external,
+            budget,
+        )
+    }
+    /// `begin_stage_prepared` of planet region `number`, whose city's
+    /// merchant chemical market the works buy from (ECON2b-1).
+    #[allow(clippy::too_many_arguments)] // begin_stage's inputs plus the region number.
+    pub fn begin_stage_prepared_in(
+        &mut self,
+        number: u32,
+        region: &mut Region,
+        economy: &Economy,
+        extra_equipment_count: u64,
+        external: &mut [LogisticsState],
+        budget: &mut u64,
+    ) -> Result<PendingStage> {
+        let market = economy.merchant_day_book(number);
+        self.advance_physical(
+            region,
+            economy,
+            extra_equipment_count,
+            external,
+            budget,
+            market,
+        )
     }
     /// W4: the environment of the staged day (see `begin_stage`).
     pub fn stage_environment(&mut self, pending: &mut PendingStage) -> Result<()> {
@@ -3993,6 +4076,13 @@ impl RegionalIndustry {
         } else {
             0
         };
+        // ECON2b-1: the works' purchases join today's merchant markets, which
+        // the day update closes.
+        for (region, day) in staged {
+            for (&chemical, &micrograms) in &day.merchant_purchases {
+                economy.record_merchant_purchase(region.region, chemical, micrograms)?;
+            }
+        }
         // Regional crew totals and the host's existing LAB equipment charge
         // share the wage API; only regional trains change staffing semantics.
         let mut account_report = economy.advance_day_reserving(labor_people, charge_sum)?;
@@ -4013,7 +4103,9 @@ impl RegionalIndustry {
         extra: u64,
         external: &mut [LogisticsState],
         budget: &mut u64,
+        mut market: Option<MerchantBook>,
     ) -> Result<PendingStage> {
+        let mut merchant_purchases = BTreeMap::new();
         // Fixed order: world -> production -> M11 -> M13 (economy booked later).
         region.advance_day()?;
         let next_day = self.day + 1;
@@ -4556,6 +4648,7 @@ impl RegionalIndustry {
                         &mut emissions,
                         funds,
                         &closed,
+                        market.as_ref(),
                     ) {
                         Ok(Some(Procurement {
                             cost,
@@ -4563,7 +4656,22 @@ impl RegionalIndustry {
                             disposal,
                             same_site,
                             bypassed,
+                            chemical,
                         })) => {
+                            // ECON2b-1: the lot leaves the day's market, and
+                            // the factory keeps what it paid.
+                            if let Some(purchase) = chemical
+                                && let Some(book) = market.as_mut()
+                            {
+                                book.buy(purchase.chemical, purchase.micrograms as f64 / 1e9)
+                                    .map_err(error)?;
+                                let total: &mut u64 =
+                                    merchant_purchases.entry(purchase.chemical).or_default();
+                                *total = total
+                                    .checked_add(purchase.micrograms)
+                                    .ok_or_else(|| error("purchase overflow"))?;
+                                factory.record_purchase(next_day, purchase)?;
+                            }
                             outcome(Replenishment::Procured, merchant_acid);
                             if let Some(d) = feed_days.iter_mut().find(|d| d.port == feed.port) {
                                 for (c, m) in bypassed.items_slice() {
@@ -4743,6 +4851,7 @@ impl RegionalIndustry {
             factories: days,
             crews,
             link_flows,
+            merchant_purchases,
         })
     }
     fn finish_physical(&mut self, region: &mut Region, pending: PendingStage) -> Result<StagedDay> {
@@ -4767,6 +4876,7 @@ impl RegionalIndustry {
             paid_people,
             factories: pending.factories,
             link_flows: pending.link_flows,
+            merchant_purchases: pending.merchant_purchases,
         })
     }
     /// Open-ocean boundary of a coastal region (W1): standard seawater that
@@ -4914,6 +5024,7 @@ impl RegionalIndustry {
         emissions: &mut Vec<Emission>,
         funds: u64,
         closed: &std::collections::BTreeSet<chemifacta_logistics::LinkId>,
+        market: Option<&MerchantBook>,
     ) -> Result<Option<Procurement>> {
         let feed = &factory.feeds[index];
         let target = &feed.daily_stock;
@@ -5186,7 +5297,14 @@ impl RegionalIndustry {
                 day,
             )?);
         }
-        let raw_cost = if raw_brine || whole_brine {
+        // ECON2b-1: a merchant chemical is bought from the city's market.
+        let chemical = match (market, merchant::feed_chemical(feed)) {
+            (Some(book), Some(chemical)) => Some(merchant::price_lot(book, chemical, &lot)?),
+            _ => None,
+        };
+        let raw_cost = if let Some(purchase) = &chemical {
+            purchase.silver
+        } else if raw_brine || whole_brine {
             let mut actual = feed.clone();
             actual.daily_stock = lot.clone();
             purchase_cost(&actual, costs)?
@@ -5274,6 +5392,7 @@ impl RegionalIndustry {
             disposal: upstream_disposal,
             same_site,
             bypassed,
+            chemical,
         }))
     }
     /// MINE1: the part of the regional warehouse's `cargo` stock that is
@@ -6369,6 +6488,13 @@ impl RegionalIndustry {
                 })
                 .collect::<Result<BTreeMap<_, _>>>()?;
             ensure(expected == f.outputs, "factory output templates")?;
+            // ECON2b-1: the latest merchant chemical purchases.
+            ensure(
+                f.merchant_last
+                    .values()
+                    .all(|r| r.is_valid() && r.day <= self.day),
+                "factory merchant purchases",
+            )?;
             for feed in &f.feeds {
                 if feed.daily_stock.entries().is_empty() {
                     ensure(
@@ -7514,6 +7640,7 @@ mod integration_boundaries {
             equipment_count: 0,
             crew_ready_day: None,
             lead_chamber: None,
+            merchant_last: BTreeMap::new(),
             saltworks: None,
             salt_feed: None,
             hcl_absorber: None,

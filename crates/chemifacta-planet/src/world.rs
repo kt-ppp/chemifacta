@@ -12,7 +12,7 @@ use std::collections::BTreeMap;
 use chemifacta_economy::{
     CityMarketSettings, DayReport, DemandMultiplier, Economy, ExportSettings, FertilizerFeedstock,
     FertilizerMarketSettings, FertilizerMarketView, FertilizerQuote, LedgerCategory, LedgerRegion,
-    RegionSoilProfile,
+    MerchantChemical, RegionSoilProfile,
     regional::{
         CRUST_SALT_PROVENANCE, FactoryDay, FactoryDesign, FactoryQuote, FactorySize,
         LocalTraditionalSalt, MERCHANT_SALT_PROVENANCE, MaterialAudit, MerchantPrices,
@@ -348,7 +348,10 @@ fn planet_merchant_prices(
             None => MerchantPrices::with_import_freight(export.freight_per_kg)?,
         };
         let base_acid = prices.sulfuric_acid_per_kg;
-        let prices = prices.with_sulfuric_acid(base_acid + acid_inter)?;
+        let mut prices = prices.with_sulfuric_acid(base_acid + acid_inter)?;
+        // ECON2b-1: the merchant chemical markets add this freight to both
+        // of the city's acid prices.
+        prices.sulfuric_acid_freight_per_kg = acid_inter;
         all.insert(r, prices);
     }
     let out = all
@@ -397,6 +400,9 @@ impl World {
                 world.ensure_fertilizer_markets()?;
             }
         }
+        // ECON2b-1: a new game trades sulfuric acid and ammonia in the
+        // merchant chemical markets from its first day.
+        world.ensure_chemical_markets()?;
         Ok(world)
     }
     /// Wrap an existing single-region game (M14/PERF1/BAL2 state, Workspace
@@ -850,7 +856,45 @@ impl World {
     /// city merchant's traditional salt (cheapest delivered `c(s)` + freight
     /// across the planet's salt-producing regions at world generation).
     pub fn merchant_prices(&self, number: RegionNumber) -> Result<MerchantPrices> {
-        planet_merchant_prices(&self.config, self.seed, number)
+        let mut prices = planet_merchant_prices(&self.config, self.seed, number)?;
+        // ECON2b-1: quotes meet today's merchant chemical market.
+        prices.market = self.economy.merchant_quote_book(number);
+        Ok(prices)
+    }
+    /// ECON2b-1: the sulfuric acid price per kg a location comparison counts
+    /// for a works buying `h2so4_kg_per_day`: the mean over that day's lot
+    /// added to today's merchant market (before the markets: the city's flat
+    /// price).
+    pub(crate) fn quoted_acid_price(
+        &self,
+        number: RegionNumber,
+        h2so4_kg_per_day: f64,
+    ) -> Result<f64> {
+        let prices = self.merchant_prices(number)?;
+        Ok(match &prices.market {
+            Some(book) => {
+                book.quote(MerchantChemical::SulfuricAcid, h2so4_kg_per_day)?
+                    .silver_per_kg
+            }
+            None => prices.sulfuric_acid_per_kg,
+        })
+    }
+    /// ECON2b-1: start the merchant chemical markets (sulfuric acid and
+    /// ammonia) of a game that has none, each open city with its acid freight
+    /// (one replayed command). A new game starts them on its first day; an
+    /// older save on its next day. Returns whether they started.
+    pub fn ensure_chemical_markets(&mut self) -> Result<bool> {
+        if !self.economy.chemical_markets_pending() {
+            return Ok(false);
+        }
+        let mut freight = BTreeMap::new();
+        for slot in &self.config.slots {
+            if self.economy.has_city_market(slot.number) {
+                let prices = planet_merchant_prices(&self.config, self.seed, slot.number)?;
+                freight.insert(slot.number, prices.sulfuric_acid_freight_per_kg);
+            }
+        }
+        Ok(self.economy.adopt_chemical_markets(&freight)?)
     }
     /// CH1b: `RegionalIndustry::compare_lead_chamber_sites` in region
     /// `number` with its merchant prices.
@@ -2065,7 +2109,15 @@ impl World {
                     .then(|| self.soil_profile(n))
                     .transpose()?;
                 let hardness = self.city_water_hardness_mg_l(n)?;
-                economy.open_city_market_with_region_data(n, settings, soil, Some(hardness))?;
+                let freight = planet_merchant_prices(&self.config, self.seed, n)?
+                    .sulfuric_acid_freight_per_kg;
+                economy.open_city_market_with_freight(
+                    n,
+                    settings,
+                    soil,
+                    Some(hardness),
+                    freight,
+                )?;
             }
             economy.ensure_residual_market()?;
             self.economy = economy;
@@ -2198,11 +2250,14 @@ impl World {
                 .then(|| next.soil_profile(number))
                 .transpose()?;
             let hardness = next.city_water_hardness_mg_l(number)?;
-            next.economy.open_city_market_with_region_data(
+            let freight = planet_merchant_prices(&next.config, next.seed, number)?
+                .sulfuric_acid_freight_per_kg;
+            next.economy.open_city_market_with_freight(
                 number,
                 settings,
                 soil,
                 Some(hardness),
+                freight,
             )?;
         }
         *self = next;
@@ -2348,6 +2403,9 @@ impl World {
         self.check_calendar()?;
         // Planet saves from before W3: open the missing city markets first.
         self.ensure_city_markets()?;
+        // ECON2b-1: an older save starts the merchant chemical markets on
+        // its next day, before the day's works buy.
+        self.ensure_chemical_markets()?;
         if self.economy.soap_market_started() {
             let mut hardness = BTreeMap::new();
             for &n in self.regions.keys() {
@@ -2490,7 +2548,8 @@ impl World {
             } else {
                 (0, &mut [])
             };
-            match state.industry.begin_stage_prepared(
+            match state.industry.begin_stage_prepared_in(
+                ledger_region(number).region,
                 &mut state.region,
                 &self.economy,
                 people,

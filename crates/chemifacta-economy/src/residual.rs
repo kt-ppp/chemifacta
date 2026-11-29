@@ -82,19 +82,12 @@ impl ResidualSettings {
     }
 
     pub(crate) fn curve(&self) -> Curve {
-        let low = self.incumbent_cost_low_ratio;
-        let high = self.incumbent_cost_high_ratio;
-        Curve {
-            elasticity: self.elasticity,
-            capacity: self.incumbent_capacity_ratio,
-            // The band as its centre and width: at the configured 0.6 and
-            // 1.4 the centre is exactly 1, so the market clears at P0
-            // (S(P0) = D0) without a rounding residue.
-            center: 0.5 * (low + high),
-            width: high - low,
-            elastic: 1.0,
-            fixed: 0.0,
-        }
+        Curve::banded(
+            self.elasticity,
+            self.incumbent_capacity_ratio,
+            self.incumbent_cost_low_ratio,
+            self.incumbent_cost_high_ratio,
+        )
     }
 }
 
@@ -155,6 +148,22 @@ pub(crate) struct Curve {
 }
 
 impl Curve {
+    /// The incumbents with capacity `capacity` (per D0) and costs spread
+    /// evenly over [low, high] (per P0), the buyers' |ε| = `elasticity`.
+    pub(crate) fn banded(elasticity: f64, capacity: f64, low: f64, high: f64) -> Self {
+        Self {
+            elasticity,
+            capacity,
+            // The band as its centre and width: at the configured 0.6 and
+            // 1.4 the centre is exactly 1, so the market clears at P0
+            // (S(P0) = D0) without a rounding residue.
+            center: 0.5 * (low + high),
+            width: high - low,
+            elastic: 1.0,
+            fixed: 0.0,
+        }
+    }
+
     /// CER1d: the soda-ash curve with the glass market's link.
     pub(crate) fn linked(self, elastic: f64, fixed: f64) -> Self {
         Self {
@@ -285,6 +294,98 @@ impl Curve {
             "invalid residual market price",
         )?;
         Ok(mean)
+    }
+}
+
+/// ECON2b-1 (docs/design/econ2-merchant-prices.md): model A for a player who
+/// both sells and buys. u is the day's net quantity per D0 (sales less
+/// purchases), and the marginal price per P0 is p(u) = min(x(u), r_out):
+/// buying raises x along the incumbents' higher costs until an outside
+/// supply at r_out (without a quantity limit) takes over. One curve serves
+/// both directions and a lot is paid its integral, so selling and buying
+/// back the same day nets to zero, and a round trip over days cannot gain.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct TwoSided {
+    curve: Curve,
+    outside: f64,
+    /// u at which x(u) reaches `outside` (≤ 0): below it, p = `outside`.
+    edge: f64,
+}
+
+impl TwoSided {
+    /// `outside` (r_out) is at least 1: the market clears at P0.
+    pub(crate) fn new(curve: Curve, outside: f64) -> Self {
+        Self {
+            curve,
+            outside,
+            edge: curve.residual(outside),
+        }
+    }
+
+    /// p(u). Nonincreasing in u, any sign.
+    pub(crate) fn price(&self, u: f64) -> f64 {
+        if u <= self.edge {
+            return self.outside;
+        }
+        if u >= 0.0 {
+            return self.curve.price(u).min(self.outside);
+        }
+        // x(u) of a net buyer: residual(floor) > 0 > u > residual(outside).
+        let mut lo = self.curve.floor();
+        let mut hi = self.outside;
+        for _ in 0..SEARCH_STEPS {
+            let mid = 0.5 * (lo + hi);
+            if self.curve.residual(mid) > u {
+                lo = mid;
+            } else {
+                hi = mid;
+            }
+        }
+        hi
+    }
+
+    /// Share of the incumbents' capacity that runs at u.
+    pub(crate) fn utilization(&self, u: f64) -> f64 {
+        self.curve.utilization(self.price(u))
+    }
+
+    /// ∫ p(s) ds over [0, u] (negative for u < 0).
+    fn area(&self, u: f64, g0: f64) -> f64 {
+        if u == 0.0 {
+            return 0.0;
+        }
+        if u < self.edge {
+            return self.area(self.edge, g0) + (u - self.edge) * self.outside;
+        }
+        let x = self.price(u);
+        u * x + (g0 - self.curve.primitive_of_residual(x))
+    }
+
+    /// The mean of p over [u1, u2] in either order (p(u1) when equal).
+    pub(crate) fn mean(&self, u1: f64, u2: f64) -> Result<f64, EconomyError> {
+        require(
+            u1.is_finite() && u2.is_finite(),
+            "invalid merchant market quantity",
+        )?;
+        let start = self.price(u1);
+        if u1 == u2 {
+            return Ok(start);
+        }
+        let g0 = self.curve.primitive_of_residual(self.curve.price(0.0));
+        let end = self.price(u2);
+        let mean = (self.area(u2, g0) - self.area(u1, g0)) / (u2 - u1);
+        let mean = mean.clamp(end.min(start), end.max(start));
+        require(
+            mean.is_finite() && mean >= 0.0,
+            "invalid merchant market price",
+        )?;
+        Ok(mean)
+    }
+
+    /// Units of D0 that the outside supply meets in a purchase from u1 down
+    /// to u2 (u2 ≤ u1).
+    pub(crate) fn outside_units(&self, u1: f64, u2: f64) -> f64 {
+        (u1.min(self.edge) - u2).max(0.0)
     }
 }
 
@@ -465,6 +566,112 @@ mod tests {
         // Fewer incumbent glassworks buy less soda ash: a lower price.
         let fewer = settings(0.5).curve().linked(1.0 - share, 0.5 * share);
         assert!(fewer.price(0.0) < 1.0 && fewer.price(0.5) < c.price(0.5));
+    }
+
+    /// ECON2b-1: A1's sulfuric acid (ECON2a 2.2) and N1's ammonia.
+    fn two_sided() -> [TwoSided; 3] {
+        let acid = |p0: f64, outside: f64| TwoSided::new(settings(0.5).curve(), outside / p0);
+        [
+            acid(30.75, 84.56),
+            acid(30.75 + 28.376, 84.56 + 28.376),
+            TwoSided::new(settings(0.5).curve(), 1.0),
+        ]
+    }
+
+    #[test]
+    fn a_net_buyer_pays_the_incumbents_then_the_outside_supply() {
+        for m in two_sided() {
+            assert_eq!(m.price(0.0), 1.0);
+            let mut previous = m.price(-30.0);
+            assert_eq!(previous, m.outside);
+            for i in 0..=6000 {
+                let u = -3.0 + f64::from(i) * 0.001;
+                let p = m.price(u);
+                assert!(p <= previous + 1e-12, "u {u}: {p} > {previous}");
+                assert!(p <= m.outside);
+                if p < m.outside {
+                    // p is the residual demand's inverse.
+                    assert!((m.curve.residual(p) - u).abs() < 1e-9, "u {u}");
+                }
+                previous = p;
+            }
+            // The switch to the outside supply is continuous.
+            let e = m.edge;
+            assert!((m.price(e + 1e-12) - m.price(e - 1e-12)).abs() < 1e-9);
+        }
+        // ECON2a 2.2: in region 1 the incumbents give a buyer 1.397 D0.
+        let [acid, _, ammonia] = two_sided();
+        assert!((acid.edge + 1.397).abs() < 1e-3, "{}", acid.edge);
+        assert_eq!(ammonia.edge, 0.0);
+        assert_eq!(ammonia.price(-5.0), 1.0);
+    }
+
+    #[test]
+    fn a_two_sided_lot_is_paid_the_integral_in_either_direction() {
+        for m in two_sided() {
+            for (u1, u2) in [
+                (0.0, -0.5),
+                (0.0, -4.3),
+                (-1.0, -2.0),
+                (-3.0, -3.5),
+                (0.7, -0.9),
+                (-2.5, 1.5),
+                (0.0, 3.0),
+            ] {
+                let mean = m.mean(u1, u2).unwrap();
+                let n = 40_000;
+                let h = (u2 - u1) / f64::from(n);
+                let numeric: f64 = (0..n)
+                    .map(|i| m.price(u1 + (f64::from(i) + 0.5) * h))
+                    .sum::<f64>()
+                    / f64::from(n);
+                assert!(
+                    (mean - numeric).abs() < 1e-5 * numeric.max(1e-3),
+                    "{u1} {u2}: {mean} vs {numeric}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn selling_and_buying_back_cannot_gain() {
+        for m in two_sided() {
+            for (u, du) in [(0.0, 3.0), (0.0, -3.0), (-1.0, 0.8), (0.4, -2.0)] {
+                // Out and back along the same curve the same day: no change.
+                let out = m.mean(u, u + du).unwrap() * du;
+                let back = m.mean(u + du, u).unwrap() * -du;
+                assert!((out + back).abs() < 1e-9, "{u} {du}: {out} {back}");
+            }
+            // Buying one day (from 0 down) and selling the next (from 0 up)
+            // never gains: the purchase costs at least the sale's return.
+            for q in [0.1, 1.0, 5.0, 40.0] {
+                let paid = m.mean(0.0, -q).unwrap() * q;
+                let received = m.mean(0.0, q).unwrap() * q;
+                assert!(paid >= received - 1e-12, "{q}: {paid} < {received}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_two_sided_purchase_split_in_the_same_order_keeps_the_amount() {
+        let [m, _, _] = two_sided();
+        let (p0, d0) = (30.75, 23.93);
+        let total = 150.0;
+        let single = p0 * total * m.mean(0.0, -total / d0).unwrap();
+        for parts in [2u32, 3, 7, 50] {
+            let mut q = 0.0;
+            let mut sum = 0.0;
+            for _ in 0..parts {
+                let lot = total / f64::from(parts);
+                sum += p0 * lot * m.mean(-q / d0, -(q + lot) / d0).unwrap();
+                q += lot;
+            }
+            assert!((sum - single).abs() < 1e-6, "{parts}: {sum} vs {single}");
+        }
+        // The outside share: beyond the incumbents' 1.397 D0.
+        let beyond = m.outside_units(0.0, -total / d0) * d0;
+        assert!((beyond - (total + m.edge * d0)).abs() < 1e-9);
+        assert_eq!(m.outside_units(0.0, -1.0), 0.0);
     }
 
     #[test]

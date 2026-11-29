@@ -4,6 +4,7 @@ mod bal1;
 mod ch1b;
 mod city_markets;
 mod econ1b;
+mod econ2b;
 mod economy;
 mod exports;
 mod fat1d_soapworks;

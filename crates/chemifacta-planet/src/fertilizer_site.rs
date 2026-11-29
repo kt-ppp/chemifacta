@@ -549,7 +549,6 @@ impl World {
         let e = elements()?;
         let works_cfg = WorksSettings::bundled()?;
         let fert_cfg = FertilizerMarketSettings::bundled()?;
-        let shown_acid_price = self.merchant_prices(number)?.sulfuric_acid_per_kg;
         let economy = self.economy();
         let day_cost = works::works_day_cost(
             economy,
@@ -567,6 +566,8 @@ impl World {
             raw_price: f64,
             feed_kg: f64,
             h2so4_kg: f64,
+            /// ECON2b-1: the city's acid price for this option's day.
+            acid_price: f64,
             wet_acid_kg: f64,
             ssp_kg: f64,
             src_start: usize,
@@ -654,6 +655,7 @@ impl World {
                 raw_price,
                 feed_kg,
                 h2so4_kg,
+                acid_price: self.quoted_acid_price(number, h2so4_kg)?,
                 wet_acid_kg,
                 ssp_kg,
                 src_start,
@@ -722,7 +724,7 @@ impl World {
                 );
                 acc.costs.insert(
                     "raw:sulfuric_acid".into(),
-                    opt.h2so4_kg * shown_acid_price * per_t,
+                    opt.h2so4_kg * opt.acid_price * per_t,
                 );
                 acc.add_leg(
                     "sulfuric_acid",
@@ -826,7 +828,7 @@ impl World {
             ));
         }
 
-        let shown_acid_price = self.merchant_prices(number)?.sulfuric_acid_per_kg;
+        let shown_acid_price = self.quoted_acid_price(number, sat.h2so4_kg_per_day)?;
         let lime_price = WareSettings::bundled(Ware::Lime)?.reference_price_per_kg;
         let economy = self.economy();
         let day_cost = works::works_day_cost(
