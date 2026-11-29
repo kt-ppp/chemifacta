@@ -1,0 +1,16 @@
+# FAT1e ledger records (2026-11-30): crude glycerin recovered from the soap
+# works' spent lye (docs/process/FAT1e.md). No new properties; the
+# provisional settings are data/fat/glycerin-recovery.toml.
+schema_version = 1
+
+[[records]]
+id = "material.crude_glycerin"
+name = "crude glycerin"
+aliases = ["soap lye crude glycerine"]
+kind = "material"
+priority = "one"
+domain = "c"
+source = "project-candidates"
+[records.structure]
+description = "The spent lye of a grained soap, neutralized and boiled down in open pans until the salt crystallizes out (FAT1e): glycerol with the water, salt, sodium sulfate and other solutes left in it, about 80 % glycerol when only salt is left."
+components = ["substance.glycerol", "species.legacy_001", "species.legacy_005", "species.legacy_011", "species.legacy_012"]

@@ -149,6 +149,12 @@ t_per_person_day = 0.0851
 # Kettle pans, masonry setting, causticizers and lye vats (P).
 plant_silver_per_t_per_day = 15000
 
+# FAT1e (docs/design/fat1-soap.md, FAT1e の追加の決定): open pans, settling
+# tanks and salt filter of the glycerin recovery added to a soap works, per t
+# of fat the works takes a day. No extra crew (P).
+[glycerin_recovery]
+plant_silver_per_t_per_day = 5000
+
 # ACID2d-2 (docs/design/acid2-acids-fertilizer.md Decision 8 & 追加の決定 3, FERTMKT1a Table 5-B):
 # ammonium sulfate works (historic Feldmann still + H2SO4 saturator).
 # Crew: 2 up to 5 t/day (0.1..=5 t/day), linear to 6 at 50 t/day (P).

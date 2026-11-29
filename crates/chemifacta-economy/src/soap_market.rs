@@ -957,6 +957,19 @@ pub(crate) fn advance_day(
     Ok(deliveries)
 }
 
+/// FAT1e: a city's soapmakers as the glycerin market reads them: the
+/// incumbents' soap of the day before, the city's opening soap demand, kg a
+/// day, and that demand per person and year (None without a soap market).
+pub(crate) fn soapmakers(data: &SaveData, region: u32) -> Option<(f64, f64, f64)> {
+    let soap = data.state.market.as_ref()?.soap.as_ref()?;
+    let m = soap.markets.get(&region)?;
+    Some((
+        m.previous_incumbent_kg,
+        m.baseline_wet_kg_per_day,
+        soap.settings.kg_per_person_year,
+    ))
+}
+
 /// Share of city `Na2CO3` demand attributed to soapmakers `(baseline_share, firm_incumbent_share)`.
 pub(crate) fn soap_soda_terms(
     data: &SaveData,

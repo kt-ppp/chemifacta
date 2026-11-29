@@ -19,6 +19,7 @@ pub mod hardness;
 pub mod kettle;
 pub mod lots;
 pub mod params;
+pub mod recovery;
 pub mod view;
 pub mod works;
 

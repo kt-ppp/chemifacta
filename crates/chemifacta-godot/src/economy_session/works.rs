@@ -167,6 +167,17 @@ fn soap_arg(
         fuel,
     })
 }
+/// FAT1e 「粗グリセリン %s kg/仕込み（純分 %s %%）」「中和に使う酸」「戻した
+/// 食塩」「回収の燃料」, per batch.
+fn glycerin_view(crude_kg: f64, purity: f64, acid_kg: f64, salt_kg: f64, fuel_kg: f64) -> Value {
+    json!({
+        "crude_kg": crude_kg,
+        "purity_percent": purity * 100.0,
+        "acid_kg": acid_kg,
+        "salt_kg": salt_kg,
+        "fuel_t": fuel_kg / 1000.0,
+    })
+}
 fn soap_view(s: &SoapInput) -> Value {
     json!({
         "batch_fat_t": s.batch_fat_grams as f64 / 1_000_000.0,
@@ -241,6 +252,7 @@ fn ware_arg(ware: &GString) -> Result<chemifacta_economy::Ware, MineRefusal> {
         "glass" => Ok(chemifacta_economy::Ware::Glass),
         "lime" => Ok(chemifacta_economy::Ware::Lime),
         "bleaching_powder" => Ok(chemifacta_economy::Ware::BleachingPowder),
+        "glycerin" => Ok(chemifacta_economy::Ware::Glycerin),
         _ => Err(MineRefusal::Other(Refusal::from(err("ware")))),
     }
 }
@@ -441,6 +453,9 @@ fn record_view(w: &Works) -> Value {
             "exit_c": s.exit_k - 273.15,
             // ELEC2d: bought caustic soda in the batch, t of NaOH.
             "caustic_naoh_t": s.caustic_naoh_kg / 1000.0,
+            // FAT1e: the batch's glycerin recovery.
+            "glycerin": s.glycerin.as_ref().map(|g| glycerin_view(
+                g.crude_kg, g.purity, g.acid_kg, g.salt_kg, g.fuel_kg)),
         })),
     });
     super::electro_works::record_extras(&mut v, w);
@@ -528,6 +543,13 @@ pub(super) fn works_view(
         let e = ElementTable::builtin().ok();
         v["soapworks"] = json!({
             "input": soap_view(&st.input),
+            // FAT1e 「グリセリンの回収」: fitted, or what fitting it costs.
+            "recovery": st.recovery.as_ref().map(|r| json!({
+                "acid_short": r.acid_short,
+            })),
+            "recovery_silver": settings
+                .glycerin_recovery_silver(st.input.batch_fat_grams.div_ceil(4))
+                .unwrap_or(0),
             "in_batch": st.in_batch.as_ref().map(|b| json!({
                 "days_done": b.days_done,
                 "days_total": b.days_total,
@@ -541,6 +563,9 @@ pub(super) fn works_view(
                 "hardness_loss_soap_kg": b.hardness_loss_soap_kg,
                 "fuel_burned_t": b.fuel_burned_kg / 1000.0,
                 "batch_fuel_t": b.batch_fuel_kg / 1000.0,
+                "glycerin": b.glycerin.as_ref().map(|g| glycerin_view(
+                    g.crude_kg, g.purity, g.hydrochloric_kg + g.sulfuric_kg,
+                    g.salt_kg, g.fuel_kg)),
             })),
         });
     }
@@ -1036,6 +1061,8 @@ impl EconomySession {
                 // ELEC2d.
                 "bleaching_powder_market": ware_view(planet.economy(), chemifacta_economy::Ware::BleachingPowder, n),
                 "caustic_market": ware_view(planet.economy(), chemifacta_economy::Ware::Caustic, n),
+                // FAT1e.
+                "glycerin_market": ware_view(planet.economy(), chemifacta_economy::Ware::Glycerin, n),
                 "elec_limits": super::electro_works::limits(),
                 "fertilizer_market": fertilizer_view(planet.economy(), n),
                 "max_part_t_per_t": f64::from(settings.glass.max_part_kg_per_t) / 1000.0,
@@ -1455,6 +1482,27 @@ impl EconomySession {
         })())
     }
 
+    /// FAT1e 「グリセリンの回収を付ける」 on a soap works: `silver` paid.
+    #[func]
+    fn add_glycerin_recovery_in(
+        &mut self,
+        world: Gd<WorldSession>,
+        region: i64,
+        works_id: i64,
+    ) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
+        works_response((|| {
+            let n = region_arg(region)?;
+            let id = id_arg(works_id)?;
+            self.mine_command(world, |planet| {
+                let silver = planet.add_glycerin_recovery(n, id).map_err(works_refusal)?;
+                Ok(json!({"works_id": id, "region": n, "silver": silver}))
+            })
+        })())
+    }
+
     /// CER1d 「市場で売る」 of the region's glass or quicklime (`ware`:
     /// `glass`, `lime`): the quote (all of it, by weight; glass with its
     /// grade coefficient). Read only.
@@ -1472,6 +1520,18 @@ impl EconomySession {
                 "quality_coefficient": quote.quality_coefficient,
                 "price_per_kg": quote.base_price_per_kg * quote.demand_price_coefficient
                     * quote.quality_coefficient});
+            // FAT1e: crude glycerin is shown by its own mass; its price comes
+            // from the buyer's own measure of what is in it, which the
+            // player has not analysed (the laboratory's analysis is later).
+            if ware == chemifacta_economy::Ware::Glycerin {
+                let state = planet.region(n).map_err(crate::planet_view::refusal)?;
+                let crude_kg = state
+                    .industry()
+                    .works_item_kg(works::GLYCERIN)
+                    .map_err(err)?;
+                v["mass_kg"] = json!(crude_kg);
+                v["price_per_kg"] = json!(quote.amount as f64 / crude_kg);
+            }
             // ELEC2d.1: bleaching powder's strength, which sets its quality.
             if ware == chemifacta_economy::Ware::BleachingPowder {
                 let state = planet.region(n).map_err(crate::planet_view::refusal)?;
@@ -2941,6 +3001,14 @@ mod tests {
                     heat_total_j: 1.0e8,
                     exit_k: 450.0,
                     caustic_naoh_kg: 0.0,
+                    glycerin: Some(chemifacta_economy::regional::works::GlycerinRecord {
+                        crude_kg: 144.0,
+                        glycerol_kg: 115.2,
+                        purity: 0.8,
+                        acid_kg: 12.5,
+                        salt_kg: 245.0,
+                        fuel_kg: 300.0,
+                    }),
                 }),
                 power: None,
                 chlor_alkali: None,
@@ -2958,6 +3026,13 @@ mod tests {
             chlor_alkali: None,
         };
         let rv = record_view(&w);
+        let g = &rv["soap"]["glycerin"];
+        assert_eq!(g["crude_kg"], 144.0);
+        assert_eq!(g["purity_percent"], 80.0);
+        assert_eq!(g["acid_kg"], 12.5);
+        assert_eq!(g["salt_kg"], 245.0);
+        assert_eq!(g["fuel_t"], 0.3);
+        assert!(g.get("glycerol_kg").is_none());
         let fuel_per_t = rv["soap"]["fuel_t_per_t"].as_f64().unwrap();
         let expected = 36.0 / (749.0 / 4.0);
         assert!(

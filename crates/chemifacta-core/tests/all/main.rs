@@ -17,6 +17,7 @@ mod elec2b_chlor_alkali;
 mod elec2d_works;
 mod fat1b_soap;
 mod fat1d_works;
+mod fat1e_recovery;
 mod foundations;
 mod high_temperature;
 mod hp1b_ammonia;

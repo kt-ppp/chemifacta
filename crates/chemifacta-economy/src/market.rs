@@ -138,6 +138,9 @@ pub(crate) struct MarketState {
     pub(crate) bleaching_powder: Option<crate::ceramics_market::WareMarkets>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) caustic: Option<crate::ceramics_market::WareMarkets>,
+    /// FAT1e: crude glycerin (by its pure glycerol).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) glycerin: Option<crate::ceramics_market::WareMarkets>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) fertilizer: Option<crate::fertilizer_market::FertilizerMarkets>,
     /// FAT1d: wash-based soap market and feedstock pools.
@@ -172,6 +175,7 @@ impl MarketState {
             lime: None,
             bleaching_powder: None,
             caustic: None,
+            glycerin: None,
             fertilizer: settings.fertilizer.as_ref().map(|f| {
                 crate::fertilizer_market::new_home(settings.default_population, f)
                     .expect("validated fertilizer market settings")

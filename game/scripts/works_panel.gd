@@ -22,7 +22,7 @@ const RATE_KEYS := {"logging_camp": "works.camp.rate", "charcoal_kiln": "works.k
 ## CER1d/FAT1d/ACID2d-1/ACID2d-2: default rates for works build forms.
 const RATE_DEFAULTS := {"glassworks": 0.5, "lime_kiln": 4.0, "soap_works": 1.36, "superphosphate_works": 3.6, "ammonium_sulfate_works": 1.0}
 ## The works' warehouse items (`works_in` store) -> catalog names.
-const ITEM_KEYS := {"wood": "works.item.wood", "charcoal": "works.item.charcoal", "coke": "works.item.coke", "tar": "works.item.tar", "ammonia_liquor": "works.item.liquor", "pig_iron": "works.item.pig_iron", "slag": "works.item.slag", "glass": "works.item.glass", "quicklime": "works.item.quicklime", "soap": "works.item.soap", "tallow": "works.item.tallow", "coconut_oil": "works.item.coconut_oil", "mud_scum": "works.item.mud_scum", "phosphate_rock": "works.item.phosphate_rock", "bone_ash": "works.item.bone_ash", "superphosphate": "works.item.superphosphate", "hydrochloric_acid": "works.item.hydrochloric_acid", "ammonium_sulfate": "works.item.ammonium_sulfate", "caustic_liquor": "works.item.caustic_liquor", "caustic_soda": "works.item.caustic_soda", "bleaching_powder": "works.item.bleaching_powder", "slaked_lime": "works.item.slaked_lime"}
+const ITEM_KEYS := {"wood": "works.item.wood", "charcoal": "works.item.charcoal", "coke": "works.item.coke", "tar": "works.item.tar", "ammonia_liquor": "works.item.liquor", "pig_iron": "works.item.pig_iron", "slag": "works.item.slag", "glass": "works.item.glass", "quicklime": "works.item.quicklime", "soap": "works.item.soap", "tallow": "works.item.tallow", "coconut_oil": "works.item.coconut_oil", "mud_scum": "works.item.mud_scum", "phosphate_rock": "works.item.phosphate_rock", "bone_ash": "works.item.bone_ash", "superphosphate": "works.item.superphosphate", "hydrochloric_acid": "works.item.hydrochloric_acid", "ammonium_sulfate": "works.item.ammonium_sulfate", "caustic_liquor": "works.item.caustic_liquor", "caustic_soda": "works.item.caustic_soda", "bleaching_powder": "works.item.bleaching_powder", "slaked_lime": "works.item.slaked_lime", "crude_glycerin": "works.item.crude_glycerin"}
 ## CER1d (design 「CER1d の設計」画面): the kilns' 「燃料」 (「石炭」「木炭」「木材」),
 ## the glassworks' batch parts per tonne (label key, form default) and the
 ## glass's colour names (TODO: a name for dark green; the green's name for now).
@@ -530,7 +530,7 @@ static func error_text(refused: Dictionary, temperatures: Array = []) -> String:
 			return str(TranslationServer.translate("works.error.temperature")) % [int(limits.get("min_blast_c", 0)), int(limits.get("max_blast_c", 0))]
 		"funds": return str(TranslationServer.translate("mine.error.funds")) % Bar.grouped(str(int(error.get("required", 0))))
 		"factory_site": return str(TranslationServer.translate("mine.error.factory_site"))
-		"invalid_rate", "unknown_works", "no_byproducts", "invalid_limestone", "invalid_furnace", "no_pig_iron", "invalid_batch", "invalid_kiln", "no_glass", "no_quicklime", "invalid_superphosphate", "no_fertilizer", "invalid_soap", "no_soap", "no_mud_scum", "invalid_ammonium_sulfate", "no_ammonium_sulfate", "invalid_scrubber", "invalid_hcl_absorber", "no_tar", "no_liquor", "invalid_chlor_alkali", "anodes_new", "no_caustic", "no_bleaching_powder": return str(TranslationServer.translate("RUST_COMMON_ERROR_DATA"))
+		"invalid_rate", "unknown_works", "no_byproducts", "invalid_limestone", "invalid_furnace", "no_pig_iron", "invalid_batch", "invalid_kiln", "no_glass", "no_quicklime", "invalid_superphosphate", "no_fertilizer", "invalid_soap", "no_soap", "no_mud_scum", "invalid_ammonium_sulfate", "no_ammonium_sulfate", "invalid_scrubber", "invalid_hcl_absorber", "no_tar", "no_liquor", "invalid_chlor_alkali", "anodes_new", "no_caustic", "no_bleaching_powder", "invalid_glycerin_recovery", "no_glycerin": return str(TranslationServer.translate("RUST_COMMON_ERROR_DATA"))
 	return str(error.get("message", TranslationServer.translate("region.result.text")))
 
 
@@ -936,6 +936,7 @@ static func add_details(details: VBoxContainer, works: Dictionary, read: Diction
 				# ELEC2d: bought caustic soda in the batch (its pure NaOH).
 				if float(sd.get("caustic_naoh_t", 0.0)) > 0.0:
 					lines.append(["WorksSoapCaustic_%d", "works.soap.caustic_line", [tonnes(float(sd.caustic_naoh_t))]])
+			lines.append_array(glycerin_lines(st, sp))
 		"coke_ovens":
 			if last is Dictionary:
 				lines = [["WorksCoke_%d", "works.ovens.coke", [tonnes(float(outputs.get("coke", 0.0)))]],
@@ -1015,7 +1016,10 @@ static func add_details(details: VBoxContainer, works: Dictionary, read: Diction
 	elif kind == "superphosphate_works": notes = ["works.superphosphate.note_power", "works.superphosphate.note_fluorine"]
 	elif kind == "ammonium_sulfate_works": notes = ["works.ammonium_sulfate.note_heat"]
 	elif kind == "coke_ovens" and bool(works.get("has_scrubber", false)): notes = ["works.note.simplified", "works.ovens.scrubber_note"]
-	elif kind == "soap_works": notes = ["works.soap.note_heat", "works.soap.note_glycerin", "works.soap.note_caustic"]
+	elif kind == "soap_works":
+		# FAT1e: where the spent lye's glycerin goes.
+		var recovered: bool = works.get("soapworks", {}).get("recovery") is Dictionary
+		notes = ["works.soap.note_heat", "works.glycerin.note_recovered" if recovered else "works.soap.note_glycerin", "works.soap.note_caustic"]
 	elif kind == "power_house": notes = ["works.power.note"]
 	elif kind == "chlor_alkali_works": notes = ["works.elec.note_hydrogen", "works.elec.note_voltage"]
 	for index in notes.size():
@@ -1253,6 +1257,54 @@ static func add_soap_settings(details: VBoxContainer, works: Dictionary, read: D
 	var apply := View.button(details, str(TranslationServer.translate("mine.rate.apply")), func():
 		_command("set_soapworks_in", [id, rate.value, roundi((inputs.tallow as SpinBox).value), str(View.value(inputs.fuel))], region, func(_done: Dictionary): return str(TranslationServer.translate("works.result.rate_changed"))))
 	apply.name = "WorksSoapApply_%d" % id
+	# FAT1e 「グリセリンの回収を付ける（建設費 %s 銀）」.
+	if not state.get("recovery") is Dictionary:
+		var silver := int(state.get("recovery_silver", 0))
+		var attach := View.button(details, str(TranslationServer.translate("works.glycerin.attach_button")) % Bar.grouped(str(silver)), func(): confirm_glycerin_recovery(details, id, silver, region))
+		attach.name = "WorksGlycerinAttach_%d" % id
+
+
+## FAT1e: 「グリセリンの回収を付けます。建設費 %s 銀。よろしいですか？」, then
+## 「グリセリンの回収を付けました（%s 銀）。」.
+static func confirm_glycerin_recovery(parent: Node, id: int, silver: int, region: int) -> ConfirmationDialog:
+	var dialog := ConfirmationDialog.new()
+	dialog.name = "WorksGlycerinConfirmation"
+	dialog.title = str(TranslationServer.translate("works.name.soap_works"))
+	dialog.dialog_autowrap = true
+	dialog.max_size = Vector2i(760, 480)
+	dialog.dialog_text = str(TranslationServer.translate("works.glycerin.confirm")) % Bar.grouped(str(silver))
+	dialog.get_ok_button().text = str(TranslationServer.translate("works.glycerin.ok"))
+	dialog.get_cancel_button().text = str(TranslationServer.translate("mine.panel.cancel"))
+	View.style_dialog(dialog, preload("res://themes/instrument.tres"))
+	dialog.confirmed.connect(func():
+		dialog.queue_free()
+		_command("add_glycerin_recovery_in", [id], region, func(done: Dictionary): return str(TranslationServer.translate("works.glycerin.attached")) % Bar.grouped(str(int(done.get("silver", silver))))))
+	dialog.canceled.connect(dialog.queue_free)
+	parent.add_child(dialog)
+	dialog.popup_centered(Vector2i(520, 160))
+	return dialog
+
+
+## FAT1e: whether the last batch went without recovery for want of acid, and
+## what the recovery makes of the batch in the kettle (between batches, of the
+## last one).
+static func glycerin_lines(state: Dictionary, record: Variant) -> Array:
+	var lines: Array = []
+	var recovery: Variant = state.get("recovery")
+	if not recovery is Dictionary: return lines
+	if bool((recovery as Dictionary).get("acid_short", false)):
+		lines.append(["WorksGlycerinNoAcid_%d", "works.glycerin.reason.no_acid", []])
+	var batch: Variant = state.get("in_batch")
+	var made: Variant = null
+	if batch is Dictionary: made = (batch as Dictionary).get("glycerin")
+	elif record is Dictionary: made = (record as Dictionary).get("glycerin")
+	if made is Dictionary:
+		var g: Dictionary = made
+		lines.append(["WorksGlycerinCrude_%d", "works.glycerin.crude_line", ["%.1f" % float(g.get("crude_kg", 0.0)), "%.1f" % float(g.get("purity_percent", 0.0))]])
+		lines.append(["WorksGlycerinAcid_%d", "works.glycerin.acid_line", ["%.1f" % float(g.get("acid_kg", 0.0))]])
+		lines.append(["WorksGlycerinSalt_%d", "works.glycerin.salt_line", ["%.1f" % float(g.get("salt_kg", 0.0))]])
+		lines.append(["WorksGlycerinFuel_%d", "works.glycerin.fuel_line", [tonnes(float(g.get("fuel_t", 0.0)))]])
+	return lines
 
 
 ## 「蓄熱式の窯に改造します。建設費 %s 銀。よろしいですか？」, then

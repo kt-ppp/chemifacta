@@ -348,6 +348,24 @@ impl RegionalIndustry {
         Ok(draw)
     }
 
+    /// What `take_acid_draw` would take, without taking it.
+    pub(super) fn dry_acid_draw(&self, draw: &AcidDraw) -> Result<Stock> {
+        let mut taken = Stock::default();
+        for (source, ug, _) in &draw.parts {
+            let stock = match source {
+                AcidSource::Warehouse(id) => self.warehouse.get(id),
+                AcidSource::Depot => self.depot.get(Material::SulfuricAcid.cargo()),
+            }
+            .ok_or_else(|| error("sulfuric acid"))?;
+            let total = mass(stock)?;
+            merge(
+                &mut taken,
+                &super::super::portion(stock, (*ug).min(total), total)?,
+            )?;
+        }
+        Ok(taken)
+    }
+
     pub(super) fn take_acid_draw(&mut self, draw: &AcidDraw) -> Result<Stock> {
         let mut taken = Stock::default();
         for (source, ug, _) in &draw.parts {
