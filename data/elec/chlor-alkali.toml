@@ -1,0 +1,141 @@
+# ELEC2b diaphragm salt electrolysis and bleaching powder: settings
+# (2026-11-29). Everything here is PROVISIONAL [暫定] unless a comment says
+# otherwise; none of it is a measured property. Measured and historical inputs
+# are in data/ledger/elec2b.toml (ICT vol. VI conductivity, thermochemistry,
+# the 1 cm cement diaphragm, the 170 g/L catholyte brine and the one point of
+# hydrogen overvoltage on iron). See docs/process/ELEC2b.md.
+schema_version = 1
+classification = "provisional"
+
+[validity]
+# Cell and gas manifold pressure range [provisional], Pa.
+minimum_pa = 90000.0
+maximum_pa = 120000.0
+# Longest integration substep [simplification] and longest single run, s.
+max_substep_s = 600.0
+max_run_s = 2592000.0
+# Highest share of the pressure that water vapour may take in the leaving gas
+# (above it the liquor is boiling and the run is refused).
+max_vapor_share = 0.95
+
+[kinetics]
+# Butler-Volmer parameters [provisional]. Exchange current densities are at
+# reference_k with one activation energy for all [provisional].
+alpha = 0.5
+activation_energy_j_per_mol = 30000.0
+reference_k = 298.15
+# Chlorine on carbon: very low overvoltage (Allmand 1912 p.153, qualitative);
+# about 0.1 V at 150 A/m2 and 85 C.
+chlorine_j0_graphite_a_per_m2 = 4.0
+# Chlorine on magnetite: higher overvoltage (Allmand pp.153, 364,
+# qualitative); about 0.3 V at 150 A/m2 and 85 C.
+chlorine_j0_magnetite_a_per_m2 = 0.15
+oxygen_j0_graphite_a_per_m2 = 1.0e-3
+# Magnetite gives little oxygen (nearly pure chlorine, Allmand p.364,
+# qualitative).
+oxygen_j0_magnetite_a_per_m2 = 1.0e-5
+# Mass transfer to a gas-stirred anode, m/s.
+chloride_mass_transfer_m_per_s = 5.0e-5
+# pH of the chlorine-saturated anolyte used for the oxygen equilibrium
+# potential while it holds no free hydroxide.
+anolyte_ph = 3.0
+
+[diaphragm]
+# Effective resistance of the porous cement: the electrical resistance and the
+# diffusion path are the thickness times this factor (tortuosity over
+# porosity) [provisional].
+formation_factor = 6.0
+# Diffusion coefficient of sodium hydroxide in water at 298.15 K, scaled by
+# T / (water viscosity) [provisional].
+naoh_diffusivity_298_m2_per_s = 2.1e-9
+
+[first_generation]
+# Static cement diaphragm cell (Griesheim type). 85 C and 150 A/m2 follow the
+# design (docs/design/elec2-chloralkali.md; historically 80-90 C, 100-200 A/m2).
+temperature_k = 358.15
+current_density_a_per_m2 = 150.0
+# Anode face to diaphragm and diaphragm to cathode [provisional], m.
+anode_gap_m = 0.02
+cathode_gap_m = 0.03
+# Contacts and bus bars as an area resistance [provisional], ohm m2.
+contact_resistance_ohm_m2 = 3.0e-4
+
+[anode.carbon]
+# Anode body resistance [provisional], ohm m2.
+body_resistance_ohm_m2 = 5.0e-5
+# Share of the oxygen set free at the anode that burns carbon to CO2
+# [provisional]; the carbon falling off per carbon burnt (the crumbling
+# coefficient of the design) [provisional].
+oxygen_burn_share = 0.5
+crumble_per_burnt = 0.5
+# Share of the hydroxide reaching the anolyte that ends as chlorate; the rest
+# as oxygen [provisional].
+chlorate_share = 0.3
+wear_mol_per_faraday = 0.0
+
+[anode.magnetite]
+body_resistance_ohm_m2 = 5.0e-4
+oxygen_burn_share = 0.0
+crumble_per_burnt = 0.0
+# Magnetite makes much chlorate (Allmand p.364, qualitative) [provisional share].
+chlorate_share = 0.7
+# Mechanical wear, mol Fe3O4 per mol of electrons [provisional].
+wear_mol_per_faraday = 2.0e-5
+
+[bleach]
+# Chlorine taken up per mole of slaked lime before it stops (product about
+# 35-36 % available chlorine; the best historical grade about 43.5 %,
+# Martin) [provisional].
+max_chlorine_per_lime = 0.6
+# Share of the chlorine fed that the chamber takes up while the lime has room
+# (design: recovery 95 %) [provisional].
+chlorine_recovery = 0.95
+# Above 55 C the strength falls (Lunge III pp.169-170: up to 55 C
+# acceptable); first-order loss to chlorate with k = k_ref ((T - onset) /
+# (reference - onset))^2 [provisional].
+decomposition_onset_k = 328.15
+decomposition_reference_k = 363.15
+decomposition_rate_per_h_at_reference = 0.5
+minimum_k = 273.15
+maximum_k = 373.15
+# The bench's slaked lime carries 4 % more water than Ca(OH)2 (Martin p.45,
+# historical), as free water per mass of hydroxide.
+slaked_lime_free_water_per_hydroxide_mass = 0.04
+
+[bench]
+# Laboratory stocks and apparatus [provisional].
+salt_kg = 2.0
+water_kg = 3.0
+slaked_lime_kg = 0.5
+magnetite_anode_kg = 0.4
+carbon_anode_kg = 0.2
+iron_cathode_kg = 0.3
+cell_area_m2 = 0.01
+max_current_a = 5.0
+# Titrations (Sutton 1896: normal acid, decinormal silver nitrate and
+# thiosulphate); flask and aliquot volumes [provisional], L.
+standard_acid_mol_per_l = 1.0
+silver_nitrate_mol_per_l = 0.1
+thiosulfate_mol_per_l = 0.1
+alkali_flask_l = 0.25
+alkali_aliquot_l = 0.1
+chloride_aliquot_l = 0.01
+bleach_flask_l = 1.0
+bleach_aliquot_l = 0.02
+minimum_sample_kg = 0.001
+maximum_sample_kg = 0.05
+# Gas taken from the gas holder into the burette for absorption, m3.
+gas_sample_m3 = 1.0e-4
+burette_resolution_m3 = 5.0e-8
+burette_half_width_m3 = 3.0e-8
+
+[timing]
+# RT1 bench durations [provisional], s. A run also takes its own duration
+# after the cell is brought to temperature.
+prepare_brine_s = 600.0
+assemble_s = 900.0
+heat_s = 1800.0
+analyse_gas_s = 1800.0
+titrate_catholyte_s = 1800.0
+absorb_setup_s = 600.0
+assay_bleach_s = 1200.0

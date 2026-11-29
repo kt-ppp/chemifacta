@@ -27,6 +27,10 @@ use chemifacta_core::{
             ElectrolysisDriveMode, ElectrolysisReport, ThermalMode, battery_ocv_and_resistance,
             discharge_battery, electrolyze_with_battery,
         },
+        chlor_alkali::{
+            DiaphragmCell,
+            view::{self as salt_view, ChlorAlkaliLotView, DiaphragmCellView},
+        },
         gas_volume_dry_m3, gas_volume_wet_m3, lots,
         params::{ELECTRO_SOURCE, PHREEQC_SOURCE, params},
         view::{ElecCellView, ElecLotView, view_daniell_cell, view_electrolysis_cell, view_lot},
@@ -74,6 +78,8 @@ pub enum ElectrodeSide {
 pub enum ElectroCellSlot {
     Daniell(Box<DaniellCell>),
     Electrolysis(Box<ElectrolysisCell>),
+    /// ELEC2b: the diaphragm salt cell.
+    Diaphragm(Box<DiaphragmCell>),
 }
 
 impl ElectroCellSlot {
@@ -82,6 +88,7 @@ impl ElectroCellSlot {
         let lots: Vec<&Lot> = match self {
             Self::Daniell(c) => vec![&c.anode, &c.cathode, &c.anolyte, &c.catholyte],
             Self::Electrolysis(c) => vec![&c.anode, &c.cathode, &c.bath],
+            Self::Diaphragm(c) => return c.element_mol(elements),
         };
         for lot in lots {
             for (k, v) in lot.element_mol(elements)? {
@@ -100,6 +107,7 @@ impl ElectroCellSlot {
             Self::Electrolysis(c) => Ok(c.anode.charge(elements)?
                 + c.cathode.charge(elements)?
                 + c.bath.charge(elements)?),
+            Self::Diaphragm(c) => c.charge(elements),
         }
     }
 
@@ -116,6 +124,7 @@ impl ElectroCellSlot {
                 c.cathode.validate(elements)?;
                 c.bath.validate(elements)?;
             }
+            Self::Diaphragm(c) => c.validate(elements)?,
         }
         Ok(())
     }
@@ -126,6 +135,11 @@ impl ElectroCellSlot {
 pub enum ElectroObservation {
     Lot(ElecLotView),
     Cell(ElecCellView),
+    /// ELEC2b: the salt cell, a lot of its materials, or something seen while
+    /// working with it.
+    DiaphragmCell(DiaphragmCellView),
+    SaltLot(ChlorAlkaliLotView),
+    SaltEvent(crate::chlor_alkali::ChlorAlkaliEvent),
 }
 
 /// Backend evaluation truth (redacted from `StepResult::player_view`).
@@ -181,6 +195,8 @@ pub enum ElectroEvaluation {
     Observe {
         duration_s: f64,
     },
+    /// ELEC2b salt cell, analyses and bleaching powder.
+    ChlorAlkali(Box<crate::chlor_alkali::ChlorAlkaliEvaluation>),
 }
 
 impl ElectroEvaluation {
@@ -194,12 +210,13 @@ impl ElectroEvaluation {
                 atmosphere_exchange_mol,
                 ..
             } => atmosphere_exchange_mol.clone(),
+            Self::ChlorAlkali(e) => e.atmosphere_exchange(),
             _ => BTreeMap::new(),
         }
     }
 }
 
-fn core(e: CoreError) -> LabError {
+pub(crate) fn core(e: CoreError) -> LabError {
     match e {
         CoreError::Input(m) | CoreError::Range(m) | CoreError::Solve(m) => {
             LabError::Invalid(m.to_owned())
@@ -368,7 +385,7 @@ pub fn panel_lab(seed: u64) -> Result<Lab, LabError> {
     Lab::new_electro(panel_bench()?, seed)
 }
 
-fn reading(
+pub(crate) fn reading(
     b: &Bench,
     truth: f64,
     unit: Unit,
@@ -430,7 +447,7 @@ fn remove_and_build_bank(
                 .ok_or_else(|| LabError::MissingVessel(id.clone()))?;
             match slot {
                 ElectroCellSlot::Daniell(c) => row.push((**c).clone()),
-                ElectroCellSlot::Electrolysis(_) => {
+                ElectroCellSlot::Electrolysis(_) | ElectroCellSlot::Diaphragm(_) => {
                     return Err(LabError::Invalid(format!(
                         "cell {id} is an electrolysis cell, not a Daniell battery cell"
                     )));
@@ -451,7 +468,7 @@ fn commit_bank(b: &mut Bench, strings: &[Vec<String>], updated: Vec<Vec<DaniellC
     }
 }
 
-fn take_lot_portions(
+pub(crate) fn take_lot_portions(
     lab: &Lab,
     b: &mut Bench,
     requests: &[(&str, f64)],
@@ -482,7 +499,7 @@ fn take_lot_portions(
     Ok(taken)
 }
 
-fn check_cell_or_lot_empty(b: &Bench, id: &str) -> Result<(), LabError> {
+pub(crate) fn check_cell_or_lot_empty(b: &Bench, id: &str) -> Result<(), LabError> {
     if b.lots.contains_key(id) || b.vessels.contains_key(id) || b.electro_cells.contains_key(id) {
         return Err(LabError::Invalid(format!("container {id} is not empty")));
     }
@@ -805,7 +822,7 @@ impl Lab {
             .ok_or_else(|| LabError::MissingVessel(cell_id.into()))?
         {
             ElectroCellSlot::Electrolysis(c) => (**c).clone(),
-            ElectroCellSlot::Daniell(_) => {
+            ElectroCellSlot::Daniell(_) | ElectroCellSlot::Diaphragm(_) => {
                 return Err(LabError::Invalid(
                     "target electrolysis container must be an electrolysis cell".into(),
                 ));
@@ -904,7 +921,7 @@ impl Lab {
             .ok_or_else(|| LabError::MissingVessel(cell_id.into()))?
         {
             ElectroCellSlot::Electrolysis(c) => (**c).clone(),
-            ElectroCellSlot::Daniell(_) => {
+            ElectroCellSlot::Daniell(_) | ElectroCellSlot::Diaphragm(_) => {
                 return Err(LabError::Invalid(
                     "target electrolysis container must be an electrolysis cell".into(),
                 ));
@@ -994,13 +1011,20 @@ impl Lab {
             .ok_or_else(|| LabError::MissingVessel(cell_id.into()))?
         {
             ElectroCellSlot::Daniell(c) => match side {
-                ElectrodeSide::Anode => &c.anode,
-                ElectrodeSide::Cathode => &c.cathode,
+                ElectrodeSide::Anode => c.anode.clone(),
+                ElectrodeSide::Cathode => c.cathode.clone(),
             },
             ElectroCellSlot::Electrolysis(c) => match side {
-                ElectrodeSide::Anode => &c.anode,
-                ElectrodeSide::Cathode => &c.cathode,
+                ElectrodeSide::Anode => c.anode.clone(),
+                ElectrodeSide::Cathode => c.cathode.clone(),
             },
+            ElectroCellSlot::Diaphragm(c) => {
+                let [anode, cathode, _, _] = c.lots();
+                match side {
+                    ElectrodeSide::Anode => anode,
+                    ElectrodeSide::Cathode => cathode,
+                }
+            }
         };
         let mass_kg = lot.mass_kg(elements).map_err(core)?;
         let duration_s = params().map_err(core)?.timing.weigh_electrode_s;
@@ -1116,6 +1140,16 @@ impl Lab {
                 b.lots.insert(cathode_out.into(), c.cathode);
                 b.lots.insert(anolyte_out.into(), c.bath);
             }
+            ElectroCellSlot::Diaphragm(c) => {
+                let c_out = catholyte_out.ok_or_else(|| {
+                    LabError::Invalid("disassembling a salt cell requires catholyte_out".into())
+                })?;
+                let [anode, cathode, anolyte, catholyte] = c.lots();
+                b.lots.insert(anode_out.into(), anode);
+                b.lots.insert(cathode_out.into(), cathode);
+                b.lots.insert(anolyte_out.into(), anolyte);
+                b.lots.insert(c_out.into(), catholyte);
+            }
         }
         let duration_s = params().map_err(core)?.timing.disassemble_cell_s;
         self.advance(b, duration_s)?;
@@ -1138,16 +1172,22 @@ impl Lab {
         self.electro()?;
         let elements = &self.chemistry.elements;
         let obs = if let Some(slot) = b.electro_cells.get(target) {
-            let cv = match slot {
-                ElectroCellSlot::Daniell(c) => view_daniell_cell(c, elements).map_err(core)?,
-                ElectroCellSlot::Electrolysis(c) => {
-                    view_electrolysis_cell(c, elements).map_err(core)?
+            match slot {
+                ElectroCellSlot::Daniell(c) => {
+                    ElectroObservation::Cell(view_daniell_cell(c, elements).map_err(core)?)
                 }
-            };
-            ElectroObservation::Cell(cv)
+                ElectroCellSlot::Electrolysis(c) => {
+                    ElectroObservation::Cell(view_electrolysis_cell(c, elements).map_err(core)?)
+                }
+                ElectroCellSlot::Diaphragm(c) => {
+                    ElectroObservation::DiaphragmCell(salt_view::view_cell(c))
+                }
+            }
         } else if let Some(lot) = b.lots.get(target) {
-            let lv = view_lot(lot, elements).map_err(core)?;
-            ElectroObservation::Lot(lv)
+            match salt_view::view_lot(lot, elements).map_err(core)? {
+                Some(seen) => ElectroObservation::SaltLot(seen),
+                None => ElectroObservation::Lot(view_lot(lot, elements).map_err(core)?),
+            }
         } else {
             return Err(LabError::MissingVessel(target.into()));
         };

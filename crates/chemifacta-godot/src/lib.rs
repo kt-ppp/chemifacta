@@ -9,6 +9,7 @@ use godot::prelude::*;
 mod background;
 mod ceramics_session;
 mod challenge_session;
+mod chlor_alkali_session;
 mod economy_session;
 mod elec_session;
 mod fertilizer_session;

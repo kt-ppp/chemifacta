@@ -1,0 +1,649 @@
+# ELEC2b ledger records (2026-11-29): diaphragm salt electrolysis and bleaching powder.
+# Conductivity tables read from the page images of International Critical Tables vol. VI
+# (1929); thermochemistry from USGS B2131 and the pinned USGS PHREEQC llnl.dat; three
+# historical inputs of the first-generation diaphragm cell from Allmand (1912).
+schema_version = 1
+
+[[records]]
+id = "substance.chlorine"
+name = "chlorine"
+aliases = ["chlorine gas"]
+kind = "molecule"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+formula = "Cl2"
+phase = "g"
+description = "Chlorine Cl2(g) (USGS B2131 reference state)."
+components = []
+
+[[records]]
+id = "aqueous.chlorate_ion"
+name = "chlorate ion"
+aliases = []
+kind = "ion"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+formula = "ClO3-"
+phase = "aq"
+description = "Chlorate ion ClO3-(aq)."
+components = []
+
+[[records]]
+id = "substance.bleaching_powder_compound"
+name = "calcium chloride hypochlorite monohydrate"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+formula = "CaCl2O.H2O"
+phase = "s"
+description = "The hypochlorite compound of bleaching powder, written CaCl(OCl)·H2O (CHEMIFACTA model compound, ELEC2b)."
+components = []
+
+[[records]]
+id = "substance.calcium_chlorate"
+name = "calcium chlorate"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+formula = "Ca(ClO3)2"
+phase = "s"
+description = "Calcium chlorate Ca(ClO3)2(s), formed when overheated bleaching powder decomposes."
+components = []
+
+[[records]]
+id = "material.aqueous_sodium_chloride"
+name = "aqueous sodium chloride"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "Sodium chloride in water (ELEC2b conductivity)."
+components = ["species.legacy_005", "species.legacy_011", "species.legacy_001"]
+
+[[records]]
+id = "material.aqueous_sodium_hydroxide"
+name = "aqueous sodium hydroxide"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "Sodium hydroxide in water (ELEC2b conductivity)."
+components = ["species.legacy_005", "species.legacy_004", "species.legacy_001"]
+
+[[records]]
+id = "material.common_salt_brine"
+name = "common salt brine"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "Brine made from solid salt and water; undissolved salt stays solid (ELEC2b)."
+components = ["species.legacy_001", "species.legacy_005", "species.legacy_011", "species.legacy_020"]
+
+[[records]]
+id = "material.diaphragm_anolyte"
+name = "diaphragm cell anolyte"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "Anode compartment liquor of the diaphragm salt cell, with undissolved salt and anode crumbs (ELEC2b)."
+components = ["species.legacy_001", "species.legacy_005", "species.legacy_011", "species.legacy_003", "species.legacy_004", "aqueous.chlorate_ion", "species.legacy_020", "species.legacy_056", "substance.magnetite"]
+
+[[records]]
+id = "material.diaphragm_catholyte"
+name = "diaphragm cell catholyte"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "Cathode compartment liquor of the diaphragm salt cell: caustic soda in brine, with any salted-out salt (ELEC2b)."
+components = ["species.legacy_001", "species.legacy_005", "species.legacy_011", "species.legacy_004", "species.legacy_020"]
+
+[[records]]
+id = "material.chlor_alkali_anode_gas"
+name = "diaphragm cell anode gas"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "Gas from the anode compartment: chlorine with oxygen, carbon dioxide and water vapor (ELEC2b)."
+components = ["substance.chlorine", "species.legacy_053", "species.legacy_015", "species.legacy_002"]
+
+[[records]]
+id = "material.bleaching_powder"
+name = "bleaching powder"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "Slaked lime that has taken up chlorine, with unreacted lime, water, carbonate and decomposition products (ELEC2b)."
+components = ["substance.bleaching_powder_compound", "species.legacy_025", "species.legacy_001", "species.legacy_023", "species.legacy_026", "substance.calcium_chlorate"]
+
+[[records]]
+id = "material.magnetite_electrode"
+name = "magnetite anode"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "Cast magnetite Fe3O4 anode of the diaphragm cell (ELEC2b)."
+components = ["substance.magnetite"]
+
+[[records]]
+id = "material.iron_electrode"
+name = "iron cathode"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "Sheet iron cathode of the diaphragm cell (ELEC2b)."
+components = ["substance.iron"]
+
+[[records]]
+id = "material.cement_diaphragm"
+name = "porous cement diaphragm"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "Porous cement box that separates the anode compartment of the static diaphragm cell (ELEC2b)."
+components = []
+
+[[sources]]
+id = "ict-vol6-1929"
+citation = "International Critical Tables of Numerical Data, Physics, Chemistry and Technology, vol. VI (National Research Council; McGraw-Hill, 1929; copyright 1928 National Academy of Sciences). Electrical conductivity of aqueous solutions: ionic conductivity (p.230, Table 3), Part I (E.W. Washburn and A. Klemenc, pp.230-240), Part II (H.C. Parker and A. Klemenc, pp.241-255)"
+url = "https://archive.org/details/internationalcri0006nati_m5p7"
+retrieved = "2026-11-29"
+revision = "Internet Archive scan, PDF 50,948,572 bytes"
+sha256 = "55aae5f3e061a68aaffd7ac32cab9da63e7170009b337a646975854649215ab0"
+permission = "cleared"
+terms_quote = "On January 1, 2025, thousands of copyrighted works from 1929 will enter the US public domain"
+terms_url = "https://web.law.duke.edu/cspd/publicdomainday/2025/"
+scope = "Every value read from the page images and enlarged crops of pp.230, 233, 239, 247 and 254. Published 1929, public domain in the United States (the coordinator's decision of 2026-11-29; terms outside the US not checked: several contributors died after 1956). Only the numbers below are transcribed, converted to SI (printed S cm2/mol x 1e-4); no text, table layout or page image is distributed."
+
+[[sources]]
+id = "allmand-1912"
+citation = "Allmand, A.J. (1912), The Principles of Applied Electrochemistry (London: Arnold)"
+url = "https://archive.org/details/principlesofappl00allmrich"
+retrieved = "2026-11-29"
+revision = "Internet Archive OCR text of the item"
+sha256 = "b031c5761c3d551e04d9a890455201d27215fbb42fc04143f05b71fc3cdcbeb4"
+permission = "cleared"
+terms_quote = "On January 1, 2025, thousands of copyrighted works from 1929 will enter the US public domain"
+terms_url = "https://web.law.duke.edu/cspd/publicdomainday/2025/"
+scope = "Item marked NOT_IN_COPYRIGHT; values read on the page images of pp.119 and 362-364 (docs/process/ELEC2a.md); the SHA-256 is of the OCR text. Published 1912, public domain in the United States (works published before 1930 were already in the public domain on the quoted date). Used: the hydrogen overvoltage on iron at 1000 A/m2 and 22 C in NaCl with 0.01 N NaOH (p.119), the 1 cm cement diaphragm boxes of the Griesheim cell (p.363) and the 3 N, 170 g/L salt brine the cathode compartment starts with (p.364). Only numbers are transcribed."
+
+[[sources]]
+id = "sutton-1896"
+citation = "Sutton, F. (1896), A Systematic Handbook of Volumetric Analysis, 7th ed. (London: Churchill)"
+url = "https://archive.org/details/systemhandbook00suttrich"
+retrieved = "2026-11-29"
+revision = "7th edition, Internet Archive PDF 56,107,333 bytes"
+sha256 = "0a4991a75fdb2b0403e7fdf2dd974b204e150ec94168864e377385996ba8c136"
+permission = "cleared"
+terms_quote = "On January 1, 2025, thousands of copyrighted works from 1929 will enter the US public domain"
+terms_url = "https://web.law.duke.edu/cspd/publicdomainday/2025/"
+scope = "Item marked NOT_IN_COPYRIGHT; procedures read from the OCR text: caustic alkali with normal acid (section 17), chloride with decinormal silver nitrate and chromate (Mohr), available chlorine of bleaching powder by Bunsen's iodine method with potassium iodide, acetic acid and decinormal thiosulphate (section 55, pp.164-165). Published 1896, public domain in the United States (already so on the quoted date). Only the procedures' reactions, standard solution strengths and the statement that chlorate does not affect the acetic acid iodine method are used; no values enter the data."
+
+[[properties]]
+id = "usgs.sodium_ion.formation_enthalpy"
+record = "species.legacy_005"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.6 (PDF p.12); Na+ (AQUEOUS ION); column formation_enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [-240300.0]
+notes = "Na+(aq) standard state m = 1 at 298.15 K."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.chlorine.formation_enthalpy"
+record = "substance.chlorine"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.6 (PDF p.12); CHLORINE (REFERENCE STATE) Cl2 ideal gas"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [0.0]
+notes = "Reference state."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.chlorine.entropy"
+record = "substance.chlorine"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.81 (PDF p.87); CHLORINE (REFERENCE STATE), column So"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 223.08, 300.0, 223.29, 400.0, 233.26]
+notes = "Cl2 ideal gas at 100 kPa."
+[properties.validity]
+temperature_k = { min = 298.15, max = 400.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.chlorine.heat_capacity"
+record = "substance.chlorine"
+quantity = "heat_capacity"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.81 (PDF p.87); CHLORINE (REFERENCE STATE), column Cp"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 33.95, 300.0, 33.98, 400.0, 35.28]
+notes = "Cl2 ideal gas."
+[properties.validity]
+temperature_k = { min = 298.15, max = 400.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "llnl.chlorate_ion.formation_enthalpy"
+record = "aqueous.chlorate_ion"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-phreeqc-llnl"
+locator = "llnl.dat line 918 (comment of the reaction 1.5 O2 + Cl- = ClO3-: Enthalpy of formation -24.85 kcal/mol)"
+permission = "cleared"
+classification = "estimated"
+evaluated = false
+legacy = false
+model = "scalar"
+values = [-103972.40000000001]
+notes = "ClO3-(aq): -24.85 kcal/mol x 4184 J/kcal. Consistent with the reaction's delta_H 81.3077 kJ/mol using llnl.dat's O2(aq) reference species. Used only for the heat of chlorate formed in the anode compartment."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "ict6.nacl.conductivity.c0500"
+record = "material.aqueous_sodium_chloride"
+quantity = "equivalent_conductivity_0.5_mol_per_l"
+unit = "S m2/mol"
+source = "ict-vol6-1929"
+locator = "ICT vol. VI p.233, Part I Table 2, NaCl, C = 500"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [273.15, 0.00518, 291.15, 0.008076, 298.15, 0.009331, 323.15, 0.01419, 373.15, 0.02744]
+notes = "Equivalent conductivity at C mol per litre of solution at the temperature; printed in S cm2/mol (10^6 kappa / C with C in mmol/L), recorded here x 1e-4."
+[properties.validity]
+temperature_k = { min = 273.15, max = 373.15 }
+pressure_pa = { min = 101325.0, max = 101325.0 }
+
+[[properties]]
+id = "ict6.nacl.conductivity.c1000"
+record = "material.aqueous_sodium_chloride"
+quantity = "equivalent_conductivity_1_mol_per_l"
+unit = "S m2/mol"
+source = "ict-vol6-1929"
+locator = "ICT vol. VI p.233, Part I Table 2, NaCl, C = 1000"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [273.15, 0.00475, 291.15, 0.007419, 373.15, 0.02475]
+notes = "Equivalent conductivity at C mol per litre of solution at the temperature; printed in S cm2/mol (10^6 kappa / C with C in mmol/L), recorded here x 1e-4."
+[properties.validity]
+temperature_k = { min = 273.15, max = 373.15 }
+pressure_pa = { min = 101325.0, max = 101325.0 }
+
+[[properties]]
+id = "ict6.nacl.conductivity.c2000"
+record = "material.aqueous_sodium_chloride"
+quantity = "equivalent_conductivity_2_mol_per_l"
+unit = "S m2/mol"
+source = "ict-vol6-1929"
+locator = "ICT vol. VI p.239, Part I Table 3, NaCl, C = 2000"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [273.15, 0.00414, 291.15, 0.006466, 373.15, 0.02097]
+notes = "Equivalent conductivity at C mol per litre of solution at the temperature; printed in S cm2/mol (10^6 kappa / C with C in mmol/L), recorded here x 1e-4."
+[properties.validity]
+temperature_k = { min = 273.15, max = 373.15 }
+pressure_pa = { min = 101325.0, max = 101325.0 }
+
+[[properties]]
+id = "ict6.nacl.conductivity.c3000"
+record = "material.aqueous_sodium_chloride"
+quantity = "equivalent_conductivity_3_mol_per_l"
+unit = "S m2/mol"
+source = "ict-vol6-1929"
+locator = "ICT vol. VI p.239, Part I Table 3, NaCl, C = 3000"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [273.15, 0.00365, 291.15, 0.00564, 373.15, 0.01841]
+notes = "Equivalent conductivity at C mol per litre of solution at the temperature; printed in S cm2/mol (10^6 kappa / C with C in mmol/L), recorded here x 1e-4."
+[properties.validity]
+temperature_k = { min = 273.15, max = 373.15 }
+pressure_pa = { min = 101325.0, max = 101325.0 }
+
+[[properties]]
+id = "ict6.nacl.conductivity.c4000"
+record = "material.aqueous_sodium_chloride"
+quantity = "equivalent_conductivity_4_mol_per_l"
+unit = "S m2/mol"
+source = "ict-vol6-1929"
+locator = "ICT vol. VI p.239, Part I Table 3, NaCl, C = 4000"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [273.15, 0.00315, 373.15, 0.01646]
+notes = "Equivalent conductivity at C mol per litre of solution at the temperature; printed in S cm2/mol (10^6 kappa / C with C in mmol/L), recorded here x 1e-4. At 18 C the page prints 4000 | 42.6, which does not fit its neighbours and matches a value at 5000 mol per m3 (docs/process/ELEC2b.md); it is not transcribed here."
+[properties.validity]
+temperature_k = { min = 273.15, max = 373.15 }
+pressure_pa = { min = 101325.0, max = 101325.0 }
+
+[[properties]]
+id = "ict6.nacl.conductivity.c5000"
+record = "material.aqueous_sodium_chloride"
+quantity = "equivalent_conductivity_5_mol_per_l"
+unit = "S m2/mol"
+source = "ict-vol6-1929"
+locator = "ICT vol. VI p.239, Part I Table 3, NaCl, 0 C, C = 5000"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [0.00266]
+notes = "Equivalent conductivity at C mol per litre of solution at the temperature; printed in S cm2/mol (10^6 kappa / C with C in mmol/L), recorded here x 1e-4. The page also prints 25 C 5000 | 44.7, which does not fit the neighbouring temperatures; not transcribed."
+[properties.validity]
+temperature_k = { min = 273.15, max = 273.15 }
+pressure_pa = { min = 101325.0, max = 101325.0 }
+
+[[properties]]
+id = "ict6.nacl.conductivity.c5500"
+record = "material.aqueous_sodium_chloride"
+quantity = "equivalent_conductivity_5.5_mol_per_l"
+unit = "S m2/mol"
+source = "ict-vol6-1929"
+locator = "ICT vol. VI p.239, Part I Table 3, NaCl, 0 C, C = 5500"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [0.00246]
+notes = "Equivalent conductivity at C mol per litre of solution at the temperature; printed in S cm2/mol (10^6 kappa / C with C in mmol/L), recorded here x 1e-4."
+[properties.validity]
+temperature_k = { min = 273.15, max = 273.15 }
+pressure_pa = { min = 101325.0, max = 101325.0 }
+
+[[properties]]
+id = "ict6.naoh.conductivity.c1000"
+record = "material.aqueous_sodium_hydroxide"
+quantity = "equivalent_conductivity_1_mol_per_l"
+unit = "S m2/mol"
+source = "ict-vol6-1929"
+locator = "ICT vol. VI p.247, Part II Table 2, NaOH, C = 1000"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [273.15, 0.01047, 291.15, 0.01584, 323.15, 0.02606, 373.15, 0.04068]
+notes = "Equivalent conductivity at C mol per litre of solution at the temperature; printed in S cm2/mol (10^6 kappa / C with C in mmol/L), recorded here x 1e-4."
+[properties.validity]
+temperature_k = { min = 273.15, max = 373.15 }
+pressure_pa = { min = 101325.0, max = 101325.0 }
+
+[[properties]]
+id = "ict6.naoh.conductivity.c2000"
+record = "material.aqueous_sodium_hydroxide"
+quantity = "equivalent_conductivity_2_mol_per_l"
+unit = "S m2/mol"
+source = "ict-vol6-1929"
+locator = "ICT vol. VI p.254, Part II Table 3, NaOH, C = 2000"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [273.15, 0.0084, 291.15, 0.01294, 323.15, 0.02182, 373.15, 0.0347]
+notes = "Equivalent conductivity at C mol per litre of solution at the temperature; printed in S cm2/mol (10^6 kappa / C with C in mmol/L), recorded here x 1e-4. The 0, 50 and 100 C values are printed in parentheses (less certain)."
+[properties.validity]
+temperature_k = { min = 273.15, max = 373.15 }
+pressure_pa = { min = 101325.0, max = 101325.0 }
+
+[[properties]]
+id = "ict6.naoh.conductivity.c3000"
+record = "material.aqueous_sodium_hydroxide"
+quantity = "equivalent_conductivity_3_mol_per_l"
+unit = "S m2/mol"
+source = "ict-vol6-1929"
+locator = "ICT vol. VI p.254, Part II Table 3, NaOH, C = 3000"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [273.15, 0.00669, 291.15, 0.01042, 323.15, 0.01849, 373.15, 0.03044]
+notes = "Equivalent conductivity at C mol per litre of solution at the temperature; printed in S cm2/mol (10^6 kappa / C with C in mmol/L), recorded here x 1e-4."
+[properties.validity]
+temperature_k = { min = 273.15, max = 373.15 }
+pressure_pa = { min = 101325.0, max = 101325.0 }
+
+[[properties]]
+id = "ict6.naoh.conductivity.c4000"
+record = "material.aqueous_sodium_hydroxide"
+quantity = "equivalent_conductivity_4_mol_per_l"
+unit = "S m2/mol"
+source = "ict-vol6-1929"
+locator = "ICT vol. VI p.254, Part II Table 3, NaOH, C = 4000"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [273.15, 0.00529, 291.15, 0.00867, 323.15, 0.01582, 373.15, 0.0276]
+notes = "Equivalent conductivity at C mol per litre of solution at the temperature; printed in S cm2/mol (10^6 kappa / C with C in mmol/L), recorded here x 1e-4."
+[properties.validity]
+temperature_k = { min = 273.15, max = 373.15 }
+pressure_pa = { min = 101325.0, max = 101325.0 }
+
+[[properties]]
+id = "ict6.naoh.conductivity.c5000"
+record = "material.aqueous_sodium_hydroxide"
+quantity = "equivalent_conductivity_5_mol_per_l"
+unit = "S m2/mol"
+source = "ict-vol6-1929"
+locator = "ICT vol. VI p.254, Part II Table 3, NaOH, C = 5000"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [273.15, 0.00407, 291.15, 0.00689, 323.15, 0.01339, 373.15, 0.0247]
+notes = "Equivalent conductivity at C mol per litre of solution at the temperature; printed in S cm2/mol (10^6 kappa / C with C in mmol/L), recorded here x 1e-4."
+[properties.validity]
+temperature_k = { min = 273.15, max = 373.15 }
+pressure_pa = { min = 101325.0, max = 101325.0 }
+
+[[properties]]
+id = "ict6.naoh.conductivity.c6000"
+record = "material.aqueous_sodium_hydroxide"
+quantity = "equivalent_conductivity_6_mol_per_l"
+unit = "S m2/mol"
+source = "ict-vol6-1929"
+locator = "ICT vol. VI p.254, Part II Table 3, NaOH, C = 6000"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [273.15, 0.00305, 291.15, 0.00542, 323.15, 0.01129, 373.15, 0.02202]
+notes = "Equivalent conductivity at C mol per litre of solution at the temperature; printed in S cm2/mol (10^6 kappa / C with C in mmol/L), recorded here x 1e-4."
+[properties.validity]
+temperature_k = { min = 273.15, max = 373.15 }
+pressure_pa = { min = 101325.0, max = 101325.0 }
+
+[[properties]]
+id = "ict6.ion.sodium.conductance_18c"
+record = "species.legacy_005"
+quantity = "limiting_ion_conductance"
+unit = "S m2/mol"
+source = "ict-vol6-1929"
+locator = "ICT vol. VI p.230, Table 3, Na"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [0.004316]
+notes = "Limiting ion conductance at 18 C, printed in S cm2/mol and recorded x 1e-4; used only for the transport numbers of hydroxide in NaOH and chloride in NaCl (temperature dependence not applied)."
+[properties.validity]
+temperature_k = { min = 291.15, max = 291.15 }
+pressure_pa = { min = 101325.0, max = 101325.0 }
+
+[[properties]]
+id = "ict6.ion.hydroxide.conductance_18c"
+record = "species.legacy_004"
+quantity = "limiting_ion_conductance"
+unit = "S m2/mol"
+source = "ict-vol6-1929"
+locator = "ICT vol. VI p.230, Table 3, OH"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [0.01738]
+notes = "Limiting ion conductance at 18 C, printed in S cm2/mol and recorded x 1e-4; used only for the transport numbers of hydroxide in NaOH and chloride in NaCl (temperature dependence not applied)."
+[properties.validity]
+temperature_k = { min = 291.15, max = 291.15 }
+pressure_pa = { min = 101325.0, max = 101325.0 }
+
+[[properties]]
+id = "ict6.ion.chloride.conductance_18c"
+record = "species.legacy_011"
+quantity = "limiting_ion_conductance"
+unit = "S m2/mol"
+source = "ict-vol6-1929"
+locator = "ICT vol. VI p.230, Table 3, Cl"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [0.006524]
+notes = "Limiting ion conductance at 18 C, printed in S cm2/mol and recorded x 1e-4; used only for the transport numbers of hydroxide in NaOH and chloride in NaCl (temperature dependence not applied)."
+[properties.validity]
+temperature_k = { min = 291.15, max = 291.15 }
+pressure_pa = { min = 101325.0, max = 101325.0 }
+
+[[properties]]
+id = "allmand.iron.hydrogen_overpotential_point"
+record = "material.iron_electrode"
+quantity = "hydrogen_overpotential_point"
+unit = "A/m2, V, K"
+source = "allmand-1912"
+locator = "Allmand 1912 p.119: iron cathode in NaCl with 0.01 N NaOH, 22 C, 1000 A/m2, overvoltage 0.55 V"
+permission = "cleared"
+classification = "measured"
+evaluated = false
+legacy = false
+model = "parameters"
+values = [1000.0, 0.55, 295.15]
+notes = "One measured point (current density, overvoltage, temperature). The model's exchange current density of iron is derived from it with an assumed transfer coefficient and activation energy."
+[properties.validity]
+temperature_k = { min = 295.15, max = 295.15 }
+pressure_pa = { min = 101325.0, max = 101325.0 }
+
+[[properties]]
+id = "allmand.griesheim.diaphragm_thickness"
+record = "material.cement_diaphragm"
+quantity = "thickness"
+unit = "m"
+source = "allmand-1912"
+locator = "Allmand 1912 p.363: cement boxes (1 cm thick) which act as diaphragms"
+permission = "cleared"
+classification = "measured"
+evaluated = false
+legacy = false
+model = "scalar"
+values = [0.01]
+notes = "Thickness of the cement diaphragm boxes of the Griesheim cell."
+[properties.validity]
+temperature_k = { min = 298.15, max = 363.15 }
+pressure_pa = { min = 101325.0, max = 101325.0 }
+
+[[properties]]
+id = "allmand.griesheim.starting_catholyte_salt"
+record = "material.diaphragm_catholyte"
+quantity = "starting_sodium_chloride_concentration"
+unit = "kg/m3"
+source = "allmand-1912"
+locator = "Allmand 1912 p.364: the alkaline chloride solution is originally about 3N in the cathode chamber (170 g NaCl per litre)"
+permission = "cleared"
+classification = "measured"
+evaluated = false
+legacy = false
+model = "scalar"
+values = [170.0]
+notes = "Salt brine the cathode compartment starts with."
+[properties.validity]
+temperature_k = { min = 298.15, max = 363.15 }
+pressure_pa = { min = 101325.0, max = 101325.0 }
