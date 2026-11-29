@@ -28,7 +28,10 @@ use super::{
     params::{molar_mass, params},
 };
 use crate::{
-    electro::{Error, NITROGEN_RECORD, gas_volume_dry_m3},
+    electro::{
+        ATMOSPHERIC_PRESSURE_PA, Error, FARADAY_C_PER_MOL, NITROGEN_RECORD,
+        conductivity::sodium_solution_volume_m3, gas_volume_dry_m3,
+    },
     element::ElementTable,
     metallurgy::lot::{Component, Lot},
 };
@@ -93,6 +96,56 @@ pub fn sodium_chloride_fraction_from_readings(
     let mol =
         silver_nitrate_l * b.silver_nitrate_mol_per_l * b.alkali_flask_l / b.chloride_aliquot_l;
     Ok(mol * molar_mass("NaCl")? / sample_kg)
+}
+
+/// ELEC2c [推算]: bench temperature at which the screen's volume
+/// concentrations are stated, K.
+pub const CONCENTRATION_TEMPERATURE_K: f64 = 298.15;
+
+/// ELEC2c [推算]: NaOH (mol/L) and NaCl (g/L) of a liquor at 25 C from the
+/// two mass fractions read by the titrations. The volume is that of Na+, Cl-
+/// and OH- in the rest taken as water, with the PHREEQC molar volumes used by
+/// the diaphragm cell; chlorate is not read and counts as water
+/// [simplification].
+pub fn catholyte_concentrations_from_readings(
+    naoh_fraction: f64,
+    nacl_fraction: f64,
+) -> Result<(f64, f64), Error> {
+    let (w1, w2) = (naoh_fraction, nacl_fraction);
+    let water_kg = 1.0 - w1 - w2;
+    if !(w1.is_finite() && w2.is_finite() && w1 >= 0.0 && w2 >= 0.0 && water_kg > 0.0) {
+        return Err(Error::Input("mass fractions out of range"));
+    }
+    // Per kg of liquor.
+    let hydroxide = w1 / molar_mass("NaOH")?;
+    let chloride = w2 / molar_mass("NaCl")?;
+    let litres = 1000.0
+        * sodium_solution_volume_m3(
+            water_kg,
+            hydroxide + chloride,
+            chloride,
+            hydroxide,
+            0.0,
+            CONCENTRATION_TEMPERATURE_K,
+            ATMOSPHERIC_PRESSURE_PA,
+        )?;
+    Ok((hydroxide / litres, 1000.0 * w2 / litres))
+}
+
+/// ELEC2c: cathode current efficiency from readings: the caustic soda in the
+/// whole weighed catholyte over that of the charge the ammeter and the clock
+/// counted. The catholyte must have been charged without caustic soda.
+pub fn current_efficiency_from_readings(
+    naoh_fraction: f64,
+    catholyte_kg: f64,
+    charge_c: f64,
+) -> Result<f64, Error> {
+    if !(naoh_fraction.is_finite() && catholyte_kg > 0.0 && charge_c > 0.0) {
+        return Err(Error::Input(
+            "current efficiency needs a weighing and a charge",
+        ));
+    }
+    Ok(naoh_fraction * catholyte_kg / molar_mass("NaOH")? / (charge_c / FARADAY_C_PER_MOL))
 }
 
 /// Burette volume of the bleaching powder titration, L.

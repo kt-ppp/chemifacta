@@ -642,6 +642,7 @@ impl Notebook {
             self.observable(baseline.source)?,
         ) {
             use chemifacta_lab::ammonia_recovery::{ANALYSIS, TOWER_EFFICIENCY, TOWER_HETP};
+            use chemifacta_lab::chlor_alkali as salt_lab;
             use chemifacta_lab::organic as organic_lab;
             use chemifacta_lab::soap as soap_lab;
             use chemifacta_lab::sulfuric_acid as acid;
@@ -659,6 +660,16 @@ impl Notebook {
                     organic_lab::STAGES,
                     organic_lab::STRENGTH,
                     organic_lab::HYDROMETER,
+                    salt_lab::CURRENT_EFFICIENCY,
+                    salt_lab::NAOH_FRACTION,
+                    salt_lab::NACL_FRACTION,
+                    salt_lab::NAOH_CONCENTRATION,
+                    salt_lab::NACL_CONCENTRATION,
+                    salt_lab::AVAILABLE_CHLORINE,
+                    salt_lab::GAS_CHLORINE_SHARE,
+                    salt_lab::GAS_CARBON_DIOXIDE_SHARE,
+                    salt_lab::GAS_OXYGEN_SHARE,
+                    salt_lab::GAS_RESIDUE_SHARE,
                 ]
                 .contains(&instrument)
             };

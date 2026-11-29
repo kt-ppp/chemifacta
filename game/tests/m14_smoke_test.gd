@@ -155,6 +155,7 @@ func run() -> void:
 	check(saved_archive.payload.has("soap_json") and saved_archive.payload.soap_json is String, "compressed workspace archive includes soap_json")
 	check(saved_archive.payload.has("elec_json") and saved_archive.payload.elec_json is String, "compressed workspace archive includes elec_json")
 	check(saved_archive.payload.has("organic_json") and saved_archive.payload.organic_json is String, "compressed workspace archive includes organic_json")
+	check(saved_archive.payload.has("chlor_alkali_json") and saved_archive.payload.chlor_alkali_json is String, "compressed workspace archive includes chlor_alkali_json")
 	var saved_world: String = region.session.save_json()
 	var saved_economy: String = sandbox.session.export_json().json
 	check(saved_archive.payload.world_json == saved_world and saved_archive.payload.economy_json == saved_economy, "compressed factory workspace keeps original Rust JSON bytes")

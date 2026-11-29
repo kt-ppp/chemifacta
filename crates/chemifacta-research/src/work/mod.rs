@@ -391,6 +391,16 @@ fn panel_groups(steps: &[panel::NewStep]) -> usize {
     groups
 }
 
+/// One record's operations a panel job carried out, on their way to the
+/// notebook.
+struct Group<'a> {
+    record: usize,
+    list: Vec<NotebookStep>,
+    ops: Vec<&'a chemifacta_lab::Operation>,
+    /// ELEC2c: the anode the record's first salt cell run had.
+    salt_anode: Option<&'static str>,
+}
+
 /// A finished job's record waiting to be written into the notebook.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -1561,24 +1571,41 @@ impl WorkState {
         // RT1b-3: the observations reach the notebook on the day, like the
         // bench's (one record per experiment the action carried out); the
         // panel's own 「ノートに記録」 adds its study's notes.
-        let mut groups: Vec<(usize, Vec<NotebookStep>, Vec<&chemifacta_lab::Operation>)> =
-            Vec::new();
+        let mut groups: Vec<Group<'_>> = Vec::new();
         for s in &steps[..prefix.min(steps.len())] {
             let step = NotebookStep {
                 operation: PlayerOperation::from(&s.step.operation),
                 report: s.step.result.player_view(),
             };
+            // ELEC2c: a salt cell record names the anode it ran with.
+            let anode = panel::salt_anode(&s.step.operation, &s.after);
             match groups.last_mut() {
-                Some((record, list, ops)) if *record == s.record => {
-                    list.push(step);
-                    ops.push(&s.step.operation);
+                Some(group) if group.record == s.record => {
+                    group.list.push(step);
+                    group.ops.push(&s.step.operation);
+                    group.salt_anode = group.salt_anode.or(anode);
                 }
-                _ => groups.push((s.record, vec![step], vec![&s.step.operation])),
+                _ => groups.push(Group {
+                    record: s.record,
+                    list: vec![step],
+                    ops: vec![&s.step.operation],
+                    salt_anode: anode,
+                }),
             }
         }
-        for (index, (_, list, ops)) in groups.into_iter().enumerate() {
+        for (
+            index,
+            Group {
+                list,
+                ops,
+                salt_anode,
+                ..
+            },
+        ) in groups.into_iter().enumerate()
+        {
             // MET1c: a metallurgy record names its run (「るつぼ炉（…）」).
-            let method = panel::record_method(&work.panel, &ops).unwrap_or_else(|| method.clone());
+            let method = panel::record_method(&work.panel, &ops, salt_anode)
+                .unwrap_or_else(|| method.clone());
             let note = NotebookRecord::from_player_steps(
                 RecordMetadata {
                     id: RecordId(0),
