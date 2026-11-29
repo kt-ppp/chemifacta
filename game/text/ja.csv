@@ -2464,7 +2464,7 @@ saved_text.metallurgy.prediction,予測する鉄の割合 {value}%
 saved_text.metallurgy.rationale_crucible,るつぼ炉の試験
 saved_text.metallurgy.rationale_retort,乾留の試験
 works.panel.heading,施設を建てる
-works.panel.description,選んだ地点に、伐採所・炭焼き窯・コークス炉・高炉・ガラス工房・石灰窯・石けん工場・過リン酸石灰工場・硫安工場を建てます。伐採所のほかは、この地域の倉庫から材料を取り、できたものを倉庫に戻します。
+works.panel.description,選んだ地点に、伐採所・炭焼き窯・コークス炉・高炉・ガラス工房・石灰窯・石けん工場・過リン酸石灰工場・硫安工場・動力所・食塩電解工場を建てます。伐採所のほかは、この地域の倉庫から材料を取り、できたものを倉庫に戻します。
 works.name.logging_camp,伐採所
 works.name.charcoal_kiln,炭焼き窯
 works.name.coke_ovens,コークス炉
@@ -2503,7 +2503,7 @@ works.error.not_land,この地点には建てられません（陸ではあり�
 works.error.temperature,この温度では計算できません。%d〜%d ℃ で選んでください。
 works.button.remove,撤去する
 works.confirm.remove,%sを撤去します。建設費は戻りません。よろしいですか？
-works.legend,△ 伐採所　□ 炭焼き窯　◆ コークス炉　▲ 高炉　◎ ガラス工房　▽ 石灰窯　○ 石けん工場　◁ 過リン酸石灰工場　▷ 硫安工場
+works.legend,△ 伐採所　□ 炭焼き窯　◆ コークス炉　▲ 高炉　◎ ガラス工房　▽ 石灰窯　○ 石けん工場　◁ 過リン酸石灰工場　▷ 硫安工場　☆ 動力所　◈ 食塩電解工場
 works.note.simplified,窯と炉の収率は、研究室とパイロットの試験の値をそのまま使っています。運賃は数えていますが、運ぶ日数は数えていません。
 works.name.blast_furnace,高炉
 works.furnace.rate,1 日に装入する鉱石の量 %s t
@@ -3205,3 +3205,73 @@ location_study.superphosphate.note,リン鉱石と骨灰は市場の値段、硫
 location_study.ammonium_sulfate.note,硫酸は都市の基準の値段で数えています。
 location_study.build_details.superphosphate_button,この場所に過リン酸石灰工場を建てる
 location_study.build_details.ammonium_sulfate_button,この場所に硫安工場を建てる
+works.name.power_house,動力所
+works.name.chlor_alkali_works,食塩電解工場
+works.item.caustic_liquor,苛性ソーダの液
+works.item.caustic_soda,苛性ソーダ
+works.item.bleaching_powder,さらし粉
+works.item.slaked_lime,消石灰
+works.power.engine,種類
+works.power.engine.single_exhaust,蒸気機関（単式・小）
+works.power.engine.corliss,蒸気機関（コーリス式）
+works.power.engine.compound,蒸気機関（複式・復水）
+works.power.engine.water_wheel,水車
+works.power.rating,定格 %s kW
+works.power.dc_line,直流 %s kW（定格 %s kW）
+works.power.fuel_line,燃料 %s t/日（直流 1 kWh あたり %s kg）
+works.power.water_line,水 %s t/日
+works.power.exhaust_line,排気の熱 %s GJ/日（蒸発に使えます）
+works.power.head_line,落差 %s m、流量 %s m³/s
+works.power.reason.water,川の水が足りないため、出力が落ちています。
+works.power.error.not_river,この地点は川ではないため、水車は建てられません。
+works.power.note,直流は同じ地点の工場にだけ送れます。
+works.elec.cells,槽の数 %d
+works.elec.anode,陽極
+works.elec.anode.magnetite,磁鉄鉱
+works.elec.anode.carbon,炭素
+works.elec.draw,抜き出す苛性の濃さ %s mol/L
+works.elec.finish,仕上げ
+works.elec.finish.liquor,陰極液のまま
+works.elec.finish.open_pan,開放鍋で 50 % まで
+works.elec.naoh_line,苛性ソーダ %s t/日（純分）
+works.elec.bleach_line,さらし粉 %s t/日
+works.elec.salt_line,食塩 %s t/日
+works.elec.dc_line,直流 %s kWh/日（苛性 1 t あたり %s MWh）
+works.elec.efficiency_line,電流効率 %s %%
+works.elec.hours_line,今日の通電 %s 時間
+works.elec.anode_line,陽極の残り %s %%
+works.elec.reason.power,動力所の直流が足りないため、通電の時間が減っています。
+works.elec.reason.chamber_full,さらし粉の室がいっぱいのため、通電を止めています。
+works.elec.reason.no_quicklime,倉庫に生石灰がないため、通電を止めています。
+works.elec.reason.no_salt,倉庫に食塩がないため、止まっています。
+works.elec.reason.anode_spent,陽極が尽きたため、止まっています。
+works.elec.reason.no_chamber,さらし粉の室がないため、通電を止めています。
+works.elec.replace_button,陽極を取り替える（%s 銀）
+works.elec.replaced,陽極を取り替えました（%s 銀）。
+works.chamber.attach_button,さらし粉の室を付ける（建設費 %s 銀）
+works.chamber.confirm,さらし粉の室を付けます。建設費 %s 銀。よろしいですか？
+works.chamber.ok,付ける
+works.chamber.attached,さらし粉の室を付けました（%s 銀）。
+works.chamber.floor,室の床 %s m²
+works.chamber.chlorine_line,室に吸わせた塩素 %s t/日
+works.chamber.quicklime_line,生石灰 %s t/日
+works.elec.note_hydrogen,水素は大気へ出しています。
+works.elec.note_voltage,槽の電圧は史料より低く出ます。
+works.soap.caustic_line,苛性ソーダ（倉庫から） %s t/仕込み
+works.soap.note_caustic,倉庫に苛性ソーダがあれば、ソーダ灰を苛性化する代わりに使います。
+regional_inventory.bleach_market.incumbents_title,在来の生産者（さらし粉）
+regional_inventory.caustic_market.incumbents_title,在来の生産者（苛性ソーダ）
+regional_inventory.caustic_market.note_price,苛性ソーダの値段は、ソーダ灰を石灰で苛性化する費用に合わせて動きます。
+location_study.build_controls.caustic_soda,苛性ソーダ（食塩の電気分解）
+location_study.build_controls.power,動力
+location_study.build_controls.power_steam,蒸気
+location_study.build_controls.power_water,水車
+location_study.build_ui.notice_caustic,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ 苛性ソーダ 1 t あたり
+location_study.caustic.note_history,史料の電力（苛性 1 t に 3.3〜3.8 MWh）で計算した場合も並べています。
+location_study.caustic.history_line,史料の電力の場合 %s〜%s 銀/t
+location_study.caustic.unestimated,苛性ソーダの費用は、食塩と石炭（水車なら川）を調べるまで見積もれません。
+location_study.build_details.caustic_button,この場所に食塩電解工場を建てる
+RUST_PLANET_CARGO_CAUSTIC_LIQUOR,苛性ソーダの液
+RUST_PLANET_CARGO_CAUSTIC_SODA,苛性ソーダ
+RUST_PLANET_CARGO_BLEACHING_POWDER,さらし粉
+RUST_PLANET_CARGO_SLAKED_LIME,消石灰

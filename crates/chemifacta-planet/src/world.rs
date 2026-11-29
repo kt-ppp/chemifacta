@@ -18,7 +18,7 @@ use chemifacta_economy::{
         LocalTraditionalSalt, MERCHANT_SALT_PROVENANCE, MaterialAudit, MerchantPrices,
         MerchantSalt, PendingStage, PurificationSettings, RegionalDayReport, RegionalIndustry,
         ShipmentSource, StagedDay, local_traditional_salt,
-        works::{SuperphosphateInput, WorksQuote},
+        works::{ChlorAlkaliInput, PowerHouseInput, SuperphosphateInput, WorksQuote},
     },
     saved,
 };
@@ -1248,6 +1248,108 @@ impl World {
             Ok(industry.set_lime_kiln_fuel(works, fuel)?)
         })
     }
+    /// ELEC2d 「見積もる」 for a power house in region `number`.
+    pub fn quote_power_house(
+        &self,
+        number: RegionNumber,
+        position: Position,
+        input: PowerHouseInput,
+    ) -> Result<WorksQuote> {
+        self.factory_allowed(number)?;
+        let state = self.region(number)?;
+        Ok(state
+            .industry
+            .quote_power_house(&state.region, &self.economy, position, input)?)
+    }
+    /// ELEC2d: build a power house.
+    pub fn build_power_house(
+        &mut self,
+        number: RegionNumber,
+        position: Position,
+        input: PowerHouseInput,
+    ) -> Result<u64> {
+        self.factory_allowed(number)?;
+        self.with_region(number, |region, industry, economy| {
+            Ok(industry.build_power_house_in(
+                region,
+                position,
+                input,
+                economy,
+                ledger_region(number),
+            )?)
+        })
+    }
+    /// ELEC2d: a steam power house's fuel.
+    pub fn set_power_house_fuel(
+        &mut self,
+        number: RegionNumber,
+        works: u64,
+        fuel: chemifacta_economy::regional::works::KilnFuel,
+    ) -> Result<()> {
+        self.with_region(number, |_, industry, _| {
+            Ok(industry.set_power_house_fuel(works, fuel)?)
+        })
+    }
+    /// ELEC2d 「見積もる」 for a salt electrolysis works in region `number`.
+    pub fn quote_chlor_alkali_works(
+        &self,
+        number: RegionNumber,
+        position: Position,
+        input: ChlorAlkaliInput,
+    ) -> Result<WorksQuote> {
+        self.factory_allowed(number)?;
+        let state = self.region(number)?;
+        Ok(state
+            .industry
+            .quote_chlor_alkali_works(&self.economy, position, input)?)
+    }
+    /// ELEC2d: build a salt electrolysis works.
+    pub fn build_chlor_alkali_works(
+        &mut self,
+        number: RegionNumber,
+        position: Position,
+        input: ChlorAlkaliInput,
+    ) -> Result<u64> {
+        self.factory_allowed(number)?;
+        self.with_region(number, |region, industry, economy| {
+            Ok(industry.build_chlor_alkali_works_in(
+                region,
+                position,
+                input,
+                economy,
+                ledger_region(number),
+            )?)
+        })
+    }
+    /// ELEC2d: the draw-off strength and finishing of an electrolysis works.
+    pub fn set_chlor_alkali(
+        &mut self,
+        number: RegionNumber,
+        works: u64,
+        draw_centimol_per_l: u32,
+        finish: chemifacta_economy::regional::works::CausticFinish,
+    ) -> Result<()> {
+        self.with_region(number, |_, industry, _| {
+            Ok(industry.set_chlor_alkali(works, draw_centimol_per_l, finish)?)
+        })
+    }
+    /// ELEC2d 「さらし粉の室を付ける」: the silver paid.
+    pub fn add_bleach_chamber(
+        &mut self,
+        number: RegionNumber,
+        works: u64,
+        floor_m2: u32,
+    ) -> Result<u64> {
+        self.with_region(number, |_, industry, economy| {
+            Ok(industry.add_bleach_chamber(works, floor_m2, economy, ledger_region(number))?)
+        })
+    }
+    /// ELEC2d 「陽極を取り替える」: the silver paid.
+    pub fn replace_anodes(&mut self, number: RegionNumber, works: u64) -> Result<u64> {
+        self.with_region(number, |_, industry, economy| {
+            Ok(industry.replace_anodes(works, economy, ledger_region(number))?)
+        })
+    }
     /// ACID2d-1: quote building a superphosphate works in region `number`.
     pub fn quote_superphosphate_works(
         &self,
@@ -1600,19 +1702,37 @@ impl World {
         number: RegionNumber,
         ware: chemifacta_economy::Ware,
     ) -> Result<chemifacta_economy::MarketQuote> {
-        use chemifacta_economy::regional::works::{GLASS, QUICKLIME};
         let state = self.region(number)?;
-        let (kg, grades) = match ware {
-            chemifacta_economy::Ware::Glass => (
-                state.industry.works_item_kg(GLASS)?,
-                state.industry.glass_grades().clone(),
-            ),
-            chemifacta_economy::Ware::Lime => (
-                state.industry.works_item_kg(QUICKLIME)?,
-                std::collections::BTreeMap::new(),
-            ),
-        };
+        let item = ware_item(ware);
+        let (kg, grades) = ware_goods(&state.industry, ware, item)?;
         Ok(self.economy.ware_quote_in(ware, number, kg, &grades)?)
+    }
+    /// ELEC2d: the quote of the region's caustic soda or cell liquor at its
+    /// city, by its pure NaOH.
+    pub fn quote_caustic(
+        &self,
+        number: RegionNumber,
+        item: &str,
+    ) -> Result<chemifacta_economy::MarketQuote> {
+        let state = self.region(number)?;
+        let (kg, grades) = ware_goods(&state.industry, chemifacta_economy::Ware::Caustic, item)?;
+        Ok(self
+            .economy
+            .ware_quote_in(chemifacta_economy::Ware::Caustic, number, kg, &grades)?)
+    }
+    /// ELEC2d: the freight of the region's caustic item to its city (by the
+    /// lot's mass).
+    pub fn caustic_sale_freight(&self, number: RegionNumber, item: &str) -> Result<u64> {
+        let state = self.region(number)?;
+        Ok(state.industry.item_sale_freight(&state.region, item)?)
+    }
+    /// ELEC2d: sell the region's caustic soda or cell liquor.
+    pub fn sell_caustic(
+        &mut self,
+        number: RegionNumber,
+        item: &str,
+    ) -> Result<chemifacta_economy::MarketSaleReport> {
+        self.sell_ware_item(number, chemifacta_economy::Ware::Caustic, item)
     }
     /// CER1d: the freight of the region's glass or quicklime to its city.
     pub fn ware_sale_freight(
@@ -1633,14 +1753,18 @@ impl World {
         number: RegionNumber,
         ware: chemifacta_economy::Ware,
     ) -> Result<chemifacta_economy::MarketSaleReport> {
+        self.sell_ware_item(number, ware, ware_item(ware))
+    }
+
+    fn sell_ware_item(
+        &mut self,
+        number: RegionNumber,
+        ware: chemifacta_economy::Ware,
+        item: &str,
+    ) -> Result<chemifacta_economy::MarketSaleReport> {
         self.with_region(number, |region, industry, economy| {
-            let item = ware_item(ware);
-            let kg = industry.works_item_kg(item)?;
             let freight = industry.item_sale_freight(region, item)?;
-            let grades = match ware {
-                chemifacta_economy::Ware::Glass => industry.glass_grades().clone(),
-                chemifacta_economy::Ware::Lime => std::collections::BTreeMap::new(),
-            };
+            let (kg, grades) = ware_goods(industry, ware, item)?;
             let sale = economy.sell_ware_in(ware, number, kg, &grades, 0)?;
             if freight > 0 {
                 economy.expense_in(
@@ -1650,12 +1774,19 @@ impl World {
                     ledger_region(number),
                 )?;
             }
+            use chemifacta_economy::regional::works::WorksRefusal;
             match ware {
                 chemifacta_economy::Ware::Glass => {
                     industry.take_glass_for_sale()?;
                 }
                 chemifacta_economy::Ware::Lime => {
                     industry.take_quicklime_for_sale()?;
+                }
+                chemifacta_economy::Ware::BleachingPowder => {
+                    industry.take_item_for_sale(item, WorksRefusal::NoBleachingPowder)?;
+                }
+                chemifacta_economy::Ware::Caustic => {
+                    industry.take_item_for_sale(item, WorksRefusal::NoCaustic)?;
                 }
             }
             Ok(sale)
@@ -2682,12 +2813,36 @@ fn geology_key(g: Geology) -> &'static str {
     }
 }
 
-/// CER1d: the warehouse item of a ware.
+/// CER1d: the warehouse item of a ware (caustic soda's 50 % item; the cell
+/// liquor is sold by `sell_caustic`).
 fn ware_item(ware: chemifacta_economy::Ware) -> &'static str {
+    use chemifacta_economy::regional::works;
     match ware {
-        chemifacta_economy::Ware::Glass => chemifacta_economy::regional::works::GLASS,
-        chemifacta_economy::Ware::Lime => chemifacta_economy::regional::works::QUICKLIME,
+        chemifacta_economy::Ware::Glass => works::GLASS,
+        chemifacta_economy::Ware::Lime => works::QUICKLIME,
+        chemifacta_economy::Ware::BleachingPowder => works::BLEACHING_POWDER,
+        chemifacta_economy::Ware::Caustic => works::CAUSTIC_SODA,
     }
+}
+
+/// What a sale of `item` puts on a ware's market: kg (caustic soda: its
+/// pure NaOH) and the quality the market reads.
+fn ware_goods(
+    industry: &RegionalIndustry,
+    ware: chemifacta_economy::Ware,
+    item: &str,
+) -> Result<(f64, std::collections::BTreeMap<String, f64>)> {
+    Ok(match ware {
+        chemifacta_economy::Ware::Glass => (
+            industry.works_item_kg(item)?,
+            industry.glass_grades().clone(),
+        ),
+        chemifacta_economy::Ware::Lime => (industry.works_item_kg(item)?, Default::default()),
+        chemifacta_economy::Ware::BleachingPowder => {
+            (industry.works_item_kg(item)?, industry.bleach_grades()?)
+        }
+        chemifacta_economy::Ware::Caustic => (industry.caustic_naoh_kg(item)?, Default::default()),
+    })
 }
 
 #[cfg(test)]

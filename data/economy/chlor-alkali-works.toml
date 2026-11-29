@@ -1,0 +1,53 @@
+# ELEC2d: the salt electrolysis works, its bleaching chamber and the open pan
+# (docs/design/elec2-chloralkali.md, 「ELEC2d の設計」 and 「ELEC2d の追加の
+# 決定」; docs/process/ELEC2a.md 4 and 5). Prices are on the wage basis of
+# the design (about 50 silver per dollar). Everything is PROVISIONAL [暫定].
+schema_version = 1
+classification = "provisional"
+
+[cell]
+# One cell of 0.91 m2 diaphragm (data/elec/chlor-alkali-works.toml), without
+# its anodes (added decision 2).
+construction_silver_per_cell = 6000
+magnetite_anode_silver_per_cell = 1000
+carbon_anode_silver_per_cell = 800
+# Life at the rated current; the anodes' "remaining %" counts the charge.
+magnetite_life_years = 2.0
+carbon_life_years = 1.0
+# Anode stock fitted per cell, kg (more than the charge of its life uses).
+magnetite_anode_kg_per_cell = 60.0
+carbon_anode_kg_per_cell = 40.0
+maximum_cells = 1000
+
+# ELEC2a 5.4: 4 hands a day for a pilot cell house (27 cells), 8 for ten
+# times as many; linear between, in proportion above.
+[crew]
+pilot_cells = 27
+pilot_crew = 4
+industrial_cells = 270
+industrial_crew = 8
+
+[chamber]
+# ELEC2a 5.4: about 128 m2 of floor per tonne of bleaching powder a day,
+# about 1,800 silver per m2; 2 hands at 0.2 t a day, 6 at 2 t.
+floor_m2_per_t_bleach_per_day = 128.0
+construction_silver_per_m2 = 1800
+maximum_floor_m2 = 20000
+# Held below the 55 C at which the strength falls.
+temperature_c = 35.0
+pilot_t_per_day = 0.2
+pilot_crew = 2
+industrial_t_per_day = 2.0
+industrial_crew = 6
+
+[pan]
+# ELEC2a 5.4: an open pan evaporates 5.6 kg of water per kg of coal of
+# 25.8 MJ/kg; another coal by its heat.
+water_kg_per_kg_reference_coal = 5.6
+reference_coal_j_per_kg = 25.8e6
+# Heat per kg of water when the pan is heated by exhaust steam.
+water_latent_j_per_kg = 2.257e6
+# The product: 50 % NaOH, with 1 % NaCl left in it (the rest of the salt
+# falls out and goes back to the brine).
+product_naoh_mass_fraction = 0.50
+product_salt_mass_fraction = 0.01

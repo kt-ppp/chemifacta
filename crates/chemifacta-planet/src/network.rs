@@ -46,8 +46,8 @@ pub fn physical_cargo(cargo: &str) -> &str {
         "hematite_ore" | "charcoal" | "coke" | "pig_iron" | "wood" | "river_sand" | "mud_scum"
         | "phosphate_rock" | "bone_ash" | "superphosphate" | "ammonium_sulfate" => "coal",
         "hydrochloric_acid" => "recovered_hydrochloric_acid",
-        "tallow" | "coconut_oil" => "water",
-        "soap" | "quicklime" => "soda_ash",
+        "tallow" | "coconut_oil" | "caustic_liquor" | "caustic_soda" => "water",
+        "soap" | "quicklime" | "bleaching_powder" | "slaked_lime" => "soda_ash",
         other => other,
     }
 }

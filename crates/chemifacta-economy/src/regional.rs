@@ -1335,7 +1335,7 @@ pub struct LotDispatch {
 }
 /// MET1d-3: the works items that may go to another region (fuel and pig
 /// iron; decision 2).
-pub const SHIPPABLE_WORKS_ITEMS: [&str; 12] = [
+pub const SHIPPABLE_WORKS_ITEMS: [&str; 16] = [
     works::CHARCOAL,
     works::COKE,
     works::PIG_IRON,
@@ -1348,6 +1348,10 @@ pub const SHIPPABLE_WORKS_ITEMS: [&str; 12] = [
     works::SUPERPHOSPHATE,
     works::HYDROCHLORIC_ACID,
     works::AMMONIUM_SULFATE,
+    works::CAUSTIC_LIQUOR,
+    works::CAUSTIC_SODA,
+    works::BLEACHING_POWDER,
+    works::SLAKED_LIME_ITEM,
 ];
 /// MET1d-3: the shipment cargo of a warehouse lot's material (None: not
 /// shipped).

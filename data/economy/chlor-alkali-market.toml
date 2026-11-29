@@ -1,0 +1,42 @@
+# ELEC2d (docs/design/elec2-chloralkali.md decisions 2 and 4 and the added
+# decision 7; docs/process/ELEC2a.md 5.5): bleaching powder and caustic soda
+# in every city's market (ECON1b model A), captured into a save by one
+# replayed command at its first salt electrolysis works. All values are
+# [provisional] game settings, never set from a profit target.
+schema_version = 1
+
+[bleaching_powder]
+# P0 10 silver/kg at 36 % available chlorine (the price follows the available
+# chlorine / 36 %), D0 0.40 kg/person/year of such powder; no export.
+reference_price_per_kg = 10.0
+kg_per_person_year = 0.40
+elasticity = 0.5
+reference_available_chlorine = 0.36
+[[bleaching_powder.bands]]
+name = "local_bleach_makers"
+capacity_ratio = 2.0
+cost_low_ratio = 0.6
+cost_high_ratio = 1.4
+
+[caustic]
+# Pure NaOH. The incumbents causticize the city's soda ash with lime, so the
+# price moves with that cost each day:
+#   c = 1.472 x the city's soda ash price + 0.70 x 0.65 (lime)
+#       + 0.43 x 0.22 (coal) + 2.0 (labour), silver per kg of NaOH.
+# The reference price below only stands in where no soda ash price exists.
+reference_price_per_kg = 6.0
+# Uses other than soap (soap works' caustic is in the soap market already,
+# added decision 7).
+kg_per_person_year = 0.013
+elasticity = 0.5
+# The soda ash of the incumbents' caustic in the city's soda ash demand,
+# 0.013 x 1.472, replaced by their firm purchases as the glass's.
+soda_ash_kg_per_person_year = 0.019136
+[caustic.causticizing]
+soda_ash_kg_per_kg = 1.472
+other_silver_per_kg = 2.5496
+[[caustic.bands]]
+name = "local_causticizers"
+capacity_ratio = 2.0
+cost_low_ratio = 0.85
+cost_high_ratio = 1.15

@@ -28,6 +28,7 @@ pub mod mixture;
 pub mod organic;
 pub mod organic_still;
 pub mod pitzer;
+pub mod power;
 pub mod provenance;
 pub mod reaction;
 pub mod saved_text;

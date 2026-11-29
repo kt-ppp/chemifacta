@@ -545,6 +545,8 @@ impl RegionalIndustry {
                 }),
                 ammonium_sulfate: None,
                 soap: None,
+                power: None,
+                chlor_alkali: None,
                 haul_silver: 0,
                 wages_silver: 0,
             },

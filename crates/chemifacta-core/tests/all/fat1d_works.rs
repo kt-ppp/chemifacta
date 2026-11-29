@@ -98,6 +98,7 @@ fn soap_works_runs_all_fat_blends_and_conserves_elements() {
                 salt: &salt,
                 water_causticize: &water_c,
                 water_kettle: &water_k,
+                caustic: None,
             },
             &e,
         )
@@ -144,6 +145,7 @@ fn soap_works_runs_all_fat_blends_and_conserves_elements() {
                 salt: &salt,
                 water_causticize: &water_c,
                 water_kettle: &hw,
+                caustic: None,
             },
             &e,
         )
@@ -173,6 +175,7 @@ fn soap_works_rejects_out_of_range_and_non_salt_inputs() {
                 salt: &bad_salt,
                 water_causticize: &water_c,
                 water_kettle: &water_k,
+                caustic: None,
             },
             &e,
         )
@@ -215,6 +218,7 @@ fn report_fat1a_unit_ratios() {
                 salt: &salt,
                 water_causticize: &water_c,
                 water_kettle: &water_k,
+                caustic: None,
             },
             &e,
         )

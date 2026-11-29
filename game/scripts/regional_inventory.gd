@@ -287,6 +287,16 @@ func refresh() -> void:
 			var sell_ware_button := View.button(warehouse_rows, tr("regional_inventory.refresh.button"), sell_ware.bind(ware))
 			sell_ware_button.name = "WarehouseSell_" + str(item.item)
 			ware_market_rows(works_read, ware)
+		# ELEC2d: bleaching powder (by its available chlorine) and caustic soda
+		# or the cell liquor (by pure NaOH) sell at the city market.
+		if str(item.item) == "bleaching_powder":
+			var sell_bleach := View.button(warehouse_rows, tr("regional_inventory.refresh.button"), sell_elec_item.bind("bleaching_powder"))
+			sell_bleach.name = "WarehouseSell_bleaching_powder"
+			elec_market_rows(works_read, "bleaching_powder")
+		if str(item.item) in ["caustic_soda", "caustic_liquor"]:
+			var sell_caustic := View.button(warehouse_rows, tr("regional_inventory.refresh.button"), sell_elec_item.bind(str(item.item)))
+			sell_caustic.name = "WarehouseSell_" + str(item.item)
+			elec_market_rows(works_read, "caustic")
 		if str(item.item) in ["superphosphate", "ammonium_sulfate"]:
 			var fert_item := str(item.item)
 			var sell_fert_button := View.button(warehouse_rows, tr("regional_inventory.refresh.button"), sell_fertilizer_item.bind(fert_item))
@@ -306,6 +316,7 @@ func refresh() -> void:
 			dispose_mud.name = "WarehouseDispose_mud_scum"
 	pig_iron_market_rows(works_read)
 	for ware in ["glass", "lime"]: ware_market_rows(works_read, ware)
+	for ware in ["bleaching_powder", "caustic"]: elec_market_rows(works_read, ware)
 	fertilizer_market_rows(works_read)
 	soap_market_rows(works_read)
 	var receipt: Variant = _latest_sale(false)
@@ -408,6 +419,77 @@ func ware_market_rows(works_read: Dictionary, ware: String) -> void:
 		var note := View.label(tr(key), "MutedLabel", true)
 		note.name = prefix + "MarketNote_" + key.get_slice(".", 2)
 		warehouse_rows.add_child(note)
+
+
+## ELEC2d: 「在来の生産者（さらし粉）」「在来の生産者（苛性ソーダ）」 once the
+## markets have started (the first salt electrolysis works); the caustic
+## price's note.
+func elec_market_rows(works_read: Dictionary, ware: String) -> void:
+	var prefix := "Bleach" if ware == "bleaching_powder" else "Caustic"
+	if warehouse_rows.find_child(prefix + "IncumbentsTitle", false, false) != null: return
+	var market: Variant = works_read.get(ware + "_market")
+	if not market is Dictionary: return
+	var title := View.label(tr("regional_inventory.bleach_market.incumbents_title") if ware == "bleaching_powder" else tr("regional_inventory.caustic_market.incumbents_title"), "SectionTitle")
+	title.name = prefix + "IncumbentsTitle"
+	warehouse_rows.add_child(title)
+	var share := roundi(float(market.get("incumbent_utilization_previous_day", 0.0)) * 100.0)
+	var row := View.label(tr("regional_inventory.soda_market.incumbents") % [Bar.mass_number(float(market.get("incumbent_supply_previous_day_kg", 0.0))), share], "MonoLabel", true)
+	row.name = prefix + "Incumbents"
+	warehouse_rows.add_child(row)
+	var keys := ["regional_inventory.soda_market.note_day", "regional_inventory.soda_market.note_incumbents"]
+	if ware == "caustic": keys.append("regional_inventory.caustic_market.note_price")
+	for key: String in keys:
+		var note := View.label(tr(key), "MutedLabel", true)
+		note.name = prefix + "MarketNote_" + key.get_slice(".", 2)
+		warehouse_rows.add_child(note)
+
+
+## ELEC2d: the sale's confirmation of bleaching powder, caustic soda or the
+## cell liquor (caustic soda by its pure NaOH, the price per kg of NaOH).
+func sell_elec_item(item: String) -> Dictionary:
+	var bleach := item == "bleaching_powder"
+	var quote: Dictionary = SandboxWorkspace.session.call("quote_ware_in", RegionWorkspace.session, shown_region(), item) if bleach else SandboxWorkspace.session.call("quote_caustic_in", RegionWorkspace.session, shown_region(), item)
+	if not quote.get("ok", false):
+		status.text = WorksPanel.error_text(quote)
+		return quote
+	elec_sale_dialog(item, quote)
+	return quote
+
+
+func elec_sale_dialog(item: String, quote: Dictionary) -> ConfirmationDialog:
+	var bleach := item == "bleaching_powder"
+	var mass := float(quote.mass_kg) if bleach else float(quote.naoh_kg)
+	var dialog := ConfirmationDialog.new()
+	dialog.name = "ElecSaleConfirmation"
+	dialog.title = tr("regional_inventory.refresh.button")
+	dialog.max_size = Vector2i(760, 480)
+	var content := VBoxContainer.new()
+	content.name = "ElecSaleContent"
+	content.add_theme_constant_override("separation", 8)
+	dialog.add_child(content)
+	var text := View.label(tr("works.fertilizer.sell_dialog") % [WorksPanel.item_name(item), quantity(mass), RegionWorkspace.city_name(shown_region()), Bar.grouped(str(int(quote.amount))), export_price_text(float(quote.price_per_kg))], "", true)
+	text.name = "ElecSaleText"
+	text.custom_minimum_size.x = 600
+	content.add_child(text)
+	var freight := View.label(tr("works.pig_iron.sell_freight") % Bar.grouped(str(int(quote.get("freight_silver", 0)))), "MutedLabel", true)
+	freight.name = "ElecSaleFreight"
+	freight.custom_minimum_size.x = 600
+	content.add_child(freight)
+	dialog.get_ok_button().text = tr("regional_inventory.refresh.button")
+	dialog.get_cancel_button().text = tr("regional_inventory.sell_export.button")
+	View.style_dialog(dialog, preload("res://themes/instrument.tres"))
+	dialog.confirmed.connect(func():
+		var sale: Dictionary = SandboxWorkspace.session.call("sell_ware_in", RegionWorkspace.session, shown_region(), item) if bleach else SandboxWorkspace.session.call("sell_caustic_in", RegionWorkspace.session, shown_region(), item)
+		if sale.get("ok", false):
+			status.text = tr("regional_inventory.refresh.status_text") % [WorksPanel.item_name(item), quantity(float(sale.mass_kg)), Bar.money(int(sale.amount))]
+		else:
+			status.text = WorksPanel.error_text(sale)
+		SandboxWorkspace.changed.emit()
+		dialog.queue_free())
+	dialog.canceled.connect(dialog.queue_free)
+	add_child(dialog)
+	dialog.popup_centered(Vector2i(640, 240))
+	return dialog
 
 
 ## ACID2d-1: the fertilizer market (N, P2O5, K2O marginal prices, soil
@@ -963,6 +1045,9 @@ func sell_market(component: String) -> Dictionary:
 	return quote
 
 static func component_name(component: String, fallback: String = "") -> String:
+	# ELEC2d: the sales of the electrolysis works' wares.
+	if component in ["bleaching_powder", "caustic_soda"]:
+		return WorksPanel.item_name(component)
 	if component == "NaCl":
 		return fallback if not fallback.is_empty() else str(TranslationServer.translate("RUST_REGIONAL_MATERIAL_SALT"))
 	return Formula.format_formula(component, 0)

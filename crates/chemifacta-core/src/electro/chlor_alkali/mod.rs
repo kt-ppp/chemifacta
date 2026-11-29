@@ -18,6 +18,7 @@ pub mod liquor;
 pub mod lots;
 pub mod params;
 pub mod view;
+pub mod works;
 
 pub use cell::{
     AnodeMaterial, CompartmentState, DiaphragmCell, DiaphragmRunReport, DiaphragmStop,

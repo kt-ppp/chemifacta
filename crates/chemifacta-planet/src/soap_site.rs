@@ -614,6 +614,7 @@ impl World {
                         salt: &salt_lot,
                         water_causticize: &w_caust,
                         water_kettle: &w_kettle,
+                        caustic: None,
                     },
                     e,
                 ) {
