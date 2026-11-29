@@ -27,6 +27,8 @@ var chlor_alkali: RefCounted
 var dyeing: RefCounted
 ## HP1c: the high-pressure bench.
 var high_pressure: RefCounted
+## POLY1b-2: the polymer screen's rubber bench.
+var rubber: RefCounted
 var challenge: RefCounted
 var intro_page := 0
 var hints_closed := false
@@ -134,6 +136,13 @@ func ensure_high_pressure() -> RefCounted:
 	return high_pressure
 
 
+func ensure_rubber() -> RefCounted:
+	ensure_sessions()
+	if rubber == null:
+		rubber = ClassDB.instantiate("RubberLabSession")
+	return rubber
+
+
 func start_challenge(seed: int = 12345) -> Dictionary:
 	var candidate_lab: RefCounted = ClassDB.instantiate("LabSession")
 	var candidate_challenge: RefCounted = ClassDB.instantiate("ChallengeSession")
@@ -158,6 +167,7 @@ func start_challenge(seed: int = 12345) -> Dictionary:
 	chlor_alkali = null
 	dyeing = null
 	high_pressure = null
+	rubber = null
 	record_links = {}
 	active_template = 0
 	active_sample = 0
@@ -185,6 +195,7 @@ func start_free() -> void:
 	chlor_alkali = null
 	dyeing = null
 	high_pressure = null
+	rubber = null
 	challenge = null
 	record_links = {}
 	active_template = 0
@@ -316,7 +327,10 @@ func save_workspace(path: String = SAVE_PATH) -> Dictionary:
 	var high_pressure_json: String = ensure_high_pressure().export_json()
 	if high_pressure_json.is_empty() or high_pressure_json.to_utf8_buffer().size() > 8 * 1024 * 1024:
 		return failure(tr("notebook_workspace.save_workspace.error_2"), "notebook_workspace.save_workspace.error_2")
-	var payload := JSON.stringify({"facility_json": facility_json, "schema": Archive.SCHEMA, "economic_revision": Archive.ECONOMIC_REVISION, "notebook_json": note.json, "lab_json": experiment.json, "lab_specimen": int(lab.research_specimen()) if lab.has_method("research_specimen") else 0, "recovery_json": recovery_json, "sulfuric_json": sulfuric_json, "preheater_json": preheater_json, "metallurgy_json": metallurgy_json, "ceramics_json": ceramics_json, "fertilizer_json": fertilizer_json, "soap_json": soap_json, "elec_json": elec_json, "organic_json": organic_json, "chlor_alkali_json": chlor_alkali_json, "dyeing_json": dyeing_json, "high_pressure_json": high_pressure_json,
+	var rubber_json: String = ensure_rubber().export_json()
+	if rubber_json.is_empty() or rubber_json.to_utf8_buffer().size() > 8 * 1024 * 1024:
+		return failure(tr("notebook_workspace.save_workspace.error_2"), "notebook_workspace.save_workspace.error_2")
+	var payload := JSON.stringify({"facility_json": facility_json, "schema": Archive.SCHEMA, "economic_revision": Archive.ECONOMIC_REVISION, "notebook_json": note.json, "lab_json": experiment.json, "lab_specimen": int(lab.research_specimen()) if lab.has_method("research_specimen") else 0, "recovery_json": recovery_json, "sulfuric_json": sulfuric_json, "preheater_json": preheater_json, "metallurgy_json": metallurgy_json, "ceramics_json": ceramics_json, "fertilizer_json": fertilizer_json, "soap_json": soap_json, "elec_json": elec_json, "organic_json": organic_json, "chlor_alkali_json": chlor_alkali_json, "dyeing_json": dyeing_json, "high_pressure_json": high_pressure_json, "rubber_json": rubber_json,
 		"economy_json": economy.json, "world_json": RegionWorkspace.session.save_json(),
 		"sandbox_active": SandboxWorkspace.active, "speed": SandboxWorkspace.speed, "elapsed_hours": SandboxWorkspace.elapsed_hours,
 		"challenge_json": quest.json, "intro_page": intro_page, "hints_closed": hints_closed,
@@ -500,6 +514,11 @@ func load_workspace(path: String = SAVE_PATH) -> Dictionary:
 		if not payload.high_pressure_json is String: return failure(tr("notebook_workspace.load_workspace.error_16"), "notebook_workspace.load_workspace.error_16")
 		var high_pressure_restored: Dictionary = candidate_high_pressure.restore_json(payload.high_pressure_json, candidate_note)
 		if not high_pressure_restored.get("ok", false): return high_pressure_restored
+	var candidate_rubber: RefCounted = ClassDB.instantiate("RubberLabSession")
+	if payload.has("rubber_json"):
+		if not payload.rubber_json is String: return failure(tr("notebook_workspace.load_workspace.error_16"), "notebook_workspace.load_workspace.error_16")
+		var rubber_restored: Dictionary = candidate_rubber.restore_json(payload.rubber_json, candidate_note)
+		if not rubber_restored.get("ok", false): return rubber_restored
 	# RT1b-2: the bench shows a specimen in research custody: mark the
 	# restored session as its mirror again (never live material).
 	var lab_specimen := _read_id(payload.get("lab_specimen", 0))
@@ -526,6 +545,7 @@ func load_workspace(path: String = SAVE_PATH) -> Dictionary:
 	chlor_alkali = candidate_chlor_alkali
 	dyeing = candidate_dyeing
 	high_pressure = candidate_high_pressure
+	rubber = candidate_rubber
 	lab = candidate_lab
 	challenge = candidate_challenge
 	intro_page = saved_intro

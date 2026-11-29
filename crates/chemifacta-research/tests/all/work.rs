@@ -3602,3 +3602,174 @@ fn high_pressure_panel_work_names_records() {
     );
     assert_eq!(method_of(&notebook, alone), "アンモニアの滴定");
 }
+
+/// POLY1b-2: rubber bench records are named by their cure, determination or
+/// trial, the nine operations reach the notebook, and unlike cures keep the
+/// work's name.
+#[test]
+fn rubber_panel_work_names_records() {
+    use chemifacta_lab::rubber::{self, ACID, LATEX, SULPHUR};
+    use chemifacta_research::PlayerOperation;
+    let export =
+        |l: &ExperimentRecord| serde_json::json!({"serial": 1, "experiment": l}).to_string();
+    let mut s = WorkState::new(1, WorkConfig::bundled().unwrap()).unwrap();
+    let mut purse = Purse::new(1_000_000);
+    let mut notebook = Notebook::default();
+    let mut l = rubber::rubber_lab(4).unwrap();
+    let work = |s: &mut WorkState,
+                notebook: &mut Notebook,
+                purse: &mut Purse,
+                l: &mut Lab,
+                ops: Vec<Operation>,
+                action: &str| {
+        let before = export(&l.record());
+        for op in ops {
+            l.execute(op).unwrap();
+        }
+        let after = export(&l.record());
+        let job = s
+            .enqueue_panel(
+                1,
+                chemifacta_research::work::PanelWork {
+                    panel: "rubber".into(),
+                    before: before.clone(),
+                    checkpoints: chemifacta_research::work::checkpoints(&before, vec![after])
+                        .unwrap(),
+                    action: action.into(),
+                },
+                String::new(),
+            )
+            .unwrap();
+        s.start_ready(purse).unwrap();
+        s.bind_start_events(|| notebook.reserve_event()).unwrap();
+        run_out(s, purse, job);
+        let ids = s.publish(notebook).unwrap();
+        s.confirm_delivery(job).unwrap();
+        ids[0]
+    };
+    let method_of = |notebook: &Notebook, id| notebook.record(id).unwrap().metadata.method.clone();
+    let coagulate = Operation::CoagulateLatex {
+        latex: LATEX.into(),
+        latex_kg: 0.5,
+        acid: ACID.into(),
+        acid_kg: 0.0025,
+        rubber_to: "raw".into(),
+        serum_to: "serum".into(),
+    };
+    let mill = |n: u32| Operation::MillSulphur {
+        rubber: "raw".into(),
+        rubber_kg: 0.05,
+        sulphur: SULPHUR.into(),
+        sulphur_kg: 0.005,
+        to: format!("mix-{n}"),
+    };
+    let cure = |n: u32, celsius: f64, minutes: f64| Operation::CureRubber {
+        mix: format!("mix-{n}"),
+        temperature_k: celsius + 273.15,
+        minutes,
+    };
+    let assay = |n: u32| Operation::AssayCombinedSulphur {
+        lot: format!("mix-{n}"),
+        sample_kg: 0.001,
+        extract_to: format!("extract-{n}"),
+    };
+    let made = work(
+        &mut s,
+        &mut notebook,
+        &mut purse,
+        &mut l,
+        vec![coagulate, mill(1), mill(2), mill(3), mill(4)],
+        "rubber_mill",
+    );
+    assert_eq!(method_of(&notebook, made), "rubber：rubber_mill");
+    // The first of a cure, a determination or a trial names the record.
+    let cured = work(
+        &mut s,
+        &mut notebook,
+        &mut purse,
+        &mut l,
+        vec![
+            cure(1, 135.0, 90.0),
+            assay(1),
+            Operation::StretchRubber {
+                lot: "mix-1".into(),
+            },
+        ],
+        "rubber_cure",
+    );
+    assert_eq!(method_of(&notebook, cured), "加硫（135 ℃・90 分）");
+    let steps = &notebook.record(cured).unwrap().steps;
+    assert!(matches!(
+        steps[0].operation,
+        PlayerOperation::CureRubber { .. }
+    ));
+    assert!(matches!(
+        steps[1].operation,
+        PlayerOperation::AssayCombinedSulphur { .. }
+    ));
+    assert!(matches!(
+        steps[2].operation,
+        PlayerOperation::StretchRubber { .. }
+    ));
+    let unlike = work(
+        &mut s,
+        &mut notebook,
+        &mut purse,
+        &mut l,
+        vec![cure(2, 135.0, 90.0), cure(3, 140.0, 120.0)],
+        "rubber_cure",
+    );
+    assert_eq!(method_of(&notebook, unlike), "rubber：rubber_cure");
+    let determined = work(
+        &mut s,
+        &mut notebook,
+        &mut purse,
+        &mut l,
+        vec![assay(2)],
+        "rubber_assay",
+    );
+    assert_eq!(method_of(&notebook, determined), "結合硫黄の定量");
+    let tried = work(
+        &mut s,
+        &mut notebook,
+        &mut purse,
+        &mut l,
+        vec![
+            Operation::SwellRubber {
+                lot: "mix-3".into(),
+            },
+            Operation::WeighRubber {
+                lot: "mix-3".into(),
+            },
+        ],
+        "rubber_trial",
+    );
+    assert_eq!(method_of(&notebook, tried), "膨れと伸びの試験");
+    // Pouring and looking keep the work's name; every operation is shown.
+    let rest = work(
+        &mut s,
+        &mut notebook,
+        &mut purse,
+        &mut l,
+        vec![
+            Operation::PourRubber {
+                from: "serum".into(),
+                to: "cup".into(),
+                mass_kg: 0.01,
+            },
+            Operation::ObserveRubber { lot: "cup".into() },
+        ],
+        "rubber_pour",
+    );
+    assert_eq!(method_of(&notebook, rest), "rubber：rubber_pour");
+    for id in [made, cured, unlike, determined, tried, rest] {
+        for step in &notebook.record(id).unwrap().steps {
+            assert!(!matches!(
+                step.operation,
+                PlayerOperation::ModelConfiguration
+            ));
+            let back = step.operation.to_lab().unwrap();
+            assert_eq!(PlayerOperation::from(&back), step.operation);
+        }
+    }
+}

@@ -394,6 +394,9 @@ fn plan(b: &Bench, op: &Operation) -> Result<Plan, LabError> {
                 },
             );
             p.put(mix, out.product);
+            // The digester's temperature, as set (the water bath of the
+            // sourced method).
+            p.reading = Some((*temperature_k, Unit::Kelvin, mix.clone(), THERMOMETER));
             Ok(p)
         }
         Operation::AssayCombinedSulphur {

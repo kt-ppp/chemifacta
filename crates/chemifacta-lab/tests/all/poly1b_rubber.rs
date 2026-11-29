@@ -133,6 +133,9 @@ fn a_few_days_at_the_rubber_bench() {
     assert!((raw - 0.4328).abs() < 1e-4, "{raw}");
     assert_eq!(seen(&out[2]).1, "plastic_tacky");
     assert_eq!(seen(&out[3]).1, "swells_and_dissolves");
+    // The digester's thermometer, to a tenth of a degree.
+    let celsius = reading(&out[6], "strip", Unit::Kelvin) - 273.15;
+    assert!((celsius - 135.0).abs() <= 0.2, "{celsius}");
     assert_eq!(seen(&out[7]).1, "soft_rubber");
     assert_eq!(seen(&out[8]), ("stretch".into(), "elastic".into()));
     assert_eq!(

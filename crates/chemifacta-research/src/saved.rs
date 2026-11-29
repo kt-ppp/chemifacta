@@ -228,6 +228,21 @@ pub fn hp_synthesis(pressure_atm: &str, temperature_c: &str) -> String {
     )
 }
 
+/// POLY1b-2 (poly1b2-screens.md 研究ノート): the methods of the rubber
+/// bench's records, stored as these originals. `{temperature}` is whole ℃
+/// and `{minutes}` whole minutes, as set. The evidence rationale is the
+/// determination's original.
+pub const RUBBER_CURE: &str = "加硫（{temperature} ℃・{minutes} 分）";
+pub const RUBBER_ASSAY: &str = "結合硫黄の定量";
+pub const RUBBER_TRIAL: &str = "膨れと伸びの試験";
+
+pub fn rubber_cure(temperature_c: &str, minutes: &str) -> String {
+    chemifacta_core::saved_text::fill(
+        RUBBER_CURE,
+        &[("temperature", temperature_c), ("minutes", minutes)],
+    )
+}
+
 /// ORG1d-2 (org1d2-screens.md 研究ノート): the methods of the dyeing bench's
 /// records, stored as these originals. `{fibre}` (`wool`, `cotton`),
 /// `{mordant}` (`none`, `alum`, `iron`) and `{dyestuff}` (`madder`,

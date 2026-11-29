@@ -11,7 +11,7 @@
 use chemifacta_core::rubber::data;
 use chemifacta_lab::{
     Calibration, ExperimentRecord, Lab, LabError, Measurement, ObservationKind, Operation,
-    RecordedStep, Unit,
+    RecordedStep,
     rubber::{self, operation_seconds},
 };
 use godot::prelude::*;
@@ -178,13 +178,34 @@ fn steps(file: &RubberFile) -> &[RecordedStep] {
     file.experiment.as_ref().map_or(&[], |r| &r.steps[..])
 }
 
-/// A new container `rubber-<tag>-<n>` (`n`: 1-based step index).
+/// The containers the recorded steps made (or poured into).
+fn made(file: &RubberFile) -> BTreeSet<&str> {
+    steps(file)
+        .iter()
+        .flat_map(|s| match &s.operation {
+            Operation::PourRubber { to, .. }
+            | Operation::MillSulphur { to, .. }
+            | Operation::AssayCombinedSulphur { extract_to: to, .. } => vec![to.as_str()],
+            Operation::CoagulateLatex {
+                rubber_to,
+                serum_to,
+                ..
+            } => vec![rubber_to.as_str(), serum_to.as_str()],
+            _ => Vec::new(),
+        })
+        .collect()
+}
+
+/// A new container `rubber-<tag>-<step>-<number>`: the 1-based step that
+/// makes it, and its number among those of its tag in the order made (the
+/// screen and the research notebook name it by this number).
 fn new_id(file: &RubberFile, tag: &str) -> String {
-    format!("rubber-{tag}-{}", steps(file).len() + 1)
+    let number = made(file).iter().filter(|c| tag_of(c) == tag).count() + 1;
+    format!("rubber-{tag}-{}-{number}", steps(file).len() + 1)
 }
 
 /// The container's role: the bench stocks by name, else `<tag>` of
-/// `rubber-<tag>-<n>[-<k>]`.
+/// `rubber-<tag>-<step>-<number>`.
 fn tag_of(id: &str) -> &str {
     match id {
         rubber::LATEX => "latex_stock",
@@ -204,24 +225,9 @@ fn made_in(id: &str) -> usize {
         .unwrap_or(0)
 }
 
-/// `k` of a poured or cut piece `rubber-piece-<n>-<k>`.
+/// The number of a made container (`None`: a stock).
 fn number_of(id: &str) -> Option<u32> {
-    if tag_of(id) != "piece" {
-        return None;
-    }
     id.strip_prefix("rubber-")?.split('-').nth(2)?.parse().ok()
-}
-
-/// A new piece, numbered in the order they were made.
-fn new_piece(file: &RubberFile) -> String {
-    let made: BTreeSet<&str> = steps(file)
-        .iter()
-        .filter_map(|s| match &s.operation {
-            Operation::PourRubber { to, .. } if tag_of(to) == "piece" => Some(to.as_str()),
-            _ => None,
-        })
-        .collect();
-    format!("{}-{}", new_id(file, "piece"), made.len() + 1)
 }
 
 /// A container by ID, or `auto:<tag>[:<number>]`.
@@ -263,7 +269,7 @@ fn operation(file: &RubberFile, lab: &Lab, step: &Step) -> Result<Operation, Fai
             from: target(lab, from)?,
             to: match to.as_deref().filter(|s| !s.is_empty()) {
                 Some(to) => target(lab, to)?,
-                None => new_piece(file),
+                None => new_id(file, "piece"),
             },
             mass_kg: kg(*grams)?,
         },
@@ -344,29 +350,15 @@ fn kind_of(op: &Operation) -> (&'static str, Vec<&str>) {
     }
 }
 
-fn meter(instrument: &str) -> &'static str {
-    match instrument {
-        rubber::BALANCE => "balance",
-        rubber::SULPHUR_ASSAY => "sulphur_assay",
-        _ => "thermometer",
-    }
-}
-
-fn unit_code(unit: Unit) -> &'static str {
-    match unit {
-        Unit::Kilogram => "kg",
-        Unit::Fraction => "fraction",
-        Unit::Kelvin => "k",
-        _ => "other",
-    }
-}
-
+/// A reading as the research notebook holds it, with the container it names.
 fn reading(m: &Measurement) -> Value {
     json!({
+        "at": m.vessel,
         "vessel": m.vessel,
-        "meter": meter(&m.instrument),
-        "unit": unit_code(m.unit),
+        "container": named(&m.vessel),
+        "instrument": m.instrument,
         "value": m.value,
+        "unit": m.unit,
         "standard_uncertainty": m.standard_uncertainty,
         "maximum_error": m.maximum_error,
         "resolution": m.resolution,
@@ -483,6 +475,36 @@ fn cure_points() -> Option<Vec<Value>> {
     Some(soft.chain(hard).collect())
 }
 
+/// Every temperature and time anything was measured at, the disputed ones
+/// included (the screen offers them; a disputed one is refused with its
+/// reason), sorted.
+fn cure_conditions() -> Option<Vec<Value>> {
+    let sourced = data::sourced().ok()?;
+    let mut conditions: Vec<(f64, f64)> = sourced
+        .para_curve
+        .series
+        .iter()
+        .flat_map(|s| s.points.iter().map(|p| (s.temperature_c, p[0])))
+        .chain(
+            sourced
+                .ebonite
+                .nodes
+                .iter()
+                .map(|n| (n.temperature_c, n.hours * 60.0)),
+        )
+        .collect();
+    conditions.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)));
+    conditions.dedup();
+    Some(
+        conditions
+            .into_iter()
+            .map(|(temperature_c, minutes)| {
+                json!({"temperature_c": temperature_c, "minutes": minutes})
+            })
+            .collect(),
+    )
+}
+
 /// What the panel needs to set up a step.
 fn limits() -> Value {
     let (Ok(s), Ok(sourced), Some(points)) = (data::settings(), data::sourced(), cure_points())
@@ -495,6 +517,7 @@ fn limits() -> Value {
         "mill_charge_g": s.mixing.rubber_charge_range_kg.map(|kg| kg * 1e3),
         "cure_charge_g": s.cure.charge_range_kg.map(|kg| kg * 1e3),
         "cure_points": points,
+        "cure_conditions": cure_conditions(),
         "cure_tolerance": {
             "temperature_k": s.cure.temperature_tolerance_k,
             "minutes": s.cure.time_tolerance_minutes,
@@ -512,6 +535,7 @@ fn public_state(file: &RubberFile, lab: Option<&Lab>) -> Value {
             "elapsed_s": lab.state().elapsed_s,
             "lots": lots_view(lab),
             "batches": batches_view(file),
+            "next_piece": made(file).iter().filter(|c| tag_of(c) == "piece").count() + 1,
         }),
     };
     json!({"ok": true, "bench": bench, "limits": limits(), "claim": file.claim})
@@ -863,6 +887,16 @@ mod tests {
         assert_eq!(st["bench"]["lots"].as_array().unwrap().len(), 3);
         // 43 points of the table less the two disputed, and three ebonites.
         assert_eq!(st["limits"]["cure_points"].as_array().unwrap().len(), 44);
+        // The disputed points are offered too: the table's 43 conditions and
+        // the three ebonites, none alike.
+        let conditions = st["limits"]["cure_conditions"].as_array().unwrap();
+        assert_eq!(conditions.len(), 46);
+        for c in [(135.0, 300.0), (138.0, 720.0), (140.0, 480.0)] {
+            assert!(
+                conditions.contains(&json!({"temperature_c": c.0, "minutes": c.1})),
+                "{c:?}"
+            );
+        }
         assert_eq!(st["limits"]["assay_default_g"], json!(1.0));
 
         let coagulate = json!({"kind": "coagulate", "grams": 1000.0, "acid_grams": 5.0});
@@ -917,13 +951,15 @@ mod tests {
             .as_array()
             .unwrap()
             .iter()
-            .find(|m| m["meter"] == "sulphur_assay")
+            .find(|m| m["instrument"] == rubber::SULPHUR_ASSAY)
             .unwrap();
         assert!((read["value"].as_f64().unwrap() - 0.022).abs() <= 6e-4);
         assert_eq!(done[4]["seen"][0]["code"], "elastic");
         assert_eq!(done[5]["seen"][0]["code"], "swells_undissolved");
 
-        // Pieces are numbered; works come newest first.
+        // Containers are numbered by their kind in the order made; works come
+        // newest first.
+        assert_eq!(state(&file)["bench"]["next_piece"], json!(1));
         let file = worked(
             file,
             json!([{"kind": "pour", "from": "auto:mix", "grams": 20.0}]),
@@ -941,6 +977,17 @@ mod tests {
             .filter_map(|l| l["number"].as_u64())
             .collect();
         assert_eq!(numbers, [1, 2]);
+        assert_eq!(st["bench"]["next_piece"], json!(3));
+        let named: Vec<(&str, u64)> = st["bench"]["lots"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|l| l["tag"] != "piece")
+            .filter_map(|l| Some((l["tag"].as_str()?, l["number"].as_u64()?)))
+            .collect();
+        for kind in [("raw", 1), ("serum", 1), ("mix", 1), ("extract", 1)] {
+            assert!(named.contains(&kind), "{kind:?} in {named:?}");
+        }
         assert_eq!(st["bench"]["batches"][0]["action"], "rubber_pour");
 
         // No composition on the screen.

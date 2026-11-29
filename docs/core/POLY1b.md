@@ -104,7 +104,7 @@
 | `WeighRubber`・`ObserveRubber` | 天秤、見た目のコード |
 | `CoagulateLatex` | 乳液＋酢酸 → 生ゴムと乳漿 |
 | `MillSulphur` | 生ゴム＋硫黄 → 練った生地 |
-| `CureRubber` | 温度（K）と分。その容器の中身が軟質ゴムかエボナイトになる |
+| `CureRubber` | 温度（K）と分。その容器の中身が軟質ゴムかエボナイトになる。消化器の温度計を読む（[POLY1b-2](../godot/POLY1b-2.md) で追加） |
 | `AssayCombinedSulphur` | 抽出液は別の容器に残る。読みは分率 |
 | `SwellRubber`・`StretchRubber` | 段階のコード。試料は減らさない [簡略化] |
 

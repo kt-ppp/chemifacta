@@ -50,6 +50,8 @@ const WORK_PANELS := {
 	"dyeing": "organic_panel.title",
 	# HP1c 「高圧の実験」.
 	"high-pressure": "hp_panel.title",
+	# POLY1b-2 「高分子の実験」 (the rubber tab's work).
+	"rubber": "polymer_panel.title",
 }
 const WORK_ACTIONS := {
 	"distill": "recovery_panel.ready.button_3",
@@ -150,6 +152,15 @@ const WORK_ACTIONS := {
 	"hp_analyse": "hp_panel.op.analyse",
 	"hp_weigh": "organic_panel.weigh",
 	"hp_observe": "ceramics_panel.observe",
+	# POLY1b-2 「高分子の実験」のゴム.
+	"rubber_cure": "rubber_panel.work.cure",
+	"rubber_assay": "rubber_panel.work.assay",
+	"rubber_mill": "rubber_panel.work.mill",
+	"rubber_coagulate": "rubber_panel.work.coagulate",
+	"rubber_trial": "rubber_panel.work.trial",
+	"rubber_pour": "rubber_panel.op.pour",
+	"rubber_weigh": "organic_panel.weigh",
+	"rubber_observe": "dyeing_panel.work.observe",
 	# ORG1d-2 「有機の実験」の染色.
 	"dyeing_cut": "dyeing_panel.op.cut",
 	"dyeing_oil": "dyeing_panel.op.oil",
@@ -252,6 +263,12 @@ const HP_TITRATE := "アンモニアの滴定"
 const HP_WATER := "水分の測定"
 const HP_ANALYSE := SALT_GAS
 const HP_PREDICTION_AMMONIA := "予測するアンモニア {value} %（出口のガス）"
+## POLY1b-2: the rubber bench's record methods, rationale and prediction
+## originals (crates/chemifacta-research/src/saved.rs).
+const RUBBER_CURE := "加硫（{temperature} ℃・{minutes} 分）"
+const RUBBER_ASSAY := "結合硫黄の定量"
+const RUBBER_TRIAL := "膨れと伸びの試験"
+const RUBBER_PREDICTION_SULPHUR := "予測する結合硫黄 {value} %"
 ## ORG1d-2: the dyeing bench's record methods and rationale originals
 ## (crates/chemifacta-research/src/saved.rs); the placeholders are the dyeing
 ## core's codes, `{tests}` several of them joined by 「・」.
@@ -338,6 +355,9 @@ const EXACT := {
 	# HP1c.
 	HP_TITRATE: "saved_text.hp.titrate",
 	HP_WATER: "saved_text.hp.water",
+	# POLY1b-2.
+	RUBBER_ASSAY: "saved_text.rubber.assay",
+	RUBBER_TRIAL: "saved_text.rubber.trial",
 	PROCESS_ESTIMATE_NOTE: "saved_text.process.estimate_note",
 }
 
@@ -471,6 +491,8 @@ const TEMPLATES := [
 	[SALT_PREDICTION_EFFICIENCY, "saved_text.salt.prediction_efficiency", {}],
 	[HP_SYNTHESIS, "saved_text.hp.synthesis", {"pressure": "integer", "temperature": "integer"}],
 	[HP_PREDICTION_AMMONIA, "saved_text.hp.prediction_ammonia", {}],
+	[RUBBER_CURE, "saved_text.rubber.cure", {"temperature": "integer", "minutes": "integer"}],
+	[RUBBER_PREDICTION_SULPHUR, "saved_text.rubber.prediction_sulphur", {}],
 ]
 
 ## Generated special orders (crates/chemifacta-economy/src/saved.rs).
@@ -544,6 +566,11 @@ static func organic_prediction_stages(stages: float) -> String:
 ## ELEC2c: the stored statement of a current-efficiency prediction (%).
 static func salt_prediction_efficiency(percent: float) -> String:
 	return SALT_PREDICTION_EFFICIENCY.format({"value": "%.1f" % percent})
+
+
+## POLY1b-2: the stored statement of a combined-sulphur prediction (%).
+static func rubber_prediction_sulphur(percent: float) -> String:
+	return RUBBER_PREDICTION_SULPHUR.format({"value": "%.1f" % percent})
 
 
 ## HP1c: the stored statement of an off-gas ammonia prediction (%).

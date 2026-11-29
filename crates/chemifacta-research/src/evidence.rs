@@ -645,6 +645,7 @@ impl Notebook {
             use chemifacta_lab::chlor_alkali as salt_lab;
             use chemifacta_lab::high_pressure as hp_lab;
             use chemifacta_lab::organic as organic_lab;
+            use chemifacta_lab::rubber as rubber_lab;
             use chemifacta_lab::soap as soap_lab;
             use chemifacta_lab::sulfuric_acid as acid;
             let recovery_metric = |instrument: &str| {
@@ -677,6 +678,7 @@ impl Notebook {
                     hp_lab::OXYGEN_FRACTION,
                     hp_lab::HYDROGEN_FRACTION,
                     hp_lab::RESIDUE_FRACTION,
+                    rubber_lab::SULPHUR_ASSAY,
                 ]
                 .contains(&instrument)
             };
