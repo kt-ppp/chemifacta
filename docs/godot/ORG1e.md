@@ -99,4 +99,4 @@
 - `cargo fmt --all -- --check`：差分なし
 - `python3 tools/check-ui-text.py`：通過（3,161 文言）
 - `python3 tools/check-ledger.py`：通過（2,182 記録、821 の物性値、48 の出典）
-- `tools/test-godot.sh --only check-ui-text,text,lab,notebook,sandbox,m14,p4b,ui1`：すべて通過（text 3,161 文言、lab 740、notebook 549、sandbox 1,511、m14 113、p4b 270、ui1 476）。撮影の後に直したのは試験の撮影位置と文書だけで、撮影は `organic` の部分（423 件通過）を流し直した
+- `tools/test-godot.sh --only check-ui-text,text,lab,notebook,sandbox,m14,p4b,ui1`：すべて通過（text 3,161 文言、lab 740、notebook 549、sandbox 1,511、m14 113、p4b 270、ui1 476）。8 スイートは、ゲームと試験のコードをすべて直した後に流した。そのあとに直したのは文書だけ。画像は、同じコードで `organic` の部分（423 件通過）を流し直して撮った
