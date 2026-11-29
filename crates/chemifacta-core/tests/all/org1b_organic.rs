@@ -564,7 +564,7 @@ fn legacy_species_mapping_links_only_unambiguous_keys_and_leaves_ambiguous_formu
     assert!(OrganicLot::load_toml(&future_version_toml, &ledger, &elements).is_err());
 }
 
-fn sample_toluene_nitration_record() -> VerifiedReactionRecord {
+pub(super) fn sample_toluene_nitration_record() -> VerifiedReactionRecord {
     // Fixed test fixture (never loaded into builtin game data): toluene mononitration
     // into o-, m-, and p-nitrotoluene pathways with 98% total selectivity to mono-isomers
     // and 2% unmeasured consumed toluene retained in the elemental residue stream.

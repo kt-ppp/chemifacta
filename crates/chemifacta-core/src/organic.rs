@@ -11,6 +11,7 @@ use crate::{
     element::ElementTable,
     formula::Formula,
     ledger::{Evidence, Kind, Ledger, LedgerError, LedgerStamp, Permission, Record},
+    polymer::{self, PolymerComponent},
     provenance::Range,
     species::{Phase, Species},
 };
@@ -55,6 +56,8 @@ pub enum RefusalReason {
     MissingCatalyst,
     MissingMedium,
     PendingThermochemistry,
+    /// POLY1a: no reaction record covers a lot holding polymer components.
+    PolymerInFeed,
 }
 
 /// Shared vocabulary for organic equipment ports, materials, heat exchange,
@@ -240,6 +243,10 @@ pub struct OrganicLot {
     pub components: Vec<OrganicComponent>,
     #[serde(default)]
     pub unidentified: Vec<UnidentifiedComposition>,
+    /// POLY1a: polymers as their amounts, one of each polymer and form.
+    /// Never serialized when empty, so earlier lots keep their bytes.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub polymers: Vec<PolymerComponent>,
 }
 
 impl OrganicLot {
@@ -257,10 +264,26 @@ impl OrganicLot {
             origin: origin.into(),
             components,
             unidentified,
+            polymers: Vec::new(),
         };
         lot.normalize()?;
         lot.validate(ledger, elements)?;
         Ok(lot)
+    }
+
+    /// POLY1a: the lot with these polymer parts added. Parts of one polymer
+    /// in one form combine (see [`PolymerComponent::merged`]).
+    pub fn with_polymers(
+        mut self,
+        more: Vec<PolymerComponent>,
+        ledger: &Ledger,
+        elements: &ElementTable,
+    ) -> Result<Self, OrganicError> {
+        let mut parts = std::mem::take(&mut self.polymers);
+        parts.extend(more);
+        self.polymers = polymer::combine(parts, ledger, elements)?;
+        self.validate(ledger, elements)?;
+        Ok(self)
     }
 
     /// Canonicalize component ordering `(record, phase)` and merge duplicate entries
@@ -319,6 +342,9 @@ impl OrganicLot {
             ))
         });
         self.unidentified = merged_unid;
+        // Polymer parts only take their order here: combining two of one
+        // polymer needs their masses (see `with_polymers`).
+        self.polymers.sort_by(|a, b| a.key().cmp(&b.key()));
         Ok(())
     }
 
@@ -349,6 +375,14 @@ impl OrganicLot {
         }
         for u in &self.unidentified {
             u.validate(elements)?;
+        }
+        if !self.polymers.windows(2).all(|w| w[0].key() < w[1].key()) {
+            return Err(OrganicError::InvalidInput(
+                "polymer parts must be in order, one of each polymer and form".into(),
+            ));
+        }
+        for p in &self.polymers {
+            p.validate(ledger, elements)?;
         }
         Ok(())
     }
@@ -558,6 +592,11 @@ impl OrganicLot {
                 *out.entry(sym.clone()).or_default() += *mol;
             }
         }
+        for p in &self.polymers {
+            for (sym, mol) in p.element_mol(ledger)? {
+                *out.entry(sym).or_default() += mol;
+            }
+        }
         Ok(out)
     }
 
@@ -603,6 +642,9 @@ impl OrganicLot {
         }
         for u in &self.unidentified {
             kg += u.mass_kg;
+        }
+        for p in &self.polymers {
+            kg += p.mass_kg(ledger, elements)?;
         }
         Ok(kg)
     }
@@ -678,6 +720,13 @@ impl OrganicLot {
                 });
             }
         }
+        let mut taken_polymers = Vec::with_capacity(self.polymers.len());
+        let mut rest_polymers = Vec::with_capacity(self.polymers.len());
+        for p in &self.polymers {
+            let (t, r) = p.split(fraction)?;
+            taken_polymers.push(t);
+            rest_polymers.push(r);
+        }
         let taken = Self::new(
             self.material.clone(),
             self.origin.clone(),
@@ -685,7 +734,8 @@ impl OrganicLot {
             taken_unid,
             ledger,
             elements,
-        )?;
+        )?
+        .with_polymers(taken_polymers, ledger, elements)?;
         let rest = Self::new(
             self.material.clone(),
             self.origin.clone(),
@@ -693,7 +743,8 @@ impl OrganicLot {
             rest_unid,
             ledger,
             elements,
-        )?;
+        )?
+        .with_polymers(rest_polymers, ledger, elements)?;
         Ok((taken, rest))
     }
 
@@ -717,7 +768,10 @@ impl OrganicLot {
         } else {
             format!("{}+{}", self.origin, other.origin)
         };
-        Self::new(self.material.clone(), origin, comps, unid, ledger, elements)
+        let mut polymers = self.polymers.clone();
+        polymers.extend(other.polymers.iter().cloned());
+        Self::new(self.material.clone(), origin, comps, unid, ledger, elements)?
+            .with_polymers(polymers, ledger, elements)
     }
 
     /// Serialize this organic lot to canonical TOML text with the current
@@ -737,6 +791,8 @@ impl OrganicLot {
         let mut lot: Self =
             toml::from_str(input).map_err(|e| OrganicError::Serialization(e.to_string()))?;
         lot.normalize()?;
+        let polymers = std::mem::take(&mut lot.polymers);
+        lot.polymers = polymer::combine(polymers, ledger, elements)?;
         lot.validate(ledger, elements)?;
         Ok(lot)
     }
@@ -774,6 +830,9 @@ impl OrganicLot {
                     let _ = writeln!(out, "{sym:?} = {mol:?}");
                 }
             }
+        }
+        for p in &self.polymers {
+            p.encode_toml(&mut out);
         }
         out
     }
@@ -1712,6 +1771,14 @@ impl VerifiedReactionRegistry {
         ledger: &Ledger,
         elements: &ElementTable,
     ) -> Result<ReactionExecutionResult, OrganicError> {
+        // POLY1a: what a polymer does in these conditions is not recorded.
+        if !lot.polymers.is_empty() {
+            return Err(OrganicError::Refused {
+                id: rec.id.clone(),
+                reason: RefusalReason::PolymerInFeed,
+                detail: "the feed holds polymer components".to_owned(),
+            });
+        }
         // 1. Check physical applicability scope and equipment/catalyst/medium requirements.
         if !rec.scope.temperature_k.contains(conditions.temperature_k) {
             return Err(OrganicError::Refused {
@@ -2110,7 +2177,10 @@ fn record_formula(rec: &Record, elements: &ElementTable) -> Result<Formula, Orga
     Formula::parse(f, elements).map_err(|e| OrganicError::InvalidInput(e.to_string()))
 }
 
-fn element_molar_mass_kg(symbol: &str, elements: &ElementTable) -> Result<f64, OrganicError> {
+pub(crate) fn element_molar_mass_kg(
+    symbol: &str,
+    elements: &ElementTable,
+) -> Result<f64, OrganicError> {
     Formula::parse(symbol, elements)
         .map_err(|e| OrganicError::InvalidInput(e.to_string()))?
         .molar_mass(elements)

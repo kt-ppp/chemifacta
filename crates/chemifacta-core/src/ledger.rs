@@ -14,6 +14,7 @@ use std::{
 use thiserror::Error;
 
 mod packs;
+pub mod polymer;
 pub const VERSION: &str = "ledger-1";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -53,6 +54,8 @@ pub enum Kind {
     Grade,
     Formulation,
     Alias,
+    /// POLY1a: a repeat unit, end group, bridge or substituent.
+    PolymerFragment,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -89,6 +92,12 @@ pub struct Structure {
     /// Molecular structure graph for canonical chemical identities (ORG1b).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub graph: Option<MolecularGraph>,
+    /// POLY1a: the graph of a polymer fragment (records of that kind only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fragment: Option<polymer::Fragment>,
+    /// POLY1a: what a polymer is made of (polymer records only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub polymer: Option<polymer::PolymerIdentity>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -194,6 +203,18 @@ impl MolecularGraph {
         expected_formula: &Formula,
         elements: &ElementTable,
     ) -> Result<(), LedgerError> {
+        self.validate_open(expected_formula, elements, &[])
+    }
+
+    /// [`Self::validate`] for a fragment: `open[i]` is the order of the
+    /// bonds atom `i` leaves open to other fragments (they count toward its
+    /// valence).
+    pub(crate) fn validate_open(
+        &self,
+        expected_formula: &Formula,
+        elements: &ElementTable,
+        open: &[u32],
+    ) -> Result<(), LedgerError> {
         if !text(&self.source) {
             return Err(invalid("molecular graph requires a source ID"));
         }
@@ -279,7 +300,8 @@ impl MolecularGraph {
             }
         }
         for (idx, atom) in self.atoms.iter().enumerate() {
-            let valence = bond_order_sum[idx] + atom.hydrogens;
+            let valence =
+                bond_order_sum[idx] + atom.hydrogens + open.get(idx).copied().unwrap_or(0);
             let ok = match (atom.element.as_str(), atom.formal_charge) {
                 ("H", 0) => valence == 1,
                 ("H", 1 | -1) => valence == 0,
@@ -677,6 +699,49 @@ pub enum LedgerError {
 fn invalid(message: impl Into<String>) -> LedgerError {
     LedgerError::Invalid(message.into())
 }
+/// POLY1a: fragments and polymer identities belong to records of their own
+/// kinds, with cleared graph sources.
+fn validate_polymer_parts(
+    r: &Record,
+    inner: &Inner,
+    elements: &ElementTable,
+) -> Result<(), LedgerError> {
+    let fragment = r.structure.as_ref().and_then(|s| s.fragment.as_ref());
+    let identity = r.structure.as_ref().and_then(|s| s.polymer.as_ref());
+    let molecular = r
+        .structure
+        .as_ref()
+        .is_some_and(|s| s.formula.is_some() || s.graph.is_some());
+    if fragment.is_some() != (r.kind == Kind::PolymerFragment)
+        || (identity.is_some() && r.kind != Kind::Polymer)
+        || ((fragment.is_some() || identity.is_some()) && molecular)
+    {
+        return Err(invalid(format!("polymer parts on {}", r.id)));
+    }
+    if let Some(f) = fragment {
+        if let Some(graph) = &f.graph
+            && !inner
+                .sources
+                .get(&graph.source)
+                .is_some_and(|s| s.permission == Permission::Cleared)
+        {
+            return Err(invalid(format!("fragment graph source on {}", r.id)));
+        }
+        f.validate(elements)
+            .map_err(|e| invalid(format!("{}: {e}", r.id)))?;
+    }
+    if let Some(p) = identity {
+        p.validate(|id| {
+            inner
+                .records
+                .get(id)
+                .and_then(|r| r.structure.as_ref())
+                .and_then(|s| s.fragment.as_ref())
+        })
+        .map_err(|e| invalid(format!("{}: {e}", r.id)))?;
+    }
+    Ok(())
+}
 fn id(value: &str) -> bool {
     !value.is_empty()
         && value.len() <= 120
@@ -826,6 +891,7 @@ impl Ledger {
                     _ => return Err(invalid("formula/phase pair")),
                 }
             }
+            validate_polymer_parts(r, &inner, &elements)?;
         }
         for ((namespace, key), r) in &inner.bindings {
             if namespace == "legacy_species" && key != r {
@@ -912,6 +978,14 @@ impl Ledger {
     }
     pub fn get(&self, id: &str) -> Option<&Record> {
         self.inner.records.get(id)
+    }
+    /// POLY1a: the fragment of a record.
+    pub fn fragment(&self, id: &str) -> Option<&polymer::Fragment> {
+        self.get(id)?.structure.as_ref()?.fragment.as_ref()
+    }
+    /// POLY1a: the make-up of a polymer record.
+    pub fn polymer(&self, id: &str) -> Option<&polymer::PolymerIdentity> {
+        self.get(id)?.structure.as_ref()?.polymer.as_ref()
     }
     /// Check IDs actually used by a save, never all IDs from its old dataset.
     /// Current saves still use legacy species; future ID-based loaders must call

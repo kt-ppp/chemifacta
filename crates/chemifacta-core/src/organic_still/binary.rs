@@ -288,6 +288,7 @@ pub fn spirit_of(
 ) -> Result<Spirit, StillError> {
     lot.validate(ledger, elements)?;
     if !lot.unidentified.is_empty()
+        || !lot.polymers.is_empty()
         || lot
             .components
             .iter()
