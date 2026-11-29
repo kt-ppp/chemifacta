@@ -20,6 +20,10 @@ pub struct Region {
     delegated_water: Option<WaterLiters>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     delegated_initial_water: Option<WaterLiters>,
+    /// PET1b: this region's petroleum system and what has been learned and
+    /// taken from it. None (and absent from saves) until first looked for.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) petroleum: Option<Box<crate::PetroleumRecord>>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -81,6 +85,7 @@ impl Region {
             knowledge: PlayerKnowledge::default(),
             delegated_water: None,
             delegated_initial_water: None,
+            petroleum: None,
         };
         result.validate()?;
         Ok(result)
@@ -122,6 +127,11 @@ impl Region {
         self.truth.terrain.lake_geometry(water)?;
         self.delegated_water = Some(water);
         Ok(())
+    }
+    /// The lake or sea water the region was generated with.
+    pub(crate) fn initial_lake_water(&self) -> WaterLiters {
+        self.delegated_initial_water
+            .unwrap_or(self.truth.lakes[0].initial_stock.water)
     }
     pub fn knowledge(&self) -> &PlayerKnowledge {
         &self.knowledge
@@ -632,6 +642,9 @@ impl Region {
                     .saturating_sub(initial_lake_area),
             "overlapping catchment area",
         )?;
+        if let Some(petroleum) = &self.petroleum {
+            petroleum.validate()?;
+        }
         let mut deposit_ids = BTreeSet::new();
         for deposit in &self.truth.deposits {
             require(deposit_ids.insert(deposit.id), "duplicate deposit")?;

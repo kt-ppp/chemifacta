@@ -10,6 +10,7 @@ mod knowledge;
 mod landscape;
 mod material;
 mod model;
+mod petroleum;
 mod sampling;
 mod simulation;
 
@@ -19,6 +20,7 @@ pub use generation::{GenerationConfig, hot_spring_water, seawater_mg_per_kg_wate
 pub use knowledge::*;
 pub use material::*;
 pub use model::*;
+pub use petroleum::*;
 pub use simulation::*;
 
 use thiserror::Error;

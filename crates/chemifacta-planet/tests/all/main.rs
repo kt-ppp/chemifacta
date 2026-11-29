@@ -15,6 +15,7 @@ mod met1d3_iron;
 mod migration;
 mod mine1;
 mod ops1;
+mod petroleum;
 mod regions_w1_2;
 #[path = "../support/mod.rs"]
 mod support;

@@ -567,7 +567,7 @@ impl World {
     /// W3.1 (same rule as the regional screens): outside region 1 a factory of
     /// any size needs a factory site. A pilot base is a base for surveys; its
     /// own facility screen comes later.
-    fn factory_allowed(&self, number: RegionNumber) -> Result<()> {
+    pub(crate) fn factory_allowed(&self, number: RegionNumber) -> Result<()> {
         if number == HOME_REGION {
             return Ok(());
         }

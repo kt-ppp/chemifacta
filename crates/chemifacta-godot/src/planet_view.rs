@@ -339,6 +339,8 @@ pub(crate) fn planet_view(world: &World, notices: &[PlanetNotice]) -> Result<Val
                 "geology": r.geology.iter().map(|(g, p)| Ok(json!({"code": code(g)?, "percent": p})))
                     .collect::<Result<Vec<_>, String>>()?,
                 "resources": r.resources.iter().map(code).collect::<Result<Vec<_>, String>>()?,
+                // PET1b: signs of oil seen at the surface (yes or no).
+                "oil_signs": world.petroleum_signs(n).map_err(|e| e.to_string())?,
             })),
             None => None,
         };

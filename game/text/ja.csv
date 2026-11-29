@@ -3771,3 +3771,61 @@ saved_text.hp.synthesis,アンモニアの合成（{pressure} atm・{temperature
 saved_text.hp.titrate,アンモニアの滴定
 saved_text.hp.water,水分の測定
 saved_text.hp.prediction_ammonia,予測するアンモニア {value} %（出口のガス）
+pet.bed.oil_shale,油母頁岩
+pet.bed.cannel_coal,燭炭
+pet.status.exhausted,掘り尽くしました
+pet.hole.drilling,掘っています
+pet.hole.analysing,中身を分析しています
+pet.hole.abandoned,やめた穴
+pet.result.dry,何も出ませんでした。
+pet.result.water,水が出ました。
+pet.result.gas,ガスが出ました。
+pet.result.oil,油が出ました。
+pet.error.not_on_land,ここは陸ではありません。
+pet.error.invalid_depth,掘る深さが範囲の外です。
+pet.error.not_discovered,この鉱床はまだ見つかっていません。
+pet.error.results_pending,結果が届くまでお待ちください。
+pet.error.no_oil,この穴からは油が出ていません。
+pet.error.already_working,ここにはもう建っています。
+pet.error.factory_site,この地域では、工場用地がないと建てられません。
+pet.panel.heading,油
+pet.panel.signs,この地域には油の兆しがあります。
+pet.drill.heading,試掘
+pet.drill.depth,掘る深さ（m）
+pet.drill.start,試掘を始める
+pet.observe.button,地表を観察する（%d 日）
+pet.map.button,地質を調べる（%s 銀、%d 日）
+pet.note.header,東 %s km・南 %s km の観察（第 %d 日）
+pet.note.pending,結果は第 %d 日に届きます。
+pet.note.nothing,油の兆しは見つかりませんでした。
+pet.map.header,東 %s km・南 %s km のまわりの地質図（第 %d 日）
+pet.map.pending,地質図は第 %d 日に届きます。
+pet.map.no_anticline,背斜は見つかりませんでした。
+pet.map.anticline,背斜：東 %s km・南 %s km、半径 約 %d m、頂の深さ %d〜%d m（推定）
+pet.map.outcrop,%s の露頭：東 %s km・南 %s km
+pet.note.outcrop,%s の露頭：乾留の油 %s ± %s L/t、硫安 %s ± %s kg/t、残りかす %s ± %s %%
+pet.note.oil_seep,油の湧き出し：比重 %s ± %s、硫黄 %s ± %s %%
+pet.note.bitumen,油のしみた岩：油分 %s ± %s %%
+pet.note.gas_seep,燃えるガスが湧き出している。
+pet.result.observing,地表の観察を命じました（%d 日後に届きます）。
+pet.result.mapping,地質の調査を命じました（%d 日後に届きます）。
+pet.drill.quote,据え付け %s 銀、掘り賃 合計 %s 銀、約 %d 日、%d 人（1 日 %s 銀）
+pet.hole.line,穴 %d：東 %s km・南 %s km、%d / %d m
+pet.drill.cancel,試掘をやめる
+pet.hole.flow_test,流量の試験：%s ± %s kg/日
+pet.hole.crude,原油：比重 %s ± %s、硫黄 %s ± %s %%
+pet.hole.wax,冷やすと蝋が出る。
+pet.well.quote,油井の建設 %s 銀、%d 人（1 日 %s 銀）
+pet.well.build,油井を建てる
+pet.tank.left,撤去した井戸のタンク：東 %s km・南 %s km、%s t
+pet.well.output,前の日：油 %s kg、水 %s kg（この井戸の累計 %s t）
+pet.well.tank,タンクの油 %s t
+pet.pit.heading,見つけた鉱床
+pet.pit.bed,%s：東 %s km・南 %s km
+pet.pit.build,採掘場を建てる
+pet.pit.quote,採掘場の建設 %s 銀、%d 人（1 日 %s 銀）
+pet.pit.output,掘った累計 %s t、置き場 %s t
+pet.confirm.remove,撤去します。タンクの油と置き場の岩は残り、建設費は戻りません。よろしいですか？
+pet.report.signs,油の兆しが見られる。
+pet.panel.note,地下の様子は、調査と試掘で分かったことだけを出しています。背斜の深さは推定です。
+pet.map.legend,∩ 背斜（推定）　≡ 露頭　⊙ 試掘の穴　⊕ 油井　▣ 採掘場（頁岩・燭炭）

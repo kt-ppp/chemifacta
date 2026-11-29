@@ -415,7 +415,11 @@ static func resource_text(codes: Array) -> String:
 ## 「{地域名}の踏査：…」 from report codes (the planet panel and the
 ## research notebook's field records, W3).
 static func report_sentence(name_key: String, report: Dictionary) -> String:
-	return str(TranslationServer.translate("planet.notice.surveyed")) % [str(TranslationServer.translate(name_key)), climate_name(str(report.climate)), geology_text(report.geology), resource_text(report.resources)]
+	var sentence := str(TranslationServer.translate("planet.notice.surveyed")) % [str(TranslationServer.translate(name_key)), climate_name(str(report.climate)), geology_text(report.geology), resource_text(report.resources)]
+	# PET1b: outcrops or seeps seen on the way (nothing is said of what lies below).
+	if bool(report.get("oil_signs", false)):
+		sentence += "\n" + str(TranslationServer.translate("pet.report.signs"))
+	return sentence
 
 
 ## Planet events of the day (arrivals, expedition reports) as sentences.

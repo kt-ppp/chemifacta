@@ -1,0 +1,53 @@
+# PET1b ledger records (2026-11-30): the lots of crude oil and organic-bed rock
+# the petroleum works give out (docs/process/PET1b.md). Records carry no
+# values; each lot carries its own element fractions, which come from the
+# provisional ground model data/world/petroleum.toml.
+schema_version = 1
+
+[[records]]
+id = "material.crude_oil"
+name = "crude oil"
+aliases = ["petroleum", "rock oil"]
+kind = "natural_feed"
+priority = "one"
+domain = "c"
+source = "project-candidates"
+[records.structure]
+description = "Oil from a well (PET1b): a mixture of hydrocarbons with sulfur, nitrogen and oxygen compounds whose molecules are not resolved. A lot carries only its element mass fractions, set by its crude family."
+components = []
+
+[[records]]
+id = "material.oil_shale"
+name = "oil shale"
+aliases = []
+kind = "natural_feed"
+priority = "one"
+domain = "c"
+source = "project-candidates"
+[records.structure]
+description = "Rock dug from an oil shale bed (PET1b): solid organic matter, carried as element mass fractions, in mineral matter that is not resolved. It gives oil only on retorting."
+components = ["material.organic_bed_mineral_matter"]
+
+[[records]]
+id = "material.cannel_coal"
+name = "cannel coal"
+aliases = ["gas coal of oil grade"]
+kind = "natural_feed"
+priority = "one"
+domain = "c"
+source = "project-candidates"
+[records.structure]
+description = "Rock dug from a cannel coal bed (PET1b): a hydrogen-rich coal, its organic matter carried as element mass fractions, with mineral matter that is not resolved. It gives much oil on retorting."
+components = ["material.organic_bed_mineral_matter"]
+
+[[records]]
+id = "material.organic_bed_mineral_matter"
+name = "mineral matter of organic beds"
+aliases = []
+kind = "family"
+priority = "one"
+domain = "c"
+source = "project-candidates"
+[records.structure]
+description = "The mineral part of oil shale and cannel coal lots (PET1b), kept by mass; its minerals are not modelled."
+components = []
