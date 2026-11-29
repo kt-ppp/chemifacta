@@ -76,6 +76,13 @@ const BASES := {
 	"provisional": "dyeing_panel.basis.provisional",
 }
 const METHODS := {"pre_mordant": "dyeing_panel.reference.pre_mordant", "in_dye_bath": "dyeing_panel.reference.in_dye_bath"}
+## The papers' dye materials.
+const MATERIALS := {
+	"supercritical_co2_madder_extract": "dyeing_panel.material.supercritical_co2_madder_extract",
+	"commercial_madder_dye_alizarin_33_percent": "dyeing_panel.material.commercial_madder_dye_alizarin_33_percent",
+	"moroccan_madder_root_extract": "dyeing_panel.material.moroccan_madder_root_extract",
+	"madder_root_decoction_20_g_per_l": "dyeing_panel.material.madder_root_decoction_20_g_per_l",
+}
 ## The grade items shown (staining of fibres this world does not have — the
 ## acrylic, polyester and nylon items — is left out).
 const GRADES := {
@@ -141,6 +148,8 @@ var _pending_text := ""
 ## The recipes whose amounts the inputs were last set from.
 var _mordant_recipe := ""
 var _dye_recipe := ""
+## What the lime of the dye inputs' recipe is weighed against.
+var _lime_of := ""
 
 
 static func refusal_text(response: Dictionary) -> String:
@@ -195,8 +204,9 @@ func _named_choice(parent: Control, key: String, node_name: String) -> OptionBut
 	return _dropdown(line, node_name)
 
 
-## A line whose label is the catalog text filled with the spin box's value.
-func _value_row(parent: Control, key: String, minimum: float, maximum: float, initial: float, node_name: String) -> SpinBox:
+## A line whose label is the catalog text filled with the spin box's value (or
+## what `text_of` says of it).
+func _value_row(parent: Control, key: String, minimum: float, maximum: float, initial: float, node_name: String, text_of: Callable = Callable()) -> SpinBox:
 	var line := View.row(parent)
 	line.add_theme_constant_override("separation", 6)
 	var text := View.label("", "NoteLabel", true)
@@ -212,7 +222,7 @@ func _value_row(parent: Control, key: String, minimum: float, maximum: float, in
 	control.custom_minimum_size = Vector2(96, 26)
 	line.add_child(control)
 	var render := func(v: float):
-		text.text = _number(key, v)
+		text.text = str(text_of.call(v)) if text_of.is_valid() else _number(key, v)
 		if draft_estimate != null and not draft.is_empty(): _refresh_estimates()
 	control.value_changed.connect(render)
 	render.call(initial)
@@ -221,6 +231,20 @@ func _value_row(parent: Control, key: String, minimum: float, maximum: float, in
 
 func _number(key: String, value: float) -> String:
 	return tr(key) % Metallurgy._number_text(value)
+
+
+## 「石灰 1.5 %（茜の根に対して）」.
+func _lime_text(value: float, base: String) -> String:
+	return tr("dyeing_panel.input.lime_percent") % [Metallurgy._number_text(value), base]
+
+
+## What a recipe's lime is weighed against (「布」「茜の根」「ペースト」), or ""
+## without a recipe or lime.
+func _lime_base(recipe: Dictionary) -> String:
+	match str(recipe.get("lime_base")):
+		"fibre": return tr("dyeing_panel.name.cloth")
+		"dyestuff": return tr("dyeing_panel.name.madder" if str(recipe.dyestuff) == "madder" else "dyeing_panel.lime_base.paste")
+	return ""
 
 
 func _range_line(parent: Control, node_name: String) -> Label:
@@ -272,16 +296,14 @@ func _build_operations(parent: Control) -> void:
 	cut_grams = _value_row(cloth, "dyeing_panel.input.cut_grams", 0.1, 500.0, 5.0, "DyeCutGrams")
 	View.button(cloth, tr("dyeing_panel.op.cut"), _queue_cut).name = "DyeCut"
 	cloth.add_child(HSeparator.new())
-	var oil_row := View.row(cloth)
-	oil_row.add_theme_constant_override("separation", 6)
-	oil_target = _dropdown(oil_row, "DyeOilCloth")
-	View.button(oil_row, tr("dyeing_panel.op.oil"), func(): _queue_cloth("oil", oil_target)).name = "DyeOil"
+	oil_target = _named_choice(cloth, "dyeing_panel.input.cloth", "DyeOilCloth")
+	View.button(oil_target.get_parent(), tr("dyeing_panel.op.oil"), func(): _queue_cloth("oil", oil_target)).name = "DyeOil"
 	var oil_note := View.label(tr("dyeing_panel.note.oil"), "MutedLabel", true)
 	oil_note.name = "DyeOilNote"
 	cloth.add_child(oil_note)
 
 	var dyeing := _section(col, "dyeing_panel.section.dye", "DyeDyeSection")
-	dye_target = _dropdown(View.row(dyeing), "DyeTarget")
+	dye_target = _named_choice(dyeing, "dyeing_panel.input.cloth", "DyeTarget")
 	mordant_choice = _named_choice(dyeing, "dyeing_panel.input.mordant", "DyeMordant")
 	for code: String in ["none", "alum", "iron"]:
 		View.add_option(mordant_choice, tr(View.DYE_MORDANTS[code]), code)
@@ -298,7 +320,8 @@ func _build_operations(parent: Control) -> void:
 		View.add_option(dyestuff_choice, tr(View.DYE_STUFFS[code]), code)
 	dye_percent = _value_row(dyeing, "dyeing_panel.input.dye_percent", 0.0, 500.0, 70.0, "DyeDyePercent")
 	dye_range = _range_line(dyeing, "DyeDyeRange")
-	lime_percent = _value_row(dyeing, "dyeing_panel.input.lime_percent", 0.0, 100.0, 0.0, "DyeLimePercent")
+	lime_percent = _value_row(dyeing, "dyeing_panel.input.lime_percent", 0.0, 100.0, 0.0, "DyeLimePercent",
+		func(v: float) -> String: return _lime_text(v, _lime_of))
 	lime_range = _range_line(dyeing, "DyeLimeRange")
 	low_temperature = CheckBox.new()
 	low_temperature.name = "DyeLowTemperature"
@@ -316,7 +339,7 @@ func _build_operations(parent: Control) -> void:
 		finish_buttons[kind] = button
 
 	var tests := _section(col, "dyeing_panel.section.test", "DyeTestSection")
-	test_target = _dropdown(View.row(tests), "DyeTestCloth")
+	test_target = _named_choice(tests, "dyeing_panel.input.cloth", "DyeTestCloth")
 	piece_grams = _value_row(tests, "dyeing_panel.input.piece_grams", 0.1, 100.0, 1.0, "DyePieceGrams")
 	var light_row := View.row(tests)
 	light_row.add_theme_constant_override("separation", 6)
@@ -447,9 +470,10 @@ func _render_weeks() -> void:
 
 # --- the recipes' ranges ------------------------------------------------------
 
-## A cloth as it will be after the draft's steps ({} when there is none): the
-## ranges and the finishing button go by it.
-func _projected(target: String) -> Dictionary:
+## A cloth as it will be after the draft's steps, or its first `upto` steps
+## ({} when there is none): the ranges, the finishing button and a draft
+## line's lime go by it.
+func _projected(target: String, upto: int = -1) -> Dictionary:
 	var bench := _bench()
 	var cloths := {}
 	for cloth: Dictionary in bench.get("cloths", []):
@@ -461,7 +485,7 @@ func _projected(target: String) -> Dictionary:
 			"soaped": bool(view.get("soaped", false))}
 	var newest := str(bench.newest_cloth) if bench.get("newest_cloth") != null else ""
 	var cut := 0
-	for step: Dictionary in draft:
+	for step: Dictionary in (draft if upto < 0 else draft.slice(0, upto)):
 		var kind := str(step.kind)
 		if kind == "cut":
 			cut += 1
@@ -519,6 +543,11 @@ func _sync_inputs() -> void:
 	_show_range(lime_range, for_dye.get("lime_percent"), for_dye.get("lime_basis"))
 	var no_tartar := not for_mordant.is_empty() and float(for_mordant.tartar_percent[1]) <= 0.0
 	var no_lime := not for_dye.is_empty() and str(for_dye.lime) == "none"
+	# The lime's line names what it is weighed against; a recipe without lime
+	# (or no recipe) has none to name, so the line is not shown.
+	_lime_of = _lime_base(for_dye)
+	var lime_line := lime_percent.get_parent() as Control
+	lime_line.visible = not _lime_of.is_empty()
 	if not for_mordant.is_empty() and str(for_mordant.id) != _mordant_recipe:
 		_mordant_recipe = str(for_mordant.id)
 		mordant_percent.value = _middle(for_mordant.mordant_percent)
@@ -529,6 +558,7 @@ func _sync_inputs() -> void:
 		dye_percent.value = _middle(for_dye.dye_percent)
 		lime_percent.value = _middle(for_dye.lime_percent) if str(for_dye.lime).begins_with("required") else 0.0
 	if no_lime: lime_percent.value = 0.0
+	(lime_line.get_child(0) as Label).text = _lime_text(lime_percent.value, _lime_of)
 	if _locked(): return
 	mordant_button.disabled = chosen == "none"
 	mordant_percent.editable = chosen != "none"
@@ -647,7 +677,9 @@ func request_draft() -> Dictionary:
 	return response
 
 
-func _step_text(step: Dictionary) -> String:
+## Draft line `index`.
+func _step_text(index: int) -> String:
+	var step: Dictionary = draft[index]
 	var kind := str(step.kind)
 	var parts: Array[String] = [tr(str(FINISHES[step.finish][1] if step.has("finish") else STEPS[kind][1]))]
 	if kind == "cut":
@@ -665,7 +697,10 @@ func _step_text(step: Dictionary) -> String:
 			parts.append(tr(View.DYE_STUFFS[str(step.dyestuff)]))
 			parts.append(_number("dyeing_panel.input.dye_percent", float(step.percent)))
 			if float(step.lime_percent) > 0.0:
-				parts.append(_number("dyeing_panel.input.lime_percent", float(step.lime_percent)))
+				var dyed := _projected(str(step.cloth), index)
+				var base := _lime_base(_recipe(dyed, str(dyed.get("mordant", "none")), str(step.dyestuff)))
+				if not base.is_empty():
+					parts.append(_lime_text(float(step.lime_percent), base))
 			if bool(step.low_temperature):
 				parts.append(tr("dyeing_panel.input.low_temperature"))
 		"light_test", "washing_test", "rubbing_test":
@@ -679,7 +714,7 @@ func _render_draft() -> void:
 	for index in draft.size():
 		var line := View.row(draft_rows)
 		line.name = "DyeDraftStep_%d" % (index + 1)
-		var text := View.label(tr("research_work.draft.number") % (index + 1) + " " + _step_text(draft[index]), "MonoLabel", true)
+		var text := View.label(tr("research_work.draft.number") % (index + 1) + " " + _step_text(index), "MonoLabel", true)
 		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		line.add_child(text)
 		View.button(line, tr("research_work.draft.remove"), remove_step.bind(index)).name = "DyeDraftRemove_%d" % (index + 1)
@@ -1070,12 +1105,12 @@ func _reagent(code: String, mordant: String) -> String:
 	return ""
 
 
-## 「条件：…」 of one row: how it was mordanted and with what, the amounts, the
-## light and observer a colour was read under, the dye bath. A condition the
-## paper does not state is left out. (TODO: the papers' dye materials have no
-## designed words yet.)
+## 「条件：…」 of one row: the dye material, how it was mordanted and with what,
+## the amounts, the light and observer a colour was read under, the dye bath.
+## A condition the paper does not state is left out.
 func _conditions(study: Dictionary, row: Dictionary, colour: bool) -> String:
 	var parts: Array[String] = []
+	if MATERIALS.has(str(study.get("material", ""))): parts.append(tr(MATERIALS[str(study.material)]))
 	var mordant := str(row.get("mordant", "none"))
 	if mordant != "none":
 		if METHODS.has(str(study.get("mordant_method", ""))): parts.append(tr(METHODS[str(study.mordant_method)]))

@@ -3533,7 +3533,13 @@ dyeing_panel.input.mordant_percent,媒染の量 %s %%（布に対して）
 dyeing_panel.input.tartar_percent,酒石 %s %%
 dyeing_panel.input.dyestuff,染料
 dyeing_panel.input.dye_percent,染料の量 %s %%（布に対して）
-dyeing_panel.input.lime_percent,石灰 %s %%（基準に対して）
+dyeing_panel.input.lime_percent,石灰 %s %%（%sに対して）
+dyeing_panel.lime_base.paste,ペースト
+dyeing_panel.input.cloth,対象の布
+dyeing_panel.material.supercritical_co2_madder_extract,超臨界の二酸化炭素で抽出した茜の色素
+dyeing_panel.material.commercial_madder_dye_alizarin_33_percent,市販の茜の染料（アリザリン 33 %）
+dyeing_panel.material.moroccan_madder_root_extract,茜の根の抽出液（市販の根）
+dyeing_panel.material.madder_root_decoction_20_g_per_l,茜の根 20 g/L を軟水で煮出した液
 dyeing_panel.input.low_temperature,低い温度で染める
 dyeing_panel.range,範囲 %s〜%s %%（%s）
 dyeing_panel.basis.historical,史料の範囲
@@ -3592,7 +3598,7 @@ dyeing_panel.reference.pre_mordant,先媒染
 dyeing_panel.reference.in_dye_bath,同浴
 dyeing_panel.reference.illuminant_observer,%s・%d°
 dyeing_panel.reference.ph,pH %s
-dyeing_panel.reference.temperature,%s ℃
+dyeing_panel.reference.temperature,%s ℃
 dyeing_panel.reference.source,出典：%s（%s）
 dyeing_panel.reference.none,色の測定なし
 dyeing_panel.reference.unoiled,油を使わない明礬の木綿の測定はあります（%s）。

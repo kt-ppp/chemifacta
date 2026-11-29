@@ -1875,6 +1875,14 @@ func org1d2_range(label: Label, low: String, high: String, basis: String) -> boo
 	return label.visible and label.text == tr("dyeing_panel.range") % [low, high, tr("dyeing_panel.basis." + basis)]
 
 
+## Whether the lime's line is shown and reads `percent` of `base` (a catalog
+## key); with no base, whether it is hidden.
+func org1d2_lime(view: Control, percent: String = "", base: String = "") -> bool:
+	var line: Control = view.lime_percent.get_parent()
+	if base.is_empty(): return not line.visible
+	return line.visible and (line.get_child(0) as Label).text == tr("dyeing_panel.input.lime_percent") % [percent, tr(base)]
+
+
 ## The line of `view` named `name`, or "".
 func org1d2_line(view: Node, name: String) -> String:
 	var label: Label = view.find_child(name, true, false)
@@ -1931,6 +1939,9 @@ func dyeing() -> void:
 	check(view.source_items.size() == 15 and str(view.source_items[13].name) == tr("organic_panel.name.water") and str(view.source_items[14].name) == tr("ceramics_panel.name.soda_ash"), "ORG1d-2 water and soda ash close the stocks")
 	check(view.dye_target.item_count == 1 and view.dye_target.get_item_text(0) == tr("dyeing_panel.name.cloth"), "ORG1d-2 the only target is the newest cloth")
 	check(not view.mordant_range.visible and not view.dye_range.visible, "ORG1d-2 no ranges without a cloth")
+	for node_name: String in ["DyeOilClothLabel", "DyeTargetLabel", "DyeTestClothLabel"]:
+		check(org1d2_line(view, node_name) == tr("dyeing_panel.input.cloth"), "ORG1d-2.1 the cloth choice has its heading: " + node_name)
+	check(org1d2_lime(view), "ORG1d-2.1 no lime line without a recipe")
 	for index in 3:
 		check(org1d2_line(view, "DyeNote_%d" % (index + 1)) == tr(view.NOTES[index]), "ORG1d-2 note %d" % (index + 1))
 	org1d2_clean(view, "start")
@@ -1945,6 +1956,7 @@ func dyeing() -> void:
 	org1d2_press(view, "DyeMordantStep")
 	check(org1d2_range(view.dye_range, "60", "80", "historical") and org1d2_range(view.lime_range, "1", "2", "historical"), "ORG1d-2 madder and optional lime ranges: " + view.dye_range.text + view.lime_range.text)
 	check(is_equal_approx(view.dye_percent.value, 70.0) and is_zero_approx(view.lime_percent.value), "ORG1d-2 an optional lime starts at none")
+	check(org1d2_lime(view, "0", "dyeing_panel.name.madder"), "ORG1d-2.1 the wool's lime is weighed against the madder root")
 	org1d2_press(view, "DyeDye")
 	check(not (view.find_child("DyeBrighten", true, false) as Button).disabled and (view.find_child("DyeSoap", true, false) as Button).disabled and (view.find_child("DyeTurkeyRed", true, false) as Button).disabled, "ORG1d-2 only this recipe's finishing")
 	check(view.draft_action(view._draft_steps()) == "dyeing_dye", "ORG1d-2 the work is a dyeing")
@@ -1967,6 +1979,8 @@ func dyeing() -> void:
 		check(found, "ORG1d-2 attribution and licence of " + entry[0])
 	var swatches: Array = view.results.find_children("*Swatch", "ColorRect", true, false)
 	check(swatches.size() == 3, "ORG1d-2 swatches only for the D65 10 degree measurements: %d" % swatches.size())
+	for material: String in ["supercritical_co2_madder_extract", "moroccan_madder_root_extract", "madder_root_decoction_20_g_per_l"]:
+		check(references.contains(tr("dyeing_panel.reference.conditions") % tr("dyeing_panel.material." + material)), "ORG1d-2.1 the conditions begin with the material: " + material)
 	check(references.contains(tr("dyeing_panel.reference.illuminant_observer") % ["D65", 10]) and references.contains("AATCC Test Method 61-1996") and references.contains(tr("dyeing_panel.reference.grade") % [tr("dyeing_panel.grade.dry"), "4-5"]), "ORG1d-2 light, observer, standards and grades")
 	var method := SavedText.DYEING_DYE.format({"fibre": "wool", "mordant": "alum", "dyestuff": "madder"})
 	check(str(workspace.notebook.get_state().records.back().metadata.method) == method, "ORG1d-2 the record is named by cloth, mordant and dyestuff")
@@ -2040,6 +2054,7 @@ func dyeing() -> void:
 	check((view.find_child("DyeBrighten", true, false) as Button).disabled and (view.find_child("DyeSoap", true, false) as Button).disabled, "ORG1d-2 only the Turkey red clearing")
 	org1d2_press(view, "DyeTurkeyRed")
 	check((view.find_child("DyeDraftStep_5", true, false).get_child(0) as Label).text.contains(tr("dyeing_panel.op.turkey_red")), "ORG1d-2 the draft names the clearing")
+	check(org1d2_lime(view, "1.5", "dyeing_panel.name.madder") and (view.find_child("DyeDraftStep_4", true, false).get_child(0) as Label).text.contains(tr("dyeing_panel.input.lime_percent") % ["1.5", tr("dyeing_panel.name.madder")]), "ORG1d-2.1 the Turkey red's chalk is weighed against the madder root")
 	await org1d2_show(view, view.find_child("DyeDyeSection", true, false))
 	await org1d2_capture("turkey-red-controls")
 	await org1d2_work(view, "a Turkey red")
@@ -2063,6 +2078,7 @@ func dyeing() -> void:
 	org1d2_recipe(view, "wool", "alum", "alizarin_paste")
 	await frames()
 	check(org1d2_range(view.lime_range, "4", "5", "historical") and view.lime_percent.value > 3.9, "ORG1d-2 the paste's lime is set: " + view.lime_range.text)
+	check(org1d2_lime(view, "4.5", "dyeing_panel.name.cloth"), "ORG1d-2.1 the wool paste's lime is weighed against the cloth")
 	view.lime_percent.value = 0.0
 	view.remove_step(view.draft.size() - 1)
 	org1d2_press(view, "DyeDye")
@@ -2080,6 +2096,7 @@ func dyeing() -> void:
 			found_washing = true
 			check((line as Label).text.split(tr("dyeing_panel.list_separator")).size() == 3, "ORG1d-2 only the staining of this world's fibres: " + (line as Label).text)
 	check(found_washing, "ORG1d-2 the washing grades with the standard as printed")
+	check(text.contains(tr("dyeing_panel.reference.conditions") % tr("dyeing_panel.material.commercial_madder_dye_alizarin_33_percent")), "ORG1d-2.1 Cai's material")
 	check(batch.find_children("*Swatch", "ColorRect", true, false).size() == 1, "ORG1d-2 the direct cotton's swatch")
 	check(str(workspace.notebook.get_state().records.back().metadata.method) == SavedText.WORK_PANEL_NAME.format({"panel": "dyeing", "action": "dyeing_dye"}), "ORG1d-2 two unlike dyeings are named by the work")
 	org1d2_clean(view, "direct and paste")
@@ -2099,6 +2116,19 @@ func dyeing() -> void:
 	await org1d2_work(view, "looking at the waste")
 	check(org1d2_line(view.results, "Dye0_1_Bath").begins_with(tr("dyeing_panel.name.waste")), "ORG1d-2 the waste is seen: " + org1d2_line(view.results, "Dye0_1_Bath"))
 	org1d2_clean(view, "observe")
+
+	# The lime of an oiled cotton's paste is weighed against the paste; a
+	# recipe without lime has no lime line.
+	org1d2_pick(view.dye_target, "auto:cloth", "newest cloth")
+	org1d2_recipe(view, "cotton", "alum", "alizarin_paste", true)
+	await frames()
+	var paste_line := (view.find_child("DyeDraftStep_4", true, false).get_child(0) as Label).text
+	check(org1d2_lime(view, "2", "dyeing_panel.lime_base.paste") and paste_line.contains(tr("dyeing_panel.input.lime_percent") % ["2", tr("dyeing_panel.lime_base.paste")]), "ORG1d-2.1 the chalk of the paste: " + paste_line)
+	view.clear_draft()
+	org1d2_recipe(view, "wool", "iron", "alizarin_paste")
+	await frames()
+	check(org1d2_lime(view) and is_zero_approx(view.lime_percent.value), "ORG1d-2.1 no lime line where the recipe uses none")
+	view.clear_draft()
 
 	# 7. A refusal leaves the bench unchanged.
 	var exported := str(view.session.export_json())
