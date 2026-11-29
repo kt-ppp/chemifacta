@@ -1,0 +1,33 @@
+# ORG1e: specific gravity of ethanol-water mixtures at 15 C, referred to
+# water at 15 C, by per cent of alcohol by weight (docs/core/ORG1c.md,
+# docs/godot/ORG1e.md). The bench's hydrometer reads the gravity of a sample
+# brought to 15 C [simplification] and the strength follows from this table.
+#
+# Gray, T. (ed.), Smithsonian Physical Tables, third revised edition
+# (Washington: Smithsonian Institution, 1904; ledger source
+# smithsonian-1904), Table 106 (b), p. 96 (Internet Archive item
+# smithsonianphysi00smituoft, leaf image n137): "values adopted by the
+# Kaiserliche Normal-Aichungs-Kommission ... based on Mendelejeff's formula"
+# (Pogg. Ann. 138, 1869) - the tables Rayleigh used. Absolute alcohol
+# (100 %) is the 0.79425 of the table's heading. Read from the page image
+# 2026-11-29; every value falls strictly with the strength, and at the tens
+# it agrees within 0.00011 with the 15 C column of the 1921 edition's
+# Table 109 divided by the density of water (used only for this check).
+schema_version = 1
+source = "smithsonian-1904"
+retrieved = "2026-11-29"
+temperature_c = 15.0
+# Specific gravity at 0, 1, 2, ... 100 per cent by weight.
+specific_gravity = [
+    1.00000, 0.99812, 0.99630, 0.99454, 0.99284, 0.99120, 0.98963, 0.98812, 0.98667, 0.98528,
+    0.98393, 0.98262, 0.98135, 0.98010, 0.97888, 0.97768, 0.97648, 0.97528, 0.97408, 0.97287,
+    0.97164, 0.97040, 0.96913, 0.96783, 0.96650, 0.96513, 0.96373, 0.96228, 0.96080, 0.95927,
+    0.95770, 0.95608, 0.95443, 0.95273, 0.95099, 0.94920, 0.94738, 0.94552, 0.94363, 0.94169,
+    0.93973, 0.93773, 0.93570, 0.93365, 0.93157, 0.92947, 0.92734, 0.92519, 0.92303, 0.92088,
+    0.91865, 0.91644, 0.91421, 0.91197, 0.90972, 0.90746, 0.90519, 0.90292, 0.90063, 0.89834,
+    0.89604, 0.89373, 0.89141, 0.88909, 0.88676, 0.88443, 0.88208, 0.87974, 0.87738, 0.87502,
+    0.87265, 0.87028, 0.86789, 0.86550, 0.86310, 0.86070, 0.85828, 0.85586, 0.85342, 0.85098,
+    0.84852, 0.84606, 0.84358, 0.84108, 0.83857, 0.83604, 0.83349, 0.83091, 0.82832, 0.82569,
+    0.82304, 0.82036, 0.81763, 0.81488, 0.81207, 0.80923, 0.80634, 0.80339, 0.80040, 0.79735,
+    0.79425,
+]

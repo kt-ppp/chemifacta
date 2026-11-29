@@ -193,6 +193,18 @@ pub const ELEC_ELECTROLYSIS: &str = "電気分解（{source}）";
 pub const ELEC_WEIGH: &str = "電極の秤量";
 pub const ELEC_GAS_VOLUME: &str = "気体の体積の測定";
 
+/// ORG1e (org1e-screens.md 研究ノート): the methods of the organic bench's
+/// records, stored as these originals. `{still}` is a key (`retort`,
+/// `column`). The evidence rationales are the stage and gravity originals.
+pub const ORGANIC_TAR: &str = "タールの分留（{still}）";
+pub const ORGANIC_SPIRIT: &str = "アルコールの分留";
+pub const ORGANIC_STAGES: &str = "塔の段数の測定";
+pub const ORGANIC_GRAVITY: &str = "比重の測定";
+
+pub fn organic_tar(still: &str) -> String {
+    chemifacta_core::saved_text::fill(ORGANIC_TAR, &[("still", still)])
+}
+
 pub fn elec_electrolysis(source: &str) -> String {
     chemifacta_core::saved_text::fill(ELEC_ELECTROLYSIS, &[("source", source)])
 }

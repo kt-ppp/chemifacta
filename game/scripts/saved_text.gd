@@ -43,6 +43,7 @@ const WORK_PANELS := {
 	"fertilizer": "fertilizer_panel.title",
 	"soap": "soap_panel.title",
 	"elec": "elec_panel.title",
+	"organic": "organic_panel.title",
 }
 const WORK_ACTIONS := {
 	"distill": "recovery_panel.ready.button_3",
@@ -113,6 +114,13 @@ const WORK_ACTIONS := {
 	"measure_gas": "elec_panel.measure_gas",
 	"disassemble": "elec_panel.disassemble",
 	"calibrate": "elec_panel.calibrate",
+	# ORG1e 「有機の実験」.
+	"organic_distill": "organic_panel.distill",
+	"organic_stages": "organic_panel.calculate_stages",
+	"organic_reflux": "organic_panel.reflux",
+	"organic_strength": "organic_panel.measure_strength",
+	"organic_pour": "organic_panel.weigh",
+	"organic_observe": "ceramics_panel.observe",
 }
 ## MET1c: the methods of metallurgy records (crates/chemifacta-research/src/saved.rs).
 const METALLURGY_CRUCIBLE := "るつぼ炉（{temperature} ℃、{atmosphere}、{minutes} 分）"
@@ -182,6 +190,14 @@ const ELEC_WEIGH := "電極の秤量"
 const ELEC_GAS_VOLUME := "気体の体積の測定"
 const ELEC_PREDICTION_EMF := "予測する起電力 {value} V"
 const ELEC_SOURCES := {"battery": "elec_panel.tab.battery", "supply": "elec_panel.source.supply"}
+## ORG1e: the organic panel's record methods, rationale and prediction
+## originals (crates/chemifacta-research/src/saved.rs).
+const ORGANIC_TAR := "タールの分留（{still}）"
+const ORGANIC_SPIRIT := "アルコールの分留"
+const ORGANIC_STAGES := "塔の段数の測定"
+const ORGANIC_GRAVITY := "比重の測定"
+const ORGANIC_PREDICTION_STAGES := "予測する理論段 {value} 段"
+const ORGANIC_STILLS := {"retort": "organic_panel.still.retort", "column": "organic_panel.still.column"}
 const PROCESS_NOTES := "プレイヤーが表示した工程計算結果。実測ではない。"
 ## Written by the Rust adapter as its own line of process-record notes.
 const PROCESS_ESTIMATE_NOTE := "M9 工程定常計算。実測・校正済み分析ではありません。純度はM6規約の計算推定値です。"
@@ -241,6 +257,10 @@ const EXACT := {
 	ELEC_DISCHARGE: "saved_text.elec.discharge",
 	ELEC_WEIGH: "saved_text.elec.weigh",
 	ELEC_GAS_VOLUME: "saved_text.elec.gas_volume",
+	# ORG1e.
+	ORGANIC_SPIRIT: "saved_text.organic.spirit",
+	ORGANIC_STAGES: "saved_text.organic.stages",
+	ORGANIC_GRAVITY: "saved_text.organic.gravity",
 	PROCESS_ESTIMATE_NOTE: "saved_text.process.estimate_note",
 }
 
@@ -366,6 +386,8 @@ const TEMPLATES := [
 	[SOAP_PREDICTION_SV, "saved_text.soap.prediction_sv", {}],
 	[ELEC_ELECTROLYSIS, "saved_text.elec.electrolysis", {"source": "elec_source"}],
 	[ELEC_PREDICTION_EMF, "saved_text.elec.prediction_emf", {}],
+	[ORGANIC_TAR, "saved_text.organic.tar", {"still": "organic_still"}],
+	[ORGANIC_PREDICTION_STAGES, "saved_text.organic.prediction_stages", {}],
 ]
 
 ## Generated special orders (crates/chemifacta-economy/src/saved.rs).
@@ -429,6 +451,11 @@ static func soap_prediction_sv(mg_koh_per_g: float) -> String:
 ## ELEC1c: the stored statement of an open-circuit EMF prediction (V).
 static func elec_prediction_emf(volts: float) -> String:
 	return ELEC_PREDICTION_EMF.format({"value": "%.2f" % volts})
+
+
+## ORG1e: the stored statement of a theoretical-stage prediction.
+static func organic_prediction_stages(stages: float) -> String:
+	return ORGANIC_PREDICTION_STAGES.format({"value": "%.1f" % stages})
 
 
 static func process_purpose(scale: String) -> String:
@@ -597,6 +624,8 @@ static func _value(value: String, kind: String) -> Variant:
 			return _tr(SOAP_METHODS[value]) if SOAP_METHODS.has(value) else null
 		"elec_source":
 			return _tr(ELEC_SOURCES[value]) if ELEC_SOURCES.has(value) else null
+		"organic_still":
+			return _tr(ORGANIC_STILLS[value]) if ORGANIC_STILLS.has(value) else null
 		"whole_percent":
 			# Stored "N%" -> 「97%」.
 			var percent := value.trim_suffix("%")

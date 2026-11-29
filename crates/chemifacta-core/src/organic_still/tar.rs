@@ -20,6 +20,7 @@ use serde::{Deserialize, Serialize};
 use super::{
     DISTILLATE_CUT_MATERIAL, EnergyBalance, HOLDUP_MATERIAL, PITCH_MATERIAL, REFERENCE_K,
     RESIDUE_MATERIAL, Receiver, StillError, StillRun, VENT_MATERIAL, audit,
+    binary::StillKind,
     data::{self, TarData},
 };
 use crate::{
@@ -44,6 +45,10 @@ const BOUNDARY_TOLERANCE_K: f64 = 0.01;
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct TarStillSettings {
+    /// The still used (recorded; the measured works cuts do not depend on it
+    /// [simplification]).
+    #[serde(default)]
+    pub still: StillKind,
     /// Upper boundaries of the receivers, rising, each one of
     /// [`measured_cut_temperatures_k`]; the run stops at the last.
     pub cut_temperatures_k: Vec<f64>,

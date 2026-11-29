@@ -251,6 +251,7 @@ func run() -> void:
 	if part("fertilizer"): await fertilizer()
 	if part("fat1c"): await fat1c()
 	if part("elec"): await elec()
+	if part("organic"): await organic()
 	if part("ui4"): await ui4()
 	if part("ui3"): await ui3()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
@@ -1576,6 +1577,243 @@ func fat1c() -> void:
 	await frames()
 
 
+func org1e_capture(name: String) -> void:
+	if capture_dir.is_empty(): return
+	for index in range(6): await process_frame
+	await RenderingServer.frame_post_draw
+	check(root.get_texture().get_image().save_png(capture_dir.path_join("org1e-" + name + ".png")) == OK, "capture org1e " + name)
+
+
+func org1e_clean(panel: Node, where: String) -> void:
+	var text := met1c_text(panel)
+	for token in ["TODO", "organic-", "organic_panel.", "organic_", "metallurgy_panel.", "elec_panel.", "material.", "substance.", "auto:", "RUST_", "%s", "%d", "{"]:
+		check(not text.contains(token), "ORG1e " + where + " shows no internal text " + token)
+
+
+func org1e_deliver(panel: Control) -> void:
+	var job: Dictionary = PanelWork.pending("organic")
+	check(not job.is_empty() and job.get("expected_day") != null, "ORG1e the work is pending with its day")
+	if job.is_empty(): return
+	var day := int(sandbox.state().day)
+	check(sandbox.advance_days(maxi(1, int(job.expected_day) - day)).get("ok", false), "ORG1e days pass")
+	panel.refresh()
+	await frames()
+	check(PanelWork.pending("organic").is_empty(), "ORG1e the work has arrived")
+
+
+## Requests the draft as research work and delivers it.
+func org1e_work(panel: Control, what: String) -> void:
+	var response: Dictionary = panel.request_draft()
+	check(response.get("ok", false), "ORG1e " + what + " is requested " + panel.status.text)
+	if response.get("ok", false): await org1e_deliver(panel)
+
+
+func org1e_press(panel: Control, button: String) -> void:
+	(panel.find_child(button, true, false) as Button).pressed.emit()
+
+
+func org1e_pour(panel: Control, from_key: String, grams: float) -> void:
+	check(elec1c_choose_option(panel.source_choice, tr(from_key)), "ORG1e choose " + from_key)
+	panel.grams.value = grams
+	org1e_press(panel, "OrganicPour")
+
+
+## One calibration of the column: the flask's gravity, a total reflux sample,
+## its gravity and the stages.
+func org1e_calibration(panel: Control) -> void:
+	org1e_pour(panel, "organic_panel.name.ethanol", 50.0)
+	org1e_pour(panel, "organic_panel.name.water", 950.0)
+	var target: OptionButton = panel.find_child("OrganicStagesStrengthTarget", true, false)
+	check(elec1c_choose_option(target, tr("organic_panel.name.flask")), "ORG1e strength of the flask")
+	org1e_press(panel, "OrganicStagesStrength")
+	org1e_press(panel, "OrganicReflux")
+	check(elec1c_choose_option(target, tr("organic_panel.name.sample")), "ORG1e strength of the sample")
+	org1e_press(panel, "OrganicStagesStrength")
+	org1e_press(panel, "OrganicStages")
+
+
+## ORG1e (org1e-screens.md): the organic experiment screen.
+func organic() -> void:
+	PanelWork = load("res://scripts/research_panel_work.gd")
+	sandbox.research_time = true
+	sandbox.background_compute = false
+	await navigate("lab_bench")
+	var bench: Control = current_scene
+	check(BenchMenu.text(bench, "OpenOrganic") == tr("organic_panel.title"), "ORG1e the bench's experiment menu lists the organic screen")
+	var menu := BenchMenu.menu(bench)
+	menu.show_popup()
+	await frames()
+	check(menu.get_popup().position.y + menu.get_popup().size.y <= 721, "ORG1e the experiment menu fits the screen")
+	await org1e_capture("menu")
+	menu.get_popup().hide()
+	check(BenchMenu.choose(bench, "OpenOrganic"), "ORG1e the organic screen is chosen from the menu")
+	await frames()
+	var panel: Control = bench.find_child("OrganicPanel", true, false)
+	check(panel != null, "ORG1e the panel opens")
+	if panel == null: return
+	for column in ["OrganicSamplesScroll", "OrganicOperationsScroll", "OrganicNotebookScroll"]:
+		var scroll: Control = panel.find_child(column, true, false)
+		check(scroll != null and scroll.get_global_rect().end.x <= 1281, "ORG1e three columns on the screen: " + column)
+	check((panel.find_child("TabTar", true, false) as Button).button_pressed and (panel.find_child("TabSpirit", true, false) as Button).text == tr("organic_panel.tab.spirit") and (panel.find_child("TabStages", true, false) as Button).text == tr("organic_panel.tab.stages"), "ORG1e three tabs, the tar tab first")
+	var stocks := ["organic_panel.name.retort_tar", "organic_panel.name.ethanol", "organic_panel.name.water"]
+	for index in stocks.size():
+		check(index < panel.source_choice.item_count and panel.source_choice.get_item_text(index).begins_with(tr(stocks[index])), "ORG1e standard stock order %d" % index)
+	check((panel.find_child("OrganicNote_3", true, false) as Label).text == tr("organic_panel.note.tar_heat"), "ORG1e tar notes")
+	org1e_clean(panel, "tar start")
+	await org1e_capture("tar-controls")
+
+	# 1. The retort's tar fractionated at the four measured temperatures.
+	org1e_press(panel, "OrganicDistillTar")
+	check(panel.draft_action(panel._draft_steps()) == "organic_distill", "ORG1e a tar run is a distillation work")
+	await org1e_work(panel, "tar fractionation")
+	var tar_text := met1c_text(panel.results)
+	var products := ["light_oil", "middle_oil", "heavy_oil", "anthracene_oil"]
+	for index in 4:
+		var cut: Label = panel.results.find_child("Organic0TarCut_%d" % (index + 1), true, false)
+		check(cut != null and cut.text.contains(tr("organic_panel.product." + products[index])), "ORG1e tar cut %d is shown with its product" % (index + 1))
+	check(tar_text.contains(tr("organic_panel.product.pitch")) and panel.results.find_child("Organic0TarHeat", true, false) != null, "ORG1e the pitch and the heat are shown")
+	check(tar_text.contains(tr("research_work.job.panel_name") % [tr("organic_panel.title"), tr("organic_panel.distill")]), "ORG1e the batch heading names the work")
+	check(met1c_text(panel.records).contains(tr("saved_text.organic.tar").format({"still": tr("organic_panel.still.retort")})), "ORG1e the record method names the still")
+	check(elec1c_choose_option(panel.source_choice, tr("organic_panel.product.anthracene_oil")), "ORG1e the anthracene oil is listed")
+	org1e_press(panel, "OrganicObserve")
+	check(elec1c_choose_option(panel.source_choice, tr("organic_panel.product.pitch")), "ORG1e the pitch is listed")
+	org1e_press(panel, "OrganicObserve")
+	await org1e_work(panel, "looking at the oils")
+	var seen_text := met1c_text(panel.results.find_child("OrganicBatch_0", true, false))
+	check(seen_text.contains(tr("organic_panel.obs.green_oil")) and seen_text.contains(tr("organic_panel.obs.black_pitch")), "ORG1e what is seen of the oils: " + seen_text)
+	org1e_clean(panel, "tar")
+	await panel._scroll_to_results()
+	await org1e_capture("tar")
+
+	# 2. A calibration and, in the same work, a distillation of that wash
+	# (recorded as an alcohol fractionation).
+	(panel.find_child("TabStages", true, false) as Button).pressed.emit()
+	await frames()
+	org1e_calibration(panel)
+	(panel.find_child("TabSpirit", true, false) as Button).pressed.emit()
+	await frames()
+	check((panel.find_child("OrganicSpiritCutLabel_1", true, false) as Label).text == tr("organic_panel.cut") % [1, "82"], "ORG1e the alcohol cuts are numbers")
+	panel._operations_scroll.scroll_vertical = 0
+	await org1e_capture("spirit-controls")
+	(panel.find_child("OrganicSpiritStill", true, false) as OptionButton).select(1)
+	org1e_press(panel, "OrganicDistillSpirit")
+	await org1e_work(panel, "calibration and alcohol fractionation")
+	check(met1c_text(panel.records).contains(tr("saved_text.organic.spirit")), "ORG1e the alcohol fractionation record")
+	var spirit_target: OptionButton = panel.find_child("OrganicSpiritStrengthTarget", true, false)
+	check(elec1c_choose_option(spirit_target, tr("organic_panel.name.receiver") % 2), "ORG1e a receiver can be measured")
+	org1e_press(panel, "OrganicSpiritStrength")
+	check(elec1c_choose_option(spirit_target, tr("organic_panel.product.residue")), "ORG1e the still residue can be measured")
+	org1e_press(panel, "OrganicSpiritStrength")
+	await org1e_work(panel, "strengths of the cuts")
+	var spirit_text := met1c_text(panel.results)
+	check(panel.results.find_child("Organic0Gravity_1", true, false) != null and spirit_text.contains(tr("organic_panel.name.receiver") % 2), "ORG1e the gravity of a receiver is shown")
+	check(panel.results.find_child("Organic1SpiritCut_2", true, false) != null and panel.results.find_child("Organic1SpiritFirstDrop", true, false) != null, "ORG1e the spirit cuts and the first drop are shown")
+	org1e_clean(panel, "spirit")
+	await panel._scroll_to_results()
+	panel._operations_scroll.ensure_control_visible(panel.results.find_child("Organic1SpiritHeat", true, false))
+	await org1e_capture("spirit")
+	panel.claim.text = "org1e column stages"
+	check(panel.create_claim().get("ok", false), "ORG1e claim created")
+	check(str(panel.evidence_source().get("rationale", "")) == SavedText.ORGANIC_GRAVITY, "ORG1e the newest record offers its gravity")
+
+	# 3. The first calibration's stages are the baseline, then a prediction
+	# and a new calibration alone.
+	(panel.find_child("TabStages", true, false) as Button).pressed.emit()
+	await frames()
+	var first_calibration := {}
+	for record: Dictionary in workspace.notebook.get_state().get("records", []):
+		if str(record.metadata.method) != SavedText.ORGANIC_SPIRIT: continue
+		for index in record.steps.size():
+			var operation: Variant = record.steps[index].operation
+			if operation is Dictionary and operation.has("CalculateStillStages"):
+				first_calibration = {"record": record.metadata.id, "step": index, "datum": {"Measurement": panel._measurement_index(record.steps[index], "organic-still-stages")}}
+	check(not first_calibration.is_empty(), "ORG1e the first calibration is in the alcohol record")
+	var cid: int = panel._claim_id()
+	check(workspace.notebook.link_evidence(cid, {"id": 1, "source": first_calibration, "stance": "Supports", "rationale": SavedText.ORGANIC_STAGES, "role": "Observation"}).get("ok", false), "ORG1e baseline stages linked")
+	panel.predicted.value = 3.0
+	panel.tolerance.value = 0.5
+	check(panel.predicted_label.text == tr("organic_panel.predict_stages") % "3.0", "ORG1e the prediction label")
+	check(panel.predict().get("ok", false), "ORG1e stage prediction registered")
+	panel._operations_scroll.scroll_vertical = 0
+	await org1e_capture("stages-controls")
+	org1e_calibration(panel)
+	check(panel.draft_action(panel._draft_steps()) == "organic_stages", "ORG1e a calibration is a stage work")
+	await org1e_work(panel, "second calibration")
+	var stages_label: Label = panel.results.find_child("Organic0Stages", true, false)
+	check(stages_label != null and stages_label.text.begins_with(tr("organic_panel.reading.stages").split("%s")[0]), "ORG1e the stages are shown")
+	check(panel.results.find_child("Organic0RefluxHead", true, false) != null and panel.results.find_child("Organic0Gravity_2", true, false) != null and panel.results.find_child("OrganicBatch_3", true, false) == null, "ORG1e reflux head, two gravities, at most three batches")
+	var weighed: Label = panel.results.find_child("Organic0Pour_1", true, false)
+	var weighed_water: Label = panel.results.find_child("Organic0Pour_2", true, false)
+	check(weighed != null and weighed.text.begins_with(tr("organic_panel.name.ethanol")) and weighed_water != null and weighed_water.text.begins_with(tr("organic_panel.name.water")), "ORG1e each weighing is named by what was poured")
+	var order: Array = panel.results.find_child("OrganicBatch_0", true, false).get_children().map(func(c: Node): return str(c.name))
+	check(order.find("Organic0Gravity_1") < order.find("Organic0RefluxHead") and order.find("Organic0RefluxHead") < order.find("Organic0Gravity_2") and order.find("Organic0Gravity_2") < order.find("Organic0Stages"), "ORG1e the results are in the order of the work")
+	check(order.has("Organic0RefluxStep"), "ORG1e the total reflux is named inside a stage work")
+	check(met1c_text(panel.records).contains(tr("saved_text.organic.stages")), "ORG1e the stage record")
+	panel.role.select(1)
+	check(panel.link_evidence().get("ok", false), "ORG1e stage validation linked: " + panel.status.text)
+	check(workspace.notebook.set_hypothesis(cid, "the column makes about three stages").get("ok", false), "ORG1e hypothesis set")
+	var assessed: Dictionary = workspace.notebook.assess_claim(cid).get("assessment", {})
+	check(str(assessed.get("stage", "")) == "Verified", "ORG1e stage claim verified: " + JSON.stringify(assessed))
+	panel.role.select(0)
+	panel.refresh()
+	await frames()
+	check(panel.study_line.text.begins_with(str(panel.View.STAGES.get("Verified", "?"))), "ORG1e the column shows the verified stage")
+	org1e_clean(panel, "stages")
+	await panel._scroll_to_results()
+	await org1e_capture("stages")
+	var notebook_scroll: ScrollContainer = panel.find_child("OrganicNotebookScroll", true, false)
+	notebook_scroll.scroll_vertical = int(panel.records.position.y)
+	await org1e_capture("notebook")
+	notebook_scroll.scroll_vertical = 0
+
+	# 4. A refusal leaves the bench unchanged.
+	(panel.find_child("TabTar", true, false) as Button).pressed.emit()
+	await frames()
+	var exported := str(panel.session.export_json())
+	for entry: Array in [[1, 230.0], [2, 170.0]]:
+		var choice: OptionButton = panel.find_child("OrganicTarCut_%d" % entry[0], true, false)
+		for index in choice.item_count:
+			if is_equal_approx(float(choice.get_item_metadata(index)), entry[1]):
+				choice.select(index)
+				choice.item_selected.emit(index)
+	panel.tar_grams.value = 100.0
+	org1e_press(panel, "OrganicDistillTar")
+	check(not panel.request_draft().get("ok", true) and panel.status.text == tr("organic_panel.refusal.cut_order"), "ORG1e cut order refusal: " + panel.status.text)
+	check(panel.session.export_json() == exported, "ORG1e a refusal leaves the bench unchanged")
+	await org1e_capture("refusal")
+	panel.clear_draft()
+	for code in panel.REFUSALS:
+		if code != "input":
+			check(panel.refusal_text({"error": {"kind": "organic", "code": code}}) != panel.refusal_text({"error": {"kind": "organic", "code": "input"}}), "ORG1e refusal text for " + code)
+	for index in 3:
+		org1e_press(panel, "OrganicTarRemoveCut")
+	check(panel.tar_cuts.size() == 1 and panel.find_child("OrganicTarCut_2", true, false) == null, "ORG1e tar cuts can be removed down to one")
+	org1e_press(panel, "OrganicTarAddCut")
+	check(panel.tar_cuts.size() == 2, "ORG1e a tar cut can be added")
+
+	# UI3 off-main-thread estimate.
+	sandbox.background_compute = true
+	check(elec1c_choose_option(panel.source_choice, tr("organic_panel.name.water")), "ORG1e choose water")
+	org1e_press(panel, "OrganicObserve")
+	check(not panel._estimating.is_empty() and not panel.draft_estimate.visible, "ORG1e UI3 estimate runs off main thread")
+	check(await until(func(): return panel._estimating.is_empty()), "ORG1e UI3 estimate arrives")
+	check(panel.draft_estimate.visible, "ORG1e UI3 estimate is shown")
+	sandbox.background_compute = false
+	panel.clear_draft()
+
+	# Save and load preserves OrganicSession.
+	var facility: Node = root.get_node("FacilityWorkspace")
+	if facility.ensure_data().layout.units.is_empty():
+		facility.data = load("res://scripts/facility_data.gd").new()
+		facility.data.set_scale("LAB")
+	exported = panel.session.export_json()
+	check(workspace.save_workspace(SAVE).get("ok", false), "ORG1e workspace saves")
+	var loaded: Dictionary = workspace.load_workspace(SAVE)
+	check(loaded.get("ok", false) and workspace.ensure_organic().export_json() == exported, "ORG1e bench identical after reload")
+	panel.get_parent().queue_free()
+	await frames()
+
+
 ## UI4 (ui4-bench-header.md): the bench header is 「CHEMIFACTA／実験台」, the
 ## laboratory and bench choices, one 「実験の画面 ▾」 menu and 保存・読込・初期化;
 ## nothing overlaps, nothing is cut at 1280 px, the menu lists the screens in
@@ -1592,11 +1830,11 @@ func ui4() -> void:
 	if menu == null: return
 	check(row.find_child("ResearchLaboratory", true, false) != null and row.find_child("ResearchBench", true, false) != null, "UI4 the laboratory and bench choices are in the header")
 	var popup := menu.get_popup()
-	var expected := ["lab_bench.build_header.button", "sulfuric_panel.title", "metallurgy_panel.title", "ceramics_panel.title", "soap_panel.title", "fertilizer_panel.title", "elec_panel.title", "lab_bench.build_header.button_2"]
+	var expected := ["lab_bench.build_header.button", "sulfuric_panel.title", "metallurgy_panel.title", "ceramics_panel.title", "soap_panel.title", "fertilizer_panel.title", "elec_panel.title", "organic_panel.title", "lab_bench.build_header.button_2"]
 	check(popup.item_count == expected.size(), "UI4 the menu has %d screens (%d)" % [expected.size(), popup.item_count])
 	for index in range(mini(popup.item_count, expected.size())):
 		check(popup.get_item_text(index) == tr(expected[index]) and not popup.is_item_disabled(index), "UI4 menu item %d is %s" % [index, expected[index]])
-	for name in ["OpenAmmoniaRecovery", "OpenSulfuricAcid", "OpenMetallurgy", "OpenCeramics", "OpenSoap", "OpenFertilizer", "OpenElectro"]:
+	for name in ["OpenAmmoniaRecovery", "OpenSulfuricAcid", "OpenMetallurgy", "OpenCeramics", "OpenSoap", "OpenFertilizer", "OpenElectro", "OpenOrganic"]:
 		check(row.find_child(name, true, false) == null, "UI4 no separate header button " + name)
 	for name in ["SaveExperiment", "LoadExperiment", "ResetExperiment"]:
 		check(row.find_child(name, true, false) is Button, "UI4 the header keeps the button " + name)

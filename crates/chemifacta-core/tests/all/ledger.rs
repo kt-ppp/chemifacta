@@ -49,6 +49,8 @@ fn complete_names_bindings_permissions_and_unchanged_models() {
                 "lunge-1909",
                 "gardner-1915",
                 "smithsonian-1921",
+                // ORG1e: the hydrometer's gravity table.
+                "smithsonian-1904",
             ]
             .contains(&p.source.as_str()),
             "{}",

@@ -2719,3 +2719,306 @@ fn elec_panel_work_names_its_records_and_validates_emf_prediction() {
     assert_eq!(method(&notebook, weigh), "電極の秤量");
     s.validate_deep().unwrap();
 }
+
+#[test]
+fn organic_panel_work_names_records_charges_fuel_and_verifies_stages() {
+    use chemifacta_core::organic_still::{
+        binary::{BinaryStillSettings, RefluxSettings, StillKind},
+        tar::TarStillSettings,
+    };
+    use chemifacta_lab::organic;
+    use chemifacta_research::{
+        ClaimId, DatumRef, Evidence, EvidenceId, EvidenceLimitation, EvidenceRef, EvidenceRole,
+        ExpectedOutcome, KnowledgeStage, PlayerOperation, Prediction, PredictionId, Quantity,
+        QuantityUnit, Stance,
+    };
+    let export =
+        |l: &ExperimentRecord| serde_json::json!({"serial": 1, "experiment": l}).to_string();
+    let mut s = WorkState::new(1, WorkConfig::bundled().unwrap()).unwrap();
+    let mut purse = Purse::new(1_000_000);
+    let mut notebook = Notebook::default();
+    let mut l = organic::organic_lab(5).unwrap();
+    let work = |s: &mut WorkState,
+                notebook: &mut Notebook,
+                purse: &mut Purse,
+                l: &mut Lab,
+                ops: Vec<Operation>,
+                action: &str| {
+        let before = export(&l.record());
+        for op in ops {
+            l.execute(op).unwrap();
+        }
+        let after = export(&l.record());
+        let job = s
+            .enqueue_panel(
+                1,
+                chemifacta_research::work::PanelWork {
+                    panel: "organic".into(),
+                    before: before.clone(),
+                    checkpoints: chemifacta_research::work::checkpoints(&before, vec![after])
+                        .unwrap(),
+                    action: action.into(),
+                },
+                String::new(),
+            )
+            .unwrap();
+        s.start_ready(purse).unwrap();
+        s.bind_start_events(|| notebook.reserve_event()).unwrap();
+        run_out(s, purse, job);
+        let ids = s.publish(notebook).unwrap();
+        s.confirm_delivery(job).unwrap();
+        ids[0]
+    };
+    let method_of = |notebook: &Notebook, id| notebook.record(id).unwrap().metadata.method.clone();
+
+    // A tar run: its method names the still, and the burner's heat is bought
+    // as fuel.
+    let bought = purse.bought.len();
+    let tar = work(
+        &mut s,
+        &mut notebook,
+        &mut purse,
+        &mut l,
+        vec![Operation::DistillCoalTar {
+            source: organic::TAR.into(),
+            charge_kg: 1.5,
+            receivers: vec!["a".into(), "b".into()],
+            residue: "c".into(),
+            settings: TarStillSettings {
+                still: StillKind::FractionatingColumn,
+                cut_temperatures_k: vec![443.15, 503.15],
+                pressure_pa: 101_325.0,
+            },
+        }],
+        "organic_distill",
+    );
+    assert_eq!(method_of(&notebook, tar), "タールの分留（column）");
+    assert!(matches!(
+        notebook.record(tar).unwrap().steps[0].operation,
+        PlayerOperation::DistillCoalTar { .. }
+    ));
+    let fuel: f64 = purse.bought[bought..]
+        .iter()
+        .filter_map(|(_, items, _)| items.get("raw:fuel").copied())
+        .sum();
+    assert!(fuel > 0.02, "{fuel}");
+
+    let wash = |l: &mut Lab, to: &str| {
+        for (from, kg) in [(organic::ETHANOL, 0.05), (organic::WATER, 0.95)] {
+            l.execute(Operation::PourOrganic {
+                from: from.into(),
+                to: to.into(),
+                mass_kg: kg,
+            })
+            .unwrap();
+        }
+    };
+    // One calibration: the pot's gravity, the total reflux, the sample's
+    // gravity and the stages from the two readings; `distill` also distils
+    // the pot in the same work.
+    let calibration = |s: &mut WorkState,
+                       notebook: &mut Notebook,
+                       purse: &mut Purse,
+                       l: &mut Lab,
+                       flask: &str,
+                       distill: bool| {
+        wash(l, flask);
+        let sample = format!("{flask}-head");
+        let mut trial = Lab::replay(&l.record()).unwrap();
+        let mut readings = Vec::new();
+        let measure = |lab: &mut Lab, lot: &str| {
+            lab.execute(Operation::MeasureSpiritStrength { lot: lot.into() })
+                .unwrap()
+                .measurements
+                .iter()
+                .find(|m| m.instrument == organic::STRENGTH)
+                .unwrap()
+                .value
+        };
+        let reflux = Operation::SampleAtTotalReflux {
+            charge: flask.into(),
+            sample: sample.clone(),
+            settings: RefluxSettings {
+                still: StillKind::FractionatingColumn,
+                sample_kg: 0.01,
+                reflux_s: 1800.0,
+                pressure_pa: 101_325.0,
+            },
+        };
+        readings.push(measure(&mut trial, flask));
+        trial.execute(reflux.clone()).unwrap();
+        readings.push(measure(&mut trial, &sample));
+        let mut ops = vec![
+            Operation::MeasureSpiritStrength { lot: flask.into() },
+            reflux,
+            Operation::MeasureSpiritStrength { lot: sample },
+            Operation::CalculateStillStages {
+                pot_fraction: readings[0],
+                distillate_fraction: readings[1],
+            },
+        ];
+        if distill {
+            ops.push(Operation::DistillSpirit {
+                charge: flask.into(),
+                receivers: vec![format!("{flask}-cut")],
+                residue: format!("{flask}-rest"),
+                settings: BinaryStillSettings {
+                    still: StillKind::FractionatingColumn,
+                    cut_temperatures_k: vec![368.15],
+                    pressure_pa: 101_325.0,
+                },
+            });
+        }
+        work(s, notebook, purse, l, ops, "organic_stages")
+    };
+    // A calibration in the same work as a distillation is recorded under the
+    // distillation's method.
+    let first = calibration(&mut s, &mut notebook, &mut purse, &mut l, "f1", true);
+    assert_eq!(method_of(&notebook, first), "アルコールの分留");
+    let stages_of = |notebook: &Notebook, id| {
+        notebook
+            .record(id)
+            .unwrap()
+            .steps
+            .iter()
+            .enumerate()
+            .find_map(|(i, st)| {
+                st.report
+                    .measurements
+                    .iter()
+                    .position(|m| m.instrument == organic::STAGES)
+                    .map(|m| (i, m, st.report.measurements[m].value))
+            })
+            .unwrap()
+    };
+    let (step, datum, n) = stages_of(&notebook, first);
+    assert!((n - 3.0).abs() < 0.5, "{n}");
+    let claim = ClaimId(1);
+    notebook.add_claim(claim, "column stages".into()).unwrap();
+    notebook
+        .set_hypothesis(claim, Some("the column makes about three stages".into()))
+        .unwrap();
+    let evidence = |id, record, step, datum, role| Evidence {
+        id: EvidenceId(id),
+        source: EvidenceRef {
+            record,
+            step,
+            datum: DatumRef::Measurement(datum),
+        },
+        stance: Stance::Supports,
+        rationale: "塔の段数の測定".into(),
+        role,
+    };
+    notebook
+        .link_evidence(
+            claim,
+            evidence(1, first, step, datum, EvidenceRole::Observation),
+        )
+        .unwrap();
+    notebook
+        .register_prediction(
+            claim,
+            Prediction {
+                id: PredictionId(1),
+                statement: "予測する理論段 3.0 段".into(),
+                expected: ExpectedOutcome::Measurement(Quantity {
+                    value: 3.0,
+                    unit: QuantityUnit::TheoreticalStages,
+                    standard_uncertainty: 0.0,
+                    maximum_error: 0.5,
+                }),
+            },
+        )
+        .unwrap();
+    let second = calibration(&mut s, &mut notebook, &mut purse, &mut l, "f2", false);
+    assert_eq!(method_of(&notebook, second), "塔の段数の測定");
+    let (step, datum, _) = stages_of(&notebook, second);
+    let validation = EvidenceRole::Validation {
+        prediction: PredictionId(1),
+        baseline: EvidenceId(1),
+        control: None,
+    };
+    notebook
+        .link_evidence(claim, evidence(2, second, step, datum, validation.clone()))
+        .unwrap();
+    let assessed = notebook.assess_claim(claim).unwrap();
+    assert_eq!(assessed.stage, KnowledgeStage::Verified, "{assessed:?}");
+    // The research rule (as on the other benches): a validation by the same
+    // method as its baseline needs a control.
+    let third = calibration(&mut s, &mut notebook, &mut purse, &mut l, "f3", false);
+    let (step, datum, _) = stages_of(&notebook, third);
+    let same = ClaimId(2);
+    notebook.add_claim(same, "same method".into()).unwrap();
+    notebook
+        .set_hypothesis(same, Some("the same method again".into()))
+        .unwrap();
+    let (s_step, s_datum, _) = stages_of(&notebook, second);
+    notebook
+        .link_evidence(
+            same,
+            evidence(11, second, s_step, s_datum, EvidenceRole::Observation),
+        )
+        .unwrap();
+    notebook
+        .register_prediction(
+            same,
+            Prediction {
+                id: PredictionId(1),
+                statement: "予測する理論段 3.0 段".into(),
+                expected: ExpectedOutcome::Measurement(Quantity {
+                    value: 3.0,
+                    unit: QuantityUnit::TheoreticalStages,
+                    standard_uncertainty: 0.0,
+                    maximum_error: 0.5,
+                }),
+            },
+        )
+        .unwrap();
+    notebook
+        .link_evidence(
+            same,
+            evidence(
+                12,
+                third,
+                step,
+                datum,
+                EvidenceRole::Validation {
+                    prediction: PredictionId(1),
+                    baseline: EvidenceId(11),
+                    control: None,
+                },
+            ),
+        )
+        .unwrap();
+    let blocked = notebook.assess_claim(same).unwrap();
+    assert!(
+        blocked.explanations.iter().any(|e| e
+            .limitations
+            .contains(&EvidenceLimitation::SameMethodWithoutValidControl)),
+        "{blocked:?}"
+    );
+    // A gravity reading is not a stage measurement.
+    let gravity = work(
+        &mut s,
+        &mut notebook,
+        &mut purse,
+        &mut l,
+        vec![Operation::MeasureSpiritStrength { lot: "f2".into() }],
+        "organic_strength",
+    );
+    assert_eq!(method_of(&notebook, gravity), "比重の測定");
+    notebook
+        .link_evidence(claim, evidence(3, gravity, 0, 0, validation))
+        .unwrap();
+    let lim = notebook.assess_claim(claim).unwrap();
+    assert!(
+        lim.explanations
+            .iter()
+            .find(|e| e.evidence == EvidenceId(3))
+            .unwrap()
+            .limitations
+            .contains(&EvidenceLimitation::ObservableMismatch),
+        "{lim:?}"
+    );
+    s.validate_deep().unwrap();
+}

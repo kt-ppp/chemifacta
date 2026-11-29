@@ -624,7 +624,8 @@ func _prediction_dialog() -> void:
 	var unit := option(content, tr("research_notebook.prediction_dialog.unit"))
 	for entry in [["pH", "Ph"], [tr("research_notebook.prediction_dialog.text_5"), "Kelvin"], [tr("research_notebook.prediction_dialog.text_6"), "Kilogram"], [tr("research_notebook.prediction_dialog.text_7"), "CubicMetre"],
 		[tr("research_notebook.prediction_dialog.volt"), "Volt"], [tr("research_notebook.prediction_dialog.ampere"), "Ampere"], [tr("research_notebook.prediction_dialog.coulomb"), "Coulomb"],
-		[tr("research_notebook.prediction_dialog.joule"), "Joule"], [tr("research_notebook.prediction_dialog.ohm"), "Ohm"]]:
+		[tr("research_notebook.prediction_dialog.joule"), "Joule"], [tr("research_notebook.prediction_dialog.ohm"), "Ohm"],
+		[tr("research_notebook.prediction_dialog.theoretical_stages"), "TheoreticalStages"]]:
 		add_option(unit, entry[0], entry[1])
 	var predicted := number(content, tr("research_notebook.prediction_dialog.predicted"), -100000, 100000, 0.001, 7)
 	var bound := number(content, tr("research_notebook.prediction_dialog.bound"), 0, 100000, 0.001, 0.1)
@@ -1013,6 +1014,13 @@ static func operation_text(operation: Variant) -> String:
 		"MeasureElectroGasVolume": return str(TranslationServer.translate("elec_panel.measure_gas"))
 		"DisassembleElectroCell": return str(TranslationServer.translate("elec_panel.disassemble"))
 		"ObserveElectro": return str(TranslationServer.translate("ceramics_panel.observe"))
+		# ORG1e 「有機の実験」: the panel's buttons.
+		"PourOrganic": return str(TranslationServer.translate("organic_panel.weigh"))
+		"DistillCoalTar", "DistillSpirit": return str(TranslationServer.translate("organic_panel.distill"))
+		"SampleAtTotalReflux": return str(TranslationServer.translate("organic_panel.reflux"))
+		"MeasureSpiritStrength": return str(TranslationServer.translate("organic_panel.measure_strength"))
+		"CalculateStillStages": return str(TranslationServer.translate("organic_panel.calculate_stages"))
+		"ObserveOrganic": return str(TranslationServer.translate("ceramics_panel.observe"))
 	return str(TranslationServer.translate("research_notebook.operation_text.text_26"))
 
 
@@ -1041,6 +1049,9 @@ static func observation_text(kind: Variant, vessel: String = "") -> String:
 		# ELEC1c: what is seen on the electricity bench (cell or lot).
 		if name == "Electro" and kind[name] is Dictionary:
 			return elec_observation_text(vessel_name(vessel), kind[name])
+		# ORG1e: what is seen of a lot on the organic bench.
+		if name == "Organic" and kind[name] is Dictionary:
+			return organic_observation_text(vessel_name(vessel), kind[name])
 		if kind[name] is Dictionary and kind[name].has("color"):
 			color = "（" + color_name(str(kind[name].color)) + "）"
 	return str({"WhitePrecipitateFormed": str(TranslationServer.translate("recovery_panel.preheater.observation.white_precipitate")), "NoPrecipitateFormed": str(TranslationServer.translate("recovery_panel.preheater.observation.no_precipitate")), "PungentGasEvolving": str(TranslationServer.translate("research_notebook.observation_text.pungent_gas_evolving")), "GasEvolutionStopped": str(TranslationServer.translate("research_notebook.observation_text.gas_evolution_stopped")), "PrecipitateAppeared": str(TranslationServer.translate("research_notebook.observation_text.precipitate_appeared")), "SolidPresent": str(TranslationServer.translate("research_notebook.observation_text.solid_present")), "Turbid": str(TranslationServer.translate("research_notebook.observation_text.turbid")), "SolidDisappeared": str(TranslationServer.translate("research_notebook.observation_text.solid_disappeared")), "NoVisibleChange": str(TranslationServer.translate("research_notebook.prediction_dialog.text_4")), "SolventLevelFell": str(TranslationServer.translate("research_notebook.observation_text.solvent_level_fell")), "FlameColor": str(TranslationServer.translate("research_notebook.observation_text.flame_color")), "FlameMasked": str(TranslationServer.translate("research_notebook.observation_text.flame_masked")),
@@ -1511,6 +1522,8 @@ static func vessel_name(id: String) -> String:
 	if not soap.is_empty(): return soap
 	var elec := elec_vessel(id)
 	if not elec.is_empty(): return elec
+	var organic := organic_vessel(id)
+	if not organic.is_empty(): return organic
 	# CH1c-2: a lead-chamber works' daily readout (「鉛室」).
 	if id.begins_with("acid-factory-") or (id.begins_with("region-") and id.contains("-acid-factory-")):
 		return str(TranslationServer.translate("sulfuric_panel.lead_chamber"))
@@ -1529,6 +1542,47 @@ static func vessel_name(id: String) -> String:
 		"sulfuric-test-tube": str(TranslationServer.translate("RUST_LAB_VESSEL_TEST_A")), "sulfuric-barium-chloride": str(TranslationServer.translate("RUST_LAB_REAGENT_BARIUM_CHLORIDE")),
 		"sulfuric-dilute-hcl": str(TranslationServer.translate("RUST_LAB_REAGENT_ACID")), "sulfuric-titrant": str(TranslationServer.translate("sulfuric_panel.reagent_titrant")),
 		"lead-chamber-pilot": str(TranslationServer.translate("sulfuric_panel.lead_chamber")), "nitrous-test-tower": str(TranslationServer.translate("sulfuric_panel.absorber"))}.get(id, str(TranslationServer.translate("research_notebook.vessel_name.text_2")) % id.trim_prefix("beaker-") if id.begins_with("beaker-") else id))
+
+
+## ORG1e: the organic bench's containers, `organic-<tag>-<n>` (spirit and tar
+## receivers `organic-cut-<n>-<k>`); empty for any other vessel.
+static func organic_vessel(id: String) -> String:
+	if not id.begins_with("organic-"): return ""
+	var named := {"organic-retort-tar": "organic_panel.name.retort_tar", "organic-ethanol": "organic_panel.name.ethanol",
+		"organic-water": "organic_panel.name.water", "organic-still-holdup": "organic_panel.name.holdup",
+		"organic-still-calculation": "organic_panel.still"}
+	if named.has(id): return str(TranslationServer.translate(named[id]))
+	var parts := id.split("-")
+	if parts.size() < 3: return ""
+	match parts[1]:
+		"flask": return str(TranslationServer.translate("organic_panel.name.flask"))
+		"sample": return str(TranslationServer.translate("organic_panel.name.sample"))
+		"residue": return str(TranslationServer.translate("organic_panel.product.residue"))
+		"cut":
+			if parts.size() >= 4 and parts[3].is_valid_int():
+				return str(TranslationServer.translate("organic_panel.name.receiver")) % int(parts[3])
+	return ""
+
+
+## ORG1e: 「%s：%s。%s。」 of a lot seen on the organic bench.
+static func organic_observation_text(name: String, seen: Dictionary) -> String:
+	var parts: Array = []
+	var appearance := str(seen.get("appearance", ""))
+	if ORGANIC_APPEARANCE.has(appearance):
+		parts.append(str(TranslationServer.translate(ORGANIC_APPEARANCE[appearance])))
+	var floats: Variant = seen.get("floats_on_water")
+	if floats is bool:
+		parts.append(str(TranslationServer.translate("organic_panel.obs.floats" if floats else "organic_panel.obs.sinks")))
+	if bool(seen.get("crystals_on_cooling", false)):
+		parts.append(str(TranslationServer.translate("organic_panel.obs.crystals")))
+	return ceramics_line("metallurgy_panel.observation", name, parts)
+
+
+const ORGANIC_APPEARANCE := {
+	"clear_liquid": "organic_panel.obs.clear_liquid", "black_tar": "organic_panel.obs.black_tar",
+	"tar_oil": "organic_panel.obs.tar_oil", "green_oil": "organic_panel.obs.green_oil",
+	"tar_residue": "organic_panel.obs.tar_residue", "black_pitch": "organic_panel.obs.black_pitch",
+}
 
 
 ## R3c.1: a pilot batch (R2's standard sample, the mother liquor).
@@ -1578,7 +1632,13 @@ static func instrument_name(id: String) -> String:
 		"elec-ammeter": str(TranslationServer.translate("elec_panel.instrument.ammeter")),
 		"elec-balance": str(TranslationServer.translate("elec_panel.instrument.balance")),
 		"elec-thermometer": str(TranslationServer.translate("elec_panel.instrument.thermometer")),
-		"elec-gas-burette": str(TranslationServer.translate("elec_panel.instrument.gas_burette"))}.get(id, id))
+		"elec-gas-burette": str(TranslationServer.translate("elec_panel.instrument.gas_burette")),
+		# ORG1e: the organic bench's instruments and derived readings.
+		"organic-balance": str(TranslationServer.translate("research_notebook.instrument_name.balance")),
+		"organic-thermometer": str(TranslationServer.translate("research_notebook.instrument_name.thermometer")),
+		"organic-hydrometer": str(TranslationServer.translate("saved_text.organic.gravity")),
+		"organic-ethanol-fraction": str(TranslationServer.translate("saved_text.organic.gravity")),
+		"organic-still-stages": str(TranslationServer.translate("saved_text.organic.stages"))}.get(id, id))
 
 
 static func notice_text(notices: Array) -> String:

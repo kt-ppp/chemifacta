@@ -642,6 +642,7 @@ impl Notebook {
             self.observable(baseline.source)?,
         ) {
             use chemifacta_lab::ammonia_recovery::{ANALYSIS, TOWER_EFFICIENCY, TOWER_HETP};
+            use chemifacta_lab::organic as organic_lab;
             use chemifacta_lab::soap as soap_lab;
             use chemifacta_lab::sulfuric_acid as acid;
             let recovery_metric = |instrument: &str| {
@@ -655,6 +656,9 @@ impl Notebook {
                     soap_lab::SAPONIFICATION_VALUE,
                     soap_lab::ACID_VALUE,
                     soap_lab::FREE_ALKALI,
+                    organic_lab::STAGES,
+                    organic_lab::STRENGTH,
+                    organic_lab::HYDROMETER,
                 ]
                 .contains(&instrument)
             };

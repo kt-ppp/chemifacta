@@ -13,7 +13,7 @@ use super::{Result, error, materials, time};
 use crate::require;
 
 /// Panels whose sessions can be deferred (their export JSON is opaque here).
-pub const PANELS: [&str; 8] = [
+pub const PANELS: [&str; 9] = [
     "recovery",
     "preheater",
     "sulfuric",
@@ -22,6 +22,7 @@ pub const PANELS: [&str; 8] = [
     "fertilizer",
     "soap",
     "elec",
+    "organic",
 ];
 /// Largest panel export kept in a job (the panels' own save limit).
 pub const MAXIMUM_PANEL_BYTES: usize = 8 * 1024 * 1024;
@@ -282,6 +283,9 @@ pub(super) fn record_method(panel: &str, ops: &[&Operation]) -> Option<String> {
     if panel == "elec" {
         return elec_method(ops);
     }
+    if panel == "organic" {
+        return organic_method(ops);
+    }
     if panel != "metallurgy" {
         return None;
     }
@@ -455,4 +459,38 @@ fn elec_method(ops: &[&Operation]) -> Option<String> {
         Operation::MeasureElectroGasVolume { .. } => Some(saved::ELEC_GAS_VOLUME.to_owned()),
         _ => None,
     })
+}
+
+/// ORG1e: the stored method of an organic bench record: a coal-tar or spirit
+/// distillation, else the measurement of the still's stages (a total-reflux
+/// sample or the calculation), else a strength by gravity; `None` (the
+/// work's name) for pouring, weighing or looking only.
+fn organic_method(ops: &[&Operation]) -> Option<String> {
+    use crate::saved;
+    use chemifacta_core::organic_still::binary::StillKind;
+    let distilled = ops.iter().find_map(|op| match op {
+        Operation::DistillCoalTar { settings, .. } => {
+            Some(saved::organic_tar(match settings.still {
+                StillKind::SimpleRetort => "retort",
+                StillKind::FractionatingColumn => "column",
+            }))
+        }
+        Operation::DistillSpirit { .. } => Some(saved::ORGANIC_SPIRIT.to_owned()),
+        _ => None,
+    });
+    let has = |wanted: fn(&Operation) -> bool| ops.iter().any(|op| wanted(op));
+    distilled
+        .or_else(|| {
+            has(|op| {
+                matches!(
+                    op,
+                    Operation::SampleAtTotalReflux { .. } | Operation::CalculateStillStages { .. }
+                )
+            })
+            .then(|| saved::ORGANIC_STAGES.to_owned())
+        })
+        .or_else(|| {
+            has(|op| matches!(op, Operation::MeasureSpiritStrength { .. }))
+                .then(|| saved::ORGANIC_GRAVITY.to_owned())
+        })
 }
