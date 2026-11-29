@@ -4,6 +4,7 @@
 #![forbid(unsafe_code)]
 
 mod config;
+mod fertilizer_site;
 mod iron_site;
 mod kiln_site;
 mod knowledge;
@@ -12,6 +13,7 @@ mod soap_site;
 mod world;
 
 pub use config::*;
+pub use fertilizer_site::*;
 pub use iron_site::*;
 pub use kiln_site::*;
 pub use knowledge::*;

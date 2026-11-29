@@ -69,9 +69,24 @@ fn check_conservation(runtime: &RegionalIndustry, region: &Region) {
 #[test]
 fn ammonium_sulfate_crew_bounds_and_invalid_inputs_rejected() {
     let settings = WorksSettings::bundled().unwrap();
-    assert_eq!(settings.crew(WorksKind::AmmoniumSulfateWorks, 100_000).unwrap(), 2);
-    assert_eq!(settings.crew(WorksKind::AmmoniumSulfateWorks, 5_000_000).unwrap(), 2);
-    assert_eq!(settings.crew(WorksKind::AmmoniumSulfateWorks, 50_000_000).unwrap(), 6);
+    assert_eq!(
+        settings
+            .crew(WorksKind::AmmoniumSulfateWorks, 100_000)
+            .unwrap(),
+        2
+    );
+    assert_eq!(
+        settings
+            .crew(WorksKind::AmmoniumSulfateWorks, 5_000_000)
+            .unwrap(),
+        2
+    );
+    assert_eq!(
+        settings
+            .crew(WorksKind::AmmoniumSulfateWorks, 50_000_000)
+            .unwrap(),
+        6
+    );
 
     assert!(BENCH_ITEMS.contains(&LIQUOR));
     assert!(BENCH_ITEMS.contains(&HYDROCHLORIC_ACID));
@@ -88,7 +103,9 @@ fn ammonium_sulfate_crew_bounds_and_invalid_inputs_rejected() {
             &economy,
             pos,
             99_000,
-            AmmoniumSulfateInput { fuel: KilnFuel::Coal },
+            AmmoniumSulfateInput {
+                fuel: KilnFuel::Coal
+            },
         ),
         Err(RegionalError::Works(WorksRefusal::InvalidRate))
     ));
@@ -98,7 +115,9 @@ fn ammonium_sulfate_crew_bounds_and_invalid_inputs_rejected() {
             &economy,
             pos,
             50_001_000,
-            AmmoniumSulfateInput { fuel: KilnFuel::Coal },
+            AmmoniumSulfateInput {
+                fuel: KilnFuel::Coal
+            },
         ),
         Err(RegionalError::Works(WorksRefusal::InvalidRate))
     ));
@@ -204,13 +223,18 @@ fn coke_scrubber_split_disposal_and_ammonium_sulfate_heat_conservation() {
             &region,
             pos,
             500_000,
-            AmmoniumSulfateInput { fuel: KilnFuel::Coal },
+            AmmoniumSulfateInput {
+                fuel: KilnFuel::Coal,
+            },
             &mut economy,
             LedgerRegion::HOME,
         )
         .unwrap();
     runtime.advance_day(&mut region, &mut economy).unwrap();
-    assert_eq!(runtime.works()[&as_id].reason, Some(WorksReason::NoSulfuricAcid));
+    assert_eq!(
+        runtime.works()[&as_id].reason,
+        Some(WorksReason::NoSulfuricAcid)
+    );
 
     // Add chamber H2SO4 to depot & test without quicklime first, then with quicklime.
     let acid_stock = Stock::new([
@@ -280,7 +304,10 @@ fn coke_scrubber_split_disposal_and_ammonium_sulfate_heat_conservation() {
     }
     assert!(total_as_kg > 100.0);
     let gj_per_t = total_heat_gj / (total_as_kg / 1000.0);
-    assert!(gj_per_t < 12.0, "heat balance should be < 12 GJ/t, got {gj_per_t}");
+    assert!(
+        gj_per_t < 12.0,
+        "heat balance should be < 12 GJ/t, got {gj_per_t}"
+    );
 
     let as_lot = runtime.ammonium_sulfate_lot().unwrap();
     assert_eq!(as_lot.material, MATERIAL_AMMONIUM_SULFATE);
@@ -336,7 +363,10 @@ fn leblanc_hcl_absorber_captures_acid_scales_invariantly_and_conserves_cl() {
     let (pilot_cost, pilot_def_w, pilot_max_w) = runtime.hcl_absorber_quote(pilot_id).unwrap();
     let (ind_cost, _ind_def_w, _ind_max_w) = runtime.hcl_absorber_quote(ind_id).unwrap();
     let ratio = ind_cost as f64 / pilot_cost as f64;
-    assert!((ratio - 10.0).abs() < 0.25, "cost ratio should be ~10x, got {ratio} ({ind_cost}/{pilot_cost})");
+    assert!(
+        (ratio - 10.0).abs() < 0.25,
+        "cost ratio should be ~10x, got {ratio} ({ind_cost}/{pilot_cost})"
+    );
     assert!((pilot_def_w / (pilot_max_w / 5.0) - 1.43).abs() < 1e-6);
 
     let actual_cost = runtime
@@ -346,7 +376,11 @@ fn leblanc_hcl_absorber_captures_acid_scales_invariantly_and_conserves_cl() {
     runtime
         .add_hcl_absorber(ind_id, &region, &mut economy, LedgerRegion::HOME)
         .unwrap();
-    assert!(runtime.set_hcl_absorber_water(pilot_id, pilot_max_w + 1.0).is_err());
+    assert!(
+        runtime
+            .set_hcl_absorber_water(pilot_id, pilot_max_w + 1.0)
+            .is_err()
+    );
     assert!(runtime.set_hcl_absorber_water(pilot_id, -0.1).is_err());
 
     let snap_region = region.clone();
@@ -357,7 +391,10 @@ fn leblanc_hcl_absorber_captures_acid_scales_invariantly_and_conserves_cl() {
         check_conservation(&runtime, &region);
     }
 
-    let p_abs = runtime.factories()[&pilot_id].hcl_absorber.as_ref().unwrap();
+    let p_abs = runtime.factories()[&pilot_id]
+        .hcl_absorber
+        .as_ref()
+        .unwrap();
     let i_abs = runtime.factories()[&ind_id].hcl_absorber.as_ref().unwrap();
     assert!(p_abs.last_recovery_fraction > 0.90);
     assert!((p_abs.last_hcl_mass_fraction - i_abs.last_hcl_mass_fraction).abs() < 0.005);
@@ -385,7 +422,10 @@ fn leblanc_hcl_absorber_captures_acid_scales_invariantly_and_conserves_cl() {
     runtime.set_hcl_absorber_water(ind_id, 0.0).unwrap();
     runtime.advance_day(&mut region, &mut economy).unwrap();
     check_conservation(&runtime, &region);
-    let p_zero = runtime.factories()[&pilot_id].hcl_absorber.as_ref().unwrap();
+    let p_zero = runtime.factories()[&pilot_id]
+        .hcl_absorber
+        .as_ref()
+        .unwrap();
     assert_eq!(p_zero.last_recovery_fraction, 0.0);
     assert!(p_zero.last_emitted_hcl_kg_per_day > 1.0);
 }

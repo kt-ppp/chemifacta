@@ -58,13 +58,13 @@ pub mod soap;
 pub use kilns::grade_code;
 mod ammonium_sulfate;
 pub use ammonium_sulfate::{
-    AmmoniumSulfateInput, AmmoniumSulfateRecord, AmmoniumSulfateState, AmmoniumSulfateWorksSettings,
-    CokeScrubberSettings, HclAbsorberConfig,
+    AmmoniumSulfateInput, AmmoniumSulfateRecord, AmmoniumSulfateState,
+    AmmoniumSulfateWorksSettings, CokeScrubberSettings, HclAbsorberConfig,
 };
 mod superphosphate;
 pub use superphosphate::{
     SuperphosphateDenBatch, SuperphosphateInput, SuperphosphateRecord, SuperphosphateSettings,
-    SuperphosphateState,
+    SuperphosphateState, feedstock_lot,
 };
 
 /// Works ids live apart from factory and mine ids (environmental releases
@@ -3064,16 +3064,29 @@ impl RegionalIndustry {
             });
         }
         if works.has_scrubber {
-            let water_node = self.water_node_at_works(works.position)?;
             let need_liters = ((works.grams_per_day as f64 / 1000.0)
                 * settings.coke_scrubber.water_per_kg_coal)
                 .ceil()
                 .max(1.0) as u64;
-            let have_water = self
+            let have_at = |node: u32| {
+                self.environment
+                    .water_node_stock(node)
+                    .map_or(0, |s| s.water_mass().0)
+            };
+            let need_ug = u128::from(need_liters) * 1_000_000_000;
+            let node = self
                 .environment
-                .water_node_stock(water_node)
-                .map_or(0, |s| s.water_mass().0);
-            if have_water < u128::from(need_liters) * 1_000_000_000 {
+                .world_grid()
+                .and_then(|g| g.water_node_at(works.position))
+                .filter(|&n| have_at(n) >= need_ug)
+                .or_else(|| {
+                    self.environment
+                        .intakes()
+                        .iter()
+                        .map(|i| i.water_node)
+                        .find(|&n| have_at(n) >= need_ug)
+                });
+            if node.is_none() {
                 return Ok(Err(WorksReason::NoWater));
             }
         }
@@ -3235,17 +3248,30 @@ impl RegionalIndustry {
         }
         let total_coal_kg: f64 = parts.iter().map(|(_, t)| *t as f64 / 1e9).sum();
         let scrubber_wash_mol_per_kg = if works.has_scrubber && total_coal_kg > 0.0 {
-            let water_node = self.water_node_at_works(works.position)?;
             let wash_liters = (total_coal_kg * settings.coke_scrubber.water_per_kg_coal)
                 .ceil()
                 .max(1.0) as u64;
-            let have_w = self
+            let have_at = |node: u32| {
+                self.environment
+                    .water_node_stock(node)
+                    .map_or(0, |s| s.water_mass().0)
+            };
+            let need_ug = u128::from(wash_liters) * 1_000_000_000;
+            let Some(water_node) = self
                 .environment
-                .water_node_stock(water_node)
-                .map_or(0, |s| s.water_mass().0);
-            if have_w < u128::from(wash_liters) * 1_000_000_000 {
+                .world_grid()
+                .and_then(|g| g.water_node_at(works.position))
+                .filter(|&n| have_at(n) >= need_ug)
+                .or_else(|| {
+                    self.environment
+                        .intakes()
+                        .iter()
+                        .map(|i| i.water_node)
+                        .find(|&n| have_at(n) >= need_ug)
+                })
+            else {
                 return Ok(Err(WorksReason::NoWater));
-            }
+            };
             let water_stock = self.environment.extract_water(water_node, wash_liters)?;
             self.works_account.inputs.add_stock(&water_stock)?;
             let h2o = Chemical::new("H2O", Phase::Liquid)?;
@@ -3260,7 +3286,14 @@ impl RegionalIndustry {
             }
             if !bystander_entries.is_empty() {
                 let bystander = Stock::new(bystander_entries)?;
-                self.emit_water(works, water_node, "scrubber-blowdown", bystander, day, emissions)?;
+                self.emit_water(
+                    works,
+                    water_node,
+                    "scrubber-blowdown",
+                    bystander,
+                    day,
+                    emissions,
+                )?;
             }
             let el = elements()?;
             let h2o_m = chemifacta_core::metallurgy::lot::species_molar_mass_formula("H2O", el)
@@ -3321,7 +3354,10 @@ impl RegionalIndustry {
                 let mut captured_nh3_mol = 0.0;
                 for c in &mut gas.components {
                     if let Component::Chemical {
-                        formula, phase, mol, ..
+                        formula,
+                        phase,
+                        mol,
+                        ..
                     } = c
                         && formula == "NH3"
                         && phase == "g"

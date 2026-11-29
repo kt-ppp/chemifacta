@@ -19,8 +19,8 @@
 //! - Releases dry `(NH4)2SO4` into `works_store["ammonium_sulfate"]` and emits
 //!   uncaptured `NH3(g)` + evaporated `H2O(g)` into air.
 
-use super::*;
 use super::superphosphate::acid_lot_from_stock;
+use super::*;
 use chemifacta_core::{
     fertilizer::{
         Amounts, MATERIAL_RETORT_LIQUOR, MATERIAL_WATER, NH3_AQ_RECORD,
@@ -187,7 +187,10 @@ fn quicklime_cao_mol(lot: &Lot) -> f64 {
         .iter()
         .map(|c| match c {
             Component::Chemical {
-                formula, phase, mol, ..
+                formula,
+                phase,
+                mol,
+                ..
             } if formula == "CaO" && phase == "s" => *mol,
             Component::Phase {
                 species: Species::Lime,
@@ -206,7 +209,10 @@ fn partition_quicklime(lime: &Lot) -> Result<(f64, Lot)> {
     for c in &lime.components {
         match c {
             Component::Chemical {
-                formula, phase, mol, ..
+                formula,
+                phase,
+                mol,
+                ..
             } if formula == "CaO" && phase == "s" => cao_mol += *mol,
             Component::Phase {
                 species: Species::Lime,
@@ -222,6 +228,11 @@ fn partition_quicklime(lime: &Lot) -> Result<(f64, Lot)> {
 }
 
 impl RegionalIndustry {
+    /// Moles of volatile (uncombined) free NH3 currently sitting in `works_store["ammonia_liquor"]`.
+    pub fn liquor_free_nh3_mol(&self) -> f64 {
+        self.liquor_free_nh3_mol
+    }
+
     /// Current dry crystalline ammonium sulfate held in `works_store`, kg.
     pub fn ammonium_sulfate_kg(&self) -> Result<f64> {
         self.works_item_kg(AMMONIUM_SULFATE)
@@ -308,13 +319,8 @@ impl RegionalIndustry {
         economy: &mut crate::Economy,
         ledger_region: crate::LedgerRegion,
     ) -> Result<u64> {
-        let quote = self.quote_ammonium_sulfate_works(
-            region,
-            economy,
-            position,
-            grams_per_day,
-            input,
-        )?;
+        let quote =
+            self.quote_ammonium_sulfate_works(region, economy, position, grams_per_day, input)?;
         self.insert_quoted_works(region, economy, ledger_region, false, quote)
     }
 
@@ -529,8 +535,7 @@ impl RegionalIndustry {
         let remaining_fixed_nh3 = (actual_fixed_nh3 - liberated_fixed).max(0.0);
 
         let actual_overhead_water = liq_amt.water * cfg.still_overhead_water_share;
-        let actual_effluent_water =
-            (liq_amt.water - actual_overhead_water - lime_cao_mol).max(0.0);
+        let actual_effluent_water = (liq_amt.water - actual_overhead_water - lime_cao_mol).max(0.0);
 
         let fresh_feed = Lot::new(
             MATERIAL_RETORT_LIQUOR,
@@ -585,10 +590,7 @@ impl RegionalIndustry {
             ));
         }
         if lime_cao_mol > 0.0 {
-            eff_entries.push((
-                Chemical::new("Ca^2+", Phase::Aqueous)?,
-                lime_cao_mol * ca_m,
-            ));
+            eff_entries.push((Chemical::new("Ca^2+", Phase::Aqueous)?, lime_cao_mol * ca_m));
             eff_entries.push((
                 Chemical::new("OH-", Phase::Aqueous)?,
                 2.0 * lime_cao_mol * oh_m,
@@ -596,13 +598,32 @@ impl RegionalIndustry {
         }
         let eff_stock = kg_stock(eff_entries)?;
         let effluent_kg = mass(&eff_stock)? as f64 / 1e9;
-        let water_node = self.water_node_at_works(pos)?;
-        self.emit_water(works, water_node, "ammonium-sulfate-effluent", eff_stock, day, emissions)?;
+        let water_node = self
+            .environment
+            .world_grid()
+            .and_then(|g| g.water_node_at(pos))
+            .or_else(|| self.environment.intakes().first().map(|i| i.water_node))
+            .ok_or_else(|| error("ammonium sulfate effluent has no water node"))?;
+        self.emit_water(
+            works,
+            water_node,
+            "ammonium-sulfate-effluent",
+            eff_stock,
+            day,
+            emissions,
+        )?;
 
         if let Some(res) = lime_residue
             && !res.components.is_empty()
         {
-            self.release_lot(works.id, "still-lime-residue", ReleaseTo::Land, pos, res, day)?;
+            self.release_lot(
+                works.id,
+                "still-lime-residue",
+                ReleaseTo::Land,
+                pos,
+                res,
+                day,
+            )?;
         }
 
         // Saturator crystallization (direct crystallization + mother-liquor recycle).

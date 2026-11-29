@@ -559,7 +559,13 @@ fn gravimetric_phosphorus_analysis_and_acid_titration_match_true_partitions() {
     )
     .unwrap();
     assert!((cryst_n - 0.2120).abs() < 1e-3);
-    assert!(assay_ammonia(&chemifacta_core::fertilizer::lots::water(0.0001, "tiny", &el).unwrap(), &el).is_err());
+    assert!(
+        assay_ammonia(
+            &chemifacta_core::fertilizer::lots::water(0.0001, "tiny", &el).unwrap(),
+            &el
+        )
+        .is_err()
+    );
     assert!(
         nh3_fraction_from_readings(
             liq_assay.sample_kg,

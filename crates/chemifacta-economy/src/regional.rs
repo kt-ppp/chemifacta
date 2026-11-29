@@ -998,7 +998,10 @@ impl Factory {
         }
         // SALT1b-2: the installation as bought.
         if let Some(design) = &self.saltworks {
-            return Ok(design.installation.construction_silver.saturating_add(extra));
+            return Ok(design
+                .installation
+                .construction_silver
+                .saturating_add(extra));
         }
         let base = match (self.method.soda_route(), &self.lead_chamber) {
             (Some(route), None) => construction_silver(
@@ -3546,7 +3549,9 @@ impl RegionalIndustry {
             .get(&id)
             .ok_or_else(|| error("missing factory"))?;
         if f.method != FactoryMethod::Sulfate {
-            return Err(RegionalError::Works(works::WorksRefusal::InvalidHclAbsorber));
+            return Err(RegionalError::Works(
+                works::WorksRefusal::InvalidHclAbsorber,
+            ));
         }
         let salt_feed = f
             .feeds
@@ -3596,7 +3601,9 @@ impl RegionalIndustry {
             .get(&id)
             .ok_or_else(|| error("missing factory"))?;
         if f_existing.method != FactoryMethod::Sulfate || f_existing.hcl_absorber.is_some() {
-            return Err(RegionalError::Works(works::WorksRefusal::InvalidHclAbsorber));
+            return Err(RegionalError::Works(
+                works::WorksRefusal::InvalidHclAbsorber,
+            ));
         }
         let mut next = self.clone();
         let mut account = economy.clone();
@@ -3633,16 +3640,17 @@ impl RegionalIndustry {
             && water_kg_per_day >= 0.0
             && water_kg_per_day <= max_kg + 1e-6)
         {
-            return Err(RegionalError::Works(works::WorksRefusal::InvalidHclAbsorber));
+            return Err(RegionalError::Works(
+                works::WorksRefusal::InvalidHclAbsorber,
+            ));
         }
         let f = self
             .factories
             .get_mut(&id)
             .ok_or_else(|| error("missing factory"))?;
-        let abs = f
-            .hcl_absorber
-            .as_mut()
-            .ok_or(RegionalError::Works(works::WorksRefusal::InvalidHclAbsorber))?;
+        let abs = f.hcl_absorber.as_mut().ok_or(RegionalError::Works(
+            works::WorksRefusal::InvalidHclAbsorber,
+        ))?;
         abs.water_per_kg_nacl = (water_kg_per_day / nacl_kg).clamp(0.0, cfg.max_water_per_kg_nacl);
         Ok(())
     }
@@ -4110,18 +4118,26 @@ impl RegionalIndustry {
                     })?;
                 let need_liters = (abs.water_per_kg_nacl * nacl_kg).round() as u64;
                 if need_liters > 0 {
-                    let intake_info = factory.feeds.iter().find(|f| f.material == Material::Water).map(|f| {
-                        let pos = self.logistics.network().nodes()[&f.source.node].position;
-                        let water_node = match f.source.origin {
-                            Origin::Lake(_) => self.environment.lake_node(),
-                            _ => self.environment.world_grid().and_then(|g| g.water_node_at(pos)),
-                        };
-                        (pos, water_node)
-                    });
+                    let intake_info = factory
+                        .feeds
+                        .iter()
+                        .find(|f| f.material == Material::Water)
+                        .map(|f| {
+                            let pos = self.logistics.network().nodes()[&f.source.node].position;
+                            let water_node = match f.source.origin {
+                                Origin::Lake(_) => self.environment.lake_node(),
+                                _ => self
+                                    .environment
+                                    .world_grid()
+                                    .and_then(|g| g.water_node_at(pos)),
+                            };
+                            (pos, water_node)
+                        });
                     match intake_info {
                         Some((pos, Some(water_node)))
                             if !self.intake_salted(region, pos, operation)?
-                                && preview_water(&self.environment, water_node, need_liters).is_ok() =>
+                                && preview_water(&self.environment, water_node, need_liters)
+                                    .is_ok() =>
                         {
                             Some((true, Some((water_node, need_liters, nacl_kg))))
                         }
@@ -4303,8 +4319,7 @@ impl RegionalIndustry {
                         }
                     } else if port == "hydrochloric-acid" {
                         merge(&mut factory.byproducts, stock)?;
-                    } else if keep_cinder
-                        && port == chemifacta_industry::lead_chamber::RESIDUE_PORT
+                    } else if keep_cinder && port == chemifacta_industry::lead_chamber::RESIDUE_PORT
                     {
                         let (cinder, rest) = split_cinder(stock)?;
                         if mass(&cinder)? > 0 {
@@ -6308,7 +6323,9 @@ impl RegionalIndustry {
                 _ => return Err(error("factory method and design disagree")),
             }
             if let Some(abs) = &f.hcl_absorber {
-                let max_ratio = works::WorksSettings::bundled()?.hcl_absorber.max_water_per_kg_nacl;
+                let max_ratio = works::WorksSettings::bundled()?
+                    .hcl_absorber
+                    .max_water_per_kg_nacl;
                 ensure(
                     f.method == FactoryMethod::Sulfate
                         && abs.construction_silver > 0
@@ -7096,7 +7113,11 @@ fn absorb_leblanc_hcl(
             mol: cl_q / cl_m,
         });
     }
-    let rec_lot = Lot::new(MATERIAL_HYDROCHLORIC_ACID, "leblanc-hcl-absorber", lot_components);
+    let rec_lot = Lot::new(
+        MATERIAL_HYDROCHLORIC_ACID,
+        "leblanc-hcl-absorber",
+        lot_components,
+    );
 
     let res_amt = Amounts::of(&res.residual_gas).map_err(error)?;
     let res_stock = kg_stock([
@@ -7104,12 +7125,15 @@ fn absorb_leblanc_hcl(
         (h2o_gas_chem, res_amt.steam * h2o_m),
     ])?;
 
-    let out_ug = i128::try_from(mass(&rec_stock)?.saturating_add(mass(&res_stock)?))
-        .map_err(error)?;
+    let out_ug =
+        i128::try_from(mass(&rec_stock)?.saturating_add(mass(&res_stock)?)).map_err(error)?;
     let in_ug = i128::try_from(mass(gas_stock)?.saturating_add(absorbent_h2o_ug)).map_err(error)?;
     let rounding_ug = out_ug - in_ug;
 
-    let res_hcl_kg = res_stock.entries().get(&hcl_chem).map_or(0.0, |m| m.0 as f64 / 1e9);
+    let res_hcl_kg = res_stock
+        .entries()
+        .get(&hcl_chem)
+        .map_or(0.0, |m| m.0 as f64 / 1e9);
     absorber.last_recovered_kg_per_day = mass(&rec_stock)? as f64 / 1e9;
     absorber.last_hcl_mass_fraction = res.recovered_hcl_mass_fraction;
     absorber.last_emitted_hcl_kg_per_day = res_hcl_kg;

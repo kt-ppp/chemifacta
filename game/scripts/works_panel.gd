@@ -14,15 +14,15 @@ const MinePanel = preload("res://scripts/mine_panel.gd")
 const RATE_MIN := 0.1
 const RATE_MAX := 500.0
 const RATE_DEFAULT := 1.0
-const KINDS := ["logging_camp", "charcoal_kiln", "coke_ovens", "blast_furnace", "glassworks", "lime_kiln", "soap_works", "superphosphate_works"]
-const NAME_KEYS := {"logging_camp": "works.name.logging_camp", "charcoal_kiln": "works.name.charcoal_kiln", "coke_ovens": "works.name.coke_ovens", "blast_furnace": "works.name.blast_furnace", "glassworks": "works.name.glassworks", "lime_kiln": "works.name.lime_kiln", "soap_works": "works.name.soap_works", "superphosphate_works": "works.name.superphosphate_works"}
+const KINDS := ["logging_camp", "charcoal_kiln", "coke_ovens", "blast_furnace", "glassworks", "lime_kiln", "soap_works", "superphosphate_works", "ammonium_sulfate_works"]
+const NAME_KEYS := {"logging_camp": "works.name.logging_camp", "charcoal_kiln": "works.name.charcoal_kiln", "coke_ovens": "works.name.coke_ovens", "blast_furnace": "works.name.blast_furnace", "glassworks": "works.name.glassworks", "lime_kiln": "works.name.lime_kiln", "soap_works": "works.name.soap_works", "superphosphate_works": "works.name.superphosphate_works", "ammonium_sulfate_works": "works.name.ammonium_sulfate_works"}
 ## The daily amount of each works: 「伐る量 %s t/日（乾いた木の量）」, 「1 日に焼く木の量
 ## %s t」, 「1 日に乾留する原炭の量 %s t」 (the input's label and unit around %s).
-const RATE_KEYS := {"logging_camp": "works.camp.rate", "charcoal_kiln": "works.kiln.rate", "coke_ovens": "works.ovens.rate", "blast_furnace": "works.furnace.rate", "glassworks": "works.glass.rate", "lime_kiln": "works.lime.rate", "soap_works": "works.soap.rate", "superphosphate_works": "works.superphosphate.rate"}
-## CER1d/FAT1d/ACID2d-1: the amounts the form starts at (glass batch/d, lime limestone/d, soap fat/batch, superphosphate feed/d).
-const RATE_DEFAULTS := {"glassworks": 0.5, "lime_kiln": 4.0, "soap_works": 1.36, "superphosphate_works": 3.6}
+const RATE_KEYS := {"logging_camp": "works.camp.rate", "charcoal_kiln": "works.kiln.rate", "coke_ovens": "works.ovens.rate", "blast_furnace": "works.furnace.rate", "glassworks": "works.glass.rate", "lime_kiln": "works.lime.rate", "soap_works": "works.soap.rate", "superphosphate_works": "works.superphosphate.rate", "ammonium_sulfate_works": "works.ammonium_sulfate.rate"}
+## CER1d/FAT1d/ACID2d-1/ACID2d-2: default rates for works build forms.
+const RATE_DEFAULTS := {"glassworks": 0.5, "lime_kiln": 4.0, "soap_works": 1.36, "superphosphate_works": 3.6, "ammonium_sulfate_works": 1.0}
 ## The works' warehouse items (`works_in` store) -> catalog names.
-const ITEM_KEYS := {"wood": "works.item.wood", "charcoal": "works.item.charcoal", "coke": "works.item.coke", "tar": "works.item.tar", "ammonia_liquor": "works.item.liquor", "pig_iron": "works.item.pig_iron", "slag": "works.item.slag", "glass": "works.item.glass", "quicklime": "works.item.quicklime", "soap": "works.item.soap", "tallow": "works.item.tallow", "coconut_oil": "works.item.coconut_oil", "mud_scum": "works.item.mud_scum", "phosphate_rock": "works.item.phosphate_rock", "bone_ash": "works.item.bone_ash", "superphosphate": "works.item.superphosphate"}
+const ITEM_KEYS := {"wood": "works.item.wood", "charcoal": "works.item.charcoal", "coke": "works.item.coke", "tar": "works.item.tar", "ammonia_liquor": "works.item.liquor", "pig_iron": "works.item.pig_iron", "slag": "works.item.slag", "glass": "works.item.glass", "quicklime": "works.item.quicklime", "soap": "works.item.soap", "tallow": "works.item.tallow", "coconut_oil": "works.item.coconut_oil", "mud_scum": "works.item.mud_scum", "phosphate_rock": "works.item.phosphate_rock", "bone_ash": "works.item.bone_ash", "superphosphate": "works.item.superphosphate", "hydrochloric_acid": "works.item.hydrochloric_acid", "ammonium_sulfate": "works.item.ammonium_sulfate"}
 ## CER1d (design 「CER1d の設計」画面): the kilns' 「燃料」 (「石炭」「木炭」「木材」),
 ## the glassworks' batch parts per tonne (label key, form default) and the
 ## glass's colour names (TODO: a name for dark green; the green's name for now).
@@ -35,6 +35,8 @@ const KILN_REASON_KEYS := {"no_sand": "works.reason.no_sand", "no_soda_ash": "wo
 ## ACID2d-1: the superphosphate works' feeds and reasons.
 const SUPERPHOSPHATE_FEEDS := ["phosphate_rock", "bone_ash"]
 const SUPERPHOSPHATE_REASON_KEYS := {"no_phosphate_rock": "works.reason.no_phosphate_rock", "no_bone_ash": "works.reason.no_bone_ash", "no_sulfuric_acid": "works.reason.no_sulfuric_acid"}
+## ACID2d-2: ammonium sulfate works reasons.
+const AMMONIUM_SULFATE_REASON_KEYS := {"no_ammonia_liquor": "works.reason.no_ammonia_liquor"}
 ## FAT1d: soap works stoppage reasons (MutedLabel).
 const SOAP_REASON_KEYS := {"no_fat": "works.reason.no_fat", "no_tallow": "works.reason.no_tallow", "no_coconut_oil": "works.reason.no_coconut_oil", "no_soda_ash": "works.reason.no_soda_ash", "no_quicklime": "works.reason.no_quicklime", "no_salt": "works.reason.no_salt", "no_fuel": "works.reason.no_fuel", "no_water": "works.reason.no_water"}
 ## MET1d-2: the furnace's fuels (their warehouse item names) and form defaults.
@@ -69,6 +71,9 @@ var superphosphate: Dictionary = {}
 ## FAT1d: the soap works' tallow percentage and fuel.
 var soap_box: VBoxContainer
 var soap: Dictionary = {}
+## ACID2d-2: the ammonium sulfate works' boiler fuel.
+var ammonium_sulfate_box: VBoxContainer
+var ammonium_sulfate: Dictionary = {}
 var quote_lines: Array[Label] = []
 var quote_error: Label
 var build_button: Button
@@ -113,6 +118,7 @@ func _init() -> void:
 	for kind in KINDS:
 		var spin := rate_row(form, str(RATE_KEYS[kind]), "WorksFormRate_" + kind)
 		if kind == "superphosphate_works": spin.max_value = 36.0
+		if kind == "ammonium_sulfate_works": spin.max_value = 50.0
 		if kind == "soap_works":
 			spin.step = 0.01
 			spin.max_value = 2000.0
@@ -164,6 +170,12 @@ func _init() -> void:
 	soap = soap_inputs(soap_box, "WorksFormSoap")
 	(soap.tallow as SpinBox).value_changed.connect(func(_value: float): requote())
 	(soap.fuel as OptionButton).item_selected.connect(func(_index: int): requote())
+	ammonium_sulfate_box = VBoxContainer.new()
+	ammonium_sulfate_box.name = "WorksFormAmmoniumSulfate"
+	ammonium_sulfate_box.add_theme_constant_override("separation", 6)
+	form.add_child(ammonium_sulfate_box)
+	ammonium_sulfate = ammonium_sulfate_inputs(ammonium_sulfate_box, "WorksFormAs")
+	(ammonium_sulfate.fuel as OptionButton).item_selected.connect(func(_index: int): requote())
 	for index in range(3):
 		var line := View.label("", "", true)
 		line.name = "WorksQuoteLine%d" % index
@@ -331,6 +343,15 @@ static func soap_args(inputs: Dictionary) -> Array:
 	return [roundi((inputs.tallow as SpinBox).value), str(View.value(inputs.fuel))]
 
 
+## ACID2d-2: ammonium sulfate works fuel input (coal, charcoal, wood).
+static func ammonium_sulfate_inputs(parent: Control, prefix: String) -> Dictionary:
+	var fuel := View.option(parent, str(TranslationServer.translate("works.furnace.fuel")))
+	fuel.name = prefix + "Fuel"
+	for item in KILN_FUELS: View.add_option(fuel, kiln_fuel_name(item), item)
+	View.choose(fuel, "coal")
+	return {"fuel": fuel}
+
+
 static func kiln_fuel_name(fuel: String) -> String:
 	return str(TranslationServer.translate(KILN_FUEL_KEYS[fuel])) if KILN_FUEL_KEYS.has(fuel) else fuel
 
@@ -394,7 +415,7 @@ static func error_text(refused: Dictionary, temperatures: Array = []) -> String:
 			return str(TranslationServer.translate("works.error.temperature")) % [int(limits.get("min_blast_c", 0)), int(limits.get("max_blast_c", 0))]
 		"funds": return str(TranslationServer.translate("mine.error.funds")) % Bar.grouped(str(int(error.get("required", 0))))
 		"factory_site": return str(TranslationServer.translate("mine.error.factory_site"))
-		"invalid_rate", "unknown_works", "no_byproducts", "invalid_limestone", "invalid_furnace", "no_pig_iron", "invalid_batch", "invalid_kiln", "no_glass", "no_quicklime", "invalid_superphosphate", "no_fertilizer", "invalid_soap", "no_soap", "no_mud_scum": return str(TranslationServer.translate("RUST_COMMON_ERROR_DATA"))
+		"invalid_rate", "unknown_works", "no_byproducts", "invalid_limestone", "invalid_furnace", "no_pig_iron", "invalid_batch", "invalid_kiln", "no_glass", "no_quicklime", "invalid_superphosphate", "no_fertilizer", "invalid_soap", "no_soap", "no_mud_scum", "invalid_ammonium_sulfate", "no_ammonium_sulfate", "invalid_scrubber", "invalid_hcl_absorber", "no_tar", "no_liquor": return str(TranslationServer.translate("RUST_COMMON_ERROR_DATA"))
 	return str(error.get("message", TranslationServer.translate("region.result.text")))
 
 
@@ -430,6 +451,10 @@ func refresh() -> void:
 	sp_rate.max_value = float(sp_limits.get("max_t_per_day", 36.0))
 	(superphosphate.days as SpinBox).min_value = float(sp_limits.get("min_curing_days", 1))
 	(superphosphate.days as SpinBox).max_value = float(sp_limits.get("max_curing_days", 365))
+	var as_limits: Dictionary = site.get("ammonium_sulfate_limits", {})
+	var as_rate := _rate_rows["ammonium_sulfate_works"] as SpinBox
+	as_rate.min_value = float(as_limits.get("min_t_per_day", RATE_MIN))
+	as_rate.max_value = float(as_limits.get("max_t_per_day", 50.0))
 	_render()
 	requote()
 
@@ -447,6 +472,7 @@ func _render() -> void:
 	lime_box.visible = kind == "lime_kiln"
 	superphosphate_box.visible = kind == "superphosphate_works"
 	soap_box.visible = kind == "soap_works"
+	ammonium_sulfate_box.visible = kind == "ammonium_sulfate_works"
 	if kind == "soap_works":
 		(_rate_rows[kind] as SpinBox).max_value = 2000.0
 	var stove := (furnace.stove as CheckBox).button_pressed
@@ -473,6 +499,8 @@ func requote() -> void:
 		read = session().callv("quote_lime_kiln_in", [RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y), (_rate_rows[kind] as SpinBox).value] + kiln_args(lime))
 	elif kind == "superphosphate_works":
 		read = session().callv("quote_superphosphate_works_in", [RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y), (_rate_rows[kind] as SpinBox).value] + superphosphate_args(superphosphate))
+	elif kind == "ammonium_sulfate_works":
+		read = session().call("quote_ammonium_sulfate_works_in", RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y), (_rate_rows[kind] as SpinBox).value, str(View.value(ammonium_sulfate.fuel)))
 	elif kind == "soap_works":
 		read = session().callv("quote_soap_works_in", [RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y), (_rate_rows[kind] as SpinBox).value] + soap_args(soap))
 	else:
@@ -498,6 +526,20 @@ func apply_request(request: Dictionary) -> void:
 		View.choose(kind_choice, kind)
 		var inputs: Dictionary = glass if kind == "glassworks" else lime
 		if request.has("fuel") and str(request.fuel) in KILN_FUELS: View.choose(inputs.fuel, str(request.fuel))
+		_render()
+		requote()
+		return
+	if kind == "superphosphate_works":
+		View.choose(kind_choice, kind)
+		if request.has("feed") and str(request.feed) in SUPERPHOSPHATE_FEEDS:
+			View.choose(superphosphate.feed, str(request.feed))
+		_render()
+		requote()
+		return
+	if kind == "ammonium_sulfate_works":
+		View.choose(kind_choice, kind)
+		if request.has("fuel") and str(request.fuel) in KILN_FUELS:
+			View.choose(ammonium_sulfate.fuel, str(request.fuel))
 		_render()
 		requote()
 		return
@@ -555,6 +597,8 @@ func build() -> Dictionary:
 		built = session().callv("build_lime_kiln_in", [RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y), (_rate_rows[kind] as SpinBox).value] + kiln_args(lime))
 	elif kind == "superphosphate_works":
 		built = session().callv("build_superphosphate_works_in", [RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y), (_rate_rows[kind] as SpinBox).value] + superphosphate_args(superphosphate))
+	elif kind == "ammonium_sulfate_works":
+		built = session().call("build_ammonium_sulfate_works_in", RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y), (_rate_rows[kind] as SpinBox).value, str(View.value(ammonium_sulfate.fuel)))
 	elif kind == "soap_works":
 		built = session().callv("build_soap_works_in", [RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y), (_rate_rows[kind] as SpinBox).value] + soap_args(soap))
 	else:
@@ -629,6 +673,8 @@ static func reason_lines(item: Dictionary, days: int) -> Array:
 			return [[str(TranslationServer.translate(KILN_REASON_KEYS[str(item.reason)])), "MutedLabel"]]
 		"no_phosphate_rock", "no_bone_ash", "no_sulfuric_acid":
 			return [[str(TranslationServer.translate(SUPERPHOSPHATE_REASON_KEYS[str(item.reason)])), "MutedLabel"]]
+		"no_ammonia_liquor":
+			return [[str(TranslationServer.translate(AMMONIUM_SULFATE_REASON_KEYS["no_ammonia_liquor"])), "MutedLabel"]]
 		"no_fat", "no_tallow", "no_coconut_oil", "no_quicklime", "no_salt", "no_water":
 			return [[str(TranslationServer.translate(SOAP_REASON_KEYS[str(item.reason)])), "MutedLabel"]]
 		"not_melting":
@@ -739,6 +785,24 @@ static func add_details(details: VBoxContainer, works: Dictionary, read: Diction
 					["WorksTar_%d", "works.ovens.tar", [tonnes(float(outputs.get("tar", 0.0)))]],
 					["WorksLiquor_%d", "works.ovens.liquor", [tonnes(float(outputs.get("ammonia_liquor", 0.0)))]],
 					["WorksGas_%d", "works.ovens.gas", [Bar.grouped("%d" % roundi(float((last as Dictionary).get("gas_m3", 0.0)))), Bar.grouped("%d" % roundi(float((last as Dictionary).get("heating_gas_m3", 0.0))))]]]
+				if bool(works.get("has_scrubber", false)) and (last as Dictionary).get("coke_scrubber_nh3_kg") != null:
+					lines.append(["WorksScrubberNh3_%d", "works.ovens.scrubber_nh3", ["%.1f" % float((last as Dictionary).get("coke_scrubber_nh3_kg", 0.0))]])
+		"ammonium_sulfate_works":
+			add_ammonium_sulfate_settings(details, works, region)
+			var as_rec: Variant = (last as Dictionary).get("ammonium_sulfate") if last is Dictionary else null
+			var as_state: Dictionary = works.get("ammonium_sulfate", {})
+			if as_rec is Dictionary:
+				var ml_t := float(as_state.get("mother_liquor_t", as_rec.get("mother_liquor_t", 0.0)))
+				lines = [
+					["WorksAsOutput_%d", "works.ammonium_sulfate.output", [tonnes(float(as_rec.get("crystallized_t", 0.0)))]],
+					["WorksAsAcid_%d", "works.ammonium_sulfate.acid", [tonnes(float(as_rec.get("acid_t", 0.0)))]],
+					["WorksAsFuel_%d", "works.ammonium_sulfate.fuel_consumed", [tonnes(float(as_rec.get("fuel_t", 0.0))), tonnes(float(as_rec.get("fuel_t_per_t", 0.0))) if as_rec.get("fuel_t_per_t") != null else "—"]],
+					["WorksAsNh3_%d", "works.ammonium_sulfate.volatilized_nh3", ["%.2f" % float(as_rec.get("volatilized_nh3_kg", 0.0))]],
+					["WorksAsMother_%d", "works.ammonium_sulfate.mother_liquor", [tonnes(ml_t)]],
+					["WorksAsEffluent_%d", "works.ammonium_sulfate.effluent", [tonnes(float(as_rec.get("effluent_t", 0.0)))]],
+				]
+				if float(as_rec.get("quicklime_t", 0.0)) > 0.0:
+					lines.append(["WorksAsLime_%d", "works.ammonium_sulfate.quicklime", [tonnes(float(as_rec.get("quicklime_t", 0.0)))]])
 		"superphosphate_works":
 			add_superphosphate_settings(details, works, read, region)
 			var sp: Variant = (last as Dictionary).get("superphosphate") if last is Dictionary else null
@@ -769,9 +833,18 @@ static func add_details(details: VBoxContainer, works: Dictionary, read: Diction
 		var note := View.label(str(TranslationServer.translate("works.ovens.note")), "MutedLabel", true)
 		note.name = "WorksByproductNote_%d" % id
 		details.add_child(note)
-		var dispose := View.button(details, str(TranslationServer.translate("works.ovens.dispose")) % Bar.grouped(str(int(read.get("disposal_silver", 0)))), func(): _command("dispose_byproducts_in", [], region, func(done: Dictionary): return str(TranslationServer.translate("works.result.disposed")) % Bar.grouped(str(int(done.get("silver", 0)))), id))
-		dispose.name = "WorksDispose_%d" % id
-		dispose.disabled = float(read.get("byproducts_kg", 0.0)) <= 0.0
+		if not bool(works.get("has_scrubber", false)):
+			var scrubber_silver := int(works.get("scrubber_silver", 0))
+			var scrubber_btn := View.button(details, str(TranslationServer.translate("works.ovens.scrubber_button")) % Bar.grouped(str(scrubber_silver)), func(): confirm_scrubber(details, id, scrubber_silver, region))
+			scrubber_btn.name = "WorksAddScrubber_%d" % id
+		var tar_silver := int(read.get("tar_disposal_silver", 0))
+		var dispose_tar := View.button(details, str(TranslationServer.translate("works.ovens.dispose_tar")) % Bar.grouped(str(tar_silver)), func(): _command("dispose_tar_in", [], region, func(done: Dictionary): return str(TranslationServer.translate("works.result.disposed_tar")) % Bar.grouped(str(int(done.get("silver", 0)))), id))
+		dispose_tar.name = "WorksDisposeTar_%d" % id
+		dispose_tar.disabled = _store_item_kg(read, "tar") <= 0.0
+		var liquor_silver := int(read.get("liquor_disposal_silver", 0))
+		var dispose_liquor := View.button(details, str(TranslationServer.translate("works.ovens.dispose_liquor")) % Bar.grouped(str(liquor_silver)), func(): _command("dispose_liquor_in", [], region, func(done: Dictionary): return str(TranslationServer.translate("works.result.disposed_liquor")) % Bar.grouped(str(int(done.get("silver", 0)))), id))
+		dispose_liquor.name = "WorksDisposeLiquor_%d" % id
+		dispose_liquor.disabled = _store_item_kg(read, "ammonia_liquor") <= 0.0
 	# 「撤去する」 with its confirmation (move = remove and build elsewhere).
 	var remove := View.button(details, str(TranslationServer.translate("works.button.remove")), func(): confirm_remove(details, id, kind, region))
 	remove.name = "WorksRemove_%d" % id
@@ -782,6 +855,8 @@ static func add_details(details: VBoxContainer, works: Dictionary, read: Diction
 	if kind == "glassworks": notes = ["works.kiln.note_heat"]
 	elif kind == "lime_kiln": notes = ["works.kiln.note_heat", "works.lime.note_burn"]
 	elif kind == "superphosphate_works": notes = ["works.superphosphate.note_power", "works.superphosphate.note_fluorine"]
+	elif kind == "ammonium_sulfate_works": notes = ["works.ammonium_sulfate.note_heat"]
+	elif kind == "coke_ovens" and bool(works.get("has_scrubber", false)): notes = ["works.note.simplified", "works.ovens.scrubber_note"]
 	elif kind == "soap_works": notes = ["works.soap.note_heat", "works.soap.note_glycerin"]
 	for index in notes.size():
 		var simplified := View.label(str(TranslationServer.translate(str(notes[index]))), "MutedLabel", true)
@@ -848,6 +923,45 @@ static func add_superphosphate_settings(details: VBoxContainer, works: Dictionar
 	var apply := View.button(details, str(TranslationServer.translate("mine.rate.apply")), func():
 		_command("set_superphosphate_works_in", [id] + superphosphate_args(inputs), region, func(_done: Dictionary): return str(TranslationServer.translate("works.result.rate_changed"))))
 	apply.name = "WorksSuperphosphateApply_%d" % id
+
+
+## ACID2d-2: helper to read an item's kg from `works_in`'s store array.
+static func _store_item_kg(read: Dictionary, item_code: String) -> float:
+	for entry: Dictionary in read.get("store", []):
+		if str(entry.get("item", "")) == item_code:
+			return float(entry.get("kg", 0.0))
+	return 0.0
+
+
+## ACID2d-2: ammonium sulfate works fuel setting (`coal`/`charcoal`/`wood`).
+static func add_ammonium_sulfate_settings(details: VBoxContainer, works: Dictionary, region: int) -> void:
+	var id := int(works.works_id)
+	var state: Dictionary = works.get("ammonium_sulfate", {})
+	var inputs := ammonium_sulfate_inputs(details, "WorksAs_%d" % id)
+	View.choose(inputs.fuel, str(state.get("fuel", "coal")))
+	var apply := View.button(details, str(TranslationServer.translate("mine.rate.apply")), func():
+		_command("set_ammonium_sulfate_works_in", [id, str(View.value(inputs.fuel))], region, func(_done: Dictionary): return str(TranslationServer.translate("works.result.rate_changed"))))
+	apply.name = "WorksAsApply_%d" % id
+
+
+## ACID2d-2: confirm attaching gas scrubber to coke ovens.
+static func confirm_scrubber(parent: Node, id: int, silver: int, region: int) -> ConfirmationDialog:
+	var dialog := ConfirmationDialog.new()
+	dialog.name = "WorksScrubberConfirmation"
+	dialog.title = str(TranslationServer.translate("works.name.coke_ovens"))
+	dialog.dialog_autowrap = true
+	dialog.max_size = Vector2i(760, 480)
+	dialog.dialog_text = str(TranslationServer.translate("works.ovens.scrubber_confirm")) % Bar.grouped(str(silver))
+	dialog.get_ok_button().text = str(TranslationServer.translate("works.ovens.scrubber_ok"))
+	dialog.get_cancel_button().text = str(TranslationServer.translate("mine.panel.cancel"))
+	View.style_dialog(dialog, preload("res://themes/instrument.tres"))
+	dialog.confirmed.connect(func():
+		dialog.queue_free()
+		_command("add_scrubber_in", [id], region, func(done: Dictionary): return str(TranslationServer.translate("works.result.scrubber")) % Bar.grouped(str(int(done.get("silver", silver))))))
+	dialog.canceled.connect(dialog.queue_free)
+	parent.add_child(dialog)
+	dialog.popup_centered(Vector2i(520, 160))
+	return dialog
 
 
 ## FAT1d: soap works' batch fat, tallow percent, and fuel (from next batch).

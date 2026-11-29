@@ -1311,6 +1311,56 @@ impl FertilizerSession {
     ) -> Option<WarehouseFertilizerAssay> {
         warehouse_assay_in_file(&self.file, region, item_key)
     }
+
+    pub(crate) fn analyzed_feedstock_keys(&self) -> std::collections::BTreeSet<String> {
+        let mut out = std::collections::BTreeSet::new();
+        for assay in self.file.warehouse_assays.values() {
+            if assay.p2o5_percent.is_some() {
+                if assay.key.contains("phosphate_rock") {
+                    out.insert("phosphate_rock".into());
+                } else if assay.key.contains("bone_ash") {
+                    out.insert("bone_ash".into());
+                }
+            }
+            if assay.n_percent.is_some() && assay.key.contains("ammonia_liquor") {
+                out.insert("ammonia_liquor".into());
+            }
+        }
+        let mut last_extract: Option<String> = None;
+        for s in steps(&self.file) {
+            match &s.operation {
+                Operation::ExtractPhosphorus { sample, .. } => {
+                    last_extract = Some(sample.clone());
+                }
+                Operation::CalculatePhosphorusFraction { .. } => {
+                    if let Some(lot) = last_extract.take() {
+                        if lot.contains("bone_ash") {
+                            out.insert("bone_ash".into());
+                        } else if lot.contains("phosphate_rock")
+                            || lot.contains("phosphate-rock")
+                            || lot.contains("rock")
+                        {
+                            out.insert("phosphate_rock".into());
+                        }
+                    }
+                }
+                Operation::AssayAmmonia { lot, .. } => {
+                    let is_liquor = lot.contains("ammonia_liquor")
+                        || lot.contains("ammonia-liquor")
+                        || self
+                            .file
+                            .warehouse_origins
+                            .get(lot)
+                            .is_some_and(|o| o.key.contains("ammonia_liquor"));
+                    if is_liquor {
+                        out.insert("ammonia_liquor".into());
+                    }
+                }
+                _ => {}
+            }
+        }
+        out
+    }
 }
 
 fn step(file: &FertilizerFile, lab: &mut Lab, op: Operation) -> Result<Value, Fail> {

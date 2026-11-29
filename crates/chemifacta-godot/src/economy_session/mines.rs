@@ -582,6 +582,54 @@ impl EconomySession {
         })())
     }
 
+    /// ACID2d-2 「塩酸の吸収塔を付ける（建設費 %s 銀）」 on a Leblanc soda factory.
+    #[func]
+    fn add_hcl_absorber_in(
+        &mut self,
+        world: Gd<WorldSession>,
+        region: i64,
+        factory: i64,
+    ) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
+        mine_response((|| {
+            let n = region_arg(region)?;
+            let id = id_arg(factory)?;
+            self.mine_command(world, |planet| {
+                let silver = planet.add_hcl_absorber(n, id).map_err(mine_refusal)?;
+                Ok(json!({"factory_id": id, "region": n, "silver": silver}))
+            })
+        })())
+    }
+
+    /// ACID2d-2 「吸収塔の水 %s t/日」 on a Leblanc factory with an HCl absorber.
+    #[func]
+    fn set_hcl_absorber_water_in(
+        &mut self,
+        world: Gd<WorldSession>,
+        region: i64,
+        factory: i64,
+        water_t_per_day: f64,
+    ) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
+        mine_response((|| {
+            let n = region_arg(region)?;
+            let id = id_arg(factory)?;
+            if !water_t_per_day.is_finite() {
+                return Err(MineRefusal::Other(Refusal::from(err("invalid water rate"))));
+            }
+            self.mine_command(world, |planet| {
+                planet
+                    .set_hcl_absorber_water(n, id, water_t_per_day * 1000.0)
+                    .map_err(mine_refusal)?;
+                Ok(json!({"factory_id": id, "region": n, "water_t_per_day": water_t_per_day}))
+            })
+        })())
+    }
+
     /// MINE1 the procurement line of factory `factory` in region `region`:
     /// for each feed (`port`, `cargo`) where its next lot comes from
     /// (`supply`: warehouse (with `factory_id`, CH1b's acid works), depot

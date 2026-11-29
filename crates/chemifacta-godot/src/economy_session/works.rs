@@ -13,8 +13,9 @@ use chemifacta_economy::{
     regional::{
         OperationSettings, RegionalError, RegionalIndustry,
         works::{
-            self, FurnaceFuel, FurnaceInput, GlassInput, KilnForm, KilnFuel, SoapInput,
-            SuperphosphateInput, Works, WorksKind, WorksQuote, WorksRefusal, WorksSettings,
+            self, AmmoniumSulfateInput, FurnaceFuel, FurnaceInput, GlassInput, KilnForm, KilnFuel,
+            SoapInput, SuperphosphateInput, Works, WorksKind, WorksQuote, WorksRefusal,
+            WorksSettings,
         },
     },
 };
@@ -264,6 +265,17 @@ fn ware_view(
 fn ambient_c(region: &Region) -> f64 {
     f64::from(region.truth().climate().mean_temperature_millikelvin) / 1000.0 - 273.15
 }
+fn ammonium_sulfate_limits(settings: &WorksSettings) -> Value {
+    let asw = &settings.ammonium_sulfate;
+    json!({
+        "min_t_per_day": asw.min_grams_per_day as f64 / 1e6,
+        "max_t_per_day": asw.max_grams_per_day as f64 / 1e6,
+        "default_t_per_day": asw.pilot_grams_per_day as f64 / 1e6,
+    })
+}
+fn fertilizer_limits(settings: &WorksSettings) -> Value {
+    ammonium_sulfate_limits(settings)
+}
 /// The furnace form's limits for the screen.
 fn furnace_limits(settings: &WorksSettings) -> Value {
     json!({
@@ -332,6 +344,7 @@ fn record_view(w: &Works) -> Value {
         "outputs_t": outputs,
         "gas_m3": r.gas_m3,
         "heating_gas_m3": r.heating_gas_m3,
+        "coke_scrubber_nh3_kg": r.coke_scrubber_nh3_kg,
         // MET1d-3: 「1 日の費用」 of the last day (wages, freight).
         "wages_silver": r.wages_silver,
         "haul_silver": r.haul_silver,
@@ -380,6 +393,24 @@ fn record_view(w: &Works) -> Value {
             "den_batches": sp.den_batches,
             "released_t": sp.released_kg / 1000.0,
             "fluorine_gas_kg": sp.fluorine_gas_kg,
+        })),
+        "ammonium_sulfate": r.ammonium_sulfate.as_ref().map(|asw| json!({
+            "fuel": asw.fuel.code(),
+            "liquor_t": asw.liquor_kg / 1000.0,
+            "acid_t": asw.acid_kg / 1000.0,
+            "h2so4_t": asw.h2so4_kg / 1000.0,
+            "fuel_t": asw.fuel_kg / 1000.0,
+            "fuel_t_per_t": if asw.crystallized_kg > 0.0 {
+                json!(asw.fuel_kg / asw.crystallized_kg)
+            } else {
+                Value::Null
+            },
+            "quicklime_t": asw.quicklime_kg / 1000.0,
+            "crystallized_t": asw.crystallized_kg / 1000.0,
+            "mother_liquor_t": asw.mother_liquor_kg / 1000.0,
+            "effluent_t": asw.effluent_kg / 1000.0,
+            "volatilized_nh3_kg": asw.volatilized_nh3_kg,
+            "still_heat_gj": asw.still_heat_gj,
         })),
         "soap": r.soap.as_ref().map(|s| json!({
             "fuel": s.fuel.code(),
@@ -504,6 +535,25 @@ fn works_view(
             })),
         });
     }
+    if let Some(asw) = &w.ammonium_sulfate {
+        let ml_t = asw
+            .mother_liquor
+            .as_ref()
+            .and_then(|l| {
+                ElementTable::builtin()
+                    .ok()
+                    .and_then(|e| l.mass_kg(&e).ok())
+            })
+            .map_or(0.0, |k| k / 1000.0);
+        v["ammonium_sulfate"] = json!({
+            "fuel": asw.fuel.code(),
+            "mother_liquor_t": ml_t,
+        });
+    }
+    if w.kind == WorksKind::CokeOvens {
+        v["has_scrubber"] = json!(w.has_scrubber);
+        v["scrubber_silver"] = json!(settings.scrubber_silver(w.grams_per_day).unwrap_or(0));
+    }
     if w.kind == WorksKind::CharcoalKiln {
         v["temperatures"] = json!(
             region
@@ -568,6 +618,7 @@ impl EconomySession {
                 // MET1d-2: the furnace form's outside air and limits.
                 "ambient_c": ambient_c(region),
                 "furnace_limits": furnace_limits(WorksSettings::bundled().map_err(err)?),
+                "ammonium_sulfate_limits": ammonium_sulfate_limits(WorksSettings::bundled().map_err(err)?),
             }))
         })())
     }
@@ -773,6 +824,150 @@ impl EconomySession {
         })())
     }
 
+    /// ACID2d-2 「タールを処分する（%s 銀）」: silver paid.
+    #[func]
+    fn dispose_tar_in(&mut self, world: Gd<WorldSession>, region: i64) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
+        works_response((|| {
+            let n = region_arg(region)?;
+            self.mine_command(world, |planet| {
+                let silver = planet.dispose_works_tar(n).map_err(works_refusal)?;
+                Ok(json!({"region": n, "silver": silver}))
+            })
+        })())
+    }
+
+    /// ACID2d-2 「アンモニア水を処分する（%s 銀）」: silver paid.
+    #[func]
+    fn dispose_liquor_in(&mut self, world: Gd<WorldSession>, region: i64) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
+        works_response((|| {
+            let n = region_arg(region)?;
+            self.mine_command(world, |planet| {
+                let silver = planet.dispose_works_liquor(n).map_err(works_refusal)?;
+                Ok(json!({"region": n, "silver": silver}))
+            })
+        })())
+    }
+
+    /// ACID2d-2 「ガスの洗浄塔を付ける（建設費 %s 銀）」 on built coke ovens.
+    #[func]
+    fn add_scrubber_in(
+        &mut self,
+        world: Gd<WorldSession>,
+        region: i64,
+        works_id: i64,
+    ) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
+        works_response((|| {
+            let n = region_arg(region)?;
+            let id = id_arg(works_id)?;
+            self.mine_command(world, |planet| {
+                let silver = planet.add_scrubber(n, id).map_err(works_refusal)?;
+                Ok(json!({"works_id": id, "region": n, "silver": silver}))
+            })
+        })())
+    }
+
+    /// ACID2d-2 「硫安工場」 quote.
+    #[func]
+    fn quote_ammonium_sulfate_works_in(
+        &self,
+        world: Gd<WorldSession>,
+        region: i64,
+        x_m: i64,
+        z_m: i64,
+        t_per_day: f64,
+        fuel: GString,
+    ) -> VarDictionary {
+        works_response((|| {
+            let n = region_arg(region)?;
+            let at = position_arg(x_m, z_m)?;
+            let grams = grams_arg(t_per_day)?;
+            let fuel = KilnFuel::from_code(&fuel.to_string()).ok_or_else(|| {
+                MineRefusal::Code(json!({"code": WorksRefusal::InvalidAmmoniumSulfate.code()}))
+            })?;
+            let planet = self.assembled(&world)?;
+            let quote = planet
+                .quote_ammonium_sulfate_works(n, at, grams, AmmoniumSulfateInput { fuel })
+                .map_err(works_refusal)?;
+            let mut v = quote_view(&quote, n);
+            v["ok"] = json!(true);
+            v["fuel"] = json!(fuel.code());
+            Ok(v)
+        })())
+    }
+
+    /// ACID2d-2 「硫安工場」 build.
+    #[func]
+    fn build_ammonium_sulfate_works_in(
+        &mut self,
+        world: Gd<WorldSession>,
+        region: i64,
+        x_m: i64,
+        z_m: i64,
+        t_per_day: f64,
+        fuel: GString,
+    ) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
+        works_response((|| {
+            let n = region_arg(region)?;
+            let at = position_arg(x_m, z_m)?;
+            let grams = grams_arg(t_per_day)?;
+            let fuel = KilnFuel::from_code(&fuel.to_string()).ok_or_else(|| {
+                MineRefusal::Code(json!({"code": WorksRefusal::InvalidAmmoniumSulfate.code()}))
+            })?;
+            self.mine_command(world, |planet| {
+                let id = planet
+                    .build_ammonium_sulfate_works(n, at, grams, AmmoniumSulfateInput { fuel })
+                    .map_err(works_refusal)?;
+                let state = planet.region(n).map_err(crate::planet_view::refusal)?;
+                let industry = state.industry();
+                Ok(json!({
+                    "works_id": id,
+                    "region": n,
+                    "works": works_view(&industry.works()[&id], industry, state.region(),
+                        WorksSettings::bundled().map_err(err)?),
+                }))
+            })
+        })())
+    }
+
+    /// ACID2d-2: change an ammonium sulfate works' boiler fuel.
+    #[func]
+    fn set_ammonium_sulfate_works_in(
+        &mut self,
+        world: Gd<WorldSession>,
+        region: i64,
+        works_id: i64,
+        fuel: GString,
+    ) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
+        works_response((|| {
+            let n = region_arg(region)?;
+            let id = id_arg(works_id)?;
+            let fuel = KilnFuel::from_code(&fuel.to_string()).ok_or_else(|| {
+                MineRefusal::Code(json!({"code": WorksRefusal::InvalidAmmoniumSulfate.code()}))
+            })?;
+            self.mine_command(world, |planet| {
+                planet
+                    .set_ammonium_sulfate_works(n, id, AmmoniumSulfateInput { fuel })
+                    .map_err(works_refusal)?;
+                Ok(json!({"works_id": id, "region": n, "fuel": fuel.code()}))
+            })
+        })())
+    }
+
     /// MET1d-2b 「スラグを処分する（%s 銀）」: `silver` paid (ledger original
     /// 「廃棄物の処分」).
     #[func]
@@ -810,6 +1005,9 @@ impl EconomySession {
                     .collect::<Vec<_>>(),
                 "store": store_view(industry)?,
                 "disposal_silver": industry.byproduct_disposal_silver().map_err(err)?,
+                "tar_disposal_silver": industry.tar_disposal_silver().map_err(err)?,
+                "liquor_disposal_silver": industry.liquor_disposal_silver().map_err(err)?,
+                "ammonium_sulfate_limits": fertilizer_limits(settings),
                 // MET1d-2b 「スラグを処分する（%s 銀）」.
                 "slag_disposal_silver": industry.slag_disposal_silver().map_err(err)?,
                 // FAT1d 「泥とかすを処分する（%s 銀）」.
@@ -1387,6 +1585,75 @@ impl EconomySession {
         })())
     }
 
+    /// ACID2d-1 / ACID2d-2: quote selling region `region`'s warehouse fertilizer (`superphosphate` or `ammonium_sulfate`).
+    #[func]
+    fn quote_fertilizer_item_in(
+        &self,
+        world: Gd<WorldSession>,
+        region: i64,
+        fertilizer: Variant,
+        item: GString,
+    ) -> VarDictionary {
+        works_response((|| {
+            let n = region_arg(region)?;
+            let item_str = item.to_string();
+            let planet = self.assembled(&world)?;
+            let quote = planet
+                .quote_fertilizer_for(n, &item_str)
+                .map_err(works_refusal)?;
+            let freight = planet
+                .fertilizer_sale_freight_for(n, &item_str)
+                .map_err(works_refusal)?;
+            let warehouse_key = format!("works:{item_str}");
+            let assay = fertilizer
+                .try_to::<Gd<crate::fertilizer_session::FertilizerSession>>()
+                .ok()
+                .and_then(|fs| fs.bind().warehouse_assay_for(n, &warehouse_key));
+            Ok(json!({
+                "ok": true,
+                "region": n,
+                "item": item_str,
+                "mass_kg": quote.total_mass_kg,
+                "amount": quote.silver,
+                "price_per_kg": quote.effective_price_per_kg,
+                "freight_silver": freight,
+                "analyzed": assay.is_some(),
+                "n_percent": assay.as_ref().and_then(|a| a.n_percent),
+                "p2o5_percent": assay.as_ref().and_then(|a| a.p2o5_percent),
+                "p2o5_mode": assay.as_ref().and_then(|a| a.p2o5_mode.clone()),
+                "k2o_percent": assay.as_ref().and_then(|a| a.k2o_percent),
+            }))
+        })())
+    }
+
+    /// ACID2d-1 / ACID2d-2: sell region `region`'s warehouse fertilizer (`superphosphate` or `ammonium_sulfate`).
+    #[func]
+    fn sell_fertilizer_item_in(
+        &mut self,
+        world: Gd<WorldSession>,
+        region: i64,
+        item: GString,
+    ) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
+        works_response((|| {
+            let n = region_arg(region)?;
+            let item_str = item.to_string();
+            self.mine_command(world, |planet| {
+                let sale = planet
+                    .sell_fertilizer_for(n, &item_str)
+                    .map_err(works_refusal)?;
+                Ok(json!({
+                    "region": n,
+                    "item": item_str,
+                    "mass_kg": sale.quote.mass_kg.value,
+                    "amount": sale.quote.amount,
+                }))
+            })
+        })())
+    }
+
     /// ACID2d-1 「市場で売る」 of the region's cured superphosphate: market valuation
     /// plus the latest bench assay of a sample taken from that warehouse item, if any.
     #[func]
@@ -1948,6 +2215,62 @@ impl EconomySession {
         })())
     }
 
+    /// ACID2d-2 「過リン酸石灰」「硫安」 location comparison off the main thread.
+    #[func]
+    fn start_compare_fertilizer_in(
+        &mut self,
+        world: Gd<WorldSession>,
+        region: i64,
+        route: GString,
+        lab_samples: PackedStringArray,
+        fertilizer: Variant,
+    ) -> VarDictionary {
+        let job = (|| -> Result<super::background::Job, String> {
+            let n = region_arg(region)?;
+            let product = chemifacta_planet::FertilizerProduct::from_code(&route.to_string())
+                .ok_or_else(|| format!("unknown fertilizer product: {route}"))?;
+            let lab: std::collections::BTreeSet<String> = lab_samples
+                .as_slice()
+                .iter()
+                .map(|s| s.to_string())
+                .collect();
+            let analyzed_feedstocks = fertilizer
+                .try_to::<Gd<crate::fertilizer_session::FertilizerSession>>()
+                .ok()
+                .map(|fs| fs.bind().analyzed_feedstock_keys())
+                .unwrap_or_default();
+            let planet = self.assembled(&world)?;
+            Ok(Box::new(move || {
+                let cmp = match product {
+                    chemifacta_planet::FertilizerProduct::Superphosphate => planet
+                        .compare_superphosphate_sites(n, &analyzed_feedstocks)
+                        .map_err(planet_error)?,
+                    chemifacta_planet::FertilizerProduct::AmmoniumSulfate => planet
+                        .compare_ammonium_sulfate_sites(n, &analyzed_feedstocks, &lab)
+                        .map_err(planet_error)?,
+                };
+                let stage = fertilizer_stage_view(&cmp);
+                Ok(json!({
+                    "ok": true,
+                    "region": n,
+                    "route": product.code(),
+                    "unestimated": cmp.unestimated,
+                    "unestimated_reason": cmp.unestimated_reason.code(),
+                    "before": stage.clone(),
+                    "after": stage,
+                }))
+            }))
+        })();
+        let work = match job {
+            Ok(job) => crate::background::Background::spawn("fertilizer", job),
+            Err(e) => Ok(crate::background::Background::ready(Err(e))),
+        };
+        match work {
+            Ok(work) => dictionary(json!({"ok": true, "ticket": self.quotes.insert(work)})),
+            Err(e) => response(Err(e)),
+        }
+    }
+
     /// FAT1d: location comparison for a soap works off the main thread.
     #[func]
     fn start_compare_soap_in(
@@ -1987,6 +2310,64 @@ impl EconomySession {
             Err(e) => response(Err(e)),
         }
     }
+}
+
+fn fertilizer_stage_view(c: &chemifacta_planet::FertilizerComparison) -> Value {
+    let sites: Vec<Value> = c
+        .sites
+        .iter()
+        .map(|s| match &s.estimate {
+            None => json!({
+                "candidate_id": s.site.0,
+                "x_m": s.position.x_m,
+                "z_m": s.position.z_m,
+                "unestimated": true,
+            }),
+            Some(e) => {
+                let group = |prefix: &str| -> f64 {
+                    e.costs
+                        .iter()
+                        .filter(|(k, _)| k.split(':').next() == Some(prefix))
+                        .map(|(_, v)| *v)
+                        .sum()
+                };
+                json!({
+                    "candidate_id": s.site.0,
+                    "x_m": s.position.x_m,
+                    "z_m": s.position.z_m,
+                    "unestimated": false,
+                    "total_cost_per_t": e.total_cost_per_t,
+                    "costs": e.costs,
+                    "iron_groups": {
+                        "raw": group("raw"),
+                        "fuel": group("fuel"),
+                        "waste": group("waste"),
+                        "transport": group("transport"),
+                        "wages": group("wages"),
+                        "upkeep": group("upkeep"),
+                        "capital": group("capital"),
+                    },
+                    "feedstock": e.feedstock.map(|f| f.code()),
+                    "fuel": e.fuel.map(|f| f.code()),
+                    "fuel_t_per_t": e.fuel_t_per_t,
+                    "product_t_per_day": e.product_t_per_day,
+                    "transport": e.legs.iter().map(|l| json!({
+                        "material": l.material,
+                        "kg_per_t": l.kg_per_t,
+                        "distance_km": l.km,
+                        "cost_per_t": l.cost_per_t,
+                        "outgoing": l.outgoing,
+                    })).collect::<Vec<_>>(),
+                })
+            }
+        })
+        .collect();
+    json!({
+        "product": c.product.code(),
+        "unestimated": c.unestimated,
+        "unestimated_reason": c.unestimated_reason.code(),
+        "sites": sites,
+    })
 }
 
 fn soap_stage_view(c: &chemifacta_planet::SoapComparison) -> Value {
@@ -2534,8 +2915,6 @@ mod tests {
                 haul_silver: 10,
                 wages_silver: 60,
             }),
-            gas_m3: None,
-            heating_gas_m3: None,
             furnace: None,
             glassworks: None,
             lime_fuel: None,

@@ -127,7 +127,7 @@ pub(super) fn feed_item_key(feed: crate::FertilizerFeedstock) -> &'static str {
     }
 }
 
-pub(super) fn feedstock_lot(feed: crate::FertilizerFeedstock, kg: f64) -> Result<Lot> {
+pub fn feedstock_lot(feed: crate::FertilizerFeedstock, kg: f64) -> Result<Lot> {
     let el = elements()?;
     let b = &fert_params().map_err(error)?.bench;
     match feed {
