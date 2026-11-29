@@ -445,8 +445,13 @@ fn natural_rubber_arrives_unmeasured_and_vulcanizes_by_its_amounts() {
     let mut empty = cured.clone();
     empty.links[0].atoms = atoms(&[("S", 0.5 * bridges)]);
     refused(&empty, "at least one S");
+    // A sulfur bridge may add instead (POLY1b), taking no hydrogen, but
+    // never more than one from each unit it joins.
+    let mut added = cured.clone();
+    added.links[0].hydrogen_removed_mol = 0.0;
+    valid(&added).unwrap();
     let mut mismatched = cured.clone();
-    mismatched.links[0].hydrogen_removed_mol = bridges;
+    mismatched.links[0].hydrogen_removed_mol = 3.0 * bridges;
     refused(&mismatched, "hydrogen taken");
     let mut crowded = cured.clone();
     crowded.links = vec![link(

@@ -21,6 +21,7 @@ pub mod model;
 pub mod organic;
 pub mod petroleum;
 pub mod preheater;
+pub mod rubber;
 pub mod salt_lake;
 pub mod samples;
 pub mod soap;
@@ -119,6 +120,8 @@ pub struct Lab {
     high_pressure_mode: bool,
     /// PET1c petroleum bench (crude and retort oils, rock, treatments).
     petroleum_mode: bool,
+    /// POLY1b rubber bench (latex, cures and the sulphur determination).
+    rubber_mode: bool,
     equilibrium_settings: std::collections::BTreeMap<String, EquilibriumSettings>,
     chemistry: Chemistry,
     initial: Bench,
@@ -196,6 +199,7 @@ impl Lab {
             chlor_alkali_mode: false,
             high_pressure_mode: false,
             petroleum_mode: false,
+            rubber_mode: false,
             formation_offset_j: 0.0,
             equilibrium_settings: Default::default(),
             seed,
@@ -360,6 +364,12 @@ impl Lab {
                     *expected.elements_mol.entry(element.clone()).or_default() += n;
                 }
             }
+            // POLY1b samples burnt in the sulphur determination.
+            if let Warning::Rubber(e) = warning {
+                for (element, n) in e.atmosphere_exchange() {
+                    *expected.elements_mol.entry(element.clone()).or_default() += n;
+                }
+            }
             // PET1c samples brought in, still and retort gas and burnt oil.
             if let Warning::Petroleum(e) = warning {
                 for (element, n) in e.atmosphere_exchange() {
@@ -423,6 +433,13 @@ impl Lab {
         // MET1c: the metallurgy bench too (as `replay`), so research work can
         // replay a prefix of its record.
         let lab = if record
+            .manifest
+            .models
+            .iter()
+            .any(|x| x == rubber::MODEL_TAG)
+        {
+            Self::new_rubber(record.initial.clone(), record.seed)?
+        } else if record
             .manifest
             .models
             .iter()
@@ -516,6 +533,13 @@ impl Lab {
 
     pub fn replay(record: &ExperimentRecord) -> Result<Self, LabError> {
         let mut lab = if record
+            .manifest
+            .models
+            .iter()
+            .any(|x| x == rubber::MODEL_TAG)
+        {
+            Self::new_rubber(record.initial.clone(), record.seed)?
+        } else if record
             .manifest
             .models
             .iter()
@@ -682,6 +706,11 @@ impl Lab {
                         }
                     }
                     if let Warning::HighPressure(e) = w {
+                        for (element, n) in e.atmosphere_exchange() {
+                            *expected.elements_mol.entry(element.clone()).or_default() += n;
+                        }
+                    }
+                    if let Warning::Rubber(e) = w {
                         for (element, n) in e.atmosphere_exchange() {
                             *expected.elements_mol.entry(element.clone()).or_default() += n;
                         }
@@ -1799,6 +1828,15 @@ impl Lab {
             | Operation::FireTestOil { .. }
             | Operation::MeasureOilGravity { .. }
             | Operation::ObservePetroleum { .. } => self.apply_petroleum(b, op, r, rng)?,
+            Operation::PourRubber { .. }
+            | Operation::WeighRubber { .. }
+            | Operation::CoagulateLatex { .. }
+            | Operation::MillSulphur { .. }
+            | Operation::CureRubber { .. }
+            | Operation::AssayCombinedSulphur { .. }
+            | Operation::SwellRubber { .. }
+            | Operation::StretchRubber { .. }
+            | Operation::ObserveRubber { .. } => self.apply_rubber(b, op, r, rng)?,
             Operation::ConfigureEquilibrium { vessel, settings } => {
                 if !self.brine_mode {
                     return Err(LabError::Invalid(
