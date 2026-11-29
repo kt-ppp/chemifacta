@@ -186,6 +186,32 @@ fn sync_warehouse_assays(file: &mut FertilizerFile) {
                     entry.p2o5_mode = Some((*mode).to_owned());
                 }
             }
+            Operation::AssayAmmonia { lot, sample_kg } => {
+                if let Some(origin) = file.warehouse_origins.get(lot)
+                    && let (Some(sample_m), Some(burette_m)) =
+                        (s.result.measurements.first(), s.result.measurements.get(1))
+                    && let Ok(trap_h) = analysis::assay_ammonia_trap_equivalents(*sample_kg)
+                    && let Ok(titrant) = analysis::standard_naoh_mol_per_l()
+                    && let Ok(n_frac) = analysis::nitrogen_fraction_from_readings(
+                        sample_m.value,
+                        trap_h,
+                        burette_m.value,
+                        titrant,
+                        elements(),
+                    )
+                {
+                    let mk = assay_map_key(origin.region, &origin.key);
+                    let entry = latest.entry(mk).or_insert(StoredWarehouseAssay {
+                        region: origin.region,
+                        key: origin.key.clone(),
+                        n_percent: None,
+                        p2o5_percent: None,
+                        p2o5_mode: None,
+                        k2o_percent: None,
+                    });
+                    entry.n_percent = Some((n_frac * 100.0).max(0.0));
+                }
+            }
             _ => {}
         }
     }
@@ -260,6 +286,10 @@ enum Step {
     },
     CalculatePhosphorus,
     TitrateAcid {
+        lot: String,
+        grams: f64,
+    },
+    AssayAmmonia {
         lot: String,
         grams: f64,
     },
@@ -361,6 +391,7 @@ pub(crate) fn refusal(error: &LabError) -> Option<&'static str> {
         } else if has(&[
             "sample mass outside the analytical assay measure",
             "sample mass outside the titration's measure",
+            "sample mass outside the ammonia assay's measure",
         ]) {
             "sample_measure"
         } else if has(&[
@@ -378,6 +409,7 @@ pub(crate) fn refusal(error: &LabError) -> Option<&'static str> {
         } else if has(&[
             "exceeds 1; check the weighings",
             "exceeds 1; check the readings",
+            "back-titration volume exceeds trap acid equivalents",
         ]) {
             "reading_overflow"
         } else if has(&["component outside the acid and fertilizer model"]) {
@@ -555,7 +587,7 @@ fn resolve_target(lab: &Lab, lot: &str, for_titration: bool) -> Result<String, F
             if for_titration {
                 &["mother_liquor"]
             } else {
-                &["ammonium_sulfate", "mother_liquor"]
+                &["ammonium_sulfate", "mother_liquor", "ammonia_liquor"]
             },
         )
         .ok_or(Fail::Code(if for_titration {
@@ -863,6 +895,22 @@ fn run_step(
                 },
             )?;
         }
+        Step::AssayAmmonia { lot, grams } => {
+            if !(0.5..=250.0).contains(grams) {
+                return Err(Fail::Code("sample_measure"));
+            }
+            let lab = ensure_lab(file, live_lab)?;
+            let target = resolve_target(lab, lot, false)?;
+            let sample_kg = require_lot_grams(lab, &target, *grams)?;
+            execute_on(
+                file,
+                live_lab,
+                Operation::AssayAmmonia {
+                    lot: target,
+                    sample_kg,
+                },
+            )?;
+        }
         Step::Observe { lot } => {
             let lab = ensure_lab(file, live_lab)?;
             let target = resolve_target(lab, lot, false)?;
@@ -1111,6 +1159,53 @@ fn ammonium_sulfate_view(file: &FertilizerFile) -> Value {
     Value::Null
 }
 
+fn ammonia_assay_view(file: &FertilizerFile) -> Value {
+    for s in steps(file).iter().rev() {
+        if let Operation::AssayAmmonia { lot, sample_kg } = &s.operation
+            && let (Some(sample_m), Some(burette_m)) =
+                (s.result.measurements.first(), s.result.measurements.get(1))
+        {
+            let trap_h = analysis::assay_ammonia_trap_equivalents(*sample_kg).ok();
+            let titrant = analysis::standard_naoh_mol_per_l().ok();
+            let nh3_percent = trap_h
+                .zip(titrant)
+                .and_then(|(trap, t)| {
+                    analysis::nh3_fraction_from_readings(
+                        sample_m.value,
+                        trap,
+                        burette_m.value,
+                        t,
+                        elements(),
+                    )
+                    .ok()
+                })
+                .map_or(Value::Null, |f| Value::from(f * 100.0));
+            let n_percent = trap_h
+                .zip(titrant)
+                .and_then(|(trap, t)| {
+                    analysis::nitrogen_fraction_from_readings(
+                        sample_m.value,
+                        trap,
+                        burette_m.value,
+                        t,
+                        elements(),
+                    )
+                    .ok()
+                })
+                .map_or(Value::Null, |f| Value::from(f * 100.0));
+            return json!({
+                "lot": lot,
+                "tag": tag_of(lot),
+                "sample": reading_json(sample_m),
+                "burette": reading_json(burette_m),
+                "nh3_percent": nh3_percent,
+                "n_percent": n_percent,
+            });
+        }
+    }
+    Value::Null
+}
+
 /// Containers on the bench: IDs and material records only (never amounts or
 /// compositions), plus the latest readings and observations.
 fn public_state(file: &FertilizerFile, lab: Option<&Lab>) -> Value {
@@ -1130,6 +1225,7 @@ fn public_state(file: &FertilizerFile, lab: Option<&Lab>) -> Value {
             "titration": titration_view(file),
             "phosphorus": phosphorus_view(file),
             "ammonium_sulfate": ammonium_sulfate_view(file),
+            "ammonia_assay": ammonia_assay_view(file),
         }
     })
 }
@@ -1214,6 +1310,56 @@ impl FertilizerSession {
         item_key: &str,
     ) -> Option<WarehouseFertilizerAssay> {
         warehouse_assay_in_file(&self.file, region, item_key)
+    }
+
+    pub(crate) fn analyzed_feedstock_keys(&self) -> std::collections::BTreeSet<String> {
+        let mut out = std::collections::BTreeSet::new();
+        for assay in self.file.warehouse_assays.values() {
+            if assay.p2o5_percent.is_some() {
+                if assay.key.contains("phosphate_rock") {
+                    out.insert("phosphate_rock".into());
+                } else if assay.key.contains("bone_ash") {
+                    out.insert("bone_ash".into());
+                }
+            }
+            if assay.n_percent.is_some() && assay.key.contains("ammonia_liquor") {
+                out.insert("ammonia_liquor".into());
+            }
+        }
+        let mut last_extract: Option<String> = None;
+        for s in steps(&self.file) {
+            match &s.operation {
+                Operation::ExtractPhosphorus { sample, .. } => {
+                    last_extract = Some(sample.clone());
+                }
+                Operation::CalculatePhosphorusFraction { .. } => {
+                    if let Some(lot) = last_extract.take() {
+                        if lot.contains("bone_ash") {
+                            out.insert("bone_ash".into());
+                        } else if lot.contains("phosphate_rock")
+                            || lot.contains("phosphate-rock")
+                            || lot.contains("rock")
+                        {
+                            out.insert("phosphate_rock".into());
+                        }
+                    }
+                }
+                Operation::AssayAmmonia { lot, .. } => {
+                    let is_liquor = lot.contains("ammonia_liquor")
+                        || lot.contains("ammonia-liquor")
+                        || self
+                            .file
+                            .warehouse_origins
+                            .get(lot)
+                            .is_some_and(|o| o.key.contains("ammonia_liquor"));
+                    if is_liquor {
+                        out.insert("ammonia_liquor".into());
+                    }
+                }
+                _ => {}
+            }
+        }
+        out
     }
 }
 
@@ -1650,6 +1796,14 @@ impl FertilizerSession {
     }
 
     #[func]
+    fn assay_ammonia(&mut self, lot: GString, sample_grams: f64) -> VarDictionary {
+        respond(self.step(Operation::AssayAmmonia {
+            lot: lot.to_string(),
+            sample_kg: sample_grams * 1e-3,
+        }))
+    }
+
+    #[func]
     fn observe(&mut self, lot: GString) -> VarDictionary {
         respond(self.step(Operation::ObserveFertilizer {
             lot: lot.to_string(),
@@ -1945,6 +2099,36 @@ mod tests {
             Some(assay.clone())
         );
 
+        assert!(warehouse_assay_in_file(&file, 1, "works:superphosphate").is_some());
+
+        // Warehouse ammonia liquor & ammonium sulfate assay via AssayAmmonia.
+        let mut lab2 = fertilizer::fertilizer_lab(13).unwrap();
+        let mut file2 = FertilizerFile {
+            serial: 13,
+            fertilizer: None,
+            claim: Some(4),
+            warehouse_origins: BTreeMap::new(),
+            warehouse_assays: BTreeMap::new(),
+        };
+        file2.warehouse_origins.insert(
+            fertilizer::AMMONIA_LIQUOR.into(),
+            WarehouseOrigin {
+                region: 2,
+                key: "works:ammonia_liquor".into(),
+            },
+        );
+        run(
+            &file2,
+            &mut lab2,
+            Operation::AssayAmmonia {
+                lot: fertilizer::AMMONIA_LIQUOR.into(),
+                sample_kg: 0.010,
+            },
+        );
+        file2.fertilizer = Some(lab2.record());
+        sync_warehouse_assays(&mut file2);
+        let liq_assay = warehouse_assay_in_file(&file2, 2, "works:ammonia_liquor").unwrap();
+        assert!(liq_assay.n_percent.unwrap() > 1.0);
         let encoded = serde_json::to_string(&file).unwrap();
         let (decoded, restored) = restore(&encoded).unwrap();
         assert_eq!(decoded.claim, Some(3));
@@ -2006,6 +2190,10 @@ mod tests {
                 into: fertilizer::AMMONIA_LIQUOR.into(),
                 grams: 20.0,
             },
+            Step::AssayAmmonia {
+                lot: "auto:ammonium_sulfate".into(),
+                grams: 5.0,
+            },
         ])
         .unwrap();
         let steps = parse_steps(&draft).unwrap();
@@ -2020,5 +2208,11 @@ mod tests {
                 > 15.0
         );
         assert!(view["bench"]["titration"]["hcl_percent"].as_f64().unwrap() > 15.0);
+        assert!(
+            view["bench"]["ammonia_assay"]["n_percent"]
+                .as_f64()
+                .unwrap()
+                > 18.0
+        );
     }
 }

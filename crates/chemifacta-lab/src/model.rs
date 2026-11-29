@@ -609,6 +609,12 @@ pub enum Operation {
         lot: String,
         sample_kg: f64,
     },
+    /// ACID2d-2: quantitative lime distillation of ammonia/ammonium into
+    /// standardized sulfuric acid followed by NaOH back-titration.
+    AssayAmmonia {
+        lot: String,
+        sample_kg: f64,
+    },
     /// ACID2b: observe the physical state, fuming or odour of a lot on the
     /// acid and fertilizer bench (no composition).
     ObserveFertilizer {

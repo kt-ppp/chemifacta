@@ -828,7 +828,7 @@ func hills_works() -> void:
 	check(panel.heading.text == tr("works.panel.heading") and panel.description.text == tr("works.panel.description") and panel.description.theme_type_variation == "MutedLabel", "MET1d-1 the section's wording")
 	var names: Array = []
 	for index in range(panel.kind_choice.item_count): names.append(panel.kind_choice.get_item_text(index))
-	check(names == [tr("works.name.logging_camp"), tr("works.name.charcoal_kiln"), tr("works.name.coke_ovens"), tr("works.name.blast_furnace"), tr("works.name.glassworks"), tr("works.name.lime_kiln"), tr("works.name.soap_works"), tr("works.name.superphosphate_works")], "MET1d-1 the facility names (MET1d-2: blast furnace; CER1d: glassworks & lime kiln; FAT1d: soap works; ACID2d-1: superphosphate works) " + str(names))
+	check(names == [tr("works.name.logging_camp"), tr("works.name.charcoal_kiln"), tr("works.name.coke_ovens"), tr("works.name.blast_furnace"), tr("works.name.glassworks"), tr("works.name.lime_kiln"), tr("works.name.soap_works"), tr("works.name.superphosphate_works"), tr("works.name.ammonium_sulfate_works")], "MET1d-1 the facility names (MET1d-2: blast furnace; CER1d: glassworks & lime kiln; FAT1d: soap works; ACID2d-1: superphosphate works; ACID2d-2: ammonium sulfate works) " + str(names))
 	_choose(panel.kind_choice, "logging_camp")
 	panel._render()
 	panel.requote()
@@ -915,9 +915,11 @@ func hills_works() -> void:
 	check(_text_of(inventory, "WorksGas_%d" % ovens) == tr("works.ovens.gas") % [Bar.grouped("%d" % roundi(float(last.gas_m3))), Bar.grouped("%d" % roundi(float(last.heating_gas_m3)))], "MET1d-1 the gas row")
 	var note := inventory.find_child("WorksByproductNote_%d" % ovens, true, false) as Label
 	check(note != null and note.text == tr("works.ovens.note") and note.theme_type_variation == "MutedLabel", "MET1d-1 the byproducts' note")
-	var dispose := inventory.find_child("WorksDispose_%d" % ovens, true, false) as Button
-	check(dispose != null and not dispose.disabled and dispose.text == tr("works.ovens.dispose") % Bar.grouped(str(int(read.disposal_silver))), "MET1d-1 the disposal button with its cost")
-	await capture(dispose, "met1d1-ovens.png")
+	var dispose_tar := inventory.find_child("WorksDisposeTar_%d" % ovens, true, false) as Button
+	var dispose_liquor := inventory.find_child("WorksDisposeLiquor_%d" % ovens, true, false) as Button
+	check(dispose_tar != null and not dispose_tar.disabled and dispose_tar.text == tr("works.ovens.dispose_tar") % Bar.grouped(str(int(read.tar_disposal_silver))), "MET1d-1/ACID2d-2 tar disposal button with cost")
+	check(dispose_liquor != null and not dispose_liquor.disabled and dispose_liquor.text == tr("works.ovens.dispose_liquor") % Bar.grouped(str(int(read.liquor_disposal_silver))), "MET1d-1/ACID2d-2 liquor disposal button with cost")
+	await capture(dispose_tar, "met1d1-ovens.png")
 	# The warehouse: the works' items and the two seams of the coal.
 	for item in ["wood", "charcoal", "coke", "tar", "ammonia_liquor"]:
 		check(inventory.find_child("WarehouseWorks_" + item, true, false) != null, "MET1d-1 warehouse row " + item)
@@ -925,11 +927,18 @@ func hills_works() -> void:
 	check(_text_of(inventory, "WarehouseLot_mine_%d_main" % mine_id).begins_with(tr("works.seam.main") + "  ") and _text_of(inventory, "WarehouseLot_mine_%d_pyritic_bench" % mine_id).begins_with(tr("works.seam.pyritic_bench") + "  "), "MET1d-1 the two coal seams by name")
 	await capture(inventory.find_child("WarehouseWorks_ammonia_liquor", true, false), "met1d1-warehouse.png")
 	var funds := float(sandbox.state().funds)
-	dispose.pressed.emit()
+	var tar_silver := float(read.tar_disposal_silver)
+	var liq_silver := float(read.liquor_disposal_silver)
+	dispose_tar.pressed.emit()
 	for index in range(6): await process_frame
-	check(inventory.find_child("WarehouseWorks_tar", true, false) == null and inventory.find_child("WarehouseWorks_ammonia_liquor", true, false) == null, "MET1d-1 the byproducts are disposed of")
-	check(is_equal_approx(float(sandbox.state().funds), funds - float(read.disposal_silver)), "MET1d-1 the disposal is paid")
-	check(_text_of(inventory, "WorksNotice_%d" % ovens) == tr("works.result.disposed") % Bar.grouped(str(int(read.disposal_silver))), "MET1d-1.1 the disposal sentence")
+	check(inventory.find_child("WarehouseWorks_tar", true, false) == null and inventory.find_child("WarehouseWorks_ammonia_liquor", true, false) != null, "MET1d-1/ACID2d-2 tar disposed while liquor remains")
+	check(_text_of(inventory, "WorksNotice_%d" % ovens) == tr("works.result.disposed_tar") % Bar.grouped(str(int(tar_silver))), "MET1d-1.1/ACID2d-2 tar disposal sentence")
+	dispose_liquor = inventory.find_child("WorksDisposeLiquor_%d" % ovens, true, false) as Button
+	dispose_liquor.pressed.emit()
+	for index in range(6): await process_frame
+	check(inventory.find_child("WarehouseWorks_ammonia_liquor", true, false) == null, "MET1d-1/ACID2d-2 liquor disposed")
+	check(is_equal_approx(float(sandbox.state().funds), funds - tar_silver - liq_silver), "MET1d-1 the disposal is paid")
+	check(_text_of(inventory, "WorksNotice_%d" % ovens) == tr("works.result.disposed_liquor") % Bar.grouped(str(int(liq_silver))), "MET1d-1.1/ACID2d-2 liquor disposal sentence")
 	# 「休止」 of the kiln: the row's button.
 	inventory.select_factory(kiln)
 	for index in range(3): await process_frame
@@ -1299,7 +1308,7 @@ func hills_kilns() -> void:
 	for index in range(6): await process_frame
 	var marks: Array = view.map._data.get("works", [])
 	check(marks.any(func(w): return str(w.kind) == "glassworks") and marks.any(func(w): return str(w.kind) == "lime_kiln"), "CER1d the marks on the map")
-	check(tr("works.legend").contains("◎ " + tr("works.name.glassworks") + "　▽ " + tr("works.name.lime_kiln") + "　○ " + tr("works.name.soap_works")) and tr("works.legend").ends_with("◁ " + tr("works.name.superphosphate_works")) and view.legend.text.contains(tr("works.legend")), "CER1d ◎ ▽, FAT1d ○, ACID2d-1 ◁ in legend")
+	check(tr("works.legend").contains("◎ " + tr("works.name.glassworks") + "　▽ " + tr("works.name.lime_kiln") + "　○ " + tr("works.name.soap_works") + "　◁ " + tr("works.name.superphosphate_works")) and tr("works.legend").ends_with("▷ " + tr("works.name.ammonium_sulfate_works")) and view.legend.text.contains(tr("works.legend")), "CER1d ◎ ▽, FAT1d ○, ACID2d-1 ◁, ACID2d-2 ▷ in legend")
 	view.select_position(Vector2(25000, 15000))
 	for index in range(6): await process_frame
 	await capture(view.legend, "cer1d-map.png")

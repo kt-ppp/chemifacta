@@ -180,6 +180,8 @@ func refresh() -> void:
 			# MET1c: a pyrite-fired works can keep its cinder for ironmaking.
 			if bool(factory.get("pyrite_fired", false)):
 				add_keep_cinder(factory, id)
+		if factory.get("hcl_absorber") is Dictionary:
+			add_hcl_absorber(factory, id)
 		for history: Dictionary in state.get("recovery_history", []):
 			if int(history.factory_id) == id:
 				var actual := View.label(str(history.display), "MonoLabel", true)
@@ -285,9 +287,10 @@ func refresh() -> void:
 			var sell_ware_button := View.button(warehouse_rows, tr("regional_inventory.refresh.button"), sell_ware.bind(ware))
 			sell_ware_button.name = "WarehouseSell_" + str(item.item)
 			ware_market_rows(works_read, ware)
-		if str(item.item) == "superphosphate":
-			var sell_fert_button := View.button(warehouse_rows, tr("regional_inventory.refresh.button"), sell_fertilizer)
-			sell_fert_button.name = "WarehouseSell_superphosphate"
+		if str(item.item) in ["superphosphate", "ammonium_sulfate"]:
+			var fert_item := str(item.item)
+			var sell_fert_button := View.button(warehouse_rows, tr("regional_inventory.refresh.button"), sell_fertilizer_item.bind(fert_item))
+			sell_fert_button.name = "WarehouseSell_" + fert_item
 			fertilizer_market_rows(works_read)
 		# MET1d-2b 「スラグを処分する（%s 銀）」 under the slag row.
 		if str(item.item) == "slag":
@@ -486,10 +489,14 @@ static func fertilizer_composition_text(quote: Dictionary) -> String:
 	return str(TranslationServer.translate("works.fertilizer.sell_composition")) % str(TranslationServer.translate("planet.list_separator")).join(parts)
 
 
-## ACID2d-1 「市場で売る」 of the region's cured superphosphate.
+## ACID2d-1 / ACID2d-2 「市場で売る」 of the region's superphosphate or ammonium sulfate.
 func sell_fertilizer() -> Dictionary:
+	return sell_fertilizer_item("superphosphate")
+
+
+func sell_fertilizer_item(item_code: String) -> Dictionary:
 	var fert: Variant = NotebookWorkspace.fertilizer if is_instance_valid(NotebookWorkspace) else null
-	var quote: Dictionary = SandboxWorkspace.session.call("quote_fertilizer_in", RegionWorkspace.session, shown_region(), fert)
+	var quote: Dictionary = SandboxWorkspace.session.call("quote_fertilizer_item_in", RegionWorkspace.session, shown_region(), fert, item_code)
 	if not quote.get("ok", false):
 		status.text = WorksPanel.error_text(quote)
 		return quote
@@ -501,7 +508,7 @@ func sell_fertilizer() -> Dictionary:
 	content.name = "FertilizerSaleContent"
 	content.add_theme_constant_override("separation", 8)
 	dialog.add_child(content)
-	var text := View.label(tr("works.fertilizer.sell_dialog") % [quantity(float(quote.mass_kg)), RegionWorkspace.city_name(shown_region()), Bar.grouped(str(int(quote.amount))), export_price_text(float(quote.price_per_kg))], "", true)
+	var text := View.label(tr("works.fertilizer.sell_dialog") % [WorksPanel.item_name(item_code), quantity(float(quote.mass_kg)), RegionWorkspace.city_name(shown_region()), Bar.grouped(str(int(quote.amount))), export_price_text(float(quote.price_per_kg))], "", true)
 	text.name = "FertilizerSaleText"
 	text.custom_minimum_size.x = 600
 	content.add_child(text)
@@ -517,9 +524,9 @@ func sell_fertilizer() -> Dictionary:
 	dialog.get_cancel_button().text = tr("regional_inventory.sell_export.button")
 	View.style_dialog(dialog, preload("res://themes/instrument.tres"))
 	dialog.confirmed.connect(func():
-		var sale: Dictionary = SandboxWorkspace.session.call("sell_fertilizer_in", RegionWorkspace.session, shown_region())
+		var sale: Dictionary = SandboxWorkspace.session.call("sell_fertilizer_item_in", RegionWorkspace.session, shown_region(), item_code)
 		if sale.get("ok", false):
-			status.text = tr("regional_inventory.refresh.status_text") % [WorksPanel.item_name("superphosphate"), quantity(float(sale.mass_kg)), Bar.money(int(sale.amount))]
+			status.text = tr("regional_inventory.refresh.status_text") % [WorksPanel.item_name(item_code), quantity(float(sale.mass_kg)), Bar.money(int(sale.amount))]
 		else:
 			status.text = WorksPanel.error_text(sale)
 		SandboxWorkspace.changed.emit()
@@ -1015,6 +1022,78 @@ func set_keep_cinder(keep: bool, id: int) -> Dictionary:
 	if not done.get("ok", false):
 		status.text = str(done.get("error", {}).get("message", ""))
 		return done
+	SandboxWorkspace.changed.emit()
+	return done
+
+
+## ACID2d-2: Leblanc factory HCl absorption tower rows, equip button, and water control.
+func add_hcl_absorber(factory: Dictionary, id: int) -> void:
+	var info: Dictionary = factory.get("hcl_absorber", {})
+	var attached := bool(info.get("attached", false))
+	var emitted_kg := float(info.get("emitted_hcl_kg_per_day", 0.0))
+	if not attached:
+		var emitted_row := View.label(tr("factory_operation.hcl_absorber.emitted_unequipped") % ("%.2f" % emitted_kg), "MonoLabel", true)
+		emitted_row.name = "FactoryHclEmitted_%d" % id
+		factory_details.add_child(emitted_row)
+		var cost := int(info.get("cost_silver", 0))
+		var btn := View.button(factory_details, tr("factory_operation.hcl_absorber.button") % Bar.grouped(str(cost)), confirm_hcl_absorber.bind(id, cost))
+		btn.name = "FactoryAddHclAbsorber_%d" % id
+		return
+	var rec_row := View.label(tr("factory_operation.hcl_absorber.recovered") % [WorksPanel.tonnes(float(info.get("recovered_t_per_day", 0.0))), "%.1f" % float(info.get("hcl_percent", 0.0))], "MonoLabel", true)
+	rec_row.name = "FactoryHclRecovered_%d" % id
+	factory_details.add_child(rec_row)
+	var emit_row := View.label(tr("factory_operation.hcl_absorber.emitted") % ["%.2f" % emitted_kg, "%.1f" % float(info.get("recovery_percent", 0.0))], "MonoLabel", true)
+	emit_row.name = "FactoryHclEmitted_%d" % id
+	factory_details.add_child(emit_row)
+	var max_w := float(info.get("max_water_t_per_day", 5.0))
+	var water_spin := WorksPanel.rate_row(factory_details, "factory_operation.hcl_absorber.water_rate", "FactoryHclWater_%d" % id)
+	water_spin.min_value = 0.0
+	water_spin.max_value = max_w * 2.0
+	water_spin.step = 0.001
+	water_spin.set_value_no_signal(float(info.get("water_t_per_day", info.get("default_water_t_per_day", 0.0))))
+	var apply := View.button(factory_details, tr("mine.rate.apply"), func(): set_hcl_absorber_water(id, water_spin.value, max_w))
+	apply.name = "FactoryHclWaterApply_%d" % id
+	var note := View.label(tr("factory_operation.hcl_absorber.note"), "MutedLabel", true)
+	note.name = "FactoryHclNote_%d" % id
+	factory_details.add_child(note)
+
+
+func confirm_hcl_absorber(id: int, cost: int) -> ConfirmationDialog:
+	var dialog := ConfirmationDialog.new()
+	dialog.name = "FactoryHclAbsorberConfirmation"
+	dialog.title = tr("factory_operation.hcl_absorber.ok")
+	dialog.dialog_autowrap = true
+	dialog.max_size = Vector2i(760, 480)
+	dialog.dialog_text = tr("factory_operation.hcl_absorber.confirm") % Bar.grouped(str(cost))
+	dialog.get_ok_button().text = tr("factory_operation.hcl_absorber.ok")
+	dialog.get_cancel_button().text = tr("factory_operation.button.cancel")
+	View.style_dialog(dialog, preload("res://themes/instrument.tres"))
+	var reg := shown_region()
+	dialog.confirmed.connect(func():
+		dialog.queue_free()
+		var done: Dictionary = SandboxWorkspace.session.call("add_hcl_absorber_in", RegionWorkspace.session, reg, id)
+		if done.get("ok", false):
+			status.text = tr("factory_operation.hcl_absorber.attached") % Bar.grouped(str(int(done.get("silver", cost))))
+			RegionWorkspace.refresh_view()
+			SandboxWorkspace.changed.emit()
+		else:
+			status.text = str(done.get("error", {}).get("message", "")))
+	dialog.canceled.connect(dialog.queue_free)
+	add_child(dialog)
+	dialog.popup_centered(Vector2i(520, 160))
+	return dialog
+
+
+func set_hcl_absorber_water(id: int, water_t_per_day: float, max_water_t: float) -> Dictionary:
+	if water_t_per_day < 0.0 or water_t_per_day > max_water_t:
+		status.text = tr("factory_operation.hcl_absorber.out_of_range") % WorksPanel.tonnes(max_water_t)
+		return {"ok": false}
+	var done: Dictionary = SandboxWorkspace.session.call("set_hcl_absorber_water_in", RegionWorkspace.session, shown_region(), id, water_t_per_day)
+	if not done.get("ok", false):
+		status.text = str(done.get("error", {}).get("message", ""))
+		return done
+	status.text = tr("works.result.rate_changed")
+	RegionWorkspace.refresh_view()
 	SandboxWorkspace.changed.emit()
 	return done
 

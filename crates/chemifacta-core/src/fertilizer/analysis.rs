@@ -29,6 +29,11 @@
 //!      acid, sulfuric acid, superphosphate (free acid) or mother-liquor
 //!      sample with standardized NaOH, and computes acid equivalents or single
 //!      acid mass fraction from the balance and burette readings only.
+//! 3. **Ammonia determination** (`assay_ammonia`):
+//!    - Distills free NH3 and lime-liberated ammonium salts (`NH4+`,
+//!      `(NH4)2SO4`, `NH4Cl`, `MgNH4PO4·6H2O`) into a known aliquot of
+//!      standardized sulfuric acid and back-titrates excess acid with NaOH,
+//!      computing NH3 and N mass fractions solely from readings.
 
 use std::collections::BTreeMap;
 
@@ -445,6 +450,135 @@ pub fn h2so4_mass_fraction_from_readings(
 
 pub fn titrate_seconds() -> Result<f64, Error> {
     Ok(params()?.analysis.titrate_s)
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct AmmoniaAssayResult {
+    pub sample_kg: f64,
+    /// Total releasable NH3 (free `NH3` plus lime-liberated ammonium), mol.
+    pub ammonia_mol: f64,
+    /// Standardized H2SO4 receiver acid aliquot charged before distillation, mol H+.
+    pub trap_acid_equivalents_mol: f64,
+    /// Remaining acid equivalents left in the trap after ammonia absorption, mol H+.
+    pub remaining_acid_equivalents_mol: f64,
+    pub titrant_mol_per_l: f64,
+    /// True equivalence volume of standardized NaOH titrant to neutralize the
+    /// remaining acid, m3.
+    pub titre_m3: f64,
+}
+
+/// Standardized receiver acid aliquot (mol H+) charged before lime
+/// distillation of an ammonia/ammonium sample of `sample_kg` kg [provisional:
+/// exceeds maximum 100 % pure NH3 equivalence (~58.7 mol/kg)].
+pub fn assay_ammonia_trap_equivalents(sample_kg: f64) -> Result<f64, Error> {
+    if !(sample_kg.is_finite() && sample_kg > 0.0) {
+        return Err(Error::Input("sample mass must be finite and positive"));
+    }
+    Ok((sample_kg * 60.0).max(0.05))
+}
+
+/// Standard NaOH titrant concentration from `data/fertilizer/fertilizer.toml`,
+/// mol/L.
+pub fn standard_naoh_mol_per_l() -> Result<f64, Error> {
+    Ok(params()?.analysis.standard_naoh_mol_per_l)
+}
+
+/// Determine total ammonia (free `NH3` + ammonium salts released with lime) by
+/// distilling into standardized sulfuric acid and back-titrating remaining acid
+/// with standardized NaOH (`standard_naoh_mol_per_l`) [simplification:
+/// quantitative lime liberation].
+pub fn assay_ammonia(sample: &Lot, elements: &ElementTable) -> Result<AmmoniaAssayResult, Error> {
+    let p = &params()?.analysis;
+    sample.validate(elements)?;
+    let sample_kg = sample.mass_kg(elements)?;
+    if !(sample_kg >= p.minimum_sample_kg && sample_kg <= p.maximum_sample_kg) {
+        return Err(Error::Range(
+            "sample mass outside the ammonia assay's measure",
+        ));
+    }
+    let a = Amounts::of(sample)?;
+    let ammonia_mol =
+        a.nh3_aq + a.nh4_plus + 2.0 * a.mascagnite + a.salammoniac + a.struvite + a.nh3_gas;
+    let trap_acid_equivalents_mol = assay_ammonia_trap_equivalents(sample_kg)?;
+    if ammonia_mol > trap_acid_equivalents_mol {
+        return Err(Error::Range(
+            "sample ammonia exceeds the standardized receiver acid aliquot",
+        ));
+    }
+    let remaining_acid_equivalents_mol = trap_acid_equivalents_mol - ammonia_mol;
+    let titrant_mol_per_m3 = p.standard_naoh_mol_per_l * 1000.0;
+    let titre_m3 = remaining_acid_equivalents_mol / titrant_mol_per_m3;
+    Ok(AmmoniaAssayResult {
+        sample_kg,
+        ammonia_mol,
+        trap_acid_equivalents_mol,
+        remaining_acid_equivalents_mol,
+        titrant_mol_per_l: p.standard_naoh_mol_per_l,
+        titre_m3,
+    })
+}
+
+/// Calculate total ammonia (as NH3) mass fraction solely from balance
+/// (`sample_reading_kg`), trap aliquot (`trap_acid_equivalents_mol`), and
+/// back-titration burette (`back_titre_reading_m3`) readings.
+pub fn nh3_fraction_from_readings(
+    sample_reading_kg: f64,
+    trap_acid_equivalents_mol: f64,
+    back_titre_reading_m3: f64,
+    titrant_mol_per_l: f64,
+    elements: &ElementTable,
+) -> Result<f64, Error> {
+    if !(sample_reading_kg.is_finite()
+        && sample_reading_kg > 0.0
+        && trap_acid_equivalents_mol.is_finite()
+        && trap_acid_equivalents_mol > 0.0
+        && back_titre_reading_m3.is_finite()
+        && back_titre_reading_m3 >= 0.0
+        && titrant_mol_per_l.is_finite()
+        && titrant_mol_per_l > 0.0)
+    {
+        return Err(Error::Input(
+            "ammonia assay readings must be finite with positive sample mass, trap acid and titrant concentration",
+        ));
+    }
+    let titrated_h_mol = back_titre_reading_m3 * (titrant_mol_per_l * 1000.0);
+    if titrated_h_mol > trap_acid_equivalents_mol + 1e-3 {
+        return Err(Error::Range(
+            "back-titration volume exceeds trap acid equivalents; check the readings",
+        ));
+    }
+    let nh3_mol = (trap_acid_equivalents_mol - titrated_h_mol).max(0.0);
+    let frac = (nh3_mol * fm("NH3", elements)?) / sample_reading_kg;
+    if frac > 1.05 {
+        return Err(Error::Range(
+            "calculated NH3 mass fraction exceeds 1; check the readings",
+        ));
+    }
+    Ok(frac)
+}
+
+/// Calculate ammoniacal nitrogen (`N`) mass fraction solely from the player's
+/// distillation back-titration readings.
+pub fn nitrogen_fraction_from_readings(
+    sample_reading_kg: f64,
+    trap_acid_equivalents_mol: f64,
+    back_titre_reading_m3: f64,
+    titrant_mol_per_l: f64,
+    elements: &ElementTable,
+) -> Result<f64, Error> {
+    let nh3_frac = nh3_fraction_from_readings(
+        sample_reading_kg,
+        trap_acid_equivalents_mol,
+        back_titre_reading_m3,
+        titrant_mol_per_l,
+        elements,
+    )?;
+    Ok(nh3_frac * (fm("N", elements)? / fm("NH3", elements)?))
+}
+
+pub fn assay_ammonia_seconds() -> Result<f64, Error> {
+    let a = &params()?.analysis;
+    Ok(a.extract_s + a.titrate_s)
 }
 
 pub fn extract_seconds() -> Result<f64, Error> {

@@ -5187,6 +5187,186 @@ fn soap(args: &Args) {
     }
 }
 
+fn fert_compare(args: &Args) {
+    let seed: u64 = arg(args, "seed", &SEED.to_string()).parse().unwrap();
+    let mut world = setup_soap_survey_world(seed);
+    let mut analyzed = std::collections::BTreeSet::new();
+    analyzed.insert("phosphate_rock".to_string());
+    analyzed.insert("bone_ash".to_string());
+    analyzed.insert("ammonia_liquor".to_string());
+    let none = std::collections::BTreeSet::new();
+    // Place coke ovens in each region at a non-city candidate site so AS comparison evaluates.
+    for n in 1..=6 {
+        let Ok(st) = world.region(n) else { continue };
+        let city = st.region().truth().cities()[0].position;
+        if let Ok(cands) = st.industry().site_candidates(st.region())
+            && let Some(&(_, pos)) = cands.iter().max_by(|(_, a), (_, b)| {
+                let da = (f64::from(a.x_m) - f64::from(city.x_m))
+                    .hypot(f64::from(a.z_m) - f64::from(city.z_m));
+                let db = (f64::from(b.x_m) - f64::from(city.x_m))
+                    .hypot(f64::from(b.z_m) - f64::from(city.z_m));
+                da.total_cmp(&db)
+            })
+        {
+            let _ = world.build_works(
+                n,
+                chemifacta_economy::regional::works::WorksKind::CokeOvens,
+                pos,
+                20_000_000,
+                None,
+                None,
+            );
+        }
+    }
+    println!("# fertilizer compare: seed {seed}");
+    println!(
+        "product,region,best_site,x_km,z_km,total_silver_t,raw_acid_t,fuel_t,transport_t,fixed_t,runner_up_site,runner_up_silver_t,ms"
+    );
+    for n in 1..=6 {
+        let t0 = std::time::Instant::now();
+        if let Ok(cmp) = world.compare_superphosphate_sites(n, &analyzed)
+            && let Some(e) = cmp.sites.first().and_then(|s| s.estimate.as_ref())
+        {
+            let s0 = &cmp.sites[0];
+            let (s1_id, s1_cost) = cmp
+                .sites
+                .get(1)
+                .and_then(|s| {
+                    s.estimate
+                        .as_ref()
+                        .map(|e2| (s.site.0, e2.total_cost_per_t))
+                })
+                .unwrap_or((0, 0.0));
+            let raw = e.costs.get("raw:phosphate_rock").copied().unwrap_or(0.0)
+                + e.costs.get("raw:bone_ash").copied().unwrap_or(0.0)
+                + e.costs.get("raw:sulfuric_acid").copied().unwrap_or(0.0);
+            let tr: f64 = e
+                .costs
+                .iter()
+                .filter(|(k, _)| k.starts_with("transport:"))
+                .map(|(_, v)| *v)
+                .sum();
+            let fx = e.costs.get("wages").copied().unwrap_or(0.0)
+                + e.costs.get("upkeep").copied().unwrap_or(0.0)
+                + e.costs.get("capital").copied().unwrap_or(0.0);
+            println!(
+                "superphosphate,{n},{},{:.1},{:.1},{:.2},{raw:.2},0.00,{tr:.2},{fx:.2},{s1_id},{s1_cost:.2},{:.2}",
+                s0.site.0,
+                f64::from(s0.position.x_m) / 1000.0,
+                f64::from(s0.position.z_m) / 1000.0,
+                e.total_cost_per_t,
+                t0.elapsed().as_secs_f64() * 1000.0
+            );
+        }
+        let t1 = std::time::Instant::now();
+        if let Ok(cmp) = world.compare_ammonium_sulfate_sites(n, &analyzed, &none)
+            && let Some(e) = cmp.sites.first().and_then(|s| s.estimate.as_ref())
+        {
+            let s0 = &cmp.sites[0];
+            let (s1_id, s1_cost) = cmp
+                .sites
+                .get(1)
+                .and_then(|s| {
+                    s.estimate
+                        .as_ref()
+                        .map(|e2| (s.site.0, e2.total_cost_per_t))
+                })
+                .unwrap_or((0, 0.0));
+            let raw = e.costs.get("raw:sulfuric_acid").copied().unwrap_or(0.0)
+                + e.costs.get("raw:quicklime").copied().unwrap_or(0.0);
+            let fuel: f64 = e
+                .costs
+                .iter()
+                .filter(|(k, _)| k.starts_with("fuel:"))
+                .map(|(_, v)| *v)
+                .sum();
+            let tr: f64 = e
+                .costs
+                .iter()
+                .filter(|(k, _)| k.starts_with("transport:"))
+                .map(|(_, v)| *v)
+                .sum();
+            let fx = e.costs.get("wages").copied().unwrap_or(0.0)
+                + e.costs.get("upkeep").copied().unwrap_or(0.0)
+                + e.costs.get("capital").copied().unwrap_or(0.0);
+            println!(
+                "ammonium_sulfate,{n},{},{:.1},{:.1},{:.2},{raw:.2},{fuel:.2},{tr:.2},{fx:.2},{s1_id},{s1_cost:.2},{:.2}",
+                s0.site.0,
+                f64::from(s0.position.x_m) / 1000.0,
+                f64::from(s0.position.z_m) / 1000.0,
+                e.total_cost_per_t,
+                t1.elapsed().as_secs_f64() * 1000.0
+            );
+        }
+    }
+    // Performance measurement: 30 single-region vs full-planet day ticks (including AS + Leblanc HCl absorber).
+    let (r1_city, _) = world
+        .region(1)
+        .map(|s| {
+            let m = chemifacta_industry::public::PublicScenario::build(
+                s.region(),
+                s.region().knowledge(),
+            )
+            .unwrap();
+            let c = s.region().truth().cities()[0].position;
+            let id = m
+                .network
+                .nodes()
+                .values()
+                .find(|nd| nd.position == c)
+                .unwrap()
+                .id;
+            (id, c)
+        })
+        .unwrap();
+    if let Ok(fid) = world.build_factory_design(
+        1,
+        r1_city,
+        chemifacta_economy::regional::FactoryDesign::Soda {
+            route: chemifacta_process::soda::SodaRoute::Leblanc,
+            settings: Box::new(chemifacta_process::soda::SodaSettings {
+                fuel_model_revision: 3,
+                ..Default::default()
+            }),
+        },
+        FactorySize::Pilot,
+        1.0,
+        None,
+    ) {
+        let _ = world.add_hcl_absorber(1, fid);
+    }
+    if let Ok(as_pos) = world
+        .region(3)
+        .map(|s| s.region().truth().cities()[0].position)
+    {
+        let _ = world.build_ammonium_sulfate_works(
+            3,
+            as_pos,
+            500_000,
+            chemifacta_economy::regional::works::AmmoniumSulfateInput {
+                fuel: chemifacta_economy::regional::works::KilnFuel::Coal,
+            },
+        );
+    }
+    let tp = std::time::Instant::now();
+    for _ in 0..30 {
+        world.advance_day().unwrap();
+    }
+    let planet_ms = tp.elapsed().as_secs_f64() * 1000.0 / 30.0;
+    let mut r1_econ = Economy::new(12).unwrap();
+    r1_econ
+        .credit(LedgerCategory::Sale, 50_000_000, "perf")
+        .unwrap();
+    let mut r1 = world.config().generate_region(seed, 1).unwrap();
+    let mut ind = chemifacta_economy::regional::RegionalIndustry::new(&mut r1).unwrap();
+    let tr = std::time::Instant::now();
+    for _ in 0..30 {
+        ind.advance_day(&mut r1, &mut r1_econ).unwrap();
+    }
+    let region_ms = tr.elapsed().as_secs_f64() * 1000.0 / 30.0;
+    println!("perf,single_region_ms={region_ms:.3},planet_ms={planet_ms:.3}");
+}
+
 fn main() {
     let mut argv = std::env::args().skip(1);
     let mode = argv.next().unwrap_or_else(|| "prices".into());
@@ -5209,6 +5389,7 @@ fn main() {
         "kiln_compare" => kiln_compare(&args),
         "soap" => soap(&args),
         "soap_compare" => soap_compare(&args),
+        "fert_compare" => fert_compare(&args),
         m => panic!("mode {m}: prices or play"),
     }
 }

@@ -127,7 +127,7 @@ pub(super) fn feed_item_key(feed: crate::FertilizerFeedstock) -> &'static str {
     }
 }
 
-pub(super) fn feedstock_lot(feed: crate::FertilizerFeedstock, kg: f64) -> Result<Lot> {
+pub fn feedstock_lot(feed: crate::FertilizerFeedstock, kg: f64) -> Result<Lot> {
     let el = elements()?;
     let b = &fert_params().map_err(error)?.bench;
     match feed {
@@ -164,19 +164,20 @@ pub(super) fn feedstock_lot(feed: crate::FertilizerFeedstock, kg: f64) -> Result
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-enum AcidSource {
+pub(super) enum AcidSource {
     Warehouse(u64),
     Depot,
 }
 
-struct AcidDraw {
-    parts: Vec<(AcidSource, u128, f64)>,
-    h2so4_kg: f64,
-    total_kg: f64,
-    freight: f64,
+#[derive(Default)]
+pub(super) struct AcidDraw {
+    pub(super) parts: Vec<(AcidSource, u128, f64)>,
+    pub(super) h2so4_kg: f64,
+    pub(super) total_kg: f64,
+    pub(super) freight: f64,
 }
 
-fn acid_lot_from_stock(stock: &Stock) -> Result<Lot> {
+pub(super) fn acid_lot_from_stock(stock: &Stock) -> Result<Lot> {
     let el = elements()?;
     let h2so4 = Chemical::new("H2SO4", Phase::Liquid)?;
     let h2o = Chemical::new("H2O", Phase::Liquid)?;
@@ -244,13 +245,7 @@ impl RegionalIndustry {
 
     /// ACID2d-1 「市場で売る」: remove the warehouse's whole superphosphate on sale.
     pub fn take_superphosphate_for_sale(&mut self) -> Result<Lot> {
-        let lot = self
-            .works_store
-            .remove(SUPERPHOSPHATE)
-            .ok_or_else(|| refusal(WorksRefusal::NoSuperphosphate))?;
-        self.works_places.remove(SUPERPHOSPHATE);
-        self.works_account.sold.add_lot(&lot)?;
-        Ok(lot)
+        self.take_fertilizer_for_sale(SUPERPHOSPHATE)
     }
 
     /// ACID2d-1: change a superphosphate works' feed or curing days (for new batches
@@ -269,7 +264,7 @@ impl RegionalIndustry {
         Ok(())
     }
 
-    fn acid_stocks(&self) -> Result<Vec<(AcidSource, Position, &Stock)>> {
+    pub(super) fn acid_stocks(&self) -> Result<Vec<(AcidSource, Position, &Stock)>> {
         let h2so4 = Chemical::new("H2SO4", Phase::Liquid)?;
         let mut out = Vec::new();
         for f in self.factories.values() {
@@ -297,7 +292,7 @@ impl RegionalIndustry {
             .map_or(Position { x_m: 0, z_m: 0 }, |f| f.position)
     }
 
-    fn plan_acid_draw(
+    pub(super) fn plan_acid_draw(
         &self,
         req_h2so4_kg: f64,
         road: &mut Haul,
@@ -353,7 +348,7 @@ impl RegionalIndustry {
         Ok(draw)
     }
 
-    fn take_acid_draw(&mut self, draw: &AcidDraw) -> Result<Stock> {
+    pub(super) fn take_acid_draw(&mut self, draw: &AcidDraw) -> Result<Stock> {
         let mut taken = Stock::default();
         for (source, ug, _) in &draw.parts {
             let stock = match source {
@@ -534,6 +529,7 @@ impl RegionalIndustry {
                 outputs_kg,
                 gas_m3: None,
                 heating_gas_m3: None,
+                coke_scrubber_nh3_kg: None,
                 furnace: None,
                 kiln: None,
                 superphosphate: Some(SuperphosphateRecord {
@@ -547,6 +543,7 @@ impl RegionalIndustry {
                     released_kg,
                     fluorine_gas_kg: mix_hf_kg + released_hf_kg,
                 }),
+                ammonium_sulfate: None,
                 soap: None,
                 haul_silver: 0,
                 wages_silver: 0,

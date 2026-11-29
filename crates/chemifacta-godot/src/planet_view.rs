@@ -83,10 +83,12 @@ pub(crate) fn cargo_label(cargo: &str) -> &'static str {
         "charcoal" => crate::translation::source("RUST_PLANET_CARGO_CHARCOAL"),
         "coke" => crate::translation::source("RUST_PLANET_CARGO_COKE"),
         "pig_iron" => crate::translation::source("RUST_PLANET_CARGO_PIG_IRON"),
-        // ACID2d-1
+        // ACID2d-1 / ACID2d-2
         "phosphate_rock" => crate::translation::source("RUST_PLANET_CARGO_PHOSPHATE_ROCK"),
         "bone_ash" => crate::translation::source("RUST_PLANET_CARGO_BONE_ASH"),
         "superphosphate" => crate::translation::source("RUST_PLANET_CARGO_SUPERPHOSPHATE"),
+        "ammonium_sulfate" => crate::translation::source("RUST_PLANET_CARGO_AMMONIUM_SULFATE"),
+        "hydrochloric_acid" => crate::translation::source("RUST_PLANET_CARGO_HYDROCHLORIC_ACID"),
         // FAT1d
         "tallow" => crate::translation::source("RUST_PLANET_CARGO_TALLOW"),
         "coconut_oil" => crate::translation::source("RUST_PLANET_CARGO_COCONUT_OIL"),

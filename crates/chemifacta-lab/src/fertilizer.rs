@@ -29,8 +29,8 @@ use chemifacta_core::{
         self,
         ammonium_sulfate::{self, AmmoniumSulfateResult, AmmoniumSulfateSettings},
         analysis::{
-            self, AcidTitrationResult, ExtractionMode, PhosphorusExtractionResult,
-            PhosphorusPrecipitationResult, PyrophosphateIgnitionResult,
+            self, AcidTitrationResult, AmmoniaAssayResult, ExtractionMode,
+            PhosphorusExtractionResult, PhosphorusPrecipitationResult, PyrophosphateIgnitionResult,
         },
         hcl::{
             self, HclAbsorptionResult, HclAbsorptionSettings, HclGenerationResult,
@@ -145,6 +145,11 @@ pub enum FertilizerEvaluation {
         duration_s: f64,
         atmosphere_exchange_mol: BTreeMap<String, f64>,
     },
+    AssayAmmonia {
+        result: AmmoniaAssayResult,
+        duration_s: f64,
+        atmosphere_exchange_mol: BTreeMap<String, f64>,
+    },
     Observe {
         duration_s: f64,
     },
@@ -182,6 +187,10 @@ impl FertilizerEvaluation {
             | Self::TitrateAcid {
                 atmosphere_exchange_mol,
                 ..
+            }
+            | Self::AssayAmmonia {
+                atmosphere_exchange_mol,
+                ..
             } => atmosphere_exchange_mol.clone(),
             _ => BTreeMap::new(),
         }
@@ -216,6 +225,7 @@ pub fn operation_seconds(op: &Operation) -> Option<f64> {
         Operation::IgnitePyrophosphate { .. } => analysis::ignite_seconds(),
         Operation::CalculatePhosphorusFraction { .. } => Ok(0.0),
         Operation::TitrateFertilizerAcid { .. } => analysis::titrate_seconds(),
+        Operation::AssayAmmonia { .. } => analysis::assay_ammonia_seconds(),
         Operation::ObserveFertilizer { .. } => view::observe_seconds(),
         _ => return None,
     };
@@ -989,6 +999,48 @@ impl Lab {
         self.report_fertilizer(
             r,
             FertilizerEvaluation::TitrateAcid {
+                result,
+                duration_s,
+                atmosphere_exchange_mol: drained,
+            },
+        );
+        Ok(())
+    }
+
+    pub(crate) fn assay_ammonia_op(
+        &self,
+        b: &mut Bench,
+        lot_id: &str,
+        sample_kg: f64,
+        r: &mut StepResult,
+        rng: &mut u64,
+    ) -> Result<(), LabError> {
+        self.fertilizer()?;
+        let elements = &self.chemistry.elements;
+        let (taken, rest) = self.portion_lot(b, lot_id, sample_kg)?;
+        let result = analysis::assay_ammonia(&taken, elements).map_err(core)?;
+        let drained = lot_delta_mol(&[&taken], &[], elements)?;
+
+        b.lots.remove(lot_id);
+        if let Some(rest) = rest {
+            b.lots.insert(lot_id.into(), rest);
+        }
+
+        let duration_s = analysis::assay_ammonia_seconds().map_err(core)?;
+        self.advance(b, duration_s)?;
+        reading(b, sample_kg, Unit::Kilogram, TITRATION, BALANCE, r, rng)?;
+        reading(
+            b,
+            result.titre_m3,
+            Unit::CubicMetre,
+            TITRATION,
+            BURETTE,
+            r,
+            rng,
+        )?;
+        self.report_fertilizer(
+            r,
+            FertilizerEvaluation::AssayAmmonia {
                 result,
                 duration_s,
                 atmosphere_exchange_mol: drained,

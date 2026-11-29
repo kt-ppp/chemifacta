@@ -393,6 +393,8 @@ func _build_operations(parent: Control) -> void:
 	as_temperature = cryst_pair[0]
 	as_temperature_label = cryst_pair[1]
 	View.button(as_center, tr("fertilizer_panel.ammonium_sulfate.crystallize"), add_crystallize_ammonium_sulfate).name = "CrystallizeAmmoniumSulfate"
+	View.button(as_center, tr("fertilizer_panel.analysis.ammonia_button"), add_assay_ammonia_from_as).name = "AsAmmoniaAssay"
+	as_center.add_child(View.label(tr("fertilizer_panel.analysis.ammonia_note"), "MutedLabel", true))
 	as_center.add_child(HSeparator.new())
 	as_results = View.column(as_center)
 	as_results.name = "AmmoniumSulfateResults"
@@ -415,6 +417,8 @@ func _build_operations(parent: Control) -> void:
 	analysis_ignite_label = ign_pair[1]
 	View.button(analysis_center, tr("fertilizer_panel.analysis.ignite"), add_ignite_pyrophosphate).name = "IgnitePyrophosphate"
 	View.button(analysis_center, tr("fertilizer_panel.analysis.calculate"), add_calculate_phosphorus).name = "CalculatePhosphorus"
+	View.button(analysis_center, tr("fertilizer_panel.analysis.ammonia_button"), add_assay_ammonia_from_analysis).name = "AnalysisAmmoniaAssay"
+	analysis_center.add_child(View.label(tr("fertilizer_panel.analysis.ammonia_note"), "MutedLabel", true))
 	analysis_center.add_child(HSeparator.new())
 	analysis_results = View.column(analysis_center)
 	analysis_results.name = "AnalysisResults"
@@ -554,8 +558,8 @@ func _role_allows_lot(role_key: String, tag: String) -> bool:
 		"chamber_acid": return tag in ["chamber_acid", "strong_acid", "received"]
 		"water": return tag in ["water", "hydrochloric_acid"]
 		"phosphate": return tag in ["fl_phosphate_rock", "sc_phosphate_rock", "bone_ash", "field", "received"]
-		"ammonia_liquor": return tag in ["ammonia_liquor", "mother_liquor", "received"]
-		"analysis_sample": return tag in ["superphosphate", "fl_phosphate_rock", "sc_phosphate_rock", "bone_ash", "field", "received"]
+		"ammonia_liquor": return tag in ["ammonia_liquor", "mother_liquor", "ammonium_sulfate", "received"]
+		"analysis_sample": return tag in ["superphosphate", "fl_phosphate_rock", "sc_phosphate_rock", "bone_ash", "ammonia_liquor", "ammonium_sulfate", "field", "received"]
 	return false
 
 
@@ -563,8 +567,9 @@ func _role_allows_warehouse(role_key: String, material: String) -> bool:
 	match role_key:
 		"salt": return material in ["species.legacy_020", "material.common_salt"]
 		"strong_acid", "chamber_acid": return material == "material.sulfuric_acid"
-		"phosphate", "analysis_sample": return material in ["material.phosphate_rock", "material.bone_ash", "material.superphosphate"]
-		"ammonia_liquor": return material in ["material.retort_liquor", "material.ammonia_liquor"]
+		"phosphate": return material in ["material.phosphate_rock", "material.bone_ash", "material.superphosphate"]
+		"ammonia_liquor": return material in ["material.retort_liquor", "material.ammonia_liquor", "material.ammonium_sulfate_crystal"]
+		"analysis_sample": return material in ["material.phosphate_rock", "material.bone_ash", "material.superphosphate", "material.retort_liquor", "material.ammonia_liquor", "material.ammonium_sulfate_crystal"]
 	return false
 
 
@@ -581,7 +586,7 @@ func _lot_display_name(lot: Dictionary) -> String:
 
 func _render_sources(bench_state: Dictionary) -> void:
 	var lots: Array = bench_state.get("lots", [])
-	var region := 1
+	var region := RegionWorkspace.region if RegionWorkspace != null else 1
 	var world: Variant = RegionWorkspace.session
 	var warehouse: Array = []
 	if SandboxWorkspace.active and SandboxWorkspace.session != null and world != null:
@@ -702,7 +707,7 @@ func receive() -> Dictionary:
 	return response
 
 
-func _resolve_row_lot(row: Dictionary) -> Dictionary:
+func _resolve_row_lot(row: Dictionary, grams_override: float = -1.0) -> Dictionary:
 	var control: OptionButton = row.sources
 	var items: Array = row.items
 	if control.selected < 0 or control.selected >= items.size():
@@ -716,7 +721,7 @@ func _resolve_row_lot(row: Dictionary) -> Dictionary:
 		if not received.get("ok", false): return received
 		return {"ok": true, "id": str(received.get("lot", ""))}
 	if kind == "warehouse":
-		var grams := float((row.grams as SpinBox).value)
+		var grams := grams_override if grams_override > 0.0 else float((row.grams as SpinBox).value)
 		var issued: Dictionary = session.receive_warehouse_lot(SandboxWorkspace.session, RegionWorkspace.session, int(item.region), str(item.key), grams)
 		if not issued.get("ok", false): return issued
 		return {"ok": true, "id": str(issued.get("lot", ""))}
@@ -866,6 +871,30 @@ func add_calculate_phosphorus() -> Dictionary:
 		"action": "calculate_phosphorus",
 		"label": tr("fertilizer_panel.analysis.calculate"),
 		"step": {"kind": "calculate_phosphorus"},
+	})
+
+
+func add_assay_ammonia_from_as() -> Dictionary:
+	var raw := float((as_liquor_row.grams as SpinBox).value)
+	var sample_grams := 20.0 if raw > 50.0 else raw
+	return _add_assay_ammonia_row(as_liquor_row, sample_grams)
+
+
+func add_assay_ammonia_from_analysis() -> Dictionary:
+	return _add_assay_ammonia_row(analysis_sample_row, float((analysis_sample_row.grams as SpinBox).value))
+
+
+func _add_assay_ammonia_row(row: Dictionary, grams: float) -> Dictionary:
+	var sample := _resolve_row_lot(row, grams)
+	if not sample.get("ok", false): return _fail(sample)
+	return _push_draft({
+		"action": "assay_ammonia",
+		"label": tr("fertilizer_panel.analysis.ammonia_button"),
+		"step": {
+			"kind": "assay_ammonia",
+			"lot": str(sample.id),
+			"grams": grams,
+		},
 	})
 
 
@@ -1369,7 +1398,21 @@ func _render_as_results(bench_state: Dictionary) -> void:
 		as_results.add_child(line)
 	_add_seen_lines(as_results, bench_state, tags)
 	_add_titration_lines(as_results, bench_state, ["mother_liquor"])
+	_add_ammonia_assay_lines(as_results, bench_state)
 	as_results.add_child(View.label(tr("fertilizer_panel.note.ammonium_sulfate"), "MutedLabel", true))
+
+
+func _add_ammonia_assay_lines(box: VBoxContainer, bench_state: Dictionary) -> void:
+	var am: Variant = bench_state.get("ammonia_assay")
+	if not am is Dictionary: return
+	if am.get("nh3_percent") != null:
+		var nh3_line := View.label(tr("fertilizer_panel.analysis.nh3_line") % ("%.2f" % float(am.nh3_percent)), "MonoLabel", true)
+		nh3_line.name = box.name + "_AssayNh3"
+		box.add_child(nh3_line)
+	if am.get("n_percent") != null:
+		var n_line := View.label(tr("fertilizer_panel.analysis.n_line") % ("%.2f" % float(am.n_percent)), "MonoLabel", true)
+		n_line.name = box.name + "_AssayN"
+		box.add_child(n_line)
 
 
 func _render_analysis_results(bench_state: Dictionary) -> void:
@@ -1398,4 +1441,5 @@ func _render_analysis_results(bench_state: Dictionary) -> void:
 			p_line.name = "AssayP"
 			analysis_results.add_child(p_line)
 	_add_seen_lines(analysis_results, bench_state, ["ignited", "precipitate", "extract"])
+	_add_ammonia_assay_lines(analysis_results, bench_state)
 	analysis_results.add_child(View.label(tr("fertilizer_panel.note.analysis"), "MutedLabel", true))

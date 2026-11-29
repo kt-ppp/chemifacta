@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use chemifacta_core::{element::ElementTable, formula::Formula};
 use chemifacta_economy::regional::{
-    FactoryMethod, FactoryQuote, FactoryReason, KnownFactoryQuote, OperationSettings,
+    Factory, FactoryMethod, FactoryQuote, FactoryReason, KnownFactoryQuote, OperationSettings,
     RegionalIndustry, WaterSourceKind,
 };
 use chemifacta_environment::{Chemical, Phase, Point, Stock};
@@ -24,6 +24,51 @@ pub(crate) fn stock_rows(stock: &Stock) -> Vec<Value> {
     entries.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
     entries.iter().map(|(c, ug)| chemical_row(c, *ug)).collect()
 }
+fn hcl_absorber_view(
+    factory: &Factory,
+    runtime: Option<&RegionalIndustry>,
+    operated: bool,
+) -> Value {
+    if factory.method != FactoryMethod::Sulfate {
+        return Value::Null;
+    }
+    let hcl_chem = Chemical::new("HCl", Phase::Gas).ok();
+    let raw_hcl_kg = hcl_chem
+        .as_ref()
+        .and_then(|c| {
+            factory
+                .outputs
+                .get("hcl-emission")
+                .and_then(|s| s.entries().get(c))
+        })
+        .map_or(0.0, |m| m.0 as f64 / 1e9);
+    let quote = runtime.and_then(|rt| rt.hcl_absorber_quote(factory.id).ok());
+    let nacl_kg = runtime
+        .and_then(|rt| rt.leblanc_salt_kg_per_day(factory.id).ok())
+        .unwrap_or(0.0);
+    match &factory.hcl_absorber {
+        Some(abs) => json!({
+            "attached": true,
+            "cost_silver": quote.map(|q| q.0),
+            "default_water_t_per_day": quote.map(|q| q.1 / 1000.0),
+            "max_water_t_per_day": quote.map(|q| q.2 / 1000.0),
+            "water_per_kg_nacl": abs.water_per_kg_nacl,
+            "water_t_per_day": (abs.water_per_kg_nacl * nacl_kg) / 1000.0,
+            "recovered_t_per_day": abs.last_recovered_kg_per_day / 1000.0,
+            "hcl_percent": abs.last_hcl_mass_fraction * 100.0,
+            "emitted_hcl_kg_per_day": if operated { abs.last_emitted_hcl_kg_per_day } else { raw_hcl_kg },
+            "recovery_percent": abs.last_recovery_fraction * 100.0,
+        }),
+        None => json!({
+            "attached": false,
+            "cost_silver": quote.map(|q| q.0),
+            "default_water_t_per_day": quote.map(|q| q.1 / 1000.0),
+            "max_water_t_per_day": quote.map(|q| q.2 / 1000.0),
+            "emitted_hcl_kg_per_day": raw_hcl_kg,
+        }),
+    }
+}
+
 fn chemical_row(c: &Chemical, ug: u128) -> Value {
     let (base, charge) = formula_parts(c.formula());
     let component = conventional_formula(base, charge);
@@ -524,7 +569,9 @@ pub(crate) fn industry_view(
                 "waiting_days":factory.waiting_days,"missing_materials":missing,"start_day":factory.start_day,
                 // MET1c: 「焼鉱を倉庫に残す」 of a pyrite-fired lead chamber.
                 "keep_cinder":factory.keep_cinder,
-                "pyrite_fired":factory.lead_chamber.as_ref().is_some_and(|d| d.conditions.source == chemifacta_core::sulfuric_acid::SulfurSource::Pyrite)}));
+                "pyrite_fired":factory.lead_chamber.as_ref().is_some_and(|d| d.conditions.source == chemifacta_core::sulfuric_acid::SulfurSource::Pyrite),
+                // ACID2d-2: optional Leblanc HCl packed absorption tower.
+                "hcl_absorber": hcl_absorber_view(factory, Some(runtime), operated)}));
         }
     }
     let mut warehouse = Vec::new();

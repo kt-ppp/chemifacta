@@ -56,10 +56,15 @@ use std::{
 mod kilns;
 pub mod soap;
 pub use kilns::grade_code;
+mod ammonium_sulfate;
+pub use ammonium_sulfate::{
+    AmmoniumSulfateInput, AmmoniumSulfateRecord, AmmoniumSulfateState,
+    AmmoniumSulfateWorksSettings, CokeScrubberSettings, HclAbsorberConfig,
+};
 mod superphosphate;
 pub use superphosphate::{
     SuperphosphateDenBatch, SuperphosphateInput, SuperphosphateRecord, SuperphosphateSettings,
-    SuperphosphateState,
+    SuperphosphateState, feedstock_lot,
 };
 
 /// Works ids live apart from factory and mine ids (environmental releases
@@ -86,7 +91,10 @@ pub const MUD_SCUM: &str = "mud_scum";
 pub const PHOSPHATE_ROCK: &str = "phosphate_rock";
 pub const BONE_ASH: &str = "bone_ash";
 pub const SUPERPHOSPHATE: &str = "superphosphate";
-pub const ITEMS: [&str; 16] = [
+/// ACID2d-2: recovered hydrochloric acid and crystalline ammonium sulfate.
+pub const HYDROCHLORIC_ACID: &str = "hydrochloric_acid";
+pub const AMMONIUM_SULFATE: &str = "ammonium_sulfate";
+pub const ITEMS: [&str; 18] = [
     WOOD,
     CHARCOAL,
     COKE,
@@ -103,6 +111,8 @@ pub const ITEMS: [&str; 16] = [
     PHOSPHATE_ROCK,
     BONE_ASH,
     SUPERPHOSPHATE,
+    HYDROCHLORIC_ACID,
+    AMMONIUM_SULFATE,
 ];
 /// CER1d: the sand lots the glassworks take from the warehouse.
 pub const SAND_MATERIAL: &str = "material.river_sand";
@@ -113,13 +123,16 @@ pub const LIMESTONE_MATERIAL: &str = "material.limestone_ore";
 /// [simplification, decision Q4].
 const COLD_BLAST_K: f64 = 298.15;
 /// Items the research/analysis bench may take from the warehouse.
-pub const BENCH_ITEMS: [&str; 6] = [
+pub const BENCH_ITEMS: [&str; 9] = [
     WOOD,
     CHARCOAL,
     COKE,
+    LIQUOR,
     PHOSPHATE_ROCK,
     BONE_ASH,
     SUPERPHOSPHATE,
+    HYDROCHLORIC_ACID,
+    AMMONIUM_SULFATE,
 ];
 /// The byproducts the player disposes of (「副産物を処分する」).
 pub const BYPRODUCTS: [&str; 2] = [TAR, LIQUOR];
@@ -207,6 +220,11 @@ pub struct WorksSettings {
     /// ACID2d-1.
     pub superphosphate_works: KindSettings,
     pub superphosphate: SuperphosphateSettings,
+    /// ACID2d-2.
+    pub coke_scrubber: CokeScrubberSettings,
+    pub ammonium_sulfate_works: KindSettings,
+    pub ammonium_sulfate: AmmoniumSulfateWorksSettings,
+    pub hcl_absorber: HclAbsorberConfig,
     /// FAT1d.
     pub soap_works: KindSettings,
 }
@@ -297,10 +315,14 @@ impl WorksSettings {
                     &self.lime_kiln,
                     &self.soap_works,
                     &self.superphosphate_works,
+                    &self.ammonium_sulfate_works,
                 ]
                 .iter()
                 .all(|k| positive(k.t_per_person_day))
+                && self.coke_scrubber.validate().is_ok()
                 && self.superphosphate.validate().is_ok()
+                && self.ammonium_sulfate.validate().is_ok()
+                && self.hcl_absorber.validate().is_ok()
                 && self.glass.max_part_kg_per_t > 0
                 && (0.0..1.0).contains(&self.kiln.fuel_wood_fraction)
                 && positive(self.kiln.heating_rate_k_per_min)
@@ -330,8 +352,17 @@ impl WorksSettings {
             WorksKind::Glassworks => &self.glassworks,
             WorksKind::LimeKiln => &self.lime_kiln,
             WorksKind::SuperphosphateWorks => &self.superphosphate_works,
+            WorksKind::AmmoniumSulfateWorks => &self.ammonium_sulfate_works,
             WorksKind::SoapWorks => &self.soap_works,
         }
+    }
+    /// ACID2d-2 「ガスの洗浄塔を付ける（建設費 %s 銀）」 for coke ovens of
+    /// `grams_per_day` coal.
+    pub fn scrubber_silver(&self, grams_per_day: u64) -> Result<u64> {
+        let plant = u128::from(grams_per_day)
+            * u128::from(self.coke_scrubber.plant_silver_per_t_per_day)
+            / 1_000_000;
+        u64::try_from(plant).map_err(error)
     }
     /// CER1d 「蓄熱式の窯にする（建設費 {銀} 銀）」 for a glassworks of
     /// `grams_per_day` of batch.
@@ -363,6 +394,16 @@ impl WorksSettings {
     /// The crew of a works handling `grams_per_day`: whole persons, at least
     /// one.
     pub fn crew(&self, kind: WorksKind, grams_per_day: u64) -> Result<u64> {
+        if kind == WorksKind::AmmoniumSulfateWorks {
+            let asw = &self.ammonium_sulfate;
+            if grams_per_day <= asw.pilot_grams_per_day {
+                return Ok(asw.pilot_crew);
+            }
+            let span = (asw.max_grams_per_day - asw.pilot_grams_per_day) as f64;
+            let frac = ((grams_per_day - asw.pilot_grams_per_day) as f64 / span).clamp(0.0, 1.0);
+            let crew = asw.pilot_crew as f64 + frac * (asw.ind_crew - asw.pilot_crew) as f64;
+            return Ok(crew.round() as u64);
+        }
         if kind == WorksKind::SuperphosphateWorks {
             let sp = &self.superphosphate;
             if grams_per_day <= sp.pilot_grams_per_day {
@@ -428,9 +469,11 @@ pub enum WorksKind {
     SoapWorks,
     /// ACID2d-1 「過リン酸石灰工場」
     SuperphosphateWorks,
+    /// ACID2d-2 「硫安工場」
+    AmmoniumSulfateWorks,
 }
 impl WorksKind {
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::LoggingCamp,
         Self::CharcoalKiln,
         Self::CokeOvens,
@@ -439,6 +482,7 @@ impl WorksKind {
         Self::LimeKiln,
         Self::SoapWorks,
         Self::SuperphosphateWorks,
+        Self::AmmoniumSulfateWorks,
     ];
     pub fn code(self) -> &'static str {
         match self {
@@ -450,6 +494,7 @@ impl WorksKind {
             Self::LimeKiln => "lime_kiln",
             Self::SoapWorks => "soap_works",
             Self::SuperphosphateWorks => "superphosphate_works",
+            Self::AmmoniumSulfateWorks => "ammonium_sulfate_works",
         }
     }
     pub fn from_code(code: &str) -> Option<Self> {
@@ -494,8 +539,10 @@ pub enum WorksReason {
     NoPhosphateRock,
     /// ACID2d-1 「倉庫に骨灰がないため、止まっています。」
     NoBoneAsh,
-    /// ACID2d-1 「倉庫に硫酸がないため、止まっています。」
+    /// ACID2d-1 / ACID2d-2 「倉庫に硫酸がないため、止まっています。」
     NoSulfuricAcid,
+    /// ACID2d-2 「倉庫にアンモニア水がないため、止まっています。」
+    NoAmmoniaLiquor,
     /// FAT1d: soap works feedstock/reactant/water shortages.
     NoFat,
     NoTallow,
@@ -522,6 +569,7 @@ impl WorksReason {
             Self::NoPhosphateRock => "no_phosphate_rock",
             Self::NoBoneAsh => "no_bone_ash",
             Self::NoSulfuricAcid => "no_sulfuric_acid",
+            Self::NoAmmoniaLiquor => "no_ammonia_liquor",
             Self::NoFat => "no_fat",
             Self::NoTallow => "no_tallow",
             Self::NoCoconutOil => "no_coconut_oil",
@@ -811,6 +859,9 @@ pub struct WorksRecord {
     pub gas_m3: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub heating_gas_m3: Option<f64>,
+    /// ACID2d-2: NH3 captured by the coke-oven gas scrubber today, kg NH3.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub coke_scrubber_nh3_kg: Option<f64>,
     /// MET1d-2: a blast furnace's day.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub furnace: Option<FurnaceRecord>,
@@ -820,6 +871,9 @@ pub struct WorksRecord {
     /// ACID2d-1: a superphosphate works' day.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub superphosphate: Option<SuperphosphateRecord>,
+    /// ACID2d-2: an ammonium sulfate works' day.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ammonium_sulfate: Option<AmmoniumSulfateRecord>,
     /// FAT1d: a soap works' running day.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub soap: Option<SoapRecord>,
@@ -873,6 +927,12 @@ pub struct Works {
     /// ACID2d-1: a superphosphate works' feed, curing time and curing den.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub superphosphate: Option<SuperphosphateState>,
+    /// ACID2d-2: an ammonium sulfate works' boiler fuel and saturator mother liquor.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ammonium_sulfate: Option<AmmoniumSulfateState>,
+    /// ACID2d-2: whether coke ovens have the attachable gas scrubber for free NH3.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub has_scrubber: bool,
     /// FAT1d: a soap works' settings and active kettle batch.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub soapworks: Option<SoapWorksState>,
@@ -1048,6 +1108,14 @@ pub enum WorksRefusal {
     InvalidSuperphosphate,
     /// ACID2d-1: no superphosphate in the warehouse to sell.
     NoSuperphosphate,
+    /// ACID2d-2: split byproduct disposal, scrubber, HCl absorber, ammonium sulfate.
+    NoTar,
+    NoLiquor,
+    InvalidScrubber,
+    InvalidAmmoniumSulfate,
+    NoAmmoniumSulfate,
+    NoHydrochloricAcid,
+    InvalidHclAbsorber,
     /// FAT1d: invalid soap works settings or missing soap / mud-scum.
     InvalidSoap,
     NoSoap,
@@ -1073,6 +1141,13 @@ impl WorksRefusal {
             Self::NoQuicklime => "no_quicklime",
             Self::InvalidSuperphosphate => "invalid_superphosphate",
             Self::NoSuperphosphate => "no_superphosphate",
+            Self::NoTar => "no_tar",
+            Self::NoLiquor => "no_liquor",
+            Self::InvalidScrubber => "invalid_scrubber",
+            Self::InvalidAmmoniumSulfate => "invalid_ammonium_sulfate",
+            Self::NoAmmoniumSulfate => "no_ammonium_sulfate",
+            Self::NoHydrochloricAcid => "no_hydrochloric_acid",
+            Self::InvalidHclAbsorber => "invalid_hcl_absorber",
             Self::InvalidSoap => "invalid_soap",
             Self::NoSoap => "no_soap",
             Self::NoMudScum => "no_mud_scum",
@@ -1105,6 +1180,9 @@ pub struct WorksQuote {
     pub regenerative_silver: Option<u64>,
     /// ACID2d-1: the superphosphate works' feed and curing days.
     pub superphosphate: Option<SuperphosphateInput>,
+    /// ACID2d-2: the coke-oven gas scrubber cost and ammonium sulfate works' fuel.
+    pub scrubber_silver: Option<u64>,
+    pub ammonium_sulfate: Option<AmmoniumSulfateInput>,
     /// FAT1d: the soap works' form.
     pub soap: Option<SoapInput>,
 }
@@ -1474,6 +1552,14 @@ impl RegionalIndustry {
             .sum::<Result<f64>>()?;
         charge_value(kg * bundled_costs()?.solid_waste_per_kg)
     }
+    /// ACID2d-2 「タールを処分する（%s 銀）」.
+    pub fn tar_disposal_silver(&self) -> Result<u64> {
+        charge_value(self.works_item_kg(TAR)? * bundled_costs()?.solid_waste_per_kg)
+    }
+    /// ACID2d-2 「アンモニア水を処分する（%s 銀）」.
+    pub fn liquor_disposal_silver(&self) -> Result<u64> {
+        charge_value(self.works_item_kg(LIQUOR)? * bundled_costs()?.solid_waste_per_kg)
+    }
     /// MET1d-2b 「スラグを処分する（%s 銀）」: the warehouse's slag at the
     /// solid-waste unit price (the byproducts' price [provisional]).
     pub fn slag_disposal_silver(&self) -> Result<u64> {
@@ -1513,6 +1599,9 @@ impl RegionalIndustry {
         if matches!(kind, WorksKind::SuperphosphateWorks) {
             return Err(refusal(WorksRefusal::InvalidSuperphosphate));
         }
+        if matches!(kind, WorksKind::AmmoniumSulfateWorks) {
+            return Err(refusal(WorksRefusal::InvalidAmmoniumSulfate));
+        }
         self.quote_works_inner(
             region,
             economy,
@@ -1522,6 +1611,7 @@ impl RegionalIndustry {
             temperature_c,
             furnace,
             kiln,
+            None,
             None,
             None,
         )
@@ -1547,6 +1637,7 @@ impl RegionalIndustry {
             None,
             Some(input),
             None,
+            None,
         )
     }
 
@@ -1570,11 +1661,12 @@ impl RegionalIndustry {
             None,
             None,
             Some(soap),
+            None,
         )
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn quote_works_inner(
+    pub(super) fn quote_works_inner(
         &self,
         region: &Region,
         economy: &crate::Economy,
@@ -1586,6 +1678,7 @@ impl RegionalIndustry {
         kiln: Option<KilnForm>,
         superphosphate: Option<SuperphosphateInput>,
         soap: Option<SoapInput>,
+        ammonium_sulfate: Option<AmmoniumSulfateInput>,
     ) -> Result<WorksQuote> {
         self.check_region(region)?;
         let settings = WorksSettings::bundled()?;
@@ -1666,8 +1759,22 @@ impl RegionalIndustry {
             (_, None) => None,
             (_, Some(_)) => return Err(refusal(WorksRefusal::InvalidSuperphosphate)),
         };
+        let ammonium_sulfate = match (kind, ammonium_sulfate) {
+            (WorksKind::AmmoniumSulfateWorks, Some(asw)) => Some(
+                ammonium_sulfate::checked_ammonium_sulfate(settings, grams_per_day, asw)?,
+            ),
+            (WorksKind::AmmoniumSulfateWorks, None) => {
+                return Err(refusal(WorksRefusal::InvalidAmmoniumSulfate));
+            }
+            (_, None) => None,
+            (_, Some(_)) => return Err(refusal(WorksRefusal::InvalidAmmoniumSulfate)),
+        };
         let regenerative_silver = match kind {
             WorksKind::Glassworks => Some(settings.regenerative_silver(grams_per_day)?),
+            _ => None,
+        };
+        let scrubber_silver = match kind {
+            WorksKind::CokeOvens => Some(settings.scrubber_silver(grams_per_day)?),
             _ => None,
         };
         let mut construction = settings.construction_silver(kind, grams_per_day)?;
@@ -1692,6 +1799,8 @@ impl RegionalIndustry {
             kiln,
             regenerative_silver,
             superphosphate,
+            scrubber_silver,
+            ammonium_sulfate,
             soap,
         })
     }
@@ -1719,6 +1828,7 @@ impl RegionalIndustry {
             temperature_c,
             furnace,
             kiln,
+            None,
             None,
             None,
             true,
@@ -1772,6 +1882,7 @@ impl RegionalIndustry {
             None,
             None,
             Some(soap),
+            None,
             start_soap_market,
             economy,
             ledger_region,
@@ -1790,6 +1901,7 @@ impl RegionalIndustry {
         kiln: Option<KilnForm>,
         superphosphate: Option<SuperphosphateInput>,
         soap: Option<SoapInput>,
+        ammonium_sulfate: Option<AmmoniumSulfateInput>,
         start_soap_market: bool,
         economy: &mut crate::Economy,
         ledger_region: crate::LedgerRegion,
@@ -1805,6 +1917,7 @@ impl RegionalIndustry {
             kiln,
             superphosphate,
             soap,
+            ammonium_sulfate,
         )?;
         self.insert_quoted_works(region, economy, ledger_region, start_soap_market, quote)
     }
@@ -1824,7 +1937,7 @@ impl RegionalIndustry {
         self.insert_quoted_works(region, economy, ledger_region, false, quote)
     }
 
-    fn insert_quoted_works(
+    pub(super) fn insert_quoted_works(
         &mut self,
         region: &Region,
         economy: &mut crate::Economy,
@@ -1913,6 +2026,11 @@ impl RegionalIndustry {
                     curing_days: sp.curing_days,
                     den: Vec::new(),
                 }),
+                ammonium_sulfate: quote.ammonium_sulfate.map(|asw| AmmoniumSulfateState {
+                    fuel: asw.fuel,
+                    mother_liquor: None,
+                }),
+                has_scrubber: false,
                 soapworks: quote.soap.map(|input| SoapWorksState {
                     input,
                     in_batch: None,
@@ -1978,6 +2096,37 @@ impl RegionalIndustry {
         state.stove = true;
         state.blast_c = Some(settings.furnace.default_hot_blast_c);
         let cost = settings.stove_silver(grams)?;
+        works.construction_silver = works
+            .construction_silver
+            .checked_add(cost)
+            .ok_or_else(|| error("construction overflow"))?;
+        let mut account = economy.clone();
+        account.expense_in(
+            LedgerCategory::Construction,
+            cost,
+            crate::saved::LEDGER_CONSTRUCTION,
+            ledger_region,
+        )?;
+        *self = next;
+        *economy = account;
+        Ok(cost)
+    }
+    /// ACID2d-2 「ガスの洗浄塔を付ける（建設費 %s 銀）」: retrofit a gas
+    /// scrubber to coke ovens so volatile free NH3 is washed into `ammonia_liquor`.
+    pub fn add_scrubber(
+        &mut self,
+        id: u64,
+        economy: &mut crate::Economy,
+        ledger_region: crate::LedgerRegion,
+    ) -> Result<u64> {
+        let settings = WorksSettings::bundled()?;
+        let mut next = self.clone();
+        let works = next.works_mut(id)?;
+        if works.kind != WorksKind::CokeOvens || works.has_scrubber {
+            return Err(refusal(WorksRefusal::InvalidScrubber));
+        }
+        works.has_scrubber = true;
+        let cost = settings.scrubber_silver(works.grams_per_day)?;
         works.construction_silver = works
             .construction_silver
             .checked_add(cost)
@@ -2097,6 +2246,12 @@ impl RegionalIndustry {
         {
             return Err(refusal(WorksRefusal::InvalidRate));
         }
+        if works.kind == WorksKind::AmmoniumSulfateWorks
+            && (grams_per_day < settings.ammonium_sulfate.min_grams_per_day
+                || grams_per_day > settings.ammonium_sulfate.max_grams_per_day)
+        {
+            return Err(refusal(WorksRefusal::InvalidRate));
+        }
         let crew = settings.crew(works.kind, grams_per_day)?;
         if grams_per_day == works.grams_per_day {
             works.rate_change = None;
@@ -2123,6 +2278,14 @@ impl RegionalIndustry {
         let lot = self
             .store_take_even(item, kg)?
             .ok_or_else(|| error("no such warehouse lot"))?;
+        if item == LIQUOR {
+            if !self.works_store.contains_key(LIQUOR) {
+                self.liquor_free_nh3_mol = 0.0;
+            } else if total_kg > 0.0 {
+                let rem = (total_kg - lot_kg(&lot)?).max(0.0) / total_kg;
+                self.liquor_free_nh3_mol *= rem;
+            }
+        }
         self.works_account.issued.add_lot(&lot)?;
         Ok(lot)
     }
@@ -2184,6 +2347,16 @@ impl RegionalIndustry {
                 self.store_add_at(SUPERPHOSPHATE, batch.lot, Some(works.position))?;
             }
         }
+        if let Some(ml) = works.ammonium_sulfate.and_then(|s| s.mother_liquor) {
+            let stock = chemical_stock(&ml)?;
+            self.works_account.emitted.add_stock(&stock)?;
+            self.works_pending.push(PendingRelease {
+                works: works.id,
+                port: "demolish-mother-liquor".into(),
+                position: works.position,
+                stock,
+            });
+        }
         Ok(())
     }
     /// 「副産物を処分する」: pay the disposal of the tar and ammonia liquor in
@@ -2239,6 +2412,63 @@ impl RegionalIndustry {
                 stock,
             });
         }
+        next.liquor_free_nh3_mol = 0.0;
+        next.validate(region)?;
+        *self = next;
+        *economy = account;
+        Ok(cost)
+    }
+
+    /// ACID2d-2 「タールを処分する」: dispose only `tar` from the warehouse onto land.
+    pub fn dispose_works_tar(
+        &mut self,
+        region: &Region,
+        economy: &mut crate::Economy,
+        ledger_region: crate::LedgerRegion,
+    ) -> Result<u64> {
+        self.dispose_works_solid_item(TAR, WorksRefusal::NoTar, region, economy, ledger_region)
+    }
+
+    /// ACID2d-2 「アンモニア水を処分する」: dispose only `ammonia_liquor` to water.
+    pub fn dispose_works_liquor(
+        &mut self,
+        region: &Region,
+        economy: &mut crate::Economy,
+        ledger_region: crate::LedgerRegion,
+    ) -> Result<u64> {
+        let cost = self.liquor_disposal_silver()?;
+        if !self.works_store.contains_key(LIQUOR) {
+            return Err(refusal(WorksRefusal::NoLiquor));
+        }
+        let warehouse = self.warehouse_node(region)?;
+        let position = self
+            .logistics
+            .network()
+            .nodes()
+            .get(&warehouse)
+            .map(|n| n.position)
+            .ok_or_else(|| error("warehouse position"))?;
+        let mut next = self.clone();
+        let mut account = economy.clone();
+        if cost > 0 {
+            account.expense_in(
+                LedgerCategory::Disposal,
+                cost,
+                crate::saved::LEDGER_DISPOSAL,
+                ledger_region,
+            )?;
+        }
+        for (place, liquor) in next.split_by_place(LIQUOR)? {
+            let stock = chemical_stock(&liquor)?;
+            next.works_account.emitted.add_stock(&stock)?;
+            next.works_pending.push(PendingRelease {
+                works: 0,
+                port: "disposal-liquor".into(),
+                position: place.unwrap_or(position),
+                stock,
+            });
+        }
+        next.liquor_free_nh3_mol = 0.0;
         next.validate(region)?;
         *self = next;
         *economy = account;
@@ -2631,12 +2861,15 @@ impl RegionalIndustry {
                 let ready = match works.kind {
                     WorksKind::LoggingCamp => self.camp_ready(region, &works)?,
                     WorksKind::CharcoalKiln => self.kiln_ready()?,
-                    WorksKind::CokeOvens => self.ovens_ready()?,
+                    WorksKind::CokeOvens => self.ovens_ready(settings, &works)?,
                     WorksKind::BlastFurnace => self.furnace_ready(&works)?,
                     WorksKind::Glassworks => self.glassworks_ready(&works)?,
                     WorksKind::LimeKiln => self.lime_kiln_ready(&works)?,
                     WorksKind::SuperphosphateWorks => {
                         self.superphosphate_ready(settings, &works)?
+                    }
+                    WorksKind::AmmoniumSulfateWorks => {
+                        self.ammonium_sulfate_ready(settings, &works)?
                     }
                     WorksKind::SoapWorks => self.soap_works_ready(&works, region)?,
                 };
@@ -2680,6 +2913,10 @@ impl RegionalIndustry {
                                     WorksKind::SuperphosphateWorks => self
                                         .mix_superphosphate_works(
                                             settings, &mut works, next_day, released, emissions, at,
+                                        )?,
+                                    WorksKind::AmmoniumSulfateWorks => self
+                                        .step_ammonium_sulfate_works(
+                                            settings, &mut works, next_day, emissions, at,
                                         )?,
                                     WorksKind::SoapWorks => {
                                         self.step_soap_works(&mut works, next_day, emissions, at)?
@@ -2813,15 +3050,47 @@ impl RegionalIndustry {
             }
         }
     }
-    fn ovens_ready(&self) -> Result<std::result::Result<(), WorksReason>> {
+    fn ovens_ready(
+        &self,
+        settings: &WorksSettings,
+        works: &Works,
+    ) -> Result<std::result::Result<(), WorksReason>> {
         let (usable, any) = self.oven_coal()?;
-        Ok(if !usable.is_empty() {
-            Ok(())
-        } else if any {
-            Err(WorksReason::CoalOutOfRange)
-        } else {
-            Err(WorksReason::NoMaterial)
-        })
+        if usable.is_empty() {
+            return Ok(if any {
+                Err(WorksReason::CoalOutOfRange)
+            } else {
+                Err(WorksReason::NoMaterial)
+            });
+        }
+        if works.has_scrubber {
+            let need_liters = ((works.grams_per_day as f64 / 1000.0)
+                * settings.coke_scrubber.water_per_kg_coal)
+                .ceil()
+                .max(1.0) as u64;
+            let have_at = |node: u32| {
+                self.environment
+                    .water_node_stock(node)
+                    .map_or(0, |s| s.water_mass().0)
+            };
+            let need_ug = u128::from(need_liters) * 1_000_000_000;
+            let node = self
+                .environment
+                .world_grid()
+                .and_then(|g| g.water_node_at(works.position))
+                .filter(|&n| have_at(n) >= need_ug)
+                .or_else(|| {
+                    self.environment
+                        .intakes()
+                        .iter()
+                        .map(|i| i.water_node)
+                        .find(|&n| have_at(n) >= need_ug)
+                });
+            if node.is_none() {
+                return Ok(Err(WorksReason::NoWater));
+            }
+        }
+        Ok(Ok(()))
     }
 
     fn cut_wood(&mut self, region: &mut Region, works: &Works, day: u64) -> Result<WorksRecord> {
@@ -2844,9 +3113,11 @@ impl RegionalIndustry {
             outputs_kg: [(WOOD.to_owned(), kg)].into_iter().collect(),
             gas_m3: None,
             heating_gas_m3: None,
+            coke_scrubber_nh3_kg: None,
             furnace: None,
             kiln: None,
             superphosphate: None,
+            ammonium_sulfate: None,
             soap: None,
             haul_silver: 0,
             wages_silver: 0,
@@ -2926,9 +3197,11 @@ impl RegionalIndustry {
                 outputs_kg: [(CHARCOAL.to_owned(), charcoal_kg)].into_iter().collect(),
                 gas_m3: None,
                 heating_gas_m3: None,
+                coke_scrubber_nh3_kg: None,
                 furnace: None,
                 kiln: None,
                 superphosphate: None,
+                ammonium_sulfate: None,
                 soap: None,
                 haul_silver: 0,
                 wages_silver: 0,
@@ -2973,15 +3246,73 @@ impl RegionalIndustry {
         if freight > at.available {
             return Ok(Err(WorksReason::OperatingFunds));
         }
+        let total_coal_kg: f64 = parts.iter().map(|(_, t)| *t as f64 / 1e9).sum();
+        let scrubber_wash_mol_per_kg = if works.has_scrubber && total_coal_kg > 0.0 {
+            let wash_liters = (total_coal_kg * settings.coke_scrubber.water_per_kg_coal)
+                .ceil()
+                .max(1.0) as u64;
+            let have_at = |node: u32| {
+                self.environment
+                    .water_node_stock(node)
+                    .map_or(0, |s| s.water_mass().0)
+            };
+            let need_ug = u128::from(wash_liters) * 1_000_000_000;
+            let Some(water_node) = self
+                .environment
+                .world_grid()
+                .and_then(|g| g.water_node_at(works.position))
+                .filter(|&n| have_at(n) >= need_ug)
+                .or_else(|| {
+                    self.environment
+                        .intakes()
+                        .iter()
+                        .map(|i| i.water_node)
+                        .find(|&n| have_at(n) >= need_ug)
+                })
+            else {
+                return Ok(Err(WorksReason::NoWater));
+            };
+            let water_stock = self.environment.extract_water(water_node, wash_liters)?;
+            self.works_account.inputs.add_stock(&water_stock)?;
+            let h2o = Chemical::new("H2O", Phase::Liquid)?;
+            let mut h2o_kg = 0.0;
+            let mut bystander_entries = Vec::new();
+            for (c, m) in water_stock.entries() {
+                if *c == h2o {
+                    h2o_kg += m.0 as f64 / 1e9;
+                } else {
+                    bystander_entries.push((c.clone(), *m));
+                }
+            }
+            if !bystander_entries.is_empty() {
+                let bystander = Stock::new(bystander_entries)?;
+                self.emit_water(
+                    works,
+                    water_node,
+                    "scrubber-blowdown",
+                    bystander,
+                    day,
+                    emissions,
+                )?;
+            }
+            let el = elements()?;
+            let h2o_m = chemifacta_core::metallurgy::lot::species_molar_mass_formula("H2O", el)
+                .map_err(error)?;
+            (h2o_kg / h2o_m) / total_coal_kg
+        } else {
+            0.0
+        };
         let mut record = WorksRecord {
             day,
             input_kg: 0.0,
             outputs_kg: BTreeMap::new(),
             gas_m3: Some(0.0),
             heating_gas_m3: Some(0.0),
+            coke_scrubber_nh3_kg: if works.has_scrubber { Some(0.0) } else { None },
             furnace: None,
             kiln: None,
             superphosphate: None,
+            ammonium_sulfate: None,
             soap: None,
             haul_silver: 0,
             wages_silver: 0,
@@ -3013,8 +3344,68 @@ impl RegionalIndustry {
             self.works_account.inputs.add_lot(&coal)?;
             let coal_kg = lot_kg(&coal)?;
             let coke = with_ash_of(result.coke.scaled(factor), &coal);
-            let liquor = result.liquor.scaled(factor);
-            let gas = result.gas.scaled(factor);
+            let mut liquor = result.liquor.scaled(factor);
+            let mut gas = result.gas.scaled(factor);
+            if works.has_scrubber {
+                let el = elements()?;
+                let capture = settings.coke_scrubber.capture_fraction;
+                let nh3_m = chemifacta_core::metallurgy::lot::species_molar_mass_formula("NH3", el)
+                    .map_err(error)?;
+                let mut captured_nh3_mol = 0.0;
+                for c in &mut gas.components {
+                    if let Component::Chemical {
+                        formula,
+                        phase,
+                        mol,
+                        ..
+                    } = c
+                        && formula == "NH3"
+                        && phase == "g"
+                        && *mol > 0.0
+                    {
+                        let cap = *mol * capture;
+                        *mol -= cap;
+                        captured_nh3_mol += cap;
+                    }
+                }
+                let wash_water_mol = scrubber_wash_mol_per_kg * coal_kg;
+                if captured_nh3_mol > 0.0 || wash_water_mol > 0.0 {
+                    let add_components = [
+                        (
+                            chemifacta_core::fertilizer::MATERIAL_WATER,
+                            "H2O",
+                            "l",
+                            wash_water_mol,
+                        ),
+                        ("species.legacy_018", "NH3", "aq", captured_nh3_mol),
+                    ];
+                    for (rec, form, ph, add_mol) in add_components {
+                        if add_mol <= 0.0 {
+                            continue;
+                        }
+                        if let Some(Component::Chemical { mol, .. }) =
+                            liquor.components.iter_mut().find(|c| {
+                                matches!(
+                                    c,
+                                    Component::Chemical { formula, phase, .. }
+                                    if formula == form && phase == ph
+                                )
+                            })
+                        {
+                            *mol += add_mol;
+                        } else {
+                            liquor.components.push(Component::Chemical {
+                                record: rec.into(),
+                                formula: form.into(),
+                                phase: ph.into(),
+                                mol: add_mol,
+                            });
+                        }
+                    }
+                }
+                self.liquor_free_nh3_mol += captured_nh3_mol;
+                *record.coke_scrubber_nh3_kg.get_or_insert(0.0) += captured_nh3_mol * nh3_m;
+            }
             // Tar: the condensed tar and the light oil; the test's
             // unrecovered loss is released at the ovens [simplification].
             let (tar_parts, loss_parts): (Vec<Component>, Vec<Component>) = result
@@ -3123,6 +3514,13 @@ impl RegionalIndustry {
         {
             held.add_lot(&batch.lot)?;
         }
+        for ml in self
+            .works
+            .values()
+            .filter_map(|w| w.ammonium_sulfate.as_ref()?.mother_liquor.as_ref())
+        {
+            held.add_lot(ml)?;
+        }
         for batch in self
             .works
             .values()
@@ -3199,9 +3597,22 @@ impl RegionalIndustry {
                     && (w.kind == WorksKind::Glassworks) == w.glassworks.is_some()
                     && (w.kind == WorksKind::LimeKiln) == w.lime_fuel.is_some()
                     && (w.kind == WorksKind::SuperphosphateWorks) == w.superphosphate.is_some()
+                    && (w.kind == WorksKind::AmmoniumSulfateWorks) == w.ammonium_sulfate.is_some()
+                    && (!w.has_scrubber || w.kind == WorksKind::CokeOvens)
                     && (w.kind == WorksKind::SoapWorks) == w.soapworks.is_some()
                     && w.glassworks
                         .is_none_or(|g| checked_batch(settings, g.input).is_ok())
+                    && w.ammonium_sulfate.as_ref().is_none_or(|a| {
+                        ammonium_sulfate::checked_ammonium_sulfate(
+                            settings,
+                            w.grams_per_day,
+                            AmmoniumSulfateInput { fuel: a.fuel },
+                        )
+                        .is_ok()
+                            && a.mother_liquor
+                                .as_ref()
+                                .is_none_or(|ml| ml.validate(e).is_ok())
+                    })
                     && w.superphosphate.as_ref().is_none_or(|s| {
                         superphosphate::checked_superphosphate(
                             settings,
@@ -3626,6 +4037,7 @@ impl RegionalIndustry {
             outputs_kg: BTreeMap::new(),
             gas_m3: None,
             heating_gas_m3: None,
+            coke_scrubber_nh3_kg: None,
             furnace: Some(FurnaceRecord {
                 fuel_kg: 0.0,
                 limestone_kg: 0.0,
@@ -3647,6 +4059,7 @@ impl RegionalIndustry {
             }),
             kiln: None,
             superphosphate: None,
+            ammonium_sulfate: None,
             soap: None,
             haul_silver: 0,
             wages_silver: 0,

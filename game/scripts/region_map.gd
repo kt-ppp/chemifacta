@@ -528,6 +528,9 @@ func _draw_works_mark(center: Vector2, kind: String) -> void:
 		"superphosphate_works":
 			# ACID2d-1: ◁ superphosphate works.
 			points = PackedVector2Array([center + Vector2(-7, 0), center + Vector2(6, -6), center + Vector2(6, 6), center + Vector2(-7, 0)])
+		"ammonium_sulfate_works":
+			# ACID2d-2: ▷ ammonium sulfate works.
+			points = PackedVector2Array([center + Vector2(7, 0), center + Vector2(-6, -6), center + Vector2(-6, 6), center + Vector2(7, 0)])
 		_:
 			points = PackedVector2Array([center + Vector2(0, -7), center + Vector2(7, 0), center + Vector2(0, 7), center + Vector2(-7, 0), center + Vector2(0, -7)])
 	if kind == "glassworks":

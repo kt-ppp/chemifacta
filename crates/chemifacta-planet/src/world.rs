@@ -18,7 +18,7 @@ use chemifacta_economy::{
         LocalTraditionalSalt, MERCHANT_SALT_PROVENANCE, MaterialAudit, MerchantPrices,
         MerchantSalt, PendingStage, PurificationSettings, RegionalDayReport, RegionalIndustry,
         ShipmentSource, StagedDay, local_traditional_salt,
-        works::{SuperphosphateInput, WorksQuote, WorksRefusal},
+        works::{SuperphosphateInput, WorksQuote},
     },
     saved,
 };
@@ -1060,6 +1060,23 @@ impl World {
     pub fn resume_factory(&mut self, number: RegionNumber, factory: u64) -> Result<u64> {
         self.with_region(number, |_, industry, _| Ok(industry.resume(factory)?))
     }
+    /// ACID2d-2 「塩酸の吸収塔を付ける（建設費 %s 銀）」: attach packed HCl absorber to a Leblanc factory.
+    pub fn add_hcl_absorber(&mut self, number: RegionNumber, factory: u64) -> Result<u64> {
+        self.with_region(number, |region, industry, economy| {
+            Ok(industry.add_hcl_absorber(factory, region, economy, ledger_region(number))?)
+        })
+    }
+    /// ACID2d-2 「吸収塔の水 %s t/日」: adjust water feed ratio on a Leblanc HCl absorber.
+    pub fn set_hcl_absorber_water(
+        &mut self,
+        number: RegionNumber,
+        factory: u64,
+        water_kg_per_day: f64,
+    ) -> Result<()> {
+        self.with_region(number, |_, industry, _| {
+            Ok(industry.set_hcl_absorber_water(factory, water_kg_per_day)?)
+        })
+    }
 
     /// MINE1 「採掘所を建てる」の見積り in region `number` (outside region 1
     /// a factory site is needed, as for factories).
@@ -1280,6 +1297,57 @@ impl World {
             Ok(industry.set_superphosphate_works(works, input)?)
         })
     }
+    /// ACID2d-2: quote building an ammonium sulfate works in region `number`.
+    pub fn quote_ammonium_sulfate_works(
+        &self,
+        number: RegionNumber,
+        position: Position,
+        grams_per_day: u64,
+        input: chemifacta_economy::regional::works::AmmoniumSulfateInput,
+    ) -> Result<WorksQuote> {
+        self.factory_allowed(number)?;
+        let state = self.region(number)?;
+        Ok(state.industry.quote_ammonium_sulfate_works(
+            &state.region,
+            &self.economy,
+            position,
+            grams_per_day,
+            input,
+        )?)
+    }
+    /// ACID2d-2: build an ammonium sulfate works in region `number`, ensuring fertilizer markets exist.
+    pub fn build_ammonium_sulfate_works(
+        &mut self,
+        number: RegionNumber,
+        position: Position,
+        grams_per_day: u64,
+        input: chemifacta_economy::regional::works::AmmoniumSulfateInput,
+    ) -> Result<u64> {
+        self.factory_allowed(number)?;
+        let id = self.with_region(number, |region, industry, economy| {
+            Ok(industry.build_ammonium_sulfate_works_in(
+                region,
+                position,
+                grams_per_day,
+                input,
+                economy,
+                ledger_region(number),
+            )?)
+        })?;
+        self.ensure_fertilizer_markets()?;
+        Ok(id)
+    }
+    /// ACID2d-2: change an ammonium sulfate works' boiler fuel.
+    pub fn set_ammonium_sulfate_works(
+        &mut self,
+        number: RegionNumber,
+        works: u64,
+        input: chemifacta_economy::regional::works::AmmoniumSulfateInput,
+    ) -> Result<()> {
+        self.with_region(number, |_, industry, _| {
+            Ok(industry.set_ammonium_sulfate_works(works, input)?)
+        })
+    }
     /// ACID2d-1: read region `number`'s fertilizer market state, soil deficiency weights and
     /// arable area, and standing feedstock purchase pools.
     pub fn fertilizer_market_view(
@@ -1299,34 +1367,32 @@ impl World {
             .set_fertilizer_feed_order(number, feedstock, kg_per_day)?;
         Ok(())
     }
-    /// ACID2d-1: quote selling region `number`'s warehouse superphosphate at its city market.
-    pub fn quote_fertilizer(&self, number: RegionNumber) -> Result<FertilizerQuote> {
+    /// ACID2d-1 / ACID2d-2: quote selling region `number`'s warehouse fertilizer (`superphosphate` or `ammonium_sulfate`) at its city market.
+    pub fn quote_fertilizer_for(
+        &self,
+        number: RegionNumber,
+        item: &str,
+    ) -> Result<FertilizerQuote> {
         let state = self.region(number)?;
-        let lot = state.industry.superphosphate_lot().ok_or_else(|| {
-            PlanetError::from(chemifacta_economy::regional::RegionalError::Works(
-                WorksRefusal::NoSuperphosphate,
-            ))
-        })?;
+        let lot = state.industry.fertilizer_lot(item)?;
         Ok(self.economy.fertilizer_quote_lot_in(number, lot)?)
     }
-    /// ACID2d-1: freight of hauling region `number`'s warehouse superphosphate to its city.
-    pub fn fertilizer_sale_freight(&self, number: RegionNumber) -> Result<u64> {
+    /// ACID2d-1 / ACID2d-2: freight of hauling region `number`'s warehouse fertilizer (`superphosphate` or `ammonium_sulfate`) to its city.
+    pub fn fertilizer_sale_freight_for(&self, number: RegionNumber, item: &str) -> Result<u64> {
         let state = self.region(number)?;
-        Ok(state.industry.superphosphate_sale_freight(&state.region)?)
+        Ok(state
+            .industry
+            .fertilizer_sale_freight(&state.region, item)?)
     }
-    /// ACID2d-1: sell region `number`'s warehouse superphosphate on its city market.
-    pub fn sell_fertilizer(
+    /// ACID2d-1 / ACID2d-2: sell region `number`'s warehouse fertilizer (`superphosphate` or `ammonium_sulfate`) on its city market.
+    pub fn sell_fertilizer_for(
         &mut self,
         number: RegionNumber,
+        item: &str,
     ) -> Result<chemifacta_economy::MarketSaleReport> {
         self.with_region(number, |region, industry, economy| {
-            let lot = industry
-                .superphosphate_lot()
-                .ok_or(chemifacta_economy::regional::RegionalError::Works(
-                    WorksRefusal::NoSuperphosphate,
-                ))?
-                .clone();
-            let freight = industry.superphosphate_sale_freight(region)?;
+            let lot = industry.fertilizer_lot(item)?.clone();
+            let freight = industry.fertilizer_sale_freight(region, item)?;
             let sale = economy.sell_fertilizer_lot_in(number, &lot, 0)?;
             if freight > 0 {
                 economy.expense_in(
@@ -1336,9 +1402,27 @@ impl World {
                     ledger_region(number),
                 )?;
             }
-            industry.take_superphosphate_for_sale()?;
+            industry.take_fertilizer_for_sale(item)?;
             Ok(sale)
         })
+    }
+    /// ACID2d-1: quote selling region `number`'s warehouse superphosphate at its city market.
+    pub fn quote_fertilizer(&self, number: RegionNumber) -> Result<FertilizerQuote> {
+        self.quote_fertilizer_for(number, chemifacta_economy::regional::works::SUPERPHOSPHATE)
+    }
+    /// ACID2d-1: freight of hauling region `number`'s warehouse superphosphate to its city.
+    pub fn fertilizer_sale_freight(&self, number: RegionNumber) -> Result<u64> {
+        self.fertilizer_sale_freight_for(
+            number,
+            chemifacta_economy::regional::works::SUPERPHOSPHATE,
+        )
+    }
+    /// ACID2d-1: sell region `number`'s warehouse superphosphate on its city market.
+    pub fn sell_fertilizer(
+        &mut self,
+        number: RegionNumber,
+    ) -> Result<chemifacta_economy::MarketSaleReport> {
+        self.sell_fertilizer_for(number, chemifacta_economy::regional::works::SUPERPHOSPHATE)
     }
     /// CER1d 「蓄熱式の窯にする」 on a built glassworks: returns the silver
     /// paid.
@@ -1682,6 +1766,24 @@ impl World {
     pub fn dispose_works_slag(&mut self, number: RegionNumber) -> Result<u64> {
         self.with_region(number, |region, industry, economy| {
             Ok(industry.dispose_works_slag(region, economy, ledger_region(number))?)
+        })
+    }
+    /// ACID2d-2 「ガスの洗浄塔を付ける」 on built coke ovens: returns the silver paid.
+    pub fn add_scrubber(&mut self, number: RegionNumber, works: u64) -> Result<u64> {
+        self.with_region(number, |_, industry, economy| {
+            Ok(industry.add_scrubber(works, economy, ledger_region(number))?)
+        })
+    }
+    /// ACID2d-2 「タールを処分する（%s 銀）」 in region `number`: returns silver paid.
+    pub fn dispose_works_tar(&mut self, number: RegionNumber) -> Result<u64> {
+        self.with_region(number, |region, industry, economy| {
+            Ok(industry.dispose_works_tar(region, economy, ledger_region(number))?)
+        })
+    }
+    /// ACID2d-2 「アンモニア水を処分する（%s 銀）」 in region `number`: returns silver paid.
+    pub fn dispose_works_liquor(&mut self, number: RegionNumber) -> Result<u64> {
+        self.with_region(number, |region, industry, economy| {
+            Ok(industry.dispose_works_liquor(region, economy, ledger_region(number))?)
         })
     }
 

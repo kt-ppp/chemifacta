@@ -392,6 +392,10 @@ pub enum PlayerOperation {
         lot: String,
         sample_kg: f64,
     },
+    AssayAmmonia {
+        lot: String,
+        sample_kg: f64,
+    },
     ObserveFertilizer {
         lot: String,
     },
@@ -1109,6 +1113,10 @@ impl From<&Operation> for PlayerOperation {
                 as_p2o5: *as_p2o5,
             },
             Operation::TitrateFertilizerAcid { lot, sample_kg } => Self::TitrateFertilizerAcid {
+                lot: lot.clone(),
+                sample_kg: *sample_kg,
+            },
+            Operation::AssayAmmonia { lot, sample_kg } => Self::AssayAmmonia {
                 lot: lot.clone(),
                 sample_kg: *sample_kg,
             },
@@ -1943,6 +1951,10 @@ impl PlayerOperation {
                 as_p2o5: *as_p2o5,
             },
             Self::TitrateFertilizerAcid { lot, sample_kg } => Operation::TitrateFertilizerAcid {
+                lot: lot.clone(),
+                sample_kg: *sample_kg,
+            },
+            Self::AssayAmmonia { lot, sample_kg } => Operation::AssayAmmonia {
                 lot: lot.clone(),
                 sample_kg: *sample_kg,
             },

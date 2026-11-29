@@ -158,6 +158,7 @@ const FERTILIZER_PHOSPHORUS_ASSAY := "リンの重量分析（{mode}）"
 const FERTILIZER_TITRATION := "酸の滴定"
 const FERTILIZER_PREDICTION_P2O5 := "予測する可給態の P₂O₅ {value} %"
 const FERTILIZER_RATIONALE_PHOSPHORUS := "リンの重量分析"
+const FERTILIZER_AMMONIA_ASSAY := "アンモニアの定量"
 const FERTILIZER_MODES := {
 	"water": "fertilizer_panel.reading.from.water",
 	"citrate": "fertilizer_panel.reading.from.citrate",
@@ -230,6 +231,7 @@ const EXACT := {
 	FERTILIZER_AMMONIUM_SULFATE: "saved_text.fertilizer.ammonium_sulfate",
 	FERTILIZER_TITRATION: "saved_text.fertilizer.titration",
 	FERTILIZER_RATIONALE_PHOSPHORUS: "saved_text.fertilizer.rationale_phosphorus",
+	FERTILIZER_AMMONIA_ASSAY: "saved_text.fertilizer.ammonia_assay",
 	# FAT1c.
 	SOAP_HARDNESS: "saved_text.soap.hardness",
 	SOAP_RATIONALE_SV: "saved_text.soap.rationale_sv",

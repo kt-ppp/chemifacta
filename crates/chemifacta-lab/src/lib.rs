@@ -1266,6 +1266,9 @@ impl Lab {
             Operation::TitrateFertilizerAcid { lot, sample_kg } => {
                 self.titrate_fertilizer_acid_op(b, lot, *sample_kg, r, rng)?
             }
+            Operation::AssayAmmonia { lot, sample_kg } => {
+                self.assay_ammonia_op(b, lot, *sample_kg, r, rng)?
+            }
             Operation::ObserveFertilizer { lot } => self.observe_fertilizer_op(b, lot, r)?,
             Operation::PrepareElectroSolution {
                 solvent,

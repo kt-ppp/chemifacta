@@ -24,10 +24,10 @@ use chemifacta_core::{
             AmmoniumSulfateSettings, combine_ammonia_feeds, crystallize_ammonium_sulfate,
         },
         analysis::{
-            ExtractionMode, acid_equivalents_per_kg_from_readings, extract_phosphorus,
-            h2so4_mass_fraction_from_readings, hcl_mass_fraction_from_readings,
-            ignite_pyrophosphate, p2o5_fraction_from_readings,
-            precipitate_magnesium_ammonium_phosphate, titrate_acid,
+            ExtractionMode, acid_equivalents_per_kg_from_readings, assay_ammonia,
+            extract_phosphorus, h2so4_mass_fraction_from_readings, hcl_mass_fraction_from_readings,
+            ignite_pyrophosphate, nh3_fraction_from_readings, nitrogen_fraction_from_readings,
+            p2o5_fraction_from_readings, precipitate_magnesium_ammonium_phosphate, titrate_acid,
         },
         enthalpy_298,
         hcl::{HclAbsorptionSettings, HclGeneratorSettings, absorb_hcl, generate_hcl_gas},
@@ -517,6 +517,65 @@ fn gravimetric_phosphorus_analysis_and_acid_titration_match_true_partitions() {
     )
     .unwrap();
     assert!(eq_per_kg > 12.0);
+
+    // Quantitative lime distillation of ammonia liquor and crystallized (NH4)2SO4.
+    let liq_sample = ammonia_liquor(0.010, 0.05, "assay-liq", &el).unwrap();
+    let liq_assay = assay_ammonia(&liq_sample, &el).unwrap();
+    let liq_nh3 = nh3_fraction_from_readings(
+        liq_assay.sample_kg,
+        liq_assay.trap_acid_equivalents_mol,
+        liq_assay.titre_m3,
+        liq_assay.titrant_mol_per_l,
+        &el,
+    )
+    .unwrap();
+    assert!((liq_nh3 - 0.05).abs() < 1e-6);
+
+    let cryst_feed = ammonia_liquor(0.020, 0.05, "assay-cryst-liq", &el).unwrap();
+    let cryst_res = chemifacta_core::fertilizer::ammonium_sulfate::crystallize_ammonium_sulfate(
+        &cryst_feed,
+        &sulfuric_acid(0.005, 0.623, "assay-cryst-acid", &el).unwrap(),
+        AmmoniumSulfateSettings {
+            evaporate_water_share: 0.96,
+            crystallization_temperature_k: 293.15,
+            contact_ntu: 6.0,
+        },
+        &el,
+    )
+    .unwrap();
+    let crystals_sample = cryst_res.crystals.unwrap();
+    let cryst_mass = crystals_sample.mass_kg(&el).unwrap();
+    let cryst_portion = crystals_sample
+        .split((0.001 / cryst_mass).min(1.0))
+        .unwrap()
+        .0;
+    let cryst_assay = assay_ammonia(&cryst_portion, &el).unwrap();
+    let cryst_n = nitrogen_fraction_from_readings(
+        cryst_assay.sample_kg,
+        cryst_assay.trap_acid_equivalents_mol,
+        cryst_assay.titre_m3,
+        cryst_assay.titrant_mol_per_l,
+        &el,
+    )
+    .unwrap();
+    assert!((cryst_n - 0.2120).abs() < 1e-3);
+    assert!(
+        assay_ammonia(
+            &chemifacta_core::fertilizer::lots::water(0.0001, "tiny", &el).unwrap(),
+            &el
+        )
+        .is_err()
+    );
+    assert!(
+        nh3_fraction_from_readings(
+            liq_assay.sample_kg,
+            liq_assay.trap_acid_equivalents_mol,
+            liq_assay.trap_acid_equivalents_mol / 1000.0 + 0.01,
+            liq_assay.titrant_mol_per_l,
+            &el,
+        )
+        .is_err()
+    );
 }
 
 #[test]

@@ -756,6 +756,7 @@ impl RegionalIndustry {
                 outputs_kg: [(GLASS.to_owned(), glass_kg)].into_iter().collect(),
                 gas_m3: None,
                 heating_gas_m3: None,
+                coke_scrubber_nh3_kg: None,
                 furnace: None,
                 kiln: Some(KilnRecord {
                     fuel: input.fuel,
@@ -770,6 +771,7 @@ impl RegionalIndustry {
                     exit_k: heat.exit_k,
                 }),
                 superphosphate: None,
+                ammonium_sulfate: None,
                 soap: None,
                 haul_silver: 0,
                 wages_silver: 0,
@@ -846,6 +848,7 @@ impl RegionalIndustry {
                 outputs_kg: [(QUICKLIME.to_owned(), lime_kg)].into_iter().collect(),
                 gas_m3: None,
                 heating_gas_m3: None,
+                coke_scrubber_nh3_kg: None,
                 furnace: None,
                 kiln: Some(KilnRecord {
                     fuel: fuel_kind,
@@ -860,6 +863,7 @@ impl RegionalIndustry {
                     exit_k: heat.exit_k,
                 }),
                 superphosphate: None,
+                ammonium_sulfate: None,
                 soap: None,
                 haul_silver: 0,
                 wages_silver: 0,
