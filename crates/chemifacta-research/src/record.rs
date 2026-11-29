@@ -45,6 +45,8 @@ pub enum QuantityUnit {
     SpecificGravity,
     /// ELEC2c: mol per litre of liquor.
     MolPerLitre,
+    /// HP1c: an electricity meter's reading, kWh.
+    KilowattHour,
 }
 
 impl From<Unit> for QuantityUnit {
@@ -71,6 +73,7 @@ impl From<Unit> for QuantityUnit {
             Unit::TheoreticalStages => Self::TheoreticalStages,
             Unit::SpecificGravity => Self::SpecificGravity,
             Unit::MolPerLitre => Self::MolPerLitre,
+            Unit::KilowattHour => Self::KilowattHour,
         }
     }
 }

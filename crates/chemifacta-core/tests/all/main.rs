@@ -20,6 +20,7 @@ mod fat1d_works;
 mod fat1e_recovery;
 mod foundations;
 mod high_temperature;
+mod hp1b_ammonia;
 mod ledger;
 mod metallurgy;
 mod org1b_organic;

@@ -1039,6 +1039,19 @@ static func operation_text(operation: Variant) -> String:
 		"TitrateCatholyte": return str(TranslationServer.translate("salt_panel.titrate"))
 		"AbsorbChlorine": return str(TranslationServer.translate("salt_panel.absorb"))
 		"AssayAvailableChlorine": return str(TranslationServer.translate("salt_panel.assay"))
+		# HP1c 「高圧の実験」: the screen's operations.
+		"HpWashGas": return str(TranslationServer.translate("hp_panel.op.wash"))
+		"HpDeoxidizeGas": return str(TranslationServer.translate("hp_panel.op.deoxidize"))
+		"HpBurnHydrogen": return str(TranslationServer.translate("hp_panel.op.burn"))
+		"HpMixGases": return str(TranslationServer.translate("lab_bench.build_bench.button_2"))
+		"HpDryGas": return str(TranslationServer.translate("hp_panel.op.dry"))
+		"HpCompressGas": return str(TranslationServer.translate("hp_panel.op.compress"))
+		"HpRunSynthesisTube": return str(TranslationServer.translate("hp_panel.op.synthesis"))
+		"HpTitrateAmmonia": return str(TranslationServer.translate("hp_panel.op.titrate"))
+		"HpMeasureGasWater": return str(TranslationServer.translate("hp_panel.op.water"))
+		"HpAnalyseGas": return str(TranslationServer.translate("hp_panel.op.analyse"))
+		"HpWeighLot": return str(TranslationServer.translate("organic_panel.weigh"))
+		"HpObserve": return str(TranslationServer.translate("ceramics_panel.observe"))
 	return str(TranslationServer.translate("research_notebook.operation_text.text_26"))
 
 
@@ -1067,6 +1080,9 @@ static func observation_text(kind: Variant, vessel: String = "") -> String:
 		# ELEC1c: what is seen on the electricity bench (cell or lot).
 		if name == "Electro" and kind[name] is Dictionary:
 			return elec_observation_text(vessel_name(vessel), kind[name])
+		# HP1c: what is seen at the high-pressure bench.
+		if name == "HighPressure":
+			return high_pressure_observation_text(vessel_name(vessel), kind[name])
 		# ORG1d-2: a cloth, a bath or a fastness test of the dyeing bench.
 		if name == "Dye" and kind[name] is Dictionary:
 			return dye_observation_text(vessel_name(vessel), kind[name])
@@ -1550,6 +1566,8 @@ static func vessel_name(id: String) -> String:
 	if not organic.is_empty(): return organic
 	var salt := salt_vessel(id)
 	if not salt.is_empty(): return salt
+	var high_pressure := high_pressure_vessel(id)
+	if not high_pressure.is_empty(): return high_pressure
 	var dyeing := dye_vessel(id)
 	if not dyeing.is_empty(): return dyeing
 	# CH1c-2: a lead-chamber works' daily readout (「鉛室」).
@@ -1575,6 +1593,30 @@ static func vessel_name(id: String) -> String:
 ## ELEC2c: the salt bench's stocks, containers `ca-<tag>-<n>` (brines, gases,
 ## cell liquors and powders `ca-<tag>-<n>-<k>`, called by their number `k`) and
 ## reading places; empty for any other vessel.
+## HP1c: a high-pressure bench container or reading place. The screen's
+## script is loaded at run time (it preloads this one).
+static func high_pressure_vessel(id: String) -> String:
+	if not id.begins_with("hp-"): return ""
+	var screen: GDScript = load("res://scripts/high_pressure_panel.gd")
+	var place: String = screen.place_name(id)
+	return place if not place.is_empty() else str(screen.id_name(id))
+
+
+static func high_pressure_observation_text(name: String, seen: Variant) -> String:
+	var screen: GDScript = load("res://scripts/high_pressure_panel.gd")
+	var code := ""
+	if seen is Dictionary and seen.has("Gas"):
+		code = "gas_ammonia_smell" if bool(seen.Gas.get("smells_of_ammonia", false)) else "gas_no_smell"
+	elif seen is Dictionary and seen.has("Liquid"):
+		code = "liquid_boils_off"
+	elif str(seen) == "Solid":
+		code = "solid"
+	elif str(seen) == "DrainWater":
+		code = "drain_water"
+	if not screen.SEEN.has(code): return ""
+	return name + "　" + str(TranslationServer.translate(screen.SEEN[code]))
+
+
 static func salt_vessel(id: String) -> String:
 	if not id.begins_with("ca-"): return ""
 	var named := {"ca-cell": "salt_panel.section.cell", "ca-salt": "salt_panel.name.salt", "ca-water": "salt_panel.name.water",
@@ -1903,6 +1945,20 @@ static func instrument_name(id: String) -> String:
 		"organic-ethanol-fraction": str(TranslationServer.translate("saved_text.organic.gravity")),
 		"organic-still-stages": str(TranslationServer.translate("saved_text.organic.stages")),
 		# ELEC2c: the salt bench's burette and the values read from it.
+		# HP1c: the high-pressure bench's instruments and derived values.
+		"hp-balance": str(TranslationServer.translate("research_notebook.instrument_name.balance")),
+		"hp-analytical-balance": str(TranslationServer.translate("research_notebook.instrument_name.balance")),
+		"hp-thermometer": str(TranslationServer.translate("research_notebook.instrument_name.thermometer")),
+		"hp-burette": str(TranslationServer.translate("soap_panel.instrument.burette")),
+		"hp-gas-meter": str(TranslationServer.translate("hp_panel.instrument.gas_meter")),
+		"hp-electricity-meter": str(TranslationServer.translate("hp_panel.instrument.electricity_meter")),
+		"hp-steam-meter": str(TranslationServer.translate("hp_panel.instrument.steam_meter")),
+		"hp-ammonia-fraction": str(TranslationServer.translate("saved_text.hp.titrate")),
+		"hp-water-fraction": str(TranslationServer.translate("saved_text.hp.water")),
+		"hp-carbon-dioxide-fraction": str(TranslationServer.translate("saved_text.salt.gas")),
+		"hp-oxygen-fraction": str(TranslationServer.translate("saved_text.salt.gas")),
+		"hp-hydrogen-fraction": str(TranslationServer.translate("saved_text.salt.gas")),
+		"hp-residue-fraction": str(TranslationServer.translate("saved_text.salt.gas")),
 		"ca-burette": str(TranslationServer.translate("research_notebook.instrument_name.recovery_volume")),
 		"ca-sodium-hydroxide-fraction": str(TranslationServer.translate("saved_text.salt.catholyte")),
 		"ca-sodium-chloride-fraction": str(TranslationServer.translate("saved_text.salt.catholyte")),

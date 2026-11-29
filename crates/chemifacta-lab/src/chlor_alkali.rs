@@ -236,7 +236,7 @@ fn last<'a>(r: &'a StepResult, vessel: &str) -> Option<&'a Measurement> {
 /// A value computed from readings, with its errors propagated linearly: each
 /// part is `(reading, derivative of the value with respect to it)`.
 #[allow(clippy::too_many_arguments)]
-fn derived(
+pub(crate) fn derived(
     r: &mut StepResult,
     vessel: &str,
     name: &str,

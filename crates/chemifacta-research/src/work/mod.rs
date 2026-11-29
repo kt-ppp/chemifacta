@@ -1580,7 +1580,7 @@ impl WorkState {
             };
             // ELEC2c, ORG1d-2: a salt cell record names the anode it ran
             // with, a dyeing record its cloth, mordant and dyestuff.
-            let detail = panel::step_detail(&s.step.operation, &s.after);
+            let detail = panel::step_detail(&s.step.operation, &s.after, &s.step.result);
             match groups.last_mut() {
                 Some(group) if group.record == s.record => {
                     group.list.push(step);

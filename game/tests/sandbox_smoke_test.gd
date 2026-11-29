@@ -254,6 +254,7 @@ func run() -> void:
 	if part("salt"): await salt()
 	if part("organic"): await organic()
 	if part("dyeing"): await dyeing()
+	if part("hp"): await high_pressure()
 	if part("ui4"): await ui4()
 	if part("ui3"): await ui3()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
@@ -2501,6 +2502,274 @@ func elec2c_number(value: float) -> String:
 	return load("res://scripts/metallurgy_panel.gd")._number_text(value)
 
 
+func hp1c_capture(name: String) -> void:
+	if capture_dir.is_empty(): return
+	for index in range(6): await process_frame
+	await RenderingServer.frame_post_draw
+	check(root.get_texture().get_image().save_png(capture_dir.path_join("hp1c-" + name + ".png")) == OK, "capture hp1c " + name)
+
+
+func hp1c_clean(view: Node, where: String) -> void:
+	var text := met1c_text(view)
+	for token in ["TODO", "hp-", "hp_panel.", "salt_panel.", "elec_panel.", "ceramics_panel.", "auto:", "RUST_", "material.", "substance.", "%s", "%d", "{", "Hp"]:
+		check(not text.contains(token), "HP1c " + where + " shows no internal text " + token)
+
+
+func hp1c_work(view: Control, what: String) -> void:
+	var response: Dictionary = view.request_draft()
+	check(response.get("ok", false), "HP1c " + what + " is requested " + view.status.text)
+	if not response.get("ok", false): return
+	var job: Dictionary = PanelWork.pending("high-pressure")
+	check(not job.is_empty() and job.get("expected_day") != null, "HP1c " + what + " is pending with its day")
+	if job.is_empty(): return
+	check(sandbox.advance_days(maxi(1, int(job.expected_day) - int(sandbox.state().day))).get("ok", false), "HP1c days pass")
+	view.refresh()
+	await frames()
+	check(PanelWork.pending("high-pressure").is_empty(), "HP1c " + what + " has arrived")
+
+
+func hp1c_press(view: Control, button: String) -> void:
+	(view.find_child(button, true, false) as Button).pressed.emit()
+
+
+func hp1c_choose(view: Control, key: String, prefix: String, what: String) -> void:
+	check(elec1c_choose_option(view.gas_choices[key], prefix), "HP1c " + what + " can be chosen: " + prefix)
+
+
+## The lines of the newest work's results.
+func hp1c_batch(view: Control) -> String:
+	return met1c_text(view.results.find_child("HpBatch_0", true, false))
+
+
+func hp1c_find(view: Control, fragment: String) -> Label:
+	var group: Node = view.results.find_child("HpBatch_0", true, false)
+	if group == null: return null
+	for child: Node in group.get_children():
+		if str(child.name).contains(fragment): return child as Label
+	return null
+
+
+func hp1c_show(view: Control, fragment: String, name: String) -> void:
+	await view._scroll_to_results()
+	var target := hp1c_find(view, fragment)
+	if target != null: view._operations_scroll.ensure_control_visible(target)
+	await hp1c_capture(name)
+
+
+## HP1c-1 (hp1c-screens.md): the high-pressure screen.
+func high_pressure() -> void:
+	PanelWork = load("res://scripts/research_panel_work.gd")
+	sandbox.research_time = true
+	sandbox.background_compute = false
+	await navigate("lab_bench")
+	var bench: Control = current_scene
+	check(BenchMenu.text(bench, "OpenHighPressure") == tr("hp_panel.title") and BenchMenu.index(bench, "OpenHighPressure") == BenchMenu.index(bench, "OpenOrganic") + 1, "HP1c the menu lists the high-pressure screen after the organic one")
+	if not capture_dir.is_empty():
+		var menu: MenuButton = BenchMenu.menu(bench)
+		menu.show_popup()
+		await hp1c_capture("menu")
+		menu.get_popup().hide()
+		await frames()
+	check(BenchMenu.choose(bench, "OpenHighPressure"), "HP1c the high-pressure screen is chosen from the menu")
+	await frames()
+	var view: Control = bench.find_child("HighPressurePanel", true, false)
+	check(view != null, "HP1c the panel opens")
+	if view == null: return
+	for column in ["HpSamplesScroll", "HpOperationsScroll", "HpNotebookScroll"]:
+		var scroll: Control = view.find_child(column, true, false)
+		check(scroll != null and scroll.get_global_rect().end.x <= 1281 and scroll.size.x > 200, "HP1c three columns on the screen: " + column)
+	for entry: Array in [["TabHpSource", "hp_panel.tab.source"], ["TabHpSynthesis", "hp_panel.tab.synthesis"], ["TabHpAnalysis", "salt_panel.section.analysis"]]:
+		check((view.find_child(entry[0], true, false) as Button).text == tr(entry[1]), "HP1c tab " + str(entry[1]))
+	var warning: Label = view.find_child("HpFlammableNote", true, false)
+	check(warning != null and warning.text == tr("hp_panel.note.flammable") and warning.is_visible_in_tree(), "HP1c the hydrogen warning is shown")
+	check(view.sections["source"].visible and not view.sections["synthesis"].visible, "HP1c the source tab opens first")
+	var stocks := ["hp_panel.name.electrolytic_hydrogen", "sulfuric_panel.parameter_air", "location_study.material_name.water"]
+	var first_names: Array = view.source_items.slice(0, 2).map(func(item: Dictionary): return str(item.name))
+	check(first_names == [tr(stocks[0]), tr(stocks[1])], "HP1c the gas stocks come first")
+	var holder_text := met1c_text(view.container_list)
+	var gauge := (tr("hp_panel.holder_row") % [tr("hp_panel.name.electrolytic_hydrogen"), "1.0", "25.0", "\t"]).split("\t")[0]
+	check(holder_text.contains(gauge), "HP1c a holder's gauge: " + holder_text.split("\n")[0])
+	var hydrogen_amount: SpinBox = view.amounts["wash"]
+	check(is_equal_approx(hydrogen_amount.value, hydrogen_amount.max_value) and hydrogen_amount.value > 400.0, "HP1c an amount starts at the whole holder")
+	check(view.weigh_button.disabled, "HP1c a gas cannot be weighed on the balance")
+	hp1c_clean(view, "start")
+
+	var burn_label: Label = view.find_child("HpBurnHydrogenLabel", true, false)
+	check(burn_label.text == tr("hp_panel.name.electrolytic_hydrogen") + "　" + tr("hp_panel.input.amount") % elec2c_number(34.4), "HP1c the burner's hydrogen amount names the gas: " + burn_label.text)
+
+	# 1. Synthesis gas: hydrogen burnt with air, dried over caustic soda.
+	hp1c_press(view, "HpBurn")
+	hp1c_press(view, "HpDry")
+	check(view.draft_action(view._draft_steps()) == "hp_burn", "HP1c burning names the work")
+	check(met1c_text(view.draft_rows).contains(tr("hp_panel.op.burn")) and met1c_text(view.draft_rows).contains(tr("hp_panel.name.burnt")), "HP1c the draft names the gas to be made")
+	var burn_box: Control = view.find_child("HpBurnGas", true, false).get_parent().get_parent()
+	view._operations_scroll.scroll_vertical = int(burn_box.position.y)
+	await hp1c_capture("source")
+	await hp1c_work(view, "synthesis gas")
+	check(hp1c_batch(view).contains(tr("research_work.job.panel_name") % [tr("hp_panel.title"), tr("hp_panel.op.burn")]), "HP1c the work's heading")
+	var burnwater := tr("hp_panel.name.numbered") % [tr("hp_panel.name.burnwater"), 1]
+	check(hp1c_batch(view).contains(burnwater), "HP1c the burner's water is weighed by its number: " + hp1c_batch(view))
+	check(view.source_items.any(func(item: Dictionary): return str(item.name) == tr("hp_panel.name.numbered") % [tr("hp_panel.name.dried"), 1]), "HP1c the dried gas is numbered")
+	hp1c_clean(view, "synthesis gas")
+	view.select_tab("analysis")
+	hp1c_choose(view, "analyse", tr("hp_panel.name.dried"), "the dried gas")
+	hp1c_press(view, "HpAnalyse")
+	await hp1c_work(view, "the gas analysis")
+	var analysis_text := hp1c_batch(view)
+	check(analysis_text.contains(tr("hp_panel.place.hempel_combustion")) and analysis_text.contains(tr("hp_panel.value.hydrogen").split(" ")[0]) and analysis_text.contains(tr("hp_panel.value.residue").split(" ")[0]), "HP1c the Hempel lines: " + analysis_text)
+	check(met1c_text(view.records).contains(tr("saved_text.salt.gas")), "HP1c the gas analysis record")
+	hp1c_clean(view, "analysis")
+	await hp1c_show(view, "hp_hydrogen_fraction", "analysis")
+
+	# 2. Compression (electric), drying under pressure and the synthesis tube.
+	view.select_tab("synthesis")
+	hp1c_choose(view, "compress", tr("hp_panel.name.dried"), "the synthesis gas")
+	hp1c_press(view, "HpCompress")
+	view.dry_agent.select(0)
+	view.dry_agent_g.value = 50.0
+	view.select_tab("source")
+	hp1c_choose(view, "dry", tr("hp_panel.name.pressed"), "the pressed gas to be made")
+	hp1c_press(view, "HpDry")
+	view.select_tab("synthesis")
+	check(view.synthesis_pressure.text == tr("hp_panel.input.cylinder_pressure") % "—", "HP1c the pressure of a cylinder not made yet is unknown: " + view.synthesis_pressure.text)
+	hp1c_press(view, "HpSynthesis")
+	check(view.draft_action(view._draft_steps()) == "hp_synthesis", "HP1c the synthesis names the work")
+	await hp1c_work(view, "the first synthesis")
+	var pressure_line := tr("hp_panel.input.cylinder_pressure") % "100"
+	check(hp1c_batch(view).contains(pressure_line), "HP1c the run shows the cylinder's pressure: " + hp1c_batch(view))
+	check(hp1c_find(view, "hp_electricity_meter") != null and hp1c_find(view, "hp_steam_meter") == null, "HP1c the electric compressor reads the electricity meter")
+	check(hp1c_batch(view).contains(tr("hp_panel.place.receiver")) and hp1c_batch(view).contains(tr("hp_panel.place.off_gas")), "HP1c the receiver and the off-gas readings")
+	check(not view.extrapolated_note.visible, "HP1c no extrapolation note at 100 atm")
+	for index in range(1, 4):
+		check((view.find_child("HpNote_%d" % index, true, false) as Label).is_visible_in_tree(), "HP1c note %d under the results" % index)
+	check(view.synthesis_pressure.text == tr("hp_panel.input.cylinder_pressure") % "100", "HP1c the chosen cylinder's pressure: " + view.synthesis_pressure.text)
+	check(met1c_text(view.records).contains(tr("saved_text.hp.synthesis").format({"pressure": "100", "temperature": "450"})), "HP1c the synthesis record's method")
+	hp1c_clean(view, "synthesis")
+	await hp1c_show(view, "Pressure", "synthesis")
+
+	# 3. The off-gas titrated: the claim's baseline and a prior prediction.
+	view.select_tab("analysis")
+	hp1c_press(view, "HpTitrate")
+	await hp1c_work(view, "the titration")
+	var ammonia := hp1c_find(view, "hp_ammonia_fraction")
+	check(ammonia != null and ammonia.text.contains(tr("hp_panel.value.ammonia").split(" ")[0]), "HP1c the titrated ammonia")
+	check(met1c_text(view.records).contains(tr("saved_text.hp.titrate")), "HP1c the titration record")
+	view.claim.text = "hp1c synthesis off-gas"
+	check(view.create_claim().get("ok", false), "HP1c claim created")
+	check(str(view.evidence_source().get("rationale", "")) == SavedText.HP_TITRATE and view.link_evidence().get("ok", false), "HP1c titration baseline linked: " + view.status.text)
+	var measured := 0.0
+	for entry: Dictionary in view._bench().get("batches", [])[0].entries:
+		for reading: Dictionary in entry.readings:
+			if str(reading.instrument) == "hp-ammonia-fraction": measured = float(reading.value) * 100.0
+	check(measured > 1.0 and measured < 10.0, "HP1c off-gas ammonia %.2f %%" % measured)
+	view.predicted.value = snappedf(measured, 0.1)
+	view.tolerance.value = 1.0
+	check(view.predicted_label.text == tr("hp_panel.predict_ammonia") % ("%.1f" % view.predicted.value), "HP1c the prediction label")
+	check(view.predict().get("ok", false), "HP1c ammonia prediction registered")
+
+	# 4. A second run and its titration in one work (another method): the
+	# prediction is verified. Then looking and weighing.
+	view.select_tab("synthesis")
+	hp1c_choose(view, "synthesis", tr("hp_panel.name.numbered") % [tr("hp_panel.name.dried"), 2], "the same cylinder")
+	view.run_minutes.value = 120.0
+	hp1c_press(view, "HpSynthesis")
+	view.select_tab("analysis")
+	hp1c_press(view, "HpTitrate")
+	await hp1c_work(view, "a second run")
+	view.role.select(1)
+	check(view.link_evidence().get("ok", false), "HP1c validation linked: " + view.status.text)
+	var cid: int = view._claim_id()
+	check(workspace.notebook.set_hypothesis(cid, "the same run gives the same off-gas ammonia").get("ok", false), "HP1c hypothesis set")
+	var assessed: Dictionary = workspace.notebook.assess_claim(cid).get("assessment", {})
+	check(str(assessed.get("stage", "")) == "Verified", "HP1c ammonia claim verified: " + JSON.stringify(assessed))
+	view.role.select(0)
+	view.refresh()
+	await frames()
+	check(view.study_line.text.begins_with(str(view.View.STAGES.get("Verified", "?"))), "HP1c the column shows the verified stage")
+	var notebook_scroll: ScrollContainer = view.find_child("HpNotebookScroll", true, false)
+	await view._scroll_to_results()
+	notebook_scroll.scroll_vertical = maxi(0, int(view.study_line.position.y) - 40)
+	await hp1c_capture("notebook")
+	notebook_scroll.scroll_vertical = 0
+	var offgas_index := elec2c_newest(view.source_choice, tr("hp_panel.name.offgas"))
+	view.source_choice.select(offgas_index)
+	view.source_choice.item_selected.emit(offgas_index)
+	hp1c_press(view, "HpObserve")
+	var liquid_index := elec2c_newest(view.source_choice, tr("hp_panel.name.liquid"))
+	view.source_choice.select(liquid_index)
+	view.source_choice.item_selected.emit(liquid_index)
+	check(not view.weigh_button.disabled, "HP1c the liquid can be weighed")
+	hp1c_press(view, "HpObserve")
+	hp1c_press(view, "HpWeigh")
+	await hp1c_work(view, "looking and weighing")
+	var looks := hp1c_batch(view)
+	check(looks.contains(tr("hp_panel.seen.gas_ammonia_smell")) and looks.contains(tr("hp_panel.seen.liquid_boils_off")), "HP1c what is seen: " + looks)
+	check(view.results.find_child("HpBatch_3", true, false) == null, "HP1c at most three works are shown")
+	hp1c_clean(view, "looks")
+
+	# 5. Refusals leave the bench unchanged.
+	var exported := str(view.session.export_json())
+	view.select_tab("synthesis")
+	hp1c_choose(view, "compress", tr("hp_panel.name.electrolytic_hydrogen"), "electrolytic hydrogen")
+	view.stages.value = 1.0
+	hp1c_press(view, "HpCompress")
+	check(not view.request_draft().get("ok", true) and view.status.text == tr("hp_panel.refusal.discharge_too_hot"), "HP1c too few stages refused: " + view.status.text)
+	check(view.session.export_json() == exported, "HP1c a refusal leaves the bench unchanged")
+	await view._scroll_to_results()
+	view._operations_scroll.scroll_vertical = maxi(0, int(view.draft_rows.position.y) - 30)
+	await hp1c_capture("refusal")
+	view.clear_draft()
+	for code in view.REFUSALS:
+		if code != "input":
+			check(view.refusal_text({"error": {"kind": "high_pressure", "code": code}}) != view.refusal_text({"error": {"kind": "high_pressure", "code": "input"}}), "HP1c refusal text for " + code)
+
+	# 6. The steam drive reads the steam meter.
+	view.stages.value = 5.0
+	view.outlet_atm.value = 30.0
+	view.drive_choice.select(1)
+	view.amounts["compress"].value = 20.0
+	hp1c_press(view, "HpCompress")
+	check(met1c_text(view.draft_rows).contains(tr("hp_panel.drive.steam")) and met1c_text(view.draft_rows).contains(tr("hp_panel.input.amount") % elec2c_number(20.0)), "HP1c the draft shows the part taken and the drive")
+	await hp1c_work(view, "compression by steam")
+	check(hp1c_find(view, "hp_steam_meter") != null and hp1c_find(view, "hp_electricity_meter") == null, "HP1c the steam drive reads the steam meter")
+	check(hp1c_batch(view).contains(tr("hp_panel.reading.steam").split(" ")[0]), "HP1c the steam line: " + hp1c_batch(view))
+	await hp1c_show(view, "hp_steam_meter", "meters")
+
+	# UI3 off-main-thread estimate.
+	sandbox.background_compute = true
+	view.source_choice.select(0)
+	view.source_choice.item_selected.emit(0)
+	hp1c_press(view, "HpObserve")
+	check(not view._estimating.is_empty() and not view.draft_estimate.visible, "HP1c UI3 estimate runs off main thread")
+	check(await until(func(): return view._estimating.is_empty()), "HP1c UI3 estimate arrives")
+	check(view.draft_estimate.visible, "HP1c UI3 estimate is shown")
+	sandbox.background_compute = false
+	view.clear_draft()
+	hp1c_clean(view, "end")
+
+	# Save and load preserves the high-pressure bench.
+	var facility: Node = root.get_node("FacilityWorkspace")
+	if facility.ensure_data().layout.units.is_empty():
+		facility.data = load("res://scripts/facility_data.gd").new()
+		facility.data.set_scale("LAB")
+	exported = view.session.export_json()
+	check(workspace.save_workspace(SAVE).get("ok", false), "HP1c workspace saves")
+	var loaded: Dictionary = workspace.load_workspace(SAVE)
+	check(loaded.get("ok", false) and workspace.ensure_high_pressure().export_json() == exported, "HP1c bench identical after reload")
+	# A save from before HP1c has no high-pressure bench: it loads with a new one.
+	var decoded: Dictionary = Archive.decode(FileAccess.get_file_as_string(SAVE))
+	var payload: Dictionary = JSON.parse_string(str(decoded.payload)) if decoded.payload is String else decoded.payload
+	check(payload.erase("high_pressure_json"), "HP1c the save holds the high-pressure bench")
+	var older := FileAccess.open(SAVE, FileAccess.WRITE)
+	older.store_string(str(Archive.encode(JSON.stringify(payload)).get("json", "")))
+	older.close()
+	loaded = workspace.load_workspace(SAVE)
+	check(loaded.get("ok", false), "HP1c a save without the bench loads: " + str(loaded.get("error", "")))
+	check(workspace.ensure_high_pressure().get_state().get("bench") == null, "HP1c it starts with a new bench")
+	view.get_parent().queue_free()
+	await frames()
+
+
 ## UI4 (ui4-bench-header.md): the bench header is 「CHEMIFACTA／実験台」, the
 ## laboratory and bench choices, one 「実験の画面 ▾」 menu and 保存・読込・初期化;
 ## nothing overlaps, nothing is cut at 1280 px, the menu lists the screens in
@@ -2517,11 +2786,11 @@ func ui4() -> void:
 	if menu == null: return
 	check(row.find_child("ResearchLaboratory", true, false) != null and row.find_child("ResearchBench", true, false) != null, "UI4 the laboratory and bench choices are in the header")
 	var popup := menu.get_popup()
-	var expected := ["lab_bench.build_header.button", "sulfuric_panel.title", "metallurgy_panel.title", "ceramics_panel.title", "soap_panel.title", "fertilizer_panel.title", "elec_panel.title", "organic_panel.title", "lab_bench.build_header.button_2"]
+	var expected := ["lab_bench.build_header.button", "sulfuric_panel.title", "metallurgy_panel.title", "ceramics_panel.title", "soap_panel.title", "fertilizer_panel.title", "elec_panel.title", "organic_panel.title", "hp_panel.title", "lab_bench.build_header.button_2"]
 	check(popup.item_count == expected.size(), "UI4 the menu has %d screens (%d)" % [expected.size(), popup.item_count])
 	for index in range(mini(popup.item_count, expected.size())):
 		check(popup.get_item_text(index) == tr(expected[index]) and not popup.is_item_disabled(index), "UI4 menu item %d is %s" % [index, expected[index]])
-	for name in ["OpenAmmoniaRecovery", "OpenSulfuricAcid", "OpenMetallurgy", "OpenCeramics", "OpenSoap", "OpenFertilizer", "OpenElectro", "OpenOrganic"]:
+	for name in ["OpenAmmoniaRecovery", "OpenSulfuricAcid", "OpenMetallurgy", "OpenCeramics", "OpenSoap", "OpenFertilizer", "OpenElectro", "OpenOrganic", "OpenHighPressure"]:
 		check(row.find_child(name, true, false) == null, "UI4 no separate header button " + name)
 	for name in ["SaveExperiment", "LoadExperiment", "ResetExperiment"]:
 		check(row.find_child(name, true, false) is Button, "UI4 the header keeps the button " + name)

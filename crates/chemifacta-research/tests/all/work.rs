@@ -3433,3 +3433,172 @@ fn dyeing_panel_work_names_records_from_the_dyed_cloth() {
     );
     s.validate_deep().unwrap();
 }
+
+/// HP1c: the high-pressure bench's work through the research queue: each
+/// record names its method (a synthesis by its cylinder's pressure and bed
+/// temperature) and keeps its operations for the player.
+#[test]
+fn high_pressure_panel_work_names_records() {
+    use chemifacta_core::high_pressure::{ATM_PA, compression::Drive, purification::DryingAgent};
+    use chemifacta_lab::high_pressure::{self, AIR, CAUSTIC_SODA, ELECTROLYTIC_HYDROGEN};
+    use chemifacta_research::PlayerOperation;
+    let export =
+        |l: &ExperimentRecord| serde_json::json!({"serial": 1, "experiment": l}).to_string();
+    let mut s = WorkState::new(1, WorkConfig::bundled().unwrap()).unwrap();
+    let mut purse = Purse::new(1_000_000);
+    let mut notebook = Notebook::default();
+    let mut l = high_pressure::high_pressure_lab(4).unwrap();
+    let work = |s: &mut WorkState,
+                notebook: &mut Notebook,
+                purse: &mut Purse,
+                l: &mut Lab,
+                ops: Vec<Operation>,
+                action: &str| {
+        let before = export(&l.record());
+        for op in ops {
+            l.execute(op).unwrap();
+        }
+        let after = export(&l.record());
+        let job = s
+            .enqueue_panel(
+                1,
+                chemifacta_research::work::PanelWork {
+                    panel: "high-pressure".into(),
+                    before: before.clone(),
+                    checkpoints: chemifacta_research::work::checkpoints(&before, vec![after])
+                        .unwrap(),
+                    action: action.into(),
+                },
+                String::new(),
+            )
+            .unwrap();
+        s.start_ready(purse).unwrap();
+        s.bind_start_events(|| notebook.reserve_event()).unwrap();
+        run_out(s, purse, job);
+        let ids = s.publish(notebook).unwrap();
+        s.confirm_delivery(job).unwrap();
+        ids[0]
+    };
+    let method_of = |notebook: &Notebook, id| notebook.record(id).unwrap().metadata.method.clone();
+    let all = |l: &Lab, id: &str| l.state().pressure_gases[id].amounts.total();
+    let burn = vec![Operation::HpBurnHydrogen {
+        hydrogen: ELECTROLYTIC_HYDROGEN.into(),
+        hydrogen_mol: 34.4,
+        air: AIR.into(),
+        air_mol: 12.0,
+        cooling_temperature_k: 288.15,
+        into: "burnt".into(),
+        water_into: "water".into(),
+    }];
+    let made = work(&mut s, &mut notebook, &mut purse, &mut l, burn, "hp_burn");
+    assert_eq!(method_of(&notebook, made), "high-pressure：hp_burn");
+    let dry = vec![Operation::HpDryGas {
+        gas: "burnt".into(),
+        gas_mol: all(&l, "burnt"),
+        agent: DryingAgent::CausticSoda,
+        stock: CAUSTIC_SODA.into(),
+        agent_kg: 0.2,
+        into: "dried".into(),
+        spent_into: "spent".into(),
+    }];
+    work(&mut s, &mut notebook, &mut purse, &mut l, dry, "hp_dry");
+    let moisture = vec![Operation::HpMeasureGasWater {
+        gas: "dried".into(),
+        sample_m3: 0.002,
+    }];
+    let water = work(
+        &mut s,
+        &mut notebook,
+        &mut purse,
+        &mut l,
+        moisture,
+        "hp_water",
+    );
+    assert_eq!(method_of(&notebook, water), "水分の測定");
+    let hempel = vec![Operation::HpAnalyseGas {
+        gas: "dried".into(),
+    }];
+    let analysed = work(
+        &mut s,
+        &mut notebook,
+        &mut purse,
+        &mut l,
+        hempel,
+        "hp_analyse",
+    );
+    assert_eq!(method_of(&notebook, analysed), "ガスの分析");
+    let compress = vec![Operation::HpCompressGas {
+        gas: "dried".into(),
+        gas_mol: all(&l, "dried"),
+        outlet_pressure_pa: 100.0 * ATM_PA,
+        stages: 5,
+        cooling_temperature_k: 293.15,
+        drive: Drive::Electric,
+        into: "pressed".into(),
+        water_into: "drain".into(),
+    }];
+    work(
+        &mut s,
+        &mut notebook,
+        &mut purse,
+        &mut l,
+        compress,
+        "hp_compress",
+    );
+    let tube = |n: u32, bed_k: f64| Operation::HpRunSynthesisTube {
+        gas: "pressed".into(),
+        catalyst: high_pressure::FUSED_CATALYST.into(),
+        catalyst_kg: 0.01,
+        bed_temperature_k: bed_k,
+        space_velocity_per_h: 5_000.0,
+        duration_s: 3600.0,
+        condenser_temperature_k: 253.15,
+        liquid_into: format!("liquid-{n}"),
+        off_gas_into: format!("off-{n}"),
+    };
+    let titrate = |n: u32| Operation::HpTitrateAmmonia {
+        gas: format!("off-{n}"),
+        sample_m3: 0.002,
+        acid_m3: 1.0e-5,
+    };
+    let run = work(
+        &mut s,
+        &mut notebook,
+        &mut purse,
+        &mut l,
+        vec![tube(1, 723.15), titrate(1)],
+        "hp_synthesis",
+    );
+    assert_eq!(
+        method_of(&notebook, run),
+        "アンモニアの合成（100 atm・450 ℃）"
+    );
+    let steps = &notebook.record(run).unwrap().steps;
+    assert!(matches!(
+        steps[0].operation,
+        PlayerOperation::HpRunSynthesisTube { .. }
+    ));
+    assert!(matches!(
+        steps[1].operation,
+        PlayerOperation::HpTitrateAmmonia { .. }
+    ));
+    // Runs at different temperatures are not one method.
+    let unlike = work(
+        &mut s,
+        &mut notebook,
+        &mut purse,
+        &mut l,
+        vec![tube(2, 723.15), tube(3, 773.15)],
+        "hp_synthesis",
+    );
+    assert_eq!(method_of(&notebook, unlike), "high-pressure：hp_synthesis");
+    let alone = work(
+        &mut s,
+        &mut notebook,
+        &mut purse,
+        &mut l,
+        vec![titrate(2)],
+        "hp_titrate",
+    );
+    assert_eq!(method_of(&notebook, alone), "アンモニアの滴定");
+}
