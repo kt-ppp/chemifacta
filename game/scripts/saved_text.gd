@@ -46,6 +46,8 @@ const WORK_PANELS := {
 	"organic": "organic_panel.title",
 	# ELEC2c: the salt tab's work is the electricity screen's.
 	"chlor-alkali": "elec_panel.title",
+	# ORG1d-2: the dyeing tab's work is the organic screen's.
+	"dyeing": "organic_panel.title",
 }
 const WORK_ACTIONS := {
 	"distill": "recovery_panel.ready.button_3",
@@ -134,6 +136,14 @@ const WORK_ACTIONS := {
 	"salt_observe": "ceramics_panel.observe",
 	"salt_absorb": "salt_panel.absorb",
 	"salt_assay": "salt_panel.assay",
+	# ORG1d-2 「有機の実験」の染色.
+	"dyeing_cut": "dyeing_panel.op.cut",
+	"dyeing_oil": "dyeing_panel.op.oil",
+	"dyeing_mordant": "dyeing_panel.work.mordant",
+	"dyeing_dye": "dyeing_panel.op.dye",
+	"dyeing_soap": "dyeing_panel.work.soap",
+	"dyeing_test": "dyeing_panel.section.test",
+	"dyeing_observe": "dyeing_panel.work.observe",
 }
 ## MET1c: the methods of metallurgy records (crates/chemifacta-research/src/saved.rs).
 const METALLURGY_CRUCIBLE := "るつぼ炉（{temperature} ℃、{atmosphere}、{minutes} 分）"
@@ -220,6 +230,18 @@ const SALT_BLEACH := "さらし粉づくり"
 const SALT_CHLORINE := "有効塩素の測定"
 const SALT_PREDICTION_EFFICIENCY := "予測する電流効率 {value} %"
 const SALT_ANODES := {"magnetite": "salt_panel.anode.magnetite", "carbon": "salt_panel.anode.carbon"}
+## ORG1d-2: the dyeing bench's record methods and rationale originals
+## (crates/chemifacta-research/src/saved.rs); the placeholders are the dyeing
+## core's codes, `{tests}` several of them joined by 「・」.
+const DYEING_DYE := "染色（{fibre}・{mordant}・{dyestuff}）"
+const DYEING_TEST := "堅牢度の試験（{tests}）"
+const DYEING_RATIONALE_DYE := "染色"
+const DYEING_RATIONALE_TEST := "堅牢度の試験"
+const DYEING_FIBRES := {"wool": "dyeing_panel.fibre.wool", "cotton": "dyeing_panel.fibre.cotton"}
+const DYEING_MORDANTS := {"none": "dyeing_panel.mordant.none", "alum": "dyeing_panel.mordant.alum", "iron": "dyeing_panel.mordant.iron"}
+const DYEING_STUFFS := {"madder": "dyeing_panel.name.madder", "alizarin_paste": "dyeing_panel.name.alizarin_paste"}
+const DYEING_TESTS := {"light": "dyeing_panel.test.light", "washing": "dyeing_panel.test.washing", "rubbing": "dyeing_panel.test.rubbing"}
+const DYEING_TEST_SEPARATOR := "・"
 const PROCESS_NOTES := "プレイヤーが表示した工程計算結果。実測ではない。"
 ## Written by the Rust adapter as its own line of process-record notes.
 const PROCESS_ESTIMATE_NOTE := "M9 工程定常計算。実測・校正済み分析ではありません。純度はM6規約の計算推定値です。"
@@ -283,6 +305,9 @@ const EXACT := {
 	ORGANIC_SPIRIT: "saved_text.organic.spirit",
 	ORGANIC_STAGES: "saved_text.organic.stages",
 	ORGANIC_GRAVITY: "saved_text.organic.gravity",
+	# ORG1d-2.
+	DYEING_RATIONALE_DYE: "saved_text.dyeing.rationale_dye",
+	DYEING_RATIONALE_TEST: "saved_text.dyeing.rationale_test",
 	# ELEC2c.
 	SALT_GAS: "saved_text.salt.gas",
 	SALT_CATHOLYTE: "saved_text.salt.catholyte",
@@ -415,6 +440,8 @@ const TEMPLATES := [
 	[ELEC_PREDICTION_EMF, "saved_text.elec.prediction_emf", {}],
 	[ORGANIC_TAR, "saved_text.organic.tar", {"still": "organic_still"}],
 	[ORGANIC_PREDICTION_STAGES, "saved_text.organic.prediction_stages", {}],
+	[DYEING_DYE, "saved_text.dyeing.dye", {"fibre": "dye_fibre", "mordant": "dye_mordant", "dyestuff": "dye_stuff"}],
+	[DYEING_TEST, "saved_text.dyeing.test", {"tests": "dye_tests"}],
 	[SALT_ELECTROLYSIS, "saved_text.salt.electrolysis", {"anode": "salt_anode"}],
 	[SALT_PREDICTION_EFFICIENCY, "saved_text.salt.prediction_efficiency", {}],
 ]
@@ -662,6 +689,19 @@ static func _value(value: String, kind: String) -> Variant:
 			return _tr(ORGANIC_STILLS[value]) if ORGANIC_STILLS.has(value) else null
 		"salt_anode":
 			return _tr(SALT_ANODES[value]) if SALT_ANODES.has(value) else null
+		"dye_fibre":
+			return _tr(DYEING_FIBRES[value]) if DYEING_FIBRES.has(value) else null
+		"dye_mordant":
+			return _tr(DYEING_MORDANTS[value]) if DYEING_MORDANTS.has(value) else null
+		"dye_stuff":
+			return _tr(DYEING_STUFFS[value]) if DYEING_STUFFS.has(value) else null
+		"dye_tests":
+			var named: Array[String] = []
+			for code in value.split(DYEING_TEST_SEPARATOR):
+				if not DYEING_TESTS.has(code):
+					return null
+				named.append(_tr(DYEING_TESTS[code]))
+			return DYEING_TEST_SEPARATOR.join(PackedStringArray(named))
 		"whole_percent":
 			# Stored "N%" -> 「97%」.
 			var percent := value.trim_suffix("%")

@@ -13,7 +13,7 @@ use super::{Result, error, materials, time};
 use crate::require;
 
 /// Panels whose sessions can be deferred (their export JSON is opaque here).
-pub const PANELS: [&str; 10] = [
+pub const PANELS: [&str; 11] = [
     "recovery",
     "preheater",
     "sulfuric",
@@ -24,6 +24,7 @@ pub const PANELS: [&str; 10] = [
     "elec",
     "organic",
     "chlor-alkali",
+    "dyeing",
 ];
 /// Largest panel export kept in a job (the panels' own save limit).
 pub const MAXIMUM_PANEL_BYTES: usize = 8 * 1024 * 1024;
@@ -271,13 +272,12 @@ pub fn checkpoints(before: &str, afters: Vec<String>) -> Result<Vec<Checkpoint>>
 /// MET1c: the stored method of a metallurgy record from its operations: the
 /// crucible furnace or retort run it contains, else the iron assay; `None`
 /// (the work's name) for weighing only or a self-heated furnace.
-pub(super) fn record_method(
-    panel: &str,
-    ops: &[&Operation],
-    salt_anode: Option<&str>,
-) -> Option<String> {
+pub(super) fn record_method(panel: &str, ops: &[&Operation], details: &[String]) -> Option<String> {
     if panel == "chlor-alkali" {
-        return salt_method(ops, salt_anode);
+        return salt_method(ops, details.first().map(String::as_str));
+    }
+    if panel == "dyeing" {
+        return dyeing_method(ops, details);
     }
     if panel == "ceramics" {
         return ceramics_method(ops);
@@ -486,20 +486,81 @@ fn salt_method(ops: &[&Operation], anode: Option<&str>) -> Option<String> {
     })
 }
 
-/// The anode key (`carbon`, `magnetite`) of the salt cell a run passed
-/// current through, from the bench after it.
-pub(super) fn salt_anode(op: &Operation, after: &Bench) -> Option<&'static str> {
+/// What a record's name needs from the bench after a step: the anode key
+/// (`carbon`, `magnetite`) of the salt cell a run passed current through, or
+/// `fibre,mordant,dyestuff` of a dyed cloth.
+pub(super) fn step_detail(op: &Operation, after: &Bench) -> Option<String> {
     use chemifacta_core::electro::chlor_alkali::AnodeMaterial;
-    let Operation::RunDiaphragmCell { cell, .. } = op else {
-        return None;
-    };
-    match after.electro_cells.get(cell)? {
-        chemifacta_lab::electro::ElectroCellSlot::Diaphragm(c) => Some(match c.anode_material {
-            AnodeMaterial::Carbon => "carbon",
-            AnodeMaterial::Magnetite => "magnetite",
-        }),
+    match op {
+        Operation::RunDiaphragmCell { cell, .. } => match after.electro_cells.get(cell)? {
+            chemifacta_lab::electro::ElectroCellSlot::Diaphragm(c) => Some(
+                match c.anode_material {
+                    AnodeMaterial::Carbon => "carbon",
+                    AnodeMaterial::Magnetite => "magnetite",
+                }
+                .to_owned(),
+            ),
+            _ => None,
+        },
+        Operation::DyeCloth {
+            cloth, dyestuff, ..
+        } => {
+            use chemifacta_core::dyeing::{Dyestuff, Fibre, Mordant};
+            let sample = after.dye_samples.get(cloth)?;
+            let fibre = match sample.fibre {
+                Fibre::Wool => "wool",
+                Fibre::Cotton => "cotton",
+            };
+            let mordant = match sample.mordant() {
+                Mordant::None => "none",
+                Mordant::Alum => "alum",
+                Mordant::Iron => "iron",
+            };
+            let dyestuff = match dyestuff {
+                Dyestuff::Madder => "madder",
+                Dyestuff::AlizarinPaste => "alizarin_paste",
+            };
+            Some(format!("{fibre},{mordant},{dyestuff}"))
+        }
         _ => None,
     }
+}
+
+/// ORG1d-2: the stored method of a dyeing bench record: the dyeing (cloth,
+/// mordant and dyestuff) when every dyeing in it was alike, else the
+/// fastness tests; `None` (the work's name) for unlike dyeings (one name
+/// would compare them as the same method), cutting, oiling, mordanting,
+/// soaping or looking only.
+fn dyeing_method(ops: &[&Operation], details: &[String]) -> Option<String> {
+    use crate::saved;
+    if ops
+        .iter()
+        .any(|op| matches!(op, Operation::DyeCloth { .. }))
+    {
+        let first = details.first()?;
+        if details.iter().any(|d| d != first) {
+            return None;
+        }
+        let mut parts = first.split(',');
+        return Some(saved::dyeing_dye(
+            parts.next()?,
+            parts.next()?,
+            parts.next()?,
+        ));
+    }
+    let mut tests: Vec<&str> = Vec::new();
+    for op in ops {
+        let kind = match op {
+            Operation::TestLightFastness { .. } => "light",
+            Operation::TestWashingFastness { .. } => "washing",
+            Operation::TestRubbingFastness { .. } => "rubbing",
+            _ => continue,
+        };
+        if !tests.contains(&kind) {
+            tests.push(kind);
+        }
+    }
+    (!tests.is_empty()).then(|| saved::dyeing_test(&tests))
 }
 
 /// ORG1e: the stored method of an organic bench record: a coal-tar or spirit

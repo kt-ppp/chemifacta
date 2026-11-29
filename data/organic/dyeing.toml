@@ -1,0 +1,83 @@
+# ORG1d settings that are not measurements: every number is [暫定]
+# (provisional game setting) unless its comment says otherwise
+# (docs/core/ORG1d-1.md section 5). No measured exhaustion or fixation of
+# these historical recipes was found, so the shares below only keep the
+# material balance of the baths.
+schema_version = 1
+classification = "provisional"
+
+[baths]
+# Water of a mordant, dye or soap bath per mass of fibre.
+liquor_ratio = 50.0
+# Bath liquor the lifted cloth carries to the rinse, per mass of fibre.
+carryover_kg_per_kg_fibre = 2.0
+# Rinse water per mass of fibre (all of it, with the carried liquor, goes to
+# the waste; drying is not counted apart).
+rinse_kg_per_kg_fibre = 20.0
+# Share of the mordant's metal the cloth takes up (as hydroxide).
+mordant_uptake = 0.5
+# Share of the applied oil the cotton keeps ("only a portion" is fixed,
+# Hummel p. 431).
+oil_fixed_fraction = 0.3
+# A spent dye bath above this much dissolved or suspended alizarin is seen to
+# keep its colour.
+coloured_bath_alizarin_mg_per_kg = 100.0
+
+[dye_uptake]
+# Share of the bath's alizarin the cloth takes up.
+mordanted = 0.9
+# Alizarin on alum wool without lime: "the dye-bath is not exhausted"
+# (Hummel p. 454).
+without_lime = 0.5
+# Wool and cotton with no mordant (a stain; "no affinity for the vegetable
+# fibres", Hummel p. 426).
+wool_unmordanted = 0.2
+cotton_unmordanted = 0.1
+
+[dyestuffs]
+# The bought 20 % paste [design: docs/design/org1-organic.md]; its dry part
+# is taken as alizarin alone [simplification: commercial "alizarin" also held
+# anthrapurpurin and flavopurpurin].
+paste_alizarin_fraction = 0.20
+# Dry madder root, as alizarin equivalent [design; range 0.0076-0.042].
+madder_alizarin_fraction = 0.020
+
+[stocks]
+# The bench's stocks, kg.
+wool_cloth = 0.100
+cotton_cloth = 0.100
+water = 50.0
+madder = 0.300
+alizarin_paste = 0.100
+aluminium_sulphate = 0.050
+potash_alum = 0.100
+tartar = 0.050
+green_vitriol = 0.050
+lime_acetate = 0.030
+chalk = 0.020
+soda_crystals = 0.100
+soda_ash = 0.100
+olive_oil = 0.200
+soap = 0.100
+
+[sample]
+# A cloth sample cut for dyeing, and a test piece cut from a dyed one, kg of
+# dry fibre.
+minimum_kg = 0.001
+maximum_kg = 0.020
+minimum_test_piece_kg = 0.0002
+maximum_test_piece_kg = 0.005
+
+[time]
+# Seconds. The dyeing, mordanting, oiling, soaping and test times themselves
+# come from the recipes.
+cut_s = 300.0
+prepare_s = 900.0
+wash_dry_s = 1800.0
+observe_s = 300.0
+test_prepare_s = 900.0
+rubbing_s = 600.0
+
+[balance]
+resolution_kg = 0.000001
+random_half_width_kg = 0.000001

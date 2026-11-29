@@ -160,6 +160,10 @@ pub struct Bench {
     /// their bytes.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub organic_lots: BTreeMap<String, chemifacta_core::organic::OrganicLot>,
+    /// ORG1d cloth samples with their dyeing history by container ID. Never
+    /// serialized when empty, so older records keep their bytes.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub dye_samples: BTreeMap<String, chemifacta_core::dyeing::ClothSample>,
 }
 
 impl Default for Bench {
@@ -175,6 +179,7 @@ impl Default for Bench {
             lots: BTreeMap::new(),
             electro_cells: BTreeMap::new(),
             organic_lots: BTreeMap::new(),
+            dye_samples: BTreeMap::new(),
         }
     }
 }
@@ -764,6 +769,64 @@ pub enum Operation {
     ObserveOrganic {
         lot: String,
     },
+    /// ORG1d: cut a sample of `mass_kg` from the bench's stock cloth.
+    CutCloth {
+        fibre: chemifacta_core::dyeing::Fibre,
+        to: String,
+        mass_kg: f64,
+    },
+    /// ORG1d: oil a cotton sample (Turkey red's repeated oil emulsions).
+    OilCloth {
+        cloth: String,
+        spent: String,
+    },
+    /// ORG1d: mordant a cloth; shares on weight of fibre. The spent bath
+    /// stays in `spent`, the rinse goes to the waste.
+    MordantCloth {
+        cloth: String,
+        mordant: chemifacta_core::dyeing::Mordant,
+        mordant_owf: f64,
+        tartar_owf: f64,
+        spent: String,
+    },
+    /// ORG1d: dye a cloth by its recipe; `dye_owf` is the dyestuff as bought
+    /// and `lime_share` is on the recipe's base (cloth or dyestuff).
+    DyeCloth {
+        cloth: String,
+        dyestuff: chemifacta_core::dyeing::Dyestuff,
+        dye_owf: f64,
+        lime_share: f64,
+        low_temperature: bool,
+        spent: String,
+    },
+    /// ORG1d: brighten, soap or clear a dyed cloth as its recipe says.
+    SoapCloth {
+        cloth: String,
+        spent: String,
+    },
+    /// ORG1d: a test piece behind a south window for 1, 2 or 4 weeks.
+    TestLightFastness {
+        cloth: String,
+        piece: String,
+        piece_kg: f64,
+        weeks: u32,
+    },
+    /// ORG1d: a test piece scoured with white wool and cotton.
+    TestWashingFastness {
+        cloth: String,
+        piece: String,
+        piece_kg: f64,
+    },
+    /// ORG1d: a test piece rubbed on white calico.
+    TestRubbingFastness {
+        cloth: String,
+        piece: String,
+        piece_kg: f64,
+    },
+    /// ORG1d: look at a cloth or a bath of the dyeing bench.
+    ObserveDye {
+        target: String,
+    },
     /// ELEC2b: make brine from water (or brine) and solid salt.
     PrepareSaltBrine {
         solvent: String,
@@ -1014,6 +1077,9 @@ pub enum ObservationKind {
     Electro(crate::electro::ElectroObservation),
     /// ORG1c: what is seen of a lot on the organic bench (no composition).
     Organic(chemifacta_core::organic_still::view::OrganicView),
+    /// ORG1d: what is seen of a cloth or bath, or what the old books say of
+    /// a tested piece (no composition).
+    Dye(chemifacta_core::dyeing::view::DyeView),
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

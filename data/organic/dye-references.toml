@@ -1,0 +1,367 @@
+# ORG1d: measured colours and fastness grades of natural madder dyeings, from
+# open-access papers (docs/process/ORG1da.md 1.8). Each is the paper's own
+# result under its own conditions: shown as a reference value with its source,
+# never as the result of the player's recipe. No synthetic-alizarin and no
+# cotton-with-iron measurement was found; nothing is interpolated.
+#
+# Every source is CC BY: the game must credit the authors, link the licence
+# and say that values were transcribed. Only numbers are transcribed.
+# The same numbers are kept in data/ledger/org1d.toml; a test checks that the
+# two agree.
+schema_version = 1
+
+[[sources]]
+id = "abouelmaaty-2023"
+attribution = "T. Abou Elmaaty, K. Sayed-Ahmed, M. Magdi, H. Elsisi, Scientific Reports 13 (2023)"
+doi = "10.1038/s41598-022-27110-0"
+licence = "CC BY 4.0"
+licence_url = "https://creativecommons.org/licenses/by/4.0/"
+
+[[sources]]
+id = "cai-2021"
+attribution = "X. Cai, H. Li, L. Zhang, J. Yan, S. Nam, Polymers 13 (2021) 3289"
+doi = "10.3390/polym13193289"
+licence = "CC BY 4.0"
+licence_url = "https://creativecommons.org/licenses/by/4.0/"
+
+[[sources]]
+id = "mesrar-2023"
+attribution = "F. E. Mesrar, H. Tachallait, O. Cherkaoui, K. Bougrin, R. Benhida, IOP Conf. Ser.: Mater. Sci. Eng. 1266 (2023) 012015"
+doi = "10.1088/1757-899X/1266/1/012015"
+licence = "CC BY 3.0"
+licence_url = "https://creativecommons.org/licenses/by/3.0/"
+
+[[sources]]
+id = "sutlovic-2024"
+attribution = "A. Sutlović, V. Ferenčak, J. Đukanović, S. Đukanović, CT&ITI 2024, 14-23"
+doi = "10.5937/CT_ITI24002S"
+licence = "CC BY 4.0"
+licence_url = "https://creativecommons.org/licenses/by/4.0/"
+
+# --- the conditions of each paper -----------------------------------------
+# Codes the screen words; numbers the paper gives. An absent field is not
+# given by the paper. `observer_deg` 0: observer not stated; `illuminant` "":
+# not stated. `oiled`: the cloth was oiled before mordanting (a value measured
+# on cloth treated differently is never shown for the player's cloth).
+# `standards`: the fastness standards exactly as the paper prints them.
+
+[[studies]]
+id = "abouelmaaty_wool"
+source = "abouelmaaty-2023"
+fibre = "wool"
+material = "supercritical_co2_madder_extract"
+mordant_method = "pre_mordant"
+mordant_reagent = "aluminium_sulphate"
+illuminant = ""
+observer_deg = 0
+dye_bath_ph = 3.0
+dye_temperature_c = 90.0
+oiled = false
+standards = [
+    { test = "washing", name = "AATCC Test Method 61-1996" },
+    { test = "washing", name = "AATCC Test Method 61 (2A)-1996" },
+    { test = "light", name = "AATCC Test Method 16-2004" },
+    { test = "rubbing", name = "AATCC Test Method 8-2001" },
+]
+
+[[studies]]
+id = "cai_cotton"
+source = "cai-2021"
+fibre = "cotton"
+material = "commercial_madder_dye_alizarin_33_percent"
+mordant_method = "in_dye_bath"
+mordant_reagent = "potash_alum"
+illuminant = "D65"
+observer_deg = 10
+dye_temperature_c = 90.0
+oiled = false
+standards = [
+    { test = "washing", name = "AATCC-61-2007" },
+    { test = "rubbing", name = "AATCC-8-2007" },
+    { test = "light", name = "AATCC-163-2014" },
+]
+
+[[studies]]
+id = "mesrar_wool"
+source = "mesrar-2023"
+fibre = "wool"
+material = "moroccan_madder_root_extract"
+mordant_method = "pre_mordant"
+mordant_reagent = "alum_or_ferrous_sulphate"
+illuminant = "D65"
+observer_deg = 10
+dye_temperature_c = 76.0
+oiled = false
+
+[[studies]]
+id = "sutlovic_wool"
+source = "sutlovic-2024"
+fibre = "wool"
+material = "madder_root_decoction_20_g_per_l"
+mordant_method = "in_dye_bath"
+mordant_reagent = "potash_alum_or_ferrous_sulphate_heptahydrate"
+illuminant = "D65"
+observer_deg = 0
+dye_temperature_c = 60.0
+oiled = false
+
+# --- colour coordinates ----------------------------------------------------
+# `lab` = [L*, a*, b*]; `lch` = [L*, C*, h degrees]. All natural madder.
+# Mesrar's "no mordant" row repeats its MgSO4 10 % row exactly and is left
+# out of both (a likely transcription error in the paper).
+
+[[colours]]
+study = "abouelmaaty_wool"
+mordant = "none"
+locator = "Table 2"
+dye_percent_owf = 2.0
+lab = [30.06, 5.58, 5.87]
+
+[[colours]]
+study = "abouelmaaty_wool"
+mordant = "none"
+locator = "Table 2"
+dye_percent_owf = 4.0
+lab = [31.50, 8.58, 7.64]
+
+[[colours]]
+study = "abouelmaaty_wool"
+mordant = "none"
+locator = "Table 2"
+dye_percent_owf = 6.0
+lab = [26.70, 4.12, 4.17]
+
+[[colours]]
+study = "abouelmaaty_wool"
+mordant = "alum"
+locator = "Table 2"
+dye_percent_owf = 4.0
+mordant_percent_owf = 5.0
+lab = [32.47, 9.89, 8.90]
+
+[[colours]]
+study = "cai_cotton"
+mordant = "none"
+locator = "Table 3"
+dye_percent_owf = 5.0
+lab = [72.41, 28.61, 42.91]
+chroma_hue = [49.76, 56.29]
+
+[[colours]]
+study = "cai_cotton"
+mordant = "alum"
+locator = "Table 3"
+dye_percent_owf = 5.0
+mordant_percent_owf = 5.0
+lab = [63.49, 24.02, 43.54]
+chroma_hue = [51.55, 61.07]
+
+[[colours]]
+study = "mesrar_wool"
+mordant = "alum"
+locator = "Table 3"
+mordant_percent_owf = 2.0
+lab = [31.45, 39.6, 25.18]
+
+[[colours]]
+study = "mesrar_wool"
+mordant = "alum"
+locator = "Table 3"
+mordant_percent_owf = 5.0
+lab = [29.48, 37.0, 22.64]
+
+[[colours]]
+study = "mesrar_wool"
+mordant = "alum"
+locator = "Table 3"
+mordant_percent_owf = 10.0
+lab = [16.35, 10.22, 4.03]
+
+[[colours]]
+study = "mesrar_wool"
+mordant = "iron"
+locator = "Table 3"
+mordant_percent_owf = 2.0
+lab = [15.23, 6.39, 1.62]
+
+[[colours]]
+study = "mesrar_wool"
+mordant = "iron"
+locator = "Table 3"
+mordant_percent_owf = 5.0
+lab = [15.4, 5.41, 0.27]
+
+[[colours]]
+study = "mesrar_wool"
+mordant = "iron"
+locator = "Table 3"
+mordant_percent_owf = 10.0
+lab = [26.71, 22.6, 11.57]
+
+[[colours]]
+study = "sutlovic_wool"
+mordant = "none"
+locator = "Table 3"
+ph = 4.0
+lch = [54.12, 52.13, 47.79]
+
+[[colours]]
+study = "sutlovic_wool"
+mordant = "alum"
+locator = "Table 3"
+mordant_percent_owf = 5.0
+ph = 4.0
+lch = [58.57, 54.24, 45.68]
+
+[[colours]]
+study = "sutlovic_wool"
+mordant = "iron"
+locator = "Table 3"
+mordant_percent_owf = 5.0
+ph = 4.0
+lch = [41.44, 25.12, 41.26]
+
+[[colours]]
+study = "sutlovic_wool"
+mordant = "none"
+locator = "Table 3"
+ph = 7.0
+lch = [56.16, 29.43, 28.52]
+
+[[colours]]
+study = "sutlovic_wool"
+mordant = "alum"
+locator = "Table 3"
+mordant_percent_owf = 5.0
+ph = 7.0
+lch = [72.18, 36.29, 60.83]
+
+[[colours]]
+study = "sutlovic_wool"
+mordant = "iron"
+locator = "Table 3"
+mordant_percent_owf = 5.0
+ph = 7.0
+lch = [59.80, 24.74, 60.79]
+
+[[colours]]
+study = "sutlovic_wool"
+mordant = "none"
+locator = "Table 3"
+ph = 8.0
+lch = [60.62, 29.13, 39.16]
+
+[[colours]]
+study = "sutlovic_wool"
+mordant = "alum"
+locator = "Table 3"
+mordant_percent_owf = 5.0
+ph = 8.0
+lch = [62.89, 39.54, 44.34]
+
+[[colours]]
+study = "sutlovic_wool"
+mordant = "iron"
+locator = "Table 3"
+mordant_percent_owf = 5.0
+ph = 8.0
+lch = [59.23, 24.87, 48.21]
+
+# --- fastness grades -------------------------------------------------------
+# Grey-scale grades as printed; "4-5" is [4, 5]. `test` is the bench test the
+# grade belongs to; `item` is the code the screen words. Mixed-fibre
+# hemp/cotton results (Mijas 2022) are not the same fibre and are not used.
+
+[[grades]]
+study = "abouelmaaty_wool"
+mordant = "none"
+dye_percent_owf = 2.0
+locator = "Table 3"
+items = [
+    { test = "washing", item = "change", grade = [4, 5] },
+    { test = "washing", item = "staining", grade = [5, 5] },
+    { test = "washing", item = "change_after_5_washes", grade = [4, 4] },
+    { test = "washing", item = "staining_after_5_washes", grade = [4, 5] },
+    { test = "rubbing", item = "wet", grade = [4, 4] },
+    { test = "rubbing", item = "dry", grade = [4, 5] },
+    { test = "light", item = "change", grade = [4, 5] },
+]
+
+[[grades]]
+study = "abouelmaaty_wool"
+mordant = "none"
+dye_percent_owf = 4.0
+locator = "Table 3"
+items = [
+    { test = "washing", item = "change", grade = [4, 5] },
+    { test = "washing", item = "staining", grade = [5, 5] },
+    { test = "washing", item = "change_after_5_washes", grade = [4, 4] },
+    { test = "washing", item = "staining_after_5_washes", grade = [4, 5] },
+    { test = "rubbing", item = "wet", grade = [4, 4] },
+    { test = "rubbing", item = "dry", grade = [4, 4] },
+    { test = "light", item = "change", grade = [4, 5] },
+]
+
+[[grades]]
+study = "abouelmaaty_wool"
+mordant = "none"
+dye_percent_owf = 6.0
+locator = "Table 3"
+items = [
+    { test = "washing", item = "change", grade = [4, 5] },
+    { test = "washing", item = "staining", grade = [5, 5] },
+    { test = "washing", item = "change_after_5_washes", grade = [4, 4] },
+    { test = "washing", item = "staining_after_5_washes", grade = [4, 5] },
+    { test = "rubbing", item = "wet", grade = [4, 4] },
+    { test = "rubbing", item = "dry", grade = [4, 4] },
+    { test = "light", item = "change", grade = [4, 5] },
+]
+
+[[grades]]
+study = "abouelmaaty_wool"
+mordant = "alum"
+dye_percent_owf = 4.0
+locator = "Table 3"
+items = [
+    { test = "washing", item = "change", grade = [4, 5] },
+    { test = "washing", item = "staining", grade = [5, 5] },
+    { test = "washing", item = "change_after_5_washes", grade = [4, 5] },
+    { test = "washing", item = "staining_after_5_washes", grade = [4, 5] },
+    { test = "rubbing", item = "wet", grade = [4, 5] },
+    { test = "rubbing", item = "dry", grade = [4, 5] },
+    { test = "light", item = "change", grade = [4, 4] },
+]
+
+[[grades]]
+study = "cai_cotton"
+mordant = "none"
+dye_percent_owf = 5.0
+locator = "Table 4"
+items = [
+    { test = "rubbing", item = "dry", grade = [2, 3] },
+    { test = "rubbing", item = "wet", grade = [2, 2] },
+    { test = "washing", item = "change", grade = [2, 2] },
+    { test = "washing", item = "staining_cotton", grade = [3, 3] },
+    { test = "washing", item = "staining_wool", grade = [2, 3] },
+    { test = "washing", item = "staining_acrylic", grade = [2, 3] },
+    { test = "washing", item = "staining_polyester", grade = [3, 3] },
+    { test = "washing", item = "staining_nylon", grade = [3, 3] },
+    { test = "light", item = "change", grade = [1, 2] },
+]
+
+[[grades]]
+study = "cai_cotton"
+mordant = "alum"
+dye_percent_owf = 5.0
+locator = "Table 4"
+items = [
+    { test = "rubbing", item = "dry", grade = [3, 4] },
+    { test = "rubbing", item = "wet", grade = [3, 4] },
+    { test = "washing", item = "change", grade = [3, 3] },
+    { test = "washing", item = "staining_cotton", grade = [4, 4] },
+    { test = "washing", item = "staining_wool", grade = [4, 4] },
+    { test = "washing", item = "staining_acrylic", grade = [4, 4] },
+    { test = "washing", item = "staining_polyester", grade = [4, 4] },
+    { test = "washing", item = "staining_nylon", grade = [4, 4] },
+    { test = "light", item = "change", grade = [2, 3] },
+]

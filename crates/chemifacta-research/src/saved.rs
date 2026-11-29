@@ -211,6 +211,37 @@ pub const SALT_CATHOLYTE: &str = "陰極の側の液の滴定";
 pub const SALT_BLEACH: &str = "さらし粉づくり";
 pub const SALT_CHLORINE: &str = "有効塩素の測定";
 
+/// ORG1d-2 (org1d2-screens.md 研究ノート): the methods of the dyeing bench's
+/// records, stored as these originals. `{fibre}` (`wool`, `cotton`),
+/// `{mordant}` (`none`, `alum`, `iron`) and `{dyestuff}` (`madder`,
+/// `alizarin_paste`) are keys, `{tests}` the keys `light`, `washing`,
+/// `rubbing` joined by [`DYEING_TEST_SEPARATOR`]. The evidence rationales are the two
+/// originals.
+pub const DYEING_DYE: &str = "染色（{fibre}・{mordant}・{dyestuff}）";
+pub const DYEING_TEST: &str = "堅牢度の試験（{tests}）";
+pub const DYEING_RATIONALE_DYE: &str = "染色";
+pub const DYEING_RATIONALE_TEST: &str = "堅牢度の試験";
+/// Joins the test keys in `{tests}`.
+pub const DYEING_TEST_SEPARATOR: &str = "・";
+
+pub fn dyeing_dye(fibre: &str, mordant: &str, dyestuff: &str) -> String {
+    chemifacta_core::saved_text::fill(
+        DYEING_DYE,
+        &[
+            ("fibre", fibre),
+            ("mordant", mordant),
+            ("dyestuff", dyestuff),
+        ],
+    )
+}
+
+pub fn dyeing_test(tests: &[&str]) -> String {
+    chemifacta_core::saved_text::fill(
+        DYEING_TEST,
+        &[("tests", &tests.join(DYEING_TEST_SEPARATOR))],
+    )
+}
+
 pub fn salt_electrolysis(anode: &str) -> String {
     chemifacta_core::saved_text::fill(SALT_ELECTROLYSIS, &[("anode", anode)])
 }

@@ -4,7 +4,8 @@ extends PanelContainer
 ## materials and containers (left); the tab's operations, draft queue, results
 ## grouped by work and the tab's notes (centre); the research notebook
 ## (right). The native OrganicSession owns the bench and its chemistry; this
-## script renders its state and drafts.
+## script renders its state and drafts. A fourth tab, 「染色」 (ORG1d-2), is
+## dyeing_view.gd with its own bench, work and notebook column.
 
 const KEY := "organic"
 const View = preload("res://scripts/research_notebook.gd")
@@ -14,9 +15,11 @@ const Metallurgy = preload("res://scripts/metallurgy_panel.gd")
 const Readings = preload("res://scripts/elec_panel.gd")
 const UncertaintyText = preload("res://scripts/uncertainty_text.gd")
 const Bar = preload("res://scripts/sandbox_bar.gd")
+const DyeView = preload("res://scripts/dyeing_view.gd")
 
-const TABS := ["tar", "spirit", "stages"]
-const KEEP := ["CloseOrganicPanel", "TabTar", "TabSpirit", "TabStages", "OrganicSamplesScroll", "OrganicOperationsScroll", "OrganicNotebookScroll"]
+const TABS := ["tar", "spirit", "stages", "dyeing"]
+## Kept pressable while the distillation columns are locked.
+const KEEP := ["OrganicSamplesScroll", "OrganicOperationsScroll", "OrganicNotebookScroll"]
 
 const NAMES := {
 	"retort_tar": "organic_panel.name.retort_tar",
@@ -93,6 +96,11 @@ var status: Label
 var active_tab := "tar"
 var tab_buttons := {}
 var tab_boxes := {}
+## The three distillation tabs' columns (locked while their work runs).
+var organic_columns: HBoxContainer
+var _shell: VBoxContainer
+## ORG1d-2: the dyeing tab, made when it is first shown.
+var dyeing: DyeView
 # Left: materials and containers
 var source_choice: OptionButton
 var source_items: Array = []
@@ -182,11 +190,12 @@ func _ready() -> void:
 	session = NotebookWorkspace.ensure_organic()
 	session.open_bench()
 	var shell := View.column(self)
+	_shell = shell
 	shell.add_theme_constant_override("separation", 8)
 	var header := View.row(shell)
 	header.add_theme_constant_override("separation", 10)
 	header.add_child(View.label(tr("organic_panel.title"), "PanelTitle"))
-	for entry: Array in [["tar", "TabTar", "organic_panel.tab.tar"], ["spirit", "TabSpirit", "organic_panel.tab.spirit"], ["stages", "TabStages", "organic_panel.tab.stages"]]:
+	for entry: Array in [["tar", "TabTar", "organic_panel.tab.tar"], ["spirit", "TabSpirit", "organic_panel.tab.spirit"], ["stages", "TabStages", "organic_panel.tab.stages"], ["dyeing", "TabDyeing", "dyeing_panel.tab"]]:
 		var button := View.button(header, tr(entry[2]), select_tab.bind(entry[0]))
 		button.name = entry[1]
 		button.toggle_mode = true
@@ -199,12 +208,13 @@ func _ready() -> void:
 		if owner_screen.has_method("refresh"): owner_screen.refresh()
 		get_parent().queue_free()).name = "CloseOrganicPanel"
 
-	var body := View.row(shell)
-	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	body.add_theme_constant_override("separation", 10)
-	_build_samples(body)
-	_build_operations(body)
-	_build_notebook(body)
+	organic_columns = View.row(shell)
+	organic_columns.name = "OrganicColumns"
+	organic_columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	organic_columns.add_theme_constant_override("separation", 10)
+	_build_samples(organic_columns)
+	_build_operations(organic_columns)
+	_build_notebook(organic_columns)
 	status = View.label("", "DangerLabel", true)
 	status.name = "OrganicStatus"
 	shell.add_child(status)
@@ -222,7 +232,14 @@ func select_tab(which: String) -> void:
 	if which != active_tab:
 		active_tab = which
 		status.text = ""
-		_choose_default_source()
+		if which == "dyeing":
+			if dyeing == null:
+				dyeing = DyeView.new()
+				dyeing.name = "DyeingView"
+				dyeing.size_flags_vertical = Control.SIZE_EXPAND_FILL
+				_shell.add_child(dyeing)
+		else:
+			_choose_default_source()
 	_sync_tabs()
 	refresh()
 
@@ -230,6 +247,10 @@ func select_tab(which: String) -> void:
 func _sync_tabs() -> void:
 	for key: String in tab_buttons:
 		(tab_buttons[key] as Button).set_pressed_no_signal(key == active_tab)
+	organic_columns.visible = active_tab != "dyeing"
+	status.visible = active_tab != "dyeing"
+	if dyeing != null: dyeing.visible = active_tab == "dyeing"
+	if active_tab == "dyeing": return
 	for key: String in tab_boxes:
 		(tab_boxes[key] as Control).visible = key == active_tab
 
@@ -700,11 +721,11 @@ func _request(steps: Array, action: String, anchor: Control = null) -> Dictionar
 			if is_instance_valid(_preparing): _preparing.queue_free()
 			_preparing = null
 			if not is_inside_tree(): return
-			Work.lock(self, false, KEEP)
+			Work.lock(organic_columns, false, KEEP)
 			_worked(response))
 		if begun.get("ok", false):
 			_working = true
-			Work.lock(self, true, KEEP)
+			Work.lock(organic_columns, true, KEEP)
 			_preparing = Work.ResearchJobs.preparing_label(anchor if anchor != null else pending_line)
 		else:
 			status.text = refusal_text(begun)
@@ -1012,8 +1033,9 @@ func _render_records() -> void:
 func refresh() -> void:
 	if session == null or status == null: return
 	if SandboxWorkspace.active: _day = int(SandboxWorkspace.state().get("day", 0))
+	if dyeing != null and dyeing.visible: dyeing.refresh()
 	var job := Work.pending(KEY)
-	Work.lock(self, not job.is_empty() or _working, KEEP)
+	Work.lock(organic_columns, not job.is_empty() or _working, KEEP)
 	pending_line.text = Work.pending_text(job) if not job.is_empty() else ""
 	pending_line.visible = not pending_line.text.is_empty()
 	if not job.is_empty(): status.text = pending_line.text
@@ -1038,6 +1060,7 @@ func _scroll_to_results() -> void:
 
 
 func _render_notes() -> void:
+	if not NOTES.has(active_tab): return
 	View.clear(notes)
 	for index in NOTES[active_tab].size():
 		var line := View.label(tr(NOTES[active_tab][index]), "MutedLabel", true)

@@ -1,0 +1,575 @@
+# ORG1d ledger records (2026-11-30): the cloths, dyestuffs, reagents and
+# liquors of the dyeing bench, the public-domain dyeing books (Hummel 1885,
+# Knecht 1893, Matthews 1920) and the CC BY colour measurements of natural
+# madder. The same numbers are kept in data/organic/ for the model; a test
+# checks that the two agree. Page images were checked for the Hummel values
+# used here (docs/process/ORG1da.md, docs/core/ORG1d-1.md).
+schema_version = 1
+
+[[sources]]
+id = "hummel-1885"
+citation = "Hummel, J.J. (1885), The Dyeing of Textile Fabrics, Cassell, London"
+url = "https://archive.org/details/dyeingtextilefa00hummgoog"
+retrieved = "2026-11-29"
+revision = "Internet Archive item dyeingtextilefa00hummgoog, djvu text and page images; sha256 is that of dyeingtextilefa00hummgoog_djvu.txt"
+sha256 = "15cee9e14d1613e017fa063810b9b69a62d5bd864b6c380fc9c81cdfd9e7d479"
+permission = "cleared"
+terms_quote = "Public domain: published in 1885 (US public domain: published before 1931). Only numbers and short statements are transcribed; terms outside the United States are not checked."
+terms_url = "https://archive.org/details/dyeingtextilefa00hummgoog"
+scope = "Used: cotton cellulose (p. 5) and a German wool analysis (p. 30); madder on wool and cotton (sections 275-276, pp. 345-347); alizarin on its own and with mordants (pp. 426, 452-457); Turkey red by the emulsion process (pp. 427-438); the classes of light fastness from one to twelve months of exposure (pp. 486-488)."
+
+[[sources]]
+id = "knecht-1893"
+citation = "Knecht, E., Rawson, C. and Loewenthal, R. (1893), A Manual of Dyeing, Charles Griffin, London"
+url = "https://archive.org/details/gri_33125014043380"
+retrieved = "2026-11-29"
+revision = "Internet Archive item gri_33125014043380 (marked NOT_IN_COPYRIGHT), djvu text and page images; sha256 is that of gri_33125014043380_djvu.txt"
+sha256 = "6cf08058b216f4efd1e77d2d4a3d9804ebfb0dfb3eb703cd213a2ded112938ba"
+permission = "cleared"
+terms_quote = "Public domain: published in 1893 (US public domain: published before 1931); the item is marked NOT_IN_COPYRIGHT. Only short statements are transcribed."
+terms_url = "https://archive.org/details/gri_33125014043380"
+scope = "Used: alizarin on aluminium-mordanted wool: very fast to light, bluer by milling, prone to rub (p. 608); iron-mordanted cotton (p. 607) and wool recipes (p. 609)."
+
+[[sources]]
+id = "matthews-1920"
+citation = "Matthews, J.M. (1920), Application of Dyestuffs to Textiles, Paper, Leather and Other Materials, Wiley, New York"
+url = "https://archive.org/details/applicationofdye00mattiala"
+retrieved = "2026-11-29"
+revision = "Internet Archive item applicationofdye00mattiala (marked NOT_IN_COPYRIGHT), djvu text and page images; sha256 is that of applicationofdye00mattiala_djvu.txt"
+sha256 = "a643e5319d3bc886e97379a9c90993f0f002dd403a25cf4a8ac3b98cdcbefdf7"
+permission = "cleared"
+terms_quote = "Public domain: published in 1920 (US public domain: published before 1931); the item is marked NOT_IN_COPYRIGHT. Only numbers are transcribed."
+terms_url = "https://archive.org/details/applicationofdye00mattiala"
+scope = "Used: the tests of fastness to light (pp. 608-610), washing (pp. 610-611) and rubbing (pp. 612-613)."
+
+[[sources]]
+id = "abouelmaaty-2023"
+citation = "Abou Elmaaty, T., Sayed-Ahmed, K., Magdi, M. and Elsisi, H. (2023), Scientific Reports 13, DOI 10.1038/s41598-022-27110-0"
+url = "https://doi.org/10.1038/s41598-022-27110-0"
+retrieved = "2026-11-29"
+revision = "PMC9807584 JATS XML (Europe PMC); sha256 is that of the XML"
+sha256 = "e2c9950e2c6ad2a7568665ecb88e47e665bc774fca2e5ae5e6b877c947ed5e34"
+permission = "cleared"
+terms_quote = "Creative Commons Attribution 4.0 International License: use, sharing, adaptation and reproduction with credit to the authors and source, a link to the licence and a note of changes."
+terms_url = "https://creativecommons.org/licenses/by/4.0/"
+scope = "Used: Table 2 (L*, a*, b* of wool) and Table 3 (fastness grades), natural madder extract; attribution required."
+
+[[sources]]
+id = "cai-2021"
+citation = "Cai, X., Li, H., Zhang, L., Yan, J. and Nam, S. (2021), Polymers 13(19), 3289, DOI 10.3390/polym13193289"
+url = "https://doi.org/10.3390/polym13193289"
+retrieved = "2026-11-29"
+revision = "PMC8513055 JATS XML (Europe PMC); sha256 is that of the XML"
+sha256 = "d3c6fa5e693c6aef8a0cd071755cb0efcacba4a147ccc2561718d20c1761af90"
+permission = "cleared"
+terms_quote = "Open access under the Creative Commons Attribution (CC BY) 4.0 license."
+terms_url = "https://creativecommons.org/licenses/by/4.0/"
+scope = "Used: Table 3 (colour of cotton dyed direct and with alum) and Table 4 (fastness grades), natural madder dye; attribution required."
+
+[[sources]]
+id = "mesrar-2023"
+citation = "Mesrar, F.E., Tachallait, H., Cherkaoui, O., Bougrin, K. and Benhida, R. (2023), IOP Conf. Ser.: Mater. Sci. Eng. 1266, 012015, DOI 10.1088/1757-899X/1266/1/012015"
+url = "https://doi.org/10.1088/1757-899X/1266/1/012015"
+retrieved = "2026-11-29"
+revision = "Publisher PDF; the download carries a per-download stamp, so the sha256 of this copy cannot be reproduced"
+sha256 = "b56f347a83da7e9c710b088b107934574369453383b0b84323118fe3bb493d38"
+permission = "cleared"
+terms_quote = "Content from this work may be used under the terms of the Creative Commons Attribution 3.0 licence."
+terms_url = "https://creativecommons.org/licenses/by/3.0/"
+scope = "Used: Table 3 (L*, a*, b* of wool, alum and ferrous sulphate rows, checked on the page image). The no-mordant row repeats the MgSO4 row and is not used. Attribution required."
+
+[[sources]]
+id = "sutlovic-2024"
+citation = "Sutlovic, A., Ferencak, V., Djukanovic, J. and Djukanovic, S. (2024), 7th International Scientific Conference CT&ITI 2024, pp. 14-23, DOI 10.5937/CT_ITI24002S"
+url = "https://doi.org/10.5937/CT_ITI24002S"
+retrieved = "2026-11-29"
+revision = "Publisher PDF; sha256 is that of the PDF; the landing page marks the licence (rel=license)"
+sha256 = "8a2ef7c0a82fe2d3b9b5f1de8506fddb726c0f54ce7d6d90b9b2412f7db627ba"
+permission = "cleared"
+terms_quote = "Creative Commons Attribution 4.0 (licence mark of the article's landing page)."
+terms_url = "https://creativecommons.org/licenses/by/4.0/"
+scope = "Used: Table 3 (L*, C*, h of wool without mordant and with alum and ferrous sulphate at pH 4, 7 and 8, checked on the page image). The silk table has wrong sample names and is not used. Attribution required."
+
+# --- cloths ------------------------------------------------------------------
+
+[[records]]
+id = "material.wool_cloth"
+name = "scoured wool cloth"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "f"
+source = "project-candidates"
+[records.structure]
+description = "Clean wool of the dyeing bench, taken as keratin of Hummel's German wool analysis (p. 30) held as a composition lot; with a dyeing history it also holds the fixed mordant and structure-ID alizarin."
+components = ["substance.alizarin"]
+
+[[records]]
+id = "material.cotton_cloth"
+name = "bleached cotton cloth"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "f"
+source = "project-candidates"
+[records.structure]
+description = "Bleached cotton of the dyeing bench, taken as cellulose C6H10O5 (Hummel p. 5) [simplification]; with a history it also holds fixed oil, mordant and structure-ID alizarin."
+components = ["substance.alizarin"]
+
+# --- dyestuffs and reagents --------------------------------------------------
+
+[[records]]
+id = "material.madder_root"
+name = "dry madder root"
+aliases = ["ground madder"]
+kind = "material"
+priority = "one"
+domain = "f"
+source = "project-candidates"
+[records.structure]
+description = "Dry ground root of Rubia tinctorum: structure-ID alizarin at 2 % as alizarin equivalent [provisional; 0.76-4.2 % by method, docs/process/ORG1da.md 3.2] and unresolved root matter."
+components = ["substance.alizarin"]
+
+[[records]]
+id = "material.alizarin_paste"
+name = "alizarin paste, 20 per cent"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "f"
+source = "project-candidates"
+[records.structure]
+description = "Bought sample of synthetic alizarin paste: 20 % alizarin in water; commercial anthrapurpurin and flavopurpurin are not carried [simplification]."
+components = ["substance.alizarin", "species.legacy_001"]
+
+[[records]]
+id = "material.aluminium_sulphate_cake"
+name = "cake alum (aluminium sulphate)"
+aliases = ["aluminium sulphate cake"]
+kind = "material"
+priority = "one"
+domain = "f"
+source = "project-candidates"
+[records.structure]
+description = "Aluminium sulphate mordant for wool, taken as Al2(SO4)3.18H2O [provisional hydrate]."
+components = []
+
+[[records]]
+id = "material.potash_alum"
+name = "potash alum"
+aliases = ["rock alum"]
+kind = "material"
+priority = "one"
+domain = "f"
+source = "project-candidates"
+[records.structure]
+description = "KAl(SO4)2.12H2O, made basic with soda crystals for Turkey red."
+components = []
+
+[[records]]
+id = "material.cream_of_tartar"
+name = "cream of tartar"
+aliases = ["tartar"]
+kind = "material"
+priority = "one"
+domain = "f"
+source = "project-candidates"
+[records.structure]
+description = "Potassium hydrogen tartrate C4H5KO6, the mordanting assistant on wool."
+components = []
+
+[[records]]
+id = "material.green_vitriol"
+name = "green vitriol"
+aliases = ["copperas", "ferrous sulphate crystals"]
+kind = "material"
+priority = "one"
+domain = "f"
+source = "project-candidates"
+[records.structure]
+description = "FeSO4.7H2O, the iron mordant."
+components = []
+
+[[records]]
+id = "material.lime_acetate"
+name = "acetate of lime"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "f"
+source = "project-candidates"
+[records.structure]
+description = "Calcium acetate for the dye bath, taken as anhydrous [provisional]."
+components = []
+
+[[records]]
+id = "material.dyeing_chalk"
+name = "ground chalk for dyeing"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "f"
+source = "project-candidates"
+[records.structure]
+description = "Ground chalk (calcium carbonate) added to dye baths in soft water."
+components = []
+
+[[records]]
+id = "material.soda_crystals"
+name = "soda crystals"
+aliases = ["washing soda"]
+kind = "material"
+priority = "one"
+domain = "f"
+source = "project-candidates"
+[records.structure]
+description = "Na2CO3.10H2O for the basic alum and the Turkey-red clearing."
+components = []
+
+[[records]]
+id = "material.dyeing_soda_ash"
+name = "soda ash for the oil emulsion"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "f"
+source = "project-candidates"
+[records.structure]
+description = "Anhydrous sodium carbonate for the Turkey-red oil emulsion."
+components = []
+
+# --- liquors -------------------------------------------------------------------
+
+[[records]]
+id = "material.dye_oil_emulsion"
+name = "spent oil emulsion"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "f"
+source = "project-candidates"
+[records.structure]
+description = "What stays of the Turkey-red oil emulsion after the cotton is lifted (ORG1d)."
+components = []
+
+[[records]]
+id = "material.dye_mordant_liquor"
+name = "spent mordant bath"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "f"
+source = "project-candidates"
+[records.structure]
+description = "What stays of a mordant bath after the cloth is lifted: unfixed mordant, assistant, the acid of the fixed metal (ORG1d)."
+components = []
+
+[[records]]
+id = "material.dye_bath_liquor"
+name = "spent dye bath"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "f"
+source = "project-candidates"
+[records.structure]
+description = "What stays of a dye bath after the cloth is lifted: unfixed alizarin, root matter and assistants (ORG1d)."
+components = []
+
+[[records]]
+id = "material.dye_soap_liquor"
+name = "spent soap bath"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "f"
+source = "project-candidates"
+[records.structure]
+description = "What stays of a soaping, brightening or clearing bath after the cloth is lifted (ORG1d)."
+components = []
+
+[[records]]
+id = "material.dye_waste_liquor"
+name = "dyehouse waste"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "f"
+source = "project-candidates"
+[records.structure]
+description = "Liquor carried by lifted cloth with its rinse water, test soap liquors and used white test cloth (ORG1d)."
+components = []
+
+# --- values ---------------------------------------------------------------------
+
+[[properties]]
+id = "org1d.wool.keratin_composition"
+record = "material.wool_cloth"
+quantity = "elemental_mass_percent_c_h_o_n_s"
+unit = "percent"
+source = "hummel-1885"
+locator = "Hummel (1885), section 27, p. 30 (page image)"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [49.25, 7.57, 23.66, 15.86, 3.66]
+notes = "Representative analysis of German wool, [C, H, O, N, S]. The djvu text reads hydrogen as 7.67; the page image shows 7.57, and only 7.57 adds to 100.00."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 95000.0, max = 105000.0 }
+
+[[properties]]
+id = "org1d.wool.alum_madder_ranges"
+record = "material.wool_cloth"
+quantity = "dyeing_recipe_percent_owf"
+unit = "percent of wool"
+source = "hummel-1885"
+locator = "Hummel (1885), section 276, pp. 345-346 (page images)"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [6.0, 8.0, 5.0, 7.0, 60.0, 80.0]
+notes = "[aluminium sulphate min, max, tartar min, max, madder min, max]."
+[properties.validity]
+temperature_k = { min = 313.15, max = 373.15 }
+pressure_pa = { min = 95000.0, max = 105000.0 }
+
+[[properties]]
+id = "org1d.wool.alum_alizarin_ranges"
+record = "material.wool_cloth"
+quantity = "dyeing_recipe_percent_owf"
+unit = "percent of wool"
+source = "hummel-1885"
+locator = "Hummel (1885), section 406, p. 454 (page image)"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [6.0, 10.0, 5.0, 8.0, 10.0, 4.0, 5.0]
+notes = "[aluminium sulphate min, max, cream of tartar min, max, 20 % alizarin paste, acetate of lime min, max]. The djvu text reads the tartar as 6-8; the page image shows 5-8."
+[properties.validity]
+temperature_k = { min = 288.15, max = 373.15 }
+pressure_pa = { min = 95000.0, max = 105000.0 }
+
+[[properties]]
+id = "org1d.wool.iron_alizarin_mordant"
+record = "material.wool_cloth"
+quantity = "ferrous_sulphate_percent_owf"
+unit = "percent of wool"
+source = "hummel-1885"
+locator = "Hummel (1885), p. 457 (page image)"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [6.0, 8.0]
+notes = "Without acetate of lime."
+[properties.validity]
+temperature_k = { min = 288.15, max = 373.15 }
+pressure_pa = { min = 95000.0, max = 105000.0 }
+
+[[properties]]
+id = "org1d.cotton.turkey_red_paste"
+record = "material.cotton_cloth"
+quantity = "alizarin_10_percent_paste_per_kg_of_cotton"
+unit = "g/kg"
+source = "hummel-1885"
+locator = "Hummel (1885), p. 433 (page image)"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [150.0, 180.0]
+notes = "[min, max] in the dyeing of the emulsion process."
+[properties.validity]
+temperature_k = { min = 288.15, max = 373.15 }
+pressure_pa = { min = 95000.0, max = 105000.0 }
+
+[[properties]]
+id = "org1d.cotton.turkey_red_clearing"
+record = "material.cotton_cloth"
+quantity = "clearing_reagents_per_kg_of_cotton"
+unit = "g/kg"
+source = "hummel-1885"
+locator = "Hummel (1885), p. 434 (page image)"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [30.0, 30.0, 25.0]
+notes = "[soda crystals and palm-oil soap of the first clearing, palm-oil soap of the second]; the 1.5 g of tin crystals of the second are not modelled."
+[properties.validity]
+temperature_k = { min = 373.15, max = 383.15 }
+pressure_pa = { min = 95000.0, max = 135000.0 }
+
+[[properties]]
+id = "org1d.cotton.iron_alizarin_paste"
+record = "material.cotton_cloth"
+quantity = "alizarin_10_percent_paste_percent_owf"
+unit = "percent of cotton"
+source = "hummel-1885"
+locator = "Hummel (1885), p. 452 (page image)"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [5.0, 15.0]
+notes = "[min, max] on iron-mordanted cotton."
+[properties.validity]
+temperature_k = { min = 288.15, max = 373.15 }
+pressure_pa = { min = 95000.0, max = 105000.0 }
+
+[[properties]]
+id = "org1d.washing_test.conditions"
+record = "material.soap"
+quantity = "washing_test_soap_g_per_l_liquor_ml_temperature_c_seconds"
+unit = "g/L, mL, degC, s"
+source = "matthews-1920"
+locator = "Matthews (1920), pp. 610-611 (page images)"
+permission = "cleared"
+classification = "conventional"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [5.0, 50.0, 60.0, 600.0]
+notes = "140 F taken as 60 C."
+[properties.validity]
+temperature_k = { min = 333.15, max = 333.15 }
+pressure_pa = { min = 95000.0, max = 105000.0 }
+
+[[properties]]
+id = "org1d.colour.abouelmaaty_wool"
+record = "material.wool_cloth"
+quantity = "cielab_l_a_b"
+unit = "1"
+source = "abouelmaaty-2023"
+locator = "Abou Elmaaty et al. (2023), Table 2"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [30.06, 5.58, 5.87, 31.5, 8.58, 7.64, 26.7, 4.12, 4.17, 32.47, 9.89, 8.9]
+notes = "[L*, a*, b*] of no mordant 2, 4, 6 % extract and alum 4 %; illuminant and observer not stated."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 95000.0, max = 105000.0 }
+
+[[properties]]
+id = "org1d.colour.cai_cotton"
+record = "material.cotton_cloth"
+quantity = "cielab_l_a_b_c_h"
+unit = "1, 1, 1, 1, degree"
+source = "cai-2021"
+locator = "Cai et al. (2021), Table 3"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [72.41, 28.61, 42.91, 49.76, 56.29, 63.49, 24.02, 43.54, 51.55, 61.07]
+notes = "[L*, a*, b*, C*, h] of direct and alum-in-bath dyeings; D65, 10 degrees."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 95000.0, max = 105000.0 }
+
+[[properties]]
+id = "org1d.colour.mesrar_wool"
+record = "material.wool_cloth"
+quantity = "cielab_l_a_b"
+unit = "1"
+source = "mesrar-2023"
+locator = "Mesrar et al. (2023), Table 3 (page image)"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [31.45, 39.6, 25.18, 29.48, 37.0, 22.64, 16.35, 10.22, 4.03, 15.23, 6.39, 1.62, 15.4, 5.41, 0.27, 26.71, 22.6, 11.57]
+notes = "[L*, a*, b*] of alum 2, 5, 10 % and FeSO4 2, 5, 10 %; D65, 10 degrees."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 95000.0, max = 105000.0 }
+
+[[properties]]
+id = "org1d.colour.sutlovic_wool"
+record = "material.wool_cloth"
+quantity = "cie_l_c_h"
+unit = "1, 1, degree"
+source = "sutlovic-2024"
+locator = "Sutlovic et al. (2024), Table 3 (page image)"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [54.12, 52.13, 47.79, 58.57, 54.24, 45.68, 41.44, 25.12, 41.26, 56.16, 29.43, 28.52, 72.18, 36.29, 60.83, 59.8, 24.74, 60.79, 60.62, 29.13, 39.16, 62.89, 39.54, 44.34, 59.23, 24.87, 48.21]
+notes = "[L*, C*, h] of none, alum, ferrous sulphate at pH 4, then 7, then 8; D65, observer not stated."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 95000.0, max = 105000.0 }
+
+[[properties]]
+id = "org1d.fastness.abouelmaaty_wool"
+record = "material.wool_cloth"
+quantity = "grey_scale_fastness_grade_bounds"
+unit = "grade"
+source = "abouelmaaty-2023"
+locator = "Abou Elmaaty et al. (2023), Table 3"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [4.0, 5.0, 5.0, 5.0, 4.0, 4.0, 4.0, 5.0, 4.0, 4.0, 4.0, 5.0, 4.0, 5.0, 4.0, 5.0, 5.0, 5.0, 4.0, 4.0, 4.0, 5.0, 4.0, 4.0, 4.0, 4.0, 4.0, 5.0, 4.0, 5.0, 5.0, 5.0, 4.0, 4.0, 4.0, 5.0, 4.0, 4.0, 4.0, 4.0, 4.0, 5.0, 4.0, 5.0, 5.0, 5.0, 4.0, 5.0, 4.0, 5.0, 4.0, 5.0, 4.0, 5.0, 4.0, 4.0]
+notes = "[low, high] for washing change, staining, change and staining after 5 washes, rubbing wet and dry, light; rows no mordant 2, 4, 6 % and alum 4 %."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 95000.0, max = 105000.0 }
+
+[[properties]]
+id = "org1d.fastness.cai_cotton"
+record = "material.cotton_cloth"
+quantity = "grey_scale_fastness_grade_bounds"
+unit = "grade"
+source = "cai-2021"
+locator = "Cai et al. (2021), Table 4"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [2.0, 3.0, 2.0, 2.0, 2.0, 2.0, 3.0, 3.0, 2.0, 3.0, 2.0, 3.0, 3.0, 3.0, 3.0, 3.0, 1.0, 2.0, 3.0, 4.0, 3.0, 4.0, 3.0, 3.0, 4.0, 4.0, 4.0, 4.0, 4.0, 4.0, 4.0, 4.0, 4.0, 4.0, 2.0, 3.0]
+notes = "[low, high] for rubbing dry and wet, washing change, staining of cotton, wool, acrylic, polyester and nylon, light; direct then alum."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 95000.0, max = 105000.0 }
+
+[[bindings]]
+namespace = "org1"
+key = "wool_cloth"
+record = "material.wool_cloth"
+
+[[bindings]]
+namespace = "org1"
+key = "cotton_cloth"
+record = "material.cotton_cloth"
+
+[[bindings]]
+namespace = "org1"
+key = "madder_root"
+record = "material.madder_root"
+
+[[bindings]]
+namespace = "org1"
+key = "alizarin_paste"
+record = "material.alizarin_paste"

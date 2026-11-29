@@ -40,7 +40,8 @@ fn complete_names_bindings_permissions_and_unchanged_models() {
     // coal-tar, ethanol-water and heat tables checked against their page
     // images (docs/core/ORG1c.md), (ORG1e) the 1904 specific-gravity table and
     // (ELEC2b) the public domain ICT vol. VI conductivity tables and Allmand
-    // 1912.
+    // 1912, and (ORG1d) the public-domain dyeing books and the CC BY madder
+    // colour and fastness measurements (docs/core/ORG1d-1.md).
     for p in a.properties().filter(|p| !p.legacy) {
         assert_eq!(p.permission, Permission::Cleared);
         assert!(
@@ -55,6 +56,13 @@ fn complete_names_bindings_permissions_and_unchanged_models() {
                 "smithsonian-1904",
                 "ict-vol6-1929",
                 "allmand-1912",
+                // ORG1d.
+                "hummel-1885",
+                "matthews-1920",
+                "abouelmaaty-2023",
+                "cai-2021",
+                "mesrar-2023",
+                "sutlovic-2024",
             ]
             .contains(&p.source.as_str()),
             "{}",
