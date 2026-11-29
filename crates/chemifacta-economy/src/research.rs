@@ -186,7 +186,7 @@ fn priced(
         let (category, price) = match kind {
             "reagent" => (
                 LedgerCategory::Reagent,
-                match crate::reagent_price(&economy.data.config, item) {
+                match crate::reagent_price(&economy.data, item) {
                     Ok(p) => p,
                     Err(EconomyError::UnknownPrice(_)) => *config
                         .materials
@@ -198,7 +198,7 @@ fn priced(
             ),
             "raw" => (
                 LedgerCategory::FuelAndRawMaterial,
-                crate::operating_price(&economy.data.config, item).map_err(error)?,
+                crate::operating_price(&economy.data, item).map_err(error)?,
             ),
             _ => return Err(error("work material kind")),
         };

@@ -1065,6 +1065,15 @@ regional_inventory.soda_market.note_day,同じ日にたくさん売るほど、1
 regional_inventory.soda_market.note_incumbents,値段が下がると、費用の高い在来の生産者から作るのをやめます。
 regional_inventory.soda_market.remote,遠隔の市場の今日の取引 %s kg
 regional_inventory.soda_market.note_remote,ほかの港からの輸出も、遠隔の市場の値段を下げます。
+regional_inventory.market_item.sulfuric_acid,硫酸
+regional_inventory.market_item.ammonia,アンモニア
+regional_inventory.sulfuric_acid_market.incumbents_title,在来の生産者（硫酸）
+regional_inventory.ammonia_market.incumbents_title,在来の生産者（アンモニア）
+regional_inventory.sulfuric_acid_market.outside,外からの硫酸（緑礬法）%s 銀/kg
+regional_inventory.ammonia_market.outside,輸入の硇砂 %s 銀/kg（NH₃ として）
+regional_inventory.sulfuric_acid_market.note_outside,在来の生産者の能力を超えて買うと、外からの高い品を買うことになります。
+regional_inventory.merchant_average.sulfuric_acid,買った硫酸の平均 %s 銀/kg（外からの分 %s %%）
+regional_inventory.merchant_average.ammonia,買ったアンモニアの平均 %s 銀/kg（外からの分 %s %%）
 regional_inventory.sell_export.button,閉じる
 regional_inventory.sell_market.text,この操作はいまはできません。
 regional_inventory.sell_market.dialog_dialog_text,%s %s を %s の市場で売ります。推定価格は %s（純度 %s）。運ぶのに %d 日かかります。
@@ -3201,8 +3210,8 @@ location_study.build_ui.notice_ammonium_sulfate,△ 価格と費用は、19 世�
 location_study.superphosphate.unestimated,過リン酸石灰の費用は、リン酸の原料を分析するまで見積もれません。
 location_study.ammonium_sulfate.unestimated_liquor,硫安の費用は、アンモニア水を分析するまで見積もれません。
 location_study.ammonium_sulfate.no_coke_ovens,この地域にコークス炉がないため、硫安の費用は見積もれません。
-location_study.superphosphate.note,リン鉱石と骨灰は市場の値段、硫酸は都市の基準の値段で数えています。
-location_study.ammonium_sulfate.note,硫酸は都市の基準の値段で数えています。
+location_study.superphosphate.note,硫酸は、この工場の 1 日の量を都市の市場で買ったときの平均の値段で数えています。
+location_study.ammonium_sulfate.note,硫酸は、この工場の 1 日の量を都市の市場で買ったときの平均の値段で数えています。
 location_study.build_details.superphosphate_button,この場所に過リン酸石灰工場を建てる
 location_study.build_details.ammonium_sulfate_button,この場所に硫安工場を建てる
 works.name.power_house,動力所

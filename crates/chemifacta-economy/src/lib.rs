@@ -25,6 +25,11 @@ pub mod regional;
 pub mod research;
 mod residual;
 pub use residual::ResidualSettings;
+mod chemical_market;
+pub use chemical_market::{
+    ChemicalMarketSettings, ChemicalMarketView, ChemicalSettings, ChemicalView, MerchantBook,
+    MerchantChemical, MerchantLot,
+};
 mod iron_market;
 pub use iron_market::{COMPONENT as PIG_IRON, IncumbentBand, PigIronSettings, PigIronView};
 mod ceramics_market;
@@ -460,6 +465,24 @@ enum Command {
         fertilizer_soil: Option<RegionSoilProfile>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         soap_hardness_mg_l: Option<f64>,
+        /// ECON2b-1: the city's acid freight when the merchant chemical
+        /// markets have started.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        acid_freight_per_kg: Option<f64>,
+    },
+    /// ECON2b-1: the merchant's sulfuric acid and ammonia become two-sided
+    /// model A markets (a new game at its start, an older save on its next
+    /// day).
+    AdoptChemicalMarkets {
+        settings: Box<ChemicalMarketSettings>,
+        /// Each open city's acid freight (BAL7b F2), silver per kg.
+        acid_freight: Vec<(u32, f64)>,
+    },
+    /// ECON2b-1: what a region's works bought from their merchant today.
+    MerchantPurchase {
+        region: u32,
+        chemical: MerchantChemical,
+        micrograms: u64,
     },
     /// ECON1b: a save that began with P7 starts model A (soda ash) today.
     AdoptResidualMarket {
@@ -842,18 +865,112 @@ impl Economy {
         fertilizer_soil: Option<RegionSoilProfile>,
         soap_hardness_mg_l: Option<f64>,
     ) -> Result<(), EconomyError> {
+        self.open_city_market_with_freight(
+            region,
+            settings,
+            fertilizer_soil,
+            soap_hardness_mg_l,
+            0.0,
+        )
+    }
+
+    /// `open_city_market_with_region_data` with the city's acid freight
+    /// (ECON2b-1; recorded only once the merchant chemical markets have
+    /// started).
+    pub fn open_city_market_with_freight(
+        &mut self,
+        region: u32,
+        settings: CityMarketSettings,
+        fertilizer_soil: Option<RegionSoilProfile>,
+        soap_hardness_mg_l: Option<f64>,
+        acid_freight_per_kg: f64,
+    ) -> Result<(), EconomyError> {
         let soap_hardness_mg_l = if self.soap_market_started() {
             soap_hardness_mg_l
         } else {
             None
         };
+        let acid_freight_per_kg = self
+            .chemical_markets_started()
+            .then_some(acid_freight_per_kg);
         self.commit(Command::OpenCityMarket {
             region,
             settings,
             fertilizer_soil,
             soap_hardness_mg_l,
+            acid_freight_per_kg,
         })?;
         Ok(())
+    }
+
+    /// ECON2b-1: whether `adopt_chemical_markets` would start the merchant
+    /// chemical markets (a game with the demand model that has not).
+    pub fn chemical_markets_pending(&self) -> bool {
+        self.data
+            .state
+            .market
+            .as_ref()
+            .is_some_and(|m| m.chemicals.is_none())
+    }
+
+    pub fn chemical_markets_started(&self) -> bool {
+        chemical_market::markets(&self.data).is_some()
+    }
+
+    /// ECON2b-1: start the merchant's sulfuric acid and ammonia markets in
+    /// every open city, with the bundled settings captured in one replayed
+    /// command; `acid_freight` gives each open city's acid freight (absent:
+    /// none). Returns whether they started.
+    pub fn adopt_chemical_markets(
+        &mut self,
+        acid_freight: &std::collections::BTreeMap<u32, f64>,
+    ) -> Result<bool, EconomyError> {
+        if !self.chemical_markets_pending() {
+            return Ok(false);
+        }
+        self.commit(Command::AdoptChemicalMarkets {
+            settings: Box::new(ChemicalMarketSettings::bundled()?),
+            acid_freight: acid_freight
+                .iter()
+                .filter(|(region, _)| self.has_city_market(**region))
+                .map(|(&region, &value)| (region, value))
+                .collect(),
+        })?;
+        Ok(true)
+    }
+
+    /// ECON2b-1: the region's merchant market as its works meet it today
+    /// (None: before the markets, or without a city market).
+    pub fn merchant_day_book(&self, region: u32) -> Option<MerchantBook> {
+        chemical_market::book(&self.data, region, chemical_market::BookBasis::Day)
+    }
+
+    /// ECON2b-1: the region's merchant market for the quote of a new works:
+    /// today's sales, after the works already there have bought as they did
+    /// on the previous day.
+    pub fn merchant_quote_book(&self, region: u32) -> Option<MerchantBook> {
+        chemical_market::book(&self.data, region, chemical_market::BookBasis::Quote)
+    }
+
+    /// ECON2b-1: record what the region's works bought today (booked
+    /// silver is posted apart, as every works' purchase).
+    pub fn record_merchant_purchase(
+        &mut self,
+        region: u32,
+        chemical: MerchantChemical,
+        micrograms: u64,
+    ) -> Result<(), EconomyError> {
+        self.commit(Command::MerchantPurchase {
+            region,
+            chemical,
+            micrograms,
+        })?;
+        Ok(())
+    }
+
+    /// ECON2b-1: the city's merchant chemical markets (for the screens).
+    pub fn chemical_market_view(&self, region: u32) -> Option<ChemicalMarketView> {
+        chemical_market::view(&self.data, region)
     }
 
     /// ECON1b: start model A (soda ash in every city market and the shared
@@ -1473,13 +1590,13 @@ impl Economy {
     }
 
     pub fn charge_operating(&mut self, item: &str, kg: f64) -> Result<LedgerEntry, EconomyError> {
-        let price = operating_price(&self.data.config, item)?;
+        let price = operating_price(&self.data, item)?;
         let amount = quantity_cost(kg, price)?;
         self.expense(LedgerCategory::FuelAndRawMaterial, amount, item)
     }
 
     pub fn charge_reagent(&mut self, formula: &str, mol: f64) -> Result<LedgerEntry, EconomyError> {
-        let price = reagent_price(&self.data.config, formula)?;
+        let price = reagent_price(&self.data, formula)?;
         let amount = quantity_cost(mol, price)?;
         self.expense(LedgerCategory::Reagent, amount, formula)
     }
@@ -1802,6 +1919,7 @@ fn apply(data: &mut SaveData, command: &Command) -> Result<ResultData, EconomyEr
             settings,
             fertilizer_soil,
             soap_hardness_mg_l,
+            acid_freight_per_kg,
         } => {
             market::open_city(
                 data,
@@ -1809,7 +1927,23 @@ fn apply(data: &mut SaveData, command: &Command) -> Result<ResultData, EconomyEr
                 settings.clone(),
                 fertilizer_soil.clone(),
                 *soap_hardness_mg_l,
+                *acid_freight_per_kg,
             )?;
+            Ok(ResultData::Updated)
+        }
+        Command::AdoptChemicalMarkets {
+            settings,
+            acid_freight,
+        } => {
+            chemical_market::adopt(data, (**settings).clone(), acid_freight)?;
+            Ok(ResultData::Updated)
+        }
+        Command::MerchantPurchase {
+            region,
+            chemical,
+            micrograms,
+        } => {
+            chemical_market::record_purchase(data, *region, *chemical, *micrograms)?;
             Ok(ResultData::Updated)
         }
         Command::AdoptResidualMarket { settings } => {
@@ -2539,13 +2673,17 @@ fn quote(
     component: &str,
     inventory: &[ChemicalAmount],
 ) -> Result<MarketQuote, EconomyError> {
-    let base_price_per_kg = data
+    let mut base_price_per_kg = data
         .config
         .market_prices
         .iter()
         .find(|p| p.component == component)
         .ok_or_else(|| EconomyError::UnknownPrice(component.into()))?
         .silver_per_kg;
+    // ECON2b-1: sulfuric acid's reference price of the merchant markets.
+    if let Some(p0) = chemical_market::base_price(data, 1, component) {
+        base_price_per_kg = p0;
+    }
     let (mass_kg, purity) = buyer_assay(data, component, inventory)?;
     let quality_coefficient = purity.value.clamp(0.0, 1.0);
     let quantity = mass_kg.value.max(0.0) * quality_coefficient;
@@ -2600,7 +2738,10 @@ fn city_quote(
     inventory: &[ChemicalAmount],
 ) -> Result<MarketQuote, EconomyError> {
     let city = market::city(data, region)?;
-    let base_price_per_kg = city.settings.base_price(data, component)?;
+    let base_price_per_kg = match chemical_market::base_price(data, region, component) {
+        Some(p0) => p0,
+        None => city.settings.base_price(data, component)?,
+    };
     let (mass_kg, purity) = buyer_assay(data, component, inventory)?;
     let quality_coefficient = purity.value.clamp(0.0, 1.0);
     let quantity = mass_kg.value.max(0.0) * quality_coefficient;
@@ -2723,7 +2864,12 @@ fn city_export_quote(
 /// An operating price of the save's configuration; an item added after the
 /// save was written (CH1b: the lead-chamber raw materials) takes the bundled
 /// price. The amount is booked in the replay log, so replay never reads it.
-fn operating_price(config: &EconomyConfig, item: &str) -> Result<f64, EconomyError> {
+/// ECON2b-1: the merchant chemical markets' prices come first once adopted.
+fn operating_price(data: &SaveData, item: &str) -> Result<f64, EconomyError> {
+    if let Some(price) = chemical_market::operating_price(data, item) {
+        return Ok(price);
+    }
+    let config = &data.config;
     if let Some(p) = config.operating_prices.iter().find(|p| p.item == item) {
         return Ok(p.silver_per_kg);
     }
@@ -2737,9 +2883,12 @@ fn operating_price(config: &EconomyConfig, item: &str) -> Result<f64, EconomyErr
 
 /// A reagent price of the save's configuration, else the bundled one (as
 /// `operating_price`).
-fn reagent_price(config: &EconomyConfig, formula: &str) -> Result<f64, EconomyError> {
+fn reagent_price(data: &SaveData, formula: &str) -> Result<f64, EconomyError> {
     let target = config::parse_formula(formula)?;
-    for c in [config, &EconomyConfig::bundled()?] {
+    if let Some(price) = chemical_market::reagent_price(data, &target)? {
+        return Ok(price);
+    }
+    for c in [&data.config, &EconomyConfig::bundled()?] {
         for p in &c.reagent_prices {
             if config::parse_formula(&p.formula)? == target {
                 return Ok(p.silver_per_mol);

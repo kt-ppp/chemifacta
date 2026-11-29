@@ -117,6 +117,10 @@ struct IndustryState {
     /// SALT1b-3: the city merchant's salt design (sulfate route), from that
     /// environment's lake; built on first use. Never saved.
     merchant_salt: std::sync::OnceLock<Option<chemifacta_process::soda::SaltFeedDesign>>,
+    /// ECON2b-1: the region's merchant chemical market of today, which the
+    /// sandbox study prices purchased acid from (None: the demo, or a game
+    /// before the markets).
+    merchant_market: Option<chemifacta_economy::MerchantBook>,
     /// CH1c-2.1: the region's own freight network of today (the public map
     /// and the lines the player built, as the construction quote routes over
     /// it). Set only on the sandbox screen; the demo compares on the public
@@ -223,6 +227,7 @@ impl IndustryState {
             model: ProcessModel::soda().map_err(reason)?,
             environment: Default::default(),
             merchant_salt: Default::default(),
+            merchant_market: None,
             actual_network: None,
         })
     }
@@ -388,6 +393,7 @@ impl IndustryState {
         } else {
             self.merchant_salt()?
         };
+        let market = self.merchant_market.as_ref();
         let stage = |i: usize| {
             let (recovery, conditions) = if i == 0 {
                 (options.recovery_before, options.before_conditions)
@@ -405,6 +411,7 @@ impl IndustryState {
                 estimate(&predictions[i]),
                 limestone(&limestones[i]),
                 salt.as_ref(),
+                market,
             )
         };
         // PERF3c (a): the two stages are independent (their caches are
@@ -1125,6 +1132,37 @@ impl Intakes<'_> {
     }
 }
 
+/// ECON2b-1: `evaluator`'s costs with the plan's purchased acid at the mean
+/// price of its day's lot added to today's merchant market (unchanged
+/// without a market or for a plan that buys no acid).
+fn merchant_acid_costs(
+    evaluator: &Evaluator<'_>,
+    plan: &ProcessPlan,
+    market: Option<&chemifacta_economy::MerchantBook>,
+) -> Result<Costs, String> {
+    let mut costs = evaluator.costs.clone();
+    let Some(market) = market else {
+        return Ok(costs);
+    };
+    let kg_per_day = plan
+        .demands
+        .iter()
+        .filter(|d| d.material == Material::SulfuricAcid)
+        .map(|d| d.mass_kg_per_t)
+        .sum::<f64>()
+        * evaluator.product_t_per_day;
+    if kg_per_day > 0.0 {
+        costs.sulfuric_acid_per_kg = market
+            .quote(
+                chemifacta_economy::MerchantChemical::SulfuricAcid,
+                kg_per_day,
+            )
+            .map_err(reason)?
+            .silver_per_kg;
+    }
+    Ok(costs)
+}
+
 impl Stage {
     #[allow(clippy::too_many_arguments)] // One stage's inputs and the intake rule.
     fn evaluate(
@@ -1138,6 +1176,7 @@ impl Stage {
         estimate: Option<f64>,
         limestone: Option<(f64, chemifacta_industry::LimestoneBasis)>,
         salt_feed: Option<&chemifacta_process::soda::SaltFeedDesign>,
+        market: Option<&chemifacta_economy::MerchantBook>,
     ) -> Result<Self, String> {
         let mut settings = SodaSettings {
             ammonia_recovery: recovery,
@@ -1260,7 +1299,12 @@ impl Stage {
             rejected: Vec::new(),
         };
         for plan in plans {
-            let set = intakes.evaluate(evaluator, &plan, candidates)?;
+            let costs = merchant_acid_costs(evaluator, &plan, market)?;
+            let evaluator = Evaluator {
+                costs: &costs,
+                ..*evaluator
+            };
+            let set = intakes.evaluate(&evaluator, &plan, candidates)?;
             let missing: Vec<_> = plan
                 .demands
                 .iter()
@@ -1883,6 +1927,7 @@ impl IndustrySession {
             // `synchronize_transport`.
             state.actual_network = None;
             state.merchant_salt = Default::default();
+            state.merchant_market = None;
             Ok(json!({"ok":true}))
         })())
     }
@@ -1902,9 +1947,11 @@ impl IndustrySession {
             let network = economy.bind().region_freight_network(&world, region)?;
             // SALT1b-3: the merchant's salt from the planet's live lake.
             let salt = economy.bind().region_merchant_salt_design(&world, region)?;
+            let market = economy.bind().region_merchant_market(&world, region)?;
             let state = self.state_mut()?;
             state.actual_network = Some(network);
             state.merchant_salt = std::sync::OnceLock::from(salt);
+            state.merchant_market = market;
             Ok(json!({"ok":true}))
         })())
     }
@@ -1922,6 +1969,7 @@ impl IndustrySession {
                 model: ProcessModel::soda().map_err(reason)?,
                 environment: Default::default(),
                 merchant_salt: Default::default(),
+                merchant_market: None,
                 actual_network: None,
             };
             let view = state.evaluate_known(&Options::default(), notebook.bind().notebook())?;
@@ -1958,6 +2006,7 @@ impl IndustrySession {
                 model: ProcessModel::soda().map_err(reason)?,
                 environment: Default::default(),
                 merchant_salt: Default::default(),
+                merchant_market: None,
                 actual_network: None,
             };
             Ok(self.opened(state))
@@ -2051,7 +2100,7 @@ impl IndustrySession {
         let work = match prepared {
             Ok((snapshot, planet, options, notebook)) => {
                 crate::background::Background::spawn("comparison", move || {
-                    let (network, salt) =
+                    let (network, salt, merchant_market) =
                         crate::economy_session::comparison_transport(&planet, region)?;
                     drop(planet);
                     let state = IndustryState {
@@ -2060,6 +2109,7 @@ impl IndustrySession {
                         model: ProcessModel::soda().map_err(reason)?,
                         environment: Default::default(),
                         merchant_salt: std::sync::OnceLock::from(salt),
+                        merchant_market,
                         actual_network: Some(network),
                     };
                     let view = state.evaluate_known(&options, &notebook)?;
@@ -2138,6 +2188,7 @@ impl IndustrySession {
                 model: ProcessModel::soda().map_err(reason)?,
                 environment: Default::default(),
                 merchant_salt: Default::default(),
+                merchant_market: None,
                 actual_network: None,
             };
             let view = state.evaluate(&Options::default())?;
@@ -2689,6 +2740,7 @@ mod tests {
             None,
             None,
             None,
+            None,
         )
         .unwrap();
         let best = stage.best().unwrap();
@@ -2863,6 +2915,7 @@ mod tests {
             &map.candidates,
             &options,
             0.995,
+            None,
             None,
             None,
             None,
@@ -3048,6 +3101,7 @@ mod tests {
             model: ProcessModel::soda().unwrap(),
             environment: Default::default(),
             merchant_salt: Default::default(),
+            merchant_market: None,
             actual_network: None,
         };
         let coastal_value = coastal
@@ -3346,6 +3400,7 @@ mod tests {
                     c.map(model_recovery),
                     None,
                     None,
+                    None,
                 )
                 .unwrap()
             })
@@ -3523,6 +3578,7 @@ mod tests {
                 model: ProcessModel::soda().unwrap(),
                 environment: Default::default(),
                 merchant_salt: Default::default(),
+                merchant_market: None,
                 actual_network: None,
             };
             let mut runtime_region = region.clone();
@@ -3661,6 +3717,7 @@ mod tests {
             model: ProcessModel::soda().unwrap(),
             environment: Default::default(),
             merchant_salt: Default::default(),
+            merchant_market: None,
             actual_network: None,
         };
         let own = state(&region).merchant_salt().unwrap();
@@ -3705,6 +3762,7 @@ mod tests {
             model: ProcessModel::soda().unwrap(),
             environment: Default::default(),
             merchant_salt: Default::default(),
+            merchant_market: None,
             actual_network: None,
         };
         let conditions = RecoveryConditions::default();
@@ -4495,6 +4553,7 @@ mod tests {
             model: ProcessModel::soda().unwrap(),
             environment: Default::default(),
             merchant_salt: Default::default(),
+            merchant_market: None,
             actual_network: None,
         };
         let conditions = RecoveryConditions::default();
@@ -4590,6 +4649,7 @@ mod tests {
             model: ProcessModel::soda().unwrap(),
             environment: Default::default(),
             merchant_salt: Default::default(),
+            merchant_market: None,
             actual_network: None,
         };
         let v_day2 = day2_state.evaluate_known(&solvay_only, &note).unwrap();
@@ -4604,6 +4664,7 @@ mod tests {
             model: ProcessModel::soda().unwrap(),
             environment: Default::default(),
             merchant_salt: Default::default(),
+            merchant_market: None,
             actual_network: None,
         };
         let v_day5 = day5_state.evaluate_known(&solvay_only, &note).unwrap();
@@ -4642,6 +4703,7 @@ mod tests {
             model: ProcessModel::soda().unwrap(),
             environment: Default::default(),
             merchant_salt: Default::default(),
+            merchant_market: None,
             actual_network: None,
         };
         let v_mut = mut_state.evaluate_known(&solvay_only, &note).unwrap();
@@ -4664,6 +4726,7 @@ mod tests {
             model: ProcessModel::soda().unwrap(),
             environment: Default::default(),
             merchant_salt: Default::default(),
+            merchant_market: None,
             actual_network: None,
         };
         let plateau_view = plateau_state.evaluate_known(&solvay_only, &note).unwrap();

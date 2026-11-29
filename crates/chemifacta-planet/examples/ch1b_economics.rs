@@ -12,10 +12,15 @@
 //! cost (crew, raw materials at the source or the merchant, freight, waste,
 //! external heat) + OPS1 upkeep + construction / 10 years, over the acid the
 //! true model makes (a design analysis, not the player's estimate). Nothing is
-//! tuned: every price and rule is the game's (BAL2, BAL6, CH1b).
-use chemifacta_economy::regional::{
-    AcidSupply, FactoryDesign, FactoryQuote, FactorySize, LeadChamberPilotConditions,
-    MerchantPrices, RegionalIndustry,
+//! tuned: every price and rule is the game's (BAL2, BAL6, CH1b). The merchant's
+//! acid is bought from the city's untouched market (ECON2b), as the works'
+//! quote does: a planet of the same seed with Gram and Tal opened supplies it.
+use chemifacta_economy::{
+    Economy, LedgerCategory,
+    regional::{
+        AcidSupply, FactoryDesign, FactoryQuote, FactorySize, LeadChamberPilotConditions,
+        MerchantPrices, RegionalIndustry,
+    },
 };
 use chemifacta_industry::{Material, public::PublicScenario, scenario::fully_surveyed_knowledge};
 use chemifacta_lab::sulfuric_acid::{AbsorberDesign, ContactorDesign, SulfurSource};
@@ -43,6 +48,24 @@ fn city_node(region: &Region) -> chemifacta_logistics::NodeId {
         .find(|n| n.position == city)
         .unwrap()
         .id
+}
+
+/// A planet of `seed` with Gram and Tal opened and nothing built: its cities'
+/// merchant chemical markets.
+fn markets(config: &PlanetConfig, seed: u64) -> World {
+    let mut economy = Economy::new(seed).unwrap();
+    economy
+        .credit(LedgerCategory::Sale, 100_000_000, "example capital")
+        .unwrap();
+    let mut world = World::new(config.clone(), seed, economy).unwrap();
+    for (number, _) in REGIONS.into_iter().filter(|r| r.0 != HOME_REGION) {
+        world.send_expedition(number).unwrap();
+        while world.knowledge().region(number).unwrap().stage != KnowledgeStage::Surveyed {
+            world.advance_day().unwrap();
+        }
+        world.establish(number, BaseKind::FactorySite).unwrap();
+    }
+    world
 }
 
 /// Silver a day: running + upkeep + construction over 10 years.
@@ -92,6 +115,7 @@ fn main() {
         .unwrap_or(0x4348454d);
     let config = PlanetConfig::bundled().unwrap();
     let catalog = chemifacta_logistics::Catalog::bundled().unwrap();
+    let planet = markets(&config, seed);
     println!("seed {seed:#x}");
     println!(
         "| region | source | towers | merchant nitre silver/kg | acid t/day | H2SO4 % | construction | silver/t H2SO4 | of which nitre | nitre from | nitre at the deposit price: silver/t |"
@@ -99,7 +123,11 @@ fn main() {
     let mut own_acid = Vec::new();
     for (number, name) in REGIONS {
         let freight = InterRegionNetwork::export_freight(&config, &catalog, number).unwrap();
-        let prices = MerchantPrices::with_import_freight(freight.freight_per_kg).unwrap();
+        let mut prices = MerchantPrices::with_import_freight(freight.freight_per_kg).unwrap();
+        let city_prices = planet.merchant_prices(number).unwrap();
+        prices.sulfuric_acid_per_kg = city_prices.sulfuric_acid_per_kg;
+        prices.sulfuric_acid_freight_per_kg = city_prices.sulfuric_acid_freight_per_kg;
+        prices.market = city_prices.market;
         let mut region = surveyed(&config, seed, number);
         let runtime = RegionalIndustry::new(&mut region).unwrap();
         let city = city_node(&region);
@@ -165,7 +193,7 @@ fn main() {
                         Material::Sulfur => 6.3,
                         Material::Pyrite => 1.8036,
                         Material::Nitre => 7.2995,
-                        Material::SulfuricAcid => 6.0,
+                        Material::SulfuricAcid => prices.sulfuric_acid_per_kg,
                         _ => 0.001,
                     });
                     let freight = f.route.cost_microcredits as f64 / 1e6;
@@ -200,28 +228,30 @@ fn main() {
             FactorySize::Pilot,
             1.0,
             None,
-            Some(prices),
+            Some(prices.clone()),
         );
         match sulfate {
             Ok(q) => {
                 let t = q.product_kg_per_day / 1000.0;
-                let acid = q
+                let feed = q
                     .feeds
                     .iter()
                     .find(|f| f.material == Material::SulfuricAcid)
-                    .map(|f| f.daily_stock.total().unwrap().0 as f64 / 1e9 / t)
-                    .unwrap_or(0.0);
+                    .unwrap();
+                let acid = feed.daily_stock.total().unwrap().0 as f64 / 1e9 / t;
+                // The market's mean price over the works' day of acid.
+                let paid = feed.silver_per_kg.unwrap_or(prices.sulfuric_acid_per_kg);
                 assert_eq!(q.acid_supply, Some(AcidSupply::Merchant));
                 let merchant = daily(&q) / t;
                 for &(n, _, source, own_per_kg, strength) in
                     own_acid.iter().filter(|o| o.0 == number)
                 {
-                    // Own acid replaces the merchant's 6 silver/kg (same node:
-                    // no freight); its water is boiled off at the works.
+                    // Own acid replaces the merchant's (same node: no
+                    // freight); its water is boiled off at the works.
                     let vent = acid * (1.0 - strength) / strength * 2.4426e-3 * 10.0;
-                    let own = merchant - acid * 6.0 + acid * own_per_kg + vent;
+                    let own = merchant - acid * paid + acid * own_per_kg + vent;
                     println!(
-                        "SULFATE {name} ({n}): {acid:.1} kg H2SO4/t; merchant acid {merchant:.0} silver/t Na2CO3; own acid ({source:?}, towers, {:.0} silver/t H2SO4) {own:.0} silver/t (change {:+.0})",
+                        "SULFATE {name} ({n}): {acid:.1} kg H2SO4/t at {paid:.2} silver/kg; merchant acid {merchant:.0} silver/t Na2CO3; own acid ({source:?}, towers, {:.0} silver/t H2SO4) {own:.0} silver/t (change {:+.0})",
                         own_per_kg * 1000.0,
                         own - merchant
                     );
