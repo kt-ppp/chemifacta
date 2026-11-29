@@ -163,6 +163,7 @@ func _check_upstream_saved_text() -> void:
 	check(SavedText.display(SavedText.organic_prediction_stages(3.0)) == _t("saved_text.organic.prediction_stages").format({"value": "3.0"}), "Organic stage prediction uses catalog wording")
 	# ELEC2c salt electrolysis saved-text methods and the efficiency prediction.
 	check(SavedText.display(SavedText.SALT_ELECTROLYSIS.format({"anode": "magnetite"})) == _t("saved_text.salt.electrolysis").format({"anode": _t("salt_panel.anode.magnetite")}) and SavedText.display(SavedText.SALT_GAS) == _t("saved_text.salt.gas"), "Salt run and gas methods translate")
+	check(not SavedText.SALT_ELECTROLYSIS.contains(" ") and not _t("saved_text.salt.electrolysis").contains(" "), "The salt run method has no space before the anode word")
 	check(SavedText.display(SavedText.SALT_CATHOLYTE) == _t("saved_text.salt.catholyte") and SavedText.display(SavedText.SALT_BLEACH) == _t("saved_text.salt.bleach") and SavedText.display(SavedText.SALT_CHLORINE) == _t("saved_text.salt.chlorine"), "Salt analysis originals translate")
 	check(SavedText.display(SavedText.salt_prediction_efficiency(74.0)) == _t("saved_text.salt.prediction_efficiency").format({"value": "74.0"}), "Salt efficiency prediction uses catalog wording")
 	check(SavedText.panel_name("chlor-alkali") == _t("elec_panel.title") and SavedText.action_name("salt_titrate") == _t("salt_panel.titrate") and SavedText.action_name("salt_run") == _t("salt_panel.run"), "The salt tab's work is named for the electricity screen")

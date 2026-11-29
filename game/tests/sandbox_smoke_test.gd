@@ -1958,7 +1958,7 @@ func salt() -> void:
 	elec2c_brines(view)
 	check(view.draft_action(view._draft_steps()) == "salt_brine", "ELEC2c brine work")
 	await elec2c_work(view, "two brines")
-	check(met1c_text(view.results).contains(tr("salt_panel.name.brine")), "ELEC2c the brines are weighed")
+	check(met1c_text(view.results).contains(tr("salt_panel.name.brine_numbered") % 1) and met1c_text(view.results).contains(tr("salt_panel.name.brine_numbered") % 2), "ELEC2c the brines are weighed, each by its number")
 	elec2c_assemble(view, tr("salt_panel.name.carbon_anode"), tr("salt_panel.name.iron_cathode"), 400.0)
 	check((view.find_child("SaltCatholyteGramsLabel", true, false) as Label).text == tr("salt_panel.input.catholyte") % elec2c_number(view.catholyte_grams.value), "ELEC2c the catholyte input names its grams")
 	view._operations_scroll.scroll_vertical = 0
@@ -2032,7 +2032,8 @@ func salt() -> void:
 	elec2c_choose(view.source_choice, tr("salt_panel.name.powder"), "powder")
 	elec2c_press(view, "SaltObserveLot")
 	await elec2c_work(view, "looking at the powder")
-	check(elec2c_batch_text(view).contains(tr("salt_panel.obs.white_powder")), "ELEC2c the powder is white")
+	check(elec2c_batch_text(view).contains(tr("salt_panel.obs.white_powder")) and elec2c_batch_text(view).contains(tr("salt_panel.name.powder_numbered") % 1), "ELEC2c the first powder is white")
+	check(met1c_text(view.records).contains(tr("salt_panel.name.powder_numbered") % 1), "ELEC2c the notebook calls the powder by the same number")
 	await view._scroll_to_results()
 	elec2c_clean(view, "bleach")
 	await elec2c_capture("bleach")
@@ -2049,6 +2050,10 @@ func salt() -> void:
 	elec2c_press(view, "SaltTitrate")
 	await elec2c_work(view, "second cell")
 	check(elec2c_find(view, "Efficiency") != null, "ELEC2c the second current efficiency")
+	for key: String in ["anode_gas_numbered", "cathode_gas_numbered", "anolyte_numbered", "catholyte_numbered"]:
+		var second := tr("salt_panel.name." + key) % 2
+		check(view.source_items.any(func(item: Dictionary): return str(item.name) == second), "ELEC2c the second cell's products are numbered: " + second)
+	check(view.source_items.any(func(item: Dictionary): return str(item.name) == tr("salt_panel.name.catholyte_numbered") % 1), "ELEC2c the first catholyte keeps its number")
 	view.role.select(1)
 	check(view.link_evidence().get("ok", false), "ELEC2c efficiency validation linked: " + view.status.text)
 	var cid: int = view._claim_id()

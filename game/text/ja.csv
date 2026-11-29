@@ -3389,9 +3389,15 @@ salt_panel.note.kinetics,電極の反応の速さは暫定の値です。
 salt_panel.note.conductivity,濃い液の伝導度は International Critical Tables（1929）の表から、活量は Pitzer の式から計算しています。
 salt_panel.note.voltage,槽の電圧は史料より低く出ます（母線・気泡・接点の抵抗を数えていません）。
 salt_panel.predict_efficiency,予測する電流効率 %s %%
-saved_text.salt.electrolysis,食塩の電気分解（{anode} の陽極）
+saved_text.salt.electrolysis,食塩の電気分解（{anode}の陽極）
 saved_text.salt.gas,ガスの分析
 saved_text.salt.catholyte,陰極の側の液の滴定
 saved_text.salt.bleach,さらし粉づくり
 saved_text.salt.chlorine,有効塩素の測定
 saved_text.salt.prediction_efficiency,予測する電流効率 {value} %
+salt_panel.name.brine_numbered,食塩水 %d
+salt_panel.name.anode_gas_numbered,陽極のガス %d
+salt_panel.name.cathode_gas_numbered,陰極のガス %d
+salt_panel.name.anolyte_numbered,陽極の側の液 %d
+salt_panel.name.catholyte_numbered,陰極の側の液 %d
+salt_panel.name.powder_numbered,さらし粉 %d

@@ -205,7 +205,7 @@ pub const ORGANIC_GRAVITY: &str = "比重の測定";
 /// records, stored as these originals. `{anode}` is a key (`magnetite`,
 /// `carbon`). The evidence rationales are the catholyte, gas and chlorine
 /// originals.
-pub const SALT_ELECTROLYSIS: &str = "食塩の電気分解（{anode} の陽極）";
+pub const SALT_ELECTROLYSIS: &str = "食塩の電気分解（{anode}の陽極）";
 pub const SALT_GAS: &str = "ガスの分析";
 pub const SALT_CATHOLYTE: &str = "陰極の側の液の滴定";
 pub const SALT_BLEACH: &str = "さらし粉づくり";

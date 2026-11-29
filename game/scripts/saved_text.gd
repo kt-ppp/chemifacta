@@ -213,7 +213,7 @@ const ORGANIC_PREDICTION_STAGES := "予測する理論段 {value} 段"
 const ORGANIC_STILLS := {"retort": "organic_panel.still.retort", "column": "organic_panel.still.column"}
 ## ELEC2c: the salt tab's record methods, rationale and prediction originals
 ## (crates/chemifacta-research/src/saved.rs).
-const SALT_ELECTROLYSIS := "食塩の電気分解（{anode} の陽極）"
+const SALT_ELECTROLYSIS := "食塩の電気分解（{anode}の陽極）"
 const SALT_GAS := "ガスの分析"
 const SALT_CATHOLYTE := "陰極の側の液の滴定"
 const SALT_BLEACH := "さらし粉づくり"

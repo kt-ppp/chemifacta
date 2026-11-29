@@ -3138,7 +3138,7 @@ fn salt_panel_work_names_records_and_verifies_the_current_efficiency() {
     let first_run = work(&mut s, &mut notebook, &mut purse, &mut l, ops, "salt_run");
     assert_eq!(
         method_of(&notebook, first_run),
-        "食塩の電気分解（carbon の陽極）"
+        "食塩の電気分解（carbonの陽極）"
     );
     let first = work(
         &mut s,
@@ -3221,7 +3221,7 @@ fn salt_panel_work_names_records_and_verifies_the_current_efficiency() {
     let second = work(&mut s, &mut notebook, &mut purse, &mut l, ops, "salt_run");
     assert_eq!(
         method_of(&notebook, second),
-        "食塩の電気分解（carbon の陽極）"
+        "食塩の電気分解（carbonの陽極）"
     );
     let (step, at, _) = datum(&notebook, second, CURRENT_EFFICIENCY);
     let validation = EvidenceRole::Validation {

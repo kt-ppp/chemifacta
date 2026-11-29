@@ -32,6 +32,15 @@ const NAMES := {
 	"powder": "salt_panel.name.powder",
 	"offgas": "salt_panel.name.off_gas",
 }
+## Kinds told apart by the order they were made in.
+const NUMBERED := {
+	"brine": "salt_panel.name.brine_numbered",
+	"anodegas": "salt_panel.name.anode_gas_numbered",
+	"cathodegas": "salt_panel.name.cathode_gas_numbered",
+	"anolyte": "salt_panel.name.anolyte_numbered",
+	"catholyte": "salt_panel.name.catholyte_numbered",
+	"powder": "salt_panel.name.powder_numbered",
+}
 const STOCK_ORDER := ["salt", "water", "slaked_lime", "magnetite_anode", "carbon_anode", "iron_cathode"]
 const REFUSALS := {
 	"short": "salt_panel.refusal.short",
@@ -144,7 +153,11 @@ var _pending_text := ""
 var _readings: GDScript
 
 
-static func lot_name(tag: String) -> String:
+## A container's name, numbered when it is one of several of its kind; without
+## a number, the kind (the choices that take the newest of it).
+static func lot_name(tag: String, number: Variant = null) -> String:
+	if NUMBERED.has(tag) and number != null:
+		return str(TranslationServer.translate(NUMBERED[tag])) % int(number)
 	return str(TranslationServer.translate(NAMES[tag])) if NAMES.has(tag) else tag
 
 
@@ -380,7 +393,7 @@ func _containers(bench: Dictionary) -> Array:
 		return x < y)
 	var items: Array = []
 	for lot: Dictionary in lots:
-		items.append({"id": str(lot.id), "tag": str(lot.tag), "name": lot_name(str(lot.tag)), "kg": float(lot.get("kg", 0.0))})
+		items.append({"id": str(lot.id), "tag": str(lot.tag), "name": lot_name(str(lot.tag), lot.get("number")), "kg": float(lot.get("kg", 0.0))})
 	return items
 
 
@@ -988,7 +1001,7 @@ func _render_seen(group: Control, data: Dictionary, prefix: String) -> void:
 			number += 1
 			_line(group, line, "NoteLabel", "%sCell_%d" % [prefix, number])
 		return
-	_line(group, View.salt_observation_text(lot_name(str(data.get("tag", ""))), seen), "NoteLabel", prefix + "Lot")
+	_line(group, View.salt_observation_text(lot_name(str(data.get("tag", "")), data.get("number")), seen), "NoteLabel", prefix + "Lot")
 
 
 func _render_run(group: Control, run: Dictionary, prefix: String) -> void:
@@ -1013,7 +1026,7 @@ func _render_entry(group: Control, kind: String, data: Dictionary, prefix: Strin
 	match kind:
 		"brine":
 			if data.get("balance") is Dictionary:
-				_line(group, _balance_line(lot_name("brine"), data.balance), "MonoLabel", prefix + "Brine")
+				_line(group, _balance_line(lot_name("brine", data.get("number")), data.balance), "MonoLabel", prefix + "Brine")
 		"run":
 			_render_run(group, data, prefix + "Run")
 		"gas":
@@ -1038,7 +1051,7 @@ func _render_entry(group: Control, kind: String, data: Dictionary, prefix: Strin
 				_line(group, tr("salt_panel.reading.current_efficiency") % _reading(data.current_efficiency, 100.0, 1), "MonoLabel", prefix + "Efficiency")
 		"absorb":
 			if data.get("product_balance") is Dictionary:
-				_line(group, _balance_line(lot_name("powder"), data.product_balance), "MonoLabel", prefix + "Powder")
+				_line(group, _balance_line(lot_name("powder", data.get("product_number")), data.product_balance), "MonoLabel", prefix + "Powder")
 			if data.get("temperature_k") is Dictionary:
 				_line(group, tr("salt_panel.obs.temperature") % _temperature(data.temperature_k), "MonoLabel", prefix + "PowderTemperature")
 		"assay":
@@ -1050,7 +1063,7 @@ func _render_entry(group: Control, kind: String, data: Dictionary, prefix: Strin
 			var target: Dictionary = data.get("target", {})
 			if data.get("reading") is Dictionary:
 				var tag := str(target.get("side", target.get("tag", "")))
-				_line(group, _balance_line(lot_name(tag), data.reading), "MonoLabel", prefix + "Weigh_" + tag)
+				_line(group, _balance_line(lot_name(tag, target.get("number")), data.reading), "MonoLabel", prefix + "Weigh_" + tag)
 		"seen":
 			_render_seen(group, data, prefix)
 

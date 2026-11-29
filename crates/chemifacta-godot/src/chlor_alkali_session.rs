@@ -17,7 +17,7 @@
 //! `start_work` run a list of steps on a replay copy and return exports before
 //! and after each step.
 
-use std::sync::OnceLock;
+use std::{collections::BTreeSet, sync::OnceLock};
 
 use chemifacta_lab::{
     ExperimentRecord, Lab, LabError, Measurement, ObservationKind, Operation, RecordedStep, Unit,
@@ -269,7 +269,55 @@ fn new_id(file: &SaltCellFile, tag: &str) -> String {
     format!("ca-{tag}-{}", steps(file).len() + 1)
 }
 
-/// The container's role: stocks by name, else `<tag>` in `ca-<tag>-<n>`.
+/// The kinds told apart by number (「食塩水 %d」 and the like).
+const NUMBERED: [&str; 6] = [
+    "brine",
+    "anodegas",
+    "cathodegas",
+    "anolyte",
+    "catholyte",
+    "powder",
+];
+
+/// A new numbered container `ca-<tag>-<n>-<k>`: `k` counts the containers of
+/// the kind in the order they were made (a used-up one keeps its number), so
+/// the screen and the research notebook call them the same.
+fn numbered_id(file: &SaltCellFile, tag: &str) -> String {
+    let made: BTreeSet<&str> = steps(file)
+        .iter()
+        .flat_map(|s| match &s.operation {
+            Operation::PrepareSaltBrine { into, .. } | Operation::AbsorbChlorine { into, .. } => {
+                [Some(into.as_str()), None]
+            }
+            Operation::RunDiaphragmCell {
+                anode_gas,
+                cathode_gas,
+                ..
+            } => [Some(anode_gas.as_str()), cathode_gas.as_deref()],
+            Operation::DisassembleElectroCell {
+                anolyte_out,
+                catholyte_out,
+                ..
+            } => [Some(anolyte_out.as_str()), catholyte_out.as_deref()],
+            _ => [None, None],
+        })
+        .flatten()
+        .filter(|id| tag_of(id) == tag)
+        .collect();
+    format!("{}-{}", new_id(file, tag), made.len() + 1)
+}
+
+/// The number a brine, gas, liquor or powder is called by: `k` of
+/// `ca-<tag>-<n>-<k>`.
+fn number_of(id: &str) -> Option<u32> {
+    if !NUMBERED.contains(&tag_of(id)) {
+        return None;
+    }
+    id.strip_prefix("ca-")?.split('-').nth(2)?.parse().ok()
+}
+
+/// The container's role: stocks by name, else `<tag>` in `ca-<tag>-<n>`
+/// (numbered kinds `ca-<tag>-<n>-<k>`).
 fn tag_of(id: &str) -> &str {
     match id {
         chlor_alkali::SALT => "salt",
@@ -381,7 +429,7 @@ fn operation(file: &mut SaltCellFile, lab: &Lab, step: &Step) -> Result<Operatio
                 solvent,
                 salt_kg: grams_of(lab, chlor_alkali::SALT, *salt_g)?,
                 salt: chlor_alkali::SALT.into(),
-                into: new_id(file, "brine"),
+                into: numbered_id(file, "brine"),
             }
         }
         Step::Assemble {
@@ -438,8 +486,8 @@ fn operation(file: &mut SaltCellFile, lab: &Lab, step: &Step) -> Result<Operatio
                 current_a: *current_a,
                 duration_s: hours * 3600.0,
                 temperature_k: temperature_c + CELSIUS_ZERO_K,
-                anode_gas: new_id(file, "anodegas"),
-                cathode_gas: (!vent_hydrogen).then(|| new_id(file, "cathodegas")),
+                anode_gas: numbered_id(file, "anodegas"),
+                cathode_gas: (!vent_hydrogen).then(|| numbered_id(file, "cathodegas")),
             }
         }
         Step::AnalyseGas { lot } => Operation::AnalyseCellGas {
@@ -481,8 +529,8 @@ fn operation(file: &mut SaltCellFile, lab: &Lab, step: &Step) -> Result<Operatio
                 cell: CELL.into(),
                 anode_out: new_id(file, "anode"),
                 cathode_out: new_id(file, "cathode"),
-                anolyte_out: new_id(file, "anolyte"),
-                catholyte_out: Some(new_id(file, "catholyte")),
+                anolyte_out: numbered_id(file, "anolyte"),
+                catholyte_out: Some(numbered_id(file, "catholyte")),
             }
         }
         Step::TitrateCatholyte { lot, grams } => {
@@ -512,7 +560,7 @@ fn operation(file: &mut SaltCellFile, lab: &Lab, step: &Step) -> Result<Operatio
                 gas,
                 temperature_k: temperature_c + CELSIUS_ZERO_K,
                 exposure_s: hours * 3600.0,
-                into: new_id(file, "powder"),
+                into: numbered_id(file, "powder"),
                 off_gas: new_id(file, "offgas"),
             }
         }
@@ -707,6 +755,7 @@ fn gas_of(s: &RecordedStep) -> Value {
     json!({
         "lot": gas_lot,
         "tag": tag_of(gas_lot),
+        "number": number_of(gas_lot),
         "holder": at(chlor_alkali::GAS_HOLDER),
         "sample": at(chlor_alkali::GAS_SAMPLE),
         "after_chlorine": at(chlor_alkali::GAS_AFTER_CHLORINE),
@@ -727,6 +776,7 @@ fn catholyte_of(s: &RecordedStep) -> Value {
     json!({
         "lot": lot,
         "tag": tag_of(lot),
+        "number": number_of(lot),
         "balance": read_at(s, lot, electro::BALANCE),
         "whole": read_at(s, chlor_alkali::CATHOLYTE_WHOLE, electro::BALANCE),
         "acid_burette": read_at(s, chlor_alkali::ALKALI_TITRATION, chlor_alkali::BURETTE),
@@ -755,6 +805,7 @@ fn absorb_of(s: &RecordedStep) -> Value {
         "lime": lime,
         "lime_balance": read_at(s, lime, electro::BALANCE),
         "product": into,
+        "product_number": number_of(into),
         "product_balance": read_at(s, into, electro::BALANCE),
         "temperature_k": read_at(s, into, electro::THERMOMETER),
         "hours": exposure_s / 3600.0,
@@ -769,6 +820,7 @@ fn assay_of(s: &RecordedStep) -> Value {
     json!({
         "lot": lot,
         "tag": tag_of(lot),
+        "number": number_of(lot),
         "balance": read_at(s, lot, electro::BALANCE),
         "burette": read_at(s, chlor_alkali::BLEACH_TITRATION, chlor_alkali::BURETTE),
         "available_chlorine": read_at(s, "", chlor_alkali::AVAILABLE_CHLORINE),
@@ -778,7 +830,9 @@ fn assay_of(s: &RecordedStep) -> Value {
 
 fn weighed_of(s: &RecordedStep) -> Value {
     let target = match &s.operation {
-        Operation::WeighLot { lot, .. } => json!({"id": lot, "tag": tag_of(lot)}),
+        Operation::WeighLot { lot, .. } => {
+            json!({"id": lot, "tag": tag_of(lot), "number": number_of(lot)})
+        }
         Operation::WeighElectroElectrode { side, .. } => json!({
             "side": match side {
                 ElectrodeSide::Anode => "anode",
@@ -809,7 +863,13 @@ fn seen_of(all: &[RecordedStep], index: usize) -> Value {
                 .filter_map(run_charge)
                 .sum::<f64>()
         });
-        json!({"id": o.vessel, "tag": tag_of(&o.vessel), "seen": seen, "charge_c": charge})
+        json!({
+            "id": o.vessel,
+            "tag": tag_of(&o.vessel),
+            "number": number_of(&o.vessel),
+            "seen": seen,
+            "charge_c": charge,
+        })
     })
 }
 
@@ -836,7 +896,11 @@ fn entries(all: &[RecordedStep], work: &WorkBatch) -> Vec<Value> {
         let (kind, data) = match &s.operation {
             Operation::PrepareSaltBrine { into, .. } => (
                 "brine",
-                json!({"lot": into, "balance": read_at(s, into, electro::BALANCE)}),
+                json!({
+                    "lot": into,
+                    "number": number_of(into),
+                    "balance": read_at(s, into, electro::BALANCE),
+                }),
             ),
             Operation::RunDiaphragmCell { .. } => ("run", run_of(s)),
             Operation::AnalyseCellGas { .. } => ("gas", gas_of(s)),
@@ -882,6 +946,7 @@ fn lots_view(lab: &Lab) -> Vec<Value> {
             json!({
                 "id": id,
                 "tag": tag_of(id),
+                "number": number_of(id),
                 "kg": lot_kg(lab, id),
                 "material": lot.material,
             })
@@ -1430,6 +1495,41 @@ mod tests {
                 > 0.2
         );
         assert!(entries[8]["data"]["seen"]["SaltLot"].is_object());
+        // ELEC2c.1: same-name containers are numbered in the order made.
+        assert!(
+            brines[0].ends_with("-1") && brines[1].ends_with("-2"),
+            "{brines:?}"
+        );
+        let before = &state["bench"]["batches"][1]["entries"];
+        assert_eq!(
+            (&before[0]["data"]["number"], &before[1]["data"]["number"]),
+            (&json!(1), &json!(2))
+        );
+        assert_eq!(entries[1]["data"]["number"], 1);
+        assert_eq!(catholyte["number"], 1);
+        assert_eq!(entries[6]["data"]["product_number"], 1);
+        assert_eq!(entries[8]["data"]["number"], 1);
+        let (_, stages) = work_on(
+            file.clone(),
+            &steps_of(json!([{"kind": "brine", "water_g": 100.0, "salt_g": 10.0}])),
+        )
+        .unwrap();
+        let (next, lab) = restore(stages.last().unwrap()).unwrap();
+        let next = public_state(&next, lab.as_ref());
+        // The first two brines went into the cell; the next is the third.
+        assert_eq!(
+            next["bench"]["batches"][0]["entries"][0]["data"]["number"],
+            3
+        );
+        let numbered: Vec<(String, u64)> = next["bench"]["lots"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|l| Some((l["tag"].as_str()?.to_owned(), l["number"].as_u64()?)))
+            .collect();
+        for tag in ["brine", "cathodegas", "anolyte", "catholyte", "powder"] {
+            assert!(numbered.iter().any(|(t, _)| t == tag), "{tag} {numbered:?}");
+        }
         for hidden in [
             "na_mol",
             "Evaluation",

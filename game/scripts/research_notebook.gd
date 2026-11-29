@@ -1557,8 +1557,9 @@ static func vessel_name(id: String) -> String:
 		"lead-chamber-pilot": str(TranslationServer.translate("sulfuric_panel.lead_chamber")), "nitrous-test-tower": str(TranslationServer.translate("sulfuric_panel.absorber"))}.get(id, str(TranslationServer.translate("research_notebook.vessel_name.text_2")) % id.trim_prefix("beaker-") if id.begins_with("beaker-") else id))
 
 
-## ELEC2c: the salt bench's stocks, containers `ca-<tag>-<n>` and reading
-## places; empty for any other vessel.
+## ELEC2c: the salt bench's stocks, containers `ca-<tag>-<n>` (brines, gases,
+## cell liquors and powders `ca-<tag>-<n>-<k>`, called by their number `k`) and
+## reading places; empty for any other vessel.
 static func salt_vessel(id: String) -> String:
 	if not id.begins_with("ca-"): return ""
 	var named := {"ca-cell": "salt_panel.section.cell", "ca-salt": "salt_panel.name.salt", "ca-water": "salt_panel.name.water",
@@ -1572,6 +1573,11 @@ static func salt_vessel(id: String) -> String:
 	var tagged := {"brine": "salt_panel.name.brine", "anode": "salt_panel.name.anode", "cathode": "salt_panel.name.cathode",
 		"anolyte": "salt_panel.name.anolyte", "catholyte": "salt_panel.name.catholyte", "anodegas": "salt_panel.name.anode_gas",
 		"cathodegas": "salt_panel.name.cathode_gas", "powder": "salt_panel.name.powder", "offgas": "salt_panel.name.off_gas"}
+	var numbered := {"brine": "salt_panel.name.brine_numbered", "anodegas": "salt_panel.name.anode_gas_numbered",
+		"cathodegas": "salt_panel.name.cathode_gas_numbered", "anolyte": "salt_panel.name.anolyte_numbered",
+		"catholyte": "salt_panel.name.catholyte_numbered", "powder": "salt_panel.name.powder_numbered"}
+	if parts.size() >= 4 and numbered.has(parts[1]) and parts[3].is_valid_int():
+		return str(TranslationServer.translate(numbered[parts[1]])) % int(parts[3])
 	if parts.size() >= 3 and tagged.has(parts[1]): return str(TranslationServer.translate(tagged[parts[1]]))
 	return ""
 
