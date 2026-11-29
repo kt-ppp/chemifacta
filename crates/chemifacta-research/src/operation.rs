@@ -554,6 +554,54 @@ pub enum PlayerOperation {
     ObserveOrganic {
         lot: String,
     },
+    /// ORG1d-2: the dyeing bench (SI units, as the laboratory operations).
+    CutCloth {
+        fibre: chemifacta_core::dyeing::Fibre,
+        to: String,
+        mass_kg: f64,
+    },
+    OilCloth {
+        cloth: String,
+        spent: String,
+    },
+    MordantCloth {
+        cloth: String,
+        mordant: chemifacta_core::dyeing::Mordant,
+        mordant_owf: f64,
+        tartar_owf: f64,
+        spent: String,
+    },
+    DyeCloth {
+        cloth: String,
+        dyestuff: chemifacta_core::dyeing::Dyestuff,
+        dye_owf: f64,
+        lime_share: f64,
+        low_temperature: bool,
+        spent: String,
+    },
+    SoapCloth {
+        cloth: String,
+        spent: String,
+    },
+    TestLightFastness {
+        cloth: String,
+        piece: String,
+        piece_kg: f64,
+        weeks: u32,
+    },
+    TestWashingFastness {
+        cloth: String,
+        piece: String,
+        piece_kg: f64,
+    },
+    TestRubbingFastness {
+        cloth: String,
+        piece: String,
+        piece_kg: f64,
+    },
+    ObserveDye {
+        target: String,
+    },
     /// ELEC2c: the salt cell bench (SI units, as the laboratory operations).
     PrepareSaltBrine {
         solvent: String,
@@ -1452,6 +1500,79 @@ impl From<&Operation> for PlayerOperation {
                 distillate_fraction: *distillate_fraction,
             },
             Operation::ObserveOrganic { lot } => Self::ObserveOrganic { lot: lot.clone() },
+            Operation::CutCloth { fibre, to, mass_kg } => Self::CutCloth {
+                fibre: *fibre,
+                to: to.clone(),
+                mass_kg: *mass_kg,
+            },
+            Operation::OilCloth { cloth, spent } => Self::OilCloth {
+                cloth: cloth.clone(),
+                spent: spent.clone(),
+            },
+            Operation::MordantCloth {
+                cloth,
+                mordant,
+                mordant_owf,
+                tartar_owf,
+                spent,
+            } => Self::MordantCloth {
+                cloth: cloth.clone(),
+                mordant: *mordant,
+                mordant_owf: *mordant_owf,
+                tartar_owf: *tartar_owf,
+                spent: spent.clone(),
+            },
+            Operation::DyeCloth {
+                cloth,
+                dyestuff,
+                dye_owf,
+                lime_share,
+                low_temperature,
+                spent,
+            } => Self::DyeCloth {
+                cloth: cloth.clone(),
+                dyestuff: *dyestuff,
+                dye_owf: *dye_owf,
+                lime_share: *lime_share,
+                low_temperature: *low_temperature,
+                spent: spent.clone(),
+            },
+            Operation::SoapCloth { cloth, spent } => Self::SoapCloth {
+                cloth: cloth.clone(),
+                spent: spent.clone(),
+            },
+            Operation::TestLightFastness {
+                cloth,
+                piece,
+                piece_kg,
+                weeks,
+            } => Self::TestLightFastness {
+                cloth: cloth.clone(),
+                piece: piece.clone(),
+                piece_kg: *piece_kg,
+                weeks: *weeks,
+            },
+            Operation::TestWashingFastness {
+                cloth,
+                piece,
+                piece_kg,
+            } => Self::TestWashingFastness {
+                cloth: cloth.clone(),
+                piece: piece.clone(),
+                piece_kg: *piece_kg,
+            },
+            Operation::TestRubbingFastness {
+                cloth,
+                piece,
+                piece_kg,
+            } => Self::TestRubbingFastness {
+                cloth: cloth.clone(),
+                piece: piece.clone(),
+                piece_kg: *piece_kg,
+            },
+            Operation::ObserveDye { target } => Self::ObserveDye {
+                target: target.clone(),
+            },
             Operation::PrepareSaltBrine {
                 solvent,
                 solvent_kg,
@@ -2420,6 +2541,79 @@ impl PlayerOperation {
                 distillate_fraction: *distillate_fraction,
             },
             Self::ObserveOrganic { lot } => Operation::ObserveOrganic { lot: lot.clone() },
+            Self::CutCloth { fibre, to, mass_kg } => Operation::CutCloth {
+                fibre: *fibre,
+                to: to.clone(),
+                mass_kg: *mass_kg,
+            },
+            Self::OilCloth { cloth, spent } => Operation::OilCloth {
+                cloth: cloth.clone(),
+                spent: spent.clone(),
+            },
+            Self::MordantCloth {
+                cloth,
+                mordant,
+                mordant_owf,
+                tartar_owf,
+                spent,
+            } => Operation::MordantCloth {
+                cloth: cloth.clone(),
+                mordant: *mordant,
+                mordant_owf: *mordant_owf,
+                tartar_owf: *tartar_owf,
+                spent: spent.clone(),
+            },
+            Self::DyeCloth {
+                cloth,
+                dyestuff,
+                dye_owf,
+                lime_share,
+                low_temperature,
+                spent,
+            } => Operation::DyeCloth {
+                cloth: cloth.clone(),
+                dyestuff: *dyestuff,
+                dye_owf: *dye_owf,
+                lime_share: *lime_share,
+                low_temperature: *low_temperature,
+                spent: spent.clone(),
+            },
+            Self::SoapCloth { cloth, spent } => Operation::SoapCloth {
+                cloth: cloth.clone(),
+                spent: spent.clone(),
+            },
+            Self::TestLightFastness {
+                cloth,
+                piece,
+                piece_kg,
+                weeks,
+            } => Operation::TestLightFastness {
+                cloth: cloth.clone(),
+                piece: piece.clone(),
+                piece_kg: *piece_kg,
+                weeks: *weeks,
+            },
+            Self::TestWashingFastness {
+                cloth,
+                piece,
+                piece_kg,
+            } => Operation::TestWashingFastness {
+                cloth: cloth.clone(),
+                piece: piece.clone(),
+                piece_kg: *piece_kg,
+            },
+            Self::TestRubbingFastness {
+                cloth,
+                piece,
+                piece_kg,
+            } => Operation::TestRubbingFastness {
+                cloth: cloth.clone(),
+                piece: piece.clone(),
+                piece_kg: *piece_kg,
+            },
+            Self::ObserveDye { target } => Operation::ObserveDye {
+                target: target.clone(),
+            },
             Self::PrepareSaltBrine {
                 solvent,
                 solvent_kg,

@@ -397,8 +397,9 @@ struct Group<'a> {
     record: usize,
     list: Vec<NotebookStep>,
     ops: Vec<&'a chemifacta_lab::Operation>,
-    /// ELEC2c: the anode the record's first salt cell run had.
-    salt_anode: Option<&'static str>,
+    /// What the record's name needs from the bench, in order
+    /// ([`panel::step_detail`]).
+    details: Vec<String>,
 }
 
 /// A finished job's record waiting to be written into the notebook.
@@ -1577,35 +1578,33 @@ impl WorkState {
                 operation: PlayerOperation::from(&s.step.operation),
                 report: s.step.result.player_view(),
             };
-            // ELEC2c: a salt cell record names the anode it ran with.
-            let anode = panel::salt_anode(&s.step.operation, &s.after);
+            // ELEC2c, ORG1d-2: a salt cell record names the anode it ran
+            // with, a dyeing record its cloth, mordant and dyestuff.
+            let detail = panel::step_detail(&s.step.operation, &s.after);
             match groups.last_mut() {
                 Some(group) if group.record == s.record => {
                     group.list.push(step);
                     group.ops.push(&s.step.operation);
-                    group.salt_anode = group.salt_anode.or(anode);
+                    group.details.extend(detail);
                 }
                 _ => groups.push(Group {
                     record: s.record,
                     list: vec![step],
                     ops: vec![&s.step.operation],
-                    salt_anode: anode,
+                    details: detail.into_iter().collect(),
                 }),
             }
         }
         for (
             index,
             Group {
-                list,
-                ops,
-                salt_anode,
-                ..
+                list, ops, details, ..
             },
         ) in groups.into_iter().enumerate()
         {
             // MET1c: a metallurgy record names its run (「るつぼ炉（…）」).
-            let method = panel::record_method(&work.panel, &ops, salt_anode)
-                .unwrap_or_else(|| method.clone());
+            let method =
+                panel::record_method(&work.panel, &ops, &details).unwrap_or_else(|| method.clone());
             let note = NotebookRecord::from_player_steps(
                 RecordMetadata {
                     id: RecordId(0),

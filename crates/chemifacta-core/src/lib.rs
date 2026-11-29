@@ -11,6 +11,7 @@ pub mod brine_data;
 pub mod brine_partition;
 pub mod brine_purification;
 pub mod brine_thermal;
+pub mod dyeing;
 pub mod electro;
 pub mod element;
 pub mod energy;

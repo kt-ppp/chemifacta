@@ -291,11 +291,12 @@ impl Chemistry {
             charge_c += lot.charge(&self.elements).map_err(core_error)?
                 * chemifacta_core::units::FARADAY_CONSTANT_C_PER_MOL;
         }
-        // ORG1c organic lots: elements, charge and any mass without a
-        // reported composition.
-        if !bench.organic_lots.is_empty() {
+        // ORG1c organic lots (and ORG1d cloths): elements, charge and any
+        // mass without a reported composition.
+        if !bench.organic_lots.is_empty() || !bench.dye_samples.is_empty() {
             let ledger = crate::organic::ledger()?;
-            for lot in bench.organic_lots.values() {
+            let cloths = bench.dye_samples.values().map(|c| &c.lot);
+            for lot in bench.organic_lots.values().chain(cloths) {
                 let organic =
                     |e: chemifacta_core::organic::OrganicError| LabError::Chemistry(e.to_string());
                 for (e, n) in lot.element_mol(&ledger, &self.elements).map_err(organic)? {

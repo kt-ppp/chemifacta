@@ -3293,3 +3293,143 @@ fn salt_panel_work_names_records_and_verifies_the_current_efficiency() {
     assert_eq!(method_of(&notebook, assay), "有効塩素の測定");
     s.validate_deep().unwrap();
 }
+
+#[test]
+fn dyeing_panel_work_names_records_from_the_dyed_cloth() {
+    use chemifacta_core::dyeing::{Dyestuff, Fibre, Mordant};
+    use chemifacta_lab::dyeing;
+    use chemifacta_research::PlayerOperation;
+    let export =
+        |l: &ExperimentRecord| serde_json::json!({"serial": 1, "experiment": l}).to_string();
+    let mut s = WorkState::new(1, WorkConfig::bundled().unwrap()).unwrap();
+    let mut purse = Purse::new(1_000_000);
+    let mut notebook = Notebook::default();
+    let mut l = dyeing::dyeing_lab(5).unwrap();
+    let work = |s: &mut WorkState,
+                notebook: &mut Notebook,
+                purse: &mut Purse,
+                l: &mut Lab,
+                ops: Vec<Operation>,
+                action: &str| {
+        let before = export(&l.record());
+        for op in ops {
+            l.execute(op).unwrap();
+        }
+        let after = export(&l.record());
+        let job = s
+            .enqueue_panel(
+                1,
+                chemifacta_research::work::PanelWork {
+                    panel: "dyeing".into(),
+                    before: before.clone(),
+                    checkpoints: chemifacta_research::work::checkpoints(&before, vec![after])
+                        .unwrap(),
+                    action: action.into(),
+                },
+                String::new(),
+            )
+            .unwrap();
+        s.start_ready(purse).unwrap();
+        s.bind_start_events(|| notebook.reserve_event()).unwrap();
+        run_out(s, purse, job);
+        let ids = s.publish(notebook).unwrap();
+        s.confirm_delivery(job).unwrap();
+        ids[0]
+    };
+    let method_of = |notebook: &Notebook, id| notebook.record(id).unwrap().metadata.method.clone();
+    let cut = |to: &str| Operation::CutCloth {
+        fibre: Fibre::Wool,
+        to: to.into(),
+        mass_kg: 0.005,
+    };
+    let mordant = |cloth: &str, m: Mordant| Operation::MordantCloth {
+        cloth: cloth.into(),
+        mordant: m,
+        mordant_owf: 0.07,
+        tartar_owf: 0.06,
+        spent: format!("{cloth}-mordant"),
+    };
+    let dye = |cloth: &str| Operation::DyeCloth {
+        cloth: cloth.into(),
+        dyestuff: Dyestuff::Madder,
+        dye_owf: 0.7,
+        lime_share: 0.0,
+        low_temperature: false,
+        spent: format!("{cloth}-bath"),
+    };
+    let wash = |cloth: &str, piece: &str| Operation::TestWashingFastness {
+        cloth: cloth.into(),
+        piece: piece.into(),
+        piece_kg: 0.001,
+    };
+
+    // Cutting alone is named by the work.
+    let cutting = work(
+        &mut s,
+        &mut notebook,
+        &mut purse,
+        &mut l,
+        vec![cut("a"), cut("b"), cut("c")],
+        "dyeing_cut",
+    );
+    assert_eq!(method_of(&notebook, cutting), "dyeing：dyeing_cut");
+
+    // A dyeing is named by the cloth, its mordant and the dyestuff, also with
+    // a test in the same work; the operations reach the notebook as done.
+    let dyed = work(
+        &mut s,
+        &mut notebook,
+        &mut purse,
+        &mut l,
+        vec![mordant("a", Mordant::Alum), dye("a"), wash("a", "a-wash")],
+        "dyeing_dye",
+    );
+    assert_eq!(method_of(&notebook, dyed), "染色（wool・alum・madder）");
+    let steps = &notebook.record(dyed).unwrap().steps;
+    assert!(matches!(
+        steps[0].operation,
+        PlayerOperation::MordantCloth { .. }
+    ));
+    assert!(matches!(
+        steps[1].operation,
+        PlayerOperation::DyeCloth { .. }
+    ));
+    assert!(matches!(
+        steps[2].operation,
+        PlayerOperation::TestWashingFastness { .. }
+    ));
+
+    // Two unlike dyeings in one work are not one method.
+    let unlike = work(
+        &mut s,
+        &mut notebook,
+        &mut purse,
+        &mut l,
+        vec![dye("b"), mordant("c", Mordant::Iron), dye("c")],
+        "dyeing_dye",
+    );
+    assert_eq!(method_of(&notebook, unlike), "dyeing：dyeing_dye");
+
+    // Tests alone are named by their kinds, in the order done.
+    let tests = work(
+        &mut s,
+        &mut notebook,
+        &mut purse,
+        &mut l,
+        vec![
+            wash("a", "a-wash-2"),
+            Operation::TestRubbingFastness {
+                cloth: "a".into(),
+                piece: "a-rub".into(),
+                piece_kg: 0.001,
+            },
+            wash("a", "a-wash-3"),
+        ],
+        "dyeing_test",
+    );
+    assert_eq!(
+        method_of(&notebook, tests),
+        "堅牢度の試験（washing・rubbing）"
+    );
+    s.validate_deep().unwrap();
+}

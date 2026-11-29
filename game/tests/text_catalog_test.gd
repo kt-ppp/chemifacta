@@ -168,6 +168,15 @@ func _check_upstream_saved_text() -> void:
 	check(SavedText.display(SavedText.salt_prediction_efficiency(74.0)) == _t("saved_text.salt.prediction_efficiency").format({"value": "74.0"}), "Salt efficiency prediction uses catalog wording")
 	check(SavedText.panel_name("chlor-alkali") == _t("elec_panel.title") and SavedText.action_name("salt_titrate") == _t("salt_panel.titrate") and SavedText.action_name("salt_run") == _t("salt_panel.run"), "The salt tab's work is named for the electricity screen")
 	check(SavedText.panel_name("organic") == _t("organic_panel.title") and SavedText.action_name("organic_distill") == _t("organic_panel.distill") and SavedText.action_name("organic_stages") == _t("organic_panel.calculate_stages"), "Organic work panel and actions translate")
+	# ORG1d-2 dyeing methods and rationales; the keys the research stores.
+	check(SavedText.display(SavedText.DYEING_DYE.format({"fibre": "cotton", "mordant": "none", "dyestuff": "alizarin_paste"})) == _t("saved_text.dyeing.dye").format({"fibre": _t("dyeing_panel.fibre.cotton"), "mordant": _t("dyeing_panel.mordant.none"), "dyestuff": _t("dyeing_panel.name.alizarin_paste")}), "Dyeing method translates its fibre, mordant and dyestuff")
+	var tests: PackedStringArray = ["washing", "rubbing"]
+	var shown_tests: PackedStringArray = [_t("dyeing_panel.test.washing"), _t("dyeing_panel.test.rubbing")]
+	check(SavedText.display(SavedText.DYEING_TEST.format({"tests": SavedText.DYEING_TEST_SEPARATOR.join(tests)})) == _t("saved_text.dyeing.test").format({"tests": SavedText.DYEING_TEST_SEPARATOR.join(shown_tests)}), "Fastness method translates each test")
+	check(SavedText.display(SavedText.DYEING_TEST.format({"tests": "boiling"})) == SavedText.DYEING_TEST.format({"tests": "boiling"}), "An unknown test stays as stored")
+	check(SavedText.display(SavedText.DYEING_RATIONALE_DYE) == _t("saved_text.dyeing.rationale_dye") and SavedText.display(SavedText.DYEING_RATIONALE_TEST) == _t("saved_text.dyeing.rationale_test"), "Dyeing rationales translate")
+	check(SavedText.panel_name("dyeing") == _t("organic_panel.title") and SavedText.action_name("dyeing_dye") == _t("dyeing_panel.op.dye") and SavedText.action_name("dyeing_mordant") == _t("dyeing_panel.work.mordant") and SavedText.action_name("dyeing_soap") == _t("dyeing_panel.work.soap") and SavedText.action_name("dyeing_test") == _t("dyeing_panel.section.test"), "The dyeing tab's work is named for the organic screen")
+	check(SavedText.display(SavedText.WORK_PANEL_NAME.format({"panel": "dyeing", "action": "dyeing_observe"})) == _t("research_work.job.panel_name") % [_t("organic_panel.title"), _t("dyeing_panel.work.observe")], "A dyeing work's generic record name translates")
 	# tools/check-ui-text.py checks that the mapped note equals the data file.
 
 

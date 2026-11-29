@@ -5,6 +5,7 @@ mod brine_adapter;
 pub mod brine_purification;
 mod chemistry;
 pub mod chlor_alkali;
+pub mod dyeing;
 pub mod electro;
 pub mod fertilizer;
 pub mod glass;
@@ -106,6 +107,9 @@ pub struct Lab {
     /// ORG1c organic bench (coal-tar cuts and the ethanol-water still; retort
     /// tars as metallurgy lots, distillates as organic lots).
     organic_mode: bool,
+    /// ORG1d dyeing bench (cloth samples; reagents and baths as organic
+    /// lots).
+    dyeing_mode: bool,
     /// ELEC2b salt cell, its analyses and the bleaching chamber (on the
     /// electrochemistry bench).
     chlor_alkali_mode: bool,
@@ -182,6 +186,7 @@ impl Lab {
             fertilizer_mode: false,
             electro_mode: false,
             organic_mode: false,
+            dyeing_mode: false,
             chlor_alkali_mode: false,
             formation_offset_j: 0.0,
             equilibrium_settings: Default::default(),
@@ -401,6 +406,13 @@ impl Lab {
             .manifest
             .models
             .iter()
+            .any(|x| x == dyeing::MODEL_TAG)
+        {
+            Self::new_dyeing(record.initial.clone(), record.seed)?
+        } else if record
+            .manifest
+            .models
+            .iter()
             .any(|x| x == organic::MODEL_TAG)
         {
             Self::new_organic(record.initial.clone(), record.seed)?
@@ -470,6 +482,13 @@ impl Lab {
 
     pub fn replay(record: &ExperimentRecord) -> Result<Self, LabError> {
         let mut lab = if record
+            .manifest
+            .models
+            .iter()
+            .any(|x| x == dyeing::MODEL_TAG)
+        {
+            Self::new_dyeing(record.initial.clone(), record.seed)?
+        } else if record
             .manifest
             .models
             .iter()
@@ -785,6 +804,21 @@ impl Lab {
         for cell in bench.electro_cells.values() {
             cell.validate(&self.chemistry.elements)
                 .map_err(|e| LabError::Invalid(e.to_string()))?;
+        }
+        if !bench.dye_samples.is_empty() {
+            let ledger = organic::ledger()?;
+            for (id, cloth) in &bench.dye_samples {
+                if id.is_empty()
+                    || bench.organic_lots.contains_key(id)
+                    || bench.lots.contains_key(id)
+                    || bench.vessels.contains_key(id)
+                {
+                    return Err(LabError::Invalid("cloth container ID".into()));
+                }
+                cloth
+                    .validate(&ledger, &self.chemistry.elements)
+                    .map_err(dyeing::dye_error)?;
+            }
         }
         if !bench.organic_lots.is_empty() {
             let ledger = organic::ledger()?;
@@ -1511,6 +1545,60 @@ impl Lab {
                 distillate_fraction,
             } => self.calculate_still_stages(b, *pot_fraction, *distillate_fraction, r)?,
             Operation::ObserveOrganic { lot } => self.observe_organic(b, lot, r)?,
+            Operation::CutCloth { fibre, to, mass_kg } => {
+                self.cut_cloth(b, *fibre, to, *mass_kg, r, rng)?
+            }
+            Operation::OilCloth { .. }
+            | Operation::MordantCloth { .. }
+            | Operation::DyeCloth { .. }
+            | Operation::SoapCloth { .. } => self.wet_operation(b, op, r, rng)?,
+            Operation::TestLightFastness {
+                cloth,
+                piece,
+                piece_kg,
+                weeks,
+            } => self.fastness_test(
+                b,
+                op,
+                cloth,
+                piece,
+                *piece_kg,
+                chemifacta_core::dyeing::fastness::TestKind::Light,
+                *weeks,
+                r,
+                rng,
+            )?,
+            Operation::TestWashingFastness {
+                cloth,
+                piece,
+                piece_kg,
+            } => self.fastness_test(
+                b,
+                op,
+                cloth,
+                piece,
+                *piece_kg,
+                chemifacta_core::dyeing::fastness::TestKind::Washing,
+                0,
+                r,
+                rng,
+            )?,
+            Operation::TestRubbingFastness {
+                cloth,
+                piece,
+                piece_kg,
+            } => self.fastness_test(
+                b,
+                op,
+                cloth,
+                piece,
+                *piece_kg,
+                chemifacta_core::dyeing::fastness::TestKind::Rubbing,
+                0,
+                r,
+                rng,
+            )?,
+            Operation::ObserveDye { target } => self.observe_dye(b, target, r)?,
             Operation::PrepareSaltBrine {
                 solvent,
                 solvent_kg,
