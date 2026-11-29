@@ -86,6 +86,7 @@ pub fn view_lot(
             let one = OrganicLot {
                 components: vec![c.clone()],
                 unidentified: Vec::new(),
+                polymers: Vec::new(),
                 ..lot.clone()
             };
             solids_kg += one.mass_kg(ledger, elements)?;

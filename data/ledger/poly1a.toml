@@ -1,0 +1,1223 @@
+# POLY1a ledger records (2026-11-30): polymer fragments (repeat units, chain
+# ends, bridges and substituents) as structure graphs with their open bonds and
+# reactive sites, and the polymers made of them (docs/core/POLY1a.md,
+# docs/process/PET1a.md 5.2). Graphs converted from ChEBI (CC BY 4.0); the
+# digests of the files used are in docs/core/POLY1a-chebi.sha256.
+schema_version = 1
+
+[[sources]]
+id = "chebi-poly1a"
+citation = "Chemical Entities of Biological Interest (ChEBI), EMBL-EBI, records CHEBI:53406 (cis-1,4-polyisoprene), CHEBI:18246 ((1->4)-beta-D-glucan), CHEBI:29947 (glycine residue), CHEBI:46217 (L-alanine residue), CHEBI:29952 (L-arginine residue), CHEBI:50347 (L-asparagine residue), CHEBI:29958 (L-aspartic acid residue), CHEBI:29950 (L-cysteine residue), CHEBI:29972 (L-glutamic acid residue), CHEBI:30011 (L-glutamine residue), CHEBI:29979 (L-histidine residue), CHEBI:30009 (L-isoleucine residue), CHEBI:30006 (L-leucine residue), CHEBI:29967 (L-lysine residue), CHEBI:16044 (L-methionine residue), CHEBI:29997 (L-phenylalanine residue), CHEBI:50342 (L-proline residue), CHEBI:29999 (L-serine residue), CHEBI:30013 (L-threonine residue), CHEBI:29954 (L-tryptophan residue), CHEBI:46858 (L-tyrosine residue), CHEBI:30015 (L-valine residue), CHEBI:45522 (O-phospho-L-serine residue), CHEBI:49637 (hydrogen atom), CHEBI:43176 (hydroxy group), CHEBI:50728 (methylene group), CHEBI:24712 (hydroxymethyl group)"
+url = "https://www.ebi.ac.uk/chebi/"
+retrieved = "2026-11-30"
+revision = "docs/core/POLY1a-chebi.sha256"
+sha256 = "f2fdd1ef1c1dde5bd3b4727a60fdc209f1667612117239e011d66780876cdc7f"
+permission = "cleared"
+terms_quote = "The data on this website is available under the Creative Commons License (CC BY 4.0)"
+terms_url = "https://www.ebi.ac.uk/chebi/about"
+scope = "Attribution: Chemical Entities of Biological Interest (ChEBI), EMBL-EBI, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Used: connectivity, formula and SMILES of amino acid residues, polymer structural repeat units and groups. Changes by CHEMIFACTA 2026-11-30: V2000 connection tables converted to TOML graphs with attached hydrogens and aromatic six-ring flags; asterisk atoms and the atoms outside ChEBI structural repeat units turned into attachment points; head and tail named; reactive sites added. No endorsement by EMBL-EBI."
+
+[[records]]
+id = "unit.cis_1_4_isoprene"
+name = "cis-1,4-isoprene unit"
+aliases = []
+kind = "polymer_fragment"
+priority = "one"
+domain = "h"
+source = "chebi-poly1a"
+[records.structure]
+description = "The repeating unit -CH2-C(CH3)=CH-CH2- of cis-1,4-polyisoprene (ChEBI CHEBI:53406, its structural repeat unit)."
+components = []
+[records.structure.fragment]
+role = "repeat_unit"
+formula = "C5H8"
+attachments = [{ atom = 0, order = 1, port = "head" }, { atom = 3, order = 1, port = "tail" }]
+sites = [{ kind = "alkene", atom = 1 }, { kind = "allylic", atom = 0 }, { kind = "allylic", atom = 3 }, { kind = "allylic", atom = 4 }]
+[records.structure.fragment.graph]
+source = "chebi-poly1a"
+chebi_id = "CHEBI:53406"
+atoms = [
+    { element = "C", hydrogens = 2 },
+    { element = "C" },
+    { element = "C", hydrogens = 1 },
+    { element = "C", hydrogens = 2 },
+    { element = "C", hydrogens = 3 },
+]
+bonds = [
+    { atoms = [0, 1], order = 1 },
+    { atoms = [1, 2], order = 2, stereo = "cis" },
+    { atoms = [2, 3], order = 1 },
+    { atoms = [1, 4], order = 1 },
+]
+
+[[records]]
+id = "unit.beta_1_4_anhydroglucose"
+name = "beta-(1->4) anhydroglucose unit"
+aliases = []
+kind = "polymer_fragment"
+priority = "one"
+domain = "h"
+source = "chebi-poly1a"
+[records.structure]
+description = "The anhydro-beta-D-glucose unit C6H10O5 of a (1->4)-beta-D-glucan (ChEBI CHEBI:18246, its structural repeat unit: open at C4 and at the glycosidic O1)."
+components = []
+[records.structure.fragment]
+role = "repeat_unit"
+formula = "C6H10O5"
+configuration = "beta-D-gluco, (1->4)"
+attachments = [{ atom = 0, order = 1, port = "head" }, { atom = 6, order = 1, port = "tail" }]
+sites = [{ kind = "hydroxyl", atom = 7 }, { kind = "hydroxyl", atom = 8 }, { kind = "hydroxyl", atom = 10 }]
+[records.structure.fragment.graph]
+source = "chebi-poly1a"
+chebi_id = "CHEBI:18246"
+atoms = [
+    { element = "C", hydrogens = 1 },
+    { element = "C", hydrogens = 1 },
+    { element = "C", hydrogens = 1 },
+    { element = "O" },
+    { element = "C", hydrogens = 1 },
+    { element = "C", hydrogens = 1 },
+    { element = "O" },
+    { element = "O", hydrogens = 1 },
+    { element = "O", hydrogens = 1 },
+    { element = "C", hydrogens = 2 },
+    { element = "O", hydrogens = 1 },
+]
+bonds = [
+    { atoms = [1, 0], order = 1 },
+    { atoms = [1, 9], order = 1 },
+    { atoms = [2, 6], order = 1 },
+    { atoms = [3, 1], order = 1 },
+    { atoms = [2, 3], order = 1 },
+    { atoms = [2, 4], order = 1 },
+    { atoms = [4, 7], order = 1 },
+    { atoms = [5, 0], order = 1 },
+    { atoms = [4, 5], order = 1 },
+    { atoms = [5, 8], order = 1 },
+    { atoms = [9, 10], order = 1 },
+]
+
+[[records]]
+id = "unit.phenol"
+name = "phenol unit of a phenolic resin"
+aliases = []
+kind = "polymer_fragment"
+priority = "one"
+domain = "h"
+source = "chebi"
+[records.structure]
+description = "Phenol as a node of a phenol-formaldehyde resin: bridges and methylol groups replace the ortho and para hydrogens (graph of substance.phenol, ChEBI CHEBI:15882)."
+components = []
+[records.structure.fragment]
+role = "repeat_unit"
+formula = "C6H6O"
+sites = [{ kind = "aromatic_ortho_para", atom = 0 }, { kind = "aromatic_ortho_para", atom = 3 }, { kind = "aromatic_ortho_para", atom = 5 }, { kind = "hydroxyl", atom = 6 }]
+[records.structure.fragment.graph]
+source = "chebi"
+chebi_id = "CHEBI:15882"
+smiles = "Oc1ccccc1"
+atoms = [
+    { element = "C", hydrogens = 1 },
+    { element = "C", hydrogens = 1 },
+    { element = "C" },
+    { element = "C", hydrogens = 1 },
+    { element = "C", hydrogens = 1 },
+    { element = "C", hydrogens = 1 },
+    { element = "O", hydrogens = 1 },
+]
+bonds = [
+    { atoms = [0, 1], order = 2, aromatic = true },
+    { atoms = [2, 0], order = 1, aromatic = true },
+    { atoms = [6, 2], order = 1 },
+    { atoms = [3, 2], order = 2, aromatic = true },
+    { atoms = [3, 4], order = 1, aromatic = true },
+    { atoms = [4, 5], order = 2, aromatic = true },
+    { atoms = [5, 1], order = 1, aromatic = true },
+]
+
+[[records]]
+id = "unit.glycine_residue"
+name = "glycine residue"
+aliases = []
+kind = "polymer_fragment"
+priority = "one"
+domain = "i"
+source = "chebi-poly1a"
+[records.structure]
+description = "Amino acid residue of a protein chain, neutral form (ChEBI CHEBI:29947); open at the amino nitrogen (head) and the carbonyl carbon (tail)."
+components = []
+[records.structure.fragment]
+role = "repeat_unit"
+formula = "C2H3NO"
+attachments = [{ atom = 0, order = 1, port = "head" }, { atom = 2, order = 1, port = "tail" }]
+[records.structure.fragment.graph]
+source = "chebi-poly1a"
+chebi_id = "CHEBI:29947"
+smiles = "*NCC(*)=O"
+atoms = [
+    { element = "N", hydrogens = 1 },
+    { element = "C", hydrogens = 2 },
+    { element = "C" },
+    { element = "O" },
+]
+bonds = [
+    { atoms = [1, 0], order = 1 },
+    { atoms = [1, 2], order = 1 },
+    { atoms = [3, 2], order = 2 },
+]
+
+[[records]]
+id = "unit.l_alanine_residue"
+name = "L-alanine residue"
+aliases = []
+kind = "polymer_fragment"
+priority = "one"
+domain = "i"
+source = "chebi-poly1a"
+[records.structure]
+description = "Amino acid residue of a protein chain, neutral form (ChEBI CHEBI:46217); open at the amino nitrogen (head) and the carbonyl carbon (tail)."
+components = []
+[records.structure.fragment]
+role = "repeat_unit"
+formula = "C3H5NO"
+configuration = "L"
+attachments = [{ atom = 3, order = 1, port = "head" }, { atom = 0, order = 1, port = "tail" }]
+[records.structure.fragment.graph]
+source = "chebi-poly1a"
+chebi_id = "CHEBI:46217"
+smiles = "*N[C@@H](C)C(*)=O"
+atoms = [
+    { element = "C" },
+    { element = "O" },
+    { element = "C", hydrogens = 1 },
+    { element = "N", hydrogens = 1 },
+    { element = "C", hydrogens = 3 },
+]
+bonds = [
+    { atoms = [1, 0], order = 2 },
+    { atoms = [2, 0], order = 1 },
+    { atoms = [2, 3], order = 1 },
+    { atoms = [4, 2], order = 1 },
+]
+
+[[records]]
+id = "unit.l_arginine_residue"
+name = "L-arginine residue"
+aliases = []
+kind = "polymer_fragment"
+priority = "one"
+domain = "i"
+source = "chebi-poly1a"
+[records.structure]
+description = "Amino acid residue of a protein chain, neutral form (ChEBI CHEBI:29952); open at the amino nitrogen (head) and the carbonyl carbon (tail)."
+components = []
+[records.structure.fragment]
+role = "repeat_unit"
+formula = "C6H12N4O"
+configuration = "L"
+attachments = [{ atom = 10, order = 1, port = "head" }, { atom = 1, order = 1, port = "tail" }]
+[records.structure.fragment.graph]
+source = "chebi-poly1a"
+chebi_id = "CHEBI:29952"
+smiles = "*N[C@@H](CCCNC(=N)N)C(*)=O"
+atoms = [
+    { element = "O" },
+    { element = "C" },
+    { element = "C", hydrogens = 1 },
+    { element = "C", hydrogens = 2 },
+    { element = "C", hydrogens = 2 },
+    { element = "C", hydrogens = 2 },
+    { element = "N", hydrogens = 1 },
+    { element = "C" },
+    { element = "N", hydrogens = 1 },
+    { element = "N", hydrogens = 2 },
+    { element = "N", hydrogens = 1 },
+]
+bonds = [
+    { atoms = [1, 0], order = 2 },
+    { atoms = [2, 1], order = 1 },
+    { atoms = [2, 10], order = 1 },
+    { atoms = [3, 2], order = 1 },
+    { atoms = [4, 3], order = 1 },
+    { atoms = [6, 5], order = 1 },
+    { atoms = [4, 5], order = 1 },
+    { atoms = [7, 6], order = 1 },
+    { atoms = [8, 7], order = 2 },
+    { atoms = [9, 7], order = 1 },
+]
+
+[[records]]
+id = "unit.l_asparagine_residue"
+name = "L-asparagine residue"
+aliases = []
+kind = "polymer_fragment"
+priority = "one"
+domain = "i"
+source = "chebi-poly1a"
+[records.structure]
+description = "Amino acid residue of a protein chain, neutral form (ChEBI CHEBI:50347); open at the amino nitrogen (head) and the carbonyl carbon (tail)."
+components = []
+[records.structure.fragment]
+role = "repeat_unit"
+formula = "C4H6N2O2"
+configuration = "L"
+attachments = [{ atom = 7, order = 1, port = "head" }, { atom = 4, order = 1, port = "tail" }]
+[records.structure.fragment.graph]
+source = "chebi-poly1a"
+chebi_id = "CHEBI:50347"
+smiles = "*N[C@@H](CC(N)=O)C(*)=O"
+atoms = [
+    { element = "C", hydrogens = 2 },
+    { element = "N", hydrogens = 2 },
+    { element = "C" },
+    { element = "O" },
+    { element = "C" },
+    { element = "O" },
+    { element = "C", hydrogens = 1 },
+    { element = "N", hydrogens = 1 },
+]
+bonds = [
+    { atoms = [6, 4], order = 1 },
+    { atoms = [0, 6], order = 1 },
+    { atoms = [2, 0], order = 1 },
+    { atoms = [1, 2], order = 1 },
+    { atoms = [2, 3], order = 2 },
+    { atoms = [4, 5], order = 2 },
+    { atoms = [6, 7], order = 1 },
+]
+
+[[records]]
+id = "unit.l_aspartic_acid_residue"
+name = "L-aspartic acid residue"
+aliases = []
+kind = "polymer_fragment"
+priority = "one"
+domain = "i"
+source = "chebi-poly1a"
+[records.structure]
+description = "Amino acid residue of a protein chain, neutral form (ChEBI CHEBI:29958); open at the amino nitrogen (head) and the carbonyl carbon (tail)."
+components = []
+[records.structure.fragment]
+role = "repeat_unit"
+formula = "C4H5NO3"
+configuration = "L"
+attachments = [{ atom = 3, order = 1, port = "head" }, { atom = 0, order = 1, port = "tail" }]
+[records.structure.fragment.graph]
+source = "chebi-poly1a"
+chebi_id = "CHEBI:29958"
+smiles = "*N[C@@H](CC(=O)O)C(*)=O"
+atoms = [
+    { element = "C" },
+    { element = "O" },
+    { element = "C", hydrogens = 1 },
+    { element = "N", hydrogens = 1 },
+    { element = "C", hydrogens = 2 },
+    { element = "C" },
+    { element = "O", hydrogens = 1 },
+    { element = "O" },
+]
+bonds = [
+    { atoms = [1, 0], order = 2 },
+    { atoms = [2, 0], order = 1 },
+    { atoms = [2, 3], order = 1 },
+    { atoms = [4, 2], order = 1 },
+    { atoms = [5, 4], order = 1 },
+    { atoms = [6, 5], order = 1 },
+    { atoms = [7, 5], order = 2 },
+]
+
+[[records]]
+id = "unit.l_cysteine_residue"
+name = "L-cysteine residue"
+aliases = []
+kind = "polymer_fragment"
+priority = "one"
+domain = "i"
+source = "chebi-poly1a"
+[records.structure]
+description = "Amino acid residue of a protein chain, neutral form (ChEBI CHEBI:29950); open at the amino nitrogen (head) and the carbonyl carbon (tail)."
+components = []
+[records.structure.fragment]
+role = "repeat_unit"
+formula = "C3H5NOS"
+configuration = "L"
+attachments = [{ atom = 2, order = 1, port = "head" }, { atom = 0, order = 1, port = "tail" }]
+sites = [{ kind = "thiol", atom = 4 }]
+[records.structure.fragment.graph]
+source = "chebi-poly1a"
+chebi_id = "CHEBI:29950"
+smiles = "*N[C@@H](CS)C(*)=O"
+atoms = [
+    { element = "C" },
+    { element = "C", hydrogens = 1 },
+    { element = "N", hydrogens = 1 },
+    { element = "C", hydrogens = 2 },
+    { element = "S", hydrogens = 1 },
+    { element = "O" },
+]
+bonds = [
+    { atoms = [0, 5], order = 2 },
+    { atoms = [1, 0], order = 1 },
+    { atoms = [1, 2], order = 1 },
+    { atoms = [3, 1], order = 1 },
+    { atoms = [3, 4], order = 1 },
+]
+
+[[records]]
+id = "unit.l_glutamic_acid_residue"
+name = "L-glutamic acid residue"
+aliases = []
+kind = "polymer_fragment"
+priority = "one"
+domain = "i"
+source = "chebi-poly1a"
+[records.structure]
+description = "Amino acid residue of a protein chain, neutral form (ChEBI CHEBI:29972); open at the amino nitrogen (head) and the carbonyl carbon (tail)."
+components = []
+[records.structure.fragment]
+role = "repeat_unit"
+formula = "C5H7NO3"
+configuration = "L"
+attachments = [{ atom = 3, order = 1, port = "head" }, { atom = 0, order = 1, port = "tail" }]
+[records.structure.fragment.graph]
+source = "chebi-poly1a"
+chebi_id = "CHEBI:29972"
+smiles = "*N[C@@H](CCC(=O)O)C(*)=O"
+atoms = [
+    { element = "C" },
+    { element = "O" },
+    { element = "C", hydrogens = 1 },
+    { element = "N", hydrogens = 1 },
+    { element = "C", hydrogens = 2 },
+    { element = "C" },
+    { element = "O" },
+    { element = "O", hydrogens = 1 },
+    { element = "C", hydrogens = 2 },
+]
+bonds = [
+    { atoms = [1, 0], order = 2 },
+    { atoms = [2, 0], order = 1 },
+    { atoms = [2, 3], order = 1 },
+    { atoms = [4, 2], order = 1 },
+    { atoms = [6, 5], order = 2 },
+    { atoms = [7, 5], order = 1 },
+    { atoms = [8, 5], order = 1 },
+    { atoms = [4, 8], order = 1 },
+]
+
+[[records]]
+id = "unit.l_glutamine_residue"
+name = "L-glutamine residue"
+aliases = []
+kind = "polymer_fragment"
+priority = "one"
+domain = "i"
+source = "chebi-poly1a"
+[records.structure]
+description = "Amino acid residue of a protein chain, neutral form (ChEBI CHEBI:30011); open at the amino nitrogen (head) and the carbonyl carbon (tail)."
+components = []
+[records.structure.fragment]
+role = "repeat_unit"
+formula = "C5H8N2O2"
+configuration = "L"
+attachments = [{ atom = 8, order = 1, port = "head" }, { atom = 1, order = 1, port = "tail" }]
+[records.structure.fragment.graph]
+source = "chebi-poly1a"
+chebi_id = "CHEBI:30011"
+smiles = "*N[C@@H](CCC(N)=O)C(*)=O"
+atoms = [
+    { element = "O" },
+    { element = "C" },
+    { element = "C", hydrogens = 1 },
+    { element = "C", hydrogens = 2 },
+    { element = "C", hydrogens = 2 },
+    { element = "C" },
+    { element = "N", hydrogens = 2 },
+    { element = "O" },
+    { element = "N", hydrogens = 1 },
+]
+bonds = [
+    { atoms = [1, 0], order = 2 },
+    { atoms = [2, 1], order = 1 },
+    { atoms = [2, 8], order = 1 },
+    { atoms = [3, 2], order = 1 },
+    { atoms = [4, 3], order = 1 },
+    { atoms = [7, 5], order = 2 },
+    { atoms = [6, 5], order = 1 },
+    { atoms = [4, 5], order = 1 },
+]
+
+[[records]]
+id = "unit.l_histidine_residue"
+name = "L-histidine residue"
+aliases = []
+kind = "polymer_fragment"
+priority = "one"
+domain = "i"
+source = "chebi-poly1a"
+[records.structure]
+description = "Amino acid residue of a protein chain, neutral form (ChEBI CHEBI:29979); open at the amino nitrogen (head) and the carbonyl carbon (tail)."
+components = []
+[records.structure.fragment]
+role = "repeat_unit"
+formula = "C6H7N3O"
+configuration = "L"
+attachments = [{ atom = 3, order = 1, port = "head" }, { atom = 0, order = 1, port = "tail" }]
+[records.structure.fragment.graph]
+source = "chebi-poly1a"
+chebi_id = "CHEBI:29979"
+smiles = "*N[C@@H](Cc1cncn1)C(*)=O"
+atoms = [
+    { element = "C" },
+    { element = "O" },
+    { element = "C", hydrogens = 1 },
+    { element = "N", hydrogens = 1 },
+    { element = "C", hydrogens = 2 },
+    { element = "C" },
+    { element = "N" },
+    { element = "C", hydrogens = 1 },
+    { element = "C", hydrogens = 1 },
+    { element = "N", hydrogens = 1 },
+]
+bonds = [
+    { atoms = [1, 0], order = 2 },
+    { atoms = [2, 0], order = 1 },
+    { atoms = [2, 3], order = 1 },
+    { atoms = [4, 2], order = 1 },
+    { atoms = [6, 5], order = 1 },
+    { atoms = [7, 5], order = 2 },
+    { atoms = [8, 6], order = 2 },
+    { atoms = [9, 7], order = 1 },
+    { atoms = [8, 9], order = 1 },
+    { atoms = [5, 4], order = 1 },
+]
+
+[[records]]
+id = "unit.l_isoleucine_residue"
+name = "L-isoleucine residue"
+aliases = []
+kind = "polymer_fragment"
+priority = "one"
+domain = "i"
+source = "chebi-poly1a"
+[records.structure]
+description = "Amino acid residue of a protein chain, neutral form (ChEBI CHEBI:30009); open at the amino nitrogen (head) and the carbonyl carbon (tail)."
+components = []
+[records.structure.fragment]
+role = "repeat_unit"
+formula = "C6H11NO"
+configuration = "L"
+attachments = [{ atom = 7, order = 1, port = "head" }, { atom = 0, order = 1, port = "tail" }]
+[records.structure.fragment.graph]
+source = "chebi-poly1a"
+chebi_id = "CHEBI:30009"
+smiles = "*N[C@H](C(*)=O)[C@@H](C)CC"
+atoms = [
+    { element = "C" },
+    { element = "C", hydrogens = 1 },
+    { element = "C", hydrogens = 1 },
+    { element = "C", hydrogens = 3 },
+    { element = "C", hydrogens = 2 },
+    { element = "C", hydrogens = 3 },
+    { element = "O" },
+    { element = "N", hydrogens = 1 },
+]
+bonds = [
+    { atoms = [0, 6], order = 2 },
+    { atoms = [1, 0], order = 1 },
+    { atoms = [1, 7], order = 1 },
+    { atoms = [2, 1], order = 1 },
+    { atoms = [2, 3], order = 1 },
+    { atoms = [4, 2], order = 1 },
+    { atoms = [5, 4], order = 1 },
+]
+
+[[records]]
+id = "unit.l_leucine_residue"
+name = "L-leucine residue"
+aliases = []
+kind = "polymer_fragment"
+priority = "one"
+domain = "i"
+source = "chebi-poly1a"
+[records.structure]
+description = "Amino acid residue of a protein chain, neutral form (ChEBI CHEBI:30006); open at the amino nitrogen (head) and the carbonyl carbon (tail)."
+components = []
+[records.structure.fragment]
+role = "repeat_unit"
+formula = "C6H11NO"
+configuration = "L"
+attachments = [{ atom = 6, order = 1, port = "head" }, { atom = 0, order = 1, port = "tail" }]
+[records.structure.fragment.graph]
+source = "chebi-poly1a"
+chebi_id = "CHEBI:30006"
+smiles = "*N[C@@H](CC(C)C)C(*)=O"
+atoms = [
+    { element = "C" },
+    { element = "C", hydrogens = 1 },
+    { element = "C", hydrogens = 2 },
+    { element = "C", hydrogens = 1 },
+    { element = "C", hydrogens = 3 },
+    { element = "C", hydrogens = 3 },
+    { element = "N", hydrogens = 1 },
+    { element = "O" },
+]
+bonds = [
+    { atoms = [0, 7], order = 2 },
+    { atoms = [1, 0], order = 1 },
+    { atoms = [1, 6], order = 1 },
+    { atoms = [2, 1], order = 1 },
+    { atoms = [3, 2], order = 1 },
+    { atoms = [4, 3], order = 1 },
+    { atoms = [5, 3], order = 1 },
+]
+
+[[records]]
+id = "unit.l_lysine_residue"
+name = "L-lysine residue"
+aliases = []
+kind = "polymer_fragment"
+priority = "one"
+domain = "i"
+source = "chebi-poly1a"
+[records.structure]
+description = "Amino acid residue of a protein chain, neutral form (ChEBI CHEBI:29967); open at the amino nitrogen (head) and the carbonyl carbon (tail)."
+components = []
+[records.structure.fragment]
+role = "repeat_unit"
+formula = "C6H12N2O"
+configuration = "L"
+attachments = [{ atom = 8, order = 1, port = "head" }, { atom = 5, order = 1, port = "tail" }]
+[records.structure.fragment.graph]
+source = "chebi-poly1a"
+chebi_id = "CHEBI:29967"
+smiles = "*N[C@@H](CCCCN)C(*)=O"
+atoms = [
+    { element = "C", hydrogens = 2 },
+    { element = "C", hydrogens = 2 },
+    { element = "C", hydrogens = 2 },
+    { element = "C", hydrogens = 2 },
+    { element = "N", hydrogens = 2 },
+    { element = "C" },
+    { element = "O" },
+    { element = "C", hydrogens = 1 },
+    { element = "N", hydrogens = 1 },
+]
+bonds = [
+    { atoms = [7, 5], order = 1 },
+    { atoms = [0, 7], order = 1 },
+    { atoms = [1, 0], order = 1 },
+    { atoms = [2, 1], order = 1 },
+    { atoms = [3, 2], order = 1 },
+    { atoms = [4, 3], order = 1 },
+    { atoms = [5, 6], order = 2 },
+    { atoms = [7, 8], order = 1 },
+]
+
+[[records]]
+id = "unit.l_methionine_residue"
+name = "L-methionine residue"
+aliases = []
+kind = "polymer_fragment"
+priority = "one"
+domain = "i"
+source = "chebi-poly1a"
+[records.structure]
+description = "Amino acid residue of a protein chain, neutral form (ChEBI CHEBI:16044); open at the amino nitrogen (head) and the carbonyl carbon (tail)."
+components = []
+[records.structure.fragment]
+role = "repeat_unit"
+formula = "C5H9NOS"
+configuration = "L"
+attachments = [{ atom = 7, order = 1, port = "head" }, { atom = 1, order = 1, port = "tail" }]
+[records.structure.fragment.graph]
+source = "chebi-poly1a"
+chebi_id = "CHEBI:16044"
+smiles = "*N[C@@H](CCSC)C(*)=O"
+atoms = [
+    { element = "O" },
+    { element = "C" },
+    { element = "C", hydrogens = 1 },
+    { element = "C", hydrogens = 2 },
+    { element = "C", hydrogens = 2 },
+    { element = "S" },
+    { element = "C", hydrogens = 3 },
+    { element = "N", hydrogens = 1 },
+]
+bonds = [
+    { atoms = [1, 0], order = 2 },
+    { atoms = [2, 1], order = 1 },
+    { atoms = [2, 7], order = 1 },
+    { atoms = [3, 2], order = 1 },
+    { atoms = [4, 3], order = 1 },
+    { atoms = [5, 4], order = 1 },
+    { atoms = [6, 5], order = 1 },
+]
+
+[[records]]
+id = "unit.l_phenylalanine_residue"
+name = "L-phenylalanine residue"
+aliases = []
+kind = "polymer_fragment"
+priority = "one"
+domain = "i"
+source = "chebi-poly1a"
+[records.structure]
+description = "Amino acid residue of a protein chain, neutral form (ChEBI CHEBI:29997); open at the amino nitrogen (head) and the carbonyl carbon (tail)."
+components = []
+[records.structure.fragment]
+role = "repeat_unit"
+formula = "C9H9NO"
+configuration = "L"
+attachments = [{ atom = 3, order = 1, port = "head" }, { atom = 0, order = 1, port = "tail" }]
+[records.structure.fragment.graph]
+source = "chebi-poly1a"
+chebi_id = "CHEBI:29997"
+smiles = "*N[C@@H](Cc1ccccc1)C(*)=O"
+atoms = [
+    { element = "C" },
+    { element = "O" },
+    { element = "C", hydrogens = 1 },
+    { element = "N", hydrogens = 1 },
+    { element = "C", hydrogens = 2 },
+    { element = "C" },
+    { element = "C", hydrogens = 1 },
+    { element = "C", hydrogens = 1 },
+    { element = "C", hydrogens = 1 },
+    { element = "C", hydrogens = 1 },
+    { element = "C", hydrogens = 1 },
+]
+bonds = [
+    { atoms = [1, 0], order = 2 },
+    { atoms = [2, 0], order = 1 },
+    { atoms = [2, 3], order = 1 },
+    { atoms = [4, 2], order = 1 },
+    { atoms = [5, 4], order = 1 },
+    { atoms = [6, 5], order = 2, aromatic = true },
+    { atoms = [7, 5], order = 1, aromatic = true },
+    { atoms = [8, 7], order = 2, aromatic = true },
+    { atoms = [9, 6], order = 1, aromatic = true },
+    { atoms = [10, 8], order = 1, aromatic = true },
+    { atoms = [9, 10], order = 2, aromatic = true },
+]
+
+[[records]]
+id = "unit.l_proline_residue"
+name = "L-proline residue"
+aliases = []
+kind = "polymer_fragment"
+priority = "one"
+domain = "i"
+source = "chebi-poly1a"
+[records.structure]
+description = "Amino acid residue of a protein chain, neutral form (ChEBI CHEBI:50342); open at the amino nitrogen (head) and the carbonyl carbon (tail)."
+components = []
+[records.structure.fragment]
+role = "repeat_unit"
+formula = "C5H7NO"
+configuration = "L"
+attachments = [{ atom = 6, order = 1, port = "head" }, { atom = 1, order = 1, port = "tail" }]
+[records.structure.fragment.graph]
+source = "chebi-poly1a"
+chebi_id = "CHEBI:50342"
+smiles = "*C(=O)[C@@H]1CCCN1*"
+atoms = [
+    { element = "O" },
+    { element = "C" },
+    { element = "C", hydrogens = 1 },
+    { element = "C", hydrogens = 2 },
+    { element = "C", hydrogens = 2 },
+    { element = "C", hydrogens = 2 },
+    { element = "N" },
+]
+bonds = [
+    { atoms = [5, 4], order = 1 },
+    { atoms = [1, 0], order = 2 },
+    { atoms = [2, 1], order = 1 },
+    { atoms = [4, 3], order = 1 },
+    { atoms = [3, 2], order = 1 },
+    { atoms = [2, 6], order = 1 },
+    { atoms = [5, 6], order = 1 },
+]
+
+[[records]]
+id = "unit.l_serine_residue"
+name = "L-serine residue"
+aliases = []
+kind = "polymer_fragment"
+priority = "one"
+domain = "i"
+source = "chebi-poly1a"
+[records.structure]
+description = "Amino acid residue of a protein chain, neutral form (ChEBI CHEBI:29999); open at the amino nitrogen (head) and the carbonyl carbon (tail)."
+components = []
+[records.structure.fragment]
+role = "repeat_unit"
+formula = "C3H5NO2"
+configuration = "L"
+attachments = [{ atom = 5, order = 1, port = "head" }, { atom = 0, order = 1, port = "tail" }]
+sites = [{ kind = "hydroxyl", atom = 4 }]
+[records.structure.fragment.graph]
+source = "chebi-poly1a"
+chebi_id = "CHEBI:29999"
+smiles = "*N[C@@H](CO)C(*)=O"
+atoms = [
+    { element = "C" },
+    { element = "C", hydrogens = 1 },
+    { element = "C", hydrogens = 2 },
+    { element = "O" },
+    { element = "O", hydrogens = 1 },
+    { element = "N", hydrogens = 1 },
+]
+bonds = [
+    { atoms = [1, 0], order = 1 },
+    { atoms = [3, 0], order = 2 },
+    { atoms = [2, 1], order = 1 },
+    { atoms = [1, 5], order = 1 },
+    { atoms = [4, 2], order = 1 },
+]
+
+[[records]]
+id = "unit.l_threonine_residue"
+name = "L-threonine residue"
+aliases = []
+kind = "polymer_fragment"
+priority = "one"
+domain = "i"
+source = "chebi-poly1a"
+[records.structure]
+description = "Amino acid residue of a protein chain, neutral form (ChEBI CHEBI:30013); open at the amino nitrogen (head) and the carbonyl carbon (tail)."
+components = []
+[records.structure.fragment]
+role = "repeat_unit"
+formula = "C4H7NO2"
+configuration = "L"
+attachments = [{ atom = 6, order = 1, port = "head" }, { atom = 1, order = 1, port = "tail" }]
+sites = [{ kind = "hydroxyl", atom = 4 }]
+[records.structure.fragment.graph]
+source = "chebi-poly1a"
+chebi_id = "CHEBI:30013"
+smiles = "*N[C@H](C(*)=O)[C@@H](C)O"
+atoms = [
+    { element = "O" },
+    { element = "C" },
+    { element = "C", hydrogens = 1 },
+    { element = "C", hydrogens = 1 },
+    { element = "O", hydrogens = 1 },
+    { element = "C", hydrogens = 3 },
+    { element = "N", hydrogens = 1 },
+]
+bonds = [
+    { atoms = [1, 0], order = 2 },
+    { atoms = [2, 1], order = 1 },
+    { atoms = [2, 6], order = 1 },
+    { atoms = [3, 2], order = 1 },
+    { atoms = [3, 4], order = 1 },
+    { atoms = [3, 5], order = 1 },
+]
+
+[[records]]
+id = "unit.l_tryptophan_residue"
+name = "L-tryptophan residue"
+aliases = []
+kind = "polymer_fragment"
+priority = "one"
+domain = "i"
+source = "chebi-poly1a"
+[records.structure]
+description = "Amino acid residue of a protein chain, neutral form (ChEBI CHEBI:29954); open at the amino nitrogen (head) and the carbonyl carbon (tail)."
+components = []
+[records.structure.fragment]
+role = "repeat_unit"
+formula = "C11H10N2O"
+configuration = "L"
+attachments = [{ atom = 13, order = 1, port = "head" }, { atom = 10, order = 1, port = "tail" }]
+[records.structure.fragment.graph]
+source = "chebi-poly1a"
+chebi_id = "CHEBI:29954"
+smiles = "*N[C@@H](Cc1cnc2ccccc12)C(*)=O"
+atoms = [
+    { element = "C" },
+    { element = "C", hydrogens = 1 },
+    { element = "N", hydrogens = 1 },
+    { element = "C" },
+    { element = "C" },
+    { element = "C", hydrogens = 1 },
+    { element = "C", hydrogens = 1 },
+    { element = "C", hydrogens = 1 },
+    { element = "C", hydrogens = 1 },
+    { element = "O" },
+    { element = "C" },
+    { element = "C", hydrogens = 1 },
+    { element = "C", hydrogens = 2 },
+    { element = "N", hydrogens = 1 },
+]
+bonds = [
+    { atoms = [0, 1], order = 2 },
+    { atoms = [0, 4], order = 1 },
+    { atoms = [1, 2], order = 1 },
+    { atoms = [2, 3], order = 1 },
+    { atoms = [3, 4], order = 2, aromatic = true },
+    { atoms = [3, 6], order = 1, aromatic = true },
+    { atoms = [4, 5], order = 1, aromatic = true },
+    { atoms = [5, 8], order = 2, aromatic = true },
+    { atoms = [6, 7], order = 2, aromatic = true },
+    { atoms = [7, 8], order = 1, aromatic = true },
+    { atoms = [10, 9], order = 2 },
+    { atoms = [11, 10], order = 1 },
+    { atoms = [11, 13], order = 1 },
+    { atoms = [12, 11], order = 1 },
+    { atoms = [0, 12], order = 1 },
+]
+
+[[records]]
+id = "unit.l_tyrosine_residue"
+name = "L-tyrosine residue"
+aliases = []
+kind = "polymer_fragment"
+priority = "one"
+domain = "i"
+source = "chebi-poly1a"
+[records.structure]
+description = "Amino acid residue of a protein chain, neutral form (ChEBI CHEBI:46858); open at the amino nitrogen (head) and the carbonyl carbon (tail)."
+components = []
+[records.structure.fragment]
+role = "repeat_unit"
+formula = "C9H9NO2"
+configuration = "L"
+attachments = [{ atom = 11, order = 1, port = "head" }, { atom = 1, order = 1, port = "tail" }]
+sites = [{ kind = "hydroxyl", atom = 10 }]
+[records.structure.fragment.graph]
+source = "chebi-poly1a"
+chebi_id = "CHEBI:46858"
+smiles = "*N[C@@H](Cc1ccc(O)cc1)C(*)=O"
+atoms = [
+    { element = "O" },
+    { element = "C" },
+    { element = "C", hydrogens = 1 },
+    { element = "C", hydrogens = 2 },
+    { element = "C" },
+    { element = "C", hydrogens = 1 },
+    { element = "C", hydrogens = 1 },
+    { element = "C", hydrogens = 1 },
+    { element = "C", hydrogens = 1 },
+    { element = "C" },
+    { element = "O", hydrogens = 1 },
+    { element = "N", hydrogens = 1 },
+]
+bonds = [
+    { atoms = [1, 0], order = 2 },
+    { atoms = [2, 1], order = 1 },
+    { atoms = [2, 11], order = 1 },
+    { atoms = [3, 2], order = 1 },
+    { atoms = [4, 3], order = 1 },
+    { atoms = [5, 4], order = 1, aromatic = true },
+    { atoms = [6, 4], order = 2, aromatic = true },
+    { atoms = [7, 6], order = 1, aromatic = true },
+    { atoms = [8, 5], order = 2, aromatic = true },
+    { atoms = [9, 7], order = 2, aromatic = true },
+    { atoms = [8, 9], order = 1, aromatic = true },
+    { atoms = [10, 9], order = 1 },
+]
+
+[[records]]
+id = "unit.l_valine_residue"
+name = "L-valine residue"
+aliases = []
+kind = "polymer_fragment"
+priority = "one"
+domain = "i"
+source = "chebi-poly1a"
+[records.structure]
+description = "Amino acid residue of a protein chain, neutral form (ChEBI CHEBI:30015); open at the amino nitrogen (head) and the carbonyl carbon (tail)."
+components = []
+[records.structure.fragment]
+role = "repeat_unit"
+formula = "C5H9NO"
+configuration = "L"
+attachments = [{ atom = 5, order = 1, port = "head" }, { atom = 0, order = 1, port = "tail" }]
+[records.structure.fragment.graph]
+source = "chebi-poly1a"
+chebi_id = "CHEBI:30015"
+smiles = "*N[C@H](C(*)=O)C(C)C"
+atoms = [
+    { element = "C" },
+    { element = "C", hydrogens = 1 },
+    { element = "C", hydrogens = 1 },
+    { element = "C", hydrogens = 3 },
+    { element = "C", hydrogens = 3 },
+    { element = "N", hydrogens = 1 },
+    { element = "O" },
+]
+bonds = [
+    { atoms = [0, 6], order = 2 },
+    { atoms = [1, 0], order = 1 },
+    { atoms = [1, 5], order = 1 },
+    { atoms = [2, 1], order = 1 },
+    { atoms = [3, 2], order = 1 },
+    { atoms = [4, 2], order = 1 },
+]
+
+[[records]]
+id = "unit.o_phospho_l_serine_residue"
+name = "O-phospho-L-serine residue"
+aliases = []
+kind = "polymer_fragment"
+priority = "one"
+domain = "i"
+source = "chebi-poly1a"
+[records.structure]
+description = "Amino acid residue of a protein chain, neutral form (ChEBI CHEBI:45522); open at the amino nitrogen (head) and the carbonyl carbon (tail)."
+components = []
+[records.structure.fragment]
+role = "repeat_unit"
+formula = "C3H6NO5P"
+configuration = "L"
+attachments = [{ atom = 9, order = 1, port = "head" }, { atom = 0, order = 1, port = "tail" }]
+[records.structure.fragment.graph]
+source = "chebi-poly1a"
+chebi_id = "CHEBI:45522"
+smiles = "*N[C@@H](COP(=O)(O)O)C(*)=O"
+atoms = [
+    { element = "C" },
+    { element = "O" },
+    { element = "O", hydrogens = 1 },
+    { element = "C", hydrogens = 2 },
+    { element = "C", hydrogens = 1 },
+    { element = "P" },
+    { element = "O" },
+    { element = "O" },
+    { element = "O", hydrogens = 1 },
+    { element = "N", hydrogens = 1 },
+]
+bonds = [
+    { atoms = [0, 7], order = 2 },
+    { atoms = [1, 3], order = 1 },
+    { atoms = [4, 0], order = 1 },
+    { atoms = [3, 4], order = 1 },
+    { atoms = [4, 9], order = 1 },
+    { atoms = [5, 1], order = 1 },
+    { atoms = [5, 2], order = 1 },
+    { atoms = [5, 6], order = 2 },
+    { atoms = [5, 8], order = 1 },
+]
+
+[[records]]
+id = "end.hydrogen"
+name = "hydrogen chain end"
+aliases = []
+kind = "polymer_fragment"
+priority = "one"
+domain = "h"
+source = "chebi-poly1a"
+[records.structure]
+description = "A hydrogen atom closing an open backbone bond (ChEBI CHEBI:49637)."
+components = []
+[records.structure.fragment]
+role = "end_group"
+formula = "H"
+attachments = [{ atom = 0, order = 1, port = "bond" }]
+[records.structure.fragment.graph]
+source = "chebi-poly1a"
+chebi_id = "CHEBI:49637"
+smiles = "[H]"
+atoms = [
+    { element = "H" },
+]
+bonds = [
+]
+
+[[records]]
+id = "end.hydroxyl"
+name = "hydroxyl chain end"
+aliases = []
+kind = "polymer_fragment"
+priority = "one"
+domain = "h"
+source = "chebi-poly1a"
+[records.structure]
+description = "A hydroxy group closing an open backbone bond (ChEBI CHEBI:43176)."
+components = []
+[records.structure.fragment]
+role = "end_group"
+formula = "HO"
+attachments = [{ atom = 0, order = 1, port = "bond" }]
+[records.structure.fragment.graph]
+source = "chebi-poly1a"
+chebi_id = "CHEBI:43176"
+smiles = "*O[H]"
+atoms = [
+    { element = "O", hydrogens = 1 },
+]
+bonds = [
+]
+
+[[records]]
+id = "link.methylene_bridge"
+name = "methylene bridge"
+aliases = []
+kind = "polymer_fragment"
+priority = "one"
+domain = "h"
+source = "chebi-poly1a"
+[records.structure]
+description = "-CH2- joining two phenol rings in place of two of their ortho or para hydrogens (ChEBI CHEBI:50728)."
+components = []
+[records.structure.fragment]
+role = "bridge"
+formula = "CH2"
+attachments = [{ atom = 0, order = 1, port = "bond" }, { atom = 0, order = 1, port = "bond" }]
+link = { site = "aromatic_ortho_para" }
+[records.structure.fragment.graph]
+source = "chebi-poly1a"
+chebi_id = "CHEBI:50728"
+smiles = "*C*"
+atoms = [
+    { element = "C", hydrogens = 2 },
+]
+bonds = [
+]
+
+[[records]]
+id = "link.methylol_group"
+name = "methylol group"
+aliases = ["hydroxymethyl group"]
+kind = "polymer_fragment"
+priority = "one"
+domain = "h"
+source = "chebi-poly1a"
+[records.structure]
+description = "-CH2OH on a phenol ring in place of an ortho or para hydrogen (ChEBI CHEBI:24712)."
+components = []
+[records.structure.fragment]
+role = "substituent"
+formula = "CH3O"
+attachments = [{ atom = 0, order = 1, port = "bond" }]
+link = { site = "aromatic_ortho_para" }
+[records.structure.fragment.graph]
+source = "chebi-poly1a"
+chebi_id = "CHEBI:24712"
+smiles = "*CO"
+atoms = [
+    { element = "C", hydrogens = 2 },
+    { element = "O", hydrogens = 1 },
+]
+bonds = [
+    { atoms = [1, 0], order = 1 },
+]
+
+[[records]]
+id = "link.disulfide_bond"
+name = "disulfide bond"
+aliases = []
+kind = "polymer_fragment"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+description = "An S-S bond between two cysteine residues in place of their two S-H hydrogens; no atoms of its own."
+components = []
+[records.structure.fragment]
+role = "bridge"
+link = { site = "thiol" }
+
+[[records]]
+id = "link.sulfur_bridge"
+name = "sulfur crosslink"
+aliases = []
+kind = "polymer_fragment"
+priority = "one"
+domain = "h"
+source = "project-candidates"
+[records.structure]
+description = "A bridge of one or more sulfur atoms between two rubber units, replacing an allylic hydrogen on each [simplification: where sulfur binds is not resolved]."
+components = []
+[records.structure.fragment]
+role = "bridge"
+link = { site = "allylic", variable_element = "S" }
+
+[[records]]
+id = "polymer.cis_1_4_polyisoprene"
+name = "cis-1,4-polyisoprene"
+aliases = ["natural rubber hydrocarbon"]
+kind = "polymer"
+priority = "one"
+domain = "h"
+source = "project-candidates"
+[records.structure]
+description = "The hydrocarbon of natural rubber. Ideal ends are two hydrogens, as in ChEBI CHEBI:53406; the end groups of natural rubber are not measured."
+components = []
+[records.structure.polymer]
+architecture = "linear"
+units = ["unit.cis_1_4_isoprene"]
+ends = [{ record = "end.hydrogen", per_chain = 2 }]
+links = ["link.sulfur_bridge"]
+
+[[records]]
+id = "polymer.cellulose"
+name = "cellulose"
+aliases = []
+kind = "polymer"
+priority = "one"
+domain = "h"
+source = "project-candidates"
+[records.structure]
+description = "A (1->4)-beta-D-glucan; one chain is (C6H10O5)n with a hydroxyl and a hydrogen at its ends (ChEBI CHEBI:18246)."
+components = []
+[records.structure.polymer]
+architecture = "linear"
+units = ["unit.beta_1_4_anhydroglucose"]
+ends = [{ record = "end.hydrogen", per_chain = 1 }, { record = "end.hydroxyl", per_chain = 1 }]
+
+[[records]]
+id = "polymer.casein"
+name = "casein"
+aliases = []
+kind = "polymer"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+description = "The phosphoproteins of milk, as chains of amino acid residues in a composition each lot carries; N-terminal H and C-terminal OH. Calcium phosphate is not part of it."
+components = []
+[records.structure.polymer]
+architecture = "protein"
+units = ["unit.glycine_residue", "unit.l_alanine_residue", "unit.l_arginine_residue", "unit.l_asparagine_residue", "unit.l_aspartic_acid_residue", "unit.l_cysteine_residue", "unit.l_glutamic_acid_residue", "unit.l_glutamine_residue", "unit.l_histidine_residue", "unit.l_isoleucine_residue", "unit.l_leucine_residue", "unit.l_lysine_residue", "unit.l_methionine_residue", "unit.l_phenylalanine_residue", "unit.l_proline_residue", "unit.l_serine_residue", "unit.l_threonine_residue", "unit.l_tryptophan_residue", "unit.l_tyrosine_residue", "unit.l_valine_residue", "unit.o_phospho_l_serine_residue"]
+ends = [{ record = "end.hydrogen", per_chain = 1 }, { record = "end.hydroxyl", per_chain = 1 }]
+links = ["link.disulfide_bond"]
+
+[[records]]
+id = "polymer.phenol_formaldehyde_resin"
+name = "phenol-formaldehyde resin"
+aliases = ["phenolic resin"]
+kind = "polymer"
+priority = "one"
+domain = "h"
+source = "project-candidates"
+[records.structure]
+description = "Phenol units joined by methylene bridges, with methylol groups left on some; a lot is separate molecules or a gelled network."
+components = []
+[records.structure.polymer]
+architecture = "network"
+units = ["unit.phenol"]
+links = ["link.methylene_bridge", "link.methylol_group"]
+
+[[bindings]]
+namespace = "poly1"
+key = "natural_rubber"
+record = "polymer.cis_1_4_polyisoprene"
+
+[[bindings]]
+namespace = "poly1"
+key = "cellulose"
+record = "polymer.cellulose"
+
+[[bindings]]
+namespace = "poly1"
+key = "casein"
+record = "polymer.casein"
+
+[[bindings]]
+namespace = "poly1"
+key = "phenolic_resin"
+record = "polymer.phenol_formaldehyde_resin"

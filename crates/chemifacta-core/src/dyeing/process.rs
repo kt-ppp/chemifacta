@@ -159,18 +159,16 @@ pub(super) fn pour_together(
 ) -> Result<OrganicLot, DyeError> {
     let mut components = Vec::new();
     let mut unidentified = Vec::new();
+    let mut polymers = Vec::new();
     for p in portions {
         components.extend(p.components);
         unidentified.extend(p.unidentified);
+        polymers.extend(p.polymers);
     }
-    Ok(OrganicLot::new(
-        material,
-        ORIGIN,
-        components,
-        unidentified,
-        ledger,
-        elements,
-    )?)
+    Ok(
+        OrganicLot::new(material, ORIGIN, components, unidentified, ledger, elements)?
+            .with_polymers(polymers, ledger, elements)?,
+    )
 }
 
 /// The cloth is lifted with the liquor it carries, then rinsed.

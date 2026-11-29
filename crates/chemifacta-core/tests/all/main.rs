@@ -28,6 +28,7 @@ mod org1c_still;
 mod org1d_dyeing;
 mod pet1c_refining;
 mod pitzer;
+mod poly1a_polymers;
 mod preheater;
 mod slag_liquidus;
 mod sulfuric_acid;
