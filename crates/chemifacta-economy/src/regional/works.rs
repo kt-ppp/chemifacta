@@ -110,7 +110,9 @@ pub const CAUSTIC_LIQUOR: &str = "caustic_liquor";
 pub const CAUSTIC_SODA: &str = "caustic_soda";
 pub const BLEACHING_POWDER: &str = "bleaching_powder";
 pub const SLAKED_LIME_ITEM: &str = "slaked_lime";
-pub const ITEMS: [&str; 22] = [
+/// FAT1e: the crude glycerin a soap works recovers.
+pub const GLYCERIN: &str = "crude_glycerin";
+pub const ITEMS: [&str; 23] = [
     WOOD,
     CHARCOAL,
     COKE,
@@ -133,6 +135,7 @@ pub const ITEMS: [&str; 22] = [
     CAUSTIC_SODA,
     BLEACHING_POWDER,
     SLAKED_LIME_ITEM,
+    GLYCERIN,
 ];
 /// CER1d: the sand lots the glassworks take from the warehouse.
 pub const SAND_MATERIAL: &str = "material.river_sand";
@@ -247,6 +250,15 @@ pub struct WorksSettings {
     pub hcl_absorber: HclAbsorberConfig,
     /// FAT1d.
     pub soap_works: KindSettings,
+    /// FAT1e.
+    pub glycerin_recovery: GlycerinRecoveryConfig,
+}
+/// FAT1e: the glycerin recovery added to a soap works.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GlycerinRecoveryConfig {
+    /// Construction per t of fat the works takes a day.
+    pub plant_silver_per_t_per_day: u64,
 }
 /// CER1d: the glassworks' form limits and the regenerative retrofit.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -340,6 +352,7 @@ impl WorksSettings {
                 .iter()
                 .all(|k| positive(k.t_per_person_day))
                 && self.coke_scrubber.validate().is_ok()
+                && self.glycerin_recovery.plant_silver_per_t_per_day > 0
                 && self.superphosphate.validate().is_ok()
                 && self.ammonium_sulfate.validate().is_ok()
                 && self.hcl_absorber.validate().is_ok()
@@ -386,6 +399,14 @@ impl WorksSettings {
             * u128::from(self.coke_scrubber.plant_silver_per_t_per_day)
             / 1_000_000;
         u64::try_from(plant).map_err(error)
+    }
+    /// FAT1e 「グリセリンの回収を付ける（建設費 %s 銀）」 for a soap works of
+    /// `grams_per_day` of fat.
+    pub fn glycerin_recovery_silver(&self, grams_per_day: u64) -> Result<u64> {
+        let plant = u128::from(grams_per_day)
+            * u128::from(self.glycerin_recovery.plant_silver_per_t_per_day)
+            / 1_000_000;
+        Ok(u64::try_from(plant).map_err(error)?.max(1))
     }
     /// CER1d 「蓄熱式の窯にする（建設費 {銀} 銀）」 for a glassworks of
     /// `grams_per_day` of batch.
@@ -768,6 +789,44 @@ pub struct SoapKettleBatch {
     /// ELEC2d: bought caustic soda in the batch, kg of NaOH.
     #[serde(default, skip_serializing_if = "is_zero_f64")]
     pub caustic_naoh_kg: f64,
+    /// FAT1e: the batch's glycerin recovery (its spent lye goes to the pans,
+    /// not the river).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub glycerin: Option<GlycerinBatch>,
+}
+/// FAT1e: what the recovery makes of a batch's spent lye, held until the
+/// batch ends.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GlycerinBatch {
+    pub crude: Lot,
+    /// The salt crystallized out, for the next salting-out.
+    pub salt: Lot,
+    pub off_gas_mol: BTreeMap<String, f64>,
+    pub glycerol_kg: f64,
+    pub crude_kg: f64,
+    pub purity: f64,
+    /// Acid drawn from the warehouse, kg of solution.
+    pub hydrochloric_kg: f64,
+    pub sulfuric_kg: f64,
+    pub salt_kg: f64,
+    /// The pans' heat, burned over the batch's days.
+    pub heat: chemifacta_core::soap::works::SoapBatchHeat,
+    /// The pans' fuel for the batch, kg of the fuel at its start.
+    pub fuel_kg: f64,
+}
+/// FAT1e: the glycerin recovery fitted to a soap works.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GlycerinRecovery {
+    pub construction_silver: u64,
+    /// Salt crystallized out of the lye, held for the next salting-out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub salt: Option<Lot>,
+    /// The last batch began without enough acid in the warehouse, so its
+    /// lye went to the river.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub acid_short: bool,
 }
 /// FAT1d: soap works state stored inside `Works`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -776,6 +835,9 @@ pub struct SoapWorksState {
     pub input: SoapInput,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub in_batch: Option<SoapKettleBatch>,
+    /// FAT1e.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recovery: Option<GlycerinRecovery>,
 }
 /// FAT1d: what a soap works did on its last running day.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -798,6 +860,20 @@ pub struct SoapRecord {
     /// ELEC2d 「苛性ソーダ（倉庫から） %s t/仕込み」, kg of NaOH.
     #[serde(default, skip_serializing_if = "is_zero_f64")]
     pub caustic_naoh_kg: f64,
+    /// FAT1e: the batch's glycerin recovery.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub glycerin: Option<GlycerinRecord>,
+}
+/// FAT1e 「粗グリセリン」「中和に使う酸」「戻した食塩」「回収の燃料」, per batch.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GlycerinRecord {
+    pub crude_kg: f64,
+    pub glycerol_kg: f64,
+    pub purity: f64,
+    pub acid_kg: f64,
+    pub salt_kg: f64,
+    pub fuel_kg: f64,
 }
 /// MET1d-2: the furnace's form (「燃料」「石灰石（鉱石 1 t あたり）」
 /// 「送風の温度」「熱風炉をつける」).
@@ -1211,6 +1287,10 @@ pub enum WorksRefusal {
     InvalidSoap,
     NoSoap,
     NoMudScum,
+    /// FAT1e: the recovery is already fitted, or the works is no soap works.
+    InvalidGlycerinRecovery,
+    /// FAT1e: no crude glycerin in the warehouse to sell.
+    NoGlycerin,
     /// ELEC2d 「この地点は川ではないため、水車は建てられません。」
     NotRiver,
     /// ELEC2d: a river reach without a fall.
@@ -1263,6 +1343,8 @@ impl WorksRefusal {
             Self::InvalidSoap => "invalid_soap",
             Self::NoSoap => "no_soap",
             Self::NoMudScum => "no_mud_scum",
+            Self::InvalidGlycerinRecovery => "invalid_glycerin_recovery",
+            Self::NoGlycerin => "no_glycerin",
             Self::NotRiver => "not_river",
             Self::NoHead => "no_head",
             Self::InvalidPower => "invalid_power",
@@ -2329,6 +2411,7 @@ impl RegionalIndustry {
                 soapworks: quote.soap.map(|input| SoapWorksState {
                     input,
                     in_batch: None,
+                    recovery: None,
                 }),
                 power: quote
                     .power
@@ -2440,6 +2523,69 @@ impl RegionalIndustry {
         *self = next;
         *economy = account;
         Ok(cost)
+    }
+    /// FAT1e: what the glycerin recovery of a soap works would cost (its
+    /// size follows the fat the works is set to take a day).
+    pub fn glycerin_recovery_quote(&self, id: u64) -> Result<u64> {
+        let works = self
+            .works
+            .get(&id)
+            .ok_or_else(|| refusal(WorksRefusal::UnknownWorks))?;
+        let state = works
+            .soapworks
+            .as_ref()
+            .filter(|s| s.recovery.is_none())
+            .ok_or_else(|| refusal(WorksRefusal::InvalidGlycerinRecovery))?;
+        WorksSettings::bundled()?.glycerin_recovery_silver(state.input.batch_fat_grams.div_ceil(4))
+    }
+    /// FAT1e 「グリセリンの回収を付ける（建設費 %s 銀）」: fit the recovery to a
+    /// soap works. It takes the spent lye from the next batch.
+    pub fn add_glycerin_recovery(
+        &mut self,
+        id: u64,
+        economy: &mut crate::Economy,
+        ledger_region: crate::LedgerRegion,
+    ) -> Result<u64> {
+        let cost = self.glycerin_recovery_quote(id)?;
+        let mut next = self.clone();
+        let works = next.works_mut(id)?;
+        let state = works
+            .soapworks
+            .as_mut()
+            .ok_or_else(|| refusal(WorksRefusal::InvalidGlycerinRecovery))?;
+        state.recovery = Some(GlycerinRecovery {
+            construction_silver: cost,
+            salt: None,
+            acid_short: false,
+        });
+        works.construction_silver = works
+            .construction_silver
+            .checked_add(cost)
+            .ok_or_else(|| error("construction overflow"))?;
+        let mut account = economy.clone();
+        account.expense_in(
+            LedgerCategory::Construction,
+            cost,
+            crate::saved::LEDGER_CONSTRUCTION,
+            ledger_region,
+        )?;
+        // The city markets buy crude glycerin from the first recovery on
+        // (they follow the soap market).
+        if account.soap_market_started() {
+            account.ensure_ware_market(crate::Ware::Glycerin)?;
+        }
+        *self = next;
+        *economy = account;
+        Ok(cost)
+    }
+    /// FAT1e: the pure glycerol of the warehouse's crude glycerin, kg.
+    pub fn crude_glycerin_pure_kg(&self) -> Result<f64> {
+        match self.works_store.get(GLYCERIN) {
+            Some(lot) => {
+                chemifacta_core::soap::recovery::glycerol_kg(lot, elements()?).map_err(error)
+            }
+            None => Ok(0.0),
+        }
     }
     /// ELEC2d: a bleaching powder sale's quality (its available chlorine,
     /// mass fraction), as the market reads it.
@@ -2703,6 +2849,11 @@ impl RegionalIndustry {
                 st.anodes.clone(),
                 self.day,
             )?;
+        }
+        // FAT1d/FAT1e: a soap works' kettle and the recovery's salt leave
+        // the works.
+        if let Some(st) = works.soapworks {
+            self.empty_soap_works(works.id, works.position, st)?;
         }
         // ACID2d-1: release uncured den batches into the warehouse on demolition
         // so element conservation remains intact.
@@ -3926,6 +4077,13 @@ impl RegionalIndustry {
         for st in self.works.values().filter_map(|w| w.chlor_alkali.as_ref()) {
             held.add_lot(&st.anodes)?;
         }
+        for salt in self
+            .works
+            .values()
+            .filter_map(|w| w.soapworks.as_ref()?.recovery.as_ref()?.salt.as_ref())
+        {
+            held.add_lot(salt)?;
+        }
         for batch in self
             .works
             .values()
@@ -4072,6 +4230,16 @@ impl RegionalIndustry {
                                     && b.days_done < b.days_total
                                     && b.soap.validate(e).is_ok()
                                     && b.mud_scum.validate(e).is_ok()
+                                    && b.glycerin.as_ref().is_none_or(|g| {
+                                        s.recovery.is_some()
+                                            && g.crude.validate(e).is_ok()
+                                            && g.salt.validate(e).is_ok()
+                                            && g.fuel_kg.is_finite()
+                                            && g.fuel_kg >= 0.0
+                                    })
+                            })
+                            && s.recovery.as_ref().is_none_or(|r| {
+                                r.salt.as_ref().is_none_or(|l| l.validate(e).is_ok())
                             })
                     })
                     && w.furnace.as_ref().is_none_or(|f| {

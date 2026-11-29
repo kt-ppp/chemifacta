@@ -1,0 +1,26 @@
+# FAT1e: glycerin recovery from the soap works' spent lye in open pans
+# (docs/design/fat1-soap.md, FAT1e; docs/process/FAT1e.md).
+schema_version = 1
+classification = "provisional"
+
+[crude]
+# Soap-lye crude of about 80 % glycerol (docs/process/SOAPMKT1a.md 5; USITC
+# report 131 "about 80 percent"). The pans stop at the water per glycerol
+# that gives this share when only salt, saturated in that water, goes with
+# it; sodium sulfate and other solutes lower the share.
+glycerol_mass_fraction = 0.80
+
+[thermal]
+# Provisional open-pan heat balance: the lye heated from the room to the
+# boil, the water boiled off, and the pans' surface heat loss.
+ambient_c = 25.0
+# The salt liquor boils above 100 C; a representative value over the boil.
+boil_temperature_c = 115.0
+liquor_cp_j_per_kg_k = 3500.0
+water_latent_j_per_kg = 2257000.0
+reference_liquor_kg = 2000.0
+reference_surface_area_m2 = 8.0
+area_exponent = 0.6666666667
+surface_loss_w_per_m2_k = 20.0
+boiling_hours = 24.0
+flue_exit_c = 350.0

@@ -29,11 +29,13 @@
 
 use super::*;
 use chemifacta_core::{
+    fertilizer::SO4_2MINUS_RECORD,
     kiln::{self, Fuel},
     metallurgy::lot::{Component, species_molar_mass, species_molar_mass_formula},
     soap::{
-        self, Amounts, IONS, Ion, MATERIAL_SODA_ASH, MATERIAL_WATER, REAGENT_IMPURITY_RECORD,
-        SALT_RECORD, SODA_RECORD,
+        self, Amounts, IONS, Ion, MATERIAL_SODA_ASH, MATERIAL_SPENT_LYE, MATERIAL_WATER,
+        REAGENT_IMPURITY_RECORD, SALT_RECORD, SODA_RECORD,
+        recovery::{self, RecoveryInput, RecoveryOutput},
         works::{SoapBatchInput, full_charge_lye, run_batch, works_settings},
     },
 };
@@ -428,6 +430,68 @@ fn effluent_stock(
     Ok(stock)
 }
 
+/// FAT1e: the lye's dissolved matter outside the soap model (from the works'
+/// water and any bought caustic), as the components that stay in the crude.
+fn solute_lot(stock: &Stock) -> Result<Lot> {
+    let e = elements()?;
+    let mut components = Vec::new();
+    for (c, m) in stock.entries() {
+        let formula = c.formula();
+        let record = if let Some((_, record, _)) = IONS.iter().find(|(_, _, f)| *f == formula) {
+            (*record).to_owned()
+        } else if formula == "SO4^2-" {
+            SO4_2MINUS_RECORD.to_owned()
+        } else {
+            format!("solute:{formula}")
+        };
+        let phase = match c.phase() {
+            Phase::Solid => "s",
+            Phase::Liquid => "l",
+            Phase::Gas => "g",
+            Phase::Aqueous => "aq",
+        };
+        let mol = m.0 as f64 / 1e9 / species_molar_mass_formula(formula, e).map_err(error)?;
+        if mol > 0.0 {
+            components.push(Component::Chemical {
+                record,
+                formula: formula.to_owned(),
+                phase: phase.into(),
+                mol,
+            });
+        }
+    }
+    Ok(Lot::new(soap::MATERIAL_MIX, "soap-lye", components))
+}
+
+/// FAT1e: the acid a batch's recovery draws and what it makes of the lye.
+struct GlycerinPlan {
+    hydrochloric: Option<ItemPlan>,
+    sulfuric: Option<super::superphosphate::AcidDraw>,
+    hydrochloric_expected: Option<Lot>,
+    sulfuric_expected: Stock,
+    out: RecoveryOutput,
+}
+
+impl GlycerinPlan {
+    fn freight(&self) -> f64 {
+        self.hydrochloric.as_ref().map_or(0.0, |p| p.freight)
+            + self.sulfuric.as_ref().map_or(0.0, |d| d.freight)
+    }
+}
+
+enum GlycerinChoice {
+    /// The recovery runs on this batch.
+    Run(Box<GlycerinPlan>),
+    /// Not enough acid in the warehouse: the lye goes to the river.
+    NoAcid,
+    /// Nothing in the lye to recover.
+    Nothing,
+}
+
+/// Two micrograms over the sulfuric acid needed, for the integer split of the
+/// stocks it is drawn from.
+const ACID_MARGIN_KG: f64 = 2e-9;
+
 fn gas_lot_from_map(off_gas: &BTreeMap<String, f64>) -> Lot {
     let mut parts = Vec::new();
     for (formula, &mol) in off_gas {
@@ -441,6 +505,15 @@ fn gas_lot_from_map(off_gas: &BTreeMap<String, f64>) -> Lot {
         }
     }
     Lot::new(soap::MATERIAL_MIX, "soap-gas", parts)
+}
+
+/// FAT1e: the salt the recovery holds for the next salting-out, kg.
+fn returned_salt_kg(state: &SoapWorksState) -> Result<f64> {
+    state
+        .recovery
+        .as_ref()
+        .and_then(|r| r.salt.as_ref())
+        .map_or(Ok(0.0), lot_kg)
 }
 
 /// A reagent lot, or nothing when the recipe needs none.
@@ -457,6 +530,11 @@ pub(super) fn batch_held_tally(batch: &SoapKettleBatch, tally: &mut Tally) -> Re
     tally.add_lot(&batch.mud_scum)?;
     tally.add_stock(&batch.effluent_stock)?;
     tally.add_lot(&gas_lot_from_map(&batch.off_gas_mol))?;
+    if let Some(g) = &batch.glycerin {
+        tally.add_lot(&g.crude)?;
+        tally.add_lot(&g.salt)?;
+        tally.add_lot(&gas_lot_from_map(&g.off_gas_mol))?;
+    }
     Ok(())
 }
 
@@ -574,6 +652,111 @@ impl RegionalIndustry {
         Ok((parts, share_of(full - left, full)))
     }
 
+    /// FAT1e: plan the recovery of a batch's spent lye with the warehouse's
+    /// hydrochloric acid first and sulfuric acid for the rest.
+    fn plan_glycerin(
+        &self,
+        lye: &Lot,
+        carried: &Lot,
+        road: &mut Haul,
+        region: &Region,
+        to: Position,
+    ) -> Result<GlycerinChoice> {
+        let e = elements()?;
+        if Amounts::of(lye, e).map_err(error)?.glycerol <= 0.0 {
+            return Ok(GlycerinChoice::Nothing);
+        }
+        let demand = recovery::acid_demand_mol(lye, e).map_err(error)?;
+        let mut left = demand;
+        let mut hydrochloric = None;
+        let mut hydrochloric_expected = None;
+        if left > 0.0
+            && let Some(held) = self.works_store().get(HYDROCHLORIC_ACID)
+        {
+            let per_kg = recovery::hydrochloric_h_mol(held).map_err(error)? / lot_kg(held)?;
+            if per_kg > 0.0 {
+                let plan = self.plan_item(road, region, HYDROCHLORIC_ACID, left / per_kg, to)?;
+                if plan.kg > 0.0 {
+                    let kg: f64 = plan.parts.iter().map(|x| x.1).sum();
+                    let lot = self
+                        .dry_store_take(HYDROCHLORIC_ACID, kg)?
+                        .ok_or_else(|| error("glycerin hydrochloric acid"))?;
+                    left -= recovery::hydrochloric_h_mol(&lot).map_err(error)?;
+                    hydrochloric = Some(plan);
+                    hydrochloric_expected = Some(lot);
+                }
+            }
+        }
+        let mut sulfuric = None;
+        let mut sulfuric_expected = Stock::default();
+        if left > demand * 1e-9 {
+            let h2so4_kg = 0.5 * left * species_molar_mass_formula("H2SO4", e).map_err(error)?
+                + ACID_MARGIN_KG;
+            let draw = self.plan_acid_draw(h2so4_kg, road, region, to)?;
+            if draw.h2so4_kg + ACID_MARGIN_KG < h2so4_kg {
+                return Ok(GlycerinChoice::NoAcid);
+            }
+            sulfuric_expected = self.dry_acid_draw(&draw)?;
+            sulfuric = Some(draw);
+        }
+        let sulfuric_lot = sulfuric
+            .is_some()
+            .then(|| super::superphosphate::acid_lot_from_stock(&sulfuric_expected))
+            .transpose()?;
+        let out = recovery::run_recovery(
+            RecoveryInput {
+                lye,
+                carried,
+                hydrochloric: hydrochloric_expected.as_ref(),
+                sulfuric: sulfuric_lot.as_ref(),
+            },
+            e,
+        )
+        .map_err(error)?;
+        Ok(GlycerinChoice::Run(Box::new(GlycerinPlan {
+            hydrochloric,
+            sulfuric,
+            hydrochloric_expected,
+            sulfuric_expected,
+            out,
+        })))
+    }
+
+    /// FAT1e: take a planned recovery's acid; the batch's recovery as held
+    /// in the kettle.
+    fn take_glycerin(&mut self, plan: GlycerinPlan, fuel_kg: f64) -> Result<GlycerinBatch> {
+        let mut hydrochloric_kg = 0.0;
+        if let Some(p) = &plan.hydrochloric {
+            let lot = self
+                .store_take_parts(HYDROCHLORIC_ACID, &p.parts)?
+                .ok_or_else(|| error("glycerin hydrochloric acid"))?;
+            debug_assert_eq!(Some(&lot), plan.hydrochloric_expected.as_ref());
+            hydrochloric_kg = lot_kg(&lot)?;
+        }
+        let mut sulfuric_kg = 0.0;
+        if let Some(d) = &plan.sulfuric {
+            let stock = self.take_acid_draw(d)?;
+            debug_assert_eq!(stock, plan.sulfuric_expected);
+            let lot = super::superphosphate::acid_lot_from_stock(&stock)?;
+            self.works_account.inputs.add_lot(&lot)?;
+            sulfuric_kg = mass(&stock)? as f64 / 1e9;
+        }
+        let out = plan.out;
+        Ok(GlycerinBatch {
+            crude: out.crude,
+            salt: out.salt,
+            off_gas_mol: out.off_gas_mol,
+            glycerol_kg: out.glycerol_kg,
+            crude_kg: out.crude_kg,
+            purity: out.purity,
+            hydrochloric_kg,
+            sulfuric_kg,
+            salt_kg: out.recovered_salt_kg,
+            heat: out.heat,
+            fuel_kg,
+        })
+    }
+
     pub(super) fn water_node_at_works(&self, pos: Position) -> Result<u32> {
         self.environment
             .world_grid()
@@ -625,7 +808,7 @@ impl RegionalIndustry {
         if self.works_item_kg(QUICKLIME)? < r.lime_kg - 1e-6 {
             return Ok(Err(WorksReason::NoQuicklime));
         }
-        let need_salt = fat_kg * f.salt_per_fat_kg;
+        let need_salt = fat_kg * f.salt_per_fat_kg - returned_salt_kg(state)?;
         if self.soapworks_salt_kg()? < need_salt - 1e-6 {
             return Ok(Err(WorksReason::NoSalt));
         }
@@ -657,7 +840,7 @@ impl RegionalIndustry {
         let e = elements()?;
         let core_settings = works_settings().map_err(error)?;
         let f = &core_settings.formulation;
-        let state = works
+        let mut state = works
             .soapworks
             .clone()
             .ok_or_else(|| error("soap works without state"))?;
@@ -671,7 +854,7 @@ impl RegionalIndustry {
         let fuel: Fuel = kiln::fuel(&fuel_lot, e).map_err(error)?;
 
         // Either continue an active kettle batch (days 2..=4) or begin a fresh one.
-        let mut active = state.in_batch;
+        let mut active = state.in_batch.take();
         let mut start_plans = None;
 
         if active.is_none() {
@@ -728,7 +911,20 @@ impl RegionalIndustry {
                 }
                 None => (fat_kg * f.kettle_water_per_fat_kg, 0.0),
             };
-            let req_salt = (fat_kg * f.salt_per_fat_kg - salt_in_caustic_kg).max(0.0);
+            // FAT1e: the salt the recovery took out of the last lye first.
+            let wanted_salt = (fat_kg * f.salt_per_fat_kg - salt_in_caustic_kg).max(0.0);
+            let held_salt = returned_salt_kg(&state)?;
+            let returned_kg = held_salt.min(wanted_salt);
+            let returned = match state.recovery.as_ref().and_then(|r| r.salt.as_ref()) {
+                Some(lot) if returned_kg > 0.0 => Some(if returned_kg >= held_salt {
+                    (lot.clone(), None)
+                } else {
+                    let (taken, rest) = lot.split(returned_kg / held_salt).map_err(error)?;
+                    (taken, Some(rest))
+                }),
+                _ => None,
+            };
+            let req_salt = wanted_salt - returned_kg;
             let salt_plan = self.salt_draw(req_salt, at.road, at.region, pos)?;
             if salt_plan.kg < req_salt - 1e-6 {
                 return Ok(Err(WorksReason::NoSalt));
@@ -797,12 +993,20 @@ impl RegionalIndustry {
             if let Some(b) = &bought {
                 super::super::merge(&mut bystander, &b.chlorate)?;
             }
+            let salted = match &returned {
+                Some((back, _)) => {
+                    let mut parts = salt_taken.components.clone();
+                    parts.extend(back.components.iter().cloned());
+                    Lot::new(&salt_taken.material, &salt_taken.origin, parts)
+                }
+                None => salt_taken.clone(),
+            };
             let out = run_batch(
                 SoapBatchInput {
                     fat: &fat_taken,
                     soda_ash: &soda_taken,
                     quicklime: &lime_taken,
-                    salt: &salt_taken,
+                    salt: &salted,
                     water_causticize: &w_c,
                     water_kettle: &w_k,
                     caustic: bought.as_ref().map(|b| &b.lot),
@@ -811,13 +1015,35 @@ impl RegionalIndustry {
             )
             .map_err(error)?;
             let batch_fuel_kg = out.heat.fuel_kg(&fuel).map_err(error)?;
-            let day1_fuel_kg = batch_fuel_kg / core_settings.works.batch_days as f64;
+            // FAT1e: the recovery takes this batch's lye if the acid is held.
+            let glycerin = if state.recovery.is_some() {
+                let lye = out.effluent_aq.lot(MATERIAL_SPENT_LYE, "soap-works");
+                let carried = solute_lot(&bystander)?;
+                Some(self.plan_glycerin(&lye, &carried, at.road, at.region, pos)?)
+            } else {
+                None
+            };
+            let recovery_fuel_kg = match &glycerin {
+                Some(GlycerinChoice::Run(g)) => g.out.heat.fuel_kg(&fuel).map_err(error)?,
+                _ => 0.0,
+            };
+            let days = core_settings.works.batch_days as f64;
+            let day1_fuel_kg = if recovery_fuel_kg > 0.0 {
+                (batch_fuel_kg + recovery_fuel_kg) / days
+            } else {
+                batch_fuel_kg / days
+            };
             if fuel_reach + 1e-6 < day1_fuel_kg {
                 return Ok(Err(WorksReason::NoFuel));
             }
             let fuel_take = self.fuel_take(fuel_kind, day1_fuel_kg, at.road, at.region, pos)?;
             let caustic_freight: f64 = caustic_parts.iter().map(|(_, p)| p.freight).sum();
+            let acid_freight = match &glycerin {
+                Some(GlycerinChoice::Run(g)) => g.freight(),
+                _ => 0.0,
+            };
             let mat_freight = caustic_freight
+                + acid_freight
                 + tallow_plan.as_ref().map_or(0.0, |p| p.freight)
                 + coco_plan.as_ref().map_or(0.0, |p| p.freight)
                 + soda_plan.freight(1.0)
@@ -851,6 +1077,7 @@ impl RegionalIndustry {
                 lime_taken,
                 salt_taken,
                 water_stock,
+                (returned.map(|(_, rest)| rest), glycerin, recovery_fuel_kg),
             ));
         }
 
@@ -873,6 +1100,7 @@ impl RegionalIndustry {
             lime_expected,
             salt_expected,
             water_expected,
+            (salt_left, glycerin, recovery_fuel_kg),
         )) = start_plans
         {
             let t_lot = match &tallow_plan {
@@ -918,7 +1146,24 @@ impl RegionalIndustry {
             debug_assert_eq!(salt_taken, salt_expected);
             debug_assert_eq!(water_stock, water_expected);
 
-            let eff_stock = effluent_stock(&out.effluent_aq, &bystander, e)?;
+            // FAT1e: the returned salt left, the acid drawn, and where the
+            // lye goes.
+            if let Some(r) = works.soapworks.as_mut().and_then(|s| s.recovery.as_mut()) {
+                if let Some(rest) = salt_left {
+                    r.salt = rest;
+                }
+                r.acid_short = matches!(glycerin, Some(GlycerinChoice::NoAcid));
+            }
+            let glycerin = match glycerin {
+                Some(GlycerinChoice::Run(plan)) => {
+                    Some(self.take_glycerin(*plan, recovery_fuel_kg)?)
+                }
+                _ => None,
+            };
+            let eff_stock = match glycerin {
+                Some(_) => Stock::default(),
+                None => effluent_stock(&out.effluent_aq, &bystander, e)?,
+            };
             let fuel_taken = self
                 .take_fuel(&fuel_take)?
                 .ok_or_else(|| error("soap works fuel"))?;
@@ -941,11 +1186,16 @@ impl RegionalIndustry {
                 fuel_burned_kg: lot_kg(&fuel_taken)?,
                 batch_fuel_kg,
                 caustic_naoh_kg,
+                glycerin,
             };
             (batch, fuel_taken, freight, true)
         } else {
             let mut batch = active.take().expect("checked");
-            let day_fuel_kg = batch.heat.fuel_kg(&fuel).map_err(error)? / batch.days_total as f64;
+            let mut day_fuel_kg =
+                batch.heat.fuel_kg(&fuel).map_err(error)? / batch.days_total as f64;
+            if let Some(g) = &batch.glycerin {
+                day_fuel_kg += g.heat.fuel_kg(&fuel).map_err(error)? / batch.days_total as f64;
+            }
             if fuel_reach + 1e-6 < day_fuel_kg {
                 if let Some(st) = works.soapworks.as_mut() {
                     st.in_batch = Some(batch);
@@ -993,6 +1243,14 @@ impl RegionalIndustry {
             heat_total_j: batch.heat.total_j,
             exit_k: batch.heat.exit_k,
             caustic_naoh_kg: batch.caustic_naoh_kg,
+            glycerin: batch.glycerin.as_ref().map(|g| GlycerinRecord {
+                crude_kg: g.crude_kg,
+                glycerol_kg: g.glycerol_kg,
+                purity: g.purity,
+                acid_kg: g.hydrochloric_kg + g.sulfuric_kg,
+                salt_kg: g.salt_kg,
+                fuel_kg: g.fuel_kg,
+            }),
         };
 
         if complete {
@@ -1016,6 +1274,25 @@ impl RegionalIndustry {
             self.store_add_at(MUD_SCUM, batch.mud_scum, Some(pos))?;
             outputs_kg.insert(SOAP.to_owned(), soap_kg);
             outputs_kg.insert(MUD_SCUM.to_owned(), mud_kg);
+            if let Some(g) = batch.glycerin {
+                self.emit_flue(
+                    works,
+                    "glycerin-pan-vapour",
+                    super::kilns::gas_list(&g.off_gas_mol)?,
+                    day,
+                    emissions,
+                )?;
+                outputs_kg.insert(GLYCERIN.to_owned(), g.crude_kg);
+                self.store_add_at(GLYCERIN, g.crude, Some(pos))?;
+                if !g.salt.components.is_empty()
+                    && let Some(r) = works.soapworks.as_mut().and_then(|s| s.recovery.as_mut())
+                {
+                    r.salt = Some(match r.salt.take() {
+                        Some(held) => held.merged(&g.salt).map_err(error)?,
+                        None => g.salt,
+                    });
+                }
+            }
             if let Some(st) = works.soapworks.as_mut() {
                 st.in_batch = None;
             }
@@ -1043,6 +1320,61 @@ impl RegionalIndustry {
             },
             freight_paid,
         )))
+    }
+
+    /// FAT1d/FAT1e: a demolished soap works' kettle is emptied: its solids,
+    /// the recovery's crude and salt onto the land, the lye to the river and
+    /// the gases to the air (those on the next day).
+    pub(super) fn empty_soap_works(
+        &mut self,
+        id: u64,
+        position: Position,
+        state: SoapWorksState,
+    ) -> Result<()> {
+        let mut solids = Vec::new();
+        let mut gases = Vec::new();
+        if let Some(salt) = state.recovery.and_then(|r| r.salt) {
+            solids.push(("demolish-recovered-salt", salt));
+        }
+        if let Some(batch) = state.in_batch {
+            solids.push(("demolish-kettle-soap", batch.soap));
+            solids.push(("demolish-kettle-scum", batch.mud_scum));
+            gases.push(("demolish-kettle-gas", batch.off_gas_mol));
+            if let Some(g) = batch.glycerin {
+                solids.push(("demolish-glycerin", g.crude));
+                solids.push(("demolish-glycerin-salt", g.salt));
+                gases.push(("demolish-glycerin-vapour", g.off_gas_mol));
+            }
+            if mass(&batch.effluent_stock)? > 0 {
+                self.works_account
+                    .emitted
+                    .add_stock(&batch.effluent_stock)?;
+                self.works_pending.push(PendingRelease {
+                    works: id,
+                    port: "demolish-kettle-lye".into(),
+                    position,
+                    stock: batch.effluent_stock,
+                });
+            }
+        }
+        let day = self.day;
+        for (port, lot) in solids {
+            self.release_lot(id, port, ReleaseTo::Land, position, lot, day)?;
+        }
+        for (port, gas) in gases {
+            let stock = kg_stock(super::kilns::gas_list(&gas)?)?;
+            if mass(&stock)? == 0 {
+                continue;
+            }
+            self.works_account.emitted.add_stock(&stock)?;
+            self.works_pending.push(PendingRelease {
+                works: id,
+                port: port.into(),
+                position,
+                stock,
+            });
+        }
+        Ok(())
     }
 
     /// FAT1d: update a soap works' next batch size, tallow share, and fuel.

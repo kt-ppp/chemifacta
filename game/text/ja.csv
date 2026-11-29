@@ -3014,7 +3014,7 @@ works.soap.hardness_loss,水の硬さで失われる石けん %s kg/仕込み
 works.soap.next_end,次の仕込みの終わり：%d 日
 works.soap.in_batch,仕込みの途中です。
 works.soap.note_heat,熱の収支と釜の放熱は暫定です（反応熱は未評価）。
-works.soap.note_glycerin,グリセロールの川での分解は数えていません。
+works.soap.note_glycerin,廃液のグリセリンは回収せず、川へ出しています。
 works.soap.dispose,泥とかすを処分する（%s 銀）
 works.result.mud_disposed,泥とかすを処分しました（%s 銀）。
 works.soap.sell_dialog,石けん %s を %s の市場で売ります。代金の見込みは %s 銀（1 kg あたり %s 銀）。
@@ -3283,6 +3283,21 @@ RUST_PLANET_CARGO_CAUSTIC_LIQUOR,苛性ソーダの液
 RUST_PLANET_CARGO_CAUSTIC_SODA,苛性ソーダ
 RUST_PLANET_CARGO_BLEACHING_POWDER,さらし粉
 RUST_PLANET_CARGO_SLAKED_LIME,消石灰
+works.item.crude_glycerin,粗グリセリン
+RUST_PLANET_CARGO_CRUDE_GLYCERIN,粗グリセリン
+works.market_item.glycerin,グリセリン
+works.glycerin.attach_button,グリセリンの回収を付ける（建設費 %s 銀）
+works.glycerin.confirm,グリセリンの回収を付けます。建設費 %s 銀。よろしいですか？
+works.glycerin.ok,付ける
+works.glycerin.attached,グリセリンの回収を付けました（%s 銀）。
+works.glycerin.crude_line,粗グリセリン %s kg/仕込み（純分 %s %%）
+works.glycerin.acid_line,中和に使う酸 %s kg/仕込み
+works.glycerin.salt_line,戻した食塩 %s kg/仕込み
+works.glycerin.fuel_line,回収の燃料 %s t/仕込み
+works.glycerin.reason.no_acid,倉庫に中和の酸がないため、グリセリンを回収していません。
+works.glycerin.note_recovered,廃液のグリセリンは回収しています。
+regional_inventory.glycerin_market.incumbents_title,在来の生産者（グリセリン）
+works.glycerin.sell_composition,成分：まだ分析していません（値段は買い手が自分で量った成分で決まります）
 organic_panel.title,有機の実験
 organic_panel.tab.tar,タールの分留
 organic_panel.tab.spirit,アルコールの分留

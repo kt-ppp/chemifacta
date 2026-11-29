@@ -311,12 +311,19 @@ func refresh() -> void:
 			var sell_soap_button := View.button(warehouse_rows, tr("regional_inventory.refresh.button"), sell_soap)
 			sell_soap_button.name = "WarehouseSell_soap"
 			soap_market_rows(works_read)
+		# FAT1e: crude glycerin sells at the city market (its price by the
+		# buyer's measure of the glycerol in it).
+		if str(item.item) == "crude_glycerin":
+			var sell_glycerin_button := View.button(warehouse_rows, tr("regional_inventory.refresh.button"), sell_glycerin)
+			sell_glycerin_button.name = "WarehouseSell_crude_glycerin"
+			glycerin_market_rows(works_read)
 		if str(item.item) == "mud_scum":
 			var dispose_mud := View.button(warehouse_rows, tr("works.soap.dispose") % Bar.grouped(str(int(works_read.get("mud_scum_disposal_silver", 0)))), dispose_works_mud_scum)
 			dispose_mud.name = "WarehouseDispose_mud_scum"
 	pig_iron_market_rows(works_read)
 	for ware in ["glass", "lime"]: ware_market_rows(works_read, ware)
 	for ware in ["bleaching_powder", "caustic"]: elec_market_rows(works_read, ware)
+	glycerin_market_rows(works_read)
 	fertilizer_market_rows(works_read)
 	soap_market_rows(works_read)
 	var receipt: Variant = _latest_sale(false)
@@ -442,6 +449,75 @@ func elec_market_rows(works_read: Dictionary, ware: String) -> void:
 		var note := View.label(tr(key), "MutedLabel", true)
 		note.name = prefix + "MarketNote_" + key.get_slice(".", 2)
 		warehouse_rows.add_child(note)
+
+
+## FAT1e: the glycerin market's incumbents (the soapmakers' recovery) once
+## the market has started (the region's first recovery).
+func glycerin_market_rows(works_read: Dictionary) -> void:
+	if warehouse_rows.find_child("GlycerinIncumbentsTitle", false, false) != null: return
+	var market: Variant = works_read.get("glycerin_market")
+	if not market is Dictionary: return
+	var title := View.label(tr("regional_inventory.glycerin_market.incumbents_title"), "SectionTitle")
+	title.name = "GlycerinIncumbentsTitle"
+	warehouse_rows.add_child(title)
+	var share := roundi(float(market.get("incumbent_utilization_previous_day", 0.0)) * 100.0)
+	var row := View.label(tr("regional_inventory.soda_market.incumbents") % [Bar.mass_number(float(market.get("incumbent_supply_previous_day_kg", 0.0))), share], "MonoLabel", true)
+	row.name = "GlycerinIncumbents"
+	warehouse_rows.add_child(row)
+	for key: String in ["regional_inventory.soda_market.note_day", "regional_inventory.soda_market.note_incumbents"]:
+		var note := View.label(tr(key), "MutedLabel", true)
+		note.name = "GlycerinMarketNote_" + key.get_slice(".", 2)
+		warehouse_rows.add_child(note)
+
+
+## FAT1e: 「市場で売る」 of the region's crude glycerin (all of it).
+func sell_glycerin() -> Dictionary:
+	var quote: Dictionary = SandboxWorkspace.session.call("quote_ware_in", RegionWorkspace.session, shown_region(), "glycerin")
+	if not quote.get("ok", false):
+		status.text = WorksPanel.error_text(quote)
+		return quote
+	glycerin_sale_dialog(quote)
+	return quote
+
+
+## FAT1e: the crude by its own mass; its composition is not shown without an
+## analysis of it (the laboratory's analysis comes later).
+func glycerin_sale_dialog(quote: Dictionary) -> ConfirmationDialog:
+	var dialog := ConfirmationDialog.new()
+	dialog.name = "GlycerinSaleConfirmation"
+	dialog.title = tr("regional_inventory.refresh.button")
+	dialog.max_size = Vector2i(760, 480)
+	var content := VBoxContainer.new()
+	content.name = "GlycerinSaleContent"
+	content.add_theme_constant_override("separation", 8)
+	dialog.add_child(content)
+	var text := View.label(tr("works.fertilizer.sell_dialog") % [WorksPanel.item_name("crude_glycerin"), quantity(float(quote.mass_kg)), RegionWorkspace.city_name(shown_region()), Bar.grouped(str(int(quote.amount))), export_price_text(float(quote.price_per_kg))], "", true)
+	text.name = "GlycerinSaleText"
+	text.custom_minimum_size.x = 600
+	content.add_child(text)
+	var composition := View.label(tr("works.glycerin.sell_composition"), "MutedLabel", true)
+	composition.name = "GlycerinSaleComposition"
+	composition.custom_minimum_size.x = 600
+	content.add_child(composition)
+	var freight := View.label(tr("works.pig_iron.sell_freight") % Bar.grouped(str(int(quote.get("freight_silver", 0)))), "MutedLabel", true)
+	freight.name = "GlycerinSaleFreight"
+	freight.custom_minimum_size.x = 600
+	content.add_child(freight)
+	dialog.get_ok_button().text = tr("regional_inventory.refresh.button")
+	dialog.get_cancel_button().text = tr("regional_inventory.sell_export.button")
+	View.style_dialog(dialog, preload("res://themes/instrument.tres"))
+	dialog.confirmed.connect(func():
+		var sale: Dictionary = SandboxWorkspace.session.call("sell_ware_in", RegionWorkspace.session, shown_region(), "glycerin")
+		if sale.get("ok", false):
+			status.text = tr("regional_inventory.refresh.status_text") % [component_name("glycerin"), quantity(float(sale.mass_kg)), Bar.money(int(sale.amount))]
+		else:
+			status.text = WorksPanel.error_text(sale)
+		SandboxWorkspace.changed.emit()
+		dialog.queue_free())
+	dialog.canceled.connect(dialog.queue_free)
+	add_child(dialog)
+	dialog.popup_centered(Vector2i(640, 260))
+	return dialog
 
 
 ## ELEC2d: the sale's confirmation of bleaching powder, caustic soda or the
@@ -1057,6 +1133,9 @@ static func component_name(component: String, fallback: String = "") -> String:
 	# ELEC2d: the sales of the electrolysis works' wares.
 	if component in ["bleaching_powder", "caustic_soda"]:
 		return WorksPanel.item_name(component)
+	# FAT1e: the market's 「グリセリン」 (the warehouse's item is 「粗グリセリン」).
+	if component == "glycerin":
+		return str(TranslationServer.translate("works.market_item.glycerin"))
 	if component == "NaCl":
 		return fallback if not fallback.is_empty() else str(TranslationServer.translate("RUST_REGIONAL_MATERIAL_SALT"))
 	return Formula.format_formula(component, 0)
