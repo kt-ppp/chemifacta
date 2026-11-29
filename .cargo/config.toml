@@ -1,0 +1,4 @@
+# DISK4 (2026-11-30): cap parallel compile and link jobs so the disk is not
+# pinned at 100 % during builds (default would be one job per CPU, 32 here).
+[build]
+jobs = 8
