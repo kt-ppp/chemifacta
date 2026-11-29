@@ -63,6 +63,14 @@ fn complete_names_bindings_permissions_and_unchanged_models() {
                 "cai-2021",
                 "mesrar-2023",
                 "sutlovic-2024",
+                // HP1b: NASA Glenn coefficients, NBS Circulars 142 and 279
+                // and the public domain ICT vols. I, III and VII.
+                "nasa-tp-2002-211556",
+                "nbs-circular-142",
+                "nbs-circular-279",
+                "ict-vol1-1926",
+                "ict-vol3-1928",
+                "ict-vol7-1930",
             ]
             .contains(&p.source.as_str()),
             "{}",

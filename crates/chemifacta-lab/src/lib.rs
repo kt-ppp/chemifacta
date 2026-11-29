@@ -9,6 +9,7 @@ pub mod dyeing;
 pub mod electro;
 pub mod fertilizer;
 pub mod glass;
+pub mod high_pressure;
 pub mod lime;
 pub use brine_adapter::*;
 mod instruments;
@@ -113,6 +114,8 @@ pub struct Lab {
     /// ELEC2b salt cell, its analyses and the bleaching chamber (on the
     /// electrochemistry bench).
     chlor_alkali_mode: bool,
+    /// HP1b high-pressure gas and ammonia synthesis bench.
+    high_pressure_mode: bool,
     equilibrium_settings: std::collections::BTreeMap<String, EquilibriumSettings>,
     chemistry: Chemistry,
     initial: Bench,
@@ -188,6 +191,7 @@ impl Lab {
             organic_mode: false,
             dyeing_mode: false,
             chlor_alkali_mode: false,
+            high_pressure_mode: false,
             formation_offset_j: 0.0,
             equilibrium_settings: Default::default(),
             seed,
@@ -346,6 +350,12 @@ impl Lab {
                     *expected.elements_mol.entry(element.clone()).or_default() += n;
                 }
             }
+            // HP1b gas samples consumed by the analyses.
+            if let Warning::HighPressure(e) = warning {
+                for (element, n) in e.atmosphere_exchange() {
+                    *expected.elements_mol.entry(element.clone()).or_default() += n;
+                }
+            }
         }
         check_conservation(&expected, &result.after, self.brine_mode)?;
         let heat = &mut result.heat;
@@ -403,6 +413,13 @@ impl Lab {
         // MET1c: the metallurgy bench too (as `replay`), so research work can
         // replay a prefix of its record.
         let lab = if record
+            .manifest
+            .models
+            .iter()
+            .any(|x| x == high_pressure::MODEL_TAG)
+        {
+            Self::new_high_pressure(record.initial.clone(), record.seed)?
+        } else if record
             .manifest
             .models
             .iter()
@@ -482,6 +499,13 @@ impl Lab {
 
     pub fn replay(record: &ExperimentRecord) -> Result<Self, LabError> {
         let mut lab = if record
+            .manifest
+            .models
+            .iter()
+            .any(|x| x == high_pressure::MODEL_TAG)
+        {
+            Self::new_high_pressure(record.initial.clone(), record.seed)?
+        } else if record
             .manifest
             .models
             .iter()
@@ -629,6 +653,11 @@ impl Lab {
                         }
                     }
                     if let Warning::Organic(e) = w {
+                        for (element, n) in e.atmosphere_exchange() {
+                            *expected.elements_mol.entry(element.clone()).or_default() += n;
+                        }
+                    }
+                    if let Warning::HighPressure(e) = w {
                         for (element, n) in e.atmosphere_exchange() {
                             *expected.elements_mol.entry(element.clone()).or_default() += n;
                         }
@@ -828,6 +857,23 @@ impl Lab {
                 }
                 lot.validate(&ledger, &self.chemistry.elements)
                     .map_err(|e| LabError::Invalid(e.to_string()))?;
+            }
+        }
+        if !bench.pressure_gases.is_empty() {
+            for (id, gas) in &bench.pressure_gases {
+                if id.is_empty()
+                    || bench.lots.contains_key(id)
+                    || bench.organic_lots.contains_key(id)
+                    || bench.vessels.contains_key(id)
+                    || chemifacta_core::high_pressure::GasCharge::new(
+                        gas.amounts,
+                        gas.pressure_pa,
+                        gas.temperature_k,
+                    )
+                    .is_err()
+                {
+                    return Err(LabError::Invalid("gas holder".into()));
+                }
             }
         }
         self.chemistry.totals(bench)?;
@@ -1678,6 +1724,18 @@ impl Lab {
             Operation::AssayAvailableChlorine { lot, sample_kg } => {
                 self.assay_available_chlorine_op(b, lot, *sample_kg, r, rng)?
             }
+            Operation::HpWashGas { .. }
+            | Operation::HpDeoxidizeGas { .. }
+            | Operation::HpBurnHydrogen { .. }
+            | Operation::HpMixGases { .. }
+            | Operation::HpDryGas { .. }
+            | Operation::HpCompressGas { .. }
+            | Operation::HpRunSynthesisTube { .. }
+            | Operation::HpTitrateAmmonia { .. }
+            | Operation::HpMeasureGasWater { .. }
+            | Operation::HpAnalyseGas { .. }
+            | Operation::HpWeighLot { .. }
+            | Operation::HpObserve { .. } => self.apply_high_pressure(b, op, r, rng)?,
             Operation::ConfigureEquilibrium { vessel, settings } => {
                 if !self.brine_mode {
                     return Err(LabError::Invalid(

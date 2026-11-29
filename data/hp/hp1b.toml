@@ -1,0 +1,182 @@
+# HP1b: model constants of the high-pressure gas work and the ammonia
+# synthesis (docs/process/HP1b.md). Thermochemistry, critical constants,
+# vapour pressures, the ammonia saturation table and dry air come from the
+# ledger (data/ledger/hp1b.toml, usgs-b2131.toml); the steam engine rate and
+# the gas/steam indicated work ratio from data/process/fuel.toml.
+# Classes: [calibrated] fitted to stated historical points only,
+# [provisional] chosen without a source that fixes the value,
+# [simplification] a stated simplification, [range] model range.
+schema_version = 1
+
+[kinetics]
+# Temkin-Pyzhev form per volume of catalyst bed, mol N2 / (m3 s):
+#   r = f A exp(-E / R T) [K a_N2 (a_H2^3 / a_NH3^2)^alpha
+#                          - (a_NH3^2 / a_H2^3)^(1 - alpha)]
+# a_i = phi_i y_i P / 1 bar (Peng-Robinson), K from the B2131 gases.
+# alpha = 0.5 [provisional: the classical exponent]. A and E [calibrated] to
+# two points of U.S. Ordnance Dept. (1922) Fig. 8 p.212, 100 atm, fused
+# iron, 3 H2 : 1 N2: curve II 450 C, space velocity 20,000 -> 10.0 % NH3;
+# curve I 412 C, space velocity 5,000 -> 12.5 % NH3. All other readings of
+# the figure and of Ernst (1928) are independent checks.
+alpha = 0.5
+pre_exponential_mol_per_m3_s = 1.859628e17
+activation_energy_j_per_mol = 212278.0
+# [range] bed temperature of the rate law.
+minimum_temperature_k = 623.15
+maximum_temperature_k = 873.15
+# [range] pressure of the rate law (Fig. 8 covers 20-100 atm, Ernst 300).
+minimum_pressure_pa = 1013250.0
+maximum_pressure_pa = 60795000.0
+# Space velocity: volume of inlet gas at 0 C and 1 atm per volume of
+# catalyst bed per hour [provisional: the figure does not say inlet or
+# outlet gas].
+minimum_space_velocity_per_h = 100.0
+maximum_space_velocity_per_h = 200000.0
+
+[poison]
+# Reversible adsorption of oxygen compounds [simplification]: activity
+# 1 / (1 + K(T) y_O), y_O = mole fraction of water (O2 turns into water on
+# the catalyst first), K = k0 exp(dH / R T). [calibrated] to the two 0.05 %
+# points of Fig. 8 curve IV (450 C: 5.4 of 14.8 %; 500 C: 8.9 of 10.5 %).
+k0 = 228.33
+adsorption_enthalpy_j_per_mol = 28557.0
+
+[catalyst]
+# [provisional] bulk density of the crushed fused catalyst bed.
+bulk_density_kg_per_m3 = 2700.0
+# [provisional, no quantitative source] activity of reduced iron without
+# promoters relative to the fused catalyst at synthesis pressure (U.S.
+# Ordnance 1922 pp.210-211: pure iron needs promoters at high pressure).
+unpromoted_activity = 0.2
+# Mass fractions of the fused catalyst (U.S. patent 1,489,497 type, ER
+# pp.55-56): [provisional] 98 Fe / 1 K2O / 1 Al2O3, counted reduced.
+fused_iron_fraction = 0.98
+fused_potash_fraction = 0.01
+fused_alumina_fraction = 0.01
+
+[equilibrium]
+# [range] real-gas equilibrium (compared with ICT VII p.239, not fitted).
+minimum_temperature_k = 473.15
+maximum_temperature_k = 873.15
+maximum_pressure_pa = 60795000.0
+# Above this mole fraction of carbon dioxide the synthesis is refused: the
+# carbamate it forms with ammonia is not modelled [simplification].
+maximum_carbon_dioxide_fraction = 1.0e-5
+
+[eos]
+# Peng-Robinson with all interaction parameters zero [simplification].
+# Water and carbon dioxide are left out of the equation of state and taken
+# as ideal [simplification]; above eos_ideal_below_pa they may make at most
+# this share of the gas.
+maximum_ideal_species_fraction = 0.05
+ideal_below_pa = 202650.0
+# [range] every real-gas state.
+maximum_pressure_pa = 60795000.0
+
+[compression]
+# [provisional] isentropic efficiency of each stage; with the mechanical
+# efficiency, five to seven stages give an overall isothermal efficiency of
+# about 0.65 (HP1a 3.6).
+isentropic_efficiency = 0.82
+mechanical_efficiency = 0.90
+# [provisional] electric motor.
+motor_efficiency = 0.90
+# [provisional] highest stage delivery temperature (cylinder lubrication).
+maximum_discharge_k = 473.15
+maximum_stages = 8
+maximum_outlet_pa = 60795000.0
+# [range] cooler water.
+minimum_cooling_k = 274.15
+maximum_cooling_k = 323.15
+
+[water]
+# [simplification] liquid water heat capacity, constant (4.18 J/(g K)).
+liquid_heat_capacity_j_per_mol_k = 75.31
+
+[purification]
+# Wash (direct-contact cooler, gas leaves at the water inlet temperature)
+# [simplification]; refused if the water would warm more than this.
+wash_maximum_water_rise_k = 10.0
+# Deoxidizer: heated copper burns the oxygen in hydrogen completely
+# [simplification]. [provisional] range and the largest oxygen share the bed
+# takes without overheating (about 160 K per 1 % O2).
+deoxidizer_minimum_k = 473.15
+deoxidizer_maximum_k = 773.15
+deoxidizer_maximum_o2_fraction = 0.015
+# Premixed hydrogen-oxygen mixtures above this (with at least as much
+# hydrogen) are refused for storage and compression (hydrogen burns in air
+# from about 4 to 75 %) [range].
+explosive_fraction = 0.04
+# [provisional] the burner keeps at least this much hydrogen per oxygen
+# above the stoichiometric 2.
+burner_minimum_h2_per_o2 = 2.02
+# [provisional] hydrogen recovery of the plant's wash-deoxidize-dry train
+# (leaks and purge; HP1a 7.2, no source).
+plant_hydrogen_recovery = 0.95
+# [provisional] air drawn into the cell gas on collection, as a share of the
+# dry gas.
+collection_air_leak_fraction = 0.005
+
+[desiccant]
+# [provisional] water vapour pressure left over each drying agent at room
+# temperature; drying after compression leaves a smaller mole fraction.
+quicklime_residual_pa = 27.0
+caustic_soda_residual_pa = 16.0
+# [simplification] solid caustic soda takes up one water per NaOH left.
+caustic_soda_water_per_hydroxide = 1.0
+minimum_temperature_k = 278.15
+maximum_temperature_k = 313.15
+
+[separation]
+# [simplification] hydrogen, nitrogen and argon do not dissolve in the
+# liquid ammonia; water goes wholly into it.
+# [provisional] refrigeration: share of the Carnot work reached.
+refrigeration_carnot_fraction = 0.4
+
+[loop]
+# [provisional] fixed-point limits of the recycle solution.
+maximum_iterations = 4000
+tolerance = 1.0e-10
+
+[bench]
+# [provisional] laboratory flow rig and cylinders (HP1a: grams a day).
+# Rating of the rig; the model itself runs to 600 atm.
+maximum_rig_pressure_pa = 30397500.0
+maximum_catalyst_kg = 0.2
+# Largest amount drawn into one bench gas holder or cylinder, mol.
+maximum_gas_mol = 2000.0
+electrolytic_hydrogen_mol = 400.0
+air_mol = 200.0
+water_kg = 20.0
+quicklime_kg = 2.0
+caustic_soda_kg = 1.0
+fused_catalyst_kg = 0.2
+unpromoted_catalyst_kg = 0.2
+# Collection temperature of the electrolytic hydrogen stock, K.
+collection_k = 298.15
+
+[timing]
+# [provisional] RT1 operation durations, s.
+wash_s = 1800.0
+deoxidize_s = 3600.0
+burn_s = 3600.0
+mix_s = 900.0
+dry_s = 3600.0
+compress_setup_s = 1800.0
+compress_s_per_mol = 20.0
+synthesis_setup_s = 7200.0
+titrate_ammonia_s = 3600.0
+weigh_liquid_s = 900.0
+moisture_s = 7200.0
+gas_analysis_s = 3600.0
+observe_s = 120.0
+
+[instruments]
+# [provisional] analytical balance for the drying tube and the wet gas meter
+# behind the ammonia absorber.
+analytical_balance_resolution_kg = 1.0e-7
+analytical_balance_half_width_kg = 3.0e-7
+gas_meter_resolution_m3 = 1.0e-6
+gas_meter_half_width_m3 = 5.0e-6
+burette_resolution_m3 = 5.0e-8
+burette_half_width_m3 = 5.0e-8

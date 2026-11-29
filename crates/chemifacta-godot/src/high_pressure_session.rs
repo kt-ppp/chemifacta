@@ -1,0 +1,960 @@
+//! HP1b orchestration boundary of the high-pressure bench: wash, deoxidize,
+//! burn hydrogen with air, mix, dry, compress, run the synthesis tube,
+//! titrate ammonia, read a gas's water by a drying tube, analyse it in the
+//! Hempel burette, weigh and look (docs/process/HP1b.md). The screens are
+//! HP1c.
+//!
+//! A step may name `auto:<tag>` (the newest container of the kind when the
+//! step runs, so one work can prepare a gas and use it); a step without
+//! `mol` takes the whole holder. Gas amounts shown are litres at 0 C and
+//! 1 atm (a holder's or cylinder's gauge).
+//!
+//! Returns numbers, codes, container IDs and what is read or seen, never a
+//! composition or a backend result. The complete laboratory record stays in
+//! this backend archive and is replay-validated on restore. Experiments are
+//! requested as research work (RT1): `work_now` / `start_work` run a list
+//! of steps on a replay copy and return exports before and after each step.
+
+use std::sync::OnceLock;
+
+use chemifacta_core::high_pressure::{
+    ATM_PA, STP_MOLAR_VOLUME_M3, compression::Drive, purification::DryingAgent,
+};
+use chemifacta_lab::{
+    ExperimentRecord, Lab, LabError, Measurement, ObservationKind, Operation, RecordedStep,
+    high_pressure::{self, HighPressureObservation, operation_seconds},
+};
+use godot::prelude::*;
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+
+const CELSIUS_ZERO_K: f64 = 273.15;
+const MAXIMUM_SHOWN_BATCHES: usize = 3;
+/// The steps that name a work, in order of precedence.
+const MAIN_ACTIONS: [&str; 5] = [
+    "hp_synthesis",
+    "hp_titrate",
+    "hp_compress",
+    "hp_burn",
+    "hp_analyse",
+];
+
+/// The steps one requested work added, and the key of its name.
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WorkBatch {
+    start: usize,
+    end: usize,
+    action: String,
+}
+
+#[derive(Clone, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct HighPressureFile {
+    serial: u64,
+    experiment: Option<ExperimentRecord>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    claim: Option<u64>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    works: Vec<WorkBatch>,
+}
+
+/// One step of the bench panel (the screen sends a JSON array of these).
+#[derive(Debug, Clone, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+enum Step {
+    Wash {
+        gas: String,
+        #[serde(default)]
+        mol: Option<f64>,
+        water_kg: f64,
+        water_c: f64,
+    },
+    Deoxidize {
+        gas: String,
+        #[serde(default)]
+        mol: Option<f64>,
+        bed_c: f64,
+    },
+    /// Hydrogen (`gas`, default the electrolytic hydrogen) burnt with air.
+    Burn {
+        #[serde(default)]
+        gas: Option<String>,
+        hydrogen_mol: f64,
+        air_mol: f64,
+        cooling_c: f64,
+    },
+    Mix {
+        first: String,
+        first_mol: f64,
+        second: String,
+        second_mol: f64,
+    },
+    Dry {
+        gas: String,
+        #[serde(default)]
+        mol: Option<f64>,
+        agent: DryingAgent,
+        agent_g: f64,
+    },
+    Compress {
+        gas: String,
+        #[serde(default)]
+        mol: Option<f64>,
+        outlet_atm: f64,
+        stages: u32,
+        cooling_c: f64,
+        drive: Drive,
+    },
+    /// `catalyst`: `fused` or `reduced`.
+    Synthesis {
+        gas: String,
+        catalyst: String,
+        catalyst_g: f64,
+        bed_c: f64,
+        space_velocity: f64,
+        hours: f64,
+        condenser_c: f64,
+    },
+    Titrate {
+        gas: String,
+        sample_l: f64,
+        acid_ml: f64,
+    },
+    Water {
+        gas: String,
+        sample_l: f64,
+    },
+    Analyse {
+        gas: String,
+    },
+    Weigh {
+        lot: String,
+    },
+    Observe {
+        target: String,
+    },
+}
+
+/// A refusal the screen words (`code`), or an internal problem.
+#[derive(Debug)]
+enum Fail {
+    Code(String),
+    Other(String),
+}
+
+impl From<String> for Fail {
+    fn from(message: String) -> Self {
+        Fail::Other(message)
+    }
+}
+
+fn code(c: &str) -> Fail {
+    Fail::Code(c.into())
+}
+
+fn reason(error: impl std::fmt::Display) -> String {
+    error.to_string()
+}
+
+fn elements() -> &'static chemifacta_core::element::ElementTable {
+    static E: OnceLock<chemifacta_core::element::ElementTable> = OnceLock::new();
+    E.get_or_init(|| chemifacta_core::element::ElementTable::builtin().expect("element table"))
+}
+
+fn classify(error: LabError) -> Fail {
+    if let Some(c) = high_pressure::refusal_code(&error) {
+        return Fail::Code(c);
+    }
+    match error {
+        LabError::MissingVessel(_) => code("short"),
+        other => Fail::Other(other.to_string()),
+    }
+}
+
+fn steps(file: &HighPressureFile) -> &[RecordedStep] {
+    file.experiment.as_ref().map_or(&[], |r| &r.steps[..])
+}
+
+/// A new container `hp-<tag>-<n>` (`n`: 1-based step index).
+fn new_id(file: &HighPressureFile, tag: &str) -> String {
+    format!("hp-{tag}-{}", steps(file).len() + 1)
+}
+
+const STOCKS: [(&str, &str); 7] = [
+    (
+        high_pressure::ELECTROLYTIC_HYDROGEN,
+        "electrolytic_hydrogen",
+    ),
+    (high_pressure::AIR, "air"),
+    (high_pressure::WATER, "water"),
+    (high_pressure::QUICKLIME, "quicklime"),
+    (high_pressure::CAUSTIC_SODA, "caustic_soda"),
+    (high_pressure::FUSED_CATALYST, "fused_catalyst"),
+    (high_pressure::REDUCED_IRON_CATALYST, "reduced_catalyst"),
+];
+
+/// The container's role: stocks by name, else `<tag>` in `hp-<tag>-<n>`.
+fn tag_of(id: &str) -> &str {
+    if let Some((_, tag)) = STOCKS.iter().find(|(s, _)| *s == id) {
+        return tag;
+    }
+    id.strip_prefix("hp-")
+        .and_then(|rest| rest.split('-').next())
+        .unwrap_or("stock")
+}
+
+/// The step that made a container (0: a stock).
+fn made_in(id: &str) -> usize {
+    id.split('-')
+        .find_map(|part| part.parse::<usize>().ok())
+        .unwrap_or(0)
+}
+
+/// A chosen container, with `auto:<tag>` the newest of the kind.
+fn chosen(lab: &Lab, id: &str) -> Result<String, Fail> {
+    match id.strip_prefix("auto:") {
+        Some(tag) => lab
+            .state()
+            .pressure_gases
+            .keys()
+            .chain(lab.state().lots.keys())
+            .filter(|id| tag_of(id) == tag)
+            .max_by_key(|id| (made_in(id), (*id).clone()))
+            .cloned()
+            .ok_or_else(|| code("short")),
+        None if id.is_empty() => Err(code("short")),
+        None => Ok(id.into()),
+    }
+}
+
+fn gas_mol(lab: &Lab, id: &str, mol: Option<f64>) -> Result<f64, Fail> {
+    let held = lab
+        .state()
+        .pressure_gases
+        .get(id)
+        .ok_or_else(|| code("short"))?
+        .amounts
+        .total();
+    match mol {
+        None => Ok(held),
+        Some(n) if n.is_finite() && n > 0.0 => Ok(n),
+        Some(_) => Err(code("input")),
+    }
+}
+
+fn finite(values: &[f64]) -> Result<(), Fail> {
+    if values.iter().all(|v| v.is_finite()) {
+        Ok(())
+    } else {
+        Err(code("input"))
+    }
+}
+
+fn operation(file: &HighPressureFile, lab: &Lab, step: &Step) -> Result<Operation, Fail> {
+    Ok(match step {
+        Step::Wash {
+            gas,
+            mol,
+            water_kg,
+            water_c,
+        } => {
+            finite(&[*water_kg, *water_c])?;
+            let gas = chosen(lab, gas)?;
+            Operation::HpWashGas {
+                gas_mol: gas_mol(lab, &gas, *mol)?,
+                gas,
+                water: high_pressure::WATER.into(),
+                water_kg: *water_kg,
+                water_temperature_k: water_c + CELSIUS_ZERO_K,
+                into: new_id(file, "washed"),
+                water_into: new_id(file, "washwater"),
+            }
+        }
+        Step::Deoxidize { gas, mol, bed_c } => {
+            finite(&[*bed_c])?;
+            let gas = chosen(lab, gas)?;
+            Operation::HpDeoxidizeGas {
+                gas_mol: gas_mol(lab, &gas, *mol)?,
+                gas,
+                bed_temperature_k: bed_c + CELSIUS_ZERO_K,
+                into: new_id(file, "deoxidized"),
+                water_into: new_id(file, "deoxwater"),
+            }
+        }
+        Step::Burn {
+            gas,
+            hydrogen_mol,
+            air_mol,
+            cooling_c,
+        } => {
+            finite(&[*hydrogen_mol, *air_mol, *cooling_c])?;
+            let hydrogen = chosen(
+                lab,
+                gas.as_deref()
+                    .unwrap_or(high_pressure::ELECTROLYTIC_HYDROGEN),
+            )?;
+            Operation::HpBurnHydrogen {
+                hydrogen,
+                hydrogen_mol: *hydrogen_mol,
+                air: high_pressure::AIR.into(),
+                air_mol: *air_mol,
+                cooling_temperature_k: cooling_c + CELSIUS_ZERO_K,
+                into: new_id(file, "burnt"),
+                water_into: new_id(file, "burnwater"),
+            }
+        }
+        Step::Mix {
+            first,
+            first_mol,
+            second,
+            second_mol,
+        } => {
+            finite(&[*first_mol, *second_mol])?;
+            Operation::HpMixGases {
+                first: chosen(lab, first)?,
+                first_mol: *first_mol,
+                second: chosen(lab, second)?,
+                second_mol: *second_mol,
+                into: new_id(file, "mixed"),
+            }
+        }
+        Step::Dry {
+            gas,
+            mol,
+            agent,
+            agent_g,
+        } => {
+            finite(&[*agent_g])?;
+            let gas = chosen(lab, gas)?;
+            let stock = match agent {
+                DryingAgent::Quicklime => high_pressure::QUICKLIME,
+                DryingAgent::CausticSoda => high_pressure::CAUSTIC_SODA,
+            };
+            Operation::HpDryGas {
+                gas_mol: gas_mol(lab, &gas, *mol)?,
+                gas,
+                agent: *agent,
+                stock: stock.into(),
+                agent_kg: agent_g * 1e-3,
+                into: new_id(file, "dried"),
+                spent_into: new_id(file, "spent"),
+            }
+        }
+        Step::Compress {
+            gas,
+            mol,
+            outlet_atm,
+            stages,
+            cooling_c,
+            drive,
+        } => {
+            finite(&[*outlet_atm, *cooling_c])?;
+            let gas = chosen(lab, gas)?;
+            Operation::HpCompressGas {
+                gas_mol: gas_mol(lab, &gas, *mol)?,
+                gas,
+                outlet_pressure_pa: outlet_atm * ATM_PA,
+                stages: *stages,
+                cooling_temperature_k: cooling_c + CELSIUS_ZERO_K,
+                drive: *drive,
+                into: new_id(file, "pressed"),
+                water_into: new_id(file, "drain"),
+            }
+        }
+        Step::Synthesis {
+            gas,
+            catalyst,
+            catalyst_g,
+            bed_c,
+            space_velocity,
+            hours,
+            condenser_c,
+        } => {
+            finite(&[*catalyst_g, *bed_c, *space_velocity, *hours, *condenser_c])?;
+            let catalyst = match catalyst.as_str() {
+                "fused" => high_pressure::FUSED_CATALYST,
+                "reduced" => high_pressure::REDUCED_IRON_CATALYST,
+                _ => return Err(code("input")),
+            };
+            Operation::HpRunSynthesisTube {
+                gas: chosen(lab, gas)?,
+                catalyst: catalyst.into(),
+                catalyst_kg: catalyst_g * 1e-3,
+                bed_temperature_k: bed_c + CELSIUS_ZERO_K,
+                space_velocity_per_h: *space_velocity,
+                duration_s: hours * 3600.0,
+                condenser_temperature_k: condenser_c + CELSIUS_ZERO_K,
+                liquid_into: new_id(file, "liquid"),
+                off_gas_into: new_id(file, "offgas"),
+            }
+        }
+        Step::Titrate {
+            gas,
+            sample_l,
+            acid_ml,
+        } => {
+            finite(&[*sample_l, *acid_ml])?;
+            Operation::HpTitrateAmmonia {
+                gas: chosen(lab, gas)?,
+                sample_m3: sample_l * 1e-3,
+                acid_m3: acid_ml * 1e-6,
+            }
+        }
+        Step::Water { gas, sample_l } => {
+            finite(&[*sample_l])?;
+            Operation::HpMeasureGasWater {
+                gas: chosen(lab, gas)?,
+                sample_m3: sample_l * 1e-3,
+            }
+        }
+        Step::Analyse { gas } => Operation::HpAnalyseGas {
+            gas: chosen(lab, gas)?,
+        },
+        Step::Weigh { lot } => Operation::HpWeighLot {
+            lot: chosen(lab, lot)?,
+        },
+        Step::Observe { target } => Operation::HpObserve {
+            target: chosen(lab, target)?,
+        },
+    })
+}
+
+fn lab_of<'a>(file: &mut HighPressureFile, live: &'a mut Option<Lab>) -> Result<&'a mut Lab, Fail> {
+    if live.is_none() {
+        let lab = match &file.experiment {
+            Some(r) => Lab::replay(r).map_err(reason)?,
+            None => {
+                let serial = file
+                    .serial
+                    .checked_add(1)
+                    .ok_or_else(|| "experiment ID overflow".to_string())?;
+                let lab = high_pressure::high_pressure_lab(serial).map_err(reason)?;
+                file.serial = serial;
+                file.experiment = Some(lab.record());
+                lab
+            }
+        };
+        *live = Some(lab);
+    }
+    live.as_mut()
+        .ok_or_else(|| Fail::Other("no active laboratory".to_string()))
+}
+
+fn run_step(file: &mut HighPressureFile, live: &mut Option<Lab>, step: &Step) -> Result<(), Fail> {
+    let lab = lab_of(file, live)?;
+    let op = operation(file, lab, step)?;
+    lab.execute(op).map_err(classify)?;
+    file.experiment = Some(lab.record());
+    Ok(())
+}
+
+fn parse_steps(input: &str) -> Result<Vec<Step>, Fail> {
+    if input.len() > 64 * 1024 {
+        return Err(code("input"));
+    }
+    let steps: Vec<Step> = serde_json::from_str(input).map_err(|_| code("input"))?;
+    if steps.is_empty() || steps.len() > 32 {
+        return Err(code("input"));
+    }
+    Ok(steps)
+}
+
+fn step_action(step: &Step) -> &'static str {
+    match step {
+        Step::Wash { .. } => "hp_wash",
+        Step::Deoxidize { .. } => "hp_deoxidize",
+        Step::Burn { .. } => "hp_burn",
+        Step::Mix { .. } => "hp_mix",
+        Step::Dry { .. } => "hp_dry",
+        Step::Compress { .. } => "hp_compress",
+        Step::Synthesis { .. } => "hp_synthesis",
+        Step::Titrate { .. } => "hp_titrate",
+        Step::Water { .. } => "hp_water",
+        Step::Analyse { .. } => "hp_analyse",
+        Step::Weigh { .. } => "hp_weigh",
+        Step::Observe { .. } => "hp_observe",
+    }
+}
+
+/// The name key of a work: the first of [`MAIN_ACTIONS`] among its steps,
+/// else its first step's (the screen names its draft the same way).
+fn work_action(steps: &[Step]) -> &'static str {
+    MAIN_ACTIONS
+        .into_iter()
+        .find(|a| steps.iter().any(|s| step_action(s) == *a))
+        .or_else(|| steps.first().map(step_action))
+        .unwrap_or("hp_observe")
+}
+
+fn work_on(mut file: HighPressureFile, steps: &[Step]) -> Result<(String, Vec<String>), Fail> {
+    let before = serde_json::to_string(&file).map_err(reason)?;
+    let mut live = None;
+    lab_of(&mut file, &mut live)?;
+    let start = self::steps(&file).len();
+    let batch = file.works.len();
+    let mut stages = Vec::with_capacity(steps.len());
+    for step in steps {
+        run_step(&mut file, &mut live, step)?;
+        let end = self::steps(&file).len();
+        match file.works.get_mut(batch) {
+            Some(work) => work.end = end,
+            None => file.works.push(WorkBatch {
+                start,
+                end,
+                action: work_action(steps).into(),
+            }),
+        }
+        stages.push(serde_json::to_string(&file).map_err(reason)?);
+    }
+    Ok((before, stages))
+}
+
+fn reading(m: &Measurement) -> Value {
+    json!({
+        "at": m.vessel,
+        "instrument": m.instrument,
+        "value": m.value,
+        "unit": m.unit,
+        "standard_uncertainty": m.standard_uncertainty,
+        "maximum_error": m.maximum_error,
+        "resolution": m.resolution,
+    })
+}
+
+fn kind_of(op: &Operation) -> Option<&'static str> {
+    Some(match op {
+        Operation::HpWashGas { .. } => "wash",
+        Operation::HpDeoxidizeGas { .. } => "deoxidize",
+        Operation::HpBurnHydrogen { .. } => "burn",
+        Operation::HpMixGases { .. } => "mix",
+        Operation::HpDryGas { .. } => "dry",
+        Operation::HpCompressGas { .. } => "compress",
+        Operation::HpRunSynthesisTube { .. } => "synthesis",
+        Operation::HpTitrateAmmonia { .. } => "titrate",
+        Operation::HpMeasureGasWater { .. } => "water",
+        Operation::HpAnalyseGas { .. } => "analyse",
+        Operation::HpWeighLot { .. } => "weigh",
+        Operation::HpObserve { .. } => "observe",
+        _ => return None,
+    })
+}
+
+/// What a step was asked to do and what was read or seen.
+fn entry(step: &RecordedStep) -> Option<Value> {
+    let kind = kind_of(&step.operation)?;
+    let seen = step.result.observations.iter().find_map(|o| match &o.kind {
+        ObservationKind::HighPressure(s) => Some(match s {
+            HighPressureObservation::Gas {
+                smells_of_ammonia: true,
+            } => "gas_ammonia_smell",
+            HighPressureObservation::Gas {
+                smells_of_ammonia: false,
+            } => "gas_no_smell",
+            HighPressureObservation::Liquid { .. } => "liquid_boils_off",
+            HighPressureObservation::Solid => "solid",
+            HighPressureObservation::DrainWater => "drain_water",
+        }),
+        _ => None,
+    });
+    Some(json!({
+        "kind": kind,
+        "request": serde_json::to_value(&step.operation).ok()?,
+        "time_s": step.result.time_s,
+        "readings": step.result.measurements.iter().map(reading).collect::<Vec<_>>(),
+        "seen": seen,
+    }))
+}
+
+/// The newest works' results, newest first.
+fn batches_view(file: &HighPressureFile) -> Vec<Value> {
+    let all = steps(file);
+    file.works
+        .iter()
+        .enumerate()
+        .rev()
+        .take(MAXIMUM_SHOWN_BATCHES)
+        .map(|(index, w)| {
+            let entries: Vec<Value> = (w.start..w.end.min(all.len()))
+                .filter_map(|i| entry(&all[i]))
+                .collect();
+            json!({
+                "action": w.action,
+                "batch_index": index,
+                "batch_count": file.works.len(),
+                "entries": entries,
+            })
+        })
+        .collect()
+}
+
+fn holders_view(lab: &Lab) -> Vec<Value> {
+    lab.state()
+        .pressure_gases
+        .iter()
+        .map(|(id, gas)| {
+            json!({
+                "id": id,
+                "tag": tag_of(id),
+                "pressure_atm": gas.pressure_pa / ATM_PA,
+                "temperature_c": gas.temperature_k - CELSIUS_ZERO_K,
+                "litres_stp": gas.amounts.total() * STP_MOLAR_VOLUME_M3 * 1e3,
+                "mol": gas.amounts.total(),
+            })
+        })
+        .collect()
+}
+
+fn lots_view(lab: &Lab) -> Vec<Value> {
+    lab.state()
+        .lots
+        .iter()
+        .map(|(id, lot)| {
+            json!({
+                "id": id,
+                "tag": tag_of(id),
+                "kg": lot.mass_kg(elements()).ok(),
+                "material": lot.material,
+            })
+        })
+        .collect()
+}
+
+fn public_state(file: &HighPressureFile, lab: Option<&Lab>) -> Value {
+    let bench = match lab {
+        None => Value::Null,
+        Some(lab) => json!({
+            "elapsed_s": lab.state().elapsed_s,
+            "holders": holders_view(lab),
+            "lots": lots_view(lab),
+            "batches": batches_view(file),
+        }),
+    };
+    json!({"ok": true, "bench": bench, "claim": file.claim})
+}
+
+/// Read an archive: the record is replayed step by step.
+fn restore(input: &str) -> Result<(HighPressureFile, Option<Lab>), Fail> {
+    if input.len() > 8 * 1024 * 1024 {
+        return Err("high-pressure archive too large".to_string().into());
+    }
+    let file: HighPressureFile = serde_json::from_str(input).map_err(reason)?;
+    let recorded = steps(&file).len();
+    if file.serial > i64::MAX as u64
+        || file
+            .works
+            .iter()
+            .any(|w| w.start > w.end || w.end > recorded)
+    {
+        return Err("invalid high-pressure archive".to_string().into());
+    }
+    let lab = file
+        .experiment
+        .as_ref()
+        .map(Lab::replay)
+        .transpose()
+        .map_err(reason)?;
+    Ok((file, lab))
+}
+
+type Work = crate::background::Background<Result<(String, Vec<String>), Fail>>;
+
+#[derive(GodotClass)]
+#[class(base=RefCounted)]
+pub(crate) struct HighPressureSession {
+    file: HighPressureFile,
+    live_lab: Option<Lab>,
+    work: Option<Work>,
+    estimates: crate::background::Tickets<Result<(String, Vec<String>), Fail>>,
+    base: Base<RefCounted>,
+}
+
+#[godot_api]
+impl IRefCounted for HighPressureSession {
+    fn init(base: Base<RefCounted>) -> Self {
+        Self {
+            file: HighPressureFile::default(),
+            live_lab: None,
+            work: None,
+            estimates: crate::background::Tickets::default(),
+            base,
+        }
+    }
+}
+
+impl HighPressureSession {
+    fn ensure(&mut self) -> Result<(), Fail> {
+        lab_of(&mut self.file, &mut self.live_lab)?;
+        Ok(())
+    }
+
+    fn state_value(&self) -> Value {
+        public_state(&self.file, self.live_lab.as_ref())
+    }
+
+    fn restore(&mut self, input: &str) -> Result<Value, Fail> {
+        let (file, lab) = restore(input)?;
+        self.live_lab = lab;
+        self.file = file;
+        Ok(self.state_value())
+    }
+}
+
+#[godot_api]
+impl HighPressureSession {
+    #[func]
+    fn get_state(&self) -> VarDictionary {
+        dictionary(self.state_value())
+    }
+
+    /// Open (or create) the high-pressure bench.
+    #[func]
+    fn open_bench(&mut self) -> VarDictionary {
+        respond(self.ensure().map(|()| self.state_value()))
+    }
+
+    /// Time an operation needs, s, without running it (operation as JSON).
+    #[func]
+    fn operation_seconds(&self, operation: GString) -> VarDictionary {
+        respond((|| {
+            let op: Operation = serde_json::from_str(&operation.to_string()).map_err(reason)?;
+            Ok(json!({"ok": true, "seconds": operation_seconds(&op)}))
+        })())
+    }
+
+    /// RT1: carry out `steps_json` on a replay copy of the bench.
+    #[func]
+    fn work_now(&mut self, steps_json: GString) -> VarDictionary {
+        respond((|| {
+            self.ensure()?;
+            let steps = parse_steps(&steps_json.to_string())?;
+            let (before, stages) = work_on(self.file.clone(), &steps)?;
+            Ok(json!({"ok": true, "before": before, "stages": stages}))
+        })())
+    }
+
+    /// UI3: `work_now` off the main thread (`action` is `steps`).
+    #[func]
+    fn start_work(&mut self, action: GString, args: VarArray, _days: i64) -> VarDictionary {
+        if self.work.is_some() {
+            return respond(Err(Fail::Other(
+                crate::translation::source("RUST_PROCESS_ERROR_BUSY").into(),
+            )));
+        }
+        let steps = (|| {
+            if action != "steps" {
+                return Err(code("input"));
+            }
+            self.ensure()?;
+            let args = crate::background::Arguments::read(&args)?;
+            parse_steps(&args.text(0)?)
+        })();
+        let steps = match steps {
+            Ok(steps) => steps,
+            Err(e) => return respond(Err(e)),
+        };
+        let file = self.file.clone();
+        match Work::spawn("panel", move || work_on(file, &steps)) {
+            Ok(work) => {
+                self.work = Some(work);
+                dictionary(json!({"ok": true}))
+            }
+            Err(e) => respond(Err(Fail::Other(e))),
+        }
+    }
+
+    #[func]
+    fn poll_work(&mut self) -> VarDictionary {
+        let Some(work) = self.work.as_mut() else {
+            return respond(Err(Fail::Other(
+                crate::translation::source("RUST_PROCESS_ERROR_WORKER_MISSING").into(),
+            )));
+        };
+        match work.poll() {
+            None => dictionary(json!({"ok": true, "pending": true})),
+            Some(result) => {
+                self.work = None;
+                respond(result.map_err(Fail::Other).and_then(|r| r).map(
+                    |(before, stages)| json!({"ok": true, "before": before, "stages": stages}),
+                ))
+            }
+        }
+    }
+
+    /// RT1: `work_now` for an estimate, off the main thread.
+    #[func]
+    fn start_estimate(&mut self, steps_json: GString) -> VarDictionary {
+        let steps = match self
+            .ensure()
+            .and_then(|()| parse_steps(&steps_json.to_string()))
+        {
+            Ok(steps) => steps,
+            Err(e) => return respond(Err(e)),
+        };
+        let file = self.file.clone();
+        match Work::spawn("estimate", move || work_on(file, &steps)) {
+            Ok(work) => dictionary(json!({"ok": true, "ticket": self.estimates.insert(work)})),
+            Err(e) => respond(Err(Fail::Other(e))),
+        }
+    }
+
+    #[func]
+    fn poll_estimate(&mut self, ticket: i64) -> VarDictionary {
+        match self.estimates.poll(ticket) {
+            None => dictionary(json!({"ok": true, "pending": true})),
+            Some(result) => {
+                respond(result.map_err(Fail::Other).and_then(|r| r).map(
+                    |(before, stages)| json!({"ok": true, "before": before, "stages": stages}),
+                ))
+            }
+        }
+    }
+
+    #[func]
+    fn discard_estimate(&mut self, ticket: i64) {
+        self.estimates.discard(ticket);
+    }
+
+    /// The notebook claim the research-note column works on (`0`: none).
+    #[func]
+    fn set_claim(&mut self, id: i64) -> VarDictionary {
+        respond((|| {
+            let id = u64::try_from(id).map_err(|_| code("input"))?;
+            self.file.claim = (id > 0).then_some(id);
+            Ok(self.state_value())
+        })())
+    }
+
+    #[func]
+    fn export_json(&self) -> GString {
+        GString::from(&serde_json::to_string(&self.file).unwrap_or_default())
+    }
+
+    #[func]
+    fn restore_json(
+        &mut self,
+        input: GString,
+        _notebook: Gd<crate::notebook_session::NotebookSession>,
+    ) -> VarDictionary {
+        respond(self.restore(&input.to_string()))
+    }
+}
+
+fn respond(value: Result<Value, Fail>) -> VarDictionary {
+    match value {
+        Ok(value) => dictionary(value),
+        // TODO(HP1c): the screen words each code; until then the common
+        // input message.
+        Err(Fail::Code(code)) => dictionary(json!({
+            "ok": false,
+            "error": {
+                "kind": "high_pressure",
+                "code": code,
+                "message": crate::translation::source("RUST_COMMON_ERROR_INPUT"),
+            }
+        })),
+        Err(Fail::Other(error)) => {
+            godot_warn!("HP1b diagnostic: {error}");
+            dictionary(json!({
+                "ok": false,
+                "error": {
+                    "kind": "HighPressure",
+                    "message": crate::translation::source("RUST_COMMON_ERROR_INPUT"),
+                }
+            }))
+        }
+    }
+}
+
+fn dictionary(value: Value) -> VarDictionary {
+    crate::lab_session::dictionary(value)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn steps_of(value: Value) -> Vec<Step> {
+        parse_steps(&value.to_string()).unwrap()
+    }
+
+    fn flow() -> Vec<Step> {
+        steps_of(json!([
+            {"kind": "burn", "hydrogen_mol": 34.4, "air_mol": 12.0, "cooling_c": 15.0},
+            {"kind": "dry", "gas": "auto:burnt", "agent": "caustic_soda", "agent_g": 200.0},
+            {"kind": "compress", "gas": "auto:dried", "outlet_atm": 100.0, "stages": 5,
+             "cooling_c": 20.0, "drive": "electric"},
+            {"kind": "dry", "gas": "auto:pressed", "agent": "quicklime", "agent_g": 50.0},
+            {"kind": "synthesis", "gas": "auto:dried", "catalyst": "fused", "catalyst_g": 20.0,
+             "bed_c": 450.0, "space_velocity": 5000.0, "hours": 3.0, "condenser_c": -20.0},
+            {"kind": "titrate", "gas": "auto:offgas", "sample_l": 3.0, "acid_ml": 10.0},
+            {"kind": "observe", "target": "auto:liquid"},
+            {"kind": "weigh", "lot": "auto:liquid"},
+        ]))
+    }
+
+    #[test]
+    fn bench_work_shows_readings_only_and_restores() {
+        let (before, stages) = work_on(HighPressureFile::default(), &flow()).unwrap();
+        assert!(!before.is_empty());
+        assert_eq!(stages.len(), 8);
+        let (file, lab) = restore(stages.last().unwrap()).unwrap();
+        let state = public_state(&file, lab.as_ref());
+        let batch = &state["bench"]["batches"][0];
+        assert_eq!(batch["action"], "hp_synthesis");
+        assert_eq!(batch["entries"].as_array().unwrap().len(), 8);
+        let text = state.to_string();
+        // No composition or backend result reaches the screen.
+        for word in [
+            "\"amounts\"",
+            "\"nitrogen\"",
+            "\"argon\"",
+            "converted",
+            "extent",
+            "poison",
+            "equilibrium",
+            "indicated_j",
+        ] {
+            assert!(!text.contains(word), "{word}");
+        }
+        assert!(text.contains("hp-ammonia-fraction"));
+        assert!(text.contains("liquid_boils_off"));
+        // The same steps give the same archive.
+        let (_, again) = work_on(HighPressureFile::default(), &flow()).unwrap();
+        assert_eq!(again.last(), stages.last());
+        // The restored bench goes on.
+        let more = steps_of(json!([{"kind": "observe", "target": "auto:offgas"}]));
+        work_on(file, &more).unwrap();
+    }
+
+    #[test]
+    fn refusals_have_codes() {
+        for (steps, expected) in [
+            (
+                json!([{"kind": "mix", "first": "hp-electrolytic-hydrogen", "first_mol": 5.0,
+                        "second": "hp-air", "second_mol": 5.0}]),
+                "explosive_mixture",
+            ),
+            (
+                json!([{"kind": "compress", "gas": "hp-electrolytic-hydrogen", "outlet_atm": 60.0,
+                        "stages": 1, "cooling_c": 20.0, "drive": "steam"}]),
+                "discharge_too_hot",
+            ),
+            (
+                json!([{"kind": "synthesis", "gas": "hp-electrolytic-hydrogen",
+                        "catalyst": "gold", "catalyst_g": 1.0, "bed_c": 450.0,
+                        "space_velocity": 5000.0, "hours": 1.0, "condenser_c": -20.0}]),
+                "input",
+            ),
+            (json!([{"kind": "analyse", "gas": "auto:offgas"}]), "short"),
+        ] {
+            let steps = steps_of(steps.clone());
+            match work_on(HighPressureFile::default(), &steps) {
+                Err(Fail::Code(c)) => assert_eq!(c, expected),
+                other => panic!("{expected}: {other:?}"),
+            }
+        }
+        assert!(parse_steps("[{\"kind\":\"melt\"}]").is_err());
+        assert!(parse_steps("[]").is_err());
+    }
+}

@@ -15,6 +15,7 @@ mod economy_session;
 mod elec_session;
 mod fertilizer_session;
 mod glass_session;
+mod high_pressure_session;
 mod industry_session;
 mod lab_session;
 mod lime_session;

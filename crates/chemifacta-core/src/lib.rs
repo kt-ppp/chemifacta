@@ -20,6 +20,7 @@ pub mod fertilizer;
 pub mod formula;
 pub mod gas_solid;
 pub mod glass;
+pub mod high_pressure;
 pub mod high_temperature;
 pub mod kiln;
 pub mod ledger;

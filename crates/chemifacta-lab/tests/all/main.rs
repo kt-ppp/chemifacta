@@ -7,6 +7,7 @@ mod cer1b2_lime;
 mod elec1b_electro;
 mod elec2b_chlor_alkali;
 mod fat1b_soap;
+mod hp1b_ammonia;
 mod laboratory;
 mod metallurgy;
 mod org1c_organic;
