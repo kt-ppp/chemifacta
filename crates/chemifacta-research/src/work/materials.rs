@@ -110,6 +110,17 @@ fn usage_with(runs: &[Run<'_>], config: &MaterialConfig, hidden_heat: bool) -> R
                     Warning::AmmoniaRecovery(r) => {
                         step_heat = step_heat.max(r.heat_required_j.max(0.0))
                     }
+                    // ORG1e: the burner's heat of a still run (the bench's
+                    // heat ledger holds no organic lots).
+                    Warning::Organic(e) => {
+                        use chemifacta_lab::organic::OrganicEvaluation as O;
+                        let heat_in = match e.as_ref() {
+                            O::CoalTar { run, .. } | O::Spirit { run, .. } => run.energy.heat_in_j,
+                            O::Reflux { run, .. } => run.energy.heat_in_j,
+                            _ => 0.0,
+                        };
+                        step_heat = step_heat.max(heat_in.max(0.0))
+                    }
                     Warning::SulfuricAcid(evaluation) => match evaluation.as_ref() {
                         SulfuricEvaluation::Pilot {
                             conditions,

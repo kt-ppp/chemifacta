@@ -224,6 +224,7 @@ func _test_ui() -> void:
 	check(view.find_child("OpenSoap", true, false) == null, "No separate soap button is left in the header")
 	check(BenchMenu.text(view, "OpenElectro") == str(TranslationServer.translate("elec_panel.title")), "The menu lists the electro panel")
 	check(view.find_child("OpenElectro", true, false) == null, "No separate electro button is left in the header")
+	check(BenchMenu.text(view, "OpenOrganic") == str(TranslationServer.translate("organic_panel.title")) and BenchMenu.index(view, "OpenOrganic") == BenchMenu.index(view, "OpenElectro") + 1, "The menu lists the organic panel after the electro panel")
 	check(menu != null and menu.focus_mode == Control.FOCUS_ALL and not menu.flat, "The menu is a framed button that takes keyboard focus")
 	check(menu != null and Rect2(0, 0, 1280, 720).encloses(menu.get_global_rect()) and Rect2(0, 0, 1280, 720).encloses((view.find_child("ResetExperiment", true, false) as Control).get_global_rect()), "The menu and the reset button stay on the screen")
 	_check_layout(view)

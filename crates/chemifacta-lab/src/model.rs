@@ -1112,6 +1112,8 @@ pub enum Unit {
     Ohm,
     /// ORG1c: theoretical stages of a still (a count).
     TheoreticalStages,
+    /// ORG1e: specific gravity at 15 C, water at 15 C.
+    SpecificGravity,
 }
 
 /// No true value or species identity is included in a measurement.

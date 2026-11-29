@@ -201,10 +201,11 @@ impl Equilibrium {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum StillKind {
     /// A plain retort: one equilibrium stage [simplification].
+    #[default]
     SimpleRetort,
     /// A still with a fractionating head [provisional number of stages].
     FractionatingColumn,
@@ -618,17 +619,59 @@ pub fn reflux_sample(
     Ok(run)
 }
 
+/// Specific gravity (15 C, water at 15 C) of a spirit of ethanol mass
+/// fraction `strength`, between the table's whole per cents.
+pub fn specific_gravity(strength: f64) -> Result<f64, StillError> {
+    let table = &data::density()?.specific_gravity;
+    if !(0.0..=1.0).contains(&strength) {
+        return Err(StillError::Input("strength must lie between 0 and 1"));
+    }
+    let p = strength * 100.0;
+    let i = (p.floor() as usize).min(99);
+    Ok(table[i] + (table[i + 1] - table[i]) * (p - i as f64))
+}
+
+/// The strength a specific gravity stands for, and how much it changes per
+/// unit of gravity. A reading beyond either end of the table has none.
+pub fn strength_from_gravity(gravity: f64) -> Result<(f64, f64), StillError> {
+    let table = &data::density()?.specific_gravity;
+    if !(gravity <= table[0] && gravity >= table[100]) {
+        return Err(StillError::Range(
+            "specific gravity reading outside the table",
+        ));
+    }
+    // The table falls: the interval whose ends hold the reading.
+    let i = table
+        .partition_point(|g| *g > gravity)
+        .clamp(1, table.len() - 1);
+    let (high, low) = (table[i - 1], table[i]);
+    let per_percent = high - low;
+    let percent = (i - 1) as f64 + (high - gravity) / per_percent;
+    Ok((percent / 100.0, 0.01 / per_percent))
+}
+
 /// The theoretical stages that make a head sample of strength `distillate`
 /// from a pot of strength `pot`, from readings only.
 pub fn stages_from_strengths(pot: f64, distillate: f64) -> Result<f64, StillError> {
     let eq = Equilibrium::measured()?;
     let maximum = data::settings()?.binary.maximum_stages;
-    if !(pot > 0.0 && pot < eq.azeotrope() && distillate < eq.azeotrope()) {
+    if !(pot.is_finite() && distillate.is_finite()) {
+        return Err(StillError::Input("strengths must be numbers"));
+    }
+    if pot <= 0.0 {
+        return Err(StillError::Range("a reflux check needs a spirit"));
+    }
+    if pot >= eq.azeotrope() {
         return Err(StillError::Range(
             "strength outside the measured equilibrium (above 96 %)",
         ));
     }
-    // `distillate` is a number here (it passed the range check above).
+    // A head sample at or past the 96 % mixture is richer than any still.
+    if distillate >= eq.azeotrope() {
+        return Err(StillError::Range(
+            "richer than any still of the allowed stages",
+        ));
+    }
     if distillate <= pot {
         return Err(StillError::Range(
             "the distillate is no richer than the pot",

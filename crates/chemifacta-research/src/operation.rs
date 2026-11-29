@@ -520,6 +520,40 @@ pub enum PlayerOperation {
     ObserveElectro {
         target: String,
     },
+    /// ORG1c/ORG1e organic bench (SI units, as the laboratory operations).
+    PourOrganic {
+        from: String,
+        to: String,
+        mass_kg: f64,
+    },
+    DistillCoalTar {
+        source: String,
+        charge_kg: f64,
+        receivers: Vec<String>,
+        residue: String,
+        settings: chemifacta_core::organic_still::tar::TarStillSettings,
+    },
+    DistillSpirit {
+        charge: String,
+        receivers: Vec<String>,
+        residue: String,
+        settings: chemifacta_core::organic_still::binary::BinaryStillSettings,
+    },
+    SampleAtTotalReflux {
+        charge: String,
+        sample: String,
+        settings: chemifacta_core::organic_still::binary::RefluxSettings,
+    },
+    MeasureSpiritStrength {
+        lot: String,
+    },
+    CalculateStillStages {
+        pot_fraction: f64,
+        distillate_fraction: f64,
+    },
+    ObserveOrganic {
+        lot: String,
+    },
     /// Redacted placeholder, preserving step indices without backend parameters.
     /// An application may hide it in the displayed action history.
     ModelConfiguration,
@@ -1320,6 +1354,55 @@ impl From<&Operation> for PlayerOperation {
             Operation::ObserveElectro { target } => Self::ObserveElectro {
                 target: target.clone(),
             },
+            Operation::PourOrganic { from, to, mass_kg } => Self::PourOrganic {
+                from: from.clone(),
+                to: to.clone(),
+                mass_kg: *mass_kg,
+            },
+            Operation::DistillCoalTar {
+                source,
+                charge_kg,
+                receivers,
+                residue,
+                settings,
+            } => Self::DistillCoalTar {
+                source: source.clone(),
+                charge_kg: *charge_kg,
+                receivers: receivers.clone(),
+                residue: residue.clone(),
+                settings: settings.clone(),
+            },
+            Operation::DistillSpirit {
+                charge,
+                receivers,
+                residue,
+                settings,
+            } => Self::DistillSpirit {
+                charge: charge.clone(),
+                receivers: receivers.clone(),
+                residue: residue.clone(),
+                settings: settings.clone(),
+            },
+            Operation::SampleAtTotalReflux {
+                charge,
+                sample,
+                settings,
+            } => Self::SampleAtTotalReflux {
+                charge: charge.clone(),
+                sample: sample.clone(),
+                settings: *settings,
+            },
+            Operation::MeasureSpiritStrength { lot } => {
+                Self::MeasureSpiritStrength { lot: lot.clone() }
+            }
+            Operation::CalculateStillStages {
+                pot_fraction,
+                distillate_fraction,
+            } => Self::CalculateStillStages {
+                pot_fraction: *pot_fraction,
+                distillate_fraction: *distillate_fraction,
+            },
+            Operation::ObserveOrganic { lot } => Self::ObserveOrganic { lot: lot.clone() },
             // New backend operations are redacted until explicitly reviewed.
             _ => Self::ModelConfiguration,
         }
@@ -2158,6 +2241,55 @@ impl PlayerOperation {
             Self::ObserveElectro { target } => Operation::ObserveElectro {
                 target: target.clone(),
             },
+            Self::PourOrganic { from, to, mass_kg } => Operation::PourOrganic {
+                from: from.clone(),
+                to: to.clone(),
+                mass_kg: *mass_kg,
+            },
+            Self::DistillCoalTar {
+                source,
+                charge_kg,
+                receivers,
+                residue,
+                settings,
+            } => Operation::DistillCoalTar {
+                source: source.clone(),
+                charge_kg: *charge_kg,
+                receivers: receivers.clone(),
+                residue: residue.clone(),
+                settings: settings.clone(),
+            },
+            Self::DistillSpirit {
+                charge,
+                receivers,
+                residue,
+                settings,
+            } => Operation::DistillSpirit {
+                charge: charge.clone(),
+                receivers: receivers.clone(),
+                residue: residue.clone(),
+                settings: settings.clone(),
+            },
+            Self::SampleAtTotalReflux {
+                charge,
+                sample,
+                settings,
+            } => Operation::SampleAtTotalReflux {
+                charge: charge.clone(),
+                sample: sample.clone(),
+                settings: *settings,
+            },
+            Self::MeasureSpiritStrength { lot } => {
+                Operation::MeasureSpiritStrength { lot: lot.clone() }
+            }
+            Self::CalculateStillStages {
+                pot_fraction,
+                distillate_fraction,
+            } => Operation::CalculateStillStages {
+                pot_fraction: *pot_fraction,
+                distillate_fraction: *distillate_fraction,
+            },
+            Self::ObserveOrganic { lot } => Operation::ObserveOrganic { lot: lot.clone() },
             Self::ReceiveLot { .. } => {
                 return Err(ResearchError::Invalid(
                     "a received lot comes from outside the bench".into(),

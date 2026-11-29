@@ -38,8 +38,9 @@ fn complete_names_bindings_permissions_and_unchanged_models() {
     // New values come only from reviewed, cleared sources: the USGS B2131
     // tables, (FAT1b.2, ELEC2b) PHREEQC llnl.dat, (ORG1c) the public-domain
     // coal-tar, ethanol-water and heat tables checked against their page
-    // images (docs/core/ORG1c.md) and (ELEC2b) the public domain ICT vol. VI
-    // conductivity tables and Allmand 1912.
+    // images (docs/core/ORG1c.md), (ORG1e) the 1904 specific-gravity table and
+    // (ELEC2b) the public domain ICT vol. VI conductivity tables and Allmand
+    // 1912.
     for p in a.properties().filter(|p| !p.legacy) {
         assert_eq!(p.permission, Permission::Cleared);
         assert!(
@@ -50,6 +51,8 @@ fn complete_names_bindings_permissions_and_unchanged_models() {
                 "lunge-1909",
                 "gardner-1915",
                 "smithsonian-1921",
+                // ORG1e: the hydrometer's gravity table.
+                "smithsonian-1904",
                 "ict-vol6-1929",
                 "allmand-1912",
             ]

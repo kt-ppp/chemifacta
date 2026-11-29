@@ -3205,3 +3205,84 @@ location_study.superphosphate.note,リン鉱石と骨灰は市場の値段、硫
 location_study.ammonium_sulfate.note,硫酸は都市の基準の値段で数えています。
 location_study.build_details.superphosphate_button,この場所に過リン酸石灰工場を建てる
 location_study.build_details.ammonium_sulfate_button,この場所に硫安工場を建てる
+organic_panel.title,有機の実験
+organic_panel.tab.tar,タールの分留
+organic_panel.tab.spirit,アルコールの分留
+organic_panel.tab.stages,塔の段数を測る
+organic_panel.name.retort_tar,レトルトのタール（900 ℃ の乾留）
+organic_panel.name.ethanol,エタノール
+organic_panel.name.water,水
+organic_panel.name.flask,フラスコ
+organic_panel.name.receiver,受け器 %d
+organic_panel.name.holdup,蒸留器に残った分
+organic_panel.name.sample,試料
+organic_panel.product.light_oil,軽油
+organic_panel.product.middle_oil,中油
+organic_panel.product.heavy_oil,重油（クレオソート油）
+organic_panel.product.anthracene_oil,アントラセン油
+organic_panel.product.pitch,ピッチ
+organic_panel.product.joined_cut,まとめて受けた留分
+organic_panel.product.residue,蒸留の残り
+organic_panel.weigh,量る
+organic_panel.distill,分留する
+organic_panel.still,蒸留器
+organic_panel.still.retort,レトルト
+organic_panel.still.column,分留塔
+organic_panel.cut,区切り %d：%s ℃
+organic_panel.add_cut,区切りを足す
+organic_panel.remove_cut,区切りを消す
+organic_panel.reflux,全還流して少し取る
+organic_panel.reflux_minutes,還流の時間 %d 分
+organic_panel.sample_grams,取る量 %s g
+organic_panel.measure_strength,比重で濃さを測る
+organic_panel.calculate_stages,段数を計算する
+organic_panel.reading.cut,留分 %d（〜%s ℃） %s g
+organic_panel.reading.head,塔頂の温度 %s ℃
+organic_panel.reading.gravity,比重 %s（%s ℃）
+organic_panel.reading.ethanol,エタノール %s %%（質量）
+organic_panel.reading.stages,理論段 %s ± %s 段
+organic_panel.reading.heat,加えた熱 %s kJ
+organic_panel.obs.clear_liquid,澄んだ液
+organic_panel.obs.black_tar,黒いタール
+organic_panel.obs.tar_oil,タールの油
+organic_panel.obs.green_oil,緑がかった油
+organic_panel.obs.tar_residue,途中で止めた残り
+organic_panel.obs.black_pitch,黒いピッチ
+organic_panel.obs.floats,水に浮く
+organic_panel.obs.sinks,水に沈む
+organic_panel.obs.crystals,冷やすと結晶が出る
+organic_panel.refusal.short,材料が足りません。
+organic_panel.refusal.no_tar,この容器にはタールがありません。
+organic_panel.refusal.tar_cut,タールの区切りは、測ったことのある温度（170・230・270・360 ℃）から選んでください。
+organic_panel.refusal.tar_composition,このタールは、測ったことのある高温のタールと組成が違うため、分留を計算できません。
+organic_panel.refusal.charge,仕込みの量が扱える範囲の外です。
+organic_panel.refusal.cut_range,区切りの温度が扱える範囲の外です。
+organic_panel.refusal.cut_order,区切りの温度は低い順に並べてください。
+organic_panel.refusal.not_spirit,この液はエタノールと水だけではないため、計算できません。
+organic_panel.refusal.above_azeotrope,エタノールが 96 % 以上の液は分留できません（共沸の点）。
+organic_panel.refusal.sample,取る量が多すぎます（仕込みの 5 % まで）。
+organic_panel.refusal.reflux_time,還流の時間は 10〜240 分にしてください。
+organic_panel.refusal.no_alcohol,この液にはエタノールがありません。
+organic_panel.refusal.not_richer,塔頂の試料が缶の液より薄いため、段数を計算できません。
+organic_panel.refusal.too_rich,塔頂の試料が共沸の点に近すぎて、段数を計算できません。
+organic_panel.refusal.strength_edge,比重の読みが表の端にあり、濃さを決められません。
+organic_panel.refusal.nothing_to_see,この容器には見るものがありません。
+organic_panel.refusal.occupied,この器具は使用中です。
+organic_panel.refusal.input,入力を確かめてください。
+organic_panel.note.aggregate,タールの分留は、測ったことのあるタールの留分の量からの集約です（多くの成分の平衡は計算していません）。
+organic_panel.note.measured_cuts,タールの区切りは、測ったことのある温度だけ選べます。
+organic_panel.note.tar_heat,タールの比熱と蒸発熱は暫定の値です。
+organic_panel.note.vle,エタノールと水の平衡は、Rayleigh（1902）の測定の間をつないで計算しています。
+organic_panel.note.column_stages,分留塔の段数は暫定の値です。
+organic_panel.predict_stages,予測する理論段 %s 段
+research_notebook.prediction_dialog.theoretical_stages,段数 / 段
+notebook_graph.units.theoretical_stages,段
+saved_text.organic.tar,タールの分留（{still}）
+saved_text.organic.spirit,アルコールの分留
+saved_text.organic.stages,塔の段数の測定
+saved_text.organic.gravity,比重の測定
+saved_text.organic.prediction_stages,予測する理論段 {value} 段
+organic_panel.name.flask_numbered,フラスコ %d
+organic_panel.name.sample_numbered,試料 %d
+organic_panel.strength_target,測る液
+organic_panel.refusal.stage_readings,段数を計算するには、缶の液と塔頂の試料の比重を先に測ってください。

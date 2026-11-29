@@ -75,6 +75,7 @@ fn charge_of(lot: &Lot, kg: f64) -> TarCharge {
 
 fn tar_settings(cuts_c: &[f64]) -> TarStillSettings {
     TarStillSettings {
+        still: StillKind::SimpleRetort,
         cut_temperatures_k: cuts_c.iter().map(|t| t + 273.15).collect(),
         pressure_pa: ATM,
     }
@@ -152,6 +153,7 @@ fn data_files_agree_with_the_cleared_ledger_values() {
         "lunge-1909",
         "gardner-1915",
         "smithsonian-1921",
+        "smithsonian-1904",
     ] {
         let source = ledger.sources().find(|s| s.id == id).unwrap();
         assert_eq!(source.permission, Permission::Cleared, "{id}");
@@ -220,6 +222,14 @@ fn data_files_agree_with_the_cleared_ledger_values() {
         values("org1c.coal_tar.germania_naphthalene_by_cut"),
         shares("substance.naphthalene", &["middle_oil", "heavy_oil"])
     );
+    let gravity: Vec<f64> = data::density()
+        .unwrap()
+        .specific_gravity
+        .iter()
+        .enumerate()
+        .flat_map(|(i, g)| [i as f64, *g])
+        .collect();
+    assert_eq!(values("org1e.ethanol_water.specific_gravity_15c"), gravity);
     let thermal = data::thermal().unwrap();
     let j = 4185.5;
     assert!(close(
@@ -285,6 +295,28 @@ fn the_still_reproduces_rayleigh_and_noyes_warfel() {
         previous = t;
     }
     assert!(matches!(eq.vapour(0.961), Err(StillError::Range(_))));
+}
+
+#[test]
+fn gravity_and_strength_follow_the_table_both_ways() {
+    let table = &data::density().unwrap().specific_gravity;
+    for percent in 0..=100 {
+        let w = f64::from(percent) / 100.0;
+        let g = binary::specific_gravity(w).unwrap();
+        assert!(close(g, table[percent as usize], 1e-15), "{percent}");
+        let (back, _) = binary::strength_from_gravity(g).unwrap();
+        assert!((back - w).abs() < 1e-12, "{percent}");
+    }
+    // Between whole per cents, and the slope of the interval.
+    let (w, per_gravity) = binary::strength_from_gravity(0.97102).unwrap();
+    assert!((w - 0.205).abs() < 1e-4, "{w}");
+    assert!(close(per_gravity, 0.01 / (0.97164 - 0.97040), 1e-9));
+    for beyond in [1.0001, 0.7942, f64::NAN] {
+        assert!(matches!(
+            binary::strength_from_gravity(beyond),
+            Err(StillError::Range(_))
+        ));
+    }
 }
 
 #[test]
@@ -473,10 +505,13 @@ fn a_total_reflux_sample_measures_the_stages_of_the_still() {
         binary::stages_from_strengths(0.2, 0.2),
         Err(StillError::Range(_))
     ));
-    assert!(matches!(
+    // At or past the 96 % mixture: richer than any still.
+    assert_eq!(
         binary::stages_from_strengths(0.2, 0.961),
-        Err(StillError::Range(_))
-    ));
+        Err(StillError::Range(
+            "richer than any still of the allowed stages"
+        ))
+    );
     assert!(matches!(
         binary::stages_from_strengths(0.001, 0.95),
         Err(StillError::Range(_))

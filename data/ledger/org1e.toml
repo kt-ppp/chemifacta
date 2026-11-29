@@ -1,0 +1,34 @@
+# ORG1e ledger records (2026-11-29): the specific gravity of ethanol-water
+# mixtures for the bench hydrometer. The same numbers are kept in
+# data/organic/ethanol-density.toml; a test checks that the two agree.
+schema_version = 1
+
+[[sources]]
+id = "smithsonian-1904"
+citation = "Gray, T. (ed.), Smithsonian Physical Tables, third revised edition, Washington: Smithsonian Institution, 1904; Table 106 (b), p. 96, values of the Kaiserliche Normal-Aichungs-Kommission based on Mendeleev's formula (Pogg. Ann. 138, 1869)"
+url = "https://archive.org/details/smithsonianphysi00smituoft"
+retrieved = "2026-11-29"
+revision = "Internet Archive item smithsonianphysi00smituoft, djvu text and page image n137; sha256 is that of smithsonianphysi00smituoft_djvu.txt"
+sha256 = "b1445e31dd56b1ce60e397556cbb48b484bd143842558601f1b5e37da8c647ab"
+permission = "cleared"
+terms_quote = "Public domain: published in 1904 (US public domain: published before 1931); the editor Thomas Gray died in 1908. Internet Archive marks the item NOT_IN_COPYRIGHT."
+terms_url = "https://archive.org/details/smithsonianphysi00smituoft"
+scope = "Used: Table 106 (b), specific gravity at 15 C referred to water at 15 C for 0-99 % alcohol by weight, with 0.79425 for absolute alcohol from its heading. Read from the page image; only numbers are transcribed."
+
+[[properties]]
+id = "org1e.ethanol_water.specific_gravity_15c"
+record = "substance.ethanol"
+quantity = "specific_gravity_15c_15c_by_ethanol_mass_percent"
+unit = "mass percent, 1"
+source = "smithsonian-1904"
+locator = "Smithsonian Physical Tables (1904), Table 106 (b), p. 96"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [0.0, 1.00000, 1.0, 0.99812, 2.0, 0.99630, 3.0, 0.99454, 4.0, 0.99284, 5.0, 0.99120, 6.0, 0.98963, 7.0, 0.98812, 8.0, 0.98667, 9.0, 0.98528, 10.0, 0.98393, 11.0, 0.98262, 12.0, 0.98135, 13.0, 0.98010, 14.0, 0.97888, 15.0, 0.97768, 16.0, 0.97648, 17.0, 0.97528, 18.0, 0.97408, 19.0, 0.97287, 20.0, 0.97164, 21.0, 0.97040, 22.0, 0.96913, 23.0, 0.96783, 24.0, 0.96650, 25.0, 0.96513, 26.0, 0.96373, 27.0, 0.96228, 28.0, 0.96080, 29.0, 0.95927, 30.0, 0.95770, 31.0, 0.95608, 32.0, 0.95443, 33.0, 0.95273, 34.0, 0.95099, 35.0, 0.94920, 36.0, 0.94738, 37.0, 0.94552, 38.0, 0.94363, 39.0, 0.94169, 40.0, 0.93973, 41.0, 0.93773, 42.0, 0.93570, 43.0, 0.93365, 44.0, 0.93157, 45.0, 0.92947, 46.0, 0.92734, 47.0, 0.92519, 48.0, 0.92303, 49.0, 0.92088, 50.0, 0.91865, 51.0, 0.91644, 52.0, 0.91421, 53.0, 0.91197, 54.0, 0.90972, 55.0, 0.90746, 56.0, 0.90519, 57.0, 0.90292, 58.0, 0.90063, 59.0, 0.89834, 60.0, 0.89604, 61.0, 0.89373, 62.0, 0.89141, 63.0, 0.88909, 64.0, 0.88676, 65.0, 0.88443, 66.0, 0.88208, 67.0, 0.87974, 68.0, 0.87738, 69.0, 0.87502, 70.0, 0.87265, 71.0, 0.87028, 72.0, 0.86789, 73.0, 0.86550, 74.0, 0.86310, 75.0, 0.86070, 76.0, 0.85828, 77.0, 0.85586, 78.0, 0.85342, 79.0, 0.85098, 80.0, 0.84852, 81.0, 0.84606, 82.0, 0.84358, 83.0, 0.84108, 84.0, 0.83857, 85.0, 0.83604, 86.0, 0.83349, 87.0, 0.83091, 88.0, 0.82832, 89.0, 0.82569, 90.0, 0.82304, 91.0, 0.82036, 92.0, 0.81763, 93.0, 0.81488, 94.0, 0.81207, 95.0, 0.80923, 96.0, 0.80634, 97.0, 0.80339, 98.0, 0.80040, 99.0, 0.79735, 100.0, 0.79425]
+notes = "101 pairs [alcohol mass percent, specific gravity at 15 C / water at 15 C]."
+[properties.validity]
+temperature_k = { min = 288.15, max = 288.15 }
+pressure_pa = { min = 95000.0, max = 105000.0 }

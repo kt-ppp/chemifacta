@@ -53,7 +53,7 @@ signal advancing_changed
 ## A notice was added to `research_notices` without the world changing.
 signal notices_changed
 const ResearchJobs = preload("res://scripts/research_jobs.gd")
-const PANELS := ["recovery", "preheater", "sulfuric", "metallurgy", "ceramics", "fertilizer", "soap", "elec"]
+const PANELS := ["recovery", "preheater", "sulfuric", "metallurgy", "ceramics", "fertilizer", "soap", "elec", "organic"]
 
 func _ready() -> void:
 	var tree := get_tree()
@@ -755,6 +755,7 @@ func panel_session(panel: String) -> RefCounted:
 		"fertilizer": return NotebookWorkspace.ensure_fertilizer()
 		"soap": return NotebookWorkspace.ensure_soap()
 		"elec": return NotebookWorkspace.ensure_elec()
+		"organic": return NotebookWorkspace.ensure_organic()
 	return null
 
 

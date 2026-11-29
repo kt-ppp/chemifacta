@@ -197,7 +197,8 @@ pub(super) fn operation_time(
         // Calculations from readings already recorded: no new bench work.
         Operation::CalculateAmmoniaAmount { .. }
         | Operation::CalculateAmmoniaRecovery { .. }
-        | Operation::CalculateSulfateFraction { .. } => {}
+        | Operation::CalculateSulfateFraction { .. }
+        | Operation::CalculateStillStages { .. } => {}
         Operation::Evaporate { .. } | Operation::Dry { .. } => {
             t.handling_seconds = c.handling_seconds;
             t.sources.push(provisional());
