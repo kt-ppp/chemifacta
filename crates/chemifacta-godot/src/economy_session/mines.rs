@@ -255,6 +255,17 @@ pub(crate) fn supplies_view(
             .collect(),
     )
 }
+/// ECON2b-1: the merchant chemical market a feed's material buys from.
+fn chemical_of(
+    material: chemifacta_industry::Material,
+) -> Option<chemifacta_economy::MerchantChemical> {
+    use chemifacta_industry::Material as M;
+    match material {
+        M::SulfuricAcid => Some(chemifacta_economy::MerchantChemical::SulfuricAcid),
+        M::Ammonia => Some(chemifacta_economy::MerchantChemical::Ammonia),
+        _ => None,
+    }
+}
 /// The bundled price per kg of a feed's material at its source (the same
 /// table the economy charges); `None` for a material with no price.
 fn merchant_price(
@@ -660,8 +671,12 @@ impl EconomySession {
                     }
                     let port = item["port"].as_str().unwrap_or_default();
                     if let Some(feed) = factory.feeds.iter().find(|f| f.port == port) {
+                        // ECON2b-1: a market chemical shows what the works
+                        // paid on its latest day of buying it.
+                        let paid =
+                            chemical_of(feed.material).and_then(|c| factory.merchant_price_paid(c));
                         item["silver_per_kg"] = json!(
-                            feed.silver_per_kg
+                            paid.or(feed.silver_per_kg)
                                 .or_else(|| merchant_price(feed.material, &costs))
                         );
                     }

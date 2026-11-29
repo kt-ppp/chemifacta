@@ -474,11 +474,15 @@ impl EconomySession {
             let runtime =
                 RegionalIndustry::new(&mut candidate_world.region).map_err(regional_error)?;
             // W2: the new game is a planet whose region 1 is this region.
-            let planet = single_region_planet(
+            let mut planet = single_region_planet(
                 candidate_world.region.clone(),
                 runtime.clone(),
                 next.economy.clone(),
             )?;
+            // ECON2b-1: a new game trades sulfuric acid and ammonia in the
+            // merchant chemical markets from its first day.
+            planet.ensure_chemical_markets().map_err(planet_error)?;
+            next.economy = planet.economy().clone();
             self.regional_map = Some(crate::regional_view::RegionalMap::new(
                 &candidate_world.region,
             ));
@@ -1928,6 +1932,17 @@ impl EconomySession {
         let planet = self.assembled(world)?;
         merchant_salt_of(&planet, number)
     }
+    /// ECON2b-1: region `region`'s merchant chemical market of today (the
+    /// site study's purchased acid).
+    pub(crate) fn region_merchant_market(
+        &self,
+        world: &Gd<WorldSession>,
+        region: i64,
+    ) -> Result<Option<chemifacta_economy::MerchantBook>, String> {
+        let number = region_number(region)?;
+        let planet = self.assembled(world)?;
+        merchant_market_of(&planet, number)
+    }
     /// T1b: region 1 as its world session holds it now (the region's freight
     /// network of today is built from it).
     fn home_region(&self) -> Result<chemifacta_world::Region, String> {
@@ -2715,9 +2730,18 @@ fn merchant_salt_of(
         .map_err(regional_error)
 }
 
+fn merchant_market_of(
+    planet: &World,
+    number: chemifacta_planet::RegionNumber,
+) -> Result<Option<chemifacta_economy::MerchantBook>, String> {
+    Ok(planet.merchant_prices(number).map_err(planet_error)?.market)
+}
+
 /// UI3: what `IndustrySession.synchronize_transport` sets for region
 /// `region`, from a planet assembled on the main thread
-/// (`assembled_planet`): the freight network, then the merchant's salt.
+/// (`assembled_planet`): the freight network, the merchant's salt, then
+/// (ECON2b-1) the merchant chemical market.
+#[allow(clippy::type_complexity)] // The three synchronized inputs.
 pub(crate) fn comparison_transport(
     planet: &World,
     region: i64,
@@ -2725,12 +2749,17 @@ pub(crate) fn comparison_transport(
     (
         chemifacta_logistics::Network,
         Option<chemifacta_process::soda::SaltFeedDesign>,
+        Option<chemifacta_economy::MerchantBook>,
     ),
     String,
 > {
     let number = region_number(region)?;
     let network = freight_network_of(planet, number)?;
-    Ok((network, merchant_salt_of(planet, number)?))
+    Ok((
+        network,
+        merchant_salt_of(planet, number)?,
+        merchant_market_of(planet, number)?,
+    ))
 }
 
 /// `planet` (a copy of the session's) with region 1's current parts lent

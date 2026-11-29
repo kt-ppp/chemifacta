@@ -57,6 +57,11 @@ fn fixture(component: &str, count: usize) -> Vec<u8> {
     }
 }
 
+/// Region 1 has sulfur: no acid freight (BAL7b F2).
+fn home_freight() -> std::collections::BTreeMap<u32, f64> {
+    std::collections::BTreeMap::from([(1, 0.0)])
+}
+
 fn legacy(count: usize, days: u64) -> (Vec<u8>, Vec<u8>, Vec<u8>) {
     let mut region = Region::load_json(&fixture("world", count)).unwrap();
     let mut runtime = RegionalIndustry::load_json(&fixture("runtime", count), &region).unwrap();
@@ -64,6 +69,8 @@ fn legacy(count: usize, days: u64) -> (Vec<u8>, Vec<u8>, Vec<u8>) {
     // ECON1b: the planet's first day starts the soda-ash model in a save
     // that began with P7, before the day's region work.
     assert!(account.ensure_residual_market().unwrap());
+    // ECON2b: and the merchant chemical markets (region 1: no acid freight).
+    assert!(account.adopt_chemical_markets(&home_freight()).unwrap());
     for _ in 0..days {
         runtime.advance_day(&mut region, &mut account).unwrap();
         assert!(runtime.conservation_audit(&region).unwrap().balanced);
@@ -143,6 +150,8 @@ fn a_new_planet_matches_the_legacy_single_region_start() {
     let mut region = Region::generate(0x4348_454d).unwrap();
     let mut runtime = RegionalIndustry::new(&mut region).unwrap();
     let mut account = economy;
+    // ECON2b: a new planet starts the merchant chemical markets.
+    assert!(account.adopt_chemical_markets(&home_freight()).unwrap());
     for _ in 0..5 {
         world.advance_day().unwrap();
         runtime.advance_day(&mut region, &mut account).unwrap();

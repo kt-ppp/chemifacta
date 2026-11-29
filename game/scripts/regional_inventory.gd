@@ -169,6 +169,11 @@ func refresh() -> void:
 				var supply_label := View.label(supply_texts[index], "NoteLabel", true)
 				supply_label.name = "FactorySupply_%d_%d" % [id, index]
 				factory_details.add_child(supply_label)
+		# ECON2b-2: what the works last paid for merchant acid or ammonia.
+		for entry: Array in merchant_average_lines(factory):
+			var average_label := View.label(str(entry[1]), "MonoLabel", true)
+			average_label.name = "FactoryMerchantAverage_%d_%s" % [id, str(entry[0])]
+			factory_details.add_child(average_label)
 		# P4c: a lead-chamber works' operating conditions and its recorded days.
 		if str(factory.get("method_code", "")) == "lead_chamber":
 			var acid_state: Dictionary = SandboxWorkspace.session.call("acid_state_in", RegionWorkspace.session, shown_region())
@@ -255,8 +260,13 @@ func refresh() -> void:
 				export_button.disabled = true
 				export_button.tooltip_text = not_bought_text(component)
 			soda_market_rows(state)
+		if component == "H2SO4":
+			merchant_market_rows(state, "sulfuric_acid")
 	# ECON1 screens 2–3: the soda-ash market also without soda ash in the warehouse.
 	soda_market_rows(state)
+	# ECON2b-2: the merchant's sulfuric acid and ammonia of the city.
+	for chemical: String in ["sulfuric_acid", "ammonia"]:
+		merchant_market_rows(state, chemical)
 	for item: Dictionary in stock:
 		var ore_row := View.label("%s  %s" % [MinePanel.item_name(str(item.cargo)), quantity(float(item.kg))], "MonoLabel", true)
 		ore_row.name = "WarehouseOre_" + str(item.cargo)
@@ -386,6 +396,56 @@ func soda_market_rows(state: Dictionary) -> void:
 		var note := View.label(tr("regional_inventory.soda_market.note_remote"), "MutedLabel", true)
 		note.name = "SodaMarketNote_note_remote"
 		warehouse_rows.add_child(note)
+
+## ECON2b-2 (docs/design/econ2-merchant-prices.md): the incumbent producers
+## and the outside supply of the city's merchant sulfuric acid (green vitriol)
+## and ammonia (imported sal ammoniac). The sale notes and the note on buying
+## past the incumbents are the acid's only: ammonia cannot be sold yet, and
+## its outside supply is at the reference price. Nothing before the markets
+## start.
+func merchant_market_rows(state: Dictionary, chemical: String) -> void:
+	var acid := chemical == "sulfuric_acid"
+	var prefix := "Acid" if acid else "Ammonia"
+	if warehouse_rows.find_child(prefix + "IncumbentsTitle", false, false) != null: return
+	var view: Variant = state.get("chemical_market")
+	if not view is Dictionary: return
+	var market := {}
+	for item: Dictionary in view.get("chemicals", []):
+		if str(item.get("chemical", "")) == chemical: market = item
+	if market.is_empty(): return
+	var title := View.label(tr("regional_inventory.sulfuric_acid_market.incumbents_title") if acid else tr("regional_inventory.ammonia_market.incumbents_title"), "SectionTitle")
+	title.name = prefix + "IncumbentsTitle"
+	warehouse_rows.add_child(title)
+	var share := roundi(float(market.get("incumbent_utilization_previous_day", 0.0)) * 100.0)
+	var row := View.label(tr("regional_inventory.soda_market.incumbents") % [Bar.mass_number(float(market.get("incumbent_supply_previous_day_kg", 0.0))), share], "MonoLabel", true)
+	row.name = prefix + "Incumbents"
+	warehouse_rows.add_child(row)
+	var outside_key := "regional_inventory.sulfuric_acid_market.outside" if acid else "regional_inventory.ammonia_market.outside"
+	var outside := View.label(tr(outside_key) % export_price_text(float(market.get("outside_price_per_kg", 0.0))), "MonoLabel", true)
+	outside.name = prefix + "OutsideSupply"
+	warehouse_rows.add_child(outside)
+	if not acid: return
+	for key: String in ["regional_inventory.soda_market.note_day", "regional_inventory.soda_market.note_incumbents", "regional_inventory.sulfuric_acid_market.note_outside"]:
+		var note := View.label(tr(key), "MutedLabel", true)
+		note.name = prefix + "MarketNote_" + key.get_slice(".", 2)
+		warehouse_rows.add_child(note)
+
+
+## ECON2b-2: 「買った硫酸の平均 %s 銀/kg（外からの分 %s %%）」 and the same of
+## ammonia, for each merchant chemical a works has bought, as [chemical, text].
+static func merchant_average_lines(factory: Dictionary) -> Array:
+	var lines: Array = []
+	for purchase: Dictionary in factory.get("merchant_purchases", []):
+		var chemical := str(purchase.get("chemical", ""))
+		var key := ""
+		match chemical:
+			"sulfuric_acid": key = "regional_inventory.merchant_average.sulfuric_acid"
+			"ammonia": key = "regional_inventory.merchant_average.ammonia"
+		if key.is_empty(): continue
+		var text := str(TranslationServer.translate(key)) % [export_price_text(float(purchase.get("silver_per_kg", 0.0))), str(roundi(float(purchase.get("outside_share", 0.0)) * 100.0))]
+		lines.append([chemical, text])
+	return lines
+
 
 ## MET1d-2 (design 「画面（MET1d-2）」, ECON1 screens 2–3): the pig iron
 ## market's incumbent producers (the city's charcoal furnaces and imports)
@@ -1138,6 +1198,11 @@ static func component_name(component: String, fallback: String = "") -> String:
 		return str(TranslationServer.translate("works.market_item.glycerin"))
 	if component == "NaCl":
 		return fallback if not fallback.is_empty() else str(TranslationServer.translate("RUST_REGIONAL_MATERIAL_SALT"))
+	# ECON2b-2: the merchant market's 「硫酸」「アンモニア」.
+	if component == "H2SO4":
+		return str(TranslationServer.translate("regional_inventory.market_item.sulfuric_acid"))
+	if component == "NH3":
+		return str(TranslationServer.translate("regional_inventory.market_item.ammonia"))
 	return Formula.format_formula(component, 0)
 
 
@@ -1314,7 +1379,7 @@ static func supply_lines(supplies: Array, city: String) -> Array[String]:
 			"deposit": line = str(TranslationServer.translate("mine.supply.deposit")) % name
 			"merchant":
 				var price: Variant = item.get("silver_per_kg")
-				line = str(TranslationServer.translate("mine.supply.merchant")) % [name, city, str(float(price)).trim_suffix(".0") if price != null else "？"]
+				line = str(TranslationServer.translate("mine.supply.merchant")) % [name, city, export_price_text(float(price)) if price != null else "？"]
 		if not line.is_empty() and not lines.has(line): lines.append(line)
 	return lines
 
@@ -1417,6 +1482,7 @@ static func acid_supply_text(supply: Variant, city: String) -> String:
 		"depot": return str(TranslationServer.translate("factory_operation.acid_supply.depot"))
 		"merchant":
 			var price: Variant = supply.get("silver_per_kg")
-			var unit := str(float(price)).trim_suffix(".0") if price != null else "？"
+			# A market's mean price is rounded as every price shown (ECON2b-2).
+			var unit := export_price_text(float(price)) if price != null else "？"
 			return str(TranslationServer.translate("factory_operation.acid_supply.merchant")) % [city, unit]
 	return ""
