@@ -732,6 +732,49 @@ pub enum PlayerOperation {
     HpObserve {
         target: String,
     },
+    /// POLY1b: the rubber bench (as the laboratory operations).
+    PourRubber {
+        from: String,
+        to: String,
+        mass_kg: f64,
+    },
+    WeighRubber {
+        lot: String,
+    },
+    CoagulateLatex {
+        latex: String,
+        latex_kg: f64,
+        acid: String,
+        acid_kg: f64,
+        rubber_to: String,
+        serum_to: String,
+    },
+    MillSulphur {
+        rubber: String,
+        rubber_kg: f64,
+        sulphur: String,
+        sulphur_kg: f64,
+        to: String,
+    },
+    CureRubber {
+        mix: String,
+        temperature_k: f64,
+        minutes: f64,
+    },
+    AssayCombinedSulphur {
+        lot: String,
+        sample_kg: f64,
+        extract_to: String,
+    },
+    SwellRubber {
+        lot: String,
+    },
+    StretchRubber {
+        lot: String,
+    },
+    ObserveRubber {
+        lot: String,
+    },
     /// Redacted placeholder, preserving step indices without backend parameters.
     /// An application may hide it in the displayed action history.
     ModelConfiguration,
@@ -1870,6 +1913,61 @@ impl From<&Operation> for PlayerOperation {
             Operation::HpObserve { target } => Self::HpObserve {
                 target: target.clone(),
             },
+            Operation::PourRubber { from, to, mass_kg } => Self::PourRubber {
+                from: from.clone(),
+                to: to.clone(),
+                mass_kg: *mass_kg,
+            },
+            Operation::WeighRubber { lot } => Self::WeighRubber { lot: lot.clone() },
+            Operation::CoagulateLatex {
+                latex,
+                latex_kg,
+                acid,
+                acid_kg,
+                rubber_to,
+                serum_to,
+            } => Self::CoagulateLatex {
+                latex: latex.clone(),
+                latex_kg: *latex_kg,
+                acid: acid.clone(),
+                acid_kg: *acid_kg,
+                rubber_to: rubber_to.clone(),
+                serum_to: serum_to.clone(),
+            },
+            Operation::MillSulphur {
+                rubber,
+                rubber_kg,
+                sulphur,
+                sulphur_kg,
+                to,
+            } => Self::MillSulphur {
+                rubber: rubber.clone(),
+                rubber_kg: *rubber_kg,
+                sulphur: sulphur.clone(),
+                sulphur_kg: *sulphur_kg,
+                to: to.clone(),
+            },
+            Operation::CureRubber {
+                mix,
+                temperature_k,
+                minutes,
+            } => Self::CureRubber {
+                mix: mix.clone(),
+                temperature_k: *temperature_k,
+                minutes: *minutes,
+            },
+            Operation::AssayCombinedSulphur {
+                lot,
+                sample_kg,
+                extract_to,
+            } => Self::AssayCombinedSulphur {
+                lot: lot.clone(),
+                sample_kg: *sample_kg,
+                extract_to: extract_to.clone(),
+            },
+            Operation::SwellRubber { lot } => Self::SwellRubber { lot: lot.clone() },
+            Operation::StretchRubber { lot } => Self::StretchRubber { lot: lot.clone() },
+            Operation::ObserveRubber { lot } => Self::ObserveRubber { lot: lot.clone() },
             // New backend operations are redacted until explicitly reviewed.
             _ => Self::ModelConfiguration,
         }
@@ -3046,6 +3144,61 @@ impl PlayerOperation {
             Self::HpObserve { target } => Operation::HpObserve {
                 target: target.clone(),
             },
+            Self::PourRubber { from, to, mass_kg } => Operation::PourRubber {
+                from: from.clone(),
+                to: to.clone(),
+                mass_kg: *mass_kg,
+            },
+            Self::WeighRubber { lot } => Operation::WeighRubber { lot: lot.clone() },
+            Self::CoagulateLatex {
+                latex,
+                latex_kg,
+                acid,
+                acid_kg,
+                rubber_to,
+                serum_to,
+            } => Operation::CoagulateLatex {
+                latex: latex.clone(),
+                latex_kg: *latex_kg,
+                acid: acid.clone(),
+                acid_kg: *acid_kg,
+                rubber_to: rubber_to.clone(),
+                serum_to: serum_to.clone(),
+            },
+            Self::MillSulphur {
+                rubber,
+                rubber_kg,
+                sulphur,
+                sulphur_kg,
+                to,
+            } => Operation::MillSulphur {
+                rubber: rubber.clone(),
+                rubber_kg: *rubber_kg,
+                sulphur: sulphur.clone(),
+                sulphur_kg: *sulphur_kg,
+                to: to.clone(),
+            },
+            Self::CureRubber {
+                mix,
+                temperature_k,
+                minutes,
+            } => Operation::CureRubber {
+                mix: mix.clone(),
+                temperature_k: *temperature_k,
+                minutes: *minutes,
+            },
+            Self::AssayCombinedSulphur {
+                lot,
+                sample_kg,
+                extract_to,
+            } => Operation::AssayCombinedSulphur {
+                lot: lot.clone(),
+                sample_kg: *sample_kg,
+                extract_to: extract_to.clone(),
+            },
+            Self::SwellRubber { lot } => Operation::SwellRubber { lot: lot.clone() },
+            Self::StretchRubber { lot } => Operation::StretchRubber { lot: lot.clone() },
+            Self::ObserveRubber { lot } => Operation::ObserveRubber { lot: lot.clone() },
             Self::ReceiveLot { .. } => {
                 return Err(ResearchError::Invalid(
                     "a received lot comes from outside the bench".into(),

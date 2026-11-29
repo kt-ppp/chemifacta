@@ -16,7 +16,7 @@ use super::{Result, error, materials, time};
 use crate::require;
 
 /// Panels whose sessions can be deferred (their export JSON is opaque here).
-pub const PANELS: [&str; 12] = [
+pub const PANELS: [&str; 13] = [
     "recovery",
     "preheater",
     "sulfuric",
@@ -29,6 +29,7 @@ pub const PANELS: [&str; 12] = [
     "chlor-alkali",
     "dyeing",
     "high-pressure",
+    "rubber",
 ];
 /// Largest panel export kept in a job (the panels' own save limit).
 pub const MAXIMUM_PANEL_BYTES: usize = 8 * 1024 * 1024;
@@ -283,6 +284,9 @@ pub(super) fn record_method(panel: &str, ops: &[&Operation], details: &[String])
     if panel == "high-pressure" {
         return high_pressure_method(ops, details);
     }
+    if panel == "rubber" {
+        return rubber_method(ops);
+    }
     if panel == "dyeing" {
         return dyeing_method(ops, details);
     }
@@ -521,6 +525,46 @@ fn high_pressure_method(ops: &[&Operation], details: &[String]) -> Option<String
         Operation::HpTitrateAmmonia { .. } => Some(saved::HP_TITRATE.to_owned()),
         Operation::HpMeasureGasWater { .. } => Some(saved::HP_WATER.to_owned()),
         _ => Some(saved::HP_ANALYSE.to_owned()),
+    }
+}
+
+/// POLY1b: the stored method of a rubber bench record: its first cure (named
+/// by its temperature and minutes, as set; the work's name when its cures
+/// differ), combined-sulphur determination or swelling or stretching trial;
+/// `None` (the work's name) for coagulating, milling, pouring, weighing or
+/// looking only.
+fn rubber_method(ops: &[&Operation]) -> Option<String> {
+    use crate::saved;
+    let first = ops.iter().find(|op| {
+        matches!(
+            op,
+            Operation::CureRubber { .. }
+                | Operation::AssayCombinedSulphur { .. }
+                | Operation::SwellRubber { .. }
+                | Operation::StretchRubber { .. }
+        )
+    })?;
+    match first {
+        Operation::CureRubber { .. } => {
+            let mut cures = ops.iter().filter_map(|op| match op {
+                Operation::CureRubber {
+                    temperature_k,
+                    minutes,
+                    ..
+                } => Some((
+                    format!("{:.0}", temperature_k - 273.15),
+                    format!("{minutes:.0}"),
+                )),
+                _ => None,
+            });
+            let run = cures.next()?;
+            if cures.any(|other| other != run) {
+                return None;
+            }
+            Some(saved::rubber_cure(&run.0, &run.1))
+        }
+        Operation::AssayCombinedSulphur { .. } => Some(saved::RUBBER_ASSAY.to_owned()),
+        _ => Some(saved::RUBBER_TRIAL.to_owned()),
     }
 }
 

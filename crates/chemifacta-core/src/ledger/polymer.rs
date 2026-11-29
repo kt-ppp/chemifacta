@@ -20,7 +20,8 @@ pub enum FragmentRole {
     RepeatUnit,
     /// Closes an open backbone bond of a chain.
     EndGroup,
-    /// Joins two units, replacing a hydrogen on each.
+    /// Joins two units: a fixed one replaces a hydrogen on each; one of a
+    /// varying number of atoms may instead add.
     Bridge,
     /// Hangs on one unit in place of a hydrogen.
     Substituent,
@@ -108,7 +109,8 @@ pub struct Fragment {
 }
 
 impl Fragment {
-    /// The hydrogens one bridge or substituent takes from the units.
+    /// The units one bridge or substituent joins (a fixed one takes a
+    /// hydrogen from each).
     pub fn joins(&self) -> u32 {
         match self.role {
             FragmentRole::Bridge => 2,

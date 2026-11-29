@@ -1052,6 +1052,18 @@ static func operation_text(operation: Variant) -> String:
 		"HpAnalyseGas": return str(TranslationServer.translate("hp_panel.op.analyse"))
 		"HpWeighLot": return str(TranslationServer.translate("organic_panel.weigh"))
 		"HpObserve": return str(TranslationServer.translate("ceramics_panel.observe"))
+		# POLY1b-2 「高分子の実験」のゴム: the screen's operations.
+		"PourRubber": return str(TranslationServer.translate("rubber_panel.op.pour"))
+		"WeighRubber": return str(TranslationServer.translate("organic_panel.weigh"))
+		"CoagulateLatex": return str(TranslationServer.translate("rubber_panel.op.coagulate"))
+		"MillSulphur": return str(TranslationServer.translate("rubber_panel.op.mill"))
+		"CureRubber":
+			var rubber: GDScript = load("res://scripts/rubber_view.gd")
+			return str(TranslationServer.translate("rubber_panel.op.cure")) + "　" + str(rubber.cure_conditions_text(float(data.get("temperature_k", 273.15)) - 273.15, float(data.get("minutes", 0.0))))
+		"AssayCombinedSulphur": return str(TranslationServer.translate("rubber_panel.op.assay"))
+		"SwellRubber": return str(TranslationServer.translate("rubber_panel.op.swell"))
+		"StretchRubber": return str(TranslationServer.translate("rubber_panel.op.stretch"))
+		"ObserveRubber": return str(TranslationServer.translate("ceramics_panel.observe"))
 	return str(TranslationServer.translate("research_notebook.operation_text.text_26"))
 
 
@@ -1083,6 +1095,10 @@ static func observation_text(kind: Variant, vessel: String = "") -> String:
 		# HP1c: what is seen at the high-pressure bench.
 		if name == "HighPressure":
 			return high_pressure_observation_text(vessel_name(vessel), kind[name])
+		# POLY1b-2: what a rubber trial or look shows.
+		if name == "Rubber" and kind[name] is Dictionary:
+			var rubber: GDScript = load("res://scripts/rubber_view.gd")
+			return str(rubber.seen_text(vessel_name(vessel), str(kind[name].get("trial", "")), str(kind[name].get("code", ""))))
 		# ORG1d-2: a cloth, a bath or a fastness test of the dyeing bench.
 		if name == "Dye" and kind[name] is Dictionary:
 			return dye_observation_text(vessel_name(vessel), kind[name])
@@ -1568,6 +1584,8 @@ static func vessel_name(id: String) -> String:
 	if not salt.is_empty(): return salt
 	var high_pressure := high_pressure_vessel(id)
 	if not high_pressure.is_empty(): return high_pressure
+	var rubber := rubber_vessel(id)
+	if not rubber.is_empty(): return rubber
 	var dyeing := dye_vessel(id)
 	if not dyeing.is_empty(): return dyeing
 	# CH1c-2: a lead-chamber works' daily readout (「鉛室」).
@@ -1600,6 +1618,14 @@ static func high_pressure_vessel(id: String) -> String:
 	var screen: GDScript = load("res://scripts/high_pressure_panel.gd")
 	var place: String = screen.place_name(id)
 	return place if not place.is_empty() else str(screen.id_name(id))
+
+
+## POLY1b-2: a rubber bench container. The view's script is loaded at run
+## time (it preloads this one).
+static func rubber_vessel(id: String) -> String:
+	if not id.begins_with("rubber-"): return ""
+	var view: GDScript = load("res://scripts/rubber_view.gd")
+	return str(view.id_name(id))
 
 
 static func high_pressure_observation_text(name: String, seen: Variant) -> String:
@@ -1945,6 +1971,10 @@ static func instrument_name(id: String) -> String:
 		"organic-ethanol-fraction": str(TranslationServer.translate("saved_text.organic.gravity")),
 		"organic-still-stages": str(TranslationServer.translate("saved_text.organic.stages")),
 		# ELEC2c: the salt bench's burette and the values read from it.
+		# POLY1b-2: the rubber bench's instruments and determination.
+		"rubber-balance": str(TranslationServer.translate("research_notebook.instrument_name.balance")),
+		"rubber-thermometer": str(TranslationServer.translate("research_notebook.instrument_name.thermometer")),
+		"rubber-sulphur-assay": str(TranslationServer.translate("saved_text.rubber.assay")),
 		# HP1c: the high-pressure bench's instruments and derived values.
 		"hp-balance": str(TranslationServer.translate("research_notebook.instrument_name.balance")),
 		"hp-analytical-balance": str(TranslationServer.translate("research_notebook.instrument_name.balance")),

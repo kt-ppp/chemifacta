@@ -1,0 +1,89 @@
+# POLY1b: numbers read from the page images of Weber (1902), The Chemistry of
+# India Rubber (docs/core/POLY1b.md). Used only while the ledger source is
+# cleared. A test checks that the ledger holds the same numbers.
+schema_version = 1
+sources = ["weber-1902"]
+retrieved = "2026-11-30"
+
+# p. 5: Lascelles-Scott's analysis of a latex of unnamed origin, percent.
+# Essential oils: traces. The six figures sum to 100.00.
+[latex]
+source = "weber-1902"
+locator = "p. 5, Lascelles-Scott's analysis"
+rubber = 37.13
+albumen = 2.71
+resins = 3.44
+sugar = 4.17
+mineral = 0.23
+water = 52.32
+
+# pp. 83-84: Para rubber 100 : precipitated sulphur 10, calendered strips
+# 3 mm thick vulcanised under water in a digester, free sulphur extracted with
+# acetone for three days, combined sulphur by Carius's method; the time error
+# of withdrawing a strip is at most 4 minutes. "S. %" of the extracted sample.
+[para_curve]
+source = "weber-1902"
+locator = "p. 84, Vulcanisation of Para Rubber; method pp. 83-84"
+sulphur_parts = 10.0
+time_error_minutes = 4.0
+extraction_days = 3.0
+sample_grams = 1.0
+# Where the table and the book's own Fig. 5 (p. 86) disagree, read at a
+# zoomed crop: [temperature C, minutes, table percent, figure percent about].
+# These two are refused.
+conflicts = [[135, 300, 6.74, 5.74], [135, 360, 6.88, 5.88]]
+# [minutes, combined sulphur percent]; a time the table leaves blank is absent.
+[[para_curve.series]]
+temperature_c = 120.0
+points = [[30, 0.71], [60, 1.18], [90, 1.31], [120, 1.62], [180, 1.78], [240, 1.93], [300, 2.25], [360, 2.60], [420, 3.71], [480, 3.94]]
+[[para_curve.series]]
+temperature_c = 125.0
+points = [[30, 0.71], [60, 1.32], [90, 1.67], [120, 1.91], [180, 2.11], [240, 2.22], [300, 2.35], [360, 3.80], [420, 4.04], [480, 4.31]]
+[[para_curve.series]]
+temperature_c = 130.0
+points = [[30, 0.99], [60, 1.44], [90, 2.04], [120, 2.32], [180, 2.94], [240, 5.00], [300, 5.27], [360, 5.82], [420, 6.04], [480, 6.33]]
+[[para_curve.series]]
+temperature_c = 135.0
+points = [[30, 1.76], [60, 2.17], [90, 2.36], [120, 3.92], [150, 4.02], [180, 4.18], [240, 5.50], [300, 6.74], [360, 6.88], [420, 6.97], [480, 7.13]]
+[[para_curve.series]]
+temperature_c = 140.0
+points = [[120, 5.07], [180, 6.05]]
+
+# pp. 90-91: ebonites of fine Para and precipitated sulphur, combined sulphur
+# after extraction (Carius); C10H16S2 holds 32.00 %.
+[ebonite]
+source = "weber-1902"
+locator = "pp. 90-91"
+disulphide_percent = 32.00
+[[ebonite.nodes]]
+sulphur_parts = 50.0
+hours = 12.0
+temperature_c = 138.0
+combined_percent = 33.08
+[[ebonite.nodes]]
+sulphur_parts = 75.0
+hours = 9.0
+temperature_c = 140.0
+combined_percent = 33.11
+[[ebonite.nodes]]
+sulphur_parts = 100.0
+hours = 8.0
+temperature_c = 140.0
+combined_percent = 32.64
+
+# For comparisons only; no result comes from these.
+[comparison]
+# p. 91: the change first becomes clearly apparent in soft goods.
+soft_change_percent = [2.0, 2.5]
+# p. 92: C100H160S, the book prints 2.35 %.
+c100h160s_percent_printed = 2.35
+# pp. 283-284 (Fig. 26): four tyre covers of one mixing cured differently
+# (conditions not given): coefficient of vulcanisation, and the book's verdict
+# in order under, slightly under, very satisfactory, over.
+tyre_coefficients = [1.78, 2.14, 2.87, 4.44]
+# p. 91: the acetone extract of the ebonites held under 2 % organic matter;
+# long heating once reached 38.18 % combined sulphur.
+ebonite_extract_organic_percent_max = 2.0
+longest_cured_percent = 38.18
+# p. 5: proteids in the dry rubber of Lascelles-Scott's latex, "about".
+dry_rubber_protein_percent = 5.6

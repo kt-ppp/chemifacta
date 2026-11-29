@@ -534,10 +534,19 @@ impl PolymerComponent {
                 return bad(format!("{}: amounts", link.record));
             }
             let joins = f64::from(fragment.joins());
-            if let Some(count) = link.count.known()
-                && !close(link.hydrogen_removed_mol, joins * count)
-            {
-                return bad(format!("{}: hydrogen taken per link", link.record));
+            if let Some(count) = link.count.known() {
+                // A fixed link replaces a hydrogen on each unit it joins. A
+                // varying bridge may also add (sulfur across double bonds),
+                // taking none.
+                let most = joins * count;
+                let fits = if rule.variable_element.is_some() {
+                    link.hydrogen_removed_mol <= most * (1.0 + TOLERANCE)
+                } else {
+                    close(link.hydrogen_removed_mol, most)
+                };
+                if !fits {
+                    return bad(format!("{}: hydrogen taken per link", link.record));
+                }
             }
             match &rule.variable_element {
                 Some(element) => {
@@ -566,7 +575,12 @@ impl PolymerComponent {
                     }
                 }
             }
-            *used.entry(rule.site).or_default() += link.hydrogen_removed_mol;
+            // The places taken: one on each unit a counted link joins; an
+            // uncounted one is known only by the hydrogens it took.
+            *used.entry(rule.site).or_default() += link
+                .count
+                .known()
+                .map_or(link.hydrogen_removed_mol, |c| joins * c);
         }
         // A network polymer's units have no backbone: n units in N molecules
         // need at least n - N bridges.

@@ -1,0 +1,191 @@
+# POLY1b ledger records (2026-11-30): the rubber bench's materials and the
+# cleared public domain source of its latex analysis, vulcanisation table and
+# ebonites (docs/core/POLY1b.md). The same numbers are kept in
+# data/rubber/rubber-tables.toml; a test checks they agree.
+schema_version = 1
+
+[[sources]]
+id = "weber-1902"
+citation = "Weber, C.O. (1902), The Chemistry of India Rubber, Charles Griffin, London"
+url = "https://archive.org/details/chemistryofindia00weberich"
+retrieved = "2026-11-30"
+revision = "Internet Archive item chemistryofindia00weberich, djvu text and the page images of pp. 5, 83-86 and 90; sha256 is that of chemistryofindia00weberich_djvu.txt"
+sha256 = "f984623af0bf39287e47b04eeabb2e25c3bf31069bba09c68d7a856150048c9b"
+permission = "cleared"
+terms_quote = "Public domain: published in 1902; the author died in 1905."
+terms_url = "https://archive.org/details/chemistryofindia00weberich"
+scope = "Used: the latex analysis (p. 5), the method and the vulcanisation table of Para rubber (pp. 83-84), Fig. 5 (p. 86) for two disagreeing points, and the ebonites (pp. 90-91). Only numbers are transcribed."
+
+[[records]]
+id = "material.rubber_latex"
+name = "latex of the latex tree"
+aliases = []
+kind = "natural_feed"
+priority = "one"
+domain = "h"
+source = "project-candidates"
+[records.structure]
+description = "The milky latex of the planet's latex tree [fiction]; its make-up is a real latex analysis (POLY1b): rubber hydrocarbon, proteins, resins, sugar, mineral matter and water."
+components = []
+
+[[records]]
+id = "material.latex_serum"
+name = "latex serum"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "h"
+source = "project-candidates"
+[records.structure]
+description = "What coagulation leaves: the water, sugar, mineral matter and acid of the latex (POLY1b)."
+components = []
+
+[[records]]
+id = "material.raw_rubber"
+name = "raw rubber"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "h"
+source = "project-candidates"
+[records.structure]
+description = "The washed and dried coagulum: cis-1,4-polyisoprene with the latex's proteins and resins (POLY1b)."
+components = []
+
+[[records]]
+id = "material.rubber_sulfur_mix"
+name = "rubber mixed with sulfur"
+aliases = []
+kind = "formulation"
+priority = "one"
+domain = "h"
+source = "project-candidates"
+[records.structure]
+description = "Raw rubber with sulfur milled in, not yet cured (POLY1b)."
+components = []
+
+[[records]]
+id = "material.soft_vulcanized_rubber"
+name = "soft vulcanized rubber"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "h"
+source = "project-candidates"
+[records.structure]
+description = "Rubber cured with a little sulfur: sulfur bound, bridges not counted, free sulfur left in it (POLY1b)."
+components = []
+
+[[records]]
+id = "material.ebonite"
+name = "ebonite"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "h"
+source = "project-candidates"
+[records.structure]
+description = "Hard rubber cured with much sulfur (POLY1b)."
+components = []
+
+[[records]]
+id = "material.rubber_acetone_extract"
+name = "acetone extract of rubber"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "h"
+source = "project-candidates"
+[records.structure]
+description = "What acetone takes from rubber before the sulfur determination: free sulfur and resins (POLY1b)."
+components = []
+
+[[properties]]
+id = "poly1b.latex.composition"
+record = "material.rubber_latex"
+quantity = "latex_composition_percent"
+unit = "percent"
+source = "weber-1902"
+locator = "p. 5, Lascelles-Scott"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [37.13, 2.71, 3.44, 4.17, 0.23, 52.32]
+notes = "[rubber, albumen, resins, sugar, mineral matter, water]; essential oils traces. A latex of unnamed origin."
+[properties.validity]
+temperature_k = { min = 273.15, max = 313.15 }
+pressure_pa = { min = 95000.0, max = 105000.0 }
+
+[[properties]]
+id = "poly1b.vulcanization.para"
+record = "material.soft_vulcanized_rubber"
+quantity = "combined_sulfur_percent_para_10_parts"
+unit = "degC, min, percent"
+source = "weber-1902"
+locator = "p. 84"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [120.0, 30.0, 0.71, 120.0, 60.0, 1.18, 120.0, 90.0, 1.31, 120.0, 120.0, 1.62, 120.0, 180.0, 1.78, 120.0, 240.0, 1.93, 120.0, 300.0, 2.25, 120.0, 360.0, 2.6, 120.0, 420.0, 3.71, 120.0, 480.0, 3.94, 125.0, 30.0, 0.71, 125.0, 60.0, 1.32, 125.0, 90.0, 1.67, 125.0, 120.0, 1.91, 125.0, 180.0, 2.11, 125.0, 240.0, 2.22, 125.0, 300.0, 2.35, 125.0, 360.0, 3.8, 125.0, 420.0, 4.04, 125.0, 480.0, 4.31, 130.0, 30.0, 0.99, 130.0, 60.0, 1.44, 130.0, 90.0, 2.04, 130.0, 120.0, 2.32, 130.0, 180.0, 2.94, 130.0, 240.0, 5.0, 130.0, 300.0, 5.27, 130.0, 360.0, 5.82, 130.0, 420.0, 6.04, 130.0, 480.0, 6.33, 135.0, 30.0, 1.76, 135.0, 60.0, 2.17, 135.0, 90.0, 2.36, 135.0, 120.0, 3.92, 135.0, 150.0, 4.02, 135.0, 180.0, 4.18, 135.0, 240.0, 5.5, 135.0, 300.0, 6.74, 135.0, 360.0, 6.88, 135.0, 420.0, 6.97, 135.0, 480.0, 7.13, 140.0, 120.0, 5.07, 140.0, 180.0, 6.05]
+notes = "Triples [temperature, minutes, combined sulfur percent of the extracted sample], Para 100 to precipitated sulfur 10, under water in a digester."
+[properties.validity]
+temperature_k = { min = 393.15, max = 413.15 }
+pressure_pa = { min = 95000.0, max = 400000.0 }
+
+[[properties]]
+id = "poly1b.vulcanization.conflicts"
+record = "material.soft_vulcanized_rubber"
+quantity = "table_and_figure_disagree"
+unit = "degC, min, percent, percent"
+source = "weber-1902"
+locator = "p. 84 and Fig. 5, p. 86"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [135.0, 300.0, 6.74, 5.74, 135.0, 360.0, 6.88, 5.88]
+notes = "[temperature, minutes, table percent, figure percent about]; these points are refused."
+[properties.validity]
+temperature_k = { min = 408.15, max = 408.15 }
+pressure_pa = { min = 95000.0, max = 400000.0 }
+
+[[properties]]
+id = "poly1b.vulcanization.ebonite"
+record = "material.ebonite"
+quantity = "ebonite_combined_sulfur"
+unit = "parts, h, degC, percent"
+source = "weber-1902"
+locator = "pp. 90-91"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [50.0, 12.0, 138.0, 33.08, 75.0, 9.0, 140.0, 33.11, 100.0, 8.0, 140.0, 32.64]
+notes = "Quadruples [sulfur parts per 100 fine Para, hours, temperature, combined sulfur percent after extraction]."
+[properties.validity]
+temperature_k = { min = 411.15, max = 413.15 }
+pressure_pa = { min = 95000.0, max = 400000.0 }
+
+[[properties]]
+id = "poly1b.assay.method"
+record = "material.soft_vulcanized_rubber"
+quantity = "combined_sulfur_determination"
+unit = "parts, min, d, g"
+source = "weber-1902"
+locator = "pp. 83-84"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [10.0, 4.0, 3.0, 1.0]
+notes = "[sulfur parts of the mixing, time error of withdrawing strips, days of acetone extraction, grams analysed by Carius]."
+[properties.validity]
+temperature_k = { min = 273.15, max = 413.15 }
+pressure_pa = { min = 95000.0, max = 400000.0 }

@@ -28,6 +28,7 @@ mod preheater_session;
 mod process_session;
 mod recovery_session;
 mod regional_view;
+mod rubber_lab_session;
 mod scenario;
 mod soap_session;
 mod sulfuric_session;
