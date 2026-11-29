@@ -1,0 +1,354 @@
+# ORG1d: the historical dyeing recipes of madder and synthetic alizarin on
+# wool and cotton, what the old books say the colour is and how fast it is
+# (docs/process/ORG1da.md 1.2-1.7, docs/core/ORG1d-1.md). Sources:
+# J. J. Hummel, The Dyeing of Textile Fabrics, Cassell, 1885 (hummel-1885);
+# Knecht, Rawson and Loewenthal, A Manual of Dyeing, Griffin, 1893
+# (knecht-1893); J. M. Matthews, Application of Dyestuffs, Wiley, 1920
+# (matthews-1920). Used only while those ledger sources are cleared.
+#
+# `*_basis`: "historical" the printed range; "converted" worked out from a
+# printed range (paste strength, madder at 2 % alizarin, another base weight);
+# "provisional" not given by the books.
+#
+# "on weight of fibre" (owf) is a mass fraction of the dry fibre. The dye
+# amount is of the dyestuff as bought: the 20 % alizarin paste, or dry ground
+# madder root. Mordants: aluminium sulphate on wool, potash alum (made basic
+# with soda crystals) on oiled cotton, ferrous sulphate (green vitriol) for
+# iron.
+schema_version = 1
+sources = ["hummel-1885", "knecht-1893", "matthews-1920"]
+
+[fibres.wool]
+# Hummel section 27, p. 30 (page image): German wool, percent by mass.
+carbon = 49.25
+hydrogen = 7.57
+oxygen = 23.66
+nitrogen = 15.86
+sulphur = 3.66
+locator = "section 27, p. 30"
+
+[fibres.cotton]
+# Hummel p. 5 (page image): cellulose; bleached cotton taken as cellulose
+# [simplification].
+formula = "C6H10O5"
+locator = "p. 5"
+
+[oiling]
+# Turkey red, emulsion process, Hummel pp. 428-431: olive oil in all about
+# 30 % of the yarn, emulsified with sodium carbonate to sp. gr. 1.01 [the
+# soda share provisional]; the repeated treatments take most of the about
+# three weeks of the whole process (p. 436) [the days provisional]. Sheep
+# dung and sumach are left out [simplification].
+olive_oil_owf = 0.30
+soda_ash_owf = 0.05
+seconds = 1209600.0
+source = "hummel-1885"
+locator = "pp. 428-431, 436"
+
+[washing_test]
+# Matthews pp. 610-611 (page images): plaited with equal white wool and
+# cotton, scoured ten minutes in about 50 cc of soap at 5 g/L, 140 F.
+soap_g_per_l = 5.0
+liquor_ml = 50.0
+temperature_c = 60.0
+seconds = 600.0
+source = "matthews-1920"
+locator = "pp. 610-611"
+
+[light_test]
+# Matthews pp. 608-610: part-covered sample behind a south window, looked at
+# after one, two and four weeks.
+weeks = [1, 2, 4]
+source = "matthews-1920"
+locator = "pp. 608-610"
+
+# --- wool ------------------------------------------------------------------
+
+[[recipes]]
+id = "wool_none_madder"
+fibre = "wool"
+mordant = "none"
+dyestuff = "madder"
+oiled = false
+mordant_owf = [0.0, 0.0]
+tartar_owf = [0.0, 0.0]
+mordant_basis = "historical"
+mordant_seconds = 0.0
+dye_owf = [0.60, 0.80]
+dye_basis = "provisional"
+lime = "none"
+dye_seconds = 7200.0
+shade = { code = "pale_brown_drab_stain", source = "hummel-1885", locator = "section 276, p. 345" }
+
+[[recipes]]
+id = "wool_none_alizarin"
+fibre = "wool"
+mordant = "none"
+dyestuff = "alizarin_paste"
+oiled = false
+mordant_owf = [0.0, 0.0]
+tartar_owf = [0.0, 0.0]
+mordant_basis = "historical"
+mordant_seconds = 0.0
+dye_owf = [0.10, 0.10]
+dye_basis = "provisional"
+lime = "none"
+dye_seconds = 6300.0
+shade = { code = "fugitive_orange_brown", source = "hummel-1885", locator = "p. 426" }
+fastness = [
+    { test = "light", statement = "light_fugitive", source = "hummel-1885", locator = "p. 426" },
+]
+
+[[recipes]]
+id = "wool_alum_madder"
+fibre = "wool"
+mordant = "alum"
+dyestuff = "madder"
+oiled = false
+mordant_owf = [0.06, 0.08]
+tartar_owf = [0.05, 0.07]
+mordant_basis = "historical"
+mordant_seconds = 5400.0
+dye_owf = [0.60, 0.80]
+dye_basis = "historical"
+# Chalk or acetate of lime, 1-2 % of the madder, when water or madder lack
+# lime (p. 346); the bench water is soft.
+lime = "optional"
+lime_reagent = "lime_acetate"
+lime_relative_to = "dyestuff"
+lime_owf = [0.01, 0.02]
+lime_basis = "historical"
+dye_seconds = 7200.0
+shade = { code = "brownish_red", source = "hummel-1885", locator = "section 276, pp. 345-346" }
+fastness = [
+    { test = "light", statement = "light_fast", source = "hummel-1885", locator = "pp. 347, 487" },
+    { test = "washing", statement = "fast_to_milling_with_soap", source = "hummel-1885", locator = "p. 347" },
+]
+# Brighter with the lower of the two temperatures and a longer dyeing
+# (p. 346) [the extra hour provisional].
+low_temperature = { shade = { code = "brighter_brownish_red", source = "hummel-1885", locator = "section 276, p. 346" }, extra_seconds = 3600.0 }
+# Worked a short time at 70 C in a little soap (p. 346) [soap share and time
+# provisional].
+soaping = { kind = "brighten", soap_owf = 0.02, soda_crystals_owf = 0.0, temperature_c = 70.0, seconds = 900.0, basis = "provisional", source = "hummel-1885", locator = "p. 346" }
+
+[[recipes]]
+id = "wool_alum_alizarin"
+fibre = "wool"
+mordant = "alum"
+dyestuff = "alizarin_paste"
+oiled = false
+mordant_owf = [0.06, 0.10]
+tartar_owf = [0.05, 0.08]
+mordant_basis = "historical"
+mordant_seconds = 5400.0
+dye_owf = [0.10, 0.10]
+dye_basis = "historical"
+# "Absolutely necessary" without calcareous water; without it the colour is
+# poor and the bath not exhausted (p. 454).
+lime = "required_for_shade"
+lime_reagent = "lime_acetate"
+lime_relative_to = "fibre"
+lime_owf = [0.04, 0.05]
+lime_basis = "historical"
+dye_seconds = 6300.0
+shade = { code = "very_bluish_red", source = "hummel-1885", locator = "section 406, pp. 454-455" }
+without_lime = { code = "poor_dull_red", source = "hummel-1885", locator = "section 406, p. 454" }
+fastness = [
+    { test = "light", statement = "light_fast", source = "hummel-1885", locator = "pp. 426, 487" },
+    { test = "washing", statement = "fast_to_boiling_soap", source = "hummel-1885", locator = "p. 426" },
+    { test = "washing", statement = "fast_to_milling_with_soap", source = "hummel-1885", locator = "p. 426" },
+    # Knecht disagrees about milling; both are kept.
+    { test = "washing", statement = "bluer_by_milling", source = "knecht-1893", locator = "p. 608" },
+    { test = "rubbing", statement = "prone_to_rub", source = "knecht-1893", locator = "p. 608" },
+]
+
+[[recipes]]
+id = "wool_iron_madder"
+fibre = "wool"
+mordant = "iron"
+dyestuff = "madder"
+oiled = false
+# Ferrous sulphate and tartar, two baths; no amounts given (p. 347).
+mordant_owf = [0.06, 0.08]
+tartar_owf = [0.05, 0.08]
+mordant_basis = "provisional"
+mordant_seconds = 5400.0
+dye_owf = [0.60, 0.80]
+dye_basis = "provisional"
+lime = "none"
+dye_seconds = 7200.0
+shade = { code = "dark_brown", source = "hummel-1885", locator = "section 276, p. 347" }
+fastness = [
+    { test = "light", statement = "light_fast", source = "hummel-1885", locator = "p. 488" },
+]
+
+[[recipes]]
+id = "wool_iron_alizarin"
+fibre = "wool"
+mordant = "iron"
+dyestuff = "alizarin_paste"
+oiled = false
+# 6-8 % ferrous sulphate, without acetate of lime (p. 457); tartar not
+# mentioned [its range provisional].
+mordant_owf = [0.06, 0.08]
+tartar_owf = [0.0, 0.08]
+mordant_basis = "historical"
+mordant_seconds = 5400.0
+dye_owf = [0.10, 0.10]
+dye_basis = "provisional"
+lime = "none"
+dye_seconds = 6300.0
+shade = { code = "purplish_brown", source = "hummel-1885", locator = "p. 457" }
+fastness = [
+    { test = "light", statement = "light_fast", source = "hummel-1885", locator = "pp. 426, 488" },
+    { test = "washing", statement = "fast_to_boiling_soap", source = "hummel-1885", locator = "p. 426" },
+    { test = "washing", statement = "fast_to_milling_with_soap", source = "hummel-1885", locator = "p. 426" },
+]
+
+# --- cotton ----------------------------------------------------------------
+
+[[recipes]]
+id = "cotton_none_madder"
+fibre = "cotton"
+mordant = "none"
+dyestuff = "madder"
+oiled = false
+mordant_owf = [0.0, 0.0]
+tartar_owf = [0.0, 0.0]
+mordant_basis = "historical"
+mordant_seconds = 0.0
+dye_owf = [0.60, 0.80]
+dye_basis = "provisional"
+lime = "none"
+dye_seconds = 5400.0
+shade = { code = "not_described" }
+
+[[recipes]]
+id = "cotton_none_alizarin"
+fibre = "cotton"
+mordant = "none"
+dyestuff = "alizarin_paste"
+oiled = false
+mordant_owf = [0.0, 0.0]
+tartar_owf = [0.0, 0.0]
+mordant_basis = "historical"
+mordant_seconds = 0.0
+dye_owf = [0.10, 0.10]
+dye_basis = "provisional"
+lime = "none"
+dye_seconds = 5400.0
+shade = { code = "hardly_dyed", source = "hummel-1885", locator = "p. 426" }
+
+# Turkey red, emulsion process (pp. 427-438): oiled cotton, basic alum 24 h
+# (pp. 432-433), dyed with 150-180 g of 10 % alizarin a kilo (p. 433), boiled half
+# to one hour (p. 434), cleared twice (p. 434). Sumach and bullock's blood in
+# the dye bath and tin crystals in the second clearing are left out
+# [simplification].
+[[recipes]]
+id = "cotton_alum_madder"
+fibre = "cotton"
+mordant = "alum"
+dyestuff = "madder"
+oiled = true
+mordant_owf = [0.10, 0.30]
+tartar_owf = [0.0, 0.0]
+mordant_basis = "provisional"
+mordant_seconds = 86400.0
+# "An equivalent amount of ground madder" (p. 345): the alizarin of
+# 150-180 g of 10 % paste as root at 2 %.
+dye_owf = [0.75, 0.90]
+dye_basis = "converted"
+lime = "required"
+lime_reagent = "chalk"
+lime_relative_to = "dyestuff"
+lime_owf = [0.01, 0.02]
+lime_basis = "converted"
+dye_seconds = 7200.0
+shade = { code = "turkey_red", source = "hummel-1885", locator = "pp. 345, 426" }
+shade_before_clearing = { code = "red_before_clearing", source = "hummel-1885", locator = "pp. 437-438" }
+soaping = { kind = "turkey_red_clearing", soap_owf = 0.055, soda_crystals_owf = 0.030, temperature_c = 100.0, seconds = 21600.0, basis = "historical", source = "hummel-1885", locator = "p. 434" }
+fastness = [
+    { test = "light", statement = "light_fast", source = "hummel-1885", locator = "p. 345" },
+    { test = "washing", statement = "fast_to_boiling_alkali", source = "hummel-1885", locator = "p. 345" },
+]
+
+[[recipes]]
+id = "cotton_alum_alizarin"
+fibre = "cotton"
+mordant = "alum"
+dyestuff = "alizarin_paste"
+oiled = true
+mordant_owf = [0.10, 0.30]
+tartar_owf = [0.0, 0.0]
+mordant_basis = "provisional"
+mordant_seconds = 86400.0
+# 150-180 g of 10 % paste a kilo, as the 20 % paste of the bench (p. 433).
+dye_owf = [0.075, 0.090]
+dye_basis = "converted"
+# Ground chalk, 1 % of the weight of the 10 % paste (p. 433), that is 2 % of
+# the 20 % paste.
+lime = "required"
+lime_reagent = "chalk"
+lime_relative_to = "dyestuff"
+lime_owf = [0.02, 0.02]
+lime_basis = "converted"
+dye_seconds = 7200.0
+shade = { code = "turkey_red_brilliant", source = "hummel-1885", locator = "p. 426" }
+shade_before_clearing = { code = "red_before_clearing", source = "hummel-1885", locator = "pp. 437-438" }
+soaping = { kind = "turkey_red_clearing", soap_owf = 0.055, soda_crystals_owf = 0.030, temperature_c = 100.0, seconds = 21600.0, basis = "historical", source = "hummel-1885", locator = "p. 434" }
+fastness = [
+    { test = "light", statement = "light_fast", source = "hummel-1885", locator = "pp. 345, 426" },
+    { test = "washing", statement = "fast_to_boiling_alkali", source = "hummel-1885", locator = "p. 345" },
+    { test = "washing", statement = "fast_to_boiling_soap", source = "hummel-1885", locator = "p. 426" },
+]
+
+# Iron on oiled cotton: ferrous sulphate (sp. gr. 1.015-1.02) overnight,
+# washed, dyed with 5-15 % of 10 % alizarin and 1-2 % chalk or lime acetate,
+# soaped at 60 C (p. 452; Knecht p. 607: cold to 75 C in 1.5 h).
+[[recipes]]
+id = "cotton_iron_madder"
+fibre = "cotton"
+mordant = "iron"
+dyestuff = "madder"
+oiled = true
+mordant_owf = [0.05, 0.15]
+tartar_owf = [0.0, 0.0]
+mordant_basis = "provisional"
+mordant_seconds = 43200.0
+# The alizarin of the paste recipe as root at 2 %.
+dye_owf = [0.25, 0.75]
+dye_basis = "converted"
+lime = "required"
+lime_reagent = "chalk"
+lime_relative_to = "fibre"
+lime_owf = [0.01, 0.02]
+lime_basis = "converted"
+dye_seconds = 5400.0
+shade = { code = "not_described" }
+soaping = { kind = "soap", soap_owf = 0.02, soda_crystals_owf = 0.0, temperature_c = 60.0, seconds = 900.0, basis = "provisional", source = "hummel-1885", locator = "p. 452" }
+
+[[recipes]]
+id = "cotton_iron_alizarin"
+fibre = "cotton"
+mordant = "iron"
+dyestuff = "alizarin_paste"
+oiled = true
+mordant_owf = [0.05, 0.15]
+tartar_owf = [0.0, 0.0]
+mordant_basis = "provisional"
+mordant_seconds = 43200.0
+# 5-15 % of 10 % paste, as the 20 % paste of the bench.
+dye_owf = [0.025, 0.075]
+dye_basis = "converted"
+lime = "required"
+lime_reagent = "lime_acetate"
+lime_relative_to = "fibre"
+lime_owf = [0.01, 0.02]
+lime_basis = "converted"
+dye_seconds = 5400.0
+shade = { code = "purple_or_lilac", source = "hummel-1885", locator = "p. 452" }
+soaping = { kind = "soap", soap_owf = 0.02, soda_crystals_owf = 0.0, temperature_c = 60.0, seconds = 900.0, basis = "provisional", source = "hummel-1885", locator = "p. 452" }
+fastness = [
+    { test = "light", statement = "light_fast", source = "hummel-1885", locator = "pp. 426, 452" },
+    { test = "washing", statement = "fast_to_boiling_soap", source = "hummel-1885", locator = "p. 426" },
+]

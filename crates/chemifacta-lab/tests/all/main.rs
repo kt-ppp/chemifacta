@@ -10,6 +10,7 @@ mod fat1b_soap;
 mod laboratory;
 mod metallurgy;
 mod org1c_organic;
+mod org1d_dyeing;
 mod preheater;
 mod r3c;
 mod salt_lake;
