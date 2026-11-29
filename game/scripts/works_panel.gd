@@ -14,15 +14,15 @@ const MinePanel = preload("res://scripts/mine_panel.gd")
 const RATE_MIN := 0.1
 const RATE_MAX := 500.0
 const RATE_DEFAULT := 1.0
-const KINDS := ["logging_camp", "charcoal_kiln", "coke_ovens", "blast_furnace", "glassworks", "lime_kiln", "soap_works", "superphosphate_works", "ammonium_sulfate_works"]
-const NAME_KEYS := {"logging_camp": "works.name.logging_camp", "charcoal_kiln": "works.name.charcoal_kiln", "coke_ovens": "works.name.coke_ovens", "blast_furnace": "works.name.blast_furnace", "glassworks": "works.name.glassworks", "lime_kiln": "works.name.lime_kiln", "soap_works": "works.name.soap_works", "superphosphate_works": "works.name.superphosphate_works", "ammonium_sulfate_works": "works.name.ammonium_sulfate_works"}
+const KINDS := ["logging_camp", "charcoal_kiln", "coke_ovens", "blast_furnace", "glassworks", "lime_kiln", "soap_works", "superphosphate_works", "ammonium_sulfate_works", "power_house", "chlor_alkali_works"]
+const NAME_KEYS := {"logging_camp": "works.name.logging_camp", "charcoal_kiln": "works.name.charcoal_kiln", "coke_ovens": "works.name.coke_ovens", "blast_furnace": "works.name.blast_furnace", "glassworks": "works.name.glassworks", "lime_kiln": "works.name.lime_kiln", "soap_works": "works.name.soap_works", "superphosphate_works": "works.name.superphosphate_works", "ammonium_sulfate_works": "works.name.ammonium_sulfate_works", "power_house": "works.name.power_house", "chlor_alkali_works": "works.name.chlor_alkali_works"}
 ## The daily amount of each works: 「伐る量 %s t/日（乾いた木の量）」, 「1 日に焼く木の量
 ## %s t」, 「1 日に乾留する原炭の量 %s t」 (the input's label and unit around %s).
 const RATE_KEYS := {"logging_camp": "works.camp.rate", "charcoal_kiln": "works.kiln.rate", "coke_ovens": "works.ovens.rate", "blast_furnace": "works.furnace.rate", "glassworks": "works.glass.rate", "lime_kiln": "works.lime.rate", "soap_works": "works.soap.rate", "superphosphate_works": "works.superphosphate.rate", "ammonium_sulfate_works": "works.ammonium_sulfate.rate"}
 ## CER1d/FAT1d/ACID2d-1/ACID2d-2: default rates for works build forms.
 const RATE_DEFAULTS := {"glassworks": 0.5, "lime_kiln": 4.0, "soap_works": 1.36, "superphosphate_works": 3.6, "ammonium_sulfate_works": 1.0}
 ## The works' warehouse items (`works_in` store) -> catalog names.
-const ITEM_KEYS := {"wood": "works.item.wood", "charcoal": "works.item.charcoal", "coke": "works.item.coke", "tar": "works.item.tar", "ammonia_liquor": "works.item.liquor", "pig_iron": "works.item.pig_iron", "slag": "works.item.slag", "glass": "works.item.glass", "quicklime": "works.item.quicklime", "soap": "works.item.soap", "tallow": "works.item.tallow", "coconut_oil": "works.item.coconut_oil", "mud_scum": "works.item.mud_scum", "phosphate_rock": "works.item.phosphate_rock", "bone_ash": "works.item.bone_ash", "superphosphate": "works.item.superphosphate", "hydrochloric_acid": "works.item.hydrochloric_acid", "ammonium_sulfate": "works.item.ammonium_sulfate"}
+const ITEM_KEYS := {"wood": "works.item.wood", "charcoal": "works.item.charcoal", "coke": "works.item.coke", "tar": "works.item.tar", "ammonia_liquor": "works.item.liquor", "pig_iron": "works.item.pig_iron", "slag": "works.item.slag", "glass": "works.item.glass", "quicklime": "works.item.quicklime", "soap": "works.item.soap", "tallow": "works.item.tallow", "coconut_oil": "works.item.coconut_oil", "mud_scum": "works.item.mud_scum", "phosphate_rock": "works.item.phosphate_rock", "bone_ash": "works.item.bone_ash", "superphosphate": "works.item.superphosphate", "hydrochloric_acid": "works.item.hydrochloric_acid", "ammonium_sulfate": "works.item.ammonium_sulfate", "caustic_liquor": "works.item.caustic_liquor", "caustic_soda": "works.item.caustic_soda", "bleaching_powder": "works.item.bleaching_powder", "slaked_lime": "works.item.slaked_lime"}
 ## CER1d (design 「CER1d の設計」画面): the kilns' 「燃料」 (「石炭」「木炭」「木材」),
 ## the glassworks' batch parts per tonne (label key, form default) and the
 ## glass's colour names (TODO: a name for dark green; the green's name for now).
@@ -47,6 +47,18 @@ const FURNACE_REASON_KEYS := {"no_ore": "works.reason.no_ore", "no_fuel": "works
 ## Seam lots of region 3's coal in the warehouse (decision Q1 A).
 const SEAM_KEYS := {"main": "works.seam.main", "pyritic_bench": "works.seam.pyritic_bench"}
 const KILN_DEFAULT_C := 400
+## ELEC2d (design 「ELEC2d の設計」画面): the facilities built from their own
+## forms instead of a daily amount, the engines and the cell house's choices.
+const FORM_KINDS := ["power_house", "chlor_alkali_works"]
+const ENGINES := ["single_exhaust", "corliss", "compound", "water_wheel"]
+const ENGINE_KEYS := {"single_exhaust": "works.power.engine.single_exhaust", "corliss": "works.power.engine.corliss", "compound": "works.power.engine.compound", "water_wheel": "works.power.engine.water_wheel"}
+const ANODES := ["magnetite", "carbon"]
+const ANODE_KEYS := {"magnetite": "works.elec.anode.magnetite", "carbon": "works.elec.anode.carbon"}
+const FINISHES := ["liquor", "open_pan"]
+const FINISH_KEYS := {"liquor": "works.elec.finish.liquor", "open_pan": "works.elec.finish.open_pan"}
+## The salt electrolysis works' stoppages (and what cut a day's hours short).
+const CELL_REASON_KEYS := {"no_power": "works.elec.reason.power", "no_chamber": "works.elec.reason.no_chamber", "no_quicklime": "works.elec.reason.no_quicklime", "no_salt": "works.elec.reason.no_salt", "anode_spent": "works.elec.reason.anode_spent", "no_fuel": "works.reason.no_fuel", "no_water": "works.reason.no_water", "operating_funds": "factory_operation.reason.operating_funds"}
+const CELL_LIMIT_KEYS := {"power": "works.elec.reason.power", "chamber": "works.elec.reason.chamber_full", "quicklime": "works.elec.reason.no_quicklime", "salt": "works.elec.reason.no_salt", "anode": "works.elec.reason.anode_spent", "fuel": "works.reason.no_fuel", "water": "works.reason.no_water", "funds": "factory_operation.reason.operating_funds"}
 
 signal changed
 
@@ -74,6 +86,11 @@ var soap: Dictionary = {}
 ## ACID2d-2: the ammonium sulfate works' boiler fuel.
 var ammonium_sulfate_box: VBoxContainer
 var ammonium_sulfate: Dictionary = {}
+## ELEC2d: the power house's and the salt electrolysis works' forms.
+var power_box: VBoxContainer
+var power: Dictionary = {}
+var cells_box: VBoxContainer
+var cells: Dictionary = {}
 var quote_lines: Array[Label] = []
 var quote_error: Label
 var build_button: Button
@@ -116,6 +133,7 @@ func _init() -> void:
 	add_child(form)
 	# One amount input per kind (each with its own label and unit), shown for the chosen kind.
 	for kind in KINDS:
+		if kind in FORM_KINDS: continue
 		var spin := rate_row(form, str(RATE_KEYS[kind]), "WorksFormRate_" + kind)
 		if kind == "superphosphate_works": spin.max_value = 36.0
 		if kind == "ammonium_sulfate_works": spin.max_value = 50.0
@@ -176,6 +194,26 @@ func _init() -> void:
 	form.add_child(ammonium_sulfate_box)
 	ammonium_sulfate = ammonium_sulfate_inputs(ammonium_sulfate_box, "WorksFormAs")
 	(ammonium_sulfate.fuel as OptionButton).item_selected.connect(func(_index: int): requote())
+	power_box = VBoxContainer.new()
+	power_box.name = "WorksFormPower"
+	power_box.add_theme_constant_override("separation", 6)
+	form.add_child(power_box)
+	power = power_inputs(power_box, "WorksFormPower")
+	(power.engine as OptionButton).item_selected.connect(func(_index: int):
+		_fit_power_range(true)
+		_render()
+		requote())
+	(power.rating as SpinBox).value_changed.connect(func(_value: float): requote())
+	(power.fuel as OptionButton).item_selected.connect(func(_index: int): requote())
+	cells_box = VBoxContainer.new()
+	cells_box.name = "WorksFormCells"
+	cells_box.add_theme_constant_override("separation", 6)
+	form.add_child(cells_box)
+	cells = cell_inputs(cells_box, "WorksFormCells")
+	(cells.count as SpinBox).value_changed.connect(func(_value: float): requote())
+	(cells.draw as SpinBox).value_changed.connect(func(_value: float): requote())
+	for choice: OptionButton in [cells.anode, cells.finish]:
+		choice.item_selected.connect(func(_index: int): requote())
 	for index in range(3):
 		var line := View.label("", "", true)
 		line.name = "WorksQuoteLine%d" % index
@@ -352,6 +390,76 @@ static func ammonium_sulfate_inputs(parent: Control, prefix: String) -> Dictiona
 	return {"fuel": fuel}
 
 
+## ELEC2d: 「種類」, 「定格 %s kW」, 「燃料」 and 「直流は同じ地点の工場にだけ
+## 送れます。」.
+static func power_inputs(parent: Control, prefix: String) -> Dictionary:
+	var engine := View.option(parent, str(TranslationServer.translate("works.power.engine")))
+	engine.name = prefix + "Engine"
+	for item in ENGINES: View.add_option(engine, engine_name(item), item)
+	var rating := value_row(parent, "works.power.rating", prefix + "Rating", "%s", 10.0, 200.0, 1.0)
+	rating.rounded = true
+	rating.value = 15.0
+	var fuel_box := VBoxContainer.new()
+	fuel_box.name = prefix + "FuelBox"
+	parent.add_child(fuel_box)
+	var fuel := fuel_option(fuel_box, prefix + "Fuel", "coal")
+	var note := View.label(str(TranslationServer.translate("works.power.note")), "MutedLabel", true)
+	note.name = prefix + "Note"
+	parent.add_child(note)
+	return {"engine": engine, "rating": rating, "fuel": fuel, "fuel_box": fuel_box}
+
+
+static func fuel_option(parent: Control, node_name: String, chosen: String) -> OptionButton:
+	var fuel := View.option(parent, str(TranslationServer.translate("works.furnace.fuel")))
+	fuel.name = node_name
+	for item in KILN_FUELS: View.add_option(fuel, kiln_fuel_name(item), item)
+	View.choose(fuel, chosen)
+	return fuel
+
+
+static func labelled_option(parent: Control, key: String, node_name: String, items: Array, names: Dictionary) -> OptionButton:
+	var choice := View.option(parent, str(TranslationServer.translate(key)))
+	choice.name = node_name
+	for item: String in items: View.add_option(choice, str(TranslationServer.translate(names[item])), item)
+	return choice
+
+
+## ELEC2d: 「槽の数 %d」, 「陽極」, 「抜き出す苛性の濃さ %s mol/L」, 「仕上げ」.
+static func cell_inputs(parent: Control, prefix: String) -> Dictionary:
+	var count := value_row(parent, "works.elec.cells", prefix + "Count", "%d", 1.0, 1000.0, 1.0)
+	count.rounded = true
+	count.value = 27
+	var anode := labelled_option(parent, "works.elec.anode", prefix + "Anode", ANODES, ANODE_KEYS)
+	var draw := value_row(parent, "works.elec.draw", prefix + "Draw", "%s", 1.0, 2.0, 0.05)
+	draw.value = 1.5
+	var finish := labelled_option(parent, "works.elec.finish", prefix + "Finish", FINISHES, FINISH_KEYS)
+	return {"count": count, "anode": anode, "draw": draw, "finish": finish}
+
+
+static func cell_args(inputs: Dictionary) -> Array:
+	return [roundi((inputs.count as SpinBox).value), str(View.value(inputs.anode)), (inputs.draw as SpinBox).value, str(View.value(inputs.finish))]
+
+
+static func engine_name(engine: String) -> String:
+	return str(TranslationServer.translate(ENGINE_KEYS[engine])) if ENGINE_KEYS.has(engine) else engine
+
+
+func _power_args() -> Array:
+	return [str(View.value(power.engine)), roundi((power.rating as SpinBox).value), str(View.value(power.fuel))]
+
+
+## The rating's range of the chosen engine; `reset` also takes its default.
+func _fit_power_range(reset: bool) -> void:
+	var engines: Dictionary = (site.get("elec_limits", {}) as Dictionary).get("engines", {})
+	var limits: Dictionary = engines.get(str(View.value(power.engine)), {})
+	if limits.is_empty(): return
+	var rating := power.rating as SpinBox
+	var wanted := float(limits.default_kw) if reset else rating.value
+	rating.min_value = float(limits.min_kw)
+	rating.max_value = float(limits.max_kw)
+	rating.set_value_no_signal(clampf(wanted, rating.min_value, rating.max_value))
+
+
 static func kiln_fuel_name(fuel: String) -> String:
 	return str(TranslationServer.translate(KILN_FUEL_KEYS[fuel])) if KILN_FUEL_KEYS.has(fuel) else fuel
 
@@ -406,6 +514,13 @@ static func error_text(refused: Dictionary, temperatures: Array = []) -> String:
 	match str(error.get("code", "")) if str(error.get("kind", "")) == "works" else "":
 		"no_forest": return str(TranslationServer.translate("works.error.no_forest"))
 		"not_land": return str(TranslationServer.translate("works.error.not_land"))
+		"not_river": return str(TranslationServer.translate("works.power.error.not_river"))
+		# ELEC2d.1: a flat reach and the forms' ranges.
+		"no_head": return str(TranslationServer.translate("works.power.error.no_head"))
+		"invalid_power": return str(TranslationServer.translate("works.error.power_range")) % [str(int(error.get("min", 0))), Bar.grouped(str(int(error.get("max", 0))))]
+		"invalid_cells": return str(TranslationServer.translate("works.error.cells_range")) % [int(error.get("min", 0)), int(error.get("max", 0))]
+		"invalid_draw": return str(TranslationServer.translate("works.error.draw_range"))
+		"invalid_chamber": return str(TranslationServer.translate("works.error.floor_range")) % [str(int(error.get("min", 0))), Bar.grouped(str(int(error.get("max", 0))))]
 		"invalid_temperature":
 			var low := int(temperatures.min()) if not temperatures.is_empty() else 0
 			var high := int(temperatures.max()) if not temperatures.is_empty() else 0
@@ -415,7 +530,7 @@ static func error_text(refused: Dictionary, temperatures: Array = []) -> String:
 			return str(TranslationServer.translate("works.error.temperature")) % [int(limits.get("min_blast_c", 0)), int(limits.get("max_blast_c", 0))]
 		"funds": return str(TranslationServer.translate("mine.error.funds")) % Bar.grouped(str(int(error.get("required", 0))))
 		"factory_site": return str(TranslationServer.translate("mine.error.factory_site"))
-		"invalid_rate", "unknown_works", "no_byproducts", "invalid_limestone", "invalid_furnace", "no_pig_iron", "invalid_batch", "invalid_kiln", "no_glass", "no_quicklime", "invalid_superphosphate", "no_fertilizer", "invalid_soap", "no_soap", "no_mud_scum", "invalid_ammonium_sulfate", "no_ammonium_sulfate", "invalid_scrubber", "invalid_hcl_absorber", "no_tar", "no_liquor": return str(TranslationServer.translate("RUST_COMMON_ERROR_DATA"))
+		"invalid_rate", "unknown_works", "no_byproducts", "invalid_limestone", "invalid_furnace", "no_pig_iron", "invalid_batch", "invalid_kiln", "no_glass", "no_quicklime", "invalid_superphosphate", "no_fertilizer", "invalid_soap", "no_soap", "no_mud_scum", "invalid_ammonium_sulfate", "no_ammonium_sulfate", "invalid_scrubber", "invalid_hcl_absorber", "no_tar", "no_liquor", "invalid_chlor_alkali", "anodes_new", "no_caustic", "no_bleaching_powder": return str(TranslationServer.translate("RUST_COMMON_ERROR_DATA"))
 	return str(error.get("message", TranslationServer.translate("region.result.text")))
 
 
@@ -455,6 +570,7 @@ func refresh() -> void:
 	var as_rate := _rate_rows["ammonium_sulfate_works"] as SpinBox
 	as_rate.min_value = float(as_limits.get("min_t_per_day", RATE_MIN))
 	as_rate.max_value = float(as_limits.get("max_t_per_day", 50.0))
+	_fit_power_range(false)
 	_render()
 	requote()
 
@@ -473,6 +589,9 @@ func _render() -> void:
 	superphosphate_box.visible = kind == "superphosphate_works"
 	soap_box.visible = kind == "soap_works"
 	ammonium_sulfate_box.visible = kind == "ammonium_sulfate_works"
+	power_box.visible = kind == "power_house"
+	(power.fuel_box as Control).visible = str(View.value(power.engine)) != "water_wheel"
+	cells_box.visible = kind == "chlor_alkali_works"
 	if kind == "soap_works":
 		(_rate_rows[kind] as SpinBox).max_value = 2000.0
 	var stove := (furnace.stove as CheckBox).button_pressed
@@ -491,7 +610,11 @@ func requote() -> void:
 	var kind := current_kind()
 	var at: Vector2 = RegionWorkspace.selected
 	var read: Dictionary
-	if kind == "blast_furnace":
+	if kind == "power_house":
+		read = session().callv("quote_power_house_in", [RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y)] + _power_args())
+	elif kind == "chlor_alkali_works":
+		read = session().callv("quote_chlor_alkali_in", [RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y)] + cell_args(cells))
+	elif kind == "blast_furnace":
 		read = session().callv("quote_furnace_in", [RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y), (_rate_rows[kind] as SpinBox).value] + _furnace_args())
 	elif kind == "glassworks":
 		read = session().callv("quote_glassworks_in", [RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y), (_rate_rows[kind] as SpinBox).value] + kiln_args(glass))
@@ -543,6 +666,16 @@ func apply_request(request: Dictionary) -> void:
 		_render()
 		requote()
 		return
+	# ELEC2d: the cell house of the location comparison.
+	if kind == "chlor_alkali_works":
+		View.choose(kind_choice, kind)
+		if request.has("cells"): (cells.count as SpinBox).set_value_no_signal(float(request.cells))
+		if request.has("draw_mol_per_l"): (cells.draw as SpinBox).set_value_no_signal(float(request.draw_mol_per_l))
+		if str(request.get("anode", "")) in ANODES: View.choose(cells.anode, str(request.anode))
+		if str(request.get("finish", "")) in FINISHES: View.choose(cells.finish, str(request.finish))
+		_render()
+		requote()
+		return
 	if kind == "soap_works":
 		View.choose(kind_choice, kind)
 		if request.has("tallow_percent"):
@@ -589,7 +722,11 @@ func build() -> Dictionary:
 	var kind := current_kind()
 	var at: Vector2 = RegionWorkspace.selected
 	var built: Dictionary
-	if kind == "blast_furnace":
+	if kind == "power_house":
+		built = session().callv("build_power_house_in", [RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y)] + _power_args())
+	elif kind == "chlor_alkali_works":
+		built = session().callv("build_chlor_alkali_in", [RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y)] + cell_args(cells))
+	elif kind == "blast_furnace":
 		built = session().callv("build_furnace_in", [RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y), (_rate_rows[kind] as SpinBox).value] + _furnace_args())
 	elif kind == "glassworks":
 		built = session().callv("build_glassworks_in", [RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y), (_rate_rows[kind] as SpinBox).value] + kiln_args(glass))
@@ -660,6 +797,11 @@ static func reason_lines(item: Dictionary, days: int) -> Array:
 		return [[str(TranslationServer.translate("factory_operation.reason.paused")) % days, "NoteLabel"]]
 	if code == "reassembling":
 		return [[str(TranslationServer.translate("factory_operation.reason.reassembling")) % int(item.get("reassembly_until", 0)), "NoteLabel"]]
+	var kind := str(item.get("kind", ""))
+	if kind == "chlor_alkali_works" and CELL_REASON_KEYS.has(str(item.get("reason", ""))):
+		return [[str(TranslationServer.translate(CELL_REASON_KEYS[str(item.reason)])), "WarningLabel" if str(item.reason) == "operating_funds" else "MutedLabel"]]
+	if kind == "power_house" and str(item.get("reason", "")) == "no_river_water":
+		return [[str(TranslationServer.translate("works.power.reason.water")), "MutedLabel"]]
 	match str(item.get("reason", "")):
 		"exhausted": return [[str(TranslationServer.translate("works.reason.exhausted")), "WarningLabel"]]
 		"coal_out_of_range": return [[str(TranslationServer.translate("works.reason.coal_out_of_range")), "WarningLabel"]]
@@ -698,6 +840,13 @@ static func reason_lines(item: Dictionary, days: int) -> Array:
 	var k: Variant = (last as Dictionary).get("kiln") if last is Dictionary else null
 	if code == "running" and k is Dictionary and bool(k.get("heat_short", false)):
 		lines.append([str(TranslationServer.translate("works.kiln.heat_short")), "MutedLabel"])
+	# ELEC2d: what cut the cells' hours short, or a power house's water.
+	var c: Variant = (last as Dictionary).get("chlor_alkali") if last is Dictionary else null
+	if code == "running" and c is Dictionary and CELL_LIMIT_KEYS.has(str(c.get("limit", ""))):
+		lines.append([str(TranslationServer.translate(CELL_LIMIT_KEYS[str(c.limit)])), "MutedLabel"])
+	var p: Variant = (last as Dictionary).get("power") if last is Dictionary else null
+	if code == "running" and p is Dictionary and str(p.get("limit", "")) == "water":
+		lines.append([str(TranslationServer.translate("works.power.reason.water")), "MutedLabel"])
 	return lines
 
 
@@ -708,7 +857,7 @@ static func add_details(details: VBoxContainer, works: Dictionary, read: Diction
 	var id := int(works.works_id)
 	var kind := str(works.kind)
 	details.add_child(View.label(str(TranslationServer.translate("regional_inventory.refresh.label")) % [float(works.get("x_m", 0)) / 1000.0, float(works.get("z_m", 0)) / 1000.0], "MonoLabel"))
-	if kind != "soap_works":
+	if kind != "soap_works" and not kind in FORM_KINDS:
 		var spin := rate_row(details, str(RATE_KEYS.get(kind, "")), "WorksRate_%d" % id)
 		if kind == "superphosphate_works":
 			var sp_limits: Dictionary = read.get("superphosphate_limits", {})
@@ -761,6 +910,12 @@ static func add_details(details: VBoxContainer, works: Dictionary, read: Diction
 				else:
 					lines = [["WorksQuicklime_%d", "works.lime.quicklime", [tonnes(float(outputs.get("quicklime", 0.0)))]],
 						["WorksKilnFuel_%d", "works.lime.fuel_line", [tonnes(float(k.get("fuel_t", 0.0))), per]]]
+		"power_house":
+			add_power_settings(details, works, region)
+			lines = power_lines(works)
+		"chlor_alkali_works":
+			add_cell_settings(details, works, read, region)
+			lines = cell_lines(works)
 		"soap_works":
 			add_soap_settings(details, works, read, region)
 			var st: Dictionary = works.get("soapworks", {})
@@ -778,6 +933,9 @@ static func add_details(details: VBoxContainer, works: Dictionary, read: Diction
 				var per_t: Variant = sd.get("fuel_t_per_t")
 				var per := "%.2f" % float(per_t) if per_t != null else "—"
 				lines.append(["WorksSoapFuel_%d", "works.soap.fuel_line", [tonnes(float(sd.get("fuel_t", 0.0))), per]])
+				# ELEC2d: bought caustic soda in the batch (its pure NaOH).
+				if float(sd.get("caustic_naoh_t", 0.0)) > 0.0:
+					lines.append(["WorksSoapCaustic_%d", "works.soap.caustic_line", [tonnes(float(sd.caustic_naoh_t))]])
 		"coke_ovens":
 			if last is Dictionary:
 				lines = [["WorksCoke_%d", "works.ovens.coke", [tonnes(float(outputs.get("coke", 0.0)))]],
@@ -857,7 +1015,9 @@ static func add_details(details: VBoxContainer, works: Dictionary, read: Diction
 	elif kind == "superphosphate_works": notes = ["works.superphosphate.note_power", "works.superphosphate.note_fluorine"]
 	elif kind == "ammonium_sulfate_works": notes = ["works.ammonium_sulfate.note_heat"]
 	elif kind == "coke_ovens" and bool(works.get("has_scrubber", false)): notes = ["works.note.simplified", "works.ovens.scrubber_note"]
-	elif kind == "soap_works": notes = ["works.soap.note_heat", "works.soap.note_glycerin"]
+	elif kind == "soap_works": notes = ["works.soap.note_heat", "works.soap.note_glycerin", "works.soap.note_caustic"]
+	elif kind == "power_house": notes = ["works.power.note"]
+	elif kind == "chlor_alkali_works": notes = ["works.elec.note_hydrogen", "works.elec.note_voltage"]
 	for index in notes.size():
 		var simplified := View.label(str(TranslationServer.translate(str(notes[index]))), "MutedLabel", true)
 		simplified.name = ("WorksNote_%d" % id) + ("" if index == 0 else "_%d" % index)
@@ -923,6 +1083,118 @@ static func add_superphosphate_settings(details: VBoxContainer, works: Dictionar
 	var apply := View.button(details, str(TranslationServer.translate("mine.rate.apply")), func():
 		_command("set_superphosphate_works_in", [id] + superphosphate_args(inputs), region, func(_done: Dictionary): return str(TranslationServer.translate("works.result.rate_changed"))))
 	apply.name = "WorksSuperphosphateApply_%d" % id
+
+
+## ELEC2d: a power house's fuel (steam engines; from the next day) and its
+## engine's name.
+static func add_power_settings(details: VBoxContainer, works: Dictionary, region: int) -> void:
+	var id := int(works.works_id)
+	var state: Dictionary = works.get("power_house", {})
+	var engine := str(state.get("engine", ""))
+	var name_line := View.label("%s · %s" % [engine_name(engine), str(TranslationServer.translate("works.power.rating")) % str(int(state.get("rated_kw", 0)))], "MonoLabel", true)
+	name_line.name = "WorksPowerEngine_%d" % id
+	details.add_child(name_line)
+	if engine == "water_wheel": return
+	var fuel := fuel_option(details, "WorksPowerFuel_%d" % id, str(state.get("fuel", "coal")))
+	var apply := View.button(details, str(TranslationServer.translate("mine.rate.apply")), func():
+		_command("set_power_house_fuel_in", [id, str(View.value(fuel))], region, func(_done: Dictionary): return str(TranslationServer.translate("works.result.rate_changed"))))
+	apply.name = "WorksPowerApply_%d" % id
+
+
+## The rows of a power house's last day.
+static func power_lines(works: Dictionary) -> Array:
+	var last: Variant = works.get("last")
+	var p: Variant = (last as Dictionary).get("power") if last is Dictionary else null
+	if not p is Dictionary: return []
+	var state: Dictionary = works.get("power_house", {})
+	var wheel := str(state.get("engine", "")) == "water_wheel"
+	var lines: Array = [["WorksPowerDc_%d", "works.power.dc_line", ["%.1f" % float(p.kw), str(int(p.rated_kw))]]]
+	if wheel:
+		lines.append(["WorksPowerHead_%d", "works.power.head_line", ["%.1f" % float(p.head_m), "%.3f" % float(p.flow_m3_s)]])
+		return lines
+	var per: Variant = p.get("fuel_kg_per_kwh")
+	lines.append(["WorksPowerFuelLine_%d", "works.power.fuel_line", [tonnes(float(p.fuel_t)), "%.2f" % float(per) if per != null else "—"]])
+	lines.append(["WorksPowerWater_%d", "works.power.water_line", [tonnes(float(p.water_t))]])
+	if p.get("exhaust_gj") != null:
+		lines.append(["WorksPowerExhaust_%d", "works.power.exhaust_line", ["%.1f" % float(p.exhaust_gj)]])
+	return lines
+
+
+## ELEC2d: the cells' draw-off strength and finishing (from the next day),
+## the chamber (fitted once, with its floor) and 「陽極を取り替える」.
+static func add_cell_settings(details: VBoxContainer, works: Dictionary, read: Dictionary, region: int) -> void:
+	var id := int(works.works_id)
+	var state: Dictionary = works.get("chlor_alkali", {})
+	var limits: Dictionary = read.get("elec_limits", {})
+	var form_line := View.label("%s · %s %s" % [str(TranslationServer.translate("works.elec.cells")) % int(state.get("cells", 0)), str(TranslationServer.translate("works.elec.anode")), str(TranslationServer.translate(ANODE_KEYS.get(str(state.get("anode", "")), "works.elec.anode.magnetite")))], "MonoLabel", true)
+	form_line.name = "WorksCellsForm_%d" % id
+	details.add_child(form_line)
+	var draw := value_row(details, "works.elec.draw", "WorksCellsDraw_%d" % id, "%s", float(limits.get("min_draw", 1.0)), float(limits.get("max_draw", 2.0)), 0.05)
+	draw.set_value_no_signal(float(state.get("draw_mol_per_l", 1.5)))
+	var finish := labelled_option(details, "works.elec.finish", "WorksCellsFinish_%d" % id, FINISHES, FINISH_KEYS)
+	View.choose(finish, str(state.get("finish", "liquor")))
+	var apply := View.button(details, str(TranslationServer.translate("mine.rate.apply")), func():
+		_command("set_chlor_alkali_in", [id, draw.value, str(View.value(finish))], region, func(_done: Dictionary): return str(TranslationServer.translate("works.result.rate_changed"))))
+	apply.name = "WorksCellsApply_%d" % id
+	var floor_m2: Variant = state.get("chamber_floor_m2")
+	if floor_m2 == null:
+		var floor_input := value_row(details, "works.chamber.floor", "WorksChamberFloor_%d" % id, "%s", 1.0, float(state.get("max_floor_m2", 20000)), 1.0)
+		floor_input.rounded = true
+		floor_input.set_value_no_signal(float(state.get("suggested_floor_m2", 1)))
+		var per_m2 := int(state.get("chamber_silver_per_m2", 0))
+		var attach := View.button(details, str(TranslationServer.translate("works.chamber.attach_button")) % Bar.grouped(str(per_m2 * roundi(floor_input.value))), func(): confirm_chamber(details, id, roundi(floor_input.value), per_m2 * roundi(floor_input.value), region))
+		attach.name = "WorksAddChamber_%d" % id
+		floor_input.value_changed.connect(func(value: float): attach.text = str(TranslationServer.translate("works.chamber.attach_button")) % Bar.grouped(str(per_m2 * roundi(value))))
+	else:
+		var floor_line := View.label(str(TranslationServer.translate("works.chamber.floor")) % Bar.grouped(str(int(floor_m2))), "MonoLabel", true)
+		floor_line.name = "WorksChamber_%d" % id
+		details.add_child(floor_line)
+	var silver := int(state.get("replace_silver", 0))
+	var replace := View.button(details, str(TranslationServer.translate("works.elec.replace_button")) % Bar.grouped(str(silver)), func(): _command("replace_anodes_in", [id], region, func(done: Dictionary): return str(TranslationServer.translate("works.elec.replaced")) % Bar.grouped(str(int(done.get("silver", 0))))))
+	replace.name = "WorksReplaceAnodes_%d" % id
+	replace.disabled = bool(state.get("anodes_new", true))
+
+
+## The rows of the cells' last day and the anodes left.
+static func cell_lines(works: Dictionary) -> Array:
+	var state: Dictionary = works.get("chlor_alkali", {})
+	var last: Variant = works.get("last")
+	var c: Variant = (last as Dictionary).get("chlor_alkali") if last is Dictionary else null
+	var lines: Array = []
+	if c is Dictionary:
+		var per: Variant = c.get("dc_mwh_per_t")
+		lines = [["WorksCellsNaoh_%d", "works.elec.naoh_line", [tonnes(float(c.naoh_t))]],
+			["WorksCellsBleach_%d", "works.elec.bleach_line", [tonnes(float(c.bleach_t))]],
+			["WorksCellsSalt_%d", "works.elec.salt_line", [tonnes(float(c.salt_t))]],
+			["WorksCellsDc_%d", "works.elec.dc_line", [Bar.grouped("%d" % roundi(float(c.dc_kwh))), "%.2f" % float(per) if per != null else "—"]],
+			["WorksCellsEfficiency_%d", "works.elec.efficiency_line", ["%.1f" % float(c.current_efficiency_percent)]],
+			["WorksCellsHours_%d", "works.elec.hours_line", ["%.1f" % float(c.hours)]]]
+	lines.append(["WorksCellsAnodeLeft_%d", "works.elec.anode_line", ["%d" % floori(float(state.get("anode_left_percent", 100.0)))]])
+	if c is Dictionary:
+		lines.append(["WorksChamberChlorine_%d", "works.chamber.chlorine_line", [tonnes(float(c.chlorine_t))]])
+		lines.append(["WorksChamberLime_%d", "works.chamber.quicklime_line", [tonnes(float(c.quicklime_t))]])
+	return lines
+
+
+## 「さらし粉の室を付けます。建設費 %s 銀。よろしいですか？」, then
+## 「さらし粉の室を付けました（%s 銀）。」.
+static func confirm_chamber(parent: Node, id: int, floor_m2: int, silver: int, region: int) -> ConfirmationDialog:
+	var dialog := ConfirmationDialog.new()
+	dialog.name = "WorksChamberConfirmation"
+	dialog.title = str(TranslationServer.translate("works.name.chlor_alkali_works"))
+	dialog.dialog_autowrap = true
+	dialog.max_size = Vector2i(760, 480)
+	dialog.dialog_text = str(TranslationServer.translate("works.chamber.confirm")) % Bar.grouped(str(silver))
+	dialog.get_ok_button().text = str(TranslationServer.translate("works.chamber.ok"))
+	dialog.get_cancel_button().text = str(TranslationServer.translate("mine.panel.cancel"))
+	View.style_dialog(dialog, preload("res://themes/instrument.tres"))
+	dialog.confirmed.connect(func():
+		dialog.queue_free()
+		_command("add_bleach_chamber_in", [id, floor_m2], region, func(done: Dictionary): return str(TranslationServer.translate("works.chamber.attached")) % Bar.grouped(str(int(done.get("silver", silver))))))
+	dialog.canceled.connect(dialog.queue_free)
+	parent.add_child(dialog)
+	dialog.popup_centered(Vector2i(520, 160))
+	return dialog
 
 
 ## ACID2d-2: helper to read an item's kg from `works_in`'s store array.

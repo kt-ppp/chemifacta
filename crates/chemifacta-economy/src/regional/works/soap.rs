@@ -17,6 +17,15 @@
 //! `works_store`, boil off-gas (`CO2` + `H2O`) enters air, and aqueous effluent
 //! (water + dissolved ions + conservative glycerol `C3H8O3`) enters the river at
 //! the works cell's water node.
+//!
+//! ELEC2d (docs/design/elec2-chloralkali.md added decision 7): caustic soda
+//! in the warehouse (the 50 % soda first, then the cell liquor) replaces as
+//! much causticizing as its hydroxide covers: the soda ash, quicklime and
+//! causticizing water shrink in proportion; the liquor's water counts as
+//! kettle water (the kettle draws only what is still short of the full
+//! batch's lye and kettle water); the salt in it is salted out with the
+//! rest. Its sodium chlorate (not in the soap model) leaves with the spent
+//! lye.
 
 use super::*;
 use chemifacta_core::{
@@ -25,13 +34,137 @@ use chemifacta_core::{
     soap::{
         self, Amounts, IONS, Ion, MATERIAL_SODA_ASH, MATERIAL_WATER, REAGENT_IMPURITY_RECORD,
         SALT_RECORD, SODA_RECORD,
-        works::{SoapBatchInput, run_batch, works_settings},
+        works::{SoapBatchInput, full_charge_lye, run_batch, works_settings},
     },
 };
 use chemifacta_environment::Micrograms;
 
-const SALT_CARGO: &str = "salt";
+pub(super) const SALT_CARGO: &str = "salt";
 const SALT_FORMULA: &str = "NaCl";
+
+/// The share of `full` that `held` covers (all of it within rounding).
+fn share_of(held: f64, full: f64) -> f64 {
+    let share = (held / full).clamp(0.0, 1.0);
+    if share > 1.0 - 1e-9 { 1.0 } else { share }
+}
+
+/// The reagents of one batch of `fat_kg` once `share` of the lye is bought
+/// caustic soda, kg.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Recipe {
+    soda_kg: f64,
+    lime_kg: f64,
+    causticize_water_kg: f64,
+}
+fn recipe(fat_kg: f64, share: f64) -> Result<Recipe> {
+    let f = &works_settings().map_err(error)?.formulation;
+    let own = (1.0 - share).max(0.0);
+    Ok(Recipe {
+        soda_kg: fat_kg * f.soda_ash_per_fat_kg * own,
+        lime_kg: fat_kg * f.quicklime_per_fat_kg * own,
+        causticize_water_kg: fat_kg * f.causticize_water_per_fat_kg * own,
+    })
+}
+
+/// The hydroxide (mol) and water (kg) of the lye a batch of `fat_kg` would
+/// causticize with pure reagents.
+fn full_lye(fat_kg: f64) -> Result<(f64, f64)> {
+    let e = elements()?;
+    let r = recipe(fat_kg, 0.0)?;
+    let soda = soap::lots::soda_ash(r.soda_kg, "recipe", e).map_err(error)?;
+    let lime = Lot::new(
+        soap::MATERIAL_MIX,
+        "recipe",
+        vec![Component::Chemical {
+            record: soap::QUICKLIME_RECORD.into(),
+            formula: "CaO".into(),
+            phase: "s".into(),
+            mol: r.lime_kg / species_molar_mass_formula("CaO", e).map_err(error)?,
+        }],
+    );
+    let water = soap::lots::water(r.causticize_water_kg, "recipe", e).map_err(error)?;
+    full_charge_lye(&soda, &lime, &water, e).map_err(error)
+}
+
+/// Hydroxide in a warehouse caustic lot, mol per kg.
+fn hydroxide_per_kg(lot: &Lot) -> Result<f64> {
+    let oh: f64 = lot
+        .components
+        .iter()
+        .map(|c| match c {
+            Component::Chemical { formula, mol, .. } if formula == "OH-" => *mol,
+            _ => 0.0,
+        })
+        .sum();
+    Ok(oh / lot_kg(lot)?)
+}
+
+/// Bought caustic soda lots as the soap model reads them, with what it does
+/// not read (sodium chlorate, for the spent lye).
+struct BoughtCaustic {
+    lot: Lot,
+    chlorate: Stock,
+    water_kg: f64,
+    salt_kg: f64,
+    naoh_kg: f64,
+}
+fn bought_caustic(lots: &[Lot]) -> Result<BoughtCaustic> {
+    let e = elements()?;
+    let mut components = Vec::new();
+    let (mut chlorate_mol, mut sodium_back) = (0.0, 0.0);
+    let (mut water_mol, mut salt_mol, mut oh_mol) = (0.0, 0.0, 0.0);
+    for lot in lots {
+        let mut chlorate_here = 0.0;
+        for c in &lot.components {
+            match c {
+                Component::Chemical { formula, mol, .. } if formula == "ClO3-" => {
+                    chlorate_here += mol;
+                }
+                other => components.push(other.clone()),
+            }
+        }
+        chlorate_mol += chlorate_here;
+        sodium_back += chlorate_here;
+    }
+    // The chlorate's sodium leaves with it.
+    for c in &mut components {
+        if let Component::Chemical { formula, mol, .. } = c
+            && formula == "Na+"
+            && sodium_back > 0.0
+        {
+            let take = sodium_back.min(*mol);
+            *mol -= take;
+            sodium_back -= take;
+        }
+    }
+    for c in &components {
+        if let Component::Chemical { formula, mol, .. } = c {
+            match formula.as_str() {
+                "H2O" => water_mol += mol,
+                "Cl-" | "NaCl" => salt_mol += mol,
+                "OH-" => oh_mol += mol,
+                _ => {}
+            }
+        }
+    }
+    components.retain(|c| !matches!(c, Component::Chemical { mol, .. } if *mol <= 0.0));
+    let mm = |f: &str| species_molar_mass_formula(f, e).map_err(error);
+    let chlorate = if chlorate_mol > 0.0 {
+        kg_stock([(
+            Chemical::new("NaClO3", Phase::Aqueous)?,
+            chlorate_mol * mm("NaClO3")?,
+        )])?
+    } else {
+        Stock::default()
+    };
+    Ok(BoughtCaustic {
+        lot: Lot::new(soap::MATERIAL_MIX, "caustic", components),
+        chlorate,
+        water_kg: water_mol * mm("H2O")?,
+        salt_kg: salt_mol * mm("NaCl")?,
+        naoh_kg: oh_mol * mm("NaOH")?,
+    })
+}
 
 /// Check batch size and blend input constraints.
 pub(super) fn checked_soap(settings: &WorksSettings, input: SoapInput) -> Result<SoapInput> {
@@ -142,7 +275,7 @@ fn reagent_lot_from_stock(
     Ok(Lot::new(material, origin, components))
 }
 
-fn salt_lot(stock: &Stock) -> Result<Lot> {
+pub(super) fn salt_lot(stock: &Stock) -> Result<Lot> {
     reagent_lot_from_stock(stock, "material.salt", "salt", false)
 }
 
@@ -310,6 +443,15 @@ fn gas_lot_from_map(off_gas: &BTreeMap<String, f64>) -> Lot {
     Lot::new(soap::MATERIAL_MIX, "soap-gas", parts)
 }
 
+/// A reagent lot, or nothing when the recipe needs none.
+fn or_nothing(lot: Option<Lot>, need_kg: f64, material: &str, what: &str) -> Result<Lot> {
+    match lot {
+        Some(l) => Ok(l),
+        None if need_kg <= 1e-9 => Ok(Lot::new(material, "none", Vec::new())),
+        None => Err(error(what)),
+    }
+}
+
 pub(super) fn batch_held_tally(batch: &SoapKettleBatch, tally: &mut Tally) -> Result<()> {
     tally.add_lot(&batch.soap)?;
     tally.add_lot(&batch.mud_scum)?;
@@ -319,7 +461,9 @@ pub(super) fn batch_held_tally(batch: &SoapKettleBatch, tally: &mut Tally) -> Re
 }
 
 impl RegionalIndustry {
-    fn salt_stocks(&self) -> Result<Vec<(super::kilns::SodaSource, Option<Position>, &Stock)>> {
+    pub(super) fn salt_stocks(
+        &self,
+    ) -> Result<Vec<(super::kilns::SodaSource, Option<Position>, &Stock)>> {
         self.product_depot_stocks(super::super::FactoryProduct::Salt, SALT_CARGO)
     }
 
@@ -383,6 +527,53 @@ impl RegionalIndustry {
         Ok(Lot::new(soap::MATERIAL_MIX, "soap-works", components))
     }
 
+    /// The share of a batch's lye the warehouse's caustic soda covers.
+    fn held_caustic_share(&self, fat_kg: f64) -> Result<f64> {
+        if self.works_item_kg(CAUSTIC_SODA)? + self.works_item_kg(CAUSTIC_LIQUOR)? <= 0.0 {
+            return Ok(0.0);
+        }
+        let mut held = 0.0;
+        for item in [CAUSTIC_SODA, CAUSTIC_LIQUOR] {
+            if let Some(lot) = self.works_store().get(item) {
+                held += hydroxide_per_kg(lot)? * lot_kg(lot)?;
+            }
+        }
+        let (full, _) = full_lye(fat_kg)?;
+        Ok(share_of(held, full))
+    }
+
+    /// The caustic soda a batch draws (the 50 % soda first, then the cell
+    /// liquor): the parts and the share of the lye they cover.
+    fn caustic_plan(
+        &self,
+        fat_kg: f64,
+        road: &mut Haul,
+        region: &Region,
+        to: Position,
+    ) -> Result<(Vec<(&'static str, ItemPlan)>, f64)> {
+        let mut parts = Vec::new();
+        if self.works_item_kg(CAUSTIC_SODA)? + self.works_item_kg(CAUSTIC_LIQUOR)? <= 0.0 {
+            return Ok((parts, 0.0));
+        }
+        let (full, _) = full_lye(fat_kg)?;
+        let mut left = full;
+        for item in [CAUSTIC_SODA, CAUSTIC_LIQUOR] {
+            let Some(lot) = self.works_store().get(item) else {
+                continue;
+            };
+            let per_kg = hydroxide_per_kg(lot)?;
+            if left <= full * 1e-9 || per_kg <= 0.0 {
+                continue;
+            }
+            let plan = self.plan_item(road, region, item, left / per_kg, to)?;
+            if plan.kg > 0.0 {
+                left -= plan.kg * per_kg;
+                parts.push((item, plan));
+            }
+        }
+        Ok((parts, share_of(full - left, full)))
+    }
+
     pub(super) fn water_node_at_works(&self, pos: Position) -> Result<u32> {
         self.environment
             .world_grid()
@@ -426,12 +617,12 @@ impl RegionalIndustry {
             }
             return Ok(Err(WorksReason::NoCoconutOil));
         }
-        let need_soda = fat_kg * f.soda_ash_per_fat_kg;
-        if self.glassworks_soda_ash_kg()? < need_soda - 1e-6 {
+        let share = self.held_caustic_share(fat_kg)?;
+        let r = recipe(fat_kg, share)?;
+        if self.glassworks_soda_ash_kg()? < r.soda_kg - 1e-6 {
             return Ok(Err(WorksReason::NoSodaAsh));
         }
-        let need_lime = fat_kg * f.quicklime_per_fat_kg;
-        if self.works_item_kg(QUICKLIME)? < need_lime - 1e-6 {
+        if self.works_item_kg(QUICKLIME)? < r.lime_kg - 1e-6 {
             return Ok(Err(WorksReason::NoQuicklime));
         }
         let need_salt = fat_kg * f.salt_per_fat_kg;
@@ -439,7 +630,12 @@ impl RegionalIndustry {
             return Ok(Err(WorksReason::NoSalt));
         }
         let water_node = self.water_node_at_works(works.position)?;
-        let need_water_kg = fat_kg * (f.causticize_water_per_fat_kg + f.kettle_water_per_fat_kg);
+        // With bought caustic the kettle needs at most this.
+        let need_water_kg = if share > 0.0 {
+            r.causticize_water_kg + fat_kg * f.kettle_water_per_fat_kg * (1.0 - share)
+        } else {
+            fat_kg * (f.causticize_water_per_fat_kg + f.kettle_water_per_fat_kg)
+        };
         let need_liters = need_water_kg.ceil() as u64;
         let have_water_ug = self
             .environment
@@ -500,24 +696,60 @@ impl RegionalIndustry {
             } else {
                 None
             };
-            let req_soda = fat_kg * f.soda_ash_per_fat_kg;
+            let (caustic_parts, share) = self.caustic_plan(fat_kg, at.road, at.region, pos)?;
+            let mut caustic_lots = Vec::new();
+            for (item, p) in &caustic_parts {
+                if let Some(lot) = self.dry_store_take(item, p.parts.iter().map(|x| x.1).sum())? {
+                    caustic_lots.push(lot);
+                }
+            }
+            let bought = (!caustic_lots.is_empty())
+                .then(|| bought_caustic(&caustic_lots))
+                .transpose()?;
+            let r = recipe(fat_kg, share)?;
+            let req_soda = r.soda_kg;
             let soda_plan = self.soap_soda_draw(req_soda, at.road, at.region, pos)?;
             if soda_plan.kg < req_soda - 1e-6 {
                 return Ok(Err(WorksReason::NoSodaAsh));
             }
-            let req_lime = fat_kg * f.quicklime_per_fat_kg;
+            let req_lime = r.lime_kg;
             let lime_plan = self.plan_item(at.road, at.region, QUICKLIME, req_lime, pos)?;
             if lime_plan.kg < req_lime - 1e-6 {
                 return Ok(Err(WorksReason::NoQuicklime));
             }
-            let req_salt = fat_kg * f.salt_per_fat_kg;
+            let (kettle_water_kg, salt_in_caustic_kg) = match &bought {
+                Some(b) => {
+                    let (_, lye_water_kg) = full_lye(fat_kg)?;
+                    (
+                        (fat_kg * f.kettle_water_per_fat_kg + share * lye_water_kg - b.water_kg)
+                            .max(0.0),
+                        b.salt_kg,
+                    )
+                }
+                None => (fat_kg * f.kettle_water_per_fat_kg, 0.0),
+            };
+            let req_salt = (fat_kg * f.salt_per_fat_kg - salt_in_caustic_kg).max(0.0);
             let salt_plan = self.salt_draw(req_salt, at.road, at.region, pos)?;
             if salt_plan.kg < req_salt - 1e-6 {
                 return Ok(Err(WorksReason::NoSalt));
             }
             let water_node = self.water_node_at_works(pos)?;
-            let total_w = f.causticize_water_per_fat_kg + f.kettle_water_per_fat_kg;
-            let water_liters = (fat_kg * total_w).ceil() as u64;
+            // Without bought caustic the water is the whole recipe's, by the
+            // same arithmetic as before ELEC2d (a rounding apart would draw a
+            // different litre in an old save).
+            let (total_w, causticize_share) = if bought.is_some() {
+                let total = r.causticize_water_kg + kettle_water_kg;
+                let share = if total > 0.0 {
+                    r.causticize_water_kg / total
+                } else {
+                    0.0
+                };
+                (total, share)
+            } else {
+                let per_fat = f.causticize_water_per_fat_kg + f.kettle_water_per_fat_kg;
+                (fat_kg * per_fat, f.causticize_water_per_fat_kg / per_fat)
+            };
+            let water_liters = total_w.ceil() as u64;
             let have_w = self
                 .environment
                 .water_node_stock(water_node)
@@ -534,24 +766,37 @@ impl RegionalIndustry {
                 None => None,
             };
             let fat_taken = Self::mix_fats(t_dry, c_dry)?;
-            let soda_taken = self
-                .dry_take_product_depot(
+            let soda_taken = or_nothing(
+                self.dry_take_product_depot(
                     super::kilns::SODA_ASH_CARGO,
                     soap_soda_lot,
                     &soda_plan,
                     1.0,
-                )?
-                .ok_or_else(|| error("soap soda ash"))?;
-            let lime_taken = self
-                .dry_store_take(QUICKLIME, lime_plan.parts.iter().map(|x| x.1).sum())?
-                .ok_or_else(|| error("soap quicklime"))?;
-            let salt_taken = self
-                .dry_take_product_depot(SALT_CARGO, salt_lot, &salt_plan, 1.0)?
-                .ok_or_else(|| error("soap salt"))?;
-            let water_stock =
-                super::super::preview_water(&self.environment, water_node, water_liters)?;
-            let (w_c, w_k, bystander) =
-                river_water_parts(&water_stock, f.causticize_water_per_fat_kg / total_w, e)?;
+                )?,
+                req_soda,
+                MATERIAL_SODA_ASH,
+                "soap soda ash",
+            )?;
+            let lime_taken = or_nothing(
+                self.dry_store_take(QUICKLIME, lime_plan.parts.iter().map(|x| x.1).sum())?,
+                req_lime,
+                soap::MATERIAL_MIX,
+                "soap quicklime",
+            )?;
+            let salt_taken = or_nothing(
+                self.dry_take_product_depot(SALT_CARGO, salt_lot, &salt_plan, 1.0)?,
+                req_salt,
+                "material.salt",
+                "soap salt",
+            )?;
+            let water_stock = match water_liters {
+                0 => Stock::default(),
+                liters => super::super::preview_water(&self.environment, water_node, liters)?,
+            };
+            let (w_c, w_k, mut bystander) = river_water_parts(&water_stock, causticize_share, e)?;
+            if let Some(b) = &bought {
+                super::super::merge(&mut bystander, &b.chlorate)?;
+            }
             let out = run_batch(
                 SoapBatchInput {
                     fat: &fat_taken,
@@ -560,6 +805,7 @@ impl RegionalIndustry {
                     salt: &salt_taken,
                     water_causticize: &w_c,
                     water_kettle: &w_k,
+                    caustic: bought.as_ref().map(|b| &b.lot),
                 },
                 e,
             )
@@ -570,7 +816,9 @@ impl RegionalIndustry {
                 return Ok(Err(WorksReason::NoFuel));
             }
             let fuel_take = self.fuel_take(fuel_kind, day1_fuel_kg, at.road, at.region, pos)?;
-            let mat_freight = tallow_plan.as_ref().map_or(0.0, |p| p.freight)
+            let caustic_freight: f64 = caustic_parts.iter().map(|(_, p)| p.freight).sum();
+            let mat_freight = caustic_freight
+                + tallow_plan.as_ref().map_or(0.0, |p| p.freight)
                 + coco_plan.as_ref().map_or(0.0, |p| p.freight)
                 + soda_plan.freight(1.0)
                 + lime_plan.freight
@@ -581,6 +829,11 @@ impl RegionalIndustry {
                 return Ok(Err(WorksReason::OperatingFunds));
             }
             start_plans = Some((
+                (
+                    caustic_parts,
+                    bought.map_or(0.0, |b| b.naoh_kg),
+                    [req_soda, req_lime, req_salt],
+                ),
                 tallow_plan,
                 coco_plan,
                 soda_plan,
@@ -602,6 +855,7 @@ impl RegionalIndustry {
         }
 
         let (batch, fuel_taken, freight_paid, is_day_one) = if let Some((
+            (caustic_parts, caustic_naoh_kg, [req_soda, req_lime, req_salt]),
             tallow_plan,
             coco_plan,
             soda_plan,
@@ -630,18 +884,33 @@ impl RegionalIndustry {
                 None => None,
             };
             let fat_taken = Self::mix_fats(t_lot, c_lot)?;
-            let soda_taken = self
-                .take_soap_soda(&soda_plan, 1.0)?
-                .ok_or_else(|| error("soap soda ash"))?;
+            for (item, p) in &caustic_parts {
+                self.store_take_parts(item, &p.parts)?;
+            }
+            let soda_taken = or_nothing(
+                self.take_soap_soda(&soda_plan, 1.0)?,
+                req_soda,
+                MATERIAL_SODA_ASH,
+                "soap soda ash",
+            )?;
             self.works_account.inputs.add_lot(&soda_taken)?;
-            let lime_taken = self
-                .store_take_parts(QUICKLIME, &lime_plan.parts)?
-                .ok_or_else(|| error("soap quicklime"))?;
-            let salt_taken = self
-                .take_salt(&salt_plan, 1.0)?
-                .ok_or_else(|| error("soap salt"))?;
+            let lime_taken = or_nothing(
+                self.store_take_parts(QUICKLIME, &lime_plan.parts)?,
+                req_lime,
+                soap::MATERIAL_MIX,
+                "soap quicklime",
+            )?;
+            let salt_taken = or_nothing(
+                self.take_salt(&salt_plan, 1.0)?,
+                req_salt,
+                "material.salt",
+                "soap salt",
+            )?;
             self.works_account.inputs.add_lot(&salt_taken)?;
-            let water_stock = self.environment.extract_water(water_node, water_liters)?;
+            let water_stock = match water_liters {
+                0 => Stock::default(),
+                liters => self.environment.extract_water(water_node, liters)?,
+            };
             self.works_account.inputs.add_stock(&water_stock)?;
             debug_assert_eq!(fat_taken, fat_expected);
             debug_assert_eq!(soda_taken, soda_expected);
@@ -671,6 +940,7 @@ impl RegionalIndustry {
                 hardness_loss_soap_kg: out.hardness_loss_soap_kg,
                 fuel_burned_kg: lot_kg(&fuel_taken)?,
                 batch_fuel_kg,
+                caustic_naoh_kg,
             };
             (batch, fuel_taken, freight, true)
         } else {
@@ -722,6 +992,7 @@ impl RegionalIndustry {
             causticizers: batch.causticizers,
             heat_total_j: batch.heat.total_j,
             exit_k: batch.heat.exit_k,
+            caustic_naoh_kg: batch.caustic_naoh_kg,
         };
 
         if complete {
@@ -765,6 +1036,8 @@ impl RegionalIndustry {
                 superphosphate: None,
                 ammonium_sulfate: None,
                 soap: Some(soap_rec),
+                power: None,
+                chlor_alkali: None,
                 haul_silver: 0,
                 wages_silver: 0,
             },

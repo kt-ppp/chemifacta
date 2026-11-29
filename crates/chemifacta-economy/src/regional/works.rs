@@ -53,9 +53,19 @@ use std::{
     sync::{Mutex, OnceLock},
 };
 
+pub mod chlor_alkali;
 mod kilns;
+pub mod power_house;
 pub mod soap;
+pub use chlor_alkali::{
+    CAUSTIC_SODA_MATERIAL, CausticFinish, CellHousePlan, CellLimit, ChlorAlkaliInput,
+    ChlorAlkaliRecord, ChlorAlkaliSettings, ChlorAlkaliState, PanSplit, cell_house_plan, pan_split,
+};
 pub use kilns::grade_code;
+pub use power_house::{
+    PowerHouseInput, PowerHouseState, PowerLimit, PowerRecord, WaterWheelSite, power_house_silver,
+    water_wheel_site,
+};
 mod ammonium_sulfate;
 pub use ammonium_sulfate::{
     AmmoniumSulfateInput, AmmoniumSulfateRecord, AmmoniumSulfateState,
@@ -94,7 +104,13 @@ pub const SUPERPHOSPHATE: &str = "superphosphate";
 /// ACID2d-2: recovered hydrochloric acid and crystalline ammonium sulfate.
 pub const HYDROCHLORIC_ACID: &str = "hydrochloric_acid";
 pub const AMMONIUM_SULFATE: &str = "ammonium_sulfate";
-pub const ITEMS: [&str; 18] = [
+/// ELEC2d: the salt electrolysis works' products and the chamber's slaked
+/// lime.
+pub const CAUSTIC_LIQUOR: &str = "caustic_liquor";
+pub const CAUSTIC_SODA: &str = "caustic_soda";
+pub const BLEACHING_POWDER: &str = "bleaching_powder";
+pub const SLAKED_LIME_ITEM: &str = "slaked_lime";
+pub const ITEMS: [&str; 22] = [
     WOOD,
     CHARCOAL,
     COKE,
@@ -113,6 +129,10 @@ pub const ITEMS: [&str; 18] = [
     SUPERPHOSPHATE,
     HYDROCHLORIC_ACID,
     AMMONIUM_SULFATE,
+    CAUSTIC_LIQUOR,
+    CAUSTIC_SODA,
+    BLEACHING_POWDER,
+    SLAKED_LIME_ITEM,
 ];
 /// CER1d: the sand lots the glassworks take from the warehouse.
 pub const SAND_MATERIAL: &str = "material.river_sand";
@@ -343,8 +363,10 @@ impl WorksSettings {
             "invalid works settings",
         )
     }
-    pub fn kind(&self, kind: WorksKind) -> &KindSettings {
-        match kind {
+    /// The settings of a works whose crew and cost follow its daily rate
+    /// (ELEC2d's follow their own forms: `power_house` and `chlor_alkali`).
+    pub fn kind(&self, kind: WorksKind) -> Option<&KindSettings> {
+        Some(match kind {
             WorksKind::LoggingCamp => &self.logging_camp,
             WorksKind::CharcoalKiln => &self.charcoal_kiln,
             WorksKind::CokeOvens => &self.coke_ovens,
@@ -354,7 +376,8 @@ impl WorksSettings {
             WorksKind::SuperphosphateWorks => &self.superphosphate_works,
             WorksKind::AmmoniumSulfateWorks => &self.ammonium_sulfate_works,
             WorksKind::SoapWorks => &self.soap_works,
-        }
+            WorksKind::PowerHouse | WorksKind::ChlorAlkaliWorks => return None,
+        })
     }
     /// ACID2d-2 「ガスの洗浄塔を付ける（建設費 %s 銀）」 for coke ovens of
     /// `grams_per_day` coal.
@@ -414,16 +437,21 @@ impl WorksSettings {
             let crew = sp.pilot_crew as f64 + frac * (sp.ind_crew - sp.pilot_crew) as f64;
             return Ok(crew.round() as u64);
         }
-        let crew = (grams_per_day as f64 / 1e6 / self.kind(kind).t_per_person_day)
+        let rate = self
+            .kind(kind)
+            .ok_or_else(|| refusal(WorksRefusal::InvalidRate))?;
+        let crew = (grams_per_day as f64 / 1e6 / rate.t_per_person_day)
             .ceil()
             .max(1.0);
         ensure(crew.is_finite() && crew < 1e12, "works crew overflow")?;
         Ok(crew as u64)
     }
     pub fn construction_silver(&self, kind: WorksKind, grams_per_day: u64) -> Result<u64> {
-        let plant = u128::from(grams_per_day)
-            * u128::from(self.kind(kind).plant_silver_per_t_per_day)
-            / 1_000_000;
+        let rate = self
+            .kind(kind)
+            .ok_or_else(|| refusal(WorksRefusal::InvalidRate))?;
+        let plant =
+            u128::from(grams_per_day) * u128::from(rate.plant_silver_per_t_per_day) / 1_000_000;
         u64::try_from(plant).map_err(error)
     }
     pub fn upkeep_per_day(&self, construction_silver: u64) -> Result<u64> {
@@ -471,9 +499,13 @@ pub enum WorksKind {
     SuperphosphateWorks,
     /// ACID2d-2 「硫安工場」
     AmmoniumSulfateWorks,
+    /// ELEC2d 「動力所」 (works first each day: its loads draw on it).
+    PowerHouse,
+    /// ELEC2d 「食塩電解工場」
+    ChlorAlkaliWorks,
 }
 impl WorksKind {
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 11] = [
         Self::LoggingCamp,
         Self::CharcoalKiln,
         Self::CokeOvens,
@@ -483,6 +515,8 @@ impl WorksKind {
         Self::SoapWorks,
         Self::SuperphosphateWorks,
         Self::AmmoniumSulfateWorks,
+        Self::PowerHouse,
+        Self::ChlorAlkaliWorks,
     ];
     pub fn code(self) -> &'static str {
         match self {
@@ -495,6 +529,8 @@ impl WorksKind {
             Self::SoapWorks => "soap_works",
             Self::SuperphosphateWorks => "superphosphate_works",
             Self::AmmoniumSulfateWorks => "ammonium_sulfate_works",
+            Self::PowerHouse => "power_house",
+            Self::ChlorAlkaliWorks => "chlor_alkali_works",
         }
     }
     pub fn from_code(code: &str) -> Option<Self> {
@@ -550,6 +586,14 @@ pub enum WorksReason {
     NoQuicklime,
     NoSalt,
     NoWater,
+    /// ELEC2d 「陽極が尽きたため、止まっています。」
+    AnodeSpent,
+    /// ELEC2d 「さらし粉の室がないため、通電を止めています。」
+    NoChamber,
+    /// ELEC2d: no direct current from a power house of the cell.
+    NoPower,
+    /// ELEC2d: the river gives a power house no water.
+    NoRiverWater,
 }
 impl WorksReason {
     pub fn code(self) -> &'static str {
@@ -576,6 +620,10 @@ impl WorksReason {
             Self::NoQuicklime => "no_quicklime",
             Self::NoSalt => "no_salt",
             Self::NoWater => "no_water",
+            Self::AnodeSpent => "anode_spent",
+            Self::NoChamber => "no_chamber",
+            Self::NoPower => "no_power",
+            Self::NoRiverWater => "no_river_water",
         }
     }
 }
@@ -717,6 +765,9 @@ pub struct SoapKettleBatch {
     pub hardness_loss_soap_kg: f64,
     pub fuel_burned_kg: f64,
     pub batch_fuel_kg: f64,
+    /// ELEC2d: bought caustic soda in the batch, kg of NaOH.
+    #[serde(default, skip_serializing_if = "is_zero_f64")]
+    pub caustic_naoh_kg: f64,
 }
 /// FAT1d: soap works state stored inside `Works`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -744,6 +795,9 @@ pub struct SoapRecord {
     pub causticizers: u64,
     pub heat_total_j: f64,
     pub exit_k: f64,
+    /// ELEC2d 「苛性ソーダ（倉庫から） %s t/仕込み」, kg of NaOH.
+    #[serde(default, skip_serializing_if = "is_zero_f64")]
+    pub caustic_naoh_kg: f64,
 }
 /// MET1d-2: the furnace's form (「燃料」「石灰石（鉱石 1 t あたり）」
 /// 「送風の温度」「熱風炉をつける」).
@@ -877,6 +931,12 @@ pub struct WorksRecord {
     /// FAT1d: a soap works' running day.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub soap: Option<SoapRecord>,
+    /// ELEC2d: a power house's day.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub power: Option<PowerRecord>,
+    /// ELEC2d: a salt electrolysis works' running day.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chlor_alkali: Option<ChlorAlkaliRecord>,
     /// MET1d-3: the day's freight of the materials (silver) and the crew's
     /// wages (for 「1 日の費用」). Omitted when 0 (records from before).
     #[serde(default, skip_serializing_if = "is_zero")]
@@ -886,6 +946,31 @@ pub struct WorksRecord {
 }
 fn is_zero(n: &u64) -> bool {
     *n == 0
+}
+fn is_zero_f64(x: &f64) -> bool {
+    *x == 0.0
+}
+impl WorksRecord {
+    /// A day's record with nothing made.
+    pub fn empty(day: u64) -> Self {
+        Self {
+            day,
+            input_kg: 0.0,
+            outputs_kg: BTreeMap::new(),
+            gas_m3: None,
+            heating_gas_m3: None,
+            coke_scrubber_nh3_kg: None,
+            furnace: None,
+            kiln: None,
+            superphosphate: None,
+            ammonium_sulfate: None,
+            soap: None,
+            power: None,
+            chlor_alkali: None,
+            haul_silver: 0,
+            wages_silver: 0,
+        }
+    }
 }
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -936,6 +1021,12 @@ pub struct Works {
     /// FAT1d: a soap works' settings and active kettle batch.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub soapworks: Option<SoapWorksState>,
+    /// ELEC2d: a power house's engine, rating, fuel and wheel site.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub power: Option<PowerHouseState>,
+    /// ELEC2d: a salt electrolysis works' cells, anodes and chamber.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chlor_alkali: Option<ChlorAlkaliState>,
 }
 impl Works {
     pub fn status(&self, today: u64) -> WorksStatus {
@@ -1120,6 +1211,27 @@ pub enum WorksRefusal {
     InvalidSoap,
     NoSoap,
     NoMudScum,
+    /// ELEC2d 「この地点は川ではないため、水車は建てられません。」
+    NotRiver,
+    /// ELEC2d: a river reach without a fall.
+    NoHead,
+    /// ELEC2d: a rating outside the engine's range.
+    InvalidPower,
+    /// ELEC2d: a cell house form the screen does not offer, or the wrong
+    /// works.
+    InvalidChlorAlkali,
+    /// ELEC2d.1 「槽の数は %d〜%d にしてください。」
+    InvalidCells,
+    /// ELEC2d.1 「抜き出す苛性の濃さは 1〜2 mol/L にしてください。」
+    InvalidDraw,
+    /// ELEC2d: a chamber floor outside its range, or a chamber already
+    /// fitted.
+    InvalidChamber,
+    /// ELEC2d: the anodes are still new.
+    AnodesNew,
+    /// ELEC2d: nothing of the item to sell.
+    NoCaustic,
+    NoBleachingPowder,
 }
 impl WorksRefusal {
     pub fn code(self) -> &'static str {
@@ -1151,6 +1263,16 @@ impl WorksRefusal {
             Self::InvalidSoap => "invalid_soap",
             Self::NoSoap => "no_soap",
             Self::NoMudScum => "no_mud_scum",
+            Self::NotRiver => "not_river",
+            Self::NoHead => "no_head",
+            Self::InvalidPower => "invalid_power",
+            Self::InvalidChlorAlkali => "invalid_chlor_alkali",
+            Self::InvalidCells => "invalid_cells",
+            Self::InvalidDraw => "invalid_draw",
+            Self::InvalidChamber => "invalid_chamber",
+            Self::AnodesNew => "anodes_new",
+            Self::NoCaustic => "no_caustic",
+            Self::NoBleachingPowder => "no_bleaching_powder",
         }
     }
 }
@@ -1185,6 +1307,10 @@ pub struct WorksQuote {
     pub ammonium_sulfate: Option<AmmoniumSulfateInput>,
     /// FAT1d: the soap works' form.
     pub soap: Option<SoapInput>,
+    /// ELEC2d: a power house's form and, for a water wheel, its site.
+    pub power: Option<(PowerHouseInput, Option<WaterWheelSite>)>,
+    /// ELEC2d: a salt electrolysis works' form.
+    pub chlor_alkali: Option<ChlorAlkaliInput>,
 }
 impl WorksQuote {
     /// 「1 日の費用 … 銀」.
@@ -1202,6 +1328,19 @@ pub fn kiln_temperatures(wood_sample: &str) -> Result<Vec<u32>> {
         .filter(|c| c.wood == wood_sample)
         .map(|c| c.temperature_c.round() as u32)
         .collect())
+}
+
+/// The crew a works of its form needs.
+fn crew_of(settings: &WorksSettings, works: &Works) -> Result<u64> {
+    if let Some(p) = &works.power {
+        return Ok(chemifacta_core::power::settings()
+            .map_err(error)?
+            .crew(p.input.engine));
+    }
+    if let Some(c) = &works.chlor_alkali {
+        return Ok(ChlorAlkaliSettings::bundled()?.crew(c.input.cells, c.chamber_floor_m2));
+    }
+    settings.crew(works.kind, works.grams_per_day)
 }
 
 /// MET1d-3 (decision 3): a facility's cost of one day (silver): the crew's
@@ -1802,6 +1941,8 @@ impl RegionalIndustry {
             scrubber_silver,
             ammonium_sulfate,
             soap,
+            power: None,
+            chlor_alkali: None,
         })
     }
 
@@ -1937,6 +2078,141 @@ impl RegionalIndustry {
         self.insert_quoted_works(region, economy, ledger_region, false, quote)
     }
 
+    /// ELEC2d 「見積もる」 for a power house.
+    pub fn quote_power_house(
+        &self,
+        region: &Region,
+        economy: &crate::Economy,
+        position: Position,
+        input: PowerHouseInput,
+    ) -> Result<WorksQuote> {
+        let input = power_house::checked_power(input)?;
+        self.check_land(position)?;
+        let wheel = match input.engine {
+            chemifacta_core::power::Engine::WaterWheel => {
+                let site = water_wheel_site(region, position)?;
+                let node = self.water_node_at_works(position)?;
+                if self.reach_flow_m3_s(node) <= 0.0 {
+                    return Err(refusal(WorksRefusal::NotRiver));
+                }
+                Some(site)
+            }
+            _ => None,
+        };
+        let construction = power_house_silver(input, wheel)?;
+        let crew = chemifacta_core::power::settings()
+            .map_err(error)?
+            .crew(input.engine);
+        let mut quote =
+            self.electric_quote(economy, WorksKind::PowerHouse, position, construction, crew)?;
+        quote.power = Some((input, wheel));
+        Ok(quote)
+    }
+
+    /// ELEC2d 「見積もる」 for a salt electrolysis works (without its
+    /// chamber, which is fitted afterwards).
+    pub fn quote_chlor_alkali_works(
+        &self,
+        economy: &crate::Economy,
+        position: Position,
+        input: ChlorAlkaliInput,
+    ) -> Result<WorksQuote> {
+        let input = chlor_alkali::checked_chlor_alkali(input)?;
+        self.check_land(position)?;
+        let settings = ChlorAlkaliSettings::bundled()?;
+        let mut quote = self.electric_quote(
+            economy,
+            WorksKind::ChlorAlkaliWorks,
+            position,
+            settings.construction_silver(input)?,
+            settings.crew(input.cells, None),
+        )?;
+        quote.chlor_alkali = Some(input);
+        Ok(quote)
+    }
+
+    fn check_land(&self, position: Position) -> Result<()> {
+        if self
+            .environment
+            .world_grid()
+            .and_then(|g| g.land_cell_at(position))
+            .is_none()
+        {
+            return Err(refusal(WorksRefusal::NotLand));
+        }
+        Ok(())
+    }
+
+    fn electric_quote(
+        &self,
+        economy: &crate::Economy,
+        kind: WorksKind,
+        position: Position,
+        construction: u64,
+        crew: u64,
+    ) -> Result<WorksQuote> {
+        let settings = WorksSettings::bundled()?;
+        Ok(WorksQuote {
+            kind,
+            position,
+            cell: None,
+            // Their rates follow the forms; 1 is a placeholder.
+            grams_per_day: 1,
+            temperature_c: None,
+            construction_silver: construction,
+            crew_count: crew,
+            wages_per_day: economy.labor_quote(crew)?,
+            upkeep_per_day: settings.upkeep_per_day(construction)?,
+            furnace: None,
+            stove_silver: None,
+            kiln: None,
+            regenerative_silver: None,
+            superphosphate: None,
+            scrubber_silver: None,
+            ammonium_sulfate: None,
+            soap: None,
+            power: None,
+            chlor_alkali: None,
+        })
+    }
+
+    /// 「建設する」 for a power house.
+    pub fn build_power_house_in(
+        &mut self,
+        region: &Region,
+        position: Position,
+        input: PowerHouseInput,
+        economy: &mut crate::Economy,
+        ledger_region: crate::LedgerRegion,
+    ) -> Result<u64> {
+        let quote = self.quote_power_house(region, economy, position, input)?;
+        self.insert_quoted_works(region, economy, ledger_region, false, quote)
+    }
+
+    /// 「建設する」 for a salt electrolysis works.
+    pub fn build_chlor_alkali_works_in(
+        &mut self,
+        region: &Region,
+        position: Position,
+        input: ChlorAlkaliInput,
+        economy: &mut crate::Economy,
+        ledger_region: crate::LedgerRegion,
+    ) -> Result<u64> {
+        let quote = self.quote_chlor_alkali_works(economy, position, input)?;
+        self.insert_quoted_works(region, economy, ledger_region, false, quote)
+    }
+
+    /// ELEC2d: a steam power house's fuel (from the next day).
+    pub fn set_power_house_fuel(&mut self, id: u64, fuel: KilnFuel) -> Result<()> {
+        let works = self.works_mut(id)?;
+        let state = works
+            .power
+            .as_mut()
+            .ok_or_else(|| refusal(WorksRefusal::InvalidPower))?;
+        state.input.fuel = fuel;
+        Ok(())
+    }
+
     pub(super) fn insert_quoted_works(
         &mut self,
         region: &Region,
@@ -1968,6 +2244,12 @@ impl RegionalIndustry {
             WorksKind::LimeKiln => {
                 account.ensure_ware_market(crate::Ware::Lime)?;
             }
+            // ELEC2d: bleaching powder and caustic soda from the first
+            // electrolysis works on.
+            WorksKind::ChlorAlkaliWorks => {
+                account.ensure_ware_market(crate::Ware::BleachingPowder)?;
+                account.ensure_ware_market(crate::Ware::Caustic)?;
+            }
             WorksKind::SoapWorks if start_soap_market && !account.soap_market_started() => {
                 let h = next
                     .environment
@@ -1985,6 +2267,19 @@ impl RegionalIndustry {
             _ => {}
         }
         let id = next.next_works_id()?;
+        let chlor_alkali = match quote.chlor_alkali {
+            Some(input) => {
+                let (anodes, charge) = chlor_alkali::new_anodes(input)?;
+                next.works_account.inputs.add_lot(&anodes)?;
+                Some(ChlorAlkaliState {
+                    input,
+                    chamber_floor_m2: None,
+                    anode_charge_left_c: charge,
+                    anodes,
+                })
+            }
+            None => None,
+        };
         next.works.insert(
             id,
             Works {
@@ -2035,6 +2330,10 @@ impl RegionalIndustry {
                     input,
                     in_batch: None,
                 }),
+                power: quote
+                    .power
+                    .map(|(input, wheel)| PowerHouseState { input, wheel }),
+                chlor_alkali,
             },
         );
         next.validate(region)?;
@@ -2142,6 +2441,54 @@ impl RegionalIndustry {
         *economy = account;
         Ok(cost)
     }
+    /// ELEC2d: a bleaching powder sale's quality (its available chlorine,
+    /// mass fraction), as the market reads it.
+    pub fn bleach_grades(&self) -> Result<BTreeMap<String, f64>> {
+        let Some(lot) = self.works_store.get(BLEACHING_POWDER) else {
+            return Ok(BTreeMap::new());
+        };
+        let fraction = chemifacta_core::electro::chlor_alkali::bleach::available_chlorine_fraction(
+            lot,
+            elements()?,
+        )
+        .map_err(error)?;
+        Ok(BTreeMap::from([(
+            crate::AVAILABLE_CHLORINE.to_owned(),
+            fraction,
+        )]))
+    }
+    /// ELEC2d: the pure NaOH of a caustic warehouse item, kg (its
+    /// hydroxide).
+    pub fn caustic_naoh_kg(&self, item: &str) -> Result<f64> {
+        ensure(
+            item == CAUSTIC_LIQUOR || item == CAUSTIC_SODA,
+            "not caustic soda",
+        )?;
+        let Some(lot) = self.works_store.get(item) else {
+            return Ok(0.0);
+        };
+        let oh: f64 = lot
+            .components
+            .iter()
+            .map(|c| match c {
+                Component::Chemical { formula, mol, .. } if formula == "OH-" => *mol,
+                _ => 0.0,
+            })
+            .sum();
+        Ok(oh
+            * chemifacta_core::metallurgy::lot::species_molar_mass_formula("NaOH", elements()?)
+                .map_err(error)?)
+    }
+    /// ELEC2d 「市場で売る」: the whole of a warehouse item leaves as sold.
+    pub fn take_item_for_sale(&mut self, item: &str, empty: WorksRefusal) -> Result<Lot> {
+        let lot = self
+            .works_store
+            .remove(item)
+            .ok_or_else(|| refusal(empty))?;
+        self.works_places.remove(item);
+        self.works_account.sold.add_lot(&lot)?;
+        Ok(lot)
+    }
     /// MET1d-2: kg of pig iron in the warehouse.
     pub fn pig_iron_kg(&self) -> Result<f64> {
         self.works_item_kg(PIG_IRON)
@@ -2240,6 +2587,12 @@ impl RegionalIndustry {
         }
         let today = self.day + 1;
         let works = self.works_mut(id)?;
+        if matches!(
+            works.kind,
+            WorksKind::PowerHouse | WorksKind::ChlorAlkaliWorks
+        ) {
+            return Err(refusal(WorksRefusal::InvalidRate));
+        }
         if works.kind == WorksKind::SuperphosphateWorks
             && (grams_per_day < settings.superphosphate.min_grams_per_day
                 || grams_per_day > settings.superphosphate.max_grams_per_day)
@@ -2339,6 +2692,17 @@ impl RegionalIndustry {
         // warehouse's slag.
         if let Some(hold_up) = works.furnace.and_then(|f| f.hold_up) {
             self.store_add_at(SLAG, hold_up, Some(works.position))?;
+        }
+        // ELEC2d: the anodes are broken up on the land.
+        if let Some(st) = &works.chlor_alkali {
+            self.release_lot(
+                works.id,
+                "demolish-anodes",
+                ReleaseTo::Land,
+                works.position,
+                st.anodes.clone(),
+                self.day,
+            )?;
         }
         // ACID2d-1: release uncured den batches into the warehouse on demolition
         // so element conservation remains intact.
@@ -2815,7 +3179,11 @@ impl RegionalIndustry {
         }
         let settings = WorksSettings::bundled()?;
         let mut ids: Vec<(WorksKind, u64)> = self.works.values().map(|w| (w.kind, w.id)).collect();
-        ids.sort();
+        // ELEC2d: the power houses open first; their loads follow in the
+        // order of the others.
+        ids.sort_by_key(|&(kind, id)| (kind != WorksKind::PowerHouse, kind, id));
+        let mut pool = power_house::PowerPool::default();
+        let mut counted_haul = 0.0;
         // MET1d-3: today's road, for the works that take materials.
         let mut road = if self
             .works
@@ -2872,6 +3240,10 @@ impl RegionalIndustry {
                         self.ammonium_sulfate_ready(settings, &works)?
                     }
                     WorksKind::SoapWorks => self.soap_works_ready(&works, region)?,
+                    WorksKind::PowerHouse => self.power_house_ready(&works)?,
+                    WorksKind::ChlorAlkaliWorks => {
+                        self.chlor_alkali_ready(&works, region, &pool)?
+                    }
                 };
                 match ready {
                     Err(reason) => works.reason = Some(reason),
@@ -2882,6 +3254,12 @@ impl RegionalIndustry {
                         *funds -= wages;
                         *crews += works.crew_count;
                         works.reason = None;
+                        if works.kind == WorksKind::PowerHouse {
+                            // Its day is recorded after its loads.
+                            self.open_supply(&works, region, wages, &mut pool)?;
+                            self.works.insert(id, works);
+                            continue;
+                        }
                         // MET1d-3: the materials' freight is paid from what
                         // is left after the wages; a works that cannot pay
                         // it does not work (its crew is paid, as on the
@@ -2921,11 +3299,24 @@ impl RegionalIndustry {
                                     WorksKind::SoapWorks => {
                                         self.step_soap_works(&mut works, next_day, emissions, at)?
                                     }
+                                    WorksKind::ChlorAlkaliWorks => self.step_chlor_alkali(
+                                        &mut works, next_day, emissions, at, &mut pool,
+                                    )?,
                                     _ => self.smelt_iron(
                                         settings, &mut works, next_day, emissions, at,
                                     )?,
                                 }
                             }
+                        };
+                        // ELEC2d: the power houses' fuel freight goes to
+                        // their records.
+                        let power_haul = match works.kind {
+                            WorksKind::ChlorAlkaliWorks => {
+                                let total: f64 = pool.supplies.iter().map(|s| s.haul).sum();
+                                let counted = std::mem::replace(&mut counted_haul, total);
+                                total - counted
+                            }
+                            _ => 0.0,
                         };
                         let mut record = match done {
                             Ok((record, freight)) => {
@@ -2938,7 +3329,7 @@ impl RegionalIndustry {
                                     ));
                                 }
                                 WorksRecord {
-                                    haul_silver: freight,
+                                    haul_silver: freight.saturating_sub(charge_value(power_haul)?),
                                     ..record
                                 }
                             }
@@ -2958,6 +3349,26 @@ impl RegionalIndustry {
                 }
             }
             self.works.insert(id, works);
+        }
+        for supply in &pool.supplies {
+            self.close_supply(supply, next_day, emissions)?;
+            let power = supply.record()?;
+            let record = WorksRecord {
+                input_kg: power.fuel_kg,
+                power: Some(power),
+                haul_silver: charge_value(supply.haul)?,
+                wages_silver: supply.wages_silver,
+                ..WorksRecord::empty(next_day)
+            };
+            let works = self
+                .works
+                .get_mut(&supply.id)
+                .ok_or_else(|| error("power house"))?;
+            works.processed_grams = works
+                .processed_grams
+                .checked_add((record.input_kg * 1000.0).round() as u64)
+                .ok_or_else(|| error("processed overflow"))?;
+            works.last = Some(record);
         }
         Ok(())
     }
@@ -3119,6 +3530,8 @@ impl RegionalIndustry {
             superphosphate: None,
             ammonium_sulfate: None,
             soap: None,
+            power: None,
+            chlor_alkali: None,
             haul_silver: 0,
             wages_silver: 0,
         })
@@ -3203,6 +3616,8 @@ impl RegionalIndustry {
                 superphosphate: None,
                 ammonium_sulfate: None,
                 soap: None,
+                power: None,
+                chlor_alkali: None,
                 haul_silver: 0,
                 wages_silver: 0,
             },
@@ -3314,6 +3729,8 @@ impl RegionalIndustry {
             superphosphate: None,
             ammonium_sulfate: None,
             soap: None,
+            power: None,
+            chlor_alkali: None,
             haul_silver: 0,
             wages_silver: 0,
         };
@@ -3506,6 +3923,9 @@ impl RegionalIndustry {
         {
             held.add_lot(hold_up)?;
         }
+        for st in self.works.values().filter_map(|w| w.chlor_alkali.as_ref()) {
+            held.add_lot(&st.anodes)?;
+        }
         for batch in self
             .works
             .values()
@@ -3590,7 +4010,21 @@ impl RegionalIndustry {
                     && *id > WORKS_ID_BASE
                     && w.grams_per_day > 0
                     && w.grams_per_day <= settings.max_grams_per_day
-                    && w.crew_count == settings.crew(w.kind, w.grams_per_day)?
+                    && w.crew_count == crew_of(settings, w)?
+                    && (w.kind == WorksKind::PowerHouse) == w.power.is_some()
+                    && (w.kind == WorksKind::ChlorAlkaliWorks) == w.chlor_alkali.is_some()
+                    && w.power.as_ref().is_none_or(|p| {
+                        power_house::checked_power(p.input).is_ok()
+                            && (p.input.engine == chemifacta_core::power::Engine::WaterWheel)
+                                == p.wheel.is_some()
+                            && p.wheel.is_none_or(|s| s.head_m > 0.0 && s.slope > 0.0)
+                    })
+                    && w.chlor_alkali.as_ref().is_none_or(|c| {
+                        chlor_alkali::checked_chlor_alkali(c.input).is_ok()
+                            && c.anode_charge_left_c.is_finite()
+                            && c.anode_charge_left_c >= 0.0
+                            && c.anodes.validate(e).is_ok()
+                    })
                     && (w.kind == WorksKind::LoggingCamp) == w.cell.is_some()
                     && (w.kind == WorksKind::CharcoalKiln) == w.temperature_c.is_some()
                     && (w.kind == WorksKind::BlastFurnace) == w.furnace.is_some()
@@ -3655,6 +4089,10 @@ impl RegionalIndustry {
                     && w.rate_change.is_none_or(|c| {
                         c.grams_per_day > 0
                             && c.grams_per_day <= settings.max_grams_per_day
+                            && !matches!(
+                                w.kind,
+                                WorksKind::PowerHouse | WorksKind::ChlorAlkaliWorks
+                            )
                             && settings
                                 .crew(w.kind, c.grams_per_day)
                                 .is_ok_and(|n| n == c.crew_count)
@@ -4061,6 +4499,8 @@ impl RegionalIndustry {
             superphosphate: None,
             ammonium_sulfate: None,
             soap: None,
+            power: None,
+            chlor_alkali: None,
             haul_silver: 0,
             wages_silver: 0,
         };

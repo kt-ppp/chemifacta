@@ -1,0 +1,15 @@
+# ELEC2d ledger records (2026-11-29): the open pan's 50 % caustic soda of the
+# salt electrolysis works (docs/process/ELEC2d.md). No new properties.
+schema_version = 1
+
+[[records]]
+id = "material.caustic_soda_50"
+name = "caustic soda solution, 50 %"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "Cell liquor boiled in an open pan to about 50 % sodium hydroxide, with about 1 % salt left in it (ELEC2d)."
+components = ["species.legacy_001", "species.legacy_005", "species.legacy_004", "species.legacy_011", "aqueous.chlorate_ion"]
