@@ -24,6 +24,18 @@ pub(crate) fn stock_rows(stock: &Stock) -> Vec<Value> {
     entries.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
     entries.iter().map(|(c, ug)| chemical_row(c, *ug)).collect()
 }
+/// ECON2b-2: for each merchant chemical the works has bought, the mean price
+/// it paid on its latest day of buying it and the outside supply's share.
+fn merchant_purchases_view(factory: &Factory) -> Vec<Value> {
+    factory
+        .merchant_last
+        .iter()
+        .map(|(chemical, record)| {
+            json!({"chemical":chemical,"silver_per_kg":record.silver_per_kg(),
+                "outside_share":record.outside_share()})
+        })
+        .collect()
+}
 fn hcl_absorber_view(
     factory: &Factory,
     runtime: Option<&RegionalIndustry>,
@@ -563,6 +575,8 @@ pub(crate) fn industry_view(
                 "product_kg_per_day":factory.product_kg_per_day,
                 "pond_area_m2":pond_area_m2,"salt_kg_per_day":salt_kg_per_day,"bittern_kg_per_day":bittern_kg_per_day,"gypsum_kg_per_day":gypsum_kg_per_day,
                 "operating_cost_per_day":factory.operating_silver_per_day,"inputs":inputs,"emissions":emissions,
+                // ECON2b-2: what the works last paid the merchant market.
+                "merchant_purchases":merchant_purchases_view(factory),
                 "size":factory.size,"capacity_factor":factory.capacity_factor,
                 "ammonia_recovery_conditions":factory.ammonia_recovery_conditions,
                 "purification_active":purification_active,"purification_settings":purification_settings,

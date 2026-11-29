@@ -775,6 +775,10 @@ impl EconomySession {
                 );
                 view["market"] = serde_json::to_value(state.economy.market_view()).map_err(err)?;
                 view["exports"] = serde_json::to_value(state.economy.export_view()).map_err(err)?;
+                // ECON2b-2: the city's merchant sulfuric acid and ammonia.
+                view["chemical_market"] =
+                    serde_json::to_value(state.economy.chemical_market_view(HOME_REGION))
+                        .map_err(err)?;
                 view["region"] = json!(HOME_REGION);
                 Ok(view)
             })());
@@ -801,6 +805,8 @@ impl EconomySession {
                 .map_err(err)?;
             view["exports"] = serde_json::to_value(economy.export_view_in(n).map_err(econ_error)?)
                 .map_err(err)?;
+            view["chemical_market"] =
+                serde_json::to_value(economy.chemical_market_view(n)).map_err(err)?;
             view["region"] = json!(n);
             Ok(view)
         })())
