@@ -3656,3 +3656,59 @@ saved_text.dyeing.dye,染色（{fibre}・{mordant}・{dyestuff}）
 saved_text.dyeing.test,堅牢度の試験（{tests}）
 saved_text.dyeing.rationale_dye,染色
 saved_text.dyeing.rationale_test,堅牢度の試験
+pet.bed.oil_shale,TODO(pet.bed.oil_shale)
+pet.bed.cannel_coal,TODO(pet.bed.cannel_coal)
+pet.status.exhausted,TODO(pet.status.exhausted)
+pet.hole.drilling,TODO(pet.hole.drilling)
+pet.hole.analysing,TODO(pet.hole.analysing)
+pet.hole.abandoned,TODO(pet.hole.abandoned)
+pet.result.dry,TODO(pet.result.dry)
+pet.result.water,TODO(pet.result.water)
+pet.result.gas,TODO(pet.result.gas)
+pet.result.oil,TODO(pet.result.oil)
+pet.error.not_on_land,TODO(pet.error.not_on_land)
+pet.error.invalid_depth,TODO(pet.error.invalid_depth)
+pet.error.not_discovered,TODO(pet.error.not_discovered)
+pet.error.results_pending,TODO(pet.error.results_pending)
+pet.error.no_oil,TODO(pet.error.no_oil)
+pet.error.already_working,TODO(pet.error.already_working)
+pet.error.factory_site,TODO(pet.error.factory_site)
+pet.panel.heading,TODO(pet.panel.heading)
+pet.panel.signs,TODO(pet.panel.signs)
+pet.drill.heading,TODO(pet.drill.heading)
+pet.drill.depth,TODO(pet.drill.depth)
+pet.drill.start,TODO(pet.drill.start)
+pet.observe.button,TODO(pet.observe.button) %d
+pet.map.button,TODO(pet.map.button) %s %d
+pet.note.header,TODO(pet.note.header) %s %s %d
+pet.note.pending,TODO(pet.note.pending) %d
+pet.note.nothing,TODO(pet.note.nothing)
+pet.map.header,TODO(pet.map.header) %s %s %d
+pet.map.pending,TODO(pet.map.pending) %d
+pet.map.no_anticline,TODO(pet.map.no_anticline)
+pet.map.anticline,TODO(pet.map.anticline) %s %s %d %d %d
+pet.map.outcrop,TODO(pet.map.outcrop) %s %s %s
+pet.note.outcrop,TODO(pet.note.outcrop) %s %s %s %s %s %s %s
+pet.note.oil_seep,TODO(pet.note.oil_seep) %s %s %s %s
+pet.note.bitumen,TODO(pet.note.bitumen) %s %s
+pet.note.gas_seep,TODO(pet.note.gas_seep)
+pet.result.observing,TODO(pet.result.observing) %d
+pet.result.mapping,TODO(pet.result.mapping) %d
+pet.drill.quote,TODO(pet.drill.quote) %s %s %d %d %s
+pet.hole.line,TODO(pet.hole.line) %d %s %s %d %d
+pet.drill.cancel,TODO(pet.drill.cancel)
+pet.hole.flow_test,TODO(pet.hole.flow_test) %s %s
+pet.hole.crude,TODO(pet.hole.crude) %s %s %s %s
+pet.hole.wax,TODO(pet.hole.wax)
+pet.well.quote,TODO(pet.well.quote) %s %d %s
+pet.well.build,TODO(pet.well.build)
+pet.tank.left,TODO(pet.tank.left) %s %s %s
+pet.well.output,TODO(pet.well.output) %s %s %s
+pet.well.tank,TODO(pet.well.tank) %s
+pet.pit.heading,TODO(pet.pit.heading)
+pet.pit.bed,TODO(pet.pit.bed) %s %s %s
+pet.pit.build,TODO(pet.pit.build)
+pet.pit.quote,TODO(pet.pit.quote) %s %d %s
+pet.pit.output,TODO(pet.pit.output) %s %s
+pet.confirm.remove,TODO(pet.confirm.remove)
+pet.report.signs,TODO(pet.report.signs)

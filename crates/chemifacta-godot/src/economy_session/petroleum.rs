@@ -1,0 +1,661 @@
+//! PET1b: looking for oil and working it (docs/process/PET1b.md), for the
+//! petroleum panel. Every function returns numbers and codes only; the screen
+//! builds the sentences from its catalog. No view carries a structure, the
+//! remaining stock of a reservoir or bed, or a result not yet reported
+//! (`Region::petroleum_known`). Refusals are `{"ok": false, "error":
+//! {"kind": "petroleum", "code": …}}` with the codes of
+//! `PetroleumRefusal::code` plus `funds` (with `required` silver) and
+//! `factory_site`.
+use super::*;
+use crate::planet_view::Refusal;
+use chemifacta_economy::regional::{
+    BedPit, DrillQuote, MineSettings, OilWell, PitQuote, RegionalError, RegionalIndustry, Rig,
+    WellQuote,
+};
+use chemifacta_planet::{PlanetError, RegionNumber};
+use chemifacta_world::{
+    CrudeAssay, Finding, KnownHole, KnownHoleState, KnownMap, KnownNote, PetroleumData,
+    PetroleumKnown, Position, Reading, Region, SeepAssay,
+};
+
+enum Refused {
+    Code(Value),
+    Other(Refusal),
+}
+impl From<String> for Refused {
+    fn from(message: String) -> Self {
+        Refused::Other(Refusal::from(message))
+    }
+}
+impl From<Refusal> for Refused {
+    fn from(refusal: Refusal) -> Self {
+        Refused::Other(refusal)
+    }
+}
+fn code(code: &str) -> Refused {
+    Refused::Code(json!({"code": code}))
+}
+fn refused(error: PlanetError) -> Refused {
+    use chemifacta_economy::EconomyError;
+    match error {
+        PlanetError::Regional(RegionalError::Petroleum(r)) => code(r.code()),
+        PlanetError::Regional(RegionalError::Economy(EconomyError::InsufficientFunds {
+            required,
+            ..
+        }))
+        | PlanetError::InsufficientFunds { required, .. } => {
+            Refused::Code(json!({"code": "funds", "required": required}))
+        }
+        PlanetError::Stage { .. } => code("factory_site"),
+        other => Refused::Other(crate::planet_view::refusal(other)),
+    }
+}
+fn reply(result: Result<Value, Refused>) -> VarDictionary {
+    match result {
+        Ok(v) => dictionary(v),
+        Err(Refused::Code(mut code)) => {
+            code["kind"] = json!("petroleum");
+            dictionary(json!({"ok": false, "error": code}))
+        }
+        Err(Refused::Other(refusal)) => planet_response(Err(refusal)),
+    }
+}
+
+fn point_arg(x_m: i64, z_m: i64) -> Result<Position, Refused> {
+    match (u32::try_from(x_m), u32::try_from(z_m)) {
+        (Ok(x_m), Ok(z_m)) => Ok(Position { x_m, z_m }),
+        _ => Err(code("not_on_land")),
+    }
+}
+/// Metres from the screen to whole millimetres.
+fn depth_arg(depth_m: f64) -> Result<u32, Refused> {
+    if !depth_m.is_finite() || depth_m <= 0.0 || depth_m > 100_000.0 {
+        return Err(code("invalid_depth"));
+    }
+    Ok((depth_m * 1000.0).round() as u32)
+}
+/// Tonnes of rock a day to whole grams.
+fn rate_arg(tonnes_per_day: f64) -> Result<u64, Refused> {
+    if !tonnes_per_day.is_finite() || tonnes_per_day <= 0.0 || tonnes_per_day > 1e9 {
+        return Err(code("invalid_rate"));
+    }
+    Ok((tonnes_per_day * 1e6).round() as u64)
+}
+fn small_id(id: i64) -> Result<u32, Refused> {
+    u32::try_from(id).map_err(|_| code("unknown_facility"))
+}
+fn facility_id(id: i64) -> Result<u64, Refused> {
+    u64::try_from(id).map_err(|_| code("unknown_facility"))
+}
+fn require_land(planet: &World, n: RegionNumber, at: Position) -> Result<(), Refused> {
+    let state = planet.region(n).map_err(crate::planet_view::refusal)?;
+    if state.region().petroleum_land(at) {
+        Ok(())
+    } else {
+        Err(code("not_on_land"))
+    }
+}
+
+fn position(p: Position) -> Value {
+    json!({"x_m": p.x_m, "z_m": p.z_m})
+}
+fn reading(r: Reading, per_unit: f64) -> Value {
+    json!({"value": r.value as f64 / per_unit, "uncertainty": r.uncertainty as f64 / per_unit})
+}
+fn finding_view(f: &Finding) -> Value {
+    match f {
+        Finding::Outcrop { bed, kind, assay } => json!({
+            "type": "outcrop",
+            "bed_id": bed,
+            "bed": kind.code(),
+            "oil_l_per_t": reading(assay.oil_l_per_t, 1.0),
+            "ammonium_sulfate_kg_per_t": reading(assay.ammonium_sulfate_kg_per_t, 1.0),
+            "residue_percent": reading(assay.residue_ppm, 1e4),
+        }),
+        Finding::Seep { assay, .. } => match assay {
+            SeepAssay::Oil {
+                density_kg_per_m3,
+                sulfur_ppm,
+            } => json!({
+                "type": "oil_seep",
+                "density_kg_per_m3": reading(*density_kg_per_m3, 1.0),
+                "sulfur_percent": reading(*sulfur_ppm, 1e4),
+            }),
+            SeepAssay::Bitumen { bitumen_ppm } => json!({
+                "type": "bitumen",
+                "bitumen_percent": reading(*bitumen_ppm, 1e4),
+            }),
+            SeepAssay::Gas => json!({"type": "gas_seep"}),
+        },
+    }
+}
+fn note_view(n: &KnownNote) -> Value {
+    json!({
+        "id": n.id,
+        "position": position(n.position),
+        "day": n.day + 1,
+        "due_day": n.due_day + 1,
+        "findings": n.findings.as_ref()
+            .map(|f| f.iter().map(finding_view).collect::<Vec<_>>()),
+    })
+}
+fn map_view(m: &KnownMap) -> Value {
+    json!({
+        "id": m.id,
+        "center": position(m.center),
+        "radius_m": m.radius_m,
+        "day": m.day + 1,
+        "due_day": m.due_day + 1,
+        "result": m.result.as_ref().map(|(anticlines, outcrops)| json!({
+            "anticlines": anticlines.iter().map(|a| json!({
+                "position": position(a.position),
+                "radius_m": a.radius_m,
+                "depth_min_m": a.depth_min_mm as f64 / 1000.0,
+                "depth_max_m": a.depth_max_mm as f64 / 1000.0,
+            })).collect::<Vec<_>>(),
+            "outcrops": outcrops.iter().map(|o| json!({
+                "bed_id": o.bed,
+                "bed": o.kind.code(),
+                "position": position(o.position),
+            })).collect::<Vec<_>>(),
+        })),
+    })
+}
+fn crude_view(c: &CrudeAssay) -> Value {
+    json!({
+        "density_kg_per_m3": reading(c.density_kg_per_m3, 1.0),
+        "sulfur_percent": reading(c.sulfur_ppm, 1e4),
+        "wax_on_cooling": c.wax_on_cooling,
+    })
+}
+fn hole_view(h: &KnownHole) -> Value {
+    let mut v = json!({
+        "id": h.id,
+        "position": position(h.position),
+        "start_day": h.start_day + 1,
+        "target_depth_m": h.target_depth_mm as f64 / 1000.0,
+        "drilled_m": h.drilled_mm as f64 / 1000.0,
+    });
+    match &h.state {
+        KnownHoleState::Drilling => v["state"] = json!("drilling"),
+        KnownHoleState::Abandoned => v["state"] = json!("abandoned"),
+        KnownHoleState::Analysing { due_day } => {
+            v["state"] = json!("analysing");
+            v["due_day"] = json!(due_day + 1);
+        }
+        KnownHoleState::Reported {
+            result,
+            flow_test,
+            crude,
+        } => {
+            v["state"] = json!("reported");
+            v["result"] = json!(result.code());
+            v["flow_test_kg_per_day"] = json!(flow_test.map(|r| reading(r, 1000.0)));
+            v["crude"] = json!(crude.as_ref().map(crude_view));
+        }
+    }
+    v
+}
+fn known_view(known: &PetroleumKnown, industry: &RegionalIndustry) -> Value {
+    let works = industry.petroleum_works();
+    json!({
+        "notes": known.notes.iter().map(note_view).collect::<Vec<_>>(),
+        "maps": known.maps.iter().map(map_view).collect::<Vec<_>>(),
+        "holes": known.holes.iter().map(|h| {
+            let mut v = hole_view(h);
+            v["well_id"] = json!(works.wells().values().find(|w| w.hole == h.id).map(|w| w.id));
+            v
+        }).collect::<Vec<_>>(),
+        "beds": known.beds.iter().map(|&(id, kind, p)| json!({
+            "bed_id": id,
+            "bed": kind.code(),
+            "position": position(p),
+            "pit_id": works.pits().values().find(|x| x.bed == id).map(|x| x.id),
+        })).collect::<Vec<_>>(),
+    })
+}
+
+fn rig_view(r: &Rig, today: u64) -> Value {
+    json!({
+        "rig_id": r.id,
+        "hole_id": r.hole,
+        "status": r.status(today).code(),
+    })
+}
+fn well_view(w: &OilWell, today: u64, settings: &MineSettings) -> Value {
+    json!({
+        "well_id": w.id,
+        "hole_id": w.hole,
+        "position": position(w.position),
+        "status": w.status(today).code(),
+        "reassembly_until": w.crew_ready_day.filter(|d| *d > today),
+        "construction_silver": w.construction_silver,
+        "upkeep_per_day": settings.upkeep_per_day(w.construction_silver).unwrap_or(0),
+        "last_oil_kg": w.last_oil_g as f64 / 1000.0,
+        "last_water_kg": w.last_water_g as f64 / 1000.0,
+        "produced_oil_t": w.produced_oil_g as f64 / 1e6,
+        "produced_water_t": w.produced_water_g as f64 / 1e6,
+    })
+}
+fn pit_view(p: &BedPit, today: u64, settings: &MineSettings) -> Value {
+    json!({
+        "pit_id": p.id,
+        "bed_id": p.bed,
+        "bed": p.kind.code(),
+        "position": position(p.position),
+        "t_per_day": p.rock_grams_per_day as f64 / 1e6,
+        "crew": p.crew_count,
+        "status": p.status(today).code(),
+        "reassembly_until": p.crew_ready_day.filter(|d| *d > today),
+        "rate_change": p.rate_change.map(|c| json!({
+            "t_per_day": c.ore_grams_per_day as f64 / 1e6,
+            "crew": c.crew_count,
+            "from_day": c.from_day,
+        })),
+        "construction_silver": p.construction_silver,
+        "upkeep_per_day": settings.upkeep_per_day(p.construction_silver).unwrap_or(0),
+        "mined_t": p.mined_grams as f64 / 1e6,
+    })
+}
+
+/// The whole player view of region `region`'s oil.
+fn petroleum_view(
+    region: &Region,
+    industry: &RegionalIndustry,
+    settings: &MineSettings,
+) -> Result<Value, String> {
+    let today = industry.day() + 1;
+    let works = industry.petroleum_works();
+    let data = PetroleumData::bundled().map_err(err)?;
+    Ok(json!({
+        "known": known_view(&region.petroleum_known(), industry),
+        "rigs": works.rigs().values().map(|r| rig_view(r, today)).collect::<Vec<_>>(),
+        "wells": works.wells().values()
+            .map(|w| well_view(w, today, settings)).collect::<Vec<_>>(),
+        "pits": works.pits().values()
+            .map(|p| pit_view(p, today, settings)).collect::<Vec<_>>(),
+        "tanks": works.tanks().iter().map(|(id, t)| json!({
+            "well_id": id, "position": position(t.position), "t": t.grams as f64 / 1e6,
+        })).collect::<Vec<_>>(),
+        "piles": works.piles().iter().map(|(id, p)| json!({
+            "pit_id": id, "bed": p.kind.code(), "position": position(p.position),
+            "t": p.grams as f64 / 1e6,
+        })).collect::<Vec<_>>(),
+        "mapping": {
+            "radius_m": data.mapping.radius_m,
+            "silver": data.mapping.silver,
+            "days": data.mapping.days,
+        },
+        "max_depth_m": data.drilling.max_depth_m,
+    }))
+}
+
+fn drill_quote_view(q: &DrillQuote) -> Value {
+    json!({
+        "position": position(q.position),
+        "target_depth_m": q.target_depth_mm as f64 / 1000.0,
+        "days": q.days,
+        "setup_silver": q.setup_silver,
+        "metres_silver": q.metres_silver,
+        "crew": q.crew_count,
+        "wages_per_day": q.wages_per_day,
+        "fuel_per_day": q.fuel_per_day,
+    })
+}
+fn well_quote_view(q: &WellQuote) -> Value {
+    json!({
+        "hole_id": q.hole,
+        "construction_silver": q.construction_silver,
+        "crew": q.crew_count,
+        "daily_silver": q.wages_per_day + q.upkeep_per_day + q.fuel_per_day,
+        "costs": {"wages": q.wages_per_day, "upkeep": q.upkeep_per_day,
+            "fuel": q.fuel_per_day},
+    })
+}
+fn pit_quote_view(q: &PitQuote) -> Value {
+    json!({
+        "bed_id": q.bed,
+        "bed": q.kind.code(),
+        "position": position(q.position),
+        "t_per_day": q.rock_grams_per_day as f64 / 1e6,
+        "construction_silver": q.construction_silver,
+        "crew": q.crew_count,
+        "daily_silver": q.wages_per_day + q.upkeep_per_day,
+        "costs": {"wages": q.wages_per_day, "upkeep": q.upkeep_per_day},
+    })
+}
+
+#[godot_api(secondary)]
+impl EconomySession {
+    /// What is known of region `region`'s oil and what works on it: `known`
+    /// (observations, maps, boreholes, found beds), `rigs`, `wells`, `pits`,
+    /// `tanks`, `piles`, `mapping` (radius, silver, field days), `max_depth_m`
+    /// and `analysis_days`. Read only.
+    #[func]
+    fn petroleum_in(&self, world: Gd<WorldSession>, region: i64) -> VarDictionary {
+        reply((|| {
+            let n = region_number(region)?;
+            let planet = self.assembled(&world)?;
+            let state = planet.region(n).map_err(crate::planet_view::refusal)?;
+            let settings = MineSettings::bundled().map_err(err)?;
+            let mut v = petroleum_view(state.region(), state.industry(), settings)?;
+            v["analysis_days"] = json!(super::regions::analysis_days(&planet, n)?);
+            v["signs"] = json!(planet.petroleum_signs(n).map_err(refused)?);
+            v["region"] = json!(n);
+            v["ok"] = json!(true);
+            Ok(v)
+        })())
+    }
+
+    /// 地表の観察 at a point (`note_id`, `result_days`). Charged as a survey.
+    #[func]
+    fn observe_petroleum_in(
+        &mut self,
+        world: Gd<WorldSession>,
+        region: i64,
+        x_m: i64,
+        z_m: i64,
+    ) -> VarDictionary {
+        if let Some(busy) = self.refuse_while_busy() {
+            return busy;
+        }
+        reply((|| {
+            let n = region_number(region)?;
+            let at = point_arg(x_m, z_m)?;
+            self.petroleum_command(world, |planet| {
+                require_land(planet, n, at)?;
+                let days = super::regions::analysis_days(planet, n)?;
+                let id = planet.observe_petroleum(n, at, days).map_err(refused)?;
+                Ok(json!({"note_id": id, "region": n, "result_days": days}))
+            })
+        })())
+    }
+
+    /// 地質の調査 around a point (`map_id`, `result_days`).
+    #[func]
+    fn map_petroleum_in(
+        &mut self,
+        world: Gd<WorldSession>,
+        region: i64,
+        x_m: i64,
+        z_m: i64,
+    ) -> VarDictionary {
+        if let Some(busy) = self.refuse_while_busy() {
+            return busy;
+        }
+        reply((|| {
+            let n = region_number(region)?;
+            let at = point_arg(x_m, z_m)?;
+            self.petroleum_command(world, |planet| {
+                require_land(planet, n, at)?;
+                let analysis = super::regions::analysis_days(planet, n)?;
+                let id = planet.map_petroleum(n, at, analysis).map_err(refused)?;
+                let days = PetroleumData::bundled().map_err(err)?.mapping.days + analysis;
+                Ok(json!({"map_id": id, "region": n, "result_days": days}))
+            })
+        })())
+    }
+
+    /// 試掘の見積り (depends on the depth only). Read only.
+    #[func]
+    fn quote_drill_in(
+        &self,
+        world: Gd<WorldSession>,
+        region: i64,
+        x_m: i64,
+        z_m: i64,
+        depth_m: f64,
+    ) -> VarDictionary {
+        reply((|| {
+            let n = region_number(region)?;
+            let (at, depth) = (point_arg(x_m, z_m)?, depth_arg(depth_m)?);
+            let planet = self.assembled(&world)?;
+            let quote = planet.quote_drill(n, at, depth).map_err(refused)?;
+            let mut v = drill_quote_view(&quote);
+            v["region"] = json!(n);
+            v["ok"] = json!(true);
+            Ok(v)
+        })())
+    }
+
+    /// 試掘を始める (`rig_id`).
+    #[func]
+    fn start_drill_in(
+        &mut self,
+        world: Gd<WorldSession>,
+        region: i64,
+        x_m: i64,
+        z_m: i64,
+        depth_m: f64,
+    ) -> VarDictionary {
+        if let Some(busy) = self.refuse_while_busy() {
+            return busy;
+        }
+        reply((|| {
+            let n = region_number(region)?;
+            let (at, depth) = (point_arg(x_m, z_m)?, depth_arg(depth_m)?);
+            self.petroleum_command(world, |planet| {
+                let days = super::regions::analysis_days(planet, n)?;
+                let rig = planet.start_drill(n, at, depth, days).map_err(refused)?;
+                Ok(json!({"rig_id": rig, "region": n}))
+            })
+        })())
+    }
+
+    /// Read only.
+    #[func]
+    fn quote_well_in(&self, world: Gd<WorldSession>, region: i64, hole: i64) -> VarDictionary {
+        reply((|| {
+            let n = region_number(region)?;
+            let hole = small_id(hole)?;
+            let planet = self.assembled(&world)?;
+            let quote = planet.quote_well(n, hole).map_err(refused)?;
+            let mut v = well_quote_view(&quote);
+            v["region"] = json!(n);
+            v["ok"] = json!(true);
+            Ok(v)
+        })())
+    }
+
+    /// 井戸を設ける (`well_id`).
+    #[func]
+    fn build_well_in(&mut self, world: Gd<WorldSession>, region: i64, hole: i64) -> VarDictionary {
+        if let Some(busy) = self.refuse_while_busy() {
+            return busy;
+        }
+        reply((|| {
+            let n = region_number(region)?;
+            let hole = small_id(hole)?;
+            self.petroleum_command(world, |planet| {
+                let well = planet.build_well(n, hole).map_err(refused)?;
+                Ok(json!({"well_id": well, "region": n}))
+            })
+        })())
+    }
+
+    /// Read only.
+    #[func]
+    fn quote_pit_in(
+        &self,
+        world: Gd<WorldSession>,
+        region: i64,
+        bed: i64,
+        t_per_day: f64,
+    ) -> VarDictionary {
+        reply((|| {
+            let n = region_number(region)?;
+            let (bed, rate) = (small_id(bed)?, rate_arg(t_per_day)?);
+            let planet = self.assembled(&world)?;
+            let quote = planet.quote_pit(n, bed, rate).map_err(refused)?;
+            let mut v = pit_quote_view(&quote);
+            v["region"] = json!(n);
+            v["ok"] = json!(true);
+            Ok(v)
+        })())
+    }
+
+    /// 採掘場を建てる (`pit_id`).
+    #[func]
+    fn build_pit_in(
+        &mut self,
+        world: Gd<WorldSession>,
+        region: i64,
+        bed: i64,
+        t_per_day: f64,
+    ) -> VarDictionary {
+        if let Some(busy) = self.refuse_while_busy() {
+            return busy;
+        }
+        reply((|| {
+            let n = region_number(region)?;
+            let (bed, rate) = (small_id(bed)?, rate_arg(t_per_day)?);
+            self.petroleum_command(world, |planet| {
+                let pit = planet.build_pit(n, bed, rate).map_err(refused)?;
+                Ok(json!({"pit_id": pit, "region": n}))
+            })
+        })())
+    }
+
+    /// Change a pit's daily rock (`from_day`).
+    #[func]
+    fn set_pit_rate_in(
+        &mut self,
+        world: Gd<WorldSession>,
+        region: i64,
+        pit: i64,
+        t_per_day: f64,
+    ) -> VarDictionary {
+        if let Some(busy) = self.refuse_while_busy() {
+            return busy;
+        }
+        reply((|| {
+            let n = region_number(region)?;
+            let (pit, rate) = (facility_id(pit)?, rate_arg(t_per_day)?);
+            self.petroleum_command(world, |planet| {
+                let from = planet.set_pit_rate(n, pit, rate).map_err(refused)?;
+                Ok(json!({"pit_id": pit, "region": n, "from_day": from}))
+            })
+        })())
+    }
+
+    /// `action`: `cancel_drill`, `pause_well`, `resume_well`, `remove_well`,
+    /// `pause_pit`, `resume_pit` or `remove_pit` on `id`. A resume returns
+    /// `start_day`.
+    #[func]
+    fn change_petroleum_in(
+        &mut self,
+        world: Gd<WorldSession>,
+        region: i64,
+        id: i64,
+        action: GString,
+    ) -> VarDictionary {
+        if let Some(busy) = self.refuse_while_busy() {
+            return busy;
+        }
+        reply((|| {
+            let n = region_number(region)?;
+            let id = facility_id(id)?;
+            let action = action.to_string();
+            self.petroleum_command(world, |planet| {
+                let done = |r: chemifacta_planet::Result<()>| r.map(|()| None).map_err(refused);
+                let start = match action.as_str() {
+                    "cancel_drill" => done(planet.cancel_drill(n, id)),
+                    "pause_well" => done(planet.pause_well(n, id)),
+                    "resume_well" => planet.resume_well(n, id).map(Some).map_err(refused),
+                    "remove_well" => done(planet.remove_well(n, id)),
+                    "pause_pit" => done(planet.pause_pit(n, id)),
+                    "resume_pit" => planet.resume_pit(n, id).map(Some).map_err(refused),
+                    "remove_pit" => done(planet.remove_pit(n, id)),
+                    _ => Err(code("unknown_facility")),
+                }?;
+                Ok(json!({"id": id, "region": n, "action": action, "start_day": start}))
+            })
+        })())
+    }
+}
+
+impl EconomySession {
+    /// `planet_command` keeping the petroleum refusal codes.
+    fn petroleum_command(
+        &mut self,
+        world: Gd<WorldSession>,
+        f: impl FnOnce(&mut World) -> Result<Value, Refused>,
+    ) -> Result<Value, Refused> {
+        let mut kept = None;
+        let result = self.planet_command(world, |planet| match f(planet) {
+            Ok(v) => Ok(v),
+            Err(Refused::Code(c)) => {
+                kept = Some(c);
+                Err(Refusal::Internal(String::new()))
+            }
+            Err(Refused::Other(r)) => Err(r),
+        });
+        match (result, kept) {
+            (Ok(v), _) => Ok(v),
+            (Err(_), Some(c)) => Err(Refused::Code(c)),
+            (Err(r), None) => Err(Refused::Other(r)),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use chemifacta_economy::{Economy, LedgerCategory};
+    use chemifacta_planet::PlanetConfig;
+
+    #[test]
+    fn views_show_what_is_known_and_never_the_ground() {
+        let config = PlanetConfig::bundled().unwrap();
+        let mut economy = Economy::new(3).unwrap();
+        economy
+            .credit(LedgerCategory::Sale, 50_000_000, "test capital")
+            .unwrap();
+        let mut planet = World::new(config, 0x4348_454d, economy).unwrap();
+        let system = planet.petroleum_system(HOME_REGION).unwrap();
+        // Observe whatever the founding region has, map it and drill.
+        let at = system
+            .seeps
+            .first()
+            .map(|s| s.position)
+            .or_else(|| system.beds.first().map(|b| b.position))
+            .unwrap_or(Position {
+                x_m: 20_000,
+                z_m: 5_000,
+            });
+        planet.observe_petroleum(HOME_REGION, at, 2).unwrap();
+        planet.map_petroleum(HOME_REGION, at, 2).unwrap();
+        planet.start_drill(HOME_REGION, at, 600_000, 2).unwrap();
+        for _ in 0..30 {
+            planet.advance_day().unwrap();
+        }
+        let state = planet.region(HOME_REGION).unwrap();
+        let view = petroleum_view(
+            state.region(),
+            state.industry(),
+            MineSettings::bundled().unwrap(),
+        )
+        .unwrap();
+        let text = view.to_string();
+        for hidden in [
+            "structure",
+            "recoverable",
+            "reserve",
+            "charge",
+            "initial_grams",
+            "decline",
+            "family",
+            "source_rock",
+            "reflectance",
+            "hundredths",
+        ] {
+            assert!(!text.contains(hidden), "{hidden} in {text}");
+        }
+        assert_eq!(view["known"]["notes"][0]["day"], 1);
+        assert_eq!(view["known"]["notes"][0]["due_day"], 3);
+        assert!(view["known"]["maps"][0]["result"].is_object());
+        assert_eq!(view["known"]["holes"][0]["state"], "drilling");
+        assert_eq!(view["rigs"][0]["status"], "running");
+        assert_eq!(view["known"]["holes"][0]["drilled_m"], 90.0);
+    }
+}

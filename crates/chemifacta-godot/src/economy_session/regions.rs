@@ -935,7 +935,9 @@ impl EconomySession {
                         "geology": r.geology.iter().map(|(g, p)| Ok(json!({
                             "code": serde_json::to_value(g).map_err(err)?, "percent": p})))
                             .collect::<Result<Vec<_>, String>>()?,
-                        "resources": serde_json::to_value(&r.resources).map_err(err)?}),
+                        "resources": serde_json::to_value(&r.resources).map_err(err)?,
+                        // PET1b: signs of oil seen at the surface (yes or no).
+                        "oil_signs": planet.petroleum_signs(r.region).map_err(planet_error)?}),
                     )
                 })
                 .collect::<Result<Vec<_>, String>>()?;

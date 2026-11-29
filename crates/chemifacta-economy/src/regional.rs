@@ -14,6 +14,7 @@ pub mod capacity;
 pub mod haul;
 pub mod mine;
 pub mod operation;
+pub mod petroleum;
 pub mod transport;
 pub mod works;
 use crate::{Economy, EconomyError, LedgerCategory};
@@ -31,6 +32,10 @@ use chemifacta_industry::{
 pub use mine::{
     MINE_ID_BASE, Mine, MineDay, MineQuote, MineReason, MineRefusal, MineSettings, MineStatus,
     MineTransit, MiningMethod, RateChange, mineral_material, mining_method,
+};
+pub use petroleum::{
+    BedPit, DrillQuote, OilTank, OilWell, PETROLEUM_ID_BASE, PetroleumReason, PetroleumRefusal,
+    PetroleumStatus, PetroleumWorks, PitQuote, Rig, RockPile, WellQuote,
 };
 
 pub use chemifacta_industry::saltworks::SaltworksConditions;
@@ -223,6 +228,9 @@ pub enum RegionalError {
     /// MET1d-1: a works cannot be built or changed (`WorksRefusal::code`).
     #[error("works refused: {}", .0.code())]
     Works(works::WorksRefusal),
+    /// PET1b: a petroleum work cannot be started or changed.
+    #[error("petroleum refused: {}", .0.code())]
+    Petroleum(PetroleumRefusal),
     #[error(transparent)]
     Economy(#[from] EconomyError),
     #[error(transparent)]
@@ -1289,6 +1297,10 @@ pub struct RegionalIndustry {
     /// by coke-oven gas scrubbers (remaining NH3 is fixed NH4+ needing lime).
     #[serde(default, skip_serializing_if = "is_zero_f64")]
     liquor_free_nh3_mol: f64,
+    /// PET1b: boreholes, oil wells and pits on organic beds, and what they
+    /// hold. Omitted until the first rig or pit.
+    #[serde(default, skip_serializing_if = "PetroleumWorks::is_unused")]
+    petroleum: PetroleumWorks,
     /// T1 display: freight on each link on the last advanced day. Never
     /// saved, never read by the simulation, ignored by equality.
     #[serde(skip)]
@@ -1710,6 +1722,7 @@ impl RegionalIndustry {
             works_pending: Vec::new(),
             works_account: works::WorksAccount::default(),
             works_emitted: Stock::default(),
+            petroleum: PetroleumWorks::default(),
             works_places: BTreeMap::new(),
             received_lots: BTreeMap::new(),
             carbonized: Default::default(),
@@ -4059,6 +4072,10 @@ impl RegionalIndustry {
         upkeep = upkeep
             .checked_add(self.works_upkeep()?)
             .ok_or_else(|| error("upkeep overflow"))?;
+        // PET1b: oil wells and pits likewise.
+        upkeep = upkeep
+            .checked_add(self.petroleum_upkeep()?)
+            .ok_or_else(|| error("upkeep overflow"))?;
         let upkeep = upkeep.min(funds);
         if upkeep > 0 {
             funds -= upkeep;
@@ -4649,6 +4666,16 @@ impl RegionalIndustry {
         )?;
         // MET1d-1: the works after the mines (camps, kilns, ovens).
         self.run_works(
+            region,
+            next_day,
+            labor_rate,
+            &mut funds,
+            &mut charges,
+            &mut emissions,
+            &mut crews,
+        )?;
+        // PET1b: then the rigs, oil wells and pits.
+        self.run_petroleum(
             region,
             next_day,
             labor_rate,
@@ -6049,6 +6076,8 @@ impl RegionalIndustry {
         // MET1d-1: the works' emissions into the environment (their mass
         // came from the forest and from lots already issued).
         let inputs = checked(inputs, mass(&self.works_emitted)?)?;
+        // PET1b: water that came up from the oil reservoirs.
+        let inputs = checked(inputs, mass(&self.petroleum.brine_released)?)?;
         let mut lhs = checked(self.initial_mass.0, inputs)?;
         let mut rhs = checked(present, exported)?;
         if self.process_rounding_ug >= 0 {
@@ -6104,6 +6133,11 @@ impl RegionalIndustry {
         ensure(
             self.conservation_audit(region)?.balanced,
             "integrated daily material conservation",
+        )?;
+        // PET1b: the petroleum account, every day as well.
+        ensure(
+            self.petroleum.is_unused() || self.petroleum_balanced(region),
+            "petroleum daily account",
         )?;
         // MET1d-1: the works' element account, every day as well.
         let has_hold = self.works.values().any(|w| {
@@ -6452,6 +6486,7 @@ impl RegionalIndustry {
         self.validate_lines(region)?;
         self.validate_mines(region)?;
         self.validate_works(region)?;
+        self.validate_petroleum(region)?;
         ensure(
             self.conservation_audit(region)?.balanced,
             "integrated material conservation",

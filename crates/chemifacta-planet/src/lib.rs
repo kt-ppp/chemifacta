@@ -10,6 +10,7 @@ mod iron_site;
 mod kiln_site;
 mod knowledge;
 mod network;
+mod petroleum;
 mod soap_site;
 mod world;
 
