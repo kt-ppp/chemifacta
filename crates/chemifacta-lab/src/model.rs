@@ -1114,6 +1114,8 @@ pub enum Unit {
     TheoreticalStages,
     /// ORG1e: specific gravity at 15 C, water at 15 C.
     SpecificGravity,
+    /// ELEC2c: mol per litre of liquor.
+    MolPerLitre,
 }
 
 /// No true value or species identity is included in a measurement.

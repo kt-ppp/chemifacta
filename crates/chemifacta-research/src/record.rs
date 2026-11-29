@@ -43,6 +43,8 @@ pub enum QuantityUnit {
     TheoreticalStages,
     /// ORG1e: specific gravity at 15 C, water at 15 C.
     SpecificGravity,
+    /// ELEC2c: mol per litre of liquor.
+    MolPerLitre,
 }
 
 impl From<Unit> for QuantityUnit {
@@ -68,6 +70,7 @@ impl From<Unit> for QuantityUnit {
             Unit::Ohm => Self::Ohm,
             Unit::TheoreticalStages => Self::TheoreticalStages,
             Unit::SpecificGravity => Self::SpecificGravity,
+            Unit::MolPerLitre => Self::MolPerLitre,
         }
     }
 }

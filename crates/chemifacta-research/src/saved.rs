@@ -201,6 +201,20 @@ pub const ORGANIC_SPIRIT: &str = "アルコールの分留";
 pub const ORGANIC_STAGES: &str = "塔の段数の測定";
 pub const ORGANIC_GRAVITY: &str = "比重の測定";
 
+/// ELEC2c (elec2c-screens.md 研究ノート): the methods of the salt cell's
+/// records, stored as these originals. `{anode}` is a key (`magnetite`,
+/// `carbon`). The evidence rationales are the catholyte, gas and chlorine
+/// originals.
+pub const SALT_ELECTROLYSIS: &str = "食塩の電気分解（{anode} の陽極）";
+pub const SALT_GAS: &str = "ガスの分析";
+pub const SALT_CATHOLYTE: &str = "陰極の側の液の滴定";
+pub const SALT_BLEACH: &str = "さらし粉づくり";
+pub const SALT_CHLORINE: &str = "有効塩素の測定";
+
+pub fn salt_electrolysis(anode: &str) -> String {
+    chemifacta_core::saved_text::fill(SALT_ELECTROLYSIS, &[("anode", anode)])
+}
+
 pub fn organic_tar(still: &str) -> String {
     chemifacta_core::saved_text::fill(ORGANIC_TAR, &[("still", still)])
 }

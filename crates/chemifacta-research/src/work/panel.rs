@@ -13,7 +13,7 @@ use super::{Result, error, materials, time};
 use crate::require;
 
 /// Panels whose sessions can be deferred (their export JSON is opaque here).
-pub const PANELS: [&str; 9] = [
+pub const PANELS: [&str; 10] = [
     "recovery",
     "preheater",
     "sulfuric",
@@ -23,6 +23,7 @@ pub const PANELS: [&str; 9] = [
     "soap",
     "elec",
     "organic",
+    "chlor-alkali",
 ];
 /// Largest panel export kept in a job (the panels' own save limit).
 pub const MAXIMUM_PANEL_BYTES: usize = 8 * 1024 * 1024;
@@ -270,7 +271,14 @@ pub fn checkpoints(before: &str, afters: Vec<String>) -> Result<Vec<Checkpoint>>
 /// MET1c: the stored method of a metallurgy record from its operations: the
 /// crucible furnace or retort run it contains, else the iron assay; `None`
 /// (the work's name) for weighing only or a self-heated furnace.
-pub(super) fn record_method(panel: &str, ops: &[&Operation]) -> Option<String> {
+pub(super) fn record_method(
+    panel: &str,
+    ops: &[&Operation],
+    salt_anode: Option<&str>,
+) -> Option<String> {
+    if panel == "chlor-alkali" {
+        return salt_method(ops, salt_anode);
+    }
     if panel == "ceramics" {
         return ceramics_method(ops);
     }
@@ -459,6 +467,39 @@ fn elec_method(ops: &[&Operation]) -> Option<String> {
         Operation::MeasureElectroGasVolume { .. } => Some(saved::ELEC_GAS_VOLUME.to_owned()),
         _ => None,
     })
+}
+
+/// ELEC2c: the stored method of a salt cell record: its first run (named by
+/// the anode of the cell it passed current through), gas analysis, catholyte
+/// titration, chlorine absorption or available chlorine; `None` (the work's
+/// name) for making brine, assembling, weighing, looking or taking apart
+/// only.
+fn salt_method(ops: &[&Operation], anode: Option<&str>) -> Option<String> {
+    use crate::saved;
+    ops.iter().find_map(|op| match op {
+        Operation::RunDiaphragmCell { .. } => anode.map(saved::salt_electrolysis),
+        Operation::AnalyseCellGas { .. } => Some(saved::SALT_GAS.to_owned()),
+        Operation::TitrateCatholyte { .. } => Some(saved::SALT_CATHOLYTE.to_owned()),
+        Operation::AbsorbChlorine { .. } => Some(saved::SALT_BLEACH.to_owned()),
+        Operation::AssayAvailableChlorine { .. } => Some(saved::SALT_CHLORINE.to_owned()),
+        _ => None,
+    })
+}
+
+/// The anode key (`carbon`, `magnetite`) of the salt cell a run passed
+/// current through, from the bench after it.
+pub(super) fn salt_anode(op: &Operation, after: &Bench) -> Option<&'static str> {
+    use chemifacta_core::electro::chlor_alkali::AnodeMaterial;
+    let Operation::RunDiaphragmCell { cell, .. } = op else {
+        return None;
+    };
+    match after.electro_cells.get(cell)? {
+        chemifacta_lab::electro::ElectroCellSlot::Diaphragm(c) => Some(match c.anode_material {
+            AnodeMaterial::Carbon => "carbon",
+            AnodeMaterial::Magnetite => "magnetite",
+        }),
+        _ => None,
+    }
 }
 
 /// ORG1e: the stored method of an organic bench record: a coal-tar or spirit

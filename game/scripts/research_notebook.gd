@@ -1021,6 +1021,14 @@ static func operation_text(operation: Variant) -> String:
 		"MeasureSpiritStrength": return str(TranslationServer.translate("organic_panel.measure_strength"))
 		"CalculateStillStages": return str(TranslationServer.translate("organic_panel.calculate_stages"))
 		"ObserveOrganic": return str(TranslationServer.translate("ceramics_panel.observe"))
+		# ELEC2c 「食塩の電気分解」: the tab's buttons.
+		"PrepareSaltBrine": return str(TranslationServer.translate("salt_panel.prepare_brine"))
+		"AssembleDiaphragmCell": return str(TranslationServer.translate("salt_panel.assemble"))
+		"RunDiaphragmCell": return str(TranslationServer.translate("salt_panel.run"))
+		"AnalyseCellGas": return str(TranslationServer.translate("salt_panel.analyse_gas"))
+		"TitrateCatholyte": return str(TranslationServer.translate("salt_panel.titrate"))
+		"AbsorbChlorine": return str(TranslationServer.translate("salt_panel.absorb"))
+		"AssayAvailableChlorine": return str(TranslationServer.translate("salt_panel.assay"))
 	return str(TranslationServer.translate("research_notebook.operation_text.text_26"))
 
 
@@ -1230,6 +1238,9 @@ static func elec_cell_lines(cell: Dictionary) -> Array[String]:
 ## ELEC1c: 「%s：%s。」 of a lot, or each side of a Daniell / electrolysis cell.
 static func elec_observation_text(name: String, seen: Dictionary) -> String:
 	if seen.is_empty(): return ""
+	# ELEC2c: what is seen at the salt cell.
+	if seen.has("SaltLot") or seen.has("SaltEvent") or seen.has("DiaphragmCell"):
+		return salt_observation_text(name, seen)
 	var lot: Variant = seen.get("Lot", seen.get("lot"))
 	if lot is Dictionary:
 		var appearance := elec_appearance(lot.get("appearance"))
@@ -1524,6 +1535,8 @@ static func vessel_name(id: String) -> String:
 	if not elec.is_empty(): return elec
 	var organic := organic_vessel(id)
 	if not organic.is_empty(): return organic
+	var salt := salt_vessel(id)
+	if not salt.is_empty(): return salt
 	# CH1c-2: a lead-chamber works' daily readout (「鉛室」).
 	if id.begins_with("acid-factory-") or (id.begins_with("region-") and id.contains("-acid-factory-")):
 		return str(TranslationServer.translate("sulfuric_panel.lead_chamber"))
@@ -1542,6 +1555,78 @@ static func vessel_name(id: String) -> String:
 		"sulfuric-test-tube": str(TranslationServer.translate("RUST_LAB_VESSEL_TEST_A")), "sulfuric-barium-chloride": str(TranslationServer.translate("RUST_LAB_REAGENT_BARIUM_CHLORIDE")),
 		"sulfuric-dilute-hcl": str(TranslationServer.translate("RUST_LAB_REAGENT_ACID")), "sulfuric-titrant": str(TranslationServer.translate("sulfuric_panel.reagent_titrant")),
 		"lead-chamber-pilot": str(TranslationServer.translate("sulfuric_panel.lead_chamber")), "nitrous-test-tower": str(TranslationServer.translate("sulfuric_panel.absorber"))}.get(id, str(TranslationServer.translate("research_notebook.vessel_name.text_2")) % id.trim_prefix("beaker-") if id.begins_with("beaker-") else id))
+
+
+## ELEC2c: the salt bench's stocks, containers `ca-<tag>-<n>` and reading
+## places; empty for any other vessel.
+static func salt_vessel(id: String) -> String:
+	if not id.begins_with("ca-"): return ""
+	var named := {"ca-cell": "salt_panel.section.cell", "ca-salt": "salt_panel.name.salt", "ca-water": "salt_panel.name.water",
+		"ca-slaked-lime": "salt_panel.name.slaked_lime", "ca-magnetite-anode": "salt_panel.name.magnetite_anode",
+		"ca-carbon-anode": "salt_panel.name.carbon_anode", "ca-iron-cathode": "salt_panel.name.iron_cathode",
+		"ca-alkali-titration": "saved_text.salt.catholyte", "ca-chloride-titration": "saved_text.salt.catholyte",
+		"ca-catholyte-whole": "salt_panel.name.catholyte", "ca-bleach-titration": "saved_text.salt.chlorine"}
+	if named.has(id): return str(TranslationServer.translate(named[id]))
+	if id.begins_with("ca-gas-"): return str(TranslationServer.translate("saved_text.salt.gas"))
+	var parts := id.split("-")
+	var tagged := {"brine": "salt_panel.name.brine", "anode": "salt_panel.name.anode", "cathode": "salt_panel.name.cathode",
+		"anolyte": "salt_panel.name.anolyte", "catholyte": "salt_panel.name.catholyte", "anodegas": "salt_panel.name.anode_gas",
+		"cathodegas": "salt_panel.name.cathode_gas", "powder": "salt_panel.name.powder", "offgas": "salt_panel.name.off_gas"}
+	if parts.size() >= 3 and tagged.has(parts[1]): return str(TranslationServer.translate(tagged[parts[1]]))
+	return ""
+
+
+const SALT_LOOKS := {
+	"ColorlessLiquid": "salt_panel.obs.colorless_liquid", "YellowishLiquid": "salt_panel.obs.yellowish_liquid",
+	"WhiteCrystals": "salt_panel.obs.white_crystals", "WhitePowder": "salt_panel.obs.white_powder",
+	"GreenishYellowGas": "salt_panel.obs.greenish_yellow_gas", "ColorlessGas": "salt_panel.obs.colorless_gas",
+	"BlackCastSolid": "salt_panel.obs.black_solid", "IronSheet": "salt_panel.obs.iron_sheet",
+}
+
+
+## 「%s：%s。%s。」 of a look at a salt lot, or of the event seen at a step.
+static func salt_observation_text(name: String, seen: Dictionary) -> String:
+	var lot: Variant = seen.get("SaltLot")
+	if lot is Dictionary:
+		var parts: Array = []
+		if SALT_LOOKS.has(str(lot.get("look", ""))):
+			parts.append(str(TranslationServer.translate(SALT_LOOKS[str(lot.look)])))
+		for mark: Array in [["undissolved_crystals", "salt_panel.obs.undissolved_crystals"], ["black_particles", "salt_panel.obs.black_particles"], ["damp", "salt_panel.obs.damp"]]:
+			if bool(lot.get(mark[0], false)): parts.append(str(TranslationServer.translate(mark[1])))
+		return ceramics_line("metallurgy_panel.observation", name, parts)
+	var cell: Variant = seen.get("DiaphragmCell")
+	if cell is Dictionary:
+		var lines := salt_cell_lines(cell, null)
+		return (name + "\n" if not name.is_empty() else "") + "\n".join(lines)
+	var event: Variant = seen.get("SaltEvent")
+	if event is String and event == "TitratedAtOnce":
+		return str(TranslationServer.translate("salt_panel.obs.titrated_at_once"))
+	if event is Dictionary:
+		if event.has("GasResidue"):
+			return str(TranslationServer.translate("salt_panel.obs.gas_burns" if bool(event.GasResidue.get("burns", false)) else "salt_panel.obs.gas_not_burns"))
+		if event.has("SupplyStopped"):
+			var stopped := {"AnodeConsumed": "salt_panel.stopped.anode_consumed", "SaltExhausted": "salt_panel.stopped.salt_exhausted",
+				"WaterExhausted": "salt_panel.stopped.water_exhausted", "ConcentrationRange": "salt_panel.stopped.concentration_range",
+				"ActivityRange": "salt_panel.stopped.concentration_range", "Boiling": "salt_panel.stopped.boiling"}
+			var why := str(event.SupplyStopped)
+			return str(TranslationServer.translate(stopped[why])) if stopped.has(why) else ""
+	return ""
+
+
+## The salt cell as seen: its liquor in the anode box, the marks, the charge
+## the ammeter and clock counted (when given) and its temperature.
+static func salt_cell_lines(cell: Dictionary, charge_c: Variant) -> Array:
+	var lines: Array = []
+	var anolyte := str(cell.get("anolyte", ""))
+	if SALT_LOOKS.has(anolyte):
+		lines.append(ceramics_line("metallurgy_panel.observation", str(TranslationServer.translate("salt_panel.name.anolyte")), [str(TranslationServer.translate(SALT_LOOKS[anolyte]))]))
+	for mark: Array in [["anode_crumbling", "salt_panel.obs.anode_crumbling"], ["salt_in_anode_box", "salt_panel.obs.salt_in_anode_box"], ["salt_in_cathode_chamber", "salt_panel.obs.salt_in_cathode_chamber"]]:
+		if bool(cell.get(mark[0], false)): lines.append(str(TranslationServer.translate(mark[1])))
+	if charge_c != null:
+		lines.append(str(TranslationServer.translate("elec_panel.reading.charge")) % significant(float(charge_c), 4))
+	if cell.get("temperature_k") != null:
+		lines.append(str(TranslationServer.translate("salt_panel.obs.temperature")) % ("%.1f" % (float(cell.temperature_k) - 273.15)))
+	return lines
 
 
 ## ORG1e: the organic bench's containers, `organic-<tag>-<n>` (receivers,
@@ -1636,7 +1721,19 @@ static func instrument_name(id: String) -> String:
 		"organic-thermometer": str(TranslationServer.translate("research_notebook.instrument_name.thermometer")),
 		"organic-hydrometer": str(TranslationServer.translate("saved_text.organic.gravity")),
 		"organic-ethanol-fraction": str(TranslationServer.translate("saved_text.organic.gravity")),
-		"organic-still-stages": str(TranslationServer.translate("saved_text.organic.stages"))}.get(id, id))
+		"organic-still-stages": str(TranslationServer.translate("saved_text.organic.stages")),
+		# ELEC2c: the salt bench's burette and the values read from it.
+		"ca-burette": str(TranslationServer.translate("research_notebook.instrument_name.recovery_volume")),
+		"ca-sodium-hydroxide-fraction": str(TranslationServer.translate("saved_text.salt.catholyte")),
+		"ca-sodium-chloride-fraction": str(TranslationServer.translate("saved_text.salt.catholyte")),
+		"ca-sodium-hydroxide-concentration": str(TranslationServer.translate("saved_text.salt.catholyte")),
+		"ca-sodium-chloride-concentration": str(TranslationServer.translate("saved_text.salt.catholyte")),
+		"ca-current-efficiency": str(TranslationServer.translate("saved_text.salt.catholyte")),
+		"ca-available-chlorine": str(TranslationServer.translate("saved_text.salt.chlorine")),
+		"ca-gas-chlorine-share": str(TranslationServer.translate("saved_text.salt.gas")),
+		"ca-gas-carbon-dioxide-share": str(TranslationServer.translate("saved_text.salt.gas")),
+		"ca-gas-oxygen-share": str(TranslationServer.translate("saved_text.salt.gas")),
+		"ca-gas-residue-share": str(TranslationServer.translate("saved_text.salt.gas"))}.get(id, id))
 
 
 static func notice_text(notices: Array) -> String:

@@ -251,6 +251,7 @@ func run() -> void:
 	if part("fertilizer"): await fertilizer()
 	if part("fat1c"): await fat1c()
 	if part("elec"): await elec()
+	if part("salt"): await salt()
 	if part("organic"): await organic()
 	if part("ui4"): await ui4()
 	if part("ui3"): await ui3()
@@ -1819,6 +1820,320 @@ func organic() -> void:
 	check(loaded.get("ok", false) and workspace.ensure_organic().export_json() == exported, "ORG1e bench identical after reload")
 	panel.get_parent().queue_free()
 	await frames()
+
+
+func elec2c_capture(name: String) -> void:
+	if capture_dir.is_empty(): return
+	for index in range(6): await process_frame
+	await RenderingServer.frame_post_draw
+	check(root.get_texture().get_image().save_png(capture_dir.path_join("elec2c-" + name + ".png")) == OK, "capture elec2c " + name)
+
+
+func elec2c_clean(view: Node, where: String) -> void:
+	var text := met1c_text(view)
+	for token in ["TODO", "ca-", "salt_panel.", "elec_panel.", "metallurgy_panel.", "ceramics_panel.", "chlor", "salt_", "auto:", "RUST_", "%s", "%d", "{"]:
+		check(not text.contains(token), "ELEC2c " + where + " shows no internal text " + token)
+
+
+func elec2c_deliver(view: Control) -> void:
+	var job: Dictionary = PanelWork.pending("chlor-alkali")
+	check(not job.is_empty() and job.get("expected_day") != null, "ELEC2c the work is pending with its day")
+	if job.is_empty(): return
+	var day := int(sandbox.state().day)
+	check(sandbox.advance_days(maxi(1, int(job.expected_day) - day)).get("ok", false), "ELEC2c days pass")
+	view.refresh()
+	await frames()
+	check(PanelWork.pending("chlor-alkali").is_empty(), "ELEC2c the work has arrived")
+
+
+## Requests the draft as research work and delivers it.
+func elec2c_work(view: Control, what: String) -> void:
+	var response: Dictionary = view.request_draft()
+	check(response.get("ok", false), "ELEC2c " + what + " is requested " + view.status.text)
+	if response.get("ok", false): await elec2c_deliver(view)
+
+
+func elec2c_press(view: Control, button: String) -> void:
+	(view.find_child(button, true, false) as Button).pressed.emit()
+
+
+func elec2c_choose(control: OptionButton, prefix: String, what: String) -> void:
+	check(elec1c_choose_option(control, prefix), "ELEC2c " + what + " can be chosen: " + prefix)
+
+
+## Two brines (the catholyte's about 170 g/L, the anolyte's saturated).
+func elec2c_brines(view: Control) -> void:
+	for entry: Array in [[550.0, 104.5], [400.0, 200.0]]:
+		view.water_grams.value = entry[0]
+		view.salt_grams.value = entry[1]
+		elec2c_press(view, "SaltPrepareBrine")
+
+
+## The newest container whose list text begins with `name`.
+func elec2c_newest(control: OptionButton, name: String) -> int:
+	for index in range(control.item_count - 1, -1, -1):
+		if control.get_item_text(index).begins_with(name) and not str(control.get_item_metadata(index)).begins_with("auto:"): return index
+	return -1
+
+
+func elec2c_pick_newest(control: OptionButton, name: String, back: int = 0) -> String:
+	var found := []
+	for index in range(control.item_count - 1, -1, -1):
+		if control.get_item_text(index).begins_with(name) and not str(control.get_item_metadata(index)).begins_with("auto:"): found.append(index)
+	check(found.size() > back, "ELEC2c a container named " + name + " is listed")
+	if found.size() <= back: return ""
+	control.select(found[back])
+	control.item_selected.emit(found[back])
+	return str(control.get_item_metadata(found[back]))
+
+
+func elec2c_grams_of(view: Control, id: String) -> float:
+	for item: Dictionary in view.source_items:
+		if str(item.id) == id: return snappedf(float(item.kg) * 1000.0 - 0.05, 0.1)
+	return 0.0
+
+
+## Charges the cell from the two newest brines with the chosen electrodes.
+func elec2c_assemble(view: Control, anode: String, cathode: String, box_salt: float) -> void:
+	elec2c_choose(view.anode_choice, anode, "anode")
+	elec2c_choose(view.cathode_choice, cathode, "cathode")
+	var brine := tr("salt_panel.name.brine")
+	var anolyte := elec2c_pick_newest(view.anolyte_choice, brine)
+	var catholyte := elec2c_pick_newest(view.catholyte_choice, brine, 1)
+	view.anolyte_grams.value = elec2c_grams_of(view, anolyte)
+	view.catholyte_grams.value = elec2c_grams_of(view, catholyte)
+	view.box_salt_grams.value = box_salt
+	elec2c_press(view, "SaltAssemble")
+
+
+func elec2c_batch_text(view: Control) -> String:
+	return met1c_text(view.results.find_child("SaltBatch_0", true, false))
+
+
+func elec2c_find(view: Control, suffix: String) -> Label:
+	var group: Node = view.results.find_child("SaltBatch_0", true, false)
+	if group == null: return null
+	for child: Node in group.get_children():
+		if str(child.name).ends_with(suffix): return child as Label
+	return null
+
+
+func elec2c_show(view: Control, suffix: String, name: String) -> void:
+	await view._scroll_to_results()
+	var target := elec2c_find(view, suffix)
+	if target != null: view._operations_scroll.ensure_control_visible(target)
+	await elec2c_capture(name)
+
+
+## ELEC2c (elec2c-screens.md): the salt electrolysis tab.
+func salt() -> void:
+	PanelWork = load("res://scripts/research_panel_work.gd")
+	sandbox.research_time = true
+	sandbox.background_compute = false
+	await navigate("lab_bench")
+	var bench: Control = current_scene
+	check(BenchMenu.choose(bench, "OpenElectro"), "ELEC2c the electricity screen opens")
+	await frames()
+	var panel: Control = bench.find_child("ElecPanel", true, false)
+	check(panel != null, "ELEC2c the panel opens")
+	if panel == null: return
+	check(panel.tab_salt.text == tr("salt_panel.tab") and panel.salt == null, "ELEC2c the third tab, made when first shown")
+	panel.tab_salt.pressed.emit()
+	await frames()
+	var view: Control = panel.salt
+	check(view != null and view.is_visible_in_tree() and not panel.elec_columns.visible and panel.tab_salt.button_pressed, "ELEC2c the salt tab replaces the electricity columns")
+	for column in ["SaltSamplesScroll", "SaltOperationsScroll", "SaltNotebookScroll"]:
+		var scroll: Control = view.find_child(column, true, false)
+		check(scroll != null and scroll.get_global_rect().end.x <= 1281 and scroll.size.x > 200, "ELEC2c three columns on the screen: " + column)
+	for entry: Array in [["SaltCellSection", "salt_panel.section.cell"], ["SaltAnalysisSection", "salt_panel.section.analysis"], ["SaltBleachSection", "salt_panel.section.bleach"]]:
+		check((view.find_child(str(entry[0]) + "Title", true, false) as Label).text == tr(entry[1]), "ELEC2c section " + str(entry[1]))
+	var warning: Label = view.find_child("SaltChlorineNote", true, false)
+	check(warning != null and warning.text == tr("salt_panel.note.chlorine") and warning.is_visible_in_tree(), "ELEC2c the chlorine warning is shown")
+	var stocks := ["salt", "water", "slaked_lime", "magnetite_anode", "carbon_anode", "iron_cathode"]
+	for index in stocks.size():
+		check(index < view.source_choice.item_count and view.source_choice.get_item_text(index).begins_with(tr("salt_panel.name." + stocks[index])), "ELEC2c standard stock order %d" % index)
+	elec2c_clean(view, "start")
+
+	# 1. Brine, then the cell charged with a carbon anode.
+	elec2c_brines(view)
+	check(view.draft_action(view._draft_steps()) == "salt_brine", "ELEC2c brine work")
+	await elec2c_work(view, "two brines")
+	check(met1c_text(view.results).contains(tr("salt_panel.name.brine")), "ELEC2c the brines are weighed")
+	elec2c_assemble(view, tr("salt_panel.name.carbon_anode"), tr("salt_panel.name.iron_cathode"), 400.0)
+	check((view.find_child("SaltCatholyteGramsLabel", true, false) as Label).text == tr("salt_panel.input.catholyte") % elec2c_number(view.catholyte_grams.value), "ELEC2c the catholyte input names its grams")
+	view._operations_scroll.scroll_vertical = 0
+	await elec2c_capture("assemble")
+	await elec2c_work(view, "assembling the cell")
+
+	# 2. A day of current at 85 C, then looking and weighing the electrodes.
+	view.current_a.value = 1.5
+	view.run_hours.value = 20.0
+	view.run_temperature.value = 85
+	elec2c_press(view, "SaltRun")
+	elec2c_press(view, "SaltObserveCell")
+	elec2c_press(view, "SaltWeighElectrodes")
+	check(view.draft_action(view._draft_steps()) == "salt_run" and view.draft.size() == 4, "ELEC2c a run names its work; both electrodes are weighed")
+	await elec2c_work(view, "the run")
+	var voltage := elec2c_find(view, "RunVoltage")
+	check(voltage != null and voltage.text.contains("→"), "ELEC2c start and end voltage")
+	check(elec2c_find(view, "RunCurrent") != null and elec2c_find(view, "RunCharge") != null and elec2c_find(view, "RunTemperature") != null and elec2c_find(view, "RunStopped") == null, "ELEC2c current, charge and temperature")
+	var run_text := elec2c_batch_text(view)
+	check(run_text.contains(tr("salt_panel.obs.salt_in_anode_box")) and run_text.contains(tr("salt_panel.obs.yellowish_liquid")) and run_text.contains(tr("salt_panel.section.cell")), "ELEC2c the cell as seen: " + run_text)
+	check(elec2c_find(view, "Weigh_anode") != null and elec2c_find(view, "Weigh_cathode") != null, "ELEC2c both electrodes on the balance")
+	check(met1c_text(view.records).contains(tr("saved_text.salt.electrolysis").format({"anode": tr("salt_panel.anode.carbon")})), "ELEC2c the run record names the carbon anode")
+	elec2c_clean(view, "run")
+	await elec2c_show(view, "RunVoltage", "run")
+
+	# 3. Both cell gases.
+	elec2c_choose(view.gas_choice, tr("salt_panel.name.anode_gas"), "anode gas")
+	elec2c_press(view, "SaltAnalyseGas")
+	elec2c_choose(view.gas_choice, tr("salt_panel.name.cathode_gas"), "cathode gas")
+	elec2c_press(view, "SaltAnalyseGas")
+	await elec2c_work(view, "gas analyses")
+	for suffix in ["Chlorine", "Oxygen", "CarbonDioxide", "Hydrogen"]:
+		check(elec2c_find(view, suffix) != null, "ELEC2c gas line " + suffix)
+	check(elec2c_batch_text(view).contains(tr("salt_panel.obs.gas_burns")), "ELEC2c the cathode gas burns")
+	check(met1c_text(view.records).contains(tr("saved_text.salt.gas")), "ELEC2c the gas record")
+	elec2c_clean(view, "gas")
+	await elec2c_show(view, "Chlorine", "gas")
+
+	# 4. The catholyte titrated after taking the cell apart: the first current
+	# efficiency, the claim's baseline and a prior prediction.
+	elec2c_press(view, "SaltDisassemble")
+	elec2c_choose(view.titrate_choice, tr("salt_panel.name.catholyte"), "catholyte")
+	view.titrate_grams.value = 10.0
+	elec2c_press(view, "SaltTitrate")
+	check(view.draft_action(view._draft_steps()) == "salt_titrate", "ELEC2c a titration names its work")
+	await elec2c_work(view, "catholyte titration")
+	for suffix in ["SodiumHydroxide", "SodiumChloride", "Efficiency"]:
+		check(elec2c_find(view, suffix) != null, "ELEC2c titration line " + suffix)
+	check(met1c_text(view.records).contains(tr("saved_text.salt.catholyte")), "ELEC2c the titration record")
+	elec2c_clean(view, "titration")
+	await elec2c_show(view, "Efficiency", "titration")
+	view.claim.text = "elec2c salt cell efficiency"
+	check(view.create_claim().get("ok", false), "ELEC2c claim created")
+	check(str(view.evidence_source().get("rationale", "")) == SavedText.SALT_CATHOLYTE and view.link_evidence().get("ok", false), "ELEC2c efficiency baseline linked: " + view.status.text)
+	var measured: Dictionary = view._bench().get("catholyte", {}).get("current_efficiency", {})
+	view.predicted.value = snappedf(float(measured.get("value", 0.0)) * 100.0, 0.1)
+	view.tolerance.value = 5.0
+	check(view.predicted_label.text == tr("salt_panel.predict_efficiency") % ("%.1f" % view.predicted.value), "ELEC2c the prediction label")
+	check(view.predict().get("ok", false), "ELEC2c efficiency prediction registered")
+
+	# 5. Chlorine over slaked lime and the powder's available chlorine.
+	view.lime_grams.value = 40.0
+	view.absorb_temperature.value = 35
+	view.absorb_hours.value = 4.0
+	elec2c_press(view, "SaltAbsorb")
+	elec2c_press(view, "SaltAssay")
+	check(view.draft_action(view._draft_steps()) == "salt_absorb", "ELEC2c the absorption names the work")
+	await elec2c_work(view, "bleaching powder")
+	check(elec2c_find(view, "Powder") != null and elec2c_find(view, "AvailableChlorine") != null, "ELEC2c the powder and its available chlorine")
+	check(met1c_text(view.records).contains(tr("saved_text.salt.bleach")), "ELEC2c the bleaching record")
+	elec2c_choose(view.source_choice, tr("salt_panel.name.powder"), "powder")
+	elec2c_press(view, "SaltObserveLot")
+	await elec2c_work(view, "looking at the powder")
+	check(elec2c_batch_text(view).contains(tr("salt_panel.obs.white_powder")), "ELEC2c the powder is white")
+	await view._scroll_to_results()
+	elec2c_clean(view, "bleach")
+	await elec2c_capture("bleach")
+
+	# 6. A second cell run, taken apart and titrated in one work (another
+	# method): the prediction is verified.
+	elec2c_brines(view)
+	await elec2c_work(view, "two more brines")
+	elec2c_assemble(view, tr("salt_panel.name.anode") + "（", tr("salt_panel.name.cathode") + "（", 300.0)
+	view.run_hours.value = 20.0
+	elec2c_press(view, "SaltRun")
+	elec2c_press(view, "SaltDisassemble")
+	elec2c_choose(view.titrate_choice, tr("salt_panel.name.catholyte"), "the new catholyte")
+	elec2c_press(view, "SaltTitrate")
+	await elec2c_work(view, "second cell")
+	check(elec2c_find(view, "Efficiency") != null, "ELEC2c the second current efficiency")
+	view.role.select(1)
+	check(view.link_evidence().get("ok", false), "ELEC2c efficiency validation linked: " + view.status.text)
+	var cid: int = view._claim_id()
+	check(workspace.notebook.set_hypothesis(cid, "twenty hours at 1.5 A gives about the same efficiency").get("ok", false), "ELEC2c hypothesis set")
+	var assessed: Dictionary = workspace.notebook.assess_claim(cid).get("assessment", {})
+	check(str(assessed.get("stage", "")) == "Verified", "ELEC2c efficiency claim verified: " + JSON.stringify(assessed))
+	view.role.select(0)
+	view.refresh()
+	await frames()
+	check(view.study_line.text.begins_with(str(view.View.STAGES.get("Verified", "?"))), "ELEC2c the column shows the verified stage")
+	var notebook_scroll: ScrollContainer = view.find_child("SaltNotebookScroll", true, false)
+	await view._scroll_to_results()
+	notebook_scroll.scroll_vertical = maxi(0, int(view.study_line.position.y) - 40)
+	await elec2c_capture("notebook")
+	notebook_scroll.scroll_vertical = 0
+
+	# 7. A cell charged with the used liquors: a refusal first, then a long
+	# run the supply cuts out; no current efficiency from a caustic charge.
+	elec2c_choose(view.anode_choice, tr("salt_panel.name.anode") + "（", "used anode")
+	elec2c_choose(view.cathode_choice, tr("salt_panel.name.cathode") + "（", "used cathode")
+	var catholyte := elec2c_pick_newest(view.catholyte_choice, tr("salt_panel.name.catholyte"))
+	var anolyte := elec2c_pick_newest(view.anolyte_choice, tr("salt_panel.name.anolyte"))
+	view.catholyte_grams.value = elec2c_grams_of(view, catholyte)
+	view.anolyte_grams.value = elec2c_grams_of(view, anolyte)
+	view.box_salt_grams.value = 100.0
+	elec2c_press(view, "SaltAssemble")
+	await elec2c_work(view, "assembling with used liquors")
+	var exported := str(view.session.export_json())
+	view.run_temperature.value = 101
+	elec2c_press(view, "SaltRun")
+	check(not view.request_draft().get("ok", true) and view.status.text == tr("salt_panel.refusal.temperature_range"), "ELEC2c temperature refusal: " + view.status.text)
+	check(view.session.export_json() == exported, "ELEC2c a refusal leaves the bench unchanged")
+	await view._scroll_to_results()
+	view._operations_scroll.scroll_vertical = maxi(0, int(view.draft_rows.position.y) - 30)
+	await elec2c_capture("refusal")
+	view.clear_draft()
+	for code in view.REFUSALS:
+		if code != "input":
+			check(view.refusal_text({"error": {"kind": "salt_cell", "code": code}}) != view.refusal_text({"error": {"kind": "salt_cell", "code": "input"}}), "ELEC2c refusal text for " + code)
+	view.run_temperature.value = 85
+	view.run_hours.value = 200.0
+	elec2c_press(view, "SaltRun")
+	elec2c_press(view, "SaltDisassemble")
+	elec2c_choose(view.titrate_choice, tr("salt_panel.name.catholyte"), "the last catholyte")
+	elec2c_press(view, "SaltTitrate")
+	await elec2c_work(view, "a long run")
+	var stopped := elec2c_find(view, "RunStopped")
+	check(stopped != null and stopped.text == tr("salt_panel.stopped.concentration_range"), "ELEC2c the supply cut out is told")
+	check(elec2c_find(view, "SodiumHydroxide") != null and elec2c_find(view, "Efficiency") == null, "ELEC2c no efficiency from a caustic charge")
+	elec2c_clean(view, "stopped")
+	await elec2c_show(view, "RunStopped", "stopped")
+	check(view.results.find_child("SaltBatch_3", true, false) == null, "ELEC2c at most three works are shown")
+
+	# UI3 off-main-thread estimate.
+	sandbox.background_compute = true
+	elec2c_choose(view.source_choice, tr("salt_panel.name.water"), "water")
+	elec2c_press(view, "SaltObserveLot")
+	check(not view._estimating.is_empty() and not view.draft_estimate.visible, "ELEC2c UI3 estimate runs off main thread")
+	check(await until(func(): return view._estimating.is_empty()), "ELEC2c UI3 estimate arrives")
+	check(view.draft_estimate.visible, "ELEC2c UI3 estimate is shown")
+	sandbox.background_compute = false
+	view.clear_draft()
+
+	# The electricity tabs are as before.
+	panel.tab_battery.pressed.emit()
+	await frames()
+	check(panel.elec_columns.visible and not view.visible and not (panel.find_child("AssembleDaniell", true, false) as Button).disabled, "ELEC2c the battery tab returns")
+	panel.tab_salt.pressed.emit()
+	await frames()
+
+	# Save and load preserves the salt cell bench.
+	var facility: Node = root.get_node("FacilityWorkspace")
+	if facility.ensure_data().layout.units.is_empty():
+		facility.data = load("res://scripts/facility_data.gd").new()
+		facility.data.set_scale("LAB")
+	exported = view.session.export_json()
+	check(workspace.save_workspace(SAVE).get("ok", false), "ELEC2c workspace saves")
+	var loaded: Dictionary = workspace.load_workspace(SAVE)
+	check(loaded.get("ok", false) and workspace.ensure_chlor_alkali().export_json() == exported, "ELEC2c bench identical after reload")
+	panel.get_parent().queue_free()
+	await frames()
+
+
+func elec2c_number(value: float) -> String:
+	return load("res://scripts/metallurgy_panel.gd")._number_text(value)
 
 
 ## UI4 (ui4-bench-header.md): the bench header is 「CHEMIFACTA／実験台」, the

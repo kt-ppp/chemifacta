@@ -4,6 +4,12 @@
 //! catholyte, pass chlorine over slaked lime and titrate the bleaching powder
 //! (docs/process/ELEC2b.md). The screens are ELEC2c.
 //!
+//! ELEC2c: the screen's steps may name `auto:<tag>` (the newest container of
+//! the kind when the step runs, so one work can run the cell and analyse what
+//! it makes), and the state lists the newest works' results in the order they
+//! were done. Charges shown are the ammeter reading times the time the
+//! current flowed.
+//!
 //! Returns numbers, codes, container IDs, ledger material records and what is
 //! read or seen, never a lot's composition or a backend result. The complete
 //! laboratory record stays in this backend archive and is replay-validated on
@@ -15,8 +21,9 @@ use std::sync::OnceLock;
 
 use chemifacta_lab::{
     ExperimentRecord, Lab, LabError, Measurement, ObservationKind, Operation, RecordedStep, Unit,
-    chlor_alkali::{self, ChlorAlkaliEvent, operation_seconds},
-    electro::{self, ElectroCellSlot, ElectroObservation, ElectrodeSide},
+    Warning,
+    chlor_alkali::{self, ChlorAlkaliEvaluation, ChlorAlkaliEvent, operation_seconds},
+    electro::{self, ElectroCellSlot, ElectroEvaluation, ElectroObservation, ElectrodeSide},
 };
 use godot::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -26,6 +33,24 @@ use serde_json::{Value, json};
 const CELSIUS_ZERO_K: f64 = 273.15;
 /// The bench's one salt cell.
 const CELL: &str = "ca-cell";
+const MAXIMUM_SHOWN_BATCHES: usize = 3;
+/// The steps that name a work: the first of them in it, else its first step.
+const MAIN_ACTIONS: [&str; 5] = [
+    "salt_run",
+    "salt_titrate",
+    "salt_gas",
+    "salt_assay",
+    "salt_absorb",
+];
+
+/// The steps one requested work added, and the key of its name.
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WorkBatch {
+    start: usize,
+    end: usize,
+    action: String,
+}
 
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -35,6 +60,8 @@ struct SaltCellFile {
     /// The research notebook's claim the 「研究ノート」 column works on.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     claim: Option<u64>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    works: Vec<WorkBatch>,
 }
 
 /// One step of the salt cell panel (the screen sends a JSON array of these).
@@ -258,6 +285,33 @@ fn tag_of(id: &str) -> &str {
     }
 }
 
+/// The step that made a container (0: a stock).
+fn made_in(id: &str) -> usize {
+    id.split('-')
+        .find_map(|part| part.parse::<usize>().ok())
+        .unwrap_or(0)
+}
+
+/// The newest container of a kind.
+fn newest(lab: &Lab, tag: &str) -> Option<String> {
+    lab.state()
+        .lots
+        .keys()
+        .filter(|id| tag_of(id) == tag && lot_kg(lab, id).is_some_and(|kg| kg > 0.0))
+        .max_by_key(|id| (made_in(id), (*id).clone()))
+        .cloned()
+}
+
+/// A chosen container, with `auto:<tag>` the newest of the kind; `missing`
+/// is the refusal when there is none.
+fn chosen(lab: &Lab, id: &str, missing: &'static str) -> Result<String, Fail> {
+    match id.strip_prefix("auto:") {
+        Some(tag) => newest(lab, tag).ok_or(Fail::Code(missing)),
+        None if id.is_empty() => Err(Fail::Code(missing)),
+        None => Ok(id.into()),
+    }
+}
+
 fn lot_kg(lab: &Lab, id: &str) -> Option<f64> {
     lab.state().lots.get(id)?.mass_kg(elements()).ok()
 }
@@ -346,6 +400,9 @@ fn operation(file: &mut SaltCellFile, lab: &Lab, step: &Step) -> Result<Operatio
                 .clone()
                 .filter(|s| !s.is_empty())
                 .unwrap_or_else(|| chlor_alkali::IRON_CATHODE.into());
+            let anode = chosen(lab, anode, "invalid_electrode")?;
+            let catholyte = chosen(lab, catholyte, "not_brine")?;
+            let anolyte = chosen(lab, anolyte, "not_brine")?;
             finite(&[*box_salt_g])?;
             let box_salt_kg = if *box_salt_g == 0.0 {
                 0.0
@@ -354,14 +411,14 @@ fn operation(file: &mut SaltCellFile, lab: &Lab, step: &Step) -> Result<Operatio
             };
             Operation::AssembleDiaphragmCell {
                 cell: CELL.into(),
-                anode_kg: lot_kg(lab, anode).ok_or(Fail::Code("short"))?,
-                anode: anode.clone(),
+                anode_kg: lot_kg(lab, &anode).ok_or(Fail::Code("short"))?,
+                anode,
                 cathode_kg: lot_kg(lab, &cathode).ok_or(Fail::Code("short"))?,
                 cathode,
-                catholyte_kg: grams_of(lab, catholyte, *catholyte_g)?,
-                catholyte: catholyte.clone(),
-                anolyte_kg: grams_of(lab, anolyte, *anolyte_g)?,
-                anolyte: anolyte.clone(),
+                catholyte_kg: grams_of(lab, &catholyte, *catholyte_g)?,
+                catholyte,
+                anolyte_kg: grams_of(lab, &anolyte, *anolyte_g)?,
+                anolyte,
                 box_salt: chlor_alkali::SALT.into(),
                 box_salt_kg,
             }
@@ -386,22 +443,36 @@ fn operation(file: &mut SaltCellFile, lab: &Lab, step: &Step) -> Result<Operatio
             }
         }
         Step::AnalyseGas { lot } => Operation::AnalyseCellGas {
-            gas_lot: lot.clone(),
+            gas_lot: chosen(lab, lot, "not_cell_gas")?,
         },
-        Step::WeighElectrode { side } => Operation::WeighElectroElectrode {
-            cell: CELL.into(),
-            side: match side.as_str() {
-                "anode" => ElectrodeSide::Anode,
-                "cathode" => ElectrodeSide::Cathode,
-                _ => return Err(Fail::Code("input")),
-            },
-        },
-        Step::Observe { target } => Operation::ObserveElectro {
-            target: target
-                .clone()
-                .filter(|s| !s.is_empty())
-                .unwrap_or_else(|| CELL.into()),
-        },
+        Step::WeighElectrode { side } => {
+            if !lab.state().electro_cells.contains_key(CELL) {
+                return Err(Fail::Code("no_cell"));
+            }
+            Operation::WeighElectroElectrode {
+                cell: CELL.into(),
+                side: match side.as_str() {
+                    "anode" => ElectrodeSide::Anode,
+                    "cathode" => ElectrodeSide::Cathode,
+                    _ => return Err(Fail::Code("input")),
+                },
+            }
+        }
+        Step::Observe { target } => {
+            let target = target.as_deref().unwrap_or_default();
+            if target.is_empty() || target == CELL {
+                if !lab.state().electro_cells.contains_key(CELL) {
+                    return Err(Fail::Code("no_cell"));
+                }
+                Operation::ObserveElectro {
+                    target: CELL.into(),
+                }
+            } else {
+                Operation::ObserveElectro {
+                    target: chosen(lab, target, "short")?,
+                }
+            }
+        }
         Step::Disassemble => {
             if !lab.state().electro_cells.contains_key(CELL) {
                 return Err(Fail::Code("no_cell"));
@@ -414,10 +485,13 @@ fn operation(file: &mut SaltCellFile, lab: &Lab, step: &Step) -> Result<Operatio
                 catholyte_out: Some(new_id(file, "catholyte")),
             }
         }
-        Step::TitrateCatholyte { lot, grams } => Operation::TitrateCatholyte {
-            sample_kg: grams_of(lab, lot, *grams)?,
-            lot: lot.clone(),
-        },
+        Step::TitrateCatholyte { lot, grams } => {
+            let lot = chosen(lab, lot, "not_liquor")?;
+            Operation::TitrateCatholyte {
+                sample_kg: grams_of(lab, &lot, *grams)?,
+                lot,
+            }
+        }
         Step::Absorb {
             gas,
             lime,
@@ -430,20 +504,25 @@ fn operation(file: &mut SaltCellFile, lab: &Lab, step: &Step) -> Result<Operatio
                 .clone()
                 .filter(|s| !s.is_empty())
                 .unwrap_or_else(|| chlor_alkali::SLAKED_LIME.into());
+            let lime = chosen(lab, &lime, "not_lime")?;
+            let gas = chosen(lab, gas, "no_chlorine")?;
             Operation::AbsorbChlorine {
                 lime_kg: grams_of(lab, &lime, *lime_g)?,
                 lime,
-                gas: gas.clone(),
+                gas,
                 temperature_k: temperature_c + CELSIUS_ZERO_K,
                 exposure_s: hours * 3600.0,
                 into: new_id(file, "powder"),
                 off_gas: new_id(file, "offgas"),
             }
         }
-        Step::AssayBleach { lot, grams } => Operation::AssayAvailableChlorine {
-            sample_kg: grams_of(lab, lot, *grams)?,
-            lot: lot.clone(),
-        },
+        Step::AssayBleach { lot, grams } => {
+            let lot = chosen(lab, lot, "not_lime")?;
+            Operation::AssayAvailableChlorine {
+                sample_kg: grams_of(lab, &lot, *grams)?,
+                lot,
+            }
+        }
         Step::WeighLot { lot } => Operation::WeighLot {
             lot: lot.clone(),
             instrument: electro::BALANCE.into(),
@@ -469,12 +548,50 @@ fn parse_steps(input: &str) -> Result<Vec<Step>, Fail> {
     Ok(steps)
 }
 
+fn step_action(step: &Step) -> &'static str {
+    match step {
+        Step::Brine { .. } => "salt_brine",
+        Step::Assemble { .. } => "salt_assemble",
+        Step::Run { .. } => "salt_run",
+        Step::AnalyseGas { .. } => "salt_gas",
+        Step::WeighElectrode { .. } => "salt_weigh",
+        Step::Observe { .. } => "salt_observe",
+        Step::Disassemble => "salt_disassemble",
+        Step::TitrateCatholyte { .. } => "salt_titrate",
+        Step::Absorb { .. } => "salt_absorb",
+        Step::AssayBleach { .. } => "salt_assay",
+        Step::WeighLot { .. } => "salt_weigh",
+    }
+}
+
+/// The name key of a work (the screen names its draft the same way).
+fn work_action(steps: &[Step]) -> &'static str {
+    steps
+        .iter()
+        .map(step_action)
+        .find(|a| MAIN_ACTIONS.contains(a))
+        .or_else(|| steps.first().map(step_action))
+        .unwrap_or("salt_observe")
+}
+
 fn work_on(mut file: SaltCellFile, steps: &[Step]) -> Result<(String, Vec<String>), Fail> {
     let before = serde_json::to_string(&file).map_err(reason)?;
     let mut live = None;
+    lab_of(&mut file, &mut live)?;
+    let start = self::steps(&file).len();
+    let batch = file.works.len();
     let mut stages = Vec::with_capacity(steps.len());
     for step in steps {
         run_step(&mut file, &mut live, step)?;
+        let end = self::steps(&file).len();
+        match file.works.get_mut(batch) {
+            Some(work) => work.end = end,
+            None => file.works.push(WorkBatch {
+                start,
+                end,
+                action: work_action(steps).into(),
+            }),
+        }
         stages.push(serde_json::to_string(&file).map_err(reason)?);
     }
     Ok((before, stages))
@@ -517,10 +634,31 @@ fn last_step(file: &SaltCellFile, keep: impl Fn(&Operation) -> bool) -> Option<&
     steps(file).iter().rev().find(|s| keep(&s.operation))
 }
 
-fn run_view(file: &SaltCellFile) -> Value {
-    let Some(s) = last_step(file, |o| matches!(o, Operation::RunDiaphragmCell { .. })) else {
-        return Value::Null;
-    };
+fn salt_evaluation(step: &RecordedStep) -> Option<&ChlorAlkaliEvaluation> {
+    step.result.warnings.iter().find_map(|w| match w {
+        Warning::Electro(e) => match e.as_ref() {
+            ElectroEvaluation::ChlorAlkali(e) => Some(e.as_ref()),
+            _ => None,
+        },
+        _ => None,
+    })
+}
+
+/// The charge a run passed, C: the ammeter reading times the time the current
+/// flowed.
+fn run_charge(step: &RecordedStep) -> Option<f64> {
+    let ammeter = step
+        .result
+        .measurements
+        .iter()
+        .find(|m| m.unit == Unit::Ampere)?;
+    match salt_evaluation(step) {
+        Some(ChlorAlkaliEvaluation::Run { report, .. }) => Some(ammeter.value * report.run_s),
+        _ => None,
+    }
+}
+
+fn run_of(s: &RecordedStep) -> Value {
     let Operation::RunDiaphragmCell {
         duration_s,
         anode_gas,
@@ -549,16 +687,14 @@ fn run_view(file: &SaltCellFile) -> Value {
         "voltage_end": volts.get(1),
         "current": by_unit(Unit::Ampere).first(),
         "temperature_k": by_unit(Unit::Kelvin).first(),
+        "charge_c": run_charge(s),
         "stopped": stopped,
         "anode_gas": anode_gas,
         "cathode_gas": cathode_gas,
     })
 }
 
-fn gas_view(file: &SaltCellFile) -> Value {
-    let Some(s) = last_step(file, |o| matches!(o, Operation::AnalyseCellGas { .. })) else {
-        return Value::Null;
-    };
+fn gas_of(s: &RecordedStep) -> Value {
     let Operation::AnalyseCellGas { gas_lot } = &s.operation else {
         return Value::Null;
     };
@@ -570,6 +706,7 @@ fn gas_view(file: &SaltCellFile) -> Value {
     let result = |name: &str| read_at(s, chlor_alkali::GAS_SAMPLE, name);
     json!({
         "lot": gas_lot,
+        "tag": tag_of(gas_lot),
         "holder": at(chlor_alkali::GAS_HOLDER),
         "sample": at(chlor_alkali::GAS_SAMPLE),
         "after_chlorine": at(chlor_alkali::GAS_AFTER_CHLORINE),
@@ -583,28 +720,27 @@ fn gas_view(file: &SaltCellFile) -> Value {
     })
 }
 
-fn catholyte_view(file: &SaltCellFile) -> Value {
-    let Some(s) = last_step(file, |o| matches!(o, Operation::TitrateCatholyte { .. })) else {
-        return Value::Null;
-    };
+fn catholyte_of(s: &RecordedStep) -> Value {
     let Operation::TitrateCatholyte { lot, .. } = &s.operation else {
         return Value::Null;
     };
     json!({
         "lot": lot,
+        "tag": tag_of(lot),
         "balance": read_at(s, lot, electro::BALANCE),
+        "whole": read_at(s, chlor_alkali::CATHOLYTE_WHOLE, electro::BALANCE),
         "acid_burette": read_at(s, chlor_alkali::ALKALI_TITRATION, chlor_alkali::BURETTE),
         "silver_burette": read_at(s, chlor_alkali::CHLORIDE_TITRATION, chlor_alkali::BURETTE),
         "naoh_fraction": read_at(s, "", chlor_alkali::NAOH_FRACTION),
         "nacl_fraction": read_at(s, "", chlor_alkali::NACL_FRACTION),
+        "naoh_concentration": read_at(s, "", chlor_alkali::NAOH_CONCENTRATION),
+        "nacl_concentration": read_at(s, "", chlor_alkali::NACL_CONCENTRATION),
+        "current_efficiency": read_at(s, "", chlor_alkali::CURRENT_EFFICIENCY),
         "titrated_at_once": events(s).contains(&ChlorAlkaliEvent::TitratedAtOnce),
     })
 }
 
-fn absorb_view(file: &SaltCellFile) -> Value {
-    let Some(s) = last_step(file, |o| matches!(o, Operation::AbsorbChlorine { .. })) else {
-        return Value::Null;
-    };
+fn absorb_of(s: &RecordedStep) -> Value {
     let Operation::AbsorbChlorine {
         lime,
         into,
@@ -626,17 +762,13 @@ fn absorb_view(file: &SaltCellFile) -> Value {
     })
 }
 
-fn assay_view(file: &SaltCellFile) -> Value {
-    let Some(s) = last_step(file, |o| {
-        matches!(o, Operation::AssayAvailableChlorine { .. })
-    }) else {
-        return Value::Null;
-    };
+fn assay_of(s: &RecordedStep) -> Value {
     let Operation::AssayAvailableChlorine { lot, .. } = &s.operation else {
         return Value::Null;
     };
     json!({
         "lot": lot,
+        "tag": tag_of(lot),
         "balance": read_at(s, lot, electro::BALANCE),
         "burette": read_at(s, chlor_alkali::BLEACH_TITRATION, chlor_alkali::BURETTE),
         "available_chlorine": read_at(s, "", chlor_alkali::AVAILABLE_CHLORINE),
@@ -644,15 +776,7 @@ fn assay_view(file: &SaltCellFile) -> Value {
     })
 }
 
-fn weighed_view(file: &SaltCellFile) -> Value {
-    let Some(s) = last_step(file, |o| {
-        matches!(
-            o,
-            Operation::WeighLot { .. } | Operation::WeighElectroElectrode { .. }
-        )
-    }) else {
-        return Value::Null;
-    };
+fn weighed_of(s: &RecordedStep) -> Value {
     let target = match &s.operation {
         Operation::WeighLot { lot, .. } => json!({"id": lot, "tag": tag_of(lot)}),
         Operation::WeighElectroElectrode { side, .. } => json!({
@@ -666,8 +790,10 @@ fn weighed_view(file: &SaltCellFile) -> Value {
     json!({"target": target, "reading": read_at(s, "", electro::BALANCE)})
 }
 
-fn seen_view(file: &SaltCellFile) -> Value {
-    let Some(s) = last_step(file, |o| matches!(o, Operation::ObserveElectro { .. })) else {
+/// What a look saw; of the cell also the charge passed since it was charged
+/// (from the ammeter readings and the clock).
+fn seen_of(all: &[RecordedStep], index: usize) -> Value {
+    let Some(s) = all.get(index) else {
         return Value::Null;
     };
     s.result.observations.first().map_or(Value::Null, |o| {
@@ -675,8 +801,76 @@ fn seen_view(file: &SaltCellFile) -> Value {
             ObservationKind::Electro(e) => json!(e),
             _ => Value::Null,
         };
-        json!({"id": o.vessel, "tag": tag_of(&o.vessel), "seen": seen})
+        let charge = (o.vessel == CELL).then(|| {
+            all[..index]
+                .iter()
+                .rev()
+                .take_while(|s| !matches!(s.operation, Operation::AssembleDiaphragmCell { .. }))
+                .filter_map(run_charge)
+                .sum::<f64>()
+        });
+        json!({"id": o.vessel, "tag": tag_of(&o.vessel), "seen": seen, "charge_c": charge})
     })
+}
+
+fn latest(
+    file: &SaltCellFile,
+    keep: impl Fn(&Operation) -> bool,
+    view: fn(&RecordedStep) -> Value,
+) -> Value {
+    last_step(file, keep).map_or(Value::Null, view)
+}
+
+fn seen_view(file: &SaltCellFile) -> Value {
+    let all = steps(file);
+    all.iter()
+        .rposition(|s| matches!(s.operation, Operation::ObserveElectro { .. }))
+        .map_or(Value::Null, |i| seen_of(all, i))
+}
+
+/// One work's results, in the order it was done.
+fn entries(all: &[RecordedStep], work: &WorkBatch) -> Vec<Value> {
+    let mut out = Vec::new();
+    for index in work.start..work.end.min(all.len()) {
+        let s = &all[index];
+        let (kind, data) = match &s.operation {
+            Operation::PrepareSaltBrine { into, .. } => (
+                "brine",
+                json!({"lot": into, "balance": read_at(s, into, electro::BALANCE)}),
+            ),
+            Operation::RunDiaphragmCell { .. } => ("run", run_of(s)),
+            Operation::AnalyseCellGas { .. } => ("gas", gas_of(s)),
+            Operation::TitrateCatholyte { .. } => ("catholyte", catholyte_of(s)),
+            Operation::AbsorbChlorine { .. } => ("absorb", absorb_of(s)),
+            Operation::AssayAvailableChlorine { .. } => ("assay", assay_of(s)),
+            Operation::WeighLot { .. } | Operation::WeighElectroElectrode { .. } => {
+                ("weigh", weighed_of(s))
+            }
+            Operation::ObserveElectro { .. } => ("seen", seen_of(all, index)),
+            _ => continue,
+        };
+        out.push(json!({"at": index - work.start, "kind": kind, "data": data}));
+    }
+    out
+}
+
+/// The newest works' results, newest first.
+fn batches_view(file: &SaltCellFile) -> Vec<Value> {
+    let all = steps(file);
+    file.works
+        .iter()
+        .enumerate()
+        .rev()
+        .take(MAXIMUM_SHOWN_BATCHES)
+        .map(|(index, w)| {
+            json!({
+                "action": w.action,
+                "batch_index": index,
+                "batch_count": file.works.len(),
+                "entries": entries(all, w),
+            })
+        })
+        .collect()
 }
 
 fn lots_view(lab: &Lab) -> Vec<Value> {
@@ -714,13 +908,14 @@ fn public_state(file: &SaltCellFile, lab: Option<&Lab>) -> Value {
             "elapsed_s": lab.state().elapsed_s,
             "lots": lots_view(lab),
             "cell": cell_view(lab),
-            "run": run_view(file),
-            "gas": gas_view(file),
-            "catholyte": catholyte_view(file),
-            "absorb": absorb_view(file),
-            "assay": assay_view(file),
-            "weighed": weighed_view(file),
+            "run": latest(file, |o| matches!(o, Operation::RunDiaphragmCell { .. }), run_of),
+            "gas": latest(file, |o| matches!(o, Operation::AnalyseCellGas { .. }), gas_of),
+            "catholyte": latest(file, |o| matches!(o, Operation::TitrateCatholyte { .. }), catholyte_of),
+            "absorb": latest(file, |o| matches!(o, Operation::AbsorbChlorine { .. }), absorb_of),
+            "assay": latest(file, |o| matches!(o, Operation::AssayAvailableChlorine { .. }), assay_of),
+            "weighed": latest(file, |o| matches!(o, Operation::WeighLot { .. } | Operation::WeighElectroElectrode { .. }), weighed_of),
             "seen": seen_view(file),
+            "batches": batches_view(file),
         }),
     };
     json!({"ok": true, "bench": bench, "claim": file.claim})
@@ -732,7 +927,13 @@ fn restore(input: &str) -> Result<(SaltCellFile, Option<Lab>), Fail> {
         return Err("salt cell archive too large".to_string().into());
     }
     let file: SaltCellFile = serde_json::from_str(input).map_err(reason)?;
-    if file.serial > i64::MAX as u64 {
+    let recorded = steps(&file).len();
+    if file.serial > i64::MAX as u64
+        || file
+            .works
+            .iter()
+            .any(|w| w.start > w.end || w.end > recorded)
+    {
         return Err("invalid salt cell archive".to_string().into());
     }
     let lab = file
@@ -1103,5 +1304,145 @@ mod tests {
             "invalid_electrode"
         );
         assert!(matches!(parse_steps("[]"), Err(Fail::Code("input"))));
+        // ELEC2c: nothing of the named kind is on the bench yet.
+        for (value, expected) in [
+            (
+                json!({"kind": "analyse_gas", "lot": "auto:anodegas"}),
+                "not_cell_gas",
+            ),
+            (
+                json!({"kind": "titrate_catholyte", "lot": "auto:catholyte", "grams": 10.0}),
+                "not_liquor",
+            ),
+            (
+                json!({"kind": "absorb", "gas": "auto:anodegas", "lime_g": 10.0,
+                    "temperature_c": 35.0, "hours": 1.0}),
+                "no_chlorine",
+            ),
+            (
+                json!({"kind": "assay_bleach", "lot": "auto:powder", "grams": 5.0}),
+                "not_lime",
+            ),
+            (
+                json!({"kind": "assemble", "anode": chlor_alkali::CARBON_ANODE,
+                    "catholyte": "", "catholyte_g": 500.0, "anolyte": "",
+                    "anolyte_g": 100.0, "box_salt_g": 0.0}),
+                "not_brine",
+            ),
+            (json!({"kind": "observe"}), "no_cell"),
+            (
+                json!({"kind": "weigh_electrode", "side": "anode"}),
+                "no_cell",
+            ),
+        ] {
+            assert_eq!(code(value.clone()), expected, "{value}");
+        }
+    }
+
+    /// ELEC2c: one work can charge, run, take apart and analyse what the run
+    /// made; its results come back in the order they were done.
+    #[test]
+    fn one_work_runs_and_analyses_its_own_products() {
+        let mut file = SaltCellFile::default();
+        let mut live = None;
+        lab_of(&mut file, &mut live).unwrap();
+        let (_, stages) = work_on(
+            file,
+            &steps_of(json!([
+                {"kind": "brine", "water_g": 550.0, "salt_g": 104.5},
+                {"kind": "brine", "water_g": 400.0, "salt_g": 200.0},
+            ])),
+        )
+        .unwrap();
+        let (file, live) = restore(stages.last().unwrap()).unwrap();
+        assert_eq!(
+            public_state(&file, live.as_ref())["bench"]["batches"][0]["action"],
+            "salt_brine"
+        );
+        let brines = brine_ids(&file);
+        let grams = |id: &str| lot_kg(live.as_ref().unwrap(), id).unwrap() * 1e3;
+        let (_, stages) = work_on(
+            file.clone(),
+            &steps_of(json!([
+                {"kind": "assemble", "anode": chlor_alkali::MAGNETITE_ANODE,
+                    "catholyte": brines[0], "catholyte_g": grams(&brines[0]),
+                    "anolyte": brines[1], "anolyte_g": grams(&brines[1]),
+                    "box_salt_g": 400.0},
+                {"kind": "run", "current_a": 1.5, "hours": 20.0, "temperature_c": 85.0},
+                {"kind": "analyse_gas", "lot": "auto:anodegas"},
+                {"kind": "analyse_gas", "lot": "auto:cathodegas"},
+                {"kind": "weigh_electrode", "side": "anode"},
+                {"kind": "observe"},
+                {"kind": "disassemble"},
+                {"kind": "titrate_catholyte", "lot": "auto:catholyte", "grams": 10.0},
+                {"kind": "absorb", "gas": "auto:anodegas", "lime_g": 40.0,
+                    "temperature_c": 35.0, "hours": 4.0},
+                {"kind": "assay_bleach", "lot": "auto:powder", "grams": 5.0},
+                {"kind": "observe", "target": "auto:powder"},
+            ])),
+        )
+        .unwrap();
+        let (file, live) = restore(stages.last().unwrap()).unwrap();
+        let state = public_state(&file, live.as_ref());
+        let batch = &state["bench"]["batches"][0];
+        assert_eq!(batch["action"], "salt_run");
+        assert_eq!(
+            (&batch["batch_index"], &batch["batch_count"]),
+            (&json!(1), &json!(2))
+        );
+        let entries = batch["entries"].as_array().unwrap();
+        let kinds: Vec<&str> = entries
+            .iter()
+            .map(|e| e["kind"].as_str().unwrap())
+            .collect();
+        assert_eq!(
+            kinds,
+            [
+                "run",
+                "gas",
+                "gas",
+                "weigh",
+                "seen",
+                "catholyte",
+                "absorb",
+                "assay",
+                "seen"
+            ]
+        );
+        let run = &entries[0]["data"];
+        let charge = run["charge_c"].as_f64().unwrap();
+        let ammeter = run["current"]["value"].as_f64().unwrap();
+        assert!((charge - ammeter * 72_000.0).abs() < 1e-6, "{charge}");
+        assert_eq!(entries[1]["data"]["tag"], "anodegas");
+        assert_eq!(entries[2]["data"]["residue_burns"], true);
+        assert_eq!(entries[4]["data"]["tag"], "cell");
+        assert_eq!(entries[4]["data"]["charge_c"].as_f64().unwrap(), charge);
+        let catholyte = &entries[5]["data"];
+        let efficiency = catholyte["current_efficiency"]["value"].as_f64().unwrap();
+        assert!((0.5..0.9).contains(&efficiency), "{efficiency}");
+        assert!(catholyte["whole"]["value"].as_f64().unwrap() > 0.4);
+        assert!(catholyte["naoh_concentration"]["value"].as_f64().unwrap() > 1.0);
+        assert!(catholyte["nacl_concentration"]["value"].as_f64().unwrap() > 50.0);
+        assert!(
+            entries[7]["data"]["available_chlorine"]["value"]
+                .as_f64()
+                .unwrap()
+                > 0.2
+        );
+        assert!(entries[8]["data"]["seen"]["SaltLot"].is_object());
+        for hidden in [
+            "na_mol",
+            "Evaluation",
+            "report",
+            "components",
+            "hypochlorite",
+            "catholyte_kg",
+            "caustic",
+        ] {
+            assert!(!state.to_string().contains(hidden), "{hidden}");
+        }
+        let exported = serde_json::to_string(&file).unwrap();
+        let (again, lab) = restore(&exported).unwrap();
+        assert_eq!(public_state(&again, lab.as_ref()), state);
     }
 }
