@@ -3210,7 +3210,7 @@ location_study.build_ui.notice_ammonium_sulfate,△ 価格と費用は、19 世�
 location_study.superphosphate.unestimated,過リン酸石灰の費用は、リン酸の原料を分析するまで見積もれません。
 location_study.ammonium_sulfate.unestimated_liquor,硫安の費用は、アンモニア水を分析するまで見積もれません。
 location_study.ammonium_sulfate.no_coke_ovens,この地域にコークス炉がないため、硫安の費用は見積もれません。
-location_study.superphosphate.note,硫酸は、この工場の 1 日の量を都市の市場で買ったときの平均の値段で数えています。
+location_study.superphosphate.note,リン鉱石と骨灰は市場の値段、硫酸は、この工場の 1 日の量を都市の市場で買ったときの平均の値段で数えています。
 location_study.ammonium_sulfate.note,硫酸は、この工場の 1 日の量を都市の市場で買ったときの平均の値段で数えています。
 location_study.build_details.superphosphate_button,この場所に過リン酸石灰工場を建てる
 location_study.build_details.ammonium_sulfate_button,この場所に硫安工場を建てる

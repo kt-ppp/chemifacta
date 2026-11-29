@@ -178,9 +178,9 @@ func factory_averages() -> void:
 		var price := float(purchases[0].silver_per_kg)
 		var outside := float(purchases[0].outside_share)
 		if code == "ammonia":
-			# N1: the imported sal ammoniac meets every purchase at 692.4; each
-			# lot's silver is rounded up, so the average paid is a little above.
-			check(price >= 692.4 and price < 693.4, "ammonia price %f" % price)
+			# N1: the imported sal ammoniac meets every purchase at 692.4, shown
+			# before each lot's silver is rounded up (to the µsilver per lot).
+			check(absf(price - 692.4) < 1e-3, "ammonia price %f" % price)
 			check(is_equal_approx(outside, 1.0), "ammonia all from outside")
 		else:
 			check(price > 30.75 and price < 84.56, "acid price %f" % price)
