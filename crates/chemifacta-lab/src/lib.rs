@@ -1960,6 +1960,11 @@ impl Lab {
                             "use the organic bench to take a spirit's strength".into(),
                         ));
                     }
+                    InstrumentKind::ElectricityMeter | InstrumentKind::SteamMeter => {
+                        return Err(LabError::Invalid(
+                            "the power and steam meters run on the high-pressure bench".into(),
+                        ));
+                    }
                     InstrumentKind::Balance => (
                         self.chemistry.mass(&v.inventory)? + v.spec.tare_kg - tare_kg,
                         Unit::Kilogram,

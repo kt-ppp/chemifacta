@@ -177,6 +177,10 @@ pub struct Instruments {
     pub gas_meter_half_width_m3: f64,
     pub burette_resolution_m3: f64,
     pub burette_half_width_m3: f64,
+    pub electricity_meter_resolution_kwh: f64,
+    pub electricity_meter_half_width_kwh: f64,
+    pub steam_meter_resolution_kg: f64,
+    pub steam_meter_half_width_kg: f64,
 }
 
 impl Params {

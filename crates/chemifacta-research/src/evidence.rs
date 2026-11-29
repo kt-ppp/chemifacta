@@ -643,6 +643,7 @@ impl Notebook {
         ) {
             use chemifacta_lab::ammonia_recovery::{ANALYSIS, TOWER_EFFICIENCY, TOWER_HETP};
             use chemifacta_lab::chlor_alkali as salt_lab;
+            use chemifacta_lab::high_pressure as hp_lab;
             use chemifacta_lab::organic as organic_lab;
             use chemifacta_lab::soap as soap_lab;
             use chemifacta_lab::sulfuric_acid as acid;
@@ -670,6 +671,12 @@ impl Notebook {
                     salt_lab::GAS_CARBON_DIOXIDE_SHARE,
                     salt_lab::GAS_OXYGEN_SHARE,
                     salt_lab::GAS_RESIDUE_SHARE,
+                    hp_lab::AMMONIA_FRACTION,
+                    hp_lab::WATER_FRACTION,
+                    hp_lab::CARBON_DIOXIDE_FRACTION,
+                    hp_lab::OXYGEN_FRACTION,
+                    hp_lab::HYDROGEN_FRACTION,
+                    hp_lab::RESIDUE_FRACTION,
                 ]
                 .contains(&instrument)
             };

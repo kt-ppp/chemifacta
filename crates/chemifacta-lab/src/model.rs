@@ -108,6 +108,10 @@ pub enum InstrumentKind {
     /// ORG1c: the strength of a spirit from its specific gravity (ethanol
     /// mass fraction).
     Hydrometer,
+    /// HP1c: an integrating electricity meter on a motor.
+    ElectricityMeter,
+    /// HP1c: a steam flow meter on a steam engine's supply.
+    SteamMeter,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -1290,6 +1294,8 @@ pub enum Unit {
     SpecificGravity,
     /// ELEC2c: mol per litre of liquor.
     MolPerLitre,
+    /// HP1c: an electricity meter's reading, kWh.
+    KilowattHour,
 }
 
 /// No true value or species identity is included in a measurement.

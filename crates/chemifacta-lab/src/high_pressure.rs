@@ -34,12 +34,7 @@ use chemifacta_core::{
 };
 use serde::{Deserialize, Serialize};
 
-use crate::{
-    Lab, LabError,
-    chlor_alkali::derived,
-    electro::{THERMOMETER, reading},
-    model::*,
-};
+use crate::{Lab, LabError, chlor_alkali::derived, electro::reading, model::*};
 
 /// Manifest tag of the HP1b bench (replay selects it).
 pub const MODEL_TAG: &str = "HP1b-ammonia-B2131-NASA-PR-TemkinPyzhev";
@@ -58,6 +53,10 @@ pub const BALANCE: &str = "hp-balance";
 pub const ANALYTICAL_BALANCE: &str = "hp-analytical-balance";
 pub const GAS_METER: &str = "hp-gas-meter";
 pub const BURETTE: &str = "hp-burette";
+pub const THERMOMETER: &str = "hp-thermometer";
+/// HP1c: the meters of the compressor's drive.
+pub const ELECTRICITY_METER: &str = "hp-electricity-meter";
+pub const STEAM_METER: &str = "hp-steam-meter";
 
 // Where readings are taken.
 pub const ACID_CHARGE: &str = "hp-acid-charge";
@@ -371,6 +370,22 @@ pub fn standard_bench() -> Result<Bench, LabError> {
                 InstrumentKind::Volume,
                 i.burette_resolution_m3,
                 i.burette_half_width_m3,
+            ),
+        ),
+        (
+            ELECTRICITY_METER,
+            instrument(
+                InstrumentKind::ElectricityMeter,
+                i.electricity_meter_resolution_kwh,
+                i.electricity_meter_half_width_kwh,
+            ),
+        ),
+        (
+            STEAM_METER,
+            instrument(
+                InstrumentKind::SteamMeter,
+                i.steam_meter_resolution_kg,
+                i.steam_meter_half_width_kg,
             ),
         ),
     ] {
@@ -775,6 +790,28 @@ impl Lab {
                     .map(|s| s.discharge_k)
                     .fold(0.0, f64::max);
                 reading(b, hottest, Unit::Kelvin, COMPRESSOR, THERMOMETER, r, rng)?;
+                // The drive's meter: the motor's electricity or the
+                // engine's steam over the work.
+                match drive {
+                    Drive::Electric => reading(
+                        b,
+                        energy.electric_j / 3.6e6,
+                        Unit::KilowattHour,
+                        COMPRESSOR,
+                        ELECTRICITY_METER,
+                        r,
+                        rng,
+                    )?,
+                    Drive::Steam => reading(
+                        b,
+                        energy.steam_kg,
+                        Unit::Kilogram,
+                        COMPRESSOR,
+                        STEAM_METER,
+                        r,
+                        rng,
+                    )?,
+                }
                 reading(
                     b,
                     compressed.drain_water_mol * water_kg,

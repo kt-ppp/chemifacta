@@ -3656,3 +3656,118 @@ saved_text.dyeing.dye,染色（{fibre}・{mordant}・{dyestuff}）
 saved_text.dyeing.test,堅牢度の試験（{tests}）
 saved_text.dyeing.rationale_dye,染色
 saved_text.dyeing.rationale_test,堅牢度の試験
+hp_panel.title,高圧の実験
+hp_panel.tab.source,原料のガス
+hp_panel.tab.synthesis,圧縮と合成
+hp_panel.note.flammable,水素は燃えやすく、空気と混ざると爆発します。
+hp_panel.op.wash,水で洗う
+hp_panel.op.deoxidize,酸素を除く
+hp_panel.op.burn,空気と燃やして窒素をつくる
+hp_panel.op.dry,乾かす
+hp_panel.op.compress,圧縮する
+hp_panel.op.synthesis,合成管に通す
+hp_panel.op.titrate,アンモニアを滴定する
+hp_panel.op.water,水分を量る
+hp_panel.op.analyse,ガスを分析する（Hempel）
+hp_panel.input.stages,段の数 %d
+hp_panel.input.outlet_pressure,出口の圧力 %s atm
+hp_panel.input.cooling_water,冷却水 %d ℃
+hp_panel.input.cylinder_pressure,圧力 %s atm（ボンベの圧力）
+hp_panel.input.space_velocity,空間速度 %s /時
+hp_panel.input.catalyst,触媒
+hp_panel.input.desiccant,乾燥剤
+hp_panel.input.amount,量 %s mol
+hp_panel.input.cold,冷やす温度 %d ℃
+hp_panel.input.sample,試料 %s mL
+hp_panel.input.acid,受ける酸 %s mL
+hp_panel.drive.steam,蒸気で回す
+hp_panel.drive.electric,電動機で回す
+hp_panel.name.electrolytic_hydrogen,電解の水素
+hp_panel.name.caustic_soda,固形の苛性ソーダ
+hp_panel.name.fused_catalyst,溶融した鉄の触媒
+hp_panel.name.reduced_catalyst,助触媒のない鉄の触媒
+hp_panel.name.washed,洗ったガス
+hp_panel.name.washwater,洗った後の水
+hp_panel.name.deoxidized,酸素を除いたガス
+hp_panel.name.deoxwater,酸素を除いてできた水
+hp_panel.name.burnt,燃やした後のガス
+hp_panel.name.burnwater,燃やしてできた水
+hp_panel.name.mixed,混ぜたガス
+hp_panel.name.dried,乾いたガス
+hp_panel.name.spent,使った乾燥剤
+hp_panel.name.pressed,圧縮したガス
+hp_panel.name.drain,冷却器にたまった水
+hp_panel.name.liquid,液体のアンモニア
+hp_panel.name.offgas,残りのガス
+hp_panel.name.numbered,%s %d
+hp_panel.material.reduced_iron_catalyst,還元した鉄の触媒
+hp_panel.material.dry_air,乾いた空気
+hp_panel.material.sodium_hydroxide,水酸化ナトリウム
+hp_panel.material.dinitrogen_tetroxide,四酸化二窒素
+hp_panel.seen.gas_ammonia_smell,アンモニアのにおいがする
+hp_panel.seen.gas_no_smell,においはない
+hp_panel.seen.liquid_boils_off,液が沸いて減っていく
+hp_panel.seen.drain_water,水がたまっている
+hp_panel.place.acid_charge,受けた酸
+hp_panel.place.alkali_burette,アルカリのビュレット
+hp_panel.place.off_gas,出口のガス
+hp_panel.place.receiver,受け器
+hp_panel.place.synthesis_tube,合成管
+hp_panel.place.drying_tube_before,乾燥管（前）
+hp_panel.place.drying_tube_after,乾燥管（後）
+hp_panel.place.sample_gas,試料のガス
+hp_panel.place.hempel_sample,Hempel の試料
+hp_panel.place.hempel_alkali,アルカリに吸わせた後
+hp_panel.place.hempel_pyrogallol,ピロガロールに吸わせた後
+hp_panel.place.hempel_combustion,燃やした後
+hp_panel.place.cooler_drain,冷却器の水
+hp_panel.place.compressor,圧縮機
+hp_panel.value.ammonia,アンモニア %s %%
+hp_panel.value.water,水 %s %%
+hp_panel.value.carbon_dioxide,二酸化炭素 %s %%
+hp_panel.value.oxygen,酸素 %s %%
+hp_panel.value.hydrogen,水素 %s %%
+hp_panel.value.residue,残り（窒素など） %s %%
+hp_panel.instrument.electricity_meter,積算の電力計
+hp_panel.instrument.steam_meter,蒸気の流量計
+hp_panel.instrument.gas_meter,ガスメーター
+hp_panel.reading.electricity,圧縮の電力 %s kWh
+hp_panel.reading.steam,圧縮の蒸気 %s kg
+hp_panel.holder_row,%s　%s atm・%s ℃・%s L（標準状態）
+hp_panel.refusal.input,入力を確かめてください。
+hp_panel.refusal.pressure_range,圧力が扱える範囲の外です（600 atm まで）。
+hp_panel.refusal.temperature_range,温度が扱える範囲の外です。
+hp_panel.refusal.space_velocity_range,"空間速度が扱える範囲の外です（100〜200,000 /時）。"
+hp_panel.refusal.composition_range,このガスの組成は扱える範囲の外です。
+hp_panel.refusal.explosive_mixture,水素と酸素が混ざったガスは爆発するおそれがあるため、扱えません。
+hp_panel.refusal.deoxidizer_overheats,酸素が多すぎて、脱酸素の管が焼けてしまいます。
+hp_panel.refusal.oxygen_left,酸素が残っています。先に取り除いてください。
+hp_panel.refusal.wash_water_short,洗う水が足りません。
+hp_panel.refusal.desiccant_short,乾燥剤が足りません。
+hp_panel.refusal.discharge_too_hot,圧縮した後のガスが熱くなりすぎます（200 ℃ まで）。段を増やしてください。
+hp_panel.refusal.stages_range,段の数は 1〜8 にしてください。
+hp_panel.refusal.ammonia_condenses,この条件ではアンモニアが液になるため、扱えません。
+hp_panel.refusal.carbon_dioxide,二酸化炭素が多すぎます（合成管の入口で 10 ppm まで）。
+hp_panel.refusal.no_gas,ガスがありません。
+hp_panel.refusal.inerts_accumulate,アルゴンなどがたまりすぎて、循環を続けられません。
+hp_panel.refusal.unsolved,計算が収まりませんでした。条件を変えてください。
+hp_panel.refusal.occupied,この器具は使用中です。
+hp_panel.refusal.short,材料が足りません。
+hp_panel.refusal.wrong_stock,この材料は、この操作に使えません。
+hp_panel.refusal.holder_full,入れ物がいっぱいです。
+hp_panel.refusal.rig_pressure,実験台の装置は 300 atm までです。
+hp_panel.refusal.not_catalyst,触媒を選んでください。
+hp_panel.refusal.catalyst_amount,触媒の量が扱える範囲の外です。
+hp_panel.refusal.sample_measure,試料の量が分析の範囲の外です。
+hp_panel.refusal.acid_measure,酸の量が範囲の外です。
+hp_panel.refusal.acid_short,受ける酸が足りません。
+hp_panel.refusal.ammonia_in_sample,試料にアンモニアが入っているため、この分析はできません。
+hp_panel.note.equilibrium,平衡は、理想気体に実在気体の補正（Peng–Robinson）をかけて計算しています。
+hp_panel.note.rate,反応の速さは、2 点で較正した暫定の式です。300 atm では実測より高めに出ます。
+hp_panel.note.residual,冷やした後のガスに残るアンモニアは、実測より多めに出ます。
+hp_panel.note.extrapolated,20〜300 atm の外の速さは外挿です。
+hp_panel.predict_ammonia,予測するアンモニア %s %%（出口のガス）
+saved_text.hp.synthesis,アンモニアの合成（{pressure} atm・{temperature} ℃）
+saved_text.hp.titrate,アンモニアの滴定
+saved_text.hp.water,水分の測定
+saved_text.hp.prediction_ammonia,予測するアンモニア {value} %（出口のガス）

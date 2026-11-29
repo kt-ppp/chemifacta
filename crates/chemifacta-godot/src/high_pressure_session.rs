@@ -7,7 +7,8 @@
 //! A step may name `auto:<tag>` (the newest container of the kind when the
 //! step runs, so one work can prepare a gas and use it); a step without
 //! `mol` takes the whole holder. Gas amounts shown are litres at 0 C and
-//! 1 atm (a holder's or cylinder's gauge).
+//! 1 atm (a holder's or cylinder's gauge). Made containers are numbered by
+//! kind (`hp-<tag>-<step>-<number>`).
 //!
 //! Returns numbers, codes, container IDs and what is read or seen, never a
 //! composition or a backend result. The complete laboratory record stays in
@@ -22,7 +23,8 @@ use chemifacta_core::high_pressure::{
 };
 use chemifacta_lab::{
     ExperimentRecord, Lab, LabError, Measurement, ObservationKind, Operation, RecordedStep,
-    high_pressure::{self, HighPressureObservation, operation_seconds},
+    Warning,
+    high_pressure::{self, HighPressureEvaluation, HighPressureObservation, operation_seconds},
 };
 use godot::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -176,9 +178,69 @@ fn steps(file: &HighPressureFile) -> &[RecordedStep] {
     file.experiment.as_ref().map_or(&[], |r| &r.steps[..])
 }
 
-/// A new container `hp-<tag>-<n>` (`n`: 1-based step index).
-fn new_id(file: &HighPressureFile, tag: &str) -> String {
-    format!("hp-{tag}-{}", steps(file).len() + 1)
+/// The kinds of lots a step leaves behind (never used up on this bench).
+const LOT_TAGS: [&str; 6] = [
+    "washwater",
+    "deoxwater",
+    "burnwater",
+    "spent",
+    "drain",
+    "liquid",
+];
+
+/// The containers a step's operation names for what it makes.
+fn outputs(op: &Operation) -> Vec<&str> {
+    match op {
+        Operation::HpWashGas {
+            into, water_into, ..
+        }
+        | Operation::HpDeoxidizeGas {
+            into, water_into, ..
+        }
+        | Operation::HpBurnHydrogen {
+            into, water_into, ..
+        }
+        | Operation::HpCompressGas {
+            into, water_into, ..
+        } => vec![into, water_into],
+        Operation::HpMixGases { into, .. } => vec![into],
+        Operation::HpDryGas {
+            into, spent_into, ..
+        } => vec![into, spent_into],
+        Operation::HpRunSynthesisTube {
+            liquid_into,
+            off_gas_into,
+            ..
+        } => vec![liquid_into, off_gas_into],
+        _ => Vec::new(),
+    }
+}
+
+/// A new container `hp-<tag>-<n>-<k>` (`n`: 1-based step index; `k`: the
+/// containers of the kind are numbered in the order they were made, and a
+/// used-up one keeps its number, so the screen and the research notebook
+/// call them the same). A gas holder is made by every step that names it;
+/// a lot only when something goes into it (the bench keeps it).
+fn new_id(file: &HighPressureFile, lab: &Lab, tag: &str) -> String {
+    let made = if LOT_TAGS.contains(&tag) {
+        lab.state()
+            .lots
+            .keys()
+            .filter(|id| tag_of(id) == tag)
+            .count()
+    } else {
+        steps(file)
+            .iter()
+            .flat_map(|s| outputs(&s.operation))
+            .filter(|id| tag_of(id) == tag)
+            .count()
+    };
+    format!("hp-{tag}-{}-{}", steps(file).len() + 1, made + 1)
+}
+
+/// The number a made container is called by: `k` of `hp-<tag>-<n>-<k>`.
+fn number_of(id: &str) -> Option<u32> {
+    id.strip_prefix("hp-")?.split('-').nth(2)?.parse().ok()
 }
 
 const STOCKS: [(&str, &str); 7] = [
@@ -267,8 +329,8 @@ fn operation(file: &HighPressureFile, lab: &Lab, step: &Step) -> Result<Operatio
                 water: high_pressure::WATER.into(),
                 water_kg: *water_kg,
                 water_temperature_k: water_c + CELSIUS_ZERO_K,
-                into: new_id(file, "washed"),
-                water_into: new_id(file, "washwater"),
+                into: new_id(file, lab, "washed"),
+                water_into: new_id(file, lab, "washwater"),
             }
         }
         Step::Deoxidize { gas, mol, bed_c } => {
@@ -278,8 +340,8 @@ fn operation(file: &HighPressureFile, lab: &Lab, step: &Step) -> Result<Operatio
                 gas_mol: gas_mol(lab, &gas, *mol)?,
                 gas,
                 bed_temperature_k: bed_c + CELSIUS_ZERO_K,
-                into: new_id(file, "deoxidized"),
-                water_into: new_id(file, "deoxwater"),
+                into: new_id(file, lab, "deoxidized"),
+                water_into: new_id(file, lab, "deoxwater"),
             }
         }
         Step::Burn {
@@ -300,8 +362,8 @@ fn operation(file: &HighPressureFile, lab: &Lab, step: &Step) -> Result<Operatio
                 air: high_pressure::AIR.into(),
                 air_mol: *air_mol,
                 cooling_temperature_k: cooling_c + CELSIUS_ZERO_K,
-                into: new_id(file, "burnt"),
-                water_into: new_id(file, "burnwater"),
+                into: new_id(file, lab, "burnt"),
+                water_into: new_id(file, lab, "burnwater"),
             }
         }
         Step::Mix {
@@ -316,7 +378,7 @@ fn operation(file: &HighPressureFile, lab: &Lab, step: &Step) -> Result<Operatio
                 first_mol: *first_mol,
                 second: chosen(lab, second)?,
                 second_mol: *second_mol,
-                into: new_id(file, "mixed"),
+                into: new_id(file, lab, "mixed"),
             }
         }
         Step::Dry {
@@ -337,8 +399,8 @@ fn operation(file: &HighPressureFile, lab: &Lab, step: &Step) -> Result<Operatio
                 agent: *agent,
                 stock: stock.into(),
                 agent_kg: agent_g * 1e-3,
-                into: new_id(file, "dried"),
-                spent_into: new_id(file, "spent"),
+                into: new_id(file, lab, "dried"),
+                spent_into: new_id(file, lab, "spent"),
             }
         }
         Step::Compress {
@@ -358,8 +420,8 @@ fn operation(file: &HighPressureFile, lab: &Lab, step: &Step) -> Result<Operatio
                 stages: *stages,
                 cooling_temperature_k: cooling_c + CELSIUS_ZERO_K,
                 drive: *drive,
-                into: new_id(file, "pressed"),
-                water_into: new_id(file, "drain"),
+                into: new_id(file, lab, "pressed"),
+                water_into: new_id(file, lab, "drain"),
             }
         }
         Step::Synthesis {
@@ -385,8 +447,8 @@ fn operation(file: &HighPressureFile, lab: &Lab, step: &Step) -> Result<Operatio
                 space_velocity_per_h: *space_velocity,
                 duration_s: hours * 3600.0,
                 condenser_temperature_k: condenser_c + CELSIUS_ZERO_K,
-                liquid_into: new_id(file, "liquid"),
-                off_gas_into: new_id(file, "offgas"),
+                liquid_into: new_id(file, lab, "liquid"),
+                off_gas_into: new_id(file, lab, "offgas"),
             }
         }
         Step::Titrate {
@@ -510,9 +572,19 @@ fn work_on(mut file: HighPressureFile, steps: &[Step]) -> Result<(String, Vec<St
     Ok((before, stages))
 }
 
+/// The container a reading or look names, if it is one.
+fn container(id: &str) -> Value {
+    if STOCKS.iter().any(|(s, _)| *s == id) || number_of(id).is_some() {
+        json!({"id": id, "tag": tag_of(id), "number": number_of(id)})
+    } else {
+        Value::Null
+    }
+}
+
 fn reading(m: &Measurement) -> Value {
     json!({
         "at": m.vessel,
+        "container": container(&m.vessel),
         "instrument": m.instrument,
         "value": m.value,
         "unit": m.unit,
@@ -557,13 +629,37 @@ fn entry(step: &RecordedStep) -> Option<Value> {
         }),
         _ => None,
     });
-    Some(json!({
+    let mut out = json!({
         "kind": kind,
         "request": serde_json::to_value(&step.operation).ok()?,
         "time_s": step.result.time_s,
         "readings": step.result.measurements.iter().map(reading).collect::<Vec<_>>(),
         "seen": seen,
-    }))
+    });
+    let target = step.result.observations.first().map(|o| o.vessel.as_str());
+    if let Some(target) = target {
+        out["target"] = container(target);
+    }
+    // The cylinder's pressure the tube ran at (its gauge), and whether the
+    // rate law was used outside 20-300 atm there (a property of that
+    // pressure alone).
+    if let Some((pressure_atm, extrapolated)) = synthesis_conditions(step) {
+        out["pressure_atm"] = json!(pressure_atm);
+        out["extrapolated"] = json!(extrapolated);
+    }
+    Some(out)
+}
+
+fn synthesis_conditions(step: &RecordedStep) -> Option<(f64, bool)> {
+    step.result.warnings.iter().find_map(|w| match w {
+        Warning::HighPressure(e) => match e.as_ref() {
+            HighPressureEvaluation::Synthesis {
+                feed, converted, ..
+            } => Some((feed.pressure_pa / ATM_PA, converted.pressure_extrapolated)),
+            _ => None,
+        },
+        _ => None,
+    })
 }
 
 /// The newest works' results, newest first.
@@ -596,6 +692,7 @@ fn holders_view(lab: &Lab) -> Vec<Value> {
             json!({
                 "id": id,
                 "tag": tag_of(id),
+                "number": number_of(id),
                 "pressure_atm": gas.pressure_pa / ATM_PA,
                 "temperature_c": gas.temperature_k - CELSIUS_ZERO_K,
                 "litres_stp": gas.amounts.total() * STP_MOLAR_VOLUME_M3 * 1e3,
@@ -613,6 +710,7 @@ fn lots_view(lab: &Lab) -> Vec<Value> {
             json!({
                 "id": id,
                 "tag": tag_of(id),
+                "number": number_of(id),
                 "kg": lot.mass_kg(elements()).ok(),
                 "material": lot.material,
             })
@@ -925,6 +1023,57 @@ mod tests {
         // The restored bench goes on.
         let more = steps_of(json!([{"kind": "observe", "target": "auto:offgas"}]));
         work_on(file, &more).unwrap();
+    }
+
+    #[test]
+    fn containers_are_numbered_and_results_say_where() {
+        let (_, stages) = work_on(HighPressureFile::default(), &flow()).unwrap();
+        let (file, lab) = restore(stages.last().unwrap()).unwrap();
+        let state = public_state(&file, lab.as_ref());
+        let bench = &state["bench"];
+        let ids: Vec<&str> = bench["holders"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .chain(bench["lots"].as_array().unwrap())
+            .filter_map(|c| c["id"].as_str())
+            .collect();
+        // The second drying's dried gas and the spent lime keep numbers
+        // after the first drying's.
+        assert!(ids.contains(&"hp-dried-4-2"), "{ids:?}");
+        assert!(ids.contains(&"hp-spent-4-2"), "{ids:?}");
+        assert!(ids.contains(&"hp-liquid-5-1"), "{ids:?}");
+        let dried = bench["holders"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|c| c["id"] == "hp-dried-4-2")
+            .unwrap();
+        assert_eq!(dried["number"], 2);
+        let entries = bench["batches"][0]["entries"].as_array().unwrap();
+        let synthesis = entries.iter().find(|e| e["kind"] == "synthesis").unwrap();
+        assert!((synthesis["pressure_atm"].as_f64().unwrap() - 100.0).abs() < 1e-6);
+        assert_eq!(synthesis["extrapolated"], false);
+        let observe = entries.iter().find(|e| e["kind"] == "observe").unwrap();
+        assert_eq!(observe["target"]["tag"], "liquid");
+        assert_eq!(observe["target"]["number"], 1);
+        // A lot that was never made takes no number: compressing dry gas
+        // drains nothing.
+        let again = steps_of(json!([
+            {"kind": "compress", "gas": "hp-dried-4-2", "mol": 1.0, "outlet_atm": 150.0,
+             "stages": 1, "cooling_c": 20.0, "drive": "steam"},
+        ]));
+        let (_, stages) = work_on(file, &again).unwrap();
+        let (file, lab) = restore(stages.last().unwrap()).unwrap();
+        let state = public_state(&file, lab.as_ref());
+        let compress = &state["bench"]["batches"][0]["entries"][0];
+        let meter = compress["readings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|r| r["instrument"] == "hp-steam-meter")
+            .unwrap();
+        assert_eq!(meter["unit"], "Kilogram");
     }
 
     #[test]

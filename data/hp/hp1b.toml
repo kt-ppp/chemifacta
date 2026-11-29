@@ -64,7 +64,9 @@ maximum_pressure_pa = 60795000.0
 maximum_carbon_dioxide_fraction = 1.0e-5
 
 [eos]
-# Peng-Robinson with all interaction parameters zero [simplification].
+# Peng-Robinson with all interaction parameters zero [simplification]: HP1c
+# found no NH3-H2 or NH3-N2 binary equilibrium measurements with clear terms
+# of use (docs/godot/HP1c-1.md), so none is fitted.
 # Water and carbon dioxide are left out of the equation of state and taken
 # as ideal [simplification]; above eos_ideal_below_pa they may make at most
 # this share of the gas.
@@ -180,3 +182,9 @@ gas_meter_resolution_m3 = 1.0e-6
 gas_meter_half_width_m3 = 5.0e-6
 burette_resolution_m3 = 5.0e-8
 burette_half_width_m3 = 5.0e-8
+# [provisional] HP1c: the electricity meter on the compressor's motor and
+# the steam flow meter on its engine.
+electricity_meter_resolution_kwh = 1.0e-3
+electricity_meter_half_width_kwh = 2.0e-3
+steam_meter_resolution_kg = 1.0e-2
+steam_meter_half_width_kg = 5.0e-2

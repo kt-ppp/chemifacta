@@ -545,3 +545,52 @@ fn other_benches_do_not_carry_gas_holders() {
             == 2
     );
 }
+
+#[test]
+fn the_compressors_meters_read_its_drive() {
+    use chemifacta_lab::high_pressure::{ELECTRICITY_METER, STEAM_METER};
+    let mut lab = high_pressure_lab(9).unwrap();
+    synthesis_gas(&mut lab);
+    for (drive, meter, unit, other, into) in [
+        (
+            Drive::Electric,
+            ELECTRICITY_METER,
+            Unit::KilowattHour,
+            STEAM_METER,
+            "a",
+        ),
+        (
+            Drive::Steam,
+            STEAM_METER,
+            Unit::Kilogram,
+            ELECTRICITY_METER,
+            "b",
+        ),
+    ] {
+        let r = run(
+            &mut lab,
+            Operation::HpCompressGas {
+                gas: "syngas".into(),
+                gas_mol: 10.0,
+                outlet_pressure_pa: 30.0 * ATM_PA,
+                stages: 4,
+                cooling_temperature_k: 293.15,
+                drive,
+                into: into.into(),
+                water_into: format!("{into}-water"),
+            },
+        );
+        let m = reading(&r, meter);
+        assert_eq!(m.unit, unit);
+        let HighPressureEvaluation::Compress { energy, .. } = truth(&r) else {
+            panic!("compressor truth");
+        };
+        let value = match drive {
+            Drive::Electric => energy.electric_j / 3.6e6,
+            Drive::Steam => energy.steam_kg,
+        };
+        assert!((m.value - value).abs() <= m.maximum_error, "{m:?} {value}");
+        assert!(value > 0.0);
+        assert!(r.measurements.iter().all(|m| m.instrument != other));
+    }
+}
