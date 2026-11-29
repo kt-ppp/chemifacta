@@ -4,6 +4,7 @@ pub mod ammonia_recovery;
 mod brine_adapter;
 pub mod brine_purification;
 mod chemistry;
+pub mod chlor_alkali;
 pub mod electro;
 pub mod fertilizer;
 pub mod glass;
@@ -101,6 +102,9 @@ pub struct Lab {
     /// ELEC1b electrochemistry bench (Daniell cells, series/parallel banks,
     /// water electrolysis, copper coulometer, voltmeter/ammeter/gas burette).
     electro_mode: bool,
+    /// ELEC2b salt cell, its analyses and the bleaching chamber (on the
+    /// electrochemistry bench).
+    chlor_alkali_mode: bool,
     equilibrium_settings: std::collections::BTreeMap<String, EquilibriumSettings>,
     chemistry: Chemistry,
     initial: Bench,
@@ -173,6 +177,7 @@ impl Lab {
             soap_mode: false,
             fertilizer_mode: false,
             electro_mode: false,
+            chlor_alkali_mode: false,
             formation_offset_j: 0.0,
             equilibrium_settings: Default::default(),
             seed,
@@ -385,6 +390,13 @@ impl Lab {
             .manifest
             .models
             .iter()
+            .any(|x| x == chlor_alkali::MODEL_TAG)
+        {
+            Self::new_chlor_alkali(record.initial.clone(), record.seed)?
+        } else if record
+            .manifest
+            .models
+            .iter()
             .any(|x| x == electro::MODEL_TAG)
         {
             Self::new_electro(record.initial.clone(), record.seed)?
@@ -440,6 +452,13 @@ impl Lab {
 
     pub fn replay(record: &ExperimentRecord) -> Result<Self, LabError> {
         let mut lab = if record
+            .manifest
+            .models
+            .iter()
+            .any(|x| x == chlor_alkali::MODEL_TAG)
+        {
+            Self::new_chlor_alkali(record.initial.clone(), record.seed)?
+        } else if record
             .manifest
             .models
             .iter()
@@ -1421,6 +1440,85 @@ impl Lab {
                 r,
             )?,
             Operation::ObserveElectro { target } => self.observe_electro_op(b, target, r)?,
+            Operation::PrepareSaltBrine {
+                solvent,
+                solvent_kg,
+                salt,
+                salt_kg,
+                into,
+            } => {
+                self.prepare_salt_brine_op(b, solvent, *solvent_kg, salt, *salt_kg, into, r, rng)?
+            }
+            Operation::AssembleDiaphragmCell {
+                cell,
+                anode,
+                anode_kg,
+                cathode,
+                cathode_kg,
+                catholyte,
+                catholyte_kg,
+                anolyte,
+                anolyte_kg,
+                box_salt,
+                box_salt_kg,
+            } => self.assemble_diaphragm_cell_op(
+                b,
+                cell,
+                (anode, *anode_kg),
+                (cathode, *cathode_kg),
+                (catholyte, *catholyte_kg),
+                (anolyte, *anolyte_kg),
+                (*box_salt_kg != 0.0).then_some((box_salt.as_str(), *box_salt_kg)),
+                r,
+                rng,
+            )?,
+            Operation::RunDiaphragmCell {
+                cell,
+                current_a,
+                duration_s,
+                temperature_k,
+                anode_gas,
+                cathode_gas,
+            } => self.run_diaphragm_cell_op(
+                b,
+                cell,
+                *current_a,
+                *duration_s,
+                *temperature_k,
+                anode_gas,
+                cathode_gas.as_deref(),
+                r,
+                rng,
+            )?,
+            Operation::AnalyseCellGas { gas_lot } => {
+                self.analyse_cell_gas_op(b, gas_lot, r, rng)?
+            }
+            Operation::TitrateCatholyte { lot, sample_kg } => {
+                self.titrate_catholyte_op(b, lot, *sample_kg, r, rng)?
+            }
+            Operation::AbsorbChlorine {
+                lime,
+                lime_kg,
+                gas,
+                temperature_k,
+                exposure_s,
+                into,
+                off_gas,
+            } => self.absorb_chlorine_op(
+                b,
+                lime,
+                *lime_kg,
+                gas,
+                *temperature_k,
+                *exposure_s,
+                into,
+                off_gas,
+                r,
+                rng,
+            )?,
+            Operation::AssayAvailableChlorine { lot, sample_kg } => {
+                self.assay_available_chlorine_op(b, lot, *sample_kg, r, rng)?
+            }
             Operation::ConfigureEquilibrium { vessel, settings } => {
                 if !self.brine_mode {
                     return Err(LabError::Invalid(

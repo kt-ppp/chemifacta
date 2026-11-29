@@ -25,6 +25,8 @@ pub enum HalfReaction {
     OxygenEvolution,
     CopperRedox,
     ZincRedox,
+    /// ELEC2b: 2 Cl- -> Cl2 + 2 e- (diaphragm salt cell only).
+    ChlorineEvolution,
 }
 
 #[derive(Debug, Clone, Deserialize)]

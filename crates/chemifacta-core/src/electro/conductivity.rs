@@ -246,6 +246,18 @@ fn vant_hoff(log_k_25: f64, delta_h_j: f64, temperature_k: f64) -> f64 {
         * (-delta_h_j / GAS_CONSTANT * (1.0 / temperature_k - 1.0 / REFERENCE_K)).exp()
 }
 
+/// Viscosity of water, mPa s, with the correlation of [`evaluate_conductivity`].
+pub(crate) fn water_viscosity_mpa_s(temperature_k: f64, pressure_pa: f64) -> f64 {
+    water_properties(temperature_k, pressure_pa).viscos_0_mpa_s
+}
+
+/// The ion product of water (molal activity scale) at `temperature_k`, from
+/// the PHREEQC constant and enthalpy used by [`evaluate_conductivity`].
+pub(crate) fn water_ion_product(temperature_k: f64) -> Result<f64, Error> {
+    let eq = &phreeqc_data()?.equilibria;
+    Ok(vant_hoff(eq.h2o_log_k, eq.h2o_delta_h_j, temperature_k))
+}
+
 fn calc_vm(
     sp: &PhreeqcSpecies,
     temperature_k: f64,
@@ -308,6 +320,52 @@ fn species_idx<'a>(list: &'a [PhreeqcSpecies], name: &str) -> Result<&'a Phreeqc
     list.iter()
         .find(|s| s.name == name)
         .ok_or_else(|| Error::Data(format!("missing PHREEQC conductivity species {name}")))
+}
+
+/// Volume, m3, of a solution of the free ions Na+, Cl-, OH- and H+ (mol) in
+/// `water_kg` of water, with the same PHREEQC molar volumes and water density
+/// as [`evaluate_conductivity`] but without its 5 mol/kgw limit. Only for the
+/// ELEC2b diaphragm cell's sodium chloride and hydroxide solutions, whose
+/// concentrations the caller checks against the Pitzer and ICT ranges.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn sodium_solution_volume_m3(
+    water_kg: f64,
+    na_mol: f64,
+    cl_mol: f64,
+    oh_mol: f64,
+    h_mol: f64,
+    temperature_k: f64,
+    pressure_pa: f64,
+) -> Result<f64, Error> {
+    if !(water_kg.is_finite() && water_kg > 0.0) {
+        return Err(Error::Input("a solution needs water"));
+    }
+    let phq = phreeqc_data()?;
+    let wp = water_properties(temperature_k, pressure_pa);
+    let ions = [
+        ("Na+", na_mol),
+        ("Cl-", cl_mol),
+        ("OH-", oh_mol),
+        ("H+", h_mol),
+    ];
+    let mut species = Vec::with_capacity(ions.len());
+    let mut mu = 0.0;
+    for (name, mol) in ions {
+        let s = species_idx(&phq.species, name)?;
+        let m = mol / water_kg;
+        mu += 0.5 * m * f64::from(s.charge * s.charge);
+        species.push((s, m));
+    }
+    let mut mass_g = 0.0;
+    let mut solute_cm3 = 0.0;
+    for (s, m) in &species {
+        mass_g += m * s.gfw;
+        solute_cm3 += m * calc_vm(s, temperature_k, pressure_pa, mu, &wp);
+    }
+    let density_g_cm3 =
+        wp.rho_0_g_per_cm3 * (1e3 + mass_g) / (wp.rho_0_g_per_cm3 * solute_cm3 + 1e3);
+    let litres_per_kgw = 1e-3 * (1e3 + mass_g) / density_g_cm3;
+    Ok(litres_per_kgw * water_kg * 1e-3)
 }
 
 /// Evaluate speciation, activities, viscosity, density, and specific

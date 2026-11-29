@@ -709,6 +709,64 @@ pub enum Operation {
     ObserveElectro {
         target: String,
     },
+    /// ELEC2b: make brine from water (or brine) and solid salt.
+    PrepareSaltBrine {
+        solvent: String,
+        solvent_kg: f64,
+        salt: String,
+        salt_kg: f64,
+        into: String,
+    },
+    /// ELEC2b: charge the diaphragm salt cell. `box_salt_kg` of solid salt
+    /// from `box_salt` goes into the anode box (none when 0).
+    AssembleDiaphragmCell {
+        cell: String,
+        anode: String,
+        anode_kg: f64,
+        cathode: String,
+        cathode_kg: f64,
+        catholyte: String,
+        catholyte_kg: f64,
+        anolyte: String,
+        anolyte_kg: f64,
+        box_salt: String,
+        box_salt_kg: f64,
+    },
+    /// ELEC2b: pass current from the bench supply through the salt cell held
+    /// at a temperature; the anode gas is always collected.
+    RunDiaphragmCell {
+        cell: String,
+        current_a: f64,
+        duration_s: f64,
+        temperature_k: f64,
+        anode_gas: String,
+        cathode_gas: Option<String>,
+    },
+    /// ELEC2b: absorb a sample of a cell gas in a burette.
+    AnalyseCellGas {
+        gas_lot: String,
+    },
+    /// ELEC2b: titrate a catholyte sample for caustic soda and salt.
+    TitrateCatholyte {
+        lot: String,
+        sample_kg: f64,
+    },
+    /// ELEC2b: pass the gas of a holder over `lime_kg` of slaked lime or
+    /// bleaching powder.
+    AbsorbChlorine {
+        lime: String,
+        lime_kg: f64,
+        gas: String,
+        temperature_k: f64,
+        exposure_s: f64,
+        into: String,
+        off_gas: String,
+    },
+    /// ELEC2b: available chlorine of a bleaching powder sample.
+    AssayAvailableChlorine {
+        lot: String,
+        sample_kg: f64,
+    },
     /// Per-vessel selection for the opt-in M3c adapter. Recorded and replayed.
     ConfigureEquilibrium {
         vessel: String,

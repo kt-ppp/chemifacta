@@ -7,9 +7,15 @@
 //! - Daniell cell (single, series, parallel), water electrolysis, and copper
 //!   deposition / coulometer closed in elements, charge, electric charge Q, and
 //!   first-law energy.
+//!
+//! ELEC2b adds the diaphragm salt cell and the bleaching powder chamber
+//! ([`chlor_alkali`]) with the ICT conductivity tables ([`ict`]). The ELEC1b
+//! cells above still refuse chloride and concentrated liquors.
 
 pub mod cell;
+pub mod chlor_alkali;
 pub mod conductivity;
+pub mod ict;
 pub mod kinetics;
 pub mod lots;
 pub mod params;
