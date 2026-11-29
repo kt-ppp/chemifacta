@@ -4,14 +4,20 @@
 
 use std::collections::BTreeMap;
 
-use chemifacta_core::petroleum_refining::{Cut, OilOrigin, PetroleumSample, treat};
+use chemifacta_core::{
+    ammonia_recovery::ContactorDesign,
+    petroleum_refining::{Cut, OilOrigin, PetroleumSample, data, treat},
+    sulfuric_acid::SulfurSource,
+};
 use chemifacta_lab::{
     Bench, ExperimentRecord, Lab, ObservationKind, Operation, StepResult, Unit, Warning, organic,
     petroleum::{
         self, ACID, CRUDE_NAPHTHENIC, CRUDE_PARAFFINIC, CRUDE_SOUR, PetroleumEvaluation,
         ROCK_CANNEL, ROCK_SHALE, SODA, WATER, operation_seconds, refusal_code,
     },
+    sulfuric_acid::{AbsorberDesign, LeadChamberPilotConditions},
 };
+use chemifacta_process::ProcessModel;
 
 fn run(lab: &mut Lab, op: Operation) -> StepResult {
     let before = lab.state().elapsed_s;
@@ -509,10 +515,10 @@ fn the_refiners_own_acid_washes_if_it_is_strong_enough() {
             },
         )
     };
-    // Room acid without a denitrating tower, and tower acid.
+    // Room acid without a denitrating tower, and the weakest tower acid.
     let weighed = receive(&mut lab, "room-acid", 0.645);
     assert!((reading(&weighed, "room-acid", Unit::Kilogram) - 0.5).abs() < 1e-4);
-    receive(&mut lab, "tower-acid", 0.781);
+    receive(&mut lab, "tower-acid", 0.753);
     let wash = |acid: &str| Operation::WashOilAcid {
         oil: "kerosene".into(),
         acid: acid.into(),
@@ -533,5 +539,40 @@ fn the_refiners_own_acid_washes_if_it_is_strong_enough() {
             })
             .unwrap_err();
         assert_eq!(refusal_code(&error), Some("composition"));
+    }
+}
+
+/// The lead-chamber works as the game builds them from the pilot's
+/// conditions (the defaults): with a denitrating tower their acid can wash,
+/// without one it cannot.
+#[test]
+fn the_acid_of_a_works_with_a_denitrating_tower_can_wash() {
+    let model = ProcessModel::lead_chamber().unwrap();
+    let least = data::settings()
+        .unwrap()
+        .treatment
+        .minimum_acid_mass_fraction;
+    let absorber = AbsorberDesign {
+        contactor: ContactorDesign::Packed { height_m: 2.0 },
+        stages: 0,
+    };
+    for source in [SulfurSource::Sulfur, SulfurSource::Pyrite] {
+        for glover in [false, true] {
+            for absorber in [None, Some(absorber)] {
+                let conditions = LeadChamberPilotConditions {
+                    source,
+                    glover,
+                    absorber,
+                    ..LeadChamberPilotConditions::default()
+                };
+                let settings = conditions.settings(&model).unwrap();
+                let strength = settings.solve(&model).unwrap().2.product_acid_mass_fraction;
+                assert_eq!(
+                    strength >= least,
+                    glover,
+                    "{source:?} {glover} {absorber:?}: {strength}"
+                );
+            }
+        }
     }
 }

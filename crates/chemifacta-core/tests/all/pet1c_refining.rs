@@ -477,14 +477,23 @@ fn the_treatment_wants_distillate_the_right_order_and_the_sourced_dose() {
         )),
         "not_distillate"
     );
-    assert_eq!(
-        code(treat::wash_acid(
-            &kerosene,
-            &stock::acid_lot(1.0, 0.6),
-            right
-        )),
-        "acid_weak"
-    );
+    for weak in [0.6, 0.739] {
+        assert_eq!(
+            code(treat::wash_acid(
+                &kerosene,
+                &stock::acid_lot(1.0, weak),
+                right
+            )),
+            "acid_weak"
+        );
+    }
+    // At the limit a weaker acid serves, and more of it is needed for the
+    // same H2SO4.
+    let least = settings().treatment.minimum_acid_mass_fraction;
+    close(least, 0.74, 1e-12);
+    let kg = dose_kg(&kerosene, range, least);
+    assert!(kg > right);
+    treat::wash_acid(&kerosene, &stock::acid_lot(1.0, least), kg).unwrap();
     assert_eq!(
         code(treat::wash_acid(&kerosene, &soda(), right)),
         "not_acid"
