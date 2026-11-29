@@ -14,6 +14,7 @@ mod cer1d_kilns;
 mod conservation;
 mod elec1b_electro;
 mod elec2b_chlor_alkali;
+mod elec2d_works;
 mod fat1b_soap;
 mod fat1d_works;
 mod foundations;

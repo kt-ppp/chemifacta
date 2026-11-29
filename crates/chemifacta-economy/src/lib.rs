@@ -29,7 +29,7 @@ mod iron_market;
 pub use iron_market::{COMPONENT as PIG_IRON, IncumbentBand, PigIronSettings, PigIronView};
 mod ceramics_market;
 pub use ceramics_market::{
-    GLASS, GlassGrade, GlassGradeSettings, LIME, Ware, WareSettings, WareView,
+    AVAILABLE_CHLORINE, GLASS, GlassGrade, GlassGradeSettings, LIME, Ware, WareSettings, WareView,
 };
 mod fertilizer_market;
 pub use fertilizer_market::{
@@ -482,7 +482,9 @@ enum Command {
         settings: WareSettings,
     },
     /// CER1d: sell glass (by weight, its grades: code → kg) or quicklime (by
-    /// weight, no grades) at a region's city market.
+    /// weight, no grades) at a region's city market. ELEC2d: bleaching powder
+    /// (by weight; grades: its available chlorine fraction) or caustic soda
+    /// (by pure NaOH, no grades).
     SellWare {
         ware: Ware,
         region: u32,
@@ -1841,7 +1843,13 @@ fn apply(data: &mut SaveData, command: &Command) -> Result<ResultData, EconomyEr
         } => {
             let mut quote = ware_quote(data, *ware, *region, *kg, grades)?;
             quote.transport_days = *transport_days;
-            ceramics_market::record_sale(data, *ware, *region, *kg)?;
+            let market_kg = match ware {
+                Ware::BleachingPowder => {
+                    ceramics_market::reference_strength_kg(data, *kg, grades)?.0
+                }
+                _ => *kg,
+            };
+            ceramics_market::record_sale(data, *ware, *region, market_kg)?;
             settle_sale(data, quote, LedgerCategory::Sale)
         }
         Command::EnsureFertilizerMarkets { soil_by_region } => {
@@ -2625,15 +2633,18 @@ fn ware_quote(
     kg: f64,
     grades: &BTreeMap<String, f64>,
 ) -> Result<MarketQuote, EconomyError> {
-    let (base_price_per_kg, demand_price_coefficient) =
-        ceramics_market::quote(data, ware, region, kg)?;
-    let quality_coefficient = match ware {
-        Ware::Glass => ceramics_market::glass_grade_coefficient(data, grades)?,
-        Ware::Lime => {
-            require(grades.is_empty(), "quicklime has no grades")?;
-            1.0
+    // ELEC2d: bleaching powder is traded as powder of the reference
+    // strength; the quality coefficient carries its own strength.
+    let (market_kg, quality_coefficient) = match ware {
+        Ware::Glass => (kg, ceramics_market::glass_grade_coefficient(data, grades)?),
+        Ware::Lime | Ware::Caustic => {
+            require(grades.is_empty(), "this ware has no grades")?;
+            (kg, 1.0)
         }
+        Ware::BleachingPowder => ceramics_market::reference_strength_kg(data, kg, grades)?,
     };
+    let (base_price_per_kg, demand_price_coefficient) =
+        ceramics_market::quote(data, ware, region, market_kg)?;
     let value = base_price_per_kg * kg * demand_price_coefficient * quality_coefficient;
     require(
         value.is_finite() && value >= 0.0 && value < MAX_MONEY as f64,

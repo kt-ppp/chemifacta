@@ -509,7 +509,19 @@ func _draw_reports() -> void:
 	for works: Variant in _data.get("works", []):
 		var pos := _position(works)
 		if _on_map(pos):
-			_draw_works_mark(_screen(pos), str((works as Dictionary).get("kind", "")))
+			var kind := str((works as Dictionary).get("kind", ""))
+			# ELEC2d: a power house stands in its loads' cell: its ☆ moves
+			# aside so both marks show.
+			var shift := Vector2(-15, -9) if kind == "power_house" and _shares_point(pos) else Vector2.ZERO
+			_draw_works_mark(_screen(pos) + shift, kind)
+
+
+## Whether another works than a power house lies within a terrain cell of `pos`.
+func _shares_point(pos: Vector2) -> bool:
+	for works: Variant in _data.get("works", []):
+		if str((works as Dictionary).get("kind", "")) != "power_house" and _position(works).distance_to(pos) < 250.0:
+			return true
+	return false
 
 
 ## MET1d-1.1: a works' mark beside the mines' ◇: △ logging camp, □ charcoal
@@ -533,6 +545,23 @@ func _draw_works_mark(center: Vector2, kind: String) -> void:
 			points = PackedVector2Array([center + Vector2(7, 0), center + Vector2(-6, -6), center + Vector2(-6, 6), center + Vector2(7, 0)])
 		_:
 			points = PackedVector2Array([center + Vector2(0, -7), center + Vector2(7, 0), center + Vector2(0, 7), center + Vector2(-7, 0), center + Vector2(0, -7)])
+	if kind == "power_house":
+		# ELEC2d: ☆ power house.
+		var star := PackedVector2Array()
+		for index in range(11):
+			var radius := 9.0 if index % 2 == 0 else 3.8
+			star.append(center + Vector2.from_angle(-PI / 2.0 + PI * index / 5.0) * radius)
+		draw_polyline(star, Color("11151B"), 4.5, true)
+		draw_polyline(star, ACCENT, 1.6, true)
+		return
+	if kind == "chlor_alkali_works":
+		# ELEC2d: ◈ salt electrolysis works (a ◇ around a small ◆; ◇ alone is a
+		# planned survey).
+		var outer := PackedVector2Array([center + Vector2(0, -8), center + Vector2(8, 0), center + Vector2(0, 8), center + Vector2(-8, 0), center + Vector2(0, -8)])
+		draw_polyline(outer, Color("11151B"), 4.5, true)
+		draw_polyline(outer, ACCENT, 1.6, true)
+		draw_colored_polygon(PackedVector2Array([center + Vector2(0, -3.5), center + Vector2(3.5, 0), center + Vector2(0, 3.5), center + Vector2(-3.5, 0)]), ACCENT)
+		return
 	if kind == "glassworks":
 		# CER1d: ◎ glassworks (two rings, dark edge as the ◇).
 		for radius: float in [7.0, 3.0]:

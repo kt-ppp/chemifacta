@@ -28,21 +28,54 @@ use crate::{
 
 pub const GLASS: &str = "glass";
 pub const LIME: &str = "lime";
+/// ELEC2d: the salt electrolysis works' wares.
+pub const BLEACHING_POWDER: &str = "bleaching_powder";
+pub const CAUSTIC: &str = "caustic_soda";
 
-/// The two wares.
+/// The wares (glass and lime of CER1d; bleaching powder and caustic soda of
+/// ELEC2d, whose market model is the same).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Ware {
     Glass,
     Lime,
+    BleachingPowder,
+    /// Caustic soda by its pure NaOH.
+    Caustic,
 }
 
 impl Ware {
+    pub const ALL: [Self; 4] = [
+        Self::Glass,
+        Self::Lime,
+        Self::BleachingPowder,
+        Self::Caustic,
+    ];
     pub fn code(self) -> &'static str {
         match self {
             Self::Glass => GLASS,
             Self::Lime => LIME,
+            Self::BleachingPowder => BLEACHING_POWDER,
+            Self::Caustic => CAUSTIC,
         }
+    }
+}
+
+/// ELEC2d: the key of a bleaching powder sale's quality (its available
+/// chlorine, mass fraction), carried where a glass sale carries its grades.
+pub const AVAILABLE_CHLORINE: &str = "available_chlorine";
+
+/// ELEC2d decision 2: the incumbents' causticizing cost per kg of NaOH, from
+/// the city's soda ash price.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CausticizingCost {
+    pub soda_ash_kg_per_kg: f64,
+    pub other_silver_per_kg: f64,
+}
+impl CausticizingCost {
+    pub fn silver_per_kg(&self, soda_ash_price: f64) -> f64 {
+        self.soda_ash_kg_per_kg * soda_ash_price + self.other_silver_per_kg
     }
 }
 
@@ -170,6 +203,13 @@ pub struct WareSettings {
     /// Glass: the grade coefficients.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub grade: Option<GlassGradeSettings>,
+    /// Bleaching powder: the available chlorine the price refers to.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reference_available_chlorine: Option<f64>,
+    /// Caustic soda: the incumbents' causticizing cost (the reference price
+    /// of the day).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub causticizing: Option<CausticizingCost>,
 }
 
 #[derive(Deserialize)]
@@ -180,15 +220,39 @@ struct SettingsFile {
     lime: WareSettings,
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ChlorAlkaliFile {
+    schema_version: u32,
+    bleaching_powder: WareSettings,
+    caustic: WareSettings,
+}
+
 impl WareSettings {
     pub fn bundled(ware: Ware) -> Result<Self, EconomyError> {
-        let file: SettingsFile =
-            toml::from_str(include_str!("../../../data/economy/glass-lime.toml"))
-                .map_err(|e| EconomyError::Invalid(e.to_string()))?;
-        require(file.schema_version == 1, "glass and lime settings schema")?;
+        let invalid = |e: toml::de::Error| EconomyError::Invalid(e.to_string());
         let settings = match ware {
-            Ware::Glass => file.glass,
-            Ware::Lime => file.lime,
+            Ware::Glass | Ware::Lime => {
+                let file: SettingsFile =
+                    toml::from_str(include_str!("../../../data/economy/glass-lime.toml"))
+                        .map_err(invalid)?;
+                require(file.schema_version == 1, "glass and lime settings schema")?;
+                match ware {
+                    Ware::Glass => file.glass,
+                    _ => file.lime,
+                }
+            }
+            Ware::BleachingPowder | Ware::Caustic => {
+                let file: ChlorAlkaliFile = toml::from_str(include_str!(
+                    "../../../data/economy/chlor-alkali-market.toml"
+                ))
+                .map_err(invalid)?;
+                require(file.schema_version == 1, "chlor-alkali market schema")?;
+                match ware {
+                    Ware::BleachingPowder => file.bleaching_powder,
+                    _ => file.caustic,
+                }
+            }
         };
         settings.validate(ware)?;
         Ok(settings)
@@ -200,13 +264,30 @@ impl WareSettings {
                 .all()
                 .iter()
                 .all(|x| x.is_finite() && (0.0..=1.0).contains(x) && *x > 0.0),
-            (Ware::Lime, None) => true,
+            (Ware::Lime | Ware::BleachingPowder | Ware::Caustic, None) => true,
             _ => false,
         };
         let soda_ok = match (ware, self.soda_ash_kg_per_person_year) {
             (Ware::Glass, Some(s)) => s.is_finite() && s > 0.0 && s < self.kg_per_person_year,
-            (Ware::Lime, None) => true,
+            // A kg of caustic takes more than a kg of soda ash.
+            (Ware::Caustic, Some(s)) => s.is_finite() && s > 0.0,
+            (Ware::Lime | Ware::BleachingPowder, None) => true,
             _ => false,
+        };
+        let chlorine_ok = match (ware, self.reference_available_chlorine) {
+            (Ware::BleachingPowder, Some(f)) => f.is_finite() && (0.05..1.0).contains(&f),
+            (Ware::BleachingPowder, None) => false,
+            (_, f) => f.is_none(),
+        };
+        let causticizing_ok = match (ware, self.causticizing) {
+            (Ware::Caustic, Some(c)) => {
+                c.soda_ash_kg_per_kg.is_finite()
+                    && c.soda_ash_kg_per_kg > 0.0
+                    && c.other_silver_per_kg.is_finite()
+                    && c.other_silver_per_kg >= 0.0
+            }
+            (Ware::Caustic, None) => false,
+            (_, c) => c.is_none(),
         };
         require(
             self.reference_price_per_kg.is_finite()
@@ -226,8 +307,10 @@ impl WareSettings {
                         && b.cost_high_ratio <= 100.0
                 })
                 && grade_ok
-                && soda_ok,
-            "invalid glass or lime market settings",
+                && soda_ok
+                && chlorine_ok
+                && causticizing_ok,
+            "invalid ware market settings",
         )
     }
 
@@ -294,6 +377,8 @@ fn slot(data: &SaveData, ware: Ware) -> Option<&WareMarkets> {
     match ware {
         Ware::Glass => m.glass.as_ref(),
         Ware::Lime => m.lime.as_ref(),
+        Ware::BleachingPowder => m.bleaching_powder.as_ref(),
+        Ware::Caustic => m.caustic.as_ref(),
     }
 }
 
@@ -302,6 +387,8 @@ fn slot_mut(data: &mut SaveData, ware: Ware) -> Option<&mut WareMarkets> {
     match ware {
         Ware::Glass => m.glass.as_mut(),
         Ware::Lime => m.lime.as_mut(),
+        Ware::BleachingPowder => m.bleaching_powder.as_mut(),
+        Ware::Caustic => m.caustic.as_mut(),
     }
 }
 
@@ -367,13 +454,15 @@ pub(crate) fn adopt(
     match ware {
         Ware::Glass => state.glass = markets,
         Ware::Lime => state.lime = markets,
+        Ware::BleachingPowder => state.bleaching_powder = markets,
+        Ware::Caustic => state.caustic = markets,
     }
     Ok(())
 }
 
 /// A newly opened city joins at its equilibrium.
 pub(crate) fn open_city(data: &mut SaveData, region: u32) {
-    for ware in [Ware::Glass, Ware::Lime] {
+    for ware in Ware::ALL {
         if let Some(m) = slot_mut(data, ware) {
             let curve = m.settings.curve();
             m.markets
@@ -397,14 +486,15 @@ pub(crate) fn view(
     let d0 = demand(data, &m.settings, region)?;
     let curve = m.settings.curve();
     let capacity = m.settings.capacity_ratio() * d0;
+    let p0 = reference_price(data, &m.settings, region)?;
     Ok(Some(WareView {
         ware: ware.code().into(),
         region,
         population: population(data, region).unwrap_or(0),
-        reference_price_per_kg: m.settings.reference_price_per_kg,
+        reference_price_per_kg: p0,
         demand_kg_per_day: d0,
         supplied_today_kg: day.today_kg,
-        marginal_price_per_kg: m.settings.reference_price_per_kg * curve.price(day.today_kg / d0),
+        marginal_price_per_kg: p0 * curve.price(day.today_kg / d0),
         incumbent_capacity_kg_per_day: capacity,
         incumbent_supply_previous_day_kg: day.incumbent_utilization_previous_day * capacity,
         incumbent_utilization_previous_day: day.incumbent_utilization_previous_day,
@@ -428,7 +518,47 @@ pub(crate) fn quote(
     require(kg.is_finite() && kg > 0.0, "invalid sale quantity")?;
     let d0 = demand(data, &m.settings, region)?;
     let coefficient = m.settings.curve().lot_coefficient(day.today_kg, kg, d0)?;
-    Ok((m.settings.reference_price_per_kg, coefficient))
+    Ok((reference_price(data, &m.settings, region)?, coefficient))
+}
+
+/// A ware's reference price of the day: caustic soda's is the incumbents'
+/// causticizing cost at the city's soda ash price.
+fn reference_price(
+    data: &SaveData,
+    settings: &WareSettings,
+    region: u32,
+) -> Result<f64, EconomyError> {
+    Ok(match settings.causticizing {
+        Some(c) => crate::market::city_price_per_kg(data, region, "Na2CO3")?
+            .map_or(settings.reference_price_per_kg, |p| c.silver_per_kg(p)),
+        None => settings.reference_price_per_kg,
+    })
+}
+
+/// ELEC2d: a bleaching powder sale's kg of powder of the reference
+/// strength: its mass times its available chlorine over the reference.
+pub(crate) fn reference_strength_kg(
+    data: &SaveData,
+    kg: f64,
+    grades: &BTreeMap<String, f64>,
+) -> Result<(f64, f64), EconomyError> {
+    let m = slot(data, Ware::BleachingPowder)
+        .ok_or_else(|| EconomyError::Invalid("the market has not started".into()))?;
+    let reference = m
+        .settings
+        .reference_available_chlorine
+        .ok_or_else(|| EconomyError::Invalid("bleaching powder reference".into()))?;
+    let fraction = grades
+        .get(AVAILABLE_CHLORINE)
+        .copied()
+        .filter(|f| grades.len() == 1 && f.is_finite() && (0.0..1.0).contains(f))
+        .ok_or_else(|| EconomyError::Invalid("bleaching powder strength".into()))?;
+    require(
+        fraction > 0.0,
+        "bleaching powder without available chlorine",
+    )?;
+    let coefficient = fraction / reference;
+    Ok((kg * coefficient, coefficient))
 }
 
 /// The grade coefficient of a pool of glass (code → kg) under the captured
@@ -464,7 +594,7 @@ pub(crate) fn record_sale(
 /// price, then a new day. After the soda-ash market's close (its curve read
 /// the glass incumbents of the previous day).
 pub(crate) fn close_day(data: &mut SaveData, region: u32) -> Result<(), EconomyError> {
-    for ware in [Ware::Glass, Ware::Lime] {
+    for ware in Ware::ALL {
         let Some(m) = slot(data, ware) else {
             continue;
         };
@@ -483,14 +613,31 @@ pub(crate) fn close_day(data: &mut SaveData, region: u32) -> Result<(), EconomyE
     Ok(())
 }
 
-/// The glass market's link into a city's soda-ash demand of reference
-/// `soda_demand` kg/day: `(baseline_share, firm_incumbent_share)`.
+/// The glass and caustic markets' links into a city's soda-ash demand of
+/// reference `soda_demand` kg/day: `(baseline_share, firm_incumbent_share)`.
 pub(crate) fn glass_soda_terms(
     data: &SaveData,
     region: u32,
     soda_demand: f64,
 ) -> Result<Option<(f64, f64)>, EconomyError> {
-    let Some(m) = slot(data, Ware::Glass) else {
+    let mut linked = None;
+    for ware in [Ware::Glass, Ware::Caustic] {
+        let Some((share, firm)) = ware_soda_terms(data, ware, region, soda_demand)? else {
+            continue;
+        };
+        let (s, f) = linked.unwrap_or((0.0, 0.0));
+        linked = Some((s + share, f + firm));
+    }
+    Ok(linked)
+}
+
+fn ware_soda_terms(
+    data: &SaveData,
+    ware: Ware,
+    region: u32,
+    soda_demand: f64,
+) -> Result<Option<(f64, f64)>, EconomyError> {
+    let Some(m) = slot(data, ware) else {
         return Ok(None);
     };
     let Some(day) = m.markets.get(&region) else {
@@ -499,7 +646,7 @@ pub(crate) fn glass_soda_terms(
     let soda_per_person = m
         .settings
         .soda_ash_kg_per_person_year
-        .ok_or_else(|| EconomyError::Invalid("glass soda-ash link".into()))?;
+        .ok_or_else(|| EconomyError::Invalid("soda-ash link".into()))?;
     let people = population(data, region)
         .ok_or_else(|| EconomyError::Invalid(format!("no city market in region {region}")))?;
     let days = days_per_year(data)?;
@@ -507,14 +654,14 @@ pub(crate) fn glass_soda_terms(
         soda_demand.is_finite() && soda_demand > 0.0,
         "invalid soda-ash demand",
     )?;
-    // The glass share of the city's soda ash; at most 99 % of it (only a
+    // The ware's share of the city's soda ash; at most 99 % of it (only a
     // city whose soda-ash multiplier is below 0.49 would reach it).
-    let glass_part = (people as f64 * soda_per_person / days).min(0.99 * soda_demand);
-    let glass_demand = demand(data, &m.settings, region)?;
-    let incumbent_glass =
-        day.incumbent_utilization_previous_day * m.settings.capacity_ratio() * glass_demand;
-    let firm = incumbent_glass * soda_per_person / m.settings.kg_per_person_year;
-    Ok(Some((glass_part / soda_demand, firm / soda_demand)))
+    let part = (people as f64 * soda_per_person / days).min(0.99 * soda_demand);
+    let ware_demand = demand(data, &m.settings, region)?;
+    let incumbents =
+        day.incumbent_utilization_previous_day * m.settings.capacity_ratio() * ware_demand;
+    let firm = incumbents * soda_per_person / m.settings.kg_per_person_year;
+    Ok(Some((part / soda_demand, firm / soda_demand)))
 }
 
 #[allow(dead_code)]

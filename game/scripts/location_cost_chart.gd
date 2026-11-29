@@ -13,6 +13,9 @@ static var IRON_NAMES: Array:
 	get:
 		return [str(TranslationServer.translate("location_cost_chart.names.names")), str(TranslationServer.translate("location_cost_chart.names.names_2")), str(TranslationServer.translate("location_cost_chart.names.names_4")), str(TranslationServer.translate("location_cost_chart.names.names_6")), str(TranslationServer.translate("ledger.categories.wages")), str(TranslationServer.translate("ledger.categories.upkeep")), str(TranslationServer.translate("location_study.iron.capital"))]
 const IRON_COLORS := [Color("3BC4B0"), Color("F0B44A"), Color("E3769C"), Color("5FB4F0"), Color("8E9CFF"), Color("A8D46F"), Color("C9A0F0")]
+## ELEC2d.1: the salt electrolysis works' 「陽極の取り替え」 beside the upkeep.
+const ANODE_ROW := 6
+const ANODE_COLOR := Color("C9C26B")
 var groups: Dictionary = {}
 var total := 0.0
 var keys: Array = KEYS
@@ -35,6 +38,13 @@ func set_costs(item: Dictionary) -> void:
 	keys = IRON_KEYS if iron else KEYS
 	names = IRON_NAMES if iron else NAMES
 	colors = IRON_COLORS if iron else COLORS
+	if iron and groups.has("anodes"):
+		keys = IRON_KEYS.duplicate()
+		names = IRON_NAMES.duplicate()
+		colors = IRON_COLORS.duplicate()
+		keys.insert(ANODE_ROW, "anodes")
+		names.insert(ANODE_ROW, str(TranslationServer.translate("location_study.caustic.anodes")))
+		colors.insert(ANODE_ROW, ANODE_COLOR)
 	total = float(item.get("total_cost_per_t", 0.0))
 	_relayout()
 

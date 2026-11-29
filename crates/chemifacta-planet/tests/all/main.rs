@@ -4,6 +4,7 @@ mod bal3;
 mod cer1d_glassworks;
 mod coal_forest;
 mod config;
+mod elec2d_works;
 mod fat1d_soapworks;
 mod markets;
 mod met1b2_lots;

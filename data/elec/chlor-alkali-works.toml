@@ -1,0 +1,14 @@
+# ELEC2d: the first-generation cell house (docs/design/elec2-chloralkali.md,
+# 「ELEC2d の追加の決定」 2). Everything is PROVISIONAL [暫定]. Kept apart from
+# chlor-alkali.toml, whose bytes the ELEC2b laboratory records fingerprint.
+schema_version = 1
+classification = "provisional"
+
+[cell_house]
+# One cell: 0.91 m2 of diaphragm at 150 A/m2, about 137 A (ELEC2a 5.1 PILOT).
+cell_area_m2 = 0.91
+# Draw-off strength of the catholyte (design: 1-2 mol/L).
+minimum_draw_mol_per_l = 1.0
+maximum_draw_mol_per_l = 2.0
+# Catholyte water of the template batch per m2; sets only the batch's length.
+template_water_kg_per_m2 = 20.0

@@ -1,0 +1,80 @@
+# ELEC2d: on-site power houses (POW1a option B; docs/process/ELEC2a.md 4 and
+# 5.3, docs/design/elec2-chloralkali.md ELEC2d). Construction costs are on a
+# wage basis (about 50 silver per dollar; the gold parity would be about 3.3
+# times more, ELEC2a 4.2). Everything here is PROVISIONAL [暫定].
+schema_version = 1
+classification = "provisional"
+
+[boiler]
+# Share of the fuel's heat of combustion that raises steam. 5.5 kg steam per
+# kg of the game's coal (25.8 MJ/kg) at 2.57 MJ per kg of steam (ELEC2a 4.1,
+# 5.3) is about 0.55.
+efficiency = 0.5478
+steam_enthalpy_j_per_kg = 2.57e6
+# Heat given back by 1 kg of exhaust steam condensing at about 100 C, J/kg,
+# and the share of it a pan can use.
+exhaust_latent_j_per_kg = 2.257e6
+exhaust_usable_share = 0.9
+# Feed water drawn per kg of steam: the rest (blowdown) goes back to the
+# river with the dissolved matter of the feed.
+blowdown_share = 0.05
+
+# ELEC2a 5.3: A single cylinder, exhausting to air; B Corliss single,
+# exhausting to air; C compound, condensing. Steam kg per kWh of direct
+# current at full load.
+[engine.single_exhaust]
+minimum_kw = 10
+maximum_kw = 40
+steam_kg_per_kwh = 25.0
+cooling_water_m3_per_kwh = 0.0
+makeup_share = 1.0
+exhaust_heat = true
+silver_per_kw = 18000
+crew = 3
+# [load, engine steam rate / full-load rate, engine and generator efficiency]:
+# the steam rate of ELEC2a table 60 (Gebhardt, Corliss simple) [A uses B's
+# table] and the efficiencies of Gebhardt fig. 193.
+part_load = [[0.25, 1.493, 0.53], [0.5, 1.055, 0.69], [1.0, 1.0, 0.83]]
+
+[engine.corliss]
+minimum_kw = 40
+maximum_kw = 100
+steam_kg_per_kwh = 17.0
+cooling_water_m3_per_kwh = 0.0
+makeup_share = 1.0
+exhaust_heat = true
+silver_per_kw = 12000
+crew = 6
+part_load = [[0.25, 1.493, 0.53], [0.5, 1.055, 0.69], [1.0, 1.0, 0.83]]
+
+[engine.compound]
+minimum_kw = 100
+maximum_kw = 200
+steam_kg_per_kwh = 13.0
+cooling_water_m3_per_kwh = 0.9
+# Condensed and returned: 95 %; the rest is made up.
+makeup_share = 0.05
+exhaust_heat = false
+silver_per_kw = 10000
+crew = 6
+# ELEC2a table 64 (Gebhardt, Corliss compound condensing).
+part_load = [[0.25, 1.556, 0.53], [0.5, 1.119, 0.69], [1.0, 1.0, 0.83]]
+
+[water_wheel]
+minimum_kw = 10
+maximum_kw = 200
+# Machinery per rated kW of direct current; the weir and canal from the site.
+machine_silver_per_kw = 6000
+# Civil works per kW: min(maximum, base + per_slope / slope).
+civil_base_silver_per_kw = 4000
+civil_silver_per_kw_times_slope = 150
+civil_maximum_silver_per_kw = 34000
+crew = 3
+# Iron turbine and direct-coupled generator.
+turbine_efficiency = 0.78
+generator_efficiency = 0.90
+# The head: this share of the fall to the river cell `reach_cells` downstream.
+reach_cells = 4
+head_share = 0.9
+# Share of the natural daily flow the canal may take.
+intake_share = 0.5

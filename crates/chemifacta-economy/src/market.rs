@@ -133,6 +133,11 @@ pub(crate) struct MarketState {
     pub(crate) glass: Option<crate::ceramics_market::WareMarkets>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) lime: Option<crate::ceramics_market::WareMarkets>,
+    /// ELEC2d: bleaching powder and caustic soda.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) bleaching_powder: Option<crate::ceramics_market::WareMarkets>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) caustic: Option<crate::ceramics_market::WareMarkets>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) fertilizer: Option<crate::fertilizer_market::FertilizerMarkets>,
     /// FAT1d: wash-based soap market and feedstock pools.
@@ -165,6 +170,8 @@ impl MarketState {
             pig_iron: None,
             glass: None,
             lime: None,
+            bleaching_powder: None,
+            caustic: None,
             fertilizer: settings.fertilizer.as_ref().map(|f| {
                 crate::fertilizer_market::new_home(settings.default_population, f)
                     .expect("validated fertilizer market settings")
@@ -640,6 +647,24 @@ pub struct MarketView {
     /// started, all consumed by the city's buyers. Absent for P7 products.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub consumed_kg: Option<f64>,
+}
+
+/// A city's marginal price of a product today, silver per pure kg (None:
+/// the city does not trade it).
+pub(crate) fn city_price_per_kg(
+    data: &SaveData,
+    region: u32,
+    component: &str,
+) -> Result<Option<f64>, EconomyError> {
+    let views = if region == 1 {
+        views(data)
+    } else {
+        city_views(data, region)?
+    };
+    Ok(views
+        .into_iter()
+        .find(|v| v.component == component)
+        .map(|v| v.marginal_price_per_kg))
 }
 
 pub(crate) fn views(data: &SaveData) -> Vec<MarketView> {

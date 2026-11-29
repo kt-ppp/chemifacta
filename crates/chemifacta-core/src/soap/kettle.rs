@@ -403,6 +403,25 @@ pub fn salt_out(
     })
 }
 
+/// ELEC2d: boil and grain a kettle whose liquor already holds the salt (bought
+/// cell liquor), with none weighed in.
+pub(crate) fn salt_out_dissolved(
+    kettle: &Lot,
+    elements: &ElementTable,
+) -> Result<SaltResult, Error> {
+    let k = Amounts::of(kettle, elements)?;
+    if total(&k.soap) + k.fat_chains() <= 0.0 {
+        return Err(Error::Input("nothing to salt out"));
+    }
+    let boil = boil(kettle, MATERIAL_SALTED, "salt-out", elements)?;
+    let graining = graining(&Amounts::of(&boil.product, elements)?, elements)?;
+    Ok(SaltResult {
+        boil,
+        graining,
+        salt_mol: 0.0,
+    })
+}
+
 /// Time salting out needs: the boil with salt and the rest, s.
 pub fn salt_seconds(rest_s: f64) -> Result<f64, Error> {
     Ok(params()?.salting.boil_s + rest_s.max(0.0))

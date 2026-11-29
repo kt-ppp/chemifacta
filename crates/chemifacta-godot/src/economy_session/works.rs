@@ -22,7 +22,7 @@ use chemifacta_economy::{
 use chemifacta_planet::{PlanetError, RegionNumber};
 use chemifacta_world::{Position, Region};
 
-fn works_refusal(error: PlanetError) -> MineRefusal {
+pub(super) fn works_refusal(error: PlanetError) -> MineRefusal {
     use chemifacta_economy::EconomyError;
     match error {
         PlanetError::Regional(RegionalError::Works(r)) => {
@@ -39,7 +39,7 @@ fn works_refusal(error: PlanetError) -> MineRefusal {
         other => MineRefusal::Other(crate::planet_view::refusal(other)),
     }
 }
-fn works_response(result: Result<Value, MineRefusal>) -> VarDictionary {
+pub(super) fn works_response(result: Result<Value, MineRefusal>) -> VarDictionary {
     match result {
         Ok(v) => dictionary(v),
         Err(MineRefusal::Code(mut code)) => {
@@ -49,10 +49,10 @@ fn works_response(result: Result<Value, MineRefusal>) -> VarDictionary {
         Err(MineRefusal::Other(refusal)) => planet_response(Err(refusal)),
     }
 }
-fn region_arg(region: i64) -> Result<RegionNumber, String> {
+pub(super) fn region_arg(region: i64) -> Result<RegionNumber, String> {
     region_number(region)
 }
-fn id_arg(id: i64) -> Result<u64, String> {
+pub(super) fn id_arg(id: i64) -> Result<u64, String> {
     u64::try_from(id).map_err(err)
 }
 fn kind_arg(kind: &GString) -> Result<WorksKind, MineRefusal> {
@@ -66,7 +66,7 @@ fn grams_arg(tonnes_per_day: f64) -> Result<u64, MineRefusal> {
     }
     Ok((tonnes_per_day * 1e6).round() as u64)
 }
-fn position_arg(x_m: i64, z_m: i64) -> Result<Position, String> {
+pub(super) fn position_arg(x_m: i64, z_m: i64) -> Result<Position, String> {
     Ok(Position {
         x_m: u32::try_from(x_m).map_err(err)?,
         z_m: u32::try_from(z_m).map_err(err)?,
@@ -99,8 +99,10 @@ fn furnace_arg(
         },
     })
 }
+/// The refusal of a fuel code the screen does not offer.
+pub(super) const KILN_FUEL_ERROR: &str = "invalid_kiln";
 /// CER1d: a kiln fuel code from the screen (`coal`, `charcoal`, `wood`).
-fn kiln_fuel_arg(fuel: &GString) -> Result<KilnFuel, MineRefusal> {
+pub(super) fn kiln_fuel_arg(fuel: &GString) -> Result<KilnFuel, MineRefusal> {
     kiln_fuel_code(&fuel.to_string())
 }
 fn kiln_fuel_code(fuel: &str) -> Result<KilnFuel, MineRefusal> {
@@ -238,6 +240,7 @@ fn ware_arg(ware: &GString) -> Result<chemifacta_economy::Ware, MineRefusal> {
     match ware.to_string().as_str() {
         "glass" => Ok(chemifacta_economy::Ware::Glass),
         "lime" => Ok(chemifacta_economy::Ware::Lime),
+        "bleaching_powder" => Ok(chemifacta_economy::Ware::BleachingPowder),
         _ => Err(MineRefusal::Other(Refusal::from(err("ware")))),
     }
 }
@@ -300,8 +303,8 @@ fn pig_iron_view(economy: &chemifacta_economy::Economy, n: RegionNumber) -> Valu
         _ => Value::Null,
     }
 }
-fn quote_view(q: &WorksQuote, n: RegionNumber) -> Value {
-    json!({
+pub(super) fn quote_view(q: &WorksQuote, n: RegionNumber) -> Value {
+    let mut v = json!({
         "region": n,
         "kind": q.kind.code(),
         "t_per_day": q.grams_per_day as f64 / 1e6,
@@ -326,7 +329,9 @@ fn quote_view(q: &WorksQuote, n: RegionNumber) -> Value {
             "curing_days": sp.curing_days,
         })),
         "soap": q.soap.as_ref().map(soap_view),
-    })
+    });
+    super::electro_works::quote_extras(&mut v, q);
+    v
 }
 fn record_view(w: &Works) -> Value {
     let Some(r) = &w.last else {
@@ -338,7 +343,7 @@ fn record_view(w: &Works) -> Value {
         .map(|(item, kg)| (item.clone(), json!(kg / 1000.0)))
         .collect();
     let charcoal = r.outputs_kg.get(works::CHARCOAL).copied().unwrap_or(0.0);
-    json!({
+    let mut v = json!({
         "day": r.day,
         "input_t": r.input_kg / 1000.0,
         "outputs_t": outputs,
@@ -434,10 +439,14 @@ fn record_view(w: &Works) -> Value {
             "causticizers": s.causticizers,
             "heat_total_mj": s.heat_total_j / 1e6,
             "exit_c": s.exit_k - 273.15,
+            // ELEC2d: bought caustic soda in the batch, t of NaOH.
+            "caustic_naoh_t": s.caustic_naoh_kg / 1000.0,
         })),
-    })
+    });
+    super::electro_works::record_extras(&mut v, w);
+    v
 }
-fn works_view(
+pub(super) fn works_view(
     w: &Works,
     industry: &RegionalIndustry,
     region: &Region,
@@ -554,6 +563,7 @@ fn works_view(
         v["has_scrubber"] = json!(w.has_scrubber);
         v["scrubber_silver"] = json!(settings.scrubber_silver(w.grams_per_day).unwrap_or(0));
     }
+    super::electro_works::state_extras(&mut v, w);
     if w.kind == WorksKind::CharcoalKiln {
         v["temperatures"] = json!(
             region
@@ -619,6 +629,8 @@ impl EconomySession {
                 "ambient_c": ambient_c(region),
                 "furnace_limits": furnace_limits(WorksSettings::bundled().map_err(err)?),
                 "ammonium_sulfate_limits": ammonium_sulfate_limits(WorksSettings::bundled().map_err(err)?),
+                // ELEC2d: the power house and cell house forms.
+                "elec_limits": super::electro_works::limits(),
             }))
         })())
     }
@@ -1021,6 +1033,10 @@ impl EconomySession {
                 // CER1d: the glass and lime markets, the form's limit.
                 "glass_market": ware_view(planet.economy(), chemifacta_economy::Ware::Glass, n),
                 "lime_market": ware_view(planet.economy(), chemifacta_economy::Ware::Lime, n),
+                // ELEC2d.
+                "bleaching_powder_market": ware_view(planet.economy(), chemifacta_economy::Ware::BleachingPowder, n),
+                "caustic_market": ware_view(planet.economy(), chemifacta_economy::Ware::Caustic, n),
+                "elec_limits": super::electro_works::limits(),
                 "fertilizer_market": fertilizer_view(planet.economy(), n),
                 "max_part_t_per_t": f64::from(settings.glass.max_part_kg_per_t) / 1000.0,
                 "superphosphate_limits": {
@@ -1450,12 +1466,23 @@ impl EconomySession {
             let planet = self.assembled(&world)?;
             let quote = planet.quote_ware(n, ware).map_err(works_refusal)?;
             let freight = planet.ware_sale_freight(n, ware).map_err(works_refusal)?;
-            Ok(json!({"ok": true, "region": n, "ware": ware.code(),
+            let mut v = json!({"ok": true, "region": n, "ware": ware.code(),
                 "mass_kg": quote.mass_kg.value, "amount": quote.amount,
                 "freight_silver": freight,
                 "quality_coefficient": quote.quality_coefficient,
                 "price_per_kg": quote.base_price_per_kg * quote.demand_price_coefficient
-                    * quote.quality_coefficient}))
+                    * quote.quality_coefficient});
+            // ELEC2d.1: bleaching powder's strength, which sets its quality.
+            if ware == chemifacta_economy::Ware::BleachingPowder {
+                let state = planet.region(n).map_err(crate::planet_view::refusal)?;
+                let grades = state.industry().bleach_grades().map_err(err)?;
+                v["available_chlorine_percent"] = json!(
+                    grades
+                        .get(chemifacta_economy::AVAILABLE_CHLORINE)
+                        .map(|f| f * 100.0)
+                );
+            }
+            Ok(v)
         })())
     }
 
@@ -2680,6 +2707,8 @@ mod tests {
             superphosphate: None,
             ammonium_sulfate: None,
             soap: None,
+            power: None,
+            chlor_alkali: None,
             haul_silver: 0,
             wages_silver: 0,
         });
@@ -2911,7 +2940,10 @@ mod tests {
                     causticizers: 2,
                     heat_total_j: 1.0e8,
                     exit_k: 450.0,
+                    caustic_naoh_kg: 0.0,
                 }),
+                power: None,
+                chlor_alkali: None,
                 haul_silver: 10,
                 wages_silver: 60,
             }),
@@ -2922,6 +2954,8 @@ mod tests {
             ammonium_sulfate: None,
             has_scrubber: false,
             soapworks: None,
+            power: None,
+            chlor_alkali: None,
         };
         let rv = record_view(&w);
         let fuel_per_t = rv["soap"]["fuel_t_per_t"].as_f64().unwrap();
