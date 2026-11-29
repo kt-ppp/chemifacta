@@ -1021,6 +1021,16 @@ static func operation_text(operation: Variant) -> String:
 		"MeasureSpiritStrength": return str(TranslationServer.translate("organic_panel.measure_strength"))
 		"CalculateStillStages": return str(TranslationServer.translate("organic_panel.calculate_stages"))
 		"ObserveOrganic": return str(TranslationServer.translate("ceramics_panel.observe"))
+		# ORG1d-2 「有機の実験」の染色: the tab's buttons.
+		"CutCloth": return str(TranslationServer.translate("dyeing_panel.op.cut"))
+		"OilCloth": return str(TranslationServer.translate("dyeing_panel.op.oil"))
+		"MordantCloth": return str(TranslationServer.translate("dyeing_panel.op.mordant"))
+		"DyeCloth": return str(TranslationServer.translate("dyeing_panel.op.dye"))
+		"SoapCloth": return str(TranslationServer.translate("dyeing_panel.work.soap"))
+		"TestLightFastness": return str(TranslationServer.translate("dyeing_panel.op.light_test"))
+		"TestWashingFastness": return str(TranslationServer.translate("dyeing_panel.op.washing_test"))
+		"TestRubbingFastness": return str(TranslationServer.translate("dyeing_panel.op.rubbing_test"))
+		"ObserveDye": return str(TranslationServer.translate("dyeing_panel.op.observe"))
 		# ELEC2c 「食塩の電気分解」: the tab's buttons.
 		"PrepareSaltBrine": return str(TranslationServer.translate("salt_panel.prepare_brine"))
 		"AssembleDiaphragmCell": return str(TranslationServer.translate("salt_panel.assemble"))
@@ -1057,6 +1067,9 @@ static func observation_text(kind: Variant, vessel: String = "") -> String:
 		# ELEC1c: what is seen on the electricity bench (cell or lot).
 		if name == "Electro" and kind[name] is Dictionary:
 			return elec_observation_text(vessel_name(vessel), kind[name])
+		# ORG1d-2: a cloth, a bath or a fastness test of the dyeing bench.
+		if name == "Dye" and kind[name] is Dictionary:
+			return dye_observation_text(vessel_name(vessel), kind[name])
 		# ORG1e: what is seen of a lot on the organic bench.
 		if name == "Organic" and kind[name] is Dictionary:
 			return organic_observation_text(vessel_name(vessel), kind[name])
@@ -1537,6 +1550,8 @@ static func vessel_name(id: String) -> String:
 	if not organic.is_empty(): return organic
 	var salt := salt_vessel(id)
 	if not salt.is_empty(): return salt
+	var dyeing := dye_vessel(id)
+	if not dyeing.is_empty(): return dyeing
 	# CH1c-2: a lead-chamber works' daily readout (「鉛室」).
 	if id.begins_with("acid-factory-") or (id.begins_with("region-") and id.contains("-acid-factory-")):
 		return str(TranslationServer.translate("sulfuric_panel.lead_chamber"))
@@ -1635,6 +1650,164 @@ static func salt_cell_lines(cell: Dictionary, charge_c: Variant) -> Array:
 	return lines
 
 
+## ORG1d-2: the dyeing bench's words, by the codes of the dyeing core.
+## Stocks have fixed IDs (`dye-<code>`); what is made on the bench is
+## `dyeing-<tag>-<n>-<k>`, numbered `k` in the order made.
+const DYE_STOCKS := {
+	"dye-wool": "dyeing_panel.name.wool_stock", "dye-cotton": "dyeing_panel.name.cotton_stock",
+	"dye-madder": "dyeing_panel.name.madder", "dye-alizarin-paste": "dyeing_panel.name.alizarin_paste",
+	"dye-aluminium-sulphate": "dyeing_panel.name.aluminium_sulphate", "dye-potash-alum": "dyeing_panel.name.potash_alum",
+	"dye-green-vitriol": "dyeing_panel.name.green_vitriol", "dye-tartar": "dyeing_panel.name.tartar",
+	"dye-lime-acetate": "dyeing_panel.name.lime_acetate", "dye-chalk": "dyeing_panel.name.chalk",
+	"dye-olive-oil": "dyeing_panel.name.olive_oil", "dye-soap": "dyeing_panel.name.soap",
+	"dye-soda-crystals": "dyeing_panel.name.soda_crystals", "dye-water": "organic_panel.name.water",
+	"dye-soda-ash": "ceramics_panel.name.soda_ash", "dye-waste": "dyeing_panel.name.waste",
+}
+const DYE_MADE := {
+	"cloth": "dyeing_panel.name.cloth", "piece": "dyeing_panel.name.piece",
+	"oil": "dyeing_panel.name.oil_liquor", "mordant": "dyeing_panel.name.mordant_liquor",
+	"bath": "dyeing_panel.name.dye_bath", "soap": "dyeing_panel.name.soap_liquor",
+}
+const DYE_NUMBERED := {"cloth": "dyeing_panel.name.cloth_numbered", "piece": "dyeing_panel.name.piece_numbered"}
+const DYE_FIBRES := {"wool": "dyeing_panel.fibre.wool", "cotton": "dyeing_panel.fibre.cotton"}
+const DYE_MORDANTS := {"none": "dyeing_panel.mordant.none", "alum": "dyeing_panel.mordant.alum", "iron": "dyeing_panel.mordant.iron"}
+const DYE_STUFFS := {"madder": "dyeing_panel.name.madder", "alizarin_paste": "dyeing_panel.name.alizarin_paste"}
+const DYE_SHADES := {
+	"pale_brown_drab_stain": "dyeing_panel.shade.pale_brown_drab_stain",
+	"fugitive_orange_brown": "dyeing_panel.shade.fugitive_orange_brown",
+	"brownish_red": "dyeing_panel.shade.brownish_red",
+	"brighter_brownish_red": "dyeing_panel.shade.brighter_brownish_red",
+	"very_bluish_red": "dyeing_panel.shade.very_bluish_red",
+	"poor_dull_red": "dyeing_panel.shade.poor_dull_red",
+	"dark_brown": "dyeing_panel.shade.dark_brown",
+	"purplish_brown": "dyeing_panel.shade.purplish_brown",
+	"hardly_dyed": "dyeing_panel.shade.hardly_dyed",
+	"red_before_clearing": "dyeing_panel.shade.red_before_clearing",
+	"turkey_red": "dyeing_panel.shade.turkey_red",
+	"turkey_red_brilliant": "dyeing_panel.shade.turkey_red_brilliant",
+	"purple_or_lilac": "dyeing_panel.shade.purple_or_lilac",
+	"not_described": "dyeing_panel.shade.not_described",
+}
+const DYE_BATHS := {
+	"oil_emulsion": "dyeing_panel.bath.oil_emulsion", "mordant": "dyeing_panel.bath.mordant",
+	"dye_bath": "dyeing_panel.bath.dye_bath", "soap": "dyeing_panel.bath.soap", "waste": "dyeing_panel.bath.waste",
+}
+const DYE_TESTS := {"light": "dyeing_panel.test.light", "washing": "dyeing_panel.test.washing", "rubbing": "dyeing_panel.test.rubbing"}
+const DYE_STATEMENTS := {
+	"light_fugitive": "dyeing_panel.statement.light_fugitive",
+	"light_fast": "dyeing_panel.statement.light_fast",
+	"fast_to_milling_with_soap": "dyeing_panel.statement.fast_to_milling_with_soap",
+	"fast_to_boiling_soap": "dyeing_panel.statement.fast_to_boiling_soap",
+	"bluer_by_milling": "dyeing_panel.statement.bluer_by_milling",
+	"prone_to_rub": "dyeing_panel.statement.prone_to_rub",
+	"fast_to_boiling_alkali": "dyeing_panel.statement.fast_to_boiling_alkali",
+}
+## The old books, as cited beside what they say.
+const DYE_BOOKS := {"hummel-1885": "Hummel 1885", "knecht-1893": "Knecht 1893", "matthews-1920": "Matthews 1920"}
+
+
+static func _dye_word(table: Dictionary, code: String) -> String:
+	return str(TranslationServer.translate(table[code])) if table.has(code) else ""
+
+
+## A made container's name: cloths and test pieces carry their number, and so
+## do the baths (「染浴 2」); `number` null gives the kind alone.
+static func dye_made_name(tag: String, number: Variant = null) -> String:
+	if number == null: return _dye_word(DYE_MADE, tag)
+	if DYE_NUMBERED.has(tag):
+		return str(TranslationServer.translate(DYE_NUMBERED[tag])) % int(number)
+	var kind := _dye_word(DYE_MADE, tag)
+	return str(TranslationServer.translate("dyeing_panel.name.liquor_numbered")) % [kind, int(number)] if not kind.is_empty() else ""
+
+
+## A dyeing bench container's name; empty for any other vessel.
+static func dye_vessel(id: String) -> String:
+	if DYE_STOCKS.has(id): return str(TranslationServer.translate(DYE_STOCKS[id]))
+	if not id.begins_with("dyeing-"): return ""
+	var parts := id.split("-")
+	if parts.size() < 4 or not parts[3].is_valid_int(): return ""
+	return dye_made_name(parts[1], int(parts[3]))
+
+
+## 「Hummel 1885 p. 346」: the book and the page of a statement.
+static func dye_citation(source: Variant, locator: Variant) -> String:
+	var book := str(DYE_BOOKS.get(str(source), ""))
+	var place := str(locator) if locator != null else ""
+	var at := place.find("pp. ")
+	if at < 0: at = place.find("p. ")
+	if at >= 0: place = place.substr(at)
+	return (book + " " + place).strip_edges()
+
+
+## 「色：茶色がかった赤（Hummel 1885 pp. 345-346）」.
+static func dye_colour_line(shade: Variant) -> String:
+	if not shade is Dictionary: return ""
+	var word := _dye_word(DYE_SHADES, str(shade.get("shade", "")))
+	var line: String
+	if shade.get("source") == null:
+		line = str(TranslationServer.translate("dyeing_panel.result.colour_unsourced")) % word
+	else:
+		line = str(TranslationServer.translate("dyeing_panel.result.colour")) % [word, dye_citation(shade.source, shade.get("locator"))]
+	if bool(shade.get("brightened", false)):
+		line += str(TranslationServer.translate("dyeing_panel.result.brightened"))
+	return line
+
+
+## What a cloth is by what was done to it: 「木綿・油・明礬・茜の根」.
+static func dye_cloth_state(fibre: String, oiled: bool, mordant: String, dyestuff: String) -> String:
+	var parts: Array[String] = [_dye_word(DYE_FIBRES, fibre)]
+	if oiled: parts.append(str(TranslationServer.translate("dyeing_panel.name.olive_oil")))
+	if not mordant.is_empty(): parts.append(_dye_word(DYE_MORDANTS, mordant))
+	if not dyestuff.is_empty(): parts.append(_dye_word(DYE_STUFFS, dyestuff))
+	return str(TranslationServer.translate("dyeing_panel.state_separator")).join(PackedStringArray(parts))
+
+
+static func _dye_pair(name: String, text: String) -> String:
+	return str(TranslationServer.translate("dyeing_panel.result.pair")) % [name, text]
+
+
+## 「染浴 1：色はほとんど残っていない、根の残りがある」; the kind of liquid is
+## named where the container's name does not say it.
+static func dye_bath_line(name: String, seen: Dictionary) -> String:
+	var parts: Array[String] = []
+	var kind := _dye_word(DYE_BATHS, str(seen.get("kind", "")))
+	if not kind.is_empty() and not name.begins_with(kind): parts.append(kind)
+	parts.append(str(TranslationServer.translate("dyeing_panel.bath.coloured" if bool(seen.get("coloured", false)) else "dyeing_panel.bath.clear")))
+	if bool(seen.get("root_residue", false)):
+		parts.append(str(TranslationServer.translate("dyeing_panel.bath.root_residue")))
+	return _dye_pair(name, str(TranslationServer.translate("dyeing_panel.list_separator")).join(PackedStringArray(parts)))
+
+
+## What the old books say of a tested piece, one line per statement.
+static func dye_fastness_lines(result: Dictionary) -> Array:
+	var test := _dye_word(DYE_TESTS, str(result.get("test", "")))
+	if not bool(result.get("documented_conditions", false)):
+		return [_dye_pair(test, str(TranslationServer.translate("dyeing_panel.statement.other_conditions")))]
+	var lines: Array = []
+	for statement: Dictionary in result.get("statements", []):
+		lines.append(str(TranslationServer.translate("dyeing_panel.result.fastness")) % [test, _dye_word(DYE_STATEMENTS, str(statement.get("code", ""))), dye_citation(statement.get("source"), statement.get("locator"))])
+	if lines.is_empty():
+		lines.append(_dye_pair(test, str(TranslationServer.translate("dyeing_panel.statement.none"))))
+	return lines
+
+
+## A dyeing observation as the notebook shows it.
+static func dye_observation_text(name: String, seen: Dictionary) -> String:
+	if seen.get("cloth") is Dictionary:
+		var cloth: Dictionary = seen.cloth
+		var line := dye_colour_line(cloth.get("shade"))
+		if not line.is_empty(): return name + "　" + line
+		var mordant := str(cloth.mordant) if cloth.get("mordant") != null else ""
+		return _dye_pair(name, dye_cloth_state(str(cloth.get("fibre", "")), bool(cloth.get("oiled", false)), mordant, ""))
+	if seen.get("liquor") is Dictionary:
+		return dye_bath_line(name, seen.liquor)
+	if seen.get("fastness") is Dictionary:
+		var lines := dye_fastness_lines(seen.fastness)
+		lines.append(str(TranslationServer.translate("dyeing_panel.note.test_result")))
+		return name + "\n" + "\n".join(PackedStringArray(lines))
+	return ""
+
+
 ## ORG1e: the organic bench's containers, `organic-<tag>-<n>` (receivers,
 ## flasks and samples `organic-<tag>-<n>-<k>`); empty for any other vessel.
 static func organic_vessel(id: String) -> String:
@@ -1723,6 +1896,7 @@ static func instrument_name(id: String) -> String:
 		"elec-thermometer": str(TranslationServer.translate("elec_panel.instrument.thermometer")),
 		"elec-gas-burette": str(TranslationServer.translate("elec_panel.instrument.gas_burette")),
 		# ORG1e: the organic bench's instruments and derived readings.
+		"dye-balance": str(TranslationServer.translate("research_notebook.instrument_name.balance")),
 		"organic-balance": str(TranslationServer.translate("research_notebook.instrument_name.balance")),
 		"organic-thermometer": str(TranslationServer.translate("research_notebook.instrument_name.thermometer")),
 		"organic-hydrometer": str(TranslationServer.translate("saved_text.organic.gravity")),

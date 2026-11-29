@@ -3479,3 +3479,159 @@ salt_panel.name.cathode_gas_numbered,陰極のガス %d
 salt_panel.name.anolyte_numbered,陽極の側の液 %d
 salt_panel.name.catholyte_numbered,陰極の側の液 %d
 salt_panel.name.powder_numbered,さらし粉 %d
+dyeing_panel.tab,染色
+dyeing_panel.section.cloth,布を用意する
+dyeing_panel.section.dye,媒染と染色
+dyeing_panel.section.test,堅牢度の試験
+dyeing_panel.name.wool_stock,羊毛の原反
+dyeing_panel.name.cotton_stock,木綿の原反
+dyeing_panel.name.madder,茜の根
+dyeing_panel.name.alizarin_paste,アリザリンのペースト（20 %）
+dyeing_panel.name.aluminium_sulphate,硫酸アルミニウム
+dyeing_panel.name.potash_alum,カリ明礬
+dyeing_panel.name.green_vitriol,緑礬
+dyeing_panel.name.tartar,酒石
+dyeing_panel.name.lime_acetate,酢酸石灰
+dyeing_panel.name.chalk,白亜
+dyeing_panel.name.olive_oil,油
+dyeing_panel.name.soap,石けん
+dyeing_panel.name.soda_crystals,ソーダ結晶
+dyeing_panel.name.cloth,布
+dyeing_panel.name.cloth_numbered,布 %d
+dyeing_panel.name.piece,試験片
+dyeing_panel.name.piece_numbered,試験片 %d
+dyeing_panel.name.oil_liquor,油の液
+dyeing_panel.name.mordant_liquor,媒染の液
+dyeing_panel.name.dye_bath,染浴
+dyeing_panel.name.soap_liquor,石けんの液
+dyeing_panel.name.waste,廃液
+dyeing_panel.name.liquor_numbered,%s %d
+dyeing_panel.op.cut,布を切る
+dyeing_panel.op.oil,油を引く
+dyeing_panel.op.mordant,媒染する
+dyeing_panel.op.dye,染める
+dyeing_panel.op.brighten,艶を出す
+dyeing_panel.op.soap,石けんで洗う
+dyeing_panel.op.turkey_red,トルコ赤の仕上げをする
+dyeing_panel.op.light_test,光の試験
+dyeing_panel.op.washing_test,洗濯の試験
+dyeing_panel.op.rubbing_test,摩擦の試験
+dyeing_panel.op.observe,観察する
+dyeing_panel.work.mordant,媒染
+dyeing_panel.work.soap,石けんの仕上げ
+dyeing_panel.work.observe,観察
+dyeing_panel.note.oil,トルコ赤と鉄の木綿は、先に油を引きます。
+dyeing_panel.input.fibre,繊維
+dyeing_panel.fibre.wool,羊毛
+dyeing_panel.fibre.cotton,木綿
+dyeing_panel.input.cut_grams,切る量 %s g
+dyeing_panel.input.mordant,媒染
+dyeing_panel.mordant.none,なし
+dyeing_panel.mordant.alum,明礬
+dyeing_panel.mordant.iron,鉄（緑礬）
+dyeing_panel.input.mordant_percent,媒染の量 %s %%（布に対して）
+dyeing_panel.input.tartar_percent,酒石 %s %%
+dyeing_panel.input.dyestuff,染料
+dyeing_panel.input.dye_percent,染料の量 %s %%（布に対して）
+dyeing_panel.input.lime_percent,石灰 %s %%（基準に対して）
+dyeing_panel.input.low_temperature,低い温度で染める
+dyeing_panel.range,範囲 %s〜%s %%（%s）
+dyeing_panel.basis.historical,史料の範囲
+dyeing_panel.basis.converted,史料からの読み替え
+dyeing_panel.basis.provisional,暫定
+dyeing_panel.input.piece_grams,試験片 %s g
+dyeing_panel.input.weeks,週数
+dyeing_panel.weeks,%d 週
+dyeing_panel.state_separator,・
+dyeing_panel.list_separator,、
+dyeing_panel.result.pair,%s：%s
+dyeing_panel.result.colour,色：%s（%s）
+dyeing_panel.result.colour_unsourced,色：%s
+dyeing_panel.result.brightened,（艶出し後）
+dyeing_panel.shade.pale_brown_drab_stain,淡い茶色のくすんだ染み
+dyeing_panel.shade.fugitive_orange_brown,すぐ褪せる橙がかった茶色
+dyeing_panel.shade.brownish_red,茶色がかった赤
+dyeing_panel.shade.brighter_brownish_red,明るめの茶色がかった赤
+dyeing_panel.shade.very_bluish_red,とても青みの強い赤
+dyeing_panel.shade.poor_dull_red,冴えないくすんだ赤
+dyeing_panel.shade.dark_brown,濃い茶色
+dyeing_panel.shade.purplish_brown,紫がかった茶色
+dyeing_panel.shade.hardly_dyed,ほとんど染まらない
+dyeing_panel.shade.red_before_clearing,仕上げ前の赤
+dyeing_panel.shade.turkey_red,トルコ赤
+dyeing_panel.shade.turkey_red_brilliant,はるかに鮮やかなトルコ赤
+dyeing_panel.shade.purple_or_lilac,紫かライラック色
+dyeing_panel.shade.not_described,史料に記述なし
+dyeing_panel.bath.oil_emulsion,油の乳濁液
+dyeing_panel.bath.mordant,媒染の液
+dyeing_panel.bath.dye_bath,染浴
+dyeing_panel.bath.soap,石けんの液
+dyeing_panel.bath.waste,廃液
+dyeing_panel.bath.coloured,色が残っている
+dyeing_panel.bath.clear,色はほとんど残っていない
+dyeing_panel.bath.root_residue,根の残りがある
+dyeing_panel.test.light,光
+dyeing_panel.test.washing,洗濯
+dyeing_panel.test.rubbing,摩擦
+dyeing_panel.statement.light_fugitive,光ですぐ褪せる
+dyeing_panel.statement.light_fast,光に強い
+dyeing_panel.statement.fast_to_milling_with_soap,石けんの縮絨に強い
+dyeing_panel.statement.fast_to_boiling_soap,煮た石けん液に強い
+dyeing_panel.statement.bluer_by_milling,縮絨で青みになる
+dyeing_panel.statement.prone_to_rub,こすると色が移りやすい
+dyeing_panel.statement.fast_to_boiling_alkali,煮たアルカリに強い
+dyeing_panel.statement.none,史料に記述なし
+dyeing_panel.statement.other_conditions,史料の条件と違うため、記述はありません。
+dyeing_panel.result.fastness,%s：%s（%s）
+dyeing_panel.note.test_result,試験の結果は史料の記述です。この実験で測った値ではありません。
+dyeing_panel.reference.title,参照の色（論文の条件）
+dyeing_panel.reference.lab,L* %s　a* %s　b* %s
+dyeing_panel.reference.lch,L* %s　C* %s　h %s
+dyeing_panel.reference.conditions,条件：%s
+dyeing_panel.reference.pre_mordant,先媒染
+dyeing_panel.reference.in_dye_bath,同浴
+dyeing_panel.reference.illuminant_observer,%s・%d°
+dyeing_panel.reference.ph,pH %s
+dyeing_panel.reference.temperature,%s ℃
+dyeing_panel.reference.source,出典：%s（%s）
+dyeing_panel.reference.none,色の測定なし
+dyeing_panel.reference.unoiled,油を使わない明礬の木綿の測定はあります（%s）。
+dyeing_panel.reference.standards,%s（%s）
+dyeing_panel.reference.grade,%s %s 級
+dyeing_panel.grade.change,変退色
+dyeing_panel.grade.staining,汚染
+dyeing_panel.grade.change_after_5_washes,5 回洗った後の変退色
+dyeing_panel.grade.staining_after_5_washes,5 回洗った後の汚染
+dyeing_panel.grade.wet,湿式
+dyeing_panel.grade.dry,乾式
+dyeing_panel.grade.staining_cotton,木綿への汚染
+dyeing_panel.grade.staining_wool,羊毛への汚染
+dyeing_panel.refusal.short,材料が足りません。
+dyeing_panel.refusal.piece_size,試験片の量が扱える範囲の外です。
+dyeing_panel.refusal.no_cloth,布がありません。
+dyeing_panel.refusal.not_a_recipe,この組み合わせは、史料の手順にありません。
+dyeing_panel.refusal.oil_only_cotton,油を引くのは木綿だけです。
+dyeing_panel.refusal.already_oiled,この布にはもう油を引いています。
+dyeing_panel.refusal.already_mordanted,この布はもう媒染しています。
+dyeing_panel.refusal.already_dyed,この布はもう染めています。
+dyeing_panel.refusal.not_dyed,まだ染めていない布です。
+dyeing_panel.refusal.mordant_range,媒染の量が手順の範囲の外です。
+dyeing_panel.refusal.mordant_not_for_this_dye,この媒染の量は、この染料の手順の範囲の外です。
+dyeing_panel.refusal.dye_range,染料の量が手順の範囲の外です。
+dyeing_panel.refusal.lime_range,石灰の量が手順の範囲の外です。
+dyeing_panel.refusal.lime_required,この手順では石灰が要ります。
+dyeing_panel.refusal.temperature_variant,この手順では低い温度で染められません。
+dyeing_panel.refusal.soap_not_in_recipe,この手順には石けんの仕上げがありません。
+dyeing_panel.refusal.already_soaped,この布はもう石けんで仕上げています。
+dyeing_panel.refusal.weeks,光の試験は 1・2・4 週から選んでください。
+dyeing_panel.refusal.tested,試験に使った布は、ほかの工程に使えません。
+dyeing_panel.refusal.occupied,この器具は使用中です。
+dyeing_panel.refusal.nothing_to_see,見るものがありません。
+dyeing_panel.refusal.input,入力を確かめてください。
+dyeing_panel.note.historical,布の色と堅牢度は史料の記述です。
+dyeing_panel.note.reference,参照の色は、論文の条件で測った値です（この実験の値ではありません）。
+dyeing_panel.note.uptake,色素が布に付く割合は暫定の値です。
+saved_text.dyeing.dye,染色（{fibre}・{mordant}・{dyestuff}）
+saved_text.dyeing.test,堅牢度の試験（{tests}）
+saved_text.dyeing.rationale_dye,染色
+saved_text.dyeing.rationale_test,堅牢度の試験

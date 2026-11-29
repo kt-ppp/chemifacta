@@ -192,7 +192,7 @@ for shutdown_case in ref-release runner-close node-free scene-switch app-quit; d
 done
 run_suite region        'M10G PASS'         data        90 res://scripts/region_test.gd
 run_suite location      'M12UI PASS'        data        90 res://scripts/location_test.gd
-run_suite sandbox       'S SANDBOX PASS'    sandbox-data 600 res://tests/sandbox_smoke_test.gd
+run_suite sandbox       'S SANDBOX PASS'    sandbox-data 900 res://tests/sandbox_smoke_test.gd
 run_suite m14           'M14 PASS'          m14-data    600 res://tests/m14_smoke_test.gd
 run_suite sx1           'SX1 PASS'          sx1-data    600 res://tests/sx1_smoke_test.gd
 run_suite ops1          'OPS1 PASS'         ops1-data   600 res://tests/ops1_smoke_test.gd

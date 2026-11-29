@@ -193,6 +193,7 @@ oiled = false
 mordant_owf = [0.06, 0.08]
 tartar_owf = [0.0, 0.08]
 mordant_basis = "historical"
+tartar_basis = "provisional"
 mordant_seconds = 5400.0
 dye_owf = [0.10, 0.10]
 dye_basis = "provisional"

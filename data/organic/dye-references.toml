@@ -41,7 +41,9 @@ licence_url = "https://creativecommons.org/licenses/by/4.0/"
 # --- the conditions of each paper -----------------------------------------
 # Codes the screen words; numbers the paper gives. An absent field is not
 # given by the paper. `observer_deg` 0: observer not stated; `illuminant` "":
-# not stated.
+# not stated. `oiled`: the cloth was oiled before mordanting (a value measured
+# on cloth treated differently is never shown for the player's cloth).
+# `standards`: the fastness standards exactly as the paper prints them.
 
 [[studies]]
 id = "abouelmaaty_wool"
@@ -54,7 +56,13 @@ illuminant = ""
 observer_deg = 0
 dye_bath_ph = 3.0
 dye_temperature_c = 90.0
-fastness_standard = "aatcc_61_16_8_grey_scale"
+oiled = false
+standards = [
+    { test = "washing", name = "AATCC Test Method 61-1996" },
+    { test = "washing", name = "AATCC Test Method 61 (2A)-1996" },
+    { test = "light", name = "AATCC Test Method 16-2004" },
+    { test = "rubbing", name = "AATCC Test Method 8-2001" },
+]
 
 [[studies]]
 id = "cai_cotton"
@@ -66,7 +74,12 @@ mordant_reagent = "potash_alum"
 illuminant = "D65"
 observer_deg = 10
 dye_temperature_c = 90.0
-fastness_standard = "aatcc_61_8_163"
+oiled = false
+standards = [
+    { test = "washing", name = "AATCC-61-2007" },
+    { test = "rubbing", name = "AATCC-8-2007" },
+    { test = "light", name = "AATCC-163-2014" },
+]
 
 [[studies]]
 id = "mesrar_wool"
@@ -78,6 +91,7 @@ mordant_reagent = "alum_or_ferrous_sulphate"
 illuminant = "D65"
 observer_deg = 10
 dye_temperature_c = 76.0
+oiled = false
 
 [[studies]]
 id = "sutlovic_wool"
@@ -89,6 +103,7 @@ mordant_reagent = "potash_alum_or_ferrous_sulphate_heptahydrate"
 illuminant = "D65"
 observer_deg = 0
 dye_temperature_c = 60.0
+oiled = false
 
 # --- colour coordinates ----------------------------------------------------
 # `lab` = [L*, a*, b*]; `lch` = [L*, C*, h degrees]. All natural madder.

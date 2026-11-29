@@ -253,6 +253,7 @@ func run() -> void:
 	if part("elec"): await elec()
 	if part("salt"): await salt()
 	if part("organic"): await organic()
+	if part("dyeing"): await dyeing()
 	if part("ui4"): await ui4()
 	if part("ui3"): await ui3()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
@@ -1819,6 +1820,335 @@ func organic() -> void:
 	var loaded: Dictionary = workspace.load_workspace(SAVE)
 	check(loaded.get("ok", false) and workspace.ensure_organic().export_json() == exported, "ORG1e bench identical after reload")
 	panel.get_parent().queue_free()
+	await frames()
+
+
+func org1d2_capture(name: String) -> void:
+	if capture_dir.is_empty(): return
+	for index in range(6): await process_frame
+	await RenderingServer.frame_post_draw
+	check(root.get_texture().get_image().save_png(capture_dir.path_join("org1d2-" + name + ".png")) == OK, "capture org1d2 " + name)
+
+
+func org1d2_clean(view: Node, where: String) -> void:
+	var text := met1c_text(view)
+	for token in ["TODO", "dyeing-", "dye-", "dyeing_panel.", "dyeing_", "organic_panel.", "ceramics_panel.", "metallurgy_panel.", "elec_panel.", "auto:", "draft:", "RUST_", "substance.", "material.", "_red", "_fast", "alizarin_paste", "madder", "hummel-", "%s", "%d", "{", "<null>"]:
+		var line := ""
+		for shown: String in text.split("\n"):
+			if shown.contains(token): line = shown
+		check(line.is_empty(), "ORG1d-2 " + where + " shows no internal text " + token + ": " + line)
+
+
+func org1d2_deliver(view: Control) -> void:
+	var job: Dictionary = PanelWork.pending("dyeing")
+	check(not job.is_empty() and job.get("expected_day") != null, "ORG1d-2 the work is pending with its day")
+	if job.is_empty(): return
+	var day := int(sandbox.state().day)
+	check(sandbox.advance_days(maxi(1, int(job.expected_day) - day)).get("ok", false), "ORG1d-2 days pass")
+	view.refresh()
+	await frames()
+	check(PanelWork.pending("dyeing").is_empty(), "ORG1d-2 the work has arrived")
+
+
+func org1d2_work(view: Control, what: String) -> void:
+	var response: Dictionary = view.request_draft()
+	check(response.get("ok", false), "ORG1d-2 " + what + " is requested " + view.status.text)
+	if response.get("ok", false): await org1d2_deliver(view)
+
+
+func org1d2_press(view: Control, button: String) -> void:
+	var control: Button = view.find_child(button, true, false)
+	check(not control.disabled, "ORG1d-2 " + button + " can be pressed")
+	control.pressed.emit()
+
+
+func org1d2_pick(control: OptionButton, value: Variant, what: String) -> void:
+	for index in control.item_count:
+		if control.get_item_metadata(index) == value:
+			control.select(index)
+			control.item_selected.emit(index)
+			return
+	check(false, "ORG1d-2 " + what + " can be chosen")
+
+
+func org1d2_range(label: Label, low: String, high: String, basis: String) -> bool:
+	return label.visible and label.text == tr("dyeing_panel.range") % [low, high, tr("dyeing_panel.basis." + basis)]
+
+
+## The line of `view` named `name`, or "".
+func org1d2_line(view: Node, name: String) -> String:
+	var label: Label = view.find_child(name, true, false)
+	return label.text if label != null and label.is_visible_in_tree() else ""
+
+
+## Scrolls the operations column so that `target` is at its top.
+func org1d2_show(view: Control, target: Control) -> void:
+	await frames()
+	var scroll: ScrollContainer = view._operations_scroll
+	scroll.scroll_vertical += int(target.get_global_rect().position.y - scroll.get_global_rect().position.y) - 4
+	await frames()
+
+
+## Cuts a sample of `fibre` and queues mordanting and dyeing it as the
+## chosen recipe's inputs stand.
+func org1d2_recipe(view: Control, fibre: String, mordant: String, dyestuff: String, oil: bool = false) -> void:
+	org1d2_pick(view.fibre_choice, fibre, "fibre")
+	org1d2_press(view, "DyeCut")
+	if oil: org1d2_press(view, "DyeOil")
+	org1d2_pick(view.mordant_choice, mordant, "mordant")
+	org1d2_pick(view.dyestuff_choice, dyestuff, "dyestuff")
+	if mordant != "none": org1d2_press(view, "DyeMordantStep")
+	org1d2_press(view, "DyeDye")
+
+
+## ORG1d-2 (org1d2-screens.md): the dyeing tab of the organic screen.
+func dyeing() -> void:
+	PanelWork = load("res://scripts/research_panel_work.gd")
+	sandbox.research_time = true
+	sandbox.background_compute = false
+	await navigate("lab_bench")
+	var bench: Control = current_scene
+	check(BenchMenu.choose(bench, "OpenOrganic"), "ORG1d-2 the organic screen opens")
+	await frames()
+	var organic_panel: Control = bench.find_child("OrganicPanel", true, false)
+	check(organic_panel != null, "ORG1d-2 the panel is there")
+	if organic_panel == null: return
+	var tab: Button = organic_panel.find_child("TabDyeing", true, false)
+	check(tab != null and tab.text == tr("dyeing_panel.tab") and tab.get_index() == (organic_panel.find_child("TabStages", true, false) as Button).get_index() + 1, "ORG1d-2 the dyeing switch is right of the stages")
+	tab.pressed.emit()
+	await frames()
+	var view: Control = organic_panel.find_child("DyeingView", true, false)
+	check(view != null and view.is_visible_in_tree() and not (organic_panel.find_child("OrganicColumns", true, false) as Control).visible, "ORG1d-2 the dyeing columns replace the distillation columns")
+	if view == null: return
+	for column in ["DyeSamplesScroll", "DyeOperationsScroll", "DyeNotebookScroll"]:
+		var scroll: Control = view.find_child(column, true, false)
+		check(scroll != null and scroll.get_global_rect().end.x <= 1281 and scroll.get_global_rect().end.y <= 721, "ORG1d-2 three columns on the screen: " + column)
+	for entry: Array in [["DyeClothSectionTitle", "dyeing_panel.section.cloth"], ["DyeDyeSectionTitle", "dyeing_panel.section.dye"], ["DyeTestSectionTitle", "dyeing_panel.section.test"]]:
+		check(org1d2_line(view, entry[0]) == tr(entry[1]), "ORG1d-2 subheading " + entry[1])
+	var stocks := ["wool_stock", "cotton_stock", "madder", "alizarin_paste", "aluminium_sulphate", "potash_alum", "green_vitriol", "tartar", "lime_acetate", "chalk", "olive_oil", "soap", "soda_crystals"]
+	for index in stocks.size():
+		check(index < view.source_items.size() and str(view.source_items[index].name) == tr("dyeing_panel.name." + stocks[index]), "ORG1d-2 stock order %d" % index)
+	check(view.source_items.size() == 15 and str(view.source_items[13].name) == tr("organic_panel.name.water") and str(view.source_items[14].name) == tr("ceramics_panel.name.soda_ash"), "ORG1d-2 water and soda ash close the stocks")
+	check(view.dye_target.item_count == 1 and view.dye_target.get_item_text(0) == tr("dyeing_panel.name.cloth"), "ORG1d-2 the only target is the newest cloth")
+	check(not view.mordant_range.visible and not view.dye_range.visible, "ORG1d-2 no ranges without a cloth")
+	for index in 3:
+		check(org1d2_line(view, "DyeNote_%d" % (index + 1)) == tr(view.NOTES[index]), "ORG1d-2 note %d" % (index + 1))
+	org1d2_clean(view, "start")
+	await org1d2_capture("start")
+
+	# 1. Wool, alum, madder: the ranges follow the cloth the draft cuts.
+	org1d2_press(view, "DyeCut")
+	await frames()
+	check(org1d2_range(view.mordant_range, "6", "8", "historical") and org1d2_range(view.tartar_range, "5", "7", "historical"), "ORG1d-2 alum ranges of wool: " + view.mordant_range.text + view.tartar_range.text)
+	check(is_equal_approx(view.mordant_percent.value, 7.0) and is_equal_approx(view.tartar_percent.value, 6.0), "ORG1d-2 the amounts start at the middle of the ranges")
+	check(not (view.find_child("DyeBrighten", true, false) as Button).visible or (view.find_child("DyeBrighten", true, false) as Button).disabled, "ORG1d-2 no finishing before dyeing")
+	org1d2_press(view, "DyeMordantStep")
+	check(org1d2_range(view.dye_range, "60", "80", "historical") and org1d2_range(view.lime_range, "1", "2", "historical"), "ORG1d-2 madder and optional lime ranges: " + view.dye_range.text + view.lime_range.text)
+	check(is_equal_approx(view.dye_percent.value, 70.0) and is_zero_approx(view.lime_percent.value), "ORG1d-2 an optional lime starts at none")
+	org1d2_press(view, "DyeDye")
+	check(not (view.find_child("DyeBrighten", true, false) as Button).disabled and (view.find_child("DyeSoap", true, false) as Button).disabled and (view.find_child("DyeTurkeyRed", true, false) as Button).disabled, "ORG1d-2 only this recipe's finishing")
+	check(view.draft_action(view._draft_steps()) == "dyeing_dye", "ORG1d-2 the work is a dyeing")
+	await org1d2_show(view, view.find_child("DyeDyeSection", true, false))
+	await org1d2_capture("controls")
+	await org1d2_work(view, "wool, alum and madder")
+	var cloth_name := tr("dyeing_panel.name.cloth_numbered") % 1
+	check(met1c_text(view.results).contains(tr("research_work.job.panel_name") % [tr("organic_panel.title"), tr("dyeing_panel.op.dye")]), "ORG1d-2 the batch heading names the work")
+	var shade := tr("dyeing_panel.result.colour") % [tr("dyeing_panel.shade.brownish_red"), "Hummel 1885 pp. 345-346"]
+	check(org1d2_line(view.results, "Dye0_3_Colour") == shade, "ORG1d-2 the colour in the book's words: " + org1d2_line(view.results, "Dye0_3_Colour"))
+	check(org1d2_line(view.results, "Dye0_3_Bath").begins_with(tr("dyeing_panel.name.liquor_numbered") % [tr("dyeing_panel.name.dye_bath"), 1]), "ORG1d-2 the dye bath is seen: " + org1d2_line(view.results, "Dye0_3_Bath"))
+	check(org1d2_line(view.results, "Dye0_3_Balance").begins_with(cloth_name), "ORG1d-2 the cloth is weighed")
+	var references := met1c_text(view.results.find_child("Dye0_Ref1", true, false))
+	check(references.contains(tr("dyeing_panel.reference.title")) and references.contains(tr("dyeing_panel.reference.pre_mordant")) and references.contains(tr("dyeing_panel.reference.in_dye_bath")), "ORG1d-2 the references and their mordanting: " + references)
+	for entry: Array in [["Mesrar", "CC BY 3.0"], ["Abou Elmaaty", "CC BY 4.0"], ["Sutlović", "CC BY 4.0"]]:
+		var found := false
+		for line: Node in view.results.find_children("*Source", "Label", true, false):
+			var text := (line as Label).text
+			if text.contains(entry[0]): found = text.begins_with(tr("dyeing_panel.reference.source").split("%s")[0]) and text.contains(entry[1]) and (line as Label).tooltip_text.contains("doi:")
+		check(found, "ORG1d-2 attribution and licence of " + entry[0])
+	var swatches: Array = view.results.find_children("*Swatch", "ColorRect", true, false)
+	check(swatches.size() == 3, "ORG1d-2 swatches only for the D65 10 degree measurements: %d" % swatches.size())
+	check(references.contains(tr("dyeing_panel.reference.illuminant_observer") % ["D65", 10]) and references.contains("AATCC Test Method 61-1996") and references.contains(tr("dyeing_panel.reference.grade") % [tr("dyeing_panel.grade.dry"), "4-5"]), "ORG1d-2 light, observer, standards and grades")
+	var method := SavedText.DYEING_DYE.format({"fibre": "wool", "mordant": "alum", "dyestuff": "madder"})
+	check(str(workspace.notebook.get_state().records.back().metadata.method) == method, "ORG1d-2 the record is named by cloth, mordant and dyestuff")
+	check(met1c_text(view.records).contains(tr("saved_text.dyeing.dye").format({"fibre": tr("dyeing_panel.fibre.wool"), "mordant": tr("dyeing_panel.mordant.alum"), "dyestuff": tr("dyeing_panel.name.madder")})), "ORG1d-2 the notebook shows the method")
+	org1d2_clean(view, "wool result")
+	await org1d2_show(view, view.find_child("DyeResults", true, false))
+	await org1d2_capture("dyed")
+	await org1d2_show(view, view.results.find_child("Dye0_Ref1", true, false))
+	await org1d2_capture("references")
+	await org1d2_show(view, view.results.find_child("Dye0_Ref1Study2_Colour1_Conditions", true, false))
+	await org1d2_capture("references-swatches")
+
+	# 2. The colour is evidence, and the same dyeing again reproduces it.
+	view.claim.text = "org1d2 claim"
+	check(view.create_claim().get("ok", false), "ORG1d-2 claim created")
+	check(str(view.evidence_source().get("rationale", "")) == SavedText.DYEING_RATIONALE_DYE, "ORG1d-2 the newest record offers its colour")
+	check(view.link_evidence().get("ok", false), "ORG1d-2 the colour is linked: " + view.status.text)
+	org1d2_recipe(view, "wool", "alum", "madder")
+	await org1d2_work(view, "the same dyeing again")
+	view.role.select(1)
+	check(view.link_evidence().get("ok", false), "ORG1d-2 the repeat is linked: " + view.status.text)
+	view.role.select(0)
+	var cid: int = view._claim_id()
+	check(workspace.notebook.set_hypothesis(cid, "org1d2 hypothesis").get("ok", false), "ORG1d-2 hypothesis set")
+	var assessed: Dictionary = workspace.notebook.assess_claim(cid).get("assessment", {})
+	print("ORG1d-2 assessment: ", JSON.stringify(assessed))
+	view.refresh()
+	await frames()
+
+	# 3. Fastness tests of the newest cloth: the books' words, and none.
+	org1d2_pick(view.weeks_choice, 4, "four weeks")
+	org1d2_press(view, "DyeLight")
+	org1d2_press(view, "DyeWashing")
+	org1d2_press(view, "DyeRubbing")
+	check(view.draft_action(view._draft_steps()) == "dyeing_test", "ORG1d-2 tests are one kind of work")
+	await org1d2_show(view, view.find_child("DyeTestSection", true, false))
+	await org1d2_capture("test-controls")
+	await org1d2_work(view, "three fastness tests")
+	var light := tr("dyeing_panel.result.fastness") % [tr("dyeing_panel.test.light"), tr("dyeing_panel.statement.light_fast"), "Hummel 1885 pp. 347, 487"]
+	check(org1d2_line(view.results, "Dye0_1_Fastness_1") == light, "ORG1d-2 light statement: " + org1d2_line(view.results, "Dye0_1_Fastness_1"))
+	check(org1d2_line(view.results, "Dye0_1_Step").contains(tr("dyeing_panel.weeks") % 4) and org1d2_line(view.results, "Dye0_1_Step").contains(tr("dyeing_panel.name.piece_numbered") % 1), "ORG1d-2 the test names the piece and the weeks")
+	check(org1d2_line(view.results, "Dye0_3_Fastness_1") == tr("dyeing_panel.result.pair") % [tr("dyeing_panel.test.rubbing"), tr("dyeing_panel.statement.none")], "ORG1d-2 nothing is written about rubbing")
+	check(org1d2_line(view.results, "Dye0_TestNote") == tr("dyeing_panel.note.test_result"), "ORG1d-2 the results are the books' words")
+	var test_method := SavedText.DYEING_TEST.format({"tests": SavedText.DYEING_TEST_SEPARATOR.join(PackedStringArray(["light", "washing", "rubbing"]))})
+	check(str(workspace.notebook.get_state().records.back().metadata.method) == test_method, "ORG1d-2 the record names the tests")
+	check(met1c_text(view.records).contains(tr("saved_text.dyeing.test").format({"tests": SavedText.DYEING_TEST_SEPARATOR.join(PackedStringArray([tr("dyeing_panel.test.light"), tr("dyeing_panel.test.washing"), tr("dyeing_panel.test.rubbing")]))})), "ORG1d-2 the notebook shows the tests")
+	check(str(view.evidence_source().get("rationale", "")) == SavedText.DYEING_RATIONALE_TEST, "ORG1d-2 the test record offers its fastness")
+	org1d2_clean(view, "tests")
+	await org1d2_show(view, view.find_child("DyeResults", true, false))
+	await org1d2_capture("fastness")
+	var grades: Control = view.results.find_child("Dye0_Ref1", true, false)
+	check(grades != null and not met1c_text(grades).contains("L* "), "ORG1d-2 a test piece shows grades only")
+	if grades != null:
+		await org1d2_show(view, grades)
+		await org1d2_capture("grades")
+
+	# 4. Turkey red: oil first, and no value measured without oil.
+	org1d2_pick(view.dye_target, "auto:cloth", "newest cloth")
+	org1d2_pick(view.fibre_choice, "cotton", "cotton")
+	org1d2_press(view, "DyeCut")
+	await frames()
+	org1d2_pick(view.mordant_choice, "alum", "mordant")
+	org1d2_pick(view.dyestuff_choice, "madder", "dyestuff")
+	check(not view.mordant_range.visible, "ORG1d-2 no recipe for unoiled alum cotton")
+	org1d2_press(view, "DyeOil")
+	await frames()
+	check(org1d2_range(view.mordant_range, "10", "30", "provisional") and not view.tartar_range.visible and not view.tartar_percent.editable, "ORG1d-2 potash alum range after oiling, no tartar: " + view.mordant_range.text)
+	org1d2_press(view, "DyeMordantStep")
+	check(org1d2_range(view.dye_range, "75", "90", "converted") and org1d2_range(view.lime_range, "1", "2", "converted") and view.lime_percent.value > 0.9, "ORG1d-2 required chalk: " + view.dye_range.text)
+	org1d2_press(view, "DyeDye")
+	check((view.find_child("DyeBrighten", true, false) as Button).disabled and (view.find_child("DyeSoap", true, false) as Button).disabled, "ORG1d-2 only the Turkey red clearing")
+	org1d2_press(view, "DyeTurkeyRed")
+	check((view.find_child("DyeDraftStep_5", true, false).get_child(0) as Label).text.contains(tr("dyeing_panel.op.turkey_red")), "ORG1d-2 the draft names the clearing")
+	await org1d2_show(view, view.find_child("DyeDyeSection", true, false))
+	await org1d2_capture("turkey-red-controls")
+	await org1d2_work(view, "a Turkey red")
+	check(org1d2_line(view.results, "Dye0_4_Colour").begins_with(tr("dyeing_panel.result.colour").split("%s")[0] + tr("dyeing_panel.shade.red_before_clearing")), "ORG1d-2 red before clearing: " + org1d2_line(view.results, "Dye0_4_Colour"))
+	check(org1d2_line(view.results, "Dye0_5_Colour").begins_with(tr("dyeing_panel.result.colour").split("%s")[0] + tr("dyeing_panel.shade.turkey_red") + "（"), "ORG1d-2 Turkey red after clearing: " + org1d2_line(view.results, "Dye0_5_Colour"))
+	check(org1d2_line(view.results, "Dye0_5_Step").begins_with(tr("dyeing_panel.op.turkey_red")), "ORG1d-2 the clearing is named")
+	var red: Control = view.results.find_child("Dye0_Ref1", true, false)
+	check(red != null and org1d2_line(red, "Dye0_Ref1None") == tr("dyeing_panel.reference.none") and org1d2_line(red, "Dye0_Ref1Unoiled").begins_with(tr("dyeing_panel.reference.unoiled").split("%s")[0]) and org1d2_line(red, "Dye0_Ref1Unoiled").contains("X. Cai"), "ORG1d-2 a Turkey red has no colour measurement, and the unoiled paper is named")
+	check(red != null and red.find_children("*Swatch", "ColorRect", true, false).is_empty() and not met1c_text(red).contains("L* "), "ORG1d-2 no value of the unoiled cotton")
+	org1d2_clean(view, "Turkey red")
+	await org1d2_show(view, view.find_child("DyeResults", true, false))
+	await org1d2_capture("turkey-red")
+	if red != null:
+		await org1d2_show(view, view.results.find_child("Dye0_5_Step", true, false))
+		await org1d2_capture("turkey-red-no-measurement")
+
+	# 5. Direct cotton: Cai's swatch, the cotton and wool staining only. The
+	# paste without its lime: a dull red, no measurement and, in its test, no
+	# statement under other conditions.
+	org1d2_recipe(view, "cotton", "none", "madder")
+	org1d2_recipe(view, "wool", "alum", "alizarin_paste")
+	await frames()
+	check(org1d2_range(view.lime_range, "4", "5", "historical") and view.lime_percent.value > 3.9, "ORG1d-2 the paste's lime is set: " + view.lime_range.text)
+	view.lime_percent.value = 0.0
+	view.remove_step(view.draft.size() - 1)
+	org1d2_press(view, "DyeDye")
+	org1d2_press(view, "DyeWashing")
+	await org1d2_work(view, "direct cotton and the paste without lime")
+	var batch: Control = view.results.find_child("DyeBatch_0", true, false)
+	var text := met1c_text(batch)
+	check(text.contains(tr("dyeing_panel.shade.not_described")) and text.contains(tr("dyeing_panel.shade.poor_dull_red")), "ORG1d-2 undescribed and dull colours: " + text)
+	check(text.contains(tr("dyeing_panel.statement.other_conditions")), "ORG1d-2 no statement under other conditions")
+	# Cai's direct cotton: change, and staining of cotton and wool only.
+	var expected := tr("dyeing_panel.reference.standards") % [tr("dyeing_panel.test.washing"), "AATCC-61-2007"]
+	var found_washing := false
+	for line: Node in batch.find_children("*Washing", "Label", true, false):
+		if (line as Label).text.begins_with(expected):
+			found_washing = true
+			check((line as Label).text.split(tr("dyeing_panel.list_separator")).size() == 3, "ORG1d-2 only the staining of this world's fibres: " + (line as Label).text)
+	check(found_washing, "ORG1d-2 the washing grades with the standard as printed")
+	check(batch.find_children("*Swatch", "ColorRect", true, false).size() == 1, "ORG1d-2 the direct cotton's swatch")
+	check(str(workspace.notebook.get_state().records.back().metadata.method) == SavedText.WORK_PANEL_NAME.format({"panel": "dyeing", "action": "dyeing_dye"}), "ORG1d-2 two unlike dyeings are named by the work")
+	org1d2_clean(view, "direct and paste")
+	await org1d2_show(view, view.results.find_child("Dye0_Ref1", true, false))
+	await org1d2_capture("direct-cotton")
+	var paste_none: Node = null
+	for line: Node in batch.find_children("*None", "Label", true, false):
+		paste_none = line
+	check(paste_none != null and batch.find_children("*Unoiled", "Label", true, false).is_empty(), "ORG1d-2 the paste has no measurement and no note")
+	if paste_none != null:
+		await org1d2_show(view, paste_none.get_parent())
+		await org1d2_capture("no-measurement")
+
+	# 6. Looking at the waste and the newest cloth.
+	org1d2_pick(view.source_choice, view.source_choice.get_item_metadata(view.source_choice.item_count - 1), "the waste")
+	org1d2_press(view, "DyeObserve")
+	await org1d2_work(view, "looking at the waste")
+	check(org1d2_line(view.results, "Dye0_1_Bath").begins_with(tr("dyeing_panel.name.waste")), "ORG1d-2 the waste is seen: " + org1d2_line(view.results, "Dye0_1_Bath"))
+	org1d2_clean(view, "observe")
+
+	# 7. A refusal leaves the bench unchanged.
+	var exported := str(view.session.export_json())
+	org1d2_pick(view.dye_target, "auto:cloth", "newest cloth")
+	org1d2_pick(view.fibre_choice, "wool", "wool")
+	org1d2_press(view, "DyeCut")
+	org1d2_pick(view.mordant_choice, "alum", "mordant")
+	view.mordant_percent.value = 20.0
+	org1d2_press(view, "DyeMordantStep")
+	check(not view.request_draft().get("ok", true) and view.status.text == tr("dyeing_panel.refusal.mordant_range"), "ORG1d-2 mordant range refusal: " + view.status.text)
+	check(view.session.export_json() == exported, "ORG1d-2 a refusal leaves the bench unchanged")
+	await org1d2_show(view, view.find_child("DyeDyeSection", true, false))
+	await org1d2_capture("refusal")
+	view.clear_draft()
+	for code: String in view.REFUSALS:
+		if code != "input":
+			check(view.refusal_text({"error": {"kind": "dyeing", "code": code}}) != view.refusal_text({"error": {"kind": "dyeing", "code": "input"}}), "ORG1d-2 refusal text for " + code)
+
+	# 8. While dyeing work runs, the dyeing controls wait and distillation
+	# does not.
+	org1d2_press(view, "DyeCut")
+	check(view.request_draft().get("ok", false), "ORG1d-2 a cut is requested " + view.status.text)
+	view.refresh()
+	await frames()
+	check((view.find_child("DyeCut", true, false) as Button).disabled, "ORG1d-2 the dyeing bench is locked while its work runs")
+	(organic_panel.find_child("TabTar", true, false) as Button).pressed.emit()
+	await frames()
+	check(not (organic_panel.find_child("OrganicDistillTar", true, false) as Button).disabled and not view.visible, "ORG1d-2 distillation is not locked by dyeing")
+	tab.pressed.emit()
+	await frames()
+	await org1d2_deliver(view)
+	check(not (view.find_child("DyeCut", true, false) as Button).disabled, "ORG1d-2 unlocked after delivery")
+
+	# 9. UI3 off-main-thread estimate, then save and load.
+	sandbox.background_compute = true
+	org1d2_press(view, "DyeCut")
+	check(not view._estimating.is_empty() and not view.draft_estimate.visible, "ORG1d-2 UI3 estimate runs off main thread")
+	check(await until(func(): return view._estimating.is_empty()), "ORG1d-2 UI3 estimate arrives")
+	check(view.draft_estimate.visible, "ORG1d-2 UI3 estimate is shown")
+	sandbox.background_compute = false
+	view.clear_draft()
+	var facility: Node = root.get_node("FacilityWorkspace")
+	if facility.ensure_data().layout.units.is_empty():
+		facility.data = load("res://scripts/facility_data.gd").new()
+		facility.data.set_scale("LAB")
+	exported = view.session.export_json()
+	check(workspace.save_workspace(SAVE).get("ok", false), "ORG1d-2 workspace saves")
+	var loaded: Dictionary = workspace.load_workspace(SAVE)
+	check(loaded.get("ok", false) and workspace.ensure_dyeing().export_json() == exported, "ORG1d-2 bench identical after reload")
+	organic_panel.get_parent().queue_free()
 	await frames()
 
 

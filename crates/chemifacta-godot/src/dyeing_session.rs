@@ -348,9 +348,11 @@ fn batches_view(file: &DyeingFile) -> Vec<Value> {
         .collect()
 }
 
-/// The measured colours and grades of natural madder on this cloth's fibre
-/// and mordant, each with its paper and conditions (empty: nothing was
-/// measured). A tested piece shows the grades of its test.
+/// The measured colours and grades of natural madder on this cloth's fibre,
+/// mordant and oiling, each with its paper and conditions (empty: nothing was
+/// measured). A tested piece shows the grades of its test. For oiled cloth,
+/// `unoiled_papers` names the measurements made without oil, whose values are
+/// not shown.
 fn references(cloth: &ClothSample) -> Value {
     let (Some(dyeing), Ok(refs)) = (&cloth.dyeing, data::references()) else {
         return Value::Null;
@@ -364,17 +366,21 @@ fn references(cloth: &ClothSample) -> Value {
         v
     };
     let colours: Vec<Value> = refs
-        .colours_for(cloth.fibre, cloth.mordant(), dyeing.dyestuff)
+        .colours_for(cloth.fibre, cloth.mordant(), dyeing.dyestuff, cloth.oiled)
         .into_iter()
         .map(|(study, colour)| {
             let mut v = json!(colour);
             v["conditions"] = paper(study);
-            v["swatch"] = json!(study.swatch_allowed() && colour.lab.is_some());
+            let swatch = colour.lab.filter(|_| study.swatch_allowed());
+            v["swatch"] = json!(swatch.is_some());
+            if let Some(lab) = swatch {
+                v["srgb"] = json!(data::lab_to_srgb(lab));
+            }
             v
         })
         .collect();
     let grades: Vec<Value> = refs
-        .grades_for(cloth.fibre, cloth.mordant(), dyeing.dyestuff)
+        .grades_for(cloth.fibre, cloth.mordant(), dyeing.dyestuff, cloth.oiled)
         .into_iter()
         .filter_map(|(study, grade)| {
             let items: Vec<&data::GradeItem> = grade
@@ -391,10 +397,16 @@ fn references(cloth: &ClothSample) -> Value {
             Some(v)
         })
         .collect();
+    let unoiled: Vec<&data::PaperSource> = if cloth.oiled {
+        refs.unoiled_papers(cloth.fibre, cloth.mordant(), dyeing.dyestuff)
+    } else {
+        Vec::new()
+    };
     json!({
         "colour_measured": !colours.is_empty(),
         "colours": colours,
         "grades": grades,
+        "unoiled_papers": unoiled,
     })
 }
 
@@ -470,6 +482,7 @@ fn limits() -> Value {
                 "mordant_percent": percent(r.mordant_owf),
                 "tartar_percent": percent(r.tartar_owf),
                 "mordant_basis": r.mordant_basis,
+                "tartar_basis": r.tartar_basis.unwrap_or(r.mordant_basis),
                 "dye_percent": percent(r.dye_owf),
                 "dye_basis": r.dye_basis,
                 "lime": r.lime,
@@ -1032,6 +1045,49 @@ mod tests {
         assert_eq!(c["references"]["colour_measured"], false);
         assert_eq!(c["references"]["colours"].as_array().unwrap().len(), 0);
         assert_eq!(c["view"]["shade"]["shade"], "very_bluish_red");
+    }
+
+    #[test]
+    fn a_turkey_red_gets_no_value_measured_without_oil() {
+        let file = work(
+            &DyeingFile::default(),
+            json!([
+                {"kind": "cut", "fibre": "cotton", "grams": 5},
+                {"kind": "dye", "cloth": "auto:cloth", "dyestuff": "madder", "percent": 70},
+                {"kind": "cut", "fibre": "cotton", "grams": 5},
+                {"kind": "oil", "cloth": "auto:cloth"},
+                {"kind": "mordant", "cloth": "auto:cloth", "mordant": "alum",
+                 "mordant_percent": 20},
+                {"kind": "dye", "cloth": "auto:cloth", "dyestuff": "madder",
+                 "percent": 80, "lime_percent": 1.5},
+                {"kind": "soap", "cloth": "auto:cloth"},
+            ]),
+        )
+        .unwrap();
+        let s = state(&file);
+        let cloths: Vec<&Value> = s["bench"]["cloths"].as_array().unwrap().iter().collect();
+        // Direct cotton: Cai's measurement, drawn as a colour.
+        let direct = &cloths[0]["references"];
+        assert_eq!(direct["colour_measured"], true);
+        assert_eq!(direct["colours"][0]["swatch"], true);
+        assert!(direct["colours"][0]["srgb"].as_array().unwrap().len() == 3);
+        assert_eq!(direct["unoiled_papers"], json!([]));
+        // The Turkey red: none of the unoiled alum cotton's values, only the
+        // paper that measured it.
+        let red = &cloths[1]["references"];
+        assert_eq!(cloths[1]["view"]["shade"]["shade"], "turkey_red");
+        assert_eq!(red["colour_measured"], false);
+        assert_eq!(red["colours"], json!([]));
+        assert_eq!(red["grades"], json!([]));
+        let named: Vec<&str> = red["unoiled_papers"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|p| p["id"].as_str().unwrap())
+            .collect();
+        assert_eq!(named, ["cai-2021"]);
+        assert_eq!(limits()["recipes"][5]["tartar_basis"], "provisional");
+        assert_eq!(limits()["recipes"][5]["id"], "wool_iron_alizarin");
     }
 
     #[test]

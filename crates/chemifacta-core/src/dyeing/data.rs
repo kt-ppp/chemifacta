@@ -132,6 +132,10 @@ pub struct Recipe {
     pub mordant_owf: [f64; 2],
     pub tartar_owf: [f64; 2],
     pub mordant_basis: Basis,
+    /// The basis of `tartar_owf` where the books give it differently from the
+    /// mordant's (`None`: as the mordant's).
+    #[serde(default)]
+    pub tartar_basis: Option<Basis>,
     pub mordant_seconds: f64,
     pub dye_owf: [f64; 2],
     pub dye_basis: Basis,
@@ -550,8 +554,20 @@ pub struct Study {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dye_bath_ph: Option<f64>,
     pub dye_temperature_c: f64,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub fastness_standard: Option<String>,
+    /// The cloth was oiled before mordanting (as for Turkey red).
+    pub oiled: bool,
+    /// The test standards as the paper prints them (none where it tests no
+    /// fastness).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub standards: Vec<TestStandard>,
+}
+
+/// One of a paper's standards for a bench test.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TestStandard {
+    pub test: super::fastness::TestKind,
+    pub name: String,
 }
 
 impl Study {
@@ -560,6 +576,41 @@ impl Study {
     pub fn swatch_allowed(&self) -> bool {
         self.illuminant == "D65" && self.observer_deg == 10
     }
+}
+
+/// A measured CIELAB colour (D65 white) as sRGB, 0 to 1, for a screen swatch.
+/// The white-relative values are put on sRGB's D65 white (XYZ scaling); the
+/// difference between the 10 and 2 degree observers is ignored, and colours
+/// outside sRGB are clipped [simplification]. Only for studies that allow a
+/// swatch ([`Study::swatch_allowed`]).
+pub fn lab_to_srgb(lab: [f64; 3]) -> [f64; 3] {
+    const WHITE_D65: [f64; 3] = [0.950_47, 1.0, 1.088_83];
+    let [lightness, a, b] = lab;
+    let fy = (lightness + 16.0) / 116.0;
+    let f = [fy + a / 500.0, fy, fy - b / 200.0];
+    let delta = 6.0_f64 / 29.0;
+    let ratio = f.map(|t| {
+        if t > delta {
+            t.powi(3)
+        } else {
+            3.0 * delta * delta * (t - 4.0 / 29.0)
+        }
+    });
+    let [x, y, z] = [0, 1, 2].map(|i| ratio[i] * WHITE_D65[i]);
+    [
+        3.2406 * x - 1.5372 * y - 0.4986 * z,
+        -0.9689 * x + 1.8758 * y + 0.0415 * z,
+        0.0557 * x - 0.2040 * y + 1.0570 * z,
+    ]
+    .map(|linear| {
+        let c = linear.clamp(0.0, 1.0);
+        let encoded = if c <= 0.003_130_8 {
+            12.92 * c
+        } else {
+            1.055 * c.powf(1.0 / 2.4) - 0.055
+        };
+        encoded.clamp(0.0, 1.0)
+    })
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -623,13 +674,16 @@ impl References {
         self.sources.iter().find(|s| s.id == id)
     }
 
-    /// Measured colours of natural madder on this fibre and mordant. Nothing
-    /// was measured for the synthetic paste, and nothing is interpolated.
+    /// Measured colours of natural madder on this fibre, mordant and oiling.
+    /// Nothing was measured for the synthetic paste, and nothing is
+    /// interpolated or carried over from cloth treated differently (a Turkey
+    /// red's oiled cotton has no measurement).
     pub fn colours_for(
         &self,
         fibre: Fibre,
         mordant: Mordant,
         dyestuff: Dyestuff,
+        oiled: bool,
     ) -> Vec<(&Study, &ColourReference)> {
         if dyestuff != Dyestuff::Madder {
             return Vec::new();
@@ -638,16 +692,17 @@ impl References {
             .iter()
             .filter(|c| c.mordant == mordant)
             .filter_map(|c| Some((self.study(&c.study)?, c)))
-            .filter(|(s, _)| s.fibre == fibre)
+            .filter(|(s, _)| s.fibre == fibre && s.oiled == oiled)
             .collect()
     }
 
-    /// Measured grades of natural madder on this fibre and mordant.
+    /// Measured grades of natural madder on this fibre, mordant and oiling.
     pub fn grades_for(
         &self,
         fibre: Fibre,
         mordant: Mordant,
         dyestuff: Dyestuff,
+        oiled: bool,
     ) -> Vec<(&Study, &GradeReference)> {
         if dyestuff != Dyestuff::Madder {
             return Vec::new();
@@ -656,8 +711,28 @@ impl References {
             .iter()
             .filter(|g| g.mordant == mordant)
             .filter_map(|g| Some((self.study(&g.study)?, g)))
-            .filter(|(s, _)| s.fibre == fibre)
+            .filter(|(s, _)| s.fibre == fibre && s.oiled == oiled)
             .collect()
+    }
+
+    /// For oiled cloth: the papers that measured the same fibre, mordant and
+    /// dyestuff without oil (the screen says such a measurement exists, and
+    /// gives none of its values).
+    pub fn unoiled_papers(
+        &self,
+        fibre: Fibre,
+        mordant: Mordant,
+        dyestuff: Dyestuff,
+    ) -> Vec<&PaperSource> {
+        let mut papers: Vec<&PaperSource> = Vec::new();
+        for (study, _) in self.colours_for(fibre, mordant, dyestuff, false) {
+            if let Some(paper) = self.source(&study.source)
+                && !papers.iter().any(|p| p.id == paper.id)
+            {
+                papers.push(paper);
+            }
+        }
+        papers
     }
 
     fn check(self) -> Result<Self, DyeError> {
@@ -686,10 +761,14 @@ impl References {
             }
         }
         for g in &self.grades {
-            if self.study(&g.study).is_none()
-                || g.items.is_empty()
+            let Some(study) = self.study(&g.study) else {
+                return bad(format!("grades of {}", g.study));
+            };
+            if g.items.is_empty()
                 || g.items.iter().any(|i| {
-                    !(1..=5).contains(&i.grade[0]) || !(i.grade[0]..=5).contains(&i.grade[1])
+                    !(1..=5).contains(&i.grade[0])
+                        || !(i.grade[0]..=5).contains(&i.grade[1])
+                        || !study.standards.iter().any(|s| s.test == i.test)
                 })
             {
                 return bad(format!("grades of {}", g.study));

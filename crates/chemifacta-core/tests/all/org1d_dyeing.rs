@@ -655,14 +655,24 @@ fn colour_numbers_exist_only_where_measured() {
         for mordant in [Mordant::None, Mordant::Alum, Mordant::Iron] {
             // Nothing for the synthetic paste.
             assert!(
-                refs.colours_for(fibre, mordant, Dyestuff::AlizarinPaste)
+                refs.colours_for(fibre, mordant, Dyestuff::AlizarinPaste, false)
                     .is_empty()
             );
             assert!(
-                refs.grades_for(fibre, mordant, Dyestuff::AlizarinPaste)
+                refs.grades_for(fibre, mordant, Dyestuff::AlizarinPaste, false)
                     .is_empty()
             );
-            let colours = refs.colours_for(fibre, mordant, Dyestuff::Madder);
+            // No paper measured oiled cloth: nothing is carried over to a
+            // Turkey red.
+            assert!(
+                refs.colours_for(fibre, mordant, Dyestuff::Madder, true)
+                    .is_empty()
+            );
+            assert!(
+                refs.grades_for(fibre, mordant, Dyestuff::Madder, true)
+                    .is_empty()
+            );
+            let colours = refs.colours_for(fibre, mordant, Dyestuff::Madder, false);
             let measured = !(fibre == Fibre::Cotton && mordant == Mordant::Iron);
             assert_eq!(!colours.is_empty(), measured, "{fibre:?} {mordant:?}");
             for (study, colour) in &colours {
@@ -678,7 +688,7 @@ fn colour_numbers_exist_only_where_measured() {
                 }
             }
             // Grades exist for fewer combinations than colours.
-            let grades = refs.grades_for(fibre, mordant, Dyestuff::Madder);
+            let grades = refs.grades_for(fibre, mordant, Dyestuff::Madder, false);
             assert_eq!(
                 !grades.is_empty(),
                 measured && mordant != Mordant::Iron,
@@ -686,11 +696,65 @@ fn colour_numbers_exist_only_where_measured() {
             );
         }
     }
+    // The unoiled alum cotton a Turkey red's note names: its paper only.
+    let named: Vec<&str> = refs
+        .unoiled_papers(Fibre::Cotton, Mordant::Alum, Dyestuff::Madder)
+        .iter()
+        .map(|p| p.id.as_str())
+        .collect();
+    assert_eq!(named, vec!["cai-2021"]);
+    assert!(
+        refs.unoiled_papers(Fibre::Cotton, Mordant::Alum, Dyestuff::AlizarinPaste)
+            .is_empty()
+    );
+    assert!(
+        refs.unoiled_papers(Fibre::Cotton, Mordant::Iron, Dyestuff::Madder)
+            .is_empty()
+    );
+    // The standards are the papers' own words.
+    let standards = |study: &str| -> Vec<&str> {
+        refs.study(study)
+            .unwrap()
+            .standards
+            .iter()
+            .map(|s| s.name.as_str())
+            .collect()
+    };
+    assert_eq!(
+        standards("cai_cotton"),
+        vec!["AATCC-61-2007", "AATCC-8-2007", "AATCC-163-2014"]
+    );
+    assert!(standards("mesrar_wool").is_empty());
     // The rejected no-mordant row of Mesrar is not here.
     assert!(
         refs.colours
             .iter()
             .all(|c| !(c.study == "mesrar_wool" && c.mordant == Mordant::None))
+    );
+}
+
+#[test]
+fn a_swatch_maps_the_measured_white_black_and_grey_to_srgb() {
+    let close = |a: [f64; 3], b: [f64; 3]| {
+        assert!(
+            a.iter().zip(b).all(|(a, b)| (a - b).abs() < 2e-3),
+            "{a:?} {b:?}"
+        );
+    };
+    close(data::lab_to_srgb([100.0, 0.0, 0.0]), [1.0, 1.0, 1.0]);
+    close(data::lab_to_srgb([0.0, 0.0, 0.0]), [0.0, 0.0, 0.0]);
+    // L* 50 is a relative luminance of 0.1842: sRGB 0.4663.
+    close(
+        data::lab_to_srgb([50.0, 0.0, 0.0]),
+        [0.4663, 0.4663, 0.4663],
+    );
+    // A red stays red; a colour outside the gamut is clipped into it.
+    let red = data::lab_to_srgb([29.48, 37.0, 22.64]);
+    assert!(red[0] > red[1] && red[0] > red[2]);
+    assert!(
+        data::lab_to_srgb([60.0, 120.0, -120.0])
+            .iter()
+            .all(|c| (0.0..=1.0).contains(c))
     );
 }
 
