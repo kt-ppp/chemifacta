@@ -1,0 +1,461 @@
+# PET1c ledger records (2026-11-30): the lots of the petroleum bench and the
+# cleared public domain sources of its yield tables, fire test, treatment,
+# paraffin pressing and retorting (docs/process/PET1c.md). The same numbers are
+# kept in data/petroleum/refining-tables.toml; a test checks they agree.
+schema_version = 1
+
+[[sources]]
+id = "redwood-1913-v2"
+citation = "Redwood, B. (1913), A Treatise on Petroleum, 3rd edition, vol. II, Charles Griffin, London"
+url = "https://archive.org/details/petroleumtreatis00redwuoft"
+retrieved = "2026-11-30"
+revision = "Internet Archive item petroleumtreatis00redwuoft, djvu text and the page images of pp. 41, 44-45, 49-50, 100, 105, 107-108 and 124; sha256 is that of petroleumtreatis00redwuoft_djvu.txt"
+sha256 = "df9dd7c508327372c989b2d63fa7a6c74fbe4570b5258178483d055019db6163"
+permission = "cleared"
+terms_quote = "Public domain: published in 1913 (US public domain: published before 1931); the author died in 1919."
+terms_url = "https://archive.org/details/petroleumtreatis00redwuoft"
+scope = "Used: the kerosene treatment (p. 41), Peckham's refinery with its yield table LXXIV and paraffin pressing (pp. 44-45), the Baku tables LXXVI-LXXVII (pp. 49-50), Scottish retorting and crude shale oil (pp. 100, 105, 107-108) and Table XCV (p. 124). Only numbers are transcribed."
+
+[[sources]]
+id = "peckham-1885"
+citation = "Peckham, S.F. (1885), Report on the Production, Technology, and Uses of Petroleum and Its Products, Tenth Census of the United States"
+url = "https://archive.org/details/reportonproducti00peck"
+retrieved = "2026-11-30"
+revision = "Internet Archive item reportonproducti00peck, djvu text and the page image of p. 219; sha256 is that of reportonproducti00peck_djvu.txt"
+sha256 = "3ce7862380cb809c7a82f2a3c05eda49833d7e940f14f9d1814a6699c26f384d"
+permission = "cleared"
+terms_quote = "Public domain: a United States government publication of 1885."
+terms_url = "https://archive.org/details/reportonproducti00peck"
+scope = "Used: p. 219, the flashing and burning points of lamp oils with naphtha added or distilled off. Only numbers are transcribed."
+
+[[sources]]
+id = "bell-1923"
+citation = "Bell, H.S. (1923), American Petroleum Refining, Constable, London"
+url = "https://archive.org/details/dli.bengal.10689.3523"
+retrieved = "2026-11-30"
+revision = "Internet Archive item dli.bengal.10689.3523, djvu text and the page images of pp. 7-8; sha256 is that of dli.bengal.10689.3523_djvu.txt"
+sha256 = "5ab654c2080e562dba0e071d90bb4d0e1f0eaf9ae481b57807794ea45212c835"
+permission = "cleared"
+terms_quote = "Public domain: published in 1923 (US public domain: published before 1931)."
+terms_url = "https://archive.org/details/dli.bengal.10689.3523"
+scope = "Used: p. 7, the skimming yields of Mixed South Texas crude of 22 B. Only numbers are transcribed."
+
+[[records]]
+id = "material.petroleum_naphtha"
+name = "petroleum naphtha"
+aliases = ["benzine"]
+kind = "material"
+priority = "one"
+domain = "c"
+source = "project-candidates"
+[records.structure]
+description = "The lightest distillate of crude or retort oil (PET1c), a mixture whose molecules are not resolved; lots carry element masses."
+components = []
+
+[[records]]
+id = "material.petroleum_burning_oil"
+name = "petroleum burning oil"
+aliases = ["kerosene distillate", "lamp oil distillate"]
+kind = "material"
+priority = "one"
+domain = "c"
+source = "project-candidates"
+[records.structure]
+description = "The lamp oil cut of crude or retort oil (PET1c), unwashed, acid washed or washed as its lot shows."
+components = []
+
+[[records]]
+id = "material.petroleum_middle_oil"
+name = "petroleum middle oil"
+aliases = ["solar oil", "gas oil"]
+kind = "material"
+priority = "one"
+domain = "c"
+source = "project-candidates"
+[records.structure]
+description = "The cut after the burning oil in the Baku and South Texas tables (PET1c)."
+components = []
+
+[[records]]
+id = "material.petroleum_heavy_distillate"
+name = "heavy wax distillate"
+aliases = ["lubricating distillate"]
+kind = "material"
+priority = "one"
+domain = "c"
+source = "project-candidates"
+[records.structure]
+description = "The heavy distillate of paraffinic crude or retort oil (PET1c); its paraffin separates by chilling and pressing."
+components = []
+
+[[records]]
+id = "material.petroleum_fuel_residue"
+name = "petroleum fuel residue"
+aliases = ["ostatki", "fuel oil residue"]
+kind = "material"
+priority = "one"
+domain = "c"
+source = "project-candidates"
+[records.structure]
+description = "The residue left as fuel by the Baku and South Texas tables (PET1c)."
+components = []
+
+[[records]]
+id = "material.petroleum_still_coke"
+name = "petroleum still coke"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "c"
+source = "project-candidates"
+[records.structure]
+description = "Coke left in a still run to dryness (PET1c); its composition is a provisional C and H."
+components = []
+
+[[records]]
+id = "material.petroleum_still_residue"
+name = "petroleum still residue"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "c"
+source = "project-candidates"
+[records.structure]
+description = "A still pot stopped early (PET1c): undistilled cuts with any coke or residue."
+components = []
+
+[[records]]
+id = "material.petroleum_mixed_distillate"
+name = "mixed petroleum distillate"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "c"
+source = "project-candidates"
+[records.structure]
+description = "Neighbouring cuts received together, or oils poured together (PET1c)."
+components = []
+
+[[records]]
+id = "material.petroleum_still_loss"
+name = "petroleum still gas and loss"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "c"
+source = "project-candidates"
+[records.structure]
+description = "Gas and vapour a still loses uncondensed (PET1c), carried as element masses."
+components = []
+
+[[records]]
+id = "material.petroleum_acid_sludge"
+name = "petroleum acid sludge"
+aliases = ["acid tar"]
+kind = "material"
+priority = "one"
+domain = "c"
+source = "project-candidates"
+[records.structure]
+description = "What the sulphuric acid treatment of oil draws off (PET1c): the acid with the tar it takes from the distillate."
+components = []
+
+[[records]]
+id = "material.petroleum_spent_soda"
+name = "spent soda wash"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "c"
+source = "project-candidates"
+[records.structure]
+description = "The caustic soda wash drawn off after neutralizing the acid left in oil (PET1c): water, sodium sulfate and unused sodium hydroxide."
+components = []
+
+[[records]]
+id = "material.petroleum_wash_soda"
+name = "caustic soda wash lye"
+aliases = ["12 B soda solution"]
+kind = "material"
+priority = "one"
+domain = "c"
+source = "project-candidates"
+[records.structure]
+description = "Caustic soda solution for washing oil (PET1c): sodium hydroxide in water."
+components = []
+
+[[records]]
+id = "material.paraffin_scale"
+name = "paraffin scale"
+aliases = ["crude paraffin"]
+kind = "material"
+priority = "one"
+domain = "c"
+source = "project-candidates"
+[records.structure]
+description = "The cake pressed from chilled heavy oil (PET1c), carried as a straight paraffin."
+components = []
+
+[[records]]
+id = "material.pressed_heavy_oil"
+name = "pressed heavy oil"
+aliases = ["pressed lubricating oil"]
+kind = "material"
+priority = "one"
+domain = "c"
+source = "project-candidates"
+[records.structure]
+description = "The heavy oil left after its paraffin is pressed out (PET1c)."
+components = []
+
+[[records]]
+id = "material.crude_retort_oil"
+name = "crude retort oil"
+aliases = ["crude shale oil"]
+kind = "material"
+priority = "one"
+domain = "c"
+source = "project-candidates"
+[records.structure]
+description = "The oil condensed from retorting oil shale or cannel coal (PET1c), carried as element masses."
+components = []
+
+[[records]]
+id = "material.shale_retort_gas"
+name = "shale retort gas"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "c"
+source = "project-candidates"
+[records.structure]
+description = "The permanent gas and unaccounted matter of retorting (PET1c), carried as element masses and vented."
+components = []
+
+[[records]]
+id = "material.spent_shale"
+name = "spent shale"
+aliases = ["retorted shale residue"]
+kind = "material"
+priority = "one"
+domain = "c"
+source = "project-candidates"
+[records.structure]
+description = "What retorting leaves (PET1c): the mineral matter with the fixed carbon."
+components = []
+
+[[properties]]
+id = "pet1c.yield.paraffinic"
+record = "material.crude_oil"
+quantity = "straight_run_yield_percent_paraffinic"
+unit = "percent"
+source = "redwood-1913-v2"
+locator = "p. 45 Table LXXIV; p. 44"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [16.5, 54.0, 17.5, 2.0, 10.0, 3.0, 2.0]
+notes = "[naphtha, burning oil (upper figure), lubricating oil, paraffin, loss, still coke, still loss]. The page does not say whether by volume or weight."
+[properties.validity]
+temperature_k = { min = 253.15, max = 1000.0 }
+pressure_pa = { min = 95000.0, max = 105000.0 }
+
+[[properties]]
+id = "pet1c.gravity.paraffinic"
+record = "material.crude_oil"
+quantity = "gravity_baume_paraffinic"
+unit = "degree Baume"
+source = "redwood-1913-v2"
+locator = "pp. 44-45"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [45.0, 45.0, 32.0, 1.5, 86.5, 10.0, 70.0, 2.5, 65.5, 2.5, 62.0]
+notes = "[crude, burning oil, pressed lubricating oil, then (percent, Baume) of the gasoline (90-83 read at 86.5), C, B and A naphthas]."
+[properties.validity]
+temperature_k = { min = 253.15, max = 1000.0 }
+pressure_pa = { min = 95000.0, max = 105000.0 }
+
+[[properties]]
+id = "pet1c.yield.naphthenic"
+record = "material.crude_oil"
+quantity = "commercial_yield_percent_balakhani"
+unit = "percent"
+source = "redwood-1913-v2"
+locator = "p. 49 Table LXXVI"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [5.0, 6.0, 27.0, 33.0, 5.0, 6.0, 50.0, 60.0]
+notes = "Ranges [light oil, kerosene, solar oil, residue]; crude of specific gravity 0.865-0.870."
+[properties.validity]
+temperature_k = { min = 253.15, max = 1000.0 }
+pressure_pa = { min = 95000.0, max = 105000.0 }
+
+[[properties]]
+id = "pet1c.gravity.naphthenic"
+record = "material.crude_oil"
+quantity = "specific_gravity_baku"
+unit = "1"
+source = "redwood-1913-v2"
+locator = "p. 49; p. 50 Table LXXVII"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [0.865, 0.87, 0.75, 0.825, 0.865, 0.912]
+notes = "[crude low, crude high, benzine, kerosene, solar oil, residue]."
+[properties.validity]
+temperature_k = { min = 253.15, max = 1000.0 }
+pressure_pa = { min = 95000.0, max = 105000.0 }
+
+[[properties]]
+id = "pet1c.yield.sour_heavy"
+record = "material.crude_oil"
+quantity = "skimming_yield_percent_south_texas"
+unit = "percent, degree Baume"
+source = "bell-1923"
+locator = "p. 7"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [22.0, 5.5, 27.0, 65.8, 1.7, 18.0]
+notes = "[crude gravity B, kerosene, gas oil, 18 B fuel oil, loss, fuel oil gravity B]."
+[properties.validity]
+temperature_k = { min = 253.15, max = 1000.0 }
+pressure_pa = { min = 95000.0, max = 105000.0 }
+
+[[properties]]
+id = "pet1c.yield.retort_oil"
+record = "material.crude_retort_oil"
+quantity = "product_yield_percent_young_1895"
+unit = "percent"
+source = "redwood-1913-v2"
+locator = "p. 124 Table XCV"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [6.09, 31.84, 23.97, 13.53, 24.57]
+notes = "[naphtha, burning oils, intermediate and heavy oils, paraffin scale, loss]; the loss is largely acid tar (footnote)."
+[properties.validity]
+temperature_k = { min = 253.15, max = 1000.0 }
+pressure_pa = { min = 95000.0, max = 105000.0 }
+
+[[properties]]
+id = "pet1c.retort_oil.properties"
+record = "material.crude_retort_oil"
+quantity = "crude_shale_oil_properties"
+unit = "1, percent"
+source = "redwood-1913-v2"
+locator = "pp. 105, 107-108"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [0.86, 0.89, 0.73, 0.74, 3.0, 4.0, 1.16, 1.45]
+notes = "Ranges: crude specific gravity, naphtha specific gravity, still coke percent, nitrogen percent."
+[properties.validity]
+temperature_k = { min = 253.15, max = 1000.0 }
+pressure_pa = { min = 95000.0, max = 105000.0 }
+
+[[properties]]
+id = "pet1c.fire_test.naphtha"
+record = "material.petroleum_burning_oil"
+quantity = "burning_and_flashing_point_f_with_naphtha_added"
+unit = "percent, degF"
+source = "peckham-1885"
+locator = "p. 219, oil No. 7"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [0.0, 135.0, 118.0, 1.0, 129.0, 112.0, 3.0, 123.0, 103.0, 5.0, 116.0, 96.0, 10.0, 102.0, 83.0]
+notes = "Triples [65 B benzine added percent, burning point, flashing point]."
+[properties.validity]
+temperature_k = { min = 253.15, max = 1000.0 }
+pressure_pa = { min = 95000.0, max = 105000.0 }
+
+[[properties]]
+id = "pet1c.fire_test.base"
+record = "material.petroleum_burning_oil"
+quantity = "fire_test_f_table_lxxiv_burning_oil"
+unit = "degF"
+source = "redwood-1913-v2"
+locator = "p. 44"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [125.0]
+notes = "The burning oil of the Table LXXIV refinery after treatment and redistillation over soda."
+[properties.validity]
+temperature_k = { min = 253.15, max = 1000.0 }
+pressure_pa = { min = 95000.0, max = 105000.0 }
+
+[[properties]]
+id = "pet1c.treatment"
+record = "material.petroleum_burning_oil"
+quantity = "acid_and_soda_treatment"
+unit = "percent, fl oz/gal, degree Baume, h"
+source = "redwood-1913-v2"
+locator = "pp. 41, 44"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [1.5, 4.0, 1.0, 2.0, 12.0, 7.25, 2.5]
+notes = "[66 B acid percent, acid oz a gallon, soda percent low, soda percent high, soda Baume, hours of acid treatment with washing, hours of soda treatment with final washing]."
+[properties.validity]
+temperature_k = { min = 253.15, max = 1000.0 }
+pressure_pa = { min = 95000.0, max = 105000.0 }
+
+[[properties]]
+id = "pet1c.wax.pressing"
+record = "material.paraffin_scale"
+quantity = "chill_press_paraffin"
+unit = "degF, d, lb/gal"
+source = "redwood-1913-v2"
+locator = "pp. 44-45"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [26.0, 7.0, 0.75]
+notes = "[chilling temperature, days in the ice-house, crude scale a gallon of heavy oil]."
+[properties.validity]
+temperature_k = { min = 253.15, max = 1000.0 }
+pressure_pa = { min = 95000.0, max = 105000.0 }
+
+[[properties]]
+id = "pet1c.retort.scottish"
+record = "material.oil_shale"
+quantity = "scottish_retorting_conditions"
+unit = "degF, h, gal/ton, percent"
+source = "redwood-1913-v2"
+locator = "pp. 100, 105"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [900.0, 1300.0, 24.0, 80.0, 120.0, 75.0]
+notes = "[oil temperature, steam temperature, hours of passage, steam gallons a ton low and high, percent ammonia liquor in the first condensate]."
+[properties.validity]
+temperature_k = { min = 253.15, max = 1000.0 }
+pressure_pa = { min = 95000.0, max = 105000.0 }

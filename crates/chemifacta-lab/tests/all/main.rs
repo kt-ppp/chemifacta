@@ -12,6 +12,7 @@ mod laboratory;
 mod metallurgy;
 mod org1c_organic;
 mod org1d_dyeing;
+mod pet1c_petroleum;
 mod preheater;
 mod r3c;
 mod salt_lake;

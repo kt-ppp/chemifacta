@@ -26,6 +26,7 @@ mod metallurgy;
 mod org1b_organic;
 mod org1c_still;
 mod org1d_dyeing;
+mod pet1c_refining;
 mod pitzer;
 mod preheater;
 mod slag_liquidus;

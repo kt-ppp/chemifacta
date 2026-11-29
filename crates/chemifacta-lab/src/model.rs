@@ -173,6 +173,14 @@ pub struct Bench {
     /// their bytes.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub pressure_gases: BTreeMap<String, chemifacta_core::high_pressure::GasCharge>,
+    /// PET1c oil lots (crude, retort oil, distillates, washes) by container
+    /// ID. Never serialized when empty, so older records keep their bytes.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub petroleum_lots: BTreeMap<String, chemifacta_core::petroleum_refining::PetroleumLot>,
+    /// PET1c oil shale and cannel coal, with what a retort can win of them.
+    /// Never serialized when empty.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub petroleum_rocks: BTreeMap<String, chemifacta_core::petroleum_refining::RockSample>,
 }
 
 impl Default for Bench {
@@ -190,6 +198,8 @@ impl Default for Bench {
             organic_lots: BTreeMap::new(),
             dye_samples: BTreeMap::new(),
             pressure_gases: BTreeMap::new(),
+            petroleum_lots: BTreeMap::new(),
+            petroleum_rocks: BTreeMap::new(),
         }
     }
 }
@@ -779,6 +789,78 @@ pub enum Operation {
     ObserveOrganic {
         lot: String,
     },
+    /// PET1c: bring crude oil, oil shale or cannel coal, or sulphuric acid
+    /// into an empty container.
+    ReceivePetroleum {
+        to: String,
+        sample: Box<chemifacta_core::petroleum_refining::PetroleumSample>,
+    },
+    /// PET1c: pour oil, or a chemical onto the same chemical.
+    PourPetroleum {
+        from: String,
+        to: String,
+        mass_kg: f64,
+    },
+    /// PET1c: weigh an oil lot, rock or spent shale.
+    WeighPetroleum {
+        lot: String,
+    },
+    /// PET1c 「乾留する」: retort `charge_kg` of rock, blowing in steam from
+    /// the water container.
+    RetortShale {
+        rock: String,
+        charge_kg: f64,
+        water: String,
+        oil_to: String,
+        liquor_to: String,
+        spent_to: String,
+    },
+    /// PET1c 「分留する」: distil `charge_kg` of an oil; `cuts` are the upper
+    /// rows of the yield table for each receiver, the rest stays as
+    /// `residue`.
+    DistillPetroleum {
+        source: String,
+        charge_kg: f64,
+        cuts: Vec<chemifacta_core::petroleum_refining::Cut>,
+        receivers: Vec<String>,
+        residue: String,
+    },
+    /// PET1c: treat a distillate with sulphuric acid; the sludge goes to
+    /// `sludge_to`.
+    WashOilAcid {
+        oil: String,
+        acid: String,
+        acid_kg: f64,
+        sludge_to: String,
+    },
+    /// PET1c: neutralize an acid-treated oil with caustic soda wash; the
+    /// spent wash goes to `spent_to`.
+    WashOilSoda {
+        oil: String,
+        soda: String,
+        soda_kg: f64,
+        spent_to: String,
+    },
+    /// PET1c: chill heavy oil a week and press out its paraffin.
+    PressParaffin {
+        oil: String,
+        temperature_k: f64,
+        wax_to: String,
+        oil_to: String,
+    },
+    /// PET1c: burning point of a lamp oil on the fire tester (a sample is
+    /// burnt).
+    FireTestOil {
+        oil: String,
+    },
+    /// PET1c: specific gravity of an oil by the hydrometer.
+    MeasureOilGravity {
+        lot: String,
+    },
+    /// PET1c: look at an oil, a chemical or rock.
+    ObservePetroleum {
+        lot: String,
+    },
     /// ORG1d: cut a sample of `mass_kg` from the bench's stock cloth.
     CutCloth {
         fibre: chemifacta_core::dyeing::Fibre,
@@ -1189,6 +1271,8 @@ pub enum ObservationKind {
     Dye(chemifacta_core::dyeing::view::DyeView),
     /// HP1b: what is seen at the high-pressure bench (no composition).
     HighPressure(crate::high_pressure::HighPressureObservation),
+    /// PET1c: what is seen at the petroleum bench (no composition).
+    Petroleum(crate::petroleum::PetroleumObservation),
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -1220,6 +1304,8 @@ pub enum Warning {
     /// HP1b backend truth (gas compositions, work, heat, conversion);
     /// redacted.
     HighPressure(Box<crate::high_pressure::HighPressureEvaluation>),
+    /// PET1c backend truth (retort, still and treatment runs); redacted.
+    Petroleum(Box<crate::petroleum::PetroleumEvaluation>),
     /// M3c opt-in caloric proxy; physical reaction/solute heat is unevaluated.
     UncalibratedBrineCaloricProxy {
         missing_species: Vec<String>,

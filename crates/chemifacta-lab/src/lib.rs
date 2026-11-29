@@ -19,6 +19,7 @@ pub use salt_operations::FLAME_ASSUMPTIONS;
 pub mod metallurgy;
 pub mod model;
 pub mod organic;
+pub mod petroleum;
 pub mod preheater;
 pub mod salt_lake;
 pub mod samples;
@@ -116,6 +117,8 @@ pub struct Lab {
     chlor_alkali_mode: bool,
     /// HP1b high-pressure gas and ammonia synthesis bench.
     high_pressure_mode: bool,
+    /// PET1c petroleum bench (crude and retort oils, rock, treatments).
+    petroleum_mode: bool,
     equilibrium_settings: std::collections::BTreeMap<String, EquilibriumSettings>,
     chemistry: Chemistry,
     initial: Bench,
@@ -192,6 +195,7 @@ impl Lab {
             dyeing_mode: false,
             chlor_alkali_mode: false,
             high_pressure_mode: false,
+            petroleum_mode: false,
             formation_offset_j: 0.0,
             equilibrium_settings: Default::default(),
             seed,
@@ -356,6 +360,12 @@ impl Lab {
                     *expected.elements_mol.entry(element.clone()).or_default() += n;
                 }
             }
+            // PET1c samples brought in, still and retort gas and burnt oil.
+            if let Warning::Petroleum(e) = warning {
+                for (element, n) in e.atmosphere_exchange() {
+                    *expected.elements_mol.entry(element.clone()).or_default() += n;
+                }
+            }
         }
         check_conservation(&expected, &result.after, self.brine_mode)?;
         let heat = &mut result.heat;
@@ -413,6 +423,13 @@ impl Lab {
         // MET1c: the metallurgy bench too (as `replay`), so research work can
         // replay a prefix of its record.
         let lab = if record
+            .manifest
+            .models
+            .iter()
+            .any(|x| x == petroleum::MODEL_TAG)
+        {
+            Self::new_petroleum(record.initial.clone(), record.seed)?
+        } else if record
             .manifest
             .models
             .iter()
@@ -499,6 +516,13 @@ impl Lab {
 
     pub fn replay(record: &ExperimentRecord) -> Result<Self, LabError> {
         let mut lab = if record
+            .manifest
+            .models
+            .iter()
+            .any(|x| x == petroleum::MODEL_TAG)
+        {
+            Self::new_petroleum(record.initial.clone(), record.seed)?
+        } else if record
             .manifest
             .models
             .iter()
@@ -658,6 +682,11 @@ impl Lab {
                         }
                     }
                     if let Warning::HighPressure(e) = w {
+                        for (element, n) in e.atmosphere_exchange() {
+                            *expected.elements_mol.entry(element.clone()).or_default() += n;
+                        }
+                    }
+                    if let Warning::Petroleum(e) = w {
                         for (element, n) in e.atmosphere_exchange() {
                             *expected.elements_mol.entry(element.clone()).or_default() += n;
                         }
@@ -875,6 +904,29 @@ impl Lab {
                     return Err(LabError::Invalid("gas holder".into()));
                 }
             }
+        }
+        for (id, lot) in &bench.petroleum_lots {
+            if id.is_empty()
+                || bench.lots.contains_key(id)
+                || bench.organic_lots.contains_key(id)
+                || bench.vessels.contains_key(id)
+                || bench.petroleum_rocks.contains_key(id)
+            {
+                return Err(LabError::Invalid("oil container ID".into()));
+            }
+            lot.validate(&self.chemistry.elements)
+                .map_err(petroleum::pet)?;
+        }
+        for (id, rock) in &bench.petroleum_rocks {
+            if id.is_empty()
+                || bench.lots.contains_key(id)
+                || bench.organic_lots.contains_key(id)
+                || bench.vessels.contains_key(id)
+            {
+                return Err(LabError::Invalid("rock container ID".into()));
+            }
+            rock.validate(&self.chemistry.elements)
+                .map_err(petroleum::pet)?;
         }
         self.chemistry.totals(bench)?;
         Ok(())
@@ -1736,6 +1788,17 @@ impl Lab {
             | Operation::HpAnalyseGas { .. }
             | Operation::HpWeighLot { .. }
             | Operation::HpObserve { .. } => self.apply_high_pressure(b, op, r, rng)?,
+            Operation::ReceivePetroleum { .. }
+            | Operation::PourPetroleum { .. }
+            | Operation::WeighPetroleum { .. }
+            | Operation::RetortShale { .. }
+            | Operation::DistillPetroleum { .. }
+            | Operation::WashOilAcid { .. }
+            | Operation::WashOilSoda { .. }
+            | Operation::PressParaffin { .. }
+            | Operation::FireTestOil { .. }
+            | Operation::MeasureOilGravity { .. }
+            | Operation::ObservePetroleum { .. } => self.apply_petroleum(b, op, r, rng)?,
             Operation::ConfigureEquilibrium { vessel, settings } => {
                 if !self.brine_mode {
                     return Err(LabError::Invalid(

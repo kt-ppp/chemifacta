@@ -398,6 +398,36 @@ impl RegionalIndustry {
         Ok(taken)
     }
 
+    /// PET1c (PET1 decision 6: the refiner washes with their own chamber
+    /// acid): give out `grams` of the acid in the warehouse of the region's
+    /// lead-chamber factory `id` as a lot; it leaves the account as issued.
+    pub fn issue_chamber_acid(&mut self, id: u64, grams: u64) -> Result<Lot> {
+        ensure(
+            self.factories
+                .get(&id)
+                .is_some_and(|f| f.product() == FactoryProduct::SulfuricAcid),
+            "no lead-chamber factory",
+        )?;
+        let stock = self
+            .warehouse
+            .get(&id)
+            .ok_or_else(|| error("no acid in the warehouse"))?
+            .clone();
+        let total = mass(&stock)?;
+        let take = u128::from(grams) * 1_000_000;
+        ensure(
+            take > 0 && take <= total,
+            "issue exceeds the warehouse acid",
+        )?;
+        let part = super::super::portion(&stock, take, total)?;
+        let mut rest = stock;
+        super::super::subtract(&mut rest, &part)?;
+        let lot = acid_lot_from_stock(&part)?;
+        merge(&mut self.lots_issued, &part)?;
+        self.warehouse.insert(id, rest);
+        Ok(lot)
+    }
+
     pub(super) fn superphosphate_ready(
         &self,
         settings: &WorksSettings,

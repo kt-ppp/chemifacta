@@ -71,6 +71,12 @@ fn complete_names_bindings_permissions_and_unchanged_models() {
                 "ict-vol1-1926",
                 "ict-vol3-1928",
                 "ict-vol7-1930",
+                // PET1c: the petroleum yield tables, fire test, treatment,
+                // pressing and retorting, checked against their page images
+                // (docs/process/PET1c.md).
+                "redwood-1913-v2",
+                "peckham-1885",
+                "bell-1923",
             ]
             .contains(&p.source.as_str()),
             "{}",

@@ -1,0 +1,146 @@
+# PET1c: provisional settings [暫定] and design choices of the petroleum bench.
+# Nothing here is a measurement; the sourced numbers are in
+# refining-tables.toml. See docs/process/PET1c.md.
+schema_version = 1
+classification = "provisional"
+
+# Gravities the sources do not give (specific gravity).
+[gravity]
+wax = 0.90
+# Bell's heavy crude: kerosene and gas oil.
+sour_kerosene = 0.82
+sour_middle = 0.87
+# Scottish products (the paraffin distils with oil above 0.840, p.107).
+retort_kerosene = 0.81
+retort_heavy = 0.87
+
+[composition]
+# The paraffin as a straight chain C25H52 [simplification].
+wax = { C = 0.8514, H = 0.1486 }
+# Still coke [provisional].
+coke = { C = 0.95, H = 0.05 }
+# Crude shale and cannel oil from the retort: nitrogen from Beilby's 1.16 to
+# 1.45 % (sourced range, refining-tables.toml); the rest provisional.
+retort_oil = { C = 0.848, H = 0.120, O = 0.012, S = 0.007, N = 0.013 }
+
+# Which cuts the acid wash takes tar from, by oil. Table XCV and Table LXXIV
+# are finished products: the unwashed distillate carries the matter the acid
+# removes. Peckham's refinery (and the Scottish one) treat every distillate;
+# Bell's skimming does not treat the gas oil [provisional]. The share of tar
+# in the unwashed distillate comes from the paraffinic table for the crudes
+# whose tables give no split (naphthenic and sour heavy) [analogy].
+[washable]
+paraffinic = ["naphtha", "kerosene", "heavy"]
+naphthenic = ["naphtha", "kerosene", "middle"]
+sour_heavy = ["kerosene"]
+retort = ["naphtha", "kerosene", "heavy"]
+
+[treatment]
+# The game's strongest lead-chamber acid is 60 Be (77.7 %), weaker than the
+# sources' 66 B: the dose is therefore counted as H2SO4 [simplification].
+minimum_acid_mass_fraction = 0.77
+# The source acid read as 66 Be (US scale 1.835) at 93.2 % H2SO4; the page
+# prints "66 B (1.767)", which does not agree with that scale.
+source_acid_specific_gravity = 1.835
+source_acid_mass_fraction = 0.932
+# 12 Be caustic soda wash: specific gravity and NaOH.
+soda_specific_gravity = 1.090
+soda_mass_fraction = 0.08
+# H2SO4 left in the oil after the tar is drawn off and the water washing.
+residual_acid_share = 0.01
+# Weighing slack allowed at the dose bounds.
+dose_tolerance = 0.005
+
+[retort]
+# Organic oxygen not in the oil that leaves as water of decomposition.
+water_oxygen_share = 0.5
+# Organic carbon not in the oil that stays in the spent shale.
+fixed_carbon_share = 0.3
+# Bench charge, kg of rock.
+charge_range_kg = [0.1, 5.0]
+
+[press]
+# Allowed distance from the sourced 26 F.
+temperature_tolerance_k = 0.6
+
+[fire_test]
+# Oil burnt in one test, kg.
+sample_kg = 0.02
+# Reading error: Peckham found 3 to 4 F between two tests of one sample.
+random_half_width_f = 2.0
+resolution_f = 1.0
+
+[bench]
+crude_kg = 2.0
+shale_kg = 5.0
+cannel_kg = 2.0
+# Lead-chamber strong acid (ACID2b, 60 Be).
+acid_kg = 0.5
+acid_mass_fraction = 0.777
+soda_kg = 0.5
+water_kg = 20.0
+# Smallest and largest still charge, kg.
+still_charge_range_kg = [0.05, 5.0]
+# The bench's demonstration rocks (the planet's beds replace them). Organic
+# element fractions as data/world/petroleum.toml; yields inside its ranges.
+[bench.shale]
+mineral_fraction = 0.80
+organic = { C = 0.760, H = 0.100, O = 0.085, N = 0.035, S = 0.020 }
+oil_l_per_t = 110.0
+ammonium_sulfate_g_per_t = 20000.0
+[bench.cannel]
+mineral_fraction = 0.30
+organic = { C = 0.820, H = 0.085, O = 0.070, N = 0.015, S = 0.010 }
+oil_l_per_t = 220.0
+ammonium_sulfate_g_per_t = 10000.0
+# Demonstration crudes: the element fractions of PET1b's crude families.
+[bench.paraffinic]
+C = 0.8570
+H = 0.1405
+S = 0.0010
+N = 0.0010
+O = 0.0005
+[bench.naphthenic]
+C = 0.8690
+H = 0.1280
+S = 0.0010
+N = 0.0010
+O = 0.0010
+[bench.sour_heavy]
+C = 0.8450
+H = 0.1200
+S = 0.0200
+N = 0.0060
+O = 0.0090
+
+# Retort oil density the planet's beds give their yields with (PET1b
+# retort_oil_g_per_l); p.107 gives 0.860 to 0.890.
+[retort_oil_volume]
+kg_per_l = 0.900
+
+# Heat values of the energy balance [provisional; reaction heats are not
+# counted]. Temperatures are the upper ends of the cuts (naphtha and kerosene
+# after the boiling ranges of US patent 1,049,667).
+[heat]
+oil_heat_capacity_kj_per_kg_k = 2.1
+gas_heat_capacity_kj_per_kg_k = 2.0
+rock_heat_capacity_kj_per_kg_k = 1.0
+water_heat_capacity_kj_per_kg_k = 4.18
+steam_heat_capacity_kj_per_kg_k = 2.0
+water_latent_kj_per_kg = 2257.0
+wax_latent_kj_per_kg = 200.0
+retort_oil_latent_kj_per_kg = 300.0
+cut_upper_c = { naphtha = 177.0, kerosene = 316.0, middle = 343.0, heavy = 400.0 }
+latent_kj_per_kg = { naphtha = 310.0, kerosene = 260.0, middle = 240.0, heavy = 220.0 }
+
+[time]
+prepare_s = 300.0
+weigh_s = 300.0
+gravity_s = 600.0
+observe_s = 300.0
+fire_test_s = 900.0
+still_setup_s = 1800.0
+heater_power_w = 500.0
+cut_switch_s = 180.0
+cooling_s = 3600.0
+press_s = 3600.0
