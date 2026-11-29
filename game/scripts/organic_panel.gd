@@ -35,6 +35,11 @@ const PRODUCTS := {
 	"material.pitch": "organic_panel.product.pitch",
 	"material.organic_distillate_cut": "organic_panel.product.joined_cut",
 }
+## Containers of one kind are told apart by the order they were made in.
+const NUMBERED := {
+	"flask": "organic_panel.name.flask_numbered",
+	"sample": "organic_panel.name.sample_numbered",
+}
 const STILLS := {"retort": "organic_panel.still.retort", "column": "organic_panel.still.column"}
 const NOTES := {
 	"tar": ["organic_panel.note.aggregate", "organic_panel.note.measured_cuts", "organic_panel.note.tar_heat"],
@@ -57,6 +62,7 @@ const REFUSALS := {
 	"not_richer": "organic_panel.refusal.not_richer",
 	"too_rich": "organic_panel.refusal.too_rich",
 	"strength_edge": "organic_panel.refusal.strength_edge",
+	"stage_readings": "organic_panel.refusal.stage_readings",
 	"nothing_to_see": "organic_panel.refusal.nothing_to_see",
 	"occupied": "organic_panel.refusal.occupied",
 	"input": "organic_panel.refusal.input",
@@ -146,15 +152,17 @@ static func refusal_text(response: Dictionary) -> String:
 	return Work.ResearchJobs.refusal_text(response)
 
 
-## A container's name: a stock or vessel by its tag, a product by its
-## material (a spirit receiver is 「受け器 k」).
-static func lot_name(tag: String, material: Variant, cut: Variant) -> String:
+## A container's name: a numbered flask or sample, a stock or vessel by its
+## tag, a product by its material (a spirit receiver is 「受け器 k」).
+static func lot_name(tag: String, material: Variant, number: Variant) -> String:
+	if NUMBERED.has(tag) and number != null:
+		return str(TranslationServer.translate(NUMBERED[tag])) % int(number)
 	if NAMES.has(tag): return str(TranslationServer.translate(NAMES[tag]))
 	var mat := str(material)
 	if PRODUCTS.has(mat): return str(TranslationServer.translate(PRODUCTS[mat]))
 	if tag == "residue": return str(TranslationServer.translate("organic_panel.product.residue"))
-	if tag == "cut" and cut != null:
-		return str(TranslationServer.translate("organic_panel.name.receiver")) % int(cut)
+	if tag == "cut" and number != null:
+		return str(TranslationServer.translate("organic_panel.name.receiver")) % int(number)
 	return str(TranslationServer.translate("organic_panel.name.retort_tar"))
 
 
@@ -395,6 +403,9 @@ func _cut_buttons(parent: Control, which: String, add: Callable, remove: Callabl
 func _strength_row(parent: Control, which: String) -> void:
 	var line := View.row(parent)
 	line.add_theme_constant_override("separation", 6)
+	var heading := View.label(tr("organic_panel.strength_target"), "NoteLabel")
+	heading.name = "Organic%sStrengthTargetLabel" % which
+	line.add_child(heading)
 	var choice := _dropdown(line, "Organic%sStrengthTarget" % which)
 	strength_targets.append(choice)
 	View.button(line, tr("organic_panel.measure_strength"), func():
@@ -489,7 +500,7 @@ func _containers(bench: Dictionary) -> Array:
 		var y := [order.get(str(b.tag), 2), _made(str(b.id)), str(b.id)]
 		return x < y)
 	for lot: Dictionary in lots:
-		var name := lot_name(str(lot.tag), lot.get("material"), lot.get("cut"))
+		var name := lot_name(str(lot.tag), lot.get("material"), lot.get("number"))
 		items.append({"id": str(lot.id), "tag": str(lot.tag), "name": name, "kg": float(lot.get("kg", 0.0)), "is_tar": false})
 	return items
 
@@ -1113,7 +1124,7 @@ func _render_entry(group: Control, kind: String, data: Dictionary, number: int, 
 			if data.get("head") is Dictionary:
 				_line(group, tr("organic_panel.reading.head") % Readings._temp_text(data.head), "MonoLabel", prefix + "RefluxHead")
 			if data.get("balance") is Dictionary:
-				_line(group, tr("metallurgy_panel.item_lot") % [tr("organic_panel.name.sample"), _grams_text(data.balance)], "MonoLabel", prefix + "RefluxSample")
+				_line(group, tr("metallurgy_panel.item_lot") % [lot_name("sample", null, data.get("number")), _grams_text(data.balance)], "MonoLabel", prefix + "RefluxSample")
 			if data.get("heat_kj") != null:
 				_line(group, tr("organic_panel.reading.heat") % ("%.0f" % float(data.heat_kj)), "MonoLabel", prefix + "RefluxHeat")
 		"stages":
@@ -1122,16 +1133,16 @@ func _render_entry(group: Control, kind: String, data: Dictionary, number: int, 
 			# The balance weighs what was poured: named by where it came from.
 			var from: Dictionary = data.get("from", {})
 			if data.get("balance") is Dictionary:
-				var name := lot_name(str(from.get("tag", "")), from.get("material"), from.get("cut"))
+				var name := lot_name(str(from.get("tag", "")), from.get("material"), from.get("number"))
 				_line(group, name + "　" + tr("elec_panel.reading.balance") % _grams_text(data.balance), "MonoLabel", "%sPour_%d" % [prefix, number])
 		"strengths":
-			var name := lot_name(str(data.tag), data.get("material"), data.get("cut"))
+			var name := lot_name(str(data.tag), data.get("material"), data.get("number"))
 			if data.get("gravity") is Dictionary:
 				_line(group, name + "　" + tr("organic_panel.reading.gravity") % [Readings._measure_text(data.gravity, 1.0, 4), _celsius(float(data.get("temperature_c", 15.0)))], "MonoLabel", "%sGravity_%d" % [prefix, number])
 			if data.get("fraction") is Dictionary:
 				_line(group, name + "　" + tr("organic_panel.reading.ethanol") % Readings._measure_text(data.fraction, 100.0, 1), "MonoLabel", "%sEthanol_%d" % [prefix, number])
 		"seen":
-			var name := lot_name(str(data.tag), data.get("material"), data.get("cut"))
+			var name := lot_name(str(data.tag), data.get("material"), data.get("number"))
 			if data.get("kind") is Dictionary:
 				_line(group, View.organic_observation_text(name, data.kind), "NoteLabel", "%sSeen_%d" % [prefix, number])
 

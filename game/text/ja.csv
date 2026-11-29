@@ -3282,3 +3282,7 @@ saved_text.organic.spirit,アルコールの分留
 saved_text.organic.stages,塔の段数の測定
 saved_text.organic.gravity,比重の測定
 saved_text.organic.prediction_stages,予測する理論段 {value} 段
+organic_panel.name.flask_numbered,フラスコ %d
+organic_panel.name.sample_numbered,試料 %d
+organic_panel.strength_target,測る液
+organic_panel.refusal.stage_readings,段数を計算するには、缶の液と塔頂の試料の比重を先に測ってください。

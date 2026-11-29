@@ -1544,8 +1544,8 @@ static func vessel_name(id: String) -> String:
 		"lead-chamber-pilot": str(TranslationServer.translate("sulfuric_panel.lead_chamber")), "nitrous-test-tower": str(TranslationServer.translate("sulfuric_panel.absorber"))}.get(id, str(TranslationServer.translate("research_notebook.vessel_name.text_2")) % id.trim_prefix("beaker-") if id.begins_with("beaker-") else id))
 
 
-## ORG1e: the organic bench's containers, `organic-<tag>-<n>` (spirit and tar
-## receivers `organic-cut-<n>-<k>`); empty for any other vessel.
+## ORG1e: the organic bench's containers, `organic-<tag>-<n>` (receivers,
+## flasks and samples `organic-<tag>-<n>-<k>`); empty for any other vessel.
 static func organic_vessel(id: String) -> String:
 	if not id.begins_with("organic-"): return ""
 	var named := {"organic-retort-tar": "organic_panel.name.retort_tar", "organic-ethanol": "organic_panel.name.ethanol",
@@ -1554,13 +1554,11 @@ static func organic_vessel(id: String) -> String:
 	if named.has(id): return str(TranslationServer.translate(named[id]))
 	var parts := id.split("-")
 	if parts.size() < 3: return ""
-	match parts[1]:
-		"flask": return str(TranslationServer.translate("organic_panel.name.flask"))
-		"sample": return str(TranslationServer.translate("organic_panel.name.sample"))
-		"residue": return str(TranslationServer.translate("organic_panel.product.residue"))
-		"cut":
-			if parts.size() >= 4 and parts[3].is_valid_int():
-				return str(TranslationServer.translate("organic_panel.name.receiver")) % int(parts[3])
+	if parts[1] == "residue": return str(TranslationServer.translate("organic_panel.product.residue"))
+	var numbered := {"flask": "organic_panel.name.flask_numbered", "sample": "organic_panel.name.sample_numbered",
+		"cut": "organic_panel.name.receiver"}
+	if numbered.has(parts[1]) and parts.size() >= 4 and parts[3].is_valid_int():
+		return str(TranslationServer.translate(numbered[parts[1]])) % int(parts[3])
 	return ""
 
 

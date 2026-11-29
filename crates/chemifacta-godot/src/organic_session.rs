@@ -25,7 +25,7 @@ use chemifacta_lab::{
 use godot::prelude::*;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::sync::OnceLock;
+use std::{collections::BTreeSet, sync::OnceLock};
 
 /// Kelvin at 0 ℃.
 const CELSIUS_ZERO_K: f64 = 273.15;
@@ -228,7 +228,7 @@ fn new_id(file: &OrganicFile, tag: &str) -> String {
 }
 
 /// The container's role: standard stocks by name, else `<tag>` in
-/// `organic-<tag>-<n>` (receivers `organic-cut-<n>-<k>`).
+/// `organic-<tag>-<n>` (receivers, flasks and samples `organic-<tag>-<n>-<k>`).
 fn tag_of(id: &str) -> &str {
     match id {
         organic::TAR => "retort_tar",
@@ -242,10 +242,29 @@ fn tag_of(id: &str) -> &str {
     }
 }
 
-/// The receiver number `k` of `organic-cut-<n>-<k>`.
-fn cut_of(id: &str) -> Option<u32> {
-    let rest = id.strip_prefix("organic-cut-")?;
-    rest.split('-').nth(1)?.parse().ok()
+/// The number a receiver, flask or sample is called by: `k` of
+/// `organic-<tag>-<n>-<k>`.
+fn number_of(id: &str) -> Option<u32> {
+    if !matches!(tag_of(id), "cut" | "flask" | "sample") {
+        return None;
+    }
+    id.strip_prefix("organic-")?.split('-').nth(2)?.parse().ok()
+}
+
+/// A new flask or sample. `k` counts the containers of the kind in the order
+/// they were made (an emptied one keeps its number), so the screen and the
+/// research notebook call them the same.
+fn numbered_id(file: &OrganicFile, tag: &str) -> String {
+    let made: BTreeSet<&str> = steps(file)
+        .iter()
+        .filter_map(|s| match &s.operation {
+            Operation::PourOrganic { to, .. } => Some(to.as_str()),
+            Operation::SampleAtTotalReflux { sample, .. } => Some(sample.as_str()),
+            _ => None,
+        })
+        .filter(|id| tag_of(id) == tag)
+        .collect();
+    format!("{}-{}", new_id(file, tag), made.len() + 1)
 }
 
 /// The step that made a container (0: a stock).
@@ -406,6 +425,7 @@ fn batch_view(slice: &[RecordedStep], lab: &Lab) -> Value {
                     "at": at,
                     "charge": charge,
                     "sample": sample,
+                    "number": number_of(sample),
                     "still": still_code(settings.still),
                     "head": found(s, sample, organic::THERMOMETER),
                     "balance": found(s, sample, organic::BALANCE),
@@ -418,7 +438,7 @@ fn batch_view(slice: &[RecordedStep], lab: &Lab) -> Value {
                         "at": at,
                         "id": lot,
                         "tag": tag_of(lot),
-                        "cut": cut_of(lot),
+                        "number": number_of(lot),
                         "material": material_of(lab, lot),
                         "gravity": found(s, lot, organic::HYDROMETER),
                         "fraction": found(s, lot, organic::STRENGTH),
@@ -441,7 +461,7 @@ fn batch_view(slice: &[RecordedStep], lab: &Lab) -> Value {
                         "at": at,
                         "id": lot,
                         "tag": tag_of(lot),
-                        "cut": cut_of(lot),
+                        "number": number_of(lot),
                         "material": material_of(lab, lot),
                         "kind": view,
                     }));
@@ -457,7 +477,7 @@ fn batch_view(slice: &[RecordedStep], lab: &Lab) -> Value {
                     "from": {
                         "id": from,
                         "tag": tag_of(from),
-                        "cut": cut_of(from),
+                        "number": number_of(from),
                         "material": material_of(lab, from),
                     },
                     "balance": found(s, to, organic::BALANCE),
@@ -512,7 +532,7 @@ fn lots_view(lab: &Lab) -> (Vec<Value>, Vec<Value>) {
             let kg = ledger
                 .as_ref()
                 .and_then(|l| lot.mass_kg(l, elements()).ok());
-            json!({"id": id, "tag": tag_of(id), "cut": cut_of(id), "kg": kg, "material": lot.material})
+            json!({"id": id, "tag": tag_of(id), "number": number_of(id), "kg": kg, "material": lot.material})
         })
         .collect();
     let tars = lab
@@ -624,7 +644,7 @@ fn stage_strengths(file: &OrganicFile) -> Result<(f64, f64), Fail> {
             }
             _ => None,
         })
-        .ok_or(Fail::Code("input"))?;
+        .ok_or(Fail::Code("stage_readings"))?;
     let strength_of =
         |s: &RecordedStep, lot: &str| measured(s, lot, organic::STRENGTH).map(|m| m.value);
     let changed = |s: &RecordedStep, lot: &str| matches!(&s.operation, Operation::PourOrganic { to, .. } if to == lot);
@@ -636,7 +656,7 @@ fn stage_strengths(file: &OrganicFile) -> Result<(f64, f64), Fail> {
             Operation::MeasureSpiritStrength { lot } if lot == charge => strength_of(s, lot),
             _ => None,
         })
-        .ok_or(Fail::Code("input"))?;
+        .ok_or(Fail::Code("stage_readings"))?;
     let after = &all[at + 1..];
     let until = after
         .iter()
@@ -649,7 +669,7 @@ fn stage_strengths(file: &OrganicFile) -> Result<(f64, f64), Fail> {
             Operation::MeasureSpiritStrength { lot } if lot == sample => strength_of(s, lot),
             _ => None,
         })
-        .ok_or(Fail::Code("input"))?;
+        .ok_or(Fail::Code("stage_readings"))?;
     Ok((pot, head))
 }
 
@@ -679,7 +699,7 @@ fn operation(file: &OrganicFile, lab: &Lab, step: &Step) -> Result<Operation, Fa
             }
             let to = match newest(lab, &["flask"]) {
                 Some(id) if id != *from => id,
-                _ => new_id(file, "flask"),
+                _ => numbered_id(file, "flask"),
             };
             Operation::PourOrganic {
                 from: from.clone(),
@@ -743,7 +763,7 @@ fn operation(file: &OrganicFile, lab: &Lab, step: &Step) -> Result<Operation, Fa
                     Some(id) => id,
                     None => flask()?,
                 },
-                sample: new_id(file, "sample"),
+                sample: numbered_id(file, "sample"),
                 settings: RefluxSettings {
                     still: still_kind(still)?,
                     sample_kg: grams * 1e-3,
@@ -1118,9 +1138,8 @@ mod tests {
             ),
             (json!([reflux("organic-water", "retort")]), "no_alcohol"),
             (json!([reflux("organic-water", "pot")]), "input"),
-            // Pure ethanol lies at the table's end: the noisy reading may
-            // fall past it; the stages need a reflux and both readings.
-            (json!([{"kind": "stages"}]), "input"),
+            // The stages need a total reflux and the gravities of both liquids.
+            (json!([{"kind": "stages"}]), "stage_readings"),
         ] {
             assert_eq!(refused(&file, value.clone()), code, "{value}");
         }
@@ -1147,7 +1166,7 @@ mod tests {
         assert!(run["heat_kj"].as_f64().unwrap() > 500.0);
         assert_eq!(batch["seen"][0]["kind"]["appearance"], "tar_oil");
         assert_eq!(batch["seen"][0]["kind"]["floats_on_water"], true);
-        assert_eq!(batch["seen"][0]["cut"], 1);
+        assert_eq!(batch["seen"][0]["number"], 1);
 
         // A 5 % wash; the stages cannot be worked out without both readings.
         let file = worked(
@@ -1166,7 +1185,7 @@ mod tests {
                 &file,
                 json!([reflux("", "column"), {"kind": "strength", "target": "auto:sample"}, {"kind": "stages"}]),
             ),
-            "input"
+            "stage_readings"
         );
         // One work: the pot's gravity, the total reflux, the sample's
         // gravity and the stages.
@@ -1195,6 +1214,9 @@ mod tests {
         let n = batch["stages"]["value"].as_f64().unwrap();
         assert!((n - 3.0).abs() < 0.8, "{n}");
 
+        assert_eq!(pot["number"], 1);
+        assert_eq!(batch["reflux"]["number"], 1);
+
         let file = worked(
             file,
             json!([{"kind": "distill_spirit", "still": "column", "cuts_c": [82.0, 95.0]}]),
@@ -1210,6 +1232,20 @@ mod tests {
         let run = &batches[0]["spirit"];
         assert_eq!(run["still"], "column");
         assert!(run["first_drop"]["value"].as_f64().unwrap() > 350.0);
+
+        // The distillation emptied flask 1: the next one is the second.
+        let next = worked(
+            file.clone(),
+            json!([{"kind": "pour", "from": organic::WATER, "grams": 100.0}]),
+        );
+        let lots = state(&next)["bench"]["lots"].clone();
+        assert!(
+            lots.as_array()
+                .unwrap()
+                .iter()
+                .any(|l| l["tag"] == "flask" && l["number"] == 2),
+            "{lots}"
+        );
 
         // No compositions on the screen.
         let text = st.to_string();
