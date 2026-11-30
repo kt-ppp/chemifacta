@@ -33,8 +33,7 @@ const KINDS := {
 	"extract": "rubber_panel.kind.extract",
 	"received": "rubber_panel.kind.received",
 }
-## What a lot is made of, by its ledger material. TODO(coordinator): a piece
-## of acetic acid has no material name yet.
+## What a lot is made of, by its ledger material.
 const MATERIALS := {
 	"material.rubber_latex": "rubber_panel.material.rubber_latex",
 	"material.latex_serum": "rubber_panel.material.latex_serum",
@@ -43,6 +42,7 @@ const MATERIALS := {
 	"material.soft_vulcanized_rubber": "rubber_panel.material.soft_vulcanized_rubber",
 	"material.ebonite": "rubber_panel.material.ebonite",
 	"material.rubber_acetone_extract": "rubber_panel.material.rubber_acetone_extract",
+	"substance.acetic_acid": "rubber_panel.material.acetic_acid",
 	"species.legacy_063": "location_study.material_name.sulfur",
 }
 ## Containers whose name does not say what is in them: listed with it.

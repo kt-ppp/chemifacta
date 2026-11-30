@@ -1,0 +1,128 @@
+# HP1e: model constants of the nitric acid core (nitre retort, ammonia
+# oxidation on platinum gauze, absorption towers and a soda tower) and of the
+# nitric acid bench (docs/process/HP1e.md). Thermochemistry, solution heats,
+# densities and partial pressures come from the ledger (data/ledger/hp1e.toml
+# and hp1b.toml). Classes: [provisional] chosen without a source that fixes
+# the value, [simplification] a stated simplification, [range] model range,
+# [source range] a range stated by a source (docs/process/HP1a.md ch.4).
+# No explosive nitration process is modelled.
+schema_version = 1
+
+[retort]
+# [provisional range] pot temperature, 120-280 C. PP: the distillation is
+# violent at 115-120 C.
+pot_minimum_k = 393.15
+pot_maximum_k = 553.15
+# [provisional range] condenser water, 5-40 C.
+condenser_minimum_k = 278.15
+condenser_maximum_k = 313.15
+# [provisional, approved 2026-11-30 as option A of HP1e question 2; not
+# fitted to the 5-week works balance, though that balance was known when the
+# values were proposed] the first stage NaNO3 + H2SO4 -> NaHSO4 + HNO3 goes
+# as far as the acid allows; the progress of the second stage
+# NaNO3 + NaHSO4 -> Na2SO4 + HNO3 rises linearly from 0 at 150 C to 1 at
+# 250 C.
+second_stage_start_k = 423.15
+second_stage_complete_k = 523.15
+# [provisional] share of each stage's HNO3 that decomposes
+# (4 HNO3 -> 4 NO2 + 2 H2O + O2).
+first_stage_decomposition = 0.01
+second_stage_decomposition = 0.10
+# [range] sulfuric acid charged to the retort, mass fraction of H2SO4.
+minimum_acid_mass_fraction = 0.80
+
+[oxidation]
+# [source range] HP1a 7.2: 10-12 % NH3 in air below the explosive range;
+# 8-12 vol% is the model range, above 12 % the mixture is refused.
+minimum_ammonia_fraction = 0.08
+maximum_ammonia_fraction = 0.12
+# [source range] gauze temperature 750-850 C (PP 750-800 C; HP1a 7.2).
+gauze_minimum_k = 1023.15
+gauze_maximum_k = 1123.15
+feed_k = 298.15
+# [provisional] a feed preheated to at least this counts as preheated for the
+# yield; the preheat itself is limited to 300 C.
+preheat_counts_from_k = 373.15
+preheat_maximum_k = 573.15
+# [source range] yield to NO: 90-95 % with preheat or electric heating,
+# 87-90 % without (PP); the model takes 92 % and 88 %.
+yield_heated = 0.92
+yield_unheated = 0.88
+# [provisional range] the gas cooled after the gauze.
+cooled_minimum_k = 278.15
+cooled_maximum_k = 313.15
+
+[absorption]
+# [provisional] each tower (on the bench each wash bottle) takes half of the
+# nitrogen oxides that reach it; the whole train at most 97 % (the tower
+# efficiency of the Hoechst works).
+share_per_tower = 0.5
+maximum_efficiency = 0.97
+maximum_towers = 8
+# [provisional range] absorbing water.
+water_minimum_k = 273.65
+water_maximum_k = 313.15
+# [source range] acid is usually 50 %, 65 % under good conditions;
+# [provisional] "good" means water at 10 C or colder.
+cold_water_maximum_k = 283.15
+maximum_acid_mass_fraction = 0.50
+cold_maximum_acid_mass_fraction = 0.65
+
+[soda]
+# [provisional range] water per mole of sodium carbonate (counting the sodium
+# of the salts already in the liquor): below this the carbonate does not stay
+# in solution.
+minimum_water_per_carbonate = 30.0
+
+[bench]
+# [provisional] dried soda nitre: mass fractions; sodium sulfate stands for
+# the other salts.
+nitre_sodium_nitrate_fraction = 0.980
+nitre_water_fraction = 0.005
+nitre_sodium_sulfate_fraction = 0.015
+# [provisional] sulfuric acid of the bench, mass fraction of H2SO4.
+sulfuric_acid_mass_fraction = 0.92
+# Stocks.
+dried_nitre_kg = 1.0
+sulfuric_acid_kg = 1.5
+sodium_carbonate_mol = 2.0
+water_mol = 600.0
+ammonia_mol = 5.0
+# [provisional] apparatus limits.
+retort_maximum_charge_kg = 1.0
+oxidation_maximum_ammonia_mol = 1.0
+nitre_cake_titration_maximum_kg = 0.005
+acid_titration_maximum_kg = 0.002
+# [provisional] a hydrometer needs this much liquid to float in a jar.
+hydrometer_minimum_sample_m3 = 1.0e-4
+# [range] the ICT densities are tabulated at 5-30 C.
+hydrometer_minimum_k = 278.15
+hydrometer_maximum_k = 303.15
+
+[timing]
+# [provisional] RT1 hands-on times, s.
+retort_setup_s = 3600.0
+retort_distillation_s = 5400.0
+oxidation_setup_s = 3600.0
+oxidation_per_mol_ammonia_s = 1800.0
+absorption_setup_s = 3600.0
+absorption_per_bottle_s = 900.0
+soda_s = 3600.0
+titration_s = 3600.0
+hydrometer_s = 900.0
+weigh_s = 900.0
+observe_s = 120.0
+
+[instruments]
+# [provisional] resolution and half-width.
+balance_resolution_kg = 1.0e-5
+balance_half_width_kg = 1.0e-5
+burette_resolution_m3 = 5.0e-8
+burette_half_width_m3 = 5.0e-8
+# 1 g/L alkali standard concentration and its relative half-width.
+titrant_concentration_mol_per_m3 = 1000.0
+titrant_relative_half_width = 0.002
+hydrometer_resolution_kg_per_m3 = 1.0
+hydrometer_half_width_kg_per_m3 = 1.0
+thermometer_resolution_k = 0.1
+thermometer_half_width_k = 0.3

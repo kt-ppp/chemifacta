@@ -311,6 +311,15 @@ impl Chemistry {
                     * chemifacta_core::units::FARADAY_CONSTANT_C_PER_MOL;
             }
         }
+        for gas in bench.nitric_gases.values() {
+            for (e, n) in gas
+                .amounts
+                .element_mol(&self.elements)
+                .map_err(crate::nitric::nitric)?
+            {
+                *elements_mol.entry(e).or_insert(0.0) += n;
+            }
+        }
         for gas in bench.pressure_gases.values() {
             for (e, n) in gas
                 .amounts

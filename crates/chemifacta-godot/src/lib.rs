@@ -21,6 +21,7 @@ mod industry_session;
 mod lab_session;
 mod lime_session;
 mod metallurgy_session;
+mod nitric_session;
 mod notebook_session;
 mod organic_session;
 mod petroleum_lab_session;

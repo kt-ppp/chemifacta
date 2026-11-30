@@ -223,3 +223,5 @@ game/tests/hp1d_smoke_test.gd（`tools/test-godot.sh --only hp1d`）。HP1d.1 �
 
 地図の工場の札（region_map.gd の `factory_method_name`）は、アンモニア法と鉛室法でない製法をすべて「硫酸塩法」と出します。塩田も「工場 · 硫酸塩法」になります。製法の名前の文は今あるものが使えるので、小さい直しです。
 
+→ [TXT1](../design/txt1-small-fixes.md) で直しました。地図の札は工場の一覧と同じ名前を使い、塩田は「工場 · 製塩所」と出ます。hp1d の試験は、地形の表示の札を確かめて txt1-map-factories.png を撮ります（撮影は 10 枚になりました）。
+

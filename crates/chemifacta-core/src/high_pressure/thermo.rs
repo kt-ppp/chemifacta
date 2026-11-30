@@ -63,7 +63,7 @@ struct Table {
 }
 
 #[derive(Debug, Clone)]
-struct Interval {
+pub(crate) struct Interval {
     min: f64,
     max: f64,
     /// a1..a7, b1, b2.
@@ -145,9 +145,14 @@ fn load_table(ledger: &Ledger, slug: &str) -> Result<Table, HpError> {
 }
 
 fn load_nasa(ledger: &Ledger, slug: &str) -> Result<Vec<Interval>, HpError> {
-    let v = property(ledger, &format!("nasa.{slug}.coefficients"))?;
+    load_nasa_property(ledger, &format!("nasa.{slug}.coefficients"))
+}
+
+/// NASA fits stored as groups of 11 (HP1e: the condensed species).
+pub(crate) fn load_nasa_property(ledger: &Ledger, id: &str) -> Result<Vec<Interval>, HpError> {
+    let v = property(ledger, id)?;
     if v.is_empty() || !v.len().is_multiple_of(11) {
-        return Err(HpError::Data(format!("NASA {slug}: coefficient count")));
+        return Err(HpError::Data(format!("NASA {id}: coefficient count")));
     }
     Ok(v.as_chunks::<11>()
         .0
@@ -164,7 +169,7 @@ fn load_nasa(ledger: &Ledger, slug: &str) -> Result<Vec<Interval>, HpError> {
         .collect())
 }
 
-fn evaluate_nasa(intervals: &[Interval], t: f64) -> Result<Point, HpError> {
+pub(crate) fn evaluate_nasa(intervals: &[Interval], t: f64) -> Result<Point, HpError> {
     let interval = intervals
         .iter()
         .find(|i| t >= i.min && t <= i.max)
