@@ -123,8 +123,9 @@ const fn named(
 pub fn instrument_facts(id: &str) -> Option<InstrumentFacts> {
     use Technique as T;
     use chemifacta_lab::{
-        ammonia_recovery as ammonia, chlor_alkali as salt, fertilizer, high_pressure as hp,
-        metallurgy, nitric, organic, preheater, rubber, soap, sulfuric_acid as acid,
+        ammonia_recovery as ammonia, chlor_alkali as salt, coal_gas, fertilizer,
+        high_pressure as hp, metallurgy, nitric, organic, preheater, rubber, soap,
+        sulfuric_acid as acid,
     };
     let mass = || physical("mass", T::Balance);
     let temperature = || physical("temperature", T::Thermometer);
@@ -270,6 +271,13 @@ pub fn instrument_facts(id: &str) -> Option<InstrumentFacts> {
         hp::RESIDUE_FRACTION => {
             hp_fraction("gas_residue", T::GasVolumetry, &[hp::RESIDUE_FRACTION])
         }
+        // HP1f: the coal gas bench's Hempel burette with a cuprous chloride
+        // pipette.
+        coal_gas::CARBON_MONOXIDE_FRACTION => hp_fraction(
+            "gas_carbon_monoxide",
+            T::GasVolumetry,
+            &[coal_gas::CARBON_MONOXIDE_FRACTION],
+        ),
         salt::NAOH_FRACTION => named(
             "sodium_hydroxide_fraction",
             T::Titrimetry,

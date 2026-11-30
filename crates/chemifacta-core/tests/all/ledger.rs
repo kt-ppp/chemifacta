@@ -86,6 +86,12 @@ fn complete_names_bindings_permissions_and_unchanged_models() {
                 // ebonites of Weber 1902, checked against their page images
                 // (docs/core/POLY1b.md).
                 "weber-1902",
+                // HP1f: the coal synthesis gas tables of ICT vol. III, the
+                // Ordnance Department's CO2 table and Greenwood's water gas,
+                // checked against their page images (docs/process/HP1f-1.md).
+                "ict-vol3-1928-gases",
+                "us-ordnance-nitrogen-1922",
+                "greenwood-industrial-gases-1919",
             ]
             .contains(&p.source.as_str()),
             "{}",

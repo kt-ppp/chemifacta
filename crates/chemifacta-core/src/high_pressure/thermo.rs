@@ -7,7 +7,8 @@
 //!   capacity over T, closed to the printed rows (between rows: estimated).
 //! - 200-298.15 K: the NASA coefficients' change from 298.15 K added to the
 //!   B2131 value at 298.15 K (estimated).
-//! - Argon, and the nitrogen oxides ([`nasa_point`]): NASA/TP-2002-211556.
+//! - Argon, carbon monoxide, methane and the nitrogen oxides
+//!   ([`nasa_point`]): NASA/TP-2002-211556.
 
 use std::{collections::BTreeMap, sync::OnceLock};
 
@@ -85,11 +86,11 @@ fn usgs_slug(g: Gas) -> Option<&'static str> {
         Gas::Ammonia => Some("ammonia"),
         Gas::Water => Some("steam"),
         Gas::CarbonDioxide => Some("carbon_dioxide"),
-        Gas::Argon => None,
+        Gas::Argon | Gas::CarbonMonoxide | Gas::Methane => None,
     }
 }
 
-fn nasa_slug(g: Gas) -> &'static str {
+pub(crate) fn nasa_slug(g: Gas) -> &'static str {
     match g {
         Gas::Hydrogen => "hydrogen",
         Gas::Nitrogen => "nitrogen",
@@ -98,8 +99,14 @@ fn nasa_slug(g: Gas) -> &'static str {
         Gas::Ammonia => "ammonia",
         Gas::Water => "water_vapour",
         Gas::CarbonDioxide => "carbon_dioxide",
+        Gas::CarbonMonoxide => "carbon_monoxide",
+        Gas::Methane => "methane",
     }
 }
+
+/// HP1f species, whose ledger IDs start with "coalgas." (the HP1b and HP1e
+/// data fingerprints count "nasa." IDs).
+const COAL_NASA_SPECIES: [&str; 2] = ["carbon_monoxide", "methane"];
 
 pub(crate) fn property<'a>(ledger: &'a Ledger, id: &str) -> Result<&'a [f64], HpError> {
     ledger
@@ -251,6 +258,10 @@ impl Thermo {
         let mut nasa = BTreeMap::new();
         for slug in NASA_SPECIES {
             nasa.insert(slug, load_nasa(&ledger, slug)?);
+        }
+        for slug in COAL_NASA_SPECIES {
+            let id = format!("coalgas.nasa.{slug}.coefficients");
+            nasa.insert(slug, load_nasa_property(&ledger, &id)?);
         }
         let liquid_water_formation = property(&ledger, "usgs.water.formation_enthalpy")?[0];
         Ok(Self {

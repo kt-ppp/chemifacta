@@ -1,6 +1,6 @@
 # HP1f-1 — 石炭の合成ガスでアンモニア（調査と値の案）
 
-2026-11-30 / Worker（Claude Code、Sonnet 5.5）。ブランチ `hp1a-highpressure`。方針：[HP1 設計](../design/hp1-high-pressure.md) の「HP1f の方針」。先行の調査：[HP1a](HP1a.md) 2・3.6 章。**この文書は調査と値の案です。実装はまだありません。** コードもデータも変えていません。
+2026-11-30 / Worker（Claude Code、Sonnet 5.5）。ブランチ `hp1a-highpressure`。方針と決定：[HP1 設計](../design/hp1-high-pressure.md) の「HP1f の方針」と「HP1f-1 の質問への答え」（1〜6 はすべて A）。先行の調査：[HP1a](HP1a.md) 2・3.6 章。1〜7 章は調査と値の案（実装の前に書いたもの）で、**8 章が実装の結果です。** 8.2 の訂正により、4 章の水洗の水の量は読み替えてください。
 
 分類：**[史料]** 当時の記述・数表、**[評価データ]** 現代の評価値、**[推算]** 式と入力を示した計算、**[暫定]** 根拠のない設定、**[簡略化]** モデル上の省略。
 
@@ -189,3 +189,92 @@
 | AR（reportonfixatio01agrigoog）の OCR 本文（HP1a と一致） | `4e743adf52bb0fc274247859e23031f67f2736a6fb0579566158926b754d4033` |
 | Greenwood（industrialgases00greerich）の OCR 本文（HP1a と一致） | `446fd04b376fad80335cc48648d5f8bfc6374f99e56023e9bde8bbe1b2bb0a4f` |
 | NASA/TP-2002-211556 の PDF（台帳と一致） | `0ab4154b0fdeac29581f8d047a4cb6836c138c0b41da8f28990ef7d3e2756765` |
+
+## 8. 実装（HP1f-1、中核・実験台・境界）
+
+範囲は 5 章の A です。工場の「水素の出どころ」と立地の比較は HP1f-1.1、画面は HP1f-1.2 です。
+
+### 8.1 作ったもの
+
+| 場所 | 内容 |
+|---|---|
+| `data/ledger/hp1f.toml` | 台帳。NASA の CO・CH₄、ICT III の臨界点と飽和の行（p.230）、ヘンリー定数 5 気体（p.256・260）、CO₂ の 20 ℃ 高圧の実測（照合用）、銅液の CO の 12 点と組成（p.278）、AR 表 VI、Greenwood の水性ガスの組成と表 22。ID はすべて `coalgas.` で始め、HP1b・HP1e の実験台のデータの指紋は変わりません。 |
+| `data/hp/hp1f.toml` | モデルの定数（[暫定]・[簡略化]・[範囲] の区別つき）、台の在庫、操作の時間。 |
+| `chemifacta_core::high_pressure::coal_gas` | 炉（元素の収支）、転化（断熱の 1 段の平衡）、CO₂ の水洗（Kremser、8 段）、銅液の洗いと再生。工場で使う関数（戻る分を除いた新しい蒸気、残りの CO₂ から決める水の量）も入れました。どの工程も元素の保存を確かめます。 |
+| 高圧の中核の拡張 | ガスの型に CO と CH₄ を足しました。値が 0 の欄は記録に書きません。状態方程式（PR）は CO・CH₄ を実在気体として扱います（臨界定数は ICT p.230）。 |
+| 合成の触媒 | CO は触媒の上で CH₄ と水になり（CO＋3H₂→CH₄＋H₂O、全量 [簡略化]）、水と同じ被毒になります（今の O₂ の扱いと同じ形）。入口の CO が 0.02 % を超えると `carbon_monoxide` で断ります。この上限は合成の循環の補給ガスにも当てます。 |
+| 実験台（`chemifacta_lab::coal_gas`） | 高圧の実験台に、操作 6 つと在庫（コークス、銅液）を足しました。水は 400 kg、苛性ソーダは 2 kg に増やしました。モデルの札が別で、今の高圧の台は変わりません。 |
+| Godot の境界 | `HighPressureSession.open_coal_bench()` で石炭の台になります（手順は今の JSON の形のまま）。状態に `coal` を足しました。CO の分析の値は研究の計器の表に足しました（`gas_carbon_monoxide`）。研究の作業の操作は、HP1e と同じく画面の段階で足します（今は研究の作業として受け付けません）。 |
+
+実験台の流れ：水性ガス・発生炉ガスをつくる → 混ぜる（今の操作）→ 転化管に通す → CO₂ を水で洗う → 圧縮（今の操作）→ 銅の液で洗う → 苛性ソーダで残りの CO₂ と水を取る（今の乾燥の操作）→ 合成管（今の操作）。使った銅の液は温めて再生し、出た CO はホルダーに取って次の混合に使えます。
+
+### 8.2 実装で決めたこと・訂正
+
+1. **【訂正】表 VI の圧力は CO₂ の分圧です。** 3.3・4 章の試算では、AR 表 VI を全圧 25 atm で読み、比 0.71 を当てていました。表の見出しは「CO₂ partial pressure」です（p.110 の画像で確認）。塔の入口の CO₂ の分圧（約 7.5 atm）で読むと、比は約 0.99 です。中核は分圧で読むので、水の量は約 290 t から **約 244 t**（NH₃ 1 t あたり）に減ります。承認された方法（3.3）は変えていません。
+2. 水の量・ガスの流れは一定とみなします（CO₂ が 3 割ある塔なので [簡略化]）。比は 0・12 ℃ の間を内挿し、12 ℃ より上は 12 ℃ の値です。20 ℃ の ICT の高圧の実測（使っていない値）とは 5 % 以内で合います。Ar・O₂ は N₂ のヘンリー定数にしました [簡略化]。H₂・N₂ の損失の 2 倍は、H₂ と N₂ だけに当てます。
+3. 転化後のガス（CO₂ 約 3 割）は、状態方程式の範囲（2 atm より上で理想気体扱いの成分は 5 % まで）の外です。そのため水洗の操作は、塔の手前の圧縮を自分で数えます（等温の仕事÷0.65 [暫定]）。圧縮機・水のポンプ・水車を合わせた電力を読みます。
+4. 硫黄（H₂S）は、炉の出口の洗いの水に全部入れました。1 章の流れの「洗浄・脱硫」にあたります。3.1・3.4 の「水洗で取れる」を、台では炉の直後にまとめています [簡略化]。
+5. 苛性ソーダの洗いは、今の固体の苛性ソーダの乾燥（CO₂ と水を取る）をそのまま使います。化学量論は同じです。
+6. 再生の温度は入力（60〜80 ℃ [暫定]）です。残る担持は 1 atm の CO との平衡にしました。70 ℃ では 0.099 で、承認の 0.1 と合います。熱は、放出の熱（式の温度依存から 56 kJ/mol）と、液を温める熱の半分です。蒸気の量を読みます。台では、液は室温から温めます。
+7. 石炭の台のガス分析は、今の Hempel の分析に **塩化第一銅の液の吸収（CO）** を足した別の操作にしました（CO₂→O₂→CO→H₂ の燃焼、残り＝N₂・Ar・CH₄）。今の分析は変えていません。**読めるのは約 0.1 % までで、合成の上限 0.02 % は読めません**（下の質問）。
+8. 炉の熱の収支は計算しません（承認の A。コークスは表 22 の値）。台の転化管の加熱の電力も読みません。
+
+### 8.3 中核で確かめた値（`tests/all/hp1f_coal_gas.rs`）
+
+| 項目 | 結果 | 照合 |
+|---|---|---|
+| 転化（AR 表 III のガス、蒸気 3、入口 450 ℃） | 出口 542 ℃、乾きの CO 2.24 %、転化 92.3 % | 2.3 章の試算と同じ。AR の実績は 2〜4 % |
+| 水洗（25 atm、15 ℃、残り CO₂ 0.5 %） | 水は乾きの入口ガス 1 mol に 75.6 mol。損失は H₂ 5.7 %、N₂ 5.0 %、CO 3.9 %。電力は 15.4 kJ/mol（圧縮 12.3＋ポンプ 5.1－水車 2.0） | AR の H₂＋N₂ の損失は約 10 %（AR の水の量での値） |
+| 銅液（10 ℃、200 atm、70 ℃ で再生した液） | 出口の CO 0.0079 % | AR 表 VIII は 0.1〜0.01 % |
+| 銅液の式 | ICT の 12 点を二乗平均 6 % 未満で再現 | — |
+| 一通りの流れ（NH₃ 1 t） | **コークス 1.49 t**（水性ガス：発生炉ガス＝1.81:1）、洗いの水 244 t、蒸気は炉 1.51 t・転化 3.06 t、乾燥後の H₂:N₂ 2.89（戻る CO を除く） | 4 章の試算は 1.51 t。**工場の実績 2〜2.5 t/t には合わせ込んでいません。** 比べるのは HP1f-1.1（承認どおり） |
+| 触媒の被毒（450 ℃、100 atm、空間速度 2 万、3H₂:N₂） | 純ガスで NH₃ 10.0 %（校正点）、CO 0.015 % で 4.8 %（52 % 減） | AR p.204（画像で確認）：低温の触媒は「0.1 % の CO で一時的に 60〜70 % 減ることがある」。**モデルは AR より敏感です**（合わせ込んでいません。AR は条件を示していません） |
+
+### 8.4 古い記録との互換
+
+- 一時の worktree（基の版 6be7e67、ビルド先も `/dev/shm`）で、HP1b の実験台の記録を作りました（燃焼・乾燥・圧縮・合成・滴定・分析・空試験）。**今の版で 1 バイトも違わずに再現できます。** 同じ操作を今の版で行った記録も同じです。
+- HP1d の工場が使う中核の出力（5 条件の `PlantTemplate`）も、値が 0 の CO・CH₄ の欄を除けば同じです。HP1b のデータの指紋も変わりません。
+- 確かめの試験と worktree は消しました。
+
+### 8.5 画面の段階（HP1f-1.2）で文言が要る鍵
+
+今の高圧の画面（`high_pressure_panel.gd`）にない鍵です。文はコーディネーターが書きます。
+
+- **開く**：石炭の台（`open_coal_bench`、状態の `coal`）。
+- **操作と入力**（手順の `kind`）：
+  - `generate`：`generator`＝`water_gas`（水性ガス）・`producer_gas`（発生炉ガス）、`coke_g`
+  - `shift`：`gas`、`mol`、`steam_ratio`（乾きガス 1 に蒸気）、`inlet_c`
+  - `scrub`：`gas`、`mol`、`pressure_atm`、`water_kg`、`water_c`
+  - `copper`：`gas`、`mol`、`liquor`、`liquor_l`、`temperature_c`
+  - `regenerate`：`liquor`、`temperature_c`
+  - `coal_analyse`：`gas`（空試験も可）
+- **作業の名前**：`coal_generate`、`coal_shift`、`coal_scrub`、`coal_copper`、`coal_regenerate`、`coal_analyse`（結果の `entries` の `kind` は `generate`・`shift`・`scrub`・`copper`・`regenerate`・`coal_analyse`）。
+- **在庫と入れ物の札**：
+  - 在庫：`coke`、`copper_liquor`
+  - ガス：`watergas`、`producergas`、`shifted`、`scrubbed`、`coppered`、`recovered`（今の `mixed`・`pressed`・`dried`・`offgas` も使う）
+  - ロット：`gendrain`（炉の洗いの水）、`ash`、`shiftwater`、`scrubwater`、`spentliquor`、`leanliquor`
+- **読みの場所**：`coal-coke-charge`、`coal-steam-water`、`coal-generator-gas`、`coal-shift-inlet`、`coal-shift-bed`、`coal-shift-gas`、`coal-scrub-water`、`coal-scrub-gas`、`coal-scrub-drive`（電力）、`coal-copper-tower`、`coal-copper-gas`、`coal-regenerator`（温度と蒸気）、`coal-recovered-gas`、`coal-hempel-after-cuprous`。
+- **分析の値**：`coal-carbon-monoxide-fraction`（今の `hp-*-fraction` も使う）。
+- **見た目**：`liquid`（蒸発しない液体＝銅液。今の `liquid_boils_off` とは別）。
+- **断り**：新しいもの：`coke_charge`（1 回のコークスが多すぎる、上限 1 kg）、`steam_range`、`shift_overheats`、`copper_liquor_short`、`carbon_monoxide`（合成の CO が多すぎる）。石炭の台でも出る今のもの：`temperature_range`、`pressure_range`、`composition_range`（CO₂ と水が多いガスを圧縮機にかけた、など）、`carbon_dioxide`、`short`、`occupied`、`wrong_stock`、`rig_pressure`、`holder_full`、`oxygen_left`、`ammonia_in_sample`、`input`。
+- **工場と立地（HP1f-1.1 以降）**：アンモニア合成工場の「水素の出どころ」：「食塩電解」「石炭の合成ガス」、立地の比較「アンモニア（石炭）」。
+
+### 8.6 残り・質問
+
+1. **微量の CO の分析**：Hempel では 0.02 % の CO を読めません。AR は五酸化ヨウ素の法（I₂O₅ で CO を CO₂ にし、出るヨウ素を滴定する）を使えると書きます（p.208 付近、OCR）。台に足すかどうかは HP1f-1.2 の前に決めてください。足す場合は、出典の値と感度を調べます。足さない場合は、プレイヤーは銅液の条件と合成の結果から推し量ります。
+2. **触媒の被毒の強さ**：モデルは AR p.204 の記述より敏感です。HP1b の水の校正（Fig.8 の曲線 IV）をそのまま使っています。合成の CO の上限 0.02 %（暫定）は、モデルでは 450 ℃ で触媒の活性が約 6 分の 1 になる所です。工場（HP1f-1.1）では、銅液の出口（約 0.008 %）が循環で薄まった値で効きます。
+3. HP1f-1.1：蒸気の燃料と圧縮の動力を工場の勘定に入れて、コークスを 2〜2.5 t/t と比べます。触媒の寿命・銅の補給・アンモニアの損失（5 kg/t）は固定費と原料に入れます。
+
+### 8.7 検証
+
+触った所だけを確かめました（DISK3）。すべて成功です。
+
+- `cargo test -p chemifacta-core --lib --test all`：10＋380 件（13 件は ignored）。HP1f の中核の 8 件を含みます。
+- `chemifacta-lab`：6＋136 件（1 件は ignored）。石炭の台の 2 件を含みます（コークスから合成まで、再現の一致、断り）。
+- `chemifacta-research`：3＋101 件（1 件は ignored）。計器の表の確認に石炭の台を足しました。
+- `cargo test -p chemifacta-godot --lib`：154 件（4 件は ignored）。石炭の台の境界の試験を含みます（組成が画面に出ないことも確認）。
+- clippy（上の 4 クレート、`--all-targets -- -D warnings`）、`cargo fmt --all -- --check`、`check-ui-text`、`check-ledger`。
+- Godot：高圧の画面の部分（`sandbox_smoke_test.gd` の `hp`、467 件）。GDScript は変えていないので、ほかの Godot の試験は回していません。
+- 古い記録の確認は 8.4 です。経済・惑星のクレートは変えていないので、試験していません。
+
+

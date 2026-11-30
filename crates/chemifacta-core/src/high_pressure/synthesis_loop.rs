@@ -20,7 +20,7 @@ use super::{
     params::params,
     positive, refused,
     separation::condense_stream,
-    synthesis::{CatalystKind, ConverterSettings, convert},
+    synthesis::{CatalystKind, ConverterSettings, check_carbon_monoxide, convert},
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -80,9 +80,9 @@ impl LoopState {
         self.converter_outlet.fraction(Gas::Ammonia)
     }
 
-    /// Argon at the converter inlet, mole fraction.
+    /// Argon and (HP1f) methane at the converter inlet, mole fraction.
     pub fn inert_fraction(&self) -> f64 {
-        self.converter_feed.fraction(Gas::Argon)
+        self.converter_feed.fraction(Gas::Argon) + self.converter_feed.fraction(Gas::Methane)
     }
 }
 
@@ -173,6 +173,9 @@ pub fn solve(makeup: &GasCharge, s: &LoopSettings) -> Result<LoopState, HpError>
     if !positive(m.total()) {
         return Err(refused(Refusal::NoGas));
     }
+    // HP1f: the limit holds for the gas coming into the loop, before the
+    // recycle dilutes it.
+    check_carbon_monoxide(&m)?;
     if (makeup.pressure_pa - s.pressure_pa).abs() > 1e-6 * s.pressure_pa {
         return Err(refused(Refusal::PressureRange));
     }
@@ -188,7 +191,10 @@ pub fn solve(makeup: &GasCharge, s: &LoopSettings) -> Result<LoopState, HpError>
     {
         return Err(refused(Refusal::Input));
     }
-    if s.purge_fraction <= 0.0 && s.leak_per_makeup <= 0.0 && m.argon > 0.0 {
+    if s.purge_fraction <= 0.0
+        && s.leak_per_makeup <= 0.0
+        && m.argon + m.methane + m.carbon_monoxide > 0.0
+    {
         return Err(refused(Refusal::InertsAccumulate));
     }
     let tolerance = p.tolerance * m.total();
