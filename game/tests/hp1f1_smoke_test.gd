@@ -8,7 +8,7 @@ extends SceneTree
 const Fixture = preload("res://tests/m14_fixture.gd")
 const W2 = preload("res://tests/w2_fixture.gd")
 const W3 = preload("res://tests/w3_fixture.gd")
-const SHOTS := 4
+const SHOTS := 5
 ## The region of the coal works (its coal cokes).
 const PLANT := 3
 var checks := 0
@@ -210,6 +210,9 @@ func coal_works() -> void:
 	var view: Control = await _coal_study()
 	check(view.selected().get("unestimated", true), "unestimated without a coked coal")
 	check(view.legend.text == tr("location_study.ammonia_coal.unestimated"), "unestimated sentence: " + view.legend.text)
+	# The analysis not yet made: every point keeps 「？」.
+	var before: Dictionary = view.result.get(view.stage_key, {})
+	check(not before.get("candidates", []).is_empty() and before.get("candidates", []).all(func(c: Dictionary): return not c.has("site_shortage")), "no point is a cross before the coke is known")
 	clean(view, "unestimated comparison")
 	await shot("hp1f1-compare-unknown.png")
 
@@ -226,15 +229,24 @@ func coal_works() -> void:
 	var materials: Array = best.get("flows", []).map(func(f: Dictionary): return str(f.material))
 	check("coke" in materials and "coal" in materials and "soda_ash" in materials, "coke, coal and soda ash hauls: " + str(materials))
 	check(view.ammonia_build_button.visible, "the ammonia works button")
-	# A point alone without an estimate (river water or road) names no coke.
+	# A point alone without an estimate is a cross, and says what it lacks.
 	var stage: Dictionary = view.result.get(view.stage_key, {})
 	var without: Array = stage.get("candidates", []).filter(func(c: Dictionary): return bool(c.get("unestimated", false)))
-	if not without.is_empty():
-		view.select_candidate(int(without[0].id))
+	check(not without.is_empty() and without.all(func(c: Dictionary): return str(c.get("site_shortage", "-")) in ["water", "road", ""]), "points alone are crosses")
+	var dry: Array = without.filter(func(c: Dictionary): return str(c.get("site_shortage", "")) == "water")
+	if check(not dry.is_empty(), "a point short of river water"):
+		view.select_candidate(int(dry[0].id))
 		await settle()
-		check(not view.recovery_note.visible and view.legend.text.is_empty(), "no coke sentence for a point alone: " + view.legend.text)
+		var sentence := tr("location_study.ammonia_coal.no_water") % load("res://scripts/sandbox_bar.gd").grouped("%.0f" % float(dry[0].water_t_per_day))
+		check(float(dry[0].water_t_per_day) > 100.0, "the day's river water: %s" % str(dry[0].water_t_per_day))
+		check(view.legend.text == sentence and view.recovery_note.visible and view.recovery_note.text == sentence, "river water sentence: " + view.legend.text)
+		check(view.selected_total.text.is_empty(), "no 「？」 beside a cross: " + view.selected_total.text)
+		clean(view, "coal comparison, short of water")
+		await shot("hp1f1-compare-water.png")
 		view.select_candidate(view._best_id(stage))
 		await settle()
+	var roadless: Dictionary = {"site_shortage": "road"}
+	check(view.ammonia_unestimated_text(stage, roadless) == tr("location_study.ammonia_coal.no_road"), "road sentence")
 	clean(view, "coal comparison")
 	await shot("hp1f1-compare.png")
 

@@ -1287,6 +1287,11 @@ static func iron_stage(view: Dictionary, code: String, unestimated: bool) -> Dic
 		if site.get("unestimated", true):
 			item["unestimated"] = true
 			if site.has("unestimated_water"): item["unestimated_water"] = bool(site.unestimated_water)
+			# HP1f-1.1: a coal point short of something of its own is a cross
+			# on the map; 「？」 stays for an analysis not yet made.
+			if code == "ammonia_coal" and str(view.get("unestimated_reason", "")) != "coke":
+				item["site_shortage"] = str(site.get("shortage", ""))
+				item["water_t_per_day"] = float(site.get("water_t_per_day", 0.0))
 		else:
 			item["total_cost_per_t"] = float(site.total_cost_per_t)
 			item["iron_groups"] = site.get("iron_groups", {})
@@ -1386,14 +1391,14 @@ func _render_stage() -> void:
 		chart.visible = false
 		# LOC1: the ammonia process without a recorded recovery: 「？」.
 		if item.get("unestimated", false):
-			selected_total.text = tr("location_study.render_stage.selected_total_text_2") % "？"
+			selected_total.text = "" if item.has("site_shortage") else tr("location_study.render_stage.selected_total_text_2") % "？"
 			# CH1c-2: a lead chamber without a recorded conversion; SALT1c: saltworks without analysed brine.
 			if lead: legend.text = lead_prediction_text(stage.get("prediction", {}))
 			elif sw: legend.text = tr("RUST_INDUSTRY_SALTWORKS_BRINE_UNESTIMATED")
 			# MET1d-3: the ore or the fuel not analysed; CER1d.1: the sand
 			# (glass) or the limestone (lime); FAT1d: unanalyzed site water; ACID2d-2: feedstock/ovens.
 			elif bool(stage.get("caustic", false)): legend.text = tr("location_study.caustic.unestimated")
-			elif bool(stage.get("ammonia", false)): legend.text = ammonia_unestimated_text(stage)
+			elif bool(stage.get("ammonia", false)): legend.text = ammonia_unestimated_text(stage, item)
 			elif bool(stage.get("nitric", false)): legend.text = tr("location_study.nitric.unestimated")
 			elif bool(stage.get("petroleum", false)): legend.text = petroleum_unestimated_text(stage, item)
 			elif iron: legend.text = fertilizer_unestimated_text(stage, item) if bool(stage.get("fertilizer", false)) else (tr("location_study.soap.unestimated_water") if bool(stage.get("soap", false)) else (kiln_unestimated_text(item) if bool(stage.get("kiln", false)) else tr("location_study.iron.unestimated")))
@@ -1437,12 +1442,19 @@ static func caustic_design_text(item: Dictionary) -> String:
 		lines.append(t.call("works.power.head_line") % ["%.1f" % float(item.head_m), "%.3f" % float(item.get("flow_m3_s", 0.0))])
 	return "\n".join(lines)
 
-## Why an ammonia comparison has no cost. TODO(HP1f-1.1): a coal point alone
-## may lack river water or a road; no sentence is decided for that yet.
-static func ammonia_unestimated_text(stage: Dictionary) -> String:
+## Why an ammonia comparison has no cost at `item`'s point.
+## TODO(HP1f-1.1): no sentence is decided for a point on water or, with the
+## water wheel, a point where no wheel can be set.
+static func ammonia_unestimated_text(stage: Dictionary, item: Dictionary) -> String:
 	if bool(stage.get("ammonia_coal", false)):
-		if str(stage.get("unestimated_reason", "")) != "coke": return ""
-		return str(TranslationServer.translate("location_study.ammonia_coal.unestimated"))
+		if str(stage.get("unestimated_reason", "")) == "coke":
+			return str(TranslationServer.translate("location_study.ammonia_coal.unestimated"))
+		match str(item.get("site_shortage", "")):
+			"water":
+				return str(TranslationServer.translate("location_study.ammonia_coal.no_water")) % Bar.grouped("%.0f" % float(item.get("water_t_per_day", 0.0)))
+			"road":
+				return str(TranslationServer.translate("location_study.ammonia_coal.no_road"))
+		return ""
 	return str(TranslationServer.translate("location_study.ammonia_synthesis.unestimated"))
 
 ## HP1f-1.1: the coal comparison's works at one tonne a day: the gas's
@@ -1568,7 +1580,7 @@ func _render_recovery_note(stage: Dictionary, item: Dictionary) -> void:
 	if bool(stage.get("ammonia", false)):
 		# HP1d: why there is no cost.
 		if not item.is_empty() and item.get("unestimated", false):
-			recovery_note.text = ammonia_unestimated_text(stage)
+			recovery_note.text = ammonia_unestimated_text(stage, item)
 		recovery_note.visible = not recovery_note.text.is_empty()
 		return
 	if bool(stage.get("iron", false)):

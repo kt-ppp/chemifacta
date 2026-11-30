@@ -345,7 +345,12 @@ fn the_coal_comparison_favours_the_coalfield_and_needs_the_coke_known() {
         .compare_coal_ammonia_sites(3, PowerMode::Steam, &BTreeSet::new())
         .unwrap();
     assert!(unknown.unestimated && unknown.coke_unknown);
-    assert!(unknown.sites.iter().all(|s| s.estimate.is_none()));
+    assert!(
+        unknown
+            .sites
+            .iter()
+            .all(|s| s.estimate.is_none() && s.shortage.is_none())
+    );
     let started = std::time::Instant::now();
     let c = world
         .compare_coal_ammonia_sites(3, PowerMode::Steam, &lab)
@@ -382,6 +387,30 @@ fn the_coal_comparison_favours_the_coalfield_and_needs_the_coke_known() {
                 .sum::<f64>(),
         );
     }
+    // A point alone without an estimate says what it lacks: the day's river
+    // water (about 320 t a day at this size) or a road.
+    let mut needs = Vec::new();
+    let mut roadless = 0;
+    for s in &c.sites {
+        match s.shortage {
+            Some(CoalSiteShortage::RiverWater { need_t_per_day }) => needs.push(need_t_per_day),
+            Some(CoalSiteShortage::Road) => roadless += 1,
+            None => {}
+        }
+        assert!(s.estimate.is_none() || s.shortage.is_none());
+    }
+    println!(
+        "{} costed, {} short of river water ({:?} t), {roadless} without a road, of {}",
+        costed.len(),
+        needs.len(),
+        needs.first(),
+        c.sites.len()
+    );
+    assert!(!needs.is_empty());
+    assert!(
+        needs.iter().all(|t| (200.0..500.0).contains(t)),
+        "{needs:?}"
+    );
     // The cheapest point is nearer the coalfield than the middle point.
     let best = costed[0];
     let mut distances: Vec<f64> = costed.iter().map(|(s, _)| km(s.position)).collect();

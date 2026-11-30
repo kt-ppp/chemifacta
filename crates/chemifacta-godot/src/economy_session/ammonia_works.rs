@@ -10,7 +10,9 @@ use chemifacta_economy::regional::works::{
     self, AmmoniaSettings, AmmoniaWorksInput, CompressorDrive, HydrogenSource, Works, WorksQuote,
     WorksRefusal, WorksSettings,
 };
-use chemifacta_planet::{AmmoniaComparison, CoalAmmoniaComparison, PowerMode, RIVER_SITE_BASE};
+use chemifacta_planet::{
+    AmmoniaComparison, CoalAmmoniaComparison, CoalSiteShortage, PowerMode, RIVER_SITE_BASE,
+};
 
 /// The form's default size, kg of ammonia a day (about the pilot).
 const DEFAULT_KG: f64 = 20.0;
@@ -127,13 +129,24 @@ fn coal_stage_view(c: &CoalAmmoniaComparison) -> Value {
         .sites
         .iter()
         .map(|s| match &s.estimate {
-            None => json!({
-                "candidate_id": s.site,
-                "x_m": s.position.x_m,
-                "z_m": s.position.z_m,
-                "river_cell": s.site >= RIVER_SITE_BASE,
-                "unestimated": true,
-            }),
+            None => {
+                let (shortage, water_t) = match s.shortage {
+                    Some(CoalSiteShortage::RiverWater { need_t_per_day }) => {
+                        ("water", need_t_per_day)
+                    }
+                    Some(CoalSiteShortage::Road) => ("road", 0.0),
+                    None => ("", 0.0),
+                };
+                json!({
+                    "candidate_id": s.site,
+                    "x_m": s.position.x_m,
+                    "z_m": s.position.z_m,
+                    "river_cell": s.site >= RIVER_SITE_BASE,
+                    "unestimated": true,
+                    "shortage": shortage,
+                    "water_t_per_day": water_t,
+                })
+            }
             Some(e) => {
                 let group = |prefix: &str| -> f64 {
                     e.costs

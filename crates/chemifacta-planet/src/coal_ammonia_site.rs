@@ -85,6 +85,43 @@ pub struct CoalAmmoniaSite {
     pub site: u64,
     pub position: Position,
     pub estimate: Option<CoalAmmoniaEstimate>,
+    /// Why this point alone has no estimate, when a coke is known. `None`
+    /// also for a point on water and, with the water wheel, for a point
+    /// where no wheel can be set.
+    pub shortage: Option<CoalSiteShortage>,
+}
+
+/// What a point lacks.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum CoalSiteShortage {
+    /// 「この地点では、1 日に要る川の水（%s t）が足りません。」: the least
+    /// river water a day of the cokes and drives that have their roads, t.
+    RiverWater { need_t_per_day: f64 },
+    /// 「この地点には、原料を運ぶ道がありません。」: no coke has all its
+    /// hauls (coke, coal, soda ash, quicklime and the ammonia's to the city).
+    Road,
+}
+
+/// One coke and drive at one point.
+enum Attempt {
+    Costed(Box<CoalAmmoniaEstimate>),
+    Short(CoalSiteShortage),
+    /// The drive's power house cannot carry it, or the sum is not finite.
+    Unpowered,
+}
+
+/// The shortage a point reports: river water, the least over the attempts
+/// that reached the river, else the road.
+fn worse_off(known: Option<CoalSiteShortage>, found: CoalSiteShortage) -> CoalSiteShortage {
+    use CoalSiteShortage::{RiverWater, Road};
+    match (known, found) {
+        (None, found) => found,
+        (Some(RiverWater { need_t_per_day: a }), RiverWater { need_t_per_day: b }) => RiverWater {
+            need_t_per_day: a.min(b),
+        },
+        (Some(water @ RiverWater { .. }), Road) => water,
+        (Some(Road), found) => found,
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -250,6 +287,7 @@ impl World {
                         site,
                         position,
                         estimate: None,
+                        shortage: None,
                     })
                     .collect(),
             });
@@ -326,6 +364,7 @@ impl World {
                     site,
                     position,
                     estimate: None,
+                    shortage: None,
                 });
                 continue;
             }
@@ -341,21 +380,27 @@ impl World {
                 river_kg,
             };
             let mut best: Option<CoalAmmoniaEstimate> = None;
+            let mut shortage = None;
             for i in 0..study.cokes.len() {
                 for drive in CompressorDrive::ALL {
-                    if let Some(est) =
-                        self.coal_ammonia_estimate(&study, i, drive, mode, &at, &mut unit)?
-                        && best
-                            .as_ref()
-                            .is_none_or(|b| est.total_cost_per_t < b.total_cost_per_t)
-                    {
-                        best = Some(est);
+                    match self.coal_ammonia_estimate(&study, i, drive, mode, &at, &mut unit)? {
+                        Attempt::Costed(est) => {
+                            if best
+                                .as_ref()
+                                .is_none_or(|b| est.total_cost_per_t < b.total_cost_per_t)
+                            {
+                                best = Some(*est);
+                            }
+                        }
+                        Attempt::Short(found) => shortage = Some(worse_off(shortage, found)),
+                        Attempt::Unpowered => {}
                     }
                 }
             }
             sites.push(CoalAmmoniaSite {
                 site,
                 position,
+                shortage: shortage.filter(|_| best.is_none()),
                 estimate: best,
             });
         }
@@ -384,7 +429,7 @@ impl World {
         mode: PowerMode,
         at: &At<'_>,
         unit: &mut BTreeMap<(usize, u64), f64>,
-    ) -> Result<Option<CoalAmmoniaEstimate>> {
+    ) -> Result<Attempt> {
         let settings = AmmoniaSettings::bundled()?;
         let works_settings = works::WorksSettings::bundled()?;
         let power_settings = power::settings().map_err(invalid)?;
@@ -394,8 +439,20 @@ impl World {
         let e = elements()?;
         let ammonia_kg = COMPARED_GRAMS_PER_DAY as f64 / 1000.0;
         let coke_kg = ammonia_kg / t.ammonia_kg_per_kg_coke(e).map_err(invalid)?;
+        // The roads first: only a point they reach is short of river water.
+        let road = Ok(Attempt::Short(CoalSiteShortage::Road));
         let Some(coke_rate) = at.delivered[coke_index] else {
-            return Ok(None);
+            return road;
+        };
+        let reaches = |from: usize, to: usize| (from..to).any(|j| at.delivered[j].is_some());
+        if !reaches(study.first_coal, study.first_soda)
+            || !reaches(study.first_soda, study.first_lime)
+            || !reaches(study.first_lime, at.sources.len())
+        {
+            return road;
+        }
+        let Some(product_rate) = at.product_rate else {
+            return road;
         };
         let energy = t
             .drive_energy(match drive {
@@ -423,10 +480,10 @@ impl World {
                 let wheel = match engine {
                     Engine::WaterWheel => {
                         let Some((site, kw)) = at.wheel else {
-                            return Ok(None);
+                            return Ok(Attempt::Unpowered);
                         };
                         if load > kw + 1e-9 {
-                            return Ok(None);
+                            return Ok(Attempt::Unpowered);
                         }
                         Some(site)
                     }
@@ -450,7 +507,7 @@ impl World {
                 break;
             }
             if power_house.is_none() {
-                return Ok(None);
+                return Ok(Attempt::Unpowered);
             }
         }
         let power_steam_kg = power_house.map_or(0.0, |p| p.2);
@@ -465,7 +522,9 @@ impl World {
             + (t.scrub_water_mol + t.purge_scrub_water_mol) * coke_kg * water_molar
             + oh * study.per_hydroxide.water_kg;
         if water_kg > at.river_kg {
-            return Ok(None);
+            return Ok(Attempt::Short(CoalSiteShortage::RiverWater {
+                need_t_per_day: water_kg / 1000.0,
+            }));
         }
 
         let per_t = 1000.0 / ammonia_kg;
@@ -536,7 +595,7 @@ impl World {
             }
         }
         let Some((cost, coal_kg, i)) = coal else {
-            return Ok(None);
+            return road;
         };
         let rate = at.delivered[study.first_coal + i].ok_or(PlanetError::Missing("coal rate"))?;
         costs.insert("fuel:coal".into(), (cost - coal_kg * rate.0) * per_t);
@@ -551,7 +610,7 @@ impl World {
             cheapest(study.first_soda, study.first_lime),
             cheapest(study.first_lime, at.sources.len()),
         ) else {
-            return Ok(None);
+            return road;
         };
         costs.insert("raw:soda_ash".into(), soda_kg * study.soda_price * per_t);
         leg(
@@ -571,9 +630,6 @@ impl World {
             &at.sources[lime_i].1,
             false,
         );
-        let Some(product_rate) = at.product_rate else {
-            return Ok(None);
-        };
         leg(
             &mut costs,
             "liquid_ammonia",
@@ -616,9 +672,9 @@ impl World {
         costs.insert("capital".into(), construction as f64 / CAPITAL_DAYS * per_t);
         let total: f64 = costs.values().sum();
         if !total.is_finite() {
-            return Ok(None);
+            return Ok(Attempt::Unpowered);
         }
-        Ok(Some(CoalAmmoniaEstimate {
+        Ok(Attempt::Costed(Box::new(CoalAmmoniaEstimate {
             total_cost_per_t: total,
             costs,
             works: works_input,
@@ -630,7 +686,7 @@ impl World {
             water_t_per_t: water_kg / ammonia_kg,
             dc_mwh_per_t: dc_kwh / ammonia_kg,
             legs,
-        }))
+        })))
     }
 }
 

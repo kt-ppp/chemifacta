@@ -89,8 +89,9 @@ func _draw() -> void:
 		# LOC1: 「？」 where the ammonia process is not estimated (no record of
 		# the conditions): alone without a known process, else beside the
 		# cheaper known value.
+		# HP1f-1.1: 「×」 where the point itself lacks water or a road.
 		if item.get("unestimated", false):
-			amount = "？"
+			amount = "×" if item.has("site_shortage") else "？"
 			color = MUTED
 		elif not item.get("unestimated_routes", []).is_empty():
 			amount += " ？"

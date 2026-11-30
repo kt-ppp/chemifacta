@@ -3903,6 +3903,8 @@ location_study.ammonia_synthesis.unestimated,アンモニアの費用は、食�
 location_study.build_details.ammonia_synthesis_button,この場所にアンモニア合成工場を建てる
 location_study.build_controls.ammonia_coal,アンモニア（石炭）
 location_study.ammonia_coal.unestimated,アンモニアの費用は、コークスの出どころを調べるまで見積もれません。
+location_study.ammonia_coal.no_water,この地点では、1 日に要る川の水（%s t）が足りません。
+location_study.ammonia_coal.no_road,この地点には、原料を運ぶ道がありません。
 polymer_panel.title,高分子の実験
 polymer_panel.tab.rubber,ゴム
 rubber_panel.op.pour,注ぐ
