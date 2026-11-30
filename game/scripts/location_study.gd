@@ -675,8 +675,7 @@ func _sync_route() -> void:
 		# HP1e-2: no notice of its own; the costs' unit note stands with them.
 		if nitric: notice.text = ""
 		if oil: notice.text = tr("location_study.build_ui.notice_lamp_oil") if lamp_oil_route(View.value(route)) else tr("location_study.build_ui.notice_shale_oil")
-		# POLY1e: no notice of its own [TODO: no text given].
-		if rubber: notice.text = ""
+		if rubber: notice.text = tr("location_study.build_ui.notice_rubber")
 		if fert: notice.text = tr("location_study.build_ui.notice_superphosphate") if str(View.value(route)) == "superphosphate" else tr("location_study.build_ui.notice_ammonium_sulfate")
 	if comparison != null: comparison.visible = not (lead or sw)
 	if lead: stage_key = "lead"
@@ -1570,10 +1569,10 @@ static func petroleum_unestimated_text(stage: Dictionary, item: Dictionary) -> S
 	return str(TranslationServer.translate(key))
 
 
-## POLY1e: why a rubber comparison has no cost (no surveyed coal has no text
-## yet [TODO]).
+## POLY1e: why a rubber comparison has no cost: no surveyed coal, or no way
+## from the port.
 static func rubber_unestimated_text(stage: Dictionary) -> String:
-	if str(stage.get("unestimated_reason", "")) == "no_coal": return ""
+	if str(stage.get("unestimated_reason", "")) == "no_coal": return str(TranslationServer.translate("location_study.rubber.unestimated_coal"))
 	return str(TranslationServer.translate("location_study.rubber.unestimated_port"))
 
 

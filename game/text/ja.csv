@@ -4326,6 +4326,7 @@ location_study.build_details.rubber_button,この場所にゴム工場を建て�
 location_study.rubber.per_t,ゴム製品 1 t あたり
 location_study.rubber.unestimated_port,ゴム製品の費用は、生ゴムの港からの道がないため見積もれません。
 location_study.rubber.note,生ゴムは港の地域から運び、重さでは石炭がいちばん多い原料です。
+location_study.rubber.unestimated_coal,ゴム製品の費用は、燃料の石炭を調べるまで見積もれません。
 works.refinery.source_tank,油井のタンク（%s）
 works.refinery.source_retort_oil,倉庫の乾留の粗油
 works.refinery.rate,1 日に処理する原油 %s t
@@ -4409,6 +4410,7 @@ location_study.build_controls.petroleum_lamp_oil_cracking,灯りの油（製油�
 location_study.build_controls.petroleum_shale_oil,乾留の粗油（頁岩）
 location_study.build_ui.notice_lamp_oil,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ 灯油 1 t あたり
 location_study.build_ui.notice_shale_oil,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ 粗油 1 t あたり
+location_study.build_ui.notice_rubber,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ ゴム製品 1 t あたり
 location_study.petroleum.per_t_lamp_oil,灯油 1 t あたり
 location_study.petroleum.note_other_regions,ほかの地域の原油は、地域の間の運賃を含めています。
 location_study.petroleum.transit_days,ほかの地域から運ぶ日数 %d 日
