@@ -3971,6 +3971,7 @@ saved_text.rubber.trial,膨れと伸びの試験
 saved_text.rubber.prediction_sulphur,予測する結合硫黄 {value} %
 petroleum_lab.title,石油の実験
 petroleum_lab.send,実験台へ送る
+petroleum_lab.sent,%s %s g を実験台へ送りました。
 petroleum_lab.tab.distill,蒸留
 petroleum_lab.tab.wash,洗浄と蝋
 petroleum_lab.tab.retort,乾留

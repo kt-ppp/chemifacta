@@ -1294,6 +1294,18 @@ static func send_refusal() -> String:
 	return _t(SEND_REFUSALS.bench) if not Work.pending(KEY).is_empty() else ""
 
 
+## 「%s %s g を実験台へ送りました。」: the sample by the name the bench lists
+## it by.
+static func sent_text(reply: Dictionary) -> String:
+	var container := str(reply.get("container", ""))
+	var name := id_name(container)
+	var bench: Variant = NotebookWorkspace.ensure_petroleum().get_state().get("bench")
+	if bench is Dictionary:
+		for lot: Dictionary in bench.get("lots", []):
+			if str(lot.id) == container: name = listed_name(lot)
+	return _t("petroleum_lab.sent") % [name, Bar.grouped(str(int(reply.get("grams", 0))))]
+
+
 ## The catalog sentence of a refused send.
 static func send_error_text(response: Dictionary) -> String:
 	var error: Dictionary = response.get("error", {})

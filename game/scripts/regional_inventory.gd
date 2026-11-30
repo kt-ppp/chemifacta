@@ -1389,7 +1389,7 @@ func confirm_factory_command(id: int, paused: bool) -> Dictionary:
 func _send_acid(id: int, held_kg: float) -> void:
 	var bench: GDScript = load("res://scripts/petroleum_lab_panel.gd")
 	bench.open_send_dialog(self, shown_region(), "acid", id, held_kg, func(reply: Dictionary):
-		status.text = "" if reply.get("ok", false) else str(bench.send_error_text(reply))
+		status.text = str(bench.sent_text(reply) if reply.get("ok", false) else bench.send_error_text(reply))
 		refresh())
 
 

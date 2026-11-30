@@ -6,7 +6,9 @@ extends "res://tests/sandbox_smoke_test.gd"
 ## the bench survives a save and a save from before has none. Then, on the
 ## plateau of the real sandbox planet, a well and a pit are built and their
 ## crude and rock sent to the bench with 「実験台へ送る」: only a sample the
-## bench takes leaves the world. With a directory as the first argument it
+## bench takes leaves the world. PET1c-2.1: a lead-chamber works is built
+## from a recorded pilot day (the CH1c-2 steps) and its acid sent from the
+## factory list. With a directory as the first argument it
 ## saves docs/godot/pet1c2-*.png.
 
 ## Test only: region 6 of the sandbox planet (seed 8141), as in PET1b.
@@ -30,10 +32,16 @@ func run() -> void:
 	PanelWork = load("res://scripts/research_panel_work.gd")
 	sandbox.research_time = true
 	sandbox.background_compute = false
-	await lab_flow()
-	await save_flow()
-	determinism_flow()
-	await send_flow()
+	# A second argument (a comma list such as "acid") runs only those parts,
+	# for screenshots; the suite runs them all.
+	var parts: PackedStringArray = arguments[1].split(",", false) if arguments.size() > 1 else PackedStringArray()
+	var wants := func(name: String) -> bool: return parts.is_empty() or parts.has(name)
+	if wants.call("lab"):
+		await lab_flow()
+		await save_flow()
+		determinism_flow()
+	if wants.call("send"): await send_flow()
+	if wants.call("acid"): await acid_flow()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
 	if failures == 0: print("PET1C2 PASS / %d checks" % checks)
 	quit(0 if failures == 0 else 1)
@@ -335,6 +343,18 @@ func pile_t(pit_id: int) -> float:
 	return 0.0
 
 
+## 「%s %s g を実験台へ送りました。」 with the bench's name of the newest
+## received container.
+func sent_line(grams: int) -> String:
+	var newest: Dictionary = {}
+	var number := -1
+	for lot: Dictionary in bench_lots():
+		if str(lot.get("tag", "")) == "field" and int(lot.get("number", 0)) > number:
+			newest = lot
+			number = int(lot.get("number", 0))
+	return tr("petroleum_lab.sent") % [load(LabPanel).listed_name(newest), str(grams)]
+
+
 ## Opens the send form by `button`, enters `grams` and sends.
 func send(button: String, grams: int, capture_name: String = "") -> void:
 	await oil_press(button)
@@ -348,6 +368,8 @@ func send(button: String, grams: int, capture_name: String = "") -> void:
 	dialog.confirmed.emit()
 	dialog.hide()
 	await frames()
+	var line: Label = oil_panel().result
+	check(line.visible and line.text == sent_line(grams) and line.theme_type_variation == "MutedLabel", "PET1C2 the send is told: " + line.text)
 
 
 func bench_lots() -> Array:
@@ -444,6 +466,96 @@ func send_flow() -> void:
 	check(PanelWork.pending("petroleum").is_empty(), "PET1C2 the distillation arrives")
 	check(sandbox.planet_audit().get("balanced", false), "PET1C2 planet balance")
 	clean(panel, "the field work")
+
+
+# --- 「実験台へ送る」 from a lead-chamber works --------------------------------
+
+func lead_works() -> Dictionary:
+	for factory: Dictionary in sandbox.regional_state().get("factories", []):
+		if factory.get("method_code") == "lead_chamber": return factory
+	return {}
+
+
+## PET1c-2.1: the CH1c-2 steps to a working lead-chamber works, then its
+## acid to the bench from the factory list.
+func acid_flow() -> void:
+	workspace.petroleum = null
+	check(sandbox.start_new().get("ok", false), "PET1C2 a new sandbox for the acid")
+	sandbox.research_time = false
+	check(sandbox.borrow_loan("long").get("ok", false), "PET1C2 construction finance")
+	var fixture: GDScript = load("res://tests/m14_fixture.gd")
+	var study: Dictionary = fixture.comparison(regions)
+	check(fixture.survey_sources(sandbox, regions, study).get("ok", false), "PET1C2 regional surveys")
+	var sulfuric: RefCounted = workspace.ensure_sulfuric()
+	var conditions: Dictionary = sulfuric.get_state().pilot_conditions
+	conditions.chamber_volume_m3 = 4.0
+	check(sulfuric.run_pilot(JSON.stringify(conditions), int(workspace.day)).get("ok", false), "PET1C2 a lead chamber pilot day")
+	check(sulfuric.record_pilot(workspace.notebook).get("ok", false), "PET1C2 the pilot day is recorded")
+	await navigate("location_study")
+	var view: Control = current_scene
+	view.View.choose(view.route, "lead_chamber")
+	view.route.item_selected.emit(view.route.selected)
+	view.refresh()
+	await frames()
+	for index in range(view.lead_choice.item_count):
+		if view.lead_choice.get_item_text(index).begins_with(tr("RUST_RECOVERY_CONDITIONS_PILOT").get_slice("{", 0)):
+			view.lead_choice.select(index)
+			view.lead_choice.item_selected.emit(index)
+			break
+	view.refresh()
+	await frames()
+	var best: Variant = view.result.get("lead", {}).get("best_id")
+	check(best != null, "PET1C2 a site for the works")
+	if best == null: return
+	view.select_candidate(int(best))
+	await frames()
+	view.capacity_factor = 0.25
+	check(view.request_construction().get("ok", false), "PET1C2 the works quote")
+	var confirmation := view.find_child("FactoryConstructionConfirmation", true, false) as ConfirmationDialog
+	check(confirmation != null, "PET1C2 the construction confirmation")
+	if confirmation == null: return
+	confirmation.confirmed.emit()
+	await frames()
+	check(sandbox.advance_days(4).get("ok", false), "PET1C2 the works runs four days")
+	var works := lead_works()
+	var held := float(works.get("acid_stock_kg", 0.0))
+	check(held > 0.1, "PET1C2 the works holds acid: %f kg" % held)
+	await navigate("region_map")
+	var inventory: VBoxContainer = current_scene.inventory
+	inventory.select_factory(int(works.get("id", 0)))
+	await frames()
+	var button := inventory.find_child("FactoryAcidSend_%d" % int(works.get("id", 0)), true, false) as Button
+	check(button != null and button.is_visible_in_tree() and button.text == tr("petroleum_lab.send"), "PET1C2 the works offers to send its acid")
+	if button == null: return
+	button.pressed.emit()
+	await frames()
+	var dialog: ConfirmationDialog = inventory.find_child("SendToBenchDialog", true, false)
+	check(dialog != null, "PET1C2 the send form opens at the works")
+	if dialog == null: return
+	var amount: SpinBox = dialog.find_child("SendToBenchAmount", true, false)
+	amount.value = 100
+	dialog.confirmed.emit()
+	dialog.hide()
+	await frames()
+	check(absf(held - float(lead_works().get("acid_stock_kg", 0.0)) - 0.1) < 1e-6, "PET1C2 100 g left the works' warehouse: %f → %s" % [held, str(lead_works().get("acid_stock_kg"))])
+	var acid := bench_lots().filter(func(lot: Dictionary): return str(lot.get("material", "")) == "material.sulfuric_acid" and str(lot.get("tag", "")) == "field")
+	check(acid.size() == 1 and absf(float(acid[0].kg) - 0.1) < 1e-9, "PET1C2 the bench took the acid: " + str(acid))
+	check(inventory.status.text == sent_line(100), "PET1C2 the send is told: " + inventory.status.text)
+	var sent_button := inventory.find_child("FactoryAcidSend_%d" % int(works.id), true, false) as Control
+	var scroll := scroller_of(inventory)
+	if sent_button != null and scroll != null:
+		await frames()
+		scroll.ensure_control_visible(inventory.status)
+	await shot("acid-send")
+	# The bench offers the received acid for a wash.
+	var panel := await open_lab()
+	if panel == null: return
+	panel.select_tab("wash")
+	var offered := false
+	for index in panel.choices["acid"].item_count:
+		offered = offered or str(panel.choices["acid"].get_item_metadata(index)) == str(acid[0].id)
+	check(offered, "PET1C2 the received acid can be chosen for a wash")
+	clean(panel, "the received acid")
 
 
 func scroller_of(control: Control) -> ScrollContainer:

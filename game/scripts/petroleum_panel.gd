@@ -463,13 +463,11 @@ func _send_button(box: Control, node_name: String, kind: String, id: int, tonnes
 
 
 func _sent(reply: Dictionary) -> void:
-	if reply.get("ok", false):
-		result.visible = false
-	else:
-		var bench: GDScript = load("res://scripts/petroleum_lab_panel.gd")
-		result.text = str(bench.send_error_text(reply))
-		result.theme_type_variation = "DangerLabel"
-		result.visible = true
+	var bench: GDScript = load("res://scripts/petroleum_lab_panel.gd")
+	var ok: bool = reply.get("ok", false)
+	result.text = str(bench.sent_text(reply) if ok else bench.send_error_text(reply))
+	result.theme_type_variation = "MutedLabel" if ok else "DangerLabel"
+	result.visible = true
 	changed.emit()
 	refresh()
 
