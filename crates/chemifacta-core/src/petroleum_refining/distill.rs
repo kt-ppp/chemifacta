@@ -3,12 +3,22 @@
 //! order they come over; neighbouring rows may share a receiver, and the run
 //! may stop early, leaving the rest in the still. The still loses the gas of
 //! the oil in the same share as what has come over; coke and residue stay.
+//!
+//! PET1e: slow (destructive) distillation, on its own record, of the whole
+//! paraffinic crude only: naphtha, then kerosene (its heavy vapours falling
+//! back to be cracked), the residue run off from the still, the coke and the
+//! cracked gas (see `stock::cracking_table`). Its heat is the straight run's
+//! form, of what comes over and what is left hot; the cracking's own heat and
+//! the longer firing are not counted [simplification].
 
 use std::collections::BTreeSet;
 
 use serde::{Deserialize, Serialize};
 
-use super::{Cut, Heat, PetroleumLot, REFERENCE_K, RefineError, audit, data, require, totals};
+use super::{
+    Cut, Heat, OilOrigin, PetroleumLot, REFERENCE_K, RefineError, audit, data, refused, require,
+    stock, totals,
+};
 use crate::element::ElementTable;
 
 pub const MIXED_RECORD: &str = "material.petroleum_mixed_distillate";
@@ -20,7 +30,15 @@ pub const LOSS_RECORD: &str = "material.petroleum_still_loss";
 pub struct DistillSettings {
     /// The upper row of each receiver, in the order they come over.
     pub cuts: Vec<Cut>,
+    /// PET1e 「ゆっくり蒸留する（分解）」: the cracking record's rows. Omitted
+    /// when not.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub slow: bool,
 }
+
+/// The rows of a slow distillation, as the screens name them (the third is
+/// the residue run off from the still).
+pub const SLOW_CUTS: [Cut; 3] = [Cut::Naphtha, Cut::Kerosene, Cut::Heavy];
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -75,6 +93,10 @@ pub fn distill(
     charge: &PetroleumLot,
     settings: &DistillSettings,
 ) -> Result<DistillRun, RefineError> {
+    if settings.slow {
+        require(settings.cuts == SLOW_CUTS, "cut_order")?;
+        return distill_slowly(charge);
+    }
     let s = data::settings()?;
     // The acid left in a washed oil may be distilled with it; any other
     // chemical means this is not an oil.
@@ -162,6 +184,96 @@ pub fn distill(
         receivers,
         residue,
         vent,
+        heat: Heat::of(condenser, held),
+    };
+    let elements = ElementTable::builtin().map_err(|e| RefineError::Data(e.to_string()))?;
+    let products: Vec<&PetroleumLot> = run
+        .receivers
+        .iter()
+        .chain(run.residue.iter())
+        .chain(run.vent.iter())
+        .collect();
+    audit(
+        &totals(&[charge], &[], &elements)?,
+        &totals(&products, &[], &elements)?,
+    )?;
+    Ok(run)
+}
+
+/// An oil lot's elements, kg.
+fn elements_kg(oil: &PetroleumLot) -> std::collections::BTreeMap<String, f64> {
+    let mut out = std::collections::BTreeMap::new();
+    for part in &oil.parts {
+        for (e, kg) in &part.elements_kg {
+            *out.entry(e.clone()).or_default() += kg;
+        }
+    }
+    out
+}
+
+/// Whether slow distillation has a record for `charge`: the paraffinic crude
+/// as it comes from the ground, nothing taken from it or put in.
+pub fn has_cracking_record(charge: &PetroleumLot) -> Result<bool, RefineError> {
+    if charge.parts.is_empty()
+        || !charge.chemicals_kg.is_empty()
+        || charge
+            .parts
+            .iter()
+            .any(|p| p.cracked || p.origin != OilOrigin::Paraffinic)
+    {
+        return Ok(false);
+    }
+    let whole = stock::decompose(OilOrigin::Paraffinic, &elements_kg(charge))?;
+    let mass = charge.mass_kg();
+    Ok(whole.len() == charge.parts.len()
+        && whole
+            .iter()
+            .zip(&charge.parts)
+            .all(|(a, b)| a.key() == b.key() && (a.mass_kg() - b.mass_kg()).abs() <= 1e-9 * mass))
+}
+
+/// PET1e 「ゆっくり蒸留する（分解）」: the receivers are the naphtha, the kerosene
+/// and the residue run off (the record's rows), the coke stays and the
+/// cracked gas leaves.
+pub fn distill_slowly(charge: &PetroleumLot) -> Result<DistillRun, RefineError> {
+    let s = data::settings()?;
+    if !has_cracking_record(charge)? {
+        return refused("no_cracking_record");
+    }
+    let [low, high] = s.bench.still_charge_range_kg;
+    let mass = charge.mass_kg();
+    require(mass >= low - 1e-9 && mass <= high + 1e-9, "charge_range")?;
+    let mut naphtha = PetroleumLot::new(Cut::Naphtha.material());
+    let mut kerosene = PetroleumLot::new(Cut::Kerosene.material());
+    let mut residue = PetroleumLot::new(Cut::Residue.material());
+    let mut coke = PetroleumLot::new(Cut::Coke.material());
+    let mut gas = PetroleumLot::new(LOSS_RECORD);
+    for part in stock::decompose_cracked(&elements_kg(charge))? {
+        match part.cut {
+            Cut::Naphtha => naphtha.add_part(part),
+            Cut::Kerosene => kerosene.add_part(part),
+            Cut::Residue => residue.add_part(part),
+            Cut::Coke => coke.add_part(part),
+            Cut::Gas => gas.add_part(part),
+            Cut::Middle | Cut::Heavy => {
+                return Err(RefineError::Data("cracking table row".into()));
+            }
+        }
+    }
+    let condenser = distil_heat_j(Cut::Naphtha, naphtha.mass_kg())?
+        + distil_heat_j(Cut::Kerosene, kerosene.mass_kg())?;
+    // What stays hot, to the heavy oil's end: the residue, the coke and the
+    // gas that left.
+    let end = cut_upper_k(Cut::Heavy)?;
+    let held = (residue.mass_kg() + coke.mass_kg())
+        * 1000.0
+        * s.heat.oil_heat_capacity_kj_per_kg_k
+        * (end - REFERENCE_K)
+        + gas.mass_kg() * 1000.0 * s.heat.gas_heat_capacity_kj_per_kg_k * (end - REFERENCE_K);
+    let run = DistillRun {
+        receivers: vec![naphtha, kerosene, residue],
+        residue: Some(coke),
+        vent: Some(gas),
         heat: Heat::of(condenser, held),
     };
     let elements = ElementTable::builtin().map_err(|e| RefineError::Data(e.to_string()))?;

@@ -23,6 +23,7 @@ fn form(blend: u32, press: bool) -> RefineForm {
         cuts: vec![Cut::Naphtha, Cut::Kerosene, Cut::Heavy],
         naphtha_blend_percent: blend,
         press_wax: press,
+        slow: false,
     }
 }
 
@@ -48,6 +49,7 @@ fn the_naphtha_limit_is_where_the_fire_test_meets_the_standard() {
         naphtha_l: limit,
         kerosene_l: 100.0,
         unmeasured_l: 0.0,
+        cracked_kerosene_l: 0.0,
     };
     let grade = plant::grade(&volumes).unwrap();
     assert!(grade.passes);
@@ -59,6 +61,7 @@ fn the_naphtha_limit_is_where_the_fire_test_meets_the_standard() {
         naphtha_l: 30.0,
         kerosene_l: 100.0,
         unmeasured_l: 0.0,
+        cracked_kerosene_l: 0.0,
     })
     .unwrap();
     assert!(!beyond.passes && beyond.burning_point_k.is_none());
@@ -67,6 +70,7 @@ fn the_naphtha_limit_is_where_the_fire_test_meets_the_standard() {
         naphtha_l: 1.0,
         kerosene_l: 100.0,
         unmeasured_l: 100.0,
+        cracked_kerosene_l: 0.0,
     })
     .unwrap();
     assert!(other.passes && other.burning_point_k.is_none());
@@ -134,6 +138,7 @@ fn blending_naphtha_lowers_the_grade_at_the_measured_limit() {
             cuts: vec![Cut::Kerosene, Cut::Heavy],
             naphtha_blend_percent: 0,
             press_wax: false,
+            slow: false,
         },
     )
     .unwrap();
@@ -152,6 +157,7 @@ fn the_form_is_refused_without_a_kerosene_row_or_out_of_order() {
             cuts,
             naphtha_blend_percent: blend,
             press_wax: false,
+            slow: false,
         }
         .check()
         .is_err()

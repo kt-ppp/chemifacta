@@ -4129,6 +4129,10 @@ petroleum_lab.work.petroleum_observe,観察
 petroleum_lab.work.petroleum_receive,受け取り
 petroleum_lab.input.charge,仕込み %s g
 petroleum_lab.input.cut,区切り %d：%s
+petroleum_lab.input.method,蒸留のしかた
+petroleum_lab.method.straight,ふつうに蒸留する
+petroleum_lab.method.slow,ゆっくり蒸留する（分解）
+petroleum_lab.note.slow_cuts,ゆっくり蒸留するときの区切りは、記録の行（ナフサ・灯油・重油）に決まっています。
 petroleum_lab.cut.naphtha,ナフサ
 petroleum_lab.cut.kerosene,灯油
 petroleum_lab.cut.middle,中間油
@@ -4195,6 +4199,8 @@ petroleum_lab.refusal.soda_dose,苛性ソーダの量が範囲の外です（油
 petroleum_lab.refusal.soda_short,苛性ソーダが足りません。
 petroleum_lab.refusal.press_temperature,蝋を搾る温度は、測ったことのある −3.3 ℃（26 °F）だけです。
 petroleum_lab.refusal.not_wax_stock,蝋を含む重油を選んでください。
+petroleum_lab.refusal.no_cracking_record,この油をゆっくり蒸留したときの記録はありません。
+petroleum_lab.refusal.cracked_wax,分解した重油からは蝋を搾れません（記録がありません）。
 petroleum_lab.refusal.no_wax,この油には蝋がありません。
 petroleum_lab.refusal.fire_test_range,軽い油が多すぎて、燃焼点の記録の範囲の外です。
 petroleum_lab.refusal.not_lamp_oil,灯油を選んでください。
@@ -4215,6 +4221,7 @@ petroleum_lab.note.retort,乾留は、史料の 1 通りのやり方（油の段
 petroleum_lab.predict_fire,予測する燃焼点 %s ℃
 petroleum_lab.predict_gravity,予測する比重 %s
 saved_text.petroleum.distill,石油の蒸留
+saved_text.petroleum.distill_cracking,石油の蒸留（分解）
 saved_text.petroleum.retort,乾留
 saved_text.petroleum.acid_wash,硫酸の洗浄
 saved_text.petroleum.press,蝋の圧搾
@@ -4276,6 +4283,10 @@ works.name.shale_retort_works,頁岩の乾留工場
 works.petroleum.description_refinery,原油を蒸留して洗い、灯油と蝋をつくります。
 works.petroleum.description_retort,油母頁岩や燭炭を乾留して、粗油とアンモニア水をとります。
 works.refinery.source,原油の出どころ
+works.refinery.method,蒸留のしかた
+works.refinery.method_straight,ふつうに蒸留する（直留）
+works.refinery.method_cracking,ゆっくり蒸留する（分解）
+works.refinery.method_next_day,次の日から変わります。
 works.refinery.source_tank,油井のタンク（%s）
 works.refinery.source_retort_oil,倉庫の乾留の粗油
 works.refinery.rate,1 日に処理する原油 %s t
@@ -4298,6 +4309,8 @@ works.refinery.acid_strength,倉庫の硫酸の濃さ %s %%（74 %% 以上が要
 works.refinery.soda_line,苛性ソーダ %s kg/日
 works.refinery.soda_ash_line,ソーダ灰 %s kg/日（苛性化）
 works.refinery.quicklime_line,生石灰 %s kg/日（苛性化）
+works.refinery.cracked_gas_line,分解のガス %s kg/日（釜の燃料に）
+works.refinery.cracked_flared_line,余った分解のガス %s kg/日（燃やして煙突へ）
 works.refinery.sludge_line,酸の泥 %s kg/日
 works.refinery.recovered_line,取り戻した酸 %s kg/日（%s %%）
 works.refinery.spent_soda_line,使ったソーダ液 %s kg/日（川へ）
@@ -4307,6 +4320,7 @@ works.refinery.chiller_line,冷やす燃料 %s t/日
 works.refinery.reason.no_crude,倉庫に原油がないため、止まっています。
 works.refinery.reason.no_wash_acid,使える硫酸（74 % 以上）がないため、止まっています。脱硝塔のある鉛室の酸が要ります。
 works.refinery.reason.off_spec,灯油の燃焼点が基準（43.3 ℃）に届かないため、灯りの油として売れません。ナフサの割合を減らしてください。
+works.refinery.reason.no_cracking_record,この原油は、ゆっくり蒸留したときの記録がないため、ふつうに蒸留しています。
 works.refinery.reduced_causticize,ソーダ灰か生石灰が足りないため、つくる量が減っています。
 works.retort.rock,岩
 works.retort.rate,1 日に乾留する岩 %s t
@@ -4320,6 +4334,8 @@ works.retort.coal_line,石炭 %s t/日
 works.retort.water_line,水 %s t/日
 works.retort.reason.no_rock,採掘場に岩がないため、止まっています。
 works.petroleum.note_fire,ナフサと灯油はとても燃えやすいです。
+works.petroleum.note_cracked_standard,分解した灯油の燃焼点は基準ちょうどなので、ナフサを混ぜると売れなくなります。
+works.petroleum.note_cracked_price,分解した灯油は、同じ値段で売れるものとして数えています（質の違いは数えていません）。
 works.petroleum.note_provisional,酸の泥から取り戻す酸の割合と、乾留工場の規模と費用は暫定の値です。
 works.item.lamp_oil,灯油
 works.item.paraffin_wax,パラフィン蝋
@@ -4340,15 +4356,18 @@ regional_inventory.naphtha_market.incumbents_title,在来の生産者（ナフ�
 regional_inventory.lamp_oil_market.note_standard,灯りの油は、燃焼点が 43.3 ℃ 以上の灯油だけを買います。
 regional_inventory.lamp_oil_market.note_unmeasured,燃焼点の測定がない灯油は、ナフサの混じる割合で判定します（暫定）。
 location_study.build_controls.petroleum_lamp_oil,灯りの油（製油所）
+location_study.build_controls.petroleum_lamp_oil_cracking,灯りの油（製油所・分解）
 location_study.build_controls.petroleum_shale_oil,乾留の粗油（頁岩）
 location_study.build_ui.notice_lamp_oil,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ 灯油 1 t あたり
 location_study.build_ui.notice_shale_oil,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ 粗油 1 t あたり
 location_study.petroleum.per_t_lamp_oil,灯油 1 t あたり
 location_study.petroleum.note_other_regions,ほかの地域の原油は、地域の間の運賃を含めています。
+location_study.petroleum.transit_days,ほかの地域から運ぶ日数 %d 日
 location_study.petroleum.per_t_shale_oil,粗油 1 t あたり
 location_study.build_details.refinery_button,この場所に製油所を建てる
 location_study.build_details.retort_button,この場所に乾留工場を建てる
 location_study.petroleum.unestimated_crude,灯油の費用は、原油を分析するまで見積もれません。
+location_study.petroleum.unestimated_cracking,この地域の原油は、ゆっくり蒸留したときの記録がないため見積もれません。
 location_study.petroleum.unestimated_rock,粗油の費用は、岩を分析するまで見積もれません。
 location_study.petroleum.unestimated_coal,粗油の費用は、燃料の石炭を調べるまで見積もれません。
 nitric_panel.tab,硝酸

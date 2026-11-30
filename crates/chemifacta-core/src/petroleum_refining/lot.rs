@@ -111,11 +111,15 @@ pub struct Part {
     pub origin: OilOrigin,
     pub cut: Cut,
     pub class: Class,
+    /// PET1e: from slow (cracking) distillation; it keeps its own volume and
+    /// fire test, and its paraffin cannot be pressed. Omitted when not.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub cracked: bool,
     pub elements_kg: BTreeMap<String, f64>,
 }
 impl Part {
-    pub fn key(&self) -> (OilOrigin, Cut, Class) {
-        (self.origin, self.cut, self.class)
+    pub fn key(&self) -> (OilOrigin, Cut, Class, bool) {
+        (self.origin, self.cut, self.class, self.cracked)
     }
     pub fn mass_kg(&self) -> f64 {
         self.elements_kg.values().sum()
@@ -125,6 +129,7 @@ impl Part {
             origin: self.origin,
             cut: self.cut,
             class: self.class,
+            cracked: self.cracked,
             elements_kg: self
                 .elements_kg
                 .iter()
@@ -144,7 +149,7 @@ pub const CHEMICALS: [&str; 5] = ["H2O", "H2SO4", "NH3", "NaOH", "Na2SO4"];
 pub struct PetroleumLot {
     /// Ledger material record.
     pub record: String,
-    /// Sorted by origin, cut and class, one each.
+    /// Sorted by origin, cut, class and cracking, one each.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub parts: Vec<Part>,
     /// Formula -> kg.
@@ -183,7 +188,7 @@ impl PetroleumLot {
             .map(Part::mass_kg)
             .sum()
     }
-    /// Add a part, joining one of the same oil, cut and class.
+    /// Add a part, joining one of the same oil, cut, class and cracking.
     pub fn add_part(&mut self, part: Part) {
         if part.mass_kg() <= TRACE_KG {
             return;
@@ -289,7 +294,9 @@ impl PetroleumLot {
                     .iter()
                     .any(|(e, kg)| elements.get(e).is_none() || !kg.is_finite() || *kg < 0.0)
                 || (part.class == Class::Wax && part.cut != Cut::Heavy)
-                || (part.class != Class::Oil && !part.cut.is_distillable())
+                // PET1e: the cracked residue carries the acid's share of it too.
+                || (part.class != Class::Oil
+                    && !(part.cut.is_distillable() || (part.cracked && part.cut == Cut::Residue)))
             {
                 return bad("part");
             }

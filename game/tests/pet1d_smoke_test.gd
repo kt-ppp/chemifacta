@@ -28,7 +28,7 @@ const PORT_RING := Vector2(33153, 25000)
 const PORT_COAL := Vector2(10250, 14750)
 const CANNEL := Vector2(12500, 39000)
 const SHALE := Vector2(35500, 10250)
-const SHOTS := 15
+const SHOTS := 19
 var checks := 0
 var failures := 0
 var output := ""
@@ -269,7 +269,7 @@ func study(route: String) -> Control:
 
 func unestimated_flow() -> void:
 	check(region.set_region(1).get("ok", false), "show region 1")
-	for entry: Array in [["petroleum_lamp_oil", "location_study.petroleum.unestimated_crude"], ["petroleum_shale_oil", "location_study.petroleum.unestimated_rock"]]:
+	for entry: Array in [["petroleum_lamp_oil", "location_study.petroleum.unestimated_crude"], ["petroleum_lamp_oil_cracking", "location_study.petroleum.unestimated_crude"], ["petroleum_shale_oil", "location_study.petroleum.unestimated_rock"]]:
 		var view: Control = await study(str(entry[0]))
 		check(visible_text(view).contains(tr(str(entry[1]))), str(entry[0]) + " waits for its analysis")
 		var button := view.find_child("LocationPetroleumBuild", true, false) as Button
@@ -390,6 +390,7 @@ func refinery_flow() -> int:
 	check(stage.get("best_id") != null, "the lamp oil comparison has a best site: " + str(stage.get("unestimated_reason")))
 	var shown := visible_text(view)
 	check(not shown.contains(tr("location_study.petroleum.note_other_regions")), "the port alone has crude")
+	check(not shown.contains(tr("location_study.petroleum.transit_days").get_slice("%", 0)), "no days from other regions")
 	check(shown.contains(tr("location_study.petroleum.per_t_lamp_oil")), "per tonne of lamp oil")
 	check(shown.contains(tr("location_study.build_details.refinery_button")), "the refinery button")
 	await shot("pet1d-compare-lamp.png")
@@ -520,6 +521,89 @@ func market_flow(id: int) -> void:
 	check(_store_kg(session, "off_spec_lamp_oil") < before - 1.0, "less of it is held")
 
 
+## PET1e: the cracked comparison and its build form; then the port's refinery
+## distils slowly for a day and goes back to straight.
+func cracking_flow(id: int) -> void:
+	var session: RefCounted = sandbox.session
+	check(region.set_region(PORT).get("ok", false), "show the port")
+	var view: Control = await study("petroleum_lamp_oil_cracking")
+	var stage: Dictionary = view.result.get(view.stage_key, {})
+	check(stage.get("best_id") != null, "the cracked comparison has a best site: " + str(stage.get("unestimated_reason")))
+	var shown := visible_text(view)
+	check(shown.contains(tr("location_study.build_controls.petroleum_lamp_oil_cracking")), "its route")
+	check(shown.contains(tr("location_study.petroleum.per_t_lamp_oil")) and shown.contains(tr("location_study.build_details.refinery_button")), "per tonne of lamp oil, the refinery button")
+	await shot("pet1d-compare-cracking.png")
+	view.request_petroleum_build()
+	await settle(10)
+	var panel: VBoxContainer = current_scene.works_panel
+	if not check(panel != null and str(panel.current_kind()) == "refinery", "the cracking refinery form"): return
+	check(str(panel.View.value(panel.refinery.method)) == "cracking", "the form chooses cracking")
+	_cracking_controls(panel.refinery, "the build form")
+	check(panel.find_child("WorksFormRefineryMethodNextDay", true, false) == null, "no next-day line before building")
+	(panel.refinery.rate as SpinBox).value = 2.0
+	panel.requote()
+	await settle()
+	check(not panel.quote.is_empty(), "cracking refinery quoted: " + panel.quote_error.text)
+	var form_text := visible_text(panel)
+	for key: String in ["works.refinery.method", "works.refinery.method_cracking", "works.petroleum.note_cracked_standard", "works.petroleum.note_cracked_price"]:
+		check(form_text.contains(tr(key)), "form text " + key)
+	await show_rows(panel, "WorksFormRefineryMethod", "WorksFormRefinerySludge")
+	clean(panel, "cracking build form")
+	await shot("pet1d-cracking-form.png")
+
+	var inv: VBoxContainer = await _details(id)
+	check(_text_of(inv, "WorksRefinery_%dMethodNextDay" % id) == tr("works.refinery.method_next_day"), "changes from the next day")
+	var method := inv.find_child("WorksRefinery_%dMethod" % id, true, false) as OptionButton
+	if not check(method != null and _choose(method, "cracking"), "choose cracking"): return
+	await settle()
+	for name_end: String in ["AddCut", "RemoveCut", "PressWax"]:
+		check((inv.find_child("WorksRefinery_%d%s" % [id, name_end], true, false) as BaseButton).disabled, name_end + " held")
+	for row: Node in inv.find_child("WorksRefinery_%dCuts" % id, true, false).get_children():
+		check((row as OptionButton).disabled, "the cracking rows are fixed")
+	check((inv.find_child("WorksRefinery_%dNoteCrackedStandard" % id, true, false) as Label).visible, "the standard note")
+	(inv.find_child("WorksRefineryApply_%d" % id, true, false) as Button).pressed.emit()
+	await settle()
+	var record := {}
+	for _d in range(5):
+		_advance(session, 1)
+		record = _record(session, id, "refinery")
+		if bool(record.get("cracked", false)) and float(record.get("crude_t", 0.0)) > 0.5: break
+	if not check(bool(record.get("cracked", false)), "it distilled slowly: " + JSON.stringify(_works_by_id(session, id))): return
+	check(bool(record.get("lamp_passes", false)) and absf(float(record.get("burning_point_c", 0.0)) - 43.333) < 0.01, "cracked kerosene burns at 110 F: " + str(record.get("burning_point_c")))
+	var share := float(record.get("lamp_oil_kg", 0.0)) / (float(record.get("crude_t", 0.0)) * 1000.0)
+	check(share > 0.74 and share < 0.76, "three quarters of the crude is lamp oil: %f" % share)
+	check(float(record.get("wax_kg", 0.0)) == 0.0 and float(record.get("cracked_gas_burnt_kg", 0.0)) > 0.0, "no wax, its gas in the furnaces: " + str(record))
+	inv = await _details(id)
+	check(str(inv.View.value(inv.find_child("WorksRefinery_%dMethod" % id, true, false))) == "cracking", "the built works keeps cracking")
+	_starts(inv, "WorksRefineryCrackedGas_%d" % id, "works.refinery.cracked_gas_line")
+	check(inv.find_child("WorksRefineryWax_%d" % id, true, false) == null, "no wax row")
+	check(inv.find_child("WorksRefineryChiller_%d" % id, true, false) == null, "no chiller row")
+	await show_rows(inv, "WorksRefinery_%dMethod" % id, "WorksRefinery_%dSludge" % id)
+	clean(inv, "cracking refinery")
+	await shot("pet1d-cracking.png")
+	await show_rows(inv, "WorksRefineryCrude_%d" % id, "WorksRefineryCoal_%d" % id)
+	await shot("pet1d-cracking-rows.png")
+
+	method = inv.find_child("WorksRefinery_%dMethod" % id, true, false) as OptionButton
+	check(_choose(method, "straight"), "back to straight")
+	await settle()
+	check(not (inv.find_child("WorksRefinery_%dPressWax" % id, true, false) as BaseButton).disabled, "wax can be pressed again")
+	check(not (inv.find_child("WorksRefinery_%dNoteCrackedStandard" % id, true, false) as Label).visible, "the note goes")
+	(inv.find_child("WorksRefineryApply_%d" % id, true, false) as Button).pressed.emit()
+	await settle()
+	_advance(session, 1)
+	record = _record(session, id, "refinery")
+	check(not bool(record.get("cracked", false)) and absf(float(record.get("burning_point_c", 0.0)) - 51.667) < 0.01, "straight again: " + str(record))
+
+
+## The rows and 「蝋を搾る」 held for cracking, and its notes.
+func _cracking_controls(inputs: Dictionary, where: String) -> void:
+	check(inputs.cuts == ["naphtha", "kerosene", "heavy"], where + " has the record's rows: " + str(inputs.cuts))
+	check((inputs.press_wax as CheckBox).disabled and (inputs.add_cut as Button).disabled and (inputs.remove_cut as Button).disabled, where + " holds the rows")
+	for note: Label in inputs.cracked_notes:
+		check(note.visible, where + " notes")
+
+
 func retort_flow() -> void:
 	var session: RefCounted = sandbox.session
 	check(region.set_region(HILLS).get("ok", false), "show the hills")
@@ -593,6 +677,17 @@ func sentences() -> void:
 	var waiting: Array = panel_script.refinery_lines({"wash_acid_percent": 64.5})
 	check(waiting.size() == 1 and str(waiting[0][0]) == "WorksRefineryDepotAcid_%d" and str(waiting[0][2][0]) == "64.5", "the strength alone: " + str(waiting))
 	check(tr("works.refinery.reason.no_wash_acid").contains("74 %"), "the acid's strength")
+	# PET1e: a crude without the cracking record runs straight and says so.
+	var straight: Array = panel_script.reason_lines({"kind": "refinery", "status": "running", "last": {"refinery": {"no_cracking_record": true, "lamp_oil_kg": 0.0}}}, 0)
+	check(straight.size() == 1 and str(straight[0][0]) == tr("works.refinery.reason.no_cracking_record"), "no cracking record: " + str(straight))
+	var cracked := {}
+	for line: Array in panel_script.refinery_lines({"last": {"refinery": {"crude_t": 2.0, "lamp_passes": true, "lamp_oil_kg": 1500.0, "own_fuel_t": 0.0, "coal_t": 0.1, "cracked_gas_burnt_kg": 50.0, "cracked_gas_flared_kg": 8.0}}}):
+		cracked[str(line[0])] = tr(str(line[1])) % line[2]
+	check(str(cracked.get("WorksRefineryCrackedGas_%d", "")) == tr("works.refinery.cracked_gas_line") % "50", "the cracked gas row: " + str(cracked))
+	check(str(cracked.get("WorksRefineryCrackedFlared_%d", "")) == tr("works.refinery.cracked_flared_line") % "8.00", "the flared gas row: " + str(cracked))
+	var study_script: GDScript = load("res://scripts/location_study.gd")
+	var lacking: String = study_script.petroleum_unestimated_text({"unestimated_reason": "no_cracking_record"}, {"route": "petroleum_lamp_oil_cracking"})
+	check(lacking == tr("location_study.petroleum.unestimated_cracking"), "no record to estimate: " + lacking)
 
 
 ## Pick `source` rows of the send dialog by `matches`.
@@ -648,6 +743,8 @@ func home_comparison(crude_name: String) -> void:
 	if not check(stage.get("best_id") != null, "home compares on the port's crude: " + str(stage.get("unestimated_reason"))): return
 	var shown := visible_text(view)
 	check(shown.contains(tr("location_study.petroleum.note_other_regions")), "the other regions' note")
+	var transit := int(view.selected().get("transit_days", 0))
+	check(transit > 0 and shown.contains(tr("location_study.petroleum.transit_days") % transit), "the days from the port: %d" % transit)
 	check(str(view.selected().get("stored", "")) == "crude_2_paraffinic", "its crude is the port's: " + str(view.selected()))
 	await shot("pet1d-compare-home.png")
 	view.request_petroleum_build()
@@ -763,6 +860,7 @@ func run() -> void:
 	var id := await refinery_flow()
 	if id >= 0:
 		await market_flow(id)
+		await cracking_flow(id)
 		# Before the retort works, which spends most of the funds.
 		await transport_flow(id)
 	await retort_flow()

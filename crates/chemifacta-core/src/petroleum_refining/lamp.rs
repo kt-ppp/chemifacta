@@ -5,14 +5,23 @@
 //! 65 B lowers it (Peckham p.219, oil No. 7: the measured fall applied to
 //! this base [simplification], straight between the measured additions).
 //! Other lamp oils, more naphtha than measured, or other cuts are refused.
+//!
+//! PET1e: cracked kerosene's fire test is its record's (110 F, Redwood II
+//! p.39); a mix takes the two by their kerosene volumes, and the naphtha
+//! lowers it as it lowers the straight oil [provisional].
 
 use serde::{Deserialize, Serialize};
 
 use super::{Cut, OilOrigin, Part, PetroleumLot, RefineError, data, refused, require, stock};
 
-/// Specific gravity of a part: its cut's in its oil's table.
+/// Specific gravity of a part: its cut's in its oil's table (a cracked
+/// part's in the cracking table).
 fn part_gravity(part: &Part) -> Result<f64, RefineError> {
-    let t = stock::table(part.origin)?;
+    let t = if part.cracked {
+        stock::cracking_table()?
+    } else {
+        stock::table(part.origin)?
+    };
     if part.class == super::Class::Wax {
         return Ok(t.wax_gravity);
     }
@@ -51,6 +60,15 @@ pub fn specific_gravity(oil: &PetroleumLot) -> Result<f64, RefineError> {
     require(oil.parts.iter().any(|p| p.cut != Cut::Coke), "not_liquid")?;
     let mass: f64 = oil.parts.iter().map(Part::mass_kg).sum();
     Ok(mass / volume_l(oil)?)
+}
+
+/// The fire test, F, of the kerosene of a lamp oil with this share of it
+/// cracked, before any naphtha.
+pub fn base_burning_point_f(cracked_share: f64) -> Result<f64, RefineError> {
+    let sourced = data::sourced()?;
+    let straight = sourced.fire_test.base_burning_point_f;
+    let cracked = sourced.tables.paraffinic_cracking.burning_point_f;
+    Ok(straight + cracked_share.clamp(0.0, 1.0) * (cracked - straight))
 }
 
 fn fahrenheit_k(f: f64) -> f64 {
@@ -110,10 +128,17 @@ pub fn fire_test(oil: &PetroleumLot) -> Result<FireTest, RefineError> {
     let kerosene = volume(Cut::Kerosene)?;
     require(kerosene > 0.0, "not_lamp_oil")?;
     let added = volume(Cut::Naphtha)? / kerosene * 100.0;
+    let cracked = oil
+        .parts
+        .iter()
+        .filter(|p| p.cut == Cut::Kerosene && p.cracked)
+        .try_fold(0.0, |sum, p| {
+            Ok::<_, RefineError>(sum + p.mass_kg() / part_gravity(p)?)
+        })?;
     let fall = burning_point_fall_f(added)?;
     require(oil.mass_kg() >= sample - 1e-9, "short")?;
     let (burnt, rest) = oil.take_kg(sample)?;
-    let point = data::sourced()?.fire_test.base_burning_point_f - fall;
+    let point = base_burning_point_f(cracked / kerosene)? - fall;
     Ok(FireTest {
         naphtha_added_percent: added,
         burning_point_k: fahrenheit_k(point),

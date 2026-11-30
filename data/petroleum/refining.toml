@@ -64,6 +64,13 @@ fixed_carbon_share = 0.3
 # Bench charge, kg of rock.
 charge_range_kg = [0.1, 5.0]
 
+# PET1e answers: the cracking table's gravity of naphtha is the straight
+# table's naphtha, and the acid takes this share of the washable products
+# (half of the straight table's, about 2.8 % of the crude); the rest of what
+# the sourced rows leave is the cracked gas, about 2.9 % [provisional].
+[cracking]
+acid_tar_share = 0.03
+
 [press]
 # Allowed distance from the sourced 26 F.
 temperature_tolerance_k = 0.6

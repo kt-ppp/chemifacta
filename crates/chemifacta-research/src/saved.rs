@@ -277,6 +277,8 @@ pub fn nitric_retort(pot_c: f64) -> String {
 /// the organic bench's. The evidence rationales are the fire test and gravity
 /// originals.
 pub const PETROLEUM_DISTILL: &str = "石油の蒸留";
+/// PET1e: a slow (cracking) distillation's record.
+pub const PETROLEUM_DISTILL_CRACKING: &str = "石油の蒸留（分解）";
 pub const PETROLEUM_RETORT: &str = "乾留";
 pub const PETROLEUM_ACID_WASH: &str = "硫酸の洗浄";
 pub const PETROLEUM_PRESS: &str = "蝋の圧搾";

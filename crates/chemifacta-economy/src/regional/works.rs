@@ -258,6 +258,21 @@ impl LotKey {
     }
 }
 
+/// PET1e: the warehouse's one heavy oil is stored under the name it began
+/// with. The refinery's still residue, heavy distillate and pressed oil are
+/// records of the same ware; their elements are added by mass.
+fn as_held(mut lot: Lot, held: &Lot) -> Lot {
+    let named = std::mem::replace(&mut lot.material, held.material.clone());
+    for component in &mut lot.components {
+        if let Component::Matrix { record, .. } = component
+            && *record == named
+        {
+            record.clone_from(&held.material);
+        }
+    }
+    lot
+}
+
 fn thermo() -> Result<&'static Thermochemistry> {
     static TABLE: OnceLock<std::result::Result<Thermochemistry, String>> = OnceLock::new();
     TABLE
@@ -3344,6 +3359,7 @@ impl RegionalIndustry {
         let kg = lot_kg(&lot)?;
         let places = self.item_places(item)?;
         let next = match self.works_store.remove(item) {
+            Some(held) if item == HEAVY_OIL => held.merged(&as_held(lot, &held)).map_err(error)?,
             Some(held) => held.merged(&lot).map_err(error)?,
             None => lot,
         };

@@ -169,6 +169,34 @@ fn settings() -> Result<&'static data::Settings, LabError> {
     data::settings().map_err(pet)
 }
 
+/// Earlier data versions whose records this build replays: PET1d and PET1e
+/// added tables and settings that the bench operations of those times do not
+/// read. Replay still checks every step's result and the final state.
+const EARLIER_DATA: [&str; 2] = [
+    "PET1c-data-fnv1a64:9614db8cce90d198", // PET1c.1
+    "PET1c-data-fnv1a64:0142a9e467ae3278", // PET1d
+];
+
+/// Whether `recorded` differs from `current` only in an earlier petroleum
+/// data version; if so the bench keeps the record's manifest.
+pub(crate) fn adopt_earlier_data(current: &mut ModelManifest, recorded: &ModelManifest) -> bool {
+    let tag = data_fingerprint();
+    let same = recorded.model_version == current.model_version
+        && recorded.core_data_fingerprint == current.core_data_fingerprint
+        && recorded.models.len() == current.models.len()
+        && current
+            .models
+            .iter()
+            .zip(&recorded.models)
+            .all(|(now, then)| {
+                now == then || (*now == tag && EARLIER_DATA.contains(&then.as_str()))
+            });
+    if same {
+        current.clone_from(recorded);
+    }
+    same
+}
+
 /// FNV-1a of the PET1c data (change detector for the replay manifest).
 pub(crate) fn data_fingerprint() -> String {
     let bytes = [data::TABLES_SOURCE, data::SETTINGS_SOURCE].concat();
@@ -540,12 +568,16 @@ fn plan(b: &Bench, op: &Operation) -> Result<Plan, LabError> {
             cuts,
             receivers,
             residue,
+            slow,
         } => {
             if receivers.len() != cuts.len() {
                 return Err(refusal("receivers"));
             }
             let (charge, rest) = oil(b, source)?.take_kg(*charge_kg).map_err(pet)?;
-            let still_settings = DistillSettings { cuts: cuts.clone() };
+            let still_settings = DistillSettings {
+                cuts: cuts.clone(),
+                slow: *slow,
+            };
             let run = distill::distill(&charge, &still_settings).map_err(pet)?;
             let ids: Vec<&str> = receivers
                 .iter()

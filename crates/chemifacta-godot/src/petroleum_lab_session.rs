@@ -32,7 +32,7 @@ const MADE_TAGS: [&str; 11] = [
 
 /// Refusals the screen words: the codes of the bench and the core, plus
 /// `input` (a step the screen could not have meant).
-const CODES: [&str; 34] = [
+const CODES: [&str; 36] = [
     "input",
     "short",
     "composition",
@@ -59,6 +59,9 @@ const CODES: [&str; 34] = [
     "soda_short",
     "press_temperature",
     "not_wax_stock",
+    // PET1e.
+    "no_cracking_record",
+    "cracked_wax",
     "no_wax",
     "fire_test_range",
     "not_lamp_oil",
@@ -130,6 +133,9 @@ enum Step {
         source: String,
         grams: f64,
         cuts: Vec<String>,
+        /// PET1e 「ゆっくり蒸留する（分解）」.
+        #[serde(default)]
+        slow: bool,
     },
     /// 「硫酸で洗う」 with `grams` of the bench's acid, or of `acid` (acid
     /// brought from the region's lead-chamber warehouse); or with
@@ -384,6 +390,7 @@ fn operation(file: &PetroleumFile, lab: &Lab, step: &Step) -> Result<Operation, 
             source,
             grams,
             cuts,
+            slow,
         } => {
             if cuts.is_empty() || cuts.len() > Cut::DISTILLABLE.len() {
                 return Err(Fail::Code("cut_order"));
@@ -401,6 +408,7 @@ fn operation(file: &PetroleumFile, lab: &Lab, step: &Step) -> Result<Operation, 
                 cuts,
                 receivers,
                 residue: new_id(file, "residue"),
+                slow: *slow,
             }
         }
         Step::WashAcid {
