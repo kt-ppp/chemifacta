@@ -480,6 +480,10 @@ func nitric_market_rows(state: Dictionary) -> void:
 	var row := View.label(tr("regional_inventory.soda_market.incumbents") % [Bar.mass_number(float(market.get("incumbent_supply_previous_day_kg", 0.0))), share], "MonoLabel", true)
 	row.name = "NitricIncumbents"
 	warehouse_rows.add_child(row)
+	# HP1e-2.1: the sale's mass and price count the pure HNO3.
+	var pure := View.label(tr("works.nitric.pure_note"), "MutedLabel", true)
+	pure.name = "NitricMarketPureNote"
+	warehouse_rows.add_child(pure)
 	for key: String in ["regional_inventory.soda_market.note_day", "regional_inventory.soda_market.note_incumbents", "regional_inventory.sulfuric_acid_market.note_outside"]:
 		var note := View.label(tr(key), "MutedLabel", true)
 		note.name = "NitricMarketNote_" + key.get_slice(".", 2)
@@ -536,6 +540,10 @@ func nitric_sale_dialog(quote: Dictionary) -> ConfirmationDialog:
 	text.name = "NitricSaleText"
 	text.custom_minimum_size.x = 600
 	content.add_child(text)
+	var pure := View.label(tr("works.nitric.pure_note"), "MutedLabel", true)
+	pure.name = "NitricSalePureNote"
+	pure.custom_minimum_size.x = 600
+	content.add_child(pure)
 	dialog.get_ok_button().text = tr("regional_inventory.refresh.button")
 	dialog.get_cancel_button().text = tr("regional_inventory.sell_export.button")
 	View.style_dialog(dialog, preload("res://themes/instrument.tres"))

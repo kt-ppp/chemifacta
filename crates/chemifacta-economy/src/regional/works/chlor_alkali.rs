@@ -578,6 +578,8 @@ struct Bank<'a> {
     plan: &'a CellHousePlan,
     position: Position,
     cell: Cell,
+    /// The cells' river node.
+    node: u32,
     /// Electrons a running hour, mol, and the bank's direct current, kW.
     faradays_per_hour: f64,
     kw: f64,
@@ -796,6 +798,13 @@ impl RegionalIndustry {
         if charge_value(freight)? > available {
             return Ok(Err(CellLimit::Funds));
         }
+        // BUG1: the day's river water, the engines' boilers included
+        // (checked last: a day that could draw it keeps its amounts and the
+        // reason that cut it).
+        let own = self.cell_water_liters(bank, faradays, &slaked, &quicklime)?;
+        if !self.day_water_fits(pool, &parts, (bank.node, own))? {
+            return Ok(Err(CellLimit::Water));
+        }
         Ok(Ok(DayNeeds {
             power_parts: parts,
             exhaust_used_j,
@@ -805,6 +814,38 @@ impl RegionalIndustry {
             quicklime,
             freight,
         }))
+    }
+
+    /// BUG1: the litres the cells' own day draws: the brine's water and the
+    /// slaking water of the quicklime they take (as the day takes it).
+    fn cell_water_liters(
+        &self,
+        bank: &Bank<'_>,
+        faradays: f64,
+        slaked: &ItemPlan,
+        quicklime: &ItemPlan,
+    ) -> Result<u64> {
+        let kg_of = |plan: &ItemPlan| plan.parts.iter().map(|p| p.1).sum::<f64>();
+        let mut held_ca = 0.0;
+        if slaked.kg > 0.0 {
+            let lot = self
+                .dry_store_take(SLAKED_LIME_ITEM, kg_of(slaked))?
+                .ok_or_else(|| error("electrolysis slaked lime"))?;
+            held_ca = LimeCharge::from_lot(&lot, elements()?)
+                .map_err(error)?
+                .calcium_hydroxide_mol;
+        }
+        let ca_to_slake = (bank.plan.lime_ca_mol * faradays - held_ca).max(0.0);
+        let mut slaking_water_mol = 0.0;
+        if quicklime.kg > 0.0 {
+            let lot = self
+                .dry_store_take(QUICKLIME, kg_of(quicklime))?
+                .ok_or_else(|| error("electrolysis quicklime"))?;
+            let (used, _) = remove_chemical(&lot, cao_of, ca_to_slake);
+            slaking_water_mol = used + slaked_charge(used)?.water_mol;
+        }
+        let kg = (bank.plan.brine_water_mol * faradays + slaking_water_mol) * molar("H2O")?;
+        Ok(kg.ceil().max(1.0) as u64)
     }
 
     /// One day of a salt electrolysis works (see the module notes). The
@@ -844,16 +885,17 @@ impl RegionalIndustry {
             }
             None => 0.0,
         };
+        let node = self.water_node_at_works(pos)?;
         let bank = Bank {
             plan: &plan,
             position: pos,
             cell,
+            node,
             faradays_per_hour,
             kw,
             cao_per_kg,
             slaked_ca_per_kg,
         };
-        let node = self.water_node_at_works(pos)?;
 
         // The limits that do not depend on the draws' order.
         let hour_faradays = faradays_per_hour;

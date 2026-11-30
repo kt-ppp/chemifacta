@@ -1,6 +1,7 @@
 mod acid2d1_fertmarket;
 mod acid2d2_ammsulfate;
 mod bal3;
+mod bug1_water;
 mod cer1d_glassworks;
 mod coal_forest;
 mod config;

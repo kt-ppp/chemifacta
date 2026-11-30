@@ -306,6 +306,14 @@ func run() -> void:
 	check(inv.find_child("WorksNitricReplaceGauze_%d" % retort_id, true, false) == null, "no gauze button for a retort")
 	check(_text_of(inv, "WorksNote_%d" % retort_id) == tr("works.nitric.note_toxic"), "toxicity note")
 	check(_text_of(inv, "WorksNote_%d_1" % retort_id) == tr("works.nitric.note_leak"), "leak note")
+	check(_text_of(inv, "WorksNitricAcid_%d" % retort_id).begins_with(tr("works.nitric.acid_line").get_slice("%s", 0)), "the chamber acid line: " + _text_of(inv, "WorksNitricAcid_%d" % retort_id))
+	var panel_script: GDScript = load("res://scripts/works_panel.gd")
+	for limit: String in ["nitre", "sulfuric_acid", "ammonia", "fuel"]:
+		var cut: Array = panel_script.reason_lines({"kind": "nitric_works", "status": "running", "last": {"nitric": {"limit": limit}}}, 0)
+		check(cut.size() == 1 and str(cut[0][0]) == tr("works.nitric.reduced"), "reduced day sentence " + limit)
+	for kind: String in ["chlor_alkali_works", "ammonia_works", "nitric_works"]:
+		var dry: Array = panel_script.reason_lines({"kind": kind, "status": "stopped", "reason": "no_water"}, 0)
+		check(dry.size() == 1 and str(dry[0][0]) == tr("works.reason.water_short"), kind + " short water sentence")
 	await show_rows(inv, "WorksNitricOutput_%d" % retort_id, "WorksNote_%d_1" % retort_id)
 	clean(inv, "retort details")
 	await shot("hp1e2-retort.png")
@@ -320,6 +328,7 @@ func run() -> void:
 		check(market_title != null and market_title.get_index() > sell.get_index(), "nitric market under the acid")
 		check(_text_of(inv, "NitricIncumbentsTitle") == tr("regional_inventory.nitric_market.incumbents_title"), "market title")
 		check(_text_of(inv, "NitricMarketNote_note_outside") == tr("regional_inventory.sulfuric_acid_market.note_outside"), "outside note")
+		check(_text_of(inv, "NitricMarketPureNote") == tr("works.nitric.pure_note"), "pure basis note in the market")
 		await show_rows(inv, "WarehouseWorks_nitric_acid", "NitricMarketNote_note_outside")
 		clean(inv, "markets")
 		await shot("hp1e2-market.png")
@@ -329,6 +338,7 @@ func run() -> void:
 		var dialog := inv.find_child("NitricSaleConfirmation", true, false) as ConfirmationDialog
 		if check(dialog != null and dialog.visible, "nitric sale dialog"):
 			check(_text_of(dialog, "NitricSaleText").contains(tr("works.item.nitric_acid")), "sale names nitric acid")
+			check(_text_of(dialog, "NitricSalePureNote") == tr("works.nitric.pure_note"), "pure basis note on the sale")
 			clean(dialog, "nitric sale dialog")
 			await shot("hp1e2-sell.png")
 			dialog.confirmed.emit()
