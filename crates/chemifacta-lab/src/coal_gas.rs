@@ -7,7 +7,10 @@
 //!   water pump and water wheel, metered by electricity;
 //! - a copper liquor wash under the holder's pressure and the warmed vessel
 //!   that regenerates the liquor;
-//! - a Hempel burette with a cuprous chloride pipette for carbon monoxide.
+//! - a Hempel burette with a cuprous chloride pipette for carbon monoxide;
+//! - an iodine pentoxide tube at about 160 C, a caustic potash tube and a
+//!   mercury trap, with standard baryta and acid, for a little carbon
+//!   monoxide (Greenwood 1919 pp.254-255).
 //!
 //! The synthesis gas goes on to the HP1b compressor, caustic soda dryer and
 //! synthesis tube. Chemistry is `chemifacta_core::high_pressure::coal_gas`;
@@ -34,9 +37,9 @@ use crate::{
     chlor_alkali::derived,
     electro::reading,
     high_pressure::{
-        self, BALANCE, BURETTE, ELECTRICITY_METER, GAS_METER, HighPressureEvaluation, STEAM_METER,
-        THERMOMETER, bench_refusal, distinct, empty, gas_in, hp, lot_in, refuse, store_gas,
-        take_gas, take_pure, volume_at, water_lot, water_vapour_pa,
+        self, BALANCE, BURETTE, ELECTRICITY_METER, GAS_METER, HighPressureEvaluation, SAMPLE_METER,
+        STEAM_METER, THERMOMETER, bench_refusal, distinct, empty, gas_in, hp, latest, lot_in,
+        refuse, store_gas, take_gas, take_pure, volume_at, water_lot, water_vapour_pa,
     },
     model::*,
 };
@@ -66,8 +69,20 @@ pub const RECOVERED_GAS: &str = "coal-recovered-gas";
 /// The Hempel burette after the cuprous chloride pipette.
 pub const HEMPEL_AFTER_CUPROUS: &str = "coal-hempel-after-cuprous";
 
-/// Derived value: carbon monoxide, mole fraction of the dry gas.
+/// The standard baryta that takes up the CO2 of the iodine pentoxide tube.
+pub const BARYTA: &str = "coal-baryta";
+/// The acid of the baryta's back titration.
+pub const BACK_ACID: &str = "coal-back-acid";
+
+/// Derived value: carbon monoxide, mole fraction of the dry gas, by the
+/// Hempel burette.
 pub const CARBON_MONOXIDE_FRACTION: &str = "coal-carbon-monoxide-fraction";
+/// The same quantity by iodine pentoxide (a titration, another technique).
+pub const TRACE_CARBON_MONOXIDE_FRACTION: &str = "coal-trace-carbon-monoxide-fraction";
+
+/// The ammonia a gas sample of a carbon monoxide analysis may hold, mole
+/// fraction.
+const AMMONIA_LIMIT: f64 = 1.0e-4;
 
 /// Hempel burette sample, m^3.
 const HEMPEL_M3: f64 = 100.0e-6;
@@ -85,6 +100,7 @@ pub fn operation_seconds(op: &Operation) -> Option<f64> {
         Operation::CoalCopperWash { .. } => Some(t.copper_wash_s),
         Operation::CoalRegenerateLiquor { .. } => Some(t.regenerate_s),
         Operation::CoalAnalyseGas { .. } => Some(t.coal_analysis_s),
+        Operation::CoalMeasureCarbonMonoxide { .. } => Some(t.carbon_monoxide_s),
         _ => None,
     }
 }
@@ -570,6 +586,9 @@ impl Lab {
                 );
             }
             Operation::CoalAnalyseGas { gas } => self.coal_hempel(b, gas, duration_s, r, rng)?,
+            Operation::CoalMeasureCarbonMonoxide { gas, sample_m3 } => {
+                self.trace_carbon_monoxide(b, gas, *sample_m3, duration_s, r, rng)?
+            }
             _ => return Err(refuse(Refusal::Input)),
         }
         Ok(())
@@ -586,7 +605,7 @@ impl Lab {
         r: &mut StepResult,
         rng: &mut u64,
     ) -> Result<(), LabError> {
-        if gas_in(b, gas)?.amounts.fraction(Gas::Ammonia) > 1.0e-4 {
+        if gas_in(b, gas)?.amounts.fraction(Gas::Ammonia) > AMMONIA_LIMIT {
             return Err(bench_refusal("ammonia_in_sample"));
         }
         let mol = ATM_PA * HEMPEL_M3 / (GAS_CONSTANT * b.ambient_temperature_k);
@@ -641,6 +660,15 @@ impl Lab {
                     .map(|(j, d)| (&m[j], *d))
                     .collect();
                 derived(r, gas, name, (value, Unit::Fraction), &parts, b.elapsed_s);
+                if name == CARBON_MONOXIDE_FRACTION {
+                    widen(
+                        r,
+                        params()
+                            .map_err(hp)?
+                            .trace_analysis
+                            .cuprous_lower_limit_fraction,
+                    );
+                }
             }
         }
         let mut drained_mol = BTreeMap::new();
@@ -698,8 +726,149 @@ impl Lab {
                 &parts,
                 b.elapsed_s,
             );
+            if name == CARBON_MONOXIDE_FRACTION {
+                widen(
+                    r,
+                    params()
+                        .map_err(hp)?
+                        .trace_analysis
+                        .cuprous_lower_limit_fraction,
+                );
+            }
         }
         Ok(())
+    }
+
+    /// HP1f-1.2: the sample's CO2 taken out in caustic potash and its water
+    /// dried off (the dry gas is metered), all its CO oxidized to CO2 over
+    /// iodine pentoxide at about 160 C (the little hydrogen burnt with it
+    /// leaves no CO2; methane is not attacked), the iodine taken out by
+    /// cooling and mercury, the CO2 taken up in standard baryta and the
+    /// baryta left titrated back with standard acid.
+    fn trace_carbon_monoxide(
+        &self,
+        b: &mut Bench,
+        gas: &str,
+        sample_m3: f64,
+        duration_s: f64,
+        r: &mut StepResult,
+        rng: &mut u64,
+    ) -> Result<(), LabError> {
+        if gas_in(b, gas)?.amounts.fraction(Gas::Ammonia) > AMMONIA_LIMIT {
+            return Err(bench_refusal("ammonia_in_sample"));
+        }
+        let p = params().map_err(hp)?.trace_analysis;
+        let sample = self.draw_sample(b, gas, sample_m3)?;
+        let dry = sample.total() - sample.water;
+        if dry <= 0.0 {
+            return Err(hp(HpError::Refused(Refusal::NoGas)));
+        }
+        // Baryta that would all be turned to carbonate cannot say how much
+        // came: the sample is too large for it.
+        let baryta_mol = p.baryta_mol_per_m3 * p.baryta_m3;
+        if sample.carbon_monoxide >= baryta_mol {
+            return Err(bench_refusal("sample_measure"));
+        }
+        let acid_m3 = 2.0 * (baryta_mol - sample.carbon_monoxide) / p.acid_mol_per_m3;
+        let t = b.ambient_temperature_k;
+        let dry_m3 = volume_at(dry, t, ATM_PA);
+        self.advance(b, duration_s)?;
+        reading(b, dry_m3, Unit::CubicMetre, SAMPLE_METER, GAS_METER, r, rng)?;
+        reading(b, t, Unit::Kelvin, SAMPLE_METER, THERMOMETER, r, rng)?;
+        reading(b, p.baryta_m3, Unit::CubicMetre, BARYTA, BURETTE, r, rng)?;
+        reading(b, acid_m3, Unit::CubicMetre, BACK_ACID, BURETTE, r, rng)?;
+        let sampled = |instrument: &str| {
+            r.measurements
+                .iter()
+                .find(|m| m.vessel == SAMPLE_METER && m.instrument == instrument)
+        };
+        let values: Option<Vec<Measurement>> = [
+            sampled(GAS_METER),
+            sampled(THERMOMETER),
+            latest(r, BARYTA),
+            latest(r, BACK_ACID),
+        ]
+        .into_iter()
+        .map(|m| m.cloned())
+        .collect();
+        if let Some(m) = values {
+            let at = |v: f64, tg: f64, baryta: f64, acid: f64| {
+                let co2 = p.baryta_mol_per_m3 * baryta - p.acid_mol_per_m3 * acid / 2.0;
+                co2 / (ATM_PA * v / (GAS_CONSTANT * tg))
+            };
+            let v = [m[0].value, m[1].value, m[2].value, m[3].value];
+            let y = at(v[0], v[1], v[2], v[3]);
+            let mut parts = Vec::new();
+            for (i, step) in [1e-8, 0.05, 1e-9, 1e-9].into_iter().enumerate() {
+                let mut w = v;
+                w[i] += step;
+                parts.push((&m[i], (at(w[0], w[1], w[2], w[3]) - y) / step));
+            }
+            let time = b.elapsed_s;
+            derived(
+                r,
+                gas,
+                TRACE_CARBON_MONOXIDE_FRACTION,
+                (y, Unit::Fraction),
+                &parts,
+                time,
+            );
+            widen(r, p.accuracy_fraction);
+        }
+        self.analysis_done(r, sample, duration_s)
+    }
+
+    /// NOTE2d: the blank of the iodine pentoxide analysis: the apparatus run
+    /// with no gas and all the baryta titrated back, worked as the share a
+    /// gas sample of `sample_m3` would then show.
+    pub(crate) fn blank_carbon_monoxide(
+        &self,
+        b: &mut Bench,
+        sample_m3: f64,
+        seconds: f64,
+        r: &mut StepResult,
+        rng: &mut u64,
+    ) -> Result<(), LabError> {
+        if !self.coal_gas_mode {
+            return Err(LabError::Invalid(
+                "use Lab::new_coal_gas for the coal gas bench".into(),
+            ));
+        }
+        crate::blank::positive(sample_m3)?;
+        let p = params().map_err(hp)?.trace_analysis;
+        let n = ATM_PA * sample_m3 / (GAS_CONSTANT * b.ambient_temperature_k);
+        let acid_m3 = 2.0 * p.baryta_mol_per_m3 * p.baryta_m3 / p.acid_mol_per_m3;
+        self.advance(b, seconds)?;
+        reading(b, p.baryta_m3, Unit::CubicMetre, BARYTA, BURETTE, r, rng)?;
+        reading(b, acid_m3, Unit::CubicMetre, BACK_ACID, BURETTE, r, rng)?;
+        let (Some(baryta), Some(acid)) =
+            (latest(r, BARYTA).cloned(), latest(r, BACK_ACID).cloned())
+        else {
+            return Ok(());
+        };
+        let (per_baryta, per_acid) = (p.baryta_mol_per_m3 / n, -p.acid_mol_per_m3 / 2.0 / n);
+        derived(
+            r,
+            crate::blank::BLANK_PLACE,
+            TRACE_CARBON_MONOXIDE_FRACTION,
+            (
+                per_baryta * baryta.value + per_acid * acid.value,
+                Unit::Fraction,
+            ),
+            &[(&baryta, per_baryta), (&acid, per_acid)],
+            b.elapsed_s,
+        );
+        widen(r, p.accuracy_fraction);
+        Ok(())
+    }
+}
+
+/// Adds a method's own uncertainty, a rectangular one of half-width
+/// `half_width`, to the value just worked out.
+fn widen(r: &mut StepResult, half_width: f64) {
+    if let Some(m) = r.measurements.last_mut() {
+        m.standard_uncertainty = m.standard_uncertainty.hypot(half_width / 3.0_f64.sqrt());
+        m.maximum_error += half_width;
     }
 }
 

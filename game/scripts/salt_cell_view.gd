@@ -825,7 +825,8 @@ func _notebook_result(response: Dictionary) -> Dictionary:
 
 static func record_is_salt(record: Dictionary) -> bool:
 	# HP1c: the high-pressure bench shares the gas analysis method's name.
-	if load("res://scripts/high_pressure_panel.gd").record_is_high_pressure(record): return false
+	var hp: GDScript = load("res://scripts/high_pressure_panel.gd")
+	if hp.record_is_high_pressure(record) or hp.record_is_coal(record): return false
 	var method := str(record.metadata.get("method", ""))
 	var panel_name := SavedText.WORK_PANEL_NAME.format({"panel": KEY, "action": ""})
 	if method.begins_with(panel_name) or method in [SavedText.SALT_GAS, SavedText.SALT_CATHOLYTE, SavedText.SALT_BLEACH, SavedText.SALT_CHLORINE]:

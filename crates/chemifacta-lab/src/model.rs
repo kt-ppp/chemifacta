@@ -1183,6 +1183,12 @@ pub enum Operation {
     CoalAnalyseGas {
         gas: String,
     },
+    /// HP1f-1.2: a little carbon monoxide: the dry gas over iodine
+    /// pentoxide, its CO2 taken up in standard baryta and titrated back.
+    CoalMeasureCarbonMonoxide {
+        gas: String,
+        sample_m3: f64,
+    },
     /// HP1b: weigh a lot on the high-pressure bench.
     HpWeighLot {
         lot: String,

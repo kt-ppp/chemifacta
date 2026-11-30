@@ -278,6 +278,13 @@ pub fn instrument_facts(id: &str) -> Option<InstrumentFacts> {
             T::GasVolumetry,
             &[coal_gas::CARBON_MONOXIDE_FRACTION],
         ),
+        // HP1f-1.2: the same quantity by iodine pentoxide and a back
+        // titration.
+        coal_gas::TRACE_CARBON_MONOXIDE_FRACTION => hp_fraction(
+            "gas_carbon_monoxide",
+            T::Titrimetry,
+            &[coal_gas::TRACE_CARBON_MONOXIDE_FRACTION],
+        ),
         salt::NAOH_FRACTION => named(
             "sodium_hydroxide_fraction",
             T::Titrimetry,

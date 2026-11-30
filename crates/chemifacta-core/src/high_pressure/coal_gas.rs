@@ -64,6 +64,7 @@ pub struct CoalParams {
     pub copper: CopperParams,
     pub synthesis: SynthesisLimits,
     pub bench: CoalBench,
+    pub trace_analysis: TraceAnalysisParams,
     pub timing: CoalTiming,
 }
 
@@ -146,6 +147,21 @@ pub struct CoalBench {
     pub maximum_coke_kg: f64,
 }
 
+/// The analyses of carbon monoxide (Greenwood 1919 pp.254-255).
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TraceAnalysisParams {
+    /// The standard barium hydroxide that takes up the CO2, m^3 and mol/m^3.
+    pub baryta_m3: f64,
+    pub baryta_mol_per_m3: f64,
+    /// The standard hydrochloric acid of the back titration, mol/m^3.
+    pub acid_mol_per_m3: f64,
+    /// The iodine pentoxide method's accuracy, mole fraction.
+    pub accuracy_fraction: f64,
+    /// The cuprous chloride absorption's useful lower limit, mole fraction.
+    pub cuprous_lower_limit_fraction: f64,
+}
+
 #[derive(Debug, Clone, Copy, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CoalTiming {
@@ -156,6 +172,7 @@ pub struct CoalTiming {
     pub copper_wash_s: f64,
     pub regenerate_s: f64,
     pub coal_analysis_s: f64,
+    pub carbon_monoxide_s: f64,
 }
 
 pub fn params() -> Result<&'static CoalParams, HpError> {

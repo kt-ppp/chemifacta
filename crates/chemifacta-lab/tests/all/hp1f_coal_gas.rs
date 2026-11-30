@@ -10,7 +10,8 @@ use chemifacta_core::high_pressure::{
 use chemifacta_lab::{
     Lab, LabError, Operation, StepResult,
     coal_gas::{
-        CARBON_MONOXIDE_FRACTION, COKE, COPPER_LIQUOR, SCRUB_DRIVE, SHIFT_BED, coal_gas_lab,
+        BACK_ACID, BARYTA, CARBON_MONOXIDE_FRACTION, COKE, COPPER_LIQUOR, SCRUB_DRIVE, SHIFT_BED,
+        TRACE_CARBON_MONOXIDE_FRACTION, coal_gas_lab,
     },
     high_pressure::{
         self, CARBON_DIOXIDE_FRACTION, CAUSTIC_SODA, FUSED_CATALYST, HYDROGEN_FRACTION,
@@ -368,4 +369,125 @@ fn coal_gas_refusals_and_the_bench_it_needs() {
             .execute(generator(Generator::WaterGas, 0.1, "a"))
             .is_err()
     );
+}
+
+fn measurement<'a>(r: &'a StepResult, name: &str) -> &'a chemifacta_lab::Measurement {
+    r.measurements
+        .iter()
+        .rfind(|m| m.instrument == name)
+        .unwrap_or_else(|| panic!("no value {name}"))
+}
+
+/// A shifted gas washed twice: CO2 mostly gone, CO a few percent.
+fn washed_gas(lab: &mut Lab) {
+    let n = mixed(lab);
+    run(lab, shift("mixed", n, 450.0, "shifted"));
+    let n = lab.state().pressure_gases["shifted"].amounts.total();
+    let water_kg = 76.0 * dry_mol(lab, "shifted") * 0.018_015;
+    run(
+        lab,
+        Operation::CoalScrubGas {
+            gas: "shifted".into(),
+            gas_mol: n,
+            pressure_pa: 25.0 * ATM_PA,
+            water: WATER.into(),
+            water_kg,
+            water_temperature_k: 288.15,
+            into: "washed".into(),
+            water_into: "scrub-drain".into(),
+        },
+    );
+}
+
+fn trace(gas: &str, sample_m3: f64) -> Operation {
+    Operation::CoalMeasureCarbonMonoxide {
+        gas: gas.into(),
+        sample_m3,
+    }
+}
+
+#[test]
+fn a_little_carbon_monoxide_by_iodine_pentoxide() {
+    let mut lab = coal_gas_lab(44).unwrap();
+    washed_gas(&mut lab);
+    let truth_of = |lab: &Lab, id: &str| {
+        let g = lab.state().pressure_gases[id].amounts;
+        g.carbon_monoxide / (g.total() - g.water)
+    };
+    // A sample whose CO would turn all the baryta to carbonate says nothing.
+    assert_eq!(refused(&mut lab, trace("washed", 2.0e-3)), "sample_measure");
+    // The washed gas, a few percent CO, in 200 mL.
+    let truth = truth_of(&lab, "washed");
+    assert!((0.02..0.06).contains(&truth), "{truth}");
+    let r = run(&mut lab, trace("washed", 2.0e-4));
+    let m = measurement(&r, TRACE_CARBON_MONOXIDE_FRACTION);
+    assert!(
+        (m.value - truth).abs() <= m.maximum_error,
+        "{} {truth}",
+        m.value
+    );
+    // On 200 mL the gas meter's 5 mL is 2.5 % of the value.
+    assert!(m.maximum_error < 0.0015, "{}", m.maximum_error);
+    // The copper liquor's residue, under the 0.02 % the synthesis takes: the
+    // baryta's back titration sees it, the Hempel burette cannot.
+    let n = lab.state().pressure_gases["washed"].amounts.total();
+    run(&mut lab, compress("washed", n, 150.0, "pressed"));
+    let n = lab.state().pressure_gases["pressed"].amounts.total();
+    run(&mut lab, copper("pressed", n, 3.5, "coppered"));
+    let truth = truth_of(&lab, "coppered");
+    assert!(truth < 2.0e-4, "{truth}");
+    let r = run(&mut lab, trace("coppered", 1.0e-3));
+    let m = measurement(&r, TRACE_CARBON_MONOXIDE_FRACTION).clone();
+    assert!(
+        (m.value - truth).abs() <= m.maximum_error,
+        "{} {truth}",
+        m.value
+    );
+    // Greenwood: about 0.01 %.
+    assert!(
+        (1.0e-4..1.5e-4).contains(&m.maximum_error),
+        "{}",
+        m.maximum_error
+    );
+    let readings: Vec<&str> = r.measurements.iter().map(|m| m.vessel.as_str()).collect();
+    for place in [BARYTA, BACK_ACID, high_pressure::SAMPLE_METER] {
+        assert!(readings.contains(&place), "{place}: {readings:?}");
+    }
+    let r = run(
+        &mut lab,
+        Operation::CoalAnalyseGas {
+            gas: "coppered".into(),
+        },
+    );
+    let hempel = measurement(&r, CARBON_MONOXIDE_FRACTION);
+    // Greenwood: the cuprous chloride's useful lower limit is about 0.25 %,
+    // beside the burette's own 0.15 % here.
+    assert!(
+        (3.5e-3..4.5e-3).contains(&hempel.maximum_error),
+        "{}",
+        hempel.maximum_error
+    );
+    assert!(hempel.value.abs() <= hempel.maximum_error);
+    // The blanks read nothing within their own errors.
+    for of in [
+        trace("coppered", 1.0e-3),
+        Operation::CoalAnalyseGas {
+            gas: "coppered".into(),
+        },
+    ] {
+        let name = match of {
+            Operation::CoalAnalyseGas { .. } => CARBON_MONOXIDE_FRACTION,
+            _ => TRACE_CARBON_MONOXIDE_FRACTION,
+        };
+        let r = run(&mut lab, Operation::Blank { of: Box::new(of) });
+        let blank = measurement(&r, name);
+        assert!(blank.value.abs() <= blank.maximum_error, "{name} {blank:?}");
+    }
+    // Hidden amounts stay hidden.
+    let shown = serde_json::to_string(&r.player_view()).unwrap();
+    assert!(!shown.contains("drained"), "{shown}");
+    // The record replays byte for byte.
+    let text = serde_json::to_string(&lab.record()).unwrap();
+    let replayed = Lab::replay(&serde_json::from_str(&text).unwrap()).unwrap();
+    assert_eq!(serde_json::to_string(&replayed.record()).unwrap(), text);
 }

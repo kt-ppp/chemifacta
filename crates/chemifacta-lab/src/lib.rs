@@ -1885,7 +1885,8 @@ impl Lab {
             | Operation::CoalScrubGas { .. }
             | Operation::CoalCopperWash { .. }
             | Operation::CoalRegenerateLiquor { .. }
-            | Operation::CoalAnalyseGas { .. } => self.apply_coal_gas(b, op, r, rng)?,
+            | Operation::CoalAnalyseGas { .. }
+            | Operation::CoalMeasureCarbonMonoxide { .. } => self.apply_coal_gas(b, op, r, rng)?,
             Operation::NitricRetort { .. }
             | Operation::NitricOxidizeAmmonia { .. }
             | Operation::NitricAbsorbGas { .. }

@@ -221,6 +221,22 @@ pub const HP_TITRATE: &str = "アンモニアの滴定";
 pub const HP_WATER: &str = "水分の測定";
 pub const HP_ANALYSE: &str = "ガスの分析";
 
+/// HP1f-1.2 (hp1-high-pressure.md 研究ノート): the methods of the coal gas
+/// bench's records, stored as these originals. `{gas}` is a key
+/// (`water_gas`, `producer_gas`). The gas analysis original is the salt
+/// bench's; a synthesis' and an ammonia titration's are the high-pressure
+/// bench's. The evidence rationales are the carbon monoxide and analysis
+/// originals.
+pub const COAL_GENERATE: &str = "ガスの発生（{gas}）";
+pub const COAL_SHIFT: &str = "CO の転化";
+pub const COAL_SCRUB: &str = "水洗";
+pub const COAL_COPPER: &str = "銅の液の洗浄";
+pub const COAL_MONOXIDE: &str = "微量の CO の分析";
+
+pub fn coal_generate(gas: &str) -> String {
+    chemifacta_core::saved_text::fill(COAL_GENERATE, &[("gas", gas)])
+}
+
 pub fn hp_synthesis(pressure_atm: &str, temperature_c: &str) -> String {
     chemifacta_core::saved_text::fill(
         HP_SYNTHESIS,
