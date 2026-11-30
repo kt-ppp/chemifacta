@@ -701,11 +701,15 @@ fn inter_region_coconut_oil_shipping_and_mid_batch_no_fuel_pause_and_resume() {
         }
     }
     assert!(
-        item_kg(&world, 3, works::SOAP) > 1500.0 && item_kg(&world, 3, works::SOAP) < 1900.0,
+        item_kg(&world, 3, works::SOAP) > 1900.0 && item_kg(&world, 3, works::SOAP) < 2100.0,
         "r3 soap_kg={} reason={:?}",
         item_kg(&world, 3, works::SOAP),
         works_of(&world, 3, soap_r3).reason
     );
+    // BUG2: this region's quicklime is only part free CaO. Weighed as if pure,
+    // it causticized too little soda and the batch kept about a third of soap.
+    let made = works_of(&world, 3, soap_r3).last.unwrap().soap.unwrap();
+    assert!(made.active_fraction > 0.45, "{}", made.active_fraction);
 
     let cmp_r2 = world.compare_soap_sites(2, &BTreeSet::new()).unwrap();
     let cmp_r3 = world.compare_soap_sites(3, &BTreeSet::new()).unwrap();

@@ -319,28 +319,6 @@ fn formula_share(lot: &Lot, formula: &str) -> Result<f64> {
     })
 }
 
-/// The mass share of free lime (CaO) in a quicklime lot.
-fn free_lime_share(lot: &Lot) -> Result<f64> {
-    let mol: f64 = lot
-        .components
-        .iter()
-        .map(|c| match c {
-            Component::Phase {
-                species: Species::Lime,
-                mol,
-            } => *mol,
-            Component::Chemical { formula, mol, .. } if formula == "CaO" => *mol,
-            _ => 0.0,
-        })
-        .sum();
-    let total = lot_kg(lot)?;
-    Ok(if total > 0.0 {
-        mol * molar_kg("CaO")? / total
-    } else {
-        0.0
-    })
-}
-
 /// The reagents a merchant sells, as a lot of the day's purchase.
 fn bought(parts: &[(&str, &str, &str, f64)]) -> Result<Lot> {
     let mut components = Vec::new();
@@ -729,59 +707,56 @@ impl RegionalIndustry {
         }
         freight += acid.freight;
 
-        // The soda ash's Na2CO3, for the causticizing and the neutralising.
-        let na2co3_kg = need.soda_mol * molar_kg("Na2CO3")?;
-        let probe = self.soap_soda_draw(na2co3_kg, road, region, to)?;
-        let soda_share = match &probe.lot {
-            Some(lot) => formula_share(lot, "Na2CO3")?,
-            None => 0.0,
-        };
-        if soda_share <= 0.5 {
-            return Ok(Err(DyestuffLimit::SodaAsh));
-        }
         // The warehouse's caustic soda, the rest causticized in the works at
-        // the soap works' pot proportions, here by the pure Na2CO3 and the
-        // quicklime's free lime (the other works weigh them as pure).
+        // the soap works' pot proportions, by the pure Na2CO3 and the
+        // quicklime's free lime.
         let naoh_kg = need.naoh_mol * molar_kg("NaOH")?;
         let caustic = self.caustic_for(naoh_kg, road, region, to)?;
         freight += caustic.parts.iter().map(|(_, p)| p.freight).sum::<f64>();
         let rest = naoh_kg - caustic.naoh_kg;
         let mut causticizing = None;
-        let mut causticizing_soda_kg = 0.0;
+        let mut causticizing_na2co3_kg = 0.0;
+        let mut causticizing_lime_kg = 0.0;
         let mut causticize_water_kg = 0.0;
-        let mut causticize_j = 0.0;
         if rest > naoh_kg * 1e-9 {
             let unit = causticize_unit()?;
-            causticizing_soda_kg = rest * unit.soda_kg / soda_share;
-            let lime_share = match self.works_store.get(QUICKLIME) {
-                Some(lot) => free_lime_share(lot)?,
-                None => 0.0,
-            };
-            if lime_share <= 0.1 {
+            causticizing_na2co3_kg = rest * unit.soda_kg;
+            let lime_share = self.quicklime_free_lime_share()?;
+            if lime_share <= 0.0 {
                 return Ok(Err(DyestuffLimit::Quicklime));
             }
-            let lime_kg = rest * unit.lime_kg / lime_share;
-            let lime = self.plan_item(road, region, QUICKLIME, lime_kg, to)?;
-            if short_of(lime.kg, lime_kg) {
+            causticizing_lime_kg = rest * unit.lime_kg / lime_share;
+            let lime = self.plan_item(road, region, QUICKLIME, causticizing_lime_kg, to)?;
+            if short_of(lime.kg, causticizing_lime_kg) {
                 return Ok(Err(DyestuffLimit::Quicklime));
             }
             freight += lime.freight;
             causticize_water_kg = rest * unit.water_kg;
-            causticize_j = causticize_heat_j(causticizing_soda_kg, lime_kg, causticize_water_kg)?;
             causticizing = Some(Causticizing {
                 water_kg: causticize_water_kg,
                 lime,
             });
         }
-        // The neutralising soda ash by its Na2CO3, with the causticizing's
-        // in one draw.
-        let neutralizing_kg = na2co3_kg / soda_share;
-        let soda_kg = neutralizing_kg + causticizing_soda_kg;
-        let soda = self.soap_soda_draw(soda_kg, road, region, to)?;
-        if short_of(soda.kg, soda_kg) {
+        // The neutralising and the causticizing soda ash in one draw, by
+        // their Na2CO3.
+        let na2co3_kg = need.soda_mol * molar_kg("Na2CO3")?;
+        let total_na2co3_kg = na2co3_kg + causticizing_na2co3_kg;
+        let (soda, held_na2co3_kg) =
+            self.soda_draw_by_na2co3(total_na2co3_kg, soap::soap_soda_lot, road, region, to)?;
+        if short_of(held_na2co3_kg, total_na2co3_kg) {
             return Ok(Err(DyestuffLimit::SodaAsh));
         }
+        let neutralizing_share = na2co3_kg / total_na2co3_kg;
         freight += soda.freight(1.0);
+        let causticize_j = if causticizing.is_some() {
+            causticize_heat_j(
+                soda.kg * (1.0 - neutralizing_share),
+                causticizing_lime_kg,
+                causticize_water_kg,
+            )?
+        } else {
+            0.0
+        };
         // The limestone by its CaCO3.
         let chalk_kg = need.chalk_mol * molar_kg(CHALK_FORMULA)?;
         let probe = self.draw(LIMESTONE_MATERIAL, chalk_kg, road, region, to)?;
@@ -852,7 +827,7 @@ impl RegionalIndustry {
             caustic,
             causticize: causticizing,
             soda,
-            neutralizing_share: neutralizing_kg / soda_kg,
+            neutralizing_share,
             limestone,
             coal_kg,
             water_kg,

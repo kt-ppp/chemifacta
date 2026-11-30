@@ -876,12 +876,19 @@ impl RegionalIndustry {
             let rest = naoh_kg - taken.naoh_kg;
             if rest > naoh_kg * 1e-9 {
                 let unit = causticize_unit()?;
-                let soda_kg = rest * unit.soda_kg;
-                let lime_kg = rest * unit.lime_kg;
-                let soda = self.soap_soda_draw(soda_kg, road, region, to)?;
-                if short_of(soda.kg, soda_kg) {
+                // BUG2: by the soda ash's Na2CO3 and the quicklime's free lime.
+                let na2co3_kg = rest * unit.soda_kg;
+                let (soda, held_na2co3_kg) =
+                    self.soda_draw_by_na2co3(na2co3_kg, soap::soap_soda_lot, road, region, to)?;
+                if short_of(held_na2co3_kg, na2co3_kg) {
                     return Ok(Err(RefineryLimit::SodaAsh));
                 }
+                let soda_kg = soda.kg;
+                let lime_share = self.quicklime_free_lime_share()?;
+                if lime_share <= 0.0 {
+                    return Ok(Err(RefineryLimit::Quicklime));
+                }
+                let lime_kg = rest * unit.lime_kg / lime_share;
                 let lime = self.plan_item(road, region, QUICKLIME, lime_kg, to)?;
                 if short_of(lime.kg, lime_kg) {
                     return Ok(Err(RefineryLimit::Quicklime));

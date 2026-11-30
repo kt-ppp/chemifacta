@@ -811,10 +811,12 @@ impl RegionalIndustry {
         }
         let share = self.held_caustic_share(fat_kg)?;
         let r = recipe(fat_kg, share)?;
-        if self.glassworks_soda_ash_kg()? < r.soda_kg - 1e-6 {
+        // BUG2: the recipe's soda ash and quicklime are pure; the stocks are
+        // counted by their Na2CO3 and free lime.
+        if self.soda_na2co3_kg()? < r.soda_kg - 1e-6 {
             return Ok(Err(WorksReason::NoSodaAsh));
         }
-        if self.works_item_kg(QUICKLIME)? < r.lime_kg - 1e-6 {
+        if self.works_item_kg(QUICKLIME)? * self.quicklime_free_lime_share()? < r.lime_kg - 1e-6 {
             return Ok(Err(WorksReason::NoQuicklime));
         }
         let need_salt = fat_kg * f.salt_per_fat_kg - returned_salt_kg(state)?;
@@ -899,12 +901,23 @@ impl RegionalIndustry {
                 .then(|| bought_caustic(&caustic_lots))
                 .transpose()?;
             let r = recipe(fat_kg, share)?;
-            let req_soda = r.soda_kg;
-            let soda_plan = self.soap_soda_draw(req_soda, at.road, at.region, pos)?;
-            if soda_plan.kg < req_soda - 1e-6 {
+            // BUG2: the soda ash holding the recipe's Na2CO3 and the quicklime
+            // holding its free lime.
+            let (soda_plan, na2co3_kg) =
+                self.soda_draw_by_na2co3(r.soda_kg, soap_soda_lot, at.road, at.region, pos)?;
+            if na2co3_kg < r.soda_kg - 1e-6 {
                 return Ok(Err(WorksReason::NoSodaAsh));
             }
-            let req_lime = r.lime_kg;
+            let req_soda = soda_plan.kg;
+            let req_lime = if r.lime_kg > 0.0 {
+                let lime_share = self.quicklime_free_lime_share()?;
+                if lime_share <= 0.0 {
+                    return Ok(Err(WorksReason::NoQuicklime));
+                }
+                r.lime_kg / lime_share
+            } else {
+                0.0
+            };
             let lime_plan = self.plan_item(at.road, at.region, QUICKLIME, req_lime, pos)?;
             if lime_plan.kg < req_lime - 1e-6 {
                 return Ok(Err(WorksReason::NoQuicklime));
