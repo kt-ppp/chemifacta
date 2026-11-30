@@ -22,7 +22,9 @@ const RATE_KEYS := {"logging_camp": "works.camp.rate", "charcoal_kiln": "works.k
 ## CER1d/FAT1d/ACID2d-1/ACID2d-2: default rates for works build forms.
 const RATE_DEFAULTS := {"glassworks": 0.5, "lime_kiln": 4.0, "soap_works": 1.36, "superphosphate_works": 3.6, "ammonium_sulfate_works": 1.0}
 ## The works' warehouse items (`works_in` store) -> catalog names.
-const ITEM_KEYS := {"wood": "works.item.wood", "charcoal": "works.item.charcoal", "coke": "works.item.coke", "tar": "works.item.tar", "ammonia_liquor": "works.item.liquor", "pig_iron": "works.item.pig_iron", "slag": "works.item.slag", "glass": "works.item.glass", "quicklime": "works.item.quicklime", "soap": "works.item.soap", "tallow": "works.item.tallow", "coconut_oil": "works.item.coconut_oil", "mud_scum": "works.item.mud_scum", "phosphate_rock": "works.item.phosphate_rock", "bone_ash": "works.item.bone_ash", "superphosphate": "works.item.superphosphate", "hydrochloric_acid": "works.item.hydrochloric_acid", "ammonium_sulfate": "works.item.ammonium_sulfate", "caustic_liquor": "works.item.caustic_liquor", "caustic_soda": "works.item.caustic_soda", "bleaching_powder": "works.item.bleaching_powder", "slaked_lime": "works.item.slaked_lime", "crude_glycerin": "works.item.crude_glycerin", "liquid_ammonia": "works.item.liquid_ammonia", "nitre": "works.item.nitre", "nitric_acid": "works.item.nitric_acid", "nitre_cake": "works.item.nitre_cake", "nitrite_liquor": "works.item.nitrite_liquor", "lamp_oil": "works.item.lamp_oil", "paraffin_wax": "works.item.paraffin_wax", "naphtha": "works.item.naphtha", "heavy_oil": "works.item.heavy_oil", "petroleum_coke": "works.item.petroleum_coke", "retort_crude_oil": "works.item.retort_crude_oil", "sludge_acid": "works.item.sludge_acid", "off_spec_lamp_oil": "works.item.off_spec_lamp_oil", "crude_paraffinic": "works.item.crude_paraffinic", "crude_naphthenic": "works.item.crude_naphthenic", "crude_sour_heavy": "works.item.crude_sour_heavy", "crude_anthracene": "works.item.crude_anthracene", "anthracene_mother_liquor": "works.item.anthracene_mother_liquor", "tar_light_oil": "works.item.tar_light_oil", "tar_middle_oil": "works.item.tar_middle_oil", "tar_heavy_oil": "works.item.tar_heavy_oil", "pitch": "works.item.pitch", "alizarin_paste": "works.item.alizarin_paste"}
+const ITEM_KEYS := {"wood": "works.item.wood", "charcoal": "works.item.charcoal", "coke": "works.item.coke", "tar": "works.item.tar", "ammonia_liquor": "works.item.liquor", "pig_iron": "works.item.pig_iron", "slag": "works.item.slag", "glass": "works.item.glass", "quicklime": "works.item.quicklime", "soap": "works.item.soap", "tallow": "works.item.tallow", "coconut_oil": "works.item.coconut_oil", "mud_scum": "works.item.mud_scum", "phosphate_rock": "works.item.phosphate_rock", "bone_ash": "works.item.bone_ash", "superphosphate": "works.item.superphosphate", "hydrochloric_acid": "works.item.hydrochloric_acid", "ammonium_sulfate": "works.item.ammonium_sulfate", "caustic_liquor": "works.item.caustic_liquor", "caustic_soda": "works.item.caustic_soda", "bleaching_powder": "works.item.bleaching_powder", "slaked_lime": "works.item.slaked_lime", "crude_glycerin": "works.item.crude_glycerin", "liquid_ammonia": "works.item.liquid_ammonia", "nitre": "works.item.nitre", "nitric_acid": "works.item.nitric_acid", "nitre_cake": "works.item.nitre_cake", "nitrite_liquor": "works.item.nitrite_liquor", "lamp_oil": "works.item.lamp_oil", "paraffin_wax": "works.item.paraffin_wax", "naphtha": "works.item.naphtha", "heavy_oil": "works.item.heavy_oil", "petroleum_coke": "works.item.petroleum_coke", "retort_crude_oil": "works.item.retort_crude_oil", "sludge_acid": "works.item.sludge_acid", "off_spec_lamp_oil": "works.item.off_spec_lamp_oil", "crude_anthracene": "works.item.crude_anthracene", "anthracene_mother_liquor": "works.item.anthracene_mother_liquor", "tar_light_oil": "works.item.tar_light_oil", "tar_middle_oil": "works.item.tar_middle_oil", "tar_heavy_oil": "works.item.tar_heavy_oil", "pitch": "works.item.pitch", "alizarin_paste": "works.item.alizarin_paste"}
+## PET1d-2.1: the names the data gives brought crude (see `item_name`).
+static var crude_names: Dictionary = {}
 ## CER1d (design 「CER1d の設計」画面): the kilns' 「燃料」 (「石炭」「木炭」「木材」),
 ## the glassworks' batch parts per tonne (label key, form default) and the
 ## glass's colour names (TODO: a name for dark green; the green's name for now).
@@ -660,6 +662,7 @@ static func set_cut_rows(inputs: Dictionary, cuts: Array, on_change: Callable) -
 ## item); `chosen` is `tank:<id>`, `retort_oil`, a crude item or "" (the first
 ## tank holding oil, else the brought crude).
 static func fill_sources(choice: OptionButton, sources: Dictionary, chosen: String) -> void:
+	take_crude_names(sources)
 	choice.clear()
 	var first := ""
 	var held := ""
@@ -684,7 +687,7 @@ static func fill_sources(choice: OptionButton, sources: Dictionary, chosen: Stri
 		found = found or str(choice.get_item_metadata(index)) == wanted
 	# A tank gone with its well, or a brought crude used up, keeps its place
 	# in a built refinery's list.
-	if not found: View.add_option(choice, item_name(wanted) if wanted.begins_with("crude_") else str(TranslationServer.translate("works.refinery.source_tank")) % "—", wanted)
+	if not found: View.add_option(choice, item_name(wanted) if crude_origin(wanted) > 0 else str(TranslationServer.translate("works.refinery.source_tank")) % "—", wanted)
 	View.choose(choice, wanted)
 
 
@@ -853,7 +856,23 @@ static func kind_name(kind: String) -> String:
 
 
 static func item_name(item: String) -> String:
+	if crude_names.has(item): return str(crude_names[item])
+	var origin := crude_origin(item)
+	if origin > 0: return str(TranslationServer.translate("works.item.crude_from")) % RegionWorkspace.region_name(origin)
 	return str(TranslationServer.translate(ITEM_KEYS[item])) if ITEM_KEYS.has(item) else item
+
+
+## PET1d-2.1: the region a brought crude's item (`crude_<region>_<family>`)
+## came from, or 0 for another item.
+static func crude_origin(item: String) -> int:
+	var parts := item.split("_")
+	return int(parts[1]) if parts.size() >= 3 and parts[0] == "crude" and parts[1].is_valid_int() else 0
+
+
+## PET1d-2.1: the planet's crude names (「原油（%s・%d）」 when a region has two
+## kinds), from the screens' data.
+static func take_crude_names(sources: Dictionary) -> void:
+	if sources.has("crude_names"): crude_names = sources.crude_names
 
 
 ## The warehouse name of a coal seam lot, or "" for another lot.
@@ -1091,6 +1110,7 @@ func apply_request(request: Dictionary) -> void:
 	if kind == "refinery":
 		View.choose(kind_choice, kind)
 		if request.has("tank"): fill_sources(refinery.source, site.get("crude_sources", {}), "tank:%d" % int(request.tank))
+		elif request.has("stored"): fill_sources(refinery.source, site.get("crude_sources", {}), str(request.stored))
 		_render()
 		requote()
 		return
@@ -1859,7 +1879,7 @@ static func refinery_lines(works: Dictionary) -> Array:
 		lines.append(["WorksRefineryLamp_%d", "works.refinery.lamp_line", [kg.call("lamp_oil_kg"), "%.1f" % float(r.burning_point_c)]])
 	else:
 		lines.append(["WorksRefineryLamp_%d", "works.refinery.lamp_unmeasured_line", [kg.call("lamp_oil_kg")]])
-	for entry: Array in [["WorksRefineryWax_%d", "works.refinery.wax_line", "wax_kg"], ["WorksRefineryNaphtha_%d", "works.refinery.naphtha_line", "naphtha_kg"], ["WorksRefineryHeavy_%d", "works.refinery.heavy_line", "heavy_kg"], ["WorksRefineryCoke_%d", "works.refinery.coke_line", "coke_kg"], ["WorksRefineryAcid_%d", "works.refinery.acid_line", "acid_kg"], ["WorksRefinerySoda_%d", "works.refinery.soda_line", "caustic_kg"], ["WorksRefinerySludge_%d", "works.refinery.sludge_line", "sludge_kg"]]:
+	for entry: Array in [["WorksRefineryWax_%d", "works.refinery.wax_line", "wax_kg"], ["WorksRefineryNaphtha_%d", "works.refinery.naphtha_line", "naphtha_kg"], ["WorksRefineryHeavy_%d", "works.refinery.heavy_line", "heavy_kg"], ["WorksRefineryCoke_%d", "works.refinery.coke_line", "coke_kg"], ["WorksRefineryAcid_%d", "works.refinery.acid_line", "acid_kg"], ["WorksRefinerySoda_%d", "works.refinery.soda_line", "caustic_kg"], ["WorksRefinerySodaAsh_%d", "works.refinery.soda_ash_line", "soda_ash_kg"], ["WorksRefineryQuicklime_%d", "works.refinery.quicklime_line", "quicklime_kg"], ["WorksRefinerySludge_%d", "works.refinery.sludge_line", "sludge_kg"]]:
 		if float(r.get(str(entry[2]), 0.0)) > 0.0:
 			lines.append([entry[0], entry[1], [kg.call(str(entry[2]))]])
 	if float(r.get("recovered_acid_kg", 0.0)) > 0.0:

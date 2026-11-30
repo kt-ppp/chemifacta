@@ -54,10 +54,11 @@ pub fn physical_cargo(cargo: &str) -> &str {
         // liquids; paraffin wax, a solid, in sacks.
         "tallow" | "coconut_oil" | "caustic_liquor" | "caustic_soda" | "crude_glycerin"
         | "liquid_ammonia" | "nitric_acid" | "nitrite_liquor" | "crude_oil"
-        | "crude_paraffinic" | "crude_naphthenic" | "crude_sour_heavy" | "retort_crude_oil"
-        | "lamp_oil" | "naphtha" | "heavy_oil" | "alizarin_paste" => "water",
-        // ORG1f: the pressed cake as a bulk solid.
+        | "retort_crude_oil" | "lamp_oil" | "naphtha" | "heavy_oil" | "alizarin_paste" => "water",
+        // ORG1f: the pressed cake as a bulk solid (before the crude items,
+        // whose names also begin "crude_").
         "crude_anthracene" => "coal",
+        crude if chemifacta_economy::regional::works::crude_item_parts(crude).is_some() => "water",
         "soap" | "quicklime" | "bleaching_powder" | "slaked_lime" | "paraffin_wax" => "soda_ash",
         other => other,
     }
@@ -138,6 +139,8 @@ pub struct SaltFreight {
     pub to: RegionNumber,
     pub path: Vec<RegionNumber>,
     pub distance_km: u64,
+    /// Days on the way along the path, one lot sent on from each region.
+    pub days: u64,
     pub freight_per_kg: f64,
 }
 
@@ -188,11 +191,12 @@ impl InterRegionNetwork {
     ) -> Result<SaltFreight> {
         const TONNE: u64 = 1_000_000;
         let empty = Self::default();
-        let mut best: BTreeMap<RegionNumber, (f64, u64, Vec<RegionNumber>)> =
-            BTreeMap::from([(from, (0.0, 0, vec![from]))]);
+        type Reach = (f64, u64, u64, Vec<RegionNumber>);
+        let mut best: BTreeMap<RegionNumber, Reach> =
+            BTreeMap::from([(from, (0.0, 0, 0, vec![from]))]);
         let mut done = std::collections::BTreeSet::new();
         loop {
-            let (node, (cost, km, path)) = best
+            let (node, (cost, km, days, path)) = best
                 .iter()
                 .filter(|(n, _)| !done.contains(*n))
                 .min_by(|a, b| a.1.0.total_cmp(&b.1.0).then(a.0.cmp(b.0)))
@@ -204,6 +208,7 @@ impl InterRegionNetwork {
                     to,
                     path,
                     distance_km: km,
+                    days,
                     freight_per_kg: cost,
                 });
             }
@@ -230,7 +235,7 @@ impl InterRegionNetwork {
                 if best.get(&other).is_none_or(|old| c < old.0) {
                     let mut p = path.clone();
                     p.push(other);
-                    best.insert(other, (c, km + u64::from(r.distance_km), p));
+                    best.insert(other, (c, km + u64::from(r.distance_km), days + q.days, p));
                 }
             }
         }

@@ -78,9 +78,9 @@ pub use power_house::{
     water_wheel_site,
 };
 pub use refining::{
-    CrudeSource, Cut, PetroleumWorksSettings, PlantSizeSettings, RefineryInput, RefineryLimit,
-    RefineryRecord, RefineryState, RetortWorksLimit, ShaleRetortInput, ShaleRetortRecord,
-    ShaleRetortState, crude_item,
+    CRUDE_ITEMS, CrudeSource, Cut, PetroleumWorksSettings, PlantSizeSettings, RefineryInput,
+    RefineryLimit, RefineryRecord, RefineryState, RetortWorksLimit, ShaleRetortInput,
+    ShaleRetortRecord, ShaleRetortState, crude_item, crude_item_parts,
 };
 mod dyestuff;
 pub use dyestuff::{
@@ -155,11 +155,6 @@ pub const SLUDGE_ACID: &str = "sludge_acid";
 /// PET1d.1: 「基準外の灯油」, kept apart from the lamp oil and burned by the
 /// refineries before coal.
 pub const OFF_SPEC_LAMP_OIL: &str = "off_spec_lamp_oil";
-/// PET1d-2: crude brought from another region's tank, one item a family (the
-/// refinery distils each by its own table).
-pub const CRUDE_PARAFFINIC: &str = "crude_paraffinic";
-pub const CRUDE_NAPHTHENIC: &str = "crude_naphthenic";
-pub const CRUDE_SOUR_HEAVY: &str = "crude_sour_heavy";
 /// ORG1f: the tar distillery's products and the alizarin works' paste.
 pub const CRUDE_ANTHRACENE: &str = "crude_anthracene";
 pub const ANTHRACENE_MOTHER_LIQUOR: &str = "anthracene_mother_liquor";
@@ -168,7 +163,7 @@ pub const TAR_MIDDLE_OIL: &str = "tar_middle_oil";
 pub const TAR_HEAVY_OIL: &str = "tar_heavy_oil";
 pub const PITCH: &str = "pitch";
 pub const ALIZARIN_PASTE: &str = "alizarin_paste";
-pub const ITEMS: [&str; 46] = [
+pub const ITEMS: [&str; 43] = [
     WOOD,
     CHARCOAL,
     COKE,
@@ -205,9 +200,6 @@ pub const ITEMS: [&str; 46] = [
     SHALE_CRUDE,
     SLUDGE_ACID,
     OFF_SPEC_LAMP_OIL,
-    CRUDE_PARAFFINIC,
-    CRUDE_NAPHTHENIC,
-    CRUDE_SOUR_HEAVY,
     CRUDE_ANTHRACENE,
     ANTHRACENE_MOTHER_LIQUOR,
     TAR_LIGHT_OIL,
@@ -216,6 +208,11 @@ pub const ITEMS: [&str; 46] = [
     PITCH,
     ALIZARIN_PASTE,
 ];
+/// Whether `item` is a warehouse item: one of `ITEMS`, or crude brought from
+/// another region (`CRUDE_ITEMS`).
+pub fn is_item(item: &str) -> bool {
+    ITEMS.contains(&item) || crude_item_parts(item).is_some()
+}
 /// CER1d: the sand lots the glassworks take from the warehouse.
 pub const SAND_MATERIAL: &str = "material.river_sand";
 /// Ore and limestone lots the blast furnace takes from the warehouse.
@@ -3020,7 +3017,7 @@ impl RegionalIndustry {
     /// MET1d-3 (decision 2): a works item arrived from another region, at
     /// the city.
     pub fn receive_works_item(&mut self, item: &str, lot: &Lot) -> Result<()> {
-        ensure(ITEMS.contains(&item), "works item")?;
+        ensure(is_item(item), "works item")?;
         self.works_account.received.add_lot(lot)?;
         self.store_add_at(item, lot.clone(), None)
     }
@@ -4770,7 +4767,7 @@ impl RegionalIndustry {
             }
         }
         for (item, lot) in &self.works_store {
-            ensure(ITEMS.contains(&item.as_str()), "works item")?;
+            ensure(is_item(item), "works item")?;
             lot.validate(e).map_err(error)?;
         }
         if let Some(order) = self.nitre_order {

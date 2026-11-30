@@ -244,6 +244,7 @@ func refresh() -> void:
 	# MET1d-1: the logging camps, charcoal kilns and coke ovens of the region.
 	var works_read: Dictionary = SandboxWorkspace.session.call("works_in", RegionWorkspace.session, shown_region()) if SandboxWorkspace.active and SandboxWorkspace.session != null else {}
 	if not works_read.get("ok", false): works_read = {}
+	WorksPanel.take_crude_names(works_read.get("crude_sources", {}))
 	if selected_factory < 0 and factories.is_empty() and not works_read.get("works", []).is_empty():
 		selected_factory = int(works_read.works[0].works_id)
 	WorksPanel.add_works_rows(factory_rows, factory_details, works_read, selected_factory, select_factory, shown_region())

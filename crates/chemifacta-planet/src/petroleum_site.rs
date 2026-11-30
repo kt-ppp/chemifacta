@@ -6,7 +6,9 @@
 //! - **Lamp oil**: a refinery of the default size, cutting naphtha, kerosene
 //!   and heavy oil, blending no naphtha, pressing no wax and dumping the
 //!   sludge, so its own oil fires the still. Its crude is hauled from the
-//!   cheapest borehole of the region whose crude has been analysed; the
+//!   cheapest analysed borehole, of this region or of another (PET1d-2.1:
+//!   with the haul to its city, the freight between regions and the days on
+//!   the way, which cost nothing); the
 //!   kind of oil is read from that analysis (the family of nearest density
 //!   with the same sign of wax). The sulfuric acid at the shown city's
 //!   ECON2b price (the H2SO4 hauled as a Glover chamber's 75.7 % acid from
@@ -38,7 +40,7 @@ use chemifacta_world::{
 };
 
 use crate::{
-    FertilizerLeg, IronSource, RegionNumber, Result, World,
+    FertilizerLeg, InterRegionNetwork, IronSource, RegionNumber, Result, World,
     fertilizer_site::{CostAccumulator, DeliveryGraph, TaggedSource, acid_sources},
     kiln_site::{collect_kiln_sources, elements, fuel_unit_cost, invalid},
 };
@@ -94,8 +96,15 @@ pub struct PetroleumEstimate {
     pub costs: BTreeMap<String, f64>,
     /// The compared works' size, g of crude or rock a day.
     pub grams_per_day: u64,
-    /// The borehole or bed the estimate takes from.
+    /// The borehole or bed the estimate takes from, and its region.
     pub source: u32,
+    pub source_region: RegionNumber,
+    /// The family the lamp oil estimate read its crude as (None for retort
+    /// oil).
+    pub family: Option<CrudeFamily>,
+    /// Days the crude spends between regions (0 from this region). They do
+    /// not enter the cost.
+    pub transit_days: u64,
     pub legs: Vec<FertilizerLeg>,
 }
 
@@ -109,6 +118,8 @@ pub struct PetroleumSiteEstimate {
 #[derive(Debug, Clone, PartialEq)]
 pub struct PetroleumComparison {
     pub study: PetroleumStudy,
+    /// PET1d-2.1: whether another region's crude was among the sources.
+    pub other_regions: bool,
     pub unestimated: Option<PetroleumUnestimated>,
     /// Cheapest first, then by site; sites without an estimate last.
     pub sites: Vec<PetroleumSiteEstimate>,
@@ -175,7 +186,15 @@ fn sorted(mut sites: Vec<PetroleumSiteEstimate>) -> Vec<PetroleumSiteEstimate> {
     sites
 }
 
-fn estimate_of(acc: CostAccumulator, grams_per_day: u64, source: u32) -> Option<PetroleumEstimate> {
+/// What an estimate takes from where.
+struct Taken {
+    region: RegionNumber,
+    source: u32,
+    family: Option<CrudeFamily>,
+    transit_days: u64,
+}
+
+fn estimate_of(acc: CostAccumulator, grams_per_day: u64, from: Taken) -> Option<PetroleumEstimate> {
     let total: f64 = acc.costs.values().sum();
     if !total.is_finite() {
         return None;
@@ -184,7 +203,10 @@ fn estimate_of(acc: CostAccumulator, grams_per_day: u64, source: u32) -> Option<
         total_cost_per_t: total,
         costs: acc.costs,
         grams_per_day,
-        source,
+        source: from.source,
+        source_region: from.region,
+        family: from.family,
+        transit_days: from.transit_days,
         legs: acc.legs,
     })
 }
@@ -197,6 +219,7 @@ impl World {
     ) -> PetroleumComparison {
         PetroleumComparison {
             study,
+            other_regions: false,
             unestimated: Some(why),
             sites: candidates
                 .iter()
@@ -209,22 +232,71 @@ impl World {
         }
     }
 
+    /// PET1d-2.1: the families of crude the player has analysed from region
+    /// `number`'s boreholes, in the order they were first analysed (the
+    /// screens number a region's crude by it when it has two or more).
+    pub fn analysed_crude_families(&self, number: RegionNumber) -> Result<Vec<CrudeFamily>> {
+        let Some(state) = self.regions().get(&number) else {
+            return Ok(Vec::new());
+        };
+        let mut holes = state.region().petroleum_known().holes;
+        holes.sort_by_key(|h| h.id);
+        let mut families = Vec::new();
+        for hole in holes {
+            if let KnownHoleState::Reported {
+                crude: Some(assay), ..
+            } = hole.state
+            {
+                let family = family_of(&assay)?;
+                if !families.contains(&family) {
+                    families.push(family);
+                }
+            }
+        }
+        Ok(families)
+    }
+
     /// PET1d: the location comparison of lamp oil from a refinery.
     pub fn compare_lamp_oil_sites(&self, number: RegionNumber) -> Result<PetroleumComparison> {
         let study = PetroleumStudy::LampOil;
         let shown = self.region(number)?;
         let candidates = shown.industry().site_candidates(shown.region())?;
-        // The analysed crudes of the shown region (no crude goes between
-        // regions yet).
+        // The analysed crudes of every region (PET1d-2.1).
         let mut crudes = Vec::new();
-        for hole in shown.region().petroleum_known().holes {
-            if let KnownHoleState::Reported {
-                crude: Some(assay), ..
-            } = hole.state
-            {
-                crudes.push((hole.id, hole.position, per_crude(family_of(&assay)?)?));
+        for (&n, state) in self.regions() {
+            for hole in state.region().petroleum_known().holes {
+                if let KnownHoleState::Reported {
+                    crude: Some(assay), ..
+                } = hole.state
+                {
+                    let family = family_of(&assay)?;
+                    let transit_days = if n == number {
+                        0
+                    } else {
+                        match InterRegionNetwork::cargo_freight(
+                            self.config(),
+                            shown.industry().logistics().catalog(),
+                            n,
+                            number,
+                            "crude_oil",
+                        ) {
+                            Ok(f) => f.days,
+                            // No way there: no estimate from it.
+                            Err(crate::PlanetError::Unreachable(_)) => continue,
+                            Err(e) => return Err(e),
+                        }
+                    };
+                    let from = Taken {
+                        region: n,
+                        source: hole.id,
+                        family: Some(family),
+                        transit_days,
+                    };
+                    crudes.push((from, hole.position, per_crude(family)?));
+                }
             }
         }
+        let other_regions = crudes.iter().any(|(c, ..)| c.region != number);
         if crudes.is_empty() {
             return Ok(Self::unestimated_petroleum(
                 study,
@@ -240,11 +312,11 @@ impl World {
         };
         let mut sources: Vec<(IronSource, &'static str)> = crudes
             .iter()
-            .map(|&(_, position, _)| {
+            .map(|(from, position, _)| {
                 (
                     IronSource {
-                        region: number,
-                        position,
+                        region: from.region,
+                        position: *position,
                         deposit: None,
                     },
                     "crude_oil",
@@ -274,7 +346,7 @@ impl World {
         let upkeep = WorksSettings::bundled()?.upkeep_per_day(construction)? as f64;
         let soda_price = WareSettings::bundled(Ware::Caustic)?.reference_price_per_kg;
         let mut acid_prices = Vec::with_capacity(crudes.len());
-        for &(_, _, per) in &crudes {
+        for (_, _, per) in &crudes {
             acid_prices.push(self.quoted_acid_price(number, per.h2so4_kg * crude_kg_a_day)?);
         }
 
@@ -288,7 +360,7 @@ impl World {
             let estimate = crudes
                 .iter()
                 .enumerate()
-                .filter_map(|(k, &(hole, _, per))| {
+                .filter_map(|(k, (from, _, per))| {
                     let crude_rate = rates[k]?;
                     let (acid_source, acid_rate) = acid?;
                     let soda_rate = rates[soda_at]?;
@@ -330,7 +402,16 @@ impl World {
                     acc.costs.insert("upkeep".into(), upkeep * per_t);
                     acc.costs
                         .insert("capital".into(), construction as f64 / CAPITAL_DAYS * per_t);
-                    estimate_of(acc, grams, hole)
+                    estimate_of(
+                        acc,
+                        grams,
+                        Taken {
+                            region: from.region,
+                            source: from.source,
+                            family: from.family,
+                            transit_days: from.transit_days,
+                        },
+                    )
                 })
                 .min_by(|a, b| a.total_cost_per_t.total_cmp(&b.total_cost_per_t));
             sites.push(PetroleumSiteEstimate {
@@ -342,6 +423,7 @@ impl World {
         let sites = sorted(sites);
         Ok(PetroleumComparison {
             study,
+            other_regions,
             unestimated: sites
                 .iter()
                 .all(|s| s.estimate.is_none())
@@ -536,7 +618,16 @@ impl World {
                     acc.costs.insert("upkeep".into(), upkeep * per_t);
                     acc.costs
                         .insert("capital".into(), construction as f64 / CAPITAL_DAYS * per_t);
-                    estimate_of(acc, grams, bed)
+                    estimate_of(
+                        acc,
+                        grams,
+                        Taken {
+                            region: number,
+                            source: bed,
+                            family: None,
+                            transit_days: 0,
+                        },
+                    )
                 })
                 .min_by(|a, b| a.total_cost_per_t.total_cmp(&b.total_cost_per_t));
             sites.push(PetroleumSiteEstimate {
@@ -548,6 +639,7 @@ impl World {
         let sites = sorted(sites);
         Ok(PetroleumComparison {
             study,
+            other_regions: false,
             unestimated: sites
                 .iter()
                 .all(|s| s.estimate.is_none())

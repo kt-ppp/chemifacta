@@ -2705,6 +2705,14 @@ impl World {
             self.today(),
         )
     }
+    /// PET1d-2: the item the crude in region `from`'s tank of `well` travels
+    /// as: its region and family.
+    fn crude_tank_item(&self, from: RegionNumber, well: u64) -> Result<&'static str> {
+        let state = self.region(from)?;
+        let family = state.industry.crude_tank_family(&state.region, well)?;
+        chemifacta_economy::regional::works::crude_item(from, family)
+            .ok_or(PlanetError::Missing("crude origin"))
+    }
     /// Estimate for 「{日数} 日で届きます。輸送費 {費用} 銀。」 (not sent).
     pub fn quote_shipment(
         &self,
@@ -2717,10 +2725,7 @@ impl World {
         let amount = self.lot_size(from, source, max_kg)?;
         let state = self.region(from)?;
         let cargo = match source {
-            ShipmentSource::CrudeTank { well } => state
-                .industry
-                .crude_tank_item(&state.region, *well)?
-                .to_owned(),
+            ShipmentSource::CrudeTank { well } => self.crude_tank_item(from, *well)?.to_owned(),
             _ => state.industry.shipment_stock(source)?.0,
         };
         let mut quote = self.quote_lot(from, to, kind, &cargo, amount)?;
@@ -2753,8 +2758,15 @@ impl World {
         let (lot, metal_lot, quote) = if Self::lot_source(&source) {
             // MET1d-3 (decision 2): hauled from its places to the city, then
             // by the inter-region route; one charge.
+            let crude = match &source {
+                ShipmentSource::CrudeTank { well } => Some(self.crude_tank_item(from, *well)?),
+                _ => None,
+            };
             let region = &self.region(from)?.region;
-            let d = industry.dispatch_interregion_lot(region, &source, amount)?;
+            let mut d = industry.dispatch_interregion_lot(region, &source, amount)?;
+            if let Some(item) = crude {
+                d.cargo = item.into();
+            }
             let mut quote = self.quote_lot(from, to, kind, &d.cargo, amount)?;
             quote.haul_silver = d.haul_silver;
             quote.cost_silver = quote
