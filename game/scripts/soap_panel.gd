@@ -6,6 +6,7 @@ extends PanelContainer
 ## The native SoapSession owns the bench and chemistry; every operation goes
 ## into one draft and is requested as research work (RT1).
 const View = preload("res://scripts/research_notebook.gd")
+const StudyColumn = preload("res://scripts/study_column.gd")
 const Work = preload("res://scripts/research_panel_work.gd")
 const Bar = preload("res://scripts/sandbox_bar.gd")
 const SavedText = preload("res://scripts/saved_text.gd")
@@ -153,6 +154,7 @@ var tolerance: SpinBox
 var role: OptionButton
 var records: VBoxContainer
 var study_line: Label
+var study_limits: Label
 var _working := false
 var _preparing: Label
 var _operations_scroll: ScrollContainer
@@ -376,6 +378,7 @@ func _build_notebook(right: VBoxContainer) -> void:
 	study_line = View.label("", "", true)
 	study_line.name = "SoapStage"
 	right.add_child(study_line)
+	study_limits = StudyColumn.limits_label(right, "SoapLimits")
 	right.add_child(HSeparator.new())
 	records = VBoxContainer.new()
 	records.name = "SoapRecords"
@@ -845,7 +848,7 @@ func link_evidence() -> Dictionary:
 			chosen = {"Validation": {"prediction": latest, "baseline": first, "control": null}}
 		"reproduction":
 			if first == null: return _notebook_result(NotebookWorkspace.failure(tr("research_notebook.link_selected_evidence.error_3")))
-			chosen = {"Reproduction": {"baseline": first}}
+			chosen = {"Reproduction": {"baseline": StudyColumn.reproduction_baseline(NotebookWorkspace.notebook, item)}}
 	return _notebook_result(NotebookWorkspace.notebook.link_evidence(int(item.id), {
 		"id": NotebookWorkspace.next_id(evidence), "source": source.source, "stance": "Supports",
 		"rationale": source.rationale, "role": chosen}))
@@ -881,6 +884,7 @@ func _render_records() -> void:
 		var stage := str(assessed.get("assessment", {}).get("stage", "Unobserved"))
 		study_line.text = str(View.STAGES.get(stage, "")) + "\n" + str(item.statement)
 	study_line.visible = not study_line.text.is_empty()
+	StudyColumn.render_limits(study_limits, notebook, item)
 
 
 # --- the bench ----------------------------------------------------------------
