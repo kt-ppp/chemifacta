@@ -31,6 +31,8 @@ var high_pressure: RefCounted
 var rubber: RefCounted
 ## HP1e-3: the nitric acid bench (the acid and fertilizer screen's tab).
 var nitric: RefCounted
+## PET1c-2: the petroleum bench.
+var petroleum: RefCounted
 var challenge: RefCounted
 var intro_page := 0
 var hints_closed := false
@@ -152,6 +154,13 @@ func ensure_rubber() -> RefCounted:
 	return rubber
 
 
+func ensure_petroleum() -> RefCounted:
+	ensure_sessions()
+	if petroleum == null:
+		petroleum = ClassDB.instantiate("PetroleumLabSession")
+	return petroleum
+
+
 func start_challenge(seed: int = 12345) -> Dictionary:
 	var candidate_lab: RefCounted = ClassDB.instantiate("LabSession")
 	var candidate_challenge: RefCounted = ClassDB.instantiate("ChallengeSession")
@@ -178,6 +187,7 @@ func start_challenge(seed: int = 12345) -> Dictionary:
 	high_pressure = null
 	rubber = null
 	nitric = null
+	petroleum = null
 	record_links = {}
 	active_template = 0
 	active_sample = 0
@@ -207,6 +217,7 @@ func start_free() -> void:
 	high_pressure = null
 	rubber = null
 	nitric = null
+	petroleum = null
 	challenge = null
 	record_links = {}
 	active_template = 0
@@ -344,7 +355,10 @@ func save_workspace(path: String = SAVE_PATH) -> Dictionary:
 	var nitric_json: String = ensure_nitric().export_json()
 	if nitric_json.is_empty() or nitric_json.to_utf8_buffer().size() > 8 * 1024 * 1024:
 		return failure(tr("notebook_workspace.save_workspace.error_2"), "notebook_workspace.save_workspace.error_2")
-	var payload := JSON.stringify({"facility_json": facility_json, "schema": Archive.SCHEMA, "economic_revision": Archive.ECONOMIC_REVISION, "notebook_json": note.json, "lab_json": experiment.json, "lab_specimen": int(lab.research_specimen()) if lab.has_method("research_specimen") else 0, "recovery_json": recovery_json, "sulfuric_json": sulfuric_json, "preheater_json": preheater_json, "metallurgy_json": metallurgy_json, "ceramics_json": ceramics_json, "fertilizer_json": fertilizer_json, "soap_json": soap_json, "elec_json": elec_json, "organic_json": organic_json, "chlor_alkali_json": chlor_alkali_json, "dyeing_json": dyeing_json, "high_pressure_json": high_pressure_json, "rubber_json": rubber_json, "nitric_json": nitric_json,
+	var petroleum_json: String = ensure_petroleum().export_json()
+	if petroleum_json.is_empty() or petroleum_json.to_utf8_buffer().size() > 8 * 1024 * 1024:
+		return failure(tr("notebook_workspace.save_workspace.error_2"), "notebook_workspace.save_workspace.error_2")
+	var payload := JSON.stringify({"facility_json": facility_json, "schema": Archive.SCHEMA, "economic_revision": Archive.ECONOMIC_REVISION, "notebook_json": note.json, "lab_json": experiment.json, "lab_specimen": int(lab.research_specimen()) if lab.has_method("research_specimen") else 0, "recovery_json": recovery_json, "sulfuric_json": sulfuric_json, "preheater_json": preheater_json, "metallurgy_json": metallurgy_json, "ceramics_json": ceramics_json, "fertilizer_json": fertilizer_json, "soap_json": soap_json, "elec_json": elec_json, "organic_json": organic_json, "chlor_alkali_json": chlor_alkali_json, "dyeing_json": dyeing_json, "high_pressure_json": high_pressure_json, "rubber_json": rubber_json, "nitric_json": nitric_json, "petroleum_json": petroleum_json,
 		"economy_json": economy.json, "world_json": RegionWorkspace.session.save_json(),
 		"sandbox_active": SandboxWorkspace.active, "speed": SandboxWorkspace.speed, "elapsed_hours": SandboxWorkspace.elapsed_hours,
 		"challenge_json": quest.json, "intro_page": intro_page, "hints_closed": hints_closed,
@@ -538,6 +552,12 @@ func load_workspace(path: String = SAVE_PATH) -> Dictionary:
 		if not payload.nitric_json is String: return failure(tr("notebook_workspace.load_workspace.error_16"), "notebook_workspace.load_workspace.error_16")
 		var nitric_restored: Dictionary = candidate_nitric.restore_json(payload.nitric_json, candidate_note)
 		if not nitric_restored.get("ok", false): return nitric_restored
+	# PET1c-2: saves from before have no petroleum bench.
+	var candidate_petroleum: RefCounted = ClassDB.instantiate("PetroleumLabSession")
+	if payload.has("petroleum_json"):
+		if not payload.petroleum_json is String: return failure(tr("notebook_workspace.load_workspace.error_16"), "notebook_workspace.load_workspace.error_16")
+		var petroleum_restored: Dictionary = candidate_petroleum.restore_json(payload.petroleum_json, candidate_note)
+		if not petroleum_restored.get("ok", false): return petroleum_restored
 	# RT1b-2: the bench shows a specimen in research custody: mark the
 	# restored session as its mirror again (never live material).
 	var lab_specimen := _read_id(payload.get("lab_specimen", 0))
@@ -566,6 +586,7 @@ func load_workspace(path: String = SAVE_PATH) -> Dictionary:
 	high_pressure = candidate_high_pressure
 	rubber = candidate_rubber
 	nitric = candidate_nitric
+	petroleum = candidate_petroleum
 	lab = candidate_lab
 	challenge = candidate_challenge
 	intro_page = saved_intro

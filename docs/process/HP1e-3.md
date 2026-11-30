@@ -124,3 +124,14 @@
 5. **資金で量を減らした日**：電解・アンモニア・硝酸の工場とも「資金が足りないため、つくる量が減っています。」です（キーは `works.reduced.funds` にまとめた）。まったく動かない日は今の文のままです（1 時間も動かせない日は停止として扱われます）。
 
 確かめたこと：research 2＋100 件、godot 152 件、clippy（research・godot）、fmt、UI の文言（3,987 キー）が通過。Godot の `hp1e3`（描画つきの撮影、517 件）、`hp1e2`（302 件）、`hp1d`（292 件）、`elec2d`（266 件）はすべて失敗 0。
+
+## 10. main（PET1c-2）の取り込み
+
+PET1c-2（石油の実験の画面）を取り込み、10 ファイルの衝突は**両方の追加を残して**解きました（research の操作・保存・系譜・作業の鍵、notebook・sandbox・saved_text の GDScript、`test-godot.sh`）。翻訳は import で作り直しました。`PANELS` は両方の鍵で 15 になりました。
+
+衝突として出なかった 2 点も直しました。
+
+- 有機の画面は、「比重の測定」の記録のうち、有機の実験台の濃さの測定（`MeasureSpiritStrength`）があるものだけを自分の記録にします。石油の比重の記録も同じ原文で、PET1c-2 の時点では有機の画面にも出ていました。
+- HP1e-3 の research の試験が、PET1c-2 で単位の引数が増えた `widest_prediction` の古い形を使っていたので直しました。
+
+確かめたこと：research 3＋101 件、godot 153 件、lab 6＋134 件、clippy（lab・research・godot）、fmt、UI の文言（4,147 キー）、台帳が通過。Godot の `hp1e3`（510 件）、`pet1c2`（339 件）、`n2d`（635 件）、`notebook`（560 件）、`sandbox`（2,669 件）がすべて成功しました。

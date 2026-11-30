@@ -8,9 +8,9 @@
 //! Returns numbers, codes, container IDs, ledger material records and what
 //! is seen or read, never a lot's composition, the ground of a rock or a
 //! backend result. The complete laboratory record stays in this backend
-//! archive and is replay-validated on restore. There is no screen yet: every
-//! word the panel will show is TODO and the coordinator's to write.
-use chemifacta_core::petroleum_refining::{Cut, PetroleumSample, data, treat};
+//! archive and is replay-validated on restore. The screen words every code
+//! (PET1c-2, game/scripts/petroleum_lab_panel.gd).
+use chemifacta_core::petroleum_refining::{Cut, PetroleumSample, data, lamp, retort, treat};
 use chemifacta_lab::{
     Calibration, ExperimentRecord, Lab, LabError, Measurement, ObservationKind, Operation,
     RecordedStep, Unit, Warning,
@@ -19,11 +19,16 @@ use chemifacta_lab::{
 use godot::prelude::*;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 const CELSIUS_ZERO_K: f64 = 273.15;
 /// Works whose results the screen shows.
 const MAXIMUM_SHOWN_BATCHES: usize = 3;
+/// The kinds of made containers.
+const MADE_TAGS: [&str; 11] = [
+    "flask", "field", "cut", "residue", "oil", "liquor", "spent", "sludge", "waste", "scale",
+    "pressed",
+];
 
 /// Refusals the screen words: the codes of the bench and the core, plus
 /// `input` (a step the screen could not have meant).
@@ -82,6 +87,18 @@ struct PetroleumFile {
     claim: Option<u64>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     works: Vec<WorkBatch>,
+    /// PET1c-2: where a received crude came from (the screen names it by its
+    /// well's place; rock is named by what it is).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    origins: BTreeMap<String, WellPlace>,
+}
+
+/// A well's place on its region's map, m.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct WellPlace {
+    pub x_m: i64,
+    pub z_m: i64,
 }
 
 /// One step of a work (the screen sends a JSON array). A container may be an
@@ -115,17 +132,25 @@ enum Step {
         cuts: Vec<String>,
     },
     /// 「硫酸で洗う」 with `grams` of the bench's acid, or of `acid` (acid
-    /// brought from the region's lead-chamber warehouse).
+    /// brought from the region's lead-chamber warehouse); or with
+    /// `dose_g_per_l` grams of its H2SO4 per litre of the oil.
     WashAcid {
         oil: String,
         #[serde(default)]
         acid: Option<String>,
-        grams: f64,
+        #[serde(default)]
+        grams: Option<f64>,
+        #[serde(default)]
+        dose_g_per_l: Option<f64>,
     },
-    /// 「ソーダで洗う」 with `grams` of the bench's soda wash.
+    /// 「苛性ソーダで洗う」 with `grams` of the bench's soda wash, or with
+    /// `dose_g_per_l` grams of its NaOH per litre of the oil.
     WashSoda {
         oil: String,
-        grams: f64,
+        #[serde(default)]
+        grams: Option<f64>,
+        #[serde(default)]
+        dose_g_per_l: Option<f64>,
     },
     /// 「冷やして搾る」.
     Press {
@@ -204,13 +229,55 @@ fn steps(file: &PetroleumFile) -> &[RecordedStep] {
     file.experiment.as_ref().map_or(&[], |r| &r.steps[..])
 }
 
-/// A new container `petroleum-<tag>-<n>` (`n`: 1-based step index).
+/// The containers a step made.
+fn made_by(op: &Operation) -> Vec<&String> {
+    match op {
+        Operation::ReceivePetroleum { to, .. } => vec![to],
+        Operation::PourPetroleum { to, .. } if tag_of(to) == "flask" => vec![to],
+        Operation::RetortShale {
+            oil_to,
+            liquor_to,
+            spent_to,
+            ..
+        } => vec![oil_to, liquor_to, spent_to],
+        Operation::DistillPetroleum {
+            receivers, residue, ..
+        } => receivers.iter().chain([residue]).collect(),
+        Operation::WashOilAcid { sludge_to, .. } => vec![sludge_to],
+        Operation::WashOilSoda { spent_to, .. } => vec![spent_to],
+        Operation::PressParaffin { wax_to, oil_to, .. } => vec![wax_to, oil_to],
+        _ => Vec::new(),
+    }
+}
+
+/// The number the next container of `tag` gets: containers are numbered by
+/// kind in the order made, through every work (an emptied one keeps its
+/// number; a flask poured onto is not a new one).
+fn next_number(file: &PetroleumFile, tag: &str) -> usize {
+    let made: BTreeSet<&String> = steps(file)
+        .iter()
+        .flat_map(|s| made_by(&s.operation))
+        .filter(|id| tag_of(id) == tag)
+        .collect();
+    made.len() + 1
+}
+
+/// A new container `petroleum-<tag>-<step>-<number>` (`step`: 1-based).
 fn new_id(file: &PetroleumFile, tag: &str) -> String {
-    format!("petroleum-{tag}-{}", steps(file).len() + 1)
+    numbered_id(file, tag, 0)
+}
+
+/// The `k`th (from 0) new container of `tag` one step makes.
+fn numbered_id(file: &PetroleumFile, tag: &str, k: usize) -> String {
+    format!(
+        "petroleum-{tag}-{}-{}",
+        steps(file).len() + 1,
+        next_number(file, tag) + k
+    )
 }
 
 /// The container's role: the bench stocks by name, else `<tag>` of
-/// `petroleum-<tag>-<n>[-<k>]`.
+/// `petroleum-<tag>-<step>-<number>`.
 fn tag_of(id: &str) -> &str {
     match id {
         petroleum::CRUDE_PARAFFINIC => "crude_paraffinic",
@@ -235,29 +302,13 @@ fn made_in(id: &str) -> usize {
         .unwrap_or(0)
 }
 
-/// `k` of `petroleum-<tag>-<n>-<k>`: the receiver or flask's number.
+/// The number of a made container `petroleum-<tag>-<step>-<number>`.
 fn number_of(id: &str) -> Option<u32> {
-    if !matches!(tag_of(id), "cut" | "flask") {
-        return None;
-    }
     id.strip_prefix("petroleum-")?
         .split('-')
         .nth(2)?
         .parse()
         .ok()
-}
-
-/// A new flask. `k` counts the flasks in the order they were made (an
-/// emptied one keeps its number).
-fn new_flask(file: &PetroleumFile) -> String {
-    let made: BTreeSet<&str> = steps(file)
-        .iter()
-        .filter_map(|s| match &s.operation {
-            Operation::PourPetroleum { to, .. } if tag_of(to) == "flask" => Some(to.as_str()),
-            _ => None,
-        })
-        .collect();
-    format!("{}-{}", new_id(file, "flask"), made.len() + 1)
 }
 
 /// Every container on the bench.
@@ -288,7 +339,7 @@ fn target(lab: &Lab, id: &str) -> Result<String, Fail> {
     };
     containers(lab)
         .filter(|c| tag_of(c) == tag && number.is_none_or(|k| number_of(c) == Some(k)))
-        .max_by_key(|c| (made_in(c), (*c).clone()))
+        .max_by_key(|c| (made_in(c), number_of(c), (*c).clone()))
         .cloned()
         .ok_or(Fail::Code("short"))
 }
@@ -313,7 +364,7 @@ fn operation(file: &PetroleumFile, lab: &Lab, step: &Step) -> Result<Operation, 
             from: target(lab, from)?,
             to: match to.as_deref().filter(|s| !s.is_empty()) {
                 Some(to) => target(lab, to)?,
-                None => new_flask(file),
+                None => new_id(file, "flask"),
             },
             mass_kg: kg(*grams)?,
         },
@@ -326,7 +377,8 @@ fn operation(file: &PetroleumFile, lab: &Lab, step: &Step) -> Result<Operation, 
             water: named(water, petroleum::WATER)?,
             oil_to: new_id(file, "oil"),
             liquor_to: new_id(file, "liquor"),
-            spent_to: new_id(file, "spent"),
+            // 「乾留の残り」 (waste).
+            spent_to: new_id(file, "waste"),
         },
         Step::Distill {
             source,
@@ -340,8 +392,8 @@ fn operation(file: &PetroleumFile, lab: &Lab, step: &Step) -> Result<Operation, 
                 .iter()
                 .map(|c| Cut::parse(c).ok_or(Fail::Code("input")))
                 .collect::<Result<Vec<_>, _>>()?;
-            let receivers = (1..=cuts.len())
-                .map(|k| format!("{}-{k}", new_id(file, "cut")))
+            let receivers = (0..cuts.len())
+                .map(|k| numbered_id(file, "cut", k))
                 .collect();
             Operation::DistillPetroleum {
                 source: target(lab, source)?,
@@ -351,18 +403,52 @@ fn operation(file: &PetroleumFile, lab: &Lab, step: &Step) -> Result<Operation, 
                 residue: new_id(file, "residue"),
             }
         }
-        Step::WashAcid { oil, acid, grams } => Operation::WashOilAcid {
-            oil: target(lab, oil)?,
-            acid: named(acid, petroleum::ACID)?,
-            acid_kg: kg(*grams)?,
-            sludge_to: new_id(file, "sludge"),
-        },
-        Step::WashSoda { oil, grams } => Operation::WashOilSoda {
-            oil: target(lab, oil)?,
-            soda: petroleum::SODA.into(),
-            soda_kg: kg(*grams)?,
-            spent_to: new_id(file, "waste"),
-        },
+        Step::WashAcid {
+            oil,
+            acid,
+            grams,
+            dose_g_per_l,
+        } => {
+            let oil = target(lab, oil)?;
+            let acid = named(acid, petroleum::ACID)?;
+            let acid_kg = wash_kg(
+                lab,
+                (*grams, *dose_g_per_l),
+                &oil,
+                &acid,
+                "H2SO4",
+                "not_acid",
+            )?;
+            Operation::WashOilAcid {
+                oil,
+                acid,
+                acid_kg,
+                sludge_to: new_id(file, "sludge"),
+            }
+        }
+        Step::WashSoda {
+            oil,
+            grams,
+            dose_g_per_l,
+        } => {
+            let oil = target(lab, oil)?;
+            let soda = petroleum::SODA.to_owned();
+            let soda_kg = wash_kg(
+                lab,
+                (*grams, *dose_g_per_l),
+                &oil,
+                &soda,
+                "NaOH",
+                "not_soda",
+            )?;
+            Operation::WashOilSoda {
+                oil,
+                soda,
+                soda_kg,
+                // 「使った液」 (spent).
+                spent_to: new_id(file, "spent"),
+            }
+        }
         Step::Press { oil, temperature_c } => {
             if !temperature_c.is_finite() {
                 return Err(Fail::Code("input"));
@@ -384,6 +470,41 @@ fn operation(file: &PetroleumFile, lab: &Lab, step: &Step) -> Result<Operation, 
             lot: target(lab, lot)?,
         },
     })
+}
+
+/// The mass of a wash liquor a step uses, kg: its grams, or enough of
+/// `liquor` to give the dose of `reagent` per litre of the oil (the volume
+/// the core checks the dose against).
+fn wash_kg(
+    lab: &Lab,
+    amount: (Option<f64>, Option<f64>),
+    oil: &str,
+    liquor: &str,
+    reagent: &str,
+    not_reagent: &'static str,
+) -> Result<f64, Fail> {
+    let positive = |v: f64| {
+        if v.is_finite() && v > 0.0 {
+            Ok(v)
+        } else {
+            Err(Fail::Code("input"))
+        }
+    };
+    match amount {
+        (Some(grams), None) => Ok(positive(grams)? * 1e-3),
+        (None, Some(dose)) => {
+            let lots = &lab.state().petroleum_lots;
+            let oil = lots.get(oil).ok_or(Fail::Code("short"))?;
+            let liquor = lots.get(liquor).ok_or(Fail::Code("short"))?;
+            let share = liquor.chemical_kg(reagent) / liquor.mass_kg();
+            if share.is_nan() || share <= 0.0 {
+                return Err(Fail::Code(not_reagent));
+            }
+            let litres = lamp::volume_l(oil).map_err(|_| Fail::Code("not_oil"))?;
+            Ok(positive(dose)? * 1e-3 * litres / share)
+        }
+        _ => Err(Fail::Code("input")),
+    }
 }
 
 /// The kind of a recorded operation and the containers it drew on.
@@ -512,8 +633,9 @@ fn batches_view(file: &PetroleumFile) -> Vec<Value> {
         .collect()
 }
 
-/// Containers with their ledger material and the mass in them.
-fn lots_view(lab: &Lab) -> Vec<Value> {
+/// Containers with their ledger material and the mass in them (a received
+/// crude with its well's place).
+fn lots_view(file: &PetroleumFile, lab: &Lab) -> Vec<Value> {
     let state = lab.state();
     let table = chemifacta_core::element::ElementTable::builtin().ok();
     let entry = |id: &str, form: &str, material: &str, kg: Option<f64>| {
@@ -521,6 +643,9 @@ fn lots_view(lab: &Lab) -> Vec<Value> {
         v["form"] = json!(form);
         v["material"] = json!(material);
         v["kg"] = json!(kg);
+        if let Some(place) = file.origins.get(id) {
+            v["well"] = json!(place);
+        }
         v
     };
     let oils = state.petroleum_lots.iter().map(|(id, lot)| {
@@ -567,6 +692,8 @@ fn limits() -> Value {
         "chill_tolerance_k": s.press.temperature_tolerance_k,
         "fire_test_sample_g": s.fire_test.sample_kg * 1e3,
         "fire_test_naphtha_percent": nodes.last(),
+        // The retort's steam water, g per kg of rock.
+        "steam_g_per_kg_rock": retort::steam_kg_per_kg_rock().ok().map(|x| x * 1e3),
     })
 }
 
@@ -575,8 +702,12 @@ fn public_state(file: &PetroleumFile, lab: Option<&Lab>) -> Value {
         None => Value::Null,
         Some(lab) => json!({
             "elapsed_s": lab.state().elapsed_s,
-            "lots": lots_view(lab),
+            "lots": lots_view(file, lab),
             "batches": batches_view(file),
+            "next": MADE_TAGS
+                .iter()
+                .map(|tag| (tag.to_string(), json!(next_number(file, tag))))
+                .collect::<serde_json::Map<_, _>>(),
         }),
     };
     json!({"ok": true, "bench": bench, "limits": limits(), "claim": file.claim})
@@ -680,6 +811,7 @@ fn receive_into(
     file: &mut PetroleumFile,
     live: &mut Option<Lab>,
     sample: PetroleumSample,
+    well: Option<WellPlace>,
 ) -> Result<String, Fail> {
     let mut next = file.clone();
     let mut lab = None;
@@ -699,6 +831,9 @@ fn receive_into(
         end: start + 1,
         action: "petroleum_receive".to_owned(),
     });
+    if let Some(well) = well {
+        next.origins.insert(to.clone(), well);
+    }
     *file = next;
     *live = lab;
     Ok(to)
@@ -715,13 +850,17 @@ impl PetroleumLabSession {
     }
 
     /// A sample from a region (called by the economy session while it holds
-    /// the world, which changes only if this succeeds). Returns the new
-    /// container's ID, or a refusal code or diagnostic.
-    pub(crate) fn receive_sample(&mut self, sample: PetroleumSample) -> Result<String, String> {
+    /// the world, which changes only if this succeeds); `well` is a crude's
+    /// well. Returns the new container's ID, or a refusal code or diagnostic.
+    pub(crate) fn receive_sample(
+        &mut self,
+        sample: PetroleumSample,
+        well: Option<WellPlace>,
+    ) -> Result<String, String> {
         if self.work.is_some() {
             return Err(crate::translation::source("RUST_PROCESS_ERROR_BUSY").into());
         }
-        receive_into(&mut self.file, &mut self.live_lab, sample).map_err(|e| match e {
+        receive_into(&mut self.file, &mut self.live_lab, sample, well).map_err(|e| match e {
             Fail::Code(code) => code.to_owned(),
             Fail::Other(message) => message,
         })
@@ -938,7 +1077,7 @@ pub(crate) mod tests {
     pub(crate) fn bench_taking(sample: PetroleumSample) -> Result<Value, String> {
         let mut file = PetroleumFile::default();
         let mut live = None;
-        receive_into(&mut file, &mut live, sample).map_err(|e| format!("{e:?}"))?;
+        receive_into(&mut file, &mut live, sample, None).map_err(|e| format!("{e:?}"))?;
         // The archive restores to the same bench.
         let (back, restored) =
             restore(&serde_json::to_string(&file).unwrap()).map_err(|e| format!("{e:?}"))?;
@@ -1125,5 +1264,105 @@ pub(crate) mod tests {
         let step: Step = serde_json::from_value(json!({"kind": "retort", "grams": 500.0})).unwrap();
         let op = operation(&back, &lab, &step).unwrap();
         assert!(operation_seconds(lab.state(), &op).unwrap() > 86_400.0);
+    }
+
+    /// PET1c-2: the screen sets a wash by its dose; containers are numbered
+    /// by kind through every work, the retort's residue is 「乾留の残り」 and
+    /// the soda wash's liquor 「使った液」; a received crude keeps its well's
+    /// place.
+    #[test]
+    fn doses_numbers_and_a_wells_place() {
+        let distill = json!({"kind": "distill", "source": petroleum::CRUDE_PARAFFINIC, "grams": 1000.0, "cuts": ["naphtha", "kerosene"]});
+        let mut file = worked(open_file(), json!([distill.clone()]));
+        let st = state(&file);
+        assert_eq!(st["bench"]["next"]["cut"], 3);
+        assert!(st["limits"]["steam_g_per_kg_rock"].as_f64().unwrap() > 400.0);
+        for (value, code) in [
+            (
+                json!([{"kind": "wash_acid", "oil": "auto:cut:2", "dose_g_per_l": 80.0}]),
+                "acid_dose",
+            ),
+            (
+                json!([{"kind": "wash_acid", "oil": "auto:cut:2", "acid": petroleum::WATER, "dose_g_per_l": 30.0}]),
+                "not_acid",
+            ),
+            (
+                json!([{"kind": "wash_acid", "oil": "auto:cut:2", "grams": 60.0, "dose_g_per_l": 30.0}]),
+                "input",
+            ),
+            (json!([{"kind": "wash_acid", "oil": "auto:cut:2"}]), "input"),
+        ] {
+            assert_eq!(refused(&file, value.clone()), code, "{value}");
+        }
+        file = worked(
+            file,
+            json!([
+                {"kind": "wash_acid", "oil": "auto:cut:2", "dose_g_per_l": 30.0},
+                {"kind": "wash_soda", "oil": "auto:cut:2", "dose_g_per_l": 1.3},
+                {"kind": "fire_test", "oil": "auto:cut:2"}
+            ]),
+        );
+        // A second run's receivers are numbered on.
+        file = worked(file, json!([distill]));
+        file = worked(file, json!([{"kind": "retort", "grams": 500.0}]));
+        let st = state(&file);
+        let ids: Vec<&str> = st["bench"]["lots"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|l| l["id"].as_str().unwrap())
+            .collect();
+        for (tag, number) in [
+            ("cut", 3),
+            ("cut", 4),
+            ("spent", 1),
+            ("sludge", 1),
+            ("waste", 1),
+        ] {
+            assert!(
+                ids.iter()
+                    .any(|id| tag_of(id) == tag && number_of(id) == Some(number)),
+                "{tag} {number}: {ids:?}"
+            );
+        }
+        let spent_shale = st["bench"]["lots"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|l| l["tag"] == "waste")
+            .unwrap();
+        assert_eq!(spent_shale["material"], "material.spent_shale");
+
+        // A well's place stays with its crude, through a save.
+        let mut file = open_file();
+        let mut live = None;
+        let sample = PetroleumSample::Crude {
+            origin: chemifacta_core::petroleum_refining::OilOrigin::Paraffinic,
+            mass_kg: 0.5,
+            fractions: data::settings().unwrap().bench.paraffinic.clone(),
+        };
+        let to = receive_into(
+            &mut file,
+            &mut live,
+            sample,
+            Some(WellPlace {
+                x_m: 21_250,
+                z_m: 7_500,
+            }),
+        )
+        .unwrap();
+        let (back, restored) = restore(&serde_json::to_string(&file).unwrap()).unwrap();
+        let view = public_state(&back, restored.as_ref());
+        let field = view["bench"]["lots"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|l| l["id"] == to.as_str())
+            .unwrap();
+        assert_eq!(field["well"], json!({"x_m": 21_250, "z_m": 7_500}));
+        // A bench saved without the place reads as before.
+        let mut old: Value = serde_json::to_value(&file).unwrap();
+        old.as_object_mut().unwrap().remove("origins");
+        restore(&old.to_string()).unwrap();
     }
 }

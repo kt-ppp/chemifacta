@@ -90,7 +90,7 @@ func n2d_predict(view: Control, value: float) -> void:
 	view.predicted.value = snappedf(value, view.predicted.step)
 	await frames()
 	var column: RefCounted = view.study_column
-	var limit: Dictionary = workspace.notebook.prediction_limit(view.predicted.value * float(column.spec.number.scale.call()), column._baseline_source())
+	var limit: Dictionary = workspace.notebook.prediction_limit(column.stored_value(view.predicted.value), str(column.spec.number.unit.call()), column._baseline_source())
 	check(limit.get("ok", false) and view.tolerance.value * float(column.spec.number.scale.call()) <= float(limit.limit) * (1.0 + 1e-6), "N2D the default tolerance %f is within the limit %s" % [view.tolerance.value, str(limit)])
 	var line: Label = column.limit_line
 	check(line.visible and line.text.contains(tr("study_column.tolerance_limit").split("%s")[0]), "N2D the limit is shown under the tolerance: " + line.text)

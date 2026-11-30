@@ -608,6 +608,17 @@ pub(crate) fn industry_view(
                 "pyrite_fired":factory.lead_chamber.as_ref().is_some_and(|d| d.conditions.source == chemifacta_core::sulfuric_acid::SulfurSource::Pyrite),
                 // ACID2d-2: optional Leblanc HCl packed absorption tower.
                 "hcl_absorber": hcl_absorber_view(factory, Some(runtime), operated)}));
+            // PET1c-2: the acid in this works' own warehouse, which the
+            // petroleum bench can draw on.
+            if factory.product() == chemifacta_economy::regional::FactoryProduct::SulfuricAcid
+                && let Some(stock) = runtime.warehouse().get(&factory.id)
+                && let Some(row) = factories.last_mut()
+            {
+                let kg = stock.total().map_err(|e| e.to_string())?.0 as f64 / 1e9;
+                if kg > 0.0 {
+                    row["acid_stock_kg"] = json!(kg);
+                }
+            }
         }
     }
     let mut warehouse = Vec::new();

@@ -837,6 +837,62 @@ pub enum PlayerOperation {
         from: String,
         into: String,
     },
+    /// PET1c-2: the petroleum bench (SI units, as the laboratory operations).
+    /// A received sample's composition is backend truth: only the container
+    /// it was put in.
+    ReceivePetroleum {
+        to: String,
+    },
+    PourPetroleum {
+        from: String,
+        to: String,
+        mass_kg: f64,
+    },
+    WeighPetroleum {
+        lot: String,
+    },
+    RetortShale {
+        rock: String,
+        charge_kg: f64,
+        water: String,
+        oil_to: String,
+        liquor_to: String,
+        spent_to: String,
+    },
+    DistillPetroleum {
+        source: String,
+        charge_kg: f64,
+        cuts: Vec<chemifacta_core::petroleum_refining::Cut>,
+        receivers: Vec<String>,
+        residue: String,
+    },
+    WashOilAcid {
+        oil: String,
+        acid: String,
+        acid_kg: f64,
+        sludge_to: String,
+    },
+    WashOilSoda {
+        oil: String,
+        soda: String,
+        soda_kg: f64,
+        spent_to: String,
+    },
+    PressParaffin {
+        oil: String,
+        temperature_k: f64,
+        wax_to: String,
+        oil_to: String,
+    },
+    FireTestOil {
+        oil: String,
+    },
+    MeasureOilGravity {
+        lot: String,
+    },
+    ObservePetroleum {
+        lot: String,
+    },
     /// NOTE2d: the blank test of an analysis, run with no sample.
     Blank {
         of: Box<PlayerOperation>,
@@ -2131,6 +2187,77 @@ impl From<&Operation> for PlayerOperation {
                 from: from.clone(),
                 into: into.clone(),
             },
+            Operation::ReceivePetroleum { to, .. } => Self::ReceivePetroleum { to: to.clone() },
+            Operation::PourPetroleum { from, to, mass_kg } => Self::PourPetroleum {
+                from: from.clone(),
+                to: to.clone(),
+                mass_kg: *mass_kg,
+            },
+            Operation::WeighPetroleum { lot } => Self::WeighPetroleum { lot: lot.clone() },
+            Operation::RetortShale {
+                rock,
+                charge_kg,
+                water,
+                oil_to,
+                liquor_to,
+                spent_to,
+            } => Self::RetortShale {
+                rock: rock.clone(),
+                charge_kg: *charge_kg,
+                water: water.clone(),
+                oil_to: oil_to.clone(),
+                liquor_to: liquor_to.clone(),
+                spent_to: spent_to.clone(),
+            },
+            Operation::DistillPetroleum {
+                source,
+                charge_kg,
+                cuts,
+                receivers,
+                residue,
+            } => Self::DistillPetroleum {
+                source: source.clone(),
+                charge_kg: *charge_kg,
+                cuts: cuts.clone(),
+                receivers: receivers.clone(),
+                residue: residue.clone(),
+            },
+            Operation::WashOilAcid {
+                oil,
+                acid,
+                acid_kg,
+                sludge_to,
+            } => Self::WashOilAcid {
+                oil: oil.clone(),
+                acid: acid.clone(),
+                acid_kg: *acid_kg,
+                sludge_to: sludge_to.clone(),
+            },
+            Operation::WashOilSoda {
+                oil,
+                soda,
+                soda_kg,
+                spent_to,
+            } => Self::WashOilSoda {
+                oil: oil.clone(),
+                soda: soda.clone(),
+                soda_kg: *soda_kg,
+                spent_to: spent_to.clone(),
+            },
+            Operation::PressParaffin {
+                oil,
+                temperature_k,
+                wax_to,
+                oil_to,
+            } => Self::PressParaffin {
+                oil: oil.clone(),
+                temperature_k: *temperature_k,
+                wax_to: wax_to.clone(),
+                oil_to: oil_to.clone(),
+            },
+            Operation::FireTestOil { oil } => Self::FireTestOil { oil: oil.clone() },
+            Operation::MeasureOilGravity { lot } => Self::MeasureOilGravity { lot: lot.clone() },
+            Operation::ObservePetroleum { lot } => Self::ObservePetroleum { lot: lot.clone() },
             // New backend operations are redacted until explicitly reviewed.
             _ => Self::ModelConfiguration,
         }
@@ -3458,6 +3585,81 @@ impl PlayerOperation {
                 from: from.clone(),
                 into: into.clone(),
             },
+            Self::PourPetroleum { from, to, mass_kg } => Operation::PourPetroleum {
+                from: from.clone(),
+                to: to.clone(),
+                mass_kg: *mass_kg,
+            },
+            Self::WeighPetroleum { lot } => Operation::WeighPetroleum { lot: lot.clone() },
+            Self::RetortShale {
+                rock,
+                charge_kg,
+                water,
+                oil_to,
+                liquor_to,
+                spent_to,
+            } => Operation::RetortShale {
+                rock: rock.clone(),
+                charge_kg: *charge_kg,
+                water: water.clone(),
+                oil_to: oil_to.clone(),
+                liquor_to: liquor_to.clone(),
+                spent_to: spent_to.clone(),
+            },
+            Self::DistillPetroleum {
+                source,
+                charge_kg,
+                cuts,
+                receivers,
+                residue,
+            } => Operation::DistillPetroleum {
+                source: source.clone(),
+                charge_kg: *charge_kg,
+                cuts: cuts.clone(),
+                receivers: receivers.clone(),
+                residue: residue.clone(),
+            },
+            Self::WashOilAcid {
+                oil,
+                acid,
+                acid_kg,
+                sludge_to,
+            } => Operation::WashOilAcid {
+                oil: oil.clone(),
+                acid: acid.clone(),
+                acid_kg: *acid_kg,
+                sludge_to: sludge_to.clone(),
+            },
+            Self::WashOilSoda {
+                oil,
+                soda,
+                soda_kg,
+                spent_to,
+            } => Operation::WashOilSoda {
+                oil: oil.clone(),
+                soda: soda.clone(),
+                soda_kg: *soda_kg,
+                spent_to: spent_to.clone(),
+            },
+            Self::PressParaffin {
+                oil,
+                temperature_k,
+                wax_to,
+                oil_to,
+            } => Operation::PressParaffin {
+                oil: oil.clone(),
+                temperature_k: *temperature_k,
+                wax_to: wax_to.clone(),
+                oil_to: oil_to.clone(),
+            },
+            Self::FireTestOil { oil } => Operation::FireTestOil { oil: oil.clone() },
+            Self::MeasureOilGravity { lot } => Operation::MeasureOilGravity { lot: lot.clone() },
+            Self::ObservePetroleum { lot } => Operation::ObservePetroleum { lot: lot.clone() },
+            Self::ReceivePetroleum { .. } => {
+                return Err(ResearchError::Invalid(
+                    "a received sample comes from outside the bench".into(),
+                ));
+            }
             Self::ReceiveLot { .. } => {
                 return Err(ResearchError::Invalid(
                     "a received lot comes from outside the bench".into(),

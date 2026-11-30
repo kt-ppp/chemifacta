@@ -906,7 +906,7 @@ fn a_titre_needs_a_blank_titration() {
         .set_hypothesis(ClaimId(1), Some("同じ量なら同じ滴定値".into()))
         .unwrap();
     let value = reading(&notebook, base).value;
-    let width = notebook.widest_prediction(value, Some(base)).unwrap();
+    let width = notebook.widest_prediction(value, None, Some(base)).unwrap();
     let error = reading(&notebook, base).maximum_error;
     assert!((width - (0.1 * value).max(5.0 * error)).abs() < 1e-15);
     let predict = |notebook: &mut Notebook, bound: f64| {
@@ -1349,7 +1349,9 @@ fn a_nitric_titration_needs_the_same_runs_blank() {
             .set_hypothesis(ClaimId(1), Some("同じ蒸留なら同じ濃さ".into()))
             .unwrap();
         let first = reading(&notebook, base);
-        let width = notebook.widest_prediction(first.value, Some(base)).unwrap();
+        let width = notebook
+            .widest_prediction(first.value, None, Some(base))
+            .unwrap();
         notebook
             .register_prediction(
                 ClaimId(1),
