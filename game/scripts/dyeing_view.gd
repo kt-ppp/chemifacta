@@ -61,6 +61,8 @@ const STEPS := {
 	"washing_test": ["dyeing_test", "dyeing_panel.op.washing_test"],
 	"rubbing_test": ["dyeing_test", "dyeing_panel.op.rubbing_test"],
 	"observe": ["dyeing_observe", "dyeing_panel.op.observe"],
+	# ORG1f: a works' paste brought to the bench.
+	"receive": ["dyeing_receive", "petroleum_lab.op.receive"],
 }
 ## The first of these in the draft names the work (the session does the same).
 const ACTION_RANK := ["dye", "light_test", "washing_test", "rubbing_test", "mordant", "oil", "soap", "cut", "observe"]

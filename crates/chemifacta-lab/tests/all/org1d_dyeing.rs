@@ -367,3 +367,48 @@ fn refusals_leave_the_bench_unchanged() {
     refused(&mut lab, cut(Fibre::Wool, "w9", 20.0), "short");
     assert_eq!(lab.record(), before);
 }
+
+/// ORG1f: a works' 20 % paste joins the bench's paste stock (20 g of
+/// alizarin in 100 g), a cloth dyes from it, and the record replays.
+#[test]
+fn a_works_paste_joins_the_bench_stock_and_replays() {
+    let elements = ElementTable::builtin().unwrap();
+    let ledger = Ledger::builtin().unwrap();
+    let stock = "dye-alizarin-paste";
+    let mut lab = dyeing::dyeing_lab(5).unwrap();
+    let mass = |lab: &Lab| {
+        lab.state().organic_lots[stock]
+            .mass_kg(&ledger, &elements)
+            .unwrap()
+    };
+    let before = mass(&lab);
+    let m =
+        |formula: &str| chemifacta_core::alizarin_works::molar_mass(formula, &elements).unwrap();
+    let receive = Operation::ReceiveDyePaste {
+        alizarin_mol: 0.020 / m("C14H8O4"),
+        water_mol: 0.080 / m("H2O"),
+    };
+    let r = run(&mut lab, receive);
+    assert!((mass(&lab) - before - 0.1).abs() < 1e-12);
+    let reading = r.measurements.iter().find(|x| x.vessel == stock).unwrap();
+    assert!((reading.value - 0.1).abs() < 0.001, "{}", reading.value);
+    // Another strength is not the bench's paste; nothing changes.
+    let kept = lab.record();
+    let e = lab
+        .execute(Operation::ReceiveDyePaste {
+            alizarin_mol: 0.010 / m("C14H8O4"),
+            water_mol: 0.090 / m("H2O"),
+        })
+        .unwrap_err();
+    assert!(e.to_string().contains("paste strength"), "{e}");
+    assert_eq!(lab.record(), kept);
+    // A wool sample mordanted with alum and dyed from the joined stock.
+    run(&mut lab, cut(Fibre::Wool, "w", 5.0));
+    run(&mut lab, mordant("w", Mordant::Alum, 0.08, 0.07, "m"));
+    run(&mut lab, dye("w", Dyestuff::AlizarinPaste, 0.1, 0.0, "d"));
+    assert!(mass(&lab) < before + 0.1);
+    let record = lab.record();
+    let text = serde_json::to_string(&record).unwrap();
+    let back: ExperimentRecord = serde_json::from_str(&text).unwrap();
+    assert_eq!(Lab::replay(&back).unwrap().state(), lab.state());
+}

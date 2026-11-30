@@ -263,6 +263,8 @@ fn ware_arg(ware: &GString) -> Result<chemifacta_economy::Ware, MineRefusal> {
         "lamp_oil" => Ok(chemifacta_economy::Ware::LampOil),
         "paraffin_wax" => Ok(chemifacta_economy::Ware::ParaffinWax),
         "naphtha" => Ok(chemifacta_economy::Ware::Naphtha),
+        // ORG1f: the alizarin paste, by its alizarin.
+        "dye" => Ok(chemifacta_economy::Ware::Dye),
         _ => Err(MineRefusal::Other(Refusal::from(err("ware")))),
     }
 }
@@ -483,6 +485,7 @@ fn record_view(w: &Works) -> Value {
     super::ammonia_works::record_extras(&mut v, w);
     super::nitric_works::record_extras(&mut v, w);
     super::petroleum_works::record_extras(&mut v, w);
+    super::dyestuff_works::record_extras(&mut v, w);
     v
 }
 pub(super) fn works_view(
@@ -1120,6 +1123,9 @@ impl EconomySession {
                 "lamp_oil_market": ware_view(planet.economy(), chemifacta_economy::Ware::LampOil, n),
                 "paraffin_wax_market": ware_view(planet.economy(), chemifacta_economy::Ware::ParaffinWax, n),
                 "naphtha_market": ware_view(planet.economy(), chemifacta_economy::Ware::Naphtha, n),
+                // ORG1f: the forms' limits and the dye market (as alizarin).
+                "dyestuff_limits": super::dyestuff_works::limits(),
+                "dye_market": ware_view(planet.economy(), chemifacta_economy::Ware::Dye, n),
                 "fertilizer_market": fertilizer_view(planet.economy(), n),
                 "max_part_t_per_t": f64::from(settings.glass.max_part_kg_per_t) / 1000.0,
                 "superphosphate_limits": {
@@ -2829,6 +2835,8 @@ mod tests {
             nitric: None,
             refinery: None,
             shale_retort: None,
+            tar_distillery: None,
+            alizarin: None,
             haul_silver: 0,
             wages_silver: 0,
         });
@@ -3076,6 +3084,8 @@ mod tests {
                 nitric: None,
                 refinery: None,
                 shale_retort: None,
+                tar_distillery: None,
+                alizarin: None,
                 haul_silver: 10,
                 wages_silver: 60,
             }),

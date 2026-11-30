@@ -1,0 +1,18 @@
+# ORG1f (docs/design/org1-organic.md ORG1d decision 5 and 「ORG1f の質問への
+# 答え」; docs/process/ORG1da.md section 4, ORG1f.md 2.6): the dye market in
+# every city, counted as alizarin (ECON1b model A), captured into a save by
+# one replayed command at its first alizarin works. All values are
+# [provisional]. The incumbents are the madder growers; their output falls
+# with the price and stops at 0.60 P0. Their land and its slow adjustment are
+# not modelled [simplification].
+schema_version = 1
+
+[dye]
+reference_price_per_kg = 2000.0
+kg_per_person_year = 0.005
+elasticity = 0.5
+[[dye.bands]]
+name = "madder_growers"
+capacity_ratio = 2.0
+cost_low_ratio = 0.6
+cost_high_ratio = 1.4

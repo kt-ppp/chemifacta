@@ -30,6 +30,7 @@ mod metallurgy;
 mod org1b_organic;
 mod org1c_still;
 mod org1d_dyeing;
+mod org1f_alizarin;
 mod pet1c_refining;
 mod pet1d_plant;
 mod pitzer;

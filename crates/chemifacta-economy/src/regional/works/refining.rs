@@ -307,10 +307,10 @@ impl PlantSizeSettings {
         )
         .map_err(error)
     }
-    fn in_range(&self, grams_per_day: u64) -> bool {
+    pub(super) fn in_range(&self, grams_per_day: u64) -> bool {
         (self.min_grams_per_day..=self.max_grams_per_day).contains(&grams_per_day)
     }
-    fn valid(&self) -> bool {
+    pub(super) fn valid(&self) -> bool {
         self.min_grams_per_day > 0
             && self.in_range(self.default_grams_per_day)
             && self.min_crew > 0
@@ -456,7 +456,7 @@ fn retort_oil_charge(lot: &Lot) -> Result<PetroleumLot> {
     Ok(charge)
 }
 
-fn water_stock(kg: f64) -> Result<Stock> {
+pub(super) fn water_stock(kg: f64) -> Result<Stock> {
     let ug = (kg.max(0.0) * 1e9).round() as u128;
     Ok(Stock::new(
         (ug > 0)
@@ -468,7 +468,7 @@ fn water_stock(kg: f64) -> Result<Stock> {
 }
 
 /// The H2SO4 and water of an acid lot, kg, and its other components.
-fn split_acid(lot: &Lot) -> Result<(f64, f64, Vec<Component>)> {
+pub(super) fn split_acid(lot: &Lot) -> Result<(f64, f64, Vec<Component>)> {
     let (mut acid, mut water) = (0.0, 0.0);
     let mut rest = Vec::new();
     for c in &lot.components {
@@ -511,26 +511,26 @@ fn stream(f: &Fractions, s: Stream) -> &PetroleumLot {
 }
 
 /// The warehouse caustic soda a wash takes.
-struct CausticTake {
-    parts: Vec<(&'static str, ItemPlan)>,
+pub(super) struct CausticTake {
+    pub(super) parts: Vec<(&'static str, ItemPlan)>,
     /// NaOH in them and their water, kg.
-    naoh_kg: f64,
-    water_kg: f64,
+    pub(super) naoh_kg: f64,
+    pub(super) water_kg: f64,
 }
 
 /// What a kg of NaOH made in the works takes, at the soap works' pot
 /// proportions (its lye is weaker than the wash's 12 °B)
 /// [simplification: weighed as pure reagents, as the soap works does].
 #[derive(Debug, Clone, Copy)]
-struct CausticUnit {
-    soda_kg: f64,
-    lime_kg: f64,
+pub(super) struct CausticUnit {
+    pub(super) soda_kg: f64,
+    pub(super) lime_kg: f64,
     /// Water into the pot, and the water in the clear lye drawn off.
-    water_kg: f64,
-    lye_water_kg: f64,
+    pub(super) water_kg: f64,
+    pub(super) lye_water_kg: f64,
 }
 
-fn causticize_unit() -> Result<CausticUnit> {
+pub(super) fn causticize_unit() -> Result<CausticUnit> {
     static UNIT: OnceLock<std::result::Result<CausticUnit, String>> = OnceLock::new();
     UNIT.get_or_init(|| {
         let unit = || -> Result<CausticUnit> {
@@ -563,7 +563,7 @@ struct CausticizePlan {
 
 /// Heat to bring the pot to the causticizing temperature, J (its slaking
 /// and reaction heats are not counted, as in the soap works).
-fn causticize_heat_j(soda_kg: f64, lime_kg: f64, water_kg: f64) -> Result<f64> {
+pub(super) fn causticize_heat_j(soda_kg: f64, lime_kg: f64, water_kg: f64) -> Result<f64> {
     let s = soap_settings().map_err(error)?;
     let rise =
         CELSIUS_K + s.causticize.temperature_c - refine(data::settings())?.plant.chill_start_k;
@@ -573,7 +573,7 @@ fn causticize_heat_j(soda_kg: f64, lime_kg: f64, water_kg: f64) -> Result<f64> {
 }
 
 /// A stock drawn short of a day's need (beyond rounding).
-fn short_of(got_kg: f64, need_kg: f64) -> bool {
+pub(super) fn short_of(got_kg: f64, need_kg: f64) -> bool {
     got_kg < need_kg * (1.0 - 1e-6) - 2e-9
 }
 
@@ -739,7 +739,7 @@ impl RegionalIndustry {
 
     /// The warehouse's caustic soda toward `naoh_kg`: the 50 % soda first,
     /// then the cell liquor.
-    fn caustic_for(
+    pub(super) fn caustic_for(
         &self,
         naoh_kg: f64,
         road: &mut Haul,
@@ -1031,7 +1031,7 @@ impl RegionalIndustry {
     }
 
     /// Burn gas or oil elements: the flue to the air, the air drawn in.
-    fn burn_oil(
+    pub(super) fn burn_oil(
         &mut self,
         works: &Works,
         port: &str,

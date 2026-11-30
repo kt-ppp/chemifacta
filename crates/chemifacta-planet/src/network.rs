@@ -55,7 +55,9 @@ pub fn physical_cargo(cargo: &str) -> &str {
         "tallow" | "coconut_oil" | "caustic_liquor" | "caustic_soda" | "crude_glycerin"
         | "liquid_ammonia" | "nitric_acid" | "nitrite_liquor" | "crude_oil"
         | "crude_paraffinic" | "crude_naphthenic" | "crude_sour_heavy" | "retort_crude_oil"
-        | "lamp_oil" | "naphtha" | "heavy_oil" => "water",
+        | "lamp_oil" | "naphtha" | "heavy_oil" | "alizarin_paste" => "water",
+        // ORG1f: the pressed cake as a bulk solid.
+        "crude_anthracene" => "coal",
         "soap" | "quicklime" | "bleaching_powder" | "slaked_lime" | "paraffin_wax" => "soda_ash",
         other => other,
     }

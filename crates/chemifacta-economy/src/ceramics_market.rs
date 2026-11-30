@@ -45,6 +45,8 @@ pub const GLYCERIN: &str = "glycerin";
 pub const LAMP_OIL: &str = "lamp_oil";
 pub const PARAFFIN_WAX: &str = "paraffin_wax";
 pub const NAPHTHA: &str = "naphtha";
+/// ORG1f 「染料」, by its pure alizarin.
+pub const DYE: &str = "dye";
 /// FAT1e: glycerin from outside the city, offered at the price ceiling:
 /// this many times the city's demand, over this width about the ceiling.
 const OUTSIDE_CAPACITY_RATIO: f64 = 1000.0;
@@ -67,10 +69,12 @@ pub enum Ware {
     LampOil,
     ParaffinWax,
     Naphtha,
+    /// ORG1f: dye by its alizarin; its incumbents are the madder growers.
+    Dye,
 }
 
 impl Ware {
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::Glass,
         Self::Lime,
         Self::BleachingPowder,
@@ -79,6 +83,7 @@ impl Ware {
         Self::LampOil,
         Self::ParaffinWax,
         Self::Naphtha,
+        Self::Dye,
     ];
     pub fn code(self) -> &'static str {
         match self {
@@ -90,6 +95,7 @@ impl Ware {
             Self::LampOil => LAMP_OIL,
             Self::ParaffinWax => PARAFFIN_WAX,
             Self::Naphtha => NAPHTHA,
+            Self::Dye => DYE,
         }
     }
 }
@@ -280,6 +286,13 @@ struct PetroleumFile {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct DyeFile {
+    schema_version: u32,
+    dye: WareSettings,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct ChlorAlkaliFile {
     schema_version: u32,
     bleaching_powder: WareSettings,
@@ -329,6 +342,13 @@ impl WareSettings {
                     _ => file.naphtha,
                 }
             }
+            Ware::Dye => {
+                let file: DyeFile =
+                    toml::from_str(include_str!("../../../data/economy/dye-market.toml"))
+                        .map_err(invalid)?;
+                require(file.schema_version == 1, "dye market schema")?;
+                file.dye
+            }
         };
         settings.validate(ware)?;
         Ok(settings)
@@ -347,7 +367,8 @@ impl WareSettings {
                 | Ware::Glycerin
                 | Ware::LampOil
                 | Ware::ParaffinWax
-                | Ware::Naphtha,
+                | Ware::Naphtha
+                | Ware::Dye,
                 None,
             ) => true,
             _ => false,
@@ -362,7 +383,8 @@ impl WareSettings {
                 | Ware::Glycerin
                 | Ware::LampOil
                 | Ware::ParaffinWax
-                | Ware::Naphtha,
+                | Ware::Naphtha
+                | Ware::Dye,
                 None,
             ) => true,
             _ => false,
@@ -541,6 +563,7 @@ fn slot(data: &SaveData, ware: Ware) -> Option<&WareMarkets> {
         Ware::LampOil => m.lamp_oil.as_ref(),
         Ware::ParaffinWax => m.paraffin_wax.as_ref(),
         Ware::Naphtha => m.naphtha.as_ref(),
+        Ware::Dye => m.dye.as_ref(),
     }
 }
 
@@ -555,6 +578,7 @@ fn slot_mut(data: &mut SaveData, ware: Ware) -> Option<&mut WareMarkets> {
         Ware::LampOil => m.lamp_oil.as_mut(),
         Ware::ParaffinWax => m.paraffin_wax.as_mut(),
         Ware::Naphtha => m.naphtha.as_mut(),
+        Ware::Dye => m.dye.as_mut(),
     }
 }
 
@@ -637,6 +661,7 @@ pub(crate) fn adopt(
         Ware::LampOil => state.lamp_oil = markets,
         Ware::ParaffinWax => state.paraffin_wax = markets,
         Ware::Naphtha => state.naphtha = markets,
+        Ware::Dye => state.dye = markets,
     }
     Ok(())
 }

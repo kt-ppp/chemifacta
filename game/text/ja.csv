@@ -3318,6 +3318,8 @@ RUST_PLANET_CARGO_LAMP_OIL,灯油
 RUST_PLANET_CARGO_PARAFFIN_WAX,パラフィン蝋
 RUST_PLANET_CARGO_NAPHTHA,ナフサ
 RUST_PLANET_CARGO_HEAVY_OIL,重油
+RUST_PLANET_CARGO_CRUDE_ANTHRACENE,粗アントラセン（40 %）
+RUST_PLANET_CARGO_ALIZARIN_PASTE,アリザリンのペースト（20 %）
 works.market_item.glycerin,グリセリン
 works.glycerin.attach_button,グリセリンの回収を付ける（建設費 %s 銀）
 works.glycerin.confirm,グリセリンの回収を付けます。建設費 %s 銀。よろしいですか？
@@ -4333,6 +4335,16 @@ works.item.off_spec_lamp_oil,基準外の灯油
 works.item.crude_paraffinic,TODO：原油（パラフィン系）
 works.item.crude_naphthenic,TODO：原油（ナフテン系）
 works.item.crude_sour_heavy,TODO：原油（含硫の重質）
+works.item.crude_anthracene,粗アントラセン（40 %）
+works.item.anthracene_mother_liquor,アントラセンの母油
+works.item.tar_light_oil,タールの軽油
+works.item.tar_middle_oil,タールの中油
+works.item.tar_heavy_oil,タールの重油
+works.item.pitch,ピッチ
+works.item.alizarin_paste,アリザリンのペースト（20 %）
+works.item.potassium_dichromate,重クロム酸カリ
+works.item.fuming_sulfuric_acid,発煙硫酸
+works.item.potassium_chlorate,塩素酸カリ
 works.market_item.lamp_oil,灯りの油
 works.market_item.paraffin_wax,パラフィン蝋
 works.market_item.naphtha,ナフサ

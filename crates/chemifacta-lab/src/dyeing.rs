@@ -119,6 +119,7 @@ pub fn operation_seconds(bench: &Bench, op: &Operation) -> Option<f64> {
         }
         Operation::TestRubbingFastness { .. } => Some(time.rubbing_s),
         Operation::ObserveDye { .. } => Some(time.observe_s),
+        Operation::ReceiveDyePaste { .. } => Some(time.prepare_s),
         _ => None,
     }
 }
@@ -492,6 +493,92 @@ impl Lab {
         self.advance(b, duration_s)?;
         self.weigh_cloth(b, piece, r, rng)?;
         self.see(r, piece, DyeView::Fastness(result));
+        Ok(())
+    }
+
+    /// ORG1f 「実験台へ送る」: a works' 20 % alizarin paste joins the bench's
+    /// paste stock (the recipes read the stock as that paste, so a sample of
+    /// another strength is refused).
+    pub(crate) fn receive_dye_paste(
+        &self,
+        b: &mut Bench,
+        alizarin_mol: f64,
+        water_mol: f64,
+        r: &mut StepResult,
+        rng: &mut u64,
+    ) -> Result<(), LabError> {
+        self.dyeing()?;
+        if !(alizarin_mol.is_finite() && alizarin_mol > 0.0)
+            || !(water_mol.is_finite() && water_mol > 0.0)
+        {
+            return Err(LabError::Invalid("dyeing paste sample".into()));
+        }
+        let ledger = ledger()?;
+        let elements = &self.chemistry.elements;
+        let stock = Reagent::AlizarinPaste.stock_id();
+        let sample = chemifacta_core::organic::OrganicLot::new(
+            Reagent::AlizarinPaste.material(),
+            "alizarin-works",
+            vec![
+                chemifacta_core::organic::OrganicComponent {
+                    record: dyeing::ALIZARIN.into(),
+                    phase: chemifacta_core::species::Phase::Solid,
+                    mol: alizarin_mol,
+                },
+                chemifacta_core::organic::OrganicComponent {
+                    record: dyeing::WATER.into(),
+                    phase: chemifacta_core::species::Phase::Liquid,
+                    mol: water_mol,
+                },
+            ],
+            Vec::new(),
+            &ledger,
+            elements,
+        )
+        .map_err(|e| LabError::Chemistry(e.to_string()))?;
+        let kg = sample
+            .mass_kg(&ledger, elements)
+            .map_err(|e| LabError::Chemistry(e.to_string()))?;
+        let alizarin_kg = alizarin_mol
+            * chemifacta_core::alizarin_works::molar_mass("C14H8O4", elements)
+                .map_err(|e| LabError::Chemistry(e.to_string()))?;
+        let paste = settings()?.dyestuffs.paste_alizarin_fraction;
+        if (alizarin_kg / kg - paste).abs() > 1e-4 {
+            return Err(LabError::Invalid("dyeing paste strength".into()));
+        }
+        let exchange = sample
+            .element_mol(&ledger, elements)
+            .map_err(|e| LabError::Chemistry(e.to_string()))?;
+        let merged = match b.organic_lots.remove(stock) {
+            Some(held) => held
+                .merged(&sample, &ledger, elements)
+                .map_err(|e| LabError::Chemistry(e.to_string()))?,
+            None => sample,
+        };
+        b.organic_lots.insert(stock.into(), merged);
+        let duration_s = settings()?.time.prepare_s;
+        r.warnings.push(Warning::Organic(Box::new(
+            crate::organic::OrganicEvaluation::ReceiveDyePaste {
+                alizarin_mol,
+                water_mol,
+                duration_s,
+                atmosphere_exchange_mol: exchange,
+            },
+        )));
+        self.advance(b, duration_s)?;
+        let balance = b
+            .instruments
+            .get(BALANCE)
+            .ok_or_else(|| LabError::MissingEquipment(BALANCE.into()))?;
+        r.measurements.push(crate::instruments::measure(
+            kg,
+            Unit::Kilogram,
+            stock,
+            BALANCE,
+            b.elapsed_s,
+            balance,
+            rng,
+        )?);
         Ok(())
     }
 

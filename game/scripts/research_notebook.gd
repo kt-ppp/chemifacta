@@ -1143,6 +1143,7 @@ static func operation_text(operation: Variant) -> String:
 		"TestWashingFastness": return str(TranslationServer.translate("dyeing_panel.op.washing_test"))
 		"TestRubbingFastness": return str(TranslationServer.translate("dyeing_panel.op.rubbing_test"))
 		"ObserveDye": return str(TranslationServer.translate("dyeing_panel.op.observe"))
+		"ReceiveDyePaste": return str(TranslationServer.translate("petroleum_lab.op.receive"))
 		# ELEC2c 「食塩の電気分解」: the tab's buttons.
 		"PrepareSaltBrine": return str(TranslationServer.translate("salt_panel.prepare_brine"))
 		"AssembleDiaphragmCell": return str(TranslationServer.translate("salt_panel.assemble"))

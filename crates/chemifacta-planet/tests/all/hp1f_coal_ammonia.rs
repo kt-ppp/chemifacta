@@ -56,7 +56,7 @@ fn planet() -> World {
     world
 }
 
-fn deposit(world: &World, n: RegionNumber, mineral: Mineral) -> (DepositId, Position) {
+pub(crate) fn deposit(world: &World, n: RegionNumber, mineral: Mineral) -> (DepositId, Position) {
     let d = world
         .region(n)
         .unwrap()
@@ -70,7 +70,7 @@ fn deposit(world: &World, n: RegionNumber, mineral: Mineral) -> (DepositId, Posi
 }
 
 /// The candidate point of region `n` with the most river water.
-fn wettest(world: &World, n: RegionNumber) -> (chemifacta_logistics::NodeId, Position) {
+pub(crate) fn wettest(world: &World, n: RegionNumber) -> (chemifacta_logistics::NodeId, Position) {
     let s = world.region(n).unwrap();
     let env = s.industry().environment();
     let grid = env.world_grid().unwrap();
@@ -88,11 +88,11 @@ fn wettest(world: &World, n: RegionNumber) -> (chemifacta_logistics::NodeId, Pos
         .unwrap()
 }
 
-struct Chains {
+pub(crate) struct Chains {
     mines: Vec<(RegionNumber, u64)>,
 }
 
-fn step(world: &mut World, chains: &Chains) {
+pub(crate) fn step(world: &mut World, chains: &Chains) {
     for &(n, id) in &chains.mines {
         world
             .with_region(n, |_, industry, _| {
@@ -135,7 +135,14 @@ fn lime_kiln(world: &mut World, n: RegionNumber, grams: u64) -> u64 {
         .unwrap()
 }
 
-fn send(world: &mut World, chains: &Chains, from: u8, to: u8, src: ShipmentSource, kg: f64) {
+pub(crate) fn send(
+    world: &mut World,
+    chains: &Chains,
+    from: u8,
+    to: u8,
+    src: ShipmentSource,
+    kg: f64,
+) {
     let route = [RouteKind::Road, RouteKind::Sea]
         .into_iter()
         .find(|&k| {
@@ -156,7 +163,7 @@ fn send(world: &mut World, chains: &Chains, from: u8, to: u8, src: ShipmentSourc
 
 /// Region 2's soda ash shipped to region 3, whose coal mine, limestone,
 /// lime kiln and coke ovens run.
-fn coal_supplies() -> (World, Chains) {
+pub(crate) fn coal_supplies() -> (World, Chains) {
     let mut world = planet();
     world
         .build_factory_design(

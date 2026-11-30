@@ -1789,6 +1789,10 @@ impl Lab {
                 rng,
             )?,
             Operation::ObserveDye { target } => self.observe_dye(b, target, r)?,
+            Operation::ReceiveDyePaste {
+                alizarin_mol,
+                water_mol,
+            } => self.receive_dye_paste(b, *alizarin_mol, *water_mol, r, rng)?,
             Operation::PrepareSaltBrine {
                 solvent,
                 solvent_kg,

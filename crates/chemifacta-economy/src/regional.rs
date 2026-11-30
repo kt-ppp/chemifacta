@@ -1416,7 +1416,7 @@ pub struct LotDispatch {
 }
 /// MET1d-3: the works items that may go to another region (fuel and pig
 /// iron; decision 2).
-pub const SHIPPABLE_WORKS_ITEMS: [&str; 26] = [
+pub const SHIPPABLE_WORKS_ITEMS: [&str; 28] = [
     works::CHARCOAL,
     works::COKE,
     works::PIG_IRON,
@@ -1444,6 +1444,9 @@ pub const SHIPPABLE_WORKS_ITEMS: [&str; 26] = [
     works::PARAFFIN_WAX,
     works::NAPHTHA,
     works::HEAVY_OIL,
+    // ORG1f: the cake from the tar distillery at the coke ovens, and the dye.
+    works::CRUDE_ANTHRACENE,
+    works::ALIZARIN_PASTE,
 ];
 /// MET1d-3: the shipment cargo of a warehouse lot's material (None: not
 /// shipped).

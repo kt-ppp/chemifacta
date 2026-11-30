@@ -36,6 +36,11 @@ pub fn fertilizer_feedstock(feed: crate::FertilizerFeedstock) -> &'static str {
     }
 }
 /// FAT1d: feedstock purchases and soap sales / works construction.
+/// ORG1f: the merchants' chemicals of the alizarin works (the items' names
+/// of docs/design/org1-organic.md).
+pub const LEDGER_DICHROMATE: &str = "重クロム酸カリ";
+pub const LEDGER_FUMING_ACID: &str = "発煙硫酸";
+pub const LEDGER_CHLORATE: &str = "塩素酸カリ";
 pub const LEDGER_TALLOW: &str = "獣脂";
 pub const LEDGER_COCONUT_OIL: &str = "ヤシ油";
 pub const LEDGER_SOAP: &str = "石けん";
