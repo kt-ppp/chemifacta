@@ -1207,6 +1207,12 @@ pub enum Operation {
     NitricObserve {
         target: String,
     },
+    /// HP1e-3: pour a nitric acid lot into another, collecting acid in one
+    /// receiver (the hydrometer needs 100 mL).
+    NitricPour {
+        from: String,
+        into: String,
+    },
     /// Per-vessel selection for the opt-in M3c adapter. Recorded and replayed.
     ConfigureEquilibrium {
         vessel: String,

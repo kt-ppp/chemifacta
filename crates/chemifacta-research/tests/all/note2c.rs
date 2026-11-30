@@ -1270,3 +1270,143 @@ fn a_stage_count_follows_its_strength_readings() {
         "{first:?} {second:?}"
     );
 }
+
+/// HP1e-3: the nitric bench's titration is a direct one: its burette titre
+/// and the acid fraction worked from it need a blank of the same run; two
+/// retort runs are independent samples, and poured acid keeps both its
+/// makings.
+#[test]
+fn a_nitric_titration_needs_the_same_runs_blank() {
+    use chemifacta_lab::nitric::{
+        ACID_FRACTION, BURETTE, DRIED_SODA_NITRE, SULFURIC_ACID, nitric_lab,
+    };
+    let retort = |kg: f64, tag: &str| Operation::NitricRetort {
+        nitre: DRIED_SODA_NITRE.into(),
+        nitre_kg: kg,
+        acid: SULFURIC_ACID.into(),
+        acid_kg: kg * 1.03,
+        pot_temperature_k: 523.15,
+        condenser_temperature_k: 288.15,
+        distillate_into: format!("acid{tag}"),
+        cake_into: format!("cake{tag}"),
+        gas_into: format!("fumes{tag}"),
+    };
+    let titrate = Operation::NitricTitrate {
+        lot: "acid1".into(),
+        sample_kg: 0.001,
+    };
+    let run = |seed: u64, blank: bool| {
+        let mut lab = nitric_lab(seed).unwrap();
+        lab.execute(retort(0.2, "1")).unwrap();
+        lab.execute(titrate.clone()).unwrap();
+        if blank {
+            lab.execute(Operation::Blank {
+                of: Box::new(titrate.clone()),
+            })
+            .unwrap();
+        }
+        lab.record()
+    };
+    let datum = |notebook: &Notebook, id: u64, step: usize, instrument: &str| {
+        let record = notebook.record(RecordId(id)).unwrap();
+        let index = record.steps[step]
+            .report
+            .measurements
+            .iter()
+            .position(|m| m.instrument == instrument)
+            .unwrap();
+        EvidenceRef {
+            record: RecordId(id),
+            step,
+            datum: DatumRef::Measurement(index),
+        }
+    };
+    let measurand = |notebook: &Notebook, source: EvidenceRef| {
+        chemifacta_research::verification::measurand(
+            notebook.record(source.record).unwrap(),
+            source.step,
+            source.datum,
+        )
+        .unwrap()
+    };
+    for instrument in [ACID_FRACTION, BURETTE] {
+        let mut notebook = Notebook::default();
+        notebook
+            .add_claim(ClaimId(1), "レトルトの酸の濃さ".into())
+            .unwrap();
+        insert(&mut notebook, 1, 1, &run(21, false));
+        let base = datum(&notebook, 1, 1, instrument);
+        assert_eq!(
+            measurand(&notebook, base).1,
+            chemifacta_research::verification::Technique::Titrimetry
+        );
+        assert!(matches!(
+            notebook.record(RecordId(1)).unwrap().steps[0].operation,
+            PlayerOperation::NitricRetort { .. }
+        ));
+        link(&mut notebook, 1, base, EvidenceRole::Observation);
+        notebook
+            .set_hypothesis(ClaimId(1), Some("同じ蒸留なら同じ濃さ".into()))
+            .unwrap();
+        let first = reading(&notebook, base);
+        let width = notebook.widest_prediction(first.value, Some(base)).unwrap();
+        notebook
+            .register_prediction(
+                ClaimId(1),
+                Prediction {
+                    id: PredictionId(1),
+                    statement: "次の蒸留も同じ".into(),
+                    expected: ExpectedOutcome::Measurement(Quantity {
+                        value: first.value,
+                        unit: if instrument == BURETTE {
+                            QuantityUnit::CubicMetre
+                        } else {
+                            QuantityUnit::Fraction
+                        },
+                        standard_uncertainty: width / 2.0,
+                        maximum_error: width,
+                    }),
+                },
+            )
+            .unwrap();
+        insert(&mut notebook, 2, 2, &run(22, true));
+        let read = datum(&notebook, 2, 1, instrument);
+        let candidates = notebook
+            .control_candidates(ClaimId(1), PredictionId(1), read)
+            .unwrap();
+        let [blank] = &candidates[..] else {
+            panic!("{instrument}: {candidates:?}")
+        };
+        assert_eq!(blank.source, datum(&notebook, 2, 2, instrument));
+        let mut bare = notebook.clone();
+        let assessment = link(&mut bare, 2, read, validation(None));
+        assert_eq!(
+            limits_of(&assessment, 2),
+            [EvidenceLimitation::MissingBlank],
+            "{instrument}"
+        );
+        let assessment = link(&mut notebook, 2, read, validation(Some(blank.clone())));
+        assert_eq!(
+            assessment.stage,
+            KnowledgeStage::Verified,
+            "{instrument}: {assessment:?}"
+        );
+    }
+    // Poured acid has both retorts in its history.
+    let mut lab = nitric_lab(23).unwrap();
+    for op in [
+        retort(0.2, "1"),
+        retort(0.2, "2"),
+        Operation::NitricPour {
+            from: "acid2".into(),
+            into: "acid1".into(),
+        },
+        titrate.clone(),
+    ] {
+        lab.execute(op).unwrap();
+    }
+    let record = NotebookRecord::from_lab(&lab.record(), metadata(1, 1)).unwrap();
+    let steps = &record.lineage.as_ref().unwrap().steps;
+    assert_eq!(steps[&3].preparations.len(), 2, "{:?}", steps[&3]);
+    assert!(steps[&0].preparations.len() == 1 && steps[&1].preparations.len() == 1);
+}

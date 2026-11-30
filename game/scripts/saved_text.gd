@@ -52,6 +52,8 @@ const WORK_PANELS := {
 	"high-pressure": "hp_panel.title",
 	# POLY1b-2 「高分子の実験」 (the rubber tab's work).
 	"rubber": "polymer_panel.title",
+	# HP1e-3: the nitric tab's work is the acid and fertilizer screen's.
+	"nitric": "fertilizer_panel.title",
 }
 const WORK_ACTIONS := {
 	"distill": "recovery_panel.ready.button_3",
@@ -152,6 +154,17 @@ const WORK_ACTIONS := {
 	"hp_analyse": "hp_panel.op.analyse",
 	"hp_weigh": "organic_panel.weigh",
 	"hp_observe": "ceramics_panel.observe",
+	# HP1e-3 「硝酸」.
+	"nitric_retort": "nitric_panel.op.retort",
+	"nitric_oxidize": "nitric_panel.op.oxidize",
+	"nitric_absorb": "nitric_panel.op.absorb",
+	"nitric_soda": "nitric_panel.op.soda",
+	"nitric_titrate": "nitric_panel.op.titrate",
+	"nitric_hydrometer": "nitric_panel.op.hydrometer",
+	"nitric_pour": "nitric_panel.op.pour",
+	"nitric_vent": "nitric_panel.op.vent",
+	"nitric_weigh": "nitric_panel.op.weigh",
+	"nitric_observe": "nitric_panel.op.observe",
 	# POLY1b-2 「高分子の実験」のゴム.
 	"rubber_cure": "rubber_panel.work.cure",
 	"rubber_assay": "rubber_panel.work.assay",
@@ -263,6 +276,15 @@ const HP_TITRATE := "アンモニアの滴定"
 const HP_WATER := "水分の測定"
 const HP_ANALYSE := SALT_GAS
 const HP_PREDICTION_AMMONIA := "予測するアンモニア {value} %（出口のガス）"
+## HP1e-3: the nitric acid bench's record methods and prediction originals
+## (crates/chemifacta-research/src/saved.rs). The titration's and the
+## hydrometer's originals are the evidence rationales too; the hydrometer's
+## is the organic bench's gravity measurement.
+const NITRIC_RETORT := "硝酸の蒸留（{temperature} ℃）"
+const NITRIC_OXIDATION := "アンモニアの酸化"
+const NITRIC_TITRATE := "硝酸の滴定"
+const NITRIC_HYDROMETER := ORGANIC_GRAVITY
+const NITRIC_PREDICTION := "予測する硝酸 {value} %"
 ## POLY1b-2: the rubber bench's record methods, rationale and prediction
 ## originals (crates/chemifacta-research/src/saved.rs).
 const RUBBER_CURE := "加硫（{temperature} ℃・{minutes} 分）"
@@ -355,6 +377,9 @@ const EXACT := {
 	# HP1c.
 	HP_TITRATE: "saved_text.hp.titrate",
 	HP_WATER: "saved_text.hp.water",
+	# HP1e-3.
+	NITRIC_OXIDATION: "saved_text.nitric.oxidation",
+	NITRIC_TITRATE: "saved_text.nitric.titrate",
 	# POLY1b-2.
 	RUBBER_ASSAY: "saved_text.rubber.assay",
 	RUBBER_TRIAL: "saved_text.rubber.trial",
@@ -491,6 +516,8 @@ const TEMPLATES := [
 	[SALT_PREDICTION_EFFICIENCY, "saved_text.salt.prediction_efficiency", {}],
 	[HP_SYNTHESIS, "saved_text.hp.synthesis", {"pressure": "integer", "temperature": "integer"}],
 	[HP_PREDICTION_AMMONIA, "saved_text.hp.prediction_ammonia", {}],
+	[NITRIC_RETORT, "saved_text.nitric.retort", {"temperature": "integer"}],
+	[NITRIC_PREDICTION, "saved_text.nitric.prediction", {}],
 	[RUBBER_CURE, "saved_text.rubber.cure", {"temperature": "integer", "minutes": "integer"}],
 	[RUBBER_PREDICTION_SULPHUR, "saved_text.rubber.prediction_sulphur", {}],
 ]
@@ -576,6 +603,11 @@ static func rubber_prediction_sulphur(percent: float) -> String:
 ## HP1c: the stored statement of an off-gas ammonia prediction (%).
 static func hp_prediction_ammonia(percent: float) -> String:
 	return HP_PREDICTION_AMMONIA.format({"value": "%.1f" % percent})
+
+
+## HP1e-3: the stored statement of a nitric acid strength prediction (%).
+static func nitric_prediction(percent: float) -> String:
+	return NITRIC_PREDICTION.format({"value": "%.1f" % percent})
 
 
 static func process_purpose(scale: String) -> String:

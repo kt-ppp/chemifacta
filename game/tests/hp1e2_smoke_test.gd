@@ -311,6 +311,11 @@ func run() -> void:
 	for limit: String in ["nitre", "sulfuric_acid", "ammonia", "fuel"]:
 		var cut: Array = panel_script.reason_lines({"kind": "nitric_works", "status": "running", "last": {"nitric": {"limit": limit}}}, 0)
 		check(cut.size() == 1 and str(cut[0][0]) == tr("works.nitric.reduced"), "reduced day sentence " + limit)
+	var short_money: Array = panel_script.reason_lines({"kind": "nitric_works", "status": "running", "last": {"nitric": {"limit": "funds"}}}, 0)
+	check(short_money.size() == 1 and str(short_money[0][0]) == tr("works.nitric.reduced_funds"), "reduced day sentence funds")
+	for entry: Array in [["nitric_works", "nitric"], ["chlor_alkali_works", "chlor_alkali"], ["ammonia_works", "ammonia"]]:
+		var wet: Array = panel_script.reason_lines({"kind": entry[0], "status": "running", "last": {entry[1]: {"limit": "water"}}}, 0)
+		check(wet.size() == 1 and str(wet[0][0]) == tr("works.reduced.water"), entry[0] + " reduced by the river sentence")
 	for kind: String in ["chlor_alkali_works", "ammonia_works", "nitric_works"]:
 		var dry: Array = panel_script.reason_lines({"kind": kind, "status": "stopped", "reason": "no_water"}, 0)
 		check(dry.size() == 1 and str(dry[0][0]) == tr("works.reason.water_short"), kind + " short water sentence")

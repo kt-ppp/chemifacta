@@ -907,6 +907,9 @@ func _notebook_result(response: Dictionary) -> Dictionary:
 static func record_is_organic(record: Dictionary) -> bool:
 	var method := str(record.metadata.get("method", ""))
 	var panel_name := SavedText.WORK_PANEL_NAME.format({"panel": KEY, "action": ""})
+	# HP1e-3: the nitric bench names its hydrometer records the same.
+	if method == SavedText.ORGANIC_GRAVITY and load("res://scripts/nitric_view.gd").record_is_nitric(record):
+		return false
 	if method.begins_with(panel_name) or method in [SavedText.ORGANIC_SPIRIT, SavedText.ORGANIC_STAGES, SavedText.ORGANIC_GRAVITY]:
 		return true
 	return method.begins_with(SavedText.ORGANIC_TAR.split("{")[0])

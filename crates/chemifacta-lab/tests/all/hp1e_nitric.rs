@@ -459,3 +459,111 @@ fn times_follow_the_apparatus() {
         None
     );
 }
+
+#[test]
+fn acid_is_poured_together_until_the_hydrometer_floats() {
+    let mut lab = nitric_lab(11).unwrap();
+    run(&mut lab, retort(0.12, 523.15, "1"));
+    run(&mut lab, retort(0.12, 523.15, "2"));
+    let float = Operation::NitricHydrometer {
+        lot: "acid1".into(),
+        temperature_k: 288.15,
+    };
+    assert_eq!(refused(&mut lab, float.clone()), "sample_too_small");
+    let pour = |from: &str, into: &str| Operation::NitricPour {
+        from: from.into(),
+        into: into.into(),
+    };
+    assert_eq!(refused(&mut lab, pour("acid1", "acid1")), "occupied");
+    assert_eq!(refused(&mut lab, pour(WATER, "acid1")), "not_nitric_acid");
+    assert_eq!(refused(&mut lab, pour("acid1", WATER)), "not_nitric_acid");
+    let e = ElementTable::builtin().unwrap();
+    let held = |lab: &Lab| {
+        ["acid1", "acid2"]
+            .iter()
+            .filter_map(|id| lab.state().lots.get(*id))
+            .map(|lot| lot.element_mol(&e).unwrap())
+            .fold(
+                std::collections::BTreeMap::<String, f64>::new(),
+                |mut sum, part| {
+                    for (k, v) in part {
+                        *sum.entry(k).or_default() += v;
+                    }
+                    sum
+                },
+            )
+    };
+    let before = held(&lab);
+    let mass = lot_kg(&lab, "acid1") + lot_kg(&lab, "acid2");
+    run(&mut lab, pour("acid2", "acid1"));
+    assert!(!lab.state().lots.contains_key("acid2"));
+    assert!((lot_kg(&lab, "acid1") - mass).abs() < 1e-12);
+    for (element, mol) in held(&lab) {
+        assert!((mol - before[&element]).abs() < 1e-12, "{element}");
+    }
+    let r = run(&mut lab, float);
+    assert!(
+        r.measurements
+            .iter()
+            .any(|m| m.instrument == DENSITY_FRACTION)
+    );
+    let back: ExperimentRecord =
+        serde_json::from_str(&serde_json::to_string(&lab.record()).unwrap()).unwrap();
+    assert_eq!(
+        serde_json::to_string(Lab::replay(&back).unwrap().state()).unwrap(),
+        serde_json::to_string(lab.state()).unwrap()
+    );
+}
+
+#[test]
+fn a_titration_has_its_blank_even_when_it_used_the_sample_up() {
+    let mut lab = nitric_lab(12).unwrap();
+    run(&mut lab, oxidize(0.01, 0.10, electric(), ""));
+    run(&mut lab, absorb("gas", 6, 0.0012, 0.05, "-small"));
+    let kg = lot_kg(&lab, "weak-small");
+    assert!(kg < 0.002, "{kg}");
+    let whole = titrate("weak-small", kg);
+    let r = run(&mut lab, whole.clone());
+    assert!(!lab.state().lots.contains_key("weak-small"));
+    let sample = named(&r, ACID_FRACTION).value;
+    assert!(sample > 0.1, "{sample}");
+    let blank = Operation::Blank {
+        of: Box::new(whole),
+    };
+    let held = serde_json::to_string(&lab.state().lots).unwrap();
+    let before = lab.state().elapsed_s;
+    let r = lab.execute(blank).unwrap();
+    // Nothing is used up; the blank takes the titration's time.
+    assert_eq!(held, serde_json::to_string(&lab.state().lots).unwrap());
+    assert!(
+        (lab.state().elapsed_s - before - operation_seconds(&titrate("x", kg)).unwrap()).abs()
+            < 1e-6
+    );
+    let instruments: Vec<&str> = r
+        .measurements
+        .iter()
+        .map(|m| m.instrument.as_str())
+        .collect();
+    assert_eq!(instruments, [nitric::BURETTE, ACID_FRACTION]);
+    for m in &r.measurements {
+        within(m, 0.0);
+    }
+    // A blank of a titration not run takes its kind from the sample.
+    run(&mut lab, retort(0.2, 523.15, ""));
+    let r = lab
+        .execute(Operation::Blank {
+            of: Box::new(titrate("cake", 0.004)),
+        })
+        .unwrap();
+    assert!(
+        r.measurements
+            .iter()
+            .any(|m| m.instrument == FREE_ACID_FRACTION)
+    );
+    let back: ExperimentRecord =
+        serde_json::from_str(&serde_json::to_string(&lab.record()).unwrap()).unwrap();
+    assert_eq!(
+        serde_json::to_string(Lab::replay(&back).unwrap().state()).unwrap(),
+        serde_json::to_string(lab.state()).unwrap()
+    );
+}

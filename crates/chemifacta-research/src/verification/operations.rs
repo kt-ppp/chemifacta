@@ -619,6 +619,56 @@ pub fn operation_facts(op: &P) -> OperationFacts {
         P::AssayCombinedSulphur {
             lot, extract_to, ..
         } => f(PORTION).samples([lot]).products([extract_to]),
+        // --- nitric acid (HP1e) --------------------------------------------
+        P::NitricRetort {
+            nitre,
+            acid,
+            distillate_into,
+            cake_into,
+            gas_into,
+            ..
+        } => f(Making).samples([nitre]).reagents([acid]).products([
+            distillate_into,
+            cake_into,
+            gas_into,
+        ]),
+        P::NitricOxidizeAmmonia {
+            ammonia,
+            gas_into,
+            water_into,
+            ..
+        } => f(Making)
+            .samples([ammonia])
+            .products([gas_into, water_into]),
+        P::NitricAbsorbGas {
+            gas,
+            absorbent,
+            acid_into,
+            tail_into,
+            ..
+        } => f(Making)
+            .samples([gas])
+            .reagents([absorbent])
+            .products([acid_into, tail_into])
+            .emptied([gas]),
+        P::NitricSodaBottle {
+            gas,
+            soda,
+            water,
+            liquor_into,
+            gas_into,
+            ..
+        } => f(Making)
+            .samples([gas])
+            .reagents([soda, water])
+            .products([liquor_into, gas_into])
+            .emptied([gas]),
+        P::NitricTitrate { lot, .. } => f(PORTION).samples([lot]),
+        P::NitricHydrometer { lot, .. } | P::NitricWeighLot { lot } => f(READ).samples([lot]),
+        P::NitricObserve { target } => f(READ).samples([target]),
+        P::NitricVentGas { gas } => f(Setup).emptied([gas]),
+        // The whole lot goes into the other.
+        P::NitricPour { from, into } => f(Moving).samples([from]).products([into]).emptied([from]),
         P::ModelConfiguration => f(Setup),
         P::Blank { .. } => f(Blank),
     }

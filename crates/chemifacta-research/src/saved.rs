@@ -243,6 +243,17 @@ pub fn rubber_cure(temperature_c: &str, minutes: &str) -> String {
     )
 }
 
+/// HP1e-3: the nitric acid bench's record methods. The titration's and the
+/// hydrometer's originals are the evidence rationales too.
+pub const NITRIC_RETORT: &str = "硝酸の蒸留（{temperature} ℃）";
+pub const NITRIC_OXIDATION: &str = "アンモニアの酸化";
+pub const NITRIC_TITRATE: &str = "硝酸の滴定";
+pub const NITRIC_HYDROMETER: &str = "比重の測定";
+
+pub fn nitric_retort(pot_c: f64) -> String {
+    chemifacta_core::saved_text::fill(NITRIC_RETORT, &[("temperature", &format!("{pot_c:.0}"))])
+}
+
 /// ORG1d-2 (org1d2-screens.md 研究ノート): the methods of the dyeing bench's
 /// records, stored as these originals. `{fibre}` (`wool`, `cotton`),
 /// `{mordant}` (`none`, `alum`, `iron`) and `{dyestuff}` (`madder`,

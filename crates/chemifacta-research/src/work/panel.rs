@@ -16,7 +16,7 @@ use super::{Result, error, materials, time};
 use crate::require;
 
 /// Panels whose sessions can be deferred (their export JSON is opaque here).
-pub const PANELS: [&str; 13] = [
+pub const PANELS: [&str; 14] = [
     "recovery",
     "preheater",
     "sulfuric",
@@ -30,6 +30,7 @@ pub const PANELS: [&str; 13] = [
     "dyeing",
     "high-pressure",
     "rubber",
+    "nitric",
 ];
 /// Largest panel export kept in a job (the panels' own save limit).
 pub const MAXIMUM_PANEL_BYTES: usize = 8 * 1024 * 1024;
@@ -291,6 +292,9 @@ pub(super) fn record_method(panel: &str, ops: &[&Operation], details: &[String])
     }
     if panel == "rubber" {
         return rubber_method(ops);
+    }
+    if panel == "nitric" {
+        return nitric_method(ops, details);
     }
     if panel == "dyeing" {
         return dyeing_method(ops, details);
@@ -573,6 +577,30 @@ fn rubber_method(ops: &[&Operation]) -> Option<String> {
     }
 }
 
+/// HP1e-3: the stored method of a nitric acid record: its first retort run
+/// (named by the pot temperature as set), ammonia oxidation, titration of
+/// nitric acid or hydrometer reading; `None` (the work's name) for the
+/// towers, pouring, titrating sulfuric acid or nitre cake, weighing or
+/// looking only.
+fn nitric_method(ops: &[&Operation], details: &[String]) -> Option<String> {
+    use crate::saved;
+    let mut titrations = details.iter();
+    ops.iter().find_map(|op| match op {
+        Operation::NitricRetort {
+            pot_temperature_k, ..
+        } => Some(saved::nitric_retort(pot_temperature_k - 273.15)),
+        Operation::NitricOxidizeAmmonia { .. } => Some(saved::NITRIC_OXIDATION.to_owned()),
+        Operation::NitricTitrate { .. } => titrations
+            .next()
+            .is_some_and(|d| d == NITRIC_ACID_DETAIL)
+            .then(|| saved::NITRIC_TITRATE.to_owned()),
+        Operation::NitricHydrometer { .. } => Some(saved::NITRIC_HYDROMETER.to_owned()),
+        _ => None,
+    })
+}
+
+const NITRIC_ACID_DETAIL: &str = "acid";
+
 /// What a record's name needs from the bench after a step: the anode key
 /// (`carbon`, `magnetite`) of the salt cell a run passed current through,
 /// `fibre,mordant,dyestuff` of a dyed cloth, or `atm,celsius` of a
@@ -581,6 +609,20 @@ fn rubber_method(ops: &[&Operation]) -> Option<String> {
 pub(super) fn step_detail(op: &Operation, after: &Bench, result: &StepResult) -> Option<String> {
     use chemifacta_core::electro::chlor_alkali::AnodeMaterial;
     match op {
+        // Whether the sample titrated was nitric acid (by what was worked
+        // out, as the player sees it).
+        Operation::NitricTitrate { .. } => Some(
+            if result
+                .measurements
+                .iter()
+                .any(|m| m.instrument == chemifacta_lab::nitric::ACID_FRACTION)
+            {
+                NITRIC_ACID_DETAIL
+            } else {
+                "other"
+            }
+            .to_owned(),
+        ),
         Operation::HpRunSynthesisTube {
             bed_temperature_k, ..
         } => result.warnings.iter().find_map(|w| match w {
