@@ -75,7 +75,7 @@ scope = "U.S. government work of 1922. Only Table VI is transcribed."
 
 [[sources]]
 id = "greenwood-industrial-gases-1919"
-citation = "H.C. Greenwood, Industrial Gases (D. Van Nostrand, 1919): composition of water gas, printed p.156; Table 22, Linde-Frank-Caro hydrogen plants (from Sander, Z. angew. Chem. 1912, 2401), printed p.174"
+citation = "H.C. Greenwood, Industrial Gases (D. Van Nostrand, 1919): composition of water gas, printed p.156; Table 22, Linde-Frank-Caro hydrogen plants (from Sander, Z. angew. Chem. 1912, 2401), printed p.174; estimation of carbon monoxide, printed pp.254-255"
 url = "https://archive.org/details/industrialgases00greerich"
 retrieved = "2026-11-30"
 revision = "Internet Archive scan industrialgases00greerich; sha256 of its OCR text, values read from the page images"
@@ -83,7 +83,7 @@ sha256 = "446fd04b376fad80335cc48648d5f8bfc6374f99e56023e9bde8bbe1b2bb0a4f"
 permission = "cleared"
 terms_quote = "\"possible-copyright-status\": \"NOT_IN_COPYRIGHT\""
 terms_url = "https://archive.org/metadata/industrialgases00greerich"
-scope = "Published 1919; the author died in 1919. Only the water gas composition and Table 22 are transcribed."
+scope = "Published 1919; the author died in 1919. Only the water gas composition, Table 22 and two figures of the carbon monoxide estimation are transcribed."
 
 [[properties]]
 id = "coalgas.nasa.carbon_monoxide.coefficients"
@@ -403,4 +403,36 @@ legacy = false
 model = "parameters"
 values = [2500.0, 110.0, 8800.0, 350.0, 44000.0, 1700.0]
 notes = "Pairs per plant size; the coke's composition and the gas volume's temperature are not given."
+[properties.validity]
+
+[[properties]]
+id = "coalgas.greenwood1919.cuprous_chloride.lower_limit"
+record = "species.legacy_052"
+quantity = "analysis_lower_limit"
+unit = "mole fraction"
+source = "greenwood-industrial-gases-1919"
+locator = "Greenwood p.254"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [0.0025]
+notes = "Useful lower limit of the cuprous chloride absorption, about 0.25 % CO (read from the page image)."
+[properties.validity]
+
+[[properties]]
+id = "coalgas.greenwood1919.iodine_pentoxide.accuracy"
+record = "species.legacy_052"
+quantity = "analysis_accuracy"
+unit = "mole fraction"
+source = "greenwood-industrial-gases-1919"
+locator = "Greenwood p.255"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [0.0001]
+notes = "Iodine pentoxide at about 160 C, measuring the CO2 formed (the iodine removed: hydrogen is a little oxidized too): accurate without special precautions to about 0.01 %, given an accurate CO2 estimation (read from the page image)."
 [properties.validity]

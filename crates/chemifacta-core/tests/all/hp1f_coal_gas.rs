@@ -516,3 +516,63 @@ fn the_train_makes_synthesis_gas_and_reports_the_coke_per_tonne() {
     let coke_t = coke_kg / 1000.0 / tonne;
     assert!((1.2..2.0).contains(&coke_t), "coke {coke_t}");
 }
+
+/// HP1f-1.1: the works' template per kg of coke, reported per tonne of
+/// ammonia (not fitted to any works' figure).
+#[test]
+fn the_coal_works_template_closes_and_reports_per_tonne() {
+    use chemifacta_core::high_pressure::{
+        coal_plant::{CokeComposition, template},
+        compression::Drive,
+        plant::PlantConditions,
+    };
+    let coke = CokeComposition::reference().unwrap();
+    let at = |pressure_atm, bed_c| PlantConditions {
+        pressure_atm,
+        bed_c,
+    };
+    for conditions in [at(200, 500), at(100, 450), at(300, 550)] {
+        let started = std::time::Instant::now();
+        let t = template(conditions, coke).unwrap();
+        let solved = started.elapsed();
+        let elements = el();
+        let kg = t.ammonia_kg_per_kg_coke(&elements).unwrap();
+        let per_t = 1.0 / kg;
+        let mol = |n: f64, f: &str| n * molar_mass_kg(f, &elements).unwrap() * per_t;
+        let electric = t.drive_energy(Drive::Electric).unwrap().electric_j / 3.6e6 * per_t * 1000.0;
+        let engine = t.drive_energy(Drive::Steam).unwrap().steam_kg * per_t;
+        println!(
+            "{} atm {} C: coke {:.3} t/t, producer share {:.3}, process steam {:.2} t/t, engine steam {:.2} t/t or {:.0} kWh/t, wash water {:.0} t/t, NaOH {:.1} kg/t, CO in {:.4} %, outlet NH3 {:.1} %, shift out {:.0} C, solved in {:?}",
+            conditions.pressure_atm,
+            conditions.bed_c,
+            per_t,
+            t.producer_share,
+            t.process_steam_kg(&elements).unwrap() * per_t / 1.0,
+            engine,
+            electric,
+            mol(t.scrub_water_mol, "H2O"),
+            mol(2.0 * t.caustic_co2_mol, "NaOH") * 1000.0,
+            100.0 * t.makeup_co_fraction,
+            100.0 * t.outlet_ammonia_fraction,
+            t.shift_outlet_k - C,
+            solved,
+        );
+        close(t.makeup_h2_per_n2, 3.0, 1e-8, "H2:N2");
+        assert!(t.makeup_co_fraction <= 2.0e-4);
+        // Between the theory of the shift (0.53 t carbon) and the works'
+        // 2.5 t.
+        assert!((1.0..3.0).contains(&per_t), "coke {per_t}");
+        // The same coke gives the same template.
+        let again = template(conditions, coke).unwrap();
+        assert_eq!(*t, *again);
+    }
+    assert_eq!(
+        template(at(99, 500), coke).map(|_| ()).unwrap_err(),
+        HpError::Refused(Refusal::PressureRange)
+    );
+    // A coke with half its carbon as other matter still closes.
+    let mut poor = coke;
+    poor.carbon_mol_per_kg *= 0.5;
+    let t = template(at(200, 500), poor).unwrap();
+    assert!(t.ammonia_kg_per_kg_coke(&el()).unwrap() > 0.0);
+}

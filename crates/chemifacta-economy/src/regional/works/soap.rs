@@ -281,7 +281,7 @@ pub(super) fn salt_lot(stock: &Stock) -> Result<Lot> {
     reagent_lot_from_stock(stock, "material.salt", "salt", false)
 }
 
-fn soap_soda_lot(stock: &Stock) -> Result<Lot> {
+pub(super) fn soap_soda_lot(stock: &Stock) -> Result<Lot> {
     reagent_lot_from_stock(stock, MATERIAL_SODA_ASH, "soda-ash", true)
 }
 

@@ -330,12 +330,12 @@ func run() -> void:
 		await shot("hp1d-catalyst.png")
 
 	# Steam drive: the steam row instead of the current.
-	check(session.call("set_ammonia_works_in", region.session, PLANT, nh3_id, 200, 500, "steam").get("ok", false), "to steam")
+	check(session.call("set_ammonia_works_in", region.session, PLANT, nh3_id, 200, 500, "steam", "electrolysis").get("ok", false), "to steam")
 	_advance(session, 2)
 	inv = await _details(nh3_id)
 	_starts(inv, "WorksNh3Steam_%d" % nh3_id, "works.ammonia.steam_line")
 	check(inv.find_child("WorksNh3Power_%d" % nh3_id, true, false) == null, "no current row with steam")
-	check(session.call("set_ammonia_works_in", region.session, PLANT, nh3_id, 200, 500, "electric").get("ok", false), "back to electric")
+	check(session.call("set_ammonia_works_in", region.session, PLANT, nh3_id, 200, 500, "electric", "electrolysis").get("ok", false), "back to electric")
 	_advance(session, 10)
 
 	# 「硫安工場」 with 「原料」「液体アンモニア」.

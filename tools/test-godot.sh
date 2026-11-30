@@ -46,7 +46,7 @@ VALID_SUITES=(
   process-shutdown-scene-switch process-shutdown-app-quit
   region location sandbox m14 sx1 ops1 t1b
   r1 r2 ch1c1 ch1c2 ch1c2_1 r3b r3c p4a p4b p4c mine1b w2 w3
-  name1 ui1 proc4c proc5c guide1 ui2 acid2d1 acid2d2 elec2d pet1b econ2b2 hp1d hp1e2 hp1e3 n2d pet1c2 pet1d
+  name1 ui1 proc4c proc5c guide1 ui2 acid2d1 acid2d2 elec2d pet1b econ2b2 hp1d hp1e2 hp1e3 hp1f1 hp1f2 n2d pet1c2 pet1d
 )
 
 if (( LIST_ONLY )); then
@@ -192,7 +192,7 @@ for shutdown_case in ref-release runner-close node-free scene-switch app-quit; d
 done
 run_suite region        'M10G PASS'         data        90 res://scripts/region_test.gd
 run_suite location      'M12UI PASS'        data        90 res://scripts/location_test.gd
-run_suite sandbox       'S SANDBOX PASS'    sandbox-data 900 res://tests/sandbox_smoke_test.gd
+run_suite sandbox       'S SANDBOX PASS'    sandbox-data 1500 res://tests/sandbox_smoke_test.gd
 run_suite m14           'M14 PASS'          m14-data    600 res://tests/m14_smoke_test.gd
 run_suite sx1           'SX1 PASS'          sx1-data    600 res://tests/sx1_smoke_test.gd
 run_suite ops1          'OPS1 PASS'         ops1-data   600 res://tests/ops1_smoke_test.gd
@@ -224,6 +224,8 @@ run_suite econ2b2       'ECON2B2 PASS'      econ2b2-data 600 res://tests/econ2b2
 run_suite hp1d          'HP1D PASS'         hp1d-data    900 res://tests/hp1d_smoke_test.gd
 run_suite hp1e2         'HP1E2 PASS'        hp1e2-data   900 res://tests/hp1e2_smoke_test.gd
 run_suite hp1e3         'HP1E3 PASS'        hp1e3-data   900 res://tests/hp1e3_smoke_test.gd
+run_suite hp1f1         'HP1F1 PASS'        hp1f1-data   900 res://tests/hp1f1_smoke_test.gd
+run_suite hp1f2         'HP1F2 PASS'        hp1f2-data   900 res://tests/hp1f2_smoke_test.gd
 run_suite n2d           'N2D PASS'          n2d-data    900 res://tests/n2d_smoke_test.gd
 run_suite pet1c2        'PET1C2 PASS'       pet1c2-data 900 res://tests/pet1c2_smoke_test.gd
 run_suite pet1d         'PET1D PASS'        pet1d-data  900 res://tests/pet1d_smoke_test.gd

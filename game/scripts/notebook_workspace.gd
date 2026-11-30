@@ -27,6 +27,9 @@ var chlor_alkali: RefCounted
 var dyeing: RefCounted
 ## HP1c: the high-pressure bench.
 var high_pressure: RefCounted
+## HP1f-1.2: the coal gas bench (a HighPressureSession of its own). Saved only
+## once its bench is made, so a save without one stays as it was.
+var coal_gas: RefCounted
 ## POLY1b-2: the polymer screen's rubber bench.
 var rubber: RefCounted
 ## HP1e-3: the nitric acid bench (the acid and fertilizer screen's tab).
@@ -140,6 +143,13 @@ func ensure_high_pressure() -> RefCounted:
 	return high_pressure
 
 
+func ensure_coal_gas() -> RefCounted:
+	ensure_sessions()
+	if coal_gas == null:
+		coal_gas = ClassDB.instantiate("HighPressureSession")
+	return coal_gas
+
+
 func ensure_nitric() -> RefCounted:
 	ensure_sessions()
 	if nitric == null:
@@ -185,6 +195,7 @@ func start_challenge(seed: int = 12345) -> Dictionary:
 	chlor_alkali = null
 	dyeing = null
 	high_pressure = null
+	coal_gas = null
 	rubber = null
 	nitric = null
 	petroleum = null
@@ -215,6 +226,7 @@ func start_free() -> void:
 	chlor_alkali = null
 	dyeing = null
 	high_pressure = null
+	coal_gas = null
 	rubber = null
 	nitric = null
 	petroleum = null
@@ -358,12 +370,18 @@ func save_workspace(path: String = SAVE_PATH) -> Dictionary:
 	var petroleum_json: String = ensure_petroleum().export_json()
 	if petroleum_json.is_empty() or petroleum_json.to_utf8_buffer().size() > 8 * 1024 * 1024:
 		return failure(tr("notebook_workspace.save_workspace.error_2"), "notebook_workspace.save_workspace.error_2")
-	var payload := JSON.stringify({"facility_json": facility_json, "schema": Archive.SCHEMA, "economic_revision": Archive.ECONOMIC_REVISION, "notebook_json": note.json, "lab_json": experiment.json, "lab_specimen": int(lab.research_specimen()) if lab.has_method("research_specimen") else 0, "recovery_json": recovery_json, "sulfuric_json": sulfuric_json, "preheater_json": preheater_json, "metallurgy_json": metallurgy_json, "ceramics_json": ceramics_json, "fertilizer_json": fertilizer_json, "soap_json": soap_json, "elec_json": elec_json, "organic_json": organic_json, "chlor_alkali_json": chlor_alkali_json, "dyeing_json": dyeing_json, "high_pressure_json": high_pressure_json, "rubber_json": rubber_json, "nitric_json": nitric_json, "petroleum_json": petroleum_json,
+	var fields := {"facility_json": facility_json, "schema": Archive.SCHEMA, "economic_revision": Archive.ECONOMIC_REVISION, "notebook_json": note.json, "lab_json": experiment.json, "lab_specimen": int(lab.research_specimen()) if lab.has_method("research_specimen") else 0, "recovery_json": recovery_json, "sulfuric_json": sulfuric_json, "preheater_json": preheater_json, "metallurgy_json": metallurgy_json, "ceramics_json": ceramics_json, "fertilizer_json": fertilizer_json, "soap_json": soap_json, "elec_json": elec_json, "organic_json": organic_json, "chlor_alkali_json": chlor_alkali_json, "dyeing_json": dyeing_json, "high_pressure_json": high_pressure_json, "rubber_json": rubber_json, "nitric_json": nitric_json, "petroleum_json": petroleum_json,
 		"economy_json": economy.json, "world_json": RegionWorkspace.session.save_json(),
 		"sandbox_active": SandboxWorkspace.active, "speed": SandboxWorkspace.speed, "elapsed_hours": SandboxWorkspace.elapsed_hours,
 		"challenge_json": quest.json, "intro_page": intro_page, "hints_closed": hints_closed,
 		"record_links": saved_links, "active_template": str(active_template),
-		"active_sample": str(active_sample), "day": str(day)})
+		"active_sample": str(active_sample), "day": str(day)}
+	if coal_gas != null and coal_gas.get_state().get("bench") != null:
+		var coal_gas_json: String = coal_gas.export_json()
+		if coal_gas_json.is_empty() or coal_gas_json.to_utf8_buffer().size() > 8 * 1024 * 1024:
+			return failure(tr("notebook_workspace.save_workspace.error_2"), "notebook_workspace.save_workspace.error_2")
+		fields["coal_gas_json"] = coal_gas_json
+	var payload := JSON.stringify(fields)
 	if payload.to_utf8_buffer().size() > MAX_BYTES:
 		return failure(tr("notebook_workspace.save_workspace.error_2"), "notebook_workspace.save_workspace.error_2")
 	var archive := Archive.encode(payload)
@@ -542,6 +560,13 @@ func load_workspace(path: String = SAVE_PATH) -> Dictionary:
 		if not payload.high_pressure_json is String: return failure(tr("notebook_workspace.load_workspace.error_16"), "notebook_workspace.load_workspace.error_16")
 		var high_pressure_restored: Dictionary = candidate_high_pressure.restore_json(payload.high_pressure_json, candidate_note)
 		if not high_pressure_restored.get("ok", false): return high_pressure_restored
+	# HP1f-1.2: a save without a coal gas bench has none.
+	var candidate_coal_gas: RefCounted = null
+	if payload.has("coal_gas_json"):
+		if not payload.coal_gas_json is String: return failure(tr("notebook_workspace.load_workspace.error_16"), "notebook_workspace.load_workspace.error_16")
+		candidate_coal_gas = ClassDB.instantiate("HighPressureSession")
+		var coal_gas_restored: Dictionary = candidate_coal_gas.restore_json(payload.coal_gas_json, candidate_note)
+		if not coal_gas_restored.get("ok", false): return coal_gas_restored
 	var candidate_rubber: RefCounted = ClassDB.instantiate("RubberLabSession")
 	if payload.has("rubber_json"):
 		if not payload.rubber_json is String: return failure(tr("notebook_workspace.load_workspace.error_16"), "notebook_workspace.load_workspace.error_16")
@@ -584,6 +609,7 @@ func load_workspace(path: String = SAVE_PATH) -> Dictionary:
 	chlor_alkali = candidate_chlor_alkali
 	dyeing = candidate_dyeing
 	high_pressure = candidate_high_pressure
+	coal_gas = candidate_coal_gas
 	rubber = candidate_rubber
 	nitric = candidate_nitric
 	petroleum = candidate_petroleum

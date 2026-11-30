@@ -38,7 +38,7 @@ use serde_json::{Value, json};
 const CELSIUS_ZERO_K: f64 = 273.15;
 const MAXIMUM_SHOWN_BATCHES: usize = 3;
 /// The steps that name a work, in order of precedence.
-const MAIN_ACTIONS: [&str; 9] = [
+const MAIN_ACTIONS: [&str; 12] = [
     "hp_synthesis",
     "hp_titrate",
     "coal_copper",
@@ -47,8 +47,15 @@ const MAIN_ACTIONS: [&str; 9] = [
     "coal_generate",
     "hp_compress",
     "hp_burn",
+    "coal_regenerate",
+    "coal_trace",
+    "coal_analyse",
     "hp_analyse",
 ];
+/// The coal gas bench's experiments are numbered from here, apart from the
+/// high-pressure bench's, so the research notebook never takes a run on one
+/// bench for the same sample as a run on the other.
+const COAL_SERIAL_BASE: u64 = 1 << 40;
 
 /// The steps one requested work added, and the key of its name.
 #[derive(Clone, Serialize, Deserialize)]
@@ -191,6 +198,11 @@ enum Step {
     CoalAnalyse {
         gas: String,
     },
+    /// HP1f-1.2: a little carbon monoxide by iodine pentoxide.
+    CoalTrace {
+        gas: String,
+        sample_l: f64,
+    },
 }
 
 /// A refusal the screen words (`code`), or an internal problem.
@@ -296,7 +308,9 @@ fn outputs(op: &Operation) -> Vec<&str> {
     }
 }
 
-/// A new container `hp-<tag>-<n>-<k>` (`n`: 1-based step index; `k`: the
+/// A new container `hp-<tag>-<n>-<k>`, or `cg-...` on the coal gas bench so
+/// the research notebook tells its records from the high-pressure bench's
+/// (`n`: 1-based step index; `k`: the
 /// containers of the kind are numbered in the order they were made, and a
 /// used-up one keeps its number, so the screen and the research notebook
 /// call them the same). A gas holder is made by every step that names it;
@@ -315,12 +329,18 @@ fn new_id(file: &HighPressureFile, lab: &Lab, tag: &str) -> String {
             .filter(|id| tag_of(id) == tag)
             .count()
     };
-    format!("hp-{tag}-{}-{}", steps(file).len() + 1, made + 1)
+    let prefix = if file.coal { "cg" } else { "hp" };
+    format!("{prefix}-{tag}-{}-{}", steps(file).len() + 1, made + 1)
+}
+
+/// `<tag>-<n>-<k>` of a container made on either bench.
+fn made_name(id: &str) -> Option<&str> {
+    id.strip_prefix("hp-").or_else(|| id.strip_prefix("cg-"))
 }
 
 /// The number a made container is called by: `k` of `hp-<tag>-<n>-<k>`.
 fn number_of(id: &str) -> Option<u32> {
-    id.strip_prefix("hp-")?.split('-').nth(2)?.parse().ok()
+    made_name(id)?.split('-').nth(2)?.parse().ok()
 }
 
 const STOCKS: [(&str, &str); 9] = [
@@ -343,7 +363,7 @@ fn tag_of(id: &str) -> &str {
     if let Some((_, tag)) = STOCKS.iter().find(|(s, _)| *s == id) {
         return tag;
     }
-    id.strip_prefix("hp-")
+    made_name(id)
         .and_then(|rest| rest.split('-').next())
         .unwrap_or("stock")
 }
@@ -420,6 +440,13 @@ fn operation(file: &HighPressureFile, lab: &Lab, step: &Step) -> Result<Operatio
                 }
                 Step::Analyse { gas } => Operation::HpAnalyseGas { gas: gas.clone() },
                 Step::CoalAnalyse { gas } => Operation::CoalAnalyseGas { gas: gas.clone() },
+                Step::CoalTrace { gas, sample_l } => {
+                    finite(&[*sample_l])?;
+                    Operation::CoalMeasureCarbonMonoxide {
+                        gas: gas.clone(),
+                        sample_m3: sample_l * 1e-3,
+                    }
+                }
                 _ => return Err(code("input")),
             }),
         },
@@ -676,6 +703,13 @@ fn operation(file: &HighPressureFile, lab: &Lab, step: &Step) -> Result<Operatio
         Step::CoalAnalyse { gas } => Operation::CoalAnalyseGas {
             gas: chosen(lab, gas)?,
         },
+        Step::CoalTrace { gas, sample_l } => {
+            finite(&[*sample_l])?;
+            Operation::CoalMeasureCarbonMonoxide {
+                gas: chosen(lab, gas)?,
+                sample_m3: sample_l * 1e-3,
+            }
+        }
     })
 }
 
@@ -684,8 +718,12 @@ fn lab_of<'a>(file: &mut HighPressureFile, live: &'a mut Option<Lab>) -> Result<
         let lab = match &file.experiment {
             Some(r) => Lab::replay(r).map_err(reason)?,
             None => {
-                let serial = file
-                    .serial
+                let from = if file.coal {
+                    file.serial.max(COAL_SERIAL_BASE)
+                } else {
+                    file.serial
+                };
+                let serial = from
                     .checked_add(1)
                     .ok_or_else(|| "experiment ID overflow".to_string())?;
                 let lab = if file.coal {
@@ -745,6 +783,7 @@ fn step_action(step: &Step) -> &'static str {
         Step::Copper { .. } => "coal_copper",
         Step::Regenerate { .. } => "coal_regenerate",
         Step::CoalAnalyse { .. } => "coal_analyse",
+        Step::CoalTrace { .. } => "coal_trace",
     }
 }
 
@@ -824,6 +863,7 @@ fn kind_of(op: &Operation) -> Option<&'static str> {
         Operation::CoalCopperWash { .. } => "copper",
         Operation::CoalRegenerateLiquor { .. } => "regenerate",
         Operation::CoalAnalyseGas { .. } => "coal_analyse",
+        Operation::CoalMeasureCarbonMonoxide { .. } => "coal_trace",
         _ => return None,
     })
 }
@@ -1345,6 +1385,8 @@ mod tests {
             {"kind": "compress", "gas": "auto:scrubbed", "outlet_atm": 200.0, "stages": 3,
              "cooling_c": 15.0, "drive": "electric"},
             {"kind": "copper", "gas": "auto:pressed", "liquor_l": 3.0, "temperature_c": 10.0},
+            {"kind": "coal_trace", "gas": "auto:coppered", "sample_l": 1.0},
+            {"kind": "blank", "of": {"kind": "coal_trace", "gas": "auto:coppered", "sample_l": 1.0}},
             {"kind": "dry", "gas": "auto:coppered", "agent": "caustic_soda", "agent_g": 100.0},
             {"kind": "synthesis", "gas": "auto:dried", "catalyst": "fused", "catalyst_g": 10.0,
              "bed_c": 500.0, "space_velocity": 20000.0, "hours": 1.0, "condenser_c": -20.0},
@@ -1372,6 +1414,8 @@ mod tests {
                 "scrub",
                 "compress",
                 "copper",
+                "coal_trace",
+                "coal_trace",
                 "dry",
                 "synthesis",
                 "regenerate",
@@ -1393,6 +1437,9 @@ mod tests {
             assert!(!text.contains(word), "{word}");
         }
         assert!(text.contains("coal-carbon-monoxide-fraction"));
+        assert!(text.contains("coal-trace-carbon-monoxide-fraction"));
+        assert!(text.contains("\"coal-baryta\"") && text.contains("\"coal-back-acid\""));
+        assert!(file.serial > COAL_SERIAL_BASE);
         assert!(text.contains("\"coal-shift-bed\""));
         // A plain high-pressure session cannot take coal steps.
         let steps = steps_of(json!([{"kind": "generate", "generator": "water_gas",

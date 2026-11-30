@@ -50,6 +50,8 @@ const WORK_PANELS := {
 	"dyeing": "organic_panel.title",
 	# HP1c 「高圧の実験」.
 	"high-pressure": "hp_panel.title",
+	# HP1f-1.2: the 「石炭のガス」 tab's work is the high-pressure screen's.
+	"coal-gas": "hp_panel.title",
 	# POLY1b-2 「高分子の実験」 (the rubber tab's work).
 	"rubber": "polymer_panel.title",
 	# HP1e-3: the nitric tab's work is the acid and fertilizer screen's.
@@ -156,6 +158,14 @@ const WORK_ACTIONS := {
 	"hp_analyse": "hp_panel.op.analyse",
 	"hp_weigh": "organic_panel.weigh",
 	"hp_observe": "ceramics_panel.observe",
+	# HP1f-1.2 「石炭のガス」.
+	"coal_generate": "hp_panel.work.coal_generate",
+	"coal_shift": "hp_panel.work.coal_shift",
+	"coal_scrub": "hp_panel.work.coal_scrub",
+	"coal_copper": "hp_panel.work.coal_copper",
+	"coal_regenerate": "hp_panel.work.coal_regenerate",
+	"coal_analyse": "hp_panel.work.coal_analyse",
+	"coal_trace": "hp_panel.work.coal_trace",
 	# HP1e-3 「硝酸」.
 	"nitric_retort": "nitric_panel.op.retort",
 	"nitric_oxidize": "nitric_panel.op.oxidize",
@@ -289,6 +299,16 @@ const HP_TITRATE := "アンモニアの滴定"
 const HP_WATER := "水分の測定"
 const HP_ANALYSE := SALT_GAS
 const HP_PREDICTION_AMMONIA := "予測するアンモニア {value} %（出口のガス）"
+## HP1f-1.2: the coal gas bench's record methods, rationales and prediction
+## originals (crates/chemifacta-research/src/saved.rs). The gas analysis
+## original is the salt bench's; {gas} is a generator.
+const COAL_GENERATE := "ガスの発生（{gas}）"
+const COAL_SHIFT := "CO の転化"
+const COAL_SCRUB := "水洗"
+const COAL_COPPER := "銅の液の洗浄"
+const COAL_MONOXIDE := "微量の CO の分析"
+const COAL_PREDICTION_MONOXIDE := "予測する CO {value} %"
+const COAL_GENERATORS := {"water_gas": "hp_panel.name.watergas", "producer_gas": "hp_panel.name.producergas"}
 ## HP1e-3: the nitric acid bench's record methods and prediction originals
 ## (crates/chemifacta-research/src/saved.rs). The titration's and the
 ## hydrometer's originals are the evidence rationales too; the hydrometer's
@@ -403,6 +423,11 @@ const EXACT := {
 	# HP1c.
 	HP_TITRATE: "saved_text.hp.titrate",
 	HP_WATER: "saved_text.hp.water",
+	# HP1f-1.2.
+	COAL_SHIFT: "saved_text.coal.shift",
+	COAL_SCRUB: "saved_text.coal.scrub",
+	COAL_COPPER: "saved_text.coal.copper",
+	COAL_MONOXIDE: "saved_text.coal.monoxide",
 	# HP1e-3.
 	NITRIC_OXIDATION: "saved_text.nitric.oxidation",
 	NITRIC_TITRATE: "saved_text.nitric.titrate",
@@ -550,6 +575,8 @@ const TEMPLATES := [
 	[SALT_PREDICTION_EFFICIENCY, "saved_text.salt.prediction_efficiency", {}],
 	[HP_SYNTHESIS, "saved_text.hp.synthesis", {"pressure": "integer", "temperature": "integer"}],
 	[HP_PREDICTION_AMMONIA, "saved_text.hp.prediction_ammonia", {}],
+	[COAL_GENERATE, "saved_text.coal.generate", {"gas": "coal_gas"}],
+	[COAL_PREDICTION_MONOXIDE, "saved_text.coal.prediction_monoxide", {}],
 	[NITRIC_RETORT, "saved_text.nitric.retort", {"temperature": "integer"}],
 	[NITRIC_PREDICTION, "saved_text.nitric.prediction", {}],
 	[RUBBER_CURE, "saved_text.rubber.cure", {"temperature": "integer", "minutes": "integer"}],
@@ -648,6 +675,11 @@ static func petroleum_prediction_gravity(gravity: float) -> String:
 ## HP1c: the stored statement of an off-gas ammonia prediction (%).
 static func hp_prediction_ammonia(percent: float) -> String:
 	return HP_PREDICTION_AMMONIA.format({"value": "%.1f" % percent})
+
+
+## HP1f-1.2: the stored statement of a carbon monoxide prediction (%).
+static func coal_prediction_monoxide(percent: float) -> String:
+	return COAL_PREDICTION_MONOXIDE.format({"value": "%.3f" % percent})
 
 
 ## HP1e-3: the stored statement of a nitric acid strength prediction (%).
@@ -825,6 +857,8 @@ static func _value(value: String, kind: String) -> Variant:
 			return _tr(ORGANIC_STILLS[value]) if ORGANIC_STILLS.has(value) else null
 		"salt_anode":
 			return _tr(SALT_ANODES[value]) if SALT_ANODES.has(value) else null
+		"coal_gas":
+			return _tr(COAL_GENERATORS[value]) if COAL_GENERATORS.has(value) else null
 		"dye_fibre":
 			return _tr(DYEING_FIBRES[value]) if DYEING_FIBRES.has(value) else null
 		"dye_mordant":

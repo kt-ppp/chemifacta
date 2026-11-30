@@ -6,7 +6,8 @@ extends PanelContainer
 ## HighPressureSession owns the bench and its chemistry and returns only
 ## gauges, readings and what is seen; this script renders its state and
 ## drafts. Its research work, estimates and locks use the key
-## "high-pressure".
+## "high-pressure". HP1f-1.2: the 「石炭のガス」 tab is coal_gas_view.gd, a
+## bench, work and notebook column of its own.
 
 const KEY := "high-pressure"
 const View = preload("res://scripts/research_notebook.gd")
@@ -15,10 +16,27 @@ const Work = preload("res://scripts/research_panel_work.gd")
 const SavedText = preload("res://scripts/saved_text.gd")
 const Metallurgy = preload("res://scripts/metallurgy_panel.gd")
 const Bar = preload("res://scripts/sandbox_bar.gd")
+## Loaded when its tab is first shown (it extends this script).
+const COAL_VIEW := "res://scripts/coal_gas_view.gd"
 
 const KEEP := ["CloseHpPanel", "TabHpSource", "TabHpSynthesis", "TabHpAnalysis", "HpSamplesScroll", "HpOperationsScroll", "HpNotebookScroll"]
-const TABS := ["source", "synthesis", "analysis"]
+const TABS := ["source", "synthesis", "analysis", "coal"]
 const NAMES := {
+	# HP1f-1.2: the coal gas bench's stocks, gases and lots.
+	"coke": "hp_panel.name.coke",
+	"copper_liquor": "hp_panel.name.copper_liquor",
+	"watergas": "hp_panel.name.watergas",
+	"producergas": "hp_panel.name.producergas",
+	"shifted": "hp_panel.name.shifted",
+	"scrubbed": "hp_panel.name.scrubbed",
+	"coppered": "hp_panel.name.coppered",
+	"recovered": "hp_panel.name.recovered",
+	"gendrain": "hp_panel.name.gendrain",
+	"ash": "hp_panel.name.ash",
+	"shiftwater": "hp_panel.name.shiftwater",
+	"scrubwater": "hp_panel.name.scrubwater",
+	"spentliquor": "hp_panel.name.spentliquor",
+	"leanliquor": "hp_panel.name.leanliquor",
 	"electrolytic_hydrogen": "hp_panel.name.electrolytic_hydrogen",
 	"air": "sulfuric_panel.parameter_air",
 	"water": "location_study.material_name.water",
@@ -48,7 +66,12 @@ const MATERIAL_NAMES := {
 	"substance.sodium_hydroxide": "hp_panel.material.sodium_hydroxide",
 	"substance.dinitrogen_tetroxide": "hp_panel.material.dinitrogen_tetroxide",
 }
-const STOCK_ORDER := ["electrolytic_hydrogen", "air", "water", "quicklime", "caustic_soda", "fused_catalyst", "reduced_catalyst"]
+## The coal gas bench's two stocks, by their lab IDs.
+const COAL_STOCKS := {"coal-coke": "coke", "coal-copper-liquor": "copper_liquor"}
+## The containers a bench makes: `hp-<tag>-<step>-<number>` on the
+## high-pressure bench, `cg-...` on the coal gas bench.
+const MADE_PREFIXES := ["hp", "cg"]
+const STOCK_ORDER := ["coke", "copper_liquor", "electrolytic_hydrogen", "air", "water", "quicklime", "caustic_soda", "fused_catalyst", "reduced_catalyst"]
 ## Draft step kinds -> [work action key, name].
 const STEPS := {
 	"wash": ["hp_wash", "hp_panel.op.wash"],
@@ -63,10 +86,19 @@ const STEPS := {
 	"analyse": ["hp_analyse", "hp_panel.op.analyse"],
 	"weigh": ["hp_weigh", "organic_panel.weigh"],
 	"observe": ["hp_observe", "ceramics_panel.observe"],
+	# HP1f-1.2.
+	"generate": ["coal_generate", "hp_panel.op.generate"],
+	"shift": ["coal_shift", "hp_panel.op.shift"],
+	"scrub": ["coal_scrub", "hp_panel.op.scrub"],
+	"copper": ["coal_copper", "hp_panel.op.copper"],
+	"regenerate": ["coal_regenerate", "hp_panel.op.regenerate"],
+	"coal_analyse": ["coal_analyse", "hp_panel.op.analyse"],
+	"coal_trace": ["coal_trace", "hp_panel.op.coal_trace"],
 }
+const GENERATOR_KEYS := {"water_gas": "hp_panel.generator.water_gas", "producer_gas": "hp_panel.generator.producer_gas"}
 ## The first of these among the draft's steps names the work (the session
 ## does the same).
-const MAIN_STEPS := ["synthesis", "titrate", "compress", "burn", "analyse"]
+const MAIN_STEPS := ["synthesis", "titrate", "copper", "scrub", "shift", "generate", "compress", "burn", "regenerate", "coal_trace", "coal_analyse", "analyse"]
 ## NOTE2d: the titration with no gas drawn into the receiver.
 const EMPTY_RECEIVER := "hp-empty-receiver"
 ## The newest containers a choice can take when the step runs (also ones the
@@ -83,7 +115,8 @@ const AUTOS := {
 	"water": ["burnt", "washed", "dried", "pressed"],
 	"analyse": ["dried", "burnt", "deoxidized", "washed"],
 }
-const GAS_TAGS := ["electrolytic_hydrogen", "air", "washed", "deoxidized", "burnt", "mixed", "dried", "pressed", "offgas"]
+const GAS_TAGS := ["electrolytic_hydrogen", "air", "washed", "deoxidized", "burnt", "mixed", "dried", "pressed", "offgas",
+	"watergas", "producergas", "shifted", "scrubbed", "coppered", "recovered"]
 const REFUSALS := {
 	"input": "hp_panel.refusal.input",
 	"pressure_range": "hp_panel.refusal.pressure_range",
@@ -113,6 +146,12 @@ const REFUSALS := {
 	"acid_measure": "hp_panel.refusal.acid_measure",
 	"acid_short": "hp_panel.refusal.acid_short",
 	"ammonia_in_sample": "hp_panel.refusal.ammonia_in_sample",
+	# HP1f-1.2.
+	"coke_charge": "hp_panel.refusal.coke_charge",
+	"steam_range": "hp_panel.refusal.steam_range",
+	"shift_overheats": "hp_panel.refusal.shift_overheats",
+	"copper_liquor_short": "hp_panel.refusal.copper_liquor_short",
+	"carbon_monoxide": "hp_panel.refusal.carbon_monoxide",
 }
 ## Where a reading was taken (the head of its line).
 const PLACES := {
@@ -131,6 +170,23 @@ const PLACES := {
 	"hp-hempel-after-combustion": "hp_panel.place.hempel_combustion",
 	"hp-cooler-drain": "hp_panel.place.cooler_drain",
 	"hp-compressor": "hp_panel.place.compressor",
+	# HP1f-1.2.
+	"coal-coke-charge": "hp_panel.place.coal_coke_charge",
+	"coal-steam-water": "hp_panel.place.coal_steam_water",
+	"coal-generator-gas": "hp_panel.place.coal_generator_gas",
+	"coal-shift-inlet": "hp_panel.place.coal_shift_inlet",
+	"coal-shift-bed": "hp_panel.place.coal_shift_bed",
+	"coal-shift-gas": "hp_panel.place.coal_shift_gas",
+	"coal-scrub-water": "hp_panel.place.coal_scrub_water",
+	"coal-scrub-gas": "hp_panel.place.coal_scrub_gas",
+	"coal-scrub-drive": "hp_panel.place.coal_scrub_drive",
+	"coal-copper-tower": "hp_panel.place.coal_copper_tower",
+	"coal-copper-gas": "hp_panel.place.coal_copper_gas",
+	"coal-regenerator": "hp_panel.place.coal_regenerator",
+	"coal-recovered-gas": "hp_panel.place.coal_recovered_gas",
+	"coal-hempel-after-cuprous": "hp_panel.place.coal_hempel_after_cuprous",
+	"coal-baryta": "hp_panel.place.coal_baryta",
+	"coal-back-acid": "hp_panel.place.coal_back_acid",
 }
 ## The values worked out from readings.
 const DERIVED := {
@@ -140,13 +196,18 @@ const DERIVED := {
 	"hp-oxygen-fraction": "hp_panel.value.oxygen",
 	"hp-hydrogen-fraction": "hp_panel.value.hydrogen",
 	"hp-residue-fraction": "hp_panel.value.residue",
+	"coal-carbon-monoxide-fraction": "hp_panel.value.carbon_monoxide",
+	"coal-trace-carbon-monoxide-fraction": "hp_panel.value.carbon_monoxide",
 }
+## The decimals a derived value is shown with, where not 2.
+const DERIVED_DECIMALS := {"coal-trace-carbon-monoxide-fraction": 3}
 const SEEN := {
 	"gas_ammonia_smell": "hp_panel.seen.gas_ammonia_smell",
 	"gas_no_smell": "hp_panel.seen.gas_no_smell",
 	"liquid_boils_off": "hp_panel.seen.liquid_boils_off",
 	"solid": "regional_inventory.phase.solid",
 	"drain_water": "hp_panel.seen.drain_water",
+	"liquid": "hp_panel.seen.liquid",
 }
 ## The notes under the results; the last only with an extrapolated run.
 const NOTES := ["hp_panel.note.equilibrium", "hp_panel.note.rate", "hp_panel.note.residual"]
@@ -157,6 +218,13 @@ const ALL_MARGIN := 0.0051
 
 var session: RefCounted
 var status: Label
+## The research work key of this bench.
+var work_key := KEY
+## What this bench's research work locks (not a tab with a bench of its own).
+var _lock_root: Control
+var _shell: VBoxContainer
+## HP1f-1.2: the 「石炭のガス」 tab, made when it is first shown.
+var coal: Control
 var active_tab := "source"
 var tab_buttons := {}
 var sections := {}
@@ -249,12 +317,13 @@ static func container_name(tag: String, number: Variant = null, material: Varian
 ## The name of a container ID `hp-<kind>-<step>-<number>` or of a stock
 ## (the notebook has only the ID).
 static func id_name(id: String) -> String:
+	if COAL_STOCKS.has(id): return container_name(COAL_STOCKS[id])
 	for tag: String in STOCK_ORDER:
 		if id == "hp-" + tag.replace("_", "-"): return container_name(tag)
 	if id == "hp-fused-iron-catalyst": return container_name("fused_catalyst")
 	if id == "hp-reduced-iron-catalyst": return container_name("reduced_catalyst")
 	var parts := id.split("-")
-	if parts.size() == 4 and parts[0] == "hp" and NAMES.has(parts[1]) and parts[3].is_valid_int():
+	if parts.size() == 4 and parts[0] in MADE_PREFIXES and NAMES.has(parts[1]) and parts[3].is_valid_int():
 		return container_name(parts[1], int(parts[3]))
 	return ""
 
@@ -276,11 +345,12 @@ func _ready() -> void:
 	session = NotebookWorkspace.ensure_high_pressure()
 	session.open_bench()
 	var shell := View.column(self)
+	_shell = shell
 	shell.add_theme_constant_override("separation", 8)
 	var header := View.row(shell)
 	header.add_theme_constant_override("separation", 10)
 	header.add_child(View.label(tr("hp_panel.title"), "PanelTitle"))
-	for entry: Array in [["source", "hp_panel.tab.source", "TabHpSource"], ["synthesis", "hp_panel.tab.synthesis", "TabHpSynthesis"], ["analysis", "salt_panel.section.analysis", "TabHpAnalysis"]]:
+	for entry: Array in [["source", "hp_panel.tab.source", "TabHpSource"], ["synthesis", "hp_panel.tab.synthesis", "TabHpSynthesis"], ["analysis", "salt_panel.section.analysis", "TabHpAnalysis"], ["coal", "hp_panel.tab.coal", "TabHpCoal"]]:
 		var button := View.button(header, tr(entry[1]), select_tab.bind(entry[0]))
 		button.name = entry[2]
 		button.toggle_mode = true
@@ -293,8 +363,10 @@ func _ready() -> void:
 		if owner_screen.has_method("refresh"): owner_screen.refresh()
 		get_parent().queue_free()).name = "CloseHpPanel"
 	var body := View.row(shell)
+	body.name = "HpColumns"
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation", 10)
+	_lock_root = body
 	_build_samples(body)
 	_build_operations(body)
 	_build_notebook(body)
@@ -316,13 +388,23 @@ func select_tab(which: String) -> void:
 		active_tab = which
 		status.text = ""
 		_operations_scroll.scroll_vertical = 0
+	if which == "coal" and coal == null:
+		coal = load(COAL_VIEW).new()
+		coal.name = "CoalGasView"
+		coal.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		_shell.add_child(coal)
 	_sync_tabs()
+	refresh()
 
 
 func _sync_tabs() -> void:
 	for tab: String in tab_buttons:
 		tab_buttons[tab].set_pressed_no_signal(tab == active_tab)
-		sections[tab].visible = tab == active_tab
+		if sections.has(tab): sections[tab].visible = tab == active_tab
+	var in_coal := active_tab == "coal"
+	if _lock_root != null and coal != null: _lock_root.visible = not in_coal
+	if status != null and coal != null: status.visible = not in_coal
+	if coal != null: coal.visible = in_coal
 
 
 func _dropdown(parent: Control, node_name: String) -> OptionButton:
@@ -518,13 +600,33 @@ func _build_operations(parent: Control) -> void:
 	var warning := View.label(tr("hp_panel.note.flammable"), "MutedLabel", true)
 	warning.name = "HpFlammableNote"
 	frame.add_child(warning)
+	_build_warnings(frame)
 	_operations_scroll = View.scrollbox(frame)
 	_operations_scroll.name = "HpOperationsScroll"
 	var col := View.column(_operations_scroll)
 	col.add_theme_constant_override("separation", 5)
+	_build_sections(col)
+	_build_draft(col)
+
+
+## More warnings kept in sight (none here).
+func _build_warnings(_frame: VBoxContainer) -> void:
+	pass
+
+
+func _build_sections(col: VBoxContainer) -> void:
 	_build_source(_section(col, "source"))
 	_build_synthesis(_section(col, "synthesis"))
 	_build_analysis(_section(col, "analysis"))
+
+
+## The notes under the results.
+func _result_notes() -> Array:
+	return NOTES
+
+
+## The draft queue, the pending work, the results and the notes.
+func _build_draft(col: VBoxContainer) -> void:
 
 	col.add_child(HSeparator.new())
 	col.add_child(View.label(tr("research_work.draft.title"), "NoteLabel"))
@@ -546,8 +648,9 @@ func _build_operations(parent: Control) -> void:
 	results = View.column(col)
 	results.name = "HpResults"
 	results.add_theme_constant_override("separation", 2)
-	for index in NOTES.size():
-		var note := View.label(tr(NOTES[index]), "MutedLabel", true)
+	var notes := _result_notes()
+	for index in notes.size():
+		var note := View.label(tr(notes[index]), "MutedLabel", true)
 		note.name = "HpNote_%d" % (index + 1)
 		col.add_child(note)
 	extrapolated_note = View.label(tr(EXTRAPOLATED_NOTE), "MutedLabel", true)
@@ -575,6 +678,11 @@ func _build_source(parent: VBoxContainer) -> void:
 	burn_cooling = _value_row(burn, "hp_panel.input.cold", -10.0, 100.0, 1.0, 15.0, "HpBurnCooling")
 	_action_button(burn, "burn", "HpBurn", _queue_burn)
 
+	_build_mix(parent)
+	_build_dry(parent)
+
+
+func _build_mix(parent: VBoxContainer) -> void:
 	var mix := _operation(parent, "mix")
 	gas_choices["mix_first"] = _dropdown(View.row(mix), "HpMixFirst")
 	mix_first_mol = _value_row(mix, "hp_panel.input.amount", 0.01, 2000.0, 0.01, 5.0, "HpMixFirstMol")
@@ -582,6 +690,8 @@ func _build_source(parent: VBoxContainer) -> void:
 	mix_second_mol = _value_row(mix, "hp_panel.input.amount", 0.01, 2000.0, 0.01, 5.0, "HpMixSecondMol")
 	_action_button(mix, "mix", "HpMix", _queue_mix)
 
+
+func _build_dry(parent: VBoxContainer) -> void:
 	var dry := _operation(parent, "dry")
 	_gas_choice(dry, "dry", "HpDryGas")
 	dry_agent = _named_choice(dry, tr("hp_panel.input.desiccant"), "HpDryAgent")
@@ -593,6 +703,11 @@ func _build_source(parent: VBoxContainer) -> void:
 
 
 func _build_synthesis(parent: VBoxContainer) -> void:
+	_build_compress(parent)
+	_build_tube(parent)
+
+
+func _build_compress(parent: VBoxContainer) -> void:
 	var compress := _operation(parent, "compress")
 	_gas_choice(compress, "compress", "HpCompressGas")
 	outlet_atm = _value_row(compress, "hp_panel.input.outlet_pressure", 2.0, 700.0, 1.0, 100.0, "HpOutlet")
@@ -604,6 +719,8 @@ func _build_synthesis(parent: VBoxContainer) -> void:
 	drive_choice.select(0)
 	_action_button(compress, "compress", "HpCompress", _queue_compress)
 
+
+func _build_tube(parent: VBoxContainer) -> void:
 	var synthesis := _operation(parent, "synthesis")
 	gas_choices["synthesis"] = _dropdown(View.row(synthesis), "HpSynthesisGas")
 	synthesis_pressure = View.label("", "NoteLabel", true)
@@ -622,12 +739,7 @@ func _build_synthesis(parent: VBoxContainer) -> void:
 
 
 func _build_analysis(parent: VBoxContainer) -> void:
-	var titrate := _operation(parent, "titrate")
-	gas_choices["titrate"] = _dropdown(View.row(titrate), "HpTitrateGas")
-	titrate_sample_ml = _value_row(titrate, "hp_panel.input.sample", 10.0, 200000.0, 10.0, 3000.0, "HpTitrateSample")
-	acid_ml = _value_row(titrate, "hp_panel.input.acid", 0.1, 2000.0, 0.1, 10.0, "HpAcid")
-	_action_button(titrate, "titrate", "HpTitrate", _queue_titrate)
-	titrate_blank = StudyColumn.blank_check(titrate, "HpTitrateBlank")
+	_build_titrate(parent)
 
 	var water := _operation(parent, "water")
 	gas_choices["water"] = _dropdown(View.row(water), "HpWaterGas")
@@ -639,6 +751,15 @@ func _build_analysis(parent: VBoxContainer) -> void:
 	gas_choices["analyse"] = _dropdown(View.row(analyse), "HpAnalyseGas")
 	_action_button(analyse, "analyse", "HpAnalyse", func(): _queue_analysis(analyse_blank, "analyse", "gas", gas_choices["analyse"]))
 	analyse_blank = StudyColumn.blank_check(analyse, "HpAnalyseBlank", false)
+
+
+func _build_titrate(parent: VBoxContainer) -> void:
+	var titrate := _operation(parent, "titrate")
+	gas_choices["titrate"] = _dropdown(View.row(titrate), "HpTitrateGas")
+	titrate_sample_ml = _value_row(titrate, "hp_panel.input.sample", 10.0, 200000.0, 10.0, 3000.0, "HpTitrateSample")
+	acid_ml = _value_row(titrate, "hp_panel.input.acid", 0.1, 2000.0, 0.1, 10.0, "HpAcid")
+	_action_button(titrate, "titrate", "HpTitrate", _queue_titrate)
+	titrate_blank = StudyColumn.blank_check(titrate, "HpTitrateBlank")
 
 
 # --- materials and containers -------------------------------------------------
@@ -721,6 +842,15 @@ func _render_sources(bench: Dictionary) -> void:
 			var mass := View.label(_held_g(float(item.kg)) + " g", "MonoLabel")
 			mass.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 			line.add_child(mass)
+	_fill_choices()
+	_sync_amounts()
+	_render_burn_amount()
+	_render_synthesis_pressure()
+	weigh_button.disabled = _is_holder(str(View.value(source_choice)) if source_choice.item_count > 0 else "")
+
+
+## Each operation's containers.
+func _fill_choices() -> void:
 	var hydrogen := "hp-electrolytic-hydrogen"
 	_fill(gas_choices["wash"], GAS_TAGS, AUTOS.wash, hydrogen)
 	_fill(gas_choices["deoxidize"], GAS_TAGS, AUTOS.deoxidize, hydrogen)
@@ -733,10 +863,6 @@ func _render_sources(bench: Dictionary) -> void:
 	_fill_titrate()
 	_fill(gas_choices["water"], GAS_TAGS, AUTOS.water, "auto:burnt")
 	_fill(gas_choices["analyse"], GAS_TAGS, AUTOS.analyse, "auto:dried")
-	_sync_amounts()
-	_render_burn_amount()
-	_render_synthesis_pressure()
-	weigh_button.disabled = _is_holder(str(View.value(source_choice)) if source_choice.item_count > 0 else "")
 
 
 ## The titration's gases, and the empty receiver (a blank of its own).
@@ -955,8 +1081,23 @@ func _step_text(step: Dictionary) -> String:
 		"titrate":
 			parts.append(number_text("hp_panel.input.sample", float(step.sample_l) * 1000.0))
 			parts.append(number_text("hp_panel.input.acid", float(step.acid_ml)))
-		"water":
+		"water", "coal_trace":
 			parts.append(number_text("hp_panel.input.sample", float(step.sample_l) * 1000.0))
+		"generate":
+			parts.append(tr(GENERATOR_KEYS[str(step.generator)]))
+			parts.append(number_text("hp_panel.input.coke", float(step.coke_g)))
+		"shift":
+			parts.append(number_text("hp_panel.input.steam_ratio", float(step.steam_ratio)))
+			parts.append(number_text("hp_panel.input.inlet", float(step.inlet_c)))
+		"scrub":
+			parts.append(number_text("hp_panel.input.scrub_pressure", float(step.pressure_atm)))
+			parts.append(number_text("hp_panel.input.scrub_water", float(step.water_kg)))
+			parts.append(number_text("hp_panel.input.water_temperature", float(step.water_c)))
+		"copper":
+			parts.append(number_text("hp_panel.input.liquor", float(step.liquor_l)))
+			parts.append(number_text("hp_panel.input.liquor_temperature", float(step.temperature_c)))
+		"regenerate":
+			parts.append(number_text("salt_panel.input.temperature", float(step.temperature_c)))
 	return "　".join(PackedStringArray(parts.filter(func(p: String): return not p.is_empty())))
 
 
@@ -982,16 +1123,16 @@ func _request(steps: Array, action: String, anchor: Control = null) -> Dictionar
 		_worked(worked)
 		return worked
 	if SandboxWorkspace.background_compute:
-		var begun := Work.start_request(session, KEY, "steps", [text], action, 1, func(response: Dictionary) -> void:
+		var begun := Work.start_request(session, work_key, "steps", [text], action, 1, func(response: Dictionary) -> void:
 			_working = false
 			if is_instance_valid(_preparing): _preparing.queue_free()
 			_preparing = null
 			if not is_inside_tree(): return
-			Work.lock(self, false, KEEP)
+			Work.lock(_lock_root, false, KEEP)
 			_worked(response))
 		if begun.get("ok", false):
 			_working = true
-			Work.lock(self, true, KEEP)
+			Work.lock(_lock_root, true, KEEP)
 			_preparing = Work.ResearchJobs.preparing_label(anchor if anchor != null else pending_line)
 		else:
 			status.text = refusal_text(begun)
@@ -1000,7 +1141,7 @@ func _request(steps: Array, action: String, anchor: Control = null) -> Dictionar
 	if not worked.get("ok", false):
 		_worked(worked)
 		return worked
-	var requested := SandboxWorkspace.research_request_panel(KEY, str(worked.before), worked.stages, action)
+	var requested := SandboxWorkspace.research_request_panel(work_key, str(worked.before), worked.stages, action)
 	if not requested.get("ok", false):
 		requested["error"] = requested.get("error", {})
 		requested.error["message"] = Work.ResearchJobs.refusal_text(requested)
@@ -1035,7 +1176,7 @@ func _estimate(name: String, steps: Array) -> String:
 	var text := ""
 	var worked: Dictionary = session.work_now(JSON.stringify(steps))
 	if worked.get("ok", false):
-		text = Work.estimate_text(SandboxWorkspace.research_estimate_panel(KEY, str(worked.before), worked.stages))
+		text = Work.estimate_text(SandboxWorkspace.research_estimate_panel(work_key, str(worked.before), worked.stages))
 	_estimated[name] = [key, text]
 	return text
 
@@ -1049,7 +1190,7 @@ func _process(_delta: float) -> void:
 		if str(running.stage) == "steps":
 			var worked: Dictionary = session.poll_estimate(int(running.ticket))
 			if worked.get("pending", false): continue
-			var begun: Dictionary = SandboxWorkspace.session.start_research_estimate_panel(KEY, 1, str(worked.get("before", "")), JSON.stringify(worked.get("stages", []))) if worked.get("ok", false) else {}
+			var begun: Dictionary = SandboxWorkspace.session.start_research_estimate_panel(work_key, 1, str(worked.get("before", "")), JSON.stringify(worked.get("stages", []))) if worked.get("ok", false) else {}
 			if not begun.get("ok", false):
 				_estimated_done(name, str(running.key), "")
 				continue
@@ -1064,7 +1205,7 @@ func _process(_delta: float) -> void:
 func _estimated_done(name: String, key: String, text: String) -> void:
 	_estimating.erase(name)
 	_estimated[name] = [key, text]
-	if name == "draft" and Work.pending(KEY).is_empty() and not _working:
+	if name == "draft" and Work.pending(work_key).is_empty() and not _working:
 		draft_estimate.text = text
 		draft_estimate.visible = not text.is_empty()
 
@@ -1085,7 +1226,7 @@ func _exit_tree() -> void:
 
 func _refresh_estimates() -> void:
 	if draft_estimate == null: return
-	var shown := Work.active() and Work.pending(KEY).is_empty() and not _working
+	var shown := Work.active() and Work.pending(work_key).is_empty() and not _working
 	draft_estimate.text = _estimate("draft", _draft_steps()) if shown else ""
 	draft_estimate.visible = shown and not draft_estimate.text.is_empty()
 
@@ -1114,7 +1255,7 @@ func _study_spec() -> Dictionary:
 		"claim_id": _claim_id,
 		"set_claim": func(id: int): session.set_claim(id),
 		"result": _notebook_result,
-		"own": record_is_high_pressure,
+		"own": _own_record,
 		"source": evidence_source,
 		"line": func(measured: Dictionary): return reading_line(measured, str(measured.get("vessel", "")), null),
 		"number": {"spin": {"min": 0.0, "max": 100.0, "step": 0.1, "suffix": " %", "value": 3.0},
@@ -1162,13 +1303,38 @@ func _notebook_result(response: Dictionary) -> Dictionary:
 	return response
 
 
-## A record of this bench: one of its operations (their keys start "Hp").
+## A record of the high-pressure bench: one of its operations (their keys
+## start "Hp"), and nothing of the coal gas bench.
 static func record_is_high_pressure(record: Dictionary) -> bool:
+	if record_is_coal(record): return false
 	for step: Dictionary in record.get("steps", []):
 		var operation: Variant = step.get("operation")
 		if operation is Dictionary and not operation.is_empty() and str(operation.keys()[0]).begins_with("Hp"):
 			return true
 	return false
+
+
+## HP1f-1.2: a record of the coal gas bench: one of its operations (their
+## keys start "Coal") or one of its containers ("cg-..." or its stocks).
+static func record_is_coal(record: Dictionary) -> bool:
+	for step: Dictionary in record.get("steps", []):
+		var operation: Variant = step.get("operation")
+		if not operation is Dictionary or operation.is_empty(): continue
+		var kind := str(operation.keys()[0])
+		var data: Variant = operation[kind]
+		if kind == "Blank" and data is Dictionary and data.get("of") is Dictionary and not data.of.is_empty():
+			kind = str(data.of.keys()[0])
+			data = data.of[kind]
+		if kind.begins_with("Coal"): return true
+		if data is Dictionary:
+			for value: Variant in data.values():
+				if value is String and (value.begins_with("cg-") or COAL_STOCKS.has(value)): return true
+	return false
+
+
+## Whether this screen's records hold `record`.
+func _own_record(record: Dictionary) -> bool:
+	return record_is_high_pressure(record)
 
 
 static func _measurement_index(step: Dictionary, instrument: String) -> int:
@@ -1178,17 +1344,23 @@ static func _measurement_index(step: Dictionary, instrument: String) -> int:
 	return -1
 
 
-## The newest record's titrated ammonia, else its gas analysis's hydrogen.
-func evidence_source() -> Dictionary:
-	if NotebookWorkspace.notebook == null: return {}
-	var wanted := [
+## [operation, derived value, rationale] of the readings linked first.
+func _evidence_wanted() -> Array:
+	return [
 		["HpTitrateAmmonia", "hp-ammonia-fraction", SavedText.HP_TITRATE],
 		["HpAnalyseGas", "hp-hydrogen-fraction", SavedText.HP_ANALYSE],
 	]
+
+
+## The newest record's reading of the first of [method _evidence_wanted] it
+## holds.
+func evidence_source() -> Dictionary:
+	if NotebookWorkspace.notebook == null: return {}
+	var wanted := _evidence_wanted()
 	var listed: Array = NotebookWorkspace.notebook.get_state().get("records", [])
 	for index in range(listed.size() - 1, -1, -1):
 		var record: Dictionary = listed[index]
-		if not record_is_high_pressure(record): continue
+		if not _own_record(record): continue
 		for entry: Array in wanted:
 			for step_index in range(record.steps.size() - 1, -1, -1):
 				var step: Dictionary = record.steps[step_index]
@@ -1206,7 +1378,7 @@ func _record_dates() -> Dictionary:
 
 func _own_records() -> Array:
 	if NotebookWorkspace.notebook == null: return []
-	return NotebookWorkspace.notebook.get_state().get("records", []).filter(record_is_high_pressure)
+	return NotebookWorkspace.notebook.get_state().get("records", []).filter(_own_record)
 
 
 func _render_records() -> void:
@@ -1218,7 +1390,7 @@ func _render_records() -> void:
 	var listed: Array = notebook.get_state().get("records", [])
 	for index in range(listed.size() - 1, -1, -1):
 		var record: Dictionary = listed[index]
-		if not record_is_high_pressure(record): continue
+		if not _own_record(record): continue
 		var box := View.column(records)
 		box.add_theme_constant_override("separation", 2)
 		var id := int(record.metadata.id)
@@ -1247,8 +1419,9 @@ func _render_records() -> void:
 func refresh() -> void:
 	if session == null or status == null: return
 	if SandboxWorkspace.active: _day = int(SandboxWorkspace.state().get("day", 0))
-	var job := Work.pending(KEY)
-	Work.lock(self, not job.is_empty() or _working, KEEP)
+	if coal != null and coal.visible: coal.refresh()
+	var job := Work.pending(work_key)
+	Work.lock(_lock_root, not job.is_empty() or _working, KEEP)
 	pending_line.text = Work.pending_text(job) if not job.is_empty() else ""
 	pending_line.visible = not pending_line.text.is_empty()
 	if not job.is_empty(): status.text = pending_line.text
@@ -1289,7 +1462,10 @@ static func reading_line(reading: Dictionary, at: String, container: Variant) ->
 	if head.is_empty(): head = id_name(at)
 	var text := ""
 	if DERIVED.has(instrument):
-		text = str(TranslationServer.translate(DERIVED[instrument])) % elec._measure_text(reading, 100.0, 2)
+		text = str(TranslationServer.translate(DERIVED[instrument])) % elec._measure_text(reading, 100.0, int(DERIVED_DECIMALS.get(instrument, 2)))
+	elif at.begins_with("coal-") and instrument in ["hp-electricity-meter", "hp-steam-meter"]:
+		# HP1f-1.2: the wash pump's and the regenerator's own meters.
+		text = View.quantity_text(reading)
 	else:
 		match instrument:
 			"hp-electricity-meter":

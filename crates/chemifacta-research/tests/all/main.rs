@@ -1,4 +1,5 @@
 mod ammonia_recovery;
+mod hp1f_coal;
 mod note2c;
 mod pet1c2;
 mod preheater;

@@ -20,6 +20,13 @@
 //! size is the same loop at a smaller flow [simplification]. The catalyst
 //! lasts a set number of running days. The high-pressure vessels' wear and
 //! inspection are charged daily with the upkeep [provisional].
+//!
+//! HP1f-1.1: an ammonia works may instead make its own synthesis gas from
+//! coke (「水素の出どころ」：「石炭の合成ガス」, [`coal`]); it takes no
+//! cell's hydrogen.
+
+mod coal;
+pub use coal::{CoalGasRecord, coal_catalyst_kg};
 
 use super::power_house::{PowerPool, SupplyPart, steam_flue, terrain_cell};
 use super::*;
@@ -64,6 +71,32 @@ impl CompressorDrive {
     }
 }
 
+/// HP1f-1.1 「水素の出どころ」：「食塩電解」「石炭の合成ガス」.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HydrogenSource {
+    /// The hydrogen of a salt electrolysis works of the same cell.
+    #[default]
+    Electrolysis,
+    /// Its own water gas and producer gas from warehouse coke.
+    Coal,
+}
+impl HydrogenSource {
+    pub const ALL: [Self; 2] = [Self::Electrolysis, Self::Coal];
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::Electrolysis => "electrolysis",
+            Self::Coal => "coal",
+        }
+    }
+    pub fn from_code(code: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|d| d.code() == code)
+    }
+    pub fn is_electrolysis(&self) -> bool {
+        *self == Self::Electrolysis
+    }
+}
+
 /// What the player chooses for an ammonia works (its size is its rate: the
 /// most ammonia it makes a day).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -72,6 +105,9 @@ pub struct AmmoniaWorksInput {
     pub pressure_atm: u32,
     pub bed_c: u32,
     pub drive: CompressorDrive,
+    /// Left out of saves when electrolysis, as before HP1f-1.1.
+    #[serde(default, skip_serializing_if = "HydrogenSource::is_electrolysis")]
+    pub source: HydrogenSource,
 }
 impl AmmoniaWorksInput {
     pub fn conditions(&self) -> PlantConditions {
@@ -104,6 +140,12 @@ pub enum AmmoniaLimit {
     Fuel,
     Water,
     Funds,
+    /// HP1f-1.1 「コークスが足りないため、つくる量が減っています。」
+    Coke,
+    /// HP1f-1.1 「ソーダ灰か生石灰が足りないため、つくる量が減っています。」
+    /// (the works causticizes them for the last CO2).
+    SodaAsh,
+    Quicklime,
 }
 impl AmmoniaLimit {
     pub fn code(self) -> &'static str {
@@ -113,6 +155,9 @@ impl AmmoniaLimit {
             Self::Fuel => "fuel",
             Self::Water => "water",
             Self::Funds => "funds",
+            Self::Coke => "coke",
+            Self::SodaAsh => "soda_ash",
+            Self::Quicklime => "quicklime",
         }
     }
     fn reason(self) -> WorksReason {
@@ -122,6 +167,9 @@ impl AmmoniaLimit {
             Self::Fuel => WorksReason::NoFuel,
             Self::Water => WorksReason::NoWater,
             Self::Funds => WorksReason::OperatingFunds,
+            Self::Coke => WorksReason::NoCoke,
+            Self::SodaAsh => WorksReason::NoSodaAsh,
+            Self::Quicklime => WorksReason::NoQuicklime,
         }
     }
 }
@@ -149,6 +197,10 @@ pub struct AmmoniaRecord {
     pub water_t: f64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub limit: Option<AmmoniaLimit>,
+    /// HP1f-1.1: a coal synthesis gas works' day (its `coal_kg` is all the
+    /// boiler coal, its hydrogen fields zero).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub coal_gas: Option<CoalGasRecord>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -163,6 +215,14 @@ pub struct AmmoniaSettings {
     pub pilot_crew: u64,
     pub industrial_crew: u64,
     pub construction_silver_per_t_per_day: u64,
+    /// HP1f-1.1: a works on coal synthesis gas.
+    pub coal_construction_silver_per_t_per_day: u64,
+    /// HP1f-1.1: copper of the CO washer's liquor made up each year, per
+    /// mille of the construction, charged with the upkeep.
+    pub coal_copper_per_mille_per_year: u64,
+    /// HP1f-1.1: the shift catalyst replaced with the synthesis catalyst,
+    /// per mille of the construction.
+    pub coal_shift_catalyst_per_mille: u64,
     pub vessel_share: f64,
     pub vessel_life_years: f64,
     pub inspection_per_mille_per_year: u64,
@@ -192,6 +252,9 @@ impl AmmoniaSettings {
             && self.pilot_crew > 0
             && self.pilot_crew <= self.industrial_crew
             && self.construction_silver_per_t_per_day > 0
+            && self.coal_construction_silver_per_t_per_day > 0
+            && self.coal_copper_per_mille_per_year <= 1000
+            && self.coal_shift_catalyst_per_mille <= 1000
             && (0.0..=1.0).contains(&self.vessel_share)
             && self.vessel_life_years.is_finite()
             && self.vessel_life_years > 0.0
@@ -202,6 +265,7 @@ impl AmmoniaSettings {
                 pressure_atm: self.default_pressure_atm,
                 bed_c: self.default_bed_c,
                 drive: CompressorDrive::Electric,
+                source: HydrogenSource::Electrolysis,
             })
             .conditions()
             .check()
@@ -219,11 +283,39 @@ impl AmmoniaSettings {
         (self.pilot_crew as f64 + f * (self.industrial_crew - self.pilot_crew) as f64).round()
             as u64
     }
-    /// The plant without its catalyst, silver.
+    /// The plant without its catalyst, silver (an electrolytic works).
     pub fn plant_silver(&self, grams_per_day: u64) -> Result<u64> {
-        let v = u128::from(grams_per_day) * u128::from(self.construction_silver_per_t_per_day)
-            / 1_000_000;
+        self.plant_silver_for(HydrogenSource::Electrolysis, grams_per_day)
+    }
+    /// The plant without its synthesis catalyst, silver.
+    pub fn plant_silver_for(&self, source: HydrogenSource, grams_per_day: u64) -> Result<u64> {
+        let rate = match source {
+            HydrogenSource::Electrolysis => self.construction_silver_per_t_per_day,
+            HydrogenSource::Coal => self.coal_construction_silver_per_t_per_day,
+        };
+        let v = u128::from(grams_per_day) * u128::from(rate) / 1_000_000;
         u64::try_from(v).map_err(error)
+    }
+    /// The copper made up in a coal works' liquor, silver a day.
+    pub fn copper_silver_per_day(&self, source: HydrogenSource, construction_silver: u64) -> u64 {
+        match source {
+            HydrogenSource::Electrolysis => 0,
+            HydrogenSource::Coal => (construction_silver as f64
+                * self.coal_copper_per_mille_per_year as f64
+                / 1000.0
+                / DAYS_PER_YEAR)
+                .round() as u64,
+        }
+    }
+    /// The shift catalyst's price with each replacement, silver.
+    pub fn shift_catalyst_silver(&self, source: HydrogenSource, construction_silver: u64) -> u64 {
+        match source {
+            HydrogenSource::Electrolysis => 0,
+            HydrogenSource::Coal => {
+                (construction_silver as f64 * self.coal_shift_catalyst_per_mille as f64 / 1000.0)
+                    .ceil() as u64
+            }
+        }
     }
     /// The catalyst's price, silver (rounded up).
     pub fn catalyst_silver(&self, kg: f64) -> Result<u64> {
@@ -254,6 +346,15 @@ pub fn catalyst_kg(conditions: PlantConditions, grams_per_day: u64) -> Result<f6
         .catalyst
         .bulk_density_kg_per_m3;
     Ok(t.catalyst_m3_per_mol_h * mol_per_h * density)
+}
+
+/// The synthesis catalyst of a works of `grams_per_day`, kg, from either
+/// source of its gas.
+pub fn charge_kg(input: &AmmoniaWorksInput, grams_per_day: u64) -> Result<f64> {
+    match input.source {
+        HydrogenSource::Electrolysis => catalyst_kg(input.conditions(), grams_per_day),
+        HydrogenSource::Coal => coal_catalyst_kg(input.conditions(), grams_per_day),
+    }
 }
 
 /// The works' size and conditions within their ranges.
@@ -376,7 +477,12 @@ impl RegionalIndustry {
     pub(super) fn ammonia_in_cell(&self, region: &Region, position: Position) -> Result<bool> {
         let cell = terrain_cell(region, position)?;
         for w in self.works.values() {
-            if w.kind == WorksKind::AmmoniaWorks && terrain_cell(region, w.position)? == cell {
+            if w.kind == WorksKind::AmmoniaWorks
+                && w.ammonia
+                    .as_ref()
+                    .is_some_and(|a| a.input.source.is_electrolysis())
+                && terrain_cell(region, w.position)? == cell
+            {
                 return Ok(true);
             }
         }
@@ -426,6 +532,9 @@ impl RegionalIndustry {
         if state.catalyst_days_left == 0 {
             return Ok(Err(WorksReason::CatalystSpent));
         }
+        if state.input.source == HydrogenSource::Coal {
+            return self.coal_ammonia_ready(works, region, pool, state.input.drive);
+        }
         let cell = terrain_cell(region, works.position)?;
         if !self.electrolysis_in_cell(region, cell)? {
             return Ok(Err(WorksReason::NoElectrolysis));
@@ -445,7 +554,7 @@ impl RegionalIndustry {
     }
 
     /// OH- in a warehouse caustic item, mol per kg.
-    fn hydroxide_per_kg(&self, item: &str) -> Result<f64> {
+    pub(super) fn hydroxide_per_kg(&self, item: &str) -> Result<f64> {
         let Some(lot) = self.works_store().get(item) else {
             return Ok(0.0);
         };
@@ -608,6 +717,9 @@ impl RegionalIndustry {
             .ammonia
             .clone()
             .ok_or_else(|| error("ammonia works without state"))?;
+        if state.input.source == HydrogenSource::Coal {
+            return self.step_coal_ammonia_works(works, state.input, day, emissions, at, pool);
+        }
         let template: Arc<PlantTemplate> =
             plant::template(state.input.conditions()).map_err(error)?;
         let pos = works.position;
@@ -799,6 +911,7 @@ impl RegionalIndustry {
             ammonia_water_kg: water_ammonia_kg,
             water_t: liters as f64 / 1000.0,
             limit,
+            coal_gas: None,
         };
         let freight = charge_value(needs.freight)?;
         Ok(Ok((
@@ -823,9 +936,9 @@ impl RegionalIndustry {
         let input = checked_ammonia(grams_per_day, input)?;
         self.check_land(position)?;
         let settings = AmmoniaSettings::bundled()?;
-        let catalyst = settings.catalyst_silver(catalyst_kg(input.conditions(), grams_per_day)?)?;
+        let catalyst = settings.catalyst_silver(charge_kg(&input, grams_per_day)?)?;
         let construction = settings
-            .plant_silver(grams_per_day)?
+            .plant_silver_for(input.source, grams_per_day)?
             .checked_add(catalyst)
             .ok_or_else(|| error("construction overflow"))?;
         let mut quote = self.electric_quote(
@@ -836,9 +949,10 @@ impl RegionalIndustry {
             settings.crew(grams_per_day),
         )?;
         quote.grams_per_day = grams_per_day;
-        quote.upkeep_per_day = quote
-            .upkeep_per_day
-            .saturating_add(settings.vessel_silver_per_day(construction));
+        quote.upkeep_per_day = quote.upkeep_per_day.saturating_add(
+            settings.vessel_silver_per_day(construction)
+                + settings.copper_silver_per_day(input.source, construction),
+        );
         quote.ammonia = Some(input);
         Ok(quote)
     }
@@ -865,6 +979,10 @@ impl RegionalIndustry {
             .ammonia
             .as_mut()
             .ok_or_else(|| refusal(WorksRefusal::InvalidAmmoniaConditions))?;
+        // Another source of the gas is another works.
+        if input.source != state.input.source {
+            return Err(refusal(WorksRefusal::InvalidAmmoniaConditions));
+        }
         state.input = checked_ammonia(grams, input)?;
         Ok(())
     }
@@ -879,8 +997,13 @@ impl RegionalIndustry {
             .ammonia
             .as_ref()
             .ok_or_else(|| refusal(WorksRefusal::InvalidAmmoniaConditions))?;
-        AmmoniaSettings::bundled()?
-            .catalyst_silver(catalyst_kg(state.input.conditions(), works.grams_per_day)?)
+        let settings = AmmoniaSettings::bundled()?;
+        settings
+            .catalyst_silver(charge_kg(&state.input, works.grams_per_day)?)?
+            .checked_add(
+                settings.shift_catalyst_silver(state.input.source, works.construction_silver),
+            )
+            .ok_or_else(|| error("catalyst price overflow"))
     }
 
     /// 「触媒を入れ替える」: the old charge goes to the land, a new one is
@@ -903,7 +1026,7 @@ impl RegionalIndustry {
         if state.catalyst_days_left >= settings.catalyst_life_days {
             return Err(refusal(WorksRefusal::CatalystNew));
         }
-        let kg = catalyst_kg(state.input.conditions(), works.grams_per_day)?;
+        let kg = charge_kg(&state.input, works.grams_per_day)?;
         let fresh = plant::fused_catalyst_lot(kg, elements()?).map_err(error)?;
         let old = std::mem::replace(&mut state.catalyst, fresh.clone());
         state.catalyst_days_left = settings.catalyst_life_days;

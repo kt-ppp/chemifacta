@@ -169,6 +169,7 @@ impl World {
             pressure_atm: settings.default_pressure_atm,
             bed_c: settings.default_bed_c,
             drive,
+            source: Default::default(),
         };
         let conditions = PlantConditions {
             pressure_atm: works_input.pressure_atm,

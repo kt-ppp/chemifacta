@@ -63,7 +63,7 @@ pub mod soap;
 pub(in crate::regional) use ammonia::OwnAmmonia;
 pub use ammonia::{
     AmmoniaLimit, AmmoniaMakeup, AmmoniaRecord, AmmoniaSettings, AmmoniaWorksInput,
-    AmmoniaWorksState, CompressorDrive,
+    AmmoniaWorksState, CoalGasRecord, CompressorDrive, HydrogenSource,
 };
 pub use chlor_alkali::{
     CAUSTIC_SODA_MATERIAL, CausticFinish, CellHousePlan, CellLimit, ChlorAlkaliInput,
@@ -697,6 +697,8 @@ pub enum WorksReason {
     NoPower,
     /// ELEC2d: the river gives a power house no water.
     NoRiverWater,
+    /// HP1f-1.1 「倉庫にコークスがないため、止まっています。」
+    NoCoke,
     /// HP1d 「同じ場所に食塩電解工場がないため、止まっています。」
     NoElectrolysis,
     /// HP1d: no hydrogen from the cell's electrolysis works today.
@@ -746,6 +748,7 @@ impl WorksReason {
             Self::NoPower => "no_power",
             Self::NoRiverWater => "no_river_water",
             Self::NoElectrolysis => "no_electrolysis",
+            Self::NoCoke => "no_coke",
             Self::NoHydrogen => "no_hydrogen",
             Self::NoLiquidAmmonia => "no_liquid_ammonia",
             Self::CatalystSpent => "catalyst_spent",
@@ -2606,7 +2609,7 @@ impl RegionalIndustry {
         let shale_retort = quote.shale_retort.map(|input| ShaleRetortState { input });
         let ammonia = match quote.ammonia {
             Some(input) => {
-                let kg = ammonia::catalyst_kg(input.conditions(), grams_per_day)?;
+                let kg = ammonia::charge_kg(&input, grams_per_day)?;
                 let catalyst =
                     chemifacta_core::high_pressure::plant::fused_catalyst_lot(kg, elements()?)
                         .map_err(error)?;
@@ -3580,9 +3583,17 @@ impl RegionalIndustry {
         let settings = WorksSettings::bundled()?;
         self.works.values().try_fold(0u64, |sum, w| {
             // HP1d: the high-pressure vessels' wear and inspection.
+            // HP1f-1.1: and a coal works' copper made up.
             let vessels = match w.kind {
                 WorksKind::AmmoniaWorks => {
-                    AmmoniaSettings::bundled()?.vessel_silver_per_day(w.construction_silver)
+                    let settings = AmmoniaSettings::bundled()?;
+                    let source = w
+                        .ammonia
+                        .as_ref()
+                        .map(|a| a.input.source)
+                        .unwrap_or_default();
+                    settings.vessel_silver_per_day(w.construction_silver)
+                        + settings.copper_silver_per_day(source, w.construction_silver)
                 }
                 _ => 0,
             };

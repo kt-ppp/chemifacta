@@ -16,7 +16,7 @@ use super::{Result, error, materials, time};
 use crate::require;
 
 /// Panels whose sessions can be deferred (their export JSON is opaque here).
-pub const PANELS: [&str; 15] = [
+pub const PANELS: [&str; 16] = [
     "recovery",
     "preheater",
     "sulfuric",
@@ -32,6 +32,7 @@ pub const PANELS: [&str; 15] = [
     "rubber",
     "nitric",
     "petroleum",
+    "coal-gas",
 ];
 /// Largest panel export kept in a job (the panels' own save limit).
 pub const MAXIMUM_PANEL_BYTES: usize = 8 * 1024 * 1024;
@@ -291,6 +292,9 @@ pub(super) fn record_method(panel: &str, ops: &[&Operation], details: &[String])
     if panel == "high-pressure" {
         return high_pressure_method(ops, details);
     }
+    if panel == "coal-gas" {
+        return coal_gas_method(ops, details);
+    }
     if panel == "rubber" {
         return rubber_method(ops);
     }
@@ -539,6 +543,45 @@ fn high_pressure_method(ops: &[&Operation], details: &[String]) -> Option<String
         Operation::HpMeasureGasWater { .. } => Some(saved::HP_WATER.to_owned()),
         _ => Some(saved::HP_ANALYSE.to_owned()),
     }
+}
+
+/// HP1f-1.2: the stored method of a coal gas bench record: as the
+/// high-pressure bench's where it ran the synthesis tube or an analysis
+/// (carbon monoxide by iodine pentoxide named for itself), else its first
+/// gas making or washing step; `None` (the work's name) for regenerating
+/// liquor, mixing, compressing, drying, weighing or looking only.
+fn coal_gas_method(ops: &[&Operation], details: &[String]) -> Option<String> {
+    use crate::saved;
+    use chemifacta_core::high_pressure::coal_gas::Generator;
+    let read = ops.iter().find(|op| {
+        matches!(
+            op,
+            Operation::HpRunSynthesisTube { .. }
+                | Operation::HpTitrateAmmonia { .. }
+                | Operation::CoalAnalyseGas { .. }
+                | Operation::CoalMeasureCarbonMonoxide { .. }
+        )
+    });
+    match read {
+        Some(Operation::CoalAnalyseGas { .. }) => return Some(saved::HP_ANALYSE.to_owned()),
+        Some(Operation::CoalMeasureCarbonMonoxide { .. }) => {
+            return Some(saved::COAL_MONOXIDE.to_owned());
+        }
+        Some(_) => return high_pressure_method(ops, details),
+        None => {}
+    }
+    ops.iter().find_map(|op| match op {
+        Operation::CoalRunGenerator { generator, .. } => {
+            Some(saved::coal_generate(match generator {
+                Generator::WaterGas => "water_gas",
+                Generator::ProducerGas => "producer_gas",
+            }))
+        }
+        Operation::CoalShiftGas { .. } => Some(saved::COAL_SHIFT.to_owned()),
+        Operation::CoalScrubGas { .. } => Some(saved::COAL_SCRUB.to_owned()),
+        Operation::CoalCopperWash { .. } => Some(saved::COAL_COPPER.to_owned()),
+        _ => None,
+    })
 }
 
 /// POLY1b: the stored method of a rubber bench record: its first cure (named

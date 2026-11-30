@@ -20,6 +20,18 @@ industrial_crew = 12
 # basis: 22,000 x 365 per tonne of ammonia a day. No premium for small works.
 construction_silver_per_t_per_day = 8_000_000
 
+# HP1f-1.1 (coordinator, 2026-11-30): a works on its own coal synthesis gas:
+# U.S. Ordnance (1922) p.128, 500 USD per short ton and year for water gas
+# against 400 for electrolytic hydrogen, on HP1d's figure. The crew is
+# HP1d's [simplification].
+coal_construction_silver_per_t_per_day = 10_000_000
+# The copper of the CO washer's liquor made up, per mille of the construction
+# a year (charged with the upkeep), and the iron-chromium shift catalyst
+# replaced with the synthesis catalyst, per mille of the construction each
+# time.
+coal_copper_per_mille_per_year = 10
+coal_shift_catalyst_per_mille = 10
+
 # High-pressure vessels: this share of the construction wears out over their
 # life (hydrogen attack), and they are inspected each year; both are charged
 # with the upkeep every day.
