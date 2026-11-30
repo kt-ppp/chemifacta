@@ -103,6 +103,10 @@ const REFINERY_CUT_KEYS := {"naphtha": "petroleum_lab.cut.naphtha", "kerosene": 
 const REFINERY_DEFAULT_CUTS := ["naphtha", "kerosene", "heavy"]
 const SLUDGE_CHOICES := ["discard", "recover"]
 const SLUDGE_KEYS := {"discard": "works.refinery.sludge_discard", "recover": "works.refinery.sludge_recover"}
+## PET1e 「蒸留のしかた」: cracking holds the record's rows and presses no wax.
+const REFINERY_METHODS := ["straight", "cracking"]
+const REFINERY_METHOD_KEYS := {"straight": "works.refinery.method_straight", "cracking": "works.refinery.method_cracking"}
+const REFINERY_CRACKING_CUTS := ["naphtha", "kerosene", "heavy"]
 const ROCKS := ["oil_shale", "cannel_coal"]
 const ROCK_KEYS := {"oil_shale": "pet.bed.oil_shale", "cannel_coal": "pet.bed.cannel_coal"}
 const AMMONIA_LIMIT_KEYS := {"coke": "works.ammonia.reason.coke_short", "soda_ash": "works.ammonia.reason.causticize_short", "quicklime": "works.ammonia.reason.causticize_short", "hydrogen": "works.ammonia.reason.hydrogen", "power": "works.ammonia.reason.power", "fuel": "works.reason.no_fuel", "water": "works.reduced.water", "funds": "works.reduced.funds"}
@@ -574,9 +578,9 @@ static func nitric_args(inputs: Dictionary) -> Array:
 	return [(inputs.kg as SpinBox).value] + nitric_condition_args(inputs, str(View.value(inputs.method)))
 
 
-## PET1d: 「原油の出どころ」, 「1 日に処理する原油 %s t」, the still's rows,
-## 「灯油に混ぜるナフサの割合 %d %%」, the checks and 「酸の泥」. `on_change` is
-## called after any input changes.
+## PET1d: 「原油の出どころ」, 「1 日に処理する原油 %s t」, 「蒸留のしかた」
+## (PET1e), the still's rows, 「灯油に混ぜるナフサの割合 %d %%」, the checks and
+## 「酸の泥」. `on_change` is called after any input changes.
 static func refinery_inputs(parent: Control, prefix: String, with_rate: bool, on_change: Callable = Callable()) -> Dictionary:
 	var source := View.option(parent, str(TranslationServer.translate("works.refinery.source")))
 	source.name = prefix + "Source"
@@ -585,6 +589,13 @@ static func refinery_inputs(parent: Control, prefix: String, with_rate: bool, on
 		var rate := value_row(parent, "works.refinery.rate", prefix + "Rate", "%s", 1.0, 200.0, 0.1)
 		rate.value = 10.0
 		inputs["rate"] = rate
+	var method := labelled_option(parent, "works.refinery.method", prefix + "Method", REFINERY_METHODS, REFINERY_METHOD_KEYS)
+	inputs["method"] = method
+	# A built refinery's settings change from the next day.
+	if not with_rate:
+		var next_day := View.label(str(TranslationServer.translate("works.refinery.method_next_day")), "MutedLabel", true)
+		next_day.name = prefix + "MethodNextDay"
+		parent.add_child(next_day)
 	var rows := VBoxContainer.new()
 	rows.name = prefix + "Cuts"
 	rows.add_theme_constant_override("separation", 4)
@@ -599,6 +610,14 @@ static func refinery_inputs(parent: Control, prefix: String, with_rate: bool, on
 	var blend := value_row(parent, "works.refinery.blend", prefix + "Blend", "%d", 0.0, 100.0, 1.0)
 	blend.rounded = true
 	inputs["blend"] = blend
+	var cracked_notes: Array = []
+	for entry: Array in [["works.petroleum.note_cracked_standard", "NoteCrackedStandard"], ["works.petroleum.note_cracked_price", "NoteCrackedPrice"]]:
+		var note := View.label(str(TranslationServer.translate(str(entry[0]))), "MutedLabel", true)
+		note.name = prefix + str(entry[1])
+		note.visible = false
+		parent.add_child(note)
+		cracked_notes.append(note)
+	inputs["cracked_notes"] = cracked_notes
 	for entry: Array in [["burn_naphtha", "works.refinery.burn_naphtha", "BurnNaphtha"], ["press_wax", "works.refinery.press_wax", "PressWax"]]:
 		var check := CheckBox.new()
 		check.name = prefix + str(entry[2])
@@ -625,6 +644,9 @@ static func refinery_inputs(parent: Control, prefix: String, with_rate: bool, on
 		set_cut_rows(inputs, cuts, on_change)
 		changed.call())
 	source.item_selected.connect(func(_index: int): changed.call())
+	method.item_selected.connect(func(_index: int):
+		apply_refinery_method(inputs, on_change)
+		changed.call())
 	sludge.item_selected.connect(func(_index: int): changed.call())
 	blend.value_changed.connect(func(_value: float): changed.call())
 	if with_rate: (inputs.rate as SpinBox).value_changed.connect(func(_value: float): changed.call())
@@ -634,10 +656,27 @@ static func refinery_inputs(parent: Control, prefix: String, with_rate: bool, on
 	return inputs
 
 
+## 「蒸留のしかた」: cracking holds the record's rows and presses no wax (the
+## straight rows are kept for coming back to).
+static func apply_refinery_method(inputs: Dictionary, on_change: Callable = Callable()) -> void:
+	var cracking := str(View.value(inputs.method)) == "cracking"
+	var cuts: Array = inputs.cuts
+	if cracking:
+		if not bool(inputs.get("cracking", false)): inputs["straight_cuts"] = cuts.duplicate()
+		cuts = REFINERY_CRACKING_CUTS
+	elif bool(inputs.get("cracking", false)):
+		cuts = inputs.get("straight_cuts", cuts)
+	inputs["cracking"] = cracking
+	(inputs.press_wax as CheckBox).disabled = cracking
+	for note: Label in inputs.cracked_notes: note.visible = cracking
+	set_cut_rows(inputs, cuts, on_change)
+
+
 ## The rows 「区切り %d：%s」: each offers only what keeps the rows in order,
 ## and the kerosene's row cannot change.
 static func set_cut_rows(inputs: Dictionary, cuts: Array, on_change: Callable) -> void:
 	inputs.cuts = cuts.duplicate()
+	var cracking := bool(inputs.get("cracking", false))
 	var rows: VBoxContainer = inputs.cut_rows
 	View.clear(rows)
 	for index in cuts.size():
@@ -654,15 +693,15 @@ static func set_cut_rows(inputs: Dictionary, cuts: Array, on_change: Callable) -
 			View.add_option(control, str(TranslationServer.translate("petroleum_lab.input.cut")) % [index + 1, str(TranslationServer.translate(REFINERY_CUT_KEYS[item]))], item)
 			control.set_item_disabled(at, at <= low or at >= high or (item == "kerosene" and code != "kerosene"))
 		View.choose(control, code)
-		control.disabled = code == "kerosene"
+		control.disabled = cracking or code == "kerosene"
 		control.item_selected.connect(func(_chosen: int):
 			var next: Array = (inputs.cuts as Array).duplicate()
 			next[index] = str(View.value(control))
 			set_cut_rows.call_deferred(inputs, next, on_change)
 			if on_change.is_valid(): on_change.call_deferred())
 		rows.add_child(control)
-	(inputs.add_cut as Button).disabled = str(cuts.back()) == REFINERY_CUTS.back()
-	(inputs.remove_cut as Button).disabled = cuts.size() <= 1 or str(cuts.back()) == "kerosene"
+	(inputs.add_cut as Button).disabled = cracking or str(cuts.back()) == REFINERY_CUTS.back()
+	(inputs.remove_cut as Button).disabled = cracking or cuts.size() <= 1 or str(cuts.back()) == "kerosene"
 
 
 ## 「油井のタンク（%s）」 for each well or tank (named by the well's place),
@@ -700,11 +739,11 @@ static func fill_sources(choice: OptionButton, sources: Dictionary, chosen: Stri
 
 
 ## The refinery form's arguments after the place (and the rate in the build
-## form): source, tank, cuts, blend, the checks and the sludge.
+## form): source, tank, cuts, blend, the checks, the sludge and cracking.
 static func refinery_args(inputs: Dictionary) -> Array:
 	var source := str(View.value(inputs.source))
 	var tank := int(source.trim_prefix("tank:")) if source.begins_with("tank:") else -1
-	return ["tank" if tank >= 0 else source, tank, ",".join(PackedStringArray(inputs.cuts)), roundi((inputs.blend as SpinBox).value), (inputs.burn_naphtha as CheckBox).button_pressed, (inputs.press_wax as CheckBox).button_pressed, str(View.value(inputs.sludge)) == "recover"]
+	return ["tank" if tank >= 0 else source, tank, ",".join(PackedStringArray(inputs.cuts)), roundi((inputs.blend as SpinBox).value), (inputs.burn_naphtha as CheckBox).button_pressed, (inputs.press_wax as CheckBox).button_pressed, str(View.value(inputs.sludge)) == "recover", str(View.value(inputs.method)) == "cracking"]
 
 
 ## PET1d: 「岩」 and 「1 日に乾留する岩 %s t」.
@@ -1144,6 +1183,8 @@ func apply_request(request: Dictionary) -> void:
 		View.choose(kind_choice, kind)
 		if request.has("tank"): fill_sources(refinery.source, site.get("crude_sources", {}), "tank:%d" % int(request.tank))
 		elif request.has("stored"): fill_sources(refinery.source, site.get("crude_sources", {}), str(request.stored))
+		View.choose(refinery.method, "cracking" if bool(request.get("cracking", false)) else "straight")
+		apply_refinery_method(refinery, requote)
 		_render()
 		requote()
 		return
@@ -1361,6 +1402,8 @@ static func reason_lines(item: Dictionary, days: int) -> Array:
 	# PET1d: a refinery's lamp oil below the standard, and a day cut short.
 	var rf: Variant = (last as Dictionary).get("refinery") if last is Dictionary else null
 	if code == "running" and rf is Dictionary:
+		if bool(rf.get("no_cracking_record", false)):
+			lines.append([str(TranslationServer.translate("works.refinery.reason.no_cracking_record")), "WarningLabel"])
 		if float(rf.get("lamp_oil_kg", 0.0)) > 0.0 and not bool(rf.get("lamp_passes", true)):
 			lines.append([str(TranslationServer.translate("works.refinery.reason.off_spec")), "WarningLabel"])
 		if REFINERY_LIMIT_KEYS.has(str(rf.get("limit", ""))):
@@ -1911,6 +1954,8 @@ static func add_refinery_settings(details: VBoxContainer, works: Dictionary, rea
 	(inputs.burn_naphtha as CheckBox).set_pressed_no_signal(bool(state.get("burn_naphtha", false)))
 	(inputs.press_wax as CheckBox).set_pressed_no_signal(bool(state.get("press_wax", true)))
 	View.choose(inputs.sludge, "recover" if bool(state.get("recover_acid", false)) else "discard")
+	View.choose(inputs.method, "cracking" if bool(state.get("cracking", false)) else "straight")
+	apply_refinery_method(inputs)
 	var apply := View.button(details, str(TranslationServer.translate("mine.rate.apply")), func():
 		_command("set_refinery_in", [id] + refinery_args(inputs), region, func(_done: Dictionary): return str(TranslationServer.translate("works.result.rate_changed"))))
 	apply.name = "WorksRefineryApply_%d" % id
@@ -1940,6 +1985,9 @@ static func refinery_lines(works: Dictionary) -> Array:
 		lines.append(["WorksRefineryRecovered_%d", "works.refinery.recovered_line", [kg.call("recovered_acid_kg"), "%.1f" % float(r.recovered_acid_percent)]])
 	if float(r.get("spent_soda_kg", 0.0)) > 0.0:
 		lines.append(["WorksRefinerySpentSoda_%d", "works.refinery.spent_soda_line", [kg.call("spent_soda_kg")]])
+	for entry: Array in [["WorksRefineryCrackedGas_%d", "works.refinery.cracked_gas_line", "cracked_gas_burnt_kg"], ["WorksRefineryCrackedFlared_%d", "works.refinery.cracked_flared_line", "cracked_gas_flared_kg"]]:
+		if float(r.get(str(entry[2]), 0.0)) > 0.0:
+			lines.append([entry[0], entry[1], [kg.call(str(entry[2]))]])
 	lines.append(["WorksRefineryOwnFuel_%d", "works.refinery.own_fuel_line", [tonnes(float(r.own_fuel_t))]])
 	lines.append(["WorksRefineryCoal_%d", "works.refinery.coal_line", [tonnes(float(r.coal_t))]])
 	if float(r.get("chiller_coal_t", 0.0)) > 0.0:

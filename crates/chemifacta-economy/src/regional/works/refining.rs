@@ -25,6 +25,11 @@
 //!   first, then coal; what gas is left burns to the air. The oil and the
 //!   ammonia liquor go to the warehouse, the spent rock to a dump.
 //!
+//! PET1e: a refinery set to crack distils a crude with the record (the
+//! paraffinic crude) slowly: its cracked gas fires the still and pans first,
+//! what is left burns to the air, and there is no paraffin. Another crude is
+//! distilled straight, and the day says so.
+//!
 //! Both work the most of their size that the feeds, the fuel, the river and
 //! the day's funds allow [simplification: a short day is the same works at a
 //! smaller flow; the week of chilling is done in the day].
@@ -40,7 +45,7 @@ use chemifacta_core::{
     metallurgy::lot::species_molar_mass_formula,
     nitric::plant::plant_params,
     petroleum_refining::{
-        OilOrigin, PetroleumLot, RockGround, RockSample, data,
+        OilOrigin, PetroleumLot, RockGround, RockSample, data, distill,
         plant::{self, Fractions, RefineForm, Washing},
         retort::{self, RetortRun},
         stock, treat,
@@ -143,6 +148,9 @@ pub struct RefineryInput {
     pub press_wax: bool,
     /// 「酸の泥」: 「酸を取り戻す」 (otherwise 「捨てる」).
     pub recover_acid: bool,
+    /// PET1e 「蒸留のしかた」: 「ゆっくり蒸留する（分解）」. Omitted when not.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub cracking: bool,
 }
 impl RefineryInput {
     pub fn form(&self) -> RefineForm {
@@ -150,6 +158,7 @@ impl RefineryInput {
             cuts: self.cuts.clone(),
             naphtha_blend_percent: self.naphtha_blend_percent,
             press_wax: self.press_wax,
+            slow: self.cracking,
         }
     }
 }
@@ -240,6 +249,17 @@ pub struct RefineryRecord {
     pub own_fuel_kg: f64,
     #[serde(default, skip_serializing_if = "is_zero_f64")]
     pub off_spec_burnt_kg: f64,
+    /// PET1e: the day was cracked, its gas burned in the furnaces and to the
+    /// air; or cracking was asked of a crude without the record, which was
+    /// distilled straight.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub cracked: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub no_cracking_record: bool,
+    #[serde(default, skip_serializing_if = "is_zero_f64")]
+    pub cracked_gas_burnt_kg: f64,
+    #[serde(default, skip_serializing_if = "is_zero_f64")]
+    pub cracked_gas_flared_kg: f64,
     pub coal_kg: f64,
     pub chiller_coal_kg: f64,
     /// River water drawn, t (the cooling water goes back).
@@ -622,6 +642,8 @@ struct DayPlan {
     soda_dilution_kg: f64,
     /// kg of each own stream burned (coke, residue, naphtha, heavy).
     own_fuel_kg: [f64; 4],
+    /// The cracked gas the furnaces take, kg.
+    cracked_gas_kg: f64,
     /// The stored off-specification kerosene burned.
     off_spec: Option<ItemPlan>,
     coal_kg: f64,
@@ -632,11 +654,34 @@ struct DayPlan {
     freight: f64,
 }
 
+/// How a unit charge goes through the still.
+struct UnitRun {
+    unit: Fractions,
+    cracked: bool,
+    no_cracking_record: bool,
+}
+
+/// A kg of `charge` as the refinery's settings distil it: slowly when asked
+/// and the crude has the record, straight otherwise.
+fn unit_run(charge: &PetroleumLot, input: &RefineryInput) -> Result<UnitRun> {
+    let cracked = input.cracking && refine(distill::has_cracking_record(charge))?;
+    let form = RefineForm {
+        slow: cracked,
+        ..input.form()
+    };
+    Ok(UnitRun {
+        unit: refine(plant::fractions(charge, &form))?,
+        cracked,
+        no_cracking_record: input.cracking && !cracked,
+    })
+}
+
 /// What a day's size is worked out from.
 struct Refinery<'a> {
     input: &'a RefineryInput,
     /// A kg of the crude through the still and the press.
     unit: Fractions,
+    cracked: bool,
     position: Position,
     full_grams: u64,
 }
@@ -744,7 +789,7 @@ impl RegionalIndustry {
         let Some(charge) = self.refinery_charge(region, state.input.source)? else {
             return Ok(Err(WorksReason::NoCrude));
         };
-        let unit = refine(plant::fractions(&charge, &state.input.form()))?;
+        let unit = unit_run(&charge, &state.input)?.unit;
         if refine(plant::wash_h2so4_kg(&unit.lamp))? > 0.0 {
             let limit = refine(data::settings().map(|s| s.treatment.minimum_acid_mass_fraction))?;
             let h2so4 = Chemical::new("H2SO4", Phase::Liquid)?;
@@ -928,9 +973,19 @@ impl RegionalIndustry {
             ),
             None => (0.0, 0.0),
         };
-        // The furnaces: the stored off-specification kerosene first (kept
-        // only to be burned), then the day's own oil, then coal.
+        // The furnaces: the cracked gas first (it cannot be kept), then the
+        // stored off-specification kerosene (kept only to be burned), the
+        // day's own oil and coal.
         let mut left_j = (unit.distill_j * kg + pan_j + causticize_j) / values.furnace_efficiency;
+        let mut cracked_gas_kg = 0.0;
+        if shift.cracked {
+            let held = unit.vent.mass_kg() * kg;
+            if held > 0.0 && left_j > HEAT_TRACE_J {
+                let per_kg = fuel_j_per_kg(&unit.vent)?;
+                cracked_gas_kg = held.min(left_j / per_kg);
+                left_j = (left_j - cracked_gas_kg * per_kg).max(0.0);
+            }
+        }
         let mut off_spec = None;
         if left_j > HEAT_TRACE_J
             && let Some(held) = self.works_store.get(OFF_SPEC_LAMP_OIL)
@@ -1025,6 +1080,7 @@ impl RegionalIndustry {
             causticize: causticizing,
             soda_dilution_kg,
             own_fuel_kg,
+            cracked_gas_kg,
             off_spec,
             coal_kg,
             chiller_coal_kg,
@@ -1107,9 +1163,12 @@ impl RegionalIndustry {
         };
         let pos = works.position;
         let node = self.water_node_at_works(pos)?;
+        let run = unit_run(&charge, &input)?;
+        let (cracked, no_cracking_record) = (run.cracked, run.no_cracking_record);
         let shift = Refinery {
             input: &input,
-            unit: refine(plant::fractions(&charge, &input.form()))?,
+            unit: run.unit,
+            cracked,
             position: pos,
             full_grams: works.grams_per_day,
         };
@@ -1421,6 +1480,13 @@ impl RegionalIndustry {
             *outputs_kg.entry(item.to_owned()).or_insert(0.0) += lot.mass_kg();
             self.store_add_at(item, oil_lot(lot, &lot.record)?, Some(pos))?;
         }
+        let left_over = vent.mass_kg() - plan.cracked_gas_kg;
+        // Rounding's remainder of a day that burned it all is none.
+        let cracked_gas_flared_kg = if cracked && left_over > 1e-6 {
+            left_over
+        } else {
+            0.0
+        };
         let record = RefineryRecord {
             crude_kg: kg,
             lamp_oil_kg: lamp_kg,
@@ -1441,6 +1507,10 @@ impl RegionalIndustry {
             spent_soda_kg,
             own_fuel_kg,
             off_spec_burnt_kg,
+            cracked,
+            no_cracking_record,
+            cracked_gas_burnt_kg: plan.cracked_gas_kg,
+            cracked_gas_flared_kg,
             coal_kg: plan.coal_kg * coal_share,
             chiller_coal_kg: plan.chiller_coal_kg * coal_share,
             water_t,

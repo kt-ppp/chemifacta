@@ -293,6 +293,59 @@ pub fn table(origin: OilOrigin) -> Result<&'static TableMass, RefineError> {
         .ok_or_else(|| RefineError::Data("no table".into()))
 }
 
+/// PET1e: slow (destructive) distillation of the paraffinic crude (Redwood II
+/// p.39, volume percent read as the straight table; the coke by mass; the
+/// naphtha at the straight naphtha's gravity, the residue and coke at the
+/// middle of their ranges). The acid takes its set share of the liquid
+/// products; what is left is the cracked gas.
+pub fn cracking_table() -> Result<&'static TableMass, RefineError> {
+    static D: OnceLock<Result<TableMass, RefineError>> = OnceLock::new();
+    D.get_or_init(|| {
+        let t = &sourced()?.tables.paraffinic_cracking;
+        let straight = table(OilOrigin::Paraffinic)?;
+        let naphtha_gravity = *straight
+            .gravity
+            .get(&Cut::Naphtha)
+            .ok_or_else(|| RefineError::Data("naphtha gravity".into()))?;
+        let crude = baume_light(t.crude_baume);
+        let (finished, gravity) = masses(
+            &[
+                (Cut::Naphtha, t.naphtha, naphtha_gravity),
+                (Cut::Kerosene, t.kerosene, baume_light(t.kerosene_baume)),
+                (
+                    Cut::Residue,
+                    midpoint(t.residue_range),
+                    baume_light(midpoint(t.residue_baume_range)),
+                ),
+            ],
+            crude,
+        );
+        let coke = midpoint(t.coke_range) / 100.0;
+        let tar = share_tar(
+            &finished,
+            0.0,
+            &[Cut::Naphtha, Cut::Kerosene, Cut::Residue],
+            data::settings()?.cracking.acid_tar_share,
+        );
+        let gas = 1.0 - finished.values().sum::<f64>() - tar.values().sum::<f64>() - coke;
+        if gas < 0.0 {
+            return Err(RefineError::Data("cracking table leaves no gas".into()));
+        }
+        Ok(TableMass {
+            finished,
+            wax: 0.0,
+            tar,
+            coke,
+            gas,
+            gravity,
+            wax_gravity: data::settings()?.gravity.wax,
+            crude_gravity: crude,
+        })
+    })
+    .as_ref()
+    .map_err(Clone::clone)
+}
+
 /// The parts of an oil of `origin` holding `elements_kg`. The paraffin and
 /// the coke take their set compositions; everything else shares the rest of
 /// the elements alike [simplification].
@@ -300,7 +353,21 @@ pub fn decompose(
     origin: OilOrigin,
     elements_kg: &BTreeMap<String, f64>,
 ) -> Result<Vec<Part>, RefineError> {
-    let t = table(origin)?;
+    by_table(origin, table(origin)?, false, elements_kg)
+}
+
+/// PET1e: the same elements as the products of slow distillation (the
+/// paraffinic crude only).
+pub fn decompose_cracked(elements_kg: &BTreeMap<String, f64>) -> Result<Vec<Part>, RefineError> {
+    by_table(OilOrigin::Paraffinic, cracking_table()?, true, elements_kg)
+}
+
+fn by_table(
+    origin: OilOrigin,
+    t: &TableMass,
+    cracked: bool,
+    elements_kg: &BTreeMap<String, f64>,
+) -> Result<Vec<Part>, RefineError> {
     let s = data::settings()?;
     let mass: f64 = elements_kg.values().sum();
     if !mass.is_finite() || mass <= 0.0 || elements_kg.values().any(|v| !v.is_finite() || *v < 0.0)
@@ -332,6 +399,7 @@ pub fn decompose(
         origin,
         cut,
         class,
+        cracked,
         elements_kg,
     };
     let fixed = |composition: &BTreeMap<String, f64>, kg: f64| -> BTreeMap<String, f64> {

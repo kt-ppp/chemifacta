@@ -921,6 +921,8 @@ pub enum PlayerOperation {
         cuts: Vec<chemifacta_core::petroleum_refining::Cut>,
         receivers: Vec<String>,
         residue: String,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        slow: bool,
     },
     WashOilAcid {
         oil: String,
@@ -2364,12 +2366,14 @@ impl From<&Operation> for PlayerOperation {
                 cuts,
                 receivers,
                 residue,
+                slow,
             } => Self::DistillPetroleum {
                 source: source.clone(),
                 charge_kg: *charge_kg,
                 cuts: cuts.clone(),
                 receivers: receivers.clone(),
                 residue: residue.clone(),
+                slow: *slow,
             },
             Operation::WashOilAcid {
                 oil,
@@ -3849,12 +3853,14 @@ impl PlayerOperation {
                 cuts,
                 receivers,
                 residue,
+                slow,
             } => Operation::DistillPetroleum {
                 source: source.clone(),
                 charge_kg: *charge_kg,
                 cuts: cuts.clone(),
                 receivers: receivers.clone(),
                 residue: residue.clone(),
+                slow: *slow,
             },
             Self::WashOilAcid {
                 oil,

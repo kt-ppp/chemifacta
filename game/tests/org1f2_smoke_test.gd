@@ -218,8 +218,11 @@ func compare_flow() -> Vector2:
 	for part: String in [tr("location_study.dyestuff.per_kg"), tr("works.alizarin.rate") % "5.00", tr("location_study.dyestuff.note_crude")]:
 		check(design.contains(part), "design text has " + part + ": " + design)
 	check(view.selected_total.text.ends_with(tr("location_study.dyestuff.total").get_slice("%s", 1)), "silver per kg: " + view.selected_total.text)
-	check(view.legend.text.contains("銀/kg") and not view.legend.text.contains("銀/t"), "the legend per kg: " + view.legend.text)
-	check(view.comparison.text.contains("銀/kg") and not view.comparison.text.contains("銀/t"), "the comparison per kg: " + view.comparison.text)
+	# The units as the catalog writes them (silver a kg, silver a t).
+	var per_kg := tr("location_study.dyestuff.total").get_slice("%s", 1).strip_edges()
+	var per_t := tr("location_study.render_stage.selected_total_text_2").get_slice("%s", 1).strip_edges()
+	check(view.legend.text.contains(per_kg) and not view.legend.text.contains(per_t), "the legend per kg: " + view.legend.text)
+	check(view.comparison.text.contains(per_kg) and not view.comparison.text.contains(per_t), "the comparison per kg: " + view.comparison.text)
 	var materials: Array = best.get("flows", []).map(func(f: Dictionary): return str(f.material))
 	for material: String in ["crude_anthracene", "sulfuric_acid", "caustic_soda", "soda_ash", "limestone", "potassium_dichromate", "fuming_sulfuric_acid", "potassium_chlorate", "alizarin_paste"]:
 		check(material in materials, "the " + material + " haul: " + str(materials))
@@ -228,7 +231,7 @@ func compare_flow() -> Vector2:
 	var tip: String = view.map._get_tooltip(Vector2(-1000, -1000))
 	for hit: Dictionary in view.map.label_hits:
 		if int(hit.id) == int(best.id): tip = view.map._get_tooltip((hit.rect as Rect2).get_center())
-	check(tip.contains("銀/kg") and not tip.contains("Na₂CO₃"), "the map's tooltip per kg: " + tip)
+	check(tip.contains(per_kg) and not tip.contains("Na₂CO₃"), "the map's tooltip per kg: " + tip)
 	# A point alone without an estimate is a cross, and says what it lacks.
 	var stage: Dictionary = view.result.get(view.stage_key, {})
 	var without: Array = stage.get("candidates", []).filter(func(c: Dictionary): return bool(c.get("unestimated", false)))
@@ -358,7 +361,7 @@ func works_flow(tar_id: int) -> int:
 	inv = await _details(tar_id)
 	for row: Array in [["WorksTarCharged_%d", "works.tar_distillery.tar"], ["WorksCrudeAnthracene_%d", "works.tar_distillery.crude"], ["WorksMotherLiquor_%d", "works.tar_distillery.mother_liquor"], ["WorksTarLightOil_%d", "works.tar_distillery.light_oil"], ["WorksTarMiddleOil_%d", "works.tar_distillery.middle_oil"], ["WorksTarHeavyOil_%d", "works.tar_distillery.heavy_oil"], ["WorksPitch_%d", "works.tar_distillery.pitch"], ["WorksTarOwnFuel_%d", "works.tar_distillery.own_fuel"], ["WorksTarCoal_%d", "works.tar_distillery.coal"], ["WorksTarWater_%d", "works.tar_distillery.water"]]:
 		_starts(inv, str(row[0]) % tar_id, str(row[1]))
-	check(_text_of(inv, "WorksCrudeAnthracene_%d" % tar_id).ends_with("（40 %）"), "the cake's strength: " + _text_of(inv, "WorksCrudeAnthracene_%d" % tar_id))
+	check(_text_of(inv, "WorksCrudeAnthracene_%d" % tar_id).ends_with(tr("works.tar_distillery.crude").get_slice("%s", 1).replace("%%", "%")), "the cake's strength: " + _text_of(inv, "WorksCrudeAnthracene_%d" % tar_id))
 	check(_text_of(inv, "WorksNote_%d" % tar_id) == tr("works.tar_distillery.note_aggregate") and _text_of(inv, "WorksNote_%d_1" % tar_id) == tr("works.dyestuff.note_provisional"), "the distillery's notes")
 	check(inv.find_child("WorksRateApply_%d" % tar_id, true, false) != null, "its size changes")
 	await show_rows(inv, "WorksTarCharged_%d" % tar_id, "WorksNote_%d_1" % tar_id)
@@ -397,7 +400,7 @@ func sentences() -> void:
 		check(panel_script.error_text({"ok": false, "error": {"kind": "works", "code": entry[0]}}) == tr(entry[1]), "refusal " + str(entry[0]))
 	var dyeing: GDScript = load("res://scripts/dyeing_view.gd")
 	check(dyeing.paste_send_error_text({"ok": false, "error": {"kind": "works", "code": "bench"}}) == tr("petroleum_lab.refusal.bench"), "the bench refusal")
-	check(tr("works.panel.description").contains(tr("works.name.tar_distillery") + "・" + tr("works.name.alizarin_works")), "the build section names them")
+	check(tr("works.panel.description").contains(tr("works.name.tar_distillery")) and tr("works.panel.description").contains(tr("works.name.alizarin_works")), "the build section names them")
 
 
 func market_flow(dye_id: int) -> void:

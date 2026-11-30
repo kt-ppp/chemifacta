@@ -102,6 +102,9 @@ const WORK_ORDER := [["retort", "petroleum_retort"], ["distill", "petroleum_dist
 const CUTS := {"naphtha": "petroleum_lab.cut.naphtha", "kerosene": "petroleum_lab.cut.kerosene",
 	"middle": "petroleum_lab.cut.middle", "heavy": "petroleum_lab.cut.heavy"}
 const DEFAULT_CUTS := ["naphtha", "kerosene", "heavy"]
+## PET1e 「蒸留のしかた」. Slow distillation's cuts are the record's rows.
+const METHODS := {"straight": "petroleum_lab.method.straight", "slow": "petroleum_lab.method.slow"}
+const SLOW_CUTS := ["naphtha", "kerosene", "heavy"]
 const LOOKS := {
 	"crude_dark": "petroleum_lab.look.crude_dark", "wax_on_cooling": "petroleum_lab.look.wax_on_cooling",
 	"retort_oil_green": "petroleum_lab.look.retort_oil_green", "light_clear_liquid": "petroleum_lab.look.light_clear_liquid",
@@ -142,6 +145,8 @@ const REFUSALS := {
 	"soda_short": "petroleum_lab.refusal.soda_short",
 	"press_temperature": "petroleum_lab.refusal.press_temperature",
 	"not_wax_stock": "petroleum_lab.refusal.not_wax_stock",
+	"no_cracking_record": "petroleum_lab.refusal.no_cracking_record",
+	"cracked_wax": "petroleum_lab.refusal.cracked_wax",
 	"no_wax": "petroleum_lab.refusal.no_wax",
 	"fire_test_range": "petroleum_lab.refusal.fire_test_range",
 	"not_lamp_oil": "petroleum_lab.refusal.not_lamp_oil",
@@ -185,6 +190,11 @@ var _operations_scroll: ScrollContainer
 var choices := {}
 var distill_grams: SpinBox
 var cut_rows: VBoxContainer
+var distill_method: OptionButton
+var _slow_note: Label
+var _cut_buttons: Array[Button] = []
+## The straight cuts as they were, while slow distillation holds its own.
+var _straight_cuts: Array = DEFAULT_CUTS.duplicate()
 var rock_grams: SpinBox
 var steam_line: Label
 var acid_dose: SpinBox
@@ -508,6 +518,13 @@ func _build_distill(parent: Control) -> void:
 	_note(distill, "petroleum_lab.note.aggregate", "PetroleumNoteAggregate")
 	_note(distill, "petroleum_lab.note.analogy", "PetroleumNoteAnalogy")
 	choices["distill"] = _dropdown(View.row(distill), "PetroleumDistillSource")
+	var method_line := View.row(distill)
+	method_line.add_theme_constant_override("separation", 6)
+	method_line.add_child(View.label(tr("petroleum_lab.input.method"), "NoteLabel"))
+	distill_method = _dropdown(method_line, "PetroleumDistillMethod")
+	for code: String in METHODS:
+		View.add_option(distill_method, tr(METHODS[code]), code)
+	distill_method.select(0)
 	var range_g: Array = _limits().get("still_charge_g", [50.0, 5000.0])
 	distill_grams = _spin_row(distill, "PetroleumDistillGrams", float(range_g[0]), float(range_g[1]), 10.0, 1000.0,
 		func(v: float): return _t("petroleum_lab.input.charge") % Metallurgy._number_text(v))
@@ -517,9 +534,16 @@ func _build_distill(parent: Control) -> void:
 	set_cuts(DEFAULT_CUTS)
 	var cut_buttons := View.row(distill)
 	cut_buttons.add_theme_constant_override("separation", 6)
-	View.button(cut_buttons, tr("petroleum_lab.button.add_cut"), add_cut).name = "PetroleumAddCut"
-	View.button(cut_buttons, tr("petroleum_lab.button.remove_cut"), remove_cut).name = "PetroleumRemoveCut"
+	var add := View.button(cut_buttons, tr("petroleum_lab.button.add_cut"), add_cut)
+	add.name = "PetroleumAddCut"
+	var remove := View.button(cut_buttons, tr("petroleum_lab.button.remove_cut"), remove_cut)
+	remove.name = "PetroleumRemoveCut"
+	_cut_buttons = [add, remove]
 	_note(distill, "petroleum_lab.note.cuts", "PetroleumNoteCuts")
+	_note(distill, "petroleum_lab.note.slow_cuts", "PetroleumNoteSlowCuts")
+	_slow_note = distill.get_node("PetroleumNoteSlowCuts") as Label
+	_slow_note.visible = false
+	distill_method.item_selected.connect(func(_i: int): _method_changed())
 	_action_button(distill, "distill", "PetroleumDistill", _queue_distill)
 
 
@@ -620,6 +644,29 @@ func remove_cut() -> void:
 	if chosen.size() <= 1: return
 	chosen.pop_back()
 	set_cuts(chosen)
+
+
+func slow_chosen() -> bool:
+	return distill_method != null and distill_method.selected >= 0 and str(View.value(distill_method)) == "slow"
+
+
+## 「蒸留のしかた」: slow distillation holds the record's cuts.
+func set_method(code: String) -> void:
+	View.choose(distill_method, code)
+	_method_changed()
+
+
+func _method_changed() -> void:
+	var slow := slow_chosen()
+	if slow:
+		if not _slow_note.visible: _straight_cuts = cuts()
+		set_cuts(SLOW_CUTS)
+	elif _slow_note.visible:
+		set_cuts(_straight_cuts)
+	_slow_note.visible = slow
+	for button: Button in _cut_buttons: button.disabled = slow
+	for row: Node in cut_rows.get_children():
+		if row is OptionButton: (row as OptionButton).disabled = slow
 
 
 # --- materials and containers -------------------------------------------------
@@ -792,7 +839,9 @@ func _queue_lot(kind: String, extra: Dictionary) -> void:
 
 func _queue_distill() -> void:
 	var chosen := _chosen(choices["distill"])
-	add_step({"kind": "distill", "name": chosen[1], "source": chosen[0], "grams": snappedf(distill_grams.value, 1.0), "cuts": cuts()})
+	var step := {"kind": "distill", "name": chosen[1], "source": chosen[0], "grams": snappedf(distill_grams.value, 1.0), "cuts": cuts()}
+	if slow_chosen(): step["slow"] = true
+	add_step(step)
 
 
 func _queue_wash(kind: String) -> void:
@@ -879,6 +928,7 @@ static func step_text(step: Dictionary) -> String:
 	var parts: Array[String] = [_t(str(OPS.get(kind, ""))), str(step.get("name", ""))]
 	match kind:
 		"distill":
+			if bool(step.get("slow", false)): parts.append(_t(METHODS.slow))
 			parts.append(_t("petroleum_lab.input.charge") % Metallurgy._number_text(float(step.grams)))
 			var named: PackedStringArray = []
 			for index in (step.cuts as Array).size():

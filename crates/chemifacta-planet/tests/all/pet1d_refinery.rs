@@ -142,6 +142,7 @@ pub(crate) fn refinery_input(source: CrudeSource) -> RefineryInput {
         burn_naphtha: false,
         press_wax: true,
         recover_acid: false,
+        cracking: false,
     }
 }
 

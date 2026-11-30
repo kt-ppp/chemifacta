@@ -332,6 +332,7 @@ const RUBBER_PREDICTION_SULPHUR := "予測する結合硫黄 {value} %"
 ## originals (crates/chemifacta-research/src/saved.rs). A gravity record's
 ## original is the organic bench's (ORGANIC_GRAVITY).
 const PETROLEUM_DISTILL := "石油の蒸留"
+const PETROLEUM_DISTILL_CRACKING := "石油の蒸留（分解）"
 const PETROLEUM_RETORT := "乾留"
 const PETROLEUM_ACID_WASH := "硫酸の洗浄"
 const PETROLEUM_PRESS := "蝋の圧搾"
@@ -439,6 +440,7 @@ const EXACT := {
 	RUBBER_TRIAL: "saved_text.rubber.trial",
 	# PET1c-2.
 	PETROLEUM_DISTILL: "saved_text.petroleum.distill",
+	PETROLEUM_DISTILL_CRACKING: "saved_text.petroleum.distill_cracking",
 	PETROLEUM_RETORT: "saved_text.petroleum.retort",
 	PETROLEUM_ACID_WASH: "saved_text.petroleum.acid_wash",
 	PETROLEUM_PRESS: "saved_text.petroleum.press",

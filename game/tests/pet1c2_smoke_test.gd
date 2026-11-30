@@ -40,6 +40,7 @@ func run() -> void:
 		await lab_flow()
 		await save_flow()
 		determinism_flow()
+		await slow_flow()
 	if wants.call("send"): await send_flow()
 	if wants.call("acid"): await acid_flow()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
@@ -282,6 +283,61 @@ func save_flow() -> void:
 	loaded = workspace.load_workspace(SAVE)
 	check(loaded.get("ok", false), "PET1C2 a save without the bench loads: " + str(loaded.get("error", "")))
 	check(workspace.ensure_petroleum().get_state().get("bench") == null, "PET1C2 it starts with a new bench")
+
+
+## PET1e 「ゆっくり蒸留する（分解）」: the record's rows are held, its record
+## and method are named, and what has no record is refused (on the new bench
+## the save from before PET1c-2 started).
+func slow_flow() -> void:
+	var panel := await open_lab()
+	if panel == null: return
+	panel.select_tab("distill")
+	choose(panel, "distill", "petroleum-crude-paraffinic")
+	panel.distill_grams.value = 900
+	panel.set_cuts(["naphtha", "kerosene", "middle", "heavy"])
+	panel.set_method("slow")
+	await frames()
+	check(panel.cuts() == ["naphtha", "kerosene", "heavy"], "PET1C2 slow cuts are the record's rows: " + str(panel.cuts()))
+	for row: Node in panel.cut_rows.get_children():
+		if row is OptionButton and not row.is_queued_for_deletion(): check((row as OptionButton).disabled, "PET1C2 a slow cut is held")
+	for name_of: String in ["PetroleumAddCut", "PetroleumRemoveCut"]:
+		check((panel.find_child(name_of, true, false) as Button).disabled, "PET1C2 %s held" % name_of)
+	var note := panel.find_child("PetroleumNoteSlowCuts", true, false) as Label
+	check(note.visible and note.text == tr("petroleum_lab.note.slow_cuts"), "PET1C2 the slow cuts note")
+	var shown := met1c_text(panel)
+	check(shown.contains(tr("petroleum_lab.input.method")) and shown.contains(tr("petroleum_lab.method.slow")), "PET1C2 the method choice")
+	press(panel, "PetroleumDistill")
+	check(bool(panel._draft_steps()[0].get("slow", false)), "PET1C2 the step is slow")
+	check(met1c_text(panel.draft_rows).contains(tr("petroleum_lab.method.slow")), "PET1C2 the draft names it: " + met1c_text(panel.draft_rows))
+	await shot("slow-draft")
+	await work(panel, "the slow distillation")
+	check(met1c_text(panel.results).contains(tr("petroleum_lab.input.cut") % [3, tr("petroleum_lab.cut.heavy")]), "PET1C2 its rows: " + met1c_text(panel.results))
+	check(met1c_text(panel.records).contains(tr("saved_text.petroleum.distill_cracking")), "PET1C2 the record's method: " + met1c_text(panel.records))
+	await shot("slow")
+	clean(panel, "after the slow distillation")
+
+	# Its heavy oil gives no paraffin, and only the paraffinic crude has the
+	# record.
+	var before: String = panel.session.export_json()
+	panel.select_tab("wash")
+	choose(panel, "press", container(panel, "cut", 3))
+	press(panel, "PetroleumPress")
+	var refused: Dictionary = panel.request_draft()
+	check(not refused.get("ok", false) and panel.status.text == tr("petroleum_lab.refusal.cracked_wax"), "PET1C2 no wax from cracked heavy oil: " + panel.status.text)
+	panel.clear_draft()
+	panel.select_tab("distill")
+	choose(panel, "distill", "petroleum-crude-naphthenic")
+	press(panel, "PetroleumDistill")
+	refused = panel.request_draft()
+	check(not refused.get("ok", false) and panel.status.text == tr("petroleum_lab.refusal.no_cracking_record"), "PET1C2 no cracking record: " + panel.status.text)
+	check(panel.session.export_json() == before, "PET1C2 the refusals changed nothing")
+	panel.clear_draft()
+	panel.set_method("straight")
+	await frames()
+	check(not note.visible and not (panel.find_child("PetroleumAddCut", true, false) as Button).disabled, "PET1C2 straight again")
+	check(panel.cuts() == ["naphtha", "kerosene", "middle", "heavy"], "PET1C2 the straight rows come back: " + str(panel.cuts()))
+	panel.get_parent().queue_free()
+	await frames()
 
 
 ## The same bench and the same steps give the same results.

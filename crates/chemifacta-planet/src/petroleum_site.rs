@@ -17,6 +17,9 @@
 //!   the lamp oil's freight to the shown city. The crude itself, from the
 //!   player's wells, is not priced; the naphtha and heavy oil left over are
 //!   not credited [simplification].
+//! - **Lamp oil, cracked** (PET1e): the same refinery distilling slowly, with
+//!   its cracked gas among its own fuel, for the crudes whose record it has
+//!   (the paraffinic crude).
 //! - **Retort oil**: a shale retort works of the default size on an oil shale
 //!   bed whose outcrop has been assayed (the assay's oil yield). Its heat and
 //!   gas are the bench's demonstration shale's [simplification]; the coal for
@@ -27,7 +30,7 @@
 use std::collections::BTreeMap;
 
 use chemifacta_core::petroleum_refining::{
-    Cut, OilOrigin, RockGround, RockSample, data,
+    Cut, OilOrigin, RockGround, RockSample, data, distill,
     plant::{self, RefineForm},
     retort, stock,
 };
@@ -55,6 +58,8 @@ const WASH_ACID_FRACTION: f64 = 0.757;
 pub enum PetroleumStudy {
     /// 「灯りの油（製油所）」
     LampOil,
+    /// PET1e 「灯りの油（製油所・分解）」
+    LampOilCracking,
     /// 「乾留の粗油（頁岩）」
     ShaleOil,
 }
@@ -62,6 +67,7 @@ impl PetroleumStudy {
     pub fn code(self) -> &'static str {
         match self {
             Self::LampOil => "lamp_oil",
+            Self::LampOilCracking => "lamp_oil_cracking",
             Self::ShaleOil => "shale_oil",
         }
     }
@@ -74,6 +80,8 @@ pub enum PetroleumUnestimated {
     NoCrudeAssay,
     /// 「粗油の費用は、岩を分析するまで見積もれません。」
     NoRockAssay,
+    /// 「この地域の原油は、ゆっくり蒸留したときの記録がないため見積もれません。」
+    NoCrackingRecord,
     /// No surveyed coal for the retorts.
     NoCoal,
 }
@@ -82,6 +90,7 @@ impl PetroleumUnestimated {
         match self {
             Self::NoCrudeAssay => "no_crude_assay",
             Self::NoRockAssay => "no_rock_assay",
+            Self::NoCrackingRecord => "no_cracking_record",
             Self::NoCoal => "no_coal",
         }
     }
@@ -152,7 +161,9 @@ struct PerCrude {
     naoh_kg: f64,
 }
 
-fn per_crude(family: CrudeFamily) -> Result<PerCrude> {
+/// What a kg of crude of a family gives the compared refinery, straight or
+/// slowly (None: no record of cracking it).
+fn per_crude(family: CrudeFamily, slow: bool) -> Result<Option<PerCrude>> {
     let origin = match family {
         CrudeFamily::Paraffinic => OilOrigin::Paraffinic,
         CrudeFamily::Naphthenic => OilOrigin::Naphthenic,
@@ -160,18 +171,22 @@ fn per_crude(family: CrudeFamily) -> Result<PerCrude> {
     };
     let fractions = &PetroleumData::bundled()?.family(family).fractions;
     let charge = stock::crude_lot(origin, 1.0, fractions).map_err(invalid)?;
+    if slow && !distill::has_cracking_record(&charge).map_err(invalid)? {
+        return Ok(None);
+    }
     let form = RefineForm {
         cuts: vec![Cut::Naphtha, Cut::Kerosene, Cut::Heavy],
         naphtha_blend_percent: 0,
         press_wax: false,
+        slow,
     };
     let unit = plant::fractions(&charge, &form).map_err(invalid)?;
     let washed = plant::wash_lamp(&unit.lamp, WASH_ACID_FRACTION).map_err(invalid)?;
-    Ok(PerCrude {
+    Ok(Some(PerCrude {
         lamp_kg: washed.oil.mass_kg(),
         h2so4_kg: plant::wash_h2so4_kg(&unit.lamp).map_err(invalid)?,
         naoh_kg: washed.soda_naoh_kg,
-    })
+    }))
 }
 
 fn sorted(mut sites: Vec<PetroleumSiteEstimate>) -> Vec<PetroleumSiteEstimate> {
@@ -258,11 +273,28 @@ impl World {
 
     /// PET1d: the location comparison of lamp oil from a refinery.
     pub fn compare_lamp_oil_sites(&self, number: RegionNumber) -> Result<PetroleumComparison> {
-        let study = PetroleumStudy::LampOil;
+        self.lamp_oil_sites(number, PetroleumStudy::LampOil)
+    }
+
+    /// PET1e: the same for a refinery distilling slowly.
+    pub fn compare_cracked_lamp_oil_sites(
+        &self,
+        number: RegionNumber,
+    ) -> Result<PetroleumComparison> {
+        self.lamp_oil_sites(number, PetroleumStudy::LampOilCracking)
+    }
+
+    fn lamp_oil_sites(
+        &self,
+        number: RegionNumber,
+        study: PetroleumStudy,
+    ) -> Result<PetroleumComparison> {
+        let slow = study == PetroleumStudy::LampOilCracking;
         let shown = self.region(number)?;
         let candidates = shown.industry().site_candidates(shown.region())?;
         // The analysed crudes of every region (PET1d-2.1).
         let mut crudes = Vec::new();
+        let mut without_record = false;
         for (&n, state) in self.regions() {
             for hole in state.region().petroleum_known().holes {
                 if let KnownHoleState::Reported {
@@ -292,17 +324,22 @@ impl World {
                         family: Some(family),
                         transit_days,
                     };
-                    crudes.push((from, hole.position, per_crude(family)?));
+                    match per_crude(family, slow)? {
+                        Some(per) => crudes.push((from, hole.position, per)),
+                        None => without_record = true,
+                    }
                 }
             }
         }
         let other_regions = crudes.iter().any(|(c, ..)| c.region != number);
+        // What the sites without an estimate lack.
+        let why = if without_record {
+            PetroleumUnestimated::NoCrackingRecord
+        } else {
+            PetroleumUnestimated::NoCrudeAssay
+        };
         if crudes.is_empty() {
-            return Ok(Self::unestimated_petroleum(
-                study,
-                PetroleumUnestimated::NoCrudeAssay,
-                &candidates,
-            ));
+            return Ok(Self::unestimated_petroleum(study, why, &candidates));
         }
         let mut graph = DeliveryGraph::build(self, number)?;
         let city = IronSource {

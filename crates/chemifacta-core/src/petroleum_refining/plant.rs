@@ -28,6 +28,9 @@ pub struct RefineForm {
     pub naphtha_blend_percent: u32,
     /// Chill the heavy oil and press its paraffin out.
     pub press_wax: bool,
+    /// PET1e 「ゆっくり蒸留する（分解）」: the record's rows (naphtha, kerosene and
+    /// the residue), no paraffin; the crude must have the record.
+    pub slow: bool,
 }
 
 impl RefineForm {
@@ -74,6 +77,9 @@ fn elements() -> Result<ElementTable, RefineError> {
 /// the oil has nothing for are left out.
 pub fn fractions(charge: &PetroleumLot, form: &RefineForm) -> Result<Fractions, RefineError> {
     form.check()?;
+    if form.slow {
+        return slow_fractions(charge, form);
+    }
     let mut lower = None;
     let mut cuts = Vec::new();
     for &c in &form.cuts {
@@ -87,7 +93,13 @@ pub fn fractions(charge: &PetroleumLot, form: &RefineForm) -> Result<Fractions, 
         lower = Some(c);
     }
     require(cuts.contains(&Cut::Kerosene), "no_kerosene_row")?;
-    let run = distill::distill(charge, &DistillSettings { cuts: cuts.clone() })?;
+    let run = distill::distill(
+        charge,
+        &DistillSettings {
+            cuts: cuts.clone(),
+            slow: false,
+        },
+    )?;
     let mut lamp = PetroleumLot::new(Cut::Kerosene.material());
     let mut naphtha = PetroleumLot::new(Cut::Naphtha.material());
     let mut heavy = PetroleumLot::new(distill::MIXED_RECORD);
@@ -189,6 +201,47 @@ pub fn fractions(charge: &PetroleumLot, form: &RefineForm) -> Result<Fractions, 
     Ok(out)
 }
 
+/// PET1e: the unit charge through slow distillation, with the naphtha blend.
+fn slow_fractions(charge: &PetroleumLot, form: &RefineForm) -> Result<Fractions, RefineError> {
+    let run = distill::distill_slowly(charge)?;
+    let [naphtha, kerosene, residue] = <[PetroleumLot; 3]>::try_from(run.receivers)
+        .map_err(|_| RefineError::Data("cracking receivers".into()))?;
+    let mut lamp = PetroleumLot::new(Cut::Kerosene.material());
+    lamp.merge(kerosene);
+    let mut naphtha = naphtha;
+    let blend = f64::from(form.naphtha_blend_percent) / 100.0;
+    if blend > 0.0 && !naphtha.is_empty() {
+        let (into_lamp, rest) = naphtha.split(blend)?;
+        lamp.merge(into_lamp);
+        naphtha = rest;
+    }
+    let out = Fractions {
+        lamp,
+        naphtha,
+        wax: PetroleumLot::new(treat::SCALE_RECORD),
+        heavy: PetroleumLot::new(distill::MIXED_RECORD),
+        residue,
+        coke: run
+            .residue
+            .unwrap_or_else(|| PetroleumLot::new(Cut::Coke.material())),
+        vent: run
+            .vent
+            .unwrap_or_else(|| PetroleumLot::new(distill::LOSS_RECORD)),
+        distill_j: run.heat.burner_j,
+        chill_j: 0.0,
+    };
+    let table = elements()?;
+    audit(
+        &totals(&[charge], &[], &table)?,
+        &totals(
+            &[&out.lamp, &out.naphtha, &out.residue, &out.coke, &out.vent],
+            &[],
+            &table,
+        )?,
+    )?;
+    Ok(out)
+}
+
 /// The H2SO4 the acid wash of `lamp` takes, kg: the low end of the sourced
 /// doses (0 when there is nothing the acid takes).
 pub fn wash_h2so4_kg(lamp_oil: &PetroleumLot) -> Result<f64, RefineError> {
@@ -255,6 +308,9 @@ pub struct LampVolumes {
     pub kerosene_l: f64,
     /// Litres from oils other than the paraffinic crude.
     pub unmeasured_l: f64,
+    /// PET1e: the cracked kerosene among the kerosene, L.
+    #[serde(default)]
+    pub cracked_kerosene_l: f64,
 }
 
 pub fn lamp_volumes(oil: &PetroleumLot) -> Result<LampVolumes, RefineError> {
@@ -269,7 +325,12 @@ pub fn lamp_volumes(oil: &PetroleumLot) -> Result<LampVolumes, RefineError> {
         let litres = lamp::part_volume_l(part)?;
         match part.cut {
             Cut::Naphtha => out.naphtha_l += litres,
-            _ => out.kerosene_l += litres,
+            _ => {
+                out.kerosene_l += litres;
+                if part.cracked {
+                    out.cracked_kerosene_l += litres;
+                }
+            }
         }
         if part.origin != OilOrigin::Paraffinic {
             out.unmeasured_l += litres;
@@ -292,10 +353,19 @@ pub struct LampGrade {
 }
 
 /// The largest naphtha share, percent of the kerosene by volume, at which the
-/// measured fall keeps the burning point at the standard.
+/// measured fall keeps the straight burning oil at the standard.
 pub fn naphtha_limit_percent() -> Result<f64, RefineError> {
+    limit_percent(data::sourced()?.fire_test.base_burning_point_f)
+}
+
+/// The same for a kerosene whose fire test is `base_f` before any naphtha (0
+/// when it is at the standard already).
+fn limit_percent(base_f: f64) -> Result<f64, RefineError> {
     let sourced = data::sourced()?;
-    let fall = sourced.fire_test.base_burning_point_f - sourced.lamp_standard.burning_point_f;
+    let fall = base_f - sourced.lamp_standard.burning_point_f;
+    if fall <= 1e-9 {
+        return Ok(0.0);
+    }
     // The fall is linear between the measured additions and rises with them.
     let nodes = &sourced.fire_test.added_percent;
     let at = |i: usize| lamp::burning_point_fall_f(nodes[i]);
@@ -322,8 +392,8 @@ pub fn grade(volumes: &LampVolumes) -> Result<LampGrade, RefineError> {
     let nodes = &data::sourced()?.fire_test.added_percent;
     let measured = volumes.unmeasured_l <= 1e-9 * volumes.kerosene_l
         && percent <= nodes[nodes.len() - 1] + 1e-9;
+    let base = lamp::base_burning_point_f(volumes.cracked_kerosene_l / volumes.kerosene_l)?;
     let burning_point_k = if measured {
-        let base = data::sourced()?.fire_test.base_burning_point_f;
         let point = base - lamp::burning_point_fall_f(percent)?;
         Some((point - 32.0) * 5.0 / 9.0 + 273.15)
     } else {
@@ -332,7 +402,7 @@ pub fn grade(volumes: &LampVolumes) -> Result<LampGrade, RefineError> {
     Ok(LampGrade {
         naphtha_percent: percent,
         burning_point_k,
-        passes: percent <= naphtha_limit_percent()? + 1e-9,
+        passes: percent <= limit_percent(base)? + 1e-9,
     })
 }
 

@@ -27,6 +27,7 @@ fn lamp_oil(seed: u64, tries: usize) -> ExperimentRecord {
             "petroleum-cut-1-3".into(),
         ],
         residue: "petroleum-residue-1-1".into(),
+        slow: false,
     });
     run(Operation::WashOilAcid {
         oil: "petroleum-cut-1-2".into(),
