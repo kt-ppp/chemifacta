@@ -285,6 +285,10 @@ enum Step {
         temperature_c: f64,
     },
     CalculatePhosphorus,
+    /// NOTE2d: 「空試験も行う」: the blank of an analysis step.
+    Blank {
+        of: Box<Step>,
+    },
     TitrateAcid {
         lot: String,
         grams: f64,
@@ -879,6 +883,30 @@ fn run_step(
                 },
             )?;
         }
+        Step::Blank { of } => {
+            let of = match of.as_ref() {
+                Step::CalculatePhosphorus => {
+                    let (pyrophosphate_kg, sample_kg, _) =
+                        latest_phosphorus_readings(file).ok_or(Fail::Code("not_precipitate"))?;
+                    Operation::CalculatePhosphorusFraction {
+                        pyrophosphate_kg,
+                        sample_kg,
+                        as_p2o5: true,
+                    }
+                }
+                Step::TitrateAcid { lot, grams } => {
+                    if !(0.1..=50.0).contains(grams) {
+                        return Err(Fail::Code("sample_measure"));
+                    }
+                    Operation::TitrateFertilizerAcid {
+                        lot: lot.clone(),
+                        sample_kg: grams * 1e-3,
+                    }
+                }
+                _ => return Err(Fail::Code("input")),
+            };
+            execute_on(file, live_lab, Operation::Blank { of: Box::new(of) })?;
+        }
         Step::TitrateAcid { lot, grams } => {
             if !(0.1..=50.0).contains(grams) {
                 return Err(Fail::Code("sample_measure"));
@@ -1223,7 +1251,17 @@ fn public_state(file: &FertilizerFile, lab: Option<&Lab>) -> Value {
             "seen": seen_view(file),
             "weighed": weighed_view(file),
             "titration": titration_view(file),
+            "titration_blank": crate::blank_view::blank_after(
+                steps(file),
+                |o| matches!(o, Operation::TitrateFertilizerAcid { .. }),
+                reading_json,
+            ),
             "phosphorus": phosphorus_view(file),
+            "phosphorus_blank": crate::blank_view::blank_after(
+                steps(file),
+                |o| matches!(o, Operation::CalculatePhosphorusFraction { .. }),
+                reading_json,
+            ),
             "ammonium_sulfate": ammonium_sulfate_view(file),
             "ammonia_assay": ammonia_assay_view(file),
         }

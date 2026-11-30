@@ -150,10 +150,12 @@ func _test_templates() -> void:
 	check(child.derivation.change.name == "step.2.fraction" and child.derivation.change.before.value == 0.02 and child.derivation.change.after.value == 0.03, "Template difference exposes the changed condition")
 	check(child.procedure.conditions.base_volume == parent.procedure.conditions.base_volume, "External preparation declarations are not inferred from hidden inventory")
 	var replay: RefCounted = Fixture.new_lab().lab
+	# NOTE2d: a procedure run is the bench's next experiment (its next
+	# number, from 12345), the same as running its steps on that number.
 	var result: Dictionary = notebook.run_template(1, replay)
-	check(result.ok and result.state == fixture.labs[2].get_player_state(), "Original template replays through LAB with identical public state")
+	check(result.ok and result.state == Fixture.titration(10.0, 12346).lab.get_player_state(), "Original template replays through LAB as the next experiment")
 	result = notebook.run_template(2, replay)
-	check(result.ok and result.state == fixture.labs[4].get_player_state(), "Derived template replays changed operations into a fresh scenario")
+	check(result.ok and result.state == Fixture.titration(15.0, 12347).lab.get_player_state(), "Derived template replays changed operations into a fresh scenario")
 	var before: Dictionary = replay.get_player_state()
 	check(not notebook.run_template(999, replay).ok and replay.get_player_state() == before, "Missing template preserves the active experiment")
 	check(notebook.get_state().templates == templates, "Replaying templates does not mutate their definitions")

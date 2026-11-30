@@ -101,6 +101,10 @@ enum Step {
         minutes: f64,
     },
     /// 「結合した硫黄を量る」 (`grams` defaults to one gram).
+    /// NOTE2d: 「空試験も行う」: the blank of an analysis step.
+    Blank {
+        of: Box<Step>,
+    },
     Assay {
         lot: String,
         #[serde(default)]
@@ -265,6 +269,22 @@ fn operation(file: &RubberFile, lab: &Lab, step: &Step) -> Result<Operation, Fai
         }
     };
     Ok(match step {
+        Step::Blank { of } => {
+            let Step::Assay { lot, grams } = of.as_ref() else {
+                return Err(Fail::Code("input"));
+            };
+            let grams = match grams {
+                Some(g) => *g,
+                None => data::sourced().map_err(reason)?.para_curve.sample_grams,
+            };
+            Operation::Blank {
+                of: Box::new(Operation::AssayCombinedSulphur {
+                    lot: lot.clone(),
+                    sample_kg: kg(grams)?,
+                    extract_to: "blank".into(),
+                }),
+            }
+        }
         Step::Pour { from, to, grams } => Operation::PourRubber {
             from: target(lab, from)?,
             to: match to.as_deref().filter(|s| !s.is_empty()) {
@@ -335,6 +355,7 @@ fn operation(file: &RubberFile, lab: &Lab, step: &Step) -> Result<Operation, Fai
 /// The kind of a recorded operation and the containers it drew on.
 fn kind_of(op: &Operation) -> (&'static str, Vec<&str>) {
     match op {
+        Operation::Blank { of } => (kind_of(of).0, Vec::new()),
         Operation::PourRubber { from, .. } => ("pour", vec![from]),
         Operation::WeighRubber { lot } => ("weigh", vec![lot]),
         Operation::CoagulateLatex { latex, acid, .. } => ("coagulate", vec![latex, acid]),
@@ -406,6 +427,7 @@ fn step_view(at: usize, s: &RecordedStep) -> Value {
         "readings": s.result.measurements.iter().map(reading).collect::<Vec<_>>(),
         "seen": seen,
         "elapsed_s": s.result.time_s,
+        "blank": matches!(s.operation, Operation::Blank { .. }),
     })
 }
 
@@ -576,16 +598,19 @@ fn run_step(file: &mut RubberFile, live: &mut Option<Lab>, step: &Step) -> Resul
 
 /// The name key of a work: its main step.
 fn work_action(steps: &[Step]) -> &'static str {
-    let rank = |step: &Step| match step {
-        Step::Cure { .. } => (0, "rubber_cure"),
-        Step::Assay { .. } => (1, "rubber_assay"),
-        Step::Mill { .. } => (2, "rubber_mill"),
-        Step::Coagulate { .. } => (3, "rubber_coagulate"),
-        Step::Swell { .. } | Step::Stretch { .. } => (4, "rubber_trial"),
-        Step::Pour { .. } => (5, "rubber_pour"),
-        Step::Weigh { .. } => (6, "rubber_weigh"),
-        Step::Observe { .. } => (7, "rubber_observe"),
-    };
+    fn rank(step: &Step) -> (u8, &'static str) {
+        match step {
+            Step::Blank { of } => rank(of),
+            Step::Cure { .. } => (0, "rubber_cure"),
+            Step::Assay { .. } => (1, "rubber_assay"),
+            Step::Mill { .. } => (2, "rubber_mill"),
+            Step::Coagulate { .. } => (3, "rubber_coagulate"),
+            Step::Swell { .. } | Step::Stretch { .. } => (4, "rubber_trial"),
+            Step::Pour { .. } => (5, "rubber_pour"),
+            Step::Weigh { .. } => (6, "rubber_weigh"),
+            Step::Observe { .. } => (7, "rubber_observe"),
+        }
+    }
     steps
         .iter()
         .map(rank)

@@ -47,6 +47,15 @@ func navigate(scene: String) -> void:
 		for button: Control in bar.navigation_buttons.values():
 			check(button.get_global_rect().end.x <= 1281, scene + " navigation within viewport")
 
+## NOTE2d: the n2d suite adds its flows after the common start.
+func extra_parts() -> void:
+	pass
+
+
+func pass_marker() -> String:
+	return "S SANDBOX PASS"
+
+
 func run() -> void:
 	root.size = Vector2i(1280, 720)
 	var arguments := OS.get_cmdline_user_args()
@@ -259,8 +268,9 @@ func run() -> void:
 	if part("note2"): await note2()
 	if part("ui4"): await ui4()
 	if part("ui3"): await ui3()
+	await extra_parts()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
-	if failures == 0: print("S SANDBOX PASS / %d checks" % checks)
+	if failures == 0: print("%s / %d checks" % [pass_marker(), checks])
 	quit(0 if failures == 0 else 1)
 
 
@@ -2005,7 +2015,8 @@ func dyeing() -> void:
 	check(view.link_evidence().get("ok", false), "ORG1d-2 the colour is linked: " + view.status.text)
 	org1d2_recipe(view, "wool", "alum", "madder")
 	await org1d2_work(view, "the same dyeing again")
-	view.role.select(1)
+	# NOTE2d: dyeing has every role; the repeat is a reproduction.
+	view.role.select(2)
 	check(view.link_evidence().get("ok", false), "ORG1d-2 the repeat is linked: " + view.status.text)
 	view.role.select(0)
 	var cid: int = view._claim_id()

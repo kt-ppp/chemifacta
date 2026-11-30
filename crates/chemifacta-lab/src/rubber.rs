@@ -459,7 +459,15 @@ fn plan(b: &Bench, op: &Operation) -> Result<Plan, LabError> {
 /// to the bench clock). `None` for other operations and for an operation the
 /// bench would refuse.
 pub fn operation_seconds(bench: &Bench, op: &Operation) -> Option<f64> {
+    if let Operation::Blank { of } = op {
+        return crate::blank::blank_seconds(of);
+    }
     plan(bench, op).ok().map(|p| p.duration_s)
+}
+
+/// How long a combined-sulphur determination takes (s).
+pub(crate) fn assay_seconds() -> Option<f64> {
+    core::assay_seconds().ok()
 }
 
 impl Lab {
@@ -471,6 +479,32 @@ impl Lab {
         lab.manifest.models.push(MODEL_TAG.into());
         lab.manifest.models.push(data_fingerprint());
         Ok(lab)
+    }
+
+    /// NOTE2d: the blank of the combined-sulphur determination.
+    pub(crate) fn blank_sulphur(
+        &self,
+        b: &mut Bench,
+        seconds: f64,
+        r: &mut StepResult,
+        rng: &mut u64,
+    ) -> Result<(), LabError> {
+        if !self.rubber_mode {
+            return Err(LabError::Invalid(
+                "use Lab::new_rubber for the rubber apparatus".into(),
+            ));
+        }
+        instrument(b, SULPHUR_ASSAY)?;
+        self.advance(b, seconds)?;
+        read(
+            b,
+            0.0,
+            Unit::Fraction,
+            crate::blank::BLANK_PLACE,
+            SULPHUR_ASSAY,
+            r,
+            rng,
+        )
     }
 
     /// One of the rubber bench operations.

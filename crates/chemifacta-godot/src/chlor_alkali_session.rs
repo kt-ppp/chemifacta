@@ -106,6 +106,10 @@ enum Step {
         target: Option<String>,
     },
     Disassemble,
+    /// NOTE2d: 「空試験も行う」: the blank of an analysis step.
+    Blank {
+        of: Box<Step>,
+    },
     TitrateCatholyte {
         lot: String,
         grams: f64,
@@ -413,6 +417,15 @@ fn finite(values: &[f64]) -> Result<(), Fail> {
     }
 }
 
+/// The sample a blank is worked for, as the analysis would take it.
+fn blank_kg(grams: f64) -> Result<f64, Fail> {
+    if grams.is_finite() && grams > 0.0 {
+        Ok(grams * 1e-3)
+    } else {
+        Err(Fail::Code("input"))
+    }
+}
+
 fn operation(file: &mut SaltCellFile, lab: &Lab, step: &Step) -> Result<Operation, Fail> {
     Ok(match step {
         Step::Brine {
@@ -490,6 +503,22 @@ fn operation(file: &mut SaltCellFile, lab: &Lab, step: &Step) -> Result<Operatio
                 cathode_gas: (!vent_hydrogen).then(|| numbered_id(file, "cathodegas")),
             }
         }
+        Step::Blank { of } => Operation::Blank {
+            of: Box::new(match of.as_ref() {
+                Step::TitrateCatholyte { lot, grams } => Operation::TitrateCatholyte {
+                    lot: lot.clone(),
+                    sample_kg: blank_kg(*grams)?,
+                },
+                Step::AssayBleach { lot, grams } => Operation::AssayAvailableChlorine {
+                    lot: lot.clone(),
+                    sample_kg: blank_kg(*grams)?,
+                },
+                Step::AnalyseGas { lot } => Operation::AnalyseCellGas {
+                    gas_lot: lot.clone(),
+                },
+                _ => return Err(Fail::Code("input")),
+            }),
+        },
         Step::AnalyseGas { lot } => Operation::AnalyseCellGas {
             gas_lot: chosen(lab, lot, "not_cell_gas")?,
         },
@@ -598,6 +627,7 @@ fn parse_steps(input: &str) -> Result<Vec<Step>, Fail> {
 
 fn step_action(step: &Step) -> &'static str {
     match step {
+        Step::Blank { of } => step_action(of),
         Step::Brine { .. } => "salt_brine",
         Step::Assemble { .. } => "salt_assemble",
         Step::Run { .. } => "salt_run",
@@ -888,11 +918,23 @@ fn seen_view(file: &SaltCellFile) -> Value {
         .map_or(Value::Null, |i| seen_of(all, i))
 }
 
+/// A blank test's step as its analysis would show it.
+fn as_analysis(s: &RecordedStep) -> Option<RecordedStep> {
+    match &s.operation {
+        Operation::Blank { of } => Some(RecordedStep {
+            operation: (**of).clone(),
+            result: s.result.clone(),
+        }),
+        _ => None,
+    }
+}
+
 /// One work's results, in the order it was done.
 fn entries(all: &[RecordedStep], work: &WorkBatch) -> Vec<Value> {
     let mut out = Vec::new();
     for index in work.start..work.end.min(all.len()) {
-        let s = &all[index];
+        let blank = as_analysis(&all[index]);
+        let s = blank.as_ref().unwrap_or(&all[index]);
         let (kind, data) = match &s.operation {
             Operation::PrepareSaltBrine { into, .. } => (
                 "brine",
@@ -913,7 +955,8 @@ fn entries(all: &[RecordedStep], work: &WorkBatch) -> Vec<Value> {
             Operation::ObserveElectro { .. } => ("seen", seen_of(all, index)),
             _ => continue,
         };
-        out.push(json!({"at": index - work.start, "kind": kind, "data": data}));
+        out.push(json!({"at": index - work.start, "kind": kind, "data": data,
+            "blank": blank.is_some()}));
     }
     out
 }

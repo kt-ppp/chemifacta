@@ -26,7 +26,46 @@ static var REASONS: Dictionary:
 			"RelevantObservable": str(TranslationServer.translate("research_notebook.reasons.relevant_observable")), "SupportsHypothesis": str(TranslationServer.translate("research_notebook.reasons.supports_hypothesis")),
 			"ContradictsClaim": str(TranslationServer.translate("research_notebook.reasons.contradicts_claim")), "IndependentPredictedValidation": str(TranslationServer.translate("research_notebook.reasons.independent_predicted_validation")),
 			"IndependentAgreementWithinUncertainty": str(TranslationServer.translate("research_notebook.reasons.independent_agreement_within_uncertainty")),
+			# NOTE2d (docs/design/note2-verification.md): rule version 2.
+			"SameSample": str(TranslationServer.translate("research_notebook.reasons.same_sample")), "LineageUnknown": str(TranslationServer.translate("research_notebook.reasons.lineage_unknown")),
+			"MissingBlank": str(TranslationServer.translate("research_notebook.reasons.missing_blank")), "MissingControl": str(TranslationServer.translate("research_notebook.reasons.missing_control")),
+			"PredictionTooWide": str(TranslationServer.translate("research_notebook.reasons.prediction_too_wide")), "MeasurandUnknown": str(TranslationServer.translate("research_notebook.reasons.measurand_unknown")),
+			"NotAfterValidation": str(TranslationServer.translate("research_notebook.reasons.not_after_validation")), "SameDay": str(TranslationServer.translate("research_notebook.reasons.same_day")),
+			"RepeatedSameSample": str(TranslationServer.translate("research_notebook.reasons.repeated_same_sample")),
 		}
+
+
+## Whether a recorded step is a blank test.
+static func is_blank(operation: Variant) -> bool:
+	return operation is Dictionary and operation.has("Blank")
+
+
+## 「空試験　…」: a line about a blank test.
+static func blank_text(text: String) -> String:
+	return str(TranslationServer.translate("study_column.blank_line")) % text
+
+
+## A limitation of an assessed evidence, as it is shown.
+static func limitation_text(limitation: String, explanation: Dictionary, claim: Dictionary) -> String:
+	if limitation == "PredictionTooWide":
+		var unit := ""
+		for linked: Dictionary in claim.get("evidence", {}).values():
+			if int(linked.id) != int(explanation.evidence) or not linked.role is Dictionary or not linked.role.has("Validation"): continue
+			for registered: Dictionary in claim.get("predictions", {}).values():
+				if int(registered.prediction.id) == int(linked.role.Validation.prediction) and registered.prediction.expected.has("Measurement"):
+					unit = str(registered.prediction.expected.Measurement.unit)
+		return str(REASONS[limitation]) % limit_text(float(explanation.get("widest", 0.0)), unit)
+	return str(REASONS.get(limitation, TranslationServer.translate("research_notebook.render_claim_detail.text_3")))
+
+
+## A width in a prediction's unit, as the screens enter it.
+static func limit_text(amount: float, unit: String) -> String:
+	match unit:
+		"Fraction": return significant(amount * 100.0, 3) + " %"
+		"Kilogram": return significant(amount * 1000.0, 3) + " g"
+		"Pascal": return significant(amount / 1.0e6, 3) + " MPa"
+		"CubicMetre": return significant(amount * 1.0e6, 3) + " mL"
+	return (significant(amount, 3) + " " + str(UNITS.get(unit, unit))).strip_edges()
 static var UNITS: Dictionary:
 	get:
 		return Graph.UNITS
@@ -159,11 +198,17 @@ func _build_ui() -> void:
 	for entry in [[tr("research_notebook.build_ui.text_11"), "Supports"], [tr("research_notebook.build_ui.text_12"), "Contradicts"], [tr("research_notebook.build_ui.text_13"), "Related"]]:
 		add_option(_stance, entry[0], entry[1])
 	_role = option(fields, tr("research_notebook.build_ui.role"))
-	for entry in [[tr("research_notebook.build_ui.text_14"), "Observation"], [tr("research_notebook.build_ui.text_15"), "Validation"], [tr("research_notebook.build_ui.text_16"), "Reproduction"]]:
+	for entry in [[tr("research_notebook.build_ui.text_14"), "Observation"], [tr("research_notebook.build_ui.text_15"), "Validation"], [tr("research_notebook.build_ui.text_16"), "Reproduction"],
+			[tr("study_column.role_negative"), "Negative"], [tr("study_column.role_positive"), "Positive"]]:
 		add_option(_role, entry[0], entry[1])
 	_baseline = option(fields, tr("research_notebook.build_ui.baseline"))
 	_prediction = option(fields, tr("research_notebook.build_ui.prediction"))
 	_control = option(fields, tr("research_notebook.build_ui.control"))
+	_control.clip_text = true
+	_control.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_datum.item_selected.connect(func(_i: int): _render_controls())
+	_prediction.item_selected.connect(func(_i: int): _render_controls())
+	_role.item_selected.connect(func(_i: int): _render_controls())
 	_rationale = edit(fields, tr("research_notebook.build_ui.rationale"))
 	button(fields, tr("research_notebook.build_ui.text_17"), link_selected_evidence)
 	_assessment = label(tr("research_notebook.build_ui.assessment"), "NoteLabel", true)
@@ -217,7 +262,6 @@ func refresh() -> void:
 		selected_claim = int(state.claims[0].id)
 	_render_records()
 	_render_axes()
-	_render_controls()
 	_render_claims()
 	_render_detail()
 	update_graph()
@@ -355,6 +399,7 @@ func _render_detail() -> void:
 		for datum_index in range(report.measurements.size()):
 			var reading: Dictionary = shown_reading(int(meta.id), report.measurements[datum_index])
 			var reading_text := quantity_text(reading)
+			if is_blank(step.operation): reading_text = blank_text(reading_text)
 			details.append(reading_text + " ／ " + (tr("research_notebook.render_detail.text") if reading.calibration == "Calibrated" else tr("research_notebook.render_detail.text_2")))
 			details.append(tr("research_notebook.render_detail.text_3") % [float(reading.resolution), float(reading.maximum_error), str(UNITS.get(reading.unit, reading.unit))])
 			add_option(_datum, "%02d %s" % [index + 1, reading_text], {"record": meta.id, "step": index, "datum": {"Measurement": datum_index}})
@@ -528,13 +573,36 @@ func _render_claims() -> void:
 
 
 func _render_controls() -> void:
+	var kept: Variant = value(_control)
 	_control.clear()
 	add_option(_control, tr("research_notebook.render_controls.option"), null)
-	for record: Dictionary in state.records:
-		for step in range(record.steps.size()):
-			for index in range(record.steps[step].report.measurements.size()):
-				var reading: Dictionary = shown_reading(int(record.metadata.id), record.steps[step].report.measurements[index])
-				add_option(_control, tr("research_notebook.render_controls.option_2") % [int(record.metadata.id), step + 1, quantity_text(reading)], {"record": record.metadata.id, "step": step, "datum": {"Measurement": index}})
+	var claim := claim_by_id(selected_claim)
+	if str(claim.get("rules", "V1")) == "V2":
+		# NOTE2d: the controls the validation of the chosen datum could take;
+		# the same run's blank is chosen for the player.
+		if value(_datum) == null or value(_prediction) == null: return
+		var response: Dictionary = notebook.control_candidates(selected_claim, int(value(_prediction)), value(_datum))
+		var automatic := 0
+		for candidate: Dictionary in response.get("controls", []):
+			var record := record_by_id(int(candidate.source.record))
+			var step: Dictionary = record.steps[int(candidate.source.step)]
+			var datum: Variant = candidate.source.datum
+			var text := ""
+			if datum is Dictionary and datum.has("Measurement"):
+				text = blank_text(quantity_text(shown_reading(int(candidate.source.record), step.report.measurements[int(datum.Measurement)])))
+			elif datum is Dictionary and datum.has("Observation"):
+				var seen: Dictionary = step.report.observations[int(datum.Observation)]
+				text = tr("study_column.role_negative" if str(candidate.kind) == "Negative" else "study_column.role_positive") + " " + observation_text(seen.kind, str(seen.get("vessel", "")))
+			add_option(_control, tr("research_notebook.render_controls.option_2") % [int(candidate.source.record), int(candidate.source.step) + 1, text], candidate)
+			if automatic == 0 and str(candidate.get("kind", "")) == "Blank": automatic = _control.item_count - 1
+		_control.select(automatic)
+	else:
+		for record: Dictionary in state.records:
+			for step in range(record.steps.size()):
+				for index in range(record.steps[step].report.measurements.size()):
+					var reading: Dictionary = shown_reading(int(record.metadata.id), record.steps[step].report.measurements[index])
+					add_option(_control, tr("research_notebook.render_controls.option_2") % [int(record.metadata.id), step + 1, quantity_text(reading)], {"record": record.metadata.id, "step": step, "datum": {"Measurement": index}})
+	if kept != null: choose(_control, kept)
 
 
 func select_claim(id: int) -> void:
@@ -550,6 +618,7 @@ func _render_claim_detail() -> void:
 	_hypothesis.text = str(claim.get("hypothesis", "")) if claim.get("hypothesis") != null else ""
 	if claim.is_empty():
 		_assessment.text = tr("research_notebook.render_claim_detail.assessment_text")
+		_render_controls()
 		return
 	for evidence: Dictionary in claim.evidence.values():
 		if evidence.stance == "Supports":
@@ -566,8 +635,9 @@ func _render_claim_detail() -> void:
 		for contribution: String in explanation.contributions:
 			lines.append("✓ " + str(REASONS.get(contribution, tr("research_notebook.render_claim_detail.text_2"))))
 		for limitation: String in explanation.limitations:
-			lines.append("△ " + str(REASONS.get(limitation, tr("research_notebook.render_claim_detail.text_3"))))
+			lines.append("△ " + limitation_text(limitation, explanation, claim))
 	_assessment.text = "\n".join(lines)
+	_render_controls()
 
 
 func link_selected_evidence() -> void:
@@ -580,12 +650,11 @@ func link_selected_evidence() -> void:
 		if value(_baseline) == null or value(_prediction) == null:
 			_result(NotebookWorkspace.failure(tr("research_notebook.link_selected_evidence.error_2")))
 			return
-		var control: Variant = null
-		if value(_control) != null:
-			# NOTE2c: the claim's rules give the control its kind and expected
-			# reading (version 2: a measurement is a same-run blank).
-			# TODO(N2d): the field's label still says the version 1 rule.
-			var picked: Dictionary = notebook.picked_control(selected_claim, int(value(_prediction)), value(_control))
+		var control: Variant = value(_control)
+		if control is Dictionary and not control.has("expected"):
+			# A claim of rule version 1 compares the control with the
+			# prediction's own result.
+			var picked: Dictionary = notebook.picked_control(selected_claim, int(value(_prediction)), control)
 			if not picked.get("ok", false):
 				_result(picked)
 				return
@@ -596,8 +665,13 @@ func link_selected_evidence() -> void:
 			_result(NotebookWorkspace.failure(tr("research_notebook.link_selected_evidence.error_3")))
 			return
 		role = {"Reproduction": {"baseline": value(_baseline)}}
+	var stance: Variant = value(_stance)
+	if value(_role) in ["Negative", "Positive"]:
+		# NOTE2d: a control neither supports nor contradicts the claim.
+		role = {"Control": {"kind": value(_role)}}
+		stance = "Related"
 	var id := NotebookWorkspace.next_id(claim.evidence.values())
-	if _result(notebook.link_evidence(selected_claim, {"id": id, "source": value(_datum), "stance": value(_stance), "rationale": _rationale.text, "role": role}), tr("research_notebook.link_selected_evidence.text")):
+	if _result(notebook.link_evidence(selected_claim, {"id": id, "source": value(_datum), "stance": stance, "rationale": _rationale.text, "role": role}), tr("research_notebook.link_selected_evidence.text")):
 		refresh()
 
 
@@ -634,6 +708,25 @@ func _prediction_dialog() -> void:
 		add_option(unit, entry[0], entry[1])
 	var predicted := number(content, tr("research_notebook.prediction_dialog.predicted"), -100000, 100000, 0.001, 7)
 	var bound := number(content, tr("research_notebook.prediction_dialog.bound"), 0, 100000, 0.001, 0.1)
+	# NOTE2d: the widest the bound may be, compared with the claim's first
+	# evidence.
+	var limit := label("", "MutedLabel", true)
+	limit.name = "PredictionBoundLimit"
+	content.add_child(limit)
+	var show_limit := func():
+		limit.text = ""
+		if value(kind) == "Measurement":
+			var first := {}
+			for linked: Dictionary in claim.get("evidence", {}).values():
+				if first.is_empty() or int(linked.id) < int(first.id): first = linked
+			var response: Dictionary = notebook.prediction_limit(predicted.value, first.get("source", {}))
+			if response.get("ok", false):
+				limit.text = tr("study_column.tolerance_limit") % limit_text(float(response.limit), str(value(unit)))
+		limit.visible = not limit.text.is_empty()
+	predicted.value_changed.connect(func(_v: float): show_limit.call())
+	unit.item_selected.connect(func(_i: int): show_limit.call())
+	kind.item_selected.connect(func(_i: int): show_limit.call())
+	show_limit.call()
 	dialog.confirmed.connect(func():
 		var expected: Dictionary
 		if value(kind) == "Measurement":
@@ -918,6 +1011,8 @@ static func quantity_text(reading: Dictionary) -> String:
 
 
 static func operation_text(operation: Variant) -> String:
+	if is_blank(operation):
+		return blank_text(operation_text(operation.Blank.of))
 	if not operation is Dictionary or operation.is_empty():
 		return str(TranslationServer.translate("research_notebook.operation_text.text"))
 	var kind := str(operation.keys()[0])
@@ -1573,6 +1668,8 @@ static func elec_vessel(id: String) -> String:
 
 
 static func vessel_name(id: String) -> String:
+	# NOTE2d: the place a blank test's reading names.
+	if id == "blank": return blank_text("").strip_edges()
 	var metallurgy := metallurgy_vessel(id)
 	if not metallurgy.is_empty(): return metallurgy
 	var ceramics := ceramics_vessel(id)

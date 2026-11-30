@@ -159,6 +159,7 @@ pub fn operation_seconds(op: &Operation) -> Option<f64> {
     let t = &params().ok()?.timing;
     let checked = |s: f64| (s.is_finite() && s >= 0.0).then_some(s);
     match op {
+        Operation::Blank { of } => crate::blank::blank_seconds(of),
         Operation::PrepareSaltBrine { .. } => Some(t.prepare_brine_s),
         Operation::AssembleDiaphragmCell { .. } => Some(t.assemble_s),
         Operation::RunDiaphragmCell { duration_s, .. } => {
@@ -850,6 +851,171 @@ impl Lab {
             }
         }
         Ok((!passed.is_empty()).then_some((whole_kg, passed)))
+    }
+
+    /// NOTE2d: the blank of the catholyte titrations: both burettes at the
+    /// end point with no liquor, and the results a sample of this mass would
+    /// then show (the concentrations worked linearly from nothing). No current
+    /// efficiency: its blank is the caustic soda's.
+    pub(crate) fn blank_catholyte(
+        &self,
+        b: &mut Bench,
+        sample_kg: f64,
+        seconds: f64,
+        r: &mut StepResult,
+        rng: &mut u64,
+    ) -> Result<(), LabError> {
+        self.chlor_alkali()?;
+        crate::blank::positive(sample_kg)?;
+        self.advance(b, seconds)?;
+        for (where_, name, per_litre) in [
+            (
+                ALKALI_TITRATION,
+                NAOH_FRACTION,
+                assay::sodium_hydroxide_fraction_from_readings(sample_kg, 1.0).map_err(core)?,
+            ),
+            (
+                CHLORIDE_TITRATION,
+                NACL_FRACTION,
+                assay::sodium_chloride_fraction_from_readings(sample_kg, 1.0).map_err(core)?,
+            ),
+        ] {
+            self.blank_burette(b, where_, name, per_litre, r, rng)?;
+        }
+        const STEP: f64 = 1e-6;
+        let per_naoh = assay::catholyte_concentrations_from_readings(STEP, 0.0)
+            .map_err(core)?
+            .0
+            / STEP;
+        let per_nacl = assay::catholyte_concentrations_from_readings(0.0, STEP)
+            .map_err(core)?
+            .1
+            / STEP;
+        for (vessel, fraction, name, per, unit) in [
+            (
+                ALKALI_TITRATION,
+                NAOH_FRACTION,
+                NAOH_CONCENTRATION,
+                per_naoh,
+                Unit::MolPerLitre,
+            ),
+            (
+                CHLORIDE_TITRATION,
+                NACL_FRACTION,
+                NACL_CONCENTRATION,
+                per_nacl,
+                Unit::KilogramPerCubicMetre,
+            ),
+        ] {
+            let read = r
+                .measurements
+                .iter()
+                .find(|m| m.instrument == fraction)
+                .cloned();
+            if let Some(read) = read {
+                derived(
+                    r,
+                    vessel,
+                    name,
+                    (per * read.value, unit),
+                    &[(&read, per)],
+                    b.elapsed_s,
+                );
+            }
+        }
+        Ok(())
+    }
+
+    /// NOTE2d: the blank of the available-chlorine titration.
+    pub(crate) fn blank_available_chlorine(
+        &self,
+        b: &mut Bench,
+        sample_kg: f64,
+        seconds: f64,
+        r: &mut StepResult,
+        rng: &mut u64,
+    ) -> Result<(), LabError> {
+        self.chlor_alkali()?;
+        crate::blank::positive(sample_kg)?;
+        let per_litre =
+            assay::available_chlorine_from_readings(sample_kg, 1e-3).map_err(core)? * 1e3;
+        self.advance(b, seconds)?;
+        self.blank_burette(b, BLEACH_TITRATION, AVAILABLE_CHLORINE, per_litre, r, rng)
+    }
+
+    /// A burette at nothing and the value `per_litre` of its reading shows.
+    fn blank_burette(
+        &self,
+        b: &Bench,
+        where_: &str,
+        name: &str,
+        per_litre: f64,
+        r: &mut StepResult,
+        rng: &mut u64,
+    ) -> Result<(), LabError> {
+        reading(b, 0.0, Unit::CubicMetre, where_, BURETTE, r, rng)?;
+        if let Some(titre) = last(r, where_).cloned() {
+            let per_m3 = per_litre * 1000.0;
+            derived(
+                r,
+                where_,
+                name,
+                (per_m3 * titre.value, Unit::Fraction),
+                &[(&titre, per_m3)],
+                b.elapsed_s,
+            );
+        }
+        Ok(())
+    }
+
+    /// NOTE2d: the blank of the cell gas absorption: the four burette
+    /// readings with no gas, and the shares of the analysis' own sample.
+    pub(crate) fn blank_cell_gas(
+        &self,
+        b: &mut Bench,
+        seconds: f64,
+        r: &mut StepResult,
+        rng: &mut u64,
+    ) -> Result<(), LabError> {
+        self.chlor_alkali()?;
+        let sample = params().map_err(core)?.bench.gas_sample_m3;
+        self.advance(b, seconds)?;
+        let places = [
+            GAS_SAMPLE,
+            GAS_AFTER_CHLORINE,
+            GAS_AFTER_CARBON_DIOXIDE,
+            GAS_AFTER_OXYGEN,
+        ];
+        for where_ in places {
+            reading(b, 0.0, Unit::CubicMetre, where_, GAS_BURETTE, r, rng)?;
+        }
+        let read: Option<Vec<Measurement>> = places.iter().map(|v| last(r, v).cloned()).collect();
+        let Some(m) = read else {
+            return Ok(());
+        };
+        let per = 1.0 / sample;
+        for (name, from, less) in [
+            (GAS_CHLORINE_SHARE, 0, Some(1)),
+            (GAS_CARBON_DIOXIDE_SHARE, 1, Some(2)),
+            (GAS_OXYGEN_SHARE, 2, Some(3)),
+            (GAS_RESIDUE_SHARE, 3, None),
+        ] {
+            let mut parts = vec![(&m[from], per)];
+            let mut value = m[from].value * per;
+            if let Some(less) = less {
+                parts.push((&m[less], -per));
+                value -= m[less].value * per;
+            }
+            derived(
+                r,
+                GAS_SAMPLE,
+                name,
+                (value, Unit::Fraction),
+                &parts,
+                b.elapsed_s,
+            );
+        }
+        Ok(())
     }
 
     /// Read the burette (m3) and compute the result from the weighing and it.

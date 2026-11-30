@@ -130,6 +130,12 @@ pub enum EvidenceRole {
         baseline: EvidenceId,
         control: Option<ControlCheck>,
     },
+    /// NOTE2d: a control kept on its own (a negative or positive
+    /// observation): it serves any of the claim's validations whose
+    /// conditions it meets (rule version 2; version 1 ignores it).
+    Control {
+        kind: ControlKind,
+    },
     Reproduction {
         baseline: EvidenceId,
     },
@@ -245,15 +251,19 @@ pub enum EvidenceLimitation {
     SameDay,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct EvidenceExplanation {
     pub evidence: EvidenceId,
     pub source: EvidenceRef,
+    /// NOTE2d: the widest tolerance a prediction refused as too wide could
+    /// have had, in the prediction's unit.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub widest: Option<f64>,
     pub contributions: Vec<Contribution>,
     pub limitations: Vec<EvidenceLimitation>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ClaimAssessment {
     pub stage: KnowledgeStage,
     /// Any unresolved contradiction caps the stage at Observed. Reassessing
@@ -393,6 +403,7 @@ impl Notebook {
             let mut explanation = EvidenceExplanation {
                 evidence: evidence.id,
                 source: evidence.source,
+                widest: None,
                 contributions: vec![Contribution::RelevantObservable],
                 limitations: Vec::new(),
             };
@@ -401,7 +412,16 @@ impl Notebook {
                     .limitations
                     .push(EvidenceLimitation::NoHypothesis);
             }
+            let own_control = claim.rules == RuleVersion::V2
+                && matches!(evidence.role, EvidenceRole::Control { .. });
             match evidence.stance {
+                _ if own_control => {
+                    if !self.serves_a_validation(claim, evidence)? {
+                        explanation
+                            .limitations
+                            .push(EvidenceLimitation::InvalidControl);
+                    }
+                }
                 Stance::Supports => {
                     supporting = true;
                     explanation
@@ -444,6 +464,13 @@ impl Notebook {
                             explanation
                                 .contributions
                                 .push(Contribution::RepeatedSameSample);
+                        }
+                        if explanation
+                            .limitations
+                            .contains(&EvidenceLimitation::PredictionTooWide)
+                        {
+                            explanation.widest =
+                                self.widest_for(claim, *prediction, evidence.source)?;
                         }
                     }
                 }

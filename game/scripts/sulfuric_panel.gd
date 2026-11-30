@@ -4,6 +4,7 @@ extends PanelContainer
 ## measurement and evidence; this panel only renders catalog wording around
 ## the readings it returns (docs/design/phase4-sulfuric-acid.md).
 const View = preload("res://scripts/research_notebook.gd")
+const StudyColumn = preload("res://scripts/study_column.gd")
 const ContactorPicker = preload("res://scripts/contactor_picker.gd")
 const Uncertainty = preload("res://scripts/uncertainty_text.gd")
 const TAB_BENCH := 0
@@ -52,6 +53,7 @@ var absorber_result: Label
 var claim: LineEdit
 var expected: SpinBox
 var tolerance: SpinBox
+var tolerance_limit: Label
 var role: OptionButton
 var study_result: Label
 var right_scroll: ScrollContainer
@@ -254,6 +256,10 @@ func _build_notebook(body: HBoxContainer) -> void:
 	expected.suffix = "%"
 	tolerance = _number(right, tr("recovery_panel.ready.tolerance"), 0.1, 50, 0.1, 5)
 	tolerance.suffix = "%"
+	tolerance_limit = View.label("", "MutedLabel", true)
+	tolerance_limit.name = "SulfuricToleranceLimit"
+	right.add_child(tolerance_limit)
+	expected.value_changed.connect(func(_v: float): _render_limit(session.study_state(NotebookWorkspace.notebook)))
 	View.button(right, tr("recovery_panel.ready.button_8"), predict).name = "SulfuricPrediction"
 	role = View.option(right, tr("recovery_panel.ready.option"))
 	for entry in [[tr("recovery_panel.ready.text_3"), "observation"], [tr("recovery_panel.ready.text_4"), "validation"], [tr("recovery_panel.ready.text_5"), "reproduction"]]:
@@ -441,6 +447,11 @@ func record_absorber_test() -> Dictionary:
 func create_claim() -> Dictionary:
 	return accept(session.create_claim(NotebookWorkspace.notebook, claim.text))
 
+## NOTE2d: the widest the tolerance may be.
+func _render_limit(note: Dictionary) -> void:
+	if tolerance_limit != null: StudyColumn.study_limit(tolerance_limit, tolerance, expected.value, 0.01, note)
+
+
 func predict() -> Dictionary:
 	return accept(session.predict(NotebookWorkspace.notebook, expected.value / 100.0, tolerance.value / 100.0))
 
@@ -515,6 +526,7 @@ func refresh() -> void:
 	_refresh_prediction()
 	var note: Dictionary = session.study_state(NotebookWorkspace.notebook)
 	study_result.text = str(note.get("text", ""))
+	_render_limit(note)
 
 func _render_shelf(rows: Array) -> void:
 	for child in shelf_rows.get_children(): child.queue_free()
