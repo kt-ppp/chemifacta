@@ -118,6 +118,11 @@ enum Step {
         hours: f64,
         condenser_c: f64,
     },
+    /// NOTE2d: 「空試験も行う」 (and the empty receiver): the blank of an
+    /// analysis step.
+    Blank {
+        of: Box<Step>,
+    },
     Titrate {
         gas: String,
         sample_l: f64,
@@ -315,6 +320,31 @@ fn finite(values: &[f64]) -> Result<(), Fail> {
 
 fn operation(file: &HighPressureFile, lab: &Lab, step: &Step) -> Result<Operation, Fail> {
     Ok(match step {
+        Step::Blank { of } => Operation::Blank {
+            of: Box::new(match of.as_ref() {
+                Step::Titrate {
+                    gas,
+                    sample_l,
+                    acid_ml,
+                } => {
+                    finite(&[*sample_l, *acid_ml])?;
+                    Operation::HpTitrateAmmonia {
+                        gas: gas.clone(),
+                        sample_m3: sample_l * 1e-3,
+                        acid_m3: acid_ml * 1e-6,
+                    }
+                }
+                Step::Water { gas, sample_l } => {
+                    finite(&[*sample_l])?;
+                    Operation::HpMeasureGasWater {
+                        gas: gas.clone(),
+                        sample_m3: sample_l * 1e-3,
+                    }
+                }
+                Step::Analyse { gas } => Operation::HpAnalyseGas { gas: gas.clone() },
+                _ => return Err(code("input")),
+            }),
+        },
         Step::Wash {
             gas,
             mol,
@@ -524,6 +554,7 @@ fn parse_steps(input: &str) -> Result<Vec<Step>, Fail> {
 
 fn step_action(step: &Step) -> &'static str {
     match step {
+        Step::Blank { of } => step_action(of),
         Step::Wash { .. } => "hp_wash",
         Step::Deoxidize { .. } => "hp_deoxidize",
         Step::Burn { .. } => "hp_burn",
@@ -596,6 +627,7 @@ fn reading(m: &Measurement) -> Value {
 
 fn kind_of(op: &Operation) -> Option<&'static str> {
     Some(match op {
+        Operation::Blank { of } => return kind_of(of),
         Operation::HpWashGas { .. } => "wash",
         Operation::HpDeoxidizeGas { .. } => "deoxidize",
         Operation::HpBurnHydrogen { .. } => "burn",
@@ -635,6 +667,7 @@ fn entry(step: &RecordedStep) -> Option<Value> {
         "time_s": step.result.time_s,
         "readings": step.result.measurements.iter().map(reading).collect::<Vec<_>>(),
         "seen": seen,
+        "blank": matches!(step.operation, Operation::Blank { .. }),
     });
     let target = step.result.observations.first().map(|o| o.vessel.as_str());
     if let Some(target) = target {

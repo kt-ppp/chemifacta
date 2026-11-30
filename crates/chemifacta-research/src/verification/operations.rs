@@ -26,6 +26,8 @@ pub enum OperationKind {
     Working,
     /// Apparatus settings, time and washing: no sample moves.
     Setup,
+    /// NOTE2d: a blank test: no sample at all (its analysis' treatment).
+    Blank,
 }
 
 /// The containers one operation names.
@@ -70,7 +72,7 @@ impl OperationFacts {
     }
 }
 
-use OperationKind::{Handling, Making, Moving, Setup, Working};
+use OperationKind::{Blank, Handling, Making, Moving, Setup, Working};
 
 const READ: OperationKind = OperationKind::Reading { portion: false };
 const PORTION: OperationKind = OperationKind::Reading { portion: true };
@@ -618,6 +620,7 @@ pub fn operation_facts(op: &P) -> OperationFacts {
             lot, extract_to, ..
         } => f(PORTION).samples([lot]).products([extract_to]),
         P::ModelConfiguration => f(Setup),
+        P::Blank { .. } => f(Blank),
     }
 }
 

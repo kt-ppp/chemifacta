@@ -26,12 +26,42 @@ pub struct Measurand {
     pub context: Vec<String>,
 }
 
-/// The operation's name as the record holds it.
+/// The analysis a step ran: a blank test's own analysis.
+pub fn analysis_of(op: &PlayerOperation) -> &PlayerOperation {
+    match op {
+        PlayerOperation::Blank { of } => of,
+        other => other,
+    }
+}
+
+/// The operation's name as the record holds it (a blank test's analysis').
 pub fn operation_name(op: &PlayerOperation) -> String {
-    match serde_json::to_value(op) {
+    match serde_json::to_value(analysis_of(op)) {
         Ok(Value::Object(map)) => map.keys().next().cloned().unwrap_or_default(),
         Ok(Value::String(name)) => name,
         _ => String::new(),
+    }
+}
+
+/// NOTE2d: a burette read in a direct titration is the analysis' titre, not
+/// a volume poured: it needs a blank of the same run (a saponification
+/// value's titration has its own). Back titrations' burettes stay volumes:
+/// their blank reads the whole standard volume.
+pub fn titration(instrument: &str, op: &PlayerOperation) -> Option<Technique> {
+    use chemifacta_core::soap::analysis::Method;
+    use chemifacta_lab::{chlor_alkali, fertilizer, soap};
+    if ![fertilizer::BURETTE, soap::BURETTE, chlor_alkali::BURETTE].contains(&instrument) {
+        return None;
+    }
+    match analysis_of(op) {
+        PlayerOperation::TitrateFertilizerAcid { .. }
+        | PlayerOperation::TitrateCatholyte { .. }
+        | PlayerOperation::AssayAvailableChlorine { .. } => Some(Technique::Titrimetry),
+        PlayerOperation::TitrateLot { method, .. } => Some(match method {
+            Method::Saponification => Technique::TitrimetryWithBlank,
+            Method::Acid | Method::FreeAlkali => Technique::Titrimetry,
+        }),
+        _ => None,
     }
 }
 
@@ -54,6 +84,8 @@ pub fn measurand(
         DatumRef::Measurement(index) => {
             let reading = entry.report.measurements.get(index)?;
             let facts = instrument_facts(&reading.instrument)?;
+            let technique =
+                titration(&reading.instrument, &entry.operation).unwrap_or(facts.technique);
             let mut context = treatments;
             if facts.by_operation {
                 context.push(format!("operation:{op}"));
@@ -62,7 +94,9 @@ pub fn measurand(
                 context.push(format!("vessel:{}", reading.vessel));
             }
             // The phosphorus sum is stated as P or as P2O5.
-            if let PlayerOperation::CalculatePhosphorusFraction { as_p2o5, .. } = &entry.operation {
+            if let PlayerOperation::CalculatePhosphorusFraction { as_p2o5, .. } =
+                analysis_of(&entry.operation)
+            {
                 context.push(if *as_p2o5 { "as:P2O5" } else { "as:P" }.to_owned());
             }
             Some((
@@ -70,7 +104,7 @@ pub fn measurand(
                     quantity: facts.quantity.to_owned(),
                     context,
                 },
-                facts.technique,
+                technique,
             ))
         }
         DatumRef::Observation(index) => {

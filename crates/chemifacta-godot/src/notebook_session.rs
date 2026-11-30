@@ -425,6 +425,40 @@ impl NotebookSession {
         })())
     }
 
+    /// NOTE2d: the controls a validation reading `source` could take.
+    #[func]
+    fn control_candidates(
+        &self,
+        claim_id: i64,
+        prediction_id: i64,
+        source: VarDictionary,
+    ) -> VarDictionary {
+        response((|| {
+            let source: EvidenceRef = from_dictionary(source)?;
+            let controls = self.file.notebook.control_candidates(
+                ClaimId(identifier(claim_id)?),
+                PredictionId(identifier(prediction_id)?),
+                source,
+            )?;
+            Ok(json!({"ok": true, "controls": controls}))
+        })())
+    }
+
+    /// NOTE2d: the widest tolerance a prediction of `value` may have,
+    /// compared with a reading like `source` (empty: none yet).
+    #[func]
+    fn prediction_limit(&self, value: f64, source: VarDictionary) -> VarDictionary {
+        response((|| {
+            let source = if source.is_empty() {
+                None
+            } else {
+                Some(from_dictionary::<EvidenceRef>(source)?)
+            };
+            let limit = self.file.notebook.widest_prediction(value, source)?;
+            Ok(json!({"ok": true, "limit": limit}))
+        })())
+    }
+
     #[func]
     fn assess_claim(&self, id: i64) -> VarDictionary {
         response((|| {

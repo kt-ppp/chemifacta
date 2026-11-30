@@ -775,6 +775,10 @@ pub enum PlayerOperation {
     ObserveRubber {
         lot: String,
     },
+    /// NOTE2d: the blank test of an analysis, run with no sample.
+    Blank {
+        of: Box<PlayerOperation>,
+    },
     /// Redacted placeholder, preserving step indices without backend parameters.
     /// An application may hide it in the displayed action history.
     ModelConfiguration,
@@ -783,6 +787,10 @@ pub enum PlayerOperation {
 impl From<&Operation> for PlayerOperation {
     fn from(op: &Operation) -> Self {
         match op {
+            Operation::Blank { of } => match Self::from(of.as_ref()) {
+                Self::ModelConfiguration => Self::ModelConfiguration,
+                of => Self::Blank { of: Box::new(of) },
+            },
             Operation::PurifyBrine { .. } => Self::ModelConfiguration,
             Operation::BurnInBellJar {
                 sulfur_stock,
@@ -2026,6 +2034,9 @@ impl PlayerOperation {
     /// settings require the app's separate replay/configuration store.
     pub fn to_lab(&self) -> Result<Operation, ResearchError> {
         Ok(match self {
+            Self::Blank { of } => Operation::Blank {
+                of: Box::new(of.to_lab()?),
+            },
             Self::BurnInBellJar {
                 sulfur_stock,
                 nitre_stock,

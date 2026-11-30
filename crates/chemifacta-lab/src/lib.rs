@@ -1,6 +1,7 @@
 //! Display-independent, transactional LAB simulation. See docs/lab/M3b.md.
 #![doc = include_str!("../../../docs/lab/M3b.md")]
 pub mod ammonia_recovery;
+pub mod blank;
 mod brine_adapter;
 pub mod brine_purification;
 mod chemistry;
@@ -969,6 +970,7 @@ impl Lab {
         rng: &mut u64,
     ) -> Result<(), LabError> {
         match op {
+            Operation::Blank { of } => self.run_blank(b, of, r, rng)?,
             Operation::PurifyBrine {
                 vessel,
                 lime_stock,

@@ -156,6 +156,7 @@ var tolerance: SpinBox
 var role: OptionButton
 var study_line: Label
 var study_limits: Label
+var study_column: RefCounted
 var records: VBoxContainer
 
 var _working := false
@@ -530,54 +531,40 @@ func _build_notebook(parent: Control) -> void:
 	var right := View.column(scroll)
 	right.add_theme_constant_override("separation", 5)
 
-	claim = LineEdit.new()
-	claim.name = "ElecClaim"
-	claim.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	right.add_child(claim)
-	View.button(right, tr("recovery_panel.ready.button_7"), create_claim).name = "ElecAddClaim"
-	predicted_label = View.label("", "NoteLabel", true)
-	predicted_label.name = "ElecPredictedLabel"
-	right.add_child(predicted_label)
-	predicted = SpinBox.new()
-	predicted.name = "ElecPredicted"
-	predicted.min_value = 0.0
-	predicted.max_value = 20.0
-	predicted.step = 0.01
-	predicted.suffix = " V"
-	predicted.value = 1.10
-	predicted.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	predicted.value_changed.connect(func(_v: float): _render_prediction_label())
-	right.add_child(predicted)
-	right.add_child(View.label(tr("recovery_panel.ready.tolerance"), "NoteLabel", true))
-	tolerance = SpinBox.new()
-	tolerance.name = "ElecTolerance"
-	tolerance.min_value = 0.01
-	tolerance.max_value = 10.0
-	tolerance.step = 0.01
-	tolerance.suffix = " V"
-	tolerance.value = 0.02
-	tolerance.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	right.add_child(tolerance)
-	View.button(right, tr("recovery_panel.ready.button_8"), predict).name = "ElecPredict"
-	role = View.option(right, tr("recovery_panel.ready.option"))
-	role.name = "ElecEvidenceRole"
-	for entry in [[tr("recovery_panel.ready.text_3"), "observation"], [tr("recovery_panel.ready.text_4"), "validation"], [tr("recovery_panel.ready.text_5"), "reproduction"]]:
-		View.add_option(role, entry[0], entry[1])
-	View.button(right, tr("recovery_panel.ready.button_9"), link_evidence).name = "ElecEvidence"
-	study_line = View.label("", "NoteLabel", true)
-	study_line.name = "ElecStage"
-	right.add_child(study_line)
-	study_limits = StudyColumn.limits_label(right, "ElecLimits")
+	study_column = StudyColumn.new(_study_spec())
+	study_column.build(right)
+	_alias_study_column()
 	right.add_child(HSeparator.new())
 	records = View.column(right)
 	records.name = "ElecRecords"
 	records.add_theme_constant_override("separation", 6)
-	_render_prediction_label()
 
 
-func _render_prediction_label() -> void:
-	if predicted_label == null or predicted == null: return
-	predicted_label.text = tr("elec_panel.predict_emf") % ("%.2f" % predicted.value)
+## What the shared research column needs of this screen (NOTE2d).
+func _study_spec() -> Dictionary:
+	return {
+		"names": {"claim": "ElecClaim", "add": "ElecAddClaim", "predicted": "ElecPredicted", "tolerance": "ElecTolerance", "predict": "ElecPredict", "role": "ElecEvidenceRole", "link": "ElecEvidence", "stage": "ElecStage", "limits": "ElecLimits"},
+		"claim_id": _claim_id,
+		"set_claim": func(id: int): session.set_claim(id),
+		"result": _notebook_result,
+		"own": record_is_elec,
+		"source": evidence_source,
+		"number": {"spin": {"min": 0.0, "max": 20.0, "step": 0.01, "suffix": " V", "value": 1.1},
+			"tolerance": {"min": 0.01, "max": 10.0, "step": 0.01, "suffix": " V", "value": 0.02},
+			"label": func(v: float): return tr("elec_panel.predict_emf") % ("%.2f" % v),
+			"statement": func(v: float): return SavedText.elec_prediction_emf(v),
+			"unit": func(): return "Volt", "scale": func(): return 1.0},
+	}
+
+
+func _alias_study_column() -> void:
+	claim = study_column.claim
+	role = study_column.role
+	study_line = study_column.study_line
+	study_limits = study_column.study_limits
+	predicted_label = study_column.predicted_label
+	predicted = study_column.predicted
+	tolerance = study_column.tolerance
 
 
 # --- sources & feeds ----------------------------------------------------------
@@ -922,15 +909,15 @@ func _refresh_estimates() -> void:
 # --- the notebook -------------------------------------------------------------
 
 func create_claim() -> Dictionary:
-	var notebook: RefCounted = NotebookWorkspace.notebook
-	if notebook == null or claim.text.strip_edges().is_empty(): return {"ok": false}
-	var id := NotebookWorkspace.next_id(notebook.get_state().get("claims", []))
-	var response: Dictionary = StudyColumn.add_claim(notebook, id, claim.text)
-	if response.get("ok", false):
-		claim.text = ""
-		session.set_claim(id)
-	refresh()
-	return response
+	return study_column.create_claim()
+
+
+func predict() -> Dictionary:
+	return study_column.predict()
+
+
+func link_evidence() -> Dictionary:
+	return study_column.link_evidence()
 
 
 func _claim_id() -> int:
@@ -939,29 +926,13 @@ func _claim_id() -> int:
 
 
 func _claim() -> Dictionary:
-	var id := _claim_id()
-	if id == 0 or NotebookWorkspace.notebook == null: return {}
-	for item: Dictionary in NotebookWorkspace.notebook.get_state().get("claims", []):
-		if int(item.id) == id: return item
-	return {}
+	return study_column.claim_item()
 
 
 func _notebook_result(response: Dictionary) -> Dictionary:
 	status.text = "" if response.get("ok", false) else str(response.get("error", {}).get("message", ""))
 	refresh()
 	return response
-
-
-func predict() -> Dictionary:
-	var item := _claim()
-	if item.is_empty(): return _notebook_result(NotebookWorkspace.failure(tr("research_notebook.prediction_dialog.error")))
-	var predictions: Array = []
-	for registered: Dictionary in item.get("predictions", {}).values():
-		predictions.append(registered.prediction)
-	var statement := SavedText.elec_prediction_emf(predicted.value)
-	var expected := View.quantity(predicted.value, "Volt", 0, tolerance.value)
-	return _notebook_result(NotebookWorkspace.notebook.register_prediction(int(item.id), {
-		"id": NotebookWorkspace.next_id(predictions), "statement": statement, "expected": {"Measurement": expected}}))
 
 
 static func record_is_elec(record: Dictionary) -> bool:
@@ -999,30 +970,6 @@ func evidence_source() -> Dictionary:
 	return {}
 
 
-func link_evidence() -> Dictionary:
-	var item := _claim()
-	var source := evidence_source()
-	if item.is_empty() or source.is_empty(): return _notebook_result(NotebookWorkspace.failure(tr("research_notebook.link_selected_evidence.error")))
-	var evidence: Array = item.get("evidence", {}).values()
-	var first: Variant = null
-	for linked: Dictionary in evidence:
-		if first == null or int(linked.id) < int(first): first = int(linked.id)
-	var latest: Variant = null
-	for registered: Dictionary in item.get("predictions", {}).values():
-		if latest == null or int(registered.prediction.id) > int(latest): latest = int(registered.prediction.id)
-	var chosen: Variant = "Observation"
-	match str(View.value(role)):
-		"validation":
-			if first == null or latest == null: return _notebook_result(NotebookWorkspace.failure(tr("research_notebook.link_selected_evidence.error_2")))
-			chosen = {"Validation": {"prediction": latest, "baseline": first, "control": null}}
-		"reproduction":
-			if first == null: return _notebook_result(NotebookWorkspace.failure(tr("research_notebook.link_selected_evidence.error_3")))
-			chosen = {"Reproduction": {"baseline": StudyColumn.reproduction_baseline(NotebookWorkspace.notebook, item)}}
-	return _notebook_result(NotebookWorkspace.notebook.link_evidence(int(item.id), {
-		"id": NotebookWorkspace.next_id(evidence), "source": source.source, "stance": "Supports",
-		"rationale": source.rationale, "role": chosen}))
-
-
 func _render_records() -> void:
 	View.clear(records)
 	var notebook: RefCounted = NotebookWorkspace.notebook
@@ -1054,14 +1001,7 @@ func _render_records() -> void:
 				if not line.is_empty(): box.add_child(View.label(line, "NoteLabel", true))
 		shown += 1
 		if shown >= 6: break
-	var item := _claim()
-	study_line.text = ""
-	if not item.is_empty():
-		var assessed: Dictionary = notebook.assess_claim(int(item.id))
-		var stage := str(assessed.get("assessment", {}).get("stage", "Unobserved"))
-		study_line.text = str(View.STAGES.get(stage, "")) + "\n" + str(item.statement)
-	study_line.visible = not study_line.text.is_empty()
-	StudyColumn.render_limits(study_limits, notebook, item)
+	study_column.render()
 
 
 # --- the bench ----------------------------------------------------------------

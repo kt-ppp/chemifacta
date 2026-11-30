@@ -210,6 +210,7 @@ fn core(e: CoreError) -> LabError {
 /// (curing: its days). `None` for non-ACID2b operations.
 pub fn operation_seconds(op: &Operation) -> Option<f64> {
     let s = match op {
+        Operation::Blank { of } => return crate::blank::blank_seconds(of),
         Operation::GenerateHclGas { settings, .. } => hcl::generate_hcl_seconds(settings.hold_s),
         Operation::AbsorbHclGas { .. } => hcl::absorb_hcl_seconds(),
         Operation::MixSuperphosphate { .. } => superphosphate::mix_superphosphate_seconds(),
@@ -230,6 +231,16 @@ pub fn operation_seconds(op: &Operation) -> Option<f64> {
         _ => return None,
     };
     s.ok()
+}
+
+/// NOTE2d: the blank of the phosphorus determination takes the extraction,
+/// the precipitation and the ignition [provisional], s.
+pub fn blank_phosphorus_seconds() -> Option<f64> {
+    Some(
+        analysis::extract_seconds().ok()?
+            + analysis::precipitate_seconds().ok()?
+            + analysis::ignite_seconds().ok()?,
+    )
 }
 
 /// FNV-1a fingerprint of the ACID2b settings file (change detector for the
@@ -957,6 +968,56 @@ impl Lab {
             maximum_error: max_err,
             calibration: bal.calibration,
         })
+    }
+
+    /// NOTE2d: the blank of the phosphorus determination: the reagents
+    /// carried through to the ignition, the crucible weighed before and after.
+    pub(crate) fn blank_phosphorus(
+        &self,
+        b: &mut Bench,
+        sample_kg: f64,
+        as_p2o5: bool,
+        seconds: f64,
+        r: &mut StepResult,
+        rng: &mut u64,
+    ) -> Result<(), LabError> {
+        self.fertilizer()?;
+        let elements = &self.chemistry.elements;
+        let factor = if as_p2o5 {
+            analysis::p2o5_gravimetric_factor(elements).map_err(core)?
+        } else {
+            analysis::phosphorus_gravimetric_factor(elements).map_err(core)?
+        };
+        let i = b
+            .instruments
+            .get(BALANCE)
+            .ok_or_else(|| LabError::MissingEquipment(BALANCE.into()))?
+            .clone();
+        self.advance(b, seconds)?;
+        r.measurements.push(crate::blank::gravimetric(
+            factor,
+            sample_kg,
+            &i,
+            b.elapsed_s,
+            IGNITED,
+            PHOSPHORUS_ANALYSIS,
+            rng,
+        )?);
+        Ok(())
+    }
+
+    /// NOTE2d: the blank of the free-acid titration: no sample, the burette
+    /// at the end point.
+    pub(crate) fn blank_fertilizer_titration(
+        &self,
+        b: &mut Bench,
+        seconds: f64,
+        r: &mut StepResult,
+        rng: &mut u64,
+    ) -> Result<(), LabError> {
+        self.fertilizer()?;
+        self.advance(b, seconds)?;
+        reading(b, 0.0, Unit::CubicMetre, TITRATION, BURETTE, r, rng)
     }
 
     pub(crate) fn titrate_fertilizer_acid_op(

@@ -11,7 +11,7 @@ use super::{Check, Measurand, SampleLineage, Technique, instrument_facts, measur
 use crate::{
     Claim, ClaimId, ControlCheck, ControlKind, DatumRef, Evidence, EvidenceId,
     EvidenceLimitation as L, EvidenceRef, EvidenceRole, ExpectedOutcome, Notebook, PredictionId,
-    Quantity, RecordId, ResearchError, RuleVersion, Stance, evidence::Observable,
+    Quantity, RecordId, ResearchError, RuleVersion, Stance, evidence::Observable, require,
 };
 
 /// 決定 6 [provisional]: a prediction is too wide beyond 5 times the
@@ -52,6 +52,18 @@ impl Notebook {
             source.step,
             source.datum,
         ))
+    }
+
+    /// A burette read as the titre of a direct titration.
+    fn titre(&self, source: EvidenceRef) -> Result<bool, ResearchError> {
+        let record = &self.stored_record(source.record)?.record;
+        let Observable::Measurement(m) = self.observable(source)? else {
+            return Ok(false);
+        };
+        Ok(record
+            .steps
+            .get(source.step)
+            .is_some_and(|s| super::titration(&m.instrument, &s.operation).is_some()))
     }
 
     /// Both records came from one study screen (its 「対照」 binds blanks).
@@ -148,7 +160,12 @@ impl Notebook {
                         let Some(facts) = instrument_facts(&read.instrument) else {
                             return Ok(false);
                         };
-                        if !facts.blanks.contains(&blank.instrument.as_str()) {
+                        let titre = kind == ControlKind::Blank
+                            && blank.instrument == read.instrument
+                            && self.titre(validation)?
+                            && self.measurand_of(control.source)?
+                                == self.measurand_of(validation)?;
+                        if !titre && !facts.blanks.contains(&blank.instrument.as_str()) {
                             return Ok(false);
                         }
                         // The same treatment (an extraction's solvent).
@@ -162,7 +179,9 @@ impl Notebook {
                         }
                         Ok(match kind {
                             // A blank reads nothing, within its own error.
-                            ControlKind::Blank => blank.value.abs() <= blank.maximum_error,
+                            ControlKind::Blank => {
+                                blank.value.abs() <= blank.maximum_error * (1.0 + 1e-9)
+                            }
                             // The study derives the blank's zero and its
                             // tolerance; it must expect nothing.
                             _ => {
@@ -199,6 +218,154 @@ impl Notebook {
                 })
             }
         }
+    }
+
+    fn own_control_counts(
+        &self,
+        claim: &Claim,
+        validation: &Evidence,
+        prediction: &crate::evidence::RegisteredPrediction,
+        control: &Evidence,
+        kind: ControlKind,
+    ) -> Result<bool, ResearchError> {
+        let check = ControlCheck {
+            kind: Some(kind),
+            ..self.picked_control(claim.id, prediction.prediction.id, control.source)?
+        };
+        self.control_counts(
+            validation.source,
+            prediction.event,
+            &prediction.prediction.expected,
+            &check,
+        )
+    }
+
+    /// Whether a control kept on its own counts for some validation of the
+    /// claim (before there is any validation it only waits for one).
+    pub(crate) fn serves_a_validation(
+        &self,
+        claim: &Claim,
+        control: &Evidence,
+    ) -> Result<bool, ResearchError> {
+        let EvidenceRole::Control { kind } = control.role else {
+            return Ok(false);
+        };
+        let mut validations = 0;
+        for evidence in claim.evidence.values() {
+            let EvidenceRole::Validation { prediction, .. } = evidence.role else {
+                continue;
+            };
+            validations += 1;
+            let prediction = claim
+                .predictions
+                .get(&prediction)
+                .ok_or_else(|| missing("prediction"))?;
+            if self.own_control_counts(claim, evidence, prediction, control, kind)? {
+                return Ok(true);
+            }
+        }
+        Ok(validations == 0)
+    }
+
+    /// The controls a validation reading `source` under `prediction` could
+    /// take (rule version 2): blanks of its own record, then observations
+    /// anywhere that count as negative or positive controls, newest first.
+    pub fn control_candidates(
+        &self,
+        claim: ClaimId,
+        prediction: PredictionId,
+        source: EvidenceRef,
+    ) -> Result<Vec<ControlCheck>, ResearchError> {
+        let owner = self.claim(claim).ok_or_else(|| missing("claim"))?;
+        if owner.rules != RuleVersion::V2 {
+            return Ok(Vec::new());
+        }
+        let predicted = owner
+            .predictions
+            .get(&prediction)
+            .ok_or_else(|| missing("prediction"))?;
+        let looked = !matches!(self.observable(source)?, Observable::Measurement(_));
+        let mut found = Vec::new();
+        let ids: Vec<RecordId> = self.records().map(|r| r.metadata.id).collect();
+        for id in ids {
+            let record = self.record(id).ok_or_else(|| missing("record"))?;
+            for (step, entry) in record.steps.iter().enumerate() {
+                let mut data = Vec::new();
+                if id == source.record && !looked {
+                    data.extend((0..entry.report.measurements.len()).map(DatumRef::Measurement));
+                }
+                if looked {
+                    data.extend((0..entry.report.observations.len()).map(DatumRef::Observation));
+                    if entry.report.indicator.is_some() {
+                        data.push(DatumRef::Indicator);
+                    }
+                }
+                for datum in data {
+                    let candidate = EvidenceRef {
+                        record: id,
+                        step,
+                        datum,
+                    };
+                    if candidate == source {
+                        continue;
+                    }
+                    let check = self.picked_control(claim, prediction, candidate)?;
+                    if self.control_counts(
+                        source,
+                        predicted.event,
+                        &predicted.prediction.expected,
+                        &check,
+                    )? {
+                        found.push(check);
+                    }
+                }
+            }
+        }
+        found.sort_by_key(|c| {
+            (
+                c.kind != Some(ControlKind::Blank),
+                std::cmp::Reverse((c.source.record, c.source.step)),
+            )
+        });
+        Ok(found)
+    }
+
+    /// 決定 6: the widest tolerance a prediction of `value` may have and
+    /// still count, compared with a reading like `source` (the claim's
+    /// baseline before there is a validation): 10 % of the value, or 5 times
+    /// the reading's maximum error, whichever is larger.
+    pub fn widest_prediction(
+        &self,
+        value: f64,
+        source: Option<EvidenceRef>,
+    ) -> Result<f64, ResearchError> {
+        require(value.is_finite(), "prediction value")?;
+        let error = match source {
+            Some(source) => match self.observable(source)? {
+                Observable::Measurement(m) => m.maximum_error,
+                _ => 0.0,
+            },
+            None => 0.0,
+        };
+        Ok(widest(value, error))
+    }
+
+    /// The limit a refused prediction of a validation had.
+    pub(crate) fn widest_for(
+        &self,
+        claim: &Claim,
+        prediction: PredictionId,
+        source: EvidenceRef,
+    ) -> Result<Option<f64>, ResearchError> {
+        let prediction = claim
+            .predictions
+            .get(&prediction)
+            .ok_or_else(|| missing("prediction"))?;
+        let ExpectedOutcome::Measurement(expected) = &prediction.prediction.expected else {
+            return Ok(None);
+        };
+        self.widest_prediction(expected.value, Some(source))
+            .map(Some)
     }
 
     pub(crate) fn validation_limits_v2(
@@ -272,7 +439,7 @@ impl Notebook {
             limits.push(L::PredictionTooWide);
         }
         // The check of the technique (V3).
-        let counted = match control {
+        let mut counted = match control {
             Some(control) => {
                 let counts = self.control_counts(
                     evidence.source,
@@ -287,6 +454,27 @@ impl Notebook {
             }
             None => None,
         };
+        // A control kept on its own serves the check it fits.
+        if let Some((_, technique)) = read {
+            let fits = |kind: ControlKind| match technique.check() {
+                Check::SameRunBlank => {
+                    matches!(kind, ControlKind::Blank | ControlKind::StudyBlank)
+                }
+                Check::Control => kind != ControlKind::Blank,
+                Check::Calibration | Check::BuiltInBlank => true,
+            };
+            if !counted.is_some_and(fits) {
+                for other in claim.evidence.values() {
+                    if let EvidenceRole::Control { kind } = other.role
+                        && fits(kind)
+                        && self.own_control_counts(claim, evidence, prediction, other, kind)?
+                    {
+                        counted = Some(kind);
+                        break;
+                    }
+                }
+            }
+        }
         if let Some((_, technique)) = read {
             // Another technique confirming the same quantity needs no check.
             let orthogonal = base.as_ref().is_some_and(|(_, t)| *t != technique);
@@ -452,13 +640,16 @@ impl Notebook {
     }
 }
 
+fn widest(value: f64, instrument_error: f64) -> f64 {
+    (WIDEST_IN_VALUE * value.abs()).max(WIDEST_IN_ERRORS * instrument_error)
+}
+
 fn too_wide(expected: &Quantity, actual: &Observable<'_>) -> bool {
-    let value = WIDEST_IN_VALUE * expected.value.abs();
-    let widest = match actual {
-        Observable::Measurement(m) => value.max(WIDEST_IN_ERRORS * m.maximum_error),
-        _ => value,
+    let error = match actual {
+        Observable::Measurement(m) => m.maximum_error,
+        _ => 0.0,
     };
-    expected.maximum_error > widest * (1.0 + 1e-9)
+    expected.maximum_error > widest(expected.value, error) * (1.0 + 1e-9)
 }
 
 /// A datum's kind, for the central notebook's control candidates.

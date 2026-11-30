@@ -192,6 +192,7 @@ pub fn operation_seconds(op: &Operation) -> Option<f64> {
         Operation::HpRunSynthesisTube { duration_s, .. } => {
             checked(*duration_s).map(|d| t.synthesis_setup_s + d)
         }
+        Operation::Blank { of } => crate::blank::blank_seconds(of),
         Operation::HpTitrateAmmonia { .. } => Some(t.titrate_ammonia_s),
         Operation::HpMeasureGasWater { .. } => Some(t.moisture_s),
         Operation::HpAnalyseGas { .. } => Some(t.gas_analysis_s),
@@ -1158,6 +1159,159 @@ impl Lab {
             derived(r, gas, AMMONIA_FRACTION, (y, Unit::Fraction), &parts, time);
         }
         self.analysis_done(r, sample, duration_s)
+    }
+
+    fn high_pressure(&self) -> Result<(), LabError> {
+        if self.high_pressure_mode {
+            Ok(())
+        } else {
+            Err(LabError::Invalid(
+                "use Lab::new_high_pressure for the high-pressure bench".into(),
+            ))
+        }
+    }
+
+    /// NOTE2d: the blank of the ammonia titration (an empty receiver): the
+    /// acid charged and all of it titrated back, worked as the share a gas
+    /// sample of `sample_m3` would then show.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn blank_ammonia(
+        &self,
+        b: &mut Bench,
+        sample_m3: f64,
+        acid_m3: f64,
+        seconds: f64,
+        r: &mut StepResult,
+        rng: &mut u64,
+    ) -> Result<(), LabError> {
+        self.high_pressure()?;
+        crate::blank::positive(sample_m3)?;
+        if !(acid_m3.is_finite() && acid_m3 > 0.0 && acid_m3 <= 0.001) {
+            return Err(bench_refusal("acid_measure"));
+        }
+        let n = ATM_PA * sample_m3 / (GAS_CONSTANT * b.ambient_temperature_k);
+        self.advance(b, seconds)?;
+        reading(b, acid_m3, Unit::CubicMetre, ACID_CHARGE, BURETTE, r, rng)?;
+        let alkali_m3 = 2.0 * ACID_MOL_PER_M3 * acid_m3 / ALKALI_MOL_PER_M3;
+        reading(
+            b,
+            alkali_m3,
+            Unit::CubicMetre,
+            ALKALI_BURETTE,
+            BURETTE,
+            r,
+            rng,
+        )?;
+        let (Some(a), Some(back)) = (
+            latest(r, ACID_CHARGE).cloned(),
+            latest(r, ALKALI_BURETTE).cloned(),
+        ) else {
+            return Ok(());
+        };
+        let (per_acid, per_alkali) = (2.0 * ACID_MOL_PER_M3 / n, -ALKALI_MOL_PER_M3 / n);
+        derived(
+            r,
+            crate::blank::BLANK_PLACE,
+            AMMONIA_FRACTION,
+            (per_acid * a.value + per_alkali * back.value, Unit::Fraction),
+            &[(&a, per_acid), (&back, per_alkali)],
+            b.elapsed_s,
+        );
+        Ok(())
+    }
+
+    /// NOTE2d: the blank of the water measurement: the drying tube weighed
+    /// before and after with no gas.
+    pub(crate) fn blank_gas_water(
+        &self,
+        b: &mut Bench,
+        sample_m3: f64,
+        seconds: f64,
+        r: &mut StepResult,
+        rng: &mut u64,
+    ) -> Result<(), LabError> {
+        self.high_pressure()?;
+        crate::blank::positive(sample_m3)?;
+        let molar = molar_mass_kg("H2O", &self.chemistry.elements).map_err(hp)?;
+        let n = ATM_PA * sample_m3 / (GAS_CONSTANT * b.ambient_temperature_k);
+        self.advance(b, seconds)?;
+        for place in [DRYING_TUBE_BEFORE, DRYING_TUBE_AFTER] {
+            reading(
+                b,
+                DRYING_TUBE_KG,
+                Unit::Kilogram,
+                place,
+                ANALYTICAL_BALANCE,
+                r,
+                rng,
+            )?;
+        }
+        let (Some(before), Some(after)) = (
+            latest(r, DRYING_TUBE_BEFORE).cloned(),
+            latest(r, DRYING_TUBE_AFTER).cloned(),
+        ) else {
+            return Ok(());
+        };
+        let per = 1.0 / (molar * n);
+        derived(
+            r,
+            crate::blank::BLANK_PLACE,
+            WATER_FRACTION,
+            ((after.value - before.value) * per, Unit::Fraction),
+            &[(&after, per), (&before, -per)],
+            b.elapsed_s,
+        );
+        Ok(())
+    }
+
+    /// NOTE2d: the blank of the Hempel analysis: the burette through the
+    /// absorptions and the combustion with no gas, and the shares of the
+    /// analysis' own 100 mL.
+    pub(crate) fn blank_hempel(
+        &self,
+        b: &mut Bench,
+        seconds: f64,
+        r: &mut StepResult,
+        rng: &mut u64,
+    ) -> Result<(), LabError> {
+        self.high_pressure()?;
+        self.advance(b, seconds)?;
+        let places = [
+            HEMPEL_SAMPLE,
+            HEMPEL_AFTER_ALKALI,
+            HEMPEL_AFTER_PYROGALLOL,
+            HEMPEL_AFTER_COMBUSTION,
+        ];
+        for place in places {
+            reading(b, 0.0, Unit::CubicMetre, place, BURETTE, r, rng)?;
+        }
+        let read: Option<Vec<Measurement>> = places.iter().map(|p| latest(r, p).cloned()).collect();
+        let Some(m) = read else {
+            return Ok(());
+        };
+        let per = 1.0 / HEMPEL_M3;
+        for (name, from, less) in [
+            (CARBON_DIOXIDE_FRACTION, 0, Some(1)),
+            (OXYGEN_FRACTION, 1, Some(2)),
+            (HYDROGEN_FRACTION, 2, Some(3)),
+            (RESIDUE_FRACTION, 3, None),
+        ] {
+            let mut parts = vec![(&m[from], per)];
+            let mut value = m[from].value * per;
+            if let Some(less) = less {
+                parts.push((&m[less], -per));
+                value -= m[less].value * per;
+            }
+            derived(
+                r,
+                crate::blank::BLANK_PLACE,
+                name,
+                (value, Unit::Fraction),
+                &parts,
+                b.elapsed_s,
+            );
+        }
+        Ok(())
     }
 
     fn measure_gas_water(

@@ -67,6 +67,8 @@ const STEPS := {
 ## The first of these among the draft's steps names the work (the session
 ## does the same).
 const MAIN_STEPS := ["synthesis", "titrate", "compress", "burn", "analyse"]
+## NOTE2d: the titration with no gas drawn into the receiver.
+const EMPTY_RECEIVER := "hp-empty-receiver"
 ## The newest containers a choice can take when the step runs (also ones the
 ## same work makes first).
 const AUTOS := {
@@ -207,6 +209,11 @@ var tolerance: SpinBox
 var role: OptionButton
 var study_line: Label
 var study_limits: Label
+var study_column: RefCounted
+## NOTE2d: 「空試験も行う」 of the titration, the water and the gas analysis.
+var titrate_blank: CheckBox
+var water_blank: CheckBox
+var analyse_blank: CheckBox
 var records: VBoxContainer
 
 var _working := false
@@ -620,15 +627,18 @@ func _build_analysis(parent: VBoxContainer) -> void:
 	titrate_sample_ml = _value_row(titrate, "hp_panel.input.sample", 10.0, 200000.0, 10.0, 3000.0, "HpTitrateSample")
 	acid_ml = _value_row(titrate, "hp_panel.input.acid", 0.1, 2000.0, 0.1, 10.0, "HpAcid")
 	_action_button(titrate, "titrate", "HpTitrate", _queue_titrate)
+	titrate_blank = StudyColumn.blank_check(titrate, "HpTitrateBlank")
 
 	var water := _operation(parent, "water")
 	gas_choices["water"] = _dropdown(View.row(water), "HpWaterGas")
 	water_sample_ml = _value_row(water, "hp_panel.input.sample", 10.0, 200000.0, 10.0, 5000.0, "HpWaterSample")
 	_action_button(water, "water", "HpWater", _queue_water)
+	water_blank = StudyColumn.blank_check(water, "HpWaterBlank", false)
 
 	var analyse := _operation(parent, "analyse")
 	gas_choices["analyse"] = _dropdown(View.row(analyse), "HpAnalyseGas")
-	_action_button(analyse, "analyse", "HpAnalyse", func(): _queue_choice("analyse", "gas", gas_choices["analyse"]))
+	_action_button(analyse, "analyse", "HpAnalyse", func(): _queue_analysis(analyse_blank, "analyse", "gas", gas_choices["analyse"]))
+	analyse_blank = StudyColumn.blank_check(analyse, "HpAnalyseBlank", false)
 
 
 # --- materials and containers -------------------------------------------------
@@ -720,13 +730,22 @@ func _render_sources(bench: Dictionary) -> void:
 	_fill(gas_choices["dry"], GAS_TAGS, AUTOS.dry, "auto:burnt")
 	_fill(gas_choices["compress"], GAS_TAGS, AUTOS.compress, "auto:dried")
 	_fill(gas_choices["synthesis"], GAS_TAGS, AUTOS.synthesis, "auto:dried")
-	_fill(gas_choices["titrate"], GAS_TAGS, AUTOS.titrate, "auto:offgas")
+	_fill_titrate()
 	_fill(gas_choices["water"], GAS_TAGS, AUTOS.water, "auto:burnt")
 	_fill(gas_choices["analyse"], GAS_TAGS, AUTOS.analyse, "auto:dried")
 	_sync_amounts()
 	_render_burn_amount()
 	_render_synthesis_pressure()
 	weigh_button.disabled = _is_holder(str(View.value(source_choice)) if source_choice.item_count > 0 else "")
+
+
+## The titration's gases, and the empty receiver (a blank of its own).
+func _fill_titrate() -> void:
+	var choice: OptionButton = gas_choices["titrate"]
+	var previous := str(View.value(choice)) if choice.item_count > 0 and choice.selected >= 0 else ""
+	_fill(choice, GAS_TAGS, AUTOS.titrate, "auto:offgas")
+	View.add_option(choice, tr("hp_panel.name.empty_receiver"), EMPTY_RECEIVER)
+	if previous == EMPTY_RECEIVER: View.choose(choice, EMPTY_RECEIVER)
 
 
 ## The pressure the tube would run at: the chosen cylinder's. 「—」 when the
@@ -821,11 +840,25 @@ func _queue_synthesis() -> void:
 
 
 func _queue_titrate() -> void:
-	_queue_choice("titrate", "gas", gas_choices["titrate"], {"sample_l": titrate_sample_ml.value / 1000.0, "acid_ml": snappedf(acid_ml.value, 0.1)})
+	var extra := {"sample_l": titrate_sample_ml.value / 1000.0, "acid_ml": snappedf(acid_ml.value, 0.1)}
+	# NOTE2d: the empty receiver is a titration with no gas: only a blank.
+	if str(View.value(gas_choices["titrate"])) == EMPTY_RECEIVER:
+		var step := {"kind": "titrate", "gas": EMPTY_RECEIVER}
+		step.merge(extra)
+		add_step(StudyColumn.blank_step(step))
+		return
+	_queue_analysis(titrate_blank, "titrate", "gas", gas_choices["titrate"], extra)
 
 
 func _queue_water() -> void:
-	_queue_choice("water", "gas", gas_choices["water"], {"sample_l": water_sample_ml.value / 1000.0})
+	_queue_analysis(water_blank, "water", "gas", gas_choices["water"], {"sample_l": water_sample_ml.value / 1000.0})
+
+
+## NOTE2d: an analysis, with its blank after it when asked for.
+func _queue_analysis(check: CheckBox, kind: String, field: String, control: OptionButton, extra: Dictionary = {}) -> void:
+	var queued := draft.size()
+	_queue_choice(kind, field, control, extra)
+	if check.button_pressed and draft.size() > queued: add_step(StudyColumn.blank_step(draft.back()))
 
 
 func add_step(step: Dictionary) -> void:
@@ -866,8 +899,8 @@ func _draft_steps() -> Array:
 static func draft_action(steps: Array) -> String:
 	for main: String in MAIN_STEPS:
 		for step: Dictionary in steps:
-			if str(step.kind) == main: return str(STEPS[main][0])
-	return str(STEPS[str(steps[0].kind)][0]) if not steps.is_empty() else "hp_observe"
+			if StudyColumn.kind_of(step) == main: return str(STEPS[main][0])
+	return str(STEPS[StudyColumn.kind_of(steps[0])][0]) if not steps.is_empty() else "hp_observe"
 
 
 func request_draft() -> Dictionary:
@@ -887,6 +920,7 @@ static func _amount_text(step: Dictionary) -> String:
 
 func _step_text(step: Dictionary) -> String:
 	var kind := str(step.kind)
+	if kind == "blank": return View.blank_text(_step_text(step.of))
 	var parts: Array[String] = [tr(str(STEPS[kind][1])), str(step.get("name", ""))]
 	parts.append(_amount_text(step))
 	match kind:
@@ -1064,66 +1098,53 @@ func _build_notebook(parent: Control) -> void:
 	scroll.name = "HpNotebookScroll"
 	var right := View.column(scroll)
 	right.add_theme_constant_override("separation", 5)
-	claim = LineEdit.new()
-	claim.name = "HpClaim"
-	claim.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	right.add_child(claim)
-	View.button(right, tr("recovery_panel.ready.button_7"), create_claim).name = "HpAddClaim"
-	predicted_label = View.label("", "NoteLabel", true)
-	predicted_label.name = "HpPredictedLabel"
-	right.add_child(predicted_label)
-	predicted = SpinBox.new()
-	predicted.name = "HpPredicted"
-	predicted.min_value = 0.0
-	predicted.max_value = 100.0
-	predicted.step = 0.1
-	predicted.suffix = " %"
-	predicted.value = 3.0
-	predicted.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	predicted.value_changed.connect(func(_v: float): _render_prediction_label())
-	right.add_child(predicted)
-	right.add_child(View.label(tr("recovery_panel.ready.tolerance"), "NoteLabel", true))
-	tolerance = SpinBox.new()
-	tolerance.name = "HpTolerance"
-	tolerance.min_value = 0.1
-	tolerance.max_value = 50.0
-	tolerance.step = 0.1
-	tolerance.suffix = " %"
-	tolerance.value = 1.0
-	tolerance.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	right.add_child(tolerance)
-	View.button(right, tr("recovery_panel.ready.button_8"), predict).name = "HpPredict"
-	role = View.option(right, tr("recovery_panel.ready.option"))
-	role.name = "HpEvidenceRole"
-	for entry in [[tr("recovery_panel.ready.text_3"), "observation"], [tr("recovery_panel.ready.text_4"), "validation"], [tr("recovery_panel.ready.text_5"), "reproduction"]]:
-		View.add_option(role, entry[0], entry[1])
-	View.button(right, tr("recovery_panel.ready.button_9"), link_evidence).name = "HpEvidence"
-	study_line = View.label("", "NoteLabel", true)
-	study_line.name = "HpStage"
-	right.add_child(study_line)
-	study_limits = StudyColumn.limits_label(right, "HpLimits")
+	study_column = StudyColumn.new(_study_spec())
+	study_column.build(right)
+	_alias_study_column()
 	right.add_child(HSeparator.new())
 	records = View.column(right)
 	records.name = "HpRecords"
 	records.add_theme_constant_override("separation", 6)
-	_render_prediction_label()
 
 
-func _render_prediction_label() -> void:
-	if predicted_label == null or predicted == null: return
-	predicted_label.text = tr("hp_panel.predict_ammonia") % ("%.1f" % predicted.value)
+## What the shared research column needs of this screen (NOTE2d).
+func _study_spec() -> Dictionary:
+	return {
+		"names": {"claim": "HpClaim", "add": "HpAddClaim", "predicted": "HpPredicted", "tolerance": "HpTolerance", "predict": "HpPredict", "role": "HpEvidenceRole", "link": "HpEvidence", "stage": "HpStage", "limits": "HpLimits"},
+		"claim_id": _claim_id,
+		"set_claim": func(id: int): session.set_claim(id),
+		"result": _notebook_result,
+		"own": record_is_high_pressure,
+		"source": evidence_source,
+		"line": func(measured: Dictionary): return reading_line(measured, str(measured.get("vessel", "")), null),
+		"number": {"spin": {"min": 0.0, "max": 100.0, "step": 0.1, "suffix": " %", "value": 3.0},
+			"tolerance": {"min": 0.1, "max": 50.0, "step": 0.1, "suffix": " %", "value": 0.3},
+			"label": func(v: float): return tr("hp_panel.predict_ammonia") % ("%.1f" % v),
+			"statement": func(v: float): return SavedText.hp_prediction_ammonia(v),
+			"unit": func(): return "Fraction", "scale": func(): return 0.01},
+	}
+
+
+func _alias_study_column() -> void:
+	claim = study_column.claim
+	role = study_column.role
+	study_line = study_column.study_line
+	study_limits = study_column.study_limits
+	predicted_label = study_column.predicted_label
+	predicted = study_column.predicted
+	tolerance = study_column.tolerance
 
 
 func create_claim() -> Dictionary:
-	var notebook: RefCounted = NotebookWorkspace.notebook
-	if notebook == null or claim.text.strip_edges().is_empty(): return {"ok": false}
-	var id := NotebookWorkspace.next_id(notebook.get_state().get("claims", []))
-	var response: Dictionary = StudyColumn.add_claim(notebook, id, claim.text)
-	if response.get("ok", false):
-		claim.text = ""
-		session.set_claim(id)
-	refresh()
-	return response
+	return study_column.create_claim()
+
+
+func predict() -> Dictionary:
+	return study_column.predict()
+
+
+func link_evidence() -> Dictionary:
+	return study_column.link_evidence()
 
 
 func _claim_id() -> int:
@@ -1132,29 +1153,13 @@ func _claim_id() -> int:
 
 
 func _claim() -> Dictionary:
-	var id := _claim_id()
-	if id == 0 or NotebookWorkspace.notebook == null: return {}
-	for item: Dictionary in NotebookWorkspace.notebook.get_state().get("claims", []):
-		if int(item.id) == id: return item
-	return {}
+	return study_column.claim_item()
 
 
 func _notebook_result(response: Dictionary) -> Dictionary:
 	status.text = "" if response.get("ok", false) else str(response.get("error", {}).get("message", ""))
 	refresh()
 	return response
-
-
-func predict() -> Dictionary:
-	var item := _claim()
-	if item.is_empty(): return _notebook_result(NotebookWorkspace.failure(tr("research_notebook.prediction_dialog.error")))
-	var predictions: Array = []
-	for registered: Dictionary in item.get("predictions", {}).values():
-		predictions.append(registered.prediction)
-	var statement := SavedText.hp_prediction_ammonia(predicted.value)
-	var expected := View.quantity(predicted.value / 100.0, "Fraction", 0, tolerance.value / 100.0)
-	return _notebook_result(NotebookWorkspace.notebook.register_prediction(int(item.id), {
-		"id": NotebookWorkspace.next_id(predictions), "statement": statement, "expected": {"Measurement": expected}}))
 
 
 ## A record of this bench: one of its operations (their keys start "Hp").
@@ -1195,30 +1200,6 @@ func evidence_source() -> Dictionary:
 	return {}
 
 
-func link_evidence() -> Dictionary:
-	var item := _claim()
-	var source := evidence_source()
-	if item.is_empty() or source.is_empty(): return _notebook_result(NotebookWorkspace.failure(tr("research_notebook.link_selected_evidence.error")))
-	var evidence: Array = item.get("evidence", {}).values()
-	var first: Variant = null
-	for linked: Dictionary in evidence:
-		if first == null or int(linked.id) < int(first): first = int(linked.id)
-	var latest: Variant = null
-	for registered: Dictionary in item.get("predictions", {}).values():
-		if latest == null or int(registered.prediction.id) > int(latest): latest = int(registered.prediction.id)
-	var chosen: Variant = "Observation"
-	match str(View.value(role)):
-		"validation":
-			if first == null or latest == null: return _notebook_result(NotebookWorkspace.failure(tr("research_notebook.link_selected_evidence.error_2")))
-			chosen = {"Validation": {"prediction": latest, "baseline": first, "control": null}}
-		"reproduction":
-			if first == null: return _notebook_result(NotebookWorkspace.failure(tr("research_notebook.link_selected_evidence.error_3")))
-			chosen = {"Reproduction": {"baseline": StudyColumn.reproduction_baseline(NotebookWorkspace.notebook, item)}}
-	return _notebook_result(NotebookWorkspace.notebook.link_evidence(int(item.id), {
-		"id": NotebookWorkspace.next_id(evidence), "source": source.source, "stance": "Supports",
-		"rationale": source.rationale, "role": chosen}))
-
-
 func _record_dates() -> Dictionary:
 	return SandboxWorkspace.session.research_record_dates() if SandboxWorkspace.active and SandboxWorkspace.session != null and SandboxWorkspace.session.has_method("research_record_dates") else {}
 
@@ -1249,21 +1230,16 @@ func _render_records() -> void:
 			var op_line := View.operation_text(step.operation)
 			if not op_line.is_empty(): box.add_child(View.label(op_line, "MutedLabel", true))
 			for reading: Dictionary in step.report.get("measurements", []):
-				var line := reading_line(reading, reading.get("vessel", ""), null)
+				var vessel := str(reading.get("vessel", ""))
+				var line := reading_line(reading, "" if vessel == "blank" else vessel, null)
+				if View.is_blank(step.operation): line = View.blank_text(line)
 				box.add_child(View.label(line, "MonoLabel", true))
 			for seen: Dictionary in step.report.get("observations", []):
 				var line := View.observation_text(seen.kind, str(seen.vessel))
 				if not line.is_empty(): box.add_child(View.label(line, "NoteLabel", true))
 		shown += 1
 		if shown >= 6: break
-	var item := _claim()
-	study_line.text = ""
-	if not item.is_empty():
-		var assessed: Dictionary = notebook.assess_claim(int(item.id))
-		var stage := str(assessed.get("assessment", {}).get("stage", "Unobserved"))
-		study_line.text = str(View.STAGES.get(stage, "")) + "\n" + str(item.statement)
-	study_line.visible = not study_line.text.is_empty()
-	StudyColumn.render_limits(study_limits, notebook, item)
+	study_column.render()
 
 
 # --- the bench and results ----------------------------------------------------
@@ -1337,15 +1313,20 @@ static func reading_line(reading: Dictionary, at: String, container: Variant) ->
 
 func _render_entry(group: Control, entry: Dictionary, prefix: String) -> void:
 	var kind := str(entry.get("kind", ""))
+	var blank := bool(entry.get("blank", false))
 	if STEPS.has(kind):
-		_line(group, tr(STEPS[kind][1]), "MutedLabel", prefix + "Op")
+		var op := tr(STEPS[kind][1])
+		_line(group, View.blank_text(op) if blank else op, "MutedLabel", prefix + "Op")
 	if entry.get("pressure_atm") != null:
 		_line(group, tr("hp_panel.input.cylinder_pressure") % View.significant(float(entry.pressure_atm), 3), "NoteLabel", prefix + "Pressure")
 	var number := 0
 	for reading: Dictionary in entry.get("readings", []):
 		number += 1
 		var instrument := str(reading.get("instrument", ""))
-		_line(group, reading_line(reading, str(reading.get("at", "")), reading.get("container")), "MonoLabel", "%sReading_%d_%s" % [prefix, number, instrument.replace("-", "_")])
+		# A blank's place is the apparatus, not a container.
+		var at := "" if blank and str(reading.get("at", "")) == "blank" else str(reading.get("at", ""))
+		var text := reading_line(reading, at, reading.get("container"))
+		_line(group, View.blank_text(text) if blank else text, "MonoLabel", "%sReading_%d_%s" % [prefix, number, instrument.replace("-", "_")])
 	var seen := str(entry.get("seen", "")) if entry.get("seen") != null else ""
 	if SEEN.has(seen):
 		var target: Variant = entry.get("target")

@@ -216,6 +216,17 @@ fn reads(step: &NotebookStep) -> bool {
     !r.measurements.is_empty() || !r.observations.is_empty() || r.indicator.is_some()
 }
 
+/// The weighing a worked result uses (the value it was worked from).
+fn worked_from(op: &PlayerOperation) -> Option<f64> {
+    match op {
+        PlayerOperation::CalculateIronFraction { residue_kg, .. } => Some(*residue_kg),
+        PlayerOperation::CalculatePhosphorusFraction {
+            pyrophosphate_kg, ..
+        } => Some(*pyrophosphate_kg),
+        _ => None,
+    }
+}
+
 /// The lineage of the steps `from..` of an experiment's whole history (from
 /// its first operation), numbered by `seed`.
 pub fn record_lineage(
@@ -227,6 +238,8 @@ pub fn record_lineage(
     let mut state: BTreeMap<String, Material> = BTreeMap::new();
     let mut execution = fnv(FNV_START, &seed.to_le_bytes());
     let mut last = Material::empty();
+    // What each weighing so far weighed, by its value.
+    let mut weighings: Vec<(u64, Material)> = Vec::new();
     let mut out = RecordLineage::default();
     for (index, step) in history.iter().enumerate() {
         let operation = json(&step.operation)?;
@@ -370,19 +383,35 @@ pub fn record_lineage(
                 read
             }
             OperationKind::Working => {
+                // The material of the weighing it is worked from (the newest
+                // of that value): a result's own vessel name does not say it
+                // (the iron and phosphorus results name the first glassware
+                // whatever set was used).
+                let weighed = worked_from(&step.operation).and_then(|kg| {
+                    weighings
+                        .iter()
+                        .rev()
+                        .find(|(bits, _)| *bits == kg.to_bits())
+                        .map(|(_, material)| material.clone())
+                });
                 let named: Vec<Material> = step
                     .report
                     .measurements
                     .iter()
                     .filter_map(|m| state.get(&m.vessel).cloned())
                     .collect();
-                if named.is_empty() {
-                    last.clone()
-                } else {
-                    Material::joined(named)
+                match weighed {
+                    Some(material) => material,
+                    None if named.is_empty() => last.clone(),
+                    None => Material::joined(named),
                 }
             }
             OperationKind::Setup => Material::empty(),
+            // The analysis' treatment, as the sample it goes with had.
+            OperationKind::Blank => Material {
+                treatments: last.treatments.clone(),
+                ..Material::default()
+            },
         };
         for (name, material) in written {
             state.insert(name, material);
@@ -393,7 +422,17 @@ pub fn record_lineage(
         if index >= from && reads(step) {
             out.steps.insert(index - from, specimen.view());
         }
-        if !matches!(facts.kind, OperationKind::Setup | OperationKind::Working) {
+        if !matches!(facts.kind, OperationKind::Working | OperationKind::Blank) {
+            for m in &step.report.measurements {
+                if m.unit == chemifacta_lab::Unit::Kilogram {
+                    weighings.push((m.value.to_bits(), specimen.clone()));
+                }
+            }
+        }
+        if !matches!(
+            facts.kind,
+            OperationKind::Setup | OperationKind::Working | OperationKind::Blank
+        ) {
             last = specimen;
         }
     }

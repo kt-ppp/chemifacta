@@ -814,3 +814,389 @@ fn derived_readings() -> BTreeSet<String> {
     }
     out
 }
+
+/// NOTE2d: the blank test run in the same work is the blank the rules take.
+#[test]
+fn a_blank_test_of_the_same_run_verifies() {
+    let first = bake(BASE);
+    let mut second = rubber_lab(2).unwrap();
+    for step in &bake(Batch { seed: 2, ..BASE }).steps {
+        second.execute(step.operation.clone()).unwrap();
+    }
+    second
+        .execute(Operation::Blank {
+            of: Box::new(assay(MIX, "unused")),
+        })
+        .unwrap();
+    let mut notebook = predicted(RuleVersion::V2, NARROW, &first);
+    insert(&mut notebook, 2, 2, &second.record());
+    let read = assayed(&notebook, 2, MIX, 0);
+    let candidates = notebook
+        .control_candidates(ClaimId(1), PredictionId(1), read)
+        .unwrap();
+    let [blank] = &candidates[..] else {
+        panic!("{candidates:?}")
+    };
+    assert_eq!(blank.kind, Some(ControlKind::Blank));
+    assert_eq!(blank.source.record, RecordId(2));
+    // The blank's own lineage: no sample.
+    let record = notebook.record(RecordId(2)).unwrap();
+    let sample = &record.lineage.as_ref().unwrap().steps[&blank.source.step];
+    assert!(sample.preparations.is_empty() && sample.draws.is_empty());
+    assert!(matches!(
+        record.steps[blank.source.step].operation,
+        PlayerOperation::Blank { .. }
+    ));
+    let mut bare = notebook.clone();
+    let assessment = link(&mut bare, 2, read, validation(None));
+    assert_eq!(
+        limits_of(&assessment, 2),
+        [EvidenceLimitation::MissingBlank]
+    );
+    let assessment = link(&mut notebook, 2, read, validation(Some(blank.clone())));
+    assert_eq!(assessment.stage, KnowledgeStage::Verified, "{assessment:?}");
+    // A blank is not another sample to validate or reproduce with.
+    let assessment = link(&mut notebook, 3, blank.source, validation(None));
+    assert!(limits_of(&assessment, 3).contains(&EvidenceLimitation::SameSample));
+}
+
+/// NOTE2d: a direct titration's burette is the analysis' titre: it needs a
+/// blank titration of the same run, and the same burette is its blank.
+#[test]
+fn a_titre_needs_a_blank_titration() {
+    use chemifacta_lab::fertilizer::{self, BURETTE, CHAMBER_ACID, fertilizer_lab};
+    let titrate = Operation::TitrateFertilizerAcid {
+        lot: CHAMBER_ACID.into(),
+        sample_kg: 0.002,
+    };
+    let run = |seed: u64, blank: bool| {
+        let mut lab = fertilizer_lab(seed).unwrap();
+        lab.execute(titrate.clone()).unwrap();
+        if blank {
+            lab.execute(Operation::Blank {
+                of: Box::new(titrate.clone()),
+            })
+            .unwrap();
+        }
+        lab.record()
+    };
+    let titre = |notebook: &Notebook, id: u64, step: usize| {
+        let record = notebook.record(RecordId(id)).unwrap();
+        let index = record.steps[step]
+            .report
+            .measurements
+            .iter()
+            .position(|m| m.instrument == BURETTE)
+            .unwrap();
+        EvidenceRef {
+            record: RecordId(id),
+            step,
+            datum: DatumRef::Measurement(index),
+        }
+    };
+    let mut notebook = Notebook::default();
+    notebook
+        .add_claim(ClaimId(1), "室の酸の滴定値".into())
+        .unwrap();
+    insert(&mut notebook, 1, 1, &run(11, false));
+    let base = titre(&notebook, 1, 0);
+    link(&mut notebook, 1, base, EvidenceRole::Observation);
+    notebook
+        .set_hypothesis(ClaimId(1), Some("同じ量なら同じ滴定値".into()))
+        .unwrap();
+    let value = reading(&notebook, base).value;
+    let width = notebook.widest_prediction(value, Some(base)).unwrap();
+    let error = reading(&notebook, base).maximum_error;
+    assert!((width - (0.1 * value).max(5.0 * error)).abs() < 1e-15);
+    let predict = |notebook: &mut Notebook, bound: f64| {
+        notebook
+            .register_prediction(
+                ClaimId(1),
+                Prediction {
+                    id: PredictionId(1),
+                    statement: "次の滴定も同じ".into(),
+                    expected: ExpectedOutcome::Measurement(Quantity {
+                        value,
+                        unit: QuantityUnit::CubicMetre,
+                        standard_uncertainty: bound / 2.0,
+                        maximum_error: bound,
+                    }),
+                },
+            )
+            .unwrap();
+    };
+    let mut wide = notebook.clone();
+    predict(&mut wide, width * 1.5);
+    predict(&mut notebook, width);
+    insert(&mut notebook, 2, 2, &run(12, true));
+    insert(&mut wide, 2, 2, &run(12, true));
+    let read = titre(&notebook, 2, 0);
+    let (_, technique) = chemifacta_research::verification::measurand(
+        notebook.record(RecordId(2)).unwrap(),
+        0,
+        read.datum,
+    )
+    .unwrap();
+    assert_eq!(
+        technique,
+        chemifacta_research::verification::Technique::Titrimetry
+    );
+    let blank = notebook
+        .control_candidates(ClaimId(1), PredictionId(1), read)
+        .unwrap();
+    assert_eq!(blank.len(), 1, "{blank:?}");
+    assert_eq!(blank[0].source, titre(&notebook, 2, 1));
+    let assessment = link(&mut notebook, 2, read, validation(Some(blank[0].clone())));
+    assert_eq!(assessment.stage, KnowledgeStage::Verified, "{assessment:?}");
+    let assessment = link(&mut wide, 2, read, validation(Some(blank[0].clone())));
+    assert_eq!(
+        limits_of(&assessment, 2),
+        [EvidenceLimitation::PredictionTooWide]
+    );
+    // The refusal names the limit the validation's reading gave.
+    let limit = assessment.explanations[1].widest.unwrap();
+    assert!((limit - (0.1 * value).max(5.0 * reading(&wide, read).maximum_error)).abs() < 1e-15);
+    insert(&mut notebook, 3, 3, &run(13, false));
+    let again = titre(&notebook, 3, 0);
+    let assessment = link(
+        &mut notebook,
+        3,
+        again,
+        EvidenceRole::Reproduction {
+            baseline: EvidenceId(2),
+        },
+    );
+    assert_eq!(
+        assessment.stage,
+        KnowledgeStage::Reproducible,
+        "{assessment:?}"
+    );
+    // The blank takes the analysis' treatment (an extraction's solvent).
+    let mut lab = fertilizer_lab(14).unwrap();
+    for op in [
+        Operation::MixSuperphosphate {
+            phosphate: fertilizer::FL_PHOSPHATE_ROCK.into(),
+            phosphate_kg: 0.250,
+            acid: CHAMBER_ACID.into(),
+            acid_kg: 0.250,
+            product: "super".into(),
+        },
+        Operation::ExtractPhosphorus {
+            sample: "super".into(),
+            sample_kg: 0.010,
+            extract: "extract".into(),
+            mode: chemifacta_core::fertilizer::analysis::ExtractionMode::Water,
+        },
+        Operation::PrecipitatePhosphorus {
+            extract: "extract".into(),
+            precipitate: "ppt".into(),
+            magnesia_mg_mol: 0.05,
+            ammonia_nh3_mol: 0.10,
+        },
+        Operation::IgnitePyrophosphate {
+            precipitate: "ppt".into(),
+            ignited: "ign".into(),
+            temperature_k: 973.15,
+        },
+    ] {
+        lab.execute(op).unwrap();
+    }
+    let calculate = Operation::CalculatePhosphorusFraction {
+        pyrophosphate_kg: 0.0001,
+        sample_kg: 0.002,
+        as_p2o5: true,
+    };
+    lab.execute(calculate.clone()).unwrap();
+    lab.execute(Operation::Blank {
+        of: Box::new(calculate),
+    })
+    .unwrap();
+    let record = NotebookRecord::from_lab(&lab.record(), metadata(1, 1)).unwrap();
+    let lineage = record.lineage.as_ref().unwrap();
+    // The mix reads its product; the calculation reads the ignited weighing.
+    let calculated = record
+        .steps
+        .iter()
+        .position(|s| {
+            matches!(
+                s.operation,
+                PlayerOperation::CalculatePhosphorusFraction { .. }
+            )
+        })
+        .unwrap();
+    let (sample, blank) = (
+        &lineage.steps[&calculated],
+        &lineage.steps[&(calculated + 1)],
+    );
+    assert_eq!(sample.treatments, blank.treatments);
+    assert!(sample.treatments.contains("extraction:water"), "{sample:?}");
+    assert!(!sample.same_sample(blank));
+}
+
+/// NOTE2d: a negative or positive control kept on its own serves the
+/// validations it fits.
+#[test]
+fn a_control_linked_on_its_own_serves_a_validation() {
+    let first = bake(BASE);
+    let second = bake(Batch {
+        seed: 2,
+        blank: true,
+        ..BASE
+    });
+    let mut notebook = Notebook::default();
+    notebook
+        .add_claim(ClaimId(1), "加硫すると伸ばしても戻る".into())
+        .unwrap();
+    insert(&mut notebook, 1, 1, &first);
+    let base = stretched(&notebook, 1, MIX);
+    link(&mut notebook, 1, base, EvidenceRole::Observation);
+    notebook
+        .set_hypothesis(ClaimId(1), Some("加硫ゴムは戻る".into()))
+        .unwrap();
+    let cured = seen(&notebook, base);
+    notebook
+        .register_prediction(
+            ClaimId(1),
+            Prediction {
+                id: PredictionId(1),
+                statement: "次も同じ".into(),
+                expected: ExpectedOutcome::Observation(cured),
+            },
+        )
+        .unwrap();
+    insert(&mut notebook, 2, 2, &second);
+    let read = stretched(&notebook, 2, MIX);
+    let raw = stretched(&notebook, 2, RAW);
+    let candidates = notebook
+        .control_candidates(ClaimId(1), PredictionId(1), read)
+        .unwrap();
+    assert!(
+        candidates
+            .iter()
+            .any(|c| c.source == raw && c.kind == Some(ControlKind::Negative)),
+        "{candidates:?}"
+    );
+    let link_control = |notebook: &mut Notebook, id: u64, kind: ControlKind| {
+        notebook
+            .link_evidence(
+                ClaimId(1),
+                Evidence {
+                    id: EvidenceId(id),
+                    source: raw,
+                    stance: Stance::Related,
+                    role: EvidenceRole::Control { kind },
+                    rationale: "生ゴムは戻らない".into(),
+                },
+            )
+            .unwrap();
+        notebook.assess_claim(ClaimId(1)).unwrap()
+    };
+    // Before the validation it only waits for one.
+    let mut early = notebook.clone();
+    let assessment = link_control(&mut early, 2, ControlKind::Negative);
+    assert_eq!(limits_of(&assessment, 2), []);
+    assert_eq!(assessment.stage, KnowledgeStage::Candidate);
+    let assessment = link(&mut early, 3, read, validation(None));
+    assert_eq!(assessment.stage, KnowledgeStage::Verified, "{assessment:?}");
+    assert_eq!(limits_of(&assessment, 2), []);
+    // The wrong kind is refused where it stands, and the validation waits.
+    let mut wrong = notebook.clone();
+    link(&mut wrong, 2, read, validation(None));
+    let assessment = link_control(&mut wrong, 3, ControlKind::Positive);
+    assert_eq!(assessment.stage, KnowledgeStage::Candidate);
+    assert_eq!(
+        limits_of(&assessment, 3),
+        [EvidenceLimitation::InvalidControl]
+    );
+    assert_eq!(
+        limits_of(&assessment, 2),
+        [EvidenceLimitation::MissingControl]
+    );
+    let assessment = link_control(&mut wrong, 4, ControlKind::Negative);
+    assert_eq!(assessment.stage, KnowledgeStage::Verified);
+    // Version 1 ignores it, and it survives a save.
+    let mut old = notebook.clone();
+    let text = serde_json::to_string(&old).unwrap();
+    let mut json: serde_json::Value = serde_json::from_str(&text).unwrap();
+    json["claims"]["1"].as_object_mut().unwrap().remove("rules");
+    old = serde_json::from_value(json).unwrap();
+    let before = old.assess_claim(ClaimId(1)).unwrap().stage;
+    link_control(&mut old, 2, ControlKind::Negative);
+    assert_eq!(old.assess_claim(ClaimId(1)).unwrap().stage, before);
+    let saved = serde_json::to_vec(&early).unwrap();
+    let back: Notebook = serde_json::from_slice(&saved).unwrap();
+    assert_eq!(serde_json::to_vec(&back).unwrap(), saved);
+}
+
+/// NOTE2d: a worked result belongs to the sample whose weighing it uses, not
+/// to the glassware its reading names (the iron result names the first set
+/// whichever set held the residue).
+#[test]
+fn a_second_assay_is_another_sample() {
+    use chemifacta_lab::metallurgy::{self, ACID, AMMONIA, BALANCE};
+    let mut lab = metallurgy::metallurgy_panel_lab(3).unwrap();
+    let mut calculated = Vec::new();
+    for set in [1, 2] {
+        let glass = metallurgy::assay_set(set);
+        let steps = vec![
+            Operation::SampleLot {
+                from: metallurgy::ORE.into(),
+                to: format!("sample-{set}"),
+                mass_kg: 0.0005,
+            },
+            Operation::DigestInAcid {
+                sample: format!("sample-{set}"),
+                acid: ACID.into(),
+                beaker: glass.beaker.clone(),
+                acid_m3: 20e-6,
+                seconds: 3600.0,
+            },
+            Operation::Filter {
+                from: glass.beaker.clone(),
+                filtrate: glass.filtrate.clone(),
+                paper: glass.residue_paper.clone(),
+            },
+            Operation::Transfer {
+                from: AMMONIA.into(),
+                to: glass.filtrate.clone(),
+                fraction: 0.1,
+                selection: Selection::Liquid,
+            },
+            Operation::Filter {
+                from: glass.filtrate.clone(),
+                filtrate: glass.waste.clone(),
+                paper: glass.precipitate_paper.clone(),
+            },
+            Operation::IgnitePrecipitate {
+                paper: glass.precipitate_paper.clone(),
+                crucible: glass.crucible.clone(),
+                temperature_k: 1173.15,
+                seconds: 1800.0,
+            },
+        ];
+        for op in steps {
+            lab.execute(op).unwrap();
+        }
+        let weighed = lab
+            .execute(Operation::Measure {
+                vessel: glass.crucible.clone(),
+                instrument: BALANCE.into(),
+                tare_kg: VesselSpec::beaker(3e-5).tare_kg,
+            })
+            .unwrap();
+        lab.execute(Operation::CalculateIronFraction {
+            balance: BALANCE.into(),
+            residue_kg: weighed.measurements[0].value,
+            sample_kg: 0.0005,
+        })
+        .unwrap();
+        calculated.push(lab.record().steps.len() - 1);
+    }
+    let record = NotebookRecord::from_lab(&lab.record(), metadata(1, 1)).unwrap();
+    let lineage = record.lineage.as_ref().unwrap();
+    let [first, second] = [calculated[0], calculated[1]].map(|i| &lineage.steps[&i]);
+    assert!(
+        first.independent(second) && !first.same_sample(second),
+        "{first:?} {second:?}"
+    );
+}
