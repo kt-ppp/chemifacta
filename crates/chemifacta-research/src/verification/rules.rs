@@ -11,7 +11,8 @@ use super::{Check, Measurand, SampleLineage, Technique, instrument_facts, measur
 use crate::{
     Claim, ClaimId, ControlCheck, ControlKind, DatumRef, Evidence, EvidenceId,
     EvidenceLimitation as L, EvidenceRef, EvidenceRole, ExpectedOutcome, Notebook, PredictionId,
-    Quantity, RecordId, ResearchError, RuleVersion, Stance, evidence::Observable, require,
+    Quantity, QuantityUnit, RecordId, ResearchError, RuleVersion, Stance, evidence::Observable,
+    require,
 };
 
 /// 決定 6 [provisional]: a prediction is too wide beyond 5 times the
@@ -332,11 +333,13 @@ impl Notebook {
 
     /// 決定 6: the widest tolerance a prediction of `value` may have and
     /// still count, compared with a reading like `source` (the claim's
-    /// baseline before there is a validation): 10 % of the value, or 5 times
-    /// the reading's maximum error, whichever is larger.
+    /// baseline before there is a validation): 10 % of the value (for a
+    /// temperature, of its value in degrees Celsius, as the screens show it),
+    /// or 5 times the reading's maximum error, whichever is larger.
     pub fn widest_prediction(
         &self,
         value: f64,
+        unit: Option<QuantityUnit>,
         source: Option<EvidenceRef>,
     ) -> Result<f64, ResearchError> {
         require(value.is_finite(), "prediction value")?;
@@ -347,7 +350,7 @@ impl Notebook {
             },
             None => 0.0,
         };
-        Ok(widest(value, error))
+        Ok(widest(value, unit, error))
     }
 
     /// The limit a refused prediction of a validation had.
@@ -364,7 +367,7 @@ impl Notebook {
         let ExpectedOutcome::Measurement(expected) = &prediction.prediction.expected else {
             return Ok(None);
         };
-        self.widest_prediction(expected.value, Some(source))
+        self.widest_prediction(expected.value, Some(expected.unit), Some(source))
             .map(Some)
     }
 
@@ -640,8 +643,15 @@ impl Notebook {
     }
 }
 
-fn widest(value: f64, instrument_error: f64) -> f64 {
-    (WIDEST_IN_VALUE * value.abs()).max(WIDEST_IN_ERRORS * instrument_error)
+/// 0 degrees Celsius, K.
+const CELSIUS_ZERO_K: f64 = 273.15;
+
+fn widest(value: f64, unit: Option<QuantityUnit>, instrument_error: f64) -> f64 {
+    let shown = match unit {
+        Some(QuantityUnit::Kelvin) => value - CELSIUS_ZERO_K,
+        _ => value,
+    };
+    (WIDEST_IN_VALUE * shown.abs()).max(WIDEST_IN_ERRORS * instrument_error)
 }
 
 fn too_wide(expected: &Quantity, actual: &Observable<'_>) -> bool {
@@ -649,7 +659,7 @@ fn too_wide(expected: &Quantity, actual: &Observable<'_>) -> bool {
         Observable::Measurement(m) => m.maximum_error,
         _ => 0.0,
     };
-    expected.maximum_error > widest(expected.value, error) * (1.0 + 1e-9)
+    expected.maximum_error > widest(expected.value, Some(expected.unit), error) * (1.0 + 1e-9)
 }
 
 /// A datum's kind, for the central notebook's control candidates.

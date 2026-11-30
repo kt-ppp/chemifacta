@@ -363,6 +363,7 @@ func _render_holes() -> void:
 		if _well(tank.get("well_id")).is_empty():
 			var p := _at(tank)
 			_line(holes_box, tr("pet.tank.left") % [_km(p.x), _km(p.y), "%.1f" % float(tank.t)])
+			_send_button(holes_box, "PetroleumTankSend%d" % int(tank.well_id), "crude", int(tank.well_id), float(tank.t))
 
 
 func _well(well_id: Variant) -> Dictionary:
@@ -381,6 +382,7 @@ func _render_well(well: Dictionary) -> void:
 	for tank: Dictionary in data.get("tanks", []):
 		if int(tank.well_id) == id:
 			_line(holes_box, tr("pet.well.tank") % ("%.1f" % float(tank.t)))
+			_send_button(holes_box, "PetroleumWellSend%d" % id, "crude", id, float(tank.t))
 	var buttons := View.row(holes_box)
 	var paused := str(well.get("status", "")) == "paused"
 	_action(buttons, tr("factory_operation.button.resume") if paused else tr("factory_operation.button.pause"),
@@ -435,6 +437,7 @@ func _render_beds() -> void:
 			if int(item.pit_id) == pit_id:
 				pile = float(item.t)
 		_line(beds_box, tr("pet.pit.output") % ["%.1f" % float(pit.mined_t), "%.1f" % pile])
+		_send_button(beds_box, "PetroleumPitSend%d" % pit_id, "rock", pit_id, pile)
 		var buttons := View.row(beds_box)
 		var paused := str(pit.get("status", "")) == "paused"
 		_action(buttons, tr("factory_operation.button.resume") if paused else tr("factory_operation.button.pause"),
@@ -449,6 +452,26 @@ func _pit(pit_id: Variant) -> Dictionary:
 		if int(pit.pit_id) == int(pit_id):
 			return pit
 	return {}
+
+
+## PET1c-2: 「実験台へ送る」 under a tank or pile that holds something.
+func _send_button(box: Control, node_name: String, kind: String, id: int, tonnes: float) -> void:
+	if tonnes <= 0.0: return
+	var bench: GDScript = load("res://scripts/petroleum_lab_panel.gd")
+	_action(box, tr("petroleum_lab.send"), node_name, func():
+		bench.open_send_dialog(self, RegionWorkspace.region, kind, id, tonnes * 1000.0, _sent.bind()))
+
+
+func _sent(reply: Dictionary) -> void:
+	if reply.get("ok", false):
+		result.visible = false
+	else:
+		var bench: GDScript = load("res://scripts/petroleum_lab_panel.gd")
+		result.text = str(bench.send_error_text(reply))
+		result.theme_type_variation = "DangerLabel"
+		result.visible = true
+	changed.emit()
+	refresh()
 
 
 ## 「撤去」 of a well or pit (the oil and rock stay where they are).

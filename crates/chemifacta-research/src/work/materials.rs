@@ -121,6 +121,9 @@ fn usage_with(runs: &[Run<'_>], config: &MaterialConfig, hidden_heat: bool) -> R
                         };
                         step_heat = step_heat.max(heat_in.max(0.0))
                     }
+                    // PET1c-2: the burner's heat of a petroleum still or
+                    // retort run (the heat ledger holds no petroleum lots).
+                    Warning::Petroleum(e) => step_heat = step_heat.max(e.burner_j().max(0.0)),
                     Warning::SulfuricAcid(evaluation) => match evaluation.as_ref() {
                         SulfuricEvaluation::Pilot {
                             conditions,
@@ -247,5 +250,50 @@ pub(super) fn add_into(target: &mut Materials, source: &Materials) {
         if v > 0.0 {
             *target.entry(k.clone()).or_insert(0.0) += v;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use chemifacta_core::petroleum_refining::Cut;
+    use chemifacta_lab::{Operation, petroleum};
+
+    /// PET1c-2: the petroleum still's burner heat is fuel.
+    #[test]
+    fn a_petroleum_run_burns_its_burners_heat() {
+        let config = crate::work::WorkConfig::bundled().unwrap().materials;
+        let mut lab = petroleum::petroleum_lab(1).unwrap();
+        let before = lab.state().clone();
+        lab.execute(Operation::DistillPetroleum {
+            source: petroleum::CRUDE_PARAFFINIC.into(),
+            charge_kg: 1.0,
+            cuts: vec![Cut::Naphtha, Cut::Kerosene],
+            receivers: vec!["petroleum-cut-1-1".into(), "petroleum-cut-1-2".into()],
+            residue: "petroleum-residue-1-1".into(),
+        })
+        .unwrap();
+        let record = lab.record();
+        let burner_j: f64 = record.steps[0]
+            .result
+            .warnings
+            .iter()
+            .filter_map(|w| match w {
+                Warning::Petroleum(e) => Some(e.burner_j()),
+                _ => None,
+            })
+            .sum();
+        assert!(burner_j > 1e5, "{burner_j}");
+        let run = Run {
+            before: &before,
+            stages: &[lab.state().clone()],
+            steps: &record.steps,
+        };
+        let used = usage(&[run], &config).unwrap();
+        let fuel = used["raw:fuel"];
+        assert!(
+            (fuel - burner_j / config.fuel_effective_j_per_kg).abs() < 1e-9,
+            "{fuel}"
+        );
     }
 }

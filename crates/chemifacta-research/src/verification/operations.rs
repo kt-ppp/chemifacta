@@ -619,6 +619,63 @@ pub fn operation_facts(op: &P) -> OperationFacts {
         P::AssayCombinedSulphur {
             lot, extract_to, ..
         } => f(PORTION).samples([lot]).products([extract_to]),
+        // --- petroleum ---------------------------------------------------------
+        // A sample from outside is an aliquot of its own.
+        P::ReceivePetroleum { to } => f(Moving).products([to]),
+        P::PourPetroleum { from, to, .. } => f(Moving).samples([from]).products([to]),
+        P::WeighPetroleum { lot } | P::MeasureOilGravity { lot } | P::ObservePetroleum { lot } => {
+            f(READ).samples([lot])
+        }
+        P::RetortShale {
+            rock,
+            water,
+            oil_to,
+            liquor_to,
+            spent_to,
+            ..
+        } => f(Making)
+            .samples([rock])
+            .reagents([water])
+            .products([oil_to, liquor_to, spent_to]),
+        // What stays in the source is the oil as it was.
+        P::DistillPetroleum {
+            source,
+            receivers,
+            residue,
+            ..
+        } => f(Making)
+            .samples([source])
+            .products(receivers.iter())
+            .products([residue]),
+        P::WashOilAcid {
+            oil,
+            acid,
+            sludge_to,
+            ..
+        } => f(Making)
+            .samples([oil])
+            .reagents([acid])
+            .products([oil, sludge_to]),
+        P::WashOilSoda {
+            oil,
+            soda,
+            spent_to,
+            ..
+        } => f(Making)
+            .samples([oil])
+            .reagents([soda])
+            .products([oil, spent_to]),
+        P::PressParaffin {
+            oil,
+            wax_to,
+            oil_to,
+            ..
+        } => f(Making)
+            .samples([oil])
+            .products([wax_to, oil_to])
+            .emptied([oil]),
+        // The tried sample burns away.
+        P::FireTestOil { oil } => f(PORTION).samples([oil]),
         P::ModelConfiguration => f(Setup),
         P::Blank { .. } => f(Blank),
     }

@@ -188,6 +188,10 @@ func refresh() -> void:
 				var chamber_label := View.label(chamber_lines[index], "NoteLabel" if index == 0 else "MonoLabel", true)
 				chamber_label.name = ["FactoryLeadConditions_%d", "FactoryLeadActual_%d"][index] % id
 				factory_details.add_child(chamber_label)
+			# PET1c-2: the refiner washes with the works' own chamber acid.
+			if SandboxWorkspace.active and float(factory.get("acid_stock_kg", 0.0)) > 0.0:
+				var send := View.button(factory_details, tr("petroleum_lab.send"), _send_acid.bind(id, float(factory.acid_stock_kg)))
+				send.name = "FactoryAcidSend_%d" % id
 			# MET1c: a pyrite-fired works can keep its cinder for ironmaking.
 			if bool(factory.get("pyrite_fired", false)):
 				add_keep_cinder(factory, id)
@@ -1238,6 +1242,14 @@ func confirm_factory_command(id: int, paused: bool) -> Dictionary:
 	add_child(dialog)
 	dialog.popup_centered(Vector2i(640, 200))
 	return {"ok": true, "dialog": dialog}
+
+## PET1c-2: 「実験台へ送る」 from a lead-chamber works' acid warehouse.
+func _send_acid(id: int, held_kg: float) -> void:
+	var bench: GDScript = load("res://scripts/petroleum_lab_panel.gd")
+	bench.open_send_dialog(self, shown_region(), "acid", id, held_kg, func(reply: Dictionary):
+		status.text = "" if reply.get("ok", false) else str(bench.send_error_text(reply))
+		refresh())
+
 
 func select_factory(id: int) -> void:
 	selected_factory = id
