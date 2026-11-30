@@ -1,0 +1,27 @@
+# PET1d (docs/design/pet1d-refinery.md, answers all option A;
+# docs/process/PET1d.md): the sizes, crews and costs of the refinery and the
+# shale retort works. All [provisional] game settings.
+schema_version = 1
+classification = "provisional"
+
+# 「製油所」: crude or retort oil a day. The crew follows the United States
+# refineries of 1880, about 0.6 t of crude a person a day, and the
+# construction their buildings and machinery, about 2.5 dollars a yearly
+# tonne at the wage parity of 1 dollar = 50 silver [derived, PET1a 1.3].
+[refinery]
+min_grams_per_day = 1_000_000
+max_grams_per_day = 200_000_000
+default_grams_per_day = 10_000_000
+min_crew = 6
+t_per_person_day = 0.6
+construction_silver_per_t_per_day = 46_000
+
+# 「頁岩の乾留工場」: rock a day. No source for its crew or cost
+# [provisional].
+[shale_retort]
+min_grams_per_day = 10_000_000
+max_grams_per_day = 500_000_000
+default_grams_per_day = 50_000_000
+min_crew = 10
+t_per_person_day = 4.0
+construction_silver_per_t_per_day = 100_000

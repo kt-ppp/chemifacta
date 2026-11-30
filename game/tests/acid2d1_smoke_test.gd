@@ -175,7 +175,7 @@ func run() -> void:
 	if not check(built.get("ok", false), "build superphosphate works: " + JSON.stringify(built.get("error", {}))): finish(); return
 	var sp_id := int(built.works_id)
 	check(panel.result.text.contains(tr("works.name.superphosphate_works")), "built sentence names superphosphate works")
-	check(tr("works.legend").contains("◁ " + tr("works.name.superphosphate_works")) and tr("works.legend").ends_with("▷ " + tr("works.name.ammonium_sulfate_works") + "　☆ " + tr("works.name.power_house") + "　◈ " + tr("works.name.chlor_alkali_works") + "　⬡ " + tr("works.name.ammonia_works") + "　⬢ " + tr("works.name.nitric_works")) and view.legend.text.contains(tr("works.legend")), "legend includes superphosphate works mark")
+	check(tr("works.legend").contains("◁ " + tr("works.name.superphosphate_works")) and tr("works.legend").ends_with("▷ " + tr("works.name.ammonium_sulfate_works") + "　☆ " + tr("works.name.power_house") + "　◈ " + tr("works.name.chlor_alkali_works") + "　⬡ " + tr("works.name.ammonia_works") + "　⬢ " + tr("works.name.nitric_works") + "　▤ " + tr("works.name.shale_retort_works") + "　▦ " + tr("works.name.refinery")) and view.legend.text.contains(tr("works.legend")), "legend includes superphosphate works mark")
 	clean(view, "region map with superphosphate build panel")
 	await scroll_to(view.legend)
 	await shot("acid2d1-map.png")

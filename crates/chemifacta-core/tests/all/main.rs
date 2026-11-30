@@ -31,6 +31,7 @@ mod org1b_organic;
 mod org1c_still;
 mod org1d_dyeing;
 mod pet1c_refining;
+mod pet1d_plant;
 mod pitzer;
 mod poly1a_polymers;
 mod poly1b_rubber;

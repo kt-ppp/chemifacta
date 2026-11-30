@@ -762,6 +762,8 @@ impl RegionalIndustry {
                 chlor_alkali: None,
                 ammonia: None,
                 nitric: None,
+                refinery: None,
+                shale_retort: None,
                 haul_silver: 0,
                 wages_silver: 0,
             },

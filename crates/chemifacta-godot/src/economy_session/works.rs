@@ -259,6 +259,10 @@ fn ware_arg(ware: &GString) -> Result<chemifacta_economy::Ware, MineRefusal> {
         "lime" => Ok(chemifacta_economy::Ware::Lime),
         "bleaching_powder" => Ok(chemifacta_economy::Ware::BleachingPowder),
         "glycerin" => Ok(chemifacta_economy::Ware::Glycerin),
+        // PET1d.
+        "lamp_oil" => Ok(chemifacta_economy::Ware::LampOil),
+        "paraffin_wax" => Ok(chemifacta_economy::Ware::ParaffinWax),
+        "naphtha" => Ok(chemifacta_economy::Ware::Naphtha),
         _ => Err(MineRefusal::Other(Refusal::from(err("ware")))),
     }
 }
@@ -359,6 +363,7 @@ pub(super) fn quote_view(q: &WorksQuote, n: RegionNumber) -> Value {
     super::electro_works::quote_extras(&mut v, q);
     super::ammonia_works::quote_extras(&mut v, q);
     super::nitric_works::quote_extras(&mut v, q);
+    super::petroleum_works::quote_extras(&mut v, q);
     v
 }
 fn record_view(w: &Works) -> Value {
@@ -477,6 +482,7 @@ fn record_view(w: &Works) -> Value {
     super::electro_works::record_extras(&mut v, w);
     super::ammonia_works::record_extras(&mut v, w);
     super::nitric_works::record_extras(&mut v, w);
+    super::petroleum_works::record_extras(&mut v, w);
     v
 }
 pub(super) fn works_view(
@@ -611,6 +617,7 @@ pub(super) fn works_view(
     super::electro_works::state_extras(&mut v, w);
     super::ammonia_works::state_extras(&mut v, w, industry.ammonia_catalyst_silver(w.id).ok());
     super::nitric_works::state_extras(&mut v, w, industry.nitric_gauze_silver(w.id).ok());
+    super::petroleum_works::state_extras(&mut v, w, industry);
     if w.kind == WorksKind::CharcoalKiln {
         v["temperatures"] = json!(
             region
@@ -682,6 +689,9 @@ impl EconomySession {
                 "ammonia_limits": super::ammonia_works::limits(),
                 // HP1e-2.
                 "nitric_limits": super::nitric_works::limits(),
+                // PET1d.
+                "petroleum_limits": super::petroleum_works::limits(),
+                "crude_sources": super::petroleum_works::sources_view(state.industry())?,
             }))
         })())
     }
@@ -1104,6 +1114,12 @@ impl EconomySession {
                 // HP1e-2: the form's limits and the nitre order.
                 "nitric_limits": super::nitric_works::limits(),
                 "nitre_order": super::nitric_works::nitre_order_view(&planet, industry, n),
+                // PET1d: the forms' limits, the crude sources and the markets.
+                "petroleum_limits": super::petroleum_works::limits(),
+                "crude_sources": super::petroleum_works::sources_view(industry)?,
+                "lamp_oil_market": ware_view(planet.economy(), chemifacta_economy::Ware::LampOil, n),
+                "paraffin_wax_market": ware_view(planet.economy(), chemifacta_economy::Ware::ParaffinWax, n),
+                "naphtha_market": ware_view(planet.economy(), chemifacta_economy::Ware::Naphtha, n),
                 "fertilizer_market": fertilizer_view(planet.economy(), n),
                 "max_part_t_per_t": f64::from(settings.glass.max_part_kg_per_t) / 1000.0,
                 "superphosphate_limits": {
@@ -2811,6 +2827,8 @@ mod tests {
             chlor_alkali: None,
             ammonia: None,
             nitric: None,
+            refinery: None,
+            shale_retort: None,
             haul_silver: 0,
             wages_silver: 0,
         });
@@ -3056,6 +3074,8 @@ mod tests {
                 chlor_alkali: None,
                 ammonia: None,
                 nitric: None,
+                refinery: None,
+                shale_retort: None,
                 haul_silver: 10,
                 wages_silver: 60,
             }),
@@ -3070,6 +3090,8 @@ mod tests {
             chlor_alkali: None,
             ammonia: None,
             nitric: None,
+            refinery: None,
+            shale_retort: None,
         };
         let rv = record_view(&w);
         let g = &rv["soap"]["glycerin"];

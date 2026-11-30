@@ -1498,6 +1498,97 @@ impl World {
             Ok(sale)
         })
     }
+    /// PET1d: the estimate of a refinery.
+    pub fn quote_refinery(
+        &self,
+        number: RegionNumber,
+        position: Position,
+        grams_per_day: u64,
+        input: &chemifacta_economy::regional::works::RefineryInput,
+    ) -> Result<WorksQuote> {
+        self.factory_allowed(number)?;
+        let state = self.region(number)?;
+        Ok(state
+            .industry
+            .quote_refinery(&self.economy, position, grams_per_day, input)?)
+    }
+    /// PET1d: build a refinery (the lamp oil, wax and naphtha markets start
+    /// with the first).
+    pub fn build_refinery(
+        &mut self,
+        number: RegionNumber,
+        position: Position,
+        grams_per_day: u64,
+        input: &chemifacta_economy::regional::works::RefineryInput,
+    ) -> Result<u64> {
+        self.quote_refinery(number, position, grams_per_day, input)?;
+        self.with_region(number, |region, industry, economy| {
+            Ok(industry.build_refinery_in(
+                region,
+                position,
+                grams_per_day,
+                input,
+                economy,
+                ledger_region(number),
+            )?)
+        })
+    }
+    /// PET1d: a refinery's settings.
+    pub fn set_refinery(
+        &mut self,
+        number: RegionNumber,
+        works: u64,
+        input: &chemifacta_economy::regional::works::RefineryInput,
+    ) -> Result<()> {
+        self.with_region(number, |_, industry, _| {
+            Ok(industry.set_refinery(works, input)?)
+        })
+    }
+    /// PET1d: the estimate of a shale retort works.
+    pub fn quote_shale_retort(
+        &self,
+        number: RegionNumber,
+        position: Position,
+        grams_per_day: u64,
+        input: chemifacta_economy::regional::works::ShaleRetortInput,
+    ) -> Result<WorksQuote> {
+        self.factory_allowed(number)?;
+        let state = self.region(number)?;
+        Ok(state
+            .industry
+            .quote_shale_retort(&self.economy, position, grams_per_day, input)?)
+    }
+    /// PET1d: build a shale retort works.
+    pub fn build_shale_retort(
+        &mut self,
+        number: RegionNumber,
+        position: Position,
+        grams_per_day: u64,
+        input: chemifacta_economy::regional::works::ShaleRetortInput,
+    ) -> Result<u64> {
+        self.quote_shale_retort(number, position, grams_per_day, input)?;
+        self.with_region(number, |region, industry, economy| {
+            Ok(industry.build_shale_retort_in(
+                region,
+                position,
+                grams_per_day,
+                input,
+                economy,
+                ledger_region(number),
+            )?)
+        })
+    }
+    /// PET1d: a shale retort works' rock.
+    pub fn set_shale_retort(
+        &mut self,
+        number: RegionNumber,
+        works: u64,
+        input: chemifacta_economy::regional::works::ShaleRetortInput,
+    ) -> Result<()> {
+        self.with_region(number, |_, industry, _| {
+            Ok(industry.set_shale_retort(works, input)?)
+        })
+    }
     /// HP1e-2: the estimate of a nitric acid works.
     pub fn quote_nitric_works(
         &self,
@@ -2105,6 +2196,15 @@ impl World {
                 }
                 chemifacta_economy::Ware::Glycerin => {
                     industry.take_item_for_sale(item, WorksRefusal::NoGlycerin)?;
+                }
+                chemifacta_economy::Ware::LampOil => {
+                    industry.take_item_for_sale(item, WorksRefusal::NoLampOil)?;
+                }
+                chemifacta_economy::Ware::ParaffinWax => {
+                    industry.take_item_for_sale(item, WorksRefusal::NoParaffinWax)?;
+                }
+                chemifacta_economy::Ware::Naphtha => {
+                    industry.take_item_for_sale(item, WorksRefusal::NoNaphtha)?;
                 }
             }
             Ok(sale)
@@ -3156,6 +3256,9 @@ fn ware_item(ware: chemifacta_economy::Ware) -> &'static str {
         chemifacta_economy::Ware::BleachingPowder => works::BLEACHING_POWDER,
         chemifacta_economy::Ware::Caustic => works::CAUSTIC_SODA,
         chemifacta_economy::Ware::Glycerin => works::GLYCERIN,
+        chemifacta_economy::Ware::LampOil => works::LAMP_OIL,
+        chemifacta_economy::Ware::ParaffinWax => works::PARAFFIN_WAX,
+        chemifacta_economy::Ware::Naphtha => works::NAPHTHA,
     }
 }
 
@@ -3187,7 +3290,36 @@ fn ware_goods(
             }
             (kg, Default::default())
         }
+        // PET1d.1: kerosene below the standard is kept apart, so all of the
+        // lamp oil meets it.
+        chemifacta_economy::Ware::LampOil => (
+            held(industry, item, WorksRefusal::NoLampOil)?,
+            Default::default(),
+        ),
+        chemifacta_economy::Ware::ParaffinWax => (
+            held(industry, item, WorksRefusal::NoParaffinWax)?,
+            Default::default(),
+        ),
+        chemifacta_economy::Ware::Naphtha => (
+            held(industry, item, WorksRefusal::NoNaphtha)?,
+            Default::default(),
+        ),
     })
+}
+
+use chemifacta_economy::regional::works::WorksRefusal;
+
+fn works_refusal(refusal: WorksRefusal) -> PlanetError {
+    PlanetError::Regional(chemifacta_economy::regional::RegionalError::Works(refusal))
+}
+
+/// The kg of a warehouse item held, refused when there is none.
+fn held(industry: &RegionalIndustry, item: &str, none: WorksRefusal) -> Result<f64> {
+    let kg = industry.works_item_kg(item)?;
+    if kg <= 0.0 {
+        return Err(works_refusal(none));
+    }
+    Ok(kg)
 }
 
 #[cfg(test)]
