@@ -714,6 +714,10 @@ pub struct Factory {
     /// markets; absent before the markets (older saves keep their bytes).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub merchant_last: BTreeMap<MerchantChemical, MerchantRecord>,
+    /// HP1d: the makeup ammonia's sources on its latest day, kept from the
+    /// first day the warehouse gave any (older saves keep their bytes).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ammonia_makeup: Option<works::AmmoniaMakeup>,
     /// SALT1b-2: the design of a saltworks (`method` Saltworks).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub saltworks: Option<SaltworksDesign>,
@@ -1361,7 +1365,7 @@ pub struct LotDispatch {
 }
 /// MET1d-3: the works items that may go to another region (fuel and pig
 /// iron; decision 2).
-pub const SHIPPABLE_WORKS_ITEMS: [&str; 17] = [
+pub const SHIPPABLE_WORKS_ITEMS: [&str; 18] = [
     works::CHARCOAL,
     works::COKE,
     works::PIG_IRON,
@@ -1379,6 +1383,7 @@ pub const SHIPPABLE_WORKS_ITEMS: [&str; 17] = [
     works::BLEACHING_POWDER,
     works::SLAKED_LIME_ITEM,
     works::GLYCERIN,
+    works::LIQUID_AMMONIA,
 ];
 /// MET1d-3: the shipment cargo of a warehouse lot's material (None: not
 /// shipped).
@@ -3600,6 +3605,7 @@ impl RegionalIndustry {
                 crew_ready_day: None,
                 lead_chamber: quote.lead_chamber,
                 merchant_last: BTreeMap::new(),
+                ammonia_makeup: None,
                 saltworks: quote.saltworks,
                 salt_feed: quote.settings.salt_feed.clone(),
                 hcl_absorber: None,
@@ -4645,6 +4651,54 @@ impl RegionalIndustry {
                             OwnAcid::NotAvailable => {}
                         }
                     }
+                    // HP1d: an ammonia works' makeup takes the region's
+                    // liquid ammonia first, the merchant the rest.
+                    let mut rest_order: Option<Factory> = None;
+                    if feed.material == Material::Ammonia {
+                        match self.procure_own_ammonia(
+                            region,
+                            &factory,
+                            index,
+                            funds,
+                            next_day,
+                            &mut emissions,
+                        )? {
+                            works::OwnAmmonia::NotAvailable => {}
+                            works::OwnAmmonia::Funds => {
+                                outcome(Replenishment::Funds, None);
+                                continue;
+                            }
+                            works::OwnAmmonia::Taken {
+                                lot,
+                                micrograms,
+                                transport,
+                                rest,
+                            } => {
+                                funds -= transport;
+                                if transport > 0 {
+                                    charges.push((
+                                        LedgerCategory::Transport,
+                                        transport,
+                                        crate::saved::LEDGER_TRANSPORT.into(),
+                                    ));
+                                }
+                                factory.deliver(index, &lot)?;
+                                works::AmmoniaMakeup::add(
+                                    &mut factory.ammonia_makeup,
+                                    next_day,
+                                    micrograms,
+                                    0,
+                                )?;
+                                let Some(rest) = rest else {
+                                    outcome(Replenishment::Procured, None);
+                                    continue;
+                                };
+                                let mut part = factory.clone();
+                                part.feeds[index].daily_stock = rest;
+                                rest_order = Some(part);
+                            }
+                        }
+                    }
                     let merchant_acid =
                         (feed.material == Material::SulfuricAcid).then_some(AcidSupply::Merchant);
                     // T1c: lake and sea water feeds are taken at today's
@@ -4656,9 +4710,13 @@ impl RegionalIndustry {
                         &feed,
                         &closed,
                     )?;
+                    let order = rest_order.as_ref().unwrap_or(&factory);
+                    let makeup_kg = (feed.material == Material::Ammonia)
+                        .then(|| order.feeds[index].daily_stock.total())
+                        .transpose()?;
                     match self.procure(
                         region,
-                        &factory,
+                        order,
                         index,
                         from,
                         next_day,
@@ -4688,6 +4746,16 @@ impl RegionalIndustry {
                                     .checked_add(purchase.micrograms)
                                     .ok_or_else(|| error("purchase overflow"))?;
                                 factory.record_purchase(next_day, purchase)?;
+                            }
+                            if let Some(bought) = makeup_kg
+                                && factory.ammonia_makeup.is_some()
+                            {
+                                works::AmmoniaMakeup::add(
+                                    &mut factory.ammonia_makeup,
+                                    next_day,
+                                    0,
+                                    u64::try_from(bought.0).map_err(error)?,
+                                )?;
                             }
                             outcome(Replenishment::Procured, merchant_acid);
                             if let Some(d) = feed_days.iter_mut().find(|d| d.port == feed.port) {
@@ -5567,6 +5635,10 @@ impl RegionalIndustry {
                 Some(AcidSupply::Depot) => FeedSupply::Depot,
                 _ => FeedSupply::Merchant,
             });
+        }
+        // HP1d: the makeup takes the warehouse's liquid ammonia first.
+        if feed.material == Material::Ammonia && self.liquid_ammonia_nh3_kg()? > 0.0 {
+            return Ok(FeedSupply::Depot);
         }
         if depot_feed(feed.material)
             && self
@@ -7676,6 +7748,7 @@ mod integration_boundaries {
             crew_ready_day: None,
             lead_chamber: None,
             merchant_last: BTreeMap::new(),
+            ammonia_makeup: None,
             saltworks: None,
             salt_feed: None,
             hcl_absorber: None,

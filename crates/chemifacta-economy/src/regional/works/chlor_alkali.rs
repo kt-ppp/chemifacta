@@ -12,7 +12,8 @@
 //! [simplification]: the salt's go to a waste lot on the land, the water's
 //! go back to the river. The anolyte's chlorate and acid are drawn off and
 //! the anode sludge removed as waste lots. Hydrogen goes to the air
-//! [simplification]; so does what the chamber does not take (5 % of the
+//! [simplification] unless an ammonia works of the cell takes it (HP1d); so
+//! does what the chamber does not take (5 % of the
 //! chlorine, with the other gases; its effect in the air is not evaluated).
 //!
 //! The chamber slakes the day's quicklime (warehouse slaked lime first), the
@@ -815,6 +816,7 @@ impl RegionalIndustry {
         emissions: &mut Vec<chemifacta_environment::Emission>,
         at: Today<'_>,
         pool: &mut PowerPool,
+        hydrogen: &mut super::ammonia::HydrogenPool,
     ) -> Result<std::result::Result<(WorksRecord, u64), WorksReason>> {
         let settings = ChlorAlkaliSettings::bundled()?;
         let state = works
@@ -1045,21 +1047,32 @@ impl RegionalIndustry {
         }
         pool.use_exhaust(cell, needs.exhaust_used_j)?;
 
-        // The cells.
-        self.emit_flue(
-            works,
-            "cell-hydrogen",
-            [
-                vec![(
-                    Chemical::new("H2", Phase::Gas)?,
-                    p.h2 * faradays * molar("H2")?,
-                )],
-                steam_flue(p.cathode_steam * faradays * molar("H2O")?)?,
-            ]
-            .concat(),
-            day,
-            emissions,
-        )?;
+        // The cells. HP1d: with an ammonia works in the cell the cathode gas
+        // waits for it (what it leaves goes to the air at the day's end).
+        if self.ammonia_in_cell(at.region, pos)? {
+            hydrogen.supplies.push(super::ammonia::HydrogenSupply {
+                cell,
+                works: works.clone(),
+                hydrogen_mol: p.h2 * faradays,
+                steam_mol: p.cathode_steam * faradays,
+                cell_k: t.temperature_k,
+            });
+        } else {
+            self.emit_flue(
+                works,
+                "cell-hydrogen",
+                [
+                    vec![(
+                        Chemical::new("H2", Phase::Gas)?,
+                        p.h2 * faradays * molar("H2")?,
+                    )],
+                    steam_flue(p.cathode_steam * faradays * molar("H2O")?)?,
+                ]
+                .concat(),
+                day,
+                emissions,
+            )?;
+        }
         let purge = Liquor {
             water_mol: 0.0,
             na_mol: (p.chlorate_purge + p.caustic_purge) * faradays,
@@ -1196,7 +1209,13 @@ impl RegionalIndustry {
     }
 
     /// A waste lot on the land at the works.
-    fn release_waste(&mut self, works: &Works, port: &str, lot: Lot, day: u64) -> Result<()> {
+    pub(super) fn release_waste(
+        &mut self,
+        works: &Works,
+        port: &str,
+        lot: Lot,
+        day: u64,
+    ) -> Result<()> {
         if lot.components.is_empty() || lot_kg(&lot)? <= 0.0 {
             return Ok(());
         }

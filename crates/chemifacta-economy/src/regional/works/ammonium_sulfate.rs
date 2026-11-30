@@ -139,16 +139,84 @@ impl AmmoniumSulfateWorksSettings {
     }
 }
 
+/// HP1d 「原料」：「アンモニア水」「液体アンモニア」.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AmmoniaFeed {
+    /// Coke-oven ammonia liquor (and the ammonia works' ammonia water).
+    #[default]
+    Liquor,
+    /// The ammonia works' liquid ammonia: no still, no boiler.
+    LiquidAmmonia,
+}
+impl AmmoniaFeed {
+    pub const ALL: [Self; 2] = [Self::Liquor, Self::LiquidAmmonia];
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::Liquor => "liquor",
+            Self::LiquidAmmonia => "liquid_ammonia",
+        }
+    }
+    pub fn from_code(code: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|f| f.code() == code)
+    }
+    pub fn is_liquor(&self) -> bool {
+        *self == Self::Liquor
+    }
+}
+
+/// The ammonia in a kilogram of the ammonia liquor the works' size and costs
+/// are set by (data/fertilizer: 2.5 %).
+fn liquor_nh3_share() -> Result<f64> {
+    Ok(chemifacta_core::fertilizer::params::params()
+        .map_err(error)?
+        .bench
+        .ammonia_liquor_nh3_fraction)
+}
+
+/// HP1d.1: a works' daily amount is read in its feed's own amount, grams of
+/// ammonia liquor or grams of liquid ammonia. Its equipment, crew and size
+/// limits follow the ammonia it takes: a works on liquid ammonia costs as the
+/// one taking the same ammonia in liquor [provisional]. This is that liquor,
+/// g a day.
+pub fn liquor_equivalent_grams(grams_per_day: u64, feed: AmmoniaFeed) -> Result<u64> {
+    Ok(match feed {
+        AmmoniaFeed::Liquor => grams_per_day,
+        AmmoniaFeed::LiquidAmmonia => (grams_per_day as f64 / liquor_nh3_share()?).round() as u64,
+    })
+}
+
+/// The size of a works for `liquor_grams` of liquor a day, read in `feed`'s
+/// amount (g a day).
+pub fn grams_in_feed(liquor_grams: u64, feed: AmmoniaFeed) -> Result<u64> {
+    Ok(match feed {
+        AmmoniaFeed::Liquor => liquor_grams,
+        AmmoniaFeed::LiquidAmmonia => (liquor_grams as f64 * liquor_nh3_share()?).round() as u64,
+    })
+}
+
+/// A daily amount in feed `from` as the same plant reads it in feed `to`.
+fn reread(grams: u64, from: AmmoniaFeed, to: AmmoniaFeed) -> Result<u64> {
+    if from == to {
+        return Ok(grams);
+    }
+    grams_in_feed(liquor_equivalent_grams(grams, from)?, to)
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct AmmoniumSulfateInput {
     pub fuel: KilnFuel,
+    #[serde(default, skip_serializing_if = "AmmoniaFeed::is_liquor")]
+    pub feed: AmmoniaFeed,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct AmmoniumSulfateState {
     pub fuel: KilnFuel,
+    #[serde(default, skip_serializing_if = "AmmoniaFeed::is_liquor")]
+    pub feed: AmmoniaFeed,
     /// Saturated aqueous mother liquor held in the saturator across days.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mother_liquor: Option<Lot>,
@@ -176,7 +244,8 @@ pub(super) fn checked_ammonium_sulfate(
     input: AmmoniumSulfateInput,
 ) -> Result<AmmoniumSulfateInput> {
     let asw = &settings.ammonium_sulfate;
-    if grams_per_day < asw.min_grams_per_day || grams_per_day > asw.max_grams_per_day {
+    let sized = liquor_equivalent_grams(grams_per_day, input.feed)?;
+    if sized < asw.min_grams_per_day || sized > asw.max_grams_per_day {
         return Err(refusal(WorksRefusal::InvalidRate));
     }
     Ok(input)
@@ -324,7 +393,9 @@ impl RegionalIndustry {
         self.insert_quoted_works(region, economy, ledger_region, false, quote)
     }
 
-    /// Change an ammonium sulfate works' boiler fuel (applied from next working day).
+    /// Change an ammonium sulfate works' boiler fuel and feed (applied from
+    /// next working day). A new feed keeps the plant: its daily amount (and a
+    /// pending one) is read in the new feed's amount.
     pub fn set_ammonium_sulfate_works(
         &mut self,
         id: u64,
@@ -332,13 +403,27 @@ impl RegionalIndustry {
     ) -> Result<()> {
         let settings = WorksSettings::bundled()?;
         let works = self.works_mut(id)?;
-        let grams = works.grams_per_day;
+        let from = works
+            .ammonium_sulfate
+            .as_ref()
+            .ok_or_else(|| refusal(WorksRefusal::InvalidAmmoniumSulfate))?
+            .feed;
+        let grams = reread(works.grams_per_day, from, input.feed)?;
         let input = checked_ammonium_sulfate(settings, grams, input)?;
+        let pending = works
+            .rate_change
+            .map(|c| reread(c.grams_per_day, from, input.feed))
+            .transpose()?;
         let state = works
             .ammonium_sulfate
             .as_mut()
             .ok_or_else(|| refusal(WorksRefusal::InvalidAmmoniumSulfate))?;
         state.fuel = input.fuel;
+        state.feed = input.feed;
+        works.grams_per_day = grams;
+        if let (Some(change), Some(grams)) = (works.rate_change.as_mut(), pending) {
+            change.grams_per_day = grams;
+        }
         Ok(())
     }
 
@@ -352,9 +437,18 @@ impl RegionalIndustry {
             .as_ref()
             .ok_or_else(|| error("ammonium sulfate works without settings"))?;
         let feed_kg = works.grams_per_day as f64 / 1000.0;
-        let held_liquor_kg = self.works_item_kg(LIQUOR)?;
-        if held_liquor_kg < (0.01 * feed_kg).max(0.001) {
-            return Ok(Err(WorksReason::NoAmmoniaLiquor));
+        match state.feed {
+            AmmoniaFeed::Liquor => {
+                let held_liquor_kg = self.works_item_kg(LIQUOR)?;
+                if held_liquor_kg < (0.01 * feed_kg).max(0.001) {
+                    return Ok(Err(WorksReason::NoAmmoniaLiquor));
+                }
+            }
+            AmmoniaFeed::LiquidAmmonia => {
+                if self.works_item_kg(LIQUID_AMMONIA)? < (0.01 * feed_kg).max(1e-6) {
+                    return Ok(Err(WorksReason::NoLiquidAmmonia));
+                }
+            }
         }
         let h2so4 = Chemical::new("H2SO4", Phase::Liquid)?;
         let has_acid = self
@@ -364,7 +458,7 @@ impl RegionalIndustry {
         if !has_acid {
             return Ok(Err(WorksReason::NoSulfuricAcid));
         }
-        if !self.kiln_fuel_held(state.fuel)? {
+        if state.feed.is_liquor() && !self.kiln_fuel_held(state.fuel)? {
             return Ok(Err(WorksReason::NoFuel));
         }
         Ok(Ok(()))
@@ -385,6 +479,9 @@ impl RegionalIndustry {
             .as_ref()
             .ok_or_else(|| error("ammonium sulfate works without settings"))?
             .clone();
+        if state.feed == AmmoniaFeed::LiquidAmmonia {
+            return self.step_ammonium_sulfate_from_liquid(settings, works, day, emissions, at);
+        }
         let pos = works.position;
         let feed_kg = works.grams_per_day as f64 / 1000.0;
         let held_liquor_kg = self.works_item_kg(LIQUOR)?;
@@ -627,38 +724,8 @@ impl RegionalIndustry {
         }
 
         // Saturator crystallization (direct crystallization + mother-liquor recycle).
-        let cryst = crystallize_ammonium_sulfate(
-            &combined_feed,
-            &acid_lot,
-            AmmoniumSulfateSettings {
-                evaporate_water_share: cfg.saturator_evaporate_water_share,
-                crystallization_temperature_k: cfg.saturator_temperature_k,
-                contact_ntu: cfg.saturator_contact_ntu,
-            },
-            el,
-        )
-        .map_err(error)?;
-        self.emit_flue(
-            works,
-            "saturator-offgas",
-            kilns::gas_list(&cryst.off_gas_mol)?,
-            day,
-            emissions,
-        )?;
-        let crystallized_kg = if let Some(crystals) = cryst.crystals {
-            let kg = lot_kg(&crystals)?;
-            self.store_add_at(AMMONIUM_SULFATE, crystals, Some(pos))?;
-            kg
-        } else {
-            0.0
-        };
-        let mother_liquor_kg = lot_kg(&cryst.mother_liquor)?;
-        let volatilized_nh3_kg = cryst.off_gas_mol.get("NH3").copied().unwrap_or(0.0) * nh3_m;
-        works
-            .ammonium_sulfate
-            .as_mut()
-            .ok_or_else(|| error("ammonium sulfate works without settings"))?
-            .mother_liquor = Some(cryst.mother_liquor);
+        let (crystallized_kg, mother_liquor_kg, volatilized_nh3_kg) =
+            self.saturate(works, cfg, &combined_feed, &acid_lot, day, emissions)?;
 
         let mut outputs_kg = BTreeMap::new();
         if crystallized_kg > 0.0 {
@@ -693,10 +760,186 @@ impl RegionalIndustry {
                 soap: None,
                 power: None,
                 chlor_alkali: None,
+                ammonia: None,
                 haul_silver: 0,
                 wages_silver: 0,
             },
             freight,
         )))
+    }
+}
+
+impl RegionalIndustry {
+    /// HP1d: a day on liquid ammonia: no still (its water, lime and boiler
+    /// fall away), the ammonia boiled off by the neutralization's own heat
+    /// [simplification] into the saturator.
+    fn step_ammonium_sulfate_from_liquid(
+        &mut self,
+        settings: &WorksSettings,
+        works: &mut Works,
+        day: u64,
+        emissions: &mut Vec<chemifacta_environment::Emission>,
+        at: Today<'_>,
+    ) -> Result<std::result::Result<(WorksRecord, u64), WorksReason>> {
+        let el = elements()?;
+        let cfg = &settings.ammonium_sulfate;
+        let state = works
+            .ammonium_sulfate
+            .clone()
+            .ok_or_else(|| error("ammonium sulfate works without settings"))?;
+        let pos = works.position;
+        let held_kg = self.works_item_kg(LIQUID_AMMONIA)?;
+        // The day's liquid ammonia (the warehouse item's own mass).
+        let need = works.grams_per_day as f64 / 1000.0;
+        if held_kg < (0.01 * need).max(1e-6) {
+            return Ok(Err(WorksReason::NoLiquidAmmonia));
+        }
+        let per_kg = self.liquid_ammonia_nh3_kg()? / held_kg;
+        let plan = self.plan_item(at.road, at.region, LIQUID_AMMONIA, need.min(held_kg), pos)?;
+        if plan.kg <= 0.0 {
+            return Ok(Err(WorksReason::NoLiquidAmmonia));
+        }
+        let nh3_m = species_molar_mass_formula("NH3", el).map_err(error)?;
+        let h2o_m = species_molar_mass_formula("H2O", el).map_err(error)?;
+        // The saturator's feed: the lot's ammonia (as the dissolved form the
+        // saturator takes) and its water.
+        let feed_of = |nh3_mol: f64, water_mol: f64| {
+            let mut components = vec![Component::Chemical {
+                record: NH3_AQ_RECORD.into(),
+                formula: "NH3".into(),
+                phase: "aq".into(),
+                mol: nh3_mol,
+            }];
+            if water_mol > 0.0 {
+                components.push(Component::Chemical {
+                    record: MATERIAL_WATER.into(),
+                    formula: "H2O".into(),
+                    phase: "l".into(),
+                    mol: water_mol,
+                });
+            }
+            Lot::new(MATERIAL_RETORT_LIQUOR, "liquid-ammonia", components)
+        };
+        let preview = feed_of(plan.kg * per_kg / nh3_m, plan.kg * (1.0 - per_kg) / h2o_m);
+        let preview = match &state.mother_liquor {
+            Some(ml) => combine_ammonia_feeds(&preview, ml, el).map_err(error)?,
+            None => preview,
+        };
+        let amounts = Amounts::of(&preview).map_err(error)?;
+        let net_nh3 = (amounts.nh3_aq - amounts.h_plus).max(0.0);
+        let h2so4_m = species_molar_mass_formula("H2SO4", el).map_err(error)?;
+        let need_h2so4 = 0.5 * net_nh3 * h2so4_m;
+        let acid_draw = if need_h2so4 > 1e-9 {
+            let draw = self.plan_acid_draw(need_h2so4, at.road, at.region, pos)?;
+            if draw.h2so4_kg + 1e-6 < need_h2so4 {
+                return Ok(Err(WorksReason::NoSulfuricAcid));
+            }
+            draw
+        } else {
+            superphosphate::AcidDraw::default()
+        };
+        let freight = charge_value(plan.freight + acid_draw.freight)?;
+        if freight > at.available {
+            return Ok(Err(WorksReason::OperatingFunds));
+        }
+        let taken = self
+            .store_take_parts(LIQUID_AMMONIA, &plan.parts)?
+            .ok_or_else(|| error("liquid ammonia missing"))?;
+        let taken_kg = lot_kg(&taken)?;
+        let (mut nh3_mol, mut water_mol) = (0.0, 0.0);
+        for c in &taken.components {
+            if let Component::Chemical { formula, mol, .. } = c {
+                match formula.as_str() {
+                    "NH3" => nh3_mol += mol,
+                    "H2O" => water_mol += mol,
+                    _ => return Err(error("unexpected species in liquid ammonia")),
+                }
+            }
+        }
+        let fresh = feed_of(nh3_mol, water_mol);
+        let combined = match &state.mother_liquor {
+            Some(ml) => combine_ammonia_feeds(&fresh, ml, el).map_err(error)?,
+            None => fresh,
+        };
+        let acid_stock = self.take_acid_draw(&acid_draw)?;
+        let acid_lot = acid_lot_from_stock(&acid_stock)?;
+        self.works_account.inputs.add_lot(&acid_lot)?;
+        let (crystallized_kg, mother_liquor_kg, volatilized_nh3_kg) =
+            self.saturate(works, cfg, &combined, &acid_lot, day, emissions)?;
+        let mut outputs_kg = BTreeMap::new();
+        if crystallized_kg > 0.0 {
+            outputs_kg.insert(AMMONIUM_SULFATE.into(), crystallized_kg);
+        }
+        Ok(Ok((
+            WorksRecord {
+                input_kg: taken_kg,
+                outputs_kg,
+                ammonium_sulfate: Some(AmmoniumSulfateRecord {
+                    fuel: state.fuel,
+                    liquor_kg: taken_kg,
+                    acid_kg: acid_draw.total_kg,
+                    h2so4_kg: acid_draw.h2so4_kg,
+                    fuel_kg: 0.0,
+                    quicklime_kg: 0.0,
+                    crystallized_kg,
+                    mother_liquor_kg,
+                    effluent_kg: 0.0,
+                    volatilized_nh3_kg,
+                    still_heat_gj: 0.0,
+                }),
+                ..WorksRecord::empty(day)
+            },
+            freight,
+        )))
+    }
+
+    /// The saturator's crystallization with the mother liquor held over:
+    /// the crystals into the warehouse, the off-gas to the air. Returns the
+    /// crystals, mother liquor and lost ammonia, kg.
+    fn saturate(
+        &mut self,
+        works: &mut Works,
+        cfg: &AmmoniumSulfateWorksSettings,
+        feed: &Lot,
+        acid: &Lot,
+        day: u64,
+        emissions: &mut Vec<chemifacta_environment::Emission>,
+    ) -> Result<(f64, f64, f64)> {
+        let el = elements()?;
+        let pos = works.position;
+        let cryst = crystallize_ammonium_sulfate(
+            feed,
+            acid,
+            AmmoniumSulfateSettings {
+                evaporate_water_share: cfg.saturator_evaporate_water_share,
+                crystallization_temperature_k: cfg.saturator_temperature_k,
+                contact_ntu: cfg.saturator_contact_ntu,
+            },
+            el,
+        )
+        .map_err(error)?;
+        self.emit_flue(
+            works,
+            "saturator-offgas",
+            kilns::gas_list(&cryst.off_gas_mol)?,
+            day,
+            emissions,
+        )?;
+        let crystallized_kg = if let Some(crystals) = cryst.crystals {
+            let kg = lot_kg(&crystals)?;
+            self.store_add_at(AMMONIUM_SULFATE, crystals, Some(pos))?;
+            kg
+        } else {
+            0.0
+        };
+        let mother_liquor_kg = lot_kg(&cryst.mother_liquor)?;
+        let nh3_m = species_molar_mass_formula("NH3", el).map_err(error)?;
+        let volatilized = cryst.off_gas_mol.get("NH3").copied().unwrap_or(0.0) * nh3_m;
+        works
+            .ammonium_sulfate
+            .as_mut()
+            .ok_or_else(|| error("ammonium sulfate works without settings"))?
+            .mother_liquor = Some(cryst.mother_liquor);
+        Ok((crystallized_kg, mother_liquor_kg, volatilized))
     }
 }

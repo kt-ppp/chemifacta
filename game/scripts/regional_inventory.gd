@@ -169,6 +169,12 @@ func refresh() -> void:
 				var supply_label := View.label(supply_texts[index], "NoteLabel", true)
 				supply_label.name = "FactorySupply_%d_%d" % [id, index]
 				factory_details.add_child(supply_label)
+		# HP1d: where a soda works' makeup ammonia last came from.
+		var makeup_text := ammonia_makeup_text(factory.get("ammonia_makeup"))
+		if not makeup_text.is_empty():
+			var makeup_label := View.label(makeup_text, "MonoLabel", true)
+			makeup_label.name = "FactoryAmmoniaMakeup_%d" % id
+			factory_details.add_child(makeup_label)
 		# ECON2b-2: what the works last paid for merchant acid or ammonia.
 		for entry: Array in merchant_average_lines(factory):
 			var average_label := View.label(str(entry[1]), "MonoLabel", true)
@@ -265,7 +271,11 @@ func refresh() -> void:
 	# ECON1 screens 2–3: the soda-ash market also without soda ash in the warehouse.
 	soda_market_rows(state)
 	# ECON2b-2: the merchant's sulfuric acid and ammonia of the city.
+	# HP1d: with liquid ammonia in the warehouse, the ammonia's block follows
+	# its row (below), as the other wares' markets.
+	var holds_ammonia := works_store.any(func(entry: Dictionary): return str(entry.get("item", "")) == "liquid_ammonia")
 	for chemical: String in ["sulfuric_acid", "ammonia"]:
+		if chemical == "ammonia" and holds_ammonia: continue
 		merchant_market_rows(state, chemical)
 	for item: Dictionary in stock:
 		var ore_row := View.label("%s  %s" % [MinePanel.item_name(str(item.cargo)), quantity(float(item.kg))], "MonoLabel", true)
@@ -284,6 +294,12 @@ func refresh() -> void:
 		var item_row := View.label("%s  %s" % [WorksPanel.item_name(str(item.item)), quantity(float(item.kg))], "MonoLabel", true)
 		item_row.name = "WarehouseWorks_" + str(item.item)
 		warehouse_rows.add_child(item_row)
+		# HP1d: liquid ammonia sells on the city's ammonia market (by its NH3),
+		# its incumbent producers under the row.
+		if str(item.item) == "liquid_ammonia":
+			var sell_nh3 := View.button(warehouse_rows, tr("regional_inventory.refresh.button"), sell_ammonia)
+			sell_nh3.name = "WarehouseSell_liquid_ammonia"
+			merchant_market_rows(state, "ammonia")
 		# MET1d-2: pig iron sells at the city market (by weight), the
 		# incumbent producers under its row as soda ash's.
 		if str(item.item) == "pig_iron":
@@ -400,9 +416,9 @@ func soda_market_rows(state: Dictionary) -> void:
 ## ECON2b-2 (docs/design/econ2-merchant-prices.md): the incumbent producers
 ## and the outside supply of the city's merchant sulfuric acid (green vitriol)
 ## and ammonia (imported sal ammoniac). The sale notes and the note on buying
-## past the incumbents are the acid's only: ammonia cannot be sold yet, and
-## its outside supply is at the reference price. Nothing before the markets
-## start.
+## past the incumbents are the acid's (the ammonia's outside supply is at the
+## reference price); HP1d.1: the ammonia's own note on its few buyers. Nothing
+## before the markets start.
 func merchant_market_rows(state: Dictionary, chemical: String) -> void:
 	var acid := chemical == "sulfuric_acid"
 	var prefix := "Acid" if acid else "Ammonia"
@@ -424,8 +440,8 @@ func merchant_market_rows(state: Dictionary, chemical: String) -> void:
 	var outside := View.label(tr(outside_key) % export_price_text(float(market.get("outside_price_per_kg", 0.0))), "MonoLabel", true)
 	outside.name = prefix + "OutsideSupply"
 	warehouse_rows.add_child(outside)
-	if not acid: return
-	for key: String in ["regional_inventory.soda_market.note_day", "regional_inventory.soda_market.note_incumbents", "regional_inventory.sulfuric_acid_market.note_outside"]:
+	var notes: Array = ["regional_inventory.soda_market.note_day", "regional_inventory.soda_market.note_incumbents", "regional_inventory.sulfuric_acid_market.note_outside"] if acid else ["regional_inventory.ammonia_market.note_buyers"]
+	for key: String in notes:
 		var note := View.label(tr(key), "MutedLabel", true)
 		note.name = prefix + "MarketNote_" + key.get_slice(".", 2)
 		warehouse_rows.add_child(note)
@@ -635,6 +651,58 @@ func elec_sale_dialog(item: String, quote: Dictionary) -> ConfirmationDialog:
 	add_child(dialog)
 	dialog.popup_centered(Vector2i(640, 260))
 	return dialog
+
+
+## HP1d: the sale's confirmation of the warehouse's liquid ammonia (all of
+## it; the mass and the price are of its NH3).
+func sell_ammonia() -> Dictionary:
+	var quote: Dictionary = SandboxWorkspace.session.call("quote_ammonia_sale_in", RegionWorkspace.session, shown_region())
+	if not quote.get("ok", false):
+		status.text = WorksPanel.error_text(quote)
+		return quote
+	ammonia_sale_dialog(quote)
+	return quote
+
+
+func ammonia_sale_dialog(quote: Dictionary) -> ConfirmationDialog:
+	var dialog := ConfirmationDialog.new()
+	dialog.name = "AmmoniaSaleConfirmation"
+	dialog.title = tr("regional_inventory.refresh.button")
+	dialog.max_size = Vector2i(760, 480)
+	var content := VBoxContainer.new()
+	content.name = "AmmoniaSaleContent"
+	content.add_theme_constant_override("separation", 8)
+	dialog.add_child(content)
+	var text := View.label(tr("works.fertilizer.sell_dialog") % [WorksPanel.item_name("liquid_ammonia"), quantity(float(quote.nh3_kg)), RegionWorkspace.city_name(shown_region()), Bar.grouped(str(int(quote.amount))), export_price_text(float(quote.price_per_kg))], "", true)
+	text.name = "AmmoniaSaleText"
+	text.custom_minimum_size.x = 600
+	content.add_child(text)
+	var freight := View.label(tr("works.pig_iron.sell_freight") % Bar.grouped(str(int(quote.get("freight_silver", 0)))), "MutedLabel", true)
+	freight.name = "AmmoniaSaleFreight"
+	freight.custom_minimum_size.x = 600
+	content.add_child(freight)
+	dialog.get_ok_button().text = tr("regional_inventory.refresh.button")
+	dialog.get_cancel_button().text = tr("regional_inventory.sell_export.button")
+	View.style_dialog(dialog, preload("res://themes/instrument.tres"))
+	dialog.confirmed.connect(func():
+		var sale: Dictionary = SandboxWorkspace.session.call("sell_ammonia_in", RegionWorkspace.session, shown_region())
+		if sale.get("ok", false):
+			status.text = tr("regional_inventory.refresh.status_text") % [WorksPanel.item_name("liquid_ammonia"), quantity(float(sale.nh3_kg)), Bar.money(int(sale.amount))]
+		else:
+			status.text = WorksPanel.error_text(sale)
+		SandboxWorkspace.changed.emit()
+		dialog.queue_free())
+	dialog.canceled.connect(dialog.queue_free)
+	add_child(dialog)
+	dialog.popup_centered(Vector2i(640, 220))
+	return dialog
+
+
+## HP1d: 「アンモニアの補給（倉庫から %s kg・商人から %s kg）」, or "" for a works
+## without a record.
+static func ammonia_makeup_text(makeup: Variant) -> String:
+	if not makeup is Dictionary: return ""
+	return str(TranslationServer.translate("regional_inventory.ammonia_makeup")) % [Bar.mass_number(float(makeup.get("warehouse_kg", 0.0))), Bar.mass_number(float(makeup.get("merchant_kg", 0.0)))]
 
 
 ## ACID2d-1: the fertilizer market (N, P2O5, K2O marginal prices, soil

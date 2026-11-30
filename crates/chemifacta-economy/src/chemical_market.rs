@@ -218,8 +218,18 @@ pub(crate) struct ChemicalDay {
     /// Measured pure kg the player sold since the market started, all
     /// consumed by the city's buyers.
     consumed_kg: f64,
+    /// HP1d: ammonia the player sold today and on the previous day, kg (the
+    /// acid's sales are the city market's own supply). Omitted when 0.
+    #[serde(default, skip_serializing_if = "is_zero_kg")]
+    sold_today_kg: f64,
+    #[serde(default, skip_serializing_if = "is_zero_kg")]
+    sold_previous_day_kg: f64,
     /// Share of the incumbents' capacity that ran on the previous day.
     incumbent_utilization_previous_day: f64,
+}
+
+fn is_zero_kg(x: &f64) -> bool {
+    *x == 0.0
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -279,9 +289,20 @@ fn demand(
     Some(population as f64 * settings.of(chemical).kg_per_person_year * multiplier / days)
 }
 
-/// The player's sales of today in the city's market (ammonia: none yet).
+/// The player's sales of today and the previous day in the city's market:
+/// the acid's are the city market's supply, the ammonia's are kept here
+/// (HP1d).
 fn sold(data: &SaveData, region: u32, chemical: MerchantChemical) -> (f64, f64) {
-    crate::market::city_supply(data, region, chemical.component()).unwrap_or((0.0, 0.0))
+    match chemical {
+        MerchantChemical::SulfuricAcid => {
+            crate::market::city_supply(data, region, chemical.component()).unwrap_or((0.0, 0.0))
+        }
+        MerchantChemical::Ammonia => markets(data)
+            .and_then(|m| m.regions.get(&region))
+            .map_or((0.0, 0.0), |r| {
+                (r.ammonia.sold_today_kg, r.ammonia.sold_previous_day_kg)
+            }),
+    }
 }
 
 fn kg(micrograms: u64) -> f64 {
@@ -431,7 +452,11 @@ pub(crate) fn record_sale(data: &mut SaveData, region: u32, component: &str, qua
         return;
     };
     if let Some(city) = markets_mut(data).and_then(|m| m.regions.get_mut(&region)) {
-        city.day_mut(chemical).consumed_kg += quantity;
+        let day = city.day_mut(chemical);
+        day.consumed_kg += quantity;
+        if chemical == MerchantChemical::Ammonia {
+            day.sold_today_kg += quantity;
+        }
     }
 }
 
@@ -508,6 +533,7 @@ pub(crate) fn close_day(data: &mut SaveData, region: u32) {
         day.incumbent_utilization_previous_day = value;
         day.bought_previous_day_ug = day.bought_today_ug;
         day.bought_today_ug = 0;
+        day.sold_previous_day_kg = std::mem::replace(&mut day.sold_today_kg, 0.0);
     }
 }
 

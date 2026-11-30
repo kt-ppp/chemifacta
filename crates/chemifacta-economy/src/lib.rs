@@ -498,6 +498,13 @@ enum Command {
         kg: f64,
         transport_days: u64,
     },
+    /// HP1d: sell liquid ammonia (by its pure NH3) into a city's merchant
+    /// ammonia market (ECON2).
+    SellAmmonia {
+        region: u32,
+        micrograms: u64,
+        transport_days: u64,
+    },
     /// CER1d: glass or lime joins model A (at a save's first glassworks or
     /// lime kiln).
     AdoptWareMarket {
@@ -1181,6 +1188,33 @@ impl Economy {
         match self.commit(Command::SellPigIron {
             region,
             kg,
+            transport_days,
+        })? {
+            ResultData::Sale(v) => Ok(v),
+            _ => unreachable!(),
+        }
+    }
+
+    /// HP1d: the price of selling `micrograms` of pure ammonia at a region's
+    /// city (the merchant chemical markets must have started).
+    pub fn ammonia_quote_in(
+        &self,
+        region: u32,
+        micrograms: u64,
+    ) -> Result<MarketQuote, EconomyError> {
+        ammonia_quote(&self.data, region, micrograms)
+    }
+
+    /// HP1d: sell it; paid on arrival.
+    pub fn sell_ammonia_in(
+        &mut self,
+        region: u32,
+        micrograms: u64,
+        transport_days: u64,
+    ) -> Result<MarketSaleReport, EconomyError> {
+        match self.commit(Command::SellAmmonia {
+            region,
+            micrograms,
             transport_days,
         })? {
             ResultData::Sale(v) => Ok(v),
@@ -1962,6 +1996,16 @@ fn apply(data: &mut SaveData, command: &Command) -> Result<ResultData, EconomyEr
             let mut quote = pig_iron_quote(data, *region, *kg)?;
             quote.transport_days = *transport_days;
             iron_market::record_sale(data, *region, *kg)?;
+            settle_sale(data, quote, LedgerCategory::Sale)
+        }
+        Command::SellAmmonia {
+            region,
+            micrograms,
+            transport_days,
+        } => {
+            let mut quote = ammonia_quote(data, *region, *micrograms)?;
+            quote.transport_days = *transport_days;
+            chemical_market::record_sale(data, *region, "NH3", quote.mass_kg.value);
             settle_sale(data, quote, LedgerCategory::Sale)
         }
         Command::AdoptWareMarket { ware, settings } => {
@@ -2810,6 +2854,41 @@ fn ware_quote(
 }
 
 /// MET1d-2: pig iron by weight (no assay: the lot's mass is what is sold).
+/// HP1d: pure ammonia by weight (no assay) on ECON2's two-sided curve.
+fn ammonia_quote(
+    data: &SaveData,
+    region: u32,
+    micrograms: u64,
+) -> Result<MarketQuote, EconomyError> {
+    require(micrograms > 0, "empty ammonia sale")?;
+    let kg = micrograms as f64 / 1e9;
+    let missing = || EconomyError::Invalid(format!("no ammonia market in region {region}"));
+    let base_price_per_kg = chemical_market::base_price(data, region, "NH3").ok_or_else(missing)?;
+    let demand_price_coefficient =
+        chemical_market::sale_coefficient(data, region, "NH3", kg)?.ok_or_else(missing)?;
+    let value = base_price_per_kg * kg * demand_price_coefficient;
+    require(
+        value.is_finite() && value >= 0.0 && value < MAX_MONEY as f64,
+        "invalid market valuation",
+    )?;
+    let exact = |value: f64| InspectionValue {
+        value,
+        resolution: 0.0,
+        standard_uncertainty: 0.0,
+        maximum_error: 0.0,
+    };
+    Ok(MarketQuote {
+        component: "NH3".into(),
+        mass_kg: exact(kg),
+        purity: exact(1.0),
+        quality_coefficient: 1.0,
+        base_price_per_kg,
+        demand_price_coefficient,
+        amount: value.floor() as u64,
+        transport_days: 0,
+    })
+}
+
 fn pig_iron_quote(data: &SaveData, region: u32, kg: f64) -> Result<MarketQuote, EconomyError> {
     let (base_price_per_kg, demand_price_coefficient) = iron_market::quote(data, region, kg)?;
     let value = base_price_per_kg * kg * demand_price_coefficient;

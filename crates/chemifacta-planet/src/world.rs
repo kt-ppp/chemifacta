@@ -1388,6 +1388,116 @@ impl World {
             Ok(industry.add_bleach_chamber(works, floor_m2, economy, ledger_region(number))?)
         })
     }
+    /// HP1d 「見積もる」 for an ammonia synthesis works.
+    pub fn quote_ammonia_works(
+        &self,
+        number: RegionNumber,
+        position: Position,
+        grams_per_day: u64,
+        input: chemifacta_economy::regional::works::AmmoniaWorksInput,
+    ) -> Result<WorksQuote> {
+        self.factory_allowed(number)?;
+        let state = self.region(number)?;
+        Ok(state
+            .industry
+            .quote_ammonia_works(&self.economy, position, grams_per_day, input)?)
+    }
+    /// HP1d: build an ammonia synthesis works.
+    pub fn build_ammonia_works(
+        &mut self,
+        number: RegionNumber,
+        position: Position,
+        grams_per_day: u64,
+        input: chemifacta_economy::regional::works::AmmoniaWorksInput,
+    ) -> Result<u64> {
+        self.factory_allowed(number)?;
+        self.with_region(number, |region, industry, economy| {
+            Ok(industry.build_ammonia_works_in(
+                region,
+                position,
+                grams_per_day,
+                input,
+                economy,
+                ledger_region(number),
+            )?)
+        })
+    }
+    /// HP1d: the pressure, bed temperature and drive of an ammonia works.
+    pub fn set_ammonia_works(
+        &mut self,
+        number: RegionNumber,
+        works: u64,
+        input: chemifacta_economy::regional::works::AmmoniaWorksInput,
+    ) -> Result<()> {
+        self.with_region(number, |_, industry, _| {
+            Ok(industry.set_ammonia_works(works, input)?)
+        })
+    }
+    /// HP1d 「触媒を入れ替える（%s 銀）」: the price.
+    pub fn ammonia_catalyst_silver(&self, number: RegionNumber, works: u64) -> Result<u64> {
+        Ok(self
+            .region(number)?
+            .industry
+            .ammonia_catalyst_silver(works)?)
+    }
+    /// HP1d 「触媒を入れ替える」: the silver paid.
+    pub fn replace_ammonia_catalyst(&mut self, number: RegionNumber, works: u64) -> Result<u64> {
+        self.with_region(number, |_, industry, economy| {
+            Ok(industry.replace_ammonia_catalyst(works, economy, ledger_region(number))?)
+        })
+    }
+    /// HP1d: the freight of the warehouse's liquid ammonia to the city.
+    pub fn ammonia_sale_freight(&self, number: RegionNumber) -> Result<u64> {
+        let state = self.region(number)?;
+        Ok(state.industry.item_sale_freight(
+            &state.region,
+            chemifacta_economy::regional::works::LIQUID_AMMONIA,
+        )?)
+    }
+    /// HP1d: the pure ammonia of the warehouse's liquid ammonia, µg (all of
+    /// it is sold at once).
+    fn ammonia_goods(industry: &RegionalIndustry) -> Result<u64> {
+        let ug = (industry.liquid_ammonia_nh3_kg()? * 1e9).floor();
+        if ug < 1.0 {
+            return Err(PlanetError::Regional(
+                chemifacta_economy::regional::RegionalError::Works(
+                    chemifacta_economy::regional::works::WorksRefusal::NoLiquidAmmonia,
+                ),
+            ));
+        }
+        Ok(ug as u64)
+    }
+    /// HP1d 「市場で売る」: the quote of the region's liquid ammonia.
+    pub fn quote_ammonia_sale(
+        &self,
+        number: RegionNumber,
+    ) -> Result<chemifacta_economy::MarketQuote> {
+        let ug = Self::ammonia_goods(&self.region(number)?.industry)?;
+        Ok(self.economy.ammonia_quote_in(number, ug)?)
+    }
+    /// HP1d: sell it at the city (paid on arrival); the freight comes out of
+    /// the receipt.
+    pub fn sell_ammonia(
+        &mut self,
+        number: RegionNumber,
+    ) -> Result<chemifacta_economy::MarketSaleReport> {
+        self.with_region(number, |region, industry, economy| {
+            let freight = industry
+                .item_sale_freight(region, chemifacta_economy::regional::works::LIQUID_AMMONIA)?;
+            let ug = Self::ammonia_goods(industry)?;
+            let sale = economy.sell_ammonia_in(number, ug, 0)?;
+            if freight > 0 {
+                economy.expense_in(
+                    LedgerCategory::Transport,
+                    freight,
+                    saved::LEDGER_TRANSPORT,
+                    ledger_region(number),
+                )?;
+            }
+            industry.take_liquid_ammonia_for_sale()?;
+            Ok(sale)
+        })
+    }
     /// FAT1e: what the glycerin recovery of a soap works would cost.
     pub fn quote_glycerin_recovery(&self, number: RegionNumber, works: u64) -> Result<u64> {
         Ok(self

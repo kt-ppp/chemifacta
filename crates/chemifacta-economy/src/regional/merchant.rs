@@ -35,6 +35,8 @@ pub(super) struct ChemicalPurchase {
     pub micrograms: u64,
     /// Whole silver (rounded up, as every purchase).
     pub silver: u64,
+    /// The market's price of the lot before that rounding, µsilver.
+    pub quoted_microsilver: u64,
     /// The part the outside supply met.
     pub outside_micrograms: u64,
 }
@@ -54,12 +56,13 @@ pub(super) fn price_lot(
         chemical,
         micrograms,
         silver: charge_value(quote.silver)?,
+        quoted_microsilver: (quote.silver * 1e6).round() as u64,
         outside_micrograms: ((quote.outside_kg * 1e9).round() as u64).min(micrograms),
     })
 }
 
 /// A works' latest day of buying one merchant chemical (for the screens:
-/// the average price paid and the share the outside supply met).
+/// the average price and the share the outside supply met).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct MerchantRecord {
@@ -67,12 +70,26 @@ pub struct MerchantRecord {
     pub micrograms: u64,
     pub silver: u64,
     pub outside_micrograms: u64,
+    /// The lots' prices before each was rounded up to whole silver, µsilver
+    /// (0: a record from before it was kept).
+    #[serde(default, skip_serializing_if = "is_zero_microsilver")]
+    pub quoted_microsilver: u64,
+}
+
+fn is_zero_microsilver(v: &u64) -> bool {
+    *v == 0
 }
 
 impl MerchantRecord {
-    /// Silver paid per kg of the pure substance that day.
+    /// The average price that day, silver per kg of the pure substance,
+    /// before the lots' silver was rounded up (ECON2b-2; a record without it
+    /// gives the silver paid per kg).
     pub fn silver_per_kg(&self) -> f64 {
-        self.silver as f64 / (self.micrograms as f64 / 1e9)
+        let silver = match self.quoted_microsilver {
+            0 => self.silver as f64,
+            quoted => quoted as f64 / 1e6,
+        };
+        silver / (self.micrograms as f64 / 1e9)
     }
 
     pub fn outside_share(&self) -> f64 {
@@ -80,7 +97,12 @@ impl MerchantRecord {
     }
 
     pub(super) fn is_valid(&self) -> bool {
-        self.micrograms > 0 && self.outside_micrograms <= self.micrograms
+        // The rounded silver is never below the prices it rounded up (but
+        // for the µsilver each of them was rounded to).
+        self.micrograms > 0
+            && self.outside_micrograms <= self.micrograms
+            && self.quoted_microsilver
+                <= self.silver.saturating_mul(1_000_000).saturating_add(1_000)
     }
 }
 
@@ -95,6 +117,7 @@ impl Factory {
                 micrograms: 0,
                 silver: 0,
                 outside_micrograms: 0,
+                quoted_microsilver: 0,
             });
         if record.day != day {
             *record = MerchantRecord {
@@ -102,16 +125,18 @@ impl Factory {
                 micrograms: 0,
                 silver: 0,
                 outside_micrograms: 0,
+                quoted_microsilver: 0,
             };
         }
         let add = |a: u64, b: u64| a.checked_add(b).ok_or_else(|| error("purchase overflow"));
         record.micrograms = add(record.micrograms, purchase.micrograms)?;
         record.silver = add(record.silver, purchase.silver)?;
         record.outside_micrograms = add(record.outside_micrograms, purchase.outside_micrograms)?;
+        record.quoted_microsilver = add(record.quoted_microsilver, purchase.quoted_microsilver)?;
         Ok(())
     }
 
-    /// The price per kg a works paid for `chemical` on its latest day of
+    /// The average price per kg of `chemical` on the works' latest day of
     /// buying it (None: it has bought none from the market yet).
     pub fn merchant_price_paid(&self, chemical: MerchantChemical) -> Option<f64> {
         self.merchant_last

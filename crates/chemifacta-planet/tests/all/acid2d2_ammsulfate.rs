@@ -227,6 +227,7 @@ fn planet_forwards_scrubber_as_works_hcl_absorber_and_fertilizer_sales() {
             500_000,
             AmmoniumSulfateInput {
                 fuel: KilnFuel::Coal,
+                feed: Default::default(),
             },
         )
         .unwrap();
