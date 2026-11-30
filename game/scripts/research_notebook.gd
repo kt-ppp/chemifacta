@@ -2131,7 +2131,7 @@ static func instrument_name(id: String) -> String:
 		"nitric-hydrometer": str(TranslationServer.translate("nitric_panel.instrument.hydrometer")),
 		"nitric-thermometer": str(TranslationServer.translate("nitric_panel.instrument.thermometer")),
 		"nitric-acid-fraction": str(TranslationServer.translate("saved_text.nitric.titrate")),
-		"nitric-free-acid-fraction": str(TranslationServer.translate("saved_text.nitric.titrate")),
+		"nitric-free-acid-fraction": str(TranslationServer.translate("saved_text.nitric.cake_titrate")),
 		"nitric-density-fraction": str(TranslationServer.translate("saved_text.organic.gravity")),
 		"ca-burette": str(TranslationServer.translate("research_notebook.instrument_name.recovery_volume")),
 		"ca-sodium-hydroxide-fraction": str(TranslationServer.translate("saved_text.salt.catholyte")),

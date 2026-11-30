@@ -248,6 +248,9 @@ pub fn rubber_cure(temperature_c: &str, minutes: &str) -> String {
 pub const NITRIC_RETORT: &str = "硝酸の蒸留（{temperature} ℃）";
 pub const NITRIC_OXIDATION: &str = "アンモニアの酸化";
 pub const NITRIC_TITRATE: &str = "硝酸の滴定";
+/// HP1e-3.1: titrations of the other acids of the nitric bench.
+pub const NITRIC_SULFURIC_TITRATE: &str = "硫酸の滴定";
+pub const NITRIC_CAKE_TITRATE: &str = "遊離の酸の滴定";
 pub const NITRIC_HYDROMETER: &str = "比重の測定";
 
 pub fn nitric_retort(pot_c: f64) -> String {

@@ -131,10 +131,6 @@ const AUTOS := {
 ## The notes under the results.
 const NOTES := ["nitric_panel.note.retort", "nitric_panel.note.gauze", "nitric_panel.note.ict"]
 const SHOWN_BATCHES := 3
-## [provisional] the cooling after the gauze and the electric gauze's
-## temperature: the design gives no input for them (TODO, docs/process/HP1e-3.md).
-const COOLED_C := 25.0
-const ELECTRIC_GAUZE_C := 800.0
 
 var session: RefCounted
 var status: Label
@@ -154,6 +150,10 @@ var ammonia_mol: SpinBox
 var ammonia_percent: SpinBox
 var preheat_c: SpinBox
 var electric: CheckBox
+## HP1e-3.1: the electric gauze's temperature (shown with 「網を電気で温める」)
+## and the cooling after the gauze.
+var gauze_c: SpinBox
+var cooling_c: SpinBox
 var absorbent_g: SpinBox
 var absorbent_row: Control
 var secondary_air_mol: SpinBox
@@ -318,6 +318,16 @@ func _spin(parent: Control, node_name: String, minimum: float, maximum: float, s
 	return control
 
 
+## A dropdown under a name heading.
+func _named_choice(parent: Control, heading: String, node_name: String) -> OptionButton:
+	var line := View.row(parent)
+	line.add_theme_constant_override("separation", 6)
+	var text := View.label(heading, "NoteLabel")
+	text.name = node_name + "Label"
+	line.add_child(text)
+	return _dropdown(line, node_name)
+
+
 ## A line whose label is `text` of the spin box's value.
 func _value_row(parent: Control, text: Callable, minimum: float, maximum: float, step_val: float, initial: float, node_name: String) -> SpinBox:
 	var line := View.row(parent)
@@ -444,10 +454,16 @@ func _build_making(parent: VBoxContainer) -> void:
 	electric = CheckBox.new()
 	electric.name = "NitricElectric"
 	electric.text = tr("nitric_panel.input.electric")
+	oxidize.add_child(electric)
+	var gauze_row := View.column(oxidize)
+	gauze_row.name = "NitricGauzeRow"
+	gauze_c = _value_row(gauze_row, _filled("nitric_panel.input.gauze"), 750.0, 850.0, 1.0, 800.0, "NitricGauzeTemperature")
+	gauze_row.visible = false
 	electric.toggled.connect(func(on: bool):
 		preheat_c.editable = not on
+		gauze_row.visible = on
 		if not draft.is_empty(): _refresh_estimates())
-	oxidize.add_child(electric)
+	cooling_c = _value_row(oxidize, _filled("nitric_panel.input.cooling"), 5.0, 40.0, 1.0, 25.0, "NitricCooling")
 	_action_button(oxidize, "oxidize", "NitricOxidize", _queue_oxidize)
 
 
@@ -475,11 +491,8 @@ func _build_gases(parent: VBoxContainer) -> void:
 
 	# 注ぐ: the first acid goes into the second.
 	var pour := _operation(parent, "pour")
-	var line := View.row(pour)
-	line.add_theme_constant_override("separation", 6)
-	choices["pour_from"] = _dropdown(line, "NitricPourFrom")
-	line.add_child(View.label("→", "NoteLabel"))
-	choices["pour_into"] = _dropdown(line, "NitricPourInto")
+	choices["pour_from"] = _named_choice(pour, tr("nitric_panel.input.pour_from"), "NitricPourFrom")
+	choices["pour_into"] = _named_choice(pour, tr("lab_bench.build_operations.option_2"), "NitricPourInto")
 	_action_button(pour, "pour", "NitricPour", _queue_pour)
 
 
@@ -628,9 +641,9 @@ func _queue_retort() -> void:
 func _queue_oxidize() -> void:
 	var share := ammonia_percent.value / 100.0
 	var step := {"kind": "oxidize", "ammonia_mol": snappedf(ammonia_mol.value, 0.01),
-		"air_mol": snappedf(ammonia_mol.value, 0.01) * (1.0 - share) / share, "cooled_c": COOLED_C,
+		"air_mol": snappedf(ammonia_mol.value, 0.01) * (1.0 - share) / share, "cooled_c": cooling_c.value,
 		"heating": "electric" if electric.button_pressed else "preheated",
-		"heating_c": ELECTRIC_GAUZE_C if electric.button_pressed else preheat_c.value,
+		"heating_c": gauze_c.value if electric.button_pressed else preheat_c.value,
 		"percent": ammonia_percent.value}
 	add_step(step)
 
@@ -734,8 +747,11 @@ func _step_text(step: Dictionary) -> String:
 		"oxidize":
 			parts.append(amount_text(container_name("ammonia"), float(step.ammonia_mol)))
 			parts.append(number_text("nitric_panel.input.ammonia", float(step.percent)))
-			if str(step.heating) == "electric": parts.append(tr("nitric_panel.input.electric"))
+			if str(step.heating) == "electric":
+				parts.append(tr("nitric_panel.input.electric"))
+				parts.append(number_text("nitric_panel.input.gauze", float(step.heating_c)))
 			else: parts.append(number_text("nitric_panel.input.preheat", float(step.heating_c)))
+			parts.append(number_text("nitric_panel.input.cooling", float(step.cooled_c)))
 		"absorb":
 			if step.has("absorbent_g"): parts.append(grams_text("water", float(step.absorbent_g)))
 			else: parts.append(str(step.get("absorbent_name", "")))

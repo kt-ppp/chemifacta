@@ -4017,7 +4017,7 @@ RUST_PLANET_CARGO_NITRITE_LIQUOR,亜硝酸と硝酸の塩の液
 works.reason.water_short,川の水が足りないため、止まっています。
 works.nitric.reduced,原料か燃料が足りないため、つくる量が減っています。
 works.reduced.water,川の水が足りないため、つくる量が減っています。
-works.nitric.reduced_funds,資金が足りないため、つくる量が減っています。
+works.reduced.funds,資金が足りないため、つくる量が減っています。
 works.nitric.pure_note,量と値段は硝酸の純分で数えています。
 nitric_panel.tab,硝酸
 nitric_panel.op.retort,レトルトで蒸留する
@@ -4035,6 +4035,9 @@ nitric_panel.input.condenser,凝縮の水 %d ℃
 nitric_panel.input.ammonia,アンモニア %s %%（空気と）
 nitric_panel.input.preheat,予熱 %d ℃
 nitric_panel.input.electric,網を電気で温める
+nitric_panel.input.gauze,網の温度 %d ℃
+nitric_panel.input.cooling,冷却の水 %d ℃
+nitric_panel.input.pour_from,注ぐ元
 nitric_panel.input.towers,塔の数 %d
 nitric_panel.input.water_temperature,水の温度 %d ℃
 nitric_panel.name.nitre,硝石
@@ -4102,4 +4105,6 @@ nitric_panel.predict,予測する硝酸 %s %%
 saved_text.nitric.retort,硝酸の蒸留（{temperature} ℃）
 saved_text.nitric.oxidation,アンモニアの酸化
 saved_text.nitric.titrate,硝酸の滴定
+saved_text.nitric.sulfuric_titrate,硫酸の滴定
+saved_text.nitric.cake_titrate,遊離の酸の滴定
 saved_text.nitric.prediction,予測する硝酸 {value} %

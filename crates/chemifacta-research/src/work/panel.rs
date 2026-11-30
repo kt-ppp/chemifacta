@@ -578,9 +578,9 @@ fn rubber_method(ops: &[&Operation]) -> Option<String> {
 }
 
 /// HP1e-3: the stored method of a nitric acid record: its first retort run
-/// (named by the pot temperature as set), ammonia oxidation, titration of
-/// nitric acid or hydrometer reading; `None` (the work's name) for the
-/// towers, pouring, titrating sulfuric acid or nitre cake, weighing or
+/// (named by the pot temperature as set), ammonia oxidation, titration (named
+/// by the sample: nitric acid, sulfuric acid or nitre cake) or hydrometer
+/// reading; `None` (the work's name) for the towers, pouring, weighing or
 /// looking only.
 fn nitric_method(ops: &[&Operation], details: &[String]) -> Option<String> {
     use crate::saved;
@@ -590,36 +590,47 @@ fn nitric_method(ops: &[&Operation], details: &[String]) -> Option<String> {
             pot_temperature_k, ..
         } => Some(saved::nitric_retort(pot_temperature_k - 273.15)),
         Operation::NitricOxidizeAmmonia { .. } => Some(saved::NITRIC_OXIDATION.to_owned()),
-        Operation::NitricTitrate { .. } => titrations
-            .next()
-            .is_some_and(|d| d == NITRIC_ACID_DETAIL)
-            .then(|| saved::NITRIC_TITRATE.to_owned()),
+        Operation::NitricTitrate { .. } => titrations.next().and_then(|d| {
+            Some(
+                match d.as_str() {
+                    NITRIC_ACID_DETAIL => saved::NITRIC_TITRATE,
+                    NITRIC_SULFURIC_DETAIL => saved::NITRIC_SULFURIC_TITRATE,
+                    NITRIC_CAKE_DETAIL => saved::NITRIC_CAKE_TITRATE,
+                    _ => return None,
+                }
+                .to_owned(),
+            )
+        }),
         Operation::NitricHydrometer { .. } => Some(saved::NITRIC_HYDROMETER.to_owned()),
         _ => None,
     })
 }
 
 const NITRIC_ACID_DETAIL: &str = "acid";
+const NITRIC_SULFURIC_DETAIL: &str = "sulfuric";
+const NITRIC_CAKE_DETAIL: &str = "cake";
 
-/// What a record's name needs from the bench after a step: the anode key
+/// What a record's name needs from the bench around a step: the anode key
 /// (`carbon`, `magnetite`) of the salt cell a run passed current through,
 /// `fibre,mordant,dyestuff` of a dyed cloth, or `atm,celsius` of a
 /// synthesis run (the cylinder's pressure and the bed temperature, both
 /// shown to the player).
-pub(super) fn step_detail(op: &Operation, after: &Bench, result: &StepResult) -> Option<String> {
-    use chemifacta_core::electro::chlor_alkali::AnodeMaterial;
+pub(super) fn step_detail(
+    op: &Operation,
+    before: &Bench,
+    after: &Bench,
+    result: &StepResult,
+) -> Option<String> {
+    use chemifacta_core::{electro::chlor_alkali::AnodeMaterial, nitric::lots};
     match op {
-        // Whether the sample titrated was nitric acid (by what was worked
-        // out, as the player sees it).
-        Operation::NitricTitrate { .. } => Some(
-            if result
-                .measurements
-                .iter()
-                .any(|m| m.instrument == chemifacta_lab::nitric::ACID_FRACTION)
-            {
-                NITRIC_ACID_DETAIL
-            } else {
-                "other"
+        // The kind of the sample titrated, as it stood on the bench (the
+        // titration may use it up).
+        Operation::NitricTitrate { lot, .. } => Some(
+            match before.lots.get(lot)?.material.as_str() {
+                lots::NITRIC_ACID_MATERIAL => NITRIC_ACID_DETAIL,
+                lots::SULFURIC_ACID_MATERIAL => NITRIC_SULFURIC_DETAIL,
+                lots::NITRE_CAKE_MATERIAL => NITRIC_CAKE_DETAIL,
+                _ => "",
             }
             .to_owned(),
         ),

@@ -143,6 +143,25 @@ func nitric() -> void:
 	for entry: Array in [["NitricRetort", "retort"], ["NitricOxidize", "oxidize"], ["NitricAbsorb", "absorb"], ["NitricSoda", "soda"], ["NitricVent", "vent"], ["NitricPour", "pour"], ["NitricTitrate", "titrate"], ["NitricHydrometer", "hydrometer"], ["NitricObserve", "observe"], ["NitricWeigh", "weigh"]]:
 		var button: Button = view.find_child(entry[0], true, false) as Button
 		check(button != null and button.text == tr("nitric_panel.op." + entry[1]), "HP1e-3 button " + entry[1])
+	# HP1e-3.1: the cooling, the electric gauze's temperature (shown with the
+	# check) and the pouring's headings.
+	var gauze_row: Control = view.find_child("NitricGauzeRow", true, false)
+	check(gauze_row != null and not gauze_row.visible, "HP1e-3 the gauze temperature waits for the electric gauze")
+	check((view.find_child("NitricCoolingLabel", true, false) as Label).text == tr("nitric_panel.input.cooling") % 25, "HP1e-3 the cooling input")
+	view.electric.button_pressed = true
+	await frames()
+	check(gauze_row.is_visible_in_tree() and not view.preheat_c.editable and (view.find_child("NitricGauzeTemperatureLabel", true, false) as Label).text == tr("nitric_panel.input.gauze") % 800, "HP1e-3 the electric gauze's temperature, no preheat")
+	check(view.gauze_c.min_value == 750.0 and view.gauze_c.max_value == 850.0 and view.cooling_c.min_value == 5.0 and view.cooling_c.max_value == 40.0, "HP1e-3 the two temperatures' ranges")
+	view._operations_scroll.ensure_control_visible(view.find_child("NitricOxidize", true, false))
+	await hp1e3_capture("gauze")
+	view.electric.button_pressed = false
+	check(not gauze_row.visible and view.preheat_c.editable, "HP1e-3 the preheat again")
+	for entry: Array in [["NitricPourFrom", "nitric_panel.input.pour_from"], ["NitricPourInto", "lab_bench.build_operations.option_2"]]:
+		var heading: Label = view.find_child(entry[0] + "Label", true, false)
+		check(heading != null and heading.text == tr(entry[1]), "HP1e-3 the pouring's heading " + str(entry[1]))
+	view._operations_scroll.ensure_control_visible(view.find_child("NitricPour", true, false))
+	await hp1e3_capture("pour-inputs")
+	view._operations_scroll.scroll_vertical = 0
 	# A gas jar cannot be weighed.
 	var jar: int = view.source_choice.item_count - 1
 	view.source_choice.select(jar)
@@ -260,12 +279,16 @@ func nitric() -> void:
 	await hp1e3_capture("verified")
 	hp1e3_clean(view, "verified")
 
-	# 5. Ammonia over the gauze, the towers, the soda tower and venting.
-	hp1e3_press(view, "NitricOxidize")
-	check(met1c_text(view.draft_rows).contains(tr("nitric_panel.input.preheat") % 100), "HP1e-3 the preheated mixture")
+	# 5. Ammonia over the electric gauze, the towers, the soda tower and
+	# venting.
 	view.electric.button_pressed = true
-	check(not view.preheat_c.editable, "HP1e-3 the electric gauze takes no preheat")
+	view.gauze_c.value = 780.0
+	view.cooling_c.value = 20.0
+	hp1e3_press(view, "NitricOxidize")
+	var electric_draft := met1c_text(view.draft_rows)
+	check(electric_draft.contains(tr("nitric_panel.input.gauze") % 780) and electric_draft.contains(tr("nitric_panel.input.cooling") % 20), "HP1e-3 the draft says both temperatures: " + electric_draft)
 	view.electric.button_pressed = false
+	view.cooling_c.value = 25.0
 	hp1e3_press(view, "NitricAbsorb")
 	hp1e3_press(view, "NitricSoda")
 	hp1e3_choose(view, "vent", tr("nitric_panel.name.washed").replace("%d", "").strip_edges(), "the washed gas")
@@ -274,10 +297,16 @@ func nitric() -> void:
 	await hp1e3_work(view, "the oxidation and the towers")
 	check(hp1e3_batch(view).contains(tr("nitric_panel.place.gauze")) and hp1e3_batch(view).contains(tr("nitric_panel.place.water_jacket")), "HP1e-3 the gauze and the water: " + hp1e3_batch(view))
 	check(met1c_text(view.records).contains(tr("saved_text.nitric.oxidation")), "HP1e-3 the oxidation record")
+	var gauze_read := 0.0
+	for entry: Dictionary in view._bench().get("batches", [])[0].entries:
+		for reading: Dictionary in entry.readings:
+			if str(reading.at) == "nitric-gauze": gauze_read = float(reading.value) - 273.15
+	check(absf(gauze_read - 780.0) < 1.0, "HP1e-3 the gauze is held at the chosen temperature: %.2f" % gauze_read)
 	hp1e3_clean(view, "oxidation")
 	await hp1e3_show(view, view.results.find_child("NitricBatchHeading_0", true, false), "oxidation")
 	# Looking at the gas of a second oxidation, then the tower acid.
 	hp1e3_press(view, "NitricOxidize")
+	check(met1c_text(view.draft_rows).contains(tr("nitric_panel.input.preheat") % 100), "HP1e-3 the preheated mixture")
 	var observed := tr("nitric_panel.name.oxgas") % 2
 	hp1e3_press(view, "NitricAbsorb")
 	await hp1e3_work(view, "a second batch of tower acid")
@@ -295,6 +324,16 @@ func nitric() -> void:
 	var seen_lines := hp1e3_batch(view)
 	check(seen_lines.contains(tr("nitric_panel.seen.acid_no_fumes")) and (seen_lines.contains(tr("nitric_panel.seen.gas_brown")) or seen_lines.contains(tr("nitric_panel.seen.gas_colourless"))), "HP1e-3 what is seen: " + seen_lines)
 	hp1e3_clean(view, "looks")
+	# HP1e-3.1: titrations of the sulfuric acid and the nitre cake are named
+	# by their sample.
+	view.titrate_blank.button_pressed = false
+	for entry: Array in [[tr("nitric_panel.name.sulfuric"), 1.0, "saved_text.nitric.sulfuric_titrate"], [tr("nitric_panel.name.cake") % 1, 3.0, "saved_text.nitric.cake_titrate"]]:
+		view.titrate_g.value = entry[1]
+		hp1e3_choose(view, "titrate", entry[0], str(entry[0]))
+		hp1e3_press(view, "NitricTitrate")
+		await hp1e3_work(view, "the titration of " + str(entry[0]))
+		var newest: Dictionary = workspace.notebook.get_state().get("records", []).back()
+		check(SavedText.display(newest.metadata.method) == tr(entry[2]) and met1c_text(view.records).contains(tr(entry[2])), "HP1e-3 the record is named " + tr(entry[2]) + ": " + str(newest.metadata.method))
 	# The hydrometer alone: its record is named by it, and is the evidence.
 	hp1e3_choose(view, "hydrometer", hp1e3_acid(1), "the receiver")
 	hp1e3_press(view, "NitricHydrometer")

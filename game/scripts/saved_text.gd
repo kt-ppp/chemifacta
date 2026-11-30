@@ -283,6 +283,9 @@ const HP_PREDICTION_AMMONIA := "予測するアンモニア {value} %（出口�
 const NITRIC_RETORT := "硝酸の蒸留（{temperature} ℃）"
 const NITRIC_OXIDATION := "アンモニアの酸化"
 const NITRIC_TITRATE := "硝酸の滴定"
+## HP1e-3.1: titrations of the other acids of the nitric bench.
+const NITRIC_SULFURIC_TITRATE := "硫酸の滴定"
+const NITRIC_CAKE_TITRATE := "遊離の酸の滴定"
 const NITRIC_HYDROMETER := ORGANIC_GRAVITY
 const NITRIC_PREDICTION := "予測する硝酸 {value} %"
 ## POLY1b-2: the rubber bench's record methods, rationale and prediction
@@ -380,6 +383,8 @@ const EXACT := {
 	# HP1e-3.
 	NITRIC_OXIDATION: "saved_text.nitric.oxidation",
 	NITRIC_TITRATE: "saved_text.nitric.titrate",
+	NITRIC_SULFURIC_TITRATE: "saved_text.nitric.sulfuric_titrate",
+	NITRIC_CAKE_TITRATE: "saved_text.nitric.cake_titrate",
 	# POLY1b-2.
 	RUBBER_ASSAY: "saved_text.rubber.assay",
 	RUBBER_TRIAL: "saved_text.rubber.trial",
