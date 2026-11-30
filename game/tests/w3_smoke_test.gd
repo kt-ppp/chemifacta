@@ -1487,9 +1487,16 @@ func _no_internal_text(node: Node, where: String) -> void:
 func fat1e_glycerin() -> void:
 	var session: RefCounted = sandbox.session
 	var works_script: GDScript = load("res://scripts/works_panel.gd")
-	# Coconut oil only (the warehouse holds it; the port's soapmakers leave
-	# little tallow).
-	check(session.call("set_soapworks_in", region.session, 2, fat1d_soap_id, 0.5, 0, "coal").get("ok", false), "FAT1e coconut batches")
+	# Coconut oil (the warehouse holds it) with 20 % tallow, bought daily.
+	# BUG2: weighed by its free lime, the quicklime causticizes all the soda
+	# ash, so no spare soda ash stays in the lye as salt. A coconut-only kettle
+	# here then falls just short of graining (2.18 of 2.22 mol Na per kg
+	# [provisional thresholds]), and further once the port's soda works rests
+	# and its salts leave the river (about 2.06): it keeps its lye. With 20 %
+	# tallow (a threshold of about 2.01) it grains, and its spent lye can be
+	# recovered.
+	check(session.call("set_soap_feed_order_in", region.session, 2, "tallow", 0.05).get("ok", false), "FAT1e buy tallow")
+	check(session.call("set_soapworks_in", region.session, 2, fat1d_soap_id, 0.5, 20, "coal").get("ok", false), "FAT1e batches of coconut with tallow")
 	# Attach the recovery in the port (the confirmation, then the notice).
 	check(region.set_region(2).get("ok", false), "FAT1e port")
 	await screen("region_map")
@@ -1644,6 +1651,7 @@ func fat1e_glycerin() -> void:
 	check(current_scene.inventory.status.text.ends_with("\n" + tr("works.glycerin.sell_pure_note")), "TXT1 the sale's notice counts pure glycerol: " + current_scene.inventory.status.text)
 	await capture(current_scene.inventory.status, "../txt1-glycerin-sold.png")
 	await txt1_soap_removal(current_scene.inventory)
+	check(session.call("set_soap_feed_order_in", region.session, 2, "tallow", 0.0).get("ok", false), "FAT1e stop buying tallow")
 	check(sandbox.planet_audit().get("balanced", false), "FAT1e planet conservation")
 
 
