@@ -6,6 +6,7 @@ mod brine_adapter;
 pub mod brine_purification;
 mod chemistry;
 pub mod chlor_alkali;
+pub mod coal_gas;
 pub mod dyeing;
 pub mod electro;
 pub mod fertilizer;
@@ -120,6 +121,8 @@ pub struct Lab {
     chlor_alkali_mode: bool,
     /// HP1b high-pressure gas and ammonia synthesis bench.
     high_pressure_mode: bool,
+    /// HP1f coal synthesis gas (the high-pressure bench's operations too).
+    coal_gas_mode: bool,
     /// HP1e nitric acid bench.
     nitric_mode: bool,
     /// PET1c petroleum bench (crude and retort oils, rock, treatments).
@@ -202,6 +205,7 @@ impl Lab {
             dyeing_mode: false,
             chlor_alkali_mode: false,
             high_pressure_mode: false,
+            coal_gas_mode: false,
             nitric_mode: false,
             petroleum_mode: false,
             rubber_mode: false,
@@ -468,6 +472,13 @@ impl Lab {
             .manifest
             .models
             .iter()
+            .any(|x| x == coal_gas::MODEL_TAG)
+        {
+            Self::new_coal_gas(record.initial.clone(), record.seed)?
+        } else if record
+            .manifest
+            .models
+            .iter()
             .any(|x| x == high_pressure::MODEL_TAG)
         {
             Self::new_high_pressure(record.initial.clone(), record.seed)?
@@ -571,6 +582,13 @@ impl Lab {
             .any(|x| x == nitric::MODEL_TAG)
         {
             Self::new_nitric(record.initial.clone(), record.seed)?
+        } else if record
+            .manifest
+            .models
+            .iter()
+            .any(|x| x == coal_gas::MODEL_TAG)
+        {
+            Self::new_coal_gas(record.initial.clone(), record.seed)?
         } else if record
             .manifest
             .models
@@ -1862,6 +1880,12 @@ impl Lab {
             | Operation::HpAnalyseGas { .. }
             | Operation::HpWeighLot { .. }
             | Operation::HpObserve { .. } => self.apply_high_pressure(b, op, r, rng)?,
+            Operation::CoalRunGenerator { .. }
+            | Operation::CoalShiftGas { .. }
+            | Operation::CoalScrubGas { .. }
+            | Operation::CoalCopperWash { .. }
+            | Operation::CoalRegenerateLiquor { .. }
+            | Operation::CoalAnalyseGas { .. } => self.apply_coal_gas(b, op, r, rng)?,
             Operation::NitricRetort { .. }
             | Operation::NitricOxidizeAmmonia { .. }
             | Operation::NitricAbsorbGas { .. }

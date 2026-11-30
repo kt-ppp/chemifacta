@@ -280,6 +280,10 @@ pub(super) const ALL: &[(&str, &str)] = &[
         "hp1e.toml",
         include_str!("../../../../data/ledger/hp1e.toml"),
     ),
+    (
+        "hp1f.toml",
+        include_str!("../../../../data/ledger/hp1f.toml"),
+    ),
 ];
 pub(super) const LEGACY: &[(&str, &str)] = &[
     (

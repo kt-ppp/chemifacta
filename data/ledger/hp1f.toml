@@ -1,0 +1,406 @@
+# HP1f ledger records (2026-11-30): coal synthesis gas for ammonia. NASA
+# Glenn fits of carbon monoxide and methane (NASA/TP-2002-211556), critical
+# points and saturation rows of both, Henry constants of five gases in water,
+# the high-pressure solubility of carbon dioxide and the solubility of carbon
+# monoxide in ammoniacal cuprous formate liquor (International Critical
+# Tables vol. III, 1928), the U.S. Ordnance Department's (1922) table of
+# carbon dioxide in water, and the water gas composition and coke use of
+# Greenwood (1919). The NASA fits reproduce the report's 298.15 K heats of
+# formation; every other value was read from the page images. IDs start with
+# "coalgas." so that the HP1b and HP1e benches' data fingerprints are
+# unchanged.
+schema_version = 1
+
+[[records]]
+id = "material.water_gas"
+name = "water gas"
+aliases = ["blue water gas"]
+kind = "material"
+priority = "one"
+domain = "d,e"
+source = "project-candidates"
+[records.structure]
+description = "Dry water gas of a blow-and-run coke generator (HP1f), as its gas amounts."
+components = ["substance.hydrogen", "species.legacy_052", "species.legacy_015", "species.legacy_054", "substance.methane"]
+
+[[records]]
+id = "material.ammoniacal_copper_liquor"
+name = "ammoniacal cuprous formate liquor"
+aliases = ["copper liquor"]
+kind = "material"
+priority = "one"
+domain = "d,e"
+source = "project-candidates"
+[records.structure]
+description = "Ammoniacal cuprous formate liquor (HP1f): copper(I) counted as Cu(aq), formic acid, ammonia, water and the gases it has taken up."
+components = ["element.cu", "substance.formic_acid", "species.legacy_032", "species.legacy_001"]
+
+[[records]]
+id = "substance.formic_acid"
+name = "formic acid"
+aliases = []
+kind = "molecule"
+priority = "one"
+domain = "d,e"
+source = "project-candidates"
+[records.structure]
+formula = "HCOOH"
+phase = "aq"
+description = "Formic acid of the copper liquor, as charged."
+components = []
+
+[[sources]]
+id = "ict-vol3-1928-gases"
+citation = "International Critical Tables of Numerical Data, Physics, Chemistry and Technology, vol. III (National Research Council; McGraw-Hill, 1928): saturation pressures and densities of CO and CH4, printed p.230; solubilities of H2 and N2 (p.256) and of CO, CO2 and CH4 (p.260) in water; CO in ammoniacal cuprous formate (p.278, from Larson and Teitsworth, J. Am. Chem. Soc. 44, 2878, 1922, reference (83) of p.283)"
+url = "https://archive.org/details/internationalcri0003nati"
+retrieved = "2026-11-30"
+revision = "Internet Archive scan internationalcri0003nati; sha256 of its OCR text, values read from the page images"
+sha256 = "00c36bffb9c9637627e1c6d43dc5a8574f6c241cac17df5689f7f4e1d5f53701"
+permission = "cleared"
+terms_quote = "On January 1, 2024, thousands of copyrighted works from 1928 will enter the US public domain"
+terms_url = "https://web.law.duke.edu/cspd/publicdomainday/2024/"
+scope = "Published 1928, public domain in the United States; terms outside the US not checked (as for the HP1b and HP1e use of this volume). Only the rows listed in the properties are transcribed."
+
+[[sources]]
+id = "us-ordnance-nitrogen-1922"
+citation = "U.S. Ordnance Department and U.S. Department of Agriculture, Report on the Fixation and Utilization of Nitrogen (Government Printing Office, 1922), Table VI, solubility of carbon dioxide in water, printed p.110 (from Societe l'Air Liquide, British patent 15,053 of 1914)"
+url = "https://archive.org/details/reportonfixatio01agrigoog"
+retrieved = "2026-11-30"
+revision = "Internet Archive scan reportonfixatio01agrigoog; sha256 of its OCR text, values read from the page image"
+sha256 = "4e743adf52bb0fc274247859e23031f67f2736a6fb0579566158926b754d4033"
+permission = "cleared"
+terms_quote = "\"possible-copyright-status\": \"NOT_IN_COPYRIGHT\""
+terms_url = "https://archive.org/metadata/reportonfixatio01agrigoog"
+scope = "U.S. government work of 1922. Only Table VI is transcribed."
+
+[[sources]]
+id = "greenwood-industrial-gases-1919"
+citation = "H.C. Greenwood, Industrial Gases (D. Van Nostrand, 1919): composition of water gas, printed p.156; Table 22, Linde-Frank-Caro hydrogen plants (from Sander, Z. angew. Chem. 1912, 2401), printed p.174"
+url = "https://archive.org/details/industrialgases00greerich"
+retrieved = "2026-11-30"
+revision = "Internet Archive scan industrialgases00greerich; sha256 of its OCR text, values read from the page images"
+sha256 = "446fd04b376fad80335cc48648d5f8bfc6374f99e56023e9bde8bbe1b2bb0a4f"
+permission = "cleared"
+terms_quote = "\"possible-copyright-status\": \"NOT_IN_COPYRIGHT\""
+terms_url = "https://archive.org/metadata/industrialgases00greerich"
+scope = "Published 1919; the author died in 1919. Only the water gas composition and Table 22 are transcribed."
+
+[[properties]]
+id = "coalgas.nasa.carbon_monoxide.coefficients"
+record = "species.legacy_052"
+quantity = "nasa9_coefficients"
+unit = "NASA-9 (Cp/R terms a1..a7, b1, b2)"
+source = "nasa-tp-2002-211556"
+locator = "NASA/TP-2002-211556 Appendix D, species CO; intervals up to 6000 K"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [200.0, 1000.0, 14890.45326, -292.2285939, 5.72452717, -0.00817623503, 1.456903469e-05, -1.087746302e-08, 3.027941827e-12, -13031.31878, -7.85924135, 1000.0, 6000.0, 461919.725, -1944.704863, 5.91671418, -0.000566428283, 1.39881454e-07, -1.787680361e-11, 9.62093557e-16, -2466.261084, -13.87413108]
+notes = "Groups of 11: T_min, T_max, a1..a7, b1, b2. H includes the heat of formation."
+[properties.validity]
+temperature_k = { min = 200.0, max = 6000.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "coalgas.nasa.carbon_monoxide.formation_enthalpy"
+record = "species.legacy_052"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "nasa-tp-2002-211556"
+locator = "NASA/TP-2002-211556 Appendix D, species CO, header heat of formation at 298.15 K"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [-110535.196]
+notes = "Header value; the coefficients reproduce it."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "coalgas.nasa.methane.coefficients"
+record = "substance.methane"
+quantity = "nasa9_coefficients"
+unit = "NASA-9 (Cp/R terms a1..a7, b1, b2)"
+source = "nasa-tp-2002-211556"
+locator = "NASA/TP-2002-211556 Appendix D, species CH4; intervals up to 6000 K"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [200.0, 1000.0, -176685.0998, 2786.18102, -12.0257785, 0.0391761929, -3.61905443e-05, 2.026853043e-08, -4.97670549e-12, -23313.1436, 89.0432275, 1000.0, 6000.0, 3730042.76, -13835.01485, 20.49107091, -0.001961974759, 4.72731304e-07, -3.72881469e-11, 1.623737207e-15, 75320.6691, -121.9124889]
+notes = "Groups of 11: T_min, T_max, a1..a7, b1, b2. H includes the heat of formation."
+[properties.validity]
+temperature_k = { min = 200.0, max = 6000.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "coalgas.nasa.methane.formation_enthalpy"
+record = "substance.methane"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "nasa-tp-2002-211556"
+locator = "NASA/TP-2002-211556 Appendix D, species CH4, header heat of formation at 298.15 K"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [-74600.0]
+notes = "Header value; the coefficients reproduce it."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "coalgas.ict3.carbon_monoxide.critical_point"
+record = "species.legacy_052"
+quantity = "critical_point"
+unit = "degC, atm"
+source = "ict-vol3-1928-gases"
+locator = "ICT vol. III p.230, critical point (bold row)"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [-139.0, 35.0]
+notes = "Critical temperature (Celsius) and pressure (atm). The OCR reads CH4 p_c as 46.8; the page image reads 45.8."
+[properties.validity]
+
+[[properties]]
+id = "coalgas.ict3.carbon_monoxide.vapour_pressure"
+record = "species.legacy_052"
+quantity = "vapour_pressure_rows"
+unit = "degC, atm"
+source = "ict-vol3-1928-gases"
+locator = "ICT vol. III p.230, saturation pressures"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [-192.0, 1.0, -190.0, 1.2, -180.0, 3.2, -170.0, 6.7, -160.0, 12.4, -150.0, 20.9, -140.0, 33.2, -139.0, 35.0]
+notes = "Pairs (t, p)."
+[properties.validity]
+
+[[properties]]
+id = "coalgas.ict3.methane.critical_point"
+record = "substance.methane"
+quantity = "critical_point"
+unit = "degC, atm"
+source = "ict-vol3-1928-gases"
+locator = "ICT vol. III p.230, critical point (bold row)"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [-82.1, 45.8]
+notes = "Critical temperature (Celsius) and pressure (atm). The OCR reads CH4 p_c as 46.8; the page image reads 45.8."
+[properties.validity]
+
+[[properties]]
+id = "coalgas.ict3.methane.vapour_pressure"
+record = "substance.methane"
+quantity = "vapour_pressure_rows"
+unit = "degC, atm"
+source = "ict-vol3-1928-gases"
+locator = "ICT vol. III p.230, saturation pressures"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [-161.5, 1.0, -160.0, 1.13, -150.0, 2.35, -140.0, 4.38, -130.0, 7.45, -120.0, 11.84, -110.0, 17.83, -100.0, 25.7, -90.0, 35.9, -82.1, 45.8]
+notes = "Pairs (t, p)."
+[properties.validity]
+
+[[properties]]
+id = "coalgas.ict3.henry.carbon_dioxide"
+record = "species.legacy_015"
+quantity = "henry_constant_rows"
+unit = "degC, mmHg per mole fraction"
+source = "ict-vol3-1928-gases"
+locator = "ICT vol. III p.260, reference (9)"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [0.0, 552600.0, 5.0, 666300.0, 10.0, 791500.0, 15.0, 929700.0, 20.0, 1079000.0, 25.0, 1243000.0]
+notes = "Pairs (t, K), K = p(gas, mmHg) / x(dissolved mole fraction); the 5 degree rows from 0 to 25 C."
+[properties.validity]
+temperature_k = { min = 273.15, max = 298.15 }
+
+[[properties]]
+id = "coalgas.ict3.henry.hydrogen"
+record = "substance.hydrogen"
+quantity = "henry_constant_rows"
+unit = "degC, mmHg per mole fraction"
+source = "ict-vol3-1928-gases"
+locator = "ICT vol. III p.256, references (97, 99, 100)"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [0.0, 44010000.0, 5.0, 46230000.0, 10.0, 48340000.0, 15.0, 50170000.0, 20.0, 51920000.0, 25.0, 53740000.0]
+notes = "Pairs (t, K), K = p(gas, mmHg) / x(dissolved mole fraction); the 5 degree rows from 0 to 25 C."
+[properties.validity]
+temperature_k = { min = 273.15, max = 298.15 }
+
+[[properties]]
+id = "coalgas.ict3.henry.nitrogen"
+record = "species.legacy_054"
+quantity = "henry_constant_rows"
+unit = "degC, mmHg per mole fraction"
+source = "ict-vol3-1928-gases"
+locator = "ICT vol. III p.256, argon-free N2 computed from references (98, 99, 100)"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [0.0, 40890000.0, 5.0, 46090000.0, 10.0, 51680000.0, 15.0, 57040000.0, 20.0, 62170000.0, 25.0, 66860000.0]
+notes = "Pairs (t, K), K = p(gas, mmHg) / x(dissolved mole fraction); the 5 degree rows from 0 to 25 C."
+[properties.validity]
+temperature_k = { min = 273.15, max = 298.15 }
+
+[[properties]]
+id = "coalgas.ict3.henry.carbon_monoxide"
+record = "species.legacy_052"
+quantity = "henry_constant_rows"
+unit = "degC, mmHg per mole fraction"
+source = "ict-vol3-1928-gases"
+locator = "ICT vol. III p.260, references (100, 104)"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [0.0, 26730000.0, 5.0, 30020000.0, 10.0, 33570000.0, 15.0, 37150000.0, 20.0, 40700000.0, 25.0, 44010000.0]
+notes = "Pairs (t, K), K = p(gas, mmHg) / x(dissolved mole fraction); the 5 degree rows from 0 to 25 C."
+[properties.validity]
+temperature_k = { min = 273.15, max = 298.15 }
+
+[[properties]]
+id = "coalgas.ict3.henry.methane"
+record = "substance.methane"
+quantity = "henry_constant_rows"
+unit = "degC, mmHg per mole fraction"
+source = "ict-vol3-1928-gases"
+locator = "ICT vol. III p.260, reference (104)"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [0.0, 16994000.0, 5.0, 19689000.0, 10.0, 22575000.0, 15.0, 25600000.0, 20.0, 28531000.0, 25.0, 31360000.0]
+notes = "Pairs (t, K), K = p(gas, mmHg) / x(dissolved mole fraction); the 5 degree rows from 0 to 25 C."
+[properties.validity]
+temperature_k = { min = 273.15, max = 298.15 }
+
+[[properties]]
+id = "coalgas.ict3.carbon_dioxide.high_pressure_20c"
+record = "species.legacy_015"
+quantity = "gas_solubility_rows"
+unit = "atm, cm3 CO2 (STP) per cm3 solution"
+source = "ict-vol3-1928-gases"
+locator = "ICT vol. III p.260, reference (77), 20 C"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [25.0, 16.33, 30.0, 18.21, 35.0, 20.11, 40.0, 22.02, 45.0, 23.93, 50.0, 25.79, 53.0, 26.87]
+notes = "Pairs (total pressure, volume). A comparison only."
+[properties.validity]
+temperature_k = { min = 293.15, max = 293.15 }
+
+[[properties]]
+id = "coalgas.ict3.copper_liquor.carbon_monoxide"
+record = "material.ammoniacal_copper_liquor"
+quantity = "gas_solubility_rows"
+unit = "degC, mmHg, vol CO (STP) per vol solution"
+source = "ict-vol3-1928-gases"
+locator = "ICT vol. III p.278, reference (83)"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [0.0, 12.0, 4.59, 0.0, 33.0, 8.29, 0.0, 73.0, 11.56, 0.0, 166.0, 14.2, 20.0, 62.0, 3.85, 20.0, 141.0, 6.67, 20.0, 239.0, 9.08, 20.0, 369.0, 11.1, 40.0, 64.0, 1.17, 40.0, 128.0, 1.91, 60.0, 185.0, 0.9, 60.0, 331.0, 1.49]
+notes = "Triples (t, p_CO, v) for the liquor of the composition property."
+[properties.validity]
+temperature_k = { min = 273.15, max = 333.15 }
+
+[[properties]]
+id = "coalgas.ict3.copper_liquor.composition"
+record = "material.ammoniacal_copper_liquor"
+quantity = "liquor_composition"
+unit = "mol/L (Cu, HCOOH, NH3)"
+source = "ict-vol3-1928-gases"
+locator = "ICT vol. III p.278, text above the CO table"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [0.84, 3.04, 6.52]
+notes = "Moles of Cu, HCOOH and NH3 per litre of the liquor."
+[properties.validity]
+
+[[properties]]
+id = "coalgas.ordnance1922.carbon_dioxide.solubility"
+record = "species.legacy_015"
+quantity = "gas_solubility_rows"
+unit = "degC, atm CO2 partial pressure, cu ft CO2 (60 F, 30 inHg) per cu ft water"
+source = "us-ordnance-nitrogen-1922"
+locator = "Report p.110, Table VI"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [0.0, 5.0, 9.2, 0.0, 10.0, 17.1, 0.0, 15.0, 23.6, 0.0, 20.0, 28.6, 0.0, 25.0, 32.5, 0.0, 30.0, 36.0, 12.0, 5.0, 6.5, 12.0, 10.0, 10.3, 12.0, 15.0, 14.5, 12.0, 20.0, 18.2, 12.0, 25.0, 21.6, 12.0, 30.0, 24.8]
+notes = "Triples (t, p_CO2, v); the column head reads CO2 partial pressure."
+[properties.validity]
+temperature_k = { min = 273.15, max = 285.15 }
+
+[[properties]]
+id = "coalgas.greenwood1919.water_gas.composition"
+record = "material.water_gas"
+quantity = "gas_composition"
+unit = "vol% dry (H2, CO, CO2, N2, CH4)"
+source = "greenwood-industrial-gases-1919"
+locator = "Greenwood p.156"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [49.0, 42.0, 4.0, 4.5, 0.5]
+notes = "Approximate percentage composition of water gas."
+[properties.validity]
+
+[[properties]]
+id = "coalgas.greenwood1919.water_gas.coke"
+record = "material.coke"
+quantity = "consumption_rows"
+unit = "ft3 water gas per hour, lb coke per hour"
+source = "greenwood-industrial-gases-1919"
+locator = "Greenwood p.174, Table 22"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [2500.0, 110.0, 8800.0, 350.0, 44000.0, 1700.0]
+notes = "Pairs per plant size; the coke's composition and the gas volume's temperature are not given."
+[properties.validity]

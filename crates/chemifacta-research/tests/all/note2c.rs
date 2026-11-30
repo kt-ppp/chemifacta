@@ -658,7 +658,7 @@ fn lineage_is_deterministic_and_renumbers_containers() {
 #[test]
 fn every_instrument_is_in_the_table() {
     use chemifacta_lab::{
-        ammonia_recovery as ammonia, chlor_alkali, dyeing, electro, fertilizer, glass,
+        ammonia_recovery as ammonia, chlor_alkali, coal_gas, dyeing, electro, fertilizer, glass,
         high_pressure, lime, metallurgy, nitric, organic, petroleum, preheater, rubber, salt_lake,
         soap, sulfuric_acid as acid,
     };
@@ -670,6 +670,7 @@ fn every_instrument_is_in_the_table() {
         preheater::mother_liquor_lab(1).unwrap().record(),
         preheater::standard_sample_lab(1).unwrap().record(),
         chlor_alkali::chlor_alkali_lab(1).unwrap().record(),
+        coal_gas::coal_gas_lab(1).unwrap().record(),
         dyeing::dyeing_lab(1).unwrap().record(),
         electro::electro_lab(1).unwrap().record(),
         electro::panel_lab(1).unwrap().record(),
@@ -693,6 +694,8 @@ fn every_instrument_is_in_the_table() {
     let derived = derived_readings();
     assert!(derived.len() > 25, "{derived:?}");
     ids.extend(derived);
+    // The scan does not see names taken from an array.
+    ids.insert(coal_gas::CARBON_MONOXIDE_FRACTION.to_owned());
     // The central bench's own instruments.
     ids.extend(["balance", "thermometer", "ph-meter", "volume-meter"].map(str::to_owned));
     // The scan also picks up the bottles those readings name.
@@ -710,6 +713,7 @@ fn every_instrument_is_in_the_table() {
         hp::HEMPEL_AFTER_COMBUSTION,
         hp::HEMPEL_AFTER_PYROGALLOL,
         hp::HEMPEL_SAMPLE,
+        coal_gas::HEMPEL_AFTER_CUPROUS,
     ];
     let unknown: Vec<&String> = ids
         .iter()

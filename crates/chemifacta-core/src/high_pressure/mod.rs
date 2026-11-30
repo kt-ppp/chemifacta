@@ -11,13 +11,17 @@
 //! - ammonia condensed from the gas ([`separation`]) and the recycle loop
 //!   with purge and leaks ([`synthesis_loop`]);
 //! - HP1d: the ammonia works' flows per mole of electrolysis hydrogen
-//!   ([`plant`]).
+//!   ([`plant`]);
+//! - HP1f: synthesis gas from coke: the generators, the carbon monoxide
+//!   shift, the water wash for carbon dioxide and the copper liquor
+//!   ([`coal_gas`]).
 //!
 //! No research flag changes whether anything reacts: research changes which
 //! catalyst and apparatus the player has. Amounts are moles, SI units
 //! otherwise. Every step conserves elements and energy (heat and work are
 //! reported). Outside a model's range the step is refused with a code.
 
+pub mod coal_gas;
 pub mod compression;
 pub mod eos;
 pub mod params;
@@ -54,10 +58,13 @@ pub enum Gas {
     Ammonia,
     Water,
     CarbonDioxide,
+    /// HP1f: coal synthesis gas.
+    CarbonMonoxide,
+    Methane,
 }
 
 impl Gas {
-    pub const ALL: [Gas; 7] = [
+    pub const ALL: [Gas; 9] = [
         Gas::Hydrogen,
         Gas::Nitrogen,
         Gas::Argon,
@@ -65,6 +72,8 @@ impl Gas {
         Gas::Ammonia,
         Gas::Water,
         Gas::CarbonDioxide,
+        Gas::CarbonMonoxide,
+        Gas::Methane,
     ];
 
     pub fn formula(self) -> &'static str {
@@ -76,6 +85,8 @@ impl Gas {
             Gas::Ammonia => "NH3",
             Gas::Water => "H2O",
             Gas::CarbonDioxide => "CO2",
+            Gas::CarbonMonoxide => "CO",
+            Gas::Methane => "CH4",
         }
     }
 
@@ -89,6 +100,8 @@ impl Gas {
             Gas::Ammonia => "species.legacy_032",
             Gas::Water => "species.legacy_002",
             Gas::CarbonDioxide => "species.legacy_015",
+            Gas::CarbonMonoxide => "species.legacy_052",
+            Gas::Methane => "substance.methane",
         }
     }
 }
@@ -104,6 +117,16 @@ pub struct Gases {
     pub ammonia: f64,
     pub water: f64,
     pub carbon_dioxide: f64,
+    /// HP1f. Left out of records when zero, so the HP1b and HP1d records
+    /// stay as they were.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub carbon_monoxide: f64,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub methane: f64,
+}
+
+pub(crate) fn is_zero(x: &f64) -> bool {
+    *x == 0.0
 }
 
 impl Gases {
@@ -116,6 +139,8 @@ impl Gases {
             Gas::Ammonia => self.ammonia,
             Gas::Water => self.water,
             Gas::CarbonDioxide => self.carbon_dioxide,
+            Gas::CarbonMonoxide => self.carbon_monoxide,
+            Gas::Methane => self.methane,
         }
     }
 
@@ -128,6 +153,8 @@ impl Gases {
             Gas::Ammonia => &mut self.ammonia,
             Gas::Water => &mut self.water,
             Gas::CarbonDioxide => &mut self.carbon_dioxide,
+            Gas::CarbonMonoxide => &mut self.carbon_monoxide,
+            Gas::Methane => &mut self.methane,
         }
     }
 
@@ -267,6 +294,14 @@ pub enum Refusal {
     NoGas,
     InertsAccumulate,
     NotConverged,
+    /// HP1f: carbon monoxide above what the synthesis catalyst takes.
+    CarbonMonoxide,
+    /// HP1f: the shift bed's exit would pass its highest temperature.
+    ShiftOverheats,
+    /// HP1f: steam per volume of dry gas outside the model's range.
+    SteamRange,
+    /// HP1f: the copper liquor cannot take up the carbon monoxide.
+    CopperLiquorShort,
 }
 
 impl Refusal {
@@ -289,6 +324,10 @@ impl Refusal {
             Refusal::NoGas => "no_gas",
             Refusal::InertsAccumulate => "inerts_accumulate",
             Refusal::NotConverged => "unsolved",
+            Refusal::CarbonMonoxide => "carbon_monoxide",
+            Refusal::ShiftOverheats => "shift_overheats",
+            Refusal::SteamRange => "steam_range",
+            Refusal::CopperLiquorShort => "copper_liquor_short",
         }
     }
 
@@ -311,6 +350,10 @@ impl Refusal {
             Refusal::NoGas,
             Refusal::InertsAccumulate,
             Refusal::NotConverged,
+            Refusal::CarbonMonoxide,
+            Refusal::ShiftOverheats,
+            Refusal::SteamRange,
+            Refusal::CopperLiquorShort,
         ]
         .into_iter()
         .find(|r| r.code() == code)
