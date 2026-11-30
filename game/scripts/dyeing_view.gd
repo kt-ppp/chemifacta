@@ -17,6 +17,7 @@ const SavedText = preload("res://scripts/saved_text.gd")
 const Metallurgy = preload("res://scripts/metallurgy_panel.gd")
 const Readings = preload("res://scripts/elec_panel.gd")
 const Bar = preload("res://scripts/sandbox_bar.gd")
+const WorksPanel = preload("res://scripts/works_panel.gd")
 
 const KEEP := ["DyeSamplesScroll", "DyeOperationsScroll", "DyeNotebookScroll"]
 ## A cloth choice's first item: the newest cut cloth when the work is done
@@ -905,6 +906,40 @@ func _notebook_result(response: Dictionary) -> Dictionary:
 	status.text = "" if response.get("ok", false) else str(response.get("error", {}).get("message", ""))
 	refresh()
 	return response
+
+
+# --- 「実験台へ送る」 (ORG1f-2) -------------------------------------------------
+
+## Why the dyeing bench cannot take a works' paste now ("" when it can): a
+## pending work is delivered only onto the bench as it was (the petroleum
+## bench's sentence).
+static func send_refusal() -> String:
+	return str(TranslationServer.translate("petroleum_lab.refusal.bench")) if not Work.pending(KEY).is_empty() else ""
+
+
+## Carries `grams` of the region's alizarin paste to the bench; the
+## warehouse's paste leaves only if the bench takes it.
+static func send_paste(region: int, grams: int) -> Dictionary:
+	if not send_refusal().is_empty():
+		return {"ok": false, "error": {"kind": "works", "code": "bench"}}
+	var reply: Dictionary = SandboxWorkspace.session.send_alizarin_paste_to_bench_in(
+		RegionWorkspace.session, region, grams, NotebookWorkspace.ensure_dyeing())
+	if reply.get("ok", false):
+		RegionWorkspace.refresh_view()
+		SandboxWorkspace.changed.emit()
+	return reply
+
+
+## 「アリザリンのペースト（20 %） %s g を実験台へ送りました。」.
+static func paste_sent_text(reply: Dictionary) -> String:
+	return str(TranslationServer.translate("petroleum_lab.sent")) % [str(TranslationServer.translate("dyeing_panel.name.alizarin_paste")), Bar.grouped(str(int(reply.get("grams", 0))))]
+
+
+## The catalog sentence of a refused send.
+static func paste_send_error_text(reply: Dictionary) -> String:
+	if str((reply.get("error", {}) as Dictionary).get("code", "")) == "bench":
+		return str(TranslationServer.translate("petroleum_lab.refusal.bench"))
+	return WorksPanel.error_text(reply)
 
 
 static func record_is_dyeing(record: Dictionary) -> bool:

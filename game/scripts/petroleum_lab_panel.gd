@@ -1319,6 +1319,15 @@ static func send_error_text(response: Dictionary) -> String:
 ## `id`'s tank; `rock`: pit `id`'s pile; `acid`: lead-chamber works `id`'s
 ## warehouse) of `region`. `done` takes the reply.
 static func open_send_dialog(host: Node, region: int, kind: String, id: int, held_kg: float, done: Callable) -> ConfirmationDialog:
+	return open_amount_dialog(host, held_kg, send_refusal(),
+		func(grams: int) -> Dictionary: return send_to_bench(region, kind, id, grams), done)
+
+
+## 「実験台へ送る」: the amount (g) of `held_kg` to send. `refusal` is why the
+## bench cannot take a sample now ("" when it can); `send` carries the grams
+## and `done` takes its reply. Also used by the dyeing bench's paste
+## (ORG1f-2).
+static func open_amount_dialog(host: Node, held_kg: float, refusal: String, send: Callable, done: Callable) -> ConfirmationDialog:
 	var dialog := ConfirmationDialog.new()
 	dialog.name = "SendToBenchDialog"
 	dialog.title = _t("petroleum_lab.send")
@@ -1341,14 +1350,14 @@ static func open_send_dialog(host: Node, region: int, kind: String, id: int, hel
 	amount.value = minf(500.0, amount.max_value)
 	amount.custom_minimum_size.x = 200
 	row.add_child(amount)
-	var refused := View.label(send_refusal(), "DangerLabel", true)
+	var refused := View.label(refusal, "DangerLabel", true)
 	refused.name = "SendToBenchRefusal"
 	refused.custom_minimum_size.x = 360
 	refused.visible = not refused.text.is_empty()
 	form.add_child(refused)
 	dialog.get_ok_button().disabled = refused.visible
 	dialog.confirmed.connect(func():
-		done.call(send_to_bench(region, kind, id, int(round(amount.value))))
+		done.call(send.call(int(round(amount.value))))
 		dialog.queue_free())
 	dialog.canceled.connect(dialog.queue_free)
 	host.add_child(dialog)

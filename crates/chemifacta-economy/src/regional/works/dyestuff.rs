@@ -266,6 +266,52 @@ fn molar_kg(formula: &str) -> Result<f64> {
     dye::molar_mass(formula, elements()?).map_err(error)
 }
 
+/// ORG1f-2: what a tar distillery's day makes of 1 kg of a tar, as the
+/// works' day works it out (for the location comparison).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TarReference {
+    /// Crude anthracene (40 %), kg.
+    pub crude_kg: f64,
+    /// A kg of the crude: its anthracene, mol, and the heat of the rest, J.
+    pub anthracene_mol_per_crude_kg: f64,
+    pub rest_j_per_crude_kg: f64,
+    /// The stills' heat the day's heavy oil and pitch do not give, J.
+    pub still_coal_j: f64,
+    /// The condensers' once-through cooling water, kg.
+    pub water_kg: f64,
+}
+
+pub fn tar_reference(tar: &Lot) -> Result<TarReference> {
+    let e = elements()?;
+    let kg = lot_kg(tar)?;
+    let cuts = dye::distill_tar(&tar.scaled(1.0 / kg), e).map_err(error)?;
+    let efficiency = dye::settings().map_err(error)?.tar_works.furnace_efficiency;
+    let mut left_j = cuts.heat_j / efficiency;
+    for lot in [&cuts.heavy_oil, &cuts.pitch] {
+        left_j = (left_j - lot_kg(lot)? * fuel_j_per_kg(lot)?).max(0.0);
+    }
+    let rise = plant_params().map_err(error)?.works.cooling_water_rise_k;
+    let crude_kg = lot_kg(&cuts.crude)?;
+    let (anthracene_mol, rest) = dye::crude_parts(&cuts.crude, e).map_err(error)?;
+    let (_, rest_lot) = take_formula(cuts.crude.clone(), "C14H10");
+    let rest_j = if rest.is_empty() {
+        0.0
+    } else {
+        lot_kg(&rest_lot)? * fuel_j_per_kg(&rest_lot)?
+    };
+    ensure(
+        crude_kg > 0.0 && anthracene_mol > 0.0,
+        "tar without anthracene",
+    )?;
+    Ok(TarReference {
+        crude_kg,
+        anthracene_mol_per_crude_kg: anthracene_mol / crude_kg,
+        rest_j_per_crude_kg: rest_j / crude_kg,
+        still_coal_j: left_j,
+        water_kg: cuts.condenser_j / (WATER_J_PER_KG_K * rise),
+    })
+}
+
 /// The chemicals of a pool as an integer environmental stock.
 fn pool_stock(pool: &Pool) -> Result<Stock> {
     let mut entries = Vec::new();

@@ -142,6 +142,9 @@ func _get_tooltip(at_position: Vector2) -> String:
 			if int(item.id) == int(hit.id):
 				if not item.has("total_cost_per_t"):
 					return tr("location_map.get_tooltip.text") % [int(item.id), float(item.x_m)/1000.0, float(item.z_m)/1000.0]
+				# ORG1f-2: the dye comparison's, per kg of alizarin.
+				if bool(item.get("unit_kg", false)):
+					return "%s\n%s" % [tr("location_study.render_stage.selected_title_text_2") % [int(item.id), tr("location_study.build_controls.dyestuff"), float(item.x_m)/1000.0, float(item.z_m)/1000.0], tr("location_study.dyestuff.total") % Bar.grouped(str(roundi(float(item.total_cost_per_t))))]
 				var code := str(item.get("route", ""))
 				var route_label := tr("RUST_INDUSTRY_ROUTE_SALTWORKS") if code == "saltworks" else (tr("RUST_INDUSTRY_ROUTE_LEAD_CHAMBER") if code == "lead_chamber" else (tr("location_map.get_tooltip.text_3") if code == "leblanc" else tr("location_map.get_tooltip.text_4")))
 				return tr("location_map.get_tooltip.text_2") % [int(item.id), route_label,Bar.grouped(str(roundi(float(item.total_cost_per_t)))),float(item.x_m)/1000.0,float(item.z_m)/1000.0]

@@ -90,6 +90,8 @@ var ammonia_build_button: Button
 var nitric_build_button: Button
 ## PET1d: 「この場所に製油所を建てる」「この場所に乾留工場を建てる」.
 var petroleum_build_button: Button
+## ORG1f-2: 「この場所にアリザリン工場を建てる」.
+var dyestuff_build_button: Button
 ## ACID2d-2: 「この場所に過リン酸石灰工場を建てる」「この場所に硫安工場を建てる」.
 var fertilizer_build_button: Button
 var _iron_ticket := -1
@@ -266,6 +268,7 @@ func _build_controls(parent: Node) -> void:
 		View.add_option(route, tr("location_study.build_controls.nitric_oxidation"), "nitric_oxidation")
 		View.add_option(route, tr("location_study.build_controls.petroleum_lamp_oil"), "petroleum_lamp_oil")
 		View.add_option(route, tr("location_study.build_controls.petroleum_shale_oil"), "petroleum_shale_oil")
+		View.add_option(route, tr("location_study.build_controls.dyestuff"), "dyestuff")
 	_build_lead_controls(rows)
 	_build_saltworks_controls(rows)
 	_build_iron_controls(rows)
@@ -509,9 +512,13 @@ func nitric_mode() -> bool:
 func petroleum_mode() -> bool:
 	return route != null and str(View.value(route)).begins_with("petroleum_")
 
-## The works comparisons computed off the main thread (iron, glass, lime, soap, fertilizer, caustic soda, ammonia, nitric acid, petroleum).
+## ORG1f-2: 「染料（合成アリザリン）」, per kg of alizarin.
+func dyestuff_mode() -> bool:
+	return route != null and str(View.value(route)) == "dyestuff"
+
+## The works comparisons computed off the main thread (iron, glass, lime, soap, fertilizer, caustic soda, ammonia, nitric acid, petroleum, dye).
 func works_mode() -> bool:
-	return iron_mode() or kiln_mode() or soap_mode() or fertilizer_mode() or caustic_mode() or ammonia_mode() or nitric_mode() or petroleum_mode()
+	return iron_mode() or kiln_mode() or soap_mode() or fertilizer_mode() or caustic_mode() or ammonia_mode() or nitric_mode() or petroleum_mode() or dyestuff_mode()
 
 ## CER1d: 「窯：るつぼ窯」 before research, 「窯：蓄熱式」 after (glass only).
 func _sync_kiln_label() -> void:
@@ -627,7 +634,8 @@ func _sync_route() -> void:
 	var ammonia := ammonia_mode()
 	var nitric := nitric_mode()
 	var oil := petroleum_mode()
-	var special := lead or sw or iron or kiln or soap or fert or caustic or ammonia or nitric or oil
+	var dye := dyestuff_mode()
+	var special := lead or sw or iron or kiln or soap or fert or caustic or ammonia or nitric or oil or dye
 	if lead_controls != null: lead_controls.visible = lead
 	if saltworks_controls != null: saltworks_controls.visible = sw
 	if iron_controls != null: iron_controls.visible = iron
@@ -635,7 +643,8 @@ func _sync_route() -> void:
 	if soda_controls != null: soda_controls.visible = not special
 	# HP1d: the ammonia comparison takes the same power choice.
 	if elec_controls != null: elec_controls.visible = caustic or ammonia
-	if build_button != null: build_button.visible = not (iron or kiln or soap or fert or caustic or ammonia or nitric or oil)
+	if build_button != null: build_button.visible = not (iron or kiln or soap or fert or caustic or ammonia or nitric or oil or dye)
+	if dyestuff_build_button != null: dyestuff_build_button.visible = dye
 	if nitric_build_button != null: nitric_build_button.visible = nitric
 	if petroleum_build_button != null:
 		petroleum_build_button.visible = oil
@@ -663,7 +672,8 @@ func _sync_route() -> void:
 		if caustic: notice.text = tr("location_study.build_ui.notice_caustic")
 		if ammonia: notice.text = tr("location_study.build_ui.notice_ammonia_synthesis")
 		# HP1e-2: no notice of its own; the costs' unit note stands with them.
-		if nitric: notice.text = ""
+		# ORG1f-2: nor the dye comparison; its design text carries the note.
+		if nitric or dye: notice.text = ""
 		if oil: notice.text = tr("location_study.build_ui.notice_lamp_oil") if str(View.value(route)) == "petroleum_lamp_oil" else tr("location_study.build_ui.notice_shale_oil")
 		if fert: notice.text = tr("location_study.build_ui.notice_superphosphate") if str(View.value(route)) == "superphosphate" else tr("location_study.build_ui.notice_ammonium_sulfate")
 	if comparison != null: comparison.visible = not (lead or sw)
@@ -755,6 +765,9 @@ func _build_details(parent: Node) -> void:
 	petroleum_build_button = View.button(rows, tr("location_study.build_details.refinery_button"), request_petroleum_build)
 	petroleum_build_button.name = "LocationPetroleumBuild"
 	petroleum_build_button.visible = false
+	dyestuff_build_button = View.button(rows, tr("location_study.dyestuff.build"), request_dyestuff_build)
+	dyestuff_build_button.name = "LocationDyestuffBuild"
+	dyestuff_build_button.visible = false
 	fertilizer_build_button = View.button(rows, tr("location_study.build_details.superphosphate_button"), request_fertilizer_build)
 	fertilizer_build_button.name = "LocationFertilizerBuild"
 	fertilizer_build_button.visible = false
@@ -973,6 +986,7 @@ func _set_computing(on: bool) -> void:
 	if ammonia_build_button != null: ammonia_build_button.disabled = on or selected().is_empty()
 	if nitric_build_button != null: nitric_build_button.disabled = on or selected().is_empty()
 	if petroleum_build_button != null: petroleum_build_button.disabled = on or selected().is_empty()
+	if dyestuff_build_button != null: dyestuff_build_button.disabled = on or selected().is_empty()
 	if fertilizer_build_button != null: fertilizer_build_button.disabled = on or selected().is_empty()
 
 func _accept_comparison(next: Dictionary, started: int) -> void:
@@ -1158,6 +1172,17 @@ func request_petroleum_build() -> Dictionary:
 	get_tree().change_scene_to_file("res://scenes/region_map.tscn")
 	return request
 
+## ORG1f-2 「この場所にアリザリン工場を建てる」 opens the map's build form at
+## the chosen point (the form's default size).
+func request_dyestuff_build() -> Dictionary:
+	var item := selected()
+	if item.is_empty() or not dyestuff_mode(): return {}
+	var request := {"kind": "alizarin_works"}
+	RegionWorkspace.selected = Vector2(float(item.x_m), float(item.z_m))
+	RegionWorkspace.pending_works = request
+	get_tree().change_scene_to_file("res://scenes/region_map.tscn")
+	return request
+
 ## ACID2d-2: 「この場所に過リン酸石灰工場を建てる」 / 「この場所に硫安工場を建てる」.
 func request_fertilizer_build() -> Dictionary:
 	var item := selected()
@@ -1193,6 +1218,8 @@ func _start_iron(started: int) -> void:
 		begun = SandboxWorkspace.session.call("start_compare_nitric_in", RegionWorkspace.session, RegionWorkspace.region, str(View.value(route)).trim_prefix("nitric_"))
 	elif petroleum_mode():
 		begun = SandboxWorkspace.session.call("start_compare_petroleum_in", RegionWorkspace.session, RegionWorkspace.region, str(View.value(route)).trim_prefix("petroleum_"))
+	elif dyestuff_mode():
+		begun = SandboxWorkspace.session.call("start_compare_dyestuff_in", RegionWorkspace.session, RegionWorkspace.region)
 	elif fertilizer_mode():
 		var fert: Variant = NotebookWorkspace.ensure_fertilizer()
 		begun = SandboxWorkspace.session.call("start_compare_fertilizer_in", RegionWorkspace.session, RegionWorkspace.region, str(View.value(route)), lab, fert)
@@ -1240,7 +1267,7 @@ func _accept_iron(compared: Dictionary, started: int) -> void:
 	var unestimated := bool(compared.get("unestimated", false))
 	var limits: Variant = compared.get("limits")
 	if limits is Dictionary: iron_limits = limits
-	if not kiln_mode() and not soap_mode() and not fertilizer_mode() and not caustic_mode() and not ammonia_mode() and not nitric_mode() and not petroleum_mode(): iron_ambient_c = float(compared.get("before", {}).get("blast_c", iron_ambient_c))
+	if not kiln_mode() and not soap_mode() and not fertilizer_mode() and not caustic_mode() and not ammonia_mode() and not nitric_mode() and not petroleum_mode() and not dyestuff_mode(): iron_ambient_c = float(compared.get("before", {}).get("blast_c", iron_ambient_c))
 	result = {"ok": true, "map": map_data, "before": iron_stage(compared.get("before", {}), code, unestimated), "after": iron_stage(compared.get("after", {}), code, unestimated), "economics_available": true}
 	if stage_key not in ["before", "after"]: stage_key = "after"
 	_sync_iron_blast()
@@ -1283,6 +1310,9 @@ static func iron_stage(view: Dictionary, code: String, unestimated: bool) -> Dic
 	var candidates := []
 	var best: Variant = null
 	var best_item := {}
+	# ORG1f-2: the dye comparison is per kg of alizarin: the screen's cost keys
+	# hold the study's unit (`unit_kg`).
+	var per_kg := code == "dyestuff"
 	for site: Dictionary in view.get("sites", []):
 		var item := {"id": int(site.candidate_id), "x_m": float(site.x_m), "z_m": float(site.z_m), "route": code}
 		if site.get("unestimated", true):
@@ -1290,11 +1320,14 @@ static func iron_stage(view: Dictionary, code: String, unestimated: bool) -> Dic
 			if site.has("unestimated_water"): item["unestimated_water"] = bool(site.unestimated_water)
 			# HP1f-1.1: a coal point short of something of its own is a cross
 			# on the map; 「？」 stays for an analysis not yet made.
-			if code == "ammonia_coal" and str(view.get("unestimated_reason", "")) != "coke":
+			if (code == "ammonia_coal" and str(view.get("unestimated_reason", "")) != "coke") or (per_kg and str(view.get("unestimated_reason", "")) != "no_tar_source"):
 				item["site_shortage"] = str(site.get("shortage", ""))
 				item["water_t_per_day"] = float(site.get("water_t_per_day", 0.0))
 		else:
-			item["total_cost_per_t"] = float(site.total_cost_per_t)
+			item["total_cost_per_t"] = float(site.total_cost_per_kg if per_kg else site.total_cost_per_t)
+			if per_kg:
+				item["unit_kg"] = true
+				item["kg_per_day"] = float(site.kg_per_day)
 			item["iron_groups"] = site.get("iron_groups", {})
 			item["slag_t_per_t"] = float(site.get("slag_t_per_t", 0.0))
 			# CER1d.1: the kiln's cheapest fuel there (its build request); FAT1d: blend & hardness; ACID2d-2: feedstock/fuel.
@@ -1319,13 +1352,13 @@ static func iron_stage(view: Dictionary, code: String, unestimated: bool) -> Dic
 			var flows := []
 			for leg: Dictionary in site.get("transport", []):
 				# CER1d: the product's haul to the city is an outgoing leg.
-				flows.append({"material": str(leg.material), "kg_per_t": float(leg.kg_per_t), "distance_km": float(leg.distance_km), "cost_per_t": float(leg.cost_per_t), "direction": "outgoing" if bool(leg.get("outgoing", false)) else "incoming", "points": []})
+				flows.append({"material": str(leg.material), "kg_per_t": float(leg.kg_per_kg if per_kg else leg.kg_per_t), "distance_km": float(leg.distance_km), "cost_per_t": float(leg.cost_per_kg if per_kg else leg.cost_per_t), "direction": "outgoing" if bool(leg.get("outgoing", false)) else "incoming", "points": []})
 			item["flows"] = flows
 			if best == null:
 				best = item.id
 				best_item = item
 		candidates.append(item)
-	return {"candidates": candidates, "best_id": best, "best": best_item if best != null else null, "iron": true, "kiln": code in ["glass", "lime"], "soap": code == "soap", "fertilizer": code in ["superphosphate", "ammonium_sulfate"], "caustic": code == "caustic_soda", "ammonia": code in ["ammonia_synthesis", "ammonia_coal"], "ammonia_coal": code == "ammonia_coal", "nitric": code.begins_with("nitric_"), "petroleum": code.begins_with("petroleum_"), "unestimated_reason": str(view.get("unestimated_reason", "")), "unestimated": unestimated, "blast_c": float(view.get("blast_c", 0.0))}
+	return {"candidates": candidates, "best_id": best, "best": best_item if best != null else null, "iron": true, "kiln": code in ["glass", "lime"], "soap": code == "soap", "fertilizer": code in ["superphosphate", "ammonium_sulfate"], "caustic": code == "caustic_soda", "ammonia": code in ["ammonia_synthesis", "ammonia_coal"], "ammonia_coal": code == "ammonia_coal", "nitric": code.begins_with("nitric_"), "petroleum": code.begins_with("petroleum_"), "dyestuff": per_kg, "unestimated_reason": str(view.get("unestimated_reason", "")), "unestimated": unestimated, "blast_c": float(view.get("blast_c", 0.0))}
 
 func _best_id(stage: Dictionary) -> int:
 	return int(stage.best_id) if stage.get("best_id") != null else (int(stage.candidates[0].id) if not stage.get("candidates", []).is_empty() else -1)
@@ -1369,6 +1402,7 @@ func _render_stage() -> void:
 	if ammonia_build_button != null: ammonia_build_button.disabled = item.is_empty() or computing
 	if nitric_build_button != null: nitric_build_button.disabled = item.is_empty() or computing
 	if petroleum_build_button != null: petroleum_build_button.disabled = item.is_empty() or computing
+	if dyestuff_build_button != null: dyestuff_build_button.disabled = item.is_empty() or computing
 	if fertilizer_build_button != null: fertilizer_build_button.disabled = item.is_empty() or computing
 	_render_intakes(item)
 	_render_investment(_intake_quote)
@@ -1405,11 +1439,13 @@ func _render_stage() -> void:
 			elif bool(stage.get("ammonia", false)): legend.text = ammonia_unestimated_text(stage, item)
 			elif bool(stage.get("nitric", false)): legend.text = tr("location_study.nitric.unestimated")
 			elif bool(stage.get("petroleum", false)): legend.text = petroleum_unestimated_text(stage, item)
+			elif bool(stage.get("dyestuff", false)): legend.text = dyestuff_unestimated_text(stage, item)
 			elif iron: legend.text = fertilizer_unestimated_text(stage, item) if bool(stage.get("fertilizer", false)) else (tr("location_study.soap.unestimated_water") if bool(stage.get("soap", false)) else (kiln_unestimated_text(item) if bool(stage.get("kiln", false)) else tr("location_study.iron.unestimated")))
 			else: legend.text = _unestimated_legend(stage, tr("location_study.render_stage.legend_unestimated"))
 		return
 	selected_title.text = tr("location_study.render_stage.selected_title_text_3") % [int(item.id),_route_name(item),tr("location_study.render_stage.text") if int(item.id)==_best_id(stage) else "",float(item.x_m)/1000,float(item.z_m)/1000]
-	selected_total.text = tr("location_study.render_stage.selected_total_text_2") % whole_silver(float(item.total_cost_per_t))
+	var unit_kg := bool(item.get("unit_kg", false))
+	selected_total.text = tr("location_study.dyestuff.total" if unit_kg else "location_study.render_stage.selected_total_text_2") % whole_silver(float(item.total_cost_per_t))
 	chart.visible = true
 	chart.set_costs(item)
 	# The lead chamber's comparison has no energy ledger; saltworks shows its pond area.
@@ -1418,15 +1454,18 @@ func _render_stage() -> void:
 	elif bool(stage.get("ammonia", false)): energy.text = ammonia_design_text(item)
 	elif bool(stage.get("nitric", false)): energy.text = nitric_design_text(item)
 	elif bool(stage.get("petroleum", false)): energy.text = petroleum_design_text(item)
+	elif bool(stage.get("dyestuff", false)): energy.text = dyestuff_design_text(item)
 	elif iron: energy.text = (tr("location_study.soap.hardness_line") % ("%.1f" % float(item.get("water_hardness_mg_l", 0.0)))) if bool(stage.get("soap", false)) else ("" if (bool(stage.get("kiln", false)) or bool(stage.get("fertilizer", false))) else tr("location_study.iron.slag") % ("%.2f" % float(item.get("slag_t_per_t", 0.0))))
 	elif sw: energy.text = tr("location_study.saltworks.pond_area") % Bar.area_text(float(item.get("pond_area_m2", 0.0)))
 	elif lead: energy.text = ""
 	else: energy.text = tr("location_study.render_stage.energy_text_2") % [float(item.energy_gj_per_t),float(item.co2_kg_per_t)]
 	var lines := PackedStringArray()
 	for flow: Dictionary in item.get("flows",[]):
-		lines.append(tr("location_study.render_stage.text_2") % [_material_name(str(flow.get("material",""))),Bar.grouped("%.1f" % float(flow.get("kg_per_t",0))),float(flow.get("distance_km",0)),whole_silver(float(flow.get("cost_per_t",0)))])
+		# ORG1f-2: per kg of alizarin the hauls are small, so with decimals.
+		if unit_kg: lines.append(tr("location_study.dyestuff.flow") % [_material_name(str(flow.get("material",""))),Bar.mass_number(float(flow.get("kg_per_t",0))),float(flow.get("distance_km",0)),Bar.mass_number(float(flow.get("cost_per_t",0)))])
+		else: lines.append(tr("location_study.render_stage.text_2") % [_material_name(str(flow.get("material",""))),Bar.grouped("%.1f" % float(flow.get("kg_per_t",0))),float(flow.get("distance_km",0)),whole_silver(float(flow.get("cost_per_t",0)))])
 	flow_details.text = "\n".join(lines)
-	legend.text = _unestimated_legend(stage, tr("location_study.render_stage.legend_text_2") % [Bar.grouped("%.0f" % map.minimum_cost),Bar.grouped("%.0f" % map.maximum_cost)])
+	legend.text = _unestimated_legend(stage, tr("location_study.dyestuff.legend" if unit_kg else "location_study.render_stage.legend_text_2") % [Bar.grouped("%.0f" % map.minimum_cost),Bar.grouped("%.0f" % map.maximum_cost)])
 
 ## ELEC2d: the estimate's engine, cells, chamber and direct current (a water
 ## wheel's head and flow), in the build forms' words.
@@ -1451,15 +1490,19 @@ static func ammonia_unestimated_text(stage: Dictionary, item: Dictionary) -> Str
 	if bool(stage.get("ammonia_coal", false)):
 		if str(stage.get("unestimated_reason", "")) == "coke":
 			return str(TranslationServer.translate("location_study.ammonia_coal.unestimated"))
-		match str(item.get("site_shortage", "")):
-			"water":
-				return str(TranslationServer.translate("location_study.ammonia_coal.no_water")) % Bar.grouped("%.0f" % float(item.get("water_t_per_day", 0.0)))
-			"road":
-				return str(TranslationServer.translate("location_study.ammonia_coal.no_road"))
-			"no_place":
-				return str(TranslationServer.translate("location_study.ammonia_coal.no_place"))
-		return ""
+		return site_shortage_text(item)
 	return str(TranslationServer.translate("location_study.ammonia_synthesis.unestimated"))
+
+## HP1f-1.1: why a point lacks its own water, road or ground.
+static func site_shortage_text(item: Dictionary) -> String:
+	match str(item.get("site_shortage", "")):
+		"water":
+			return str(TranslationServer.translate("location_study.ammonia_coal.no_water")) % Bar.grouped("%.0f" % float(item.get("water_t_per_day", 0.0)))
+		"road":
+			return str(TranslationServer.translate("location_study.ammonia_coal.no_road"))
+		"no_place":
+			return str(TranslationServer.translate("location_study.ammonia_coal.no_place"))
+	return ""
 
 ## HP1f-1.1: the coal comparison's works at one tonne a day: the gas's
 ## source, its power house (an electric drive's), its coke and boiler coal,
@@ -1517,6 +1560,21 @@ static func nitric_design_text(item: Dictionary) -> String:
 	lines.append(t.call("works.nitric.rate") % Bar.mass_number(float(design.kg_per_day)))
 	lines.append("%s · %s" % [t.call("works.nitric.towers") % int(design.towers), t.call("works.nitric.water") % int(design.water_c)])
 	return "\n".join(lines)
+
+## ORG1f-2: why the dye comparison has no cost at `item`'s point: no source of
+## tar, or the point's own water, road or ground (HP1f-1.1's sentences).
+static func dyestuff_unestimated_text(stage: Dictionary, item: Dictionary) -> String:
+	if str(stage.get("unestimated_reason", "")) == "no_tar_source":
+		return str(TranslationServer.translate("location_study.dyestuff.unestimated"))
+	return site_shortage_text(item)
+
+
+## ORG1f-2: 「アリザリン 1 kg あたり（色素）」, the compared works' size in the
+## build form's words, and the crude's haul.
+static func dyestuff_design_text(item: Dictionary) -> String:
+	var t := func(key: String) -> String: return str(TranslationServer.translate(key))
+	return "\n".join(PackedStringArray([t.call("location_study.dyestuff.per_kg"), t.call("works.alizarin.rate") % Bar.mass_number(float(item.get("kg_per_day", 0.0))), t.call("location_study.dyestuff.note_crude")]))
+
 
 ## PET1d: why a petroleum comparison has no cost.
 static func petroleum_unestimated_text(stage: Dictionary, item: Dictionary) -> String:
@@ -1576,6 +1634,12 @@ func _render_recovery_note(stage: Dictionary, item: Dictionary) -> void:
 		# PET1d: why there is no cost.
 		if not item.is_empty() and item.get("unestimated", false):
 			recovery_note.text = petroleum_unestimated_text(stage, item)
+		recovery_note.visible = not recovery_note.text.is_empty()
+		return
+	if bool(stage.get("dyestuff", false)):
+		# ORG1f-2: why there is no cost.
+		if not item.is_empty() and item.get("unestimated", false):
+			recovery_note.text = dyestuff_unestimated_text(stage, item)
 		recovery_note.visible = not recovery_note.text.is_empty()
 		return
 	if bool(stage.get("nitric", false)):
@@ -1663,6 +1727,7 @@ func _route_name(item: Dictionary) -> String:
 	if code == "nitric_oxidation": return tr("location_study.build_controls.nitric_oxidation")
 	if code == "petroleum_lamp_oil": return tr("location_study.build_controls.petroleum_lamp_oil")
 	if code == "petroleum_shale_oil": return tr("location_study.build_controls.petroleum_shale_oil")
+	if code == "dyestuff": return tr("location_study.build_controls.dyestuff")
 	if code == "superphosphate": return tr("location_study.build_controls.superphosphate")
 	if code == "ammonium_sulfate": return tr("location_study.build_controls.ammonium_sulfate")
 	if code == "lead_chamber": return tr("RUST_INDUSTRY_ROUTE_LEAD_CHAMBER")
@@ -1674,7 +1739,7 @@ func _render_comparison() -> void:
 	if before.is_empty() or after.is_empty():
 		comparison.text = tr("location_study.render_comparison.comparison_text")
 	else:
-		comparison.text = tr("location_study.render_comparison.comparison_text_2") % [before.id,after.id,_route_name(before),_route_name(after),whole_silver(float(before.total_cost_per_t)),whole_silver(float(after.total_cost_per_t)),whole_silver(float(after.total_cost_per_t)-float(before.total_cost_per_t), true)]
+		comparison.text = tr("location_study.dyestuff.comparison" if bool(before.get("unit_kg", false)) else "location_study.render_comparison.comparison_text_2") % [before.id,after.id,_route_name(before),_route_name(after),whole_silver(float(before.total_cost_per_t)),whole_silver(float(after.total_cost_per_t)),whole_silver(float(after.total_cost_per_t)-float(before.total_cost_per_t), true)]
 	explanation.text = str(result.get("explanation",tr("location_study.render_comparison.text")))
 
 func _render_branches() -> void:
@@ -1712,7 +1777,9 @@ func _material_name(key: String) -> String:
 		# HP1e-2: the nitric works' nitre and acid.
 		"nitre":tr("works.item.nitre"),"nitric_acid":tr("works.item.nitric_acid"),
 		# PET1d: the petroleum comparisons' goods.
-		"crude_oil":tr("petroleum_lab.material.crude_oil"),"lamp_oil":tr("works.item.lamp_oil"),"oil_shale":tr("pet.bed.oil_shale"),"retort_oil":tr("works.item.retort_crude_oil")}.get(key,key))
+		"crude_oil":tr("petroleum_lab.material.crude_oil"),"lamp_oil":tr("works.item.lamp_oil"),"oil_shale":tr("pet.bed.oil_shale"),"retort_oil":tr("works.item.retort_crude_oil"),
+		# ORG1f-2: the dye comparison's goods.
+		"crude_anthracene":tr("works.item.crude_anthracene"),"alizarin_paste":tr("works.item.alizarin_paste"),"potassium_dichromate":tr("works.item.potassium_dichromate"),"fuming_sulfuric_acid":tr("works.item.fuming_sulfuric_acid"),"potassium_chlorate":tr("works.item.potassium_chlorate")}.get(key,key))
 
 ## OPS1: the selected site's water intake choices, quoted for the shown
 ## method, conditions and design factor.

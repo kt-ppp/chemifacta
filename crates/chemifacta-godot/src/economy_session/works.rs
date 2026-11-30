@@ -697,6 +697,7 @@ impl EconomySession {
                 // PET1d.
                 "petroleum_limits": super::petroleum_works::limits(),
                 "crude_sources": super::petroleum_works::sources_view(&planet, state.industry())?,
+                "dyestuff_limits": super::dyestuff_works::limits(),
             }))
         })())
     }

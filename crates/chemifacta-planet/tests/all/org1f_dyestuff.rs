@@ -90,6 +90,90 @@ fn river_chromium_kg(world: &World) -> f64 {
     kg
 }
 
+/// ORG1f-2: a point's estimate takes, a kg of alizarin, what the alizarin
+/// works' day took (the causticizing aside: the comparison buys caustic soda
+/// and the works made its own here).
+fn comparison_matches_the_works(world: &World, a: &AlizarinRecord) {
+    let study = world.compare_alizarin_sites(3).unwrap();
+    assert!(!study.unestimated && !study.no_tar_source);
+    let best = study.sites[0].estimate.as_ref().unwrap();
+    assert!(best.total_cost_per_kg > 0.0 && best.total_cost_per_kg.is_finite());
+    println!(
+        "ORG1f-2 best site: {:.0} silver per kg alizarin, crude from region {}: {:?}",
+        best.total_cost_per_kg, best.crude_region, best.costs
+    );
+    // The works neutralised and drew its limestone from region 3's lots.
+    let at_home = study
+        .sites
+        .iter()
+        .filter_map(|s| s.estimate.as_ref())
+        .find(|e| {
+            e.legs
+                .iter()
+                .any(|l| l.material == "limestone" && l.source.region == 3)
+        })
+        .expect("an estimate with region 3's limestone");
+    let leg = |material: &str| {
+        at_home
+            .legs
+            .iter()
+            .find(|l| l.material == material)
+            .unwrap_or_else(|| panic!("no {material} leg: {:?}", at_home.legs))
+            .kg_per_kg
+    };
+    let per = |kg: f64| kg / a.alizarin_kg;
+    for (name, got, actual, tolerance) in [
+        (
+            "crude anthracene",
+            leg("crude_anthracene"),
+            per(a.crude_anthracene_kg),
+            0.02,
+        ),
+        ("caustic soda", leg("caustic_soda"), per(a.naoh_kg), 0.10),
+        (
+            "soda ash",
+            leg("soda_ash"),
+            per(a.neutralizing_soda_ash_kg),
+            0.05,
+        ),
+        ("limestone", leg("limestone"), per(a.limestone_kg), 0.05),
+        (
+            "dichromate",
+            leg("potassium_dichromate"),
+            per(a.dichromate_kg),
+            0.01,
+        ),
+        (
+            "fuming acid",
+            leg("fuming_sulfuric_acid"),
+            per(a.oleum_kg),
+            0.01,
+        ),
+        (
+            "chlorate",
+            leg("potassium_chlorate"),
+            per(a.chlorate_kg),
+            0.01,
+        ),
+        ("paste", leg("alizarin_paste"), per(a.paste_kg), 0.01),
+    ] {
+        println!("ORG1f-2 per kg {name}: study {got:.4} works {actual:.4}");
+        assert!(
+            (got / actual - 1.0).abs() < tolerance,
+            "{name}: study {got} works {actual}"
+        );
+    }
+}
+
+/// Without coke ovens or a tar distillery there is no crude to cost.
+#[test]
+fn the_dye_comparison_needs_a_tar_source() {
+    let (world, _) = coal_supplies();
+    let study = world.compare_alizarin_sites(3).unwrap();
+    assert!(study.unestimated && study.no_tar_source);
+    assert!(study.sites.iter().all(|s| s.estimate.is_none()));
+}
+
 fn setup() -> (World, Chains, u64) {
     let (mut world, chains) = coal_supplies();
     world
@@ -252,6 +336,7 @@ fn the_tar_distillery_and_the_alizarin_works_run_from_the_coke_ovens_tar() {
     }
     assert!(river_chromium_kg(&world) > 0.0);
     audits(&world);
+    comparison_matches_the_works(&world, &a);
 
     // The comparison with the old figures (never fitted): the chemicals a kg
     // of alizarin, silver.

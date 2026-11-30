@@ -368,6 +368,14 @@ func refresh() -> void:
 			var sell_petroleum_button := View.button(warehouse_rows, tr("regional_inventory.refresh.button"), sell_petroleum.bind(str(item.item)))
 			sell_petroleum_button.name = "WarehouseSell_" + str(item.item)
 			petroleum_market_rows(works_read, str(item.item))
+		# ORG1f-2: the alizarin paste sells on the dye market (by its alizarin)
+		# and goes to the dyeing bench.
+		if str(item.item) == "alizarin_paste":
+			var sell_dye_button := View.button(warehouse_rows, tr("regional_inventory.refresh.button"), sell_dye)
+			sell_dye_button.name = "WarehouseSell_alizarin_paste"
+			var send_paste_button := View.button(warehouse_rows, tr("petroleum_lab.send"), _send_paste.bind(float(item.kg)))
+			send_paste_button.name = "WarehouseSend_alizarin_paste"
+			dye_market_rows(works_read)
 		if str(item.item) == "mud_scum":
 			var dispose_mud := View.button(warehouse_rows, tr("works.soap.dispose") % Bar.grouped(str(int(works_read.get("mud_scum_disposal_silver", 0)))), dispose_works_mud_scum)
 			dispose_mud.name = "WarehouseDispose_mud_scum"
@@ -378,6 +386,7 @@ func refresh() -> void:
 	fertilizer_market_rows(works_read)
 	soap_market_rows(works_read)
 	for ware: String in PETROLEUM_WARES: petroleum_market_rows(works_read, ware)
+	dye_market_rows(works_read)
 	# HP1e-2: the nitric acid market once it runs, and the nitre order.
 	nitric_market_rows(state)
 	nitre_purchase_rows(works_read)
@@ -390,10 +399,13 @@ func refresh() -> void:
 		_export_receipt = JSON.stringify(export_receipt)
 		status.text = sale_notice(str(export_receipt.component), tr("regional_inventory.refresh.status_text_2") % [component_name(str(export_receipt.component)), quantity(float(export_receipt.mass_kg)), Bar.grouped(str(int(export_receipt.amount)))])
 
-## TXT1: a sale's notice; glycerin's mass and price count its pure glycerol.
+## TXT1: a sale's notice; glycerin's mass and price count its pure glycerol,
+## and (ORG1f-2) the dye's its alizarin.
 func sale_notice(component: String, text: String) -> String:
 	if component == "glycerin":
 		return text + "\n" + tr("works.glycerin.sell_pure_note")
+	if component == "dye":
+		return text + "\n" + tr("regional_inventory.dye_market.note_unit")
 	return text
 
 func shown_region() -> int:
@@ -744,6 +756,72 @@ func petroleum_sale_dialog(ware: String, quote: Dictionary) -> ConfirmationDialo
 		var sale: Dictionary = SandboxWorkspace.session.call("sell_ware_in", RegionWorkspace.session, region, ware)
 		if sale.get("ok", false):
 			status.text = tr("regional_inventory.refresh.status_text") % [component_name(ware), quantity(float(sale.mass_kg)), Bar.money(int(sale.amount))]
+		else:
+			status.text = WorksPanel.error_text(sale)
+		SandboxWorkspace.changed.emit()
+		dialog.queue_free())
+	dialog.canceled.connect(dialog.queue_free)
+	add_child(dialog)
+	dialog.popup_centered(Vector2i(640, 220))
+	return dialog
+
+
+## ORG1f-2: 「在来の生産者（茜）」 once the dye market has started (the first
+## alizarin works); its amounts and prices count alizarin.
+func dye_market_rows(works_read: Dictionary) -> void:
+	if warehouse_rows.find_child("DyeIncumbentsTitle", false, false) != null: return
+	var market: Variant = works_read.get("dye_market")
+	if not market is Dictionary: return
+	var title := View.label(tr("regional_inventory.dye_market.incumbents_title"), "SectionTitle", true)
+	title.name = "DyeIncumbentsTitle"
+	warehouse_rows.add_child(title)
+	var share := roundi(float(market.get("incumbent_utilization_previous_day", 0.0)) * 100.0)
+	var row := View.label(tr("regional_inventory.soda_market.incumbents") % [Bar.mass_number(float(market.get("incumbent_supply_previous_day_kg", 0.0))), share], "MonoLabel", true)
+	row.name = "DyeIncumbents"
+	warehouse_rows.add_child(row)
+	for key: String in ["regional_inventory.soda_market.note_day", "regional_inventory.dye_market.note_madder", "regional_inventory.dye_market.note_unit"]:
+		var note := View.label(tr(key), "MutedLabel", true)
+		note.name = "DyeMarketNote_" + key.get_slice(".", 2)
+		warehouse_rows.add_child(note)
+
+
+## ORG1f-2 「市場で売る」 of the region's alizarin paste (all of it), counted
+## and paid by its alizarin.
+func sell_dye() -> Dictionary:
+	var quote: Dictionary = SandboxWorkspace.session.call("quote_ware_in", RegionWorkspace.session, shown_region(), "dye")
+	if not quote.get("ok", false):
+		status.text = WorksPanel.error_text(quote)
+		return quote
+	dye_sale_dialog(quote)
+	return quote
+
+
+func dye_sale_dialog(quote: Dictionary) -> ConfirmationDialog:
+	var dialog := ConfirmationDialog.new()
+	dialog.name = "DyeSaleConfirmation"
+	dialog.title = tr("regional_inventory.refresh.button")
+	dialog.max_size = Vector2i(760, 480)
+	var content := VBoxContainer.new()
+	content.name = "DyeSaleContent"
+	content.add_theme_constant_override("separation", 8)
+	dialog.add_child(content)
+	var text := View.label(tr("works.fertilizer.sell_dialog") % [component_name("dye"), quantity(float(quote.mass_kg)), RegionWorkspace.city_name(shown_region()), Bar.grouped(str(int(quote.amount))), export_price_text(float(quote.price_per_kg))], "", true)
+	text.name = "DyeSaleText"
+	text.custom_minimum_size.x = 600
+	content.add_child(text)
+	for entry: Array in [["DyeSaleFreight", tr("works.pig_iron.sell_freight") % Bar.grouped(str(int(quote.get("freight_silver", 0))))], ["DyeSaleUnit", tr("regional_inventory.dye_market.note_unit")]]:
+		var line := View.label(str(entry[1]), "MutedLabel", true)
+		line.name = str(entry[0])
+		line.custom_minimum_size.x = 600
+		content.add_child(line)
+	dialog.get_ok_button().text = tr("regional_inventory.refresh.button")
+	dialog.get_cancel_button().text = tr("regional_inventory.sell_export.button")
+	View.style_dialog(dialog, preload("res://themes/instrument.tres"))
+	var region := shown_region()
+	dialog.confirmed.connect(func():
+		var sale: Dictionary = SandboxWorkspace.session.call("sell_ware_in", RegionWorkspace.session, region, "dye")
+		if sale.get("ok", false):
+			status.text = sale_notice("dye", tr("regional_inventory.refresh.status_text") % [component_name("dye"), quantity(float(sale.mass_kg)), Bar.money(int(sale.amount))])
 		else:
 			status.text = WorksPanel.error_text(sale)
 		SandboxWorkspace.changed.emit()
@@ -1467,6 +1545,19 @@ func confirm_factory_command(id: int, paused: bool) -> Dictionary:
 	dialog.popup_centered(Vector2i(640, 200))
 	return {"ok": true, "dialog": dialog}
 
+## ORG1f-2: 「実験台へ送る」 of the warehouse's alizarin paste to the dyeing
+## bench (the same dialog as the petroleum bench's).
+func _send_paste(held_kg: float) -> void:
+	var bench: GDScript = load("res://scripts/petroleum_lab_panel.gd")
+	var dyeing: GDScript = load("res://scripts/dyeing_view.gd")
+	var region := shown_region()
+	bench.open_amount_dialog(self, held_kg, str(dyeing.send_refusal()),
+		func(grams: int) -> Dictionary: return dyeing.send_paste(region, grams),
+		func(reply: Dictionary):
+			status.text = str(dyeing.paste_sent_text(reply) if reply.get("ok", false) else dyeing.paste_send_error_text(reply))
+			refresh())
+
+
 ## PET1c-2: 「実験台へ送る」 from a lead-chamber works' acid warehouse.
 func _send_acid(id: int, held_kg: float) -> void:
 	var bench: GDScript = load("res://scripts/petroleum_lab_panel.gd")
@@ -1517,6 +1608,9 @@ static func component_name(component: String, fallback: String = "") -> String:
 		return str(TranslationServer.translate("regional_inventory.market_item.sulfuric_acid"))
 	if component == "NH3":
 		return str(TranslationServer.translate("regional_inventory.market_item.ammonia"))
+	# ORG1f-2: the dye market's 「染料」 (the warehouse's item is the paste).
+	if component == "dye":
+		return str(TranslationServer.translate("works.market_item.dye"))
 	# PET1d: the lamp oil, wax and naphtha markets' names.
 	if PETROLEUM_WARES.has(component):
 		return str(TranslationServer.translate(str(PETROLEUM_WARES[component].market)))
