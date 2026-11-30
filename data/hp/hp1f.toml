@@ -1,0 +1,125 @@
+# HP1f-1: model constants of the coal synthesis gas (docs/process/HP1f-1.md,
+# coordinator's decisions of 2026-11-30, all option A). Thermochemistry,
+# critical points, Henry constants, the CO2 table, the copper liquor
+# measurements, the water gas composition and Greenwood's coke table come
+# from the ledger (data/ledger/hp1f.toml). Classes: [calibrated] fitted to
+# stated historical points only, [provisional] chosen without a source that
+# fixes the value, [simplification] a stated simplification, [range] model
+# range.
+schema_version = 1
+
+[generator]
+# Steam put in over the steam decomposed (U.S. Ordnance 1922 p.105: 100 %
+# excess); the rest condenses.
+steam_per_decomposed = 2.0
+# [provisional] the temperature and pressure of the gas volume in
+# Greenwood's Table 22 (60 F and 30 inHg) and the carbon of its coke. The
+# coke of the table includes the blow; the carbon not in the gas burns with
+# the blow's air to carbon dioxide and leaves with the blow gas.
+table_gas_temperature_k = 288.706
+table_gas_pressure_pa = 101591.6
+table_coke_carbon_fraction = 0.85
+# [provisional, within U.S. Ordnance 1922 p.102 Table II] producer gas, the
+# gas of the coke and steam only; the air's nitrogen and argon come with the
+# oxygen the balance needs.
+producer_hydrogen = 8.0
+producer_carbon_monoxide = 29.0
+producer_carbon_dioxide = 5.0
+# [provisional] share of the producer's coke carbon lost in the ash.
+producer_ash_carbon_loss = 0.05
+
+[shift]
+# One adiabatic bed of iron-chromium catalyst reaching equilibrium at its
+# exit temperature [provisional]; no methanation [simplification]. [range]
+# inlet (Greenwood p.158 and p.161) and the highest exit (p.160).
+minimum_inlet_k = 673.15
+maximum_inlet_k = 823.15
+maximum_outlet_k = 923.15
+# [range] steam per mole of dry gas.
+minimum_steam_per_dry_gas = 0.5
+maximum_steam_per_dry_gas = 10.0
+# Works (HP1f-1.1): share of the steam left over that the exchangers return
+# (U.S. Ordnance 1922 p.106: 60-70 %) and [provisional] the catalyst's life.
+steam_recovery = 0.65
+catalyst_life_years = 1.0
+
+[scrub]
+# Countercurrent water wash. Solubility: the Henry constant of the ledger,
+# for CO2 times the ratio of the Ordnance table to Henry's law at the CO2
+# partial pressure of the gas coming in (0 and 12 C, held at 12 C above;
+# 1 at no pressure) [simplification: the gas flow taken as constant].
+# [provisional] theoretical stages.
+stages = 8
+# [range] of the solubility data used.
+minimum_pressure_pa = 1013250.0
+maximum_pressure_pa = 3039750.0
+minimum_water_k = 278.15
+maximum_water_k = 293.15
+# U.S. Ordnance 1922 p.111: the hydrogen and nitrogen lost are about twice
+# what the solubility data give.
+hydrogen_nitrogen_loss_factor = 2.0
+# [provisional] the gas compressor ahead of the tower (isothermal work over
+# this; HP1a 3.6), and the water pump. The water wheel on the leaving water
+# returns this share of the water's pressure work (Oppau, Partington and
+# Parker p.163).
+compressor_isothermal_efficiency = 0.65
+pump_efficiency = 0.65
+turbine_recovery = 0.60
+# Works (HP1f-1.1): CO2 left in the gas, dry (U.S. Ordnance 1922 p.110,
+# Table V: 0.1-1.0 %).
+works_residual_carbon_dioxide = 0.005
+
+[copper]
+# One CO per copper(I), theta = K p / (1 + K p), ln K [1/mmHg] = a + b / T
+# [calibrated to the 12 points of ICT vol. III p.278: rms 5.7 %].
+ln_k_a = -28.47
+ln_k_b_k = 6735.0
+# [range] washing temperature; U.S. Ordnance 1922 p.112 washes above 25 atm.
+minimum_wash_k = 273.15
+maximum_wash_k = 293.15
+minimum_wash_pressure_pa = 2533125.0
+# Regeneration at 1 atm: the liquor keeps the loading in equilibrium with
+# 1 atm of CO (0.099 at 70 C) [provisional].
+minimum_regeneration_k = 333.15
+maximum_regeneration_k = 353.15
+regeneration_pressure_pa = 101325.0
+# [provisional] share of the liquor's warming heat the exchangers return.
+heat_recovery = 0.5
+# U.S. Ordnance 1922 p.112: about 1 % of the hydrogen and nitrogen dissolve
+# and come off with the carbon monoxide.
+gas_loss_fraction = 0.01
+# Works (HP1f-1.1) [provisional]: ammonia lost from the liquor.
+ammonia_loss_kg_per_t_ammonia = 5.0
+# [provisional] water in a litre of the liquor, mol (density about
+# 1.1 kg/L), counted only in its mass and its warming.
+water_mol_per_litre = 44.0
+
+[synthesis]
+# [provisional] carbon monoxide the synthesis takes at most, mole fraction
+# (above it the catalyst is poisoned).
+maximum_carbon_monoxide_fraction = 2.0e-4
+
+[bench]
+# [provisional] bench stocks beside the high-pressure bench's own.
+coke_kg = 5.0
+coke_carbon = 0.85
+coke_hydrogen = 0.007
+coke_oxygen = 0.012
+coke_nitrogen = 0.011
+coke_sulfur = 0.008
+coke_ash = 0.112
+copper_liquor_l = 5.0
+water_kg = 400.0
+caustic_soda_kg = 2.0
+# [provisional] largest coke charge of one run, kg.
+maximum_coke_kg = 1.0
+
+[timing]
+# [provisional] RT1 operation durations, s.
+water_gas_s = 7200.0
+producer_gas_s = 7200.0
+shift_s = 7200.0
+scrub_s = 3600.0
+copper_wash_s = 3600.0
+regenerate_s = 7200.0
+coal_analysis_s = 5400.0

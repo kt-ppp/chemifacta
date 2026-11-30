@@ -7,7 +7,9 @@
 //! Rate: the Temkin-Pyzhev form in activities, which stops at equilibrium
 //! and runs backwards above it. Two constants are calibrated to two points
 //! of the 1922 U.S. Ordnance figure (`data/hp/hp1b.toml`). Water (and
-//! oxygen, which becomes water on the catalyst) poisons reversibly. Carbon
+//! oxygen, which becomes water on the catalyst) poisons reversibly. HP1f:
+//! carbon monoxide becomes methane and water on the catalyst, and poisons as
+//! that water; above the limit of `data/hp/hp1f.toml` it is refused. Carbon
 //! dioxide is refused. The bed is held at one temperature.
 
 use serde::{Deserialize, Serialize};
@@ -16,7 +18,7 @@ use crate::element::ElementTable;
 
 use super::{
     GAS_CONSTANT, Gas, Gases, HpError, Refusal, STANDARD_PA, STP_MOLAR_VOLUME_M3, check_elements,
-    data_error, eos, params::params, positive, purification::oxygen_to_water, refused,
+    coal_gas, data_error, eos, params::params, positive, purification::oxygen_to_water, refused,
     thermo::thermo,
 };
 
@@ -70,7 +72,39 @@ fn check_synthesis_gas(gas: &Gases) -> Result<(), HpError> {
     if gas.fraction(Gas::CarbonDioxide) > params()?.equilibrium.maximum_carbon_dioxide_fraction {
         return Err(refused(Refusal::CarbonDioxide));
     }
+    check_carbon_monoxide(gas)
+}
+
+/// HP1f: refuses carbon monoxide above what the catalyst takes.
+pub(crate) fn check_carbon_monoxide(gas: &Gases) -> Result<(), HpError> {
+    if gas.carbon_monoxide > 0.0
+        && gas.fraction(Gas::CarbonMonoxide)
+            > coal_gas::params()?
+                .synthesis
+                .maximum_carbon_monoxide_fraction
+                * (1.0 + 1e-9)
+    {
+        return Err(refused(Refusal::CarbonMonoxide));
+    }
     Ok(())
+}
+
+/// HP1f: CO + 3 H2 -> CH4 + H2O on the catalyst, before the synthesis
+/// [simplification: complete].
+fn monoxide_to_methane(gas: &Gases) -> Result<(Gases, f64), HpError> {
+    let co = gas.carbon_monoxide;
+    if co == 0.0 {
+        return Ok((*gas, 0.0));
+    }
+    if gas.hydrogen < 3.0 * co {
+        return Err(refused(Refusal::CompositionRange));
+    }
+    let mut out = *gas;
+    out.carbon_monoxide = 0.0;
+    out.hydrogen -= 3.0 * co;
+    out.methane += co;
+    out.water += co;
+    Ok((out, co))
 }
 
 fn check_state(t: f64, pressure: f64) -> Result<(), HpError> {
@@ -181,6 +215,9 @@ pub struct Converted {
     pub equilibrium_extent_mol: f64,
     /// Water made from the inlet's oxygen on the catalyst, mol.
     pub water_from_oxygen_mol: f64,
+    /// HP1f: methane made from the inlet's carbon monoxide, mol.
+    #[serde(default, skip_serializing_if = "super::is_zero")]
+    pub methane_from_monoxide_mol: f64,
     pub poison_activity: f64,
     pub catalyst_activity: f64,
     /// Ammonia mole fraction the bed could reach at equilibrium.
@@ -213,6 +250,7 @@ pub fn convert(feed: &Gases, pressure: f64, s: &ConverterSettings) -> Result<Con
     }
     let moles = feed.total();
     let (burnt, water_from_oxygen) = oxygen_to_water(feed)?;
+    let (burnt, methane_from_monoxide) = monoxide_to_methane(&burnt)?;
     // Per mole of inlet gas.
     let start = burnt.scaled(1.0 / moles);
     let t = s.bed_k;
@@ -288,6 +326,7 @@ pub fn convert(feed: &Gases, pressure: f64, s: &ConverterSettings) -> Result<Con
         extent_mol: extent * moles,
         equilibrium_extent_mol: last * moles,
         water_from_oxygen_mol: water_from_oxygen,
+        methane_from_monoxide_mol: methane_from_monoxide,
         poison_activity: poison,
         catalyst_activity: catalyst,
         equilibrium_ammonia_fraction: equilibrium_gas.fraction(Gas::Ammonia),

@@ -1,11 +1,12 @@
 //! Peng-Robinson (D.-Y. Peng and D.B. Robinson, Ind. Eng. Chem. Fundam.
 //! 15, 59, 1976) for the vapour: fugacity coefficients and the enthalpy and
 //! entropy departures. All interaction parameters are zero, nothing is
-//! fitted. Critical constants are ledger values (ICT vol. III for H2, N2, Ar
-//! and O2; NBS Circular 279 for NH3); each acentric factor follows from its
-//! definition, -log10(p_sat / p_c) - 1 at 0.7 T_c, with the vapour pressure
-//! of the same publication (NH3: NBS Circular 142). Water and carbon
-//! dioxide are left out of the equation of state and taken as ideal.
+//! fitted. Critical constants are ledger values (ICT vol. III for H2, N2,
+//! Ar, O2 and, since HP1f, CO and CH4; NBS Circular 279 for NH3); each
+//! acentric factor follows from its definition, -log10(p_sat / p_c) - 1 at
+//! 0.7 T_c, with the vapour pressure of the same publication (NH3: NBS
+//! Circular 142). Water and carbon dioxide are left out of the equation of
+//! state and taken as ideal.
 
 use std::{collections::BTreeMap, sync::OnceLock};
 
@@ -80,6 +81,24 @@ fn load_critical() -> Result<BTreeMap<Gas, Critical>, HpError> {
             },
         );
     }
+    // HP1f: CO and CH4 from the printed saturation rows (ln p linear in 1/T).
+    for (gas, slug) in [
+        (Gas::CarbonMonoxide, "carbon_monoxide"),
+        (Gas::Methane, "methane"),
+    ] {
+        let point = read(&format!("coalgas.ict3.{slug}.critical_point"))?;
+        let (tc_c, pc_atm) = (point[0], point[1]);
+        let rows = read(&format!("coalgas.ict3.{slug}.vapour_pressure"))?;
+        let p_atm = saturation_between_rows(&rows, 0.7 * (tc_c + ICT_ZERO_K))?;
+        out.insert(
+            gas,
+            Critical {
+                temperature_k: tc_c + 273.15,
+                pressure_pa: pc_atm * ATM_PA,
+                acentric: -(p_atm / pc_atm).log10() - 1.0,
+            },
+        );
+    }
     let point = read("nbs279.ammonia.critical_point")?;
     let tc = point[0] + 273.15;
     let pc = point[1] * ATM_PA;
@@ -95,6 +114,24 @@ fn load_critical() -> Result<BTreeMap<Gas, Critical>, HpError> {
     Ok(out)
 }
 
+/// Vapour pressure, atm, at `t`, K, from rows of (t C, p atm) in rising
+/// order of t, ln p linear in 1/T.
+fn saturation_between_rows(rows: &[f64], t: f64) -> Result<f64, HpError> {
+    let rows: Vec<(f64, f64)> = rows
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|r| (r[0] + ICT_ZERO_K, r[1]))
+        .collect();
+    let pair = rows
+        .windows(2)
+        .find(|w| t >= w[0].0 && t <= w[1].0)
+        .ok_or_else(|| data_error("vapour pressure rows"))?;
+    let ((t0, p0), (t1, p1)) = (pair[0], pair[1]);
+    let u = (1.0 / t - 1.0 / t0) / (1.0 / t1 - 1.0 / t0);
+    Ok((p0.ln() + u * (p1.ln() - p0.ln())).exp())
+}
+
 /// Critical constants of the gases in the equation of state.
 pub fn critical() -> Result<&'static BTreeMap<Gas, Critical>, HpError> {
     static C: OnceLock<Result<BTreeMap<Gas, Critical>, HpError>> = OnceLock::new();
@@ -106,7 +143,7 @@ pub fn critical() -> Result<&'static BTreeMap<Gas, Critical>, HpError> {
 pub struct EosState {
     pub compressibility: f64,
     /// ln of each fugacity coefficient (0 outside the equation of state).
-    ln_phi: [f64; 7],
+    ln_phi: [f64; Gas::ALL.len()],
     /// H - H(ideal) per mol of the whole gas, J/mol.
     pub enthalpy_departure: f64,
     /// S - S(ideal, same T and P) per mol of the whole gas, J/(mol K).
@@ -129,7 +166,7 @@ impl EosState {
     fn ideal() -> Self {
         Self {
             compressibility: 1.0,
-            ln_phi: [0.0; 7],
+            ln_phi: [0.0; Gas::ALL.len()],
             enthalpy_departure: 0.0,
             entropy_departure: 0.0,
         }
@@ -184,7 +221,8 @@ pub fn state(gas: &Gases, t: f64, pressure: f64) -> Result<EosState, HpError> {
         return Err(refused(Refusal::CompositionRange));
     }
     // (gas, y within the equation of state, a, da/dT, b)
-    let mut list: [(Gas, f64, f64, f64, f64); 5] = [(Gas::Hydrogen, 0.0, 0.0, 0.0, 0.0); 5];
+    let mut list: [(Gas, f64, f64, f64, f64); Gas::ALL.len()] =
+        [(Gas::Hydrogen, 0.0, 0.0, 0.0, 0.0); Gas::ALL.len()];
     let mut n = 0;
     let mut share = 0.0;
     for (g, c) in constants {
@@ -235,7 +273,7 @@ pub fn state(gas: &Gases, t: f64, pressure: f64) -> Result<EosState, HpError> {
     }
     let root2 = std::f64::consts::SQRT_2;
     let log = ((z + (1.0 + root2) * big_b) / (z + (1.0 - root2) * big_b)).ln();
-    let mut ln_phi = [0.0; 7];
+    let mut ln_phi = [0.0; Gas::ALL.len()];
     for (g, _, ai, _, bi) in list.iter() {
         let cross: f64 = list
             .iter()

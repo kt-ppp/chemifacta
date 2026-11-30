@@ -29,6 +29,7 @@ pub fn has_blank(of: &Operation) -> bool {
             | Operation::HpTitrateAmmonia { .. }
             | Operation::HpMeasureGasWater { .. }
             | Operation::HpAnalyseGas { .. }
+            | Operation::CoalAnalyseGas { .. }
             | Operation::AssayCombinedSulphur { .. }
             | Operation::NitricTitrate { .. }
     )
@@ -48,7 +49,8 @@ pub fn blank_seconds(of: &Operation) -> Option<f64> {
         | Operation::AnalyseCellGas { .. } => crate::chlor_alkali::operation_seconds(of),
         Operation::HpTitrateAmmonia { .. }
         | Operation::HpMeasureGasWater { .. }
-        | Operation::HpAnalyseGas { .. } => crate::high_pressure::operation_seconds(of),
+        | Operation::HpAnalyseGas { .. }
+        | Operation::CoalAnalyseGas { .. } => crate::high_pressure::operation_seconds(of),
         Operation::AssayCombinedSulphur { .. } => crate::rubber::assay_seconds(),
         Operation::NitricTitrate { .. } => crate::nitric::operation_seconds(of),
         _ => None,
@@ -147,6 +149,7 @@ impl Lab {
                 self.blank_gas_water(b, *sample_m3, seconds, r, rng)
             }
             Operation::HpAnalyseGas { .. } => self.blank_hempel(b, seconds, r, rng),
+            Operation::CoalAnalyseGas { .. } => self.blank_coal_hempel(b, seconds, r, rng),
             Operation::AssayCombinedSulphur { .. } => self.blank_sulphur(b, seconds, r, rng),
             Operation::NitricTitrate { lot, sample_kg } => {
                 self.blank_nitric_titration(b, lot, *sample_kg, seconds, r, rng)

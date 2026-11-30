@@ -1129,6 +1129,60 @@ pub enum Operation {
     HpAnalyseGas {
         gas: String,
     },
+    /// HP1f: run the water gas generator or the producer on coke from a
+    /// stock; the washed gas goes into a holder, the condensed steam into
+    /// `water_into` and the ash into `ash_into`.
+    CoalRunGenerator {
+        generator: chemifacta_core::high_pressure::coal_gas::Generator,
+        coke: String,
+        coke_kg: f64,
+        water: String,
+        into: String,
+        water_into: String,
+        ash_into: String,
+    },
+    /// HP1f: pass gas with steam over the shift catalyst.
+    CoalShiftGas {
+        gas: String,
+        gas_mol: f64,
+        water: String,
+        steam_per_dry_gas: f64,
+        inlet_temperature_k: f64,
+        into: String,
+        water_into: String,
+    },
+    /// HP1f: compress gas and wash it with water for carbon dioxide.
+    CoalScrubGas {
+        gas: String,
+        gas_mol: f64,
+        pressure_pa: f64,
+        water: String,
+        water_kg: f64,
+        water_temperature_k: f64,
+        into: String,
+        water_into: String,
+    },
+    /// HP1f: wash gas under its pressure with copper liquor.
+    CoalCopperWash {
+        gas: String,
+        gas_mol: f64,
+        liquor: String,
+        liquor_l: f64,
+        temperature_k: f64,
+        into: String,
+        spent_into: String,
+    },
+    /// HP1f: warm spent copper liquor at 1 atm.
+    CoalRegenerateLiquor {
+        liquor: String,
+        temperature_k: f64,
+        gas_into: String,
+        liquor_into: String,
+    },
+    /// HP1f: Hempel analysis with a cuprous chloride pipette for CO.
+    CoalAnalyseGas {
+        gas: String,
+    },
     /// HP1b: weigh a lot on the high-pressure bench.
     HpWeighLot {
         lot: String,

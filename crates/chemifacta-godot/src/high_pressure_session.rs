@@ -4,6 +4,11 @@
 //! Hempel burette, weigh and look (docs/process/HP1b.md). The screens are
 //! HP1c.
 //!
+//! HP1f-1: `open_coal_bench` makes the session's bench the coal gas bench
+//! (the same operations and the coal ones: generators, shift, water wash,
+//! copper wash and its regeneration, and the Hempel analysis with CO). The
+//! screen is HP1f-1.2.
+//!
 //! A step may name `auto:<tag>` (the newest container of the kind when the
 //! step runs, so one work can prepare a gas and use it); a step without
 //! `mol` takes the whole holder. Gas amounts shown are litres at 0 C and
@@ -19,11 +24,11 @@
 use std::sync::OnceLock;
 
 use chemifacta_core::high_pressure::{
-    ATM_PA, STP_MOLAR_VOLUME_M3, compression::Drive, purification::DryingAgent,
+    ATM_PA, STP_MOLAR_VOLUME_M3, coal_gas::Generator, compression::Drive, purification::DryingAgent,
 };
 use chemifacta_lab::{
     ExperimentRecord, Lab, LabError, Measurement, ObservationKind, Operation, RecordedStep,
-    Warning,
+    Warning, coal_gas,
     high_pressure::{self, HighPressureEvaluation, HighPressureObservation, operation_seconds},
 };
 use godot::prelude::*;
@@ -33,9 +38,13 @@ use serde_json::{Value, json};
 const CELSIUS_ZERO_K: f64 = 273.15;
 const MAXIMUM_SHOWN_BATCHES: usize = 3;
 /// The steps that name a work, in order of precedence.
-const MAIN_ACTIONS: [&str; 5] = [
+const MAIN_ACTIONS: [&str; 9] = [
     "hp_synthesis",
     "hp_titrate",
+    "coal_copper",
+    "coal_scrub",
+    "coal_shift",
+    "coal_generate",
     "hp_compress",
     "hp_burn",
     "hp_analyse",
@@ -59,6 +68,9 @@ struct HighPressureFile {
     claim: Option<u64>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     works: Vec<WorkBatch>,
+    /// HP1f-1: this session's bench is the coal gas bench.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    coal: bool,
 }
 
 /// One step of the bench panel (the screen sends a JSON array of these).
@@ -141,6 +153,44 @@ enum Step {
     Observe {
         target: String,
     },
+    /// HP1f-1: run a generator on coke.
+    Generate {
+        generator: Generator,
+        coke_g: f64,
+    },
+    Shift {
+        gas: String,
+        #[serde(default)]
+        mol: Option<f64>,
+        steam_ratio: f64,
+        inlet_c: f64,
+    },
+    Scrub {
+        gas: String,
+        #[serde(default)]
+        mol: Option<f64>,
+        pressure_atm: f64,
+        water_kg: f64,
+        water_c: f64,
+    },
+    /// `liquor`: a liquor container (default the stock).
+    Copper {
+        gas: String,
+        #[serde(default)]
+        mol: Option<f64>,
+        #[serde(default)]
+        liquor: Option<String>,
+        liquor_l: f64,
+        temperature_c: f64,
+    },
+    Regenerate {
+        liquor: String,
+        temperature_c: f64,
+    },
+    /// The Hempel analysis with the cuprous chloride pipette.
+    CoalAnalyse {
+        gas: String,
+    },
 }
 
 /// A refusal the screen words (`code`), or an internal problem.
@@ -170,6 +220,7 @@ fn elements() -> &'static chemifacta_core::element::ElementTable {
 }
 
 fn classify(error: LabError) -> Fail {
+    // The coal gas bench refuses with the same `hp:` codes.
     if let Some(c) = high_pressure::refusal_code(&error) {
         return Fail::Code(c);
     }
@@ -184,7 +235,11 @@ fn steps(file: &HighPressureFile) -> &[RecordedStep] {
 }
 
 /// The kinds of lots a step leaves behind (never used up on this bench).
-const LOT_TAGS: [&str; 6] = [
+const LOT_TAGS: [&str; 10] = [
+    "gendrain",
+    "ash",
+    "shiftwater",
+    "scrubwater",
     "washwater",
     "deoxwater",
     "burnwater",
@@ -207,7 +262,27 @@ fn outputs(op: &Operation) -> Vec<&str> {
         }
         | Operation::HpCompressGas {
             into, water_into, ..
+        }
+        | Operation::CoalShiftGas {
+            into, water_into, ..
+        }
+        | Operation::CoalScrubGas {
+            into, water_into, ..
         } => vec![into, water_into],
+        Operation::CoalRunGenerator {
+            into,
+            water_into,
+            ash_into,
+            ..
+        } => vec![into, water_into, ash_into],
+        Operation::CoalCopperWash {
+            into, spent_into, ..
+        } => vec![into, spent_into],
+        Operation::CoalRegenerateLiquor {
+            gas_into,
+            liquor_into,
+            ..
+        } => vec![gas_into, liquor_into],
         Operation::HpMixGases { into, .. } => vec![into],
         Operation::HpDryGas {
             into, spent_into, ..
@@ -248,7 +323,9 @@ fn number_of(id: &str) -> Option<u32> {
     id.strip_prefix("hp-")?.split('-').nth(2)?.parse().ok()
 }
 
-const STOCKS: [(&str, &str); 7] = [
+const STOCKS: [(&str, &str); 9] = [
+    (coal_gas::COKE, "coke"),
+    (coal_gas::COPPER_LIQUOR, "copper_liquor"),
     (
         high_pressure::ELECTROLYTIC_HYDROGEN,
         "electrolytic_hydrogen",
@@ -342,6 +419,7 @@ fn operation(file: &HighPressureFile, lab: &Lab, step: &Step) -> Result<Operatio
                     }
                 }
                 Step::Analyse { gas } => Operation::HpAnalyseGas { gas: gas.clone() },
+                Step::CoalAnalyse { gas } => Operation::CoalAnalyseGas { gas: gas.clone() },
                 _ => return Err(code("input")),
             }),
         },
@@ -509,6 +587,95 @@ fn operation(file: &HighPressureFile, lab: &Lab, step: &Step) -> Result<Operatio
         Step::Observe { target } => Operation::HpObserve {
             target: chosen(lab, target)?,
         },
+        Step::Generate { generator, coke_g } => {
+            finite(&[*coke_g])?;
+            let tag = match generator {
+                Generator::WaterGas => "watergas",
+                Generator::ProducerGas => "producergas",
+            };
+            Operation::CoalRunGenerator {
+                generator: *generator,
+                coke: coal_gas::COKE.into(),
+                coke_kg: coke_g * 1e-3,
+                water: high_pressure::WATER.into(),
+                into: new_id(file, lab, tag),
+                water_into: new_id(file, lab, "gendrain"),
+                ash_into: new_id(file, lab, "ash"),
+            }
+        }
+        Step::Shift {
+            gas,
+            mol,
+            steam_ratio,
+            inlet_c,
+        } => {
+            finite(&[*steam_ratio, *inlet_c])?;
+            let gas = chosen(lab, gas)?;
+            Operation::CoalShiftGas {
+                gas_mol: gas_mol(lab, &gas, *mol)?,
+                gas,
+                water: high_pressure::WATER.into(),
+                steam_per_dry_gas: *steam_ratio,
+                inlet_temperature_k: inlet_c + CELSIUS_ZERO_K,
+                into: new_id(file, lab, "shifted"),
+                water_into: new_id(file, lab, "shiftwater"),
+            }
+        }
+        Step::Scrub {
+            gas,
+            mol,
+            pressure_atm,
+            water_kg,
+            water_c,
+        } => {
+            finite(&[*pressure_atm, *water_kg, *water_c])?;
+            let gas = chosen(lab, gas)?;
+            Operation::CoalScrubGas {
+                gas_mol: gas_mol(lab, &gas, *mol)?,
+                gas,
+                pressure_pa: pressure_atm * ATM_PA,
+                water: high_pressure::WATER.into(),
+                water_kg: *water_kg,
+                water_temperature_k: water_c + CELSIUS_ZERO_K,
+                into: new_id(file, lab, "scrubbed"),
+                water_into: new_id(file, lab, "scrubwater"),
+            }
+        }
+        Step::Copper {
+            gas,
+            mol,
+            liquor,
+            liquor_l,
+            temperature_c,
+        } => {
+            finite(&[*liquor_l, *temperature_c])?;
+            let gas = chosen(lab, gas)?;
+            let liquor = chosen(lab, liquor.as_deref().unwrap_or(coal_gas::COPPER_LIQUOR))?;
+            Operation::CoalCopperWash {
+                gas_mol: gas_mol(lab, &gas, *mol)?,
+                gas,
+                liquor,
+                liquor_l: *liquor_l,
+                temperature_k: temperature_c + CELSIUS_ZERO_K,
+                into: new_id(file, lab, "coppered"),
+                spent_into: new_id(file, lab, "spentliquor"),
+            }
+        }
+        Step::Regenerate {
+            liquor,
+            temperature_c,
+        } => {
+            finite(&[*temperature_c])?;
+            Operation::CoalRegenerateLiquor {
+                liquor: chosen(lab, liquor)?,
+                temperature_k: temperature_c + CELSIUS_ZERO_K,
+                gas_into: new_id(file, lab, "recovered"),
+                liquor_into: new_id(file, lab, "leanliquor"),
+            }
+        }
+        Step::CoalAnalyse { gas } => Operation::CoalAnalyseGas {
+            gas: chosen(lab, gas)?,
+        },
     })
 }
 
@@ -521,7 +688,12 @@ fn lab_of<'a>(file: &mut HighPressureFile, live: &'a mut Option<Lab>) -> Result<
                     .serial
                     .checked_add(1)
                     .ok_or_else(|| "experiment ID overflow".to_string())?;
-                let lab = high_pressure::high_pressure_lab(serial).map_err(reason)?;
+                let lab = if file.coal {
+                    coal_gas::coal_gas_lab(serial)
+                } else {
+                    high_pressure::high_pressure_lab(serial)
+                }
+                .map_err(reason)?;
                 file.serial = serial;
                 file.experiment = Some(lab.record());
                 lab
@@ -567,6 +739,12 @@ fn step_action(step: &Step) -> &'static str {
         Step::Analyse { .. } => "hp_analyse",
         Step::Weigh { .. } => "hp_weigh",
         Step::Observe { .. } => "hp_observe",
+        Step::Generate { .. } => "coal_generate",
+        Step::Shift { .. } => "coal_shift",
+        Step::Scrub { .. } => "coal_scrub",
+        Step::Copper { .. } => "coal_copper",
+        Step::Regenerate { .. } => "coal_regenerate",
+        Step::CoalAnalyse { .. } => "coal_analyse",
     }
 }
 
@@ -640,6 +818,12 @@ fn kind_of(op: &Operation) -> Option<&'static str> {
         Operation::HpAnalyseGas { .. } => "analyse",
         Operation::HpWeighLot { .. } => "weigh",
         Operation::HpObserve { .. } => "observe",
+        Operation::CoalRunGenerator { .. } => "generate",
+        Operation::CoalShiftGas { .. } => "shift",
+        Operation::CoalScrubGas { .. } => "scrub",
+        Operation::CoalCopperWash { .. } => "copper",
+        Operation::CoalRegenerateLiquor { .. } => "regenerate",
+        Operation::CoalAnalyseGas { .. } => "coal_analyse",
         _ => return None,
     })
 }
@@ -655,7 +839,9 @@ fn entry(step: &RecordedStep) -> Option<Value> {
             HighPressureObservation::Gas {
                 smells_of_ammonia: false,
             } => "gas_no_smell",
-            HighPressureObservation::Liquid { .. } => "liquid_boils_off",
+            HighPressureObservation::Liquid { boils_off: true } => "liquid_boils_off",
+            // HP1f-1: the copper liquor does not boil away.
+            HighPressureObservation::Liquid { boils_off: false } => "liquid",
             HighPressureObservation::Solid => "solid",
             HighPressureObservation::DrainWater => "drain_water",
         }),
@@ -761,7 +947,7 @@ fn public_state(file: &HighPressureFile, lab: Option<&Lab>) -> Value {
             "batches": batches_view(file),
         }),
     };
-    json!({"ok": true, "bench": bench, "claim": file.claim})
+    json!({"ok": true, "bench": bench, "claim": file.claim, "coal": file.coal})
 }
 
 /// Read an archive: the record is replayed step by step.
@@ -819,6 +1005,16 @@ impl HighPressureSession {
         Ok(())
     }
 
+    fn ensure_coal(&mut self) -> Result<(), Fail> {
+        if !self.file.coal {
+            if self.file.experiment.is_some() {
+                return Err(code("input"));
+            }
+            self.file.coal = true;
+        }
+        self.ensure()
+    }
+
     fn state_value(&self) -> Value {
         public_state(&self.file, self.live_lab.as_ref())
     }
@@ -842,6 +1038,13 @@ impl HighPressureSession {
     #[func]
     fn open_bench(&mut self) -> VarDictionary {
         respond(self.ensure().map(|()| self.state_value()))
+    }
+
+    /// HP1f-1: open (or create) the coal gas bench. Refused when the
+    /// session already holds a high-pressure bench without coal.
+    #[func]
+    fn open_coal_bench(&mut self) -> VarDictionary {
+        respond(self.ensure_coal().map(|()| self.state_value()))
     }
 
     /// Time an operation needs, s, without running it (operation as JSON).
@@ -1107,6 +1310,94 @@ mod tests {
             .find(|r| r["instrument"] == "hp-steam-meter")
             .unwrap();
         assert_eq!(meter["unit"], "Kilogram");
+    }
+
+    #[test]
+    fn the_coal_bench_goes_from_coke_to_ammonia_and_restores() {
+        let file = HighPressureFile {
+            coal: true,
+            ..HighPressureFile::default()
+        };
+        let first = steps_of(json!([
+            {"kind": "generate", "generator": "water_gas", "coke_g": 400.0},
+            {"kind": "generate", "generator": "producer_gas", "coke_g": 240.0},
+        ]));
+        let (_, stages) = work_on(file, &first).unwrap();
+        let (file, lab) = restore(stages.last().unwrap()).unwrap();
+        let lab = lab.unwrap();
+        let held = |tag: &str| {
+            lab.state()
+                .pressure_gases
+                .iter()
+                .find(|(id, _)| tag_of(id) == tag)
+                .map(|(id, g)| (id.clone(), g.amounts.total()))
+                .unwrap()
+        };
+        let (water, water_mol) = held("watergas");
+        let (producer, producer_mol) = held("producergas");
+        let flow = steps_of(json!([
+            {"kind": "mix", "first": water, "first_mol": water_mol,
+             "second": producer, "second_mol": producer_mol},
+            {"kind": "shift", "gas": "auto:mixed", "steam_ratio": 3.0, "inlet_c": 450.0},
+            {"kind": "coal_analyse", "gas": "auto:shifted"},
+            {"kind": "scrub", "gas": "auto:shifted", "pressure_atm": 25.0, "water_kg": 150.0,
+             "water_c": 15.0},
+            {"kind": "compress", "gas": "auto:scrubbed", "outlet_atm": 200.0, "stages": 3,
+             "cooling_c": 15.0, "drive": "electric"},
+            {"kind": "copper", "gas": "auto:pressed", "liquor_l": 3.0, "temperature_c": 10.0},
+            {"kind": "dry", "gas": "auto:coppered", "agent": "caustic_soda", "agent_g": 100.0},
+            {"kind": "synthesis", "gas": "auto:dried", "catalyst": "fused", "catalyst_g": 10.0,
+             "bed_c": 500.0, "space_velocity": 20000.0, "hours": 1.0, "condenser_c": -20.0},
+            {"kind": "regenerate", "liquor": "auto:spentliquor", "temperature_c": 70.0},
+            {"kind": "blank", "of": {"kind": "coal_analyse", "gas": "auto:recovered"}},
+        ]));
+        let (_, stages) = work_on(file, &flow).unwrap();
+        let (file, lab) = restore(stages.last().unwrap()).unwrap();
+        assert!(file.coal);
+        let state = public_state(&file, lab.as_ref());
+        let batch = &state["bench"]["batches"][0];
+        assert_eq!(batch["action"], "hp_synthesis");
+        let kinds: Vec<&str> = batch["entries"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|e| e["kind"].as_str())
+            .collect();
+        assert_eq!(
+            kinds,
+            [
+                "mix",
+                "shift",
+                "coal_analyse",
+                "scrub",
+                "compress",
+                "copper",
+                "dry",
+                "synthesis",
+                "regenerate",
+                "coal_analyse",
+            ]
+        );
+        assert_eq!(state["bench"]["batches"][1]["action"], "coal_generate");
+        let text = state.to_string();
+        for word in [
+            "\"amounts\"",
+            "\"nitrogen\"",
+            "carbon_monoxide\":",
+            "\"methane\"",
+            "outlet_k",
+            "converted",
+            "poison",
+            "exchange_mol",
+        ] {
+            assert!(!text.contains(word), "{word}");
+        }
+        assert!(text.contains("coal-carbon-monoxide-fraction"));
+        assert!(text.contains("\"coal-shift-bed\""));
+        // A plain high-pressure session cannot take coal steps.
+        let steps = steps_of(json!([{"kind": "generate", "generator": "water_gas",
+                                     "coke_g": 100.0}]));
+        assert!(work_on(HighPressureFile::default(), &steps).is_err());
     }
 
     #[test]

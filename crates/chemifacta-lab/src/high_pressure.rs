@@ -23,6 +23,7 @@ use chemifacta_core::{
     element::ElementTable,
     high_pressure::{
         ATM_PA, GAS_CONSTANT, Gas, GasCharge, Gases, HpError, Refusal, STP_MOLAR_VOLUME_M3,
+        coal_gas,
         compression::{self, Compressed, CompressionSettings, Drive, DriveEnergy},
         eos, molar_mass_kg,
         params::{HP1B_SOURCE, params},
@@ -164,6 +165,30 @@ pub enum HighPressureEvaluation {
     Observe {
         duration_s: f64,
     },
+    /// HP1f: a coke generator; the air in less the blow gas out.
+    CoalGenerator {
+        generated: Box<coal_gas::Generated>,
+        exchange_mol: BTreeMap<String, f64>,
+        duration_s: f64,
+    },
+    CoalShift {
+        shifted: Box<coal_gas::Shifted>,
+        duration_s: f64,
+    },
+    /// HP1f: the water wash; what the water carried off to the room.
+    CoalScrub {
+        scrubbed: Box<coal_gas::Scrubbed>,
+        exchange_mol: BTreeMap<String, f64>,
+        duration_s: f64,
+    },
+    CoalCopperWash {
+        washed: Box<coal_gas::CopperWashed>,
+        duration_s: f64,
+    },
+    CoalRegenerate {
+        regenerated: Box<coal_gas::Regenerated>,
+        duration_s: f64,
+    },
 }
 
 impl HighPressureEvaluation {
@@ -171,6 +196,9 @@ impl HighPressureEvaluation {
     pub fn atmosphere_exchange(&self) -> BTreeMap<String, f64> {
         match self {
             Self::Analysis { drained_mol, .. } => drained_mol.clone(),
+            Self::CoalGenerator { exchange_mol, .. } | Self::CoalScrub { exchange_mol, .. } => {
+                exchange_mol.clone()
+            }
             _ => BTreeMap::new(),
         }
     }
@@ -198,6 +226,12 @@ pub fn operation_seconds(op: &Operation) -> Option<f64> {
         Operation::HpAnalyseGas { .. } => Some(t.gas_analysis_s),
         Operation::HpWeighLot { .. } => Some(t.weigh_liquid_s),
         Operation::HpObserve { .. } => Some(t.observe_s),
+        Operation::CoalRunGenerator { .. }
+        | Operation::CoalShiftGas { .. }
+        | Operation::CoalScrubGas { .. }
+        | Operation::CoalCopperWash { .. }
+        | Operation::CoalRegenerateLiquor { .. }
+        | Operation::CoalAnalyseGas { .. } => crate::coal_gas::operation_seconds(op),
         _ => None,
     }
 }
@@ -233,12 +267,12 @@ pub(crate) fn hp(e: HpError) -> LabError {
     }
 }
 
-fn refuse(r: Refusal) -> LabError {
+pub(crate) fn refuse(r: Refusal) -> LabError {
     hp(HpError::Refused(r))
 }
 
 /// A bench refusal beyond the core's.
-fn bench_refusal(code: &str) -> LabError {
+pub(crate) fn bench_refusal(code: &str) -> LabError {
     LabError::Invalid(format!("hp:{code}"))
 }
 
@@ -259,7 +293,7 @@ fn chemical(record: &str, formula: &str, phase: &str, mol: f64) -> Component {
     }
 }
 
-fn water_lot(mol: f64) -> Lot {
+pub(crate) fn water_lot(mol: f64) -> Lot {
     Lot::new(
         "species.legacy_001",
         "",
@@ -267,7 +301,12 @@ fn water_lot(mol: f64) -> Lot {
     )
 }
 
-fn pure_solid(record: &str, formula: &str, kg: f64, e: &ElementTable) -> Result<Lot, LabError> {
+pub(crate) fn pure_solid(
+    record: &str,
+    formula: &str,
+    kg: f64,
+    e: &ElementTable,
+) -> Result<Lot, LabError> {
     let mol = kg / molar_mass_kg(formula, e).map_err(hp)?;
     Ok(Lot::new(
         record,
@@ -400,7 +439,7 @@ pub fn high_pressure_lab(seed: u64) -> Result<Lab, LabError> {
     Lab::new_high_pressure(standard_bench()?, seed)
 }
 
-fn empty(b: &Bench, id: &str) -> Result<(), LabError> {
+pub(crate) fn empty(b: &Bench, id: &str) -> Result<(), LabError> {
     if id.is_empty()
         || b.lots.contains_key(id)
         || b.vessels.contains_key(id)
@@ -411,7 +450,7 @@ fn empty(b: &Bench, id: &str) -> Result<(), LabError> {
     Ok(())
 }
 
-fn distinct(ids: &[&str]) -> Result<(), LabError> {
+pub(crate) fn distinct(ids: &[&str]) -> Result<(), LabError> {
     for (i, a) in ids.iter().enumerate() {
         if ids[i + 1..].contains(a) {
             return Err(bench_refusal("occupied"));
@@ -420,14 +459,14 @@ fn distinct(ids: &[&str]) -> Result<(), LabError> {
     Ok(())
 }
 
-fn gas_in<'a>(b: &'a Bench, id: &str) -> Result<&'a GasCharge, LabError> {
+pub(crate) fn gas_in<'a>(b: &'a Bench, id: &str) -> Result<&'a GasCharge, LabError> {
     b.pressure_gases
         .get(id)
         .ok_or_else(|| LabError::MissingVessel(id.into()))
 }
 
 /// Takes `mol` of a holder's gas (all of it within rounding).
-fn take_gas(b: &mut Bench, id: &str, mol: f64) -> Result<GasCharge, LabError> {
+pub(crate) fn take_gas(b: &mut Bench, id: &str, mol: f64) -> Result<GasCharge, LabError> {
     let source = gas_in(b, id)?.clone();
     let total = source.amounts.total();
     if !(mol.is_finite() && mol > 0.0) {
@@ -445,7 +484,7 @@ fn take_gas(b: &mut Bench, id: &str, mol: f64) -> Result<GasCharge, LabError> {
     Ok(taken)
 }
 
-fn lot_in<'a>(b: &'a Bench, id: &str) -> Result<&'a Lot, LabError> {
+pub(crate) fn lot_in<'a>(b: &'a Bench, id: &str) -> Result<&'a Lot, LabError> {
     b.lots
         .get(id)
         .ok_or_else(|| LabError::MissingVessel(id.into()))
@@ -464,7 +503,7 @@ fn pure_mol(b: &Bench, id: &str, formula: &str) -> Result<f64, LabError> {
 }
 
 /// Takes `mol` from a one-component stock.
-fn take_pure(b: &mut Bench, id: &str, formula: &str, mol: f64) -> Result<(), LabError> {
+pub(crate) fn take_pure(b: &mut Bench, id: &str, formula: &str, mol: f64) -> Result<(), LabError> {
     let available = pure_mol(b, id, formula)?;
     if !(mol.is_finite() && mol > 0.0) {
         return Err(refuse(Refusal::Input));
@@ -484,7 +523,7 @@ fn take_pure(b: &mut Bench, id: &str, formula: &str, mol: f64) -> Result<(), Lab
     Ok(())
 }
 
-fn store_gas(b: &mut Bench, id: &str, gas: GasCharge) -> Result<(), LabError> {
+pub(crate) fn store_gas(b: &mut Bench, id: &str, gas: GasCharge) -> Result<(), LabError> {
     empty(b, id)?;
     if gas.amounts.total() > params().map_err(hp)?.bench.maximum_gas_mol {
         return Err(bench_refusal("holder_full"));
@@ -493,11 +532,11 @@ fn store_gas(b: &mut Bench, id: &str, gas: GasCharge) -> Result<(), LabError> {
     Ok(())
 }
 
-fn volume_at(mol: f64, t: f64, pressure: f64) -> f64 {
+pub(crate) fn volume_at(mol: f64, t: f64, pressure: f64) -> f64 {
     mol * GAS_CONSTANT * t / pressure
 }
 
-fn water_vapour_pa(t: f64) -> Result<f64, LabError> {
+pub(crate) fn water_vapour_pa(t: f64) -> Result<f64, LabError> {
     chemifacta_core::electro::water_saturation_pressure_pa(t)
         .map_err(|e| LabError::Invalid(e.to_string()))
 }
@@ -524,7 +563,7 @@ impl Lab {
         Ok(lab)
     }
 
-    fn report_hp(&self, r: &mut StepResult, e: HighPressureEvaluation) {
+    pub(crate) fn report_hp(&self, r: &mut StepResult, e: HighPressureEvaluation) {
         r.warnings.push(Warning::HighPressure(Box::new(e)));
     }
 
@@ -895,6 +934,9 @@ impl Lab {
                     };
                     if has("NH3", "l") {
                         HighPressureObservation::Liquid { boils_off: true }
+                    } else if lot.material == coal_gas::LIQUOR_RECORD {
+                        // HP1f: the copper liquor.
+                        HighPressureObservation::Liquid { boils_off: false }
                     } else if lot.material == "species.legacy_001" {
                         HighPressureObservation::DrainWater
                     } else {
