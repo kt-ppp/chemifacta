@@ -77,6 +77,10 @@ fn complete_names_bindings_permissions_and_unchanged_models() {
                 "redwood-1913-v2",
                 "peckham-1885",
                 "bell-1923",
+                // POLY1b: the latex analysis, vulcanisation table and
+                // ebonites of Weber 1902, checked against their page images
+                // (docs/core/POLY1b.md).
+                "weber-1902",
             ]
             .contains(&p.source.as_str()),
             "{}",

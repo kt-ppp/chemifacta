@@ -255,6 +255,7 @@ func run() -> void:
 	if part("organic"): await organic()
 	if part("dyeing"): await dyeing()
 	if part("hp"): await high_pressure()
+	if part("rubber"): await rubber()
 	if part("ui4"): await ui4()
 	if part("ui3"): await ui3()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
@@ -2770,6 +2771,340 @@ func high_pressure() -> void:
 	await frames()
 
 
+func poly1b2_capture(name: String) -> void:
+	if capture_dir.is_empty(): return
+	for index in range(6): await process_frame
+	await RenderingServer.frame_post_draw
+	check(root.get_texture().get_image().save_png(capture_dir.path_join("poly1b2-" + name + ".png")) == OK, "capture poly1b2 " + name)
+
+
+func poly1b2_clean(view: Node, where: String) -> void:
+	var text := met1c_text(view)
+	for token in ["TODO", "rubber-", "rubber_panel.", "polymer_panel.", "elec_panel.", "salt_panel.", "ceramics_panel.", "auto:", "RUST_", "material.", "species.", "substance.", "%s", "%d", "{", "Rubber", "latex_albumen", "unit."]:
+		check(not text.contains(token), "POLY1b-2 " + where + " shows no internal text " + token)
+
+
+func poly1b2_work(view: Control, what: String) -> void:
+	var response: Dictionary = view.request_draft()
+	check(response.get("ok", false), "POLY1b-2 " + what + " is requested " + view.status.text)
+	if not response.get("ok", false): return
+	var job: Dictionary = PanelWork.pending("rubber")
+	check(not job.is_empty() and job.get("expected_day") != null, "POLY1b-2 " + what + " is pending with its day")
+	if job.is_empty(): return
+	check(sandbox.advance_days(maxi(1, int(job.expected_day) - int(sandbox.state().day))).get("ok", false), "POLY1b-2 days pass")
+	view.refresh()
+	await frames()
+	check(PanelWork.pending("rubber").is_empty(), "POLY1b-2 " + what + " has arrived")
+
+
+func poly1b2_press(view: Control, button: String) -> void:
+	(view.find_child(button, true, false) as Button).pressed.emit()
+
+
+## Choose in `control` the item whose text is exactly `text`.
+func poly1b2_pick(control: OptionButton, text: String, what: String) -> void:
+	for index in control.item_count:
+		if control.get_item_text(index) == text:
+			control.select(index)
+			control.item_selected.emit(index)
+			return
+	var offered: Array = []
+	for index in control.item_count: offered.append(control.get_item_text(index))
+	check(false, "POLY1b-2 " + what + " can be chosen: " + text + " in " + str(offered))
+
+
+func poly1b2_conditions(view: Control, celsius: int, minutes: int) -> void:
+	poly1b2_pick(view.cure_temperature, tr("salt_panel.input.temperature") % celsius, "the temperature")
+	poly1b2_pick(view.cure_minutes, tr("elec_panel.input.minutes") % str(minutes), "the time")
+
+
+func poly1b2_numbered(key: String, number: int) -> String:
+	return tr("rubber_panel.name.numbered") % [tr(key), number]
+
+
+## A container as listed, with what is in it.
+func poly1b2_listed(kind: String, number: int, material: String) -> String:
+	return poly1b2_numbered(kind, number) + "　" + tr(material)
+
+
+## The lines of the newest work's results.
+func poly1b2_batch(view: Control) -> String:
+	return met1c_text(view.results.find_child("RubberBatch_0", true, false))
+
+
+## Scroll the middle column to `target` and capture.
+func poly1b2_show(view: Control, target: Control, name: String) -> void:
+	for index in range(3): await process_frame
+	var scroll: ScrollContainer = view._operations_scroll
+	var content: Control = scroll.get_child(0)
+	scroll.scroll_vertical = maxi(0, int(target.global_position.y - content.global_position.y) - 6)
+	await poly1b2_capture(name)
+
+
+## POLY1b-2 (poly1b2-screens.md): the polymer screen's rubber tab.
+func rubber() -> void:
+	PanelWork = load("res://scripts/research_panel_work.gd")
+	sandbox.research_time = true
+	sandbox.background_compute = false
+	await navigate("lab_bench")
+	var bench: Control = current_scene
+	check(BenchMenu.text(bench, "OpenPolymer") == tr("polymer_panel.title") and BenchMenu.index(bench, "OpenPolymer") == BenchMenu.index(bench, "OpenHighPressure") + 1, "POLY1b-2 the menu lists the polymer screen after the high-pressure one")
+	if not capture_dir.is_empty():
+		var menu: MenuButton = BenchMenu.menu(bench)
+		menu.show_popup()
+		await poly1b2_capture("menu")
+		menu.get_popup().hide()
+		await frames()
+	check(BenchMenu.choose(bench, "OpenPolymer"), "POLY1b-2 the polymer screen is chosen from the menu")
+	await frames()
+	var screen: Control = bench.find_child("PolymerPanel", true, false)
+	check(screen != null, "POLY1b-2 the panel opens")
+	if screen == null: return
+	var view: Control = screen.views["rubber"]
+	var tab: Button = screen.find_child("TabPolymerRubber", true, false)
+	check(tab.text == tr("polymer_panel.tab.rubber") and tab.button_pressed and view.is_visible_in_tree(), "POLY1b-2 the rubber tab is open")
+	for column in ["RubberSamplesScroll", "RubberOperationsScroll", "RubberNotebookScroll"]:
+		var scroll: Control = view.find_child(column, true, false)
+		check(scroll != null and scroll.get_global_rect().end.x <= 1281 and scroll.size.x > 200, "POLY1b-2 three columns on the screen: " + column)
+	for entry: Array in [["RubberNoteCure", "rubber_panel.note.cure"], ["RubberNoteAssay", "rubber_panel.note.assay"], ["RubberNoteTrial", "rubber_panel.note.trial"]]:
+		var note: Label = view.find_child(entry[0], true, false)
+		check(note != null and note.text == tr(entry[1]) and note.theme_type_variation == &"MutedLabel", "POLY1b-2 note " + str(entry[1]))
+	var stocks := ["rubber_panel.name.latex_stock", "rubber_panel.name.acid_stock", "rubber_panel.name.sulphur_stock"]
+	check(view.source_items.map(func(item: Dictionary): return str(item.name)) == stocks.map(func(key: String): return tr(key)), "POLY1b-2 the three stocks in order")
+	check(met1c_text(view.container_list).contains("1,000.0 g"), "POLY1b-2 the latex stock is weighed in the list")
+	# The cure offers every measured temperature and time, the disputed too.
+	var temperatures: Array = []
+	for index in view.cure_temperature.item_count: temperatures.append(float(view.cure_temperature.get_item_metadata(index)))
+	check(temperatures == [120.0, 125.0, 130.0, 135.0, 138.0, 140.0], "POLY1b-2 measured temperatures: " + str(temperatures))
+	check(float(view.View.value(view.cure_temperature)) == 135.0 and float(view.View.value(view.cure_minutes)) == 90.0, "POLY1b-2 the cure starts at 135 and 90")
+	check(view.cure_minutes.item_count == 11, "POLY1b-2 eleven times at 135 (%d)" % view.cure_minutes.item_count)
+	view.cure_temperature.select(5)
+	view.cure_temperature.item_selected.emit(5)
+	var at140: Array = []
+	for index in view.cure_minutes.item_count: at140.append(float(view.cure_minutes.get_item_metadata(index)))
+	check(at140 == [120.0, 180.0, 480.0, 540.0], "POLY1b-2 times at 140: " + str(at140))
+	poly1b2_conditions(view, 135, 90)
+	check(view.choices["pour_to"].get_item_text(0) == poly1b2_numbered("rubber_panel.kind.piece", 1), "POLY1b-2 a new piece is named by its number")
+	poly1b2_clean(view, "start")
+
+	# 1. Coagulating 200 g of latex with 1 g of acetic acid.
+	poly1b2_press(view, "RubberCoagulate")
+	check(view.draft_action(view._draft_steps()) == "rubber_coagulate", "POLY1b-2 coagulating names the work")
+	check(met1c_text(view.draft_rows).contains(tr("rubber_panel.name.latex_stock") + " " + tr("soap_panel.weigh_amount") % "200"), "POLY1b-2 the draft names the stocks and amounts: " + met1c_text(view.draft_rows))
+	await poly1b2_show(view, view.find_child("RubberOp_coagulate", true, false), "coagulation-inputs")
+	await poly1b2_work(view, "coagulation")
+	check(poly1b2_batch(view).contains(tr("research_work.job.panel_name") % [tr("polymer_panel.title"), tr("rubber_panel.work.coagulate")]), "POLY1b-2 the work's heading: " + poly1b2_batch(view))
+	var raw := poly1b2_numbered("rubber_panel.material.raw_rubber", 1)
+	var serum := poly1b2_numbered("rubber_panel.material.latex_serum", 1)
+	var balance: String = tr("elec_panel.reading.balance").split(" ")[0]
+	check(poly1b2_batch(view).contains(raw + "　" + balance + " 86.") and poly1b2_batch(view).contains(serum + "　" + balance), "POLY1b-2 the rubber and serum are weighed: " + poly1b2_batch(view))
+	poly1b2_clean(view, "coagulation")
+	await poly1b2_show(view, view.find_child("RubberResults", true, false), "coagulation")
+
+	# 2. Milling 5 g of sulphur into 50 g of raw rubber (10 parts).
+	poly1b2_press(view, "RubberMill")
+	check(view.draft_action(view._draft_steps()) == "rubber_mill", "POLY1b-2 milling names the work")
+	await poly1b2_show(view, view.find_child("RubberOp_mill", true, false), "mill-inputs")
+	await poly1b2_work(view, "milling")
+	var mix_name := poly1b2_numbered("rubber_panel.kind.mix", 1)
+	check(poly1b2_batch(view).contains(mix_name + "　" + balance + " 55."), "POLY1b-2 the mix is weighed: " + poly1b2_batch(view))
+	check(met1c_text(view.container_list).contains(poly1b2_listed("rubber_panel.kind.mix", 1, "rubber_panel.material.rubber_sulfur_mix")), "POLY1b-2 the list says what the mix is")
+	check(str(view._item("rubber-raw-1-1").get("name", "")) == raw, "POLY1b-2 the raw rubber keeps its number")
+	poly1b2_clean(view, "milling")
+	await poly1b2_show(view, view.find_child("RubberResults", true, false), "mill")
+
+	# 3. A piece is cut off, then the rest is cured at 135 for 90 minutes and
+	# its combined sulphur determined in the same work.
+	poly1b2_pick(view.choices["pour"], poly1b2_listed("rubber_panel.kind.mix", 1, "rubber_panel.material.rubber_sulfur_mix"), "the mix to cut")
+	view.pour_grams.value = 20.0
+	poly1b2_press(view, "RubberPour")
+	check(met1c_text(view.draft_rows).contains(tr("lab_bench.build_operations.option_2") + " " + poly1b2_numbered("rubber_panel.kind.piece", 1)), "POLY1b-2 the draft says where it goes: " + met1c_text(view.draft_rows))
+	check(view.choices["pour_to"].get_item_text(0) == poly1b2_numbered("rubber_panel.kind.piece", 2), "POLY1b-2 the next new piece follows the draft's")
+	await poly1b2_work(view, "cutting a piece")
+	var piece1 := poly1b2_listed("rubber_panel.kind.piece", 1, "rubber_panel.material.rubber_sulfur_mix")
+	check(met1c_text(view.container_list).contains(piece1), "POLY1b-2 the piece is listed: " + met1c_text(view.container_list))
+	poly1b2_pick(view.choices["cure"], poly1b2_listed("rubber_panel.kind.mix", 1, "rubber_panel.material.rubber_sulfur_mix"), "the mix to cure")
+	poly1b2_conditions(view, 135, 90)
+	poly1b2_press(view, "RubberCure")
+	poly1b2_pick(view.choices["assay"], poly1b2_listed("rubber_panel.kind.mix", 1, "rubber_panel.material.rubber_sulfur_mix"), "the mix to determine")
+	poly1b2_press(view, "RubberAssay")
+	check(view.draft_action(view._draft_steps()) == "rubber_cure", "POLY1b-2 curing names the work")
+	await poly1b2_work(view, "the cure")
+	var cure_text := poly1b2_batch(view)
+	var conditions: String = view.cure_conditions_text(135.0, 90.0)
+	check(cure_text.contains(tr("rubber_panel.op.cure") + "　" + conditions), "POLY1b-2 the cure's conditions: " + cure_text)
+	check(cure_text.contains(mix_name + "　" + tr("salt_panel.obs.temperature").split(" ")[0] + " 13"), "POLY1b-2 the thermometer is read: " + cure_text)
+	check(cure_text.contains(mix_name + "　" + tr("rubber_panel.reading.sulphur").split(" ")[0] + " 2."), "POLY1b-2 the combined sulphur is read: " + cure_text)
+	var cured_listed := poly1b2_listed("rubber_panel.kind.mix", 1, "rubber_panel.material.soft_vulcanized_rubber")
+	check(met1c_text(view.container_list).contains(cured_listed), "POLY1b-2 the cured mix is listed as vulcanised: " + met1c_text(view.container_list))
+	var cure_method: String = tr("saved_text.rubber.cure").format({"temperature": "135", "minutes": "90"})
+	check(met1c_text(view.records).contains(cure_method), "POLY1b-2 the cure record's method: " + met1c_text(view.records))
+	check(met1c_text(view.records).contains(tr("rubber_panel.op.cure") + "　" + conditions), "POLY1b-2 the record names the cure's conditions")
+	poly1b2_clean(view, "cure")
+	await poly1b2_show(view, view.find_child("RubberResults", true, false), "cure")
+
+	# 4. The claim's baseline and a prior prediction, then a determination of
+	# its own (another method) verifies it.
+	view.claim.text = "poly1b2 combined sulphur"
+	check(view.create_claim().get("ok", false), "POLY1b-2 claim created")
+	check(str(view.evidence_source().get("rationale", "")) == SavedText.RUBBER_ASSAY and view.link_evidence().get("ok", false), "POLY1b-2 determination baseline linked: " + view.status.text)
+	var measured := 0.0
+	for entry: Dictionary in view._bench().get("batches", [])[0].steps:
+		for reading: Dictionary in entry.readings:
+			if str(reading.instrument) == "rubber-sulphur-assay": measured = float(reading.value) * 100.0
+	check(measured > 2.0 and measured < 2.4, "POLY1b-2 combined sulphur %.3f %%" % measured)
+	view.predicted.value = snappedf(measured, 0.01)
+	view.tolerance.value = 0.3
+	check(view.predicted_label.text == tr("rubber_panel.predict_sulphur") % ("%.2f" % view.predicted.value), "POLY1b-2 the prediction label: " + view.predicted_label.text)
+	check(view.predict().get("ok", false), "POLY1b-2 sulphur prediction registered")
+	poly1b2_pick(view.choices["assay"], cured_listed, "the cured mix")
+	poly1b2_press(view, "RubberAssay")
+	await poly1b2_work(view, "a second determination")
+	check(met1c_text(view.records).contains(tr("saved_text.rubber.assay")), "POLY1b-2 the determination record")
+	view.role.select(1)
+	check(view.link_evidence().get("ok", false), "POLY1b-2 validation linked: " + view.status.text)
+	var cid: int = view._claim_id()
+	check(workspace.notebook.set_hypothesis(cid, "the same cure holds the same combined sulphur").get("ok", false), "POLY1b-2 hypothesis set")
+	var assessed: Dictionary = workspace.notebook.assess_claim(cid).get("assessment", {})
+	check(str(assessed.get("stage", "")) == "Verified", "POLY1b-2 sulphur claim verified: " + JSON.stringify(assessed))
+	view.role.select(0)
+	view.refresh()
+	await frames()
+	check(view.study_line.text.begins_with(str(view.View.STAGES.get("Verified", "?"))), "POLY1b-2 the column shows the verified stage")
+	var notebook_scroll: ScrollContainer = view.find_child("RubberNotebookScroll", true, false)
+	notebook_scroll.scroll_vertical = maxi(0, int(view.study_line.position.y) - 40)
+	poly1b2_clean(view, "determination")
+	await poly1b2_show(view, view.find_child("RubberResults", true, false), "assay")
+	notebook_scroll.scroll_vertical = 0
+
+	# 5. Swelling and stretching the cured piece and the raw rubber.
+	poly1b2_pick(view.choices["swell"], cured_listed, "the cured piece to soak")
+	poly1b2_press(view, "RubberSwell")
+	poly1b2_pick(view.choices["stretch"], cured_listed, "the cured piece to stretch")
+	poly1b2_press(view, "RubberStretch")
+	poly1b2_pick(view.choices["swell"], raw, "the raw rubber to soak")
+	poly1b2_press(view, "RubberSwell")
+	poly1b2_pick(view.choices["stretch"], raw, "the raw rubber to stretch")
+	poly1b2_press(view, "RubberStretch")
+	check(view.draft_action(view._draft_steps()) == "rubber_trial", "POLY1b-2 trials name the work")
+	await poly1b2_work(view, "the trials")
+	var trials := poly1b2_batch(view)
+	for expected: Array in [[mix_name, "rubber_panel.line.swelling", "rubber_panel.swelling.swells_undissolved"], [mix_name, "rubber_panel.line.stretch", "rubber_panel.stretch.elastic"], [raw, "rubber_panel.line.swelling", "rubber_panel.swelling.swells_and_dissolves"], [raw, "rubber_panel.line.stretch", "rubber_panel.stretch.plastic_tacky"]]:
+		check(trials.contains(str(expected[0]) + "　" + tr(expected[1]) % tr(expected[2])), "POLY1b-2 trial line " + str(expected[2]) + ": " + trials)
+	check(met1c_text(view.records).contains(tr("saved_text.rubber.trial")), "POLY1b-2 the trial record")
+	poly1b2_clean(view, "trials")
+	await poly1b2_show(view, view.find_child("RubberResults", true, false), "trials")
+
+	# 6. Hard rubber (50 parts, 138 for 720 minutes), then looks.
+	view.mill_grams.value = 20.0
+	view.sulphur_grams.value = 10.0
+	poly1b2_pick(view.choices["mill"], raw, "the raw rubber")
+	poly1b2_press(view, "RubberMill")
+	poly1b2_pick(view.choices["cure"], tr("rubber_panel.kind.mix"), "the new mix (made by the same work)")
+	poly1b2_conditions(view, 138, 720)
+	poly1b2_press(view, "RubberCure")
+	await poly1b2_work(view, "the hard rubber")
+	var hard_listed := poly1b2_listed("rubber_panel.kind.mix", 2, "rubber_panel.material.ebonite")
+	check(met1c_text(view.container_list).contains(hard_listed), "POLY1b-2 the hard rubber is listed as ebonite: " + met1c_text(view.container_list))
+	poly1b2_pick(view.source_choice, hard_listed, "the ebonite")
+	poly1b2_press(view, "RubberObserve")
+	poly1b2_pick(view.source_choice, tr("rubber_panel.name.latex_stock"), "the latex")
+	poly1b2_press(view, "RubberObserve")
+	poly1b2_press(view, "RubberWeigh")
+	poly1b2_pick(view.choices["stretch"], hard_listed, "the ebonite to stretch")
+	poly1b2_press(view, "RubberStretch")
+	await poly1b2_work(view, "looking")
+	var looks := poly1b2_batch(view)
+	check(looks.contains(poly1b2_numbered("rubber_panel.kind.mix", 2) + "　" + tr("rubber_panel.look.ebonite")) and looks.contains(tr("rubber_panel.name.latex_stock") + "　" + tr("rubber_panel.look.latex")), "POLY1b-2 what is seen: " + looks)
+	check(looks.contains(tr("rubber_panel.stretch.hard")), "POLY1b-2 hard rubber hardly stretches: " + looks)
+	check(view.results.find_child("RubberBatch_3", true, false) == null, "POLY1b-2 at most three works are shown")
+	poly1b2_clean(view, "looks")
+
+	# 7. Refusals leave the bench unchanged.
+	var exported := str(view.session.export_json())
+	poly1b2_pick(view.choices["cure"], piece1, "the uncured piece")
+	for refusal: Array in [[135, 300, "source_conflict"], [140, 480, "time_unmeasured"], [138, 720, "temperature_unmeasured"]]:
+		poly1b2_conditions(view, int(refusal[0]), int(refusal[1]))
+		poly1b2_press(view, "RubberCure")
+		check(not view.request_draft().get("ok", true) and view.status.text == tr("rubber_panel.refusal." + str(refusal[2])), "POLY1b-2 refused " + str(refusal[2]) + ": " + view.status.text)
+		view.clear_draft()
+	poly1b2_conditions(view, 135, 90)
+	poly1b2_pick(view.choices["cure"], cured_listed, "the cured mix")
+	poly1b2_press(view, "RubberCure")
+	check(not view.request_draft().get("ok", true) and view.status.text == tr("rubber_panel.refusal.already_cured"), "POLY1b-2 refused already cured: " + view.status.text)
+	view.clear_draft()
+	view.acid_grams.value = 5.0
+	poly1b2_press(view, "RubberCoagulate")
+	check(not view.request_draft().get("ok", true) and view.status.text == tr("rubber_panel.refusal.acid_dose"), "POLY1b-2 refused too much acid: " + view.status.text)
+	view.clear_draft()
+	view.acid_grams.value = 1.0
+	view.mill_grams.value = 10.0
+	view.sulphur_grams.value = 2.0
+	poly1b2_pick(view.choices["mill"], raw, "the raw rubber")
+	poly1b2_press(view, "RubberMill")
+	poly1b2_pick(view.choices["cure"], tr("rubber_panel.kind.mix"), "the mix to be made")
+	poly1b2_press(view, "RubberCure")
+	check(not view.request_draft().get("ok", true) and view.status.text == tr("rubber_panel.refusal.recipe_unmeasured"), "POLY1b-2 refused 20 parts: " + view.status.text)
+	view.clear_draft()
+	poly1b2_pick(view.choices["cure"], piece1, "the uncured piece")
+	poly1b2_conditions(view, 135, 300)
+	poly1b2_press(view, "RubberCure")
+	check(not view.request_draft().get("ok", true), "POLY1b-2 the disputed point is refused again")
+	check(view.session.export_json() == exported, "POLY1b-2 refusals leave the bench unchanged")
+	await poly1b2_show(view, view.find_child("RubberOp_cure", true, false), "refusal")
+	view.clear_draft()
+	poly1b2_conditions(view, 135, 90)
+	for code in view.REFUSALS:
+		if code != "input":
+			check(view.refusal_text({"error": {"kind": "rubber_lab", "code": code}}) != view.refusal_text({"error": {"kind": "rubber_lab", "code": "input"}}), "POLY1b-2 refusal text for " + code)
+
+	# 8. Latex cannot be stretched; only more latex or a new piece takes it.
+	poly1b2_pick(view.choices["pour"], tr("rubber_panel.name.latex_stock"), "the latex")
+	check(view.choices["pour_to"].item_count == 1, "POLY1b-2 only a new piece while the latex stock is the only latex")
+	view.pour_grams.value = 10.0
+	poly1b2_press(view, "RubberPour")
+	await poly1b2_work(view, "pouring latex")
+	check(view.choices["pour_to"].item_count == 2 and view.choices["pour_to"].get_item_text(1).begins_with(poly1b2_numbered("rubber_panel.kind.piece", 2)), "POLY1b-2 latex can be poured back onto the poured latex")
+	poly1b2_pick(view.choices["stretch"], poly1b2_listed("rubber_panel.kind.piece", 2, "rubber_panel.material.rubber_latex"), "the latex piece")
+	poly1b2_press(view, "RubberStretch")
+	check(not view.request_draft().get("ok", true) and view.status.text == tr("rubber_panel.refusal.not_rubber"), "POLY1b-2 latex is not stretched: " + view.status.text)
+	view.clear_draft()
+
+	# UI3 off-main-thread estimate.
+	sandbox.background_compute = true
+	view.source_choice.select(0)
+	view.source_choice.item_selected.emit(0)
+	poly1b2_press(view, "RubberObserve")
+	check(not view._estimating.is_empty() and not view.draft_estimate.visible, "POLY1b-2 UI3 estimate runs off main thread")
+	check(await until(func(): return view._estimating.is_empty()), "POLY1b-2 UI3 estimate arrives")
+	check(view.draft_estimate.visible, "POLY1b-2 UI3 estimate is shown")
+	sandbox.background_compute = false
+	view.clear_draft()
+	poly1b2_clean(view, "end")
+
+	# Save and load preserves the rubber bench.
+	var facility: Node = root.get_node("FacilityWorkspace")
+	if facility.ensure_data().layout.units.is_empty():
+		facility.data = load("res://scripts/facility_data.gd").new()
+		facility.data.set_scale("LAB")
+	exported = view.session.export_json()
+	check(workspace.save_workspace(SAVE).get("ok", false), "POLY1b-2 workspace saves")
+	var loaded: Dictionary = workspace.load_workspace(SAVE)
+	check(loaded.get("ok", false) and workspace.ensure_rubber().export_json() == exported, "POLY1b-2 bench identical after reload: " + str(loaded.get("error", "")))
+	# A save from before POLY1b-2 has no rubber bench: it loads with a new one.
+	var decoded: Dictionary = Archive.decode(FileAccess.get_file_as_string(SAVE))
+	var payload: Dictionary = JSON.parse_string(str(decoded.payload)) if decoded.payload is String else decoded.payload
+	check(payload.erase("rubber_json"), "POLY1b-2 the save holds the rubber bench")
+	var older := FileAccess.open(SAVE, FileAccess.WRITE)
+	older.store_string(str(Archive.encode(JSON.stringify(payload)).get("json", "")))
+	older.close()
+	loaded = workspace.load_workspace(SAVE)
+	check(loaded.get("ok", false), "POLY1b-2 a save without the bench loads: " + str(loaded.get("error", "")))
+	check(workspace.ensure_rubber().get_state().get("bench") == null, "POLY1b-2 it starts with a new bench")
+	screen.get_parent().queue_free()
+	await frames()
+
+
 ## UI4 (ui4-bench-header.md): the bench header is 「CHEMIFACTA／実験台」, the
 ## laboratory and bench choices, one 「実験の画面 ▾」 menu and 保存・読込・初期化;
 ## nothing overlaps, nothing is cut at 1280 px, the menu lists the screens in
@@ -2786,11 +3121,11 @@ func ui4() -> void:
 	if menu == null: return
 	check(row.find_child("ResearchLaboratory", true, false) != null and row.find_child("ResearchBench", true, false) != null, "UI4 the laboratory and bench choices are in the header")
 	var popup := menu.get_popup()
-	var expected := ["lab_bench.build_header.button", "sulfuric_panel.title", "metallurgy_panel.title", "ceramics_panel.title", "soap_panel.title", "fertilizer_panel.title", "elec_panel.title", "organic_panel.title", "hp_panel.title", "lab_bench.build_header.button_2"]
+	var expected := ["lab_bench.build_header.button", "sulfuric_panel.title", "metallurgy_panel.title", "ceramics_panel.title", "soap_panel.title", "fertilizer_panel.title", "elec_panel.title", "organic_panel.title", "hp_panel.title", "polymer_panel.title", "lab_bench.build_header.button_2"]
 	check(popup.item_count == expected.size(), "UI4 the menu has %d screens (%d)" % [expected.size(), popup.item_count])
 	for index in range(mini(popup.item_count, expected.size())):
 		check(popup.get_item_text(index) == tr(expected[index]) and not popup.is_item_disabled(index), "UI4 menu item %d is %s" % [index, expected[index]])
-	for name in ["OpenAmmoniaRecovery", "OpenSulfuricAcid", "OpenMetallurgy", "OpenCeramics", "OpenSoap", "OpenFertilizer", "OpenElectro", "OpenOrganic", "OpenHighPressure"]:
+	for name in ["OpenAmmoniaRecovery", "OpenSulfuricAcid", "OpenMetallurgy", "OpenCeramics", "OpenSoap", "OpenFertilizer", "OpenElectro", "OpenOrganic", "OpenHighPressure", "OpenPolymer"]:
 		check(row.find_child(name, true, false) == null, "UI4 no separate header button " + name)
 	for name in ["SaveExperiment", "LoadExperiment", "ResetExperiment"]:
 		check(row.find_child(name, true, false) is Button, "UI4 the header keeps the button " + name)

@@ -1,0 +1,58 @@
+# POLY1b: provisional settings of the rubber bench (docs/core/POLY1b.md).
+# None of these is a measurement; all are [provisional] game settings.
+schema_version = 1
+classification = "provisional"
+
+# Latex is coagulated with acetic acid: the rubber, resins and albumen make
+# the raw rubber; the water, sugar, mineral matter and acid go to the serum;
+# the rubber is washed and dried in the same step [simplification].
+[coagulation]
+# Acetic acid (taken as pure) per mass of latex.
+acid_fraction_range = [0.002, 0.01]
+latex_charge_range_kg = [0.05, 2.0]
+
+[mixing]
+# Raw rubber milled with sulphur at one time.
+rubber_charge_range_kg = [0.005, 1.0]
+
+# A cure runs only at a measured node: the recipe, temperature and time within
+# these. The time is the book's withdrawal error.
+[cure]
+temperature_tolerance_k = 1.0
+time_tolerance_minutes = 4.0
+sulphur_parts_tolerance = 0.5
+charge_range_kg = [0.005, 0.5]
+
+[assay]
+sample_range_kg = [0.0008, 0.0012]
+# Reading of the combined sulphur, percent of the extracted sample.
+resolution_percent = 0.01
+random_half_width_percent = 0.05
+
+# What the hand and the solvent tell. Coefficient of vulcanisation (combined
+# sulphur per rubber, percent) below the first figure: barely set; from the
+# second: stiffer. A cured lot with at least this share of combined sulphur
+# in its extracted matter is a hard rubber.
+[stages]
+elastic_coefficient = 2.0
+stiffer_coefficient = 4.0
+hard_rubber_sulphur_percent = 20.0
+
+[bench]
+latex_kg = 1.0
+acetic_acid_kg = 0.05
+sulphur_kg = 0.2
+
+[time]
+weigh_s = 60.0
+pour_s = 300.0
+# Coagulating, washing and drying.
+coagulate_s = 86400.0
+mix_s = 1800.0
+# Bringing the digester to temperature and taking the strips out.
+cure_setup_s = 900.0
+# Sealed-tube oxidation and weighing, after the sourced extraction.
+carius_s = 86400.0
+swelling_s = 86400.0
+stretch_s = 120.0
+observe_s = 60.0

@@ -3868,3 +3868,80 @@ location_study.build_controls.ammonia_synthesis,アンモニア（合成）
 location_study.build_ui.notice_ammonia_synthesis,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ アンモニア 1 t あたり
 location_study.ammonia_synthesis.unestimated,アンモニアの費用は、食塩と石炭（水車なら川）を調べるまで見積もれません。
 location_study.build_details.ammonia_synthesis_button,この場所にアンモニア合成工場を建てる
+polymer_panel.title,高分子の実験
+polymer_panel.tab.rubber,ゴム
+rubber_panel.op.pour,注ぐ
+rubber_panel.op.coagulate,酢酸で凝固させる
+rubber_panel.op.mill,硫黄を練り込む
+rubber_panel.op.cure,加硫する
+rubber_panel.op.assay,結合硫黄を定量する
+rubber_panel.op.swell,溶媒に浸す
+rubber_panel.op.stretch,手で伸ばす
+rubber_panel.work.cure,加硫
+rubber_panel.work.assay,結合硫黄の定量
+rubber_panel.work.mill,硫黄の練り込み
+rubber_panel.work.coagulate,凝固
+rubber_panel.work.trial,膨れと伸びの試験
+rubber_panel.material.rubber_latex,乳液の木の乳液
+rubber_panel.material.latex_serum,乳漿
+rubber_panel.material.raw_rubber,生ゴム
+rubber_panel.material.rubber_sulfur_mix,硫黄を練り込んだゴム
+rubber_panel.material.soft_vulcanized_rubber,加硫ゴム
+rubber_panel.material.ebonite,エボナイト
+rubber_panel.material.rubber_acetone_extract,アセトンの抽出液
+rubber_panel.name.latex_stock,乳液の在庫
+rubber_panel.name.acid_stock,酢酸の在庫
+rubber_panel.name.sulphur_stock,硫黄の在庫
+rubber_panel.kind.mix,練った生地
+rubber_panel.kind.piece,試料
+rubber_panel.kind.extract,抽出液
+rubber_panel.kind.received,受け取った品
+rubber_panel.name.numbered,%s %d
+rubber_panel.look.latex,白い乳液
+rubber_panel.look.serum,澄んだ乳漿
+rubber_panel.look.raw_rubber,黄褐色のかたまり
+rubber_panel.look.sulphur_mix,黄色い粉の混じった生地
+rubber_panel.look.soft_rubber,弾力のある灰褐色のゴム
+rubber_panel.look.ebonite,黒く硬い板
+rubber_panel.look.acetone_extract,黄色みのある液
+rubber_panel.look.acetic_acid,酢のにおいのする無色の液
+rubber_panel.look.sulphur,黄色い粉
+rubber_panel.look.unknown,見分けられない
+rubber_panel.line.swelling,溶媒に浸すと：%s
+rubber_panel.line.stretch,手で伸ばすと：%s
+rubber_panel.swelling.swells_and_dissolves,膨れて溶ける
+rubber_panel.swelling.swells_undissolved,膨れるが溶けない
+rubber_panel.swelling.hardly_swells,ほとんど膨れない
+rubber_panel.stretch.plastic_tacky,伸びたまま戻らず、べたつく
+rubber_panel.stretch.weak_stretchy,よく伸びるが弱い
+rubber_panel.stretch.elastic,よく伸びて元に戻る
+rubber_panel.stretch.stiffer,硬めで、伸びにくい
+rubber_panel.stretch.hard,硬く、ほとんど伸びない
+rubber_panel.reading.sulphur,結合硫黄 %s %%
+rubber_panel.refusal.input,入力を確かめてください。
+rubber_panel.refusal.short,材料が足りません。
+rubber_panel.refusal.charge_range,量が扱える範囲の外です。
+rubber_panel.refusal.not_latex,乳液を選んでください。
+rubber_panel.refusal.not_acid,酢酸を選んでください。
+rubber_panel.refusal.acid_dose,酢酸の量が範囲の外です。
+rubber_panel.refusal.not_raw_rubber,生ゴムを選んでください。
+rubber_panel.refusal.not_sulphur,硫黄を選んでください。
+rubber_panel.refusal.not_mix,硫黄を練り込んだゴムを選んでください。
+rubber_panel.refusal.already_cured,このゴムはもう加硫しています。
+rubber_panel.refusal.recipe_unmeasured,この硫黄の割合は、史料に測定がありません。
+rubber_panel.refusal.temperature_unmeasured,この温度は、史料に測定がありません。
+rubber_panel.refusal.time_unmeasured,この時間は、史料に測定がありません。
+rubber_panel.refusal.source_conflict,この条件は、史料の表と図の値が食い違うため扱えません。
+rubber_panel.refusal.not_rubber,ゴムの試料を選んでください。
+rubber_panel.refusal.sample_range,試料の量が範囲の外です。
+rubber_panel.refusal.same_container,同じ容器は選べません。
+rubber_panel.refusal.container_busy,この容器は使用中です。
+rubber_panel.refusal.mix_rubber,ゴムのかたまりは注ぎ足せません。先に切り分けてください。
+rubber_panel.note.cure,加硫は、史料（Weber 1902）に測定のある条件だけを選べます。
+rubber_panel.note.trial,膨れと伸びは観察の段階で、数値ではありません。
+rubber_panel.note.assay,結合硫黄の読みは、抽出に残るたんぱく質のぶん少なめに出ます。
+rubber_panel.predict_sulphur,予測する結合硫黄 %s %%
+saved_text.rubber.cure,加硫（{temperature} ℃・{minutes} 分）
+saved_text.rubber.assay,結合硫黄の定量
+saved_text.rubber.trial,膨れと伸びの試験
+saved_text.rubber.prediction_sulphur,予測する結合硫黄 {value} %

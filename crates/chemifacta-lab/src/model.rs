@@ -861,6 +861,59 @@ pub enum Operation {
     ObservePetroleum {
         lot: String,
     },
+    /// POLY1b: pour a liquid or powder onto more of itself or into an empty
+    /// container, or cut a piece of rubber into an empty one.
+    PourRubber {
+        from: String,
+        to: String,
+        mass_kg: f64,
+    },
+    /// POLY1b: weigh a lot on the rubber bench.
+    WeighRubber {
+        lot: String,
+    },
+    /// POLY1b: coagulate latex with acetic acid; wash and dry the rubber.
+    CoagulateLatex {
+        latex: String,
+        latex_kg: f64,
+        acid: String,
+        acid_kg: f64,
+        rubber_to: String,
+        serum_to: String,
+    },
+    /// POLY1b: mill sulphur into raw rubber.
+    MillSulphur {
+        rubber: String,
+        rubber_kg: f64,
+        sulphur: String,
+        sulphur_kg: f64,
+        to: String,
+    },
+    /// POLY1b 「加硫する」: cure a whole mix in the digester.
+    CureRubber {
+        mix: String,
+        temperature_k: f64,
+        minutes: f64,
+    },
+    /// POLY1b: determine the combined sulphur (acetone extraction, Carius);
+    /// the extract goes to `extract_to`, the sample is destroyed.
+    AssayCombinedSulphur {
+        lot: String,
+        sample_kg: f64,
+        extract_to: String,
+    },
+    /// POLY1b: how a piece swells in benzene.
+    SwellRubber {
+        lot: String,
+    },
+    /// POLY1b: how a piece stretches in the hand.
+    StretchRubber {
+        lot: String,
+    },
+    /// POLY1b: look at a lot on the rubber bench.
+    ObserveRubber {
+        lot: String,
+    },
     /// ORG1d: cut a sample of `mass_kg` from the bench's stock cloth.
     CutCloth {
         fibre: chemifacta_core::dyeing::Fibre,
@@ -1273,6 +1326,8 @@ pub enum ObservationKind {
     HighPressure(crate::high_pressure::HighPressureObservation),
     /// PET1c: what is seen at the petroleum bench (no composition).
     Petroleum(crate::petroleum::PetroleumObservation),
+    /// POLY1b: what a rubber trial or look shows (no composition).
+    Rubber(crate::rubber::RubberObservation),
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -1306,6 +1361,8 @@ pub enum Warning {
     HighPressure(Box<crate::high_pressure::HighPressureEvaluation>),
     /// PET1c backend truth (retort, still and treatment runs); redacted.
     Petroleum(Box<crate::petroleum::PetroleumEvaluation>),
+    /// POLY1b backend truth (cures and determinations); redacted.
+    Rubber(Box<crate::rubber::RubberEvaluation>),
     /// M3c opt-in caloric proxy; physical reaction/solute heat is unevaluated.
     UncalibratedBrineCaloricProxy {
         missing_species: Vec<String>,
