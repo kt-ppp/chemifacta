@@ -123,7 +123,8 @@ func run() -> void:
 
 
 ## 1. The city market of a new game: both chemicals' incumbents and outside
-## supply; the sale and outside notes under the acid only.
+## supply; the sale and outside notes under the acid only, and HP1d.1's note
+## on the ammonia's few buyers.
 func market_rows() -> void:
 	await screen("region_map")
 	var inventory: VBoxContainer = current_scene.inventory
@@ -144,6 +145,7 @@ func market_rows() -> void:
 		check(text_of(inventory, "AcidMarketNote_" + key) == tr("regional_inventory.soda_market." + key), "acid " + key)
 	for name: String in ["AmmoniaMarketNote_note_day", "AmmoniaMarketNote_note_incumbents", "AmmoniaMarketNote_note_outside"]:
 		check(inventory.find_child(name, true, false) == null, "no sale note under ammonia: " + name)
+	check(text_of(inventory, "AmmoniaMarketNote_note_buyers") == tr("regional_inventory.ammonia_market.note_buyers"), "the ammonia's few buyers note")
 	var count := 0
 	for child in inventory.warehouse_rows.get_children():
 		if str(child.name) == "AcidIncumbentsTitle" or str(child.name) == "AmmoniaIncumbentsTitle": count += 1

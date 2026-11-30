@@ -75,8 +75,8 @@ pub use power_house::{
 mod ammonium_sulfate;
 pub use ammonium_sulfate::{
     AmmoniaFeed, AmmoniumSulfateInput, AmmoniumSulfateRecord, AmmoniumSulfateState,
-    AmmoniumSulfateWorksSettings, CokeScrubberSettings, HclAbsorberConfig,
-    liquid_ammonia_per_day_kg,
+    AmmoniumSulfateWorksSettings, CokeScrubberSettings, HclAbsorberConfig, grams_in_feed,
+    liquor_equivalent_grams,
 };
 mod superphosphate;
 pub use superphosphate::{
@@ -2052,13 +2052,19 @@ impl RegionalIndustry {
             WorksKind::CokeOvens => Some(settings.scrubber_silver(grams_per_day)?),
             _ => None,
         };
-        let mut construction = settings.construction_silver(kind, grams_per_day)?;
+        // HP1d.1: an ammonium sulfate works on liquid ammonia is sized by
+        // the liquor holding its ammonia.
+        let sized = match ammonium_sulfate {
+            Some(a) => liquor_equivalent_grams(grams_per_day, a.feed)?,
+            None => grams_per_day,
+        };
+        let mut construction = settings.construction_silver(kind, sized)?;
         if furnace.is_some_and(|f| f.stove) {
             construction = construction
                 .checked_add(stove_silver.unwrap_or(0))
                 .ok_or_else(|| error("construction overflow"))?;
         }
-        let crew = settings.crew(kind, grams_per_day)?;
+        let crew = settings.crew(kind, sized)?;
         Ok(WorksQuote {
             kind,
             position,
@@ -2818,13 +2824,18 @@ impl RegionalIndustry {
         {
             return Err(refusal(WorksRefusal::InvalidRate));
         }
+        // HP1d.1: an ammonium sulfate works' amount is in its feed's own.
+        let sized = match &works.ammonium_sulfate {
+            Some(a) => liquor_equivalent_grams(grams_per_day, a.feed)?,
+            None => grams_per_day,
+        };
         if works.kind == WorksKind::AmmoniumSulfateWorks
-            && (grams_per_day < settings.ammonium_sulfate.min_grams_per_day
-                || grams_per_day > settings.ammonium_sulfate.max_grams_per_day)
+            && (sized < settings.ammonium_sulfate.min_grams_per_day
+                || sized > settings.ammonium_sulfate.max_grams_per_day)
         {
             return Err(refusal(WorksRefusal::InvalidRate));
         }
-        let crew = settings.crew(works.kind, grams_per_day)?;
+        let crew = settings.crew(works.kind, sized)?;
         if grams_per_day == works.grams_per_day {
             works.rate_change = None;
             return Ok(today);

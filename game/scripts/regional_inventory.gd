@@ -416,9 +416,9 @@ func soda_market_rows(state: Dictionary) -> void:
 ## ECON2b-2 (docs/design/econ2-merchant-prices.md): the incumbent producers
 ## and the outside supply of the city's merchant sulfuric acid (green vitriol)
 ## and ammonia (imported sal ammoniac). The sale notes and the note on buying
-## past the incumbents are the acid's only: ammonia cannot be sold yet, and
-## its outside supply is at the reference price. Nothing before the markets
-## start.
+## past the incumbents are the acid's (the ammonia's outside supply is at the
+## reference price); HP1d.1: the ammonia's own note on its few buyers. Nothing
+## before the markets start.
 func merchant_market_rows(state: Dictionary, chemical: String) -> void:
 	var acid := chemical == "sulfuric_acid"
 	var prefix := "Acid" if acid else "Ammonia"
@@ -440,8 +440,8 @@ func merchant_market_rows(state: Dictionary, chemical: String) -> void:
 	var outside := View.label(tr(outside_key) % export_price_text(float(market.get("outside_price_per_kg", 0.0))), "MonoLabel", true)
 	outside.name = prefix + "OutsideSupply"
 	warehouse_rows.add_child(outside)
-	if not acid: return
-	for key: String in ["regional_inventory.soda_market.note_day", "regional_inventory.soda_market.note_incumbents", "regional_inventory.sulfuric_acid_market.note_outside"]:
+	var notes: Array = ["regional_inventory.soda_market.note_day", "regional_inventory.soda_market.note_incumbents", "regional_inventory.sulfuric_acid_market.note_outside"] if acid else ["regional_inventory.ammonia_market.note_buyers"]
+	for key: String in notes:
 		var note := View.label(tr(key), "MutedLabel", true)
 		note.name = prefix + "MarketNote_" + key.get_slice(".", 2)
 		warehouse_rows.add_child(note)

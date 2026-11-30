@@ -3856,16 +3856,21 @@ works.ammonia.catalyst_line,触媒の入れ替えまで %d 日
 works.ammonia.reason.hydrogen,水素が足りないため、つくる量が減っています。
 works.ammonia.reason.no_electrolysis,同じ場所に食塩電解工場がないため、止まっています。
 works.ammonia.reason.power,動力所の直流が足りないため、圧縮の時間が減っています。
+works.ammonia.reason.no_hydrogen,水素がないため、止まっています。
+works.ammonia.reason.no_power,動力所の直流がないため、止まっています。
 works.ammonia.reason.catalyst,触媒を入れ替えてください。
 works.ammonia.replace_button,触媒を入れ替える（%s 銀）
 works.ammonia.replaced,触媒を入れ替えました（%s 銀）。
 works.ammonia.note_nitrogen,窒素は水素の一部を空気で燃やしてつくっています。
 works.ammonia.note_vessel,高圧の容器の寿命と点検の費用は暫定の値です。
 works.ammonium_sulfate.feed,原料
-works.reason.no_liquid_ammonia,TODO（硫安工場：倉庫に液体アンモニアがないときの文）
+works.ammonium_sulfate.rate_liquid,1 日に使う液体アンモニア %s kg
+regional_inventory.ammonia_market.note_buyers,アンモニアの買い手は少ないため、売る量を増やすほど 1 kg あたりの代金は大きく下がります。
+works.reason.no_liquid_ammonia,倉庫に液体アンモニアがないため、止まっています。
 regional_inventory.ammonia_makeup,アンモニアの補給（倉庫から %s kg・商人から %s kg）
 location_study.build_controls.ammonia_synthesis,アンモニア（合成）
 location_study.build_ui.notice_ammonia_synthesis,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ アンモニア 1 t あたり
+location_study.ammonia_synthesis.dc_line,直流 %s MWh（アンモニア 1 t あたり）
 location_study.ammonia_synthesis.unestimated,アンモニアの費用は、食塩と石炭（水車なら川）を調べるまで見積もれません。
 location_study.build_details.ammonia_synthesis_button,この場所にアンモニア合成工場を建てる
 polymer_panel.title,高分子の実験

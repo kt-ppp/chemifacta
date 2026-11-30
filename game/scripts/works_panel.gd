@@ -36,8 +36,6 @@ const KILN_REASON_KEYS := {"no_sand": "works.reason.no_sand", "no_soda_ash": "wo
 const SUPERPHOSPHATE_FEEDS := ["phosphate_rock", "bone_ash"]
 const SUPERPHOSPHATE_REASON_KEYS := {"no_phosphate_rock": "works.reason.no_phosphate_rock", "no_bone_ash": "works.reason.no_bone_ash", "no_sulfuric_acid": "works.reason.no_sulfuric_acid"}
 ## ACID2d-2: ammonium sulfate works reasons.
-## HP1d: TODO the sentence for a works fed by liquid ammonia with none in the
-## warehouse is not designed yet.
 const AMMONIUM_SULFATE_REASON_KEYS := {"no_ammonia_liquor": "works.reason.no_ammonia_liquor", "no_liquid_ammonia": "works.reason.no_liquid_ammonia"}
 ## HP1d 「原料」 of the ammonium sulfate works (feed code -> warehouse item).
 const AMMONIA_FEEDS := {"liquor": "ammonia_liquor", "liquid_ammonia": "liquid_ammonia"}
@@ -67,7 +65,9 @@ const CELL_LIMIT_KEYS := {"power": "works.elec.reason.power", "chamber": "works.
 ## its stoppages and what cut a day's output.
 const DRIVES := ["steam", "electric"]
 const DRIVE_KEYS := {"steam": "works.ammonia.drive.steam", "electric": "works.ammonia.drive.electric"}
-const AMMONIA_REASON_KEYS := {"no_electrolysis": "works.ammonia.reason.no_electrolysis", "no_hydrogen": "works.ammonia.reason.hydrogen", "no_power": "works.ammonia.reason.power", "no_fuel": "works.reason.no_fuel", "no_water": "works.reason.no_water", "catalyst_spent": "works.ammonia.reason.catalyst", "operating_funds": "factory_operation.reason.operating_funds"}
+## HP1d.1: stopped for want of all hydrogen or current (a day cut short keeps
+## the 「減っています」 sentences below).
+const AMMONIA_REASON_KEYS := {"no_electrolysis": "works.ammonia.reason.no_electrolysis", "no_hydrogen": "works.ammonia.reason.no_hydrogen", "no_power": "works.ammonia.reason.no_power", "no_fuel": "works.reason.no_fuel", "no_water": "works.reason.no_water", "catalyst_spent": "works.ammonia.reason.catalyst", "operating_funds": "factory_operation.reason.operating_funds"}
 const AMMONIA_LIMIT_KEYS := {"hydrogen": "works.ammonia.reason.hydrogen", "power": "works.ammonia.reason.power", "fuel": "works.reason.no_fuel", "water": "works.reason.no_water", "funds": "factory_operation.reason.operating_funds"}
 
 signal changed
@@ -117,6 +117,8 @@ static var notice := {}
 var site: Dictionary = {}
 var quote: Dictionary = {}
 var _rate_rows: Dictionary = {}
+## HP1d.1: an ammonium sulfate works on liquid ammonia is sized in its kg.
+var _liquid_rate: SpinBox
 
 
 func _init() -> void:
@@ -156,6 +158,10 @@ func _init() -> void:
 		if RATE_DEFAULTS.has(kind): spin.value = float(RATE_DEFAULTS[kind])
 		spin.value_changed.connect(func(_value: float): requote())
 		_rate_rows[kind] = spin
+	_liquid_rate = rate_row(form, "works.ammonium_sulfate.rate_liquid", "WorksFormRate_ammonium_sulfate_liquid")
+	_liquid_rate.max_value = 1250.0
+	_liquid_rate.value = 25.0
+	_liquid_rate.value_changed.connect(func(_value: float): requote())
 	temperature_choice = OptionButton.new()
 	temperature_choice.name = "WorksFormTemperature"
 	temperature_choice.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -617,6 +623,18 @@ func session() -> RefCounted:
 	return SandboxWorkspace.session
 
 
+## The ammonium sulfate form's feed is liquid ammonia.
+func _liquid_feed() -> bool:
+	return str(View.value(ammonium_sulfate.feed)) == "liquid_ammonia"
+
+
+## The form's daily amount of `kind`, t (the liquid ammonia's row is in kg).
+func _form_rate(kind: String) -> float:
+	if kind == "ammonium_sulfate_works" and _liquid_feed():
+		return _liquid_rate.value / 1000.0
+	return (_rate_rows[kind] as SpinBox).value
+
+
 func current_kind() -> String:
 	return str(View.value(kind_choice))
 
@@ -644,6 +662,8 @@ func refresh() -> void:
 	var as_rate := _rate_rows["ammonium_sulfate_works"] as SpinBox
 	as_rate.min_value = float(as_limits.get("min_t_per_day", RATE_MIN))
 	as_rate.max_value = float(as_limits.get("max_t_per_day", 50.0))
+	_liquid_rate.max_value = float(as_limits.get("max_kg", 1250.0))
+	_liquid_rate.min_value = float(as_limits.get("min_kg", 2.5))
 	_fit_power_range(false)
 	_fit_ammonia_ranges()
 	_render()
@@ -655,8 +675,10 @@ func _render() -> void:
 	var camp_without_forest := kind == "logging_camp" and not bool(site.get("forest", false))
 	no_forest.visible = camp_without_forest
 	form.visible = not camp_without_forest
+	var liquid := _liquid_feed()
 	for item in _rate_rows:
-		(_rate_rows[item] as SpinBox).get_parent().get_parent().visible = item == kind
+		(_rate_rows[item] as SpinBox).get_parent().get_parent().visible = item == kind and not (item == "ammonium_sulfate_works" and liquid)
+	_liquid_rate.get_parent().get_parent().visible = kind == "ammonium_sulfate_works" and liquid
 	temperature_choice.visible = kind == "charcoal_kiln"
 	furnace_box.visible = kind == "blast_furnace"
 	glass_box.visible = kind == "glassworks"
@@ -702,7 +724,7 @@ func requote() -> void:
 	elif kind == "superphosphate_works":
 		read = session().callv("quote_superphosphate_works_in", [RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y), (_rate_rows[kind] as SpinBox).value] + superphosphate_args(superphosphate))
 	elif kind == "ammonium_sulfate_works":
-		read = session().callv("quote_ammonium_sulfate_works_in", [RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y), (_rate_rows[kind] as SpinBox).value] + ammonium_sulfate_args(ammonium_sulfate))
+		read = session().callv("quote_ammonium_sulfate_works_in", [RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y), _form_rate(kind)] + ammonium_sulfate_args(ammonium_sulfate))
 	elif kind == "soap_works":
 		read = session().callv("quote_soap_works_in", [RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y), (_rate_rows[kind] as SpinBox).value] + soap_args(soap))
 	else:
@@ -826,7 +848,7 @@ func build() -> Dictionary:
 	elif kind == "superphosphate_works":
 		built = session().callv("build_superphosphate_works_in", [RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y), (_rate_rows[kind] as SpinBox).value] + superphosphate_args(superphosphate))
 	elif kind == "ammonium_sulfate_works":
-		built = session().callv("build_ammonium_sulfate_works_in", [RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y), (_rate_rows[kind] as SpinBox).value] + ammonium_sulfate_args(ammonium_sulfate))
+		built = session().callv("build_ammonium_sulfate_works_in", [RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y), _form_rate(kind)] + ammonium_sulfate_args(ammonium_sulfate))
 	elif kind == "soap_works":
 		built = session().callv("build_soap_works_in", [RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y), (_rate_rows[kind] as SpinBox).value] + soap_args(soap))
 	else:
@@ -955,14 +977,21 @@ static func add_details(details: VBoxContainer, works: Dictionary, read: Diction
 	var kind := str(works.kind)
 	details.add_child(View.label(str(TranslationServer.translate("regional_inventory.refresh.label")) % [float(works.get("x_m", 0)) / 1000.0, float(works.get("z_m", 0)) / 1000.0], "MonoLabel"))
 	if kind != "soap_works" and not kind in FORM_KINDS:
-		var spin := rate_row(details, str(RATE_KEYS.get(kind, "")), "WorksRate_%d" % id)
+		# HP1d.1: on liquid ammonia the amount is its own, in kg.
+		var liquid := kind == "ammonium_sulfate_works" and str((works.get("ammonium_sulfate", {}) as Dictionary).get("feed", "liquor")) == "liquid_ammonia"
+		var per_t := 1000.0 if liquid else 1.0
+		var spin := rate_row(details, "works.ammonium_sulfate.rate_liquid" if liquid else str(RATE_KEYS.get(kind, "")), "WorksRate_%d" % id)
 		if kind == "superphosphate_works":
 			var sp_limits: Dictionary = read.get("superphosphate_limits", {})
 			spin.min_value = float(sp_limits.get("min_t_per_day", RATE_MIN))
 			spin.max_value = float(sp_limits.get("max_t_per_day", 36.0))
+		if liquid:
+			var as_limits: Dictionary = read.get("ammonium_sulfate_limits", {})
+			spin.max_value = float(as_limits.get("max_kg", 1250.0))
+			spin.min_value = float(as_limits.get("min_kg", 2.5))
 		var change: Variant = works.get("rate_change")
-		spin.set_value_no_signal(float((change as Dictionary).t_per_day) if change is Dictionary else float(works.get("t_per_day", RATE_DEFAULT)))
-		var apply := View.button(spin.get_parent(), str(TranslationServer.translate("mine.rate.apply")), func(): _command("set_works_rate_in", [id, spin.value], region, func(_done: Dictionary): return str(TranslationServer.translate("works.result.rate_changed"))))
+		spin.set_value_no_signal((float((change as Dictionary).t_per_day) if change is Dictionary else float(works.get("t_per_day", RATE_DEFAULT))) * per_t)
+		var apply := View.button(spin.get_parent(), str(TranslationServer.translate("mine.rate.apply")), func(): _command("set_works_rate_in", [id, spin.value / per_t], region, func(_done: Dictionary): return str(TranslationServer.translate("works.result.rate_changed"))))
 		apply.name = "WorksRateApply_%d" % id
 	var last: Variant = works.get("last")
 	var outputs: Dictionary = (last as Dictionary).get("outputs_t", {}) if last is Dictionary else {}

@@ -210,30 +210,24 @@ fn the_ammonia_works_takes_the_cells_hydrogen_with_conservation_and_markets() {
     let record = ammonia_record(&world, plant);
     assert!(record.electric_kwh == 0.0 && record.steam_t > 0.0 && record.coal_kg > 0.0);
 
-    // The soda works' makeup takes the warehouse ammonia first: shipped
-    // home, to a works at the home city.
+    // The soda works' makeup takes the warehouse ammonia first: a works in
+    // the same region as the coal (HP1d.1: its sea water carries the kiln's
+    // and the boilers' SO2).
     for _ in 0..3 {
         step(&mut world, &chains);
     }
-    let src = ShipmentSource::WorksItem {
-        item: works::LIQUID_AMMONIA.into(),
-    };
-    let held = item_kg(&world, 2, works::LIQUID_AMMONIA) * 0.5;
-    send(&mut world, &chains, 2, HOME_REGION, src, held);
-    assert!(item_kg(&world, HOME_REGION, works::LIQUID_AMMONIA) > 0.0);
-    let solvay_site = crate::support::city_node(&world, HOME_REGION);
+    let soda_site = crate::support::city_node(&world, 2);
     let soda = world
         .build_factory(
-            HOME_REGION,
-            solvay_site,
+            2,
+            soda_site,
             SodaRoute::Solvay,
             SodaSettings::default(),
             FactorySize::Pilot,
             0.25,
         )
         .unwrap();
-    let factory_of =
-        |w: &World| w.region(HOME_REGION).unwrap().industry().factories()[&soda].clone();
+    let factory_of = |w: &World| w.region(2).unwrap().industry().factories()[&soda].clone();
     for _ in 0..8 {
         step(&mut world, &chains);
         if factory_of(&world).ammonia_makeup.is_some() {
@@ -246,7 +240,7 @@ fn the_ammonia_works_takes_the_cells_hydrogen_with_conservation_and_markets() {
     assert!(m.warehouse_micrograms > 0, "{m:?}");
     // The screen's supply line of the makeup names the warehouse.
     let supplies = world
-        .region(HOME_REGION)
+        .region(2)
         .unwrap()
         .industry()
         .factory_feed_supplies(soda)
@@ -395,25 +389,45 @@ fn a_small_works_runs_full_and_an_ammonium_sulfate_works_takes_the_liquid() {
     }
     let src = ShipmentSource::Warehouse { factory: chamber };
     send(&mut world, &chains, HOME_REGION, 2, src, 600.0);
-    let sulfate = world
-        .build_ammonium_sulfate_works(
+    let liquid = AmmoniumSulfateInput {
+        fuel: KilnFuel::Coal,
+        feed: AmmoniaFeed::LiquidAmmonia,
+    };
+    // The size is the liquid ammonia's own amount: 2.5 kg a day at least
+    // (the ammonia of 100 kg of liquor), sized and priced as that liquor.
+    let e = world
+        .quote_ammonium_sulfate_works(2, site, 2_499, liquid)
+        .unwrap_err();
+    assert!(refused(&e, WorksRefusal::InvalidRate), "{e:?}");
+    let as_liquid = world
+        .quote_ammonium_sulfate_works(2, site, 25_000, liquid)
+        .unwrap();
+    let as_liquor = world
+        .quote_ammonium_sulfate_works(
             2,
             site,
             1_000_000,
             AmmoniumSulfateInput {
-                fuel: KilnFuel::Coal,
-                feed: AmmoniaFeed::LiquidAmmonia,
+                feed: AmmoniaFeed::Liquor,
+                ..liquid
             },
         )
+        .unwrap();
+    assert_eq!(
+        (as_liquid.construction_silver, as_liquid.crew_count),
+        (as_liquor.construction_silver, as_liquor.crew_count)
+    );
+    let sulfate = world
+        .build_ammonium_sulfate_works(2, site, 25_000, liquid)
         .unwrap();
     let held = item_kg(&world, 2, works::LIQUID_AMMONIA);
     step(&mut world, &chains);
     let w = works_of(&world, 2, sulfate);
     assert_eq!(w.reason, None, "{:?}", w.reason);
     let r = w.last.unwrap().ammonium_sulfate.unwrap();
-    // 1 t of 2.5 % liquor a day is 25 kg of ammonia.
+    // 25 kg of liquid ammonia a day, or what the warehouse holds.
     assert!(
-        (r.liquor_kg - 25.0f64.min(held)).abs() < 1.0,
+        (r.liquor_kg - 25.0f64.min(held)).abs() < 1e-3,
         "{r:?} {held}"
     );
     assert!(r.fuel_kg == 0.0 && r.quicklime_kg == 0.0 && r.effluent_kg == 0.0);
@@ -422,6 +436,30 @@ fn a_small_works_runs_full_and_an_ammonium_sulfate_works_takes_the_liquid() {
         step(&mut world, &chains);
     }
     assert!(item_kg(&world, 2, works::AMMONIUM_SULFATE) > 0.0);
+    // A new feed keeps the plant: its daily amount (and a pending one) is
+    // read in the new feed's amount.
+    world.set_works_rate(2, sulfate, 30_000).unwrap();
+    world
+        .set_ammonium_sulfate_works(
+            2,
+            sulfate,
+            AmmoniumSulfateInput {
+                feed: AmmoniaFeed::Liquor,
+                ..liquid
+            },
+        )
+        .unwrap();
+    let w = works_of(&world, 2, sulfate);
+    assert_eq!(w.grams_per_day, 1_000_000);
+    assert_eq!(w.rate_change.unwrap().grams_per_day, 1_200_000);
+    world
+        .set_ammonium_sulfate_works(2, sulfate, liquid)
+        .unwrap();
+    let w = works_of(&world, 2, sulfate);
+    assert_eq!(w.grams_per_day, 25_000);
+    assert_eq!(w.rate_change.unwrap().grams_per_day, 30_000);
+    step(&mut world, &chains);
+    assert_eq!(works_of(&world, 2, sulfate).grams_per_day, 30_000);
     audits(&world);
 }
 

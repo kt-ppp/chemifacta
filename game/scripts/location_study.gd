@@ -1355,10 +1355,9 @@ static func caustic_design_text(item: Dictionary) -> String:
 		lines.append(t.call("works.power.head_line") % ["%.1f" % float(item.head_m), "%.3f" % float(item.get("flow_m3_s", 0.0))])
 	return "\n".join(lines)
 
-## HP1d: the estimate's engine, cells and chamber (as the electrolysis
-## works'), then the ammonia works' size, conditions and drive, in the build
-## forms' words. TODO: no sentence is designed yet for the direct current per
-## tonne of ammonia (the electrolysis line is per tonne of caustic).
+## HP1d: the estimate's engine, cells, chamber and direct current per tonne of
+## ammonia (as the electrolysis works'), then the ammonia works' size,
+## conditions and drive, in the build forms' words.
 static func ammonia_design_text(item: Dictionary) -> String:
 	var power: Variant = item.get("power")
 	var cells: Variant = item.get("cells")
@@ -1371,6 +1370,7 @@ static func ammonia_design_text(item: Dictionary) -> String:
 	lines.append(t.call("works.elec.draw") % ("%.2f" % float(cells.draw_mol_per_l)))
 	lines.append("%s %s" % [t.call("works.elec.finish"), t.call(WorksPanel.FINISH_KEYS[str(cells.finish)])])
 	lines.append(t.call("works.chamber.floor") % Bar.grouped(str(int(item.get("chamber_floor_m2", 0)))))
+	lines.append(t.call("location_study.ammonia_synthesis.dc_line") % ("%.2f" % float(item.get("dc_mwh_per_t", 0.0))))
 	if item.get("head_m") != null:
 		lines.append(t.call("works.power.head_line") % ["%.1f" % float(item.head_m), "%.3f" % float(item.get("flow_m3_s", 0.0))])
 	lines.append(t.call("works.ammonia.rate") % Bar.mass_number(float(design.kg_per_day)))

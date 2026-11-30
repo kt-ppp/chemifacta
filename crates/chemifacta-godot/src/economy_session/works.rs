@@ -288,10 +288,18 @@ fn ambient_c(region: &Region) -> f64 {
 }
 fn ammonium_sulfate_limits(settings: &WorksSettings) -> Value {
     let asw = &settings.ammonium_sulfate;
+    // HP1d.1: the same sizes in liquid ammonia's own amount, kg a day.
+    let liquid_kg = |grams| {
+        works::grams_in_feed(grams, works::AmmoniaFeed::LiquidAmmonia)
+            .ok()
+            .map(|g| g as f64 / 1000.0)
+    };
     json!({
         "min_t_per_day": asw.min_grams_per_day as f64 / 1e6,
         "max_t_per_day": asw.max_grams_per_day as f64 / 1e6,
         "default_t_per_day": asw.pilot_grams_per_day as f64 / 1e6,
+        "min_kg": liquid_kg(asw.min_grams_per_day),
+        "max_kg": liquid_kg(asw.max_grams_per_day),
     })
 }
 fn fertilizer_limits(settings: &WorksSettings) -> Value {

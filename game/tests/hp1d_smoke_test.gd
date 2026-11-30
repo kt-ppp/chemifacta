@@ -1,23 +1,24 @@
 extends SceneTree
 ## HP1d smoke test & screenshot capture (docs/design/hp1-high-pressure.md
-## 「HP1d の設計」). The salt, the sulfuric acid and the soda works are in
-## region 1; the coal, the lime and the electrolysis and ammonia works are in
-## region 2 (a soda works cannot yet stand where coal is burnt):
+## 「HP1d の設計」「HP1d.1」), all in region 1: the soda works is built where
+## the coal's smoke has reached the water (HP1d.1):
 ## - 「アンモニア合成工場」 built from the map's form beside a salt electrolysis
 ##   works, its day rows (electric and steam), notes and stoppage sentences
 ## - 「触媒を入れ替える」 and its notice
-## - 「硫安工場」 with 「原料」「液体アンモニア」
+## - 「硫安工場」 with 「原料」「液体アンモニア」, sized in its kg, and its stop
+##   without liquid ammonia
+## - the stops for want of all hydrogen or current, and the ammonia market's
+##   note
 ## - the soda works' 「アンモニアの補給（倉庫から %s kg・商人から %s kg）」
 ## - the warehouse's 「液体アンモニア」 sale and the ammonia market
 ## - 「アンモニア（合成）」 location comparison and 「この場所にアンモニア合成工場を建てる」
 ## - the map's ⬡ and legend
 ## With an output directory argument, saves the `hp1d-*.png` screenshots.
 const Fixture = preload("res://tests/m14_fixture.gd")
-const W2 = preload("res://tests/w2_fixture.gd")
 const W3 = preload("res://tests/w3_fixture.gd")
 const SHOTS := 9
-## The region of the electrolysis and ammonia works.
-const PLANT := 2
+## The region of every works here.
+const PLANT := 1
 var checks := 0
 var failures := 0
 var output := ""
@@ -169,26 +170,6 @@ func _build(panel: VBoxContainer, kind: String, inputs: Callable) -> int:
 	return int(built.works_id)
 
 
-## Show region `number` (the map's and the inventory's region).
-func _show(number: int) -> void:
-	check(region.set_region(number).get("ok", false), "show R%d" % number)
-	region.refresh_view()
-
-
-## Send `kg` (or all but 1 kg) of region `from`'s `cargo` to `to`.
-func _ship(from: int, to: int, cargo: String, kg: float = -1.0) -> bool:
-	var row := W2.source(W2.region(sandbox.planet_state(), from), cargo)
-	if not check(not row.is_empty(), "R%d %s source" % [from, cargo]):
-		print("HP1D sources: ", JSON.stringify(W2.region(sandbox.planet_state(), from).get("sources", [])))
-		return false
-	var amount := kg if kg > 0.0 else floorf(float(row.get("kg", 0.0)) - 1.0)
-	for mode: String in ["road", "sea"]:
-		if sandbox.quote_shipment(from, to, mode, str(row.source), amount).get("ok", false):
-			var sent: Dictionary = sandbox.send_shipment(from, to, mode, str(row.source), amount)
-			return check(sent.get("ok", false), "ship %s: %s" % [cargo, JSON.stringify(sent.get("error", {}))])
-	return check(false, "no route for " + cargo)
-
-
 func _details(factory_id: int) -> VBoxContainer:
 	await screen("region_map")
 	var inv: VBoxContainer = current_scene.inventory
@@ -206,6 +187,18 @@ func _land_near(session: RefCounted, near: Vector2) -> Vector2:
 			if site.get("ok", false) and bool(site.get("land", false)):
 				return at
 	return Vector2.INF
+
+
+## The warehouse's liquid ammonia sold, if any.
+func _sell_ammonia(session: RefCounted) -> void:
+	if _store_kg(session, "liquid_ammonia") > 0.0:
+		check(session.call("sell_ammonia_in", region.session, PLANT).get("ok", false), "sell the ammonia")
+
+
+## A works' reason lines in the inventory's list.
+func _reasons(inv: Node, works_id: int) -> String:
+	var reasons := inv.find_child("WorksReasons_%d" % works_id, true, false)
+	return visible_text(reasons) if reasons != null else ""
 
 
 func finish() -> void:
@@ -234,10 +227,9 @@ func run() -> void:
 		check(sandbox.borrow_loan(loan).get("ok", false), "loan " + loan)
 	var session: RefCounted = sandbox.session
 
-	# Region 1: its sources surveyed, a saltworks and a lead chamber (the
-	# sulfuric acid). Region 2: coal and limestone mines (lots), a lime kiln.
-	check(sandbox.send_expedition(PLANT).get("ok", false), "expedition R2")
-	_show(1)
+	# The sources surveyed, a saltworks and a lead chamber (the sulfuric
+	# acid), coal and limestone mines (lots) and a coal-fired lime kiln.
+	check(region.set_region(PLANT).get("ok", false), "show R1")
 	var study := Fixture.comparison(region)
 	check(Fixture.survey_sources(sandbox, region, study).get("ok", false), "R1 survey")
 	region.refresh_view()
@@ -251,40 +243,23 @@ func run() -> void:
 	var city_site := int(chamber_sites.sites[0].candidate_id)
 	var chamber: Dictionary = sandbox.build_lead_chamber(city_site, pilot, 0.25)
 	check(chamber.get("ok", false), "build lead chamber: " + JSON.stringify(chamber.get("error", {})))
-	if not check(W3.finish_expeditions(sandbox, [PLANT]), "R2 expedition arrived"): finish(); return
-	check(sandbox.establish_base(PLANT, "factory_site").get("ok", false), "establish R2")
-	_show(PLANT)
-	var positions: Array = W3.source_positions(region)
-	var dues: Array[int] = []
-	for source: Dictionary in positions:
-		var surveyed: Dictionary = region.survey(source.at)
-		if surveyed.get("ok", false): dues.append(int(surveyed.get("due_day", 0)))
-	check(sandbox.advance_days(2).get("ok", false), "R2 surveys")
-	if not dues.is_empty(): check(W2.advance_until(sandbox, int(dues.max()) + 1), "R2 survey reports")
-	region.refresh_view()
 	var mines := {}
-	for source: Dictionary in positions:
+	for source: Dictionary in W3.source_positions(region):
 		var read: Dictionary = session.call("mine_site_in", region.session, PLANT, roundi(source.at.x), roundi(source.at.y))
 		if read.get("ok", false) and str(read.get("mineral", "")) in ["limestone", "coal"] and not mines.has(str(read.mineral)):
 			var built: Dictionary = session.call("build_mine_in", region.session, PLANT, int(read.deposit_id), 8.0)
 			if built.get("ok", false):
 				check(session.call("set_mine_output_in", region.session, PLANT, int(built.mine_id), "lots").get("ok", false), "mine lots")
 				mines[str(read.mineral)] = source.at
-	print("HP1D R2 mines: ", mines.keys())
 	var lime_at: Vector2 = mines.get("limestone", Vector2.INF)
 	var coal_at: Vector2 = mines.get("coal", Vector2.INF)
-	if not check(lime_at != Vector2.INF and coal_at != Vector2.INF, "R2 coal and limestone mines"): finish(); return
+	if not check(lime_at != Vector2.INF and coal_at != Vector2.INF, "R1 coal and limestone mines"): finish(); return
 	check(session.call("build_lime_kiln_in", region.session, PLANT, roundi(lime_at.x), roundi(lime_at.y), 1.0, "coal").get("ok", false), "build lime kiln")
-	_advance(session, 25)
-	if not _ship(1, PLANT, "salt"): finish(); return
-	for _d in range(30):
-		_advance(session, 1)
-		if _store_kg(session, "quicklime") > 1000.0 and sandbox.planet_state().get("shipments", []).is_empty(): break
+	_advance(session, 20)
 
 	# The ammonia works first, alone: no electrolysis works in its cell.
-	var city := Vector2(float(region.dto.cities[0].x_m), float(region.dto.cities[0].z_m))
-	var site := _land_near(session, city)
-	if not check(site != Vector2.INF, "a land point by the city"): finish(); return
+	var site := _land_near(session, coal_at + Vector2(500, 500))
+	if not check(site != Vector2.INF, "a land point by the coal"): finish(); return
 	var form: VBoxContainer = await _open_form(site, "ammonia_works")
 	check(form.ammonia_box.visible and not (form.ammonium_sulfate_box as Control).visible, "ammonia form")
 	(form.ammonia.kg as SpinBox).value = 20
@@ -305,8 +280,8 @@ func run() -> void:
 
 	# The power house and the cells (and chamber) in the same cell.
 	form = await _open_form(site, "power_house")
-	# Without a condenser: the cooling water of a compound engine is more
-	# than the site gives.
+	# Without a condenser: the site need not give a compound engine's cooling
+	# water.
 	var ph_id: int = await _build(form, "power_house", func(p: VBoxContainer):
 		_choose(p.power.engine, "single_exhaust")
 		(p.power.rating as SpinBox).value = 40)
@@ -366,12 +341,16 @@ func run() -> void:
 	check(_choose(form.ammonium_sulfate.feed, "liquid_ammonia"), "liquid ammonia feed choice")
 	await settle()
 	check(not (form.ammonium_sulfate.fuel_box as Control).visible, "no fuel for liquid ammonia")
+	var kg_row := form.find_child("WorksFormRate_ammonium_sulfate_liquid", true, false) as SpinBox
+	var liquor_row := form.find_child("WorksFormRate_ammonium_sulfate_works", true, false) as SpinBox
+	check(kg_row.get_parent().get_parent().visible and not liquor_row.get_parent().get_parent().visible, "the liquid ammonia row alone")
+	check(kg_row.suffix == "kg" and is_equal_approx(kg_row.min_value, 2.5) and is_equal_approx(kg_row.max_value, 1250.0), "the row in kg: %s %f %f" % [kg_row.suffix, kg_row.min_value, kg_row.max_value])
+	check(visible_text(form).contains(tr("works.ammonium_sulfate.rate_liquid").get_slice("%s", 0).strip_edges()), "liquid ammonia amount label")
 	await scroll_to(form.build_button)
 	check(visible_text(form).contains(tr("works.ammonium_sulfate.feed")), "feed label")
 	clean(form, "ammonium sulfate form")
 	await shot("hp1d-as-feed.png")
 	var as_id: int = await _build(form, "ammonium_sulfate_works", func(_p: VBoxContainer): pass)
-	_ship(1, PLANT, "sulfuric_acid", 600.0)
 	if as_id >= 0:
 		var crystallized := false
 		for _d in range(20):
@@ -384,22 +363,47 @@ func run() -> void:
 		check(inv.find_child("WorksAsFuel_%d" % as_id, true, false) == null, "no fuel row for liquid ammonia")
 		var feed_choice := inv.find_child("WorksAs_%dFeed" % as_id, true, false) as OptionButton
 		check(feed_choice != null and str(feed_choice.get_item_metadata(feed_choice.selected)) == "liquid_ammonia", "the works shows its feed")
+		var size_row := inv.find_child("WorksRate_%d" % as_id, true, false) as SpinBox
+		check(size_row != null and size_row.suffix == "kg" and is_equal_approx(size_row.value, 25.0), "the details' size in kg: " + str(size_row.value if size_row != null else -1.0))
+		check(is_equal_approx(float(_works_by_id(session, as_id).get("t_per_day", 0.0)), 0.025), "25 kg a day")
 		check(session.call("pause_works_in", region.session, PLANT, as_id).get("ok", false), "pause AS works")
+
+	# The soda works, where the smoke has reached the water, takes the
+	# warehouse's ammonia first.
+	_advance(session, 6)
+	var soda: Dictionary = sandbox.build_factory(city_site, "solvay", 0.995, 0.25)
+	if check(soda.get("ok", false), "build Solvay: " + JSON.stringify(soda.get("error", {}))):
+		var soda_id := int(soda.factory_id)
+		var made := {}
+		for _d in range(15):
+			_advance(session, 1)
+			for factory: Dictionary in sandbox.regional_state(PLANT).get("factories", []):
+				if int(factory.get("id", -1)) == soda_id and factory.get("ammonia_makeup") is Dictionary:
+					made = factory.ammonia_makeup
+			if not made.is_empty(): break
+		check(not made.is_empty() and float(made.get("warehouse_kg", 0.0)) > 0.0, "the soda works took the warehouse ammonia: " + JSON.stringify(made))
+		inv = await _details(soda_id)
+		_starts(inv, "FactoryAmmoniaMakeup_%d" % soda_id, "regional_inventory.ammonia_makeup")
+		var ammonia_name := tr("regional_inventory.market_item.ammonia")
+		check(visible_text(inv).contains(tr("mine.supply.warehouse") % [ammonia_name, ammonia_name]), "supply line names the warehouse: " + visible_text(inv.factory_details))
+		var makeup_row := inv.find_child("FactoryAmmoniaMakeup_%d" % soda_id, true, false) as Control
+		if makeup_row != null: await scroll_to(makeup_row)
+		clean(inv, "soda details")
+		await shot("hp1d-soda-makeup.png")
+
+		check(session.call("pause_factory_in", region.session, PLANT, soda_id).get("ok", false), "pause the soda works")
 
 	# The market: the warehouse's liquid ammonia and the ammonia market.
 	_advance(session, 6)
 	var liquid_kg := _store_kg(session, "liquid_ammonia")
 	check(liquid_kg > 5.0, "liquid ammonia stored: %f" % liquid_kg)
-	_ship(PLANT, 1, "liquid_ammonia", floorf(liquid_kg * 0.5))
-	for _d in range(30):
-		_advance(session, 1)
-		if sandbox.planet_state().get("shipments", []).is_empty(): break
 	inv = await _details(nh3_id)
 	var sell := inv.find_child("WarehouseSell_liquid_ammonia", true, false) as Button
 	if check(sell != null, "liquid ammonia sells"):
 		var market_title := inv.find_child("AmmoniaIncumbentsTitle", true, false) as Control
 		check(market_title != null and market_title.get_index() > sell.get_index(), "ammonia market under the liquid ammonia")
-		await show_rows(inv, "WarehouseWorks_liquid_ammonia", "AmmoniaOutsideSupply")
+		check(_text_of(inv, "AmmoniaMarketNote_note_buyers") == tr("regional_inventory.ammonia_market.note_buyers"), "the few buyers note")
+		await show_rows(inv, "WarehouseWorks_liquid_ammonia", "AmmoniaMarketNote_note_buyers")
 		clean(inv, "markets")
 		await shot("hp1d-market.png")
 		var funds := int(sandbox.state().funds)
@@ -414,30 +418,28 @@ func run() -> void:
 			await settle()
 			check(int(sandbox.state().funds) > funds, "ammonia sale pays")
 
-	# The soda works at home takes the shipped ammonia first.
-	_show(1)
-	var soda: Dictionary = sandbox.build_factory(city_site, "solvay", 0.995, 0.25)
-	if check(soda.get("ok", false), "build Solvay: " + JSON.stringify(soda.get("error", {}))):
-		var soda_id := int(soda.factory_id)
-		var made := {}
-		for _d in range(15):
+	# Without liquid ammonia (just sold) the ammonium sulfate works stops.
+	if as_id >= 0:
+		check(session.call("resume_works_in", region.session, PLANT, as_id).get("ok", false), "resume AS works")
+		# After the crew has re-formed (each day starts with an empty tank).
+		for _d in range(20):
+			if str(_works_by_id(session, as_id).get("reason", "")) == "no_liquid_ammonia": break
+			_sell_ammonia(session)
 			_advance(session, 1)
-			for factory: Dictionary in sandbox.regional_state(1).get("factories", []):
-				if int(factory.get("id", -1)) == soda_id and factory.get("ammonia_makeup") is Dictionary:
-					made = factory.ammonia_makeup
-			if not made.is_empty(): break
-		check(not made.is_empty() and float(made.get("warehouse_kg", 0.0)) > 0.0, "the soda works took the warehouse ammonia: " + JSON.stringify(made))
-		inv = await _details(soda_id)
-		_starts(inv, "FactoryAmmoniaMakeup_%d" % soda_id, "regional_inventory.ammonia_makeup")
-		var ammonia_name := tr("regional_inventory.market_item.ammonia")
-		check(visible_text(inv).contains(tr("mine.supply.warehouse") % [ammonia_name, ammonia_name]), "supply line names the warehouse: " + visible_text(inv.factory_details))
-		var makeup_row := inv.find_child("FactoryAmmoniaMakeup_%d" % soda_id, true, false) as Control
-		if makeup_row != null: await scroll_to(makeup_row)
-		clean(inv, "soda details")
-		await shot("hp1d-soda-makeup.png")
+		inv = await _details(as_id)
+		check(_reasons(inv, as_id).contains(tr("works.reason.no_liquid_ammonia")), "no liquid ammonia sentence: " + _reasons(inv, as_id))
+		check(session.call("pause_works_in", region.session, PLANT, as_id).get("ok", false), "pause AS works again")
+
+	# Without the cells there is no hydrogen at all.
+	check(session.call("pause_works_in", region.session, PLANT, cells_id).get("ok", false), "pause the cells")
+	_advance(session, 2)
+	inv = await _details(nh3_id)
+	check(_reasons(inv, nh3_id).contains(tr("works.ammonia.reason.no_hydrogen")), "no hydrogen sentence: " + _reasons(inv, nh3_id))
+	var panel_script: GDScript = load("res://scripts/works_panel.gd")
+	var no_current: Array = panel_script.reason_lines({"kind": "ammonia_works", "status": "stopped", "reason": "no_power"}, 0)
+	check(no_current.size() == 1 and str(no_current[0][0]) == tr("works.ammonia.reason.no_power"), "no current sentence")
 
 	# The location comparison with steam; water is read too.
-	_show(1)
 	for power: String in ["water", "steam"]:
 		await screen("location_study")
 		var view: Control = current_scene
@@ -454,6 +456,8 @@ func run() -> void:
 			check(view.notice.text.ends_with(tr("location_study.build_ui.notice_ammonia_synthesis").get_slice("／ ", 2)), "unit notice")
 			check("anodes" in view.chart.keys, "anodes in the cost rows")
 			check(view.energy.text.contains(tr("works.ammonia.drive")), "design lines: " + view.energy.text)
+			var dc := tr("location_study.ammonia_synthesis.dc_line") % ("%.2f" % float(best.get("dc_mwh_per_t", 0.0)))
+			check(view.energy.text.contains(dc), "direct current per tonne of ammonia: " + dc)
 			clean(view, "steam comparison")
 			await shot("hp1d-compare.png")
 			var request: Dictionary = view.request_ammonia_build()
@@ -467,7 +471,6 @@ func run() -> void:
 			clean(view, "water comparison")
 
 	# The map's ⬡ and the legend.
-	_show(PLANT)
 	await screen("region_map")
 	current_scene.set_mode("resources")
 	current_scene.select_position(site + Vector2(6000, -6000))

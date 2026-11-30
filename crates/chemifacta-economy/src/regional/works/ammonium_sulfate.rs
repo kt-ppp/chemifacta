@@ -165,14 +165,42 @@ impl AmmoniaFeed {
     }
 }
 
-/// HP1d: the works' size is its ammonia liquor a day; on liquid ammonia it
-/// takes the ammonia that liquor would hold (data/fertilizer: 2.5 %).
-pub fn liquid_ammonia_per_day_kg(grams_per_day: u64) -> Result<f64> {
-    let share = chemifacta_core::fertilizer::params::params()
+/// The ammonia in a kilogram of the ammonia liquor the works' size and costs
+/// are set by (data/fertilizer: 2.5 %).
+fn liquor_nh3_share() -> Result<f64> {
+    Ok(chemifacta_core::fertilizer::params::params()
         .map_err(error)?
         .bench
-        .ammonia_liquor_nh3_fraction;
-    Ok(grams_per_day as f64 / 1000.0 * share)
+        .ammonia_liquor_nh3_fraction)
+}
+
+/// HP1d.1: a works' daily amount is read in its feed's own amount, grams of
+/// ammonia liquor or grams of liquid ammonia. Its equipment, crew and size
+/// limits follow the ammonia it takes: a works on liquid ammonia costs as the
+/// one taking the same ammonia in liquor [provisional]. This is that liquor,
+/// g a day.
+pub fn liquor_equivalent_grams(grams_per_day: u64, feed: AmmoniaFeed) -> Result<u64> {
+    Ok(match feed {
+        AmmoniaFeed::Liquor => grams_per_day,
+        AmmoniaFeed::LiquidAmmonia => (grams_per_day as f64 / liquor_nh3_share()?).round() as u64,
+    })
+}
+
+/// The size of a works for `liquor_grams` of liquor a day, read in `feed`'s
+/// amount (g a day).
+pub fn grams_in_feed(liquor_grams: u64, feed: AmmoniaFeed) -> Result<u64> {
+    Ok(match feed {
+        AmmoniaFeed::Liquor => liquor_grams,
+        AmmoniaFeed::LiquidAmmonia => (liquor_grams as f64 * liquor_nh3_share()?).round() as u64,
+    })
+}
+
+/// A daily amount in feed `from` as the same plant reads it in feed `to`.
+fn reread(grams: u64, from: AmmoniaFeed, to: AmmoniaFeed) -> Result<u64> {
+    if from == to {
+        return Ok(grams);
+    }
+    grams_in_feed(liquor_equivalent_grams(grams, from)?, to)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -216,7 +244,8 @@ pub(super) fn checked_ammonium_sulfate(
     input: AmmoniumSulfateInput,
 ) -> Result<AmmoniumSulfateInput> {
     let asw = &settings.ammonium_sulfate;
-    if grams_per_day < asw.min_grams_per_day || grams_per_day > asw.max_grams_per_day {
+    let sized = liquor_equivalent_grams(grams_per_day, input.feed)?;
+    if sized < asw.min_grams_per_day || sized > asw.max_grams_per_day {
         return Err(refusal(WorksRefusal::InvalidRate));
     }
     Ok(input)
@@ -364,7 +393,9 @@ impl RegionalIndustry {
         self.insert_quoted_works(region, economy, ledger_region, false, quote)
     }
 
-    /// Change an ammonium sulfate works' boiler fuel (applied from next working day).
+    /// Change an ammonium sulfate works' boiler fuel and feed (applied from
+    /// next working day). A new feed keeps the plant: its daily amount (and a
+    /// pending one) is read in the new feed's amount.
     pub fn set_ammonium_sulfate_works(
         &mut self,
         id: u64,
@@ -372,14 +403,27 @@ impl RegionalIndustry {
     ) -> Result<()> {
         let settings = WorksSettings::bundled()?;
         let works = self.works_mut(id)?;
-        let grams = works.grams_per_day;
+        let from = works
+            .ammonium_sulfate
+            .as_ref()
+            .ok_or_else(|| refusal(WorksRefusal::InvalidAmmoniumSulfate))?
+            .feed;
+        let grams = reread(works.grams_per_day, from, input.feed)?;
         let input = checked_ammonium_sulfate(settings, grams, input)?;
+        let pending = works
+            .rate_change
+            .map(|c| reread(c.grams_per_day, from, input.feed))
+            .transpose()?;
         let state = works
             .ammonium_sulfate
             .as_mut()
             .ok_or_else(|| refusal(WorksRefusal::InvalidAmmoniumSulfate))?;
         state.fuel = input.fuel;
         state.feed = input.feed;
+        works.grams_per_day = grams;
+        if let (Some(change), Some(grams)) = (works.rate_change.as_mut(), pending) {
+            change.grams_per_day = grams;
+        }
         Ok(())
     }
 
@@ -401,8 +445,7 @@ impl RegionalIndustry {
                 }
             }
             AmmoniaFeed::LiquidAmmonia => {
-                let need = liquid_ammonia_per_day_kg(works.grams_per_day)?;
-                if self.liquid_ammonia_nh3_kg()? < (0.01 * need).max(1e-6) {
+                if self.works_item_kg(LIQUID_AMMONIA)? < (0.01 * feed_kg).max(1e-6) {
                     return Ok(Err(WorksReason::NoLiquidAmmonia));
                 }
             }
@@ -746,19 +789,13 @@ impl RegionalIndustry {
             .ok_or_else(|| error("ammonium sulfate works without settings"))?;
         let pos = works.position;
         let held_kg = self.works_item_kg(LIQUID_AMMONIA)?;
-        let nh3_held = self.liquid_ammonia_nh3_kg()?;
-        let need = liquid_ammonia_per_day_kg(works.grams_per_day)?;
-        if nh3_held < (0.01 * need).max(1e-6) || held_kg <= 0.0 {
+        // The day's liquid ammonia (the warehouse item's own mass).
+        let need = works.grams_per_day as f64 / 1000.0;
+        if held_kg < (0.01 * need).max(1e-6) {
             return Ok(Err(WorksReason::NoLiquidAmmonia));
         }
-        let per_kg = nh3_held / held_kg;
-        let plan = self.plan_item(
-            at.road,
-            at.region,
-            LIQUID_AMMONIA,
-            (need / per_kg).min(held_kg),
-            pos,
-        )?;
+        let per_kg = self.liquid_ammonia_nh3_kg()? / held_kg;
+        let plan = self.plan_item(at.road, at.region, LIQUID_AMMONIA, need.min(held_kg), pos)?;
         if plan.kg <= 0.0 {
             return Ok(Err(WorksReason::NoLiquidAmmonia));
         }
