@@ -1,0 +1,41 @@
+# POLY1e (docs/design/pet1-petroleum-polymers.md 「POLY1e の質問への答え」,
+# docs/process/POLY1e.md): the rubber works' size, crew, construction and
+# daily inputs per kg of crude (unwashed) rubber, and the port's crude rubber.
+# All values are [provisional]; the crew, the construction, the fuel and the
+# cost of cloth and compounding materials are worked from the United States
+# rubber boot industry of 1900 (data/ledger/poly1e.toml).
+schema_version = 1
+classification = "provisional"
+
+# 「ゴム工場」: crude rubber a day. A hand washes, mills and cures 1.86 kg a
+# day (14,391 wage earners for 8,022 t in 300 days); 306 dollars of land,
+# buildings and machinery per kg a day, at the wage basis of 50 silver a
+# dollar (as the power house).
+[rubber_works]
+min_grams_per_day = 10_000
+max_grams_per_day = 1_000_000
+default_grams_per_day = 50_000
+min_crew = 1
+t_per_person_day = 0.00186
+construction_silver_per_t_per_day = 15_000_000
+
+[inputs]
+# Coal for the engines, the vulcanisers and the drying rooms, kg, from the
+# 25,205 horsepower and the fuel of 1900; the same at every cure
+# [simplification]; the coal's own quality is not counted.
+coal_kg_per_kg = 9.0
+# Washing water from the river [provisional: no figure].
+wash_water_kg_per_kg = 20.0
+# Cloth, fillers and other materials bought partly made (7,641,178 dollars
+# for 8,022 t): money only, with no mass or chemistry [simplification].
+other_materials_silver_per_kg = 156.0
+# The city merchants' sulphur, silver a kg (the lead chambers' price, BAL2
+# S2), with the road freight from the city.
+sulfur_silver_per_kg = 6.3
+
+# The port's crude rubber, as coconut oil: ordered only in the port region,
+# up to the year's arrivals (about 2.7 times the demand of every city).
+[import]
+port_region = 2
+crude_rubber_silver_per_kg = 230.0
+cap_kg_per_year = 300000.0

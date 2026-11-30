@@ -1,0 +1,19 @@
+# POLY1e: the rubber works' washing and its default cure
+# (docs/process/POLY1e.md; docs/design/pet1-petroleum-polymers.md
+# 「POLY1e の質問への答え」). Provisional. The bench's own two files are not
+# changed, so that its records keep replaying.
+schema_version = 1
+classification = "provisional"
+
+# Crude rubber as imported loses water and dirt (bark, earth, stones) on
+# washing and drying: fine Para averages 16 to 18 percent (Pearson 1899,
+# p. 211); the middle is taken. What leaves was not analysed.
+washing_loss = 0.17
+
+# The cure a new works starts with: of the measured soft points, the one
+# whose coefficient of vulcanisation (3.0) is nearest Weber's "very
+# satisfactory" 2.87.
+[default_cure]
+sulphur_parts = 10
+temperature_c = 130
+minutes = 180

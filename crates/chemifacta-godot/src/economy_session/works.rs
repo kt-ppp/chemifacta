@@ -265,6 +265,9 @@ fn ware_arg(ware: &GString) -> Result<chemifacta_economy::Ware, MineRefusal> {
         "naphtha" => Ok(chemifacta_economy::Ware::Naphtha),
         // ORG1f: the alizarin paste, by its alizarin.
         "dye" => Ok(chemifacta_economy::Ware::Dye),
+        // POLY1e.
+        "rubber_goods" => Ok(chemifacta_economy::Ware::RubberGoods),
+        "ebonite" => Ok(chemifacta_economy::Ware::Ebonite),
         _ => Err(MineRefusal::Other(Refusal::from(err("ware")))),
     }
 }
@@ -366,6 +369,7 @@ pub(super) fn quote_view(q: &WorksQuote, n: RegionNumber) -> Value {
     super::ammonia_works::quote_extras(&mut v, q);
     super::nitric_works::quote_extras(&mut v, q);
     super::petroleum_works::quote_extras(&mut v, q);
+    super::rubber_works::quote_extras(&mut v, q);
     v
 }
 fn record_view(w: &Works) -> Value {
@@ -486,6 +490,7 @@ fn record_view(w: &Works) -> Value {
     super::nitric_works::record_extras(&mut v, w);
     super::petroleum_works::record_extras(&mut v, w);
     super::dyestuff_works::record_extras(&mut v, w);
+    super::rubber_works::record_extras(&mut v, w);
     v
 }
 pub(super) fn works_view(
@@ -621,6 +626,7 @@ pub(super) fn works_view(
     super::ammonia_works::state_extras(&mut v, w, industry.ammonia_catalyst_silver(w.id).ok());
     super::nitric_works::state_extras(&mut v, w, industry.nitric_gauze_silver(w.id).ok());
     super::petroleum_works::state_extras(&mut v, w, industry);
+    super::rubber_works::state_extras(&mut v, w);
     if w.kind == WorksKind::CharcoalKiln {
         v["temperatures"] = json!(
             region
@@ -697,6 +703,8 @@ impl EconomySession {
                 // PET1d.
                 "petroleum_limits": super::petroleum_works::limits(),
                 "crude_sources": super::petroleum_works::sources_view(&planet, state.industry())?,
+                // POLY1e.
+                "rubber_limits": super::rubber_works::limits(),
             }))
         })())
     }
@@ -1084,7 +1092,7 @@ impl EconomySession {
             let state = planet.region(n).map_err(crate::planet_view::refusal)?;
             let settings = WorksSettings::bundled().map_err(err)?;
             let industry = state.industry();
-            Ok(json!({
+            let mut view = json!({
                 "ok": true,
                 "region": n,
                 "works": industry.works().values()
@@ -1146,7 +1154,18 @@ impl EconomySession {
                     "default_batch_t": 1.36,
                     "default_tallow_percent": 60,
                 }),
-            }))
+            });
+            // POLY1e: the form's sizes and cures, the port's crude rubber and
+            // the markets (added here: the macro above is at its limit).
+            view["rubber_limits"] = super::rubber_works::limits();
+            view["rubber_import"] = super::rubber_works::import_view(&planet, n);
+            for (key, ware) in [
+                ("rubber_goods_market", chemifacta_economy::Ware::RubberGoods),
+                ("ebonite_market", chemifacta_economy::Ware::Ebonite),
+            ] {
+                view[key] = json!(ware_view(planet.economy(), ware, n));
+            }
+            Ok(view)
         })())
     }
 
@@ -2839,6 +2858,7 @@ mod tests {
             shale_retort: None,
             tar_distillery: None,
             alizarin: None,
+            rubber: None,
             haul_silver: 0,
             wages_silver: 0,
         });
@@ -3088,6 +3108,7 @@ mod tests {
                 shale_retort: None,
                 tar_distillery: None,
                 alizarin: None,
+                rubber: None,
                 haul_silver: 10,
                 wages_silver: 60,
             }),
@@ -3104,6 +3125,7 @@ mod tests {
             nitric: None,
             refinery: None,
             shale_retort: None,
+            rubber: None,
         };
         let rv = record_view(&w);
         let g = &rv["soap"]["glycerin"];

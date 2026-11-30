@@ -1334,6 +1334,7 @@ impl RegionalIndustry {
                 shale_retort: None,
                 tar_distillery: None,
                 alizarin: None,
+                rubber: None,
                 haul_silver: 0,
                 wages_silver: 0,
             },

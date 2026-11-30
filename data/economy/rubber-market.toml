@@ -1,0 +1,28 @@
+# POLY1e: rubber goods and ebonite in every city market (ECON1b model A),
+# captured into a save at its first rubber works. All values are
+# [provisional]; none is set from a profit target. Rubber goods keep the
+# approved value of a kg of crude (650 silver) over the 0.913 kg of goods it
+# makes; ebonite takes the same value over 1.245 kg, and its demand is the
+# United States hard rubber business of 1900 (about 2,500,000 dollars) per
+# person.
+schema_version = 1
+
+[rubber_goods]
+reference_price_per_kg = 710.0
+kg_per_person_year = 0.27
+elasticity = 1.0
+[[rubber_goods.bands]]
+name = "leather_and_oilcloth"
+capacity_ratio = 2.0
+cost_low_ratio = 0.7
+cost_high_ratio = 1.3
+
+[ebonite]
+reference_price_per_kg = 520.0
+kg_per_person_year = 0.010
+elasticity = 1.0
+[[ebonite.bands]]
+name = "horn_bone_and_wood"
+capacity_ratio = 2.0
+cost_low_ratio = 0.7
+cost_high_ratio = 1.3

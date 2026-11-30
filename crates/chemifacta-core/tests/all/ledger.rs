@@ -92,6 +92,13 @@ fn complete_names_bindings_permissions_and_unchanged_models() {
                 "ict-vol3-1928-gases",
                 "us-ordnance-nitrogen-1922",
                 "greenwood-industrial-gases-1919",
+                // POLY1e: the washing loss of crude rubber (Pearson 1899),
+                // the United States rubber boot industry of 1900 (census)
+                // and the hard rubber business (Simpson 1900), checked
+                // against their page images (docs/process/POLY1e.md).
+                "pearson-1899",
+                "us-census-1900-v9-rubber",
+                "simpson-1900-rubber",
             ]
             .contains(&p.source.as_str()),
             "{}",
