@@ -617,7 +617,7 @@ pub(super) fn works_view(
     super::electro_works::state_extras(&mut v, w);
     super::ammonia_works::state_extras(&mut v, w, industry.ammonia_catalyst_silver(w.id).ok());
     super::nitric_works::state_extras(&mut v, w, industry.nitric_gauze_silver(w.id).ok());
-    super::petroleum_works::state_extras(&mut v, w);
+    super::petroleum_works::state_extras(&mut v, w, industry);
     if w.kind == WorksKind::CharcoalKiln {
         v["temperatures"] = json!(
             region

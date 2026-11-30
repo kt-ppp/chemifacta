@@ -2198,7 +2198,7 @@ impl World {
                     industry.take_item_for_sale(item, WorksRefusal::NoGlycerin)?;
                 }
                 chemifacta_economy::Ware::LampOil => {
-                    industry.take_lamp_oil_for_sale()?;
+                    industry.take_item_for_sale(item, WorksRefusal::NoLampOil)?;
                 }
                 chemifacta_economy::Ware::ParaffinWax => {
                     industry.take_item_for_sale(item, WorksRefusal::NoParaffinWax)?;
@@ -3290,14 +3290,12 @@ fn ware_goods(
             }
             (kg, Default::default())
         }
-        // PET1d: only lamp oil that meets the standard is bought.
-        chemifacta_economy::Ware::LampOil => {
-            let kg = held(industry, item, WorksRefusal::NoLampOil)?;
-            if industry.lamp_oil_grade()?.is_some_and(|g| !g.passes) {
-                return Err(works_refusal(WorksRefusal::OffSpecLampOil));
-            }
-            (kg, Default::default())
-        }
+        // PET1d.1: kerosene below the standard is kept apart, so all of the
+        // lamp oil meets it.
+        chemifacta_economy::Ware::LampOil => (
+            held(industry, item, WorksRefusal::NoLampOil)?,
+            Default::default(),
+        ),
         chemifacta_economy::Ware::ParaffinWax => (
             held(industry, item, WorksRefusal::NoParaffinWax)?,
             Default::default(),

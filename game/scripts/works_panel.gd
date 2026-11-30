@@ -22,7 +22,7 @@ const RATE_KEYS := {"logging_camp": "works.camp.rate", "charcoal_kiln": "works.k
 ## CER1d/FAT1d/ACID2d-1/ACID2d-2: default rates for works build forms.
 const RATE_DEFAULTS := {"glassworks": 0.5, "lime_kiln": 4.0, "soap_works": 1.36, "superphosphate_works": 3.6, "ammonium_sulfate_works": 1.0}
 ## The works' warehouse items (`works_in` store) -> catalog names.
-const ITEM_KEYS := {"wood": "works.item.wood", "charcoal": "works.item.charcoal", "coke": "works.item.coke", "tar": "works.item.tar", "ammonia_liquor": "works.item.liquor", "pig_iron": "works.item.pig_iron", "slag": "works.item.slag", "glass": "works.item.glass", "quicklime": "works.item.quicklime", "soap": "works.item.soap", "tallow": "works.item.tallow", "coconut_oil": "works.item.coconut_oil", "mud_scum": "works.item.mud_scum", "phosphate_rock": "works.item.phosphate_rock", "bone_ash": "works.item.bone_ash", "superphosphate": "works.item.superphosphate", "hydrochloric_acid": "works.item.hydrochloric_acid", "ammonium_sulfate": "works.item.ammonium_sulfate", "caustic_liquor": "works.item.caustic_liquor", "caustic_soda": "works.item.caustic_soda", "bleaching_powder": "works.item.bleaching_powder", "slaked_lime": "works.item.slaked_lime", "crude_glycerin": "works.item.crude_glycerin", "liquid_ammonia": "works.item.liquid_ammonia", "nitre": "works.item.nitre", "nitric_acid": "works.item.nitric_acid", "nitre_cake": "works.item.nitre_cake", "nitrite_liquor": "works.item.nitrite_liquor", "lamp_oil": "works.item.lamp_oil", "paraffin_wax": "works.item.paraffin_wax", "naphtha": "works.item.naphtha", "heavy_oil": "works.item.heavy_oil", "petroleum_coke": "works.item.petroleum_coke", "retort_crude_oil": "works.item.retort_crude_oil", "sludge_acid": "works.item.sludge_acid"}
+const ITEM_KEYS := {"wood": "works.item.wood", "charcoal": "works.item.charcoal", "coke": "works.item.coke", "tar": "works.item.tar", "ammonia_liquor": "works.item.liquor", "pig_iron": "works.item.pig_iron", "slag": "works.item.slag", "glass": "works.item.glass", "quicklime": "works.item.quicklime", "soap": "works.item.soap", "tallow": "works.item.tallow", "coconut_oil": "works.item.coconut_oil", "mud_scum": "works.item.mud_scum", "phosphate_rock": "works.item.phosphate_rock", "bone_ash": "works.item.bone_ash", "superphosphate": "works.item.superphosphate", "hydrochloric_acid": "works.item.hydrochloric_acid", "ammonium_sulfate": "works.item.ammonium_sulfate", "caustic_liquor": "works.item.caustic_liquor", "caustic_soda": "works.item.caustic_soda", "bleaching_powder": "works.item.bleaching_powder", "slaked_lime": "works.item.slaked_lime", "crude_glycerin": "works.item.crude_glycerin", "liquid_ammonia": "works.item.liquid_ammonia", "nitre": "works.item.nitre", "nitric_acid": "works.item.nitric_acid", "nitre_cake": "works.item.nitre_cake", "nitrite_liquor": "works.item.nitrite_liquor", "lamp_oil": "works.item.lamp_oil", "paraffin_wax": "works.item.paraffin_wax", "naphtha": "works.item.naphtha", "heavy_oil": "works.item.heavy_oil", "petroleum_coke": "works.item.petroleum_coke", "retort_crude_oil": "works.item.retort_crude_oil", "sludge_acid": "works.item.sludge_acid", "off_spec_lamp_oil": "works.item.off_spec_lamp_oil"}
 ## CER1d (design 「CER1d の設計」画面): the kilns' 「燃料」 (「石炭」「木炭」「木材」),
 ## the glassworks' batch parts per tonne (label key, form default) and the
 ## glass's colour names (TODO: a name for dark green; the green's name for now).
@@ -76,14 +76,13 @@ const NITRIC_LIMIT_KEYS := {"nitre": "works.nitric.reduced", "sulfuric_acid": "w
 const NITRIC_METHODS := ["retort", "oxidation"]
 const NITRIC_METHOD_KEYS := {"retort": "works.nitric.method.retort", "oxidation": "works.nitric.method.oxidation"}
 const NITRIC_REASON_KEYS := {"no_nitre": "works.reason.no_nitre", "no_sulfuric_acid": "works.reason.no_sulfuric_acid", "no_liquid_ammonia": "works.reason.no_liquid_ammonia", "no_fuel": "works.reason.no_fuel", "gauze_spent": "works.nitric.reason.gauze", "no_water": "works.reason.water_short", "operating_funds": "factory_operation.reason.operating_funds"}
-## PET1d (docs/design/pet1d-refinery.md 「画面」): the refinery's and the shale
-## retort works' descriptions, stoppages and the days cut short by a feed or
-## the fuel (TODO: no sentence is designed for a day cut by the river or funds).
+## PET1d (docs/design/pet1d-refinery.md 「画面」, 「PET1d.1」): the refinery's and
+## the shale retort works' descriptions, stoppages and days cut short.
 const KIND_DESCRIPTION_KEYS := {"refinery": "works.petroleum.description_refinery", "shale_retort_works": "works.petroleum.description_retort"}
-const REFINERY_REASON_KEYS := {"no_crude": "works.refinery.reason.no_crude", "no_wash_acid": "works.refinery.reason.no_wash_acid", "no_caustic_soda": "works.refinery.reason.no_caustic_soda", "no_fuel": "works.reason.no_fuel", "no_water": "works.reason.water_short", "operating_funds": "factory_operation.reason.operating_funds"}
+const REFINERY_REASON_KEYS := {"no_crude": "works.refinery.reason.no_crude", "no_wash_acid": "works.refinery.reason.no_wash_acid", "no_soda_ash": "works.reason.no_soda_ash", "no_quicklime": "works.reason.no_quicklime", "no_fuel": "works.reason.no_fuel", "no_water": "works.reason.water_short", "operating_funds": "factory_operation.reason.operating_funds"}
 const RETORT_REASON_KEYS := {"no_rock": "works.retort.reason.no_rock", "no_fuel": "works.reason.no_fuel", "no_water": "works.reason.water_short", "operating_funds": "factory_operation.reason.operating_funds"}
-const REFINERY_SHORT_LIMITS := ["crude", "wash_acid", "soda", "fuel"]
-const RETORT_SHORT_LIMITS := ["rock", "fuel"]
+const REFINERY_LIMIT_KEYS := {"crude": "works.nitric.reduced", "wash_acid": "works.nitric.reduced", "fuel": "works.nitric.reduced", "soda_ash": "works.refinery.reduced_causticize", "quicklime": "works.refinery.reduced_causticize", "water": "works.reduced.water", "funds": "works.reduced.funds"}
+const RETORT_LIMIT_KEYS := {"rock": "works.nitric.reduced", "fuel": "works.nitric.reduced", "water": "works.reduced.water", "funds": "works.reduced.funds"}
 ## The still's rows, as the petroleum bench names them, in the order they come
 ## over; the refinery's cuts always end a receiver at the kerosene.
 const REFINERY_CUTS := ["naphtha", "kerosene", "middle", "heavy"]
@@ -858,7 +857,6 @@ static func error_text(refused: Dictionary, temperatures: Array = []) -> String:
 		"invalid_cells": return str(TranslationServer.translate("works.error.cells_range")) % [int(error.get("min", 0)), int(error.get("max", 0))]
 		"invalid_draw": return str(TranslationServer.translate("works.error.draw_range"))
 		# PET1d: the market buys only lamp oil that meets the standard.
-		"off_spec_lamp_oil": return str(TranslationServer.translate("regional_inventory.lamp_oil_market.note_standard"))
 		"invalid_chamber": return str(TranslationServer.translate("works.error.floor_range")) % [str(int(error.get("min", 0))), Bar.grouped(str(int(error.get("max", 0))))]
 		"invalid_temperature":
 			var low := int(temperatures.min()) if not temperatures.is_empty() else 0
@@ -1282,11 +1280,11 @@ static func reason_lines(item: Dictionary, days: int) -> Array:
 	if code == "running" and rf is Dictionary:
 		if float(rf.get("lamp_oil_kg", 0.0)) > 0.0 and not bool(rf.get("lamp_passes", true)):
 			lines.append([str(TranslationServer.translate("works.refinery.reason.off_spec")), "WarningLabel"])
-		if str(rf.get("limit", "")) in REFINERY_SHORT_LIMITS:
-			lines.append([str(TranslationServer.translate("works.nitric.reduced")), "MutedLabel"])
+		if REFINERY_LIMIT_KEYS.has(str(rf.get("limit", ""))):
+			lines.append([str(TranslationServer.translate(REFINERY_LIMIT_KEYS[str(rf.limit)])), "MutedLabel"])
 	var sr: Variant = (last as Dictionary).get("shale_retort") if last is Dictionary else null
-	if code == "running" and sr is Dictionary and str(sr.get("limit", "")) in RETORT_SHORT_LIMITS:
-		lines.append([str(TranslationServer.translate("works.nitric.reduced")), "MutedLabel"])
+	if code == "running" and sr is Dictionary and RETORT_LIMIT_KEYS.has(str(sr.get("limit", ""))):
+		lines.append([str(TranslationServer.translate(RETORT_LIMIT_KEYS[str(sr.limit)])), "MutedLabel"])
 	var p: Variant = (last as Dictionary).get("power") if last is Dictionary else null
 	if code == "running" and p is Dictionary and str(p.get("limit", "")) == "water":
 		lines.append([str(TranslationServer.translate("works.power.reason.water")), "MutedLabel"])
@@ -1808,14 +1806,20 @@ static func add_refinery_settings(details: VBoxContainer, works: Dictionary, rea
 	apply.name = "WorksRefineryApply_%d" % id
 
 
-## The rows of a refinery's last day.
+## The rows of a refinery's last day, and the strength of the region's acid
+## (shown while it waits too).
 static func refinery_lines(works: Dictionary) -> Array:
+	var strength: Array = []
+	if works.get("wash_acid_percent") != null:
+		strength = ["WorksRefineryDepotAcid_%d", "works.refinery.acid_strength", ["%.1f" % float(works.wash_acid_percent)]]
 	var last: Variant = works.get("last")
 	var r: Variant = (last as Dictionary).get("refinery") if last is Dictionary else null
-	if not r is Dictionary: return []
+	if not r is Dictionary: return [] if strength.is_empty() else [strength]
 	var kg := func(key: String) -> String: return Bar.mass_number(float(r.get(key, 0.0)))
 	var lines: Array = [["WorksRefineryCrude_%d", "works.refinery.crude_line", [tonnes(float(r.crude_t))]]]
-	if r.get("burning_point_c") != null:
+	if not bool(r.get("lamp_passes", true)):
+		lines.append(["WorksRefineryOffSpec_%d", "works.refinery.off_spec_line", [kg.call("lamp_oil_kg")]])
+	elif r.get("burning_point_c") != null:
 		lines.append(["WorksRefineryLamp_%d", "works.refinery.lamp_line", [kg.call("lamp_oil_kg"), "%.1f" % float(r.burning_point_c)]])
 	else:
 		lines.append(["WorksRefineryLamp_%d", "works.refinery.lamp_unmeasured_line", [kg.call("lamp_oil_kg")]])
@@ -1830,6 +1834,9 @@ static func refinery_lines(works: Dictionary) -> Array:
 	lines.append(["WorksRefineryCoal_%d", "works.refinery.coal_line", [tonnes(float(r.coal_t))]])
 	if float(r.get("chiller_coal_t", 0.0)) > 0.0:
 		lines.append(["WorksRefineryChiller_%d", "works.refinery.chiller_line", [tonnes(float(r.chiller_coal_t))]])
+	if not strength.is_empty():
+		var after := lines.map(func(l: Array): return l[0]).find("WorksRefineryAcid_%d")
+		lines.insert(after + 1 if after >= 0 else lines.size(), strength)
 	return lines
 
 

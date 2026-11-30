@@ -4196,11 +4196,13 @@ works.refinery.sludge_recover,酸を取り戻す
 works.refinery.crude_line,原油 %s t/日
 works.refinery.lamp_line,灯油 %s kg/日（燃焼点 %s ℃）
 works.refinery.lamp_unmeasured_line,灯油 %s kg/日（燃焼点の測定なし。ナフサの割合で判定）
+works.refinery.off_spec_line,基準外の灯油 %s kg/日（燃料に回す）
 works.refinery.wax_line,パラフィン蝋 %s kg/日
 works.refinery.naphtha_line,ナフサ %s kg/日
 works.refinery.heavy_line,重油と残油 %s kg/日
 works.refinery.coke_line,釜のコークス %s kg/日
 works.refinery.acid_line,鉛室の酸 %s kg/日
+works.refinery.acid_strength,倉庫の硫酸の濃さ %s %%（74 %% 以上が要ります）
 works.refinery.soda_line,苛性ソーダ %s kg/日
 works.refinery.sludge_line,酸の泥 %s kg/日
 works.refinery.recovered_line,取り戻した酸 %s kg/日（%s %%）
@@ -4210,8 +4212,8 @@ works.refinery.coal_line,石炭 %s t/日
 works.refinery.chiller_line,冷やす燃料 %s t/日
 works.refinery.reason.no_crude,倉庫に原油がないため、止まっています。
 works.refinery.reason.no_wash_acid,使える硫酸（74 % 以上）がないため、止まっています。脱硝塔のある鉛室の酸が要ります。
-works.refinery.reason.no_caustic_soda,倉庫に苛性ソーダがないため、止まっています。
 works.refinery.reason.off_spec,灯油の燃焼点が基準（43.3 ℃）に届かないため、灯りの油として売れません。ナフサの割合を減らしてください。
+works.refinery.reduced_causticize,ソーダ灰か生石灰が足りないため、つくる量が減っています。
 works.retort.rock,岩
 works.retort.rate,1 日に乾留する岩 %s t
 works.retort.rock_line,岩 %s t/日
@@ -4232,6 +4234,7 @@ works.item.heavy_oil,重油
 works.item.petroleum_coke,釜のコークス
 works.item.retort_crude_oil,乾留の粗油
 works.item.sludge_acid,硫酸（酸の泥から）
+works.item.off_spec_lamp_oil,基準外の灯油
 works.market_item.lamp_oil,灯りの油
 works.market_item.paraffin_wax,パラフィン蝋
 works.market_item.naphtha,ナフサ
@@ -4250,7 +4253,7 @@ location_study.build_details.refinery_button,この場所に製油所を建て�
 location_study.build_details.retort_button,この場所に乾留工場を建てる
 location_study.petroleum.unestimated_crude,灯油の費用は、原油を分析するまで見積もれません。
 location_study.petroleum.unestimated_rock,粗油の費用は、岩を分析するまで見積もれません。
-location_study.petroleum.unestimated_coal,TODO：石炭の鉱床を調べていないときの乾留の粗油の比較の文
+location_study.petroleum.unestimated_coal,粗油の費用は、燃料の石炭を調べるまで見積もれません。
 nitric_panel.tab,硝酸
 nitric_panel.op.retort,レトルトで蒸留する
 nitric_panel.op.oxidize,アンモニアを酸化する

@@ -6,11 +6,15 @@
 //! - **Refinery**: crude from an oil well's tank of the region, or the
 //!   warehouse's retort oil, distilled at the tables' rows; some of the
 //!   naphtha blended into the lamp oil; the lamp oil washed with the region's
-//!   lead chamber acid of 74 % or more and with the warehouse's caustic soda,
-//!   both at the sourced doses; the heavy oil chilled and pressed for its
-//!   paraffin by a refrigerating machine on a steam engine (coal). The still
-//!   and the acid pans burn the day's own coke, residue, naphtha (when asked)
-//!   and heavy oil, then warehouse coal; what is left goes to the warehouse.
+//!   lead chamber acid of 74 % or more and with caustic soda, both at the
+//!   sourced doses; the heavy oil chilled and pressed for its paraffin by a
+//!   refrigerating machine on a steam engine (coal). The caustic soda is the
+//!   warehouse's first, then soda ash and quicklime causticized in the works
+//!   as the soap works does (PET1d.1). The still, the acid pans and the
+//!   causticizing pots burn the stored off-specification kerosene, then the
+//!   day's own coke, residue, naphtha (when asked) and heavy oil, then
+//!   warehouse coal; what is left goes to the warehouse. Kerosene below the
+//!   standard goes to its own item (PET1d.1).
 //!   The still gas burns to the air. The acid sludge goes to a land dump, or
 //!   gives back some of its acid (thinned with river water, the tar drawn
 //!   off, boiled down), which waits in the warehouse for a superphosphate
@@ -24,6 +28,7 @@
 //! the day's funds allow [simplification: a short day is the same works at a
 //! smaller flow; the week of chilling is done in the day].
 
+use super::kilns::SodaDraw;
 use super::power_house::steam_flue;
 use super::superphosphate::{AcidDraw, acid_lot_from_stock};
 use super::*;
@@ -35,21 +40,30 @@ use chemifacta_core::{
     nitric::plant::plant_params,
     petroleum_refining::{
         OilOrigin, PetroleumLot, RockGround, RockSample, data,
-        plant::{self, Fractions, LampGrade, RefineForm, Washing},
+        plant::{self, Fractions, RefineForm, Washing},
         retort::{self, RetortRun},
         stock, treat,
     },
     power,
+    soap::{
+        Amounts, Ion, MATERIAL_MIX, MATERIAL_SODA_ASH,
+        causticize::{CausticizeSettings, causticize},
+        works::works_settings as soap_settings,
+    },
 };
 use chemifacta_environment::Micrograms;
 use chemifacta_world::{BedKind, CrudeFamily, PetroleumData, bed_lot};
 
-pub use chemifacta_core::petroleum_refining::{Cut, plant::LampVolumes};
+pub use chemifacta_core::petroleum_refining::Cut;
 
 /// Specific heat of the cooling water, J/kg/K.
 const WATER_J_PER_KG_K: f64 = 4184.0;
 /// Heat below which no coal is drawn, J.
 const HEAT_TRACE_J: f64 = 1e-3;
+/// A lead chamber or depot acid below this is not shown as the depot's
+/// strength, kg.
+const ACID_SHOWN_KG: f64 = 1.0;
+const CELSIUS_K: f64 = 273.15;
 
 /// 「原油の出どころ」
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -59,6 +73,17 @@ pub enum CrudeSource {
     Tank(u64),
     /// 「倉庫の乾留の粗油」
     RetortOil,
+}
+
+/// A kg of a family's crude as a refinery charges it.
+fn family_charge(family: CrudeFamily) -> Result<PetroleumLot> {
+    let origin = match family {
+        CrudeFamily::Paraffinic => OilOrigin::Paraffinic,
+        CrudeFamily::Naphthenic => OilOrigin::Naphthenic,
+        CrudeFamily::SourHeavy => OilOrigin::SourHeavy,
+    };
+    let fractions = &PetroleumData::bundled()?.family(family).fractions;
+    refine(stock::crude_lot(origin, 1.0, fractions))
 }
 
 /// What the player chooses for a refinery (its size is the crude it takes a
@@ -100,7 +125,9 @@ pub struct RefineryState {
 pub enum RefineryLimit {
     Crude,
     WashAcid,
-    Soda,
+    /// The soda ash and the quicklime to causticize.
+    SodaAsh,
+    Quicklime,
     Fuel,
     Water,
     Funds,
@@ -110,7 +137,8 @@ impl RefineryLimit {
         match self {
             Self::Crude => "crude",
             Self::WashAcid => "wash_acid",
-            Self::Soda => "soda",
+            Self::SodaAsh => "soda_ash",
+            Self::Quicklime => "quicklime",
             Self::Fuel => "fuel",
             Self::Water => "water",
             Self::Funds => "funds",
@@ -120,7 +148,8 @@ impl RefineryLimit {
         match self {
             Self::Crude => WorksReason::NoCrude,
             Self::WashAcid => WorksReason::NoWashAcid,
-            Self::Soda => WorksReason::NoCausticSoda,
+            Self::SodaAsh => WorksReason::NoSodaAsh,
+            Self::Quicklime => WorksReason::NoQuicklime,
             Self::Fuel => WorksReason::NoFuel,
             Self::Water => WorksReason::NoWater,
             Self::Funds => WorksReason::OperatingFunds,
@@ -145,9 +174,17 @@ pub struct RefineryRecord {
     /// Heavy oil and still residue made (burned or stored).
     pub heavy_kg: f64,
     pub coke_kg: f64,
-    /// The lead chamber acid taken, as it is, and the caustic soda item.
+    /// The lead chamber acid taken, as it is, and the warehouse's caustic
+    /// soda items.
     pub acid_kg: f64,
     pub caustic_kg: f64,
+    /// What was causticized in the works, and the lime mud to the dump.
+    #[serde(default, skip_serializing_if = "is_zero_f64")]
+    pub soda_ash_kg: f64,
+    #[serde(default, skip_serializing_if = "is_zero_f64")]
+    pub quicklime_kg: f64,
+    #[serde(default, skip_serializing_if = "is_zero_f64")]
+    pub causticizing_mud_kg: f64,
     /// The acid sludge drawn off the washes.
     pub sludge_kg: f64,
     /// The acid won back and its H2SO4 mass fraction.
@@ -157,14 +194,17 @@ pub struct RefineryRecord {
     pub recovered_acid_fraction: f64,
     /// Spent soda to the river.
     pub spent_soda_kg: f64,
-    /// Own oil and coke burned, and coal for the furnaces and for chilling.
+    /// Own oil and coke burned (the stored off-specification kerosene among
+    /// it), and coal for the furnaces and for chilling.
     pub own_fuel_kg: f64,
+    #[serde(default, skip_serializing_if = "is_zero_f64")]
+    pub off_spec_burnt_kg: f64,
     pub coal_kg: f64,
     pub chiller_coal_kg: f64,
     /// River water drawn, t (the cooling water goes back).
     pub water_t: f64,
-    /// Lamp oil and naphtha held at the day's end (the stocks a fire would
-    /// meet; ACID2e).
+    /// Lamp oil (off-specification too) and naphtha held at the day's end
+    /// (the stocks a fire would meet; ACID2e).
     pub lamp_oil_stock_kg: f64,
     pub naphtha_stock_kg: f64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -319,6 +359,15 @@ pub(super) fn checked_retort_works(grams_per_day: u64) -> Result<()> {
     Ok(())
 }
 
+/// The family of the oil in a region's structure.
+fn structure_family(region: &Region, structure: u32) -> Result<CrudeFamily> {
+    region
+        .petroleum()
+        .and_then(|r| r.system.structure(structure))
+        .and_then(|s| s.family)
+        .ok_or_else(|| error("crude family"))
+}
+
 fn mass_of(formula: &str) -> Result<f64> {
     species_molar_mass_formula(formula, elements()?).map_err(error)
 }
@@ -455,6 +504,65 @@ struct CausticTake {
     water_kg: f64,
 }
 
+/// What a kg of NaOH made in the works takes, at the soap works' pot
+/// proportions (its lye is weaker than the wash's 12 °B)
+/// [simplification: weighed as pure reagents, as the soap works does].
+#[derive(Debug, Clone, Copy)]
+struct CausticUnit {
+    soda_kg: f64,
+    lime_kg: f64,
+    /// Water into the pot, and the water in the clear lye drawn off.
+    water_kg: f64,
+    lye_water_kg: f64,
+}
+
+fn causticize_unit() -> Result<CausticUnit> {
+    static UNIT: OnceLock<std::result::Result<CausticUnit, String>> = OnceLock::new();
+    UNIT.get_or_init(|| {
+        let unit = || -> Result<CausticUnit> {
+            let f = &soap_settings().map_err(error)?.formulation;
+            let (oh_mol, lye_water_kg) = soap::full_lye(1.0)?;
+            let naoh_kg = oh_mol * mass_of("NaOH")?;
+            ensure(naoh_kg > 0.0, "causticizing unit")?;
+            Ok(CausticUnit {
+                soda_kg: f.soda_ash_per_fat_kg / naoh_kg,
+                lime_kg: f.quicklime_per_fat_kg / naoh_kg,
+                water_kg: f.causticize_water_per_fat_kg / naoh_kg,
+                lye_water_kg: lye_water_kg / naoh_kg,
+            })
+        };
+        unit().map_err(|e| e.to_string())
+    })
+    .as_ref()
+    .copied()
+    .map_err(|e| error(e.clone()))
+}
+
+/// The soda ash and quicklime a day causticizes.
+struct CausticizePlan {
+    soda_kg: f64,
+    lime_kg: f64,
+    water_kg: f64,
+    soda: SodaDraw,
+    lime: ItemPlan,
+}
+
+/// Heat to bring the pot to the causticizing temperature, J (its slaking
+/// and reaction heats are not counted, as in the soap works).
+fn causticize_heat_j(soda_kg: f64, lime_kg: f64, water_kg: f64) -> Result<f64> {
+    let s = soap_settings().map_err(error)?;
+    let rise =
+        CELSIUS_K + s.causticize.temperature_c - refine(data::settings())?.plant.chill_start_k;
+    Ok((water_kg * s.thermal.water_cp_j_per_kg_k
+        + (soda_kg + lime_kg) * s.thermal.solids_cp_j_per_kg_k)
+        * rise.max(0.0))
+}
+
+/// A stock drawn short of a day's need (beyond rounding).
+fn short_of(got_kg: f64, need_kg: f64) -> bool {
+    got_kg < need_kg * (1.0 - 1e-6) - 2e-9
+}
+
 /// A day of `grams` of crude.
 struct DayPlan {
     grams: u64,
@@ -463,9 +571,12 @@ struct DayPlan {
     /// H2SO4 mass fraction of the drawn acid.
     strength: f64,
     caustic: Vec<(&'static str, ItemPlan)>,
+    causticize: Option<CausticizePlan>,
     soda_dilution_kg: f64,
     /// kg of each own stream burned (coke, residue, naphtha, heavy).
     own_fuel_kg: [f64; 4],
+    /// The stored off-specification kerosene burned.
+    off_spec: Option<ItemPlan>,
     coal_kg: f64,
     chiller_coal_kg: f64,
     boiler_steam_kg: f64,
@@ -496,18 +607,8 @@ impl RegionalIndustry {
                 let Some(tank) = self.petroleum_works().tanks().get(&id) else {
                     return Ok(None);
                 };
-                let family = region
-                    .petroleum()
-                    .and_then(|r| r.system.structure(tank.structure))
-                    .and_then(|s| s.family)
-                    .ok_or_else(|| error("crude family"))?;
-                let origin = match family {
-                    CrudeFamily::Paraffinic => OilOrigin::Paraffinic,
-                    CrudeFamily::Naphthenic => OilOrigin::Naphthenic,
-                    CrudeFamily::SourHeavy => OilOrigin::SourHeavy,
-                };
-                let fractions = &PetroleumData::bundled()?.family(family).fractions;
-                Ok(Some(refine(stock::crude_lot(origin, 1.0, fractions))?))
+                let family = structure_family(region, tank.structure)?;
+                Ok(Some(family_charge(family)?))
             }
             CrudeSource::RetortOil => match self.works_store.get(SHALE_CRUDE) {
                 Some(lot) => Ok(Some(retort_oil_charge(lot)?)),
@@ -535,6 +636,23 @@ impl RegionalIndustry {
         })
     }
 
+    /// The H2SO4 mass fraction of the region's strongest acid held (the
+    /// lead chambers' warehouses and the depot), which the washes read
+    /// (「倉庫の硫酸の濃さ」); None: no acid of a kilogram or more.
+    pub fn strongest_acid_fraction(&self) -> Result<Option<f64>> {
+        let h2so4 = Chemical::new("H2SO4", Phase::Liquid)?;
+        let mut strongest: Option<f64> = None;
+        for (_, _, stock) in self.acid_stocks()? {
+            let total = mass(stock)?;
+            if (total as f64) < ACID_SHOWN_KG * 1e9 {
+                continue;
+            }
+            let fraction = stock.entries().get(&h2so4).map_or(0, |m| m.0) as f64 / total as f64;
+            strongest = Some(strongest.map_or(fraction, |s: f64| s.max(fraction)));
+        }
+        Ok(strongest)
+    }
+
     pub(super) fn refinery_ready(
         &self,
         region: &Region,
@@ -560,21 +678,26 @@ impl RegionalIndustry {
                 return Ok(Err(WorksReason::NoWashAcid));
             }
             if self.works_item_kg(CAUSTIC_SODA)? + self.works_item_kg(CAUSTIC_LIQUOR)? <= 0.0 {
-                return Ok(Err(WorksReason::NoCausticSoda));
+                if self.glassworks_soda_ash_kg()? <= 0.0 {
+                    return Ok(Err(WorksReason::NoSodaAsh));
+                }
+                if self.works_item_kg(QUICKLIME)? <= 0.0 {
+                    return Ok(Err(WorksReason::NoQuicklime));
+                }
             }
         }
         Ok(Ok(()))
     }
 
-    /// The caustic soda holding `naoh_kg`: the 50 % soda first, then the cell
-    /// liquor (None: not enough).
+    /// The warehouse's caustic soda toward `naoh_kg`: the 50 % soda first,
+    /// then the cell liquor.
     fn caustic_for(
         &self,
         naoh_kg: f64,
         road: &mut Haul,
         region: &Region,
         to: Position,
-    ) -> Result<Option<CausticTake>> {
+    ) -> Result<CausticTake> {
         let mut parts = Vec::new();
         let mut left = naoh_kg;
         let mut water = 0.0;
@@ -598,12 +721,11 @@ impl RegionalIndustry {
                 parts.push((item, plan));
             }
         }
-        let enough = left <= naoh_kg * 1e-9;
-        Ok(enough.then_some(CausticTake {
+        Ok(CausticTake {
             parts,
-            naoh_kg: naoh_kg - left,
+            naoh_kg: (naoh_kg - left).min(naoh_kg),
             water_kg: water,
-        }))
+        })
     }
 
     /// The draws of a day of `grams` of crude, or what falls short.
@@ -650,6 +772,7 @@ impl RegionalIndustry {
         let mut acid = None;
         let mut strength = 1.0;
         let mut caustic = Vec::new();
+        let mut causticizing = None;
         let mut soda_dilution_kg = 0.0;
         let mut washing: Option<Washing> = None;
         if h2so4_kg > 0.0 {
@@ -663,12 +786,34 @@ impl RegionalIndustry {
             acid = Some(draw);
             let washed = refine(plant::wash_lamp(&unit.lamp, strength))?;
             let naoh_kg = washed.soda_naoh_kg * kg;
-            let Some(taken) = self.caustic_for(naoh_kg, road, region, to)? else {
-                return Ok(Err(RefineryLimit::Soda));
-            };
-            // The wash is made up to its sourced strength with river water.
-            let soda_water = washed.soda_water_kg * kg * (taken.naoh_kg / naoh_kg).max(1.0);
-            soda_dilution_kg = (soda_water - taken.water_kg).max(0.0);
+            let taken = self.caustic_for(naoh_kg, road, region, to)?;
+            let mut lye_water_kg = taken.water_kg;
+            let rest = naoh_kg - taken.naoh_kg;
+            if rest > naoh_kg * 1e-9 {
+                let unit = causticize_unit()?;
+                let soda_kg = rest * unit.soda_kg;
+                let lime_kg = rest * unit.lime_kg;
+                let soda = self.soap_soda_draw(soda_kg, road, region, to)?;
+                if short_of(soda.kg, soda_kg) {
+                    return Ok(Err(RefineryLimit::SodaAsh));
+                }
+                let lime = self.plan_item(road, region, QUICKLIME, lime_kg, to)?;
+                if short_of(lime.kg, lime_kg) {
+                    return Ok(Err(RefineryLimit::Quicklime));
+                }
+                freight += soda.freight(1.0) + lime.freight;
+                lye_water_kg += rest * unit.lye_water_kg;
+                causticizing = Some(CausticizePlan {
+                    soda_kg,
+                    lime_kg,
+                    water_kg: rest * unit.water_kg,
+                    soda,
+                    lime,
+                });
+            }
+            // The wash is made up to its sourced strength with river water
+            // (a weaker lye from the works goes in as it is).
+            soda_dilution_kg = (washed.soda_water_kg * kg - lye_water_kg).max(0.0);
             freight += taken.parts.iter().map(|(_, p)| p.freight).sum::<f64>();
             caustic = taken.parts;
             washing = Some(washed);
@@ -684,8 +829,30 @@ impl RegionalIndustry {
             dilution_kg = recovery.dilution_water_kg;
             pan_j = recovery.heat_j;
         }
-        // The furnaces: the day's own oil first, then coal.
-        let mut left_j = (unit.distill_j * kg + pan_j) / values.furnace_efficiency;
+        let (causticize_water_kg, causticize_j) = match &causticizing {
+            Some(c) => (
+                c.water_kg,
+                causticize_heat_j(c.soda_kg, c.lime_kg, c.water_kg)?,
+            ),
+            None => (0.0, 0.0),
+        };
+        // The furnaces: the stored off-specification kerosene first (kept
+        // only to be burned), then the day's own oil, then coal.
+        let mut left_j = (unit.distill_j * kg + pan_j + causticize_j) / values.furnace_efficiency;
+        let mut off_spec = None;
+        if left_j > HEAT_TRACE_J
+            && let Some(held) = self.works_store.get(OFF_SPEC_LAMP_OIL)
+        {
+            let per_kg = kiln::fuel(held, elements()?)
+                .map_err(error)?
+                .combustion_j_per_kg;
+            let plan = self.plan_item(road, region, OFF_SPEC_LAMP_OIL, left_j / per_kg, to)?;
+            if plan.kg > 0.0 {
+                left_j = (left_j - plan.kg * per_kg).max(0.0);
+                freight += plan.freight;
+                off_spec = Some(plan);
+            }
+        }
         let mut own_fuel_kg = [0.0; 4];
         for (i, s) in [
             Stream::Coke,
@@ -743,6 +910,7 @@ impl RegionalIndustry {
         let rise = plant_params().map_err(error)?.works.cooling_water_rise_k;
         let cooling_kg = (chill_j + work_j) / (WATER_J_PER_KG_K * rise);
         let water_kg = dilution_kg
+            + causticize_water_kg
             + soda_dilution_kg
             + boiler_steam_kg * (1.0 + boiler.blowdown_share)
             + cooling_kg;
@@ -762,8 +930,10 @@ impl RegionalIndustry {
             acid,
             strength,
             caustic,
+            causticize: causticizing,
             soda_dilution_kg,
             own_fuel_kg,
+            off_spec,
             coal_kg,
             chiller_coal_kg,
             boiler_steam_kg,
@@ -886,6 +1056,7 @@ impl RegionalIndustry {
         let mut acid_kg = 0.0;
         let mut caustic_kg = 0.0;
         let mut spent_soda_kg = 0.0;
+        let (mut soda_ash_kg, mut quicklime_kg, mut mud_kg) = (0.0, 0.0, 0.0);
         let mut lamp = unit.lamp.times(kg);
         let mut sludge = PetroleumLot::new(treat::SLUDGE_RECORD);
         let mut sludge_extra: Vec<Component> = Vec::new();
@@ -906,6 +1077,7 @@ impl RegionalIndustry {
             sludge.add_chemical("H2O", water);
             sludge_extra = rest;
 
+            // The warehouse's caustic soda.
             let mut lots = Vec::new();
             for (item, item_plan) in &plan.caustic {
                 lots.push(
@@ -916,23 +1088,92 @@ impl RegionalIndustry {
             for lot in &lots {
                 caustic_kg += lot_kg(lot)?;
             }
-            let soda = soap::bought_caustic(&lots)?;
+            let bought = (!lots.is_empty())
+                .then(|| soap::bought_caustic(&lots))
+                .transpose()?;
+            // The lye causticized in the works; its mud to the dump.
+            let mut lye = Amounts::default();
+            if let Some(c) = &plan.causticize {
+                let soda = soap::or_nothing(
+                    self.take_soap_soda(&c.soda, 1.0)?,
+                    c.soda_kg,
+                    MATERIAL_SODA_ASH,
+                    "refinery soda ash",
+                )?;
+                self.works_account.inputs.add_lot(&soda)?;
+                let lime = soap::or_nothing(
+                    self.store_take_parts(QUICKLIME, &c.lime.parts)?,
+                    c.lime_kg,
+                    MATERIAL_MIX,
+                    "refinery quicklime",
+                )?;
+                soda_ash_kg = lot_kg(&soda)?;
+                quicklime_kg = lot_kg(&lime)?;
+                kept_water_kg += c.water_kg;
+                let water =
+                    chemifacta_core::soap::lots::water(c.water_kg, "refinery", e).map_err(error)?;
+                let mut components = soda.components;
+                components.extend(lime.components);
+                components.extend(water.components);
+                let settings = soap_settings().map_err(error)?;
+                let out = causticize(
+                    &Lot::new(MATERIAL_MIX, "refinery-causticizing", components),
+                    CausticizeSettings {
+                        temperature_k: CELSIUS_K + settings.causticize.temperature_c,
+                        stir_s: settings.causticize.stir_hours * 3600.0,
+                    },
+                    e,
+                )
+                .map_err(error)?;
+                lye = Amounts::of(&out.lye, e).map_err(error)?;
+                if let Some(mud) = out.mud {
+                    mud_kg = lot_kg(&mud)?;
+                    self.release_lot(works.id, "causticizing-mud", ReleaseTo::Land, pos, mud, day)?;
+                }
+            }
+            // The acid left in the oil takes the warehouse's soda first, then
+            // the lye's: 2 NaOH + H2SO4 = Na2SO4 + 2 H2O.
             let residual_mol = residual / mass_of("H2SO4")?;
-            let naoh_left = soda.naoh_kg - 2.0 * residual_mol * mass_of("NaOH")?;
-            ensure(naoh_left >= 0.0, "refinery soda wash short")?;
-            let water_kg =
-                soda.water_kg + plan.soda_dilution_kg + 2.0 * residual_mol * mass_of("H2O")?;
+            let (bought_naoh_kg, salt_kg, bought_water_kg) = bought
+                .as_ref()
+                .map_or((0.0, 0.0, 0.0), |b| (b.naoh_kg, b.salt_kg, b.water_kg));
+            let need_mol = 2.0 * residual_mol;
+            let bought_mol = bought_naoh_kg / mass_of("NaOH")?;
+            let from_bought = need_mol.min(bought_mol);
+            let from_lye = need_mol - from_bought;
+            ensure(
+                from_lye <= lye.ion(Ion::Hydroxide).min(lye.ion(Ion::Sodium)),
+                "refinery soda wash short",
+            )?;
+            if from_lye > 0.0 {
+                *lye.ion_mut(Ion::Hydroxide) -= from_lye;
+                *lye.ion_mut(Ion::Sodium) -= from_lye;
+            }
             kept_water_kg += plan.soda_dilution_kg;
             let mut spent = kg_stock([
-                (Chemical::new("NaOH", Phase::Aqueous)?, naoh_left),
+                (
+                    Chemical::new("NaOH", Phase::Aqueous)?,
+                    (bought_mol - from_bought) * mass_of("NaOH")?,
+                ),
                 (
                     Chemical::new("Na2SO4", Phase::Aqueous)?,
                     residual_mol * mass_of("Na2SO4")?,
                 ),
-                (Chemical::new("NaCl", Phase::Aqueous)?, soda.salt_kg),
-                (Chemical::new("H2O", Phase::Liquid)?, water_kg),
+                (Chemical::new("NaCl", Phase::Aqueous)?, salt_kg),
+                (
+                    Chemical::new("H2O", Phase::Liquid)?,
+                    bought_water_kg + plan.soda_dilution_kg + need_mol * mass_of("H2O")?,
+                ),
             ])?;
-            merge(&mut spent, &soda.chlorate)?;
+            if let Some(b) = &bought {
+                merge(&mut spent, &b.chlorate)?;
+            }
+            if plan.causticize.is_some() {
+                merge(
+                    &mut spent,
+                    &soap::effluent_stock(&lye, &Stock::default(), e)?,
+                )?;
+            }
             spent_soda_kg = mass(&spent)? as f64 / 1e9;
             self.emit_water(works, node, "refinery-spent-soda", spent, day, emissions)?;
         }
@@ -961,6 +1202,17 @@ impl RegionalIndustry {
                 *burnt_mol.entry(symbol).or_default() += n;
             }
             *lot = rest;
+        }
+        let mut off_spec_burnt_kg = 0.0;
+        if let Some(p) = &plan.off_spec {
+            let lot = self
+                .store_take_parts(OFF_SPEC_LAMP_OIL, &p.parts)?
+                .ok_or_else(|| error("refinery off-specification kerosene"))?;
+            off_spec_burnt_kg = lot_kg(&lot)?;
+            own_fuel_kg += off_spec_burnt_kg;
+            for (symbol, n) in lot.element_mol(e).map_err(error)? {
+                *burnt_mol.entry(symbol).or_default() += n;
+            }
         }
         self.burn_oil(works, "refinery-flue", &burnt_mol, day, emissions)?;
         let coal_wanted = plan.coal_kg + plan.chiller_coal_kg;
@@ -1045,13 +1297,18 @@ impl RegionalIndustry {
             let grade = refine(plant::grade(&volumes))?;
             burning_point_k = grade.burning_point_k;
             lamp_passes = grade.passes;
-            self.add_lamp_volumes(volumes);
+            // Below the standard: its own item, burned before coal.
+            let item = if lamp_passes {
+                LAMP_OIL
+            } else {
+                OFF_SPEC_LAMP_OIL
+            };
             self.store_add_at(
-                LAMP_OIL,
+                item,
                 oil_lot(&lamp, "material.petroleum_burning_oil")?,
                 Some(pos),
             )?;
-            outputs_kg.insert(LAMP_OIL.to_owned(), lamp_kg);
+            outputs_kg.insert(item.to_owned(), lamp_kg);
         }
         let [coke, residue, naphtha, heavy] = streams;
         for (item, lot) in [
@@ -1083,15 +1340,20 @@ impl RegionalIndustry {
             coke_kg: coke_made,
             acid_kg,
             caustic_kg,
+            soda_ash_kg,
+            quicklime_kg,
+            causticizing_mud_kg: mud_kg,
             sludge_kg,
             recovered_acid_kg,
             recovered_acid_fraction,
             spent_soda_kg,
             own_fuel_kg,
+            off_spec_burnt_kg,
             coal_kg: plan.coal_kg * coal_share,
             chiller_coal_kg: plan.chiller_coal_kg * coal_share,
             water_t,
-            lamp_oil_stock_kg: self.works_item_kg(LAMP_OIL)?,
+            lamp_oil_stock_kg: self.works_item_kg(LAMP_OIL)?
+                + self.works_item_kg(OFF_SPEC_LAMP_OIL)?,
             naphtha_stock_kg: self.works_item_kg(NAPHTHA)?,
             limit,
         };
@@ -1104,37 +1366,6 @@ impl RegionalIndustry {
             },
             charge_value(plan.freight)?,
         )))
-    }
-
-    fn add_lamp_volumes(&mut self, add: LampVolumes) {
-        let held = self.lamp_oil.get_or_insert_with(LampVolumes::default);
-        held.naphtha_l += add.naphtha_l;
-        held.kerosene_l += add.kerosene_l;
-        held.unmeasured_l += add.unmeasured_l;
-    }
-
-    /// The volumes of the warehouse's lamp oil (None: none held).
-    pub fn lamp_oil_volumes(&self) -> Option<LampVolumes> {
-        self.lamp_oil
-    }
-
-    /// What the market reads of the warehouse's lamp oil.
-    pub fn lamp_oil_grade(&self) -> Result<Option<LampGrade>> {
-        self.lamp_oil
-            .as_ref()
-            .map(|v| refine(plant::grade(v)))
-            .transpose()
-    }
-
-    /// 「市場で売る」: the whole of the warehouse's lamp oil, only when it
-    /// meets the standard.
-    pub fn take_lamp_oil_for_sale(&mut self) -> Result<Lot> {
-        if self.lamp_oil_grade()?.is_some_and(|g| !g.passes) {
-            return Err(refusal(WorksRefusal::OffSpecLampOil));
-        }
-        let lot = self.take_item_for_sale(LAMP_OIL, WorksRefusal::NoLampOil)?;
-        self.lamp_oil = None;
-        Ok(lot)
     }
 
     // ------------------------------------------------- shale retort works

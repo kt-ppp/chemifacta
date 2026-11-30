@@ -7,8 +7,9 @@ extends SceneTree
 ## - in region 1 the saltworks, a lead chamber with a Glover tower, a salt
 ##   electrolysis works (caustic soda), mines and a lime kiln; their acid and
 ##   caustic soda shipped to the port
-## - 「製油所」 built from the map: its form, its stops, its day rows, the lamp
-##   oil, wax and naphtha markets and sales, and the standard's refusal
+## - 「製油所」 built from the map: its form, its stops, its day rows (the
+##   depot's acid strength among them), the lamp oil, wax and naphtha markets and
+##   sales, and the kerosene below the standard kept apart and burned
 ## - 「頁岩の乾留工場」 on the hills' cannel coal: its form and day rows
 ## - the map's ▤ ▦ and legend
 ## With an output directory argument, saves the `pet1d-*.png` screenshots.
@@ -24,7 +25,7 @@ const PORT_RING := Vector2(33153, 25000)
 const PORT_COAL := Vector2(10250, 14750)
 const CANNEL := Vector2(12500, 39000)
 const SHALE := Vector2(35500, 10250)
-const SHOTS := 11
+const SHOTS := 12
 var checks := 0
 var failures := 0
 var output := ""
@@ -71,7 +72,7 @@ func visible_text(node: Node) -> String:
 
 func clean(node: Node, where: String) -> void:
 	var text := visible_text(node)
-	for token in ["TODO", "RUST_", "works.", "regional_inventory.", "location_study.", "petroleum_lab.", "factory_operation.", "pet.", "no_crude", "no_wash", "no_caustic", "lamp_oil", "retort_oil", "{", "%s", "%d", "%%"]:
+	for token in ["TODO", "RUST_", "works.", "regional_inventory.", "location_study.", "petroleum_lab.", "factory_operation.", "pet.", "no_crude", "no_wash", "no_soda", "no_quicklime", "soda_ash", "lamp_oil", "retort_oil", "{", "%s", "%d", "%%"]:
 		check(not text.contains(token), where + " shows no internal text " + token)
 
 
@@ -443,7 +444,7 @@ func refinery_flow() -> int:
 	check(float(record.get("lamp_oil_kg", 0.0)) > 100.0, "the refinery ran: " + JSON.stringify(_works_by_id(session, id)))
 	check(bool(record.get("lamp_passes", false)) and absf(float(record.get("burning_point_c", 0.0)) - 51.667) < 0.01, "straight kerosene burns at 125 F: " + str(record.get("burning_point_c")))
 	inv = await _details(id)
-	for row: Array in [["WorksRefinerySize_%d", "works.refinery.rate"], ["WorksRefineryCrude_%d", "works.refinery.crude_line"], ["WorksRefineryLamp_%d", "works.refinery.lamp_line"], ["WorksRefineryWax_%d", "works.refinery.wax_line"], ["WorksRefineryNaphtha_%d", "works.refinery.naphtha_line"], ["WorksRefineryHeavy_%d", "works.refinery.heavy_line"], ["WorksRefineryCoke_%d", "works.refinery.coke_line"], ["WorksRefineryAcid_%d", "works.refinery.acid_line"], ["WorksRefinerySoda_%d", "works.refinery.soda_line"], ["WorksRefinerySludge_%d", "works.refinery.sludge_line"], ["WorksRefinerySpentSoda_%d", "works.refinery.spent_soda_line"], ["WorksRefineryOwnFuel_%d", "works.refinery.own_fuel_line"], ["WorksRefineryCoal_%d", "works.refinery.coal_line"], ["WorksRefineryChiller_%d", "works.refinery.chiller_line"]]:
+	for row: Array in [["WorksRefinerySize_%d", "works.refinery.rate"], ["WorksRefineryDepotAcid_%d", "works.refinery.acid_strength"], ["WorksRefineryCrude_%d", "works.refinery.crude_line"], ["WorksRefineryLamp_%d", "works.refinery.lamp_line"], ["WorksRefineryWax_%d", "works.refinery.wax_line"], ["WorksRefineryNaphtha_%d", "works.refinery.naphtha_line"], ["WorksRefineryHeavy_%d", "works.refinery.heavy_line"], ["WorksRefineryCoke_%d", "works.refinery.coke_line"], ["WorksRefineryAcid_%d", "works.refinery.acid_line"], ["WorksRefinerySoda_%d", "works.refinery.soda_line"], ["WorksRefinerySludge_%d", "works.refinery.sludge_line"], ["WorksRefinerySpentSoda_%d", "works.refinery.spent_soda_line"], ["WorksRefineryOwnFuel_%d", "works.refinery.own_fuel_line"], ["WorksRefineryCoal_%d", "works.refinery.coal_line"], ["WorksRefineryChiller_%d", "works.refinery.chiller_line"]]:
 		_starts(inv, str(row[0]) % id, str(row[1]))
 	check(_text_of(inv, "WorksRefineryLamp_%d" % id).contains("51.7 ℃"), "the burning point: " + _text_of(inv, "WorksRefineryLamp_%d" % id))
 	check(_text_of(inv, "WorksNote_%d" % id) == tr("works.petroleum.note_fire"), "fire note")
@@ -483,7 +484,7 @@ func market_flow(id: int) -> void:
 		check(_store_kg(session, "lamp_oil") < held - 1.0, "the lamp oil is sold")
 		check(inv.status.text.contains(tr("works.market_item.lamp_oil")), "the sale is told: " + inv.status.text)
 
-	# All the naphtha blended in: below the standard, and not bought.
+	# All the naphtha blended in: below the standard, kept as its own item.
 	inv = await _details(id)
 	(inv.find_child("WorksRefinery_%dBlend" % id, true, false) as SpinBox).value = 100
 	(inv.find_child("WorksRefineryApply_%d" % id, true, false) as Button).pressed.emit()
@@ -491,17 +492,28 @@ func market_flow(id: int) -> void:
 	_advance(session, 1)
 	inv = await _details(id)
 	check(_reasons(inv, id).contains(tr("works.refinery.reason.off_spec")), "off the standard: " + _reasons(inv, id))
-	check(_text_of(inv, "WorksRefineryLamp_%d" % id).contains(tr("works.refinery.lamp_unmeasured_line").get_slice("（", 1).trim_suffix("）")), "no measured burning point: " + _text_of(inv, "WorksRefineryLamp_%d" % id))
-	sell = inv.find_child("WarehouseSell_lamp_oil", true, false) as Button
-	if check(sell != null, "the lamp oil button stays"):
-		sell.pressed.emit()
-		await settle()
-		check(inv.status.text == tr("regional_inventory.lamp_oil_market.note_standard"), "the sale is refused: " + inv.status.text)
-		check(inv.find_child("PetroleumSaleConfirmation", true, false) == null, "no sale window")
+	check(inv.find_child("WorksRefineryLamp_%d" % id, true, false) == null, "no lamp oil row")
+	_starts(inv, "WorksRefineryOffSpec_%d" % id, "works.refinery.off_spec_line")
+	check(_store_kg(session, "off_spec_lamp_oil") > 100.0 and _store_kg(session, "lamp_oil") == 0.0, "kept apart: %f kg" % _store_kg(session, "off_spec_lamp_oil"))
+	check(inv.find_child("WarehouseWorks_off_spec_lamp_oil", true, false) != null and inv.find_child("WarehouseSell_off_spec_lamp_oil", true, false) == null, "its own item, not sold")
+	check(visible_text(inv).contains(tr("works.item.off_spec_lamp_oil")), "named in the warehouse")
 	# The works' state in the list, with its reason.
 	await show_rows(inv, "WorksReasons_%d" % id, "WorksReasons_%d" % id)
 	clean(inv, "off the standard")
 	await shot("pet1d-offspec.png")
+	await show_rows(inv, "WorksRefineryOffSpec_%d" % id, "WorksRefineryDepotAcid_%d" % id)
+	clean(inv, "off-specification rows")
+	await shot("pet1d-offspec-rows.png")
+
+	# Straight kerosene again: the stored kerosene fires the still first.
+	(inv.find_child("WorksRefinery_%dBlend" % id, true, false) as SpinBox).value = 0
+	(inv.find_child("WorksRefineryApply_%d" % id, true, false) as Button).pressed.emit()
+	await settle()
+	var before := _store_kg(session, "off_spec_lamp_oil")
+	_advance(session, 1)
+	var record := _record(session, id, "refinery")
+	check(bool(record.get("lamp_passes", false)) and float(record.get("off_spec_burnt_kg", 0.0)) > 0.0, "the stored kerosene burns: " + str(record))
+	check(_store_kg(session, "off_spec_lamp_oil") < before - 1.0, "less of it is held")
 
 
 func retort_flow() -> void:
@@ -555,13 +567,19 @@ func retort_flow() -> void:
 ## The sentences the works' states and days show.
 func sentences() -> void:
 	var panel_script: GDScript = load("res://scripts/works_panel.gd")
-	for entry: Array in [["refinery", "no_crude", "works.refinery.reason.no_crude"], ["refinery", "no_wash_acid", "works.refinery.reason.no_wash_acid"], ["refinery", "no_caustic_soda", "works.refinery.reason.no_caustic_soda"], ["refinery", "no_fuel", "works.reason.no_fuel"], ["refinery", "no_water", "works.reason.water_short"], ["shale_retort_works", "no_rock", "works.retort.reason.no_rock"], ["shale_retort_works", "no_fuel", "works.reason.no_fuel"], ["shale_retort_works", "no_water", "works.reason.water_short"]]:
+	for entry: Array in [["refinery", "no_crude", "works.refinery.reason.no_crude"], ["refinery", "no_wash_acid", "works.refinery.reason.no_wash_acid"], ["refinery", "no_soda_ash", "works.reason.no_soda_ash"], ["refinery", "no_quicklime", "works.reason.no_quicklime"], ["refinery", "no_fuel", "works.reason.no_fuel"], ["refinery", "no_water", "works.reason.water_short"], ["shale_retort_works", "no_rock", "works.retort.reason.no_rock"], ["shale_retort_works", "no_fuel", "works.reason.no_fuel"], ["shale_retort_works", "no_water", "works.reason.water_short"]]:
 		var lines: Array = panel_script.reason_lines({"kind": entry[0], "status": "stopped", "reason": entry[1]}, 0)
 		check(lines.size() == 1 and str(lines[0][0]) == tr(str(entry[2])), "%s %s: %s" % [entry[0], entry[1], str(lines)])
-	for entry: Array in [["refinery", "refinery", ["crude", "wash_acid", "soda", "fuel"]], ["shale_retort_works", "shale_retort", ["rock", "fuel"]]]:
+	var short := {"crude": "works.nitric.reduced", "wash_acid": "works.nitric.reduced", "rock": "works.nitric.reduced", "fuel": "works.nitric.reduced", "soda_ash": "works.refinery.reduced_causticize", "quicklime": "works.refinery.reduced_causticize", "water": "works.reduced.water", "funds": "works.reduced.funds"}
+	for entry: Array in [["refinery", "refinery", ["crude", "wash_acid", "soda_ash", "quicklime", "fuel", "water", "funds"]], ["shale_retort_works", "shale_retort", ["rock", "fuel", "water", "funds"]]]:
 		for limit: String in entry[2]:
 			var cut: Array = panel_script.reason_lines({"kind": entry[0], "status": "running", "last": {entry[1]: {"limit": limit, "lamp_oil_kg": 0.0}}}, 0)
-			check(cut.size() == 1 and str(cut[0][0]) == tr("works.nitric.reduced"), "reduced day sentence %s %s" % [entry[0], limit])
+			check(cut.size() == 1 and str(cut[0][0]) == tr(str(short[limit])), "reduced day sentence %s %s: %s" % [entry[0], limit, str(cut)])
+	var strength: String = tr("works.refinery.acid_strength") % "64.5"
+	check(strength.contains("64.5 %") and strength.contains("74 %") and not strength.contains("%%"), "the strength sentence: " + strength)
+	# The depot's strength shows while a refinery waits.
+	var waiting: Array = panel_script.refinery_lines({"wash_acid_percent": 64.5})
+	check(waiting.size() == 1 and str(waiting[0][0]) == "WorksRefineryDepotAcid_%d" and str(waiting[0][2][0]) == "64.5", "the strength alone: " + str(waiting))
 	check(tr("works.refinery.reason.no_wash_acid").contains("74 %"), "the acid's strength")
 
 

@@ -119,11 +119,14 @@ pub(super) fn record_extras(v: &mut Value, w: &Works) {
             "coke_kg": r.coke_kg,
             "acid_kg": r.acid_kg,
             "caustic_kg": r.caustic_kg,
+            "soda_ash_kg": r.soda_ash_kg,
+            "quicklime_kg": r.quicklime_kg,
             "sludge_kg": r.sludge_kg,
             "recovered_acid_kg": r.recovered_acid_kg,
             "recovered_acid_percent": r.recovered_acid_fraction * 100.0,
             "spent_soda_kg": r.spent_soda_kg,
             "own_fuel_t": r.own_fuel_kg / 1000.0,
+            "off_spec_burnt_kg": r.off_spec_burnt_kg,
             "coal_t": r.coal_kg / 1000.0,
             "chiller_coal_t": r.chiller_coal_kg / 1000.0,
             "water_t": r.water_t,
@@ -145,10 +148,18 @@ pub(super) fn record_extras(v: &mut Value, w: &Works) {
     }
 }
 
-/// A built works' PET1d settings.
-pub(super) fn state_extras(v: &mut Value, w: &Works) {
+/// A built works' PET1d settings; a refinery also reads the strength of
+/// the region's acid (「倉庫の硫酸の濃さ」), whether it runs or waits.
+pub(super) fn state_extras(v: &mut Value, w: &Works, industry: &RegionalIndustry) {
     if let Some(st) = &w.refinery {
         v["refinery_works"] = refinery_view(&st.input);
+        v["wash_acid_percent"] = json!(
+            industry
+                .strongest_acid_fraction()
+                .ok()
+                .flatten()
+                .map(|f| f * 100.0)
+        );
     }
     if let Some(st) = &w.shale_retort {
         v["shale_retort_works"] = json!({"rock": rock_code(st.input.rock)});
@@ -192,8 +203,6 @@ pub(super) fn sources_view(industry: &RegionalIndustry) -> Result<Value, String>
             "tank": id, "x_m": x_m, "z_m": z_m, "kg": grams as f64 / 1000.0,
         })).collect::<Vec<_>>(),
         "retort_oil_kg": industry.works_item_kg(works::SHALE_CRUDE).map_err(err)?,
-        // Whether the warehouse's lamp oil meets the market's standard.
-        "lamp_oil_passes": industry.lamp_oil_grade().map_err(err)?.map(|g| g.passes),
     }))
 }
 

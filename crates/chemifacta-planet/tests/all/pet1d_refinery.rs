@@ -1,9 +1,11 @@
 //! PET1d planet-layer tests: the refinery (washes, wax, the lamp oil
-//! standard, the sludge's acid, the markets), the shale retort works, the
-//! superphosphate works on the won-back acid, and conservation, determinism
-//! and saves. The refinery works in region 2 on its paraffinic field, with
-//! caustic soda from a salt electrolysis works and acid from a lead chamber
-//! with a Glover tower; the retort works is at home on the oil shale bed.
+//! standard, the sludge's acid, the markets, off-specification kerosene,
+//! causticizing its own soda), the shale retort works, the superphosphate
+//! works on the won-back acid, and conservation, determinism and saves. The
+//! refinery works in region 2 on its paraffinic field, with caustic soda from
+//! a salt electrolysis works or causticized from a Solvay factory's soda ash,
+//! and acid from a lead chamber with a Glover tower; the retort works is at
+//! home on the oil shale bed.
 use crate::elec2d_works::{Chains, audits, item_kg, step, supplies, wet_site, works_of};
 use chemifacta_economy::{
     FertilizerFeedstock, LedgerCategory, Ware,
@@ -239,8 +241,11 @@ fn the_refinery_makes_lamp_oil_wax_and_sells_only_what_meets_the_standard() {
     let taken = tank_before as f64 / 1000.0;
     assert!(industry.petroleum_balanced(world.region(2).unwrap().region()));
     assert!(r.crude_kg <= taken + 1.0);
-    let grade = industry.lamp_oil_grade().unwrap().unwrap();
-    assert!(grade.passes && grade.burning_point_k.is_some());
+    assert_eq!(item_kg(&world, 2, works::OFF_SPEC_LAMP_OIL), 0.0);
+    // The warehouse's caustic soda serves; nothing is causticized. The
+    // washes' acid is the chamber's, strong enough.
+    assert!(r.soda_ash_kg == 0.0 && r.quicklime_kg == 0.0 && r.causticizing_mud_kg == 0.0);
+    assert!(industry.strongest_acid_fraction().unwrap().unwrap() >= 0.74);
 
     // The lamp oil, the wax and the naphtha sell at their markets.
     for (ware, item) in [
@@ -255,14 +260,6 @@ fn the_refinery_makes_lamp_oil_wax_and_sells_only_what_meets_the_standard() {
         assert_eq!(item_kg(&world, 2, item), 0.0);
         audits(&world);
     }
-    assert!(
-        world
-            .region(2)
-            .unwrap()
-            .industry()
-            .lamp_oil_volumes()
-            .is_none()
-    );
     for (ware, why) in [
         (Ware::LampOil, WorksRefusal::NoLampOil),
         (Ware::ParaffinWax, WorksRefusal::NoParaffinWax),
@@ -272,7 +269,8 @@ fn the_refinery_makes_lamp_oil_wax_and_sells_only_what_meets_the_standard() {
         assert!(refused(&e, why), "{why:?} {e:?}");
     }
 
-    // All the naphtha blended in: below the standard, and not bought.
+    // All the naphtha blended in: below the standard, so kept apart from the
+    // lamp oil, and not sold.
     world
         .set_refinery(
             2,
@@ -286,10 +284,12 @@ fn the_refinery_makes_lamp_oil_wax_and_sells_only_what_meets_the_standard() {
     step(&mut world, &chains);
     let r = record(&world, 2, plant);
     assert!(!r.lamp_passes && r.burning_point_k.is_none() && r.naphtha_kg == 0.0);
+    assert_eq!(item_kg(&world, 2, works::LAMP_OIL), 0.0);
+    let off_spec = item_kg(&world, 2, works::OFF_SPEC_LAMP_OIL);
+    assert!((off_spec - r.lamp_oil_kg).abs() < 1e-6, "{off_spec}");
+    assert!(r.lamp_oil_stock_kg >= off_spec - 1e-6);
     let e = world.quote_ware(2, Ware::LampOil).unwrap_err();
-    assert!(refused(&e, WorksRefusal::OffSpecLampOil), "{e:?}");
-    let e = world.sell_ware(2, Ware::LampOil).unwrap_err();
-    assert!(refused(&e, WorksRefusal::OffSpecLampOil), "{e:?}");
+    assert!(refused(&e, WorksRefusal::NoLampOil), "{e:?}");
     audits(&world);
 
     // The sludge's acid won back waits in the warehouse; naphtha burns.
@@ -308,6 +308,15 @@ fn the_refinery_makes_lamp_oil_wax_and_sells_only_what_meets_the_standard() {
     step(&mut world, &chains);
     let r = record(&world, 2, plant);
     println!("refinery recovering: {r:?}");
+    // The stored off-specification kerosene fires the still before the day's
+    // own oil, which is stored instead, and no coal goes to the furnaces.
+    assert!(r.off_spec_burnt_kg > 0.0 && r.coal_kg == 0.0, "{r:?}");
+    assert!(r.own_fuel_kg >= r.off_spec_burnt_kg);
+    assert!(
+        (item_kg(&world, 2, works::OFF_SPEC_LAMP_OIL) - (off_spec - r.off_spec_burnt_kg)).abs()
+            < 1e-6
+    );
+    assert!(r.lamp_passes && item_kg(&world, 2, works::LAMP_OIL) > 0.0);
     assert!(r.recovered_acid_kg > 0.0);
     assert!((r.recovered_acid_fraction - 0.645).abs() < 1e-9);
     assert!(item_kg(&world, 2, works::SLUDGE_ACID) > 0.0);
@@ -395,11 +404,20 @@ fn a_refinery_waits_for_what_it_lacks() {
         works_of(&world, 2, plant).reason,
         Some(WorksReason::NoWashAcid)
     );
+    let weak = world
+        .region(2)
+        .unwrap()
+        .industry()
+        .strongest_acid_fraction()
+        .unwrap()
+        .unwrap();
+    assert!((0.5..0.74).contains(&weak), "{weak}");
     // Depot acids mix: enough strong acid brings the mix to 74 % or more.
     chamber_acid(&mut world, &chains, true, 800.0);
+    // No caustic soda, and no soda ash to causticize.
     assert_eq!(
         works_of(&world, 2, plant).reason,
-        Some(WorksReason::NoCausticSoda)
+        Some(WorksReason::NoSodaAsh)
     );
     world
         .set_refinery(2, plant, &refinery_input(CrudeSource::RetortOil))
@@ -408,6 +426,95 @@ fn a_refinery_waits_for_what_it_lacks() {
     assert_eq!(
         works_of(&world, 2, plant).reason,
         Some(WorksReason::NoCrude)
+    );
+}
+
+#[test]
+fn a_refinery_causticizes_its_own_soda_without_an_electrolysis_works() {
+    use chemifacta_economy::regional::FactorySize as Size;
+    use chemifacta_process::soda::{SodaRoute, SodaSettings};
+    let (mut world, chains) = supplies();
+    world
+        .economy_mut()
+        .credit(LedgerCategory::Sale, 800_000_000, "PET1d test capital")
+        .unwrap();
+    let w = well(&mut world, &chains, 2);
+    chamber_acid(&mut world, &chains, true, 800.0);
+    let (candidate, _) = crate::fat1d_soapworks::wet_candidate(&world, 2);
+    world
+        .build_factory(
+            2,
+            candidate,
+            SodaRoute::Solvay,
+            SodaSettings::default(),
+            Size::Pilot,
+            1.0,
+        )
+        .unwrap();
+    for _ in 0..12 {
+        step(&mut world, &chains);
+    }
+    let held = world
+        .region(2)
+        .unwrap()
+        .industry()
+        .glassworks_soda_ash_kg()
+        .unwrap();
+    assert!(held > 5.0, "{held}");
+    assert_eq!(item_kg(&world, 2, works::CAUSTIC_SODA), 0.0);
+    let quicklime = item_kg(&world, 2, works::QUICKLIME);
+    assert!(quicklime > 5.0, "{quicklime}");
+    let site = wet_site(&world, 2);
+    let plant = world
+        .build_refinery(2, site, 2_000_000, &refinery_input(CrudeSource::Tank(w)))
+        .unwrap();
+    step(&mut world, &chains);
+    let r = record(&world, 2, plant);
+    println!("refinery causticizing: {r:?}");
+    assert_eq!(r.limit, None);
+    assert!(r.caustic_kg == 0.0 && r.soda_ash_kg > 0.0 && r.quicklime_kg > 0.0);
+    assert!(r.causticizing_mud_kg > 0.0 && r.spent_soda_kg > r.soda_ash_kg);
+    assert!(r.lamp_passes);
+    // About 1.2 kg of NaOH a day for 1080 kg of lamp oil, at the soap works'
+    // proportions: about 1.6 kg of soda ash and 0.9 kg of quicklime.
+    assert!((1.2..2.4).contains(&r.soda_ash_kg), "{}", r.soda_ash_kg);
+    assert!((r.quicklime_kg / r.soda_ash_kg - 0.135 / 0.240).abs() < 1e-3);
+    audits(&world);
+    let bytes = world.save_json().unwrap();
+    let mut loaded = World::load_json(&bytes).unwrap();
+    assert_eq!(loaded.save_json().unwrap(), bytes);
+    for _ in 0..3 {
+        step(&mut world, &chains);
+        step(&mut loaded, &chains);
+    }
+    assert_eq!(loaded.save_json().unwrap(), world.save_json().unwrap());
+    audits(&world);
+    // No quicklime: the works waits for it.
+    world
+        .with_region(2, |_, industry, _| {
+            if industry.works_item_kg(works::QUICKLIME)? > 0.0 {
+                industry.take_item_for_sale(works::QUICKLIME, WorksRefusal::NoQuicklime)?;
+            }
+            Ok(())
+        })
+        .unwrap();
+    for (id, kind) in world
+        .region(2)
+        .unwrap()
+        .industry()
+        .works()
+        .iter()
+        .map(|(&id, w)| (id, w.kind))
+        .collect::<Vec<_>>()
+    {
+        if kind == works::WorksKind::LimeKiln {
+            world.pause_works(2, id).unwrap();
+        }
+    }
+    step(&mut world, &chains);
+    assert_eq!(
+        works_of(&world, 2, plant).reason,
+        Some(WorksReason::NoQuicklime)
     );
 }
 

@@ -78,9 +78,9 @@ pub use power_house::{
     water_wheel_site,
 };
 pub use refining::{
-    CrudeSource, Cut, LampVolumes, PetroleumWorksSettings, PlantSizeSettings, RefineryInput,
-    RefineryLimit, RefineryRecord, RefineryState, RetortWorksLimit, ShaleRetortInput,
-    ShaleRetortRecord, ShaleRetortState,
+    CrudeSource, Cut, PetroleumWorksSettings, PlantSizeSettings, RefineryInput, RefineryLimit,
+    RefineryRecord, RefineryState, RetortWorksLimit, ShaleRetortInput, ShaleRetortRecord,
+    ShaleRetortState,
 };
 mod ammonium_sulfate;
 pub use ammonium_sulfate::{
@@ -147,7 +147,10 @@ pub const HEAVY_OIL: &str = "heavy_oil";
 pub const PETROLEUM_COKE: &str = "petroleum_coke";
 pub const SHALE_CRUDE: &str = "retort_crude_oil";
 pub const SLUDGE_ACID: &str = "sludge_acid";
-pub const ITEMS: [&str; 35] = [
+/// PET1d.1: 「基準外の灯油」, kept apart from the lamp oil and burned by the
+/// refineries before coal.
+pub const OFF_SPEC_LAMP_OIL: &str = "off_spec_lamp_oil";
+pub const ITEMS: [&str; 36] = [
     WOOD,
     CHARCOAL,
     COKE,
@@ -183,6 +186,7 @@ pub const ITEMS: [&str; 35] = [
     PETROLEUM_COKE,
     SHALE_CRUDE,
     SLUDGE_ACID,
+    OFF_SPEC_LAMP_OIL,
 ];
 /// CER1d: the sand lots the glassworks take from the warehouse.
 pub const SAND_MATERIAL: &str = "material.river_sand";
@@ -704,8 +708,6 @@ pub enum WorksReason {
     NoCrude,
     /// PET1d: no lead chamber acid of 74 % or more.
     NoWashAcid,
-    /// PET1d 「倉庫に苛性ソーダがないため、止まっています。」
-    NoCausticSoda,
     /// PET1d 「採掘場に岩がないため、止まっています。」
     NoRock,
 }
@@ -746,7 +748,6 @@ impl WorksReason {
             Self::GauzeSpent => "gauze_spent",
             Self::NoCrude => "no_crude",
             Self::NoWashAcid => "no_wash_acid",
-            Self::NoCausticSoda => "no_caustic_soda",
             Self::NoRock => "no_rock",
         }
     }
@@ -1465,7 +1466,6 @@ pub enum WorksRefusal {
     InvalidRefineryRate,
     InvalidRefinery,
     NoLampOil,
-    OffSpecLampOil,
     NoParaffinWax,
     NoNaphtha,
     InvalidRetortRate,
@@ -1525,7 +1525,6 @@ impl WorksRefusal {
             Self::InvalidRefineryRate => "invalid_refinery_rate",
             Self::InvalidRefinery => "invalid_refinery",
             Self::NoLampOil => "no_lamp_oil",
-            Self::OffSpecLampOil => "off_spec_lamp_oil",
             Self::NoParaffinWax => "no_paraffin_wax",
             Self::NoNaphtha => "no_naphtha",
             Self::InvalidRetortRate => "invalid_retort_rate",
@@ -4642,13 +4641,6 @@ impl RegionalIndustry {
         if let Some(order) = self.nitre_order {
             ensure(order.validate()?, "nitre order")?;
         }
-        ensure(
-            self.lamp_oil.is_some() == self.works_store.contains_key(LAMP_OIL)
-                && self.lamp_oil.is_none_or(|v| {
-                    v.naphtha_l >= 0.0 && v.kerosene_l > 0.0 && v.unmeasured_l >= 0.0
-                }),
-            "lamp oil volumes",
-        )?;
         // MET1d-3: an item's places hold the item's mass.
         for (item, places) in &self.works_places {
             let lot = self
