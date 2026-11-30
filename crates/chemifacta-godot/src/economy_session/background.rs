@@ -229,6 +229,30 @@ pub(crate) fn compute_day(inputs: DayInputs) -> Result<DayOutcome, String> {
             }
         }
     }
+    if let Some(import) = planet.economy().rubber_import()
+        && import.order_kg_per_day > 0.0
+    {
+        let region = import.settings.port_region;
+        let cargo = chemifacta_economy::regional::works::CRUDE_RUBBER.to_owned();
+        match import.last_buy {
+            Some(chemifacta_economy::FeedBuyOutcome::ShortSupply { bought_kg, .. }) => {
+                notices.push(PlanetNotice::RubberFeedShort {
+                    day: day.day,
+                    region,
+                    cargo,
+                    bought_kg,
+                });
+            }
+            Some(chemifacta_economy::FeedBuyOutcome::InsufficientFunds { .. }) => {
+                notices.push(PlanetNotice::RubberFeedNoFunds {
+                    day: day.day,
+                    region,
+                    cargo,
+                });
+            }
+            _ => {}
+        }
+    }
     if planet.economy().fertilizer_market_started() {
         for &n in day.regions.keys() {
             if let Ok(Some(view)) = planet.economy().fertilizer_view(n) {

@@ -1,0 +1,107 @@
+# POLY1e ledger records (2026-11-30): the rubber works' sources, the crude
+# rubber it imports and the figures its settings are worked from
+# (docs/process/POLY1e.md). The washing loss is also in
+# data/rubber/rubber-works.toml; a test checks they agree.
+schema_version = 1
+
+[[sources]]
+id = "us-census-1900-v9-rubber"
+citation = "United States Census Office (1902), Twelfth Census of the United States, 1900, vol. IX, Manufactures, Part III: 'Rubber Boots and Shoes', pp. 769-780"
+url = "https://www2.census.gov/library/publications/decennial/1900/volume-9/volume-9-p8.pdf"
+retrieved = "2026-11-30"
+revision = "volume-9-p8.pdf; pp. 774 and 778-780 checked on page images; sha256 is that of the PDF"
+sha256 = "fc14c6f352c22dacb1f2442b50426cfbada3e00c3ade43dd87cb402515e45196"
+permission = "cleared"
+terms_quote = "A publication of the United States government (1902)."
+terms_url = "https://www.census.gov/library/publications/1902/dec/vol-09-manufactures.html"
+scope = "Used: crude rubber used and imported (p. 774), the process of boot and shoe making (p. 778) and the 1900 totals of capital, wage earners, materials, fuel, power and products (pp. 779-780). Only numbers and the order of operations are transcribed."
+
+[[sources]]
+id = "pearson-1899"
+citation = "Pearson, H.C. (1899), Crude Rubber and Compounding Ingredients, India Rubber Publishing Co., New York"
+url = "https://archive.org/details/cruderubbercompo00pearrich"
+retrieved = "2026-11-30"
+revision = "Internet Archive item cruderubbercompo00pearrich, djvu text; pp. 41, 211 and 212 checked on page images; sha256 is that of cruderubbercompo00pearrich_djvu.txt"
+sha256 = "020e2630c292fc885725ca6536c1ed5b8d000db4fc9896236ef8fedd62ea7b1e"
+permission = "cleared"
+terms_quote = "Public domain: published in 1899; archive.org marks the item NOT_IN_COPYRIGHT."
+terms_url = "https://archive.org/details/cruderubbercompo00pearrich"
+scope = "Used: the washing shrinkage of rubber grades (p. 211) and the old hard rubber compound of two of rubber to one of sulphur (p. 41). Only numbers are transcribed."
+
+[[sources]]
+id = "simpson-1900-rubber"
+citation = "Simpson, W.E. (1900), Rubber: Its Commercial and Financial Development, The Wall Street Journal, New York"
+url = "https://archive.org/details/rubberitscommerc00simp"
+retrieved = "2026-11-30"
+revision = "Internet Archive item rubberitscommerc00simp, djvu text; p. 40 checked on the page image; sha256 is that of rubberitscommerc00simp_djvu.txt"
+sha256 = "134defaac13ee3bbe20212ef06b62c1abd7d68c6d5406dc142d19a59d0e4b9d4"
+permission = "cleared"
+terms_quote = "Published in the United States in 1900; the Library of Congress is unaware of any copyright restrictions for this item."
+terms_url = "https://archive.org/details/rubberitscommerc00simp"
+scope = "Used: the yearly United States hard rubber business (p. 40). Only numbers are transcribed."
+
+[[records]]
+id = "material.crude_rubber"
+name = "crude rubber"
+aliases = []
+kind = "natural_feed"
+priority = "one"
+domain = "h"
+source = "project-candidates"
+[records.structure]
+description = "Rubber as imported, before washing: the washed rubber of the latex tree's latex (POLY1b) with water and dirt that were not analysed (POLY1e)."
+components = []
+
+[[properties]]
+id = "poly1e.washing_shrinkage.fine_para"
+record = "material.crude_rubber"
+quantity = "washing_shrinkage_percent"
+unit = "percent"
+source = "pearson-1899"
+locator = "p. 211 (page image checked)"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [16.0, 18.0]
+notes = "The average shrinkage of fine Para on washing and drying, as weighed by manufacturers (low, high)."
+[properties.validity]
+temperature_k = { min = 253.15, max = 373.15 }
+pressure_pa = { min = 95000.0, max = 105000.0 }
+
+[[properties]]
+id = "poly1e.us_1900.rubber_boots_and_shoes"
+record = "material.crude_rubber"
+quantity = "us_1900_rubber_boot_industry_totals"
+unit = "lb, persons, US dollars and horsepower"
+source = "us-census-1900-v9-rubber"
+locator = "pp. 774 and 779-780 (page images checked)"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [17684657.0, 14391.0, 8193596.0, 242619.0, 7641178.0, 25205.0, 41089819.0, 22682543.0, 6426579.0, 597239.0, 2089154.0]
+notes = "[crude rubber used lb, wage earners (average), land+buildings+machinery $, fuel $, materials bought partly made $, horsepower, products $, materials $, wages $, salaries $, miscellaneous expenses $]."
+[properties.validity]
+temperature_k = { min = 253.15, max = 373.15 }
+pressure_pa = { min = 95000.0, max = 105000.0 }
+
+[[properties]]
+id = "poly1e.us_1900.hard_rubber_business"
+record = "material.ebonite"
+quantity = "us_1900_hard_rubber_business"
+unit = "US dollars a year"
+source = "simpson-1900-rubber"
+locator = "p. 40 (page image checked)"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [2500000.0]
+notes = "'About' $2,500,000: the total business done in hard rubber products in the United States."
+[properties.validity]
+temperature_k = { min = 253.15, max = 373.15 }
+pressure_pa = { min = 95000.0, max = 105000.0 }

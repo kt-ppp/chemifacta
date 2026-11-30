@@ -711,6 +711,15 @@ func _draw_works_mark(center: Vector2, kind: String) -> void:
 			draw_line(center + Vector2(at, -6.5), center + Vector2(at, 6.5), ACCENT, 1.4, true)
 			draw_line(center + Vector2(-6.5, at), center + Vector2(6.5, at), ACCENT, 1.4, true)
 		return
+	if kind == "rubber_works":
+		# POLY1e: ◐ rubber works (a ring with its left half filled).
+		draw_circle(center, 8.5, Color("11151B"))
+		draw_arc(center, 6.5, 0.0, TAU, 24, ACCENT, 1.6, true)
+		var half := PackedVector2Array([center])
+		for index in range(13):
+			half.append(center + Vector2.from_angle(PI / 2.0 + PI * index / 12.0) * 6.5)
+		draw_colored_polygon(half, ACCENT)
+		return
 	if kind == "shale_retort_works":
 		# PET1d: ▤ shale retort works (a square of layers).
 		draw_rect(Rect2(center - Vector2(8.5, 8.5), Vector2(17, 17)), Color("11151B"))

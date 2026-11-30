@@ -45,6 +45,19 @@ pub(crate) enum PlanetNotice {
         region: RegionNumber,
         cargo: String,
     },
+    /// POLY1e: the port's daily crude rubber fell short of the arrivals.
+    RubberFeedShort {
+        day: u64,
+        region: RegionNumber,
+        cargo: String,
+        bought_kg: f64,
+    },
+    /// POLY1e: the day's crude rubber skipped for insufficient funds.
+    RubberFeedNoFunds {
+        day: u64,
+        region: RegionNumber,
+        cargo: String,
+    },
     /// ACID2d-1: daily fertilizer feedstock purchase fell short of the pool.
     FertilizerFeedShort {
         day: u64,
@@ -76,6 +89,10 @@ pub(crate) fn cargo_label(planet: Option<&World>, cargo: &str) -> String {
         && let Some(name) = crude_name(planet, origin, family)
     {
         return name;
+    }
+    // POLY1e: the rubber works' items by their warehouse names.
+    if matches!(cargo, "crude_rubber" | "rubber_goods" | "ebonite") {
+        return crate::translation::lookup(&format!("works.item.{cargo}"));
     }
     fixed_cargo_label(cargo).to_owned()
 }
@@ -483,7 +500,9 @@ pub(crate) fn planet_view(world: &World, notices: &[PlanetNotice]) -> Result<Val
                 | PlanetNotice::SoapFeedShort { cargo, .. }
                 | PlanetNotice::SoapFeedNoFunds { cargo, .. }
                 | PlanetNotice::FertilizerFeedShort { cargo, .. }
-                | PlanetNotice::FertilizerFeedNoFunds { cargo, .. } => {
+                | PlanetNotice::FertilizerFeedNoFunds { cargo, .. }
+                | PlanetNotice::RubberFeedShort { cargo, .. }
+                | PlanetNotice::RubberFeedNoFunds { cargo, .. } => {
                     value["cargo_label"] = json!(cargo_label(Some(world), cargo));
                 }
                 PlanetNotice::Surveyed { .. } => {}

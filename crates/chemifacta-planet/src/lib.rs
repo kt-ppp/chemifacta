@@ -16,6 +16,7 @@ mod nitric_site;
 mod petroleum;
 mod petroleum_site;
 mod reagent_estimate;
+mod rubber_site;
 mod soap_site;
 mod world;
 
@@ -30,6 +31,7 @@ pub use knowledge::*;
 pub use network::*;
 pub use nitric_site::*;
 pub use petroleum_site::*;
+pub use rubber_site::*;
 pub use soap_site::*;
 pub use world::*;
 

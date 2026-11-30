@@ -451,7 +451,7 @@ impl RegionalIndustry {
         Ok(Ok(()))
     }
 
-    fn river_kg(&self, node: u32) -> f64 {
+    pub(super) fn river_kg(&self, node: u32) -> f64 {
         self.environment
             .water_node_stock(node)
             .map_or(0.0, |s| s.water_mass().0 as f64 / 1e9)
@@ -645,7 +645,7 @@ impl RegionalIndustry {
     }
 
     /// River water for a works' day: the parcel and its litres.
-    fn draw_river(&mut self, node: u32, water_kg: f64) -> Result<Option<(Stock, u64)>> {
+    pub(super) fn draw_river(&mut self, node: u32, water_kg: f64) -> Result<Option<(Stock, u64)>> {
         if water_kg <= 0.0 {
             return Ok(None);
         }
@@ -658,7 +658,7 @@ impl RegionalIndustry {
     /// The parcel less the water a works kept goes back to the river;
     /// returns the water drawn, t.
     #[allow(clippy::too_many_arguments)]
-    fn return_river(
+    pub(super) fn return_river(
         &mut self,
         works: &Works,
         node: u32,

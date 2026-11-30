@@ -90,6 +90,8 @@ var ammonia_build_button: Button
 var nitric_build_button: Button
 ## PET1d: 「この場所に製油所を建てる」「この場所に乾留工場を建てる」.
 var petroleum_build_button: Button
+## POLY1e 「この場所にゴム工場を建てる」.
+var rubber_build_button: Button
 ## ACID2d-2: 「この場所に過リン酸石灰工場を建てる」「この場所に硫安工場を建てる」.
 var fertilizer_build_button: Button
 var _iron_ticket := -1
@@ -267,6 +269,7 @@ func _build_controls(parent: Node) -> void:
 		View.add_option(route, tr("location_study.build_controls.petroleum_lamp_oil"), "petroleum_lamp_oil")
 		View.add_option(route, tr("location_study.build_controls.petroleum_lamp_oil_cracking"), "petroleum_lamp_oil_cracking")
 		View.add_option(route, tr("location_study.build_controls.petroleum_shale_oil"), "petroleum_shale_oil")
+		View.add_option(route, tr("location_study.build_controls.rubber_goods"), "rubber_goods")
 	_build_lead_controls(rows)
 	_build_saltworks_controls(rows)
 	_build_iron_controls(rows)
@@ -510,9 +513,13 @@ func nitric_mode() -> bool:
 func petroleum_mode() -> bool:
 	return route != null and str(View.value(route)).begins_with("petroleum_")
 
-## The works comparisons computed off the main thread (iron, glass, lime, soap, fertilizer, caustic soda, ammonia, nitric acid, petroleum).
+## POLY1e: 「ゴム製品（ゴム工場）」.
+func rubber_mode() -> bool:
+	return route != null and str(View.value(route)) == "rubber_goods"
+
+## The works comparisons computed off the main thread (iron, glass, lime, soap, fertilizer, caustic soda, ammonia, nitric acid, petroleum, rubber).
 func works_mode() -> bool:
-	return iron_mode() or kiln_mode() or soap_mode() or fertilizer_mode() or caustic_mode() or ammonia_mode() or nitric_mode() or petroleum_mode()
+	return iron_mode() or kiln_mode() or soap_mode() or fertilizer_mode() or caustic_mode() or ammonia_mode() or nitric_mode() or petroleum_mode() or rubber_mode()
 
 ## CER1d: 「窯：るつぼ窯」 before research, 「窯：蓄熱式」 after (glass only).
 func _sync_kiln_label() -> void:
@@ -628,7 +635,8 @@ func _sync_route() -> void:
 	var ammonia := ammonia_mode()
 	var nitric := nitric_mode()
 	var oil := petroleum_mode()
-	var special := lead or sw or iron or kiln or soap or fert or caustic or ammonia or nitric or oil
+	var rubber := rubber_mode()
+	var special := lead or sw or iron or kiln or soap or fert or caustic or ammonia or nitric or oil or rubber
 	if lead_controls != null: lead_controls.visible = lead
 	if saltworks_controls != null: saltworks_controls.visible = sw
 	if iron_controls != null: iron_controls.visible = iron
@@ -636,7 +644,8 @@ func _sync_route() -> void:
 	if soda_controls != null: soda_controls.visible = not special
 	# HP1d: the ammonia comparison takes the same power choice.
 	if elec_controls != null: elec_controls.visible = caustic or ammonia
-	if build_button != null: build_button.visible = not (iron or kiln or soap or fert or caustic or ammonia or nitric or oil)
+	if build_button != null: build_button.visible = not (iron or kiln or soap or fert or caustic or ammonia or nitric or oil or rubber)
+	if rubber_build_button != null: rubber_build_button.visible = rubber
 	if nitric_build_button != null: nitric_build_button.visible = nitric
 	if petroleum_build_button != null:
 		petroleum_build_button.visible = oil
@@ -666,6 +675,7 @@ func _sync_route() -> void:
 		# HP1e-2: no notice of its own; the costs' unit note stands with them.
 		if nitric: notice.text = ""
 		if oil: notice.text = tr("location_study.build_ui.notice_lamp_oil") if lamp_oil_route(View.value(route)) else tr("location_study.build_ui.notice_shale_oil")
+		if rubber: notice.text = tr("location_study.build_ui.notice_rubber")
 		if fert: notice.text = tr("location_study.build_ui.notice_superphosphate") if str(View.value(route)) == "superphosphate" else tr("location_study.build_ui.notice_ammonium_sulfate")
 	if comparison != null: comparison.visible = not (lead or sw)
 	if lead: stage_key = "lead"
@@ -756,6 +766,9 @@ func _build_details(parent: Node) -> void:
 	petroleum_build_button = View.button(rows, tr("location_study.build_details.refinery_button"), request_petroleum_build)
 	petroleum_build_button.name = "LocationPetroleumBuild"
 	petroleum_build_button.visible = false
+	rubber_build_button = View.button(rows, tr("location_study.build_details.rubber_button"), request_rubber_build)
+	rubber_build_button.name = "LocationRubberBuild"
+	rubber_build_button.visible = false
 	fertilizer_build_button = View.button(rows, tr("location_study.build_details.superphosphate_button"), request_fertilizer_build)
 	fertilizer_build_button.name = "LocationFertilizerBuild"
 	fertilizer_build_button.visible = false
@@ -974,6 +987,7 @@ func _set_computing(on: bool) -> void:
 	if ammonia_build_button != null: ammonia_build_button.disabled = on or selected().is_empty()
 	if nitric_build_button != null: nitric_build_button.disabled = on or selected().is_empty()
 	if petroleum_build_button != null: petroleum_build_button.disabled = on or selected().is_empty()
+	if rubber_build_button != null: rubber_build_button.disabled = on or selected().is_empty()
 	if fertilizer_build_button != null: fertilizer_build_button.disabled = on or selected().is_empty()
 
 func _accept_comparison(next: Dictionary, started: int) -> void:
@@ -1160,6 +1174,17 @@ func request_petroleum_build() -> Dictionary:
 	get_tree().change_scene_to_file("res://scenes/region_map.tscn")
 	return request
 
+## POLY1e 「この場所にゴム工場を建てる」 opens the map's build form at the
+## chosen point, with the compared size and cure (the form's defaults).
+func request_rubber_build() -> Dictionary:
+	var item := selected()
+	if item.is_empty() or not rubber_mode(): return {}
+	var request := {"kind": "rubber_works"}
+	RegionWorkspace.selected = Vector2(float(item.x_m), float(item.z_m))
+	RegionWorkspace.pending_works = request
+	get_tree().change_scene_to_file("res://scenes/region_map.tscn")
+	return request
+
 ## ACID2d-2: 「この場所に過リン酸石灰工場を建てる」 / 「この場所に硫安工場を建てる」.
 func request_fertilizer_build() -> Dictionary:
 	var item := selected()
@@ -1195,6 +1220,8 @@ func _start_iron(started: int) -> void:
 		begun = SandboxWorkspace.session.call("start_compare_nitric_in", RegionWorkspace.session, RegionWorkspace.region, str(View.value(route)).trim_prefix("nitric_"))
 	elif petroleum_mode():
 		begun = SandboxWorkspace.session.call("start_compare_petroleum_in", RegionWorkspace.session, RegionWorkspace.region, str(View.value(route)).trim_prefix("petroleum_"))
+	elif rubber_mode():
+		begun = SandboxWorkspace.session.call("start_compare_rubber_in", RegionWorkspace.session, RegionWorkspace.region)
 	elif fertilizer_mode():
 		var fert: Variant = NotebookWorkspace.ensure_fertilizer()
 		begun = SandboxWorkspace.session.call("start_compare_fertilizer_in", RegionWorkspace.session, RegionWorkspace.region, str(View.value(route)), lab, fert)
@@ -1242,7 +1269,7 @@ func _accept_iron(compared: Dictionary, started: int) -> void:
 	var unestimated := bool(compared.get("unestimated", false))
 	var limits: Variant = compared.get("limits")
 	if limits is Dictionary: iron_limits = limits
-	if not kiln_mode() and not soap_mode() and not fertilizer_mode() and not caustic_mode() and not ammonia_mode() and not nitric_mode() and not petroleum_mode(): iron_ambient_c = float(compared.get("before", {}).get("blast_c", iron_ambient_c))
+	if not kiln_mode() and not soap_mode() and not fertilizer_mode() and not caustic_mode() and not ammonia_mode() and not nitric_mode() and not petroleum_mode() and not rubber_mode(): iron_ambient_c = float(compared.get("before", {}).get("blast_c", iron_ambient_c))
 	result = {"ok": true, "map": map_data, "before": iron_stage(compared.get("before", {}), code, unestimated), "after": iron_stage(compared.get("after", {}), code, unestimated), "economics_available": true}
 	if stage_key not in ["before", "after"]: stage_key = "after"
 	_sync_iron_blast()
@@ -1319,6 +1346,10 @@ static func iron_stage(view: Dictionary, code: String, unestimated: bool) -> Dic
 				if site.get("stored") != null: item["stored"] = str(site.stored)
 				item["transit_days"] = int(site.get("transit_days", 0))
 				item["other_regions"] = bool(view.get("other_regions", false))
+			# POLY1e: the compared works' size and the port rubber's days.
+			if code == "rubber_goods":
+				item["rubber"] = site.get("rubber")
+				item["transit_days"] = int(site.get("transit_days", 0))
 			var flows := []
 			for leg: Dictionary in site.get("transport", []):
 				# CER1d: the product's haul to the city is an outgoing leg.
@@ -1328,7 +1359,7 @@ static func iron_stage(view: Dictionary, code: String, unestimated: bool) -> Dic
 				best = item.id
 				best_item = item
 		candidates.append(item)
-	return {"candidates": candidates, "best_id": best, "best": best_item if best != null else null, "iron": true, "kiln": code in ["glass", "lime"], "soap": code == "soap", "fertilizer": code in ["superphosphate", "ammonium_sulfate"], "caustic": code == "caustic_soda", "ammonia": code in ["ammonia_synthesis", "ammonia_coal"], "ammonia_coal": code == "ammonia_coal", "nitric": code.begins_with("nitric_"), "petroleum": code.begins_with("petroleum_"), "unestimated_reason": str(view.get("unestimated_reason", "")), "unestimated": unestimated, "blast_c": float(view.get("blast_c", 0.0))}
+	return {"candidates": candidates, "best_id": best, "best": best_item if best != null else null, "iron": true, "kiln": code in ["glass", "lime"], "soap": code == "soap", "fertilizer": code in ["superphosphate", "ammonium_sulfate"], "caustic": code == "caustic_soda", "ammonia": code in ["ammonia_synthesis", "ammonia_coal"], "ammonia_coal": code == "ammonia_coal", "nitric": code.begins_with("nitric_"), "petroleum": code.begins_with("petroleum_"), "rubber": code == "rubber_goods", "unestimated_reason": str(view.get("unestimated_reason", "")), "unestimated": unestimated, "blast_c": float(view.get("blast_c", 0.0))}
 
 func _best_id(stage: Dictionary) -> int:
 	return int(stage.best_id) if stage.get("best_id") != null else (int(stage.candidates[0].id) if not stage.get("candidates", []).is_empty() else -1)
@@ -1372,6 +1403,7 @@ func _render_stage() -> void:
 	if ammonia_build_button != null: ammonia_build_button.disabled = item.is_empty() or computing
 	if nitric_build_button != null: nitric_build_button.disabled = item.is_empty() or computing
 	if petroleum_build_button != null: petroleum_build_button.disabled = item.is_empty() or computing
+	if rubber_build_button != null: rubber_build_button.disabled = item.is_empty() or computing
 	if fertilizer_build_button != null: fertilizer_build_button.disabled = item.is_empty() or computing
 	_render_intakes(item)
 	_render_investment(_intake_quote)
@@ -1408,6 +1440,7 @@ func _render_stage() -> void:
 			elif bool(stage.get("ammonia", false)): legend.text = ammonia_unestimated_text(stage, item)
 			elif bool(stage.get("nitric", false)): legend.text = tr("location_study.nitric.unestimated")
 			elif bool(stage.get("petroleum", false)): legend.text = petroleum_unestimated_text(stage, item)
+			elif bool(stage.get("rubber", false)): legend.text = rubber_unestimated_text(stage)
 			elif iron: legend.text = fertilizer_unestimated_text(stage, item) if bool(stage.get("fertilizer", false)) else (tr("location_study.soap.unestimated_water") if bool(stage.get("soap", false)) else (kiln_unestimated_text(item) if bool(stage.get("kiln", false)) else tr("location_study.iron.unestimated")))
 			else: legend.text = _unestimated_legend(stage, tr("location_study.render_stage.legend_unestimated"))
 		return
@@ -1421,6 +1454,7 @@ func _render_stage() -> void:
 	elif bool(stage.get("ammonia", false)): energy.text = ammonia_design_text(item)
 	elif bool(stage.get("nitric", false)): energy.text = nitric_design_text(item)
 	elif bool(stage.get("petroleum", false)): energy.text = petroleum_design_text(item)
+	elif bool(stage.get("rubber", false)): energy.text = rubber_design_text(item)
 	elif iron: energy.text = (tr("location_study.soap.hardness_line") % ("%.1f" % float(item.get("water_hardness_mg_l", 0.0)))) if bool(stage.get("soap", false)) else ("" if (bool(stage.get("kiln", false)) or bool(stage.get("fertilizer", false))) else tr("location_study.iron.slag") % ("%.2f" % float(item.get("slag_t_per_t", 0.0))))
 	elif sw: energy.text = tr("location_study.saltworks.pond_area") % Bar.area_text(float(item.get("pond_area_m2", 0.0)))
 	elif lead: energy.text = ""
@@ -1535,6 +1569,26 @@ static func petroleum_unestimated_text(stage: Dictionary, item: Dictionary) -> S
 	return str(TranslationServer.translate(key))
 
 
+## POLY1e: why a rubber comparison has no cost: no surveyed coal, or no way
+## from the port.
+static func rubber_unestimated_text(stage: Dictionary) -> String:
+	if str(stage.get("unestimated_reason", "")) == "no_coal": return str(TranslationServer.translate("location_study.rubber.unestimated_coal"))
+	return str(TranslationServer.translate("location_study.rubber.unestimated_port"))
+
+
+## POLY1e: 「ゴム製品 1 t あたり」, the compared works' size, what the haul is
+## made of and the days the port's rubber travels from another region.
+static func rubber_design_text(item: Dictionary) -> String:
+	var design: Variant = item.get("rubber")
+	if not design is Dictionary: return ""
+	var t := func(key: String) -> String: return str(TranslationServer.translate(key))
+	var text: String = t.call("location_study.rubber.per_t")
+	text += "\n" + t.call("works.rubber.rate") % Bar.mass_number(float(design.kg_per_day))
+	text += "\n" + t.call("location_study.rubber.note")
+	if int(item.get("transit_days", 0)) > 0: text += "\n" + t.call("location_study.petroleum.transit_days") % int(item.transit_days)
+	return text
+
+
 ## PET1d: 「灯油 1 t あたり」「粗油 1 t あたり」 and the compared works' size;
 ## PET1d-2.1: that other regions' crude is among the sources.
 static func petroleum_design_text(item: Dictionary) -> String:
@@ -1581,6 +1635,12 @@ func _render_recovery_note(stage: Dictionary, item: Dictionary) -> void:
 				if item.get("historical_low_per_t") != null and item.get("historical_high_per_t") != null:
 					lines.append(tr("location_study.caustic.history_line") % [whole_silver(float(item.historical_low_per_t)), whole_silver(float(item.historical_high_per_t))])
 				recovery_note.text = "\n".join(lines)
+		recovery_note.visible = not recovery_note.text.is_empty()
+		return
+	if bool(stage.get("rubber", false)):
+		# POLY1e: why there is no cost.
+		if not item.is_empty() and item.get("unestimated", false):
+			recovery_note.text = rubber_unestimated_text(stage)
 		recovery_note.visible = not recovery_note.text.is_empty()
 		return
 	if bool(stage.get("petroleum", false)):
@@ -1675,6 +1735,7 @@ func _route_name(item: Dictionary) -> String:
 	if code == "petroleum_lamp_oil": return tr("location_study.build_controls.petroleum_lamp_oil")
 	if code == "petroleum_lamp_oil_cracking": return tr("location_study.build_controls.petroleum_lamp_oil_cracking")
 	if code == "petroleum_shale_oil": return tr("location_study.build_controls.petroleum_shale_oil")
+	if code == "rubber_goods": return tr("location_study.build_controls.rubber_goods")
 	if code == "superphosphate": return tr("location_study.build_controls.superphosphate")
 	if code == "ammonium_sulfate": return tr("location_study.build_controls.ammonium_sulfate")
 	if code == "lead_chamber": return tr("RUST_INDUSTRY_ROUTE_LEAD_CHAMBER")
@@ -1724,7 +1785,9 @@ func _material_name(key: String) -> String:
 		# HP1e-2: the nitric works' nitre and acid.
 		"nitre":tr("works.item.nitre"),"nitric_acid":tr("works.item.nitric_acid"),
 		# PET1d: the petroleum comparisons' goods.
-		"crude_oil":tr("petroleum_lab.material.crude_oil"),"lamp_oil":tr("works.item.lamp_oil"),"oil_shale":tr("pet.bed.oil_shale"),"retort_oil":tr("works.item.retort_crude_oil")}.get(key,key))
+		"crude_oil":tr("petroleum_lab.material.crude_oil"),"lamp_oil":tr("works.item.lamp_oil"),"oil_shale":tr("pet.bed.oil_shale"),"retort_oil":tr("works.item.retort_crude_oil"),
+		# POLY1e: the rubber works' port rubber and goods.
+		"crude_rubber":tr("works.item.crude_rubber"),"rubber_goods":tr("works.item.rubber_goods")}.get(key,key))
 
 ## OPS1: the selected site's water intake choices, quoted for the shown
 ## method, conditions and design factor.

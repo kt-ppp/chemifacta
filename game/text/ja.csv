@@ -2488,7 +2488,7 @@ saved_text.metallurgy.prediction,予測する鉄の割合 {value}%
 saved_text.metallurgy.rationale_crucible,るつぼ炉の試験
 saved_text.metallurgy.rationale_retort,乾留の試験
 works.panel.heading,施設を建てる
-works.panel.description,選んだ地点に、伐採所・炭焼き窯・コークス炉・高炉・ガラス工房・石灰窯・石けん工場・過リン酸石灰工場・硫安工場・動力所・食塩電解工場・アンモニア合成工場・硝酸工場・頁岩の乾留工場・製油所を建てます。伐採所のほかは、この地域の倉庫から材料を取り、できたものを倉庫に戻します。
+works.panel.description,選んだ地点に、伐採所・炭焼き窯・コークス炉・高炉・ガラス工房・石灰窯・石けん工場・過リン酸石灰工場・硫安工場・動力所・食塩電解工場・アンモニア合成工場・硝酸工場・頁岩の乾留工場・製油所・ゴム工場を建てます。伐採所のほかは、この地域の倉庫から材料を取り、できたものを倉庫に戻します。
 works.name.logging_camp,伐採所
 works.name.charcoal_kiln,炭焼き窯
 works.name.coke_ovens,コークス炉
@@ -2527,7 +2527,7 @@ works.error.not_land,この地点には建てられません（陸ではあり�
 works.error.temperature,この温度では計算できません。%d〜%d ℃ で選んでください。
 works.button.remove,撤去する
 works.confirm.remove,%sを撤去します。建設費は戻りません。よろしいですか？
-works.legend,△ 伐採所　□ 炭焼き窯　◆ コークス炉　▲ 高炉　◎ ガラス工房　▽ 石灰窯　○ 石けん工場　◁ 過リン酸石灰工場　▷ 硫安工場　☆ 動力所　◈ 食塩電解工場　⬡ アンモニア合成工場　⬢ 硝酸工場　▤ 頁岩の乾留工場　▦ 製油所
+works.legend,△ 伐採所　□ 炭焼き窯　◆ コークス炉　▲ 高炉　◎ ガラス工房　▽ 石灰窯　○ 石けん工場　◁ 過リン酸石灰工場　▷ 硫安工場　☆ 動力所　◈ 食塩電解工場　⬡ アンモニア合成工場　⬢ 硝酸工場　▤ 頁岩の乾留工場　▦ 製油所　◐ ゴム工場
 works.note.simplified,窯と炉の収率は、研究室とパイロットの試験の値をそのまま使っています。運賃は数えていますが、運ぶ日数は数えていません。
 works.name.blast_furnace,高炉
 works.furnace.rate,1 日に装入する鉱石の量 %s t
@@ -4224,6 +4224,7 @@ petroleum_lab.predict_fire,予測する燃焼点 %s ℃
 petroleum_lab.predict_gravity,予測する比重 %s
 saved_text.petroleum.distill,石油の蒸留
 saved_text.petroleum.distill_cracking,石油の蒸留（分解）
+saved_text.ledger.rubber_materials,布と配合剤
 saved_text.petroleum.retort,乾留
 saved_text.petroleum.acid_wash,硫酸の洗浄
 saved_text.petroleum.press,蝋の圧搾
@@ -4289,6 +4290,43 @@ works.refinery.method,蒸留のしかた
 works.refinery.method_straight,ふつうに蒸留する（直留）
 works.refinery.method_cracking,ゆっくり蒸留する（分解）
 works.refinery.method_next_day,次の日から変わります。
+works.name.rubber_works,ゴム工場
+works.rubber.description,輸入の生ゴムを洗って硫黄と練り、加硫してゴム製品とエボナイトをつくります。
+works.rubber.rate,1 日に使う生ゴム %s kg（洗う前）
+works.rubber.cure,加硫の条件
+works.rubber.cure_item,硫黄 %s 部・%d ℃・%d 分
+works.rubber.note_cures,加硫の条件は、史料に測定のある組み合わせだけ選べます。
+works.rubber.off_standard_cure,この加硫の条件では加硫係数が 2〜4 の外になるため、規格外のゴムになります。
+works.rubber.crude_line,生ゴム %s kg/日（洗う前）
+works.rubber.sulphur_line,硫黄 %s kg/日
+works.rubber.coal_line,石炭 %s t/日
+works.rubber.water_line,洗いの水 %s t/日
+works.rubber.loss_line,洗いで出た水と土砂 %s kg/日（川へ）
+works.rubber.goods_line,ゴム製品 %s kg/日
+works.rubber.ebonite_line,エボナイト %s kg/日
+works.rubber.off_standard_line,規格外のゴム %s kg/日（捨て場へ）
+works.rubber.vulcanisation_line,結合硫黄 %s %%・加硫係数 %s
+works.rubber.materials_line,布と配合剤 %s 銀/日
+works.rubber.reason.no_crude_rubber,倉庫に生ゴムがないため、止まっています。
+works.rubber.reason.no_sulfur_road,硫黄を運ぶ道がないため、止まっています。
+works.rubber.note_fuel,燃料と処理量は、加硫の条件によらない値です（簡略化）。
+works.rubber.note_materials,布と配合剤は、費用だけを数えています。
+works.rubber.note_provisional,洗いの減りと、工場の人数・建設費は暫定の値です。
+works.item.crude_rubber,生ゴム（洗う前）
+works.item.rubber_goods,ゴム製品
+works.item.ebonite,エボナイト
+works.item.off_standard_rubber,規格外のゴム
+works.feed.crude_rubber_row,生ゴム（洗う前）（港への到着 %s t/年まで）
+regional_inventory.rubber_goods_market.incumbents_title,在来の生産者（ゴム製品）
+regional_inventory.rubber_goods_market.note_incumbents,ゴム製品の在来の品は、革と油引きの布です。
+regional_inventory.ebonite_market.incumbents_title,在来の生産者（エボナイト）
+regional_inventory.ebonite_market.note_incumbents,エボナイトの在来の品は、角・骨・木の細工です。
+location_study.build_controls.rubber_goods,ゴム製品（ゴム工場）
+location_study.build_details.rubber_button,この場所にゴム工場を建てる
+location_study.rubber.per_t,ゴム製品 1 t あたり
+location_study.rubber.unestimated_port,ゴム製品の費用は、生ゴムの港からの道がないため見積もれません。
+location_study.rubber.note,生ゴムは港の地域から運び、重さでは石炭がいちばん多い原料です。
+location_study.rubber.unestimated_coal,ゴム製品の費用は、燃料の石炭を調べるまで見積もれません。
 works.refinery.source_tank,油井のタンク（%s）
 works.refinery.source_retort_oil,倉庫の乾留の粗油
 works.refinery.rate,1 日に処理する原油 %s t
@@ -4372,6 +4410,7 @@ location_study.build_controls.petroleum_lamp_oil_cracking,灯りの油（製油�
 location_study.build_controls.petroleum_shale_oil,乾留の粗油（頁岩）
 location_study.build_ui.notice_lamp_oil,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ 灯油 1 t あたり
 location_study.build_ui.notice_shale_oil,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ 粗油 1 t あたり
+location_study.build_ui.notice_rubber,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ ゴム製品 1 t あたり
 location_study.petroleum.per_t_lamp_oil,灯油 1 t あたり
 location_study.petroleum.note_other_regions,ほかの地域の原油は、地域の間の運賃を含めています。
 location_study.petroleum.transit_days,ほかの地域から運ぶ日数 %d 日

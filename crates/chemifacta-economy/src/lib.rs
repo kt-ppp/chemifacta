@@ -42,6 +42,8 @@ pub use fertilizer_market::{
     FertilizerMarketView, FertilizerQuote, GEOLOGY_KEYS, LotNutrientAssay, Nutrient,
     NutrientMarketView, RegionSoilProfile, lot_nutrients,
 };
+mod rubber_import;
+pub use rubber_import::{RubberDelivery, RubberImport, RubberImportSettings};
 mod soap_market;
 pub use soap_market::{
     FeedBuyOutcome, Feedstock, FeedstockDelivery, SoapMarketSettings, SoapMarketView, SoapQuote,
@@ -345,6 +347,9 @@ pub struct DayReport {
     pub fertilizer_deliveries: Vec<FertilizerFeedDelivery>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub feedstock_deliveries: Vec<FeedstockDelivery>,
+    /// POLY1e: the day's crude rubber at the port.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rubber_delivery: Option<RubberDelivery>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -558,6 +563,13 @@ enum Command {
     AdoptSoapMarket {
         settings: SoapMarketSettings,
         region_hardness_mg_l: Vec<(u32, f64)>,
+    },
+    /// POLY1e: the port's crude rubber, and a standing order for it.
+    AdoptRubberImport {
+        settings: RubberImportSettings,
+    },
+    SetRubberOrder {
+        kg_per_day: f64,
     },
     /// FAT1d: configure daily buying rate (kg/day) of tallow or coconut oil.
     SetSoapFeedOrder {
@@ -1123,6 +1135,29 @@ impl Economy {
         Ok(())
     }
 
+    /// POLY1e: start the port's crude rubber (at the first rubber works),
+    /// its settings captured in the replayed command.
+    pub fn ensure_rubber_import(&mut self) -> Result<bool, EconomyError> {
+        if self.data.state.market.is_none() || rubber_import::adopted(&self.data) {
+            return Ok(false);
+        }
+        self.commit(Command::AdoptRubberImport {
+            settings: RubberImportSettings::bundled()?,
+        })?;
+        Ok(true)
+    }
+
+    /// POLY1e: the port's crude rubber, once started.
+    pub fn rubber_import(&self) -> Option<RubberImport> {
+        rubber_import::view(&self.data)
+    }
+
+    /// POLY1e: the daily order of crude rubber at the port, kg (0 stops).
+    pub fn set_rubber_order(&mut self, kg_per_day: f64) -> Result<(), EconomyError> {
+        self.commit(Command::SetRubberOrder { kg_per_day })?;
+        Ok(())
+    }
+
     /// FAT1d: sync city river water hardness (mg/L as CaCO3).
     pub fn update_soap_hardness(
         &mut self,
@@ -1557,8 +1592,9 @@ impl Economy {
         equipment_count: u64,
         reserved_silver: u64,
     ) -> Result<DayReport, EconomyError> {
-        let needs_reserve =
-            soap_market::adopted(&self.data) || fertilizer_market::has_active_orders(&self.data);
+        let needs_reserve = soap_market::adopted(&self.data)
+            || fertilizer_market::has_active_orders(&self.data)
+            || rubber_import::view(&self.data).is_some_and(|r| r.order_kg_per_day > 0.0);
         let cmd = if reserved_silver == 0 || !needs_reserve {
             Command::AdvanceDay { equipment_count }
         } else {
@@ -1832,7 +1868,8 @@ impl Economy {
             replay == *self,
             "saved economy state differs from deterministic replay",
         )?;
-        soap_market::validate(&self.data)
+        soap_market::validate(&self.data)?;
+        rubber_import::validate(&self.data)
     }
 
     /// The log replayed from `base` (or the initial state). Snapshots are
@@ -2163,6 +2200,14 @@ fn apply(data: &mut SaveData, command: &Command) -> Result<ResultData, EconomyEr
             soap_market::adopt(data, settings.clone(), region_hardness_mg_l)?;
             Ok(ResultData::Updated)
         }
+        Command::AdoptRubberImport { settings } => {
+            rubber_import::adopt(data, settings.clone())?;
+            Ok(ResultData::Updated)
+        }
+        Command::SetRubberOrder { kg_per_day } => {
+            rubber_import::set_order(data, *kg_per_day)?;
+            Ok(ResultData::Updated)
+        }
         Command::SetSoapFeedOrder {
             region,
             feedstock,
@@ -2471,6 +2516,21 @@ fn apply_advance_day(
             region,
         )?;
     }
+    let rubber_delivery = rubber_import::advance_day(data, reserved_silver)?;
+    if let Some(delivery) = &rubber_delivery {
+        let region = LedgerRegion {
+            region: delivery.region,
+            destination: None,
+        };
+        post_in(
+            &mut data.state,
+            LedgerCategory::FuelAndRawMaterial,
+            delivery.spent_silver,
+            saved::LEDGER_CRUDE_RUBBER,
+            false,
+            region,
+        )?;
+    }
     data.state.generator.last_processed_day = day;
     if data.schema_version == SCHEMA {
         // W4: entries older than DETAIL_DAYS join their month's row.
@@ -2487,6 +2547,7 @@ fn apply_advance_day(
         loan_payments,
         fertilizer_deliveries,
         feedstock_deliveries,
+        rubber_delivery,
     }))
 }
 
@@ -2893,7 +2954,9 @@ fn ware_quote(
         | Ware::LampOil
         | Ware::ParaffinWax
         | Ware::Naphtha
-        | Ware::Dye => {
+        | Ware::Dye
+        | Ware::RubberGoods
+        | Ware::Ebonite => {
             require(grades.is_empty(), "this ware has no grades")?;
             (kg, 1.0)
         }

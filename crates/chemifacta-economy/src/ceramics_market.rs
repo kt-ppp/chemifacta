@@ -47,6 +47,9 @@ pub const PARAFFIN_WAX: &str = "paraffin_wax";
 pub const NAPHTHA: &str = "naphtha";
 /// ORG1f 「染料」, by its pure alizarin.
 pub const DYE: &str = "dye";
+/// POLY1e 「ゴム製品」「エボナイト」.
+pub const RUBBER_GOODS: &str = "rubber_goods";
+pub const EBONITE: &str = "ebonite";
 /// FAT1e: glycerin from outside the city, offered at the price ceiling:
 /// this many times the city's demand, over this width about the ceiling.
 const OUTSIDE_CAPACITY_RATIO: f64 = 1000.0;
@@ -71,10 +74,13 @@ pub enum Ware {
     Naphtha,
     /// ORG1f: dye by its alizarin; its incumbents are the madder growers.
     Dye,
+    /// POLY1e: soft rubber goods and hard rubber (ebonite).
+    RubberGoods,
+    Ebonite,
 }
 
 impl Ware {
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 11] = [
         Self::Glass,
         Self::Lime,
         Self::BleachingPowder,
@@ -84,6 +90,8 @@ impl Ware {
         Self::ParaffinWax,
         Self::Naphtha,
         Self::Dye,
+        Self::RubberGoods,
+        Self::Ebonite,
     ];
     pub fn code(self) -> &'static str {
         match self {
@@ -96,6 +104,8 @@ impl Ware {
             Self::ParaffinWax => PARAFFIN_WAX,
             Self::Naphtha => NAPHTHA,
             Self::Dye => DYE,
+            Self::RubberGoods => RUBBER_GOODS,
+            Self::Ebonite => EBONITE,
         }
     }
 }
@@ -293,6 +303,14 @@ struct DyeFile {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct RubberFile {
+    schema_version: u32,
+    rubber_goods: WareSettings,
+    ebonite: WareSettings,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct ChlorAlkaliFile {
     schema_version: u32,
     bleaching_powder: WareSettings,
@@ -349,6 +367,16 @@ impl WareSettings {
                 require(file.schema_version == 1, "dye market schema")?;
                 file.dye
             }
+            Ware::RubberGoods | Ware::Ebonite => {
+                let file: RubberFile =
+                    toml::from_str(include_str!("../../../data/economy/rubber-market.toml"))
+                        .map_err(invalid)?;
+                require(file.schema_version == 1, "rubber market schema")?;
+                match ware {
+                    Ware::RubberGoods => file.rubber_goods,
+                    _ => file.ebonite,
+                }
+            }
         };
         settings.validate(ware)?;
         Ok(settings)
@@ -368,7 +396,9 @@ impl WareSettings {
                 | Ware::LampOil
                 | Ware::ParaffinWax
                 | Ware::Naphtha
-                | Ware::Dye,
+                | Ware::Dye
+                | Ware::RubberGoods
+                | Ware::Ebonite,
                 None,
             ) => true,
             _ => false,
@@ -384,7 +414,9 @@ impl WareSettings {
                 | Ware::LampOil
                 | Ware::ParaffinWax
                 | Ware::Naphtha
-                | Ware::Dye,
+                | Ware::Dye
+                | Ware::RubberGoods
+                | Ware::Ebonite,
                 None,
             ) => true,
             _ => false,
@@ -564,6 +596,8 @@ fn slot(data: &SaveData, ware: Ware) -> Option<&WareMarkets> {
         Ware::ParaffinWax => m.paraffin_wax.as_ref(),
         Ware::Naphtha => m.naphtha.as_ref(),
         Ware::Dye => m.dye.as_ref(),
+        Ware::RubberGoods => m.rubber_goods.as_ref(),
+        Ware::Ebonite => m.ebonite.as_ref(),
     }
 }
 
@@ -579,6 +613,8 @@ fn slot_mut(data: &mut SaveData, ware: Ware) -> Option<&mut WareMarkets> {
         Ware::ParaffinWax => m.paraffin_wax.as_mut(),
         Ware::Naphtha => m.naphtha.as_mut(),
         Ware::Dye => m.dye.as_mut(),
+        Ware::RubberGoods => m.rubber_goods.as_mut(),
+        Ware::Ebonite => m.ebonite.as_mut(),
     }
 }
 
@@ -662,6 +698,8 @@ pub(crate) fn adopt(
         Ware::ParaffinWax => state.paraffin_wax = markets,
         Ware::Naphtha => state.naphtha = markets,
         Ware::Dye => state.dye = markets,
+        Ware::RubberGoods => state.rubber_goods = markets,
+        Ware::Ebonite => state.ebonite = markets,
     }
     Ok(())
 }
