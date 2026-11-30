@@ -395,9 +395,11 @@ fn the_coal_comparison_favours_the_coalfield_and_needs_the_coke_known() {
         match s.shortage {
             Some(CoalSiteShortage::RiverWater { need_t_per_day }) => needs.push(need_t_per_day),
             Some(CoalSiteShortage::Road) => roadless += 1,
-            None => {}
+            // With steam, only a point on water cannot be built on.
+            Some(CoalSiteShortage::NoPlace) | None => {}
         }
-        assert!(s.estimate.is_none() || s.shortage.is_none());
+        // A point has either an estimate or its reason.
+        assert!(s.estimate.is_some() != s.shortage.is_some(), "{s:?}");
     }
     println!(
         "{} costed, {} short of river water ({:?} t), {roadless} without a road, of {}",

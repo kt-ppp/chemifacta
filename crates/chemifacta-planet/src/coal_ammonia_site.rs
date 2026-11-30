@@ -85,9 +85,7 @@ pub struct CoalAmmoniaSite {
     pub site: u64,
     pub position: Position,
     pub estimate: Option<CoalAmmoniaEstimate>,
-    /// Why this point alone has no estimate, when a coke is known. `None`
-    /// also for a point on water and, with the water wheel, for a point
-    /// where no wheel can be set.
+    /// Why this point alone has no estimate, when a coke is known.
     pub shortage: Option<CoalSiteShortage>,
 }
 
@@ -100,6 +98,9 @@ pub enum CoalSiteShortage {
     /// 「この地点には、原料を運ぶ道がありません。」: no coke has all its
     /// hauls (coke, coal, soda ash, quicklime and the ammonia's to the city).
     Road,
+    /// 「この地点には、工場を建てられません。」: a point on water and, with
+    /// the water wheel, a point where no wheel can be set.
+    NoPlace,
 }
 
 /// One coke and drive at one point.
@@ -110,17 +111,16 @@ enum Attempt {
     Unpowered,
 }
 
-/// The shortage a point reports: river water, the least over the attempts
-/// that reached the river, else the road.
+/// The shortage a point reports of two attempts': river water, the least
+/// over the attempts that reached the river, else the road.
 fn worse_off(known: Option<CoalSiteShortage>, found: CoalSiteShortage) -> CoalSiteShortage {
-    use CoalSiteShortage::{RiverWater, Road};
+    use CoalSiteShortage::RiverWater;
     match (known, found) {
-        (None, found) => found,
         (Some(RiverWater { need_t_per_day: a }), RiverWater { need_t_per_day: b }) => RiverWater {
             need_t_per_day: a.min(b),
         },
-        (Some(water @ RiverWater { .. }), Road) => water,
-        (Some(Road), found) => found,
+        (Some(water @ RiverWater { .. }), _) => water,
+        (_, found) => found,
     }
 }
 
@@ -364,7 +364,7 @@ impl World {
                     site,
                     position,
                     estimate: None,
-                    shortage: None,
+                    shortage: Some(CoalSiteShortage::NoPlace),
                 });
                 continue;
             }

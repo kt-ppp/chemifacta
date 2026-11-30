@@ -232,7 +232,7 @@ func coal_works() -> void:
 	# A point alone without an estimate is a cross, and says what it lacks.
 	var stage: Dictionary = view.result.get(view.stage_key, {})
 	var without: Array = stage.get("candidates", []).filter(func(c: Dictionary): return bool(c.get("unestimated", false)))
-	check(not without.is_empty() and without.all(func(c: Dictionary): return str(c.get("site_shortage", "-")) in ["water", "road", ""]), "points alone are crosses")
+	check(not without.is_empty() and without.all(func(c: Dictionary): return str(c.get("site_shortage", "-")) in ["water", "road", "no_place"]), "points alone are crosses")
 	var dry: Array = without.filter(func(c: Dictionary): return str(c.get("site_shortage", "")) == "water")
 	if check(not dry.is_empty(), "a point short of river water"):
 		view.select_candidate(int(dry[0].id))
@@ -247,6 +247,7 @@ func coal_works() -> void:
 		await settle()
 	var roadless: Dictionary = {"site_shortage": "road"}
 	check(view.ammonia_unestimated_text(stage, roadless) == tr("location_study.ammonia_coal.no_road"), "road sentence")
+	check(view.ammonia_unestimated_text(stage, {"site_shortage": "no_place"}) == tr("location_study.ammonia_coal.no_place"), "no place sentence")
 	clean(view, "coal comparison")
 	await shot("hp1f1-compare.png")
 

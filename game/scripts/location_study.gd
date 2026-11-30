@@ -1443,8 +1443,6 @@ static func caustic_design_text(item: Dictionary) -> String:
 	return "\n".join(lines)
 
 ## Why an ammonia comparison has no cost at `item`'s point.
-## TODO(HP1f-1.1): no sentence is decided for a point on water or, with the
-## water wheel, a point where no wheel can be set.
 static func ammonia_unestimated_text(stage: Dictionary, item: Dictionary) -> String:
 	if bool(stage.get("ammonia_coal", false)):
 		if str(stage.get("unestimated_reason", "")) == "coke":
@@ -1454,6 +1452,8 @@ static func ammonia_unestimated_text(stage: Dictionary, item: Dictionary) -> Str
 				return str(TranslationServer.translate("location_study.ammonia_coal.no_water")) % Bar.grouped("%.0f" % float(item.get("water_t_per_day", 0.0)))
 			"road":
 				return str(TranslationServer.translate("location_study.ammonia_coal.no_road"))
+			"no_place":
+				return str(TranslationServer.translate("location_study.ammonia_coal.no_place"))
 		return ""
 	return str(TranslationServer.translate("location_study.ammonia_synthesis.unestimated"))
 

@@ -3905,6 +3905,7 @@ location_study.build_controls.ammonia_coal,アンモニア（石炭）
 location_study.ammonia_coal.unestimated,アンモニアの費用は、コークスの出どころを調べるまで見積もれません。
 location_study.ammonia_coal.no_water,この地点では、1 日に要る川の水（%s t）が足りません。
 location_study.ammonia_coal.no_road,この地点には、原料を運ぶ道がありません。
+location_study.ammonia_coal.no_place,この地点には、工場を建てられません。
 polymer_panel.title,高分子の実験
 polymer_panel.tab.rubber,ゴム
 rubber_panel.op.pour,注ぐ

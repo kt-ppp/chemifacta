@@ -135,6 +135,7 @@ fn coal_stage_view(c: &CoalAmmoniaComparison) -> Value {
                         ("water", need_t_per_day)
                     }
                     Some(CoalSiteShortage::Road) => ("road", 0.0),
+                    Some(CoalSiteShortage::NoPlace) => ("no_place", 0.0),
                     None => ("", 0.0),
                 };
                 json!({
