@@ -138,6 +138,30 @@ retort_oil_latent_kj_per_kg = 300.0
 cut_upper_c = { naphtha = 177.0, kerosene = 316.0, middle = 343.0, heavy = 400.0 }
 latent_kj_per_kg = { naphtha = 310.0, kerosene = 260.0, middle = 240.0, heavy = 220.0 }
 
+# PET1d (docs/process/PET1d.md, answers all option A): the plants. The
+# washes are the low end of the sourced doses (refining-tables.toml).
+[plant]
+# Share of the furnace fuel's heat that reaches the stills, retorts and acid
+# pans [provisional; HP1e's saltpetre retort].
+furnace_efficiency = 0.363
+# The refrigerating machine of the wax chilling: heat taken out per work of
+# the steam engine (Linde's ammonia machine, Ewing 1908 pp.106-107)
+# [provisional]. The cold store's leaks are not counted [simplification].
+chiller_coefficient_of_performance = 4.0
+# The heavy oil goes to the chillers at this temperature [provisional].
+chill_start_k = 288.15
+# Acid recovery: the sludge is thinned with water to this H2SO4 fraction
+# (about the 3-4 volumes of water of Redwood II pp.28-29), the tar is drawn
+# off, this share of the sludge's acid is boiled down to the product's
+# fraction (the acid of a lead chamber without a denitrating tower); the rest
+# goes with the tar to the dump [provisional].
+recovery_h2so4_share = 0.7
+recovery_dilute_mass_fraction = 0.30
+recovery_product_mass_fraction = 0.645
+# Water boiled off is heated from this temperature (heat of dilution not
+# counted) [simplification].
+recovery_water_start_k = 288.15
+
 [time]
 prepare_s = 300.0
 weigh_s = 300.0

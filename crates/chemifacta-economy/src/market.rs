@@ -141,6 +141,14 @@ pub(crate) struct MarketState {
     /// FAT1e: crude glycerin (by its pure glycerol).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) glycerin: Option<crate::ceramics_market::WareMarkets>,
+    /// PET1d: lamp oil, paraffin wax and naphtha (absent until a save's
+    /// first refinery).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) lamp_oil: Option<crate::ceramics_market::WareMarkets>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) paraffin_wax: Option<crate::ceramics_market::WareMarkets>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) naphtha: Option<crate::ceramics_market::WareMarkets>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) fertilizer: Option<crate::fertilizer_market::FertilizerMarkets>,
     /// ECON2b-1: the merchant's sulfuric acid and ammonia in model A, both
@@ -180,6 +188,9 @@ impl MarketState {
             bleaching_powder: None,
             caustic: None,
             glycerin: None,
+            lamp_oil: None,
+            paraffin_wax: None,
+            naphtha: None,
             fertilizer: settings.fertilizer.as_ref().map(|f| {
                 crate::fertilizer_market::new_home(settings.default_population, f)
                     .expect("validated fertilizer market settings")

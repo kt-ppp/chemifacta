@@ -58,6 +58,7 @@ pub mod chlor_alkali;
 mod kilns;
 pub mod nitric;
 pub mod power_house;
+pub mod refining;
 pub mod soap;
 pub(in crate::regional) use ammonia::OwnAmmonia;
 pub use ammonia::{
@@ -75,6 +76,11 @@ pub use nitric::{
 pub use power_house::{
     PowerHouseInput, PowerHouseState, PowerLimit, PowerRecord, WaterWheelSite, power_house_silver,
     water_wheel_site,
+};
+pub use refining::{
+    CrudeSource, Cut, LampVolumes, PetroleumWorksSettings, PlantSizeSettings, RefineryInput,
+    RefineryLimit, RefineryRecord, RefineryState, RetortWorksLimit, ShaleRetortInput,
+    ShaleRetortRecord, ShaleRetortState,
 };
 mod ammonium_sulfate;
 pub use ammonium_sulfate::{
@@ -132,7 +138,16 @@ pub const NITRE: &str = "nitre";
 pub const NITRIC_ACID: &str = "nitric_acid";
 pub const NITRE_CAKE: &str = "nitre_cake";
 pub const NITRITE_LIQUOR: &str = "nitrite_liquor";
-pub const ITEMS: [&str; 28] = [
+/// PET1d: 「灯油」「パラフィン蝋」「ナフサ」「重油」「釜のコークス」
+/// 「乾留の粗油」 and the superphosphate works' 「硫酸（酸の泥から）」.
+pub const LAMP_OIL: &str = "lamp_oil";
+pub const PARAFFIN_WAX: &str = "paraffin_wax";
+pub const NAPHTHA: &str = "naphtha";
+pub const HEAVY_OIL: &str = "heavy_oil";
+pub const PETROLEUM_COKE: &str = "petroleum_coke";
+pub const SHALE_CRUDE: &str = "retort_crude_oil";
+pub const SLUDGE_ACID: &str = "sludge_acid";
+pub const ITEMS: [&str; 35] = [
     WOOD,
     CHARCOAL,
     COKE,
@@ -161,6 +176,13 @@ pub const ITEMS: [&str; 28] = [
     NITRIC_ACID,
     NITRE_CAKE,
     NITRITE_LIQUOR,
+    LAMP_OIL,
+    PARAFFIN_WAX,
+    NAPHTHA,
+    HEAVY_OIL,
+    PETROLEUM_COKE,
+    SHALE_CRUDE,
+    SLUDGE_ACID,
 ];
 /// CER1d: the sand lots the glassworks take from the warehouse.
 pub const SAND_MATERIAL: &str = "material.river_sand";
@@ -417,7 +439,9 @@ impl WorksSettings {
             WorksKind::PowerHouse
             | WorksKind::ChlorAlkaliWorks
             | WorksKind::AmmoniaWorks
-            | WorksKind::NitricWorks => {
+            | WorksKind::NitricWorks
+            | WorksKind::ShaleRetortWorks
+            | WorksKind::Refinery => {
                 return None;
             }
         })
@@ -560,9 +584,14 @@ pub enum WorksKind {
     /// HP1e-2 「硝酸工場」 (after the ammonia works each day: it takes the
     /// same day's liquid ammonia).
     NitricWorks,
+    /// PET1d 「頁岩の乾留工場」 (before the refineries each day, which may
+    /// take its oil).
+    ShaleRetortWorks,
+    /// PET1d 「製油所」
+    Refinery,
 }
 impl WorksKind {
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 15] = [
         Self::LoggingCamp,
         Self::CharcoalKiln,
         Self::CokeOvens,
@@ -576,6 +605,8 @@ impl WorksKind {
         Self::ChlorAlkaliWorks,
         Self::AmmoniaWorks,
         Self::NitricWorks,
+        Self::ShaleRetortWorks,
+        Self::Refinery,
     ];
     pub fn code(self) -> &'static str {
         match self {
@@ -592,6 +623,8 @@ impl WorksKind {
             Self::ChlorAlkaliWorks => "chlor_alkali_works",
             Self::AmmoniaWorks => "ammonia_works",
             Self::NitricWorks => "nitric_works",
+            Self::ShaleRetortWorks => "shale_retort_works",
+            Self::Refinery => "refinery",
         }
     }
     pub fn from_code(code: &str) -> Option<Self> {
@@ -667,6 +700,14 @@ pub enum WorksReason {
     NoNitre,
     /// HP1e-2 「網を入れ替えてください。」
     GauzeSpent,
+    /// PET1d 「倉庫に原油がないため、止まっています。」
+    NoCrude,
+    /// PET1d: no lead chamber acid of 74 % or more.
+    NoWashAcid,
+    /// PET1d 「倉庫に苛性ソーダがないため、止まっています。」
+    NoCausticSoda,
+    /// PET1d 「採掘場に岩がないため、止まっています。」
+    NoRock,
 }
 impl WorksReason {
     pub fn code(self) -> &'static str {
@@ -703,6 +744,10 @@ impl WorksReason {
             Self::CatalystSpent => "catalyst_spent",
             Self::NoNitre => "no_nitre",
             Self::GauzeSpent => "gauze_spent",
+            Self::NoCrude => "no_crude",
+            Self::NoWashAcid => "no_wash_acid",
+            Self::NoCausticSoda => "no_caustic_soda",
+            Self::NoRock => "no_rock",
         }
     }
 }
@@ -1078,6 +1123,11 @@ pub struct WorksRecord {
     /// HP1e-2: a nitric acid works' running day.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub nitric: Option<NitricRecord>,
+    /// PET1d: a refinery's and a shale retort works' running days.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub refinery: Option<RefineryRecord>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shale_retort: Option<ShaleRetortRecord>,
     /// MET1d-3: the day's freight of the materials (silver) and the crew's
     /// wages (for 「1 日の費用」). Omitted when 0 (records from before).
     #[serde(default, skip_serializing_if = "is_zero")]
@@ -1110,6 +1160,8 @@ impl WorksRecord {
             chlor_alkali: None,
             ammonia: None,
             nitric: None,
+            refinery: None,
+            shale_retort: None,
             haul_silver: 0,
             wages_silver: 0,
         }
@@ -1176,6 +1228,11 @@ pub struct Works {
     /// HP1e-2: a nitric acid works' method, towers and gauze.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub nitric: Option<NitricWorksState>,
+    /// PET1d: a refinery's and a shale retort works' settings.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub refinery: Option<RefineryState>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shale_retort: Option<ShaleRetortState>,
 }
 impl Works {
     pub fn status(&self, today: u64) -> WorksStatus {
@@ -1403,6 +1460,16 @@ pub enum WorksRefusal {
     NoNitricAcid,
     /// HP1e-2: a nitre order outside its range.
     InvalidNitreOrder,
+    /// PET1d: a refinery's size, form or settings; no lamp oil (or lamp oil
+    /// below the standard), wax or naphtha to sell.
+    InvalidRefineryRate,
+    InvalidRefinery,
+    NoLampOil,
+    OffSpecLampOil,
+    NoParaffinWax,
+    NoNaphtha,
+    InvalidRetortRate,
+    InvalidRetortWorks,
 }
 impl WorksRefusal {
     pub fn code(self) -> &'static str {
@@ -1455,6 +1522,14 @@ impl WorksRefusal {
             Self::GauzeNew => "gauze_new",
             Self::NoNitricAcid => "no_nitric_acid",
             Self::InvalidNitreOrder => "invalid_nitre_order",
+            Self::InvalidRefineryRate => "invalid_refinery_rate",
+            Self::InvalidRefinery => "invalid_refinery",
+            Self::NoLampOil => "no_lamp_oil",
+            Self::OffSpecLampOil => "off_spec_lamp_oil",
+            Self::NoParaffinWax => "no_paraffin_wax",
+            Self::NoNaphtha => "no_naphtha",
+            Self::InvalidRetortRate => "invalid_retort_rate",
+            Self::InvalidRetortWorks => "invalid_retort_works",
         }
     }
 }
@@ -1497,6 +1572,9 @@ pub struct WorksQuote {
     pub ammonia: Option<AmmoniaWorksInput>,
     /// HP1e-2: a nitric acid works' form.
     pub nitric: Option<NitricWorksInput>,
+    /// PET1d: a refinery's and a shale retort works' forms.
+    pub refinery: Option<RefineryInput>,
+    pub shale_retort: Option<ShaleRetortInput>,
 }
 impl WorksQuote {
     /// 「1 日の費用 … 銀」.
@@ -1531,6 +1609,16 @@ fn crew_of(settings: &WorksSettings, works: &Works) -> Result<u64> {
     }
     if let Some(n) = &works.nitric {
         return Ok(NitricSettings::bundled()?.crew(n.input.method, works.grams_per_day));
+    }
+    if works.refinery.is_some() {
+        return Ok(PetroleumWorksSettings::bundled()?
+            .refinery
+            .crew(works.grams_per_day));
+    }
+    if works.shale_retort.is_some() {
+        return Ok(PetroleumWorksSettings::bundled()?
+            .shale_retort
+            .crew(works.grams_per_day));
     }
     settings.crew(works.kind, works.grams_per_day)
 }
@@ -2143,6 +2231,8 @@ impl RegionalIndustry {
             chlor_alkali: None,
             ammonia: None,
             nitric: None,
+            refinery: None,
+            shale_retort: None,
         })
     }
 
@@ -2375,6 +2465,8 @@ impl RegionalIndustry {
             chlor_alkali: None,
             ammonia: None,
             nitric: None,
+            refinery: None,
+            shale_retort: None,
         })
     }
 
@@ -2457,6 +2549,13 @@ impl RegionalIndustry {
             WorksKind::NitricWorks => {
                 account.ensure_nitric_market()?;
             }
+            // PET1d: lamp oil, paraffin wax and naphtha from the first
+            // refinery on.
+            WorksKind::Refinery => {
+                account.ensure_ware_market(crate::Ware::LampOil)?;
+                account.ensure_ware_market(crate::Ware::ParaffinWax)?;
+                account.ensure_ware_market(crate::Ware::Naphtha)?;
+            }
             WorksKind::SoapWorks if start_soap_market && !account.soap_market_started() => {
                 let h = next
                     .environment
@@ -2499,6 +2598,8 @@ impl RegionalIndustry {
             }),
             None => None,
         };
+        let refinery = quote.refinery.map(|input| RefineryState { input });
+        let shale_retort = quote.shale_retort.map(|input| ShaleRetortState { input });
         let ammonia = match quote.ammonia {
             Some(input) => {
                 let kg = ammonia::catalyst_kg(input.conditions(), grams_per_day)?;
@@ -2572,6 +2673,8 @@ impl RegionalIndustry {
                 chlor_alkali,
                 ammonia,
                 nitric,
+                refinery,
+                shale_retort,
             },
         );
         next.validate(region)?;
@@ -2894,6 +2997,8 @@ impl RegionalIndustry {
                 | WorksKind::ChlorAlkaliWorks
                 | WorksKind::AmmoniaWorks
                 | WorksKind::NitricWorks
+                | WorksKind::ShaleRetortWorks
+                | WorksKind::Refinery
         ) {
             return Err(refusal(WorksRefusal::InvalidRate));
         }
@@ -3584,6 +3689,8 @@ impl RegionalIndustry {
                         self.ammonia_ready(&works, region, &pool, &hydrogen)?
                     }
                     WorksKind::NitricWorks => self.nitric_ready(&works)?,
+                    WorksKind::ShaleRetortWorks => self.shale_retort_ready(&works)?,
+                    WorksKind::Refinery => self.refinery_ready(region, &works)?,
                 };
                 match ready {
                     Err(reason) => works.reason = Some(reason),
@@ -3657,6 +3764,12 @@ impl RegionalIndustry {
                                     )?,
                                     WorksKind::NitricWorks => {
                                         self.step_nitric_works(&mut works, next_day, emissions, at)?
+                                    }
+                                    WorksKind::ShaleRetortWorks => {
+                                        self.step_shale_retort(&works, next_day, emissions, at)?
+                                    }
+                                    WorksKind::Refinery => {
+                                        self.step_refinery(&works, next_day, emissions, at)?
                                     }
                                     _ => self.smelt_iron(
                                         settings, &mut works, next_day, emissions, at,
@@ -3891,6 +4004,8 @@ impl RegionalIndustry {
             chlor_alkali: None,
             ammonia: None,
             nitric: None,
+            refinery: None,
+            shale_retort: None,
             haul_silver: 0,
             wages_silver: 0,
         })
@@ -3979,6 +4094,8 @@ impl RegionalIndustry {
                 chlor_alkali: None,
                 ammonia: None,
                 nitric: None,
+                refinery: None,
+                shale_retort: None,
                 haul_silver: 0,
                 wages_silver: 0,
             },
@@ -4094,6 +4211,8 @@ impl RegionalIndustry {
             chlor_alkali: None,
             ammonia: None,
             nitric: None,
+            refinery: None,
+            shale_retort: None,
             haul_silver: 0,
             wages_silver: 0,
         };
@@ -4388,6 +4507,13 @@ impl RegionalIndustry {
                     && (w.kind == WorksKind::ChlorAlkaliWorks) == w.chlor_alkali.is_some()
                     && (w.kind == WorksKind::AmmoniaWorks) == w.ammonia.is_some()
                     && (w.kind == WorksKind::NitricWorks) == w.nitric.is_some()
+                    && (w.kind == WorksKind::Refinery) == w.refinery.is_some()
+                    && (w.kind == WorksKind::ShaleRetortWorks) == w.shale_retort.is_some()
+                    && w.refinery.as_ref().is_none_or(|r| {
+                        refining::checked_refinery(w.grams_per_day, &r.input).is_ok()
+                    })
+                    && w.shale_retort
+                        .is_none_or(|_| refining::checked_retort_works(w.grams_per_day).is_ok())
                     && w.nitric.as_ref().is_none_or(|n| {
                         nitric::checked_nitric(w.grams_per_day, n.input).is_ok()
                             && Self::valid_nitric(n).unwrap_or(false)
@@ -4493,6 +4619,8 @@ impl RegionalIndustry {
                                     | WorksKind::ChlorAlkaliWorks
                                     | WorksKind::AmmoniaWorks
                                     | WorksKind::NitricWorks
+                                    | WorksKind::ShaleRetortWorks
+                                    | WorksKind::Refinery
                             )
                             && settings
                                 .crew(w.kind, c.grams_per_day)
@@ -4514,6 +4642,13 @@ impl RegionalIndustry {
         if let Some(order) = self.nitre_order {
             ensure(order.validate()?, "nitre order")?;
         }
+        ensure(
+            self.lamp_oil.is_some() == self.works_store.contains_key(LAMP_OIL)
+                && self.lamp_oil.is_none_or(|v| {
+                    v.naphtha_l >= 0.0 && v.kerosene_l > 0.0 && v.unmeasured_l >= 0.0
+                }),
+            "lamp oil volumes",
+        )?;
         // MET1d-3: an item's places hold the item's mass.
         for (item, places) in &self.works_places {
             let lot = self
@@ -4907,6 +5042,8 @@ impl RegionalIndustry {
             chlor_alkali: None,
             ammonia: None,
             nitric: None,
+            refinery: None,
+            shale_retort: None,
             haul_silver: 0,
             wages_silver: 0,
         };

@@ -2488,7 +2488,7 @@ saved_text.metallurgy.prediction,予測する鉄の割合 {value}%
 saved_text.metallurgy.rationale_crucible,るつぼ炉の試験
 saved_text.metallurgy.rationale_retort,乾留の試験
 works.panel.heading,施設を建てる
-works.panel.description,選んだ地点に、伐採所・炭焼き窯・コークス炉・高炉・ガラス工房・石灰窯・石けん工場・過リン酸石灰工場・硫安工場・動力所・食塩電解工場・アンモニア合成工場・硝酸工場を建てます。伐採所のほかは、この地域の倉庫から材料を取り、できたものを倉庫に戻します。
+works.panel.description,選んだ地点に、伐採所・炭焼き窯・コークス炉・高炉・ガラス工房・石灰窯・石けん工場・過リン酸石灰工場・硫安工場・動力所・食塩電解工場・アンモニア合成工場・硝酸工場・頁岩の乾留工場・製油所を建てます。伐採所のほかは、この地域の倉庫から材料を取り、できたものを倉庫に戻します。
 works.name.logging_camp,伐採所
 works.name.charcoal_kiln,炭焼き窯
 works.name.coke_ovens,コークス炉
@@ -2527,7 +2527,7 @@ works.error.not_land,この地点には建てられません（陸ではあり�
 works.error.temperature,この温度では計算できません。%d〜%d ℃ で選んでください。
 works.button.remove,撤去する
 works.confirm.remove,%sを撤去します。建設費は戻りません。よろしいですか？
-works.legend,△ 伐採所　□ 炭焼き窯　◆ コークス炉　▲ 高炉　◎ ガラス工房　▽ 石灰窯　○ 石けん工場　◁ 過リン酸石灰工場　▷ 硫安工場　☆ 動力所　◈ 食塩電解工場　⬡ アンモニア合成工場　⬢ 硝酸工場
+works.legend,△ 伐採所　□ 炭焼き窯　◆ コークス炉　▲ 高炉　◎ ガラス工房　▽ 石灰窯　○ 石けん工場　◁ 過リン酸石灰工場　▷ 硫安工場　☆ 動力所　◈ 食塩電解工場　⬡ アンモニア合成工場　⬢ 硝酸工場　▤ 頁岩の乾留工場　▦ 製油所
 works.note.simplified,窯と炉の収率は、研究室とパイロットの試験の値をそのまま使っています。運賃は数えていますが、運ぶ日数は数えていません。
 works.name.blast_furnace,高炉
 works.furnace.rate,1 日に装入する鉱石の量 %s t
@@ -4177,3 +4177,75 @@ RUST_PLANET_CARGO_NITRITE_LIQUOR,亜硝酸と硝酸の塩の液
 works.reason.water_short,川の水が足りないため、止まっています。
 works.nitric.reduced,原料か燃料が足りないため、つくる量が減っています。
 works.nitric.pure_note,量と値段は硝酸の純分で数えています。
+works.name.refinery,製油所
+works.name.shale_retort_works,頁岩の乾留工場
+works.petroleum.description_refinery,原油を蒸留して洗い、灯油と蝋をつくります。
+works.petroleum.description_retort,油母頁岩や燭炭を乾留して、粗油とアンモニア水をとります。
+works.refinery.source,原油の出どころ
+works.refinery.source_tank,油井のタンク（%s）
+works.refinery.source_retort_oil,倉庫の乾留の粗油
+works.refinery.rate,1 日に処理する原油 %s t
+works.refinery.blend,灯油に混ぜるナフサの割合 %d %%
+works.refinery.burn_naphtha,ナフサを燃料にする
+works.refinery.press_wax,重油から蝋を搾る
+works.refinery.sludge,酸の泥
+works.refinery.sludge_discard,捨てる
+works.refinery.sludge_recover,酸を取り戻す
+works.refinery.crude_line,原油 %s t/日
+works.refinery.lamp_line,灯油 %s kg/日（燃焼点 %s ℃）
+works.refinery.lamp_unmeasured_line,灯油 %s kg/日（燃焼点の測定なし。ナフサの割合で判定）
+works.refinery.wax_line,パラフィン蝋 %s kg/日
+works.refinery.naphtha_line,ナフサ %s kg/日
+works.refinery.heavy_line,重油と残油 %s kg/日
+works.refinery.coke_line,釜のコークス %s kg/日
+works.refinery.acid_line,鉛室の酸 %s kg/日
+works.refinery.soda_line,苛性ソーダ %s kg/日
+works.refinery.sludge_line,酸の泥 %s kg/日
+works.refinery.recovered_line,取り戻した酸 %s kg/日（%s %%）
+works.refinery.spent_soda_line,使ったソーダ液 %s kg/日（川へ）
+works.refinery.own_fuel_line,燃料にした自家の油 %s t/日
+works.refinery.coal_line,石炭 %s t/日
+works.refinery.chiller_line,冷やす燃料 %s t/日
+works.refinery.reason.no_crude,倉庫に原油がないため、止まっています。
+works.refinery.reason.no_wash_acid,使える硫酸（74 % 以上）がないため、止まっています。脱硝塔のある鉛室の酸が要ります。
+works.refinery.reason.no_caustic_soda,倉庫に苛性ソーダがないため、止まっています。
+works.refinery.reason.off_spec,灯油の燃焼点が基準（43.3 ℃）に届かないため、灯りの油として売れません。ナフサの割合を減らしてください。
+works.retort.rock,岩
+works.retort.rate,1 日に乾留する岩 %s t
+works.retort.rock_line,岩 %s t/日
+works.retort.oil_line,乾留の粗油 %s kg/日
+works.retort.liquor_line,アンモニア水 %s kg/日
+works.retort.spent_line,乾留の残り %s t/日（捨て場へ）
+works.retort.gas_line,燃料にした乾留のガス %s kg/日
+works.retort.flared_line,余ったガス %s kg/日（燃やして煙突へ）
+works.retort.coal_line,石炭 %s t/日
+works.retort.water_line,水 %s t/日
+works.retort.reason.no_rock,採掘場に岩がないため、止まっています。
+works.petroleum.note_fire,ナフサと灯油はとても燃えやすいです。
+works.petroleum.note_provisional,酸の泥から取り戻す酸の割合と、乾留工場の規模と費用は暫定の値です。
+works.item.lamp_oil,灯油
+works.item.paraffin_wax,パラフィン蝋
+works.item.naphtha,ナフサ
+works.item.heavy_oil,重油
+works.item.petroleum_coke,釜のコークス
+works.item.retort_crude_oil,乾留の粗油
+works.item.sludge_acid,硫酸（酸の泥から）
+works.market_item.lamp_oil,灯りの油
+works.market_item.paraffin_wax,パラフィン蝋
+works.market_item.naphtha,ナフサ
+regional_inventory.lamp_oil_market.incumbents_title,在来の生産者（灯りの油）
+regional_inventory.paraffin_wax_market.incumbents_title,在来の生産者（パラフィン蝋）
+regional_inventory.naphtha_market.incumbents_title,在来の生産者（ナフサ）
+regional_inventory.lamp_oil_market.note_standard,灯りの油は、燃焼点が 43.3 ℃ 以上の灯油だけを買います。
+regional_inventory.lamp_oil_market.note_unmeasured,燃焼点の測定がない灯油は、ナフサの混じる割合で判定します（暫定）。
+location_study.build_controls.petroleum_lamp_oil,灯りの油（製油所）
+location_study.build_controls.petroleum_shale_oil,乾留の粗油（頁岩）
+location_study.build_ui.notice_lamp_oil,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ 灯油 1 t あたり
+location_study.build_ui.notice_shale_oil,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ 粗油 1 t あたり
+location_study.petroleum.per_t_lamp_oil,灯油 1 t あたり
+location_study.petroleum.per_t_shale_oil,粗油 1 t あたり
+location_study.build_details.refinery_button,この場所に製油所を建てる
+location_study.build_details.retort_button,この場所に乾留工場を建てる
+location_study.petroleum.unestimated_crude,灯油の費用は、原油を分析するまで見積もれません。
+location_study.petroleum.unestimated_rock,粗油の費用は、岩を分析するまで見積もれません。
+location_study.petroleum.unestimated_coal,TODO：石炭の鉱床を調べていないときの乾留の粗油の比較の文

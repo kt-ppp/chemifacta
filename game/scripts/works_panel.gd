@@ -14,15 +14,15 @@ const MinePanel = preload("res://scripts/mine_panel.gd")
 const RATE_MIN := 0.1
 const RATE_MAX := 500.0
 const RATE_DEFAULT := 1.0
-const KINDS := ["logging_camp", "charcoal_kiln", "coke_ovens", "blast_furnace", "glassworks", "lime_kiln", "soap_works", "superphosphate_works", "ammonium_sulfate_works", "power_house", "chlor_alkali_works", "ammonia_works", "nitric_works"]
-const NAME_KEYS := {"logging_camp": "works.name.logging_camp", "charcoal_kiln": "works.name.charcoal_kiln", "coke_ovens": "works.name.coke_ovens", "blast_furnace": "works.name.blast_furnace", "glassworks": "works.name.glassworks", "lime_kiln": "works.name.lime_kiln", "soap_works": "works.name.soap_works", "superphosphate_works": "works.name.superphosphate_works", "ammonium_sulfate_works": "works.name.ammonium_sulfate_works", "power_house": "works.name.power_house", "chlor_alkali_works": "works.name.chlor_alkali_works", "ammonia_works": "works.name.ammonia_works", "nitric_works": "works.name.nitric_works"}
+const KINDS := ["logging_camp", "charcoal_kiln", "coke_ovens", "blast_furnace", "glassworks", "lime_kiln", "soap_works", "superphosphate_works", "ammonium_sulfate_works", "power_house", "chlor_alkali_works", "ammonia_works", "nitric_works", "shale_retort_works", "refinery"]
+const NAME_KEYS := {"logging_camp": "works.name.logging_camp", "charcoal_kiln": "works.name.charcoal_kiln", "coke_ovens": "works.name.coke_ovens", "blast_furnace": "works.name.blast_furnace", "glassworks": "works.name.glassworks", "lime_kiln": "works.name.lime_kiln", "soap_works": "works.name.soap_works", "superphosphate_works": "works.name.superphosphate_works", "ammonium_sulfate_works": "works.name.ammonium_sulfate_works", "power_house": "works.name.power_house", "chlor_alkali_works": "works.name.chlor_alkali_works", "ammonia_works": "works.name.ammonia_works", "nitric_works": "works.name.nitric_works", "shale_retort_works": "works.name.shale_retort_works", "refinery": "works.name.refinery"}
 ## The daily amount of each works: 「伐る量 %s t/日（乾いた木の量）」, 「1 日に焼く木の量
 ## %s t」, 「1 日に乾留する原炭の量 %s t」 (the input's label and unit around %s).
 const RATE_KEYS := {"logging_camp": "works.camp.rate", "charcoal_kiln": "works.kiln.rate", "coke_ovens": "works.ovens.rate", "blast_furnace": "works.furnace.rate", "glassworks": "works.glass.rate", "lime_kiln": "works.lime.rate", "soap_works": "works.soap.rate", "superphosphate_works": "works.superphosphate.rate", "ammonium_sulfate_works": "works.ammonium_sulfate.rate"}
 ## CER1d/FAT1d/ACID2d-1/ACID2d-2: default rates for works build forms.
 const RATE_DEFAULTS := {"glassworks": 0.5, "lime_kiln": 4.0, "soap_works": 1.36, "superphosphate_works": 3.6, "ammonium_sulfate_works": 1.0}
 ## The works' warehouse items (`works_in` store) -> catalog names.
-const ITEM_KEYS := {"wood": "works.item.wood", "charcoal": "works.item.charcoal", "coke": "works.item.coke", "tar": "works.item.tar", "ammonia_liquor": "works.item.liquor", "pig_iron": "works.item.pig_iron", "slag": "works.item.slag", "glass": "works.item.glass", "quicklime": "works.item.quicklime", "soap": "works.item.soap", "tallow": "works.item.tallow", "coconut_oil": "works.item.coconut_oil", "mud_scum": "works.item.mud_scum", "phosphate_rock": "works.item.phosphate_rock", "bone_ash": "works.item.bone_ash", "superphosphate": "works.item.superphosphate", "hydrochloric_acid": "works.item.hydrochloric_acid", "ammonium_sulfate": "works.item.ammonium_sulfate", "caustic_liquor": "works.item.caustic_liquor", "caustic_soda": "works.item.caustic_soda", "bleaching_powder": "works.item.bleaching_powder", "slaked_lime": "works.item.slaked_lime", "crude_glycerin": "works.item.crude_glycerin", "liquid_ammonia": "works.item.liquid_ammonia", "nitre": "works.item.nitre", "nitric_acid": "works.item.nitric_acid", "nitre_cake": "works.item.nitre_cake", "nitrite_liquor": "works.item.nitrite_liquor"}
+const ITEM_KEYS := {"wood": "works.item.wood", "charcoal": "works.item.charcoal", "coke": "works.item.coke", "tar": "works.item.tar", "ammonia_liquor": "works.item.liquor", "pig_iron": "works.item.pig_iron", "slag": "works.item.slag", "glass": "works.item.glass", "quicklime": "works.item.quicklime", "soap": "works.item.soap", "tallow": "works.item.tallow", "coconut_oil": "works.item.coconut_oil", "mud_scum": "works.item.mud_scum", "phosphate_rock": "works.item.phosphate_rock", "bone_ash": "works.item.bone_ash", "superphosphate": "works.item.superphosphate", "hydrochloric_acid": "works.item.hydrochloric_acid", "ammonium_sulfate": "works.item.ammonium_sulfate", "caustic_liquor": "works.item.caustic_liquor", "caustic_soda": "works.item.caustic_soda", "bleaching_powder": "works.item.bleaching_powder", "slaked_lime": "works.item.slaked_lime", "crude_glycerin": "works.item.crude_glycerin", "liquid_ammonia": "works.item.liquid_ammonia", "nitre": "works.item.nitre", "nitric_acid": "works.item.nitric_acid", "nitre_cake": "works.item.nitre_cake", "nitrite_liquor": "works.item.nitrite_liquor", "lamp_oil": "works.item.lamp_oil", "paraffin_wax": "works.item.paraffin_wax", "naphtha": "works.item.naphtha", "heavy_oil": "works.item.heavy_oil", "petroleum_coke": "works.item.petroleum_coke", "retort_crude_oil": "works.item.retort_crude_oil", "sludge_acid": "works.item.sludge_acid"}
 ## CER1d (design 「CER1d の設計」画面): the kilns' 「燃料」 (「石炭」「木炭」「木材」),
 ## the glassworks' batch parts per tonne (label key, form default) and the
 ## glass's colour names (TODO: a name for dark green; the green's name for now).
@@ -51,7 +51,7 @@ const SEAM_KEYS := {"main": "works.seam.main", "pyritic_bench": "works.seam.pyri
 const KILN_DEFAULT_C := 400
 ## ELEC2d (design 「ELEC2d の設計」画面): the facilities built from their own
 ## forms instead of a daily amount, the engines and the cell house's choices.
-const FORM_KINDS := ["power_house", "chlor_alkali_works", "ammonia_works", "nitric_works"]
+const FORM_KINDS := ["power_house", "chlor_alkali_works", "ammonia_works", "nitric_works", "shale_retort_works", "refinery"]
 const ENGINES := ["single_exhaust", "corliss", "compound", "water_wheel"]
 const ENGINE_KEYS := {"single_exhaust": "works.power.engine.single_exhaust", "corliss": "works.power.engine.corliss", "compound": "works.power.engine.compound", "water_wheel": "works.power.engine.water_wheel"}
 const ANODES := ["magnetite", "carbon"]
@@ -75,6 +75,23 @@ const NITRIC_SHORT_LIMITS := ["nitre", "sulfuric_acid", "ammonia", "fuel"]
 const NITRIC_METHODS := ["retort", "oxidation"]
 const NITRIC_METHOD_KEYS := {"retort": "works.nitric.method.retort", "oxidation": "works.nitric.method.oxidation"}
 const NITRIC_REASON_KEYS := {"no_nitre": "works.reason.no_nitre", "no_sulfuric_acid": "works.reason.no_sulfuric_acid", "no_liquid_ammonia": "works.reason.no_liquid_ammonia", "no_fuel": "works.reason.no_fuel", "gauze_spent": "works.nitric.reason.gauze", "no_water": "works.reason.water_short", "operating_funds": "factory_operation.reason.operating_funds"}
+## PET1d (docs/design/pet1d-refinery.md 「画面」): the refinery's and the shale
+## retort works' descriptions, stoppages and the days cut short by a feed or
+## the fuel (TODO: no sentence is designed for a day cut by the river or funds).
+const KIND_DESCRIPTION_KEYS := {"refinery": "works.petroleum.description_refinery", "shale_retort_works": "works.petroleum.description_retort"}
+const REFINERY_REASON_KEYS := {"no_crude": "works.refinery.reason.no_crude", "no_wash_acid": "works.refinery.reason.no_wash_acid", "no_caustic_soda": "works.refinery.reason.no_caustic_soda", "no_fuel": "works.reason.no_fuel", "no_water": "works.reason.water_short", "operating_funds": "factory_operation.reason.operating_funds"}
+const RETORT_REASON_KEYS := {"no_rock": "works.retort.reason.no_rock", "no_fuel": "works.reason.no_fuel", "no_water": "works.reason.water_short", "operating_funds": "factory_operation.reason.operating_funds"}
+const REFINERY_SHORT_LIMITS := ["crude", "wash_acid", "soda", "fuel"]
+const RETORT_SHORT_LIMITS := ["rock", "fuel"]
+## The still's rows, as the petroleum bench names them, in the order they come
+## over; the refinery's cuts always end a receiver at the kerosene.
+const REFINERY_CUTS := ["naphtha", "kerosene", "middle", "heavy"]
+const REFINERY_CUT_KEYS := {"naphtha": "petroleum_lab.cut.naphtha", "kerosene": "petroleum_lab.cut.kerosene", "middle": "petroleum_lab.cut.middle", "heavy": "petroleum_lab.cut.heavy"}
+const REFINERY_DEFAULT_CUTS := ["naphtha", "kerosene", "heavy"]
+const SLUDGE_CHOICES := ["discard", "recover"]
+const SLUDGE_KEYS := {"discard": "works.refinery.sludge_discard", "recover": "works.refinery.sludge_recover"}
+const ROCKS := ["oil_shale", "cannel_coal"]
+const ROCK_KEYS := {"oil_shale": "pet.bed.oil_shale", "cannel_coal": "pet.bed.cannel_coal"}
 const AMMONIA_LIMIT_KEYS := {"hydrogen": "works.ammonia.reason.hydrogen", "power": "works.ammonia.reason.power", "fuel": "works.reason.no_fuel", "water": "works.reason.no_water", "funds": "factory_operation.reason.operating_funds"}
 
 signal changed
@@ -127,6 +144,13 @@ var _rate_rows: Dictionary = {}
 ## HP1e-2: the nitric acid works' form.
 var nitric_box: VBoxContainer
 var nitric: Dictionary = {}
+## PET1d: the chosen kind's description, and the refinery's and the shale
+## retort works' forms.
+var kind_note: Label
+var refinery_box: VBoxContainer
+var refinery: Dictionary = {}
+var retort_box: VBoxContainer
+var retort: Dictionary = {}
 ## HP1d.1: an ammonium sulfate works on liquid ammonia is sized in its kg.
 var _liquid_rate: SpinBox
 
@@ -149,6 +173,9 @@ func _init() -> void:
 		_render()
 		requote())
 	add_child(kind_choice)
+	kind_note = View.label("", "MutedLabel", true)
+	kind_note.name = "WorksKindNote"
+	add_child(kind_note)
 	no_forest = View.label(tr("works.error.no_forest"), "WarningLabel", true)
 	no_forest.name = "WorksNoForest"
 	add_child(no_forest)
@@ -263,6 +290,18 @@ func _init() -> void:
 		spin.value_changed.connect(func(_value: float): requote())
 	(nitric.method as OptionButton).item_selected.connect(func(_index: int): requote())
 	(nitric.soda as CheckBox).toggled.connect(func(_on: bool): requote())
+	refinery_box = VBoxContainer.new()
+	refinery_box.name = "WorksFormRefinery"
+	refinery_box.add_theme_constant_override("separation", 6)
+	form.add_child(refinery_box)
+	refinery = refinery_inputs(refinery_box, "WorksFormRefinery", true, requote)
+	retort_box = VBoxContainer.new()
+	retort_box.name = "WorksFormRetort"
+	retort_box.add_theme_constant_override("separation", 6)
+	form.add_child(retort_box)
+	retort = retort_inputs(retort_box, "WorksFormRetort", true)
+	(retort.rock as OptionButton).item_selected.connect(func(_index: int): requote())
+	(retort.rate as SpinBox).value_changed.connect(func(_value: float): requote())
 	for index in range(3):
 		var line := View.label("", "", true)
 		line.name = "WorksQuoteLine%d" % index
@@ -516,6 +555,155 @@ static func nitric_args(inputs: Dictionary) -> Array:
 	return [(inputs.kg as SpinBox).value] + nitric_condition_args(inputs, str(View.value(inputs.method)))
 
 
+## PET1d: 「原油の出どころ」, 「1 日に処理する原油 %s t」, the still's rows,
+## 「灯油に混ぜるナフサの割合 %d %%」, the checks and 「酸の泥」. `on_change` is
+## called after any input changes.
+static func refinery_inputs(parent: Control, prefix: String, with_rate: bool, on_change: Callable = Callable()) -> Dictionary:
+	var source := View.option(parent, str(TranslationServer.translate("works.refinery.source")))
+	source.name = prefix + "Source"
+	var inputs := {"source": source}
+	if with_rate:
+		var rate := value_row(parent, "works.refinery.rate", prefix + "Rate", "%s", 1.0, 200.0, 0.1)
+		rate.value = 10.0
+		inputs["rate"] = rate
+	var rows := VBoxContainer.new()
+	rows.name = prefix + "Cuts"
+	rows.add_theme_constant_override("separation", 4)
+	parent.add_child(rows)
+	var buttons := View.row(parent)
+	buttons.add_theme_constant_override("separation", 6)
+	var add := View.button(buttons, str(TranslationServer.translate("petroleum_lab.button.add_cut")), func(): pass)
+	add.name = prefix + "AddCut"
+	var remove := View.button(buttons, str(TranslationServer.translate("petroleum_lab.button.remove_cut")), func(): pass)
+	remove.name = prefix + "RemoveCut"
+	inputs.merge({"cut_rows": rows, "add_cut": add, "remove_cut": remove, "cuts": REFINERY_DEFAULT_CUTS.duplicate()})
+	var blend := value_row(parent, "works.refinery.blend", prefix + "Blend", "%d", 0.0, 100.0, 1.0)
+	blend.rounded = true
+	inputs["blend"] = blend
+	for entry: Array in [["burn_naphtha", "works.refinery.burn_naphtha", "BurnNaphtha"], ["press_wax", "works.refinery.press_wax", "PressWax"]]:
+		var check := CheckBox.new()
+		check.name = prefix + str(entry[2])
+		check.text = str(TranslationServer.translate(str(entry[1])))
+		check.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		check.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		parent.add_child(check)
+		inputs[str(entry[0])] = check
+	(inputs.press_wax as CheckBox).set_pressed_no_signal(true)
+	var sludge := labelled_option(parent, "works.refinery.sludge", prefix + "Sludge", SLUDGE_CHOICES, SLUDGE_KEYS)
+	inputs["sludge"] = sludge
+	var changed := func():
+		if on_change.is_valid(): on_change.call()
+	add.pressed.connect(func():
+		var cuts: Array = inputs.cuts
+		var next := REFINERY_CUTS.find(str(cuts.back())) + 1
+		if next >= REFINERY_CUTS.size(): return
+		set_cut_rows(inputs, cuts + [REFINERY_CUTS[next]], on_change)
+		changed.call())
+	remove.pressed.connect(func():
+		var cuts: Array = (inputs.cuts as Array).duplicate()
+		if cuts.size() <= 1 or str(cuts.back()) == "kerosene": return
+		cuts.pop_back()
+		set_cut_rows(inputs, cuts, on_change)
+		changed.call())
+	source.item_selected.connect(func(_index: int): changed.call())
+	sludge.item_selected.connect(func(_index: int): changed.call())
+	blend.value_changed.connect(func(_value: float): changed.call())
+	if with_rate: (inputs.rate as SpinBox).value_changed.connect(func(_value: float): changed.call())
+	for check: CheckBox in [inputs.burn_naphtha, inputs.press_wax]:
+		check.toggled.connect(func(_on: bool): changed.call())
+	set_cut_rows(inputs, inputs.cuts, on_change)
+	return inputs
+
+
+## The rows 「区切り %d：%s」: each offers only what keeps the rows in order,
+## and the kerosene's row cannot change.
+static func set_cut_rows(inputs: Dictionary, cuts: Array, on_change: Callable) -> void:
+	inputs.cuts = cuts.duplicate()
+	var rows: VBoxContainer = inputs.cut_rows
+	View.clear(rows)
+	for index in cuts.size():
+		var code := str(cuts[index])
+		var control := OptionButton.new()
+		control.name = "%sCut_%d" % [str(rows.name).trim_suffix("Cuts"), index + 1]
+		control.fit_to_longest_item = false
+		control.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		control.custom_minimum_size = Vector2(100, 28)
+		var low := REFINERY_CUTS.find(str(cuts[index - 1])) if index > 0 else -1
+		var high := REFINERY_CUTS.find(str(cuts[index + 1])) if index + 1 < cuts.size() else REFINERY_CUTS.size()
+		for at in REFINERY_CUTS.size():
+			var item: String = REFINERY_CUTS[at]
+			View.add_option(control, str(TranslationServer.translate("petroleum_lab.input.cut")) % [index + 1, str(TranslationServer.translate(REFINERY_CUT_KEYS[item]))], item)
+			control.set_item_disabled(at, at <= low or at >= high or (item == "kerosene" and code != "kerosene"))
+		View.choose(control, code)
+		control.disabled = code == "kerosene"
+		control.item_selected.connect(func(_chosen: int):
+			var next: Array = (inputs.cuts as Array).duplicate()
+			next[index] = str(View.value(control))
+			set_cut_rows.call_deferred(inputs, next, on_change)
+			if on_change.is_valid(): on_change.call_deferred())
+		rows.add_child(control)
+	(inputs.add_cut as Button).disabled = str(cuts.back()) == REFINERY_CUTS.back()
+	(inputs.remove_cut as Button).disabled = cuts.size() <= 1 or str(cuts.back()) == "kerosene"
+
+
+## 「油井のタンク（%s）」 for each well or tank (named by the well's place) and
+## 「倉庫の乾留の粗油」; `chosen` is `tank:<id>`, `retort_oil` or "" (the first
+## tank holding oil).
+static func fill_sources(choice: OptionButton, sources: Dictionary, chosen: String) -> void:
+	choice.clear()
+	var first := ""
+	var held := ""
+	for tank: Dictionary in sources.get("tanks", []):
+		var key := "tank:%d" % int(tank.tank)
+		if first.is_empty(): first = key
+		if held.is_empty() and float(tank.get("kg", 0.0)) > 0.0: held = key
+		View.add_option(choice, str(TranslationServer.translate("works.refinery.source_tank")) % place_text(float(tank.x_m), float(tank.z_m)), key)
+	View.add_option(choice, str(TranslationServer.translate("works.refinery.source_retort_oil")), "retort_oil")
+	var wanted := chosen
+	if wanted.is_empty(): wanted = held if not held.is_empty() else (first if not first.is_empty() else "retort_oil")
+	var found := false
+	for index in range(choice.item_count):
+		found = found or str(choice.get_item_metadata(index)) == wanted
+	# A tank gone with its well keeps its place in a built refinery's list.
+	if not found: View.add_option(choice, str(TranslationServer.translate("works.refinery.source_tank")) % "—", wanted)
+	View.choose(choice, wanted)
+
+
+## The refinery form's arguments after the place (and the rate in the build
+## form): source, tank, cuts, blend, the checks and the sludge.
+static func refinery_args(inputs: Dictionary) -> Array:
+	var source := str(View.value(inputs.source))
+	var tank := int(source.trim_prefix("tank:")) if source.begins_with("tank:") else -1
+	return ["tank" if tank >= 0 else "retort_oil", tank, ",".join(PackedStringArray(inputs.cuts)), roundi((inputs.blend as SpinBox).value), (inputs.burn_naphtha as CheckBox).button_pressed, (inputs.press_wax as CheckBox).button_pressed, str(View.value(inputs.sludge)) == "recover"]
+
+
+## PET1d: 「岩」 and 「1 日に乾留する岩 %s t」.
+static func retort_inputs(parent: Control, prefix: String, with_rate: bool) -> Dictionary:
+	var rock := labelled_option(parent, "works.retort.rock", prefix + "Rock", ROCKS, ROCK_KEYS)
+	var inputs := {"rock": rock}
+	if with_rate:
+		var rate := value_row(parent, "works.retort.rate", prefix + "Rate", "%s", 10.0, 500.0, 1.0)
+		rate.value = 50.0
+		inputs["rate"] = rate
+	return inputs
+
+
+## The petroleum forms' ranges (`petroleum_limits`) and crude sources, keeping
+## the chosen values.
+func _fit_petroleum_forms() -> void:
+	var limits: Dictionary = site.get("petroleum_limits", {})
+	for entry: Array in [[refinery, "refinery"], [retort, "shale_retort"]]:
+		var size: Dictionary = limits.get(str(entry[1]), {})
+		if size.is_empty(): continue
+		var rate: SpinBox = (entry[0] as Dictionary).rate
+		var wanted := rate.value
+		rate.min_value = float(size.min_t)
+		rate.max_value = float(size.max_t)
+		rate.set_value_no_signal(clampf(wanted, rate.min_value, rate.max_value))
+	var chosen := str(View.value(refinery.source)) if (refinery.source as OptionButton).item_count > 0 else ""
+	fill_sources(refinery.source, site.get("crude_sources", {}), chosen)
+
+
 ## The ranges of the nitric form (`nitric_limits`), keeping the chosen values.
 func _fit_nitric_ranges() -> void:
 	var limits: Dictionary = site.get("nitric_limits", {})
@@ -668,6 +856,8 @@ static func error_text(refused: Dictionary, temperatures: Array = []) -> String:
 		"invalid_power": return str(TranslationServer.translate("works.error.power_range")) % [str(int(error.get("min", 0))), Bar.grouped(str(int(error.get("max", 0))))]
 		"invalid_cells": return str(TranslationServer.translate("works.error.cells_range")) % [int(error.get("min", 0)), int(error.get("max", 0))]
 		"invalid_draw": return str(TranslationServer.translate("works.error.draw_range"))
+		# PET1d: the market buys only lamp oil that meets the standard.
+		"off_spec_lamp_oil": return str(TranslationServer.translate("regional_inventory.lamp_oil_market.note_standard"))
 		"invalid_chamber": return str(TranslationServer.translate("works.error.floor_range")) % [str(int(error.get("min", 0))), Bar.grouped(str(int(error.get("max", 0))))]
 		"invalid_temperature":
 			var low := int(temperatures.min()) if not temperatures.is_empty() else 0
@@ -678,7 +868,7 @@ static func error_text(refused: Dictionary, temperatures: Array = []) -> String:
 			return str(TranslationServer.translate("works.error.temperature")) % [int(limits.get("min_blast_c", 0)), int(limits.get("max_blast_c", 0))]
 		"funds": return str(TranslationServer.translate("mine.error.funds")) % Bar.grouped(str(int(error.get("required", 0))))
 		"factory_site": return str(TranslationServer.translate("mine.error.factory_site"))
-		"invalid_rate", "unknown_works", "no_byproducts", "invalid_limestone", "invalid_furnace", "no_pig_iron", "invalid_batch", "invalid_kiln", "no_glass", "no_quicklime", "invalid_superphosphate", "no_fertilizer", "invalid_soap", "no_soap", "no_mud_scum", "invalid_ammonium_sulfate", "no_ammonium_sulfate", "invalid_scrubber", "invalid_hcl_absorber", "no_tar", "no_liquor", "invalid_chlor_alkali", "anodes_new", "no_caustic", "no_bleaching_powder", "invalid_glycerin_recovery", "no_glycerin", "invalid_ammonia_rate", "invalid_ammonia_conditions", "catalyst_new", "no_liquid_ammonia", "invalid_nitric_rate", "invalid_nitric_conditions", "gauze_new", "no_nitric_acid", "invalid_nitre_order": return str(TranslationServer.translate("RUST_COMMON_ERROR_DATA"))
+		"invalid_rate", "unknown_works", "no_byproducts", "invalid_limestone", "invalid_furnace", "no_pig_iron", "invalid_batch", "invalid_kiln", "no_glass", "no_quicklime", "invalid_superphosphate", "no_fertilizer", "invalid_soap", "no_soap", "no_mud_scum", "invalid_ammonium_sulfate", "no_ammonium_sulfate", "invalid_scrubber", "invalid_hcl_absorber", "no_tar", "no_liquor", "invalid_chlor_alkali", "anodes_new", "no_caustic", "no_bleaching_powder", "invalid_glycerin_recovery", "no_glycerin", "invalid_ammonia_rate", "invalid_ammonia_conditions", "catalyst_new", "no_liquid_ammonia", "invalid_nitric_rate", "invalid_nitric_conditions", "gauze_new", "no_nitric_acid", "invalid_nitre_order", "invalid_refinery_rate", "invalid_refinery", "no_lamp_oil", "no_paraffin_wax", "no_naphtha", "invalid_retort_rate", "invalid_retort_works": return str(TranslationServer.translate("RUST_COMMON_ERROR_DATA"))
 	return str(error.get("message", TranslationServer.translate("region.result.text")))
 
 
@@ -735,6 +925,7 @@ func refresh() -> void:
 	_fit_power_range(false)
 	_fit_ammonia_ranges()
 	_fit_nitric_ranges()
+	_fit_petroleum_forms()
 	_render()
 	requote()
 
@@ -760,6 +951,10 @@ func _render() -> void:
 	cells_box.visible = kind == "chlor_alkali_works"
 	ammonia_box.visible = kind == "ammonia_works"
 	nitric_box.visible = kind == "nitric_works"
+	refinery_box.visible = kind == "refinery"
+	retort_box.visible = kind == "shale_retort_works"
+	kind_note.text = tr(KIND_DESCRIPTION_KEYS[kind]) if KIND_DESCRIPTION_KEYS.has(kind) else ""
+	kind_note.visible = not kind_note.text.is_empty()
 	(ammonium_sulfate.fuel_box as Control).visible = str(View.value(ammonium_sulfate.feed)) == "liquor"
 	if kind == "soap_works":
 		(_rate_rows[kind] as SpinBox).max_value = 2000.0
@@ -787,6 +982,10 @@ func requote() -> void:
 		read = session().callv("quote_ammonia_works_in", [RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y)] + ammonia_args(ammonia))
 	elif kind == "nitric_works":
 		read = session().callv("quote_nitric_works_in", [RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y)] + nitric_args(nitric))
+	elif kind == "refinery":
+		read = session().callv("quote_refinery_in", [RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y), (refinery.rate as SpinBox).value] + refinery_args(refinery))
+	elif kind == "shale_retort_works":
+		read = session().call("quote_shale_retort_in", RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y), (retort.rate as SpinBox).value, str(View.value(retort.rock)))
 	elif kind == "blast_furnace":
 		read = session().callv("quote_furnace_in", [RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y), (_rate_rows[kind] as SpinBox).value] + _furnace_args())
 	elif kind == "glassworks":
@@ -869,6 +1068,19 @@ func apply_request(request: Dictionary) -> void:
 		_render()
 		requote()
 		return
+	# PET1d: the refinery or retort works of the location comparison.
+	if kind == "refinery":
+		View.choose(kind_choice, kind)
+		if request.has("tank"): fill_sources(refinery.source, site.get("crude_sources", {}), "tank:%d" % int(request.tank))
+		_render()
+		requote()
+		return
+	if kind == "shale_retort_works":
+		View.choose(kind_choice, kind)
+		View.choose(retort.rock, "oil_shale")
+		_render()
+		requote()
+		return
 	if kind == "soap_works":
 		View.choose(kind_choice, kind)
 		if request.has("tallow_percent"):
@@ -923,6 +1135,10 @@ func build() -> Dictionary:
 		built = session().callv("build_ammonia_works_in", [RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y)] + ammonia_args(ammonia))
 	elif kind == "nitric_works":
 		built = session().callv("build_nitric_works_in", [RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y)] + nitric_args(nitric))
+	elif kind == "refinery":
+		built = session().callv("build_refinery_in", [RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y), (refinery.rate as SpinBox).value] + refinery_args(refinery))
+	elif kind == "shale_retort_works":
+		built = session().call("build_shale_retort_in", RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y), (retort.rate as SpinBox).value, str(View.value(retort.rock)))
 	elif kind == "blast_furnace":
 		built = session().callv("build_furnace_in", [RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y), (_rate_rows[kind] as SpinBox).value] + _furnace_args())
 	elif kind == "glassworks":
@@ -1001,6 +1217,10 @@ static func reason_lines(item: Dictionary, days: int) -> Array:
 		return [[str(TranslationServer.translate(AMMONIA_REASON_KEYS[str(item.reason)])), "WarningLabel" if str(item.reason) in ["operating_funds", "catalyst_spent"] else "MutedLabel"]]
 	if kind == "nitric_works" and NITRIC_REASON_KEYS.has(str(item.get("reason", ""))):
 		return [[str(TranslationServer.translate(NITRIC_REASON_KEYS[str(item.reason)])), "WarningLabel" if str(item.reason) in ["operating_funds", "gauze_spent"] else "MutedLabel"]]
+	if kind == "refinery" and REFINERY_REASON_KEYS.has(str(item.get("reason", ""))):
+		return [[str(TranslationServer.translate(REFINERY_REASON_KEYS[str(item.reason)])), "WarningLabel" if str(item.reason) == "operating_funds" else "MutedLabel"]]
+	if kind == "shale_retort_works" and RETORT_REASON_KEYS.has(str(item.get("reason", ""))):
+		return [[str(TranslationServer.translate(RETORT_REASON_KEYS[str(item.reason)])), "WarningLabel" if str(item.reason) == "operating_funds" else "MutedLabel"]]
 	if kind == "power_house" and str(item.get("reason", "")) == "no_river_water":
 		return [[str(TranslationServer.translate("works.power.reason.water")), "MutedLabel"]]
 	match str(item.get("reason", "")):
@@ -1056,6 +1276,16 @@ static func reason_lines(item: Dictionary, days: int) -> Array:
 		lines.append([str(TranslationServer.translate("works.nitric.reduced")), "MutedLabel"])
 	if code == "running" and n is Dictionary and bool(n.get("soda_short", false)):
 		lines.append([str(TranslationServer.translate("works.nitric.soda_short")), "MutedLabel"])
+	# PET1d: a refinery's lamp oil below the standard, and a day cut short.
+	var rf: Variant = (last as Dictionary).get("refinery") if last is Dictionary else null
+	if code == "running" and rf is Dictionary:
+		if float(rf.get("lamp_oil_kg", 0.0)) > 0.0 and not bool(rf.get("lamp_passes", true)):
+			lines.append([str(TranslationServer.translate("works.refinery.reason.off_spec")), "WarningLabel"])
+		if str(rf.get("limit", "")) in REFINERY_SHORT_LIMITS:
+			lines.append([str(TranslationServer.translate("works.nitric.reduced")), "MutedLabel"])
+	var sr: Variant = (last as Dictionary).get("shale_retort") if last is Dictionary else null
+	if code == "running" and sr is Dictionary and str(sr.get("limit", "")) in RETORT_SHORT_LIMITS:
+		lines.append([str(TranslationServer.translate("works.nitric.reduced")), "MutedLabel"])
 	var p: Variant = (last as Dictionary).get("power") if last is Dictionary else null
 	if code == "running" and p is Dictionary and str(p.get("limit", "")) == "water":
 		lines.append([str(TranslationServer.translate("works.power.reason.water")), "MutedLabel"])
@@ -1141,6 +1371,12 @@ static func add_details(details: VBoxContainer, works: Dictionary, read: Diction
 		"nitric_works":
 			add_nitric_settings(details, works, read, region)
 			lines = nitric_lines(works)
+		"refinery":
+			add_refinery_settings(details, works, read, region)
+			lines = refinery_lines(works)
+		"shale_retort_works":
+			add_retort_settings(details, works, region)
+			lines = retort_lines(works)
 		"soap_works":
 			add_soap_settings(details, works, read, region)
 			var st: Dictionary = works.get("soapworks", {})
@@ -1244,6 +1480,8 @@ static func add_details(details: VBoxContainer, works: Dictionary, read: Diction
 	elif kind == "superphosphate_works": notes = ["works.superphosphate.note_power", "works.superphosphate.note_fluorine"]
 	elif kind == "ammonium_sulfate_works": notes = [] if str(works.get("ammonium_sulfate", {}).get("feed", "liquor")) == "liquid_ammonia" else ["works.ammonium_sulfate.note_heat"]
 	elif kind == "ammonia_works": notes = ["works.ammonia.note_nitrogen", "works.ammonia.note_vessel"]
+	elif kind == "refinery": notes = ["works.petroleum.note_fire", "works.petroleum.note_provisional"]
+	elif kind == "shale_retort_works": notes = ["works.petroleum.note_provisional"]
 	elif kind == "nitric_works":
 		notes = ["works.nitric.note_toxic"]
 		if str((works.get("nitric_works", {}) as Dictionary).get("method", "")) == "retort": notes.append("works.nitric.note_leak")
@@ -1545,6 +1783,85 @@ static func nitric_lines(works: Dictionary) -> Array:
 			lines.append(["WorksNitricSodaAsh_%d", "works.nitric.soda_line", [Bar.mass_number(float(n.soda_ash_kg))]])
 	if oxidation:
 		lines.append(["WorksNitricGauze_%d", "works.nitric.gauze_line", [int(state.get("gauze_days_left", 0))]])
+	return lines
+
+
+## PET1d: a refinery's size (fixed once built) and its settings (from the
+## next day).
+static func add_refinery_settings(details: VBoxContainer, works: Dictionary, read: Dictionary, region: int) -> void:
+	var id := int(works.works_id)
+	var state: Dictionary = works.get("refinery_works", {})
+	var size_line := View.label(str(TranslationServer.translate("works.refinery.rate")) % tonnes(float(works.get("t_per_day", 0.0))), "MonoLabel", true)
+	size_line.name = "WorksRefinerySize_%d" % id
+	details.add_child(size_line)
+	var inputs := refinery_inputs(details, "WorksRefinery_%d" % id, false)
+	var source := "retort_oil" if str(state.get("source", "")) == "retort_oil" else "tank:%d" % int(state.get("tank", -1))
+	fill_sources(inputs.source, read.get("crude_sources", {}), source)
+	set_cut_rows(inputs, Array(state.get("cuts", REFINERY_DEFAULT_CUTS)), Callable())
+	(inputs.blend as SpinBox).set_value_no_signal(float(state.get("naphtha_blend_percent", 0)))
+	(inputs.burn_naphtha as CheckBox).set_pressed_no_signal(bool(state.get("burn_naphtha", false)))
+	(inputs.press_wax as CheckBox).set_pressed_no_signal(bool(state.get("press_wax", true)))
+	View.choose(inputs.sludge, "recover" if bool(state.get("recover_acid", false)) else "discard")
+	var apply := View.button(details, str(TranslationServer.translate("mine.rate.apply")), func():
+		_command("set_refinery_in", [id] + refinery_args(inputs), region, func(_done: Dictionary): return str(TranslationServer.translate("works.result.rate_changed"))))
+	apply.name = "WorksRefineryApply_%d" % id
+
+
+## The rows of a refinery's last day.
+static func refinery_lines(works: Dictionary) -> Array:
+	var last: Variant = works.get("last")
+	var r: Variant = (last as Dictionary).get("refinery") if last is Dictionary else null
+	if not r is Dictionary: return []
+	var kg := func(key: String) -> String: return Bar.mass_number(float(r.get(key, 0.0)))
+	var lines: Array = [["WorksRefineryCrude_%d", "works.refinery.crude_line", [tonnes(float(r.crude_t))]]]
+	if r.get("burning_point_c") != null:
+		lines.append(["WorksRefineryLamp_%d", "works.refinery.lamp_line", [kg.call("lamp_oil_kg"), "%.1f" % float(r.burning_point_c)]])
+	else:
+		lines.append(["WorksRefineryLamp_%d", "works.refinery.lamp_unmeasured_line", [kg.call("lamp_oil_kg")]])
+	for entry: Array in [["WorksRefineryWax_%d", "works.refinery.wax_line", "wax_kg"], ["WorksRefineryNaphtha_%d", "works.refinery.naphtha_line", "naphtha_kg"], ["WorksRefineryHeavy_%d", "works.refinery.heavy_line", "heavy_kg"], ["WorksRefineryCoke_%d", "works.refinery.coke_line", "coke_kg"], ["WorksRefineryAcid_%d", "works.refinery.acid_line", "acid_kg"], ["WorksRefinerySoda_%d", "works.refinery.soda_line", "caustic_kg"], ["WorksRefinerySludge_%d", "works.refinery.sludge_line", "sludge_kg"]]:
+		if float(r.get(str(entry[2]), 0.0)) > 0.0:
+			lines.append([entry[0], entry[1], [kg.call(str(entry[2]))]])
+	if float(r.get("recovered_acid_kg", 0.0)) > 0.0:
+		lines.append(["WorksRefineryRecovered_%d", "works.refinery.recovered_line", [kg.call("recovered_acid_kg"), "%.1f" % float(r.recovered_acid_percent)]])
+	if float(r.get("spent_soda_kg", 0.0)) > 0.0:
+		lines.append(["WorksRefinerySpentSoda_%d", "works.refinery.spent_soda_line", [kg.call("spent_soda_kg")]])
+	lines.append(["WorksRefineryOwnFuel_%d", "works.refinery.own_fuel_line", [tonnes(float(r.own_fuel_t))]])
+	lines.append(["WorksRefineryCoal_%d", "works.refinery.coal_line", [tonnes(float(r.coal_t))]])
+	if float(r.get("chiller_coal_t", 0.0)) > 0.0:
+		lines.append(["WorksRefineryChiller_%d", "works.refinery.chiller_line", [tonnes(float(r.chiller_coal_t))]])
+	return lines
+
+
+## PET1d: a shale retort works' size (fixed once built) and its rock.
+static func add_retort_settings(details: VBoxContainer, works: Dictionary, region: int) -> void:
+	var id := int(works.works_id)
+	var state: Dictionary = works.get("shale_retort_works", {})
+	var size_line := View.label(str(TranslationServer.translate("works.retort.rate")) % tonnes(float(works.get("t_per_day", 0.0))), "MonoLabel", true)
+	size_line.name = "WorksRetortSize_%d" % id
+	details.add_child(size_line)
+	var inputs := retort_inputs(details, "WorksRetort_%d" % id, false)
+	View.choose(inputs.rock, str(state.get("rock", "oil_shale")))
+	var apply := View.button(details, str(TranslationServer.translate("mine.rate.apply")), func():
+		_command("set_shale_retort_in", [id, str(View.value(inputs.rock))], region, func(_done: Dictionary): return str(TranslationServer.translate("works.result.rate_changed"))))
+	apply.name = "WorksRetortApply_%d" % id
+
+
+## The rows of a shale retort works' last day.
+static func retort_lines(works: Dictionary) -> Array:
+	var last: Variant = works.get("last")
+	var r: Variant = (last as Dictionary).get("shale_retort") if last is Dictionary else null
+	if not r is Dictionary: return []
+	var lines: Array = [
+		["WorksRetortRock_%d", "works.retort.rock_line", [tonnes(float(r.rock_t))]],
+		["WorksRetortOil_%d", "works.retort.oil_line", [Bar.mass_number(float(r.oil_kg))]],
+		["WorksRetortLiquor_%d", "works.retort.liquor_line", [Bar.mass_number(float(r.liquor_kg))]],
+		["WorksRetortSpent_%d", "works.retort.spent_line", [tonnes(float(r.spent_t))]],
+		["WorksRetortGas_%d", "works.retort.gas_line", [Bar.mass_number(float(r.gas_burnt_kg))]],
+	]
+	if float(r.get("gas_flared_kg", 0.0)) > 0.0:
+		lines.append(["WorksRetortFlared_%d", "works.retort.flared_line", [Bar.mass_number(float(r.gas_flared_kg))]])
+	lines.append(["WorksRetortCoal_%d", "works.retort.coal_line", [tonnes(float(r.coal_t))]])
+	lines.append(["WorksRetortWater_%d", "works.retort.water_line", [tonnes(float(r.water_t))]])
 	return lines
 
 

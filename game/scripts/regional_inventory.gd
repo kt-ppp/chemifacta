@@ -1,6 +1,13 @@
 extends VBoxContainer
 ## Read-only regional DTOs; all material transfers remain native transactions.
 const View = preload("res://scripts/research_notebook.gd")
+## PET1d: the wares sold from the refinery's warehouse (warehouse item and
+## ware code) and their market's words.
+const PETROLEUM_WARES := {
+	"lamp_oil": {"node": "LampOil", "title": "regional_inventory.lamp_oil_market.incumbents_title", "market": "works.market_item.lamp_oil"},
+	"paraffin_wax": {"node": "ParaffinWax", "title": "regional_inventory.paraffin_wax_market.incumbents_title", "market": "works.market_item.paraffin_wax"},
+	"naphtha": {"node": "Naphtha", "title": "regional_inventory.naphtha_market.incumbents_title", "market": "works.market_item.naphtha"},
+}
 const Bar = preload("res://scripts/sandbox_bar.gd")
 const Formula = preload("res://scripts/formula_display.gd")
 const ContactorPicker = preload("res://scripts/contactor_picker.gd")
@@ -355,6 +362,11 @@ func refresh() -> void:
 			var sell_glycerin_button := View.button(warehouse_rows, tr("regional_inventory.refresh.button"), sell_glycerin)
 			sell_glycerin_button.name = "WarehouseSell_crude_glycerin"
 			glycerin_market_rows(works_read)
+		# PET1d: lamp oil, paraffin wax and naphtha sell at the city market.
+		if PETROLEUM_WARES.has(str(item.item)):
+			var sell_petroleum_button := View.button(warehouse_rows, tr("regional_inventory.refresh.button"), sell_petroleum.bind(str(item.item)))
+			sell_petroleum_button.name = "WarehouseSell_" + str(item.item)
+			petroleum_market_rows(works_read, str(item.item))
 		if str(item.item) == "mud_scum":
 			var dispose_mud := View.button(warehouse_rows, tr("works.soap.dispose") % Bar.grouped(str(int(works_read.get("mud_scum_disposal_silver", 0)))), dispose_works_mud_scum)
 			dispose_mud.name = "WarehouseDispose_mud_scum"
@@ -364,6 +376,7 @@ func refresh() -> void:
 	glycerin_market_rows(works_read)
 	fertilizer_market_rows(works_read)
 	soap_market_rows(works_read)
+	for ware: String in PETROLEUM_WARES: petroleum_market_rows(works_read, ware)
 	# HP1e-2: the nitric acid market once it runs, and the nitre order.
 	nitric_market_rows(state)
 	nitre_purchase_rows(works_read)
@@ -670,6 +683,74 @@ func elec_market_rows(works_read: Dictionary, ware: String) -> void:
 		var note := View.label(tr(key), "MutedLabel", true)
 		note.name = prefix + "MarketNote_" + key.get_slice(".", 2)
 		warehouse_rows.add_child(note)
+
+
+## PET1d: 「在来の生産者（灯りの油）」「（パラフィン蝋）」「（ナフサ）」 once the
+## markets have started (the first refinery); the lamp oil's standard notes.
+func petroleum_market_rows(works_read: Dictionary, ware: String) -> void:
+	var prefix := str(PETROLEUM_WARES[ware].node)
+	if warehouse_rows.find_child(prefix + "IncumbentsTitle", false, false) != null: return
+	var market: Variant = works_read.get(ware + "_market")
+	if not market is Dictionary: return
+	var title := View.label(tr(str(PETROLEUM_WARES[ware].title)), "SectionTitle", true)
+	title.name = prefix + "IncumbentsTitle"
+	warehouse_rows.add_child(title)
+	var share := roundi(float(market.get("incumbent_utilization_previous_day", 0.0)) * 100.0)
+	var row := View.label(tr("regional_inventory.soda_market.incumbents") % [Bar.mass_number(float(market.get("incumbent_supply_previous_day_kg", 0.0))), share], "MonoLabel", true)
+	row.name = prefix + "Incumbents"
+	warehouse_rows.add_child(row)
+	var keys := ["regional_inventory.soda_market.note_day", "regional_inventory.soda_market.note_incumbents"]
+	if ware == "lamp_oil": keys.append_array(["regional_inventory.lamp_oil_market.note_standard", "regional_inventory.lamp_oil_market.note_unmeasured"])
+	for key: String in keys:
+		var note := View.label(tr(key), "MutedLabel", true)
+		note.name = prefix + "MarketNote_" + key.get_slice(".", 2)
+		warehouse_rows.add_child(note)
+
+
+## PET1d 「市場で売る」 of the region's lamp oil, wax or naphtha (all of it);
+## a lamp oil below the standard is not bought.
+func sell_petroleum(ware: String) -> Dictionary:
+	var quote: Dictionary = SandboxWorkspace.session.call("quote_ware_in", RegionWorkspace.session, shown_region(), ware)
+	if not quote.get("ok", false):
+		status.text = WorksPanel.error_text(quote)
+		return quote
+	petroleum_sale_dialog(ware, quote)
+	return quote
+
+
+func petroleum_sale_dialog(ware: String, quote: Dictionary) -> ConfirmationDialog:
+	var dialog := ConfirmationDialog.new()
+	dialog.name = "PetroleumSaleConfirmation"
+	dialog.title = tr("regional_inventory.refresh.button")
+	dialog.max_size = Vector2i(760, 480)
+	var content := VBoxContainer.new()
+	content.name = "PetroleumSaleContent"
+	content.add_theme_constant_override("separation", 8)
+	dialog.add_child(content)
+	var text := View.label(tr("works.fertilizer.sell_dialog") % [component_name(ware), quantity(float(quote.mass_kg)), RegionWorkspace.city_name(shown_region()), Bar.grouped(str(int(quote.amount))), export_price_text(float(quote.price_per_kg))], "", true)
+	text.name = "PetroleumSaleText"
+	text.custom_minimum_size.x = 600
+	content.add_child(text)
+	var freight := View.label(tr("works.pig_iron.sell_freight") % Bar.grouped(str(int(quote.get("freight_silver", 0)))), "MutedLabel", true)
+	freight.name = "PetroleumSaleFreight"
+	freight.custom_minimum_size.x = 600
+	content.add_child(freight)
+	dialog.get_ok_button().text = tr("regional_inventory.refresh.button")
+	dialog.get_cancel_button().text = tr("regional_inventory.sell_export.button")
+	View.style_dialog(dialog, preload("res://themes/instrument.tres"))
+	var region := shown_region()
+	dialog.confirmed.connect(func():
+		var sale: Dictionary = SandboxWorkspace.session.call("sell_ware_in", RegionWorkspace.session, region, ware)
+		if sale.get("ok", false):
+			status.text = tr("regional_inventory.refresh.status_text") % [component_name(ware), quantity(float(sale.mass_kg)), Bar.money(int(sale.amount))]
+		else:
+			status.text = WorksPanel.error_text(sale)
+		SandboxWorkspace.changed.emit()
+		dialog.queue_free())
+	dialog.canceled.connect(dialog.queue_free)
+	add_child(dialog)
+	dialog.popup_centered(Vector2i(640, 220))
+	return dialog
 
 
 ## FAT1e: the glycerin market's incumbents (the soapmakers' recovery) once
@@ -1435,6 +1516,9 @@ static func component_name(component: String, fallback: String = "") -> String:
 		return str(TranslationServer.translate("regional_inventory.market_item.sulfuric_acid"))
 	if component == "NH3":
 		return str(TranslationServer.translate("regional_inventory.market_item.ammonia"))
+	# PET1d: the lamp oil, wax and naphtha markets' names.
+	if PETROLEUM_WARES.has(component):
+		return str(TranslationServer.translate(str(PETROLEUM_WARES[component].market)))
 	# HP1e-2: the nitric acid market's 「硝酸」.
 	if component == "HNO3":
 		return WorksPanel.item_name("nitric_acid")

@@ -462,7 +462,7 @@ func run() -> void:
 	current_scene.set_mode("resources")
 	current_scene.select_position(site + Vector2(6000, -6000))
 	await settle()
-	check(tr("works.legend").ends_with("⬢ " + tr("works.name.nitric_works")), "legend ends with ⬢")
+	check(tr("works.legend").ends_with("⬢ " + tr("works.name.nitric_works") + "　▤ " + tr("works.name.shale_retort_works") + "　▦ " + tr("works.name.refinery")), "legend ends with ⬢ ▤ ▦")
 	check(tr("works.panel.description").contains(tr("works.name.nitric_works")), "the build section names the nitric works")
 	await shot("hp1e2-map.png")
 

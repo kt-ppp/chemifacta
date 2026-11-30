@@ -299,9 +299,25 @@ impl RegionalIndustry {
         region: &Region,
         to: Position,
     ) -> Result<AcidDraw> {
+        self.plan_acid_draw_where(req_h2so4_kg, road, region, to, |_| Ok(true))
+    }
+
+    /// `plan_acid_draw` from the stocks `wanted` takes (PET1d: the washes
+    /// take only strong acid).
+    pub(super) fn plan_acid_draw_where(
+        &self,
+        req_h2so4_kg: f64,
+        road: &mut Haul,
+        region: &Region,
+        to: Position,
+        wanted: impl Fn(&Stock) -> Result<bool>,
+    ) -> Result<AcidDraw> {
         let h2so4 = Chemical::new("H2SO4", Phase::Liquid)?;
         let mut ordered = Vec::new();
         for (source, pos, stock) in self.acid_stocks()? {
+            if !wanted(stock)? {
+                continue;
+            }
             let from_node = match source {
                 AcidSource::Warehouse(_) => road.at(Some(pos)),
                 AcidSource::Depot => road.city,
@@ -451,11 +467,31 @@ impl RegionalIndustry {
             .acid_stocks()?
             .into_iter()
             .map(|(_, _, s)| s.entries().get(&h2so4).map_or(0, |m| m.0) as f64 / 1e9)
-            .sum();
+            .sum::<f64>()
+            + self.sludge_acid_h2so4_per_kg()? * self.works_item_kg(SLUDGE_ACID)?;
         if have_h2so4_kg + 1e-6 < req_h2so4_kg {
             return Ok(Err(WorksReason::NoSulfuricAcid));
         }
         Ok(Ok(()))
+    }
+
+    /// PET1d: the H2SO4 in a kg of the acid won back from the refineries'
+    /// sludge (0 when none is held).
+    fn sludge_acid_h2so4_per_kg(&self) -> Result<f64> {
+        let Some(lot) = self.works_store.get(SLUDGE_ACID) else {
+            return Ok(0.0);
+        };
+        let m = species_molar_mass_formula("H2SO4", elements()?).map_err(error)?;
+        let kg = lot_kg(lot)?;
+        let h2so4: f64 = lot
+            .components
+            .iter()
+            .map(|c| match c {
+                Component::Chemical { formula, mol, .. } if formula == "H2SO4" => mol * m,
+                _ => 0.0,
+            })
+            .sum();
+        Ok(if kg > 0.0 { h2so4 / kg } else { 0.0 })
     }
 
     pub(super) fn release_superphosphate_den(
@@ -522,11 +558,30 @@ impl RegionalIndustry {
             }));
         }
         let req_h2so4_kg = feed_kg * settings.superphosphate.h2so4_per_kg_feed(state.feed);
-        let acid_draw = self.plan_acid_draw(req_h2so4_kg, at.road, at.region, works.position)?;
-        if acid_draw.h2so4_kg + 1e-6 < req_h2so4_kg {
+        // PET1d: the refineries' won-back acid first, then the others'.
+        let per_kg = self.sludge_acid_h2so4_per_kg()?;
+        let recovered_plan = if per_kg > 0.0 {
+            self.plan_item(
+                at.road,
+                at.region,
+                SLUDGE_ACID,
+                req_h2so4_kg / per_kg,
+                works.position,
+            )?
+        } else {
+            ItemPlan::default()
+        };
+        let from_recovered = recovered_plan.kg * per_kg;
+        let still_wanted = (req_h2so4_kg - from_recovered).max(0.0);
+        let acid_draw = if recovered_plan.kg <= 0.0 || still_wanted > 1e-9 {
+            self.plan_acid_draw(still_wanted, at.road, at.region, works.position)?
+        } else {
+            AcidDraw::default()
+        };
+        if from_recovered + acid_draw.h2so4_kg + 1e-6 < req_h2so4_kg {
             return Ok(Err(WorksReason::NoSulfuricAcid));
         }
-        let freight = charge_value(feed_plan.freight + acid_draw.freight)?;
+        let freight = charge_value(feed_plan.freight + acid_draw.freight + recovered_plan.freight)?;
         if freight > at.available {
             return Ok(Err(WorksReason::OperatingFunds));
         }
@@ -537,6 +592,23 @@ impl RegionalIndustry {
         let acid_stock = self.take_acid_draw(&acid_draw)?;
         let acid_lot = acid_lot_from_stock(&acid_stock)?;
         self.works_account.inputs.add_lot(&acid_lot)?;
+        // The won-back acid is already in the works' account.
+        let mut recovered_kg = 0.0;
+        let mut recovered_h2so4_kg = 0.0;
+        let acid_lot = if recovered_plan.kg > 0.0 {
+            let lot = self
+                .store_take_parts(SLUDGE_ACID, &recovered_plan.parts)?
+                .ok_or_else(|| error("superphosphate won-back acid"))?;
+            recovered_kg = lot_kg(&lot)?;
+            recovered_h2so4_kg = recovered_kg * per_kg;
+            if acid_lot.components.is_empty() {
+                lot
+            } else {
+                acid_lot.merged(&lot).map_err(error)?
+            }
+        } else {
+            acid_lot
+        };
 
         let el = elements()?;
         let hf_molar = species_molar_mass_formula("HF", el).map_err(error)?;
@@ -557,7 +629,7 @@ impl RegionalIndustry {
             mix_day: day,
             ready_day: day + sp_state.curing_days,
             feed_kg,
-            acid_kg: acid_draw.total_kg,
+            acid_kg: acid_draw.total_kg + recovered_kg,
             lot: mixed.product,
         });
         let mut den_kg = 0.0;
@@ -584,8 +656,8 @@ impl RegionalIndustry {
                     feed: sp_state.feed,
                     curing_days: sp_state.curing_days,
                     feed_kg,
-                    acid_kg: acid_draw.total_kg,
-                    h2so4_kg: acid_draw.h2so4_kg,
+                    acid_kg: acid_draw.total_kg + recovered_kg,
+                    h2so4_kg: acid_draw.h2so4_kg + recovered_h2so4_kg,
                     den_kg,
                     den_batches,
                     released_kg,
@@ -597,6 +669,8 @@ impl RegionalIndustry {
                 chlor_alkali: None,
                 ammonia: None,
                 nitric: None,
+                refinery: None,
+                shale_retort: None,
                 haul_silver: 0,
                 wages_silver: 0,
             },

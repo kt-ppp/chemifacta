@@ -1359,6 +1359,10 @@ pub struct RegionalIndustry {
     /// (「硝石（都市の商人から買う）」). Omitted when none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     nitre_order: Option<works::NitreOrder>,
+    /// PET1d: the naphtha and kerosene volumes of the warehouse's lamp oil,
+    /// which the market's standard reads. Omitted when none is held.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    lamp_oil: Option<works::LampVolumes>,
     /// PET1b: boreholes, oil wells and pits on organic beds, and what they
     /// hold. Omitted until the first rig or pit.
     #[serde(default, skip_serializing_if = "PetroleumWorks::is_unused")]
@@ -1802,6 +1806,7 @@ impl RegionalIndustry {
             glass_grades: BTreeMap::new(),
             liquor_free_nh3_mol: 0.0,
             nitre_order: None,
+            lamp_oil: None,
             day_flows: transport::DayFlows::default(),
             public_cache: transport::PublicCache::default(),
         };

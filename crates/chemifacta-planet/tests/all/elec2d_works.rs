@@ -131,6 +131,13 @@ pub(crate) struct Chains {
     mines: Vec<(RegionNumber, u64)>,
 }
 
+impl Chains {
+    /// Another mine whose yard `step` moves to the depot each day.
+    pub(crate) fn add_mine(&mut self, region: RegionNumber, mine: u64) {
+        self.mines.push((region, mine));
+    }
+}
+
 pub(crate) fn step(world: &mut World, chains: &Chains) {
     for &(r, id) in &chains.mines {
         world

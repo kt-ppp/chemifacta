@@ -103,14 +103,14 @@ fn hydroxide_per_kg(lot: &Lot) -> Result<f64> {
 
 /// Bought caustic soda lots as the soap model reads them, with what it does
 /// not read (sodium chlorate, for the spent lye).
-struct BoughtCaustic {
+pub(super) struct BoughtCaustic {
     lot: Lot,
-    chlorate: Stock,
-    water_kg: f64,
-    salt_kg: f64,
-    naoh_kg: f64,
+    pub(super) chlorate: Stock,
+    pub(super) water_kg: f64,
+    pub(super) salt_kg: f64,
+    pub(super) naoh_kg: f64,
 }
-fn bought_caustic(lots: &[Lot]) -> Result<BoughtCaustic> {
+pub(super) fn bought_caustic(lots: &[Lot]) -> Result<BoughtCaustic> {
     let e = elements()?;
     let mut components = Vec::new();
     let (mut chlorate_mol, mut sodium_back) = (0.0, 0.0);
@@ -1326,6 +1326,8 @@ impl RegionalIndustry {
                 chlor_alkali: None,
                 ammonia: None,
                 nitric: None,
+                refinery: None,
+                shale_retort: None,
                 haul_silver: 0,
                 wages_silver: 0,
             },
