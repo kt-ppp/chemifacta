@@ -115,6 +115,10 @@ var as_liquor_row: Dictionary = {}
 var as_acid_row: Dictionary = {}
 var as_recycle_grams: SpinBox
 var analysis_sample_row: Dictionary = {}
+## N2d.1: the batches of this screen's products it has listed. A new one
+## becomes the analysis sample (the player may then choose another).
+const PRODUCT_TAGS := ["superphosphate", "ammonium_sulfate"]
+var _seen_products: Dictionary = {}
 var titrate_grams: SpinBox
 var receive_button: Button
 
@@ -600,6 +604,7 @@ func _render_sources(bench_state: Dictionary) -> void:
 	if SandboxWorkspace.active and world != null and world.has_method("metallurgy_samples"):
 		surveys = world.metallurgy_samples().get("samples", [])
 
+	var new_product := _new_product(lots)
 	for row: Dictionary in _all_source_rows():
 		var role_key := str(row.role)
 		var control: OptionButton = row.sources
@@ -643,9 +648,27 @@ func _render_sources(bench_state: Dictionary) -> void:
 				if items[i].get("kind") == previous.get("kind") and items[i].get("id", items[i].get("key", items[i].get("survey_id"))) == previous.get("id", previous.get("key", previous.get("survey_id"))):
 					index = i
 					break
+		if role_key == "analysis_sample" and not new_product.is_empty():
+			for i in items.size():
+				if str(items[i].get("id", "")) == new_product: index = i
 		if not items.is_empty():
 			control.select(index)
 	_source_chosen()
+
+
+## The newest batch among the products not listed before ("" without one).
+func _new_product(lots: Array) -> String:
+	var newest := ""
+	var number := -1
+	for lot: Dictionary in lots:
+		var id := str(lot.get("id", ""))
+		if not PRODUCT_TAGS.has(str(lot.get("tag", ""))) or _seen_products.has(id): continue
+		_seen_products[id] = true
+		var serial := id.get_slice("-", id.get_slice_count("-") - 1)
+		if serial.is_valid_int() and int(serial) > number:
+			newest = id
+			number = int(serial)
+	return newest
 
 
 func _lot_priority(role_key: String, tag: String, id: String) -> int:

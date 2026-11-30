@@ -216,14 +216,42 @@ fn reads(step: &NotebookStep) -> bool {
     !r.measurements.is_empty() || !r.observations.is_empty() || r.indicator.is_some()
 }
 
-/// The weighing a worked result uses (the value it was worked from).
-fn worked_from(op: &PlayerOperation) -> Option<f64> {
+/// A kind of reading a worked result is worked from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Input {
+    Weighing,
+    SpiritStrength,
+}
+
+impl Input {
+    fn of(m: &chemifacta_lab::Measurement) -> Option<Self> {
+        if m.unit == chemifacta_lab::Unit::Kilogram {
+            Some(Self::Weighing)
+        } else if m.instrument == chemifacta_lab::organic::STRENGTH {
+            Some(Self::SpiritStrength)
+        } else {
+            None
+        }
+    }
+}
+
+/// The readings a worked result uses, by the values it was worked from.
+fn worked_from(op: &PlayerOperation) -> Vec<(Input, f64)> {
     match op {
-        PlayerOperation::CalculateIronFraction { residue_kg, .. } => Some(*residue_kg),
+        PlayerOperation::CalculateIronFraction { residue_kg, .. } => {
+            vec![(Input::Weighing, *residue_kg)]
+        }
         PlayerOperation::CalculatePhosphorusFraction {
             pyrophosphate_kg, ..
-        } => Some(*pyrophosphate_kg),
-        _ => None,
+        } => vec![(Input::Weighing, *pyrophosphate_kg)],
+        PlayerOperation::CalculateStillStages {
+            pot_fraction,
+            distillate_fraction,
+        } => vec![
+            (Input::SpiritStrength, *pot_fraction),
+            (Input::SpiritStrength, *distillate_fraction),
+        ],
+        _ => Vec::new(),
     }
 }
 
@@ -238,8 +266,8 @@ pub fn record_lineage(
     let mut state: BTreeMap<String, Material> = BTreeMap::new();
     let mut execution = fnv(FNV_START, &seed.to_le_bytes());
     let mut last = Material::empty();
-    // What each weighing so far weighed, by its value.
-    let mut weighings: Vec<(u64, Material)> = Vec::new();
+    // What each reading a result may be worked from read, by its value.
+    let mut inputs: Vec<(Input, u64, Material)> = Vec::new();
     let mut out = RecordLineage::default();
     for (index, step) in history.iter().enumerate() {
         let operation = json(&step.operation)?;
@@ -383,27 +411,33 @@ pub fn record_lineage(
                 read
             }
             OperationKind::Working => {
-                // The material of the weighing it is worked from (the newest
-                // of that value): a result's own vessel name does not say it
+                // The materials of the readings it is worked from (the newest
+                // of each value): a result's own vessel name does not say them
                 // (the iron and phosphorus results name the first glassware
-                // whatever set was used).
-                let weighed = worked_from(&step.operation).and_then(|kg| {
-                    weighings
-                        .iter()
-                        .rev()
-                        .find(|(bits, _)| *bits == kg.to_bits())
-                        .map(|(_, material)| material.clone())
-                });
+                // whatever set was used, a stage count names a calculation),
+                // and other samples may have been handled since.
+                let traced: Vec<Material> = worked_from(&step.operation)
+                    .into_iter()
+                    .filter_map(|(input, value)| {
+                        inputs
+                            .iter()
+                            .rev()
+                            .find(|(i, bits, _)| *i == input && *bits == value.to_bits())
+                            .map(|(_, _, material)| material.clone())
+                    })
+                    .collect();
                 let named: Vec<Material> = step
                     .report
                     .measurements
                     .iter()
                     .filter_map(|m| state.get(&m.vessel).cloned())
                     .collect();
-                match weighed {
-                    Some(material) => material,
-                    None if named.is_empty() => last.clone(),
-                    None => Material::joined(named),
+                if !traced.is_empty() {
+                    Material::joined(traced)
+                } else if named.is_empty() {
+                    last.clone()
+                } else {
+                    Material::joined(named)
                 }
             }
             OperationKind::Setup => Material::empty(),
@@ -424,8 +458,8 @@ pub fn record_lineage(
         }
         if !matches!(facts.kind, OperationKind::Working | OperationKind::Blank) {
             for m in &step.report.measurements {
-                if m.unit == chemifacta_lab::Unit::Kilogram {
-                    weighings.push((m.value.to_bits(), specimen.clone()));
+                if let Some(input) = Input::of(m) {
+                    inputs.push((input, m.value.to_bits(), specimen.clone()));
                 }
             }
         }

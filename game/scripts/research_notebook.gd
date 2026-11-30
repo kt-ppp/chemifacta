@@ -572,11 +572,19 @@ func _render_claims() -> void:
 	_render_claim_detail()
 
 
+## N2d.1: 「対照なし」 for a claim of rule version 2 (a screen with no claim
+## yet makes one); version 1 keeps its own wording.
+static func no_control_text(claim: Dictionary) -> String:
+	if not claim.is_empty() and str(claim.get("rules", "V1")) == "V1":
+		return str(TranslationServer.translate("research_notebook.render_controls.option"))
+	return str(TranslationServer.translate("study_column.no_control"))
+
+
 func _render_controls() -> void:
 	var kept: Variant = value(_control)
 	_control.clear()
-	add_option(_control, tr("research_notebook.render_controls.option"), null)
 	var claim := claim_by_id(selected_claim)
+	add_option(_control, no_control_text(claim), null)
 	if str(claim.get("rules", "V1")) == "V2":
 		# NOTE2d: the controls the validation of the chosen datum could take;
 		# the same run's blank is chosen for the player.

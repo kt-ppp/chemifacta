@@ -101,6 +101,7 @@ func n2d_predict(view: Control, value: float) -> void:
 func n2d_validate(view: Control, no_control: bool = false) -> void:
 	view.role.select(1)
 	view.role.item_selected.emit(1)
+	check(view.study_column.control.get_item_text(0) == tr("study_column.no_control"), "N2D a new claim's no-control choice: " + view.study_column.control.get_item_text(0))
 	if no_control:
 		view.study_column.control.select(0)
 		view.study_column.control.item_selected.emit(0)
@@ -236,6 +237,7 @@ func n2d_central(claim_id: int) -> void:
 	var roles: Array = []
 	for index in notebook_view._role.item_count: roles.append(notebook_view._role.get_item_text(index))
 	check(roles.has(tr("study_column.role_negative")) and roles.has(tr("study_column.role_positive")), "N2D the notebook offers the control roles: " + str(roles))
+	check(notebook_view._control.get_item_text(0) == tr("study_column.no_control"), "N2D the notebook's no-control choice: " + notebook_view._control.get_item_text(0))
 	var controls: ScrollContainer = notebook_view.find_child("ClaimControlsScroll", true, false)
 	for index in range(3): await process_frame
 	controls.ensure_control_visible(notebook_view._control)
@@ -452,18 +454,31 @@ func n2d_fertilizer() -> void:
 	await n2d_predict(panel, p2o5)
 	superphosphate.call()
 	await n2d_work(panel, panel.KEY, "a second superphosphate")
-	# The player picks the new superphosphate (the screen keeps the last).
+	# N2d.1: the analysis sample has moved to the new superphosphate, and
+	# the player's own choice stays after that.
 	var row: Dictionary = panel.analysis_sample_row
-	var newest := -1
+	var newest := ""
 	var number := -1
+	var older := -1
 	for index in row.items.size():
 		var id := str(row.items[index].get("id", ""))
-		if id.begins_with("fert-superphosphate-") and int(id.get_slice("-", 2)) > number:
-			newest = index
-			number = int(id.get_slice("-", 2))
-	check(newest >= 0, "N2D the new superphosphate is listed")
-	row.sources.select(newest)
-	row.sources.item_selected.emit(newest)
+		if id.begins_with("fert-superphosphate-"):
+			if int(id.get_slice("-", 2)) > number:
+				newest = id
+				number = int(id.get_slice("-", 2))
+	for index in row.items.size():
+		var id := str(row.items[index].get("id", ""))
+		if id.begins_with("fert-superphosphate-") and id != newest: older = index
+	var chosen: int = row.sources.selected
+	check(str(row.items[chosen].get("id", "")) == newest, "N2D the analysis sample moves to the new superphosphate: " + str(row.items[chosen]))
+	check(older >= 0, "N2D the first superphosphate is still listed")
+	row.sources.select(older)
+	row.sources.item_selected.emit(older)
+	panel.refresh()
+	await frames()
+	check(row.sources.selected == older, "N2D the player's choice of sample stays")
+	row.sources.select(chosen)
+	row.sources.item_selected.emit(chosen)
 	assay.call(true)
 	await n2d_work(panel, panel.KEY, "the second assay with a blank")
 	check(panel.find_child("AssayBlankTest", true, false) != null, "N2D fertilizer shows the blank")

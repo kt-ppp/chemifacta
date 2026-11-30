@@ -124,7 +124,7 @@ pub fn instrument_facts(id: &str) -> Option<InstrumentFacts> {
     use Technique as T;
     use chemifacta_lab::{
         ammonia_recovery as ammonia, chlor_alkali as salt, fertilizer, high_pressure as hp,
-        metallurgy, organic, preheater, rubber, soap, sulfuric_acid as acid,
+        metallurgy, nitric, organic, preheater, rubber, soap, sulfuric_acid as acid,
     };
     let mass = || physical("mass", T::Balance);
     let temperature = || physical("temperature", T::Thermometer);
@@ -143,6 +143,7 @@ pub fn instrument_facts(id: &str) -> Option<InstrumentFacts> {
         | "fert-balance"
         | "hp-balance"
         | "hp-analytical-balance"
+        | nitric::BALANCE
         | "organic-balance"
         | "petroleum-balance"
         | "recovery-balance"
@@ -153,19 +154,36 @@ pub fn instrument_facts(id: &str) -> Option<InstrumentFacts> {
         | "elec-thermometer"
         | "fert-thermometer"
         | "hp-thermometer"
+        | nitric::THERMOMETER
         | "organic-thermometer"
         | "petroleum-thermometer"
         | "rubber-thermometer" => temperature(),
         "petroleum-fire-tester" => physical("fire_point", T::Thermometer),
         "ph-meter" | "met-ph" | "recovery-ph" | "sulfuric-ph" => physical("ph", T::PhMeter),
         "volume-meter" | "recovery-volume" | "sulfuric-volume" | "elec-gas-burette" => volume(),
-        salt::BURETTE | fertilizer::BURETTE | hp::BURETTE | soap::BURETTE => volume(),
+        salt::BURETTE | fertilizer::BURETTE | hp::BURETTE | nitric::BURETTE | soap::BURETTE => {
+            volume()
+        }
         "hp-gas-meter" => physical("gas_volume", T::GasMeter),
         "hp-electricity-meter" => physical("electricity", T::EnergyMeter),
         "hp-steam-meter" => physical("steam", T::EnergyMeter),
         "elec-voltmeter" => physical("voltage", T::Voltmeter),
         "elec-ammeter" => physical("current", T::Ammeter),
         organic::HYDROMETER | "petroleum-hydrometer" => physical("specific_gravity", T::Hydrometry),
+        // HP1e: the nitric hydrometer reads a density; the strength worked
+        // from it and the titrated strengths stay apart.
+        nitric::HYDROMETER => physical("density", T::Hydrometry),
+        nitric::DENSITY_FRACTION => named("nitric_density_fraction", T::Hydrometry, &[]),
+        nitric::ACID_FRACTION => named(
+            "nitric_acid_fraction",
+            T::Titrimetry,
+            &[nitric::ACID_FRACTION],
+        ),
+        nitric::FREE_ACID_FRACTION => named(
+            "free_sulfuric_acid_fraction",
+            T::Titrimetry,
+            &[nitric::FREE_ACID_FRACTION],
+        ),
         organic::STRENGTH => named("ethanol_fraction", T::Hydrometry, &[]),
         organic::STAGES => named("still_stages", T::StageCalculation, &[]),
         "lime-testing-machine" => physical("strength", T::StrengthTester),

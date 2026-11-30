@@ -1146,6 +1146,7 @@ study_column.blank_note,空試験は、試料を入れずに同じ操作をし�
 study_column.blank_line,空試験　%s
 study_column.role_negative,陰性の対照
 study_column.role_positive,陽性の対照
+study_column.no_control,対照なし
 study_column.tolerance_limit,誤差上限は %s まで（器具の誤差の 5 倍か、予測の値の 10 %% の大きいほう）。
 hp_panel.name.empty_receiver,空の受け器
 research_notebook.build_ui.label,研究ノート
