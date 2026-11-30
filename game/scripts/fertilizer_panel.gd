@@ -6,6 +6,7 @@ extends PanelContainer
 ## in the sandbox each draft is requested as research work (`fertilizer`).
 
 const View = preload("res://scripts/research_notebook.gd")
+const StudyColumn = preload("res://scripts/study_column.gd")
 const InstrumentTheme = preload("res://themes/instrument.tres")
 const SavedText = preload("res://scripts/saved_text.gd")
 const Bar = preload("res://scripts/sandbox_bar.gd")
@@ -147,6 +148,7 @@ var draft_estimate: Label
 
 var records: VBoxContainer
 var study_line: Label
+var study_limits: Label
 var claim: LineEdit
 var predicted: SpinBox
 var predicted_label: Label
@@ -453,6 +455,7 @@ func _build_notebook(parent: Control) -> void:
 	study_line = View.label("", "NoteLabel", true)
 	study_line.name = "FertilizerStudy"
 	col.add_child(study_line)
+	study_limits = StudyColumn.limits_label(col, "FertilizerLimits")
 	claim = LineEdit.new()
 	claim.name = "ClaimStatement"
 	claim.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1215,7 +1218,7 @@ func link_evidence() -> Dictionary:
 		"reproduction":
 			if first == null:
 				return _notebook_result(NotebookWorkspace.failure(tr("research_notebook.link_selected_evidence.error_3")))
-			chosen = {"Reproduction": {"baseline": first}}
+			chosen = {"Reproduction": {"baseline": StudyColumn.reproduction_baseline(NotebookWorkspace.notebook, item)}}
 	return _notebook_result(NotebookWorkspace.notebook.link_evidence(int(item.id), {
 		"id": NotebookWorkspace.next_id(evidence),
 		"source": source.source,
@@ -1272,6 +1275,7 @@ func _render_records() -> void:
 		var stage := str(assessed.get("assessment", {}).get("stage", "Unobserved"))
 		study_line.text = str(View.STAGES.get(stage, "")) + "\n" + str(item.statement)
 	study_line.visible = not study_line.text.is_empty()
+	StudyColumn.render_limits(study_limits, notebook, item)
 
 
 # --- results & refresh --------------------------------------------------------

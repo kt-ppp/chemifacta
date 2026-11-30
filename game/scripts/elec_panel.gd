@@ -9,6 +9,7 @@ extends PanelContainer
 
 const KEY := "elec"
 const View = preload("res://scripts/research_notebook.gd")
+const StudyColumn = preload("res://scripts/study_column.gd")
 const Work = preload("res://scripts/research_panel_work.gd")
 const SavedText = preload("res://scripts/saved_text.gd")
 const Metallurgy = preload("res://scripts/metallurgy_panel.gd")
@@ -154,6 +155,7 @@ var predicted_label: Label
 var tolerance: SpinBox
 var role: OptionButton
 var study_line: Label
+var study_limits: Label
 var records: VBoxContainer
 
 var _working := false
@@ -565,6 +567,7 @@ func _build_notebook(parent: Control) -> void:
 	study_line = View.label("", "NoteLabel", true)
 	study_line.name = "ElecStage"
 	right.add_child(study_line)
+	study_limits = StudyColumn.limits_label(right, "ElecLimits")
 	right.add_child(HSeparator.new())
 	records = View.column(right)
 	records.name = "ElecRecords"
@@ -1014,7 +1017,7 @@ func link_evidence() -> Dictionary:
 			chosen = {"Validation": {"prediction": latest, "baseline": first, "control": null}}
 		"reproduction":
 			if first == null: return _notebook_result(NotebookWorkspace.failure(tr("research_notebook.link_selected_evidence.error_3")))
-			chosen = {"Reproduction": {"baseline": first}}
+			chosen = {"Reproduction": {"baseline": StudyColumn.reproduction_baseline(NotebookWorkspace.notebook, item)}}
 	return _notebook_result(NotebookWorkspace.notebook.link_evidence(int(item.id), {
 		"id": NotebookWorkspace.next_id(evidence), "source": source.source, "stance": "Supports",
 		"rationale": source.rationale, "role": chosen}))
@@ -1058,6 +1061,7 @@ func _render_records() -> void:
 		var stage := str(assessed.get("assessment", {}).get("stage", "Unobserved"))
 		study_line.text = str(View.STAGES.get(stage, "")) + "\n" + str(item.statement)
 	study_line.visible = not study_line.text.is_empty()
+	StudyColumn.render_limits(study_limits, notebook, item)
 
 
 # --- the bench ----------------------------------------------------------------

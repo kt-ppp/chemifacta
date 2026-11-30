@@ -1269,3 +1269,190 @@ fn reproduction_cannot_compare_a_different_reading_in_the_same_procedure() {
             .contains(&EvidenceLimitation::ObservableMismatch)
     );
 }
+
+/// NOTE2b: the limitations no test named, each on its own. `last` is the
+/// explanation of the evidence just linked.
+fn last_limits(notebook: &Notebook) -> Vec<EvidenceLimitation> {
+    notebook
+        .assess_claim(ClaimId(1))
+        .unwrap()
+        .explanations
+        .last()
+        .unwrap()
+        .limitations
+        .clone()
+}
+
+/// A candidate claim with a prior prediction and one more record of another
+/// method, ready to be linked as a validation.
+fn to_validate(white: bool) -> Notebook {
+    let mut notebook = candidate();
+    notebook
+        .register_prediction(ClaimId(1), white_prediction(1))
+        .unwrap();
+    let mut record = observed_record(2, 2, "a-2", white, 0.001);
+    record.metadata.method = "別の識別方法".into();
+    notebook.insert_record(record).unwrap();
+    notebook
+}
+
+fn validation(id: u64, baseline: u64, stance: Stance, control: Option<ControlCheck>) -> Evidence {
+    evidence(
+        id,
+        2,
+        DatumRef::Observation(0),
+        stance,
+        EvidenceRole::Validation {
+            prediction: PredictionId(1),
+            baseline: EvidenceId(baseline),
+            control,
+        },
+    )
+}
+
+#[test]
+fn evidence_and_baseline_that_do_not_support_are_named() {
+    let mut notebook = to_validate(true);
+    notebook
+        .link_evidence(ClaimId(1), validation(2, 1, Stance::Related, None))
+        .unwrap();
+    assert_eq!(last_limits(&notebook), [EvidenceLimitation::NotSupporting]);
+    assert_eq!(
+        notebook.assess_claim(ClaimId(1)).unwrap().stage,
+        KnowledgeStage::Candidate
+    );
+    let mut notebook = to_validate(true);
+    notebook
+        .link_evidence(
+            ClaimId(1),
+            evidence(
+                2,
+                1,
+                DatumRef::Measurement(0),
+                Stance::Related,
+                EvidenceRole::Observation,
+            ),
+        )
+        .unwrap();
+    notebook
+        .link_evidence(ClaimId(1), validation(3, 2, Stance::Supports, None))
+        .unwrap();
+    assert_eq!(
+        last_limits(&notebook),
+        [EvidenceLimitation::BaselineNotSupporting]
+    );
+}
+
+#[test]
+fn a_result_unlike_the_prediction_is_a_mismatch() {
+    let mut notebook = to_validate(false);
+    notebook
+        .link_evidence(ClaimId(1), validation(2, 1, Stance::Supports, None))
+        .unwrap();
+    assert_eq!(
+        last_limits(&notebook),
+        [EvidenceLimitation::PredictionMismatch]
+    );
+}
+
+#[test]
+fn a_control_that_does_not_fit_is_named() {
+    let mut notebook = candidate();
+    notebook
+        .register_prediction(ClaimId(1), white_prediction(1))
+        .unwrap();
+    notebook
+        .insert_record(observed_record(2, 2, "a-2", true, 0.001))
+        .unwrap();
+    notebook
+        .insert_record(observed_record(3, 2, "blank", true, 0.001))
+        .unwrap();
+    // The blank was meant to show nothing but shows the precipitate.
+    let control = ControlCheck {
+        source: reference(3, DatumRef::Observation(0)),
+        expected: ExpectedOutcome::Observation(ObservationKind::NoVisibleChange),
+    };
+    notebook
+        .link_evidence(
+            ClaimId(1),
+            validation(2, 1, Stance::Supports, Some(control)),
+        )
+        .unwrap();
+    assert_eq!(
+        last_limits(&notebook),
+        [
+            EvidenceLimitation::InvalidControl,
+            EvidenceLimitation::SameMethodWithoutValidControl
+        ]
+    );
+}
+
+#[test]
+fn a_claim_without_a_hypothesis_says_so_and_stays_observed() {
+    let mut notebook = to_validate(true);
+    notebook
+        .link_evidence(ClaimId(1), validation(2, 1, Stance::Supports, None))
+        .unwrap();
+    notebook.set_hypothesis(ClaimId(1), None).unwrap();
+    assert_eq!(last_limits(&notebook), [EvidenceLimitation::NoHypothesis]);
+    assert_eq!(
+        notebook.assess_claim(ClaimId(1)).unwrap().stage,
+        KnowledgeStage::Observed
+    );
+}
+
+#[test]
+fn a_repeat_in_another_unit_is_a_unit_mismatch() {
+    let mut notebook = verified();
+    let mut record = observed_record(4, 2, "a-3", true, 0.001);
+    record.steps[0].report.measurements[0].unit = Unit::CubicMetre;
+    notebook.insert_record(record).unwrap();
+    notebook
+        .link_evidence(
+            ClaimId(1),
+            evidence(
+                4,
+                4,
+                DatumRef::Measurement(0),
+                Stance::Supports,
+                EvidenceRole::Reproduction {
+                    baseline: EvidenceId(3),
+                },
+            ),
+        )
+        .unwrap();
+    assert_eq!(last_limits(&notebook), [EvidenceLimitation::UnitMismatch]);
+}
+
+#[test]
+fn a_pilot_needs_a_pilot_record_after_reproduced_laboratory_work() {
+    let mut notebook = verified();
+    notebook
+        .register_prediction(ClaimId(1), white_prediction(2))
+        .unwrap();
+    notebook
+        .insert_record(observed_record(4, 3, "pilot", true, 0.001))
+        .unwrap();
+    notebook
+        .link_evidence(
+            ClaimId(1),
+            evidence(
+                4,
+                4,
+                DatumRef::Observation(0),
+                Stance::Supports,
+                EvidenceRole::RecoveryPilot {
+                    prediction: PredictionId(2),
+                    baseline: EvidenceId(2),
+                },
+            ),
+        )
+        .unwrap();
+    let limits = last_limits(&notebook);
+    for wanted in [
+        EvidenceLimitation::ReproducibilityRequired,
+        EvidenceLimitation::PilotRecordRequired,
+    ] {
+        assert!(limits.contains(&wanted), "{wanted:?} in {limits:?}");
+    }
+}

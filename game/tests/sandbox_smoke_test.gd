@@ -256,6 +256,7 @@ func run() -> void:
 	if part("dyeing"): await dyeing()
 	if part("hp"): await high_pressure()
 	if part("rubber"): await rubber()
+	if part("note2"): await note2()
 	if part("ui4"): await ui4()
 	if part("ui3"): await ui3()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
@@ -3102,6 +3103,101 @@ func rubber() -> void:
 	check(loaded.get("ok", false), "POLY1b-2 a save without the bench loads: " + str(loaded.get("error", "")))
 	check(workspace.ensure_rubber().get_state().get("bench") == null, "POLY1b-2 it starts with a new bench")
 	screen.get_parent().queue_free()
+	await frames()
+
+
+## The hypothesis written on the research notebook screen itself.
+func note2_hypothesis(claim_id: int, text: String) -> void:
+	await navigate("research_notebook")
+	var notebook_view: Control = current_scene
+	var button: Button = notebook_view.find_child("Claim_%d" % claim_id, true, false)
+	check(button != null, "NOTE2 the notebook lists the claim")
+	if button == null: return
+	button.pressed.emit()
+	notebook_view._hypothesis.text = text
+	var pressed := false
+	for node in notebook_view.find_children("*", "Button", true, false):
+		var save := node as Button
+		if save.text == tr("research_notebook.build_ui.text_8"):
+			save.pressed.emit()
+			pressed = true
+			break
+	check(pressed, "NOTE2 the hypothesis button is pressed")
+	await frames()
+
+
+## NOTE2b (docs/research/NOTE2b.md): through the screens only — the high-
+## pressure bench's column and the notebook screen — a claim is verified and
+## then reproduced; the column says why evidence does not count yet.
+func note2() -> void:
+	PanelWork = load("res://scripts/research_panel_work.gd")
+	sandbox.research_time = true
+	sandbox.background_compute = false
+	workspace.high_pressure = null
+	await navigate("lab_bench")
+	check(BenchMenu.choose(current_scene, "OpenHighPressure"), "NOTE2 the high-pressure screen opens")
+	await frames()
+	var view: Control = current_scene.find_child("HighPressurePanel", true, false)
+	if view == null: return
+	hp1c_press(view, "HpBurn")
+	hp1c_press(view, "HpDry")
+	await hp1c_work(view, "synthesis gas")
+	view.select_tab("synthesis")
+	hp1c_choose(view, "compress", tr("hp_panel.name.dried"), "the synthesis gas")
+	hp1c_press(view, "HpCompress")
+	view.dry_agent.select(0)
+	view.dry_agent_g.value = 50.0
+	view.select_tab("source")
+	hp1c_choose(view, "dry", tr("hp_panel.name.pressed"), "the pressed gas to be made")
+	hp1c_press(view, "HpDry")
+	view.select_tab("synthesis")
+	hp1c_press(view, "HpSynthesis")
+	view.select_tab("analysis")
+	hp1c_press(view, "HpTitrate")
+	await hp1c_work(view, "a run and its titration")
+	view.claim.text = "note2 off-gas ammonia"
+	check(view.create_claim().get("ok", false), "NOTE2 claim created")
+	check(view.link_evidence().get("ok", false), "NOTE2 baseline linked: " + view.status.text)
+	var limits: Label = view.find_child("HpLimits", true, false)
+	check(limits != null and limits.visible and limits.text == "△ " + tr("research_notebook.reasons.no_hypothesis"), "NOTE2 the column says a hypothesis is missing: " + (limits.text if limits != null else ""))
+	var measured := 0.0
+	for entry: Dictionary in view._bench().get("batches", [])[0].entries:
+		for reading: Dictionary in entry.readings:
+			if str(reading.instrument) == "hp-ammonia-fraction": measured = float(reading.value) * 100.0
+	view.predicted.value = snappedf(measured, 0.1)
+	view.tolerance.value = 1.0
+	check(view.predict().get("ok", false), "NOTE2 prediction registered")
+	var claim_id: int = view._claim_id()
+	view.get_parent().queue_free()
+	await note2_hypothesis(claim_id, "the off-gas of one run reads the same")
+	await navigate("lab_bench")
+	check(BenchMenu.choose(current_scene, "OpenHighPressure"), "NOTE2 the high-pressure screen reopens")
+	await frames()
+	view = current_scene.find_child("HighPressurePanel", true, false)
+	if view == null: return
+	check(view._claim_id() == claim_id, "NOTE2 the screen keeps its claim")
+	# A titration of its own verifies the prediction.
+	view.select_tab("analysis")
+	hp1c_press(view, "HpTitrate")
+	await hp1c_work(view, "a titration of its own")
+	view.role.select(1)
+	check(view.link_evidence().get("ok", false), "NOTE2 validation linked: " + view.status.text)
+	var stage := func() -> String: return str(workspace.notebook.assess_claim(claim_id).get("assessment", {}).get("stage", ""))
+	check(stage.call() == "Verified", "NOTE2 verified through the screens: " + JSON.stringify(workspace.notebook.assess_claim(claim_id).get("assessment", {})))
+	limits = view.find_child("HpLimits", true, false)
+	check(limits != null and not limits.visible, "NOTE2 nothing holds the validation back: " + (limits.text if limits != null else ""))
+	# And again: the screen compares the repeat with the validation.
+	hp1c_press(view, "HpTitrate")
+	await hp1c_work(view, "the titration again")
+	view.role.select(2)
+	check(view.link_evidence().get("ok", false), "NOTE2 reproduction linked: " + view.status.text)
+	var evidence: Array = view._claim().get("evidence", {}).values()
+	evidence.sort_custom(func(a: Dictionary, b: Dictionary): return int(a.id) < int(b.id))
+	check(int(evidence.back().role.Reproduction.baseline) == int(evidence[1].id), "NOTE2 the reproduction compares with the validation: " + JSON.stringify(evidence.back().role))
+	check(stage.call() == "Reproducible", "NOTE2 reproduced through the screens: " + JSON.stringify(workspace.notebook.assess_claim(claim_id).get("assessment", {})))
+	check(view.study_line.text.begins_with(str(view.View.STAGES.get("Reproducible", "?"))), "NOTE2 the column shows the stage")
+	view.role.select(0)
+	view.get_parent().queue_free()
 	await frames()
 
 
