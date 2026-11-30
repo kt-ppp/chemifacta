@@ -11,7 +11,8 @@ extends SceneTree
 ##   depot's acid strength among them), the lamp oil, wax and naphtha markets and
 ##   sales, and the kerosene below the standard kept apart and burned
 ## - PET1d-2: the port tank's crude and lamp oil sent home through the planet
-##   screen, and a home refinery on the brought crude
+##   screen, and a home refinery on the brought crude (PET1d-2.1: named by
+##   its region, after the home comparison on the port's crude)
 ## - 「頁岩の乾留工場」 on the hills' cannel coal: its form and day rows
 ## - the map's ▤ ▦ and legend
 ## With an output directory argument, saves the `pet1d-*.png` screenshots.
@@ -27,7 +28,7 @@ const PORT_RING := Vector2(33153, 25000)
 const PORT_COAL := Vector2(10250, 14750)
 const CANNEL := Vector2(12500, 39000)
 const SHALE := Vector2(35500, 10250)
-const SHOTS := 14
+const SHOTS := 15
 var checks := 0
 var failures := 0
 var output := ""
@@ -74,14 +75,8 @@ func visible_text(node: Node) -> String:
 
 func clean(node: Node, where: String) -> void:
 	var text := visible_text(node)
-	for token in ["RUST_", "works.", "regional_inventory.", "location_study.", "petroleum_lab.", "factory_operation.", "pet.", "no_crude", "no_wash", "no_soda", "no_quicklime", "soda_ash", "lamp_oil", "retort_oil", "{", "%s", "%d", "%%"]:
+	for token in ["TODO", "crude_2", "RUST_", "works.", "regional_inventory.", "location_study.", "petroleum_lab.", "factory_operation.", "pet.", "no_crude", "no_wash", "no_soda", "no_quicklime", "soda_ash", "lamp_oil", "retort_oil", "{", "%s", "%d", "%%"]:
 		check(not text.contains(token), where + " shows no internal text " + token)
-	# The only placeholders are the brought crude's names (not designed yet).
-	for line: String in text.split("\n"):
-		var rest := line
-		for item: String in ["works.item.crude_paraffinic", "works.item.crude_naphthenic", "works.item.crude_sour_heavy"]:
-			rest = rest.replace(tr(item), "")
-		check(not rest.contains("TODO"), where + " shows no TODO: " + line)
 
 
 func shot(file_name: String) -> void:
@@ -394,6 +389,7 @@ func refinery_flow() -> int:
 	var stage: Dictionary = view.result.get(view.stage_key, {})
 	check(stage.get("best_id") != null, "the lamp oil comparison has a best site: " + str(stage.get("unestimated_reason")))
 	var shown := visible_text(view)
+	check(not shown.contains(tr("location_study.petroleum.note_other_regions")), "the port alone has crude")
 	check(shown.contains(tr("location_study.petroleum.per_t_lamp_oil")), "per tonne of lamp oil")
 	check(shown.contains(tr("location_study.build_details.refinery_button")), "the refinery button")
 	await shot("pet1d-compare-lamp.png")
@@ -585,6 +581,14 @@ func sentences() -> void:
 			check(cut.size() == 1 and str(cut[0][0]) == tr(str(short[limit])), "reduced day sentence %s %s: %s" % [entry[0], limit, str(cut)])
 	var strength: String = tr("works.refinery.acid_strength") % "64.5"
 	check(strength.contains("64.5 %") and strength.contains("74 %") and not strength.contains("%%"), "the strength sentence: " + strength)
+	# PET1d-2.1: the causticized soda ash and quicklime.
+	var day := {"crude_t": 2.0, "lamp_passes": true, "lamp_oil_kg": 1080.0, "own_fuel_t": 0.1, "coal_t": 0.0, "soda_ash_kg": 1.8, "quicklime_kg": 1.0}
+	var shown_rows := {}
+	for line: Array in panel_script.refinery_lines({"last": {"refinery": day}}):
+		shown_rows[str(line[0])] = tr(str(line[1])) % line[2]
+	for entry: Array in [["WorksRefinerySodaAsh_%d", "works.refinery.soda_ash_line"], ["WorksRefineryQuicklime_%d", "works.refinery.quicklime_line"]]:
+		var row := str(shown_rows.get(str(entry[0]), ""))
+		check(row.begins_with(tr(str(entry[1])).get_slice("%", 0)) and row.ends_with(tr(str(entry[1])).get_slice("%s", 1)), "the causticized " + str(entry[1]) + ": " + str(shown_rows))
 	# The depot's strength shows while a refinery waits.
 	var waiting: Array = panel_script.refinery_lines({"wash_acid_percent": 64.5})
 	check(waiting.size() == 1 and str(waiting[0][0]) == "WorksRefineryDepotAcid_%d" and str(waiting[0][2][0]) == "64.5", "the strength alone: " + str(waiting))
@@ -634,6 +638,27 @@ func _send_home(planet_view: Control, matches: Callable, kg: float, label: Strin
 	return int(quote.days)
 
 
+## PET1d-2.1: home has no oil, so its comparison takes the port's analysed
+## crude, notes the freight between regions, and its build form takes that
+## crude before it is brought.
+func home_comparison(crude_name: String) -> void:
+	check(region.set_region(1).get("ok", false), "show region 1")
+	var view: Control = await study("petroleum_lamp_oil")
+	var stage: Dictionary = view.result.get(view.stage_key, {})
+	if not check(stage.get("best_id") != null, "home compares on the port's crude: " + str(stage.get("unestimated_reason"))): return
+	var shown := visible_text(view)
+	check(shown.contains(tr("location_study.petroleum.note_other_regions")), "the other regions' note")
+	check(str(view.selected().get("stored", "")) == "crude_2_paraffinic", "its crude is the port's: " + str(view.selected()))
+	await shot("pet1d-compare-home.png")
+	view.request_petroleum_build()
+	await settle(10)
+	var panel: VBoxContainer = current_scene.works_panel
+	if not check(panel != null and str(panel.current_kind()) == "refinery", "the home refinery form"): return
+	var source := panel.refinery.source as OptionButton
+	check(str(panel.View.value(source)) == "crude_2_paraffinic" and source.get_item_text(source.selected) == crude_name, "the form takes it: " + source.get_item_text(source.selected))
+	check(region.set_region(PORT).get("ok", false), "back to the port")
+
+
 func transport_flow(refinery_id: int) -> void:
 	var session: RefCounted = sandbox.session
 	check(region.set_region(PORT).get("ok", false), "show the port")
@@ -643,6 +668,8 @@ func transport_flow(refinery_id: int) -> void:
 		_advance(session, 1)
 	var tank: Dictionary = session.call("works_in", region.session, PORT).get("crude_sources", {}).get("tanks", [{}])[0]
 	if not check(float(tank.get("kg", 0.0)) >= 2000.0 and _store_kg(session, "lamp_oil") >= 500.0, "crude in the tank and lamp oil in the port: " + str(tank)): return
+	var crude_name: String = tr("works.item.crude_from") % region.region_name(PORT)
+	await home_comparison(crude_name)
 	await screen("planet")
 	var planet_view: Control = current_scene
 	var tank_label := tr("works.refinery.source_tank").get_slice("%", 0)
@@ -653,7 +680,7 @@ func transport_flow(refinery_id: int) -> void:
 	session.call("pause_works_in", region.session, PORT, refinery_id)
 	_advance(session, maxi(days, lamp_days))
 	check(region.set_region(1).get("ok", false), "show region 1")
-	var crude := _store_kg(session, "crude_paraffinic")
+	var crude := _store_kg(session, "crude_2_paraffinic")
 	check(absf(crude - 2000.0) < 0.001, "the crude arrived: %f kg" % crude)
 	check(_store_kg(session, "lamp_oil") >= 500.0 - 0.001, "the lamp oil arrived")
 	# Beside the electrolysis works, which the roads reach.
@@ -663,9 +690,9 @@ func transport_flow(refinery_id: int) -> void:
 	if not check(not cells.is_empty(), "region 1's electrolysis works"): return
 	var site := _land_near(session, Vector2(float(cells.x_m), float(cells.z_m)) + Vector2(250, 250))
 	var form: VBoxContainer = await _open_form(site, "refinery")
-	check(str(form.View.value(form.refinery.source)) == "crude_paraffinic", "the brought crude is the form's source: " + str(form.View.value(form.refinery.source)))
+	check(str(form.View.value(form.refinery.source)) == "crude_2_paraffinic", "the brought crude is the form's source: " + str(form.View.value(form.refinery.source)))
 	var source := form.refinery.source as OptionButton
-	check(source.get_item_text(source.selected) == tr("works.item.crude_paraffinic"), "named by its item")
+	check(source.get_item_text(source.selected) == crude_name, "named by its region: " + source.get_item_text(source.selected))
 	(form.refinery.rate as SpinBox).value = 1.0
 	form.requote()
 	await settle()
@@ -678,9 +705,10 @@ func transport_flow(refinery_id: int) -> void:
 		record = _record(session, id, "refinery")
 		if float(record.get("lamp_oil_kg", 0.0)) > 100.0: break
 	check(float(record.get("lamp_oil_kg", 0.0)) > 100.0 and bool(record.get("lamp_passes", false)), "the home refinery ran on it: " + JSON.stringify(_works_by_id(session, id)))
-	check(_store_kg(session, "crude_paraffinic") < crude - 100.0, "its crude is used")
+	check(_store_kg(session, "crude_2_paraffinic") < crude - 100.0, "its crude is used")
 	var inv: VBoxContainer = await _details(id)
-	check(str(inv.View.value(inv.find_child("WorksRefinery_%dSource" % id, true, false))) == "crude_paraffinic", "the built works keeps its source")
+	check(str(inv.View.value(inv.find_child("WorksRefinery_%dSource" % id, true, false))) == "crude_2_paraffinic", "the built works keeps its source")
+	check(visible_text(inv).contains(crude_name), "the warehouse names it: " + crude_name)
 	await show_rows(inv, "WorksRefinerySize_%d" % id, "WorksRefineryDepotAcid_%d" % id)
 	clean(inv, "home refinery")
 	await shot("pet1d-brought-crude.png")

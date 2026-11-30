@@ -12,14 +12,8 @@ use chemifacta_economy::regional::works::{
     self, CrudeSource, Cut, PetroleumWorksSettings, RefineryInput, ShaleRetortInput, Works,
     WorksQuote, WorksRefusal, WorksSettings,
 };
-use chemifacta_planet::{PetroleumComparison, PetroleumStudy, RegionNumber};
-use chemifacta_world::{BedKind, CrudeFamily};
-
-const CRUDE_FAMILIES: [CrudeFamily; 3] = [
-    CrudeFamily::Paraffinic,
-    CrudeFamily::Naphthenic,
-    CrudeFamily::SourHeavy,
-];
+use chemifacta_planet::{PetroleumComparison, PetroleumStudy, RegionNumber, World};
+use chemifacta_world::BedKind;
 
 fn code_refusal(r: WorksRefusal) -> MineRefusal {
     MineRefusal::Code(json!({"code": r.code()}))
@@ -48,12 +42,10 @@ fn refinery_arg(
     let source = match source.to_string().as_str() {
         "retort_oil" => CrudeSource::RetortOil,
         "tank" => CrudeSource::Tank(u64::try_from(tank).map_err(|_| refuse())?),
-        item => CrudeSource::Stored(
-            CRUDE_FAMILIES
-                .into_iter()
-                .find(|&f| works::crude_item(f) == item)
-                .ok_or_else(refuse)?,
-        ),
+        item => {
+            let (origin, family) = works::crude_item_parts(item).ok_or_else(refuse)?;
+            CrudeSource::Stored { origin, family }
+        }
     };
     let cuts = cuts
         .to_string()
@@ -91,7 +83,11 @@ fn refinery_view(input: &RefineryInput) -> Value {
     let (source, tank) = match input.source {
         CrudeSource::Tank(id) => ("tank", Some(id)),
         CrudeSource::RetortOil => ("retort_oil", None),
-        CrudeSource::Stored(family) => (works::crude_item(family), None),
+        // A form's input always names an item of the table.
+        CrudeSource::Stored { origin, family } => (
+            works::crude_item(origin, family).unwrap_or("retort_oil"),
+            None,
+        ),
     };
     json!({
         "source": source,
@@ -200,8 +196,9 @@ pub(super) fn limits() -> Value {
 
 /// The region's crude sources: its wells and tanks (by well id, at the
 /// well's position, with the crude held), the retort oil held and the crude
-/// brought from other regions (PET1d-2).
-pub(super) fn sources_view(industry: &RegionalIndustry) -> Result<Value, String> {
+/// brought from other regions (PET1d-2), with the names of every region's
+/// crude (PET1d-2.1; a refinery may keep one it has used up).
+pub(super) fn sources_view(planet: &World, industry: &RegionalIndustry) -> Result<Value, String> {
     let works = industry.petroleum_works();
     let mut tanks: std::collections::BTreeMap<u64, (u32, u32, u64)> = works
         .wells()
@@ -212,15 +209,23 @@ pub(super) fn sources_view(industry: &RegionalIndustry) -> Result<Value, String>
         tanks.insert(id, (t.position.x_m, t.position.z_m, t.grams));
     }
     let mut stored = Vec::new();
-    for family in CRUDE_FAMILIES {
-        let item = works::crude_item(family);
+    let mut names = serde_json::Map::new();
+    for (origin, family, item) in works::CRUDE_ITEMS {
         let kg = industry.works_item_kg(item).map_err(err)?;
+        if kg <= 0.0 && !planet.regions().contains_key(&origin) {
+            continue;
+        }
+        let Some(name) = crate::planet_view::crude_name(planet, origin, family) else {
+            continue;
+        };
         if kg > 0.0 {
             stored.push(json!({"item": item, "kg": kg}));
         }
+        names.insert(item.to_owned(), json!(name));
     }
     Ok(json!({
         "stored_crude": stored,
+        "crude_names": names,
         "tanks": tanks.into_iter().map(|(id, (x_m, z_m, grams))| json!({
             "tank": id, "x_m": x_m, "z_m": z_m, "kg": grams as f64 / 1000.0,
         })).collect::<Vec<_>>(),
@@ -228,9 +233,15 @@ pub(super) fn sources_view(industry: &RegionalIndustry) -> Result<Value, String>
     }))
 }
 
-/// The location study's sites; `wells`: the well on each borehole, whose
-/// tank a refinery built from a lamp oil estimate takes.
-fn stage_view(c: &PetroleumComparison, wells: &std::collections::BTreeMap<u32, u64>) -> Value {
+/// The location study's sites of region `shown`; `wells`: the well on each
+/// of its boreholes, whose tank a refinery built from a lamp oil estimate
+/// takes. An estimate from another region's crude gives that crude's item,
+/// which a refinery built from it takes once brought.
+fn stage_view(
+    c: &PetroleumComparison,
+    shown: RegionNumber,
+    wells: &std::collections::BTreeMap<u32, u64>,
+) -> Value {
     let sites: Vec<Value> = c
         .sites
         .iter()
@@ -266,8 +277,13 @@ fn stage_view(c: &PetroleumComparison, wells: &std::collections::BTreeMap<u32, u
                         "capital": group("capital"),
                     },
                     "source": e.source,
-                    "tank": (c.study == PetroleumStudy::LampOil)
+                    "source_region": e.source_region,
+                    "transit_days": e.transit_days,
+                    "tank": (c.study == PetroleumStudy::LampOil && e.source_region == shown)
                         .then(|| wells.get(&e.source))
+                        .flatten(),
+                    "stored": (e.source_region != shown)
+                        .then(|| e.family.and_then(|f| works::crude_item(e.source_region, f)))
                         .flatten(),
                     "petroleum": {"t_per_day": e.grams_per_day as f64 / 1e6},
                     "transport": e.legs.iter().map(|l| json!({
@@ -284,7 +300,11 @@ fn stage_view(c: &PetroleumComparison, wells: &std::collections::BTreeMap<u32, u
             }
         })
         .collect();
-    json!({"sites": sites, "unestimated_reason": c.unestimated.map(|u| u.code())})
+    json!({
+        "sites": sites,
+        "other_regions": c.other_regions,
+        "unestimated_reason": c.unestimated.map(|u| u.code()),
+    })
 }
 
 fn built_view(
@@ -542,7 +562,7 @@ impl EconomySession {
                     PetroleumStudy::ShaleOil => planet.compare_shale_oil_sites(n),
                 }
                 .map_err(planet_error)?;
-                let stage = stage_view(&c, &wells);
+                let stage = stage_view(&c, n, &wells);
                 Ok(json!({
                     "ok": true,
                     "region": n,
