@@ -659,8 +659,8 @@ fn lineage_is_deterministic_and_renumbers_containers() {
 fn every_instrument_is_in_the_table() {
     use chemifacta_lab::{
         ammonia_recovery as ammonia, chlor_alkali, dyeing, electro, fertilizer, glass,
-        high_pressure, lime, metallurgy, organic, petroleum, preheater, rubber, salt_lake, soap,
-        sulfuric_acid as acid,
+        high_pressure, lime, metallurgy, nitric, organic, petroleum, preheater, rubber, salt_lake,
+        soap, sulfuric_acid as acid,
     };
     let labs = [
         acid::sulfuric_lab(1).unwrap().record(),
@@ -679,6 +679,7 @@ fn every_instrument_is_in_the_table() {
         lime::lime_lab(1).unwrap().record(),
         metallurgy::metallurgy_lab(1).unwrap().record(),
         metallurgy::metallurgy_panel_lab(1).unwrap().record(),
+        nitric::nitric_lab(1).unwrap().record(),
         organic::organic_lab(1).unwrap().record(),
         petroleum::petroleum_lab(1).unwrap().record(),
         rubber::rubber_lab(1).unwrap().record(),
@@ -1195,6 +1196,75 @@ fn a_second_assay_is_another_sample() {
     let record = NotebookRecord::from_lab(&lab.record(), metadata(1, 1)).unwrap();
     let lineage = record.lineage.as_ref().unwrap();
     let [first, second] = [calculated[0], calculated[1]].map(|i| &lineage.steps[&i]);
+    assert!(
+        first.independent(second) && !first.same_sample(second),
+        "{first:?} {second:?}"
+    );
+}
+
+/// N2d.1: a stage count belongs to the pot and head samples whose strength
+/// readings it uses, even when another sample was handled in between.
+#[test]
+fn a_stage_count_follows_its_strength_readings() {
+    use chemifacta_core::organic_still::binary::{RefluxSettings, StillKind};
+    use chemifacta_lab::organic;
+    let mut lab = organic::organic_lab(7).unwrap();
+    let strength = |lab: &mut Lab, lot: &str| {
+        lab.execute(Operation::MeasureSpiritStrength { lot: lot.into() })
+            .unwrap()
+            .measurements
+            .iter()
+            .find(|m| m.instrument == organic::STRENGTH)
+            .unwrap()
+            .value
+    };
+    let (mut heads, mut counts) = (Vec::new(), Vec::new());
+    for flask in ["wash-1", "wash-2"] {
+        for (from, mass_kg) in [(organic::ETHANOL, 0.05), (organic::WATER, 0.95)] {
+            lab.execute(Operation::PourOrganic {
+                from: from.into(),
+                to: flask.into(),
+                mass_kg,
+            })
+            .unwrap();
+        }
+        let pot = strength(&mut lab, flask);
+        let sample = format!("{flask}-head");
+        lab.execute(Operation::SampleAtTotalReflux {
+            charge: flask.into(),
+            sample: sample.clone(),
+            settings: RefluxSettings {
+                still: StillKind::FractionatingColumn,
+                sample_kg: 0.01,
+                reflux_s: 1800.0,
+                pressure_pa: 101_325.0,
+            },
+        })
+        .unwrap();
+        let head = strength(&mut lab, &sample);
+        heads.push(lab.record().steps.len() - 1);
+        // Something else is handled before the stages are worked out.
+        lab.execute(Operation::ObserveOrganic {
+            lot: organic::TAR.into(),
+        })
+        .unwrap();
+        lab.execute(Operation::CalculateStillStages {
+            pot_fraction: pot,
+            distillate_fraction: head,
+        })
+        .unwrap();
+        counts.push(lab.record().steps.len() - 1);
+    }
+    let record = NotebookRecord::from_lab(&lab.record(), metadata(1, 1)).unwrap();
+    let lineage = record.lineage.as_ref().unwrap();
+    for (head, count) in heads.iter().zip(&counts) {
+        let (head, count) = (&lineage.steps[head], &lineage.steps[count]);
+        assert!(
+            count.same_sample(head) && !count.stocks.contains(organic::TAR),
+            "{head:?} {count:?}"
+        );
+    }
+    let [first, second] = [counts[0], counts[1]].map(|i| &lineage.steps[&i]);
     assert!(
         first.independent(second) && !first.same_sample(second),
         "{first:?} {second:?}"

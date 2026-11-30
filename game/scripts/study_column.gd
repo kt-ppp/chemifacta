@@ -409,8 +409,8 @@ func _render_control(chosen_role: String) -> void:
 	_control_box.visible = chosen_role == "validation"
 	control.clear()
 	if not _control_box.visible: return
-	View.add_option(control, _t("research_notebook.render_controls.option"), null)
 	var item := claim_item()
+	View.add_option(control, View.no_control_text(item), null)
 	var picked: Variant = View.value(reading)
 	var latest: Variant = latest_prediction(item) if not item.is_empty() else null
 	var automatic := 0
