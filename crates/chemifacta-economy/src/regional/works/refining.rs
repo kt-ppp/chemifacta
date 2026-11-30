@@ -74,18 +74,46 @@ pub enum CrudeSource {
     Tank(u64),
     /// 「倉庫の乾留の粗油」
     RetortOil,
-    /// PET1d-2: the warehouse's crude of a family, brought from another
-    /// region's tank.
-    Stored(CrudeFamily),
+    /// PET1d-2: the warehouse's crude brought from region `origin`'s tanks.
+    Stored { origin: u32, family: CrudeFamily },
 }
 
-/// PET1d-2: the warehouse item a family's crude travels and waits as.
-pub fn crude_item(family: CrudeFamily) -> &'static str {
-    match family {
-        CrudeFamily::Paraffinic => CRUDE_PARAFFINIC,
-        CrudeFamily::Naphthenic => CRUDE_NAPHTHENIC,
-        CrudeFamily::SourHeavy => CRUDE_SOUR_HEAVY,
-    }
+/// PET1d-2.1: crude brought from another region's tank, one warehouse item
+/// for each region of origin and family: (origin, family, item). The refinery
+/// distils each family by its own table; the screens name an item by its
+/// region of origin, not by its family.
+pub const CRUDE_ITEMS: [(u32, CrudeFamily, &str); 18] = [
+    (1, CrudeFamily::Paraffinic, "crude_1_paraffinic"),
+    (1, CrudeFamily::Naphthenic, "crude_1_naphthenic"),
+    (1, CrudeFamily::SourHeavy, "crude_1_sour_heavy"),
+    (2, CrudeFamily::Paraffinic, "crude_2_paraffinic"),
+    (2, CrudeFamily::Naphthenic, "crude_2_naphthenic"),
+    (2, CrudeFamily::SourHeavy, "crude_2_sour_heavy"),
+    (3, CrudeFamily::Paraffinic, "crude_3_paraffinic"),
+    (3, CrudeFamily::Naphthenic, "crude_3_naphthenic"),
+    (3, CrudeFamily::SourHeavy, "crude_3_sour_heavy"),
+    (4, CrudeFamily::Paraffinic, "crude_4_paraffinic"),
+    (4, CrudeFamily::Naphthenic, "crude_4_naphthenic"),
+    (4, CrudeFamily::SourHeavy, "crude_4_sour_heavy"),
+    (5, CrudeFamily::Paraffinic, "crude_5_paraffinic"),
+    (5, CrudeFamily::Naphthenic, "crude_5_naphthenic"),
+    (5, CrudeFamily::SourHeavy, "crude_5_sour_heavy"),
+    (6, CrudeFamily::Paraffinic, "crude_6_paraffinic"),
+    (6, CrudeFamily::Naphthenic, "crude_6_naphthenic"),
+    (6, CrudeFamily::SourHeavy, "crude_6_sour_heavy"),
+];
+
+/// The item the crude of `family` from region `origin` travels and waits as.
+pub fn crude_item(origin: u32, family: CrudeFamily) -> Option<&'static str> {
+    CRUDE_ITEMS
+        .iter()
+        .find(|c| c.0 == origin && c.1 == family)
+        .map(|c| c.2)
+}
+
+/// The region of origin and family of a crude item (None: another item).
+pub fn crude_item_parts(item: &str) -> Option<(u32, CrudeFamily)> {
+    CRUDE_ITEMS.iter().find(|c| c.2 == item).map(|c| (c.0, c.1))
 }
 
 /// A kg of a family's crude as a refinery charges it.
@@ -355,6 +383,11 @@ pub(super) fn checked_refinery(grams_per_day: u64, input: &RefineryInput) -> Res
         .in_range(grams_per_day)
     {
         return Err(refusal(WorksRefusal::InvalidRefineryRate));
+    }
+    if let CrudeSource::Stored { origin, family } = input.source
+        && crude_item(origin, family).is_none()
+    {
+        return Err(refusal(WorksRefusal::InvalidRefinery));
     }
     input
         .form()
@@ -626,9 +659,8 @@ impl RegionalIndustry {
                     tank.structure,
                 )?)?))
             }
-            CrudeSource::Stored(family) => self
-                .works_store
-                .contains_key(crude_item(family))
+            CrudeSource::Stored { origin, family } => crude_item(origin, family)
+                .is_some_and(|item| self.works_store.contains_key(item))
                 .then(|| family_charge(family))
                 .transpose(),
             CrudeSource::RetortOil => match self.works_store.get(SHALE_CRUDE) {
@@ -657,31 +689,30 @@ impl RegionalIndustry {
         })
     }
 
-    /// PET1d-2: the item the crude in the tank of well `well` is (its
-    /// family's).
-    pub fn crude_tank_item(&self, region: &Region, well: u64) -> Result<&'static str> {
+    /// PET1d-2: the family of the crude in the tank of well `well` (its
+    /// item's, with the region it leaves).
+    pub fn crude_tank_family(&self, region: &Region, well: u64) -> Result<CrudeFamily> {
         let tank = self
             .petroleum_works()
             .tanks()
             .get(&well)
             .ok_or_else(|| error("no crude tank"))?;
-        Ok(crude_item(structure_family(region, tank.structure)?))
+        structure_family(region, tank.structure)
     }
 
     /// PET1d-2: `micrograms` (whole grams) of a tank's crude toward another
-    /// region: its item and lot, into the works' account and shipped out.
+    /// region: its lot, into the works' account and shipped out.
     pub(in crate::regional) fn ship_crude_tank(
         &mut self,
         region: &Region,
         well: u64,
         micrograms: u128,
-    ) -> Result<(&'static str, Lot)> {
-        let item = self.crude_tank_item(region, well)?;
+    ) -> Result<Lot> {
         let grams = u64::try_from(micrograms / 1_000_000).map_err(error)?;
         let lot = self.issue_crude(region, well, grams)?;
         self.works_account.inputs.add_lot(&lot)?;
         self.works_account.shipped.add_lot(&lot)?;
-        Ok((item, lot))
+        Ok(lot)
     }
 
     /// The H2SO4 mass fraction of the region's strongest acid held (the
@@ -806,9 +837,11 @@ impl RegionalIndustry {
                 freight += kg * rate;
                 CrudePlan::Tank(id)
             }
-            CrudeSource::RetortOil | CrudeSource::Stored(_) => {
+            CrudeSource::RetortOil | CrudeSource::Stored { .. } => {
                 let item = match shift.input.source {
-                    CrudeSource::Stored(family) => crude_item(family),
+                    CrudeSource::Stored { origin, family } => {
+                        crude_item(origin, family).ok_or_else(|| error("crude origin"))?
+                    }
                     _ => SHALE_CRUDE,
                 };
                 let plan = self.plan_item(road, region, item, kg, to)?;

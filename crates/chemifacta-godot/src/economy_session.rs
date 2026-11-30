@@ -2045,7 +2045,7 @@ impl ShipmentRequest {
         Ok(
             json!({"ok": true, "from": q.from, "to": q.to, "kind": q.kind,
             "kind_label": crate::planet_view::route_label(q.kind), "cargo": q.cargo,
-            "cargo_label": crate::planet_view::cargo_label(&q.cargo), "days": q.days,
+            "cargo_label": crate::planet_view::cargo_label(Some(planet), &q.cargo), "days": q.days,
             "cost": q.cost_silver, "departure_day": q.departure_day,
             "arrival_day": q.arrival_day, "distance_km": q.distance_km,
             "kg": self.kg.min(q.amount_grams as f64 / 1000.0)}),

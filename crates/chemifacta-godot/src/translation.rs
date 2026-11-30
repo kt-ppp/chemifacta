@@ -60,6 +60,27 @@ pub(crate) fn source(key: &'static str) -> &'static str {
     table().get(key).map_or(key, String::as_str)
 }
 
+/// Catalog wording of any key, for names the data gives (a region's name) and
+/// the templates the screens share with them (「原油（%s）」), or the key itself.
+pub(crate) fn lookup(key: &str) -> String {
+    static ALL: OnceLock<HashMap<String, String>> = OnceLock::new();
+    ALL.get_or_init(|| {
+        records(CATALOG)
+            .into_iter()
+            .skip(1)
+            .filter_map(|mut row| {
+                (row.len() == 2).then(|| {
+                    let text = unescape(&row.pop()?);
+                    Some((row.pop()?, text))
+                })?
+            })
+            .collect()
+    })
+    .get(key)
+    .map_or(key, String::as_str)
+    .to_owned()
+}
+
 /// Catalog wording with Rust `format!`-style placeholders filled in.
 ///
 /// `arguments` pairs each placeholder as written in the catalog (`{}`,
@@ -306,6 +327,17 @@ mod tests {
             lead("RUST_LAB_ERROR_SCENARIO_MISSING"),
             source("RUST_LAB_ERROR_SCENARIO_MISSING")
         );
+    }
+
+    #[test]
+    fn data_named_texts_resolve() {
+        let config = chemifacta_planet::PlanetConfig::bundled().unwrap();
+        for slot in &config.slots {
+            assert_ne!(lookup(&slot.name_key), slot.name_key);
+        }
+        assert!(lookup("works.item.crude_from").contains("%s"));
+        let numbered = lookup("works.item.crude_from_numbered");
+        assert!(numbered.contains("%s") && numbered.contains("%d"));
     }
 
     #[test]

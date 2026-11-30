@@ -1396,7 +1396,7 @@ pub enum ShipmentSource {
     /// the places it lies at.
     WorksItem { item: String },
     /// PET1d-2: the crude in the tank filled by this well, hauled from the
-    /// well. On the way it is the works item of its family
+    /// well. On the way it is the works item of its region and family
     /// (`works::crude_item`).
     CrudeTank { well: u64 },
 }
@@ -1416,7 +1416,7 @@ pub struct LotDispatch {
 }
 /// MET1d-3: the works items that may go to another region (fuel and pig
 /// iron; decision 2).
-pub const SHIPPABLE_WORKS_ITEMS: [&str; 26] = [
+pub const SHIPPABLE_WORKS_ITEMS: [&str; 23] = [
     works::CHARCOAL,
     works::COKE,
     works::PIG_IRON,
@@ -1435,16 +1435,19 @@ pub const SHIPPABLE_WORKS_ITEMS: [&str; 26] = [
     works::SLAKED_LIME_ITEM,
     works::GLYCERIN,
     works::LIQUID_AMMONIA,
-    // PET1d-2: the crude and the petroleum products.
-    works::CRUDE_PARAFFINIC,
-    works::CRUDE_NAPHTHENIC,
-    works::CRUDE_SOUR_HEAVY,
+    // PET1d-2: the petroleum products (crude brought before goes by
+    // `shippable_works_item`).
     works::SHALE_CRUDE,
     works::LAMP_OIL,
     works::PARAFFIN_WAX,
     works::NAPHTHA,
     works::HEAVY_OIL,
 ];
+/// Whether a works item may go to another region: one of
+/// `SHIPPABLE_WORKS_ITEMS`, or crude brought from another region.
+pub fn shippable_works_item(item: &str) -> bool {
+    SHIPPABLE_WORKS_ITEMS.contains(&item) || works::crude_item_parts(item).is_some()
+}
 /// MET1d-3: the shipment cargo of a warehouse lot's material (None: not
 /// shipped).
 pub fn lot_cargo(material: &str) -> Option<&'static str> {
@@ -6070,10 +6073,7 @@ impl RegionalIndustry {
             }
             // A works item is not in the regional mass account.
             ShipmentSource::WorksItem { item } => {
-                ensure(
-                    SHIPPABLE_WORKS_ITEMS.contains(&item.as_str()),
-                    "works item not shipped",
-                )?;
+                ensure(shippable_works_item(item), "works item not shipped")?;
                 Ok((item.clone(), Stock::default()))
             }
             // PET1d-2: crude in a tank is not in the regional mass account
@@ -6188,9 +6188,11 @@ impl RegionalIndustry {
                 })
             }
             ShipmentSource::CrudeTank { well } => {
-                let (item, lot) = self.ship_crude_tank(region, *well, amount)?;
+                // The planet names the cargo by the item of its region and
+                // family.
+                let lot = self.ship_crude_tank(region, *well, amount)?;
                 Ok(LotDispatch {
-                    cargo: item.into(),
+                    cargo,
                     stock: Stock::default(),
                     lot,
                     haul_silver,

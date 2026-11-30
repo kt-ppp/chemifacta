@@ -1152,6 +1152,7 @@ func request_petroleum_build() -> Dictionary:
 	var lamp := str(View.value(route)) == "petroleum_lamp_oil"
 	var request := {"kind": "refinery" if lamp else "shale_retort_works"}
 	if lamp and item.get("tank") != null: request["tank"] = int(item.tank)
+	elif lamp and item.get("stored") != null: request["stored"] = str(item.stored)
 	RegionWorkspace.selected = Vector2(float(item.x_m), float(item.z_m))
 	RegionWorkspace.pending_works = request
 	get_tree().change_scene_to_file("res://scenes/region_map.tscn")
@@ -1312,6 +1313,9 @@ static func iron_stage(view: Dictionary, code: String, unestimated: bool) -> Dic
 			if code.begins_with("petroleum_"):
 				item["petroleum"] = site.get("petroleum")
 				if site.get("tank") != null: item["tank"] = int(site.tank)
+				# PET1d-2.1: or another region's crude, brought.
+				if site.get("stored") != null: item["stored"] = str(site.stored)
+				item["other_regions"] = bool(view.get("other_regions", false))
 			var flows := []
 			for leg: Dictionary in site.get("transport", []):
 				# CER1d: the product's haul to the city is an outgoing leg.
@@ -1522,7 +1526,8 @@ static func petroleum_unestimated_text(stage: Dictionary, item: Dictionary) -> S
 	return str(TranslationServer.translate(key))
 
 
-## PET1d: 「灯油 1 t あたり」「粗油 1 t あたり」 and the compared works' size.
+## PET1d: 「灯油 1 t あたり」「粗油 1 t あたり」 and the compared works' size;
+## PET1d-2.1: that other regions' crude is among the sources.
 static func petroleum_design_text(item: Dictionary) -> String:
 	var design: Variant = item.get("petroleum")
 	if not design is Dictionary: return ""
@@ -1530,7 +1535,9 @@ static func petroleum_design_text(item: Dictionary) -> String:
 	var lamp := str(item.get("route", "")) == "petroleum_lamp_oil"
 	var per: String = t.call("location_study.petroleum.per_t_lamp_oil" if lamp else "location_study.petroleum.per_t_shale_oil")
 	var rate: String = t.call("works.refinery.rate" if lamp else "works.retort.rate")
-	return per + "\n" + rate % WorksPanel.tonnes(float(design.t_per_day))
+	var text := per + "\n" + rate % WorksPanel.tonnes(float(design.t_per_day))
+	if lamp and bool(item.get("other_regions", false)): text += "\n" + t.call("location_study.petroleum.note_other_regions")
+	return text
 
 
 ## LOC1: `text`, and the 「？」 item when a site of `stage` has the ammonia

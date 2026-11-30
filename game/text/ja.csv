@@ -3310,9 +3310,6 @@ RUST_PLANET_CARGO_BLEACHING_POWDER,さらし粉
 RUST_PLANET_CARGO_SLAKED_LIME,消石灰
 works.item.crude_glycerin,粗グリセリン
 RUST_PLANET_CARGO_CRUDE_GLYCERIN,粗グリセリン
-RUST_PLANET_CARGO_CRUDE_PARAFFINIC,TODO：原油（パラフィン系）
-RUST_PLANET_CARGO_CRUDE_NAPHTHENIC,TODO：原油（ナフテン系）
-RUST_PLANET_CARGO_CRUDE_SOUR_HEAVY,TODO：原油（含硫の重質）
 RUST_PLANET_CARGO_RETORT_CRUDE,乾留の粗油
 RUST_PLANET_CARGO_LAMP_OIL,灯油
 RUST_PLANET_CARGO_PARAFFIN_WAX,パラフィン蝋
@@ -4299,6 +4296,8 @@ works.refinery.coke_line,釜のコークス %s kg/日
 works.refinery.acid_line,鉛室の酸 %s kg/日
 works.refinery.acid_strength,倉庫の硫酸の濃さ %s %%（74 %% 以上が要ります）
 works.refinery.soda_line,苛性ソーダ %s kg/日
+works.refinery.soda_ash_line,ソーダ灰 %s kg/日（苛性化）
+works.refinery.quicklime_line,生石灰 %s kg/日（苛性化）
 works.refinery.sludge_line,酸の泥 %s kg/日
 works.refinery.recovered_line,取り戻した酸 %s kg/日（%s %%）
 works.refinery.spent_soda_line,使ったソーダ液 %s kg/日（川へ）
@@ -4330,9 +4329,8 @@ works.item.petroleum_coke,釜のコークス
 works.item.retort_crude_oil,乾留の粗油
 works.item.sludge_acid,硫酸（酸の泥から）
 works.item.off_spec_lamp_oil,基準外の灯油
-works.item.crude_paraffinic,TODO：原油（パラフィン系）
-works.item.crude_naphthenic,TODO：原油（ナフテン系）
-works.item.crude_sour_heavy,TODO：原油（含硫の重質）
+works.item.crude_from,原油（%s）
+works.item.crude_from_numbered,原油（%s・%d）
 works.market_item.lamp_oil,灯りの油
 works.market_item.paraffin_wax,パラフィン蝋
 works.market_item.naphtha,ナフサ
@@ -4346,6 +4344,7 @@ location_study.build_controls.petroleum_shale_oil,乾留の粗油（頁岩）
 location_study.build_ui.notice_lamp_oil,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ 灯油 1 t あたり
 location_study.build_ui.notice_shale_oil,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ 粗油 1 t あたり
 location_study.petroleum.per_t_lamp_oil,灯油 1 t あたり
+location_study.petroleum.note_other_regions,ほかの地域の原油は、地域の間の運賃を含めています。
 location_study.petroleum.per_t_shale_oil,粗油 1 t あたり
 location_study.build_details.refinery_button,この場所に製油所を建てる
 location_study.build_details.retort_button,この場所に乾留工場を建てる

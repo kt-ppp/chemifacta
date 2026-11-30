@@ -633,7 +633,9 @@ pub(super) fn works_view(
 /// liquor; screen order), kg.
 fn store_view(industry: &RegionalIndustry) -> Result<Value, String> {
     let mut out = Vec::new();
-    for item in works::ITEMS {
+    // PET1d-2: and the crude brought from other regions.
+    let crude = works::CRUDE_ITEMS.iter().map(|c| c.2);
+    for item in works::ITEMS.into_iter().chain(crude) {
         let kg = industry.works_item_kg(item).map_err(err)?;
         if kg > 0.0 {
             out.push(json!({"item": item, "kg": kg}));
@@ -691,7 +693,7 @@ impl EconomySession {
                 "nitric_limits": super::nitric_works::limits(),
                 // PET1d.
                 "petroleum_limits": super::petroleum_works::limits(),
-                "crude_sources": super::petroleum_works::sources_view(state.industry())?,
+                "crude_sources": super::petroleum_works::sources_view(&planet, state.industry())?,
             }))
         })())
     }
@@ -1116,7 +1118,7 @@ impl EconomySession {
                 "nitre_order": super::nitric_works::nitre_order_view(&planet, industry, n),
                 // PET1d: the forms' limits, the crude sources and the markets.
                 "petroleum_limits": super::petroleum_works::limits(),
-                "crude_sources": super::petroleum_works::sources_view(industry)?,
+                "crude_sources": super::petroleum_works::sources_view(&planet, industry)?,
                 "lamp_oil_market": ware_view(planet.economy(), chemifacta_economy::Ware::LampOil, n),
                 "paraffin_wax_market": ware_view(planet.economy(), chemifacta_economy::Ware::ParaffinWax, n),
                 "naphtha_market": ware_view(planet.economy(), chemifacta_economy::Ware::Naphtha, n),

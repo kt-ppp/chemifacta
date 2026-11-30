@@ -55,14 +55,25 @@ fn crude_and_oil_products_travel_between_regions() {
     while tank_grams(&world, 2, w) < 4_000_000 {
         step(&mut world, &chains);
     }
-    // A tank's crude goes as its family's item, in barrels, hauled to the
-    // city first.
+    // A tank's crude goes as the item of its region and family, in barrels,
+    // hauled to the city first.
     let tank = ShipmentSource::CrudeTank { well: w };
     let kind = route(&world, 2, HOME_REGION, &tank);
     let quote = world
         .quote_shipment(2, HOME_REGION, kind, &tank, 3000.0004)
         .unwrap();
-    assert_eq!(quote.cargo, works::crude_item(CrudeFamily::Paraffinic));
+    let crude = works::crude_item(2, CrudeFamily::Paraffinic).unwrap();
+    assert_eq!(quote.cargo, crude);
+    assert_eq!(
+        world.analysed_crude_families(2).unwrap(),
+        [CrudeFamily::Paraffinic]
+    );
+    assert!(
+        world
+            .analysed_crude_families(HOME_REGION)
+            .unwrap()
+            .is_empty()
+    );
     assert_eq!(quote.container, Container::Barrel);
     assert_eq!(quote.amount_grams, 3_000_000);
     assert!(quote.days >= 1 && quote.haul_silver > 0 && quote.cost_silver > quote.haul_silver);
@@ -83,7 +94,6 @@ fn crude_and_oil_products_travel_between_regions() {
     let bytes = world.save_json().unwrap();
     let mut loaded = World::load_json(&bytes).unwrap();
     assert_eq!(loaded.save_json().unwrap(), bytes);
-    let crude = works::CRUDE_PARAFFINIC;
     assert_eq!(item_kg(&world, HOME_REGION, crude), 0.0);
     days_until_arrival(&mut world, &chains, quote.days);
     for _ in 0..quote.days {
@@ -124,7 +134,10 @@ fn crude_and_oil_products_travel_between_regions() {
     days_until_arrival(&mut world, &chains, days + 3);
     let site = wet_site(&world, HOME_REGION);
     let input = RefineryInput {
-        source: CrudeSource::Stored(CrudeFamily::Paraffinic),
+        source: CrudeSource::Stored {
+            origin: 2,
+            family: CrudeFamily::Paraffinic,
+        },
         ..refinery_input(CrudeSource::RetortOil)
     };
     let held = item_kg(&world, HOME_REGION, crude);
@@ -287,4 +300,57 @@ fn refining_at_the_field_stays_cheaper_with_the_real_haulage() {
     );
     assert_eq!(crude.days, oil.days);
     assert!(crude.cost_silver as f64 > 1.5 * oil.cost_silver as f64);
+}
+
+/// PET1d-2.1: the home region, which has no oil, compares a refinery on
+/// region 2's analysed crude, with the freight and the days between them;
+/// the crude's haul it estimates is what sending that crude costs.
+#[test]
+fn the_comparison_takes_another_regions_crude_at_its_real_freight() {
+    let (mut world, chains, w) = refinery_world();
+    let comparison = world.compare_lamp_oil_sites(HOME_REGION).unwrap();
+    assert!(comparison.other_regions && comparison.unestimated.is_none());
+    let (position, best) = comparison
+        .sites
+        .iter()
+        .find_map(|s| s.estimate.clone().map(|e| (s.position, e)))
+        .unwrap();
+    assert_eq!(best.source_region, 2);
+    assert_eq!(best.family, Some(CrudeFamily::Paraffinic));
+    // Region 2's own comparison takes only its own crude.
+    let there = world.compare_lamp_oil_sites(2).unwrap();
+    assert!(!there.other_regions);
+    assert!(
+        there
+            .sites
+            .iter()
+            .filter_map(|s| s.estimate.as_ref())
+            .all(|e| e.source_region == 2 && e.transit_days == 0)
+    );
+    while tank_grams(&world, 2, w) < 2_000_000 {
+        step(&mut world, &chains);
+    }
+    let leg = best
+        .legs
+        .iter()
+        .find(|l| l.material == "crude_oil")
+        .unwrap();
+    let tank = ShipmentSource::CrudeTank { well: w };
+    let kind = route(&world, 2, HOME_REGION, &tank);
+    let sent = world
+        .quote_shipment(2, HOME_REGION, kind, &tank, 1000.0)
+        .unwrap();
+    assert_eq!(best.transit_days, sent.days);
+    // The leg: the crude for a tonne of lamp oil, to its region's city,
+    // between the regions and on to the site.
+    let estimated_per_kg = leg.cost_per_t / leg.kg_per_t;
+    let sent_per_kg = sent.cost_silver as f64 / 1000.0;
+    println!(
+        "home compare {position:?}: crude leg {estimated_per_kg:.2} silver/kg over {:.0} km, {} days; sending 1 t {sent_per_kg:.2} silver/kg",
+        leg.km, best.transit_days
+    );
+    assert!(
+        estimated_per_kg > sent_per_kg * 0.98 && estimated_per_kg < sent_per_kg * 1.1,
+        "{estimated_per_kg} {sent_per_kg}"
+    );
 }

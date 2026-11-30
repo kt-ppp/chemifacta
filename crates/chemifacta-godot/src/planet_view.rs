@@ -8,6 +8,7 @@ use chemifacta_logistics::Incompatibility;
 use chemifacta_planet::{
     BaseKind, HOME_REGION, KnowledgeStage, PlanetError, RegionNumber, RouteKind, World,
 };
+use chemifacta_world::CrudeFamily;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -68,7 +69,36 @@ fn kg(micrograms: u128) -> f64 {
 }
 
 /// Display name of an inter-region cargo (the M11 cargo id).
-pub(crate) fn cargo_label(cargo: &str) -> &'static str {
+pub(crate) fn cargo_label(planet: Option<&World>, cargo: &str) -> String {
+    // PET1d-2.1: crude brought from another region, by that region.
+    if let Some((origin, family)) = chemifacta_economy::regional::works::crude_item_parts(cargo)
+        && let Some(planet) = planet
+        && let Some(name) = crude_name(planet, origin, family)
+    {
+        return name;
+    }
+    fixed_cargo_label(cargo).to_owned()
+}
+
+/// PET1d-2.1 「原油（%s）」, by the name of the region it came from; 「原油
+/// （%s・%d）」 when two or more families of crude have been analysed there,
+/// numbered in the order they were first analysed (their names are never
+/// shown).
+pub(crate) fn crude_name(planet: &World, origin: u32, family: CrudeFamily) -> Option<String> {
+    let region = crate::translation::lookup(&planet.config().slot(origin).ok()?.name_key);
+    let families = planet.analysed_crude_families(origin).ok()?;
+    let number = families.iter().position(|&f| f == family);
+    Some(match number {
+        Some(i) if families.len() >= 2 => {
+            crate::translation::lookup("works.item.crude_from_numbered")
+                .replacen("%s", &region, 1)
+                .replacen("%d", &(i + 1).to_string(), 1)
+        }
+        _ => crate::translation::lookup("works.item.crude_from").replacen("%s", &region, 1),
+    })
+}
+
+fn fixed_cargo_label(cargo: &str) -> &'static str {
     match cargo {
         "soda_ash" => crate::translation::source("RUST_REGIONAL_MATERIAL_SODA"),
         "recovered_hydrochloric_acid" => {
@@ -107,10 +137,7 @@ pub(crate) fn cargo_label(cargo: &str) -> &'static str {
         "slaked_lime" => crate::translation::source("RUST_PLANET_CARGO_SLAKED_LIME"),
         // FAT1e
         "crude_glycerin" => crate::translation::source("RUST_PLANET_CARGO_CRUDE_GLYCERIN"),
-        // PET1d-2 (the crude items' names are TODO).
-        "crude_paraffinic" => crate::translation::source("RUST_PLANET_CARGO_CRUDE_PARAFFINIC"),
-        "crude_naphthenic" => crate::translation::source("RUST_PLANET_CARGO_CRUDE_NAPHTHENIC"),
-        "crude_sour_heavy" => crate::translation::source("RUST_PLANET_CARGO_CRUDE_SOUR_HEAVY"),
+        // PET1d-2.
         "retort_crude_oil" => crate::translation::source("RUST_PLANET_CARGO_RETORT_CRUDE"),
         "lamp_oil" => crate::translation::source("RUST_PLANET_CARGO_LAMP_OIL"),
         "paraffin_wax" => crate::translation::source("RUST_PLANET_CARGO_PARAFFIN_WAX"),
@@ -203,7 +230,7 @@ pub(crate) fn refusal(error: PlanetError) -> Refusal {
         } => Refusal::Player(format_source(
             "RUST_PLANET_ERROR_CARGO",
             &[
-                ("{}", cargo_label(&cargo).to_string()),
+                ("{}", cargo_label(None, &cargo)),
                 ("{}", route_label(kind).to_string()),
                 ("{}", reason_label(reason).to_string()),
             ],
@@ -238,7 +265,13 @@ pub(crate) fn shipment_sources(
             candidates.push(ShipmentSource::DepotLot { key: key.code() });
         }
     }
-    for item in chemifacta_economy::regional::SHIPPABLE_WORKS_ITEMS {
+    let crude = chemifacta_economy::regional::works::CRUDE_ITEMS
+        .iter()
+        .map(|c| c.2);
+    for item in chemifacta_economy::regional::SHIPPABLE_WORKS_ITEMS
+        .into_iter()
+        .chain(crude)
+    {
         candidates.push(ShipmentSource::WorksItem {
             item: item.to_owned(),
         });
@@ -261,21 +294,22 @@ pub(crate) fn shipment_sources(
 
 /// MET1d-3 (Q5 b): a source's name as the warehouse lists it (a coal seam
 /// lot by its seam).
-fn source_label(source: &ShipmentSource, cargo: &str) -> &'static str {
+fn source_label(planet: &World, source: &ShipmentSource, cargo: &str) -> String {
     if let ShipmentSource::DepotLot { key } = source
         && cargo == "coal"
     {
         if key.ends_with(":main") {
-            return crate::translation::source("RUST_PLANET_CARGO_COAL_MAIN");
+            return crate::translation::source("RUST_PLANET_CARGO_COAL_MAIN").to_owned();
         }
         if key.ends_with(":pyritic_bench") {
-            return crate::translation::source("RUST_PLANET_CARGO_COAL_PYRITIC");
+            return crate::translation::source("RUST_PLANET_CARGO_COAL_PYRITIC").to_owned();
         }
     }
-    cargo_label(cargo)
+    cargo_label(Some(planet), cargo)
 }
 
 fn source_rows(
+    planet: &World,
     industry: &RegionalIndustry,
     region: &chemifacta_world::Region,
 ) -> Result<Vec<Value>, String> {
@@ -294,7 +328,7 @@ fn source_rows(
             };
             let mut row = json!({
                 "source": serde_json::to_string(&source).map_err(|e| e.to_string())?,
-                "cargo": cargo, "label": source_label(&source, &cargo), "factory": factory,
+                "cargo": cargo, "label": source_label(planet, &source, &cargo), "factory": factory,
                 "kg": kg(total),
             });
             // PET1d-2: a tank is named by its well's place.
@@ -319,7 +353,7 @@ fn source_rows(
 }
 
 /// 「倉庫の主な品目」: shippable stock summed by cargo, largest first.
-fn warehouse_rows(industry: &RegionalIndustry) -> Result<Vec<Value>, String> {
+fn warehouse_rows(planet: &World, industry: &RegionalIndustry) -> Result<Vec<Value>, String> {
     let mut by_cargo: std::collections::BTreeMap<String, u128> = Default::default();
     for (source, cargo, total) in shipment_sources(industry)? {
         // PET1d-2: a tank's crude is not in the warehouse.
@@ -333,9 +367,10 @@ fn warehouse_rows(industry: &RegionalIndustry) -> Result<Vec<Value>, String> {
     Ok(rows
         .into_iter()
         .take(WAREHOUSE_ROWS)
-        .map(
-            |(cargo, total)| json!({"cargo": cargo, "label": cargo_label(&cargo), "kg": kg(total)}),
-        )
+        .map(|(cargo, total)| {
+            let label = cargo_label(Some(planet), &cargo);
+            json!({"cargo": cargo, "label": label, "kg": kg(total)})
+        })
         .collect())
 }
 
@@ -392,8 +427,8 @@ pub(crate) fn planet_view(world: &World, notices: &[PlanetNotice]) -> Result<Val
         }
         let (warehouse, sources) = match world.regions().get(&n) {
             Some(state) => (
-                warehouse_rows(state.industry())?,
-                source_rows(state.industry(), state.region())?,
+                warehouse_rows(world, state.industry())?,
+                source_rows(world, state.industry(), state.region())?,
             ),
             None => (Vec::new(), Vec::new()),
         };
@@ -431,7 +466,7 @@ pub(crate) fn planet_view(world: &World, notices: &[PlanetNotice]) -> Result<Val
         shipments.push(
             json!({"id": s.id, "from": q.from, "to": q.to, "route": q.route,
             "kind": code(&q.kind)?, "kind_label": route_label(q.kind), "cargo": q.cargo,
-            "cargo_label": cargo_label(&q.cargo),
+            "cargo_label": cargo_label(Some(world), &q.cargo),
             "kg": kg(s.lot.total().map_err(|e| e.to_string())?.0),
             "departure_day": q.departure_day, "arrival_day": q.arrival_day}),
         );
@@ -446,7 +481,7 @@ pub(crate) fn planet_view(world: &World, notices: &[PlanetNotice]) -> Result<Val
                 | PlanetNotice::SoapFeedNoFunds { cargo, .. }
                 | PlanetNotice::FertilizerFeedShort { cargo, .. }
                 | PlanetNotice::FertilizerFeedNoFunds { cargo, .. } => {
-                    value["cargo_label"] = json!(cargo_label(cargo));
+                    value["cargo_label"] = json!(cargo_label(Some(world), cargo));
                 }
                 PlanetNotice::Surveyed { .. } => {}
             }
