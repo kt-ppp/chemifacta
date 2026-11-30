@@ -1395,7 +1395,14 @@ pub enum ShipmentSource {
     /// MET1d-3 (decision 2): a works item (charcoal, coke, pig iron), from
     /// the places it lies at.
     WorksItem { item: String },
+    /// PET1d-2: the crude in the tank filled by this well, hauled from the
+    /// well. On the way it is the works item of its family
+    /// (`works::crude_item`).
+    CrudeTank { well: u64 },
 }
+/// PET1d-2: the cargo a crude tank is quoted as before its family's item is
+/// read from the region.
+pub const CRUDE_TANK_CARGO: &str = "crude_oil";
 /// MET1d-3: what leaves a region for another on a lot shipment: the M11
 /// cargo id the route sees, the regional mass account's part (empty for a
 /// works item, which is not in it), the composition-preserving lot, and the
@@ -1409,7 +1416,7 @@ pub struct LotDispatch {
 }
 /// MET1d-3: the works items that may go to another region (fuel and pig
 /// iron; decision 2).
-pub const SHIPPABLE_WORKS_ITEMS: [&str; 18] = [
+pub const SHIPPABLE_WORKS_ITEMS: [&str; 26] = [
     works::CHARCOAL,
     works::COKE,
     works::PIG_IRON,
@@ -1428,6 +1435,15 @@ pub const SHIPPABLE_WORKS_ITEMS: [&str; 18] = [
     works::SLAKED_LIME_ITEM,
     works::GLYCERIN,
     works::LIQUID_AMMONIA,
+    // PET1d-2: the crude and the petroleum products.
+    works::CRUDE_PARAFFINIC,
+    works::CRUDE_NAPHTHENIC,
+    works::CRUDE_SOUR_HEAVY,
+    works::SHALE_CRUDE,
+    works::LAMP_OIL,
+    works::PARAFFIN_WAX,
+    works::NAPHTHA,
+    works::HEAVY_OIL,
 ];
 /// MET1d-3: the shipment cargo of a warehouse lot's material (None: not
 /// shipped).
@@ -6060,6 +6076,15 @@ impl RegionalIndustry {
                 )?;
                 Ok((item.clone(), Stock::default()))
             }
+            // PET1d-2: crude in a tank is not in the regional mass account
+            // either.
+            ShipmentSource::CrudeTank { well } => {
+                ensure(
+                    self.petroleum_works().tanks().contains_key(well),
+                    "no crude tank",
+                )?;
+                Ok((CRUDE_TANK_CARGO.into(), Stock::default()))
+            }
         }
     }
     /// MET1d-3: the cargo and µg a shipment source holds (a works item by
@@ -6069,6 +6094,10 @@ impl RegionalIndustry {
         if let ShipmentSource::WorksItem { item } = source {
             let kg = self.works_item_kg(item)?;
             return Ok((cargo, (kg * 1e9).floor() as u128));
+        }
+        if let ShipmentSource::CrudeTank { well } = source {
+            let grams = self.petroleum_works().tanks()[well].grams;
+            return Ok((cargo, u128::from(grams) * 1_000_000));
         }
         Ok((cargo, mass(&stock)?))
     }
@@ -6098,6 +6127,21 @@ impl RegionalIndustry {
                 self.item_to_city(region, item, micrograms as f64 / 1e9)?
                     .freight,
             ),
+            ShipmentSource::CrudeTank { well } => {
+                let tank = self
+                    .petroleum_works()
+                    .tanks()
+                    .get(well)
+                    .ok_or_else(|| error("no crude tank"))?;
+                let mut road = self.haul(region)?;
+                let city = road.city;
+                let rate =
+                    road.per_kg(region, tank.position, city)?
+                        .ok_or(RegionalError::Logistics(
+                            chemifacta_logistics::LogisticsError::NoRoute,
+                        ))?;
+                charge_value(micrograms as f64 / 1e9 * rate)
+            }
             _ => Ok(0),
         }
     }
@@ -6138,6 +6182,15 @@ impl RegionalIndustry {
                 let lot = self.ship_works_item(region, item, amount as f64 / 1e9)?;
                 Ok(LotDispatch {
                     cargo,
+                    stock: Stock::default(),
+                    lot,
+                    haul_silver,
+                })
+            }
+            ShipmentSource::CrudeTank { well } => {
+                let (item, lot) = self.ship_crude_tank(region, *well, amount)?;
+                Ok(LotDispatch {
+                    cargo: item.into(),
                     stock: Stock::default(),
                     lot,
                     haul_silver,
@@ -6187,7 +6240,9 @@ impl RegionalIndustry {
         ensure(
             !matches!(
                 source,
-                ShipmentSource::DepotLot { .. } | ShipmentSource::WorksItem { .. }
+                ShipmentSource::DepotLot { .. }
+                    | ShipmentSource::WorksItem { .. }
+                    | ShipmentSource::CrudeTank { .. }
             ),
             "a lot shipment",
         )?;
@@ -6222,7 +6277,9 @@ impl RegionalIndustry {
                     self.depot.insert(cargo.clone(), remaining);
                 }
             }
-            ShipmentSource::DepotLot { .. } | ShipmentSource::WorksItem { .. } => {
+            ShipmentSource::DepotLot { .. }
+            | ShipmentSource::WorksItem { .. }
+            | ShipmentSource::CrudeTank { .. } => {
                 return Err(error("a lot shipment"));
             }
         }

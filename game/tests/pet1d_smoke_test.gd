@@ -10,6 +10,8 @@ extends SceneTree
 ## - 「製油所」 built from the map: its form, its stops, its day rows (the
 ##   depot's acid strength among them), the lamp oil, wax and naphtha markets and
 ##   sales, and the kerosene below the standard kept apart and burned
+## - PET1d-2: the port tank's crude and lamp oil sent home through the planet
+##   screen, and a home refinery on the brought crude
 ## - 「頁岩の乾留工場」 on the hills' cannel coal: its form and day rows
 ## - the map's ▤ ▦ and legend
 ## With an output directory argument, saves the `pet1d-*.png` screenshots.
@@ -25,7 +27,7 @@ const PORT_RING := Vector2(33153, 25000)
 const PORT_COAL := Vector2(10250, 14750)
 const CANNEL := Vector2(12500, 39000)
 const SHALE := Vector2(35500, 10250)
-const SHOTS := 12
+const SHOTS := 14
 var checks := 0
 var failures := 0
 var output := ""
@@ -72,8 +74,14 @@ func visible_text(node: Node) -> String:
 
 func clean(node: Node, where: String) -> void:
 	var text := visible_text(node)
-	for token in ["TODO", "RUST_", "works.", "regional_inventory.", "location_study.", "petroleum_lab.", "factory_operation.", "pet.", "no_crude", "no_wash", "no_soda", "no_quicklime", "soda_ash", "lamp_oil", "retort_oil", "{", "%s", "%d", "%%"]:
+	for token in ["RUST_", "works.", "regional_inventory.", "location_study.", "petroleum_lab.", "factory_operation.", "pet.", "no_crude", "no_wash", "no_soda", "no_quicklime", "soda_ash", "lamp_oil", "retort_oil", "{", "%s", "%d", "%%"]:
 		check(not text.contains(token), where + " shows no internal text " + token)
+	# The only placeholders are the brought crude's names (not designed yet).
+	for line: String in text.split("\n"):
+		var rest := line
+		for item: String in ["works.item.crude_paraffinic", "works.item.crude_naphthenic", "works.item.crude_sour_heavy"]:
+			rest = rest.replace(tr(item), "")
+		check(not rest.contains("TODO"), where + " shows no TODO: " + line)
 
 
 func shot(file_name: String) -> void:
@@ -583,6 +591,101 @@ func sentences() -> void:
 	check(tr("works.refinery.reason.no_wash_acid").contains("74 %"), "the acid's strength")
 
 
+## Pick `source` rows of the send dialog by `matches`.
+func _pick_cargo(cargo: OptionButton, matches: Callable) -> int:
+	for index in range(cargo.item_count):
+		if matches.call(cargo.get_item_metadata(index)):
+			cargo.select(index)
+			cargo.item_selected.emit(index)
+			return index
+	return -1
+
+
+## Send from the port home through the planet screen's window: returns the
+## days on the way, or 0.
+func _send_home(planet_view: Control, matches: Callable, kg: float, label: String, screenshot: String) -> int:
+	var dialog: ConfirmationDialog = planet_view.open_send_dialog(PORT)
+	await settle()
+	var destination := dialog.find_child("ShipDestination", true, false) as OptionButton
+	for index in range(destination.item_count):
+		if destination.get_item_id(index) == 1:
+			destination.select(index)
+			destination.item_selected.emit(index)
+	var cargo := dialog.find_child("ShipCargo", true, false) as OptionButton
+	var picked := _pick_cargo(cargo, matches)
+	if not check(picked >= 0, "the cargo " + label): return 0
+	check(cargo.get_item_text(picked).begins_with(label), "named " + cargo.get_item_text(picked))
+	var amount := dialog.find_child("ShipAmount", true, false) as SpinBox
+	amount.value = kg
+	var quote := {}
+	var mode := dialog.find_child("ShipMode", true, false) as OptionButton
+	for index in range(mode.item_count):
+		mode.select(index)
+		mode.item_selected.emit(index)
+		quote = planet_view.update_quote()
+		if quote.get("ok", false): break
+	if not check(quote.get("ok", false), "a quote for %s: %s" % [label, str(quote)]): return 0
+	clean(dialog, "send window")
+	if not screenshot.is_empty(): await shot(screenshot)
+	var sent: Dictionary = planet_view.send_shipment()
+	check(sent.get("ok", false), "send " + label + ": " + str(sent.get("error", {})))
+	dialog.hide()
+	await settle()
+	return int(quote.days)
+
+
+func transport_flow(refinery_id: int) -> void:
+	var session: RefCounted = sandbox.session
+	check(region.set_region(PORT).get("ok", false), "show the port")
+	for _d in range(40):
+		var tanks: Array = session.call("works_in", region.session, PORT).get("crude_sources", {}).get("tanks", [])
+		if not tanks.is_empty() and float(tanks[0].kg) >= 2500.0 and _store_kg(session, "lamp_oil") >= 600.0: break
+		_advance(session, 1)
+	var tank: Dictionary = session.call("works_in", region.session, PORT).get("crude_sources", {}).get("tanks", [{}])[0]
+	if not check(float(tank.get("kg", 0.0)) >= 2000.0 and _store_kg(session, "lamp_oil") >= 500.0, "crude in the tank and lamp oil in the port: " + str(tank)): return
+	await screen("planet")
+	var planet_view: Control = current_scene
+	var tank_label := tr("works.refinery.source_tank").get_slice("%", 0)
+	var days := await _send_home(planet_view, func(source: Dictionary): return source.has("tank_x_m"), 2000.0, tank_label, "pet1d-send.png")
+	var lamp_days := await _send_home(planet_view, func(source: Dictionary): return str(source.cargo) == "lamp_oil", 500.0, tr("works.item.lamp_oil"), "")
+	if days <= 0 or lamp_days <= 0: return
+	# The port refinery may rest while the crude travels.
+	session.call("pause_works_in", region.session, PORT, refinery_id)
+	_advance(session, maxi(days, lamp_days))
+	check(region.set_region(1).get("ok", false), "show region 1")
+	var crude := _store_kg(session, "crude_paraffinic")
+	check(absf(crude - 2000.0) < 0.001, "the crude arrived: %f kg" % crude)
+	check(_store_kg(session, "lamp_oil") >= 500.0 - 0.001, "the lamp oil arrived")
+	# Beside the electrolysis works, which the roads reach.
+	var cells := {}
+	for w: Dictionary in session.call("works_in", region.session, 1).get("works", []):
+		if str(w.kind) == "chlor_alkali_works": cells = w
+	if not check(not cells.is_empty(), "region 1's electrolysis works"): return
+	var site := _land_near(session, Vector2(float(cells.x_m), float(cells.z_m)) + Vector2(250, 250))
+	var form: VBoxContainer = await _open_form(site, "refinery")
+	check(str(form.View.value(form.refinery.source)) == "crude_paraffinic", "the brought crude is the form's source: " + str(form.View.value(form.refinery.source)))
+	var source := form.refinery.source as OptionButton
+	check(source.get_item_text(source.selected) == tr("works.item.crude_paraffinic"), "named by its item")
+	(form.refinery.rate as SpinBox).value = 1.0
+	form.requote()
+	await settle()
+	var built: Dictionary = form.build()
+	if not check(built.get("ok", false), "build the home refinery: " + JSON.stringify(built.get("error", {}))): return
+	var id := int(built.works_id)
+	var record := {}
+	for _d in range(10):
+		_advance(session, 1)
+		record = _record(session, id, "refinery")
+		if float(record.get("lamp_oil_kg", 0.0)) > 100.0: break
+	check(float(record.get("lamp_oil_kg", 0.0)) > 100.0 and bool(record.get("lamp_passes", false)), "the home refinery ran on it: " + JSON.stringify(_works_by_id(session, id)))
+	check(_store_kg(session, "crude_paraffinic") < crude - 100.0, "its crude is used")
+	var inv: VBoxContainer = await _details(id)
+	check(str(inv.View.value(inv.find_child("WorksRefinery_%dSource" % id, true, false))) == "crude_paraffinic", "the built works keeps its source")
+	await show_rows(inv, "WorksRefinerySize_%d" % id, "WorksRefineryDepotAcid_%d" % id)
+	clean(inv, "home refinery")
+	await shot("pet1d-brought-crude.png")
+
+
 func map_flow() -> void:
 	check(region.set_region(PORT).get("ok", false), "show the port's map")
 	await screen("region_map")
@@ -632,6 +735,8 @@ func run() -> void:
 	var id := await refinery_flow()
 	if id >= 0:
 		await market_flow(id)
+		# Before the retort works, which spends most of the funds.
+		await transport_flow(id)
 	await retort_flow()
 	await map_flow()
 	check(sandbox.planet_audit().get("balanced", false), "planet balance")

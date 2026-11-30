@@ -3,8 +3,9 @@
 //! (「頁岩の乾留工場」), run by the petroleum bench's own operations on a
 //! unit charge, scaled to the day.
 //!
-//! - **Refinery**: crude from an oil well's tank of the region, or the
-//!   warehouse's retort oil, distilled at the tables' rows; some of the
+//! - **Refinery**: crude from an oil well's tank of the region, crude brought
+//!   from another region's tank (PET1d-2), or the warehouse's retort oil,
+//!   distilled at the tables' rows; some of the
 //!   naphtha blended into the lamp oil; the lamp oil washed with the region's
 //!   lead chamber acid of 74 % or more and with caustic soda, both at the
 //!   sourced doses; the heavy oil chilled and pressed for its paraffin by a
@@ -73,6 +74,18 @@ pub enum CrudeSource {
     Tank(u64),
     /// 「倉庫の乾留の粗油」
     RetortOil,
+    /// PET1d-2: the warehouse's crude of a family, brought from another
+    /// region's tank.
+    Stored(CrudeFamily),
+}
+
+/// PET1d-2: the warehouse item a family's crude travels and waits as.
+pub fn crude_item(family: CrudeFamily) -> &'static str {
+    match family {
+        CrudeFamily::Paraffinic => CRUDE_PARAFFINIC,
+        CrudeFamily::Naphthenic => CRUDE_NAPHTHENIC,
+        CrudeFamily::SourHeavy => CRUDE_SOUR_HEAVY,
+    }
 }
 
 /// A kg of a family's crude as a refinery charges it.
@@ -475,7 +488,8 @@ fn split_acid(lot: &Lot) -> Result<(f64, f64, Vec<Component>)> {
 /// Where the day's crude comes from.
 enum CrudePlan {
     Tank(u64),
-    Oil(ItemPlan),
+    /// A warehouse item.
+    Item(&'static str, ItemPlan),
 }
 
 /// The refinery's streams that can fire its furnaces, in the order they do.
@@ -607,9 +621,16 @@ impl RegionalIndustry {
                 let Some(tank) = self.petroleum_works().tanks().get(&id) else {
                     return Ok(None);
                 };
-                let family = structure_family(region, tank.structure)?;
-                Ok(Some(family_charge(family)?))
+                Ok(Some(family_charge(structure_family(
+                    region,
+                    tank.structure,
+                )?)?))
             }
+            CrudeSource::Stored(family) => self
+                .works_store
+                .contains_key(crude_item(family))
+                .then(|| family_charge(family))
+                .transpose(),
             CrudeSource::RetortOil => match self.works_store.get(SHALE_CRUDE) {
                 Some(lot) => Ok(Some(retort_oil_charge(lot)?)),
                 None => Ok(None),
@@ -634,6 +655,33 @@ impl RegionalIndustry {
                 && stock.entries().get(&h2so4).map_or(0, |m| m.0) as f64
                     >= limit * total as f64 * (1.0 - 1e-12))
         })
+    }
+
+    /// PET1d-2: the item the crude in the tank of well `well` is (its
+    /// family's).
+    pub fn crude_tank_item(&self, region: &Region, well: u64) -> Result<&'static str> {
+        let tank = self
+            .petroleum_works()
+            .tanks()
+            .get(&well)
+            .ok_or_else(|| error("no crude tank"))?;
+        Ok(crude_item(structure_family(region, tank.structure)?))
+    }
+
+    /// PET1d-2: `micrograms` (whole grams) of a tank's crude toward another
+    /// region: its item and lot, into the works' account and shipped out.
+    pub(in crate::regional) fn ship_crude_tank(
+        &mut self,
+        region: &Region,
+        well: u64,
+        micrograms: u128,
+    ) -> Result<(&'static str, Lot)> {
+        let item = self.crude_tank_item(region, well)?;
+        let grams = u64::try_from(micrograms / 1_000_000).map_err(error)?;
+        let lot = self.issue_crude(region, well, grams)?;
+        self.works_account.inputs.add_lot(&lot)?;
+        self.works_account.shipped.add_lot(&lot)?;
+        Ok((item, lot))
     }
 
     /// The H2SO4 mass fraction of the region's strongest acid held (the
@@ -758,13 +806,17 @@ impl RegionalIndustry {
                 freight += kg * rate;
                 CrudePlan::Tank(id)
             }
-            CrudeSource::RetortOil => {
-                let plan = self.plan_item(road, region, SHALE_CRUDE, kg, to)?;
+            CrudeSource::RetortOil | CrudeSource::Stored(_) => {
+                let item = match shift.input.source {
+                    CrudeSource::Stored(family) => crude_item(family),
+                    _ => SHALE_CRUDE,
+                };
+                let plan = self.plan_item(road, region, item, kg, to)?;
                 if plan.kg < kg * (1.0 - 1e-9) {
                     return Ok(Err(RefineryLimit::Crude));
                 }
                 freight += plan.freight;
-                CrudePlan::Oil(plan)
+                CrudePlan::Item(item, plan)
             }
         };
         // The washes.
@@ -1035,9 +1087,9 @@ impl RegionalIndustry {
                 self.works_account.inputs.add_lot(&lot)?;
                 lot
             }
-            CrudePlan::Oil(item) => self
-                .store_take_parts(SHALE_CRUDE, &item.parts)?
-                .ok_or_else(|| error("refinery retort oil"))?,
+            CrudePlan::Item(item, plan) => self
+                .store_take_parts(item, &plan.parts)?
+                .ok_or_else(|| error("refinery warehouse crude"))?,
         };
         let kg = lot_kg(&crude)?;
 

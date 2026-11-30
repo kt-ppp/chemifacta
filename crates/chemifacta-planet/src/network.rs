@@ -50,9 +50,13 @@ pub fn physical_cargo(cargo: &str) -> &str {
         // HP1d: liquid ammonia in its pressure vessels is carried as a
         // liquid [simplification].
         // HP1e-2: nitric acid in carboys and the soda tower's liquor too.
+        // PET1d-2: crude and the petroleum oils in barrels as the other
+        // liquids; paraffin wax, a solid, in sacks.
         "tallow" | "coconut_oil" | "caustic_liquor" | "caustic_soda" | "crude_glycerin"
-        | "liquid_ammonia" | "nitric_acid" | "nitrite_liquor" => "water",
-        "soap" | "quicklime" | "bleaching_powder" | "slaked_lime" => "soda_ash",
+        | "liquid_ammonia" | "nitric_acid" | "nitrite_liquor" | "crude_oil"
+        | "crude_paraffinic" | "crude_naphthenic" | "crude_sour_heavy" | "retort_crude_oil"
+        | "lamp_oil" | "naphtha" | "heavy_oil" => "water",
+        "soap" | "quicklime" | "bleaching_powder" | "slaked_lime" | "paraffin_wax" => "soda_ash",
         other => other,
     }
 }

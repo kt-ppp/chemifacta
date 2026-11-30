@@ -22,7 +22,7 @@ const RATE_KEYS := {"logging_camp": "works.camp.rate", "charcoal_kiln": "works.k
 ## CER1d/FAT1d/ACID2d-1/ACID2d-2: default rates for works build forms.
 const RATE_DEFAULTS := {"glassworks": 0.5, "lime_kiln": 4.0, "soap_works": 1.36, "superphosphate_works": 3.6, "ammonium_sulfate_works": 1.0}
 ## The works' warehouse items (`works_in` store) -> catalog names.
-const ITEM_KEYS := {"wood": "works.item.wood", "charcoal": "works.item.charcoal", "coke": "works.item.coke", "tar": "works.item.tar", "ammonia_liquor": "works.item.liquor", "pig_iron": "works.item.pig_iron", "slag": "works.item.slag", "glass": "works.item.glass", "quicklime": "works.item.quicklime", "soap": "works.item.soap", "tallow": "works.item.tallow", "coconut_oil": "works.item.coconut_oil", "mud_scum": "works.item.mud_scum", "phosphate_rock": "works.item.phosphate_rock", "bone_ash": "works.item.bone_ash", "superphosphate": "works.item.superphosphate", "hydrochloric_acid": "works.item.hydrochloric_acid", "ammonium_sulfate": "works.item.ammonium_sulfate", "caustic_liquor": "works.item.caustic_liquor", "caustic_soda": "works.item.caustic_soda", "bleaching_powder": "works.item.bleaching_powder", "slaked_lime": "works.item.slaked_lime", "crude_glycerin": "works.item.crude_glycerin", "liquid_ammonia": "works.item.liquid_ammonia", "nitre": "works.item.nitre", "nitric_acid": "works.item.nitric_acid", "nitre_cake": "works.item.nitre_cake", "nitrite_liquor": "works.item.nitrite_liquor", "lamp_oil": "works.item.lamp_oil", "paraffin_wax": "works.item.paraffin_wax", "naphtha": "works.item.naphtha", "heavy_oil": "works.item.heavy_oil", "petroleum_coke": "works.item.petroleum_coke", "retort_crude_oil": "works.item.retort_crude_oil", "sludge_acid": "works.item.sludge_acid", "off_spec_lamp_oil": "works.item.off_spec_lamp_oil"}
+const ITEM_KEYS := {"wood": "works.item.wood", "charcoal": "works.item.charcoal", "coke": "works.item.coke", "tar": "works.item.tar", "ammonia_liquor": "works.item.liquor", "pig_iron": "works.item.pig_iron", "slag": "works.item.slag", "glass": "works.item.glass", "quicklime": "works.item.quicklime", "soap": "works.item.soap", "tallow": "works.item.tallow", "coconut_oil": "works.item.coconut_oil", "mud_scum": "works.item.mud_scum", "phosphate_rock": "works.item.phosphate_rock", "bone_ash": "works.item.bone_ash", "superphosphate": "works.item.superphosphate", "hydrochloric_acid": "works.item.hydrochloric_acid", "ammonium_sulfate": "works.item.ammonium_sulfate", "caustic_liquor": "works.item.caustic_liquor", "caustic_soda": "works.item.caustic_soda", "bleaching_powder": "works.item.bleaching_powder", "slaked_lime": "works.item.slaked_lime", "crude_glycerin": "works.item.crude_glycerin", "liquid_ammonia": "works.item.liquid_ammonia", "nitre": "works.item.nitre", "nitric_acid": "works.item.nitric_acid", "nitre_cake": "works.item.nitre_cake", "nitrite_liquor": "works.item.nitrite_liquor", "lamp_oil": "works.item.lamp_oil", "paraffin_wax": "works.item.paraffin_wax", "naphtha": "works.item.naphtha", "heavy_oil": "works.item.heavy_oil", "petroleum_coke": "works.item.petroleum_coke", "retort_crude_oil": "works.item.retort_crude_oil", "sludge_acid": "works.item.sludge_acid", "off_spec_lamp_oil": "works.item.off_spec_lamp_oil", "crude_paraffinic": "works.item.crude_paraffinic", "crude_naphthenic": "works.item.crude_naphthenic", "crude_sour_heavy": "works.item.crude_sour_heavy"}
 ## CER1d (design 「CER1d の設計」画面): the kilns' 「燃料」 (「石炭」「木炭」「木材」),
 ## the glassworks' batch parts per tonne (label key, form default) and the
 ## glass's colour names (TODO: a name for dark green; the green's name for now).
@@ -655,9 +655,10 @@ static func set_cut_rows(inputs: Dictionary, cuts: Array, on_change: Callable) -
 	(inputs.remove_cut as Button).disabled = cuts.size() <= 1 or str(cuts.back()) == "kerosene"
 
 
-## 「油井のタンク（%s）」 for each well or tank (named by the well's place) and
-## 「倉庫の乾留の粗油」; `chosen` is `tank:<id>`, `retort_oil` or "" (the first
-## tank holding oil).
+## 「油井のタンク（%s）」 for each well or tank (named by the well's place),
+## 「倉庫の乾留の粗油」 and the crude brought from other regions (PET1d-2, by its
+## item); `chosen` is `tank:<id>`, `retort_oil`, a crude item or "" (the first
+## tank holding oil, else the brought crude).
 static func fill_sources(choice: OptionButton, sources: Dictionary, chosen: String) -> void:
 	choice.clear()
 	var first := ""
@@ -668,13 +669,22 @@ static func fill_sources(choice: OptionButton, sources: Dictionary, chosen: Stri
 		if held.is_empty() and float(tank.get("kg", 0.0)) > 0.0: held = key
 		View.add_option(choice, str(TranslationServer.translate("works.refinery.source_tank")) % place_text(float(tank.x_m), float(tank.z_m)), key)
 	View.add_option(choice, str(TranslationServer.translate("works.refinery.source_retort_oil")), "retort_oil")
+	var brought := ""
+	for stored: Dictionary in sources.get("stored_crude", []):
+		if brought.is_empty(): brought = str(stored.item)
+		View.add_option(choice, item_name(str(stored.item)), str(stored.item))
 	var wanted := chosen
-	if wanted.is_empty(): wanted = held if not held.is_empty() else (first if not first.is_empty() else "retort_oil")
+	if wanted.is_empty():
+		for candidate: String in [held, brought, first, "retort_oil"]:
+			if not candidate.is_empty():
+				wanted = candidate
+				break
 	var found := false
 	for index in range(choice.item_count):
 		found = found or str(choice.get_item_metadata(index)) == wanted
-	# A tank gone with its well keeps its place in a built refinery's list.
-	if not found: View.add_option(choice, str(TranslationServer.translate("works.refinery.source_tank")) % "—", wanted)
+	# A tank gone with its well, or a brought crude used up, keeps its place
+	# in a built refinery's list.
+	if not found: View.add_option(choice, item_name(wanted) if wanted.begins_with("crude_") else str(TranslationServer.translate("works.refinery.source_tank")) % "—", wanted)
 	View.choose(choice, wanted)
 
 
@@ -683,7 +693,7 @@ static func fill_sources(choice: OptionButton, sources: Dictionary, chosen: Stri
 static func refinery_args(inputs: Dictionary) -> Array:
 	var source := str(View.value(inputs.source))
 	var tank := int(source.trim_prefix("tank:")) if source.begins_with("tank:") else -1
-	return ["tank" if tank >= 0 else "retort_oil", tank, ",".join(PackedStringArray(inputs.cuts)), roundi((inputs.blend as SpinBox).value), (inputs.burn_naphtha as CheckBox).button_pressed, (inputs.press_wax as CheckBox).button_pressed, str(View.value(inputs.sludge)) == "recover"]
+	return ["tank" if tank >= 0 else source, tank, ",".join(PackedStringArray(inputs.cuts)), roundi((inputs.blend as SpinBox).value), (inputs.burn_naphtha as CheckBox).button_pressed, (inputs.press_wax as CheckBox).button_pressed, str(View.value(inputs.sludge)) == "recover"]
 
 
 ## PET1d: 「岩」 and 「1 日に乾留する岩 %s t」.
@@ -1819,7 +1829,8 @@ static func add_refinery_settings(details: VBoxContainer, works: Dictionary, rea
 	size_line.name = "WorksRefinerySize_%d" % id
 	details.add_child(size_line)
 	var inputs := refinery_inputs(details, "WorksRefinery_%d" % id, false)
-	var source := "retort_oil" if str(state.get("source", "")) == "retort_oil" else "tank:%d" % int(state.get("tank", -1))
+	var kind := str(state.get("source", ""))
+	var source := "tank:%d" % int(state.get("tank", -1)) if kind == "tank" else kind
 	fill_sources(inputs.source, read.get("crude_sources", {}), source)
 	set_cut_rows(inputs, Array(state.get("cuts", REFINERY_DEFAULT_CUTS)), Callable())
 	(inputs.blend as SpinBox).set_value_no_signal(float(state.get("naphtha_blend_percent", 0)))

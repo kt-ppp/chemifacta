@@ -107,6 +107,15 @@ pub(crate) fn cargo_label(cargo: &str) -> &'static str {
         "slaked_lime" => crate::translation::source("RUST_PLANET_CARGO_SLAKED_LIME"),
         // FAT1e
         "crude_glycerin" => crate::translation::source("RUST_PLANET_CARGO_CRUDE_GLYCERIN"),
+        // PET1d-2 (the crude items' names are TODO).
+        "crude_paraffinic" => crate::translation::source("RUST_PLANET_CARGO_CRUDE_PARAFFINIC"),
+        "crude_naphthenic" => crate::translation::source("RUST_PLANET_CARGO_CRUDE_NAPHTHENIC"),
+        "crude_sour_heavy" => crate::translation::source("RUST_PLANET_CARGO_CRUDE_SOUR_HEAVY"),
+        "retort_crude_oil" => crate::translation::source("RUST_PLANET_CARGO_RETORT_CRUDE"),
+        "lamp_oil" => crate::translation::source("RUST_PLANET_CARGO_LAMP_OIL"),
+        "paraffin_wax" => crate::translation::source("RUST_PLANET_CARGO_PARAFFIN_WAX"),
+        "naphtha" => crate::translation::source("RUST_PLANET_CARGO_NAPHTHA"),
+        "heavy_oil" => crate::translation::source("RUST_PLANET_CARGO_HEAVY_OIL"),
         // Only the factory products / depot lots above can enter inter-region
         // freight.
         _ => crate::translation::source("RUST_PLANET_CARGO_OTHER"),
@@ -234,6 +243,10 @@ pub(crate) fn shipment_sources(
             item: item.to_owned(),
         });
     }
+    // PET1d-2: the crude in the wells' tanks.
+    for &well in industry.petroleum_works().tanks().keys() {
+        candidates.push(ShipmentSource::CrudeTank { well });
+    }
     let mut rows = Vec::new();
     for source in candidates {
         let Ok((cargo, total)) = industry.shipment_micrograms(&source) else {
@@ -276,13 +289,21 @@ fn source_rows(
                 }
                 ShipmentSource::Depot { .. }
                 | ShipmentSource::DepotLot { .. }
-                | ShipmentSource::WorksItem { .. } => None,
+                | ShipmentSource::WorksItem { .. }
+                | ShipmentSource::CrudeTank { .. } => None,
             };
             let mut row = json!({
                 "source": serde_json::to_string(&source).map_err(|e| e.to_string())?,
                 "cargo": cargo, "label": source_label(&source, &cargo), "factory": factory,
                 "kg": kg(total),
             });
+            // PET1d-2: a tank is named by its well's place.
+            if let ShipmentSource::CrudeTank { well } = &source
+                && let Some(tank) = industry.petroleum_works().tanks().get(well)
+            {
+                row["tank_x_m"] = json!(tank.position.x_m);
+                row["tank_z_m"] = json!(tank.position.z_m);
+            }
             // MET1d-3.1 (design 「MET1d-3 の文言とデザイン」5): where a lot lies.
             if let ShipmentSource::DepotLot { key } = &source
                 && let Some(k) = chemifacta_economy::regional::works::LotKey::from_code(key)
@@ -300,7 +321,11 @@ fn source_rows(
 /// 「倉庫の主な品目」: shippable stock summed by cargo, largest first.
 fn warehouse_rows(industry: &RegionalIndustry) -> Result<Vec<Value>, String> {
     let mut by_cargo: std::collections::BTreeMap<String, u128> = Default::default();
-    for (_, cargo, total) in shipment_sources(industry)? {
+    for (source, cargo, total) in shipment_sources(industry)? {
+        // PET1d-2: a tank's crude is not in the warehouse.
+        if matches!(source, ShipmentSource::CrudeTank { .. }) {
+            continue;
+        }
         *by_cargo.entry(cargo).or_default() += total;
     }
     let mut rows: Vec<_> = by_cargo.into_iter().collect();
