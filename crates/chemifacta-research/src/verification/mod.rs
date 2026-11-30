@@ -49,14 +49,22 @@ pub fn operation_name(op: &PlayerOperation) -> String {
 /// their blank reads the whole standard volume.
 pub fn titration(instrument: &str, op: &PlayerOperation) -> Option<Technique> {
     use chemifacta_core::soap::analysis::Method;
-    use chemifacta_lab::{chlor_alkali, fertilizer, soap};
-    if ![fertilizer::BURETTE, soap::BURETTE, chlor_alkali::BURETTE].contains(&instrument) {
+    use chemifacta_lab::{chlor_alkali, fertilizer, nitric, soap};
+    if ![
+        fertilizer::BURETTE,
+        soap::BURETTE,
+        chlor_alkali::BURETTE,
+        nitric::BURETTE,
+    ]
+    .contains(&instrument)
+    {
         return None;
     }
     match analysis_of(op) {
         PlayerOperation::TitrateFertilizerAcid { .. }
         | PlayerOperation::TitrateCatholyte { .. }
-        | PlayerOperation::AssayAvailableChlorine { .. } => Some(Technique::Titrimetry),
+        | PlayerOperation::AssayAvailableChlorine { .. }
+        | PlayerOperation::NitricTitrate { .. } => Some(Technique::Titrimetry),
         PlayerOperation::TitrateLot { method, .. } => Some(match method {
             Method::Saponification => Technique::TitrimetryWithBlank,
             Method::Acid | Method::FreeAlkali => Technique::Titrimetry,

@@ -243,6 +243,19 @@ pub fn rubber_cure(temperature_c: &str, minutes: &str) -> String {
     )
 }
 
+/// HP1e-3: the nitric acid bench's record methods. The titration's and the
+/// hydrometer's originals are the evidence rationales too.
+pub const NITRIC_RETORT: &str = "硝酸の蒸留（{temperature} ℃）";
+pub const NITRIC_OXIDATION: &str = "アンモニアの酸化";
+pub const NITRIC_TITRATE: &str = "硝酸の滴定";
+/// HP1e-3.1: titrations of the other acids of the nitric bench.
+pub const NITRIC_SULFURIC_TITRATE: &str = "硫酸の滴定";
+pub const NITRIC_CAKE_TITRATE: &str = "遊離の酸の滴定";
+pub const NITRIC_HYDROMETER: &str = "比重の測定";
+
+pub fn nitric_retort(pot_c: f64) -> String {
+    chemifacta_core::saved_text::fill(NITRIC_RETORT, &[("temperature", &format!("{pot_c:.0}"))])
+}
 /// PET1c-2 (pet1c2-screens.md 研究ノート): the methods of the petroleum
 /// bench's records, stored as these originals. A gravity record's original is
 /// the organic bench's. The evidence rationales are the fire test and gravity

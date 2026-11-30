@@ -1,7 +1,7 @@
 //! HP1e orchestration boundary of the nitric acid bench: the nitre retort,
 //! ammonia oxidation over platinum gauze, wash bottles, the soda bottle,
-//! titration, the hydrometer, venting, weighing and looking
-//! (docs/process/HP1e.md). The screens come later.
+//! titration (with its blank), the hydrometer, pouring, venting, weighing
+//! and looking (docs/process/HP1e.md; the screen is HP1e-3's nitric_view.gd).
 //!
 //! A step may name `auto:<tag>` (the newest container of the kind when the
 //! step runs, so one work can make a gas or acid and use it). Gas amounts
@@ -122,6 +122,15 @@ enum Step {
     },
     Observe {
         target: String,
+    },
+    /// HP1e-3: pour a nitric acid lot into another.
+    Pour {
+        from: String,
+        into: String,
+    },
+    /// NOTE2d: 「空試験も行う」: the blank of the titration before it.
+    Blank {
+        of: Box<Step>,
     },
 }
 
@@ -397,6 +406,37 @@ fn operation(file: &NitricFile, lab: &Lab, step: &Step) -> Result<Operation, Fai
         Step::Observe { target } => Operation::NitricObserve {
             target: chosen(lab, target)?,
         },
+        Step::Pour { from, into } => Operation::NitricPour {
+            from: chosen(lab, from)?,
+            into: chosen(lab, into)?,
+        },
+        Step::Blank { of } => Operation::Blank {
+            of: Box::new(blank_of(file, lab, of)?),
+        },
+    })
+}
+
+/// A titration's blank: of the titration just run (the same sample, also
+/// one it used up), else of the sample chosen.
+fn blank_of(file: &NitricFile, lab: &Lab, of: &Step) -> Result<Operation, Fail> {
+    let Step::Titrate { lot, sample_g } = of else {
+        return Err(code("input"));
+    };
+    finite(&[*sample_g])?;
+    if let Some(Operation::NitricTitrate {
+        lot: titrated,
+        sample_kg,
+    }) = steps(file).last().map(|s| &s.operation)
+        && *sample_kg == sample_g * 1e-3
+    {
+        return Ok(Operation::NitricTitrate {
+            lot: titrated.clone(),
+            sample_kg: *sample_kg,
+        });
+    }
+    Ok(Operation::NitricTitrate {
+        lot: chosen(lab, lot)?,
+        sample_kg: sample_g * 1e-3,
     })
 }
 
@@ -451,6 +491,8 @@ fn step_action(step: &Step) -> &'static str {
         Step::Vent { .. } => "nitric_vent",
         Step::Weigh { .. } => "nitric_weigh",
         Step::Observe { .. } => "nitric_observe",
+        Step::Pour { .. } => "nitric_pour",
+        Step::Blank { of } => step_action(of),
     }
 }
 
@@ -520,6 +562,8 @@ fn kind_of(op: &Operation) -> Option<&'static str> {
         Operation::NitricVentGas { .. } => "vent",
         Operation::NitricWeighLot { .. } => "weigh",
         Operation::NitricObserve { .. } => "observe",
+        Operation::NitricPour { .. } => "pour",
+        Operation::Blank { of } => return kind_of(of),
         _ => return None,
     })
 }
@@ -548,6 +592,7 @@ fn entry(step: &RecordedStep) -> Option<Value> {
         "time_s": step.result.time_s,
         "readings": step.result.measurements.iter().map(reading).collect::<Vec<_>>(),
         "seen": seen,
+        "blank": matches!(step.operation, Operation::Blank { .. }),
     });
     let target = step.result.observations.first().map(|o| o.vessel.as_str());
     if let Some(target) = target {
@@ -834,8 +879,8 @@ impl NitricSession {
 fn respond(value: Result<Value, Fail>) -> VarDictionary {
     match value {
         Ok(value) => dictionary(value),
-        // TODO(HP1e screens): the screen words each code; until then the
-        // common input message.
+        // The screen words each code (nitric_view.gd); the message is the
+        // common input one for other callers.
         Err(Fail::Code(code)) => dictionary(json!({
             "ok": false,
             "error": {
@@ -952,6 +997,44 @@ mod tests {
     }
 
     #[test]
+    fn pouring_collects_acid_and_a_blank_follows_its_titration() {
+        let steps = steps_of(json!([
+            {"kind": "retort", "nitre_g": 200.0, "acid_g": 206.0, "pot_c": 250.0,
+             "condenser_c": 15.0},
+            {"kind": "retort", "nitre_g": 100.0, "acid_g": 103.0, "pot_c": 250.0,
+             "condenser_c": 15.0},
+            {"kind": "pour", "from": "auto:distillate", "into": "nitric-distillate-1-1"},
+            {"kind": "hydrometer", "lot": "nitric-distillate-1-1", "temperature_c": 15.0},
+            {"kind": "titrate", "lot": "nitric-distillate-1-1", "sample_g": 1.0},
+            {"kind": "blank", "of": {"kind": "titrate", "lot": "auto:distillate",
+                                      "sample_g": 1.0}},
+        ]));
+        let (_, stages) = work_on(NitricFile::default(), &steps).unwrap();
+        let (file, lab) = restore(stages.last().unwrap()).unwrap();
+        let state = public_state(&file, lab.as_ref());
+        let ids: Vec<&str> = state["bench"]["lots"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|c| c["id"].as_str())
+            .collect();
+        assert!(ids.contains(&"nitric-distillate-1-1"), "{ids:?}");
+        assert!(!ids.contains(&"nitric-distillate-2-2"), "{ids:?}");
+        let entries = state["bench"]["batches"][0]["entries"].as_array().unwrap();
+        assert_eq!(entries[2]["kind"], "pour");
+        assert_eq!(entries[5]["kind"], "titrate");
+        assert_eq!(entries[5]["blank"], true);
+        let blank: Vec<&str> = entries[5]["readings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|r| r["instrument"].as_str())
+            .collect();
+        assert_eq!(blank, ["nitric-burette", "nitric-acid-fraction"]);
+        assert_eq!(state["bench"]["batches"][0]["action"], "nitric_retort");
+    }
+
+    #[test]
     fn refusals_have_codes() {
         for (steps, expected) in [
             (
@@ -981,6 +1064,18 @@ mod tests {
             (
                 json!([{"kind": "observe", "target": "auto:distillate"}]),
                 "short",
+            ),
+            (
+                json!([{"kind": "pour", "from": "nitric-water", "into": "nitric-sulfuric-acid"}]),
+                "not_nitric_acid",
+            ),
+            (
+                json!([{"kind": "pour", "from": "nitric-water", "into": "nitric-water"}]),
+                "occupied",
+            ),
+            (
+                json!([{"kind": "blank", "of": {"kind": "weigh", "lot": "nitric-water"}}]),
+                "input",
             ),
         ] {
             let steps = steps_of(steps.clone());

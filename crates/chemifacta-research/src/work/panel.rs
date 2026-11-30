@@ -16,7 +16,7 @@ use super::{Result, error, materials, time};
 use crate::require;
 
 /// Panels whose sessions can be deferred (their export JSON is opaque here).
-pub const PANELS: [&str; 14] = [
+pub const PANELS: [&str; 15] = [
     "recovery",
     "preheater",
     "sulfuric",
@@ -30,6 +30,7 @@ pub const PANELS: [&str; 14] = [
     "dyeing",
     "high-pressure",
     "rubber",
+    "nitric",
     "petroleum",
 ];
 /// Largest panel export kept in a job (the panels' own save limit).
@@ -292,6 +293,9 @@ pub(super) fn record_method(panel: &str, ops: &[&Operation], details: &[String])
     }
     if panel == "rubber" {
         return rubber_method(ops);
+    }
+    if panel == "nitric" {
+        return nitric_method(ops, details);
     }
     if panel == "petroleum" {
         return petroleum_method(ops);
@@ -577,6 +581,39 @@ fn rubber_method(ops: &[&Operation]) -> Option<String> {
     }
 }
 
+/// HP1e-3: the stored method of a nitric acid record: its first retort run
+/// (named by the pot temperature as set), ammonia oxidation, titration (named
+/// by the sample: nitric acid, sulfuric acid or nitre cake) or hydrometer
+/// reading; `None` (the work's name) for the towers, pouring, weighing or
+/// looking only.
+fn nitric_method(ops: &[&Operation], details: &[String]) -> Option<String> {
+    use crate::saved;
+    let mut titrations = details.iter();
+    ops.iter().find_map(|op| match op {
+        Operation::NitricRetort {
+            pot_temperature_k, ..
+        } => Some(saved::nitric_retort(pot_temperature_k - 273.15)),
+        Operation::NitricOxidizeAmmonia { .. } => Some(saved::NITRIC_OXIDATION.to_owned()),
+        Operation::NitricTitrate { .. } => titrations.next().and_then(|d| {
+            Some(
+                match d.as_str() {
+                    NITRIC_ACID_DETAIL => saved::NITRIC_TITRATE,
+                    NITRIC_SULFURIC_DETAIL => saved::NITRIC_SULFURIC_TITRATE,
+                    NITRIC_CAKE_DETAIL => saved::NITRIC_CAKE_TITRATE,
+                    _ => return None,
+                }
+                .to_owned(),
+            )
+        }),
+        Operation::NitricHydrometer { .. } => Some(saved::NITRIC_HYDROMETER.to_owned()),
+        _ => None,
+    })
+}
+
+const NITRIC_ACID_DETAIL: &str = "acid";
+const NITRIC_SULFURIC_DETAIL: &str = "sulfuric";
+const NITRIC_CAKE_DETAIL: &str = "cake";
+
 /// PET1c-2: the stored method of a petroleum bench record: its first
 /// distillation, retort run, acid wash, wax pressing, fire test or gravity;
 /// `None` (the work's name) for pouring, weighing, soda washing, receiving or
@@ -597,14 +634,30 @@ fn petroleum_method(ops: &[&Operation]) -> Option<String> {
     })
 }
 
-/// What a record's name needs from the bench after a step: the anode key
+/// What a record's name needs from the bench around a step: the anode key
 /// (`carbon`, `magnetite`) of the salt cell a run passed current through,
 /// `fibre,mordant,dyestuff` of a dyed cloth, or `atm,celsius` of a
 /// synthesis run (the cylinder's pressure and the bed temperature, both
 /// shown to the player).
-pub(super) fn step_detail(op: &Operation, after: &Bench, result: &StepResult) -> Option<String> {
-    use chemifacta_core::electro::chlor_alkali::AnodeMaterial;
+pub(super) fn step_detail(
+    op: &Operation,
+    before: &Bench,
+    after: &Bench,
+    result: &StepResult,
+) -> Option<String> {
+    use chemifacta_core::{electro::chlor_alkali::AnodeMaterial, nitric::lots};
     match op {
+        // The kind of the sample titrated, as it stood on the bench (the
+        // titration may use it up).
+        Operation::NitricTitrate { lot, .. } => Some(
+            match before.lots.get(lot)?.material.as_str() {
+                lots::NITRIC_ACID_MATERIAL => NITRIC_ACID_DETAIL,
+                lots::SULFURIC_ACID_MATERIAL => NITRIC_SULFURIC_DETAIL,
+                lots::NITRE_CAKE_MATERIAL => NITRIC_CAKE_DETAIL,
+                _ => "",
+            }
+            .to_owned(),
+        ),
         Operation::HpRunSynthesisTube {
             bed_temperature_k, ..
         } => result.warnings.iter().find_map(|w| match w {

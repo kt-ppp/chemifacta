@@ -1176,6 +1176,17 @@ static func operation_text(operation: Variant) -> String:
 		"SwellRubber": return str(TranslationServer.translate("rubber_panel.op.swell"))
 		"StretchRubber": return str(TranslationServer.translate("rubber_panel.op.stretch"))
 		"ObserveRubber": return str(TranslationServer.translate("ceramics_panel.observe"))
+		# HP1e-3 「硝酸」: the tab's operations.
+		"NitricRetort": return str(TranslationServer.translate("nitric_panel.op.retort"))
+		"NitricOxidizeAmmonia": return str(TranslationServer.translate("nitric_panel.op.oxidize"))
+		"NitricAbsorbGas": return str(TranslationServer.translate("nitric_panel.op.absorb"))
+		"NitricSodaBottle": return str(TranslationServer.translate("nitric_panel.op.soda"))
+		"NitricTitrate": return str(TranslationServer.translate("nitric_panel.op.titrate"))
+		"NitricHydrometer": return str(TranslationServer.translate("nitric_panel.op.hydrometer"))
+		"NitricVentGas": return str(TranslationServer.translate("nitric_panel.op.vent"))
+		"NitricWeighLot": return str(TranslationServer.translate("nitric_panel.op.weigh"))
+		"NitricObserve": return str(TranslationServer.translate("nitric_panel.op.observe"))
+		"NitricPour": return str(TranslationServer.translate("nitric_panel.op.pour"))
 		# PET1c-2 「石油の実験」: the screen's operations.
 		"ReceivePetroleum": return str(TranslationServer.translate("petroleum_lab.op.receive"))
 		"PourPetroleum": return str(TranslationServer.translate("petroleum_lab.op.pour"))
@@ -1219,6 +1230,10 @@ static func observation_text(kind: Variant, vessel: String = "") -> String:
 		# HP1c: what is seen at the high-pressure bench.
 		if name == "HighPressure":
 			return high_pressure_observation_text(vessel_name(vessel), kind[name])
+		# HP1e-3: what is seen at the nitric acid bench.
+		if name == "Nitric":
+			var nitric_screen: GDScript = load("res://scripts/nitric_view.gd")
+			return str(nitric_screen.seen_text(vessel_name(vessel), kind[name]))
 		# POLY1b-2: what a rubber trial or look shows.
 		if name == "Rubber" and kind[name] is Dictionary:
 			var rubber: GDScript = load("res://scripts/rubber_view.gd")
@@ -1714,6 +1729,8 @@ static func vessel_name(id: String) -> String:
 	if not salt.is_empty(): return salt
 	var high_pressure := high_pressure_vessel(id)
 	if not high_pressure.is_empty(): return high_pressure
+	var nitric := nitric_vessel(id)
+	if not nitric.is_empty(): return nitric
 	var rubber := rubber_vessel(id)
 	if not rubber.is_empty(): return rubber
 	var petroleum := petroleum_vessel(id)
@@ -1750,6 +1767,14 @@ static func high_pressure_vessel(id: String) -> String:
 	var screen: GDScript = load("res://scripts/high_pressure_panel.gd")
 	var place: String = screen.place_name(id)
 	return place if not place.is_empty() else str(screen.id_name(id))
+
+
+## HP1e-3: a nitric acid bench container or reading place. The view's script
+## is loaded at run time (it preloads this one).
+static func nitric_vessel(id: String) -> String:
+	if not id.begins_with("nitric-"): return ""
+	var view: GDScript = load("res://scripts/nitric_view.gd")
+	return str(view.id_name(id))
 
 
 ## PET1c-2: a petroleum bench container. The screen's script is loaded at
@@ -2135,6 +2160,14 @@ static func instrument_name(id: String) -> String:
 		"hp-oxygen-fraction": str(TranslationServer.translate("saved_text.salt.gas")),
 		"hp-hydrogen-fraction": str(TranslationServer.translate("saved_text.salt.gas")),
 		"hp-residue-fraction": str(TranslationServer.translate("saved_text.salt.gas")),
+		# HP1e-3: the nitric acid bench's instruments and derived values.
+		"nitric-balance": str(TranslationServer.translate("nitric_panel.instrument.balance")),
+		"nitric-burette": str(TranslationServer.translate("nitric_panel.instrument.burette")),
+		"nitric-hydrometer": str(TranslationServer.translate("nitric_panel.instrument.hydrometer")),
+		"nitric-thermometer": str(TranslationServer.translate("nitric_panel.instrument.thermometer")),
+		"nitric-acid-fraction": str(TranslationServer.translate("saved_text.nitric.titrate")),
+		"nitric-free-acid-fraction": str(TranslationServer.translate("saved_text.nitric.cake_titrate")),
+		"nitric-density-fraction": str(TranslationServer.translate("saved_text.organic.gravity")),
 		"ca-burette": str(TranslationServer.translate("research_notebook.instrument_name.recovery_volume")),
 		"ca-sodium-hydroxide-fraction": str(TranslationServer.translate("saved_text.salt.catholyte")),
 		"ca-sodium-chloride-fraction": str(TranslationServer.translate("saved_text.salt.catholyte")),

@@ -4176,6 +4176,8 @@ RUST_PLANET_CARGO_NITRE_CAKE,硝石かす
 RUST_PLANET_CARGO_NITRITE_LIQUOR,亜硝酸と硝酸の塩の液
 works.reason.water_short,川の水が足りないため、止まっています。
 works.nitric.reduced,原料か燃料が足りないため、つくる量が減っています。
+works.reduced.water,川の水が足りないため、つくる量が減っています。
+works.reduced.funds,資金が足りないため、つくる量が減っています。
 works.nitric.pure_note,量と値段は硝酸の純分で数えています。
 works.name.refinery,製油所
 works.name.shale_retort_works,頁岩の乾留工場
@@ -4249,3 +4251,92 @@ location_study.build_details.retort_button,この場所に乾留工場を建て�
 location_study.petroleum.unestimated_crude,灯油の費用は、原油を分析するまで見積もれません。
 location_study.petroleum.unestimated_rock,粗油の費用は、岩を分析するまで見積もれません。
 location_study.petroleum.unestimated_coal,TODO：石炭の鉱床を調べていないときの乾留の粗油の比較の文
+nitric_panel.tab,硝酸
+nitric_panel.op.retort,レトルトで蒸留する
+nitric_panel.op.oxidize,アンモニアを酸化する
+nitric_panel.op.absorb,吸収の塔に通す
+nitric_panel.op.soda,ソーダの塔に通す
+nitric_panel.op.titrate,酸を滴定する
+nitric_panel.op.hydrometer,比重を測る
+nitric_panel.op.pour,注ぐ
+nitric_panel.op.vent,残りのガスを大気へ出す
+nitric_panel.op.weigh,量る
+nitric_panel.op.observe,観察する
+nitric_panel.input.pot,鍋の温度 %d ℃
+nitric_panel.input.condenser,凝縮の水 %d ℃
+nitric_panel.input.ammonia,アンモニア %s %%（空気と）
+nitric_panel.input.preheat,予熱 %d ℃
+nitric_panel.input.electric,網を電気で温める
+nitric_panel.input.gauze,網の温度 %d ℃
+nitric_panel.input.cooling,冷却の水 %d ℃
+nitric_panel.input.pour_from,注ぐ元
+nitric_panel.input.towers,塔の数 %d
+nitric_panel.input.water_temperature,水の温度 %d ℃
+nitric_panel.name.nitre,硝石
+nitric_panel.name.sulfuric,硫酸
+nitric_panel.name.water,水
+nitric_panel.name.soda_ash,ソーダ灰
+nitric_panel.name.ammonia,アンモニア
+nitric_panel.name.distillate,留出した硝酸 %d
+nitric_panel.name.cake,硝石かす %d
+nitric_panel.name.fumes,レトルトの排気 %d
+nitric_panel.name.oxgas,酸化したガス %d
+nitric_panel.name.condensate,凝縮した水 %d
+nitric_panel.name.toweracid,塔の酸 %d
+nitric_panel.name.tail,塔から出るガス %d
+nitric_panel.name.liquor,ソーダの塔の液 %d
+nitric_panel.name.washed,洗ったガス %d
+nitric_panel.material.nitric_acid,硝酸
+nitric_panel.material.dried_soda_nitre,乾いた硝石
+nitric_panel.material.nitre_cake,硝石かす（重硫酸ナトリウム）
+nitric_panel.material.platinum_gauze,白金の網
+nitric_panel.material.nitrite_nitrate_liquor,亜硝酸と硝酸の塩の液
+nitric_panel.material.sodium_nitrite,亜硝酸ナトリウム
+nitric_panel.seen.gas_brown,褐色のガス
+nitric_panel.seen.gas_colourless,無色のガス
+nitric_panel.seen.acid_fumes,空気中で煙を出す酸
+nitric_panel.seen.acid_no_fumes,煙を出さない酸
+nitric_panel.seen.solid,固体
+nitric_panel.seen.liquid,液体
+nitric_panel.place.retort_pot,レトルトの鍋
+nitric_panel.place.gauze,網
+nitric_panel.place.water_jacket,冷却の水
+nitric_panel.place.sample,試料
+nitric_panel.place.alkali_burette,アルカリのビュレット
+nitric_panel.place.hydrometer_jar,浮ばかりの筒
+nitric_panel.instrument.balance,天秤
+nitric_panel.instrument.burette,ビュレット
+nitric_panel.instrument.hydrometer,浮ばかり
+nitric_panel.instrument.thermometer,温度計
+nitric_panel.value.acid,硝酸 %s %%（滴定）
+nitric_panel.value.free_acid,遊離の酸 %s %%
+nitric_panel.value.density,硝酸 %s %%（比重から）
+nitric_panel.refusal.input,入力を確かめてください。
+nitric_panel.refusal.temperature_range,温度が扱える範囲の外です。
+nitric_panel.refusal.composition_range,この組成は扱える範囲の外です。
+nitric_panel.refusal.explosive_mixture,アンモニアが 12 % を超える混合は爆発のおそれがあるため、扱えません。
+nitric_panel.refusal.oxygen_short,酸素が足りません。空気を増やしてください。
+nitric_panel.refusal.towers_range,塔の数は 1〜8 にしてください。
+nitric_panel.refusal.acid_too_strong,この条件では、酸はこれ以上濃くなりません（50 %、冷たい水で 65 % まで）。
+nitric_panel.refusal.no_nitrogen_oxides,このガスには窒素の酸化物がありません。
+nitric_panel.refusal.soda_short,ソーダが足りません。
+nitric_panel.refusal.unsolved,計算が収まりませんでした。条件を変えてください。
+nitric_panel.refusal.occupied,この器具は使用中です。
+nitric_panel.refusal.short,材料が足りません。
+nitric_panel.refusal.charge_too_large,仕込みが多すぎます。
+nitric_panel.refusal.wrong_stock,この材料は、この操作に使えません。
+nitric_panel.refusal.not_titratable,この試料は滴定できません。
+nitric_panel.refusal.sample_measure,試料の量が範囲の外です。
+nitric_panel.refusal.not_nitric_acid,硝酸を選んでください。
+nitric_panel.refusal.sample_too_small,浮ばかりで測るには、液が 100 mL 以上要ります。注いで溜めてください。
+nitric_panel.note.toxic,硝酸の煙と窒素の酸化物は有毒です。
+nitric_panel.note.retort,レトルトの 2 段目の進み方と硝酸の分解は暫定の値です。
+nitric_panel.note.gauze,網の温度は熱の収支から決まります。
+nitric_panel.note.ict,硝酸の分圧と比重は ICT（1928）の表から計算しています。
+nitric_panel.predict,予測する硝酸 %s %%
+saved_text.nitric.retort,硝酸の蒸留（{temperature} ℃）
+saved_text.nitric.oxidation,アンモニアの酸化
+saved_text.nitric.titrate,硝酸の滴定
+saved_text.nitric.sulfuric_titrate,硫酸の滴定
+saved_text.nitric.cake_titrate,遊離の酸の滴定
+saved_text.nitric.prediction,予測する硝酸 {value} %

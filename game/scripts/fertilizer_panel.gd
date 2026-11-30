@@ -1,9 +1,11 @@
 extends PanelContainer
 ## ACID2c (docs/design/acid2c-screens.md): 「酸と肥料の実験」. Opened from the
-## bench header, with four top switches (「塩酸」「過リン酸石灰」「硫安」「リンの分析」)
-## and three columns (「試料と配合」「操作」「研究ノート」). Every calculation runs
-## in `FertilizerSession` (`crates/chemifacta-godot/src/fertilizer_session.rs`);
-## in the sandbox each draft is requested as research work (`fertilizer`).
+## bench header, with five top switches (「塩酸」「過リン酸石灰」「硫安」「リンの分析」
+## 「硝酸」) and three columns (「試料と配合」「操作」「研究ノート」). Every
+## calculation runs in `FertilizerSession`
+## (`crates/chemifacta-godot/src/fertilizer_session.rs`); in the sandbox each
+## draft is requested as research work (`fertilizer`). HP1e-3: the 「硝酸」 tab
+## is nitric_view.gd with its own bench, work and notebook column.
 
 const View = preload("res://scripts/research_notebook.gd")
 const StudyColumn = preload("res://scripts/study_column.gd")
@@ -12,6 +14,7 @@ const SavedText = preload("res://scripts/saved_text.gd")
 const Bar = preload("res://scripts/sandbox_bar.gd")
 const Work = preload("res://scripts/research_panel_work.gd")
 const Metallurgy = preload("res://scripts/metallurgy_panel.gd")
+const NitricView = preload("res://scripts/nitric_view.gd")
 
 const KEY := "fertilizer"
 const DIM_COLOR := Color(0.0667, 0.0824, 0.1059, 0.6)
@@ -94,6 +97,11 @@ var tab_hcl: Button
 var tab_superphosphate: Button
 var tab_ammonium_sulfate: Button
 var tab_analysis: Button
+var tab_nitric: Button
+## HP1e-3: the nitric tab, made when it is first shown.
+var nitric: NitricView
+var _shell: VBoxContainer
+var _columns: HBoxContainer
 
 var hcl_left: VBoxContainer
 var ssp_left: VBoxContainer
@@ -228,6 +236,9 @@ func _build_ui() -> void:
 	tab_analysis = View.button(switches, tr("fertilizer_panel.tab.analysis"), select_tab.bind("analysis"))
 	tab_analysis.name = "TabAnalysis"
 	tab_analysis.toggle_mode = true
+	tab_nitric = View.button(switches, tr("nitric_panel.tab"), select_tab.bind("nitric"))
+	tab_nitric.name = "TabNitric"
+	tab_nitric.toggle_mode = true
 	View.button(header, tr("recovery_panel.ready.button"), close_panel).name = "CloseFertilizerPanel"
 	pending_line = View.label("", "NoteLabel", true)
 	pending_line.name = "FertilizerPending"
@@ -239,6 +250,8 @@ func _build_ui() -> void:
 	var columns := View.row(outer)
 	columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	columns.add_theme_constant_override("separation", 10)
+	_shell = outer
+	_columns = columns
 	_build_samples(columns)
 	_build_operations(columns)
 	_build_notebook(columns)
@@ -246,9 +259,14 @@ func _build_ui() -> void:
 
 
 func select_tab(which: String) -> void:
-	if which not in ["hcl", "superphosphate", "ammonium_sulfate", "analysis"] or which == active_tab: return
+	if which not in ["hcl", "superphosphate", "ammonium_sulfate", "analysis", "nitric"] or which == active_tab: return
 	active_tab = which
 	status.text = ""
+	if which == "nitric" and nitric == null:
+		nitric = NitricView.new()
+		nitric.name = "NitricView"
+		nitric.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		_shell.add_child(nitric)
 	_sync_tabs()
 	refresh()
 
@@ -259,6 +277,13 @@ func _sync_tabs() -> void:
 	tab_superphosphate.set_pressed_no_signal(active_tab == "superphosphate")
 	tab_ammonium_sulfate.set_pressed_no_signal(active_tab == "ammonium_sulfate")
 	tab_analysis.set_pressed_no_signal(active_tab == "analysis")
+	tab_nitric.set_pressed_no_signal(active_tab == "nitric")
+	_columns.visible = active_tab != "nitric"
+	status.visible = active_tab != "nitric"
+	if nitric != null: nitric.visible = active_tab == "nitric"
+	if active_tab == "nitric":
+		pending_line.visible = false
+		return
 	hcl_left.visible = active_tab == "hcl"
 	ssp_left.visible = active_tab == "superphosphate"
 	as_left.visible = active_tab == "ammonium_sulfate"
@@ -1266,10 +1291,12 @@ func refresh() -> void:
 		_day = int(SandboxWorkspace.state().get("day", 0))
 	var state: Dictionary = session.get_state()
 	var bench_state: Dictionary = state.get("bench", {}) if state.get("bench") is Dictionary else {}
+	if nitric != null and nitric.visible: nitric.refresh()
 	var job := Work.pending(KEY)
-	Work.lock(self, not job.is_empty() or _working, ["CloseFertilizerPanel", "TabHcl", "TabSuperphosphate", "TabAmmoniumSulfate", "TabAnalysis"])
+	# The nitric tab's work is its own (it locks itself).
+	Work.lock(_columns, not job.is_empty() or _working, [])
 	pending_line.text = Work.pending_text(job) if not job.is_empty() else ""
-	pending_line.visible = not pending_line.text.is_empty()
+	pending_line.visible = not pending_line.text.is_empty() and active_tab != "nitric"
 	if not job.is_empty():
 		status.text = pending_line.text
 	elif status.text == _pending_text:

@@ -907,7 +907,11 @@ func _notebook_result(response: Dictionary) -> Dictionary:
 static func record_is_organic(record: Dictionary) -> bool:
 	var method := str(record.metadata.get("method", ""))
 	var panel_name := SavedText.WORK_PANEL_NAME.format({"panel": KEY, "action": ""})
-	if method.begins_with(panel_name) or method in [SavedText.ORGANIC_SPIRIT, SavedText.ORGANIC_STAGES, SavedText.ORGANIC_GRAVITY]:
+	# The nitric (HP1e-3) and petroleum (PET1c-2) benches name their gravity
+	# records the same: only one read on the organic bench is this screen's.
+	if method == SavedText.ORGANIC_GRAVITY:
+		return record.get("steps", []).any(func(step: Dictionary): return step.get("operation") is Dictionary and step.operation.has("MeasureSpiritStrength"))
+	if method.begins_with(panel_name) or method in [SavedText.ORGANIC_SPIRIT, SavedText.ORGANIC_STAGES]:
 		return true
 	return method.begins_with(SavedText.ORGANIC_TAR.split("{")[0])
 

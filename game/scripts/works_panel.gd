@@ -60,7 +60,7 @@ const FINISHES := ["liquor", "open_pan"]
 const FINISH_KEYS := {"liquor": "works.elec.finish.liquor", "open_pan": "works.elec.finish.open_pan"}
 ## The salt electrolysis works' stoppages (and what cut a day's hours short).
 const CELL_REASON_KEYS := {"no_power": "works.elec.reason.power", "no_chamber": "works.elec.reason.no_chamber", "no_quicklime": "works.elec.reason.no_quicklime", "no_salt": "works.elec.reason.no_salt", "anode_spent": "works.elec.reason.anode_spent", "no_fuel": "works.reason.no_fuel", "no_water": "works.reason.water_short", "operating_funds": "factory_operation.reason.operating_funds"}
-const CELL_LIMIT_KEYS := {"power": "works.elec.reason.power", "chamber": "works.elec.reason.chamber_full", "quicklime": "works.elec.reason.no_quicklime", "salt": "works.elec.reason.no_salt", "anode": "works.elec.reason.anode_spent", "fuel": "works.reason.no_fuel", "water": "works.reason.no_water", "funds": "factory_operation.reason.operating_funds"}
+const CELL_LIMIT_KEYS := {"power": "works.elec.reason.power", "chamber": "works.elec.reason.chamber_full", "quicklime": "works.elec.reason.no_quicklime", "salt": "works.elec.reason.no_salt", "anode": "works.elec.reason.anode_spent", "fuel": "works.reason.no_fuel", "water": "works.reduced.water", "funds": "works.reduced.funds"}
 ## HP1d (design 「HP1d の設計」画面): the ammonia synthesis works' 「圧縮の動力」,
 ## its stoppages and what cut a day's output.
 const DRIVES := ["steam", "electric"]
@@ -69,9 +69,10 @@ const DRIVE_KEYS := {"steam": "works.ammonia.drive.steam", "electric": "works.am
 ## the 「減っています」 sentences below).
 const AMMONIA_REASON_KEYS := {"no_electrolysis": "works.ammonia.reason.no_electrolysis", "no_hydrogen": "works.ammonia.reason.no_hydrogen", "no_power": "works.ammonia.reason.no_power", "no_fuel": "works.reason.no_fuel", "no_water": "works.reason.water_short", "catalyst_spent": "works.ammonia.reason.catalyst", "operating_funds": "factory_operation.reason.operating_funds"}
 ## HP1e-2 (docs/design/hp1e-nitric.md 「HP1e-2」画面): the nitric acid works'
-## 「製法」 and its stoppages. HP1e-2.1: a day cut short by a feed or the fuel
-## (TODO: no sentence is designed for a day cut by the river or the funds).
-const NITRIC_SHORT_LIMITS := ["nitre", "sulfuric_acid", "ammonia", "fuel"]
+## 「製法」 and its stoppages. HP1e-2.1: the sentence of a day cut short, by
+## what cut it (a day cut by the river or the funds reads alike for the
+## electrolysis, ammonia and nitric works; HP1e-3.1).
+const NITRIC_LIMIT_KEYS := {"nitre": "works.nitric.reduced", "sulfuric_acid": "works.nitric.reduced", "ammonia": "works.nitric.reduced", "fuel": "works.nitric.reduced", "water": "works.reduced.water", "funds": "works.reduced.funds"}
 const NITRIC_METHODS := ["retort", "oxidation"]
 const NITRIC_METHOD_KEYS := {"retort": "works.nitric.method.retort", "oxidation": "works.nitric.method.oxidation"}
 const NITRIC_REASON_KEYS := {"no_nitre": "works.reason.no_nitre", "no_sulfuric_acid": "works.reason.no_sulfuric_acid", "no_liquid_ammonia": "works.reason.no_liquid_ammonia", "no_fuel": "works.reason.no_fuel", "gauze_spent": "works.nitric.reason.gauze", "no_water": "works.reason.water_short", "operating_funds": "factory_operation.reason.operating_funds"}
@@ -92,7 +93,7 @@ const SLUDGE_CHOICES := ["discard", "recover"]
 const SLUDGE_KEYS := {"discard": "works.refinery.sludge_discard", "recover": "works.refinery.sludge_recover"}
 const ROCKS := ["oil_shale", "cannel_coal"]
 const ROCK_KEYS := {"oil_shale": "pet.bed.oil_shale", "cannel_coal": "pet.bed.cannel_coal"}
-const AMMONIA_LIMIT_KEYS := {"hydrogen": "works.ammonia.reason.hydrogen", "power": "works.ammonia.reason.power", "fuel": "works.reason.no_fuel", "water": "works.reason.no_water", "funds": "factory_operation.reason.operating_funds"}
+const AMMONIA_LIMIT_KEYS := {"hydrogen": "works.ammonia.reason.hydrogen", "power": "works.ammonia.reason.power", "fuel": "works.reason.no_fuel", "water": "works.reduced.water", "funds": "works.reduced.funds"}
 
 signal changed
 
@@ -1272,8 +1273,8 @@ static func reason_lines(item: Dictionary, days: int) -> Array:
 	# HP1e-2.1: a nitric works' day cut short, and (HP1e-2) a soda tower short
 	# of soda.
 	var n: Variant = (last as Dictionary).get("nitric") if last is Dictionary else null
-	if code == "running" and n is Dictionary and str(n.get("limit", "")) in NITRIC_SHORT_LIMITS:
-		lines.append([str(TranslationServer.translate("works.nitric.reduced")), "MutedLabel"])
+	if code == "running" and n is Dictionary and NITRIC_LIMIT_KEYS.has(str(n.get("limit", ""))):
+		lines.append([str(TranslationServer.translate(NITRIC_LIMIT_KEYS[str(n.limit)])), "MutedLabel"])
 	if code == "running" and n is Dictionary and bool(n.get("soda_short", false)):
 		lines.append([str(TranslationServer.translate("works.nitric.soda_short")), "MutedLabel"])
 	# PET1d: a refinery's lamp oil below the standard, and a day cut short.
