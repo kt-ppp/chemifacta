@@ -105,6 +105,12 @@ pub(super) const KILN_FUEL_ERROR: &str = "invalid_kiln";
 pub(super) fn kiln_fuel_arg(fuel: &GString) -> Result<KilnFuel, MineRefusal> {
     kiln_fuel_code(&fuel.to_string())
 }
+/// HP1d: an ammonium sulfate works' 「原料」 (`liquor`, `liquid_ammonia`).
+fn ammonia_feed_arg(feed: &GString) -> Result<works::AmmoniaFeed, MineRefusal> {
+    works::AmmoniaFeed::from_code(&feed.to_string()).ok_or_else(|| {
+        MineRefusal::Code(json!({"code": WorksRefusal::InvalidAmmoniumSulfate.code()}))
+    })
+}
 fn kiln_fuel_code(fuel: &str) -> Result<KilnFuel, MineRefusal> {
     KilnFuel::from_code(fuel).ok_or_else(|| MineRefusal::Other(Refusal::from(err("kiln fuel"))))
 }
@@ -343,6 +349,7 @@ pub(super) fn quote_view(q: &WorksQuote, n: RegionNumber) -> Value {
         "soap": q.soap.as_ref().map(soap_view),
     });
     super::electro_works::quote_extras(&mut v, q);
+    super::ammonia_works::quote_extras(&mut v, q);
     v
 }
 fn record_view(w: &Works) -> Value {
@@ -459,6 +466,7 @@ fn record_view(w: &Works) -> Value {
         })),
     });
     super::electro_works::record_extras(&mut v, w);
+    super::ammonia_works::record_extras(&mut v, w);
     v
 }
 pub(super) fn works_view(
@@ -581,6 +589,8 @@ pub(super) fn works_view(
             .map_or(0.0, |k| k / 1000.0);
         v["ammonium_sulfate"] = json!({
             "fuel": asw.fuel.code(),
+            // HP1d 「原料」.
+            "feed": asw.feed.code(),
             "mother_liquor_t": ml_t,
         });
     }
@@ -589,6 +599,7 @@ pub(super) fn works_view(
         v["scrubber_silver"] = json!(settings.scrubber_silver(w.grams_per_day).unwrap_or(0));
     }
     super::electro_works::state_extras(&mut v, w);
+    super::ammonia_works::state_extras(&mut v, w, industry.ammonia_catalyst_silver(w.id).ok());
     if w.kind == WorksKind::CharcoalKiln {
         v["temperatures"] = json!(
             region
@@ -656,6 +667,8 @@ impl EconomySession {
                 "ammonium_sulfate_limits": ammonium_sulfate_limits(WorksSettings::bundled().map_err(err)?),
                 // ELEC2d: the power house and cell house forms.
                 "elec_limits": super::electro_works::limits(),
+                // HP1d.
+                "ammonia_limits": super::ammonia_works::limits(),
             }))
         })())
     }
@@ -914,6 +927,7 @@ impl EconomySession {
 
     /// ACID2d-2 「硫安工場」 quote.
     #[func]
+    #[allow(clippy::too_many_arguments)] // The form's inputs.
     fn quote_ammonium_sulfate_works_in(
         &self,
         world: Gd<WorldSession>,
@@ -922,6 +936,7 @@ impl EconomySession {
         z_m: i64,
         t_per_day: f64,
         fuel: GString,
+        feed: GString,
     ) -> VarDictionary {
         works_response((|| {
             let n = region_arg(region)?;
@@ -930,19 +945,22 @@ impl EconomySession {
             let fuel = KilnFuel::from_code(&fuel.to_string()).ok_or_else(|| {
                 MineRefusal::Code(json!({"code": WorksRefusal::InvalidAmmoniumSulfate.code()}))
             })?;
+            let feed = ammonia_feed_arg(&feed)?;
             let planet = self.assembled(&world)?;
             let quote = planet
-                .quote_ammonium_sulfate_works(n, at, grams, AmmoniumSulfateInput { fuel })
+                .quote_ammonium_sulfate_works(n, at, grams, AmmoniumSulfateInput { fuel, feed })
                 .map_err(works_refusal)?;
             let mut v = quote_view(&quote, n);
             v["ok"] = json!(true);
             v["fuel"] = json!(fuel.code());
+            v["feed"] = json!(feed.code());
             Ok(v)
         })())
     }
 
     /// ACID2d-2 「硫安工場」 build.
     #[func]
+    #[allow(clippy::too_many_arguments)] // The form's inputs.
     fn build_ammonium_sulfate_works_in(
         &mut self,
         world: Gd<WorldSession>,
@@ -951,6 +969,7 @@ impl EconomySession {
         z_m: i64,
         t_per_day: f64,
         fuel: GString,
+        feed: GString,
     ) -> VarDictionary {
         if let Some(refused) = self.refuse_while_busy() {
             return refused;
@@ -962,9 +981,10 @@ impl EconomySession {
             let fuel = KilnFuel::from_code(&fuel.to_string()).ok_or_else(|| {
                 MineRefusal::Code(json!({"code": WorksRefusal::InvalidAmmoniumSulfate.code()}))
             })?;
+            let feed = ammonia_feed_arg(&feed)?;
             self.mine_command(world, |planet| {
                 let id = planet
-                    .build_ammonium_sulfate_works(n, at, grams, AmmoniumSulfateInput { fuel })
+                    .build_ammonium_sulfate_works(n, at, grams, AmmoniumSulfateInput { fuel, feed })
                     .map_err(works_refusal)?;
                 let state = planet.region(n).map_err(crate::planet_view::refusal)?;
                 let industry = state.industry();
@@ -986,6 +1006,7 @@ impl EconomySession {
         region: i64,
         works_id: i64,
         fuel: GString,
+        feed: GString,
     ) -> VarDictionary {
         if let Some(refused) = self.refuse_while_busy() {
             return refused;
@@ -996,11 +1017,12 @@ impl EconomySession {
             let fuel = KilnFuel::from_code(&fuel.to_string()).ok_or_else(|| {
                 MineRefusal::Code(json!({"code": WorksRefusal::InvalidAmmoniumSulfate.code()}))
             })?;
+            let feed = ammonia_feed_arg(&feed)?;
             self.mine_command(world, |planet| {
                 planet
-                    .set_ammonium_sulfate_works(n, id, AmmoniumSulfateInput { fuel })
+                    .set_ammonium_sulfate_works(n, id, AmmoniumSulfateInput { fuel, feed })
                     .map_err(works_refusal)?;
-                Ok(json!({"works_id": id, "region": n, "fuel": fuel.code()}))
+                Ok(json!({"works_id": id, "region": n, "fuel": fuel.code(), "feed": feed.code()}))
             })
         })())
     }
@@ -1064,6 +1086,8 @@ impl EconomySession {
                 // FAT1e.
                 "glycerin_market": ware_view(planet.economy(), chemifacta_economy::Ware::Glycerin, n),
                 "elec_limits": super::electro_works::limits(),
+                // HP1d.
+                "ammonia_limits": super::ammonia_works::limits(),
                 "fertilizer_market": fertilizer_view(planet.economy(), n),
                 "max_part_t_per_t": f64::from(settings.glass.max_part_kg_per_t) / 1000.0,
                 "superphosphate_limits": {
@@ -2769,6 +2793,7 @@ mod tests {
             soap: None,
             power: None,
             chlor_alkali: None,
+            ammonia: None,
             haul_silver: 0,
             wages_silver: 0,
         });
@@ -3012,6 +3037,7 @@ mod tests {
                 }),
                 power: None,
                 chlor_alkali: None,
+                ammonia: None,
                 haul_silver: 10,
                 wages_silver: 60,
             }),
@@ -3024,6 +3050,7 @@ mod tests {
             soapworks: None,
             power: None,
             chlor_alkali: None,
+            ammonia: None,
         };
         let rv = record_view(&w);
         let g = &rv["soap"]["glycerin"];

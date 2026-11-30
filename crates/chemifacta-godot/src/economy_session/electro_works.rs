@@ -105,10 +105,10 @@ fn cells_arg(
     })
 }
 
-fn power_input_view(p: &PowerHouseInput) -> Value {
+pub(super) fn power_input_view(p: &PowerHouseInput) -> Value {
     json!({"engine": p.engine.code(), "rated_kw": p.rated_kw, "fuel": p.fuel.code()})
 }
-fn cells_view(c: &ChlorAlkaliInput) -> Value {
+pub(super) fn cells_view(c: &ChlorAlkaliInput) -> Value {
     json!({
         "cells": c.cells,
         "anode": anode_code(c.anode),

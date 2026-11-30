@@ -2473,7 +2473,7 @@ saved_text.metallurgy.prediction,予測する鉄の割合 {value}%
 saved_text.metallurgy.rationale_crucible,るつぼ炉の試験
 saved_text.metallurgy.rationale_retort,乾留の試験
 works.panel.heading,施設を建てる
-works.panel.description,選んだ地点に、伐採所・炭焼き窯・コークス炉・高炉・ガラス工房・石灰窯・石けん工場・過リン酸石灰工場・硫安工場・動力所・食塩電解工場を建てます。伐採所のほかは、この地域の倉庫から材料を取り、できたものを倉庫に戻します。
+works.panel.description,選んだ地点に、伐採所・炭焼き窯・コークス炉・高炉・ガラス工房・石灰窯・石けん工場・過リン酸石灰工場・硫安工場・動力所・食塩電解工場・アンモニア合成工場を建てます。伐採所のほかは、この地域の倉庫から材料を取り、できたものを倉庫に戻します。
 works.name.logging_camp,伐採所
 works.name.charcoal_kiln,炭焼き窯
 works.name.coke_ovens,コークス炉
@@ -2512,7 +2512,7 @@ works.error.not_land,この地点には建てられません（陸ではあり�
 works.error.temperature,この温度では計算できません。%d〜%d ℃ で選んでください。
 works.button.remove,撤去する
 works.confirm.remove,%sを撤去します。建設費は戻りません。よろしいですか？
-works.legend,△ 伐採所　□ 炭焼き窯　◆ コークス炉　▲ 高炉　◎ ガラス工房　▽ 石灰窯　○ 石けん工場　◁ 過リン酸石灰工場　▷ 硫安工場　☆ 動力所　◈ 食塩電解工場
+works.legend,△ 伐採所　□ 炭焼き窯　◆ コークス炉　▲ 高炉　◎ ガラス工房　▽ 石灰窯　○ 石けん工場　◁ 過リン酸石灰工場　▷ 硫安工場　☆ 動力所　◈ 食塩電解工場　⬡ アンモニア合成工場
 works.note.simplified,窯と炉の収率は、研究室とパイロットの試験の値をそのまま使っています。運賃は数えていますが、運ぶ日数は数えていません。
 works.name.blast_furnace,高炉
 works.furnace.rate,1 日に装入する鉱石の量 %s t
@@ -3838,3 +3838,33 @@ pet.confirm.remove,撤去します。タンクの油と置き場の岩は残り�
 pet.report.signs,油の兆しが見られる。
 pet.panel.note,地下の様子は、調査と試掘で分かったことだけを出しています。背斜の深さは推定です。
 pet.map.legend,∩ 背斜（推定）　≡ 露頭　⊙ 試掘の穴　⊕ 油井　▣ 採掘場（頁岩・燭炭）
+works.name.ammonia_works,アンモニア合成工場
+works.item.liquid_ammonia,液体アンモニア
+RUST_PLANET_CARGO_LIQUID_AMMONIA,液体アンモニア
+works.ammonia.rate,1 日につくるアンモニア %s kg
+works.ammonia.pressure,圧力 %s atm
+works.ammonia.temperature,温度 %d ℃
+works.ammonia.drive,圧縮の動力
+works.ammonia.drive.steam,蒸気で回す
+works.ammonia.drive.electric,電動機で回す
+works.ammonia.output_line,液体アンモニア %s kg/日
+works.ammonia.hydrogen_line,水素 %s kg/日（燃やして窒素にした分 %s kg/日）
+works.ammonia.power_line,圧縮の電力 %s kWh/日
+works.ammonia.steam_line,圧縮の蒸気 %s t/日
+works.ammonia.outlet_line,出口のアンモニア %s %%
+works.ammonia.catalyst_line,触媒の入れ替えまで %d 日
+works.ammonia.reason.hydrogen,水素が足りないため、つくる量が減っています。
+works.ammonia.reason.no_electrolysis,同じ場所に食塩電解工場がないため、止まっています。
+works.ammonia.reason.power,動力所の直流が足りないため、圧縮の時間が減っています。
+works.ammonia.reason.catalyst,触媒を入れ替えてください。
+works.ammonia.replace_button,触媒を入れ替える（%s 銀）
+works.ammonia.replaced,触媒を入れ替えました（%s 銀）。
+works.ammonia.note_nitrogen,窒素は水素の一部を空気で燃やしてつくっています。
+works.ammonia.note_vessel,高圧の容器の寿命と点検の費用は暫定の値です。
+works.ammonium_sulfate.feed,原料
+works.reason.no_liquid_ammonia,TODO（硫安工場：倉庫に液体アンモニアがないときの文）
+regional_inventory.ammonia_makeup,アンモニアの補給（倉庫から %s kg・商人から %s kg）
+location_study.build_controls.ammonia_synthesis,アンモニア（合成）
+location_study.build_ui.notice_ammonia_synthesis,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ アンモニア 1 t あたり
+location_study.ammonia_synthesis.unestimated,アンモニアの費用は、食塩と石炭（水車なら川）を調べるまで見積もれません。
+location_study.build_details.ammonia_synthesis_button,この場所にアンモニア合成工場を建てる

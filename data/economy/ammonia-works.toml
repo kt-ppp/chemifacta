@@ -1,0 +1,33 @@
+# HP1d (docs/design/hp1-high-pressure.md "HP1d の設計"; docs/process/HP1d.md):
+# the ammonia synthesis works' size and costs, silver. Every value is
+# [provisional]; the chemistry's settings are in data/hp/plant.toml.
+schema_version = 1
+classification = "provisional"
+
+# The ammonia it can make a day: PILOT about 20 kg to INDUSTRY 2 t.
+min_grams_per_day = 20_000
+max_grams_per_day = 2_000_000
+default_pressure_atm = 200
+default_bed_c = 500
+
+# HP1a 7.2 (no source): 6 people at 20 kg a day, 12 at 2 t a day, in
+# proportion between.
+pilot_crew = 6
+industrial_crew = 12
+
+# HP1a 7.2: US estimate of about 1920 for electrolytic hydrogen, 400 USD per
+# short ton and year, about 22,000 silver per tonne and year on the wage
+# basis: 22,000 x 365 per tonne of ammonia a day. No premium for small works.
+construction_silver_per_t_per_day = 8_000_000
+
+# High-pressure vessels: this share of the construction wears out over their
+# life (hydrogen attack), and they are inspected each year; both are charged
+# with the upkeep every day.
+vessel_share = 0.2
+vessel_life_years = 5.0
+inspection_per_mille_per_year = 10
+
+# The fused iron catalyst: charged and replaced after this many running days
+# (HP1a: more than a year of good activity, ER pp.55-56).
+catalyst_life_days = 365
+catalyst_silver_per_kg = 40

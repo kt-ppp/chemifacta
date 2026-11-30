@@ -5345,6 +5345,7 @@ fn fert_compare(args: &Args) {
             500_000,
             chemifacta_economy::regional::works::AmmoniumSulfateInput {
                 fuel: chemifacta_economy::regional::works::KilnFuel::Coal,
+                feed: Default::default(),
             },
         );
     }

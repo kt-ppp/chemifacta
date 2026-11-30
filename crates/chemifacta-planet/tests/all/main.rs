@@ -8,6 +8,7 @@ mod econ2b;
 mod elec2d_works;
 mod fat1d_soapworks;
 mod fat1e_recovery;
+mod hp1d_ammonia;
 mod markets;
 mod met1b2_lots;
 mod met1d1_works;

@@ -104,7 +104,8 @@ fn ammonium_sulfate_crew_bounds_and_invalid_inputs_rejected() {
             pos,
             99_000,
             AmmoniumSulfateInput {
-                fuel: KilnFuel::Coal
+                fuel: KilnFuel::Coal,
+                feed: Default::default(),
             },
         ),
         Err(RegionalError::Works(WorksRefusal::InvalidRate))
@@ -116,7 +117,8 @@ fn ammonium_sulfate_crew_bounds_and_invalid_inputs_rejected() {
             pos,
             50_001_000,
             AmmoniumSulfateInput {
-                fuel: KilnFuel::Coal
+                fuel: KilnFuel::Coal,
+                feed: Default::default(),
             },
         ),
         Err(RegionalError::Works(WorksRefusal::InvalidRate))
@@ -225,6 +227,7 @@ fn coke_scrubber_split_disposal_and_ammonium_sulfate_heat_conservation() {
             500_000,
             AmmoniumSulfateInput {
                 fuel: KilnFuel::Coal,
+                feed: Default::default(),
             },
             &mut economy,
             LedgerRegion::HOME,

@@ -21,6 +21,7 @@ mod fat1e_recovery;
 mod foundations;
 mod high_temperature;
 mod hp1b_ammonia;
+mod hp1d_plant;
 mod ledger;
 mod metallurgy;
 mod org1b_organic;

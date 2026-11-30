@@ -72,7 +72,7 @@ impl PowerMode {
     }
     /// The engines and cell counts compared (added decision 5; ELEC2d.1: the
     /// wheel at the same three, where its reach can give the power).
-    fn sizes(self) -> &'static [(Engine, u32)] {
+    pub(crate) fn sizes(self) -> &'static [(Engine, u32)] {
         match self {
             Self::Steam => &[
                 (Engine::SingleExhaust, 27),
@@ -161,35 +161,41 @@ pub struct ElecComparison {
     pub sites: Vec<ElecSite>,
 }
 
-struct Candidate {
-    engine: Engine,
-    cells: u32,
-    anode: AnodeMaterial,
-    draw_centimol: u32,
-    finish: CausticFinish,
-    plan: CellHousePlan,
+pub(crate) struct Candidate {
+    pub(crate) engine: Engine,
+    pub(crate) cells: u32,
+    pub(crate) anode: AnodeMaterial,
+    pub(crate) draw_centimol: u32,
+    pub(crate) finish: CausticFinish,
+    pub(crate) plan: CellHousePlan,
 }
 
-fn molar(formula: &str) -> Result<f64> {
+pub(crate) fn molar(formula: &str) -> Result<f64> {
     species_molar_mass_formula(formula, elements()?).map_err(invalid)
 }
 
 /// A day's flows of one option with its direct current (the model's, or
 /// `mwh_per_t` of NaOH).
-struct Flows {
-    naoh_kg: f64,
-    dc_kwh: f64,
-    rated_kw: u32,
-    steam_kg: f64,
-    pan_coal_water_kg: f64,
-    salt_kg: f64,
-    lime_kg: f64,
-    bleach_kg: f64,
-    product_kg: f64,
-    product: &'static str,
+pub(crate) struct Flows {
+    pub(crate) naoh_kg: f64,
+    pub(crate) dc_kwh: f64,
+    pub(crate) rated_kw: u32,
+    pub(crate) steam_kg: f64,
+    pub(crate) pan_coal_water_kg: f64,
+    pub(crate) salt_kg: f64,
+    pub(crate) lime_kg: f64,
+    pub(crate) bleach_kg: f64,
+    pub(crate) product_kg: f64,
+    pub(crate) product: &'static str,
 }
 
-fn flows(o: &Candidate, mwh_per_t: Option<f64>) -> Result<Option<Flows>> {
+/// A day's flows of one option, its power house also giving `extra_kwh` to
+/// another load of the cell (HP1d's electric compressor).
+pub(crate) fn flows(
+    o: &Candidate,
+    mwh_per_t: Option<f64>,
+    extra_kwh: f64,
+) -> Result<Option<Flows>> {
     let current =
         chemifacta_core::electro::chlor_alkali::works::cell_current_a().map_err(invalid)?;
     let faradays = f64::from(o.cells) * current * 86_400.0 / FARADAY_C_PER_MOL;
@@ -199,7 +205,7 @@ fn flows(o: &Candidate, mwh_per_t: Option<f64>) -> Result<Option<Flows>> {
         Some(m) => m * naoh_kg,
         None => p.electric_j * faradays / 3.6e6,
     };
-    let load = dc_kwh / 24.0;
+    let load = (dc_kwh + extra_kwh) / 24.0;
     let settings = power::settings().map_err(invalid)?;
     let (low, high) = settings.rating_range(o.engine);
     if load > high as f64 {
@@ -207,7 +213,9 @@ fn flows(o: &Candidate, mwh_per_t: Option<f64>) -> Result<Option<Flows>> {
     }
     let rated_kw = (load.ceil() as u64).clamp(low, high) as u32;
     let steam_kg = match settings.engine(o.engine) {
-        Some(s) => power::steam_kg(s, f64::from(rated_kw), dc_kwh, 24.0).map_err(invalid)?,
+        Some(s) => {
+            power::steam_kg(s, f64::from(rated_kw), dc_kwh + extra_kwh, 24.0).map_err(invalid)?
+        }
         None => 0.0,
     };
     let exhaust_j = match settings.engine(o.engine) {
@@ -256,29 +264,36 @@ fn flows(o: &Candidate, mwh_per_t: Option<f64>) -> Result<Option<Flows>> {
 
 /// A source with its delivered freight, silver per kg, and km.
 #[derive(Clone)]
-struct Delivered {
-    source: IronSource,
-    rate: (f64, f64),
+pub(crate) struct Delivered {
+    pub(crate) source: IronSource,
+    pub(crate) rate: (f64, f64),
 }
 
-struct SiteInputs<'a> {
-    salt: Delivered,
-    salt_price: f64,
-    lime: Delivered,
-    lime_price: f64,
-    coal: Vec<(Delivered, &'a FuelKind)>,
-    product_rate: Option<(f64, f64)>,
-    city: IronSource,
-    wheel: Option<(WaterWheelSite, f64)>,
+pub(crate) struct SiteInputs<'a> {
+    pub(crate) salt: Delivered,
+    pub(crate) salt_price: f64,
+    pub(crate) lime: Delivered,
+    pub(crate) lime_price: f64,
+    pub(crate) coal: Vec<(Delivered, &'a FuelKind)>,
+    pub(crate) product_rate: Option<(f64, f64)>,
+    pub(crate) city: IronSource,
+    pub(crate) wheel: Option<(WaterWheelSite, f64)>,
 }
+
+/// Each candidate point's site number, place and estimate.
+pub(crate) type SiteEstimates<T> = Vec<(u64, Position, Option<T>)>;
 
 impl World {
-    /// ELEC2d: the caustic soda location comparison of region `number`.
-    pub fn compare_elec_sites(
+    /// The candidate points of region `number` and, at each, the known
+    /// sources and their delivered freight (ELEC2d's rule), each point's
+    /// estimate by `estimate`. Whether any source is missing altogether,
+    /// then every point's estimate.
+    pub(crate) fn power_site_estimates<T>(
         &self,
         number: RegionNumber,
         mode: PowerMode,
-    ) -> Result<ElecComparison> {
+        mut estimate: impl FnMut(&SiteInputs<'_>) -> Result<Option<T>>,
+    ) -> Result<(bool, SiteEstimates<T>)> {
         let shown = self.region(number)?;
         let region = shown.region();
         let env = shown.industry().environment();
@@ -382,18 +397,13 @@ impl World {
         let unestimated_sources =
             salts.is_empty() || (mode == PowerMode::Steam && coals.is_empty());
         if unestimated_sources {
-            return Ok(ElecComparison {
-                mode,
-                unestimated: true,
-                sites: points
+            return Ok((
+                true,
+                points
                     .into_iter()
-                    .map(|(site, position)| ElecSite {
-                        site,
-                        position,
-                        estimate: None,
-                    })
+                    .map(|(site, position)| (site, position, None))
                     .collect(),
-            });
+            ));
         }
 
         let city_position = shown.industry().warehouse_position(region)?;
@@ -476,29 +486,6 @@ impl World {
             .collect();
         targets.push(city_position);
 
-        let mut options = Vec::new();
-        for &(engine, cells) in mode.sizes() {
-            for anode in [AnodeMaterial::Magnetite, AnodeMaterial::Carbon] {
-                for draw_centimol in [100, 150, 200] {
-                    for finish in CausticFinish::ALL {
-                        options.push(Candidate {
-                            engine,
-                            cells,
-                            anode,
-                            draw_centimol,
-                            finish,
-                            plan: works::cell_house_plan(
-                                anode,
-                                f64::from(draw_centimol) / 100.0,
-                                finish,
-                            )?,
-                        });
-                    }
-                }
-            }
-        }
-
-        let mut coal_unit: BTreeMap<(usize, u64), f64> = BTreeMap::new();
         let mut sites = Vec::with_capacity(points.len());
         for (site, at) in points {
             let wheel = if mode == PowerMode::Water {
@@ -508,11 +495,7 @@ impl World {
             };
             let land = grid.land_cell_at(at).is_some() && grid.water_node_at(at).is_some();
             if !land || (mode == PowerMode::Water && wheel.is_none()) {
-                sites.push(ElecSite {
-                    site,
-                    position: at,
-                    estimate: None,
-                });
+                sites.push((site, at, None));
                 continue;
             }
             let rates = shown_road.rates_from(region, at, &targets)?;
@@ -562,11 +545,7 @@ impl World {
                 })
                 .collect();
             let (Some((salt_i, salt)), Some((_, lime))) = (salt, lime) else {
-                sites.push(ElecSite {
-                    site,
-                    position: at,
-                    estimate: None,
-                });
+                sites.push((site, at, None));
                 continue;
             };
             let inputs = SiteInputs {
@@ -579,9 +558,44 @@ impl World {
                 city: city.clone(),
                 wheel,
             };
+            sites.push((site, at, estimate(&inputs)?));
+        }
+        Ok((false, sites))
+    }
+
+    /// ELEC2d: the caustic soda location comparison of region `number`.
+    pub fn compare_elec_sites(
+        &self,
+        number: RegionNumber,
+        mode: PowerMode,
+    ) -> Result<ElecComparison> {
+        let mut options = Vec::new();
+        for &(engine, cells) in mode.sizes() {
+            for anode in [AnodeMaterial::Magnetite, AnodeMaterial::Carbon] {
+                for draw_centimol in [100, 150, 200] {
+                    for finish in CausticFinish::ALL {
+                        options.push(Candidate {
+                            engine,
+                            cells,
+                            anode,
+                            draw_centimol,
+                            finish,
+                            plan: works::cell_house_plan(
+                                anode,
+                                f64::from(draw_centimol) / 100.0,
+                                finish,
+                            )?,
+                        });
+                    }
+                }
+            }
+        }
+
+        let mut coal_unit: BTreeMap<(usize, u64), f64> = BTreeMap::new();
+        let (unestimated, estimates) = self.power_site_estimates(number, mode, |inputs| {
             let mut best: Option<(ElecEstimate, usize)> = None;
             for (k, o) in options.iter().enumerate() {
-                if let Some(est) = self.elec_estimate(o, None, &inputs, &mut coal_unit)?
+                if let Some(est) = self.elec_estimate(o, None, inputs, &mut coal_unit)?
                     && best
                         .as_ref()
                         .is_none_or(|(b, _)| est.total_cost_per_t < b.total_cost_per_t)
@@ -589,54 +603,51 @@ impl World {
                     best = Some((est, k));
                 }
             }
-            let estimate = match best {
-                Some((mut est, k)) => {
-                    // The chosen design at a historical direct current; when
-                    // its load is more than the site's wheel or the engine
-                    // can give, the cheapest design that fits at that
-                    // current.
-                    let mut at_mwh = |m: f64| -> Result<Option<f64>> {
-                        if let Some(e) =
-                            self.elec_estimate(&options[k], Some(m), &inputs, &mut coal_unit)?
-                        {
-                            return Ok(Some(e.total_cost_per_t));
-                        }
-                        let mut cheapest: Option<f64> = None;
-                        for o in &options {
-                            if let Some(e) =
-                                self.elec_estimate(o, Some(m), &inputs, &mut coal_unit)?
-                            {
-                                cheapest = Some(
-                                    cheapest
-                                        .map_or(e.total_cost_per_t, |c| c.min(e.total_cost_per_t)),
-                                );
-                            }
-                        }
-                        Ok(cheapest)
-                    };
-                    est.historical_low_per_t = at_mwh(HISTORICAL_MWH_PER_T.0)?;
-                    est.historical_high_per_t = at_mwh(HISTORICAL_MWH_PER_T.1)?;
-                    Some(est)
-                }
-                None => None,
+            let Some((mut est, k)) = best else {
+                return Ok(None);
             };
-            sites.push(ElecSite {
+            // The chosen design at a historical direct current; when its
+            // load is more than the site's wheel or the engine can give,
+            // the cheapest design that fits at that current.
+            let mut at_mwh = |m: f64| -> Result<Option<f64>> {
+                if let Some(e) = self.elec_estimate(&options[k], Some(m), inputs, &mut coal_unit)? {
+                    return Ok(Some(e.total_cost_per_t));
+                }
+                let mut cheapest: Option<f64> = None;
+                for o in &options {
+                    if let Some(e) = self.elec_estimate(o, Some(m), inputs, &mut coal_unit)? {
+                        cheapest = Some(
+                            cheapest.map_or(e.total_cost_per_t, |c| c.min(e.total_cost_per_t)),
+                        );
+                    }
+                }
+                Ok(cheapest)
+            };
+            est.historical_low_per_t = at_mwh(HISTORICAL_MWH_PER_T.0)?;
+            est.historical_high_per_t = at_mwh(HISTORICAL_MWH_PER_T.1)?;
+            Ok(Some(est))
+        })?;
+        let mut sites: Vec<ElecSite> = estimates
+            .into_iter()
+            .map(|(site, position, estimate)| ElecSite {
                 site,
-                position: at,
+                position,
                 estimate,
+            })
+            .collect();
+        if !unestimated {
+            sites.sort_by(|a, b| {
+                let cost = |s: &ElecSite| {
+                    s.estimate
+                        .as_ref()
+                        .map_or(f64::INFINITY, |e| e.total_cost_per_t)
+                };
+                cost(a).total_cmp(&cost(b)).then(a.site.cmp(&b.site))
             });
         }
-        sites.sort_by(|a, b| {
-            let cost = |s: &ElecSite| {
-                s.estimate
-                    .as_ref()
-                    .map_or(f64::INFINITY, |e| e.total_cost_per_t)
-            };
-            cost(a).total_cmp(&cost(b)).then(a.site.cmp(&b.site))
-        });
         Ok(ElecComparison {
             mode,
-            unestimated: sites.iter().all(|s| s.estimate.is_none()),
+            unestimated: unestimated || sites.iter().all(|s| s.estimate.is_none()),
             sites,
         })
     }
@@ -650,7 +661,7 @@ impl World {
         at: &SiteInputs<'_>,
         coal_unit: &mut BTreeMap<(usize, u64), f64>,
     ) -> Result<Option<ElecEstimate>> {
-        let Some(f) = flows(o, mwh_per_t)? else {
+        let Some(f) = flows(o, mwh_per_t, 0.0)? else {
             return Ok(None);
         };
         let power_input = PowerHouseInput {

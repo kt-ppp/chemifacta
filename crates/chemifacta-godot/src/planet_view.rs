@@ -97,6 +97,7 @@ pub(crate) fn cargo_label(cargo: &str) -> &'static str {
         // ELEC2d
         "caustic_liquor" => crate::translation::source("RUST_PLANET_CARGO_CAUSTIC_LIQUOR"),
         "caustic_soda" => crate::translation::source("RUST_PLANET_CARGO_CAUSTIC_SODA"),
+        "liquid_ammonia" => crate::translation::source("RUST_PLANET_CARGO_LIQUID_AMMONIA"),
         "bleaching_powder" => crate::translation::source("RUST_PLANET_CARGO_BLEACHING_POWDER"),
         "slaked_lime" => crate::translation::source("RUST_PLANET_CARGO_SLAKED_LIME"),
         // FAT1e
