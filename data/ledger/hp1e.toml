@@ -1,0 +1,409 @@
+# HP1e ledger records (2026-11-30): nitric acid. Condensed-phase NASA Glenn
+# fits (NASA/TP-2002-211556), the heats of formation of sodium hydrogen
+# sulfate and of aqueous sulfuric and nitric acid and the sodium salts of the
+# soda tower (NBS Circular 500, 1952), and the densities and partial pressures
+# of aqueous nitric acid (International Critical Tables vol. III, 1928). The
+# NASA fits reproduce the report's 298.15 K heats of formation; every other
+# value was read from the page images. IDs start with "nitric." so that the
+# HP1b bench's data fingerprint is unchanged.
+schema_version = 1
+
+[[records]]
+id = "material.nitric_acid"
+name = "nitric acid solution"
+aliases = ["aquafortis"]
+kind = "material"
+priority = "one"
+domain = "d,e"
+source = "project-candidates"
+[records.structure]
+description = "Aqueous nitric acid lot (HP1e): HNO3(l) and H2O(l) in the lot's stated amounts."
+components = ["species.legacy_069", "species.legacy_001"]
+
+[[records]]
+id = "material.dried_soda_nitre"
+name = "dried soda nitre"
+aliases = ["refined Chile saltpetre"]
+kind = "material"
+priority = "one"
+domain = "d,e"
+source = "project-candidates"
+[records.structure]
+description = "Dried soda nitre for the retort (HP1e): sodium nitrate with a little water and sodium sulfate standing for the other salts."
+components = ["species.legacy_070", "species.legacy_001", "species.legacy_036"]
+
+[[records]]
+id = "material.nitre_cake"
+name = "nitre cake"
+aliases = ["retort residue"]
+kind = "material"
+priority = "one"
+domain = "d,e"
+source = "project-candidates"
+[records.structure]
+description = "Residue of the nitre retort (HP1e): sodium hydrogen sulfate and sodium sulfate with any unused sulfuric acid or sodium nitrate."
+components = ["species.legacy_046", "species.legacy_036", "species.legacy_047", "species.legacy_070"]
+
+[[records]]
+id = "material.platinum_gauze"
+name = "platinum gauze"
+aliases = ["platinum netting"]
+kind = "material"
+priority = "one"
+domain = "d,e"
+source = "project-candidates"
+[records.structure]
+description = "Fine platinum wire gauze, the catalyst of ammonia oxidation (HP1e)."
+components = ["substance.platinum"]
+
+[[records]]
+id = "substance.sodium_nitrite"
+name = "sodium nitrite"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "d,e"
+source = "project-candidates"
+[records.structure]
+formula = "NaNO2"
+phase = "s"
+description = "Sodium nitrite NaNO2(s)."
+components = []
+
+[[records]]
+id = "material.nitrite_nitrate_liquor"
+name = "nitrite and nitrate soda liquor"
+aliases = ["soda tower liquor"]
+kind = "material"
+priority = "one"
+domain = "d,e"
+source = "project-candidates"
+[records.structure]
+description = "Liquor of a soda tower that took nitrogen oxides (HP1e): water with sodium nitrite, sodium nitrate and the sodium carbonate left."
+components = ["species.legacy_001", "substance.sodium_nitrite", "species.legacy_070", "species.legacy_027"]
+
+[[sources]]
+id = "nasa-tp-2002-211556-condensed"
+citation = "B.J. McBride, M.J. Zehe and S. Gordon, NASA Glenn Coefficients for Calculating Thermodynamic Properties of Individual Species, NASA/TP-2002-211556 (2002), Appendix D, condensed species H2SO4(L), NaNO3(a), NaNO3(b), NaNO3(L), Na2SO4(V), Na2SO4(IV), Na2SO4(I), Na2SO4(L) and the assigned enthalpy of HNO3(L)"
+url = "https://ntrs.nasa.gov/citations/20020085330"
+retrieved = "2026-11-30"
+revision = "NTRS submission 20020085330, PDF as served by ntrs.nasa.gov"
+sha256 = "0ab4154b0fdeac29581f8d047a4cb6836c138c0b41da8f28990ef7d3e2756765"
+permission = "cleared"
+terms_quote = "\"determinationType\": \"GOV_PUBLIC_USE_PERMITTED\""
+terms_url = "https://ntrs.nasa.gov/api/citations/20020085330"
+scope = "NTRS rights record read for HP1b (2026-11-30): GOV_PUBLIC_USE_PERMITTED, containsThirdPartyMaterial false, distribution PUBLIC. Coefficients extracted from the report text; H2SO4(L), NaNO3(a) and Na2SO4(V) give the report's 298.15 K heats of formation within 0.02 J/mol, and the steps between phases are the transition heats."
+
+[[sources]]
+id = "nbs-circular-500"
+citation = "F.D. Rossini, D.D. Wagman, W.H. Evans, S. Levine and I. Jaffe, Selected Values of Chemical Thermodynamic Properties, Circular of the National Bureau of Standards No. 500 (Washington: Government Printing Office, 1952), Series I: Table 14-7 (printed p.41), Tables 18-5 and 18-6 (pp.56-57), Tables 92-15, 92-16 and 92-22 (pp.461, 462, 468)"
+url = "https://nvlpubs.nist.gov/nistpubs/Legacy/circ/nbscircular500.pdf"
+retrieved = "2026-11-30"
+revision = "NIST legacy publication PDF, 1280 pages"
+sha256 = "9e50354a5f1b44d5db68f2c0b98028bef51c90c89f06040d86530150a14e6cb4"
+permission = "cleared"
+terms_quote = "Works authored by NIST employees are not subject to Copyright protection within the United States; foreign rights are reserved. To the extent NIST may assert rights outside of the United States, the public is granted the non-exclusive, perpetual, paid-up, royalty-free, worldwide right to reprint works in all formats including print, electronically, and online, and in all subsequent editions, and derivative works."
+terms_url = "https://www.nist.gov/open/copyright-fair-use-and-licensing-statements-srd-data-software-and-technical-series-publications"
+scope = "NBS publication and U.S. government work of 1952; NIST Technical Series statement (as for the HP1b NBS circulars). Only the heats of formation listed above and the heat capacity of liquid HNO3 (298.16 K, kcal/mol; 1 cal = 4.184 J), read from the page images, are transcribed."
+
+[[sources]]
+id = "ict-vol3-1928-nitric"
+citation = "International Critical Tables of Numerical Data, Physics, Chemistry and Technology, vol. III (National Research Council; McGraw-Hill, 1928): density of aqueous HNO3, printed pp.58-59; G.B. Taylor, Partial vapor pressures of aqueous solutions of HNO3, printed pp.304-305"
+url = "https://archive.org/details/internationalcri0003nati"
+retrieved = "2026-11-30"
+revision = "Internet Archive scan internationalcri0003nati; sha256 of its OCR text, values read from the page images"
+sha256 = "00c36bffb9c9637627e1c6d43dc5a8574f6c241cac17df5689f7f4e1d5f53701"
+permission = "cleared"
+terms_quote = "On January 1, 2024, thousands of copyrighted works from 1928 will enter the US public domain"
+terms_url = "https://web.law.duke.edu/cspd/publicdomainday/2024/"
+scope = "Published 1928, public domain in the United States; terms outside the US not checked (coordinator's decision for HP1e, 2026-11-30, as for the HP1b use of this volume). The densities d4t at 5-30 C for 1-100 % HNO3 and the partial pressures (mm Hg) at 20-100 % and 0-125 C are transcribed from the page images; the transcription is smooth in both directions."
+
+[[properties]]
+id = "nitric.nasa.sodium_nitrate.coefficients"
+record = "species.legacy_070"
+quantity = "nasa9_coefficients"
+unit = "NASA-9 (Cp/R terms a1..a7, b1, b2)"
+source = "nasa-tp-2002-211556-condensed"
+locator = "NASA/TP-2002-211556 Appendix D, species NaNO3(a), NaNO3(b), NaNO3(L)"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [200.0, 500.0, -48513002.4, 918631.633, -7046.38465, 28.07834358, -0.0609859583, 6.85838972e-05, -3.110743577e-08, -4182115.94, 36764.3056, 500.0, 549.0, 0.0, 0.0, 26.80735245, -0.1753272291, 0.0003165502236, 0.0, 0.0, -58110.7646, -97.41742276, 549.0, 579.6, 0.0, 0.0, 16.83803375, 0.0, 0.0, 0.0, 0.0, -61599.7443, -83.08035085, 579.6, 6000.0, 0.0, 0.0, 16.95830542, 0.0, 0.0, 0.0, 0.0, -59859.3652, -80.72256364]
+notes = "Sodium nitrate, solid phases and melt. Groups of 11: T_min, T_max, a1..a7, b1, b2, in order of temperature; at a boundary the lower phase is read. H includes the heat of formation."
+[properties.validity]
+temperature_k = { min = 200.0, max = 6000.0 }
+pressure_pa = { min = 100000.0, max = 101325.0 }
+
+[[properties]]
+id = "nitric.nasa.sodium_nitrate.formation_enthalpy"
+record = "species.legacy_070"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "nasa-tp-2002-211556-condensed"
+locator = "NASA/TP-2002-211556 Appendix D, header of species NaNO3(a)"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [-467700.0]
+notes = "Header value at 298.15 K; the coefficients reproduce it."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 101325.0 }
+
+[[properties]]
+id = "nitric.nasa.sodium_sulfate.coefficients"
+record = "species.legacy_036"
+quantity = "nasa9_coefficients"
+unit = "NASA-9 (Cp/R terms a1..a7, b1, b2)"
+source = "nasa-tp-2002-211556-condensed"
+locator = "NASA/TP-2002-211556 Appendix D, species Na2SO4(V), Na2SO4(IV), Na2SO4(I), Na2SO4(L)"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [200.0, 458.0, -868904.382, 14490.12038, -90.8757695, 0.362191993, -0.000559287085, 3.46342113e-07, 0.0, -237145.0313, 493.287647, 458.0, 514.0, -145504.6659, 0.0, 13.08904554, 0.01323950539, 0.0, 0.0, 0.0, -171868.2018, -61.27355231, 514.0, 1157.0, 0.0, 0.0, 25.03069934, -0.01581223668, 1.591831629e-05, 0.0, 0.0, -173295.0425, -120.1603231, 1157.0, 6000.0, 0.0, 0.0, 24.53542061, 0.0, 0.0, 0.0, 0.0, -172260.9524, -121.864215]
+notes = "Sodium sulfate, phases V, IV, I and melt. Groups of 11: T_min, T_max, a1..a7, b1, b2, in order of temperature; at a boundary the lower phase is read. H includes the heat of formation."
+[properties.validity]
+temperature_k = { min = 200.0, max = 6000.0 }
+pressure_pa = { min = 100000.0, max = 101325.0 }
+
+[[properties]]
+id = "nitric.nasa.sodium_sulfate.formation_enthalpy"
+record = "species.legacy_036"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "nasa-tp-2002-211556-condensed"
+locator = "NASA/TP-2002-211556 Appendix D, header of species Na2SO4(V)"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [-1387900.0]
+notes = "Header value at 298.15 K; the coefficients reproduce it."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 101325.0 }
+
+[[properties]]
+id = "nitric.nasa.sulfuric_acid_liquid.coefficients"
+record = "species.legacy_047"
+quantity = "nasa9_coefficients"
+unit = "NASA-9 (Cp/R terms a1..a7, b1, b2)"
+source = "nasa-tp-2002-211556-condensed"
+locator = "NASA/TP-2002-211556 Appendix D, species H2SO4(L)"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [283.456, 1000.0, -77499.3385, 1040.538662, 4.43380491, 0.0364884548, -1.743440132e-05, 1.175631937e-08, -3.17009169e-12, -106899.7367, -13.53966639]
+notes = "Liquid sulfuric acid. Groups of 11: T_min, T_max, a1..a7, b1, b2, in order of temperature; at a boundary the lower phase is read. H includes the heat of formation."
+[properties.validity]
+temperature_k = { min = 283.456, max = 1000.0 }
+pressure_pa = { min = 100000.0, max = 101325.0 }
+
+[[properties]]
+id = "nitric.nasa.sulfuric_acid_liquid.formation_enthalpy"
+record = "species.legacy_047"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "nasa-tp-2002-211556-condensed"
+locator = "NASA/TP-2002-211556 Appendix D, header of species H2SO4(L)"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [-813988.832]
+notes = "Header value at 298.15 K; the coefficients reproduce it."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 101325.0 }
+
+[[properties]]
+id = "nitric.nasa.nitric_acid_liquid.formation_enthalpy"
+record = "species.legacy_069"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "nasa-tp-2002-211556-condensed"
+locator = "NASA/TP-2002-211556, assigned reactant HNO3(L), 298.15 K"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [-173013.0]
+notes = "Assigned enthalpy at 298.15 K (no fit)."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 101325.0 }
+
+[[properties]]
+id = "nitric.nbs500.sulfuric_acid.solution_formation_enthalpy"
+record = "species.legacy_047"
+quantity = "solution_formation_enthalpy"
+unit = "mol H2O, kcal/mol"
+source = "nbs-circular-500"
+locator = "Table 14-7, printed p.41: H2SO4 liq (0) and in n H2O"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [0.0, -193.91, 0.5, -197.67, 1.0, -200.62, 1.5, -202.73, 2.0, -203.93, 3.0, -205.62, 4.0, -206.83, 5.0, -207.78, 6.0, -208.43, 7.0, -208.95, 8.0, -209.35, 10.0, -209.93, 12.0, -210.32, 15.0, -210.68, 20.0, -211.0, 25.0, -211.19]
+notes = "Pairs of n (mol H2O per mol H2SO4) and the heat of formation of H2SO4 in that water at 298.16 K; n = 0 is the pure liquid."
+[properties.validity]
+
+[[properties]]
+id = "nitric.nbs500.nitric_acid.solution_formation_enthalpy"
+record = "species.legacy_069"
+quantity = "solution_formation_enthalpy"
+unit = "mol H2O, kcal/mol"
+source = "nbs-circular-500"
+locator = "Tables 18-5 and 18-6, printed pp.56-57: HNO3 liq (0) and in n H2O"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [0.0, -41.404, 1.0, -44.538, 2.0, -46.204, 3.0, -47.212, 4.0, -47.852, 5.0, -48.27, 6.0, -48.535, 8.0, -48.843, 10.0, -49.014, 15.0, -49.162, 20.0, -49.212, 25.0, -49.23, 30.0, -49.234, 40.0, -49.232, 50.0, -49.23, 75.0, -49.229, 100.0, -49.231, 200.0, -49.244, 300.0, -49.255, 500.0, -49.267, 700.0, -49.277, 1000.0, -49.286, 2000.0, -49.303, 5000.0, -49.323, 10000.0, -49.336, 50000.0, -49.355]
+notes = "Pairs of n (mol H2O per mol HNO3) and the heat of formation of HNO3 in that water at 298.16 K; n = 0 is the pure liquid."
+[properties.validity]
+
+[[properties]]
+id = "nitric.nbs500.nitric_acid.infinite_dilution_formation_enthalpy"
+record = "species.legacy_069"
+quantity = "formation_enthalpy"
+unit = "kcal/mol"
+source = "nbs-circular-500"
+locator = "Table 18-6, printed p.57, HNO3 in infinite H2O"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [-49.372]
+notes = "At infinite dilution, 298.16 K."
+[properties.validity]
+
+[[properties]]
+id = "nitric.nbs500.nitric_acid.liquid_heat_capacity"
+record = "species.legacy_069"
+quantity = "heat_capacity"
+unit = "cal/(mol K)"
+source = "nbs-circular-500"
+locator = "Table 18-5, printed p.56, HNO3 liq"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [26.26]
+notes = "Liquid, 298.16 K."
+[properties.validity]
+
+[[properties]]
+id = "nitric.nbs500.sodium_hydrogen_sulfate.formation_enthalpy"
+record = "species.legacy_046"
+quantity = "formation_enthalpy"
+unit = "kcal/mol"
+source = "nbs-circular-500"
+locator = "Table 92-15, printed p.461, NaHSO4 c"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [-269.2]
+notes = "Crystal, 298.16 K; the table gives no heat capacity."
+[properties.validity]
+
+[[properties]]
+id = "nitric.nbs500.sodium_nitrate.aqueous_formation_enthalpy"
+record = "species.legacy_070"
+quantity = "solution_formation_enthalpy"
+unit = "kcal/mol"
+source = "nbs-circular-500"
+locator = "Table 92-16, printed p.462, NaNO3 in 50 H2O"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [-107.02]
+notes = "In 50 mol of water, 298.16 K."
+[properties.validity]
+
+[[properties]]
+id = "nitric.nbs500.sodium_nitrite.aqueous_formation_enthalpy"
+record = "substance.sodium_nitrite"
+quantity = "solution_formation_enthalpy"
+unit = "kcal/mol"
+source = "nbs-circular-500"
+locator = "Table 92-16, printed p.462, NaNO2 aq"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [-82.6]
+notes = "Aqueous (dilution not stated), 298.16 K."
+[properties.validity]
+
+[[properties]]
+id = "nitric.nbs500.sodium_carbonate.aqueous_formation_enthalpy"
+record = "species.legacy_027"
+quantity = "solution_formation_enthalpy"
+unit = "kcal/mol"
+source = "nbs-circular-500"
+locator = "Table 92-22, printed p.468, Na2CO3 in 50 H2O"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [-277.09]
+notes = "In 50 mol of water, 298.16 K."
+[properties.validity]
+
+[[properties]]
+id = "nitric.ict3.nitric_acid.density"
+record = "material.nitric_acid"
+quantity = "density_table"
+unit = "wt %, g/cm3 (d4t at 5, 10, 15, 20, 25, 30 C)"
+source = "ict-vol3-1928-nitric"
+locator = "ICT vol. III pp.58-59, HNO3"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [1.0, 1.00572, 1.00534, 1.00464, 1.00364, 1.00241, 1.0009, 2.0, 1.01149, 1.01099, 1.01018, 1.00909, 1.00778, 1.0061, 3.0, 1.0173, 1.01668, 1.01576, 1.01457, 1.01318, 1.0114, 4.0, 1.02315, 1.0224, 1.02137, 1.02008, 1.01861, 1.0168, 5.0, 1.02904, 1.02816, 1.02702, 1.02563, 1.02408, 1.0222, 6.0, 1.03497, 1.03397, 1.03272, 1.03122, 1.02958, 1.0277, 7.0, 1.041, 1.0399, 1.0385, 1.0369, 1.0352, 1.0333, 8.0, 1.0471, 1.0458, 1.0443, 1.0427, 1.0409, 1.0389, 9.0, 1.0532, 1.0518, 1.0502, 1.0485, 1.0466, 1.0446, 10.0, 1.0594, 1.0578, 1.0561, 1.0543, 1.0523, 1.0503, 11.0, 1.0656, 1.0639, 1.0621, 1.0602, 1.0581, 1.056, 12.0, 1.0718, 1.07, 1.0681, 1.0661, 1.064, 1.0618, 13.0, 1.0781, 1.0762, 1.0742, 1.0721, 1.0699, 1.0676, 14.0, 1.0845, 1.0824, 1.0803, 1.0781, 1.0758, 1.0735, 15.0, 1.0909, 1.0887, 1.0865, 1.0842, 1.0818, 1.0794, 16.0, 1.0973, 1.095, 1.0927, 1.0903, 1.0879, 1.0854, 17.0, 1.1038, 1.1014, 1.0989, 1.0964, 1.094, 1.0914, 18.0, 1.1103, 1.1078, 1.1052, 1.1026, 1.1001, 1.0974, 19.0, 1.1168, 1.1142, 1.1115, 1.1088, 1.1062, 1.1034, 20.0, 1.1234, 1.1206, 1.1178, 1.115, 1.1123, 1.1094, 21.0, 1.13, 1.1271, 1.1242, 1.1213, 1.1185, 1.1155, 22.0, 1.1366, 1.1336, 1.1306, 1.1276, 1.1247, 1.1217, 23.0, 1.1433, 1.1402, 1.1371, 1.134, 1.131, 1.128, 24.0, 1.1501, 1.1469, 1.1437, 1.1404, 1.1374, 1.1343, 25.0, 1.1569, 1.1536, 1.1503, 1.1469, 1.1438, 1.1406, 26.0, 1.1638, 1.1603, 1.1569, 1.1534, 1.1502, 1.1469, 27.0, 1.1707, 1.167, 1.1635, 1.16, 1.1566, 1.1533, 28.0, 1.1777, 1.1738, 1.1702, 1.1666, 1.1631, 1.1597, 29.0, 1.1847, 1.1807, 1.177, 1.1733, 1.1697, 1.1662, 30.0, 1.1917, 1.1876, 1.1838, 1.18, 1.1763, 1.1727, 31.0, 1.1988, 1.1945, 1.1906, 1.1867, 1.1829, 1.1792, 32.0, 1.2059, 1.2014, 1.1974, 1.1934, 1.1896, 1.1857, 33.0, 1.2131, 1.2084, 1.2043, 1.2002, 1.1963, 1.1922, 34.0, 1.2203, 1.2155, 1.2113, 1.2071, 1.203, 1.1988, 35.0, 1.2275, 1.2227, 1.2183, 1.214, 1.2098, 1.2055, 36.0, 1.2344, 1.2294, 1.2249, 1.2205, 1.2163, 1.2119, 37.0, 1.2412, 1.2361, 1.2315, 1.227, 1.2227, 1.2182, 38.0, 1.2479, 1.2428, 1.2381, 1.2335, 1.2291, 1.2245, 39.0, 1.2546, 1.2494, 1.2446, 1.2399, 1.2354, 1.2308, 40.0, 1.2613, 1.256, 1.2511, 1.2463, 1.2417, 1.237, 41.0, 1.268, 1.2626, 1.2576, 1.2527, 1.248, 1.2432, 42.0, 1.2747, 1.2692, 1.2641, 1.2591, 1.2543, 1.2494, 43.0, 1.2814, 1.2758, 1.2706, 1.2655, 1.2606, 1.2556, 44.0, 1.288, 1.2824, 1.2771, 1.2719, 1.2669, 1.2618, 45.0, 1.2947, 1.289, 1.2836, 1.2783, 1.2732, 1.268, 46.0, 1.3014, 1.2955, 1.2901, 1.2847, 1.2795, 1.2742, 47.0, 1.308, 1.3021, 1.2966, 1.2911, 1.2858, 1.2804, 48.0, 1.3147, 1.3087, 1.3031, 1.2975, 1.2921, 1.2867, 49.0, 1.3214, 1.3153, 1.3096, 1.304, 1.2984, 1.2929, 50.0, 1.3277, 1.3215, 1.3157, 1.31, 1.3043, 1.2987, 51.0, 1.3339, 1.3277, 1.3218, 1.316, 1.3102, 1.3045, 52.0, 1.3401, 1.3338, 1.3278, 1.3219, 1.316, 1.3102, 53.0, 1.3462, 1.3399, 1.3338, 1.3278, 1.3218, 1.3159, 54.0, 1.3523, 1.3459, 1.3397, 1.3336, 1.3275, 1.3215, 55.0, 1.3583, 1.3518, 1.3455, 1.3393, 1.3331, 1.327, 56.0, 1.3642, 1.3576, 1.3512, 1.3449, 1.3386, 1.3324, 57.0, 1.37, 1.3634, 1.3569, 1.3505, 1.3441, 1.3377, 58.0, 1.3757, 1.3691, 1.3625, 1.356, 1.3495, 1.343, 59.0, 1.3813, 1.3747, 1.368, 1.3614, 1.3548, 1.3482, 60.0, 1.3868, 1.3801, 1.3734, 1.3667, 1.36, 1.3533, 61.0, 1.3922, 1.3855, 1.3787, 1.3719, 1.3651, 1.3583, 62.0, 1.3975, 1.3907, 1.3838, 1.3769, 1.37, 1.3632, 63.0, 1.4027, 1.3958, 1.3888, 1.3818, 1.3748, 1.3679, 64.0, 1.4078, 1.4007, 1.3936, 1.3866, 1.3795, 1.3725, 65.0, 1.4128, 1.4055, 1.3984, 1.3913, 1.3841, 1.377, 66.0, 1.4177, 1.4103, 1.4031, 1.3959, 1.3887, 1.3814, 67.0, 1.4224, 1.415, 1.4077, 1.4004, 1.3932, 1.3857, 68.0, 1.4271, 1.4196, 1.4122, 1.4048, 1.3976, 1.39, 69.0, 1.4317, 1.4241, 1.4166, 1.4091, 1.4019, 1.3942, 70.0, 1.4362, 1.4285, 1.421, 1.4134, 1.4061, 1.3983, 71.0, 1.4406, 1.4328, 1.4252, 1.4176, 1.4102, 1.4023, 72.0, 1.4449, 1.4371, 1.4294, 1.4218, 1.4142, 1.4063, 73.0, 1.4491, 1.4413, 1.4335, 1.4258, 1.4182, 1.4103, 74.0, 1.4532, 1.4454, 1.4376, 1.4298, 1.4221, 1.4142, 75.0, 1.4573, 1.4494, 1.4415, 1.4337, 1.4259, 1.418, 76.0, 1.4613, 1.4533, 1.4454, 1.4375, 1.4296, 1.4217, 77.0, 1.4652, 1.4572, 1.4492, 1.4413, 1.4333, 1.4253, 78.0, 1.469, 1.461, 1.4529, 1.445, 1.4369, 1.4288, 79.0, 1.4727, 1.4647, 1.4565, 1.4486, 1.4404, 1.4323, 80.0, 1.4764, 1.4683, 1.4601, 1.4521, 1.4439, 1.4357, 81.0, 1.48, 1.4718, 1.4636, 1.4555, 1.4473, 1.4391, 82.0, 1.4835, 1.4753, 1.467, 1.4589, 1.4507, 1.4424, 83.0, 1.4869, 1.4787, 1.4704, 1.4622, 1.454, 1.4456, 84.0, 1.4903, 1.482, 1.4737, 1.4655, 1.4572, 1.4487, 85.0, 1.4936, 1.4852, 1.4769, 1.4686, 1.4603, 1.4518, 86.0, 1.4968, 1.4883, 1.4799, 1.4716, 1.4633, 1.4548, 87.0, 1.4999, 1.4913, 1.4829, 1.4745, 1.4662, 1.4577, 88.0, 1.5029, 1.4942, 1.4858, 1.4773, 1.469, 1.4605, 89.0, 1.5058, 1.497, 1.4885, 1.48, 1.4716, 1.4631, 90.0, 1.5085, 1.4997, 1.4911, 1.4826, 1.4741, 1.4656, 91.0, 1.5111, 1.5023, 1.4936, 1.485, 1.4766, 1.4681, 92.0, 1.5136, 1.5048, 1.496, 1.4873, 1.4789, 1.4704, 93.0, 1.5156, 1.5068, 1.4979, 1.4892, 1.4807, 1.4722, 94.0, 1.5177, 1.5088, 1.4999, 1.4912, 1.4826, 1.4741, 95.0, 1.5198, 1.5109, 1.5019, 1.4932, 1.4846, 1.4761, 96.0, 1.522, 1.513, 1.504, 1.4952, 1.4867, 1.4781, 97.0, 1.5244, 1.5152, 1.5062, 1.4974, 1.4889, 1.4802, 98.0, 1.5278, 1.5187, 1.5096, 1.5008, 1.4922, 1.4835, 99.0, 1.5327, 1.5235, 1.5144, 1.5056, 1.4969, 1.4881, 100.0, 1.5402, 1.531, 1.5217, 1.5129, 1.504, 1.4952]
+notes = "Rows of 7: mass % HNO3 and the density relative to water at 4 C at 5, 10, 15, 20, 25 and 30 C."
+[properties.validity]
+temperature_k = { min = 278.15, max = 303.15 }
+pressure_pa = { min = 100000.0, max = 101325.0 }
+
+[[properties]]
+id = "nitric.ict3.nitric_acid.partial_pressure"
+record = "material.nitric_acid"
+quantity = "partial_pressure_table"
+unit = "wt %, degC, mm Hg HNO3, mm Hg H2O"
+source = "ict-vol3-1928-nitric"
+locator = "ICT vol. III pp.304-305, G.B. Taylor"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [20.0, 0.0, -1.0, 4.1, 20.0, 5.0, -1.0, 5.7, 20.0, 10.0, -1.0, 8.0, 20.0, 15.0, -1.0, 10.9, 20.0, 20.0, -1.0, 15.2, 20.0, 25.0, -1.0, 20.6, 20.0, 30.0, -1.0, 27.6, 20.0, 35.0, -1.0, 36.5, 20.0, 40.0, -1.0, 47.5, 20.0, 45.0, -1.0, 62.0, 20.0, 50.0, -1.0, 80.0, 20.0, 55.0, 0.09, 100.0, 20.0, 60.0, 0.13, 128.0, 20.0, 65.0, 0.19, 162.0, 20.0, 70.0, 0.27, 200.0, 20.0, 75.0, 0.38, 250.0, 20.0, 80.0, 0.53, 307.0, 20.0, 85.0, 0.74, 378.0, 20.0, 90.0, 1.01, 458.0, 20.0, 95.0, 1.37, 555.0, 20.0, 100.0, 1.87, 675.0, 20.0, 105.0, 2.5, 800.0, 25.0, 0.0, -1.0, 3.8, 25.0, 5.0, -1.0, 5.4, 25.0, 10.0, -1.0, 7.6, 25.0, 15.0, -1.0, 10.3, 25.0, 20.0, -1.0, 14.2, 25.0, 25.0, -1.0, 19.2, 25.0, 30.0, -1.0, 25.7, 25.0, 35.0, -1.0, 33.8, 25.0, 40.0, -1.0, 44.0, 25.0, 45.0, 0.09, 57.5, 25.0, 50.0, 0.13, 75.0, 25.0, 55.0, 0.18, 94.0, 25.0, 60.0, 0.28, 121.0, 25.0, 65.0, 0.4, 151.0, 25.0, 70.0, 0.54, 187.0, 25.0, 75.0, 0.77, 234.0, 25.0, 80.0, 1.05, 287.0, 25.0, 85.0, 1.44, 352.0, 25.0, 90.0, 1.95, 426.0, 25.0, 95.0, 2.62, 517.0, 25.0, 100.0, 3.5, 628.0, 25.0, 105.0, 4.65, 745.0, 30.0, 0.0, -1.0, 3.6, 30.0, 5.0, -1.0, 5.0, 30.0, 10.0, -1.0, 7.1, 30.0, 15.0, -1.0, 9.7, 30.0, 20.0, -1.0, 13.2, 30.0, 25.0, -1.0, 17.8, 30.0, 30.0, -1.0, 23.8, 30.0, 35.0, -1.0, 31.1, 30.0, 40.0, 0.11, 41.0, 30.0, 45.0, 0.17, 53.0, 30.0, 50.0, 0.25, 69.0, 30.0, 55.0, 0.35, 87.0, 30.0, 60.0, 0.51, 113.0, 30.0, 65.0, 0.71, 140.0, 30.0, 70.0, 1.0, 174.0, 30.0, 75.0, 1.38, 217.0, 30.0, 80.0, 1.87, 267.0, 30.0, 85.0, 2.53, 325.0, 30.0, 90.0, 3.38, 393.0, 30.0, 95.0, 4.53, 478.0, 30.0, 100.0, 6.05, 580.0, 30.0, 105.0, 7.9, 690.0, 35.0, 0.0, -1.0, 3.3, 35.0, 5.0, -1.0, 4.6, 35.0, 10.0, -1.0, 6.5, 35.0, 15.0, -1.0, 8.9, 35.0, 20.0, -1.0, 12.0, 35.0, 25.0, -1.0, 16.2, 35.0, 30.0, 0.09, 21.7, 35.0, 35.0, 0.13, 28.3, 35.0, 40.0, 0.2, 37.7, 35.0, 45.0, 0.28, 48.0, 35.0, 50.0, 0.42, 63.0, 35.0, 55.0, 0.59, 79.0, 35.0, 60.0, 0.85, 102.0, 35.0, 65.0, 1.18, 127.0, 35.0, 70.0, 1.63, 159.0, 35.0, 75.0, 2.26, 198.0, 35.0, 80.0, 3.07, 243.0, 35.0, 85.0, 4.15, 297.0, 35.0, 90.0, 5.5, 359.0, 35.0, 95.0, 7.32, 436.0, 35.0, 100.0, 9.7, 530.0, 35.0, 105.0, 12.7, 631.0, 35.0, 110.0, 16.5, 755.0, 40.0, 0.0, -1.0, 3.0, 40.0, 5.0, -1.0, 4.2, 40.0, 10.0, -1.0, 5.8, 40.0, 15.0, -1.0, 8.0, 40.0, 20.0, -1.0, 10.8, 40.0, 25.0, 0.12, 14.6, 40.0, 30.0, 0.17, 19.5, 40.0, 35.0, 0.25, 25.5, 40.0, 40.0, 0.36, 33.5, 40.0, 45.0, 0.52, 43.0, 40.0, 50.0, 0.75, 56.0, 40.0, 55.0, 1.04, 71.0, 40.0, 60.0, 1.48, 90.0, 40.0, 65.0, 2.05, 114.0, 40.0, 70.0, 2.8, 143.0, 40.0, 75.0, 3.8, 178.0, 40.0, 80.0, 5.1, 218.0, 40.0, 85.0, 6.83, 268.0, 40.0, 90.0, 9.0, 325.0, 40.0, 95.0, 11.7, 394.0, 40.0, 100.0, 15.5, 480.0, 40.0, 105.0, 20.0, 573.0, 40.0, 110.0, 25.7, 688.0, 40.0, 115.0, 32.5, 810.0, 45.0, 0.0, -1.0, 2.6, 45.0, 5.0, -1.0, 3.6, 45.0, 10.0, -1.0, 5.0, 45.0, 15.0, 0.1, 6.9, 45.0, 20.0, 0.15, 9.4, 45.0, 25.0, 0.23, 12.7, 45.0, 30.0, 0.33, 16.9, 45.0, 35.0, 0.48, 22.3, 45.0, 40.0, 0.68, 29.3, 45.0, 45.0, 0.96, 38.0, 45.0, 50.0, 1.35, 49.5, 45.0, 55.0, 1.83, 62.5, 45.0, 60.0, 2.54, 80.0, 45.0, 65.0, 3.47, 100.0, 45.0, 70.0, 4.65, 126.0, 45.0, 75.0, 6.2, 158.0, 45.0, 80.0, 8.15, 195.0, 45.0, 85.0, 10.7, 240.0, 45.0, 90.0, 13.7, 292.0, 45.0, 95.0, 17.8, 355.0, 45.0, 100.0, 23.0, 430.0, 45.0, 105.0, 29.2, 520.0, 45.0, 110.0, 37.0, 625.0, 45.0, 115.0, 46.0, 740.0, 50.0, 0.0, -1.0, 2.1, 50.0, 5.0, -1.0, 3.0, 50.0, 10.0, 0.12, 4.2, 50.0, 15.0, 0.18, 5.8, 50.0, 20.0, 0.27, 7.9, 50.0, 25.0, 0.39, 10.7, 50.0, 30.0, 0.56, 14.4, 50.0, 35.0, 0.8, 19.0, 50.0, 40.0, 1.13, 25.0, 50.0, 45.0, 1.57, 32.5, 50.0, 50.0, 2.18, 42.5, 50.0, 55.0, 2.95, 54.0, 50.0, 60.0, 4.05, 70.0, 50.0, 65.0, 5.46, 88.0, 50.0, 70.0, 7.25, 110.0, 50.0, 75.0, 9.6, 138.0, 50.0, 80.0, 12.5, 170.0, 50.0, 85.0, 16.3, 211.0, 50.0, 90.0, 20.9, 258.0, 50.0, 95.0, 26.8, 315.0, 50.0, 100.0, 34.2, 383.0, 50.0, 105.0, 43.0, 463.0, 50.0, 110.0, 54.5, 560.0, 50.0, 115.0, 67.0, 665.0, 50.0, 120.0, 84.0, 785.0, 55.0, 0.0, -1.0, 1.8, 55.0, 5.0, 0.14, 2.5, 55.0, 10.0, 0.21, 3.5, 55.0, 15.0, 0.31, 4.9, 55.0, 20.0, 0.45, 6.7, 55.0, 25.0, 0.66, 9.1, 55.0, 30.0, 0.93, 12.2, 55.0, 35.0, 1.3, 16.1, 55.0, 40.0, 1.82, 21.3, 55.0, 45.0, 2.5, 28.0, 55.0, 50.0, 3.41, 36.3, 55.0, 55.0, 4.54, 46.0, 55.0, 60.0, 6.15, 60.0, 55.0, 65.0, 8.18, 76.0, 55.0, 70.0, 10.7, 95.0, 55.0, 75.0, 13.9, 120.0, 55.0, 80.0, 18.0, 148.0, 55.0, 85.0, 23.0, 182.0, 55.0, 90.0, 29.4, 223.0, 55.0, 95.0, 37.3, 272.0, 55.0, 100.0, 47.0, 331.0, 55.0, 105.0, 58.5, 400.0, 55.0, 110.0, 73.0, 485.0, 55.0, 115.0, 90.0, 575.0, 55.0, 120.0, 110.0, 685.0, 60.0, 0.0, 0.19, 1.5, 60.0, 5.0, 0.28, 2.1, 60.0, 10.0, 0.41, 3.0, 60.0, 15.0, 0.59, 4.1, 60.0, 20.0, 0.84, 5.6, 60.0, 25.0, 1.21, 7.7, 60.0, 30.0, 1.66, 10.3, 60.0, 35.0, 2.28, 13.6, 60.0, 40.0, 3.1, 18.1, 60.0, 45.0, 4.2, 23.7, 60.0, 50.0, 5.68, 31.0, 60.0, 55.0, 7.45, 39.0, 60.0, 60.0, 9.9, 51.0, 60.0, 65.0, 13.0, 64.0, 60.0, 70.0, 16.8, 81.0, 60.0, 75.0, 21.8, 102.0, 60.0, 80.0, 27.5, 126.0, 60.0, 85.0, 34.8, 156.0, 60.0, 90.0, 43.7, 192.0, 60.0, 95.0, 55.0, 233.0, 60.0, 100.0, 69.5, 285.0, 60.0, 105.0, 84.5, 345.0, 60.0, 110.0, 103.0, 417.0, 60.0, 115.0, 126.0, 495.0, 60.0, 120.0, 156.0, 590.0, 60.0, 125.0, 187.0, 700.0, 65.0, 0.0, 0.41, 1.3, 65.0, 5.0, 0.6, 1.8, 65.0, 10.0, 0.86, 2.6, 65.0, 15.0, 1.21, 3.5, 65.0, 20.0, 1.68, 4.9, 65.0, 25.0, 2.32, 6.6, 65.0, 30.0, 3.17, 8.8, 65.0, 35.0, 4.26, 11.6, 65.0, 40.0, 5.7, 15.5, 65.0, 45.0, 7.55, 20.0, 65.0, 50.0, 10.0, 26.0, 65.0, 55.0, 12.8, 33.0, 65.0, 60.0, 16.8, 43.0, 65.0, 65.0, 21.7, 54.5, 65.0, 70.0, 27.5, 68.0, 65.0, 75.0, 35.0, 86.0, 65.0, 80.0, 43.5, 106.0, 65.0, 85.0, 54.5, 131.0, 65.0, 90.0, 67.5, 160.0, 65.0, 95.0, 83.5, 195.0, 65.0, 100.0, 103.0, 238.0, 65.0, 105.0, 124.0, 288.0, 65.0, 110.0, 152.0, 345.0, 65.0, 115.0, 181.0, 410.0, 65.0, 120.0, 218.0, 490.0, 65.0, 125.0, 260.0, 580.0, 70.0, 0.0, 0.79, 1.1, 70.0, 5.0, 1.12, 1.6, 70.0, 10.0, 1.58, 2.2, 70.0, 15.0, 2.18, 3.0, 70.0, 20.0, 3.0, 4.1, 70.0, 25.0, 4.1, 5.5, 70.0, 30.0, 5.5, 7.4, 70.0, 35.0, 7.3, 9.8, 70.0, 40.0, 9.65, 12.8, 70.0, 45.0, 12.6, 16.7, 70.0, 50.0, 16.5, 21.8, 70.0, 55.0, 21.0, 27.3, 70.0, 60.0, 27.1, 35.3, 70.0, 65.0, 34.5, 44.5, 70.0, 70.0, 43.3, 56.0, 70.0, 75.0, 54.5, 70.0, 70.0, 80.0, 67.5, 86.0, 70.0, 85.0, 83.0, 107.0, 70.0, 90.0, 103.0, 130.0, 70.0, 95.0, 125.0, 158.0, 70.0, 100.0, 152.0, 192.0, 70.0, 105.0, 183.0, 231.0, 70.0, 110.0, 221.0, 270.0, 70.0, 115.0, 262.0, 330.0, 70.0, 120.0, 312.0, 393.0, 70.0, 125.0, 372.0, 469.0, 80.0, 0.0, 2.0, -1.0, 80.0, 5.0, 3.0, -1.0, 80.0, 10.0, 4.0, 1.2, 80.0, 15.0, 6.0, 1.7, 80.0, 20.0, 8.0, 2.4, 80.0, 25.0, 10.5, 3.2, 80.0, 30.0, 14.0, 4.0, 80.0, 35.0, 18.5, 5.5, 80.0, 40.0, 24.5, 7.0, 80.0, 45.0, 32.0, 9.5, 80.0, 50.0, 41.0, 12.0, 80.0, 55.0, 52.0, 15.0, 80.0, 60.0, 67.0, 20.0, 80.0, 65.0, 85.0, 25.0, 80.0, 70.0, 106.0, 31.0, 80.0, 75.0, 130.0, 38.0, 80.0, 80.0, 158.0, 48.0, 80.0, 85.0, 192.0, 60.0, 80.0, 90.0, 230.0, 73.0, 80.0, 95.0, 278.0, 89.0, 80.0, 100.0, 330.0, 108.0, 80.0, 105.0, 392.0, 129.0, 80.0, 110.0, 465.0, 155.0, 80.0, 115.0, 545.0, 185.0, 80.0, 120.0, 640.0, 219.0, 90.0, 0.0, 5.5, -1.0, 90.0, 5.0, 8.0, -1.0, 90.0, 10.0, 11.0, -1.0, 90.0, 15.0, 15.0, -1.0, 90.0, 20.0, 20.0, -1.0, 90.0, 25.0, 27.0, 1.0, 90.0, 30.0, 36.0, 1.3, 90.0, 35.0, 47.0, 1.8, 90.0, 40.0, 62.0, 2.4, 90.0, 45.0, 80.0, 3.0, 90.0, 50.0, 103.0, 4.0, 90.0, 55.0, 127.0, 5.0, 90.0, 60.0, 157.0, 6.5, 90.0, 65.0, 192.0, 8.0, 90.0, 70.0, 232.0, 10.0, 90.0, 75.0, 282.0, 13.0, 90.0, 80.0, 338.0, 16.0, 90.0, 85.0, 405.0, 20.0, 90.0, 90.0, 480.0, 24.0, 90.0, 95.0, 570.0, 29.0, 90.0, 100.0, 675.0, 35.0, 90.0, 105.0, 790.0, 42.0, 100.0, 0.0, 11.0, -1.0, 100.0, 5.0, 15.0, -1.0, 100.0, 10.0, 22.0, -1.0, 100.0, 15.0, 30.0, -1.0, 100.0, 20.0, 42.0, -1.0, 100.0, 25.0, 57.0, -1.0, 100.0, 30.0, 77.0, -1.0, 100.0, 35.0, 102.0, -1.0, 100.0, 40.0, 133.0, -1.0, 100.0, 45.0, 170.0, -1.0, 100.0, 50.0, 215.0, -1.0, 100.0, 55.0, 262.0, -1.0, 100.0, 60.0, 320.0, -1.0, 100.0, 65.0, 385.0, -1.0, 100.0, 70.0, 460.0, -1.0, 100.0, 75.0, 540.0, -1.0, 100.0, 80.0, 625.0, -1.0, 100.0, 85.0, 720.0, -1.0, 100.0, 90.0, 820.0, -1.0]
+notes = "Rows of 4: mass % HNO3, temperature and the partial pressures of HNO3 and water; -1 where the table is blank."
+[properties.validity]
+temperature_k = { min = 273.15, max = 398.15 }
+pressure_pa = { min = 100000.0, max = 101325.0 }

@@ -181,6 +181,10 @@ pub struct Bench {
     /// Never serialized when empty.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub petroleum_rocks: BTreeMap<String, chemifacta_core::petroleum_refining::RockSample>,
+    /// HP1e nitric acid gas jars (about 1 atm) by container ID. Never
+    /// serialized when empty, so older records keep their bytes.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub nitric_gases: BTreeMap<String, chemifacta_core::nitric::GasLot>,
 }
 
 impl Default for Bench {
@@ -200,6 +204,7 @@ impl Default for Bench {
             pressure_gases: BTreeMap::new(),
             petroleum_lots: BTreeMap::new(),
             petroleum_rocks: BTreeMap::new(),
+            nitric_gases: BTreeMap::new(),
         }
     }
 }
@@ -1127,6 +1132,76 @@ pub enum Operation {
     HpObserve {
         target: String,
     },
+    /// HP1e: distil dried soda nitre with sulfuric acid in the glass retort;
+    /// the acid is condensed, the residue kept and the gas collected.
+    NitricRetort {
+        nitre: String,
+        nitre_kg: f64,
+        acid: String,
+        acid_kg: f64,
+        pot_temperature_k: f64,
+        condenser_temperature_k: f64,
+        distillate_into: String,
+        cake_into: String,
+        gas_into: String,
+    },
+    /// HP1e: pass ammonia and room air over platinum gauze and cool the gas.
+    NitricOxidizeAmmonia {
+        ammonia: String,
+        ammonia_mol: f64,
+        air_mol: f64,
+        heating: chemifacta_core::nitric::oxidation::Heating,
+        cooled_temperature_k: f64,
+        gas_into: String,
+        water_into: String,
+    },
+    /// HP1e: pass a jar of gas through wash bottles of water or weak acid,
+    /// with room air if wanted.
+    NitricAbsorbGas {
+        gas: String,
+        air_mol: f64,
+        bottles: u32,
+        absorbent: String,
+        absorbent_kg: f64,
+        water_temperature_k: f64,
+        acid_into: String,
+        tail_into: String,
+    },
+    /// HP1e: pass a jar of gas through a bottle of soda solution made from
+    /// soda ash and water.
+    NitricSodaBottle {
+        gas: String,
+        soda: String,
+        soda_kg: f64,
+        water: String,
+        water_kg: f64,
+        temperature_k: f64,
+        liquor_into: String,
+        gas_into: String,
+    },
+    /// HP1e: titrate a weighed sample of nitric or sulfuric acid or of nitre
+    /// cake with standard caustic soda.
+    NitricTitrate {
+        lot: String,
+        sample_kg: f64,
+    },
+    /// HP1e: float a hydrometer in nitric acid held at a temperature.
+    NitricHydrometer {
+        lot: String,
+        temperature_k: f64,
+    },
+    /// HP1e: let a jar of gas out into the hood.
+    NitricVentGas {
+        gas: String,
+    },
+    /// HP1e: weigh a lot on the nitric acid bench.
+    NitricWeighLot {
+        lot: String,
+    },
+    /// HP1e: look at a jar or lot on the nitric acid bench.
+    NitricObserve {
+        target: String,
+    },
     /// Per-vessel selection for the opt-in M3c adapter. Recorded and replayed.
     ConfigureEquilibrium {
         vessel: String,
@@ -1324,6 +1399,8 @@ pub enum ObservationKind {
     Dye(chemifacta_core::dyeing::view::DyeView),
     /// HP1b: what is seen at the high-pressure bench (no composition).
     HighPressure(crate::high_pressure::HighPressureObservation),
+    /// HP1e: what is seen at the nitric acid bench (no composition).
+    Nitric(crate::nitric::NitricObservation),
     /// PET1c: what is seen at the petroleum bench (no composition).
     Petroleum(crate::petroleum::PetroleumObservation),
     /// POLY1b: what a rubber trial or look shows (no composition).
@@ -1359,6 +1436,9 @@ pub enum Warning {
     /// HP1b backend truth (gas compositions, work, heat, conversion);
     /// redacted.
     HighPressure(Box<crate::high_pressure::HighPressureEvaluation>),
+    /// HP1e backend truth (retort, oxidation, absorption and analyses);
+    /// redacted.
+    Nitric(Box<crate::nitric::NitricEvaluation>),
     /// PET1c backend truth (retort, still and treatment runs); redacted.
     Petroleum(Box<crate::petroleum::PetroleumEvaluation>),
     /// POLY1b backend truth (cures and determinations); redacted.

@@ -18,6 +18,7 @@ mod test_tower;
 pub use salt_operations::FLAME_ASSUMPTIONS;
 pub mod metallurgy;
 pub mod model;
+pub mod nitric;
 pub mod organic;
 pub mod petroleum;
 pub mod preheater;
@@ -118,6 +119,8 @@ pub struct Lab {
     chlor_alkali_mode: bool,
     /// HP1b high-pressure gas and ammonia synthesis bench.
     high_pressure_mode: bool,
+    /// HP1e nitric acid bench.
+    nitric_mode: bool,
     /// PET1c petroleum bench (crude and retort oils, rock, treatments).
     petroleum_mode: bool,
     /// POLY1b rubber bench (latex, cures and the sulphur determination).
@@ -198,6 +201,7 @@ impl Lab {
             dyeing_mode: false,
             chlor_alkali_mode: false,
             high_pressure_mode: false,
+            nitric_mode: false,
             petroleum_mode: false,
             rubber_mode: false,
             formation_offset_j: 0.0,
@@ -364,6 +368,12 @@ impl Lab {
                     *expected.elements_mol.entry(element.clone()).or_default() += n;
                 }
             }
+            // HP1e room air drawn in; samples and gas leaving.
+            if let Warning::Nitric(e) = warning {
+                for (element, n) in e.atmosphere_exchange() {
+                    *expected.elements_mol.entry(element.clone()).or_default() += n;
+                }
+            }
             // POLY1b samples burnt in the sulphur determination.
             if let Warning::Rubber(e) = warning {
                 for (element, n) in e.atmosphere_exchange() {
@@ -446,6 +456,13 @@ impl Lab {
             .any(|x| x == petroleum::MODEL_TAG)
         {
             Self::new_petroleum(record.initial.clone(), record.seed)?
+        } else if record
+            .manifest
+            .models
+            .iter()
+            .any(|x| x == nitric::MODEL_TAG)
+        {
+            Self::new_nitric(record.initial.clone(), record.seed)?
         } else if record
             .manifest
             .models
@@ -546,6 +563,13 @@ impl Lab {
             .any(|x| x == petroleum::MODEL_TAG)
         {
             Self::new_petroleum(record.initial.clone(), record.seed)?
+        } else if record
+            .manifest
+            .models
+            .iter()
+            .any(|x| x == nitric::MODEL_TAG)
+        {
+            Self::new_nitric(record.initial.clone(), record.seed)?
         } else if record
             .manifest
             .models
@@ -706,6 +730,11 @@ impl Lab {
                         }
                     }
                     if let Warning::HighPressure(e) = w {
+                        for (element, n) in e.atmosphere_exchange() {
+                            *expected.elements_mol.entry(element.clone()).or_default() += n;
+                        }
+                    }
+                    if let Warning::Nitric(e) = w {
                         for (element, n) in e.atmosphere_exchange() {
                             *expected.elements_mol.entry(element.clone()).or_default() += n;
                         }
@@ -915,6 +944,20 @@ impl Lab {
                 }
                 lot.validate(&ledger, &self.chemistry.elements)
                     .map_err(|e| LabError::Invalid(e.to_string()))?;
+            }
+        }
+        if !bench.nitric_gases.is_empty() {
+            for (id, gas) in &bench.nitric_gases {
+                if id.is_empty()
+                    || bench.lots.contains_key(id)
+                    || bench.organic_lots.contains_key(id)
+                    || bench.vessels.contains_key(id)
+                    || bench.pressure_gases.contains_key(id)
+                    || gas.amounts.validate().is_err()
+                    || !(gas.temperature_k.is_finite() && gas.temperature_k > 0.0)
+                {
+                    return Err(LabError::Invalid("gas jar".into()));
+                }
             }
         }
         if !bench.pressure_gases.is_empty() {
@@ -1817,6 +1860,15 @@ impl Lab {
             | Operation::HpAnalyseGas { .. }
             | Operation::HpWeighLot { .. }
             | Operation::HpObserve { .. } => self.apply_high_pressure(b, op, r, rng)?,
+            Operation::NitricRetort { .. }
+            | Operation::NitricOxidizeAmmonia { .. }
+            | Operation::NitricAbsorbGas { .. }
+            | Operation::NitricSodaBottle { .. }
+            | Operation::NitricTitrate { .. }
+            | Operation::NitricHydrometer { .. }
+            | Operation::NitricVentGas { .. }
+            | Operation::NitricWeighLot { .. }
+            | Operation::NitricObserve { .. } => self.apply_nitric(b, op, r, rng)?,
             Operation::ReceivePetroleum { .. }
             | Operation::PourPetroleum { .. }
             | Operation::WeighPetroleum { .. }

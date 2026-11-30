@@ -71,6 +71,11 @@ fn complete_names_bindings_permissions_and_unchanged_models() {
                 "ict-vol1-1926",
                 "ict-vol3-1928",
                 "ict-vol7-1930",
+                // HP1e: the condensed NASA fits, NBS Circular 500 and the
+                // nitric acid tables of ICT vol. III.
+                "nasa-tp-2002-211556-condensed",
+                "nbs-circular-500",
+                "ict-vol3-1928-nitric",
                 // PET1c: the petroleum yield tables, fire test, treatment,
                 // pressing and retorting, checked against their page images
                 // (docs/process/PET1c.md).
