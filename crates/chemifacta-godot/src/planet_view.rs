@@ -98,6 +98,11 @@ pub(crate) fn cargo_label(cargo: &str) -> &'static str {
         "caustic_liquor" => crate::translation::source("RUST_PLANET_CARGO_CAUSTIC_LIQUOR"),
         "caustic_soda" => crate::translation::source("RUST_PLANET_CARGO_CAUSTIC_SODA"),
         "liquid_ammonia" => crate::translation::source("RUST_PLANET_CARGO_LIQUID_AMMONIA"),
+        // HP1e-2
+        "nitre" => crate::translation::source("RUST_PLANET_CARGO_NITRE"),
+        "nitric_acid" => crate::translation::source("RUST_PLANET_CARGO_NITRIC_ACID"),
+        "nitre_cake" => crate::translation::source("RUST_PLANET_CARGO_NITRE_CAKE"),
+        "nitrite_liquor" => crate::translation::source("RUST_PLANET_CARGO_NITRITE_LIQUOR"),
         "bleaching_powder" => crate::translation::source("RUST_PLANET_CARGO_BLEACHING_POWDER"),
         "slaked_lime" => crate::translation::source("RUST_PLANET_CARGO_SLAKED_LIME"),
         // FAT1e

@@ -1,6 +1,7 @@
 mod acid2d1_fertmarket;
 mod acid2d2_ammsulfate;
 mod bal3;
+mod bug1_water;
 mod cer1d_glassworks;
 mod coal_forest;
 mod config;
@@ -9,6 +10,7 @@ mod elec2d_works;
 mod fat1d_soapworks;
 mod fat1e_recovery;
 mod hp1d_ammonia;
+mod hp1e2_nitric;
 mod markets;
 mod met1b2_lots;
 mod met1d1_works;

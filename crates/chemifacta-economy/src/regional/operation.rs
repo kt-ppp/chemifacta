@@ -231,6 +231,9 @@ pub enum FactoryReason {
     IntakeSalted { material: Material },
     /// Not enough silver for running costs and wages (`IdleReason::Funds`).
     OperatingFunds,
+    /// HP1e-2: no liquid ammonia in the warehouse for the lead chamber
+    /// (`IdleReason::WarehouseAmmonia`).
+    NoWarehouseAmmonia,
     /// A feed is short for a reason the day report does not name (the
     /// fallback sentence 「…が届いていません」).
     Missing { material: Material },
@@ -248,6 +251,10 @@ impl FactoryDay {
                 return reasons;
             }
             Some(IdleReason::Funds) => reasons.push(FactoryReason::OperatingFunds),
+            Some(IdleReason::WarehouseAmmonia) => {
+                reasons.push(FactoryReason::NoWarehouseAmmonia);
+                return reasons;
+            }
             Some(IdleReason::Feeds) => {}
         }
         for feed in self.feeds.iter().filter(|f| !f.ready) {

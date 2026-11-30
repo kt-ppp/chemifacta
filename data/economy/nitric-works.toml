@@ -1,0 +1,38 @@
+# HP1e-2 (docs/design/hp1e-nitric.md "HP1e-2", docs/process/HP1e-2.md): the
+# nitric acid works' size, crew and costs. The chemistry is
+# data/hp/nitric-plant.toml. Every value is [provisional] (approved
+# 2026-11-30) unless marked otherwise.
+schema_version = 1
+classification = "provisional"
+
+# The most HNO3 (pure) a works makes a day.
+min_grams_per_day = 20000
+max_grams_per_day = 2000000
+default_towers = 4
+default_water_c = 15
+
+# Crews at the smallest and the largest size (linear between).
+retort_pilot_crew = 6
+retort_industrial_crew = 20
+oxidation_pilot_crew = 4
+oxidation_industrial_crew = 10
+
+# Construction, silver per t of HNO3 a day.
+# Retort: cast iron retorts, condensers, towers and acid pans [no source].
+retort_construction_silver_per_t_per_day = 1200000
+# Oxidation: the US No. 2 plant's peacetime estimate, about $82 per short ton
+# of HNO3 a year (HP1a 4.3, AR pp.184-185), turned into silver as HP1a's
+# ammonia estimate [from sources, converted].
+oxidation_construction_silver_per_t_per_day = 1650000
+
+# The platinum gauze (decision 8: a fixed cost; its platinum is not
+# followed): running days it lasts and its price per t of HNO3 a day.
+gauze_life_days = 180
+gauze_silver_per_t_per_day = 50000
+
+# A lead chamber that burns ammonia instead of its nitre pot: the gauze and
+# its care, silver per kg of NH3 oxidized.
+chamber_oxidizer_silver_per_kg_nh3 = 1.0
+
+# The standing order of soda nitre into the warehouse, at most this a day.
+max_nitre_order_grams_per_day = 500000000

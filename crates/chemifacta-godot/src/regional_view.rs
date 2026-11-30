@@ -30,6 +30,11 @@ fn merchant_purchases_view(factory: &Factory) -> Vec<Value> {
     factory
         .merchant_last
         .iter()
+        // HP1e-2: a chamber on ammonia no longer buys its pot's acid.
+        .filter(|(chemical, _)| {
+            !(factory.ammonia_nox
+                && **chemical == chemifacta_economy::MerchantChemical::SulfuricAcid)
+        })
         .map(|(chemical, record)| {
             json!({"chemical":chemical,"silver_per_kg":record.silver_per_kg(),
                 "outside_share":record.outside_share()})
@@ -350,6 +355,7 @@ fn reason_view(reason: &FactoryReason) -> Value {
         FactoryReason::RoadFlooded { material } => ("road_flooded", Some(*material), None),
         FactoryReason::IntakeSalted { material } => ("intake_salted", Some(*material), None),
         FactoryReason::OperatingFunds => ("operating_funds", None, None),
+        FactoryReason::NoWarehouseAmmonia => ("no_warehouse_ammonia", None, None),
         FactoryReason::Missing { material } => ("missing", Some(*material), None),
     };
     json!({"kind":kind,"material":material.map(material_label),"arrival_day":arrival})
@@ -490,7 +496,14 @@ pub(crate) fn industry_view(
     if let Some(runtime) = runtime {
         for factory in runtime.factories().values() {
             // CH1c-2: `material` is the code the screen names (「硝石」).
-            let inputs = input_rows(&factory.feeds)?;
+            // HP1e-2: without the nitre pot's ports on ammonia.
+            let feeds: Vec<_> = factory
+                .feeds
+                .iter()
+                .filter(|f| !factory.retired_pot_feed(f))
+                .cloned()
+                .collect();
+            let inputs = input_rows(&feeds)?;
             let emissions = emission_rows(factory);
             let missing: Vec<_> = factory
                 .feeds
@@ -588,6 +601,10 @@ pub(crate) fn industry_view(
                 "waiting_days":factory.waiting_days,"missing_materials":missing,"start_day":factory.start_day,
                 // MET1c: 「焼鉱を倉庫に残す」 of a pyrite-fired lead chamber.
                 "keep_cinder":factory.keep_cinder,
+                // HP1e-2 「窒素の酸化物」 of a lead chamber.
+                "lead_chamber":factory.lead_chamber.is_some(),
+                "ammonia_nox":factory.ammonia_nox,
+                "chamber_ammonia_kg_per_day":factory.chamber_ammonia_kg_per_day().map_err(|e| e.to_string())?,
                 "pyrite_fired":factory.lead_chamber.as_ref().is_some_and(|d| d.conditions.source == chemifacta_core::sulfuric_acid::SulfurSource::Pyrite),
                 // ACID2d-2: optional Leblanc HCl packed absorption tower.
                 "hcl_absorber": hcl_absorber_view(factory, Some(runtime), operated)}));

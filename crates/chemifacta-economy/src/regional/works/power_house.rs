@@ -365,6 +365,11 @@ pub(super) fn checked_power(input: PowerHouseInput) -> Result<PowerHouseInput> {
     Ok(input)
 }
 
+/// The river water a steam engine's share of a load draws for its boiler, L.
+fn boiler_liters(makeup_share: f64, blowdown_share: f64, steam_kg: f64) -> u64 {
+    (steam_kg * (makeup_share + blowdown_share)).ceil().max(1.0) as u64
+}
+
 fn water_chemical() -> Result<Chemical> {
     Ok(Chemical::new("H2O", Phase::Liquid)?)
 }
@@ -542,6 +547,45 @@ impl RegionalIndustry {
         Ok(Some((burn.combustion_j_per_kg, kg)))
     }
 
+    /// BUG1: whether every river withdrawal of a load's day fits: the
+    /// works' own litres at `own`'s node and the boiler water of each steam
+    /// engine's share (`run_supply`). It is exactly what the day draws, so a
+    /// day that could draw it keeps its amounts.
+    pub(super) fn day_water_fits(
+        &self,
+        pool: &PowerPool,
+        parts: &[(SupplyPart, f64)],
+        own: (u32, u64),
+    ) -> Result<bool> {
+        let settings = power::settings().map_err(error)?;
+        let mut liters: BTreeMap<u32, u64> = BTreeMap::from([own]);
+        for (part, _) in parts {
+            let supply = &pool.supplies[part.index];
+            let Some(s) = settings.engine(supply.engine) else {
+                continue;
+            };
+            if part.steam_kg <= 0.0 {
+                continue;
+            }
+            let Some(node) = supply.water_node else {
+                return Ok(false);
+            };
+            let drawn = boiler_liters(
+                s.makeup_share,
+                settings.boiler.blowdown_share,
+                part.steam_kg,
+            );
+            let at = liters.entry(node).or_insert(0);
+            *at = at.saturating_add(drawn);
+        }
+        Ok(liters.into_iter().all(|(node, l)| {
+            self.environment
+                .water_node_stock(node)
+                .map_or(0, |s| s.water_mass().0)
+                >= u128::from(l) * 1_000_000_000
+        }))
+    }
+
     /// Run one power house's share of a load: take its fuel and draw its
     /// boiler water (burnt and released when the day closes). `fuel_kg` was
     /// found reachable. Returns the fuel's freight (silver, unrounded).
@@ -578,8 +622,11 @@ impl RegionalIndustry {
         // blowdown back to the river with the feed's dissolved matter.
         let node = node.ok_or_else(|| error("power house without water"))?;
         let lost_kg = part.steam_kg * s.makeup_share;
-        let feed_kg = part.steam_kg * (s.makeup_share + settings.boiler.blowdown_share);
-        let liters = feed_kg.ceil().max(1.0) as u64;
+        let liters = boiler_liters(
+            s.makeup_share,
+            settings.boiler.blowdown_share,
+            part.steam_kg,
+        );
         let parcel = self.environment.extract_water(node, liters)?;
         self.works_account.inputs.add_stock(&parcel)?;
         let lost_ug = ((lost_kg * 1e9).floor() as u128).min(parcel.water_mass().0);

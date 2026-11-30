@@ -86,6 +86,8 @@ var elec_controls: VBoxContainer
 var elec_power: OptionButton
 var caustic_build_button: Button
 var ammonia_build_button: Button
+## HP1e-2: 「この場所に硝酸工場を建てる」.
+var nitric_build_button: Button
 ## ACID2d-2: 「この場所に過リン酸石灰工場を建てる」「この場所に硫安工場を建てる」.
 var fertilizer_build_button: Button
 var _iron_ticket := -1
@@ -257,6 +259,8 @@ func _build_controls(parent: Node) -> void:
 		View.add_option(route, tr("location_study.build_controls.superphosphate"), "superphosphate")
 		View.add_option(route, tr("location_study.build_controls.ammonium_sulfate"), "ammonium_sulfate")
 		View.add_option(route, tr("location_study.build_controls.ammonia_synthesis"), "ammonia_synthesis")
+		View.add_option(route, tr("location_study.build_controls.nitric_retort"), "nitric_retort")
+		View.add_option(route, tr("location_study.build_controls.nitric_oxidation"), "nitric_oxidation")
 	_build_lead_controls(rows)
 	_build_saltworks_controls(rows)
 	_build_iron_controls(rows)
@@ -492,9 +496,13 @@ func caustic_mode() -> bool:
 func ammonia_mode() -> bool:
 	return route != null and str(View.value(route)) == "ammonia_synthesis"
 
-## The works comparisons computed off the main thread (iron, glass, lime, soap, fertilizer, caustic soda, ammonia).
+## HP1e-2: 「硝酸（硝石のレトルト）」「硝酸（アンモニアの酸化）」.
+func nitric_mode() -> bool:
+	return route != null and str(View.value(route)) in ["nitric_retort", "nitric_oxidation"]
+
+## The works comparisons computed off the main thread (iron, glass, lime, soap, fertilizer, caustic soda, ammonia, nitric acid).
 func works_mode() -> bool:
-	return iron_mode() or kiln_mode() or soap_mode() or fertilizer_mode() or caustic_mode() or ammonia_mode()
+	return iron_mode() or kiln_mode() or soap_mode() or fertilizer_mode() or caustic_mode() or ammonia_mode() or nitric_mode()
 
 ## CER1d: 「窯：るつぼ窯」 before research, 「窯：蓄熱式」 after (glass only).
 func _sync_kiln_label() -> void:
@@ -608,7 +616,8 @@ func _sync_route() -> void:
 	var fert := fertilizer_mode()
 	var caustic := caustic_mode()
 	var ammonia := ammonia_mode()
-	var special := lead or sw or iron or kiln or soap or fert or caustic or ammonia
+	var nitric := nitric_mode()
+	var special := lead or sw or iron or kiln or soap or fert or caustic or ammonia or nitric
 	if lead_controls != null: lead_controls.visible = lead
 	if saltworks_controls != null: saltworks_controls.visible = sw
 	if iron_controls != null: iron_controls.visible = iron
@@ -616,7 +625,8 @@ func _sync_route() -> void:
 	if soda_controls != null: soda_controls.visible = not special
 	# HP1d: the ammonia comparison takes the same power choice.
 	if elec_controls != null: elec_controls.visible = caustic or ammonia
-	if build_button != null: build_button.visible = not (iron or kiln or soap or fert or caustic or ammonia)
+	if build_button != null: build_button.visible = not (iron or kiln or soap or fert or caustic or ammonia or nitric)
+	if nitric_build_button != null: nitric_build_button.visible = nitric
 	if caustic_build_button != null: caustic_build_button.visible = caustic
 	if ammonia_build_button != null: ammonia_build_button.visible = ammonia
 	if iron_build_button != null: iron_build_button.visible = iron
@@ -639,6 +649,8 @@ func _sync_route() -> void:
 		if soap: notice.text = tr("location_study.build_ui.notice_soap")
 		if caustic: notice.text = tr("location_study.build_ui.notice_caustic")
 		if ammonia: notice.text = tr("location_study.build_ui.notice_ammonia_synthesis")
+		# HP1e-2: no notice of its own; the costs' unit note stands with them.
+		if nitric: notice.text = ""
 		if fert: notice.text = tr("location_study.build_ui.notice_superphosphate") if str(View.value(route)) == "superphosphate" else tr("location_study.build_ui.notice_ammonium_sulfate")
 	if comparison != null: comparison.visible = not (lead or sw)
 	if lead: stage_key = "lead"
@@ -723,6 +735,9 @@ func _build_details(parent: Node) -> void:
 	ammonia_build_button = View.button(rows, tr("location_study.build_details.ammonia_synthesis_button"), request_ammonia_build)
 	ammonia_build_button.name = "LocationAmmoniaBuild"
 	ammonia_build_button.visible = false
+	nitric_build_button = View.button(rows, tr("location_study.build_details.nitric_button"), request_nitric_build)
+	nitric_build_button.name = "LocationNitricBuild"
+	nitric_build_button.visible = false
 	fertilizer_build_button = View.button(rows, tr("location_study.build_details.superphosphate_button"), request_fertilizer_build)
 	fertilizer_build_button.name = "LocationFertilizerBuild"
 	fertilizer_build_button.visible = false
@@ -939,6 +954,7 @@ func _set_computing(on: bool) -> void:
 	if soap_build_button != null: soap_build_button.disabled = on or selected().is_empty()
 	if caustic_build_button != null: caustic_build_button.disabled = on or selected().is_empty()
 	if ammonia_build_button != null: ammonia_build_button.disabled = on or selected().is_empty()
+	if nitric_build_button != null: nitric_build_button.disabled = on or selected().is_empty()
 	if fertilizer_build_button != null: fertilizer_build_button.disabled = on or selected().is_empty()
 
 func _accept_comparison(next: Dictionary, started: int) -> void:
@@ -1093,6 +1109,21 @@ func request_ammonia_build() -> Dictionary:
 	get_tree().change_scene_to_file("res://scenes/region_map.tscn")
 	return request
 
+## HP1e-2: 「この場所に硝酸工場を建てる」 opens the map's build form at the
+## chosen point with this estimate's method, size and towers.
+func request_nitric_build() -> Dictionary:
+	var item := selected()
+	if item.is_empty() or not nitric_mode(): return {}
+	var request := {"kind": "nitric_works", "method": str(View.value(route)).trim_prefix("nitric_")}
+	var design: Variant = item.get("nitric")
+	if design is Dictionary:
+		for key: String in ["method", "kg_per_day", "towers", "water_c", "soda_tower"]:
+			request[key] = design[key]
+	RegionWorkspace.selected = Vector2(float(item.x_m), float(item.z_m))
+	RegionWorkspace.pending_works = request
+	get_tree().change_scene_to_file("res://scenes/region_map.tscn")
+	return request
+
 ## ACID2d-2: 「この場所に過リン酸石灰工場を建てる」 / 「この場所に硫安工場を建てる」.
 func request_fertilizer_build() -> Dictionary:
 	var item := selected()
@@ -1122,6 +1153,8 @@ func _start_iron(started: int) -> void:
 		begun = SandboxWorkspace.session.call("start_compare_elec_in", RegionWorkspace.session, RegionWorkspace.region, str(View.value(elec_power)))
 	elif ammonia_mode():
 		begun = SandboxWorkspace.session.call("start_compare_ammonia_in", RegionWorkspace.session, RegionWorkspace.region, str(View.value(elec_power)))
+	elif nitric_mode():
+		begun = SandboxWorkspace.session.call("start_compare_nitric_in", RegionWorkspace.session, RegionWorkspace.region, str(View.value(route)).trim_prefix("nitric_"))
 	elif fertilizer_mode():
 		var fert: Variant = NotebookWorkspace.ensure_fertilizer()
 		begun = SandboxWorkspace.session.call("start_compare_fertilizer_in", RegionWorkspace.session, RegionWorkspace.region, str(View.value(route)), lab, fert)
@@ -1169,7 +1202,7 @@ func _accept_iron(compared: Dictionary, started: int) -> void:
 	var unestimated := bool(compared.get("unestimated", false))
 	var limits: Variant = compared.get("limits")
 	if limits is Dictionary: iron_limits = limits
-	if not kiln_mode() and not soap_mode() and not fertilizer_mode() and not caustic_mode() and not ammonia_mode(): iron_ambient_c = float(compared.get("before", {}).get("blast_c", iron_ambient_c))
+	if not kiln_mode() and not soap_mode() and not fertilizer_mode() and not caustic_mode() and not ammonia_mode() and not nitric_mode(): iron_ambient_c = float(compared.get("before", {}).get("blast_c", iron_ambient_c))
 	result = {"ok": true, "map": map_data, "before": iron_stage(compared.get("before", {}), code, unestimated), "after": iron_stage(compared.get("after", {}), code, unestimated), "economics_available": true}
 	if stage_key not in ["before", "after"]: stage_key = "after"
 	_sync_iron_blast()
@@ -1231,6 +1264,8 @@ static func iron_stage(view: Dictionary, code: String, unestimated: bool) -> Dic
 				if code in ["caustic_soda", "ammonia_synthesis"] and site.has(key): item[key] = site[key]
 			# HP1d: the ammonia works' size, conditions and drive.
 			if code == "ammonia_synthesis" and site.has("ammonia"): item["ammonia"] = site.ammonia
+			# HP1e-2: the nitric works' method, size and towers.
+			if code.begins_with("nitric_") and site.has("nitric"): item["nitric"] = site.nitric
 			var flows := []
 			for leg: Dictionary in site.get("transport", []):
 				# CER1d: the product's haul to the city is an outgoing leg.
@@ -1240,7 +1275,7 @@ static func iron_stage(view: Dictionary, code: String, unestimated: bool) -> Dic
 				best = item.id
 				best_item = item
 		candidates.append(item)
-	return {"candidates": candidates, "best_id": best, "best": best_item if best != null else null, "iron": true, "kiln": code in ["glass", "lime"], "soap": code == "soap", "fertilizer": code in ["superphosphate", "ammonium_sulfate"], "caustic": code == "caustic_soda", "ammonia": code == "ammonia_synthesis", "unestimated_reason": str(view.get("unestimated_reason", "")), "unestimated": unestimated, "blast_c": float(view.get("blast_c", 0.0))}
+	return {"candidates": candidates, "best_id": best, "best": best_item if best != null else null, "iron": true, "kiln": code in ["glass", "lime"], "soap": code == "soap", "fertilizer": code in ["superphosphate", "ammonium_sulfate"], "caustic": code == "caustic_soda", "ammonia": code == "ammonia_synthesis", "nitric": code.begins_with("nitric_"), "unestimated_reason": str(view.get("unestimated_reason", "")), "unestimated": unestimated, "blast_c": float(view.get("blast_c", 0.0))}
 
 func _best_id(stage: Dictionary) -> int:
 	return int(stage.best_id) if stage.get("best_id") != null else (int(stage.candidates[0].id) if not stage.get("candidates", []).is_empty() else -1)
@@ -1282,6 +1317,7 @@ func _render_stage() -> void:
 	soap_build_button.disabled = item.is_empty() or computing
 	if caustic_build_button != null: caustic_build_button.disabled = item.is_empty() or computing
 	if ammonia_build_button != null: ammonia_build_button.disabled = item.is_empty() or computing
+	if nitric_build_button != null: nitric_build_button.disabled = item.is_empty() or computing
 	if fertilizer_build_button != null: fertilizer_build_button.disabled = item.is_empty() or computing
 	_render_intakes(item)
 	_render_investment(_intake_quote)
@@ -1316,6 +1352,7 @@ func _render_stage() -> void:
 			# (glass) or the limestone (lime); FAT1d: unanalyzed site water; ACID2d-2: feedstock/ovens.
 			elif bool(stage.get("caustic", false)): legend.text = tr("location_study.caustic.unestimated")
 			elif bool(stage.get("ammonia", false)): legend.text = tr("location_study.ammonia_synthesis.unestimated")
+			elif bool(stage.get("nitric", false)): legend.text = tr("location_study.nitric.unestimated")
 			elif iron: legend.text = fertilizer_unestimated_text(stage, item) if bool(stage.get("fertilizer", false)) else (tr("location_study.soap.unestimated_water") if bool(stage.get("soap", false)) else (kiln_unestimated_text(item) if bool(stage.get("kiln", false)) else tr("location_study.iron.unestimated")))
 			else: legend.text = _unestimated_legend(stage, tr("location_study.render_stage.legend_unestimated"))
 		return
@@ -1327,6 +1364,7 @@ func _render_stage() -> void:
 	# MET1d-3: ironmaking shows its slag; FAT1d: soap shows its site water hardness.
 	if bool(stage.get("caustic", false)): energy.text = caustic_design_text(item)
 	elif bool(stage.get("ammonia", false)): energy.text = ammonia_design_text(item)
+	elif bool(stage.get("nitric", false)): energy.text = nitric_design_text(item)
 	elif iron: energy.text = (tr("location_study.soap.hardness_line") % ("%.1f" % float(item.get("water_hardness_mg_l", 0.0)))) if bool(stage.get("soap", false)) else ("" if (bool(stage.get("kiln", false)) or bool(stage.get("fertilizer", false))) else tr("location_study.iron.slag") % ("%.2f" % float(item.get("slag_t_per_t", 0.0))))
 	elif sw: energy.text = tr("location_study.saltworks.pond_area") % Bar.area_text(float(item.get("pond_area_m2", 0.0)))
 	elif lead: energy.text = ""
@@ -1378,6 +1416,18 @@ static func ammonia_design_text(item: Dictionary) -> String:
 	lines.append("%s %s" % [t.call("works.ammonia.drive"), t.call(WorksPanel.DRIVE_KEYS[str(design.drive)])])
 	return "\n".join(lines)
 
+## HP1e-2: 「硝酸 1 t あたり（純分）」, then the compared works' method, size
+## and towers, in the build form's words.
+static func nitric_design_text(item: Dictionary) -> String:
+	var design: Variant = item.get("nitric")
+	if not design is Dictionary: return ""
+	var t := func(key: String) -> String: return str(TranslationServer.translate(key))
+	var lines := PackedStringArray([t.call("location_study.nitric.per_t")])
+	lines.append("%s %s" % [t.call("works.nitric.method"), t.call(WorksPanel.NITRIC_METHOD_KEYS[str(design.method)])])
+	lines.append(t.call("works.nitric.rate") % Bar.mass_number(float(design.kg_per_day)))
+	lines.append("%s · %s" % [t.call("works.nitric.towers") % int(design.towers), t.call("works.nitric.water") % int(design.water_c)])
+	return "\n".join(lines)
+
 ## LOC1: `text`, and the 「？」 item when a site of `stage` has the ammonia
 ## process without a recorded recovery.
 func _unestimated_legend(stage: Dictionary, text: String) -> String:
@@ -1408,6 +1458,12 @@ func _render_recovery_note(stage: Dictionary, item: Dictionary) -> void:
 				if item.get("historical_low_per_t") != null and item.get("historical_high_per_t") != null:
 					lines.append(tr("location_study.caustic.history_line") % [whole_silver(float(item.historical_low_per_t)), whole_silver(float(item.historical_high_per_t))])
 				recovery_note.text = "\n".join(lines)
+		recovery_note.visible = not recovery_note.text.is_empty()
+		return
+	if bool(stage.get("nitric", false)):
+		# HP1e-2: why there is no cost.
+		if not item.is_empty() and item.get("unestimated", false):
+			recovery_note.text = tr("location_study.nitric.unestimated")
 		recovery_note.visible = not recovery_note.text.is_empty()
 		return
 	if bool(stage.get("ammonia", false)):
@@ -1484,6 +1540,8 @@ func _route_name(item: Dictionary) -> String:
 	if code == "soap": return tr("location_study.build_controls.soap")
 	if code == "caustic_soda": return tr("location_study.build_controls.caustic_soda")
 	if code == "ammonia_synthesis": return tr("location_study.build_controls.ammonia_synthesis")
+	if code == "nitric_retort": return tr("location_study.build_controls.nitric_retort")
+	if code == "nitric_oxidation": return tr("location_study.build_controls.nitric_oxidation")
 	if code == "superphosphate": return tr("location_study.build_controls.superphosphate")
 	if code == "ammonium_sulfate": return tr("location_study.build_controls.ammonium_sulfate")
 	if code == "lead_chamber": return tr("RUST_INDUSTRY_ROUTE_LEAD_CHAMBER")
@@ -1529,7 +1587,9 @@ func _material_name(key: String) -> String:
 		# ELEC2d: the electrolysis works' products.
 		"bleaching_powder":tr("works.item.bleaching_powder"),"caustic_soda":tr("works.item.caustic_soda"),"caustic_liquor":tr("works.item.caustic_liquor"),
 		# HP1d: the ammonia works' product.
-		"liquid_ammonia":tr("works.item.liquid_ammonia")}.get(key,key))
+		"liquid_ammonia":tr("works.item.liquid_ammonia"),
+		# HP1e-2: the nitric works' nitre and acid.
+		"nitre":tr("works.item.nitre"),"nitric_acid":tr("works.item.nitric_acid")}.get(key,key))
 
 ## OPS1: the selected site's water intake choices, quoted for the shown
 ## method, conditions and design factor.

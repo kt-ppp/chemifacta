@@ -26,6 +26,7 @@ pub(crate) mod background;
 pub(crate) mod electro_works;
 pub(crate) mod limestone;
 pub(crate) mod mines;
+pub(crate) mod nitric_works;
 pub(crate) mod petroleum;
 pub(crate) mod purification;
 pub(crate) mod regions;
@@ -3227,6 +3228,7 @@ mod tests {
                 FactoryReason::RoadFlooded { .. } => "road_flooded",
                 FactoryReason::IntakeSalted { .. } => "intake_salted",
                 FactoryReason::OperatingFunds => "operating_funds",
+                FactoryReason::NoWarehouseAmmonia => "no_warehouse_ammonia",
                 FactoryReason::Missing { .. } => "missing",
             })
             .collect();

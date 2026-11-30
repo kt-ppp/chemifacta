@@ -575,6 +575,12 @@ impl RegionalIndustry {
         if charge_value(freight)? > available {
             return Ok(Err(AmmoniaLimit::Funds));
         }
+        // BUG1: with the power houses' boilers, every withdrawal of the day
+        // fits (checked last, as the electrolysis works').
+        let own = water_kg.ceil().max(1.0) as u64;
+        if !self.day_water_fits(pool, &power_parts, (node, own))? {
+            return Ok(Err(AmmoniaLimit::Water));
+        }
         Ok(Ok(DayNeeds {
             power_parts,
             coal_kg,

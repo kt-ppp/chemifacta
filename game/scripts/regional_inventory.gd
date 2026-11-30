@@ -195,6 +195,8 @@ func refresh() -> void:
 			# MET1c: a pyrite-fired works can keep its cinder for ironmaking.
 			if bool(factory.get("pyrite_fired", false)):
 				add_keep_cinder(factory, id)
+			# HP1e-2: the chamber's nitre pot or ammonia.
+			add_nox_choice(factory, id)
 		if factory.get("hcl_absorber") is Dictionary:
 			add_hcl_absorber(factory, id)
 		for history: Dictionary in state.get("recovery_history", []):
@@ -298,6 +300,12 @@ func refresh() -> void:
 		var item_row := View.label("%s  %s" % [WorksPanel.item_name(str(item.item)), quantity(float(item.kg))], "MonoLabel", true)
 		item_row.name = "WarehouseWorks_" + str(item.item)
 		warehouse_rows.add_child(item_row)
+		# HP1e-2: nitric acid sells on the city's nitric acid market (by its
+		# HNO3), its incumbent producers under the row.
+		if str(item.item) == "nitric_acid":
+			var sell_hno3 := View.button(warehouse_rows, tr("regional_inventory.refresh.button"), sell_nitric_acid)
+			sell_hno3.name = "WarehouseSell_nitric_acid"
+			nitric_market_rows(state)
 		# HP1d: liquid ammonia sells on the city's ammonia market (by its NH3),
 		# its incumbent producers under the row.
 		if str(item.item) == "liquid_ammonia":
@@ -356,6 +364,9 @@ func refresh() -> void:
 	glycerin_market_rows(works_read)
 	fertilizer_market_rows(works_read)
 	soap_market_rows(works_read)
+	# HP1e-2: the nitric acid market once it runs, and the nitre order.
+	nitric_market_rows(state)
+	nitre_purchase_rows(works_read)
 	var receipt: Variant = _latest_sale(false)
 	if receipt is Dictionary and JSON.stringify(receipt) != _market_receipt:
 		_market_receipt = JSON.stringify(receipt)
@@ -455,6 +466,130 @@ func merchant_market_rows(state: Dictionary, chemical: String) -> void:
 		var note := View.label(tr(key), "MutedLabel", true)
 		note.name = prefix + "MarketNote_" + key.get_slice(".", 2)
 		warehouse_rows.add_child(note)
+
+
+## HP1e-2: 「在来の生産者（硝酸）」 under the warehouse's nitric acid (or after
+## the other merchant markets): the previous day's incumbent output and the
+## acid market's notes. Nothing before the nitric acid market starts.
+func nitric_market_rows(state: Dictionary) -> void:
+	if warehouse_rows.find_child("NitricIncumbentsTitle", false, false) != null: return
+	var view: Variant = state.get("chemical_market")
+	if not view is Dictionary: return
+	var market: Variant = (view as Dictionary).get("nitric_acid")
+	if not market is Dictionary: return
+	var title := View.label(tr("regional_inventory.nitric_market.incumbents_title"), "SectionTitle")
+	title.name = "NitricIncumbentsTitle"
+	warehouse_rows.add_child(title)
+	var share := roundi(float(market.get("incumbent_utilization_previous_day", 0.0)) * 100.0)
+	var row := View.label(tr("regional_inventory.soda_market.incumbents") % [Bar.mass_number(float(market.get("incumbent_supply_previous_day_kg", 0.0))), share], "MonoLabel", true)
+	row.name = "NitricIncumbents"
+	warehouse_rows.add_child(row)
+	# HP1e-2.1: the sale's mass and price count the pure HNO3.
+	var pure := View.label(tr("works.nitric.pure_note"), "MutedLabel", true)
+	pure.name = "NitricMarketPureNote"
+	warehouse_rows.add_child(pure)
+	for key: String in ["regional_inventory.soda_market.note_day", "regional_inventory.soda_market.note_incumbents", "regional_inventory.sulfuric_acid_market.note_outside"]:
+		var note := View.label(tr(key), "MutedLabel", true)
+		note.name = "NitricMarketNote_" + key.get_slice(".", 2)
+		warehouse_rows.add_child(note)
+
+
+## HP1e-2 「硝石（都市の商人から買う）」: the standing nitre order (the same
+## window as the phosphate rock's), for a region with a retort works, nitre or
+## an order.
+func nitre_purchase_rows(works_read: Dictionary) -> void:
+	var order: Variant = works_read.get("nitre_order")
+	if not order is Dictionary: return
+	var retort := (works_read.get("works", []) as Array).any(func(w: Dictionary): return str((w.get("nitric_works", {}) as Dictionary).get("method", "")) == "retort")
+	var held := (works_read.get("store", []) as Array).any(func(entry: Dictionary): return str(entry.get("item", "")) == "nitre")
+	if not retort and not held and float(order.get("kg_per_day", 0.0)) <= 0.0: return
+	var row := View.label(tr("works.feed.nitre_row"), "MonoLabel", true)
+	row.name = "NitreFeedRow"
+	warehouse_rows.add_child(row)
+	var button := View.button(warehouse_rows, tr("works.feed.configure_button"), configure_nitre_order.bind(order))
+	button.name = "NitreFeedConfigure"
+
+
+## HP1e-2: the nitre order's window (daily tonnes; 0 stops).
+func configure_nitre_order(order: Dictionary) -> ConfirmationDialog:
+	var market := {
+		"nitre_order_t_per_day": float(order.get("kg_per_day", 0.0)) / 1000.0,
+		"nitre_price_per_kg": float(order.get("price_per_kg", 0.0)) if order.get("price_per_kg") != null else 0.0,
+	}
+	return _configure_feedstock("nitre", market, "NitreFeed", "set_nitre_order_in", 1000.0)
+
+
+## HP1e-2: the sale's confirmation of the warehouse's nitric acid (all of it,
+## by its pure HNO3; the sentences of the fertilizers' and ammonia's sales).
+func sell_nitric_acid() -> Dictionary:
+	var quote: Dictionary = SandboxWorkspace.session.call("quote_nitric_sale_in", RegionWorkspace.session, shown_region())
+	if not quote.get("ok", false):
+		status.text = WorksPanel.error_text(quote)
+		return quote
+	nitric_sale_dialog(quote)
+	return quote
+
+
+func nitric_sale_dialog(quote: Dictionary) -> ConfirmationDialog:
+	var dialog := ConfirmationDialog.new()
+	dialog.name = "NitricSaleConfirmation"
+	dialog.title = tr("regional_inventory.refresh.button")
+	dialog.dialog_autowrap = true
+	dialog.max_size = Vector2i(760, 480)
+	var content := VBoxContainer.new()
+	content.name = "NitricSaleContent"
+	content.add_theme_constant_override("separation", 8)
+	dialog.add_child(content)
+	var text := View.label(tr("works.fertilizer.sell_dialog") % [WorksPanel.item_name("nitric_acid"), quantity(float(quote.hno3_kg)), RegionWorkspace.city_name(shown_region()), Bar.grouped(str(int(quote.amount))), export_price_text(float(quote.price_per_kg))], "", true)
+	text.name = "NitricSaleText"
+	text.custom_minimum_size.x = 600
+	content.add_child(text)
+	var pure := View.label(tr("works.nitric.pure_note"), "MutedLabel", true)
+	pure.name = "NitricSalePureNote"
+	pure.custom_minimum_size.x = 600
+	content.add_child(pure)
+	dialog.get_ok_button().text = tr("regional_inventory.refresh.button")
+	dialog.get_cancel_button().text = tr("regional_inventory.sell_export.button")
+	View.style_dialog(dialog, preload("res://themes/instrument.tres"))
+	var region := shown_region()
+	dialog.confirmed.connect(func():
+		var sale: Dictionary = SandboxWorkspace.session.call("sell_nitric_acid_in", RegionWorkspace.session, region)
+		if sale.get("ok", false):
+			status.text = tr("regional_inventory.refresh.status_text") % [WorksPanel.item_name("nitric_acid"), quantity(float(sale.hno3_kg)), Bar.money(int(sale.amount))]
+		else:
+			status.text = WorksPanel.error_text(sale)
+		SandboxWorkspace.changed.emit()
+		dialog.queue_free())
+	dialog.canceled.connect(dialog.queue_free)
+	add_child(dialog)
+	dialog.popup_centered(Vector2i(640, 220))
+	return dialog
+
+
+## HP1e-2: a lead chamber's 「窒素の酸化物」 (「硝石の鍋」「アンモニアの酸化ガス」)
+## and, on ammonia, 「アンモニア %s kg/日（硝石の代わり）」.
+func add_nox_choice(factory: Dictionary, id: int) -> OptionButton:
+	var choice := View.option(factory_details, tr("factory_operation.nox.title"))
+	choice.name = "FactoryNoxSource_%d" % id
+	View.add_option(choice, tr("factory_operation.nox.pot"), "pot")
+	View.add_option(choice, tr("factory_operation.nox.ammonia"), "ammonia")
+	View.choose(choice, "ammonia" if bool(factory.get("ammonia_nox", false)) else "pot")
+	choice.item_selected.connect(func(_index: int): set_nox_source(str(View.value(choice)) == "ammonia", id))
+	if factory.get("chamber_ammonia_kg_per_day") != null:
+		var line := View.label(tr("factory_operation.nox.ammonia_line") % Bar.mass_number(float(factory.chamber_ammonia_kg_per_day)), "MonoLabel", true)
+		line.name = "FactoryNoxAmmonia_%d" % id
+		factory_details.add_child(line)
+	return choice
+
+
+func set_nox_source(ammonia: bool, id: int) -> Dictionary:
+	var done: Dictionary = SandboxWorkspace.session.call("set_lead_chamber_ammonia_in", RegionWorkspace.session, shown_region(), id, ammonia)
+	if not done.get("ok", false):
+		status.text = WorksPanel.error_text(done)
+		return done
+	RegionWorkspace.refresh_view()
+	SandboxWorkspace.changed.emit()
+	return done
 
 
 ## ECON2b-2: 「買った硫酸の平均 %s 銀/kg（外からの分 %s %%）」 and the same of
@@ -1037,9 +1172,11 @@ func _configure_feedstock(
 	var price := View.label(tr("works.feed.price_line") % export_price_text(float(market.get(feedstock + "_price_per_kg", 0.0))), "MonoLabel", true)
 	price.name = prefix + "Price"
 	content.add_child(price)
-	var avail := View.label(tr("works.feed.available_line") % WorksPanel.tonnes(float(market.get(feedstock + "_available_t", 0.0))), "MonoLabel", true)
-	avail.name = prefix + "Available"
-	content.add_child(avail)
+	# HP1e-2: the nitre merchants have no yearly limit [provisional].
+	if feedstock != "nitre":
+		var avail := View.label(tr("works.feed.available_line") % WorksPanel.tonnes(float(market.get(feedstock + "_available_t", 0.0))), "MonoLabel", true)
+		avail.name = prefix + "Available"
+		content.add_child(avail)
 	var dest := View.label(tr("works.feed.destination_line") % city, "MutedLabel", true)
 	dest.name = prefix + "Destination"
 	content.add_child(dest)
@@ -1047,7 +1184,9 @@ func _configure_feedstock(
 	dialog.get_cancel_button().text = tr("mine.panel.cancel")
 	View.style_dialog(dialog, preload("res://themes/instrument.tres"))
 	dialog.confirmed.connect(func():
-		var done: Dictionary = SandboxWorkspace.session.call(command, RegionWorkspace.session, shown_region(), feedstock, rate.value * rate_scale)
+		var args := [RegionWorkspace.session, shown_region(), rate.value * rate_scale]
+		if feedstock != "nitre": args.insert(2, feedstock)
+		var done: Dictionary = SandboxWorkspace.session.callv(command, args)
 		if done.get("ok", false):
 			status.text = (tr("works.feed.notice_stopped") % item_label) if rate.value <= 0.0 else (tr("works.feed.notice_set") % [item_label, WorksPanel.tonnes(rate.value)])
 		else:
@@ -1208,6 +1347,9 @@ static func reason_text(reason: Dictionary, factory: Dictionary) -> String:
 		return str(TranslationServer.translate("factory_operation.reason.in_transit_day")) % [material, int(reason.arrival_day)]
 	if kind == "operating_funds":
 		return str(TranslationServer.translate("factory_operation.reason.operating_funds"))
+	# HP1e-2: a lead chamber on ammonia without it in the warehouse.
+	if kind == "no_warehouse_ammonia":
+		return str(TranslationServer.translate("works.reason.no_liquid_ammonia"))
 	if kind == "intake_salted":
 		return str(TranslationServer.translate("factory_operation.reason.intake_salted"))
 	if kind == "missing":
@@ -1293,6 +1435,9 @@ static func component_name(component: String, fallback: String = "") -> String:
 		return str(TranslationServer.translate("regional_inventory.market_item.sulfuric_acid"))
 	if component == "NH3":
 		return str(TranslationServer.translate("regional_inventory.market_item.ammonia"))
+	# HP1e-2: the nitric acid market's 「硝酸」.
+	if component == "HNO3":
+		return WorksPanel.item_name("nitric_acid")
 	return Formula.format_formula(component, 0)
 
 
