@@ -227,8 +227,28 @@ fn new_id(file: &OrganicFile, tag: &str) -> String {
     format!("organic-{tag}-{}", steps(file).len() + 1)
 }
 
+/// TXT1: the receivers or still residues made by every distillation so far
+/// (a receiver that took nothing and an emptied vessel count too).
+fn made_by_stills(file: &OrganicFile, tag: &str) -> usize {
+    steps(file)
+        .iter()
+        .map(|s| match &s.operation {
+            Operation::DistillCoalTar { receivers, .. }
+            | Operation::DistillSpirit { receivers, .. } => {
+                if tag == "cut" {
+                    receivers.len()
+                } else {
+                    1
+                }
+            }
+            _ => 0,
+        })
+        .sum()
+}
+
 /// The container's role: standard stocks by name, else `<tag>` in
-/// `organic-<tag>-<n>` (receivers, flasks and samples `organic-<tag>-<n>-<k>`).
+/// `organic-<tag>-<n>` (receivers, residues, flasks and samples
+/// `organic-<tag>-<n>-<k>`).
 fn tag_of(id: &str) -> &str {
     match id {
         organic::TAR => "retort_tar",
@@ -242,10 +262,10 @@ fn tag_of(id: &str) -> &str {
     }
 }
 
-/// The number a receiver, flask or sample is called by: `k` of
-/// `organic-<tag>-<n>-<k>`.
+/// The number a receiver, still residue, flask or sample is called by: `k`
+/// of `organic-<tag>-<n>-<k>` (none for a residue saved before TXT1).
 fn number_of(id: &str) -> Option<u32> {
-    if !matches!(tag_of(id), "cut" | "flask" | "sample") {
+    if !matches!(tag_of(id), "cut" | "residue" | "flask" | "sample") {
         return None;
     }
     id.strip_prefix("organic-")?.split('-').nth(2)?.parse().ok()
@@ -363,6 +383,7 @@ fn run_view(s: &RecordedStep, receivers: &[String], residue: &str, still: StillK
         "cuts": cuts,
         "residue": {
             "id": residue,
+            "number": number_of(residue),
             "material": run.residue.as_ref().map(|l| l.material.clone()),
             "balance": found(s, residue, organic::BALANCE),
         },
@@ -686,10 +707,20 @@ fn operation(file: &OrganicFile, lab: &Lab, step: &Step) -> Result<Operation, Fa
         }
         Ok(cuts.iter().map(|c| c + CELSIUS_ZERO_K).collect())
     };
+    // TXT1: receivers and residues are numbered through every distillation,
+    // in the order they were made.
     let receivers = |n: usize| -> Vec<String> {
+        let made = made_by_stills(file, "cut");
         (1..=n)
-            .map(|k| format!("{}-{k}", new_id(file, "cut")))
+            .map(|k| format!("{}-{}", new_id(file, "cut"), made + k))
             .collect()
+    };
+    let residue = || {
+        format!(
+            "{}-{}",
+            new_id(file, "residue"),
+            made_by_stills(file, "residue") + 1
+        )
     };
     let flask = || newest(lab, &["flask"]).ok_or(Fail::Code("short"));
     Ok(match step {
@@ -721,7 +752,7 @@ fn operation(file: &OrganicFile, lab: &Lab, step: &Step) -> Result<Operation, Fa
                 source: chosen(source).unwrap_or_else(|| organic::TAR.into()),
                 charge_kg: grams * 1e-3,
                 receivers: receivers(cut_temperatures_k.len()),
-                residue: new_id(file, "residue"),
+                residue: residue(),
                 settings: TarStillSettings {
                     still: still_kind(still)?,
                     cut_temperatures_k,
@@ -741,7 +772,7 @@ fn operation(file: &OrganicFile, lab: &Lab, step: &Step) -> Result<Operation, Fa
                     None => flask()?,
                 },
                 receivers: receivers(cut_temperatures_k.len()),
-                residue: new_id(file, "residue"),
+                residue: residue(),
                 settings: BinaryStillSettings {
                     still: still_kind(still)?,
                     cut_temperatures_k,
@@ -1232,6 +1263,29 @@ mod tests {
         let run = &batches[0]["spirit"];
         assert_eq!(run["still"], "column");
         assert!(run["first_drop"]["value"].as_f64().unwrap() > 350.0);
+        // TXT1: receivers and residues go on from the tar's (4 receivers and
+        // one residue).
+        assert_eq!(run["residue"]["number"], 2);
+        for (k, cut) in run["cuts"].as_array().unwrap().iter().enumerate() {
+            let id = cut["id"].as_str().unwrap();
+            assert_eq!(id.rsplit('-').next(), Some(&*(5 + k).to_string()), "{id}");
+        }
+        let lots = st["bench"]["lots"].as_array().unwrap();
+        let numbers = |tag: &str| {
+            let mut n: Vec<u64> = lots
+                .iter()
+                .filter(|l| l["tag"] == tag)
+                .map(|l| l["number"].as_u64().unwrap())
+                .collect();
+            n.sort_unstable();
+            n
+        };
+        assert_eq!(numbers("residue"), vec![1, 2], "{lots:?}");
+        let cuts = numbers("cut");
+        assert!(cuts.contains(&1) && cuts.contains(&5), "{cuts:?}");
+        let mut unique = cuts.clone();
+        unique.dedup();
+        assert_eq!(unique, cuts);
 
         // The distillation emptied flask 1: the next one is the second.
         let next = worked(

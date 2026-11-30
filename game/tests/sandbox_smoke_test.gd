@@ -1709,13 +1709,15 @@ func organic() -> void:
 	await org1e_work(panel, "calibration and alcohol fractionation")
 	check(met1c_text(panel.records).contains(tr("saved_text.organic.spirit")), "ORG1e the alcohol fractionation record")
 	var spirit_target: OptionButton = panel.find_child("OrganicSpiritStrengthTarget", true, false)
-	check(elec1c_choose_option(spirit_target, tr("organic_panel.name.receiver") % 2), "ORG1e a receiver can be measured")
+	# TXT1: numbered through every distillation: the tar run made receivers
+	# 1-4 and residue 1.
+	check(elec1c_choose_option(spirit_target, tr("organic_panel.name.receiver") % 6), "ORG1e a receiver can be measured")
 	org1e_press(panel, "OrganicSpiritStrength")
-	check(elec1c_choose_option(spirit_target, tr("organic_panel.product.residue")), "ORG1e the still residue can be measured")
+	check(elec1c_choose_option(spirit_target, tr("organic_panel.product.residue_numbered") % 2), "ORG1e the still residue can be measured")
 	org1e_press(panel, "OrganicSpiritStrength")
 	await org1e_work(panel, "strengths of the cuts")
 	var spirit_text := met1c_text(panel.results)
-	check(panel.results.find_child("Organic0Gravity_1", true, false) != null and spirit_text.contains(tr("organic_panel.name.receiver") % 2), "ORG1e the gravity of a receiver is shown")
+	check(panel.results.find_child("Organic0Gravity_1", true, false) != null and spirit_text.contains(tr("organic_panel.name.receiver") % 6), "ORG1e the gravity of a receiver is shown")
 	check(panel.results.find_child("Organic1SpiritCut_2", true, false) != null and panel.results.find_child("Organic1SpiritFirstDrop", true, false) != null, "ORG1e the spirit cuts and the first drop are shown")
 	org1e_clean(panel, "spirit")
 	await panel._scroll_to_results()
@@ -3070,6 +3072,15 @@ func rubber() -> void:
 	poly1b2_press(view, "RubberStretch")
 	check(not view.request_draft().get("ok", true) and view.status.text == tr("rubber_panel.refusal.not_rubber"), "POLY1b-2 latex is not stretched: " + view.status.text)
 	view.clear_draft()
+
+	# TXT1: a portion of acetic acid is listed with what is in it.
+	poly1b2_pick(view.choices["pour"], tr("rubber_panel.name.acid_stock"), "the acetic acid")
+	view.pour_grams.value = 5.0
+	poly1b2_press(view, "RubberPour")
+	await poly1b2_work(view, "pouring acetic acid")
+	var acid_piece := poly1b2_listed("rubber_panel.kind.piece", 3, "rubber_panel.material.acetic_acid")
+	check(met1c_text(view.container_list).contains(acid_piece), "TXT1 the portion of acetic acid is named: " + met1c_text(view.container_list))
+	await poly1b2_show(view, view.find_child("RubberResults", true, false), "acetic-acid")
 
 	# UI3 off-main-thread estimate.
 	sandbox.background_compute = true

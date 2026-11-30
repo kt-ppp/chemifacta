@@ -355,11 +355,17 @@ func refresh() -> void:
 	var receipt: Variant = _latest_sale(false)
 	if receipt is Dictionary and JSON.stringify(receipt) != _market_receipt:
 		_market_receipt = JSON.stringify(receipt)
-		status.text = tr("regional_inventory.refresh.status_text") % [component_name(str(receipt.component)), quantity(float(receipt.mass_kg)), Bar.money(int(receipt.amount))]
+		status.text = sale_notice(str(receipt.component), tr("regional_inventory.refresh.status_text") % [component_name(str(receipt.component)), quantity(float(receipt.mass_kg)), Bar.money(int(receipt.amount))])
 	var export_receipt: Variant = _latest_sale(true)
 	if export_receipt is Dictionary and JSON.stringify(export_receipt) != _export_receipt:
 		_export_receipt = JSON.stringify(export_receipt)
-		status.text = tr("regional_inventory.refresh.status_text_2") % [component_name(str(export_receipt.component)), quantity(float(export_receipt.mass_kg)), Bar.grouped(str(int(export_receipt.amount)))]
+		status.text = sale_notice(str(export_receipt.component), tr("regional_inventory.refresh.status_text_2") % [component_name(str(export_receipt.component)), quantity(float(export_receipt.mass_kg)), Bar.grouped(str(int(export_receipt.amount)))])
+
+## TXT1: a sale's notice; glycerin's mass and price count its pure glycerol.
+func sale_notice(component: String, text: String) -> String:
+	if component == "glycerin":
+		return text + "\n" + tr("works.glycerin.sell_pure_note")
+	return text
 
 func shown_region() -> int:
 	return fixed_region if fixed_region > 0 else RegionWorkspace.region
@@ -544,6 +550,10 @@ func glycerin_market_rows(works_read: Dictionary) -> void:
 		var note := View.label(tr(key), "MutedLabel", true)
 		note.name = "GlycerinMarketNote_" + key.get_slice(".", 2)
 		warehouse_rows.add_child(note)
+	# TXT1: what the market's masses and prices count.
+	var pure := View.label(tr("works.glycerin.sell_pure_note"), "MutedLabel", true)
+	pure.name = "GlycerinMarketNote_pure"
+	warehouse_rows.add_child(pure)
 
 
 ## FAT1e: 「市場で売る」 of the region's crude glycerin (all of it).
@@ -585,7 +595,7 @@ func glycerin_sale_dialog(quote: Dictionary) -> ConfirmationDialog:
 	dialog.confirmed.connect(func():
 		var sale: Dictionary = SandboxWorkspace.session.call("sell_ware_in", RegionWorkspace.session, shown_region(), "glycerin")
 		if sale.get("ok", false):
-			status.text = tr("regional_inventory.refresh.status_text") % [component_name("glycerin"), quantity(float(sale.mass_kg)), Bar.money(int(sale.amount))]
+			status.text = sale_notice("glycerin", tr("regional_inventory.refresh.status_text") % [component_name("glycerin"), quantity(float(sale.mass_kg)), Bar.money(int(sale.amount))])
 		else:
 			status.text = WorksPanel.error_text(sale)
 		SandboxWorkspace.changed.emit()

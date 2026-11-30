@@ -1079,11 +1079,11 @@ func _regional_factory_at(pos: Vector2) -> bool:
 		if pos.distance_to(_position(factory)) < 1.0: return true
 	return false
 
-## A regional factory's method on the map (CH1c-2: 「鉛室法」 too).
+## A regional factory's method on the map: the same names as the factory
+## list (TXT1: a salt works is 「製塩所」, not 「硫酸塩法」).
 func factory_method_name(factory: Dictionary) -> String:
-	var code: Variant = factory.get("method_code", factory.get("method"))
-	if code == "lead_chamber": return tr("RUST_INDUSTRY_ROUTE_LEAD_CHAMBER")
-	return tr("region_map.draw_settlements.label_6") if code in ["solvay", "ammonia"] else tr("region_map.draw_settlements.label_7")
+	var inventory := load("res://scripts/regional_inventory.gd")
+	return inventory.method_name(str(factory.get("method_code", factory.get("method"))))
 
 func environment_text(point: Dictionary) -> String:
 	var lines := PackedStringArray()

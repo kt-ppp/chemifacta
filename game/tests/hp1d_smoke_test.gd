@@ -13,10 +13,12 @@ extends SceneTree
 ## - the warehouse's 「液体アンモニア」 sale and the ammonia market
 ## - 「アンモニア（合成）」 location comparison and 「この場所にアンモニア合成工場を建てる」
 ## - the map's ⬡ and legend
-## With an output directory argument, saves the `hp1d-*.png` screenshots.
+## - TXT1: the salt works' card on the terrain map (txt1-map-factories.png)
+## With an output directory argument, saves the `hp1d-*.png` screenshots and
+## TXT1's map.
 const Fixture = preload("res://tests/m14_fixture.gd")
 const W3 = preload("res://tests/w3_fixture.gd")
-const SHOTS := 9
+const SHOTS := 10
 ## The region of every works here.
 const PLANT := 1
 var checks := 0
@@ -478,6 +480,13 @@ func run() -> void:
 	check(tr("works.legend").ends_with("⬡ " + tr("works.name.ammonia_works")), "legend ends with ⬡")
 	check(get_root().get_theme_default_font() != null, "default font")
 	await shot("hp1d-map.png")
+
+	# TXT1: the cards on the terrain map name the salt works as a salt works.
+	current_scene.set_mode("terrain")
+	await settle()
+	var salt_cards: Array = current_scene.map._data.get("regional_factories", []).filter(func(f: Dictionary): return str(f.get("method_code", "")) == "saltworks")
+	check(not salt_cards.is_empty() and salt_cards.all(func(f: Dictionary): return current_scene.map.factory_method_name(f) == tr("RUST_INDUSTRY_ROUTE_SALTWORKS")), "TXT1 the salt works' card: " + str(salt_cards.size()))
+	await shot("txt1-map-factories.png")
 
 	check(sandbox.planet_audit().get("balanced", false), "planet audit balanced at end of HP1D")
 	finish()

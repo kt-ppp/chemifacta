@@ -1532,6 +1532,9 @@ static func confirm_remove(parent: Node, id: int, kind: String, region: int) -> 
 	dialog.dialog_autowrap = true
 	dialog.max_size = Vector2i(760, 480)
 	dialog.dialog_text = str(TranslationServer.translate("works.confirm.remove")) % kind_name(kind)
+	# TXT1: a soap works' kettle and the recovery's salt leave with it.
+	if kind == "soap_works":
+		dialog.dialog_text += "\n" + str(TranslationServer.translate("works.soap.confirm_remove_loss"))
 	dialog.get_ok_button().text = str(TranslationServer.translate("works.button.remove"))
 	dialog.get_cancel_button().text = str(TranslationServer.translate("mine.panel.cancel"))
 	View.style_dialog(dialog, preload("res://themes/instrument.tres"))

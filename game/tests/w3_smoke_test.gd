@@ -1618,7 +1618,8 @@ func fat1e_glycerin() -> void:
 	check(_text_of(inventory, "WarehouseWorks_crude_glycerin").begins_with(tr("works.item.crude_glycerin") + "  "), "FAT1e crude in warehouse")
 	check(_text_of(inventory, "GlycerinIncumbentsTitle") == tr("regional_inventory.glycerin_market.incumbents_title"), "FAT1e incumbents title")
 	check(_text_of(inventory, "GlycerinIncumbents") == tr("regional_inventory.soda_market.incumbents") % [Bar.mass_number(float(market.incumbent_supply_previous_day_kg)), roundi(float(market.incumbent_utilization_previous_day) * 100.0)], "FAT1e incumbents row: " + _text_of(inventory, "GlycerinIncumbents"))
-	await capture(inventory.find_child("GlycerinMarketNote_note_incumbents", true, false), "../fat1e-market.png")
+	check(_text_of(inventory, "GlycerinMarketNote_pure") == tr("works.glycerin.sell_pure_note"), "TXT1 the market counts pure glycerol")
+	await capture(inventory.find_child("GlycerinMarketNote_pure", true, false), "../fat1e-market.png")
 
 	# Its sale: by the crude's own mass; the composition not analysed.
 	var sell := inventory.find_child("WarehouseSell_crude_glycerin", true, false) as Button
@@ -1640,7 +1641,30 @@ func fat1e_glycerin() -> void:
 	for index in range(8): await process_frame
 	check(int(sandbox.state().funds) > funds, "FAT1e sale paid")
 	check(current_scene.inventory.status.text.begins_with(tr("works.market_item.glycerin")), "FAT1e sold sentence: " + current_scene.inventory.status.text)
+	check(current_scene.inventory.status.text.ends_with("\n" + tr("works.glycerin.sell_pure_note")), "TXT1 the sale's notice counts pure glycerol: " + current_scene.inventory.status.text)
+	await capture(current_scene.inventory.status, "../txt1-glycerin-sold.png")
+	await txt1_soap_removal(current_scene.inventory)
 	check(sandbox.planet_audit().get("balanced", false), "FAT1e planet conservation")
+
+
+## TXT1: removing a soap works says what its kettle and recovery lose
+## (cancelled, so the works stays).
+func txt1_soap_removal(inventory: VBoxContainer) -> void:
+	inventory.select_factory(fat1d_soap_id)
+	for index in range(3): await process_frame
+	var remove := inventory.find_child("WorksRemove_%d" % fat1d_soap_id, true, false) as Button
+	if not check(remove != null, "TXT1 the soap works' remove button"): return
+	remove.pressed.emit()
+	for index in range(3): await process_frame
+	var dialog := inventory.find_child("WorksRemoveConfirmation", true, false) as ConfirmationDialog
+	if not check(dialog != null and dialog.dialog_text == tr("works.confirm.remove") % tr("works.name.soap_works") + "\n" + tr("works.soap.confirm_remove_loss"), "TXT1 the soap works' removal confirmation"): return
+	if not output.is_empty():
+		for index in range(6): await process_frame
+		await RenderingServer.frame_post_draw
+		check(root.get_texture().get_image().save_png(output.path_join("../txt1-soap-remove.png")) == OK, "save txt1-soap-remove.png")
+	dialog.canceled.emit()
+	for index in range(3): await process_frame
+	check(inventory.find_child("RegionalWorks_%d" % fat1d_soap_id, true, false) != null, "TXT1 cancelled, the soap works stays")
 
 
 ## FAT1d (docs/design/fat1-soap.md): soapworks (4-day kettle cycle, hold-up,

@@ -45,7 +45,7 @@
 
 ## 決まっていない文（TODO）
 
-- **酢酸を小分けした試料の中身の名前**がない。いまは「試料 %d」だけを出す（[rubber_view.gd](../../game/scripts/rubber_view.gd) の `MATERIALS` に TODO）。
+- **酢酸を小分けした試料の中身の名前**がない。いまは「試料 %d」だけを出す（[rubber_view.gd](../../game/scripts/rubber_view.gd) の `MATERIALS` に TODO）。→ [TXT1](../design/txt1-small-fixes.md) で「酢酸」にした（[poly1b2-acetic-acid.png](poly1b2-acetic-acid.png)）。
 
 ## 研究の決まりについて
 
