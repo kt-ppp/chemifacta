@@ -89,7 +89,7 @@ pub use rubber::{
 mod dyestuff;
 pub use dyestuff::{
     AlizarinRecord, DyestuffLimit, DyestuffWorksSettings, MerchantChemicalPrices,
-    TAR_PRODUCT_BYPRODUCTS, TarDistilleryRecord,
+    TAR_PRODUCT_BYPRODUCTS, TarDistilleryRecord, TarReference, tar_reference,
 };
 mod ammonium_sulfate;
 pub use ammonium_sulfate::{
@@ -1877,6 +1877,37 @@ pub fn coke_estimate(
         )));
     }
     Ok(None)
+}
+
+/// ORG1f-2: the tar the coke ovens make of 1 kg of the coal at `deposit` (the
+/// first seam that is a pilot coal, as `coke_estimate`). None when no seam is.
+pub fn coke_tar_estimate(
+    region: &Region,
+    deposit: chemifacta_world::DepositId,
+) -> Result<Option<Lot>> {
+    let settings = WorksSettings::bundled()?;
+    let e = elements()?;
+    for seam in region.coal_seams(deposit)? {
+        let analysis = seam.analysis(e)?;
+        let ash = seam.ash_analysis()?;
+        let coal = chemifacta_world::coal_lot(&analysis, ash.as_ref(), 1.0, e)?;
+        let Some(entry) = pilot_entry_for(&coal)? else {
+            continue;
+        };
+        let (reference_charge, result) = oven_reference(settings, entry)?;
+        let factor = lot_kg(&coal)? / lot_kg(&reference_charge)?;
+        let (tar_parts, _loss) = split_tar_loss(result.tar_and_loss.scaled(factor));
+        let tar = Lot::new("material.coal_tar", &coal.origin, tar_parts);
+        return Ok(Some(tar.scaled(1.0 / lot_kg(&coal)?)));
+    }
+    Ok(None)
+}
+
+/// The test's tar and light oil, and its unrecovered loss.
+fn split_tar_loss(lot: Lot) -> (Vec<Component>, Vec<Component>) {
+    lot.components.into_iter().partition(
+        |c| !matches!(c, Component::Matrix { record, .. } if record == "material.carbonization_loss"),
+    )
 }
 
 /// MET1d-3 (Q2 a): an ore or limestone lot of `kg` from a survey's grade of
@@ -4538,14 +4569,7 @@ impl RegionalIndustry {
             }
             // Tar: the condensed tar and the light oil; the test's
             // unrecovered loss is released at the ovens [simplification].
-            let (tar_parts, loss_parts): (Vec<Component>, Vec<Component>) = result
-                .tar_and_loss
-                .scaled(factor)
-                .components
-                .into_iter()
-                .partition(|c| {
-                    !matches!(c, Component::Matrix { record, .. } if record == "material.carbonization_loss")
-                });
+            let (tar_parts, loss_parts) = split_tar_loss(result.tar_and_loss.scaled(factor));
             let tar = Lot::new("material.coal_tar", &coal.origin, tar_parts);
             let loss = Lot::new("material.carbonization_loss", &coal.origin, loss_parts);
             // Air drawn into the retort in the test (its N2 is in the gas).

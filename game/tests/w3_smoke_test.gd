@@ -830,7 +830,7 @@ func hills_works() -> void:
 	check(panel.heading.text == tr("works.panel.heading") and panel.description.text == tr("works.panel.description") and panel.description.theme_type_variation == "MutedLabel", "MET1d-1 the section's wording")
 	var names: Array = []
 	for index in range(panel.kind_choice.item_count): names.append(panel.kind_choice.get_item_text(index))
-	check(names == [tr("works.name.logging_camp"), tr("works.name.charcoal_kiln"), tr("works.name.coke_ovens"), tr("works.name.blast_furnace"), tr("works.name.glassworks"), tr("works.name.lime_kiln"), tr("works.name.soap_works"), tr("works.name.superphosphate_works"), tr("works.name.ammonium_sulfate_works"), tr("works.name.power_house"), tr("works.name.chlor_alkali_works"), tr("works.name.ammonia_works"), tr("works.name.nitric_works"), tr("works.name.shale_retort_works"), tr("works.name.refinery"), tr("works.name.rubber_works")], "MET1d-1 the facility names (MET1d-2: blast furnace; CER1d: glassworks & lime kiln; FAT1d: soap works; ACID2d-1: superphosphate works; ACID2d-2: ammonium sulfate works; ELEC2d: power house & salt electrolysis works; HP1d: ammonia works; HP1e-2: nitric acid works; PET1d: shale retort works and refinery; POLY1e: rubber works) " + str(names))
+	check(names == [tr("works.name.logging_camp"), tr("works.name.charcoal_kiln"), tr("works.name.coke_ovens"), tr("works.name.blast_furnace"), tr("works.name.glassworks"), tr("works.name.lime_kiln"), tr("works.name.soap_works"), tr("works.name.superphosphate_works"), tr("works.name.ammonium_sulfate_works"), tr("works.name.power_house"), tr("works.name.chlor_alkali_works"), tr("works.name.ammonia_works"), tr("works.name.nitric_works"), tr("works.name.shale_retort_works"), tr("works.name.refinery"), tr("works.name.tar_distillery"), tr("works.name.alizarin_works"), tr("works.name.rubber_works")], "MET1d-1 the facility names (MET1d-2: blast furnace; CER1d: glassworks & lime kiln; FAT1d: soap works; ACID2d-1: superphosphate works; ACID2d-2: ammonium sulfate works; ELEC2d: power house & salt electrolysis works; HP1d: ammonia works; HP1e-2: nitric acid works; PET1d: shale retort works and refinery; ORG1f-2: tar distillery and alizarin works; POLY1e: rubber works) " + str(names))
 	_choose(panel.kind_choice, "logging_camp")
 	panel._render()
 	panel.requote()
@@ -1310,7 +1310,7 @@ func hills_kilns() -> void:
 	for index in range(6): await process_frame
 	var marks: Array = view.map._data.get("works", [])
 	check(marks.any(func(w): return str(w.kind) == "glassworks") and marks.any(func(w): return str(w.kind) == "lime_kiln"), "CER1d the marks on the map")
-	check(tr("works.legend").contains("◎ " + tr("works.name.glassworks") + "　▽ " + tr("works.name.lime_kiln") + "　○ " + tr("works.name.soap_works") + "　◁ " + tr("works.name.superphosphate_works")) and tr("works.legend").ends_with("▷ " + tr("works.name.ammonium_sulfate_works") + "　☆ " + tr("works.name.power_house") + "　◈ " + tr("works.name.chlor_alkali_works") + "　⬡ " + tr("works.name.ammonia_works") + "　⬢ " + tr("works.name.nitric_works") + "　▤ " + tr("works.name.shale_retort_works") + "　▦ " + tr("works.name.refinery") + "　◐ " + tr("works.name.rubber_works")) and view.legend.text.contains(tr("works.legend")), "CER1d ◎ ▽, FAT1d ○, ACID2d-1 ◁, ACID2d-2 ▷, ELEC2d ☆ ◈ in legend")
+	check(tr("works.legend").contains("◎ " + tr("works.name.glassworks") + "　▽ " + tr("works.name.lime_kiln") + "　○ " + tr("works.name.soap_works") + "　◁ " + tr("works.name.superphosphate_works")) and tr("works.legend").ends_with("▷ " + tr("works.name.ammonium_sulfate_works") + "　☆ " + tr("works.name.power_house") + "　◈ " + tr("works.name.chlor_alkali_works") + "　⬡ " + tr("works.name.ammonia_works") + "　⬢ " + tr("works.name.nitric_works") + "　▤ " + tr("works.name.shale_retort_works") + "　▦ " + tr("works.name.refinery") + "　▼ " + tr("works.name.tar_distillery") + "　✚ " + tr("works.name.alizarin_works") + "　◐ " + tr("works.name.rubber_works")) and view.legend.text.contains(tr("works.legend")), "CER1d ◎ ▽, FAT1d ○, ACID2d-1 ◁, ACID2d-2 ▷, ELEC2d ☆ ◈ in legend")
 	view.select_position(Vector2(25000, 15000))
 	for index in range(6): await process_frame
 	await capture(view.legend, "cer1d-map.png")
@@ -1487,9 +1487,16 @@ func _no_internal_text(node: Node, where: String) -> void:
 func fat1e_glycerin() -> void:
 	var session: RefCounted = sandbox.session
 	var works_script: GDScript = load("res://scripts/works_panel.gd")
-	# Coconut oil only (the warehouse holds it; the port's soapmakers leave
-	# little tallow).
-	check(session.call("set_soapworks_in", region.session, 2, fat1d_soap_id, 0.5, 0, "coal").get("ok", false), "FAT1e coconut batches")
+	# Coconut oil (the warehouse holds it) with 20 % tallow, bought daily.
+	# BUG2: weighed by its free lime, the quicklime causticizes all the soda
+	# ash, so no spare soda ash stays in the lye as salt. A coconut-only kettle
+	# here then falls just short of graining (2.18 of 2.22 mol Na per kg
+	# [provisional thresholds]), and further once the port's soda works rests
+	# and its salts leave the river (about 2.06): it keeps its lye. With 20 %
+	# tallow (a threshold of about 2.01) it grains, and its spent lye can be
+	# recovered.
+	check(session.call("set_soap_feed_order_in", region.session, 2, "tallow", 0.05).get("ok", false), "FAT1e buy tallow")
+	check(session.call("set_soapworks_in", region.session, 2, fat1d_soap_id, 0.5, 20, "coal").get("ok", false), "FAT1e batches of coconut with tallow")
 	# Attach the recovery in the port (the confirmation, then the notice).
 	check(region.set_region(2).get("ok", false), "FAT1e port")
 	await screen("region_map")
@@ -1644,6 +1651,7 @@ func fat1e_glycerin() -> void:
 	check(current_scene.inventory.status.text.ends_with("\n" + tr("works.glycerin.sell_pure_note")), "TXT1 the sale's notice counts pure glycerol: " + current_scene.inventory.status.text)
 	await capture(current_scene.inventory.status, "../txt1-glycerin-sold.png")
 	await txt1_soap_removal(current_scene.inventory)
+	check(session.call("set_soap_feed_order_in", region.session, 2, "tallow", 0.0).get("ok", false), "FAT1e stop buying tallow")
 	check(sandbox.planet_audit().get("balanced", false), "FAT1e planet conservation")
 
 

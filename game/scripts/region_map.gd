@@ -524,6 +524,10 @@ func _draw_reports() -> void:
 			# its mark beside the pit's or well's; the two together, apart.
 			if kind in ["shale_retort_works", "refinery"] and _shares_oil_mark(pos): shift = Vector2(15, -9)
 			if kind == "refinery" and _shares_cell(pos, "shale_retort_works"): shift += Vector2(0, 15)
+			# ORG1f-2: a tar distillery beside its coke ovens shows its ▼ aside,
+			# an alizarin works beside either its ✚ below.
+			if kind == "tar_distillery" and _shares_cell(pos, "coke_ovens"): shift = Vector2(15, -9)
+			if kind == "alizarin_works" and (_shares_cell(pos, "tar_distillery") or _shares_cell(pos, "coke_ovens")): shift = Vector2(0, 15)
 			_draw_works_mark(_screen(pos) + shift, kind)
 	_draw_petroleum()
 
@@ -726,6 +730,20 @@ func _draw_works_mark(center: Vector2, kind: String) -> void:
 		draw_rect(Rect2(center - Vector2(6.5, 6.5), Vector2(13, 13)), ACCENT, false, 1.6)
 		for at: float in [-2.2, 2.2]:
 			draw_line(center + Vector2(-6.5, at), center + Vector2(6.5, at), ACCENT, 1.6, true)
+		return
+	if kind == "tar_distillery":
+		# ORG1f-2: a filled ▼ tar distillery on a dark backing (the lime
+		# kiln's ▽ is only its outline, as △ and ▲).
+		draw_colored_polygon(PackedVector2Array([center + Vector2(0, 10), center + Vector2(-9, -7), center + Vector2(9, -7)]), Color("11151B"))
+		draw_colored_polygon(PackedVector2Array([center + Vector2(0, 7), center + Vector2(-7, -5), center + Vector2(7, -5)]), ACCENT)
+		return
+	if kind == "alizarin_works":
+		# ORG1f-2: ✚ synthetic alizarin works (a heavy cross).
+		for pass_: Array in [[4.0, 9.0, Color("11151B")], [2.4, 7.5, ACCENT]]:
+			var arm := float(pass_[0])
+			var reach := float(pass_[1])
+			draw_rect(Rect2(center - Vector2(reach, arm), Vector2(reach * 2.0, arm * 2.0)), pass_[2])
+			draw_rect(Rect2(center - Vector2(arm, reach), Vector2(arm * 2.0, reach * 2.0)), pass_[2])
 		return
 	if kind == "nitric_works":
 		# HP1e-2: ⬢ nitric acid works (a filled hexagon on a dark backing).

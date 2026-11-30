@@ -2488,7 +2488,7 @@ saved_text.metallurgy.prediction,予測する鉄の割合 {value}%
 saved_text.metallurgy.rationale_crucible,るつぼ炉の試験
 saved_text.metallurgy.rationale_retort,乾留の試験
 works.panel.heading,施設を建てる
-works.panel.description,選んだ地点に、伐採所・炭焼き窯・コークス炉・高炉・ガラス工房・石灰窯・石けん工場・過リン酸石灰工場・硫安工場・動力所・食塩電解工場・アンモニア合成工場・硝酸工場・頁岩の乾留工場・製油所・ゴム工場を建てます。伐採所のほかは、この地域の倉庫から材料を取り、できたものを倉庫に戻します。
+works.panel.description,選んだ地点に、伐採所・炭焼き窯・コークス炉・高炉・ガラス工房・石灰窯・石けん工場・過リン酸石灰工場・硫安工場・動力所・食塩電解工場・アンモニア合成工場・硝酸工場・頁岩の乾留工場・製油所・タール蒸留所・アリザリン工場・ゴム工場を建てます。伐採所のほかは、この地域の倉庫から材料を取り、できたものを倉庫に戻します。
 works.name.logging_camp,伐採所
 works.name.charcoal_kiln,炭焼き窯
 works.name.coke_ovens,コークス炉
@@ -2527,7 +2527,7 @@ works.error.not_land,この地点には建てられません（陸ではあり�
 works.error.temperature,この温度では計算できません。%d〜%d ℃ で選んでください。
 works.button.remove,撤去する
 works.confirm.remove,%sを撤去します。建設費は戻りません。よろしいですか？
-works.legend,△ 伐採所　□ 炭焼き窯　◆ コークス炉　▲ 高炉　◎ ガラス工房　▽ 石灰窯　○ 石けん工場　◁ 過リン酸石灰工場　▷ 硫安工場　☆ 動力所　◈ 食塩電解工場　⬡ アンモニア合成工場　⬢ 硝酸工場　▤ 頁岩の乾留工場　▦ 製油所　◐ ゴム工場
+works.legend,△ 伐採所　□ 炭焼き窯　◆ コークス炉　▲ 高炉　◎ ガラス工房　▽ 石灰窯　○ 石けん工場　◁ 過リン酸石灰工場　▷ 硫安工場　☆ 動力所　◈ 食塩電解工場　⬡ アンモニア合成工場　⬢ 硝酸工場　▤ 頁岩の乾留工場　▦ 製油所　▼ タール蒸留所　✚ アリザリン工場　◐ ゴム工場
 works.note.simplified,窯と炉の収率は、研究室とパイロットの試験の値をそのまま使っています。運賃は数えていますが、運ぶ日数は数えていません。
 works.name.blast_furnace,高炉
 works.furnace.rate,1 日に装入する鉱石の量 %s t
@@ -3985,6 +3985,19 @@ location_study.ammonia_coal.unestimated,アンモニアの費用は、コーク�
 location_study.ammonia_coal.no_water,この地点では、1 日に要る川の水（%s t）が足りません。
 location_study.ammonia_coal.no_road,この地点には、原料を運ぶ道がありません。
 location_study.ammonia_coal.no_place,この地点には、工場を建てられません。
+location_study.build_controls.dyestuff,染料（合成アリザリン）
+location_study.dyestuff.per_kg,アリザリン 1 kg あたり（色素）
+location_study.dyestuff.build,この場所にアリザリン工場を建てる
+location_study.dyestuff.unestimated,アリザリンの費用は、タールの出どころ（コークス炉）がないため見積もれません。
+location_study.dyestuff.note_crude,粗アントラセンは、タール蒸留所からの運賃を含めています。
+location_study.dyestuff.total,%s 銀/kg
+location_study.dyestuff.flow,"%s  %s kg/kg
+  %.2f km・%s 銀/kg"
+location_study.dyestuff.legend,"低費用 ◀ 青緑 — 桃 ▶ 高費用 ／ %s〜%s 銀/kg
+黄枠＝最安 ／ 白枠＝選択中 ／ ×＝経路か供給が足りない ／ 数値をクリックで内訳を表示"
+location_study.dyestuff.comparison,"研究前 #%d → 研究後 #%d
+%s → %s
+%s → %s 銀/kg（差 %s）"
 polymer_panel.title,高分子の実験
 polymer_panel.tab.rubber,ゴム
 rubber_panel.op.pour,注ぐ
@@ -4397,6 +4410,53 @@ works.item.alizarin_paste,アリザリンのペースト（20 %）
 works.item.potassium_dichromate,重クロム酸カリ
 works.item.fuming_sulfuric_acid,発煙硫酸
 works.item.potassium_chlorate,塩素酸カリ
+works.market_item.dye,染料
+works.name.tar_distillery,タール蒸留所
+works.name.alizarin_works,アリザリン工場
+works.dyestuff.description_tar,コークス炉のタールを蒸留して、油とピッチ、粗アントラセンを取ります。
+works.dyestuff.description_alizarin,粗アントラセンから、アリザリンのペーストをつくります。
+works.tar_distillery.rate,1 日に蒸留するタール %s t
+works.alizarin.rate,1 日につくるアリザリン %s kg（色素）
+works.tar_distillery.tar,タール %s t/日
+works.tar_distillery.crude,粗アントラセン %s kg/日（40 %%）
+works.tar_distillery.mother_liquor,アントラセンの母油 %s kg/日
+works.tar_distillery.light_oil,タールの軽油 %s kg/日
+works.tar_distillery.middle_oil,タールの中油 %s kg/日
+works.tar_distillery.heavy_oil,タールの重油 %s kg/日
+works.tar_distillery.pitch,ピッチ %s t/日
+works.tar_distillery.own_fuel,燃料にした重い油とピッチ %s kg/日
+works.tar_distillery.coal,石炭 %s t/日
+works.tar_distillery.water,水 %s t/日
+works.alizarin.crude,粗アントラセン %s kg/日
+works.alizarin.dichromate,重クロム酸カリ %s kg/日
+works.alizarin.acid,鉛室の酸 %s kg/日
+works.alizarin.oleum,発煙硫酸 %s kg/日
+works.alizarin.caustic,苛性ソーダ %s kg/日
+works.alizarin.soda_ash,ソーダ灰 %s kg/日（苛性化）
+works.alizarin.quicklime,生石灰 %s kg/日（苛性化）
+works.alizarin.neutralizing_soda,中和のソーダ灰 %s kg/日
+works.alizarin.limestone,石灰石 %s kg/日
+works.alizarin.chlorate,塩素酸カリ %s kg/日
+works.alizarin.reagent_silver,商人の薬品代 %s 銀/日
+works.alizarin.paste,アリザリンのペースト %s kg/日（20 %%）
+works.alizarin.chrome_liquor,クロムの廃液 %s kg/日（川へ）
+works.alizarin.coal,石炭 %s t/日
+works.alizarin.water,水 %s t/日
+works.tar_distillery.reason.no_tar,倉庫にタールがないため、止まっています。
+works.alizarin.reason.no_crude_anthracene,倉庫に粗アントラセンがないため、止まっています。
+works.alizarin.reason.no_reagent_funds,薬品を買う資金が足りないため、止まっています。
+works.alizarin.reason.no_reagent_road,商人の薬品を運ぶ道がないため、止まっています。
+works.tar_distillery.note_aggregate,タールの蒸留は、測ったことのあるタールの留分からの集約です。
+works.alizarin.note_recipe,配合と収率は史料の工場の値です。
+works.alizarin.note_prices,発煙硫酸と薬品の値段は暫定の値です。
+works.alizarin.note_toxic,重クロム酸塩とクロムの廃液は有毒です。
+works.dyestuff.note_provisional,工場の人数・建設費・熱・水は暫定の値です。
+works.error.tar_distillery_range,タールの量が扱える範囲の外です（0.1〜200 t/日）。
+works.error.alizarin_range,アリザリンの量が扱える範囲の外です（0.5〜200 kg/日）。
+works.error.no_alizarin_paste,倉庫にアリザリンのペーストがありません。
+regional_inventory.dye_market.incumbents_title,在来の生産者（茜）
+regional_inventory.dye_market.note_unit,量と値段はアリザリン換算で数えています。
+regional_inventory.dye_market.note_madder,合成のアリザリンが安く出回ると、費用の高い茜の生産者から作るのをやめます。
 works.market_item.lamp_oil,灯りの油
 works.market_item.paraffin_wax,パラフィン蝋
 works.market_item.naphtha,ナフサ

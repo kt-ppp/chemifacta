@@ -14,13 +14,13 @@ const MinePanel = preload("res://scripts/mine_panel.gd")
 const RATE_MIN := 0.1
 const RATE_MAX := 500.0
 const RATE_DEFAULT := 1.0
-const KINDS := ["logging_camp", "charcoal_kiln", "coke_ovens", "blast_furnace", "glassworks", "lime_kiln", "soap_works", "superphosphate_works", "ammonium_sulfate_works", "power_house", "chlor_alkali_works", "ammonia_works", "nitric_works", "shale_retort_works", "refinery", "rubber_works"]
-const NAME_KEYS := {"logging_camp": "works.name.logging_camp", "charcoal_kiln": "works.name.charcoal_kiln", "coke_ovens": "works.name.coke_ovens", "blast_furnace": "works.name.blast_furnace", "glassworks": "works.name.glassworks", "lime_kiln": "works.name.lime_kiln", "soap_works": "works.name.soap_works", "superphosphate_works": "works.name.superphosphate_works", "ammonium_sulfate_works": "works.name.ammonium_sulfate_works", "power_house": "works.name.power_house", "chlor_alkali_works": "works.name.chlor_alkali_works", "ammonia_works": "works.name.ammonia_works", "nitric_works": "works.name.nitric_works", "shale_retort_works": "works.name.shale_retort_works", "refinery": "works.name.refinery", "rubber_works": "works.name.rubber_works"}
+const KINDS := ["logging_camp", "charcoal_kiln", "coke_ovens", "blast_furnace", "glassworks", "lime_kiln", "soap_works", "superphosphate_works", "ammonium_sulfate_works", "power_house", "chlor_alkali_works", "ammonia_works", "nitric_works", "shale_retort_works", "refinery", "tar_distillery", "alizarin_works", "rubber_works"]
+const NAME_KEYS := {"logging_camp": "works.name.logging_camp", "charcoal_kiln": "works.name.charcoal_kiln", "coke_ovens": "works.name.coke_ovens", "blast_furnace": "works.name.blast_furnace", "glassworks": "works.name.glassworks", "lime_kiln": "works.name.lime_kiln", "soap_works": "works.name.soap_works", "superphosphate_works": "works.name.superphosphate_works", "ammonium_sulfate_works": "works.name.ammonium_sulfate_works", "power_house": "works.name.power_house", "chlor_alkali_works": "works.name.chlor_alkali_works", "ammonia_works": "works.name.ammonia_works", "nitric_works": "works.name.nitric_works", "shale_retort_works": "works.name.shale_retort_works", "refinery": "works.name.refinery", "tar_distillery": "works.name.tar_distillery", "alizarin_works": "works.name.alizarin_works", "rubber_works": "works.name.rubber_works"}
 ## The daily amount of each works: 「伐る量 %s t/日（乾いた木の量）」, 「1 日に焼く木の量
 ## %s t」, 「1 日に乾留する原炭の量 %s t」 (the input's label and unit around %s).
-const RATE_KEYS := {"logging_camp": "works.camp.rate", "charcoal_kiln": "works.kiln.rate", "coke_ovens": "works.ovens.rate", "blast_furnace": "works.furnace.rate", "glassworks": "works.glass.rate", "lime_kiln": "works.lime.rate", "soap_works": "works.soap.rate", "superphosphate_works": "works.superphosphate.rate", "ammonium_sulfate_works": "works.ammonium_sulfate.rate"}
+const RATE_KEYS := {"logging_camp": "works.camp.rate", "charcoal_kiln": "works.kiln.rate", "coke_ovens": "works.ovens.rate", "blast_furnace": "works.furnace.rate", "glassworks": "works.glass.rate", "lime_kiln": "works.lime.rate", "soap_works": "works.soap.rate", "superphosphate_works": "works.superphosphate.rate", "ammonium_sulfate_works": "works.ammonium_sulfate.rate", "tar_distillery": "works.tar_distillery.rate", "alizarin_works": "works.alizarin.rate"}
 ## CER1d/FAT1d/ACID2d-1/ACID2d-2: default rates for works build forms.
-const RATE_DEFAULTS := {"glassworks": 0.5, "lime_kiln": 4.0, "soap_works": 1.36, "superphosphate_works": 3.6, "ammonium_sulfate_works": 1.0}
+const RATE_DEFAULTS := {"glassworks": 0.5, "lime_kiln": 4.0, "soap_works": 1.36, "superphosphate_works": 3.6, "ammonium_sulfate_works": 1.0, "tar_distillery": 10.0, "alizarin_works": 5.0}
 ## The works' warehouse items (`works_in` store) -> catalog names.
 const ITEM_KEYS := {"wood": "works.item.wood", "charcoal": "works.item.charcoal", "coke": "works.item.coke", "tar": "works.item.tar", "ammonia_liquor": "works.item.liquor", "pig_iron": "works.item.pig_iron", "slag": "works.item.slag", "glass": "works.item.glass", "quicklime": "works.item.quicklime", "soap": "works.item.soap", "tallow": "works.item.tallow", "coconut_oil": "works.item.coconut_oil", "mud_scum": "works.item.mud_scum", "phosphate_rock": "works.item.phosphate_rock", "bone_ash": "works.item.bone_ash", "superphosphate": "works.item.superphosphate", "hydrochloric_acid": "works.item.hydrochloric_acid", "ammonium_sulfate": "works.item.ammonium_sulfate", "caustic_liquor": "works.item.caustic_liquor", "caustic_soda": "works.item.caustic_soda", "bleaching_powder": "works.item.bleaching_powder", "slaked_lime": "works.item.slaked_lime", "crude_glycerin": "works.item.crude_glycerin", "liquid_ammonia": "works.item.liquid_ammonia", "nitre": "works.item.nitre", "nitric_acid": "works.item.nitric_acid", "nitre_cake": "works.item.nitre_cake", "nitrite_liquor": "works.item.nitrite_liquor", "lamp_oil": "works.item.lamp_oil", "paraffin_wax": "works.item.paraffin_wax", "naphtha": "works.item.naphtha", "heavy_oil": "works.item.heavy_oil", "petroleum_coke": "works.item.petroleum_coke", "retort_crude_oil": "works.item.retort_crude_oil", "sludge_acid": "works.item.sludge_acid", "off_spec_lamp_oil": "works.item.off_spec_lamp_oil", "crude_anthracene": "works.item.crude_anthracene", "anthracene_mother_liquor": "works.item.anthracene_mother_liquor", "tar_light_oil": "works.item.tar_light_oil", "tar_middle_oil": "works.item.tar_middle_oil", "tar_heavy_oil": "works.item.tar_heavy_oil", "pitch": "works.item.pitch", "alizarin_paste": "works.item.alizarin_paste", "crude_rubber": "works.item.crude_rubber", "rubber_goods": "works.item.rubber_goods", "ebonite": "works.item.ebonite", "off_standard_rubber": "works.item.off_standard_rubber"}
 ## PET1d-2.1: the names the data gives brought crude (see `item_name`).
@@ -83,7 +83,15 @@ const NITRIC_METHOD_KEYS := {"retort": "works.nitric.method.retort", "oxidation"
 const NITRIC_REASON_KEYS := {"no_nitre": "works.reason.no_nitre", "no_sulfuric_acid": "works.reason.no_sulfuric_acid", "no_liquid_ammonia": "works.reason.no_liquid_ammonia", "no_fuel": "works.reason.no_fuel", "gauze_spent": "works.nitric.reason.gauze", "no_water": "works.reason.water_short", "operating_funds": "factory_operation.reason.operating_funds"}
 ## PET1d (docs/design/pet1d-refinery.md 「画面」, 「PET1d.1」): the refinery's and
 ## the shale retort works' descriptions, stoppages and days cut short.
-const KIND_DESCRIPTION_KEYS := {"refinery": "works.petroleum.description_refinery", "shale_retort_works": "works.petroleum.description_retort", "rubber_works": "works.rubber.description"}
+const KIND_DESCRIPTION_KEYS := {"refinery": "works.petroleum.description_refinery", "shale_retort_works": "works.petroleum.description_retort", "tar_distillery": "works.dyestuff.description_tar", "alizarin_works": "works.dyestuff.description_alizarin", "rubber_works": "works.rubber.description"}
+## ORG1f-2 (docs/design/org1-organic.md 「ORG1f の質問への答えと文言」,
+## 「ORG1f-1 7.4・7.5 への答え」): the tar distillery's and the synthetic
+## alizarin works' stoppages, days cut short (with the existing sentences) and
+## notes. The alizarin works' size is entered in kg of dye a day.
+const DYESTUFF_KINDS := ["tar_distillery", "alizarin_works"]
+const DYESTUFF_REASON_KEYS := {"no_tar": "works.tar_distillery.reason.no_tar", "no_crude_anthracene": "works.alizarin.reason.no_crude_anthracene", "no_sulfuric_acid": "works.reason.no_sulfuric_acid", "no_soda_ash": "works.reason.no_soda_ash", "no_quicklime": "works.reason.no_quicklime", "no_limestone": "works.reason.no_limestone", "no_fuel": "works.reason.no_fuel", "no_water": "works.reason.water_short", "no_reagent_funds": "works.alizarin.reason.no_reagent_funds", "no_reagent_road": "works.alizarin.reason.no_reagent_road", "operating_funds": "factory_operation.reason.operating_funds"}
+const DYESTUFF_LIMIT_KEYS := {"tar": "works.nitric.reduced", "crude_anthracene": "works.nitric.reduced", "acid": "works.nitric.reduced", "soda_ash": "works.refinery.reduced_causticize", "quicklime": "works.refinery.reduced_causticize", "limestone": "works.nitric.reduced", "fuel": "works.nitric.reduced", "reagent_road": "works.nitric.reduced", "water": "works.reduced.water", "reagent_funds": "works.reduced.funds", "funds": "works.reduced.funds"}
+const DYESTUFF_NOTES := {"tar_distillery": ["works.tar_distillery.note_aggregate", "works.dyestuff.note_provisional"], "alizarin_works": ["works.alizarin.note_recipe", "works.alizarin.note_prices", "works.alizarin.note_toxic", "works.dyestuff.note_provisional"]}
 ## POLY1e (docs/design/pet1-petroleum-polymers.md 「POLY1e の質問への答えと
 ## 文言」): the rubber works' reasons, short days and notes.
 const RUBBER_REASON_KEYS := {"no_crude_rubber": "works.rubber.reason.no_crude_rubber", "no_sulfur_road": "works.rubber.reason.no_sulfur_road", "no_fuel": "works.reason.no_fuel", "no_water": "works.reason.water_short", "operating_funds": "factory_operation.reason.operating_funds"}
@@ -782,6 +790,24 @@ func _fit_petroleum_forms() -> void:
 	fill_sources(refinery.source, site.get("crude_sources", {}), chosen)
 
 
+## The tar distillery's and the alizarin works' sizes (`dyestuff_limits`),
+## keeping the chosen values.
+func _fit_dyestuff_ranges(limits: Variant) -> void:
+	if not limits is Dictionary: return
+	for kind: String in DYESTUFF_KINDS:
+		_fit_dyestuff_spin(_rate_rows[kind], kind, limits)
+
+
+static func _fit_dyestuff_spin(spin: SpinBox, kind: String, limits: Dictionary) -> void:
+	var size: Dictionary = limits.get(kind, {})
+	if size.is_empty(): return
+	var unit := "t_per_day" if kind == "tar_distillery" else "kg_per_day"
+	var wanted := spin.value
+	spin.min_value = float(size.get("min_" + unit, RATE_MIN))
+	spin.max_value = float(size.get("max_" + unit, RATE_MAX))
+	spin.set_value_no_signal(clampf(wanted, spin.min_value, spin.max_value))
+
+
 ## POLY1e: the rubber form's sizes and measured cures (`rubber_limits`),
 ## keeping the chosen values.
 func _fit_rubber_form() -> void:
@@ -1032,6 +1058,10 @@ static func error_text(refused: Dictionary, temperatures: Array = []) -> String:
 			var low := int(temperatures.min()) if not temperatures.is_empty() else 0
 			var high := int(temperatures.max()) if not temperatures.is_empty() else 0
 			return str(TranslationServer.translate("works.error.temperature")) % [low, high]
+		# ORG1f-2: the dyestuff works' sizes and the paste to send.
+		"invalid_tar_distillery": return str(TranslationServer.translate("works.error.tar_distillery_range"))
+		"invalid_alizarin_works": return str(TranslationServer.translate("works.error.alizarin_range"))
+		"no_alizarin_paste": return str(TranslationServer.translate("works.error.no_alizarin_paste"))
 		"invalid_blast":
 			var limits: Dictionary = refused.get("limits", {})
 			return str(TranslationServer.translate("works.error.temperature")) % [int(limits.get("min_blast_c", 0)), int(limits.get("max_blast_c", 0))]
@@ -1095,6 +1125,7 @@ func refresh() -> void:
 	_fit_ammonia_ranges()
 	_fit_nitric_ranges()
 	_fit_petroleum_forms()
+	_fit_dyestuff_ranges(site.get("dyestuff_limits"))
 	_fit_rubber_form()
 	_render()
 	requote()
@@ -1157,6 +1188,8 @@ func requote() -> void:
 		read = session().callv("quote_refinery_in", [RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y), (refinery.rate as SpinBox).value] + refinery_args(refinery))
 	elif kind == "shale_retort_works":
 		read = session().call("quote_shale_retort_in", RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y), (retort.rate as SpinBox).value, str(View.value(retort.rock)))
+	elif kind in DYESTUFF_KINDS:
+		read = session().call("quote_tar_distillery_in" if kind == "tar_distillery" else "quote_alizarin_works_in", RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y), (_rate_rows[kind] as SpinBox).value)
 	elif kind == "rubber_works":
 		read = session().callv("quote_rubber_works_in", [RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y), (rubber.rate as SpinBox).value] + cure_args(rubber))
 	elif kind == "blast_furnace":
@@ -1268,6 +1301,12 @@ func apply_request(request: Dictionary) -> void:
 		_render()
 		requote()
 		return
+	# ORG1f-2: the alizarin works of the location comparison (the form's size).
+	if kind in DYESTUFF_KINDS:
+		View.choose(kind_choice, kind)
+		_render()
+		requote()
+		return
 	if kind == "soap_works":
 		View.choose(kind_choice, kind)
 		if request.has("tallow_percent"):
@@ -1326,6 +1365,8 @@ func build() -> Dictionary:
 		built = session().callv("build_refinery_in", [RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y), (refinery.rate as SpinBox).value] + refinery_args(refinery))
 	elif kind == "shale_retort_works":
 		built = session().call("build_shale_retort_in", RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y), (retort.rate as SpinBox).value, str(View.value(retort.rock)))
+	elif kind in DYESTUFF_KINDS:
+		built = session().call("build_tar_distillery_in" if kind == "tar_distillery" else "build_alizarin_works_in", RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y), (_rate_rows[kind] as SpinBox).value)
 	elif kind == "rubber_works":
 		built = session().callv("build_rubber_works_in", [RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y), (rubber.rate as SpinBox).value] + cure_args(rubber))
 	elif kind == "blast_furnace":
@@ -1412,6 +1453,8 @@ static func reason_lines(item: Dictionary, days: int) -> Array:
 		return [[str(TranslationServer.translate(RUBBER_REASON_KEYS[str(item.reason)])), "WarningLabel" if str(item.reason) == "operating_funds" else "MutedLabel"]]
 	if kind == "shale_retort_works" and RETORT_REASON_KEYS.has(str(item.get("reason", ""))):
 		return [[str(TranslationServer.translate(RETORT_REASON_KEYS[str(item.reason)])), "WarningLabel" if str(item.reason) == "operating_funds" else "MutedLabel"]]
+	if kind in DYESTUFF_KINDS and DYESTUFF_REASON_KEYS.has(str(item.get("reason", ""))):
+		return [[str(TranslationServer.translate(DYESTUFF_REASON_KEYS[str(item.reason)])), "WarningLabel" if str(item.reason) in ["operating_funds", "no_reagent_funds"] else "MutedLabel"]]
 	if kind == "power_house" and str(item.get("reason", "")) == "no_river_water":
 		return [[str(TranslationServer.translate("works.power.reason.water")), "MutedLabel"]]
 	match str(item.get("reason", "")):
@@ -1486,6 +1529,11 @@ static func reason_lines(item: Dictionary, days: int) -> Array:
 	var sr: Variant = (last as Dictionary).get("shale_retort") if last is Dictionary else null
 	if code == "running" and sr is Dictionary and RETORT_LIMIT_KEYS.has(str(sr.get("limit", ""))):
 		lines.append([str(TranslationServer.translate(RETORT_LIMIT_KEYS[str(sr.limit)])), "MutedLabel"])
+	# ORG1f-2: a dyestuff works' day cut short.
+	for record: String in ["tar_distillery", "alizarin"]:
+		var d: Variant = (last as Dictionary).get(record) if last is Dictionary else null
+		if code == "running" and d is Dictionary and DYESTUFF_LIMIT_KEYS.has(str(d.get("limit", ""))):
+			lines.append([str(TranslationServer.translate(DYESTUFF_LIMIT_KEYS[str(d.limit)])), "MutedLabel"])
 	var p: Variant = (last as Dictionary).get("power") if last is Dictionary else null
 	if code == "running" and p is Dictionary and str(p.get("limit", "")) == "water":
 		lines.append([str(TranslationServer.translate("works.power.reason.water")), "MutedLabel"])
@@ -1502,7 +1550,7 @@ static func add_details(details: VBoxContainer, works: Dictionary, read: Diction
 	if kind != "soap_works" and not kind in FORM_KINDS:
 		# HP1d.1: on liquid ammonia the amount is its own, in kg.
 		var liquid := kind == "ammonium_sulfate_works" and str((works.get("ammonium_sulfate", {}) as Dictionary).get("feed", "liquor")) == "liquid_ammonia"
-		var per_t := 1000.0 if liquid else 1.0
+		var per_t := 1000.0 if liquid or kind == "alizarin_works" else 1.0
 		var spin := rate_row(details, "works.ammonium_sulfate.rate_liquid" if liquid else str(RATE_KEYS.get(kind, "")), "WorksRate_%d" % id)
 		if kind == "superphosphate_works":
 			var sp_limits: Dictionary = read.get("superphosphate_limits", {})
@@ -1512,6 +1560,7 @@ static func add_details(details: VBoxContainer, works: Dictionary, read: Diction
 			var as_limits: Dictionary = read.get("ammonium_sulfate_limits", {})
 			spin.max_value = float(as_limits.get("max_kg", 1250.0))
 			spin.min_value = float(as_limits.get("min_kg", 2.5))
+		if kind in DYESTUFF_KINDS: _fit_dyestuff_spin(spin, kind, read.get("dyestuff_limits", {}))
 		var change: Variant = works.get("rate_change")
 		spin.set_value_no_signal((float((change as Dictionary).t_per_day) if change is Dictionary else float(works.get("t_per_day", RATE_DEFAULT))) * per_t)
 		var apply := View.button(spin.get_parent(), str(TranslationServer.translate("mine.rate.apply")), func(): _command("set_works_rate_in", [id, spin.value / per_t], region, func(_done: Dictionary): return str(TranslationServer.translate("works.result.rate_changed"))))
@@ -1577,6 +1626,10 @@ static func add_details(details: VBoxContainer, works: Dictionary, read: Diction
 		"shale_retort_works":
 			add_retort_settings(details, works, region)
 			lines = retort_lines(works)
+		"tar_distillery":
+			lines = tar_distillery_lines(works)
+		"alizarin_works":
+			lines = alizarin_lines(works)
 		"rubber_works":
 			add_rubber_settings(details, works, read, region)
 			lines = rubber_lines(works)
@@ -1688,6 +1741,7 @@ static func add_details(details: VBoxContainer, works: Dictionary, read: Diction
 		if str((works.get("ammonia_works", {}) as Dictionary).get("source", "")) == "coal": notes = ["works.ammonia.note_vessel"]
 	elif kind == "refinery": notes = ["works.petroleum.note_fire", "works.petroleum.note_provisional"]
 	elif kind == "shale_retort_works": notes = ["works.petroleum.note_provisional"]
+	elif kind in DYESTUFF_KINDS: notes = DYESTUFF_NOTES[kind]
 	elif kind == "rubber_works": notes = RUBBER_NOTES.duplicate()
 	elif kind == "nitric_works":
 		notes = ["works.nitric.note_toxic"]
@@ -2096,6 +2150,42 @@ static func retort_lines(works: Dictionary) -> Array:
 		lines.append(["WorksRetortFlared_%d", "works.retort.flared_line", [Bar.mass_number(float(r.gas_flared_kg))]])
 	lines.append(["WorksRetortCoal_%d", "works.retort.coal_line", [tonnes(float(r.coal_t))]])
 	lines.append(["WorksRetortWater_%d", "works.retort.water_line", [tonnes(float(r.water_t))]])
+	return lines
+
+
+## ORG1f-2: the rows of a tar distillery's last day.
+static func tar_distillery_lines(works: Dictionary) -> Array:
+	var last: Variant = works.get("last")
+	var r: Variant = (last as Dictionary).get("tar_distillery") if last is Dictionary else null
+	if not r is Dictionary: return []
+	var kg := func(key: String) -> String: return Bar.mass_number(float(r.get(key, 0.0)))
+	var lines: Array = [["WorksTarCharged_%d", "works.tar_distillery.tar", [tonnes(float(r.tar_t))]]]
+	for entry: Array in [["WorksCrudeAnthracene_%d", "works.tar_distillery.crude", "crude_anthracene_kg"], ["WorksMotherLiquor_%d", "works.tar_distillery.mother_liquor", "mother_liquor_kg"], ["WorksTarLightOil_%d", "works.tar_distillery.light_oil", "light_oil_kg"], ["WorksTarMiddleOil_%d", "works.tar_distillery.middle_oil", "middle_oil_kg"], ["WorksTarHeavyOil_%d", "works.tar_distillery.heavy_oil", "heavy_oil_kg"]]:
+		lines.append([entry[0], entry[1], [kg.call(str(entry[2]))]])
+	lines.append(["WorksPitch_%d", "works.tar_distillery.pitch", [tonnes(float(r.pitch_t))]])
+	lines.append(["WorksTarOwnFuel_%d", "works.tar_distillery.own_fuel", [kg.call("own_fuel_kg")]])
+	lines.append(["WorksTarCoal_%d", "works.tar_distillery.coal", [tonnes(float(r.coal_t))]])
+	lines.append(["WorksTarWater_%d", "works.tar_distillery.water", [tonnes(float(r.water_t))]])
+	return lines
+
+
+## ORG1f-2: the rows of an alizarin works' last day. The caustic soda row is
+## the warehouse's; the works' own causticizing has its soda ash and
+## quicklime rows (as the refinery's).
+static func alizarin_lines(works: Dictionary) -> Array:
+	var last: Variant = works.get("last")
+	var r: Variant = (last as Dictionary).get("alizarin") if last is Dictionary else null
+	if not r is Dictionary: return []
+	var kg := func(key: String) -> String: return Bar.mass_number(float(r.get(key, 0.0)))
+	var lines: Array = []
+	for entry: Array in [["WorksAlizarinCrude_%d", "works.alizarin.crude", "crude_anthracene_kg"], ["WorksDichromate_%d", "works.alizarin.dichromate", "dichromate_kg"], ["WorksChamberAcid_%d", "works.alizarin.acid", "acid_kg"], ["WorksOleum_%d", "works.alizarin.oleum", "oleum_kg"], ["WorksAlizarinCaustic_%d", "works.alizarin.caustic", "caustic_kg"], ["WorksCausticizingSoda_%d", "works.alizarin.soda_ash", "causticizing_soda_ash_kg"], ["WorksAlizarinQuicklime_%d", "works.alizarin.quicklime", "quicklime_kg"], ["WorksNeutralizingSoda_%d", "works.alizarin.neutralizing_soda", "neutralizing_soda_ash_kg"], ["WorksAlizarinLimestone_%d", "works.alizarin.limestone", "limestone_kg"], ["WorksChlorate_%d", "works.alizarin.chlorate", "chlorate_kg"]]:
+		if str(entry[2]) not in ["caustic_kg", "causticizing_soda_ash_kg", "quicklime_kg"] or float(r.get(str(entry[2]), 0.0)) > 0.0:
+			lines.append([entry[0], entry[1], [kg.call(str(entry[2]))]])
+	lines.append(["WorksReagentSilver_%d", "works.alizarin.reagent_silver", [Bar.grouped(str(int(r.get("reagent_silver", 0))))]])
+	lines.append(["WorksPaste_%d", "works.alizarin.paste", [kg.call("paste_kg")]])
+	lines.append(["WorksChromeLiquor_%d", "works.alizarin.chrome_liquor", [kg.call("chrome_liquor_kg")]])
+	lines.append(["WorksAlizarinCoal_%d", "works.alizarin.coal", [tonnes(float(r.coal_t))]])
+	lines.append(["WorksAlizarinWater_%d", "works.alizarin.water", [tonnes(float(r.water_t))]])
 	return lines
 
 

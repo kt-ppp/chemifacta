@@ -3,7 +3,7 @@
 //! 「ORG1f の質問への答え」). Numbers and codes only, as the other works'
 //! (`works.rs`): the works are quoted and built here; their sizes change
 //! with `set_works_rate_in`, and the paste is sold with the ware commands
-//! (`dye`).
+//! (`dye`). ORG1f-2: and the location comparison, off the main thread.
 use super::works::{
     id_arg, position_arg, quote_view, region_arg, works_refusal, works_response, works_view,
 };
@@ -12,6 +12,7 @@ use crate::{dyeing_session::DyeingSession, economy_session::mines::MineRefusal};
 use chemifacta_economy::regional::works::{
     DyestuffWorksSettings, Works, WorksKind, WorksRefusal, WorksSettings,
 };
+use chemifacta_planet::{DyestuffComparison, DyestuffShortage};
 
 /// The screen's size to grams a day: `per_unit` grams in the screen's unit.
 fn size_arg(value: f64, per_unit: f64, refused: WorksRefusal) -> Result<u64, MineRefusal> {
@@ -96,6 +97,77 @@ pub(super) fn record_extras(v: &mut Value, w: &Works) {
     }
 }
 
+/// ORG1f-2: the dye comparison's sites, per kg of alizarin.
+fn stage_view(c: &DyestuffComparison) -> Value {
+    let sites: Vec<Value> = c
+        .sites
+        .iter()
+        .map(|s| match &s.estimate {
+            None => {
+                let (shortage, water_t) = match s.shortage {
+                    Some(DyestuffShortage::RiverWater { need_t_per_day }) => {
+                        ("water", need_t_per_day)
+                    }
+                    Some(DyestuffShortage::Road) => ("road", 0.0),
+                    Some(DyestuffShortage::NoPlace) => ("no_place", 0.0),
+                    None => ("", 0.0),
+                };
+                json!({
+                    "candidate_id": s.site,
+                    "x_m": s.position.x_m,
+                    "z_m": s.position.z_m,
+                    "unestimated": true,
+                    "shortage": shortage,
+                    "water_t_per_day": water_t,
+                })
+            }
+            Some(e) => {
+                let group = |prefix: &str| -> f64 {
+                    e.costs
+                        .iter()
+                        .filter(|(k, _)| k.split(':').next() == Some(prefix))
+                        .map(|(_, v)| *v)
+                        .sum()
+                };
+                json!({
+                    "candidate_id": s.site,
+                    "x_m": s.position.x_m,
+                    "z_m": s.position.z_m,
+                    "unestimated": false,
+                    "total_cost_per_kg": e.total_cost_per_kg,
+                    "costs": e.costs,
+                    "iron_groups": {
+                        "raw": group("raw"),
+                        "fuel": group("fuel"),
+                        "waste": 0.0,
+                        "transport": group("transport"),
+                        "wages": group("wages"),
+                        "upkeep": group("upkeep"),
+                        "capital": group("capital"),
+                    },
+                    "kg_per_day": e.grams_per_day as f64 / 1000.0,
+                    "crude_region": e.crude_region,
+                    "water_t_per_day": e.water_t_per_day,
+                    "transport": e.legs.iter().map(|l| json!({
+                        "material": l.material,
+                        "kg_per_kg": l.kg_per_kg,
+                        "distance_km": l.km,
+                        "cost_per_kg": l.cost_per_kg,
+                        "outgoing": l.outgoing,
+                        "source_region": l.source.region,
+                        "source_x_m": l.source.position.x_m,
+                        "source_z_m": l.source.position.z_m,
+                    })).collect::<Vec<_>>(),
+                })
+            }
+        })
+        .collect();
+    json!({
+        "sites": sites,
+        "unestimated_reason": if c.no_tar_source { "no_tar_source" } else { "" },
+    })
+}
+
 fn built_view(
     planet: &chemifacta_planet::World,
     n: chemifacta_planet::RegionNumber,
@@ -159,6 +231,35 @@ impl EconomySession {
 
 #[godot_api(secondary)]
 impl EconomySession {
+    /// ORG1f-2 「染料（合成アリザリン）」: the comparison off the main thread.
+    #[func]
+    fn start_compare_dyestuff_in(&mut self, world: Gd<WorldSession>, region: i64) -> VarDictionary {
+        let job = (|| -> Result<super::background::Job, String> {
+            let n = region_number(region)?;
+            let planet = self.assembled(&world)?;
+            Ok(Box::new(move || {
+                let c = planet.compare_alizarin_sites(n).map_err(planet_error)?;
+                let stage = stage_view(&c);
+                Ok(json!({
+                    "ok": true,
+                    "region": n,
+                    "route": "dyestuff",
+                    "unestimated": c.unestimated,
+                    "before": stage.clone(),
+                    "after": stage,
+                }))
+            }))
+        })();
+        let work = match job {
+            Ok(job) => crate::background::Background::spawn("dyestuff", job),
+            Err(e) => Ok(crate::background::Background::ready(Err(e))),
+        };
+        match work {
+            Ok(work) => dictionary(json!({"ok": true, "ticket": self.quotes.insert(work)})),
+            Err(e) => response(Err(e)),
+        }
+    }
+
     /// 「タール蒸留所」「見積もる」 at `t_per_day` of tar. Read only.
     #[func]
     fn quote_tar_distillery_in(

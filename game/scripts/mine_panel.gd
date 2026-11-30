@@ -17,7 +17,7 @@ const RATE_DEFAULT := 1.0
 const ITEM_KEYS := {"limestone": "RUST_REGIONAL_MATERIAL_LIMESTONE", "coal": "RUST_REGIONAL_MATERIAL_CARBON",
 	"sulfur": "RUST_REGIONAL_MATERIAL_SULFUR", "pyrite": "sulfuric_panel.source_pyrite",
 	"sodium_nitrate": "regional_inventory.nitre", "sulfuric_acid": "RUST_REGIONAL_MATERIAL_ACID",
-	"salt": "RUST_REGIONAL_MATERIAL_SALT", "ammonia_pressure": "RUST_REGIONAL_MATERIAL_AMMONIA",
+	"salt": "RUST_REGIONAL_MATERIAL_SALT", "soda_ash": "RUST_REGIONAL_MATERIAL_SODA", "ammonia_pressure": "RUST_REGIONAL_MATERIAL_AMMONIA",
 	"carbon_dioxide": "RUST_REGIONAL_MATERIAL_CO2", "water": "RUST_REGIONAL_MATERIAL_WATER",
 	"brine": "RUST_REGIONAL_MATERIAL_BRINE",
 	# MET1c: the pyrites cinder a lead-chamber works keeps (「焼鉱」).
