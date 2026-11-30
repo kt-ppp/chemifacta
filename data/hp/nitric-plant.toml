@@ -1,0 +1,62 @@
+# HP1e-2: the nitric acid works (docs/design/hp1e-nitric.md "HP1e-2" and the
+# added decisions; docs/process/HP1e-2.md). The chemistry is HP1e's
+# (data/hp/hp1e.toml and the ledger); these are the works' fixed settings.
+# Every value is [provisional] (approved 2026-11-30) unless marked otherwise.
+schema_version = 1
+
+[works]
+# Cooling water for the condenser, the gas coolers, the towers and the soda
+# tower (as HP1d), and how much it warms.
+cooling_water_k = 288.15
+cooling_water_rise_k = 8.0
+
+[concentration]
+# Added decision 1 (HP1e-2 question 1, option A): the warehouse's lead
+# chamber acid is boiled down to 92 % before it is charged, with the NBS
+# heats of solution; the acid leaves the pans at 250 C and the steam at 200 C
+# [simplification: no sulfuric acid is lost, the acid's heat is not
+# recovered].
+target_mass_fraction = 0.92
+acid_end_k = 523.15
+vapour_k = 473.15
+
+[retort]
+# H2SO4 per NaNO3 charged, mol/mol, of the Gretna works' five weeks
+# [from sources, PP pp.62-64, as in HP1e's comparison].
+sulfuric_per_nitrate = 0.838
+pot_k = 523.15
+condenser_k = 288.15
+# Heat reaching the charge per heat of the coal burnt, back-calculated from
+# Gretna's 0.187 t coal per t HNO3 (25.8 MJ/kg) against HP1e's retort heat
+# of 1.75 GJ/t [calibrated to that one point].
+furnace_efficiency = 0.363
+# HP1e answer 1: the works' leaks and mixing losses, share of the acid made,
+# on the ground (Gretna's unaccounted mixer loss was about 1 %).
+loss_fraction = 0.01
+# Room air drawn into the towers per mole of nitrogen oxides reaching them.
+secondary_air_per_oxide = 1.0
+
+[oxidation]
+# Added decision: 10 % NH3, preheated to 100 C by the gas leaving the gauze
+# (gauze about 805 C, yield 92 %), cooled to the cooling water.
+ammonia_fraction = 0.10
+preheat_k = 373.15
+cooled_k = 288.15
+# Room air added before the towers per mole of NH3.
+secondary_air_per_ammonia = 2.0
+
+[towers]
+# The towers take just enough water for the strongest acid the water allows
+# (50 %, or 65 % at 10 C or colder), less this margin.
+strength_margin = 1.0e-6
+
+[soda]
+# Water per mole of sodium carbonate in the soda tower's liquor (at least
+# HP1e's 30).
+water_per_carbonate = 35.0
+
+[chiller]
+# HP1e-2 question 4, option A: water colder than the cooling water is made by
+# a refrigerating machine that takes the towers' heat below it, its work the
+# heat divided by this coefficient, driven by a steam engine on coal.
+coefficient_of_performance = 4.0

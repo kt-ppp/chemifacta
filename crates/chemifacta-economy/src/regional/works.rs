@@ -56,6 +56,7 @@ use std::{
 pub mod ammonia;
 pub mod chlor_alkali;
 mod kilns;
+pub mod nitric;
 pub mod power_house;
 pub mod soap;
 pub(in crate::regional) use ammonia::OwnAmmonia;
@@ -68,6 +69,9 @@ pub use chlor_alkali::{
     ChlorAlkaliRecord, ChlorAlkaliSettings, ChlorAlkaliState, PanSplit, cell_house_plan, pan_split,
 };
 pub use kilns::grade_code;
+pub use nitric::{
+    NitreOrder, NitricLimit, NitricRecord, NitricSettings, NitricWorksInput, NitricWorksState,
+};
 pub use power_house::{
     PowerHouseInput, PowerHouseState, PowerLimit, PowerRecord, WaterWheelSite, power_house_silver,
     water_wheel_site,
@@ -121,7 +125,14 @@ pub const SLAKED_LIME_ITEM: &str = "slaked_lime";
 pub const GLYCERIN: &str = "crude_glycerin";
 /// HP1d: the ammonia works' product (「液体アンモニア」).
 pub const LIQUID_AMMONIA: &str = "liquid_ammonia";
-pub const ITEMS: [&str; 24] = [
+/// HP1e-2: the soda nitre bought for the nitric acid works (「硝石」), its
+/// acid (「硝酸」), the retort's cake (「硝石かす」) and the soda tower's
+/// liquor (「亜硝酸と硝酸の塩の液」).
+pub const NITRE: &str = "nitre";
+pub const NITRIC_ACID: &str = "nitric_acid";
+pub const NITRE_CAKE: &str = "nitre_cake";
+pub const NITRITE_LIQUOR: &str = "nitrite_liquor";
+pub const ITEMS: [&str; 28] = [
     WOOD,
     CHARCOAL,
     COKE,
@@ -146,6 +157,10 @@ pub const ITEMS: [&str; 24] = [
     SLAKED_LIME_ITEM,
     GLYCERIN,
     LIQUID_AMMONIA,
+    NITRE,
+    NITRIC_ACID,
+    NITRE_CAKE,
+    NITRITE_LIQUOR,
 ];
 /// CER1d: the sand lots the glassworks take from the warehouse.
 pub const SAND_MATERIAL: &str = "material.river_sand";
@@ -399,7 +414,10 @@ impl WorksSettings {
             WorksKind::SuperphosphateWorks => &self.superphosphate_works,
             WorksKind::AmmoniumSulfateWorks => &self.ammonium_sulfate_works,
             WorksKind::SoapWorks => &self.soap_works,
-            WorksKind::PowerHouse | WorksKind::ChlorAlkaliWorks | WorksKind::AmmoniaWorks => {
+            WorksKind::PowerHouse
+            | WorksKind::ChlorAlkaliWorks
+            | WorksKind::AmmoniaWorks
+            | WorksKind::NitricWorks => {
                 return None;
             }
         })
@@ -539,9 +557,12 @@ pub enum WorksKind {
     /// HP1d 「アンモニア合成工場」 (after the electrolysis works each day:
     /// it takes their hydrogen).
     AmmoniaWorks,
+    /// HP1e-2 「硝酸工場」 (after the ammonia works each day: it takes the
+    /// same day's liquid ammonia).
+    NitricWorks,
 }
 impl WorksKind {
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 13] = [
         Self::LoggingCamp,
         Self::CharcoalKiln,
         Self::CokeOvens,
@@ -554,6 +575,7 @@ impl WorksKind {
         Self::PowerHouse,
         Self::ChlorAlkaliWorks,
         Self::AmmoniaWorks,
+        Self::NitricWorks,
     ];
     pub fn code(self) -> &'static str {
         match self {
@@ -569,6 +591,7 @@ impl WorksKind {
             Self::PowerHouse => "power_house",
             Self::ChlorAlkaliWorks => "chlor_alkali_works",
             Self::AmmoniaWorks => "ammonia_works",
+            Self::NitricWorks => "nitric_works",
         }
     }
     pub fn from_code(code: &str) -> Option<Self> {
@@ -640,6 +663,10 @@ pub enum WorksReason {
     NoLiquidAmmonia,
     /// HP1d 「触媒を入れ替えてください。」
     CatalystSpent,
+    /// HP1e-2 「倉庫に硝石がないため、止まっています。」
+    NoNitre,
+    /// HP1e-2 「網を入れ替えてください。」
+    GauzeSpent,
 }
 impl WorksReason {
     pub fn code(self) -> &'static str {
@@ -674,6 +701,8 @@ impl WorksReason {
             Self::NoHydrogen => "no_hydrogen",
             Self::NoLiquidAmmonia => "no_liquid_ammonia",
             Self::CatalystSpent => "catalyst_spent",
+            Self::NoNitre => "no_nitre",
+            Self::GauzeSpent => "gauze_spent",
         }
     }
 }
@@ -1046,6 +1075,9 @@ pub struct WorksRecord {
     /// HP1d: an ammonia works' running day.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ammonia: Option<AmmoniaRecord>,
+    /// HP1e-2: a nitric acid works' running day.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nitric: Option<NitricRecord>,
     /// MET1d-3: the day's freight of the materials (silver) and the crew's
     /// wages (for 「1 日の費用」). Omitted when 0 (records from before).
     #[serde(default, skip_serializing_if = "is_zero")]
@@ -1077,6 +1109,7 @@ impl WorksRecord {
             power: None,
             chlor_alkali: None,
             ammonia: None,
+            nitric: None,
             haul_silver: 0,
             wages_silver: 0,
         }
@@ -1140,6 +1173,9 @@ pub struct Works {
     /// HP1d: an ammonia works' conditions and catalyst.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ammonia: Option<AmmoniaWorksState>,
+    /// HP1e-2: a nitric acid works' method, towers and gauze.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nitric: Option<NitricWorksState>,
 }
 impl Works {
     pub fn status(&self, today: u64) -> WorksStatus {
@@ -1357,6 +1393,16 @@ pub enum WorksRefusal {
     CatalystNew,
     /// HP1d: no liquid ammonia in the warehouse to sell.
     NoLiquidAmmonia,
+    /// HP1e-2: a nitric acid works' size outside its range.
+    InvalidNitricRate,
+    /// HP1e-2: towers or water outside the model, or a change of method.
+    InvalidNitricConditions,
+    /// HP1e-2: the gauze is still new.
+    GauzeNew,
+    /// HP1e-2: no nitric acid in the warehouse to sell.
+    NoNitricAcid,
+    /// HP1e-2: a nitre order outside its range.
+    InvalidNitreOrder,
 }
 impl WorksRefusal {
     pub fn code(self) -> &'static str {
@@ -1404,6 +1450,11 @@ impl WorksRefusal {
             Self::InvalidAmmoniaConditions => "invalid_ammonia_conditions",
             Self::CatalystNew => "catalyst_new",
             Self::NoLiquidAmmonia => "no_liquid_ammonia",
+            Self::InvalidNitricRate => "invalid_nitric_rate",
+            Self::InvalidNitricConditions => "invalid_nitric_conditions",
+            Self::GauzeNew => "gauze_new",
+            Self::NoNitricAcid => "no_nitric_acid",
+            Self::InvalidNitreOrder => "invalid_nitre_order",
         }
     }
 }
@@ -1444,6 +1495,8 @@ pub struct WorksQuote {
     pub chlor_alkali: Option<ChlorAlkaliInput>,
     /// HP1d: an ammonia works' form.
     pub ammonia: Option<AmmoniaWorksInput>,
+    /// HP1e-2: a nitric acid works' form.
+    pub nitric: Option<NitricWorksInput>,
 }
 impl WorksQuote {
     /// 「1 日の費用 … 銀」.
@@ -1475,6 +1528,9 @@ fn crew_of(settings: &WorksSettings, works: &Works) -> Result<u64> {
     }
     if works.ammonia.is_some() {
         return Ok(AmmoniaSettings::bundled()?.crew(works.grams_per_day));
+    }
+    if let Some(n) = &works.nitric {
+        return Ok(NitricSettings::bundled()?.crew(n.input.method, works.grams_per_day));
     }
     settings.crew(works.kind, works.grams_per_day)
 }
@@ -2086,6 +2142,7 @@ impl RegionalIndustry {
             power: None,
             chlor_alkali: None,
             ammonia: None,
+            nitric: None,
         })
     }
 
@@ -2317,6 +2374,7 @@ impl RegionalIndustry {
             power: None,
             chlor_alkali: None,
             ammonia: None,
+            nitric: None,
         })
     }
 
@@ -2394,6 +2452,11 @@ impl RegionalIndustry {
                 account.ensure_ware_market(crate::Ware::BleachingPowder)?;
                 account.ensure_ware_market(crate::Ware::Caustic)?;
             }
+            // HP1e-2: nitric acid's market from the first nitric works on
+            // (once the merchant chemical markets run).
+            WorksKind::NitricWorks => {
+                account.ensure_nitric_market()?;
+            }
             WorksKind::SoapWorks if start_soap_market && !account.soap_market_started() => {
                 let h = next
                     .environment
@@ -2422,6 +2485,18 @@ impl RegionalIndustry {
                     anodes,
                 })
             }
+            None => None,
+        };
+        let nitric = match quote.nitric {
+            Some(input) => Some(NitricWorksState {
+                input,
+                gauze_days_left: match input.method {
+                    chemifacta_core::nitric::plant::NitricMethod::Retort => 0,
+                    chemifacta_core::nitric::plant::NitricMethod::Oxidation => {
+                        NitricSettings::bundled()?.gauze_life_days
+                    }
+                },
+            }),
             None => None,
         };
         let ammonia = match quote.ammonia {
@@ -2496,6 +2571,7 @@ impl RegionalIndustry {
                     .map(|(input, wheel)| PowerHouseState { input, wheel }),
                 chlor_alkali,
                 ammonia,
+                nitric,
             },
         );
         next.validate(region)?;
@@ -2814,7 +2890,10 @@ impl RegionalIndustry {
         let works = self.works_mut(id)?;
         if matches!(
             works.kind,
-            WorksKind::PowerHouse | WorksKind::ChlorAlkaliWorks | WorksKind::AmmoniaWorks
+            WorksKind::PowerHouse
+                | WorksKind::ChlorAlkaliWorks
+                | WorksKind::AmmoniaWorks
+                | WorksKind::NitricWorks
         ) {
             return Err(refusal(WorksRefusal::InvalidRate));
         }
@@ -3209,7 +3288,7 @@ impl RegionalIndustry {
         }
     }
     /// Take the planned parts of an item (each part from its place).
-    fn store_take_parts(
+    pub(super) fn store_take_parts(
         &mut self,
         item: &str,
         parts: &[(Option<Position>, f64)],
@@ -3427,6 +3506,8 @@ impl RegionalIndustry {
                 next_day,
             )?);
         }
+        // HP1e-2: the ordered nitre arrives before the works' day.
+        self.buy_nitre(funds, charges)?;
         if self.works.is_empty() {
             return Ok(());
         }
@@ -3502,6 +3583,7 @@ impl RegionalIndustry {
                     WorksKind::AmmoniaWorks => {
                         self.ammonia_ready(&works, region, &pool, &hydrogen)?
                     }
+                    WorksKind::NitricWorks => self.nitric_ready(&works)?,
                 };
                 match ready {
                     Err(reason) => works.reason = Some(reason),
@@ -3573,6 +3655,9 @@ impl RegionalIndustry {
                                         &mut pool,
                                         &mut hydrogen,
                                     )?,
+                                    WorksKind::NitricWorks => {
+                                        self.step_nitric_works(&mut works, next_day, emissions, at)?
+                                    }
                                     _ => self.smelt_iron(
                                         settings, &mut works, next_day, emissions, at,
                                     )?,
@@ -3805,6 +3890,7 @@ impl RegionalIndustry {
             power: None,
             chlor_alkali: None,
             ammonia: None,
+            nitric: None,
             haul_silver: 0,
             wages_silver: 0,
         })
@@ -3892,6 +3978,7 @@ impl RegionalIndustry {
                 power: None,
                 chlor_alkali: None,
                 ammonia: None,
+                nitric: None,
                 haul_silver: 0,
                 wages_silver: 0,
             },
@@ -4006,6 +4093,7 @@ impl RegionalIndustry {
             power: None,
             chlor_alkali: None,
             ammonia: None,
+            nitric: None,
             haul_silver: 0,
             wages_silver: 0,
         };
@@ -4299,6 +4387,11 @@ impl RegionalIndustry {
                     && (w.kind == WorksKind::PowerHouse) == w.power.is_some()
                     && (w.kind == WorksKind::ChlorAlkaliWorks) == w.chlor_alkali.is_some()
                     && (w.kind == WorksKind::AmmoniaWorks) == w.ammonia.is_some()
+                    && (w.kind == WorksKind::NitricWorks) == w.nitric.is_some()
+                    && w.nitric.as_ref().is_none_or(|n| {
+                        nitric::checked_nitric(w.grams_per_day, n.input).is_ok()
+                            && Self::valid_nitric(n).unwrap_or(false)
+                    })
                     && w.ammonia.as_ref().is_none_or(|a| {
                         ammonia::checked_ammonia(w.grams_per_day, a.input).is_ok()
                             && a.catalyst.validate(e).is_ok()
@@ -4399,6 +4492,7 @@ impl RegionalIndustry {
                                 WorksKind::PowerHouse
                                     | WorksKind::ChlorAlkaliWorks
                                     | WorksKind::AmmoniaWorks
+                                    | WorksKind::NitricWorks
                             )
                             && settings
                                 .crew(w.kind, c.grams_per_day)
@@ -4416,6 +4510,9 @@ impl RegionalIndustry {
         for (item, lot) in &self.works_store {
             ensure(ITEMS.contains(&item.as_str()), "works item")?;
             lot.validate(e).map_err(error)?;
+        }
+        if let Some(order) = self.nitre_order {
+            ensure(order.validate()?, "nitre order")?;
         }
         // MET1d-3: an item's places hold the item's mass.
         for (item, places) in &self.works_places {
@@ -4809,6 +4906,7 @@ impl RegionalIndustry {
             power: None,
             chlor_alkali: None,
             ammonia: None,
+            nitric: None,
             haul_silver: 0,
             wages_silver: 0,
         };

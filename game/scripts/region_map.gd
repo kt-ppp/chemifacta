@@ -517,6 +517,9 @@ func _draw_reports() -> void:
 			# electrolysis works' cell: its ⬡ moves to the other side.
 			var shift := Vector2(-15, -9) if kind == "power_house" and _shares_point(pos) else Vector2.ZERO
 			if kind == "ammonia_works" and _shares_cell(pos, "chlor_alkali_works"): shift = Vector2(15, -9)
+			# HP1e-2: a nitric works beside the ammonia or electrolysis works
+			# of its cell shows its ⬢ below them.
+			if kind == "nitric_works" and (_shares_cell(pos, "ammonia_works") or _shares_cell(pos, "chlor_alkali_works")): shift = Vector2(0, 15)
 			_draw_works_mark(_screen(pos) + shift, kind)
 	_draw_petroleum()
 
@@ -687,6 +690,17 @@ func _draw_works_mark(center: Vector2, kind: String) -> void:
 			hexagon.append(center + Vector2.from_angle(-PI / 2.0 + TAU * index / 6.0) * 8.0)
 		draw_polyline(hexagon, Color("11151B"), 5.0, true)
 		draw_polyline(hexagon, ACCENT, 2.0, true)
+		return
+	if kind == "nitric_works":
+		# HP1e-2: ⬢ nitric acid works (a filled hexagon on a dark backing).
+		var back := PackedVector2Array()
+		var face := PackedVector2Array()
+		for index in range(6):
+			var way := Vector2.from_angle(-PI / 2.0 + TAU * index / 6.0)
+			back.append(center + way * 10.0)
+			face.append(center + way * 7.5)
+		draw_colored_polygon(back, Color("11151B"))
+		draw_colored_polygon(face, ACCENT)
 		return
 	if kind == "chlor_alkali_works":
 		# ELEC2d: ◈ salt electrolysis works (a ◇ around a small ◆; ◇ alone is a

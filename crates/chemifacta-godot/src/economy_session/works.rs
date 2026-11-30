@@ -358,6 +358,7 @@ pub(super) fn quote_view(q: &WorksQuote, n: RegionNumber) -> Value {
     });
     super::electro_works::quote_extras(&mut v, q);
     super::ammonia_works::quote_extras(&mut v, q);
+    super::nitric_works::quote_extras(&mut v, q);
     v
 }
 fn record_view(w: &Works) -> Value {
@@ -475,6 +476,7 @@ fn record_view(w: &Works) -> Value {
     });
     super::electro_works::record_extras(&mut v, w);
     super::ammonia_works::record_extras(&mut v, w);
+    super::nitric_works::record_extras(&mut v, w);
     v
 }
 pub(super) fn works_view(
@@ -608,6 +610,7 @@ pub(super) fn works_view(
     }
     super::electro_works::state_extras(&mut v, w);
     super::ammonia_works::state_extras(&mut v, w, industry.ammonia_catalyst_silver(w.id).ok());
+    super::nitric_works::state_extras(&mut v, w, industry.nitric_gauze_silver(w.id).ok());
     if w.kind == WorksKind::CharcoalKiln {
         v["temperatures"] = json!(
             region
@@ -677,6 +680,8 @@ impl EconomySession {
                 "elec_limits": super::electro_works::limits(),
                 // HP1d.
                 "ammonia_limits": super::ammonia_works::limits(),
+                // HP1e-2.
+                "nitric_limits": super::nitric_works::limits(),
             }))
         })())
     }
@@ -1096,6 +1101,9 @@ impl EconomySession {
                 "elec_limits": super::electro_works::limits(),
                 // HP1d.
                 "ammonia_limits": super::ammonia_works::limits(),
+                // HP1e-2: the form's limits and the nitre order.
+                "nitric_limits": super::nitric_works::limits(),
+                "nitre_order": super::nitric_works::nitre_order_view(&planet, industry, n),
                 "fertilizer_market": fertilizer_view(planet.economy(), n),
                 "max_part_t_per_t": f64::from(settings.glass.max_part_kg_per_t) / 1000.0,
                 "superphosphate_limits": {
@@ -2802,6 +2810,7 @@ mod tests {
             power: None,
             chlor_alkali: None,
             ammonia: None,
+            nitric: None,
             haul_silver: 0,
             wages_silver: 0,
         });
@@ -3046,6 +3055,7 @@ mod tests {
                 power: None,
                 chlor_alkali: None,
                 ammonia: None,
+                nitric: None,
                 haul_silver: 10,
                 wages_silver: 60,
             }),
@@ -3059,6 +3069,7 @@ mod tests {
             power: None,
             chlor_alkali: None,
             ammonia: None,
+            nitric: None,
         };
         let rv = record_view(&w);
         let g = &rv["soap"]["glycerin"];

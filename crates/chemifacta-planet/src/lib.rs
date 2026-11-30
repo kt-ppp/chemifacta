@@ -11,6 +11,7 @@ mod iron_site;
 mod kiln_site;
 mod knowledge;
 mod network;
+mod nitric_site;
 mod petroleum;
 mod soap_site;
 mod world;
@@ -23,6 +24,7 @@ pub use iron_site::*;
 pub use kiln_site::*;
 pub use knowledge::*;
 pub use network::*;
+pub use nitric_site::*;
 pub use soap_site::*;
 pub use world::*;
 

@@ -4,7 +4,8 @@
 //! - the nitrogen oxides absorbed in water towers, and what is left in a
 //!   soda tower ([`absorption`]);
 //! - the nitrogen oxides that could take the place of a lead chamber's nitre
-//!   pot ([`oxidation::nitre_equivalent`]; the works are connected later).
+//!   pot ([`oxidation::nitre_equivalent`]);
+//! - HP1e-2: the nitric acid works' flows per kg of acid ([`plant`]).
 //!
 //! Nitric acid here is an industrial material (dyes, nitrates, metallurgy);
 //! no nitration of any kind is modelled.
@@ -20,8 +21,10 @@
 
 pub mod absorption;
 pub mod density;
+pub mod lots;
 pub mod oxidation;
 pub mod params;
+pub mod plant;
 pub mod retort;
 pub mod thermo;
 pub mod vle;

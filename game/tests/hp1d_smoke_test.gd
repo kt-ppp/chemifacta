@@ -477,7 +477,7 @@ func run() -> void:
 	current_scene.set_mode("resources")
 	current_scene.select_position(site + Vector2(6000, -6000))
 	await settle()
-	check(tr("works.legend").ends_with("⬡ " + tr("works.name.ammonia_works")), "legend ends with ⬡")
+	check(tr("works.legend").ends_with("⬡ " + tr("works.name.ammonia_works") + "　⬢ " + tr("works.name.nitric_works")), "legend ends with ⬡")
 	check(get_root().get_theme_default_font() != null, "default font")
 	await shot("hp1d-map.png")
 
