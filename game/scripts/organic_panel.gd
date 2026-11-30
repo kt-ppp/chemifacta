@@ -161,14 +161,19 @@ static func refusal_text(response: Dictionary) -> String:
 
 
 ## A container's name: a numbered flask or sample, a stock or vessel by its
-## tag, a product by its material (a spirit receiver is 「受け器 k」).
+## tag, a product by its material (a spirit receiver is 「受け器 k」, and a
+## still residue 「蒸留の残り k」, both numbered through every distillation).
 static func lot_name(tag: String, material: Variant, number: Variant) -> String:
 	if NUMBERED.has(tag) and number != null:
 		return str(TranslationServer.translate(NUMBERED[tag])) % int(number)
 	if NAMES.has(tag): return str(TranslationServer.translate(NAMES[tag]))
 	var mat := str(material)
 	if PRODUCTS.has(mat): return str(TranslationServer.translate(PRODUCTS[mat]))
-	if tag == "residue": return str(TranslationServer.translate("organic_panel.product.residue"))
+	if tag == "residue":
+		# TXT1: a residue saved before numbering has none.
+		if number != null:
+			return str(TranslationServer.translate("organic_panel.product.residue_numbered")) % int(number)
+		return str(TranslationServer.translate("organic_panel.product.residue"))
 	if tag == "cut" and number != null:
 		return str(TranslationServer.translate("organic_panel.name.receiver")) % int(number)
 	return str(TranslationServer.translate("organic_panel.name.retort_tar"))
@@ -1110,7 +1115,7 @@ func _render_run(group: Control, run: Dictionary, spirit: bool, prefix: String) 
 		_line(group, text, "MonoLabel", "%sCut_%d" % [prefix, index])
 	var residue: Dictionary = run.get("residue", {})
 	if residue.get("balance") is Dictionary:
-		var name := lot_name("residue", residue.get("material"), null)
+		var name := lot_name("residue", residue.get("material"), residue.get("number"))
 		_line(group, tr("metallurgy_panel.item_lot") % [name, _grams_text(residue.balance)], "MonoLabel", prefix + "Residue")
 	_line(group, tr("organic_panel.reading.heat") % ("%.0f" % float(run.get("heat_kj", 0.0))), "MonoLabel", prefix + "Heat")
 

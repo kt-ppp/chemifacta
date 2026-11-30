@@ -984,8 +984,6 @@ region_map.draw_settlements.text,  %s 人
 region_map.draw_settlements.label_3,研究拠点 #%s
 region_map.draw_settlements.label_4,設備
 region_map.draw_settlements.label_5,工場 · 
-region_map.draw_settlements.label_6,アンモニア法
-region_map.draw_settlements.label_7,硫酸塩法
 region_map.draw_reports.label,報告 #%s ／ 半径 %s m
 region_map.draw_reports.label_2,調査予定
 region_map.draw_frame.legend,東 → ／ 南 ↓
@@ -3268,6 +3266,7 @@ works.elec.note_hydrogen,水素は大気へ出しています。
 works.elec.note_voltage,槽の電圧は史料より低く出ます。
 works.soap.caustic_line,苛性ソーダ（倉庫から） %s t/仕込み
 works.soap.note_caustic,倉庫に苛性ソーダがあれば、ソーダ灰を苛性化する代わりに使います。
+works.soap.confirm_remove_loss,釜の中身と回収中の食塩は失われます。
 regional_inventory.bleach_market.incumbents_title,在来の生産者（さらし粉）
 regional_inventory.caustic_market.incumbents_title,在来の生産者（苛性ソーダ）
 regional_inventory.caustic_market.note_price,苛性ソーダの値段は、ソーダ灰を石灰で苛性化する費用に合わせて動きます。
@@ -3307,6 +3306,7 @@ works.glycerin.reason.no_acid,倉庫に中和の酸がないため、グリセ�
 works.glycerin.note_recovered,廃液のグリセリンは回収しています。
 regional_inventory.glycerin_market.incumbents_title,在来の生産者（グリセリン）
 works.glycerin.sell_composition,成分：まだ分析していません（値段は買い手が自分で量った成分で決まります）
+works.glycerin.sell_pure_note,量と値段はグリセリンの純分で数えています。
 organic_panel.title,有機の実験
 organic_panel.tab.tar,タールの分留
 organic_panel.tab.spirit,アルコールの分留
@@ -3325,6 +3325,7 @@ organic_panel.product.anthracene_oil,アントラセン油
 organic_panel.product.pitch,ピッチ
 organic_panel.product.joined_cut,まとめて受けた留分
 organic_panel.product.residue,蒸留の残り
+organic_panel.product.residue_numbered,蒸留の残り %d
 organic_panel.weigh,量る
 organic_panel.distill,分留する
 organic_panel.still,蒸留器
@@ -3894,6 +3895,7 @@ rubber_panel.material.rubber_sulfur_mix,硫黄を練り込んだゴム
 rubber_panel.material.soft_vulcanized_rubber,加硫ゴム
 rubber_panel.material.ebonite,エボナイト
 rubber_panel.material.rubber_acetone_extract,アセトンの抽出液
+rubber_panel.material.acetic_acid,酢酸
 rubber_panel.name.latex_stock,乳液の在庫
 rubber_panel.name.acid_stock,酢酸の在庫
 rubber_panel.name.sulphur_stock,硫黄の在庫

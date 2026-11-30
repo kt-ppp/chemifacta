@@ -429,6 +429,10 @@ func run() -> void:
 	check(rel_bypass == lines_bypass, "reloaded ammonia bypass lines match")
 	check(rel_sulfate == lines_sulfate, "reloaded sulfate lines match")
 	check(inv_reloaded.method_name("saltworks") == tr("RUST_INDUSTRY_ROUTE_SALTWORKS"), "saltworks factory label uses catalog route")
+	# TXT1: the map's factory cards name each method as the factory list does.
+	var card_names := {"sulfate": tr("regional_inventory.method_name.text_2"), "ammonia": tr("regional_inventory.method_name.text"), "lead_chamber": tr("RUST_INDUSTRY_ROUTE_LEAD_CHAMBER"), "saltworks": tr("RUST_INDUSTRY_ROUTE_SALTWORKS")}
+	for code: String in card_names:
+		check(current_scene.map.factory_method_name({"method_code": code}) == card_names[code], "TXT1 map card " + code)
 	check(inv_reloaded.component_name("NaCl") == tr("RUST_REGIONAL_MATERIAL_SALT"), "warehouse salt label uses catalog name")
 
 	print("UI2 PASS %d checks" % checks if failures == 0 else "FAIL: UI2 %d/%d" % [failures, checks])

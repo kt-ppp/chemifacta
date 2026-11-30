@@ -1877,7 +1877,8 @@ static func dye_observation_text(name: String, seen: Dictionary) -> String:
 
 
 ## ORG1e: the organic bench's containers, `organic-<tag>-<n>` (receivers,
-## flasks and samples `organic-<tag>-<n>-<k>`); empty for any other vessel.
+## still residues, flasks and samples `organic-<tag>-<n>-<k>`; TXT1: a residue
+## saved before numbering has no `k`); empty for any other vessel.
 static func organic_vessel(id: String) -> String:
 	if not id.begins_with("organic-"): return ""
 	var named := {"organic-retort-tar": "organic_panel.name.retort_tar", "organic-ethanol": "organic_panel.name.ethanol",
@@ -1886,9 +1887,9 @@ static func organic_vessel(id: String) -> String:
 	if named.has(id): return str(TranslationServer.translate(named[id]))
 	var parts := id.split("-")
 	if parts.size() < 3: return ""
-	if parts[1] == "residue": return str(TranslationServer.translate("organic_panel.product.residue"))
+	if parts[1] == "residue" and parts.size() < 4: return str(TranslationServer.translate("organic_panel.product.residue"))
 	var numbered := {"flask": "organic_panel.name.flask_numbered", "sample": "organic_panel.name.sample_numbered",
-		"cut": "organic_panel.name.receiver"}
+		"cut": "organic_panel.name.receiver", "residue": "organic_panel.product.residue_numbered"}
 	if numbered.has(parts[1]) and parts.size() >= 4 and parts[3].is_valid_int():
 		return str(TranslationServer.translate(numbered[parts[1]])) % int(parts[3])
 	return ""
