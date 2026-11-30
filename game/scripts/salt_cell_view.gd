@@ -796,7 +796,7 @@ func create_claim() -> Dictionary:
 	var notebook: RefCounted = NotebookWorkspace.notebook
 	if notebook == null or claim.text.strip_edges().is_empty(): return {"ok": false}
 	var id := NotebookWorkspace.next_id(notebook.get_state().get("claims", []))
-	var response: Dictionary = notebook.add_claim(id, claim.text)
+	var response: Dictionary = StudyColumn.add_claim(notebook, id, claim.text)
 	if response.get("ok", false):
 		claim.text = ""
 		session.set_claim(id)

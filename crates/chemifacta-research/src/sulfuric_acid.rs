@@ -769,6 +769,7 @@ impl SulfuricStudy {
                 let source = self.state.reading(id)?;
                 Ok::<_, ResearchError>(ControlCheck {
                     source,
+                    kind: Some(crate::ControlKind::StudyBlank),
                     expected: match notebook.observable(source)? {
                         Observable::Measurement(m) => ExpectedOutcome::Measurement(Quantity {
                             value: 0.0,

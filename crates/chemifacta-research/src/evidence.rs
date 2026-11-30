@@ -58,7 +58,7 @@ impl ExpectedOutcome {
         Ok(())
     }
 
-    fn matches(&self, datum: Observable<'_>) -> bool {
+    pub(crate) fn matches(&self, datum: Observable<'_>) -> bool {
         match (self, datum) {
             (Self::Observation(expected), Observable::Observation(actual)) => expected == actual,
             (Self::Measurement(expected), Observable::Measurement(actual)) => {
@@ -80,10 +80,27 @@ pub struct Prediction {
     pub expected: ExpectedOutcome,
 }
 
+/// NOTE2c: what a control is. In rule version 2 its expected result follows
+/// from the kind; version 1 compares with `expected` and ignores the kind.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ControlKind {
+    /// A blank of the same run: it reads nothing.
+    Blank,
+    /// The blank a study screen's 「対照」 run (sulfuric acid, ammonia
+    /// recovery, the pre-heater) bound to its validation.
+    StudyBlank,
+    /// An observation that does not show what the prediction says.
+    Negative,
+    /// An observation that shows what the prediction says, on another sample.
+    Positive,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ControlCheck {
     pub source: EvidenceRef,
     pub expected: ExpectedOutcome,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<ControlKind>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -138,6 +155,22 @@ pub(crate) struct RegisteredPrediction {
     pub event: u64,
 }
 
+/// NOTE2c: the rules a claim is judged by. A claim saved before NOTE2c has
+/// no field and stays on version 1 (its stage never changes).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum RuleVersion {
+    #[default]
+    V1,
+    /// docs/design/note2-verification.md.
+    V2,
+}
+
+impl RuleVersion {
+    fn is_v1(&self) -> bool {
+        *self == Self::V1
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Claim {
     pub id: ClaimId,
@@ -145,6 +178,8 @@ pub struct Claim {
     pub hypothesis: Option<String>,
     pub(crate) evidence: BTreeMap<EvidenceId, Evidence>,
     pub(crate) predictions: BTreeMap<PredictionId, RegisteredPrediction>,
+    #[serde(default, skip_serializing_if = "RuleVersion::is_v1")]
+    pub rules: RuleVersion,
 }
 
 impl Claim {
@@ -164,6 +199,9 @@ pub enum Contribution {
     ContradictsClaim,
     IndependentPredictedValidation,
     IndependentAgreementWithinUncertainty,
+    /// NOTE2c: the same sample measured again and agreeing: its repeatability,
+    /// which raises no stage.
+    RepeatedSameSample,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -187,6 +225,24 @@ pub enum EvidenceLimitation {
     UnitMismatch,
     OutsideUncertainty,
     IndustrialAdapterRequired,
+    /// NOTE2c (version 2): not a sample independent of the baseline's.
+    SameSample,
+    /// The records do not say which sample was read (records made before
+    /// NOTE2c).
+    LineageUnknown,
+    /// A chemical analysis without a blank of the same run.
+    MissingBlank,
+    /// An observation without a negative or positive control.
+    MissingControl,
+    /// The prediction allows more than 5 times the instrument's maximum error
+    /// and 10 % of the predicted value, whichever is larger.
+    PredictionTooWide,
+    /// A reading of an instrument the table does not know.
+    MeasurandUnknown,
+    /// A reproduction made before the validation it repeats.
+    NotAfterValidation,
+    /// A reproduction on the validation's day.
+    SameDay,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -366,14 +422,31 @@ impl Notebook {
                 control,
             } = &evidence.role
             {
-                self.validation_limits(
-                    claim,
-                    evidence,
-                    *prediction,
-                    *baseline,
-                    control.as_ref(),
-                    &mut explanation.limitations,
-                )?;
+                match claim.rules {
+                    RuleVersion::V1 => self.validation_limits(
+                        claim,
+                        evidence,
+                        *prediction,
+                        *baseline,
+                        control.as_ref(),
+                        &mut explanation.limitations,
+                    )?,
+                    RuleVersion::V2 => {
+                        self.validation_limits_v2(
+                            claim,
+                            evidence,
+                            *prediction,
+                            *baseline,
+                            control.as_ref(),
+                            &mut explanation.limitations,
+                        )?;
+                        if self.repeats(claim, evidence, *baseline)? {
+                            explanation
+                                .contributions
+                                .push(Contribution::RepeatedSameSample);
+                        }
+                    }
+                }
                 // NoHypothesis is a gate on the claim, not on the experiment.
                 if explanation
                     .limitations
@@ -398,7 +471,26 @@ impl Notebook {
         for evidence in claim.evidence.values() {
             if let EvidenceRole::Reproduction { baseline } = evidence.role {
                 let mut limits = Vec::new();
-                self.reproduction_limits(claim, evidence, baseline, &validated, &mut limits)?;
+                let mut repeated = false;
+                match claim.rules {
+                    RuleVersion::V1 => self.reproduction_limits(
+                        claim,
+                        evidence,
+                        baseline,
+                        &validated,
+                        &mut limits,
+                    )?,
+                    RuleVersion::V2 => {
+                        self.reproduction_limits_v2(
+                            claim,
+                            evidence,
+                            baseline,
+                            &validated,
+                            &mut limits,
+                        )?;
+                        repeated = self.repeats(claim, evidence, baseline)?;
+                    }
+                }
                 let entry = explanations
                     .get_mut(&evidence.id)
                     .ok_or_else(|| ResearchError::Missing("assessment entry".into()))?;
@@ -414,6 +506,9 @@ impl Notebook {
                     entry
                         .contributions
                         .push(Contribution::IndependentAgreementWithinUncertainty);
+                }
+                if repeated {
+                    entry.contributions.push(Contribution::RepeatedSameSample);
                 }
                 entry.limitations.extend(limits);
             }
@@ -740,6 +835,40 @@ impl Notebook {
         }
         if current.record.metadata.method == original.record.metadata.method && !valid_control {
             limits.push(L::SameMethodWithoutValidControl);
+        }
+        Ok(())
+    }
+
+    /// The absorber test's tower and the recovery tower's stages must have
+    /// run alike (version 2; version 1 checks the same within its rules).
+    pub(crate) fn study_condition_limits(
+        &self,
+        current: EvidenceRef,
+        baseline: EvidenceRef,
+        limits: &mut Vec<EvidenceLimitation>,
+    ) -> Result<(), ResearchError> {
+        use chemifacta_lab::ammonia_recovery::{TOWER_EFFICIENCY, TOWER_HETP};
+        use chemifacta_lab::sulfuric_acid as acid;
+        let Observable::Measurement(reading) = self.observable(baseline)? else {
+            return Ok(());
+        };
+        if reading.instrument == acid::ABSORBER_RECOVERY
+            && !self
+                .nitrous_test_conditions(current.record)
+                .zip(self.nitrous_test_conditions(baseline.record))
+                .is_some_and(|(a, b)| crate::sulfuric_acid::same_tower(a, b))
+        {
+            limits.push(EvidenceLimitation::ConditionsDiffer);
+        }
+        if [TOWER_EFFICIENCY, TOWER_HETP].contains(&reading.instrument.as_str())
+            && !self
+                .recovery_conditions(current.record)
+                .zip(self.recovery_conditions(baseline.record))
+                .is_some_and(|(a, b)| {
+                    crate::ammonia_recovery::same_operating_conditions(a, b) && a.stages == b.stages
+                })
+        {
+            limits.push(EvidenceLimitation::ConditionsDiffer);
         }
         Ok(())
     }

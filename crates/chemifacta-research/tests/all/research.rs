@@ -1,3 +1,7 @@
+//! The M4 rules, held on claims of rule version 1: what claims saved before
+//! NOTE2c are still judged by (their stages never change). Version 2 is in
+//! `note2c.rs`.
+
 use std::collections::BTreeMap;
 
 use chemifacta_lab::*;
@@ -99,7 +103,11 @@ fn white_prediction(id: u64) -> Prediction {
 fn candidate() -> Notebook {
     let mut notebook = Notebook::default();
     notebook
-        .add_claim(ClaimId(1), "試料 A は塩化物イオンを含む".into())
+        .add_claim_under(
+            ClaimId(1),
+            "試料 A は塩化物イオンを含む".into(),
+            chemifacta_research::RuleVersion::V1,
+        )
         .unwrap();
     notebook
         .insert_record(observed_record(1, 1, "a-1", true, 0.001))
@@ -147,6 +155,7 @@ fn verified() -> Notebook {
                     control: Some(ControlCheck {
                         source: reference(2, DatumRef::Observation(0)),
                         expected: ExpectedOutcome::Observation(ObservationKind::NoVisibleChange),
+                        kind: None,
                     }),
                 },
             ),
@@ -193,7 +202,11 @@ fn reproducible() -> Notebook {
 fn chloride_claim_progresses_and_contradiction_downgrades_with_explanation() {
     let mut notebook = Notebook::default();
     notebook
-        .add_claim(ClaimId(1), "試料 A は塩化物イオンを含む".into())
+        .add_claim_under(
+            ClaimId(1),
+            "試料 A は塩化物イオンを含む".into(),
+            chemifacta_research::RuleVersion::V1,
+        )
         .unwrap();
     assert_eq!(
         notebook.assess_claim(ClaimId(1)).unwrap().stage,
@@ -386,10 +399,27 @@ fn notebook_projection_is_invariant_to_hidden_truth_and_archive_is_separate() {
     let source = titration(7, 5e-6);
     let metadata = metadata(1, 1, "a-1", "滴定");
     let visible = NotebookRecord::from_lab(&source, metadata.clone()).unwrap();
+    // NOTE2c: the lineage's execution IDs number each experiment, so they
+    // are hashed from its seed (which numbers only the measurement noise,
+    // never a composition) and the player's history. Everything else stays
+    // the same with another seed.
+    let mut renumbered = source.clone();
+    renumbered.seed = 9999;
+    let other = NotebookRecord::from_lab(&renumbered, metadata.clone()).unwrap();
+    assert_ne!(other.lineage, visible.lineage);
+    assert_eq!(
+        NotebookRecord {
+            lineage: None,
+            ..other
+        },
+        NotebookRecord {
+            lineage: None,
+            ..visible.clone()
+        }
+    );
     let mut hidden_changed = source.clone();
     hidden_changed.initial.vessels.clear();
     hidden_changed.final_state.vessels.clear();
-    hidden_changed.seed = 9999;
     hidden_changed.manifest.model_version = "secret-version".into();
     for step in &mut hidden_changed.steps {
         step.result
@@ -736,6 +766,7 @@ fn same_method_needs_a_control_with_a_matching_observable() {
                     control: Some(ControlCheck {
                         source: reference(3, DatumRef::Observation(0)),
                         expected: ExpectedOutcome::Observation(ObservationKind::NoVisibleChange),
+                        kind: None,
                     }),
                 },
             ),
@@ -1226,6 +1257,7 @@ fn reproduction_cannot_compare_a_different_reading_in_the_same_procedure() {
                     control: Some(ControlCheck {
                         source: reference(8, DatumRef::Observation(0)),
                         expected: ExpectedOutcome::Observation(ObservationKind::NoVisibleChange),
+                        kind: None,
                     }),
                 },
             ),
@@ -1371,6 +1403,7 @@ fn a_control_that_does_not_fit_is_named() {
     let control = ControlCheck {
         source: reference(3, DatumRef::Observation(0)),
         expected: ExpectedOutcome::Observation(ObservationKind::NoVisibleChange),
+        kind: None,
     };
     notebook
         .link_evidence(

@@ -6,6 +6,14 @@ extends RefCounted
 const View = preload("res://scripts/research_notebook.gd")
 
 
+## A screen's claim, with its sentence as the hypothesis: the screens have no
+## hypothesis field of their own (NOTE2c, moved from N2b).
+static func add_claim(notebook: RefCounted, id: int, statement: String) -> Dictionary:
+	var response: Dictionary = notebook.add_claim(id, statement)
+	if not response.get("ok", false): return response
+	return notebook.set_hypothesis(id, statement)
+
+
 ## The evidence a reproduction compares with: the newest validation that
 ## counted; else the newest validation; else the claim's first evidence (the
 ## reasons then say a validated baseline is missing). `null` with no evidence.

@@ -582,9 +582,14 @@ func link_selected_evidence() -> void:
 			return
 		var control: Variant = null
 		if value(_control) != null:
-			for registered: Dictionary in claim.predictions.values():
-				if registered.prediction.id == value(_prediction):
-					control = {"source": value(_control), "expected": registered.prediction.expected}
+			# NOTE2c: the claim's rules give the control its kind and expected
+			# reading (version 2: a measurement is a same-run blank).
+			# TODO(N2d): the field's label still says the version 1 rule.
+			var picked: Dictionary = notebook.picked_control(selected_claim, int(value(_prediction)), value(_control))
+			if not picked.get("ok", false):
+				_result(picked)
+				return
+			control = picked.control
 		role = {"Validation": {"prediction": value(_prediction), "baseline": value(_baseline), "control": control}}
 	elif value(_role) == "Reproduction":
 		if value(_baseline) == null:

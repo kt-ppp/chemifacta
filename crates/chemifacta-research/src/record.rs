@@ -3,7 +3,10 @@ use std::collections::BTreeMap;
 use chemifacta_lab::{ExperimentRecord, Lab, LabError, PlayerReport, Unit};
 use serde::{Deserialize, Serialize};
 
-use crate::{PlayerOperation, Procedure, RecordId, ResearchError, SampleId, require};
+use crate::{
+    PlayerOperation, Procedure, RecordId, ResearchError, SampleId, require,
+    verification::{RecordLineage, record_lineage},
+};
 
 /// Units are exact labels: graph extraction never silently converts units.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -162,6 +165,10 @@ pub struct NotebookRecord {
     pub metadata: RecordMetadata,
     pub procedure: Procedure,
     pub steps: Vec<NotebookStep>,
+    /// NOTE2c: which sample each reading step read, worked out from the
+    /// experiment's whole history. Records made before have none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lineage: Option<RecordLineage>,
 }
 
 impl NotebookRecord {
@@ -169,18 +176,14 @@ impl NotebookRecord {
         source: &ExperimentRecord,
         metadata: RecordMetadata,
     ) -> Result<Self, ResearchError> {
-        // This adapter intentionally never reads initial/final_state/manifest/seed.
-        Self::from_player_steps(
-            metadata,
-            source
-                .steps
-                .iter()
-                .map(|step| NotebookStep {
-                    operation: PlayerOperation::from(&step.operation),
-                    report: step.result.player_view(),
-                })
-                .collect(),
-        )
+        // This adapter never reads initial/final_state/manifest. The seed only
+        // numbers the experiment's measurement noise: the lineage's
+        // execution IDs are hashed from it and the player's own history.
+        let steps = player_steps(&source.steps);
+        let lineage = record_lineage(source.seed, &steps, 0)?;
+        let mut record = Self::from_player_steps(metadata, steps)?;
+        record.lineage = Some(lineage);
+        Ok(record)
     }
 
     pub fn from_player_steps(
@@ -195,12 +198,19 @@ impl NotebookRecord {
             metadata,
             procedure,
             steps,
+            lineage: None,
         };
         record.validate()?;
         Ok(record)
     }
 
     pub fn validate(&self) -> Result<(), ResearchError> {
+        require(
+            self.lineage
+                .as_ref()
+                .is_none_or(|l| l.steps.keys().all(|s| *s < self.steps.len())),
+            "lineage of a step the record does not have",
+        )?;
         require(
             self.metadata.date.second_of_day < 86_400,
             "invalid game time",
@@ -247,6 +257,17 @@ impl NotebookRecord {
             && (self.metadata.date.day != other.metadata.date.day
                 || self.metadata.aliquot != other.metadata.aliquot)
     }
+}
+
+/// The player's view of recorded operations.
+pub(crate) fn player_steps(steps: &[chemifacta_lab::RecordedStep]) -> Vec<NotebookStep> {
+    steps
+        .iter()
+        .map(|step| NotebookStep {
+            operation: PlayerOperation::from(&step.operation),
+            report: step.result.player_view(),
+        })
+        .collect()
 }
 
 /// Labels and the player's guesses are the entire unknown-sample model.
