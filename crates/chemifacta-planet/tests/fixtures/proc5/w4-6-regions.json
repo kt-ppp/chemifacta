@@ -3,8 +3,8 @@
   "economy": "legacy archive schema2",
   "parts": {
     "planet": [
-      24627821,
-      "091ed58e0d325dddd425759e1ad7abca4461e814e864afebb4fc6a8735b48e34"
+      24628103,
+      "385301bc36763f727473016f07d76c53d4819622f1a99afd1b5b92a27ad9be8a"
     ],
     "planet.config": [
       6197,
@@ -1579,24 +1579,24 @@
       "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
     ],
     "planet.regions": [
-      22881992,
-      "dd60c6e18e77a9c393840a29a253b83f99d21db08827dbdf80e1026e9e85425e"
+      22882274,
+      "12113e996fac6ebbbdbcdee3311dbe8371924dd8502a390087716adf765104a2"
     ],
     "planet.regions.1": [
-      3994157,
-      "330e96dac127562d82f9369ca39f16c31aa8bb6d67911687a1b3731a89d51538"
+      3994251,
+      "5529e5c8e05a1f0aa5531e74665b2f28fc6a86012a8444d830f265f22ceca1ef"
     ],
     "planet.regions.1.number": [
       1,
       "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b"
     ],
     "planet.regions.1.runtime": [
-      2924019,
-      "0af9519bf4179669feae8db3e0578eb2f290329e3d316a83a302e531c3d5f2aa"
+      2924113,
+      "1dba4f5a030a4888c9e31c52a8ad9f003fa8a8f906038207fb248ba54e6cc923"
     ],
     "planet.regions.1.runtime.runtime": [
-      2923995,
-      "2be947794a598014d5ef46e58151f0564a352aa4d3bf25ecc6759c2be760b4e5"
+      2924089,
+      "8e7d1e4dac3fa8f433321d98ebab2f0ca77dab1cfdf0121c6622acf0ba6631d1"
     ],
     "planet.regions.1.runtime.runtime.day": [
       3,
@@ -1687,12 +1687,12 @@
       "883d1f289263b0b79030afebc1ea464952f894592003bc942c1d073b4ac7215a"
     ],
     "planet.regions.1.runtime.runtime.factories": [
-      39987,
-      "84893826a33b7bb6c41e04fd0441fbcd8cbb837f936b4358a68eb7ba3a350769"
+      40081,
+      "5910fd1d5d2856ec9096095545cd9eff2b9f2250ae3e11c5814bca0695c9bb9f"
     ],
     "planet.regions.1.runtime.runtime.factories.2": [
-      14592,
-      "21677ded268539a6719ea999541280169e074f6edcd231182892e7c9a7c94ec6"
+      14623,
+      "aefe1fb1bb0bf9b0a2420d42bc877a72e4e33109da7548f3ef30a61534768bf7"
     ],
     "planet.regions.1.runtime.runtime.factories.2.brine_purification": [
       698,
@@ -1787,12 +1787,12 @@
       "d4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35"
     ],
     "planet.regions.1.runtime.runtime.factories.2.merchant_last": [
-      90,
-      "90d2652c7d76def0ee90f9f286898af01df73e4e795efcaf9076b2a35a1d6d23"
+      121,
+      "e9e66dd83262d846c7d1a11ddb7022c6a65bf8b24600c8320d06b49a98fb1bff"
     ],
     "planet.regions.1.runtime.runtime.factories.2.merchant_last.ammonia": [
-      78,
-      "32563c5afe4a027a9b8f51eba02863dd1aa927b56e20970ad49b343a6eadd9be"
+      109,
+      "dca759d61df43a580ea7b591853d0186746e56d257ad41a5028af1c53e98b0cc"
     ],
     "planet.regions.1.runtime.runtime.factories.2.method": [
       9,
@@ -1903,8 +1903,8 @@
       "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
     ],
     "planet.regions.1.runtime.runtime.factories.4": [
-      10787,
-      "bc3d3b847df4c3f4187f22425822ff0548597e09c452b13787e4183b7c8e0394"
+      10819,
+      "bb26c08803ea289b5483a02be026074b6ca8f16f793cd9e3f02854ca1653ba0d"
     ],
     "planet.regions.1.runtime.runtime.factories.4.byproducts": [
       2,
@@ -1975,12 +1975,12 @@
       "4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a"
     ],
     "planet.regions.1.runtime.runtime.factories.4.merchant_last": [
-      101,
-      "7d811b2050af055a50ffb51fa5f31e6f4157fae8229ba712c98d9ff8a2c84fee"
+      133,
+      "4a33908a7831c570281f35c3e56ab49cf3f66808deee8b2eed16bcb9fc3847cd"
     ],
     "planet.regions.1.runtime.runtime.factories.4.merchant_last.sulfuric_acid": [
-      83,
-      "e3da19fe22d563f710b3e85c6248cd53ffb1cf5c4282e4b8f67f740e857add06"
+      115,
+      "98c94e854a034cd56549eb20e3905400dc74b657101e5bba10b8f8f242d0922e"
     ],
     "planet.regions.1.runtime.runtime.factories.4.method": [
       9,
@@ -2095,8 +2095,8 @@
       "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
     ],
     "planet.regions.1.runtime.runtime.factories.6": [
-      14592,
-      "70a20e8b0c1dd999b51dc7945cdc80b9d3b6a24f7d22529c836a62997246fcf7"
+      14623,
+      "c130c0e27300d2de48e5ce607c32dba3a09f0298cb93fcb97a202fec63d5fcbf"
     ],
     "planet.regions.1.runtime.runtime.factories.6.brine_purification": [
       698,
@@ -2191,12 +2191,12 @@
       "e7f6c011776e8db7cd330b54174fd76f7d0216b612387a5ffcfb81e6f0919683"
     ],
     "planet.regions.1.runtime.runtime.factories.6.merchant_last": [
-      90,
-      "90d2652c7d76def0ee90f9f286898af01df73e4e795efcaf9076b2a35a1d6d23"
+      121,
+      "e9e66dd83262d846c7d1a11ddb7022c6a65bf8b24600c8320d06b49a98fb1bff"
     ],
     "planet.regions.1.runtime.runtime.factories.6.merchant_last.ammonia": [
-      78,
-      "32563c5afe4a027a9b8f51eba02863dd1aa927b56e20970ad49b343a6eadd9be"
+      109,
+      "dca759d61df43a580ea7b591853d0186746e56d257ad41a5028af1c53e98b0cc"
     ],
     "planet.regions.1.runtime.runtime.factories.6.method": [
       9,
@@ -2631,20 +2631,20 @@
       "d4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35"
     ],
     "planet.regions.2": [
-      3325544,
-      "28184f63568b04c330823a8f7abb9bbbd7dd334adbde48e15755d5a0f09c7a7a"
+      3325638,
+      "5db22bc9492da5867298d8bf86123f39c2846756f14b10cc9912ac8fe73edddd"
     ],
     "planet.regions.2.number": [
       1,
       "d4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35"
     ],
     "planet.regions.2.runtime": [
-      2190772,
-      "a326b6107083d2b329d65d2c9dc5fa18ea2f13004b929c7640c63b5d1e0e2324"
+      2190866,
+      "fe149a60f7f8d47848f3fad0b43dac378040ef82532889fa8f1177bb1d311621"
     ],
     "planet.regions.2.runtime.runtime": [
-      2190748,
-      "edd2e638b522fc11e7e5b52a5dd575caed9c8bf8974d64caf14127bf57e11007"
+      2190842,
+      "bf367df1aa1fcdfc0225acbc5043886211e17ee404d0e782d784afcb0eedf1ae"
     ],
     "planet.regions.2.runtime.runtime.day": [
       3,
@@ -2735,12 +2735,12 @@
       "204a0c35db66ddcda1a43de3b3dd22f69bf4cc01ddb96c984e4c2ec204243789"
     ],
     "planet.regions.2.runtime.runtime.factories": [
-      50702,
-      "3dd10362ae59d29f928190696c8a590fed027250e058c7105825ddaf59a049e1"
+      50796,
+      "892efa64f09983037b66f45ab3cdeac63be2941d972f9d02935ae9e1f59b7770"
     ],
     "planet.regions.2.runtime.runtime.factories.2": [
-      18349,
-      "072df9aa40613d067af1b6c3fded25067342e68d05e6bb136b862fecacd9c665"
+      18380,
+      "ec632ca6c4eaef001b177a131b30ae2097503e0cf61c054b29f47f9275dc4e1e"
     ],
     "planet.regions.2.runtime.runtime.factories.2.brine_purification": [
       588,
@@ -2835,12 +2835,12 @@
       "d4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35"
     ],
     "planet.regions.2.runtime.runtime.factories.2.merchant_last": [
-      90,
-      "a9fb998e677323ac5f234c3c936eea4b6b8ef43c6ee978c0b9ad59d70802b1ac"
+      121,
+      "62262fde44510df322522c2172613dd5ca28cc298d2f43ac40086ab73c7ff965"
     ],
     "planet.regions.2.runtime.runtime.factories.2.merchant_last.ammonia": [
-      78,
-      "0fd4a87b82c2ca604ec887ca2b0b5aa4c93129f5ff355688f3f415e9143cdf1c"
+      109,
+      "e2498ef84b002510354b6e75c0657dcf23a08080e50d5d520238ea38b451226a"
     ],
     "planet.regions.2.runtime.runtime.factories.2.method": [
       9,
@@ -2951,8 +2951,8 @@
       "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
     ],
     "planet.regions.2.runtime.runtime.factories.4": [
-      13988,
-      "e729828b307a6c0cd45c971046e6b290cca8671f5fbe1a35340a75c6de65251f"
+      14020,
+      "4b6892222602a878a510a724bb88c95f70c6d22643f04f165f86838bed8637d3"
     ],
     "planet.regions.2.runtime.runtime.factories.4.byproducts": [
       2,
@@ -3023,12 +3023,12 @@
       "4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a"
     ],
     "planet.regions.2.runtime.runtime.factories.4.merchant_last": [
-      101,
-      "f8d2ac265dd6402fb64e48ad0f76806a5af93da099900a0b16614022fe177fd1"
+      133,
+      "5db10d1422063526906a3054780a0178960c52505631777d18b45fa6dc31a929"
     ],
     "planet.regions.2.runtime.runtime.factories.4.merchant_last.sulfuric_acid": [
-      83,
-      "a976884e36f597cbeae07198b5cfcd692301a06c2b3cd8d44f0de5d11f661bab"
+      115,
+      "a77e664c16d1a3c63e45cfaf07f0997cc2b8bdf911d0db17cc9f6812f4ff44da"
     ],
     "planet.regions.2.runtime.runtime.factories.4.method": [
       9,
@@ -3143,8 +3143,8 @@
       "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
     ],
     "planet.regions.2.runtime.runtime.factories.6": [
-      18349,
-      "7b3dbab82fd17bcb7cd4cd9299c8bbf35c38245fbb4620f5210912977064bbb5"
+      18380,
+      "0aeb3a72da1a721aab12e430ebddaff9faebb71c9680548203abe9b8aa85c50c"
     ],
     "planet.regions.2.runtime.runtime.factories.6.brine_purification": [
       588,
@@ -3239,12 +3239,12 @@
       "e7f6c011776e8db7cd330b54174fd76f7d0216b612387a5ffcfb81e6f0919683"
     ],
     "planet.regions.2.runtime.runtime.factories.6.merchant_last": [
-      90,
-      "a9fb998e677323ac5f234c3c936eea4b6b8ef43c6ee978c0b9ad59d70802b1ac"
+      121,
+      "62262fde44510df322522c2172613dd5ca28cc298d2f43ac40086ab73c7ff965"
     ],
     "planet.regions.2.runtime.runtime.factories.6.merchant_last.ammonia": [
-      78,
-      "0fd4a87b82c2ca604ec887ca2b0b5aa4c93129f5ff355688f3f415e9143cdf1c"
+      109,
+      "e2498ef84b002510354b6e75c0657dcf23a08080e50d5d520238ea38b451226a"
     ],
     "planet.regions.2.runtime.runtime.factories.6.method": [
       9,
@@ -3959,20 +3959,20 @@
       "d4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35"
     ],
     "planet.regions.3": [
-      4070134,
-      "338dc2bc6ec231e62e6a1b113276a400ca3ec468926b9b61f6b9a62e0ecc9094"
+      4070228,
+      "e0e3a2f2ad53a23e2db6b14aa4038cedbc44d89a7fc0d4a5dbdff4bcfc8b0b0c"
     ],
     "planet.regions.3.number": [
       1,
       "4e07408562bedb8b60ce05c1decfe3ad16b72230967de01f640b7e4729b49fce"
     ],
     "planet.regions.3.runtime": [
-      2908462,
-      "a10af99820bf1ebe4264c100cb4ae63c4ff8f337ca2c37e0868b618908113449"
+      2908556,
+      "51426ccbd737ac0d57c3d5fabd02f31a953738238615a278363d5e91a286721d"
     ],
     "planet.regions.3.runtime.runtime": [
-      2908438,
-      "c3e25ac6e1056b3a1472e901aba28f6cd57a7efff21fadfe154730ee0e978451"
+      2908532,
+      "d2fb3d8d1d795a0e83bfaec3bf3492086ec53d438e6dab0a896e7496380f4917"
     ],
     "planet.regions.3.runtime.runtime.day": [
       3,
@@ -4063,12 +4063,12 @@
       "acc0c57d74e7c456a13ee03553985559c0beaf43baa57d602cb067265ec94792"
     ],
     "planet.regions.3.runtime.runtime.factories": [
-      41600,
-      "805ef106c528ec11cb31bd44403bc8db95f0c26a007e71a97668ae9aeb9f7320"
+      41694,
+      "e27e8b6e58e29c36b5fac26da41020901becac7679b9fe3bd0c0a9a2e2967afc"
     ],
     "planet.regions.3.runtime.runtime.factories.2": [
-      15399,
-      "7f8f94ac53bd123095ac6679954e98c3ad17af6438d79ed102700c3460afc654"
+      15430,
+      "fb0e20b1b7b54d4dfe5804ca529a3362d996f45a26d1847e73a5e6d6c374f02c"
     ],
     "planet.regions.3.runtime.runtime.factories.2.brine_purification": [
       700,
@@ -4163,12 +4163,12 @@
       "d4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35"
     ],
     "planet.regions.3.runtime.runtime.factories.2.merchant_last": [
-      90,
-      "a40501c9cc47c3db57f2311401cfa27d3f9e639dec0683d8662cd4d5dfaa78ae"
+      121,
+      "e29f41b675465011b7267cd8a7a3c829a260374b1bf69e58aa4bfd68c9198c0b"
     ],
     "planet.regions.3.runtime.runtime.factories.2.merchant_last.ammonia": [
-      78,
-      "d1f8d2ab1ef8958cfb92b236285cc0f875de0b4cac5a476d2556a5000b4812b2"
+      109,
+      "3416322627c127ee6f1ab06e0f662a282f12ff299d914788c68e0d23f61e2409"
     ],
     "planet.regions.3.runtime.runtime.factories.2.method": [
       9,
@@ -4279,8 +4279,8 @@
       "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
     ],
     "planet.regions.3.runtime.runtime.factories.4": [
-      10786,
-      "963be0f81a105a5da7e8b137f85b44f58084d32746207d4e546a0f76d25b1cf7"
+      10818,
+      "3c87e050f2b41166de4f3e9d097424610508f7ffb5ab580640bbe4540a59da3e"
     ],
     "planet.regions.3.runtime.runtime.factories.4.byproducts": [
       2,
@@ -4351,12 +4351,12 @@
       "4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a"
     ],
     "planet.regions.3.runtime.runtime.factories.4.merchant_last": [
-      91,
-      "2216f54974919405677d9ae36d3e92840ad6a2627fd3683acf3d0850a4ca623b"
+      123,
+      "ef62e2796e60b5112435550b8b135d5dd58854f7f876aeb28ab9b7c20a26048e"
     ],
     "planet.regions.3.runtime.runtime.factories.4.merchant_last.sulfuric_acid": [
-      73,
-      "bbcdc542073601384cde45e841b3959db0ceb5e8832a5885a00d2da01fdb67fa"
+      105,
+      "e2ef5c6ce20d693a21fa196b3bc4b7b8be77edbdc9cd9e2cc882dabd08da5c96"
     ],
     "planet.regions.3.runtime.runtime.factories.4.method": [
       9,
@@ -4471,8 +4471,8 @@
       "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
     ],
     "planet.regions.3.runtime.runtime.factories.6": [
-      15399,
-      "af583127c4fa9e03fe287f079efb241c6000de31aac7449cc78fc7c0998f63d7"
+      15430,
+      "66cb5750f2c0fecedc7e2b7f134f16efbe413fdce81912bd37dac9f4663c2611"
     ],
     "planet.regions.3.runtime.runtime.factories.6.brine_purification": [
       700,
@@ -4567,12 +4567,12 @@
       "e7f6c011776e8db7cd330b54174fd76f7d0216b612387a5ffcfb81e6f0919683"
     ],
     "planet.regions.3.runtime.runtime.factories.6.merchant_last": [
-      90,
-      "a40501c9cc47c3db57f2311401cfa27d3f9e639dec0683d8662cd4d5dfaa78ae"
+      121,
+      "e29f41b675465011b7267cd8a7a3c829a260374b1bf69e58aa4bfd68c9198c0b"
     ],
     "planet.regions.3.runtime.runtime.factories.6.merchant_last.ammonia": [
-      78,
-      "d1f8d2ab1ef8958cfb92b236285cc0f875de0b4cac5a476d2556a5000b4812b2"
+      109,
+      "3416322627c127ee6f1ab06e0f662a282f12ff299d914788c68e0d23f61e2409"
     ],
     "planet.regions.3.runtime.runtime.factories.6.method": [
       9,
@@ -6255,6 +6255,6 @@
       "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b"
     ]
   },
-  "revision": "ECON2b-1 merchant chemical markets: the economy's adoption, purchases and acid money, and each soda works' record of them",
+  "revision": "ECON2b-2 each soda works' merchant record keeps the price before the silver was rounded up",
   "scenario": "W4 six regions; same seed/config,33 measured days"
 }

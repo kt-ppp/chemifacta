@@ -577,6 +577,11 @@ pub(crate) fn industry_view(
                 "operating_cost_per_day":factory.operating_silver_per_day,"inputs":inputs,"emissions":emissions,
                 // ECON2b-2: what the works last paid the merchant market.
                 "merchant_purchases":merchant_purchases_view(factory),
+                // HP1d: where the makeup ammonia came from on its last day.
+                "ammonia_makeup":factory.ammonia_makeup.map(|m| json!({
+                    "warehouse_kg": m.warehouse_micrograms as f64 / 1e9,
+                    "merchant_kg": m.merchant_micrograms as f64 / 1e9,
+                })),
                 "size":factory.size,"capacity_factor":factory.capacity_factor,
                 "ammonia_recovery_conditions":factory.ammonia_recovery_conditions,
                 "purification_active":purification_active,"purification_settings":purification_settings,

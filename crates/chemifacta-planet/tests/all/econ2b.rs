@@ -140,6 +140,11 @@ fn the_works_buy_in_factory_order_and_pay_the_integral() {
         for r in [a, b] {
             let lot = book.buy(ACID, r.micrograms as f64 / 1e9).unwrap();
             assert_eq!(r.silver, lot.silver.ceil() as u64, "{r:?} {lot:?}");
+            // ECON2b-2: the average shown is the price before the rounding up.
+            assert!(
+                (r.silver_per_kg() - lot.silver_per_kg).abs() < 1e-5,
+                "{r:?}"
+            );
             let outside = (lot.outside_kg * 1e9).round() as u64;
             assert_eq!(r.outside_micrograms, outside.min(r.micrograms));
         }
@@ -203,6 +208,38 @@ fn an_ammonia_works_pays_the_old_price_for_its_makeup() {
         booked(world.economy(), world.today(), Material::Ammonia),
         r.silver as i64
     );
+    // ECON2b-2: shown at the price before the silver was rounded up.
+    assert!(
+        (r.silver_per_kg() - 692.4).abs() < 1e-3,
+        "{}",
+        r.silver_per_kg()
+    );
+    assert!(r.silver as f64 / (r.micrograms as f64 / 1e9) > 692.4);
+    // A record saved before that price was kept (ECON2b-1) loads and saves
+    // as it was, and gives the silver paid per kg.
+    let mut old: Value = serde_json::from_slice(&world.save_json().unwrap()).unwrap();
+    strip_quoted(&mut old);
+    let old = serde_json::to_vec(&old).unwrap();
+    let loaded = World::load_json(&old).unwrap();
+    let kept = record(&loaded, works, MerchantChemical::Ammonia).unwrap();
+    assert_eq!(kept.quoted_microsilver, 0);
+    assert_eq!(
+        kept.silver_per_kg(),
+        r.silver as f64 / (r.micrograms as f64 / 1e9)
+    );
+    let again: Value = serde_json::from_slice(&loaded.save_json().unwrap()).unwrap();
+    assert_eq!(again, serde_json::from_slice::<Value>(&old).unwrap());
+}
+
+fn strip_quoted(value: &mut Value) {
+    match value {
+        Value::Object(map) => {
+            map.remove("quoted_microsilver");
+            map.values_mut().for_each(strip_quoted);
+        }
+        Value::Array(list) => list.iter_mut().for_each(strip_quoted),
+        _ => {}
+    }
 }
 
 #[test]

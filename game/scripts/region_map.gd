@@ -513,8 +513,10 @@ func _draw_reports() -> void:
 		if _on_map(pos):
 			var kind := str((works as Dictionary).get("kind", ""))
 			# ELEC2d: a power house stands in its loads' cell: its ☆ moves
-			# aside so both marks show.
+			# aside so both marks show. HP1d: an ammonia works stands in its
+			# electrolysis works' cell: its ⬡ moves to the other side.
 			var shift := Vector2(-15, -9) if kind == "power_house" and _shares_point(pos) else Vector2.ZERO
+			if kind == "ammonia_works" and _shares_cell(pos, "chlor_alkali_works"): shift = Vector2(15, -9)
 			_draw_works_mark(_screen(pos) + shift, kind)
 	_draw_petroleum()
 
@@ -639,6 +641,15 @@ func _shares_point(pos: Vector2) -> bool:
 	return false
 
 
+## HP1d: a works of `kind` within a 250 m terrain cell of `pos` (at most
+## the cell's diagonal away).
+func _shares_cell(pos: Vector2, kind: String) -> bool:
+	for works: Variant in _data.get("works", []):
+		if str((works as Dictionary).get("kind", "")) == kind and _position(works).distance_to(pos) < 354.0:
+			return true
+	return false
+
+
 ## MET1d-1.1: a works' mark beside the mines' ◇: △ logging camp, □ charcoal
 ## kiln, ◆ coke ovens, ▲ blast furnace (MET1d-2) (accent colour, dark edge as
 ## the ◇).
@@ -668,6 +679,14 @@ func _draw_works_mark(center: Vector2, kind: String) -> void:
 			star.append(center + Vector2.from_angle(-PI / 2.0 + PI * index / 5.0) * radius)
 		draw_polyline(star, Color("11151B"), 4.5, true)
 		draw_polyline(star, ACCENT, 1.6, true)
+		return
+	if kind == "ammonia_works":
+		# HP1d: ⬡ ammonia synthesis works (a hexagon).
+		var hexagon := PackedVector2Array()
+		for index in range(7):
+			hexagon.append(center + Vector2.from_angle(-PI / 2.0 + TAU * index / 6.0) * 8.0)
+		draw_polyline(hexagon, Color("11151B"), 5.0, true)
+		draw_polyline(hexagon, ACCENT, 2.0, true)
 		return
 	if kind == "chlor_alkali_works":
 		# ELEC2d: ◈ salt electrolysis works (a ◇ around a small ◆; ◇ alone is a

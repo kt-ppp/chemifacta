@@ -110,7 +110,7 @@ func _find_site_for_works(session: RefCounted, reg: int, near: Vector2, exclude:
 			continue
 		var q: Dictionary
 		if kind == "ammonium_sulfate_works":
-			q = session.call("quote_ammonium_sulfate_works_in", region.session, reg, roundi(pos.x), roundi(pos.y), 1.0, "coal")
+			q = session.call("quote_ammonium_sulfate_works_in", region.session, reg, roundi(pos.x), roundi(pos.y), 1.0, "coal", "liquor")
 		else:
 			q = session.call("quote_works_in", region.session, reg, kind, roundi(pos.x), roundi(pos.y), 10.0, -1)
 		if q.get("ok", false):
@@ -280,7 +280,7 @@ func run() -> void:
 	var built_as: Dictionary = wpanel.build()
 	if not check(built_as.get("ok", false), "build AS works via WorksPanel: " + JSON.stringify(built_as.get("error", {}))): finish(); return
 	var as_id := int(built_as.works_id)
-	check(tr("works.legend").ends_with("▷ " + tr("works.name.ammonium_sulfate_works") + "　☆ " + tr("works.name.power_house") + "　◈ " + tr("works.name.chlor_alkali_works")), "legend ends with ▷ AS works and the ELEC2d marks")
+	check(tr("works.legend").ends_with("▷ " + tr("works.name.ammonium_sulfate_works") + "　☆ " + tr("works.name.power_house") + "　◈ " + tr("works.name.chlor_alkali_works") + "　⬡ " + tr("works.name.ammonia_works")), "legend ends with ▷ AS works and the ELEC2d marks")
 	clean(map_view, "region_map after building AS works")
 
 	# Advance until shipped R1 sulfuric acid reaches R3 AND AS works crystallizes (NH4)2SO4!

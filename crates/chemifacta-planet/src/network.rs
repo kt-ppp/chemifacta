@@ -46,7 +46,10 @@ pub fn physical_cargo(cargo: &str) -> &str {
         "hematite_ore" | "charcoal" | "coke" | "pig_iron" | "wood" | "river_sand" | "mud_scum"
         | "phosphate_rock" | "bone_ash" | "superphosphate" | "ammonium_sulfate" => "coal",
         "hydrochloric_acid" => "recovered_hydrochloric_acid",
-        "tallow" | "coconut_oil" | "caustic_liquor" | "caustic_soda" | "crude_glycerin" => "water",
+        // HP1d: liquid ammonia in its pressure vessels is carried as a
+        // liquid [simplification].
+        "tallow" | "coconut_oil" | "caustic_liquor" | "caustic_soda" | "crude_glycerin"
+        | "liquid_ammonia" => "water",
         "soap" | "quicklime" | "bleaching_powder" | "slaked_lime" => "soda_ash",
         other => other,
     }

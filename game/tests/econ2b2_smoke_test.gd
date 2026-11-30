@@ -123,7 +123,8 @@ func run() -> void:
 
 
 ## 1. The city market of a new game: both chemicals' incumbents and outside
-## supply; the sale and outside notes under the acid only.
+## supply; the sale and outside notes under the acid only, and HP1d.1's note
+## on the ammonia's few buyers.
 func market_rows() -> void:
 	await screen("region_map")
 	var inventory: VBoxContainer = current_scene.inventory
@@ -144,6 +145,7 @@ func market_rows() -> void:
 		check(text_of(inventory, "AcidMarketNote_" + key) == tr("regional_inventory.soda_market." + key), "acid " + key)
 	for name: String in ["AmmoniaMarketNote_note_day", "AmmoniaMarketNote_note_incumbents", "AmmoniaMarketNote_note_outside"]:
 		check(inventory.find_child(name, true, false) == null, "no sale note under ammonia: " + name)
+	check(text_of(inventory, "AmmoniaMarketNote_note_buyers") == tr("regional_inventory.ammonia_market.note_buyers"), "the ammonia's few buyers note")
 	var count := 0
 	for child in inventory.warehouse_rows.get_children():
 		if str(child.name) == "AcidIncumbentsTitle" or str(child.name) == "AmmoniaIncumbentsTitle": count += 1
@@ -178,9 +180,9 @@ func factory_averages() -> void:
 		var price := float(purchases[0].silver_per_kg)
 		var outside := float(purchases[0].outside_share)
 		if code == "ammonia":
-			# N1: the imported sal ammoniac meets every purchase at 692.4; each
-			# lot's silver is rounded up, so the average paid is a little above.
-			check(price >= 692.4 and price < 693.4, "ammonia price %f" % price)
+			# N1: the imported sal ammoniac meets every purchase at 692.4, shown
+			# before each lot's silver is rounded up (to the µsilver per lot).
+			check(absf(price - 692.4) < 1e-3, "ammonia price %f" % price)
 			check(is_equal_approx(outside, 1.0), "ammonia all from outside")
 		else:
 			check(price > 30.75 and price < 84.56, "acid price %f" % price)

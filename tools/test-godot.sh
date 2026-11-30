@@ -46,7 +46,7 @@ VALID_SUITES=(
   process-shutdown-scene-switch process-shutdown-app-quit
   region location sandbox m14 sx1 ops1 t1b
   r1 r2 ch1c1 ch1c2 ch1c2_1 r3b r3c p4a p4b p4c mine1b w2 w3
-  name1 ui1 proc4c proc5c guide1 ui2 acid2d1 acid2d2 elec2d pet1b econ2b2
+  name1 ui1 proc4c proc5c guide1 ui2 acid2d1 acid2d2 elec2d pet1b econ2b2 hp1d
 )
 
 if (( LIST_ONLY )); then
@@ -221,3 +221,4 @@ run_suite acid2d2       'ACID2D2 PASS'      acid2d2-data 600 res://tests/acid2d2
 run_suite elec2d        'ELEC2D PASS'       elec2d-data  600 res://tests/elec2d_smoke_test.gd
 run_suite pet1b         'PET1B PASS'        pet1b-data  120 res://tests/pet1b_panel_test.gd
 run_suite econ2b2       'ECON2B2 PASS'      econ2b2-data 600 res://tests/econ2b2_smoke_test.gd
+run_suite hp1d          'HP1D PASS'         hp1d-data    900 res://tests/hp1d_smoke_test.gd

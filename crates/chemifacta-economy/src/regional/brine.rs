@@ -42,6 +42,20 @@ pub(super) fn canonical_brine_stock(stock: &Stock) -> Result<Stock> {
     ensure(mass(stock)? == mass(&out)?, "raw ion representation mass")?;
     Ok(out)
 }
+/// HP1d.1: a brine source as the ammonia process takes it, without the
+/// dissolved species it has no data for (e.g. SO2(aq) from a kiln's flue
+/// gas), which the daily intake passes back with the rest of the water
+/// without reacting them (CER1d, question 3 case B) [simplification: their
+/// reaction with the brine's ammonia is a trace and not counted]. A source
+/// holding only species the process knows is returned unchanged.
+fn process_source(liquor: &Stock) -> Result<Stock> {
+    let (_, passed) = process_takes(&canonical_brine_stock(liquor)?)?;
+    let mut taken = liquor.clone();
+    if !passed.entries().is_empty() {
+        subtract(&mut taken, &passed)?;
+    }
+    Ok(taken)
+}
 /// Net charge (C) of a stock's dissolved species at the integer boundary.
 pub(super) fn stock_charge_c(stock: &Stock) -> Result<f64> {
     let model = process_model()?;
@@ -461,13 +475,18 @@ impl RegionalIndustry {
     /// caller-selected `PurificationSettings`. Keeps composition private to
     /// the simulation boundary. SALT1b-2 (decision 4a): the lake's drawable
     /// liquor at the boundary (`region` gives the lake's temperature).
+    /// HP1d.1: CER1d's intake rule for the design too (`process_source`), so
+    /// a works can be built where flue gas has already reached the water.
     pub fn source_brine_design_with(
         &self,
         region: &Region,
         conditions: PurificationSettings,
     ) -> Result<BrinePurificationDesign> {
         conditions.validate().map_err(error)?;
-        design_from_stock(&self.lake_brine_view(region)?.liquor, conditions)
+        design_from_stock(
+            &process_source(&self.lake_brine_view(region)?.liquor)?,
+            conditions,
+        )
     }
     /// Recompute future templates only. No money or historical observation is
     /// changed, no impurity is retroactively added to a pure-salt shipment.

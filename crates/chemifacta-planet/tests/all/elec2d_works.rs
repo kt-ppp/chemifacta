@@ -70,7 +70,7 @@ fn deposit(world: &World, n: RegionNumber, mineral: Mineral) -> (DepositId, Posi
     (d.id, d.position)
 }
 
-fn city_node(world: &World, n: RegionNumber) -> chemifacta_logistics::NodeId {
+pub(crate) fn city_node(world: &World, n: RegionNumber) -> chemifacta_logistics::NodeId {
     let s = world.region(n).unwrap();
     let city = s.region().truth().cities()[0].position;
     s.industry()
@@ -83,7 +83,7 @@ fn city_node(world: &World, n: RegionNumber) -> chemifacta_logistics::NodeId {
 }
 
 /// The site candidate with the most river water (ties by node id).
-fn wet_site(world: &World, n: RegionNumber) -> Position {
+pub(crate) fn wet_site(world: &World, n: RegionNumber) -> Position {
     let s = world.region(n).unwrap();
     let env = s.industry().environment();
     let grid = env.world_grid().unwrap();
@@ -101,7 +101,7 @@ fn wet_site(world: &World, n: RegionNumber) -> Position {
         .2
 }
 
-fn audits(world: &World) {
+pub(crate) fn audits(world: &World) {
     let planet = world.conservation_audit().unwrap();
     assert!(planet.balanced, "planet audit unbalanced");
     for s in world.regions().values() {
@@ -114,7 +114,7 @@ fn audits(world: &World) {
     }
 }
 
-fn item_kg(world: &World, n: RegionNumber, item: &str) -> f64 {
+pub(crate) fn item_kg(world: &World, n: RegionNumber, item: &str) -> f64 {
     world
         .region(n)
         .unwrap()
@@ -123,15 +123,15 @@ fn item_kg(world: &World, n: RegionNumber, item: &str) -> f64 {
         .unwrap()
 }
 
-fn works_of(world: &World, n: RegionNumber, id: u64) -> works::Works {
+pub(crate) fn works_of(world: &World, n: RegionNumber, id: u64) -> works::Works {
     world.region(n).unwrap().industry().works()[&id].clone()
 }
 
-struct Chains {
+pub(crate) struct Chains {
     mines: Vec<(RegionNumber, u64)>,
 }
 
-fn step(world: &mut World, chains: &Chains) {
+pub(crate) fn step(world: &mut World, chains: &Chains) {
     for &(r, id) in &chains.mines {
         world
             .with_region(r, |_, industry, _| {
@@ -148,7 +148,7 @@ fn step(world: &mut World, chains: &Chains) {
 
 /// Salt shipped from a home saltworks to region 2, coal and limestone mined
 /// there and a lime kiln.
-fn supplies() -> (World, Chains) {
+pub(crate) fn supplies() -> (World, Chains) {
     let mut world = setup_world();
     let salt_node = city_node(&world, HOME_REGION);
     let salt_factory = world

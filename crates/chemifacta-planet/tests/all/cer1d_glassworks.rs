@@ -694,6 +694,99 @@ fn a_kilns_so2_in_a_soda_factorys_water_returns_upstream() {
     assert!(world.region(2).unwrap().industry().factories()[&factory].produced_days > 20);
 }
 
+/// HP1d.1: the other order — the kiln's SO2 is already in the sea when the
+/// ammonia works is built (its brine design used to include SO2(aq), which
+/// the process has no data for, so building failed). The design leaves the
+/// SO2 out, the daily intake passes it back, and the accounts close.
+#[test]
+fn a_soda_factory_is_built_where_a_kilns_so2_is_already_in_the_water() {
+    use chemifacta_economy::regional::FactorySize;
+    use chemifacta_process::soda::{SodaRoute, SodaSettings};
+    let mut world = planet(&[2]);
+    let mines = lime_and_coal(&mut world, 2, 12_000_000);
+    let at = city(&world, 2);
+    world
+        .build_kiln_works(
+            2,
+            WorksKind::LimeKiln,
+            at,
+            10_000_000,
+            None,
+            None,
+            Some(KilnForm::Lime(KilnFuel::Coal)),
+        )
+        .unwrap();
+    let so2 = chemifacta_environment::Chemical::new("SO2", chemifacta_environment::Phase::Aqueous)
+        .unwrap();
+    let lake_so2 = |world: &World| {
+        let env = world.region(2).unwrap().industry().environment();
+        let node = env.lake_node().unwrap();
+        env.water_node_stock(node).unwrap().mass(&so2).0
+    };
+    for _ in 0..40 {
+        move_yards(&mut world, 2, &mines);
+        world.advance_day().unwrap();
+        audits(&world);
+        if lake_so2(&world) > 0 {
+            break;
+        }
+    }
+    assert!(lake_so2(&world) > 0, "the kiln's SO2 reached the sea");
+    let node = crate::support::city_node(&world, 2);
+    let factory = world
+        .build_factory(
+            2,
+            node,
+            SodaRoute::Solvay,
+            SodaSettings::default(),
+            FactorySize::Pilot,
+            1.0,
+        )
+        .unwrap();
+    let design = world.region(2).unwrap().industry().factories()[&factory]
+        .brine_purification
+        .clone()
+        .unwrap();
+    assert!(
+        !design
+            .extra_components_kg_per_kg_nacl
+            .keys()
+            .any(|k| k.starts_with("SO2@")),
+        "{design:?}"
+    );
+    let mut bypassed = 0u128;
+    for _ in 0..40 {
+        move_yards(&mut world, 2, &mines);
+        let report = world.advance_day().unwrap();
+        if let Some(day) = report
+            .regions
+            .get(&2)
+            .and_then(|r| r.factories.get(&factory))
+        {
+            for feed in &day.feeds {
+                for (formula, ug) in &feed.bypassed {
+                    assert_eq!(formula, so2.formula(), "only SO2(aq) is passed back");
+                    bypassed += ug;
+                }
+            }
+        }
+        audits(&world);
+        let state = world.region(2).unwrap();
+        assert!(
+            state
+                .industry()
+                .environment()
+                .full_conservation_audit()
+                .unwrap()
+                .balanced
+        );
+        let held = &state.industry().factories()[&factory];
+        assert!(held.feeds.iter().all(|f| f.stock.mass(&so2).0 == 0));
+    }
+    assert!(bypassed > 0, "the intake passed SO2 back");
+    assert!(world.region(2).unwrap().industry().factories()[&factory].produced_days > 20);
+}
+
 /// The same with the coke ovens' SO2 (MET1d-1): region 3's main seam coked
 /// at the city by a Solvay factory drawing the region's water.
 #[test]

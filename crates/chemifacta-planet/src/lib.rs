@@ -3,6 +3,7 @@
 //! Holds no display text: screen wording is chosen by keys and error variants.
 #![forbid(unsafe_code)]
 
+mod ammonia_site;
 mod config;
 mod elec_site;
 mod fertilizer_site;
@@ -14,6 +15,7 @@ mod petroleum;
 mod soap_site;
 mod world;
 
+pub use ammonia_site::*;
 pub use config::*;
 pub use elec_site::*;
 pub use fertilizer_site::*;

@@ -9,7 +9,9 @@
 //! - equilibrium and iron-catalyst kinetics with water poisoning
 //!   ([`synthesis`]);
 //! - ammonia condensed from the gas ([`separation`]) and the recycle loop
-//!   with purge and leaks ([`synthesis_loop`]).
+//!   with purge and leaks ([`synthesis_loop`]);
+//! - HP1d: the ammonia works' flows per mole of electrolysis hydrogen
+//!   ([`plant`]).
 //!
 //! No research flag changes whether anything reacts: research changes which
 //! catalyst and apparatus the player has. Amounts are moles, SI units
@@ -19,6 +21,7 @@
 pub mod compression;
 pub mod eos;
 pub mod params;
+pub mod plant;
 pub mod purification;
 pub mod separation;
 pub mod synthesis;
