@@ -271,6 +271,7 @@ mod tests {
             cuts: vec![Cut::Naphtha, Cut::Kerosene],
             receivers: vec!["petroleum-cut-1-1".into(), "petroleum-cut-1-2".into()],
             residue: "petroleum-residue-1-1".into(),
+            slow: false,
         })
         .unwrap();
         let record = lab.record();

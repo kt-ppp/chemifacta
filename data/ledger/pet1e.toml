@@ -1,0 +1,42 @@
+# PET1e ledger records (2026-11-30): the average yields and gravities of slow
+# (destructive) distillation, "cracking", in United States refineries
+# (docs/process/PET1e.md). The same numbers are kept in
+# data/petroleum/refining-tables.toml; a test checks they agree. The source
+# redwood-1913-v2 is listed in pet1c.toml.
+schema_version = 1
+
+[[properties]]
+id = "pet1e.yield.paraffinic_cracking"
+record = "material.crude_oil"
+quantity = "cracking_yield_percent_paraffinic"
+unit = "percent"
+source = "redwood-1913-v2"
+locator = "p. 39 (page image checked)"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [12.0, 75.0, 6.0, 7.0, 1.0, 1.5, 110.0]
+notes = "[crude naphtha, kerosene, residue (low, high), coke (low, high), the kerosene's fire test in degrees F]. The page does not say whether by volume or weight."
+[properties.validity]
+temperature_k = { min = 253.15, max = 1000.0 }
+pressure_pa = { min = 95000.0, max = 105000.0 }
+
+[[properties]]
+id = "pet1e.gravity.paraffinic_cracking"
+record = "material.crude_oil"
+quantity = "gravity_baume_paraffinic_cracking"
+unit = "degree Baume"
+source = "redwood-1913-v2"
+locator = "p. 39"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [45.0, 16.0, 25.0]
+notes = "[kerosene (specific gravity slightly above 0.800), residue (low, high Baume)]."
+[properties.validity]
+temperature_k = { min = 253.15, max = 1000.0 }
+pressure_pa = { min = 95000.0, max = 105000.0 }

@@ -37,6 +37,7 @@ fn refinery_arg(
     burn_naphtha: bool,
     press_wax: bool,
     recover_acid: bool,
+    cracking: bool,
 ) -> Result<RefineryInput, MineRefusal> {
     let refuse = || code_refusal(WorksRefusal::InvalidRefinery);
     let source = match source.to_string().as_str() {
@@ -60,6 +61,7 @@ fn refinery_arg(
         burn_naphtha,
         press_wax,
         recover_acid,
+        cracking,
     })
 }
 
@@ -97,6 +99,7 @@ fn refinery_view(input: &RefineryInput) -> Value {
         "burn_naphtha": input.burn_naphtha,
         "press_wax": input.press_wax,
         "recover_acid": input.recover_acid,
+        "cracking": input.cracking,
     })
 }
 
@@ -135,6 +138,10 @@ pub(super) fn record_extras(v: &mut Value, w: &Works) {
             "spent_soda_kg": r.spent_soda_kg,
             "own_fuel_t": r.own_fuel_kg / 1000.0,
             "off_spec_burnt_kg": r.off_spec_burnt_kg,
+            "cracked": r.cracked,
+            "no_cracking_record": r.no_cracking_record,
+            "cracked_gas_burnt_kg": r.cracked_gas_burnt_kg,
+            "cracked_gas_flared_kg": r.cracked_gas_flared_kg,
             "coal_t": r.coal_kg / 1000.0,
             "chiller_coal_t": r.chiller_coal_kg / 1000.0,
             "water_t": r.water_t,
@@ -279,7 +286,7 @@ fn stage_view(
                     "source": e.source,
                     "source_region": e.source_region,
                     "transit_days": e.transit_days,
-                    "tank": (c.study == PetroleumStudy::LampOil && e.source_region == shown)
+                    "tank": (c.study != PetroleumStudy::ShaleOil && e.source_region == shown)
                         .then(|| wells.get(&e.source))
                         .flatten(),
                     "stored": (e.source_region != shown)
@@ -345,6 +352,7 @@ impl EconomySession {
         burn_naphtha: bool,
         press_wax: bool,
         recover_acid: bool,
+        cracking: bool,
     ) -> VarDictionary {
         works_response((|| {
             let n = region_arg(region)?;
@@ -357,6 +365,7 @@ impl EconomySession {
                 burn_naphtha,
                 press_wax,
                 recover_acid,
+                cracking,
             )?;
             let grams = grams_arg(t_per_day, WorksRefusal::InvalidRefineryRate)?;
             let planet = self.assembled(&world)?;
@@ -386,6 +395,7 @@ impl EconomySession {
         burn_naphtha: bool,
         press_wax: bool,
         recover_acid: bool,
+        cracking: bool,
     ) -> VarDictionary {
         if let Some(refused) = self.refuse_while_busy() {
             return refused;
@@ -401,6 +411,7 @@ impl EconomySession {
                 burn_naphtha,
                 press_wax,
                 recover_acid,
+                cracking,
             )?;
             let grams = grams_arg(t_per_day, WorksRefusal::InvalidRefineryRate)?;
             self.mine_command(world, |planet| {
@@ -427,6 +438,7 @@ impl EconomySession {
         burn_naphtha: bool,
         press_wax: bool,
         recover_acid: bool,
+        cracking: bool,
     ) -> VarDictionary {
         if let Some(refused) = self.refuse_while_busy() {
             return refused;
@@ -442,6 +454,7 @@ impl EconomySession {
                 burn_naphtha,
                 press_wax,
                 recover_acid,
+                cracking,
             )?;
             self.mine_command(world, |planet| {
                 planet.set_refinery(n, id, &input).map_err(works_refusal)?;
@@ -530,8 +543,9 @@ impl EconomySession {
         })())
     }
 
-    /// PET1d 「灯りの油（製油所）」「乾留の粗油（頁岩）」: the location
-    /// comparison off the main thread (`study`: `lamp_oil` or `shale_oil`).
+    /// PET1d 「灯りの油（製油所）」「乾留の粗油（頁岩）」 and PET1e 「灯りの油
+    /// （製油所・分解）」: the location comparison off the main thread (`study`:
+    /// `lamp_oil`, `lamp_oil_cracking` or `shale_oil`).
     #[func]
     fn start_compare_petroleum_in(
         &mut self,
@@ -543,6 +557,7 @@ impl EconomySession {
             let n = region_number(region)?;
             let study = match study.to_string().as_str() {
                 "lamp_oil" => PetroleumStudy::LampOil,
+                "lamp_oil_cracking" => PetroleumStudy::LampOilCracking,
                 "shale_oil" => PetroleumStudy::ShaleOil,
                 other => return Err(format!("unknown study: {other}")),
             };
@@ -559,6 +574,7 @@ impl EconomySession {
             Ok(Box::new(move || {
                 let c = match study {
                     PetroleumStudy::LampOil => planet.compare_lamp_oil_sites(n),
+                    PetroleumStudy::LampOilCracking => planet.compare_cracked_lamp_oil_sites(n),
                     PetroleumStudy::ShaleOil => planet.compare_shale_oil_sites(n),
                 }
                 .map_err(planet_error)?;

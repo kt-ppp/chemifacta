@@ -215,6 +215,13 @@ pub fn press(oil: &PetroleumLot, temperature_k: f64) -> Result<Pressing, RefineE
             && (temperature_k - chill_temperature_k()?).abs() <= s.press.temperature_tolerance_k,
         "press_temperature",
     )?;
+    // PET1e: no record of pressing the paraffin of cracked heavy oil.
+    require(
+        !oil.parts
+            .iter()
+            .any(|p| p.cracked && matches!(p.cut, Cut::Heavy | Cut::Residue)),
+        "cracked_wax",
+    )?;
     require(
         !oil.parts.is_empty() && oil.parts.iter().all(|p| p.cut == Cut::Heavy),
         "not_wax_stock",

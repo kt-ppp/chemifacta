@@ -834,6 +834,9 @@ pub enum Operation {
         cuts: Vec<chemifacta_core::petroleum_refining::Cut>,
         receivers: Vec<String>,
         residue: String,
+        /// PET1e 「ゆっくり蒸留する（分解）」. Omitted when not.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        slow: bool,
     },
     /// PET1c: treat a distillate with sulphuric acid; the sludge goes to
     /// `sludge_to`.

@@ -265,6 +265,7 @@ func _build_controls(parent: Node) -> void:
 		View.add_option(route, tr("location_study.build_controls.nitric_retort"), "nitric_retort")
 		View.add_option(route, tr("location_study.build_controls.nitric_oxidation"), "nitric_oxidation")
 		View.add_option(route, tr("location_study.build_controls.petroleum_lamp_oil"), "petroleum_lamp_oil")
+		View.add_option(route, tr("location_study.build_controls.petroleum_lamp_oil_cracking"), "petroleum_lamp_oil_cracking")
 		View.add_option(route, tr("location_study.build_controls.petroleum_shale_oil"), "petroleum_shale_oil")
 	_build_lead_controls(rows)
 	_build_saltworks_controls(rows)
@@ -639,7 +640,7 @@ func _sync_route() -> void:
 	if nitric_build_button != null: nitric_build_button.visible = nitric
 	if petroleum_build_button != null:
 		petroleum_build_button.visible = oil
-		if oil: petroleum_build_button.text = tr("location_study.build_details.refinery_button") if str(View.value(route)) == "petroleum_lamp_oil" else tr("location_study.build_details.retort_button")
+		if oil: petroleum_build_button.text = tr("location_study.build_details.refinery_button") if lamp_oil_route(View.value(route)) else tr("location_study.build_details.retort_button")
 	if caustic_build_button != null: caustic_build_button.visible = caustic
 	if ammonia_build_button != null: ammonia_build_button.visible = ammonia
 	if iron_build_button != null: iron_build_button.visible = iron
@@ -664,7 +665,7 @@ func _sync_route() -> void:
 		if ammonia: notice.text = tr("location_study.build_ui.notice_ammonia_synthesis")
 		# HP1e-2: no notice of its own; the costs' unit note stands with them.
 		if nitric: notice.text = ""
-		if oil: notice.text = tr("location_study.build_ui.notice_lamp_oil") if str(View.value(route)) == "petroleum_lamp_oil" else tr("location_study.build_ui.notice_shale_oil")
+		if oil: notice.text = tr("location_study.build_ui.notice_lamp_oil") if lamp_oil_route(View.value(route)) else tr("location_study.build_ui.notice_shale_oil")
 		if fert: notice.text = tr("location_study.build_ui.notice_superphosphate") if str(View.value(route)) == "superphosphate" else tr("location_study.build_ui.notice_ammonium_sulfate")
 	if comparison != null: comparison.visible = not (lead or sw)
 	if lead: stage_key = "lead"
@@ -1149,8 +1150,9 @@ func request_nitric_build() -> Dictionary:
 func request_petroleum_build() -> Dictionary:
 	var item := selected()
 	if item.is_empty() or not petroleum_mode(): return {}
-	var lamp := str(View.value(route)) == "petroleum_lamp_oil"
+	var lamp := lamp_oil_route(View.value(route))
 	var request := {"kind": "refinery" if lamp else "shale_retort_works"}
+	if str(View.value(route)) == "petroleum_lamp_oil_cracking": request["cracking"] = true
 	if lamp and item.get("tank") != null: request["tank"] = int(item.tank)
 	elif lamp and item.get("stored") != null: request["stored"] = str(item.stored)
 	RegionWorkspace.selected = Vector2(float(item.x_m), float(item.z_m))
@@ -1315,6 +1317,7 @@ static func iron_stage(view: Dictionary, code: String, unestimated: bool) -> Dic
 				if site.get("tank") != null: item["tank"] = int(site.tank)
 				# PET1d-2.1: or another region's crude, brought.
 				if site.get("stored") != null: item["stored"] = str(site.stored)
+				item["transit_days"] = int(site.get("transit_days", 0))
 				item["other_regions"] = bool(view.get("other_regions", false))
 			var flows := []
 			for leg: Dictionary in site.get("transport", []):
@@ -1518,11 +1521,17 @@ static func nitric_design_text(item: Dictionary) -> String:
 	lines.append("%s · %s" % [t.call("works.nitric.towers") % int(design.towers), t.call("works.nitric.water") % int(design.water_c)])
 	return "\n".join(lines)
 
+## PET1d 「灯りの油（製油所）」 and PET1e 「灯りの油（製油所・分解）」.
+static func lamp_oil_route(code: Variant) -> bool:
+	return str(code).begins_with("petroleum_lamp_oil")
+
 ## PET1d: why a petroleum comparison has no cost.
 static func petroleum_unestimated_text(stage: Dictionary, item: Dictionary) -> String:
 	if str(stage.get("unestimated_reason", "")) == "no_coal":
 		return str(TranslationServer.translate("location_study.petroleum.unestimated_coal"))
-	var key := "location_study.petroleum.unestimated_crude" if str(item.get("route", "")) == "petroleum_lamp_oil" else "location_study.petroleum.unestimated_rock"
+	if str(stage.get("unestimated_reason", "")) == "no_cracking_record":
+		return str(TranslationServer.translate("location_study.petroleum.unestimated_cracking"))
+	var key := "location_study.petroleum.unestimated_crude" if lamp_oil_route(item.get("route", "")) else "location_study.petroleum.unestimated_rock"
 	return str(TranslationServer.translate(key))
 
 
@@ -1532,11 +1541,13 @@ static func petroleum_design_text(item: Dictionary) -> String:
 	var design: Variant = item.get("petroleum")
 	if not design is Dictionary: return ""
 	var t := func(key: String) -> String: return str(TranslationServer.translate(key))
-	var lamp := str(item.get("route", "")) == "petroleum_lamp_oil"
+	var lamp := lamp_oil_route(item.get("route", ""))
 	var per: String = t.call("location_study.petroleum.per_t_lamp_oil" if lamp else "location_study.petroleum.per_t_shale_oil")
 	var rate: String = t.call("works.refinery.rate" if lamp else "works.retort.rate")
 	var text := per + "\n" + rate % WorksPanel.tonnes(float(design.t_per_day))
 	if lamp and bool(item.get("other_regions", false)): text += "\n" + t.call("location_study.petroleum.note_other_regions")
+	# PET1e: the days this site's crude travels from another region.
+	if lamp and int(item.get("transit_days", 0)) > 0: text += "\n" + t.call("location_study.petroleum.transit_days") % int(item.transit_days)
 	return text
 
 
@@ -1662,6 +1673,7 @@ func _route_name(item: Dictionary) -> String:
 	if code == "nitric_retort": return tr("location_study.build_controls.nitric_retort")
 	if code == "nitric_oxidation": return tr("location_study.build_controls.nitric_oxidation")
 	if code == "petroleum_lamp_oil": return tr("location_study.build_controls.petroleum_lamp_oil")
+	if code == "petroleum_lamp_oil_cracking": return tr("location_study.build_controls.petroleum_lamp_oil_cracking")
 	if code == "petroleum_shale_oil": return tr("location_study.build_controls.petroleum_shale_oil")
 	if code == "superphosphate": return tr("location_study.build_controls.superphosphate")
 	if code == "ammonium_sulfate": return tr("location_study.build_controls.ammonium_sulfate")

@@ -65,6 +65,19 @@ fn distil(source: &str, kg: f64, cuts: &[Cut], receivers: &[&str], residue: &str
         cuts: cuts.to_vec(),
         receivers: receivers.iter().map(|s| (*s).to_owned()).collect(),
         residue: residue.into(),
+        slow: false,
+    }
+}
+
+/// PET1e: a slow distillation into the record's three rows and the coke.
+fn distil_slowly(source: &str, kg: f64, receivers: &[&str], coke: &str) -> Operation {
+    Operation::DistillPetroleum {
+        source: source.into(),
+        charge_kg: kg,
+        cuts: chemifacta_core::petroleum_refining::distill::SLOW_CUTS.to_vec(),
+        receivers: receivers.iter().map(|s| (*s).to_owned()).collect(),
+        residue: coke.into(),
+        slow: true,
     }
 }
 
@@ -575,4 +588,76 @@ fn the_acid_of_a_works_with_a_denitrating_tower_can_wash() {
             }
         }
     }
+}
+
+#[test]
+fn slow_distillation_cracks_the_whole_paraffinic_crude_only() {
+    let mut lab = petroleum::petroleum_lab(31).unwrap();
+    let r = run(
+        &mut lab,
+        distil_slowly(
+            CRUDE_PARAFFINIC,
+            2.0,
+            &["naphtha", "kerosene", "heavy"],
+            "coke",
+        ),
+    );
+    assert!(matches!(
+        evaluation(&r),
+        PetroleumEvaluation::Distill { settings, run, .. }
+            if settings.slow && run.vent.as_ref().is_some_and(|v| v.mass_kg() > 0.04)
+    ));
+    // About three quarters of the crude comes over as burning oil (before the
+    // wash takes its share).
+    let kg = reading(
+        &run(&mut lab, weigh("kerosene")),
+        "kerosene",
+        Unit::Kilogram,
+    );
+    assert!((1.50..1.56).contains(&kg), "{kg}");
+    // Washed, it burns at the standard, 110 F.
+    wash(&mut lab, "kerosene", "slow");
+    let point = reading(&run(&mut lab, fire("kerosene")), "kerosene", Unit::Kelvin);
+    assert!((point - 316.48).abs() < 1.2, "{point}");
+    // Its heavy oil gives no paraffin.
+    let cold = Operation::PressParaffin {
+        oil: "heavy".into(),
+        temperature_k: treat::chill_temperature_k().unwrap(),
+        wax_to: "wax".into(),
+        oil_to: "pressed".into(),
+    };
+    assert_eq!(
+        refusal_code(&lab.execute(cold).unwrap_err()),
+        Some("cracked_wax")
+    );
+    // Only the whole paraffinic crude has the record.
+    for source in [CRUDE_NAPHTHENIC, CRUDE_SOUR, "naphtha"] {
+        let e = lab
+            .execute(distil_slowly(source, 0.2, &["a", "b", "c"], "d"))
+            .unwrap_err();
+        assert_eq!(refusal_code(&e), Some("no_cracking_record"), "{source}");
+    }
+}
+
+#[test]
+fn records_of_earlier_petroleum_data_replay_and_keep_their_manifest() {
+    let (lab, _) = full_run();
+    let mut record = lab.record();
+    let at = record
+        .manifest
+        .models
+        .iter()
+        .position(|m| m.starts_with("PET1c-data-"))
+        .unwrap();
+    // PET1c.1's data: replayed step by step, keeping its own version.
+    record.manifest.models[at] = "PET1c-data-fnv1a64:9614db8cce90d198".into();
+    let replayed = Lab::replay(&record).unwrap();
+    assert_eq!(replayed.record(), record);
+    assert_eq!(
+        Lab::replay_prefix(&record, 3).unwrap().record().manifest,
+        record.manifest
+    );
+    // An unknown version is refused.
+    record.manifest.models[at] = "PET1c-data-fnv1a64:0000000000000000".into();
+    assert!(Lab::replay(&record).is_err());
 }

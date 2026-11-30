@@ -41,6 +41,23 @@ pub struct ParaffinicTable {
     pub still_loss: f64,
 }
 
+/// PET1e: slow (destructive) distillation of the Eastern crude.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CrackingTable {
+    pub source: String,
+    pub locator: String,
+    pub crude_baume: f64,
+    pub naphtha: f64,
+    pub kerosene: f64,
+    pub residue_range: [f64; 2],
+    pub coke_range: [f64; 2],
+    pub kerosene_baume: f64,
+    pub residue_baume_range: [f64; 2],
+    /// The cracked kerosene's fire test, F.
+    pub burning_point_f: f64,
+}
+
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct NaphthenicTable {
@@ -90,6 +107,7 @@ pub struct RetortOilTable {
 #[serde(deny_unknown_fields)]
 pub struct Tables {
     pub paraffinic: ParaffinicTable,
+    pub paraffinic_cracking: CrackingTable,
     pub naphthenic: NaphthenicTable,
     pub sour_heavy: SourHeavyTable,
     pub retort_oil: RetortOilTable,
@@ -191,6 +209,7 @@ impl SourcedData {
         let t = &self.tables;
         let used = [
             &t.paraffinic.source,
+            &t.paraffinic_cracking.source,
             &t.naphthenic.source,
             &t.sour_heavy.source,
             &t.retort_oil.source,
@@ -217,6 +236,18 @@ impl SourcedData {
         {
             return bad("the paraffinic table must close at 100");
         }
+        let c = &t.paraffinic_cracking;
+        let ordered = |r: [f64; 2]| r[0] > 0.0 && r[0] <= r[1];
+        // What the rows leave must hold the acid's share and the gas.
+        if !(c.naphtha > 0.0
+            && c.kerosene > 0.0
+            && ordered(c.residue_range)
+            && ordered(c.coke_range)
+            && ordered(c.residue_baume_range)
+            && c.naphtha + c.kerosene + c.residue_range[1] + c.coke_range[1] < 100.0)
+        {
+            return bad("the cracking table");
+        }
         let s = &t.sour_heavy;
         if (s.kerosene + s.middle + s.residue + s.loss - 100.0).abs() > 1e-9 {
             return bad("the sour heavy table must close at 100");
@@ -240,6 +271,12 @@ impl SourcedData {
         let fall = f.base_burning_point_f - self.lamp_standard.burning_point_f;
         if !(fall > 0.0 && fall <= f.burning_point_f[0] - f.burning_point_f[n - 1]) {
             return bad("lamp standard");
+        }
+        // The cracked kerosene's fire test lies between the standard and the
+        // straight burning oil's.
+        let cracked = self.tables.paraffinic_cracking.burning_point_f;
+        if !(cracked >= self.lamp_standard.burning_point_f && cracked <= f.base_burning_point_f) {
+            return bad("cracked fire test");
         }
         Ok(self)
     }
@@ -292,6 +329,13 @@ pub struct RetortSettings {
     pub water_oxygen_share: f64,
     pub fixed_carbon_share: f64,
     pub charge_range_kg: [f64; 2],
+}
+
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CrackingSettings {
+    /// The share of the washable products the acid takes.
+    pub acid_tar_share: f64,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -394,6 +438,7 @@ pub struct Settings {
     pub washable: Washable,
     pub treatment: TreatmentSettings,
     pub retort: RetortSettings,
+    pub cracking: CrackingSettings,
     pub press: PressSettings,
     pub fire_test: FireTestSettings,
     pub bench: BenchStock,
@@ -425,6 +470,9 @@ impl Settings {
             && (273.15..373.15).contains(&p.recovery_water_start_k))
         {
             return Err(RefineError::Data("petroleum plant values".into()));
+        }
+        if !(self.cracking.acid_tar_share >= 0.0 && self.cracking.acid_tar_share < 0.1) {
+            return Err(RefineError::Data("petroleum cracking values".into()));
         }
         if self.schema_version != 1
             || self.classification != "provisional"

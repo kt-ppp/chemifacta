@@ -273,6 +273,7 @@ pub fn retort(charge: &RockSample, water: &PetroleumLot) -> Result<RetortRun, Re
         origin,
         cut: Cut::Gas,
         class: Class::Oil,
+        cracked: false,
         elements_kg: left,
     });
     let mut components = Vec::new();

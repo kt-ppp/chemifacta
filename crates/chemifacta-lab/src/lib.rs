@@ -447,7 +447,7 @@ impl Lab {
     fn for_record(record: &ExperimentRecord) -> Result<Self, LabError> {
         // MET1c: the metallurgy bench too (as `replay`), so research work can
         // replay a prefix of its record.
-        let lab = if record
+        let mut lab = if record
             .manifest
             .models
             .iter()
@@ -554,7 +554,9 @@ impl Lab {
         } else {
             Self::new(record.initial.clone(), record.seed)?
         };
-        if record.manifest != lab.manifest {
+        if record.manifest != lab.manifest
+            && !petroleum::adopt_earlier_data(&mut lab.manifest, &record.manifest)
+        {
             return Err(LabError::Replay("model manifest".into()));
         }
         Ok(lab)
@@ -668,7 +670,9 @@ impl Lab {
         } else {
             Self::new(record.initial.clone(), record.seed)?
         };
-        if record.manifest != lab.manifest {
+        if record.manifest != lab.manifest
+            && !petroleum::adopt_earlier_data(&mut lab.manifest, &record.manifest)
+        {
             return Err(LabError::Replay("model manifest".into()));
         }
         // PROC4 / R3d change physical recovery predictions, not historical

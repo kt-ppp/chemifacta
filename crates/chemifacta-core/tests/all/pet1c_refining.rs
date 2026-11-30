@@ -103,6 +103,7 @@ fn run(charge: &PetroleumLot, cuts: &[Cut]) -> DistillRun {
         charge,
         &DistillSettings {
             cuts: cuts.to_vec(),
+            slow: false,
         },
     )
     .unwrap()
@@ -423,6 +424,7 @@ fn the_still_refuses_what_it_cannot_do() {
             charge,
             &DistillSettings {
                 cuts: cuts.to_vec(),
+                slow: false,
             },
         )
     };

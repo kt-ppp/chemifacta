@@ -665,6 +665,7 @@ fn petroleum_method(ops: &[&Operation]) -> Option<String> {
     use crate::saved;
     ops.iter().find_map(|op| {
         let method = match op {
+            Operation::DistillPetroleum { slow: true, .. } => saved::PETROLEUM_DISTILL_CRACKING,
             Operation::DistillPetroleum { .. } => saved::PETROLEUM_DISTILL,
             Operation::RetortShale { .. } => saved::PETROLEUM_RETORT,
             Operation::WashOilAcid { .. } => saved::PETROLEUM_ACID_WASH,

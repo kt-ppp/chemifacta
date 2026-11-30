@@ -22,6 +22,7 @@ mod mine1;
 mod ops1;
 mod pet1d2_transport;
 mod pet1d_refinery;
+mod pet1e_cracking;
 mod petroleum;
 mod regions_w1_2;
 #[path = "../support/mod.rs"]
