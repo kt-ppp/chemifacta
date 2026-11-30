@@ -308,6 +308,42 @@ fn the_coal_works_runs_on_its_own_gas_with_conservation_and_determinism() {
     let liquid = item_kg(&world, 3, works::LIQUID_AMMONIA);
     assert!(liquid >= record.ammonia_kg - 1e-3, "{liquid}");
     audits(&world);
+    // BUG2: the location comparison weighs the soda ash and quicklime as the
+    // works does (the quicklime by region 3's free CaO).
+    let lab: BTreeSet<String> = [COAL_SAMPLE.to_owned()].into();
+    let study = world
+        .compare_coal_ammonia_sites(3, PowerMode::Steam, &lab)
+        .unwrap();
+    let estimate = study
+        .sites
+        .iter()
+        .filter_map(|s| s.estimate.as_ref())
+        .find(|e| {
+            e.legs
+                .iter()
+                .any(|l| l.material == "quicklime" && l.source.region == 3)
+        })
+        .expect("an estimate with region 3's quicklime");
+    for (material, drawn_kg) in [
+        ("quicklime", coal.quicklime_kg),
+        ("soda_ash", coal.soda_ash_kg),
+    ] {
+        let leg = estimate
+            .legs
+            .iter()
+            .find(|l| l.material == material)
+            .unwrap();
+        let actual = drawn_kg / record.ammonia_kg * 1000.0;
+        println!(
+            "{material} per t NH3: estimate {} actual {actual}",
+            leg.kg_per_t
+        );
+        assert!(
+            (leg.kg_per_t / actual - 1.0).abs() < 0.02,
+            "{material}: estimate {} actual {actual}",
+            leg.kg_per_t
+        );
+    }
     // Less coke than a day's: the day is cut.
     world.pause_works(3, ovens).unwrap();
     let mut cut = None;

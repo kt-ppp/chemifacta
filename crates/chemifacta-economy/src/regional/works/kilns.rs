@@ -161,7 +161,7 @@ pub(super) fn ash_record(fuel: KilnFuel) -> &'static str {
 /// BUG2: the mass share of free lime (CaO) in a quicklime lot. The kilns'
 /// quicklime keeps the stone's silica as larnite and quartz, so it is not
 /// pure.
-pub(super) fn free_lime_share(lot: &Lot) -> Result<f64> {
+pub fn free_lime_share(lot: &Lot) -> Result<f64> {
     let mol: f64 = lot
         .components
         .iter()
@@ -224,6 +224,16 @@ impl RegionalIndustry {
     /// other regions, with where each lies.
     pub(super) fn soda_stocks(&self) -> Result<Vec<(SodaSource, Option<Position>, &Stock)>> {
         self.product_depot_stocks(super::super::FactoryProduct::SodaAsh, SODA_ASH_CARGO)
+    }
+    /// BUG2: the mass share of Na2CO3 in factory `id`'s soda ash, or None
+    /// with none in its warehouse.
+    pub fn factory_na2co3_share(&self, id: u64) -> Result<Option<f64>> {
+        let Some(stock) = self.warehouse.get(&id) else {
+            return Ok(None);
+        };
+        let total = mass(stock)?;
+        let pure = na2co3_micrograms(stock)?;
+        Ok((total > 0 && pure > 0).then(|| pure as f64 / total as f64))
     }
     /// BUG2: the Na2CO3 of all the soda ash the region holds, kg.
     pub(super) fn soda_na2co3_kg(&self) -> Result<f64> {

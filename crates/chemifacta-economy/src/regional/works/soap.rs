@@ -580,24 +580,6 @@ impl RegionalIndustry {
         self.take_product_depot(SALT_CARGO, salt_lot, draw, share)
     }
 
-    pub(super) fn soap_soda_draw(
-        &self,
-        kg: f64,
-        road: &mut Haul,
-        region: &Region,
-        to: Position,
-    ) -> Result<super::kilns::SodaDraw> {
-        self.product_depot_draw(
-            super::super::FactoryProduct::SodaAsh,
-            super::kilns::SODA_ASH_CARGO,
-            soap_soda_lot,
-            kg,
-            road,
-            region,
-            to,
-        )
-    }
-
     pub(super) fn take_soap_soda(
         &mut self,
         draw: &super::kilns::SodaDraw,

@@ -7,13 +7,6 @@
 //! and acid from a lead chamber with a Glover tower; the retort works is at
 //! home on the oil shale bed.
 use crate::elec2d_works::{Chains, audits, item_kg, step, supplies, wet_site, works_of};
-use chemifacta_core::{
-    element::ElementTable,
-    metallurgy::{
-        lot::{Component, species_molar_mass_formula},
-        thermo::Species,
-    },
-};
 use chemifacta_economy::{
     FertilizerFeedstock, LedgerCategory, Ware,
     regional::{
@@ -139,23 +132,6 @@ pub(crate) fn electrolysis(world: &mut World, n: RegionNumber, site: Position) {
         )
         .unwrap();
     world.add_bleach_chamber(n, cells, 200).unwrap();
-}
-
-/// The free CaO's share by mass of region `n`'s warehouse quicklime.
-fn free_lime_share(world: &World, n: RegionNumber) -> f64 {
-    let elements = ElementTable::builtin().unwrap();
-    let lot = &world.region(n).unwrap().industry().works_store()[works::QUICKLIME];
-    let compound_mol: f64 = lot
-        .components
-        .iter()
-        .map(|c| match c {
-            Component::Chemical { formula, mol, .. } if formula == "CaO" => *mol,
-            _ => 0.0,
-        })
-        .sum();
-    let free_mol = lot.phase_mol(Species::Lime) + compound_mol;
-    free_mol * species_molar_mass_formula("CaO", &elements).unwrap()
-        / lot.mass_kg(&elements).unwrap()
 }
 
 pub(crate) fn refinery_input(source: CrudeSource) -> RefineryInput {
@@ -503,7 +479,8 @@ fn a_refinery_causticizes_its_own_soda_without_an_electrolysis_works() {
     // proportions: about 1.6 kg of soda ash and 0.9 kg of free CaO. The
     // quicklime is weighed by its free CaO (BUG2), so more of it is drawn.
     assert!((1.2..2.4).contains(&r.soda_ash_kg), "{}", r.soda_ash_kg);
-    let free_lime = free_lime_share(&world, 2);
+    let lime = &world.region(2).unwrap().industry().works_store()[works::QUICKLIME];
+    let free_lime = works::free_lime_share(lime).unwrap();
     assert!((0.5..0.95).contains(&free_lime), "{free_lime}");
     let cao_per_soda = r.quicklime_kg * free_lime / r.soda_ash_kg;
     assert!(

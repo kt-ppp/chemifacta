@@ -588,6 +588,12 @@ fn calcine(charge: &Lot) -> Result<(CalcineResult, f64), Error> {
     Ok((r, kiln))
 }
 
+/// The quicklime the lime kiln's burn makes of `charge`, whatever its
+/// size.
+pub fn burnt_lime(charge: &Lot) -> Result<Lot, Error> {
+    Ok(calcine(charge)?.0.product)
+}
+
 fn lime_process_j(r: &CalcineResult, exit_k: f64) -> Result<f64, Error> {
     Ok(r.heat.decomposition_298_j
         + r.heat.phase_formation_298_j

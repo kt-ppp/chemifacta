@@ -21,7 +21,9 @@
 //! unestimated.
 //!
 //! Simplifications: ELEC2d's; the coke ovens' by-products are not credited;
-//! water is free; the soda ash and quicklime are taken as pure.
+//! water is free. BUG2: the soda ash and quicklime are weighed by their
+//! Na2CO3 and free CaO, and each lime source's quicklime sets the
+//! causticizing, as in the works (`reagent_estimate`).
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -32,7 +34,7 @@ use chemifacta_core::{
         compression::Drive,
         plant::PlantConditions,
     },
-    metallurgy::lot::{Component, Lot},
+    metallurgy::lot::Lot,
     power::{self, Engine},
     soap,
 };
@@ -52,6 +54,7 @@ use crate::{
     IronSource, PlanetError, PowerMode, RegionNumber, Result, World,
     elec_site::{ElecLeg, FreightTable},
     kiln_site::{FuelKind, Source, collect_kiln_sources, elements, fuel_unit_cost, invalid},
+    reagent_estimate::EstimateQuicklime,
 };
 
 /// The size compared, g of ammonia a day [provisional].
@@ -145,8 +148,8 @@ struct CokeKind {
     template: std::sync::Arc<CoalPlantTemplate>,
 }
 
-/// Soda ash (kg) and quicklime (kg) causticized for 1 mol of hydroxide, and
-/// the water (kg).
+/// Na2CO3 (kg) and quicklime (kg as held) causticized for 1 mol of
+/// hydroxide, and the water (kg).
 #[derive(Debug, Clone, Copy)]
 struct PerHydroxide {
     soda_kg: f64,
@@ -154,31 +157,24 @@ struct PerHydroxide {
     water_kg: f64,
 }
 
-fn per_hydroxide() -> Result<PerHydroxide> {
+/// With one source's quicklime, at the soap works' proportions of Na2CO3 and
+/// free CaO.
+fn per_hydroxide(quicklime: &EstimateQuicklime) -> Result<PerHydroxide> {
     let e = elements()?;
     let f = &soap::works::works_settings().map_err(invalid)?.formulation;
-    let lime_per_soda = f.quicklime_per_fat_kg / f.soda_ash_per_fat_kg;
-    let water_per_soda = f.causticize_water_per_fat_kg / f.soda_ash_per_fat_kg;
+    let cao_per_na2co3 = f.quicklime_per_fat_kg / f.soda_ash_per_fat_kg;
+    let water_per_na2co3 = f.causticize_water_per_fat_kg / f.soda_ash_per_fat_kg;
     let soda = soap::lots::soda_ash(1.0, "estimate", e).map_err(invalid)?;
-    let lime = Lot::new(
-        soap::MATERIAL_MIX,
-        "estimate",
-        vec![Component::Chemical {
-            record: soap::QUICKLIME_RECORD.into(),
-            formula: "CaO".into(),
-            phase: "s".into(),
-            mol: lime_per_soda / crate::elec_site::molar("CaO")?,
-        }],
-    );
-    let water = soap::lots::water(water_per_soda, "estimate", e).map_err(invalid)?;
+    let (lime, lime_per_na2co3) = quicklime.holding(cao_per_na2co3);
+    let water = soap::lots::water(water_per_na2co3, "estimate", e).map_err(invalid)?;
     let (oh, _) = soap::works::full_charge_lye(&soda, &lime, &water, e).map_err(invalid)?;
     if oh <= 0.0 {
         return Err(PlanetError::Missing("causticizing"));
     }
     Ok(PerHydroxide {
         soda_kg: 1.0 / oh,
-        lime_kg: lime_per_soda / oh,
-        water_kg: water_per_soda / oh,
+        lime_kg: lime_per_na2co3 / oh,
+        water_kg: water_per_na2co3 / oh,
     })
 }
 
@@ -186,7 +182,10 @@ fn per_hydroxide() -> Result<PerHydroxide> {
 struct Study<'a> {
     cokes: Vec<CokeKind>,
     coals: Vec<(IronSource, &'a FuelKind)>,
-    per_hydroxide: PerHydroxide,
+    /// By soda source: its Na2CO3 share.
+    soda_shares: Vec<f64>,
+    /// By lime source: the causticizing with its quicklime.
+    per_hydroxide: Vec<PerHydroxide>,
     soda_price: f64,
     lime_price: f64,
     /// (cargo, source) of every haul: cokes, coals, sodas, limes.
@@ -308,17 +307,21 @@ impl World {
             deposit: None,
         };
         let mut sodas = vec![city.clone()];
+        let mut soda_shares = vec![1.0];
         let mut limes = vec![city.clone()];
+        let mut per_hydroxides = vec![per_hydroxide(&self.estimate_quicklime(number)?)?];
         for (&n, s) in self.regions() {
-            for f in s.industry().factories().values() {
+            for (&id, f) in s.industry().factories() {
                 if f.product() == FactoryProduct::SodaAsh {
                     sodas.push(IronSource {
                         region: n,
                         position: f.position,
                         deposit: None,
                     });
+                    soda_shares.push(self.estimate_soda_share(n, id)?);
                 }
             }
+            let mut kiln_lime = None;
             for w in s.industry().works().values() {
                 if w.kind == WorksKind::LimeKiln {
                     limes.push(IronSource {
@@ -326,6 +329,13 @@ impl World {
                         position: w.position,
                         deposit: None,
                     });
+                    // One region's kilns give the same quicklime.
+                    let per = match kiln_lime {
+                        Some(per) => per,
+                        None => per_hydroxide(&self.estimate_quicklime(n)?)?,
+                    };
+                    kiln_lime = Some(per);
+                    per_hydroxides.push(per);
                 }
             }
         }
@@ -340,7 +350,8 @@ impl World {
         let study = Study {
             cokes,
             coals,
-            per_hydroxide: per_hydroxide()?,
+            soda_shares,
+            per_hydroxide: per_hydroxides,
             soda_price,
             lime_price,
             first_coal,
@@ -514,13 +525,34 @@ impl World {
         let process_steam_kg = t.process_steam_kg(e).map_err(invalid)? * coke_kg;
         let boiler_steam_kg = process_steam_kg + engine_steam_kg;
         let oh = 2.0 * t.caustic_co2_mol * coke_kg;
-        let soda_kg = oh * study.per_hydroxide.soda_kg;
-        let lime_kg = oh * study.per_hydroxide.lime_kg;
+        // The cheapest quicklime for the causticizing it gives (its price,
+        // its haul and the soda ash it needs), and the cheapest soda ash by
+        // its Na2CO3.
+        let lime_cost = |(j, rate): (usize, (f64, f64))| {
+            let per = study.per_hydroxide[j - study.first_lime];
+            per.lime_kg * (study.lime_price + rate.0) + per.soda_kg * study.soda_price
+        };
+        let soda_cost =
+            |(j, rate): (usize, (f64, f64))| rate.0 / study.soda_shares[j - study.first_soda];
+        let delivered =
+            |from: usize, to: usize| (from..to).filter_map(|j| at.delivered[j].map(|r| (j, r)));
+        let (Some((soda_i, soda_rate)), Some((lime_i, lime_rate))) = (
+            delivered(study.first_soda, study.first_lime)
+                .min_by(|&a, &b| soda_cost(a).total_cmp(&soda_cost(b)).then(a.0.cmp(&b.0))),
+            delivered(study.first_lime, at.sources.len())
+                .min_by(|&a, &b| lime_cost(a).total_cmp(&lime_cost(b)).then(a.0.cmp(&b.0))),
+        ) else {
+            return road;
+        };
+        let per = study.per_hydroxide[lime_i - study.first_lime];
+        let soda_kg = oh * per.soda_kg;
+        let soda_haul_kg = soda_kg / study.soda_shares[soda_i - study.first_soda];
+        let lime_kg = oh * per.lime_kg;
         // River water: the works' boiler feed, washes and causticizing.
         let water_molar = crate::elec_site::molar("H2O")?;
         let water_kg = boiler_steam_kg * (1.0 + power_settings.boiler.blowdown_share)
             + (t.scrub_water_mol + t.purge_scrub_water_mol) * coke_kg * water_molar
-            + oh * study.per_hydroxide.water_kg;
+            + oh * per.water_kg;
         if water_kg > at.river_kg {
             return Ok(Attempt::Short(CoalSiteShortage::RiverWater {
                 need_t_per_day: water_kg / 1000.0,
@@ -600,23 +632,11 @@ impl World {
         let rate = at.delivered[study.first_coal + i].ok_or(PlanetError::Missing("coal rate"))?;
         costs.insert("fuel:coal".into(), (cost - coal_kg * rate.0) * per_t);
         leg(&mut costs, "coal", coal_kg, rate, &study.coals[i].0, false);
-        // The cheapest soda ash and quicklime.
-        let cheapest = |from: usize, to: usize| {
-            (from..to)
-                .filter_map(|j| at.delivered[j].map(|r| (j, r)))
-                .min_by(|a, b| a.1.0.total_cmp(&b.1.0).then(a.0.cmp(&b.0)))
-        };
-        let (Some((soda_i, soda_rate)), Some((lime_i, lime_rate))) = (
-            cheapest(study.first_soda, study.first_lime),
-            cheapest(study.first_lime, at.sources.len()),
-        ) else {
-            return road;
-        };
         costs.insert("raw:soda_ash".into(), soda_kg * study.soda_price * per_t);
         leg(
             &mut costs,
             "soda_ash",
-            soda_kg,
+            soda_haul_kg,
             soda_rate,
             &at.sources[soda_i].1,
             false,

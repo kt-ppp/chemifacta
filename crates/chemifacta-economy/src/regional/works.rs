@@ -69,7 +69,7 @@ pub use chlor_alkali::{
     CAUSTIC_SODA_MATERIAL, CausticFinish, CellHousePlan, CellLimit, ChlorAlkaliInput,
     ChlorAlkaliRecord, ChlorAlkaliSettings, ChlorAlkaliState, PanSplit, cell_house_plan, pan_split,
 };
-pub use kilns::grade_code;
+pub use kilns::{free_lime_share, grade_code};
 pub use nitric::{
     NitreOrder, NitricLimit, NitricRecord, NitricSettings, NitricWorksInput, NitricWorksState,
 };
