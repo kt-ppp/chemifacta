@@ -243,6 +243,17 @@ pub fn rubber_cure(temperature_c: &str, minutes: &str) -> String {
     )
 }
 
+/// PET1c-2 (pet1c2-screens.md 研究ノート): the methods of the petroleum
+/// bench's records, stored as these originals. A gravity record's original is
+/// the organic bench's. The evidence rationales are the fire test and gravity
+/// originals.
+pub const PETROLEUM_DISTILL: &str = "石油の蒸留";
+pub const PETROLEUM_RETORT: &str = "乾留";
+pub const PETROLEUM_ACID_WASH: &str = "硫酸の洗浄";
+pub const PETROLEUM_PRESS: &str = "蝋の圧搾";
+pub const PETROLEUM_FIRE_TEST: &str = "燃焼点の試験";
+pub const PETROLEUM_GRAVITY: &str = "比重の測定";
+
 /// ORG1d-2 (org1d2-screens.md 研究ノート): the methods of the dyeing bench's
 /// records, stored as these originals. `{fibre}` (`wool`, `cotton`),
 /// `{mordant}` (`none`, `alum`, `iron`) and `{dyestuff}` (`madder`,

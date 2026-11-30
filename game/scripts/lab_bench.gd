@@ -296,6 +296,7 @@ const EXPERIMENT_SCREENS: Array = [
 	["OpenOrganic", "organic_panel.title", "res://scripts/organic_panel.gd"],
 	["OpenHighPressure", "hp_panel.title", "res://scripts/high_pressure_panel.gd"],
 	["OpenPolymer", "polymer_panel.title", "res://scripts/polymer_panel.gd"],
+	["OpenPetroleum", "petroleum_lab.title", "res://scripts/petroleum_lab_panel.gd"],
 	["OpenFormulaLab", "lab_bench.build_header.button_2", ""],
 ]
 

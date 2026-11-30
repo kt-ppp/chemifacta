@@ -13,7 +13,8 @@ const CONTROL_ROLES := {"negative": "Negative", "positive": "Positive"}
 ## How many of the screen's newest records the reading choice lists.
 const SHOWN_RECORDS := 6
 
-## {names, claim_id, set_claim, result, own, source, rationale?, line?, number?}
+## {names, claim_id, set_claim, result, own, source, rationale?, line?, number?,
+## celsius?}
 var spec: Dictionary
 var claim: LineEdit
 var predicted_label: Label
@@ -190,7 +191,7 @@ static func study_limit(line: Label, box: SpinBox, shown: float, scale: float, n
 		var assessment: Variant = note.get("assessment")
 		if assessment is Dictionary and not assessment.get("explanations", []).is_empty():
 			source = assessment.explanations[0].source
-		var response: Dictionary = NotebookWorkspace.notebook.prediction_limit(shown * scale, source)
+		var response: Dictionary = NotebookWorkspace.notebook.prediction_limit(shown * scale, "", source)
 		if response.get("ok", false):
 			line.text = _t("study_column.tolerance_limit") % stepped_limit(float(response.limit) / scale, box)
 	line.visible = box.visible and not line.text.is_empty()
@@ -253,10 +254,19 @@ func _render_prediction() -> void:
 	if NotebookWorkspace.notebook != null:
 		var scale := float(number.scale.call())
 		var source := _baseline_source()
-		var response: Dictionary = NotebookWorkspace.notebook.prediction_limit(predicted.value * scale, source)
+		var response: Dictionary = NotebookWorkspace.notebook.prediction_limit(stored_value(predicted.value), str(number.unit.call()), source)
 		if response.get("ok", false):
 			limit_line.text = _t("study_column.tolerance_limit") % stepped_limit(float(response.limit) / scale, tolerance)
 	limit_line.visible = not limit_line.text.is_empty()
+
+
+## The stored value of what the input shows: times the screen's scale, plus
+## its offset (a temperature entered in degrees Celsius is stored in kelvin).
+## A tolerance is a width: scaled only.
+func stored_value(shown: float) -> float:
+	var number: Dictionary = spec.number
+	var offset: float = float(number.offset.call()) if number.has("offset") else 0.0
+	return shown * float(number.scale.call()) + offset
 
 
 ## A limit in the input's unit, rounded down to its step so that entering it
@@ -289,7 +299,7 @@ func predict() -> Dictionary:
 		var number: Dictionary = spec.number
 		var scale := float(number.scale.call())
 		statement = str(number.statement.call(predicted.value))
-		expected = {"Measurement": View.quantity(predicted.value * scale, str(number.unit.call()), 0, tolerance.value * scale)}
+		expected = {"Measurement": View.quantity(stored_value(predicted.value), str(number.unit.call()), 0, tolerance.value * scale)}
 	_picked = {}
 	return spec.result.call(NotebookWorkspace.notebook.register_prediction(int(item.id), {
 		"id": NotebookWorkspace.next_id(predictions), "statement": statement, "expected": expected}))
@@ -484,7 +494,7 @@ static func reproduction_baseline(notebook: RefCounted, claim_data: Dictionary) 
 
 ## 「△ <why>」 for each limitation of the claim's newest evidence, and the
 ## repeat note of a sample measured again.
-static func limits_text(notebook: RefCounted, claim_data: Dictionary) -> String:
+static func limits_text(notebook: RefCounted, claim_data: Dictionary, celsius: bool = false) -> String:
 	if notebook == null or claim_data.is_empty(): return ""
 	var assessment: Dictionary = notebook.assess_claim(int(claim_data.id)).get("assessment", {})
 	var newest: Dictionary = {}
@@ -492,15 +502,15 @@ static func limits_text(notebook: RefCounted, claim_data: Dictionary) -> String:
 		if newest.is_empty() or int(explanation.evidence) > int(newest.evidence): newest = explanation
 	var lines: PackedStringArray = []
 	for limitation: String in newest.get("limitations", []):
-		var line := "△ " + View.limitation_text(limitation, newest, claim_data)
+		var line := "△ " + View.limitation_text(limitation, newest, claim_data, celsius)
 		if not lines.has(line): lines.append(line)
 	if newest.get("contributions", []).has("RepeatedSameSample"):
 		lines.append(str(View.REASONS.get("RepeatedSameSample", "")))
 	return "\n".join(lines)
 
 
-static func render_limits(line: Label, notebook: RefCounted, claim_data: Dictionary) -> void:
-	line.text = limits_text(notebook, claim_data)
+static func render_limits(line: Label, notebook: RefCounted, claim_data: Dictionary, celsius: bool = false) -> void:
+	line.text = limits_text(notebook, claim_data, celsius)
 	line.visible = not line.text.is_empty()
 
 
@@ -517,7 +527,7 @@ func render() -> void:
 		var stage := str(assessed.get("assessment", {}).get("stage", "Unobserved"))
 		study_line.text = str(View.STAGES.get(stage, "")) + "\n" + str(item.statement)
 	study_line.visible = not study_line.text.is_empty()
-	render_limits(study_limits, notebook, item)
+	render_limits(study_limits, notebook, item, bool(spec.get("celsius", false)))
 
 
 # --- blank tests --------------------------------------------------------------

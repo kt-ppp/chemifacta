@@ -16,7 +16,7 @@ use super::{Result, error, materials, time};
 use crate::require;
 
 /// Panels whose sessions can be deferred (their export JSON is opaque here).
-pub const PANELS: [&str; 13] = [
+pub const PANELS: [&str; 14] = [
     "recovery",
     "preheater",
     "sulfuric",
@@ -30,6 +30,7 @@ pub const PANELS: [&str; 13] = [
     "dyeing",
     "high-pressure",
     "rubber",
+    "petroleum",
 ];
 /// Largest panel export kept in a job (the panels' own save limit).
 pub const MAXIMUM_PANEL_BYTES: usize = 8 * 1024 * 1024;
@@ -291,6 +292,9 @@ pub(super) fn record_method(panel: &str, ops: &[&Operation], details: &[String])
     }
     if panel == "rubber" {
         return rubber_method(ops);
+    }
+    if panel == "petroleum" {
+        return petroleum_method(ops);
     }
     if panel == "dyeing" {
         return dyeing_method(ops, details);
@@ -571,6 +575,26 @@ fn rubber_method(ops: &[&Operation]) -> Option<String> {
         Operation::AssayCombinedSulphur { .. } => Some(saved::RUBBER_ASSAY.to_owned()),
         _ => Some(saved::RUBBER_TRIAL.to_owned()),
     }
+}
+
+/// PET1c-2: the stored method of a petroleum bench record: its first
+/// distillation, retort run, acid wash, wax pressing, fire test or gravity;
+/// `None` (the work's name) for pouring, weighing, soda washing, receiving or
+/// looking only.
+fn petroleum_method(ops: &[&Operation]) -> Option<String> {
+    use crate::saved;
+    ops.iter().find_map(|op| {
+        let method = match op {
+            Operation::DistillPetroleum { .. } => saved::PETROLEUM_DISTILL,
+            Operation::RetortShale { .. } => saved::PETROLEUM_RETORT,
+            Operation::WashOilAcid { .. } => saved::PETROLEUM_ACID_WASH,
+            Operation::PressParaffin { .. } => saved::PETROLEUM_PRESS,
+            Operation::FireTestOil { .. } => saved::PETROLEUM_FIRE_TEST,
+            Operation::MeasureOilGravity { .. } => saved::PETROLEUM_GRAVITY,
+            _ => return None,
+        };
+        Some(method.to_owned())
+    })
 }
 
 /// What a record's name needs from the bench after a step: the anode key

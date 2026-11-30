@@ -109,6 +109,21 @@ fn acid_sample(lot: &Lot) -> chemifacta_planet::Result<PetroleumSample> {
 /// lead-chamber factory `id`, as a sample for the petroleum bench. The bench
 /// gets the crude's make-up, or the rock with what a retort can win from its
 /// bed; neither is shown to the player.
+/// The grams a tank, pile or acid warehouse holds (`None`: no such stock,
+/// which the draw then refuses).
+fn held_grams(industry: &RegionalIndustry, source: SampleSource, id: u64) -> Option<u64> {
+    let works = industry.petroleum_works();
+    match source {
+        SampleSource::Crude => works.tanks().get(&id).map(|t| t.grams),
+        SampleSource::Rock => works.piles().get(&id).map(|p| p.grams),
+        SampleSource::Acid => industry
+            .warehouse()
+            .get(&id)
+            .and_then(|stock| stock.total().ok())
+            .and_then(|total| u64::try_from(total.0 / 1_000_000).ok()),
+    }
+}
+
 fn bench_sample(
     region: &Region,
     industry: &mut RegionalIndustry,
@@ -684,14 +699,30 @@ impl EconomySession {
             let source =
                 SampleSource::parse(&kind.to_string()).ok_or_else(|| code("unknown_facility"))?;
             self.petroleum_command(world, |planet| {
-                let sample = planet
+                // 「量が範囲の外です。」 for more than the stock holds.
+                let held = planet
+                    .with_region(n, |_, industry, _| Ok(held_grams(industry, source, id)))
+                    .map_err(refused)?;
+                if held.is_some_and(|held| grams > held) {
+                    return Err(code("amount"));
+                }
+                let (sample, well) = planet
                     .with_region(n, |region, industry, _| {
-                        bench_sample(region, industry, source, id, grams)
+                        // A crude is named by its well's place (read before
+                        // the tank is drawn on: an emptied one goes).
+                        let well = (source == SampleSource::Crude)
+                            .then(|| industry.petroleum_works().tanks().get(&id))
+                            .flatten()
+                            .map(|tank| crate::petroleum_lab_session::WellPlace {
+                                x_m: i64::from(tank.position.x_m),
+                                z_m: i64::from(tank.position.z_m),
+                            });
+                        Ok((bench_sample(region, industry, source, id, grams)?, well))
                     })
                     .map_err(refused)?;
                 let container = bench
                     .bind_mut()
-                    .receive_sample(sample)
+                    .receive_sample(sample, well)
                     .map_err(|reason| Refused::Code(json!({"code": "bench", "reason": reason})))?;
                 Ok(json!({"region": n, "id": id, "grams": grams, "container": container}))
             })
@@ -943,7 +974,7 @@ mod tests {
                 .as_array()
                 .unwrap()
                 .iter()
-                .find(|l| l["id"] == "petroleum-field-1")
+                .find(|l| l["id"] == "petroleum-field-1-1")
                 .unwrap();
             assert_eq!(field["material"], material);
             assert!((field["kg"].as_f64().unwrap() - 2.0).abs() < 1e-9);
@@ -982,7 +1013,7 @@ mod tests {
             .as_array()
             .unwrap()
             .iter()
-            .find(|l| l["id"] == "petroleum-field-1")
+            .find(|l| l["id"] == "petroleum-field-1-1")
             .unwrap();
         assert_eq!(field["material"], "material.sulfuric_acid");
         assert_eq!(field["form"], "chemical");

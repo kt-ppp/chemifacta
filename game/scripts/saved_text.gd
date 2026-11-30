@@ -52,6 +52,8 @@ const WORK_PANELS := {
 	"high-pressure": "hp_panel.title",
 	# POLY1b-2 「高分子の実験」 (the rubber tab's work).
 	"rubber": "polymer_panel.title",
+	# PET1c-2 「石油の実験」.
+	"petroleum": "petroleum_lab.title",
 }
 const WORK_ACTIONS := {
 	"distill": "recovery_panel.ready.button_3",
@@ -161,6 +163,17 @@ const WORK_ACTIONS := {
 	"rubber_pour": "rubber_panel.op.pour",
 	"rubber_weigh": "organic_panel.weigh",
 	"rubber_observe": "dyeing_panel.work.observe",
+	# PET1c-2 「石油の実験」.
+	"petroleum_retort": "petroleum_lab.work.petroleum_retort",
+	"petroleum_distill": "petroleum_lab.work.petroleum_distill",
+	"petroleum_press": "petroleum_lab.work.petroleum_press",
+	"petroleum_wash": "petroleum_lab.work.petroleum_wash",
+	"petroleum_fire_test": "petroleum_lab.work.petroleum_fire_test",
+	"petroleum_gravity": "petroleum_lab.work.petroleum_gravity",
+	"petroleum_pour": "petroleum_lab.work.petroleum_pour",
+	"petroleum_weigh": "petroleum_lab.work.petroleum_weigh",
+	"petroleum_observe": "petroleum_lab.work.petroleum_observe",
+	"petroleum_receive": "petroleum_lab.work.petroleum_receive",
 	# ORG1d-2 「有機の実験」の染色.
 	"dyeing_cut": "dyeing_panel.op.cut",
 	"dyeing_oil": "dyeing_panel.op.oil",
@@ -269,6 +282,16 @@ const RUBBER_CURE := "加硫（{temperature} ℃・{minutes} 分）"
 const RUBBER_ASSAY := "結合硫黄の定量"
 const RUBBER_TRIAL := "膨れと伸びの試験"
 const RUBBER_PREDICTION_SULPHUR := "予測する結合硫黄 {value} %"
+## PET1c-2: the petroleum bench's record methods, rationales and prediction
+## originals (crates/chemifacta-research/src/saved.rs). A gravity record's
+## original is the organic bench's (ORGANIC_GRAVITY).
+const PETROLEUM_DISTILL := "石油の蒸留"
+const PETROLEUM_RETORT := "乾留"
+const PETROLEUM_ACID_WASH := "硫酸の洗浄"
+const PETROLEUM_PRESS := "蝋の圧搾"
+const PETROLEUM_FIRE_TEST := "燃焼点の試験"
+const PETROLEUM_PREDICTION_FIRE := "予測する燃焼点 {value} ℃"
+const PETROLEUM_PREDICTION_GRAVITY := "予測する比重 {value}"
 ## ORG1d-2: the dyeing bench's record methods and rationale originals
 ## (crates/chemifacta-research/src/saved.rs); the placeholders are the dyeing
 ## core's codes, `{tests}` several of them joined by 「・」.
@@ -358,6 +381,12 @@ const EXACT := {
 	# POLY1b-2.
 	RUBBER_ASSAY: "saved_text.rubber.assay",
 	RUBBER_TRIAL: "saved_text.rubber.trial",
+	# PET1c-2.
+	PETROLEUM_DISTILL: "saved_text.petroleum.distill",
+	PETROLEUM_RETORT: "saved_text.petroleum.retort",
+	PETROLEUM_ACID_WASH: "saved_text.petroleum.acid_wash",
+	PETROLEUM_PRESS: "saved_text.petroleum.press",
+	PETROLEUM_FIRE_TEST: "saved_text.petroleum.fire_test",
 	PROCESS_ESTIMATE_NOTE: "saved_text.process.estimate_note",
 }
 
@@ -493,6 +522,8 @@ const TEMPLATES := [
 	[HP_PREDICTION_AMMONIA, "saved_text.hp.prediction_ammonia", {}],
 	[RUBBER_CURE, "saved_text.rubber.cure", {"temperature": "integer", "minutes": "integer"}],
 	[RUBBER_PREDICTION_SULPHUR, "saved_text.rubber.prediction_sulphur", {}],
+	[PETROLEUM_PREDICTION_FIRE, "saved_text.petroleum.prediction_fire", {}],
+	[PETROLEUM_PREDICTION_GRAVITY, "saved_text.petroleum.prediction_gravity", {}],
 ]
 
 ## Generated special orders (crates/chemifacta-economy/src/saved.rs).
@@ -571,6 +602,15 @@ static func salt_prediction_efficiency(percent: float) -> String:
 ## POLY1b-2: the stored statement of a combined-sulphur prediction (%).
 static func rubber_prediction_sulphur(percent: float) -> String:
 	return RUBBER_PREDICTION_SULPHUR.format({"value": "%.1f" % percent})
+
+
+## PET1c-2: the stored statements of the petroleum bench's predictions.
+static func petroleum_prediction_fire(celsius: float) -> String:
+	return PETROLEUM_PREDICTION_FIRE.format({"value": "%.1f" % celsius})
+
+
+static func petroleum_prediction_gravity(gravity: float) -> String:
+	return PETROLEUM_PREDICTION_GRAVITY.format({"value": "%.3f" % gravity})
 
 
 ## HP1c: the stored statement of an off-gas ammonia prediction (%).

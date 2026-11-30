@@ -3969,6 +3969,166 @@ saved_text.rubber.cure,加硫（{temperature} ℃・{minutes} 分）
 saved_text.rubber.assay,結合硫黄の定量
 saved_text.rubber.trial,膨れと伸びの試験
 saved_text.rubber.prediction_sulphur,予測する結合硫黄 {value} %
+petroleum_lab.title,石油の実験
+petroleum_lab.send,実験台へ送る
+petroleum_lab.sent,%s %s g を実験台へ送りました。
+petroleum_lab.tab.distill,蒸留
+petroleum_lab.tab.wash,洗浄と蝋
+petroleum_lab.tab.retort,乾留
+petroleum_lab.tab.tests,試験
+petroleum_lab.name.crude_paraffinic,原油 A
+petroleum_lab.name.crude_naphthenic,原油 B
+petroleum_lab.name.crude_sour,原油 C
+petroleum_lab.name.rock_shale,油母頁岩
+petroleum_lab.name.rock_cannel,燭炭
+petroleum_lab.name.acid,硫酸
+petroleum_lab.name.soda,苛性ソーダ液
+petroleum_lab.name.water,水
+petroleum_lab.name.flask,フラスコ %d
+petroleum_lab.name.field,受け取った品 %d
+petroleum_lab.name.cut,受け器 %d
+petroleum_lab.name.residue,釜の残り %d
+petroleum_lab.name.oil,油 %d
+petroleum_lab.name.liquor,アンモニア水 %d
+petroleum_lab.name.spent,使った液 %d
+petroleum_lab.name.sludge,酸の泥 %d
+petroleum_lab.name.waste,乾留の残り %d
+petroleum_lab.name.scale,蝋 %d
+petroleum_lab.name.pressed,搾った油 %d
+petroleum_lab.material.petroleum_naphtha,ナフサ
+petroleum_lab.material.petroleum_burning_oil,灯油
+petroleum_lab.material.petroleum_middle_oil,中間油
+petroleum_lab.material.petroleum_heavy_distillate,蝋を含む重油
+petroleum_lab.material.petroleum_fuel_residue,燃料の残油
+petroleum_lab.material.petroleum_still_coke,釜のコークス
+petroleum_lab.material.petroleum_still_residue,釜の残り
+petroleum_lab.material.petroleum_mixed_distillate,まとめて受けた留分
+petroleum_lab.material.petroleum_still_loss,蒸留のガスと損失
+petroleum_lab.material.petroleum_acid_sludge,酸の泥
+petroleum_lab.material.petroleum_spent_soda,使ったソーダ液
+petroleum_lab.material.petroleum_wash_soda,洗浄用の苛性ソーダ液
+petroleum_lab.material.paraffin_scale,粗いパラフィン蝋
+petroleum_lab.material.pressed_heavy_oil,蝋を搾った重油
+petroleum_lab.material.crude_retort_oil,乾留の粗油
+petroleum_lab.material.shale_retort_gas,乾留のガス
+petroleum_lab.material.spent_shale,乾留の残りの岩
+petroleum_lab.material.crude_oil,原油
+petroleum_lab.material.retort_liquor,アンモニア水
+petroleum_lab.op.receive,受け取る
+petroleum_lab.op.pour,注ぐ
+petroleum_lab.op.weigh,量る
+petroleum_lab.op.retort,乾留する
+petroleum_lab.op.distill,蒸留する
+petroleum_lab.op.wash_acid,硫酸で洗う
+petroleum_lab.op.wash_soda,苛性ソーダで洗う
+petroleum_lab.op.press,冷やして蝋を搾る
+petroleum_lab.op.fire_test,燃焼点を測る
+petroleum_lab.op.gravity,比重を測る
+petroleum_lab.op.observe,観察する
+petroleum_lab.work.petroleum_retort,乾留
+petroleum_lab.work.petroleum_distill,蒸留
+petroleum_lab.work.petroleum_press,蝋の圧搾
+petroleum_lab.work.petroleum_wash,洗浄
+petroleum_lab.work.petroleum_fire_test,燃焼点の試験
+petroleum_lab.work.petroleum_gravity,比重の測定
+petroleum_lab.work.petroleum_pour,注ぐ
+petroleum_lab.work.petroleum_weigh,量る
+petroleum_lab.work.petroleum_observe,観察
+petroleum_lab.work.petroleum_receive,受け取り
+petroleum_lab.input.charge,仕込み %s g
+petroleum_lab.input.cut,区切り %d：%s
+petroleum_lab.cut.naphtha,ナフサ
+petroleum_lab.cut.kerosene,灯油
+petroleum_lab.cut.middle,中間油
+petroleum_lab.cut.heavy,重油
+petroleum_lab.button.add_cut,区切りを足す
+petroleum_lab.button.remove_cut,区切りを消す
+petroleum_lab.input.rock,岩 %s g
+petroleum_lab.input.steam_water,水蒸気に使う水 %s g
+petroleum_lab.input.acid,硫酸
+petroleum_lab.input.acid_dose,油 1 L あたりの H₂SO₄ %s g
+petroleum_lab.input.soda_dose,油 1 L あたりの NaOH %s g
+petroleum_lab.line.press,−3.3 ℃（26 °F）で 7 日冷やして搾ります。
+petroleum_lab.line.fire_sample,試料 20 g（試験で燃えてなくなります）
+petroleum_lab.look.crude_dark,黒っぽい粘い油
+petroleum_lab.look.wax_on_cooling,冷やすと蝋が出る
+petroleum_lab.look.retort_oil_green,緑がかった黒い油
+petroleum_lab.look.light_clear_liquid,軽く澄んだ液
+petroleum_lab.look.burning_oil_discoloured,黄色く濁った油
+petroleum_lab.look.burning_oil_sour,酸が残った油
+petroleum_lab.look.burning_oil_clear_pale,淡い色の澄んだ油
+petroleum_lab.look.heavy_oil,重く粘い油
+petroleum_lab.look.mixed_distillate,色の混じった留分
+petroleum_lab.look.black_residue,黒い残り
+petroleum_lab.look.still_coke,釜にこびりついたコークス
+petroleum_lab.look.wax_scale,白っぽい蝋の板
+petroleum_lab.look.pressed_oil,蝋を搾った油
+petroleum_lab.look.acid,無色で重い、油のような液
+petroleum_lab.look.soda,無色の液
+petroleum_lab.look.water,澄んだ液
+petroleum_lab.look.ammonia_liquor,アンモニアのにおいのする液
+petroleum_lab.look.spent_soda,濁った液
+petroleum_lab.look.acid_tar,黒いねばねばした泥
+petroleum_lab.look.oil_shale,黒褐色の層になった岩
+petroleum_lab.look.cannel_coal,黒く鈍く光る石炭
+petroleum_lab.look.spent_shale,灰色の焼けた岩
+petroleum_lab.reading.balance,天秤 %s g
+petroleum_lab.reading.gravity,比重 %s
+petroleum_lab.reading.fire,燃焼点 %s ℃
+petroleum_lab.reading.temperature,温度 %s ℃
+petroleum_lab.reading.heat,加えた熱 %s kJ
+petroleum_lab.refusal.input,入力を確かめてください。
+petroleum_lab.refusal.short,材料が足りません。
+petroleum_lab.refusal.composition,この油は、測ったことのある油と組成が違うため、計算できません。
+petroleum_lab.refusal.charge_range,仕込みの量が扱える範囲の外です。
+petroleum_lab.refusal.cut_order,区切りは軽い留分から順に並べてください。
+petroleum_lab.refusal.cut_absent,この油の測った記録には、その区切りがありません。
+petroleum_lab.refusal.receivers,受け器の数が扱える範囲の外です。
+petroleum_lab.refusal.not_oil,油を選んでください。
+petroleum_lab.refusal.not_liquid,液体を選んでください。
+petroleum_lab.refusal.not_rock,油母頁岩か燭炭を選んでください。
+petroleum_lab.refusal.rock_yield,この岩の組成では、乾留を計算できません。
+petroleum_lab.refusal.not_water,水を選んでください。
+petroleum_lab.refusal.water_short,水蒸気に使う水が足りません。
+petroleum_lab.refusal.not_distillate,留出した油を選んでください。
+petroleum_lab.refusal.already_acid_washed,この油はもう硫酸で洗っています。
+petroleum_lab.refusal.nothing_to_wash,この油には、硫酸で取る分がありません。
+petroleum_lab.refusal.not_acid,硫酸を選んでください。
+petroleum_lab.refusal.acid_weak,この硫酸は薄すぎます（74 % 以上が要ります）。
+petroleum_lab.refusal.acid_dose,硫酸の量が範囲の外です（油 1 L に H₂SO₄ 25.7〜53.4 g）。
+petroleum_lab.refusal.acid_first,先に硫酸で洗ってください。
+petroleum_lab.refusal.not_sour,この油には、中和する酸が残っていません。
+petroleum_lab.refusal.not_soda,苛性ソーダ液を選んでください。
+petroleum_lab.refusal.soda_dose,苛性ソーダの量が範囲の外です（油 1 L に NaOH 0.87〜1.74 g）。
+petroleum_lab.refusal.soda_short,苛性ソーダが足りません。
+petroleum_lab.refusal.press_temperature,蝋を搾る温度は、測ったことのある −3.3 ℃（26 °F）だけです。
+petroleum_lab.refusal.not_wax_stock,蝋を含む重油を選んでください。
+petroleum_lab.refusal.no_wax,この油には蝋がありません。
+petroleum_lab.refusal.fire_test_range,軽い油が多すぎて、燃焼点の記録の範囲の外です。
+petroleum_lab.refusal.not_lamp_oil,灯油を選んでください。
+petroleum_lab.refusal.fire_test_unmeasured,この油の燃焼点は、史料に測定がありません。
+petroleum_lab.refusal.mix_chemicals,薬品は、同じ薬品の上にだけ注げます。
+petroleum_lab.refusal.mix_unrefined,蒸留前の油は、同じ種類の蒸留前の油とだけ混ぜられます。
+petroleum_lab.refusal.same_container,同じ容器は選べません。
+petroleum_lab.refusal.container_busy,この容器は使用中です。
+petroleum_lab.refusal.amount,量が範囲の外です。
+petroleum_lab.refusal.bench,この実験台には送れません。
+petroleum_lab.note.flammable,ナフサと乾留のガスは、とても燃えやすいです。
+petroleum_lab.note.cuts,隣の区切りを 1 つの受け器にまとめると、混ざった留分になります。途中で止めた分は釜に残り、あとで続けられます。
+petroleum_lab.note.aggregate,蒸留は、史料の留分の表からの集約です（成分ごとの平衡は計算していません）。区切りは表の節だけ選べます。
+petroleum_lab.note.analogy,一部の油の酸の泥の割合と、燭炭の油の留分は、ほかの油の表からの類推（暫定）です。
+petroleum_lab.note.acid_limit,硫酸の濃さの下限（74 %）は暫定の値です（史料の酸は約 93 % だけです）。
+petroleum_lab.note.fire_test,燃焼点は、測定のある灯油だけ測れます（史料は °F）。
+petroleum_lab.note.retort,乾留は、史料の 1 通りのやり方（油の段 約 480 ℃、下の段 約 700 ℃、24 時間）だけです。
+petroleum_lab.predict_fire,予測する燃焼点 %s ℃
+petroleum_lab.predict_gravity,予測する比重 %s
+saved_text.petroleum.distill,石油の蒸留
+saved_text.petroleum.retort,乾留
+saved_text.petroleum.acid_wash,硫酸の洗浄
+saved_text.petroleum.press,蝋の圧搾
+saved_text.petroleum.fire_test,燃焼点の試験
+saved_text.petroleum.prediction_fire,予測する燃焼点 {value} ℃
+saved_text.petroleum.prediction_gravity,予測する比重 {value}
 works.name.nitric_works,硝酸工場
 works.nitric.method,製法
 works.nitric.method.retort,硝石のレトルト

@@ -3,7 +3,8 @@ use std::collections::BTreeMap;
 
 use chemifacta_research::{
     ClaimId, Evidence, EvidenceRef, GraphQuery, Notebook, NotebookRecord, Prediction, PredictionId,
-    Quantity, RecordId, RecordMetadata, ResearchError, SampleId, TemplateId, UnknownSample,
+    Quantity, QuantityUnit, RecordId, RecordMetadata, ResearchError, SampleId, TemplateId,
+    UnknownSample,
 };
 use godot::prelude::*;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
@@ -447,14 +448,23 @@ impl NotebookSession {
     /// NOTE2d: the widest tolerance a prediction of `value` may have,
     /// compared with a reading like `source` (empty: none yet).
     #[func]
-    fn prediction_limit(&self, value: f64, source: VarDictionary) -> VarDictionary {
+    fn prediction_limit(&self, value: f64, unit: GString, source: VarDictionary) -> VarDictionary {
         response((|| {
             let source = if source.is_empty() {
                 None
             } else {
                 Some(from_dictionary::<EvidenceRef>(source)?)
             };
-            let limit = self.file.notebook.widest_prediction(value, source)?;
+            let unit = unit.to_string();
+            let unit = if unit.is_empty() {
+                None
+            } else {
+                Some(
+                    serde_json::from_value::<QuantityUnit>(json!(unit))
+                        .map_err(|e| ResearchError::Invalid(format!("prediction unit: {e}")))?,
+                )
+            };
+            let limit = self.file.notebook.widest_prediction(value, unit, source)?;
             Ok(json!({"ok": true, "limit": limit}))
         })())
     }

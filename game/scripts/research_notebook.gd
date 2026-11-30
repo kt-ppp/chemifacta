@@ -46,7 +46,7 @@ static func blank_text(text: String) -> String:
 
 
 ## A limitation of an assessed evidence, as it is shown.
-static func limitation_text(limitation: String, explanation: Dictionary, claim: Dictionary) -> String:
+static func limitation_text(limitation: String, explanation: Dictionary, claim: Dictionary, celsius: bool = false) -> String:
 	if limitation == "PredictionTooWide":
 		var unit := ""
 		for linked: Dictionary in claim.get("evidence", {}).values():
@@ -54,12 +54,15 @@ static func limitation_text(limitation: String, explanation: Dictionary, claim: 
 			for registered: Dictionary in claim.get("predictions", {}).values():
 				if int(registered.prediction.id) == int(linked.role.Validation.prediction) and registered.prediction.expected.has("Measurement"):
 					unit = str(registered.prediction.expected.Measurement.unit)
-		return str(REASONS[limitation]) % limit_text(float(explanation.get("widest", 0.0)), unit)
+		return str(REASONS[limitation]) % limit_text(float(explanation.get("widest", 0.0)), unit, celsius)
 	return str(REASONS.get(limitation, TranslationServer.translate("research_notebook.render_claim_detail.text_3")))
 
 
-## A width in a prediction's unit, as the screens enter it.
-static func limit_text(amount: float, unit: String) -> String:
+## A width in a prediction's unit, as the screens enter it (`celsius`: a
+## screen that enters temperatures in degrees Celsius, where a width in
+## kelvin is the same number).
+static func limit_text(amount: float, unit: String, celsius: bool = false) -> String:
+	if celsius and unit == "Kelvin": return significant(amount, 3) + " ℃"
 	match unit:
 		"Fraction": return significant(amount * 100.0, 3) + " %"
 		"Kilogram": return significant(amount * 1000.0, 3) + " g"
@@ -727,7 +730,7 @@ func _prediction_dialog() -> void:
 			var first := {}
 			for linked: Dictionary in claim.get("evidence", {}).values():
 				if first.is_empty() or int(linked.id) < int(first.id): first = linked
-			var response: Dictionary = notebook.prediction_limit(predicted.value, first.get("source", {}))
+			var response: Dictionary = notebook.prediction_limit(predicted.value, str(value(unit)), first.get("source", {}))
 			if response.get("ok", false):
 				limit.text = tr("study_column.tolerance_limit") % limit_text(float(response.limit), str(value(unit)))
 		limit.visible = not limit.text.is_empty()
@@ -856,13 +859,14 @@ static func is_internal_aliquot(aliquot: String) -> bool:
 static func method_line(meta: Dictionary, sample: String) -> String:
 	if is_internal_aliquot(str(meta.aliquot)):
 		return str(TranslationServer.translate("research_notebook.render_detail.label_3")) % [sample, SavedText.display(meta.method)]
-	return str(TranslationServer.translate("research_notebook.render_detail.label_2")) % [sample, SavedText.display(meta.method), meta.aliquot]
+	# Panel work's aliquot is its stored work name: shown in words too.
+	return str(TranslationServer.translate("research_notebook.render_detail.label_2")) % [sample, SavedText.display(meta.method), SavedText.display(meta.aliquot)]
 
 
 static func method_tooltip(meta: Dictionary) -> String:
 	if is_internal_aliquot(str(meta.aliquot)):
 		return str(TranslationServer.translate("research_notebook.render_records.entry_tooltip_text_2")) % [SavedText.display(meta.purpose), SavedText.display(meta.method)]
-	return str(TranslationServer.translate("research_notebook.render_records.entry_tooltip_text")) % [SavedText.display(meta.purpose), SavedText.display(meta.method), meta.aliquot]
+	return str(TranslationServer.translate("research_notebook.render_records.entry_tooltip_text")) % [SavedText.display(meta.purpose), SavedText.display(meta.method), SavedText.display(meta.aliquot)]
 
 
 const SAMPLE_KIND_PREFIX := "kind:"
@@ -1172,6 +1176,18 @@ static func operation_text(operation: Variant) -> String:
 		"SwellRubber": return str(TranslationServer.translate("rubber_panel.op.swell"))
 		"StretchRubber": return str(TranslationServer.translate("rubber_panel.op.stretch"))
 		"ObserveRubber": return str(TranslationServer.translate("ceramics_panel.observe"))
+		# PET1c-2 「石油の実験」: the screen's operations.
+		"ReceivePetroleum": return str(TranslationServer.translate("petroleum_lab.op.receive"))
+		"PourPetroleum": return str(TranslationServer.translate("petroleum_lab.op.pour"))
+		"WeighPetroleum": return str(TranslationServer.translate("petroleum_lab.op.weigh"))
+		"RetortShale": return str(TranslationServer.translate("petroleum_lab.op.retort"))
+		"DistillPetroleum": return str(TranslationServer.translate("petroleum_lab.op.distill"))
+		"WashOilAcid": return str(TranslationServer.translate("petroleum_lab.op.wash_acid"))
+		"WashOilSoda": return str(TranslationServer.translate("petroleum_lab.op.wash_soda"))
+		"PressParaffin": return str(TranslationServer.translate("petroleum_lab.op.press"))
+		"FireTestOil": return str(TranslationServer.translate("petroleum_lab.op.fire_test"))
+		"MeasureOilGravity": return str(TranslationServer.translate("petroleum_lab.op.gravity"))
+		"ObservePetroleum": return str(TranslationServer.translate("petroleum_lab.op.observe"))
 	return str(TranslationServer.translate("research_notebook.operation_text.text_26"))
 
 
@@ -1207,6 +1223,10 @@ static func observation_text(kind: Variant, vessel: String = "") -> String:
 		if name == "Rubber" and kind[name] is Dictionary:
 			var rubber: GDScript = load("res://scripts/rubber_view.gd")
 			return str(rubber.seen_text(vessel_name(vessel), str(kind[name].get("trial", "")), str(kind[name].get("code", ""))))
+		# PET1c-2: what is seen at the petroleum bench.
+		if name == "Petroleum" and kind[name] is Dictionary:
+			var petroleum: GDScript = load("res://scripts/petroleum_lab_panel.gd")
+			return str(petroleum.seen_text(vessel_name(vessel), kind[name].get("codes", [])))
 		# ORG1d-2: a cloth, a bath or a fastness test of the dyeing bench.
 		if name == "Dye" and kind[name] is Dictionary:
 			return dye_observation_text(vessel_name(vessel), kind[name])
@@ -1696,6 +1716,8 @@ static func vessel_name(id: String) -> String:
 	if not high_pressure.is_empty(): return high_pressure
 	var rubber := rubber_vessel(id)
 	if not rubber.is_empty(): return rubber
+	var petroleum := petroleum_vessel(id)
+	if not petroleum.is_empty(): return petroleum
 	var dyeing := dye_vessel(id)
 	if not dyeing.is_empty(): return dyeing
 	# CH1c-2: a lead-chamber works' daily readout (「鉛室」).
@@ -1728,6 +1750,14 @@ static func high_pressure_vessel(id: String) -> String:
 	var screen: GDScript = load("res://scripts/high_pressure_panel.gd")
 	var place: String = screen.place_name(id)
 	return place if not place.is_empty() else str(screen.id_name(id))
+
+
+## PET1c-2: a petroleum bench container. The screen's script is loaded at
+## run time (it preloads this one).
+static func petroleum_vessel(id: String) -> String:
+	if not id.begins_with("petroleum-"): return ""
+	var panel: GDScript = load("res://scripts/petroleum_lab_panel.gd")
+	return str(panel.id_name(id))
 
 
 ## POLY1b-2: a rubber bench container. The view's script is loaded at run
@@ -2085,6 +2115,11 @@ static func instrument_name(id: String) -> String:
 		# POLY1b-2: the rubber bench's instruments and determination.
 		"rubber-balance": str(TranslationServer.translate("research_notebook.instrument_name.balance")),
 		"rubber-thermometer": str(TranslationServer.translate("research_notebook.instrument_name.thermometer")),
+		# PET1c-2: the petroleum bench's instruments.
+		"petroleum-balance": str(TranslationServer.translate("research_notebook.instrument_name.balance")),
+		"petroleum-thermometer": str(TranslationServer.translate("research_notebook.instrument_name.thermometer")),
+		"petroleum-hydrometer": str(TranslationServer.translate("saved_text.organic.gravity")),
+		"petroleum-fire-tester": str(TranslationServer.translate("saved_text.petroleum.fire_test")),
 		"rubber-sulphur-assay": str(TranslationServer.translate("saved_text.rubber.assay")),
 		# HP1c: the high-pressure bench's instruments and derived values.
 		"hp-balance": str(TranslationServer.translate("research_notebook.instrument_name.balance")),
