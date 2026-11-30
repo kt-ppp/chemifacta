@@ -250,6 +250,7 @@ func run() -> void:
 	panel.role.select(1)
 	check(panel.link_evidence().get("ok", false), "link the validation")
 	check(stage() == "Verified", "prediction, control and an independent experiment verify the claim")
+	check(sandbox.advance_days(1).get("ok", false), "NOTE2c: the reproduction is on another day")
 	check(await free_run(false) and panel.record_lab().get("ok", false), "repeat the same procedure")
 	panel.role.select(2)
 	check(panel.link_evidence().get("ok", false), "link the reproduction")

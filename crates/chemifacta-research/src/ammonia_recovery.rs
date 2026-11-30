@@ -413,6 +413,7 @@ impl RecoveryStudy {
                     };
                     Ok(ControlCheck {
                         source,
+                        kind: Some(crate::ControlKind::StudyBlank),
                         expected: ExpectedOutcome::Measurement(Quantity {
                             value: 0.0,
                             unit: m.unit.into(),

@@ -142,6 +142,9 @@ var role: OptionButton
 var records: VBoxContainer
 var study_line: Label
 var study_limits: Label
+var study_column: RefCounted
+## NOTE2d: 「空試験も行う」 of the iron fraction.
+var iron_blank: CheckBox
 var _working := false
 var _preparing: Label
 ## The latest run shown (the operations column scrolls to a new result).
@@ -362,6 +365,7 @@ func _build_operations(center: VBoxContainer) -> void:
 	View.button(row_2, tr("metallurgy_panel.assay.ignite"), func(): add_step("ignite")).name = "AssayIgnite"
 	View.button(row_2, tr("metallurgy_panel.assay.weigh"), func(): add_step("weigh")).name = "AssayWeigh"
 	View.button(center, tr("metallurgy_panel.assay.calculate"), calculate).name = "AssayCalculate"
+	iron_blank = StudyColumn.blank_check(center, "AssayBlank")
 	View.button(center, tr("metallurgy_panel.assay.clean"), func(): add_step("clean")).name = "AssayClean"
 	iron_line = View.label("", "MonoLabel", true)
 	iron_line.name = "IronFraction"
@@ -379,51 +383,41 @@ func _build_operations(center: VBoxContainer) -> void:
 
 func _build_notebook(right: VBoxContainer) -> void:
 	right.add_child(View.label(tr("recovery_panel.ready.label_10"), "SectionTitle"))
-	claim = LineEdit.new()
-	claim.name = "MetallurgyClaim"
-	claim.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	right.add_child(claim)
-	View.button(right, tr("recovery_panel.ready.button_7"), create_claim).name = "MetallurgyAddClaim"
-	# The prospective prediction of the next iron fraction (as the other
-	# panels: value and its error bound).
-	predicted_label = View.label("", "NoteLabel", true)
-	right.add_child(predicted_label)
-	predicted = SpinBox.new()
-	predicted.name = "MetallurgyPredicted"
-	predicted.min_value = 0
-	predicted.max_value = 100
-	predicted.step = 0.1
-	predicted.value = 30
-	predicted.suffix = "%"
-	predicted.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	predicted.value_changed.connect(func(value: float): predicted_label.text = tr("metallurgy_panel.predict_iron") % value)
-	predicted_label.text = tr("metallurgy_panel.predict_iron") % predicted.value
-	right.add_child(predicted)
-	right.add_child(View.label(tr("recovery_panel.ready.tolerance"), "NoteLabel", true))
-	tolerance = SpinBox.new()
-	tolerance.name = "MetallurgyTolerance"
-	tolerance.min_value = 0.1
-	tolerance.max_value = 50
-	tolerance.step = 0.1
-	tolerance.value = 2
-	tolerance.suffix = "%"
-	tolerance.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	right.add_child(tolerance)
-	View.button(right, tr("recovery_panel.ready.button_8"), predict).name = "MetallurgyPredict"
-	role = View.option(right, tr("recovery_panel.ready.option"))
-	role.name = "MetallurgyEvidenceRole"
-	for entry in [[tr("recovery_panel.ready.text_3"), "observation"], [tr("recovery_panel.ready.text_4"), "validation"], [tr("recovery_panel.ready.text_5"), "reproduction"]]:
-		View.add_option(role, entry[0], entry[1])
-	View.button(right, tr("recovery_panel.ready.button_9"), link_evidence).name = "MetallurgyEvidence"
-	study_line = View.label("", "", true)
-	study_line.name = "MetallurgyStage"
-	right.add_child(study_line)
-	study_limits = StudyColumn.limits_label(right, "MetallurgyLimits")
+	study_column = StudyColumn.new(_study_spec())
+	study_column.build(right)
+	_alias_study_column()
 	right.add_child(HSeparator.new())
 	records = VBoxContainer.new()
 	records.name = "MetallurgyRecords"
 	records.add_theme_constant_override("separation", 6)
 	right.add_child(records)
+
+
+## What the shared research column needs of this screen (NOTE2d).
+func _study_spec() -> Dictionary:
+	return {
+		"names": {"claim": "MetallurgyClaim", "add": "MetallurgyAddClaim", "predicted": "MetallurgyPredicted", "tolerance": "MetallurgyTolerance", "predict": "MetallurgyPredict", "role": "MetallurgyEvidenceRole", "link": "MetallurgyEvidence", "stage": "MetallurgyStage", "limits": "MetallurgyLimits"},
+		"claim_id": _claim_id,
+		"set_claim": func(id: int): session.set_claim(id),
+		"result": _notebook_result,
+		"own": func(record: Dictionary): return _metallurgy_method(str(record.metadata.get("method", ""))),
+		"source": evidence_source,
+		"number": {"spin": {"min": 0, "max": 100, "step": 0.1, "suffix": "%", "value": 30},
+			"tolerance": {"min": 0.1, "max": 50, "step": 0.1, "suffix": "%", "value": 2},
+			"label": func(v: float): return tr("metallurgy_panel.predict_iron") % v,
+			"statement": func(v: float): return SavedText.metallurgy_prediction(v),
+			"unit": func(): return "Fraction", "scale": func(): return 0.01},
+	}
+
+
+func _alias_study_column() -> void:
+	claim = study_column.claim
+	role = study_column.role
+	study_line = study_column.study_line
+	study_limits = study_column.study_limits
+	predicted_label = study_column.predicted_label
+	predicted = study_column.predicted
+	tolerance = study_column.tolerance
 
 
 # --- the samples ---------------------------------------------------------
@@ -604,11 +598,12 @@ func _draft_steps() -> Array:
 static func draft_action(steps: Array) -> String:
 	var assay_steps := 0
 	for step: Dictionary in steps:
-		if str(step.kind) in ["fire", "carbonize"]: return str(STEPS[str(step.kind)][0])
-		if str(step.kind) in ASSAY_KINDS: assay_steps += 1
+		var kind := StudyColumn.kind_of(step)
+		if kind in ["fire", "carbonize"]: return str(STEPS[kind][0])
+		if kind in ASSAY_KINDS: assay_steps += 1
 	if assay_steps >= 2: return "iron_assay"
 	for step: Dictionary in steps:
-		if str(step.kind) != "sample": return str(STEPS[str(step.kind)][0])
+		if StudyColumn.kind_of(step) != "sample": return str(STEPS[StudyColumn.kind_of(step)][0])
 	return "sample"
 
 
@@ -640,6 +635,12 @@ func request_draft() -> Dictionary:
 ## 「鉄の割合を計算する」: with a draft, the last step of it (recorded with the
 ## weighing); else at once from the assay's recorded weighings.
 func calculate() -> Dictionary:
+	# NOTE2d: a blank takes bench time, so with one the calculation is part
+	# of a work.
+	if iron_blank.button_pressed:
+		add_step("calculate")
+		_add(StudyColumn.blank_step({"kind": "calculate"}))
+		return {"ok": true, "draft": true}
 	if not draft.is_empty():
 		add_step("calculate")
 		return {"ok": true, "draft": true}
@@ -650,6 +651,7 @@ func calculate() -> Dictionary:
 
 func _step_text(step: Dictionary) -> String:
 	var kind := str(step.kind)
+	if kind == "blank": return View.blank_text(_step_text(step.of))
 	var name := tr(str(STEPS[kind][1]))
 	match kind:
 		"sample": return name + "　" + tr("metallurgy_panel.product") % [str(step.get("name", "")), _number_text(float(step.grams))]
@@ -820,15 +822,15 @@ func _refresh_estimates() -> void:
 # --- the notebook -------------------------------------------------------------
 
 func create_claim() -> Dictionary:
-	var notebook: RefCounted = NotebookWorkspace.notebook
-	if notebook == null or claim.text.strip_edges().is_empty(): return {"ok": false}
-	var id := NotebookWorkspace.next_id(notebook.get_state().get("claims", []))
-	var response: Dictionary = notebook.add_claim(id, claim.text)
-	if response.get("ok", false):
-		claim.text = ""
-		session.set_claim(id)
-	refresh()
-	return response
+	return study_column.create_claim()
+
+
+func predict() -> Dictionary:
+	return study_column.predict()
+
+
+func link_evidence() -> Dictionary:
+	return study_column.link_evidence()
 
 
 ## The claim this panel works on (0: none yet).
@@ -838,31 +840,13 @@ func _claim_id() -> int:
 
 
 func _claim() -> Dictionary:
-	var id := _claim_id()
-	if id == 0 or NotebookWorkspace.notebook == null: return {}
-	for item: Dictionary in NotebookWorkspace.notebook.get_state().get("claims", []):
-		if int(item.id) == id: return item
-	return {}
+	return study_column.claim_item()
 
 
 func _notebook_result(response: Dictionary) -> Dictionary:
 	status.text = "" if response.get("ok", false) else str(response.get("error", {}).get("message", ""))
 	refresh()
 	return response
-
-
-## 「＋事前予測を登録」: the next iron fraction, before it is measured
-## (「予測する鉄の割合 %.1f%%」 within 「予測の誤差上限」).
-func predict() -> Dictionary:
-	var item := _claim()
-	if item.is_empty(): return _notebook_result(NotebookWorkspace.failure(tr("research_notebook.prediction_dialog.error")))
-	var predictions: Array = []
-	for registered: Dictionary in item.get("predictions", {}).values():
-		predictions.append(registered.prediction)
-	return _notebook_result(NotebookWorkspace.notebook.register_prediction(int(item.id), {
-		"id": NotebookWorkspace.next_id(predictions),
-		"statement": SavedText.metallurgy_prediction(predicted.value),
-		"expected": {"Measurement": View.quantity(predicted.value / 100.0, "Fraction", 0, tolerance.value / 100.0)}}))
 
 
 ## The newest metallurgy record's reading the evidence links, and its
@@ -894,33 +878,6 @@ func evidence_source() -> Dictionary:
 	return {}
 
 
-## 「証拠を結びつける」: the newest metallurgy reading, as an observation, a
-## validation of the latest prediction or a reproduction (both against the
-## claim's first evidence).
-func link_evidence() -> Dictionary:
-	var item := _claim()
-	var source := evidence_source()
-	if item.is_empty() or source.is_empty(): return _notebook_result(NotebookWorkspace.failure(tr("research_notebook.link_selected_evidence.error")))
-	var evidence: Array = item.get("evidence", {}).values()
-	var first: Variant = null
-	for linked: Dictionary in evidence:
-		if first == null or int(linked.id) < int(first): first = int(linked.id)
-	var latest: Variant = null
-	for registered: Dictionary in item.get("predictions", {}).values():
-		if latest == null or int(registered.prediction.id) > int(latest): latest = int(registered.prediction.id)
-	var chosen: Variant = "Observation"
-	match str(View.value(role)):
-		"validation":
-			if first == null or latest == null: return _notebook_result(NotebookWorkspace.failure(tr("research_notebook.link_selected_evidence.error_2")))
-			chosen = {"Validation": {"prediction": latest, "baseline": first, "control": null}}
-		"reproduction":
-			if first == null: return _notebook_result(NotebookWorkspace.failure(tr("research_notebook.link_selected_evidence.error_3")))
-			chosen = {"Reproduction": {"baseline": StudyColumn.reproduction_baseline(NotebookWorkspace.notebook, item)}}
-	return _notebook_result(NotebookWorkspace.notebook.link_evidence(int(item.id), {
-		"id": NotebookWorkspace.next_id(evidence), "source": source.source, "stance": "Supports",
-		"rationale": source.rationale, "role": chosen}))
-
-
 func _render_records() -> void:
 	for child in records.get_children():
 		records.remove_child(child)
@@ -946,14 +903,7 @@ func _render_records() -> void:
 		shown += 1
 		if shown >= 6: break
 	# This panel's claim and how far its evidence goes (the notebook's stages).
-	var item := _claim()
-	study_line.text = ""
-	if not item.is_empty():
-		var assessed: Dictionary = notebook.assess_claim(int(item.id))
-		var stage := str(assessed.get("assessment", {}).get("stage", "Unobserved"))
-		study_line.text = str(View.STAGES.get(stage, "")) + "\n" + str(item.statement)
-	study_line.visible = not study_line.text.is_empty()
-	StudyColumn.render_limits(study_limits, notebook, item)
+	study_column.render()
 
 
 static func _metallurgy_method(method: String) -> bool:
@@ -1009,6 +959,11 @@ func _render_iron(assay: Variant) -> void:
 	iron_line.text = ""
 	if assay is Dictionary and assay.get("iron") is Dictionary and assay.get("residue") is Dictionary:
 		iron_line.text = tr("metallurgy_panel.assay.result") % [float(assay.iron.value) * 100.0, _grams(assay.residue)]
+	# NOTE2d: the blank run with this calculation, on a line of its own.
+	if assay is Dictionary and assay.get("blank_test") is Array:
+		for reading: Dictionary in assay.blank_test:
+			var blank := View.blank_text(View.instrument_name(str(reading.instrument)) + " %.2f %%" % (float(reading.value) * 100.0))
+			iron_line.text = blank if iron_line.text.is_empty() else iron_line.text + "\n" + blank
 	iron_line.visible = not iron_line.text.is_empty()
 
 

@@ -155,6 +155,9 @@ var role: OptionButton
 var records: VBoxContainer
 var study_line: Label
 var study_limits: Label
+var study_column: RefCounted
+## NOTE2d: 「空試験も行う」 of the titration.
+var titration_blank: CheckBox
 var _working := false
 var _preparing: Label
 var _operations_scroll: ScrollContainer
@@ -326,6 +329,7 @@ func _build_operations(center: VBoxContainer) -> void:
 	titrate_method = _choice(center, TITRATE_METHODS, "SoapTitrateMethod")
 	titrate_grams = _number(center, "soap_panel.sample_grams", 0.1, 10, 0.1, 2.0, "TitrateGrams")
 	View.button(center, tr("soap_panel.titrate"), func(): _queue_titrate()).name = "Titrate"
+	titration_blank = StudyColumn.blank_check(center, "TitrateBlank")
 	center.add_child(HSeparator.new())
 	var looking := View.row(center)
 	View.button(looking, tr("ceramics_panel.observe"), func(): _queue_lot_step("observe")).name = "ObserveSoap"
@@ -342,54 +346,41 @@ func _build_operations(center: VBoxContainer) -> void:
 
 func _build_notebook(right: VBoxContainer) -> void:
 	right.add_child(View.label(tr("recovery_panel.ready.label_10"), "SectionTitle"))
-	claim = LineEdit.new()
-	claim.name = "SoapClaim"
-	claim.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	right.add_child(claim)
-	View.button(right, tr("recovery_panel.ready.button_7"), create_claim).name = "SoapAddClaim"
-	predicted_label = View.label("", "NoteLabel", true)
-	right.add_child(predicted_label)
-	predicted = SpinBox.new()
-	predicted.name = "SoapPredicted"
-	predicted.min_value = 0
-	predicted.max_value = 400
-	predicted.step = 0.1
-	predicted.suffix = "mg KOH/g"
-	predicted.value = 195.0
-	predicted.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	predicted.value_changed.connect(func(_v: float): _render_prediction_label())
-	right.add_child(predicted)
-	right.add_child(View.label(tr("recovery_panel.ready.tolerance"), "NoteLabel", true))
-	tolerance = SpinBox.new()
-	tolerance.name = "SoapTolerance"
-	tolerance.min_value = 0.1
-	tolerance.max_value = 100
-	tolerance.step = 0.1
-	tolerance.suffix = "mg KOH/g"
-	tolerance.value = 5.0
-	tolerance.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	right.add_child(tolerance)
-	View.button(right, tr("recovery_panel.ready.button_8"), predict).name = "SoapPredict"
-	role = View.option(right, tr("recovery_panel.ready.option"))
-	role.name = "SoapEvidenceRole"
-	for entry in [[tr("recovery_panel.ready.text_3"), "observation"], [tr("recovery_panel.ready.text_4"), "validation"], [tr("recovery_panel.ready.text_5"), "reproduction"]]:
-		View.add_option(role, entry[0], entry[1])
-	View.button(right, tr("recovery_panel.ready.button_9"), link_evidence).name = "SoapEvidence"
-	study_line = View.label("", "", true)
-	study_line.name = "SoapStage"
-	right.add_child(study_line)
-	study_limits = StudyColumn.limits_label(right, "SoapLimits")
+	study_column = StudyColumn.new(_study_spec())
+	study_column.build(right)
+	_alias_study_column()
 	right.add_child(HSeparator.new())
 	records = VBoxContainer.new()
 	records.name = "SoapRecords"
 	records.add_theme_constant_override("separation", 6)
 	right.add_child(records)
-	_render_prediction_label()
 
 
-func _render_prediction_label() -> void:
-	if predicted_label == null or predicted == null: return
-	predicted_label.text = tr("soap_panel.predict_sv") % ("%.1f" % predicted.value)
+## What the shared research column needs of this screen (NOTE2d).
+func _study_spec() -> Dictionary:
+	return {
+		"names": {"claim": "SoapClaim", "add": "SoapAddClaim", "predicted": "SoapPredicted", "tolerance": "SoapTolerance", "predict": "SoapPredict", "role": "SoapEvidenceRole", "link": "SoapEvidence", "stage": "SoapStage", "limits": "SoapLimits"},
+		"claim_id": _claim_id,
+		"set_claim": func(id: int): session.set_claim(id),
+		"result": _notebook_result,
+		"own": record_is_soap,
+		"source": evidence_source,
+		"number": {"spin": {"min": 0, "max": 400, "step": 0.1, "suffix": "mg KOH/g", "value": 195.0},
+			"tolerance": {"min": 0.1, "max": 100, "step": 0.1, "suffix": "mg KOH/g", "value": 5.0},
+			"label": func(v: float): return tr("soap_panel.predict_sv") % ("%.1f" % v),
+			"statement": func(v: float): return SavedText.soap_prediction_sv(v),
+			"unit": func(): return "MilligramKohPerGram", "scale": func(): return 1.0},
+	}
+
+
+func _alias_study_column() -> void:
+	claim = study_column.claim
+	role = study_column.role
+	study_line = study_column.study_line
+	study_limits = study_column.study_limits
+	predicted_label = study_column.predicted_label
+	predicted = study_column.predicted
+	tolerance = study_column.tolerance
 
 
 # --- sources & weighing -------------------------------------------------------
@@ -505,13 +496,20 @@ func _queue_titrate() -> Dictionary:
 	var method_key := str(View.value(titrate_method))
 	if _draft_has_making() and not _source_dirty:
 		add_step({"kind": "titrate", "grams": titrate_grams.value, "method": method_key})
+		_queue_blank()
 		return {"ok": true, "draft": true}
 	var source := _selected_bench_lot(titrate_grams.value)
 	if not source.get("ok", false):
 		status.text = refusal_text(source)
 		return source
 	add_step({"kind": "titrate", "lot": str(source.lot), "grams": titrate_grams.value, "method": method_key, "name": str(source.name)})
+	_queue_blank()
 	return {"ok": true, "draft": true}
+
+
+## NOTE2d: with 「空試験も行う」, the titration's blank follows it.
+func _queue_blank() -> void:
+	if titration_blank.button_pressed: add_step(StudyColumn.blank_step(draft.back()))
 
 
 func _queue_lot_step(kind: String) -> Dictionary:
@@ -567,8 +565,8 @@ func _draft_steps() -> Array:
 
 static func draft_action(steps: Array) -> String:
 	for step: Dictionary in steps:
-		if str(step.kind) in MAIN_STEPS: return str(STEPS[str(step.kind)][0])
-	return str(STEPS[str(steps[0].kind)][0]) if not steps.is_empty() else "weigh"
+		if StudyColumn.kind_of(step) in MAIN_STEPS: return str(STEPS[StudyColumn.kind_of(step)][0])
+	return str(STEPS[StudyColumn.kind_of(steps[0])][0]) if not steps.is_empty() else "weigh"
 
 
 func request_draft() -> Dictionary:
@@ -584,6 +582,7 @@ func request_draft() -> Dictionary:
 
 func _step_text(step: Dictionary) -> String:
 	var kind := str(step.kind)
+	if kind == "blank": return View.blank_text(_step_text(step.of))
 	var parts: Array[String] = [tr(str(STEPS[kind][1]))]
 	match kind:
 		"weigh":
@@ -751,15 +750,15 @@ func _refresh_estimates() -> void:
 # --- the notebook -------------------------------------------------------------
 
 func create_claim() -> Dictionary:
-	var notebook: RefCounted = NotebookWorkspace.notebook
-	if notebook == null or claim.text.strip_edges().is_empty(): return {"ok": false}
-	var id := NotebookWorkspace.next_id(notebook.get_state().get("claims", []))
-	var response: Dictionary = notebook.add_claim(id, claim.text)
-	if response.get("ok", false):
-		claim.text = ""
-		session.set_claim(id)
-	refresh()
-	return response
+	return study_column.create_claim()
+
+
+func predict() -> Dictionary:
+	return study_column.predict()
+
+
+func link_evidence() -> Dictionary:
+	return study_column.link_evidence()
 
 
 func _claim_id() -> int:
@@ -768,29 +767,13 @@ func _claim_id() -> int:
 
 
 func _claim() -> Dictionary:
-	var id := _claim_id()
-	if id == 0 or NotebookWorkspace.notebook == null: return {}
-	for item: Dictionary in NotebookWorkspace.notebook.get_state().get("claims", []):
-		if int(item.id) == id: return item
-	return {}
+	return study_column.claim_item()
 
 
 func _notebook_result(response: Dictionary) -> Dictionary:
 	status.text = "" if response.get("ok", false) else str(response.get("error", {}).get("message", ""))
 	refresh()
 	return response
-
-
-func predict() -> Dictionary:
-	var item := _claim()
-	if item.is_empty(): return _notebook_result(NotebookWorkspace.failure(tr("research_notebook.prediction_dialog.error")))
-	var predictions: Array = []
-	for registered: Dictionary in item.get("predictions", {}).values():
-		predictions.append(registered.prediction)
-	var statement := SavedText.soap_prediction_sv(predicted.value)
-	var expected := View.quantity(predicted.value, "MilligramKohPerGram", 0, tolerance.value)
-	return _notebook_result(NotebookWorkspace.notebook.register_prediction(int(item.id), {
-		"id": NotebookWorkspace.next_id(predictions), "statement": statement, "expected": {"Measurement": expected}}))
 
 
 static func record_is_soap(record: Dictionary) -> bool:
@@ -830,30 +813,6 @@ func evidence_source() -> Dictionary:
 	return {}
 
 
-func link_evidence() -> Dictionary:
-	var item := _claim()
-	var source := evidence_source()
-	if item.is_empty() or source.is_empty(): return _notebook_result(NotebookWorkspace.failure(tr("research_notebook.link_selected_evidence.error")))
-	var evidence: Array = item.get("evidence", {}).values()
-	var first: Variant = null
-	for linked: Dictionary in evidence:
-		if first == null or int(linked.id) < int(first): first = int(linked.id)
-	var latest: Variant = null
-	for registered: Dictionary in item.get("predictions", {}).values():
-		if latest == null or int(registered.prediction.id) > int(latest): latest = int(registered.prediction.id)
-	var chosen: Variant = "Observation"
-	match str(View.value(role)):
-		"validation":
-			if first == null or latest == null: return _notebook_result(NotebookWorkspace.failure(tr("research_notebook.link_selected_evidence.error_2")))
-			chosen = {"Validation": {"prediction": latest, "baseline": first, "control": null}}
-		"reproduction":
-			if first == null: return _notebook_result(NotebookWorkspace.failure(tr("research_notebook.link_selected_evidence.error_3")))
-			chosen = {"Reproduction": {"baseline": StudyColumn.reproduction_baseline(NotebookWorkspace.notebook, item)}}
-	return _notebook_result(NotebookWorkspace.notebook.link_evidence(int(item.id), {
-		"id": NotebookWorkspace.next_id(evidence), "source": source.source, "stance": "Supports",
-		"rationale": source.rationale, "role": chosen}))
-
-
 func _render_records() -> void:
 	for child in records.get_children():
 		records.remove_child(child)
@@ -877,14 +836,7 @@ func _render_records() -> void:
 			records.add_child(when)
 		shown += 1
 		if shown >= 6: break
-	var item := _claim()
-	study_line.text = ""
-	if not item.is_empty():
-		var assessed: Dictionary = notebook.assess_claim(int(item.id))
-		var stage := str(assessed.get("assessment", {}).get("stage", "Unobserved"))
-		study_line.text = str(View.STAGES.get(stage, "")) + "\n" + str(item.statement)
-	study_line.visible = not study_line.text.is_empty()
-	StudyColumn.render_limits(study_limits, notebook, item)
+	study_column.render()
 
 
 # --- the bench ----------------------------------------------------------------
@@ -902,7 +854,7 @@ func refresh() -> void:
 	_render_sources()
 	var bench := _bench()
 	_render_results(bench)
-	var snapshot := JSON.stringify([bench.get("seen"), bench.get("hardness"), bench.get("titration"), bench.get("weighed")])
+	var snapshot := JSON.stringify([bench.get("seen"), bench.get("hardness"), bench.get("titration"), bench.get("weighed"), bench.get("blank_test")])
 	if snapshot != _shown_results and not _shown_results.is_empty():
 		_scroll_to_results.call_deferred()
 	_shown_results = snapshot
@@ -921,6 +873,16 @@ func _result(text: String, variation: String, node_name: String) -> void:
 	var line := View.label(text, variation, true)
 	line.name = node_name
 	results.add_child(line)
+
+
+## A blank titration's reading as the results show a titration's.
+func blank_reading_line(reading: Dictionary) -> String:
+	match str(reading.get("instrument", "")):
+		"soap-burette": return tr("soap_panel.reading.burette") % ("%.2f" % (float(reading.value) * 1e6))
+		"soap-saponification-value": return tr("soap_panel.reading.sv") % ("%.1f" % float(reading.value))
+		"soap-acid-value": return tr("soap_panel.reading.av") % ("%.1f" % float(reading.value))
+		"soap-free-alkali": return tr("soap_panel.reading.free_alkali") % ("%.2f" % (float(reading.value) * 100.0))
+	return View.quantity_text(reading)
 
 
 func _render_results(bench: Dictionary) -> void:
@@ -955,6 +917,11 @@ func _render_results(bench: Dictionary) -> void:
 			_result(tr("soap_panel.reading.burette") % ("%.2f" % (float(titration.blank.value) * 1e6)), "MonoLabel", "SoapTitrationBlank")
 		if titration.get("balance") is Dictionary:
 			_result(tr("soap_panel.reading.balance") % Metallurgy._grams(titration.balance), "MonoLabel", "SoapTitrationBalance")
+	if bench.get("blank_test") is Array:
+		var number := 0
+		for reading: Dictionary in bench.blank_test:
+			number += 1
+			_result(View.blank_text(blank_reading_line(reading)), "MonoLabel", "SoapBlankTest_%d" % number)
 	var weighed: Variant = bench.get("weighed")
 	if weighed is Dictionary and weighed.get("reading") is Dictionary:
 		_result(tr("soap_panel.reading.balance") % Metallurgy._grams(weighed.reading), "MonoLabel", "SoapWeighed")

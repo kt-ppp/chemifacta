@@ -668,7 +668,9 @@ func _reset_experiment() -> void:
 	if session == null:
 		return
 	var scenario_id: String = "sandbox-lab-v1" if SandboxWorkspace.active else ("salt-lake-v1" if NotebookWorkspace.is_challenge() else SCENARIO)
-	last_result = session.load_scenario(scenario_id, SEED)
+	# NOTE2d: a reset is the bench's next experiment (its next number), so
+	# the same steps again are another sample.
+	last_result = session.reset_scenario(scenario_id, SEED)
 	if not last_result.get("ok", false):
 		_show_result_error(last_result)
 		_set_actions_enabled(false)

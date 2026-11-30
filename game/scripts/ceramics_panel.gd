@@ -180,6 +180,7 @@ var role: OptionButton
 var records: VBoxContainer
 var study_line: Label
 var study_limits: Label
+var study_column: RefCounted
 var _working := false
 var _preparing: Label
 var _operations_scroll: ScrollContainer
@@ -457,40 +458,42 @@ func _build_operations(center: VBoxContainer) -> void:
 
 func _build_notebook(right: VBoxContainer) -> void:
 	right.add_child(View.label(tr("recovery_panel.ready.label_10"), "SectionTitle"))
-	claim = LineEdit.new()
-	claim.name = "CeramicsClaim"
-	claim.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	right.add_child(claim)
-	View.button(right, tr("recovery_panel.ready.button_7"), create_claim).name = "CeramicsAddClaim"
-	# The prospective prediction: the melting temperature (glass), the
-	# strength (lime), within 「予測の誤差上限」.
-	predicted_label = View.label("", "NoteLabel", true)
-	right.add_child(predicted_label)
-	predicted = SpinBox.new()
-	predicted.name = "CeramicsPredicted"
-	predicted.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	predicted.value_changed.connect(func(_value: float): _render_prediction_label())
-	right.add_child(predicted)
-	right.add_child(View.label(tr("recovery_panel.ready.tolerance"), "NoteLabel", true))
-	tolerance = SpinBox.new()
-	tolerance.name = "CeramicsTolerance"
-	tolerance.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	right.add_child(tolerance)
-	View.button(right, tr("recovery_panel.ready.button_8"), predict).name = "CeramicsPredict"
-	role = View.option(right, tr("recovery_panel.ready.option"))
-	role.name = "CeramicsEvidenceRole"
-	for entry in [[tr("recovery_panel.ready.text_3"), "observation"], [tr("recovery_panel.ready.text_4"), "validation"], [tr("recovery_panel.ready.text_5"), "reproduction"]]:
-		View.add_option(role, entry[0], entry[1])
-	View.button(right, tr("recovery_panel.ready.button_9"), link_evidence).name = "CeramicsEvidence"
-	study_line = View.label("", "", true)
-	study_line.name = "CeramicsStage"
-	right.add_child(study_line)
-	study_limits = StudyColumn.limits_label(right, "CeramicsLimits")
+	study_column = StudyColumn.new(_study_spec())
+	study_column.build(right)
+	_alias_study_column()
 	right.add_child(HSeparator.new())
 	records = VBoxContainer.new()
 	records.name = "CeramicsRecords"
 	records.add_theme_constant_override("separation", 6)
 	right.add_child(records)
+
+
+## What the shared research column needs of this screen (NOTE2d).
+func _study_spec() -> Dictionary:
+	return {
+		"names": {"claim": "CeramicsClaim", "add": "CeramicsAddClaim", "predicted": "CeramicsPredicted", "tolerance": "CeramicsTolerance", "predict": "CeramicsPredict", "role": "CeramicsEvidenceRole", "link": "CeramicsEvidence", "stage": "CeramicsStage", "limits": "CeramicsLimits"},
+		"claim_id": _claim_id,
+		"set_claim": func(id: int): session.set_claim(side, id),
+		"result": _notebook_result,
+		"own": func(record: Dictionary): return record_side(record) == side,
+		"source": evidence_source,
+		"number": {"spin": {"min": 0, "max": 5000, "step": 0.1, "suffix": "g", "value": 110},
+			"tolerance": {"min": 0.1, "max": 500, "step": 0.1, "suffix": "g", "value": 1},
+			"label": func(v: float): return tr("ceramics_panel.glass.predict") % ("%.1f" % v) if side == GLASS else tr("ceramics_panel.lime.predict") % ("%.2f" % v),
+			"statement": func(v: float): return SavedText.ceramics_prediction_glass_mass(v) if side == GLASS else SavedText.ceramics_prediction_strength(v),
+			"unit": func(): return "Kilogram" if side == GLASS else "Pascal",
+			"scale": func(): return 0.001 if side == GLASS else 1.0e6},
+	}
+
+
+func _alias_study_column() -> void:
+	claim = study_column.claim
+	role = study_column.role
+	study_line = study_column.study_line
+	study_limits = study_column.study_limits
+	predicted_label = study_column.predicted_label
+	predicted = study_column.predicted
+	tolerance = study_column.tolerance
 
 
 ## The prediction's input for the bench shown: ℃ (whole) or MPa.
@@ -507,15 +510,9 @@ func _render_prediction() -> void:
 	tolerance.max_value = 500 if glass else 5
 	tolerance.step = 0.1 if glass else 0.01
 	tolerance.suffix = "g" if glass else "MPa"
-	tolerance.value = 1 if glass else 0.05
-	_render_prediction_label()
-
-
-func _render_prediction_label() -> void:
-	if side == GLASS:
-		predicted_label.text = tr("ceramics_panel.glass.predict") % ("%.1f" % predicted.value)
-	else:
-		predicted_label.text = tr("ceramics_panel.lime.predict") % ("%.2f" % predicted.value)
+	# NOTE2d: within 10 % of the default prediction.
+	tolerance.value = 1 if glass else 0.02
+	if study_column != null: study_column.render()
 
 
 # --- the samples ---------------------------------------------------------
@@ -923,15 +920,15 @@ func _refresh_estimates() -> void:
 # --- the notebook -------------------------------------------------------------
 
 func create_claim() -> Dictionary:
-	var notebook: RefCounted = NotebookWorkspace.notebook
-	if notebook == null or claim.text.strip_edges().is_empty(): return {"ok": false}
-	var id := NotebookWorkspace.next_id(notebook.get_state().get("claims", []))
-	var response: Dictionary = notebook.add_claim(id, claim.text)
-	if response.get("ok", false):
-		claim.text = ""
-		session.set_claim(side, id)
-	refresh()
-	return response
+	return study_column.create_claim()
+
+
+func predict() -> Dictionary:
+	return study_column.predict()
+
+
+func link_evidence() -> Dictionary:
+	return study_column.link_evidence()
 
 
 ## The claim the bench shown works on (0: none yet).
@@ -941,31 +938,13 @@ func _claim_id() -> int:
 
 
 func _claim() -> Dictionary:
-	var id := _claim_id()
-	if id == 0 or NotebookWorkspace.notebook == null: return {}
-	for item: Dictionary in NotebookWorkspace.notebook.get_state().get("claims", []):
-		if int(item.id) == id: return item
-	return {}
+	return study_column.claim_item()
 
 
 func _notebook_result(response: Dictionary) -> Dictionary:
 	status.text = "" if response.get("ok", false) else str(response.get("error", {}).get("message", ""))
 	refresh()
 	return response
-
-
-## 「＋事前予測を登録」: the melting temperature (「予測する溶ける温度 %d ℃」)
-## or the strength (「予測する強さ %s MPa」) within 「予測の誤差上限」.
-func predict() -> Dictionary:
-	var item := _claim()
-	if item.is_empty(): return _notebook_result(NotebookWorkspace.failure(tr("research_notebook.prediction_dialog.error")))
-	var predictions: Array = []
-	for registered: Dictionary in item.get("predictions", {}).values():
-		predictions.append(registered.prediction)
-	var statement := SavedText.ceramics_prediction_glass_mass(predicted.value) if side == GLASS else SavedText.ceramics_prediction_strength(predicted.value)
-	var expected := View.quantity(predicted.value / 1000.0, "Kilogram", 0, tolerance.value / 1000.0) if side == GLASS else View.quantity(predicted.value * 1e6, "Pascal", 0, tolerance.value * 1e6)
-	return _notebook_result(NotebookWorkspace.notebook.register_prediction(int(item.id), {
-		"id": NotebookWorkspace.next_id(predictions), "statement": statement, "expected": {"Measurement": expected}}))
 
 
 ## Whether a notebook record is this panel's, and of which bench.
@@ -1019,33 +998,6 @@ func evidence_source() -> Dictionary:
 	return {}
 
 
-## 「証拠を結びつける」: the newest reading of the bench shown, as an
-## observation, a validation of the latest prediction or a reproduction (both
-## against the claim's first evidence).
-func link_evidence() -> Dictionary:
-	var item := _claim()
-	var source := evidence_source()
-	if item.is_empty() or source.is_empty(): return _notebook_result(NotebookWorkspace.failure(tr("research_notebook.link_selected_evidence.error")))
-	var evidence: Array = item.get("evidence", {}).values()
-	var first: Variant = null
-	for linked: Dictionary in evidence:
-		if first == null or int(linked.id) < int(first): first = int(linked.id)
-	var latest: Variant = null
-	for registered: Dictionary in item.get("predictions", {}).values():
-		if latest == null or int(registered.prediction.id) > int(latest): latest = int(registered.prediction.id)
-	var chosen: Variant = "Observation"
-	match str(View.value(role)):
-		"validation":
-			if first == null or latest == null: return _notebook_result(NotebookWorkspace.failure(tr("research_notebook.link_selected_evidence.error_2")))
-			chosen = {"Validation": {"prediction": latest, "baseline": first, "control": null}}
-		"reproduction":
-			if first == null: return _notebook_result(NotebookWorkspace.failure(tr("research_notebook.link_selected_evidence.error_3")))
-			chosen = {"Reproduction": {"baseline": StudyColumn.reproduction_baseline(NotebookWorkspace.notebook, item)}}
-	return _notebook_result(NotebookWorkspace.notebook.link_evidence(int(item.id), {
-		"id": NotebookWorkspace.next_id(evidence), "source": source.source, "stance": "Supports",
-		"rationale": source.rationale, "role": chosen}))
-
-
 func _render_records() -> void:
 	for child in records.get_children():
 		records.remove_child(child)
@@ -1069,14 +1021,7 @@ func _render_records() -> void:
 			records.add_child(when)
 		shown += 1
 		if shown >= 6: break
-	var item := _claim()
-	study_line.text = ""
-	if not item.is_empty():
-		var assessed: Dictionary = notebook.assess_claim(int(item.id))
-		var stage := str(assessed.get("assessment", {}).get("stage", "Unobserved"))
-		study_line.text = str(View.STAGES.get(stage, "")) + "\n" + str(item.statement)
-	study_line.visible = not study_line.text.is_empty()
-	StudyColumn.render_limits(study_limits, notebook, item)
+	study_column.render()
 
 
 # --- the benches --------------------------------------------------------------

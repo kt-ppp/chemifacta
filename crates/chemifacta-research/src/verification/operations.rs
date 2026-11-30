@@ -1,0 +1,634 @@
+//! NOTE2c (docs/research/NOTE2c.md): what each player operation does to the
+//! containers it names — the one table a sample's lineage is computed from.
+//! The match has no wildcard arm: a new operation does not compile until it
+//! is written here. Only the operation the player performed is read; nothing
+//! of the backend's composition is.
+
+use chemifacta_lab::Selection;
+
+use crate::PlayerOperation as P;
+
+/// How an operation treats a sample (docs/design/note2-verification.md 決定
+/// 2: an independent sample needs a making operation of its own).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OperationKind {
+    /// 作る: makes a sample, or changes what one is — reactions, firing,
+    /// curing, purifying a gas, runs of apparatus and of a pilot.
+    Making,
+    /// 移す: moves material — pouring, weighing out, cutting, mixing stocks.
+    Moving,
+    /// Handles a sample without making a new one: stirring, heating,
+    /// filtering and the steps of an analysis before its reading.
+    Handling,
+    /// Reads a sample; a `portion` reading uses up part of it.
+    Reading { portion: bool },
+    /// Works a value out of earlier readings.
+    Working,
+    /// Apparatus settings, time and washing: no sample moves.
+    Setup,
+    /// NOTE2d: a blank test: no sample at all (its analysis' treatment).
+    Blank,
+}
+
+/// The containers one operation names.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OperationFacts {
+    pub kind: OperationKind,
+    /// Containers whose material is the sample.
+    pub samples: Vec<String>,
+    /// Reagents and other material that goes into what is made.
+    pub reagents: Vec<String>,
+    /// Containers receiving material (changed in place: itself).
+    pub products: Vec<String>,
+    /// Containers left empty.
+    pub emptied: Vec<String>,
+}
+
+impl OperationFacts {
+    fn new(kind: OperationKind) -> Self {
+        Self {
+            kind,
+            samples: Vec::new(),
+            reagents: Vec::new(),
+            products: Vec::new(),
+            emptied: Vec::new(),
+        }
+    }
+    fn samples<'a>(mut self, names: impl IntoIterator<Item = &'a String>) -> Self {
+        self.samples.extend(names.into_iter().cloned());
+        self
+    }
+    fn reagents<'a>(mut self, names: impl IntoIterator<Item = &'a String>) -> Self {
+        self.reagents.extend(names.into_iter().cloned());
+        self
+    }
+    fn products<'a>(mut self, names: impl IntoIterator<Item = &'a String>) -> Self {
+        self.products.extend(names.into_iter().cloned());
+        self
+    }
+    fn emptied<'a>(mut self, names: impl IntoIterator<Item = &'a String>) -> Self {
+        self.emptied.extend(names.into_iter().cloned());
+        self
+    }
+}
+
+use OperationKind::{Blank, Handling, Making, Moving, Setup, Working};
+
+const READ: OperationKind = OperationKind::Reading { portion: false };
+const PORTION: OperationKind = OperationKind::Reading { portion: true };
+
+fn f(kind: OperationKind) -> OperationFacts {
+    OperationFacts::new(kind)
+}
+
+/// The facts of one operation.
+pub fn operation_facts(op: &P) -> OperationFacts {
+    match op {
+        // --- sulfuric acid and ammonia (the study screens' apparatus) ------
+        P::BurnInBellJar {
+            sulfur_stock,
+            nitre_stock,
+            water_stock,
+            jar,
+            spoon,
+            dish,
+            ..
+        } => f(Making)
+            .samples([sulfur_stock])
+            .reagents([nitre_stock, water_stock])
+            .products([jar, dish, spoon]),
+        P::TestSulfatePrecipitate {
+            from,
+            tube,
+            barium,
+            acid,
+            ..
+        } => f(PORTION)
+            .samples([from])
+            .reagents([barium, acid])
+            .products([tube]),
+        P::CalculateSulfateFraction { dish, titrant, .. } => {
+            f(PORTION).samples([dish]).reagents([titrant])
+        }
+        // Runs of apparatus with their conditions: each run is its own
+        // sample (they name no containers).
+        P::RunLeadChamberPilot { .. } | P::TestNitrousAbsorber { .. } => f(Making),
+        P::RunAmmoniaTestTower {
+            vessel,
+            lime_stock,
+            steam_stock,
+            absorber,
+            ..
+        }
+        | P::RecoverAmmoniaPilot {
+            vessel,
+            lime_stock,
+            steam_stock,
+            absorber,
+            ..
+        }
+        | P::DistillAmmonia {
+            vessel,
+            lime_stock,
+            steam_stock,
+            absorber,
+            ..
+        }
+        | P::RunPreheaterPilot {
+            vessel,
+            lime_stock,
+            steam_stock,
+            absorber,
+            ..
+        } => f(Making)
+            .samples([vessel])
+            .reagents([lime_stock, steam_stock])
+            .products([absorber, vessel]),
+        // A works' day of production, imported by the host.
+        P::RecordLeadChamberFactory { .. }
+        | P::RecordLimestoneFactory { .. }
+        | P::RecordAmmoniaFactory { .. } => f(Making),
+        P::CalculateAmmoniaRecovery {
+            absorber, titrant, ..
+        }
+        | P::CalculateAmmoniaAmount {
+            absorber, titrant, ..
+        } => f(PORTION).samples([absorber]).reagents([titrant]),
+        P::DistillWithoutLime {
+            vessel,
+            steam_stock,
+            absorber,
+            gas_wash,
+            ..
+        } => f(Making)
+            .samples([vessel])
+            .reagents([steam_stock])
+            .products([absorber, vessel])
+            .products(gas_wash.iter()),
+        P::DistillWithLime {
+            vessel,
+            lime_stock,
+            steam_stock,
+            absorber,
+            gas_wash,
+            ..
+        } => f(Making)
+            .samples([vessel])
+            .reagents([lime_stock, steam_stock])
+            .products([absorber, vessel])
+            .products(gas_wash.iter()),
+        // --- the laboratory bench ------------------------------------------
+        P::Transfer {
+            from,
+            to,
+            fraction,
+            selection,
+        } => {
+            let all = *fraction >= 1.0 && *selection == Selection::Suspension;
+            f(Moving)
+                .samples([from])
+                .products([to])
+                .emptied(all.then_some(from))
+        }
+        P::WeighAdd { from, to, .. } => f(Moving).samples([from]).products([to]),
+        P::Mix { vessel }
+        | P::Evaporate { vessel, .. }
+        | P::EvaporateFor { vessel, .. }
+        | P::Dry { vessel }
+        | P::SetBath { vessel, .. }
+        | P::SetHeater { vessel, .. } => f(Handling).samples([vessel]).products([vessel]),
+        P::Advance { .. } => f(Setup),
+        P::Filter {
+            from,
+            filtrate,
+            paper,
+        }
+        | P::FilterWet {
+            from,
+            filtrate,
+            paper,
+        } => f(Handling).samples([from]).products([filtrate, paper]),
+        P::WashCrystals {
+            paper, wash, waste, ..
+        } => f(Handling)
+            .samples([paper])
+            .reagents([wash])
+            .products([paper, waste]),
+        P::Measure { vessel, .. }
+        | P::Indicate { vessel, .. }
+        | P::Observe { vessel }
+        | P::FlameTest { vessel } => f(READ).samples([vessel]),
+        P::Calibrate { .. } => f(Setup),
+        // --- metallurgy ------------------------------------------------------
+        P::SampleLot { from, to, .. } => f(Moving).samples([from]).products([to]),
+        P::ReceiveLot { to } => f(Moving).products([to]),
+        P::FireCrucible {
+            charge,
+            pack,
+            product,
+            pack_residue,
+            flux,
+            ..
+        } => f(Making)
+            .samples([charge])
+            .reagents(pack.iter().chain(flux.iter()))
+            .products([product])
+            .products(pack_residue.iter()),
+        P::WeighLot { lot, .. } => f(READ).samples([lot]),
+        P::WashGlassware { vessels, water, .. } => {
+            f(Setup).reagents([water]).emptied(vessels.iter())
+        }
+        P::CarbonizeInRetort {
+            charge,
+            coke,
+            tar,
+            liquor,
+            gas,
+            ..
+        } => f(Making)
+            .samples([charge])
+            .products([coke, tar, liquor, gas]),
+        P::DigestInAcid {
+            sample,
+            acid,
+            beaker,
+            ..
+        } => f(Handling)
+            .samples([sample])
+            .reagents([acid])
+            .products([beaker]),
+        P::IgnitePrecipitate {
+            paper, crucible, ..
+        } => f(Handling).samples([paper]).products([crucible]),
+        P::CalculateIronFraction { .. }
+        | P::CalculatePhosphorusFraction { .. }
+        | P::CalculateStillStages { .. } => f(Working),
+        // --- glass and lime ------------------------------------------------
+        P::AddToBatch { from, batch, .. } => f(Moving).samples([from]).products([batch]),
+        P::MeltBatch { batch, melt, .. } => f(Making).samples([batch]).products([melt]),
+        P::FormGlass { melt, piece, .. } => f(Making).samples([melt]).products([piece]),
+        P::AnnealGlass { piece, .. } => f(Making).samples([piece]).products([piece]),
+        P::ObserveGlass { lot } | P::ObserveLime { lot } => f(READ).samples([lot]),
+        P::CalcineLot {
+            charge, product, ..
+        } => f(Making).samples([charge]).products([product]),
+        P::SlakeLime {
+            lime,
+            water,
+            product,
+            ..
+        } => f(Making)
+            .samples([lime])
+            .reagents([water])
+            .products([product]),
+        P::AddToMortar { from, mortar, .. } => f(Moving).samples([from]).products([mortar]),
+        P::MouldSpecimens {
+            mortar,
+            count,
+            prefix,
+            ..
+        } => {
+            let mut facts = f(Making).samples([mortar]);
+            facts
+                .products
+                .extend((1..=*count).map(|i| format!("{prefix}-{i}")));
+            facts
+        }
+        P::CureSpecimens { specimens, .. } => f(Making)
+            .samples(specimens.iter())
+            .products(specimens.iter()),
+        P::TestStrength { specimen, .. } => f(PORTION).samples([specimen]),
+        // --- acids and fertilizer ------------------------------------------
+        P::GenerateHclGas {
+            salt,
+            acid,
+            residue,
+            off_gas,
+            ..
+        } => f(Making)
+            .samples([salt])
+            .reagents([acid])
+            .products([off_gas, residue]),
+        P::AbsorbHclGas {
+            gas,
+            absorbent,
+            recovered_acid,
+            residual_gas,
+            ..
+        } => f(Making)
+            .samples([gas])
+            .reagents([absorbent])
+            .products([recovered_acid, residual_gas]),
+        P::MixSuperphosphate {
+            phosphate,
+            acid,
+            product,
+            ..
+        } => f(Making)
+            .samples([phosphate])
+            .reagents([acid])
+            .products([product]),
+        P::CureSuperphosphate { lot, .. } => f(Making).samples([lot]).products([lot]),
+        P::CombineAmmoniaFeeds { from, into, .. } => f(Moving).samples([from]).products([into]),
+        P::CrystallizeAmmoniumSulfate {
+            liquor,
+            acid,
+            crystals,
+            mother_liquor,
+            ..
+        } => f(Making)
+            .samples([liquor])
+            .reagents([acid])
+            .products([crystals, mother_liquor]),
+        P::ExtractPhosphorus {
+            sample, extract, ..
+        } => f(Handling).samples([sample]).products([extract]),
+        P::PrecipitatePhosphorus {
+            extract,
+            precipitate,
+            ..
+        } => f(Handling).samples([extract]).products([precipitate]),
+        P::IgnitePyrophosphate {
+            precipitate,
+            ignited,
+            ..
+        } => f(Handling).samples([precipitate]).products([ignited]),
+        P::TitrateFertilizerAcid { lot, .. }
+        | P::AssayAmmonia { lot, .. }
+        | P::TitrateLot { lot, .. }
+        | P::TitrateCatholyte { lot, .. }
+        | P::AssayAvailableChlorine { lot, .. } => f(PORTION).samples([lot]),
+        P::ObserveFertilizer { lot } | P::ObserveSoap { lot } => f(READ).samples([lot]),
+        // --- soap ------------------------------------------------------------
+        P::AddToSoapPot { from, pot, .. } => f(Moving).samples([from]).products([pot]),
+        P::CausticizeLye { pot, lye, mud, .. } => f(Making).samples([pot]).products([lye, mud]),
+        P::SaponifyKettle { kettle, .. } => f(Making).samples([kettle]).products([kettle]),
+        P::SaltOutSoap { kettle, salt, .. } => f(Making)
+            .samples([kettle])
+            .reagents([salt])
+            .products([kettle]),
+        P::TakeOutSoap {
+            kettle,
+            soap,
+            spent_lye,
+        } => f(Moving).samples([kettle]).products([soap, spent_lye]),
+        // Clark's test: the water in the bottle is read as soap goes in.
+        P::DoseSoapSolution {
+            bottle, solution, ..
+        } => f(READ).samples([bottle]).reagents([solution]),
+        // --- electrochemistry ------------------------------------------------
+        P::PrepareElectroSolution {
+            solvent,
+            salt,
+            into,
+            ..
+        }
+        | P::PrepareSaltBrine {
+            solvent,
+            salt,
+            into,
+            ..
+        } => f(Making)
+            .samples([salt])
+            .reagents([solvent])
+            .products([into]),
+        P::AssembleDaniellCell {
+            id,
+            zinc_stock,
+            copper_stock,
+            anolyte_stock,
+            catholyte_stock,
+            ..
+        } => f(Making)
+            .samples([zinc_stock, copper_stock, anolyte_stock, catholyte_stock])
+            .products([id]),
+        P::AssembleElectrolysisCell {
+            id,
+            anode_stock,
+            cathode_stock,
+            bath_stock,
+            ..
+        } => f(Making)
+            .samples([bath_stock])
+            .reagents([anode_stock, cathode_stock])
+            .products([id]),
+        P::MeasureOpenCircuitVoltage { strings, .. } => f(READ).samples(strings.iter().flatten()),
+        // A run of a battery or a cell: it changes the cells and makes their
+        // products.
+        P::DischargeDaniellBattery { strings, .. } => f(Making)
+            .samples(strings.iter().flatten())
+            .products(strings.iter().flatten()),
+        P::ElectrolyzeWithBattery {
+            cell,
+            strings,
+            h2_collector,
+            o2_collector,
+            ..
+        } => f(Making)
+            .samples([cell])
+            .samples(strings.iter().flatten())
+            .products([cell])
+            .products(strings.iter().flatten())
+            .products(h2_collector.iter().chain(o2_collector.iter())),
+        P::ElectrolyzeWithPowerSupply {
+            cell,
+            h2_collector,
+            o2_collector,
+            ..
+        } => f(Making)
+            .samples([cell])
+            .products([cell])
+            .products(h2_collector.iter().chain(o2_collector.iter())),
+        P::WeighElectroElectrode { cell, .. } => f(READ).samples([cell]),
+        P::MeasureElectroGasVolume { gas_lot, .. } => f(READ).samples([gas_lot]),
+        P::DisassembleElectroCell {
+            cell,
+            anode_out,
+            cathode_out,
+            anolyte_out,
+            catholyte_out,
+        } => f(Moving)
+            .samples([cell])
+            .products([anode_out, cathode_out, anolyte_out])
+            .products(catholyte_out.iter())
+            .emptied([cell]),
+        P::ObserveElectro { target } | P::ObserveDye { target } => f(READ).samples([target]),
+        // --- the organic bench ----------------------------------------------
+        P::PourOrganic { from, to, .. } | P::PourRubber { from, to, .. } => {
+            f(Moving).samples([from]).products([to])
+        }
+        P::DistillCoalTar {
+            source,
+            receivers,
+            residue,
+            ..
+        } => f(Making)
+            .samples([source])
+            .products(receivers.iter())
+            .products([residue]),
+        P::DistillSpirit {
+            charge,
+            receivers,
+            residue,
+            ..
+        } => f(Making)
+            .samples([charge])
+            .products(receivers.iter())
+            .products([residue]),
+        P::SampleAtTotalReflux { charge, sample, .. } => {
+            f(Making).samples([charge]).products([sample, charge])
+        }
+        P::MeasureSpiritStrength { lot } | P::ObserveOrganic { lot } => f(READ).samples([lot]),
+        // --- dyeing ------------------------------------------------------------
+        P::CutCloth { fibre, to, .. } => {
+            let mut facts = f(Moving).products([to]);
+            facts.samples.push(cloth_stock(*fibre));
+            facts
+        }
+        P::OilCloth { cloth, spent }
+        | P::MordantCloth { cloth, spent, .. }
+        | P::DyeCloth { cloth, spent, .. }
+        | P::SoapCloth { cloth, spent } => f(Making).samples([cloth]).products([cloth, spent]),
+        P::TestLightFastness { cloth, piece, .. }
+        | P::TestWashingFastness { cloth, piece, .. }
+        | P::TestRubbingFastness { cloth, piece, .. } => {
+            f(PORTION).samples([cloth]).products([piece])
+        }
+        // --- the salt cell ---------------------------------------------------
+        P::AssembleDiaphragmCell {
+            cell,
+            anode,
+            cathode,
+            catholyte,
+            anolyte,
+            box_salt,
+            ..
+        } => f(Making)
+            .samples([catholyte, anolyte])
+            .reagents([anode, cathode, box_salt])
+            .products([cell]),
+        P::RunDiaphragmCell {
+            cell,
+            anode_gas,
+            cathode_gas,
+            ..
+        } => f(Making)
+            .samples([cell])
+            .products([cell, anode_gas])
+            .products(cathode_gas.iter()),
+        P::AnalyseCellGas { gas_lot } => f(PORTION).samples([gas_lot]),
+        P::AbsorbChlorine {
+            lime,
+            gas,
+            into,
+            off_gas,
+            ..
+        } => f(Making)
+            .samples([gas])
+            .reagents([lime])
+            .products([into, off_gas]),
+        // --- high pressure ---------------------------------------------------
+        P::HpWashGas {
+            gas,
+            water,
+            into,
+            water_into,
+            ..
+        } => f(Making)
+            .samples([gas])
+            .reagents([water])
+            .products([into, water_into]),
+        P::HpDeoxidizeGas {
+            gas,
+            into,
+            water_into,
+            ..
+        } => f(Making).samples([gas]).products([into, water_into]),
+        P::HpBurnHydrogen {
+            hydrogen,
+            air,
+            into,
+            water_into,
+            ..
+        } => f(Making)
+            .samples([hydrogen])
+            .reagents([air])
+            .products([into, water_into]),
+        P::HpMixGases {
+            first,
+            second,
+            into,
+            ..
+        } => f(Moving).samples([first, second]).products([into]),
+        P::HpDryGas {
+            gas,
+            stock,
+            into,
+            spent_into,
+            ..
+        } => f(Making)
+            .samples([gas])
+            .reagents([stock])
+            .products([into, spent_into]),
+        P::HpCompressGas {
+            gas,
+            into,
+            water_into,
+            ..
+        } => f(Making).samples([gas]).products([into, water_into]),
+        P::HpRunSynthesisTube {
+            gas,
+            catalyst,
+            liquid_into,
+            off_gas_into,
+            ..
+        } => f(Making)
+            .samples([gas])
+            .reagents([catalyst])
+            .products([off_gas_into, liquid_into]),
+        P::HpTitrateAmmonia { gas, .. }
+        | P::HpMeasureGasWater { gas, .. }
+        | P::HpAnalyseGas { gas } => f(PORTION).samples([gas]),
+        P::HpWeighLot { lot } => f(READ).samples([lot]),
+        P::HpObserve { target } => f(READ).samples([target]),
+        // --- rubber ------------------------------------------------------------
+        P::WeighRubber { lot }
+        | P::SwellRubber { lot }
+        | P::StretchRubber { lot }
+        | P::ObserveRubber { lot } => f(READ).samples([lot]),
+        P::CoagulateLatex {
+            latex,
+            acid,
+            rubber_to,
+            serum_to,
+            ..
+        } => f(Making)
+            .samples([latex])
+            .reagents([acid])
+            .products([rubber_to, serum_to]),
+        P::MillSulphur {
+            rubber,
+            sulphur,
+            to,
+            ..
+        } => f(Making)
+            .samples([rubber])
+            .reagents([sulphur])
+            .products([to]),
+        P::CureRubber { mix, .. } => f(Making).samples([mix]).products([mix]),
+        P::AssayCombinedSulphur {
+            lot, extract_to, ..
+        } => f(PORTION).samples([lot]).products([extract_to]),
+        P::ModelConfiguration => f(Setup),
+        P::Blank { .. } => f(Blank),
+    }
+}
+
+/// The cloth shelf a piece is cut from.
+fn cloth_stock(fibre: chemifacta_core::dyeing::Fibre) -> String {
+    match fibre {
+        chemifacta_core::dyeing::Fibre::Wool => "dye-wool-stock",
+        chemifacta_core::dyeing::Fibre::Cotton => "dye-cotton-stock",
+    }
+    .to_owned()
+}

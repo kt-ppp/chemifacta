@@ -142,6 +142,13 @@ var tolerance: SpinBox
 var role: OptionButton
 var study_line: Label
 var study_limits: Label
+var study_column: RefCounted
+## NOTE2d: 「空試験も行う」 of the gas, catholyte and bleach analyses; and
+## whether the entry being drawn is a blank.
+var gas_blank: CheckBox
+var catholyte_blank: CheckBox
+var assay_blank: CheckBox
+var _drawing_blank := false
 var records: VBoxContainer
 
 var _working := false
@@ -309,11 +316,13 @@ func _build_operations(parent: Control) -> void:
 	var gas_row := View.row(analysis)
 	gas_row.add_theme_constant_override("separation", 6)
 	gas_choice = _dropdown(gas_row, "SaltGas")
-	View.button(gas_row, tr("salt_panel.analyse_gas"), func(): _queue_choice("analyse_gas", "lot", gas_choice)).name = "SaltAnalyseGas"
+	View.button(gas_row, tr("salt_panel.analyse_gas"), func(): _queue_analysis(gas_blank, "analyse_gas", gas_choice)).name = "SaltAnalyseGas"
+	gas_blank = StudyColumn.blank_check(analysis, "SaltGasBlank")
 	var titrate := _value_row(analysis, "soap_panel.weigh_amount", 0.5, 100.0, 0.1, 10.0, "SaltTitrateGrams", "SaltTitrateLot")
 	titrate_grams = titrate[0]
 	titrate_choice = titrate[1]
-	View.button(analysis, tr("salt_panel.titrate"), func(): _queue_choice("titrate_catholyte", "lot", titrate_choice, {"grams": snappedf(titrate_grams.value, 0.1)})).name = "SaltTitrate"
+	View.button(analysis, tr("salt_panel.titrate"), func(): _queue_analysis(catholyte_blank, "titrate_catholyte", titrate_choice, {"grams": snappedf(titrate_grams.value, 0.1)})).name = "SaltTitrate"
+	catholyte_blank = StudyColumn.blank_check(analysis, "SaltTitrateBlank", false)
 	var look_row := View.row(analysis)
 	look_row.add_theme_constant_override("separation", 6)
 	View.button(look_row, tr("elec_panel.weigh_electrodes"), _queue_weigh_electrodes).name = "SaltWeighElectrodes"
@@ -331,7 +340,8 @@ func _build_operations(parent: Control) -> void:
 	var assay := _value_row(bleach, "soap_panel.weigh_amount", 0.5, 100.0, 0.1, 5.0, "SaltAssayGrams", "SaltAssayLot")
 	assay_grams = assay[0]
 	assay_choice = assay[1]
-	View.button(bleach, tr("salt_panel.assay"), func(): _queue_choice("assay_bleach", "lot", assay_choice, {"grams": snappedf(assay_grams.value, 0.1)})).name = "SaltAssay"
+	View.button(bleach, tr("salt_panel.assay"), func(): _queue_analysis(assay_blank, "assay_bleach", assay_choice, {"grams": snappedf(assay_grams.value, 0.1)})).name = "SaltAssay"
+	assay_blank = StudyColumn.blank_check(bleach, "SaltAssayBlank")
 	var strength := View.label(tr("salt_panel.note.strength"), "MutedLabel", true)
 	strength.name = "SaltStrengthNote"
 	bleach.add_child(strength)
@@ -515,6 +525,13 @@ func _queue_absorb() -> void:
 		"temperature_c": absorb_temperature.value, "hours": snappedf(absorb_hours.value, 0.1), "names": [gas[1], lime[1]]})
 
 
+## NOTE2d: an analysis, with its blank after it when asked for.
+func _queue_analysis(check: CheckBox, kind: String, control: OptionButton, extra: Dictionary = {}) -> void:
+	var queued := draft.size()
+	_queue_choice(kind, "lot", control, extra)
+	if check.button_pressed and draft.size() > queued: add_step(StudyColumn.blank_step(draft.back()))
+
+
 func add_step(step: Dictionary) -> void:
 	draft.append(step)
 	_estimated.erase("draft")
@@ -549,8 +566,8 @@ func _draft_steps() -> Array:
 
 static func draft_action(steps: Array) -> String:
 	for step: Dictionary in steps:
-		if str(step.kind) in MAIN_STEPS: return str(STEPS[str(step.kind)][0])
-	return str(STEPS[str(steps[0].kind)][0]) if not steps.is_empty() else "salt_observe"
+		if StudyColumn.kind_of(step) in MAIN_STEPS: return str(STEPS[StudyColumn.kind_of(step)][0])
+	return str(STEPS[StudyColumn.kind_of(steps[0])][0]) if not steps.is_empty() else "salt_observe"
 
 
 func request_draft() -> Dictionary:
@@ -570,6 +587,7 @@ func _number(key: String, value: float) -> String:
 
 func _step_text(step: Dictionary) -> String:
 	var kind := str(step.kind)
+	if kind == "blank": return View.blank_text(_step_text(step.of))
 	var parts: Array[String] = [tr(str(STEPS[kind][1]))]
 	match kind:
 		"brine":
@@ -742,66 +760,52 @@ func _build_notebook(parent: Control) -> void:
 	scroll.name = "SaltNotebookScroll"
 	var right := View.column(scroll)
 	right.add_theme_constant_override("separation", 5)
-	claim = LineEdit.new()
-	claim.name = "SaltClaim"
-	claim.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	right.add_child(claim)
-	View.button(right, tr("recovery_panel.ready.button_7"), create_claim).name = "SaltAddClaim"
-	predicted_label = View.label("", "NoteLabel", true)
-	predicted_label.name = "SaltPredictedLabel"
-	right.add_child(predicted_label)
-	predicted = SpinBox.new()
-	predicted.name = "SaltPredicted"
-	predicted.min_value = 0.0
-	predicted.max_value = 110.0
-	predicted.step = 0.1
-	predicted.suffix = " %"
-	predicted.value = 70.0
-	predicted.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	predicted.value_changed.connect(func(_v: float): _render_prediction_label())
-	right.add_child(predicted)
-	right.add_child(View.label(tr("recovery_panel.ready.tolerance"), "NoteLabel", true))
-	tolerance = SpinBox.new()
-	tolerance.name = "SaltTolerance"
-	tolerance.min_value = 0.1
-	tolerance.max_value = 50.0
-	tolerance.step = 0.1
-	tolerance.suffix = " %"
-	tolerance.value = 5.0
-	tolerance.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	right.add_child(tolerance)
-	View.button(right, tr("recovery_panel.ready.button_8"), predict).name = "SaltPredict"
-	role = View.option(right, tr("recovery_panel.ready.option"))
-	role.name = "SaltEvidenceRole"
-	for entry in [[tr("recovery_panel.ready.text_3"), "observation"], [tr("recovery_panel.ready.text_4"), "validation"], [tr("recovery_panel.ready.text_5"), "reproduction"]]:
-		View.add_option(role, entry[0], entry[1])
-	View.button(right, tr("recovery_panel.ready.button_9"), link_evidence).name = "SaltEvidence"
-	study_line = View.label("", "NoteLabel", true)
-	study_line.name = "SaltStage"
-	right.add_child(study_line)
-	study_limits = StudyColumn.limits_label(right, "SaltLimits")
+	study_column = StudyColumn.new(_study_spec())
+	study_column.build(right)
+	_alias_study_column()
 	right.add_child(HSeparator.new())
 	records = View.column(right)
 	records.name = "SaltRecords"
 	records.add_theme_constant_override("separation", 6)
-	_render_prediction_label()
 
 
-func _render_prediction_label() -> void:
-	if predicted_label == null or predicted == null: return
-	predicted_label.text = tr("salt_panel.predict_efficiency") % ("%.1f" % predicted.value)
+## What the shared research column needs of this screen (NOTE2d).
+func _study_spec() -> Dictionary:
+	return {
+		"names": {"claim": "SaltClaim", "add": "SaltAddClaim", "predicted": "SaltPredicted", "tolerance": "SaltTolerance", "predict": "SaltPredict", "role": "SaltEvidenceRole", "link": "SaltEvidence", "stage": "SaltStage", "limits": "SaltLimits"},
+		"claim_id": _claim_id,
+		"set_claim": func(id: int): session.set_claim(id),
+		"result": _notebook_result,
+		"own": record_is_salt,
+		"source": evidence_source,
+		"number": {"spin": {"min": 0.0, "max": 110.0, "step": 0.1, "suffix": " %", "value": 70.0},
+			"tolerance": {"min": 0.1, "max": 50.0, "step": 0.1, "suffix": " %", "value": 5.0},
+			"label": func(v: float): return tr("salt_panel.predict_efficiency") % ("%.1f" % v),
+			"statement": func(v: float): return SavedText.salt_prediction_efficiency(v),
+			"unit": func(): return "Fraction", "scale": func(): return 0.01},
+	}
+
+
+func _alias_study_column() -> void:
+	claim = study_column.claim
+	role = study_column.role
+	study_line = study_column.study_line
+	study_limits = study_column.study_limits
+	predicted_label = study_column.predicted_label
+	predicted = study_column.predicted
+	tolerance = study_column.tolerance
 
 
 func create_claim() -> Dictionary:
-	var notebook: RefCounted = NotebookWorkspace.notebook
-	if notebook == null or claim.text.strip_edges().is_empty(): return {"ok": false}
-	var id := NotebookWorkspace.next_id(notebook.get_state().get("claims", []))
-	var response: Dictionary = notebook.add_claim(id, claim.text)
-	if response.get("ok", false):
-		claim.text = ""
-		session.set_claim(id)
-	refresh()
-	return response
+	return study_column.create_claim()
+
+
+func predict() -> Dictionary:
+	return study_column.predict()
+
+
+func link_evidence() -> Dictionary:
+	return study_column.link_evidence()
 
 
 func _claim_id() -> int:
@@ -810,29 +814,13 @@ func _claim_id() -> int:
 
 
 func _claim() -> Dictionary:
-	var id := _claim_id()
-	if id == 0 or NotebookWorkspace.notebook == null: return {}
-	for item: Dictionary in NotebookWorkspace.notebook.get_state().get("claims", []):
-		if int(item.id) == id: return item
-	return {}
+	return study_column.claim_item()
 
 
 func _notebook_result(response: Dictionary) -> Dictionary:
 	status.text = "" if response.get("ok", false) else str(response.get("error", {}).get("message", ""))
 	refresh()
 	return response
-
-
-func predict() -> Dictionary:
-	var item := _claim()
-	if item.is_empty(): return _notebook_result(NotebookWorkspace.failure(tr("research_notebook.prediction_dialog.error")))
-	var predictions: Array = []
-	for registered: Dictionary in item.get("predictions", {}).values():
-		predictions.append(registered.prediction)
-	var statement := SavedText.salt_prediction_efficiency(predicted.value)
-	var expected := View.quantity(predicted.value / 100.0, "Fraction", 0, tolerance.value / 100.0)
-	return _notebook_result(NotebookWorkspace.notebook.register_prediction(int(item.id), {
-		"id": NotebookWorkspace.next_id(predictions), "statement": statement, "expected": {"Measurement": expected}}))
 
 
 static func record_is_salt(record: Dictionary) -> bool:
@@ -877,30 +865,6 @@ func evidence_source() -> Dictionary:
 	return {}
 
 
-func link_evidence() -> Dictionary:
-	var item := _claim()
-	var source := evidence_source()
-	if item.is_empty() or source.is_empty(): return _notebook_result(NotebookWorkspace.failure(tr("research_notebook.link_selected_evidence.error")))
-	var evidence: Array = item.get("evidence", {}).values()
-	var first: Variant = null
-	for linked: Dictionary in evidence:
-		if first == null or int(linked.id) < int(first): first = int(linked.id)
-	var latest: Variant = null
-	for registered: Dictionary in item.get("predictions", {}).values():
-		if latest == null or int(registered.prediction.id) > int(latest): latest = int(registered.prediction.id)
-	var chosen: Variant = "Observation"
-	match str(View.value(role)):
-		"validation":
-			if first == null or latest == null: return _notebook_result(NotebookWorkspace.failure(tr("research_notebook.link_selected_evidence.error_2")))
-			chosen = {"Validation": {"prediction": latest, "baseline": first, "control": null}}
-		"reproduction":
-			if first == null: return _notebook_result(NotebookWorkspace.failure(tr("research_notebook.link_selected_evidence.error_3")))
-			chosen = {"Reproduction": {"baseline": StudyColumn.reproduction_baseline(NotebookWorkspace.notebook, item)}}
-	return _notebook_result(NotebookWorkspace.notebook.link_evidence(int(item.id), {
-		"id": NotebookWorkspace.next_id(evidence), "source": source.source, "stance": "Supports",
-		"rationale": source.rationale, "role": chosen}))
-
-
 func _record_dates() -> Dictionary:
 	return SandboxWorkspace.session.research_record_dates() if SandboxWorkspace.active and SandboxWorkspace.session != null and SandboxWorkspace.session.has_method("research_record_dates") else {}
 
@@ -931,20 +895,15 @@ func _render_records() -> void:
 			var op_line := View.operation_text(step.operation)
 			if not op_line.is_empty(): box.add_child(View.label(op_line, "MutedLabel", true))
 			for reading: Dictionary in step.report.get("measurements", []):
-				box.add_child(View.label(View.quantity_text(reading), "MonoLabel", true))
+				var text := View.quantity_text(reading)
+				if View.is_blank(step.operation): text = View.blank_text(text)
+				box.add_child(View.label(text, "MonoLabel", true))
 			for seen: Dictionary in step.report.get("observations", []):
 				var line := View.observation_text(seen.kind, str(seen.vessel))
 				if not line.is_empty(): box.add_child(View.label(line, "NoteLabel", true))
 		shown += 1
 		if shown >= 6: break
-	var item := _claim()
-	study_line.text = ""
-	if not item.is_empty():
-		var assessed: Dictionary = notebook.assess_claim(int(item.id))
-		var stage := str(assessed.get("assessment", {}).get("stage", "Unobserved"))
-		study_line.text = str(View.STAGES.get(stage, "")) + "\n" + str(item.statement)
-	study_line.visible = not study_line.text.is_empty()
-	StudyColumn.render_limits(study_limits, notebook, item)
+	study_column.render()
 
 
 # --- the bench and results ----------------------------------------------------
@@ -978,7 +937,7 @@ func _scroll_to_results() -> void:
 
 func _line(parent: Control, text: String, variation: String, node_name: String) -> void:
 	if text.is_empty(): return
-	var label := View.label(text, variation, true)
+	var label := View.label(View.blank_text(text) if _drawing_blank else text, variation, true)
 	label.name = node_name
 	parent.add_child(label)
 
@@ -1037,7 +996,9 @@ func _render_entry(group: Control, kind: String, data: Dictionary, prefix: Strin
 			_render_run(group, data, prefix + "Run")
 		"gas":
 			var rows: Array = []
-			if str(data.get("tag", "")) == "anodegas":
+			if _drawing_blank:
+				rows = [["chlorine_share", "salt_panel.reading.chlorine", "Chlorine"], ["oxygen_share", "salt_panel.reading.oxygen", "Oxygen"], ["carbon_dioxide_share", "salt_panel.reading.carbon_dioxide", "CarbonDioxide"], ["residue_share", "salt_panel.reading.hydrogen", "Hydrogen"]]
+			elif str(data.get("tag", "")) == "anodegas":
 				rows = [["chlorine_share", "salt_panel.reading.chlorine", "Chlorine"], ["oxygen_share", "salt_panel.reading.oxygen", "Oxygen"], ["carbon_dioxide_share", "salt_panel.reading.carbon_dioxide", "CarbonDioxide"]]
 			elif bool(data.get("residue_burns", false)):
 				rows = [["residue_share", "salt_panel.reading.hydrogen", "Hydrogen"]]
@@ -1103,4 +1064,6 @@ func _render_results(bench: Dictionary) -> void:
 		var number := 0
 		for entry: Dictionary in batches[index].get("entries", []):
 			number += 1
+			_drawing_blank = bool(entry.get("blank", false))
 			_render_entry(group, str(entry.get("kind", "")), entry.get("data", {}), "Salt%d_%d_" % [index, number])
+			_drawing_blank = false

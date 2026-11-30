@@ -279,11 +279,16 @@ pub const IGNITION_TRACE_KG: f64 = 1.0e-9;
 /// Weighing out a sample [provisional].
 pub const SAMPLING_S: f64 = 300.0;
 
+/// NOTE2d: the blank of the iron analysis takes the digestion, the ignition
+/// and the cooling of the analysis' standard steps [provisional], s.
+pub const BLANK_IRON_SECONDS: f64 = 3600.0 + 1800.0 + COOLING_S;
+
 /// Time a metallurgy operation needs on the bench, from its own inputs
 /// (heat-up, hold or program, digestion, ignition, cooling). None for other
 /// operations. The same value is added to the bench clock when it runs.
 pub fn operation_seconds(op: &Operation) -> Option<f64> {
     Some(match op {
+        Operation::Blank { of } => return crate::blank::blank_seconds(of),
         Operation::SampleLot { .. } => SAMPLING_S,
         Operation::ReceiveLot { .. } => 0.0,
         Operation::FireCrucible { settings, .. } => {
@@ -1147,6 +1152,41 @@ impl Lab {
             }
         }
         Ok(false)
+    }
+
+    /// NOTE2d: the blank of the iron analysis: the reagents carried through
+    /// the digestion, the filtration and the ignition with no sample, and
+    /// the crucible weighed before and after.
+    pub(crate) fn blank_iron(
+        &self,
+        b: &mut Bench,
+        balance: &str,
+        sample_kg: f64,
+        seconds: f64,
+        r: &mut StepResult,
+        rng: &mut u64,
+    ) -> Result<(), LabError> {
+        self.metallurgy()?;
+        let i = b
+            .instruments
+            .get(balance)
+            .ok_or_else(|| LabError::MissingEquipment(balance.into()))?
+            .clone();
+        if i.kind != InstrumentKind::Balance {
+            return Err(LabError::Invalid("weighings need a balance".into()));
+        }
+        let factor = assay::gravimetric_factor(&self.chemistry.elements).map_err(met)?;
+        self.advance(b, seconds)?;
+        r.measurements.push(crate::blank::gravimetric(
+            factor,
+            sample_kg,
+            &i,
+            b.elapsed_s,
+            CRUCIBLE,
+            ANALYSIS,
+            rng,
+        )?);
+        Ok(())
     }
 
     pub(crate) fn calculate_iron_fraction(

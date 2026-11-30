@@ -1,6 +1,7 @@
 extends PanelContainer
 ## R1 controls only. Native sessions own chemistry, measurement and evidence.
 const View = preload("res://scripts/research_notebook.gd")
+const StudyColumn = preload("res://scripts/study_column.gd")
 const ContactorPicker = preload("res://scripts/contactor_picker.gd")
 const Uncertainty = preload("res://scripts/uncertainty_text.gd")
 var mode := "lab"
@@ -27,6 +28,8 @@ var endpoint: SpinBox
 var claim: LineEdit
 var expected: SpinBox
 var tolerance: SpinBox
+var tolerance_limit: Label
+var liquor_limit: Label
 var role: OptionButton
 var status: Label
 var lab_result: Label
@@ -252,7 +255,11 @@ func _ready() -> void:
 	View.button(right, tr("recovery_panel.ready.button_7"), create_claim).name = "RecoveryClaim"
 	var efficiency_claim: bool = mode == "tower" or session.get_state().get("efficiency_study", false)
 	expected = _number(right, tr("recovery_panel.ready.expected") if efficiency_claim else tr("recovery_panel.ready.expected_2"), 0, (20 if session.get_state().get("hetp_study", false) else 1) if efficiency_claim else 100, 0.001 if efficiency_claim else 0.1, 0.5 if efficiency_claim else 95)
-	tolerance = _number(right, tr("recovery_panel.ready.tolerance"), 0.001 if efficiency_claim else 0.1, 0.5 if efficiency_claim else 20, 0.001 if efficiency_claim else 0.1, 0.05 if efficiency_claim else 2)
+	# NOTE2d: the efficiency's default within 10 % of its default prediction.
+	tolerance = _number(right, tr("recovery_panel.ready.tolerance"), 0.001 if efficiency_claim else 0.1, 0.5 if efficiency_claim else 20, 0.001 if efficiency_claim else 0.1, 0.04 if efficiency_claim else 2)
+	tolerance_limit = View.label("", "MutedLabel", true)
+	tolerance_limit.name = "RecoveryToleranceLimit"
+	right.add_child(tolerance_limit)
 	# R3b: the pre-heater study predicts in g/L (bench) or kg/t of limestone (pilot).
 	var liquor_unit := "kg/t" if mode == "pilot" else "g/L"
 	liquor_expected = _number(right, tr("recovery_panel.ready.expected"), 0, 3000 if mode == "pilot" else 300, 0.1 if mode == "pilot" else 0.01, 1000 if mode == "pilot" else 10)
@@ -261,6 +268,12 @@ func _ready() -> void:
 	liquor_tolerance = _number(right, tr("recovery_panel.ready.tolerance"), 0.1 if mode == "pilot" else 0.01, 500 if mode == "pilot" else 50, 0.1 if mode == "pilot" else 0.01, 20 if mode == "pilot" else 0.5)
 	liquor_tolerance.suffix = liquor_unit
 	liquor_tolerance.name = "LiquorTolerance"
+	liquor_limit = View.label("", "MutedLabel", true)
+	liquor_limit.name = "LiquorToleranceLimit"
+	liquor_limit.visible = false
+	right.add_child(liquor_limit)
+	for control: SpinBox in [expected, liquor_expected]:
+		control.value_changed.connect(func(_v: float): _render_limits())
 	for control: SpinBox in [liquor_expected, liquor_tolerance]:
 		control.visible = false
 		_label_of(control).visible = false
@@ -454,6 +467,15 @@ func record_lab() -> Dictionary:
 
 func create_claim() -> Dictionary:
 	return accept(active().create_claim(NotebookWorkspace.notebook, claim.text))
+
+## NOTE2d: the widest each shown tolerance may be.
+func _render_limits(note: Dictionary = {}) -> void:
+	if tolerance_limit == null or liquor_limit == null or active() == null: return
+	if note.is_empty(): note = active().study_state(NotebookWorkspace.notebook)
+	var divisor := 1.0 if mode == "tower" or session.get_state().get("efficiency_study", false) else 100.0
+	StudyColumn.study_limit(tolerance_limit, tolerance, expected.value, 1.0 / divisor, note)
+	StudyColumn.study_limit(liquor_limit, liquor_tolerance, liquor_expected.value, 1.0, note)
+
 
 func predict() -> Dictionary:
 	if liquor(): return accept(preheater.predict(NotebookWorkspace.notebook, liquor_expected.value, liquor_tolerance.value, mode == "pilot"))
@@ -745,3 +767,4 @@ func refresh() -> void:
 	_refresh_prediction()
 	var note: Dictionary = active().study_state(NotebookWorkspace.notebook)
 	study_result.text = str(note.get("text", ""))
+	_render_limits(note)

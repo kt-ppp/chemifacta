@@ -115,6 +115,10 @@ var as_liquor_row: Dictionary = {}
 var as_acid_row: Dictionary = {}
 var as_recycle_grams: SpinBox
 var analysis_sample_row: Dictionary = {}
+## N2d.1: the batches of this screen's products it has listed. A new one
+## becomes the analysis sample (the player may then choose another).
+const PRODUCT_TAGS := ["superphosphate", "ammonium_sulfate"]
+var _seen_products: Dictionary = {}
 var titrate_grams: SpinBox
 var receive_button: Button
 
@@ -149,11 +153,14 @@ var draft_estimate: Label
 var records: VBoxContainer
 var study_line: Label
 var study_limits: Label
+var study_column: RefCounted
+## NOTE2d: 「空試験も行う」 of the phosphorus calculation and the titration.
+var phosphorus_blank: CheckBox
+var titration_blank: CheckBox
 var claim: LineEdit
 var predicted: SpinBox
 var predicted_label: Label
 var tolerance: SpinBox
-var tolerance_label: Label
 var role: OptionButton
 
 var _working := false
@@ -303,6 +310,7 @@ func _build_samples(parent: Control) -> void:
 	View.button(actions, tr("fertilizer_panel.titrate"), add_titrate).name = "TitrateAcid"
 	View.button(actions, tr("fertilizer_panel.observe"), add_observe).name = "ObserveFertilizer"
 	View.button(actions, tr("fertilizer_panel.weigh"), add_weigh).name = "WeighFertilizer"
+	titration_blank = StudyColumn.blank_check(col, "TitrateBlank")
 
 
 func _build_source_row(parent: Control, node_name: String, role_key: String, title_text: String, initial_g: float, max_g: float, formatted_label: bool = false) -> Dictionary:
@@ -419,6 +427,7 @@ func _build_operations(parent: Control) -> void:
 	analysis_ignite_label = ign_pair[1]
 	View.button(analysis_center, tr("fertilizer_panel.analysis.ignite"), add_ignite_pyrophosphate).name = "IgnitePyrophosphate"
 	View.button(analysis_center, tr("fertilizer_panel.analysis.calculate"), add_calculate_phosphorus).name = "CalculatePhosphorus"
+	phosphorus_blank = StudyColumn.blank_check(analysis_center, "PhosphorusBlank")
 	View.button(analysis_center, tr("fertilizer_panel.analysis.ammonia_button"), add_assay_ammonia_from_analysis).name = "AnalysisAmmoniaAssay"
 	analysis_center.add_child(View.label(tr("fertilizer_panel.analysis.ammonia_note"), "MutedLabel", true))
 	analysis_center.add_child(HSeparator.new())
@@ -448,43 +457,40 @@ func _build_notebook(parent: Control) -> void:
 	scroll.name = "FertilizerNotebookScroll"
 	var col := View.column(scroll)
 	col.add_theme_constant_override("separation", 4)
+	study_column = StudyColumn.new(_study_spec())
+	study_column.build(col)
+	_alias_study_column()
+	col.add_child(HSeparator.new())
 	records = View.column(col)
 	records.name = "FertilizerRecords"
 	records.add_theme_constant_override("separation", 1)
-	col.add_child(HSeparator.new())
-	study_line = View.label("", "NoteLabel", true)
-	study_line.name = "FertilizerStudy"
-	col.add_child(study_line)
-	study_limits = StudyColumn.limits_label(col, "FertilizerLimits")
-	claim = LineEdit.new()
-	claim.name = "ClaimStatement"
-	claim.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	col.add_child(claim)
-	View.button(col, tr("recovery_panel.ready.button_7"), create_claim).name = "CreateClaim"
-	var pred_pair := _formatted_float_spin(col, "fertilizer_panel.predict", 0.0, 100.0, 0.1, 17.0, "PredictedValue")
-	predicted = pred_pair[0]
-	predicted_label = pred_pair[1]
-	tolerance_label = View.label("", "MutedLabel", true)
-	col.add_child(tolerance_label)
-	tolerance = SpinBox.new()
-	tolerance.name = "PredictionTolerance"
-	tolerance.min_value = 0.01
-	tolerance.max_value = 50.0
-	tolerance.step = 0.1
-	tolerance.value = 1.5
-	tolerance.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	col.add_child(tolerance)
-	var sync_tol := func(_v: float):
-		tolerance_label.text = "%s ±%.1f %%" % [tr("recovery_panel.ready.tolerance"), tolerance.value]
-	tolerance.value_changed.connect(sync_tol)
-	sync_tol.call(tolerance.value)
-	View.button(col, tr("recovery_panel.ready.button_8"), predict).name = "RegisterPrediction"
-	role = View.option(col, tr("recovery_panel.ready.option"))
-	role.name = "EvidenceRole"
-	View.add_option(role, tr("recovery_panel.ready.text_3"), "observation")
-	View.add_option(role, tr("recovery_panel.ready.text_4"), "validation")
-	View.add_option(role, tr("recovery_panel.ready.text_5"), "reproduction")
-	View.button(col, tr("recovery_panel.ready.button_9"), link_evidence).name = "LinkEvidence"
+
+
+## What the shared research column needs of this screen (NOTE2d).
+func _study_spec() -> Dictionary:
+	return {
+		"names": {"claim": "ClaimStatement", "add": "CreateClaim", "predicted": "PredictedValue", "tolerance": "PredictionTolerance", "predict": "RegisterPrediction", "role": "EvidenceRole", "link": "LinkEvidence", "stage": "FertilizerStudy", "limits": "FertilizerLimits"},
+		"claim_id": _claim_id,
+		"set_claim": func(id: int): session.set_claim(id),
+		"result": _notebook_result,
+		"own": func(record: Dictionary): return _fertilizer_method(str(record.metadata.get("method", ""))),
+		"source": evidence_source,
+		"number": {"spin": {"min": 0.0, "max": 100.0, "step": 0.1, "suffix": "%", "value": 17.0},
+			"tolerance": {"min": 0.01, "max": 50.0, "step": 0.1, "suffix": "%", "value": 1.5},
+			"label": func(v: float): return tr("fertilizer_panel.predict") % ("%.1f" % v),
+			"statement": func(v: float): return SavedText.fertilizer_prediction_p2o5(v),
+			"unit": func(): return "Fraction", "scale": func(): return 0.01},
+	}
+
+
+func _alias_study_column() -> void:
+	claim = study_column.claim
+	role = study_column.role
+	study_line = study_column.study_line
+	study_limits = study_column.study_limits
+	predicted_label = study_column.predicted_label
+	predicted = study_column.predicted
+	tolerance = study_column.tolerance
 
 
 func _spin(parent: Control, title_text: String, low: float, high: float, step_val: float, initial: float, node_name: String, suffix_text: String = "") -> SpinBox:
@@ -598,6 +604,7 @@ func _render_sources(bench_state: Dictionary) -> void:
 	if SandboxWorkspace.active and world != null and world.has_method("metallurgy_samples"):
 		surveys = world.metallurgy_samples().get("samples", [])
 
+	var new_product := _new_product(lots)
 	for row: Dictionary in _all_source_rows():
 		var role_key := str(row.role)
 		var control: OptionButton = row.sources
@@ -641,9 +648,27 @@ func _render_sources(bench_state: Dictionary) -> void:
 				if items[i].get("kind") == previous.get("kind") and items[i].get("id", items[i].get("key", items[i].get("survey_id"))) == previous.get("id", previous.get("key", previous.get("survey_id"))):
 					index = i
 					break
+		if role_key == "analysis_sample" and not new_product.is_empty():
+			for i in items.size():
+				if str(items[i].get("id", "")) == new_product: index = i
 		if not items.is_empty():
 			control.select(index)
 	_source_chosen()
+
+
+## The newest batch among the products not listed before ("" without one).
+func _new_product(lots: Array) -> String:
+	var newest := ""
+	var number := -1
+	for lot: Dictionary in lots:
+		var id := str(lot.get("id", ""))
+		if not PRODUCT_TAGS.has(str(lot.get("tag", ""))) or _seen_products.has(id): continue
+		_seen_products[id] = true
+		var serial := id.get_slice("-", id.get_slice_count("-") - 1)
+		if serial.is_valid_int() and int(serial) > number:
+			newest = id
+			number = int(serial)
+	return newest
 
 
 func _lot_priority(role_key: String, tag: String, id: String) -> int:
@@ -870,11 +895,11 @@ func add_ignite_pyrophosphate() -> Dictionary:
 
 
 func add_calculate_phosphorus() -> Dictionary:
-	return _push_draft({
+	return _with_blank(phosphorus_blank, _push_draft({
 		"action": "calculate_phosphorus",
 		"label": tr("fertilizer_panel.analysis.calculate"),
 		"step": {"kind": "calculate_phosphorus"},
-	})
+	}))
 
 
 func add_assay_ammonia_from_as() -> Dictionary:
@@ -902,7 +927,7 @@ func _add_assay_ammonia_row(row: Dictionary, grams: float) -> Dictionary:
 
 
 func add_titrate() -> Dictionary:
-	return _push_draft({
+	return _with_blank(titration_blank, _push_draft({
 		"action": "titrate_acid",
 		"label": tr("fertilizer_panel.titrate"),
 		"step": {
@@ -910,6 +935,17 @@ func add_titrate() -> Dictionary:
 			"lot": "auto:" + active_tab,
 			"grams": float(titrate_grams.value),
 		},
+	}))
+
+
+## NOTE2d: with 「空試験も行う」, the analysis' blank follows it in the draft.
+func _with_blank(check: CheckBox, response: Dictionary) -> Dictionary:
+	if not check.button_pressed or not response.get("ok", false): return response
+	var analysis: Dictionary = draft.back()
+	return _push_draft({
+		"action": str(analysis.action),
+		"label": View.blank_text(str(analysis.label)),
+		"step": StudyColumn.blank_step(analysis.step),
 	})
 
 
@@ -963,7 +999,7 @@ func _draft_steps() -> Array:
 
 func draft_action(steps: Array) -> String:
 	for step: Dictionary in steps:
-		var kind := str(step.get("kind", ""))
+		var kind := StudyColumn.kind_of(step)
 		if kind in [
 			"generate_hcl", "absorb_hcl",
 			"mix_superphosphate", "cure_superphosphate",
@@ -1125,15 +1161,15 @@ func _refresh_estimates() -> void:
 # --- the notebook column ------------------------------------------------------
 
 func create_claim() -> Dictionary:
-	var notebook: RefCounted = NotebookWorkspace.notebook
-	if notebook == null or claim.text.strip_edges().is_empty(): return {"ok": false}
-	var id := NotebookWorkspace.next_id(notebook.get_state().get("claims", []))
-	var response: Dictionary = notebook.add_claim(id, claim.text)
-	if response.get("ok", false):
-		claim.text = ""
-		session.set_claim(id)
-	refresh()
-	return response
+	return study_column.create_claim()
+
+
+func predict() -> Dictionary:
+	return study_column.predict()
+
+
+func link_evidence() -> Dictionary:
+	return study_column.link_evidence()
 
 
 func _claim_id() -> int:
@@ -1142,31 +1178,13 @@ func _claim_id() -> int:
 
 
 func _claim() -> Dictionary:
-	var id := _claim_id()
-	if id == 0 or NotebookWorkspace.notebook == null: return {}
-	for item: Dictionary in NotebookWorkspace.notebook.get_state().get("claims", []):
-		if int(item.id) == id: return item
-	return {}
+	return study_column.claim_item()
 
 
 func _notebook_result(response: Dictionary) -> Dictionary:
 	status.text = "" if response.get("ok", false) else str(response.get("error", {}).get("message", ""))
 	refresh()
 	return response
-
-
-func predict() -> Dictionary:
-	var item := _claim()
-	if item.is_empty():
-		return _notebook_result(NotebookWorkspace.failure(tr("research_notebook.prediction_dialog.error")))
-	var predictions: Array = []
-	for registered: Dictionary in item.get("predictions", {}).values():
-		predictions.append(registered.prediction)
-	return _notebook_result(NotebookWorkspace.notebook.register_prediction(int(item.id), {
-		"id": NotebookWorkspace.next_id(predictions),
-		"statement": SavedText.fertilizer_prediction_p2o5(predicted.value),
-		"expected": {"Measurement": View.quantity(predicted.value / 100.0, "Fraction", 0, tolerance.value / 100.0)},
-	}))
 
 
 func evidence_source() -> Dictionary:
@@ -1195,37 +1213,6 @@ func evidence_source() -> Dictionary:
 		if not titration.is_empty():
 			return titration
 	return {}
-
-
-func link_evidence() -> Dictionary:
-	var item := _claim()
-	var source := evidence_source()
-	if item.is_empty() or source.is_empty():
-		return _notebook_result(NotebookWorkspace.failure(tr("research_notebook.link_selected_evidence.error")))
-	var evidence: Array = item.get("evidence", {}).values()
-	var first: Variant = null
-	for linked: Dictionary in evidence:
-		if first == null or int(linked.id) < int(first): first = int(linked.id)
-	var latest: Variant = null
-	for registered: Dictionary in item.get("predictions", {}).values():
-		if latest == null or int(registered.prediction.id) > int(latest): latest = int(registered.prediction.id)
-	var chosen: Variant = "Observation"
-	match str(View.value(role)):
-		"validation":
-			if first == null or latest == null:
-				return _notebook_result(NotebookWorkspace.failure(tr("research_notebook.link_selected_evidence.error_2")))
-			chosen = {"Validation": {"prediction": latest, "baseline": first, "control": null}}
-		"reproduction":
-			if first == null:
-				return _notebook_result(NotebookWorkspace.failure(tr("research_notebook.link_selected_evidence.error_3")))
-			chosen = {"Reproduction": {"baseline": StudyColumn.reproduction_baseline(NotebookWorkspace.notebook, item)}}
-	return _notebook_result(NotebookWorkspace.notebook.link_evidence(int(item.id), {
-		"id": NotebookWorkspace.next_id(evidence),
-		"source": source.source,
-		"stance": "Supports",
-		"rationale": source.rationale,
-		"role": chosen,
-	}))
 
 
 static func _fertilizer_method(method: String) -> bool:
@@ -1268,14 +1255,7 @@ func _render_records() -> void:
 			records.add_child(when)
 		shown += 1
 		if shown >= 6: break
-	var item := _claim()
-	study_line.text = ""
-	if not item.is_empty():
-		var assessed: Dictionary = notebook.assess_claim(int(item.id))
-		var stage := str(assessed.get("assessment", {}).get("stage", "Unobserved"))
-		study_line.text = str(View.STAGES.get(stage, "")) + "\n" + str(item.statement)
-	study_line.visible = not study_line.text.is_empty()
-	StudyColumn.render_limits(study_limits, notebook, item)
+	study_column.render()
 
 
 # --- results & refresh --------------------------------------------------------
@@ -1366,6 +1346,11 @@ func _add_titration_lines(box: VBoxContainer, bench_state: Dictionary, tags: Arr
 		var hcl := View.label(tr("fertilizer_panel.reading.hcl") % ("%.1f" % float(titr.hcl_percent)), "MonoLabel", true)
 		hcl.name = "HclStrength"
 		box.add_child(hcl)
+	if bench_state.get("titration_blank") is Array:
+		for reading: Dictionary in bench_state.titration_blank:
+			var blank := View.label(View.blank_text(tr("fertilizer_panel.reading.burette") % _ml(reading)), "MonoLabel", true)
+			blank.name = "TitrationBlankTest"
+			box.add_child(blank)
 
 
 func _render_hcl_results(bench_state: Dictionary) -> void:
@@ -1444,6 +1429,12 @@ func _render_analysis_results(bench_state: Dictionary) -> void:
 			var p_line := View.label(tr("fertilizer_panel.reading.p") % ("%.1f" % float(phos.p_percent)), "MonoLabel", true)
 			p_line.name = "AssayP"
 			analysis_results.add_child(p_line)
+	if bench_state.get("phosphorus_blank") is Array and phos is Dictionary:
+		var from_blank: String = FROM_MODES.get(str(phos.get("mode", "citrate")), "fertilizer_panel.reading.from.citrate")
+		for reading: Dictionary in bench_state.phosphorus_blank:
+			var blank := View.label(View.blank_text(tr("fertilizer_panel.reading.p2o5") % ["%.2f" % (float(reading.value) * 100.0), tr(from_blank)]), "MonoLabel", true)
+			blank.name = "AssayBlankTest"
+			analysis_results.add_child(blank)
 	_add_seen_lines(analysis_results, bench_state, ["ignited", "precipitate", "extract"])
 	_add_ammonia_assay_lines(analysis_results, bench_state)
 	analysis_results.add_child(View.label(tr("fertilizer_panel.note.analysis"), "MutedLabel", true))

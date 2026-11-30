@@ -1,0 +1,324 @@
+//! NOTE2c: what each reading measures, how, and which check a validation of
+//! it needs (docs/design/note2-verification.md 決定 1). A reading of an
+//! instrument that is not in the table counts for nothing (it is never let
+//! through): a test lists every instrument of every bench and every value
+//! worked from readings.
+
+/// How a quantity was measured.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Technique {
+    Balance,
+    Thermometer,
+    PhMeter,
+    VolumeGauge,
+    GasMeter,
+    EnergyMeter,
+    Voltmeter,
+    Ammeter,
+    Hydrometry,
+    /// A count worked from a column's calibration readings.
+    StageCalculation,
+    ConcentrationMeter,
+    NoxMeter,
+    StrengthTester,
+    /// A plant's or pilot's own meters.
+    PlantReadout,
+    Titrimetry,
+    /// A titration whose procedure holds its own blank.
+    TitrimetryWithBlank,
+    Gravimetry,
+    /// Absorbing and measuring the volumes left (Hempel).
+    GasVolumetry,
+    /// The absorber test's recovery of nitrous gas.
+    NitrousAbsorption,
+    /// Looking: colours, precipitates, feels.
+    Sight,
+    Indicator,
+}
+
+/// What a validation of a reading needs besides a prior prediction and an
+/// independent sample (V3).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Check {
+    /// A calibrated instrument (which every validation needs).
+    Calibration,
+    /// A blank of the same run (a chemical analysis).
+    SameRunBlank,
+    /// The procedure's own blank.
+    BuiltInBlank,
+    /// A negative or positive control (an observation).
+    Control,
+}
+
+impl Technique {
+    pub fn check(self) -> Check {
+        use Technique as T;
+        match self {
+            T::Balance
+            | T::Thermometer
+            | T::PhMeter
+            | T::VolumeGauge
+            | T::GasMeter
+            | T::EnergyMeter
+            | T::Voltmeter
+            | T::Ammeter
+            | T::Hydrometry
+            | T::StageCalculation
+            | T::ConcentrationMeter
+            | T::NoxMeter
+            | T::StrengthTester
+            | T::PlantReadout => Check::Calibration,
+            T::Titrimetry | T::Gravimetry | T::GasVolumetry | T::NitrousAbsorption => {
+                Check::SameRunBlank
+            }
+            T::TitrimetryWithBlank => Check::BuiltInBlank,
+            T::Sight | T::Indicator => Check::Control,
+        }
+    }
+}
+
+/// One instrument ID of the readings.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct InstrumentFacts {
+    /// The quantity read.
+    pub quantity: &'static str,
+    pub technique: Technique,
+    /// A reading of a quantity taken by a physical instrument means what the
+    /// operation that read it makes it mean (the mass of a poured piece is
+    /// not the mass of a cured one).
+    pub by_operation: bool,
+    /// The bottle read is part of what is measured (free or fixed ammonia
+    /// from the pre-heater's bottles).
+    pub by_vessel: bool,
+    /// Instruments whose reading of nothing is this reading's blank.
+    pub blanks: &'static [&'static str],
+}
+
+const fn physical(quantity: &'static str, technique: Technique) -> InstrumentFacts {
+    InstrumentFacts {
+        quantity,
+        technique,
+        by_operation: true,
+        by_vessel: false,
+        blanks: &[],
+    }
+}
+
+/// A named value (worked from readings, or a plant's), with its blanks.
+const fn named(
+    quantity: &'static str,
+    technique: Technique,
+    blanks: &'static [&'static str],
+) -> InstrumentFacts {
+    InstrumentFacts {
+        quantity,
+        technique,
+        by_operation: false,
+        by_vessel: false,
+        blanks,
+    }
+}
+
+/// The table.
+pub fn instrument_facts(id: &str) -> Option<InstrumentFacts> {
+    use Technique as T;
+    use chemifacta_lab::{
+        ammonia_recovery as ammonia, chlor_alkali as salt, fertilizer, high_pressure as hp,
+        metallurgy, nitric, organic, preheater, rubber, soap, sulfuric_acid as acid,
+    };
+    let mass = || physical("mass", T::Balance);
+    let temperature = || physical("temperature", T::Thermometer);
+    let volume = || physical("volume", T::VolumeGauge);
+    let plant = |quantity| named(quantity, T::PlantReadout, &[]);
+    let hp_fraction =
+        |quantity, technique, blank: &'static [&'static str]| named(quantity, technique, blank);
+    Some(match id {
+        // Balances, thermometers, pH meters, volumes and meters.
+        "balance"
+        | "met-balance"
+        | "cer-balance"
+        | "lime-balance"
+        | "dye-balance"
+        | "elec-balance"
+        | "fert-balance"
+        | "hp-balance"
+        | "hp-analytical-balance"
+        | nitric::BALANCE
+        | "organic-balance"
+        | "petroleum-balance"
+        | "recovery-balance"
+        | "rubber-balance"
+        | "soap-balance" => mass(),
+        "client-inspection-mass" => physical("inspected_mass", T::Balance),
+        "thermometer"
+        | "elec-thermometer"
+        | "fert-thermometer"
+        | "hp-thermometer"
+        | nitric::THERMOMETER
+        | "organic-thermometer"
+        | "petroleum-thermometer"
+        | "rubber-thermometer" => temperature(),
+        "petroleum-fire-tester" => physical("fire_point", T::Thermometer),
+        "ph-meter" | "met-ph" | "recovery-ph" | "sulfuric-ph" => physical("ph", T::PhMeter),
+        "volume-meter" | "recovery-volume" | "sulfuric-volume" | "elec-gas-burette" => volume(),
+        salt::BURETTE | fertilizer::BURETTE | hp::BURETTE | nitric::BURETTE | soap::BURETTE => {
+            volume()
+        }
+        "hp-gas-meter" => physical("gas_volume", T::GasMeter),
+        "hp-electricity-meter" => physical("electricity", T::EnergyMeter),
+        "hp-steam-meter" => physical("steam", T::EnergyMeter),
+        "elec-voltmeter" => physical("voltage", T::Voltmeter),
+        "elec-ammeter" => physical("current", T::Ammeter),
+        organic::HYDROMETER | "petroleum-hydrometer" => physical("specific_gravity", T::Hydrometry),
+        // HP1e: the nitric hydrometer reads a density; the strength worked
+        // from it and the titrated strengths stay apart.
+        nitric::HYDROMETER => physical("density", T::Hydrometry),
+        nitric::DENSITY_FRACTION => named("nitric_density_fraction", T::Hydrometry, &[]),
+        nitric::ACID_FRACTION => named(
+            "nitric_acid_fraction",
+            T::Titrimetry,
+            &[nitric::ACID_FRACTION],
+        ),
+        nitric::FREE_ACID_FRACTION => named(
+            "free_sulfuric_acid_fraction",
+            T::Titrimetry,
+            &[nitric::FREE_ACID_FRACTION],
+        ),
+        organic::STRENGTH => named("ethanol_fraction", T::Hydrometry, &[]),
+        organic::STAGES => named("still_stages", T::StageCalculation, &[]),
+        "lime-testing-machine" => physical("strength", T::StrengthTester),
+        "recovery-concentration-meter" => physical("ammonia_concentration", T::ConcentrationMeter),
+        ammonia::TOWER_INLET_CONCENTRATION => {
+            named("tower_inlet_concentration", T::ConcentrationMeter, &[])
+        }
+        ammonia::TOWER_OUTLET_CONCENTRATION => {
+            named("tower_outlet_concentration", T::ConcentrationMeter, &[])
+        }
+        // The study screen's tower blank runs without ammonia and reads its
+        // inlet.
+        ammonia::TOWER_EFFICIENCY => named(
+            "tower_stage_efficiency",
+            T::ConcentrationMeter,
+            &[ammonia::TOWER_INLET_CONCENTRATION],
+        ),
+        ammonia::TOWER_HETP => named(
+            "tower_hetp",
+            T::ConcentrationMeter,
+            &[ammonia::TOWER_INLET_CONCENTRATION],
+        ),
+        ammonia::TOWER_STRIPPING_RECOVERY => named(
+            "tower_stripping_recovery",
+            T::ConcentrationMeter,
+            &[ammonia::TOWER_INLET_CONCENTRATION],
+        ),
+        "nitrous-gas-meter" => physical("nitrous_gas", T::NoxMeter),
+        acid::ABSORBER_INLET => named("nitrous_inlet", T::NoxMeter, &[]),
+        acid::ABSORBER_RECOVERY => named(
+            "nitrous_absorber_recovery",
+            T::NitrousAbsorption,
+            &[acid::ABSORBER_INLET],
+        ),
+        // The pilot plants' meters.
+        acid::PILOT_CONVERSION => plant("pilot_conversion"),
+        acid::PILOT_ACID_STRENGTH => plant("pilot_acid_strength"),
+        acid::PILOT_NITRE => plant("pilot_nitre"),
+        acid::PILOT_EXIT_NOX => plant("pilot_exit_nox"),
+        acid::PILOT_ABSORBER_INLET => plant("pilot_absorber_inlet_nox"),
+        acid::PILOT_NOX_RECOVERY => plant("pilot_nox_recovery"),
+        "lead-chamber-pilot-exit-so2" => plant("pilot_exit_so2"),
+        preheater::PILOT_LIME_STAGE_CARBONATE => plant("pilot_lime_stage_carbonate"),
+        preheater::PILOT_LIMESTONE => plant("pilot_limestone_per_tonne"),
+        "pilot-preheater-co2" => plant("pilot_preheater_co2"),
+        ammonia::PILOT_TOTAL_RECOVERY => plant("pilot_total_recovery"),
+        ammonia::PILOT_RECOVERED_CONCENTRATION => plant("pilot_recovered_concentration"),
+        // Chemical analyses.
+        metallurgy::ANALYSIS => named("iron_fraction", T::Gravimetry, &[metallurgy::ANALYSIS]),
+        ammonia::ANALYSIS => named(
+            "ammonia_recovered",
+            T::Titrimetry,
+            &[ammonia::ANALYSIS, ammonia::TOWER_INLET_CONCENTRATION],
+        ),
+        preheater::AMMONIA_ANALYSIS => InstrumentFacts {
+            by_vessel: true,
+            ..named(
+                "ammonia_in_bottle",
+                T::Titrimetry,
+                &[preheater::AMMONIA_ANALYSIS],
+            )
+        },
+        acid::ANALYSIS => named("sulfate_fraction", T::Titrimetry, &[acid::ANALYSIS]),
+        rubber::SULPHUR_ASSAY => named("combined_sulphur", T::Gravimetry, &[rubber::SULPHUR_ASSAY]),
+        fertilizer::PHOSPHORUS_ANALYSIS => named(
+            "phosphorus",
+            T::Gravimetry,
+            &[fertilizer::PHOSPHORUS_ANALYSIS],
+        ),
+        soap::SAPONIFICATION_VALUE => named("saponification_value", T::TitrimetryWithBlank, &[]),
+        soap::ACID_VALUE => named("acid_value", T::Titrimetry, &[soap::ACID_VALUE]),
+        soap::FREE_ALKALI => named("free_alkali", T::Titrimetry, &[soap::FREE_ALKALI]),
+        hp::AMMONIA_FRACTION => hp_fraction("gas_ammonia", T::Titrimetry, &[hp::AMMONIA_FRACTION]),
+        hp::WATER_FRACTION => hp_fraction("gas_water", T::Gravimetry, &[hp::WATER_FRACTION]),
+        hp::CARBON_DIOXIDE_FRACTION => hp_fraction(
+            "gas_carbon_dioxide",
+            T::GasVolumetry,
+            &[hp::CARBON_DIOXIDE_FRACTION],
+        ),
+        hp::OXYGEN_FRACTION => hp_fraction("gas_oxygen", T::GasVolumetry, &[hp::OXYGEN_FRACTION]),
+        hp::HYDROGEN_FRACTION => {
+            hp_fraction("gas_hydrogen", T::GasVolumetry, &[hp::HYDROGEN_FRACTION])
+        }
+        hp::RESIDUE_FRACTION => {
+            hp_fraction("gas_residue", T::GasVolumetry, &[hp::RESIDUE_FRACTION])
+        }
+        salt::NAOH_FRACTION => named(
+            "sodium_hydroxide_fraction",
+            T::Titrimetry,
+            &[salt::NAOH_FRACTION],
+        ),
+        salt::NAOH_CONCENTRATION => named(
+            "sodium_hydroxide_concentration",
+            T::Titrimetry,
+            &[salt::NAOH_CONCENTRATION],
+        ),
+        salt::NACL_FRACTION => named(
+            "sodium_chloride_fraction",
+            T::Titrimetry,
+            &[salt::NACL_FRACTION],
+        ),
+        salt::NACL_CONCENTRATION => named(
+            "sodium_chloride_concentration",
+            T::Titrimetry,
+            &[salt::NACL_CONCENTRATION],
+        ),
+        // Worked from the catholyte titration: its blank is that titration's.
+        salt::CURRENT_EFFICIENCY => {
+            named("current_efficiency", T::Titrimetry, &[salt::NAOH_FRACTION])
+        }
+        salt::AVAILABLE_CHLORINE => named(
+            "available_chlorine",
+            T::Titrimetry,
+            &[salt::AVAILABLE_CHLORINE],
+        ),
+        salt::GAS_CHLORINE_SHARE => named(
+            "cell_gas_chlorine",
+            T::GasVolumetry,
+            &[salt::GAS_CHLORINE_SHARE],
+        ),
+        salt::GAS_CARBON_DIOXIDE_SHARE => named(
+            "cell_gas_carbon_dioxide",
+            T::GasVolumetry,
+            &[salt::GAS_CARBON_DIOXIDE_SHARE],
+        ),
+        salt::GAS_OXYGEN_SHARE => named(
+            "cell_gas_oxygen",
+            T::GasVolumetry,
+            &[salt::GAS_OXYGEN_SHARE],
+        ),
+        salt::GAS_RESIDUE_SHARE => named(
+            "cell_gas_residue",
+            T::GasVolumetry,
+            &[salt::GAS_RESIDUE_SHARE],
+        ),
+        _ => return None,
+    })
+}

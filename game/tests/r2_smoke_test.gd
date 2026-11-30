@@ -92,7 +92,8 @@ func run() -> void:
 	if not check(panel.create_claim().get("ok", false), "claim uses actual measured efficiency"): quit(1); return
 	check(native.study_state(notes.notebook).stage == "Candidate", "observation is a candidate")
 	panel.expected.value = efficiency
-	panel.tolerance.value = 0.05
+	# NOTE2c: within 10 % of the prediction.
+	panel.tolerance.value = 0.02
 	if not check(panel.predict().get("ok", false), "prior efficiency prediction"): quit(1); return
 	if not await tower(conditions, true): quit(1); return
 	check(native.get_state().tower_efficiency == null, "blank does not manufacture an identifiable efficiency")
@@ -100,6 +101,7 @@ func run() -> void:
 	panel.role.select(1)
 	if not check(panel.link_evidence().get("ok", false), "independent assay and actual concentration blank validate prediction"): quit(1); return
 	check(native.study_state(notes.notebook).stage == "Verified", "verified tower performance")
+	check(sandbox.advance_days(1).get("ok", false), "NOTE2c: the reproduction is on another day")
 	if not await tower(conditions, false): quit(1); return
 	panel.role.select(2)
 	if not check(panel.link_evidence().get("ok", false), "independent reproduction"): quit(1); return
@@ -107,7 +109,8 @@ func run() -> void:
 	await screen("facility", "pilot")
 	panel.load_conditions(conditions)
 	panel.expected.value = efficiency
-	panel.tolerance.value = 0.05
+	# NOTE2c: within 10 % of the prediction.
+	panel.tolerance.value = 0.02
 	if not check(panel.predict().get("ok", false), "prior pilot efficiency prediction"): quit(1); return
 	if not check(panel.run_pilot().get("ok", false), "finite pilot with both selected contactors"): quit(1); return
 	if not check(panel.record_pilot().get("ok", false), "authenticate pilot measurement and material/thermal balance"): quit(1); return

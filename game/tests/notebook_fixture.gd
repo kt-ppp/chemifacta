@@ -136,7 +136,9 @@ static func populate(notebook: RefCounted) -> Dictionary:
 	})
 	if not result.ok:
 		return result
-	result = _insert(notebook, data, 2, 1, 10.0, "pH定量測定")
+	# NOTE2c: a bench session of its own (its seed numbers the experiment), so
+	# the validation reads another sample.
+	result = _insert(notebook, data, 2, 1, 10.0, "pH定量測定", 12347)
 	if not result.ok:
 		return result
 	result = notebook.link_evidence(1, evidence(2, data.references[2], "Supports", {"Validation": {"prediction": 1, "baseline": 1, "control": null}}))

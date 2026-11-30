@@ -95,6 +95,10 @@ enum Step {
     /// 「鉄の割合を計算する」 from this assay's own weighings (no bench time;
     /// in a draft it is recorded with the weighing).
     Calculate,
+    /// NOTE2d: 「空試験も行う」: the blank of 「鉄の割合を計算する」.
+    Blank {
+        of: Box<Step>,
+    },
     /// MET1c-2 「器具を洗う」: every used glassware set is washed and back.
     Clean,
 }
@@ -823,6 +827,25 @@ fn run_step(file: &mut MetallurgyFile, live: &mut Option<Lab>, step: &Step) -> R
                 Some(step),
             )?;
         }
+        Step::Blank { of } => {
+            let Step::Calculate = of.as_ref() else {
+                return Err(code("input"));
+            };
+            let a = open_assay(file)?;
+            let sample = weighing_of(file, &a.sample).ok_or_else(|| code("order"))?;
+            execute(
+                file,
+                live,
+                Operation::Blank {
+                    of: Box::new(Operation::CalculateIronFraction {
+                        balance: met::BALANCE.into(),
+                        residue_kg: 0.0,
+                        sample_kg: sample.value,
+                    }),
+                },
+                Some(step),
+            )?;
+        }
         Step::Clean => {
             let used = used_sets(file);
             if used.is_empty() {
@@ -1003,6 +1026,11 @@ fn assay_view(file: &MetallurgyFile) -> Value {
         "residue": a.residue.as_ref().map(reading),
         "sample": weighing_of(file, &a.sample).as_ref().map(reading),
         "iron": a.iron.as_ref().map(reading),
+        "blank_test": crate::blank_view::blank_after(
+            steps(file),
+            |o| matches!(o, Operation::CalculateIronFraction { .. }),
+            reading,
+        ),
     })
 }
 

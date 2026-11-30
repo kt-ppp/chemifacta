@@ -100,6 +100,7 @@ func run() -> void:
 	panel.role.select(1)
 	if not check(panel.link_evidence().get("ok", false), "link independent predicted validation"): quit(1); return
 	check(native.study_state(notes.notebook).stage == "Verified", "actual independent validation reaches verified")
+	check(sandbox.advance_days(1).get("ok", false), "NOTE2c: the reproduction is on another day")
 	if not await experiment(conditions, false): quit(1); return
 	panel.role.select(2)
 	if not check(panel.link_evidence().get("ok", false), "link same-condition independent reproduction"): quit(1); return

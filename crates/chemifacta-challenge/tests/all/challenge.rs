@@ -313,8 +313,10 @@ fn invalid_definitions_and_tampered_saves_are_rejected_on_deserialization() {
     }
 }
 
+/// A weighing of a crystal batch of its own (NOTE2c: version 2 needs to know
+/// which sample was read, and counts a version 2 「検証済み」 the same here).
 fn record(id: u64, method: &str, day: u64) -> NotebookRecord {
-    NotebookRecord::from_player_steps(
+    let mut record = NotebookRecord::from_player_steps(
         RecordMetadata {
             id: RecordId(id),
             date: GameDateTime {
@@ -352,7 +354,21 @@ fn record(id: u64, method: &str, day: u64) -> NotebookRecord {
             },
         }],
     )
-    .unwrap()
+    .unwrap();
+    let batch = format!("batch-{id}");
+    record.lineage = Some(verification::RecordLineage {
+        steps: [(
+            0,
+            verification::SampleLineage {
+                preparations: [batch.clone()].into(),
+                latest_preparation: Some(batch),
+                conditions: "recrystallised".into(),
+                ..Default::default()
+            },
+        )]
+        .into(),
+    });
+    record
 }
 
 fn evidence(id: u64, record: u64, role: EvidenceRole) -> Evidence {

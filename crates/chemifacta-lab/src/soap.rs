@@ -162,6 +162,7 @@ fn core(e: CoreError) -> LabError {
 /// other operations. The same value is added to the bench clock.
 pub fn operation_seconds(op: &Operation) -> Option<f64> {
     let s = match op {
+        Operation::Blank { of } => return crate::blank::blank_seconds(of),
         Operation::AddToSoapPot { .. } => Ok(crate::metallurgy::SAMPLING_S),
         Operation::CausticizeLye { settings, .. } => {
             causticize::causticize_seconds(settings.stir_s)
@@ -744,6 +745,91 @@ impl Lab {
                 drained_mol: drained,
             },
         );
+        Ok(())
+    }
+
+    /// NOTE2d: the blank of a soap titration: a flask with no soap taken
+    /// through the method. The burette stands at nothing for the acid value
+    /// and the free alkali, and at the method's blank for the saponification
+    /// value; the worked value is what a sample of this mass would then show.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn blank_soap_titration(
+        &self,
+        b: &mut Bench,
+        sample_kg: f64,
+        method: Method,
+        seconds: f64,
+        r: &mut StepResult,
+        rng: &mut u64,
+    ) -> Result<(), LabError> {
+        self.soap()?;
+        crate::blank::positive(sample_kg)?;
+        let elements = &self.chemistry.elements;
+        let a = &soap::params::params().map_err(core)?.analysis;
+        let koh = analysis::koh_mg_per_mol(elements).map_err(core)?;
+        let (instrument, unit, scale) = match method {
+            Method::Saponification => (
+                SAPONIFICATION_VALUE,
+                Unit::MilligramKohPerGram,
+                a.back_acid_mol_per_m3 * koh / (sample_kg * 1e3),
+            ),
+            Method::Acid => (
+                ACID_VALUE,
+                Unit::MilligramKohPerGram,
+                a.acid_value_alkali_mol_per_m3 * koh / (sample_kg * 1e3),
+            ),
+            Method::FreeAlkali => (
+                FREE_ALKALI,
+                Unit::Fraction,
+                a.free_alkali_acid_mol_per_m3
+                    * analysis::naoh_kg_per_mol(elements).map_err(core)?
+                    / sample_kg,
+            ),
+        };
+        let saponification = method == Method::Saponification;
+        let end = if saponification {
+            a.potash_mol_per_m3 * a.potash_m3 / a.back_acid_mol_per_m3
+        } else {
+            0.0
+        };
+        self.advance(b, seconds)?;
+        reading(b, end, Unit::CubicMetre, TITRATION, BURETTE, r, rng)?;
+        if saponification {
+            reading(b, end, Unit::CubicMetre, BLANK, BURETTE, r, rng)?;
+        }
+        let burettes: Vec<Measurement> = r.measurements.clone();
+        let Some(titre) = burettes.first() else {
+            return Ok(());
+        };
+        let blank = burettes.get(1);
+        let value = scale
+            * match blank {
+                Some(blank) => blank.value - titre.value,
+                None => titre.value,
+            };
+        let resolution = (scale * titre.resolution).max(f64::MIN_POSITIVE);
+        let u = blank.map_or(titre.standard_uncertainty, |m| {
+            titre.standard_uncertainty.hypot(m.standard_uncertainty)
+        });
+        let bound = titre.maximum_error + blank.map_or(0.0, |m| m.maximum_error);
+        r.measurements.push(Measurement {
+            vessel: TITRATION.into(),
+            instrument: instrument.into(),
+            time_s: b.elapsed_s,
+            value,
+            unit,
+            resolution,
+            standard_uncertainty: (scale * u).max(resolution / 12.0_f64.sqrt()),
+            maximum_error: (scale * bound).max(resolution / 12.0_f64.sqrt()),
+            calibration: if burettes
+                .iter()
+                .all(|m| m.calibration == Calibration::Calibrated)
+            {
+                Calibration::Calibrated
+            } else {
+                Calibration::Uncalibrated
+            },
+        });
         Ok(())
     }
 

@@ -81,6 +81,19 @@ fn analysis(record: &ExperimentRecord) -> f64 {
         .value
 }
 
+/// A narrow prediction around the recovery a test will read (NOTE2c refuses
+/// predictions wider than 10 % of the value and 5 times the meter's error).
+fn narrow_recovery(record: &ExperimentRecord) -> (f64, f64) {
+    let value = record
+        .steps
+        .iter()
+        .flat_map(|s| &s.result.measurements)
+        .find(|m| m.instrument == acid::ABSORBER_RECOVERY)
+        .unwrap()
+        .value;
+    ((value - 0.03).max(0.0), (value + 0.03).min(1.0))
+}
+
 fn pilot_truth(record: &ExperimentRecord) -> f64 {
     record
         .steps
@@ -214,7 +227,8 @@ fn validation_needs_a_prior_prediction_and_the_pilot_a_prior_pilot_prediction() 
             .flat_map(|e| &e.limitations)
             .any(|l| *l == EvidenceLimitation::PredictionNotPrior)
     );
-    // Without a control, the same method cannot validate.
+    // Without a blank of its own, a chemical analysis cannot validate (NOTE2c,
+    // version 2; version 1 refused it as the same method without a control).
     let c = bench(3, &nitre, true);
     study
         .record_lab(&mut note, &c, metadata(3, 3, METHOD), false)
@@ -227,7 +241,7 @@ fn validation_needs_a_prior_prediction_and_the_pilot_a_prior_pilot_prediction() 
             .explanations
             .iter()
             .flat_map(|e| &e.limitations)
-            .any(|l| *l == EvidenceLimitation::SameMethodWithoutValidControl)
+            .any(|l| *l == EvidenceLimitation::MissingBlank)
     );
 }
 
@@ -356,11 +370,12 @@ fn absorber_tests_and_old_notebooks() {
         2,
     )
     .unwrap();
-    study.predict(&mut note, 0.5, 1.0).unwrap();
+    let again = acid::run_absorber_test(&NitrousTestConditions::default(), 3).unwrap();
+    let (low, high) = narrow_recovery(&again);
+    study.predict(&mut note, low, high).unwrap();
     study
         .record_absorber_test(&mut note, &blank, metadata(2, 2, "回収塔の試験"))
         .unwrap();
-    let again = acid::run_absorber_test(&NitrousTestConditions::default(), 3).unwrap();
     study
         .record_absorber_test(&mut note, &again, metadata(3, 2, "回収塔の試験"))
         .unwrap();
@@ -395,7 +410,9 @@ fn the_absorber_claim_is_established_by_the_pilot_recovery() {
     study
         .add_claim(&mut note, "回収塔は窒素酸化物を回収する".into())
         .unwrap();
-    study.predict(&mut note, 0.5, 1.0).unwrap();
+    let second = acid::run_absorber_test(&tower, 3).unwrap();
+    let (low, high) = narrow_recovery(&second);
+    study.predict(&mut note, low, high).unwrap();
     let blank = acid::run_absorber_test(
         &NitrousTestConditions {
             blank: true,
@@ -407,7 +424,6 @@ fn the_absorber_claim_is_established_by_the_pilot_recovery() {
     study
         .record_absorber_test(&mut note, &blank, metadata(2, 2, method))
         .unwrap();
-    let second = acid::run_absorber_test(&tower, 3).unwrap();
     study
         .record_absorber_test(&mut note, &second, metadata(3, 2, method))
         .unwrap();

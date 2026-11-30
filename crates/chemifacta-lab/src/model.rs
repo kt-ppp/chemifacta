@@ -218,6 +218,11 @@ pub enum Selection {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum Operation {
+    /// NOTE2d: the blank test of a chemical analysis: the same operation run
+    /// with no sample (see [`crate::blank`]).
+    Blank {
+        of: Box<Operation>,
+    },
     /// PROC5 finite stocks, shared 25 C chemistry and physical separation.
     PurifyBrine {
         vessel: String,

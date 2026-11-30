@@ -237,7 +237,19 @@ impl Notebook {
         Ok(())
     }
 
+    /// A new claim, judged by the current rules (version 2, NOTE2c).
     pub fn add_claim(&mut self, id: ClaimId, statement: String) -> Result<(), ResearchError> {
+        self.add_claim_under(id, statement, crate::RuleVersion::V2)
+    }
+
+    /// A claim judged by `rules`: version 1 is what claims saved before
+    /// NOTE2c keep.
+    pub fn add_claim_under(
+        &mut self,
+        id: ClaimId,
+        statement: String,
+        rules: crate::RuleVersion,
+    ) -> Result<(), ResearchError> {
         require_absent(&self.data.claims, &id, "claim")?;
         require(!statement.trim().is_empty(), "claim statement is empty")?;
         self.data.claims.insert(
@@ -248,6 +260,7 @@ impl Notebook {
                 hypothesis: None,
                 evidence: BTreeMap::new(),
                 predictions: BTreeMap::new(),
+                rules,
             },
         );
         Ok(())
