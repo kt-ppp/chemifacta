@@ -493,6 +493,9 @@ const LEDGER_EXACT := {
 	"ヤシ油": "works.item.coconut_oil",
 	"石けん": "works.item.soap",
 	"石けん工場": "works.name.soap_works",
+	# POLY1e: the rubber works' ledger names.
+	"生ゴム（洗う前）": "works.item.crude_rubber",
+	"布と配合剤": "saved_text.ledger.rubber_materials",
 }
 
 ## Clients of the founding region's orders (generated, data/economy/orders.toml

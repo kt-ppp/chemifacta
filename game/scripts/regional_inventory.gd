@@ -1,12 +1,20 @@
 extends VBoxContainer
 ## Read-only regional DTOs; all material transfers remain native transactions.
 const View = preload("res://scripts/research_notebook.gd")
-## PET1d: the wares sold from the refinery's warehouse (warehouse item and
+## PET1d, POLY1e: the wares sold from works' warehouses (warehouse item and
 ## ware code) and their market's words.
 const PETROLEUM_WARES := {
 	"lamp_oil": {"node": "LampOil", "title": "regional_inventory.lamp_oil_market.incumbents_title", "market": "works.market_item.lamp_oil"},
 	"paraffin_wax": {"node": "ParaffinWax", "title": "regional_inventory.paraffin_wax_market.incumbents_title", "market": "works.market_item.paraffin_wax"},
 	"naphtha": {"node": "Naphtha", "title": "regional_inventory.naphtha_market.incumbents_title", "market": "works.market_item.naphtha"},
+	"rubber_goods": {"node": "RubberGoods", "title": "regional_inventory.rubber_goods_market.incumbents_title", "market": "works.item.rubber_goods"},
+	"ebonite": {"node": "Ebonite", "title": "regional_inventory.ebonite_market.incumbents_title", "market": "works.item.ebonite"},
+}
+## The market notes of a ware besides the generic two.
+const WARE_NOTE_KEYS := {
+	"lamp_oil": ["regional_inventory.lamp_oil_market.note_standard", "regional_inventory.lamp_oil_market.note_unmeasured"],
+	"rubber_goods": ["regional_inventory.rubber_goods_market.note_incumbents"],
+	"ebonite": ["regional_inventory.ebonite_market.note_incumbents"],
 }
 const Bar = preload("res://scripts/sandbox_bar.gd")
 const Formula = preload("res://scripts/formula_display.gd")
@@ -385,6 +393,7 @@ func refresh() -> void:
 	glycerin_market_rows(works_read)
 	fertilizer_market_rows(works_read)
 	soap_market_rows(works_read)
+	rubber_import_rows(works_read)
 	for ware: String in PETROLEUM_WARES: petroleum_market_rows(works_read, ware)
 	dye_market_rows(works_read)
 	# HP1e-2: the nitric acid market once it runs, and the nitre order.
@@ -712,12 +721,28 @@ func petroleum_market_rows(works_read: Dictionary, ware: String) -> void:
 	var row := View.label(tr("regional_inventory.soda_market.incumbents") % [Bar.mass_number(float(market.get("incumbent_supply_previous_day_kg", 0.0))), share], "MonoLabel", true)
 	row.name = prefix + "Incumbents"
 	warehouse_rows.add_child(row)
-	var keys := ["regional_inventory.soda_market.note_day", "regional_inventory.soda_market.note_incumbents"]
-	if ware == "lamp_oil": keys.append_array(["regional_inventory.lamp_oil_market.note_standard", "regional_inventory.lamp_oil_market.note_unmeasured"])
+	var keys: Array = ["regional_inventory.soda_market.note_day", "regional_inventory.soda_market.note_incumbents"]
 	for key: String in keys:
-		var note := View.label(tr(key), "MutedLabel", true)
-		note.name = prefix + "MarketNote_" + key.get_slice(".", 2)
-		warehouse_rows.add_child(note)
+		_market_note(prefix + "MarketNote_" + key.get_slice(".", 2), key)
+	for key: String in WARE_NOTE_KEYS.get(ware, []):
+		# A ware's own words about its incumbents stand beside the generic.
+		var named := "own_incumbents" if key.ends_with(".note_incumbents") else key.get_slice(".", 2)
+		_market_note(prefix + "MarketNote_" + named, key)
+
+
+func _market_note(node_name: String, key: String) -> void:
+	var note := View.label(tr(key), "MutedLabel", true)
+	note.name = node_name
+	warehouse_rows.add_child(note)
+
+
+## POLY1e: the port's crude rubber order (the port region, from the first
+## rubber works on).
+func rubber_import_rows(works_read: Dictionary) -> void:
+	if warehouse_rows.find_child("RubberFeedCrudeRow", false, false) != null: return
+	var market: Variant = works_read.get("rubber_import")
+	if not market is Dictionary or not bool((market as Dictionary).get("port", false)): return
+	_add_feedstock_row("crude_rubber", market, "works.feed.crude_rubber_row", "RubberFeedCrudeRow", "RubberFeedConfigure_crude_rubber", "RubberFeed", "set_rubber_order_in", 1.0)
 
 
 ## PET1d 「市場で売る」 of the region's lamp oil, wax or naphtha (all of it);

@@ -82,6 +82,10 @@ pub use refining::{
     RefineryLimit, RefineryRecord, RefineryState, RetortWorksLimit, ShaleRetortInput,
     ShaleRetortRecord, ShaleRetortState, crude_item, crude_item_parts,
 };
+mod rubber;
+pub use rubber::{
+    RubberInputsSettings, RubberLimit, RubberRecord, RubberState, RubberWorksSettings, rubber_unit,
+};
 mod dyestuff;
 pub use dyestuff::{
     AlizarinRecord, DyestuffLimit, DyestuffWorksSettings, MerchantChemicalPrices,
@@ -163,7 +167,11 @@ pub const TAR_MIDDLE_OIL: &str = "tar_middle_oil";
 pub const TAR_HEAVY_OIL: &str = "tar_heavy_oil";
 pub const PITCH: &str = "pitch";
 pub const ALIZARIN_PASTE: &str = "alizarin_paste";
-pub const ITEMS: [&str; 43] = [
+/// POLY1e: 「生ゴム（洗う前）」「ゴム製品」「エボナイト」.
+pub const CRUDE_RUBBER: &str = "crude_rubber";
+pub const RUBBER_GOODS: &str = "rubber_goods";
+pub const EBONITE: &str = "ebonite";
+pub const ITEMS: [&str; 46] = [
     WOOD,
     CHARCOAL,
     COKE,
@@ -207,6 +215,9 @@ pub const ITEMS: [&str; 43] = [
     TAR_HEAVY_OIL,
     PITCH,
     ALIZARIN_PASTE,
+    CRUDE_RUBBER,
+    RUBBER_GOODS,
+    EBONITE,
 ];
 /// Whether `item` is a warehouse item: one of `ITEMS`, or crude brought from
 /// another region (`CRUDE_ITEMS`).
@@ -496,7 +507,8 @@ impl WorksSettings {
             | WorksKind::ShaleRetortWorks
             | WorksKind::Refinery
             | WorksKind::TarDistillery
-            | WorksKind::AlizarinWorks => {
+            | WorksKind::AlizarinWorks
+            | WorksKind::RubberWorks => {
                 return None;
             }
         })
@@ -653,9 +665,11 @@ pub enum WorksKind {
     TarDistillery,
     /// ORG1f 「アリザリン工場」
     AlizarinWorks,
+    /// POLY1e 「ゴム工場」
+    RubberWorks,
 }
 impl WorksKind {
-    pub const ALL: [Self; 17] = [
+    pub const ALL: [Self; 18] = [
         Self::LoggingCamp,
         Self::CharcoalKiln,
         Self::CokeOvens,
@@ -673,6 +687,7 @@ impl WorksKind {
         Self::Refinery,
         Self::TarDistillery,
         Self::AlizarinWorks,
+        Self::RubberWorks,
     ];
     pub fn code(self) -> &'static str {
         match self {
@@ -693,6 +708,7 @@ impl WorksKind {
             Self::Refinery => "refinery",
             Self::TarDistillery => "tar_distillery",
             Self::AlizarinWorks => "alizarin_works",
+            Self::RubberWorks => "rubber_works",
         }
     }
     pub fn from_code(code: &str) -> Option<Self> {
@@ -784,6 +800,10 @@ pub enum WorksReason {
     NoReagentFunds,
     /// ORG1f: no road brings the merchants' chemicals from the city.
     NoReagentRoad,
+    /// POLY1e 「倉庫に生ゴムがないため、止まっています。」
+    NoCrudeRubber,
+    /// POLY1e 「硫黄を運ぶ道がないため、止まっています。」
+    NoSulfurRoad,
 }
 impl WorksReason {
     pub fn code(self) -> &'static str {
@@ -828,6 +848,8 @@ impl WorksReason {
             Self::NoCrudeAnthracene => "no_crude_anthracene",
             Self::NoReagentFunds => "no_reagent_funds",
             Self::NoReagentRoad => "no_reagent_road",
+            Self::NoCrudeRubber => "no_crude_rubber",
+            Self::NoSulfurRoad => "no_sulfur_road",
         }
     }
 }
@@ -1213,6 +1235,9 @@ pub struct WorksRecord {
     pub tar_distillery: Option<TarDistilleryRecord>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub alizarin: Option<AlizarinRecord>,
+    /// POLY1e: a rubber works' running day.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rubber: Option<RubberRecord>,
     /// MET1d-3: the day's freight of the materials (silver) and the crew's
     /// wages (for 「1 日の費用」). Omitted when 0 (records from before).
     #[serde(default, skip_serializing_if = "is_zero")]
@@ -1249,6 +1274,7 @@ impl WorksRecord {
             shale_retort: None,
             tar_distillery: None,
             alizarin: None,
+            rubber: None,
             haul_silver: 0,
             wages_silver: 0,
         }
@@ -1320,6 +1346,9 @@ pub struct Works {
     pub refinery: Option<RefineryState>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub shale_retort: Option<ShaleRetortState>,
+    /// POLY1e: a rubber works' cure.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rubber: Option<RubberState>,
 }
 impl Works {
     pub fn status(&self, today: u64) -> WorksStatus {
@@ -1340,6 +1369,8 @@ impl Works {
 pub enum ReleaseTo {
     Air,
     Land,
+    /// POLY1e: solids washed into the river (no water chemistry).
+    River,
 }
 /// A lot released by the works, with its composition, place and days
 /// (decision Q5): `works` is the releasing works, or 0 for the warehouse's
@@ -1561,6 +1592,12 @@ pub enum WorksRefusal {
     InvalidTarDistillery,
     InvalidAlizarinWorks,
     NoAlizarinPaste,
+    /// POLY1e: a rubber works' size or cure outside what it can do; no
+    /// rubber goods or ebonite to sell.
+    InvalidRubberRate,
+    InvalidRubberWorks,
+    NoRubberGoods,
+    NoEbonite,
 }
 impl WorksRefusal {
     pub fn code(self) -> &'static str {
@@ -1623,6 +1660,10 @@ impl WorksRefusal {
             Self::InvalidTarDistillery => "invalid_tar_distillery",
             Self::InvalidAlizarinWorks => "invalid_alizarin_works",
             Self::NoAlizarinPaste => "no_alizarin_paste",
+            Self::InvalidRubberRate => "invalid_rubber_rate",
+            Self::InvalidRubberWorks => "invalid_rubber_works",
+            Self::NoRubberGoods => "no_rubber_goods",
+            Self::NoEbonite => "no_ebonite",
         }
     }
 }
@@ -1668,6 +1709,8 @@ pub struct WorksQuote {
     /// PET1d: a refinery's and a shale retort works' forms.
     pub refinery: Option<RefineryInput>,
     pub shale_retort: Option<ShaleRetortInput>,
+    /// POLY1e: a rubber works' cure.
+    pub rubber: Option<chemifacta_core::rubber::works::Cure>,
 }
 impl WorksQuote {
     /// 「1 日の費用 … 銀」.
@@ -1711,6 +1754,11 @@ fn crew_of(settings: &WorksSettings, works: &Works) -> Result<u64> {
     if works.shale_retort.is_some() {
         return Ok(PetroleumWorksSettings::bundled()?
             .shale_retort
+            .crew(works.grams_per_day));
+    }
+    if works.rubber.is_some() {
+        return Ok(RubberWorksSettings::bundled()?
+            .rubber_works
             .crew(works.grams_per_day));
     }
     settings.crew(works.kind, works.grams_per_day)
@@ -2357,6 +2405,7 @@ impl RegionalIndustry {
             nitric: None,
             refinery: None,
             shale_retort: None,
+            rubber: None,
         })
     }
 
@@ -2591,6 +2640,7 @@ impl RegionalIndustry {
             nitric: None,
             refinery: None,
             shale_retort: None,
+            rubber: None,
         })
     }
 
@@ -2684,6 +2734,13 @@ impl RegionalIndustry {
             WorksKind::AlizarinWorks => {
                 account.ensure_ware_market(crate::Ware::Dye)?;
             }
+            // POLY1e: rubber goods, ebonite and the port's crude rubber from
+            // the first rubber works on.
+            WorksKind::RubberWorks => {
+                account.ensure_ware_market(crate::Ware::RubberGoods)?;
+                account.ensure_ware_market(crate::Ware::Ebonite)?;
+                account.ensure_rubber_import()?;
+            }
             WorksKind::SoapWorks if start_soap_market && !account.soap_market_started() => {
                 let h = next
                     .environment
@@ -2728,6 +2785,7 @@ impl RegionalIndustry {
         };
         let refinery = quote.refinery.map(|input| RefineryState { input });
         let shale_retort = quote.shale_retort.map(|input| ShaleRetortState { input });
+        let rubber = quote.rubber.map(|cure| RubberState { cure });
         let ammonia = match quote.ammonia {
             Some(input) => {
                 let kg = ammonia::charge_kg(&input, grams_per_day)?;
@@ -2803,6 +2861,7 @@ impl RegionalIndustry {
                 nitric,
                 refinery,
                 shale_retort,
+                rubber,
             },
         );
         next.validate(region)?;
@@ -3130,6 +3189,7 @@ impl RegionalIndustry {
                 | WorksKind::NitricWorks
                 | WorksKind::ShaleRetortWorks
                 | WorksKind::Refinery
+                | WorksKind::RubberWorks
         ) {
             return Err(refusal(WorksRefusal::InvalidRate));
         }
@@ -3836,6 +3896,7 @@ impl RegionalIndustry {
                     WorksKind::Refinery => self.refinery_ready(region, &works)?,
                     WorksKind::TarDistillery => self.tar_distillery_ready(&works)?,
                     WorksKind::AlizarinWorks => self.alizarin_works_ready(&works)?,
+                    WorksKind::RubberWorks => self.rubber_works_ready(&works)?,
                 };
                 match ready {
                     Err(reason) => works.reason = Some(reason),
@@ -3921,6 +3982,9 @@ impl RegionalIndustry {
                                             .step_tar_distillery(&works, next_day, emissions, at)?,
                                         WorksKind::AlizarinWorks => self
                                             .step_alizarin_works(&works, next_day, emissions, at)?,
+                                        WorksKind::RubberWorks => {
+                                            self.step_rubber_works(&works, next_day, emissions, at)?
+                                        }
                                         _ => self.smelt_iron(
                                             settings, &mut works, next_day, emissions, at,
                                         )?,
@@ -3939,6 +4003,25 @@ impl RegionalIndustry {
                         };
                         let mut record = match done {
                             Ok((record, freight)) => {
+                                // POLY1e: a rubber works' sulphur and its
+                                // cloth and compounding materials.
+                                if let Some(r) = &record.rubber {
+                                    *funds = funds
+                                        .checked_sub(r.purchases_silver())
+                                        .ok_or_else(|| error("rubber works funds"))?;
+                                    for (silver, name) in [
+                                        (r.sulfur_silver, crate::saved::LEDGER_SULFUR),
+                                        (r.materials_silver, crate::saved::LEDGER_RUBBER_MATERIALS),
+                                    ] {
+                                        if silver > 0 {
+                                            charges.push((
+                                                LedgerCategory::FuelAndRawMaterial,
+                                                silver,
+                                                name.into(),
+                                            ));
+                                        }
+                                    }
+                                }
                                 // ORG1f: the merchants' chemicals of the day
                                 // (the day's plan kept them within the funds).
                                 if let Some(a) = &record.alizarin {
@@ -4178,6 +4261,7 @@ impl RegionalIndustry {
             shale_retort: None,
             tar_distillery: None,
             alizarin: None,
+            rubber: None,
             haul_silver: 0,
             wages_silver: 0,
         })
@@ -4270,6 +4354,7 @@ impl RegionalIndustry {
                 shale_retort: None,
                 tar_distillery: None,
                 alizarin: None,
+                rubber: None,
                 haul_silver: 0,
                 wages_silver: 0,
             },
@@ -4389,6 +4474,7 @@ impl RegionalIndustry {
             shale_retort: None,
             tar_distillery: None,
             alizarin: None,
+            rubber: None,
             haul_silver: 0,
             wages_silver: 0,
         };
@@ -4678,6 +4764,10 @@ impl RegionalIndustry {
                     && (w.kind == WorksKind::NitricWorks) == w.nitric.is_some()
                     && (w.kind == WorksKind::Refinery) == w.refinery.is_some()
                     && (w.kind == WorksKind::ShaleRetortWorks) == w.shale_retort.is_some()
+                    && (w.kind == WorksKind::RubberWorks) == w.rubber.is_some()
+                    && w.rubber
+                        .as_ref()
+                        .is_none_or(|r| rubber::checked_rubber(w.grams_per_day, r.cure).is_ok())
                     && w.refinery.as_ref().is_none_or(|r| {
                         refining::checked_refinery(w.grams_per_day, &r.input).is_ok()
                     })
@@ -4792,6 +4882,7 @@ impl RegionalIndustry {
                                     | WorksKind::NitricWorks
                                     | WorksKind::ShaleRetortWorks
                                     | WorksKind::Refinery
+                                    | WorksKind::RubberWorks
                             )
                             && settings
                                 .crew(w.kind, c.grams_per_day)
@@ -5210,6 +5301,7 @@ impl RegionalIndustry {
             shale_retort: None,
             tar_distillery: None,
             alizarin: None,
+            rubber: None,
             haul_silver: 0,
             wages_silver: 0,
         };

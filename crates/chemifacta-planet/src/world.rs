@@ -1586,6 +1586,68 @@ impl World {
             Ok(industry.set_refinery(works, input)?)
         })
     }
+    /// POLY1e: the estimate of a rubber works.
+    pub fn quote_rubber_works(
+        &self,
+        number: RegionNumber,
+        position: Position,
+        grams_per_day: u64,
+        cure: chemifacta_core::rubber::works::Cure,
+    ) -> Result<WorksQuote> {
+        self.factory_allowed(number)?;
+        let state = self.region(number)?;
+        Ok(state
+            .industry
+            .quote_rubber_works(&self.economy, position, grams_per_day, cure)?)
+    }
+    /// POLY1e: build a rubber works (the rubber goods and ebonite markets and
+    /// the port's crude rubber start with the first).
+    pub fn build_rubber_works(
+        &mut self,
+        number: RegionNumber,
+        position: Position,
+        grams_per_day: u64,
+        cure: chemifacta_core::rubber::works::Cure,
+    ) -> Result<u64> {
+        self.quote_rubber_works(number, position, grams_per_day, cure)?;
+        self.with_region(number, |region, industry, economy| {
+            Ok(industry.build_rubber_works_in(
+                region,
+                position,
+                grams_per_day,
+                cure,
+                economy,
+                ledger_region(number),
+            )?)
+        })
+    }
+    /// POLY1e: a rubber works' cure (from the next day).
+    pub fn set_rubber_works(
+        &mut self,
+        number: RegionNumber,
+        works: u64,
+        cure: chemifacta_core::rubber::works::Cure,
+    ) -> Result<()> {
+        self.with_region(number, |_, industry, _| {
+            Ok(industry.set_rubber_works(works, cure)?)
+        })
+    }
+    /// POLY1e: the daily order of crude rubber, placed in the port region
+    /// only.
+    pub fn set_rubber_order(&mut self, number: RegionNumber, kg_per_day: f64) -> Result<()> {
+        let port = self
+            .economy
+            .rubber_import()
+            .ok_or(PlanetError::Missing("rubber import"))?
+            .settings
+            .port_region;
+        if number != port {
+            return Err(PlanetError::Invalid(
+                "crude rubber is ordered in the port region".into(),
+            ));
+        }
+        Ok(self.economy.set_rubber_order(kg_per_day)?)
+    }
     /// PET1d: the estimate of a shale retort works.
     pub fn quote_shale_retort(
         &self,
@@ -2251,6 +2313,12 @@ impl World {
                 chemifacta_economy::Ware::Dye => {
                     industry.take_item_for_sale(item, WorksRefusal::NoAlizarinPaste)?;
                 }
+                chemifacta_economy::Ware::RubberGoods => {
+                    industry.take_item_for_sale(item, WorksRefusal::NoRubberGoods)?;
+                }
+                chemifacta_economy::Ware::Ebonite => {
+                    industry.take_item_for_sale(item, WorksRefusal::NoEbonite)?;
+                }
             }
             Ok(sale)
         })
@@ -2866,6 +2934,13 @@ impl World {
             )?;
         }
         let today = self.economy.day();
+        if let Some(d) = &economy.rubber_delivery {
+            self.regions
+                .get_mut(&d.region)
+                .ok_or(PlanetError::Missing("rubber port region"))?
+                .industry
+                .receive_crude_rubber(d.micrograms, today)?;
+        }
         for d in &economy.feedstock_deliveries {
             let state = self
                 .regions
@@ -3336,6 +3411,8 @@ fn ware_item(ware: chemifacta_economy::Ware) -> &'static str {
         chemifacta_economy::Ware::ParaffinWax => works::PARAFFIN_WAX,
         chemifacta_economy::Ware::Naphtha => works::NAPHTHA,
         chemifacta_economy::Ware::Dye => works::ALIZARIN_PASTE,
+        chemifacta_economy::Ware::RubberGoods => works::RUBBER_GOODS,
+        chemifacta_economy::Ware::Ebonite => works::EBONITE,
     }
 }
 
@@ -3389,6 +3466,14 @@ fn ware_goods(
             }
             (kg, Default::default())
         }
+        chemifacta_economy::Ware::RubberGoods => (
+            held(industry, item, WorksRefusal::NoRubberGoods)?,
+            Default::default(),
+        ),
+        chemifacta_economy::Ware::Ebonite => (
+            held(industry, item, WorksRefusal::NoEbonite)?,
+            Default::default(),
+        ),
     })
 }
 

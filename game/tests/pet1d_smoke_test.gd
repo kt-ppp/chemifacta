@@ -817,7 +817,7 @@ func map_flow() -> void:
 	var view: Control = current_scene
 	view.set_mode("resources")
 	await settle()
-	check(tr("works.legend").contains("▤ " + tr("works.name.shale_retort_works") + "　▦ " + tr("works.name.refinery")), "the legend names ▤ ▦")
+	check(tr("works.legend").ends_with("▤ " + tr("works.name.shale_retort_works") + "　▦ " + tr("works.name.refinery") + "　▼ " + tr("works.name.tar_distillery") + "　✚ " + tr("works.name.alizarin_works") + "　◐ " + tr("works.name.rubber_works")), "legend ends with ▤ ▦ ▼ ✚ ◐")
 	check(view.legend.text.contains(tr("works.legend")), "the legend is shown")
 	check(tr("works.panel.description").contains(tr("works.name.refinery")) and tr("works.panel.description").contains(tr("works.name.shale_retort_works")), "the build section names them")
 	var font := view.get_theme_default_font()

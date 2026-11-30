@@ -9,7 +9,7 @@ extends SceneTree
 ## - the dye market (the madder producers) and its sale window
 ## - 「実験台へ送る」: refused while a dyeing is being worked, then 50 g of
 ##   paste to the dyeing bench, and wool dyed with it
-## - the map's ◐ ✚ and legend
+## - the map's ▼ ✚ and legend
 ## With an output directory argument, saves the `org1f2-*.png` screenshots.
 const Fixture = preload("res://tests/m14_fixture.gd")
 const W2 = preload("res://tests/w2_fixture.gd")
@@ -539,10 +539,10 @@ func map_flow(at: Vector2) -> void:
 	var view: Control = current_scene
 	view.set_mode("resources")
 	await settle()
-	check(tr("works.legend").ends_with("◐ " + tr("works.name.tar_distillery") + "　✚ " + tr("works.name.alizarin_works")), "legend ends with ◐ ✚")
+	check(tr("works.legend").contains("▼ " + tr("works.name.tar_distillery") + "　✚ " + tr("works.name.alizarin_works") + "　◐ " + tr("works.name.rubber_works")), "legend names ▼ ✚ before ◐")
 	check(view.legend.text.contains(tr("works.legend")), "the legend is shown")
 	var font := view.get_theme_default_font()
-	check(font.has_char("◐".unicode_at(0)) and font.has_char("✚".unicode_at(0)), "the marks are in the font")
+	check(font.has_char("▼".unicode_at(0)) and font.has_char("✚".unicode_at(0)), "the marks are in the font")
 	# The cursor away from the works, so that their marks show.
 	view.select_position(at + Vector2(-6000, -6000))
 	await settle()

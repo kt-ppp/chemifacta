@@ -45,6 +45,11 @@ pub const LEDGER_TALLOW: &str = "獣脂";
 pub const LEDGER_COCONUT_OIL: &str = "ヤシ油";
 pub const LEDGER_SOAP: &str = "石けん";
 pub const LEDGER_SOAP_WORKS: &str = "石けん工場";
+/// POLY1e: the port's crude rubber, the rubber works' sulphur (the
+/// material's name) and its cloth and compounding materials.
+pub const LEDGER_CRUDE_RUBBER: &str = "生ゴム（洗う前）";
+pub const LEDGER_SULFUR: &str = "硫黄";
+pub const LEDGER_RUBBER_MATERIALS: &str = "布と配合剤";
 
 /// Ledger description of a loan's borrowing and repayments.
 pub(crate) fn loan_name(kind: crate::loan::LoanKind) -> &'static str {
