@@ -47,6 +47,15 @@ func navigate(scene: String) -> void:
 		for button: Control in bar.navigation_buttons.values():
 			check(button.get_global_rect().end.x <= 1281, scene + " navigation within viewport")
 
+## NOTE2d: the n2d suite adds its flows after the common start.
+func extra_parts() -> void:
+	pass
+
+
+func pass_marker() -> String:
+	return "S SANDBOX PASS"
+
+
 func run() -> void:
 	root.size = Vector2i(1280, 720)
 	var arguments := OS.get_cmdline_user_args()
@@ -259,8 +268,9 @@ func run() -> void:
 	if part("note2"): await note2()
 	if part("ui4"): await ui4()
 	if part("ui3"): await ui3()
+	await extra_parts()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
-	if failures == 0: print("S SANDBOX PASS / %d checks" % checks)
+	if failures == 0: print("%s / %d checks" % [pass_marker(), checks])
 	quit(0 if failures == 0 else 1)
 
 
@@ -878,21 +888,32 @@ func cer1c_choose(control: OptionButton, text: String) -> bool:
 
 
 ## CER1c-2: the newest reading linked as a validation of the bench's latest
-## prediction (against its first evidence) counts: with a hypothesis the
-## claim is 「検証済み」.
-func cer1c_verified(panel: Control, what: String) -> void:
+## prediction (against its first evidence).
+func cer1c_validated(panel: Control, limits_node: String, what: String, expected: Array = []) -> void:
 	panel.role.select(1)
 	check(panel.link_evidence().get("ok", false), "CER1c-2 the " + what + " validation is linked " + panel.status.text)
-	var id: int = panel._claim_id()
-	check(workspace.notebook.set_hypothesis(id, "cer1c " + what + " hypothesis").get("ok", false), "CER1c-2 the " + what + " hypothesis")
-	var assessed: Dictionary = workspace.notebook.assess_claim(id).get("assessment", {})
-	var limits: Array = []
-	for explained: Dictionary in assessed.get("explanations", []): limits.append(explained.get("limitations", []))
-	check(str(assessed.get("stage", "")) == "Verified", "CER1c-2 the " + what + " claim is verified: " + str(assessed.get("stage", "")) + " " + JSON.stringify(limits))
+	await note2c_stage(panel, limits_node, "CER1c-2 " + what, expected)
+
+
+## NOTE2c (docs/research/NOTE2c.md): the claim's sentence is its hypothesis
+## (the screens have no hypothesis field), and the newest evidence is judged
+## by version 2: verified when nothing holds it back, else a candidate whose
+## reasons the column shows.
+func note2c_stage(panel: Control, limits_node: String, what: String, expected: Array) -> void:
+	var claim: Dictionary = panel._claim()
+	check(str(claim.get("hypothesis", "")) == str(claim.get("statement", "-")), what + " the claim's sentence is its hypothesis")
+	var assessed: Dictionary = workspace.notebook.assess_claim(int(claim.get("id", 0))).get("assessment", {})
+	var newest: Dictionary = {}
+	for explained: Dictionary in assessed.get("explanations", []):
+		if newest.is_empty() or int(explained.evidence) > int(newest.evidence): newest = explained
+	var stage := "Verified" if expected.is_empty() else "Candidate"
+	check(str(assessed.get("stage", "")) == stage and Array(newest.get("limitations", [])) == expected, what + " the claim is " + stage + ": " + JSON.stringify(assessed))
 	panel.role.select(0)
 	panel.refresh()
 	await frames()
-	check(panel.study_line.text.begins_with(str(panel.View.STAGES.get("Verified", "?"))), "CER1c-2 the column shows the " + what + " stage")
+	check(panel.study_line.text.begins_with(str(panel.View.STAGES.get(stage, "?"))), what + " the column shows the stage: " + panel.study_line.text)
+	var line: Label = panel.find_child(limits_node, true, false)
+	check(line != null and line.visible == not expected.is_empty(), what + " the column says why it does not count yet")
 
 
 func ceramics() -> void:
@@ -1016,7 +1037,7 @@ func ceramics() -> void:
 	(panel.find_child("Melt", true, false) as Button).pressed.emit()
 	(panel.find_child("WeighGlass", true, false) as Button).pressed.emit()
 	if cer1c_request(panel, "the second melt"): await cer1c_deliver(panel)
-	await cer1c_verified(panel, "glass")
+	await cer1c_validated(panel, "CeramicsLimits", "glass")
 	await cer1c_capture("glass-verified")
 	# 石灰と結合材：焼く、消化する.
 	panel.tab_lime.pressed.emit()
@@ -1107,7 +1128,7 @@ func ceramics() -> void:
 	check(front != null and front.text.begins_with(tr("ceramics_panel.lime.front").split("%s")[0]) and front.text.ends_with(tr("ceramics_panel.lime.front").split("%s")[1]), "CER1c-2 the broken face's carbonated depth: " + (front.text if front != null else ""))
 	var cylinder := panel.find_child("LimeStrength_1", true, false) as Label
 	check(cylinder != null and cylinder.text.ends_with(tr("ceramics_panel.lime.strength.unevaluated") % tr("ceramics_panel.lime.reason.no_series")), "CER1c-2 the cylinder's strength is not evaluated")
-	await cer1c_verified(panel, "lime")
+	await cer1c_validated(panel, "CeramicsLimits", "lime")
 	cer1c_clean(panel, "after the cylinder")
 	await cer1c_capture("lime-front")
 	for code in panel.LIME_REFUSALS: check(panel.refusal_text({"error": {"kind": "lime", "code": code}}) != panel.refusal_text({"error": {"kind": "lime", "code": "input"}}), "CER1c a lime sentence for " + code)
@@ -1292,7 +1313,9 @@ func fertilizer() -> void:
 	(panel.find_child("CalculatePhosphorus", true, false) as Button).pressed.emit()
 	if acid2c_request(panel, "citrate phosphorus assay"):
 		await acid2c_deliver(panel)
-	await cer1c_verified(panel, "fertilizer")
+	# Version 2: water-soluble and citrate-soluble phosphorus are two
+	# quantities, of one sample, without a blank, within a wide prediction.
+	await cer1c_validated(panel, "FertilizerLimits", "fertilizer", ["ObservableMismatch", "SameSample", "PredictionTooWide", "MissingBlank"])
 	var records_text := met1c_text(panel.records)
 	for method in [
 		tr("saved_text.fertilizer.phosphorus_assay").format({"mode": tr("fertilizer_panel.reading.from.water")}),
@@ -1506,14 +1529,8 @@ func fat1c() -> void:
 	check(met1c_text(panel.records).contains(tr("saved_text.soap.titrate").format({"method": tr("soap_panel.method.saponification")})), "FAT1c titration record method")
 	panel.role.select(1)
 	check(panel.link_evidence().get("ok", false), "FAT1c SV validation linked: " + panel.status.text)
-	var cid: int = panel._claim_id()
-	check(workspace.notebook.set_hypothesis(cid, "partial soap retains consistent SV").get("ok", false), "FAT1c hypothesis set")
-	var assessed: Dictionary = workspace.notebook.assess_claim(cid).get("assessment", {})
-	check(str(assessed.get("stage", "")) == "Verified", "FAT1c SV claim verified: " + JSON.stringify(assessed))
-	panel.role.select(0)
-	panel.refresh()
-	await frames()
-	check(panel.study_line.text.begins_with(str(panel.View.STAGES.get("Verified", "?"))), "FAT1c stage shows Verified")
+	# Version 2: the same soap titrated again is no independent sample.
+	await note2c_stage(panel, "SoapLimits", "FAT1c SV", ["SameSample"])
 	fat1c_clean(panel, "after verification")
 	await fat1c_capture("titration")
 	# Hard water test (50 g hard water + 50 g water -> 17.5 mL soap test = 8 Clark degrees).
@@ -1742,7 +1759,8 @@ func organic() -> void:
 	var cid: int = panel._claim_id()
 	check(workspace.notebook.link_evidence(cid, {"id": 1, "source": first_calibration, "stance": "Supports", "rationale": SavedText.ORGANIC_STAGES, "role": "Observation"}).get("ok", false), "ORG1e baseline stages linked")
 	panel.predicted.value = 3.0
-	panel.tolerance.value = 0.5
+	# NOTE2c: within 10 % of the prediction (or 5 times the meter's error).
+	panel.tolerance.value = 0.3
 	check(panel.predicted_label.text == tr("organic_panel.predict_stages") % "3.0", "ORG1e the prediction label")
 	check(panel.predict().get("ok", false), "ORG1e stage prediction registered")
 	panel._operations_scroll.scroll_vertical = 0
@@ -1765,13 +1783,7 @@ func organic() -> void:
 	check(met1c_text(panel.records).contains(tr("saved_text.organic.stages")), "ORG1e the stage record")
 	panel.role.select(1)
 	check(panel.link_evidence().get("ok", false), "ORG1e stage validation linked: " + panel.status.text)
-	check(workspace.notebook.set_hypothesis(cid, "the column makes about three stages").get("ok", false), "ORG1e hypothesis set")
-	var assessed: Dictionary = workspace.notebook.assess_claim(cid).get("assessment", {})
-	check(str(assessed.get("stage", "")) == "Verified", "ORG1e stage claim verified: " + JSON.stringify(assessed))
-	panel.role.select(0)
-	panel.refresh()
-	await frames()
-	check(panel.study_line.text.begins_with(str(panel.View.STAGES.get("Verified", "?"))), "ORG1e the column shows the verified stage")
+	await note2c_stage(panel, "OrganicLimits", "ORG1e stage", [])
 	org1e_clean(panel, "stages")
 	await panel._scroll_to_results()
 	await org1e_capture("stages")
@@ -2005,11 +2017,11 @@ func dyeing() -> void:
 	check(view.link_evidence().get("ok", false), "ORG1d-2 the colour is linked: " + view.status.text)
 	org1d2_recipe(view, "wool", "alum", "madder")
 	await org1d2_work(view, "the same dyeing again")
-	view.role.select(1)
+	# NOTE2d: dyeing has every role; the repeat is a reproduction.
+	view.role.select(2)
 	check(view.link_evidence().get("ok", false), "ORG1d-2 the repeat is linked: " + view.status.text)
 	view.role.select(0)
 	var cid: int = view._claim_id()
-	check(workspace.notebook.set_hypothesis(cid, "org1d2 hypothesis").get("ok", false), "ORG1d-2 hypothesis set")
 	var assessed: Dictionary = workspace.notebook.assess_claim(cid).get("assessment", {})
 	print("ORG1d-2 assessment: ", JSON.stringify(assessed))
 	view.refresh()
@@ -2421,14 +2433,9 @@ func salt() -> void:
 	check(view.source_items.any(func(item: Dictionary): return str(item.name) == tr("salt_panel.name.catholyte_numbered") % 1), "ELEC2c the first catholyte keeps its number")
 	view.role.select(1)
 	check(view.link_evidence().get("ok", false), "ELEC2c efficiency validation linked: " + view.status.text)
-	var cid: int = view._claim_id()
-	check(workspace.notebook.set_hypothesis(cid, "twenty hours at 1.5 A gives about the same efficiency").get("ok", false), "ELEC2c hypothesis set")
-	var assessed: Dictionary = workspace.notebook.assess_claim(cid).get("assessment", {})
-	check(str(assessed.get("stage", "")) == "Verified", "ELEC2c efficiency claim verified: " + JSON.stringify(assessed))
-	view.role.select(0)
-	view.refresh()
-	await frames()
-	check(view.study_line.text.begins_with(str(view.View.STAGES.get("Verified", "?"))), "ELEC2c the column shows the verified stage")
+	# Version 2: a titration needs a blank of the same run, which the screen
+	# cannot run yet (N2d).
+	await note2c_stage(view, "SaltLimits", "ELEC2c efficiency", ["MissingBlank"])
 	var notebook_scroll: ScrollContainer = view.find_child("SaltNotebookScroll", true, false)
 	await view._scroll_to_results()
 	notebook_scroll.scroll_vertical = maxi(0, int(view.study_line.position.y) - 40)
@@ -2682,14 +2689,8 @@ func high_pressure() -> void:
 	await hp1c_work(view, "a second run")
 	view.role.select(1)
 	check(view.link_evidence().get("ok", false), "HP1c validation linked: " + view.status.text)
-	var cid: int = view._claim_id()
-	check(workspace.notebook.set_hypothesis(cid, "the same run gives the same off-gas ammonia").get("ok", false), "HP1c hypothesis set")
-	var assessed: Dictionary = workspace.notebook.assess_claim(cid).get("assessment", {})
-	check(str(assessed.get("stage", "")) == "Verified", "HP1c ammonia claim verified: " + JSON.stringify(assessed))
-	view.role.select(0)
-	view.refresh()
-	await frames()
-	check(view.study_line.text.begins_with(str(view.View.STAGES.get("Verified", "?"))), "HP1c the column shows the verified stage")
+	# Version 2: a second run, but a wide prediction and no blank.
+	await note2c_stage(view, "HpLimits", "HP1c ammonia", ["PredictionTooWide", "MissingBlank"])
 	var notebook_scroll: ScrollContainer = view.find_child("HpNotebookScroll", true, false)
 	await view._scroll_to_results()
 	notebook_scroll.scroll_vertical = maxi(0, int(view.study_line.position.y) - 40)
@@ -2966,14 +2967,9 @@ func rubber() -> void:
 	check(met1c_text(view.records).contains(tr("saved_text.rubber.assay")), "POLY1b-2 the determination record")
 	view.role.select(1)
 	check(view.link_evidence().get("ok", false), "POLY1b-2 validation linked: " + view.status.text)
-	var cid: int = view._claim_id()
-	check(workspace.notebook.set_hypothesis(cid, "the same cure holds the same combined sulphur").get("ok", false), "POLY1b-2 hypothesis set")
-	var assessed: Dictionary = workspace.notebook.assess_claim(cid).get("assessment", {})
-	check(str(assessed.get("stage", "")) == "Verified", "POLY1b-2 sulphur claim verified: " + JSON.stringify(assessed))
-	view.role.select(0)
-	view.refresh()
-	await frames()
-	check(view.study_line.text.begins_with(str(view.View.STAGES.get("Verified", "?"))), "POLY1b-2 the column shows the verified stage")
+	# Version 2: the same sample determined again, a wide prediction and no
+	# blank.
+	await note2c_stage(view, "RubberLimits", "POLY1b-2 sulphur", ["SameSample", "PredictionTooWide", "MissingBlank"])
 	var notebook_scroll: ScrollContainer = view.find_child("RubberNotebookScroll", true, false)
 	notebook_scroll.scroll_vertical = maxi(0, int(view.study_line.position.y) - 40)
 	poly1b2_clean(view, "determination")
@@ -3117,98 +3113,65 @@ func rubber() -> void:
 	await frames()
 
 
-## The hypothesis written on the research notebook screen itself.
-func note2_hypothesis(claim_id: int, text: String) -> void:
-	await navigate("research_notebook")
-	var notebook_view: Control = current_scene
-	var button: Button = notebook_view.find_child("Claim_%d" % claim_id, true, false)
-	check(button != null, "NOTE2 the notebook lists the claim")
-	if button == null: return
-	button.pressed.emit()
-	notebook_view._hypothesis.text = text
-	var pressed := false
-	for node in notebook_view.find_children("*", "Button", true, false):
-		var save := node as Button
-		if save.text == tr("research_notebook.build_ui.text_8"):
-			save.pressed.emit()
-			pressed = true
-			break
-	check(pressed, "NOTE2 the hypothesis button is pressed")
-	await frames()
+func note2_cell(panel: Control, what: String, assemble: bool = true) -> void:
+	if assemble: (panel.find_child("AssembleDaniell", true, false) as Button).pressed.emit()
+	(panel.find_child("MeasureVoltage", true, false) as Button).pressed.emit()
+	if elec1c_request(panel, "NOTE2 " + what): await elec1c_deliver(panel)
 
 
-## NOTE2b (docs/research/NOTE2b.md): through the screens only — the high-
-## pressure bench's column and the notebook screen — a claim is verified and
-## then reproduced; the column says why evidence does not count yet.
+## NOTE2b/NOTE2c (docs/research/NOTE2c.md): through the screens only. On the
+## electricity bench a claim is verified by a second cell built apart and
+## reproduced with a third on a later day; the column says why the first cell
+## read again does not count. A chemical analysis also needs a blank of the
+## same run, which the screens cannot run until N2d.
 func note2() -> void:
 	PanelWork = load("res://scripts/research_panel_work.gd")
 	sandbox.research_time = true
 	sandbox.background_compute = false
-	workspace.high_pressure = null
+	workspace.elec = null
 	await navigate("lab_bench")
-	check(BenchMenu.choose(current_scene, "OpenHighPressure"), "NOTE2 the high-pressure screen opens")
+	check(BenchMenu.choose(current_scene, "OpenElectro"), "NOTE2 the electricity screen opens")
 	await frames()
-	var view: Control = current_scene.find_child("HighPressurePanel", true, false)
-	if view == null: return
-	hp1c_press(view, "HpBurn")
-	hp1c_press(view, "HpDry")
-	await hp1c_work(view, "synthesis gas")
-	view.select_tab("synthesis")
-	hp1c_choose(view, "compress", tr("hp_panel.name.dried"), "the synthesis gas")
-	hp1c_press(view, "HpCompress")
-	view.dry_agent.select(0)
-	view.dry_agent_g.value = 50.0
-	view.select_tab("source")
-	hp1c_choose(view, "dry", tr("hp_panel.name.pressed"), "the pressed gas to be made")
-	hp1c_press(view, "HpDry")
-	view.select_tab("synthesis")
-	hp1c_press(view, "HpSynthesis")
-	view.select_tab("analysis")
-	hp1c_press(view, "HpTitrate")
-	await hp1c_work(view, "a run and its titration")
-	view.claim.text = "note2 off-gas ammonia"
-	check(view.create_claim().get("ok", false), "NOTE2 claim created")
-	check(view.link_evidence().get("ok", false), "NOTE2 baseline linked: " + view.status.text)
-	var limits: Label = view.find_child("HpLimits", true, false)
-	check(limits != null and limits.visible and limits.text == "△ " + tr("research_notebook.reasons.no_hypothesis"), "NOTE2 the column says a hypothesis is missing: " + (limits.text if limits != null else ""))
-	var measured := 0.0
-	for entry: Dictionary in view._bench().get("batches", [])[0].entries:
-		for reading: Dictionary in entry.readings:
-			if str(reading.instrument) == "hp-ammonia-fraction": measured = float(reading.value) * 100.0
-	view.predicted.value = snappedf(measured, 0.1)
-	view.tolerance.value = 1.0
-	check(view.predict().get("ok", false), "NOTE2 prediction registered")
-	var claim_id: int = view._claim_id()
-	view.get_parent().queue_free()
-	await note2_hypothesis(claim_id, "the off-gas of one run reads the same")
-	await navigate("lab_bench")
-	check(BenchMenu.choose(current_scene, "OpenHighPressure"), "NOTE2 the high-pressure screen reopens")
+	var panel: Control = current_scene.find_child("ElecPanel", true, false)
+	if panel == null: return
+	(panel.find_child("ElecCalibrate", true, false) as Button).pressed.emit()
+	if elec1c_request(panel, "NOTE2 calibration"): await elec1c_deliver(panel)
+	await note2_cell(panel, "the first cell")
+	panel.claim.text = "note2 daniell emf"
+	check(panel.create_claim().get("ok", false), "NOTE2 claim created")
+	check(panel.link_evidence().get("ok", false), "NOTE2 baseline linked: " + panel.status.text)
+	var measured := float(panel._bench().get("voltage", {}).get("value", 0.0))
+	panel.predicted.value = snappedf(measured, 0.01)
+	panel.tolerance.value = 0.02
+	check(panel.predict().get("ok", false), "NOTE2 prediction registered")
+	# The same cell read again is no independent sample.
+	await note2_cell(panel, "the first cell again", false)
+	panel.role.select(1)
+	check(panel.link_evidence().get("ok", false), "NOTE2 re-reading linked: " + panel.status.text)
+	await note2c_stage(panel, "ElecLimits", "NOTE2 re-reading", ["SameSample"])
+	await note2_cell(panel, "a second cell")
+	panel.role.select(1)
+	check(panel.link_evidence().get("ok", false), "NOTE2 validation linked: " + panel.status.text)
+	await note2c_stage(panel, "ElecLimits", "NOTE2 a second cell", [])
+	var validation: Array = panel._claim().get("evidence", {}).values()
+	var validated: int = validation.map(func(e: Dictionary): return int(e.id)).max()
+	await note2_cell(panel, "a third cell")
+	panel.role.select(2)
+	check(panel.link_evidence().get("ok", false), "NOTE2 reproduction linked: " + panel.status.text)
+	var claim: Dictionary = panel._claim()
+	var newest: Dictionary = {}
+	for linked: Dictionary in claim.get("evidence", {}).values():
+		if newest.is_empty() or int(linked.id) > int(newest.id): newest = linked
+	check(newest.role is Dictionary and newest.role.has("Reproduction") and int(newest.role.Reproduction.baseline) == validated, "NOTE2 the reproduction compares with the counted validation: " + JSON.stringify(newest.role))
+	var assessed: Dictionary = workspace.notebook.assess_claim(int(claim.id)).get("assessment", {})
+	check(str(assessed.get("stage", "")) == "Reproducible", "NOTE2 reproduced through the screens: " + JSON.stringify(assessed))
+	panel.role.select(0)
+	panel.refresh()
 	await frames()
-	view = current_scene.find_child("HighPressurePanel", true, false)
-	if view == null: return
-	check(view._claim_id() == claim_id, "NOTE2 the screen keeps its claim")
-	# A titration of its own verifies the prediction.
-	view.select_tab("analysis")
-	hp1c_press(view, "HpTitrate")
-	await hp1c_work(view, "a titration of its own")
-	view.role.select(1)
-	check(view.link_evidence().get("ok", false), "NOTE2 validation linked: " + view.status.text)
-	var stage := func() -> String: return str(workspace.notebook.assess_claim(claim_id).get("assessment", {}).get("stage", ""))
-	check(stage.call() == "Verified", "NOTE2 verified through the screens: " + JSON.stringify(workspace.notebook.assess_claim(claim_id).get("assessment", {})))
-	limits = view.find_child("HpLimits", true, false)
-	check(limits != null and not limits.visible, "NOTE2 nothing holds the validation back: " + (limits.text if limits != null else ""))
-	# And again: the screen compares the repeat with the validation.
-	hp1c_press(view, "HpTitrate")
-	await hp1c_work(view, "the titration again")
-	view.role.select(2)
-	check(view.link_evidence().get("ok", false), "NOTE2 reproduction linked: " + view.status.text)
-	var evidence: Array = view._claim().get("evidence", {}).values()
-	evidence.sort_custom(func(a: Dictionary, b: Dictionary): return int(a.id) < int(b.id))
-	check(int(evidence.back().role.Reproduction.baseline) == int(evidence[1].id), "NOTE2 the reproduction compares with the validation: " + JSON.stringify(evidence.back().role))
-	check(stage.call() == "Reproducible", "NOTE2 reproduced through the screens: " + JSON.stringify(workspace.notebook.assess_claim(claim_id).get("assessment", {})))
-	check(view.study_line.text.begins_with(str(view.View.STAGES.get("Reproducible", "?"))), "NOTE2 the column shows the stage")
-	view.role.select(0)
-	view.get_parent().queue_free()
+	check(panel.study_line.text.begins_with(str(panel.View.STAGES.get("Reproducible", "?"))), "NOTE2 the column shows the stage")
+	var limits: Label = panel.find_child("ElecLimits", true, false)
+	check(limits != null and not limits.visible, "NOTE2 nothing holds the reproduction back")
+	panel.get_parent().queue_free()
 	await frames()
 
 
@@ -3403,10 +3366,7 @@ func elec() -> void:
 	check(cal_v is Dictionary and bool(cal_v.get("calibrated", false)) and absf(float(cal_v.get("value", 0.0)) - 1.10) < 0.02, "ELEC1c calibrated EMF near 1.10 V")
 	panel.role.select(1)
 	check(panel.link_evidence().get("ok", false), "ELEC1c EMF validation linked")
-	var cid: int = panel._claim_id()
-	check(workspace.notebook.set_hypothesis(cid, "Zn-Cu Daniell cell has about 1.10 V OCV").get("ok", false), "ELEC1c hypothesis set")
-	var assessed: Dictionary = workspace.notebook.assess_claim(cid).get("assessment", {})
-	check(str(assessed.get("stage", "")) == "Verified", "ELEC1c EMF claim verified: " + JSON.stringify(assessed))
+	await note2c_stage(panel, "ElecLimits", "ELEC1c EMF", [])
 	panel.role.select(0)
 	panel.refresh()
 	await frames()

@@ -25,6 +25,10 @@ struct ReplayFile {
     format: String,
     scenario: String,
     seed: String,
+    /// NOTE2d: the highest experiment number this bench has used, written
+    /// only when it is above `seed` (a loaded older experiment).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    serial: Option<String>,
     manifest: ModelManifest,
     scenario_fingerprint: String,
     operations: Vec<Operation>,
@@ -35,6 +39,9 @@ struct ReplayFile {
 pub(crate) struct Session {
     lab: Lab,
     seed: u64,
+    /// NOTE2d: the highest seed this bench has used: a reset or a procedure
+    /// run takes the next, so two experiments of it never share a number.
+    serial: u64,
     scenario: Scenario,
     transfer_volumes_ml: Vec<Option<f64>>,
     setup_steps: usize,
@@ -48,6 +55,7 @@ impl Session {
         Ok(Self {
             lab,
             seed,
+            serial: seed,
             scenario,
             transfer_volumes_ml: Vec::new(),
             setup_steps,
@@ -83,6 +91,7 @@ impl Session {
         let mut session = Self {
             lab: Lab::replay_prefix(record, known)?,
             seed: host.seed,
+            serial: host.seed,
             scenario,
             transfer_volumes_ml: host.transfer_volumes_ml,
             setup_steps: host.setup_steps,
@@ -108,6 +117,12 @@ impl Session {
             .parse()
             .map_err(|_| LabError::Replay("seed".into()))?;
         let mut session = Self::new(&file.scenario, seed)?;
+        if let Some(serial) = &file.serial {
+            let serial: u64 = serial
+                .parse()
+                .map_err(|_| LabError::Replay("serial".into()))?;
+            session.follow(serial);
+        }
         if &file.manifest != session.lab.manifest()
             || file.scenario_fingerprint != fingerprint(&session.scenario.bench())?
         {
@@ -124,6 +139,21 @@ impl Session {
             return Err(LabError::Replay("final state".into()));
         }
         Ok(session)
+    }
+
+    /// The number of the bench's next experiment (a reset or a procedure
+    /// run).
+    pub(crate) fn next_seed(&self) -> u64 {
+        self.serial.max(self.seed).saturating_add(1)
+    }
+
+    /// This session follows one that had used numbers up to `serial`.
+    pub(crate) fn follow(&mut self, serial: u64) {
+        self.serial = self.serial.max(serial);
+    }
+
+    pub(crate) fn serial(&self) -> u64 {
+        self.serial
     }
 
     pub(crate) fn execute(&mut self, operation: Operation) -> Result<StepResult, LabError> {
@@ -162,6 +192,7 @@ impl Session {
             format: "chemifacta-m5-replay-v1".into(),
             scenario: self.scenario.id.into(),
             seed: self.seed.to_string(),
+            serial: (self.serial > self.seed).then(|| self.serial.to_string()),
             manifest: record.manifest.clone(),
             scenario_fingerprint: fingerprint(&self.scenario.bench())?,
             operations: record
@@ -441,12 +472,23 @@ impl LabSession {
         }
         match Session::new(&id.to_string(), seed as u64) {
             Ok(session) => {
-                self.session = Some(session);
+                self.replace_session(session);
                 self.view_of = None;
                 self.state_response()
             }
             Err(error) => lab_failure(&error),
         }
+    }
+
+    /// NOTE2d: 「初期化」: the scenario afresh as the bench's next
+    /// experiment (`first` for a bench with none).
+    #[func]
+    fn reset_scenario(&mut self, id: GString, first: i64) -> VarDictionary {
+        let seed = self
+            .session
+            .as_ref()
+            .map_or(first, |s| i64::try_from(s.next_seed()).unwrap_or(first));
+        self.load_scenario(id, seed)
     }
 
     /// RT1b-2: the research specimen this session mirrors (0: live material).
@@ -548,7 +590,7 @@ impl LabSession {
         };
         match Session::replay(file) {
             Ok(session) => {
-                self.session = Some(session);
+                self.replace_session(session);
                 self.view_of = None;
                 self.state_response()
             }
@@ -616,6 +658,7 @@ impl LabSession {
         let mut next_session = Session {
             lab: Lab::replay(&session.lab.record()).map_err(|e| e.to_string())?,
             seed: session.seed,
+            serial: session.serial,
             scenario: session.scenario.clone(),
             transfer_volumes_ml: session.transfer_volumes_ml.clone(),
             setup_steps: session.setup_steps,
@@ -643,7 +686,10 @@ impl LabSession {
         self.session.as_mut()
     }
 
-    pub(crate) fn replace_session(&mut self, session: Session) {
+    pub(crate) fn replace_session(&mut self, mut session: Session) {
+        if let Some(previous) = &self.session {
+            session.follow(previous.serial());
+        }
         self.session = Some(session);
     }
 
@@ -668,7 +714,8 @@ impl LabSession {
                 "the bench shows a specimen in research".into(),
             ));
         }
-        let seed = self.session.as_ref().map_or(0, |s| s.seed);
+        // NOTE2d: a procedure run is an experiment of its own.
+        let seed = self.session.as_ref().map_or(0, Session::next_seed);
         let scenario = context.map_or_else(
             || self.session.as_ref().map_or(SCENARIO_ID, |s| s.scenario.id),
             |c| c.scenario.as_str(),
@@ -689,7 +736,8 @@ impl LabSession {
                 crate::translation::source("RUST_LAB_ERROR_PROCEDURE_LIMIT"),
             );
         }
-        let seed = self.session.as_ref().map_or(0, |session| session.seed);
+        // NOTE2d: a procedure run is an experiment of its own.
+        let seed = self.session.as_ref().map_or(0, Session::next_seed);
         let scenario = context.map_or_else(
             || self.session.as_ref().map_or(SCENARIO_ID, |s| s.scenario.id),
             |context| context.scenario.as_str(),
@@ -705,7 +753,7 @@ impl LabSession {
         match result {
             Ok((session, state)) => {
                 let response = dictionary(json!({"ok": true, "state": state}));
-                self.session = Some(session);
+                self.replace_session(session);
                 response
             }
             Err(error) => lab_failure(&error),

@@ -1,4 +1,5 @@
 mod ammonia_recovery;
+mod note2c;
 mod preheater;
 mod r3c;
 mod recovery_prediction;

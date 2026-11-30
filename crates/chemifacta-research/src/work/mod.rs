@@ -400,6 +400,8 @@ struct Group<'a> {
     /// What the record's name needs from the bench, in order
     /// ([`panel::step_detail`]).
     details: Vec<String>,
+    /// NOTE2c: the samples the steps read.
+    lineage: crate::verification::RecordLineage,
 }
 
 /// A finished job's record waiting to be written into the notebook.
@@ -1486,14 +1488,10 @@ impl WorkState {
             .collect();
         for (index, (s, (from, record))) in draft.specimens.iter().zip(artifacts).enumerate() {
             if prefix > 0 {
-                let steps = record.steps[from..]
-                    .iter()
-                    .map(|step| NotebookStep {
-                        operation: PlayerOperation::from(&step.operation),
-                        report: step.result.player_view(),
-                    })
-                    .collect();
-                let note = NotebookRecord::from_player_steps(
+                let history = crate::record::player_steps(&record.steps);
+                let lineage = crate::verification::record_lineage(record.seed, &history, from)?;
+                let steps = history[from..].to_vec();
+                let mut note = NotebookRecord::from_player_steps(
                     RecordMetadata {
                         // Assigned when published into the notebook.
                         id: RecordId(0),
@@ -1518,6 +1516,7 @@ impl WorkState {
                     },
                     steps,
                 )?;
+                note.lineage = Some(lineage);
                 self.outbox.push(Outgoing {
                     job: id,
                     specimen: *s,
@@ -1583,29 +1582,43 @@ impl WorkState {
             let detail = panel::step_detail(&s.step.operation, &s.after, &s.step.result);
             match groups.last_mut() {
                 Some(group) if group.record == s.record => {
+                    if let Some(sample) = &s.sample {
+                        group.lineage.steps.insert(group.list.len(), sample.clone());
+                    }
                     group.list.push(step);
                     group.ops.push(&s.step.operation);
                     group.details.extend(detail);
                 }
-                _ => groups.push(Group {
-                    record: s.record,
-                    list: vec![step],
-                    ops: vec![&s.step.operation],
-                    details: detail.into_iter().collect(),
-                }),
+                _ => {
+                    let mut lineage = crate::verification::RecordLineage::default();
+                    if let Some(sample) = &s.sample {
+                        lineage.steps.insert(0, sample.clone());
+                    }
+                    groups.push(Group {
+                        record: s.record,
+                        list: vec![step],
+                        ops: vec![&s.step.operation],
+                        details: detail.into_iter().collect(),
+                        lineage,
+                    })
+                }
             }
         }
         for (
             index,
             Group {
-                list, ops, details, ..
+                list,
+                ops,
+                details,
+                lineage,
+                ..
             },
         ) in groups.into_iter().enumerate()
         {
             // MET1c: a metallurgy record names its run (「るつぼ炉（…）」).
             let method =
                 panel::record_method(&work.panel, &ops, &details).unwrap_or_else(|| method.clone());
-            let note = NotebookRecord::from_player_steps(
+            let mut note = NotebookRecord::from_player_steps(
                 RecordMetadata {
                     id: RecordId(0),
                     date: GameDateTime {
@@ -1620,6 +1633,7 @@ impl WorkState {
                 },
                 list,
             )?;
+            note.lineage = Some(lineage);
             self.outbox.push(Outgoing {
                 job: id,
                 specimen: 0,

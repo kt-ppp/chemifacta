@@ -71,6 +71,8 @@ pub struct Delivery {
 
 /// One operation the action added.
 pub(super) struct NewStep {
+    /// NOTE2c: the sample it read, from the experiment's whole history.
+    pub sample: Option<crate::verification::SampleLineage>,
     pub before: Bench,
     pub after: Bench,
     pub step: RecordedStep,
@@ -132,11 +134,14 @@ pub(super) fn new_steps(before: &str, after: &str) -> Result<Vec<NewStep>> {
             continue;
         }
         let mut lab = Lab::replay_prefix(record, from).map_err(error)?;
-        for step in &record.steps[from..] {
+        let history = crate::record::player_steps(&record.steps);
+        let mut lineage = crate::verification::record_lineage(record.seed, &history, from)?;
+        for (offset, step) in record.steps[from..].iter().enumerate() {
             let before = lab.state().clone();
             let result = lab.execute(step.operation.clone()).map_err(error)?;
             require(result == step.result, "panel record does not replay")?;
             steps.push(NewStep {
+                sample: lineage.steps.remove(&offset),
                 before,
                 after: lab.state().clone(),
                 step: step.clone(),

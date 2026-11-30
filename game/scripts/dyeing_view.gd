@@ -138,6 +138,7 @@ var claim: LineEdit
 var role: OptionButton
 var study_line: Label
 var study_limits: Label
+var study_column: RefCounted
 var records: VBoxContainer
 
 var _working := false
@@ -849,37 +850,44 @@ func _build_notebook(parent: Control) -> void:
 	scroll.name = "DyeNotebookScroll"
 	var right := View.column(scroll)
 	right.add_theme_constant_override("separation", 5)
-	claim = LineEdit.new()
-	claim.name = "DyeClaim"
-	claim.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	right.add_child(claim)
-	View.button(right, tr("recovery_panel.ready.button_7"), create_claim).name = "DyeAddClaim"
-	# No prediction before a work: the bench's only number is the balance.
-	role = View.option(right, tr("recovery_panel.ready.option"))
-	role.name = "DyeEvidenceRole"
-	for entry in [[tr("recovery_panel.ready.text_3"), "observation"], [tr("recovery_panel.ready.text_5"), "reproduction"]]:
-		View.add_option(role, entry[0], entry[1])
-	View.button(right, tr("recovery_panel.ready.button_9"), link_evidence).name = "DyeEvidence"
-	study_line = View.label("", "NoteLabel", true)
-	study_line.name = "DyeStage"
-	right.add_child(study_line)
-	study_limits = StudyColumn.limits_label(right, "DyeLimits")
+	study_column = StudyColumn.new(_study_spec())
+	study_column.build(right)
+	_alias_study_column()
 	right.add_child(HSeparator.new())
 	records = View.column(right)
 	records.name = "DyeRecords"
 	records.add_theme_constant_override("separation", 6)
 
 
+## What the shared research column needs of this screen (NOTE2d).
+func _study_spec() -> Dictionary:
+	return {
+		"names": {"claim": "DyeClaim", "add": "DyeAddClaim", "predicted": "DyePredicted", "tolerance": "DyeTolerance", "predict": "DyePredict", "role": "DyeEvidenceRole", "link": "DyeEvidence", "stage": "DyeStage", "limits": "DyeLimits"},
+		"claim_id": _claim_id,
+		"set_claim": func(id: int): session.set_claim(id),
+		"result": _notebook_result,
+		"own": record_is_dyeing,
+		"source": evidence_source,
+	}
+
+
+func _alias_study_column() -> void:
+	claim = study_column.claim
+	role = study_column.role
+	study_line = study_column.study_line
+	study_limits = study_column.study_limits
+
+
 func create_claim() -> Dictionary:
-	var notebook: RefCounted = NotebookWorkspace.notebook
-	if notebook == null or claim.text.strip_edges().is_empty(): return {"ok": false}
-	var id := NotebookWorkspace.next_id(notebook.get_state().get("claims", []))
-	var response: Dictionary = notebook.add_claim(id, claim.text)
-	if response.get("ok", false):
-		claim.text = ""
-		session.set_claim(id)
-	refresh()
-	return response
+	return study_column.create_claim()
+
+
+func predict() -> Dictionary:
+	return study_column.predict()
+
+
+func link_evidence() -> Dictionary:
+	return study_column.link_evidence()
 
 
 func _claim_id() -> int:
@@ -888,11 +896,7 @@ func _claim_id() -> int:
 
 
 func _claim() -> Dictionary:
-	var id := _claim_id()
-	if id == 0 or NotebookWorkspace.notebook == null: return {}
-	for item: Dictionary in NotebookWorkspace.notebook.get_state().get("claims", []):
-		if int(item.id) == id: return item
-	return {}
+	return study_column.claim_item()
 
 
 func _notebook_result(response: Dictionary) -> Dictionary:
@@ -941,23 +945,6 @@ func evidence_source() -> Dictionary:
 	return {}
 
 
-func link_evidence() -> Dictionary:
-	var item := _claim()
-	var source := evidence_source()
-	if item.is_empty() or source.is_empty(): return _notebook_result(NotebookWorkspace.failure(tr("research_notebook.link_selected_evidence.error")))
-	var evidence: Array = item.get("evidence", {}).values()
-	var first: Variant = null
-	for linked: Dictionary in evidence:
-		if first == null or int(linked.id) < int(first): first = int(linked.id)
-	var chosen: Variant = "Observation"
-	if str(View.value(role)) == "reproduction":
-		if first == null: return _notebook_result(NotebookWorkspace.failure(tr("research_notebook.link_selected_evidence.error_3")))
-		chosen = {"Reproduction": {"baseline": StudyColumn.reproduction_baseline(NotebookWorkspace.notebook, item)}}
-	return _notebook_result(NotebookWorkspace.notebook.link_evidence(int(item.id), {
-		"id": NotebookWorkspace.next_id(evidence), "source": source.source, "stance": "Supports",
-		"rationale": source.rationale, "role": chosen}))
-
-
 func _record_dates() -> Dictionary:
 	return SandboxWorkspace.session.research_record_dates() if SandboxWorkspace.active and SandboxWorkspace.session != null and SandboxWorkspace.session.has_method("research_record_dates") else {}
 
@@ -994,14 +981,7 @@ func _render_records() -> void:
 				if not line.is_empty(): box.add_child(View.label(line, "NoteLabel", true))
 		shown += 1
 		if shown >= 6: break
-	var item := _claim()
-	study_line.text = ""
-	if not item.is_empty():
-		var assessed: Dictionary = notebook.assess_claim(int(item.id))
-		var stage := str(assessed.get("assessment", {}).get("stage", "Unobserved"))
-		study_line.text = str(View.STAGES.get(stage, "")) + "\n" + str(item.statement)
-	study_line.visible = not study_line.text.is_empty()
-	StudyColumn.render_limits(study_limits, notebook, item)
+	study_column.render()
 
 
 # --- the bench and results ----------------------------------------------------

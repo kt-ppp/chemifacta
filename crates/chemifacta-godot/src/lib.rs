@@ -7,6 +7,7 @@ use chemifacta_core::{
 use godot::prelude::*;
 
 mod background;
+mod blank_view;
 mod ceramics_session;
 mod challenge_session;
 mod chlor_alkali_session;

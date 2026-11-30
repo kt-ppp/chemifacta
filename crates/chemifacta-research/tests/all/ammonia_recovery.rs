@@ -68,9 +68,19 @@ fn reproducible() -> (Notebook, RecoveryStudy) {
         KnowledgeStage::Candidate
     );
     // This tests prospective evidence and chronology, not a historical
-    // numerical yield. Dissolution changes the yield without changing that
-    // workflow; use an explicitly broad, prospective prediction here.
-    study.predict(&mut notebook, 0.0, 1.0).unwrap();
+    // numerical yield. NOTE2c refuses predictions wider than 10 % of the
+    // value and 5 times the reading's error, so predict around the run's own
+    // reading.
+    let value = experiment(false, 3)
+        .steps
+        .iter()
+        .flat_map(|s| s.result.measurements.clone())
+        .find(|m| m.instrument == chemifacta_lab::ammonia_recovery::ANALYSIS)
+        .unwrap()
+        .value;
+    study
+        .predict(&mut notebook, value * 0.95, value * 1.05)
+        .unwrap();
     study
         .record_lab(&mut notebook, &experiment(true, 2), metadata(2), true)
         .unwrap();

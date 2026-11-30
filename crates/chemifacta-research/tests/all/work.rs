@@ -283,10 +283,10 @@ fn results_are_fixed_at_the_start_and_published_once_at_completion() {
     assert_eq!((j.status, j.completed_day), (JobStatus::Completed, Some(3)));
     assert_eq!(j.completed_operations, 3);
     assert_eq!(s.outbox().len(), 1);
-    let after = s.specimen_record(id_s).unwrap();
+    let after = s.specimen_record(id_s).unwrap().clone();
     assert_eq!(after.steps.len(), before.steps.len() + 3);
     // Element totals of the whole bench (stock, sample, beaker) conserved.
-    assert!((hydrogen(after) - hydrogen(&before)).abs() < 1e-9);
+    assert!((hydrogen(&after) - hydrogen(&before)).abs() < 1e-9);
     let mut notebook = Notebook::default();
     let mut earlier = Lab::replay(&specimen(1)).unwrap();
     earlier.execute(weigh()).unwrap();
@@ -315,6 +315,15 @@ fn results_are_fixed_at_the_start_and_published_once_at_completion() {
     let record = notebook.record(ids[0]).unwrap();
     assert_eq!(record.steps.len(), 3);
     assert_eq!(record.metadata.date.day, 1);
+    // NOTE2c: the lineage is worked from the specimen's whole history.
+    let whole = chemifacta_research::NotebookRecord::from_lab(&after, record.metadata.clone())
+        .unwrap()
+        .steps;
+    let lineage =
+        chemifacta_research::verification::record_lineage(after.seed, &whole, before.steps.len())
+            .unwrap();
+    assert_eq!(record.lineage.as_ref(), Some(&lineage));
+    assert_lineage(&notebook, ids[0]);
     assert_eq!(s.jobs()[&job].records, ids);
     let dates = &s.published()[&ids[0]];
     assert_eq!(
@@ -1708,7 +1717,13 @@ fn a_predicted_strength_reading_validates_the_claim() {
             .unwrap()
     };
     let claim = ClaimId(1);
-    notebook.add_claim(claim, "lime 15:85".into()).unwrap();
+    notebook
+        .add_claim_under(
+            claim,
+            "lime 15:85".into(),
+            chemifacta_research::RuleVersion::V1,
+        )
+        .unwrap();
     notebook
         .set_hypothesis(claim, Some("air lime gains strength in a week".into()))
         .unwrap();
@@ -2025,7 +2040,11 @@ fn fertilizer_panel_work_names_its_records_and_validates_p2o5_prediction() {
     };
     let claim = ClaimId(1);
     notebook
-        .add_claim(claim, "superphosphate available P2O5".into())
+        .add_claim_under(
+            claim,
+            "superphosphate available P2O5".into(),
+            chemifacta_research::RuleVersion::V1,
+        )
         .unwrap();
     notebook
         .set_hypothesis(
@@ -2284,7 +2303,11 @@ fn soap_panel_work_and_saponification_validation() {
     let (sap_step, sap_m, predicted_sv) = sv_step_of(&notebook, sap);
     let claim = ClaimId(1);
     notebook
-        .add_claim(claim, "tallow partial boil SV".into())
+        .add_claim_under(
+            claim,
+            "tallow partial boil SV".into(),
+            chemifacta_research::RuleVersion::V1,
+        )
         .unwrap();
     notebook
         .set_hypothesis(
@@ -2894,7 +2917,13 @@ fn organic_panel_work_names_records_charges_fuel_and_verifies_stages() {
     let (step, datum, n) = stages_of(&notebook, first);
     assert!((n - 3.0).abs() < 0.5, "{n}");
     let claim = ClaimId(1);
-    notebook.add_claim(claim, "column stages".into()).unwrap();
+    notebook
+        .add_claim_under(
+            claim,
+            "column stages".into(),
+            chemifacta_research::RuleVersion::V1,
+        )
+        .unwrap();
     notebook
         .set_hypothesis(claim, Some("the column makes about three stages".into()))
         .unwrap();
@@ -2948,7 +2977,13 @@ fn organic_panel_work_names_records_charges_fuel_and_verifies_stages() {
     let third = calibration(&mut s, &mut notebook, &mut purse, &mut l, "f3", false);
     let (step, datum, _) = stages_of(&notebook, third);
     let same = ClaimId(2);
-    notebook.add_claim(same, "same method".into()).unwrap();
+    notebook
+        .add_claim_under(
+            same,
+            "same method".into(),
+            chemifacta_research::RuleVersion::V1,
+        )
+        .unwrap();
     notebook
         .set_hypothesis(same, Some("the same method again".into()))
         .unwrap();
@@ -3172,7 +3207,13 @@ fn salt_panel_work_names_records_and_verifies_the_current_efficiency() {
     let (step, at, efficiency) = datum(&notebook, first, CURRENT_EFFICIENCY);
     assert!((0.5..0.9).contains(&efficiency), "{efficiency}");
     let claim = ClaimId(1);
-    notebook.add_claim(claim, "salt cell".into()).unwrap();
+    notebook
+        .add_claim_under(
+            claim,
+            "salt cell".into(),
+            chemifacta_research::RuleVersion::V1,
+        )
+        .unwrap();
     notebook
         .set_hypothesis(claim, Some("a day at 1.5 A gives about this".into()))
         .unwrap();
@@ -3603,6 +3644,23 @@ fn high_pressure_panel_work_names_records() {
     assert_eq!(method_of(&notebook, alone), "アンモニアの滴定");
 }
 
+/// NOTE2c: a work's record says which sample every step with a reading read.
+fn assert_lineage(notebook: &Notebook, id: chemifacta_research::RecordId) {
+    let record = notebook.record(id).unwrap();
+    let read: Vec<usize> = record
+        .steps
+        .iter()
+        .enumerate()
+        .filter(|(_, s)| {
+            let r = &s.report;
+            !r.measurements.is_empty() || !r.observations.is_empty() || r.indicator.is_some()
+        })
+        .map(|(i, _)| i)
+        .collect();
+    let lineage = record.lineage.as_ref().unwrap();
+    assert_eq!(lineage.steps.keys().copied().collect::<Vec<_>>(), read);
+}
+
 /// POLY1b-2: rubber bench records are named by their cure, determination or
 /// trial, the nine operations reach the notebook, and unlike cures keep the
 /// work's name.
@@ -3745,6 +3803,20 @@ fn rubber_panel_work_names_records() {
         "rubber_trial",
     );
     assert_eq!(method_of(&notebook, tried), "膨れと伸びの試験");
+    // NOTE2c: the assay and the stretch read one cured piece; the other mix
+    // is a sample of its own, though both come from one coagulation.
+    {
+        let sample =
+            |id, step| notebook.record(id).unwrap().lineage.as_ref().unwrap().steps[&step].clone();
+        let (piece, looked) = (sample(cured, 1), sample(cured, 2));
+        assert_eq!(piece.preparations.len(), 3, "{piece:?}");
+        assert!(piece.same_sample(&looked));
+        // The second mix was cured in another work, the same way.
+        let other = sample(determined, 0);
+        assert_eq!(other.preparations.len(), 3, "{other:?}");
+        assert!(piece.independent(&other) && !piece.independent(&looked));
+        assert_eq!(piece.conditions, other.conditions);
+    }
     // Pouring and looking keep the work's name; every operation is shown.
     let rest = work(
         &mut s,
@@ -3763,6 +3835,7 @@ fn rubber_panel_work_names_records() {
     );
     assert_eq!(method_of(&notebook, rest), "rubber：rubber_pour");
     for id in [made, cured, unlike, determined, tried, rest] {
+        assert_lineage(&notebook, id);
         for step in &notebook.record(id).unwrap().steps {
             assert!(!matches!(
                 step.operation,

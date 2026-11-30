@@ -2,8 +2,8 @@
 use std::collections::BTreeMap;
 
 use chemifacta_research::{
-    ClaimId, Evidence, GraphQuery, Notebook, NotebookRecord, Prediction, Quantity, RecordId,
-    RecordMetadata, ResearchError, SampleId, TemplateId, UnknownSample,
+    ClaimId, Evidence, EvidenceRef, GraphQuery, Notebook, NotebookRecord, Prediction, PredictionId,
+    Quantity, RecordId, RecordMetadata, ResearchError, SampleId, TemplateId, UnknownSample,
 };
 use godot::prelude::*;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
@@ -402,6 +402,60 @@ impl NotebookSession {
                 .notebook
                 .link_evidence(ClaimId(identifier(claim_id)?), evidence)?;
             Ok(json!({"ok": true}))
+        })())
+    }
+
+    /// NOTE2c: the control picked for a validation, with the kind and the
+    /// expected reading the claim's rules give it.
+    #[func]
+    fn picked_control(
+        &self,
+        claim_id: i64,
+        prediction_id: i64,
+        source: VarDictionary,
+    ) -> VarDictionary {
+        response((|| {
+            let source: EvidenceRef = from_dictionary(source)?;
+            let control = self.file.notebook.picked_control(
+                ClaimId(identifier(claim_id)?),
+                PredictionId(identifier(prediction_id)?),
+                source,
+            )?;
+            Ok(json!({"ok": true, "control": control}))
+        })())
+    }
+
+    /// NOTE2d: the controls a validation reading `source` could take.
+    #[func]
+    fn control_candidates(
+        &self,
+        claim_id: i64,
+        prediction_id: i64,
+        source: VarDictionary,
+    ) -> VarDictionary {
+        response((|| {
+            let source: EvidenceRef = from_dictionary(source)?;
+            let controls = self.file.notebook.control_candidates(
+                ClaimId(identifier(claim_id)?),
+                PredictionId(identifier(prediction_id)?),
+                source,
+            )?;
+            Ok(json!({"ok": true, "controls": controls}))
+        })())
+    }
+
+    /// NOTE2d: the widest tolerance a prediction of `value` may have,
+    /// compared with a reading like `source` (empty: none yet).
+    #[func]
+    fn prediction_limit(&self, value: f64, source: VarDictionary) -> VarDictionary {
+        response((|| {
+            let source = if source.is_empty() {
+                None
+            } else {
+                Some(from_dictionary::<EvidenceRef>(source)?)
+            };
+            let limit = self.file.notebook.widest_prediction(value, source)?;
+            Ok(json!({"ok": true, "limit": limit}))
         })())
     }
 

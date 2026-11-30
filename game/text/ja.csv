@@ -1117,7 +1117,7 @@ research_notebook.reasons.baseline_not_prior,基準の記録が、予測の登�
 research_notebook.reasons.prediction_mismatch,結果が、事前の予測と一致しません。
 research_notebook.reasons.not_independent,基準とは別の日、または別の分取で行う必要があります。
 research_notebook.reasons.same_method_without_valid_control,基準とは別の手法、または有効な対照が必要です。
-research_notebook.reasons.invalid_control,対照の条件が適切ではありません。
+research_notebook.reasons.invalid_control,結んだ対照は、この主張の対照の条件に合いません。
 research_notebook.reasons.uncalibrated_measurement,測定に使った計器を校正する必要があります。
 research_notebook.reasons.baseline_not_supporting,基準の証拠が、支持として登録されていません。
 research_notebook.reasons.baseline_not_validated,基準の証拠が、まだ検証済みになっていません。
@@ -1132,6 +1132,22 @@ research_notebook.reasons.supports_hypothesis,仮説を支持しています。
 research_notebook.reasons.contradicts_claim,主張との矛盾があります。
 research_notebook.reasons.independent_predicted_validation,事前に予測した結果を、独立した実験で確かめられました。
 research_notebook.reasons.independent_agreement_within_uncertainty,同じ条件の独立した再実験で、誤差の範囲内で一致しました。
+research_notebook.reasons.same_sample,同じ試料をもう一度測っただけなので、検証には数えません。作り直した試料で確かめてください。
+research_notebook.reasons.lineage_unknown,この記録は、試料の出どころが分からないため、検証に使えません。
+research_notebook.reasons.missing_blank,空試験がありません。同じ回の分析で空試験も行ってください。
+research_notebook.reasons.missing_control,対照の観察がありません。陰性か陽性の対照を結んでください。
+research_notebook.reasons.prediction_too_wide,予測の誤差上限が広すぎます（%s まで）。
+research_notebook.reasons.measurand_unknown,何を測った読みか分からないため、比べられません。
+research_notebook.reasons.not_after_validation,再現の記録は、検証の後の記録にしてください。
+research_notebook.reasons.same_day,再現は、検証と別の日に行ってください。
+research_notebook.reasons.repeated_same_sample,同じ試料の測り直し：ばらつきの確かめとして残しました（段階は上がりません）。
+study_column.blank_check,空試験も行う
+study_column.blank_note,空試験は、試料を入れずに同じ操作をして、試薬や器具から出る分を確かめます。
+study_column.blank_line,空試験　%s
+study_column.role_negative,陰性の対照
+study_column.role_positive,陽性の対照
+study_column.tolerance_limit,誤差上限は %s まで（器具の誤差の 5 倍か、予測の値の 10 %% の大きいほう）。
+hp_panel.name.empty_receiver,空の受け器
 research_notebook.build_ui.label,研究ノート
 research_notebook.screen_title.separator,／
 research_notebook.build_ui.text,アンモニアの回収
@@ -1169,7 +1185,7 @@ research_notebook.build_ui.text_15,事前予測付き検証
 research_notebook.build_ui.text_16,同条件の再現実験
 research_notebook.build_ui.baseline,基準の支持証拠
 research_notebook.build_ui.prediction,登録済みの予測
-research_notebook.build_ui.control,対照の測定（省略可。予測と同じ結果になるはずのもの）
+research_notebook.build_ui.control,対照（空試験、または陰性・陽性の対照）
 research_notebook.build_ui.rationale,支持・矛盾と判断した理由（必須）
 research_notebook.build_ui.text_17,証拠にする
 research_notebook.build_ui.assessment,主張を選んでください。

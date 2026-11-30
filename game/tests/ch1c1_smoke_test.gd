@@ -163,6 +163,7 @@ func run() -> void:
 	panel.role.select(1)
 	check(panel.link_evidence().get("ok", false), "link the validation")
 	check(stage() == "Verified", "independent validation with a control reaches verified")
+	check(sandbox.advance_days(1).get("ok", false), "NOTE2c: the reproduction is on another day")
 	if not await bench_run(false): quit(1); return
 	panel.role.select(2)
 	check(panel.link_evidence().get("ok", false), "link the reproduction")

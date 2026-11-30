@@ -162,6 +162,9 @@ var tolerance: SpinBox
 var role: OptionButton
 var study_line: Label
 var study_limits: Label
+var study_column: RefCounted
+## NOTE2d: 「空試験も行う」 of the combined-sulphur determination.
+var assay_blank: CheckBox
 var records: VBoxContainer
 
 var _working := false
@@ -411,7 +414,11 @@ func _build_operations(parent: Control) -> void:
 	var limits := _limits()
 	var range_g: Array = limits.get("assay_sample_g", [0.8, 1.2])
 	assay_grams = _grams_row(assay, "RubberAssayGrams", float(range_g[0]), float(range_g[1]), 0.01, float(limits.get("assay_default_g", 1.0)))
-	_action_button(assay, "assay", "RubberAssay", func(): _queue_lot("assay", {"grams": snappedf(assay_grams.value, 0.01)}))
+	_action_button(assay, "assay", "RubberAssay", func():
+		var queued := draft.size()
+		_queue_lot("assay", {"grams": snappedf(assay_grams.value, 0.01)})
+		if assay_blank.button_pressed and draft.size() > queued: add_step(StudyColumn.blank_step(draft.back())))
+	assay_blank = StudyColumn.blank_check(assay, "RubberAssayBlank")
 
 	var swell := _operation(operations, "swell")
 	_note(swell, "rubber_panel.note.trial", "RubberNoteTrial")
@@ -670,7 +677,7 @@ func _draft_steps() -> Array:
 static func draft_action(steps: Array) -> String:
 	for main: String in WORK_ORDER:
 		for step: Dictionary in steps:
-			if str(step.kind) == main: return str(STEPS[main][0])
+			if StudyColumn.kind_of(step) == main: return str(STEPS[main][0])
 	return "rubber_observe"
 
 
@@ -692,6 +699,7 @@ static func cure_conditions_text(celsius: float, minutes: float) -> String:
 
 func _step_text(step: Dictionary) -> String:
 	var kind := str(step.kind)
+	if kind == "blank": return View.blank_text(_step_text(step.of))
 	var parts: Array[String] = [tr(str(STEPS[kind][1])), str(step.get("name", ""))]
 	match kind:
 		"coagulate":
@@ -848,66 +856,53 @@ func _build_notebook(parent: Control) -> void:
 	scroll.name = "RubberNotebookScroll"
 	var right := View.column(scroll)
 	right.add_theme_constant_override("separation", 5)
-	claim = LineEdit.new()
-	claim.name = "RubberClaim"
-	claim.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	right.add_child(claim)
-	View.button(right, tr("recovery_panel.ready.button_7"), create_claim).name = "RubberAddClaim"
-	predicted_label = View.label("", "NoteLabel", true)
-	predicted_label.name = "RubberPredictedLabel"
-	right.add_child(predicted_label)
-	predicted = SpinBox.new()
-	predicted.name = "RubberPredicted"
-	predicted.min_value = 0.0
-	predicted.max_value = 50.0
-	predicted.step = 0.01
-	predicted.suffix = " %"
-	predicted.value = 2.0
-	predicted.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	predicted.value_changed.connect(func(_v: float): _render_prediction_label())
-	right.add_child(predicted)
-	right.add_child(View.label(tr("recovery_panel.ready.tolerance"), "NoteLabel", true))
-	tolerance = SpinBox.new()
-	tolerance.name = "RubberTolerance"
-	tolerance.min_value = 0.05
-	tolerance.max_value = 10.0
-	tolerance.step = 0.05
-	tolerance.suffix = " %"
-	tolerance.value = 0.3
-	tolerance.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	right.add_child(tolerance)
-	View.button(right, tr("recovery_panel.ready.button_8"), predict).name = "RubberPredict"
-	role = View.option(right, tr("recovery_panel.ready.option"))
-	role.name = "RubberEvidenceRole"
-	for entry in [[tr("recovery_panel.ready.text_3"), "observation"], [tr("recovery_panel.ready.text_4"), "validation"], [tr("recovery_panel.ready.text_5"), "reproduction"]]:
-		View.add_option(role, entry[0], entry[1])
-	View.button(right, tr("recovery_panel.ready.button_9"), link_evidence).name = "RubberEvidence"
-	study_line = View.label("", "NoteLabel", true)
-	study_line.name = "RubberStage"
-	right.add_child(study_line)
-	study_limits = StudyColumn.limits_label(right, "RubberLimits")
+	study_column = StudyColumn.new(_study_spec())
+	study_column.build(right)
+	_alias_study_column()
 	right.add_child(HSeparator.new())
 	records = View.column(right)
 	records.name = "RubberRecords"
 	records.add_theme_constant_override("separation", 6)
-	_render_prediction_label()
 
 
-func _render_prediction_label() -> void:
-	if predicted_label == null or predicted == null: return
-	predicted_label.text = tr("rubber_panel.predict_sulphur") % ("%.2f" % predicted.value)
+## What the shared research column needs of this screen (NOTE2d).
+func _study_spec() -> Dictionary:
+	return {
+		"names": {"claim": "RubberClaim", "add": "RubberAddClaim", "predicted": "RubberPredicted", "tolerance": "RubberTolerance", "predict": "RubberPredict", "role": "RubberEvidenceRole", "link": "RubberEvidence", "stage": "RubberStage", "limits": "RubberLimits"},
+		"claim_id": _claim_id,
+		"set_claim": func(id: int): session.set_claim(id),
+		"result": _notebook_result,
+		"own": record_is_rubber,
+		"source": evidence_source,
+		"line": func(measured: Dictionary): return reading_line(measured, str(measured.get("vessel", ""))),
+		"number": {"spin": {"min": 0.0, "max": 50.0, "step": 0.01, "suffix": " %", "value": 2.0},
+			"tolerance": {"min": 0.05, "max": 10.0, "step": 0.05, "suffix": " %", "value": 0.2},
+			"label": func(v: float): return tr("rubber_panel.predict_sulphur") % ("%.2f" % v),
+			"statement": func(v: float): return SavedText.rubber_prediction_sulphur(v),
+			"unit": func(): return "Fraction", "scale": func(): return 0.01},
+	}
+
+
+func _alias_study_column() -> void:
+	claim = study_column.claim
+	role = study_column.role
+	study_line = study_column.study_line
+	study_limits = study_column.study_limits
+	predicted_label = study_column.predicted_label
+	predicted = study_column.predicted
+	tolerance = study_column.tolerance
 
 
 func create_claim() -> Dictionary:
-	var notebook: RefCounted = NotebookWorkspace.notebook
-	if notebook == null or claim.text.strip_edges().is_empty(): return {"ok": false}
-	var id := NotebookWorkspace.next_id(notebook.get_state().get("claims", []))
-	var response: Dictionary = notebook.add_claim(id, claim.text)
-	if response.get("ok", false):
-		claim.text = ""
-		session.set_claim(id)
-	refresh()
-	return response
+	return study_column.create_claim()
+
+
+func predict() -> Dictionary:
+	return study_column.predict()
+
+
+func link_evidence() -> Dictionary:
+	return study_column.link_evidence()
 
 
 func _claim_id() -> int:
@@ -916,29 +911,13 @@ func _claim_id() -> int:
 
 
 func _claim() -> Dictionary:
-	var id := _claim_id()
-	if id == 0 or NotebookWorkspace.notebook == null: return {}
-	for item: Dictionary in NotebookWorkspace.notebook.get_state().get("claims", []):
-		if int(item.id) == id: return item
-	return {}
+	return study_column.claim_item()
 
 
 func _notebook_result(response: Dictionary) -> Dictionary:
 	status.text = "" if response.get("ok", false) else str(response.get("error", {}).get("message", ""))
 	refresh()
 	return response
-
-
-func predict() -> Dictionary:
-	var item := _claim()
-	if item.is_empty(): return _notebook_result(NotebookWorkspace.failure(tr("research_notebook.prediction_dialog.error")))
-	var predictions: Array = []
-	for registered: Dictionary in item.get("predictions", {}).values():
-		predictions.append(registered.prediction)
-	var statement := SavedText.rubber_prediction_sulphur(predicted.value)
-	var expected := View.quantity(predicted.value / 100.0, "Fraction", 0, tolerance.value / 100.0)
-	return _notebook_result(NotebookWorkspace.notebook.register_prediction(int(item.id), {
-		"id": NotebookWorkspace.next_id(predictions), "statement": statement, "expected": {"Measurement": expected}}))
 
 
 ## A record of this bench: one of its operations.
@@ -967,30 +946,6 @@ func evidence_source() -> Dictionary:
 				if str(measured[datum].get("instrument", "")) == SULPHUR_ASSAY:
 					return {"source": {"record": record.metadata.id, "step": step_index, "datum": {"Measurement": datum}}, "rationale": SavedText.RUBBER_ASSAY}
 	return {}
-
-
-func link_evidence() -> Dictionary:
-	var item := _claim()
-	var source := evidence_source()
-	if item.is_empty() or source.is_empty(): return _notebook_result(NotebookWorkspace.failure(tr("research_notebook.link_selected_evidence.error")))
-	var evidence: Array = item.get("evidence", {}).values()
-	var first: Variant = null
-	for linked: Dictionary in evidence:
-		if first == null or int(linked.id) < int(first): first = int(linked.id)
-	var latest: Variant = null
-	for registered: Dictionary in item.get("predictions", {}).values():
-		if latest == null or int(registered.prediction.id) > int(latest): latest = int(registered.prediction.id)
-	var chosen: Variant = "Observation"
-	match str(View.value(role)):
-		"validation":
-			if first == null or latest == null: return _notebook_result(NotebookWorkspace.failure(tr("research_notebook.link_selected_evidence.error_2")))
-			chosen = {"Validation": {"prediction": latest, "baseline": first, "control": null}}
-		"reproduction":
-			if first == null: return _notebook_result(NotebookWorkspace.failure(tr("research_notebook.link_selected_evidence.error_3")))
-			chosen = {"Reproduction": {"baseline": StudyColumn.reproduction_baseline(NotebookWorkspace.notebook, item)}}
-	return _notebook_result(NotebookWorkspace.notebook.link_evidence(int(item.id), {
-		"id": NotebookWorkspace.next_id(evidence), "source": source.source, "stance": "Supports",
-		"rationale": source.rationale, "role": chosen}))
 
 
 func _record_dates() -> Dictionary:
@@ -1023,20 +978,16 @@ func _render_records() -> void:
 			var op_line := View.operation_text(step.operation)
 			if not op_line.is_empty(): box.add_child(View.label(op_line, "MutedLabel", true))
 			for reading: Dictionary in step.report.get("measurements", []):
-				box.add_child(View.label(reading_line(reading, str(reading.get("vessel", ""))), "MonoLabel", true))
+				var vessel := str(reading.get("vessel", ""))
+				var line := reading_line(reading, "" if vessel == "blank" else vessel)
+				if View.is_blank(step.operation): line = View.blank_text(line)
+				box.add_child(View.label(line, "MonoLabel", true))
 			for seen: Dictionary in step.report.get("observations", []):
 				var line := View.observation_text(seen.kind, str(seen.vessel))
 				if not line.is_empty(): box.add_child(View.label(line, "NoteLabel", true))
 		shown += 1
 		if shown >= 6: break
-	var item := _claim()
-	study_line.text = ""
-	if not item.is_empty():
-		var assessed: Dictionary = notebook.assess_claim(int(item.id))
-		var stage := str(assessed.get("assessment", {}).get("stage", "Unobserved"))
-		study_line.text = str(View.STAGES.get(stage, "")) + "\n" + str(item.statement)
-	study_line.visible = not study_line.text.is_empty()
-	StudyColumn.render_limits(study_limits, notebook, item)
+	study_column.render()
 
 
 # --- the bench and results ----------------------------------------------------
@@ -1079,17 +1030,20 @@ func _line(parent: Control, text: String, variation: String, node_name: String) 
 ## read and what was seen.
 func _render_entry(group: Control, entry: Dictionary, prefix: String) -> void:
 	var kind := str(entry.get("kind", ""))
+	var blank := bool(entry.get("blank", false))
 	if STEPS.has(kind):
 		var op := tr(STEPS[kind][1])
 		var set_to: Variant = entry.get("set")
 		if set_to is Dictionary:
 			op += "　" + cure_conditions_text(float(set_to.temperature_c), float(set_to.minutes))
-		_line(group, op, "MutedLabel", prefix + "Op")
+		_line(group, View.blank_text(op) if blank else op, "MutedLabel", prefix + "Op")
 	var number := 0
 	for reading: Dictionary in entry.get("readings", []):
 		number += 1
 		var instrument := str(reading.get("instrument", ""))
-		_line(group, reading_line(reading, str(reading.get("at", ""))), "MonoLabel", "%sReading_%d_%s" % [prefix, number, instrument.replace("-", "_")])
+		var at := str(reading.get("at", ""))
+		var text := reading_line(reading, "" if blank and at == "blank" else at)
+		_line(group, View.blank_text(text) if blank else text, "MonoLabel", "%sReading_%d_%s" % [prefix, number, instrument.replace("-", "_")])
 	number = 0
 	for seen: Dictionary in entry.get("seen", []):
 		number += 1

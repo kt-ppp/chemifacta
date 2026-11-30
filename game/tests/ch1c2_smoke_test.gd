@@ -362,8 +362,14 @@ func pilot_absorber_recovery() -> void:
 	check(panel.run_absorber_test().get("ok", false) and panel.record_absorber_test().get("ok", false), "absorber test recorded")
 	panel.claim.text = "NOx absorber claim"
 	check(panel.create_claim().get("ok", false), "absorber claim")
-	panel.expected.value = 75
-	panel.tolerance.value = 25
+	# NOTE2c: a prediction within 10 % of the value, around the first reading.
+	var first_recovery := 0.0
+	for record: Dictionary in notes.notebook.get_state().records:
+		for step: Dictionary in record.steps:
+			for reading: Dictionary in step.report.get("measurements", []):
+				if str(reading.instrument) == "nitrous-test-recovery": first_recovery = float(reading.value) * 100.0
+	panel.expected.value = snappedf(first_recovery, 0.1)
+	panel.tolerance.value = 5
 	check(panel.predict().get("ok", false), "prospective test prediction")
 	check(sandbox.advance_days(1).get("ok", false), "next day")
 	panel.test_blank.button_pressed = true

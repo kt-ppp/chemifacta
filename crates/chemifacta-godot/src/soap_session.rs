@@ -73,6 +73,8 @@ enum Step {
         #[serde(default)]
         solution: Option<String>,
     },
+    /// NOTE2d: 「空試験も行う」: the blank of a titration step.
+    Blank { of: Box<Step> },
     /// 「滴定する」 `grams` of a lot (`lot` or newest working lot).
     Titrate {
         #[serde(default)]
@@ -479,6 +481,11 @@ fn public_state(file: &SoapFile, lab: Option<&Lab>) -> Value {
             "seen": seen_view(file, lab),
             "weighed": weighed_view(file),
             "titration": titration_view(file),
+            "blank_test": crate::blank_view::blank_after(
+                steps(file),
+                |o| matches!(o, Operation::TitrateLot { .. }),
+                reading,
+            ),
             "hardness": hardness_view(file, lab),
         }),
     };
@@ -653,6 +660,31 @@ fn run_step(file: &mut SoapFile, live: &mut Option<Lab>, step: &Step) -> Result<
                     bottle,
                     solution,
                     mass_kg: millilitres * 1e-6 * soap::SOLUTION_DENSITY_KG_PER_M3,
+                },
+            )?;
+        }
+        Step::Blank { of } => {
+            let Step::Titrate {
+                lot,
+                grams,
+                method: method_key,
+            } = of.as_ref()
+            else {
+                return Err(input());
+            };
+            if !grams.is_finite() || *grams <= 0.0 {
+                return Err(input());
+            }
+            let method = method(method_key).ok_or(Fail::Code("unknown_method"))?;
+            execute(
+                file,
+                live,
+                Operation::Blank {
+                    of: Box::new(Operation::TitrateLot {
+                        lot: lot.clone().unwrap_or_default(),
+                        sample_kg: grams * 1e-3,
+                        method,
+                    }),
                 },
             )?;
         }
