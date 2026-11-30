@@ -20,6 +20,7 @@ mod met1d3_iron;
 mod migration;
 mod mine1;
 mod ops1;
+mod org1f_dyestuff;
 mod pet1d2_transport;
 mod pet1d_refinery;
 mod pet1e_cracking;

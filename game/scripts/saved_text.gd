@@ -198,6 +198,7 @@ const WORK_ACTIONS := {
 	"petroleum_observe": "petroleum_lab.work.petroleum_observe",
 	"petroleum_receive": "petroleum_lab.work.petroleum_receive",
 	# ORG1d-2 「有機の実験」の染色.
+	"dyeing_receive": "petroleum_lab.work.petroleum_receive",
 	"dyeing_cut": "dyeing_panel.op.cut",
 	"dyeing_oil": "dyeing_panel.op.oil",
 	"dyeing_mordant": "dyeing_panel.work.mordant",
@@ -486,6 +487,9 @@ const LEDGER_EXACT := {
 	"骨灰": "saved_text.ledger.material_bone_ash",
 	# FAT1d: soap feedstock purchases, soap sales, and soap works.
 	"獣脂": "works.item.tallow",
+	"重クロム酸カリ": "works.item.potassium_dichromate",
+	"発煙硫酸": "works.item.fuming_sulfuric_acid",
+	"塩素酸カリ": "works.item.potassium_chlorate",
 	"ヤシ油": "works.item.coconut_oil",
 	"石けん": "works.item.soap",
 	"石けん工場": "works.name.soap_works",

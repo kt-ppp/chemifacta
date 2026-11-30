@@ -602,6 +602,11 @@ pub enum PlayerOperation {
     ObserveDye {
         target: String,
     },
+    /// ORG1f: a works' paste received into the dyeing bench's paste stock;
+    /// its amount is backend truth.
+    ReceiveDyePaste {
+        to: String,
+    },
     /// ELEC2c: the salt cell bench (SI units, as the laboratory operations).
     PrepareSaltBrine {
         solvent: String,
@@ -1875,6 +1880,11 @@ impl From<&Operation> for PlayerOperation {
             },
             Operation::ObserveDye { target } => Self::ObserveDye {
                 target: target.clone(),
+            },
+            Operation::ReceiveDyePaste { .. } => Self::ReceiveDyePaste {
+                to: chemifacta_core::dyeing::Reagent::AlizarinPaste
+                    .stock_id()
+                    .into(),
             },
             Operation::PrepareSaltBrine {
                 solvent,
@@ -3888,7 +3898,7 @@ impl PlayerOperation {
             Self::FireTestOil { oil } => Operation::FireTestOil { oil: oil.clone() },
             Self::MeasureOilGravity { lot } => Operation::MeasureOilGravity { lot: lot.clone() },
             Self::ObservePetroleum { lot } => Operation::ObservePetroleum { lot: lot.clone() },
-            Self::ReceivePetroleum { .. } => {
+            Self::ReceivePetroleum { .. } | Self::ReceiveDyePaste { .. } => {
                 return Err(ResearchError::Invalid(
                     "a received sample comes from outside the bench".into(),
                 ));

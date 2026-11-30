@@ -1,0 +1,218 @@
+# ORG1f ledger records (2026-11-30): the substances of the synthetic alizarin
+# works and the cleared public-domain descriptions its four verified reaction
+# records use (data/organic/alizarin-reactions.toml). docs/process/ORG1f.md.
+schema_version = 1
+
+[[sources]]
+id = "thorpe-1912-alizarin"
+citation = "Thorpe, T.E. (ed.) (1912), A Dictionary of Applied Chemistry, revised and enlarged edition, vol. I, Longmans, Green and Co., London: 'Alizarin', Manufacture of alizarin, pp. 78-80"
+url = "https://archive.org/details/dictionaryofappl01thorrich"
+retrieved = "2026-11-30"
+revision = "Internet Archive item dictionaryofappl01thorrich, djvu text and page images n90, n91; sha256 is that of dictionaryofappl01thorrich_djvu.txt"
+sha256 = "3dfd9fe219bd80eeba80480e14298b1b9b94321c2d19ada7f02022b6a259adbb"
+permission = "cleared"
+terms_quote = "Public domain: published in 1912 (US public domain: published before 1931); archive.org marks the item NOT_IN_COPYRIGHT."
+terms_url = "https://archive.org/details/dictionaryofappl01thorrich"
+scope = "Used: the oxidation with about twice its weight of bichromate (1.66 parts of potassium bichromate for pure anthracene), the purification of the quinone, the monosulphonation (fuming acid of 40-50 % SO3 to anthraquinone 1 : 1 to 1 1/4, 170-190 C, 8-10 h), the fusion with caustic soda and 13-15 % potassium chlorate at about 180 C, and precipitation by dilute sulphuric acid. Only conditions and proportions are transcribed."
+
+[[sources]]
+id = "fierz-david-1921"
+citation = "Fierz-David, H.E. (1921), The Fundamental Processes of Dye Chemistry (English translation by F.A. Mason), D. Van Nostrand, New York, pp. 95-96, 167-169"
+url = "https://archive.org/details/fundamentalproce00fierrich"
+retrieved = "2026-11-30"
+revision = "Internet Archive item fundamentalproce00fierrich, djvu text; sha256 is that of fundamentalproce00fierrich_djvu.txt (the same as ORG1da's, whose page images were checked)"
+sha256 = "127a250399240831a4e59e99f8c87c8a4f1199c76809edd1674e261603f73539"
+permission = "cleared"
+terms_quote = "Public domain: published in 1921 (US public domain: published before 1931); archive.org marks the item NOT_IN_COPYRIGHT."
+terms_url = "https://archive.org/details/fundamentalproce00fierrich"
+scope = "Used (docs/process/ORG1da.md section 2.1): the laboratory charges and yields of the oxidation (about 106 g of anthraquinone from 100 g of anthracene, sulphuric acid 3 parts), the sulphonation (25-40 g of 100 g of anthraquinone recovered unchanged, about 75 % on the quinone used) and the fusion (about 70 g of alizarin from 100 g of silver salt, 5-6 atm, 185 C). Only numbers are transcribed."
+
+[[sources]]
+id = "chemist-druggist-1861-prices"
+citation = "The Chemist and Druggist, vol. 2, no. 23 (15 July 1861), London: Price Current, p. 219"
+url = "https://archive.org/details/b19974760M0024"
+retrieved = "2026-11-30"
+revision = "Internet Archive item b19974760M0024, djvu text and the page image (leaf 0026, checked on an enlarged crop); sha256 is that of its djvu text"
+sha256 = "f0d434810d364e42f1dab4093ed911d00d94c1f6dc5dfc816758a692be1e7ff2"
+permission = "cleared"
+terms_quote = "Public domain: published in 1861."
+terms_url = "https://archive.org/details/b19974760M0024"
+scope = "Used: London prices of potassium bichromate (9 1/2 d a pound) and potassium chlorate (10 1/4 d a pound), converted at the game's 800 silver to the pound (data/economy/alizarin-works.toml)."
+
+[[records]]
+id = "substance.anthraquinone"
+name = "anthraquinone"
+aliases = ["anthracene-quinone"]
+kind = "crystal"
+priority = "one"
+domain = "f"
+source = "project-candidates"
+[records.structure]
+formula = "C14H8O2"
+phase = "s"
+description = "9,10-Anthraquinone."
+components = []
+
+[[records]]
+id = "substance.anthraquinone_2_sulfonic_acid"
+name = "anthraquinone-2-sulphonic acid"
+aliases = []
+kind = "molecule"
+priority = "one"
+domain = "f"
+source = "project-candidates"
+[records.structure]
+formula = "C14H8O5S"
+phase = "aq"
+description = "The monosulphonic acid of anthraquinone."
+components = []
+
+[[records]]
+id = "substance.anthraquinone_disulfonic_acid"
+name = "anthraquinonedisulphonic acid"
+aliases = []
+kind = "molecule"
+priority = "one"
+domain = "f"
+source = "project-candidates"
+[records.structure]
+formula = "C14H8O8S2"
+phase = "aq"
+description = "The disulphonic acids of anthraquinone, not told apart [simplification]."
+components = []
+
+[[records]]
+id = "substance.sodium_anthraquinone_2_sulfonate"
+name = "sodium anthraquinone-2-sulphonate"
+aliases = ["silver salt"]
+kind = "crystal"
+priority = "one"
+domain = "f"
+source = "project-candidates"
+[records.structure]
+formula = "C14H7NaO5S"
+phase = "s"
+description = "The 'silver salt' that goes to the alkali fusion."
+components = []
+
+[[records]]
+id = "substance.calcium_anthraquinone_disulfonate"
+name = "calcium anthraquinonedisulphonate"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "f"
+source = "project-candidates"
+[records.structure]
+formula = "C14H6CaO8S2"
+phase = "aq"
+description = "The disulphonic acids as their calcium salt after the chalk neutralisation, left in the liquor [simplification]."
+components = []
+
+[[records]]
+id = "substance.sodium_alizarate"
+name = "disodium alizarate"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "f"
+source = "project-candidates"
+[records.structure]
+formula = "C14H6Na2O4"
+phase = "aq"
+description = "Alizarin as its disodium salt in the alkaline melt."
+components = []
+
+[[records]]
+id = "substance.sodium_sulfite"
+name = "sodium sulphite"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "f"
+source = "project-candidates"
+[records.structure]
+formula = "Na2SO3"
+phase = "s"
+description = "Sodium sulphite, from the sulphonate group in the fusion."
+components = []
+
+[[records]]
+id = "substance.potassium_dichromate"
+name = "potassium dichromate"
+aliases = ["bichromate of potash"]
+kind = "crystal"
+priority = "one"
+domain = "f"
+source = "project-candidates"
+[records.structure]
+formula = "K2Cr2O7"
+phase = "s"
+description = "Potassium dichromate, the oxidant of the quinone."
+components = []
+
+[[records]]
+id = "substance.potassium_sulfate"
+name = "potassium sulphate"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "f"
+source = "project-candidates"
+[records.structure]
+formula = "K2SO4"
+phase = "s"
+description = "Potassium sulphate of the chrome liquor."
+components = []
+
+[[records]]
+id = "substance.chromium_iii_sulfate"
+name = "chromium(III) sulphate"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "f"
+source = "project-candidates"
+[records.structure]
+formula = "Cr2(SO4)3"
+phase = "aq"
+description = "Chromium(III) sulphate of the chrome liquor."
+components = []
+
+[[records]]
+id = "substance.potassium_chlorate"
+name = "potassium chlorate"
+aliases = ["chlorate of potash"]
+kind = "crystal"
+priority = "one"
+domain = "f"
+source = "project-candidates"
+[records.structure]
+formula = "KClO3"
+phase = "s"
+description = "Potassium chlorate, added to the fusion."
+components = []
+
+[[records]]
+id = "material.crude_anthracene"
+name = "crude anthracene"
+aliases = ["anthracene cake"]
+kind = "material"
+priority = "one"
+domain = "f"
+source = "project-candidates"
+[records.structure]
+description = "Pressed anthracene cake of the tar distillery: 40 % anthracene [design, after Lunge 1909 p. 486], the rest unidentified anthracene oil."
+components = ["substance.anthracene", "material.unidentified_organic_residue"]
+
+[[records]]
+id = "material.anthracene_mother_liquor"
+name = "anthracene mother liquor"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "f"
+source = "project-candidates"
+[records.structure]
+description = "The oil pressed from the anthracene cake: the rest of the anthracene oil."
+components = ["material.unidentified_organic_residue"]

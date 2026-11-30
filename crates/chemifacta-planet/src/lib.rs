@@ -15,6 +15,7 @@ mod network;
 mod nitric_site;
 mod petroleum;
 mod petroleum_site;
+mod reagent_estimate;
 mod soap_site;
 mod world;
 

@@ -1,0 +1,36 @@
+# ORG1f: the sizes, crews and costs of the tar distillery and the alizarin
+# works, and the merchants' chemicals the alizarin works buys every day
+# (docs/design/org1-organic.md 「ORG1f の質問への答え」,
+# docs/process/ORG1f.md). Crews and construction have no source
+# [provisional].
+schema_version = 1
+classification = "provisional"
+
+# 「タール蒸留所」: tar a day.
+[tar_distillery]
+min_grams_per_day = 100_000
+max_grams_per_day = 200_000_000
+default_grams_per_day = 10_000_000
+min_crew = 2
+t_per_person_day = 5.0
+construction_silver_per_t_per_day = 20_000
+
+# 「アリザリン工場」: alizarin (as pure dye) a day. 1 kg a person-day and
+# 20,000 silver of plant for each kg a day [provisional].
+[alizarin_works]
+min_grams_per_day = 500
+max_grams_per_day = 200_000
+default_grams_per_day = 5_000
+min_crew = 4
+t_per_person_day = 0.001
+construction_silver_per_t_per_day = 20_000_000
+
+# The merchants' chemicals, silver a kg, with the freight from the city added.
+# Bichromate (the potash salt) 9 1/2 d and chlorate 10 1/4 d a pound in
+# London on 1861-07-15 (Chemist and Druggist, vol. 2, p. 219), at 800 silver
+# to the pound [converted]. Fuming acid of 45 % SO3: no price found
+# [provisional; sensitivity 80-300].
+[merchant]
+potassium_dichromate_silver_per_kg = 69.8
+potassium_chlorate_silver_per_kg = 75.3
+fuming_sulfuric_acid_silver_per_kg = 150.0

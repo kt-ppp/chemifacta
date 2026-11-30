@@ -54,7 +54,10 @@ pub fn physical_cargo(cargo: &str) -> &str {
         // liquids; paraffin wax, a solid, in sacks.
         "tallow" | "coconut_oil" | "caustic_liquor" | "caustic_soda" | "crude_glycerin"
         | "liquid_ammonia" | "nitric_acid" | "nitrite_liquor" | "crude_oil"
-        | "retort_crude_oil" | "lamp_oil" | "naphtha" | "heavy_oil" => "water",
+        | "retort_crude_oil" | "lamp_oil" | "naphtha" | "heavy_oil" | "alizarin_paste" => "water",
+        // ORG1f: the pressed cake as a bulk solid (before the crude items,
+        // whose names also begin "crude_").
+        "crude_anthracene" => "coal",
         crude if chemifacta_economy::regional::works::crude_item_parts(crude).is_some() => "water",
         "soap" | "quicklime" | "bleaching_powder" | "slaked_lime" | "paraffin_wax" => "soda_ash",
         other => other,

@@ -2892,7 +2892,8 @@ fn ware_quote(
         | Ware::Glycerin
         | Ware::LampOil
         | Ware::ParaffinWax
-        | Ware::Naphtha => {
+        | Ware::Naphtha
+        | Ware::Dye => {
             require(grades.is_empty(), "this ware has no grades")?;
             (kg, 1.0)
         }

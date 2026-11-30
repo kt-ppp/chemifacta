@@ -1,11 +1,13 @@
 //! FAT1d (docs/design/fat1-soap.md): location comparison of the soap works
 //! (「石けん」) and water-body analysis lookup for city & candidate intakes.
+//! BUG2: the soda ash and quicklime are weighed by their Na2CO3 and free CaO,
+//! as in the works (`reagent_estimate`).
 use std::collections::{BTreeMap, BTreeSet};
 
 use chemifacta_core::{
-    metallurgy::lot::{Component, Lot, species_molar_mass_formula},
+    metallurgy::lot::Lot,
     soap::{
-        QUICKLIME_RECORD, lots,
+        lots,
         works::{SoapBatchInput, run_batch, works_settings},
     },
 };
@@ -277,13 +279,16 @@ impl World {
             position: city_position,
             deposit: None,
         }];
-        for f in shown.industry().factories().values() {
+        // BUG2: each soda source's Na2CO3 share (the merchants' pure).
+        let mut soda_shares = vec![1.0];
+        for (&id, f) in shown.industry().factories() {
             if f.product() == FactoryProduct::SodaAsh {
                 sodas.push(IronSource {
                     region: number,
                     position: f.position,
                     deposit: None,
                 });
+                soda_shares.push(self.estimate_soda_share(number, id)?);
             }
         }
 
@@ -292,6 +297,8 @@ impl World {
             position: city_position,
             deposit: None,
         }];
+        // BUG2: and each lime source's quicklime.
+        let mut quicklimes = vec![self.estimate_quicklime(number)?];
         for (&n, s) in self.regions() {
             for w in s.industry().works().values() {
                 if w.kind == WorksKind::LimeKiln {
@@ -300,6 +307,7 @@ impl World {
                         position: w.position,
                         deposit: None,
                     });
+                    quicklimes.push(self.estimate_quicklime(n)?);
                 }
             }
         }
@@ -421,14 +429,6 @@ impl World {
         let batch_days = core_soap.works.batch_days as f64;
 
         let soda_lot = lots::soda_ash(soda_kg, "soap-site", e).map_err(invalid)?;
-        let lime_lot = Lot::new(
-            QUICKLIME_RECORD,
-            "soap-site",
-            vec![Component::Phase {
-                species: chemifacta_core::metallurgy::thermo::Species::Lime,
-                mol: lime_kg / species_molar_mass_formula("CaO", e).map_err(invalid)?,
-            }],
-        );
         let salt_lot = lots::salt(salt_kg, "soap-site", e).map_err(invalid)?;
 
         let blends: Vec<(u8, Lot)> = [100u8, 60, 0]
@@ -568,7 +568,15 @@ impl World {
             };
             let tallow_src = cheapest(i_tallow, i_coco);
             let coco_src = cheapest(i_coco, i_soda);
-            let Some((soda_i, soda_rate)) = cheapest(i_soda, i_lime) else {
+            // BUG2: the cheapest soda ash and quicklime by their Na2CO3 and
+            // free lime.
+            let soda_src = (i_soda..i_lime)
+                .filter_map(|i| delivered[i].map(|r| (i, r)))
+                .min_by(|a, b| {
+                    let per = |x: &(usize, (f64, f64))| x.1.0 / soda_shares[x.0 - i_soda];
+                    per(a).total_cmp(&per(b)).then(a.0.cmp(&b.0))
+                });
+            let Some((soda_i, soda_rate)) = soda_src else {
                 sites.push(SoapSite {
                     site: id,
                     position: at,
@@ -577,7 +585,15 @@ impl World {
                 });
                 continue;
             };
-            let Some((lime_i, lime_rate)) = cheapest(i_lime, i_salt) else {
+            let lime_src = (i_lime..i_salt)
+                .filter_map(|i| delivered[i].map(|r| (i, r)))
+                .min_by(|a, b| {
+                    let per = |x: &(usize, (f64, f64))| {
+                        (lime_price + x.1.0) / quicklimes[x.0 - i_lime].free_share
+                    };
+                    per(a).total_cmp(&per(b)).then(a.0.cmp(&b.0))
+                });
+            let Some((lime_i, lime_rate)) = lime_src else {
                 sites.push(SoapSite {
                     site: id,
                     position: at,
@@ -595,6 +611,9 @@ impl World {
                 });
                 continue;
             };
+
+            let soda_haul_kg = soda_kg / soda_shares[soda_i - i_soda];
+            let (lime_lot, quicklime_kg) = quicklimes[lime_i - i_lime].holding(lime_kg);
 
             let mut best: Option<SoapEstimate> = None;
             for (tallow_pct, fat_lot) in &blends {
@@ -684,16 +703,16 @@ impl World {
                     add_leg(
                         &mut c,
                         "soda_ash",
-                        soda_kg,
+                        soda_haul_kg,
                         soda_rate,
                         &all[soda_i].source,
                         false,
                     );
-                    c.insert("raw:quicklime".into(), lime_kg * lime_price * per_t);
+                    c.insert("raw:quicklime".into(), quicklime_kg * lime_price * per_t);
                     add_leg(
                         &mut c,
                         "quicklime",
-                        lime_kg,
+                        quicklime_kg,
                         lime_rate,
                         &all[lime_i].source,
                         false,

@@ -69,7 +69,7 @@ pub use chlor_alkali::{
     CAUSTIC_SODA_MATERIAL, CausticFinish, CellHousePlan, CellLimit, ChlorAlkaliInput,
     ChlorAlkaliRecord, ChlorAlkaliSettings, ChlorAlkaliState, PanSplit, cell_house_plan, pan_split,
 };
-pub use kilns::grade_code;
+pub use kilns::{free_lime_share, grade_code};
 pub use nitric::{
     NitreOrder, NitricLimit, NitricRecord, NitricSettings, NitricWorksInput, NitricWorksState,
 };
@@ -81,6 +81,11 @@ pub use refining::{
     CRUDE_ITEMS, CrudeSource, Cut, PetroleumWorksSettings, PlantSizeSettings, RefineryInput,
     RefineryLimit, RefineryRecord, RefineryState, RetortWorksLimit, ShaleRetortInput,
     ShaleRetortRecord, ShaleRetortState, crude_item, crude_item_parts,
+};
+mod dyestuff;
+pub use dyestuff::{
+    AlizarinRecord, DyestuffLimit, DyestuffWorksSettings, MerchantChemicalPrices,
+    TAR_PRODUCT_BYPRODUCTS, TarDistilleryRecord,
 };
 mod ammonium_sulfate;
 pub use ammonium_sulfate::{
@@ -150,7 +155,15 @@ pub const SLUDGE_ACID: &str = "sludge_acid";
 /// PET1d.1: 「基準外の灯油」, kept apart from the lamp oil and burned by the
 /// refineries before coal.
 pub const OFF_SPEC_LAMP_OIL: &str = "off_spec_lamp_oil";
-pub const ITEMS: [&str; 36] = [
+/// ORG1f: the tar distillery's products and the alizarin works' paste.
+pub const CRUDE_ANTHRACENE: &str = "crude_anthracene";
+pub const ANTHRACENE_MOTHER_LIQUOR: &str = "anthracene_mother_liquor";
+pub const TAR_LIGHT_OIL: &str = "tar_light_oil";
+pub const TAR_MIDDLE_OIL: &str = "tar_middle_oil";
+pub const TAR_HEAVY_OIL: &str = "tar_heavy_oil";
+pub const PITCH: &str = "pitch";
+pub const ALIZARIN_PASTE: &str = "alizarin_paste";
+pub const ITEMS: [&str; 43] = [
     WOOD,
     CHARCOAL,
     COKE,
@@ -187,6 +200,13 @@ pub const ITEMS: [&str; 36] = [
     SHALE_CRUDE,
     SLUDGE_ACID,
     OFF_SPEC_LAMP_OIL,
+    CRUDE_ANTHRACENE,
+    ANTHRACENE_MOTHER_LIQUOR,
+    TAR_LIGHT_OIL,
+    TAR_MIDDLE_OIL,
+    TAR_HEAVY_OIL,
+    PITCH,
+    ALIZARIN_PASTE,
 ];
 /// Whether `item` is a warehouse item: one of `ITEMS`, or crude brought from
 /// another region (`CRUDE_ITEMS`).
@@ -213,8 +233,17 @@ pub const BENCH_ITEMS: [&str; 9] = [
     HYDROCHLORIC_ACID,
     AMMONIUM_SULFATE,
 ];
-/// The byproducts the player disposes of (「副産物を処分する」).
-pub const BYPRODUCTS: [&str; 2] = [TAR, LIQUOR];
+/// The byproducts the player disposes of (「副産物を処分する」); ORG1f adds the
+/// tar distillery's oils and pitch, dumped on the land as the tar is.
+pub const BYPRODUCTS: [&str; 7] = [
+    TAR,
+    LIQUOR,
+    ANTHRACENE_MOTHER_LIQUOR,
+    TAR_LIGHT_OIL,
+    TAR_MIDDLE_OIL,
+    TAR_HEAVY_OIL,
+    PITCH,
+];
 /// Ideal-gas molar volume at 0 C and 1 atm, m3/mol (R x 273.15 K /
 /// 101,325 Pa), for the gas line of the coke ovens.
 pub const MOLAR_VOLUME_M3: f64 = carbonization::MOLAR_GAS_CONSTANT * 273.15 / 101_325.0;
@@ -465,7 +494,9 @@ impl WorksSettings {
             | WorksKind::AmmoniaWorks
             | WorksKind::NitricWorks
             | WorksKind::ShaleRetortWorks
-            | WorksKind::Refinery => {
+            | WorksKind::Refinery
+            | WorksKind::TarDistillery
+            | WorksKind::AlizarinWorks => {
                 return None;
             }
         })
@@ -516,6 +547,10 @@ impl WorksSettings {
     /// The crew of a works handling `grams_per_day`: whole persons, at least
     /// one.
     pub fn crew(&self, kind: WorksKind, grams_per_day: u64) -> Result<u64> {
+        // ORG1f: the two works' sizes are their own settings.
+        if let Some(size) = DyestuffWorksSettings::bundled()?.size(kind) {
+            return Ok(size.crew(grams_per_day));
+        }
         if kind == WorksKind::AmmoniumSulfateWorks {
             let asw = &self.ammonium_sulfate;
             if grams_per_day <= asw.pilot_grams_per_day {
@@ -613,9 +648,14 @@ pub enum WorksKind {
     ShaleRetortWorks,
     /// PET1d 「製油所」
     Refinery,
+    /// ORG1f 「タール蒸留所」 (before the alizarin works each day, which may
+    /// take its crude anthracene; both after the coke ovens' tar).
+    TarDistillery,
+    /// ORG1f 「アリザリン工場」
+    AlizarinWorks,
 }
 impl WorksKind {
-    pub const ALL: [Self; 15] = [
+    pub const ALL: [Self; 17] = [
         Self::LoggingCamp,
         Self::CharcoalKiln,
         Self::CokeOvens,
@@ -631,6 +671,8 @@ impl WorksKind {
         Self::NitricWorks,
         Self::ShaleRetortWorks,
         Self::Refinery,
+        Self::TarDistillery,
+        Self::AlizarinWorks,
     ];
     pub fn code(self) -> &'static str {
         match self {
@@ -649,6 +691,8 @@ impl WorksKind {
             Self::NitricWorks => "nitric_works",
             Self::ShaleRetortWorks => "shale_retort_works",
             Self::Refinery => "refinery",
+            Self::TarDistillery => "tar_distillery",
+            Self::AlizarinWorks => "alizarin_works",
         }
     }
     pub fn from_code(code: &str) -> Option<Self> {
@@ -732,6 +776,14 @@ pub enum WorksReason {
     NoWashAcid,
     /// PET1d 「採掘場に岩がないため、止まっています。」
     NoRock,
+    /// ORG1f 「倉庫にタールがないため、止まっています。」
+    NoTar,
+    /// ORG1f 「倉庫に粗アントラセンがないため、止まっています。」
+    NoCrudeAnthracene,
+    /// ORG1f 「薬品を買う資金が足りないため、止まっています。」
+    NoReagentFunds,
+    /// ORG1f: no road brings the merchants' chemicals from the city.
+    NoReagentRoad,
 }
 impl WorksReason {
     pub fn code(self) -> &'static str {
@@ -772,6 +824,10 @@ impl WorksReason {
             Self::NoCrude => "no_crude",
             Self::NoWashAcid => "no_wash_acid",
             Self::NoRock => "no_rock",
+            Self::NoTar => "no_tar",
+            Self::NoCrudeAnthracene => "no_crude_anthracene",
+            Self::NoReagentFunds => "no_reagent_funds",
+            Self::NoReagentRoad => "no_reagent_road",
         }
     }
 }
@@ -1152,6 +1208,11 @@ pub struct WorksRecord {
     pub refinery: Option<RefineryRecord>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub shale_retort: Option<ShaleRetortRecord>,
+    /// ORG1f: a tar distillery's and an alizarin works' running days.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tar_distillery: Option<TarDistilleryRecord>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub alizarin: Option<AlizarinRecord>,
     /// MET1d-3: the day's freight of the materials (silver) and the crew's
     /// wages (for 「1 日の費用」). Omitted when 0 (records from before).
     #[serde(default, skip_serializing_if = "is_zero")]
@@ -1186,6 +1247,8 @@ impl WorksRecord {
             nitric: None,
             refinery: None,
             shale_retort: None,
+            tar_distillery: None,
+            alizarin: None,
             haul_silver: 0,
             wages_silver: 0,
         }
@@ -1493,6 +1556,11 @@ pub enum WorksRefusal {
     NoNaphtha,
     InvalidRetortRate,
     InvalidRetortWorks,
+    /// ORG1f: a tar distillery's or alizarin works' size outside its range;
+    /// no alizarin paste to sell or to send to the bench.
+    InvalidTarDistillery,
+    InvalidAlizarinWorks,
+    NoAlizarinPaste,
 }
 impl WorksRefusal {
     pub fn code(self) -> &'static str {
@@ -1552,6 +1620,9 @@ impl WorksRefusal {
             Self::NoNaphtha => "no_naphtha",
             Self::InvalidRetortRate => "invalid_retort_rate",
             Self::InvalidRetortWorks => "invalid_retort_works",
+            Self::InvalidTarDistillery => "invalid_tar_distillery",
+            Self::InvalidAlizarinWorks => "invalid_alizarin_works",
+            Self::NoAlizarinPaste => "no_alizarin_paste",
         }
     }
 }
@@ -2578,6 +2649,10 @@ impl RegionalIndustry {
                 account.ensure_ware_market(crate::Ware::ParaffinWax)?;
                 account.ensure_ware_market(crate::Ware::Naphtha)?;
             }
+            // ORG1f: the dye market from the first alizarin works on.
+            WorksKind::AlizarinWorks => {
+                account.ensure_ware_market(crate::Ware::Dye)?;
+            }
             WorksKind::SoapWorks if start_soap_market && !account.soap_market_started() => {
                 let h = next
                     .environment
@@ -3013,6 +3088,9 @@ impl RegionalIndustry {
         }
         let today = self.day + 1;
         let works = self.works_mut(id)?;
+        if DyestuffWorksSettings::bundled()?.size(works.kind).is_some() {
+            dyestuff::checked_dyestuff(works.kind, grams_per_day)?;
+        }
         if matches!(
             works.kind,
             WorksKind::PowerHouse
@@ -3214,9 +3292,12 @@ impl RegionalIndustry {
         let day = next.day + 1;
         // MET1d-3: each place's share is released where it lies (the city's
         // under the old port names).
-        for (place, tar) in next.split_by_place(TAR)? {
-            let (port, at) = place_port("disposal-tar", place, position);
-            next.release_lot(0, &port, ReleaseTo::Land, at, tar, day)?;
+        for item in std::iter::once(TAR).chain(TAR_PRODUCT_BYPRODUCTS) {
+            let prefix = format!("disposal-{}", item.replace('_', "-"));
+            for (place, part) in next.split_by_place(item)? {
+                let (port, at) = place_port(&prefix, place, position);
+                next.release_lot(0, &port, ReleaseTo::Land, at, part, day)?;
+            }
         }
         for (place, liquor) in next.split_by_place(LIQUOR)? {
             let stock = chemical_stock(&liquor)?;
@@ -3722,6 +3803,8 @@ impl RegionalIndustry {
                     WorksKind::NitricWorks => self.nitric_ready(&works)?,
                     WorksKind::ShaleRetortWorks => self.shale_retort_ready(&works)?,
                     WorksKind::Refinery => self.refinery_ready(region, &works)?,
+                    WorksKind::TarDistillery => self.tar_distillery_ready(&works)?,
+                    WorksKind::AlizarinWorks => self.alizarin_works_ready(&works)?,
                 };
                 match ready {
                     Err(reason) => works.reason = Some(reason),
@@ -3743,71 +3826,76 @@ impl RegionalIndustry {
                         // it does not work (its crew is paid, as on the
                         // furnace's other idle days).
                         let available = *funds;
-                        let done = match works.kind {
-                            WorksKind::LoggingCamp => {
-                                Ok((self.cut_wood(region, &works, next_day)?, 0))
-                            }
-                            kind => {
-                                let road = road.as_mut().ok_or_else(|| error("works road"))?;
-                                let at = Today {
-                                    region: &*region,
-                                    road,
-                                    available,
-                                };
-                                match kind {
-                                    WorksKind::CharcoalKiln => self
-                                        .burn_charcoal(settings, &works, next_day, emissions, at)?,
-                                    WorksKind::CokeOvens => {
-                                        self.make_coke(settings, &works, next_day, emissions, at)?
-                                    }
-                                    WorksKind::Glassworks => {
-                                        self.melt_glass(&works, next_day, emissions, at)?
-                                    }
-                                    WorksKind::LimeKiln => {
-                                        self.burn_lime(&works, next_day, emissions, at)?
-                                    }
-                                    WorksKind::SuperphosphateWorks => self
-                                        .mix_superphosphate_works(
-                                            settings, &mut works, next_day, released, emissions, at,
+                        let done =
+                            match works.kind {
+                                WorksKind::LoggingCamp => {
+                                    Ok((self.cut_wood(region, &works, next_day)?, 0))
+                                }
+                                kind => {
+                                    let road = road.as_mut().ok_or_else(|| error("works road"))?;
+                                    let at = Today {
+                                        region: &*region,
+                                        road,
+                                        available,
+                                    };
+                                    match kind {
+                                        WorksKind::CharcoalKiln => self.burn_charcoal(
+                                            settings, &works, next_day, emissions, at,
                                         )?,
-                                    WorksKind::AmmoniumSulfateWorks => self
-                                        .step_ammonium_sulfate_works(
+                                        WorksKind::CokeOvens => self
+                                            .make_coke(settings, &works, next_day, emissions, at)?,
+                                        WorksKind::Glassworks => {
+                                            self.melt_glass(&works, next_day, emissions, at)?
+                                        }
+                                        WorksKind::LimeKiln => {
+                                            self.burn_lime(&works, next_day, emissions, at)?
+                                        }
+                                        WorksKind::SuperphosphateWorks => self
+                                            .mix_superphosphate_works(
+                                                settings, &mut works, next_day, released,
+                                                emissions, at,
+                                            )?,
+                                        WorksKind::AmmoniumSulfateWorks => self
+                                            .step_ammonium_sulfate_works(
+                                                settings, &mut works, next_day, emissions, at,
+                                            )?,
+                                        WorksKind::SoapWorks => self
+                                            .step_soap_works(&mut works, next_day, emissions, at)?,
+                                        WorksKind::ChlorAlkaliWorks => self.step_chlor_alkali(
+                                            &mut works,
+                                            next_day,
+                                            emissions,
+                                            at,
+                                            &mut pool,
+                                            &mut hydrogen,
+                                        )?,
+                                        WorksKind::AmmoniaWorks => self.step_ammonia_works(
+                                            &mut works,
+                                            next_day,
+                                            emissions,
+                                            at,
+                                            &mut pool,
+                                            &mut hydrogen,
+                                        )?,
+                                        WorksKind::NitricWorks => self.step_nitric_works(
+                                            &mut works, next_day, emissions, at,
+                                        )?,
+                                        WorksKind::ShaleRetortWorks => {
+                                            self.step_shale_retort(&works, next_day, emissions, at)?
+                                        }
+                                        WorksKind::Refinery => {
+                                            self.step_refinery(&works, next_day, emissions, at)?
+                                        }
+                                        WorksKind::TarDistillery => self
+                                            .step_tar_distillery(&works, next_day, emissions, at)?,
+                                        WorksKind::AlizarinWorks => self
+                                            .step_alizarin_works(&works, next_day, emissions, at)?,
+                                        _ => self.smelt_iron(
                                             settings, &mut works, next_day, emissions, at,
                                         )?,
-                                    WorksKind::SoapWorks => {
-                                        self.step_soap_works(&mut works, next_day, emissions, at)?
                                     }
-                                    WorksKind::ChlorAlkaliWorks => self.step_chlor_alkali(
-                                        &mut works,
-                                        next_day,
-                                        emissions,
-                                        at,
-                                        &mut pool,
-                                        &mut hydrogen,
-                                    )?,
-                                    WorksKind::AmmoniaWorks => self.step_ammonia_works(
-                                        &mut works,
-                                        next_day,
-                                        emissions,
-                                        at,
-                                        &mut pool,
-                                        &mut hydrogen,
-                                    )?,
-                                    WorksKind::NitricWorks => {
-                                        self.step_nitric_works(&mut works, next_day, emissions, at)?
-                                    }
-                                    WorksKind::ShaleRetortWorks => {
-                                        self.step_shale_retort(&works, next_day, emissions, at)?
-                                    }
-                                    WorksKind::Refinery => {
-                                        self.step_refinery(&works, next_day, emissions, at)?
-                                    }
-                                    _ => self.smelt_iron(
-                                        settings, &mut works, next_day, emissions, at,
-                                    )?,
                                 }
-                            }
-                        };
+                            };
                         // ELEC2d: the power houses' fuel freight goes to
                         // their records.
                         let power_haul = match works.kind {
@@ -3820,6 +3908,26 @@ impl RegionalIndustry {
                         };
                         let mut record = match done {
                             Ok((record, freight)) => {
+                                // ORG1f: the merchants' chemicals of the day
+                                // (the day's plan kept them within the funds).
+                                if let Some(a) = &record.alizarin {
+                                    *funds = funds
+                                        .checked_sub(a.reagent_silver())
+                                        .ok_or_else(|| error("reagent funds"))?;
+                                    for (silver, name) in [
+                                        (a.dichromate_silver, crate::saved::LEDGER_DICHROMATE),
+                                        (a.oleum_silver, crate::saved::LEDGER_FUMING_ACID),
+                                        (a.chlorate_silver, crate::saved::LEDGER_CHLORATE),
+                                    ] {
+                                        if silver > 0 {
+                                            charges.push((
+                                                LedgerCategory::FuelAndRawMaterial,
+                                                silver,
+                                                name.into(),
+                                            ));
+                                        }
+                                    }
+                                }
                                 *funds -= freight;
                                 if freight > 0 {
                                     charges.push((
@@ -4037,6 +4145,8 @@ impl RegionalIndustry {
             nitric: None,
             refinery: None,
             shale_retort: None,
+            tar_distillery: None,
+            alizarin: None,
             haul_silver: 0,
             wages_silver: 0,
         })
@@ -4127,6 +4237,8 @@ impl RegionalIndustry {
                 nitric: None,
                 refinery: None,
                 shale_retort: None,
+                tar_distillery: None,
+                alizarin: None,
                 haul_silver: 0,
                 wages_silver: 0,
             },
@@ -4244,6 +4356,8 @@ impl RegionalIndustry {
             nitric: None,
             refinery: None,
             shale_retort: None,
+            tar_distillery: None,
+            alizarin: None,
             haul_silver: 0,
             wages_silver: 0,
         };
@@ -4545,6 +4659,8 @@ impl RegionalIndustry {
                     })
                     && w.shale_retort
                         .is_none_or(|_| refining::checked_retort_works(w.grams_per_day).is_ok())
+                    && (!matches!(w.kind, WorksKind::TarDistillery | WorksKind::AlizarinWorks)
+                        || dyestuff::checked_dyestuff(w.kind, w.grams_per_day).is_ok())
                     && w.nitric.as_ref().is_none_or(|n| {
                         nitric::checked_nitric(w.grams_per_day, n.input).is_ok()
                             && Self::valid_nitric(n).unwrap_or(false)
@@ -5068,6 +5184,8 @@ impl RegionalIndustry {
             nitric: None,
             refinery: None,
             shale_retort: None,
+            tar_distillery: None,
+            alizarin: None,
             haul_silver: 0,
             wages_silver: 0,
         };

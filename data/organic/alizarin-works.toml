@@ -1,0 +1,40 @@
+# ORG1f: the recipe and the physical settings of the tar distillery and the
+# synthetic alizarin works (docs/design/org1-organic.md 「ORG1f の質問への
+# 答え」; docs/process/ORG1f.md section 2.2, all option A). The reactions'
+# conversions and selectivities are in alizarin-reactions.toml.
+schema_version = 1
+classification = "provisional"
+
+[tar_works]
+# The pressed cake: 40 % anthracene (Lunge 1909 p. 486, the German trade of
+# 1908) [design]; the rest is anthracene oil not told apart.
+crude_anthracene_fraction = 0.40
+# The share of the still fire's heat that reaches the charge [provisional].
+furnace_efficiency = 0.5
+
+[alizarin_works]
+# Bichromate of potash and sulphuric acid (as H2SO4) to the anthracene by
+# mass (Thorpe 1912 p. 79: about twice; Fierz-David: 3.0).
+dichromate_per_anthracene_kg = 2.0
+oxidation_acid_per_anthracene_kg = 3.0
+# Fuming acid: 45 % SO3 (Thorpe: 40-50 %), 1 part to 1.25 parts of the
+# quinone charged (Thorpe: 1 to 1 1/4).
+oleum_so3_fraction = 0.45
+quinone_charged_per_oleum_kg = 1.25
+# Caustic soda and potassium chlorate to the silver salt by mass: the soda
+# [provisional; docs/process/ORG1f.md decision 6], the chlorate Thorpe's
+# 13-15 %.
+caustic_per_silver_salt_kg = 1.0
+chlorate_per_silver_salt_kg = 0.14
+# The paste sold, by mass (Thorpe: 10 or 20 %).
+paste_alizarin_fraction = 0.20
+# Water of the oxidation liquor per kg of anthracene (Fierz-David: 6 L for
+# 300 g), and the works' water in all per kg of alizarin [derived from the
+# laboratory volumes, the washing provisional].
+oxidation_water_per_anthracene_kg = 20.0
+process_water_per_alizarin_kg = 110.0
+# Heat of the works' vats, boilers and the evaporation of the silver salt's
+# liquor per kg of alizarin [provisional, from the laboratory volumes], and
+# the share of the fuel's heat that reaches them [provisional].
+process_heat_j_per_alizarin_kg = 130000000.0
+furnace_efficiency = 0.5

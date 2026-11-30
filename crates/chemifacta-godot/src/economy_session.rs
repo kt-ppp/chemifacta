@@ -23,6 +23,7 @@ use crate::world_session::SampleLedger;
 pub(crate) mod acid;
 pub(crate) mod ammonia_works;
 pub(crate) mod background;
+pub(crate) mod dyestuff_works;
 pub(crate) mod electro_works;
 pub(crate) mod limestone;
 pub(crate) mod mines;

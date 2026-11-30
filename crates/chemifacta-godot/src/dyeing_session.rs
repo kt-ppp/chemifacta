@@ -282,6 +282,7 @@ fn event_of(op: &Operation) -> Option<(&'static str, Vec<&str>)> {
         Operation::TestWashingFastness { cloth, piece, .. } => ("washing_test", vec![cloth, piece]),
         Operation::TestRubbingFastness { cloth, piece, .. } => ("rubbing_test", vec![cloth, piece]),
         Operation::ObserveDye { target } => ("observe", vec![target]),
+        Operation::ReceiveDyePaste { .. } => ("receive", vec![Reagent::AlizarinPaste.stock_id()]),
         _ => return None,
     })
 }
@@ -724,7 +725,56 @@ fn work_on(mut file: DyeingFile, steps: &[Step]) -> Result<(String, Vec<String>)
     Ok((before, stages))
 }
 
+/// ORG1f: take a works' paste onto the bench of `file`; the archive and the
+/// live bench change only if the bench takes it.
+fn receive_into(
+    file: &mut DyeingFile,
+    live: &mut Option<Lab>,
+    alizarin_mol: f64,
+    water_mol: f64,
+) -> Result<(), Fail> {
+    let mut next = file.clone();
+    let mut lab = None;
+    lab_of(&mut next, &mut lab)?;
+    let start = steps(&next).len();
+    execute(
+        &mut next,
+        &mut lab,
+        Operation::ReceiveDyePaste {
+            alizarin_mol,
+            water_mol,
+        },
+    )?;
+    next.works.push(WorkBatch {
+        start,
+        end: start + 1,
+        action: "dyeing_receive".to_owned(),
+    });
+    *file = next;
+    *live = lab;
+    Ok(())
+}
+
 impl DyeingSession {
+    /// A works' paste (called by the economy session while it holds the
+    /// world, which changes only if this succeeds): a refusal code or
+    /// diagnostic otherwise.
+    pub(crate) fn receive_paste(
+        &mut self,
+        alizarin_mol: f64,
+        water_mol: f64,
+    ) -> Result<(), String> {
+        if self.work.is_some() {
+            return Err(crate::translation::source("RUST_PROCESS_ERROR_BUSY").into());
+        }
+        receive_into(&mut self.file, &mut self.live_lab, alizarin_mol, water_mol).map_err(|e| {
+            match e {
+                Fail::Code(code) => code,
+                Fail::Other(message) => message,
+            }
+        })
+    }
+
     fn ensure(&mut self) -> Result<(), Fail> {
         lab_of(&mut self.file, &mut self.live_lab)?;
         Ok(())

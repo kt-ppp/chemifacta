@@ -985,6 +985,12 @@ pub enum Operation {
     ObserveDye {
         target: String,
     },
+    /// ORG1f: 20 % alizarin paste from an alizarin works joins the dyeing
+    /// bench's paste stock.
+    ReceiveDyePaste {
+        alizarin_mol: f64,
+        water_mol: f64,
+    },
     /// ELEC2b: make brine from water (or brine) and solid salt.
     PrepareSaltBrine {
         solvent: String,

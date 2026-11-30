@@ -158,6 +158,37 @@ pub(super) fn ash_record(fuel: KilnFuel) -> &'static str {
     }
 }
 
+/// BUG2: the mass share of free lime (CaO) in a quicklime lot. The kilns'
+/// quicklime keeps the stone's silica as larnite and quartz, so it is not
+/// pure.
+pub fn free_lime_share(lot: &Lot) -> Result<f64> {
+    let mol: f64 = lot
+        .components
+        .iter()
+        .map(|c| match c {
+            Component::Phase {
+                species: Species::Lime,
+                mol,
+            } => *mol,
+            Component::Chemical { formula, mol, .. } if formula == "CaO" => *mol,
+            _ => 0.0,
+        })
+        .sum();
+    let total = lot_kg(lot)?;
+    let cao = species_molar_mass_formula("CaO", elements()?).map_err(error)?;
+    Ok(if total > 0.0 {
+        (mol * cao / total).min(1.0)
+    } else {
+        0.0
+    })
+}
+
+/// The Na2CO3 of a soda ash stock, µg.
+fn na2co3_micrograms(stock: &Stock) -> Result<u128> {
+    let soda = Chemical::new(SODA_ASH, Phase::Solid)?;
+    Ok(stock.entries().get(&soda).map_or(0, |m| m.0))
+}
+
 pub(super) fn kiln_error(e: chemifacta_core::metallurgy::Error) -> RegionalError {
     error(e)
 }
@@ -193,6 +224,91 @@ impl RegionalIndustry {
     /// other regions, with where each lies.
     pub(super) fn soda_stocks(&self) -> Result<Vec<(SodaSource, Option<Position>, &Stock)>> {
         self.product_depot_stocks(super::super::FactoryProduct::SodaAsh, SODA_ASH_CARGO)
+    }
+    /// BUG2: the mass share of Na2CO3 in factory `id`'s soda ash, or None
+    /// with none in its warehouse.
+    pub fn factory_na2co3_share(&self, id: u64) -> Result<Option<f64>> {
+        let Some(stock) = self.warehouse.get(&id) else {
+            return Ok(None);
+        };
+        let total = mass(stock)?;
+        let pure = na2co3_micrograms(stock)?;
+        Ok((total > 0 && pure > 0).then(|| pure as f64 / total as f64))
+    }
+    /// BUG2: the Na2CO3 of all the soda ash the region holds, kg.
+    pub(super) fn soda_na2co3_kg(&self) -> Result<f64> {
+        let mut ug = 0u128;
+        for (_, _, s) in self.soda_stocks()? {
+            ug += na2co3_micrograms(s)?;
+        }
+        Ok(ug as f64 / 1e9)
+    }
+    /// BUG2: the free lime share of the warehouse's quicklime (0 without).
+    pub(super) fn quicklime_free_lime_share(&self) -> Result<f64> {
+        self.works_store
+            .get(QUICKLIME)
+            .map_or(Ok(0.0), free_lime_share)
+    }
+    /// BUG2: the soda ash holding `na2co3_kg` of Na2CO3, the cheapest haul
+    /// first, and the Na2CO3 it holds, kg. Pure soda ash is drawn exactly as
+    /// by its mass (`product_depot_draw`).
+    pub(super) fn soda_draw_by_na2co3(
+        &self,
+        na2co3_kg: f64,
+        convert: fn(&Stock) -> Result<Lot>,
+        road: &mut Haul,
+        region: &Region,
+        to: Position,
+    ) -> Result<(SodaDraw, f64)> {
+        let mut ordered = Vec::new();
+        for (source, place, stock) in self.soda_stocks()? {
+            if let Some(rate) = road.per_kg(region, road.at(place), to)? {
+                ordered.push((source, rate, stock));
+            }
+        }
+        ordered.sort_by(|a, b| a.1.total_cmp(&b.1).then_with(|| a.0.cmp(&b.0)));
+        let mut left = (na2co3_kg.max(0.0) * 1e9).floor() as u128;
+        let mut got = 0u128;
+        let mut draw = SodaDraw {
+            parts: Vec::new(),
+            kg: 0.0,
+            lot: None,
+        };
+        // A few µg of rounding left over are not worth another source.
+        const DONE_UG: u128 = 10;
+        for (source, rate, stock) in ordered {
+            if left == 0 || (got > 0 && left <= DONE_UG) {
+                break;
+            }
+            let total = mass(stock)?;
+            let pure = na2co3_micrograms(stock)?;
+            if total == 0 || pure == 0 {
+                continue;
+            }
+            let wanted = if pure >= total {
+                left
+            } else {
+                left.checked_mul(total)
+                    .ok_or_else(|| error("soda ash draw"))?
+                    .div_ceil(pure)
+            };
+            let take = wanted.min(total);
+            if take == 0 {
+                continue;
+            }
+            let portion = super::super::portion(stock, take, total)?;
+            let held = na2co3_micrograms(&portion)?;
+            left = left.saturating_sub(held);
+            got += held;
+            let part = convert(&portion)?;
+            draw.kg += take as f64 / 1e9;
+            draw.lot = Some(match draw.lot {
+                Some(l) => l.merged(&part).map_err(error)?,
+                None => part,
+            });
+            draw.parts.push((source, take, rate));
+        }
+        Ok((draw, got as f64 / 1e9))
     }
     /// kg of soda ash a glassworks could take (all places).
     pub fn glassworks_soda_ash_kg(&self) -> Result<f64> {
@@ -779,6 +895,8 @@ impl RegionalIndustry {
                 nitric: None,
                 refinery: None,
                 shale_retort: None,
+                tar_distillery: None,
+                alizarin: None,
                 haul_silver: 0,
                 wages_silver: 0,
             },
@@ -877,6 +995,8 @@ impl RegionalIndustry {
                 nitric: None,
                 refinery: None,
                 shale_retort: None,
+                tar_distillery: None,
+                alizarin: None,
                 haul_silver: 0,
                 wages_silver: 0,
             },

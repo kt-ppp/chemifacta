@@ -74,6 +74,10 @@ pub enum ReactionClass {
     AminationAlkylation,
     Condensation,
     DiazotizationCoupling,
+    /// ORG1f: a sulphonate group replaced by hydroxyl in molten alkali.
+    AlkaliFusion,
+    /// ORG1f: an acid or a base sets a dissolved salt's organic part free.
+    AcidBase,
 }
 
 /// A canonical substance record ID paired with its physical phase.

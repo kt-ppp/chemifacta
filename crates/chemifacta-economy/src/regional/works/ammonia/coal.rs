@@ -75,13 +75,14 @@ fn composition(coke: &Lot) -> Result<CokeComposition> {
     CokeComposition::of(&charge, lot_kg(coke)?).map_err(error)
 }
 
-/// What causticizing 1 kg of the drawn soda ash needs and gives.
+/// What causticizing the soda ash holding 1 kg of Na2CO3 needs and gives.
 #[derive(Debug, Clone, Copy)]
 struct Causticizing {
-    lime_per_soda: f64,
-    water_per_soda: f64,
-    /// Hydroxide in the lye, mol per kg of soda ash.
-    hydroxide_per_soda: f64,
+    /// Quicklime as held, kg.
+    lime_per_na2co3: f64,
+    water_per_na2co3: f64,
+    /// Hydroxide in the lye, mol.
+    hydroxide_per_na2co3: f64,
 }
 
 fn causticizing_pot(soda: &Lot, lime: &Lot, water_kg: f64) -> Result<Lot> {
@@ -183,43 +184,52 @@ impl RegionalIndustry {
         to: Position,
     ) -> Result<std::result::Result<LyeNeeds, AmmoniaLimit>> {
         let e = elements()?;
+        // BUG2: the soap works' pot proportions are of pure soda ash and
+        // quicklime: here per kg of Na2CO3, the lime as free CaO.
         let f = &soap::works::works_settings().map_err(error)?.formulation;
-        let lime_per_soda = f.quicklime_per_fat_kg / f.soda_ash_per_fat_kg;
-        let water_per_soda = f.causticize_water_per_fat_kg / f.soda_ash_per_fat_kg;
-        // A kilogram's worth, of the soda ash and quicklime as held.
-        let reference = self.soap_soda_draw(1.0, road, region, to)?;
-        let Some(soda_ref) = reference.lot.filter(|_| reference.kg > 0.0) else {
+        let cao_per_na2co3 = f.quicklime_per_fat_kg / f.soda_ash_per_fat_kg;
+        let water_per_na2co3 = f.causticize_water_per_fat_kg / f.soda_ash_per_fat_kg;
+        let lime_share = self.quicklime_free_lime_share()?;
+        if lime_share <= 0.0 {
+            return Ok(Err(AmmoniaLimit::Quicklime));
+        }
+        let lime_per_na2co3 = cao_per_na2co3 / lime_share;
+        // A kilogram of Na2CO3's worth, of the soda ash and quicklime as held.
+        let (reference, held_na2co3_kg) =
+            self.soda_draw_by_na2co3(1.0, soap_soda_lot, road, region, to)?;
+        let Some(soda_ref) = reference.lot.filter(|_| held_na2co3_kg > 0.0) else {
             return Ok(Err(AmmoniaLimit::SodaAsh));
         };
-        let soda_ref = soda_ref.scaled(1.0 / lot_kg(&soda_ref)?);
-        let Some(lime_ref) = self.dry_store_take(QUICKLIME, lime_per_soda)? else {
+        let soda_ref = soda_ref.scaled(1.0 / held_na2co3_kg);
+        let Some(lime_ref) = self.dry_store_take(QUICKLIME, lime_per_na2co3)? else {
             return Ok(Err(AmmoniaLimit::Quicklime));
         };
-        let lime_ref = lime_ref.scaled(lime_per_soda / lot_kg(&lime_ref)?);
-        let pot = causticizing_pot(&soda_ref, &lime_ref, water_per_soda)?;
+        let lime_ref = lime_ref.scaled(lime_per_na2co3 / lot_kg(&lime_ref)?);
+        let pot = causticizing_pot(&soda_ref, &lime_ref, water_per_na2co3)?;
         let lye = causticize(&pot, causticize_settings()?, e)
             .map_err(error)?
             .lye;
         let c = Causticizing {
-            lime_per_soda,
-            water_per_soda,
-            hydroxide_per_soda: hydroxide_mol(&lye),
+            lime_per_na2co3,
+            water_per_na2co3,
+            hydroxide_per_na2co3: hydroxide_mol(&lye),
         };
-        if c.hydroxide_per_soda <= 0.0 {
+        if c.hydroxide_per_na2co3 <= 0.0 {
             return Err(error("causticizing makes no lye"));
         }
-        let soda_kg = hydroxide / c.hydroxide_per_soda * LYE_MARGIN;
-        let soda = self.soap_soda_draw(soda_kg, road, region, to)?;
-        if soda.kg < soda_kg - 1e-6 {
+        let na2co3_kg = hydroxide / c.hydroxide_per_na2co3 * LYE_MARGIN;
+        let (soda, held_na2co3_kg) =
+            self.soda_draw_by_na2co3(na2co3_kg, soap_soda_lot, road, region, to)?;
+        if held_na2co3_kg < na2co3_kg - 1e-6 {
             return Ok(Err(AmmoniaLimit::SodaAsh));
         }
-        let lime_kg = soda.kg * c.lime_per_soda;
+        let lime_kg = held_na2co3_kg * c.lime_per_na2co3;
         let lime = self.plan_item(road, region, QUICKLIME, lime_kg, to)?;
         if lime.kg < lime_kg - 1e-6 {
             return Ok(Err(AmmoniaLimit::Quicklime));
         }
         Ok(Ok(LyeNeeds {
-            water_kg: soda.kg * c.water_per_soda,
+            water_kg: held_na2co3_kg * c.water_per_na2co3,
             soda,
             lime,
             hydroxide_mol: hydroxide,

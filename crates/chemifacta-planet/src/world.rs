@@ -1498,6 +1498,48 @@ impl World {
             Ok(sale)
         })
     }
+    /// ORG1f: the estimate of a tar distillery or an alizarin works.
+    pub fn quote_dyestuff_works(
+        &self,
+        number: RegionNumber,
+        kind: chemifacta_economy::regional::works::WorksKind,
+        position: Position,
+        grams_per_day: u64,
+    ) -> Result<WorksQuote> {
+        self.factory_allowed(number)?;
+        let state = self.region(number)?;
+        Ok(state
+            .industry
+            .quote_dyestuff_works(&self.economy, kind, position, grams_per_day)?)
+    }
+    /// ORG1f: build a tar distillery or an alizarin works (the dye market
+    /// starts with the first alizarin works).
+    pub fn build_dyestuff_works(
+        &mut self,
+        number: RegionNumber,
+        kind: chemifacta_economy::regional::works::WorksKind,
+        position: Position,
+        grams_per_day: u64,
+    ) -> Result<u64> {
+        self.quote_dyestuff_works(number, kind, position, grams_per_day)?;
+        self.with_region(number, |region, industry, economy| {
+            Ok(industry.build_dyestuff_works_in(
+                region,
+                kind,
+                position,
+                grams_per_day,
+                economy,
+                ledger_region(number),
+            )?)
+        })
+    }
+    /// ORG1f 「実験台へ送る」: `grams` of the region's alizarin paste leave
+    /// its warehouse: the alizarin and water, mol.
+    pub fn issue_alizarin_paste(&mut self, number: RegionNumber, grams: u64) -> Result<(f64, f64)> {
+        self.with_region(number, |_, industry, _| {
+            Ok(industry.issue_alizarin_paste(grams)?)
+        })
+    }
     /// PET1d: the estimate of a refinery.
     pub fn quote_refinery(
         &self,
@@ -2205,6 +2247,9 @@ impl World {
                 }
                 chemifacta_economy::Ware::Naphtha => {
                     industry.take_item_for_sale(item, WorksRefusal::NoNaphtha)?;
+                }
+                chemifacta_economy::Ware::Dye => {
+                    industry.take_item_for_sale(item, WorksRefusal::NoAlizarinPaste)?;
                 }
             }
             Ok(sale)
@@ -3290,6 +3335,7 @@ fn ware_item(ware: chemifacta_economy::Ware) -> &'static str {
         chemifacta_economy::Ware::LampOil => works::LAMP_OIL,
         chemifacta_economy::Ware::ParaffinWax => works::PARAFFIN_WAX,
         chemifacta_economy::Ware::Naphtha => works::NAPHTHA,
+        chemifacta_economy::Ware::Dye => works::ALIZARIN_PASTE,
     }
 }
 
@@ -3335,6 +3381,14 @@ fn ware_goods(
             held(industry, item, WorksRefusal::NoNaphtha)?,
             Default::default(),
         ),
+        // ORG1f: the paste sold by its alizarin.
+        chemifacta_economy::Ware::Dye => {
+            let kg = industry.alizarin_paste_dye_kg()?;
+            if kg <= 0.0 {
+                return Err(works_refusal(WorksRefusal::NoAlizarinPaste));
+            }
+            (kg, Default::default())
+        }
     })
 }
 

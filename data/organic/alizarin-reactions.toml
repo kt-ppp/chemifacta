@@ -1,0 +1,275 @@
+# ORG1f: the four verified reaction records of synthetic alizarin
+# (docs/design/org1-organic.md decision 2, 「ORG1f の質問への答え」;
+# docs/process/ORG1f.md section 2.2). Nothing else in the game reacts these
+# substances. Conversions and selectivities are works figures from the old
+# descriptions; where a share has no measurement it is marked in the notes.
+schema_version = 1
+
+# 1. Anthracene to anthraquinone with bichromate and sulphuric acid.
+# Charge (alizarin works recipe): bichromate 2.0 and sulphuric acid 3.0 times
+# the anthracene by mass (Thorpe p. 79; Fierz-David). Main yield 106 g of
+# quinone from 100 g of anthracene after purification (90.7 %). The bichromate
+# left over the main reaction burns part of the lost anthracene to carbon
+# dioxide, so the chromium ends as chromium(III) [simplification]; the rest of
+# the loss is kept as an unidentified residue.
+[[entries]]
+entry_kind = "verified"
+id = "org1f.anthracene_oxidation"
+version = 1
+class = "oxidation"
+reactants = [
+    { record = "substance.anthracene", phase = "s" },
+    { record = "substance.potassium_dichromate", phase = "aq" },
+    { record = "species.legacy_060", phase = "aq" },
+]
+classification = "empirical"
+evaluated = true
+reviewed = true
+
+[[entries.pathways]]
+id = "anthraquinone"
+terms = [
+    { record = "substance.anthracene", phase = "s", coefficient = -1 },
+    { record = "substance.potassium_dichromate", phase = "aq", coefficient = -1 },
+    { record = "species.legacy_060", phase = "aq", coefficient = -4 },
+    { record = "substance.anthraquinone", phase = "s", coefficient = 1 },
+    { record = "substance.potassium_sulfate", phase = "aq", coefficient = 1 },
+    { record = "substance.chromium_iii_sulfate", phase = "aq", coefficient = 1 },
+    { record = "species.legacy_001", phase = "l", coefficient = 5 },
+]
+
+[[entries.pathways]]
+id = "over_oxidation"
+terms = [
+    { record = "substance.anthracene", phase = "s", coefficient = -1 },
+    { record = "substance.potassium_dichromate", phase = "aq", coefficient = -11 },
+    { record = "species.legacy_060", phase = "aq", coefficient = -44 },
+    { record = "species.legacy_015", phase = "g", coefficient = 14 },
+    { record = "substance.potassium_sulfate", phase = "aq", coefficient = 11 },
+    { record = "substance.chromium_iii_sulfate", phase = "aq", coefficient = 11 },
+    { record = "species.legacy_001", phase = "l", coefficient = 49 },
+]
+
+[entries.scope]
+temperature_k = { min = 353.15, max = 378.15 }
+pressure_pa = { min = 95000.0, max = 105000.0 }
+equipment_kind = "lead_lined_oxidation_vat"
+scale = "industrial"
+feed_mixing_notes = "Dilute sulphuric acid run slowly into the anthracene and bichromate liquor, then boiled."
+analytical_method = "Not stated by the sources (works and laboratory yields)."
+detection_limit = { status = "unreported" }
+uncertainty = { status = "unreported" }
+source = "fierz-david-1921"
+locator = "pp. 95-96 (charges and yield); Thorpe 1912 p. 79 (bichromate)"
+permission = "cleared"
+
+[entries.response]
+model_kind = "industrial_aggregate"
+limiting_reactant = { record = "substance.anthracene", phase = "s" }
+unmeasured_retention_record = "material.unidentified_organic_residue"
+
+[entries.response.conversion]
+fraction = 1.0
+basis = "mole"
+denominator = { kind = "limiting_reactant_fed", record = "substance.anthracene", phase = "s" }
+uncertainty = { status = "unreported" }
+
+[[entries.response.pathway_selectivities]]
+pathway_id = "anthraquinone"
+fraction = 0.907
+basis = "mole"
+denominator = { kind = "limiting_reactant_consumed", record = "substance.anthracene", phase = "s" }
+uncertainty = { status = "unreported" }
+
+[[entries.response.pathway_selectivities]]
+pathway_id = "over_oxidation"
+fraction = 0.0277
+basis = "mole"
+denominator = { kind = "limiting_reactant_consumed", record = "substance.anthracene", phase = "s" }
+uncertainty = { status = "unreported" }
+
+# 2. Sulphonation with fuming acid (40-50 % SO3), 170-190 C, 8-10 h. A pass
+# takes 67.5 % of the quinone (25-40 g of 100 g come back unchanged); the
+# unchanged quinone goes round [steady state]. About 75 % of the quinone used
+# gives the monosulphonic acid; the rest is taken as disulphonic acids
+# [simplification].
+[[entries]]
+entry_kind = "verified"
+id = "org1f.anthraquinone_sulfonation"
+version = 1
+class = "sulfonation"
+reactants = [
+    { record = "substance.anthraquinone", phase = "s" },
+    { record = "species.legacy_064", phase = "l" },
+]
+classification = "empirical"
+evaluated = true
+reviewed = true
+
+[[entries.pathways]]
+id = "monosulfonic"
+terms = [
+    { record = "substance.anthraquinone", phase = "s", coefficient = -1 },
+    { record = "species.legacy_064", phase = "l", coefficient = -1 },
+    { record = "substance.anthraquinone_2_sulfonic_acid", phase = "aq", coefficient = 1 },
+]
+
+[[entries.pathways]]
+id = "disulfonic"
+terms = [
+    { record = "substance.anthraquinone", phase = "s", coefficient = -1 },
+    { record = "species.legacy_064", phase = "l", coefficient = -2 },
+    { record = "substance.anthraquinone_disulfonic_acid", phase = "aq", coefficient = 1 },
+]
+
+[entries.scope]
+temperature_k = { min = 443.15, max = 463.15 }
+pressure_pa = { min = 95000.0, max = 105000.0 }
+residence_time_s = { min = 28800.0, max = 36000.0 }
+equipment_kind = "sulfonation_pot"
+scale = "industrial"
+feed_mixing_notes = "One part of fuming acid (40-50 % SO3) to 1 to 1 1/4 parts of anthraquinone."
+analytical_method = "Not stated by the sources (works proportions)."
+detection_limit = { status = "unreported" }
+uncertainty = { status = "unreported" }
+source = "thorpe-1912-alizarin"
+locator = "p. 79 (proportions, temperature, time); Fierz-David pp. 95-96, 167-169 (recovered quinone and yield)"
+permission = "cleared"
+
+[entries.response]
+model_kind = "industrial_aggregate"
+limiting_reactant = { record = "substance.anthraquinone", phase = "s" }
+
+[entries.response.conversion]
+fraction = 0.675
+basis = "mole"
+denominator = { kind = "limiting_reactant_fed", record = "substance.anthraquinone", phase = "s" }
+uncertainty = { status = "unreported" }
+
+[[entries.response.pathway_selectivities]]
+pathway_id = "monosulfonic"
+fraction = 0.75
+basis = "mole"
+denominator = { kind = "limiting_reactant_consumed", record = "substance.anthraquinone", phase = "s" }
+uncertainty = { status = "unreported" }
+
+[[entries.response.pathway_selectivities]]
+pathway_id = "disulfonic"
+fraction = 0.25
+basis = "mole"
+denominator = { kind = "limiting_reactant_consumed", record = "substance.anthraquinone", phase = "s" }
+uncertainty = { status = "unreported" }
+
+# 3. Alkali fusion of the silver salt with caustic soda and chlorate in a
+# closed boiler. About 70 g of alizarin from 100 g of silver salt (90.4 %);
+# the salt not converted stays in the liquor [simplification].
+[[entries]]
+entry_kind = "verified"
+id = "org1f.silver_salt_alkali_fusion"
+version = 1
+class = "alkali_fusion"
+reactants = [
+    { record = "substance.sodium_anthraquinone_2_sulfonate", phase = "s" },
+    { record = "substance.sodium_hydroxide", phase = "aq" },
+    { record = "substance.potassium_chlorate", phase = "aq" },
+]
+classification = "empirical"
+evaluated = true
+reviewed = true
+
+[[entries.pathways]]
+id = "alizarin"
+terms = [
+    { record = "substance.sodium_anthraquinone_2_sulfonate", phase = "s", coefficient = -3 },
+    { record = "substance.sodium_hydroxide", phase = "aq", coefficient = -9 },
+    { record = "substance.potassium_chlorate", phase = "aq", coefficient = -1 },
+    { record = "substance.sodium_alizarate", phase = "aq", coefficient = 3 },
+    { record = "substance.sodium_sulfite", phase = "aq", coefficient = 3 },
+    { record = "species.legacy_001", phase = "l", coefficient = 6 },
+    { record = "species.legacy_033", phase = "aq", coefficient = 1 },
+]
+
+[entries.scope]
+temperature_k = { min = 453.15, max = 473.15 }
+pressure_pa = { min = 101325.0, max = 700000.0 }
+equipment_kind = "closed_fusion_boiler"
+scale = "industrial"
+feed_mixing_notes = "Concentrated silver salt with caustic soda and about 14 % of potassium chlorate on the salt; 24 h or more."
+analytical_method = "Not stated by the sources (works proportions and laboratory yield)."
+detection_limit = { status = "unreported" }
+uncertainty = { status = "unreported" }
+source = "fierz-david-1921"
+locator = "pp. 167-169 (yield, 185 C, 5-6 atm, 48 h); Thorpe 1912 pp. 79-80 (works charge, chlorate, about 180 C)"
+permission = "cleared"
+
+[entries.response]
+model_kind = "industrial_aggregate"
+limiting_reactant = { record = "substance.sodium_anthraquinone_2_sulfonate", phase = "s" }
+
+[entries.response.conversion]
+fraction = 0.904
+basis = "mole"
+denominator = { kind = "limiting_reactant_fed", record = "substance.sodium_anthraquinone_2_sulfonate", phase = "s" }
+uncertainty = { status = "unreported" }
+
+[[entries.response.pathway_selectivities]]
+pathway_id = "alizarin"
+fraction = 1.0
+basis = "mole"
+denominator = { kind = "limiting_reactant_consumed", record = "substance.sodium_anthraquinone_2_sulfonate", phase = "s" }
+uncertainty = { status = "unreported" }
+
+# 4. The melt diluted and boiled with dilute sulphuric acid: alizarin falls
+# out, filtered and made into a 20 % paste. Taken as complete
+# [simplification].
+[[entries]]
+entry_kind = "verified"
+id = "org1f.alizarin_precipitation"
+version = 1
+class = "acid_base"
+reactants = [
+    { record = "substance.sodium_alizarate", phase = "aq" },
+    { record = "species.legacy_060", phase = "aq" },
+]
+classification = "simplification"
+evaluated = true
+reviewed = true
+
+[[entries.pathways]]
+id = "alizarin_precipitate"
+terms = [
+    { record = "substance.sodium_alizarate", phase = "aq", coefficient = -1 },
+    { record = "species.legacy_060", phase = "aq", coefficient = -1 },
+    { record = "substance.alizarin", phase = "s", coefficient = 1 },
+    { record = "species.legacy_036", phase = "aq", coefficient = 1 },
+]
+
+[entries.scope]
+temperature_k = { min = 353.15, max = 378.15 }
+pressure_pa = { min = 95000.0, max = 105000.0 }
+equipment_kind = "precipitation_vat"
+scale = "industrial"
+feed_mixing_notes = "Boiled with dilute sulphuric acid, filter-pressed and washed."
+analytical_method = "Not stated by the source."
+detection_limit = { status = "unreported" }
+uncertainty = { status = "unreported" }
+source = "thorpe-1912-alizarin"
+locator = "p. 80 (precipitation, filter press, 10 or 20 % paste)"
+permission = "cleared"
+
+[entries.response]
+model_kind = "industrial_aggregate"
+limiting_reactant = { record = "substance.sodium_alizarate", phase = "aq" }
+
+[entries.response.conversion]
+fraction = 1.0
+basis = "mole"
+denominator = { kind = "limiting_reactant_fed", record = "substance.sodium_alizarate", phase = "aq" }
+uncertainty = { status = "unreported" }
+
+[[entries.response.pathway_selectivities]]
+pathway_id = "alizarin_precipitate"
+fraction = 1.0
+basis = "mole"
+denominator = { kind = "limiting_reactant_consumed", record = "substance.sodium_alizarate", phase = "aq" }
+uncertainty = { status = "unreported" }

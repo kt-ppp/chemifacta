@@ -88,6 +88,14 @@ pub enum OrganicEvaluation {
     Observe {
         duration_s: f64,
     },
+    /// ORG1f: a works' paste brought to the dyeing bench.
+    ReceiveDyePaste {
+        alizarin_mol: f64,
+        water_mol: f64,
+        duration_s: f64,
+        /// The sample's elements, from outside the bench.
+        atmosphere_exchange_mol: BTreeMap<String, f64>,
+    },
 }
 
 impl OrganicEvaluation {
@@ -99,6 +107,10 @@ impl OrganicEvaluation {
                 ..
             }
             | Self::Spirit {
+                atmosphere_exchange_mol,
+                ..
+            }
+            | Self::ReceiveDyePaste {
                 atmosphere_exchange_mol,
                 ..
             } => atmosphere_exchange_mol.clone(),

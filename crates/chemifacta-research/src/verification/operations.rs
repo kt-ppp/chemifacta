@@ -721,7 +721,7 @@ pub fn operation_facts(op: &P) -> OperationFacts {
         P::NitricPour { from, into } => f(Moving).samples([from]).products([into]).emptied([from]),
         // --- petroleum ---------------------------------------------------------
         // A sample from outside is an aliquot of its own.
-        P::ReceivePetroleum { to } => f(Moving).products([to]),
+        P::ReceivePetroleum { to } | P::ReceiveDyePaste { to } => f(Moving).products([to]),
         P::PourPetroleum { from, to, .. } => f(Moving).samples([from]).products([to]),
         P::WeighPetroleum { lot } | P::MeasureOilGravity { lot } | P::ObservePetroleum { lot } => {
             f(READ).samples([lot])

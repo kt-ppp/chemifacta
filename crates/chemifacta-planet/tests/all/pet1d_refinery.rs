@@ -477,9 +477,17 @@ fn a_refinery_causticizes_its_own_soda_without_an_electrolysis_works() {
     assert!(r.causticizing_mud_kg > 0.0 && r.spent_soda_kg > r.soda_ash_kg);
     assert!(r.lamp_passes);
     // About 1.2 kg of NaOH a day for 1080 kg of lamp oil, at the soap works'
-    // proportions: about 1.6 kg of soda ash and 0.9 kg of quicklime.
+    // proportions: about 1.6 kg of soda ash and 0.9 kg of free CaO. The
+    // quicklime is weighed by its free CaO (BUG2), so more of it is drawn.
     assert!((1.2..2.4).contains(&r.soda_ash_kg), "{}", r.soda_ash_kg);
-    assert!((r.quicklime_kg / r.soda_ash_kg - 0.135 / 0.240).abs() < 1e-3);
+    let lime = &world.region(2).unwrap().industry().works_store()[works::QUICKLIME];
+    let free_lime = works::free_lime_share(lime).unwrap();
+    assert!((0.5..0.95).contains(&free_lime), "{free_lime}");
+    let cao_per_soda = r.quicklime_kg * free_lime / r.soda_ash_kg;
+    assert!(
+        (cao_per_soda - 0.135 / 0.240).abs() < 1e-3,
+        "{cao_per_soda}"
+    );
     audits(&world);
     let bytes = world.save_json().unwrap();
     let mut loaded = World::load_json(&bytes).unwrap();
