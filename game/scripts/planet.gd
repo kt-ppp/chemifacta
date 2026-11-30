@@ -6,6 +6,7 @@ const View = preload("res://scripts/research_notebook.gd")
 const Bar = preload("res://scripts/sandbox_bar.gd")
 const MapView = preload("res://scripts/planet_map.gd")
 const RegionMap = preload("res://scripts/region_map.gd")
+const WorksPanel = preload("res://scripts/works_panel.gd")
 const BG := Color("11151B")
 const RAISED := Color("222A35")
 const BORDER := Color("2E3A48")
@@ -497,7 +498,11 @@ func open_send_dialog(from: int) -> ConfirmationDialog:
 	for item: Dictionary in state.get("regions", []):
 		if str(item.stage) == "established" and int(item.region) != from:
 			destinations.append(int(item.region))
-	var sources: Array = region(from).get("sources", [])
+	var sources: Array = region(from).get("sources", []).duplicate(true)
+	# PET1d-2: a well's crude tank is named as the refinery's source is.
+	for source: Dictionary in sources:
+		if source.has("tank_x_m"):
+			source["label"] = tr("works.refinery.source_tank") % WorksPanel.place_text(float(source.tank_x_m), float(source.tank_z_m))
 	dialog = ConfirmationDialog.new()
 	dialog.name = "SendDialog"
 	dialog.title = tr("planet.ship.title")

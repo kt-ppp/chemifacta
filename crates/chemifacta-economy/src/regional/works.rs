@@ -80,7 +80,7 @@ pub use power_house::{
 pub use refining::{
     CrudeSource, Cut, PetroleumWorksSettings, PlantSizeSettings, RefineryInput, RefineryLimit,
     RefineryRecord, RefineryState, RetortWorksLimit, ShaleRetortInput, ShaleRetortRecord,
-    ShaleRetortState,
+    ShaleRetortState, crude_item,
 };
 mod ammonium_sulfate;
 pub use ammonium_sulfate::{
@@ -150,7 +150,12 @@ pub const SLUDGE_ACID: &str = "sludge_acid";
 /// PET1d.1: 「基準外の灯油」, kept apart from the lamp oil and burned by the
 /// refineries before coal.
 pub const OFF_SPEC_LAMP_OIL: &str = "off_spec_lamp_oil";
-pub const ITEMS: [&str; 36] = [
+/// PET1d-2: crude brought from another region's tank, one item a family (the
+/// refinery distils each by its own table).
+pub const CRUDE_PARAFFINIC: &str = "crude_paraffinic";
+pub const CRUDE_NAPHTHENIC: &str = "crude_naphthenic";
+pub const CRUDE_SOUR_HEAVY: &str = "crude_sour_heavy";
+pub const ITEMS: [&str; 39] = [
     WOOD,
     CHARCOAL,
     COKE,
@@ -187,6 +192,9 @@ pub const ITEMS: [&str; 36] = [
     SHALE_CRUDE,
     SLUDGE_ACID,
     OFF_SPEC_LAMP_OIL,
+    CRUDE_PARAFFINIC,
+    CRUDE_NAPHTHENIC,
+    CRUDE_SOUR_HEAVY,
 ];
 /// CER1d: the sand lots the glassworks take from the warehouse.
 pub const SAND_MATERIAL: &str = "material.river_sand";

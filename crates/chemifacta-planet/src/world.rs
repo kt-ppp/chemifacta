@@ -2619,7 +2619,11 @@ impl World {
 
     fn lot_size(&self, from: RegionNumber, source: &ShipmentSource, max_kg: f64) -> Result<u128> {
         let (_, held) = self.region(from)?.industry.shipment_micrograms(source)?;
-        let amount = kg_micrograms(max_kg)?.min(held);
+        let mut amount = kg_micrograms(max_kg)?.min(held);
+        // PET1d-2: a tank gives out whole grams.
+        if matches!(source, ShipmentSource::CrudeTank { .. }) {
+            amount -= amount % 1_000_000;
+        }
         ensure(amount > 0, "nothing to ship")?;
         Ok(amount)
     }
@@ -2628,7 +2632,9 @@ impl World {
     fn lot_source(source: &ShipmentSource) -> bool {
         matches!(
             source,
-            ShipmentSource::DepotLot { .. } | ShipmentSource::WorksItem { .. }
+            ShipmentSource::DepotLot { .. }
+                | ShipmentSource::WorksItem { .. }
+                | ShipmentSource::CrudeTank { .. }
         )
     }
     fn quote_lot(
@@ -2665,7 +2671,13 @@ impl World {
     ) -> Result<ShipmentQuote> {
         let amount = self.lot_size(from, source, max_kg)?;
         let state = self.region(from)?;
-        let (cargo, _) = state.industry.shipment_stock(source)?;
+        let cargo = match source {
+            ShipmentSource::CrudeTank { well } => state
+                .industry
+                .crude_tank_item(&state.region, *well)?
+                .to_owned(),
+            _ => state.industry.shipment_stock(source)?.0,
+        };
         let mut quote = self.quote_lot(from, to, kind, &cargo, amount)?;
         // MET1d-3: a lot or works item is hauled to the city first.
         if Self::lot_source(source) {
@@ -2709,6 +2721,13 @@ impl World {
             let (cargo, lot) = industry.dispatch_interregion(&source, amount)?;
             let quote = self.quote_lot(from, to, kind, &cargo, total(&lot)?)?;
             (lot, None, quote)
+        };
+        // PET1d-2: tank crude travels, and arrives, as its family's item.
+        let source = match source {
+            ShipmentSource::CrudeTank { .. } => ShipmentSource::WorksItem {
+                item: quote.cargo.clone(),
+            },
+            other => other,
         };
         let mut economy = self.economy.clone();
         if quote.cost_silver > 0 {

@@ -13,7 +13,13 @@ use chemifacta_economy::regional::works::{
     WorksQuote, WorksRefusal, WorksSettings,
 };
 use chemifacta_planet::{PetroleumComparison, PetroleumStudy, RegionNumber};
-use chemifacta_world::BedKind;
+use chemifacta_world::{BedKind, CrudeFamily};
+
+const CRUDE_FAMILIES: [CrudeFamily; 3] = [
+    CrudeFamily::Paraffinic,
+    CrudeFamily::Naphthenic,
+    CrudeFamily::SourHeavy,
+];
 
 fn code_refusal(r: WorksRefusal) -> MineRefusal {
     MineRefusal::Code(json!({"code": r.code()}))
@@ -42,7 +48,12 @@ fn refinery_arg(
     let source = match source.to_string().as_str() {
         "retort_oil" => CrudeSource::RetortOil,
         "tank" => CrudeSource::Tank(u64::try_from(tank).map_err(|_| refuse())?),
-        _ => return Err(refuse()),
+        item => CrudeSource::Stored(
+            CRUDE_FAMILIES
+                .into_iter()
+                .find(|&f| works::crude_item(f) == item)
+                .ok_or_else(refuse)?,
+        ),
     };
     let cuts = cuts
         .to_string()
@@ -80,6 +91,7 @@ fn refinery_view(input: &RefineryInput) -> Value {
     let (source, tank) = match input.source {
         CrudeSource::Tank(id) => ("tank", Some(id)),
         CrudeSource::RetortOil => ("retort_oil", None),
+        CrudeSource::Stored(family) => (works::crude_item(family), None),
     };
     json!({
         "source": source,
@@ -187,7 +199,8 @@ pub(super) fn limits() -> Value {
 }
 
 /// The region's crude sources: its wells and tanks (by well id, at the
-/// well's position, with the crude held) and the retort oil held.
+/// well's position, with the crude held), the retort oil held and the crude
+/// brought from other regions (PET1d-2).
 pub(super) fn sources_view(industry: &RegionalIndustry) -> Result<Value, String> {
     let works = industry.petroleum_works();
     let mut tanks: std::collections::BTreeMap<u64, (u32, u32, u64)> = works
@@ -198,7 +211,16 @@ pub(super) fn sources_view(industry: &RegionalIndustry) -> Result<Value, String>
     for (&id, t) in works.tanks() {
         tanks.insert(id, (t.position.x_m, t.position.z_m, t.grams));
     }
+    let mut stored = Vec::new();
+    for family in CRUDE_FAMILIES {
+        let item = works::crude_item(family);
+        let kg = industry.works_item_kg(item).map_err(err)?;
+        if kg > 0.0 {
+            stored.push(json!({"item": item, "kg": kg}));
+        }
+    }
     Ok(json!({
+        "stored_crude": stored,
         "tanks": tanks.into_iter().map(|(id, (x_m, z_m, grams))| json!({
             "tank": id, "x_m": x_m, "z_m": z_m, "kg": grams as f64 / 1000.0,
         })).collect::<Vec<_>>(),

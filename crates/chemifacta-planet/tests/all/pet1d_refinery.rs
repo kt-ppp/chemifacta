@@ -21,12 +21,12 @@ use chemifacta_economy::{
 use chemifacta_planet::*;
 use chemifacta_world::{BedKind, Charge, KnownHoleState, Position};
 
-fn refused(error: &PlanetError, why: WorksRefusal) -> bool {
+pub(crate) fn refused(error: &PlanetError, why: WorksRefusal) -> bool {
     matches!(error, PlanetError::Regional(RegionalError::Works(r)) if *r == why)
 }
 
 /// A well on the oil ring of region `n`'s field.
-fn well(world: &mut World, chains: &Chains, n: RegionNumber) -> u64 {
+pub(crate) fn well(world: &mut World, chains: &Chains, n: RegionNumber) -> u64 {
     let system = world.petroleum_system(n).unwrap();
     let field = system
         .structures
@@ -56,7 +56,7 @@ fn well(world: &mut World, chains: &Chains, n: RegionNumber) -> u64 {
     world.build_well(n, hole).unwrap()
 }
 
-fn known_holes(world: &World, n: RegionNumber) -> Vec<(u32, bool)> {
+pub(crate) fn known_holes(world: &World, n: RegionNumber) -> Vec<(u32, bool)> {
     world
         .region(n)
         .unwrap()
@@ -70,7 +70,7 @@ fn known_holes(world: &World, n: RegionNumber) -> Vec<(u32, bool)> {
 
 /// `kg` of the acid of a lead chamber in the home region (with or without a
 /// Glover tower) shipped to region 2.
-fn chamber_acid(world: &mut World, chains: &Chains, glover: bool, kg: f64) {
+pub(crate) fn chamber_acid(world: &mut World, chains: &Chains, glover: bool, kg: f64) {
     let site = crate::support::city_node(world, HOME_REGION);
     let chamber = world
         .build_factory_design(
@@ -107,7 +107,7 @@ fn chamber_acid(world: &mut World, chains: &Chains, glover: bool, kg: f64) {
 
 /// A power house, a salt electrolysis works with its chamber and finishing
 /// to caustic soda in region `n`.
-fn electrolysis(world: &mut World, n: RegionNumber, site: Position) {
+pub(crate) fn electrolysis(world: &mut World, n: RegionNumber, site: Position) {
     world
         .build_power_house(
             n,
@@ -134,7 +134,7 @@ fn electrolysis(world: &mut World, n: RegionNumber, site: Position) {
     world.add_bleach_chamber(n, cells, 200).unwrap();
 }
 
-fn refinery_input(source: CrudeSource) -> RefineryInput {
+pub(crate) fn refinery_input(source: CrudeSource) -> RefineryInput {
     RefineryInput {
         source,
         cuts: vec![Cut::Naphtha, Cut::Kerosene, Cut::Heavy],
@@ -145,14 +145,14 @@ fn refinery_input(source: CrudeSource) -> RefineryInput {
     }
 }
 
-fn record(world: &World, n: RegionNumber, id: u64) -> RefineryRecord {
+pub(crate) fn record(world: &World, n: RegionNumber, id: u64) -> RefineryRecord {
     let w = works_of(world, n, id);
     assert_eq!(w.reason, None, "{:?}", w.reason);
     w.last.unwrap().refinery.unwrap()
 }
 
 /// Region 2 with an oil well, a Glover lead chamber and caustic soda.
-fn refinery_world() -> (World, Chains, u64) {
+pub(crate) fn refinery_world() -> (World, Chains, u64) {
     let (mut world, chains) = supplies();
     world
         .economy_mut()

@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # PET1d review: the PET1d smoke test run with rendering at 1280x720 saves
 # docs/godot/pet1d-*.png (the lamp oil comparison, the refinery form, its day,
-# the market, sale and off-spec states, the shale retort form and day, the
-# shale oil comparison and the map).
+# the market, sale and off-spec states, the send window with a well's crude
+# and the home refinery on it, the shale retort form and day, the shale oil
+# comparison and the map).
 set -euo pipefail
 source "$(dirname "$0")/common.sh"
 case "${1:-}" in
