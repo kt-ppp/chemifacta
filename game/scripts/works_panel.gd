@@ -59,7 +59,7 @@ const ANODE_KEYS := {"magnetite": "works.elec.anode.magnetite", "carbon": "works
 const FINISHES := ["liquor", "open_pan"]
 const FINISH_KEYS := {"liquor": "works.elec.finish.liquor", "open_pan": "works.elec.finish.open_pan"}
 ## The salt electrolysis works' stoppages (and what cut a day's hours short).
-const CELL_REASON_KEYS := {"no_power": "works.elec.reason.power", "no_chamber": "works.elec.reason.no_chamber", "no_quicklime": "works.elec.reason.no_quicklime", "no_salt": "works.elec.reason.no_salt", "anode_spent": "works.elec.reason.anode_spent", "no_fuel": "works.reason.no_fuel", "no_water": "works.reason.no_water", "operating_funds": "factory_operation.reason.operating_funds"}
+const CELL_REASON_KEYS := {"no_power": "works.elec.reason.power", "no_chamber": "works.elec.reason.no_chamber", "no_quicklime": "works.elec.reason.no_quicklime", "no_salt": "works.elec.reason.no_salt", "anode_spent": "works.elec.reason.anode_spent", "no_fuel": "works.reason.no_fuel", "no_water": "works.reason.water_short", "operating_funds": "factory_operation.reason.operating_funds"}
 const CELL_LIMIT_KEYS := {"power": "works.elec.reason.power", "chamber": "works.elec.reason.chamber_full", "quicklime": "works.elec.reason.no_quicklime", "salt": "works.elec.reason.no_salt", "anode": "works.elec.reason.anode_spent", "fuel": "works.reason.no_fuel", "water": "works.reason.no_water", "funds": "factory_operation.reason.operating_funds"}
 ## HP1d (design 「HP1d の設計」画面): the ammonia synthesis works' 「圧縮の動力」,
 ## its stoppages and what cut a day's output.
@@ -67,12 +67,14 @@ const DRIVES := ["steam", "electric"]
 const DRIVE_KEYS := {"steam": "works.ammonia.drive.steam", "electric": "works.ammonia.drive.electric"}
 ## HP1d.1: stopped for want of all hydrogen or current (a day cut short keeps
 ## the 「減っています」 sentences below).
-const AMMONIA_REASON_KEYS := {"no_electrolysis": "works.ammonia.reason.no_electrolysis", "no_hydrogen": "works.ammonia.reason.no_hydrogen", "no_power": "works.ammonia.reason.no_power", "no_fuel": "works.reason.no_fuel", "no_water": "works.reason.no_water", "catalyst_spent": "works.ammonia.reason.catalyst", "operating_funds": "factory_operation.reason.operating_funds"}
+const AMMONIA_REASON_KEYS := {"no_electrolysis": "works.ammonia.reason.no_electrolysis", "no_hydrogen": "works.ammonia.reason.no_hydrogen", "no_power": "works.ammonia.reason.no_power", "no_fuel": "works.reason.no_fuel", "no_water": "works.reason.water_short", "catalyst_spent": "works.ammonia.reason.catalyst", "operating_funds": "factory_operation.reason.operating_funds"}
 ## HP1e-2 (docs/design/hp1e-nitric.md 「HP1e-2」画面): the nitric acid works'
-## 「製法」 and its stoppages (a day cut short shows no sentence).
+## 「製法」 and its stoppages. HP1e-2.1: a day cut short by a feed or the fuel
+## (TODO: no sentence is designed for a day cut by the river or the funds).
+const NITRIC_SHORT_LIMITS := ["nitre", "sulfuric_acid", "ammonia", "fuel"]
 const NITRIC_METHODS := ["retort", "oxidation"]
 const NITRIC_METHOD_KEYS := {"retort": "works.nitric.method.retort", "oxidation": "works.nitric.method.oxidation"}
-const NITRIC_REASON_KEYS := {"no_nitre": "works.reason.no_nitre", "no_sulfuric_acid": "works.reason.no_sulfuric_acid", "no_liquid_ammonia": "works.reason.no_liquid_ammonia", "no_fuel": "works.reason.no_fuel", "gauze_spent": "works.nitric.reason.gauze", "no_water": "works.reason.no_water", "operating_funds": "factory_operation.reason.operating_funds"}
+const NITRIC_REASON_KEYS := {"no_nitre": "works.reason.no_nitre", "no_sulfuric_acid": "works.reason.no_sulfuric_acid", "no_liquid_ammonia": "works.reason.no_liquid_ammonia", "no_fuel": "works.reason.no_fuel", "gauze_spent": "works.nitric.reason.gauze", "no_water": "works.reason.water_short", "operating_funds": "factory_operation.reason.operating_funds"}
 const AMMONIA_LIMIT_KEYS := {"hydrogen": "works.ammonia.reason.hydrogen", "power": "works.ammonia.reason.power", "fuel": "works.reason.no_fuel", "water": "works.reason.no_water", "funds": "factory_operation.reason.operating_funds"}
 
 signal changed
@@ -1047,8 +1049,11 @@ static func reason_lines(item: Dictionary, days: int) -> Array:
 	var a: Variant = (last as Dictionary).get("ammonia") if last is Dictionary else null
 	if code == "running" and a is Dictionary and AMMONIA_LIMIT_KEYS.has(str(a.get("limit", ""))):
 		lines.append([str(TranslationServer.translate(AMMONIA_LIMIT_KEYS[str(a.limit)])), "MutedLabel"])
-	# HP1e-2: a soda tower short of soda.
+	# HP1e-2.1: a nitric works' day cut short, and (HP1e-2) a soda tower short
+	# of soda.
 	var n: Variant = (last as Dictionary).get("nitric") if last is Dictionary else null
+	if code == "running" and n is Dictionary and str(n.get("limit", "")) in NITRIC_SHORT_LIMITS:
+		lines.append([str(TranslationServer.translate("works.nitric.reduced")), "MutedLabel"])
 	if code == "running" and n is Dictionary and bool(n.get("soda_short", false)):
 		lines.append([str(TranslationServer.translate("works.nitric.soda_short")), "MutedLabel"])
 	var p: Variant = (last as Dictionary).get("power") if last is Dictionary else null

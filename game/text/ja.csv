@@ -3979,7 +3979,7 @@ works.nitric.water,塔の水の温度 %d ℃
 works.nitric.soda_check,残りのガスをソーダの塔に通す
 works.nitric.output_line,硝酸 %s kg/日（濃さ %s %%）
 works.nitric.nitre_line,硝石 %s kg/日
-works.nitric.acid_line,硫酸 %s kg/日
+works.nitric.acid_line,鉛室の酸 %s kg/日
 works.nitric.cake_line,硝石かす %s kg/日
 works.nitric.ammonia_line,液体アンモニア %s kg/日
 works.nitric.oxides_line,大気へ出る窒素の酸化物 %s kg/日
@@ -4009,8 +4009,11 @@ location_study.build_controls.nitric_retort,硝酸（硝石のレトルト）
 location_study.build_controls.nitric_oxidation,硝酸（アンモニアの酸化）
 location_study.nitric.per_t,硝酸 1 t あたり（純分）
 location_study.build_details.nitric_button,この場所に硝酸工場を建てる
-location_study.nitric.unestimated,TODO：硝石のレトルトの立地比較で、石炭の鉱床を調べていないときの文
+location_study.nitric.unestimated,硝酸の費用は、燃料の石炭を調べるまで見積もれません。
 RUST_PLANET_CARGO_NITRE,硝石
 RUST_PLANET_CARGO_NITRIC_ACID,硝酸
 RUST_PLANET_CARGO_NITRE_CAKE,硝石かす
 RUST_PLANET_CARGO_NITRITE_LIQUOR,亜硝酸と硝酸の塩の液
+works.reason.water_short,川の水が足りないため、止まっています。
+works.nitric.reduced,原料か燃料が足りないため、つくる量が減っています。
+works.nitric.pure_note,量と値段は硝酸の純分で数えています。
