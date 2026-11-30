@@ -143,6 +143,10 @@ pub enum NitricEvaluation {
     Observe {
         duration_s: f64,
     },
+    /// Acid poured into another lot.
+    Pour {
+        duration_s: f64,
+    },
 }
 
 impl NitricEvaluation {
@@ -173,7 +177,10 @@ pub fn operation_seconds(op: &Operation) -> Option<f64> {
         Operation::NitricTitrate { .. } => Some(t.titration_s),
         Operation::NitricHydrometer { .. } => Some(t.hydrometer_s),
         Operation::NitricWeighLot { .. } => Some(t.weigh_s),
-        Operation::NitricVentGas { .. } | Operation::NitricObserve { .. } => Some(t.observe_s),
+        // [provisional] pouring takes as long as a look.
+        Operation::NitricVentGas { .. }
+        | Operation::NitricObserve { .. }
+        | Operation::NitricPour { .. } => Some(t.observe_s),
         _ => None,
     }
 }
@@ -319,6 +326,57 @@ fn put_gas(b: &mut Bench, id: &str, gas: GasLot) -> Result<(), LabError> {
     empty(b, id)?;
     b.nitric_gases.insert(id.into(), gas);
     Ok(())
+}
+
+/// What a titration of one kind of sample reports: the acid fraction's
+/// name, the acid it is reported as and that acid's hydrogen ions.
+#[derive(Clone, Copy)]
+struct TitrationBasis {
+    value: &'static str,
+    reported: &'static str,
+    per_equivalent: f64,
+}
+
+impl TitrationBasis {
+    const NITRIC: Self = Self {
+        value: ACID_FRACTION,
+        reported: "HNO3",
+        per_equivalent: 1.0,
+    };
+    const SULFURIC: Self = Self {
+        value: FREE_ACID_FRACTION,
+        reported: "H2SO4",
+        per_equivalent: 2.0,
+    };
+
+    fn of_material(material: &str) -> Result<Self, LabError> {
+        match material {
+            NITRIC_MATERIAL => Ok(Self::NITRIC),
+            SULFURIC_MATERIAL | CAKE_MATERIAL => Ok(Self::SULFURIC),
+            _ => Err(bench_refusal("not_titratable")),
+        }
+    }
+
+    fn of_value(name: &str) -> Option<Self> {
+        match name {
+            ACID_FRACTION => Some(Self::NITRIC),
+            FREE_ACID_FRACTION => Some(Self::SULFURIC),
+            _ => None,
+        }
+    }
+
+    fn equivalent_kg(self, e: &ElementTable) -> Result<f64, LabError> {
+        Ok(molar_mass_kg(self.reported, e).map_err(nitric)? / self.per_equivalent)
+    }
+}
+
+/// The alkali's own strength, added to the newest (derived) value.
+fn add_titrant_uncertainty(r: &mut StepResult, value: f64, relative_half_width: f64) {
+    let titrant = value.abs() * relative_half_width;
+    if let Some(m) = r.measurements.last_mut() {
+        m.standard_uncertainty = m.standard_uncertainty.hypot(titrant / 3.0_f64.sqrt());
+        m.maximum_error += titrant;
+    }
 }
 
 fn latest<'a>(r: &'a StepResult, vessel: &str, instrument: &str) -> Option<&'a Measurement> {
@@ -724,6 +782,24 @@ impl Lab {
                 });
                 self.report_nitric(r, NitricEvaluation::Observe { duration_s });
             }
+            Operation::NitricPour { from, into } => {
+                distinct(&[from, into])?;
+                for id in [from, into] {
+                    if lot_in(b, id)?.material != NITRIC_MATERIAL {
+                        return Err(bench_refusal("not_nitric_acid"));
+                    }
+                }
+                let poured = b
+                    .lots
+                    .remove(from)
+                    .ok_or_else(|| LabError::MissingVessel(from.clone()))?;
+                let joined = lot_in(b, into)?
+                    .merged(&poured)
+                    .map_err(|e| LabError::Chemistry(e.to_string()))?;
+                b.lots.insert(into.clone(), joined);
+                self.advance(b, duration_s)?;
+                self.report_nitric(r, NitricEvaluation::Pour { duration_s });
+            }
             _ => return Err(refuse(Refusal::Input)),
         }
         Ok(())
@@ -802,33 +878,16 @@ impl Lab {
         let e = &self.chemistry.elements;
         let p = params().map_err(nitric)?;
         let material = lot_in(b, lot)?.material.clone();
-        // (formula, hydrogen ions per formula), the acid the result is
-        // reported as, its equivalent mass and the sample limit.
-        let (acids, name, reported, per_equivalent, limit): (&[(&str, f64)], _, _, f64, f64) =
-            match material.as_str() {
-                NITRIC_MATERIAL => (
-                    &[("HNO3", 1.0)],
-                    ACID_FRACTION,
-                    "HNO3",
-                    1.0,
-                    p.bench.acid_titration_maximum_kg,
-                ),
-                SULFURIC_MATERIAL => (
-                    &[("H2SO4", 2.0)],
-                    FREE_ACID_FRACTION,
-                    "H2SO4",
-                    2.0,
-                    p.bench.acid_titration_maximum_kg,
-                ),
-                CAKE_MATERIAL => (
-                    &[("H2SO4", 2.0), ("NaHSO4", 1.0)],
-                    FREE_ACID_FRACTION,
-                    "H2SO4",
-                    2.0,
-                    p.bench.nitre_cake_titration_maximum_kg,
-                ),
-                _ => return Err(bench_refusal("not_titratable")),
-            };
+        let basis = TitrationBasis::of_material(&material)?;
+        // (formula, hydrogen ions per formula) and the sample limit.
+        let (acids, limit): (&[(&str, f64)], f64) = match material.as_str() {
+            NITRIC_MATERIAL => (&[("HNO3", 1.0)], p.bench.acid_titration_maximum_kg),
+            SULFURIC_MATERIAL => (&[("H2SO4", 2.0)], p.bench.acid_titration_maximum_kg),
+            _ => (
+                &[("H2SO4", 2.0), ("NaHSO4", 1.0)],
+                p.bench.nitre_cake_titration_maximum_kg,
+            ),
+        };
         if !(sample_kg.is_finite() && sample_kg > 0.0 && sample_kg <= limit * (1.0 + 1e-9)) {
             return Err(bench_refusal("sample_measure"));
         }
@@ -837,9 +896,10 @@ impl Lab {
             .iter()
             .map(|(f, h)| h * lots::formula_mol(&sample, f))
             .sum();
-        let equivalent_kg = molar_mass_kg(reported, e).map_err(nitric)? / per_equivalent;
+        let equivalent_kg = basis.equivalent_kg(e)?;
         let concentration = p.instruments.titrant_concentration_mol_per_m3;
         let volume = equivalents / concentration;
+
         let drained_mol: BTreeMap<String, f64> = sample
             .element_mol(e)
             .map_err(|e| LabError::Chemistry(e.to_string()))?
@@ -849,6 +909,7 @@ impl Lab {
         self.advance(b, duration_s)?;
         reading(b, sample_kg, Unit::Kilogram, SAMPLE, BALANCE, r, rng)?;
         reading(b, volume, Unit::CubicMetre, ALKALI_BURETTE, BURETTE, r, rng)?;
+
         let mass = latest(r, SAMPLE, BALANCE).cloned();
         let used = latest(r, ALKALI_BURETTE, BURETTE).cloned();
         if let (Some(mass), Some(used)) = (mass, used)
@@ -860,13 +921,8 @@ impl Lab {
                 (&mass, -value / mass.value),
             ];
             let time = b.elapsed_s;
-            derived(r, lot, name, (value, Unit::Fraction), &parts, time);
-            // The alkali's own strength.
-            let titrant = value.abs() * p.instruments.titrant_relative_half_width;
-            if let Some(m) = r.measurements.last_mut() {
-                m.standard_uncertainty = m.standard_uncertainty.hypot(titrant / 3.0_f64.sqrt());
-                m.maximum_error += titrant;
-            }
+            derived(r, lot, basis.value, (value, Unit::Fraction), &parts, time);
+            add_titrant_uncertainty(r, value, p.instruments.titrant_relative_half_width);
         }
         self.report_nitric(
             r,
@@ -876,6 +932,62 @@ impl Lab {
                 duration_s,
             },
         );
+        Ok(())
+    }
+
+    /// NOTE2d: the blank of a titration of `lot`: the burette reads with no
+    /// sample, and the acid fraction is worked for the sample's own mass. The
+    /// sample's kind is taken from the titration it goes with (the titration
+    /// may have used the lot up), else from the lot.
+    pub(crate) fn blank_nitric_titration(
+        &self,
+        b: &mut Bench,
+        lot: &str,
+        sample_kg: f64,
+        duration_s: f64,
+        r: &mut StepResult,
+        rng: &mut u64,
+    ) -> Result<(), LabError> {
+        if !self.nitric_mode {
+            return Err(LabError::Invalid(
+                "use Lab::new_nitric for the nitric acid bench".into(),
+            ));
+        }
+        crate::blank::positive(sample_kg)?;
+        let titrated = self.steps.iter().rev().find_map(|s| match &s.operation {
+            Operation::NitricTitrate {
+                lot: of,
+                sample_kg: mass,
+            } if of == lot && *mass == sample_kg => s
+                .result
+                .measurements
+                .iter()
+                .find_map(|m| TitrationBasis::of_value(&m.instrument)),
+            _ => None,
+        });
+        let basis = match titrated {
+            Some(basis) => basis,
+            None => TitrationBasis::of_material(&lot_in(b, lot)?.material)?,
+        };
+        let e = &self.chemistry.elements;
+        let p = params().map_err(nitric)?;
+        let concentration = p.instruments.titrant_concentration_mol_per_m3;
+        let per_m3 = concentration * basis.equivalent_kg(e)? / sample_kg;
+        self.advance(b, duration_s)?;
+        reading(b, 0.0, Unit::CubicMetre, ALKALI_BURETTE, BURETTE, r, rng)?;
+        if let Some(used) = latest(r, ALKALI_BURETTE, BURETTE).cloned() {
+            let value = used.value * per_m3;
+            let time = b.elapsed_s;
+            derived(
+                r,
+                lot,
+                basis.value,
+                (value, Unit::Fraction),
+                &[(&used, per_m3)],
+                time,
+            );
+            add_titrant_uncertainty(r, value, p.instruments.titrant_relative_half_width);
+        }
         Ok(())
     }
 

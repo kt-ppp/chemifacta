@@ -801,6 +801,10 @@ impl Notebook {
                     hp_lab::HYDROGEN_FRACTION,
                     hp_lab::RESIDUE_FRACTION,
                     rubber_lab::SULPHUR_ASSAY,
+                    chemifacta_lab::nitric::ACID_FRACTION,
+                    chemifacta_lab::nitric::FREE_ACID_FRACTION,
+                    chemifacta_lab::nitric::DENSITY_FRACTION,
+                    chemifacta_lab::nitric::HYDROMETER,
                 ]
                 .contains(&instrument)
             };

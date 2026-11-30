@@ -1870,7 +1870,8 @@ impl Lab {
             | Operation::NitricHydrometer { .. }
             | Operation::NitricVentGas { .. }
             | Operation::NitricWeighLot { .. }
-            | Operation::NitricObserve { .. } => self.apply_nitric(b, op, r, rng)?,
+            | Operation::NitricObserve { .. }
+            | Operation::NitricPour { .. } => self.apply_nitric(b, op, r, rng)?,
             Operation::ReceivePetroleum { .. }
             | Operation::PourPetroleum { .. }
             | Operation::WeighPetroleum { .. }
