@@ -3644,6 +3644,197 @@ fn high_pressure_panel_work_names_records() {
     assert_eq!(method_of(&notebook, alone), "アンモニアの滴定");
 }
 
+/// HP1f-1.2: the coal gas bench's work through the research queue: each
+/// record names its method and keeps its operations for the player.
+#[test]
+fn coal_gas_panel_work_names_records() {
+    use chemifacta_core::high_pressure::{ATM_PA, coal_gas::Generator, compression::Drive};
+    use chemifacta_lab::coal_gas::{COKE, COPPER_LIQUOR, coal_gas_lab};
+    use chemifacta_lab::high_pressure::WATER;
+    use chemifacta_research::PlayerOperation;
+    let export =
+        |l: &ExperimentRecord| serde_json::json!({"serial": 1, "experiment": l}).to_string();
+    let mut s = WorkState::new(1, WorkConfig::bundled().unwrap()).unwrap();
+    let mut purse = Purse::new(1_000_000);
+    let mut notebook = Notebook::default();
+    let mut l = coal_gas_lab(4).unwrap();
+    let work = |s: &mut WorkState,
+                notebook: &mut Notebook,
+                purse: &mut Purse,
+                l: &mut Lab,
+                ops: Vec<Operation>,
+                action: &str| {
+        let before = export(&l.record());
+        for op in ops {
+            l.execute(op).unwrap();
+        }
+        let after = export(&l.record());
+        let job = s
+            .enqueue_panel(
+                1,
+                chemifacta_research::work::PanelWork {
+                    panel: "coal-gas".into(),
+                    before: before.clone(),
+                    checkpoints: chemifacta_research::work::checkpoints(&before, vec![after])
+                        .unwrap(),
+                    action: action.into(),
+                },
+                String::new(),
+            )
+            .unwrap();
+        s.start_ready(purse).unwrap();
+        s.bind_start_events(|| notebook.reserve_event()).unwrap();
+        run_out(s, purse, job);
+        let ids = s.publish(notebook).unwrap();
+        s.confirm_delivery(job).unwrap();
+        ids[0]
+    };
+    let method_of = |notebook: &Notebook, id| notebook.record(id).unwrap().metadata.method.clone();
+    let all = |l: &Lab, id: &str| l.state().pressure_gases[id].amounts.total();
+    let generate = vec![Operation::CoalRunGenerator {
+        generator: Generator::WaterGas,
+        coke: COKE.into(),
+        coke_kg: 0.5,
+        water: WATER.into(),
+        into: "water-gas".into(),
+        water_into: "gen-drain".into(),
+        ash_into: "ash".into(),
+    }];
+    let made = work(
+        &mut s,
+        &mut notebook,
+        &mut purse,
+        &mut l,
+        generate,
+        "coal_generate",
+    );
+    assert_eq!(method_of(&notebook, made), "ガスの発生（water_gas）");
+    let shift = vec![Operation::CoalShiftGas {
+        gas: "water-gas".into(),
+        gas_mol: all(&l, "water-gas"),
+        water: WATER.into(),
+        steam_per_dry_gas: 3.0,
+        inlet_temperature_k: 723.15,
+        into: "shifted".into(),
+        water_into: "shift-drain".into(),
+    }];
+    let shifted = work(
+        &mut s,
+        &mut notebook,
+        &mut purse,
+        &mut l,
+        shift,
+        "coal_shift",
+    );
+    assert_eq!(method_of(&notebook, shifted), "CO の転化");
+    let g = l.state().pressure_gases["shifted"].amounts;
+    let scrub = vec![Operation::CoalScrubGas {
+        gas: "shifted".into(),
+        gas_mol: g.total(),
+        pressure_pa: 25.0 * ATM_PA,
+        water: WATER.into(),
+        water_kg: 76.0 * (g.total() - g.water) * 0.018_015,
+        water_temperature_k: 288.15,
+        into: "washed".into(),
+        water_into: "scrub-drain".into(),
+    }];
+    let scrubbed = work(
+        &mut s,
+        &mut notebook,
+        &mut purse,
+        &mut l,
+        scrub,
+        "coal_scrub",
+    );
+    assert_eq!(method_of(&notebook, scrubbed), "水洗");
+    let hempel = vec![Operation::CoalAnalyseGas {
+        gas: "washed".into(),
+    }];
+    let analysed = work(
+        &mut s,
+        &mut notebook,
+        &mut purse,
+        &mut l,
+        hempel,
+        "coal_analyse",
+    );
+    assert_eq!(method_of(&notebook, analysed), "ガスの分析");
+    let compress = vec![Operation::HpCompressGas {
+        gas: "washed".into(),
+        gas_mol: all(&l, "washed"),
+        outlet_pressure_pa: 150.0 * ATM_PA,
+        stages: 3,
+        cooling_temperature_k: 288.15,
+        drive: Drive::Electric,
+        into: "pressed".into(),
+        water_into: "press-drain".into(),
+    }];
+    let pressed = work(
+        &mut s,
+        &mut notebook,
+        &mut purse,
+        &mut l,
+        compress,
+        "hp_compress",
+    );
+    assert_eq!(method_of(&notebook, pressed), "coal-gas：hp_compress");
+    let copper = vec![Operation::CoalCopperWash {
+        gas: "pressed".into(),
+        gas_mol: all(&l, "pressed"),
+        liquor: COPPER_LIQUOR.into(),
+        liquor_l: 3.5,
+        temperature_k: 283.15,
+        into: "coppered".into(),
+        spent_into: "spent".into(),
+    }];
+    let washed = work(
+        &mut s,
+        &mut notebook,
+        &mut purse,
+        &mut l,
+        copper,
+        "coal_copper",
+    );
+    assert_eq!(method_of(&notebook, washed), "銅の液の洗浄");
+    let measure = vec![Operation::CoalMeasureCarbonMonoxide {
+        gas: "coppered".into(),
+        sample_m3: 1.0e-3,
+    }];
+    let traced = work(
+        &mut s,
+        &mut notebook,
+        &mut purse,
+        &mut l,
+        measure,
+        "coal_trace",
+    );
+    assert_eq!(method_of(&notebook, traced), "微量の CO の分析");
+    assert!(matches!(
+        notebook.record(traced).unwrap().steps[0].operation,
+        PlayerOperation::CoalMeasureCarbonMonoxide { .. }
+    ));
+    let regenerate = vec![Operation::CoalRegenerateLiquor {
+        liquor: "spent".into(),
+        temperature_k: 343.15,
+        gas_into: "recovered".into(),
+        liquor_into: "lean".into(),
+    }];
+    let regenerated = work(
+        &mut s,
+        &mut notebook,
+        &mut purse,
+        &mut l,
+        regenerate,
+        "coal_regenerate",
+    );
+    assert_eq!(
+        method_of(&notebook, regenerated),
+        "coal-gas：coal_regenerate"
+    );
+    assert_lineage(&notebook, traced);
+    s.validate_deep().unwrap();
+}
+
 /// NOTE2c: a work's record says which sample every step with a reading read.
 fn assert_lineage(notebook: &Notebook, id: chemifacta_research::RecordId) {
     let record = notebook.record(id).unwrap();

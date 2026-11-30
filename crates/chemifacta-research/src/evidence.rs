@@ -765,6 +765,7 @@ impl Notebook {
         ) {
             use chemifacta_lab::ammonia_recovery::{ANALYSIS, TOWER_EFFICIENCY, TOWER_HETP};
             use chemifacta_lab::chlor_alkali as salt_lab;
+            use chemifacta_lab::coal_gas as coal_lab;
             use chemifacta_lab::high_pressure as hp_lab;
             use chemifacta_lab::organic as organic_lab;
             use chemifacta_lab::rubber as rubber_lab;
@@ -800,6 +801,8 @@ impl Notebook {
                     hp_lab::OXYGEN_FRACTION,
                     hp_lab::HYDROGEN_FRACTION,
                     hp_lab::RESIDUE_FRACTION,
+                    coal_lab::CARBON_MONOXIDE_FRACTION,
+                    coal_lab::TRACE_CARBON_MONOXIDE_FRACTION,
                     rubber_lab::SULPHUR_ASSAY,
                     chemifacta_lab::nitric::ACID_FRACTION,
                     chemifacta_lab::nitric::FREE_ACID_FRACTION,

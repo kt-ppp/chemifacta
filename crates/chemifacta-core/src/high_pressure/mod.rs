@@ -14,7 +14,8 @@
 //!   ([`plant`]);
 //! - HP1f: synthesis gas from coke: the generators, the carbon monoxide
 //!   shift, the water wash for carbon dioxide and the copper liquor
-//!   ([`coal_gas`]).
+//!   ([`coal_gas`]), and the ammonia works that run on it
+//!   ([`coal_plant`]).
 //!
 //! No research flag changes whether anything reacts: research changes which
 //! catalyst and apparatus the player has. Amounts are moles, SI units
@@ -22,6 +23,7 @@
 //! reported). Outside a model's range the step is refused with a code.
 
 pub mod coal_gas;
+pub mod coal_plant;
 pub mod compression;
 pub mod eos;
 pub mod params;

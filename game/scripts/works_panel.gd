@@ -64,10 +64,13 @@ const CELL_LIMIT_KEYS := {"power": "works.elec.reason.power", "chamber": "works.
 ## HP1d (design 「HP1d の設計」画面): the ammonia synthesis works' 「圧縮の動力」,
 ## its stoppages and what cut a day's output.
 const DRIVES := ["steam", "electric"]
+## HP1f-1.1 「水素の出どころ」 of the ammonia works.
+const SOURCES := ["electrolysis", "coal"]
+const SOURCE_KEYS := {"electrolysis": "works.ammonia.source.electrolysis", "coal": "works.ammonia.source.coal"}
 const DRIVE_KEYS := {"steam": "works.ammonia.drive.steam", "electric": "works.ammonia.drive.electric"}
 ## HP1d.1: stopped for want of all hydrogen or current (a day cut short keeps
 ## the 「減っています」 sentences below).
-const AMMONIA_REASON_KEYS := {"no_electrolysis": "works.ammonia.reason.no_electrolysis", "no_hydrogen": "works.ammonia.reason.no_hydrogen", "no_power": "works.ammonia.reason.no_power", "no_fuel": "works.reason.no_fuel", "no_water": "works.reason.water_short", "catalyst_spent": "works.ammonia.reason.catalyst", "operating_funds": "factory_operation.reason.operating_funds"}
+const AMMONIA_REASON_KEYS := {"no_coke": "works.reason.no_coke", "no_soda_ash": "works.reason.no_soda_ash", "no_quicklime": "works.reason.no_quicklime", "no_electrolysis": "works.ammonia.reason.no_electrolysis", "no_hydrogen": "works.ammonia.reason.no_hydrogen", "no_power": "works.ammonia.reason.no_power", "no_fuel": "works.reason.no_fuel", "no_water": "works.reason.water_short", "catalyst_spent": "works.ammonia.reason.catalyst", "operating_funds": "factory_operation.reason.operating_funds"}
 ## HP1e-2 (docs/design/hp1e-nitric.md 「HP1e-2」画面): the nitric acid works'
 ## 「製法」 and its stoppages. HP1e-2.1: the sentence of a day cut short, by
 ## what cut it (a day cut by the river or the funds reads alike for the
@@ -92,7 +95,7 @@ const SLUDGE_CHOICES := ["discard", "recover"]
 const SLUDGE_KEYS := {"discard": "works.refinery.sludge_discard", "recover": "works.refinery.sludge_recover"}
 const ROCKS := ["oil_shale", "cannel_coal"]
 const ROCK_KEYS := {"oil_shale": "pet.bed.oil_shale", "cannel_coal": "pet.bed.cannel_coal"}
-const AMMONIA_LIMIT_KEYS := {"hydrogen": "works.ammonia.reason.hydrogen", "power": "works.ammonia.reason.power", "fuel": "works.reason.no_fuel", "water": "works.reduced.water", "funds": "works.reduced.funds"}
+const AMMONIA_LIMIT_KEYS := {"coke": "works.ammonia.reason.coke_short", "soda_ash": "works.ammonia.reason.causticize_short", "quicklime": "works.ammonia.reason.causticize_short", "hydrogen": "works.ammonia.reason.hydrogen", "power": "works.ammonia.reason.power", "fuel": "works.reason.no_fuel", "water": "works.reduced.water", "funds": "works.reduced.funds"}
 
 signal changed
 
@@ -281,6 +284,7 @@ func _init() -> void:
 	for spin: SpinBox in [ammonia.kg, ammonia.pressure, ammonia.temperature]:
 		spin.value_changed.connect(func(_value: float): requote())
 	(ammonia.drive as OptionButton).item_selected.connect(func(_index: int): requote())
+	(ammonia.source as OptionButton).item_selected.connect(func(_index: int): requote())
 	nitric_box = VBoxContainer.new()
 	nitric_box.name = "WorksFormNitric"
 	nitric_box.add_theme_constant_override("separation", 6)
@@ -488,13 +492,15 @@ static func ammonium_sulfate_args(inputs: Dictionary) -> Array:
 	return [str(View.value(inputs.fuel)), str(View.value(inputs.feed))]
 
 
-## HP1d: 「1 日につくるアンモニア %s kg」, 「圧力 %s atm」, 「温度 %d ℃」 and
-## 「圧縮の動力」.
+## HP1d: 「水素の出どころ」 (HP1f-1.1), 「1 日につくるアンモニア %s kg」,
+## 「圧力 %s atm」, 「温度 %d ℃」 and 「圧縮の動力」.
 static func ammonia_inputs(parent: Control, prefix: String, limits: Dictionary) -> Dictionary:
+	var source := labelled_option(parent, "works.ammonia.source", prefix + "Source", SOURCES, SOURCE_KEYS)
 	var kg := value_row(parent, "works.ammonia.rate", prefix + "Rate", "%s", float(limits.get("min_kg", 20.0)), float(limits.get("max_kg", 2000.0)), 1.0)
 	kg.value = float(limits.get("default_kg", 20.0))
 	var rest := ammonia_condition_inputs(parent, prefix, limits)
 	rest["kg"] = kg
+	rest["source"] = source
 	return rest
 
 
@@ -510,8 +516,11 @@ static func ammonia_condition_inputs(parent: Control, prefix: String, limits: Di
 	return {"pressure": pressure, "temperature": temperature, "drive": drive}
 
 
-static func ammonia_condition_args(inputs: Dictionary) -> Array:
-	return [roundi((inputs.pressure as SpinBox).value), roundi((inputs.temperature as SpinBox).value), str(View.value(inputs.drive))]
+## The conditions' arguments; `source` is a built works' (it cannot change),
+## else the form's choice.
+static func ammonia_condition_args(inputs: Dictionary, source := "") -> Array:
+	var from := source if not source.is_empty() else str(View.value(inputs.source))
+	return [roundi((inputs.pressure as SpinBox).value), roundi((inputs.temperature as SpinBox).value), str(View.value(inputs.drive)), from]
 
 
 static func ammonia_args(inputs: Dictionary) -> Array:
@@ -1054,6 +1063,7 @@ func apply_request(request: Dictionary) -> void:
 		for entry: Array in [[ammonia.kg, "kg_per_day"], [ammonia.pressure, "pressure_atm"], [ammonia.temperature, "bed_c"]]:
 			if request.has(entry[1]): (entry[0] as SpinBox).set_value_no_signal(float(request[entry[1]]))
 		if str(request.get("drive", "")) in DRIVES: View.choose(ammonia.drive, str(request.drive))
+		View.choose(ammonia.source, str(request.get("source", "electrolysis")))
 		_render()
 		requote()
 		return
@@ -1478,7 +1488,10 @@ static func add_details(details: VBoxContainer, works: Dictionary, read: Diction
 	elif kind == "lime_kiln": notes = ["works.kiln.note_heat", "works.lime.note_burn"]
 	elif kind == "superphosphate_works": notes = ["works.superphosphate.note_power", "works.superphosphate.note_fluorine"]
 	elif kind == "ammonium_sulfate_works": notes = [] if str(works.get("ammonium_sulfate", {}).get("feed", "liquor")) == "liquid_ammonia" else ["works.ammonium_sulfate.note_heat"]
-	elif kind == "ammonia_works": notes = ["works.ammonia.note_nitrogen", "works.ammonia.note_vessel"]
+	elif kind == "ammonia_works":
+		notes = ["works.ammonia.note_nitrogen", "works.ammonia.note_vessel"]
+		# HP1f-1.1: coal gas takes its nitrogen from the producer gas.
+		if str((works.get("ammonia_works", {}) as Dictionary).get("source", "")) == "coal": notes = ["works.ammonia.note_vessel"]
 	elif kind == "refinery": notes = ["works.petroleum.note_fire", "works.petroleum.note_provisional"]
 	elif kind == "shale_retort_works": notes = ["works.petroleum.note_provisional"]
 	elif kind == "nitric_works":
@@ -1700,12 +1713,16 @@ static func add_ammonia_settings(details: VBoxContainer, works: Dictionary, read
 	var size_line := View.label(str(TranslationServer.translate("works.ammonia.rate")) % Bar.mass_number(float(state.get("kg_per_day", 0.0))), "MonoLabel", true)
 	size_line.name = "WorksNh3Size_%d" % id
 	details.add_child(size_line)
+	var source := str(state.get("source", "electrolysis"))
+	var source_line := View.label("%s　%s" % [str(TranslationServer.translate("works.ammonia.source")), str(TranslationServer.translate(str(SOURCE_KEYS.get(source, ""))))], "MonoLabel", true)
+	source_line.name = "WorksNh3Source_%d" % id
+	details.add_child(source_line)
 	var inputs := ammonia_condition_inputs(details, "WorksNh3_%d" % id, read.get("ammonia_limits", {}))
 	(inputs.pressure as SpinBox).set_value_no_signal(float(state.get("pressure_atm", 200)))
 	(inputs.temperature as SpinBox).set_value_no_signal(float(state.get("bed_c", 500)))
 	View.choose(inputs.drive, str(state.get("drive", "steam")))
 	var apply := View.button(details, str(TranslationServer.translate("mine.rate.apply")), func():
-		_command("set_ammonia_works_in", [id] + ammonia_condition_args(inputs), region, func(_done: Dictionary): return str(TranslationServer.translate("works.result.rate_changed"))))
+		_command("set_ammonia_works_in", [id] + ammonia_condition_args(inputs, source), region, func(_done: Dictionary): return str(TranslationServer.translate("works.result.rate_changed"))))
 	apply.name = "WorksNh3Apply_%d" % id
 	var silver := int(state.get("replace_silver", 0)) if state.get("replace_silver") != null else 0
 	var replace := View.button(details, str(TranslationServer.translate("works.ammonia.replace_button")) % Bar.grouped(str(silver)), func(): _command("replace_ammonia_catalyst_in", [id], region, func(done: Dictionary): return str(TranslationServer.translate("works.ammonia.replaced")) % Bar.grouped(str(int(done.get("silver", 0))))))
@@ -1720,8 +1737,16 @@ static func ammonia_lines(works: Dictionary) -> Array:
 	var a: Variant = (last as Dictionary).get("ammonia") if last is Dictionary else null
 	var lines: Array = []
 	if a is Dictionary:
-		lines = [["WorksNh3Output_%d", "works.ammonia.output_line", [Bar.mass_number(float(a.ammonia_kg))]],
-			["WorksNh3Hydrogen_%d", "works.ammonia.hydrogen_line", [Bar.mass_number(float(a.hydrogen_kg)), Bar.mass_number(float(a.burnt_hydrogen_kg))]]]
+		lines = [["WorksNh3Output_%d", "works.ammonia.output_line", [Bar.mass_number(float(a.ammonia_kg))]]]
+		var coal: Variant = (a as Dictionary).get("coal_gas")
+		if coal is Dictionary:
+			# HP1f-1.1: coal synthesis gas works its own hydrogen.
+			lines.append(["WorksNh3Coke_%d", "works.ammonia.coke_line", [tonnes(float(coal.coke_t))]])
+			lines.append(["WorksNh3SteamCoal_%d", "works.ammonia.steam_coal_line", [tonnes(float(coal.steam_coal_t))]])
+			lines.append(["WorksNh3WashWater_%d", "works.ammonia.wash_water_line", [tonnes(float(coal.wash_water_t))]])
+			lines.append(["WorksNh3Copper_%d", "works.ammonia.copper_line", [Bar.mass_number(float(coal.copper_makeup_kg))]])
+		else:
+			lines.append(["WorksNh3Hydrogen_%d", "works.ammonia.hydrogen_line", [Bar.mass_number(float(a.hydrogen_kg)), Bar.mass_number(float(a.burnt_hydrogen_kg))]])
 		if str(a.drive) == "electric":
 			lines.append(["WorksNh3Power_%d", "works.ammonia.power_line", [Bar.grouped("%d" % roundi(float(a.electric_kwh)))]])
 		else:

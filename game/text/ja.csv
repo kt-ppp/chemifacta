@@ -3794,10 +3794,82 @@ hp_panel.note.rate,反応の速さは、2 点で較正した暫定の式です�
 hp_panel.note.residual,冷やした後のガスに残るアンモニアは、実測より多めに出ます。
 hp_panel.note.extrapolated,20〜300 atm の外の速さは外挿です。
 hp_panel.predict_ammonia,予測するアンモニア %s %%（出口のガス）
+hp_panel.tab.coal,石炭のガス
+hp_panel.op.generate,ガスをつくる
+hp_panel.op.shift,CO を転化する
+hp_panel.op.scrub,CO₂ を水で洗う
+hp_panel.op.copper,銅の液で洗う
+hp_panel.op.regenerate,銅の液を再生する
+hp_panel.op.coal_trace,微量の CO を測る（五酸化ヨウ素）
+hp_panel.input.generator,炉
+hp_panel.generator.water_gas,水性ガス（蒸気を吹き込む）
+hp_panel.generator.producer_gas,発生炉ガス（空気を吹き込む）
+hp_panel.input.coke,コークス %s g
+hp_panel.input.steam_ratio,蒸気（乾いたガス 1 に）%s
+hp_panel.input.inlet,入口の温度 %d ℃
+hp_panel.input.scrub_pressure,圧力 %s atm
+hp_panel.input.scrub_water,水 %s kg
+hp_panel.input.water_temperature,水の温度 %d ℃
+hp_panel.input.liquor,銅の液 %s L
+hp_panel.input.liquor_temperature,液の温度 %d ℃
+hp_panel.work.coal_generate,ガスの発生
+hp_panel.work.coal_shift,CO の転化
+hp_panel.work.coal_scrub,水洗
+hp_panel.work.coal_copper,銅の液の洗浄
+hp_panel.work.coal_regenerate,銅の液の再生
+hp_panel.work.coal_analyse,ガスの分析
+hp_panel.work.coal_trace,微量の CO の分析
+hp_panel.name.coke,コークス
+hp_panel.name.copper_liquor,銅アンモニアの液
+hp_panel.name.watergas,水性ガス
+hp_panel.name.producergas,発生炉ガス
+hp_panel.name.shifted,転化したガス
+hp_panel.name.scrubbed,水で洗ったガス
+hp_panel.name.coppered,銅の液で洗ったガス
+hp_panel.name.recovered,再生で出たガス
+hp_panel.name.gendrain,炉の洗いの水
+hp_panel.name.ash,灰
+hp_panel.name.shiftwater,転化の凝縮水
+hp_panel.name.scrubwater,洗いの水
+hp_panel.name.spentliquor,使った銅の液
+hp_panel.name.leanliquor,再生した銅の液
+hp_panel.place.coal_coke_charge,コークスの仕込み
+hp_panel.place.coal_steam_water,蒸気の水
+hp_panel.place.coal_generator_gas,炉のガス
+hp_panel.place.coal_shift_inlet,転化管の入口
+hp_panel.place.coal_shift_bed,触媒の層
+hp_panel.place.coal_shift_gas,転化したガス
+hp_panel.place.coal_scrub_water,洗いの水
+hp_panel.place.coal_scrub_gas,水で洗ったガス
+hp_panel.place.coal_scrub_drive,洗いのポンプ
+hp_panel.place.coal_copper_tower,銅の液の塔
+hp_panel.place.coal_copper_gas,銅の液で洗ったガス
+hp_panel.place.coal_regenerator,再生器
+hp_panel.place.coal_recovered_gas,再生で出たガス
+hp_panel.place.coal_hempel_after_cuprous,塩化第一銅の後（Hempel）
+hp_panel.place.coal_baryta,受けた水酸化バリウム液
+hp_panel.place.coal_back_acid,逆滴定の酸
+hp_panel.value.carbon_monoxide,CO %s %%
+hp_panel.seen.liquid,液体
+hp_panel.refusal.coke_charge,1 回に入れるコークスは 1 kg までです。
+hp_panel.refusal.steam_range,蒸気の割合が扱える範囲の外です。
+hp_panel.refusal.shift_overheats,この条件では触媒の層が熱くなりすぎます。蒸気を増やすか、入口の温度を下げてください。
+hp_panel.refusal.copper_liquor_short,銅の液が足りません。
+hp_panel.refusal.carbon_monoxide,CO が 0.02 % を超えるガスでの合成は、測定がないため扱えません。
+hp_panel.note.coal_toxic,水性ガスと発生炉ガスの CO は有毒で、燃えやすいです。
+hp_panel.note.coal_generator,炉のガスの組成は史料の値に固定しています（炉の平衡は計算していません）。
+hp_panel.note.coal_poison,触媒の被毒の強さは、水の測定からの類推（暫定）で、史料の記述より敏感です。
+hp_panel.predict_monoxide,予測する CO %s %%
 saved_text.hp.synthesis,アンモニアの合成（{pressure} atm・{temperature} ℃）
 saved_text.hp.titrate,アンモニアの滴定
 saved_text.hp.water,水分の測定
 saved_text.hp.prediction_ammonia,予測するアンモニア {value} %（出口のガス）
+saved_text.coal.generate,ガスの発生（{gas}）
+saved_text.coal.shift,CO の転化
+saved_text.coal.scrub,水洗
+saved_text.coal.copper,銅の液の洗浄
+saved_text.coal.monoxide,微量の CO の分析
+saved_text.coal.prediction_monoxide,予測する CO {value} %
 pet.bed.oil_shale,油母頁岩
 pet.bed.cannel_coal,燭炭
 pet.status.exhausted,掘り尽くしました
@@ -3881,6 +3953,16 @@ works.ammonia.replace_button,触媒を入れ替える（%s 銀）
 works.ammonia.replaced,触媒を入れ替えました（%s 銀）。
 works.ammonia.note_nitrogen,窒素は水素の一部を空気で燃やしてつくっています。
 works.ammonia.note_vessel,高圧の容器の寿命と点検の費用は暫定の値です。
+works.ammonia.source,水素の出どころ
+works.ammonia.source.electrolysis,食塩電解
+works.ammonia.source.coal,石炭の合成ガス
+works.ammonia.coke_line,コークス %s t/日
+works.ammonia.steam_coal_line,蒸気をつくる石炭 %s t/日
+works.ammonia.wash_water_line,洗いの水 %s t/日
+works.ammonia.copper_line,銅の液の補給 %s kg/日
+works.reason.no_coke,倉庫にコークスがないため、止まっています。
+works.ammonia.reason.coke_short,コークスが足りないため、つくる量が減っています。
+works.ammonia.reason.causticize_short,ソーダ灰か生石灰が足りないため、つくる量が減っています。
 works.ammonium_sulfate.feed,原料
 works.ammonium_sulfate.rate_liquid,1 日に使う液体アンモニア %s kg
 regional_inventory.ammonia_market.note_buyers,アンモニアの買い手は少ないため、売る量を増やすほど 1 kg あたりの代金は大きく下がります。
@@ -3891,6 +3973,11 @@ location_study.build_ui.notice_ammonia_synthesis,△ 価格と費用は、19 世
 location_study.ammonia_synthesis.dc_line,直流 %s MWh（アンモニア 1 t あたり）
 location_study.ammonia_synthesis.unestimated,アンモニアの費用は、食塩と石炭（水車なら川）を調べるまで見積もれません。
 location_study.build_details.ammonia_synthesis_button,この場所にアンモニア合成工場を建てる
+location_study.build_controls.ammonia_coal,アンモニア（石炭）
+location_study.ammonia_coal.unestimated,アンモニアの費用は、コークスの出どころを調べるまで見積もれません。
+location_study.ammonia_coal.no_water,この地点では、1 日に要る川の水（%s t）が足りません。
+location_study.ammonia_coal.no_road,この地点には、原料を運ぶ道がありません。
+location_study.ammonia_coal.no_place,この地点には、工場を建てられません。
 polymer_panel.title,高分子の実験
 polymer_panel.tab.rubber,ゴム
 rubber_panel.op.pour,注ぐ

@@ -7,10 +7,12 @@ use super::works::{
 use super::*;
 use crate::economy_session::mines::MineRefusal;
 use chemifacta_economy::regional::works::{
-    self, AmmoniaSettings, AmmoniaWorksInput, CompressorDrive, Works, WorksQuote, WorksRefusal,
-    WorksSettings,
+    self, AmmoniaSettings, AmmoniaWorksInput, CompressorDrive, HydrogenSource, Works, WorksQuote,
+    WorksRefusal, WorksSettings,
 };
-use chemifacta_planet::{AmmoniaComparison, PowerMode, RIVER_SITE_BASE};
+use chemifacta_planet::{
+    AmmoniaComparison, CoalAmmoniaComparison, CoalSiteShortage, PowerMode, RIVER_SITE_BASE,
+};
 
 /// The form's default size, kg of ammonia a day (about the pilot).
 const DEFAULT_KG: f64 = 20.0;
@@ -28,16 +30,19 @@ fn input_arg(
     pressure_atm: i64,
     bed_c: i64,
     drive: &GString,
+    source: &GString,
 ) -> Result<AmmoniaWorksInput, MineRefusal> {
     let refuse = || code_refusal(WorksRefusal::InvalidAmmoniaConditions);
     Ok(AmmoniaWorksInput {
         pressure_atm: u32::try_from(pressure_atm).map_err(|_| refuse())?,
         bed_c: u32::try_from(bed_c).map_err(|_| refuse())?,
         drive: CompressorDrive::from_code(&drive.to_string()).ok_or_else(refuse)?,
+        source: HydrogenSource::from_code(&source.to_string()).ok_or_else(refuse)?,
     })
 }
 fn input_view(input: &AmmoniaWorksInput) -> Value {
-    json!({"pressure_atm": input.pressure_atm, "bed_c": input.bed_c, "drive": input.drive.code()})
+    json!({"pressure_atm": input.pressure_atm, "bed_c": input.bed_c, "drive": input.drive.code(),
+        "source": input.source.code()})
 }
 
 /// The quote's HP1d form.
@@ -69,6 +74,15 @@ pub(super) fn record_extras(v: &mut Value, w: &Works) {
         "water_t": r.water_t,
         "limit": r.limit.map(|l| l.code()),
     });
+    // HP1f-1.1: a coal synthesis gas works' own rows.
+    if let Some(c) = &r.coal_gas {
+        v["ammonia"]["coal_gas"] = json!({
+            "coke_t": c.coke_kg / 1000.0,
+            "steam_coal_t": r.coal_kg / 1000.0,
+            "wash_water_t": c.wash_water_kg / 1000.0,
+            "copper_makeup_kg": c.copper_makeup_kg,
+        });
+    }
 }
 
 /// A built works' HP1d settings, with its whole upkeep.
@@ -107,6 +121,93 @@ pub(super) fn limits() -> Value {
         "max_c": p.map_or(550, |p| p.maximum_bed_c),
         "default_c": s.default_bed_c,
     })
+}
+
+/// HP1f-1.1: the coal comparison's sites.
+fn coal_stage_view(c: &CoalAmmoniaComparison) -> Value {
+    let sites: Vec<Value> = c
+        .sites
+        .iter()
+        .map(|s| match &s.estimate {
+            None => {
+                let (shortage, water_t) = match s.shortage {
+                    Some(CoalSiteShortage::RiverWater { need_t_per_day }) => {
+                        ("water", need_t_per_day)
+                    }
+                    Some(CoalSiteShortage::Road) => ("road", 0.0),
+                    Some(CoalSiteShortage::NoPlace) => ("no_place", 0.0),
+                    None => ("", 0.0),
+                };
+                json!({
+                    "candidate_id": s.site,
+                    "x_m": s.position.x_m,
+                    "z_m": s.position.z_m,
+                    "river_cell": s.site >= RIVER_SITE_BASE,
+                    "unestimated": true,
+                    "shortage": shortage,
+                    "water_t_per_day": water_t,
+                })
+            }
+            Some(e) => {
+                let group = |prefix: &str| -> f64 {
+                    e.costs
+                        .iter()
+                        .filter(|(k, _)| k.split(':').next() == Some(prefix))
+                        .map(|(_, v)| *v)
+                        .sum()
+                };
+                let flow = e.head_m.zip(e.power).and_then(|(h, p)| {
+                    chemifacta_core::power::water_flow_m3_s(f64::from(p.rated_kw), h).ok()
+                });
+                let per_day = |per_t: f64| per_t * e.grams_per_day as f64 / 1e6;
+                json!({
+                    "candidate_id": s.site,
+                    "x_m": s.position.x_m,
+                    "z_m": s.position.z_m,
+                    "river_cell": s.site >= RIVER_SITE_BASE,
+                    "unestimated": false,
+                    "total_cost_per_t": e.total_cost_per_t,
+                    "costs": e.costs,
+                    "iron_groups": {
+                        "raw": group("raw"),
+                        "fuel": group("fuel"),
+                        "waste": 0.0,
+                        "transport": group("transport"),
+                        "wages": group("wages"),
+                        "upkeep": group("upkeep"),
+                        "capital": group("capital"),
+                    },
+                    "power": e.power.map(|p| super::electro_works::power_input_view(&p)),
+                    "ammonia": {
+                        "pressure_atm": e.works.pressure_atm,
+                        "bed_c": e.works.bed_c,
+                        "drive": e.works.drive.code(),
+                        "source": e.works.source.code(),
+                        "kg_per_day": e.grams_per_day as f64 / 1000.0,
+                        "coke_t_per_day": per_day(e.coke_t_per_t),
+                        "steam_coal_t_per_day": per_day(e.coal_t_per_t),
+                    },
+                    "dc_mwh_per_t": e.dc_mwh_per_t,
+                    "dc_kwh_per_day": per_day(e.dc_mwh_per_t) * 1000.0,
+                    "fuel_t_per_t": e.coal_t_per_t,
+                    "product_t_per_day": e.grams_per_day as f64 / 1e6,
+                    "head_m": e.head_m,
+                    "flow_m3_s": flow,
+                    "transport": e.legs.iter().map(|l| json!({
+                        "material": l.material,
+                        "kg_per_t": l.kg_per_t,
+                        "distance_km": l.km,
+                        "cost_per_t": l.cost_per_t,
+                        "outgoing": l.outgoing,
+                        "source_region": l.source.region,
+                        "source_x_m": l.source.position.x_m,
+                        "source_z_m": l.source.position.z_m,
+                    })).collect::<Vec<_>>(),
+                })
+            }
+        })
+        .collect();
+    json!({"sites": sites, "unestimated_reason": if c.coke_unknown { "coke" } else { "" }})
 }
 
 /// The location study's sites.
@@ -222,11 +323,12 @@ impl EconomySession {
         pressure_atm: i64,
         bed_c: i64,
         drive: GString,
+        source: GString,
     ) -> VarDictionary {
         works_response((|| {
             let n = region_arg(region)?;
             let at = position_arg(x_m, z_m)?;
-            let input = input_arg(pressure_atm, bed_c, &drive)?;
+            let input = input_arg(pressure_atm, bed_c, &drive, &source)?;
             let planet = self.assembled(&world)?;
             let quote = planet
                 .quote_ammonia_works(n, at, grams_arg(kg_per_day)?, input)
@@ -250,6 +352,7 @@ impl EconomySession {
         pressure_atm: i64,
         bed_c: i64,
         drive: GString,
+        source: GString,
     ) -> VarDictionary {
         if let Some(refused) = self.refuse_while_busy() {
             return refused;
@@ -257,7 +360,7 @@ impl EconomySession {
         works_response((|| {
             let n = region_arg(region)?;
             let at = position_arg(x_m, z_m)?;
-            let input = input_arg(pressure_atm, bed_c, &drive)?;
+            let input = input_arg(pressure_atm, bed_c, &drive, &source)?;
             let grams = grams_arg(kg_per_day)?;
             self.mine_command(world, |planet| {
                 let id = planet
@@ -279,6 +382,7 @@ impl EconomySession {
         pressure_atm: i64,
         bed_c: i64,
         drive: GString,
+        source: GString,
     ) -> VarDictionary {
         if let Some(refused) = self.refuse_while_busy() {
             return refused;
@@ -286,7 +390,7 @@ impl EconomySession {
         works_response((|| {
             let n = region_arg(region)?;
             let id = id_arg(works_id)?;
-            let input = input_arg(pressure_atm, bed_c, &drive)?;
+            let input = input_arg(pressure_atm, bed_c, &drive, &source)?;
             self.mine_command(world, |planet| {
                 planet
                     .set_ammonia_works(n, id, input)
@@ -361,6 +465,52 @@ impl EconomySession {
                 }))
             })
         })())
+    }
+
+    /// HP1f-1.1 「アンモニア（石炭）」: the coal comparison off the main
+    /// thread. `lab_samples`: the coals the laboratory retort carbonized.
+    #[func]
+    fn start_compare_coal_ammonia_in(
+        &mut self,
+        world: Gd<WorldSession>,
+        region: i64,
+        mode: GString,
+        lab_samples: PackedStringArray,
+    ) -> VarDictionary {
+        let job = (|| -> Result<super::background::Job, String> {
+            let n = region_number(region)?;
+            let mode = PowerMode::from_code(&mode.to_string())
+                .ok_or_else(|| format!("unknown power: {mode}"))?;
+            let lab: std::collections::BTreeSet<String> = lab_samples
+                .as_slice()
+                .iter()
+                .map(|s| s.to_string())
+                .collect();
+            let planet = self.assembled(&world)?;
+            Ok(Box::new(move || {
+                let c = planet
+                    .compare_coal_ammonia_sites(n, mode, &lab)
+                    .map_err(planet_error)?;
+                let stage = coal_stage_view(&c);
+                Ok(json!({
+                    "ok": true,
+                    "region": n,
+                    "route": "ammonia_coal",
+                    "power_mode": mode.code(),
+                    "unestimated": c.unestimated,
+                    "before": stage.clone(),
+                    "after": stage,
+                }))
+            }))
+        })();
+        let work = match job {
+            Ok(job) => crate::background::Background::spawn("ammonia", job),
+            Err(e) => Ok(crate::background::Background::ready(Err(e))),
+        };
+        match work {
+            Ok(work) => dictionary(json!({"ok": true, "ticket": self.quotes.insert(work)})),
+            Err(e) => response(Err(e)),
+        }
     }
 
     /// HP1d 「アンモニア（合成）」: the location comparison off the main

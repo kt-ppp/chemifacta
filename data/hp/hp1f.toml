@@ -114,6 +114,25 @@ caustic_soda_kg = 2.0
 # [provisional] largest coke charge of one run, kg.
 maximum_coke_kg = 1.0
 
+[trace_analysis]
+# HP1f-1.2, Greenwood 1919 pp.254-255: the dry gas over iodine pentoxide at
+# about 160 C oxidizes all its CO to CO2; with hydrogen a little of that
+# burns too, so the iodine is taken out and the CO2 measured. Methane is not
+# attacked.
+# [provisional] The sample's own CO2 is taken out first in caustic potash;
+# the CO2 formed is absorbed in standard barium hydroxide, and what is left of
+# that is titrated back with standard hydrochloric acid. The charge and the
+# two strengths are the bench's own.
+baryta_m3 = 5.0e-5
+baryta_mol_per_m3 = 10.0
+acid_mol_per_m3 = 20.0
+# Greenwood p.255: accurate without special precautions to about 0.01 %.
+accuracy_fraction = 1.0e-4
+# Greenwood p.254: the Hempel burette's cuprous chloride pipette is of use
+# down to about 0.25 % CO. [provisional form] added to its CO reading as a
+# rectangular uncertainty of that half-width.
+cuprous_lower_limit_fraction = 2.5e-3
+
 [timing]
 # [provisional] RT1 operation durations, s.
 water_gas_s = 7200.0
@@ -123,3 +142,4 @@ scrub_s = 3600.0
 copper_wash_s = 3600.0
 regenerate_s = 7200.0
 coal_analysis_s = 5400.0
+carbon_monoxide_s = 7200.0

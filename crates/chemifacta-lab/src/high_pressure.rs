@@ -231,7 +231,8 @@ pub fn operation_seconds(op: &Operation) -> Option<f64> {
         | Operation::CoalScrubGas { .. }
         | Operation::CoalCopperWash { .. }
         | Operation::CoalRegenerateLiquor { .. }
-        | Operation::CoalAnalyseGas { .. } => crate::coal_gas::operation_seconds(op),
+        | Operation::CoalAnalyseGas { .. }
+        | Operation::CoalMeasureCarbonMonoxide { .. } => crate::coal_gas::operation_seconds(op),
         _ => None,
     }
 }
@@ -541,7 +542,7 @@ pub(crate) fn water_vapour_pa(t: f64) -> Result<f64, LabError> {
         .map_err(|e| LabError::Invalid(e.to_string()))
 }
 
-fn latest<'a>(r: &'a StepResult, vessel: &str) -> Option<&'a Measurement> {
+pub(crate) fn latest<'a>(r: &'a StepResult, vessel: &str) -> Option<&'a Measurement> {
     r.measurements.iter().rfind(|m| m.vessel == vessel)
 }
 
@@ -1085,7 +1086,12 @@ impl Lab {
     }
 
     /// Draws `sample_m3` of a holder's gas at 1 atm and room temperature.
-    fn draw_sample(&self, b: &mut Bench, gas: &str, sample_m3: f64) -> Result<Gases, LabError> {
+    pub(crate) fn draw_sample(
+        &self,
+        b: &mut Bench,
+        gas: &str,
+        sample_m3: f64,
+    ) -> Result<Gases, LabError> {
         if !(sample_m3.is_finite() && sample_m3 > 0.0 && sample_m3 <= 0.1) {
             return Err(bench_refusal("sample_measure"));
         }
@@ -1102,7 +1108,7 @@ impl Lab {
             .collect())
     }
 
-    fn analysis_done(
+    pub(crate) fn analysis_done(
         &self,
         r: &mut StepResult,
         sample: Gases,

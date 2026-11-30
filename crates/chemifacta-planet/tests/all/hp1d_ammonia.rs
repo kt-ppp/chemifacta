@@ -29,6 +29,7 @@ fn nh3(pressure_atm: u32, bed_c: u32, drive: CompressorDrive) -> AmmoniaWorksInp
         pressure_atm,
         bed_c,
         drive,
+        source: Default::default(),
     }
 }
 

@@ -1164,6 +1164,16 @@ static func operation_text(operation: Variant) -> String:
 		"HpAnalyseGas": return str(TranslationServer.translate("hp_panel.op.analyse"))
 		"HpWeighLot": return str(TranslationServer.translate("organic_panel.weigh"))
 		"HpObserve": return str(TranslationServer.translate("ceramics_panel.observe"))
+		# HP1f-1.2 「石炭のガス」: the tab's operations.
+		"CoalRunGenerator":
+			var screen: GDScript = load("res://scripts/high_pressure_panel.gd")
+			return str(TranslationServer.translate("hp_panel.op.generate")) + "　" + str(TranslationServer.translate(screen.GENERATOR_KEYS.get(str(data.get("generator", "")), "")))
+		"CoalShiftGas": return str(TranslationServer.translate("hp_panel.op.shift"))
+		"CoalScrubGas": return str(TranslationServer.translate("hp_panel.op.scrub"))
+		"CoalCopperWash": return str(TranslationServer.translate("hp_panel.op.copper"))
+		"CoalRegenerateLiquor": return str(TranslationServer.translate("hp_panel.op.regenerate"))
+		"CoalAnalyseGas": return str(TranslationServer.translate("hp_panel.op.analyse"))
+		"CoalMeasureCarbonMonoxide": return str(TranslationServer.translate("hp_panel.op.coal_trace"))
 		# POLY1b-2 「高分子の実験」のゴム: the screen's operations.
 		"PourRubber": return str(TranslationServer.translate("rubber_panel.op.pour"))
 		"WeighRubber": return str(TranslationServer.translate("organic_panel.weigh"))
@@ -1763,7 +1773,8 @@ static func vessel_name(id: String) -> String:
 ## HP1c: a high-pressure bench container or reading place. The screen's
 ## script is loaded at run time (it preloads this one).
 static func high_pressure_vessel(id: String) -> String:
-	if not id.begins_with("hp-"): return ""
+	# HP1f-1.2: and the coal gas bench's ("cg-..." and its "coal-..." places).
+	if not (id.begins_with("hp-") or id.begins_with("cg-") or id.begins_with("coal-")): return ""
 	var screen: GDScript = load("res://scripts/high_pressure_panel.gd")
 	var place: String = screen.place_name(id)
 	return place if not place.is_empty() else str(screen.id_name(id))
@@ -1799,7 +1810,7 @@ static func high_pressure_observation_text(name: String, seen: Variant) -> Strin
 	if seen is Dictionary and seen.has("Gas"):
 		code = "gas_ammonia_smell" if bool(seen.Gas.get("smells_of_ammonia", false)) else "gas_no_smell"
 	elif seen is Dictionary and seen.has("Liquid"):
-		code = "liquid_boils_off"
+		code = "liquid_boils_off" if bool(seen.Liquid.get("boils_off", true)) else "liquid"
 	elif str(seen) == "Solid":
 		code = "solid"
 	elif str(seen) == "DrainWater":
@@ -2160,6 +2171,8 @@ static func instrument_name(id: String) -> String:
 		"hp-oxygen-fraction": str(TranslationServer.translate("saved_text.salt.gas")),
 		"hp-hydrogen-fraction": str(TranslationServer.translate("saved_text.salt.gas")),
 		"hp-residue-fraction": str(TranslationServer.translate("saved_text.salt.gas")),
+		"coal-carbon-monoxide-fraction": str(TranslationServer.translate("saved_text.salt.gas")),
+		"coal-trace-carbon-monoxide-fraction": str(TranslationServer.translate("saved_text.coal.monoxide")),
 		# HP1e-3: the nitric acid bench's instruments and derived values.
 		"nitric-balance": str(TranslationServer.translate("nitric_panel.instrument.balance")),
 		"nitric-burette": str(TranslationServer.translate("nitric_panel.instrument.burette")),

@@ -591,6 +591,56 @@ pub fn operation_facts(op: &P) -> OperationFacts {
         | P::HpAnalyseGas { gas } => f(PORTION).samples([gas]),
         P::HpWeighLot { lot } => f(READ).samples([lot]),
         P::HpObserve { target } => f(READ).samples([target]),
+        // --- coal gas ----------------------------------------------------------
+        P::CoalRunGenerator {
+            coke,
+            water,
+            into,
+            water_into,
+            ash_into,
+            ..
+        } => f(Making)
+            .samples([coke])
+            .reagents([water])
+            .products([into, water_into, ash_into]),
+        P::CoalShiftGas {
+            gas,
+            water,
+            into,
+            water_into,
+            ..
+        }
+        | P::CoalScrubGas {
+            gas,
+            water,
+            into,
+            water_into,
+            ..
+        } => f(Making)
+            .samples([gas])
+            .reagents([water])
+            .products([into, water_into]),
+        P::CoalCopperWash {
+            gas,
+            liquor,
+            into,
+            spent_into,
+            ..
+        } => f(Making)
+            .samples([gas])
+            .reagents([liquor])
+            .products([into, spent_into]),
+        P::CoalRegenerateLiquor {
+            liquor,
+            gas_into,
+            liquor_into,
+            ..
+        } => f(Making)
+            .samples([liquor])
+            .products([gas_into, liquor_into]),
+        P::CoalAnalyseGas { gas } | P::CoalMeasureCarbonMonoxide { gas, .. } => {
+            f(PORTION).samples([gas])
+        }
         // --- rubber ------------------------------------------------------------
         P::WeighRubber { lot }
         | P::SwellRubber { lot }

@@ -280,10 +280,193 @@ pub(crate) struct SiteInputs<'a> {
     pub(crate) wheel: Option<(WaterWheelSite, f64)>,
 }
 
+/// Freight, silver per kg, and km.
+pub(crate) type Rate = (f64, f64);
+
+/// The freight of a list of known sources to a shown region's points: within
+/// it by road from the point; from another region by its road to its city,
+/// the route, and the road (ELEC2d's rule).
+pub(crate) struct FreightTable {
+    number: RegionNumber,
+    pub(crate) all: Vec<(&'static str, IronSource)>,
+    to_city: Vec<Option<(f64, f64)>>,
+    between: BTreeMap<(RegionNumber, &'static str), Option<(f64, f64)>>,
+    shown_road: Haul,
+    targets: Vec<Position>,
+}
+
+impl FreightTable {
+    pub(crate) fn new(
+        world: &World,
+        number: RegionNumber,
+        all: Vec<(&'static str, IronSource)>,
+        city_position: Position,
+    ) -> Result<Self> {
+        let shown = world.region(number)?;
+        let mut roads: BTreeMap<RegionNumber, Haul> = BTreeMap::new();
+        for (&n, s) in world.regions() {
+            roads.insert(n, s.industry().haul(s.region())?);
+        }
+        let mut to_city: Vec<Option<(f64, f64)>> = Vec::with_capacity(all.len());
+        for (_, source) in &all {
+            let n = source.region;
+            if n == number {
+                to_city.push(Some((0.0, 0.0)));
+                continue;
+            }
+            let road = roads
+                .get_mut(&n)
+                .ok_or(PlanetError::Missing("region road"))?;
+            let at_city = road.city;
+            let other = world.region(n)?.region();
+            to_city.push(road.rates_from(other, source.position, &[at_city])?[0]);
+        }
+        let catalog = shown.industry().logistics().catalog();
+        let mut between: BTreeMap<(RegionNumber, &'static str), Option<(f64, f64)>> =
+            BTreeMap::new();
+        for (cargo, source) in &all {
+            let n = source.region;
+            if n != number {
+                between.entry((n, *cargo)).or_insert_with(|| {
+                    InterRegionNetwork::cargo_freight(world.config(), catalog, n, number, cargo)
+                        .ok()
+                        .map(|f| (f.freight_per_kg, f.distance_km as f64))
+                });
+            }
+        }
+        let shown_road = roads
+            .remove(&number)
+            .ok_or(PlanetError::Missing("region road"))?;
+        let mut targets: Vec<Position> = all
+            .iter()
+            .map(|(_, s)| {
+                if s.region == number {
+                    s.position
+                } else {
+                    city_position
+                }
+            })
+            .collect();
+        targets.push(city_position);
+        Ok(Self {
+            number,
+            all,
+            to_city,
+            between,
+            shown_road,
+            targets,
+        })
+    }
+
+    /// Each source's freight to `at`, and the freight from `at` to the shown
+    /// city.
+    pub(crate) fn at(
+        &mut self,
+        region: &chemifacta_world::Region,
+        at: Position,
+    ) -> Result<(Vec<Option<Rate>>, Option<Rate>)> {
+        let rates = self.shown_road.rates_from(region, at, &self.targets)?;
+        let delivered = self
+            .all
+            .iter()
+            .enumerate()
+            .map(|(i, (cargo, source))| {
+                let here = rates[i]?;
+                if source.region == self.number {
+                    return Some(here);
+                }
+                let (c1, k1) = self.to_city[i]?;
+                let (c2, k2) = self
+                    .between
+                    .get(&(source.region, *cargo))
+                    .copied()
+                    .flatten()?;
+                Some((c1 + c2 + here.0, k1 + k2 + here.1))
+            })
+            .collect();
+        Ok((delivered, rates[self.all.len()]))
+    }
+}
+
 /// Each candidate point's site number, place and estimate.
 pub(crate) type SiteEstimates<T> = Vec<(u64, Position, Option<T>)>;
 
 impl World {
+    /// The water wheel `at` could carry and its power, kW.
+    pub(crate) fn wheel_at(
+        &self,
+        number: RegionNumber,
+        at: Position,
+    ) -> Result<Option<(WaterWheelSite, f64)>> {
+        let shown = self.region(number)?;
+        let region = shown.region();
+        let grid = shown
+            .industry()
+            .environment()
+            .world_grid()
+            .ok_or(PlanetError::Missing("water grid"))?;
+        let wheel = || -> Option<(WaterWheelSite, f64)> {
+            let site = works::water_wheel_site(region, at).ok()?;
+            grid.land_cell_at(at)?;
+            let node = grid.water_node_at(at)?;
+            let flow = shown.industry().reach_flow_m3_s(node);
+            let share = power::settings().ok()?.water_wheel.intake_share;
+            let kw = power::water_power_kw(share * flow, site.head_m).ok()?;
+            Some((site, kw))
+        };
+        Ok(wheel())
+    }
+
+    /// The candidate points of region `number`: its road candidates and, for
+    /// the wheel, the river cells with the most power.
+    pub(crate) fn power_points(
+        &self,
+        number: RegionNumber,
+        mode: PowerMode,
+    ) -> Result<Vec<(u64, Position)>> {
+        let shown = self.region(number)?;
+        let region = shown.region();
+        let terrain = region.truth().terrain();
+        let candidates = shown.industry().site_candidates(region)?;
+        let mut points: Vec<(u64, Position)> = candidates
+            .iter()
+            .map(|&(id, p)| (u64::from(id.0), p))
+            .collect();
+        if mode == PowerMode::Water {
+            let cells: BTreeSet<(u32, u32)> = region
+                .truth()
+                .rivers()
+                .iter()
+                .flat_map(|r| r.path.iter().map(|c| (c.x, c.z)))
+                .collect();
+            let taken: BTreeSet<(u32, u32)> = points
+                .iter()
+                .filter_map(|&(_, p)| terrain.cell_at(p).map(|c| (c.x, c.z)))
+                .collect();
+            let mut best: Vec<(f64, (u32, u32), Position)> = Vec::new();
+            for (x, z) in cells {
+                if taken.contains(&(x, z)) {
+                    continue;
+                }
+                let Some(p) = terrain.position(Cell { x, z }) else {
+                    continue;
+                };
+                let Some((_, kw)) = self.wheel_at(number, p)? else {
+                    continue;
+                };
+                if kw > 0.0 {
+                    best.push((kw, (x, z), p));
+                }
+            }
+            best.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+            for (_, (x, z), p) in best.into_iter().take(WHEEL_CELLS) {
+                let id = RIVER_SITE_BASE + u64::from(z) * u64::from(terrain.side()) + u64::from(x);
+                points.push((id, p));
+            }
+        }
+        Ok(points)
+    }
+
     /// The candidate points of region `number` and, at each, the known
     /// sources and their delivered freight (ELEC2d's rule), each point's
     /// estimate by `estimate`. Whether any source is missing altogether,
@@ -298,48 +481,7 @@ impl World {
         let region = shown.region();
         let env = shown.industry().environment();
         let grid = env.world_grid().ok_or(PlanetError::Missing("water grid"))?;
-        let terrain = region.truth().terrain();
-        let candidates = shown.industry().site_candidates(region)?;
-        let mut points: Vec<(u64, Position)> = candidates
-            .iter()
-            .map(|&(id, p)| (u64::from(id.0), p))
-            .collect();
-        // The wheel's river cells, and what a wheel there could give.
-        let wheel_at = |p: Position| -> Option<(WaterWheelSite, f64)> {
-            let site = works::water_wheel_site(region, p).ok()?;
-            grid.land_cell_at(p)?;
-            let node = grid.water_node_at(p)?;
-            let flow = shown.industry().reach_flow_m3_s(node);
-            let share = power::settings().ok()?.water_wheel.intake_share;
-            let kw = power::water_power_kw(share * flow, site.head_m).ok()?;
-            Some((site, kw))
-        };
-        if mode == PowerMode::Water {
-            let cells: BTreeSet<(u32, u32)> = region
-                .truth()
-                .rivers()
-                .iter()
-                .flat_map(|r| r.path.iter().map(|c| (c.x, c.z)))
-                .collect();
-            let taken: BTreeSet<(u32, u32)> = points
-                .iter()
-                .filter_map(|&(_, p)| terrain.cell_at(p).map(|c| (c.x, c.z)))
-                .collect();
-            let mut best: Vec<(f64, (u32, u32), Position)> = cells
-                .into_iter()
-                .filter(|c| !taken.contains(c))
-                .filter_map(|(x, z)| {
-                    let p = terrain.position(Cell { x, z })?;
-                    let (_, kw) = wheel_at(p)?;
-                    (kw > 0.0).then_some((kw, (x, z), p))
-                })
-                .collect();
-            best.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
-            for (_, (x, z), p) in best.into_iter().take(WHEEL_CELLS) {
-                let id = RIVER_SITE_BASE + u64::from(z) * u64::from(terrain.side()) + u64::from(x);
-                points.push((id, p));
-            }
-        }
+        let points = self.power_points(number, mode)?;
 
         // The known sources.
         let carbonized = BTreeSet::new();
@@ -440,56 +582,12 @@ impl World {
         for f in &coals {
             all.push(("coal", f.source.clone()));
         }
-        let mut roads: BTreeMap<RegionNumber, Haul> = BTreeMap::new();
-        for (&n, s) in self.regions() {
-            roads.insert(n, s.industry().haul(s.region())?);
-        }
-        let mut to_city: Vec<Option<(f64, f64)>> = Vec::with_capacity(all.len());
-        for (_, source) in &all {
-            let n = source.region;
-            if n == number {
-                to_city.push(Some((0.0, 0.0)));
-                continue;
-            }
-            let road = roads
-                .get_mut(&n)
-                .ok_or(PlanetError::Missing("region road"))?;
-            let at_city = road.city;
-            let other = self.region(n)?.region();
-            to_city.push(road.rates_from(other, source.position, &[at_city])?[0]);
-        }
-        let catalog = shown.industry().logistics().catalog();
-        let mut between: BTreeMap<(RegionNumber, &'static str), Option<(f64, f64)>> =
-            BTreeMap::new();
-        for (cargo, source) in &all {
-            let n = source.region;
-            if n != number {
-                between.entry((n, *cargo)).or_insert_with(|| {
-                    InterRegionNetwork::cargo_freight(self.config(), catalog, n, number, cargo)
-                        .ok()
-                        .map(|f| (f.freight_per_kg, f.distance_km as f64))
-                });
-            }
-        }
-        let shown_road = roads
-            .get_mut(&number)
-            .ok_or(PlanetError::Missing("region road"))?;
-        let mut targets: Vec<Position> = all
-            .iter()
-            .map(|(_, s)| {
-                if s.region == number {
-                    s.position
-                } else {
-                    city_position
-                }
-            })
-            .collect();
-        targets.push(city_position);
+        let mut freight = FreightTable::new(self, number, all, city_position)?;
 
         let mut sites = Vec::with_capacity(points.len());
         for (site, at) in points {
             let wheel = if mode == PowerMode::Water {
-                wheel_at(at)
+                self.wheel_at(number, at)?
             } else {
                 None
             };
@@ -498,20 +596,8 @@ impl World {
                 sites.push((site, at, None));
                 continue;
             }
-            let rates = shown_road.rates_from(region, at, &targets)?;
-            let delivered: Vec<Option<(f64, f64)>> = all
-                .iter()
-                .enumerate()
-                .map(|(i, (cargo, source))| {
-                    let here = rates[i]?;
-                    if source.region == number {
-                        return Some(here);
-                    }
-                    let (c1, k1) = to_city[i]?;
-                    let (c2, k2) = between.get(&(source.region, *cargo)).copied().flatten()?;
-                    Some((c1 + c2 + here.0, k1 + k2 + here.1))
-                })
-                .collect();
+            let (delivered, product_rate) = freight.at(region, at)?;
+            let all = &freight.all;
             let cheapest = |from: usize, to: usize, price: &dyn Fn(usize) -> f64| {
                 (from..to)
                     .filter_map(|i| delivered[i].map(|r| (i, r)))
@@ -554,7 +640,7 @@ impl World {
                 lime,
                 lime_price,
                 coal,
-                product_rate: rates[all.len()],
+                product_rate,
                 city: city.clone(),
                 wheel,
             };
