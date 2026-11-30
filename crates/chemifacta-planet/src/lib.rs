@@ -4,6 +4,7 @@
 #![forbid(unsafe_code)]
 
 mod ammonia_site;
+mod coal_ammonia_site;
 mod config;
 mod elec_site;
 mod fertilizer_site;
@@ -17,6 +18,7 @@ mod soap_site;
 mod world;
 
 pub use ammonia_site::*;
+pub use coal_ammonia_site::*;
 pub use config::*;
 pub use elec_site::*;
 pub use fertilizer_site::*;

@@ -3881,6 +3881,16 @@ works.ammonia.replace_button,触媒を入れ替える（%s 銀）
 works.ammonia.replaced,触媒を入れ替えました（%s 銀）。
 works.ammonia.note_nitrogen,窒素は水素の一部を空気で燃やしてつくっています。
 works.ammonia.note_vessel,高圧の容器の寿命と点検の費用は暫定の値です。
+works.ammonia.source,水素の出どころ
+works.ammonia.source.electrolysis,食塩電解
+works.ammonia.source.coal,石炭の合成ガス
+works.ammonia.coke_line,コークス %s t/日
+works.ammonia.steam_coal_line,蒸気をつくる石炭 %s t/日
+works.ammonia.wash_water_line,洗いの水 %s t/日
+works.ammonia.copper_line,銅の液の補給 %s kg/日
+works.reason.no_coke,倉庫にコークスがないため、止まっています。
+works.ammonia.reason.coke_short,コークスが足りないため、つくる量が減っています。
+works.ammonia.reason.causticize_short,ソーダ灰か生石灰が足りないため、つくる量が減っています。
 works.ammonium_sulfate.feed,原料
 works.ammonium_sulfate.rate_liquid,1 日に使う液体アンモニア %s kg
 regional_inventory.ammonia_market.note_buyers,アンモニアの買い手は少ないため、売る量を増やすほど 1 kg あたりの代金は大きく下がります。
@@ -3891,6 +3901,8 @@ location_study.build_ui.notice_ammonia_synthesis,△ 価格と費用は、19 世
 location_study.ammonia_synthesis.dc_line,直流 %s MWh（アンモニア 1 t あたり）
 location_study.ammonia_synthesis.unestimated,アンモニアの費用は、食塩と石炭（水車なら川）を調べるまで見積もれません。
 location_study.build_details.ammonia_synthesis_button,この場所にアンモニア合成工場を建てる
+location_study.build_controls.ammonia_coal,アンモニア（石炭）
+location_study.ammonia_coal.unestimated,アンモニアの費用は、コークスの出どころを調べるまで見積もれません。
 polymer_panel.title,高分子の実験
 polymer_panel.tab.rubber,ゴム
 rubber_panel.op.pour,注ぐ

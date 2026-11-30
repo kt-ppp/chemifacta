@@ -281,6 +281,14 @@ fn interpolate_ln(rows: &[(f64, f64)], t: f64) -> Result<f64, HpError> {
     Ok((v0.ln() + u * (v1.ln() - v0.ln())).exp())
 }
 
+/// The element table, parsed once (the works solve their templates often).
+fn element_table() -> Result<&'static ElementTable, HpError> {
+    static E: OnceLock<Result<ElementTable, HpError>> = OnceLock::new();
+    E.get_or_init(|| ElementTable::builtin().map_err(data_error))
+        .as_ref()
+        .map_err(Clone::clone)
+}
+
 fn total_dry(gas: &Gases) -> f64 {
     gas.total() - gas.water
 }
@@ -372,6 +380,18 @@ impl CokeCharge {
         Ok(out)
     }
 
+    /// `k` times the charge.
+    pub fn scaled(&self, k: f64) -> Self {
+        Self {
+            carbon_mol: self.carbon_mol * k,
+            hydrogen_mol: self.hydrogen_mol * k,
+            oxygen_mol: self.oxygen_mol * k,
+            nitrogen_mol: self.nitrogen_mol * k,
+            sulfur_mol: self.sulfur_mol * k,
+            ash: self.ash.iter().map(|c| scaled_component(c, k)).collect(),
+        }
+    }
+
     fn ash_lot(&self) -> Lot {
         Lot::new(COAL_ASH_RECORD, "", self.ash.clone())
     }
@@ -391,6 +411,17 @@ impl CokeCharge {
         }
         Ok(out)
     }
+}
+
+fn scaled_component(c: &Component, k: f64) -> Component {
+    let mut out = c.clone();
+    match &mut out {
+        Component::Phase { mol, .. } | Component::Chemical { mol, .. } => *mol *= k,
+        Component::Matrix { mass_kg, .. } | Component::Unresolved { mass_kg, .. } => {
+            *mass_kg *= k;
+        }
+    }
+    out
 }
 
 // ---- Generators ----
@@ -526,16 +557,16 @@ pub fn generate(kind: Generator, coke: &CokeCharge, cool_k: f64) -> Result<Gener
         ash_carbon_mol: ash_carbon,
         ash,
     };
-    let elements = ElementTable::builtin().map_err(data_error)?;
-    let mut before = coke.element_mol(&elements)?;
-    add_elements(&mut before, &out.air.element_mol(&elements)?);
-    add_elements(&mut before, &water(fed).element_mol(&elements)?);
-    let mut after = out.gas.amounts.element_mol(&elements)?;
-    add_elements(&mut after, &out.blow_gas.element_mol(&elements)?);
-    add_elements(&mut after, &water(condensate).element_mol(&elements)?);
+    let elements = element_table()?;
+    let mut before = coke.element_mol(elements)?;
+    add_elements(&mut before, &out.air.element_mol(elements)?);
+    add_elements(&mut before, &water(fed).element_mol(elements)?);
+    let mut after = out.gas.amounts.element_mol(elements)?;
+    add_elements(&mut after, &out.blow_gas.element_mol(elements)?);
+    add_elements(&mut after, &water(condensate).element_mol(elements)?);
     add_elements(
         &mut after,
-        &out.ash_lot().element_mol(&elements).map_err(data_error)?,
+        &out.ash_lot().element_mol(elements).map_err(data_error)?,
     );
     for (element, n) in [("H", 2.0 * sulfur), ("S", sulfur)] {
         *after.entry(element.to_owned()).or_insert(0.0) += n;
@@ -700,11 +731,11 @@ pub fn shift(
     let held = saturated_water_mol(total_dry(&hot), cool_k, feed.pressure_pa)?.min(hot.water);
     cooled.water = held;
     let condensate = hot.water - held;
-    let elements = ElementTable::builtin().map_err(data_error)?;
-    let mut before = g.element_mol(&elements)?;
-    add_elements(&mut before, &water(steam).element_mol(&elements)?);
-    let mut after = cooled.element_mol(&elements)?;
-    add_elements(&mut after, &water(condensate).element_mol(&elements)?);
+    let elements = element_table()?;
+    let mut before = g.element_mol(elements)?;
+    add_elements(&mut before, &water(steam).element_mol(elements)?);
+    let mut after = cooled.element_mol(elements)?;
+    add_elements(&mut after, &water(condensate).element_mol(elements)?);
     check_elements(&before, &after, 1e-10, "shift")?;
     Ok(Shifted {
         inlet_k,
@@ -875,16 +906,16 @@ pub fn scrub(
     } else {
         0.0
     };
-    let elements = ElementTable::builtin().map_err(data_error)?;
-    let hydraulic = water_mol * molar_mass_kg("H2O", &elements)? / WATER_KG_PER_M3
+    let elements = element_table()?;
+    let hydraulic = water_mol * molar_mass_kg("H2O", elements)? / WATER_KG_PER_M3
         * (pressure - ATM_PA).max(0.0);
-    let mut before = g.element_mol(&elements)?;
-    add_elements(&mut before, &water(water_mol).element_mol(&elements)?);
-    let mut after = washed.element_mol(&elements)?;
-    add_elements(&mut after, &released.element_mol(&elements)?);
+    let mut before = g.element_mol(elements)?;
+    add_elements(&mut before, &water(water_mol).element_mol(elements)?);
+    let mut after = washed.element_mol(elements)?;
+    add_elements(&mut after, &released.element_mol(elements)?);
     add_elements(
         &mut after,
-        &water(water_out + condensate).element_mol(&elements)?,
+        &water(water_out + condensate).element_mol(elements)?,
     );
     check_elements(&before, &after, 1e-10, "water wash")?;
     Ok(Scrubbed {
@@ -926,19 +957,36 @@ pub fn water_for_residual(
             return Err(refused(Refusal::NotConverged));
         }
     }
-    let mut low = high / 2.0;
     if tries == 0 {
         return Err(refused(Refusal::CompositionRange));
     }
-    for _ in 0..60 {
-        let m = 0.5 * (low + high);
-        if left(m)? > residual {
-            low = m;
+    // Regula falsi (Illinois) in the bracket, on the log of the residual.
+    let excess = |water: f64| -> Result<f64, HpError> { Ok((left(water)? / residual).ln()) };
+    let (mut a, mut b) = (high / 2.0, high);
+    let (mut fa, mut fb) = (excess(a)?, excess(b)?);
+    for _ in 0..80 {
+        if (b - a) <= 1e-13 * b {
+            break;
+        }
+        let mut m = (a * fb - b * fa) / (fb - fa);
+        if !(m > a && m < b) {
+            m = 0.5 * (a + b);
+        }
+        let fm = excess(m)?;
+        if fm.abs() < 1e-12 {
+            return Ok(m);
+        }
+        if fm > 0.0 {
+            a = m;
+            fa = fm;
+            fb *= 0.5;
         } else {
-            high = m;
+            b = m;
+            fb = fm;
+            fa *= 0.5;
         }
     }
-    Ok(high)
+    Ok(b)
 }
 
 // ---- Copper liquor ----
@@ -1129,16 +1177,16 @@ pub fn copper_wash(
         hydrogen_mol: liquor.hydrogen_mol + absorbed.hydrogen,
         nitrogen_mol: liquor.nitrogen_mol + absorbed.nitrogen,
     };
-    let elements = ElementTable::builtin().map_err(data_error)?;
-    let mut before = g.element_mol(&elements)?;
+    let elements = element_table()?;
+    let mut before = g.element_mol(elements)?;
     add_elements(
         &mut before,
-        &liquor.lot()?.element_mol(&elements).map_err(data_error)?,
+        &liquor.lot()?.element_mol(elements).map_err(data_error)?,
     );
-    let mut after = washed.element_mol(&elements)?;
+    let mut after = washed.element_mol(elements)?;
     add_elements(
         &mut after,
-        &out.lot()?.element_mol(&elements).map_err(data_error)?,
+        &out.lot()?.element_mol(elements).map_err(data_error)?,
     );
     check_elements(&before, &after, 1e-10, "copper wash")?;
     Ok(CopperWashed {

@@ -259,6 +259,7 @@ func _build_controls(parent: Node) -> void:
 		View.add_option(route, tr("location_study.build_controls.superphosphate"), "superphosphate")
 		View.add_option(route, tr("location_study.build_controls.ammonium_sulfate"), "ammonium_sulfate")
 		View.add_option(route, tr("location_study.build_controls.ammonia_synthesis"), "ammonia_synthesis")
+		View.add_option(route, tr("location_study.build_controls.ammonia_coal"), "ammonia_coal")
 		View.add_option(route, tr("location_study.build_controls.nitric_retort"), "nitric_retort")
 		View.add_option(route, tr("location_study.build_controls.nitric_oxidation"), "nitric_oxidation")
 	_build_lead_controls(rows)
@@ -492,9 +493,9 @@ func fertilizer_mode() -> bool:
 func caustic_mode() -> bool:
 	return route != null and str(View.value(route)) == "caustic_soda"
 
-## HP1d: 「アンモニア（合成）」.
+## HP1d: 「アンモニア（合成）」; HP1f-1.1: 「アンモニア（石炭）」.
 func ammonia_mode() -> bool:
-	return route != null and str(View.value(route)) == "ammonia_synthesis"
+	return route != null and str(View.value(route)) in ["ammonia_synthesis", "ammonia_coal"]
 
 ## HP1e-2: 「硝酸（硝石のレトルト）」「硝酸（アンモニアの酸化）」.
 func nitric_mode() -> bool:
@@ -1104,6 +1105,7 @@ func request_ammonia_build() -> Dictionary:
 	if design is Dictionary:
 		for key: String in ["kg_per_day", "pressure_atm", "bed_c", "drive"]:
 			request[key] = design[key]
+		request["source"] = str(design.get("source", "electrolysis"))
 	RegionWorkspace.selected = Vector2(float(item.x_m), float(item.z_m))
 	RegionWorkspace.pending_works = request
 	get_tree().change_scene_to_file("res://scenes/region_map.tscn")
@@ -1151,6 +1153,8 @@ func _start_iron(started: int) -> void:
 		begun = SandboxWorkspace.session.call("start_compare_soap_in", RegionWorkspace.session, RegionWorkspace.region, lab)
 	elif caustic_mode():
 		begun = SandboxWorkspace.session.call("start_compare_elec_in", RegionWorkspace.session, RegionWorkspace.region, str(View.value(elec_power)))
+	elif ammonia_mode() and str(View.value(route)) == "ammonia_coal":
+		begun = SandboxWorkspace.session.call("start_compare_coal_ammonia_in", RegionWorkspace.session, RegionWorkspace.region, str(View.value(elec_power)), lab)
 	elif ammonia_mode():
 		begun = SandboxWorkspace.session.call("start_compare_ammonia_in", RegionWorkspace.session, RegionWorkspace.region, str(View.value(elec_power)))
 	elif nitric_mode():
@@ -1261,9 +1265,9 @@ static func iron_stage(view: Dictionary, code: String, unestimated: bool) -> Dic
 			if site.has("water_hardness_mg_l"): item["water_hardness_mg_l"] = float(site.water_hardness_mg_l)
 			# ELEC2d: the estimate's power house, cells and historical band.
 			for key: String in ["power", "cells", "chamber_floor_m2", "dc_mwh_per_t", "dc_kwh_per_day", "head_m", "flow_m3_s", "historical_low_per_t", "historical_high_per_t"]:
-				if code in ["caustic_soda", "ammonia_synthesis"] and site.has(key): item[key] = site[key]
+				if code in ["caustic_soda", "ammonia_synthesis", "ammonia_coal"] and site.has(key): item[key] = site[key]
 			# HP1d: the ammonia works' size, conditions and drive.
-			if code == "ammonia_synthesis" and site.has("ammonia"): item["ammonia"] = site.ammonia
+			if code in ["ammonia_synthesis", "ammonia_coal"] and site.has("ammonia"): item["ammonia"] = site.ammonia
 			# HP1e-2: the nitric works' method, size and towers.
 			if code.begins_with("nitric_") and site.has("nitric"): item["nitric"] = site.nitric
 			var flows := []
@@ -1275,7 +1279,7 @@ static func iron_stage(view: Dictionary, code: String, unestimated: bool) -> Dic
 				best = item.id
 				best_item = item
 		candidates.append(item)
-	return {"candidates": candidates, "best_id": best, "best": best_item if best != null else null, "iron": true, "kiln": code in ["glass", "lime"], "soap": code == "soap", "fertilizer": code in ["superphosphate", "ammonium_sulfate"], "caustic": code == "caustic_soda", "ammonia": code == "ammonia_synthesis", "nitric": code.begins_with("nitric_"), "unestimated_reason": str(view.get("unestimated_reason", "")), "unestimated": unestimated, "blast_c": float(view.get("blast_c", 0.0))}
+	return {"candidates": candidates, "best_id": best, "best": best_item if best != null else null, "iron": true, "kiln": code in ["glass", "lime"], "soap": code == "soap", "fertilizer": code in ["superphosphate", "ammonium_sulfate"], "caustic": code == "caustic_soda", "ammonia": code in ["ammonia_synthesis", "ammonia_coal"], "ammonia_coal": code == "ammonia_coal", "nitric": code.begins_with("nitric_"), "unestimated_reason": str(view.get("unestimated_reason", "")), "unestimated": unestimated, "blast_c": float(view.get("blast_c", 0.0))}
 
 func _best_id(stage: Dictionary) -> int:
 	return int(stage.best_id) if stage.get("best_id") != null else (int(stage.candidates[0].id) if not stage.get("candidates", []).is_empty() else -1)
@@ -1351,7 +1355,7 @@ func _render_stage() -> void:
 			# MET1d-3: the ore or the fuel not analysed; CER1d.1: the sand
 			# (glass) or the limestone (lime); FAT1d: unanalyzed site water; ACID2d-2: feedstock/ovens.
 			elif bool(stage.get("caustic", false)): legend.text = tr("location_study.caustic.unestimated")
-			elif bool(stage.get("ammonia", false)): legend.text = tr("location_study.ammonia_synthesis.unestimated")
+			elif bool(stage.get("ammonia", false)): legend.text = ammonia_unestimated_text(stage)
 			elif bool(stage.get("nitric", false)): legend.text = tr("location_study.nitric.unestimated")
 			elif iron: legend.text = fertilizer_unestimated_text(stage, item) if bool(stage.get("fertilizer", false)) else (tr("location_study.soap.unestimated_water") if bool(stage.get("soap", false)) else (kiln_unestimated_text(item) if bool(stage.get("kiln", false)) else tr("location_study.iron.unestimated")))
 			else: legend.text = _unestimated_legend(stage, tr("location_study.render_stage.legend_unestimated"))
@@ -1393,6 +1397,35 @@ static func caustic_design_text(item: Dictionary) -> String:
 		lines.append(t.call("works.power.head_line") % ["%.1f" % float(item.head_m), "%.3f" % float(item.get("flow_m3_s", 0.0))])
 	return "\n".join(lines)
 
+## Why an ammonia comparison has no cost. TODO(HP1f-1.1): a coal point alone
+## may lack river water or a road; no sentence is decided for that yet.
+static func ammonia_unestimated_text(stage: Dictionary) -> String:
+	if bool(stage.get("ammonia_coal", false)):
+		if str(stage.get("unestimated_reason", "")) != "coke": return ""
+		return str(TranslationServer.translate("location_study.ammonia_coal.unestimated"))
+	return str(TranslationServer.translate("location_study.ammonia_synthesis.unestimated"))
+
+## HP1f-1.1: the coal comparison's works at one tonne a day: the gas's
+## source, its power house (an electric drive's), its coke and boiler coal,
+## its size, conditions and drive.
+static func coal_ammonia_design_text(item: Dictionary) -> String:
+	var design: Dictionary = item.get("ammonia", {})
+	var t := func(key: String) -> String: return str(TranslationServer.translate(key))
+	var lines := PackedStringArray()
+	lines.append("%s %s" % [t.call("works.ammonia.source"), t.call("works.ammonia.source.coal")])
+	var power: Variant = item.get("power")
+	if power is Dictionary:
+		lines.append("%s · %s" % [WorksPanel.engine_name(str(power.engine)), t.call("works.power.rating") % str(int(power.rated_kw))])
+		lines.append(t.call("location_study.ammonia_synthesis.dc_line") % ("%.2f" % float(item.get("dc_mwh_per_t", 0.0))))
+		if item.get("head_m") != null:
+			lines.append(t.call("works.power.head_line") % ["%.1f" % float(item.head_m), "%.3f" % float(item.get("flow_m3_s", 0.0))])
+	lines.append(t.call("works.ammonia.rate") % Bar.mass_number(float(design.get("kg_per_day", 0.0))))
+	lines.append(t.call("works.ammonia.coke_line") % WorksPanel.tonnes(float(design.get("coke_t_per_day", 0.0))))
+	lines.append(t.call("works.ammonia.steam_coal_line") % WorksPanel.tonnes(float(design.get("steam_coal_t_per_day", 0.0))))
+	lines.append("%s · %s" % [t.call("works.ammonia.pressure") % str(int(design.get("pressure_atm", 0))), t.call("works.ammonia.temperature") % int(design.get("bed_c", 0))])
+	lines.append("%s %s" % [t.call("works.ammonia.drive"), t.call(WorksPanel.DRIVE_KEYS[str(design.get("drive", "steam"))])])
+	return "\n".join(lines)
+
 ## HP1d: the estimate's engine, cells, chamber and direct current per tonne of
 ## ammonia (as the electrolysis works'), then the ammonia works' size,
 ## conditions and drive, in the build forms' words.
@@ -1400,6 +1433,7 @@ static func ammonia_design_text(item: Dictionary) -> String:
 	var power: Variant = item.get("power")
 	var cells: Variant = item.get("cells")
 	var design: Variant = item.get("ammonia")
+	if design is Dictionary and str((design as Dictionary).get("source", "")) == "coal": return coal_ammonia_design_text(item)
 	if not power is Dictionary or not cells is Dictionary or not design is Dictionary: return ""
 	var t := func(key: String) -> String: return str(TranslationServer.translate(key))
 	var lines := PackedStringArray()
@@ -1469,7 +1503,7 @@ func _render_recovery_note(stage: Dictionary, item: Dictionary) -> void:
 	if bool(stage.get("ammonia", false)):
 		# HP1d: why there is no cost.
 		if not item.is_empty() and item.get("unestimated", false):
-			recovery_note.text = tr("location_study.ammonia_synthesis.unestimated")
+			recovery_note.text = ammonia_unestimated_text(stage)
 		recovery_note.visible = not recovery_note.text.is_empty()
 		return
 	if bool(stage.get("iron", false)):
@@ -1540,6 +1574,7 @@ func _route_name(item: Dictionary) -> String:
 	if code == "soap": return tr("location_study.build_controls.soap")
 	if code == "caustic_soda": return tr("location_study.build_controls.caustic_soda")
 	if code == "ammonia_synthesis": return tr("location_study.build_controls.ammonia_synthesis")
+	if code == "ammonia_coal": return tr("location_study.build_controls.ammonia_coal")
 	if code == "nitric_retort": return tr("location_study.build_controls.nitric_retort")
 	if code == "nitric_oxidation": return tr("location_study.build_controls.nitric_oxidation")
 	if code == "superphosphate": return tr("location_study.build_controls.superphosphate")

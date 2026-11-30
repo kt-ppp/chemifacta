@@ -371,22 +371,13 @@ fn solve_template(conditions: PlantConditions) -> Result<PlantTemplate, HpError>
             makeup: MakeupPoint::BeforeSeparator,
         },
     )?;
-    // The purge's wash: the gas keeps this share of ammonia and leaves
-    // saturated with water at the loop pressure.
-    let purge = state.purge;
-    let others = purge.total() - purge.ammonia - purge.water;
-    let y = p.purge_residual_ammonia_fraction;
-    let kept_ammonia = (y / (1.0 - y) * others).min(purge.ammonia);
-    let mut vent = purge;
-    vent.ammonia = kept_ammonia;
-    vent.water = saturated_water_mol(others + kept_ammonia, water_k, pressure)?;
-    let washed_ammonia = purge.ammonia - kept_ammonia;
     let elements = ElementTable::builtin().map_err(data_error)?;
-    let share = p.ammonia_water_mass_fraction;
-    let water_water = washed_ammonia * molar_mass_kg("NH3", &elements)? * (1.0 - share)
-        / share
-        / molar_mass_kg("H2O", &elements)?;
-    let scrub_water = water_water + vent.water - purge.water;
+    let PurgeWash {
+        vent,
+        washed_ammonia_mol: washed_ammonia,
+        ammonia_water_water_mol: water_water,
+        scrub_water_mol: scrub_water,
+    } = wash_purge(state.purge, water_k, pressure, &elements)?;
     let template = PlantTemplate {
         conditions,
         washed_water_mol: held,
@@ -417,6 +408,44 @@ fn solve_template(conditions: PlantConditions) -> Result<PlantTemplate, HpError>
     };
     balance(&template, &washed.amounts, &elements)?;
     Ok(template)
+}
+
+/// The purge after its wash, the ammonia washed out of it, the ammonia
+/// water's water and the river water the scrubber takes.
+pub(super) struct PurgeWash {
+    pub vent: Gases,
+    pub washed_ammonia_mol: f64,
+    pub ammonia_water_water_mol: f64,
+    pub scrub_water_mol: f64,
+}
+
+/// The purge's wash: the gas keeps a set share of ammonia and leaves
+/// saturated with water at the loop pressure.
+pub(super) fn wash_purge(
+    purge: Gases,
+    water_k: f64,
+    pressure: f64,
+    elements: &ElementTable,
+) -> Result<PurgeWash, HpError> {
+    let p = plant_params()?;
+    let others = purge.total() - purge.ammonia - purge.water;
+    let y = p.purge_residual_ammonia_fraction;
+    let kept_ammonia = (y / (1.0 - y) * others).min(purge.ammonia);
+    let mut vent = purge;
+    vent.ammonia = kept_ammonia;
+    vent.water = saturated_water_mol(others + kept_ammonia, water_k, pressure)?;
+    let washed_ammonia = purge.ammonia - kept_ammonia;
+    let share = p.ammonia_water_mass_fraction;
+    let water_water = washed_ammonia * molar_mass_kg("NH3", elements)? * (1.0 - share)
+        / share
+        / molar_mass_kg("H2O", elements)?;
+    let scrub_water = water_water + vent.water - purge.water;
+    Ok(PurgeWash {
+        vent,
+        washed_ammonia_mol: washed_ammonia,
+        ammonia_water_water_mol: water_water,
+        scrub_water_mol: scrub_water,
+    })
 }
 
 /// Elements: the washed gas, the air and the scrubber's water against all

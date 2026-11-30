@@ -281,7 +281,7 @@ pub(super) fn salt_lot(stock: &Stock) -> Result<Lot> {
     reagent_lot_from_stock(stock, "material.salt", "salt", false)
 }
 
-fn soap_soda_lot(stock: &Stock) -> Result<Lot> {
+pub(super) fn soap_soda_lot(stock: &Stock) -> Result<Lot> {
     reagent_lot_from_stock(stock, MATERIAL_SODA_ASH, "soda-ash", true)
 }
 
@@ -575,7 +575,7 @@ impl RegionalIndustry {
         self.take_product_depot(SALT_CARGO, salt_lot, draw, share)
     }
 
-    fn soap_soda_draw(
+    pub(super) fn soap_soda_draw(
         &self,
         kg: f64,
         road: &mut Haul,
