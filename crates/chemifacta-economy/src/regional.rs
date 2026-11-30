@@ -2,6 +2,7 @@
 //! M11 inventories are freight mass proxies for the exact chemical lots here.
 //! Capacity/staffing are explicit engineering estimates, separate from chemistry.
 mod brine;
+mod chamber_nox;
 mod salt;
 pub use brine::{AnalyzedBrine, analyzed_brine_design, design_from_knowledge};
 pub use salt::{
@@ -686,6 +687,11 @@ pub struct Factory {
     /// nitre cake (MET1a decision 1). Omitted when false.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub keep_cinder: bool,
+    /// HP1e-2: a lead chamber takes its nitrogen oxides from ammonia burnt
+    /// on a gauze (「アンモニアの酸化ガス」) instead of its nitre pot.
+    /// Omitted when false.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub ammonia_nox: bool,
     pub produced_days: u64,
     pub enabled: bool,
     settings: [f64; 11],
@@ -792,6 +798,7 @@ struct CachedProcess {
     brine_purification: Option<chemifacta_process::brine_purification::BrinePurificationDesign>,
     ammonia_recovery_conditions: Option<RecoveryConditions>,
     lead_chamber: Option<LeadChamberDesign>,
+    ammonia_nox: bool,
     saltworks: Option<SaltworksDesign>,
     salt_feed: Option<chemifacta_process::soda::SaltFeedDesign>,
     heat_gj_per_day: f64,
@@ -852,6 +859,30 @@ impl SolvedDesign {
             lead_chamber: Some(plan),
             saltworks: None,
         })
+    }
+    /// HP1e-2: the lead chamber with an ammonia burner in place of its
+    /// nitre pot (`chamber_nox`).
+    fn with_ammonia_nox(mut self) -> Result<Self> {
+        let model = lead_chamber_model()?;
+        self.loads = chamber_nox::ammonia_nox_loads(model, &self.loads)?;
+        let mut grouped: BTreeMap<Material, chemifacta_industry::Demand> = BTreeMap::new();
+        for load in &self.loads {
+            if !load.transport_required || load.mass_kg_per_t_product == 0.0 {
+                continue;
+            }
+            let material = self.classify(load)?;
+            let demand = grouped
+                .entry(material)
+                .or_insert(chemifacta_industry::Demand {
+                    material,
+                    mass_kg_per_t: 0.0,
+                    boundary_ports: Vec::new(),
+                });
+            demand.mass_kg_per_t += load.mass_kg_per_t_product;
+            demand.boundary_ports.push(load.port.clone());
+        }
+        self.demands = grouped.into_values().collect();
+        Ok(self)
     }
     /// SALT1b-2: a saltworks of `size` (its scale) at its design.
     fn saltworks(design: &SaltworksDesign, size: FactorySize) -> Result<Self> {
@@ -924,7 +955,14 @@ impl Factory {
             &self.saltworks,
         ) {
             (Some(route), None, None) => SolvedDesign::soda(route, self.soda_settings()),
-            (None, Some(design), None) => SolvedDesign::lead_chamber(design),
+            (None, Some(design), None) => {
+                let plan = SolvedDesign::lead_chamber(design)?;
+                if self.ammonia_nox {
+                    plan.with_ammonia_nox()
+                } else {
+                    Ok(plan)
+                }
+            }
             (None, None, Some(design)) if self.method == FactoryMethod::Saltworks => {
                 SolvedDesign::saltworks(design, self.size)
             }
@@ -944,6 +982,7 @@ impl Factory {
             && cache.brine_purification == self.brine_purification
             && cache.ammonia_recovery_conditions == self.ammonia_recovery_conditions
             && cache.lead_chamber == self.lead_chamber
+            && cache.ammonia_nox == self.ammonia_nox
             && cache.saltworks == self.saltworks
             && cache.salt_feed == self.salt_feed
         {
@@ -1000,6 +1039,7 @@ impl Factory {
             brine_purification: self.brine_purification.clone(),
             ammonia_recovery_conditions: self.ammonia_recovery_conditions,
             lead_chamber: self.lead_chamber,
+            ammonia_nox: self.ammonia_nox,
             saltworks: self.saltworks.clone(),
             salt_feed: self.salt_feed.clone(),
             heat_gj_per_day: plan.external_heating_gj_per_t * self.product_kg_per_day / 1000.0,
@@ -1315,6 +1355,10 @@ pub struct RegionalIndustry {
     /// by coke-oven gas scrubbers (remaining NH3 is fixed NH4+ needing lime).
     #[serde(default, skip_serializing_if = "is_zero_f64")]
     liquor_free_nh3_mol: f64,
+    /// HP1e-2: the standing order of soda nitre into the warehouse
+    /// (「硝石（都市の商人から買う）」). Omitted when none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    nitre_order: Option<works::NitreOrder>,
     /// PET1b: boreholes, oil wells and pits on organic beds, and what they
     /// hold. Omitted until the first rig or pit.
     #[serde(default, skip_serializing_if = "PetroleumWorks::is_unused")]
@@ -1444,6 +1488,9 @@ pub enum IdleReason {
     Funds,
     /// OPS1: resumed by the player; the crew is still being reassembled.
     Reassembling,
+    /// HP1e-2: a lead chamber on ammonia found no liquid ammonia in the
+    /// warehouse.
+    WarehouseAmmonia,
 }
 /// One feed port of a factory on a day.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -1754,6 +1801,7 @@ impl RegionalIndustry {
             carbonized: Default::default(),
             glass_grades: BTreeMap::new(),
             liquor_free_nh3_mol: 0.0,
+            nitre_order: None,
             day_flows: transport::DayFlows::default(),
             public_cache: transport::PublicCache::default(),
         };
@@ -2937,7 +2985,7 @@ impl RegionalIndustry {
         let Some(feed) = factory
             .feeds
             .iter()
-            .find(|f| f.material == Material::SulfuricAcid)
+            .find(|f| f.material == Material::SulfuricAcid && !factory.retired_pot_feed(f))
         else {
             return Ok(None);
         };
@@ -3596,6 +3644,7 @@ impl RegionalIndustry {
                 outputs: quote.outputs,
                 byproducts: Stock::default(),
                 keep_cinder: false,
+                ammonia_nox: false,
                 produced_days: 0,
                 enabled: true,
                 settings: stored(&quote.settings),
@@ -3748,6 +3797,78 @@ impl RegionalIndustry {
             "only a pyrite-fired lead chamber has cinder",
         )?;
         f.keep_cinder = keep;
+        Ok(())
+    }
+    /// HP1e-2 「窒素の酸化物」: take a lead chamber's nitrogen oxides from
+    /// ammonia (`ammonia`) or from its nitre pot. Applies from the next
+    /// day's run. The pot's nitre and acid ports are retired (their stocks
+    /// stay with the works) or restored; the steam water, the cake and the
+    /// exit gas follow the boundary (`chamber_nox`).
+    pub fn set_lead_chamber_ammonia(&mut self, id: u64, ammonia: bool) -> Result<()> {
+        let costs = bundled_costs()?;
+        let mut f = self
+            .factories
+            .get(&id)
+            .ok_or_else(|| error("missing factory"))?
+            .clone();
+        ensure(
+            f.lead_chamber.is_some(),
+            "only a lead chamber has a nitre pot",
+        )?;
+        if f.ammonia_nox == ammonia {
+            return Ok(());
+        }
+        let share = |f: &Factory| -> Result<u64> {
+            let mut silver = disposal_cost(&f.outputs, costs)?;
+            for feed in &f.feeds {
+                if feed.daily_stock.entries().is_empty() {
+                    continue;
+                }
+                silver = silver
+                    .checked_add(purchase_cost(feed, costs)?)
+                    .and_then(|v| v.checked_add(feed.route.cost_microcredits.div_ceil(1_000_000)))
+                    .ok_or_else(|| error("operating cost overflow"))?;
+            }
+            Ok(silver)
+        };
+        let before = share(&f)?;
+        f.ammonia_nox = ammonia;
+        f.process_cache = ProcessCache::default();
+        let plan = f.solved()?;
+        for feed in &mut f.feeds {
+            let load = plan
+                .loads
+                .iter()
+                .find(|l| l.incoming && l.transport_required && l.port == feed.port);
+            feed.daily_stock = match load {
+                Some(load) => load_stock(load, f.product_kg_per_day)?,
+                None => Stock::default(),
+            };
+            if load.is_some() {
+                let mut request = feed.route.request.clone();
+                request.amount = FreightGrams(
+                    u64::try_from(mass(&feed.daily_stock)?.div_ceil(1_000_000)).map_err(error)?,
+                );
+                feed.route = self
+                    .logistics
+                    .network()
+                    .route(self.logistics.catalog(), &request)?;
+            }
+        }
+        let mut outputs = BTreeMap::new();
+        for load in plan.loads.iter().filter(|l| !l.incoming) {
+            let stock = load_stock(load, f.product_kg_per_day)?;
+            if mass(&stock)? > 0 {
+                outputs.insert(load.port.clone(), stock);
+            }
+        }
+        f.outputs = outputs;
+        let after = share(&f)?;
+        f.operating_silver_per_day = f
+            .operating_silver_per_day
+            .saturating_sub(before)
+            .saturating_add(after);
+        self.factories.insert(id, f);
         Ok(())
     }
     /// MET1c: kept pyrites cinder in the depot, µg (the ledger's unit).
@@ -4346,6 +4467,33 @@ impl RegionalIndustry {
                     ));
                 }
             }
+            // HP1e-2: a lead chamber on ammonia needs its day's ammonia
+            // from the warehouse (and pays its road freight and burner).
+            let chamber_draw = if factory.ammonia_nox && !reassembling && ready {
+                self.plan_chamber_ammonia(region, &process.external_inputs, factory.position)?
+            } else {
+                None
+            };
+            let ammonia_short =
+                factory.ammonia_nox && !reassembling && ready && chamber_draw.is_none();
+            if let Some(draw) = &chamber_draw {
+                for (category, silver, label) in [
+                    (
+                        LedgerCategory::Transport,
+                        draw.transport,
+                        crate::saved::LEDGER_TRANSPORT,
+                    ),
+                    (
+                        LedgerCategory::Upkeep,
+                        draw.burner,
+                        crate::saved::LEDGER_UPKEEP,
+                    ),
+                ] {
+                    if silver > 0 {
+                        operating.push((category, silver, label.into()));
+                    }
+                }
+            }
             let running_cost = operating.iter().map(|(_, v, _)| *v).sum::<u64>();
             let factory_labor = factory
                 .crew_count
@@ -4353,7 +4501,11 @@ impl RegionalIndustry {
                 .ok_or_else(|| error("labor overflow"))?;
             let wages_paid;
             let idle;
-            if !reassembling && ready && running_cost.saturating_add(factory_labor) <= funds {
+            if !reassembling
+                && ready
+                && !ammonia_short
+                && running_cost.saturating_add(factory_labor) <= funds
+            {
                 for feed in &mut factory.feeds {
                     subtract(&mut feed.stock, &feed.daily_stock)?;
                 }
@@ -4382,6 +4534,9 @@ impl RegionalIndustry {
                     }
                 }
                 merge(&mut self.external_inputs, &process.external_inputs)?;
+                if let Some(draw) = &chamber_draw {
+                    self.take_chamber_ammonia(&factory, draw, next_day, &mut emissions)?;
+                }
                 if let Some((extract, abs_next, _)) = hcl_absorber_plan.as_ref() {
                     if let Some((water_node, liters)) = extract {
                         let water_stock = self.environment.extract_water(*water_node, *liters)?;
@@ -4477,12 +4632,14 @@ impl RegionalIndustry {
                 // its wages when the silver covers them. A factory whose feeds
                 // are ready but whose running costs and wages are not covered
                 // stops without wages (M14), as does an unpaid waiting crew.
-                wages_paid = (reassembling || !ready) && factory_labor <= funds;
+                wages_paid = (reassembling || !ready || ammonia_short) && factory_labor <= funds;
                 if wages_paid {
                     funds -= factory_labor;
                     factory.status = FactoryStatus::Waiting;
                     idle = Some(if reassembling {
                         IdleReason::Reassembling
+                    } else if ammonia_short {
+                        IdleReason::WarehouseAmmonia
                     } else {
                         IdleReason::Feeds
                     });
@@ -5597,6 +5754,7 @@ impl RegionalIndustry {
         factory
             .feeds
             .iter()
+            .filter(|f| !factory.retired_pot_feed(f))
             .map(|f| Ok((f.port.clone(), f.material, self.feed_supply(f, acid)?)))
             .collect()
     }
@@ -6601,10 +6759,16 @@ impl RegionalIndustry {
                     .all(|r| r.is_valid() && r.day <= self.day),
                 "factory merchant purchases",
             )?;
+            ensure(
+                !f.ammonia_nox || f.lead_chamber.is_some(),
+                "ammonia burner without a lead chamber",
+            )?;
             for feed in &f.feeds {
                 if feed.daily_stock.entries().is_empty() {
                     ensure(
-                        f.brine_purification.is_some() || f.saltworks.is_some(),
+                        f.brine_purification.is_some()
+                            || f.saltworks.is_some()
+                            || f.lead_chamber.is_some(),
                         "retired port without migration",
                     )?;
                     continue;
@@ -7740,6 +7904,7 @@ mod integration_boundaries {
             outputs: BTreeMap::new(),
             byproducts: Stock::default(),
             keep_cinder: false,
+            ammonia_nox: false,
             produced_days: 0,
             enabled: true,
             settings: stored(&SodaSettings::default()),

@@ -23,10 +23,14 @@ use chemifacta_core::{
     element::ElementTable,
     metallurgy::lot::{Component, Lot},
     nitric::{
-        GasLot, Mixture, NitreCake, NitricAcidSolution, NitricError, Refusal, SodaLiquor,
-        SodaNitre, Species, SulfuricAcid,
+        GasLot, Mixture, NitricAcidSolution, NitricError, Refusal, SodaLiquor, SodaNitre, Species,
+        SulfuricAcid,
         absorption::{self, SodaInput, SodaResult, TowerInput, TowerResult},
-        density, molar_mass_kg,
+        density,
+        lots::{
+            self, cake_lot, liquor_lot, lot_of, nitre_lot, nitric_lot, sulfuric_lot, water_lot,
+        },
+        molar_mass_kg,
         oxidation::{self, OxidationInput, OxidationResult},
         params::{HP1E_SOURCE, params},
         retort::{self, RetortInput, RetortResult},
@@ -66,12 +70,11 @@ pub const FREE_ACID_FRACTION: &str = "nitric-free-acid-fraction";
 pub const DENSITY_FRACTION: &str = "nitric-density-fraction";
 
 /// Lot materials of the bench.
-const NITRE_MATERIAL: &str = "material.dried_soda_nitre";
-const SULFURIC_MATERIAL: &str = "material.sulfuric_acid";
-const NITRIC_MATERIAL: &str = "material.nitric_acid";
-const CAKE_MATERIAL: &str = "material.nitre_cake";
-const LIQUOR_MATERIAL: &str = "material.nitrite_nitrate_liquor";
-const WATER_MATERIAL: &str = "species.legacy_001";
+const NITRE_MATERIAL: &str = lots::NITRE_MATERIAL;
+const SULFURIC_MATERIAL: &str = lots::SULFURIC_ACID_MATERIAL;
+const NITRIC_MATERIAL: &str = lots::NITRIC_ACID_MATERIAL;
+const CAKE_MATERIAL: &str = lots::NITRE_CAKE_MATERIAL;
+const WATER_MATERIAL: &str = lots::WATER_RECORD;
 const SODA_MATERIAL: &str = "species.legacy_027";
 
 /// [provisional] NO2 mole fraction from which the brown colour is seen.
@@ -220,101 +223,6 @@ pub fn refusal_code(error: &LabError) -> Option<String> {
         LabError::Invalid(m) => m.strip_prefix("nitric:").map(str::to_owned),
         _ => None,
     }
-}
-
-/// A lot of definite chemicals; amounts of zero are left out.
-fn lot_of(material: &str, parts: &[(&str, &str, &str, f64)]) -> Lot {
-    Lot::new(
-        material,
-        "",
-        parts
-            .iter()
-            .filter(|p| p.3 > 0.0)
-            .map(|(record, formula, phase, mol)| Component::Chemical {
-                record: (*record).into(),
-                formula: (*formula).into(),
-                phase: (*phase).into(),
-                mol: *mol,
-            })
-            .collect(),
-    )
-}
-
-fn water_lot(mol: f64) -> Lot {
-    lot_of(WATER_MATERIAL, &[("species.legacy_001", "H2O", "l", mol)])
-}
-
-fn nitre_lot(n: &SodaNitre) -> Lot {
-    lot_of(
-        NITRE_MATERIAL,
-        &[
-            ("species.legacy_070", "NaNO3", "s", n.sodium_nitrate),
-            ("species.legacy_001", "H2O", "l", n.water),
-            ("species.legacy_036", "Na2SO4", "s", n.sodium_sulfate),
-        ],
-    )
-}
-
-fn sulfuric_lot(a: &SulfuricAcid) -> Lot {
-    lot_of(
-        SULFURIC_MATERIAL,
-        &[
-            ("species.legacy_047", "H2SO4", "l", a.sulfuric_acid),
-            ("species.legacy_001", "H2O", "l", a.water),
-        ],
-    )
-}
-
-fn nitric_lot(a: &NitricAcidSolution) -> Lot {
-    lot_of(
-        NITRIC_MATERIAL,
-        &[
-            ("species.legacy_069", "HNO3", "l", a.nitric_acid),
-            ("species.legacy_001", "H2O", "l", a.water),
-        ],
-    )
-}
-
-fn cake_lot(c: &NitreCake) -> Lot {
-    lot_of(
-        CAKE_MATERIAL,
-        &[
-            (
-                "species.legacy_046",
-                "NaHSO4",
-                "s",
-                c.sodium_hydrogen_sulfate,
-            ),
-            ("species.legacy_036", "Na2SO4", "s", c.sodium_sulfate),
-            ("species.legacy_047", "H2SO4", "l", c.sulfuric_acid),
-            ("species.legacy_070", "NaNO3", "s", c.sodium_nitrate),
-        ],
-    )
-}
-
-fn liquor_lot(l: &SodaLiquor) -> Lot {
-    lot_of(
-        LIQUOR_MATERIAL,
-        &[
-            ("species.legacy_027", "Na2CO3", "aq", l.sodium_carbonate),
-            ("substance.sodium_nitrite", "NaNO2", "aq", l.sodium_nitrite),
-            ("species.legacy_070", "NaNO3", "aq", l.sodium_nitrate),
-            ("species.legacy_001", "H2O", "l", l.water),
-        ],
-    )
-}
-
-/// Moles of `formula` in a lot of definite chemicals.
-fn mol(lot: &Lot, formula: &str) -> f64 {
-    lot.components
-        .iter()
-        .map(|c| match c {
-            Component::Chemical {
-                formula: f, mol, ..
-            } if f == formula => *mol,
-            _ => 0.0,
-        })
-        .sum()
 }
 
 /// The lot must be of `material` and hold only the listed formulas.
@@ -578,13 +486,13 @@ impl Lab {
                 only(&liquid, SULFURIC_MATERIAL, &["H2SO4", "H2O"])?;
                 let input = RetortInput {
                     nitre: SodaNitre {
-                        sodium_nitrate: mol(&solid, "NaNO3"),
-                        water: mol(&solid, "H2O"),
-                        sodium_sulfate: mol(&solid, "Na2SO4"),
+                        sodium_nitrate: lots::formula_mol(&solid, "NaNO3"),
+                        water: lots::formula_mol(&solid, "H2O"),
+                        sodium_sulfate: lots::formula_mol(&solid, "Na2SO4"),
                     },
                     acid: SulfuricAcid {
-                        sulfuric_acid: mol(&liquid, "H2SO4"),
-                        water: mol(&liquid, "H2O"),
+                        sulfuric_acid: lots::formula_mol(&liquid, "H2SO4"),
+                        water: lots::formula_mol(&liquid, "H2O"),
                     },
                     charge_k: b.ambient_temperature_k,
                     pot_k: *pot_temperature_k,
@@ -682,8 +590,8 @@ impl Lab {
                         secondary_air_mol: *air_mol,
                         towers: *bottles,
                         absorbent: NitricAcidSolution {
-                            nitric_acid: mol(&liquid, "HNO3"),
-                            water: mol(&liquid, "H2O"),
+                            nitric_acid: lots::formula_mol(&liquid, "HNO3"),
+                            water: lots::formula_mol(&liquid, "H2O"),
                         },
                         water_k: *water_temperature_k,
                     },
@@ -735,8 +643,8 @@ impl Lab {
                     &SodaInput {
                         gas: jar,
                         liquor: SodaLiquor {
-                            sodium_carbonate: mol(&ash, "Na2CO3"),
-                            water: mol(&liquid, "H2O"),
+                            sodium_carbonate: lots::formula_mol(&ash, "Na2CO3"),
+                            water: lots::formula_mol(&liquid, "H2O"),
                             ..Default::default()
                         },
                         liquor_k: *temperature_k,
@@ -798,8 +706,8 @@ impl Lab {
                     match lot.material.as_str() {
                         NITRIC_MATERIAL => NitricObservation::Acid {
                             fumes: NitricAcidSolution {
-                                nitric_acid: mol(lot, "HNO3"),
-                                water: mol(lot, "H2O"),
+                                nitric_acid: lots::formula_mol(lot, "HNO3"),
+                                water: lots::formula_mol(lot, "H2O"),
                             }
                             .mass_fraction(e)
                             .map_err(nitric)?
@@ -925,7 +833,10 @@ impl Lab {
             return Err(bench_refusal("sample_measure"));
         }
         let sample = take_kg(b, lot, sample_kg, e)?;
-        let equivalents: f64 = acids.iter().map(|(f, h)| h * mol(&sample, f)).sum();
+        let equivalents: f64 = acids
+            .iter()
+            .map(|(f, h)| h * lots::formula_mol(&sample, f))
+            .sum();
         let equivalent_kg = molar_mass_kg(reported, e).map_err(nitric)? / per_equivalent;
         let concentration = p.instruments.titrant_concentration_mol_per_m3;
         let volume = equivalents / concentration;
@@ -986,8 +897,8 @@ impl Lab {
             return Err(bench_refusal("not_nitric_acid"));
         }
         let fraction = NitricAcidSolution {
-            nitric_acid: mol(held, "HNO3"),
-            water: mol(held, "H2O"),
+            nitric_acid: lots::formula_mol(held, "HNO3"),
+            water: lots::formula_mol(held, "H2O"),
         }
         .mass_fraction(e)
         .map_err(nitric)?;

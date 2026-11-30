@@ -7,7 +7,9 @@
 //! order, each lot paid the integral over its own part of the curve
 //! (decision 6), and the economy records the day's total. The settings are
 //! captured in the save by one replayed command (`adopt_chemical_markets`):
-//! when a new game starts, or on an older save's next day.
+//! when a new game starts, or on an older save's next day. HP1e-2 adds a
+//! nitric acid market of the same form, captured at a save's first nitric
+//! acid works (`adopt_nitric_market`); no works buys from it.
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
@@ -18,6 +20,28 @@ use crate::{
 };
 
 const DATA: &str = include_str!("../../../data/economy/chemical-markets.toml");
+const NITRIC_DATA: &str = include_str!("../../../data/economy/nitric-market.toml");
+
+/// The nitric acid market's component (as in the economy's market views).
+pub const NITRIC_COMPONENT: &str = "HNO3";
+
+/// The settings of data/economy/nitric-market.toml.
+pub fn bundled_nitric_settings() -> Result<ChemicalSettings, EconomyError> {
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct File {
+        schema_version: u32,
+        classification: String,
+        nitric_acid: ChemicalSettings,
+    }
+    let file: File = toml::from_str(NITRIC_DATA)?;
+    require(
+        file.schema_version == 1 && file.classification == "provisional",
+        "unknown nitric acid market data",
+    )?;
+    file.nitric_acid.validate()?;
+    Ok(file.nitric_acid)
+}
 
 /// The merchant chemicals priced by these markets.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -257,6 +281,16 @@ impl ChemicalRegion {
     }
 }
 
+/// HP1e-2: the nitric acid market of a save.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct NitricMarket {
+    settings: ChemicalSettings,
+    adopted_day: u64,
+    /// By planet region.
+    regions: BTreeMap<u32, ChemicalDay>,
+}
+
 /// The merchant chemical markets of a save (inside the founding market's
 /// state; absent until `adopt_chemical_markets`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -266,6 +300,9 @@ pub(crate) struct ChemicalMarkets {
     adopted_day: u64,
     /// City markets by planet region (1 = the founding city).
     regions: BTreeMap<u32, ChemicalRegion>,
+    /// HP1e-2: absent until the first nitric acid works.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    nitric: Option<NitricMarket>,
 }
 
 pub(crate) fn markets(data: &SaveData) -> Option<&ChemicalMarkets> {
@@ -388,6 +425,7 @@ pub(crate) fn adopt(
         settings,
         adopted_day,
         regions,
+        nitric: None,
     });
     Ok(())
 }
@@ -420,6 +458,110 @@ pub(crate) fn open_city(
         city.day_mut(chemical).incumbent_utilization_previous_day = curve.utilization(0.0);
     }
     all.regions.insert(region, city);
+    if let Some(nitric) = &mut all.nitric {
+        let curve = nitric.settings.in_city(value).curve;
+        nitric.regions.insert(
+            region,
+            ChemicalDay {
+                incumbent_utilization_previous_day: curve.utilization(0.0),
+                ..ChemicalDay::default()
+            },
+        );
+    }
+    Ok(())
+}
+
+/// HP1e-2: start the nitric acid market in every city of the merchant
+/// markets (its freight is the city's acid freight).
+pub(crate) fn adopt_nitric(
+    data: &mut SaveData,
+    settings: ChemicalSettings,
+) -> Result<(), EconomyError> {
+    settings.validate()?;
+    let adopted_day = data.state.day;
+    let all = markets_mut(data)
+        .filter(|m| m.nitric.is_none())
+        .ok_or_else(|| {
+            EconomyError::Invalid("the nitric acid market needs the merchant markets".into())
+        })?;
+    let regions = all
+        .regions
+        .iter()
+        .map(|(&region, city)| {
+            let curve = settings.in_city(city.acid_freight_per_kg).curve;
+            (
+                region,
+                ChemicalDay {
+                    incumbent_utilization_previous_day: curve.utilization(0.0),
+                    ..ChemicalDay::default()
+                },
+            )
+        })
+        .collect();
+    all.nitric = Some(NitricMarket {
+        settings,
+        adopted_day,
+        regions,
+    });
+    Ok(())
+}
+
+pub(crate) fn nitric_started(data: &SaveData) -> bool {
+    markets(data).is_some_and(|m| m.nitric.is_some())
+}
+
+/// One city's nitric acid market as it stands.
+fn nitric_standing(data: &SaveData, region: u32) -> Option<(Standing, &ChemicalDay)> {
+    let all = markets(data)?;
+    let city = all.regions.get(&region)?;
+    let nitric = all.nitric.as_ref()?;
+    let prices = nitric.settings.in_city(city.acid_freight_per_kg);
+    let (population, multiplier) = crate::market::city_population(data, region, NITRIC_COMPONENT)?;
+    let days = data.config.market.as_ref()?.days_per_year as f64;
+    Some((
+        Standing {
+            p0: prices.p0,
+            outside: prices.outside,
+            curve: prices.curve,
+            demand: population as f64 * nitric.settings.kg_per_person_year * multiplier / days,
+        },
+        nitric.regions.get(&region)?,
+    ))
+}
+
+/// The reference price in `region` and the mean price per P0 of selling
+/// `quantity` kg of pure HNO3 after today's sales.
+pub(crate) fn nitric_sale(
+    data: &SaveData,
+    region: u32,
+    quantity: f64,
+) -> Result<Option<(f64, f64)>, EconomyError> {
+    let Some((standing, day)) = nitric_standing(data, region) else {
+        return Ok(None);
+    };
+    require(
+        quantity.is_finite() && quantity >= 0.0,
+        "invalid merchant market quantity",
+    )?;
+    let u = day.sold_today_kg / standing.demand;
+    let mean = standing.curve.mean(u, u + quantity / standing.demand)?;
+    Ok(Some((standing.p0, mean)))
+}
+
+/// A sale of `quantity` kg of pure HNO3, taken by the city's buyers.
+pub(crate) fn record_nitric_sale(
+    data: &mut SaveData,
+    region: u32,
+    quantity: f64,
+) -> Result<(), EconomyError> {
+    let day = markets_mut(data)
+        .and_then(|m| m.nitric.as_mut())
+        .and_then(|n| n.regions.get_mut(&region))
+        .ok_or_else(|| {
+            EconomyError::Invalid(format!("no nitric acid market in region {region}"))
+        })?;
+    day.consumed_kg += quantity;
+    day.sold_today_kg += quantity;
     Ok(())
 }
 
@@ -523,6 +665,19 @@ pub(crate) fn close_day(data: &mut SaveData, region: u32) {
             let net = sold(data, region, chemical).0 - kg(day.bought_today_ug);
             *slot = Some(standing.curve.utilization(net / standing.demand));
         }
+    }
+    let nitric = nitric_standing(data, region).map(|(standing, day)| {
+        standing
+            .curve
+            .utilization(day.sold_today_kg / standing.demand)
+    });
+    if let Some(value) = nitric
+        && let Some(day) = markets_mut(data)
+            .and_then(|m| m.nitric.as_mut())
+            .and_then(|n| n.regions.get_mut(&region))
+    {
+        day.incumbent_utilization_previous_day = value;
+        day.sold_previous_day_kg = std::mem::replace(&mut day.sold_today_kg, 0.0);
     }
     let Some(city) = markets_mut(data).and_then(|m| m.regions.get_mut(&region)) else {
         return;
@@ -664,6 +819,20 @@ pub struct ChemicalView {
     pub incumbent_utilization_previous_day: f64,
 }
 
+/// HP1e-2: a city's nitric acid market, for the screens.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NitricView {
+    pub reference_price_per_kg: f64,
+    pub outside_price_per_kg: f64,
+    pub demand_kg_per_day: f64,
+    /// The marginal price now.
+    pub marginal_price_per_kg: f64,
+    pub sold_today_kg: f64,
+    pub incumbent_supply_previous_day_kg: f64,
+    pub incumbent_utilization_previous_day: f64,
+}
+
 /// A city's merchant chemical markets, for the screens (ECON2b-2).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -671,6 +840,9 @@ pub struct ChemicalMarketView {
     pub region: u32,
     pub adopted_day: u64,
     pub chemicals: Vec<ChemicalView>,
+    /// HP1e-2: after a save's first nitric acid works.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nitric_acid: Option<NitricView>,
 }
 
 pub(crate) fn view(data: &SaveData, region: u32) -> Option<ChemicalMarketView> {
@@ -697,10 +869,26 @@ pub(crate) fn view(data: &SaveData, region: u32) -> Option<ChemicalMarketView> {
             })
         })
         .collect::<Option<Vec<_>>>()?;
+    let nitric_acid = nitric_standing(data, region).map(|(standing, day)| NitricView {
+        reference_price_per_kg: standing.p0,
+        outside_price_per_kg: standing.outside,
+        demand_kg_per_day: standing.demand,
+        marginal_price_per_kg: standing.p0
+            * standing.curve.price(day.sold_today_kg / standing.demand),
+        sold_today_kg: day.sold_today_kg,
+        incumbent_supply_previous_day_kg: day.incumbent_utilization_previous_day
+            * all
+                .nitric
+                .as_ref()
+                .map_or(0.0, |n| n.settings.incumbent_capacity_ratio)
+            * standing.demand,
+        incumbent_utilization_previous_day: day.incumbent_utilization_previous_day,
+    });
     Some(ChemicalMarketView {
         region,
         adopted_day: all.adopted_day,
         chemicals,
+        nitric_acid,
     })
 }
 

@@ -2488,7 +2488,7 @@ saved_text.metallurgy.prediction,予測する鉄の割合 {value}%
 saved_text.metallurgy.rationale_crucible,るつぼ炉の試験
 saved_text.metallurgy.rationale_retort,乾留の試験
 works.panel.heading,施設を建てる
-works.panel.description,選んだ地点に、伐採所・炭焼き窯・コークス炉・高炉・ガラス工房・石灰窯・石けん工場・過リン酸石灰工場・硫安工場・動力所・食塩電解工場・アンモニア合成工場を建てます。伐採所のほかは、この地域の倉庫から材料を取り、できたものを倉庫に戻します。
+works.panel.description,選んだ地点に、伐採所・炭焼き窯・コークス炉・高炉・ガラス工房・石灰窯・石けん工場・過リン酸石灰工場・硫安工場・動力所・食塩電解工場・アンモニア合成工場・硝酸工場を建てます。伐採所のほかは、この地域の倉庫から材料を取り、できたものを倉庫に戻します。
 works.name.logging_camp,伐採所
 works.name.charcoal_kiln,炭焼き窯
 works.name.coke_ovens,コークス炉
@@ -2527,7 +2527,7 @@ works.error.not_land,この地点には建てられません（陸ではあり�
 works.error.temperature,この温度では計算できません。%d〜%d ℃ で選んでください。
 works.button.remove,撤去する
 works.confirm.remove,%sを撤去します。建設費は戻りません。よろしいですか？
-works.legend,△ 伐採所　□ 炭焼き窯　◆ コークス炉　▲ 高炉　◎ ガラス工房　▽ 石灰窯　○ 石けん工場　◁ 過リン酸石灰工場　▷ 硫安工場　☆ 動力所　◈ 食塩電解工場　⬡ アンモニア合成工場
+works.legend,△ 伐採所　□ 炭焼き窯　◆ コークス炉　▲ 高炉　◎ ガラス工房　▽ 石灰窯　○ 石けん工場　◁ 過リン酸石灰工場　▷ 硫安工場　☆ 動力所　◈ 食塩電解工場　⬡ アンモニア合成工場　⬢ 硝酸工場
 works.note.simplified,窯と炉の収率は、研究室とパイロットの試験の値をそのまま使っています。運賃は数えていますが、運ぶ日数は数えていません。
 works.name.blast_furnace,高炉
 works.furnace.rate,1 日に装入する鉱石の量 %s t
@@ -3969,3 +3969,48 @@ saved_text.rubber.cure,加硫（{temperature} ℃・{minutes} 分）
 saved_text.rubber.assay,結合硫黄の定量
 saved_text.rubber.trial,膨れと伸びの試験
 saved_text.rubber.prediction_sulphur,予測する結合硫黄 {value} %
+works.name.nitric_works,硝酸工場
+works.nitric.method,製法
+works.nitric.method.retort,硝石のレトルト
+works.nitric.method.oxidation,アンモニアの酸化
+works.nitric.rate,1 日につくる硝酸 %s kg（純分）
+works.nitric.towers,吸収の塔の数 %d
+works.nitric.water,塔の水の温度 %d ℃
+works.nitric.soda_check,残りのガスをソーダの塔に通す
+works.nitric.output_line,硝酸 %s kg/日（濃さ %s %%）
+works.nitric.nitre_line,硝石 %s kg/日
+works.nitric.acid_line,硫酸 %s kg/日
+works.nitric.cake_line,硝石かす %s kg/日
+works.nitric.ammonia_line,液体アンモニア %s kg/日
+works.nitric.oxides_line,大気へ出る窒素の酸化物 %s kg/日
+works.nitric.fuel_line,燃料 %s t/日
+works.nitric.concentration_line,硫酸を 92 %% に濃縮（燃料 %s t/日）
+works.nitric.chiller_line,冷たい水をつくる燃料 %s t/日
+works.nitric.soda_line,ソーダ灰 %s kg/日（ソーダの塔）
+works.nitric.gauze_line,網の入れ替えまで %d 日
+works.nitric.soda_short,ソーダ灰が足りないため、残りのガスの一部を大気へ出しています。
+works.nitric.reason.gauze,網を入れ替えてください。
+works.nitric.replace_button,網を入れ替える（%s 銀）
+works.nitric.replaced,網を入れ替えました（%s 銀）。
+works.nitric.note_toxic,硝酸の煙と窒素の酸化物は有毒です。
+works.nitric.note_leak,工場の漏れの割合は暫定の値です。
+works.reason.no_nitre,倉庫に硝石がないため、止まっています。
+works.item.nitre,硝石
+works.item.nitric_acid,硝酸
+works.item.nitre_cake,硝石かす
+works.item.nitrite_liquor,亜硝酸と硝酸の塩の液
+works.feed.nitre_row,硝石（都市の商人から買う）
+factory_operation.nox.title,窒素の酸化物
+factory_operation.nox.pot,硝石の鍋
+factory_operation.nox.ammonia,アンモニアの酸化ガス
+factory_operation.nox.ammonia_line,アンモニア %s kg/日（硝石の代わり）
+regional_inventory.nitric_market.incumbents_title,在来の生産者（硝酸）
+location_study.build_controls.nitric_retort,硝酸（硝石のレトルト）
+location_study.build_controls.nitric_oxidation,硝酸（アンモニアの酸化）
+location_study.nitric.per_t,硝酸 1 t あたり（純分）
+location_study.build_details.nitric_button,この場所に硝酸工場を建てる
+location_study.nitric.unestimated,TODO：硝石のレトルトの立地比較で、石炭の鉱床を調べていないときの文
+RUST_PLANET_CARGO_NITRE,硝石
+RUST_PLANET_CARGO_NITRIC_ACID,硝酸
+RUST_PLANET_CARGO_NITRE_CAKE,硝石かす
+RUST_PLANET_CARGO_NITRITE_LIQUOR,亜硝酸と硝酸の塩の液

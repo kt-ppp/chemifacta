@@ -22,6 +22,7 @@ mod foundations;
 mod high_temperature;
 mod hp1b_ammonia;
 mod hp1d_plant;
+mod hp1e2_plant;
 mod hp1e_nitric;
 mod ledger;
 mod metallurgy;

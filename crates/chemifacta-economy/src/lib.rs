@@ -28,7 +28,7 @@ pub use residual::ResidualSettings;
 mod chemical_market;
 pub use chemical_market::{
     ChemicalMarketSettings, ChemicalMarketView, ChemicalSettings, ChemicalView, MerchantBook,
-    MerchantChemical, MerchantLot,
+    MerchantChemical, MerchantLot, NITRIC_COMPONENT, NitricView, bundled_nitric_settings,
 };
 mod iron_market;
 pub use iron_market::{COMPONENT as PIG_IRON, IncumbentBand, PigIronSettings, PigIronView};
@@ -496,6 +496,18 @@ enum Command {
     SellPigIron {
         region: u32,
         kg: f64,
+        transport_days: u64,
+    },
+    /// HP1e-2: start the nitric acid market (at a save's first nitric acid
+    /// works).
+    AdoptNitricMarket {
+        settings: ChemicalSettings,
+    },
+    /// HP1e-2: sell nitric acid (by its pure HNO3) into a city's nitric acid
+    /// market.
+    SellNitricAcid {
+        region: u32,
+        micrograms: u64,
         transport_days: u64,
     },
     /// HP1d: sell liquid ammonia (by its pure NH3) into a city's merchant
@@ -1213,6 +1225,45 @@ impl Economy {
         transport_days: u64,
     ) -> Result<MarketSaleReport, EconomyError> {
         match self.commit(Command::SellAmmonia {
+            region,
+            micrograms,
+            transport_days,
+        })? {
+            ResultData::Sale(v) => Ok(v),
+            _ => unreachable!(),
+        }
+    }
+
+    /// HP1e-2: start the nitric acid market if the merchant chemical markets
+    /// run and it has not started. Returns whether it started.
+    pub fn ensure_nitric_market(&mut self) -> Result<bool, EconomyError> {
+        if !self.chemical_markets_started() || chemical_market::nitric_started(&self.data) {
+            return Ok(false);
+        }
+        self.commit(Command::AdoptNitricMarket {
+            settings: chemical_market::bundled_nitric_settings()?,
+        })?;
+        Ok(true)
+    }
+
+    /// HP1e-2: the price of selling `micrograms` of pure HNO3 at a region's
+    /// city (the nitric acid market must have started).
+    pub fn nitric_acid_quote_in(
+        &self,
+        region: u32,
+        micrograms: u64,
+    ) -> Result<MarketQuote, EconomyError> {
+        nitric_quote(&self.data, region, micrograms)
+    }
+
+    /// HP1e-2: sell it; paid on arrival.
+    pub fn sell_nitric_acid_in(
+        &mut self,
+        region: u32,
+        micrograms: u64,
+        transport_days: u64,
+    ) -> Result<MarketSaleReport, EconomyError> {
+        match self.commit(Command::SellNitricAcid {
             region,
             micrograms,
             transport_days,
@@ -1996,6 +2047,20 @@ fn apply(data: &mut SaveData, command: &Command) -> Result<ResultData, EconomyEr
             let mut quote = pig_iron_quote(data, *region, *kg)?;
             quote.transport_days = *transport_days;
             iron_market::record_sale(data, *region, *kg)?;
+            settle_sale(data, quote, LedgerCategory::Sale)
+        }
+        Command::AdoptNitricMarket { settings } => {
+            chemical_market::adopt_nitric(data, settings.clone())?;
+            Ok(ResultData::Updated)
+        }
+        Command::SellNitricAcid {
+            region,
+            micrograms,
+            transport_days,
+        } => {
+            let mut quote = nitric_quote(data, *region, *micrograms)?;
+            quote.transport_days = *transport_days;
+            chemical_market::record_nitric_sale(data, *region, quote.mass_kg.value)?;
             settle_sale(data, quote, LedgerCategory::Sale)
         }
         Command::SellAmmonia {
@@ -2846,6 +2911,42 @@ fn ware_quote(
         mass_kg: exact(kg),
         purity: exact(1.0),
         quality_coefficient,
+        base_price_per_kg,
+        demand_price_coefficient,
+        amount: value.floor() as u64,
+        transport_days: 0,
+    })
+}
+
+/// HP1e-2: pure HNO3 by weight (no assay) on the nitric acid market's
+/// two-sided curve.
+fn nitric_quote(
+    data: &SaveData,
+    region: u32,
+    micrograms: u64,
+) -> Result<MarketQuote, EconomyError> {
+    require(micrograms > 0, "empty nitric acid sale")?;
+    let kg = micrograms as f64 / 1e9;
+    let (base_price_per_kg, demand_price_coefficient) =
+        chemical_market::nitric_sale(data, region, kg)?.ok_or_else(|| {
+            EconomyError::Invalid(format!("no nitric acid market in region {region}"))
+        })?;
+    let value = base_price_per_kg * kg * demand_price_coefficient;
+    require(
+        value.is_finite() && value >= 0.0 && value < MAX_MONEY as f64,
+        "invalid market valuation",
+    )?;
+    let exact = |value: f64| InspectionValue {
+        value,
+        resolution: 0.0,
+        standard_uncertainty: 0.0,
+        maximum_error: 0.0,
+    };
+    Ok(MarketQuote {
+        component: chemical_market::NITRIC_COMPONENT.into(),
+        mass_kg: exact(kg),
+        purity: exact(1.0),
+        quality_coefficient: 1.0,
         base_price_per_kg,
         demand_price_coefficient,
         amount: value.floor() as u64,

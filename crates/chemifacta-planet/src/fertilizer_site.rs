@@ -49,7 +49,7 @@ use crate::{
 const SUPERPHOSPHATE_DEFAULT_FEED_G_PER_DAY: u64 = 1_000_000;
 const SUPERPHOSPHATE_DEFAULT_CURING_DAYS: u32 = 14;
 const AMMONIUM_SULFATE_DEFAULT_LIQUOR_G_PER_DAY: u64 = 1_000_000;
-const CHAMBER_ACID_FRACTION: f64 = 0.623;
+pub(crate) const CHAMBER_ACID_FRACTION: f64 = 0.623;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FertilizerProduct {
@@ -131,24 +131,24 @@ pub struct FertilizerComparison {
 }
 
 #[derive(Clone, Copy)]
-struct TaggedSource<'a> {
-    source: &'a IronSource,
-    cargo: &'a str,
+pub(crate) struct TaggedSource<'a> {
+    pub(crate) source: &'a IronSource,
+    pub(crate) cargo: &'a str,
 }
 
-struct DeliveryGraph {
-    roads: BTreeMap<RegionNumber, Haul>,
-    shown_city: Position,
+pub(crate) struct DeliveryGraph {
+    pub(crate) roads: BTreeMap<RegionNumber, Haul>,
+    pub(crate) shown_city: Position,
 }
 
-type DeliveryResolution = (
+pub(crate) type DeliveryResolution = (
     Vec<Position>,
     Vec<Vec<Option<(f64, f64)>>>,
     Vec<Option<(f64, f64)>>,
 );
 
 impl DeliveryGraph {
-    fn build(world: &World, shown_number: RegionNumber) -> Result<Self> {
+    pub(crate) fn build(world: &World, shown_number: RegionNumber) -> Result<Self> {
         let mut roads = BTreeMap::new();
         for (&n, s) in world.regions() {
             roads.insert(n, s.industry().haul(s.region())?);
@@ -160,7 +160,7 @@ impl DeliveryGraph {
         Ok(Self { roads, shown_city })
     }
 
-    fn resolve(
+    pub(crate) fn resolve(
         &mut self,
         world: &World,
         shown_number: RegionNumber,
@@ -253,7 +253,7 @@ impl DeliveryGraph {
     }
 }
 
-fn acid_sources(
+pub(crate) fn acid_sources(
     world: &World,
     shown_number: RegionNumber,
     shown_city: Position,
@@ -299,13 +299,13 @@ fn fixed_cost_entries(c: &mut BTreeMap<String, f64>, day_cost: DayCost, per_t: f
 }
 
 #[derive(Default)]
-struct CostAccumulator {
-    costs: BTreeMap<String, f64>,
-    legs: Vec<FertilizerLeg>,
+pub(crate) struct CostAccumulator {
+    pub(crate) costs: BTreeMap<String, f64>,
+    pub(crate) legs: Vec<FertilizerLeg>,
 }
 
 impl CostAccumulator {
-    fn add_leg(
+    pub(crate) fn add_leg(
         &mut self,
         material: &'static str,
         kg: f64,

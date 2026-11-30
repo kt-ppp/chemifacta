@@ -1498,6 +1498,149 @@ impl World {
             Ok(sale)
         })
     }
+    /// HP1e-2: the estimate of a nitric acid works.
+    pub fn quote_nitric_works(
+        &self,
+        number: RegionNumber,
+        position: Position,
+        grams_per_day: u64,
+        input: chemifacta_economy::regional::works::NitricWorksInput,
+    ) -> Result<WorksQuote> {
+        self.factory_allowed(number)?;
+        let state = self.region(number)?;
+        Ok(state
+            .industry
+            .quote_nitric_works(&self.economy, position, grams_per_day, input)?)
+    }
+    /// HP1e-2: build a nitric acid works (the nitric acid market starts with
+    /// the first).
+    pub fn build_nitric_works(
+        &mut self,
+        number: RegionNumber,
+        position: Position,
+        grams_per_day: u64,
+        input: chemifacta_economy::regional::works::NitricWorksInput,
+    ) -> Result<u64> {
+        self.quote_nitric_works(number, position, grams_per_day, input)?;
+        self.ensure_chemical_markets()?;
+        self.with_region(number, |region, industry, economy| {
+            Ok(industry.build_nitric_works_in(
+                region,
+                position,
+                grams_per_day,
+                input,
+                economy,
+                ledger_region(number),
+            )?)
+        })
+    }
+    /// HP1e-2: the towers, their water and the soda tower of a nitric acid
+    /// works.
+    pub fn set_nitric_works(
+        &mut self,
+        number: RegionNumber,
+        works: u64,
+        input: chemifacta_economy::regional::works::NitricWorksInput,
+    ) -> Result<()> {
+        self.with_region(number, |_, industry, _| {
+            Ok(industry.set_nitric_works(works, input)?)
+        })
+    }
+    /// HP1e-2 「網を入れ替える（%s 銀）」: the price.
+    pub fn nitric_gauze_silver(&self, number: RegionNumber, works: u64) -> Result<u64> {
+        Ok(self.region(number)?.industry.nitric_gauze_silver(works)?)
+    }
+    /// HP1e-2 「網を入れ替える」: the silver paid.
+    pub fn replace_nitric_gauze(&mut self, number: RegionNumber, works: u64) -> Result<u64> {
+        self.with_region(number, |_, industry, economy| {
+            Ok(industry.replace_nitric_gauze(works, economy, ledger_region(number))?)
+        })
+    }
+    /// HP1e-2: the city merchants' price of soda nitre, silver per kg (the
+    /// price a standing order is set at).
+    pub fn nitre_price(&self, number: RegionNumber) -> Result<f64> {
+        Ok(self.merchant_prices(number)?.nitre_per_kg)
+    }
+    /// HP1e-2 「硝石（都市の商人から買う）」: the standing order, kg a day
+    /// (0 stops it), at today's price.
+    pub fn set_nitre_order(&mut self, number: RegionNumber, kg_per_day: f64) -> Result<()> {
+        if !(0.0..=1e9).contains(&kg_per_day) {
+            return Err(PlanetError::Regional(
+                chemifacta_economy::regional::RegionalError::Works(
+                    chemifacta_economy::regional::works::WorksRefusal::InvalidNitreOrder,
+                ),
+            ));
+        }
+        let grams = (kg_per_day * 1000.0).round() as u64;
+        let price = self.nitre_price(number)?;
+        self.factory_allowed(number)?;
+        self.with_region(number, |_, industry, _| {
+            Ok(industry.set_nitre_order(grams, price)?)
+        })
+    }
+    /// HP1e-2: the freight of the warehouse's nitric acid to the city.
+    pub fn nitric_sale_freight(&self, number: RegionNumber) -> Result<u64> {
+        let state = self.region(number)?;
+        Ok(state.industry.item_sale_freight(
+            &state.region,
+            chemifacta_economy::regional::works::NITRIC_ACID,
+        )?)
+    }
+    /// HP1e-2: the pure HNO3 of the warehouse's nitric acid, µg (all of it
+    /// is sold at once).
+    fn nitric_goods(industry: &RegionalIndustry) -> Result<u64> {
+        let ug = (industry.nitric_acid_hno3_kg()? * 1e9).floor();
+        if ug < 1.0 {
+            return Err(PlanetError::Regional(
+                chemifacta_economy::regional::RegionalError::Works(
+                    chemifacta_economy::regional::works::WorksRefusal::NoNitricAcid,
+                ),
+            ));
+        }
+        Ok(ug as u64)
+    }
+    /// HP1e-2 「市場で売る」: the quote of the region's nitric acid.
+    pub fn quote_nitric_sale(
+        &self,
+        number: RegionNumber,
+    ) -> Result<chemifacta_economy::MarketQuote> {
+        let ug = Self::nitric_goods(&self.region(number)?.industry)?;
+        Ok(self.economy.nitric_acid_quote_in(number, ug)?)
+    }
+    /// HP1e-2: sell it at the city (paid on arrival); the freight comes out
+    /// of the receipt.
+    pub fn sell_nitric_acid(
+        &mut self,
+        number: RegionNumber,
+    ) -> Result<chemifacta_economy::MarketSaleReport> {
+        self.with_region(number, |region, industry, economy| {
+            let freight = industry
+                .item_sale_freight(region, chemifacta_economy::regional::works::NITRIC_ACID)?;
+            let ug = Self::nitric_goods(industry)?;
+            let sale = economy.sell_nitric_acid_in(number, ug, 0)?;
+            if freight > 0 {
+                economy.expense_in(
+                    LedgerCategory::Transport,
+                    freight,
+                    saved::LEDGER_TRANSPORT,
+                    ledger_region(number),
+                )?;
+            }
+            industry.take_nitric_acid_for_sale()?;
+            Ok(sale)
+        })
+    }
+    /// HP1e-2 「窒素の酸化物」: a lead chamber's nitre pot or ammonia.
+    pub fn set_lead_chamber_ammonia(
+        &mut self,
+        number: RegionNumber,
+        factory: u64,
+        ammonia: bool,
+    ) -> Result<()> {
+        self.with_region(number, |_, industry, _| {
+            Ok(industry.set_lead_chamber_ammonia(factory, ammonia)?)
+        })
+    }
     /// FAT1e: what the glycerin recovery of a soap works would cost.
     pub fn quote_glycerin_recovery(&self, number: RegionNumber, works: u64) -> Result<u64> {
         Ok(self

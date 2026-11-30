@@ -14,15 +14,15 @@ const MinePanel = preload("res://scripts/mine_panel.gd")
 const RATE_MIN := 0.1
 const RATE_MAX := 500.0
 const RATE_DEFAULT := 1.0
-const KINDS := ["logging_camp", "charcoal_kiln", "coke_ovens", "blast_furnace", "glassworks", "lime_kiln", "soap_works", "superphosphate_works", "ammonium_sulfate_works", "power_house", "chlor_alkali_works", "ammonia_works"]
-const NAME_KEYS := {"logging_camp": "works.name.logging_camp", "charcoal_kiln": "works.name.charcoal_kiln", "coke_ovens": "works.name.coke_ovens", "blast_furnace": "works.name.blast_furnace", "glassworks": "works.name.glassworks", "lime_kiln": "works.name.lime_kiln", "soap_works": "works.name.soap_works", "superphosphate_works": "works.name.superphosphate_works", "ammonium_sulfate_works": "works.name.ammonium_sulfate_works", "power_house": "works.name.power_house", "chlor_alkali_works": "works.name.chlor_alkali_works", "ammonia_works": "works.name.ammonia_works"}
+const KINDS := ["logging_camp", "charcoal_kiln", "coke_ovens", "blast_furnace", "glassworks", "lime_kiln", "soap_works", "superphosphate_works", "ammonium_sulfate_works", "power_house", "chlor_alkali_works", "ammonia_works", "nitric_works"]
+const NAME_KEYS := {"logging_camp": "works.name.logging_camp", "charcoal_kiln": "works.name.charcoal_kiln", "coke_ovens": "works.name.coke_ovens", "blast_furnace": "works.name.blast_furnace", "glassworks": "works.name.glassworks", "lime_kiln": "works.name.lime_kiln", "soap_works": "works.name.soap_works", "superphosphate_works": "works.name.superphosphate_works", "ammonium_sulfate_works": "works.name.ammonium_sulfate_works", "power_house": "works.name.power_house", "chlor_alkali_works": "works.name.chlor_alkali_works", "ammonia_works": "works.name.ammonia_works", "nitric_works": "works.name.nitric_works"}
 ## The daily amount of each works: 「伐る量 %s t/日（乾いた木の量）」, 「1 日に焼く木の量
 ## %s t」, 「1 日に乾留する原炭の量 %s t」 (the input's label and unit around %s).
 const RATE_KEYS := {"logging_camp": "works.camp.rate", "charcoal_kiln": "works.kiln.rate", "coke_ovens": "works.ovens.rate", "blast_furnace": "works.furnace.rate", "glassworks": "works.glass.rate", "lime_kiln": "works.lime.rate", "soap_works": "works.soap.rate", "superphosphate_works": "works.superphosphate.rate", "ammonium_sulfate_works": "works.ammonium_sulfate.rate"}
 ## CER1d/FAT1d/ACID2d-1/ACID2d-2: default rates for works build forms.
 const RATE_DEFAULTS := {"glassworks": 0.5, "lime_kiln": 4.0, "soap_works": 1.36, "superphosphate_works": 3.6, "ammonium_sulfate_works": 1.0}
 ## The works' warehouse items (`works_in` store) -> catalog names.
-const ITEM_KEYS := {"wood": "works.item.wood", "charcoal": "works.item.charcoal", "coke": "works.item.coke", "tar": "works.item.tar", "ammonia_liquor": "works.item.liquor", "pig_iron": "works.item.pig_iron", "slag": "works.item.slag", "glass": "works.item.glass", "quicklime": "works.item.quicklime", "soap": "works.item.soap", "tallow": "works.item.tallow", "coconut_oil": "works.item.coconut_oil", "mud_scum": "works.item.mud_scum", "phosphate_rock": "works.item.phosphate_rock", "bone_ash": "works.item.bone_ash", "superphosphate": "works.item.superphosphate", "hydrochloric_acid": "works.item.hydrochloric_acid", "ammonium_sulfate": "works.item.ammonium_sulfate", "caustic_liquor": "works.item.caustic_liquor", "caustic_soda": "works.item.caustic_soda", "bleaching_powder": "works.item.bleaching_powder", "slaked_lime": "works.item.slaked_lime", "crude_glycerin": "works.item.crude_glycerin", "liquid_ammonia": "works.item.liquid_ammonia"}
+const ITEM_KEYS := {"wood": "works.item.wood", "charcoal": "works.item.charcoal", "coke": "works.item.coke", "tar": "works.item.tar", "ammonia_liquor": "works.item.liquor", "pig_iron": "works.item.pig_iron", "slag": "works.item.slag", "glass": "works.item.glass", "quicklime": "works.item.quicklime", "soap": "works.item.soap", "tallow": "works.item.tallow", "coconut_oil": "works.item.coconut_oil", "mud_scum": "works.item.mud_scum", "phosphate_rock": "works.item.phosphate_rock", "bone_ash": "works.item.bone_ash", "superphosphate": "works.item.superphosphate", "hydrochloric_acid": "works.item.hydrochloric_acid", "ammonium_sulfate": "works.item.ammonium_sulfate", "caustic_liquor": "works.item.caustic_liquor", "caustic_soda": "works.item.caustic_soda", "bleaching_powder": "works.item.bleaching_powder", "slaked_lime": "works.item.slaked_lime", "crude_glycerin": "works.item.crude_glycerin", "liquid_ammonia": "works.item.liquid_ammonia", "nitre": "works.item.nitre", "nitric_acid": "works.item.nitric_acid", "nitre_cake": "works.item.nitre_cake", "nitrite_liquor": "works.item.nitrite_liquor"}
 ## CER1d (design 「CER1d の設計」画面): the kilns' 「燃料」 (「石炭」「木炭」「木材」),
 ## the glassworks' batch parts per tonne (label key, form default) and the
 ## glass's colour names (TODO: a name for dark green; the green's name for now).
@@ -51,7 +51,7 @@ const SEAM_KEYS := {"main": "works.seam.main", "pyritic_bench": "works.seam.pyri
 const KILN_DEFAULT_C := 400
 ## ELEC2d (design 「ELEC2d の設計」画面): the facilities built from their own
 ## forms instead of a daily amount, the engines and the cell house's choices.
-const FORM_KINDS := ["power_house", "chlor_alkali_works", "ammonia_works"]
+const FORM_KINDS := ["power_house", "chlor_alkali_works", "ammonia_works", "nitric_works"]
 const ENGINES := ["single_exhaust", "corliss", "compound", "water_wheel"]
 const ENGINE_KEYS := {"single_exhaust": "works.power.engine.single_exhaust", "corliss": "works.power.engine.corliss", "compound": "works.power.engine.compound", "water_wheel": "works.power.engine.water_wheel"}
 const ANODES := ["magnetite", "carbon"]
@@ -68,6 +68,11 @@ const DRIVE_KEYS := {"steam": "works.ammonia.drive.steam", "electric": "works.am
 ## HP1d.1: stopped for want of all hydrogen or current (a day cut short keeps
 ## the 「減っています」 sentences below).
 const AMMONIA_REASON_KEYS := {"no_electrolysis": "works.ammonia.reason.no_electrolysis", "no_hydrogen": "works.ammonia.reason.no_hydrogen", "no_power": "works.ammonia.reason.no_power", "no_fuel": "works.reason.no_fuel", "no_water": "works.reason.no_water", "catalyst_spent": "works.ammonia.reason.catalyst", "operating_funds": "factory_operation.reason.operating_funds"}
+## HP1e-2 (docs/design/hp1e-nitric.md 「HP1e-2」画面): the nitric acid works'
+## 「製法」 and its stoppages (a day cut short shows no sentence).
+const NITRIC_METHODS := ["retort", "oxidation"]
+const NITRIC_METHOD_KEYS := {"retort": "works.nitric.method.retort", "oxidation": "works.nitric.method.oxidation"}
+const NITRIC_REASON_KEYS := {"no_nitre": "works.reason.no_nitre", "no_sulfuric_acid": "works.reason.no_sulfuric_acid", "no_liquid_ammonia": "works.reason.no_liquid_ammonia", "no_fuel": "works.reason.no_fuel", "gauze_spent": "works.nitric.reason.gauze", "no_water": "works.reason.no_water", "operating_funds": "factory_operation.reason.operating_funds"}
 const AMMONIA_LIMIT_KEYS := {"hydrogen": "works.ammonia.reason.hydrogen", "power": "works.ammonia.reason.power", "fuel": "works.reason.no_fuel", "water": "works.reason.no_water", "funds": "factory_operation.reason.operating_funds"}
 
 signal changed
@@ -117,6 +122,9 @@ static var notice := {}
 var site: Dictionary = {}
 var quote: Dictionary = {}
 var _rate_rows: Dictionary = {}
+## HP1e-2: the nitric acid works' form.
+var nitric_box: VBoxContainer
+var nitric: Dictionary = {}
 ## HP1d.1: an ammonium sulfate works on liquid ammonia is sized in its kg.
 var _liquid_rate: SpinBox
 
@@ -244,6 +252,15 @@ func _init() -> void:
 	for spin: SpinBox in [ammonia.kg, ammonia.pressure, ammonia.temperature]:
 		spin.value_changed.connect(func(_value: float): requote())
 	(ammonia.drive as OptionButton).item_selected.connect(func(_index: int): requote())
+	nitric_box = VBoxContainer.new()
+	nitric_box.name = "WorksFormNitric"
+	nitric_box.add_theme_constant_override("separation", 6)
+	form.add_child(nitric_box)
+	nitric = nitric_inputs(nitric_box, "WorksFormNitric", {})
+	for spin: SpinBox in [nitric.kg, nitric.towers, nitric.water]:
+		spin.value_changed.connect(func(_value: float): requote())
+	(nitric.method as OptionButton).item_selected.connect(func(_index: int): requote())
+	(nitric.soda as CheckBox).toggled.connect(func(_on: bool): requote())
 	for index in range(3):
 		var line := View.label("", "", true)
 		line.name = "WorksQuoteLine%d" % index
@@ -460,6 +477,55 @@ static func ammonia_args(inputs: Dictionary) -> Array:
 	return [(inputs.kg as SpinBox).value] + ammonia_condition_args(inputs)
 
 
+## HP1e-2: 「製法」, 「1 日につくる硝酸 %s kg（純分）」 and the settings a built
+## works can change.
+static func nitric_inputs(parent: Control, prefix: String, limits: Dictionary) -> Dictionary:
+	var method := labelled_option(parent, "works.nitric.method", prefix + "Method", NITRIC_METHODS, NITRIC_METHOD_KEYS)
+	var kg := value_row(parent, "works.nitric.rate", prefix + "Rate", "%s", float(limits.get("min_kg", 20.0)), float(limits.get("max_kg", 2000.0)), 1.0)
+	kg.value = float(limits.get("default_kg", 200.0))
+	var rest := nitric_condition_inputs(parent, prefix, limits)
+	rest["method"] = method
+	rest["kg"] = kg
+	return rest
+
+
+## HP1e-2: 「吸収の塔の数 %d」, 「塔の水の温度 %d ℃」 and the soda tower.
+static func nitric_condition_inputs(parent: Control, prefix: String, limits: Dictionary) -> Dictionary:
+	var towers := value_row(parent, "works.nitric.towers", prefix + "Towers", "%d", float(limits.get("min_towers", 1)), float(limits.get("max_towers", 8)), 1.0)
+	towers.rounded = true
+	towers.value = float(limits.get("default_towers", 4))
+	var water := value_row(parent, "works.nitric.water", prefix + "Water", "%d", float(limits.get("min_water_c", 1)), float(limits.get("max_water_c", 40)), 1.0)
+	water.rounded = true
+	water.value = float(limits.get("default_water_c", 15))
+	var soda := CheckBox.new()
+	soda.name = prefix + "Soda"
+	soda.text = str(TranslationServer.translate("works.nitric.soda_check"))
+	soda.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	soda.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(soda)
+	return {"towers": towers, "water": water, "soda": soda}
+
+
+static func nitric_condition_args(inputs: Dictionary, method: String) -> Array:
+	return [method, roundi((inputs.towers as SpinBox).value), roundi((inputs.water as SpinBox).value), (inputs.soda as CheckBox).button_pressed]
+
+
+static func nitric_args(inputs: Dictionary) -> Array:
+	return [(inputs.kg as SpinBox).value] + nitric_condition_args(inputs, str(View.value(inputs.method)))
+
+
+## The ranges of the nitric form (`nitric_limits`), keeping the chosen values.
+func _fit_nitric_ranges() -> void:
+	var limits: Dictionary = site.get("nitric_limits", {})
+	if limits.is_empty(): return
+	for entry: Array in [[nitric.kg, "min_kg", "max_kg"], [nitric.towers, "min_towers", "max_towers"], [nitric.water, "min_water_c", "max_water_c"]]:
+		var spin: SpinBox = entry[0]
+		var wanted := spin.value
+		spin.min_value = float(limits.get(entry[1], spin.min_value))
+		spin.max_value = float(limits.get(entry[2], spin.max_value))
+		spin.set_value_no_signal(clampf(wanted, spin.min_value, spin.max_value))
+
+
 ## The ranges of the ammonia form (`ammonia_limits`), keeping the chosen values.
 func _fit_ammonia_ranges() -> void:
 	var limits: Dictionary = site.get("ammonia_limits", {})
@@ -610,7 +676,7 @@ static func error_text(refused: Dictionary, temperatures: Array = []) -> String:
 			return str(TranslationServer.translate("works.error.temperature")) % [int(limits.get("min_blast_c", 0)), int(limits.get("max_blast_c", 0))]
 		"funds": return str(TranslationServer.translate("mine.error.funds")) % Bar.grouped(str(int(error.get("required", 0))))
 		"factory_site": return str(TranslationServer.translate("mine.error.factory_site"))
-		"invalid_rate", "unknown_works", "no_byproducts", "invalid_limestone", "invalid_furnace", "no_pig_iron", "invalid_batch", "invalid_kiln", "no_glass", "no_quicklime", "invalid_superphosphate", "no_fertilizer", "invalid_soap", "no_soap", "no_mud_scum", "invalid_ammonium_sulfate", "no_ammonium_sulfate", "invalid_scrubber", "invalid_hcl_absorber", "no_tar", "no_liquor", "invalid_chlor_alkali", "anodes_new", "no_caustic", "no_bleaching_powder", "invalid_glycerin_recovery", "no_glycerin", "invalid_ammonia_rate", "invalid_ammonia_conditions", "catalyst_new", "no_liquid_ammonia": return str(TranslationServer.translate("RUST_COMMON_ERROR_DATA"))
+		"invalid_rate", "unknown_works", "no_byproducts", "invalid_limestone", "invalid_furnace", "no_pig_iron", "invalid_batch", "invalid_kiln", "no_glass", "no_quicklime", "invalid_superphosphate", "no_fertilizer", "invalid_soap", "no_soap", "no_mud_scum", "invalid_ammonium_sulfate", "no_ammonium_sulfate", "invalid_scrubber", "invalid_hcl_absorber", "no_tar", "no_liquor", "invalid_chlor_alkali", "anodes_new", "no_caustic", "no_bleaching_powder", "invalid_glycerin_recovery", "no_glycerin", "invalid_ammonia_rate", "invalid_ammonia_conditions", "catalyst_new", "no_liquid_ammonia", "invalid_nitric_rate", "invalid_nitric_conditions", "gauze_new", "no_nitric_acid", "invalid_nitre_order": return str(TranslationServer.translate("RUST_COMMON_ERROR_DATA"))
 	return str(error.get("message", TranslationServer.translate("region.result.text")))
 
 
@@ -666,6 +732,7 @@ func refresh() -> void:
 	_liquid_rate.min_value = float(as_limits.get("min_kg", 2.5))
 	_fit_power_range(false)
 	_fit_ammonia_ranges()
+	_fit_nitric_ranges()
 	_render()
 	requote()
 
@@ -690,6 +757,7 @@ func _render() -> void:
 	(power.fuel_box as Control).visible = str(View.value(power.engine)) != "water_wheel"
 	cells_box.visible = kind == "chlor_alkali_works"
 	ammonia_box.visible = kind == "ammonia_works"
+	nitric_box.visible = kind == "nitric_works"
 	(ammonium_sulfate.fuel_box as Control).visible = str(View.value(ammonium_sulfate.feed)) == "liquor"
 	if kind == "soap_works":
 		(_rate_rows[kind] as SpinBox).max_value = 2000.0
@@ -715,6 +783,8 @@ func requote() -> void:
 		read = session().callv("quote_chlor_alkali_in", [RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y)] + cell_args(cells))
 	elif kind == "ammonia_works":
 		read = session().callv("quote_ammonia_works_in", [RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y)] + ammonia_args(ammonia))
+	elif kind == "nitric_works":
+		read = session().callv("quote_nitric_works_in", [RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y)] + nitric_args(nitric))
 	elif kind == "blast_furnace":
 		read = session().callv("quote_furnace_in", [RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y), (_rate_rows[kind] as SpinBox).value] + _furnace_args())
 	elif kind == "glassworks":
@@ -787,6 +857,16 @@ func apply_request(request: Dictionary) -> void:
 		_render()
 		requote()
 		return
+	# HP1e-2: the nitric acid works of the location comparison.
+	if kind == "nitric_works":
+		View.choose(kind_choice, kind)
+		if str(request.get("method", "")) in NITRIC_METHODS: View.choose(nitric.method, str(request.method))
+		for entry: Array in [[nitric.kg, "kg_per_day"], [nitric.towers, "towers"], [nitric.water, "water_c"]]:
+			if request.has(entry[1]): (entry[0] as SpinBox).set_value_no_signal(float(request[entry[1]]))
+		(nitric.soda as CheckBox).set_pressed_no_signal(bool(request.get("soda_tower", false)))
+		_render()
+		requote()
+		return
 	if kind == "soap_works":
 		View.choose(kind_choice, kind)
 		if request.has("tallow_percent"):
@@ -839,6 +919,8 @@ func build() -> Dictionary:
 		built = session().callv("build_chlor_alkali_in", [RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y)] + cell_args(cells))
 	elif kind == "ammonia_works":
 		built = session().callv("build_ammonia_works_in", [RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y)] + ammonia_args(ammonia))
+	elif kind == "nitric_works":
+		built = session().callv("build_nitric_works_in", [RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y)] + nitric_args(nitric))
 	elif kind == "blast_furnace":
 		built = session().callv("build_furnace_in", [RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y), (_rate_rows[kind] as SpinBox).value] + _furnace_args())
 	elif kind == "glassworks":
@@ -915,6 +997,8 @@ static func reason_lines(item: Dictionary, days: int) -> Array:
 		return [[str(TranslationServer.translate(CELL_REASON_KEYS[str(item.reason)])), "WarningLabel" if str(item.reason) == "operating_funds" else "MutedLabel"]]
 	if kind == "ammonia_works" and AMMONIA_REASON_KEYS.has(str(item.get("reason", ""))):
 		return [[str(TranslationServer.translate(AMMONIA_REASON_KEYS[str(item.reason)])), "WarningLabel" if str(item.reason) in ["operating_funds", "catalyst_spent"] else "MutedLabel"]]
+	if kind == "nitric_works" and NITRIC_REASON_KEYS.has(str(item.get("reason", ""))):
+		return [[str(TranslationServer.translate(NITRIC_REASON_KEYS[str(item.reason)])), "WarningLabel" if str(item.reason) in ["operating_funds", "gauze_spent"] else "MutedLabel"]]
 	if kind == "power_house" and str(item.get("reason", "")) == "no_river_water":
 		return [[str(TranslationServer.translate("works.power.reason.water")), "MutedLabel"]]
 	match str(item.get("reason", "")):
@@ -963,6 +1047,10 @@ static func reason_lines(item: Dictionary, days: int) -> Array:
 	var a: Variant = (last as Dictionary).get("ammonia") if last is Dictionary else null
 	if code == "running" and a is Dictionary and AMMONIA_LIMIT_KEYS.has(str(a.get("limit", ""))):
 		lines.append([str(TranslationServer.translate(AMMONIA_LIMIT_KEYS[str(a.limit)])), "MutedLabel"])
+	# HP1e-2: a soda tower short of soda.
+	var n: Variant = (last as Dictionary).get("nitric") if last is Dictionary else null
+	if code == "running" and n is Dictionary and bool(n.get("soda_short", false)):
+		lines.append([str(TranslationServer.translate("works.nitric.soda_short")), "MutedLabel"])
 	var p: Variant = (last as Dictionary).get("power") if last is Dictionary else null
 	if code == "running" and p is Dictionary and str(p.get("limit", "")) == "water":
 		lines.append([str(TranslationServer.translate("works.power.reason.water")), "MutedLabel"])
@@ -1045,6 +1133,9 @@ static func add_details(details: VBoxContainer, works: Dictionary, read: Diction
 		"ammonia_works":
 			add_ammonia_settings(details, works, read, region)
 			lines = ammonia_lines(works)
+		"nitric_works":
+			add_nitric_settings(details, works, read, region)
+			lines = nitric_lines(works)
 		"soap_works":
 			add_soap_settings(details, works, read, region)
 			var st: Dictionary = works.get("soapworks", {})
@@ -1148,6 +1239,9 @@ static func add_details(details: VBoxContainer, works: Dictionary, read: Diction
 	elif kind == "superphosphate_works": notes = ["works.superphosphate.note_power", "works.superphosphate.note_fluorine"]
 	elif kind == "ammonium_sulfate_works": notes = [] if str(works.get("ammonium_sulfate", {}).get("feed", "liquor")) == "liquid_ammonia" else ["works.ammonium_sulfate.note_heat"]
 	elif kind == "ammonia_works": notes = ["works.ammonia.note_nitrogen", "works.ammonia.note_vessel"]
+	elif kind == "nitric_works":
+		notes = ["works.nitric.note_toxic"]
+		if str((works.get("nitric_works", {}) as Dictionary).get("method", "")) == "retort": notes.append("works.nitric.note_leak")
 	elif kind == "coke_ovens" and bool(works.get("has_scrubber", false)): notes = ["works.note.simplified", "works.ovens.scrubber_note"]
 	elif kind == "soap_works":
 		# FAT1e: where the spent lye's glycerin goes.
@@ -1392,6 +1486,60 @@ static func ammonia_lines(works: Dictionary) -> Array:
 			lines.append(["WorksNh3Steam_%d", "works.ammonia.steam_line", [tonnes(float(a.steam_t))]])
 		lines.append(["WorksNh3Outlet_%d", "works.ammonia.outlet_line", ["%.1f" % float(a.outlet_percent)]])
 	lines.append(["WorksNh3Catalyst_%d", "works.ammonia.catalyst_line", [int(state.get("catalyst_days_left", 0))]])
+	return lines
+
+
+## HP1e-2: the nitric acid works' method and size (fixed once built), its
+## towers (from the next day) and 「網を入れ替える（%s 銀）」.
+static func add_nitric_settings(details: VBoxContainer, works: Dictionary, read: Dictionary, region: int) -> void:
+	var id := int(works.works_id)
+	var state: Dictionary = works.get("nitric_works", {})
+	var method := str(state.get("method", "retort"))
+	var method_line := View.label("%s　%s" % [str(TranslationServer.translate("works.nitric.method")), str(TranslationServer.translate(str(NITRIC_METHOD_KEYS.get(method, ""))))], "MonoLabel", true)
+	method_line.name = "WorksNitricMethod_%d" % id
+	details.add_child(method_line)
+	var size_line := View.label(str(TranslationServer.translate("works.nitric.rate")) % Bar.mass_number(float(state.get("kg_per_day", 0.0))), "MonoLabel", true)
+	size_line.name = "WorksNitricSize_%d" % id
+	details.add_child(size_line)
+	var inputs := nitric_condition_inputs(details, "WorksNitric_%d" % id, read.get("nitric_limits", {}))
+	(inputs.towers as SpinBox).set_value_no_signal(float(state.get("towers", 4)))
+	(inputs.water as SpinBox).set_value_no_signal(float(state.get("water_c", 15)))
+	(inputs.soda as CheckBox).set_pressed_no_signal(bool(state.get("soda_tower", false)))
+	var apply := View.button(details, str(TranslationServer.translate("mine.rate.apply")), func():
+		_command("set_nitric_works_in", [id] + nitric_condition_args(inputs, method), region, func(_done: Dictionary): return str(TranslationServer.translate("works.result.rate_changed"))))
+	apply.name = "WorksNitricApply_%d" % id
+	if method != "oxidation": return
+	var silver := int(state.get("replace_silver", 0)) if state.get("replace_silver") != null else 0
+	var replace := View.button(details, str(TranslationServer.translate("works.nitric.replace_button")) % Bar.grouped(str(silver)), func(): _command("replace_nitric_gauze_in", [id], region, func(done: Dictionary): return str(TranslationServer.translate("works.nitric.replaced")) % Bar.grouped(str(int(done.get("silver", 0))))))
+	replace.name = "WorksNitricReplaceGauze_%d" % id
+	replace.disabled = bool(state.get("gauze_new", true))
+
+
+## The rows of the nitric acid works' last day and its gauze.
+static func nitric_lines(works: Dictionary) -> Array:
+	var state: Dictionary = works.get("nitric_works", {})
+	var oxidation := str(state.get("method", "")) == "oxidation"
+	var last: Variant = works.get("last")
+	var n: Variant = (last as Dictionary).get("nitric") if last is Dictionary else null
+	var lines: Array = []
+	if n is Dictionary:
+		lines.append(["WorksNitricOutput_%d", "works.nitric.output_line", [Bar.mass_number(float(n.nitric_kg)), "%.1f" % float(n.strength_percent)]])
+		if str(n.method) == "retort":
+			lines.append(["WorksNitricNitre_%d", "works.nitric.nitre_line", [Bar.mass_number(float(n.nitre_kg))]])
+			lines.append(["WorksNitricAcid_%d", "works.nitric.acid_line", [Bar.mass_number(float(n.sulfuric_acid_kg))]])
+			lines.append(["WorksNitricCake_%d", "works.nitric.cake_line", [Bar.mass_number(float(n.cake_kg))]])
+		else:
+			lines.append(["WorksNitricAmmonia_%d", "works.nitric.ammonia_line", [Bar.mass_number(float(n.liquid_ammonia_kg))]])
+		lines.append(["WorksNitricOxides_%d", "works.nitric.oxides_line", [Bar.mass_number(float(n.oxides_kg))]])
+		if str(n.method) == "retort":
+			lines.append(["WorksNitricFuel_%d", "works.nitric.fuel_line", [tonnes(float(n.furnace_coal_t))]])
+			lines.append(["WorksNitricConcentration_%d", "works.nitric.concentration_line", [tonnes(float(n.concentration_coal_t))]])
+		if float(n.chiller_coal_t) > 0.0:
+			lines.append(["WorksNitricChiller_%d", "works.nitric.chiller_line", [tonnes(float(n.chiller_coal_t))]])
+		if bool(state.get("soda_tower", false)):
+			lines.append(["WorksNitricSodaAsh_%d", "works.nitric.soda_line", [Bar.mass_number(float(n.soda_ash_kg))]])
+	if oxidation:
+		lines.append(["WorksNitricGauze_%d", "works.nitric.gauze_line", [int(state.get("gauze_days_left", 0))]])
 	return lines
 
 
