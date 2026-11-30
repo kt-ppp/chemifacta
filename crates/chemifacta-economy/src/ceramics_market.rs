@@ -41,6 +41,10 @@ pub const BLEACHING_POWDER: &str = "bleaching_powder";
 pub const CAUSTIC: &str = "caustic_soda";
 /// FAT1e.
 pub const GLYCERIN: &str = "glycerin";
+/// PET1d: 「灯りの油」「パラフィン蝋」「ナフサ」.
+pub const LAMP_OIL: &str = "lamp_oil";
+pub const PARAFFIN_WAX: &str = "paraffin_wax";
+pub const NAPHTHA: &str = "naphtha";
 /// FAT1e: glycerin from outside the city, offered at the price ceiling:
 /// this many times the city's demand, over this width about the ceiling.
 const OUTSIDE_CAPACITY_RATIO: f64 = 1000.0;
@@ -58,15 +62,23 @@ pub enum Ware {
     Caustic,
     /// FAT1e: crude glycerin by its pure glycerol.
     Glycerin,
+    /// PET1d: lamp oil meeting the burning point standard, paraffin wax
+    /// (the pressed scale) and naphtha.
+    LampOil,
+    ParaffinWax,
+    Naphtha,
 }
 
 impl Ware {
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 8] = [
         Self::Glass,
         Self::Lime,
         Self::BleachingPowder,
         Self::Caustic,
         Self::Glycerin,
+        Self::LampOil,
+        Self::ParaffinWax,
+        Self::Naphtha,
     ];
     pub fn code(self) -> &'static str {
         match self {
@@ -75,6 +87,9 @@ impl Ware {
             Self::BleachingPowder => BLEACHING_POWDER,
             Self::Caustic => CAUSTIC,
             Self::Glycerin => GLYCERIN,
+            Self::LampOil => LAMP_OIL,
+            Self::ParaffinWax => PARAFFIN_WAX,
+            Self::Naphtha => NAPHTHA,
         }
     }
 }
@@ -256,6 +271,15 @@ struct GlycerinFile {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct PetroleumFile {
+    schema_version: u32,
+    lamp_oil: WareSettings,
+    paraffin_wax: WareSettings,
+    naphtha: WareSettings,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct ChlorAlkaliFile {
     schema_version: u32,
     bleaching_powder: WareSettings,
@@ -294,6 +318,17 @@ impl WareSettings {
                 require(file.schema_version == 1, "glycerin market schema")?;
                 file.glycerin
             }
+            Ware::LampOil | Ware::ParaffinWax | Ware::Naphtha => {
+                let file: PetroleumFile =
+                    toml::from_str(include_str!("../../../data/economy/petroleum-markets.toml"))
+                        .map_err(invalid)?;
+                require(file.schema_version == 1, "petroleum market schema")?;
+                match ware {
+                    Ware::LampOil => file.lamp_oil,
+                    Ware::ParaffinWax => file.paraffin_wax,
+                    _ => file.naphtha,
+                }
+            }
         };
         settings.validate(ware)?;
         Ok(settings)
@@ -305,14 +340,31 @@ impl WareSettings {
                 .all()
                 .iter()
                 .all(|x| x.is_finite() && (0.0..=1.0).contains(x) && *x > 0.0),
-            (Ware::Lime | Ware::BleachingPowder | Ware::Caustic | Ware::Glycerin, None) => true,
+            (
+                Ware::Lime
+                | Ware::BleachingPowder
+                | Ware::Caustic
+                | Ware::Glycerin
+                | Ware::LampOil
+                | Ware::ParaffinWax
+                | Ware::Naphtha,
+                None,
+            ) => true,
             _ => false,
         };
         let soda_ok = match (ware, self.soda_ash_kg_per_person_year) {
             (Ware::Glass, Some(s)) => s.is_finite() && s > 0.0 && s < self.kg_per_person_year,
             // A kg of caustic takes more than a kg of soda ash.
             (Ware::Caustic, Some(s)) => s.is_finite() && s > 0.0,
-            (Ware::Lime | Ware::BleachingPowder | Ware::Glycerin, None) => true,
+            (
+                Ware::Lime
+                | Ware::BleachingPowder
+                | Ware::Glycerin
+                | Ware::LampOil
+                | Ware::ParaffinWax
+                | Ware::Naphtha,
+                None,
+            ) => true,
             _ => false,
         };
         let linked_ok = match (
@@ -486,6 +538,9 @@ fn slot(data: &SaveData, ware: Ware) -> Option<&WareMarkets> {
         Ware::BleachingPowder => m.bleaching_powder.as_ref(),
         Ware::Caustic => m.caustic.as_ref(),
         Ware::Glycerin => m.glycerin.as_ref(),
+        Ware::LampOil => m.lamp_oil.as_ref(),
+        Ware::ParaffinWax => m.paraffin_wax.as_ref(),
+        Ware::Naphtha => m.naphtha.as_ref(),
     }
 }
 
@@ -497,6 +552,9 @@ fn slot_mut(data: &mut SaveData, ware: Ware) -> Option<&mut WareMarkets> {
         Ware::BleachingPowder => m.bleaching_powder.as_mut(),
         Ware::Caustic => m.caustic.as_mut(),
         Ware::Glycerin => m.glycerin.as_mut(),
+        Ware::LampOil => m.lamp_oil.as_mut(),
+        Ware::ParaffinWax => m.paraffin_wax.as_mut(),
+        Ware::Naphtha => m.naphtha.as_mut(),
     }
 }
 
@@ -576,6 +634,9 @@ pub(crate) fn adopt(
         Ware::BleachingPowder => state.bleaching_powder = markets,
         Ware::Caustic => state.caustic = markets,
         Ware::Glycerin => state.glycerin = markets,
+        Ware::LampOil => state.lamp_oil = markets,
+        Ware::ParaffinWax => state.paraffin_wax = markets,
+        Ware::Naphtha => state.naphtha = markets,
     }
     Ok(())
 }

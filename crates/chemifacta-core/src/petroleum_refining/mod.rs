@@ -15,6 +15,7 @@ pub mod data;
 pub mod distill;
 pub mod lamp;
 pub mod lot;
+pub mod plant;
 pub mod retort;
 pub mod stock;
 pub mod treat;

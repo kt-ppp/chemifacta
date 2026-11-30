@@ -70,7 +70,7 @@ fn recipe(fat_kg: f64, share: f64) -> Result<Recipe> {
 
 /// The hydroxide (mol) and water (kg) of the lye a batch of `fat_kg` would
 /// causticize with pure reagents.
-fn full_lye(fat_kg: f64) -> Result<(f64, f64)> {
+pub(super) fn full_lye(fat_kg: f64) -> Result<(f64, f64)> {
     let e = elements()?;
     let r = recipe(fat_kg, 0.0)?;
     let soda = soap::lots::soda_ash(r.soda_kg, "recipe", e).map_err(error)?;
@@ -103,14 +103,14 @@ fn hydroxide_per_kg(lot: &Lot) -> Result<f64> {
 
 /// Bought caustic soda lots as the soap model reads them, with what it does
 /// not read (sodium chlorate, for the spent lye).
-struct BoughtCaustic {
+pub(super) struct BoughtCaustic {
     lot: Lot,
-    chlorate: Stock,
-    water_kg: f64,
-    salt_kg: f64,
-    naoh_kg: f64,
+    pub(super) chlorate: Stock,
+    pub(super) water_kg: f64,
+    pub(super) salt_kg: f64,
+    pub(super) naoh_kg: f64,
 }
-fn bought_caustic(lots: &[Lot]) -> Result<BoughtCaustic> {
+pub(super) fn bought_caustic(lots: &[Lot]) -> Result<BoughtCaustic> {
     let e = elements()?;
     let mut components = Vec::new();
     let (mut chlorate_mol, mut sodium_back) = (0.0, 0.0);
@@ -398,7 +398,7 @@ pub fn river_water_parts(
     Ok((w_caust, w_kettle, bystander))
 }
 
-fn effluent_stock(
+pub(super) fn effluent_stock(
     eff_aq: &Amounts,
     bystander: &Stock,
     e: &chemifacta_core::element::ElementTable,
@@ -517,7 +517,12 @@ fn returned_salt_kg(state: &SoapWorksState) -> Result<f64> {
 }
 
 /// A reagent lot, or nothing when the recipe needs none.
-fn or_nothing(lot: Option<Lot>, need_kg: f64, material: &str, what: &str) -> Result<Lot> {
+pub(super) fn or_nothing(
+    lot: Option<Lot>,
+    need_kg: f64,
+    material: &str,
+    what: &str,
+) -> Result<Lot> {
     match lot {
         Some(l) => Ok(l),
         None if need_kg <= 1e-9 => Ok(Lot::new(material, "none", Vec::new())),
@@ -575,7 +580,7 @@ impl RegionalIndustry {
         self.take_product_depot(SALT_CARGO, salt_lot, draw, share)
     }
 
-    fn soap_soda_draw(
+    pub(super) fn soap_soda_draw(
         &self,
         kg: f64,
         road: &mut Haul,
@@ -593,7 +598,11 @@ impl RegionalIndustry {
         )
     }
 
-    fn take_soap_soda(&mut self, draw: &super::kilns::SodaDraw, share: f64) -> Result<Option<Lot>> {
+    pub(super) fn take_soap_soda(
+        &mut self,
+        draw: &super::kilns::SodaDraw,
+        share: f64,
+    ) -> Result<Option<Lot>> {
         self.take_product_depot(super::kilns::SODA_ASH_CARGO, soap_soda_lot, draw, share)
     }
 
@@ -1326,6 +1335,8 @@ impl RegionalIndustry {
                 chlor_alkali: None,
                 ammonia: None,
                 nitric: None,
+                refinery: None,
+                shale_retort: None,
                 haul_silver: 0,
                 wages_silver: 0,
             },

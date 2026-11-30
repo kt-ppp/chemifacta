@@ -520,6 +520,10 @@ func _draw_reports() -> void:
 			# HP1e-2: a nitric works beside the ammonia or electrolysis works
 			# of its cell shows its ⬢ below them.
 			if kind == "nitric_works" and (_shares_cell(pos, "ammonia_works") or _shares_cell(pos, "chlor_alkali_works")): shift = Vector2(0, 15)
+			# PET1d: a retort works at its pit (or a refinery at a well) shows
+			# its mark beside the pit's or well's; the two together, apart.
+			if kind in ["shale_retort_works", "refinery"] and _shares_oil_mark(pos): shift = Vector2(15, -9)
+			if kind == "refinery" and _shares_cell(pos, "shale_retort_works"): shift += Vector2(0, 15)
 			_draw_works_mark(_screen(pos) + shift, kind)
 	_draw_petroleum()
 
@@ -653,6 +657,14 @@ func _shares_cell(pos: Vector2, kind: String) -> bool:
 	return false
 
 
+## PET1d: a borehole, well or pit within a 250 m cell of `pos`.
+func _shares_oil_mark(pos: Vector2) -> bool:
+	for mark: Dictionary in petroleum_marks(_data.get("oil", {})):
+		if str(mark.kind) in ["hole", "well", "pit"] and (mark.position as Vector2).distance_to(pos) < 354.0:
+			return true
+	return false
+
+
 ## MET1d-1.1: a works' mark beside the mines' ◇: △ logging camp, □ charcoal
 ## kiln, ◆ coke ovens, ▲ blast furnace (MET1d-2) (accent colour, dark edge as
 ## the ◇).
@@ -690,6 +702,21 @@ func _draw_works_mark(center: Vector2, kind: String) -> void:
 			hexagon.append(center + Vector2.from_angle(-PI / 2.0 + TAU * index / 6.0) * 8.0)
 		draw_polyline(hexagon, Color("11151B"), 5.0, true)
 		draw_polyline(hexagon, ACCENT, 2.0, true)
+		return
+	if kind == "refinery":
+		# PET1d: ▦ refinery (a square divided into nine).
+		draw_rect(Rect2(center - Vector2(8.5, 8.5), Vector2(17, 17)), Color("11151B"))
+		draw_rect(Rect2(center - Vector2(6.5, 6.5), Vector2(13, 13)), ACCENT, false, 1.6)
+		for at: float in [-2.2, 2.2]:
+			draw_line(center + Vector2(at, -6.5), center + Vector2(at, 6.5), ACCENT, 1.4, true)
+			draw_line(center + Vector2(-6.5, at), center + Vector2(6.5, at), ACCENT, 1.4, true)
+		return
+	if kind == "shale_retort_works":
+		# PET1d: ▤ shale retort works (a square of layers).
+		draw_rect(Rect2(center - Vector2(8.5, 8.5), Vector2(17, 17)), Color("11151B"))
+		draw_rect(Rect2(center - Vector2(6.5, 6.5), Vector2(13, 13)), ACCENT, false, 1.6)
+		for at: float in [-2.2, 2.2]:
+			draw_line(center + Vector2(-6.5, at), center + Vector2(6.5, at), ACCENT, 1.6, true)
 		return
 	if kind == "nitric_works":
 		# HP1e-2: ⬢ nitric acid works (a filled hexagon on a dark backing).

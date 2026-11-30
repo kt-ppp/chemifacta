@@ -147,6 +147,16 @@ steam_gallons_per_ton = [80.0, 120.0]
 condensate_liquor_percent = 75.0
 
 # ---------------------------------------------------------------------------
+# The standard the lamp oil market buys by (PET1d answers, option A): the
+# United States Act of 1867 forbade selling petroleum lamp oil of a fire test
+# below 110 F (39th Congress, 2nd session, ch.169 sec.29), quoted in the
+# footnote of the census report, p.236 (page image checked).
+[lamp_standard]
+source = "peckham-1885"
+locator = "p.236, footnote: Act of 1867, ch.169 sec.29"
+burning_point_f = 110.0
+
+# ---------------------------------------------------------------------------
 # Comparison only (never used by the model).
 # ---------------------------------------------------------------------------
 [comparison]

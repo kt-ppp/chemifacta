@@ -210,6 +210,17 @@ impl PetroleumLot {
             self.add_chemical(&formula, kg);
         }
     }
+    /// The lot `factor` times over (a plant's day from a unit charge).
+    pub fn times(&self, factor: f64) -> Self {
+        let mut out = Self::new(&self.record);
+        for part in &self.parts {
+            out.add_part(part.scaled(factor));
+        }
+        for (formula, &kg) in &self.chemicals_kg {
+            out.add_chemical(formula, kg * factor);
+        }
+        out
+    }
     /// `(fraction of the lot, the rest)`, every part and chemical alike.
     pub fn split(&self, fraction: f64) -> Result<(Self, Self), RefineError> {
         require(

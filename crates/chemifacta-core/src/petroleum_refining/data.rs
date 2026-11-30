@@ -144,6 +144,15 @@ pub struct RetortData {
     pub condensate_liquor_percent: f64,
 }
 
+/// PET1d: the burning point below which lamp oil may not be sold.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LampStandard {
+    pub source: String,
+    pub locator: String,
+    pub burning_point_f: f64,
+}
+
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Comparison {
@@ -168,6 +177,7 @@ pub struct SourcedData {
     pub treatment: TreatmentData,
     pub wax: WaxData,
     pub retort: RetortData,
+    pub lamp_standard: LampStandard,
     pub comparison: Comparison,
 }
 
@@ -189,6 +199,7 @@ impl SourcedData {
             &self.treatment.source,
             &self.wax.source,
             &self.retort.source,
+            &self.lamp_standard.source,
         ];
         for id in self.sources.iter().chain(used) {
             if !self.sources.contains(id)
@@ -224,6 +235,11 @@ impl SourcedData {
             || f.burning_point_f.windows(2).any(|w| w[1] >= w[0])
         {
             return bad("fire test nodes");
+        }
+        // The standard must lie within what the fire test measures.
+        let fall = f.base_burning_point_f - self.lamp_standard.burning_point_f;
+        if !(fall > 0.0 && fall <= f.burning_point_f[0] - f.burning_point_f[n - 1]) {
+            return bad("lamp standard");
         }
         Ok(self)
     }
@@ -340,6 +356,19 @@ pub struct HeatValues {
     pub latent_kj_per_kg: BTreeMap<String, f64>,
 }
 
+/// PET1d: the refinery's and the retort works' provisional values.
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PlantValues {
+    pub furnace_efficiency: f64,
+    pub chiller_coefficient_of_performance: f64,
+    pub chill_start_k: f64,
+    pub recovery_h2so4_share: f64,
+    pub recovery_dilute_mass_fraction: f64,
+    pub recovery_product_mass_fraction: f64,
+    pub recovery_water_start_k: f64,
+}
+
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Times {
@@ -370,6 +399,7 @@ pub struct Settings {
     pub bench: BenchStock,
     pub retort_oil_volume: RetortOilVolume,
     pub heat: HeatValues,
+    pub plant: PlantValues,
     pub time: Times,
 }
 
@@ -384,6 +414,18 @@ impl Settings {
         let t = &self.treatment;
         let fraction = |v: f64| v > 0.0 && v <= 1.0;
         let cuts = ["naphtha", "kerosene", "middle", "heavy"];
+        let p = &self.plant;
+        if !(fraction(p.furnace_efficiency)
+            && p.chiller_coefficient_of_performance > 0.0
+            && (273.15..=323.15).contains(&p.chill_start_k)
+            && fraction(p.recovery_h2so4_share)
+            && fraction(p.recovery_dilute_mass_fraction)
+            && fraction(p.recovery_product_mass_fraction)
+            && p.recovery_dilute_mass_fraction <= p.recovery_product_mass_fraction
+            && (273.15..373.15).contains(&p.recovery_water_start_k))
+        {
+            return Err(RefineError::Data("petroleum plant values".into()));
+        }
         if self.schema_version != 1
             || self.classification != "provisional"
             || !sums_to_one(&c.wax)

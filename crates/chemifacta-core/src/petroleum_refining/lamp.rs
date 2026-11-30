@@ -23,6 +23,11 @@ fn part_gravity(part: &Part) -> Result<f64, RefineError> {
         .unwrap_or(t.crude_gravity))
 }
 
+/// Litres of one part of a distillate, at its cut's gravity.
+pub fn part_volume_l(part: &Part) -> Result<f64, RefineError> {
+    Ok(part.mass_kg() / part_gravity(part)?)
+}
+
 /// Litres of the oil parts, volumes adding [simplification].
 pub fn volume_l(oil: &PetroleumLot) -> Result<f64, RefineError> {
     require(!oil.parts.is_empty(), "not_oil")?;
