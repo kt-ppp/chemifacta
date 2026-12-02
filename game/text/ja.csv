@@ -251,7 +251,7 @@ formula_lab.build_ui.label,化学式ラボ
 formula_lab.build_elements.content,元素ライブラリ
 formula_lab.build_elements.label,118 元素 ／ クリックで入力に追加
 formula_lab.build_elements.element_search_placeholder_text,記号・英名・原子番号で検索
-formula_lab.build_elements.legend,Z    記号   英名 / 標準原子量 Aᵣ
+formula_lab.build_elements.legend,Z    記号   英名 / 標準原子量 A_r
 formula_lab.build_elements.legend_tooltip_text,標準原子量は単位のない数（無次元）です。± は出典の表にある不確かさで、統計的な標準偏差とは限りません。
 formula_lab.build_elements.label_2,— 未定義 ／ △ 区間原子量の簡略値
 formula_lab.build_workbench.content,化学式を調べる
@@ -2240,13 +2240,13 @@ regional_inventory.species.ca_ion,カルシウムイオン（Ca²⁺）
 regional_inventory.species.mg_ion,マグネシウムイオン（Mg²⁺）
 regional_inventory.species.nh4_ion,アンモニウムイオン（NH₄⁺）
 regional_inventory.species.h_ion,水素イオン（H⁺）
-regional_inventory.species.cl_ion,塩化物イオン（Cl⁻）
-regional_inventory.species.so4_ion,硫酸イオン（SO₄²⁻）
-regional_inventory.species.co3_ion,炭酸イオン（CO₃²⁻）
-regional_inventory.species.hco3_ion,炭酸水素イオン（HCO₃⁻）
-regional_inventory.species.oh_ion,水酸化物イオン（OH⁻）
+regional_inventory.species.cl_ion,塩化物イオン（Cl−）
+regional_inventory.species.so4_ion,硫酸イオン（SO₄²−）
+regional_inventory.species.co3_ion,炭酸イオン（CO₃²−）
+regional_inventory.species.hco3_ion,炭酸水素イオン（HCO₃−）
+regional_inventory.species.oh_ion,水酸化物イオン（OH−）
 regional_inventory.species.c,炭素（C）
-regional_inventory.species.hso4_ion,硫酸水素イオン（HSO₄⁻）
+regional_inventory.species.hso4_ion,硫酸水素イオン（HSO₄−）
 regional_inventory.species.n2,窒素（N₂）
 regional_inventory.species.o2,酸素（O₂）
 regional_inventory.species.nahso4,硫酸水素ナトリウム（NaHSO₄）
@@ -2527,7 +2527,7 @@ works.error.not_land,この地点には建てられません（陸ではあり�
 works.error.temperature,この温度では計算できません。%d〜%d ℃ で選んでください。
 works.button.remove,撤去する
 works.confirm.remove,%sを撤去します。建設費は戻りません。よろしいですか？
-works.legend,△ 伐採所　□ 炭焼き窯　◆ コークス炉　▲ 高炉　◎ ガラス工房　▽ 石灰窯　○ 石けん工場　◁ 過リン酸石灰工場　▷ 硫安工場　☆ 動力所　◈ 食塩電解工場　⬡ アンモニア合成工場　⬢ 硝酸工場　▤ 頁岩の乾留工場　▦ 製油所　▼ タール蒸留所　✚ アリザリン工場　◐ ゴム工場
+works.legend,△ 伐採所　□ 炭焼き窯　◆ コークス炉　▲ 高炉　◎ ガラス工房　▽ 石灰窯　○ 石けん工場　◁ 過リン酸石灰工場　▷ 硫安工場　☆ 動力所　❖ 食塩電解工場　◩ アンモニア合成工場　■ 硝酸工場　▤ 頁岩の乾留工場　▦ 製油所　▼ タール蒸留所　✚ アリザリン工場　◐ ゴム工場
 works.note.simplified,窯と炉の収率は、研究室とパイロットの試験の値をそのまま使っています。運賃は数えていますが、運ぶ日数は数えていません。
 works.name.blast_furnace,高炉
 works.furnace.rate,1 日に装入する鉱石の量 %s t
@@ -4471,6 +4471,8 @@ location_study.build_controls.petroleum_shale_oil,乾留の粗油（頁岩）
 location_study.build_ui.notice_lamp_oil,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ 灯油 1 t あたり
 location_study.build_ui.notice_shale_oil,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ 粗油 1 t あたり
 location_study.build_ui.notice_rubber,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ ゴム製品 1 t あたり
+location_study.build_ui.notice_nitric,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ 硝酸 1 t あたり（純分）
+location_study.build_ui.notice_dyestuff,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ アリザリン 1 kg あたり（色素）
 location_study.petroleum.per_t_lamp_oil,灯油 1 t あたり
 location_study.petroleum.note_other_regions,ほかの地域の原油は、地域の間の運賃を含めています。
 location_study.petroleum.transit_days,ほかの地域から運ぶ日数 %d 日

@@ -383,7 +383,7 @@ source = "project-candidates"
 
 [[records]]
 id = "candidate.c39_043"
-name = "MXene（Ti₃C₂Tₓなど）"
+name = "MXene（Ti₃C₂Txなど）"
 aliases = []
 kind = "family"
 priority = "three"

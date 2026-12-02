@@ -10,7 +10,7 @@ extends SceneTree
 ## - a lead chamber's 「窒素の酸化物」 with 「アンモニアの酸化ガス」
 ## - 「硝酸（硝石のレトルト）」「硝酸（アンモニアの酸化）」 location comparisons
 ##   and 「この場所に硝酸工場を建てる」
-## - the map's ⬢ and legend
+## - the map's ■ and legend
 ## With an output directory argument, saves the `hp1e2-*.png` screenshots.
 const Fixture = preload("res://tests/m14_fixture.gd")
 const W3 = preload("res://tests/w3_fixture.gd")
@@ -463,12 +463,12 @@ func run() -> void:
 			check(panel.current_kind() == "nitric_works", "form takes the request")
 			check(str(panel.nitric.method.get_item_metadata(panel.nitric.method.selected)) == "retort", "form takes the method")
 
-	# The map's ⬢ and the legend.
+	# The map's ■ and the legend.
 	await screen("region_map")
 	current_scene.set_mode("resources")
 	current_scene.select_position(site + Vector2(6000, -6000))
 	await settle()
-	check(tr("works.legend").ends_with("⬢ " + tr("works.name.nitric_works") + "　▤ " + tr("works.name.shale_retort_works") + "　▦ " + tr("works.name.refinery") + "　▼ " + tr("works.name.tar_distillery") + "　✚ " + tr("works.name.alizarin_works") + "　◐ " + tr("works.name.rubber_works")), "legend ends with ⬢ ▤ ▦ ▼ ✚ ◐")
+	check(tr("works.legend").ends_with("■ " + tr("works.name.nitric_works") + "　▤ " + tr("works.name.shale_retort_works") + "　▦ " + tr("works.name.refinery") + "　▼ " + tr("works.name.tar_distillery") + "　✚ " + tr("works.name.alizarin_works") + "　◐ " + tr("works.name.rubber_works")), "legend ends with ■ ▤ ▦ ▼ ✚ ◐")
 	check(tr("works.panel.description").contains(tr("works.name.nitric_works")), "the build section names the nitric works")
 	await shot("hp1e2-map.png")
 

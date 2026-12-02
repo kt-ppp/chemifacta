@@ -11,7 +11,7 @@ static var NAVIGATION: Array:
 const SPEEDS := [0, 1, 2, 4]
 ## Screens that show the region chosen in 「表示中の地域」 (W3).
 const REGION_SCREENS := ["region", "region_map", "location_study"]
-const SPEED_LABELS := ["⏸", "▶", "▶▶", "▶▶▶"]
+const SPEED_LABELS := ["‖", "▶", "▶▶", "▶▶▶"]
 var current_screen := ""
 var navigation_buttons: Dictionary = {}
 var guide_button: Button

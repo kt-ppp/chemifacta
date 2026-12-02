@@ -514,11 +514,11 @@ func _draw_reports() -> void:
 			var kind := str((works as Dictionary).get("kind", ""))
 			# ELEC2d: a power house stands in its loads' cell: its ☆ moves
 			# aside so both marks show. HP1d: an ammonia works stands in its
-			# electrolysis works' cell: its ⬡ moves to the other side.
+			# electrolysis works' cell: its ◩ moves to the other side.
 			var shift := Vector2(-15, -9) if kind == "power_house" and _shares_point(pos) else Vector2.ZERO
 			if kind == "ammonia_works" and _shares_cell(pos, "chlor_alkali_works"): shift = Vector2(15, -9)
 			# HP1e-2: a nitric works beside the ammonia or electrolysis works
-			# of its cell shows its ⬢ below them.
+			# of its cell shows its ■ below them.
 			if kind == "nitric_works" and (_shares_cell(pos, "ammonia_works") or _shares_cell(pos, "chlor_alkali_works")): shift = Vector2(0, 15)
 			# PET1d: a retort works at its pit (or a refinery at a well) shows
 			# its mark beside the pit's or well's; the two together, apart.
@@ -700,12 +700,11 @@ func _draw_works_mark(center: Vector2, kind: String) -> void:
 		draw_polyline(star, ACCENT, 1.6, true)
 		return
 	if kind == "ammonia_works":
-		# HP1d: ⬡ ammonia synthesis works (a hexagon).
-		var hexagon := PackedVector2Array()
-		for index in range(7):
-			hexagon.append(center + Vector2.from_angle(-PI / 2.0 + TAU * index / 6.0) * 8.0)
-		draw_polyline(hexagon, Color("11151B"), 5.0, true)
-		draw_polyline(hexagon, ACCENT, 2.0, true)
+		# HP1d, TXT2: ◩ ammonia synthesis works (a square with its upper-left
+		# half filled; it was a hexagon, which the bundled fonts lack).
+		draw_rect(Rect2(center - Vector2(8.5, 8.5), Vector2(17, 17)), Color("11151B"))
+		draw_rect(Rect2(center - Vector2(6.5, 6.5), Vector2(13, 13)), ACCENT, false, 1.6)
+		draw_colored_polygon(PackedVector2Array([center + Vector2(-6.5, -6.5), center + Vector2(6.5, -6.5), center + Vector2(-6.5, 6.5)]), ACCENT)
 		return
 	if kind == "refinery":
 		# PET1d: ▦ refinery (a square divided into nine).
@@ -746,23 +745,20 @@ func _draw_works_mark(center: Vector2, kind: String) -> void:
 			draw_rect(Rect2(center - Vector2(arm, reach), Vector2(arm * 2.0, reach * 2.0)), pass_[2])
 		return
 	if kind == "nitric_works":
-		# HP1e-2: ⬢ nitric acid works (a filled hexagon on a dark backing).
-		var back := PackedVector2Array()
-		var face := PackedVector2Array()
-		for index in range(6):
-			var way := Vector2.from_angle(-PI / 2.0 + TAU * index / 6.0)
-			back.append(center + way * 10.0)
-			face.append(center + way * 7.5)
-		draw_colored_polygon(back, Color("11151B"))
-		draw_colored_polygon(face, ACCENT)
+		# HP1e-2, TXT2: ■ nitric acid works (a filled square on a dark backing;
+		# it was a filled hexagon): the ◩ ammonia works filled in.
+		draw_rect(Rect2(center - Vector2(8.5, 8.5), Vector2(17, 17)), Color("11151B"))
+		draw_rect(Rect2(center - Vector2(6.5, 6.5), Vector2(13, 13)), ACCENT)
 		return
 	if kind == "chlor_alkali_works":
-		# ELEC2d: ◈ salt electrolysis works (a ◇ around a small ◆; ◇ alone is a
-		# planned survey).
-		var outer := PackedVector2Array([center + Vector2(0, -8), center + Vector2(8, 0), center + Vector2(0, 8), center + Vector2(-8, 0), center + Vector2(0, -8)])
-		draw_polyline(outer, Color("11151B"), 4.5, true)
-		draw_polyline(outer, ACCENT, 1.6, true)
-		draw_colored_polygon(PackedVector2Array([center + Vector2(0, -3.5), center + Vector2(3.5, 0), center + Vector2(0, 3.5), center + Vector2(-3.5, 0)]), ACCENT)
+		# ELEC2d, TXT2: ❖ salt electrolysis works (four small ◆ round a point;
+		# it was a ◇ around a small ◆, a glyph the bundled fonts lack; ◇ alone
+		# is a planned survey).
+		var tips := [Vector2(0, -4.6), Vector2(4.6, 0), Vector2(0, 4.6), Vector2(-4.6, 0)]
+		for radius: float in [6.2, 4.2]:
+			for tip: Vector2 in tips:
+				var diamond := PackedVector2Array([center + tip + Vector2(0, -radius), center + tip + Vector2(radius, 0), center + tip + Vector2(0, radius), center + tip + Vector2(-radius, 0)])
+				draw_colored_polygon(diamond, Color("11151B") if radius > 5.0 else ACCENT)
 		return
 	if kind == "glassworks":
 		# CER1d: ◎ glassworks (two rings, dark edge as the ◇).
@@ -781,7 +777,7 @@ func _draw_works_mark(center: Vector2, kind: String) -> void:
 		draw_colored_polygon(PackedVector2Array([center + Vector2(0, -7), center + Vector2(7, 5), center + Vector2(-7, 5)]), ACCENT)
 		return
 	if kind == "coke_ovens":
-		# A filled ◆ on a dark backing (an outline over the fill would read ◈).
+		# A filled ◆ on a dark backing (an outline over the fill would read as a mine's ◇ or a survey).
 		draw_colored_polygon(PackedVector2Array([center + Vector2(0, -9), center + Vector2(9, 0), center + Vector2(0, 9), center + Vector2(-9, 0)]), Color("11151B"))
 		draw_colored_polygon(points.slice(0, 4), ACCENT)
 		return

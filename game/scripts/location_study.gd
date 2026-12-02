@@ -681,9 +681,10 @@ func _sync_route() -> void:
 		if soap: notice.text = tr("location_study.build_ui.notice_soap")
 		if caustic: notice.text = tr("location_study.build_ui.notice_caustic")
 		if ammonia: notice.text = tr("location_study.build_ui.notice_ammonia_synthesis")
-		# HP1e-2: no notice of its own; the costs' unit note stands with them.
-		# ORG1f-2: nor the dye comparison; its design text carries the note.
-		if nitric or dye: notice.text = ""
+		# TXT2: every comparison has the band; the nitric acid's and the dye's
+		# end with the unit note their costs carry.
+		if nitric: notice.text = tr("location_study.build_ui.notice_nitric")
+		if dye: notice.text = tr("location_study.build_ui.notice_dyestuff")
 		if oil: notice.text = tr("location_study.build_ui.notice_lamp_oil") if lamp_oil_route(View.value(route)) else tr("location_study.build_ui.notice_shale_oil")
 		if rubber: notice.text = tr("location_study.build_ui.notice_rubber")
 		if fert: notice.text = tr("location_study.build_ui.notice_superphosphate") if str(View.value(route)) == "superphosphate" else tr("location_study.build_ui.notice_ammonium_sulfate")

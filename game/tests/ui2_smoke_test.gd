@@ -158,13 +158,13 @@ func test_table_and_helpers() -> void:
 		["Mg", 2, "aqueous", "regional_inventory.species.mg_ion", "（Mg²⁺）"],
 		["NH4", 1, "aqueous", "regional_inventory.species.nh4_ion", "（NH₄⁺）"],
 		["H", 1, "aqueous", "regional_inventory.species.h_ion", "（H⁺）"],
-		["Cl", -1, "aqueous", "regional_inventory.species.cl_ion", "（Cl⁻）"],
-		["SO4", -2, "aqueous", "regional_inventory.species.so4_ion", "（SO₄²⁻）"],
-		["CO3", -2, "aqueous", "regional_inventory.species.co3_ion", "（CO₃²⁻）"],
-		["HCO3", -1, "aqueous", "regional_inventory.species.hco3_ion", "（HCO₃⁻）"],
-		["OH", -1, "aqueous", "regional_inventory.species.oh_ion", "（OH⁻）"],
+		["Cl", -1, "aqueous", "regional_inventory.species.cl_ion", "（Cl−）"],
+		["SO4", -2, "aqueous", "regional_inventory.species.so4_ion", "（SO₄²−）"],
+		["CO3", -2, "aqueous", "regional_inventory.species.co3_ion", "（CO₃²−）"],
+		["HCO3", -1, "aqueous", "regional_inventory.species.hco3_ion", "（HCO₃−）"],
+		["OH", -1, "aqueous", "regional_inventory.species.oh_ion", "（OH−）"],
 		["C", 0, "solid", "regional_inventory.species.c", "（C）"],
-		["HSO4", -1, "aqueous", "regional_inventory.species.hso4_ion", "（HSO₄⁻）"],
+		["HSO4", -1, "aqueous", "regional_inventory.species.hso4_ion", "（HSO₄−）"],
 		["N2", 0, "gas", "regional_inventory.species.n2", "（N₂）"],
 		["O2", 0, "gas", "regional_inventory.species.o2", "（O₂）"],
 		["NaHSO4", 0, "solid", "regional_inventory.species.nahso4", "（NaHSO₄）"],
@@ -189,7 +189,7 @@ func test_table_and_helpers() -> void:
 	check(Inventory.stream_name({"component": "HO", "charge": 0, "phase": "gas"}) == "HO", "neutral HO stays HO")
 	check(Inventory.stream_name({"component": "Na", "charge": 0, "phase": "solid"}) == "Na", "neutral Na stays Na")
 	check(Inventory.stream_name({"component": "CO3", "charge": 0, "phase": "gas"}) == "CO₃", "neutral CO3 is not carbonate ion")
-	check(Inventory.stream_name({"component": "OH", "charge": -1, "phase": "solid"}) == "OH⁻", "non-aqueous OH- does not use aqueous ion name")
+	check(Inventory.stream_name({"component": "OH", "charge": -1, "phase": "solid"}) == "OH−", "non-aqueous OH- does not use aqueous ion name")
 	check(Inventory.stream_name({"component": "HSO4", "charge": 0, "phase": "gas"}) == "HSO₄", "neutral HSO4 does not use aqueous HSO4- name")
 
 	# Unmapped species fallback: formula only, no invented name.
