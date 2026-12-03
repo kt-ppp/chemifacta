@@ -169,7 +169,7 @@ func hills_setup() -> void:
 	var site: Dictionary = session.call("mine_site_in", region.session, HILLS, roundi(HILLS_COAL.x), roundi(HILLS_COAL.y))
 	if not check(site.get("ok", false), "hills coal deposit"): return
 	var mine: Dictionary = session.call("build_mine_in", region.session, HILLS, int(site.deposit_id), 4.0)
-	if not check(mine.get("ok", false), "build coal mine"): return
+	if not check(mine.get("ok", false), "build coal mine: " + JSON.stringify(mine.get("error", {}))): return
 	check(session.call("set_mine_output_in", region.session, HILLS, int(mine.mine_id), "lots").get("ok", false), "coal lots")
 	_advance(session, 4)
 
@@ -216,12 +216,14 @@ func sentences() -> void:
 	check((tr("planet.notice.incident_distillery") % [5, tr("planet.city.salt_basin"), tr("incident.cause.external_fire")]).contains(tr("works.name.alcohol_distillery")), "distillery notice wording")
 
 
-func build_works(view: Control, at: Vector2, kind: String) -> int:
+func build_works(view: Control, at: Vector2, kind: String, rate_kg: float = -1.0) -> int:
 	view.select_position(at)
 	await settle()
 	var panel: VBoxContainer = view.works_panel
 	check(_choose(panel.kind_choice, kind), "build form offers " + kind)
 	panel._render()
+	if rate_kg > 0.0 and panel._rate_rows.has(kind):
+		(panel._rate_rows[kind] as SpinBox).value = rate_kg
 	panel.requote()
 	await settle()
 	check(not panel.quote.is_empty() and panel.build_button.visible and not panel.build_button.disabled, kind + " quoted: " + panel.quote_error.text)
@@ -260,14 +262,14 @@ func ferm_chain() -> void:
 	await show_rows(panel, "WorksKind", "WorksQuoteLine2")
 	clean(panel, "form-distillery")
 	await shot("ferm13-form-distillery.png")
-	var built_dist := panel.build()
+	var built_dist: Dictionary = panel.build()
 	if not check(built_dist.get("ok", false), "build distillery: " + JSON.stringify(built_dist)): return
 	var dist_id := int(built_dist.works_id)
 
 	var map_view: Control = current_scene
 	map_view.set_mode("resources")
-	var pre_id := await build_works(map_view, Vector2(21250, 30000), "starch_sugar_works")
-	var vin_id := await build_works(map_view, Vector2(22500, 30000), "vinegar_works")
+	var pre_id := await build_works(map_view, Vector2(21250, 30000), "starch_sugar_works", 500.0)
+	var vin_id := await build_works(map_view, Vector2(22500, 30000), "vinegar_works", 100.0)
 
 	# 2. Crop orders, distillery day rows, safeguards, markets & sale.
 	_advance(session, 2)
@@ -280,10 +282,10 @@ func ferm_chain() -> void:
 	await show_rows(inv, "CropOrderTitle", "CropToday_tuber")
 	await shot("ferm13-crop-order.png")
 
-	inv.crop_order_spins["grain"].value = 1000.0
+	inv.crop_order_spins["grain"].value = 4000.0
 	(inv.find_child("CropOrderApply_grain", true, false) as Button).pressed.emit()
 	await settle()
-	check(float(session.call("works_in", region.session, region.region).crop_order.crops[0].order_kg_per_day) == 1000.0, "grain order saved")
+	check(float(session.call("works_in", region.session, region.region).crop_order.crops[0].order_kg_per_day) == 4000.0, "grain order saved")
 
 	for _d in range(6): _advance(session, 1)
 	inv = await _details(dist_id)
@@ -343,7 +345,7 @@ func ferm_chain() -> void:
 	map_view.set_mode("resources")
 	await settle()
 	var legend: String = tr("works.legend")
-	for glyph: String in ["◒", "◓", "◑"]:
+	for glyph: String in ["◧", "◨", "◪"]:
 		check(legend.contains(glyph) and map_view.get_theme_default_font().has_char(glyph.unicode_at(0)), "legend has font glyph " + glyph)
 	check(map_view.legend.text.contains(legend), "legend visible on map")
 	clean(map_view, "map")
@@ -357,11 +359,15 @@ func run() -> void:
 			output = str(argument)
 			DirAccess.make_dir_recursive_absolute(output)
 			break
+	TranslationServer.set_locale("ja")
+	root.size = Vector2i(1280, 720)
 	sandbox = root.get_node("SandboxWorkspace")
 	region = root.get_node("RegionWorkspace")
-	sandbox.start_new(123, null, 8141)
+	if not check(sandbox.start_new().get("ok", false), "new sandbox"): quit(1); return
 	sandbox.background_compute = false
 	sandbox.research_time = false
+	for loan in ["long", "medium", "small", "large"]:
+		check(sandbox.borrow_loan(loan).get("ok", false), "loan " + loan)
 	sentences()
 	hills_setup()
 	await ferm_chain()

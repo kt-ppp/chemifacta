@@ -1229,6 +1229,8 @@ pub enum Operation {
     },
     MeasureCellulose {
         lot: String,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        wet: bool,
     },
     TestCelluloseIdentification {
         lot: String,

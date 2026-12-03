@@ -275,6 +275,9 @@ fn ware_arg(ware: &GString) -> Result<chemifacta_economy::Ware, MineRefusal> {
         "ethanol" => Ok(chemifacta_economy::Ware::Ethanol),
         "acetic_acid" => Ok(chemifacta_economy::Ware::AceticAcid),
         "pressed_yeast" => Ok(chemifacta_economy::Ware::PressedYeast),
+        // POLY1d-3.
+        "rayon_fiber" => Ok(chemifacta_economy::Ware::RayonFiber),
+        "cellophane" => Ok(chemifacta_economy::Ware::Cellophane),
         _ => Err(MineRefusal::Other(Refusal::from(err("ware")))),
     }
 }
@@ -379,6 +382,7 @@ pub(super) fn quote_view(q: &WorksQuote, n: RegionNumber) -> Value {
     super::rubber_works::quote_extras(&mut v, q);
     super::resin_works::quote_extras(&mut v, q);
     super::ferm_works::quote_extras(&mut v, q);
+    super::cellulose_works::quote_extras(&mut v, q);
     super::explosives::quote_extras(&mut v, q);
     v
 }
@@ -505,6 +509,7 @@ fn record_view(w: &Works) -> Value {
     super::rubber_works::record_extras(&mut v, w);
     super::resin_works::record_extras(&mut v, w);
     super::ferm_works::record_extras(&mut v, w);
+    super::cellulose_works::record_extras(&mut v, w);
     v
 }
 pub(super) fn works_view(
@@ -644,6 +649,7 @@ pub(super) fn works_view(
     super::rubber_works::state_extras(&mut v, w);
     super::resin_works::state_extras(&mut v, w);
     super::ferm_works::state_extras(&mut v, w);
+    super::cellulose_works::state_extras(&mut v, w);
     super::explosives::state_extras(&mut v, w, industry);
     if w.kind == WorksKind::CharcoalKiln {
         v["temperatures"] = json!(
@@ -728,6 +734,8 @@ impl EconomySession {
                 "resin_limits": super::resin_works::limits(),
                 // FERM1-3.
                 "ferm_limits": super::ferm_works::limits(),
+                // POLY1d-3.
+                "cellulose_limits": super::cellulose_works::limits(),
                 // ACID2e.
                 "explosive_limits": super::explosives::limits(),
                 "explosive_orders": super::explosives::orders_view(state.industry()),
@@ -1191,6 +1199,8 @@ impl EconomySession {
             // FERM1-3: the three fermentation works, crop standing orders and markets.
             view["ferm_limits"] = super::ferm_works::limits();
             view["crop_order"] = super::ferm_works::crop_view(&planet, n);
+            // POLY1d-3: the four cellulose works' sizes and the markets.
+            view["cellulose_limits"] = super::cellulose_works::limits();
             view["explosive_limits"] = super::explosives::limits();
             view["explosive_orders"] = super::explosives::orders_view(industry);
             for (key, ware) in [
@@ -1210,6 +1220,8 @@ impl EconomySession {
                     "pressed_yeast_market",
                     chemifacta_economy::Ware::PressedYeast,
                 ),
+                ("rayon_fiber_market", chemifacta_economy::Ware::RayonFiber),
+                ("cellophane_market", chemifacta_economy::Ware::Cellophane),
             ] {
                 view[key] = json!(ware_view(planet.economy(), ware, n));
             }
@@ -2910,6 +2922,7 @@ mod tests {
             rubber: None,
             resin: None,
             ferm: None,
+            cellulose: None,
             haul_silver: 0,
             wages_silver: 0,
         });
@@ -3163,6 +3176,7 @@ mod tests {
                 rubber: None,
                 resin: None,
                 ferm: None,
+                cellulose: None,
                 haul_silver: 10,
                 wages_silver: 60,
             }),
@@ -3184,6 +3198,10 @@ mod tests {
             ferm: None,
             magazine: None,
             damaged: None,
+            pulp_mill: None,
+            cs2_works: None,
+            viscose: None,
+            cuprammonium: None,
         };
         let rv = record_view(&w);
         let g = &rv["soap"]["glycerin"];

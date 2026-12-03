@@ -284,7 +284,7 @@ impl RegionalIndustry {
         Ok(stock.mass(&s).0 as f64 / 1e9)
     }
 
-    fn take_depot_sulfur(&mut self, kg: f64) -> Result<f64> {
+    pub(super) fn take_depot_sulfur(&mut self, kg: f64) -> Result<f64> {
         if kg <= 0.0 {
             return Ok(0.0);
         }

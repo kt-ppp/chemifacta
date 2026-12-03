@@ -453,6 +453,8 @@ func notice_lines(today_only: bool = false) -> Array:
 				head = tr("planet.notice.incident_refinery") % [int(notice.get("day", 0)), reg, cause]
 			elif fkind == "distillery":
 				head = tr("planet.notice.incident_distillery") % [int(notice.get("day", 0)), reg, cause]
+			elif fkind == "cs2_works":
+				head = tr("planet.notice.incident_cs2_works") % [int(notice.get("day", 0)), reg, cause]
 			else:
 				head = tr("planet.notice.incident_mine") % [int(notice.get("day", 0)), reg, cause]
 			var parts: Array[String] = [head]

@@ -666,7 +666,8 @@ fn observe_experiment(file: &FermFile) -> ObservedSummary {
                 let mut hexose = 0.0;
                 if let Some(l) = lab.as_ref()
                     && let Some(lot) = l.state().organic_lots.get(must)
-                    && let Ok(res) = core::ferment_alcohol(lot, *kg, *strain, *temperature_k, *hours, &t)
+                    && let Ok(res) =
+                        core::ferment_alcohol(lot, *kg, *strain, *temperature_k, *hours, &t)
                 {
                     stopped = res.stopped_by_alcohol;
                     hexose = res.hexose_mol;
@@ -720,15 +721,8 @@ fn observe_experiment(file: &FermFile) -> ObservedSummary {
                 let mut strong_ethanol = false;
                 if let Some(l) = lab.as_ref()
                     && let Some(lot) = l.state().organic_lots.get(liquor)
-                    && let Ok(res) = core::ferment_acetic(
-                        lot,
-                        *kg,
-                        *strain,
-                        *method,
-                        *temperature_k,
-                        *hours,
-                        &t,
-                    )
+                    && let Ok(res) =
+                        core::ferment_acetic(lot, *kg, *strain, *method, *temperature_k, *hours, &t)
                 {
                     poisoned = res.poisoned;
                     converted = res.converted;
@@ -1459,11 +1453,17 @@ mod tests {
         assert!(
             spirit_readings
                 .iter()
-                .any(|r| r["instrument"] == ferm::ETHANOL_FRACTION && r["value"].as_f64().unwrap() > 0.05),
+                .any(|r| r["instrument"] == ferm::ETHANOL_FRACTION
+                    && r["value"].as_f64().unwrap() > 0.05),
             "{spirit_readings:?}"
         );
         assert_eq!(done[4]["seen"][0]["code"], "methanol_red");
-        assert!(st["strain_measurements"]["brewing_1"]["max_ethanol_pct"].as_f64().unwrap() > 5.0);
+        assert!(
+            st["strain_measurements"]["brewing_1"]["max_ethanol_pct"]
+                .as_f64()
+                .unwrap()
+                > 5.0
+        );
         assert_eq!(
             st["strain_measurements"]["brewing_1"]["methanol_verdicts"],
             json!(["methanol_red"])
@@ -1481,12 +1481,24 @@ mod tests {
         let done = st["bench"]["batches"][0]["steps"].as_array().unwrap();
         assert_eq!(done[0]["alerts"], json!(["temperature_too_high"]));
         assert_eq!(done[1]["alerts"], json!(["tar_poisoned"]));
-        assert_eq!(st["strain_measurements"]["brewing_1"]["temperature_too_high"], true);
-        assert_eq!(st["strain_measurements"]["fast_tower"]["tar_poisoned"], true);
+        assert_eq!(
+            st["strain_measurements"]["brewing_1"]["temperature_too_high"],
+            true
+        );
+        assert_eq!(
+            st["strain_measurements"]["fast_tower"]["tar_poisoned"],
+            true
+        );
 
         // No hidden composition fields leak.
         let text = st.to_string();
-        for hidden in ["substance.", "polymer.", "species.", "unidentified", "fed_reagent"] {
+        for hidden in [
+            "substance.",
+            "polymer.",
+            "species.",
+            "unidentified",
+            "fed_reagent",
+        ] {
             assert!(!text.contains(hidden), "{hidden} in {text}");
         }
 

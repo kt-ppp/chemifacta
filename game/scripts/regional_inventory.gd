@@ -16,6 +16,9 @@ const PETROLEUM_WARES := {
 	"ethanol": {"node": "Ethanol", "title": "regional_inventory.ethanol_market.incumbents_title", "market": "works.item.ethanol"},
 	"acetic_acid": {"node": "AceticAcid", "title": "regional_inventory.acetic_acid_market.incumbents_title", "market": "works.item.acetic_acid"},
 	"pressed_yeast": {"node": "PressedYeast", "title": "regional_inventory.pressed_yeast_market.incumbents_title", "market": "works.item.pressed_yeast"},
+	# POLY1d-3: the markets 「再生セルロースの繊維」 and 「セロハン」.
+	"rayon_fiber": {"node": "RayonFiber", "title": "regional_inventory.rayon_fiber_market.incumbents_title", "market": "works.market_item.rayon_fiber"},
+	"cellophane": {"node": "Cellophane", "title": "regional_inventory.cellophane_market.incumbents_title", "market": "works.market_item.cellophane"},
 }
 ## The market notes of a ware besides the generic two.
 const WARE_NOTE_KEYS := {
@@ -27,6 +30,8 @@ const WARE_NOTE_KEYS := {
 	"ethanol": ["regional_inventory.ethanol_market.note_incumbents"],
 	"acetic_acid": ["regional_inventory.acetic_acid_market.note_incumbents"],
 	"pressed_yeast": ["regional_inventory.pressed_yeast_market.note_incumbents"],
+	"rayon_fiber": ["regional_inventory.rayon_fiber_market.note_incumbents"],
+	"cellophane": ["regional_inventory.cellophane_market.note_incumbents"],
 }
 const Bar = preload("res://scripts/sandbox_bar.gd")
 const Formula = preload("res://scripts/formula_display.gd")

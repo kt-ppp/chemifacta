@@ -177,6 +177,11 @@ pub(crate) struct MarketState {
     pub(crate) crop_supply: Option<crate::crop_supply::CropSupplyMarkets>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) milk_supply: Option<crate::milk_supply::MilkSupplyMarkets>,
+    /// POLY1d-2: regenerated cellulose fiber (rayon) and cellophane film.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) rayon_fiber: Option<crate::ceramics_market::WareMarkets>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) cellophane: Option<crate::ceramics_market::WareMarkets>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) fertilizer: Option<crate::fertilizer_market::FertilizerMarkets>,
     /// ECON2b-1: the merchant's sulfuric acid and ammonia in model A, both
@@ -229,6 +234,8 @@ impl MarketState {
             acetic_acid: None,
             pressed_yeast: None,
             crop_supply: None,
+            rayon_fiber: None,
+            cellophane: None,
             milk_supply: None,
             fertilizer: settings.fertilizer.as_ref().map(|f| {
                 crate::fertilizer_market::new_home(settings.default_population, f)

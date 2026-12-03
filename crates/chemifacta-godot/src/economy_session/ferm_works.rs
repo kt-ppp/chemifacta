@@ -16,7 +16,7 @@ use chemifacta_economy::regional::works::{
     ExplosivesSettings, FermRecord, FermState, FermWorksSettings, PreMethod, Works, WorksKind,
     WorksQuote, WorksRefusal, WorksSettings,
 };
-use chemifacta_economy::{CropRegionView, CROP_GRAIN, CROP_ROOT, CROP_TUBER};
+use chemifacta_economy::{CROP_GRAIN, CROP_ROOT, CROP_TUBER, CropRegionView};
 use chemifacta_planet::World;
 
 const DISTILL_BASES: [&str; 3] = ["grain", "dried_starch", "syrup"];
@@ -159,7 +159,8 @@ fn state_arg(
 fn state_view(state: &FermState) -> Value {
     let safeguards = ExplosivesSettings::bundled().ok();
     let bund_silver = safeguards.map_or(0, |s| s.refinery_safeguards.bund_silver);
-    let lightning_silver = safeguards.map_or(0, |s| s.refinery_safeguards.lightning_conductor_silver);
+    let lightning_silver =
+        safeguards.map_or(0, |s| s.refinery_safeguards.lightning_conductor_silver);
     if let Some(pre) = state.pre {
         json!({"kind": "pre", "method": pre.code()})
     } else if let Some(d) = state.distill {
@@ -397,9 +398,7 @@ impl EconomySession {
             let kind = kind_arg(&kind)?;
             let state = state_arg(kind, &arg1, &arg2, &arg3)?;
             self.mine_command(world, |planet| {
-                planet
-                    .set_ferm_works(n, id, state)
-                    .map_err(works_refusal)?;
+                planet.set_ferm_works(n, id, state).map_err(works_refusal)?;
                 built_view(planet, n, id)
             })
         })())

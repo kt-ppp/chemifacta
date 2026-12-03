@@ -8,6 +8,7 @@ use godot::prelude::*;
 
 mod background;
 mod blank_view;
+mod cellulose_lab_session;
 mod ceramics_session;
 mod challenge_session;
 mod chlor_alkali_session;

@@ -4,6 +4,7 @@
 #![forbid(unsafe_code)]
 
 mod ammonia_site;
+mod cellulose_site;
 mod coal_ammonia_site;
 mod coke_oven_ammonia_site;
 mod config;
@@ -25,6 +26,7 @@ mod soap_site;
 mod world;
 
 pub use ammonia_site::*;
+pub use cellulose_site::*;
 pub use coal_ammonia_site::*;
 pub use coke_oven_ammonia_site::*;
 pub use config::*;

@@ -372,7 +372,8 @@ fn derived(
     at_s: f64,
 ) -> crate::Measurement {
     let resolution = (source.resolution * scale).max(f64::MIN_POSITIVE);
-    let standard_uncertainty = (source.standard_uncertainty * scale).max(resolution / 12.0_f64.sqrt());
+    let standard_uncertainty =
+        (source.standard_uncertainty * scale).max(resolution / 12.0_f64.sqrt());
     let maximum_error = (source.maximum_error * scale).max(standard_uncertainty);
     crate::Measurement {
         vessel: lot_id.into(),
@@ -659,19 +660,10 @@ fn plan(b: &Bench, op: &Operation, rng: &mut u64) -> Result<Plan, LabError> {
                     Reading::BallingFraction => (BALLING, Unit::Fraction, 1.0),
                     Reading::RefractometerScale => (REFRACTOMETER, Unit::Fraction, 0.01),
                 };
-                let m = measure(
-                    value * scale,
-                    unit,
-                    id,
-                    name,
-                    t_at,
-                    meter(b, name)?,
-                    rng,
-                )?;
+                let m = measure(value * scale, unit, id, name, t_at, meter(b, name)?, rng)?;
                 match reading {
                     Reading::SpecificGravity
-                        if l.material == core::SPIRIT_RECORD
-                            || l.material == core::BEER_RECORD =>
+                        if l.material == core::SPIRIT_RECORD || l.material == core::BEER_RECORD =>
                     {
                         if let Ok((strength, per_gravity)) =
                             chemifacta_core::organic_still::binary::strength_from_gravity(m.value)
@@ -704,8 +696,7 @@ fn plan(b: &Bench, op: &Operation, rng: &mut u64) -> Result<Plan, LabError> {
                         if let Test::Fehling { dilution } = *test
                             && m.value > 0.0
                         {
-                            let k =
-                                (t.sourced.sugars.fehling_ratios[0] / 10.0) * dilution * 1000.0;
+                            let k = (t.sourced.sugars.fehling_ratios[0] / 10.0) * dilution * 1000.0;
                             let sugar_kg_m3 = (k * ML) / m.value;
                             let slope = sugar_kg_m3 / m.value;
                             measurements.push(derived(

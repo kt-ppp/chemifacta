@@ -1,0 +1,99 @@
+# POLY1d-2 (docs/process/POLY1d.md Q1-Q8 Option A, docs/design/pet1-petroleum-polymers.md):
+# plant sizes, crews, construction costs, process/cooling water, merchant chemical prices,
+# CS2 safety safeguards & ACID2e accident settings, and location-study parameters.
+# All figures except cited historical prices (CM29) are [provisional].
+schema_version = 1
+classification = "provisional"
+
+[pulp_mill]
+min_grams_per_day = 100_000
+max_grams_per_day = 20_000_000
+default_grams_per_day = 500_000
+min_crew = 2
+# CM29 p. 552: 4,937,235 ton/yr / 24,729 workers -> ~0.65 t/person-day.
+t_per_person_day = 0.65
+construction_silver_per_t_per_day = 80_000
+# Net freshwater makeup with white-water recirculation [provisional] (USGS WSP 1330-D once-through gross ~200 / ~835 L/kg).
+water_kg_per_kg_unbleached = 20.0
+water_kg_per_kg_dissolving = 30.0
+
+[cs2_works]
+min_grams_per_day = 50_000
+max_grams_per_day = 10_000_000
+default_grams_per_day = 250_000
+min_crew = 2
+t_per_person_day = 0.50
+construction_silver_per_t_per_day = 120_000
+electric_construction_silver_per_t_per_day = 200_000
+water_kg_per_kg = 10.0
+
+[viscose_works]
+min_grams_per_day = 50_000
+max_grams_per_day = 10_000_000
+default_grams_per_day = 200_000
+min_crew = 4
+# CM29 adjusted [provisional] (40 people per 1 t/day).
+t_per_person_day = 0.025
+construction_silver_per_t_per_day = 350_000
+# Net freshwater makeup with closed bath/wash cooling [provisional] (USGS WSP 1330-D once-through median ~918 L/kg).
+water_kg_per_kg = 60.0
+
+[cuprammonium_works]
+min_grams_per_day = 50_000
+max_grams_per_day = 10_000_000
+default_grams_per_day = 200_000
+min_crew = 4
+t_per_person_day = 0.025
+construction_silver_per_t_per_day = 350_000
+extra_vat_construction_silver_per_t_per_day = 100_000
+# Net coagulation/wash water for copper-ammonia stripping [provisional] (higher net river draw than viscose).
+water_kg_per_kg = 220.0
+
+# City merchants' chemicals (warehouse stock is always taken first).
+[merchant]
+sulfuric_acid_silver_per_kg = 30.75
+soda_ash_silver_per_kg = 70.74
+caustic_soda_silver_per_kg = 106.69
+slaked_lime_silver_per_kg = 0.65
+sulfur_silver_per_kg = 6.3
+limestone_silver_per_kg = 1.5
+bleaching_powder_silver_per_kg = 10.0
+# CM29 p. 655: ZnSO4 10.2 silver/kg, CuSO4.5H2O 20.2 silver/kg.
+znso4_silver_per_kg = 10.2
+na2s_silver_per_kg = 15.0
+glucose_silver_per_kg = 12.0
+# FAT1e glycerin market P0.
+glycerin_silver_per_kg = 34.4
+cuso4_5h2o_silver_per_kg = 20.2
+# ECON2b ammonia P0.
+ammonia_silver_per_kg = 692.4
+acid_solution_wt_fraction = 0.20
+
+# CS2 safety & ACID2e accident parameters [provisional]:
+# NIOSH 77-156 / Thorpe 1912 / USDA Farmers' Bull. 145:
+# b.p. 46.25 C, liquid sp.gr. 1.26 (water-seal blanket), vapor sp.gr. 2.63 (floor pooling),
+# flash point -30 C, autoignition 100 C, explosive limits 1.25-50 vol%.
+# Frequencies are provisional game settings, not calibrated real-world risk predictions.
+[cs2_safety]
+water_seal_tank_silver = 4_000
+ventilation_isolation_silver = 3_000
+lightning_conductor_silver = 1_500
+base_daily_probability = 0.00015
+reference_stock_kg = 5_000.0
+max_stock_factor = 5.0
+water_seal_prob_factor = 0.5
+ventilation_prob_factor = 0.5
+lightning_prob_factor = 0.5
+minor_share_protected = 0.80
+minor_share_plain = 0.45
+loss_share_protected = 0.25
+loss_share_plain = 0.60
+burn_share_fire = 0.80
+burn_share_leak = 0.15
+spread_m_unprotected = 500
+spread_m_protected = 250
+city_radius_m = 500
+city_compensation_base_silver = 2_000
+
+[location_study]
+water_treatment_silver_per_t = 0.05

@@ -635,7 +635,7 @@ impl RegionalIndustry {
             return Ok(Ok(FermNeed {
                 feeds,
                 heat_j: batch.heat_j,
-                water_kg: cooling + need.water_kg,
+                water_kg: cooling + batch.water_kg + batch.ferment_heat_kj / (4.18 * 10.0),
                 reagents,
             }));
         }
@@ -647,10 +647,10 @@ impl RegionalIndustry {
             _ => return Ok(Err(FermLimit::MethanolInSpirit)),
         };
         match plant::run_vinegar_works(&preview, water, setting, t) {
-            Ok(_) => Ok(Ok(FermNeed {
+            Ok(batch) => Ok(Ok(FermNeed {
                 feeds: vec![(main, plan)],
                 heat_j: 0.0,
-                water_kg: cooling + water,
+                water_kg: cooling + batch.water_kg,
                 reagents: Vec::new(),
             })),
             Err(FermError::Refused("methanol_present")) => Ok(Err(FermLimit::MethanolInSpirit)),

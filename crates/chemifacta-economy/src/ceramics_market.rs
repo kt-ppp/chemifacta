@@ -57,6 +57,9 @@ pub const CASEIN_PLASTIC_WARE: &str = "casein_plastic";
 pub const ETHANOL_WARE: &str = "ethanol";
 pub const ACETIC_ACID_WARE: &str = "acetic_acid";
 pub const PRESSED_YEAST_WARE: &str = "pressed_yeast";
+/// POLY1d-2 「再生セルロースの繊維」「セロハン」.
+pub const RAYON_FIBER_WARE: &str = "rayon_fiber";
+pub const CELLOPHANE_WARE: &str = "cellophane";
 /// FAT1e: glycerin from outside the city, offered at the price ceiling:
 /// this many times the city's demand, over this width about the ceiling.
 const OUTSIDE_CAPACITY_RATIO: f64 = 1000.0;
@@ -92,10 +95,13 @@ pub enum Ware {
     Ethanol,
     AceticAcid,
     PressedYeast,
+    /// POLY1d-2: regenerated cellulose fiber (rayon) and cellophane film.
+    RayonFiber,
+    Cellophane,
 }
 
 impl Ware {
-    pub const ALL: [Self; 16] = [
+    pub const ALL: [Self; 18] = [
         Self::Glass,
         Self::Lime,
         Self::BleachingPowder,
@@ -112,6 +118,8 @@ impl Ware {
         Self::Ethanol,
         Self::AceticAcid,
         Self::PressedYeast,
+        Self::RayonFiber,
+        Self::Cellophane,
     ];
     pub fn code(self) -> &'static str {
         match self {
@@ -131,6 +139,8 @@ impl Ware {
             Self::Ethanol => ETHANOL_WARE,
             Self::AceticAcid => ACETIC_ACID_WARE,
             Self::PressedYeast => PRESSED_YEAST_WARE,
+            Self::RayonFiber => RAYON_FIBER_WARE,
+            Self::Cellophane => CELLOPHANE_WARE,
         }
     }
 }
@@ -357,6 +367,16 @@ struct FermFile {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct CelluloseFile {
+    schema_version: u32,
+    #[allow(dead_code)]
+    classification: String,
+    rayon_fiber: WareSettings,
+    cellophane: WareSettings,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct ChlorAlkaliFile {
     schema_version: u32,
     bleaching_powder: WareSettings,
@@ -445,6 +465,16 @@ impl WareSettings {
                     _ => file.pressed_yeast,
                 }
             }
+            Ware::RayonFiber | Ware::Cellophane => {
+                let file: CelluloseFile =
+                    toml::from_str(include_str!("../../../data/economy/cellulose-market.toml"))
+                        .map_err(invalid)?;
+                require(file.schema_version == 1, "cellulose market schema")?;
+                match ware {
+                    Ware::RayonFiber => file.rayon_fiber,
+                    _ => file.cellophane,
+                }
+            }
         };
         settings.validate(ware)?;
         Ok(settings)
@@ -471,7 +501,9 @@ impl WareSettings {
                 | Ware::CaseinPlastic
                 | Ware::Ethanol
                 | Ware::AceticAcid
-                | Ware::PressedYeast,
+                | Ware::PressedYeast
+                | Ware::RayonFiber
+                | Ware::Cellophane,
                 None,
             ) => true,
             _ => false,
@@ -494,7 +526,9 @@ impl WareSettings {
                 | Ware::CaseinPlastic
                 | Ware::Ethanol
                 | Ware::AceticAcid
-                | Ware::PressedYeast,
+                | Ware::PressedYeast
+                | Ware::RayonFiber
+                | Ware::Cellophane,
                 None,
             ) => true,
             _ => false,
@@ -681,6 +715,8 @@ fn slot(data: &SaveData, ware: Ware) -> Option<&WareMarkets> {
         Ware::Ethanol => m.ethanol.as_ref(),
         Ware::AceticAcid => m.acetic_acid.as_ref(),
         Ware::PressedYeast => m.pressed_yeast.as_ref(),
+        Ware::RayonFiber => m.rayon_fiber.as_ref(),
+        Ware::Cellophane => m.cellophane.as_ref(),
     }
 }
 
@@ -703,6 +739,8 @@ fn slot_mut(data: &mut SaveData, ware: Ware) -> Option<&mut WareMarkets> {
         Ware::Ethanol => m.ethanol.as_mut(),
         Ware::AceticAcid => m.acetic_acid.as_mut(),
         Ware::PressedYeast => m.pressed_yeast.as_mut(),
+        Ware::RayonFiber => m.rayon_fiber.as_mut(),
+        Ware::Cellophane => m.cellophane.as_mut(),
     }
 }
 
@@ -793,6 +831,8 @@ pub(crate) fn adopt(
         Ware::Ethanol => state.ethanol = markets,
         Ware::AceticAcid => state.acetic_acid = markets,
         Ware::PressedYeast => state.pressed_yeast = markets,
+        Ware::RayonFiber => state.rayon_fiber = markets,
+        Ware::Cellophane => state.cellophane = markets,
     }
     Ok(())
 }

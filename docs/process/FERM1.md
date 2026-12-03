@@ -315,3 +315,42 @@
 - 蒸留所は単式蒸留 1 回まで（強い酒精 95% への精留は無い）。メタノールが酒精に入る経路は、外から倉庫に入った酒精だけ（6.3）。
 - 立地比較「エタノール」は穂実＋酸糖化の経路 1 通りだけ。酢酸（発酵）は蒸留所の酒精の原価（作物・薬品・人員・建設・償却、石炭は含まない）を使う。
 - 圧搾酵母の市場・エタノールの需要（1 kg/人・年）・作物の気候倍率・火災の重みは [暫定]（出典を読んでいない）。
+
+---
+
+## 7. FERM1-3 実装報告（画面・文言・検証・`main` 取り込み）
+
+### 7.1 実装したもの
+
+- **「発酵と糖の実験」画面**（[fermentation_panel.gd](../../game/scripts/fermentation_panel.gd)・[ferm_lab_session.rs](../../crates/chemifacta-godot/src/ferm_lab_session.rs)）：実験台の「実験の画面 ▾」（[lab_bench.gd](../../game/scripts/lab_bench.gd)）から開く 3 列構成。
+  - 左列：容器・在庫一覧（組成や正体は非表示）、観察する、量る（作業に含めず確認可能）、注ぐ。
+  - 中央列：作業の下書き（「搾る」「芽出し穂実で糖化する」「酸と熱で糖化する」「醸し菌で発酵させる」「酢づくり菌で発酵させる」「こして蒸留へ回す」「旋光を測る」「酸で転化して旋光を測り直す」「フェーリング液で滴定する」「バーフォードの試験をする」「ヨウ素で調べる」「糖度計で測る」「アルカリで滴定する（全酸・揮発する酸）」「鉱酸と灰分を調べる」「メタノールの混入を調べる」）、結果・異常通知（高温停止・高エタノール停止・タール中毒・定常前注意など）。
+  - 右列：N2d 共通部品 `StudyColumn`（[fermentation.rs](../../crates/chemifacta-lab/src/fermentation.rs) の `ETHANOL_FRACTION`・`ACETIC_FRACTION`・`REDUCING_SUGAR` と [measurands.rs](../../crates/chemifacta-research/src/verification/measurands.rs)・[work/panel.rs](../../crates/chemifacta-research/src/work/panel.rs) を接続し、エタノール濃さ等を主張・事前予測・再現で検証済みまで進められる）。下部で菌株ごとの「**仮説：**」（使える糖・よく育つ温度・メタノールをつくるか・タールに耐えるか、「仮説を記録する」）と「**測定：**」（実験記録からの実測要約）を明確に分離して表示。
+  - 保存・復元：[notebook_workspace.gd](../../game/scripts/notebook_workspace.gd) に任意の `"fermentation_json"` を追加（未使用時は `null` で書き出さず、古いセーブ互換性を維持）。
+- **3 工場・作物注文・市場・立地の比較・事故**（[ferm_works.rs](../../crates/chemifacta-godot/src/economy_session/ferm_works.rs)・[works_panel.gd](../../game/scripts/works_panel.gd)・[regional_inventory.gd](../../game/scripts/regional_inventory.gd)・[location_study.gd](../../game/scripts/location_study.gd)・[incident_panel.gd](../../game/scripts/incident_panel.gd)・[planet.gd](../../game/scripts/planet.gd)）：
+  - **前処理所**（`starch_sugar_works`）・**蒸留所**（`alcohol_distillery`）・**酢の工場**（`vinegar_works`）の建設見積り・建設・1 日の処理量・方式（麦芽/搾汁/デンプン、穂実/デンプン/シロップ・糖化・酵母株、樽式/塔式）と安全の工夫（蒸留所の防油堤・避雷針）、停止・減産理由、日次行（使用量・産出物・蒸留所の麦芽ビール酒精・最終酒精・石炭・水・排出・薬品代）、拒否メッセージを実装。
+  - **作物の注文**：地域倉庫欄に「作物の注文」（穂実・甘根・丸芋の気候・1 日の注文・値段・上限・今日買える量・変更結果を実装）。
+  - **市場と事故**：エタノール・酢酸・圧搾した醸し菌の在来生産者欄と市場売却（メタノール混入時の出荷拒否を含む）、蒸留所火災の地域ログ・惑星通知を追加。
+  - **立地の比較**：「エタノール（蒸留所）」「酢酸（発酵）」の比較、「この場所に蒸留所／酢の工場を建てる」遷移、未見積り理由を実装。
+- **地図の印と凡例**（[region_map.gd](../../game/scripts/region_map.gd)・[ja.csv](../../game/text/ja.csv)）：同梱フォント（`NotoSansJP.ttf` / `JetBrainsMono.ttf`）に存在し既存・POLY1d-3 と重複しない 3 記号を採用（前処理所 `◧` U+25E7・蒸留所 `◨` U+25E8・酢の工場 `◪` U+25EA）し、凡例末尾（POLY1d の 4 工場の直前、全 32 工場）へ配置。
+
+### 7.2 文言・TODO と `main`（POLY1d-2・POLY1d-3・ELEC3）マージ解決
+
+- `docs/design/ferm1-fermentation.md` の「FERM1-3 の文言」に沿って `game/text/ja.csv` へ全文言（194 キー）を登録し、既存 `FERTILIZER_TITRATION`（「酸の滴定」）と重複する手法名・`LEDGER_CROPS`（「作物（穂実・甘根・丸芋）」→ `saved_text.ledger.crops`「作物」）を [saved_text.gd](../../game/scripts/saved_text.gd)・[inline-exceptions.json](../../docs/text/inline-exceptions.json) へ接続した。
+- **設計に無く仮に置いた UI 文言・キー**（TODO：名称調整の余地あり）：
+  - `ferm_panel.input.*`（操作入力欄の短い見出し：`ferm_panel.input.root`・`water`・`strain`・`temperature`・`hours`・`method`・`pour_to` 等）
+  - `ferm_panel.target.*`・`ferm_panel.strain.section_title`（「菌の性質」）・`ferm_panel.strain.measured.*`（実測要約行）・`ferm_panel.look.*`（「泡立つ液」以外の汎用・色見出し）・`location_study.build_ui.notice_ferm_*`（既存帯＋単位の連結）。
+- **`main`（`df2c4e0`）マージと不具合修正**：
+  - `chemifacta-economy`（`lib.rs`・`market.rs`・`ceramics_market.rs`・`regional/works.rs`・`kilns.rs`・`ammonium_sulfate.rs`・`superphosphate.rs`・`soap.rs`・`explosives.rs`）、`chemifacta-planet/src/world.rs`、`chemifacta-research/src/work/panel.rs`、`chemifacta-godot`（`economy_session/works.rs`・`planet_view.rs`）、GDScript（`works_panel.gd`・`location_study.gd`・`regional_inventory.gd`・`region_map.gd`・`incident_panel.gd`・`planet.gd`・`research_notebook.gd`・`sandbox_workspace.gd`）、`ja.csv`・`inline-exceptions.json`・`tools/test-godot.sh`・凡例スモークテスト（`txt2` 含む）の競合を、FERM1-2/3 と POLY1d-2/3・ELEC3 の双方を残す形で解消し、`ja.ja.translation` を `--import` で再生成した。
+  - `ferm13w` 実行で見つかった水収支不整合（[ferm.rs](../../crates/chemifacta-economy/src/regional/works/ferm.rs) の `ferm_need` が蒸留所の発酵熱冷却水量 `batch.ferment_heat_kj / (4.18 * 10.0)` を含めず `draw_river` が河川残量を超過していた点）を修正し、`ferm_need` と `step_ferm_works` の水量を一致させた。
+
+### 7.3 検証結果・撮影
+
+- **UI テキスト・フォント**：`python3 tools/check-ui-text.py` が PASS（5,219 キー、未登録の日本語リテラル 0、例外 341 件）。`text`（5,219 件）・`txt2`（280 チェック、278 ファイル・6,568 文字で欠字 0・32 工場凡例重複なし）・`txt3`（101 チェック、32 ルート）がすべて PASS。
+- **FERM1-3 専用スモークテストと撮影**（[tools/capture-ferm13.sh](../../tools/capture-ferm13.sh)）：
+  - `ferm13`（[ferm13_smoke_test.gd](../../game/tests/ferm13_smoke_test.gd)）：画面操作のみで甘根の搾汁・麦芽/醸し菌発酵・単式蒸留・糖度計/メタノール試験を行い、エタノール濃度の主張・事前予測・独立試料による再実験で `Verified`（検証済み）到達、菌の仮説・測定分離、高温/タール中毒通知、メタノール混入検出、保存・旧セーブ互換・決定論を検証（ヘッドレス 435 チェック／撮影時 440 チェック PASS）。
+  - `ferm13w`（[ferm13w_smoke_test.gd](../../game/tests/ferm13w_smoke_test.gd)）：立地比較・蒸留所/前処理所/酢の工場の建設・作物注文・日次行・防油堤/避雷針・株/糖化変更での防油堤保持・市場売却・地図凡例を検証（ヘッドレス 232 チェック／撮影時 242 チェック PASS）。
+  - 撮影：[`docs/godot/ferm13-*.png`](../godot/) 計 14 枚を生成し、研究ノート検証済み・菌の仮説と測定・蒸留所設定と防油堤・作物注文・市場・地図記号を目視確認した。
+- **マージ後の周辺スイート（Godot）**：`w3`（647）・`poly1d3`（420）・`poly1d3w`（342）・`n2d`（635）・`acid2d1`（212）・`acid2d2`（189）・`acid2e`（134）・`elec2d`（266）・`hp1d`（292）・`hp1e2`（302）・`pet1d`（643）・`org1f2`（411）・`poly1e`（310）・`poly1c3`（438）・`poly1c3w`（425）がすべて PASS。
+- **Rust**：`cargo test -p chemifacta-lab --lib --test all`（6 + 150 passed）、`cargo test -p chemifacta-economy --lib --test all`（43 + 200 passed）、`cargo test -p chemifacta-planet --lib --test all`（1 + 169 passed）、`cargo test -p chemifacta-research --lib --test all`（3 + 112 passed, 1 ignored）、`cargo test -p chemifacta-godot --lib`（164 passed, 4 ignored）、`cargo clippy --workspace --all-targets -- -D warnings`、`cargo fmt --all -- --check` がすべて通過。
+- **古いセーブ**：`/dev/shm` 上に基準コミット `df2c4e0`（`main`）の一時作業ツリーを構築し、地域 3 に採炭・伐採所・炭焼き窯・コークス炉を建て 5 日進めたセーブを現行版で読み込んで再保存および 10 日進行（`planet_audit().balanced == true`）を比較。台帳の内容ハッシュ変更（`fnv1a64:3b3062cd3e271c97` → `fnv1a64:3dbc97af42e1d90e`）を置換すると再保存（`RESAVE_NORMALIZED_BYTES_EQ=True`）・10 日後（`AFTER10_NORMALIZED_BYTES_EQ=True`）ともバイト列が完全一致し、一時作業ツリーと生成物を削除した。

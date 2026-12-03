@@ -59,6 +59,8 @@ const WORK_PANELS := {
 	"rubber": "polymer_panel.title",
 	# POLY1c-3 (the resin tab's work).
 	"resin": "polymer_panel.title",
+	# POLY1d-3 (the regenerated-cellulose tab's work).
+	"cellulose": "polymer_panel.title",
 	# HP1e-3: the nitric tab's work is the acid and fertilizer screen's.
 	"nitric": "fertilizer_panel.title",
 	# PET1c-2 「石油の実験」.
@@ -217,6 +219,23 @@ const WORK_ACTIONS := {
 	"resin_measure": "resin_panel.op.measure",
 	"resin_weigh": "organic_panel.weigh",
 	"resin_observe": "dyeing_panel.work.observe",
+	# POLY1d-3 「高分子の実験」の再生セルロース.
+	"cellulose_cs2_retort": "rayon_panel.op.make_cs2_retort",
+	"cellulose_cs2_electric": "rayon_panel.op.make_cs2_electric",
+	"cellulose_cook_sulfite": "rayon_panel.op.cook_sulfite",
+	"cellulose_cook_soda": "rayon_panel.op.cook_soda",
+	"cellulose_purify": "rayon_panel.op.purify_pulp",
+	"cellulose_steep": "rayon_panel.op.steep_and_age",
+	"cellulose_xanthate": "rayon_panel.op.xanthate",
+	"cellulose_ripen": "rayon_panel.op.dissolve_and_ripen",
+	"cellulose_spin_viscose": "rayon_panel.op.spin_viscose_rayon",
+	"cellulose_cast": "rayon_panel.op.cast_cellophane",
+	"cellulose_cupra": "rayon_panel.op.prepare_cuprammonium",
+	"cellulose_spin_cupra": "rayon_panel.op.spin_cuprammonium",
+	"cellulose_test": "rayon_panel.op.test_properties",
+	"cellulose_pour": "rubber_panel.op.pour",
+	"cellulose_weigh": "organic_panel.weigh",
+	"cellulose_observe": "dyeing_panel.work.observe",
 	# PET1c-2 「石油の実験」.
 	"petroleum_retort": "petroleum_lab.work.petroleum_retort",
 	"petroleum_distill": "petroleum_lab.work.petroleum_distill",
@@ -399,6 +418,18 @@ const RESIN_STRENGTH := "強さの測定"
 const RESIN_PREDICTION_GRAVITY := "予測する比重 {value}"
 const RESIN_PREDICTION_ABSORPTION := "予測する吸水 {value} %"
 const RESIN_PREDICTION_TENSILE := "予測する引張強さ {value} MPa"
+## POLY1d-3: the regenerated-cellulose bench's record methods, rationales and
+## prediction originals (crates/chemifacta-research/src/saved.rs for the methods).
+const CELLULOSE_COOK_SULFITE := "蒸解（亜硫酸法）"
+const CELLULOSE_COOK_SODA := "蒸解（ソーダ法）"
+const CELLULOSE_VISCOSE := "ビスコースの調製"
+const CELLULOSE_SPIN_VISCOSE := "紡糸（ビスコース法）"
+const CELLULOSE_SPIN_CUPRA := "紡糸（銅アンモニア法）"
+const CELLULOSE_CAST := "膜の製造"
+const CELLULOSE_TEST := "糸と膜の試験"
+const RAYON_TEST := CELLULOSE_TEST
+const RAYON_PREDICTION_WET := "予測するぬれた強さ {value} g/d"
+const RAYON_PREDICTION_GRAVITY := "予測する比重 {value}"
 ## PET1c-2: the petroleum bench's record methods, rationales and prediction
 ## originals (crates/chemifacta-research/src/saved.rs). A gravity record's
 ## original is the organic bench's (ORGANIC_GRAVITY).
@@ -533,6 +564,14 @@ const EXACT := {
 	RESIN_CONDENSE_ACID: "saved_text.resin.condense_acid",
 	RESIN_ABSORPTION: "resin_panel.method.absorption",
 	RESIN_STRENGTH: "resin_panel.method.strength",
+	# POLY1d-3.
+	CELLULOSE_COOK_SULFITE: "saved_text.rayon.cook_sulfite",
+	CELLULOSE_COOK_SODA: "saved_text.rayon.cook_soda",
+	CELLULOSE_VISCOSE: "saved_text.rayon.viscose",
+	CELLULOSE_SPIN_VISCOSE: "saved_text.rayon.spin_viscose",
+	CELLULOSE_SPIN_CUPRA: "saved_text.rayon.spin_cupra",
+	CELLULOSE_CAST: "saved_text.rayon.cast",
+	CELLULOSE_TEST: "saved_text.rayon.test",
 	# PET1c-2.
 	PETROLEUM_DISTILL: "saved_text.petroleum.distill",
 	PETROLEUM_DISTILL_CRACKING: "saved_text.petroleum.distill_cracking",
@@ -711,6 +750,8 @@ const TEMPLATES := [
 	[RESIN_PREDICTION_GRAVITY, "saved_text.resin.prediction_gravity", {}],
 	[RESIN_PREDICTION_ABSORPTION, "saved_text.resin.prediction_absorption", {}],
 	[RESIN_PREDICTION_TENSILE, "saved_text.resin.prediction_tensile", {}],
+	[RAYON_PREDICTION_WET, "saved_text.rayon.prediction_wet", {}],
+	[RAYON_PREDICTION_GRAVITY, "saved_text.rayon.prediction_gravity", {}],
 	[PETROLEUM_PREDICTION_FIRE, "saved_text.petroleum.prediction_fire", {}],
 	[PETROLEUM_PREDICTION_GRAVITY, "saved_text.petroleum.prediction_gravity", {}],
 	[FERM_SACCHARIFY, "saved_text.ferm.saccharify", {"method": "ferm_saccharify_method"}],
@@ -809,6 +850,15 @@ static func resin_prediction_absorption(percent: float) -> String:
 
 static func resin_prediction_tensile(mpa: float) -> String:
 	return RESIN_PREDICTION_TENSILE.format({"value": "%.1f" % mpa})
+
+
+## POLY1d-3: the stored statements of the regenerated-cellulose bench's two predictions.
+static func rayon_prediction_wet(g_per_denier: float) -> String:
+	return RAYON_PREDICTION_WET.format({"value": "%.2f" % g_per_denier})
+
+
+static func rayon_prediction_gravity(value: float) -> String:
+	return RAYON_PREDICTION_GRAVITY.format({"value": "%.2f" % value})
 
 
 ## PET1c-2: the stored statements of the petroleum bench's predictions.

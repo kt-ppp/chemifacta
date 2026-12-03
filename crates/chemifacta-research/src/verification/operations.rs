@@ -843,7 +843,7 @@ pub fn operation_facts(op: &P) -> OperationFacts {
         P::WeighCellulose { lot }
         | P::ObserveCellulose { lot }
         | P::TestCelluloseIdentification { lot, .. }
-        | P::MeasureCellulose { lot } => f(READ).samples([lot]),
+        | P::MeasureCellulose { lot, .. } => f(READ).samples([lot]),
         P::MakeCs2Cellulose {
             charcoal,
             cs2_to,

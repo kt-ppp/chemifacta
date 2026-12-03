@@ -2532,7 +2532,7 @@ works.error.not_land,この地点には建てられません（陸ではあり�
 works.error.temperature,この温度では計算できません。%d〜%d ℃ で選んでください。
 works.button.remove,撤去する
 works.confirm.remove,%sを撤去します。建設費は戻りません。よろしいですか？
-works.legend,△ 伐採所　□ 炭焼き窯　◆ コークス炉　▲ 高炉　◎ ガラス工房　▽ 石灰窯　○ 石けん工場　◁ 過リン酸石灰工場　▷ 硫安工場　☆ 動力所　❖ 食塩電解工場　◩ アンモニア合成工場　■ 硝酸工場　▤ 頁岩の乾留工場　▦ 製油所　▼ タール蒸留所　✚ アリザリン工場　◇ 木材乾留所　◉ ホルマリン工場　▨ タール酸の抽出所　⊗ 合成フェノール工場　▥ フェノール樹脂工場　⊘ カゼイン樹脂工場　◐ ゴム工場　★ 火薬庫　◒ 前処理所　◓ 蒸留所　◑ 酢の工場
+works.legend,△ 伐採所　□ 炭焼き窯　◆ コークス炉　▲ 高炉　◎ ガラス工房　▽ 石灰窯　○ 石けん工場　◁ 過リン酸石灰工場　▷ 硫安工場　☆ 動力所　❖ 食塩電解工場　◩ アンモニア合成工場　■ 硝酸工場　▤ 頁岩の乾留工場　▦ 製油所　▼ タール蒸留所　✚ アリザリン工場　◇ 木材乾留所　◉ ホルマリン工場　▨ タール酸の抽出所　⊗ 合成フェノール工場　▥ フェノール樹脂工場　⊘ カゼイン樹脂工場　◐ ゴム工場　★ 火薬庫　◧ 前処理所　◨ 蒸留所　◪ 酢の工場　◑ パルプ工場　◒ 二硫化炭素工場　◓ ビスコース工場　▩ 銅アンモニア工場
 works.note.simplified,窯と炉の収率は、研究室とパイロットの試験の値をそのまま使っています。運賃は数えていますが、運ぶ日数は数えていません。
 works.name.blast_furnace,高炉
 works.furnace.rate,1 日に装入する鉱石の量 %s t
@@ -5178,3 +5178,169 @@ location_study.ferm.unestimated_ethanol,エタノールの費用は、作物の�
 location_study.ferm.unestimated_acetic,酢酸の費用は、同じ地域に蒸留所がないため見積もれません。
 location_study.build_ui.notice_ferm_ethanol,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ エタノール 1 t あたり
 location_study.build_ui.notice_ferm_acetic,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ 酢酸 1 t あたり
+polymer_panel.tab.cellulose,再生セルロース
+rayon_panel.op.cook_sulfite,亜硫酸で蒸解する
+rayon_panel.op.cook_soda,ソーダで蒸解する
+rayon_panel.op.purify_pulp,パルプを精製する
+rayon_panel.op.make_cs2_retort,二硫化炭素をつくる（レトルト）
+rayon_panel.op.make_cs2_electric,二硫化炭素をつくる（電気炉）
+rayon_panel.op.steep_and_age,アルカリに浸して老成させる
+rayon_panel.op.xanthate,二硫化炭素と反応させる
+rayon_panel.op.dissolve_and_ripen,溶かして熟成させる
+rayon_panel.op.spin_viscose_rayon,酸の浴に紡ぐ
+rayon_panel.op.cast_cellophane,膜に流す
+rayon_panel.op.prepare_cuprammonium,銅アンモニア液に溶かす
+rayon_panel.op.spin_cuprammonium,銅アンモニア液を紡ぐ
+rayon_panel.op.test_properties,糸と膜を試験する
+rayon_panel.input.wood_lot,木材
+rayon_panel.input.sulfite_acid,亜硫酸の液 %s kg
+rayon_panel.input.limestone,石灰石 %s g
+rayon_panel.input.naoh_wt_pct,苛性ソーダの濃さ %s %%
+rayon_panel.input.steep_temp_c,浸す温度 %d ℃
+rayon_panel.input.aging_hours,老成 %d 時間
+rayon_panel.input.cs2_charge_pct,二硫化炭素 %s %%（セルロースに）
+rayon_panel.input.ripen_hours,熟成 %s 時間
+rayon_panel.input.glycerin_bath,グリセリンの浴に通す
+rayon_panel.input.wash_temp_c,洗いの温度 %d ℃
+rayon_panel.input.extra_recovery_vats,回収の槽を足す
+rayon_panel.input.stretch_pct,引き伸ばし %s %%
+rayon_panel.input.wet_test,ぬらして試験する
+rayon_panel.input.cook_hours,蒸解の時間 %d 時間
+rayon_panel.material.alkali_cellulose,アルカリセルロース
+rayon_panel.material.xanthate,キサントゲン酸セルロース
+rayon_panel.material.viscose,ビスコース
+rayon_panel.material.cuprammonium_dope,銅アンモニアのセルロース液
+rayon_panel.look.white_pulp,白っぽいパルプ
+rayon_panel.look.brown_pulp,褐色のパルプ
+rayon_panel.look.viscose,橙色の粘い液（ビスコース）
+rayon_panel.look.gel,ゲルに固まった塊
+rayon_panel.look.blue_liquid,深い青色の液
+rayon_panel.look.yarn,つやのある糸
+rayon_panel.look.brittle_film,もろい透明な膜
+rayon_panel.look.flexible_film,しなやかな透明な膜
+rayon_panel.look.timber,木材の塊
+rayon_panel.look.clear_liquid,透明で揮発しやすい液
+rayon_panel.look.alkali_crumbs,ほぐれた白っぽい塊
+rayon_panel.look.xanthate_crumbs,橙色のほぐれた塊
+rayon_panel.look.spent_liquor,使い終わった液
+rayon_panel.reading.gravity,比重 %s
+rayon_panel.reading.dry,乾いた強さ %s g/d
+rayon_panel.reading.wet,ぬれた強さ %s g/d
+rayon_panel.reading.elongation,伸び %s %%
+rayon_panel.reading.ds,置換度 %s
+rayon_panel.reading.salt,塩析の値 %s
+rayon_panel.seen.acid_reddish_brown,濃硫酸で赤褐色に色づく
+rayon_panel.seen.acid_yellow_brown,濃硫酸で黄褐色に色づく
+rayon_panel.seen.acid_none,濃硫酸で色づかない
+rayon_panel.seen.burns_paper,燃やすと紙の焦げるにおい
+rayon_panel.seen.thiocyanate_dissolves,チオシアン酸カルシウムの液に溶ける
+rayon_panel.seen.thiocyanate_insoluble,チオシアン酸カルシウムの液に溶けない
+rayon_panel.refusal.wood_kind,木の種類が分からないため、蒸解できません。
+rayon_panel.refusal.gel,熟成しすぎてゲルになりました。
+rayon_panel.refusal.unripe,熟成が足りず、まだ紡げません。
+rayon_panel.note.cs2,二硫化炭素は燃えやすく（引火点 −30 ℃、100 ℃ で自然に燃える）、蒸気は空気より重く、神経に毒です。
+rayon_panel.note.cupra,銅とアンモニアの回収は、回収の槽と洗いの温度で決まります。
+rayon_panel.predict.wet,予測するぬれた強さ %s g/d
+rayon_panel.predict.gravity,予測する比重 %s
+rayon_panel.target.wet,ぬれた強さ
+rayon_panel.target.gravity,比重
+saved_text.rayon.cook_sulfite,蒸解（亜硫酸法）
+saved_text.rayon.cook_soda,蒸解（ソーダ法）
+saved_text.rayon.viscose,ビスコースの調製
+saved_text.rayon.spin_viscose,紡糸（ビスコース法）
+saved_text.rayon.spin_cupra,紡糸（銅アンモニア法）
+saved_text.rayon.cast,膜の製造
+saved_text.rayon.test,糸と膜の試験
+saved_text.rayon.prediction_wet,予測するぬれた強さ {value} g/d
+saved_text.rayon.prediction_gravity,予測する比重 {value}
+works.name.pulp_mill,パルプ工場
+works.name.carbon_disulfide_works,二硫化炭素工場
+works.name.viscose_works,ビスコース工場
+works.name.cuprammonium_works,銅アンモニア工場
+works.cellulose.description.pulp_mill,木を蒸解してパルプをつくります。
+works.cellulose.description.carbon_disulfide_works,木炭と硫黄から二硫化炭素をつくります。
+works.cellulose.description.viscose_works,パルプからレーヨンの糸とセロハンをつくります。
+works.cellulose.description.cuprammonium_works,パルプを銅アンモニア液に溶かして糸をつくります。
+works.cellulose.method,蒸解の方法
+works.cellulose.method.sulfite,亜硫酸法（針葉樹）
+works.cellulose.method.soda,ソーダ法（広葉樹）
+works.cellulose.pulp,パルプ
+works.cellulose.pulp.dissolving,溶解用（精製）
+works.cellulose.pulp.unbleached,未晒し
+works.cellulose.route,つくり方
+works.cellulose.route.retort,レトルト
+works.cellulose.route.electric,電気炉
+works.cellulose.product,製品
+works.cellulose.product.rayon,レーヨンの糸
+works.cellulose.product.cellophane,セロハン
+works.cellulose.vats,回収の槽を足す
+works.cellulose.vats_button,回収の槽を足す（%s 銀）
+works.cellulose.vats_action,回収の槽を足します
+works.cellulose.vats_result,回収の槽を足しました（%s 銀）。
+works.cellulose.wash_temp,洗いの温度 %d ℃
+works.cellulose.rate.pulp_mill,1 日につくるパルプ %s kg
+works.cellulose.rate.carbon_disulfide_works,1 日につくる二硫化炭素 %s kg
+works.cellulose.rate.viscose_works,1 日につくる製品 %s kg
+works.cellulose.rate.cuprammonium_works,1 日につくるレーヨンの糸 %s kg
+works.cellulose.safety.water_seal_tank,水封の貯蔵槽
+works.cellulose.safety.ventilation_isolation,換気と火気の隔離
+works.cellulose.safety.lightning_conductor,避雷針
+works.cellulose.safety.water_seal_button,水封の貯蔵槽を付ける（%s 銀）
+works.cellulose.safety.ventilation_button,換気と火気の隔離を付ける（%s 銀）
+works.cellulose.safety.lightning_button,避雷針を付ける（%s 銀）
+works.cellulose.safety.water_seal_action,水封の貯蔵槽を付けます
+works.cellulose.safety.ventilation_action,換気と火気の隔離を付けます
+works.cellulose.safety.lightning_action,避雷針を付けます
+works.cellulose.safety.water_seal_result,水封の貯蔵槽を付けました（%s 銀）。
+works.cellulose.safety.ventilation_result,換気と火気の隔離を付けました（%s 銀）。
+works.cellulose.safety.lightning_result,避雷針を付けました（%s 銀）。
+works.cellulose.reason.no_charcoal,倉庫に木炭がないため、止まっています。
+works.cellulose.reason.no_dissolving_pulp,倉庫に溶解用のパルプがないため、止まっています。
+works.cellulose.reason.no_carbon_disulfide,倉庫に二硫化炭素がないため、止まっています。
+works.cellulose.reason.wood_kind_unknown,木の種類が分からないため、止まっています。
+works.cellulose.reason.no_power,動力が足りないため、止まっています。
+works.cellulose.error.rate,量が扱える範囲の外です。
+works.cellulose.error.method,この方法は、この工場では選べません。
+works.cellulose.error.conditions,この条件は扱える範囲の外です。
+works.cellulose.error.safeguard,この安全の工夫は、この工場には付けられません。
+works.cellulose.error.no_rayon_fiber,倉庫にレーヨンの糸がありません。
+works.cellulose.error.no_cellophane,倉庫にセロハンがありません。
+works.cellulose.row.wood,木 %s kg/日
+works.cellulose.row.dissolving_pulp,溶解用のパルプ %s kg/日
+works.cellulose.row.dissolving_pulp_out,溶解用のパルプ %s kg/日
+works.cellulose.row.unbleached_pulp,未晒しのパルプ %s kg/日
+works.cellulose.row.carbon_disulfide,二硫化炭素 %s kg/日
+works.cellulose.row.rayon_fiber,レーヨンの糸 %s kg/日
+works.cellulose.row.cellophane,セロハン %s kg/日
+works.cellulose.row.electric,電力 %s kWh/日
+works.cellulose.row.recovery,銅の回収 %s %%・アンモニアの回収 %s %%
+works.cellulose.note_cs2,二硫化炭素は燃えやすく（引火点 −30 ℃、100 ℃ で自然に燃える）、蒸気は空気より重く、神経に毒です。
+works.cellulose.note_cupra,銅とアンモニアの回収は、回収の槽と洗いの温度で決まります。
+works.cellulose.note_provisional,工場の人数・建設費・熱・水・商人の薬品代は暫定の値です。
+works.item.unbleached_pulp,未晒しのパルプ
+works.item.dissolving_pulp,溶解用のパルプ
+works.item.carbon_disulfide,二硫化炭素
+works.item.rayon_fiber,レーヨンの糸
+works.item.cellophane,セロハン
+works.market_item.rayon_fiber,再生セルロースの繊維
+works.market_item.cellophane,セロハン
+regional_inventory.rayon_fiber_market.incumbents_title,在来の生産者（再生セルロースの繊維）
+regional_inventory.rayon_fiber_market.note_incumbents,在来の品は、在来のつやのある植物の糸と、在来の光沢のある長い糸です。
+regional_inventory.cellophane_market.incumbents_title,在来の生産者（セロハン）
+regional_inventory.cellophane_market.note_incumbents,在来の品は、在来の蠟引きの紙と包みの膜です。
+planet.notice.incident_cs2_works,第 %d 日：%s の二硫化炭素工場で事故（%s）。
+incident_log.advice.water_seal_tank,水封の貯蔵槽にすると、漏れと火災が減ります。
+incident_log.advice.ventilation_isolation,換気と火気を隔離すると、蒸気に火がつく事故が減ります。
+location_study.build_controls.cellulose_viscose_sulfite,レーヨン（ビスコース・亜硫酸法）
+location_study.build_controls.cellulose_viscose_soda,レーヨン（ビスコース・ソーダ法）
+location_study.build_controls.cellulose_cuprammonium_plain,レーヨン（銅アンモニア）
+location_study.build_controls.cellulose_cuprammonium_vats,レーヨン（銅アンモニア・回収の槽）
+location_study.build_details.cellulose_button_viscose,この場所にビスコース工場を建てる
+location_study.build_details.cellulose_button_cuprammonium,この場所に銅アンモニア工場を建てる
+location_study.build_ui.notice_cellulose,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ レーヨン 1 t あたり
+location_study.cellulose.per_t,レーヨン 1 t あたり
+location_study.cellulose.unestimated_wood,レーヨンの費用は、木を調べるまで見積もれません。
+location_study.cellulose.unestimated_coal,レーヨンの費用は、燃料の石炭を調べるまで見積もれません。
+location_study.cellulose.water_treatment,水の処理
+location_study.cellulose.water_wheel,動力は水車を使っています。
+location_study.cellulose.cs2_route,二硫化炭素は %s でつくる見積りです。

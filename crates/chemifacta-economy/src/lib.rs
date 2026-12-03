@@ -3253,7 +3253,9 @@ fn ware_quote(
         | Ware::CaseinPlastic
         | Ware::Ethanol
         | Ware::AceticAcid
-        | Ware::PressedYeast => {
+        | Ware::PressedYeast
+        | Ware::RayonFiber
+        | Ware::Cellophane => {
             require(grades.is_empty(), "this ware has no grades")?;
             (kg, 1.0)
         }
