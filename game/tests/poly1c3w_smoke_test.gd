@@ -450,10 +450,10 @@ func map_flow() -> void:
 	view.set_mode("resources")
 	await settle()
 	var legend: String = tr("works.legend")
-	check(legend.contains("◇ " + tr("works.name.wood_distillery")) and legend.contains("⊕ " + tr("works.name.formalin_works")) and legend.contains("▨ " + tr("works.name.tar_phenol_works")) and legend.contains("⊗ " + tr("works.name.synthetic_phenol_works")) and legend.contains("▣ " + tr("works.name.phenolic_resin_works")) and legend.contains("⊘ " + tr("works.name.casein_plastic_works")), "the legend names the six marks")
+	check(legend.contains("◇ " + tr("works.name.wood_distillery")) and legend.contains("◉ " + tr("works.name.formalin_works")) and legend.contains("▨ " + tr("works.name.tar_phenol_works")) and legend.contains("⊗ " + tr("works.name.synthetic_phenol_works")) and legend.contains("▥ " + tr("works.name.phenolic_resin_works")) and legend.contains("⊘ " + tr("works.name.casein_plastic_works")), "the legend names the six marks")
 	check(view.legend.text.contains(legend), "the legend is shown")
 	var font := view.get_theme_default_font()
-	for glyph: String in ["◇", "⊕", "▨", "⊗", "▣", "⊘"]:
+	for glyph: String in ["◇", "◉", "▨", "⊗", "▥", "⊘"]:
 		check(font.has_char(glyph.unicode_at(0)), "the legend's glyph " + glyph + " is in the font")
 	check(tr("works.panel.description").contains(tr("works.name.casein_plastic_works")), "the build section names them")
 	view.select_position(Vector2(23750, 30000))

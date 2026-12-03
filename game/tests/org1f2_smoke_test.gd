@@ -539,7 +539,7 @@ func map_flow(at: Vector2) -> void:
 	var view: Control = current_scene
 	view.set_mode("resources")
 	await settle()
-	check(tr("works.legend").contains("▼ " + tr("works.name.tar_distillery") + "　✚ " + tr("works.name.alizarin_works") + "　◐ " + tr("works.name.rubber_works")), "legend names ▼ ✚ before ◐")
+	check(tr("works.legend").contains("▼ " + tr("works.name.tar_distillery") + "　✚ " + tr("works.name.alizarin_works") + "　◇ " + tr("works.name.wood_distillery") + "　◉ " + tr("works.name.formalin_works") + "　▨ " + tr("works.name.tar_phenol_works") + "　⊗ " + tr("works.name.synthetic_phenol_works") + "　▥ " + tr("works.name.phenolic_resin_works") + "　⊘ " + tr("works.name.casein_plastic_works") + "　◐ " + tr("works.name.rubber_works")), "legend names ▼ ✚ before ◐")
 	check(view.legend.text.contains(tr("works.legend")), "the legend is shown")
 	var font := view.get_theme_default_font()
 	check(font.has_char("▼".unicode_at(0)) and font.has_char("✚".unicode_at(0)), "the marks are in the font")

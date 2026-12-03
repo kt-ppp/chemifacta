@@ -550,9 +550,6 @@ const LEDGER_EXACT := {
 	"石けん工場": "works.name.soap_works",
 	# POLY1e: the rubber works' ledger names.
 	"生ゴム（洗う前）": "works.item.crude_rubber",
-	# POLY1c-3: the resin works' ledger names.
-	"薬品代": "saved_text.ledger.merchant_chemicals",
-	"脱脂乳": "works.item.skim_milk",
 	"布と配合剤": "saved_text.ledger.rubber_materials",
 	# POLY1c-2: the casein plastic works' milk and the resin works' chemicals.
 	"脱脂乳": "works.item.skim_milk",

@@ -736,24 +736,24 @@ func _draw_works_mark(center: Vector2, kind: String) -> void:
 		draw_polyline(inner_diamond, ACCENT, 1.6, true)
 		return
 	if kind == "formalin_works" or kind == "synthetic_phenol_works" or kind == "casein_plastic_works":
-		# ⊕ formalin works (a ring and a cross), ⊗ synthetic phenol works (a ring
+		# ◉ formalin works (a ring and a dot), ⊗ synthetic phenol works (a ring
 		# and a diagonal cross), ⊘ casein plastic works (a ring and a slash).
 		draw_circle(center, 8.5, Color("11151B"))
 		draw_arc(center, 6.5, 0.0, TAU, 24, ACCENT, 1.6, true)
 		if kind == "formalin_works":
-			draw_line(center + Vector2(-6.5, 0), center + Vector2(6.5, 0), ACCENT, 1.4, true)
-			draw_line(center + Vector2(0, -6.5), center + Vector2(0, 6.5), ACCENT, 1.4, true)
+			draw_circle(center, 3.0, ACCENT)
 		else:
 			draw_line(center + Vector2(-4.6, -4.6), center + Vector2(4.6, 4.6), ACCENT, 1.4, true)
 			if kind == "synthetic_phenol_works": draw_line(center + Vector2(-4.6, 4.6), center + Vector2(4.6, -4.6), ACCENT, 1.4, true)
 		return
 	if kind == "tar_phenol_works" or kind == "phenolic_resin_works":
-		# ▨ tar acid works (a square with diagonal lines), ▣ phenolic resin works
-		# (a square within a square).
+		# ▨ tar acid works (a square with diagonal lines), ▥ phenolic resin works
+		# (a square with vertical lines).
 		draw_rect(Rect2(center - Vector2(8.5, 8.5), Vector2(17, 17)), Color("11151B"))
 		draw_rect(Rect2(center - Vector2(6.5, 6.5), Vector2(13, 13)), ACCENT, false, 1.6)
 		if kind == "phenolic_resin_works":
-			draw_rect(Rect2(center - Vector2(3, 3), Vector2(6, 6)), ACCENT)
+			for at: float in [-3.0, 0.0, 3.0]:
+				draw_line(center + Vector2(at, -6.5), center + Vector2(at, 6.5), ACCENT, 1.4, true)
 		else:
 			for line: Array in [[Vector2(-6.5, 6.5), Vector2(6.5, -6.5)], [Vector2(-2.0, 6.5), Vector2(6.5, -2.0)], [Vector2(-6.5, 2.0), Vector2(2.0, -6.5)]]:
 				draw_line(center + line[0], center + line[1], ACCENT, 1.2, true)

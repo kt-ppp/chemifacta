@@ -98,6 +98,7 @@ var rubber_build_button: Button
 var resin_build_button: Button
 const RESIN_ROUTE_KEYS := {"resin_methanol": "location_study.build_controls.resin_methanol", "resin_phenol": "location_study.build_controls.resin_phenol", "resin_casein": "location_study.build_controls.resin_casein"}
 const RESIN_BUTTON_KEYS := {"resin_methanol": "location_study.build_details.resin_button_methanol", "resin_phenol": "location_study.build_details.resin_button_phenol", "resin_casein": "location_study.build_details.resin_button_casein"}
+const RESIN_NOTICE_KEYS := {"resin_methanol": "location_study.build_ui.notice_resin_methanol", "resin_phenol": "location_study.build_ui.notice_resin_phenol", "resin_casein": "location_study.build_ui.notice_resin_casein"}
 const RESIN_PER_T_KEYS := {"methanol": "location_study.resin.per_t_methanol", "phenol": "location_study.resin.per_t_phenol", "casein": "location_study.resin.per_t_casein"}
 ## POLY1c-3 「この場所に木材乾留所を建てる」「…合成フェノール工場を建てる」「…カゼイン
 ## 樹脂工場を建てる」 open the map's build form at the chosen point with the
@@ -716,8 +717,7 @@ func _sync_route() -> void:
 		if dye: notice.text = tr("location_study.build_ui.notice_dyestuff")
 		if oil: notice.text = tr("location_study.build_ui.notice_lamp_oil") if lamp_oil_route(View.value(route)) else tr("location_study.build_ui.notice_shale_oil")
 		if rubber: notice.text = tr("location_study.build_ui.notice_rubber")
-		# POLY1c-3: no notice of its own [TODO: no text given].
-		if resin: notice.text = ""
+		if resin: notice.text = tr(RESIN_NOTICE_KEYS[str(View.value(route))])
 		if fert: notice.text = tr("location_study.build_ui.notice_superphosphate") if str(View.value(route)) == "superphosphate" else tr("location_study.build_ui.notice_ammonium_sulfate")
 	if comparison != null: comparison.visible = not (lead or sw)
 	if lead: stage_key = "lead"
