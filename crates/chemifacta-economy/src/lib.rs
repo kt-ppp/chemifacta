@@ -106,6 +106,13 @@ pub enum EconomyError {
         component: String,
         export_price_per_kg: f64,
     },
+    /// ECON2c: a merchant chemical's outside supply reached its annual limit.
+    #[error("outside {chemical} reached this year's limit: {remaining_kg} kg left of {annual_cap_kg} kg")]
+    MerchantOutsideCap {
+        chemical: String,
+        annual_cap_kg: f64,
+        remaining_kg: f64,
+    },
     /// W3: an order is delivered in its city's region only.
     #[error("order {id} is delivered in region {order_region}, not {region}")]
     OrderRegion {
@@ -482,6 +489,14 @@ enum Command {
         settings: Box<ChemicalMarketSettings>,
         /// Each open city's acid freight (BAL7b F2), silver per kg.
         acid_freight: Vec<(u32, f64)>,
+    },
+    /// ECON2c: adopt revised merchant/reagent/operating/fertilizer prices and
+    /// annual outside supply caps on an older save (once, on its next day).
+    AdoptMerchantPriceReview {
+        chemical_settings: Box<ChemicalMarketSettings>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        nitric_outside_annual_cap_kg: Option<f64>,
+        fertilizer_p2o5_reference_price_per_kg: f64,
     },
     /// ECON2b-1: what a region's works bought from their merchant today.
     MerchantPurchase {
@@ -946,6 +961,33 @@ impl Economy {
 
     pub fn chemical_markets_started(&self) -> bool {
         chemical_market::markets(&self.data).is_some()
+    }
+
+    /// ECON2c: whether `adopt_merchant_price_review` would update an older
+    /// save (it has merchant chemical markets from ECON2b without ECON2c).
+    pub fn merchant_price_review_pending(&self) -> bool {
+        self.chemical_markets_started() && !self.merchant_price_review_adopted()
+    }
+
+    pub fn merchant_price_review_adopted(&self) -> bool {
+        chemical_market::price_review_adopted(&self.data)
+    }
+
+    /// ECON2c: adopt the revised chemical market caps, reagent/operating
+    /// prices and fertilizer P2O5 price in one replayed command.
+    pub fn adopt_merchant_price_review(&mut self) -> Result<bool, EconomyError> {
+        if !self.merchant_price_review_pending() {
+            return Ok(false);
+        }
+        self.commit(Command::AdoptMerchantPriceReview {
+            chemical_settings: Box::new(ChemicalMarketSettings::bundled()?),
+            nitric_outside_annual_cap_kg: bundled_nitric_settings()?.outside_annual_cap_kg,
+            fertilizer_p2o5_reference_price_per_kg:
+                crate::fertilizer_market::FertilizerMarketSettings::bundled()?
+                    .p2o5
+                    .reference_price_per_kg,
+        })?;
+        Ok(true)
     }
 
     /// ECON2b-1: start the merchant's sulfuric acid and ammonia markets in
@@ -2058,6 +2100,19 @@ fn apply(data: &mut SaveData, command: &Command) -> Result<ResultData, EconomyEr
             acid_freight,
         } => {
             chemical_market::adopt(data, (**settings).clone(), acid_freight)?;
+            Ok(ResultData::Updated)
+        }
+        Command::AdoptMerchantPriceReview {
+            chemical_settings,
+            nitric_outside_annual_cap_kg,
+            fertilizer_p2o5_reference_price_per_kg,
+        } => {
+            chemical_market::adopt_price_review(
+                data,
+                (**chemical_settings).clone(),
+                *nitric_outside_annual_cap_kg,
+                *fertilizer_p2o5_reference_price_per_kg,
+            )?;
             Ok(ResultData::Updated)
         }
         Command::MerchantPurchase {

@@ -2573,6 +2573,18 @@ fn econ_error(e: EconomyError) -> String {
                 crate::translation::mass_number(monthly_cap_kg),
             )],
         ),
+        EconomyError::MerchantOutsideCap { chemical, .. } => {
+            let label = match chemical.as_str() {
+                "H2SO4" => crate::translation::source("RUST_REGIONAL_MATERIAL_ACID").into(),
+                "NH3" => crate::translation::source("RUST_REGIONAL_MATERIAL_AMMONIA").into(),
+                "HNO3" => crate::translation::lookup("works.item.nitric_acid"),
+                other => other.to_owned(),
+            };
+            crate::translation::format_source(
+                "RUST_ECONOMY_ERROR_CHEMICAL_OUTSIDE_CAP",
+                &[("{s}", label)],
+            )
+        }
         EconomyError::InsufficientFunds {
             required,
             available,
@@ -3230,6 +3242,7 @@ mod tests {
                 FactoryReason::ArrivedToday { .. } => "arrived_today",
                 FactoryReason::RoadFlooded { .. } => "road_flooded",
                 FactoryReason::IntakeSalted { .. } => "intake_salted",
+                FactoryReason::OutsideCap { .. } => "outside_cap",
                 FactoryReason::OperatingFunds => "operating_funds",
                 FactoryReason::NoWarehouseAmmonia => "no_warehouse_ammonia",
                 FactoryReason::Missing { .. } => "missing",

@@ -229,6 +229,9 @@ pub enum FactoryReason {
     /// T1b.1: the water intake came within the freeboard of the day's salt
     /// lake or sea (`Refused { cause: IntakeSalted }`).
     IntakeSalted { material: Material },
+    /// ECON2c: the merchant's outside supply reached this year's limit
+    /// (`Refused { cause: OutsideCap }`).
+    OutsideCap { material: Material },
     /// Not enough silver for running costs and wages (`IdleReason::Funds`).
     OperatingFunds,
     /// HP1e-2: no liquid ammonia in the warehouse for the lead chamber
@@ -270,6 +273,7 @@ impl FactoryDay {
                     // means the roads are under water.
                     RefusalCause::NoRoute => FactoryReason::RoadFlooded { material },
                     RefusalCause::IntakeSalted => FactoryReason::IntakeSalted { material },
+                    RefusalCause::OutsideCap => FactoryReason::OutsideCap { material },
                     RefusalCause::Unavailable => FactoryReason::Unavailable { material },
                     RefusalCause::DepositInsufficient => {
                         FactoryReason::DepositInsufficient { material }

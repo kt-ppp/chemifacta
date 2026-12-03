@@ -1069,6 +1069,7 @@ regional_inventory.sulfuric_acid_market.incumbents_title,在来の生産者（�
 regional_inventory.ammonia_market.incumbents_title,在来の生産者（アンモニア）
 regional_inventory.sulfuric_acid_market.outside,外からの硫酸（緑礬法）%s 銀/kg
 regional_inventory.ammonia_market.outside,輸入の硇砂 %s 銀/kg（NH₃ として）
+regional_inventory.chemical_market.outside_cap,今年の残り %s t（年 %s t まで）
 regional_inventory.sulfuric_acid_market.note_outside,在来の生産者の能力を超えて買うと、外からの高い品を買うことになります。
 regional_inventory.merchant_average.sulfuric_acid,買った硫酸の平均 %s 銀/kg（外からの分 %s %%）
 regional_inventory.merchant_average.ammonia,買ったアンモニアの平均 %s 銀/kg（外からの分 %s %%）
@@ -1087,6 +1088,7 @@ factory_operation.reason.freight_capacity,%s を運ぶ道の容量が足りま�
 factory_operation.reason.purchase_funds,%s を買う資金が足りません。
 factory_operation.reason.in_transit_day,%s を運んでいます（第 %d 日に届きます）。
 factory_operation.reason.in_transit,%s を運んでいます。
+factory_operation.reason.outside_cap,外から %s を買える量を今年の分まで使ったため、止まっています。
 factory_operation.reason.operating_funds,運転費と人件費を払う資金が足りないため、止まっています。資金が戻ると再開します。
 factory_operation.reason.paused,班を解散しています。「再開」を押すと、%d 日後に運転を始めます。
 factory_operation.reason.reassembling,班を集め直しています。第 %d 日に運転を始めます。
@@ -1444,6 +1446,7 @@ RUST_ECONOMY_ERROR_REAGENT_EMPTY,この試薬は残っていません。
 RUST_ECONOMY_ERROR_REAGENT_QUANTITY,使う量を、残量の範囲で指定してください。
 RUST_ECONOMY_ERROR_EQUIPMENT_LIMIT,これ以上の設備は置けません。
 RUST_ECONOMY_ERROR_EXPORT_CAPACITY,輸出商はこれ以上買い取れません（今月の上限 {monthly_cap_kg} kg）。
+RUST_ECONOMY_ERROR_CHEMICAL_OUTSIDE_CAP,外からの {s} は、今年の上限に達しました。
 RUST_ECONOMY_ERROR_EXPORT_NOT_BOUGHT,%s の輸出商は %s を買い取りません。港までの運賃が、遠くの市場での値段を上回るためです。
 RUST_ECONOMY_ERROR_FUNDS,資金が足りません（必要 {} 銀 ／ 現在 {} 銀）。
 RUST_WORLD_ERROR_SURVEY_POSITION,ここは調査できません。
@@ -3228,6 +3231,7 @@ location_study.ammonium_sulfate.unestimated_liquor,硫安の費用は、アン�
 location_study.ammonium_sulfate.no_coke_ovens,この地域にコークス炉がないため、硫安の費用は見積もれません。
 location_study.superphosphate.note,リン鉱石と骨灰は市場の値段、硫酸は、この工場の 1 日の量を都市の市場で買ったときの平均の値段で数えています。
 location_study.ammonium_sulfate.note,硫酸は、この工場の 1 日の量を都市の市場で買ったときの平均の値段で数えています。
+location_study.fertilizer.pilot_scale_note,見積りは、試験工場の大きさ（1 日 %s t）で数えています。
 location_study.build_details.superphosphate_button,この場所に過リン酸石灰工場を建てる
 location_study.build_details.ammonium_sulfate_button,この場所に硫安工場を建てる
 works.name.power_house,動力所

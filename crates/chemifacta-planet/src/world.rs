@@ -857,6 +857,12 @@ impl World {
     /// across the planet's salt-producing regions at world generation).
     pub fn merchant_prices(&self, number: RegionNumber) -> Result<MerchantPrices> {
         let mut prices = planet_merchant_prices(&self.config, self.seed, number)?;
+        // ECON2c: pre-adopt older saves keep the legacy remote nitre price.
+        if self.economy.merchant_price_review_pending() {
+            let legacy_nitre_remote = 9.8421;
+            let current_nitre_remote = chemifacta_industry::Costs::bundled()?.nitre_remote_per_kg;
+            prices.nitre_per_kg += legacy_nitre_remote - current_nitre_remote;
+        }
         // ECON2b-1: quotes meet today's merchant chemical market.
         prices.market = self.economy.merchant_quote_book(number);
         Ok(prices)
@@ -879,6 +885,29 @@ impl World {
             None => prices.sulfuric_acid_per_kg,
         })
     }
+    /// ECON2c: caustic soda reference price in `region` (city causticizing
+    /// cost at the city's soda ash price, falling back to `Ware::Caustic`).
+    pub(crate) fn caustic_soda_price(economy: &Economy, region: RegionNumber) -> Result<f64> {
+        let soda_ash = economy
+            .market_view_in(region)
+            .ok()
+            .and_then(|v| v.into_iter().find(|m| m.component == "Na2CO3"))
+            .map(|m| m.reference_price_per_kg);
+        let soda_ash = match soda_ash {
+            Some(p) => p,
+            None => chemifacta_economy::EconomyConfig::bundled()?
+                .market_prices
+                .iter()
+                .find(|p| p.component == "Na2CO3")
+                .map(|p| p.silver_per_kg)
+                .ok_or(PlanetError::Missing("market price"))?,
+        };
+        let settings = WareSettings::bundled(chemifacta_economy::Ware::Caustic)?;
+        Ok(match settings.causticizing {
+            Some(cost) => cost.silver_per_kg(soda_ash),
+            None => settings.reference_price_per_kg,
+        })
+    }
     /// ECON2b-1: start the merchant chemical markets (sulfuric acid and
     /// ammonia) of a game that has none, each open city with its acid freight
     /// (one replayed command). A new game starts them on its first day; an
@@ -895,6 +924,11 @@ impl World {
             }
         }
         Ok(self.economy.adopt_chemical_markets(&freight)?)
+    }
+    /// ECON2c: adopt the revised merchant/reagent/operating/fertilizer prices
+    /// and annual outside supply caps on an older save's next day.
+    pub fn ensure_merchant_price_review(&mut self) -> Result<bool> {
+        Ok(self.economy.adopt_merchant_price_review()?)
     }
     /// CH1b: `RegionalIndustry::compare_lead_chamber_sites` in region
     /// `number` with its merchant prices.
@@ -2900,9 +2934,10 @@ impl World {
         self.check_calendar()?;
         // Planet saves from before W3: open the missing city markets first.
         self.ensure_city_markets()?;
-        // ECON2b-1: an older save starts the merchant chemical markets on
-        // its next day, before the day's works buy.
+        // ECON2b-1 / ECON2c: an older save starts the merchant chemical markets
+        // and adopts revised prices and annual outside caps on its next day.
         self.ensure_chemical_markets()?;
+        self.ensure_merchant_price_review()?;
         if self.economy.soap_market_started() {
             let mut hardness = BTreeMap::new();
             for &n in self.regions.keys() {

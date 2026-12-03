@@ -1573,6 +1573,8 @@ pub enum RefusalCause {
     /// T1b.1: the water intake stands within the freeboard of the day's salt
     /// lake or sea (or under it): no fresh water.
     IntakeSalted,
+    /// ECON2c: the merchant's outside supply reached this year's limit.
+    OutsideCap,
 }
 /// CH1b: a lead-chamber site comparison (`compare_lead_chamber_sites`).
 #[derive(Debug, Clone, PartialEq)]
@@ -4988,6 +4990,9 @@ impl RegionalIndustry {
                                 ) => RefusalCause::NoRoute,
                                 RegionalError::Environment(_) => RefusalCause::Environment,
                                 RegionalError::IntakeSalted => RefusalCause::IntakeSalted,
+                                RegionalError::Economy(EconomyError::MerchantOutsideCap {
+                                    ..
+                                }) => RefusalCause::OutsideCap,
                                 _ => return Err(e),
                             };
                             outcome(

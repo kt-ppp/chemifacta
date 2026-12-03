@@ -407,7 +407,7 @@ impl World {
             first_coal,
             merchant,
             acid_price: self.quoted_acid_price(number, day.h2so4_kg)?,
-            caustic_price: WareSettings::bundled(Ware::Caustic)?.reference_price_per_kg,
+            caustic_price: crate::world::caustic_soda_price(self.economy(), number)?,
             soda_price: market_price("Na2CO3")?,
             construction,
             wages: economy.labor_quote(size.crew(grams))? as f64,

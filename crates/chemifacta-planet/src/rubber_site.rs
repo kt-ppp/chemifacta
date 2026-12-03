@@ -175,6 +175,10 @@ impl World {
         let construction = size.construction_silver(grams)?;
         let wages = economy.labor_quote(size.crew(grams))? as f64;
         let upkeep = WorksSettings::bundled()?.upkeep_per_day(construction)? as f64;
+        let depot_sulfur = shown.industry().depot_sulfur_kg().unwrap_or(0.0).min(sulphur_kg);
+        let deposit_sulfur_price = chemifacta_industry::Costs::bundled()?.sulfur_per_kg;
+        let effective_sulfur_silver = depot_sulfur * deposit_sulfur_price
+            + (sulphur_kg - depot_sulfur).max(0.0) * inputs.sulfur_silver_per_kg;
         // Each deposit's coal, at its own mine's cost a kg.
         let mut coal_unit = Vec::with_capacity(coals.len());
         for c in &coals {
@@ -210,7 +214,7 @@ impl World {
                 );
                 acc.costs.insert(
                     "raw:sulfur".into(),
-                    sulphur_kg * inputs.sulfur_silver_per_kg * per_t,
+                    effective_sulfur_silver * per_t,
                 );
                 acc.add_leg("sulfur", sulphur_kg, sulphur_rate, &city, per_t, false);
                 acc.costs.insert(

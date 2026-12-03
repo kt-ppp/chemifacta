@@ -188,6 +188,7 @@ impl RubberRecord {
 /// The draws of a day.
 struct RubberPlan {
     crude: ItemPlan,
+    depot_sulfur_kg: f64,
     sulphur_kg: f64,
     sulfur_silver: u64,
     materials_silver: u64,
@@ -272,6 +273,39 @@ impl RegionalIndustry {
         self.store_add_at(CRUDE_RUBBER, lot, None)
     }
 
+    /// ECON2c: elemental sulfur held in the regional warehouse depot, kg.
+    pub fn depot_sulfur_kg(&self) -> Result<f64> {
+        let Some(stock) = self.depot.get(Material::Sulfur.cargo()) else {
+            return Ok(0.0);
+        };
+        let s = Chemical::new("S", Phase::Solid)?;
+        Ok(stock.mass(&s).0 as f64 / 1e9)
+    }
+
+    fn take_depot_sulfur(&mut self, kg: f64) -> Result<f64> {
+        if kg <= 0.0 {
+            return Ok(0.0);
+        }
+        let Some(mut stock) = self.depot.get(Material::Sulfur.cargo()).cloned() else {
+            return Ok(0.0);
+        };
+        let s = Chemical::new("S", Phase::Solid)?;
+        let avail_ug = stock.mass(&s).0;
+        let take_ug = ((kg * 1e9).round() as u128).min(avail_ug);
+        if take_ug == 0 {
+            return Ok(0.0);
+        }
+        let part = Stock::new([(s, Micrograms(take_ug))])?;
+        super::super::subtract(&mut stock, &part)?;
+        if mass(&stock)? == 0 {
+            self.depot.remove(Material::Sulfur.cargo());
+        } else {
+            self.depot.insert(Material::Sulfur.cargo().into(), stock);
+        }
+        merge(&mut self.lots_issued, &part)?;
+        Ok(take_ug as f64 / 1e9)
+    }
+
     pub(super) fn rubber_works_ready(
         &self,
         _works: &Works,
@@ -302,12 +336,14 @@ impl RegionalIndustry {
             return Ok(Err(RubberLimit::CrudeRubber));
         }
         let sulphur_kg = unit.sulphur_kg * kg;
+        let depot_sulfur_kg = self.depot_sulfur_kg()?.min(sulphur_kg);
+        let merchant_sulfur_kg = (sulphur_kg - depot_sulfur_kg).max(0.0);
         let city = road.city;
         let Some(rate) = road.per_kg(region, city, position)? else {
             return Ok(Err(RubberLimit::SulfurRoad));
         };
         let mut freight = crude.freight + sulphur_kg * rate;
-        let sulfur_silver = charge_value(sulphur_kg * inputs.sulfur_silver_per_kg)?;
+        let sulfur_silver = charge_value(merchant_sulfur_kg * inputs.sulfur_silver_per_kg)?;
         let materials_silver = charge_value(kg * inputs.other_materials_silver_per_kg)?;
         let coal_kg = kg * inputs.coal_kg_per_kg;
         let Some((_, reach)) = self.fuel_supply(KilnFuel::Coal, road, region, position)? else {
@@ -328,6 +364,7 @@ impl RegionalIndustry {
         }
         Ok(Ok(RubberPlan {
             crude,
+            depot_sulfur_kg,
             sulphur_kg,
             sulfur_silver,
             materials_silver,
@@ -388,14 +425,20 @@ impl RegionalIndustry {
             .store_take_parts(CRUDE_RUBBER, &plan.crude.parts)?
             .ok_or_else(|| error("rubber works crude"))?;
         let kg = lot_kg(&crude)?;
+        let need_sulfur_kg = unit.sulphur_kg * kg;
+        let _depot_taken_kg = self.take_depot_sulfur(plan.depot_sulfur_kg.min(need_sulfur_kg))?;
         let sulphur = Lot::new(
             SULPHUR_MATERIAL,
-            "merchant",
+            if plan.depot_sulfur_kg > 0.0 && plan.depot_sulfur_kg + 1e-9 >= need_sulfur_kg {
+                "warehouse"
+            } else {
+                "merchant"
+            },
             vec![Component::Chemical {
                 record: plant::FREE_SULPHUR_RECORD.into(),
                 formula: "S".into(),
                 phase: "s".into(),
-                mol: unit.sulphur_kg * kg / tables()?.molar_kg("S").map_err(error)?,
+                mol: need_sulfur_kg / tables()?.molar_kg("S").map_err(error)?,
             }],
         );
         self.works_account.inputs.add_lot(&sulphur)?;

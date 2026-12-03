@@ -354,6 +354,7 @@ fn reason_view(reason: &FactoryReason) -> Value {
         FactoryReason::ArrivedToday { material } => ("arrived_today", Some(*material), None),
         FactoryReason::RoadFlooded { material } => ("road_flooded", Some(*material), None),
         FactoryReason::IntakeSalted { material } => ("intake_salted", Some(*material), None),
+        FactoryReason::OutsideCap { material } => ("outside_cap", Some(*material), None),
         FactoryReason::OperatingFunds => ("operating_funds", None, None),
         FactoryReason::NoWarehouseAmmonia => ("no_warehouse_ammonia", None, None),
         FactoryReason::Missing { material } => ("missing", Some(*material), None),

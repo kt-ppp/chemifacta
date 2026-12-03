@@ -91,8 +91,12 @@ pub struct ChemicalSettings {
     pub incumbent_capacity_ratio: f64,
     pub incumbent_cost_low_ratio: f64,
     pub incumbent_cost_high_ratio: f64,
-    /// The outside supply's price (no quantity limit).
+    /// The outside supply's price.
     pub outside_price_per_kg: f64,
+    /// ECON2c: maximum kg/year the outside supply can deliver in one city
+    /// (None in pre-ECON2c saves).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub outside_annual_cap_kg: Option<f64>,
     /// Whether the city's acid freight (BAL7b F2) is added to both prices.
     pub regional_freight: bool,
 }
@@ -141,6 +145,9 @@ impl ChemicalSettings {
                 && outside.is_finite()
                 && outside >= p0
                 && outside <= 1e9
+                && self
+                    .outside_annual_cap_kg
+                    .is_none_or(|c| c.is_finite() && c > 0.0 && c <= 1e12)
                 // Without the player's trade the price is at most the
                 // outside supply's.
                 && self.curve().price(0.0) <= outside / p0 + 1e-9,
@@ -250,10 +257,17 @@ pub(crate) struct ChemicalDay {
     sold_previous_day_kg: f64,
     /// Share of the incumbents' capacity that ran on the previous day.
     incumbent_utilization_previous_day: f64,
+    /// ECON2c: pure kg purchased from the outside supply so far this year, µg.
+    #[serde(default, skip_serializing_if = "is_zero_u64")]
+    outside_year_ug: u64,
 }
 
 fn is_zero_kg(x: &f64) -> bool {
     *x == 0.0
+}
+
+fn is_zero_u64(x: &u64) -> bool {
+    *x == 0
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -303,6 +317,10 @@ pub(crate) struct ChemicalMarkets {
     /// HP1e-2: absent until the first nitric acid works.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     nitric: Option<NitricMarket>,
+    /// ECON2c: simulation day when the ECON2c price and cap review was
+    /// adopted (absent in saves created before ECON2c).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    price_review_day: Option<u64>,
 }
 
 pub(crate) fn markets(data: &SaveData) -> Option<&ChemicalMarkets> {
@@ -421,12 +439,63 @@ pub(crate) fn adopt(
         regions.insert(region, city);
     }
     let adopted_day = data.state.day;
+    let price_review_day = settings
+        .sulfuric_acid
+        .outside_annual_cap_kg
+        .map(|_| adopted_day);
     data.state.market.as_mut().expect("checked above").chemicals = Some(ChemicalMarkets {
         settings,
         adopted_day,
         regions,
         nitric: None,
+        price_review_day,
     });
+    Ok(())
+}
+
+pub(crate) fn price_review_adopted(data: &SaveData) -> bool {
+    markets(data).is_some_and(|m| m.price_review_day.is_some())
+}
+
+/// ECON2c: apply the revised merchant, reagent, operating and fertilizer
+/// prices plus annual outside supply caps once on an older save.
+pub(crate) fn adopt_price_review(
+    data: &mut SaveData,
+    chemical_settings: ChemicalMarketSettings,
+    nitric_outside_annual_cap_kg: Option<f64>,
+    fertilizer_p2o5_reference_price_per_kg: f64,
+) -> Result<(), EconomyError> {
+    require(
+        markets(data).is_some_and(|m| m.price_review_day.is_none()),
+        "ECON2c price review requires pre-ECON2c merchant chemical markets and applies once",
+    )?;
+    chemical_settings.validate()?;
+    require(
+        nitric_outside_annual_cap_kg.is_none_or(|c| c.is_finite() && c > 0.0 && c <= 1e12)
+            && fertilizer_p2o5_reference_price_per_kg.is_finite()
+            && (1e-6..=1e6).contains(&fertilizer_p2o5_reference_price_per_kg),
+        "invalid ECON2c price review settings",
+    )?;
+    let day = data.state.day;
+    let market = data
+        .state
+        .market
+        .as_mut()
+        .ok_or_else(|| EconomyError::Invalid("missing market state".into()))?;
+    let all = market
+        .chemicals
+        .as_mut()
+        .ok_or_else(|| EconomyError::Invalid("missing merchant chemical markets".into()))?;
+    all.settings = chemical_settings;
+    all.price_review_day = Some(day);
+    if let Some(nitric) = &mut all.nitric {
+        nitric.settings.outside_annual_cap_kg = nitric_outside_annual_cap_kg;
+        nitric.settings.validate()?;
+    }
+    if let Some(fert) = &mut market.fertilizer {
+        fert.settings.p2o5.reference_price_per_kg = fertilizer_p2o5_reference_price_per_kg;
+        fert.settings.validate()?;
+    }
     Ok(())
 }
 
@@ -573,6 +642,30 @@ pub(crate) fn record_purchase(
     micrograms: u64,
 ) -> Result<(), EconomyError> {
     require(micrograms > 0, "empty merchant purchase")?;
+    let (outside_cap_kg, outside_kg) = {
+        let (standing, day) = standing(data, region, chemical)
+            .ok_or_else(|| EconomyError::Invalid(format!("no merchant market in region {region}")))?;
+        let sold_today = sold(data, region, chemical).0;
+        let u1 = (sold_today - kg(day.bought_today_ug)) / standing.demand;
+        let u2 = (sold_today - kg(day.bought_today_ug.saturating_add(micrograms))) / standing.demand;
+        let outside_kg = standing.curve.outside_units(u1, u2) * standing.demand;
+        let cap_kg = markets(data)
+            .expect("standing checked")
+            .settings
+            .of(chemical)
+            .outside_annual_cap_kg;
+        if let Some(cap) = cap_kg {
+            let remaining_kg = (cap - kg(day.outside_year_ug)).max(0.0);
+            if outside_kg > remaining_kg + 1e-6 {
+                return Err(EconomyError::MerchantOutsideCap {
+                    chemical: chemical.component().into(),
+                    annual_cap_kg: cap,
+                    remaining_kg,
+                });
+            }
+        }
+        (cap_kg, outside_kg)
+    };
     let day = markets_mut(data)
         .and_then(|m| m.regions.get_mut(&region))
         .ok_or_else(|| EconomyError::Invalid(format!("no merchant market in region {region}")))?
@@ -585,6 +678,13 @@ pub(crate) fn record_purchase(
         .bought_ug
         .checked_add(micrograms)
         .ok_or(EconomyError::Overflow)?;
+    if let Some(cap_kg) = outside_cap_kg
+        && outside_kg > 0.0
+    {
+        let cap_ug = (cap_kg * 1e9).round() as u64;
+        let outside_ug = (outside_kg * 1e9).round() as u64;
+        day.outside_year_ug = day.outside_year_ug.saturating_add(outside_ug).min(cap_ug);
+    }
     Ok(())
 }
 
@@ -671,6 +771,13 @@ pub(crate) fn close_day(data: &mut SaveData, region: u32) {
             .curve
             .utilization(day.sold_today_kg / standing.demand)
     });
+    let days_per_year = data
+        .config
+        .market
+        .as_ref()
+        .map_or(365, |m| m.days_per_year)
+        .max(1);
+    let new_year = data.state.day > 1 && (data.state.day - 1).is_multiple_of(days_per_year);
     if let Some(value) = nitric
         && let Some(day) = markets_mut(data)
             .and_then(|m| m.nitric.as_mut())
@@ -678,6 +785,9 @@ pub(crate) fn close_day(data: &mut SaveData, region: u32) {
     {
         day.incumbent_utilization_previous_day = value;
         day.sold_previous_day_kg = std::mem::replace(&mut day.sold_today_kg, 0.0);
+        if new_year {
+            day.outside_year_ug = 0;
+        }
     }
     let Some(city) = markets_mut(data).and_then(|m| m.regions.get_mut(&region)) else {
         return;
@@ -689,6 +799,9 @@ pub(crate) fn close_day(data: &mut SaveData, region: u32) {
         day.bought_previous_day_ug = day.bought_today_ug;
         day.bought_today_ug = 0;
         day.sold_previous_day_kg = std::mem::replace(&mut day.sold_today_kg, 0.0);
+        if new_year {
+            day.outside_year_ug = 0;
+        }
     }
 }
 
@@ -710,6 +823,10 @@ struct BookEntry {
     demand: f64,
     /// The day's net quantity, kg: sales less purchases.
     net_kg: f64,
+    /// Annual outside supply cap, kg (None if unlimited).
+    outside_annual_cap_kg: Option<f64>,
+    /// Remaining outside supply for the current year, kg.
+    outside_remaining_kg: f64,
 }
 
 /// One city's merchant chemicals as a buyer meets them: a copy of the market
@@ -757,14 +874,38 @@ impl MerchantBook {
         })
     }
 
-    /// `quote`, then the lot is taken from the market.
+    /// `quote`, refusing if outside supply exceeds the annual limit (the book is unchanged).
+    pub fn take_quote(
+        &self,
+        chemical: MerchantChemical,
+        quantity: f64,
+    ) -> Result<MerchantLot, EconomyError> {
+        let lot = self.quote(chemical, quantity)?;
+        let e = self.entry(chemical);
+        if let Some(cap) = e.outside_annual_cap_kg
+            && lot.outside_kg > e.outside_remaining_kg + 1e-9
+        {
+            return Err(EconomyError::MerchantOutsideCap {
+                chemical: chemical.component().into(),
+                annual_cap_kg: cap,
+                remaining_kg: e.outside_remaining_kg,
+            });
+        }
+        Ok(lot)
+    }
+
+    /// `take_quote`, then the lot is taken from the market.
     pub fn buy(
         &mut self,
         chemical: MerchantChemical,
         quantity: f64,
     ) -> Result<MerchantLot, EconomyError> {
-        let lot = self.quote(chemical, quantity)?;
-        self.entry_mut(chemical).net_kg -= quantity;
+        let lot = self.take_quote(chemical, quantity)?;
+        let e = self.entry_mut(chemical);
+        e.net_kg -= quantity;
+        if e.outside_annual_cap_kg.is_some() {
+            e.outside_remaining_kg = (e.outside_remaining_kg - lot.outside_kg).max(0.0);
+        }
         Ok(lot)
     }
 }
@@ -786,11 +927,14 @@ pub(crate) fn book(data: &SaveData, region: u32, basis: BookBasis) -> Option<Mer
             BookBasis::Day => day.bought_today_ug,
             BookBasis::Quote => day.bought_previous_day_ug.max(day.bought_today_ug),
         };
+        let cap = markets(data)?.settings.of(chemical).outside_annual_cap_kg;
         Some(BookEntry {
             p0: standing.p0,
             curve: standing.curve,
             demand: standing.demand,
             net_kg: sold(data, region, chemical).0 - kg(bought),
+            outside_annual_cap_kg: cap,
+            outside_remaining_kg: cap.map_or(0.0, |c| (c - kg(day.outside_year_ug)).max(0.0)),
         })
     };
     Some(MerchantBook {
@@ -817,6 +961,10 @@ pub struct ChemicalView {
     pub bought_kg: f64,
     pub incumbent_supply_previous_day_kg: f64,
     pub incumbent_utilization_previous_day: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub outside_annual_cap_kg: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub outside_remaining_kg: Option<f64>,
 }
 
 /// HP1e-2: a city's nitric acid market, for the screens.
@@ -831,6 +979,10 @@ pub struct NitricView {
     pub sold_today_kg: f64,
     pub incumbent_supply_previous_day_kg: f64,
     pub incumbent_utilization_previous_day: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub outside_annual_cap_kg: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub outside_remaining_kg: Option<f64>,
 }
 
 /// A city's merchant chemical markets, for the screens (ECON2b-2).
@@ -853,6 +1005,7 @@ pub(crate) fn view(data: &SaveData, region: u32) -> Option<ChemicalMarketView> {
             let (standing, day) = standing(data, region, chemical)?;
             let sold_today = sold(data, region, chemical).0;
             let net = sold_today - kg(day.bought_today_ug);
+            let cap = all.settings.of(chemical).outside_annual_cap_kg;
             Some(ChemicalView {
                 chemical,
                 reference_price_per_kg: standing.p0,
@@ -866,23 +1019,30 @@ pub(crate) fn view(data: &SaveData, region: u32) -> Option<ChemicalMarketView> {
                     * all.settings.of(chemical).incumbent_capacity_ratio
                     * standing.demand,
                 incumbent_utilization_previous_day: day.incumbent_utilization_previous_day,
+                outside_annual_cap_kg: cap,
+                outside_remaining_kg: cap.map(|c| (c - kg(day.outside_year_ug)).max(0.0)),
             })
         })
         .collect::<Option<Vec<_>>>()?;
-    let nitric_acid = nitric_standing(data, region).map(|(standing, day)| NitricView {
-        reference_price_per_kg: standing.p0,
-        outside_price_per_kg: standing.outside,
-        demand_kg_per_day: standing.demand,
-        marginal_price_per_kg: standing.p0
-            * standing.curve.price(day.sold_today_kg / standing.demand),
-        sold_today_kg: day.sold_today_kg,
-        incumbent_supply_previous_day_kg: day.incumbent_utilization_previous_day
-            * all
-                .nitric
-                .as_ref()
-                .map_or(0.0, |n| n.settings.incumbent_capacity_ratio)
-            * standing.demand,
-        incumbent_utilization_previous_day: day.incumbent_utilization_previous_day,
+    let nitric_acid = nitric_standing(data, region).map(|(standing, day)| {
+        let cap = all.nitric.as_ref().and_then(|n| n.settings.outside_annual_cap_kg);
+        NitricView {
+            reference_price_per_kg: standing.p0,
+            outside_price_per_kg: standing.outside,
+            demand_kg_per_day: standing.demand,
+            marginal_price_per_kg: standing.p0
+                * standing.curve.price(day.sold_today_kg / standing.demand),
+            sold_today_kg: day.sold_today_kg,
+            incumbent_supply_previous_day_kg: day.incumbent_utilization_previous_day
+                * all
+                    .nitric
+                    .as_ref()
+                    .map_or(0.0, |n| n.settings.incumbent_capacity_ratio)
+                * standing.demand,
+            incumbent_utilization_previous_day: day.incumbent_utilization_previous_day,
+            outside_annual_cap_kg: cap,
+            outside_remaining_kg: cap.map(|c| (c - kg(day.outside_year_ug)).max(0.0)),
+        }
     });
     Some(ChemicalMarketView {
         region,
