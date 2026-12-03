@@ -399,3 +399,50 @@ HP1f-2a（9 章）と同じ構成で、中核・実験台・Godot 境界まで�
 - 立地の比較は、炉と同じ地形セルの点だけを見積もる。炉から離れた点にガスを運ぶ道（パイプライン）はない。
 - コークス炉の生ガスの組成は炉の乾留の出力から決まる。ベンゾール・タールの油洗は 10 章のとおり未導入。
 - リリースビルドでの性能、実際のプレイでの釣り合い（建設費・コークス炉ガスの価値）は未確認。
+
+## 12. HP1f-2.2 実装の記録（「高圧の実験」の「空気の分離」「コークス炉ガス」）
+
+文言と方針は `docs/design/hp1-high-pressure.md` 末尾（「HP1f-2.1 の答えと HP1f-2.2 の文言」）のとおり。実験台の境界（`open_air_bench`・`open_coke_bench`）は 9・10 章、工場と立地は 11 章。
+
+### 12.1 作ったもの
+
+| 層 | 内容 |
+|---|---|
+| 研究（Rust） | `PlayerOperation` に `AirLiquefy`・`AirBoilOff`・`AirRunPlant`・`CokeWaterWash`・`CokeAmmoniaWash`・`CokeSeparate`（実験台の操作と同じ形・往復の変換）。`verification/operations.rs` に作る・試料・試薬の区分。`work/panel.rs` に研究の枠 `air-separation`・`coke-oven-gas` と記録の方法名（空気の液化・空気の分離・コークス炉ガスの低温分離、分析は「ガスの分析」）。`saved.rs` に原文 |
+| 境界（Rust） | 3 つの実験台（石炭・空気・コークス炉ガス）の実験番号の基点を別にした（`1<<40`・`2<<40`・`3<<40`）。空気・コークス炉の実験台は画面が初めてなので、古いセーブに影響しない |
+| 画面 | `high_pressure_panel.gd` の切り替えに「空気の分離」「コークス炉ガス」（石炭のガスと同じ作りで、`SUB_VIEWS` から開く）。`air_separation_view.gd`（液化・蒸発・分離装置・Hempel の分析）、`coke_oven_view.gd`（水洗・アンモニア水洗・乾燥・低温分離・Hempel／微量 CO の分析）。研究の列は N2d の共通部品（`StudyColumn`）で、空試験は各分析の選択肢。空気の列は予測の対象（酸素・窒素）を選べ、コークス炉ガスは水素。記録は `record_is_air`・`record_is_coke` で見分け、石炭・高圧の記録と混ざらない |
+| 保存 | `NotebookWorkspace` に `air_separation`・`coke_oven_gas`。実験台を開いたときだけ `air_separation_json`・`coke_oven_gas_json` を保存し、無いセーブは実験台なしで始まる |
+| 文言 | `game/text/ja.csv`：設計の文のとおり（操作・入力・容器・読む場所・断り・注意・研究ノート・予測）。2.1 の `no_coke_oven_gas` は新しい鍵 `works.ammonia.reason.no_coke_oven_gas`（「コークス炉ガスがないため、止まっています。」）に替え、`works_panel.gd` と `hp1f21_smoke_test.gd` を直した |
+| 試験・撮影 | 研究 `hp1f2_air_coke`（3 件）・`work.rs::air_and_coke_panel_work_names_records`、Godot `hp1f22`（589 checks）、`tools/capture-hp1f22.sh` |
+
+### 12.2 TODO（設計に文がない。仮の文で置いた。コーディネーターが決める）
+
+画面には「【仮】」を付けた仮の文として出る（`ja.csv` で「【仮】」を検索）。
+
+1. `hp_panel.input.engine_fraction`「【仮】膨張機に回す割合 %s」（Claude の膨張機に回す空気の割合。範囲 0.05〜0.8）
+2. `hp_panel.input.boil_fraction`「【仮】蒸発させる割合 %s」（液体空気を蒸発させる割合）
+3. `hp_panel.input.first_column`「【仮】下の塔」・`hp_panel.input.second_column`「【仮】上の塔」（複塔の段数の行の頭。設計の「段数 %d」は 1 つしかないので、2 つの塔を見分ける語が要る）
+4. 設計は文のうち入力の「水 %s kg」「水の温度 %d ℃」「液の温度 %d ℃」を、既にある同じ文（`hp_panel.input.scrub_water`・`water_temperature`・`liquor_temperature`）で使った。
+5. 研究ノートの方法名の機械・塔の値は、選択肢の頭の語（「Linde」「Claude」「単塔」「複塔」）にした（設計の選択肢の名前は括弧を含み、「空気の液化（Linde（絞り膨張））」と入れ子になるため）。
+6. 単塔の上りの蒸気（`boil_up`）は入力にせず、実験台の既定にした（設計に文がない）。
+
+### 12.3 検証
+
+- 純度の主張が画面の操作だけで「検証済み」に届く：研究 `hp1f2_air_coke`（酸素・窒素＝Hempel の残り・水素。空試験がなければ `MissingBlank` で届かず、その回の空試験を対照にすると `Verified`）。Godot `hp1f22` では、複塔で酸素を作って分析→主張・予測→もう一度作って分析（空試験つき）→検証済み、コークス炉ガスも同じ流れ。
+- 画面の確認（`hp1f22`）：両方の切り替え・3 列・注意の文・容器の名前（番号つき）・読む場所・断り（`cold_short`・`water_freezes`、生のガスは二酸化炭素の断り）・研究ノートに内部の名前が出ないこと・保存と読込（実験台のないセーブが読める）。
+- 古い記録のバイト一致：`lab`・`core`・`data` に変更がないので、実験台の記録は同じ。研究ノートの JSON は基準（HEAD）の一時 worktree（`/dev/shm`、`CARGO_INCREMENTAL=0`）と、石炭の実験台の記録 2 件（空試験つき）で **64,175 バイトまで一致**。石炭・高圧の画面は `hp1f2`・`hp1f21` を再実行。
+- 決定論：実験台の記録の再生（9・10 章）。画面の試験は同じ手順で同じ値。
+- 立地の比較の最初の 1 回（リリース、`cargo test --release`、`/dev/shm` の target）：**7.1 秒**（2 回目は 12.7 ミリ秒、石炭の比較は 0.39 秒）。1 秒を超えるが、呼ぶのは `location_study.gd` の `start_compare_coke_oven_ammonia_in` だけで、これは `Background::spawn`（UI3 の裏の計算）にすでに載っている。同期の呼び出しはほかにない。画面は待つ表示のまま止まらない。**[残り]** 7 秒は長いので、短くするならテンプレートの解の事前計算（ゲーム開始時の裏）を別の段階で。
+- 実行した試験：`cargo test -p chemifacta-research --lib --test all`（109＋3）、`-p chemifacta-godot --lib high_pressure`（6）、`fmt --check`、`clippy -D warnings`（research・godot）。Godot：`check-ui-text`・`hp1f2`・`hp1f21`・`hp1f22`。撮影：`docs/godot/hp1f22-*.png`。
+
+### 12.4 限界
+
+- 純度の「窒素」は Hempel の「残り」の読みで、アルゴンも含む（画面の値の名前は「残り（窒素など）」）。
+- 空気の列の分析は Hempel だけ（銅で酸素を取る重量の方法は未実装）。コークス炉の列は水素の純度の主張だけで、微量 CO の分析は読めるが主張の対象にしていない。
+- 画面は計算が重い（デバッグビルドで `hp1f22` は約 12 分）。
+
+### 12.5 HP1f-2.2.1（【仮】の文言の確定）
+
+- 設計（`hp1-high-pressure.md` 末尾）の文を入れた：「膨張機に回す空気 %s %%」「蒸発させる割合 %s %%」、段数の行は単塔「段数 %d」・複塔「下の塔の段数 %d」「上の塔の段数 %d」。`ja.csv` の【仮】は 0 件。入力の箱は % の単位（5〜80・5〜95、刻み 5）にして、操作には 100 で割った割合を渡す（記録の値は変わらない）。単塔から複塔に変えると下の塔の行の頭が替わる。
+- `main`（5fcbf2c）をマージ。`main` 側で `check-ui-text` と w3 が通らなくなっていたので直した：台帳の原文「脱脂乳」「薬品代」（POLY1c-2）の対応（`works.item.skim_milk`・`saved_text.ledger.merchant_chemicals`、`inline-exceptions.json`）、倉庫の木材が `wood_conifer`・`wood_broadleaf` に分かれた（POLY1c-2.1）のに画面の名前がなく生の名前が出ていた件（`works.item.wood_broadleaf`「木材（広葉樹）」・`wood_conifer`「木材（針葉樹）」を足した。**文言は仮に決めた。要確認**）と w3 の木材の行。
+- 検証：`check-ui-text`・`hp1f22`（586）・w3（647）が通った。

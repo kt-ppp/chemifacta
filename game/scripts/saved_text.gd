@@ -52,6 +52,9 @@ const WORK_PANELS := {
 	"high-pressure": "hp_panel.title",
 	# HP1f-1.2: the 「石炭のガス」 tab's work is the high-pressure screen's.
 	"coal-gas": "hp_panel.title",
+	# HP1f-2.2: the 「空気の分離」 and 「コークス炉ガス」 tabs' work is too.
+	"air-separation": "hp_panel.title",
+	"coke-oven-gas": "hp_panel.title",
 	# POLY1b-2 「高分子の実験」 (the rubber tab's work).
 	"rubber": "polymer_panel.title",
 	# HP1e-3: the nitric tab's work is the acid and fertilizer screen's.
@@ -166,6 +169,13 @@ const WORK_ACTIONS := {
 	"coal_regenerate": "hp_panel.work.coal_regenerate",
 	"coal_analyse": "hp_panel.work.coal_analyse",
 	"coal_trace": "hp_panel.work.coal_trace",
+	# HP1f-2.2 「空気の分離」「コークス炉ガス」.
+	"air_liquefy": "hp_panel.op.air_liquefy",
+	"air_boil_off": "hp_panel.op.air_boil_off",
+	"air_plant": "hp_panel.op.air_plant",
+	"coke_water_wash": "hp_panel.op.coke_water_wash",
+	"coke_ammonia_wash": "hp_panel.op.coke_ammonia_wash",
+	"coke_separate": "hp_panel.op.coke_separate",
 	# HP1e-3 「硝酸」.
 	"nitric_retort": "nitric_panel.op.retort",
 	"nitric_oxidize": "nitric_panel.op.oxidize",
@@ -309,6 +319,17 @@ const COAL_SCRUB := "水洗"
 const COAL_COPPER := "銅の液の洗浄"
 const COAL_MONOXIDE := "微量の CO の分析"
 const COAL_PREDICTION_MONOXIDE := "予測する CO {value} %"
+## HP1f-2.2: the air separation and coke-oven gas benches' record methods and
+## prediction originals (crates/chemifacta-research/src/saved.rs).
+## {machine} is `linde` or `claude`, {columns} `single` or `double`.
+const AIR_LIQUEFY := "空気の液化（{machine}）"
+const AIR_PLANT := "空気の分離（{machine}・{columns}）"
+const COKE_SEPARATE := "コークス炉ガスの低温分離"
+const AIR_PREDICTION_OXYGEN := "予測する酸素の純度 {value} %"
+const AIR_PREDICTION_NITROGEN := "予測する窒素の純度 {value} %"
+const COKE_PREDICTION_HYDROGEN := "予測する水素の純度 {value} %"
+const AIR_MACHINES := {"linde": "saved_text.air.machine.linde", "claude": "saved_text.air.machine.claude"}
+const AIR_COLUMNS := {"single": "saved_text.air.columns.single", "double": "saved_text.air.columns.double"}
 const COAL_GENERATORS := {"water_gas": "hp_panel.name.watergas", "producer_gas": "hp_panel.name.producergas"}
 ## HP1e-3: the nitric acid bench's record methods and prediction originals
 ## (crates/chemifacta-research/src/saved.rs). The titration's and the
@@ -430,6 +451,7 @@ const EXACT := {
 	COAL_SCRUB: "saved_text.coal.scrub",
 	COAL_COPPER: "saved_text.coal.copper",
 	COAL_MONOXIDE: "saved_text.coal.monoxide",
+	COKE_SEPARATE: "saved_text.coke.separate",
 	# HP1e-3.
 	NITRIC_OXIDATION: "saved_text.nitric.oxidation",
 	NITRIC_TITRATE: "saved_text.nitric.titrate",
@@ -496,6 +518,9 @@ const LEDGER_EXACT := {
 	# POLY1e: the rubber works' ledger names.
 	"生ゴム（洗う前）": "works.item.crude_rubber",
 	"布と配合剤": "saved_text.ledger.rubber_materials",
+	# POLY1c-2: the casein plastic works' milk and the resin works' chemicals.
+	"脱脂乳": "works.item.skim_milk",
+	"薬品代": "saved_text.ledger.merchant_chemicals",
 	# ACID2e: commercial explosives, repair, and compensation.
 	"黒色火薬": "works.item.black_powder",
 	"ダイナマイト": "works.item.dynamite",
@@ -591,6 +616,11 @@ const TEMPLATES := [
 	[HP_PREDICTION_AMMONIA, "saved_text.hp.prediction_ammonia", {}],
 	[COAL_GENERATE, "saved_text.coal.generate", {"gas": "coal_gas"}],
 	[COAL_PREDICTION_MONOXIDE, "saved_text.coal.prediction_monoxide", {}],
+	[AIR_LIQUEFY, "saved_text.air.liquefy", {"machine": "air_machine"}],
+	[AIR_PLANT, "saved_text.air.plant", {"machine": "air_machine", "columns": "air_columns"}],
+	[AIR_PREDICTION_OXYGEN, "saved_text.air.prediction_oxygen", {}],
+	[AIR_PREDICTION_NITROGEN, "saved_text.air.prediction_nitrogen", {}],
+	[COKE_PREDICTION_HYDROGEN, "saved_text.coke.prediction_hydrogen", {}],
 	[NITRIC_RETORT, "saved_text.nitric.retort", {"temperature": "integer"}],
 	[NITRIC_PREDICTION, "saved_text.nitric.prediction", {}],
 	[RUBBER_CURE, "saved_text.rubber.cure", {"temperature": "integer", "minutes": "integer"}],
@@ -694,6 +724,19 @@ static func hp_prediction_ammonia(percent: float) -> String:
 ## HP1f-1.2: the stored statement of a carbon monoxide prediction (%).
 static func coal_prediction_monoxide(percent: float) -> String:
 	return COAL_PREDICTION_MONOXIDE.format({"value": "%.3f" % percent})
+
+
+## HP1f-2.2: the stored statements of a purity prediction (%).
+static func air_prediction_oxygen(percent: float) -> String:
+	return AIR_PREDICTION_OXYGEN.format({"value": "%.1f" % percent})
+
+
+static func air_prediction_nitrogen(percent: float) -> String:
+	return AIR_PREDICTION_NITROGEN.format({"value": "%.1f" % percent})
+
+
+static func coke_prediction_hydrogen(percent: float) -> String:
+	return COKE_PREDICTION_HYDROGEN.format({"value": "%.1f" % percent})
 
 
 ## HP1e-3: the stored statement of a nitric acid strength prediction (%).
@@ -873,6 +916,10 @@ static func _value(value: String, kind: String) -> Variant:
 			return _tr(SALT_ANODES[value]) if SALT_ANODES.has(value) else null
 		"coal_gas":
 			return _tr(COAL_GENERATORS[value]) if COAL_GENERATORS.has(value) else null
+		"air_machine":
+			return _tr(AIR_MACHINES[value]) if AIR_MACHINES.has(value) else null
+		"air_columns":
+			return _tr(AIR_COLUMNS[value]) if AIR_COLUMNS.has(value) else null
 		"dye_fibre":
 			return _tr(DYEING_FIBRES[value]) if DYEING_FIBRES.has(value) else null
 		"dye_mordant":

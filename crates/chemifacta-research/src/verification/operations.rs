@@ -641,6 +641,60 @@ pub fn operation_facts(op: &P) -> OperationFacts {
         P::CoalAnalyseGas { gas } | P::CoalMeasureCarbonMonoxide { gas, .. } => {
             f(PORTION).samples([gas])
         }
+        // --- air separation and coke-oven gas (HP1f-2.2) ----------------------
+        P::AirLiquefy {
+            liquid_into,
+            gas_into,
+            carbonate_into,
+            ..
+        } => f(Making).products([liquid_into, gas_into, carbonate_into]),
+        P::AirBoilOff {
+            liquid,
+            vapour_into,
+            liquid_into,
+            ..
+        } => f(Making)
+            .samples([liquid])
+            .products([vapour_into, liquid_into]),
+        P::AirRunPlant {
+            nitrogen_into,
+            oxygen_into,
+            waste_into,
+            carbonate_into,
+            ..
+        } => f(Making).products([nitrogen_into, oxygen_into, waste_into, carbonate_into]),
+        P::CokeWaterWash {
+            gas,
+            water,
+            into,
+            water_into,
+            ..
+        } => f(Making)
+            .samples([gas])
+            .reagents([water])
+            .products([into, water_into]),
+        P::CokeAmmoniaWash {
+            gas,
+            liquor,
+            into,
+            spent_into,
+            ..
+        } => f(Making)
+            .samples([gas])
+            .reagents([liquor])
+            .products([into, spent_into]),
+        P::CokeSeparate {
+            gas,
+            liquid_nitrogen,
+            hydrogen_into,
+            ethylene_into,
+            methane_into,
+            tail_into,
+            ..
+        } => f(Making)
+            .samples([gas])
+            .reagents([liquid_nitrogen])
+            .products([hydrogen_into, ethylene_into, methane_into, tail_into]),
         // --- rubber ------------------------------------------------------------
         P::WeighRubber { lot }
         | P::SwellRubber { lot }
