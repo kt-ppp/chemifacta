@@ -1,21 +1,31 @@
 //! MET3a-2: the lead blast furnace (溶鉱炉), operating-value model. No
 //! equilibrium is computed (PbO has no printed liquid rows above 1000 K, so
-//! the furnace's reactions are not evaluated); the element destinations, the
-//! coke ratio and the slag composition are the source's operating values in
-//! `data/metallurgy/lead-smelting.toml`, and the lead and silver balances
-//! close by construction (docs/process/MET3a-2.md).
+//! the furnace's reactions are not evaluated); the element destinations and
+//! the coke ratio are the source's operating values in
+//! `data/metallurgy/lead-smelting.toml` [史料 / 暫定], and every element
+//! balance closes by construction (docs/process/MET3a-2.md).
 //!
-//! The three sourced slag fractions (SiO2, FeO, CaO) are of the base slag;
-//! the zinc oxide and the lead oxide that go to the slag are added on top.
+//! Charge: the ore, an iron flux, a limestone flux and the coke are lots as
+//! the warehouse holds them (their real components: the gangue of the ore and
+//! the fluxes, the clay, the ash and volatile matter of the coke). Nothing is
+//! idealised to a pure reagent. The furnace works on the elements:
 //!
-//! Charge: galena ore (PbS, sphalerite ZnS, pyrite FeS2, silver sulfide Ag2S,
-//! quartz gangue) with the hematite and limestone flux that the slag
-//! composition needs, and coke at 12 % of the charge. Products: lead bullion
-//! (lead and silver, the silver is kept in the lot), a slag (SiO2, FeO, CaO,
-//! ZnO and the lead oxide that went to it), dust and matte (lead, silver and
-//! sulfur), and the top gas (SO2, CO, CO2 and the nitrogen of the blast air).
-//! The blast air's oxygen is the balance of oxygen atoms; it must be
-//! nonnegative. No heat is reported [simplification: not evaluated].
+//! - lead, silver and sulfur go where the operating values put them
+//!   (bullion, slag as PbO, dust and matte; the sulfur as SO2 to the top gas
+//!   and the rest in the matte);
+//! - zinc, iron, silicon, aluminium, calcium, magnesium and the other
+//!   rock-forming metals leave as oxides in the slag (the gangue and the
+//!   fluxes' rock are *in* the slag, not beside it); unresolved ash goes to
+//!   the slag with its mass;
+//! - the carbon of the carbonates leaves as CO2, the rest of the carbon as
+//!   CO [simplification: the carbon of the coke is not split between CO and
+//!   CO2 by the shaft's gas equilibrium]; hydrogen as steam; nitrogen as N2;
+//! - the blast air's oxygen is the balance of oxygen atoms (it must be
+//!   nonnegative) and brings its nitrogen.
+//!
+//! The slag composition is a result: it is compared with the printed ranges
+//! (SiO2 30-33 %, FeO 27-50 %, CaO 12-28 %, E) and reported, never fitted.
+//! No heat is reported [simplification: not evaluated].
 //! Deterministic: fixed orders, no randomness.
 
 use std::collections::BTreeMap;
@@ -53,9 +63,11 @@ pub struct SmeltValues {
     pub silver_to_dust_matte: f64,
     pub sulfur_to_so2: f64,
     pub sulfur_to_dust_matte: f64,
-    pub slag_sio2_fraction: f64,
-    pub slag_feo_fraction: f64,
-    pub slag_cao_fraction: f64,
+    /// The printed slag ranges (mass fraction of the slag, [min, max]):
+    /// a comparison only, never a target.
+    pub slag_sio2_range: [f64; 2],
+    pub slag_feo_range: [f64; 2],
+    pub slag_cao_range: [f64; 2],
 }
 
 impl SmeltValues {
@@ -74,9 +86,7 @@ impl SmeltValues {
                 .abs()
                 < 1e-9
             && (self.sulfur_to_so2 + self.sulfur_to_dust_matte - 1.0).abs() < 1e-9;
-        let slag = (self.slag_sio2_fraction + self.slag_feo_fraction + self.slag_cao_fraction)
-            <= 1.0 + 1e-9
-            && self.slag_sio2_fraction > 0.0;
+        let range = |r: &[f64; 2]| frac(r[0]) && frac(r[1]) && r[0] < r[1];
         if self.schema_version != 1
             || !(0.0..=1.0).contains(&self.coke_share_of_charge)
             || ![
@@ -88,14 +98,13 @@ impl SmeltValues {
                 self.silver_to_dust_matte,
                 self.sulfur_to_so2,
                 self.sulfur_to_dust_matte,
-                self.slag_sio2_fraction,
-                self.slag_feo_fraction,
-                self.slag_cao_fraction,
             ]
             .iter()
             .all(|x| frac(*x))
             || !sums
-            || !slag
+            || !range(&self.slag_sio2_range)
+            || !range(&self.slag_feo_range)
+            || !range(&self.slag_cao_range)
         {
             return Err(Error::Data("lead smelting values are inconsistent".into()));
         }
@@ -103,92 +112,44 @@ impl SmeltValues {
     }
 }
 
-/// Mol of each element-bearing item of a charge, read from its components.
-#[derive(Debug, Clone, Copy, Default, PartialEq)]
-struct Charge {
-    pb: f64,
-    ag: f64,
-    s: f64,
-    zn: f64,
-    fe_pyrite: f64,
-    sio2: f64,
+/// The coke the sourced share asks for, kg, for a charge of `charge_kg`
+/// (ore and fluxes together).
+pub fn coke_kg(charge_kg: f64, values: &SmeltValues) -> f64 {
+    values.coke_share_of_charge * charge_kg
 }
 
-fn chemical(lot: &Lot, formula: &str) -> f64 {
-    lot.components
-        .iter()
-        .filter_map(|c| match c {
-            Component::Chemical {
-                formula: f, mol, ..
-            } if f == formula => Some(*mol),
-            _ => None,
-        })
-        .sum()
-}
+/// Elements the furnace model takes in its charge; any other is refused.
+const ALLOWED: [&str; 18] = [
+    "Pb", "Ag", "S", "Zn", "Fe", "Si", "Al", "Ca", "Mg", "Mn", "Na", "K", "Ti", "P", "C", "H", "O",
+    "N",
+];
 
-fn phase(lot: &Lot, species: Species) -> f64 {
-    lot.phase_mol(species)
-}
+/// The slag oxides: (element, atoms of it per formula unit, formula, ledger
+/// record, oxygen atoms per formula unit). Iron is wustite (FeO), the oxide
+/// of the slag [simplification: no metallic iron or magnetite].
+const SLAG_OXIDES: [(&str, f64, &str, &str, f64); 11] = [
+    ("Si", 1.0, "SiO2", "substance.quartz", 2.0),
+    ("Fe", 1.0, "FeO", "substance.ferrous_oxide", 1.0),
+    ("Ca", 1.0, "CaO", "species.legacy_024", 1.0),
+    ("Al", 2.0, "Al2O3", "substance.alumina", 3.0),
+    ("Mg", 1.0, "MgO", "substance.magnesia", 1.0),
+    ("Mn", 1.0, "MnO", "substance.manganese_oxide", 1.0),
+    ("Na", 2.0, "Na2O", "substance.sodium_oxide", 1.0),
+    ("K", 2.0, "K2O", "substance.potassium_oxide", 1.0),
+    ("Ti", 1.0, "TiO2", "substance.titania", 2.0),
+    ("P", 2.0, "P2O5", "substance.phosphorus_pentoxide", 5.0),
+    ("Zn", 1.0, "ZnO", "substance.zincite", 1.0),
+];
 
-fn read_ore(ore: &Lot) -> Result<Charge, Error> {
-    for c in &ore.components {
-        match c {
-            Component::Chemical { formula, .. }
-                if matches!(formula.as_str(), "PbS" | "ZnS" | "FeS2" | "Ag2S" | "SiO2") => {}
-            Component::Phase {
-                species: Species::Quartz,
-                ..
-            } => {}
-            _ => return Err(Error::Input("the lead blast furnace takes galena ore only")),
-        }
-    }
-    let pbs = chemical(ore, "PbS");
-    let ag2s = chemical(ore, "Ag2S");
-    Ok(Charge {
-        pb: pbs + 0.0,
-        ag: 2.0 * ag2s,
-        s: pbs + ag2s + 2.0 * chemical(ore, "FeS2") + chemical(ore, "ZnS"),
-        zn: chemical(ore, "ZnS"),
-        fe_pyrite: chemical(ore, "FeS2"),
-        sio2: chemical(ore, "SiO2") + phase(ore, Species::Quartz),
-    })
-}
-
-/// The flux and coke a charge of `ore` needs (mol, and the coke in kg).
+/// One of the slag's printed ranges against the slag this charge made.
 #[derive(Debug, Clone, PartialEq)]
-pub struct Needs {
-    pub hematite_mol: f64,
-    pub calcite_mol: f64,
-    pub coke_mol: f64,
-    /// Mass of the charge the coke is a share of (ore + flux), kg.
-    pub charge_kg: f64,
-}
-
-/// The hematite, limestone and coke the slag composition needs for this ore.
-pub fn needs(ore: &Lot, values: &SmeltValues, e: &ElementTable) -> Result<Needs, Error> {
-    values.validate()?;
-    let c = read_ore(ore)?;
-    let m = |f: &str| species_molar_mass_formula(f, e);
-    let slag_kg = c.sio2 * m("SiO2")? / values.slag_sio2_fraction;
-    let feo_kg = values.slag_feo_fraction * slag_kg;
-    let cao_kg = values.slag_cao_fraction * slag_kg;
-    let feo_mol = feo_kg / m("FeO")?;
-    // Iron from pyrite is the first iron of the slag; hematite gives the rest.
-    let hematite_mol = (feo_mol - c.fe_pyrite).max(0.0) / 2.0;
-    let calcite_mol = cao_kg / m("CaO")?;
-    let flux_kg = hematite_mol * m("Fe2O3")? + calcite_mol * m("CaCO3")?;
-    let charge_kg = ore_mass_kg(ore, e)? + flux_kg;
-    let coke_mol = values.coke_share_of_charge * charge_kg / m("C")?;
-    Ok(Needs {
-        hematite_mol,
-        calcite_mol,
-        coke_mol,
-        charge_kg,
-    })
-}
-
-fn ore_mass_kg(ore: &Lot, e: &ElementTable) -> Result<f64, Error> {
-    ore.mass_kg(e)
+pub struct SlagCheck {
+    pub oxide: &'static str,
+    /// Mass fraction of the slag.
+    pub fraction: f64,
+    pub min: f64,
+    pub max: f64,
+    pub within: bool,
 }
 
 /// A furnace day's products and gases.
@@ -197,158 +158,195 @@ pub struct SmeltResult {
     pub bullion: Lot,
     pub slag: Lot,
     pub dust: Lot,
-    /// Gases to the top: formula -> mol (SO2, CO, CO2, N2).
+    /// Gases to the top: formula -> mol (SO2, CO, CO2, H2O, N2).
     pub gas_mol: BTreeMap<String, f64>,
     /// Oxygen of the blast air, mol O2 (the balance of oxygen atoms).
     pub air_o2_mol: f64,
     pub lead_recovery: f64,
     pub silver_recovery: f64,
+    /// The slag against the printed ranges (SiO2, FeO, CaO).
+    pub slag_checks: Vec<SlagCheck>,
+    /// Coke over the charge (ore and fluxes), as charged.
+    pub coke_share_of_charge: f64,
     /// Heat is not evaluated (no PbO liquid rows above 1000 K).
     pub heat_evaluated: bool,
 }
 
-/// Smelt a charge of `ore` with the exact flux and coke of [`needs`]. The
-/// flux lots must hold exactly those amounts (within 1e-9 relative).
+fn add(map: &mut BTreeMap<String, f64>, element: &str, mol: f64) {
+    *map.entry(element.to_owned()).or_insert(0.0) += mol;
+}
+
+fn chemical_lot(material: &str, origin: &str, parts: Vec<(&str, &str, &str, f64)>) -> Lot {
+    Lot::new(
+        material,
+        origin,
+        parts
+            .into_iter()
+            .filter(|(_, _, _, mol)| *mol > 0.0)
+            .map(|(record, formula, phase, mol)| Component::Chemical {
+                record: record.into(),
+                formula: formula.into(),
+                phase: phase.into(),
+                mol,
+            })
+            .collect(),
+    )
+}
+
+/// Smelt a charge: the `ore`, the `iron_flux`, the `limestone` and the `coke`
+/// as lots with their real components.
 pub fn smelt(
     ore: &Lot,
-    hematite: &Lot,
-    calcite: &Lot,
+    iron_flux: &Lot,
+    limestone: &Lot,
     coke: &Lot,
     values: &SmeltValues,
     e: &ElementTable,
 ) -> Result<SmeltResult, Error> {
-    let need = needs(ore, values, e)?;
-    let c = read_ore(ore)?;
-    let exact = |lot: &Lot, species: Species, mol: f64| -> Result<(), Error> {
-        let have = phase(lot, species);
-        let other: f64 = lot
-            .components
-            .iter()
-            .filter(|x| !matches!(x, Component::Phase { species: s, .. } if *s == species))
-            .map(|x| match x {
-                Component::Phase { mol, .. } | Component::Chemical { mol, .. } => *mol,
-                _ => 0.0,
-            })
-            .sum();
-        if other > 0.0 || (have - mol).abs() > 1e-9 * (1.0 + mol) {
-            return Err(Error::Input("the flux does not match the charge"));
+    values.validate()?;
+    let lots = [ore, iron_flux, limestone, coke];
+    let mut el: BTreeMap<String, f64> = BTreeMap::new();
+    let mut calcite = 0.0;
+    let mut unresolved: BTreeMap<String, f64> = BTreeMap::new();
+    let mut charge_kg = 0.0;
+    for (i, lot) in lots.iter().enumerate() {
+        for (k, v) in lot.element_mol(e)? {
+            if !ALLOWED.contains(&k.as_str()) {
+                return Err(Error::Range("charge element outside the lead furnace model"));
+            }
+            add(&mut el, &k, v);
         }
-        Ok(())
-    };
-    exact(hematite, Species::Hematite, need.hematite_mol)?;
-    exact(calcite, Species::Calcite, need.calcite_mol)?;
-    exact(coke, Species::Carbon, need.coke_mol)?;
-
+        calcite += lot.phase_mol(Species::Calcite);
+        for (record, kg) in lot.unresolved_kg() {
+            *unresolved.entry(record).or_insert(0.0) += kg;
+        }
+        if i < 3 {
+            charge_kg += lot.mass_kg(e)?;
+        }
+    }
+    let get = |m: &BTreeMap<String, f64>, k: &str| m.get(k).copied().unwrap_or(0.0);
+    let (pb, ag, s) = (get(&el, "Pb"), get(&el, "Ag"), get(&el, "S"));
+    if !(pb > 0.0) {
+        return Err(Error::Input("the lead blast furnace needs lead in the ore"));
+    }
     let v = values;
-    // Destinations of the metals and sulfur.
-    let pb_bullion = v.lead_to_bullion * c.pb;
-    let pb_slag = v.lead_to_slag * c.pb;
-    let pb_dust = v.lead_to_dust_matte * c.pb;
-    let ag_bullion = v.silver_to_bullion * c.ag;
-    let ag_slag = v.silver_to_slag * c.ag;
-    let ag_dust = v.silver_to_dust_matte * c.ag;
-    let s_so2 = v.sulfur_to_so2 * c.s;
-    let s_dust = v.sulfur_to_dust_matte * c.s;
-    // Slag oxides: SiO2 (all the gangue), FeO, CaO, ZnO, and the PbO.
-    let sio2 = c.sio2;
-    let feo = need.hematite_mol * 2.0 + c.fe_pyrite;
-    let cao = need.calcite_mol;
-    let zno = c.zn;
-    // Gases: CO from all the coke carbon, CO2 from the limestone, SO2.
-    let co = need.coke_mol;
-    let co2 = need.calcite_mol;
-    // Oxygen atoms: out (products) minus in (charge oxides).
-    let o_out = 2.0 * s_so2 + co + 2.0 * co2 + 2.0 * sio2 + feo + cao + zno + pb_slag;
-    let o_in = 3.0 * need.hematite_mol + 3.0 * need.calcite_mol + 2.0 * sio2;
+
+    // Lead and silver; sulfur.
+    let (pb_bullion, pb_slag, pb_dust) = (
+        v.lead_to_bullion * pb,
+        v.lead_to_slag * pb,
+        v.lead_to_dust_matte * pb,
+    );
+    let (ag_bullion, ag_slag, ag_dust) = (
+        v.silver_to_bullion * ag,
+        v.silver_to_slag * ag,
+        v.silver_to_dust_matte * ag,
+    );
+    let (s_so2, s_dust) = (v.sulfur_to_so2 * s, v.sulfur_to_dust_matte * s);
+
+    // Rock-forming metals as oxides in the slag; oxygen they hold.
+    let mut slag_parts: Vec<(&str, &str, &str, f64)> = Vec::new();
+    let mut oxide_o = 0.0;
+    let mut oxide_mol: BTreeMap<&str, f64> = BTreeMap::new();
+    for (element, atoms, formula, record, o_atoms) in SLAG_OXIDES {
+        let mol = get(&el, element) / atoms;
+        if mol > 0.0 {
+            slag_parts.push((record, formula, "s", mol));
+            oxide_o += mol * o_atoms;
+            oxide_mol.insert(formula, mol);
+        }
+    }
+    slag_parts.push(("substance.lead_oxide", "PbO", "s", pb_slag));
+    slag_parts.push(("substance.silver", "Ag", "s", ag_slag));
+    oxide_o += pb_slag;
+
+    // Gases: CO2 from the carbonates, CO from the rest of the carbon, steam
+    // from the hydrogen, N2 from the nitrogen.
+    let carbon = get(&el, "C");
+    let co2 = calcite.min(carbon);
+    let co = carbon - co2;
+    let h2o = get(&el, "H") / 2.0;
+    let o_in = get(&el, "O");
+    let o_out = 2.0 * s_so2 + co + 2.0 * co2 + h2o + oxide_o;
     let o_air = o_out - o_in;
-    if o_air < -1e-9 {
+    if o_air < -1e-9 * (1.0 + o_out.abs()) {
         return Err(Error::Balance(
-            "the charge gives more oxygen than it takes".into(),
+            "the charge gives more oxygen than the furnace takes".into(),
         ));
     }
     let air_o2 = o_air.max(0.0) / 2.0;
-    let n2 = air_o2 * 79.0 / 21.0;
+    let n2 = get(&el, "N") / 2.0 + air_o2 * 79.0 / 21.0;
 
-    let slag = Lot::new(
-        SLAG_RECORD,
-        "lead-blast-furnace",
-        [
-            ("substance.quartz", "SiO2", "s", sio2),
-            ("substance.ferrous_oxide", "FeO", "s", feo),
-            ("species.legacy_024", "CaO", "s", cao),
-            ("substance.zincite", "ZnO", "s", zno),
-            ("substance.lead_oxide", "PbO", "s", pb_slag),
-            ("substance.silver", "Ag", "s", ag_slag),
-        ]
-        .into_iter()
-        .filter(|(_, _, _, mol)| *mol > 0.0)
-        .map(|(record, formula, phase, mol)| Component::Chemical {
-            record: record.into(),
-            formula: formula.into(),
-            phase: phase.into(),
-            mol,
-        })
-        .collect(),
-    );
-    let bullion = Lot::new(
+    let mut slag = chemical_lot(SLAG_RECORD, "lead-blast-furnace", slag_parts);
+    for (record, mass_kg) in unresolved {
+        if mass_kg > 0.0 {
+            slag.components
+                .push(Component::Unresolved { record, mass_kg });
+        }
+    }
+    let bullion = chemical_lot(
         BULLION_RECORD,
         "lead-blast-furnace",
-        [
+        vec![
             ("substance.lead", "Pb", "l", pb_bullion),
             ("substance.silver", "Ag", "s", ag_bullion),
-        ]
-        .into_iter()
-        .filter(|(_, _, _, mol)| *mol > 0.0)
-        .map(|(record, formula, phase, mol)| Component::Chemical {
-            record: record.into(),
-            formula: formula.into(),
-            phase: phase.into(),
-            mol,
-        })
-        .collect(),
+        ],
     );
-    let dust = Lot::new(
+    let dust = chemical_lot(
         DUST_RECORD,
         "lead-blast-furnace",
-        [
+        vec![
             ("substance.lead", "Pb", "s", pb_dust),
             ("substance.silver", "Ag", "s", ag_dust),
             ("element.s", "S", "s", s_dust),
-        ]
-        .into_iter()
-        .filter(|(_, _, _, mol)| *mol > 0.0)
-        .map(|(record, formula, phase, mol)| Component::Chemical {
-            record: record.into(),
-            formula: formula.into(),
-            phase: phase.into(),
-            mol,
-        })
-        .collect(),
+        ],
     );
     let mut gas_mol = BTreeMap::new();
-    for (formula, mol) in [("SO2", s_so2), ("CO", co), ("CO2", co2), ("N2", n2)] {
+    for (formula, mol) in [
+        ("SO2", s_so2),
+        ("CO", co),
+        ("CO2", co2),
+        ("H2O", h2o),
+        ("N2", n2),
+    ] {
         if mol > 0.0 {
             gas_mol.insert(formula.to_owned(), mol);
         }
     }
-    let lead_in = c.pb;
-    let silver_in = c.ag;
+
+    // The slag against the printed ranges.
+    let slag_kg = slag.mass_kg(e)?;
+    let mut slag_checks = Vec::new();
+    for (oxide, range) in [
+        ("SiO2", v.slag_sio2_range),
+        ("FeO", v.slag_feo_range),
+        ("CaO", v.slag_cao_range),
+    ] {
+        let kg = oxide_mol.get(oxide).copied().unwrap_or(0.0) * species_molar_mass_formula(oxide, e)?;
+        let fraction = if slag_kg > 0.0 { kg / slag_kg } else { 0.0 };
+        slag_checks.push(SlagCheck {
+            oxide,
+            fraction,
+            min: range[0],
+            max: range[1],
+            within: fraction >= range[0] && fraction <= range[1],
+        });
+    }
+    let coke_share = if charge_kg > 0.0 {
+        coke.mass_kg(e)? / charge_kg
+    } else {
+        0.0
+    };
     Ok(SmeltResult {
         bullion,
         slag,
         dust,
         gas_mol,
         air_o2_mol: air_o2,
-        lead_recovery: if lead_in > 0.0 {
-            pb_bullion / lead_in
-        } else {
-            0.0
-        },
-        silver_recovery: if silver_in > 0.0 {
-            ag_bullion / silver_in
-        } else {
-            0.0
-        },
+        lead_recovery: pb_bullion / pb,
+        silver_recovery: if ag > 0.0 { ag_bullion / ag } else { 0.0 },
+        slag_checks,
+        coke_share_of_charge: coke_share,
         heat_evaluated: false,
     })
 }

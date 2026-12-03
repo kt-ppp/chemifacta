@@ -746,6 +746,7 @@ impl RegionalIndustry {
                 superphosphate: None,
                 wet_copper: None,
                 lead_reverberatory: None,
+                lead_blast: None,
                 ammonium_sulfate: Some(AmmoniumSulfateRecord {
                     fuel: state.fuel,
                     liquor_kg: liquor_taken_kg,

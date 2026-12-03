@@ -278,6 +278,8 @@ fn ware_arg(ware: &GString) -> Result<chemifacta_economy::Ware, MineRefusal> {
         // POLY1d-3.
         "rayon_fiber" => Ok(chemifacta_economy::Ware::RayonFiber),
         "cellophane" => Ok(chemifacta_economy::Ware::Cellophane),
+        // MET3a-2.
+        "lead" => Ok(chemifacta_economy::Ware::Lead),
         _ => Err(MineRefusal::Other(Refusal::from(err("ware")))),
     }
 }
@@ -2911,6 +2913,7 @@ mod tests {
             superphosphate: None,
             wet_copper: None,
             lead_reverberatory: None,
+            lead_blast: None,
             ammonium_sulfate: None,
             soap: None,
             power: None,
@@ -3142,6 +3145,7 @@ mod tests {
                 superphosphate: None,
                 wet_copper: None,
                 lead_reverberatory: None,
+                lead_blast: None,
                 ammonium_sulfate: None,
                 soap: Some(SoapRecord {
                     fuel: KilnFuel::Wood,
@@ -3190,6 +3194,7 @@ mod tests {
             superphosphate: None,
             wet_copper: None,
             lead_reverberatory: None,
+            lead_blast: None,
             ammonium_sulfate: None,
             has_scrubber: false,
             soapworks: None,

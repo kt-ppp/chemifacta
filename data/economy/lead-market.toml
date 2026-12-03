@@ -1,0 +1,41 @@
+# MET3a-2 (docs/design/met3-lead-silver.md, docs/process/MET3a-2.md): lead
+# bullion as a product of ECON1b's model A in every city market, as pig iron
+# (data/economy/pig-iron.toml). Captured into a save by one replayed command
+# when its first lead works is built (Economy::ensure_ware_market(Ware::Lead));
+# later changes here do not alter a save that already has it. The silver in the
+# bullion is not paid for here (MET3b). All values are [provisional] game
+# settings, never set from a profit target.
+schema_version = 1
+classification = "provisional"
+
+[lead]
+# P0: the English lead in pigs, Tooke, History of Prices II p.404 (page image),
+# 1782-99 median £19.5 per fodder (19.5 cwt = 990.6 kg) at 800 silver per £:
+# 15.7 silver/kg (range 12.9-18.2) [推算].
+reference_price_per_kg = 15.7
+# D0: Great Britain's use of lead, McCulloch, Dictionary of Commerce (1835)
+# p.749 (page image): the mines he names produce about 5.5 kt (Derbyshire
+# 5-6 kt), 11.5 kt (Cumberland and Northumberland 11-12 kt) and 4.1 kt
+# (Scotland, 65,000 bars) a year, 21.1 kt in all (the other mines are not
+# given: a lower bound); the exports of lead and lead ore were 9.3, 7.9 and
+# 13.9 kt in the years to January 1831-33 (mean 10.4 kt) and the imports 0.66,
+# 1.23 and 1.09 kt (mean 1.0 kt): about 11.7 kt a year kept at home. Over
+# 16.3 million people (the 1831 census of Great Britain, not read from the
+# page) that is 0.72 kg per person per year; set to 0.7 (sensitivity 0.35 and
+# 1.4) [推算]. No regional multiplier (1).
+kg_per_person_year = 0.7
+# As pig iron: |ε| 0.5 [provisional].
+elasticity = 0.5
+# As pig iron's two bands: the city's local smelters and the arriving imports
+# (the cost bands are provisional; the imports of the page above are about
+# 8 % of the lead kept at home, the ratio here is the pig iron form's).
+[[lead.bands]]
+name = "local_smelters"
+capacity_ratio = 1.5
+cost_low_ratio = 0.65
+cost_high_ratio = 1.35
+[[lead.bands]]
+name = "imports"
+capacity_ratio = 0.5
+cost_low_ratio = 0.80
+cost_high_ratio = 1.20

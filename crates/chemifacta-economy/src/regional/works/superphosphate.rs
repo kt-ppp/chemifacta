@@ -654,6 +654,7 @@ impl RegionalIndustry {
                 kiln: None,
                 wet_copper: None,
                 lead_reverberatory: None,
+                lead_blast: None,
                 superphosphate: Some(SuperphosphateRecord {
                     feed: sp_state.feed,
                     curing_days: sp_state.curing_days,

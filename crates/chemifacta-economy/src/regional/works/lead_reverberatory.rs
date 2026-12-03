@@ -167,6 +167,37 @@ impl RegionalIndustry {
             .unwrap_or(0.0);
         let so2_mol = s_out_mol.max(0.0);
         let so2_kg = so2_mol * so2_kg_per_mol(e)?;
+        // The air the roast drew: what the products and the stack gas hold
+        // beyond the ore. Only oxygen may come from the air; any other
+        // element that does not close is an error, not a silent gain.
+        let mut balance: BTreeMap<String, f64> = BTreeMap::new();
+        for lot in [&bullion, &residue, &dust] {
+            for (el, n) in lot.element_mol(e).map_err(error)? {
+                *balance.entry(el).or_default() += n;
+            }
+        }
+        *balance.entry("S".into()).or_default() += so2_mol;
+        *balance.entry("O".into()).or_default() += 2.0 * so2_mol;
+        let scale = ore_taken
+            .element_mol(e)
+            .map_err(error)?
+            .values()
+            .sum::<f64>()
+            .max(1.0);
+        for (el, n) in ore_taken.element_mol(e).map_err(error)? {
+            *balance.entry(el).or_default() -= n;
+        }
+        let mut air_in: BTreeMap<String, f64> = BTreeMap::new();
+        for (el, diff) in balance {
+            if el == "O" && diff > 0.0 {
+                air_in.insert(el, diff);
+            } else if diff.abs() > 1e-9 * scale {
+                return Err(error(format!(
+                    "lead reverberatory element balance: {el} off by {diff} mol"
+                )));
+            }
+        }
+        self.works_account.inputs.add_elements(&air_in);
 
         self.emit_flue(
             works,

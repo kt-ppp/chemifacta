@@ -19,9 +19,11 @@ silver_to_dust_matte = 0.02
 # Sulfur: to the top gas as SO2; the rest in the matte [暫定: the source gives no split].
 sulfur_to_so2 = 0.90
 sulfur_to_dust_matte = 0.10
-# Zinc: all to the slag as ZnO [史料 E: the lead furnace takes zinc into the slag].
+# Zinc, iron, silicon, aluminium, calcium, magnesium and the other rock-forming metals: all to the slag as oxides [史料 E: the lead furnace takes zinc into the slag; 簡略化 for the rest].
 
-# Slag composition by mass: silica, iron (as FeO) and lime. [史料 E: SiO2 30-33 %, Fe(Mn)O 27-50 %, Ca(Mg,Ba)O 12-28 %]
-slag_sio2_fraction = 0.32
-slag_feo_fraction = 0.40
-slag_cao_fraction = 0.28
+# The printed slag ranges, mass fraction of the slag [min, max] [史料 E: SiO2 30-33 %, Fe(Mn)O 27-50 %, Ca(Mg,Ba)O 12-28 %].
+# A comparison only: the slag of a charge is a result of the charge's real
+# components (gangue and fluxes included) and is reported against these ranges, never fitted to them.
+slag_sio2_range = [0.30, 0.33]
+slag_feo_range = [0.27, 0.50]
+slag_cao_range = [0.12, 0.28]

@@ -121,9 +121,11 @@ pub use ammonium_sulfate::{
     AmmoniumSulfateWorksSettings, CokeScrubberSettings, HclAbsorberConfig, grams_in_feed,
     liquor_equivalent_grams,
 };
+mod lead_blast;
 mod lead_reverberatory;
 mod superphosphate;
 mod wet_copper;
+pub use lead_blast::{LeadBlastRecord, LeadBlastSettings, LeadBlastState, LeadSlagCheck};
 pub use lead_reverberatory::{
     LeadReverberatoryRecord, LeadReverberatorySettings, LeadReverberatoryState,
 };
@@ -256,7 +258,7 @@ pub const DISSOLVING_PULP: &str = "dissolving_pulp";
 pub const CARBON_DISULFIDE: &str = "carbon_disulfide";
 pub const RAYON_FIBER: &str = "rayon_fiber";
 pub const CELLOPHANE: &str = "cellophane";
-pub const ITEMS: [&str; 74] = [
+pub const ITEMS: [&str; 75] = [
     WOOD,
     WOOD_BROADLEAF,
     WOOD_CONIFER,
@@ -266,6 +268,7 @@ pub const ITEMS: [&str; 74] = [
     LIQUOR,
     PIG_IRON,
     CEMENT_COPPER,
+    LEAD_BULLION,
     SLAG,
     GLASS,
     QUICKLIME,
@@ -484,6 +487,8 @@ pub struct WorksSettings {
     /// MET3a-2.
     pub lead_reverberatory_works: KindSettings,
     pub lead_reverberatory: LeadReverberatorySettings,
+    pub lead_blast_furnace_works: KindSettings,
+    pub lead_blast_furnace: LeadBlastSettings,
     /// ACID2d-2.
     pub coke_scrubber: CokeScrubberSettings,
     pub ammonium_sulfate_works: KindSettings,
@@ -575,6 +580,7 @@ impl WorksSettings {
         let positive = |x: f64| x.is_finite() && x > 0.0;
         self.wet_copper.validate()?;
         self.lead_reverberatory.validate()?;
+        self.lead_blast_furnace.validate()?;
         ensure(
             self.schema_version == 1
                 && self.classification == "provisional"
@@ -634,6 +640,7 @@ impl WorksSettings {
             WorksKind::SoapWorks => &self.soap_works,
             WorksKind::WetCopperWorks => &self.wet_copper_works,
             WorksKind::LeadReverberatoryWorks => &self.lead_reverberatory_works,
+            WorksKind::LeadBlastFurnaceWorks => &self.lead_blast_furnace_works,
             WorksKind::PowerHouse
             | WorksKind::ChlorAlkaliWorks
             | WorksKind::AmmoniaWorks
@@ -834,6 +841,8 @@ pub enum WorksKind {
     WetCopperWorks,
     /// MET3a-2 「反射炉」: the galena ore fired in the roast-reaction batch.
     LeadReverberatoryWorks,
+    /// MET3a-2 「溶鉱炉」: the galena ore smelted with iron ore, limestone and coke.
+    LeadBlastFurnaceWorks,
     /// POLY1d-2 「パルプ工場」「二硫化炭素工場」「ビスコース工場」「銅アンモニア工場」
     PulpMill,
     CarbonDisulfideWorks,
@@ -841,7 +850,7 @@ pub enum WorksKind {
     CuprammoniumWorks,
 }
 impl WorksKind {
-    pub const ALL: [Self; 34] = [
+    pub const ALL: [Self; 35] = [
         Self::LoggingCamp,
         Self::CharcoalKiln,
         Self::CokeOvens,
@@ -876,6 +885,7 @@ impl WorksKind {
         Self::CuprammoniumWorks,
         Self::WetCopperWorks,
         Self::LeadReverberatoryWorks,
+        Self::LeadBlastFurnaceWorks,
     ];
     pub fn code(self) -> &'static str {
         match self {
@@ -913,6 +923,7 @@ impl WorksKind {
             Self::CuprammoniumWorks => "cuprammonium_works",
             Self::WetCopperWorks => "wet_copper_works",
             Self::LeadReverberatoryWorks => "lead_reverberatory_works",
+            Self::LeadBlastFurnaceWorks => "lead_blast_furnace_works",
         }
     }
     pub fn from_code(code: &str) -> Option<Self> {
@@ -942,6 +953,8 @@ pub enum WorksReason {
     NoFuel,
     /// 「倉庫に石灰石がないため、止まっています。」
     NoLimestone,
+    /// MET3a-2 「倉庫に鉄鉱石（融剤）がないため、止まっています。」(TODO: the sentence is the coordinator's)
+    NoIronFlux,
     /// The furnace model refused the day's charge for another reason (e.g.
     /// limestone that does not calcine above the reserve zone).
     FurnaceOutOfRange,
@@ -1052,6 +1065,7 @@ impl WorksReason {
             Self::OreOutOfRange => "ore_out_of_range",
             Self::NoFuel => "no_fuel",
             Self::NoLimestone => "no_limestone",
+            Self::NoIronFlux => "no_iron_flux",
             Self::FurnaceOutOfRange => "furnace_out_of_range",
             Self::NoSand => "no_sand",
             Self::NoSodaAsh => "no_soda_ash",
@@ -1480,6 +1494,9 @@ pub struct WorksRecord {
     /// MET3a-2: a lead reverberatory works' day.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lead_reverberatory: Option<LeadReverberatoryRecord>,
+    /// MET3a-2: a lead blast furnace's day.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lead_blast: Option<LeadBlastRecord>,
     /// ACID2d-2: an ammonium sulfate works' day.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ammonium_sulfate: Option<AmmoniumSulfateRecord>,
@@ -1548,6 +1565,7 @@ impl WorksRecord {
             superphosphate: None,
             wet_copper: None,
             lead_reverberatory: None,
+            lead_blast: None,
             ammonium_sulfate: None,
             soap: None,
             power: None,
@@ -1613,6 +1631,9 @@ pub struct Works {
     /// MET3a-2: a lead reverberatory works (its state marks the kind).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lead_reverberatory: Option<LeadReverberatoryState>,
+    /// MET3a-2: a lead blast furnace (its state marks the kind).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lead_blast: Option<LeadBlastState>,
     /// ACID2d-2: an ammonium sulfate works' boiler fuel and saturator mother liquor.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ammonium_sulfate: Option<AmmoniumSulfateState>,
@@ -1944,6 +1965,8 @@ pub enum WorksRefusal {
     InvalidCelluloseSafeguard,
     NoRayonFiber,
     NoCellophane,
+    /// MET3a-2 「倉庫に粗鉛がありません」(TODO: the sentence is the coordinator's)
+    NoLeadBullion,
 }
 impl WorksRefusal {
     pub fn code(self) -> &'static str {
@@ -2035,6 +2058,7 @@ impl WorksRefusal {
             Self::InvalidCelluloseSafeguard => "invalid_cellulose_safeguard",
             Self::NoRayonFiber => "no_rayon_fiber",
             Self::NoCellophane => "no_cellophane",
+            Self::NoLeadBullion => "no_lead_bullion",
         }
     }
 }
@@ -3206,6 +3230,10 @@ impl RegionalIndustry {
             WorksKind::CuprammoniumWorks => {
                 account.ensure_ware_market(crate::Ware::RayonFiber)?;
             }
+            // MET3a-2: lead bullion's market from the first lead works on.
+            WorksKind::LeadReverberatoryWorks | WorksKind::LeadBlastFurnaceWorks => {
+                account.ensure_ware_market(crate::Ware::Lead)?;
+            }
             WorksKind::SoapWorks if start_soap_market && !account.soap_market_started() => {
                 let h = next
                     .environment
@@ -3312,6 +3340,8 @@ impl RegionalIndustry {
                 wet_copper: (kind == WorksKind::WetCopperWorks).then(WetCopperState::default),
                 lead_reverberatory: (kind == WorksKind::LeadReverberatoryWorks)
                     .then(LeadReverberatoryState::default),
+                lead_blast: (kind == WorksKind::LeadBlastFurnaceWorks)
+                    .then(LeadBlastState::default),
                 superphosphate: quote.superphosphate.map(|sp| SuperphosphateState {
                     feed: sp.feed,
                     curing_days: sp.curing_days,
@@ -4406,6 +4436,7 @@ impl RegionalIndustry {
                     }
                     WorksKind::WetCopperWorks => self.wet_copper_ready()?,
                     WorksKind::LeadReverberatoryWorks => self.lead_reverberatory_ready()?,
+                    WorksKind::LeadBlastFurnaceWorks => self.lead_blast_ready()?,
                     WorksKind::AmmoniumSulfateWorks => {
                         self.ammonium_sulfate_ready(settings, &works)?
                     }
@@ -4497,6 +4528,10 @@ impl RegionalIndustry {
                                     )?,
                                     WorksKind::LeadReverberatoryWorks => self
                                         .lead_reverberatory_day(
+                                            settings, &works, next_day, emissions, at,
+                                        )?,
+                                    WorksKind::LeadBlastFurnaceWorks => self
+                                        .lead_blast_day(
                                             settings, &works, next_day, emissions, at,
                                         )?,
                                     WorksKind::AmmoniumSulfateWorks => self
@@ -4876,6 +4911,7 @@ impl RegionalIndustry {
             superphosphate: None,
             wet_copper: None,
             lead_reverberatory: None,
+            lead_blast: None,
             ammonium_sulfate: None,
             soap: None,
             power: None,
@@ -4976,6 +5012,7 @@ impl RegionalIndustry {
                 superphosphate: None,
                 wet_copper: None,
                 lead_reverberatory: None,
+                lead_blast: None,
                 ammonium_sulfate: None,
                 soap: None,
                 power: None,
@@ -5102,6 +5139,7 @@ impl RegionalIndustry {
             superphosphate: None,
             wet_copper: None,
             lead_reverberatory: None,
+            lead_blast: None,
             ammonium_sulfate: None,
             soap: None,
             power: None,
@@ -5971,6 +6009,7 @@ impl RegionalIndustry {
             superphosphate: None,
             wet_copper: None,
             lead_reverberatory: None,
+            lead_blast: None,
             ammonium_sulfate: None,
             soap: None,
             power: None,

@@ -229,3 +229,18 @@ roast_hold_s = 7200.0
 react_k = 1000.0
 so2_bar = 0.05
 react_hold_s = 3600.0
+
+# MET3a-2: the lead blast furnace works (溶鉱炉). People: a lead furnace of the
+# source's size takes a charge of 85-100 t a day with 12 people (E), of which
+# about 6/10 is ore, i.e. 5 t of ore per person-day [史料 E から導出]; the
+# construction takes the iron blast furnace's figure [provisional].
+[lead_blast_furnace_works]
+t_per_person_day = 5.0
+plant_silver_per_t_per_day = 40000
+
+# The works' flux ratios, kg of the warehouse's iron ore and of limestone per
+# kg of galena ore [provisional: the sources give the slag, not the charge
+# ratios; set inside what the region's rock allows]. The slag is a result.
+[lead_blast_furnace]
+iron_ore_kg_per_kg_ore = 0.40
+limestone_kg_per_kg_ore = 0.25

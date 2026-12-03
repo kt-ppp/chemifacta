@@ -117,8 +117,8 @@ priority = "one"
 domain = "l1"
 source = "project-candidates"
 [records.structure]
-description = "The slag of the lead blast furnace (MET3a-2): silica, iron oxide and lime as the base, with the zinc oxide and the lead oxide that go to it and a trace of silver. The lot carries its own component amounts."
-components = ["substance.quartz", "substance.ferrous_oxide", "species.legacy_024", "substance.zincite", "substance.lead_oxide", "substance.silver"]
+description = "The slag of the lead blast furnace (MET3a-2): the gangue and the fluxes' rock as oxides (silica, iron oxide, lime, alumina and the rest), with the zinc oxide and the lead oxide that go to it and a trace of silver. The lot carries its own component amounts."
+components = ["substance.quartz", "substance.ferrous_oxide", "species.legacy_024", "substance.alumina", "substance.magnesia", "substance.manganese_oxide", "substance.sodium_oxide", "substance.potassium_oxide", "substance.titania", "substance.phosphorus_pentoxide", "substance.zincite", "substance.lead_oxide", "substance.silver"]
 
 [[records]]
 id = "material.lead_furnace_dust"
