@@ -287,6 +287,15 @@ pub fn resin_cure(temperature_c: &str) -> String {
     chemifacta_core::saved_text::fill(RESIN_CURE, &[("temperature", temperature_c)])
 }
 
+/// POLY1d-3 (pet1-petroleum-polymers.md 「蒸解（%s）」「ビスコースの調製」「紡糸（%s）」「膜の製造」「糸と膜の試験」).
+pub const CELLULOSE_COOK_SULFITE: &str = "蒸解（亜硫酸法）";
+pub const CELLULOSE_COOK_SODA: &str = "蒸解（ソーダ法）";
+pub const CELLULOSE_VISCOSE: &str = "ビスコースの調製";
+pub const CELLULOSE_SPIN_VISCOSE: &str = "紡糸（ビスコース法）";
+pub const CELLULOSE_SPIN_CUPRA: &str = "紡糸（銅アンモニア法）";
+pub const CELLULOSE_CAST: &str = "膜の製造";
+pub const CELLULOSE_TEST: &str = "糸と膜の試験";
+
 /// HP1e-3: the nitric acid bench's record methods. The titration's and the
 /// hydrometer's originals are the evidence rationales too.
 pub const NITRIC_RETORT: &str = "硝酸の蒸留（{temperature} ℃）";

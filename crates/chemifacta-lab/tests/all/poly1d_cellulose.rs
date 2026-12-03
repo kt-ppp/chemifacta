@@ -180,6 +180,7 @@ fn cellulose_bench_full_routes_conserve_redact_and_replay() {
 
     let op_measure_dope = Operation::MeasureCellulose {
         lot: "viscose".into(),
+        wet: false,
     };
     assert!(operation_seconds(lab.state(), &op_measure_dope).is_some());
     let dope_m = run(&mut lab, op_measure_dope);
@@ -224,6 +225,7 @@ fn cellulose_bench_full_routes_conserve_redact_and_replay() {
         &mut lab,
         Operation::MeasureCellulose {
             lot: "viscose-rayon".into(),
+            wet: false,
         },
     );
     assert!(seen(&rayon_m).3);

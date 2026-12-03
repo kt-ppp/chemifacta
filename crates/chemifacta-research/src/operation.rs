@@ -1135,6 +1135,8 @@ pub enum PlayerOperation {
     },
     MeasureCellulose {
         lot: String,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        wet: bool,
     },
     TestCelluloseIdentification {
         lot: String,
@@ -3090,7 +3092,10 @@ impl From<&Operation> for PlayerOperation {
                 recovery_to: recovery_to.clone(),
                 effluent_to: effluent_to.clone(),
             },
-            Operation::MeasureCellulose { lot } => Self::MeasureCellulose { lot: lot.clone() },
+            Operation::MeasureCellulose { lot, wet } => Self::MeasureCellulose {
+                lot: lot.clone(),
+                wet: *wet,
+            },
             Operation::TestCelluloseIdentification { lot, method } => {
                 Self::TestCelluloseIdentification {
                     lot: lot.clone(),
@@ -5119,7 +5124,10 @@ impl PlayerOperation {
                 recovery_to: recovery_to.clone(),
                 effluent_to: effluent_to.clone(),
             },
-            Self::MeasureCellulose { lot } => Operation::MeasureCellulose { lot: lot.clone() },
+            Self::MeasureCellulose { lot, wet } => Operation::MeasureCellulose {
+                lot: lot.clone(),
+                wet: *wet,
+            },
             Self::TestCelluloseIdentification { lot, method } => {
                 Operation::TestCelluloseIdentification {
                     lot: lot.clone(),

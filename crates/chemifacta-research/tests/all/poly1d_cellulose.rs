@@ -65,6 +65,7 @@ fn spin_viscose_rayon_record(seed: u64) -> ExperimentRecord {
         },
         Operation::MeasureCellulose {
             lot: "viscose-rayon".into(),
+            wet: false,
         },
     ];
     for op in ops {

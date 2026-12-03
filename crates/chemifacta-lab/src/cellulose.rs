@@ -34,8 +34,10 @@ pub const CHARCOAL: &str = "cellulose-charcoal";
 pub const BALANCE: &str = "cellulose-balance";
 pub const THERMOMETER: &str = "cellulose-thermometer";
 pub const TENSILE_METER: &str = "cellulose-tensile-tester";
+pub const WET_TENSILE_METER: &str = "cellulose-wet-tensile-tester";
 pub const ELONGATION_METER: &str = "cellulose-elongation-tester";
 pub const SALT_METER: &str = "cellulose-salt-tester";
+pub const DS_METER: &str = "cellulose-ds-meter";
 pub const DENSITY_METER: &str = "cellulose-density-meter";
 pub const ELECTRICITY_METER: &str = "cellulose-electricity-meter";
 
@@ -171,6 +173,14 @@ pub fn standard_bench() -> Result<Bench, LabError> {
         ),
     );
     bench.instruments.insert(
+        WET_TENSILE_METER.into(),
+        instrument(
+            InstrumentKind::Balance,
+            ins.tenacity_resolution_g_den * 1.50 * GF_PER_DENIER_TO_PA_PER_SG,
+            ins.tenacity_random_g_den * 1.50 * GF_PER_DENIER_TO_PA_PER_SG,
+        ),
+    );
+    bench.instruments.insert(
         ELONGATION_METER.into(),
         instrument(
             InstrumentKind::Balance,
@@ -185,6 +195,10 @@ pub fn standard_bench() -> Result<Bench, LabError> {
             ins.salt_index_resolution / 100.0,
             ins.salt_index_random / 100.0,
         ),
+    );
+    bench.instruments.insert(
+        DS_METER.into(),
+        instrument(InstrumentKind::Balance, 0.01, 0.01),
     );
     bench.instruments.insert(
         DENSITY_METER.into(),
@@ -771,10 +785,13 @@ fn plan(b: &Bench, op: &Operation, rng: &mut u64) -> Result<Plan, LabError> {
             measurements.push(record_thermometer(b, rayon_to, *wash_temp_k, t_at, rng)?);
             observations.push(obs(rayon_to, "spin_cupra", state, None, false));
         }
-        Operation::MeasureCellulose { lot: id } => {
+        Operation::MeasureCellulose { lot: id, wet } => {
             let l = lot(b, id)?;
             let state = view::observe(l, &t);
             if let Ok(dope) = view::measure_dope(l, &t) {
+                if *wet {
+                    return Err(refusal("wrong_material"));
+                }
                 duration_s = s.time.measure_dope_s;
                 let t_at = b.elapsed_s + duration_s;
                 let sm = b
@@ -790,6 +807,13 @@ fn plan(b: &Bench, op: &Operation, rng: &mut u64) -> Result<Plan, LabError> {
                     sm,
                     rng,
                 )?);
+                if let Some(ds) = dope.xanthate_ds {
+                    let ds_m = b
+                        .instruments
+                        .get(DS_METER)
+                        .ok_or_else(|| refusal("instrument"))?;
+                    measurements.push(measure(ds, Unit::Fraction, id, DS_METER, t_at, ds_m, rng)?);
+                }
                 let visc_code = if dope.gelled {
                     "gelled"
                 } else if dope.falling_ball_viscosity_s < 15.0 {
@@ -802,48 +826,67 @@ fn plan(b: &Bench, op: &Operation, rng: &mut u64) -> Result<Plan, LabError> {
                 observations.push(obs(id, "measure_dope", state, Some(visc_code), false));
             } else if let Ok(mech) = view::measure_mechanical(l, &t) {
                 let sg = view::measure_specific_gravity(l, &t).map_err(cellulose_err)?;
-                duration_s = s.time.measure_tensile_s + s.time.measure_density_s;
-                let t_at = b.elapsed_s + duration_s;
-                let tm = b
-                    .instruments
-                    .get(TENSILE_METER)
-                    .ok_or_else(|| refusal("instrument"))?;
-                measurements.push(measure(
-                    mech.dry_tenacity_g_per_denier * sg * GF_PER_DENIER_TO_PA_PER_SG,
-                    Unit::Pascal,
-                    id,
-                    TENSILE_METER,
-                    t_at,
-                    tm,
-                    rng,
-                )?);
-                let em = b
-                    .instruments
-                    .get(ELONGATION_METER)
-                    .ok_or_else(|| refusal("instrument"))?;
-                measurements.push(measure(
-                    mech.breaking_elongation_percent / 100.0,
-                    Unit::Fraction,
-                    id,
-                    ELONGATION_METER,
-                    t_at,
-                    em,
-                    rng,
-                )?);
-                let dm = b
-                    .instruments
-                    .get(DENSITY_METER)
-                    .ok_or_else(|| refusal("instrument"))?;
-                measurements.push(measure(
-                    sg,
-                    Unit::SpecificGravity,
-                    id,
-                    DENSITY_METER,
-                    t_at,
-                    dm,
-                    rng,
-                )?);
-                observations.push(obs(id, "measure_fiber", state, None, true));
+                if *wet {
+                    duration_s = s.time.measure_tensile_s;
+                    let t_at = b.elapsed_s + duration_s;
+                    let wm = b
+                        .instruments
+                        .get(WET_TENSILE_METER)
+                        .ok_or_else(|| refusal("instrument"))?;
+                    measurements.push(measure(
+                        mech.wet_tenacity_g_per_denier * sg * GF_PER_DENIER_TO_PA_PER_SG,
+                        Unit::Pascal,
+                        id,
+                        WET_TENSILE_METER,
+                        t_at,
+                        wm,
+                        rng,
+                    )?);
+                    observations.push(obs(id, "measure_wet_fiber", state, None, false));
+                } else {
+                    duration_s = s.time.measure_tensile_s + s.time.measure_density_s;
+                    let t_at = b.elapsed_s + duration_s;
+                    let tm = b
+                        .instruments
+                        .get(TENSILE_METER)
+                        .ok_or_else(|| refusal("instrument"))?;
+                    measurements.push(measure(
+                        mech.dry_tenacity_g_per_denier * sg * GF_PER_DENIER_TO_PA_PER_SG,
+                        Unit::Pascal,
+                        id,
+                        TENSILE_METER,
+                        t_at,
+                        tm,
+                        rng,
+                    )?);
+                    let em = b
+                        .instruments
+                        .get(ELONGATION_METER)
+                        .ok_or_else(|| refusal("instrument"))?;
+                    measurements.push(measure(
+                        mech.breaking_elongation_percent / 100.0,
+                        Unit::Fraction,
+                        id,
+                        ELONGATION_METER,
+                        t_at,
+                        em,
+                        rng,
+                    )?);
+                    let dm = b
+                        .instruments
+                        .get(DENSITY_METER)
+                        .ok_or_else(|| refusal("instrument"))?;
+                    measurements.push(measure(
+                        sg,
+                        Unit::SpecificGravity,
+                        id,
+                        DENSITY_METER,
+                        t_at,
+                        dm,
+                        rng,
+                    )?);
+                    observations.push(obs(id, "measure_fiber", state, None, true));
+                }
             } else {
                 return Err(refusal("wrong_material"));
             }
@@ -903,12 +946,15 @@ pub fn operation_seconds(bench: &Bench, op: &Operation) -> Option<f64> {
         Operation::CastCellophaneCellulose { .. } => s.time.cast_cellophane_s,
         Operation::PrepareCuprammoniumCellulose { .. } => s.time.prepare_cupra_s,
         Operation::SpinCuprammoniumCellulose { .. } => s.time.spin_cupra_s,
-        Operation::MeasureCellulose { lot } => {
+        Operation::MeasureCellulose { lot, wet } => {
             let is_dope = bench.organic_lots.get(lot).is_some_and(|l| {
                 l.material == core::VISCOSE_RECORD
+                    || l.material == core::CELLULOSE_XANTHATE_RECORD
                     || l.material == core::CUPRAMMONIUM_CELLULOSE_RECORD
             });
-            if is_dope {
+            if *wet {
+                s.time.measure_tensile_s
+            } else if is_dope {
                 s.time.measure_dope_s
             } else {
                 s.time.measure_tensile_s + s.time.measure_density_s

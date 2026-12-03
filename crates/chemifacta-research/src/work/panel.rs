@@ -312,7 +312,7 @@ pub(super) fn record_method(panel: &str, ops: &[&Operation], details: &[String])
         return resin_method(ops);
     }
     if panel == "cellulose" {
-        return None;
+        return cellulose_method(ops);
     }
     if panel == "nitric" {
         return nitric_method(ops, details);
@@ -631,6 +631,53 @@ fn resin_method(ops: &[&Operation]) -> Option<String> {
         }
         .to_owned()
     })
+}
+
+/// POLY1d-3: the stored method of a cellulose bench record.
+fn cellulose_method(ops: &[&Operation]) -> Option<String> {
+    use crate::saved;
+    use chemifacta_core::cellulose::PulpMethod;
+    for op in ops {
+        match op {
+            Operation::SpinViscoseRayonCellulose { .. } => {
+                return Some(saved::CELLULOSE_SPIN_VISCOSE.to_owned());
+            }
+            Operation::SpinCuprammoniumCellulose { .. } => {
+                return Some(saved::CELLULOSE_SPIN_CUPRA.to_owned());
+            }
+            Operation::CastCellophaneCellulose { .. } => {
+                return Some(saved::CELLULOSE_CAST.to_owned());
+            }
+            _ => {}
+        }
+    }
+    for op in ops {
+        match op {
+            Operation::SteepAgeCellulose { .. }
+            | Operation::XanthateCellulose { .. }
+            | Operation::DissolveRipenCellulose { .. } => {
+                return Some(saved::CELLULOSE_VISCOSE.to_owned());
+            }
+            Operation::CookPulpCellulose { method, .. } => {
+                return Some(
+                    match method {
+                        PulpMethod::Sulfite => saved::CELLULOSE_COOK_SULFITE,
+                        PulpMethod::Soda => saved::CELLULOSE_COOK_SODA,
+                    }
+                    .to_owned(),
+                );
+            }
+            _ => {}
+        }
+    }
+    ops.iter()
+        .any(|op| {
+            matches!(
+                op,
+                Operation::MeasureCellulose { .. } | Operation::TestCelluloseIdentification { .. }
+            )
+        })
+        .then(|| saved::CELLULOSE_TEST.to_owned())
 }
 
 /// HP1f-2.2: the stored method of an air separation bench record: the gas
