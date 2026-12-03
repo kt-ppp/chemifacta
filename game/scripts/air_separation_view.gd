@@ -115,7 +115,7 @@ func _build_liquefy(parent: VBoxContainer) -> void:
 	liquefy_air_mol = _value_row(box, "hp_panel.input.air", 1.0, 400.0, 1.0, 100.0, "AirLiquefyAir")
 	liquefy_atm = _value_row(box, "hp_panel.input.outlet_pressure", 2.0, 600.0, 1.0, 200.0, "AirLiquefyPressure")
 	liquefy_flow = _value_row(box, "hp_panel.input.flow", 0.0124, 62.0, 0.1, 1.2, "AirLiquefyFlow")
-	liquefy_engine_fraction = _value_row(box, "hp_panel.input.engine_fraction", 0.05, 0.8, 0.05, 0.3, "AirLiquefyEngine")
+	liquefy_engine_fraction = _value_row(box, "hp_panel.input.engine_fraction", 5.0, 80.0, 5.0, 30.0, "AirLiquefyEngine")
 	liquefy_engine_c = _value_row(box, "hp_panel.input.inlet", -150.0, -15.0, 1.0, -50.0, "AirLiquefyEngineInlet")
 	liquefy_precool = _precool_check(box, "AirLiquefyPrecool")
 	liquefy_machine.item_selected.connect(func(_i: int): _sync_engine())
@@ -125,7 +125,7 @@ func _build_liquefy(parent: VBoxContainer) -> void:
 func _build_boil_off(parent: VBoxContainer) -> void:
 	var box := _operation(parent, "air_boil_off")
 	gas_choices["air_boil_off"] = _dropdown(View.row(box), "AirBoilLiquid")
-	boil_fraction = _value_row(box, "hp_panel.input.boil_fraction", 0.05, 0.95, 0.05, 0.5, "AirBoilFraction")
+	boil_fraction = _value_row(box, "hp_panel.input.boil_fraction", 5.0, 95.0, 5.0, 50.0, "AirBoilFraction")
 	boil_atm = _value_row(box, "hp_panel.input.scrub_pressure", 0.5, 30.0, 0.5, 1.0, "AirBoilPressure")
 	_action_button(box, "air_boil_off", "AirBoilOff", _queue_boil_off)
 
@@ -140,13 +140,14 @@ func _build_plant(parent: VBoxContainer) -> void:
 	plant_air_mol = _value_row(box, "hp_panel.input.air", 1.0, 400.0, 1.0, 100.0, "AirPlantAir")
 	plant_atm = _value_row(box, "hp_panel.input.outlet_pressure", 2.0, 600.0, 1.0, 80.0, "AirPlantPressure")
 	plant_flow = _value_row(box, "hp_panel.input.flow", 0.0124, 62.0, 0.1, 1.2, "AirPlantFlow")
-	plant_stages_first = _value_row(box, "hp_panel.input.column_stages", 3.0, 80.0, 1.0, 20.0, "AirPlantStagesFirst", func(): return tr("hp_panel.input.first_column"))
-	plant_stages_second = _value_row(box, "hp_panel.input.column_stages", 3.0, 80.0, 1.0, 30.0, "AirPlantStagesSecond", func(): return tr("hp_panel.input.second_column"))
-	plant_engine_fraction = _value_row(box, "hp_panel.input.engine_fraction", 0.05, 0.8, 0.05, 0.3, "AirPlantEngine")
+	plant_stages_first = _value_row(box, "hp_panel.input.column_stages", 3.0, 80.0, 1.0, 20.0, "AirPlantStagesFirst", Callable(), func(): return "hp_panel.input.first_column_stages" if str(View.value(plant_columns)) == "double" else "hp_panel.input.column_stages")
+	plant_stages_second = _value_row(box, "hp_panel.input.second_column_stages", 3.0, 80.0, 1.0, 30.0, "AirPlantStagesSecond")
+	plant_engine_fraction = _value_row(box, "hp_panel.input.engine_fraction", 5.0, 80.0, 5.0, 30.0, "AirPlantEngine")
 	plant_engine_c = _value_row(box, "hp_panel.input.inlet", -150.0, -15.0, 1.0, -50.0, "AirPlantEngineInlet")
 	plant_precool = _precool_check(box, "AirPlantPrecool")
 	plant_machine.item_selected.connect(func(_i: int): _sync_engine())
 	plant_columns.item_selected.connect(func(_i: int): _sync_engine())
+	plant_columns.item_selected.connect(func(_i: int): plant_stages_first.value_changed.emit(plant_stages_first.value))
 	_action_button(box, "air_plant", "AirPlant", _queue_plant)
 	_sync_engine()
 
@@ -177,13 +178,13 @@ func _queue_liquefy() -> void:
 	var step := {"kind": "air_liquefy", "machine": str(View.value(liquefy_machine)), "air_mol": snappedf(liquefy_air_mol.value, 1.0),
 		"pressure_atm": liquefy_atm.value, "flow_mol_s": snappedf(liquefy_flow.value, 0.1), "precool": liquefy_precool.button_pressed}
 	if str(step.machine) == "claude":
-		step["engine_fraction"] = snappedf(liquefy_engine_fraction.value, 0.05)
+		step["engine_fraction"] = snappedf(liquefy_engine_fraction.value, 5.0) / 100.0
 		step["engine_c"] = liquefy_engine_c.value
 	add_step(_with_engine(step))
 
 
 func _queue_boil_off() -> void:
-	_queue_choice("air_boil_off", "liquid", gas_choices["air_boil_off"], {"fraction": snappedf(boil_fraction.value, 0.05), "pressure_atm": boil_atm.value})
+	_queue_choice("air_boil_off", "liquid", gas_choices["air_boil_off"], {"fraction": snappedf(boil_fraction.value, 5.0) / 100.0, "pressure_atm": boil_atm.value})
 
 
 func _queue_plant() -> void:
@@ -192,7 +193,7 @@ func _queue_plant() -> void:
 		"stages_first": int(plant_stages_first.value), "precool": plant_precool.button_pressed}
 	if str(step.columns) == "double": step["stages_second"] = int(plant_stages_second.value)
 	if str(step.machine) == "claude":
-		step["engine_fraction"] = snappedf(plant_engine_fraction.value, 0.05)
+		step["engine_fraction"] = snappedf(plant_engine_fraction.value, 5.0) / 100.0
 		step["engine_c"] = plant_engine_c.value
 	add_step(_with_engine(step))
 

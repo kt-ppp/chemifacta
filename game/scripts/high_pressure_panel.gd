@@ -537,7 +537,7 @@ static func number_text(key: String, value: float) -> String:
 
 ## A line whose label is the catalog text filled with the spin box's value,
 ## after the name `prefix` returns when given.
-func _value_row(parent: Control, key: String, minimum: float, maximum: float, step_val: float, initial: float, node_name: String, prefix: Callable = Callable()) -> SpinBox:
+func _value_row(parent: Control, key: String, minimum: float, maximum: float, step_val: float, initial: float, node_name: String, prefix: Callable = Callable(), key_of: Callable = Callable()) -> SpinBox:
 	var line := View.row(parent)
 	line.add_theme_constant_override("separation", 6)
 	var text := View.label("", "NoteLabel", true)
@@ -546,7 +546,7 @@ func _value_row(parent: Control, key: String, minimum: float, maximum: float, st
 	line.add_child(text)
 	var control := _spin(line, node_name, minimum, maximum, step_val, initial)
 	var render := func(v: float):
-		var filled := number_text(key, v)
+		var filled := number_text(str(key_of.call()) if key_of.is_valid() else key, v)
 		text.text = filled if not prefix.is_valid() else str(prefix.call()) + "　" + filled
 		if draft_estimate != null and not draft.is_empty(): _refresh_estimates()
 	control.value_changed.connect(render)
@@ -1178,14 +1178,15 @@ func _step_text(step: Dictionary) -> String:
 			parts.append(number_text("hp_panel.input.outlet_pressure", float(step.pressure_atm)))
 			parts.append(number_text("hp_panel.input.flow", float(step.flow_mol_s)))
 			if kind == "air_plant":
-				parts.append(number_text("hp_panel.input.column_stages", float(step.stages_first)))
-				if str(step.columns) == "double": parts.append(number_text("hp_panel.input.column_stages", float(step.stages_second)))
+				var double := str(step.columns) == "double"
+				parts.append(number_text("hp_panel.input.first_column_stages" if double else "hp_panel.input.column_stages", float(step.stages_first)))
+				if double: parts.append(number_text("hp_panel.input.second_column_stages", float(step.stages_second)))
 			if str(step.machine) == "claude":
-				parts.append(number_text("hp_panel.input.engine_fraction", float(step.engine_fraction)))
+				parts.append(number_text("hp_panel.input.engine_fraction", float(step.engine_fraction) * 100.0))
 				parts.append(number_text("hp_panel.input.inlet", float(step.engine_c)))
 			if bool(step.precool): parts.append(tr("hp_panel.input.precool"))
 		"air_boil_off":
-			parts.append(number_text("hp_panel.input.boil_fraction", float(step.fraction)))
+			parts.append(number_text("hp_panel.input.boil_fraction", float(step.fraction) * 100.0))
 			parts.append(number_text("hp_panel.input.scrub_pressure", float(step.pressure_atm)))
 		"coke_water_wash":
 			parts.append(number_text("hp_panel.input.scrub_pressure", float(step.pressure_atm)))

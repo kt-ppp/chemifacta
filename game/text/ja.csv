@@ -2514,6 +2514,8 @@ works.ovens.gas,ガス %s m³/日（うち炉の加熱に %s m³、残りは燃�
 works.ovens.note,副産物は倉庫にたまります。アンモニア水は硫安工場で使えます。
 works.reason.coal_out_of_range,この石炭は、コークス炉で計算できる範囲の外です（900 ℃ の試験のデータがありません）。
 works.item.wood,木材
+works.item.wood_broadleaf,木材（広葉樹）
+works.item.wood_conifer,木材（針葉樹）
 works.item.charcoal,木炭
 works.item.coke,コークス
 works.item.tar,タール
@@ -4243,6 +4245,7 @@ petroleum_lab.predict_gravity,予測する比重 %s
 saved_text.petroleum.distill,石油の蒸留
 saved_text.petroleum.distill_cracking,石油の蒸留（分解）
 saved_text.ledger.rubber_materials,布と配合剤
+saved_text.ledger.merchant_chemicals,薬品代
 saved_text.petroleum.retort,乾留
 saved_text.petroleum.acid_wash,硫酸の洗浄
 saved_text.petroleum.press,蝋の圧搾
@@ -4331,6 +4334,7 @@ works.rubber.note_fuel,燃料と処理量は、加硫の条件によらない値
 works.rubber.note_materials,布と配合剤は、費用だけを数えています。
 works.rubber.note_provisional,洗いの減りと、工場の人数・建設費は暫定の値です。
 works.item.crude_rubber,生ゴム（洗う前）
+works.item.skim_milk,脱脂乳
 works.item.rubber_goods,ゴム製品
 works.item.ebonite,エボナイト
 works.item.off_standard_rubber,規格外のゴム
@@ -4701,10 +4705,10 @@ hp_panel.input.column_stages,段数 %d
 hp_panel.input.air,空気 %s mol
 hp_panel.input.flow,流量 %s mol/s
 hp_panel.input.precool,予冷する
-hp_panel.input.engine_fraction,【仮】膨張機に回す割合 %s
-hp_panel.input.boil_fraction,【仮】蒸発させる割合 %s
-hp_panel.input.first_column,【仮】下の塔
-hp_panel.input.second_column,【仮】上の塔
+hp_panel.input.engine_fraction,膨張機に回す空気 %s %%
+hp_panel.input.boil_fraction,蒸発させる割合 %s %%
+hp_panel.input.first_column_stages,下の塔の段数 %d
+hp_panel.input.second_column_stages,上の塔の段数 %d
 hp_panel.input.ammonia_water,アンモニア水 %s kg
 hp_panel.input.ethylene_temperature,エチレン留分の温度 %d ℃
 hp_panel.input.methane_temperature,メタン留分の温度 %d ℃
