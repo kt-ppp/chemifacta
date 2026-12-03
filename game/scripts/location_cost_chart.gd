@@ -45,6 +45,13 @@ func set_costs(item: Dictionary) -> void:
 		keys.insert(ANODE_ROW, "anodes")
 		names.insert(ANODE_ROW, str(TranslationServer.translate("location_study.caustic.anodes")))
 		colors.insert(ANODE_ROW, ANODE_COLOR)
+	# POLY1d-3: the regenerated-cellulose comparisons' third row is the water's
+	# treatment (「水の処理」), not a disposal.
+	if iron and groups.has("water_treatment"):
+		keys = keys.duplicate()
+		names = names.duplicate()
+		keys[IRON_KEYS.find("waste")] = "water_treatment"
+		names[IRON_KEYS.find("waste")] = str(TranslationServer.translate("location_study.cellulose.water_treatment"))
 	total = float(item.get("total_cost_per_t", 0.0))
 	_relayout()
 

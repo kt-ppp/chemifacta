@@ -42,8 +42,12 @@ pub const DENSITY_METER: &str = "cellulose-density-meter";
 pub const ELECTRICITY_METER: &str = "cellulose-electricity-meter";
 
 /// Convert textile tenacity in g/denier to SI tensile stress in Pa:
-/// 1 denier = 1 g / 9000 m, 1 gf = 0.00980665 N, rho in g/cm^3 (= 1000 kg/m^3).
-const GF_PER_DENIER_TO_PA_PER_SG: f64 = 0.009_806_65 * 9_000_000.0;
+/// 1 denier = 1 g / 9000 m, 1 gf = 0.00980665 N; the stress is the force times
+/// the density over the mass per length, so one g/denier of a fibre of specific
+/// gravity `sg` is `sg` × 1000 kg/m³ × 0.00980665 N × 9 × 10⁶ m/kg Pa
+/// (POLY1d-3: the earlier constant left out the 1000 and was a thousand times
+/// too small).
+const GF_PER_DENIER_TO_PA_PER_SG: f64 = 0.009_806_65 * 9_000_000.0 * 1000.0;
 
 /// Redacted backend truth of a cellulose bench step.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
