@@ -18,6 +18,7 @@ pub mod fermentation;
 pub mod fertilizer;
 pub mod glass;
 pub mod high_pressure;
+pub mod lead;
 pub mod lime;
 pub use brine_adapter::*;
 mod instruments;
@@ -1465,6 +1466,16 @@ impl Lab {
                 settings,
                 r,
             )?,
+            Operation::FireLeadFurnace {
+                charge,
+                bullion,
+                residue,
+                dust,
+                settings,
+            } => self.fire_lead_furnace(b, charge, bullion, residue, dust, settings, r)?,
+            Operation::AssayLead { sample, instrument } => {
+                self.assay_lead_op(b, sample, instrument, r, rng)?
+            }
             Operation::WeighLot { lot, instrument } => {
                 self.weigh_lot(b, lot, instrument, r, rng)?
             }

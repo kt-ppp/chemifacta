@@ -1,0 +1,907 @@
+# MET3a-1 ledger records (2026-12-04): the lead and silver materials of the lead furnace, the measured SO2 pressure source, and the USGS thermochemistry of the lead system.
+# Properties are the USGS Bulletin 2131 rows of lead, silver, galena, litharge, anglesite, sphalerite, zincite, sulfur dioxide and pyrite; the SO2 pressures are in data/metallurgy/lead-so2-equilibrium.toml.
+schema_version = 1
+
+[[records]]
+id = "substance.silver"
+name = "silver"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "Ag"
+phase = "s"
+description = "Silver. The metal of the ore trace, the lead bullion and (MET3b) the silver bullion (USGS B2131 p.67)."
+components = []
+
+[[records]]
+id = "substance.silver_sulfide"
+name = "silver sulfide"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "Ag2S"
+phase = "s"
+description = "Silver sulfide, the form of the silver trace in galena ore (MET3a-1). No heat data imported: the trace (at most 0.3 % of the ore mass) is left out of the furnace heat balance [simplification]."
+components = []
+
+[[records]]
+id = "substance.sphalerite"
+name = "sphalerite (zinc sulfide)"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "ZnS"
+phase = "s"
+description = "Cubic ZnS (USGS B2131 p.170); the zinc of a lead ore (MET3a-1)."
+components = []
+
+[[records]]
+id = "substance.zincite"
+name = "zincite (zinc oxide)"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "ZnO"
+phase = "s"
+description = "Hexagonal ZnO (USGS B2131 p.227); the roasting product of sphalerite (MET3a-1)."
+components = []
+
+[[records]]
+id = "substance.disulfur_gas"
+name = "disulfur gas"
+aliases = []
+kind = "molecule"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "S2"
+phase = "g"
+description = "Ideal diatomic sulfur gas (USGS B2131 p.105). Only its formation enthalpy is imported, to convert the sphalerite formation enthalpy from the S2 reference to the orthorhombic-sulfur reference (MET3a-1)."
+components = []
+
+[[records]]
+id = "material.galena_ore"
+name = "galena ore"
+aliases = []
+kind = "natural_feed"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Ore lot: galena with sphalerite, pyrite, a trace of silver sulfide and quartz gangue (MET3a-1). The lot carries its own component amounts; this record lists possible constituents only."
+components = ["substance.galena", "substance.sphalerite", "species.legacy_071", "substance.silver_sulfide", "substance.quartz"]
+
+[[records]]
+id = "material.lead_bullion"
+name = "lead bullion"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Lead from a furnace: metallic lead with the silver that went with it (base bullion). The lot carries its own component amounts."
+components = ["substance.lead", "substance.silver"]
+
+[[records]]
+id = "material.lead_furnace_residue"
+name = "lead furnace residue"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "What stays in a lead furnace when the bullion is tapped: oxide, sulfate, unreacted sulfide, zinc and iron oxides and gangue. The lot carries its own component amounts; its lead and silver are kept as a loss."
+components = ["substance.lead_oxide", "substance.anglesite", "substance.galena", "substance.zincite", "substance.sphalerite", "species.legacy_072", "substance.quartz", "substance.silver"]
+
+[[records]]
+id = "material.lead_furnace_dust"
+name = "lead furnace dust"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Fine solid carried out of a lead furnace with the draft (MET3a-1). The lot carries its own component amounts; its lead and silver are kept as a loss."
+components = ["substance.lead_oxide", "substance.anglesite", "substance.galena", "substance.zincite", "substance.sphalerite", "species.legacy_072", "substance.quartz", "substance.silver"]
+
+[[sources]]
+id = "hofman-1918"
+citation = "Hofman, H.O. (1918), Metallurgy of Lead, New York: McGraw-Hill Book Company (SO2 equilibrium pressures of the roast-reaction reactions after Schenck and Rassbach, Berichte der Deutschen Chemischen Gesellschaft 1907 40:2185, 2947 and 1908 41:2917)"
+url = "https://archive.org/details/metallurgylead01hofmgoog"
+retrieved = "2026-12-04"
+revision = "Internet Archive item metallurgylead01hofmgoog (Google-digitized scan); sha256 is that of the OCR text file retrieved on 2026-12-04; the pressures were read on the page image of printed pp.47-48 (not only the OCR); transcription in data/metallurgy/lead-so2-equilibrium.toml"
+sha256 = "72c79b6522945483cd34727e4357ed73b2bfc74253af427cd7bdd8d23c7c80df"
+permission = "cleared"
+terms_quote = "Public domain: published in 1918 in the United States"
+terms_url = "https://www.copyright.gov/help/faq/faq-duration.html"
+scope = "Measured SO2 pressures (mmHg) over PbS + 2PbO and PbS + PbSO4 at nine temperatures, as numbers only; no text or figure is copied. The original papers by Schenck and Rassbach were not read."
+
+[[properties]]
+id = "usgs.lead.formation_enthalpy"
+record = "substance.lead"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.102, PDF p.108; LEAD (REFERENCE STATE), crystal 298.15-600.6 K; column formation_enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [0.0]
+notes = "LEAD (REFERENCE STATE), crystal 298.15-600.6 K, per formula unit. MET3a-1: the lead of the reverberatory roast-reaction furnace and the bullion, solid and liquid branches (the two printed 600.6 K rows differ by the heat of fusion 4.81 kJ/mol). Rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1 %. MET3a-1: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1 % (pyrite 300-400 K 0.9 %)."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.lead.heat_capacity"
+record = "substance.lead"
+quantity = "heat_capacity"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.102, PDF p.108; LEAD (REFERENCE STATE), crystal 298.15-600.6 K; column heat_capacity"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 26.65, 300.0, 26.67, 400.0, 27.79, 500.0, 28.78, 600.0, 29.74, 600.6, 29.74]
+notes = "LEAD (REFERENCE STATE), crystal 298.15-600.6 K, per formula unit. MET3a-1: the lead of the reverberatory roast-reaction furnace and the bullion, solid and liquid branches (the two printed 600.6 K rows differ by the heat of fusion 4.81 kJ/mol). Rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1 %. MET3a-1: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1 % (pyrite 300-400 K 0.9 %)."
+[properties.validity]
+temperature_k = { min = 298.15, max = 600.6 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.lead.entropy"
+record = "substance.lead"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.102, PDF p.108; LEAD (REFERENCE STATE), crystal 298.15-600.6 K; column entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 64.8, 300.0, 64.96, 400.0, 72.8, 500.0, 79.1, 600.0, 84.44, 600.6, 84.47]
+notes = "LEAD (REFERENCE STATE), crystal 298.15-600.6 K, per formula unit. MET3a-1: the lead of the reverberatory roast-reaction furnace and the bullion, solid and liquid branches (the two printed 600.6 K rows differ by the heat of fusion 4.81 kJ/mol). Rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1 %. MET3a-1: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1 % (pyrite 300-400 K 0.9 %)."
+[properties.validity]
+temperature_k = { min = 298.15, max = 600.6 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.lead.enthalpy_increment"
+record = "substance.lead"
+quantity = "enthalpy_increment"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.102, PDF p.108; LEAD (REFERENCE STATE), crystal 298.15-600.6 K; column enthalpy_increment"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 0.0, 300.0, 48.0, 400.0, 2776.0, 500.0, 5605.0, 600.0, 8532.0, 600.6, 8546.5]
+notes = "LEAD (REFERENCE STATE), crystal 298.15-600.6 K, per formula unit. MET3a-1: the lead of the reverberatory roast-reaction furnace and the bullion, solid and liquid branches (the two printed 600.6 K rows differ by the heat of fusion 4.81 kJ/mol). Rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1 %. MET3a-1: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1 % (pyrite 300-400 K 0.9 %). enthalpy_increment = T x printed (H-H298)/T."
+[properties.validity]
+temperature_k = { min = 298.15, max = 600.6 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.lead_liquid.heat_capacity"
+record = "substance.lead"
+quantity = "heat_capacity"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.102, PDF p.108; LEAD (REFERENCE STATE), liquid 600.6-1800 K; column heat_capacity"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [600.6, 30.63, 700.0, 30.31, 800.0, 29.98, 900.0, 29.66, 1000.0, 29.37, 1100.0, 29.17, 1200.0, 28.9, 1300.0, 28.73, 1400.0, 28.6, 1500.0, 28.51, 1600.0, 28.46, 1700.0, 28.45, 1800.0, 28.48]
+notes = "LEAD (REFERENCE STATE), liquid 600.6-1800 K, per formula unit. MET3a-1: the lead of the reverberatory roast-reaction furnace and the bullion, solid and liquid branches (the two printed 600.6 K rows differ by the heat of fusion 4.81 kJ/mol). Rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1 %. MET3a-1: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1 % (pyrite 300-400 K 0.9 %)."
+[properties.validity]
+temperature_k = { min = 600.6, max = 1800.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.lead_liquid.entropy"
+record = "substance.lead"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.102, PDF p.108; LEAD (REFERENCE STATE), liquid 600.6-1800 K; column entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [600.6, 92.48, 700.0, 97.15, 800.0, 101.17, 900.0, 104.68, 1000.0, 107.79, 1100.0, 110.58, 1200.0, 113.1, 1300.0, 115.41, 1400.0, 117.54, 1500.0, 119.5, 1600.0, 121.34, 1700.0, 123.07, 1800.0, 124.7]
+notes = "LEAD (REFERENCE STATE), liquid 600.6-1800 K, per formula unit. MET3a-1: the lead of the reverberatory roast-reaction furnace and the bullion, solid and liquid branches (the two printed 600.6 K rows differ by the heat of fusion 4.81 kJ/mol). Rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1 %. MET3a-1: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1 % (pyrite 300-400 K 0.9 %)."
+[properties.validity]
+temperature_k = { min = 600.6, max = 1800.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.lead_liquid.enthalpy_increment"
+record = "substance.lead"
+quantity = "enthalpy_increment"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.102, PDF p.108; LEAD (REFERENCE STATE), liquid 600.6-1800 K; column enthalpy_increment"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [600.6, 13357.3, 700.0, 16387.0, 800.0, 19400.0, 900.0, 22383.0, 1000.0, 25340.0, 1100.0, 28259.0, 1200.0, 31164.0, 1300.0, 34047.0, 1400.0, 36904.0, 1500.0, 39765.0, 1600.0, 42608.0, 1700.0, 45458.0, 1800.0, 48312.0]
+notes = "LEAD (REFERENCE STATE), liquid 600.6-1800 K, per formula unit. MET3a-1: the lead of the reverberatory roast-reaction furnace and the bullion, solid and liquid branches (the two printed 600.6 K rows differ by the heat of fusion 4.81 kJ/mol). Rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1 %. MET3a-1: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1 % (pyrite 300-400 K 0.9 %). enthalpy_increment = T x printed (H-H298)/T."
+[properties.validity]
+temperature_k = { min = 600.6, max = 1800.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.silver.formation_enthalpy"
+record = "substance.silver"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.67, PDF p.73; SILVER (REFERENCE STATE), crystal 298.15-1234.9 K; column formation_enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [0.0]
+notes = "SILVER (REFERENCE STATE), crystal 298.15-1234.9 K, per formula unit. MET3a-1: the silver of the ore and the bullion (the two printed 1234.9 K rows differ by the heat of fusion). Rows transcribed from the PDF text layer (OCR) and checked as for lead. MET3a-1: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1 % (pyrite 300-400 K 0.9 %)."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.silver.heat_capacity"
+record = "substance.silver"
+quantity = "heat_capacity"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.67, PDF p.73; SILVER (REFERENCE STATE), crystal 298.15-1234.9 K; column heat_capacity"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 25.4, 300.0, 25.41, 400.0, 25.87, 500.0, 26.33, 600.0, 26.88, 700.0, 27.52, 800.0, 28.24, 900.0, 29.03, 1000.0, 29.86, 1100.0, 30.73, 1200.0, 31.64, 1234.9, 31.96]
+notes = "SILVER (REFERENCE STATE), crystal 298.15-1234.9 K, per formula unit. MET3a-1: the silver of the ore and the bullion (the two printed 1234.9 K rows differ by the heat of fusion). Rows transcribed from the PDF text layer (OCR) and checked as for lead. MET3a-1: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1 % (pyrite 300-400 K 0.9 %)."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1234.9 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.silver.entropy"
+record = "substance.silver"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.67, PDF p.73; SILVER (REFERENCE STATE), crystal 298.15-1234.9 K; column entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 42.55, 300.0, 42.71, 400.0, 50.08, 500.0, 55.9, 600.0, 60.75, 700.0, 64.94, 800.0, 68.66, 900.0, 72.03, 1000.0, 75.14, 1100.0, 78.02, 1200.0, 80.73, 1234.9, 81.73]
+notes = "SILVER (REFERENCE STATE), crystal 298.15-1234.9 K, per formula unit. MET3a-1: the silver of the ore and the bullion (the two printed 1234.9 K rows differ by the heat of fusion). Rows transcribed from the PDF text layer (OCR) and checked as for lead. MET3a-1: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1 % (pyrite 300-400 K 0.9 %)."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1234.9 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.silver.enthalpy_increment"
+record = "substance.silver"
+quantity = "enthalpy_increment"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.67, PDF p.73; SILVER (REFERENCE STATE), crystal 298.15-1234.9 K; column enthalpy_increment"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 0.0, 300.0, 48.0, 400.0, 2612.0, 500.0, 5220.0, 600.0, 7884.0, 700.0, 10598.0, 800.0, 13384.0, 900.0, 16254.0, 1000.0, 19190.0, 1100.0, 22220.0, 1200.0, 25344.0, 1234.9, 26439.2]
+notes = "SILVER (REFERENCE STATE), crystal 298.15-1234.9 K, per formula unit. MET3a-1: the silver of the ore and the bullion (the two printed 1234.9 K rows differ by the heat of fusion). Rows transcribed from the PDF text layer (OCR) and checked as for lead. MET3a-1: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1 % (pyrite 300-400 K 0.9 %). enthalpy_increment = T x printed (H-H298)/T."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1234.9 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.silver_liquid.heat_capacity"
+record = "substance.silver"
+quantity = "heat_capacity"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.67, PDF p.73; SILVER (REFERENCE STATE), liquid 1234.9-1800 K; column heat_capacity"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [1234.9, 33.47, 1300.0, 33.47, 1400.0, 33.47, 1500.0, 33.47, 1600.0, 33.47, 1700.0, 33.47, 1800.0, 33.47]
+notes = "SILVER (REFERENCE STATE), liquid 1234.9-1800 K, per formula unit. MET3a-1: the silver of the ore and the bullion (the two printed 1234.9 K rows differ by the heat of fusion). Rows transcribed from the PDF text layer (OCR) and checked as for lead. MET3a-1: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1 % (pyrite 300-400 K 0.9 %)."
+[properties.validity]
+temperature_k = { min = 1234.9, max = 1800.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.silver_liquid.entropy"
+record = "substance.silver"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.67, PDF p.73; SILVER (REFERENCE STATE), liquid 1234.9-1800 K; column entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [1234.9, 90.88, 1300.0, 92.52, 1400.0, 95.0, 1500.0, 97.31, 1600.0, 99.47, 1700.0, 101.5, 1800.0, 103.41]
+notes = "SILVER (REFERENCE STATE), liquid 1234.9-1800 K, per formula unit. MET3a-1: the silver of the ore and the bullion (the two printed 1234.9 K rows differ by the heat of fusion). Rows transcribed from the PDF text layer (OCR) and checked as for lead. MET3a-1: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1 % (pyrite 300-400 K 0.9 %)."
+[properties.validity]
+temperature_k = { min = 1234.9, max = 1800.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.silver_liquid.enthalpy_increment"
+record = "substance.silver"
+quantity = "enthalpy_increment"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.67, PDF p.73; SILVER (REFERENCE STATE), liquid 1234.9-1800 K; column enthalpy_increment"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [1234.9, 37750.9, 1300.0, 39923.0, 1400.0, 43274.0, 1500.0, 46620.0, 1600.0, 49968.0, 1700.0, 53312.0, 1800.0, 56664.0]
+notes = "SILVER (REFERENCE STATE), liquid 1234.9-1800 K, per formula unit. MET3a-1: the silver of the ore and the bullion (the two printed 1234.9 K rows differ by the heat of fusion). Rows transcribed from the PDF text layer (OCR) and checked as for lead. MET3a-1: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1 % (pyrite 300-400 K 0.9 %). enthalpy_increment = T x printed (H-H298)/T."
+[properties.validity]
+temperature_k = { min = 1234.9, max = 1800.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.galena.formation_enthalpy"
+record = "substance.galena"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.139, PDF p.145; GALENA PbS, cubic crystals 298.15-900 K; column formation_enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [-98300.0]
+notes = "GALENA PbS, cubic crystals 298.15-900 K, per formula unit. MET3a-1: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1 % (pyrite 300-400 K 0.9 %)."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.galena.heat_capacity"
+record = "substance.galena"
+quantity = "heat_capacity"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.139, PDF p.145; GALENA PbS, cubic crystals 298.15-900 K; column heat_capacity"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 49.49, 300.0, 49.52, 400.0, 51.16, 500.0, 52.8, 600.0, 54.44, 700.0, 56.08, 800.0, 57.72, 900.0, 59.36]
+notes = "GALENA PbS, cubic crystals 298.15-900 K, per formula unit. MET3a-1: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1 % (pyrite 300-400 K 0.9 %)."
+[properties.validity]
+temperature_k = { min = 298.15, max = 900.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.galena.entropy"
+record = "substance.galena"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.139, PDF p.145; GALENA PbS, cubic crystals 298.15-900 K; column entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 91.7, 300.0, 92.01, 400.0, 106.48, 500.0, 118.07, 600.0, 127.84, 700.0, 136.36, 800.0, 143.95, 900.0, 150.84]
+notes = "GALENA PbS, cubic crystals 298.15-900 K, per formula unit. MET3a-1: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1 % (pyrite 300-400 K 0.9 %)."
+[properties.validity]
+temperature_k = { min = 298.15, max = 900.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.galena.enthalpy_increment"
+record = "substance.galena"
+quantity = "enthalpy_increment"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.139, PDF p.145; GALENA PbS, cubic crystals 298.15-900 K; column enthalpy_increment"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 0.0, 300.0, 93.0, 400.0, 5124.0, 500.0, 10325.0, 600.0, 15684.0, 700.0, 21210.0, 800.0, 26904.0, 900.0, 32760.0]
+notes = "GALENA PbS, cubic crystals 298.15-900 K, per formula unit. MET3a-1: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1 % (pyrite 300-400 K 0.9 %). enthalpy_increment = T x printed (H-H298)/T."
+[properties.validity]
+temperature_k = { min = 298.15, max = 900.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.litharge.formation_enthalpy"
+record = "substance.lead_oxide"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.208, PDF p.214; LITHARGE PbO, tetragonal (red) crystals 298.15-1000 K; column formation_enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [-219000.0]
+notes = "LITHARGE PbO, tetragonal (red) crystals 298.15-1000 K, per formula unit. MET3a-1: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1 % (pyrite 300-400 K 0.9 %)."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.litharge.heat_capacity"
+record = "substance.lead_oxide"
+quantity = "heat_capacity"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.208, PDF p.214; LITHARGE PbO, tetragonal (red) crystals 298.15-1000 K; column heat_capacity"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 45.77, 300.0, 45.89, 400.0, 50.51, 500.0, 53.2, 600.0, 55.13, 700.0, 56.7, 800.0, 58.08, 900.0, 59.35, 1000.0, 60.55]
+notes = "LITHARGE PbO, tetragonal (red) crystals 298.15-1000 K, per formula unit. MET3a-1: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1 % (pyrite 300-400 K 0.9 %)."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1000.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.litharge.entropy"
+record = "substance.lead_oxide"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.208, PDF p.214; LITHARGE PbO, tetragonal (red) crystals 298.15-1000 K; column entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 66.5, 300.0, 66.78, 400.0, 80.69, 500.0, 92.27, 600.0, 102.15, 700.0, 110.77, 800.0, 118.43, 900.0, 125.35, 1000.0, 131.66]
+notes = "LITHARGE PbO, tetragonal (red) crystals 298.15-1000 K, per formula unit. MET3a-1: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1 % (pyrite 300-400 K 0.9 %)."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1000.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.litharge.enthalpy_increment"
+record = "substance.lead_oxide"
+quantity = "enthalpy_increment"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.208, PDF p.214; LITHARGE PbO, tetragonal (red) crystals 298.15-1000 K; column enthalpy_increment"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 0.0, 300.0, 84.0, 400.0, 4932.0, 500.0, 10125.0, 600.0, 15546.0, 700.0, 21140.0, 800.0, 26880.0, 900.0, 32751.0, 1000.0, 38750.0]
+notes = "LITHARGE PbO, tetragonal (red) crystals 298.15-1000 K, per formula unit. MET3a-1: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1 % (pyrite 300-400 K 0.9 %). enthalpy_increment = T x printed (H-H298)/T."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1000.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.anglesite.formation_enthalpy"
+record = "substance.anglesite"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.297, PDF p.303; ANGLESITE PbSO4, orthorhombic crystals 298.15-1100 K; column formation_enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [-920000.0]
+notes = "ANGLESITE PbSO4, orthorhombic crystals 298.15-1100 K, per formula unit. MET3a-1: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1 % (pyrite 300-400 K 0.9 %)."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.anglesite.heat_capacity"
+record = "substance.anglesite"
+quantity = "heat_capacity"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.297, PDF p.303; ANGLESITE PbSO4, orthorhombic crystals 298.15-1100 K; column heat_capacity"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 104.33, 300.0, 104.33, 400.0, 108.73, 500.0, 117.63, 600.0, 128.3, 700.0, 139.81, 800.0, 151.76, 900.0, 163.98, 1000.0, 176.35, 1100.0, 188.83]
+notes = "ANGLESITE PbSO4, orthorhombic crystals 298.15-1100 K, per formula unit. MET3a-1: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1 % (pyrite 300-400 K 0.9 %)."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1100.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.anglesite.entropy"
+record = "substance.anglesite"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.297, PDF p.303; ANGLESITE PbSO4, orthorhombic crystals 298.15-1100 K; column entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 148.5, 300.0, 149.15, 400.0, 179.59, 500.0, 204.76, 600.0, 227.13, 700.0, 247.76, 800.0, 267.21, 900.0, 285.79, 1000.0, 303.7, 1100.0, 321.1]
+notes = "ANGLESITE PbSO4, orthorhombic crystals 298.15-1100 K, per formula unit. MET3a-1: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1 % (pyrite 300-400 K 0.9 %)."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1100.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.anglesite.enthalpy_increment"
+record = "substance.anglesite"
+quantity = "enthalpy_increment"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.297, PDF p.303; ANGLESITE PbSO4, orthorhombic crystals 298.15-1100 K; column enthalpy_increment"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 0.0, 300.0, 192.0, 400.0, 10784.0, 500.0, 22080.0, 600.0, 34368.0, 700.0, 47768.0, 800.0, 62344.0, 900.0, 78129.0, 1000.0, 95150.0, 1100.0, 113399.0]
+notes = "ANGLESITE PbSO4, orthorhombic crystals 298.15-1100 K, per formula unit. MET3a-1: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1 % (pyrite 300-400 K 0.9 %). enthalpy_increment = T x printed (H-H298)/T."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1100.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.sphalerite.formation_enthalpy"
+record = "substance.sphalerite"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.170, PDF p.176; SPHALERITE ZnS, cubic crystals 298.15-1300 K (sulfur reference state: ideal S2 gas); column formation_enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [-268400.0]
+notes = "SPHALERITE ZnS, cubic crystals 298.15-1300 K (sulfur reference state: ideal S2 gas), per formula unit. MET3a-1: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1 % (pyrite 300-400 K 0.9 %). The printed formation enthalpy is relative to ideal S2 gas; the model converts it to the orthorhombic-sulfur reference of the other species by adding half the formation enthalpy of S2(g) (usgs.s2_gas.formation_enthalpy)."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.sphalerite.heat_capacity"
+record = "substance.sphalerite"
+quantity = "heat_capacity"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.170, PDF p.176; SPHALERITE ZnS, cubic crystals 298.15-1300 K (sulfur reference state: ideal S2 gas); column heat_capacity"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 45.76, 300.0, 45.82, 400.0, 48.3, 500.0, 49.93, 600.0, 51.12, 700.0, 52.04, 800.0, 52.79, 900.0, 53.42, 1000.0, 53.96, 1100.0, 54.43, 1200.0, 54.85, 1300.0, 55.23]
+notes = "SPHALERITE ZnS, cubic crystals 298.15-1300 K (sulfur reference state: ideal S2 gas), per formula unit. MET3a-1: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1 % (pyrite 300-400 K 0.9 %). The printed formation enthalpy is relative to ideal S2 gas; the model converts it to the orthorhombic-sulfur reference of the other species by adding half the formation enthalpy of S2(g) (usgs.s2_gas.formation_enthalpy)."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1300.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.sphalerite.entropy"
+record = "substance.sphalerite"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.170, PDF p.176; SPHALERITE ZnS, cubic crystals 298.15-1300 K (sulfur reference state: ideal S2 gas); column entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 58.7, 300.0, 58.98, 400.0, 72.53, 500.0, 83.5, 600.0, 92.71, 700.0, 100.66, 800.0, 107.66, 900.0, 113.92, 1000.0, 119.57, 1100.0, 124.74, 1200.0, 129.49, 1300.0, 133.9]
+notes = "SPHALERITE ZnS, cubic crystals 298.15-1300 K (sulfur reference state: ideal S2 gas), per formula unit. MET3a-1: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1 % (pyrite 300-400 K 0.9 %). The printed formation enthalpy is relative to ideal S2 gas; the model converts it to the orthorhombic-sulfur reference of the other species by adding half the formation enthalpy of S2(g) (usgs.s2_gas.formation_enthalpy)."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1300.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.sphalerite.enthalpy_increment"
+record = "substance.sphalerite"
+quantity = "enthalpy_increment"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.170, PDF p.176; SPHALERITE ZnS, cubic crystals 298.15-1300 K (sulfur reference state: ideal S2 gas); column enthalpy_increment"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 0.0, 300.0, 84.0, 400.0, 4800.0, 500.0, 9715.0, 600.0, 14772.0, 700.0, 19929.0, 800.0, 25176.0, 900.0, 30483.0, 1000.0, 35850.0, 1100.0, 41272.0, 1200.0, 46740.0, 1300.0, 52247.0]
+notes = "SPHALERITE ZnS, cubic crystals 298.15-1300 K (sulfur reference state: ideal S2 gas), per formula unit. MET3a-1: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1 % (pyrite 300-400 K 0.9 %). The printed formation enthalpy is relative to ideal S2 gas; the model converts it to the orthorhombic-sulfur reference of the other species by adding half the formation enthalpy of S2(g) (usgs.s2_gas.formation_enthalpy). enthalpy_increment = T x printed (H-H298)/T."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1300.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.zincite.formation_enthalpy"
+record = "substance.zincite"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.227, PDF p.233; ZINCITE ZnO, hexagonal crystals 298.15-1800 K; column formation_enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [-350500.0]
+notes = "ZINCITE ZnO, hexagonal crystals 298.15-1800 K, per formula unit. MET3a-1: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1 % (pyrite 300-400 K 0.9 %)."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.zincite.heat_capacity"
+record = "substance.zincite"
+quantity = "heat_capacity"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.227, PDF p.233; ZINCITE ZnO, hexagonal crystals 298.15-1800 K; column heat_capacity"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 40.42, 300.0, 40.53, 400.0, 44.56, 500.0, 46.74, 600.0, 48.22, 700.0, 49.38, 800.0, 50.37, 900.0, 51.28, 1000.0, 52.13, 1100.0, 52.94, 1200.0, 53.74, 1300.0, 54.52, 1400.0, 55.29, 1500.0, 56.06, 1600.0, 56.82, 1700.0, 57.58, 1800.0, 58.34]
+notes = "ZINCITE ZnO, hexagonal crystals 298.15-1800 K, per formula unit. MET3a-1: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1 % (pyrite 300-400 K 0.9 %)."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1800.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.zincite.entropy"
+record = "substance.zincite"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.227, PDF p.233; ZINCITE ZnO, hexagonal crystals 298.15-1800 K; column entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 43.2, 300.0, 43.45, 400.0, 55.73, 500.0, 65.93, 600.0, 74.59, 700.0, 82.11, 800.0, 88.77, 900.0, 94.76, 1000.0, 100.2, 1100.0, 105.21, 1200.0, 109.85, 1300.0, 114.18, 1400.0, 118.25, 1500.0, 122.09, 1600.0, 125.74, 1700.0, 129.2, 1800.0, 132.52]
+notes = "ZINCITE ZnO, hexagonal crystals 298.15-1800 K, per formula unit. MET3a-1: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1 % (pyrite 300-400 K 0.9 %)."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1800.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.zincite.enthalpy_increment"
+record = "substance.zincite"
+quantity = "enthalpy_increment"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.227, PDF p.233; ZINCITE ZnO, hexagonal crystals 298.15-1800 K; column enthalpy_increment"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 0.0, 300.0, 75.0, 400.0, 4356.0, 500.0, 8930.0, 600.0, 13680.0, 700.0, 18564.0, 800.0, 23552.0, 900.0, 28629.0, 1000.0, 33800.0, 1100.0, 39061.0, 1200.0, 44388.0, 1300.0, 49803.0, 1400.0, 55300.0, 1500.0, 60855.0, 1600.0, 66512.0, 1700.0, 72233.0, 1800.0, 78030.0]
+notes = "ZINCITE ZnO, hexagonal crystals 298.15-1800 K, per formula unit. MET3a-1: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1 % (pyrite 300-400 K 0.9 %). enthalpy_increment = T x printed (H-H298)/T."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1800.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.sulfur_dioxide.formation_enthalpy"
+record = "species.legacy_055"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.211, PDF p.217; SULFUR DIOXIDE SO2, ideal gas at 1 bar, 298.15-1800 K printed here (table to 2500 K); column formation_enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [-296800.0]
+notes = "SULFUR DIOXIDE SO2, ideal gas at 1 bar, 298.15-1800 K printed here (table to 2500 K), per formula unit. MET3a-1: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1 % (pyrite 300-400 K 0.9 %)."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.sulfur_dioxide.heat_capacity"
+record = "species.legacy_055"
+quantity = "heat_capacity"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.211, PDF p.217; SULFUR DIOXIDE SO2, ideal gas at 1 bar, 298.15-1800 K printed here (table to 2500 K); column heat_capacity"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 39.85, 300.0, 39.92, 400.0, 43.48, 500.0, 46.53, 600.0, 48.92, 700.0, 50.78, 800.0, 52.23, 900.0, 53.38, 1000.0, 54.29, 1100.0, 55.01, 1200.0, 55.6, 1300.0, 56.07, 1400.0, 56.46, 1500.0, 56.79, 1600.0, 57.06, 1700.0, 57.29, 1800.0, 57.49]
+notes = "SULFUR DIOXIDE SO2, ideal gas at 1 bar, 298.15-1800 K printed here (table to 2500 K), per formula unit. MET3a-1: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1 % (pyrite 300-400 K 0.9 %)."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1800.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.sulfur_dioxide.entropy"
+record = "species.legacy_055"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.211, PDF p.217; SULFUR DIOXIDE SO2, ideal gas at 1 bar, 298.15-1800 K printed here (table to 2500 K); column entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 248.2, 300.0, 248.45, 400.0, 260.42, 500.0, 270.47, 600.0, 279.17, 700.0, 286.86, 800.0, 293.74, 900.0, 299.96, 1000.0, 305.63, 1100.0, 310.84, 1200.0, 315.65, 1300.0, 320.12, 1400.0, 324.29, 1500.0, 328.2, 1600.0, 331.87, 1700.0, 335.34, 1800.0, 338.62]
+notes = "SULFUR DIOXIDE SO2, ideal gas at 1 bar, 298.15-1800 K printed here (table to 2500 K), per formula unit. MET3a-1: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1 % (pyrite 300-400 K 0.9 %)."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1800.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.sulfur_dioxide.enthalpy_increment"
+record = "species.legacy_055"
+quantity = "enthalpy_increment"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.211, PDF p.217; SULFUR DIOXIDE SO2, ideal gas at 1 bar, 298.15-1800 K printed here (table to 2500 K); column enthalpy_increment"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 0.0, 300.0, 75.0, 400.0, 4244.0, 500.0, 8750.0, 600.0, 13530.0, 700.0, 18515.0, 800.0, 23672.0, 900.0, 28953.0, 1000.0, 34340.0, 1100.0, 39809.0, 1200.0, 45336.0, 1300.0, 50921.0, 1400.0, 56546.0, 1500.0, 62205.0, 1600.0, 67904.0, 1700.0, 73627.0, 1800.0, 79362.0]
+notes = "SULFUR DIOXIDE SO2, ideal gas at 1 bar, 298.15-1800 K printed here (table to 2500 K), per formula unit. MET3a-1: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1 % (pyrite 300-400 K 0.9 %). enthalpy_increment = T x printed (H-H298)/T."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1800.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.pyrite.formation_enthalpy"
+record = "species.legacy_071"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.132, PDF p.138; PYRITE FeS2, cubic crystals 298.15-1000 K; column formation_enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [-171500.0]
+notes = "PYRITE FeS2, cubic crystals 298.15-1000 K, per formula unit. MET3a-1: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1 % (pyrite 300-400 K 0.9 %)."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.pyrite.heat_capacity"
+record = "species.legacy_071"
+quantity = "heat_capacity"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.132, PDF p.138; PYRITE FeS2, cubic crystals 298.15-1000 K; column heat_capacity"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 62.17, 300.0, 62.39, 400.0, 69.15, 500.0, 71.95, 600.0, 73.93, 700.0, 75.9, 800.0, 78.1, 900.0, 80.57, 1000.0, 83.29]
+notes = "PYRITE FeS2, cubic crystals 298.15-1000 K, per formula unit. MET3a-1: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1 % (pyrite 300-400 K 0.9 %)."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1000.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.pyrite.entropy"
+record = "species.legacy_071"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.132, PDF p.138; PYRITE FeS2, cubic crystals 298.15-1000 K; column entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 52.9, 300.0, 53.29, 400.0, 72.34, 500.0, 88.1, 600.0, 101.39, 700.0, 112.94, 800.0, 123.21, 900.0, 132.55, 1000.0, 141.18]
+notes = "PYRITE FeS2, cubic crystals 298.15-1000 K, per formula unit. MET3a-1: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1 % (pyrite 300-400 K 0.9 %)."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1000.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.pyrite.enthalpy_increment"
+record = "species.legacy_071"
+quantity = "enthalpy_increment"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.132, PDF p.138; PYRITE FeS2, cubic crystals 298.15-1000 K; column enthalpy_increment"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 0.0, 300.0, 114.0, 400.0, 6752.0, 500.0, 13820.0, 600.0, 21120.0, 700.0, 28609.0, 800.0, 36304.0, 900.0, 44235.0, 1000.0, 52430.0]
+notes = "PYRITE FeS2, cubic crystals 298.15-1000 K, per formula unit. MET3a-1: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1 % (pyrite 300-400 K 0.9 %). enthalpy_increment = T x printed (H-H298)/T."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1000.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.s2_gas.formation_enthalpy"
+record = "substance.disulfur_gas"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.105, PDF p.111; S2 ideal diatomic gas, 298.15 K row; column formation_enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [128600.0]
+notes = "S2 gas formation enthalpy from orthorhombic sulfur, used only to convert the sphalerite formation enthalpy to the orthorhombic-sulfur reference."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }

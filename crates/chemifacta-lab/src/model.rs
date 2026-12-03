@@ -381,6 +381,23 @@ pub enum Operation {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         flux: Option<String>,
     },
+    /// MET3a-1: roast a lead charge in air and let the reaction run with the
+    /// air shut (the roast-reaction method of a reverberatory furnace);
+    /// the bullion, the residue and the dust go to the containers named
+    /// (a product that is empty is not made).
+    FireLeadFurnace {
+        charge: String,
+        bullion: String,
+        residue: String,
+        dust: String,
+        settings: chemifacta_core::metallurgy::lead::ReverbSettings,
+    },
+    /// MET3a-1: dissolve a sample, precipitate its lead as PbSO4 and weigh
+    /// the precipitate on a balance. The sample is used up.
+    AssayLead {
+        sample: String,
+        instrument: String,
+    },
     /// MET1c: weigh a whole lot on a balance (a product after a furnace or
     /// retort run). Only the reading is produced; the lot is unchanged.
     WeighLot {

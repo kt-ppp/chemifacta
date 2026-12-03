@@ -30,8 +30,9 @@ pub const RECOVERY: f64 = 0.82608;
 /// Copper share of the cement copper, the reference day's (1.2289 / 2.4699)
 /// [推算].
 pub const CEMENT_CU_PURITY: f64 = 0.49753;
-/// The note printed with the comparison (the coordinator's wording).
-pub const NOTE: &str = "硫酸と鉄くずは、都市の市場で買ったときの値段で数えています。";
+/// The note printed with the comparison: a text key; the coordinator's
+/// wording is in `game/text/ja.csv`.
+pub const NOTE: &str = "location_study.wet_copper.note";
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct CopperSource {
