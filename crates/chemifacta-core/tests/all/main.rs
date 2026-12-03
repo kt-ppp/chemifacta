@@ -33,6 +33,7 @@ mod hp1f_coal_gas;
 mod ledger;
 mod met2a_copper_wet;
 mod met3a_lead;
+mod met3b_silver;
 mod metallurgy;
 mod org1b_organic;
 mod org1c_still;

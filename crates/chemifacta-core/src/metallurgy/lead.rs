@@ -235,6 +235,47 @@ impl LeadThermo {
         Ok(self.point(sub, kelvin)?.0)
     }
 
+    /// MET3b-1: the melting point (K) and the heat of fusion (J/mol) of lead,
+    /// from the two printed rows at the melting point (USGS B2131: the crystal
+    /// and the liquid row at 600.6 K differ by the heat of fusion).
+    pub fn lead_fusion(&self) -> Result<(f64, f64), Error> {
+        let d = &self.own[&LeadSpecies::Lead];
+        let tm = d
+            .first_junction()
+            .ok_or(Error::Data("lead has no liquid rows".into()))?;
+        let solid = evaluate_data(d, tm, true)?;
+        let liquid = evaluate_data(d, tm, false)?;
+        Ok((tm, liquid.enthalpy_j_per_mol - solid.enthalpy_j_per_mol))
+    }
+
+    /// MET3b-1: the enthalpy of a lead-system species on its crystal rows
+    /// (`liquid` false) or its liquid rows (true) at `kelvin`, J/mol. The
+    /// liquid rows start at the melting point.
+    pub fn enthalpy_on_branch(
+        &self,
+        s: LeadSpecies,
+        kelvin: f64,
+        liquid: bool,
+    ) -> Result<f64, Error> {
+        Ok(evaluate_data(&self.own[&s], kelvin, !liquid)?.enthalpy_j_per_mol)
+    }
+
+    /// MET3b-1: the heat capacity of a lead-system species at `kelvin` on its
+    /// crystal rows (`liquid` false) or its liquid rows, J/(mol K).
+    pub fn heat_capacity_on_branch(
+        &self,
+        s: LeadSpecies,
+        kelvin: f64,
+        liquid: bool,
+    ) -> Result<f64, Error> {
+        Ok(evaluate_data(&self.own[&s], kelvin, !liquid)?.heat_capacity_j_per_mol_k)
+    }
+
+    /// MET3b-1: the absolute enthalpy of one of the base (MET1) species, J/mol.
+    pub fn base_enthalpy(&self, s: Species, kelvin: f64) -> Result<f64, Error> {
+        self.enthalpy(Sub::Base(s), kelvin)
+    }
+
     /// Gibbs energy at 1 bar, J/mol.
     fn gibbs(&self, sub: Sub, kelvin: f64) -> Result<f64, Error> {
         let (h, s) = self.point(sub, kelvin)?;

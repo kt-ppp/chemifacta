@@ -132,6 +132,66 @@ source = "project-candidates"
 description = "Fine solid carried out of a lead furnace with the draft (MET3a-1). The lot carries its own component amounts; its lead and silver are kept as a loss."
 components = ["substance.lead_oxide", "substance.anglesite", "substance.galena", "substance.zincite", "substance.sphalerite", "species.legacy_072", "substance.quartz", "substance.silver"]
 
+[[records]]
+id = "material.silver_dore"
+name = "silver dore"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Silver left on a cupellation hearth (MET3b-1): silver with whatever lead the air has not yet oxidised. The lot carries its own component amounts."
+components = ["substance.silver", "substance.lead"]
+
+[[records]]
+id = "material.litharge"
+name = "litharge"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Lead oxide that ran off a cupellation hearth (MET3b-1), with the drops of silver it carried. The lot carries its own component amounts."
+components = ["substance.lead_oxide", "substance.silver"]
+
+[[records]]
+id = "material.cupel_hearth_lead"
+name = "lead of a cupel hearth"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "The litharge a cupellation hearth took up (MET3b-1), with its silver; the hearth material itself is not modelled. The lot carries its own component amounts."
+components = ["substance.lead_oxide", "substance.silver"]
+
+[[records]]
+id = "material.lead_skimmings"
+name = "lead skimmings"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "The lead oxide skimmed from a Pattinson pot (MET3b-1). The lot carries its own component amounts."
+components = ["substance.lead_oxide"]
+
+[[records]]
+id = "material.litharge_reduction_residue"
+name = "litharge reduction residue"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "What stays in the furnace after litharge is reduced with carbon (MET3b-1): unreduced lead oxide, drops of lead and silver, carbon in excess and the fuel's ash. The lot carries its own component amounts."
+components = ["substance.lead_oxide", "substance.lead", "substance.silver", "species.legacy_056"]
+
 [[sources]]
 id = "hofman-1918"
 citation = "Hofman, H.O. (1918), Metallurgy of Lead, New York: McGraw-Hill Book Company (SO2 equilibrium pressures of the roast-reaction reactions after Schenck and Rassbach, Berichte der Deutschen Chemischen Gesellschaft 1907 40:2185, 2947 and 1908 41:2917)"
