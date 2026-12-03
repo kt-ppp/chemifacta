@@ -4,7 +4,7 @@ extends SceneTree
 ## - Commercial explosive orders (`黒色火薬` / `ダイナマイト`) & `regional_inventory`
 ## - Mine blasting (`発破の火薬`), rate multiplier & missing-explosive fallback
 ## - Research notebook `事故の記録` 9-column table
-## When passed an output directory argument, saves 7 `acid2e-*.png` screenshots.
+## When passed an output directory argument, saves 7 `acid2e-*.png` screenshots and 2 `txt3-*.png` ones (the mine on a day without powder, the incident log after the safeguards are fitted).
 const Fixture = preload("res://tests/m14_fixture.gd")
 const W2 = preload("res://tests/w2_fixture.gd")
 var checks := 0
@@ -121,7 +121,7 @@ func _find_far_land(session: RefCounted, reg: int, city: Vector2) -> Vector2:
 
 func finish() -> void:
 	if not output.is_empty() and DisplayServer.get_name() != "headless":
-		check(shots.size() == 7, "seven ACID2e screenshots (%d)" % shots.size())
+		check(shots.size() == 9, "nine ACID2e/TXT3 screenshots (%d)" % shots.size())
 	print("CHECKER ACID2E checks=%d failures=%d" % [checks, failures])
 	if failures == 0:
 		print("ACID2E PASS")
@@ -214,13 +214,24 @@ func run() -> void:
 	check(_choose(ex_opt, "dynamite"), "choose dynamite")
 	ex_opt.item_selected.emit(ex_opt.selected)
 	await settle()
+	# TXT3: before a day without powder, the rate is the blasting one (「火薬なしの …倍」).
+	var eff_lbl := mine_panel.find_child("MineExplosiveEfficiency", true, false) as Label
+	var mine_row: Dictionary = session.call("mines_in", region.session, 1).get("mines", [{}])[0]
+	var mult := float(mine_row.get("explosive_multiplier", 1.0))
+	check(mult > 1.0 and not bool(mine_row.get("missing_explosive", true)), "dynamite multiplies the rate before a stockout: " + str(mine_row))
+	check(eff_lbl != null and eff_lbl.visible and eff_lbl.text == TranslationServer.translate("mine.explosive.efficiency") % ["%.2f" % float(mine_row.t_per_person_day), "%.2f" % mult], "efficiency line before a day without powder: " + (eff_lbl.text if eff_lbl != null else "-"))
 	check(sandbox.advance_days(1).get("ok", false), "advance 1 day for mine stockout")
 	view.refresh()
 	await settle()
+	# TXT3: on the day with no powder the line says what powder would give.
+	var plain_row: Dictionary = session.call("mines_in", region.session, 1).get("mines", [{}])[0]
+	check(bool(plain_row.get("missing_explosive", false)) and is_equal_approx(float(plain_row.t_per_person_day) * mult, float(mine_row.t_per_person_day)), "the day without powder shows the plain rate: " + str(plain_row))
+	check(eff_lbl.text == TranslationServer.translate("mine.explosive.efficiency_missing") % ["%.2f" % float(plain_row.t_per_person_day), "%.2f" % mult], "efficiency line on a day without powder: " + eff_lbl.text)
 	var missing_lbl := mine_panel.find_child("MineExplosiveMissing", true, false) as Label
 	check(missing_lbl.visible and missing_lbl.text == TranslationServer.translate("mine.explosive.missing"), "missing explosive line shown: " + missing_lbl.text)
 	await scroll_top_to(mine_panel)
 	await shot("acid2e-mine.png")
+	await shot("txt3-mine-no-powder.png")
 	clean(view, "region-mine")
 
 	# 3. Regional inventory: explosive orders, magazine details, safeguard retrofit.
@@ -303,7 +314,24 @@ func run() -> void:
 	var inc_text := visible_text(view)
 	for key in ["incident_log.title", "incident_log.col_cause", "incident_log.col_lost", "incident_log.col_damage", "incident_log.col_nearby", "incident_log.col_compensation", "incident_log.col_release", "incident_log.col_advice"]:
 		check(inc_text.contains(TranslationServer.translate(key)), "incident table header has " + key)
+	var lightning_line := TranslationServer.translate("incident_log.advice.lightning_conductor")
+	var mound_line := TranslationServer.translate("incident_log.advice.earth_mound")
+	var separate_line := TranslationServer.translate("incident_log.advice.separate_storage")
+	check(inc_text.contains(lightning_line) and inc_text.contains(mound_line) and inc_text.contains(separate_line), "the log advises the safeguards the magazine has not got")
 	await shot("acid2e-incidents.png")
 	clean(view, "research_notebook-incidents")
+
+	# TXT3: once the lightning conductor and the earth mound are fitted, the
+	# log no longer advises them; the separate storage is still advised.
+	check(session.call("add_magazine_lightning_in", region.session, 1, mag_id).get("ok", false), "lightning conductor fitted")
+	check(session.call("add_magazine_mound_in", region.session, 1, mag_id).get("ok", false), "earth mound fitted")
+	var inc_after: Array = session.call("incidents_in", region.session).get("incidents", [])
+	check(inc_after.size() == 1 and not (inc_after[0].advice as Array).has("lightning_conductor") and not (inc_after[0].advice as Array).has("earth_mound") and (inc_after[0].advice as Array).has("separate_storage"), "the view keeps only the safeguards not fitted: " + str(inc_after))
+	open_inc.pressed.emit()
+	await settle()
+	inc_text = visible_text(view)
+	check(not inc_text.contains(lightning_line) and not inc_text.contains(mound_line) and inc_text.contains(separate_line), "the log advises only the separate storage now: " + inc_text)
+	await shot("txt3-incidents-advice.png")
+	clean(view, "research_notebook-incidents-after-fit")
 
 	finish()

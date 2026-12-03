@@ -4622,6 +4622,7 @@ mine.explosive.title,発破の火薬
 mine.explosive.none,使わない
 mine.explosive.usage,火薬 %s kg/日
 mine.explosive.efficiency,1 人 1 日に掘る量 %s t（火薬なしの %s 倍）
+mine.explosive.efficiency_missing,1 人 1 日に掘る量 %s t（火薬を使えば %s 倍）
 mine.explosive.missing,火薬がないため、火薬を使わずに掘っています。
 works.refinery.note_stock_fire,ナフサと灯油の在庫が多いほど、火災の危険が高くなります。
 works.reason.damaged,事故で壊れたため、止まっています。

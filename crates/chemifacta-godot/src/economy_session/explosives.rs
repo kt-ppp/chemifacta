@@ -119,11 +119,16 @@ pub(super) fn orders_view(industry: &RegionalIndustry) -> Value {
 pub(super) fn incidents_view(planet: &World) -> Value {
     // A region's industry counts days from its own start; the screens show the
     // planet's day. The offset is the same for every record of a region.
-    let mut rows: Vec<(u64, u32, &works::IncidentRecord)> = Vec::new();
+    let mut rows: Vec<(u64, u32, &works::IncidentRecord, Vec<works::IncidentAdvice>)> = Vec::new();
     for (&n, state) in planet.regions() {
         let offset = planet.today().saturating_sub(state.industry().day());
         for rec in state.industry().incidents() {
-            rows.push((rec.day + offset, n, rec));
+            rows.push((
+                rec.day + offset,
+                n,
+                rec,
+                state.industry().outstanding_advice(rec),
+            ));
         }
     }
     rows.sort_by(|a, b| {
@@ -133,7 +138,7 @@ pub(super) fn incidents_view(planet: &World) -> Value {
     });
     let out: Vec<Value> = rows
         .into_iter()
-        .map(|(day, region, rec)| {
+        .map(|(day, region, rec, advice)| {
             json!({
                 "day": day,
                 "region": region,
@@ -148,7 +153,7 @@ pub(super) fn incidents_view(planet: &World) -> Value {
                 "air_emitted_kg": rec.air_emitted_kg,
                 "land_emitted_kg": rec.land_emitted_kg,
                 "river_emitted_kg": rec.river_emitted_kg,
-                "advice": rec.advice.iter().map(|a| a.code()).collect::<Vec<_>>(),
+                "advice": advice.iter().map(|a| a.code()).collect::<Vec<_>>(),
             })
         })
         .collect();

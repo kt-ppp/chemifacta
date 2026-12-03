@@ -329,6 +329,17 @@ fn deterministic_magazine_accident_triggers_repairs_and_filters_advice() {
     assert!(inc.advice.contains(&IncidentAdvice::SeparateStorage));
     assert!(inc.advice.contains(&IncidentAdvice::UseMasonry));
 
+    // TXT3: while nothing is installed, the log still offers every safeguard.
+    let before = industry.outstanding_advice(inc);
+    for a in [
+        IncidentAdvice::InstallLightningConductor,
+        IncidentAdvice::BuildEarthMound,
+        IncidentAdvice::SeparateStorage,
+        IncidentAdvice::UseMasonry,
+    ] {
+        assert!(before.contains(&a), "{a:?} offered before it is installed");
+    }
+
     // Magazine is now stopped due to damage.
     let w = &industry.works()[&mag_id];
     assert_eq!(w.reason, Some(WorksReason::Damaged));
@@ -353,6 +364,17 @@ fn deterministic_magazine_accident_triggers_repairs_and_filters_advice() {
         .unwrap();
     assert_eq!(l_cost, settings.magazine.lightning_conductor_silver);
     assert_eq!(m_cost, settings.magazine.earth_mound_silver);
+    // TXT3: only the safeguards not yet installed are still advised; the
+    // record itself is unchanged.
+    let after = industry.outstanding_advice(inc);
+    assert!(!after.contains(&IncidentAdvice::InstallLightningConductor));
+    assert!(!after.contains(&IncidentAdvice::BuildEarthMound));
+    assert!(after.contains(&IncidentAdvice::SeparateStorage));
+    assert!(after.contains(&IncidentAdvice::UseMasonry));
+    assert!(
+        inc.advice
+            .contains(&IncidentAdvice::InstallLightningConductor)
+    );
 
     industry.advance_day(&mut region, &mut economy).unwrap();
     assert_eq!(

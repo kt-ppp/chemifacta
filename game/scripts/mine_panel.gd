@@ -341,7 +341,8 @@ func _render_mine() -> void:
 	explosive_usage_line.visible = ex_code != "none"
 	explosive_usage_line.text = tr("mine.explosive.usage") % Bar.mass_number(ex_kg)
 	explosive_efficiency_line.visible = ex_code != "none"
-	explosive_efficiency_line.text = tr("mine.explosive.efficiency") % ["%.2f" % float(mine.get("t_per_person_day", 0.0)), "%.2f" % float(mine.get("explosive_multiplier", 1.0))]
+	# TXT3: on a day with no powder the rate is the plain one: 「火薬を使えば …倍」.
+	explosive_efficiency_line.text = tr("mine.explosive.efficiency_missing" if bool(mine.get("missing_explosive", false)) else "mine.explosive.efficiency") % ["%.2f" % float(mine.get("t_per_person_day", 0.0)), "%.2f" % float(mine.get("explosive_multiplier", 1.0))]
 	missing_explosive_line.visible = bool(mine.get("missing_explosive", false))
 	var repair_cost: Variant = mine.get("repair_silver")
 	repair_button.visible = mine.get("damaged") != null and repair_cost != null
