@@ -96,6 +96,10 @@ fn complete_names_bindings_permissions_and_unchanged_models() {
                 // vol. III pp.351-352, checked against their page images
                 // (docs/process/HP1f-2.md).
                 "ict-vol3-1928-air-vle",
+                // HP1f-2b: C2H4, C2H6 and H2S critical points, vapour
+                // pressures and aqueous Henry constants of ICT vol. III
+                // (docs/process/HP1f-2.md).
+                "ict-vol3-1928-coke-oven",
                 // POLY1e: the washing loss of crude rubber (Pearson 1899),
                 // the United States rubber boot industry of 1900 (census)
                 // and the hard rubber business (Simpson 1900), checked

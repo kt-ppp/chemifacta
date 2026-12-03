@@ -28,6 +28,9 @@ pub mod air_params;
 pub mod air_separation;
 pub mod coal_gas;
 pub mod coal_plant;
+pub mod coke_oven;
+pub mod coke_oven_eos;
+pub mod coke_oven_params;
 pub mod compression;
 pub mod eos;
 pub mod params;
@@ -67,10 +70,14 @@ pub enum Gas {
     /// HP1f: coal synthesis gas.
     CarbonMonoxide,
     Methane,
+    /// HP1f-2b: coke-oven gas.
+    Ethylene,
+    Ethane,
+    HydrogenSulfide,
 }
 
 impl Gas {
-    pub const ALL: [Gas; 9] = [
+    pub const ALL: [Gas; 12] = [
         Gas::Hydrogen,
         Gas::Nitrogen,
         Gas::Argon,
@@ -80,6 +87,9 @@ impl Gas {
         Gas::CarbonDioxide,
         Gas::CarbonMonoxide,
         Gas::Methane,
+        Gas::Ethylene,
+        Gas::Ethane,
+        Gas::HydrogenSulfide,
     ];
 
     pub fn formula(self) -> &'static str {
@@ -93,6 +103,9 @@ impl Gas {
             Gas::CarbonDioxide => "CO2",
             Gas::CarbonMonoxide => "CO",
             Gas::Methane => "CH4",
+            Gas::Ethylene => "C2H4",
+            Gas::Ethane => "C2H6",
+            Gas::HydrogenSulfide => "H2S",
         }
     }
 
@@ -108,6 +121,9 @@ impl Gas {
             Gas::CarbonDioxide => "species.legacy_015",
             Gas::CarbonMonoxide => "species.legacy_052",
             Gas::Methane => "substance.methane",
+            Gas::Ethylene => "substance.ethylene",
+            Gas::Ethane => "substance.ethane",
+            Gas::HydrogenSulfide => "substance.hydrogen_sulfide",
         }
     }
 }
@@ -129,6 +145,14 @@ pub struct Gases {
     pub carbon_monoxide: f64,
     #[serde(default, skip_serializing_if = "is_zero")]
     pub methane: f64,
+    /// HP1f-2b. Left out of records when zero, so earlier records keep
+    /// their bytes.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub ethylene: f64,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub ethane: f64,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub hydrogen_sulfide: f64,
 }
 
 pub(crate) fn is_zero(x: &f64) -> bool {
@@ -147,6 +171,9 @@ impl Gases {
             Gas::CarbonDioxide => self.carbon_dioxide,
             Gas::CarbonMonoxide => self.carbon_monoxide,
             Gas::Methane => self.methane,
+            Gas::Ethylene => self.ethylene,
+            Gas::Ethane => self.ethane,
+            Gas::HydrogenSulfide => self.hydrogen_sulfide,
         }
     }
 
@@ -161,6 +188,9 @@ impl Gases {
             Gas::CarbonDioxide => &mut self.carbon_dioxide,
             Gas::CarbonMonoxide => &mut self.carbon_monoxide,
             Gas::Methane => &mut self.methane,
+            Gas::Ethylene => &mut self.ethylene,
+            Gas::Ethane => &mut self.ethane,
+            Gas::HydrogenSulfide => &mut self.hydrogen_sulfide,
         }
     }
 
@@ -317,6 +347,12 @@ pub enum Refusal {
     /// HP1f-2: the double column's condenser would not be hotter than its
     /// reboiler.
     CondenserPinch,
+    /// HP1f-2b: water left in the gas would freeze in the cold box.
+    WaterFreezes,
+    /// HP1f-2b: hydrogen sulfide remains in the gas.
+    HydrogenSulfide,
+    /// HP1f-2b: ammonia remains in the gas.
+    AmmoniaLeft,
 }
 
 impl Refusal {
@@ -347,6 +383,9 @@ impl Refusal {
             Refusal::ExchangerPinch => "exchanger_pinch",
             Refusal::ExpanderWet => "expander_wet",
             Refusal::CondenserPinch => "condenser_pinch",
+            Refusal::WaterFreezes => "water_freezes",
+            Refusal::HydrogenSulfide => "hydrogen_sulfide",
+            Refusal::AmmoniaLeft => "ammonia_left",
         }
     }
 
@@ -377,6 +416,9 @@ impl Refusal {
             Refusal::ExchangerPinch,
             Refusal::ExpanderWet,
             Refusal::CondenserPinch,
+            Refusal::WaterFreezes,
+            Refusal::HydrogenSulfide,
+            Refusal::AmmoniaLeft,
         ]
         .into_iter()
         .find(|r| r.code() == code)

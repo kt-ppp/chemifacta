@@ -244,3 +244,95 @@ HP1f-1 のセーブ（石炭ガス実験台）を main の元のコミットで�
 - 世界のセーブ（惑星）は、台帳の内容のハッシュを含むので、台帳に項目を足した今回も値が変わる。これは過去の追加と同じ性質で、2a は世界の保存形式・計算経路を触っていない（確認は世界のセーブの一時試験までは行っていない）[未確認]。
 - Godot の保存ファイルは、新しい欄 `air` を偽のとき書き出さないので、旧い保存ファイルの読み込みと書き出しは変わらない。
 - 一時の試験と worktree は削除した。
+
+---
+
+## 10. HP1f-2b 実装の記録（コークス炉ガスの低温分離）
+
+HP1f-2a（9 章）と同じ構成で、中核・実験台・Godot 境界までを実装した。工場・市場への展開は HP1f-2.1、画面の日本語文言は HP1f-2.2 に分ける。
+
+### 10.1 作ったもの
+
+| 層 | 変更・追加 | 内容 |
+|---|---|---|
+| 台帳・定数 | `data/ledger/hp1f2b.toml`, `data/hp/hp1f2b.toml`, `crates/chemifacta-core/src/ledger/packs.rs` | `cokeoven.*` 系（出典 `ict-vol3-1928-coke-oven`・NASA/TP-2002-211556）と、`[calibrated]` / `[provisional]` / `[simplification]` / `[range]` を区別した定数表。既存台帳のハッシュは変えない |
+| 中核 | `crates/chemifacta-core/src/high_pressure/{mod.rs,thermo.rs,eos.rs,coal_gas.rs,air_eos.rs,coke_oven_params.rs,coke_oven_eos.rs,coke_oven.rs}` | `Gas::{Ethylene, Ethane, HydrogenSulfide}` と `Refusal::{WaterFreezes, HydrogenSulfide, AmmoniaLeft}`、11 成分 PR 状態方程式と 3 段階低温分離・加圧水洗・3 wt% アンモニア水洗 |
+| 実験台 | `crates/chemifacta-lab/src/{model.rs,high_pressure.rs,coke_oven.rs,lib.rs}` | `Operation::{CokeWaterWash, CokeAmmoniaWash, CokeSeparate}`、`MODEL_TAG = "HP1f2b-coke-oven-PR-ICT3-TOM25"`、専用備蓄と計器、`Lab::replay` の分岐、秘匿 (`amounts` 等を出さない) |
+| Godot 境界 | `crates/chemifacta-godot/src/high_pressure_session.rs` | `open_coke_bench()`、`HighPressureFile::coke_oven`、`Step::{CokeWaterWash, CokeAmmoniaWash, CokeSeparate}`、`STOCKS`・`LOT_TAGS`・`MAIN_ACTIONS` |
+| 試験 | `crates/chemifacta-core/tests/all/{ledger.rs,hp1f2_coke_oven.rs}`, `crates/chemifacta-lab/tests/all/hp1f2_coke_oven.rs`, `high_pressure_session.rs` | 物性・TOM25 流路・元素・熱収支・決定論・断り・アンモニア合成連携・秘匿・再実行 |
+
+### 10.2 気液平衡の調査とモデルの概要
+
+- **基礎データ**：
+  - **NASA/TP-2002-211556**（`GOV_PUBLIC_USE_PERMITTED`）：`C2H4`（`+52500.0` J/mol）、`C2H6`（`-83851.544` J/mol）、`H2S`（`-20600.0` J/mol）の 298.15 K 生成エンタルピーと NASA-9 係数を収録した。
+  - **ICT Vol. III (1928)**（米国パブリックドメイン）：`C2H4`・`C2H6`・`H2S` の臨界点（p.248）、蒸気圧表（pp.228-231）、水溶液ヘンリー定数（pp.259-261）を確認した（ICT p.259 の `H2S` 表見出しは `10^-6 x K` の誤植があるが直上本文 `4.168 x 10^5` mmHg と `203180.0..413800.0` mmHg で整合する）。
+  - **USBM B510 (1934)**：`usbm-b510-390` のコークス炉ガス組成と H2S 含有量（`110.0 grains/100 ft3`）を原料ガス基準に用いた。
+- **水素系の気液平衡（公有実測の探索結果）**：
+  - NBS Technical Note 108（H2–CO）・NBS Technical Note 110（H2–N2）を取り寄せて確認したが、いずれも Freeth & Verschoyle (1931、米国著作権 2027-01-01 まで保護)・Ruhemann & Zinn (1937)・Akers & Eubanks (1960) 等の第三者文献の編集表であり、H2–CH4 を含め、自由に再収録できる一次の実測気液平衡データが見つからなかった。
+  - 方針に従い、PR 状態方程式の二成分相互作用係数 `kij_hydrogen_nitrogen = 0.0`、`kij_hydrogen_methane = 0.0`、`kij_hydrogen_carbon_monoxide = 0.0` を **`[暫定]`（`[provisional]`）** として明記した（HP1f-2 設計回答のとおり、勝手な適合・捏造は行わない）。
+- **TOM25 低温分離流路と窒素凝固下限**：
+  - 前処理：25 atm 加圧水洗（CO2・一部 H2S 除去、Kremser 多段吸収）→ 3 wt% アンモニア水洗（H2S と残 CO2 除去）→ 苛性ソーダ乾燥（水・残痕除去）。
+  - 低温部（既定 `25 atm`）：第一段エチレン冷却段（既定 `-110 °C`）→ 第二段メタン冷却段（既定 `-180 °C`）→ 液体窒素洗浄塔（`8` 段、既定 `-205 °C`、`68.15 K`）＋任意の H2 Claude 膨張機（`expand_hydrogen`）。
+  - TOM25 略図の `-220 °C` は窒素の三重点 `63.15 K`（`-210 °C`）を下回って固体化する領域に入るため、`-205 °C`（`68.15 K`）を標準条件とし、`63.5 K` 未満は凍結側として断る（`TemperatureRange`）。`-205 °C`・25 atm・8 段の多段吸収で、製品水素は合成許容の CO 200 ppm 未満・純度約 97.3%・回収率 > 98% を満たす。
+
+### 10.3 暫定・簡略化・有効範囲の一覧
+
+- **暫定 (`[provisional]`)**：
+  - `kij_hydrogen_nitrogen = 0.0`、`kij_hydrogen_methane = 0.0`、`kij_hydrogen_carbon_monoxide = 0.0`（公有一次データ未発見のため 0.0 置き）。
+  - 所要時間（`timing`）・動力換算係数・小規模実験台向けの最小流量 `minimum_flow_mol_s = 0.001` mol/s（後工程で実機条件に合わせて見直す余地あり）。
+- **簡略化 (`[simplification]`)**：
+  - 前処理後の微量凍結成分（`H2O <= 50 ppm`, `CO2 / H2S <= 10 ppm` 以下の残分）は熱交換器表面へ捕捉（`Separated.trapped_impurities`）し、解氷排気として大気交換へ計上して元素収支を `1e-8` 以内で閉じる。
+  - `2b` では工場設備や市場売却は持たず、H2・CH4・尾ガス・C2H4 留分はすべて実験台のガスホルダに保つ（炉送り・倉庫送りは HP1f-2.1）。
+
+### 10.4 モデルの限界
+
+- 公有一次の低温高圧気液平衡データが揃うまで、`H2–CO / N2 / CH4` の相対揮発度・CO 漏れ率と `kij` に依存する数値は暫定扱いとなる。
+- ベンゾール・BTX・重質タールの前処理（油洗）は未導入で、USBM B510 の主要無機・軽質炭化水素 11 成分に絞っている。
+- 窒素の融点（`63.15 K`）付近やそれ以下の固液平衡は扱わない。
+
+### 10.5 画面向けの鍵一覧（HP1f-2.2 用、表示文言は未作成）
+
+- **セッション操作・状態鍵**：
+  - メソッド：`open_coke_bench()`
+  - 状態 JSON 鍵：`coke_oven` (`bool`)、`coal` (`bool`、`coke_oven` のとき `true`)
+- **手順（`Step` / `action` / `kind`）**：
+  - `coke_water_wash`（引数鍵：`gas`, `mol?`, `pressure_atm`, `water_kg`, `water_c`）
+  - `coke_ammonia_wash`（引数鍵：`gas`, `mol?`, `liquor_kg`, `temperature_c`）
+  - `coke_separate`（引数鍵：`gas`, `mol?`, `flow_mol_s`, `ethylene_c`, `methane_c`, `liquid_nitrogen_mol`, `wash_c`, `wash_stages`, `expand_hydrogen`, `precool`）
+- **備蓄（`STOCKS`：内部 ID → 画面タグ）**：
+  - `coke-oven-gas` → `coke_oven_gas`
+  - `coke-ammonia-water` → `ammonia_water`
+  - `coke-liquid-nitrogen` → `liquid_nitrogen`
+- **生成容器タグ（`cg-<tag>-<step>-<num>`）**：
+  - ガス：`cokewashed`, `cokesweet`, `cokeh2`, `cokec2h4`, `cokech4`, `coketail`
+  - ロット（`LOT_TAGS`）：`cokewater`, `cokespent`
+- **測定場所・計器鍵（`coke_oven.rs` ほか共用計器）**：
+  - `coke-wash-drive`, `coke-ammonia-regenerator`, `coke-ethylene-temperature`, `coke-methane-temperature`, `coke-wash-temperature`, `coke-hydrogen-out`, `coke-ethylene-out`, `coke-methane-out`, `coke-tail-out`, `coke-cold-drive`
+  - 共用計器：`hp-gas-meter`, `hp-electricity-meter`, `hp-steam-meter`, `hp-thermometer`, `hp-balance`
+- **断り鍵（`Refusal` / `refusal_code`）**：
+  - 新規断り：`Refusal::WaterFreezes`、`Refusal::HydrogenSulfide`、`Refusal::AmmoniaLeft`
+  - 既定断りの併用：`Refusal::CarbonDioxide`（`"carbon_dioxide"`）、`Refusal::ColdShort`、`Refusal::TemperatureRange`、`Refusal::PressureRange`、`Refusal::NotConverged`、重複出力 `"occupied"`、他実験台混在 `"input"`、不足 `"short"`
+
+### 10.6 検証（最終編集後の実行結果）
+
+- 書式・静的解析：`cargo fmt --all -- --check` および `cargo clippy -p chemifacta-core -p chemifacta-lab -p chemifacta-godot --all-targets -- -D warnings` がすべて警告なしで通過。
+- `chemifacta-core` (`cargo test -p chemifacta-core --test all ...`)：
+  - `hp1f2_coke_oven::` 4 passed
+  - `ledger::` 5 passed
+  - `hp1f2_air::` 14 passed
+  - `hp1f_coal_gas::` 9 passed
+- `chemifacta-lab` (`cargo test -p chemifacta-lab --test all ...`)：
+  - `hp1f2_coke_oven::` 2 passed
+  - `hp1f2_air::` 3 passed
+  - `hp1f_coal_gas::` 3 passed
+- `chemifacta-godot` (`cargo test -p chemifacta-godot --lib ...`)：
+  - `the_coke` 1 passed、`the_air` 1 passed、`the_coal` 1 passed、`refusals_have_codes` 3 passed
+
+### 10.7 古い記録（HP1b・石炭ガス・空気分離）のバイト一致検証
+
+- 基準コミット `e1f0c05`（作業開始前の `main` マージ時点）の一時 worktree を `/dev/shm` に作り、HP1b・石炭ガス・空気分離それぞれの記録と次工程実行後の記録を保存したうえで、現在の版で `Lab::replay` と次工程の実行を行い、`manifest.data_fingerprint` を含めた JSON 全体の完全バイト一致を確認した：
+  - `hp1b`：再現 `13417 B` 一致、次工程後 `16849 B` 一致
+  - `coal_gas`：再現 `20322 B` 一致、次工程後 `23719 B` 一致
+  - `air_sep`：再現 `15012 B` 一致、次工程後 `19287 B` 一致
+- `/dev/shm` の一時 worktree・一時生成物・検証用コードは確認後に削除した。
+

@@ -1239,6 +1239,46 @@ pub enum Operation {
         waste_into: String,
         carbonate_into: String,
     },
+    /// HP1f-2b: compress coke-oven gas (if below pressure) and wash with water.
+    CokeWaterWash {
+        gas: String,
+        gas_mol: f64,
+        pressure_pa: f64,
+        water: String,
+        water_kg: f64,
+        water_temperature_k: f64,
+        into: String,
+        water_into: String,
+    },
+    /// HP1f-2b: wash compressed coke-oven gas with 3 % ammonia water.
+    CokeAmmoniaWash {
+        gas: String,
+        gas_mol: f64,
+        liquor: String,
+        liquor_kg: f64,
+        temperature_k: f64,
+        into: String,
+        spent_into: String,
+    },
+    /// HP1f-2b: cryogenic separation of purified coke-oven gas (-110 C
+    /// ethylene condenser, -180 C methane condenser, liquid-nitrogen CO wash).
+    CokeSeparate {
+        gas: String,
+        gas_mol: f64,
+        flow_mol_s: f64,
+        ethylene_k: f64,
+        methane_k: f64,
+        liquid_nitrogen: String,
+        liquid_nitrogen_mol: f64,
+        wash_k: f64,
+        wash_stages: usize,
+        expand_hydrogen: bool,
+        precool: bool,
+        hydrogen_into: String,
+        ethylene_into: String,
+        methane_into: String,
+        tail_into: String,
+    },
     /// HP1b: weigh a lot on the high-pressure bench.
     HpWeighLot {
         lot: String,

@@ -232,7 +232,7 @@ impl Eos {
 }
 
 /// Real roots of z^3 + c2 z^2 + c1 z + c0 in rising order.
-fn cubic_roots(c2: f64, c1: f64, c0: f64) -> Vec<f64> {
+pub(crate) fn cubic_roots(c2: f64, c1: f64, c0: f64) -> Vec<f64> {
     let p = c1 - c2 * c2 / 3.0;
     let q = 2.0 * c2 * c2 * c2 / 27.0 - c2 * c1 / 3.0 + c0;
     let d = (q / 2.0).powi(2) + (p / 3.0).powi(3);
