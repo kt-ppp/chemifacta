@@ -101,6 +101,7 @@ fn deposits_follow_geology_and_have_finite_compositions() {
             Mineral::Pumice | Mineral::Atacamite => Geology::Volcanic,
             Mineral::Clay | Mineral::RiverSand | Mineral::Nitratine => Geology::Alluvium,
             Mineral::Borax => Geology::Evaporite,
+            Mineral::Galena => Geology::CarbonateHills,
         };
         assert_eq!(region.truth().terrain().geology_at(cell), Some(expected));
         assert!(d.grade_ppm().unwrap() > 0);

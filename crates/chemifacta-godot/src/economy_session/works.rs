@@ -2910,6 +2910,7 @@ mod tests {
             }),
             superphosphate: None,
             wet_copper: None,
+            lead_reverberatory: None,
             ammonium_sulfate: None,
             soap: None,
             power: None,
@@ -3140,6 +3141,7 @@ mod tests {
                 kiln: None,
                 superphosphate: None,
                 wet_copper: None,
+                lead_reverberatory: None,
                 ammonium_sulfate: None,
                 soap: Some(SoapRecord {
                     fuel: KilnFuel::Wood,
@@ -3187,6 +3189,7 @@ mod tests {
             lime_fuel: None,
             superphosphate: None,
             wet_copper: None,
+            lead_reverberatory: None,
             ammonium_sulfate: None,
             has_scrubber: false,
             soapworks: None,

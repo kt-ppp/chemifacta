@@ -278,3 +278,242 @@ fn the_gravimetric_assay_recovers_the_lead_of_the_ore() {
     assert!((a.pbso4_kg / (fraction * a.sample_kg) - 303.264 / 207.2).abs() < 2e-3);
     let _ = lead::ORE_RECORD;
 }
+
+// ---- MET3a-2: the lead blast furnace (operating values) ----
+
+use chemifacta_core::metallurgy::lot::species_molar_mass_formula;
+use chemifacta_core::metallurgy::{
+    lead_smelt::{SmeltValues, needs, smelt},
+    lot::Component,
+    thermo::Species,
+};
+use std::collections::BTreeMap;
+
+fn phase_lot(material: &str, species: Species, mol: f64) -> Lot {
+    Lot::new(
+        material,
+        "test-flux",
+        vec![Component::Phase { species, mol }],
+    )
+}
+
+/// Charge the furnace with `kg` of the ore and exactly the flux and coke the
+/// slag needs.
+fn charge(sample: &str, kg: f64, e: &ElementTable) -> (Lot, Lot, Lot, Lot) {
+    let ore = ore_lot(sample, kg, e).unwrap();
+    let v = SmeltValues::bundled().unwrap();
+    let n = needs(&ore, &v, e).unwrap();
+    (
+        ore,
+        phase_lot("material.hematite_ore", Species::Hematite, n.hematite_mol),
+        phase_lot("material.limestone_ore", Species::Calcite, n.calcite_mol),
+        phase_lot("material.coke", Species::Carbon, n.coke_mol),
+    )
+}
+
+fn add_to(map: &mut BTreeMap<String, f64>, k: &str, v: f64) {
+    *map.entry(k.to_owned()).or_insert(0.0) += v;
+}
+
+/// Elements of gases given as formula -> mol.
+fn gas_elements(gas: &BTreeMap<String, f64>) -> BTreeMap<String, f64> {
+    let mut out = BTreeMap::new();
+    for (f, n) in gas {
+        match f.as_str() {
+            "SO2" => {
+                add_to(&mut out, "S", *n);
+                add_to(&mut out, "O", 2.0 * n);
+            }
+            "CO" => {
+                add_to(&mut out, "C", *n);
+                add_to(&mut out, "O", *n);
+            }
+            "CO2" => {
+                add_to(&mut out, "C", *n);
+                add_to(&mut out, "O", 2.0 * n);
+            }
+            "N2" => add_to(&mut out, "N", 2.0 * n),
+            _ => panic!("gas {f}"),
+        }
+    }
+    out
+}
+
+#[test]
+fn the_operating_values_are_bundled_and_consistent() {
+    let v = SmeltValues::bundled().unwrap();
+    assert!((v.coke_share_of_charge - 0.12).abs() < 1e-12);
+    assert!(v.lead_to_bullion >= 0.9 && v.silver_to_bullion >= 0.97);
+    assert!((v.slag_sio2_fraction + v.slag_feo_fraction + v.slag_cao_fraction - 1.0).abs() < 1e-9);
+}
+
+#[test]
+fn the_slag_composition_is_the_sourced_one() {
+    // The sourced fractions are of the base slag (SiO2, FeO, CaO); the zinc
+    // and lead oxides go to the slag on top of them (docs/process/MET3a-2.md).
+    let e = ElementTable::builtin().unwrap();
+    let (ore, hem, lime, coke) = charge("ordinary", 10.0, &e);
+    let r = smelt(
+        &ore,
+        &hem,
+        &lime,
+        &coke,
+        &SmeltValues::bundled().unwrap(),
+        &e,
+    )
+    .unwrap();
+    let mol_of = |formula: &str| {
+        r.slag
+            .components
+            .iter()
+            .filter_map(|c| match c {
+                Component::Chemical {
+                    formula: f, mol, ..
+                } if f == formula => Some(*mol),
+                _ => None,
+            })
+            .sum::<f64>()
+    };
+    let mass = |formula: &str| mol_of(formula) * species_molar_mass_formula(formula, &e).unwrap();
+    let base = mass("SiO2") + mass("FeO") + mass("CaO");
+    let frac = mass("SiO2") / base;
+    assert!(
+        (frac - 0.32).abs() < 1e-6,
+        "SiO2 share of the base slag {frac}"
+    );
+    assert!((mass("FeO") / base - 0.40).abs() < 1e-6);
+    assert!((mass("CaO") / base - 0.28).abs() < 1e-6);
+    assert!(
+        mass("ZnO") > 0.0,
+        "the ordinary ore carries zinc to the slag"
+    );
+}
+
+#[test]
+fn the_furnace_closes_every_element_with_the_blast_air() {
+    let e = ElementTable::builtin().unwrap();
+    for sample in ["concentrate", "ordinary", "zinc-pyrite"] {
+        let (ore, hem, lime, coke) = charge(sample, 10.0, &e);
+        let r = smelt(
+            &ore,
+            &hem,
+            &lime,
+            &coke,
+            &SmeltValues::bundled().unwrap(),
+            &e,
+        )
+        .unwrap();
+        let mut before = BTreeMap::new();
+        for lot in [&ore, &hem, &lime, &coke] {
+            for (el, n) in lot.element_mol(&e).unwrap() {
+                add_to(&mut before, &el, n);
+            }
+        }
+        add_to(&mut before, "O", 2.0 * r.air_o2_mol);
+        add_to(&mut before, "N", 2.0 * r.air_o2_mol * 79.0 / 21.0);
+        let mut after = BTreeMap::new();
+        for lot in [&r.bullion, &r.slag, &r.dust] {
+            for (el, n) in lot.element_mol(&e).unwrap() {
+                add_to(&mut after, &el, n);
+            }
+        }
+        for (el, n) in gas_elements(&r.gas_mol) {
+            add_to(&mut after, &el, n);
+        }
+        for el in before.keys().chain(after.keys()) {
+            let (x, y) = (
+                before.get(el).copied().unwrap_or(0.0),
+                after.get(el).copied().unwrap_or(0.0),
+            );
+            assert!(
+                (x - y).abs() <= 1e-9 * (1.0 + x.abs()),
+                "{sample} {el}: in {x} out {y}"
+            );
+        }
+        assert!(r.air_o2_mol > 0.0);
+    }
+}
+
+#[test]
+fn lead_and_silver_go_where_the_source_puts_them() {
+    let e = ElementTable::builtin().unwrap();
+    let (ore, hem, lime, coke) = charge("concentrate", 10.0, &e);
+    let v = SmeltValues::bundled().unwrap();
+    let r = smelt(&ore, &hem, &lime, &coke, &v, &e).unwrap();
+    assert!((r.lead_recovery - v.lead_to_bullion).abs() < 1e-12);
+    assert!((r.silver_recovery - v.silver_to_bullion).abs() < 1e-12);
+    // The bullion keeps its silver: it is a lot, not a payment.
+    assert!(
+        r.bullion
+            .components
+            .iter()
+            .any(|c| matches!(c, Component::Chemical { formula, .. } if formula == "Ag"))
+    );
+    assert!(!r.heat_evaluated);
+}
+
+#[test]
+fn coke_is_the_sourced_share_of_the_charge() {
+    let e = ElementTable::builtin().unwrap();
+    let (ore, hem, lime, coke) = charge("ordinary", 10.0, &e);
+    let charge_kg = ore.mass_kg(&e).unwrap() + hem.mass_kg(&e).unwrap() + lime.mass_kg(&e).unwrap();
+    let coke_kg = coke.mass_kg(&e).unwrap();
+    assert!((coke_kg / charge_kg - 0.12).abs() < 1e-9);
+}
+
+#[test]
+fn a_flux_that_does_not_match_the_charge_is_refused() {
+    let e = ElementTable::builtin().unwrap();
+    let (ore, hem, lime, coke) = charge("ordinary", 10.0, &e);
+    let v = SmeltValues::bundled().unwrap();
+    let wrong = phase_lot(
+        "material.hematite_ore",
+        Species::Hematite,
+        2.0 * hem.phase_mol(Species::Hematite) + 1.0,
+    );
+    assert!(smelt(&ore, &wrong, &lime, &coke, &v, &e).is_err());
+}
+
+#[test]
+fn a_zinc_ore_adds_zinc_to_the_slag_and_nothing_else_breaks() {
+    let e = ElementTable::builtin().unwrap();
+    let (ore, hem, lime, coke) = charge("zinc-pyrite", 10.0, &e);
+    let r = smelt(
+        &ore,
+        &hem,
+        &lime,
+        &coke,
+        &SmeltValues::bundled().unwrap(),
+        &e,
+    )
+    .unwrap();
+    assert!(
+        r.slag
+            .components
+            .iter()
+            .any(|c| matches!(c, Component::Chemical { formula, .. } if formula == "ZnO"))
+    );
+    assert!(r.gas_mol.contains_key("SO2"));
+}
+
+#[test]
+fn the_smelting_is_deterministic() {
+    let e = ElementTable::builtin().unwrap();
+    let v = SmeltValues::bundled().unwrap();
+    let (ore, hem, lime, coke) = charge("ordinary", 7.0, &e);
+    let a = smelt(&ore, &hem, &lime, &coke, &v, &e).unwrap();
+    let b = smelt(&ore, &hem, &lime, &coke, &v, &e).unwrap();
+    assert_eq!(a, b);
+}
+
+#[test]
+fn an_unknown_component_is_refused() {
+    let e = ElementTable::builtin().unwrap();
+    let (mut ore, hem, lime, coke) = charge("ordinary", 5.0, &e);
+    ore.components.push(Component::Unresolved {
+        record: "material.mystery".into(),
+        mass_kg: 0.1,
+    });
+    assert!(needs(&ore, &SmeltValues::bundled().unwrap(), &e).is_err());
+    let _ = (hem, lime, coke);
+}

@@ -211,3 +211,21 @@ iron_excess = 1.2
 water_kg_per_kg_ore = 4.0
 # The tank's temperature for the day, K (35 C) [provisional].
 temperature_k = 308.15
+
+# MET3a-2 (docs/process/MET3a-2.md): the lead reverberatory works (反射炉). The crew and the
+# construction take the wet copper works' form, with provisional values (no sourced figure).
+[lead_reverberatory_works]
+t_per_person_day = 0.5
+plant_silver_per_t_per_day = 60000
+
+# The roast-reaction batch's settings of the works, inside the core model's ranges:
+# roast 850 K (773.15-900), air 1.0 of the sulfide oxygen (0-1.5), reaction 1000 K
+# (800-1200) with the furnace gas at 0.05 bar SO2 (0.001-0.5). Holds: 2 h roast,
+# 1 h reaction [all provisional].
+[lead_reverberatory]
+roast_k = 850.0
+air_ratio = 1.0
+roast_hold_s = 7200.0
+react_k = 1000.0
+so2_bar = 0.05
+react_hold_s = 3600.0

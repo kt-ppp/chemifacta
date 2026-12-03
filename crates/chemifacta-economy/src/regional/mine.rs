@@ -293,6 +293,7 @@ pub fn lot_supported(mineral: Mineral) -> bool {
             | Mineral::Limestone
             | Mineral::RiverSand
             | Mineral::Atacamite
+            | Mineral::Galena
     )
 }
 /// The dug ore as a composition-preserving lot. Coal takes the deposit's
@@ -335,6 +336,9 @@ pub fn ore_lot(
         // MET2a-2: the copper oxide ore as dug (the lump; grinding is the wet
         // works' step) [simplification].
         Mineral::Atacamite => "material.atacamite_ore_lump",
+        // MET3a-2: the galena ore as dug (the lump; the blast furnace takes it
+        // as it is) [simplification].
+        Mineral::Galena => "material.galena_ore",
         _ => return Err(error("no composition-preserving lot for this mineral")),
     };
     let mut components = Vec::new();
@@ -360,6 +364,26 @@ pub fn ore_lot(
                 mol: g / chemifacta_core::metallurgy::lot::species_molar_mass_formula(
                     "Cu2Cl(OH)3",
                     &elements,
+                )
+                .map_err(error)?,
+            },
+            // MET3a-2: galena and its trace of silver sulfide (ledger substances
+            // of MET3a-1; the molar masses only).
+            chemifacta_world::Substance::Galena => Component::Chemical {
+                record: "substance.galena".into(),
+                formula: "PbS".into(),
+                phase: "s".into(),
+                mol: g / chemifacta_core::metallurgy::lot::species_molar_mass_formula(
+                    "PbS", &elements,
+                )
+                .map_err(error)?,
+            },
+            chemifacta_world::Substance::SilverSulfide => Component::Chemical {
+                record: "substance.silver_sulfide".into(),
+                formula: "Ag2S".into(),
+                phase: "s".into(),
+                mol: g / chemifacta_core::metallurgy::lot::species_molar_mass_formula(
+                    "Ag2S", &elements,
                 )
                 .map_err(error)?,
             },
@@ -500,7 +524,7 @@ pub fn seam_lots(
 pub fn lots_only(mineral: Mineral) -> bool {
     matches!(
         mineral,
-        Mineral::Hematite | Mineral::RiverSand | Mineral::Atacamite
+        Mineral::Hematite | Mineral::RiverSand | Mineral::Atacamite | Mineral::Galena
     )
 }
 /// The feed material (and freight cargo) of a mineral's principal
@@ -530,7 +554,10 @@ pub fn mining_method(mineral: Mineral) -> Option<MiningMethod> {
         | Mineral::Nitratine
         | Mineral::Hematite
         | Mineral::RiverSand
-        | Mineral::Atacamite => Some(MiningMethod::Open),
+        | Mineral::Atacamite
+        // MET3a-2: the galena lies at 5 m in the carbonate hills, quarried
+        // [provisional].
+        | Mineral::Galena => Some(MiningMethod::Open),
         _ => None,
     }
 }

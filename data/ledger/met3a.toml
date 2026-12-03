@@ -109,6 +109,18 @@ description = "What stays in a lead furnace when the bullion is tapped: oxide, s
 components = ["substance.lead_oxide", "substance.anglesite", "substance.galena", "substance.zincite", "substance.sphalerite", "species.legacy_072", "substance.quartz", "substance.silver"]
 
 [[records]]
+id = "material.lead_blast_slag"
+name = "lead blast-furnace slag"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "The slag of the lead blast furnace (MET3a-2): silica, iron oxide and lime as the base, with the zinc oxide and the lead oxide that go to it and a trace of silver. The lot carries its own component amounts."
+components = ["substance.quartz", "substance.ferrous_oxide", "species.legacy_024", "substance.zincite", "substance.lead_oxide", "substance.silver"]
+
+[[records]]
 id = "material.lead_furnace_dust"
 name = "lead furnace dust"
 aliases = []

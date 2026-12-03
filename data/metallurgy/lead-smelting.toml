@@ -1,0 +1,27 @@
+# MET3a-2: the lead blast furnace's operating values (docs/process/MET3a-2.md). No equilibrium is computed (the PbO liquid has no printed rows above 1000 K): the element destinations, the coke ratio and the slag composition are set by the operating values below.
+# Source: Encyclopaedia Britannica 11th ed. "Lead" (Wikisource transcription; figures only, no text copied), via docs/process/MET3.md 2.1 [史料 E]; the other values are provisional [暫定] inside the source's ranges.
+schema_version = 1
+classification = "provisional"
+
+# Coke burnt per kg of the charge (ore + flux), mass fraction [史料 E: coke 12 %].
+coke_share_of_charge = 0.12
+
+# Destinations of the lead and silver of the charge, mass fractions (each column sums to 1).
+# Bullion: the source's yield "over 90 %" [史料 E]. Slag: lead under 1 % [史料 E].
+# Dust and matte: the rest, as the source's lead loss of a clean ore of 6-7 % [史料 E, §217 OCR] [暫定].
+lead_to_bullion = 0.91
+lead_to_slag = 0.01
+lead_to_dust_matte = 0.08
+# Silver over 97 % in the bullion [史料 E]; under 1 oz/ton in the slag [史料 E].
+silver_to_bullion = 0.97
+silver_to_slag = 0.01
+silver_to_dust_matte = 0.02
+# Sulfur: to the top gas as SO2; the rest in the matte [暫定: the source gives no split].
+sulfur_to_so2 = 0.90
+sulfur_to_dust_matte = 0.10
+# Zinc: all to the slag as ZnO [史料 E: the lead furnace takes zinc into the slag].
+
+# Slag composition by mass: silica, iron (as FeO) and lime. [史料 E: SiO2 30-33 %, Fe(Mn)O 27-50 %, Ca(Mg,Ba)O 12-28 %]
+slag_sio2_fraction = 0.32
+slag_feo_fraction = 0.40
+slag_cao_fraction = 0.28

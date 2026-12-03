@@ -336,6 +336,9 @@ pub enum Mineral {
     Borax,
     /// Atacamite (Cu2Cl(OH)3) copper oxide ore (W1.2 arid plateau).
     Atacamite,
+    /// Galena (PbS) lead ore of the carbonate hills, with a trace of silver
+    /// sulfide (MET3a-2; docs/process/MET3a-2.md).
+    Galena,
 }
 
 impl Mineral {
@@ -351,12 +354,13 @@ impl Mineral {
             Self::Nitratine => Substance::NaNO3,
             Self::Borax => Substance::Borax,
             Self::Atacamite => Substance::Atacamite,
+            Self::Galena => Substance::Galena,
         }
     }
     /// Host lithology checked on generation and load (fictional geology rule).
     pub fn host_geology(self) -> Geology {
         match self {
-            Self::Limestone => Geology::CarbonateHills,
+            Self::Limestone | Self::Galena => Geology::CarbonateHills,
             Self::Coal | Self::Pyrite => Geology::CoalBearingSediments,
             Self::NativeSulfur | Self::Pumice | Self::Atacamite => Geology::Volcanic,
             Self::Hematite => Geology::Sandstone,

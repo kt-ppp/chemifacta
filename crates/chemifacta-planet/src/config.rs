@@ -87,6 +87,7 @@ pub enum ResourceKind {
     Nitratine,
     Borax,
     CopperOre,
+    LeadOre,
 }
 
 impl ResourceKind {
@@ -103,6 +104,7 @@ impl ResourceKind {
             Mineral::Nitratine => Self::Nitratine,
             Mineral::Borax => Self::Borax,
             Mineral::Atacamite => Self::CopperOre,
+            Mineral::Galena => Self::LeadOre,
         }
     }
     /// Resource kinds a generation rule produces: its water body (the sea, or

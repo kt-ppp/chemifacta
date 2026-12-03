@@ -175,7 +175,7 @@ position_km = { x = -300, z = 250 }
 population = 28000
 climate_zone = "semi_arid"
 geology = [["CoalBearingSediments", 33], ["Sandstone", 26], ["Alluvium", 26], ["Evaporite", 9], ["CarbonateHills", 6]]
-resources = ["lake_brine", "limestone", "coal", "hematite", "pyrite"]
+resources = ["lake_brine", "limestone", "coal", "hematite", "pyrite", "lead_ore"]
 [slots.generation]
 floor_elevation_mm = 420000
 ring_slope_mm = 2500
