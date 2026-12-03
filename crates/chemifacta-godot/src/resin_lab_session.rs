@@ -188,9 +188,8 @@ enum Step {
         lot: String,
         temperature_c: f64,
     },
-    /// 「水に浸して吸水を測る」・「強さと比重を測る」・「絶縁の強さを測る」:
-    /// one weighing-and-testing of a piece; `view` names which of the three
-    /// the player asked for (`absorption`, `strength`, `insulation`).
+    /// 「試験片を測る（吸水・強さ・表面抵抗）」: one weighing-and-testing
+    /// of a piece (`view` is kept only for older scripts).
     Measure {
         lot: String,
         #[serde(default)]
@@ -901,7 +900,8 @@ fn work_action(steps: &[Step]) -> &'static str {
                 match view.as_deref() {
                     Some("strength") => "resin_strength",
                     Some("insulation") => "resin_insulation",
-                    _ => "resin_absorption",
+                    Some("absorption") => "resin_absorption",
+                    _ => "resin_measure",
                 },
             ),
             Step::Pour { .. } => (11, "resin_pour"),

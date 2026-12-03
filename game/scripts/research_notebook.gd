@@ -1016,6 +1016,9 @@ func _shown_series(series: Dictionary, measurement: Variant) -> Dictionary:
 
 
 static func quantity_text(reading: Dictionary) -> String:
+	if str(reading.get("instrument", "")) == "resin-electrometer":
+		var resin: GDScript = load("res://scripts/resin_view.gd")
+		return str(TranslationServer.translate("resin_panel.reading.resistance")) % str(resin._scientific_text(float(reading.get("value", 0))))
 	var unit := str(reading.get("unit", ""))
 	var resolution := float(reading.get("resolution", 0.001))
 	var digits := clampi(int(ceil(-log(maxf(resolution, 0.000001)) / log(10.0))), 0, 6)
@@ -1210,8 +1213,8 @@ static func operation_text(operation: Variant) -> String:
 		"HardenCaseinResin": return str(TranslationServer.translate("resin_panel.op.harden"))
 		"TestResinSolvent": return str(TranslationServer.translate("resin_panel.op.solvent"))
 		"TestResinHeat": return str(TranslationServer.translate("resin_panel.op.heat"))
-		# The measuring of a piece: the screen's three buttons make the same operation.
-		"MeasureResinPiece": return str(TranslationServer.translate("resin_panel.op.strength"))
+		# The measuring of a piece: one combined operation.
+		"MeasureResinPiece": return str(TranslationServer.translate("resin_panel.op.measure"))
 		"ObserveResin": return str(TranslationServer.translate("ceramics_panel.observe"))
 		# HP1e-3 「硝酸」: the tab's operations.
 		"NitricRetort": return str(TranslationServer.translate("nitric_panel.op.retort"))

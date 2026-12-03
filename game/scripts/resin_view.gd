@@ -87,8 +87,7 @@ const HIDDEN := ["oxygen", "water", "ammonia", "naoh", "h2so4", "coal_tar_oil", 
 const RESIN_TAGS := ["resin"]
 const FORMALIN_TAGS := ["formalin", "formalin_made"]
 const HEXA_TAGS := ["hexa", "hexa_made"]
-## Draft step kinds -> [work action key, name]; a measuring step names its
-## work by `view`.
+## Draft step kinds -> [work action key, name].
 const STEPS := {
 	"distill": ["resin_distill", "resin_panel.op.distill"],
 	"oxidize": ["resin_oxidize", "resin_panel.op.oxidize"],
@@ -100,14 +99,9 @@ const STEPS := {
 	"harden": ["resin_harden", "resin_panel.op.harden"],
 	"solvent": ["resin_solvent", "resin_panel.op.solvent"],
 	"heat": ["resin_heat", "resin_panel.op.heat"],
-	"measure": ["resin_absorption", "resin_panel.op.absorption"],
+	"measure": ["resin_measure", "resin_panel.op.measure"],
 	"weigh": ["resin_weigh", "organic_panel.weigh"],
 	"observe": ["resin_observe", "ceramics_panel.observe"],
-}
-const MEASURES := {
-	"absorption": ["resin_absorption", "resin_panel.op.absorption"],
-	"strength": ["resin_strength", "resin_panel.op.strength"],
-	"insulation": ["resin_insulation", "resin_panel.op.insulation"],
 }
 ## The first of these among the draft's steps names the work (the session
 ## does the same).
@@ -164,6 +158,7 @@ const THERMOMETER := "resin-thermometer"
 const ABSORPTION := "resin-water-absorption"
 const TENSILE := "resin-tensile-tester"
 const DENSITY := "resin-density-meter"
+const ELECTROMETER := "resin-electrometer"
 const SHOWN_BATCHES := 3
 ## The three quantities a prediction may name -> its stored statement, the
 ## measuring instrument and the number's setting.
@@ -267,6 +262,23 @@ static func seen_text(name: String, trial: String, appearance: String, code: Str
 	return name + "　" + said
 
 
+## Large numbers as 「1.00 × 10¹¹」 (the mono font holds the superscript digits).
+static func _scientific_text(value: float) -> String:
+	if not is_finite(value): return str(value)
+	if absf(value) < 1.0e4: return "%.2f" % value
+	var prefix := "-" if value < 0.0 else ""
+	var mag := absf(value)
+	var exp := int(floor(log(mag) / log(10.0)))
+	var rounded := roundf(mag / pow(10.0, exp) * 100.0) / 100.0
+	if rounded >= 10.0:
+		rounded /= 10.0
+		exp += 1
+	var sup := ""
+	for ch in str(exp):
+		sup += FormulaDisplay.SUP[int(ch)] if ch >= "0" and ch <= "9" else ch
+	return "%s%.2f × 10%s" % [prefix, rounded, sup]
+
+
 ## One reading as shown: 「<container>　<reading>」.
 static func reading_line(reading: Dictionary, at: String) -> String:
 	var elec: GDScript = load("res://scripts/elec_panel.gd")
@@ -283,6 +295,8 @@ static func reading_line(reading: Dictionary, at: String) -> String:
 			text = str(TranslationServer.translate("resin_panel.reading.tensile")) % ("%.1f" % (value / 1.0e6))
 		DENSITY:
 			text = str(TranslationServer.translate("resin_panel.reading.gravity")) % ("%.2f" % (value / 1000.0))
+		ELECTROMETER:
+			text = str(TranslationServer.translate("resin_panel.reading.resistance")) % _scientific_text(value)
 		_:
 			text = View.quantity_text(reading)
 	var head := id_name(at)
@@ -537,11 +551,10 @@ func _build_operations(parent: Control) -> void:
 	temperatures["heat"] = _temperature_choice(heat, "ResinHeatTemperature", "heat_temperatures_c", 150.0)
 	_action_button(heat, STEPS.heat[1], "ResinHeatTest", _queue_heat)
 
-	for view_name: String in ["absorption", "strength", "insulation"]:
-		var measure := _operation(operations, "measure_" + view_name, MEASURES[view_name][1])
-		if view_name == "strength": _note(measure, "resin_panel.note.density", "ResinNoteDensity")
-		choices["measure_" + view_name] = _dropdown(View.row(measure), "ResinMeasureSource_" + view_name)
-		_action_button(measure, MEASURES[view_name][1], "ResinMeasure_" + view_name, _queue_measure.bind(view_name))
+	var measure := _operation(operations, "measure")
+	_note(measure, "resin_panel.note.density", "ResinNoteDensity")
+	choices["measure"] = _dropdown(View.row(measure), "ResinMeasureSource")
+	_action_button(measure, STEPS.measure[1], "ResinMeasure", _queue_measure)
 
 	col.add_child(HSeparator.new())
 	col.add_child(View.label(tr("research_work.draft.title"), "NoteLabel"))
@@ -645,7 +658,7 @@ func _render_sources(bench: Dictionary) -> void:
 	_fill(choices["cure"], RESIN_TAGS, ["resin"], "auto:resin")
 	_fill(choices["milk"], ["skim_milk"], [], "resin-skim-milk")
 	_fill(choices["harden"], ["casein"], ["casein"], "auto:casein")
-	for kind: String in ["solvent", "heat", "measure_absorption", "measure_strength", "measure_insulation"]:
+	for kind: String in ["solvent", "heat", "measure"]:
 		_fill(choices[kind], ["resin", "plastic", "casein"], ["resin", "plastic"], "auto:resin")
 
 
@@ -732,9 +745,9 @@ func _queue_heat() -> void:
 	add_step({"kind": "heat", "name": chosen[1], "lot": chosen[0], "temperature_c": _celsius("heat")})
 
 
-func _queue_measure(view_name: String) -> void:
-	var chosen := _chosen(choices["measure_" + view_name])
-	add_step({"kind": "measure", "name": chosen[1], "lot": chosen[0], "view": view_name})
+func _queue_measure() -> void:
+	var chosen := _chosen(choices["measure"])
+	add_step({"kind": "measure", "name": chosen[1], "lot": chosen[0]})
 
 
 func add_step(step: Dictionary) -> void:
@@ -772,9 +785,7 @@ func _draft_steps() -> Array:
 
 ## A step's work key and its name.
 static func step_entry(step: Dictionary) -> Array:
-	var kind := StudyColumn.kind_of(step)
-	if kind == "measure": return MEASURES.get(str(step.get("view", "absorption")), MEASURES.absorption)
-	return STEPS[kind]
+	return STEPS[StudyColumn.kind_of(step)]
 
 
 static func draft_action(steps: Array) -> String:
@@ -1182,13 +1193,10 @@ func _line(parent: Control, text: String, variation: String, node_name: String) 
 
 ## One step of a work: what was done (with its conditions), what was read
 ## and what was seen.
-func _render_entry(group: Control, entry: Dictionary, prefix: String, action: String) -> void:
+func _render_entry(group: Control, entry: Dictionary, prefix: String, _action: String) -> void:
 	var kind := str(entry.get("kind", ""))
 	if STEPS.has(kind):
 		var op := tr(STEPS[kind][1])
-		if kind == "measure":
-			for view_name: String in MEASURES:
-				if str(MEASURES[view_name][0]) == action: op = tr(MEASURES[view_name][1])
 		var set_to: Variant = entry.get("set")
 		if set_to is Dictionary: op += "　" + conditions_text(set_to)
 		_line(group, op, "MutedLabel", prefix + "Op")

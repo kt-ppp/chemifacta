@@ -8,7 +8,7 @@ classification = "provisional"
 [wood_distillery]
 min_grams_per_day = 500_000
 max_grams_per_day = 100_000_000
-default_grams_per_day = 10_000_000
+default_grams_per_day = 1_000_000
 min_crew = 2
 t_per_person_day = 2.0
 construction_silver_per_t_per_day = 40_000
