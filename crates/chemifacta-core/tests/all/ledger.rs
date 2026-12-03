@@ -124,6 +124,19 @@ fn complete_names_bindings_permissions_and_unchanged_models() {
                 "usda-bull-661",
                 "usda-bai-bull-156",
                 "spitteler-1900-us646844",
+                // POLY1d: sulfite and soda wood pulp, carbon disulfide synthesis
+                // and safety, viscose rayon, cellophane and cuprammonium rayon.
+                "usda-bull-620",
+                "witham-1920",
+                "usda-bull-80",
+                "thorpe-1912-v1-cs2",
+                "niosh-1977-cs2",
+                "usgs-wsp-1330d",
+                "brandenberger-1925-us1548864",
+                "hartmann-1929-us1728565",
+                "thorpe-1913-v4-silk",
+                "nbs-rp-361",
+                "nbs-rp-821",
             ]
             .contains(&p.source.as_str()),
             "{}",

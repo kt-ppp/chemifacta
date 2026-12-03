@@ -1049,6 +1049,123 @@ pub enum Operation {
     ObserveResin {
         lot: String,
     },
+    /// POLY1d: regenerated-cellulose, pulping & CS2 bench operations.
+    PourCellulose {
+        from: String,
+        to: String,
+        mass_kg: f64,
+    },
+    WeighCellulose {
+        lot: String,
+    },
+    MakeCs2Cellulose {
+        charcoal: String,
+        charcoal_kg: f64,
+        sulfur_kg: f64,
+        route: chemifacta_core::cellulose::Cs2Route,
+        temperature_k: f64,
+        cs2_to: String,
+        residue_to: String,
+    },
+    CookPulpCellulose {
+        wood: String,
+        wood_kg: f64,
+        method: chemifacta_core::cellulose::PulpMethod,
+        primary_reagent_kg: f64,
+        limestone_kg: f64,
+        water_kg: f64,
+        temperature_k: f64,
+        hours: f64,
+        pulp_to: String,
+        liquor_to: String,
+        offgas_to: Option<String>,
+    },
+    PurifyPulpCellulose {
+        pulp: String,
+        pulp_kg: f64,
+        bleach_powder_kg: f64,
+        naoh_kg: f64,
+        water_kg: f64,
+        purified_to: String,
+        effluent_to: String,
+    },
+    SteepAgeCellulose {
+        pulp: String,
+        pulp_kg: f64,
+        naoh_wt_pct: f64,
+        steep_liquor_kg: f64,
+        aging_temp_k: f64,
+        aging_hours: f64,
+        alkali_to: String,
+        press_to: String,
+    },
+    XanthateCellulose {
+        alkali: String,
+        crumb_kg: f64,
+        cs2: Option<String>,
+        cs2_kg: f64,
+        temperature_k: f64,
+        xanthate_to: String,
+    },
+    DissolveRipenCellulose {
+        xanthate: String,
+        xanthate_kg: f64,
+        naoh_kg: f64,
+        water_kg: f64,
+        ripening_temp_k: f64,
+        ripening_hours: f64,
+        viscose_to: String,
+    },
+    SpinViscoseRayonCellulose {
+        viscose: String,
+        viscose_kg: f64,
+        bath: chemifacta_core::cellulose::SpinningBathSpec,
+        stretch_pct: f64,
+        desulfur_na2s_kg: f64,
+        rayon_to: String,
+        offgas_to: String,
+        spent_bath_to: String,
+    },
+    CastCellophaneCellulose {
+        viscose: String,
+        viscose_kg: f64,
+        bath: chemifacta_core::cellulose::SpinningBathSpec,
+        glycerin_bath_wt_pct: f64,
+        desulfur_na2s_kg: f64,
+        film_to: String,
+        offgas_to: String,
+        spent_bath_to: String,
+    },
+    PrepareCuprammoniumCellulose {
+        pulp: String,
+        pulp_kg: f64,
+        cuoh2_kg: f64,
+        nh3_aq_kg: f64,
+        nh3_wt_pct: f64,
+        dope_to: String,
+    },
+    SpinCuprammoniumCellulose {
+        cuoxam: String,
+        dope_kg: f64,
+        h2so4_bath_kg: f64,
+        wash_water_kg: f64,
+        stretch_factor: f64,
+        extra_recovery_vats: bool,
+        wash_temp_k: f64,
+        rayon_to: String,
+        recovery_to: String,
+        effluent_to: String,
+    },
+    MeasureCellulose {
+        lot: String,
+    },
+    TestCelluloseIdentification {
+        lot: String,
+        method: chemifacta_core::cellulose::view::IdentificationMethod,
+    },
+    ObserveCellulose {
+        lot: String,
+    },
     /// ORG1d: cut a sample of `mass_kg` from the bench's stock cloth.
     CutCloth {
         fibre: chemifacta_core::dyeing::Fibre,
@@ -1690,6 +1807,8 @@ pub enum ObservationKind {
     Rubber(crate::rubber::RubberObservation),
     /// POLY1c: what a resin or casein trial/look shows (no composition).
     Resin(crate::resin::ResinObservation),
+    /// POLY1d: what a regenerated-cellulose, pulp or CS2 trial/look shows (no composition).
+    Cellulose(crate::cellulose::CelluloseObservation),
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -1730,6 +1849,8 @@ pub enum Warning {
     Rubber(Box<crate::rubber::RubberEvaluation>),
     /// POLY1c backend truth (distillations, resins and casein); redacted.
     Resin(Box<crate::resin::ResinEvaluation>),
+    /// POLY1d backend truth (pulping, CS2, viscose and cuprammonium); redacted.
+    Cellulose(Box<crate::cellulose::CelluloseEvaluation>),
     /// M3c opt-in caloric proxy; physical reaction/solute heat is unevaluated.
     UncalibratedBrineCaloricProxy {
         missing_species: Vec<String>,

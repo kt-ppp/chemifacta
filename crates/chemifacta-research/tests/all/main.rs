@@ -4,6 +4,7 @@ mod hp1f_coal;
 mod note2c;
 mod pet1c2;
 mod poly1c_resin;
+mod poly1d_cellulose;
 mod preheater;
 mod r3c;
 mod recovery_prediction;

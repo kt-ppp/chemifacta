@@ -838,6 +838,88 @@ pub fn operation_facts(op: &P) -> OperationFacts {
             .samples([casein])
             .reagents([formalin])
             .products([plastic_to, bath_to]),
+        // --- regenerated cellulose (POLY1d) ---------------------------------
+        P::PourCellulose { from, to, .. } => f(Moving).samples([from]).products([to]),
+        P::WeighCellulose { lot }
+        | P::ObserveCellulose { lot }
+        | P::TestCelluloseIdentification { lot, .. }
+        | P::MeasureCellulose { lot } => f(READ).samples([lot]),
+        P::MakeCs2Cellulose {
+            charcoal,
+            cs2_to,
+            residue_to,
+            ..
+        } => f(Making).samples([charcoal]).products([cs2_to, residue_to]),
+        P::CookPulpCellulose {
+            wood,
+            pulp_to,
+            liquor_to,
+            offgas_to,
+            ..
+        } => match offgas_to {
+            Some(gas) => f(Making)
+                .samples([wood])
+                .products([pulp_to, liquor_to, gas]),
+            None => f(Making).samples([wood]).products([pulp_to, liquor_to]),
+        },
+        P::PurifyPulpCellulose {
+            pulp,
+            purified_to,
+            effluent_to,
+            ..
+        } => f(Making)
+            .samples([pulp])
+            .products([purified_to, effluent_to]),
+        P::SteepAgeCellulose {
+            pulp,
+            alkali_to,
+            press_to,
+            ..
+        } => f(Making).samples([pulp]).products([alkali_to, press_to]),
+        P::XanthateCellulose {
+            alkali,
+            cs2,
+            xanthate_to,
+            ..
+        } => f(Making)
+            .samples([alkali])
+            .reagents(cs2.iter())
+            .products([xanthate_to]),
+        P::DissolveRipenCellulose {
+            xanthate,
+            viscose_to,
+            ..
+        } => f(Making).samples([xanthate]).products([viscose_to]),
+        P::SpinViscoseRayonCellulose {
+            viscose,
+            rayon_to,
+            offgas_to,
+            spent_bath_to,
+            ..
+        } => f(Making)
+            .samples([viscose])
+            .products([rayon_to, offgas_to, spent_bath_to]),
+        P::CastCellophaneCellulose {
+            viscose,
+            film_to,
+            offgas_to,
+            spent_bath_to,
+            ..
+        } => f(Making)
+            .samples([viscose])
+            .products([film_to, offgas_to, spent_bath_to]),
+        P::PrepareCuprammoniumCellulose { pulp, dope_to, .. } => {
+            f(Making).samples([pulp]).products([dope_to])
+        }
+        P::SpinCuprammoniumCellulose {
+            cuoxam,
+            rayon_to,
+            recovery_to,
+            effluent_to,
+            ..
+        } => f(Making)
+            .samples([cuoxam])
+            .products([rayon_to, recovery_to, effluent_to]),
         // --- nitric acid (HP1e) --------------------------------------------
         P::NitricRetort {
             nitre,

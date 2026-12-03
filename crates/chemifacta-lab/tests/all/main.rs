@@ -20,6 +20,7 @@ mod org1d_dyeing;
 mod pet1c_petroleum;
 mod poly1b_rubber;
 mod poly1c_resin;
+mod poly1d_cellulose;
 mod preheater;
 mod r3c;
 mod salt_lake;

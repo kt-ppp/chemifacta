@@ -123,7 +123,7 @@ const fn named(
 pub fn instrument_facts(id: &str) -> Option<InstrumentFacts> {
     use Technique as T;
     use chemifacta_lab::{
-        ammonia_recovery as ammonia, chlor_alkali as salt, coal_gas, fertilizer,
+        ammonia_recovery as ammonia, cellulose, chlor_alkali as salt, coal_gas, fertilizer,
         high_pressure as hp, metallurgy, nitric, organic, preheater, resin, rubber, soap,
         sulfuric_acid as acid,
     };
@@ -151,6 +151,7 @@ pub fn instrument_facts(id: &str) -> Option<InstrumentFacts> {
         | "rubber-balance"
         | resin::BALANCE
         | resin::ABSORPTION_METER
+        | cellulose::BALANCE
         | "soap-balance" => mass(),
         "client-inspection-mass" => physical("inspected_mass", T::Balance),
         "thermometer"
@@ -161,7 +162,8 @@ pub fn instrument_facts(id: &str) -> Option<InstrumentFacts> {
         | "organic-thermometer"
         | "petroleum-thermometer"
         | "rubber-thermometer"
-        | resin::THERMOMETER => temperature(),
+        | resin::THERMOMETER
+        | cellulose::THERMOMETER => temperature(),
         "petroleum-fire-tester" => physical("fire_point", T::Thermometer),
         "ph-meter" | "met-ph" | "recovery-ph" | "sulfuric-ph" => physical("ph", T::PhMeter),
         "volume-meter" | "recovery-volume" | "sulfuric-volume" | "elec-gas-burette" => volume(),
@@ -169,14 +171,18 @@ pub fn instrument_facts(id: &str) -> Option<InstrumentFacts> {
             volume()
         }
         "hp-gas-meter" => physical("gas_volume", T::GasMeter),
-        "hp-electricity-meter" => physical("electricity", T::EnergyMeter),
+        "hp-electricity-meter" | cellulose::ELECTRICITY_METER => {
+            physical("electricity", T::EnergyMeter)
+        }
         "hp-steam-meter" => physical("steam", T::EnergyMeter),
         "elec-voltmeter" => physical("voltage", T::Voltmeter),
         "elec-ammeter" => physical("current", T::Ammeter),
         organic::HYDROMETER | "petroleum-hydrometer" => physical("specific_gravity", T::Hydrometry),
         // HP1e: the nitric hydrometer reads a density; the strength worked
         // from it and the titrated strengths stay apart.
-        nitric::HYDROMETER | resin::DENSITY_METER => physical("density", T::Hydrometry),
+        nitric::HYDROMETER | resin::DENSITY_METER | cellulose::DENSITY_METER => {
+            physical("density", T::Hydrometry)
+        }
         nitric::DENSITY_FRACTION => named("nitric_density_fraction", T::Hydrometry, &[]),
         nitric::ACID_FRACTION => named(
             "nitric_acid_fraction",
@@ -190,7 +196,11 @@ pub fn instrument_facts(id: &str) -> Option<InstrumentFacts> {
         ),
         organic::STRENGTH => named("ethanol_fraction", T::Hydrometry, &[]),
         organic::STAGES => named("still_stages", T::StageCalculation, &[]),
-        "lime-testing-machine" | resin::TENSILE_METER => physical("strength", T::StrengthTester),
+        "lime-testing-machine" | resin::TENSILE_METER | cellulose::TENSILE_METER => {
+            physical("strength", T::StrengthTester)
+        }
+        cellulose::ELONGATION_METER => physical("elongation", T::StrengthTester),
+        cellulose::SALT_METER => physical("salt_index", T::ConcentrationMeter),
         resin::ELECTROMETER => physical("surface_resistivity", T::Voltmeter),
         "recovery-concentration-meter" => physical("ammonia_concentration", T::ConcentrationMeter),
         ammonia::TOWER_INLET_CONCENTRATION => {
