@@ -21,11 +21,10 @@ use super::{
     CURED_PHENOLIC_RECORD, FORMALDEHYDE_RECORD, FORMALIN_RECORD, H2SO4_AQ_SPECIES,
     H2SO4_LIQUID_SPECIES, H2SO4_RECORD, HYDROGEN_RECORD, METHANE_RECORD, METHANOL_RECORD,
     NA2CO3_SPECIES, NA2SO3_RECORD, NA2SO4_SPECIES, NAOH_RECORD, O2_SPECIES, PHENOL_RECORD,
-    PfCatalyst, SKIM_MILK_RECORD, SULFONATE_GYPSUM_LABEL, Tables, WATER_SPECIES,
-    WOOD_FLOUR_LABEL, WOOD_TAR_LABEL, WOOD_TAR_RECORD, acidify_phenoxide, cho_element_mol,
-    coagulate_milk, compound_phenolic, condense_phenolic, cure_phenolic, data, extract_tar_phenol,
-    harden_casein, make_hexa, oxidize_methanol, require, skim_milk_lot,
-    synthesize_phenol_from_benzene,
+    PfCatalyst, SKIM_MILK_RECORD, SULFONATE_GYPSUM_LABEL, Tables, WATER_SPECIES, WOOD_FLOUR_LABEL,
+    WOOD_TAR_LABEL, WOOD_TAR_RECORD, acidify_phenoxide, cho_element_mol, coagulate_milk,
+    compound_phenolic, condense_phenolic, cure_phenolic, data, extract_tar_phenol, harden_casein,
+    make_hexa, oxidize_methanol, require, skim_milk_lot, synthesize_phenol_from_benzene,
 };
 use crate::{
     element::ElementTable,
@@ -368,20 +367,13 @@ pub fn works_lot_to_organic(lot: &Lot, t: &Tables) -> Result<OrganicLot, ResinEr
             }
         }
     }
-    super::make_lot(
-        &lot.material,
-        &lot.origin,
-        comps,
-        unids,
-        Vec::new(),
-        t,
-    )
+    super::make_lot(&lot.material, &lot.origin, comps, unids, Vec::new(), t)
 }
 
-fn works_balance(
-    lots: &[&Lot],
-    elements: &ElementTable,
-) -> Result<(BTreeMap<String, f64>, BTreeMap<String, f64>), ResinError> {
+/// Element mol and unresolved kg of lots together.
+type WorksBalance = (BTreeMap<String, f64>, BTreeMap<String, f64>);
+
+fn works_balance(lots: &[&Lot], elements: &ElementTable) -> Result<WorksBalance, ResinError> {
     let mut el = BTreeMap::new();
     let mut un = BTreeMap::new();
     for lot in lots {
@@ -794,10 +786,7 @@ pub struct FormalinWorksBatch {
     pub fuel_heat_j: f64,
 }
 
-pub fn run_formalin_works(
-    methanol: &Lot,
-    t: &Tables,
-) -> Result<FormalinWorksBatch, ResinError> {
+pub fn run_formalin_works(methanol: &Lot, t: &Tables) -> Result<FormalinWorksBatch, ResinError> {
     let cs = &settings()?.formalin_works;
     let org_meoh = works_lot_to_organic(methanol, t)?;
     let meoh_kg = t.mass_kg(&org_meoh)?;
@@ -919,7 +908,8 @@ pub fn run_tar_phenol_works(
         t,
     )?;
     let naoh_kg_pure = naoh_mol * t.molar_kg("NaOH")?;
-    let naoh_sol_water_kg = naoh_water_kg.max(naoh_kg_pure * (1.0 / cs.naoh_solution_wt_fraction - 1.0));
+    let naoh_sol_water_kg =
+        naoh_water_kg.max(naoh_kg_pure * (1.0 / cs.naoh_solution_wt_fraction - 1.0));
     let extra_wash_water_kg = (naoh_sol_water_kg - naoh_water_kg).max(0.0);
     let naoh_org = super::make_lot(
         NAOH_RECORD,
@@ -1177,7 +1167,14 @@ pub fn run_synthetic_phenol_works(
             mol: (acid_water_kg + naoh_water_kg) / t.molar_kg("H2O")?,
         });
     }
-    let _ = (NA2SO3_RECORD, NA2SO4_SPECIES, CAOH2_SPECIES, NA2CO3_SPECIES, SULFONATE_GYPSUM_LABEL, H2SO4_LIQUID_SPECIES);
+    let _ = (
+        NA2SO3_RECORD,
+        NA2SO4_SPECIES,
+        CAOH2_SPECIES,
+        NA2CO3_SPECIES,
+        SULFONATE_GYPSUM_LABEL,
+        H2SO4_LIQUID_SPECIES,
+    );
 
     check_works_balance(
         &[light_oil_or_benzene, &reg_lot],
@@ -1428,8 +1425,7 @@ pub fn run_phenolic_resin_works(
 
     let condensate_liquor =
         organic_to_works_lot(&liq_org, WATER_SPECIES, "phenolic-condensate", t)?;
-    let cure_offgas =
-        organic_to_works_lot(&gas_org, AMMONIA_GAS_SPECIES, "phenolic-cure-gas", t)?;
+    let cure_offgas = organic_to_works_lot(&gas_org, AMMONIA_GAS_SPECIES, "phenolic-cure-gas", t)?;
 
     let mut before_lots: Vec<&Lot> = vec![phenol, formalin];
     if let Some(a) = ammonia {
@@ -1473,8 +1469,8 @@ pub fn casein_plastic_requirements(
     let ms = &data::settings()?.milk;
     let tbl = data::sourced(&t.ledger)?;
     let h2so4_kg = milk_kg * cs.h2so4_per_milk_kg;
-    let expected_dry_casein_kg =
-        milk_kg * ms.casein_fraction / (1.0 - ms.dried_moisture_fraction - ms.dried_residual_ash_fraction);
+    let expected_dry_casein_kg = milk_kg * ms.casein_fraction
+        / (1.0 - ms.dried_moisture_fraction - ms.dried_residual_ash_fraction);
     let formalin_kg = expected_dry_casein_kg * cs.formalin_per_dry_casein_kg;
     let ch2o_kg = formalin_kg * (tbl.formalin.grade_ch2o_wt_percent / 100.0);
     let target_bath_kg = ch2o_kg / cs.hardening_bath_ch2o_wt_fraction;

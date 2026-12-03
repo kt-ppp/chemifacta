@@ -767,6 +767,7 @@ impl RegionalIndustry {
                 tar_distillery: None,
                 alizarin: None,
                 rubber: None,
+                resin: None,
                 haul_silver: 0,
                 wages_silver: 0,
             },

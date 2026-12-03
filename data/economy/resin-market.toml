@@ -8,6 +8,7 @@
 #   silver/kg, ~0.045-0.055 kg/person/year).
 # Elasticities and incumbent bands are [provisional].
 schema_version = 1
+classification = "provisional"
 
 [phenolic_resin]
 reference_price_per_kg = 292.7

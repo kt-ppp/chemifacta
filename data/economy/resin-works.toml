@@ -1,6 +1,7 @@
-# POLY1c-2 (docs/process/POLY1c.md Q1-Q8 Option A, docs/design/pet1-petroleum-polymers.md):
-# plant sizes, crews, construction costs, cooling/washing water, merchant ammonia
-# fallback, and planetary dairy skim milk supply. All figures are [provisional].
+# POLY1c-2 (docs/process/POLY1c.md Q8 Option A, docs/design/pet1-petroleum-polymers.md):
+# plant sizes, crews, construction costs, cooling/process water, the city merchants'
+# chemicals, and the planetary dairy skim milk supply. The hexamine's ammonia comes
+# from the warehouse's liquid ammonia only. All figures are [provisional].
 schema_version = 1
 classification = "provisional"
 
@@ -11,7 +12,7 @@ default_grams_per_day = 10_000_000
 min_crew = 2
 t_per_person_day = 2.0
 construction_silver_per_t_per_day = 40_000
-cooling_water_kg_per_kg_wood = 15.0
+water_kg_per_kg = 15.0
 
 [formalin_works]
 min_grams_per_day = 20_000
@@ -20,7 +21,7 @@ default_grams_per_day = 200_000
 min_crew = 2
 t_per_person_day = 0.20
 construction_silver_per_t_per_day = 200_000
-cooling_water_kg_per_kg_meoh = 20.0
+water_kg_per_kg = 20.0
 
 [tar_phenol_works]
 min_grams_per_day = 50_000
@@ -29,7 +30,7 @@ default_grams_per_day = 1_200_000
 min_crew = 2
 t_per_person_day = 1.0
 construction_silver_per_t_per_day = 40_000
-water_kg_per_kg_middle_oil = 10.0
+water_kg_per_kg = 10.0
 
 # St16 pp. 19, 42: 1 short ton/day phenol (~1.15 t/day benzene) = $35,000 w/ bldg & power;
 # at 50 silver/$ = 1,750,000 silver -> ~1,500,000 silver per (t benzene/day).
@@ -41,7 +42,7 @@ default_grams_per_day = 1_000_000
 min_crew = 4
 t_per_person_day = 0.08
 construction_silver_per_t_per_day = 1_500_000
-water_kg_per_kg_benzene = 25.0
+water_kg_per_kg = 25.0
 
 [phenolic_resin_works]
 min_grams_per_day = 10_000
@@ -50,7 +51,7 @@ default_grams_per_day = 100_000
 min_crew = 2
 t_per_person_day = 0.20
 construction_silver_per_t_per_day = 200_000
-cooling_water_kg_per_kg_phenol = 15.0
+water_kg_per_kg = 15.0
 
 [casein_plastic_works]
 min_grams_per_day = 100_000
@@ -59,7 +60,24 @@ default_grams_per_day = 1_000_000
 min_crew = 2
 t_per_person_day = 0.50
 construction_silver_per_t_per_day = 30_000
-water_kg_per_kg_milk = 3.0
+water_kg_per_kg = 3.0
+
+# The city merchants' chemicals the works buy every day, silver a kg of the pure
+# substance, with the road freight from the city added. The prices are the game's
+# own reference prices [from game data]: oil of vitriol 30.75 (the sulfur method,
+# data/economy/chemical-markets.toml), soda ash 70.74 (BAL7b), caustic soda from
+# the incumbents' causticizing, 1.472 x 70.74 + 2.5496 (data/economy/chlor-alkali-market.toml),
+# slaked lime 0.65. They are the reference of the game's early era, so a works that
+# buys every reagent from the merchants is dearer than one that could make its own
+# [simplification: the warehouse's own acid, soda and caustic are not drawn].
+[merchant]
+sulfuric_acid_silver_per_kg = 30.75
+soda_ash_silver_per_kg = 70.74
+caustic_soda_silver_per_kg = 106.69
+slaked_lime_silver_per_kg = 0.65
+# The sulfuric acid is used as a 20 % solution made with the river's water; the
+# caustic soda for the tar acids as a 15 % solution (Thorpe, Vol. I pp. 656-658).
+acid_solution_wt_fraction = 0.20
 
 # Planetary dairy livestock skim milk supply (Q6 Option A [provisional]):
 # Back-calculated from TC21 1919 dried casein 47.7 silver/kg & D18 3.1% yield -> ~1.0-1.5 silver/kg.
@@ -87,3 +105,8 @@ price_multiplier = 1.20
 climate_zone = "arid"
 cap_multiplier = 0.25
 price_multiplier = 1.45
+
+[[milk_supply.climate_tiers]]
+climate_zone = "hyper_arid"
+cap_multiplier = 0.05
+price_multiplier = 1.80

@@ -2871,6 +2871,7 @@ mod tests {
             tar_distillery: None,
             alizarin: None,
             rubber: None,
+            resin: None,
             haul_silver: 0,
             wages_silver: 0,
         });
@@ -3122,6 +3123,7 @@ mod tests {
                 tar_distillery: None,
                 alizarin: None,
                 rubber: None,
+                resin: None,
                 haul_silver: 10,
                 wages_silver: 60,
             }),
@@ -3139,6 +3141,7 @@ mod tests {
             refinery: None,
             shale_retort: None,
             rubber: None,
+            resin: None,
             magazine: None,
             damaged: None,
         };

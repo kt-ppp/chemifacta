@@ -50,9 +50,10 @@ pub const LEDGER_SOAP_WORKS: &str = "石けん工場";
 pub const LEDGER_CRUDE_RUBBER: &str = "生ゴム（洗う前）";
 pub const LEDGER_SULFUR: &str = "硫黄";
 pub const LEDGER_RUBBER_MATERIALS: &str = "布と配合剤";
-/// POLY1c-2: dairy skim milk and merchant ammonia used by resin works.
+/// POLY1c-2: the dairy skim milk bought for the casein plastic works.
 pub const LEDGER_SKIM_MILK: &str = "脱脂乳";
-pub const LEDGER_AMMONIA: &str = "アンモニア";
+/// POLY1c-2: the merchants' chemicals of the resin works (TODO(POLY1c-3): the coordinator confirms the name).
+pub const LEDGER_MERCHANT_CHEMICALS: &str = "薬品";
 /// ACID2e: commercial explosives, repairs, and accident compensation.
 pub const LEDGER_BLACK_POWDER: &str = "黒色火薬";
 pub const LEDGER_DYNAMITE: &str = "ダイナマイト";

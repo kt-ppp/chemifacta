@@ -95,10 +95,9 @@ impl MilkSupplySettings {
             pos(self.base_price_silver_per_kg)
                 && pos(self.base_cap_kg_per_person_year)
                 && !self.climate_tiers.is_empty()
-                && self
-                    .climate_tiers
-                    .iter()
-                    .all(|t| !t.climate_zone.is_empty() && pos(t.cap_multiplier) && pos(t.price_multiplier)),
+                && self.climate_tiers.iter().all(|t| {
+                    !t.climate_zone.is_empty() && pos(t.cap_multiplier) && pos(t.price_multiplier)
+                }),
             "invalid milk supply settings",
         )
     }
@@ -107,7 +106,9 @@ impl MilkSupplySettings {
         self.climate_tiers
             .iter()
             .find(|t| t.climate_zone == climate_zone)
-            .ok_or_else(|| EconomyError::Invalid(format!("unknown milk climate tier {climate_zone}")))
+            .ok_or_else(|| {
+                EconomyError::Invalid(format!("unknown milk climate tier {climate_zone}"))
+            })
     }
 
     /// `(price_silver_per_kg, annual_cap_kg, daily_cap_kg)` for a city population and climate.
@@ -160,8 +161,7 @@ pub(crate) fn adopt(
     settings.validate()?;
     require(data.state.market.is_some(), "no market")?;
     require(!adopted(data), "milk supply already started")?;
-    let pmap: BTreeMap<u32, &MilkRegionProfile> =
-        profiles.iter().map(|(r, p)| (*r, p)).collect();
+    let pmap: BTreeMap<u32, &MilkRegionProfile> = profiles.iter().map(|(r, p)| (*r, p)).collect();
     let mut regions_to_open: Vec<u32> = vec![1];
     regions_to_open.extend(data.state.cities.keys().copied());
     let mut regions = BTreeMap::new();
@@ -328,8 +328,7 @@ pub(crate) fn view(
     if let Some(milk) = slot(data)
         && let Some(st) = milk.regions.get(&region)
     {
-        let (price, annual_cap, daily_cap) =
-            milk.settings.region_terms(pop, &st.climate_zone)?;
+        let (price, annual_cap, daily_cap) = milk.settings.region_terms(pop, &st.climate_zone)?;
         return Ok(Some(MilkRegionView {
             region,
             climate_zone: st.climate_zone.clone(),

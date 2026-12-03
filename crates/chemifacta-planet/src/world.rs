@@ -1786,6 +1786,90 @@ impl World {
         }
         Ok(self.economy.set_rubber_order(kg_per_day)?)
     }
+    /// POLY1c-2: the climate class of a region as the dairy supply reads it.
+    pub fn milk_profile(
+        &self,
+        number: RegionNumber,
+    ) -> Result<chemifacta_economy::MilkRegionProfile> {
+        Ok(chemifacta_economy::MilkRegionProfile {
+            climate_zone: self.config.slot(number)?.climate_zone.code().to_owned(),
+        })
+    }
+    /// POLY1c-2: start the dairy skim milk supply of every open region if it has
+    /// not started (at the first casein plastic works).
+    pub fn ensure_milk_supply(&mut self) -> Result<bool> {
+        if self.economy.milk_supply_started() {
+            return Ok(false);
+        }
+        let mut profiles = Vec::new();
+        for &n in self.regions.keys() {
+            profiles.push((n, self.milk_profile(n)?));
+        }
+        Ok(self.economy.ensure_milk_supply(profiles)?)
+    }
+    /// POLY1c-2: a region's daily standing order of skim milk, kg (0 stops).
+    pub fn set_milk_order(&mut self, number: RegionNumber, kg_per_day: f64) -> Result<()> {
+        self.ensure_milk_supply()?;
+        Ok(self.economy.set_milk_order(number, kg_per_day)?)
+    }
+    /// POLY1c-2: the estimate of a resin works.
+    pub fn quote_resin_works(
+        &self,
+        number: RegionNumber,
+        kind: chemifacta_economy::regional::works::WorksKind,
+        position: Position,
+        grams_per_day: u64,
+        state: chemifacta_economy::regional::works::ResinState,
+    ) -> Result<WorksQuote> {
+        self.factory_allowed(number)?;
+        let region = self.region(number)?;
+        Ok(region.industry.quote_resin_works(
+            &self.economy,
+            kind,
+            position,
+            grams_per_day,
+            state,
+        )?)
+    }
+    /// POLY1c-2: build a resin works (no research opens or closes any of the six,
+    /// the synthetic phenol works included). The phenolic resin and casein plastic
+    /// markets start with the first of their works, and the dairy supply with
+    /// the first casein plastic works.
+    pub fn build_resin_works(
+        &mut self,
+        number: RegionNumber,
+        kind: chemifacta_economy::regional::works::WorksKind,
+        position: Position,
+        grams_per_day: u64,
+        state: chemifacta_economy::regional::works::ResinState,
+    ) -> Result<u64> {
+        self.quote_resin_works(number, kind, position, grams_per_day, state)?;
+        if kind == chemifacta_economy::regional::works::WorksKind::CaseinPlasticWorks {
+            self.ensure_milk_supply()?;
+        }
+        self.with_region(number, |region, industry, economy| {
+            Ok(industry.build_resin_works_in(
+                region,
+                kind,
+                position,
+                grams_per_day,
+                state,
+                economy,
+                ledger_region(number),
+            )?)
+        })
+    }
+    /// POLY1c-2: a phenolic resin works' method and filling (from the next day).
+    pub fn set_phenolic_resin_works(
+        &mut self,
+        number: RegionNumber,
+        works: u64,
+        setting: chemifacta_economy::regional::works::PhenolicSetting,
+    ) -> Result<()> {
+        self.with_region(number, |_, industry, _| {
+            Ok(industry.set_phenolic_resin_works(works, setting)?)
+        })
+    }
     /// PET1d: the estimate of a shale retort works.
     pub fn quote_shale_retort(
         &self,
@@ -2457,6 +2541,12 @@ impl World {
                 chemifacta_economy::Ware::Ebonite => {
                     industry.take_item_for_sale(item, WorksRefusal::NoEbonite)?;
                 }
+                chemifacta_economy::Ware::PhenolicResin => {
+                    industry.take_item_for_sale(item, WorksRefusal::NoPhenolicResin)?;
+                }
+                chemifacta_economy::Ware::CaseinPlastic => {
+                    industry.take_item_for_sale(item, WorksRefusal::NoCaseinPlastic)?;
+                }
             }
             Ok(sale)
         })
@@ -2715,12 +2805,13 @@ impl World {
                 let hardness = self.city_water_hardness_mg_l(n)?;
                 let freight = planet_merchant_prices(&self.config, self.seed, n)?
                     .sulfuric_acid_freight_per_kg;
-                economy.open_city_market_with_freight(
+                economy.open_city_market_with_region_markets(
                     n,
                     settings,
                     soil,
                     Some(hardness),
                     freight,
+                    Some(self.milk_profile(n)?),
                 )?;
             }
             economy.ensure_residual_market()?;
@@ -2856,12 +2947,14 @@ impl World {
             let hardness = next.city_water_hardness_mg_l(number)?;
             let freight = planet_merchant_prices(&next.config, next.seed, number)?
                 .sulfuric_acid_freight_per_kg;
-            next.economy.open_city_market_with_freight(
+            let milk = next.milk_profile(number)?;
+            next.economy.open_city_market_with_region_markets(
                 number,
                 settings,
                 soil,
                 Some(hardness),
                 freight,
+                Some(milk),
             )?;
         }
         *self = next;
@@ -3073,6 +3166,13 @@ impl World {
             )?;
         }
         let today = self.economy.day();
+        for d in &economy.milk_deliveries {
+            self.regions
+                .get_mut(&d.region)
+                .ok_or(PlanetError::Missing("milk region"))?
+                .industry
+                .receive_skim_milk(d.micrograms, today)?;
+        }
         if let Some(d) = &economy.rubber_delivery {
             self.regions
                 .get_mut(&d.region)
@@ -3553,6 +3653,8 @@ fn ware_item(ware: chemifacta_economy::Ware) -> &'static str {
         chemifacta_economy::Ware::Dye => works::ALIZARIN_PASTE,
         chemifacta_economy::Ware::RubberGoods => works::RUBBER_GOODS,
         chemifacta_economy::Ware::Ebonite => works::EBONITE,
+        chemifacta_economy::Ware::PhenolicResin => works::PHENOLIC_RESIN,
+        chemifacta_economy::Ware::CaseinPlastic => works::CASEIN_PLASTIC,
     }
 }
 
@@ -3612,6 +3714,14 @@ fn ware_goods(
         ),
         chemifacta_economy::Ware::Ebonite => (
             held(industry, item, WorksRefusal::NoEbonite)?,
+            Default::default(),
+        ),
+        chemifacta_economy::Ware::PhenolicResin => (
+            held(industry, item, WorksRefusal::NoPhenolicResin)?,
+            Default::default(),
+        ),
+        chemifacta_economy::Ware::CaseinPlastic => (
+            held(industry, item, WorksRefusal::NoCaseinPlastic)?,
             Default::default(),
         ),
     })

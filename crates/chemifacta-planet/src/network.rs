@@ -52,6 +52,11 @@ pub fn physical_cargo(cargo: &str) -> &str {
         // HP1e-2: nitric acid in carboys and the soda tower's liquor too.
         // PET1d-2: crude and the petroleum oils in barrels as the other
         // liquids; paraffin wax, a solid, in sacks.
+        // POLY1c-2: the resin chain's liquids in carboys and barrels (methanol,
+        // acetic acid, wood tar, formalin, skim milk); phenol, the resin and the
+        // casein plastic, solids, in sacks.
+        "methanol" | "acetic_acid" | "wood_tar" | "formalin" | "skim_milk" => "water",
+        "phenol" | "phenolic_resin" | "casein_plastic" => "soda_ash",
         "tallow" | "coconut_oil" | "caustic_liquor" | "caustic_soda" | "crude_glycerin"
         | "liquid_ammonia" | "nitric_acid" | "nitrite_liquor" | "crude_oil"
         | "retort_crude_oil" | "lamp_oil" | "naphtha" | "heavy_oil" | "alizarin_paste" => "water",
