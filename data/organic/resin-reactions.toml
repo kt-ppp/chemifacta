@@ -1,0 +1,527 @@
+# POLY1c: verified reaction records for methanol oxidation to formaldehyde,
+# hexamethylenetetramine synthesis, coal-tar phenol recovery and synthetic
+# phenol from benzene sulfonation + alkali fusion (docs/process/POLY1c.md).
+schema_version = 1
+
+# 1. Catalytic oxidation of methanol over copper wire-net (~400 C) to
+# formaldehyde, with side decomposition to CO + H2 and full combustion to CO2
+# (Thorpe 1913 Vol. V p. 786). Practical excess methanol remains unreacted and
+# serves as formalin stabilizer.
+[[entries]]
+entry_kind = "verified"
+id = "poly1c.methanol_oxidation"
+version = 1
+class = "oxidation"
+reactants = [
+    { record = "substance.methanol", phase = "g" },
+    { record = "species.legacy_053", phase = "g" },
+]
+catalysts = [
+    { record = "substance.copper", phase = "s" },
+]
+classification = "empirical"
+evaluated = true
+reviewed = true
+
+[[entries.pathways]]
+id = "formaldehyde"
+terms = [
+    { record = "substance.methanol", phase = "g", coefficient = -2 },
+    { record = "species.legacy_053", phase = "g", coefficient = -1 },
+    { record = "substance.formaldehyde", phase = "g", coefficient = 2 },
+    { record = "species.legacy_002", phase = "g", coefficient = 2 },
+]
+
+[[entries.pathways]]
+id = "carbon_monoxide_crack"
+terms = [
+    { record = "substance.methanol", phase = "g", coefficient = -2 },
+    { record = "species.legacy_053", phase = "g", coefficient = -1 },
+    { record = "species.legacy_052", phase = "g", coefficient = 2 },
+    { record = "substance.hydrogen", phase = "g", coefficient = 2 },
+    { record = "species.legacy_002", phase = "g", coefficient = 2 },
+]
+
+[[entries.pathways]]
+id = "complete_combustion"
+terms = [
+    { record = "substance.methanol", phase = "g", coefficient = -2 },
+    { record = "species.legacy_053", phase = "g", coefficient = -3 },
+    { record = "species.legacy_015", phase = "g", coefficient = 2 },
+    { record = "species.legacy_002", phase = "g", coefficient = 4 },
+]
+
+[entries.scope]
+temperature_k = { min = 623.15, max = 723.15 }
+pressure_pa = { min = 95000.0, max = 120000.0 }
+equipment_kind = "copper_mesh_oxidizer"
+scale = "industrial"
+feed_mixing_notes = "Methanol vapour mixed with preheated air (excess methanol maintained below explosive range) passed over copper gauze at ~400 C."
+analytical_method = "Fractional condensation and formaldehyde titration."
+detection_limit = { status = "unreported" }
+uncertainty = { status = "unreported" }
+source = "thorpe-1913-v5"
+locator = "p. 786 (400 C copper wire-net; 80 lb CH2O practical max per 100 lb CH3OH reacted = 85.3% of theoretical 93.75 lb)"
+permission = "cleared"
+
+[entries.response]
+model_kind = "industrial_aggregate"
+limiting_reactant = { record = "substance.methanol", phase = "g" }
+
+[entries.response.conversion]
+fraction = 0.79
+basis = "mole"
+denominator = { kind = "limiting_reactant_fed", record = "substance.methanol", phase = "g" }
+uncertainty = { status = "unreported" }
+
+[[entries.response.pathway_selectivities]]
+pathway_id = "formaldehyde"
+fraction = 0.853
+basis = "mole"
+denominator = { kind = "limiting_reactant_consumed", record = "substance.methanol", phase = "g" }
+uncertainty = { status = "unreported" }
+
+[[entries.response.pathway_selectivities]]
+pathway_id = "carbon_monoxide_crack"
+fraction = 0.077
+basis = "mole"
+denominator = { kind = "limiting_reactant_consumed", record = "substance.methanol", phase = "g" }
+uncertainty = { status = "unreported" }
+
+[[entries.response.pathway_selectivities]]
+pathway_id = "complete_combustion"
+fraction = 0.070
+basis = "mole"
+denominator = { kind = "limiting_reactant_consumed", record = "substance.methanol", phase = "g" }
+uncertainty = { status = "unreported" }
+
+# 2. Hexamethylenetetramine synthesis from ammonia and aqueous formaldehyde.
+[[entries]]
+entry_kind = "verified"
+id = "poly1c.hexamethylenetetramine_synthesis"
+version = 1
+class = "condensation"
+reactants = [
+    { record = "species.legacy_018", phase = "aq" },
+    { record = "substance.formaldehyde", phase = "aq" },
+]
+classification = "simplification"
+evaluated = true
+reviewed = true
+
+[[entries.pathways]]
+id = "hexamine"
+terms = [
+    { record = "species.legacy_018", phase = "aq", coefficient = -4 },
+    { record = "substance.formaldehyde", phase = "aq", coefficient = -6 },
+    { record = "substance.hexamethylenetetramine", phase = "s", coefficient = 1 },
+    { record = "species.legacy_001", phase = "l", coefficient = 6 },
+]
+
+[entries.scope]
+temperature_k = { min = 288.15, max = 333.15 }
+pressure_pa = { min = 95000.0, max = 105000.0 }
+equipment_kind = "evaporating_pan"
+scale = "lab"
+feed_mixing_notes = "Aqueous ammonia added to formalin and concentrated at moderate temperature to crystallize hexamethylenetetramine."
+analytical_method = "Gravimetric recovery of dried hexamine crystals."
+detection_limit = { status = "unreported" }
+uncertainty = { status = "unreported" }
+source = "us-tariff-1926"
+locator = "Table 33 p. 149 and p. 59 (hexamethylenetetramine from formaldehyde and ammonia)"
+permission = "cleared"
+
+[entries.response]
+model_kind = "industrial_aggregate"
+limiting_reactant = { record = "substance.formaldehyde", phase = "aq" }
+
+[entries.response.conversion]
+fraction = 0.96
+basis = "mole"
+denominator = { kind = "limiting_reactant_fed", record = "substance.formaldehyde", phase = "aq" }
+uncertainty = { status = "unreported" }
+
+[[entries.response.pathway_selectivities]]
+pathway_id = "hexamine"
+fraction = 1.0
+basis = "mole"
+denominator = { kind = "limiting_reactant_consumed", record = "substance.formaldehyde", phase = "aq" }
+uncertainty = { status = "unreported" }
+
+# 3. Coal-tar phenol extraction into dilute aqueous caustic soda (sp.gr. 1.075-1.100).
+[[entries]]
+entry_kind = "verified"
+id = "poly1c.phenol_caustic_extraction"
+version = 1
+class = "acid_base"
+reactants = [
+    { record = "substance.phenol", phase = "l" },
+    { record = "substance.sodium_hydroxide", phase = "aq" },
+]
+classification = "empirical"
+evaluated = true
+reviewed = true
+
+[[entries.pathways]]
+id = "phenoxide"
+terms = [
+    { record = "substance.phenol", phase = "l", coefficient = -1 },
+    { record = "substance.sodium_hydroxide", phase = "aq", coefficient = -1 },
+    { record = "substance.sodium_phenoxide", phase = "aq", coefficient = 1 },
+    { record = "species.legacy_001", phase = "l", coefficient = 1 },
+]
+
+[entries.scope]
+temperature_k = { min = 293.15, max = 333.15 }
+pressure_pa = { min = 95000.0, max = 105000.0 }
+equipment_kind = "alkali_washer"
+scale = "industrial"
+feed_mixing_notes = "Tar middle oil (170-230 C) washed with aqueous caustic soda (sp.gr. 1.075-1.100); settled aqueous sodium phenoxide drawn off."
+analytical_method = "Acidification and Lowe's crystallization test."
+detection_limit = { status = "unreported" }
+uncertainty = { status = "unreported" }
+source = "thorpe-1912-v1-carbolic"
+locator = "pp. 656-657 (middle oil washed with NaOH sp.gr. 1.075-1.100)"
+permission = "cleared"
+
+[entries.response]
+model_kind = "industrial_aggregate"
+limiting_reactant = { record = "substance.phenol", phase = "l" }
+
+[entries.response.conversion]
+fraction = 0.98
+basis = "mole"
+denominator = { kind = "limiting_reactant_fed", record = "substance.phenol", phase = "l" }
+uncertainty = { status = "unreported" }
+
+[[entries.response.pathway_selectivities]]
+pathway_id = "phenoxide"
+fraction = 1.0
+basis = "mole"
+denominator = { kind = "limiting_reactant_consumed", record = "substance.phenol", phase = "l" }
+uncertainty = { status = "unreported" }
+
+# 4. Carbonation of aqueous sodium phenoxide with CO2 (releasing crude phenol and soda liquor).
+[[entries]]
+entry_kind = "verified"
+id = "poly1c.phenoxide_carbonation"
+version = 1
+class = "acid_base"
+reactants = [
+    { record = "substance.sodium_phenoxide", phase = "aq" },
+    { record = "species.legacy_015", phase = "g" },
+    { record = "species.legacy_001", phase = "l" },
+]
+classification = "empirical"
+evaluated = true
+reviewed = true
+
+[[entries.pathways]]
+id = "liberation"
+terms = [
+    { record = "substance.sodium_phenoxide", phase = "aq", coefficient = -2 },
+    { record = "species.legacy_015", phase = "g", coefficient = -1 },
+    { record = "species.legacy_001", phase = "l", coefficient = -1 },
+    { record = "substance.phenol", phase = "s", coefficient = 2 },
+    { record = "species.legacy_027", phase = "aq", coefficient = 1 },
+]
+
+[entries.scope]
+temperature_k = { min = 293.15, max = 353.15 }
+pressure_pa = { min = 95000.0, max = 300000.0 }
+equipment_kind = "carbonation_tower"
+scale = "industrial"
+feed_mixing_notes = "Purified sodium phenoxide liquor gassed with carbon dioxide, precipitating crude phenol and forming sodium carbonate liquor for recausticising."
+analytical_method = "Gravimetric oil skimming and Lowe's crystallization point."
+detection_limit = { status = "unreported" }
+uncertainty = { status = "unreported" }
+source = "thorpe-1912-v1-carbolic"
+locator = "p. 657 (CO2 decomposition, leaving Na2CO3 solution recausticised with lime)"
+permission = "cleared"
+
+[entries.response]
+model_kind = "industrial_aggregate"
+limiting_reactant = { record = "substance.sodium_phenoxide", phase = "aq" }
+
+[entries.response.conversion]
+fraction = 0.95
+basis = "mole"
+denominator = { kind = "limiting_reactant_fed", record = "substance.sodium_phenoxide", phase = "aq" }
+uncertainty = { status = "unreported" }
+
+[[entries.response.pathway_selectivities]]
+pathway_id = "liberation"
+fraction = 1.0
+basis = "mole"
+denominator = { kind = "limiting_reactant_consumed", record = "substance.sodium_phenoxide", phase = "aq" }
+uncertainty = { status = "unreported" }
+
+# 5. Acidification of sodium phenoxide with sulfuric acid (used both to complete
+# coal-tar recovery and in synthetic phenol melt drowning).
+[[entries]]
+entry_kind = "verified"
+id = "poly1c.phenoxide_acidification"
+version = 1
+class = "acid_base"
+reactants = [
+    { record = "substance.sodium_phenoxide", phase = "aq" },
+    { record = "species.legacy_060", phase = "aq" },
+]
+classification = "simplification"
+evaluated = true
+reviewed = true
+
+[[entries.pathways]]
+id = "phenol_acidification"
+terms = [
+    { record = "substance.sodium_phenoxide", phase = "aq", coefficient = -2 },
+    { record = "species.legacy_060", phase = "aq", coefficient = -1 },
+    { record = "substance.phenol", phase = "s", coefficient = 2 },
+    { record = "species.legacy_036", phase = "aq", coefficient = 1 },
+]
+
+[entries.scope]
+temperature_k = { min = 293.15, max = 363.15 }
+pressure_pa = { min = 95000.0, max = 105000.0 }
+equipment_kind = "acidification_vat"
+scale = "industrial"
+feed_mixing_notes = "Aqueous sodium phenoxide decomposed with dilute sulfuric acid; freed phenol layer skimmed and distilled."
+analytical_method = "Gravimetric separation and crystallization point."
+detection_limit = { status = "unreported" }
+uncertainty = { status = "unreported" }
+source = "thorpe-1912-v1-carbolic"
+locator = "p. 657; Rogers 1921 p. 471 (mineral acid liberation)"
+permission = "cleared"
+
+[entries.response]
+model_kind = "industrial_aggregate"
+limiting_reactant = { record = "substance.sodium_phenoxide", phase = "aq" }
+
+[entries.response.conversion]
+fraction = 0.99
+basis = "mole"
+denominator = { kind = "limiting_reactant_fed", record = "substance.sodium_phenoxide", phase = "aq" }
+uncertainty = { status = "unreported" }
+
+[[entries.response.pathway_selectivities]]
+pathway_id = "phenol_acidification"
+fraction = 1.0
+basis = "mole"
+denominator = { kind = "limiting_reactant_consumed", record = "substance.sodium_phenoxide", phase = "aq" }
+uncertainty = { status = "unreported" }
+
+# 6. Synthetic phenol route step 1: benzene sulfonation in excess sulfuric acid.
+[[entries]]
+entry_kind = "verified"
+id = "poly1c.benzene_sulfonation"
+version = 1
+class = "sulfonation"
+reactants = [
+    { record = "substance.benzene", phase = "l" },
+    { record = "species.legacy_047", phase = "l" },
+]
+classification = "estimated"
+evaluated = true
+reviewed = true
+
+[[entries.pathways]]
+id = "monosulfonation"
+terms = [
+    { record = "substance.benzene", phase = "l", coefficient = -1 },
+    { record = "species.legacy_047", phase = "l", coefficient = -1 },
+    { record = "substance.benzenesulfonic_acid", phase = "aq", coefficient = 1 },
+    { record = "species.legacy_001", phase = "l", coefficient = 1 },
+]
+
+[entries.scope]
+temperature_k = { min = 333.15, max = 383.15 }
+pressure_pa = { min = 95000.0, max = 105000.0 }
+equipment_kind = "cast_iron_sulfonator"
+scale = "industrial"
+feed_mixing_notes = "Benzene agitated with excess concentrated sulfuric acid in a jacketed sulfonator (Rogers 1921 p. 471; per-step conversion estimated to match industrial yield)."
+analytical_method = "Not stated by source (step yield estimated from industrial practice)."
+detection_limit = { status = "unreported" }
+uncertainty = { status = "unreported" }
+source = "rogers-1921"
+locator = "p. 471 (synthetic phenol via benzenesulfonate fusion)"
+permission = "cleared"
+
+[entries.response]
+model_kind = "industrial_aggregate"
+limiting_reactant = { record = "substance.benzene", phase = "l" }
+unmeasured_retention_record = "material.unidentified_organic_residue"
+
+[entries.response.conversion]
+fraction = 0.90
+basis = "mole"
+denominator = { kind = "limiting_reactant_fed", record = "substance.benzene", phase = "l" }
+uncertainty = { status = "unreported" }
+
+[[entries.response.pathway_selectivities]]
+pathway_id = "monosulfonation"
+fraction = 0.96
+basis = "mole"
+denominator = { kind = "limiting_reactant_consumed", record = "substance.benzene", phase = "l" }
+uncertainty = { status = "unreported" }
+
+# 7. Synthetic phenol step 2: lime neutralization of sulfonation mass to remove
+# excess sulfuric acid as gypsum while keeping calcium benzenesulfonate dissolved.
+[[entries]]
+entry_kind = "verified"
+id = "poly1c.benzenesulfonic_lime_neutralization"
+version = 1
+class = "acid_base"
+reactants = [
+    { record = "substance.benzenesulfonic_acid", phase = "aq" },
+    { record = "species.legacy_025", phase = "s" },
+]
+classification = "estimated"
+evaluated = true
+reviewed = true
+
+[[entries.pathways]]
+id = "calcium_salt"
+terms = [
+    { record = "substance.benzenesulfonic_acid", phase = "aq", coefficient = -2 },
+    { record = "species.legacy_025", phase = "s", coefficient = -1 },
+    { record = "substance.calcium_benzenesulfonate", phase = "aq", coefficient = 1 },
+    { record = "species.legacy_001", phase = "l", coefficient = 2 },
+]
+
+[entries.scope]
+temperature_k = { min = 333.15, max = 373.15 }
+pressure_pa = { min = 95000.0, max = 105000.0 }
+equipment_kind = "liming_vat"
+scale = "industrial"
+feed_mixing_notes = "Diluted sulfonation mixture neutralized with milk of lime; precipitated calcium sulfate filtered off before concentration."
+analytical_method = "Neutralization endpoint and filtrate gravity."
+detection_limit = { status = "unreported" }
+uncertainty = { status = "unreported" }
+source = "rogers-1921"
+locator = "pp. 468, 471 (lime neutralization of aromatic sulfonic acids, R-salt/phenol analog)"
+permission = "cleared"
+
+[entries.response]
+model_kind = "industrial_aggregate"
+limiting_reactant = { record = "substance.benzenesulfonic_acid", phase = "aq" }
+
+[entries.response.conversion]
+fraction = 0.96
+basis = "mole"
+denominator = { kind = "limiting_reactant_fed", record = "substance.benzenesulfonic_acid", phase = "aq" }
+uncertainty = { status = "unreported" }
+
+[[entries.response.pathway_selectivities]]
+pathway_id = "calcium_salt"
+fraction = 1.0
+basis = "mole"
+denominator = { kind = "limiting_reactant_consumed", record = "substance.benzenesulfonic_acid", phase = "aq" }
+uncertainty = { status = "unreported" }
+
+# 8. Synthetic phenol step 3: double decomposition of calcium benzenesulfonate with soda ash.
+[[entries]]
+entry_kind = "verified"
+id = "poly1c.calcium_benzenesulfonate_metathesis"
+version = 1
+class = "acid_base"
+reactants = [
+    { record = "substance.calcium_benzenesulfonate", phase = "aq" },
+    { record = "species.legacy_027", phase = "s" },
+]
+classification = "estimated"
+evaluated = true
+reviewed = true
+
+[[entries.pathways]]
+id = "sodium_salt"
+terms = [
+    { record = "substance.calcium_benzenesulfonate", phase = "aq", coefficient = -1 },
+    { record = "species.legacy_027", phase = "s", coefficient = -1 },
+    { record = "substance.sodium_benzenesulfonate", phase = "s", coefficient = 2 },
+    { record = "species.legacy_023", phase = "s", coefficient = 1 },
+]
+
+[entries.scope]
+temperature_k = { min = 333.15, max = 373.15 }
+pressure_pa = { min = 95000.0, max = 105000.0 }
+equipment_kind = "metathesis_vat"
+scale = "industrial"
+feed_mixing_notes = "Calcium benzenesulfonate liquor treated with soda ash; precipitated calcium carbonate filtered off and sodium benzenesulfonate evaporated dry."
+analytical_method = "Filtrate ash check and salt yield weighing."
+detection_limit = { status = "unreported" }
+uncertainty = { status = "unreported" }
+source = "rogers-1921"
+locator = "p. 470 (calcium sulfonate decomposed with sodium carbonate)"
+permission = "cleared"
+
+[entries.response]
+model_kind = "industrial_aggregate"
+limiting_reactant = { record = "substance.calcium_benzenesulfonate", phase = "aq" }
+
+[entries.response.conversion]
+fraction = 0.96
+basis = "mole"
+denominator = { kind = "limiting_reactant_fed", record = "substance.calcium_benzenesulfonate", phase = "aq" }
+uncertainty = { status = "unreported" }
+
+[[entries.response.pathway_selectivities]]
+pathway_id = "sodium_salt"
+fraction = 1.0
+basis = "mole"
+denominator = { kind = "limiting_reactant_consumed", record = "substance.calcium_benzenesulfonate", phase = "aq" }
+uncertainty = { status = "unreported" }
+
+# 9. Synthetic phenol step 4: caustic fusion above 310 C.
+[[entries]]
+entry_kind = "verified"
+id = "poly1c.benzenesulfonate_alkali_fusion"
+version = 1
+class = "alkali_fusion"
+reactants = [
+    { record = "substance.sodium_benzenesulfonate", phase = "s" },
+    { record = "substance.sodium_hydroxide", phase = "aq" },
+]
+classification = "estimated"
+evaluated = true
+reviewed = true
+
+[[entries.pathways]]
+id = "alkali_fusion"
+terms = [
+    { record = "substance.sodium_benzenesulfonate", phase = "s", coefficient = -1 },
+    { record = "substance.sodium_hydroxide", phase = "aq", coefficient = -2 },
+    { record = "substance.sodium_phenoxide", phase = "aq", coefficient = 1 },
+    { record = "substance.sodium_sulfite", phase = "s", coefficient = 1 },
+    { record = "species.legacy_001", phase = "l", coefficient = 1 },
+]
+
+[entries.scope]
+temperature_k = { min = 583.15, max = 613.15 }
+pressure_pa = { min = 95000.0, max = 1200000.0 }
+equipment_kind = "cast_iron_fusion_kettle"
+scale = "industrial"
+feed_mixing_notes = "Dry sodium benzenesulfonate fed into fused caustic soda held above 310 C; melt quenched in water to give aqueous sodium phenoxide and sodium sulfite."
+analytical_method = "Melt acidification and crystallized phenol assay (route yield ~85 wt% on benzene)."
+detection_limit = { status = "unreported" }
+uncertainty = { status = "unreported" }
+source = "rogers-1921"
+locator = "p. 471 (fusing sodium benzenesulfonate with caustic soda)"
+permission = "cleared"
+
+[entries.response]
+model_kind = "industrial_aggregate"
+limiting_reactant = { record = "substance.sodium_benzenesulfonate", phase = "s" }
+unmeasured_retention_record = "material.unidentified_organic_residue"
+
+[entries.response.conversion]
+fraction = 0.88
+basis = "mole"
+denominator = { kind = "limiting_reactant_fed", record = "substance.sodium_benzenesulfonate", phase = "s" }
+uncertainty = { status = "unreported" }
+
+[[entries.response.pathway_selectivities]]
+pathway_id = "alkali_fusion"
+fraction = 0.94
+basis = "mole"
+denominator = { kind = "limiting_reactant_consumed", record = "substance.sodium_benzenesulfonate", phase = "s" }
+uncertainty = { status = "unreported" }

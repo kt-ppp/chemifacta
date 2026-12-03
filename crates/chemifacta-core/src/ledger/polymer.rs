@@ -58,6 +58,8 @@ pub enum SiteKind {
     Allylic,
     /// An aromatic C-H ortho or para to a phenolic hydroxyl.
     AromaticOrthoPara,
+    /// A side-chain N-H hydrogen (e.g. lysine amine or amide/guanidino NH).
+    Amine,
     /// An alcoholic or phenolic O-H.
     Hydroxyl,
     /// An S-H.
@@ -256,6 +258,11 @@ impl Fragment {
         };
         let ok = match site.kind {
             SiteKind::Thiol => atom.element == "S" && atom.hydrogens >= 1,
+            SiteKind::Amine => {
+                atom.element == "N"
+                    && atom.hydrogens >= 1
+                    && !self.attachments.iter().any(|a| a.atom == site.atom)
+            }
             SiteKind::Hydroxyl => atom.element == "O" && atom.hydrogens >= 1,
             SiteKind::Alkene => alkene_carbon(site.atom),
             SiteKind::Allylic => {

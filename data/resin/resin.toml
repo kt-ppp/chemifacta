@@ -1,0 +1,133 @@
+# POLY1c provisional bench settings, compositions and timings (2026-12-03).
+# Sources cover empirical hardwood/milk yields and curing limits; wood gas/tar
+# remainder compositions, conifer scaling (<1/3 broadleaf), synthetic phenol step
+# breakdowns and bench measurement noise/durations are [provisional].
+schema_version = 1
+classification = "provisional"
+
+[wood.broadleaf]
+# Air-dried moisture + dry-matter organic/ash split [provisional].
+moisture_fraction = 0.12
+ash_fraction_dry = 0.005
+organic_c_wt_pct = 50.0
+organic_h_wt_pct = 6.0
+organic_o_wt_pct = 44.0
+charcoal_yield_dry = 0.410
+charcoal_organic_c_wt_pct = 81.0
+charcoal_organic_h_wt_pct = 3.3
+charcoal_organic_o_wt_pct = 15.7
+methanol_yield_dry = 0.0179
+acetic_acid_yield_dry = 0.0591
+acetone_yield_dry = 0.0015
+total_tar_yield_dry = 0.114
+tar_phenol_fraction = 0.004
+gas_yield_dry = 0.175
+gas_mass_fractions = [0.56, 0.32, 0.10, 0.02] # [CO2, CO, CH4, H2]
+decomp_water_yield_dry = 0.2225
+
+[wood.conifer]
+# Dry-basin conifer: <= 1/3 broadleaf methanol & acetic acid, higher tar [provisional].
+moisture_fraction = 0.10
+ash_fraction_dry = 0.005
+organic_c_wt_pct = 51.0
+organic_h_wt_pct = 6.2
+organic_o_wt_pct = 42.8
+charcoal_yield_dry = 0.360
+charcoal_organic_c_wt_pct = 81.5
+charcoal_organic_h_wt_pct = 3.3
+charcoal_organic_o_wt_pct = 15.2
+methanol_yield_dry = 0.0045
+acetic_acid_yield_dry = 0.0150
+acetone_yield_dry = 0.0004
+total_tar_yield_dry = 0.180
+tar_phenol_fraction = 0.005
+gas_yield_dry = 0.185
+gas_mass_fractions = [0.54, 0.32, 0.12, 0.02] # [CO2, CO, CH4, H2]
+decomp_water_yield_dry = 0.2551
+
+[coal_tar_cut]
+# Representative carbolic/middle-oil charge matching ORG1c middle oil phenol richness [provisional].
+phenol_mass_fraction = 0.14
+neutral_oil_c_wt_pct = 90.0
+neutral_oil_h_wt_pct = 7.5
+neutral_oil_o_wt_pct = 2.5
+
+[milk]
+# Fictional planetary dairy skim milk modeled on USDA BAI 156 / Bull. 661 [provisional].
+water_fraction = 0.9120
+casein_fraction = 0.0265
+whey_protein_fraction = 0.0058
+lactose_fraction = 0.0485
+mineral_fraction = 0.0072
+dried_moisture_fraction = 0.060
+dried_residual_ash_fraction = 0.020
+acid_coagulant_optimum_ratio_to_milk = 0.0030
+acid_coagulant_excess_ratio_to_milk = 0.0040
+hardening_bath_ch2o_range = [0.15, 0.25]
+hardening_min_days = 7.0
+target_peptide_bridges_per_unit = 0.055
+
+[phenolic]
+# Stoichiometric & stage thresholds [empirical + provisional kinetics].
+resole_min_ch2o_to_phenol = 0.95
+resole_max_ch2o_to_phenol = 2.00
+novolak_max_ch2o_to_phenol = 0.88
+cure_foam_temp_k = 373.15
+cure_min_pressure_pa = 300000.0
+cure_good_temp_k = [383.15, 413.15]
+overheat_temp_k = 422.15
+cure_full_minutes = 60.0
+ideal_phenol_to_hexa_mol = 5.0
+brittle_phenol_to_hexa_cutoff = 4.8
+
+[ranges]
+charge_kg = [0.005, 10.0]
+sample_kg = [0.002, 2.0]
+
+[instruments]
+balance_resolution_kg = 1.0e-5
+balance_random_kg = 2.0e-5
+thermometer_resolution_k = 0.5
+thermometer_random_k = 0.5
+tensile_resolution_pa = 2.0e5
+tensile_random_pa = 5.0e5
+resistivity_rel_random = 0.04
+absorption_resolution_pct = 0.02
+absorption_random_pct = 0.02
+
+[bench]
+broadleaf_wood_kg = 4.0
+conifer_wood_kg = 4.0
+methanol_kg = 2.0
+coal_tar_oil_kg = 2.0
+benzene_kg = 2.0
+phenol_kg = 2.0
+formalin_kg = 3.0
+ammonia_aq_kg = 2.0
+skim_milk_kg = 10.0
+naoh_aq_kg = 3.0
+h2so4_aq_kg = 3.0
+acetic_acid_kg = 1.0
+lime_kg = 1.0
+soda_ash_kg = 1.0
+wood_flour_kg = 1.5
+oxygen_gas_kg = 4.0
+
+[time]
+weigh_s = 120.0
+pour_s = 60.0
+distill_wood_s = 14400.0
+oxidize_methanol_s = 3600.0
+extract_phenol_s = 1800.0
+synthetic_phenol_step_s = 3600.0
+make_hexa_s = 2400.0
+condense_resin_s = 5400.0
+compound_s = 1200.0
+cure_setup_s = 600.0
+coagulate_milk_s = 7200.0
+test_solvent_s = 1800.0
+test_heat_s = 900.0
+test_water_s = 86400.0
+test_mechanical_s = 1200.0
+test_dielectric_s = 1200.0
+observe_s = 60.0

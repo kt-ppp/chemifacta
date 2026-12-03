@@ -123,6 +123,10 @@ pub fn measurand(
             if let ObservationKind::Rubber(seen) = &observation.kind {
                 context.push(format!("trial:{}", seen.trial));
             }
+            if let ObservationKind::Resin(seen) = &observation.kind {
+                context.push(format!("trial:{}", seen.trial));
+                context.push(format!("verdict:{}", seen.verdict_code));
+            }
             Some((
                 Measurand {
                     quantity: "observed".to_owned(),

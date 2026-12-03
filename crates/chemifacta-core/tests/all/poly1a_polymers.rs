@@ -190,7 +190,7 @@ fn fragments_are_graphs_with_open_bonds_and_checked_sites() {
         .records()
         .filter(|r| r.kind == Kind::PolymerFragment)
         .collect();
-    assert_eq!(records.len(), 30);
+    assert_eq!(records.len(), 31);
     for r in &records {
         let f = ledger.fragment(&r.id).unwrap();
         f.validate(&els()).unwrap();
@@ -835,6 +835,21 @@ fn casein_is_a_composition_of_residues_with_a_distribution() {
     let mut wrong: BTreeMap<String, f64> = fractions.clone();
     *wrong.values_mut().next().unwrap() += 0.1;
     assert!(PolymerComponent::from_unit_mass(CASEIN, &wrong, 1.0, &ledger, &elements).is_err());
+
+    // Formalin-hardened casein forms peptide methylene bridges across side-chain amines (POLY1c Q7).
+    let bridges = 0.05 * technical.units_mol();
+    let mut hardened = technical.clone();
+    let before = elements_of(&hardened);
+    hardened.links.push(link(
+        "link.peptide_methylene_bridge",
+        Measure::Known(bridges),
+        atoms(&[("C", bridges), ("H", 2.0 * bridges)]),
+        2.0 * bridges,
+    ));
+    hardened.gel(Measure::Unmeasured).unwrap();
+    valid(&hardened).unwrap();
+    close(elements_of(&hardened)["C"] - before["C"], bridges, 1e-12);
+    close(elements_of(&hardened)["H"], before["H"], 1e-12);
 }
 
 // ------------------------------------------------------ phenolic resin

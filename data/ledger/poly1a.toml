@@ -216,6 +216,7 @@ role = "repeat_unit"
 formula = "C6H12N4O"
 configuration = "L"
 attachments = [{ atom = 10, order = 1, port = "head" }, { atom = 1, order = 1, port = "tail" }]
+sites = [{ kind = "amine", atom = 6 }, { kind = "amine", atom = 8 }, { kind = "amine", atom = 9 }]
 [records.structure.fragment.graph]
 source = "chebi-poly1a"
 chebi_id = "CHEBI:29952"
@@ -262,6 +263,7 @@ role = "repeat_unit"
 formula = "C4H6N2O2"
 configuration = "L"
 attachments = [{ atom = 7, order = 1, port = "head" }, { atom = 4, order = 1, port = "tail" }]
+sites = [{ kind = "amine", atom = 1 }]
 [records.structure.fragment.graph]
 source = "chebi-poly1a"
 chebi_id = "CHEBI:50347"
@@ -421,6 +423,7 @@ role = "repeat_unit"
 formula = "C5H8N2O2"
 configuration = "L"
 attachments = [{ atom = 8, order = 1, port = "head" }, { atom = 1, order = 1, port = "tail" }]
+sites = [{ kind = "amine", atom = 6 }]
 [records.structure.fragment.graph]
 source = "chebi-poly1a"
 chebi_id = "CHEBI:30011"
@@ -588,6 +591,7 @@ role = "repeat_unit"
 formula = "C6H12N2O"
 configuration = "L"
 attachments = [{ atom = 8, order = 1, port = "head" }, { atom = 5, order = 1, port = "tail" }]
+sites = [{ kind = "amine", atom = 4 }]
 [records.structure.fragment.graph]
 source = "chebi-poly1a"
 chebi_id = "CHEBI:29967"
@@ -1122,6 +1126,29 @@ role = "bridge"
 link = { site = "thiol" }
 
 [[records]]
+id = "link.peptide_methylene_bridge"
+name = "peptide methylene bridge"
+aliases = []
+kind = "polymer_fragment"
+priority = "one"
+domain = "h,i"
+source = "project-candidates"
+[records.structure]
+description = "-CH2- bridging two side-chain amine or amide nitrogens across protein chains in formaldehyde-hardened casein (POLY1c)."
+components = []
+[records.structure.fragment]
+role = "bridge"
+formula = "CH2"
+attachments = [{ atom = 0, order = 1, port = "bond" }, { atom = 0, order = 1, port = "bond" }]
+link = { site = "amine" }
+[records.structure.fragment.graph]
+source = "project-candidates"
+atoms = [
+    { element = "C", hydrogens = 2 },
+]
+bonds = []
+
+[[records]]
 id = "link.sulfur_bridge"
 name = "sulfur crosslink"
 aliases = []
@@ -1184,7 +1211,7 @@ components = []
 architecture = "protein"
 units = ["unit.glycine_residue", "unit.l_alanine_residue", "unit.l_arginine_residue", "unit.l_asparagine_residue", "unit.l_aspartic_acid_residue", "unit.l_cysteine_residue", "unit.l_glutamic_acid_residue", "unit.l_glutamine_residue", "unit.l_histidine_residue", "unit.l_isoleucine_residue", "unit.l_leucine_residue", "unit.l_lysine_residue", "unit.l_methionine_residue", "unit.l_phenylalanine_residue", "unit.l_proline_residue", "unit.l_serine_residue", "unit.l_threonine_residue", "unit.l_tryptophan_residue", "unit.l_tyrosine_residue", "unit.l_valine_residue", "unit.o_phospho_l_serine_residue"]
 ends = [{ record = "end.hydrogen", per_chain = 1 }, { record = "end.hydroxyl", per_chain = 1 }]
-links = ["link.disulfide_bond"]
+links = ["link.disulfide_bond", "link.peptide_methylene_bridge"]
 
 [[records]]
 id = "polymer.phenol_formaldehyde_resin"
