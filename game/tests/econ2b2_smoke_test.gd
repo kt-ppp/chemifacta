@@ -9,6 +9,7 @@ const Fixture = preload("res://tests/m14_fixture.gd")
 # Loaded after the autoloads exist (their scripts name them).
 var Inventory: GDScript
 var Bar: GDScript
+var WorksPanel: GDScript
 var checks := 0
 var failures := 0
 var output := ""
@@ -108,6 +109,7 @@ func run() -> void:
 	notes = root.get_node("NotebookWorkspace")
 	Inventory = load("res://scripts/regional_inventory.gd")
 	Bar = load("res://scripts/sandbox_bar.gd")
+	WorksPanel = load("res://scripts/works_panel.gd")
 	if not check(sandbox.start_new().get("ok", false), "new sandbox"): finish(); return
 	sandbox.background_compute = false
 	sandbox.research_time = false
