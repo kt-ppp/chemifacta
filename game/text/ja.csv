@@ -4682,3 +4682,98 @@ works.item.ethylene_fraction,エチレン留分
 location_study.build_controls.ammonia_coke_oven,アンモニア（コークス炉ガス）
 location_study.ammonia_coke_oven.unestimated,アンモニアの費用は、同じ地点のコークス炉がないため見積もれません。
 location_study.ammonia_coke_oven.note_separation_power,空気の分離の動力は、動力所の燃料で数えています。
+works.ammonia.reason.no_coke_oven_gas,コークス炉ガスがないため、止まっています。
+hp_panel.tab.air,空気の分離
+hp_panel.tab.coke,コークス炉ガス
+hp_panel.op.air_liquefy,空気を液化する
+hp_panel.op.air_boil_off,液体空気を蒸発させる
+hp_panel.op.air_plant,分離装置を運転する
+hp_panel.op.coke_water_wash,加圧の水で洗う
+hp_panel.op.coke_ammonia_wash,アンモニア水で洗う
+hp_panel.op.coke_separate,低温で分ける
+hp_panel.input.machine,機械
+hp_panel.machine.linde,Linde（絞り膨張）
+hp_panel.machine.claude,Claude（膨張機）
+hp_panel.input.columns,塔
+hp_panel.columns.single,単塔
+hp_panel.columns.double,複塔
+hp_panel.input.column_stages,段数 %d
+hp_panel.input.air,空気 %s mol
+hp_panel.input.flow,流量 %s mol/s
+hp_panel.input.precool,予冷する
+hp_panel.input.engine_fraction,【仮】膨張機に回す割合 %s
+hp_panel.input.boil_fraction,【仮】蒸発させる割合 %s
+hp_panel.input.first_column,【仮】下の塔
+hp_panel.input.second_column,【仮】上の塔
+hp_panel.input.ammonia_water,アンモニア水 %s kg
+hp_panel.input.ethylene_temperature,エチレン留分の温度 %d ℃
+hp_panel.input.methane_temperature,メタン留分の温度 %d ℃
+hp_panel.input.liquid_nitrogen,液体窒素 %s mol
+hp_panel.input.wash_temperature,洗いの温度 %d ℃
+hp_panel.input.wash_stages,洗いの段数 %d
+hp_panel.input.expand_hydrogen,水素を膨張させて冷やす
+hp_panel.name.airliquid,液体空気
+hp_panel.name.airgas,空気
+hp_panel.name.airsoda,ソーダの洗いの液
+hp_panel.name.airrest,残りの液
+hp_panel.name.airvapour,蒸発したガス
+hp_panel.name.airn2,窒素
+hp_panel.name.airo2,酸素
+hp_panel.name.airwaste,廃ガス
+hp_panel.name.coke_oven_gas,コークス炉ガス
+hp_panel.name.ammonia_water,アンモニア水
+hp_panel.name.liquid_nitrogen,液体窒素
+hp_panel.name.cokewashed,水で洗ったガス
+hp_panel.name.cokesweet,アンモニア水で洗ったガス
+hp_panel.name.cokeh2,水素
+hp_panel.name.cokec2h4,エチレン留分
+hp_panel.name.cokech4,メタン留分
+hp_panel.name.coketail,残りのガス
+hp_panel.name.cokewater,洗いの水
+hp_panel.name.cokespent,使ったアンモニア水
+hp_panel.place.air_liquid_temperature,液体空気の温度
+hp_panel.place.air_gas_out,出るガス
+hp_panel.place.air_nitrogen_out,窒素の出口
+hp_panel.place.air_oxygen_out,酸素の出口
+hp_panel.place.air_waste_out,廃ガスの出口
+hp_panel.place.air_drive,圧縮機の動力
+hp_panel.place.air_still_vapour,蒸発したガス
+hp_panel.place.air_still_temperature,蒸留器の温度
+hp_panel.place.air_column_top,塔頂
+hp_panel.place.air_column_bottom,塔底
+hp_panel.place.coke_wash_drive,洗いのポンプ
+hp_panel.place.coke_ammonia_regenerator,アンモニア水の再生
+hp_panel.place.coke_ethylene_temperature,エチレン留分の温度
+hp_panel.place.coke_methane_temperature,メタン留分の温度
+hp_panel.place.coke_wash_temperature,窒素の洗いの温度
+hp_panel.place.coke_hydrogen_out,水素の出口
+hp_panel.place.coke_ethylene_out,エチレン留分の出口
+hp_panel.place.coke_methane_out,メタン留分の出口
+hp_panel.place.coke_tail_out,残りのガスの出口
+hp_panel.place.coke_cold_drive,冷やす動力
+hp_panel.refusal.cold_short,寒さが足りず、空気が液化しません。圧力を上げるか、膨張機を使ってください。
+hp_panel.refusal.exchanger_pinch,熱交換器の温度差が足りません。
+hp_panel.refusal.expander_wet,膨張機の中で液が出てしまいます。膨張の条件を変えてください。
+hp_panel.refusal.condenser_pinch,塔の凝縮器の温度差が足りません。上下の塔の圧力を見直してください。
+hp_panel.refusal.dewar_full,液体を入れる容器がいっぱいです。
+hp_panel.refusal.air_charge,空気の量が扱える範囲の外です。
+hp_panel.refusal.water_freezes,ガスに水が残っているため、低温で凍ります。
+hp_panel.refusal.hydrogen_sulfide,ガスに硫化水素が残っているため、低温で分けられません。
+hp_panel.refusal.ammonia_left,ガスにアンモニアが残っているため、低温で分けられません。
+hp_panel.note.air_cold,液体の空気と酸素はとても冷たく、油と触れると燃えやすくなります。
+hp_panel.note.coke_toxic,コークス炉ガスの一酸化炭素は有毒で、燃えやすいです。
+hp_panel.note.coke_equilibrium,水素と窒素・メタン・一酸化炭素の平衡は、測定がないため暫定の計算です。
+hp_panel.note.air_provisional,熱の漏れと複塔の下塔の圧力は、史料の読み方による暫定の値です。
+hp_panel.predict_oxygen,予測する酸素の純度 %s %%
+hp_panel.predict_nitrogen,予測する窒素の純度 %s %%
+hp_panel.predict_hydrogen,予測する水素の純度 %s %%
+saved_text.air.liquefy,空気の液化（{machine}）
+saved_text.air.plant,空気の分離（{machine}・{columns}）
+saved_text.air.machine.linde,Linde
+saved_text.air.machine.claude,Claude
+saved_text.air.columns.single,単塔
+saved_text.air.columns.double,複塔
+saved_text.air.prediction_oxygen,予測する酸素の純度 {value} %
+saved_text.air.prediction_nitrogen,予測する窒素の純度 {value} %
+saved_text.coke.separate,コークス炉ガスの低温分離
+saved_text.coke.prediction_hydrogen,予測する水素の純度 {value} %

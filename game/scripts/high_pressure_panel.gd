@@ -18,9 +18,14 @@ const Metallurgy = preload("res://scripts/metallurgy_panel.gd")
 const Bar = preload("res://scripts/sandbox_bar.gd")
 ## Loaded when its tab is first shown (it extends this script).
 const COAL_VIEW := "res://scripts/coal_gas_view.gd"
+## HP1f-2.2: the 「空気の分離」 and 「コークス炉ガス」 tabs, likewise.
+const AIR_VIEW := "res://scripts/air_separation_view.gd"
+const COKE_VIEW := "res://scripts/coke_oven_view.gd"
+## Tab -> [its view's script, its node's name].
+const SUB_VIEWS := {"coal": [COAL_VIEW, "CoalGasView"], "air": [AIR_VIEW, "AirSeparationView"], "coke": [COKE_VIEW, "CokeOvenView"]}
 
 const KEEP := ["CloseHpPanel", "TabHpSource", "TabHpSynthesis", "TabHpAnalysis", "HpSamplesScroll", "HpOperationsScroll", "HpNotebookScroll"]
-const TABS := ["source", "synthesis", "analysis", "coal"]
+const TABS := ["source", "synthesis", "analysis", "coal", "air", "coke"]
 const NAMES := {
 	# HP1f-1.2: the coal gas bench's stocks, gases and lots.
 	"coke": "hp_panel.name.coke",
@@ -57,6 +62,27 @@ const NAMES := {
 	"drain": "hp_panel.name.drain",
 	"liquid": "hp_panel.name.liquid",
 	"offgas": "hp_panel.name.offgas",
+	# HP1f-2.2: the air separation bench's containers and the coke-oven gas
+	# bench's stocks and containers.
+	"airliquid": "hp_panel.name.airliquid",
+	"airgas": "hp_panel.name.airgas",
+	"airsoda": "hp_panel.name.airsoda",
+	"airrest": "hp_panel.name.airrest",
+	"airvapour": "hp_panel.name.airvapour",
+	"airn2": "hp_panel.name.airn2",
+	"airo2": "hp_panel.name.airo2",
+	"airwaste": "hp_panel.name.airwaste",
+	"coke_oven_gas": "hp_panel.name.coke_oven_gas",
+	"ammonia_water": "hp_panel.name.ammonia_water",
+	"liquid_nitrogen": "hp_panel.name.liquid_nitrogen",
+	"cokewashed": "hp_panel.name.cokewashed",
+	"cokesweet": "hp_panel.name.cokesweet",
+	"cokeh2": "hp_panel.name.cokeh2",
+	"cokec2h4": "hp_panel.name.cokec2h4",
+	"cokech4": "hp_panel.name.cokech4",
+	"coketail": "hp_panel.name.coketail",
+	"cokewater": "hp_panel.name.cokewater",
+	"cokespent": "hp_panel.name.cokespent",
 }
 ## Names by ledger material, for a lot of no known kind.
 const MATERIAL_NAMES := {
@@ -68,10 +94,12 @@ const MATERIAL_NAMES := {
 }
 ## The coal gas bench's two stocks, by their lab IDs.
 const COAL_STOCKS := {"coal-coke": "coke", "coal-copper-liquor": "copper_liquor"}
+## HP1f-2.2: the coke-oven gas bench's three stocks.
+const COKE_STOCKS := {"coke-oven-gas": "coke_oven_gas", "coke-ammonia-water": "ammonia_water", "coke-liquid-nitrogen": "liquid_nitrogen"}
 ## The containers a bench makes: `hp-<tag>-<step>-<number>` on the
 ## high-pressure bench, `cg-...` on the coal gas bench.
 const MADE_PREFIXES := ["hp", "cg"]
-const STOCK_ORDER := ["coke", "copper_liquor", "electrolytic_hydrogen", "air", "water", "quicklime", "caustic_soda", "fused_catalyst", "reduced_catalyst"]
+const STOCK_ORDER := ["coke", "copper_liquor", "coke_oven_gas", "ammonia_water", "liquid_nitrogen", "electrolytic_hydrogen", "air", "water", "quicklime", "caustic_soda", "fused_catalyst", "reduced_catalyst"]
 ## Draft step kinds -> [work action key, name].
 const STEPS := {
 	"wash": ["hp_wash", "hp_panel.op.wash"],
@@ -94,11 +122,18 @@ const STEPS := {
 	"regenerate": ["coal_regenerate", "hp_panel.op.regenerate"],
 	"coal_analyse": ["coal_analyse", "hp_panel.op.analyse"],
 	"coal_trace": ["coal_trace", "hp_panel.op.coal_trace"],
+	# HP1f-2.2.
+	"air_liquefy": ["air_liquefy", "hp_panel.op.air_liquefy"],
+	"air_boil_off": ["air_boil_off", "hp_panel.op.air_boil_off"],
+	"air_plant": ["air_plant", "hp_panel.op.air_plant"],
+	"coke_water_wash": ["coke_water_wash", "hp_panel.op.coke_water_wash"],
+	"coke_ammonia_wash": ["coke_ammonia_wash", "hp_panel.op.coke_ammonia_wash"],
+	"coke_separate": ["coke_separate", "hp_panel.op.coke_separate"],
 }
 const GENERATOR_KEYS := {"water_gas": "hp_panel.generator.water_gas", "producer_gas": "hp_panel.generator.producer_gas"}
 ## The first of these among the draft's steps names the work (the session
 ## does the same).
-const MAIN_STEPS := ["synthesis", "titrate", "copper", "scrub", "shift", "generate", "compress", "burn", "regenerate", "coal_trace", "coal_analyse", "analyse"]
+const MAIN_STEPS := ["air_plant", "air_liquefy", "air_boil_off", "coke_separate", "coke_ammonia_wash", "coke_water_wash", "synthesis", "titrate", "copper", "scrub", "shift", "generate", "compress", "burn", "regenerate", "coal_trace", "coal_analyse", "analyse"]
 ## NOTE2d: the titration with no gas drawn into the receiver.
 const EMPTY_RECEIVER := "hp-empty-receiver"
 ## The newest containers a choice can take when the step runs (also ones the
@@ -116,7 +151,8 @@ const AUTOS := {
 	"analyse": ["dried", "burnt", "deoxidized", "washed"],
 }
 const GAS_TAGS := ["electrolytic_hydrogen", "air", "washed", "deoxidized", "burnt", "mixed", "dried", "pressed", "offgas",
-	"watergas", "producergas", "shifted", "scrubbed", "coppered", "recovered"]
+	"watergas", "producergas", "shifted", "scrubbed", "coppered", "recovered",
+	"airgas", "airvapour", "airn2", "airo2", "airwaste", "coke_oven_gas", "cokewashed", "cokesweet", "cokeh2", "cokec2h4", "cokech4", "coketail"]
 const REFUSALS := {
 	"input": "hp_panel.refusal.input",
 	"pressure_range": "hp_panel.refusal.pressure_range",
@@ -152,6 +188,16 @@ const REFUSALS := {
 	"shift_overheats": "hp_panel.refusal.shift_overheats",
 	"copper_liquor_short": "hp_panel.refusal.copper_liquor_short",
 	"carbon_monoxide": "hp_panel.refusal.carbon_monoxide",
+	# HP1f-2.2.
+	"cold_short": "hp_panel.refusal.cold_short",
+	"exchanger_pinch": "hp_panel.refusal.exchanger_pinch",
+	"expander_wet": "hp_panel.refusal.expander_wet",
+	"condenser_pinch": "hp_panel.refusal.condenser_pinch",
+	"dewar_full": "hp_panel.refusal.dewar_full",
+	"air_charge": "hp_panel.refusal.air_charge",
+	"water_freezes": "hp_panel.refusal.water_freezes",
+	"hydrogen_sulfide": "hp_panel.refusal.hydrogen_sulfide",
+	"ammonia_left": "hp_panel.refusal.ammonia_left",
 }
 ## Where a reading was taken (the head of its line).
 const PLACES := {
@@ -187,6 +233,27 @@ const PLACES := {
 	"coal-hempel-after-cuprous": "hp_panel.place.coal_hempel_after_cuprous",
 	"coal-baryta": "hp_panel.place.coal_baryta",
 	"coal-back-acid": "hp_panel.place.coal_back_acid",
+	# HP1f-2.2.
+	"air-liquid-temperature": "hp_panel.place.air_liquid_temperature",
+	"air-gas-out": "hp_panel.place.air_gas_out",
+	"air-nitrogen-out": "hp_panel.place.air_nitrogen_out",
+	"air-oxygen-out": "hp_panel.place.air_oxygen_out",
+	"air-waste-out": "hp_panel.place.air_waste_out",
+	"air-drive": "hp_panel.place.air_drive",
+	"air-still-vapour": "hp_panel.place.air_still_vapour",
+	"air-still-temperature": "hp_panel.place.air_still_temperature",
+	"air-column-top": "hp_panel.place.air_column_top",
+	"air-column-bottom": "hp_panel.place.air_column_bottom",
+	"coke-wash-drive": "hp_panel.place.coke_wash_drive",
+	"coke-ammonia-regenerator": "hp_panel.place.coke_ammonia_regenerator",
+	"coke-ethylene-temperature": "hp_panel.place.coke_ethylene_temperature",
+	"coke-methane-temperature": "hp_panel.place.coke_methane_temperature",
+	"coke-wash-temperature": "hp_panel.place.coke_wash_temperature",
+	"coke-hydrogen-out": "hp_panel.place.coke_hydrogen_out",
+	"coke-ethylene-out": "hp_panel.place.coke_ethylene_out",
+	"coke-methane-out": "hp_panel.place.coke_methane_out",
+	"coke-tail-out": "hp_panel.place.coke_tail_out",
+	"coke-cold-drive": "hp_panel.place.coke_cold_drive",
 }
 ## The values worked out from readings.
 const DERIVED := {
@@ -225,6 +292,9 @@ var _lock_root: Control
 var _shell: VBoxContainer
 ## HP1f-1.2: the 「石炭のガス」 tab, made when it is first shown.
 var coal: Control
+## Tab -> its view, once opened (the coal gas, air separation and coke-oven
+## gas views).
+var sub_views := {}
 var active_tab := "source"
 var tab_buttons := {}
 var sections := {}
@@ -318,6 +388,7 @@ static func container_name(tag: String, number: Variant = null, material: Varian
 ## (the notebook has only the ID).
 static func id_name(id: String) -> String:
 	if COAL_STOCKS.has(id): return container_name(COAL_STOCKS[id])
+	if COKE_STOCKS.has(id): return container_name(COKE_STOCKS[id])
 	for tag: String in STOCK_ORDER:
 		if id == "hp-" + tag.replace("_", "-"): return container_name(tag)
 	if id == "hp-fused-iron-catalyst": return container_name("fused_catalyst")
@@ -350,7 +421,7 @@ func _ready() -> void:
 	var header := View.row(shell)
 	header.add_theme_constant_override("separation", 10)
 	header.add_child(View.label(tr("hp_panel.title"), "PanelTitle"))
-	for entry: Array in [["source", "hp_panel.tab.source", "TabHpSource"], ["synthesis", "hp_panel.tab.synthesis", "TabHpSynthesis"], ["analysis", "salt_panel.section.analysis", "TabHpAnalysis"], ["coal", "hp_panel.tab.coal", "TabHpCoal"]]:
+	for entry: Array in [["source", "hp_panel.tab.source", "TabHpSource"], ["synthesis", "hp_panel.tab.synthesis", "TabHpSynthesis"], ["analysis", "salt_panel.section.analysis", "TabHpAnalysis"], ["coal", "hp_panel.tab.coal", "TabHpCoal"], ["air", "hp_panel.tab.air", "TabHpAir"], ["coke", "hp_panel.tab.coke", "TabHpCoke"]]:
 		var button := View.button(header, tr(entry[1]), select_tab.bind(entry[0]))
 		button.name = entry[2]
 		button.toggle_mode = true
@@ -388,11 +459,13 @@ func select_tab(which: String) -> void:
 		active_tab = which
 		status.text = ""
 		_operations_scroll.scroll_vertical = 0
-	if which == "coal" and coal == null:
-		coal = load(COAL_VIEW).new()
-		coal.name = "CoalGasView"
-		coal.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		_shell.add_child(coal)
+	if SUB_VIEWS.has(which) and not sub_views.has(which):
+		var view: Control = load(str(SUB_VIEWS[which][0])).new()
+		view.name = str(SUB_VIEWS[which][1])
+		view.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		_shell.add_child(view)
+		sub_views[which] = view
+		if which == "coal": coal = view
 	_sync_tabs()
 	refresh()
 
@@ -401,10 +474,10 @@ func _sync_tabs() -> void:
 	for tab: String in tab_buttons:
 		tab_buttons[tab].set_pressed_no_signal(tab == active_tab)
 		if sections.has(tab): sections[tab].visible = tab == active_tab
-	var in_coal := active_tab == "coal"
-	if _lock_root != null and coal != null: _lock_root.visible = not in_coal
-	if status != null and coal != null: status.visible = not in_coal
-	if coal != null: coal.visible = in_coal
+	var in_view := SUB_VIEWS.has(active_tab)
+	if _lock_root != null and not sub_views.is_empty(): _lock_root.visible = not in_view
+	if status != null and not sub_views.is_empty(): status.visible = not in_view
+	for tab: String in sub_views: sub_views[tab].visible = tab == active_tab
 
 
 func _dropdown(parent: Control, node_name: String) -> OptionButton:
@@ -1098,6 +1171,38 @@ func _step_text(step: Dictionary) -> String:
 			parts.append(number_text("hp_panel.input.liquor_temperature", float(step.temperature_c)))
 		"regenerate":
 			parts.append(number_text("salt_panel.input.temperature", float(step.temperature_c)))
+		"air_liquefy", "air_plant":
+			parts.append(tr("hp_panel.machine." + str(step.machine)))
+			if kind == "air_plant": parts.append(tr("hp_panel.columns." + str(step.columns)))
+			parts.append(number_text("hp_panel.input.air", float(step.air_mol)))
+			parts.append(number_text("hp_panel.input.outlet_pressure", float(step.pressure_atm)))
+			parts.append(number_text("hp_panel.input.flow", float(step.flow_mol_s)))
+			if kind == "air_plant":
+				parts.append(number_text("hp_panel.input.column_stages", float(step.stages_first)))
+				if str(step.columns) == "double": parts.append(number_text("hp_panel.input.column_stages", float(step.stages_second)))
+			if str(step.machine) == "claude":
+				parts.append(number_text("hp_panel.input.engine_fraction", float(step.engine_fraction)))
+				parts.append(number_text("hp_panel.input.inlet", float(step.engine_c)))
+			if bool(step.precool): parts.append(tr("hp_panel.input.precool"))
+		"air_boil_off":
+			parts.append(number_text("hp_panel.input.boil_fraction", float(step.fraction)))
+			parts.append(number_text("hp_panel.input.scrub_pressure", float(step.pressure_atm)))
+		"coke_water_wash":
+			parts.append(number_text("hp_panel.input.scrub_pressure", float(step.pressure_atm)))
+			parts.append(number_text("hp_panel.input.scrub_water", float(step.water_kg)))
+			parts.append(number_text("hp_panel.input.water_temperature", float(step.water_c)))
+		"coke_ammonia_wash":
+			parts.append(number_text("hp_panel.input.ammonia_water", float(step.liquor_kg)))
+			parts.append(number_text("hp_panel.input.liquor_temperature", float(step.temperature_c)))
+		"coke_separate":
+			parts.append(number_text("hp_panel.input.flow", float(step.flow_mol_s)))
+			parts.append(number_text("hp_panel.input.ethylene_temperature", float(step.ethylene_c)))
+			parts.append(number_text("hp_panel.input.methane_temperature", float(step.methane_c)))
+			parts.append(number_text("hp_panel.input.liquid_nitrogen", float(step.liquid_nitrogen_mol)))
+			parts.append(number_text("hp_panel.input.wash_temperature", float(step.wash_c)))
+			parts.append(number_text("hp_panel.input.wash_stages", float(step.wash_stages)))
+			if bool(step.expand_hydrogen): parts.append(tr("hp_panel.input.expand_hydrogen"))
+			if bool(step.precool): parts.append(tr("hp_panel.input.precool"))
 	return "　".join(PackedStringArray(parts.filter(func(p: String): return not p.is_empty())))
 
 
@@ -1306,7 +1411,7 @@ func _notebook_result(response: Dictionary) -> Dictionary:
 ## A record of the high-pressure bench: one of its operations (their keys
 ## start "Hp"), and nothing of the coal gas bench.
 static func record_is_high_pressure(record: Dictionary) -> bool:
-	if record_is_coal(record): return false
+	if record_is_coal(record) or record_is_air(record) or record_is_coke(record): return false
 	for step: Dictionary in record.get("steps", []):
 		var operation: Variant = step.get("operation")
 		if operation is Dictionary and not operation.is_empty() and str(operation.keys()[0]).begins_with("Hp"):
@@ -1314,9 +1419,10 @@ static func record_is_high_pressure(record: Dictionary) -> bool:
 	return false
 
 
-## HP1f-1.2: a record of the coal gas bench: one of its operations (their
-## keys start "Coal") or one of its containers ("cg-..." or its stocks).
-static func record_is_coal(record: Dictionary) -> bool:
+## Whether a record's operations (a blank's own) have a kind starting with
+## `kind_prefix`, or name a container starting with `id_prefix` or one of the
+## `stocks`.
+static func _record_names(record: Dictionary, kind_prefix: String, id_prefix: String, stocks: Dictionary) -> bool:
 	for step: Dictionary in record.get("steps", []):
 		var operation: Variant = step.get("operation")
 		if not operation is Dictionary or operation.is_empty(): continue
@@ -1325,11 +1431,32 @@ static func record_is_coal(record: Dictionary) -> bool:
 		if kind == "Blank" and data is Dictionary and data.get("of") is Dictionary and not data.of.is_empty():
 			kind = str(data.of.keys()[0])
 			data = data.of[kind]
-		if kind.begins_with("Coal"): return true
+		if not kind_prefix.is_empty() and kind.begins_with(kind_prefix): return true
 		if data is Dictionary:
 			for value: Variant in data.values():
-				if value is String and (value.begins_with("cg-") or COAL_STOCKS.has(value)): return true
+				if value is String and (value.begins_with(id_prefix) or stocks.has(value)): return true
 	return false
+
+
+## HP1f-2.2: a record of the air separation bench: one of its operations
+## (their keys start "Air") or one of its containers ("cg-air...").
+static func record_is_air(record: Dictionary) -> bool:
+	return _record_names(record, "Air", "cg-air", {})
+
+
+## HP1f-2.2: a record of the coke-oven gas bench: one of its operations
+## (their keys start "Coke"), one of its containers ("cg-coke...") or stocks.
+static func record_is_coke(record: Dictionary) -> bool:
+	return _record_names(record, "Coke", "cg-coke", COKE_STOCKS)
+
+
+## HP1f-1.2: a record of the coal gas bench: one of its operations (their
+## keys start "Coal") or one of its containers ("cg-..." or its stocks), and
+## none of the air separation's or the coke-oven gas bench's (which run the
+## coal bench's analyses too).
+static func record_is_coal(record: Dictionary) -> bool:
+	if record_is_air(record) or record_is_coke(record): return false
+	return _record_names(record, "Coal", "cg-", COAL_STOCKS)
 
 
 ## Whether this screen's records hold `record`.
@@ -1419,7 +1546,8 @@ func _render_records() -> void:
 func refresh() -> void:
 	if session == null or status == null: return
 	if SandboxWorkspace.active: _day = int(SandboxWorkspace.state().get("day", 0))
-	if coal != null and coal.visible: coal.refresh()
+	for tab: String in sub_views:
+		if sub_views[tab].visible: sub_views[tab].refresh()
 	var job := Work.pending(work_key)
 	Work.lock(_lock_root, not job.is_empty() or _working, KEEP)
 	pending_line.text = Work.pending_text(job) if not job.is_empty() else ""
@@ -1463,8 +1591,9 @@ static func reading_line(reading: Dictionary, at: String, container: Variant) ->
 	var text := ""
 	if DERIVED.has(instrument):
 		text = str(TranslationServer.translate(DERIVED[instrument])) % elec._measure_text(reading, 100.0, int(DERIVED_DECIMALS.get(instrument, 2)))
-	elif at.begins_with("coal-") and instrument in ["hp-electricity-meter", "hp-steam-meter"]:
-		# HP1f-1.2: the wash pump's and the regenerator's own meters.
+	elif (at.begins_with("coal-") or at.begins_with("air-") or at.begins_with("coke-")) and instrument in ["hp-electricity-meter", "hp-steam-meter"]:
+		# HP1f-1.2: the wash pump's and the regenerator's own meters; HP1f-2.2:
+		# the air plant's and the cold box's.
 		text = View.quantity_text(reading)
 	else:
 		match instrument:

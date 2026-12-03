@@ -3835,6 +3835,166 @@ fn coal_gas_panel_work_names_records() {
     s.validate_deep().unwrap();
 }
 
+/// HP1f-2.2: the air separation bench's and the coke-oven gas bench's work
+/// through the research queue: each record names its method.
+#[test]
+fn air_and_coke_panel_work_names_records() {
+    use chemifacta_core::high_pressure::{
+        ATM_PA,
+        air_separation::{Columns, Machine},
+    };
+    use chemifacta_lab::air_separation::air_lab;
+    use chemifacta_lab::coke_oven::{COKE_OVEN_GAS, coke_oven_lab};
+    use chemifacta_lab::high_pressure::WATER;
+    use chemifacta_research::PlayerOperation;
+    let export =
+        |l: &ExperimentRecord| serde_json::json!({"serial": 1, "experiment": l}).to_string();
+    let mut s = WorkState::new(1, WorkConfig::bundled().unwrap()).unwrap();
+    let mut purse = Purse::new(1_000_000);
+    let mut notebook = Notebook::default();
+    let work = |s: &mut WorkState,
+                notebook: &mut Notebook,
+                purse: &mut Purse,
+                l: &mut Lab,
+                panel: &str,
+                ops: Vec<Operation>,
+                action: &str| {
+        let before = export(&l.record());
+        for op in ops {
+            l.execute(op).unwrap();
+        }
+        let after = export(&l.record());
+        let job = s
+            .enqueue_panel(
+                1,
+                chemifacta_research::work::PanelWork {
+                    panel: panel.into(),
+                    before: before.clone(),
+                    checkpoints: chemifacta_research::work::checkpoints(&before, vec![after])
+                        .unwrap(),
+                    action: action.into(),
+                },
+                String::new(),
+            )
+            .unwrap();
+        s.start_ready(purse).unwrap();
+        s.bind_start_events(|| notebook.reserve_event()).unwrap();
+        run_out(s, purse, job);
+        let ids = s.publish(notebook).unwrap();
+        s.confirm_delivery(job).unwrap();
+        ids[0]
+    };
+    let method_of = |notebook: &Notebook, id| notebook.record(id).unwrap().metadata.method.clone();
+    let plant = |columns| Operation::AirRunPlant {
+        machine: Machine::Linde,
+        columns,
+        air_mol: 100.0,
+        high_pressure_pa: 80.0 * ATM_PA,
+        flow_mol_s: 1.2,
+        stages_first: 20,
+        stages_second: 30,
+        engine_fraction: 0.0,
+        engine_inlet_k: 0.0,
+        precool: true,
+        single_boil_up: 0.0,
+        nitrogen_into: "n2".into(),
+        oxygen_into: "o2".into(),
+        waste_into: "waste".into(),
+        carbonate_into: "soda".into(),
+    };
+    let mut l = air_lab(4).unwrap();
+    let made = work(
+        &mut s,
+        &mut notebook,
+        &mut purse,
+        &mut l,
+        "air-separation",
+        vec![plant(Columns::Double)],
+        "air_plant",
+    );
+    assert_eq!(method_of(&notebook, made), "空気の分離（linde・double）");
+    let read = work(
+        &mut s,
+        &mut notebook,
+        &mut purse,
+        &mut l,
+        "air-separation",
+        vec![Operation::HpAnalyseGas { gas: "o2".into() }],
+        "hp_analyse",
+    );
+    assert_eq!(method_of(&notebook, read), "ガスの分析");
+    let liquefied = work(
+        &mut s,
+        &mut notebook,
+        &mut purse,
+        &mut l,
+        "air-separation",
+        vec![Operation::AirLiquefy {
+            machine: Machine::Linde,
+            air_mol: 100.0,
+            high_pressure_pa: 200.0 * ATM_PA,
+            flow_mol_s: 1.2,
+            engine_fraction: 0.0,
+            engine_inlet_k: 0.0,
+            precool: true,
+            liquid_into: "dewar".into(),
+            gas_into: "back".into(),
+            carbonate_into: "soda2".into(),
+        }],
+        "air_liquefy",
+    );
+    assert_eq!(method_of(&notebook, liquefied), "空気の液化（linde）");
+    let boiled = work(
+        &mut s,
+        &mut notebook,
+        &mut purse,
+        &mut l,
+        "air-separation",
+        vec![Operation::AirBoilOff {
+            liquid: "dewar".into(),
+            fraction: 0.5,
+            pressure_pa: ATM_PA,
+            vapour_into: "vapour".into(),
+            liquid_into: "rest".into(),
+        }],
+        "air_boil_off",
+    );
+    assert_eq!(method_of(&notebook, boiled), "air-separation：air_boil_off");
+    assert!(matches!(
+        notebook.record(made).unwrap().steps[0].operation,
+        PlayerOperation::AirRunPlant { .. }
+    ));
+
+    let mut c = coke_oven_lab(5).unwrap();
+    let washed = work(
+        &mut s,
+        &mut notebook,
+        &mut purse,
+        &mut c,
+        "coke-oven-gas",
+        vec![Operation::CokeWaterWash {
+            gas: COKE_OVEN_GAS.into(),
+            gas_mol: 100.0,
+            pressure_pa: 25.0 * ATM_PA,
+            water: WATER.into(),
+            water_kg: 150.0,
+            water_temperature_k: 288.15,
+            into: "washed".into(),
+            water_into: "drain".into(),
+        }],
+        "coke_water_wash",
+    );
+    assert_eq!(
+        method_of(&notebook, washed),
+        "coke-oven-gas：coke_water_wash"
+    );
+    assert!(matches!(
+        notebook.record(washed).unwrap().steps[0].operation,
+        PlayerOperation::CokeWaterWash { .. }
+    ));
+    s.validate_deep().unwrap();
+}
+
 /// NOTE2c: a work's record says which sample every step with a reading read.
 fn assert_lineage(notebook: &Notebook, id: chemifacta_research::RecordId) {
     let record = notebook.record(id).unwrap();

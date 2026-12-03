@@ -334,7 +334,7 @@ func oven_works() -> void:
 	check("oxygen" in held and "ethylene_fraction" in held and "liquid_ammonia" in held, "the warehouse holds the products: " + str(held))
 
 	# The stoppage and cut-day sentences of the coke-oven gas works.
-	for entry: Array in [["no_coke_ovens", "works.ammonia.reason.no_coke_ovens"], ["no_coke_oven_gas", "works.ammonia.reason.no_hydrogen"]]:
+	for entry: Array in [["no_coke_ovens", "works.ammonia.reason.no_coke_ovens"], ["no_coke_oven_gas", "works.ammonia.reason.no_coke_oven_gas"]]:
 		var lines: Array = panel_script.reason_lines({"kind": "ammonia_works", "status": "stopped", "reason": entry[0]}, 0)
 		check(lines.size() == 1 and str(lines[0][0]) == tr(entry[1]), "stop sentence " + str(entry[0]) + ": " + str(lines))
 	var cut: Array = panel_script.reason_lines({"kind": "ammonia_works", "status": "running", "last": {"ammonia": {"limit": "coke_oven_gas"}}}, 0)

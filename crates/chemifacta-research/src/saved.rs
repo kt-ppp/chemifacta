@@ -237,6 +237,22 @@ pub fn coal_generate(gas: &str) -> String {
     chemifacta_core::saved_text::fill(COAL_GENERATE, &[("gas", gas)])
 }
 
+/// HP1f-2.2 (hp1-high-pressure.md 研究ノート): the methods of the air
+/// separation bench's and the coke-oven gas bench's records, stored as these
+/// originals. `{machine}` is `linde` or `claude`, `{columns}` is `single` or
+/// `double`. The gas analysis original is the salt bench's.
+pub const AIR_LIQUEFY: &str = "空気の液化（{machine}）";
+pub const AIR_PLANT: &str = "空気の分離（{machine}・{columns}）";
+pub const COKE_SEPARATE: &str = "コークス炉ガスの低温分離";
+
+pub fn air_liquefy(machine: &str) -> String {
+    chemifacta_core::saved_text::fill(AIR_LIQUEFY, &[("machine", machine)])
+}
+
+pub fn air_plant(machine: &str, columns: &str) -> String {
+    chemifacta_core::saved_text::fill(AIR_PLANT, &[("machine", machine), ("columns", columns)])
+}
+
 pub fn hp_synthesis(pressure_atm: &str, temperature_c: &str) -> String {
     chemifacta_core::saved_text::fill(
         HP_SYNTHESIS,

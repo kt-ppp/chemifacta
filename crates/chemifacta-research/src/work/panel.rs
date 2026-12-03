@@ -16,7 +16,7 @@ use super::{Result, error, materials, time};
 use crate::require;
 
 /// Panels whose sessions can be deferred (their export JSON is opaque here).
-pub const PANELS: [&str; 17] = [
+pub const PANELS: [&str; 19] = [
     "recovery",
     "preheater",
     "sulfuric",
@@ -34,6 +34,8 @@ pub const PANELS: [&str; 17] = [
     "nitric",
     "petroleum",
     "coal-gas",
+    "air-separation",
+    "coke-oven-gas",
 ];
 /// Largest panel export kept in a job (the panels' own save limit).
 pub const MAXIMUM_PANEL_BYTES: usize = 8 * 1024 * 1024;
@@ -295,6 +297,12 @@ pub(super) fn record_method(panel: &str, ops: &[&Operation], details: &[String])
     }
     if panel == "coal-gas" {
         return coal_gas_method(ops, details);
+    }
+    if panel == "air-separation" {
+        return air_separation_method(ops);
+    }
+    if panel == "coke-oven-gas" {
+        return coke_oven_method(ops);
     }
     if panel == "rubber" {
         return rubber_method(ops);
@@ -584,6 +592,66 @@ fn coal_gas_method(ops: &[&Operation], details: &[String]) -> Option<String> {
         Operation::CoalShiftGas { .. } => Some(saved::COAL_SHIFT.to_owned()),
         Operation::CoalScrubGas { .. } => Some(saved::COAL_SCRUB.to_owned()),
         Operation::CoalCopperWash { .. } => Some(saved::COAL_COPPER.to_owned()),
+        _ => None,
+    })
+}
+
+/// HP1f-2.2: the stored method of an air separation bench record: the gas
+/// analysis where it read one, else its first plant (named by its machine and
+/// columns) or liquefaction (by its machine); `None` (the work's name) for
+/// boiling liquid air off, weighing or looking only.
+fn air_separation_method(ops: &[&Operation]) -> Option<String> {
+    use crate::saved;
+    use chemifacta_core::high_pressure::air_separation::{Columns, Machine};
+    let machine = |machine: &Machine| match machine {
+        Machine::Linde => "linde",
+        Machine::Claude => "claude",
+    };
+    if ops
+        .iter()
+        .any(|op| matches!(op, Operation::HpAnalyseGas { .. }))
+    {
+        return Some(saved::HP_ANALYSE.to_owned());
+    }
+    ops.iter().find_map(|op| match op {
+        Operation::AirRunPlant {
+            machine: m,
+            columns,
+            ..
+        } => Some(saved::air_plant(
+            machine(m),
+            match columns {
+                Columns::Single => "single",
+                Columns::Double => "double",
+            },
+        )),
+        Operation::AirLiquefy { machine: m, .. } => Some(saved::air_liquefy(machine(m))),
+        _ => None,
+    })
+}
+
+/// HP1f-2.2: the stored method of a coke-oven gas bench record: a gas
+/// analysis where it read one (carbon monoxide by iodine pentoxide named for
+/// itself), else its low-temperature separation; `None` (the work's name) for
+/// the washes, drying, weighing or looking only.
+fn coke_oven_method(ops: &[&Operation]) -> Option<String> {
+    use crate::saved;
+    if ops
+        .iter()
+        .any(|op| matches!(op, Operation::CoalMeasureCarbonMonoxide { .. }))
+    {
+        return Some(saved::COAL_MONOXIDE.to_owned());
+    }
+    if ops.iter().any(|op| {
+        matches!(
+            op,
+            Operation::CoalAnalyseGas { .. } | Operation::HpAnalyseGas { .. }
+        )
+    }) {
+        return Some(saved::HP_ANALYSE.to_owned());
+    }
+    ops.iter().find_map(|op| match op {
+        Operation::CokeSeparate { .. } => Some(saved::COKE_SEPARATE.to_owned()),
         _ => None,
     })
 }

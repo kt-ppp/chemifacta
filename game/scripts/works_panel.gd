@@ -75,7 +75,7 @@ const NITROGEN_KEYS := {"hydrogen_combustion": "works.ammonia.nitrogen.hydrogen_
 const DRIVE_KEYS := {"steam": "works.ammonia.drive.steam", "electric": "works.ammonia.drive.electric"}
 ## HP1d.1: stopped for want of all hydrogen or current (a day cut short keeps
 ## the 「減っています」 sentences below).
-const AMMONIA_REASON_KEYS := {"no_coke": "works.reason.no_coke", "no_soda_ash": "works.reason.no_soda_ash", "no_quicklime": "works.reason.no_quicklime", "no_electrolysis": "works.ammonia.reason.no_electrolysis", "no_hydrogen": "works.ammonia.reason.no_hydrogen", "no_coke_ovens": "works.ammonia.reason.no_coke_ovens", "no_coke_oven_gas": "works.ammonia.reason.no_hydrogen", "no_power": "works.ammonia.reason.no_power", "no_fuel": "works.reason.no_fuel", "no_water": "works.reason.water_short", "catalyst_spent": "works.ammonia.reason.catalyst", "operating_funds": "factory_operation.reason.operating_funds"}
+const AMMONIA_REASON_KEYS := {"no_coke": "works.reason.no_coke", "no_soda_ash": "works.reason.no_soda_ash", "no_quicklime": "works.reason.no_quicklime", "no_electrolysis": "works.ammonia.reason.no_electrolysis", "no_hydrogen": "works.ammonia.reason.no_hydrogen", "no_coke_ovens": "works.ammonia.reason.no_coke_ovens", "no_coke_oven_gas": "works.ammonia.reason.no_coke_oven_gas", "no_power": "works.ammonia.reason.no_power", "no_fuel": "works.reason.no_fuel", "no_water": "works.reason.water_short", "catalyst_spent": "works.ammonia.reason.catalyst", "operating_funds": "factory_operation.reason.operating_funds"}
 ## HP1e-2 (docs/design/hp1e-nitric.md 「HP1e-2」画面): the nitric acid works'
 ## 「製法」 and its stoppages. HP1e-2.1: the sentence of a day cut short, by
 ## what cut it (a day cut by the river or the funds reads alike for the
