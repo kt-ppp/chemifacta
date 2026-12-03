@@ -30,7 +30,12 @@ func run() -> void:
 	check(result.before.best != null and result.after.best != null,"both stages feasible")
 	check(result.after.best.total_cost_per_t < result.before.best.total_cost_per_t,"research reduces selected Solvay cost")
 	var both_routes: Dictionary = session.evaluate({"recovery_before":0.8,"recovery_after":0.995})
-	check(both_routes.ok and str(both_routes.before.best.route) == "leblanc" and str(both_routes.after.best.route) == "solvay","impure region-1 brine switches from the sulfate route to the ammonia route at 0.995")
+	# ECON2c: Sicilian sulfur at the deposit is 2.17 silver/kg (it was the 1861 London price,
+	# 6.30), so the sulfate route stays the cheaper at 0.995; only a complete recovery
+	# switches impure region-1 brine to the ammonia route.
+	check(both_routes.ok and str(both_routes.before.best.route) == "leblanc" and str(both_routes.after.best.route) == "leblanc","impure region-1 brine keeps the sulfate route at 0.995 (sulfur at 2.17)")
+	var complete_recovery: Dictionary = session.evaluate({"recovery_before":0.8,"recovery_after":1.0})
+	check(complete_recovery.ok and str(complete_recovery.before.best.route) == "leblanc" and str(complete_recovery.after.best.route) == "solvay","impure region-1 brine switches from the sulfate route to the ammonia route at a complete recovery")
 	result = both_routes
 	for stage: Dictionary in [result.before,result.after]:
 		for candidate: Dictionary in stage.candidates:

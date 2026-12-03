@@ -1689,6 +1689,10 @@ func fat1f_coconut_salting() -> void:
 	for day in range(4):
 		for mid: int in fat1d_mines: session.call("move_mine_yard_in", region.session, 2, mid)
 		check(sandbox.advance_days(1).get("ok", false), "FAT1f collect coconut oil")
+	# ECON2c: the warehouse now holds a batch's coconut oil; the batch burns 0.125 t
+	# of fat a day, so the order drops to that (the cash here is only a few
+	# tens of thousands of silver, and a day of the 0.5 t order costs 17,500).
+	check(session.call("set_soap_feed_order_in", region.session, 2, "coconut_oil", 0.125).get("ok", false), "FAT1f buy a day's coconut oil")
 	var made := {}
 	var last_soap := {}
 	for day in range(20):

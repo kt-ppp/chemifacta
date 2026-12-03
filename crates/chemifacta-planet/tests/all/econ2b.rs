@@ -326,3 +326,67 @@ fn an_older_save_starts_the_markets_on_its_next_day() {
     purchase["micrograms"] = Value::from(purchase["micrograms"].as_u64().unwrap() + 1);
     assert!(World::load_json(&serde_json::to_vec(&tampered).unwrap()).is_err());
 }
+
+/// ECON2c: a save adopted under ECON2b-1 (no annual limits, the old reagent
+/// and pilot prices, the remote nitre at 9.8421) keeps its rules and bytes
+/// until its next day, then adopts the price review once.
+#[test]
+fn an_econ2b_save_adopts_the_merchant_price_review_on_its_next_day() {
+    let config = PlanetConfig::bundled().unwrap();
+    let mut region = config.generate_region(SEED, HOME_REGION).unwrap();
+    let industry = RegionalIndustry::new(&mut region).unwrap();
+    let mut economy = Economy::new(12).unwrap();
+    economy
+        .credit(
+            LedgerCategory::Sale,
+            100_000_000,
+            "ECON2c benchmark capital",
+        )
+        .unwrap();
+    let mut settings = chemifacta_economy::ChemicalMarketSettings::bundled().unwrap();
+    settings.sulfuric_acid.outside_annual_cap_kg = None;
+    settings.ammonia.outside_annual_cap_kg = None;
+    settings
+        .reagent_prices
+        .retain(|p| p.formula == "H2SO4" || p.formula == "NH3");
+    settings
+        .operating_prices
+        .retain(|p| p.item == "sulfuric_acid" || p.item == "ammonia");
+    assert!(
+        economy
+            .adopt_chemical_markets_with(settings, None, &Default::default())
+            .unwrap()
+    );
+    let mut old = World::from_single_region(config, region, industry, economy).unwrap();
+    survey(&mut old, HOME_REGION);
+    leblanc(&mut old, 0.25);
+    assert!(old.economy().merchant_price_review_pending());
+    let nitre_before = old.merchant_prices(HOME_REGION).unwrap().nitre_per_kg;
+    // Loading and saving changes nothing before the day.
+    let bytes = old.save_json().unwrap();
+    assert!(!String::from_utf8_lossy(&bytes).contains("adopt_merchant_price_review"));
+    assert!(!String::from_utf8_lossy(&bytes).contains("outside_annual_cap_kg"));
+    let mut loaded = World::load_json(&bytes).unwrap();
+    assert_eq!(loaded.save_json().unwrap(), bytes);
+    assert!(loaded.economy().merchant_price_review_pending());
+    loaded.advance_day().unwrap();
+    assert!(!loaded.economy().merchant_price_review_pending());
+    let view = loaded.economy().chemical_market_view(1).unwrap();
+    assert_eq!(view.chemicals[0].outside_annual_cap_kg, Some(250_000.0));
+    // The remote nitre drops from 9.8421 to 7.30 a kg (the freight and the
+    // margin are unchanged).
+    let nitre_after = loaded.merchant_prices(HOME_REGION).unwrap().nitre_per_kg;
+    assert!(
+        (nitre_before - nitre_after - (9.8421 - 7.30)).abs() < 1e-9,
+        "{nitre_before} {nitre_after}"
+    );
+    for _ in 0..5 {
+        loaded.advance_day().unwrap();
+    }
+    let saved = loaded.save_json().unwrap();
+    assert!(String::from_utf8_lossy(&saved).contains("adopt_merchant_price_review"));
+    assert_eq!(
+        World::load_json(&saved).unwrap().save_json().unwrap(),
+        saved
+    );
+}

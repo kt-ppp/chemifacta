@@ -26,7 +26,10 @@ brine_salt_per_kg = 0.0394
 limestone_per_kg = 0.08
 # BAL7b：地域 1・単体評価の既定値（Dossie 1758 の緑礬法 11d./lb、品位 95.60%）。地域を持つ評価・建設・運転は F2 で各地域の到達価格を使う。旧値 6。
 sulfuric_acid_per_kg = 84.56
-sulfur_per_kg = 6.3
+# Sicilian brimstone at Sicily (Lunge 1891 Vol. I p. 17: average 1887 price
+# 69 lire = GBP 2 15s / LT = 2.165 silver/kg; Parodi 1875 mine-gate 6.15 fr /
+# 100 kg = 1.97 silver/kg). Previous 6.30 was 1861 London rough brimstone.
+sulfur_per_kg = 2.17
 # PROC1 F1 (docs/process/PROC1.md): the process burns and reduces with a
 # pure-carbon surrogate (393,509 J/mol = 32.76 MJ/kg) but the works bought
 # coal (BAL2 S5: 0.22 silver per kg of coal, 25.8 MJ/kg as in
@@ -52,15 +55,12 @@ external_heat_per_gj = 10.0
 # long ton = 1.18105 silver/kg ore). Pyrites were sold by the unit of sulfur
 # (Lunge 1891 I p.49), so pure FeS2 (53.449 % S) = 1.18105 x 0.53449 / 0.35.
 pyrite_per_kg = 1.8036
-# Soda nitre at the deposit, per kg NaNO3: the whole cost of Chili nitre up to
-# European ports in 1871 was GBP 8 18s a ton (Lunge 1891 I p.76, read on the
-# page image) = 7.0076 silver/kg; / 0.96 NaNO3 (commercial nitrate is 95, 96
-# or 97 %, Lunge 1891 I p.755; the middle). An estimate: the cost to Europe
-# includes the sea freight, so the price at the deposit is at most this.
-nitre_per_kg = 7.2995
-# Soda nitre on the remote market, per kg NaNO3: the average price GBP 12 a
-# ton (Lunge 1891 I p.76, 1871; Gossage's Lancashire prices of 1861, 12s a
-# cwt, Lunge 1880 II p.584) = 9.4484 silver/kg; / 0.96.
-nitre_remote_per_kg = 9.8421
+# Soda nitre at the deposit, per kg NaNO3 [推算]: Lunge 1891 Vol. I p. 76
+# gives GBP 8 18s / LT delivered to European ports in 1871 (= 7.30 silver/kg);
+# deducting Chile-to-Europe sailing freight (~GBP 1.8/LT) gives FOB ~5.80.
+nitre_per_kg = 5.80
+# Soda nitre on the remote market, per kg NaNO3 (Lunge 1891 Vol. I p. 76:
+# 1871 cost at European ports GBP 8 18s / LT / 0.96 = 7.2995 -> 7.30).
+nitre_remote_per_kg = 7.30
 # The merchant's margin on an import: SX1's 1 silver/kg on exports (estimate).
 import_margin_per_kg = 1.0

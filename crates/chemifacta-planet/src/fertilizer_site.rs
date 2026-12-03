@@ -46,9 +46,9 @@ use crate::{
     kiln_site::{collect_kiln_sources, elements, fuel_unit_cost, invalid},
 };
 
-const SUPERPHOSPHATE_DEFAULT_FEED_G_PER_DAY: u64 = 1_000_000;
+const SUPERPHOSPHATE_DEFAULT_FEED_G_PER_DAY: u64 = 3_600_000;
 const SUPERPHOSPHATE_DEFAULT_CURING_DAYS: u32 = 14;
-const AMMONIUM_SULFATE_DEFAULT_LIQUOR_G_PER_DAY: u64 = 1_000_000;
+const AMMONIUM_SULFATE_DEFAULT_LIQUOR_G_PER_DAY: u64 = 5_000_000;
 pub(crate) const CHAMBER_ACID_FRACTION: f64 = 0.623;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -125,9 +125,20 @@ pub struct FertilizerSite {
 #[derive(Debug, Clone, PartialEq)]
 pub struct FertilizerComparison {
     pub product: FertilizerProduct,
+    /// ECON2c: pilot scale feed (or liquor) per day used by the estimate, t/day.
+    pub default_feed_t_per_day: f64,
     pub unestimated: bool,
     pub unestimated_reason: FertilizerUnestimated,
     pub sites: Vec<FertilizerSite>,
+}
+
+fn default_feed_t_per_day(product: FertilizerProduct) -> f64 {
+    match product {
+        FertilizerProduct::Superphosphate => SUPERPHOSPHATE_DEFAULT_FEED_G_PER_DAY as f64 / 1e6,
+        FertilizerProduct::AmmoniumSulfate => {
+            AMMONIUM_SULFATE_DEFAULT_LIQUOR_G_PER_DAY as f64 / 1e6
+        }
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -337,6 +348,7 @@ fn unestimated_comparison(
 ) -> FertilizerComparison {
     FertilizerComparison {
         product,
+        default_feed_t_per_day: default_feed_t_per_day(product),
         unestimated: true,
         unestimated_reason: reason,
         sites: candidates
@@ -770,6 +782,7 @@ impl World {
         let unestimated = sites.iter().all(|s| s.estimate.is_none());
         Ok(FertilizerComparison {
             product: FertilizerProduct::Superphosphate,
+            default_feed_t_per_day: default_feed_t_per_day(FertilizerProduct::Superphosphate),
             unestimated,
             unestimated_reason: FertilizerUnestimated::None,
             sites,
@@ -1016,6 +1029,7 @@ impl World {
         let unestimated = sites.iter().all(|s| s.estimate.is_none());
         Ok(FertilizerComparison {
             product: FertilizerProduct::AmmoniumSulfate,
+            default_feed_t_per_day: default_feed_t_per_day(FertilizerProduct::AmmoniumSulfate),
             unestimated,
             unestimated_reason: FertilizerUnestimated::None,
             sites,

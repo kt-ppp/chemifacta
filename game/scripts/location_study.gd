@@ -1741,7 +1741,9 @@ func _render_recovery_note(stage: Dictionary, item: Dictionary) -> void:
 			if item.get("unestimated", false):
 				recovery_note.text = fertilizer_unestimated_text(stage, item)
 			else:
-				recovery_note.text = tr("location_study.superphosphate.note") if str(item.get("route", "")) == "superphosphate" else tr("location_study.ammonium_sulfate.note")
+				var base_note := tr("location_study.superphosphate.note") if str(item.get("route", "")) == "superphosphate" else tr("location_study.ammonium_sulfate.note")
+				var feed_t := float(stage.get("default_feed_t_per_day", 3.6 if str(item.get("route", "")) == "superphosphate" else 5.0))
+				recovery_note.text = base_note + "\n" + (tr("location_study.fertilizer.pilot_scale_note") % ("%.1f" % feed_t))
 		elif not item.is_empty() and bool(stage.get("soap", false)):
 			recovery_note.text = tr("location_study.soap.unestimated_water") if item.get("unestimated", false) else tr("location_study.soap.feedstock_note")
 		elif not item.is_empty() and bool(stage.get("kiln", false)):

@@ -132,7 +132,7 @@ fn a_lead_chamber_works_makes_acid_from_surveyed_sulfur_and_bought_nitre() {
         .unwrap();
     assert_eq!(nitre.source.origin, Origin::Public);
     let price = nitre.silver_per_kg.unwrap();
-    assert!((price - (9.8421 + 10.026 + 1.0)).abs() < 1e-9, "{price}");
+    assert!((price - (7.30 + 10.026 + 1.0)).abs() < 1e-9, "{price}");
     let sulfur = quote
         .feeds
         .iter()

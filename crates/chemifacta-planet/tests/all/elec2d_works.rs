@@ -57,7 +57,7 @@ fn survey(world: &mut World, n: RegionNumber, region: &chemifacta_world::Region)
         .unwrap();
 }
 
-fn deposit(world: &World, n: RegionNumber, mineral: Mineral) -> (DepositId, Position) {
+pub(crate) fn deposit(world: &World, n: RegionNumber, mineral: Mineral) -> (DepositId, Position) {
     let d = world
         .region(n)
         .unwrap()
