@@ -154,13 +154,17 @@ struct FurnaceDay {
     flows: bool,
 }
 
-fn invalid(e: impl std::fmt::Display) -> PlanetError {
+pub(crate) fn invalid(e: impl std::fmt::Display) -> PlanetError {
     PlanetError::Invalid(e.to_string())
 }
 
 /// The latest survey of a deposit's `substance` (grade ppm and the point it
 /// was taken at).
-fn surveyed(region: &Region, id: DepositId, substance: Substance) -> Option<(u64, Position)> {
+pub(crate) fn surveyed(
+    region: &Region,
+    id: DepositId,
+    substance: Substance,
+) -> Option<(u64, Position)> {
     let target = SurveyTarget::Deposit(id);
     let property = Property::MassFractionPpm(substance);
     let value = region.knowledge().estimate(target, property)?.value;
@@ -254,7 +258,7 @@ fn day(
     }))
 }
 
-fn elements() -> Result<&'static chemifacta_core::element::ElementTable> {
+pub(crate) fn elements() -> Result<&'static chemifacta_core::element::ElementTable> {
     static E: std::sync::OnceLock<
         std::result::Result<chemifacta_core::element::ElementTable, String>,
     > = std::sync::OnceLock::new();
@@ -270,7 +274,7 @@ fn thermo() -> Result<&'static Thermochemistry> {
         .map_err(|e| PlanetError::Invalid(e.clone()))
 }
 
-fn grams(kg: f64) -> u64 {
+pub(crate) fn grams(kg: f64) -> u64 {
     (kg * 1000.0).round().max(1.0) as u64
 }
 

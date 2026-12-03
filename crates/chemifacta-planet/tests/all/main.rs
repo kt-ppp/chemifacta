@@ -20,6 +20,8 @@ mod met1d1_works;
 mod met1d2_furnace;
 mod met1d3_iron;
 mod met2a2_copper_mine;
+mod met2a2_copper_site;
+mod met2a2_copper_trade;
 mod met2a2_save_shape;
 mod migration;
 mod mine1;
