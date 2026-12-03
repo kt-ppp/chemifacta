@@ -24,8 +24,16 @@
 //! surveys' sample analyses report (a deposit not analysed completely is not
 //! used: nothing is calculated for it). A site whose reachable inputs give no
 //! slag within the printed ranges has no estimate, with its reason. The
-//! comparison charges the iron ore as the iron flux; the pyrites cinder lies in
-//! the depot without a place, so it carries no haul and is not compared.
+//! comparison charges the iron ore as the iron flux.
+//!
+//! MET3a-2.2: the pyrites cinder is the second iron flux of the comparison,
+//! offered only where the player's own lead chamber (a pyrite-fired one that
+//! keeps its cinder) already shows what its cinder is: the cinder comes from
+//! the chamber's place, with the haul from there to the candidate, and its
+//! price is the cheapest surveyed iron ore's price converted by the iron it
+//! holds [provisional: the cinder is a by-product with no market]. Without a
+//! lead chamber of one's own there is no cinder plan. (The works itself still
+//! draws the cinder from the depot without a haul.)
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
@@ -55,6 +63,12 @@ pub const NOTE_BLAST_FURNACE: &str = "location_study.lead_blast_furnace.note";
 /// coordinator's wording is TODO): no ratio of the iron ore and the limestone
 /// within reach of the site brings the slag into the printed ranges (入れられない),
 /// or the surveyed ore, iron ore or limestone was not analysed completely.
+/// MET3a-2.2: notes printed with an estimate whose iron flux is the cinder
+/// (text keys; the coordinator's wording is TODO): the cinder's price is the
+/// iron ore's by its iron [provisional]; the chamber's cinder is less than the
+/// comparison plant would charge.
+pub const NOTE_CINDER_PRICE: &str = "location_study.lead_blast_furnace.cinder_price_note";
+pub const NOTE_CINDER_SUPPLY_SHORT: &str = "location_study.lead_blast_furnace.cinder_supply_short";
 pub const REASON_FLUX_OUT_OF_REACH: &str = "location_study.lead_blast_furnace.flux_out_of_reach";
 pub const REASON_FLUX_NOT_ANALYSED: &str = "location_study.lead_blast_furnace.flux_not_analysed";
 
@@ -87,6 +101,15 @@ pub struct LeadSource {
     pub deposit: DepositId,
 }
 
+/// MET3a-2.2: the iron flux of an estimate.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum LeadIronFlux {
+    /// Iron ore from a surveyed deposit (the reverberatory works has none).
+    IronOre,
+    /// The pyrites cinder of the player's lead chamber `factory` at `position`.
+    Cinder { factory: u64, position: Position },
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct LeadEstimate {
     /// Silver per tonne of bullion.
@@ -97,6 +120,8 @@ pub struct LeadEstimate {
     pub costs: BTreeMap<String, f64>,
     pub ore_kg_per_t: f64,
     pub iron_ore_kg_per_t: f64,
+    /// MET3a-2.2: the cinder charged (iron flux `Cinder`), per tonne.
+    pub cinder_kg_per_t: f64,
     pub limestone_kg_per_t: f64,
     pub coke_kg_per_t: f64,
     pub bullion_t_per_day: f64,
@@ -104,6 +129,13 @@ pub struct LeadEstimate {
     pub so2_kg_per_t: f64,
     pub dust_kg_per_t: f64,
     pub source: LeadSource,
+    /// MET3a-2.2: which iron flux the estimate charges.
+    pub iron_flux: LeadIronFlux,
+    /// The cinder the chamber made on its last day, kg (0 when not on
+    /// record or when the flux is iron ore).
+    pub cinder_supply_kg_per_day: f64,
+    /// Text keys of the notes of this estimate (`NOTE_CINDER_*`).
+    pub notes: Vec<&'static str>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -225,10 +257,27 @@ struct Source {
 /// result for it and the cost of each input at its source per tonne of ore.
 struct Combo {
     galena: usize,
-    iron: usize,
+    iron: IronChoice,
     lime: usize,
     coal: usize,
     plan: std::result::Result<FluxPlan, FluxError>,
+    /// The cinder's price at its place per kg (the iron ore's by the iron
+    /// held), for a cinder combination whose plan was made.
+    cinder_at: f64,
+}
+
+/// The iron flux of a combination: a surveyed iron ore deposit (index into
+/// the iron sources) or a lead chamber's cinder (index into the cinders).
+#[derive(Clone, Copy)]
+enum IronChoice {
+    Ore(usize),
+    Cinder(usize),
+}
+
+/// A lead chamber's cinder as a source of the comparison.
+struct CinderPlace {
+    source: chemifacta_economy::regional::CinderSource,
+    freight: Vec<Option<(f64, f64)>>,
 }
 
 impl World {
@@ -305,6 +354,16 @@ impl World {
         let galena_src = source(&galena)?;
         let iron_src = source(&iron_ores)?;
         let lime_src = source(&limestones)?;
+        // MET3a-2.2: the cinder of the player's own lead chambers (the shown
+        // region's), only for the blast furnace and only where a surveyed iron
+        // ore gives the price it is converted from.
+        let mut cinders: Vec<CinderPlace> = Vec::new();
+        if blast && !iron_ores.is_empty() {
+            for c in shown.industry().cinder_sources().map_err(invalid)? {
+                let freight = rates_to(c.position)?;
+                cinders.push(CinderPlace { source: c, freight });
+            }
+        }
         let mut coal_freight = Vec::new();
         for (_, _, _, at, _) in &coals {
             coal_freight.push(rates_to(*at)?);
@@ -327,28 +386,65 @@ impl World {
         let iron_lot = analysed(&iron_src)?;
         let lime_lot = analysed(&lime_src)?;
         let e = elements()?;
+        // Iron per kg of iron(III) oxide, and of the surveyed iron ores
+        // and cinders (MET3a-2.2: the conversion of the cinder's price).
+        let fe_kg = species_molar_mass_formula("Fe", e).map_err(invalid)?;
+        let fe_per_oxide = 2.0 * fe_kg / species_molar_mass_formula("Fe2O3", e).map_err(invalid)?;
+        let mut irons: Vec<(IronChoice, Option<&Lot>)> = iron_lot
+            .iter()
+            .enumerate()
+            .map(|(i, l)| (IronChoice::Ore(i), l.as_ref()))
+            .collect();
+        irons.extend(
+            cinders
+                .iter()
+                .enumerate()
+                .map(|(i, c)| (IronChoice::Cinder(i), Some(&c.source.lot))),
+        );
         // The slag calculation for every combination of inputs (it does not
         // depend on the site).
         let mut combos: Vec<Combo> = Vec::new();
         if blast {
             for (gi, g) in galena_lot.iter().enumerate() {
-                for (ii, i) in iron_lot.iter().enumerate() {
+                for (iron, i) in &irons {
                     for (li, l) in lime_lot.iter().enumerate() {
                         for (ki, k) in coals.iter().enumerate() {
-                            let plan = flux_plan(
-                                g.as_ref(),
-                                i.as_ref(),
-                                l.as_ref(),
-                                Some(&k.4),
-                                &values,
-                                e,
-                            );
+                            let plan =
+                                flux_plan(g.as_ref(), *i, l.as_ref(), Some(&k.4), &values, e);
+                            // The cinder's price at its place: the cheapest
+                            // surveyed iron ore's mining cost per kg, by the
+                            // iron the cinder holds [provisional].
+                            let mut cinder_at = 0.0;
+                            if let (IronChoice::Cinder(ci), Ok(p)) = (iron, &plan) {
+                                let lot = &cinders[*ci].source.lot;
+                                let fe_cinder = lot
+                                    .element_mol(e)
+                                    .map_err(invalid)?
+                                    .get("Fe")
+                                    .copied()
+                                    .unwrap_or(0.0)
+                                    * fe_kg
+                                    / lot.mass_kg(e).map_err(invalid)?;
+                                let cinder_day = ore_day_kg * p.iron_flux_kg_per_kg_ore;
+                                let mut cheapest: Option<f64> = None;
+                                for (deposit, ppm, _) in &iron_ores {
+                                    let fe_ore = *ppm as f64 / 1e6 * fe_per_oxide;
+                                    if fe_ore <= 0.0 || fe_cinder <= 0.0 || cinder_day <= 0.0 {
+                                        continue;
+                                    }
+                                    let ratio = fe_cinder / fe_ore;
+                                    let price = mine(*deposit, cinder_day * ratio)? * ratio;
+                                    cheapest = Some(cheapest.map_or(price, |c: f64| c.min(price)));
+                                }
+                                cinder_at = cheapest.unwrap_or(0.0);
+                            }
                             combos.push(Combo {
                                 galena: gi,
-                                iron: ii,
+                                iron: *iron,
                                 lime: li,
                                 coal: ki,
                                 plan,
+                                cinder_at,
                             });
                         }
                     }
@@ -365,9 +461,13 @@ impl World {
                     let mut out_of_reach = false;
                     let mut not_analysed = false;
                     for c in &combos {
+                        let iron_freight = match c.iron {
+                            IronChoice::Ore(i) => iron_src[i].freight[ci],
+                            IronChoice::Cinder(i) => cinders[i].freight[ci],
+                        };
                         let (Some((ore_road, _)), Some((iron_road, _)), Some((lime_road, _))) = (
                             galena_src[c.galena].freight[ci],
-                            iron_src[c.iron].freight[ci],
+                            iron_freight,
                             lime_src[c.lime].freight[ci],
                         ) else {
                             continue;
@@ -407,10 +507,12 @@ impl World {
                         let iron_day = ore_day_kg * plan.iron_flux_kg_per_kg_ore;
                         let lime_day = ore_day_kg * plan.limestone_kg_per_kg_ore;
                         // A flux of ratio 0 is not bought.
-                        let iron_at = if iron_day > 0.0 {
-                            mine(iron_src[c.iron].deposit, iron_day)?
-                        } else {
-                            0.0
+                        let iron_at = match c.iron {
+                            IronChoice::Ore(i) if iron_day > 0.0 => {
+                                mine(iron_src[i].deposit, iron_day)?
+                            }
+                            IronChoice::Cinder(_) => c.cinder_at,
+                            IronChoice::Ore(_) => 0.0,
                         };
                         let lime_at = if lime_day > 0.0 {
                             mine(lime_src[c.lime].deposit, lime_day)?
@@ -430,8 +532,12 @@ impl World {
                             .total()
                                 / coke_day)
                             .max(0.0);
-                        costs.insert("raw:iron_ore".to_owned(), iron_kg * iron_at);
-                        costs.insert("transport:iron_ore".to_owned(), iron_kg * iron_road);
+                        let flux_key = match c.iron {
+                            IronChoice::Ore(_) => "iron_ore",
+                            IronChoice::Cinder(_) => "cinder",
+                        };
+                        costs.insert(format!("raw:{flux_key}"), iron_kg * iron_at);
+                        costs.insert(format!("transport:{flux_key}"), iron_kg * iron_road);
                         costs.insert("raw:limestone".to_owned(), lime_kg * lime_at);
                         costs.insert("transport:limestone".to_owned(), lime_kg * lime_road);
                         costs.insert("raw:coke".to_owned(), coke_kg_per_t * coke_at);
@@ -445,7 +551,14 @@ impl World {
                             total_cost_per_t,
                             costs,
                             ore_kg_per_t,
-                            iron_ore_kg_per_t: iron_kg,
+                            iron_ore_kg_per_t: match c.iron {
+                                IronChoice::Ore(_) => iron_kg,
+                                IronChoice::Cinder(_) => 0.0,
+                            },
+                            cinder_kg_per_t: match c.iron {
+                                IronChoice::Ore(_) => 0.0,
+                                IronChoice::Cinder(_) => iron_kg,
+                            },
                             limestone_kg_per_t: lime_kg,
                             coke_kg_per_t,
                             bullion_t_per_day,
@@ -455,6 +568,27 @@ impl World {
                                 region: number,
                                 position: *at,
                                 deposit: *deposit,
+                            },
+                            iron_flux: match c.iron {
+                                IronChoice::Ore(_) => LeadIronFlux::IronOre,
+                                IronChoice::Cinder(i) => LeadIronFlux::Cinder {
+                                    factory: cinders[i].source.factory,
+                                    position: cinders[i].source.position,
+                                },
+                            },
+                            cinder_supply_kg_per_day: match c.iron {
+                                IronChoice::Ore(_) => 0.0,
+                                IronChoice::Cinder(i) => cinders[i].source.kg_per_day,
+                            },
+                            notes: match c.iron {
+                                IronChoice::Ore(_) => Vec::new(),
+                                IronChoice::Cinder(i) => {
+                                    let mut notes = vec![NOTE_CINDER_PRICE];
+                                    if cinders[i].source.kg_per_day < iron_day {
+                                        notes.push(NOTE_CINDER_SUPPLY_SHORT);
+                                    }
+                                    notes
+                                }
                             },
                         };
                         if best
@@ -504,6 +638,7 @@ impl World {
                             costs,
                             ore_kg_per_t,
                             iron_ore_kg_per_t: 0.0,
+                            cinder_kg_per_t: 0.0,
                             limestone_kg_per_t: 0.0,
                             coke_kg_per_t: 0.0,
                             bullion_t_per_day,
@@ -514,6 +649,9 @@ impl World {
                                 position: *at,
                                 deposit: *deposit,
                             },
+                            iron_flux: LeadIronFlux::IronOre,
+                            cinder_supply_kg_per_day: 0.0,
+                            notes: Vec::new(),
                         };
                         if best
                             .as_ref()

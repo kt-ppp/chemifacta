@@ -721,3 +721,59 @@ fn the_blast_furnace_comparison_takes_its_fluxes_from_the_slag_calculation() {
         c
     );
 }
+
+/// MET3a-2.2: the pyrites cinder is the comparison's second iron flux, from
+/// the player's own lead chamber, hauled from its place and priced by the
+/// iron ore's price by its iron; without a chamber keeping its cinder there is
+/// no cinder plan.
+#[test]
+fn the_comparison_offers_the_cinder_of_the_players_own_lead_chamber() {
+    let mut world = supplied();
+    analyse(&mut world, &[Mineral::Galena, Mineral::Limestone]);
+    // No lead chamber: the hills' iron ore cannot flux the slag and there is
+    // nothing else to offer.
+    let none = world
+        .compare_lead_sites(HILLS, LeadWorks::BlastFurnace)
+        .unwrap();
+    assert!(none.sites.iter().all(|s| s.estimate.is_none()));
+    keep_cinder(&mut world, 100_000);
+    let c = world
+        .compare_lead_sites(HILLS, LeadWorks::BlastFurnace)
+        .unwrap();
+    let priced: Vec<&LeadSite> = c.sites.iter().filter(|s| s.estimate.is_some()).collect();
+    assert!(!priced.is_empty(), "the chamber's cinder is a plan");
+    let chamber = world
+        .region(HILLS)
+        .unwrap()
+        .industry()
+        .cinder_sources()
+        .unwrap();
+    assert_eq!(chamber.len(), 1);
+    let mut some_haul = false;
+    for site in &priced {
+        let e = site.estimate.as_ref().unwrap();
+        assert_eq!(
+            e.iron_flux,
+            LeadIronFlux::Cinder {
+                factory: chamber[0].factory,
+                position: chamber[0].position
+            }
+        );
+        assert!(e.cinder_kg_per_t > 0.0 && e.iron_ore_kg_per_t == 0.0);
+        assert!(e.costs.contains_key("raw:cinder") && e.costs.contains_key("transport:cinder"));
+        assert!(!e.costs.contains_key("raw:iron_ore"));
+        assert!(e.costs["raw:cinder"] > 0.0, "the cinder is priced");
+        assert!(e.notes.contains(&NOTE_CINDER_PRICE));
+        let sum: f64 = e.costs.values().sum();
+        assert!((sum - e.total_cost_per_t).abs() < 1e-6 * sum.max(1.0));
+        some_haul |= e.costs["transport:cinder"] > 0.0;
+    }
+    assert!(some_haul, "a site away from the chamber pays its haul");
+    // Deterministic.
+    assert_eq!(
+        world
+            .compare_lead_sites(HILLS, LeadWorks::BlastFurnace)
+            .unwrap(),
+        c
+    );
+}
