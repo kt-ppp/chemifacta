@@ -172,6 +172,8 @@ fn fixed_cargo_label(cargo: &str) -> &'static str {
         "charcoal" => crate::translation::source("RUST_PLANET_CARGO_CHARCOAL"),
         "coke" => crate::translation::source("RUST_PLANET_CARGO_COKE"),
         "pig_iron" => crate::translation::source("RUST_PLANET_CARGO_PIG_IRON"),
+        // MET3a-2: the name is a TODO until the coordinator writes it.
+        "lead_bullion" => crate::translation::source("RUST_PLANET_CARGO_LEAD_BULLION"),
         // ACID2d-1 / ACID2d-2
         "phosphate_rock" => crate::translation::source("RUST_PLANET_CARGO_PHOSPHATE_ROCK"),
         "bone_ash" => crate::translation::source("RUST_PLANET_CARGO_BONE_ASH"),

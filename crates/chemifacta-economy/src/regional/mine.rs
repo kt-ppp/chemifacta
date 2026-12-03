@@ -293,6 +293,7 @@ pub fn lot_supported(mineral: Mineral) -> bool {
             | Mineral::Limestone
             | Mineral::RiverSand
             | Mineral::Atacamite
+            | Mineral::Galena
     )
 }
 /// The dug ore as a composition-preserving lot. Coal takes the deposit's
@@ -305,10 +306,7 @@ pub fn ore_lot(
     mineral: Mineral,
     ore: &chemifacta_world::MassInventory,
 ) -> Result<chemifacta_core::metallurgy::lot::Lot> {
-    use chemifacta_core::metallurgy::{
-        lot::{Component, Lot, species_molar_mass},
-        thermo::Species,
-    };
+    use chemifacta_core::metallurgy::lot::Lot;
     let elements = chemifacta_core::element::ElementTable::builtin().map_err(error)?;
     let kg = ore.total()?.0 as f64 / 1000.0;
     ensure(kg > 0.0, "empty ore lot")?;
@@ -335,51 +333,137 @@ pub fn ore_lot(
         // MET2a-2: the copper oxide ore as dug (the lump; grinding is the wet
         // works' step) [simplification].
         Mineral::Atacamite => "material.atacamite_ore_lump",
+        // MET3a-2: the galena ore as dug (the lump; the blast furnace takes it
+        // as it is) [simplification].
+        Mineral::Galena => "material.galena_ore",
         _ => return Err(error("no composition-preserving lot for this mineral")),
     };
     let mut components = Vec::new();
     for (substance, grams) in ore.components() {
-        let g = grams.0 as f64 / 1000.0;
-        let phase = |species: Species| -> Result<Component> {
-            Ok(Component::Phase {
-                species,
-                mol: g / species_molar_mass(species, &elements).map_err(error)?,
-            })
-        };
-        components.push(match substance {
-            chemifacta_world::Substance::Fe2O3 => phase(Species::Hematite)?,
-            chemifacta_world::Substance::SiO2 => phase(Species::Quartz)?,
-            chemifacta_world::Substance::Kaolinite => phase(Species::Kaolinite)?,
-            chemifacta_world::Substance::CaCO3 => phase(Species::Calcite)?,
-            // MET2a-2: atacamite, a ledger substance (MET2a-1, no
-            // thermodynamic data: its identity and molar mass only).
-            chemifacta_world::Substance::Atacamite => Component::Chemical {
-                record: "substance.atacamite".into(),
-                formula: "Cu2Cl(OH)3".into(),
-                phase: "s".into(),
-                mol: g / chemifacta_core::metallurgy::lot::species_molar_mass_formula(
-                    "Cu2Cl(OH)3",
-                    &elements,
-                )
-                .map_err(error)?,
-            },
-            chemifacta_world::Substance::FeS2 => Component::Chemical {
-                record: "species.legacy_071".into(),
-                formula: "FeS2".into(),
-                phase: "s".into(),
-                mol: g / chemifacta_core::metallurgy::lot::species_molar_mass_formula(
-                    "FeS2", &elements,
-                )
-                .map_err(error)?,
-            },
-            _ => return Err(error("ore component without a lot mapping")),
-        });
+        components.push(ore_component(
+            *substance,
+            grams.0 as f64 / 1000.0,
+            &elements,
+        )?);
     }
     Ok(Lot::new(
         material,
         &format!("deposit-{}", deposit.0),
         components,
     ))
+}
+/// MET3a-2.1: the substances an ore sample's analysis can report (those the
+/// ore lots carry), in a fixed order.
+const ANALYSED_SUBSTANCES: [chemifacta_world::Substance; 8] = [
+    chemifacta_world::Substance::Fe2O3,
+    chemifacta_world::Substance::SiO2,
+    chemifacta_world::Substance::Kaolinite,
+    chemifacta_world::Substance::CaCO3,
+    chemifacta_world::Substance::Atacamite,
+    chemifacta_world::Substance::Galena,
+    chemifacta_world::Substance::SilverSulfide,
+    chemifacta_world::Substance::FeS2,
+];
+/// MET3a-2.1: the composition of a deposit's ore *as analysed*: one kg of the
+/// ore as the surveys' sample analyses report it (each substance's grade, ppm
+/// of the sample), or None when the deposit was not analysed completely: no
+/// grade reported, or the grades leave more of the ore unaccounted for than
+/// their measurement uncertainties allow. The truth of the deposit is not
+/// read; nothing is guessed for the part that was not analysed.
+pub fn analysed_ore_lot(
+    region: &Region,
+    deposit: DepositId,
+) -> Result<Option<chemifacta_core::metallurgy::lot::Lot>> {
+    let elements = chemifacta_core::element::ElementTable::builtin().map_err(error)?;
+    let target = SurveyTarget::Deposit(deposit);
+    let (mut sum, mut uncertainty) = (0u64, 0u64);
+    let mut grades = Vec::new();
+    for substance in ANALYSED_SUBSTANCES {
+        let Some(est) = region
+            .knowledge()
+            .estimate(target, Property::MassFractionPpm(substance))
+        else {
+            continue;
+        };
+        if est.value == 0 {
+            continue;
+        }
+        sum += est.value;
+        uncertainty += est.absolute_uncertainty;
+        grades.push((substance, est.value));
+    }
+    if grades.is_empty() || sum.abs_diff(1_000_000) > uncertainty {
+        return Ok(None);
+    }
+    let mut components = Vec::new();
+    for (substance, ppm) in grades {
+        components.push(ore_component(substance, ppm as f64 / 1e6, &elements)?);
+    }
+    Ok(Some(chemifacta_core::metallurgy::lot::Lot::new(
+        "material.analysed_ore",
+        &format!("analysis-deposit-{}", deposit.0),
+        components,
+    )))
+}
+/// One component of an ore lot: `kg` of a substance in the lot's own form.
+fn ore_component(
+    substance: chemifacta_world::Substance,
+    kg: f64,
+    elements: &chemifacta_core::element::ElementTable,
+) -> Result<chemifacta_core::metallurgy::lot::Component> {
+    use chemifacta_core::metallurgy::{
+        lot::{Component, species_molar_mass},
+        thermo::Species,
+    };
+    let g = kg;
+    let phase = |species: Species| -> Result<Component> {
+        Ok(Component::Phase {
+            species,
+            mol: g / species_molar_mass(species, elements).map_err(error)?,
+        })
+    };
+    Ok(match substance {
+        chemifacta_world::Substance::Fe2O3 => phase(Species::Hematite)?,
+        chemifacta_world::Substance::SiO2 => phase(Species::Quartz)?,
+        chemifacta_world::Substance::Kaolinite => phase(Species::Kaolinite)?,
+        chemifacta_world::Substance::CaCO3 => phase(Species::Calcite)?,
+        // MET2a-2: atacamite, a ledger substance (MET2a-1, no
+        // thermodynamic data: its identity and molar mass only).
+        chemifacta_world::Substance::Atacamite => Component::Chemical {
+            record: "substance.atacamite".into(),
+            formula: "Cu2Cl(OH)3".into(),
+            phase: "s".into(),
+            mol: g / chemifacta_core::metallurgy::lot::species_molar_mass_formula(
+                "Cu2Cl(OH)3",
+                elements,
+            )
+            .map_err(error)?,
+        },
+        // MET3a-2: galena and its trace of silver sulfide (ledger substances
+        // of MET3a-1; the molar masses only).
+        chemifacta_world::Substance::Galena => Component::Chemical {
+            record: "substance.galena".into(),
+            formula: "PbS".into(),
+            phase: "s".into(),
+            mol: g / chemifacta_core::metallurgy::lot::species_molar_mass_formula("PbS", elements)
+                .map_err(error)?,
+        },
+        chemifacta_world::Substance::SilverSulfide => Component::Chemical {
+            record: "substance.silver_sulfide".into(),
+            formula: "Ag2S".into(),
+            phase: "s".into(),
+            mol: g / chemifacta_core::metallurgy::lot::species_molar_mass_formula("Ag2S", elements)
+                .map_err(error)?,
+        },
+        chemifacta_world::Substance::FeS2 => Component::Chemical {
+            record: "species.legacy_071".into(),
+            formula: "FeS2".into(),
+            phase: "s".into(),
+            mol: g / chemifacta_core::metallurgy::lot::species_molar_mass_formula("FeS2", elements)
+                .map_err(error)?,
+        },
+        _ => return Err(error("ore component without a lot mapping")),
+    })
 }
 /// CER1d: the dug river sand split into the washed sand and the fines
 /// washed out (data/economy/mines.toml [washing], whole µg).
@@ -500,7 +584,7 @@ pub fn seam_lots(
 pub fn lots_only(mineral: Mineral) -> bool {
     matches!(
         mineral,
-        Mineral::Hematite | Mineral::RiverSand | Mineral::Atacamite
+        Mineral::Hematite | Mineral::RiverSand | Mineral::Atacamite | Mineral::Galena
     )
 }
 /// The feed material (and freight cargo) of a mineral's principal
@@ -530,7 +614,10 @@ pub fn mining_method(mineral: Mineral) -> Option<MiningMethod> {
         | Mineral::Nitratine
         | Mineral::Hematite
         | Mineral::RiverSand
-        | Mineral::Atacamite => Some(MiningMethod::Open),
+        | Mineral::Atacamite
+        // MET3a-2: the galena lies at 5 m in the carbonate hills, quarried
+        // [provisional].
+        | Mineral::Galena => Some(MiningMethod::Open),
         _ => None,
     }
 }

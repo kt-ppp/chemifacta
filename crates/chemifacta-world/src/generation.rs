@@ -195,6 +195,28 @@ struct DepositRule {
     /// MET1d-2b: share of the gangue that is kaolinite clay, ppm (the rest
     /// stays the gangue substance; the gram remainder too).
     clay_ppm_of_gangue: u64,
+    /// MET3a-2: a trace substance taken from the gangue, ppm of the principal
+    /// (no random draw; None for every rule that predates MET3a-2).
+    trace: Option<(Substance, u64)>,
+    /// MET3a-2: the deposit's random draws come from their own stream, so the
+    /// deposits and the cities drawn before it keep their values.
+    own_stream: bool,
+}
+
+/// MET3a-2 rule with a trace substance (ppm of the principal mass).
+const fn with_trace(rule: DepositRule, substance: Substance, ppm: u64) -> DepositRule {
+    DepositRule {
+        trace: Some((substance, ppm)),
+        ..rule
+    }
+}
+
+/// MET3a-2 rule drawn from its own random stream.
+const fn own_stream(rule: DepositRule) -> DepositRule {
+    DepositRule {
+        own_stream: true,
+        ..rule
+    }
 }
 
 /// MET1d-2b rule with part of its quartz gangue as kaolinite clay.
@@ -234,6 +256,8 @@ const fn deposit(
         gangue: Substance::SiO2,
         on_channel: false,
         clay_ppm_of_gangue: 0,
+        trace: None,
+        own_stream: false,
     }
 }
 
@@ -271,7 +295,7 @@ const SALT_LAKE_DEPOSITS: [DepositRule; 3] = [
 /// gangue is kaolinite, after the low side of the alumina of ordinary
 /// Clinton-type ores (USGS Bulletin 400 pp.27, 34); applies to newly
 /// generated worlds (saved deposits keep their composition).
-const COAL_HILLS_DEPOSITS: [DepositRule; 4] = [
+const COAL_HILLS_DEPOSITS: [DepositRule; 5] = [
     deposit(
         Mineral::Limestone,
         0,
@@ -307,6 +331,21 @@ const COAL_HILLS_DEPOSITS: [DepositRule; 4] = [
         (200_000_000_000, 800_000_000_000),
         (150_000, 200_000),
     ),
+    // MET3a-2 (provisional): galena of the carbonate hills, a trace of silver
+    // sulfide (about 0.1 % Ag of the galena; the sources give 0.01-0.3 %),
+    // drawn from its own stream after the four rules above.
+    own_stream(with_trace(
+        deposit(
+            Mineral::Galena,
+            5_000,
+            120,
+            (22000, 20000),
+            (1_000_000_000_000, 2_000_000_000_000),
+            (150_000, 150_000),
+        ),
+        Substance::SilverSulfide,
+        1_150,
+    )),
 ];
 
 /// MET1d-2b: kaolinite share of the region 3 ironstone's gangue, ppm.
@@ -954,7 +993,9 @@ fn finish(
     // 4. Resources are pre-existing finite stocks, not spawned by surveying.
     let rules = deposit_rules(config.kind);
     let mut deposits = Vec::new();
+    let mut own = Random(seed ^ 0x4D45_5433_4C45_4144);
     for (i, rule) in rules.iter().enumerate() {
+        let rng = if rule.own_stream { &mut own } else { &mut rng };
         let mineral = rule.mineral;
         let host = mineral.host_geology();
         // M10 kept every host cell; new kinds additionally require dry land
@@ -997,6 +1038,15 @@ fn finish(
             let assigned: u64 = parts.iter().map(|p| p.1.0).sum();
             parts[0].1.0 += mass - assigned;
             MassInventory::new(parts)?
+        } else if let Some((trace, trace_ppm)) = rule.trace {
+            // MET3a-2: the principal and its trace; the gangue keeps the rest.
+            let principal = mass * ppm / 1_000_000;
+            let traced = principal * trace_ppm / 1_000_000;
+            MassInventory::new([
+                (mineral.principal_component(), Grams(principal)),
+                (trace, Grams(traced)),
+                (rule.gangue, Grams(mass - principal - traced)),
+            ])?
         } else {
             let principal = mass * ppm / 1_000_000;
             let gangue = mass - principal;

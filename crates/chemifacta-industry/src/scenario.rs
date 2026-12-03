@@ -119,7 +119,8 @@ pub fn omniscient_demo_scenario_with_options(
             | Mineral::RiverSand
             | Mineral::Nitratine
             | Mineral::Borax
-            | Mineral::Atacamite => &[],
+            | Mineral::Atacamite
+            | Mineral::Galena => &[],
         };
         for &material in materials {
             terminals.push(Terminal {

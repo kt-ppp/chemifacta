@@ -83,6 +83,7 @@ pub(crate) fn mineral_code(mineral: Mineral) -> &'static str {
         Mineral::Nitratine => "nitratine",
         Mineral::Borax => "borax",
         Mineral::Atacamite => "atacamite",
+        Mineral::Galena => "galena",
     }
 }
 fn position(p: Position) -> Value {

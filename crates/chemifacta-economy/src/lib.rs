@@ -3321,7 +3321,8 @@ fn ware_quote(
         | Ware::AceticAcid
         | Ware::PressedYeast
         | Ware::RayonFiber
-        | Ware::Cellophane => {
+        | Ware::Cellophane
+        | Ware::Lead => {
             require(grades.is_empty(), "this ware has no grades")?;
             (kg, 1.0)
         }

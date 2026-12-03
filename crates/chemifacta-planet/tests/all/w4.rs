@@ -82,8 +82,15 @@ fn six_regions_preserve_determinism_and_match_proc5_archive_parts() {
     // Every region produced on every measured day, as in the W1.2 measurement.
     let legacy = parallel.save_json_legacy().unwrap();
     // Explicit developer-only fixture output; normal checks never rewrite it.
+    // MET3a-2 re-pin (base 4ad423e): the coal-and-iron hills (region 3) gained
+    // a galena deposit (id 5, appended; its own random stream, so the four
+    // older deposits, the cities and every other region are byte-identical).
+    // Only the parts that list region 3's deposits, its resource kinds
+    // (slot, expedition report, region knowledge reports) and the initial
+    // mass inventory changed; checked against the base commit's save, and an
+    // old save loads and runs 33 days byte for byte (ledger hash aside).
     if let Some(path) = std::env::var_os("PROC5_W4_SNAPSHOT") {
-        let manifest = serde_json::json!({"revision":"ECON2c merchant price review (annual outside supply limits, reagent and operating prices)","scenario":"W4 six regions; same seed/config,33 measured days","economy":"legacy archive schema2","depth":support::archive_parts::DEPTH,"parts":parts(&legacy)});
+        let manifest = serde_json::json!({"revision":"MET3a-2 galena deposit appended to region 3 (base 4ad423e); 5 parts changed","scenario":"W4 six regions; same seed/config,33 measured days","economy":"legacy archive schema2","depth":support::archive_parts::DEPTH,"parts":parts(&legacy)});
         std::fs::write(path, serde_json::to_vec_pretty(&manifest).unwrap()).unwrap();
     }
     assert_same_parts(&expected_parts(), &legacy);

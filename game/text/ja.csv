@@ -1743,6 +1743,7 @@ RUST_WORLD_MINERAL_RIVER_SAND,川砂（石英）
 RUST_WORLD_MINERAL_NITRATINE,ソーダ硝石（NaNO₃）
 RUST_WORLD_MINERAL_BORAX,ホウ砂（Na₂B₄O₇·10H₂O）
 RUST_WORLD_MINERAL_ATACAMITE,アタカマ石（Cu₂Cl(OH)₃）
+RUST_WORLD_MINERAL_GALENA,TODO（方鉛鉱 PbS）
 RUST_WORLD_SURVEY_ORE_SUMMARY,{name}の鉱石を見つけました。主成分 {} {:.2}%（±{:.2}%）。
 RUST_WORLD_GEOLOGY_EVAPORITE,蒸発岩
 RUST_WORLD_GEOLOGY_ALLUVIUM,沖積層
@@ -2580,6 +2581,7 @@ RUST_PLANET_CARGO_COAL_PYRITIC,石炭（黄鉄鉱を含む層）
 RUST_PLANET_CARGO_CHARCOAL,木炭
 RUST_PLANET_CARGO_COKE,コークス
 RUST_PLANET_CARGO_PIG_IRON,銑鉄
+RUST_PLANET_CARGO_LEAD_BULLION,TODO（粗鉛）
 works.lot_place,%s（東 %s km・南 %s km）
 works.pig_iron.sell_freight,都市までの運賃 %s 銀（代金から引きます）
 location_study.build_details.iron_button,この場所に高炉を建てる
