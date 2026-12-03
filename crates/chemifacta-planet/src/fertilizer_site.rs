@@ -428,7 +428,7 @@ struct SteadySaturator {
     as_kg_per_day: f64,
     h2so4_kg_per_day: f64,
     wet_acid_kg_per_day: f64,
-    quicklime_kg_per_day: f64,
+    quicklime_cao_kg_per_day: f64,
     still_boiler_heat_j: f64,
 }
 
@@ -522,7 +522,7 @@ fn steady_state_saturator(
         as_kg_per_day: last_crystals_kg,
         h2so4_kg_per_day: last_h2so4_kg,
         wet_acid_kg_per_day: last_h2so4_kg / CHAMBER_ACID_FRACTION,
-        quicklime_kg_per_day: quicklime_kg,
+        quicklime_cao_kg_per_day: quicklime_kg,
         still_boiler_heat_j,
     }))
 }
@@ -830,6 +830,7 @@ impl World {
 
         let shown_acid_price = self.quoted_acid_price(number, sat.h2so4_kg_per_day)?;
         let lime_price = WareSettings::bundled(Ware::Lime)?.reference_price_per_kg;
+        let lime_free_share = self.estimate_quicklime(number)?.free_share;
         let economy = self.economy();
         let day_cost = works::works_day_cost(
             economy,
@@ -868,7 +869,7 @@ impl World {
         }
         let lime_start = all_sources.len();
         for l in &lime_sources {
-            all_sources.push((l.clone(), "coal"));
+            all_sources.push((l.clone(), "quicklime"));
         }
         let fuel_start = all_sources.len();
         for f in &collected.fuels {
@@ -954,16 +955,15 @@ impl World {
                     per_t,
                     false,
                 );
-                if sat.quicklime_kg_per_day > 0.0
+                if sat.quicklime_cao_kg_per_day > 0.0
                     && let Some((lime_i, lime_rate)) = lime_pick
                 {
-                    acc.costs.insert(
-                        "raw:quicklime".into(),
-                        sat.quicklime_kg_per_day * lime_price * per_t,
-                    );
+                    let quicklime_kg = sat.quicklime_cao_kg_per_day / lime_free_share;
+                    acc.costs
+                        .insert("raw:quicklime".into(), quicklime_kg * lime_price * per_t);
                     acc.add_leg(
                         "quicklime",
-                        sat.quicklime_kg_per_day,
+                        quicklime_kg,
                         lime_rate,
                         &all_sources[lime_i].0,
                         per_t,

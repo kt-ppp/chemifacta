@@ -171,6 +171,7 @@ func run() -> void:
 	await hills_kilns()
 	await fat1d_soapworks()
 	if failures == 0: await fat1e_glycerin()
+	if failures == 0: await fat1f_coconut_salting()
 	finish()
 
 
@@ -1653,6 +1654,60 @@ func fat1e_glycerin() -> void:
 	await txt1_soap_removal(current_scene.inventory)
 	check(session.call("set_soap_feed_order_in", region.session, 2, "tallow", 0.0).get("ok", false), "FAT1e stop buying tallow")
 	check(sandbox.planet_audit().get("balanced", false), "FAT1e planet conservation")
+
+
+## FAT1f (docs/design/fat1-soap.md 「FAT1f」): salt-short warning in list and
+## detail as WarningLabel, and a 100 % coconut-oil kettle salting until it
+## grains so it recovers glycerin.
+func fat1f_coconut_salting() -> void:
+	var session: RefCounted = sandbox.session
+	var works_script: GDScript = load("res://scripts/works_panel.gd")
+	var read: Dictionary = session.call("works_in", region.session, 2)
+	var mock_short := {
+		"works_id": fat1d_soap_id,
+		"kind": "soap_works",
+		"x_m": 20000,
+		"z_m": 20000,
+		"status": "running",
+		"t_per_day": 0.125,
+		"soapworks": {"input": {"batch_fat_t": 0.5, "tallow_percent": 0, "fuel": "coal"}, "recovery_silver": 625},
+		"last": {"soap": {"batch_complete": true, "soap_t": 1.57, "active_fraction": 0.26, "mud_scum_t": 0.5, "hardness_loss_soap_kg": 0.1, "causticizers": 2, "fuel_t": 0.05, "days_total": 4, "fuel_t_per_t": 0.12, "salt_short": true}},
+	}
+	check(works_script.reason_lines(mock_short, 3) == [[tr("works.soap.reason.salt_short"), "WarningLabel"]], "FAT1f reason_lines salt_short WarningLabel")
+	var box := VBoxContainer.new()
+	works_script.add_details(box, mock_short, read, 2)
+	var detail_lbl := box.find_child("WorksSoapSaltShort_%d" % fat1d_soap_id, true, false) as Label
+	check(detail_lbl != null and detail_lbl.text == tr("works.soap.reason.salt_short") and detail_lbl.theme_type_variation == "WarningLabel", "FAT1f detail salt_short WarningLabel")
+	box.free()
+
+	# Sell the soap left from FAT1e for operating silver, switch the port soap
+	# works to 100 % coconut oil (0 % tallow), buy coconut oil, and verify a
+	# batch grains (`!salt_short`) and recovers glycerin.
+	session.call("sell_soap_in", region.session, 2)
+	check(session.call("set_soap_feed_order_in", region.session, 2, "coconut_oil", 0.5).get("ok", false), "FAT1f buy coconut oil")
+	check(session.call("set_soapworks_in", region.session, 2, fat1d_soap_id, 0.5, 0, "coal").get("ok", false), "FAT1f 100% coconut batch")
+	for day in range(4):
+		for mid: int in fat1d_mines: session.call("move_mine_yard_in", region.session, 2, mid)
+		check(sandbox.advance_days(1).get("ok", false), "FAT1f collect coconut oil")
+	var made := {}
+	var last_soap := {}
+	for day in range(20):
+		for mid: int in fat1d_mines: session.call("move_mine_yard_in", region.session, 2, mid)
+		if not check(sandbox.advance_days(1).get("ok", false), "FAT1f coconut batch day"): return
+		var w := _soap_works_state(session)
+		var last: Variant = w.get("last")
+		if last is Dictionary and (last as Dictionary).get("soap") is Dictionary:
+			var sp: Dictionary = (last as Dictionary).soap
+			if bool(sp.get("batch_complete", false)) and int(sp.get("tallow_percent", -1)) == 0:
+				last_soap = sp
+				if sp.get("glycerin") is Dictionary:
+					made = sp.glycerin
+					break
+	if not check(not made.is_empty(), "FAT1f coconut-only kettle grained and recovered glycerin: " + JSON.stringify(last_soap) + " state=" + JSON.stringify(_soap_works_state(session))): return
+	check(not bool(last_soap.get("salt_short", true)) and float(last_soap.get("active_fraction", 0.0)) > 0.45, "FAT1f coconut active & !salt_short: " + JSON.stringify(last_soap))
+	check(float(made.crude_kg) > 0.0 and float(made.purity_percent) > 75.0, "FAT1f coconut glycerin numbers: " + JSON.stringify(made))
+	check(session.call("set_soap_feed_order_in", region.session, 2, "coconut_oil", 0.0).get("ok", false), "FAT1f stop buying coconut oil")
+	check(sandbox.planet_audit().get("balanced", false), "FAT1f planet conservation")
 
 
 ## TXT1: removing a soap works says what its kettle and recovery lose

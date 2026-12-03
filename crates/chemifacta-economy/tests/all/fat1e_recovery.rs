@@ -532,3 +532,137 @@ fn removing_a_soap_works_mid_batch_keeps_every_element() {
         }
     }
 }
+
+#[test]
+fn coconut_only_grains_with_extra_salt_and_flags_when_short() {
+    // Impure quicklime (~57 % CaO + larnite) matching a limestone-kiln region
+    // after BUG2: base salt (0.250 kg/kg) is short of graining a 100 % coconut
+    // batch.
+    let mut f = fixture();
+    f.industry
+        .set_soapworks(
+            f.works,
+            SoapInput {
+                batch_fat_grams: 500_000,
+                tallow_percent: 0,
+                fuel: KilnFuel::Wood,
+            },
+        )
+        .unwrap();
+    f.add_recovery();
+    let e = elements();
+    let coconut = chemifacta_core::soap::lots::fat("coconut_oil", 1_000.0, 0.0, "test", &e)
+        .unwrap()
+        .0;
+    let cao_kg = 500.0 * 0.135 * 2.01;
+    let lime = Lot::new(
+        "material.quicklime",
+        "test",
+        vec![
+            Component::Phase {
+                species: Species::Lime,
+                mol: cao_kg / mm("CaO"),
+            },
+            Component::Phase {
+                species: Species::Quartz,
+                mol: (cao_kg * 0.75)
+                    / chemifacta_core::metallurgy::lot::species_molar_mass(Species::Quartz, &e)
+                        .unwrap(),
+            },
+        ],
+    );
+    let wood = Lot::wood(
+        &carbonization::wood_data().unwrap().woods[0].analysis(),
+        4_000.0,
+        &e,
+    )
+    .unwrap();
+    f.industry
+        .receive_works_item(works::COCONUT_OIL, &coconut)
+        .unwrap();
+    f.industry.receive_works_item(QUICKLIME, &lime).unwrap();
+    f.industry.receive_works_item(works::WOOD, &wood).unwrap();
+    f.industry
+        .receive_interregion(
+            "soda_ash",
+            &stock(&[("Na2CO3", Phase::Solid, 500.0 * 0.240 * 2.01)]),
+        )
+        .unwrap();
+    f.give_hcl(1_000.0);
+
+    // 1. Supply only the base salt (0.250 * 500 = 125 kg of wet solar salt:
+    //    85 % NaCl, 15 % H2O): batch runs without graining, flags `salt_short`,
+    //    consumes no acid, yields no glycerin.
+    f.industry
+        .receive_interregion(
+            "salt",
+            &stock(&[
+                ("NaCl", Phase::Solid, 125.0 * 0.85),
+                ("H2O", Phase::Liquid, 125.0 * 0.15),
+            ]),
+        )
+        .unwrap();
+    let hcl_before = f.item_kg(HYDROCHLORIC_ACID);
+    f.days(1);
+    assert_eq!(f.salt_kg(), 0.0);
+    assert_eq!(f.item_kg(HYDROCHLORIC_ACID), hcl_before);
+    let s1 = f.state();
+    assert!(s1.in_batch.as_ref().unwrap().salt_short);
+    assert!(s1.in_batch.as_ref().unwrap().glycerin.is_none());
+    assert!(!s1.recovery.as_ref().unwrap().acid_short);
+    assert!(f.record().salt_short);
+    assert!(f.record().glycerin.is_none());
+
+    // Determinism across save/load during a salt-short batch.
+    let saved_short = f.save();
+    let mut twin_short = fixture();
+    twin_short.region = f.region.clone();
+    twin_short.industry = serde_json::from_str(&saved_short.0).unwrap();
+    twin_short.economy = serde_json::from_str(&saved_short.1).unwrap();
+    f.days(3);
+    twin_short.days(3);
+    assert_eq!(f.save(), twin_short.save());
+    assert!(f.record().salt_short);
+    assert_eq!(f.item_kg(GLYCERIN), 0.0);
+    assert_eq!(f.river_glycerol_ug(), 0);
+    assert!(f.item_kg(works::SOAP) > 1_000.0);
+
+    // 2. Supply ample wet salt (200 kg for 500 kg coconut): draws > 125 kg,
+    //    grains (`!salt_short`), and recovers glycerin.
+    f.industry
+        .receive_interregion(
+            "salt",
+            &stock(&[
+                ("NaCl", Phase::Solid, 200.0 * 0.85),
+                ("H2O", Phase::Liquid, 200.0 * 0.15),
+            ]),
+        )
+        .unwrap();
+    let soap_before = f.item_kg(works::SOAP);
+    let salt_before = f.salt_kg();
+    f.days(1);
+    let salt_drawn = salt_before - f.salt_kg();
+    assert!(salt_drawn > 125.0 + 1.0, "salt_drawn={salt_drawn}");
+    assert!(!f.state().in_batch.as_ref().unwrap().salt_short);
+    assert!(f.state().in_batch.as_ref().unwrap().glycerin.is_some());
+    assert!(!f.record().salt_short);
+
+    let saved_grain = f.save();
+    let mut twin_grain = fixture();
+    twin_grain.region = f.region.clone();
+    twin_grain.industry = serde_json::from_str(&saved_grain.0).unwrap();
+    twin_grain.economy = serde_json::from_str(&saved_grain.1).unwrap();
+    f.days(3);
+    twin_grain.days(3);
+    assert_eq!(f.save(), twin_grain.save());
+    let g_rec = f.record().glycerin.expect("coconut glycerin recovered");
+    assert!(g_rec.crude_kg > 20.0 && g_rec.salt_kg > 50.0);
+    assert!((f.item_kg(GLYCERIN) - g_rec.crude_kg).abs() < 1e-6);
+    // Grained soap weighs much less than ungrained soap (spent lye separated).
+    let grained_soap = f.item_kg(works::SOAP) - soap_before;
+    assert!(
+        grained_soap > 500.0 && grained_soap < 1_000.0,
+        "{grained_soap}"
+    );
+    f.industry.validate(&f.region).unwrap();
+}

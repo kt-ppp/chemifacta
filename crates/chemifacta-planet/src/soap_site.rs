@@ -8,7 +8,7 @@ use chemifacta_core::{
     metallurgy::lot::Lot,
     soap::{
         lots,
-        works::{SoapBatchInput, run_batch, works_settings},
+        works::{SoapBatchInput, extra_salt_to_grain, run_batch, works_settings},
     },
 };
 use chemifacta_economy::{
@@ -430,6 +430,7 @@ impl World {
 
         let soda_lot = lots::soda_ash(soda_kg, "soap-site", e).map_err(invalid)?;
         let salt_lot = lots::salt(salt_kg, "soap-site", e).map_err(invalid)?;
+        let salt_sample = lots::salt(1.0, "soap-site", e).map_err(invalid)?;
 
         let blends: Vec<(u8, Lot)> = [100u8, 60, 0]
             .into_iter()
@@ -625,19 +626,36 @@ impl World {
                 if c_kg > 0.0 && coco_src.is_none() {
                     continue;
                 }
-                let out = match run_batch(
-                    SoapBatchInput {
-                        fat: fat_lot,
-                        soda_ash: &soda_lot,
-                        quicklime: &lime_lot,
-                        salt: &salt_lot,
-                        water_causticize: &w_caust,
-                        water_kettle: &w_kettle,
-                        caustic: None,
+                let base_input = SoapBatchInput {
+                    fat: fat_lot,
+                    soda_ash: &soda_lot,
+                    quicklime: &lime_lot,
+                    salt: &salt_lot,
+                    water_causticize: &w_caust,
+                    water_kettle: &w_kettle,
+                    caustic: None,
+                };
+                let mut batch_salt_kg = salt_kg;
+                let out = match run_batch(base_input, e) {
+                    Ok(o) if o.grained => o,
+                    Ok(o) => match extra_salt_to_grain(base_input, &salt_sample, e) {
+                        Ok(Some(extra)) if extra > 0.0 => {
+                            batch_salt_kg = salt_kg + extra;
+                            let grain_salt =
+                                lots::salt(batch_salt_kg, "soap-site", e).map_err(invalid)?;
+                            match run_batch(
+                                SoapBatchInput {
+                                    salt: &grain_salt,
+                                    ..base_input
+                                },
+                                e,
+                            ) {
+                                Ok(go) => go,
+                                Err(_) => continue,
+                            }
+                        }
+                        _ => o,
                     },
-                    e,
-                ) {
-                    Ok(o) => o,
                     Err(_) => continue,
                 };
                 let soap_kg = out.soap.mass_kg(e).map_err(invalid)?;
@@ -717,11 +735,11 @@ impl World {
                         &all[lime_i].source,
                         false,
                     );
-                    c.insert("raw:salt".into(), salt_kg * salt_price * per_t);
+                    c.insert("raw:salt".into(), batch_salt_kg * salt_price * per_t);
                     add_leg(
                         &mut c,
                         "salt",
-                        salt_kg,
+                        batch_salt_kg,
                         salt_rate,
                         &all[salt_i].source,
                         false,

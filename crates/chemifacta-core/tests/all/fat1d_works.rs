@@ -4,7 +4,10 @@ use chemifacta_core::{
     metallurgy::carbonization,
     soap::{
         Ion, lots,
-        works::{SoapBatchInput, SoapWorksSettings, WORKS_SOURCE, run_batch, works_settings},
+        works::{
+            SoapBatchInput, SoapWorksSettings, WORKS_SOURCE, extra_salt_to_grain, run_batch,
+            works_settings,
+        },
     },
 };
 
@@ -183,6 +186,117 @@ fn soap_works_rejects_out_of_range_and_non_salt_inputs() {
     );
     let bad_toml = WORKS_SOURCE.replace("batch_days = 4", "batch_days = 3");
     assert!(SoapWorksSettings::from_toml(&bad_toml).is_err());
+}
+
+#[test]
+fn coconut_only_batch_with_impure_quicklime_grains_when_extra_salt_is_added() {
+    let e = ElementTable::builtin().unwrap();
+    let f = &works_settings().unwrap().formulation;
+    let fat_kg = 500.0;
+    let fat = fat_lot_blend(fat_kg, 0, &e);
+    let soda = lots::soda_ash(fat_kg * f.soda_ash_per_fat_kg, "t", &e).unwrap();
+    // Impure quicklime (~57 % free CaO + larnite, weighed by free CaO per BUG2).
+    let cao_mm = chemifacta_core::metallurgy::lot::species_molar_mass_formula("CaO", &e).unwrap();
+    let quartz_mm = chemifacta_core::metallurgy::lot::species_molar_mass(
+        chemifacta_core::metallurgy::thermo::Species::Quartz,
+        &e,
+    )
+    .unwrap();
+    let cao_kg = fat_kg * f.quicklime_per_fat_kg;
+    let lime = chemifacta_core::metallurgy::lot::Lot::new(
+        chemifacta_core::soap::QUICKLIME_RECORD,
+        "test",
+        vec![
+            chemifacta_core::metallurgy::lot::Component::Phase {
+                species: chemifacta_core::metallurgy::thermo::Species::Lime,
+                mol: cao_kg / cao_mm,
+            },
+            chemifacta_core::metallurgy::lot::Component::Phase {
+                species: chemifacta_core::metallurgy::thermo::Species::Quartz,
+                mol: (cao_kg * 0.75) / quartz_mm,
+            },
+        ],
+    );
+    // Wet solar salt (~85 % NaCl, ~15 % H2O, as from an un-dried solar
+    // saltworks in W3) leaves the 0.250 kg/kg coconut batch short of graining.
+    let wet_salt = |kg: f64| {
+        let nacl_mm =
+            chemifacta_core::metallurgy::lot::species_molar_mass_formula("NaCl", &e).unwrap();
+        let h2o_mm =
+            chemifacta_core::metallurgy::lot::species_molar_mass_formula("H2O", &e).unwrap();
+        chemifacta_core::metallurgy::lot::Lot::new(
+            chemifacta_core::soap::MATERIAL_SALT,
+            "solar-salt",
+            vec![
+                chemifacta_core::metallurgy::lot::Component::Chemical {
+                    record: chemifacta_core::soap::SALT_RECORD.into(),
+                    formula: "NaCl".into(),
+                    phase: "s".into(),
+                    mol: (0.85 * kg) / nacl_mm,
+                },
+                chemifacta_core::metallurgy::lot::Component::Chemical {
+                    record: chemifacta_core::metallurgy::lot::WATER_RECORD.into(),
+                    formula: "H2O".into(),
+                    phase: "l".into(),
+                    mol: (0.15 * kg) / h2o_mm,
+                },
+            ],
+        )
+    };
+    let base_salt_kg = fat_kg * f.salt_per_fat_kg;
+    let base_salt = wet_salt(base_salt_kg);
+    let water_c = lots::water(fat_kg * f.causticize_water_per_fat_kg, "t", &e).unwrap();
+    let water_k = lots::water(fat_kg * f.kettle_water_per_fat_kg, "t", &e).unwrap();
+
+    let base_input = SoapBatchInput {
+        fat: &fat,
+        soda_ash: &soda,
+        quicklime: &lime,
+        salt: &base_salt,
+        water_causticize: &water_c,
+        water_kettle: &water_k,
+        caustic: None,
+    };
+    let base_out = run_batch(base_input, &e).unwrap();
+    assert!(
+        !base_out.grained,
+        "base salt leaves coconut kettle ungrained"
+    );
+    assert_eq!(base_out.effluent_aq.glycerol, 0.0);
+
+    let sample = wet_salt(1.0);
+    let extra = extra_salt_to_grain(base_input, &sample, &e)
+        .unwrap()
+        .expect("salting threshold is reachable");
+    assert!(extra > 0.0, "extra salt={extra}");
+
+    let grain_salt = wet_salt(base_salt_kg + extra);
+    let grained_out = run_batch(
+        SoapBatchInput {
+            salt: &grain_salt,
+            ..base_input
+        },
+        &e,
+    )
+    .unwrap();
+    assert!(grained_out.grained);
+    assert!(grained_out.effluent_aq.glycerol > 0.0);
+    assert!(grained_out.active_fraction > 0.45 && grained_out.active_fraction < 0.75);
+
+    // Tallow already grains on the base salt: zero extra needed.
+    let tallow_fat = fat_lot_blend(fat_kg, 100, &e);
+    assert_eq!(
+        extra_salt_to_grain(
+            SoapBatchInput {
+                fat: &tallow_fat,
+                ..base_input
+            },
+            &sample,
+            &e,
+        )
+        .unwrap(),
+        Some(0.0)
+    );
 }
 
 #[test]

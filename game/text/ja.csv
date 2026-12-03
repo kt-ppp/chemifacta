@@ -3051,6 +3051,7 @@ works.reason.no_tallow,倉庫に獣脂が足りないため、止まっていま
 works.reason.no_coconut_oil,倉庫にヤシ油が足りないため、止まっています。
 works.reason.no_quicklime,倉庫に生石灰がないため、止まっています。
 works.reason.no_salt,倉庫に塩がないため、止まっています。
+works.soap.reason.salt_short,塩が足りないため、石けんが塩析しません（グリセリンを取れません）。
 works.reason.no_water,取れる川の水がないため、止まっています。
 regional_inventory.soap_market.incumbents_title,在来の生産者（石けん）
 works.feed.tallow_row,獣脂（買える量 %s t/年）

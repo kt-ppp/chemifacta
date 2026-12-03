@@ -14,8 +14,8 @@ use chemifacta_economy::{
         FactoryDesign, FactorySize, LeadChamberPilotConditions, ShipmentSource,
         mine::MineOutput,
         works::{
-            AMMONIUM_SULFATE, AmmoniumSulfateInput, HYDROCHLORIC_ACID, KilnFuel, LIQUOR,
-            SUPERPHOSPHATE, TAR, WorksKind,
+            self, AMMONIUM_SULFATE, AmmoniumSulfateInput, HYDROCHLORIC_ACID, KilnForm, KilnFuel,
+            LIQUOR, QUICKLIME, SUPERPHOSPHATE, TAR, WorksKind,
         },
     },
 };
@@ -390,5 +390,152 @@ fn fertilizer_location_comparison_gates_on_analysis_and_ranks_distinct_sites() {
         "AS optimal site ({:?}) should stay closer to coke ovens ({far_pos:?}) than SSP optimal site ({:?})",
         best_as.position,
         best_ssp.position
+    );
+}
+
+/// BUG2: the ammonium sulfate location comparison weighs quicklime by its
+/// free CaO (`reagent_estimate`), matching a steady day of the works.
+#[test]
+fn ammonium_sulfate_comparison_weighs_quicklime_by_free_cao_matching_works_day() {
+    let mut world = setup_world(&[3]);
+    let (r1_city, _) = city_node(&world, HOME_REGION);
+    let (_, r3_pos) = city_node(&world, 3);
+
+    let acid_id = world
+        .build_factory_design(
+            HOME_REGION,
+            r1_city,
+            FactoryDesign::LeadChamber(LeadChamberPilotConditions::default()),
+            FactorySize::Pilot,
+            1.0,
+            None,
+        )
+        .unwrap();
+    let (coal_dep, lime_dep, lime_pos) = {
+        let truth = world.region(3).unwrap().region().truth();
+        let coal_dep = truth
+            .deposits()
+            .iter()
+            .find(|d| d.mineral == Mineral::Coal)
+            .unwrap()
+            .id;
+        let lime = truth
+            .deposits()
+            .iter()
+            .find(|d| d.mineral == Mineral::Limestone)
+            .unwrap();
+        (coal_dep, lime.id, lime.position)
+    };
+    let coal_mine = world.build_mine(3, coal_dep, 80_000_000).unwrap();
+    let lime_mine = world.build_mine(3, lime_dep, 10_000_000).unwrap();
+    world
+        .with_region(3, |_, industry, _| {
+            industry.set_mine_output(coal_mine, MineOutput::Lots)?;
+            industry.set_mine_output(lime_mine, MineOutput::Lots)?;
+            Ok(())
+        })
+        .unwrap();
+
+    let oven_id = world
+        .build_works(3, WorksKind::CokeOvens, r3_pos, 60_000_000, None, None)
+        .unwrap();
+    world.add_scrubber(3, oven_id).unwrap();
+    world
+        .build_kiln_works(
+            3,
+            WorksKind::LimeKiln,
+            lime_pos,
+            3_000_000,
+            None,
+            None,
+            Some(KilnForm::Lime(KilnFuel::Coal)),
+        )
+        .unwrap();
+
+    let move_r3_mines = |w: &mut World| {
+        w.with_region(3, |_, industry, _| {
+            for m in [coal_mine, lime_mine] {
+                if industry.mine_yard(m).is_some() || industry.mine_seam_yard(m).is_some() {
+                    industry.move_mine_yard_to_depot(m)?;
+                }
+            }
+            Ok(())
+        })
+        .unwrap();
+    };
+    for _ in 0..12 {
+        move_r3_mines(&mut world);
+        world.advance_day().unwrap();
+    }
+    ship_acid_r1_to_r3(&mut world, acid_id, 6_000.0);
+    // Pause coke ovens so held liquor matches the representative liquor in the
+    // comparison, and keep impure quicklime in the warehouse.
+    world.pause_works(3, oven_id).unwrap();
+    let free_share = works::free_lime_share(
+        world
+            .region(3)
+            .unwrap()
+            .industry()
+            .works_store()
+            .get(QUICKLIME)
+            .unwrap(),
+    )
+    .unwrap();
+    assert!(
+        free_share > 0.4 && free_share < 0.90,
+        "free_share={free_share}"
+    );
+
+    let analyzed: BTreeSet<String> = ["ammonia_liquor".into()].into();
+    let none = BTreeSet::new();
+    let cmp = world
+        .compare_ammonium_sulfate_sites(3, &analyzed, &none)
+        .unwrap();
+    let est = cmp
+        .sites
+        .iter()
+        .find(|s| s.position == r3_pos)
+        .and_then(|s| s.estimate.as_ref())
+        .expect("AS estimate at r3_pos");
+    let est_lime_per_t = est
+        .legs
+        .iter()
+        .find(|l| l.material == "quicklime")
+        .unwrap()
+        .kg_per_t;
+
+    let as_id = world
+        .build_ammonium_sulfate_works(
+            3,
+            r3_pos,
+            2_000_000,
+            AmmoniumSulfateInput {
+                fuel: KilnFuel::Coal,
+                feed: Default::default(),
+            },
+        )
+        .unwrap();
+    for _ in 0..8 {
+        move_r3_mines(&mut world);
+        world.advance_day().unwrap();
+        check_planet_conservation(&world);
+    }
+    let rec = world.region(3).unwrap().industry().works()[&as_id]
+        .last
+        .as_ref()
+        .unwrap()
+        .ammonium_sulfate
+        .as_ref()
+        .unwrap();
+    assert!(rec.quicklime_kg > 0.0 && rec.crystallized_kg > 0.0);
+    assert!(
+        (rec.liquor_kg - 2000.0).abs() < 1e-3,
+        "liquor_kg={}",
+        rec.liquor_kg
+    );
+    let actual_lime_per_t = rec.quicklime_kg / rec.crystallized_kg * 1000.0;
+    assert!(
+        (est_lime_per_t / actual_lime_per_t - 1.0).abs() < 0.02,
+        "estimate {est_lime_per_t} vs actual {actual_lime_per_t} (free_share={free_share})"
     );
 }

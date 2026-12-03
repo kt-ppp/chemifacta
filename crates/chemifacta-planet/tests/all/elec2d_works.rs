@@ -727,3 +727,60 @@ fn the_exhaust_pans_stop_where_the_salt_saturates() {
         );
     }
 }
+
+/// BUG2: the electrolysis location comparison weighs quicklime by its free
+/// CaO (`reagent_estimate`), matching a day of the chlor-alkali works.
+#[test]
+fn location_study_weighs_quicklime_by_free_cao_matching_works_day() {
+    let (mut world, chains) = supplies();
+    let site = wet_site(&world, 2);
+    // `supplies()` already ran R2's lime kiln so impure QUICKLIME is in store.
+    let lime_lot = world
+        .region(2)
+        .unwrap()
+        .industry()
+        .works_store()
+        .get(works::QUICKLIME)
+        .unwrap();
+    let free_share = works::free_lime_share(lime_lot).unwrap();
+    assert!(
+        free_share > 0.4 && free_share < 0.95,
+        "free_share={free_share}"
+    );
+
+    let cmp = world.compare_elec_sites(2, PowerMode::Steam).unwrap();
+    let site_est = cmp
+        .sites
+        .iter()
+        .find(|s| s.position == site)
+        .and_then(|s| s.estimate.as_ref())
+        .expect("estimate at wet site");
+    let est_lime_per_t = site_est
+        .legs
+        .iter()
+        .find(|l| l.material == "quicklime")
+        .unwrap()
+        .kg_per_t;
+
+    let design = site_est.design;
+    world.build_power_house(2, site, design.power).unwrap();
+    let cells = world
+        .build_chlor_alkali_works(2, site, design.cells)
+        .unwrap();
+    world
+        .add_bleach_chamber(2, cells, design.chamber_floor_m2)
+        .unwrap();
+    step(&mut world, &chains);
+
+    let rec = works_of(&world, 2, cells)
+        .last
+        .unwrap()
+        .chlor_alkali
+        .unwrap();
+    assert!((rec.hours - 24.0).abs() < 1e-6, "hours={}", rec.hours);
+    let actual_lime_per_t = rec.quicklime_kg / rec.naoh_kg * 1000.0;
+    assert!(
+        (est_lime_per_t / actual_lime_per_t - 1.0).abs() < 1e-3,
+        "estimate {est_lime_per_t} vs actual {actual_lime_per_t} (free_share={free_share})"
+    );
+}
