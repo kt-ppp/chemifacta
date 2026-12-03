@@ -209,7 +209,7 @@ fn forest_to_charcoal_and_coal_to_coke_keep_every_element() {
         (charcoal / record.input_kg - 0.8 * 0.225).abs() < 1e-9,
         "{charcoal}"
     );
-    assert!((industry.works_item_kg(works::WOOD).unwrap() - 1000.0).abs() < 1e-6);
+    assert!((industry.works_item_kg(works::WOOD_CONIFER).unwrap() - 1000.0).abs() < 1e-6);
     // The ovens took 1 t of the main seam (No. 390): the B510 yields.
     let o = &industry.works()[&ovens].last.as_ref().unwrap().clone();
     assert!((o.input_kg - 1000.0).abs() < 1e-6);
@@ -399,7 +399,7 @@ fn warehouse_wood_charcoal_and_coke_go_to_the_bench() {
     let (wood, charcoal) = world
         .with_region(3, |_, industry, _| {
             Ok((
-                industry.issue_works_item(works::WOOD, 20_000_000)?,
+                industry.issue_works_item(works::WOOD_CONIFER, 20_000_000)?,
                 industry.issue_works_item(works::CHARCOAL, 5_000_000)?,
             ))
         })
@@ -419,14 +419,14 @@ fn warehouse_wood_charcoal_and_coke_go_to_the_bench() {
     let industry = world.region(3).unwrap().industry();
     assert!(!industry.works_account().issued.element_mol.is_empty());
     // Not tar, and not more than the warehouse holds.
-    let held = (industry.works_item_kg(works::WOOD).unwrap() * 1e9) as u128;
+    let held = (industry.works_item_kg(works::WOOD_CONIFER).unwrap() * 1e9) as u128;
     assert!(
         world
             .with_region(3, |_, industry, _| Ok(industry
                 .issue_works_item(works::TAR, 1)
                 .is_err()
                 && industry
-                    .issue_works_item(works::WOOD, held + 1_000)
+                    .issue_works_item(works::WOOD_CONIFER, held + 1_000)
                     .is_err()))
             .unwrap()
     );

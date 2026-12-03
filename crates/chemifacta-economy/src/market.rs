@@ -160,6 +160,13 @@ pub(crate) struct MarketState {
     pub(crate) ebonite: Option<crate::ceramics_market::WareMarkets>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) rubber_import: Option<crate::rubber_import::RubberImport>,
+    /// POLY1c-2: cured phenolic resin goods, casein plastic goods, and regional dairy milk pools.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) phenolic_resin: Option<crate::ceramics_market::WareMarkets>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) casein_plastic: Option<crate::ceramics_market::WareMarkets>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) milk_supply: Option<crate::milk_supply::MilkSupplyMarkets>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) fertilizer: Option<crate::fertilizer_market::FertilizerMarkets>,
     /// ECON2b-1: the merchant's sulfuric acid and ammonia in model A, both
@@ -206,6 +213,9 @@ impl MarketState {
             rubber_goods: None,
             ebonite: None,
             rubber_import: None,
+            phenolic_resin: None,
+            casein_plastic: None,
+            milk_supply: None,
             fertilizer: settings.fertilizer.as_ref().map(|f| {
                 crate::fertilizer_market::new_home(settings.default_population, f)
                     .expect("validated fertilizer market settings")
@@ -420,6 +430,7 @@ pub(crate) fn open_city(
     fertilizer_soil: Option<crate::fertilizer_market::RegionSoilProfile>,
     soap_hardness_mg_l: Option<f64>,
     acid_freight_per_kg: Option<f64>,
+    milk_profile: Option<crate::milk_supply::MilkRegionProfile>,
 ) -> Result<(), EconomyError> {
     require(region >= 2, "the founding region keeps its own market")?;
     require(
@@ -461,6 +472,7 @@ pub(crate) fn open_city(
         mult,
         soap_hardness_mg_l.unwrap_or(0.0),
     )?;
+    crate::milk_supply::add_city(data, region, milk_profile)?;
     Ok(())
 }
 
