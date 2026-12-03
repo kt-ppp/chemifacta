@@ -153,8 +153,9 @@ fn wet_day_then_sell(sell_kg: f64) -> (String, f64, f64, u64) {
         wet.copper_in_ore_kg
     );
     assert!(wet.tailings_kg > 0.0);
-    // The day's reagents are the stoichiometry with the works' 20 % excess
-    // (data/economy/works.toml): 0.75 mol H2SO4 and 1 mol Fe per mol Cu.
+    // The day's reagents are the stoichiometry with the works' excess
+    // (data/economy/works.toml: acid 20 %, iron 2.0 times from the sources, MET2b-1.2):
+    // 0.75 mol H2SO4 and 1 mol Fe per mol Cu.
     let cu_mol = wet.copper_in_ore_kg / 0.063546;
     assert!(
         (wet.h2so4_kg - 1.2 * 0.75 * cu_mol * 0.098079).abs() < 1e-3 * wet.h2so4_kg,
@@ -163,7 +164,7 @@ fn wet_day_then_sell(sell_kg: f64) -> (String, f64, f64, u64) {
         wet.copper_in_ore_kg
     );
     assert!(
-        (wet.iron_kg - 1.2 * cu_mol * 0.055845).abs() < 1e-3 * wet.iron_kg,
+        (wet.iron_kg - 2.0 * cu_mol * 0.055845).abs() < 1e-3 * wet.iron_kg,
         "iron {} for {} kg Cu",
         wet.iron_kg,
         wet.copper_in_ore_kg
@@ -172,8 +173,8 @@ fn wet_day_then_sell(sell_kg: f64) -> (String, f64, f64, u64) {
     // cake's copper share from this reference day; they must stay what it holds.
     let recovery = wet.copper_in_cement_kg / wet.copper_in_ore_kg;
     let share = wet.copper_in_cement_kg / wet.cement_kg;
-    assert!((recovery - 0.82608).abs() < 1e-4, "recovery {recovery}");
-    assert!((share - 0.49753).abs() < 1e-4, "copper share {share}");
+    assert!((recovery - 0.88100).abs() < 1e-4, "recovery {recovery}");
+    assert!((share - 0.50941).abs() < 1e-4, "copper share {share}");
     let held = runtime.works_item_kg(CEMENT_COPPER).unwrap();
     assert!(held > 0.0, "cement copper held {held}");
     let funds_before = economy.funds();
@@ -198,10 +199,11 @@ fn the_warehouse_copper_sold_to_the_refiner_leaves_and_is_paid() {
     let (_, held, left, paid) = wet_day_then_sell(0.5);
     assert!(held > 0.5, "{held}");
     assert!(left > 0.0 && left < held);
-    // The refiner pays for the copper the cake holds: 34 silver/kg at a copper share
-    // of 0.75, in proportion, at the middle of the first 0.5 kg (q = 0.25).
-    let share = 0.49753;
-    let expected: f64 = 34.0 * share / 0.75 * (1.0 - 0.5 * 0.25 / 1000.0) * 0.5;
+    // The refiner pays for the copper the cake holds less the deduction of 1.3 units, at
+    // 45.33 silver/kg of copper less the toll of 1.83, at the middle of the first
+    // 0.5 kg (q = 0.25).
+    let share = 0.50941;
+    let expected: f64 = (share - 0.013) * (34.0 / 0.75 - 1.83) * (1.0 - 0.5 * 0.25 / 1000.0) * 0.5;
     assert_eq!(paid, expected.floor() as u64, "{paid} vs {expected}");
 }
 
@@ -265,4 +267,76 @@ fn the_wet_copper_day_time_is_reported() {
         spent.as_secs_f64() * 1000.0 / days as f64
     );
     assert!(runtime.works_audit().unwrap().balanced);
+}
+
+/// MET2b-1.2: the day at the surveyed deposit's grade (about 2.5 % Cu), with the
+/// iron and water from the sources (iron 2.0 times the stoichiometric, water 2.0
+/// kg per kg of ore). The copper recovered and the copper that goes to the river
+/// are recorded in docs/process/MET2.md 16; the test pins their ranges, the
+/// element account, and the iron that is picked out of the cake and returned.
+#[test]
+fn the_day_at_the_surveyed_grade_recovers_most_copper_and_returns_the_coarse_iron() {
+    let mut region = surveyed_region();
+    let mut economy = Economy::new(93).unwrap();
+    economy
+        .credit(LedgerCategory::Sale, 200_000_000, "MET2b-1.2 test capital")
+        .unwrap();
+    let pos = region.truth().cities()[0].position;
+    let mut runtime = RegionalIndustry::new(&mut region).unwrap();
+    // 40 kg of ore holding 2.5 % copper as atacamite: 1.678 kg of the mineral.
+    let atacamite_kg = 40.0 * 0.025 / 0.5959;
+    let (ore_stock, ore_lot) = atacamite_ore(atacamite_kg, 40.0 - atacamite_kg);
+    runtime
+        .receive_interregion_lot(2, "test-atacamite", &ore_stock, &ore_lot)
+        .unwrap();
+    runtime
+        .receive_works_item(PIG_IRON, &pig_iron(400_000.0))
+        .unwrap();
+    runtime
+        .receive_interregion("sulfuric_acid", &chamber_acid())
+        .unwrap();
+    let id = runtime
+        .build_works_in(
+            &region,
+            WorksKind::WetCopperWorks,
+            pos,
+            40_000,
+            None,
+            None,
+            None,
+            &mut economy,
+            LedgerRegion::HOME,
+        )
+        .unwrap();
+    let iron_before = runtime.works_item_kg(PIG_IRON).unwrap();
+    runtime.advance_day(&mut region, &mut economy).unwrap();
+    assert!(runtime.works_audit().unwrap().balanced);
+    let wet = runtime.works()[&id]
+        .last
+        .clone()
+        .and_then(|r| r.wet_copper)
+        .expect("a wet copper day");
+    let recovery = wet.copper_in_cement_kg / wet.copper_in_ore_kg;
+    let river = wet.copper_to_river_kg / wet.copper_in_ore_kg;
+    let tailings = wet.copper_to_tailings_kg / wet.copper_in_ore_kg;
+    let used_iron = wet.iron_kg - wet.iron_returned_kg;
+    eprintln!(
+        "MET2b-1.2 2.5 % ore: recovery {recovery:.3}, river {river:.3}, tailings {tailings:.3}, \
+         cake copper share {:.3}, iron taken {:.3} kg, returned {:.3} kg, used {:.3} kg per {:.3} kg Cu",
+        wet.copper_in_cement_kg / wet.cement_kg,
+        wet.iron_kg,
+        wet.iron_returned_kg,
+        used_iron,
+        wet.copper_in_ore_kg
+    );
+    assert!((recovery + river + tailings - 1.0).abs() < 1e-6);
+    assert!(recovery > 0.5 && recovery < 1.0, "{recovery}");
+    // Iron comes back to the warehouse and the net use is what the copper and the acid took.
+    assert!(wet.iron_returned_kg > 0.0 && wet.iron_returned_kg < wet.iron_kg);
+    let iron_after = runtime.works_item_kg(PIG_IRON).unwrap();
+    assert!(
+        iron_after > iron_before - wet.iron_kg,
+        "{iron_after} {iron_before} {}",
+        wet.iron_kg
+    );
 }

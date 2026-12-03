@@ -3,7 +3,10 @@
 //! copper the lot holds (a wetter or poorer cake is paid less per kg); it falls
 //! linearly with the day's sales up to a daily cap; no population demand. A lot is paid the integral of the price over the lot, so selling it
 //! in parts gives the same money (the same rule as the pig iron lot).
-//! Settings: data/economy/cement-copper.toml (all [推算] / [暫定]).
+//! MET2b-1.2: the refiner buys on the terms of the trade (Peters, *Modern Copper
+//! Smelting*, 1895, pp.39-40: the copper paid for is the assay less an arbitrary
+//! deduction of 1.3 units, and a refining toll is taken from the price of the
+//! refined copper). Settings: data/economy/cement-copper.toml (all [推算] / [暫定]).
 use serde::{Deserialize, Serialize};
 
 use crate::{EconomyError, SaveData, require};
@@ -21,6 +24,21 @@ pub struct CopperSaleSettings {
     /// recorded before this field existed replays with the default.
     #[serde(default = "default_reference_copper_fraction")]
     pub reference_copper_fraction: f64,
+    /// The units (as a share of the lot's mass) taken from the lot's copper
+    /// before it is paid for [史料: 1.3 units, Peters 1895]. A command recorded
+    /// before MET2b-1.2 carries none and replays with none (the field is not
+    /// written when it is zero, so an old save keeps its bytes).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub deduction_fraction: f64,
+    /// The refining toll, silver per kg of the copper paid for [推算: the fire
+    /// refining and the electrolytic refining of the sources]. Same rule as
+    /// `deduction_fraction`.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub refining_charge_per_kg: f64,
+}
+
+fn is_zero(x: &f64) -> bool {
+    *x == 0.0
 }
 
 /// The cement copper's copper share the first version of the price assumed.
@@ -36,6 +54,8 @@ struct SettingsFile {
     daily_cap_kg: f64,
     slope: f64,
     reference_copper_fraction: f64,
+    deduction_fraction: f64,
+    refining_charge_per_kg: f64,
 }
 
 impl CopperSaleSettings {
@@ -49,6 +69,8 @@ impl CopperSaleSettings {
             daily_cap_kg: file.daily_cap_kg,
             slope: file.slope,
             reference_copper_fraction: file.reference_copper_fraction,
+            deduction_fraction: file.deduction_fraction,
+            refining_charge_per_kg: file.refining_charge_per_kg,
         };
         settings.validate()?;
         Ok(settings)
@@ -63,7 +85,13 @@ impl CopperSaleSettings {
                 && self.slope.is_finite()
                 && (0.0..1.0).contains(&self.slope)
                 && self.reference_copper_fraction.is_finite()
-                && (0.1..=1.0).contains(&self.reference_copper_fraction),
+                && (0.1..=1.0).contains(&self.reference_copper_fraction)
+                && self.deduction_fraction.is_finite()
+                && (0.0..=0.1).contains(&self.deduction_fraction)
+                && self.refining_charge_per_kg.is_finite()
+                && self.refining_charge_per_kg >= 0.0
+                && self.refining_charge_per_kg * self.reference_copper_fraction
+                    < self.reference_price_per_kg,
             "invalid cement copper sale settings",
         )
     }
@@ -98,10 +126,12 @@ pub(crate) fn room_kg(data: &SaveData, settings: &CopperSaleSettings) -> f64 {
 }
 
 /// (the lot's price per kg, the lot's mean coefficient) of selling `kg` of a
-/// cement copper holding `copper_fraction` copper today. The price per kg is
-/// the reference price in proportion to the copper share
-/// (`P0 * copper_fraction / reference_copper_fraction`: the refiner pays for the
-/// copper in the lot); the coefficient at the middle of the lot,
+/// cement copper holding `copper_fraction` copper today. The refiner pays for
+/// the copper in the lot less the deduction of the trade: with `payable = share
+/// - deduction_fraction` (none below it), the price per kg is
+/// `P0 * payable / reference_copper_fraction - refining_charge * payable`
+/// (the refined copper's price for the copper paid for, less the toll);
+/// the coefficient at the middle of the lot,
 /// `1 - slope (q + kg/2) / cap`, is exact for a linear price.
 pub(crate) fn quote(
     data: &SaveData,
@@ -120,8 +150,10 @@ pub(crate) fn quote(
         "cement copper is over the refiner's daily cap",
     )?;
     let mid = q0 + kg / 2.0;
+    let payable = (copper_fraction - settings.deduction_fraction).max(0.0);
     Ok((
-        settings.reference_price_per_kg * copper_fraction / settings.reference_copper_fraction,
+        settings.reference_price_per_kg * payable / settings.reference_copper_fraction
+            - settings.refining_charge_per_kg * payable,
         1.0 - settings.slope * mid / settings.daily_cap_kg,
     ))
 }

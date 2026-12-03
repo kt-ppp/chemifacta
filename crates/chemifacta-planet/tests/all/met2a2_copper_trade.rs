@@ -263,8 +263,9 @@ fn wet_copper_gets_its_acid_and_iron_over_the_trade_and_every_account_balances()
     // fifth to a quarter copper, and the refiner pays for that copper only.
     assert!((0.1..0.5).contains(&share), "copper share {share}");
     let sale = world.sell_cement_copper(ARID, 0.2).unwrap();
-    // The price per kg is the reference price for the copper the cake holds.
-    let per_kg = 34.0 * share / 0.75;
+    // The price per kg is the refined copper's price for the copper the cake holds less
+    // the deduction of 1.3 units, less the refining toll (MET2b-1.2).
+    let per_kg = (share - 0.013) * (34.0 / 0.75 - 1.83);
     assert!((sale.quote.base_price_per_kg - per_kg).abs() < 1e-9 * per_kg);
     let expected: f64 = per_kg * (1.0 - 0.5 * 0.1 / 1000.0) * 0.2;
     assert_eq!(sale.quote.amount, expected.floor() as u64);

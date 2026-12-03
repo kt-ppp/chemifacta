@@ -1,9 +1,16 @@
-//! MET2a-2: the outside refiner's price for cement copper. The price is for the
-//! copper in the lot (34 silver/kg at a copper share of 0.75, in proportion
-//! below and above it); it falls linearly with the day's sales up to the daily
-//! cap; a lot is paid the integral of the price, so splitting the sale keeps the
-//! money; a sale over the cap is refused and the money is not changed.
-use chemifacta_economy::{Economy, LedgerCategory};
+//! MET2a-2 and MET2b-1.2: the outside refiner's price for cement copper. The
+//! refiner pays for the copper in the lot less the deduction of the trade (1.3
+//! units of the lot's mass) at the refined copper's price (45.33 silver/kg of
+//! copper) less the refining toll (1.83 silver/kg); the price falls linearly
+//! with the day's sales up to the daily cap; a lot is paid the integral of the
+//! price, so splitting the sale keeps the money; a sale over the cap is refused
+//! and the money is not changed.
+
+/// Silver per kg of a lot of copper share `share`, before the day's fall.
+fn terms(share: f64) -> f64 {
+    (share - 0.013) * (34.0 / 0.75 - 1.83)
+}
+use chemifacta_economy::{CopperSaleSettings, Economy, LedgerCategory};
 
 fn economy() -> Economy {
     let mut economy = Economy::new(93).unwrap();
@@ -18,14 +25,16 @@ fn the_first_sale_is_the_reference_price_at_the_middle_of_the_lot() {
     let mut economy = economy();
     let room = economy.cement_copper_room_kg().unwrap();
     assert!((room - 1000.0).abs() < 1e-9, "{room}");
-    // P0 = 34, slope 0.5, cap 1000: at the middle of 100 kg (q = 50) the
-    // price is 34 (1 - 0.5 * 50 / 1000) = 33.15 per kg.
+    // 0.737 of the lot is paid at 45.33 - 1.83 = 43.50 silver/kg; slope 0.5, cap
+    // 1000: at the middle of 100 kg (q = 50) the price falls to 0.975 of that.
+    let expected = (terms(0.75) * 0.975 * 100.0).floor() as u64;
     let quote = economy.cement_copper_quote_in(100.0, 0.75).unwrap();
-    assert_eq!(quote.amount, 3315);
+    assert_eq!(quote.amount, expected);
+    assert_eq!(expected, 3126);
     let before = economy.funds();
     let sale = economy.sell_cement_copper_in(100.0, 0.75, 0).unwrap();
-    assert_eq!(sale.quote.amount, 3315);
-    assert_eq!(economy.funds(), before + 3315);
+    assert_eq!(sale.quote.amount, expected);
+    assert_eq!(economy.funds(), before + expected);
 }
 
 #[test]
@@ -54,51 +63,64 @@ fn the_daily_cap_is_enforced_and_a_refused_sale_changes_nothing() {
     assert_eq!(economy.funds(), funds);
 }
 
-/// The refiner pays for the copper in the lot: a lot of half the reference share
-/// is paid half, a lot of the reference share is paid the reference price, and a
-/// share that is not a share (zero, over one, not a number) is refused.
+/// The refiner pays for the copper in the lot less the deduction: the money is
+/// proportional to the share less 0.013, and a lot at or under the deduction (or a
+/// share that is not a share: over one, not a number) is paid nothing or refused.
 #[test]
-fn the_price_follows_the_copper_the_lot_holds() {
+fn the_price_follows_the_copper_the_lot_holds_less_the_deduction() {
     let economy = economy();
-    let at_reference = economy.cement_copper_quote_in(100.0, 0.75).unwrap();
-    let half = economy.cement_copper_quote_in(100.0, 0.375).unwrap();
     let wet_cake = economy.cement_copper_quote_in(100.0, 0.4975).unwrap();
-    assert_eq!(at_reference.amount, 3315);
-    assert_eq!(half.amount, 1657); // 3315 / 2 = 1657.5, paid in whole silver
-    // 45.3 silver per kg of copper in the lot: 0.4975 x 45.3 (1 - 0.5 x 50 / 1000) x 100.
-    let expected: f64 = 0.4975 / 0.75 * 34.0 * (1.0 - 0.5 * 50.0 / 1000.0) * 100.0;
-    assert_eq!(wet_cake.amount, expected.floor() as u64);
+    let expected = (terms(0.4975) * (1.0 - 0.5 * 50.0 / 1000.0) * 100.0).floor() as u64;
+    assert_eq!(wet_cake.amount, expected);
+    // A poorer lot loses a larger share of its price to the deduction: a lot of
+    // half the share is paid less than half.
+    let half = economy.cement_copper_quote_in(100.0, 0.375).unwrap();
+    let full = economy.cement_copper_quote_in(100.0, 0.75).unwrap();
+    assert!(2 * half.amount < full.amount);
+    // Not above the deduction: nothing is paid.
+    assert_eq!(
+        economy.cement_copper_quote_in(100.0, 0.013).unwrap().amount,
+        0
+    );
+    assert_eq!(
+        economy.cement_copper_quote_in(100.0, 0.01).unwrap().amount,
+        0
+    );
     for bad in [0.0, -0.1, 1.01, f64::NAN] {
         assert!(economy.cement_copper_quote_in(100.0, bad).is_err(), "{bad}");
     }
 }
 
-/// A sale recorded before the lot's copper share was part of the command (and of
-/// the settings it carries) replays at the share the first price was set for
-/// (0.75), to the same money.
+/// Settings recorded before the lot's copper share and the trade's terms were part of
+/// the command carry none of them: they read as the share 0.75, no deduction and no toll
+/// (the price of their time, 34 silver/kg at the reference share).
 #[test]
-fn a_command_recorded_without_a_copper_share_replays_at_the_old_price() {
-    fn strip(value: &mut serde_json::Value, removed: &mut usize) {
-        match value {
-            serde_json::Value::Object(map) => {
-                for key in ["copper_fraction", "reference_copper_fraction"] {
-                    if map.remove(key).is_some() {
-                        *removed += 1;
-                    }
-                }
-                map.values_mut().for_each(|v| strip(v, removed));
-            }
-            serde_json::Value::Array(items) => items.iter_mut().for_each(|v| strip(v, removed)),
-            _ => {}
-        }
+fn settings_recorded_without_the_terms_read_as_the_old_price() {
+    let mut value = serde_json::to_value(CopperSaleSettings::bundled().unwrap()).unwrap();
+    let map = value.as_object_mut().unwrap();
+    for key in [
+        "reference_copper_fraction",
+        "deduction_fraction",
+        "refining_charge_per_kg",
+    ] {
+        assert!(map.remove(key).is_some(), "{key}");
     }
-    let mut economy = economy();
-    economy.sell_cement_copper_in(100.0, 0.75, 0).unwrap();
-    let mut old = serde_json::to_value(&economy).unwrap();
-    let mut removed = 0;
-    strip(&mut old, &mut removed);
-    assert_eq!(removed, 2, "the command and its settings carry the share");
-    let replayed: Economy = serde_json::from_value(old).unwrap();
-    assert_eq!(replayed.funds(), economy.funds());
-    assert_eq!(replayed, economy);
+    let old: CopperSaleSettings = serde_json::from_value(value).unwrap();
+    assert_eq!(old.reference_copper_fraction, 0.75);
+    assert_eq!(old.deduction_fraction, 0.0);
+    assert_eq!(old.refining_charge_per_kg, 0.0);
+    assert_eq!(old.reference_price_per_kg, 34.0);
+}
+
+/// A command whose settings carry no terms (zero) is written without them, so a
+/// save made before MET2b-1.2 keeps its bytes when it is saved again.
+#[test]
+fn a_zero_term_is_not_written() {
+    let mut s = CopperSaleSettings::bundled().unwrap();
+    s.deduction_fraction = 0.0;
+    s.refining_charge_per_kg = 0.0;
+    let text = serde_json::to_string(&s).unwrap();
+    assert!(!text.contains("deduction_fraction") && !text.contains("refining_charge"));
+    let back: CopperSaleSettings = serde_json::from_str(&text).unwrap();
+    assert_eq!(back, s);
 }
