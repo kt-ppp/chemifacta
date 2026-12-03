@@ -24,11 +24,15 @@
 use std::sync::OnceLock;
 
 use chemifacta_core::high_pressure::{
-    ATM_PA, STP_MOLAR_VOLUME_M3, coal_gas::Generator, compression::Drive, purification::DryingAgent,
+    ATM_PA, STP_MOLAR_VOLUME_M3,
+    air_separation::{Columns, Machine},
+    coal_gas::Generator,
+    compression::Drive,
+    purification::DryingAgent,
 };
 use chemifacta_lab::{
     ExperimentRecord, Lab, LabError, Measurement, ObservationKind, Operation, RecordedStep,
-    Warning, coal_gas,
+    Warning, air_separation, coal_gas,
     high_pressure::{self, HighPressureEvaluation, HighPressureObservation, operation_seconds},
 };
 use godot::prelude::*;
@@ -38,7 +42,10 @@ use serde_json::{Value, json};
 const CELSIUS_ZERO_K: f64 = 273.15;
 const MAXIMUM_SHOWN_BATCHES: usize = 3;
 /// The steps that name a work, in order of precedence.
-const MAIN_ACTIONS: [&str; 12] = [
+const MAIN_ACTIONS: [&str; 15] = [
+    "air_plant",
+    "air_liquefy",
+    "air_boil_off",
     "hp_synthesis",
     "hp_titrate",
     "coal_copper",
@@ -78,6 +85,10 @@ struct HighPressureFile {
     /// HP1f-1: this session's bench is the coal gas bench.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     coal: bool,
+    /// HP1f-2a: this session's bench is the air separation bench (a coal gas
+    /// bench with a liquefier, a still and separation plants).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    air: bool,
 }
 
 /// One step of the bench panel (the screen sends a JSON array of these).
@@ -203,6 +214,44 @@ enum Step {
         gas: String,
         sample_l: f64,
     },
+    /// HP1f-2a: compress, purify and liquefy room air (`machine`: `linde` or
+    /// `claude`; the engine's share and inlet only for `claude`).
+    AirLiquefy {
+        machine: Machine,
+        air_mol: f64,
+        pressure_atm: f64,
+        flow_mol_s: f64,
+        #[serde(default)]
+        engine_fraction: f64,
+        #[serde(default)]
+        engine_c: f64,
+        precool: bool,
+    },
+    /// HP1f-2a: boil part of the liquid air in a Dewar off.
+    AirBoilOff {
+        liquid: String,
+        fraction: f64,
+        pressure_atm: f64,
+    },
+    /// HP1f-2a: a separation plant on room air (`columns`: `single` or
+    /// `double`).
+    AirPlant {
+        machine: Machine,
+        columns: Columns,
+        air_mol: f64,
+        pressure_atm: f64,
+        flow_mol_s: f64,
+        stages_first: usize,
+        #[serde(default)]
+        stages_second: usize,
+        #[serde(default)]
+        engine_fraction: f64,
+        #[serde(default)]
+        engine_c: f64,
+        precool: bool,
+        #[serde(default)]
+        boil_up: f64,
+    },
 }
 
 /// A refusal the screen words (`code`), or an internal problem.
@@ -247,7 +296,10 @@ fn steps(file: &HighPressureFile) -> &[RecordedStep] {
 }
 
 /// The kinds of lots a step leaves behind (never used up on this bench).
-const LOT_TAGS: [&str; 10] = [
+const LOT_TAGS: [&str; 13] = [
+    "airliquid",
+    "airsoda",
+    "airrest",
     "gendrain",
     "ash",
     "shiftwater",
@@ -295,6 +347,24 @@ fn outputs(op: &Operation) -> Vec<&str> {
             liquor_into,
             ..
         } => vec![gas_into, liquor_into],
+        Operation::AirLiquefy {
+            liquid_into,
+            gas_into,
+            carbonate_into,
+            ..
+        } => vec![liquid_into, gas_into, carbonate_into],
+        Operation::AirBoilOff {
+            vapour_into,
+            liquid_into,
+            ..
+        } => vec![vapour_into, liquid_into],
+        Operation::AirRunPlant {
+            nitrogen_into,
+            oxygen_into,
+            waste_into,
+            carbonate_into,
+            ..
+        } => vec![nitrogen_into, oxygen_into, waste_into, carbonate_into],
         Operation::HpMixGases { into, .. } => vec![into],
         Operation::HpDryGas {
             into, spent_into, ..
@@ -329,7 +399,7 @@ fn new_id(file: &HighPressureFile, lab: &Lab, tag: &str) -> String {
             .filter(|id| tag_of(id) == tag)
             .count()
     };
-    let prefix = if file.coal { "cg" } else { "hp" };
+    let prefix = if file.coal || file.air { "cg" } else { "hp" };
     format!("{prefix}-{tag}-{}-{}", steps(file).len() + 1, made + 1)
 }
 
@@ -710,6 +780,88 @@ fn operation(file: &HighPressureFile, lab: &Lab, step: &Step) -> Result<Operatio
                 sample_m3: sample_l * 1e-3,
             }
         }
+        Step::AirLiquefy {
+            machine,
+            air_mol,
+            pressure_atm,
+            flow_mol_s,
+            engine_fraction,
+            engine_c,
+            precool,
+        } => {
+            finite(&[
+                *air_mol,
+                *pressure_atm,
+                *flow_mol_s,
+                *engine_fraction,
+                *engine_c,
+            ])?;
+            Operation::AirLiquefy {
+                machine: *machine,
+                air_mol: *air_mol,
+                high_pressure_pa: pressure_atm * ATM_PA,
+                flow_mol_s: *flow_mol_s,
+                engine_fraction: *engine_fraction,
+                engine_inlet_k: engine_c + CELSIUS_ZERO_K,
+                precool: *precool,
+                liquid_into: new_id(file, lab, "airliquid"),
+                gas_into: new_id(file, lab, "airgas"),
+                carbonate_into: new_id(file, lab, "airsoda"),
+            }
+        }
+        Step::AirBoilOff {
+            liquid,
+            fraction,
+            pressure_atm,
+        } => {
+            finite(&[*fraction, *pressure_atm])?;
+            Operation::AirBoilOff {
+                liquid: chosen(lab, liquid)?,
+                fraction: *fraction,
+                pressure_pa: pressure_atm * ATM_PA,
+                vapour_into: new_id(file, lab, "airvapour"),
+                liquid_into: new_id(file, lab, "airrest"),
+            }
+        }
+        Step::AirPlant {
+            machine,
+            columns,
+            air_mol,
+            pressure_atm,
+            flow_mol_s,
+            stages_first,
+            stages_second,
+            engine_fraction,
+            engine_c,
+            precool,
+            boil_up,
+        } => {
+            finite(&[
+                *air_mol,
+                *pressure_atm,
+                *flow_mol_s,
+                *engine_fraction,
+                *engine_c,
+                *boil_up,
+            ])?;
+            Operation::AirRunPlant {
+                machine: *machine,
+                columns: *columns,
+                air_mol: *air_mol,
+                high_pressure_pa: pressure_atm * ATM_PA,
+                flow_mol_s: *flow_mol_s,
+                stages_first: *stages_first,
+                stages_second: *stages_second,
+                engine_fraction: *engine_fraction,
+                engine_inlet_k: engine_c + CELSIUS_ZERO_K,
+                precool: *precool,
+                single_boil_up: *boil_up,
+                nitrogen_into: new_id(file, lab, "airn2"),
+                oxygen_into: new_id(file, lab, "airo2"),
+                waste_into: new_id(file, lab, "airwaste"),
+                carbonate_into: new_id(file, lab, "airsoda"),
+            }
+        }
     })
 }
 
@@ -718,7 +870,7 @@ fn lab_of<'a>(file: &mut HighPressureFile, live: &'a mut Option<Lab>) -> Result<
         let lab = match &file.experiment {
             Some(r) => Lab::replay(r).map_err(reason)?,
             None => {
-                let from = if file.coal {
+                let from = if file.coal || file.air {
                     file.serial.max(COAL_SERIAL_BASE)
                 } else {
                     file.serial
@@ -726,7 +878,9 @@ fn lab_of<'a>(file: &mut HighPressureFile, live: &'a mut Option<Lab>) -> Result<
                 let serial = from
                     .checked_add(1)
                     .ok_or_else(|| "experiment ID overflow".to_string())?;
-                let lab = if file.coal {
+                let lab = if file.air {
+                    air_separation::air_lab(serial)
+                } else if file.coal {
                     coal_gas::coal_gas_lab(serial)
                 } else {
                     high_pressure::high_pressure_lab(serial)
@@ -784,6 +938,9 @@ fn step_action(step: &Step) -> &'static str {
         Step::Regenerate { .. } => "coal_regenerate",
         Step::CoalAnalyse { .. } => "coal_analyse",
         Step::CoalTrace { .. } => "coal_trace",
+        Step::AirLiquefy { .. } => "air_liquefy",
+        Step::AirBoilOff { .. } => "air_boil_off",
+        Step::AirPlant { .. } => "air_plant",
     }
 }
 
@@ -864,6 +1021,9 @@ fn kind_of(op: &Operation) -> Option<&'static str> {
         Operation::CoalRegenerateLiquor { .. } => "regenerate",
         Operation::CoalAnalyseGas { .. } => "coal_analyse",
         Operation::CoalMeasureCarbonMonoxide { .. } => "coal_trace",
+        Operation::AirLiquefy { .. } => "air_liquefy",
+        Operation::AirBoilOff { .. } => "air_boil_off",
+        Operation::AirRunPlant { .. } => "air_plant",
         _ => return None,
     })
 }
@@ -987,7 +1147,7 @@ fn public_state(file: &HighPressureFile, lab: Option<&Lab>) -> Value {
             "batches": batches_view(file),
         }),
     };
-    json!({"ok": true, "bench": bench, "claim": file.claim, "coal": file.coal})
+    json!({"ok": true, "bench": bench, "claim": file.claim, "coal": file.coal || file.air, "air": file.air})
 }
 
 /// Read an archive: the record is replayed step by step.
@@ -1055,6 +1215,16 @@ impl HighPressureSession {
         self.ensure()
     }
 
+    fn ensure_air(&mut self) -> Result<(), Fail> {
+        if !self.file.air {
+            if self.file.experiment.is_some() {
+                return Err(code("input"));
+            }
+            self.file.air = true;
+        }
+        self.ensure()
+    }
+
     fn state_value(&self) -> Value {
         public_state(&self.file, self.live_lab.as_ref())
     }
@@ -1085,6 +1255,13 @@ impl HighPressureSession {
     #[func]
     fn open_coal_bench(&mut self) -> VarDictionary {
         respond(self.ensure_coal().map(|()| self.state_value()))
+    }
+
+    /// HP1f-2a: open (or create) the air separation bench. Refused when the
+    /// session already holds another bench.
+    #[func]
+    fn open_air_bench(&mut self) -> VarDictionary {
+        respond(self.ensure_air().map(|()| self.state_value()))
     }
 
     /// Time an operation needs, s, without running it (operation as JSON).
@@ -1350,6 +1527,55 @@ mod tests {
             .find(|r| r["instrument"] == "hp-steam-meter")
             .unwrap();
         assert_eq!(meter["unit"], "Kilogram");
+    }
+
+    #[test]
+    fn the_air_bench_liquefies_boils_off_and_separates_and_restores() {
+        let file = HighPressureFile {
+            air: true,
+            ..HighPressureFile::default()
+        };
+        let first = steps_of(json!([
+            {"kind": "air_liquefy", "machine": "linde", "air_mol": 100.0,
+             "pressure_atm": 200.0, "flow_mol_s": 1.2, "precool": true},
+            {"kind": "air_boil_off", "liquid": "auto:airliquid", "fraction": 0.5,
+             "pressure_atm": 1.0},
+            {"kind": "air_plant", "machine": "linde", "columns": "double",
+             "air_mol": 100.0, "pressure_atm": 80.0, "flow_mol_s": 1.2,
+             "stages_first": 20, "stages_second": 30, "precool": true},
+            {"kind": "analyse", "gas": "auto:airo2"},
+        ]));
+        let (_, stages) = work_on(file, &first).unwrap();
+        let (file, lab) = restore(stages.last().unwrap()).unwrap();
+        assert!(file.air);
+        let lab = lab.unwrap();
+        assert!(
+            lab.state()
+                .lots
+                .keys()
+                .any(|id| id.starts_with("cg-airrest-2-"))
+        );
+        assert!(
+            lab.state()
+                .pressure_gases
+                .keys()
+                .any(|id| id.starts_with("cg-airo2-3-"))
+        );
+        let state = public_state(&file, Some(&lab));
+        assert_eq!(state["air"], true);
+        assert_eq!(state["bench"]["batches"][0]["action"], "air_plant");
+        // The record replays to the same state.
+        let again = restore(stages.last().unwrap()).unwrap().0;
+        assert_eq!(
+            serde_json::to_string(&again.experiment).unwrap(),
+            serde_json::to_string(&file.experiment).unwrap()
+        );
+        // A plain high-pressure session cannot take air steps.
+        let plain = steps_of(json!([
+            {"kind": "air_liquefy", "machine": "linde", "air_mol": 100.0,
+             "pressure_atm": 200.0, "flow_mol_s": 1.2, "precool": true},
+        ]));
+        assert!(work_on(HighPressureFile::default(), &plain).is_err());
     }
 
     #[test]

@@ -189,6 +189,21 @@ pub enum HighPressureEvaluation {
         regenerated: Box<coal_gas::Regenerated>,
         duration_s: f64,
     },
+    /// HP1f-2a: a liquefier; the room air drawn in.
+    AirLiquefied {
+        liquefied: Box<chemifacta_core::high_pressure::air_separation::Liquefied>,
+        exchange_mol: BTreeMap<String, f64>,
+        duration_s: f64,
+    },
+    AirBoiledOff {
+        boiled: Box<chemifacta_core::high_pressure::air_separation::BoiledOff>,
+        duration_s: f64,
+    },
+    AirPlant {
+        plant: Box<chemifacta_core::high_pressure::air_separation::Plant>,
+        exchange_mol: BTreeMap<String, f64>,
+        duration_s: f64,
+    },
 }
 
 impl HighPressureEvaluation {
@@ -196,9 +211,10 @@ impl HighPressureEvaluation {
     pub fn atmosphere_exchange(&self) -> BTreeMap<String, f64> {
         match self {
             Self::Analysis { drained_mol, .. } => drained_mol.clone(),
-            Self::CoalGenerator { exchange_mol, .. } | Self::CoalScrub { exchange_mol, .. } => {
-                exchange_mol.clone()
-            }
+            Self::CoalGenerator { exchange_mol, .. }
+            | Self::CoalScrub { exchange_mol, .. }
+            | Self::AirLiquefied { exchange_mol, .. }
+            | Self::AirPlant { exchange_mol, .. } => exchange_mol.clone(),
             _ => BTreeMap::new(),
         }
     }
@@ -233,6 +249,9 @@ pub fn operation_seconds(op: &Operation) -> Option<f64> {
         | Operation::CoalRegenerateLiquor { .. }
         | Operation::CoalAnalyseGas { .. }
         | Operation::CoalMeasureCarbonMonoxide { .. } => crate::coal_gas::operation_seconds(op),
+        Operation::AirLiquefy { .. }
+        | Operation::AirBoilOff { .. }
+        | Operation::AirRunPlant { .. } => crate::air_separation::operation_seconds(op),
         _ => None,
     }
 }

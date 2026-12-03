@@ -22,6 +22,10 @@
 //! otherwise. Every step conserves elements and energy (heat and work are
 //! reported). Outside a model's range the step is refused with a code.
 
+pub mod air_column;
+pub mod air_eos;
+pub mod air_params;
+pub mod air_separation;
 pub mod coal_gas;
 pub mod coal_plant;
 pub mod compression;
@@ -304,6 +308,15 @@ pub enum Refusal {
     SteamRange,
     /// HP1f: the copper liquor cannot take up the carbon monoxide.
     CopperLiquorShort,
+    /// HP1f-2: the plant cannot keep itself cold at this pressure.
+    ColdShort,
+    /// HP1f-2: the exchangers' hot and cold streams would cross.
+    ExchangerPinch,
+    /// HP1f-2: liquid would form in the engine.
+    ExpanderWet,
+    /// HP1f-2: the double column's condenser would not be hotter than its
+    /// reboiler.
+    CondenserPinch,
 }
 
 impl Refusal {
@@ -330,6 +343,10 @@ impl Refusal {
             Refusal::ShiftOverheats => "shift_overheats",
             Refusal::SteamRange => "steam_range",
             Refusal::CopperLiquorShort => "copper_liquor_short",
+            Refusal::ColdShort => "cold_short",
+            Refusal::ExchangerPinch => "exchanger_pinch",
+            Refusal::ExpanderWet => "expander_wet",
+            Refusal::CondenserPinch => "condenser_pinch",
         }
     }
 
@@ -356,6 +373,10 @@ impl Refusal {
             Refusal::ShiftOverheats,
             Refusal::SteamRange,
             Refusal::CopperLiquorShort,
+            Refusal::ColdShort,
+            Refusal::ExchangerPinch,
+            Refusal::ExpanderWet,
+            Refusal::CondenserPinch,
         ]
         .into_iter()
         .find(|r| r.code() == code)

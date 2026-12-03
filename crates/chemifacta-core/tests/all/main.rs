@@ -24,6 +24,7 @@ mod hp1b_ammonia;
 mod hp1d_plant;
 mod hp1e2_plant;
 mod hp1e_nitric;
+mod hp1f2_air;
 mod hp1f_coal_gas;
 mod ledger;
 mod metallurgy;

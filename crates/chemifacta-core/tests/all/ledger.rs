@@ -92,6 +92,10 @@ fn complete_names_bindings_permissions_and_unchanged_models() {
                 "ict-vol3-1928-gases",
                 "us-ordnance-nitrogen-1922",
                 "greenwood-industrial-gases-1919",
+                // HP1f-2a: the oxygen-nitrogen and argon equilibria of ICT
+                // vol. III pp.351-352, checked against their page images
+                // (docs/process/HP1f-2.md).
+                "ict-vol3-1928-air-vle",
                 // POLY1e: the washing loss of crude rubber (Pearson 1899),
                 // the United States rubber boot industry of 1900 (census)
                 // and the hard rubber business (Simpson 1900), checked

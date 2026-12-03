@@ -1,5 +1,6 @@
 //! Display-independent, transactional LAB simulation. See docs/lab/M3b.md.
 #![doc = include_str!("../../../docs/lab/M3b.md")]
+pub mod air_separation;
 pub mod ammonia_recovery;
 pub mod blank;
 mod brine_adapter;
@@ -123,6 +124,8 @@ pub struct Lab {
     high_pressure_mode: bool,
     /// HP1f coal synthesis gas (the high-pressure bench's operations too).
     coal_gas_mode: bool,
+    /// HP1f-2a air separation (the coal gas bench's operations too).
+    air_mode: bool,
     /// HP1e nitric acid bench.
     nitric_mode: bool,
     /// PET1c petroleum bench (crude and retort oils, rock, treatments).
@@ -206,6 +209,7 @@ impl Lab {
             chlor_alkali_mode: false,
             high_pressure_mode: false,
             coal_gas_mode: false,
+            air_mode: false,
             nitric_mode: false,
             petroleum_mode: false,
             rubber_mode: false,
@@ -472,6 +476,13 @@ impl Lab {
             .manifest
             .models
             .iter()
+            .any(|x| x == air_separation::MODEL_TAG)
+        {
+            Self::new_air_separation(record.initial.clone(), record.seed)?
+        } else if record
+            .manifest
+            .models
+            .iter()
             .any(|x| x == coal_gas::MODEL_TAG)
         {
             Self::new_coal_gas(record.initial.clone(), record.seed)?
@@ -584,6 +595,13 @@ impl Lab {
             .any(|x| x == nitric::MODEL_TAG)
         {
             Self::new_nitric(record.initial.clone(), record.seed)?
+        } else if record
+            .manifest
+            .models
+            .iter()
+            .any(|x| x == air_separation::MODEL_TAG)
+        {
+            Self::new_air_separation(record.initial.clone(), record.seed)?
         } else if record
             .manifest
             .models
@@ -1895,6 +1913,9 @@ impl Lab {
             | Operation::CoalRegenerateLiquor { .. }
             | Operation::CoalAnalyseGas { .. }
             | Operation::CoalMeasureCarbonMonoxide { .. } => self.apply_coal_gas(b, op, r, rng)?,
+            Operation::AirLiquefy { .. }
+            | Operation::AirBoilOff { .. }
+            | Operation::AirRunPlant { .. } => self.apply_air_separation(b, op, r, rng)?,
             Operation::NitricRetort { .. }
             | Operation::NitricOxidizeAmmonia { .. }
             | Operation::NitricAbsorbGas { .. }
