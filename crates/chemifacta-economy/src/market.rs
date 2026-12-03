@@ -181,6 +181,9 @@ pub(crate) struct MarketState {
     /// FAT1d: wash-based soap market and feedstock pools.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) soap: Option<crate::soap_market::SoapMarkets>,
+    /// MET2a-2: cement copper sold to the outside refiner (today's sales).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) cement_copper: Option<crate::copper_market::CopperSales>,
 }
 
 impl MarketState {
@@ -229,6 +232,7 @@ impl MarketState {
             }),
             chemicals: None,
             soap: None,
+            cement_copper: None,
         }
     }
 }

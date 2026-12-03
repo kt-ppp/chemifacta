@@ -30,7 +30,9 @@ pub use chemical_market::{
     ChemicalMarketSettings, ChemicalMarketView, ChemicalSettings, ChemicalView, MerchantBook,
     MerchantChemical, MerchantLot, NITRIC_COMPONENT, NitricView, bundled_nitric_settings,
 };
+mod copper_market;
 mod iron_market;
+pub use copper_market::{COMPONENT as CEMENT_COPPER_SALE, CopperSaleSettings};
 pub use iron_market::{COMPONENT as PIG_IRON, IncumbentBand, PigIronSettings, PigIronView};
 mod ceramics_market;
 pub use ceramics_market::{
@@ -546,6 +548,11 @@ enum Command {
         settings: PigIronSettings,
     },
     /// MET1d-2: sell pig iron by weight at a region's city market.
+    SellCementCopper {
+        kg: f64,
+        transport_days: u64,
+        settings: copper_market::CopperSaleSettings,
+    },
     SellPigIron {
         region: u32,
         kg: f64,
@@ -1398,6 +1405,36 @@ impl Economy {
     }
 
     /// MET1d-2: sell `kg` of pig iron at a region's city; paid on arrival.
+    /// MET2a-2: kilograms of cement copper the outside refiner still takes today.
+    pub fn cement_copper_room_kg(&self) -> Result<f64, EconomyError> {
+        Ok(copper_market::room_kg(
+            &self.data,
+            &CopperSaleSettings::bundled()?,
+        ))
+    }
+
+    /// MET2a-2: the price of selling `kg` of cement copper today.
+    pub fn cement_copper_quote_in(&self, kg: f64) -> Result<MarketQuote, EconomyError> {
+        cement_copper_quote(&self.data, &CopperSaleSettings::bundled()?, kg)
+    }
+
+    /// MET2a-2: sell cement copper to the outside refiner; paid on arrival.
+    pub fn sell_cement_copper_in(
+        &mut self,
+        kg: f64,
+        transport_days: u64,
+    ) -> Result<MarketSaleReport, EconomyError> {
+        let settings = CopperSaleSettings::bundled()?;
+        match self.commit(Command::SellCementCopper {
+            kg,
+            transport_days,
+            settings,
+        })? {
+            ResultData::Sale(v) => Ok(v),
+            _ => unreachable!(),
+        }
+    }
+
     pub fn sell_pig_iron_in(
         &mut self,
         region: u32,
@@ -2270,6 +2307,16 @@ fn apply(data: &mut SaveData, command: &Command) -> Result<ResultData, EconomyEr
         Command::AdoptPigIronMarket { settings } => {
             iron_market::adopt(data, settings.clone())?;
             Ok(ResultData::Updated)
+        }
+        Command::SellCementCopper {
+            kg,
+            transport_days,
+            settings,
+        } => {
+            let mut quote = cement_copper_quote(data, settings, *kg)?;
+            quote.transport_days = *transport_days;
+            copper_market::record_sale(data, *kg)?;
+            settle_sale(data, quote, LedgerCategory::Sale)
         }
         Command::SellPigIron {
             region,
@@ -3277,6 +3324,35 @@ fn ammonia_quote(
         quality_coefficient: 1.0,
         base_price_per_kg,
         demand_price_coefficient,
+        amount: value.floor() as u64,
+        transport_days: 0,
+    })
+}
+
+fn cement_copper_quote(
+    data: &SaveData,
+    settings: &CopperSaleSettings,
+    kg: f64,
+) -> Result<MarketQuote, EconomyError> {
+    let (base_price_per_kg, coefficient) = copper_market::quote(data, settings, kg)?;
+    let value = base_price_per_kg * kg * coefficient;
+    require(
+        value.is_finite() && value >= 0.0 && value < MAX_MONEY as f64,
+        "invalid market valuation",
+    )?;
+    let exact = |value: f64| InspectionValue {
+        value,
+        resolution: 0.0,
+        standard_uncertainty: 0.0,
+        maximum_error: 0.0,
+    };
+    Ok(MarketQuote {
+        component: copper_market::COMPONENT.into(),
+        mass_kg: exact(kg),
+        purity: exact(1.0),
+        quality_coefficient: 1.0,
+        base_price_per_kg,
+        demand_price_coefficient: coefficient,
         amount: value.floor() as u64,
         transport_days: 0,
     })

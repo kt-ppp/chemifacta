@@ -91,6 +91,14 @@ fn chamber_acid() -> Stock {
 /// Runs the wet copper day once and returns the record and the cement copper
 /// held, for the checks and the determinism check.
 fn wet_day() -> (String, f64) {
+    let (fingerprint, held, _, _) = wet_day_then_sell(0.0);
+    (fingerprint, held)
+}
+
+/// Runs the day, then sells `sell_kg` of the warehouse's cement copper to the
+/// refiner; returns the fingerprint, the copper held before the sale, the kg
+/// left after it and the silver paid.
+fn wet_day_then_sell(sell_kg: f64) -> (String, f64, f64, u64) {
     let mut region = surveyed_region();
     let mut economy = Economy::new(93).unwrap();
     economy
@@ -147,7 +155,29 @@ fn wet_day() -> (String, f64) {
     assert!(wet.tailings_kg > 0.0);
     let held = runtime.works_item_kg(CEMENT_COPPER).unwrap();
     assert!(held > 0.0, "cement copper held {held}");
-    (fingerprint, held)
+    let funds_before = economy.funds();
+    let mut paid = 0;
+    let mut left = held;
+    if sell_kg > 0.0 {
+        let _ = runtime.take_cement_copper_for_sale(sell_kg).unwrap();
+        let sale = economy.sell_cement_copper_in(sell_kg, 0).unwrap();
+        paid = sale.quote.amount;
+        left = runtime.works_item_kg(CEMENT_COPPER).unwrap();
+        assert!((held - sell_kg - left).abs() < 1e-9 * held, "{held} {left}");
+        assert_eq!(economy.funds(), funds_before + paid);
+        let audit = runtime.works_audit().unwrap();
+        assert!(audit.balanced, "works account {audit:?}");
+    }
+    (fingerprint, held, left, paid)
+}
+
+#[test]
+fn the_warehouse_copper_sold_to_the_refiner_leaves_and_is_paid() {
+    let (_, held, left, paid) = wet_day_then_sell(0.5);
+    assert!(held > 0.5, "{held}");
+    assert!(left > 0.0 && left < held);
+    // 34 silver/kg at the middle of the first 0.5 kg: 34 (1 - 0.5*0.25/1000) * 0.5.
+    assert!(paid > 0 && paid <= 17, "{paid}");
 }
 
 #[test]
@@ -161,4 +191,53 @@ fn the_same_wet_copper_day_repeats_exactly() {
     let second = wet_day();
     assert_eq!(first.0, second.0);
     assert_eq!(first.1.to_bits(), second.1.to_bits());
+}
+
+/// The day's time with the wet works running every day (the stocks are put
+/// back each day, so each day is a working day). Printed, not asserted: the
+/// tests build in debug, so these are debug-build numbers.
+#[test]
+fn the_wet_copper_day_time_is_reported() {
+    let mut region = surveyed_region();
+    let mut economy = Economy::new(93).unwrap();
+    economy
+        .credit(LedgerCategory::Sale, 200_000_000, "MET2a-2 timing")
+        .unwrap();
+    let pos = region.truth().cities()[0].position;
+    let mut runtime = RegionalIndustry::new(&mut region).unwrap();
+    runtime
+        .build_works_in(
+            &region,
+            WorksKind::WetCopperWorks,
+            pos,
+            10_000,
+            None,
+            None,
+            None,
+            &mut economy,
+            LedgerRegion::HOME,
+        )
+        .unwrap();
+    let days = 20;
+    let mut spent = std::time::Duration::ZERO;
+    for _ in 0..days {
+        let (ore_stock, ore_lot) = atacamite_ore(10.0, 30.0);
+        runtime
+            .receive_interregion_lot(2, "test-atacamite", &ore_stock, &ore_lot)
+            .unwrap();
+        runtime
+            .receive_works_item(PIG_IRON, &pig_iron(400_000.0))
+            .unwrap();
+        runtime
+            .receive_interregion("sulfuric_acid", &chamber_acid())
+            .unwrap();
+        let start = std::time::Instant::now();
+        runtime.advance_day(&mut region, &mut economy).unwrap();
+        spent += start.elapsed();
+    }
+    eprintln!(
+        "WET_DAY_TIME debug build: {:.2} ms per day over {days} working days",
+        spent.as_secs_f64() * 1000.0 / days as f64
+    );
+    assert!(runtime.works_audit().unwrap().balanced);
 }

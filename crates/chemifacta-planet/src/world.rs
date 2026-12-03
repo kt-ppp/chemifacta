@@ -2427,6 +2427,37 @@ impl World {
             Ok(sale)
         })
     }
+    /// MET2a-2: sell region `number`'s warehouse cement copper to the outside
+    /// refiner, up to the refiner's daily cap; the freight is charged on the
+    /// share sold of the warehouse's cement copper.
+    pub fn sell_cement_copper(
+        &mut self,
+        number: RegionNumber,
+        kg: f64,
+    ) -> Result<chemifacta_economy::MarketSaleReport> {
+        self.with_region(number, |region, industry, economy| {
+            let item = chemifacta_economy::regional::works::CEMENT_COPPER;
+            let held = industry.works_item_kg(item)?;
+            let sell = kg.min(held).min(economy.cement_copper_room_kg()?);
+            let freight_all = industry.cement_copper_sale_freight(region)?;
+            let freight = if held > 0.0 {
+                (freight_all as f64 * sell / held).round() as u64
+            } else {
+                0
+            };
+            let sale = economy.sell_cement_copper_in(sell, 0)?;
+            if freight > 0 {
+                economy.expense_in(
+                    LedgerCategory::Transport,
+                    freight,
+                    saved::LEDGER_TRANSPORT,
+                    ledger_region(number),
+                )?;
+            }
+            industry.take_cement_copper_for_sale(sell)?;
+            Ok(sale)
+        })
+    }
     /// ACID2d-1: quote selling region `number`'s warehouse superphosphate at its city market.
     pub fn quote_fertilizer(&self, number: RegionNumber) -> Result<FertilizerQuote> {
         self.quote_fertilizer_for(number, chemifacta_economy::regional::works::SUPERPHOSPHATE)

@@ -354,3 +354,24 @@ impl RegionalIndustry {
         Ok(Ok((record, freight)))
     }
 }
+
+impl RegionalIndustry {
+    /// MET2a-2: the warehouse's cement copper for the outside refiner: `kg`
+    /// (or all that is held, if less) leaves the warehouse into `works_account.sold`.
+    pub fn take_cement_copper_for_sale(&mut self, kg: f64) -> Result<Lot> {
+        let lot = self
+            .store_take(CEMENT_COPPER, kg)?
+            .ok_or_else(|| error("no cement copper in the warehouse"))?;
+        if !self.works_store.contains_key(CEMENT_COPPER) {
+            self.works_places.remove(CEMENT_COPPER);
+        }
+        self.works_account.sold.add_lot(&lot)?;
+        Ok(lot)
+    }
+
+    /// Freight of the whole warehouse cement copper to the city (the sale
+    /// takes a share of it).
+    pub fn cement_copper_sale_freight(&self, region: &Region) -> Result<u64> {
+        self.item_sale_freight(region, CEMENT_COPPER)
+    }
+}
