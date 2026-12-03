@@ -135,7 +135,9 @@ pub struct FertilizerComparison {
 fn default_feed_t_per_day(product: FertilizerProduct) -> f64 {
     match product {
         FertilizerProduct::Superphosphate => SUPERPHOSPHATE_DEFAULT_FEED_G_PER_DAY as f64 / 1e6,
-        FertilizerProduct::AmmoniumSulfate => AMMONIUM_SULFATE_DEFAULT_LIQUOR_G_PER_DAY as f64 / 1e6,
+        FertilizerProduct::AmmoniumSulfate => {
+            AMMONIUM_SULFATE_DEFAULT_LIQUOR_G_PER_DAY as f64 / 1e6
+        }
     }
 }
 

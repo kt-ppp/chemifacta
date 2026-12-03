@@ -62,7 +62,11 @@ fn adoption_sets_the_laboratory_and_pilot_acid_prices() {
     assert_eq!(pilot(&mut old, "sulfuric_acid"), 846);
     assert_eq!(pilot(&mut new, "sulfuric_acid"), 308);
     assert_eq!(pilot(&mut old, "ammonia"), pilot(&mut new, "ammonia"));
-    assert_eq!(pilot(&mut old, "sulfur"), pilot(&mut new, "sulfur"));
+    // ECON2c: sulfur at the deposit's price (6.3 -> 2.17), nitre 9.8421 -> 7.30.
+    assert_eq!(pilot(&mut old, "sulfur"), 63);
+    assert_eq!(pilot(&mut new, "sulfur"), 22);
+    assert_eq!(pilot(&mut old, "nitre"), 99);
+    assert_eq!(pilot(&mut new, "nitre"), 73);
 }
 
 #[test]
@@ -163,4 +167,127 @@ fn a_game_before_the_markets_keeps_its_bytes() {
     let mut value: Value = serde_json::from_str(&text).unwrap();
     let loaded: Economy = serde_json::from_value(value.take()).unwrap();
     assert_eq!(serde_json::to_string(&loaded).unwrap(), text);
+}
+
+/// ECON2c: the settings of a save adopted under ECON2b-1 (no annual limits,
+/// the acid and ammonia reagents and pilot prices only).
+fn econ2b_settings() -> chemifacta_economy::ChemicalMarketSettings {
+    let mut s = chemifacta_economy::ChemicalMarketSettings::bundled().unwrap();
+    s.sulfuric_acid.outside_annual_cap_kg = None;
+    s.ammonia.outside_annual_cap_kg = None;
+    s.reagent_prices
+        .retain(|p| p.formula == "H2SO4" || p.formula == "NH3");
+    s.operating_prices
+        .retain(|p| p.item == "sulfuric_acid" || p.item == "ammonia");
+    s
+}
+
+#[test]
+fn an_econ2b_save_adopts_the_price_review_once_and_keeps_its_bytes_before() {
+    let mut e = Economy::new(7).unwrap();
+    assert!(
+        e.adopt_chemical_markets_with(econ2b_settings(), &BTreeMap::new())
+            .unwrap()
+    );
+    assert!(e.merchant_price_review_pending());
+    assert!(!e.merchant_price_review_adopted());
+    let view = e.chemical_market_view(1).unwrap();
+    assert_eq!(view.chemicals[0].outside_annual_cap_kg, None);
+    // Loading and saving changes nothing before the adoption.
+    let bytes = serde_json::to_vec(&e).unwrap();
+    let loaded: Economy = serde_json::from_slice(&bytes).unwrap();
+    assert!(loaded.merchant_price_review_pending());
+    assert_eq!(serde_json::to_vec(&loaded).unwrap(), bytes);
+    let reagent = |e: &mut Economy, formula: &str| {
+        charged(e, |e| {
+            e.charge_reagent(formula, 100.0).unwrap();
+        })
+    };
+    let pilot = |e: &mut Economy, item: &str| {
+        charged(e, |e| {
+            e.charge_operating(item, 10.0).unwrap();
+        })
+    };
+    // Before: the configuration's prices (AgNO3 200, NaOH 0.79994 a mol;
+    // sulfur 6.3, nitre 9.8421 a kg).
+    assert_eq!(reagent(&mut e, "AgNO3"), 20_000);
+    assert_eq!(reagent(&mut e, "NaOH"), 80);
+    assert_eq!(pilot(&mut e, "sulfur"), 63);
+    assert_eq!(pilot(&mut e, "nitre"), 99);
+    assert!(e.adopt_merchant_price_review().unwrap());
+    assert!(!e.merchant_price_review_pending() && e.merchant_price_review_adopted());
+    assert!(!e.adopt_merchant_price_review().unwrap());
+    // After: silver bullion for the nitrate, urban caustic for the soda.
+    assert_eq!(reagent(&mut e, "AgNO3"), 100_000);
+    assert_eq!(reagent(&mut e, "NaOH"), 2_134);
+    assert_eq!(pilot(&mut e, "sulfur"), 22);
+    assert_eq!(pilot(&mut e, "nitre"), 73);
+    let view = e.chemical_market_view(1).unwrap();
+    assert_eq!(view.chemicals[0].outside_annual_cap_kg, Some(250_000.0));
+    assert_eq!(view.chemicals[0].outside_remaining_kg, Some(250_000.0));
+    assert_eq!(view.chemicals[1].outside_annual_cap_kg, Some(6_150.0));
+    // The adoption replays.
+    let bytes = serde_json::to_vec(&e).unwrap();
+    let loaded: Economy = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(loaded, e);
+    assert_eq!(serde_json::to_vec(&loaded).unwrap(), bytes);
+}
+
+#[test]
+fn the_outside_supply_stops_at_its_annual_limit_and_a_new_year_restores_it() {
+    let mut e = adopted();
+    let cap = 250_000.0;
+    let remaining = |e: &Economy| {
+        e.chemical_market_view(1).unwrap().chemicals[0]
+            .outside_remaining_kg
+            .unwrap()
+    };
+    assert_eq!(remaining(&e), cap);
+    // More than the whole year's outside supply in one day: refused, and
+    // nothing is recorded.
+    let before = serde_json::to_vec(&e).unwrap();
+    let refused = e
+        .record_merchant_purchase(1, ACID, 600_000_000_000_000)
+        .unwrap_err();
+    assert!(
+        matches!(
+            refused,
+            chemifacta_economy::EconomyError::MerchantOutsideCap { .. }
+        ),
+        "{refused:?}"
+    );
+    assert_eq!(serde_json::to_vec(&e).unwrap(), before);
+    // 100 t: the incumbents cover their part, the rest is the outside supply.
+    e.record_merchant_purchase(1, ACID, 100_000_000_000_000)
+        .unwrap();
+    let left = remaining(&e);
+    assert!(left < cap && left > cap - 100_000.0, "{left}");
+    // A purchase the book would quote past the limit is refused by the book.
+    let book = e.merchant_day_book(1).unwrap();
+    assert!(book.take_quote(ACID, 400_000.0).is_err());
+    assert!(book.take_quote(ACID, 1_000.0).is_ok());
+    // Ammonia has its own limit: 6.15 t a year.
+    assert!(
+        e.record_merchant_purchase(1, MerchantChemical::Ammonia, 5_000_000_000_000)
+            .is_ok()
+    );
+    assert!(
+        e.record_merchant_purchase(1, MerchantChemical::Ammonia, 5_000_000_000_000)
+            .is_err()
+    );
+    // The limit holds through the year and returns with the new one.
+    let mut returned = None;
+    for day in 1..=400 {
+        e.advance_day(0).unwrap();
+        if returned.is_none() && remaining(&e) == cap {
+            returned = Some(day);
+        } else if returned.is_none() {
+            assert!(remaining(&e) <= left + 1e-6, "day {day}");
+        }
+    }
+    let day = returned.expect("the new year restores the supply");
+    assert!((362..=366).contains(&day), "{day}");
+    let bytes = serde_json::to_vec(&e).unwrap();
+    let loaded: Economy = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(loaded, e);
 }

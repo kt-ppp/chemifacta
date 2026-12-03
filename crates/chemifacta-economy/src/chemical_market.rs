@@ -643,11 +643,13 @@ pub(crate) fn record_purchase(
 ) -> Result<(), EconomyError> {
     require(micrograms > 0, "empty merchant purchase")?;
     let (outside_cap_kg, outside_kg) = {
-        let (standing, day) = standing(data, region, chemical)
-            .ok_or_else(|| EconomyError::Invalid(format!("no merchant market in region {region}")))?;
+        let (standing, day) = standing(data, region, chemical).ok_or_else(|| {
+            EconomyError::Invalid(format!("no merchant market in region {region}"))
+        })?;
         let sold_today = sold(data, region, chemical).0;
         let u1 = (sold_today - kg(day.bought_today_ug)) / standing.demand;
-        let u2 = (sold_today - kg(day.bought_today_ug.saturating_add(micrograms))) / standing.demand;
+        let u2 =
+            (sold_today - kg(day.bought_today_ug.saturating_add(micrograms))) / standing.demand;
         let outside_kg = standing.curve.outside_units(u1, u2) * standing.demand;
         let cap_kg = markets(data)
             .expect("standing checked")
@@ -1025,7 +1027,10 @@ pub(crate) fn view(data: &SaveData, region: u32) -> Option<ChemicalMarketView> {
         })
         .collect::<Option<Vec<_>>>()?;
     let nitric_acid = nitric_standing(data, region).map(|(standing, day)| {
-        let cap = all.nitric.as_ref().and_then(|n| n.settings.outside_annual_cap_kg);
+        let cap = all
+            .nitric
+            .as_ref()
+            .and_then(|n| n.settings.outside_annual_cap_kg);
         NitricView {
             reference_price_per_kg: standing.p0,
             outside_price_per_kg: standing.outside,

@@ -3,8 +3,8 @@
   "economy": "legacy archive schema2",
   "parts": {
     "planet": [
-      24628103,
-      "385301bc36763f727473016f07d76c53d4819622f1a99afd1b5b92a27ad9be8a"
+      24628908,
+      "b2633054bc13fe4876efc998b8f64b59f53e75a0540ced75aa04d27dd8b4312d"
     ],
     "planet.config": [
       6197,
@@ -75,12 +75,12 @@
       "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b"
     ],
     "planet.economy": [
-      1737924,
-      "9826afa184e4846f90f80b89d93da1a4e0e51f434d65b2e1a5e175b804059001"
+      1738729,
+      "15f44561908f1d5d31e26d1f1fe0ac8906350b8f365db6155dcedeab55095cbc"
     ],
     "planet.economy.commands": [
-      830791,
-      "3c41ce275a6588edaaa7eb2d3245b1608729a92e9e847428f9ef7ade28d52848"
+      831107,
+      "207be9a9446481efe8a0a57d3fec146ec7bba938d127eb123e26da1b653be460"
     ],
     "planet.economy.config": [
       2037,
@@ -207,8 +207,8 @@
       "6b51d431df5d7f141cbececcf79edf3dd861c3b4069f0b11661a3eefacbba918"
     ],
     "planet.economy.state": [
-      903959,
-      "f2ef9a2c713871efe12dfe2567ea92f16d59d1aaa948a030bd9ba8b530674b5f"
+      904448,
+      "7be94d39386dd3abb8f41ecf93088f68ba2b14fd2eff7e4a9359b66734426983"
     ],
     "planet.economy.state.cities": [
       3880,
@@ -707,32 +707,36 @@
       "90aed307bef1dd9a29c19fbd645bd1d62740c1862a8b684e6610b3660005f178"
     ],
     "planet.economy.state.market": [
-      3591,
-      "422129ac73ace6fc1fde6c0d66db2e90629dbc42d911805a0e6a0959a98b2ae7"
+      4080,
+      "09b1ac690dd58f93e0940dac243ad699c8c9cac7a661f04cfeff31f996b9a102"
     ],
     "planet.economy.state.market.chemicals": [
-      2678,
-      "3ee3895bab2ac230542e371a5ff911269742e13b666525086bbe02009be0ff31"
+      3167,
+      "15953b1d9942d85e69675dd1d7f044dfa5f9b8051b1109a72f594192eb2d5e5e"
     ],
     "planet.economy.state.market.chemicals.adopted_day": [
       1,
       "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b"
     ],
+    "planet.economy.state.market.chemicals.price_review_day": [
+      1,
+      "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b"
+    ],
     "planet.economy.state.market.chemicals.regions": [
-      1945,
-      "06e8ccdc74b20dfe8fc136eade5062e2aac60d61fdd667ab791f9f6a5a7bd752"
+      2097,
+      "f7865e87b077ad0cf6b9230588bd138bc34d53df34b72afc126e030cbfa1fb8a"
     ],
     "planet.economy.state.market.chemicals.regions.1": [
-      338,
-      "23b3f3b045c11c306be00bfd420d96f6140035757567868d9a43345c30ee6df1"
+      399,
+      "a72b6610bb5569494db3481b29a80b56041eec926ea26acad2b0936fffd01871"
     ],
     "planet.economy.state.market.chemicals.regions.1.acid_freight_per_kg": [
       3,
       "8aed642bf5118b9d3c859bd4be35ecac75b6e873cce34e7b6f554b06f75550d7"
     ],
     "planet.economy.state.market.chemicals.regions.1.ammonia": [
-      140,
-      "c996d62e568f9fabc2c6189dddc2402c5f039e6e6da2fdd1f0a619862ab80c4c"
+      170,
+      "0343de4141b974080ca209226bbeb9d466f87ba31abb0988fa8256126a1aeb6e"
     ],
     "planet.economy.state.market.chemicals.regions.1.ammonia.bought_previous_day_ug": [
       10,
@@ -754,9 +758,13 @@
       3,
       "d2cbad71ff333de67d07ec676e352ab7f38248eb69c942950157220607c55e84"
     ],
+    "planet.economy.state.market.chemicals.regions.1.ammonia.outside_year_ug": [
+      11,
+      "02094d42376bf8e896748e9e9b69aa26eace572cec828cab0b597aef1625ed30"
+    ],
     "planet.economy.state.market.chemicals.regions.1.sulfuric_acid": [
-      143,
-      "b9eba91056dca25ca94b8e92553d8b90ff799f2b89ba38a7fc2318201c2a65de"
+      174,
+      "e1c74b2f5358d0f6ddc5c4f1a3d6bd55a558784b8864509e6ff78b657def2d34"
     ],
     "planet.economy.state.market.chemicals.regions.1.sulfuric_acid.bought_previous_day_ug": [
       11,
@@ -778,17 +786,21 @@
       3,
       "d0ff5974b6aa52cf562bea5921840c032a860a91a3512f7fe8f768f6bbe005f6"
     ],
+    "planet.economy.state.market.chemicals.regions.1.sulfuric_acid.outside_year_ug": [
+      12,
+      "9ed686bab293ddd6bad67a9f14856f77f34731289057b9ecc08dc348249dd3ad"
+    ],
     "planet.economy.state.market.chemicals.regions.2": [
-      341,
-      "a9f188c8b69507e1fb93c5d53e0c596f8a5a4b153e14f7a5a56939320b2ba0ef"
+      402,
+      "9b7a5e9de33a13c3139851d8e03da107dc2b69dcbd6d0e5176f2705b49fc7de9"
     ],
     "planet.economy.state.market.chemicals.regions.2.acid_freight_per_kg": [
       6,
       "209f5ada18e6d8c50bcb3419ae9e681d58ba1ed0c2cc333a3a7300221e008103"
     ],
     "planet.economy.state.market.chemicals.regions.2.ammonia": [
-      140,
-      "253ce1c63efd7ec0e0b8e4ddab1f3ccff56e19c05a39b4f0ac11f7e344cf2100"
+      170,
+      "26f139ba27357354458aea16255829fda57792764239f8619b12e16dbb73b0c6"
     ],
     "planet.economy.state.market.chemicals.regions.2.ammonia.bought_previous_day_ug": [
       10,
@@ -810,9 +822,13 @@
       3,
       "d2cbad71ff333de67d07ec676e352ab7f38248eb69c942950157220607c55e84"
     ],
+    "planet.economy.state.market.chemicals.regions.2.ammonia.outside_year_ug": [
+      11,
+      "e61d278fad4737b416a1fa880744f3841f54c2f98b9668bf44096e69a69a1db4"
+    ],
     "planet.economy.state.market.chemicals.regions.2.sulfuric_acid": [
-      143,
-      "cee68f62128cf2072d636a655cb9de45c68c604c0cf7a0be057a144c4ae20d66"
+      174,
+      "f63a42ba062dd84de0c223120a9e6098b6e1b5896f31474b8a0e273edfb0dd31"
     ],
     "planet.economy.state.market.chemicals.regions.2.sulfuric_acid.bought_previous_day_ug": [
       11,
@@ -834,17 +850,21 @@
       3,
       "d0ff5974b6aa52cf562bea5921840c032a860a91a3512f7fe8f768f6bbe005f6"
     ],
+    "planet.economy.state.market.chemicals.regions.2.sulfuric_acid.outside_year_ug": [
+      12,
+      "e97dacf648f74147d08de9910e92e9b2bfeb9d9388c7ae631c58014a23e1f342"
+    ],
     "planet.economy.state.market.chemicals.regions.3": [
-      338,
-      "b00484985183da02c898da731b7ba320eb4b10b26472ee4ff7cf87115828cf8c"
+      368,
+      "64f3f15f4fa099f731cd93814c9b7723079722a8100123d4ab3d0886742a682d"
     ],
     "planet.economy.state.market.chemicals.regions.3.acid_freight_per_kg": [
       3,
       "8aed642bf5118b9d3c859bd4be35ecac75b6e873cce34e7b6f554b06f75550d7"
     ],
     "planet.economy.state.market.chemicals.regions.3.ammonia": [
-      140,
-      "b70fc0f5fb6907a534428bf10f309e9d9939f5c29268d69108ea1e1f73b98591"
+      170,
+      "65b88119220f21a0355e24bd30618cd9a268dc254c3cc42184b52a1f418f4b57"
     ],
     "planet.economy.state.market.chemicals.regions.3.ammonia.bought_previous_day_ug": [
       10,
@@ -865,6 +885,10 @@
     "planet.economy.state.market.chemicals.regions.3.ammonia.incumbent_utilization_previous_day": [
       3,
       "d2cbad71ff333de67d07ec676e352ab7f38248eb69c942950157220607c55e84"
+    ],
+    "planet.economy.state.market.chemicals.regions.3.ammonia.outside_year_ug": [
+      11,
+      "bbe07be67bf1c00ea8a83fe3bbf4fe35487dfb22e2d318087c4b5339123bd6c5"
     ],
     "planet.economy.state.market.chemicals.regions.3.sulfuric_acid": [
       143,
@@ -1059,12 +1083,12 @@
       "d2cbad71ff333de67d07ec676e352ab7f38248eb69c942950157220607c55e84"
     ],
     "planet.economy.state.market.chemicals.settings": [
-      693,
-      "d57f89daacadef8a96cf67a08ff056b4d55ef4b14c8577e34773524417ad581a"
+      1009,
+      "c5ec88358265ae788a1d01c35c4a97a392779353974f57ab9bebfbc999e304ff"
     ],
     "planet.economy.state.market.chemicals.settings.ammonia": [
-      224,
-      "d7d05ca93ad37ed1e8d8eb5757c8cfa865bfb33872a8ea47002e9a6c3498b665"
+      255,
+      "74ddfd223b78e26999c6850826e55347e57397c0dc00785942fdeca3bb8dd0cc"
     ],
     "planet.economy.state.market.chemicals.settings.ammonia.elasticity": [
       3,
@@ -1086,6 +1110,10 @@
       5,
       "c03eeb930250960588600cec983a3ebc15307fa75efab5807b637645759605e1"
     ],
+    "planet.economy.state.market.chemicals.settings.ammonia.outside_annual_cap_kg": [
+      6,
+      "2960de5e42d8317796fb439f606132c17927e3b932a48b0e188a2204a9b4dc80"
+    ],
     "planet.economy.state.market.chemicals.settings.ammonia.outside_price_per_kg": [
       5,
       "12e9130fdb86baf4f8b6085a0f37f4603a0bb5cfa48d58547081490cfe5211b3"
@@ -1099,16 +1127,16 @@
       "fcbcf165908dd18a9e49f7ff27810176db8e9f63b4352213741664245224f8aa"
     ],
     "planet.economy.state.market.chemicals.settings.operating_prices": [
-      89,
-      "c52b0fdb1ad565b5be296245a2f5e9fb376e28a001424190929e2097092f619c"
+      165,
+      "b37871c9ed63587be35df707b09b87d0ac2b5409072402849bf08bff14dfb113"
     ],
     "planet.economy.state.market.chemicals.settings.reagent_prices": [
-      92,
-      "d6a6a65d172828ddf44894076c2ca142491f6d1870b77c4f58759c88d89c00c7"
+      268,
+      "7d6c82bf8b509219028757cacd1fe9836cb0125907decb0ee0a1293d29d0c6d8"
     ],
     "planet.economy.state.market.chemicals.settings.sulfuric_acid": [
-      221,
-      "d659188f3617d248a3427a6a42418ba428f2cb4ed34badd23a710f7bb41f0524"
+      254,
+      "f99c72d3bcb1b7b59011c9426140e9cee4394b20e3c23043b3569f26b050b5a0"
     ],
     "planet.economy.state.market.chemicals.settings.sulfuric_acid.elasticity": [
       3,
@@ -1129,6 +1157,10 @@
     "planet.economy.state.market.chemicals.settings.sulfuric_acid.kg_per_person_year": [
       3,
       "44896b09365746b5f7167ee4d64988a38f7f4628803cbf86224e74eeb7c69e9d"
+    ],
+    "planet.economy.state.market.chemicals.settings.sulfuric_acid.outside_annual_cap_kg": [
+      8,
+      "b4b5d7b83aabdb9ed588dca7b7806d0565e79a9900a120dad65b284ba226dccb"
     ],
     "planet.economy.state.market.chemicals.settings.sulfuric_acid.outside_price_per_kg": [
       5,
@@ -6255,6 +6287,6 @@
       "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b"
     ]
   },
-  "revision": "ECON2b-2 each soda works' merchant record keeps the price before the silver was rounded up",
+  "revision": "ECON2c merchant price review (annual outside supply limits, reagent and operating prices)",
   "scenario": "W4 six regions; same seed/config,33 measured days"
 }

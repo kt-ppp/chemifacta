@@ -65,13 +65,13 @@ silver_per_kg = 2.0
 # 0.96 NaNO3, costs.toml), acid per kg H2SO4 (BAL2).
 [[operating_prices]]
 item = "sulfur"
-silver_per_kg = 2.17
+silver_per_kg = 6.3
 [[operating_prices]]
 item = "pyrite"
 silver_per_kg = 1.8036
 [[operating_prices]]
 item = "nitre"
-silver_per_kg = 7.30
+silver_per_kg = 9.8421
 [[operating_prices]]
 item = "sulfuric_acid"
 silver_per_kg = 84.56
@@ -148,27 +148,24 @@ silver_per_mol = 41.4648416
 [[reagent_prices]]
 formula = "HCl"
 silver_per_mol = 0.3646094
-# Caustic soda (urban causticizing P0 = 106.68 silver/kg x 0.04 kg/mol x 5).
 [[reagent_prices]]
 formula = "NaOH"
-silver_per_mol = 21.34
+silver_per_mol = 0.79994
 [[reagent_prices]]
 formula = "H2O"
 silver_per_mol = 9.007640000000001e-05
 [[reagent_prices]]
 formula = "BaCl2"
 silver_per_mol = 50
-# Ag bullion floor (7.6467 silver/g Ag * 107.8682 g/mol = 824.83) + lab prep
-# (consistent with Griffin 1866 #3049 volumetric AgNO3 net 1,056 silver/mol).
 [[reagent_prices]]
 formula = "AgNO3"
-silver_per_mol = 1000
+silver_per_mol = 200
 # CH1b (CH1c1.md §12): pure kg price x kg/mol x 5 (BAL2's reagent rule):
-# sulfur 2.17 x 0.03206 x 5; soda nitre 7.30 (costs.toml remote market) x
+# sulfur 6.30 x 0.03206 x 5; soda nitre 9.8421 (costs.toml remote market) x
 # 0.0849947 x 5.
 [[reagent_prices]]
 formula = "S"
-silver_per_mol = 0.347851
+silver_per_mol = 1.00989
 [[reagent_prices]]
 formula = "NaNO3"
-silver_per_mol = 3.10230655
+silver_per_mol = 4.18263

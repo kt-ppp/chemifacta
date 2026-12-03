@@ -24,6 +24,8 @@ use chemifacta_core::rubber::{
 };
 
 use crate::rubber_import::RubberImportSettings;
+use chemifacta_environment::Micrograms;
+use chemifacta_industry::Material;
 
 /// The warehouse material of crude rubber.
 const CRUDE_MATERIAL: &str = "material.crude_rubber";

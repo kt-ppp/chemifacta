@@ -65,6 +65,22 @@ use thiserror::Error;
 // Also bounds lifetime gross credits/debits so every public signed total fits.
 pub const MAX_MONEY: u64 = i64::MAX as u64;
 
+/// ECON2c: the bundled price of elemental sulfur at the deposit, silver/kg
+/// (`costs.toml`, which a save does not hold).
+pub fn bundled_deposit_sulfur_price_per_kg() -> Result<f64, EconomyError> {
+    Ok(chemifacta_industry::Costs::bundled()
+        .map_err(|e| EconomyError::Invalid(e.to_string()))?
+        .sulfur_per_kg)
+}
+
+/// ECON2c: the bundled remote (imported) soda nitre price, silver/kg
+/// (`costs.toml`).
+pub fn bundled_remote_nitre_price_per_kg() -> Result<f64, EconomyError> {
+    Ok(chemifacta_industry::Costs::bundled()
+        .map_err(|e| EconomyError::Invalid(e.to_string()))?
+        .nitre_remote_per_kg)
+}
+
 /// Whole silver for public messages. Keep separators at the presentation edge.
 pub fn format_silver(value: u64) -> String {
     let digits = value.to_string();
@@ -107,7 +123,9 @@ pub enum EconomyError {
         export_price_per_kg: f64,
     },
     /// ECON2c: a merchant chemical's outside supply reached its annual limit.
-    #[error("outside {chemical} reached this year's limit: {remaining_kg} kg left of {annual_cap_kg} kg")]
+    #[error(
+        "outside {chemical} reached this year's limit: {remaining_kg} kg left of {annual_cap_kg} kg"
+    )]
     MerchantOutsideCap {
         chemical: String,
         annual_cap_kg: f64,
@@ -998,11 +1016,23 @@ impl Economy {
         &mut self,
         acid_freight: &std::collections::BTreeMap<u32, f64>,
     ) -> Result<bool, EconomyError> {
+        self.adopt_chemical_markets_with(ChemicalMarketSettings::bundled()?, acid_freight)
+    }
+
+    /// `adopt_chemical_markets` with settings the caller gives (tests build
+    /// the ECON2b-1 form of an older save with it; the game uses the bundled
+    /// settings).
+    #[doc(hidden)]
+    pub fn adopt_chemical_markets_with(
+        &mut self,
+        settings: ChemicalMarketSettings,
+        acid_freight: &std::collections::BTreeMap<u32, f64>,
+    ) -> Result<bool, EconomyError> {
         if !self.chemical_markets_pending() {
             return Ok(false);
         }
         self.commit(Command::AdoptChemicalMarkets {
-            settings: Box::new(ChemicalMarketSettings::bundled()?),
+            settings: Box::new(settings),
             acid_freight: acid_freight
                 .iter()
                 .filter(|(region, _)| self.has_city_market(**region))
