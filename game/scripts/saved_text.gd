@@ -57,6 +57,8 @@ const WORK_PANELS := {
 	"coke-oven-gas": "hp_panel.title",
 	# POLY1b-2 「高分子の実験」 (the rubber tab's work).
 	"rubber": "polymer_panel.title",
+	# POLY1c-3 (the resin tab's work).
+	"resin": "polymer_panel.title",
 	# HP1e-3: the nitric tab's work is the acid and fertilizer screen's.
 	"nitric": "fertilizer_panel.title",
 	# PET1c-2 「石油の実験」.
@@ -196,6 +198,22 @@ const WORK_ACTIONS := {
 	"rubber_pour": "rubber_panel.op.pour",
 	"rubber_weigh": "organic_panel.weigh",
 	"rubber_observe": "dyeing_panel.work.observe",
+	# POLY1c-3 「高分子の実験」の樹脂.
+	"resin_distill": "resin_panel.method.distill",
+	"resin_oxidize": "resin_panel.method.oxidize",
+	"resin_hexa": "resin_panel.op.hexa",
+	"resin_condense": "resin_panel.op.condense",
+	"resin_compound": "resin_panel.op.compound",
+	"resin_cure": "resin_panel.op.cure",
+	"resin_milk": "resin_panel.method.milk",
+	"resin_harden": "resin_panel.method.harden",
+	"resin_solvent": "resin_panel.method.solvent",
+	"resin_heat": "resin_panel.method.heat",
+	"resin_absorption": "resin_panel.method.absorption",
+	"resin_strength": "resin_panel.method.strength",
+	"resin_insulation": "resin_panel.method.insulation",
+	"resin_weigh": "organic_panel.weigh",
+	"resin_observe": "dyeing_panel.work.observe",
 	# PET1c-2 「石油の実験」.
 	"petroleum_retort": "petroleum_lab.work.petroleum_retort",
 	"petroleum_distill": "petroleum_lab.work.petroleum_distill",
@@ -349,6 +367,16 @@ const RUBBER_CURE := "加硫（{temperature} ℃・{minutes} 分）"
 const RUBBER_ASSAY := "結合硫黄の定量"
 const RUBBER_TRIAL := "膨れと伸びの試験"
 const RUBBER_PREDICTION_SULPHUR := "予測する結合硫黄 {value} %"
+## POLY1c-3: the resin bench's record methods, rationales and prediction
+## originals (crates/chemifacta-research/src/saved.rs for the methods).
+const RESIN_CONDENSE_AMMONIA := "樹脂の縮合（アンモニア）"
+const RESIN_CONDENSE_ACID := "樹脂の縮合（酸）"
+const RESIN_CURE := "樹脂の硬化（{temperature} ℃）"
+const RESIN_ABSORPTION := "吸水の試験"
+const RESIN_STRENGTH := "強さの測定"
+const RESIN_PREDICTION_GRAVITY := "予測する比重 {value}"
+const RESIN_PREDICTION_ABSORPTION := "予測する吸水 {value} %"
+const RESIN_PREDICTION_TENSILE := "予測する引張強さ {value} MPa"
 ## PET1c-2: the petroleum bench's record methods, rationales and prediction
 ## originals (crates/chemifacta-research/src/saved.rs). A gravity record's
 ## original is the organic bench's (ORGANIC_GRAVITY).
@@ -460,6 +488,11 @@ const EXACT := {
 	# POLY1b-2.
 	RUBBER_ASSAY: "saved_text.rubber.assay",
 	RUBBER_TRIAL: "saved_text.rubber.trial",
+	# POLY1c-3.
+	RESIN_CONDENSE_AMMONIA: "saved_text.resin.condense_ammonia",
+	RESIN_CONDENSE_ACID: "saved_text.resin.condense_acid",
+	RESIN_ABSORPTION: "resin_panel.method.absorption",
+	RESIN_STRENGTH: "resin_panel.method.strength",
 	# PET1c-2.
 	PETROLEUM_DISTILL: "saved_text.petroleum.distill",
 	PETROLEUM_DISTILL_CRACKING: "saved_text.petroleum.distill_cracking",
@@ -625,6 +658,10 @@ const TEMPLATES := [
 	[NITRIC_PREDICTION, "saved_text.nitric.prediction", {}],
 	[RUBBER_CURE, "saved_text.rubber.cure", {"temperature": "integer", "minutes": "integer"}],
 	[RUBBER_PREDICTION_SULPHUR, "saved_text.rubber.prediction_sulphur", {}],
+	[RESIN_CURE, "saved_text.resin.cure", {"temperature": "integer"}],
+	[RESIN_PREDICTION_GRAVITY, "saved_text.resin.prediction_gravity", {}],
+	[RESIN_PREDICTION_ABSORPTION, "saved_text.resin.prediction_absorption", {}],
+	[RESIN_PREDICTION_TENSILE, "saved_text.resin.prediction_tensile", {}],
 	[PETROLEUM_PREDICTION_FIRE, "saved_text.petroleum.prediction_fire", {}],
 	[PETROLEUM_PREDICTION_GRAVITY, "saved_text.petroleum.prediction_gravity", {}],
 ]
@@ -705,6 +742,19 @@ static func salt_prediction_efficiency(percent: float) -> String:
 ## POLY1b-2: the stored statement of a combined-sulphur prediction (%).
 static func rubber_prediction_sulphur(percent: float) -> String:
 	return RUBBER_PREDICTION_SULPHUR.format({"value": "%.1f" % percent})
+
+
+## POLY1c-3: the stored statements of the resin bench's three predictions.
+static func resin_prediction_gravity(value: float) -> String:
+	return RESIN_PREDICTION_GRAVITY.format({"value": "%.2f" % value})
+
+
+static func resin_prediction_absorption(percent: float) -> String:
+	return RESIN_PREDICTION_ABSORPTION.format({"value": "%.2f" % percent})
+
+
+static func resin_prediction_tensile(mpa: float) -> String:
+	return RESIN_PREDICTION_TENSILE.format({"value": "%.1f" % mpa})
 
 
 ## PET1c-2: the stored statements of the petroleum bench's predictions.

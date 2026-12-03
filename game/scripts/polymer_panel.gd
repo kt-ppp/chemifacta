@@ -1,12 +1,13 @@
 extends PanelContainer
 ## POLY1b-2 (docs/design/poly1b2-screens.md): the 「高分子の実験」 screen.
-## The header holds the switch between the polymer benches (「ゴム」 now;
-## 「樹脂」 and 「再生セルロース」 come later) over the chosen bench's view.
+## The header holds the switch between the polymer benches (「ゴム」「樹脂」;
+## 「再生セルロース」 comes later) over the chosen bench's view.
 
 const View = preload("res://scripts/research_notebook.gd")
 const RubberView = preload("res://scripts/rubber_view.gd")
+const ResinView = preload("res://scripts/resin_view.gd")
 
-const TABS := ["rubber"]
+const TABS := ["rubber", "resin"]
 
 var active_tab := "rubber"
 var tab_buttons := {}
@@ -32,6 +33,10 @@ func _ready() -> void:
 	rubber_tab.name = "TabPolymerRubber"
 	rubber_tab.toggle_mode = true
 	tab_buttons["rubber"] = rubber_tab
+	var resin_tab := View.button(header, tr("polymer_panel.tab.resin"), select_tab.bind("resin"))
+	resin_tab.name = "TabPolymerResin"
+	resin_tab.toggle_mode = true
+	tab_buttons["resin"] = resin_tab
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(spacer)
@@ -44,6 +49,11 @@ func _ready() -> void:
 	rubber.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	shell.add_child(rubber)
 	views["rubber"] = rubber
+	var resin := ResinView.new()
+	resin.name = "ResinView"
+	resin.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	shell.add_child(resin)
+	views["resin"] = resin
 	_sync_tabs()
 
 

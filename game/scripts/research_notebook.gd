@@ -1195,6 +1195,24 @@ static func operation_text(operation: Variant) -> String:
 		"SwellRubber": return str(TranslationServer.translate("rubber_panel.op.swell"))
 		"StretchRubber": return str(TranslationServer.translate("rubber_panel.op.stretch"))
 		"ObserveRubber": return str(TranslationServer.translate("ceramics_panel.observe"))
+		# POLY1c-3 「高分子の実験」の樹脂: the screen's operations.
+		"PourResin": return str(TranslationServer.translate("rubber_panel.op.pour"))
+		"WeighResin": return str(TranslationServer.translate("organic_panel.weigh"))
+		"DistillWoodResin": return str(TranslationServer.translate("resin_panel.op.distill"))
+		"OxidizeMethanolResin": return str(TranslationServer.translate("resin_panel.op.oxidize"))
+		"MakeHexaResin": return str(TranslationServer.translate("resin_panel.op.hexa"))
+		"CondensePhenolicResin": return str(TranslationServer.translate("resin_panel.op.condense"))
+		"CompoundPhenolicResin": return str(TranslationServer.translate("resin_panel.op.compound"))
+		"CurePhenolicResin":
+			var resin: GDScript = load("res://scripts/resin_view.gd")
+			return str(TranslationServer.translate("resin_panel.op.cure")) + "　" + str(resin.conditions_text({"temperature_c": float(data.get("temperature_k", 273.15)) - 273.15, "pressure_atm": float(data.get("pressure_pa", 101325.0)) / 101325.0, "minutes": float(data.get("minutes", 0.0))}))
+		"CoagulateMilkResin": return str(TranslationServer.translate("resin_panel.op.milk"))
+		"HardenCaseinResin": return str(TranslationServer.translate("resin_panel.op.harden"))
+		"TestResinSolvent": return str(TranslationServer.translate("resin_panel.op.solvent"))
+		"TestResinHeat": return str(TranslationServer.translate("resin_panel.op.heat"))
+		# The measuring of a piece: the screen's three buttons make the same operation.
+		"MeasureResinPiece": return str(TranslationServer.translate("resin_panel.op.strength"))
+		"ObserveResin": return str(TranslationServer.translate("ceramics_panel.observe"))
 		# HP1e-3 「硝酸」: the tab's operations.
 		"NitricRetort": return str(TranslationServer.translate("nitric_panel.op.retort"))
 		"NitricOxidizeAmmonia": return str(TranslationServer.translate("nitric_panel.op.oxidize"))
@@ -1257,6 +1275,13 @@ static func observation_text(kind: Variant, vessel: String = "") -> String:
 		if name == "Rubber" and kind[name] is Dictionary:
 			var rubber: GDScript = load("res://scripts/rubber_view.gd")
 			return str(rubber.seen_text(vessel_name(vessel), str(kind[name].get("trial", "")), str(kind[name].get("code", ""))))
+		# POLY1c-3: what a resin look, cure or trial shows.
+		if name == "Resin" and kind[name] is Dictionary:
+			var resin_screen: GDScript = load("res://scripts/resin_view.gd")
+			var resin_id := str(kind[name].get("lot", vessel))
+			var resin_tag := ""
+			if resin_id.split("-").size() == 4: resin_tag = resin_id.split("-")[1]
+			return str(resin_screen.seen_text(vessel_name(vessel), str(kind[name].get("trial", "")), str(kind[name].get("appearance_code", "")), str(kind[name].get("verdict_code", "")), resin_tag))
 		# PET1c-2: what is seen at the petroleum bench.
 		if name == "Petroleum" and kind[name] is Dictionary:
 			var petroleum: GDScript = load("res://scripts/petroleum_lab_panel.gd")
@@ -1752,6 +1777,8 @@ static func vessel_name(id: String) -> String:
 	if not nitric.is_empty(): return nitric
 	var rubber := rubber_vessel(id)
 	if not rubber.is_empty(): return rubber
+	var resin := resin_vessel(id)
+	if not resin.is_empty(): return resin
 	var petroleum := petroleum_vessel(id)
 	if not petroleum.is_empty(): return petroleum
 	var dyeing := dye_vessel(id)
@@ -1811,6 +1838,13 @@ static func petroleum_vessel(id: String) -> String:
 static func rubber_vessel(id: String) -> String:
 	if not id.begins_with("rubber-"): return ""
 	var view: GDScript = load("res://scripts/rubber_view.gd")
+	return str(view.id_name(id))
+
+
+## POLY1c-3: a resin bench container.
+static func resin_vessel(id: String) -> String:
+	if not id.begins_with("resin-"): return ""
+	var view: GDScript = load("res://scripts/resin_view.gd")
 	return str(view.id_name(id))
 
 
@@ -2167,6 +2201,13 @@ static func instrument_name(id: String) -> String:
 		"petroleum-hydrometer": str(TranslationServer.translate("saved_text.organic.gravity")),
 		"petroleum-fire-tester": str(TranslationServer.translate("saved_text.petroleum.fire_test")),
 		"rubber-sulphur-assay": str(TranslationServer.translate("saved_text.rubber.assay")),
+		# POLY1c-3: the resin bench's instruments (the readings' own words say what is measured).
+		"resin-balance": str(TranslationServer.translate("research_notebook.instrument_name.balance")),
+		"resin-thermometer": str(TranslationServer.translate("research_notebook.instrument_name.thermometer")),
+		"resin-water-absorption": str(TranslationServer.translate("resin_panel.op.absorption")),
+		"resin-tensile-tester": str(TranslationServer.translate("resin_panel.op.strength")),
+		"resin-density-meter": str(TranslationServer.translate("resin_panel.op.strength")),
+		"resin-electrometer": str(TranslationServer.translate("resin_panel.op.insulation")),
 		# HP1c: the high-pressure bench's instruments and derived values.
 		"hp-balance": str(TranslationServer.translate("research_notebook.instrument_name.balance")),
 		"hp-analytical-balance": str(TranslationServer.translate("research_notebook.instrument_name.balance")),
