@@ -10,6 +10,8 @@ mod chemistry;
 pub mod chlor_alkali;
 pub mod coal_gas;
 pub mod coke_oven;
+pub mod copper_refining;
+pub mod copper_wet;
 pub mod dyeing;
 pub mod electro;
 pub mod fermentation;
@@ -125,6 +127,11 @@ pub struct Lab {
     /// ELEC2b salt cell, its analyses and the bleaching chamber (on the
     /// electrochemistry bench).
     chlor_alkali_mode: bool,
+    /// ELEC3b copper refining cell and its analyses (on the electrochemistry
+    /// bench).
+    copper_refining_mode: bool,
+    /// MET2a wet copper tank and its analyses (on the electrochemistry bench).
+    copper_wet_mode: bool,
     /// HP1b high-pressure gas and ammonia synthesis bench.
     high_pressure_mode: bool,
     /// HP1f coal synthesis gas (the high-pressure bench's operations too).
@@ -221,6 +228,8 @@ impl Lab {
             organic_mode: false,
             dyeing_mode: false,
             chlor_alkali_mode: false,
+            copper_refining_mode: false,
+            copper_wet_mode: false,
             high_pressure_mode: false,
             coal_gas_mode: false,
             air_mode: false,
@@ -570,6 +579,20 @@ impl Lab {
             .manifest
             .models
             .iter()
+            .any(|x| x == copper_refining::MODEL_TAG)
+        {
+            Self::new_copper_refining(record.initial.clone(), record.seed)?
+        } else if record
+            .manifest
+            .models
+            .iter()
+            .any(|x| x == copper_wet::MODEL_TAG)
+        {
+            Self::new_copper_wet(record.initial.clone(), record.seed)?
+        } else if record
+            .manifest
+            .models
+            .iter()
             .any(|x| x == chlor_alkali::MODEL_TAG)
         {
             Self::new_chlor_alkali(record.initial.clone(), record.seed)?
@@ -712,6 +735,20 @@ impl Lab {
             .any(|x| x == organic::MODEL_TAG)
         {
             Self::new_organic(record.initial.clone(), record.seed)?
+        } else if record
+            .manifest
+            .models
+            .iter()
+            .any(|x| x == copper_refining::MODEL_TAG)
+        {
+            Self::new_copper_refining(record.initial.clone(), record.seed)?
+        } else if record
+            .manifest
+            .models
+            .iter()
+            .any(|x| x == copper_wet::MODEL_TAG)
+        {
+            Self::new_copper_wet(record.initial.clone(), record.seed)?
         } else if record
             .manifest
             .models
@@ -2000,6 +2037,78 @@ impl Lab {
             )?,
             Operation::AssayAvailableChlorine { lot, sample_kg } => {
                 self.assay_available_chlorine_op(b, lot, *sample_kg, r, rng)?
+            }
+            Operation::PrepareRefiningBath { parts, into } => {
+                self.prepare_refining_bath_op(b, parts, into, r, rng)?
+            }
+            Operation::AssembleRefiningCell {
+                cell,
+                anode,
+                anode_kg,
+                cathode,
+                cathode_kg,
+                bath,
+                bath_kg,
+                gap_m,
+            } => self.assemble_refining_cell_op(
+                b,
+                cell,
+                (anode, *anode_kg),
+                (cathode, *cathode_kg),
+                (bath, *bath_kg),
+                *gap_m,
+                r,
+                rng,
+            )?,
+            Operation::RunRefiningCell {
+                cell,
+                current_a,
+                duration_s,
+                temperature_k,
+            } => {
+                self.run_refining_cell_op(b, cell, *current_a, *duration_s, *temperature_k, r, rng)?
+            }
+            Operation::AssayRefiningBath { lot, sample_kg } => {
+                self.assay_refining_bath_op(b, lot, *sample_kg, r, rng)?
+            }
+            Operation::AssayRefiningSolid { lot, sample_kg } => {
+                self.assay_refining_solid_op(b, lot, *sample_kg, r, rng)?
+            }
+            Operation::ChargeWetCopperTank {
+                tank,
+                solids,
+                liquids,
+            } => self.charge_wet_copper_tank_op(b, tank, solids, liquids, r, rng)?,
+            Operation::AddToWetCopperTank { tank, stock, kg } => {
+                self.add_to_wet_copper_tank_op(b, tank, stock, *kg, r, rng)?
+            }
+            Operation::RunWetCopperTank {
+                tank,
+                duration_s,
+                temperature_k,
+                aerated,
+            } => {
+                self.run_wet_copper_tank_op(b, tank, *duration_s, *temperature_k, *aerated, r, rng)?
+            }
+            Operation::SeparateWetCopperTank {
+                tank,
+                liquor_into,
+                solids_into,
+                iron_into,
+            } => self.separate_wet_copper_tank_op(
+                b,
+                tank,
+                liquor_into,
+                solids_into,
+                iron_into.as_deref(),
+                r,
+                rng,
+            )?,
+            Operation::AssayWetCopperLiquor { lot, sample_kg } => {
+                self.assay_wet_copper_liquor_op(b, lot, *sample_kg, r, rng)?
+            }
+            Operation::AssayWetCopperSolid { lot, sample_kg } => {
+                self.assay_wet_copper_solid_op(b, lot, *sample_kg, r, rng)?
             }
             Operation::HpWashGas { .. }
             | Operation::HpDeoxidizeGas { .. }

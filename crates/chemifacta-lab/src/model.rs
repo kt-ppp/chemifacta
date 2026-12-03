@@ -1378,6 +1378,83 @@ pub enum Operation {
         lot: String,
         sample_kg: f64,
     },
+    /// ELEC3b: make a refining bath from stocks (water, copper sulphate
+    /// crystals, oil of vitriol, dilute hydrochloric acid), each as
+    /// `(stock, kg)`.
+    PrepareRefiningBath {
+        parts: Vec<(String, f64)>,
+        into: String,
+    },
+    /// ELEC3b: charge a copper refining cell with a crude copper anode, a
+    /// starter sheet and a bath; `gap_m` is the distance between the plates.
+    AssembleRefiningCell {
+        cell: String,
+        anode: String,
+        anode_kg: f64,
+        cathode: String,
+        cathode_kg: f64,
+        bath: String,
+        bath_kg: f64,
+        gap_m: f64,
+    },
+    /// ELEC3b: pass current from the bench supply through the refining cell
+    /// held at a temperature.
+    RunRefiningCell {
+        cell: String,
+        current_a: f64,
+        duration_s: f64,
+        temperature_k: f64,
+    },
+    /// ELEC3b: analyse a bath sample for copper, free acid, arsenic, nickel,
+    /// iron and chloride.
+    AssayRefiningBath {
+        lot: String,
+        sample_kg: f64,
+    },
+    /// ELEC3b: analyse a solid sample (anode, cathode or slime).
+    AssayRefiningSolid {
+        lot: String,
+        sample_kg: f64,
+    },
+    /// MET2a: charge a stirred wet copper tank with stocks of ore, scrap iron
+    /// (`solids`) and water, oil of vitriol (`liquids`), each as `(stock, kg)`.
+    ChargeWetCopperTank {
+        tank: String,
+        solids: Vec<(String, f64)>,
+        liquids: Vec<(String, f64)>,
+    },
+    /// MET2a: add a stock to a wet copper tank.
+    AddToWetCopperTank {
+        tank: String,
+        stock: String,
+        kg: f64,
+    },
+    /// MET2a: hold the tank at a temperature for a time, open to the air or not.
+    RunWetCopperTank {
+        tank: String,
+        duration_s: f64,
+        temperature_k: f64,
+        aerated: bool,
+    },
+    /// MET2a: pour off the liquor and take out the wet solids (and the iron
+    /// pieces, if `iron_into` is given); the tank is emptied.
+    SeparateWetCopperTank {
+        tank: String,
+        liquor_into: String,
+        solids_into: String,
+        iron_into: Option<String>,
+    },
+    /// MET2a: analyse a liquor sample for copper, free acid, iron(II),
+    /// iron(III) and chloride.
+    AssayWetCopperLiquor {
+        lot: String,
+        sample_kg: f64,
+    },
+    /// MET2a: analyse a solid sample for copper, iron, chlorine and silicon.
+    AssayWetCopperSolid {
+        lot: String,
+        sample_kg: f64,
+    },
     /// HP1b: wash (cool) gas with water from a water stock.
     HpWashGas {
         gas: String,

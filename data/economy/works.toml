@@ -193,3 +193,21 @@ max_water_per_kg_nacl = 5.0
 # Scale-invariant tower contact NTU (~98.9% capture at default 1.43 water ratio) & cooling UA/t [P].
 contact_ntu = 4.5
 cooling_w_per_k_per_t_nacl_day = 600.00
+
+# MET2a-2 (docs/process/MET2.md 10; decisions by the coordinator 2026-12-04): the wet copper
+# works ("湿式銅工場"). Rates are the ore's grams a day, as the other works. All [provisional].
+[wet_copper_works]
+# The crew handles this much ore a day (t) [provisional: the leaching-plant labour by analogy
+# with the other works; no sourced figure].
+t_per_person_day = 0.5
+# Construction per tonne of ore a day [provisional].
+plant_silver_per_t_per_day = 60000
+
+[wet_copper]
+# Sulfuric acid and iron put in above the stoichiometric amounts (1.2 = 20 % excess) [provisional].
+acid_excess = 1.2
+iron_excess = 1.2
+# River water per kg of ore [provisional].
+water_kg_per_kg_ore = 4.0
+# The tank's temperature for the day, K (35 C) [provisional].
+temperature_k = 308.15

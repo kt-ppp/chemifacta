@@ -2909,6 +2909,7 @@ mod tests {
                 exit_k: 573.15,
             }),
             superphosphate: None,
+            wet_copper: None,
             ammonium_sulfate: None,
             soap: None,
             power: None,
@@ -3138,6 +3139,7 @@ mod tests {
                 furnace: None,
                 kiln: None,
                 superphosphate: None,
+                wet_copper: None,
                 ammonium_sulfate: None,
                 soap: Some(SoapRecord {
                     fuel: KilnFuel::Wood,
@@ -3184,6 +3186,7 @@ mod tests {
             glassworks: None,
             lime_fuel: None,
             superphosphate: None,
+            wet_copper: None,
             ammonium_sulfate: None,
             has_scrubber: false,
             soapworks: None,

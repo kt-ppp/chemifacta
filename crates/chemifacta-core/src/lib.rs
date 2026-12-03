@@ -13,6 +13,7 @@ pub mod brine_partition;
 pub mod brine_purification;
 pub mod brine_thermal;
 pub mod cellulose;
+pub mod copper_wet;
 pub mod dyeing;
 pub mod electro;
 pub mod element;

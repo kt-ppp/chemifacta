@@ -1,0 +1,13 @@
+# MET2a-2 (docs/process/MET2.md §11): cement copper sold to an outside
+# refiner. Not a city market (no population demand). Captured into a save by
+# the replayed sale command (the settings travel in the command), so a later
+# change here does not alter a save that already sold copper.
+schema_version = 1
+# Refined copper at ELEC3 §5 (45.3 silver/kg, Ulke 1903 mid of 43.5-47.1)
+# times the cement copper's purity 0.75 = 34 silver/kg [推算].
+reference_price_per_kg = 34.0
+# Largest quantity the refiner takes per day, kg [暫定].
+daily_cap_kg = 1000.0
+# The price falls linearly with the day's sales: P = P0 (1 - slope q / cap),
+# so the price at the cap is (1 - slope) P0 [暫定].
+slope = 0.5
