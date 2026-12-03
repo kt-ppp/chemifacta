@@ -56,6 +56,9 @@ pub enum ResinUnestimated {
     NoFormalinSource,
     /// The shown city's climate gives no milk.
     NoMilkSupply,
+    /// FERM1-2: the shown city's climate gives no grain (or no spirit source).
+    NoCropSupply,
+    NoSpiritSource,
     /// No road for any point.
     NoRoad,
 }
@@ -68,6 +71,8 @@ impl ResinUnestimated {
             Self::NoTarSource => "no_tar_source",
             Self::NoFormalinSource => "no_formalin_source",
             Self::NoMilkSupply => "no_milk_supply",
+            Self::NoCropSupply => "no_crop_supply",
+            Self::NoSpiritSource => "no_spirit_source",
             Self::NoRoad => "no_road",
         }
     }
@@ -103,31 +108,31 @@ pub struct ResinComparison {
 
 /// One input of a compared day: its candidate sources with each one's price at
 /// the source (silver a kg) and the kg it would take there.
-struct Input {
+pub(crate) struct Input {
     /// The freight cargo and the cost line's name.
-    cargo: &'static str,
-    material: &'static str,
+    pub(crate) cargo: &'static str,
+    pub(crate) material: &'static str,
     /// `fuel:coal`-style key of the price line.
-    cost_key: String,
-    sources: Vec<(IronSource, f64, f64)>,
+    pub(crate) cost_key: String,
+    pub(crate) sources: Vec<(IronSource, f64, f64)>,
 }
 
 /// The compared day's whole.
-struct Day {
-    inputs: Vec<Input>,
-    product_cargo: &'static str,
-    product_kg: f64,
-    grams: u64,
+pub(crate) struct Day {
+    pub(crate) inputs: Vec<Input>,
+    pub(crate) product_cargo: &'static str,
+    pub(crate) product_kg: f64,
+    pub(crate) grams: u64,
     /// Money that is not freight: crew, upkeep and construction by day, and what
     /// the compared works' inputs priced nothing for.
-    wages: f64,
-    upkeep: f64,
-    capital: f64,
+    pub(crate) wages: f64,
+    pub(crate) upkeep: f64,
+    pub(crate) capital: f64,
     /// Added price lines, silver a day (the reagents' prices at the city).
-    extra_raw: Vec<(String, f64)>,
+    pub(crate) extra_raw: Vec<(String, f64)>,
 }
 
-fn size_costs(world: &World, kind: WorksKind, grams: u64) -> Result<(f64, f64, f64)> {
+pub(crate) fn size_costs(world: &World, kind: WorksKind, grams: u64) -> Result<(f64, f64, f64)> {
     let plant = ResinWorksSettings::bundled()?
         .plant(kind)
         .ok_or(crate::PlanetError::Missing("resin works"))?;
@@ -141,7 +146,7 @@ fn size_costs(world: &World, kind: WorksKind, grams: u64) -> Result<(f64, f64, f
 
 /// The coal sources of the study: each surveyed deposit's coal at a mine's
 /// cost, with the kg of it that gives `heat_j`.
-fn coal_input(world: &World, heat_j: f64) -> Result<Option<Input>> {
+pub(crate) fn coal_input(world: &World, heat_j: f64) -> Result<Option<Input>> {
     let collected = collect_kiln_sources(world, false, &Default::default())?;
     let kinds = collected.kinds;
     let mut sources = Vec::new();
@@ -167,7 +172,7 @@ fn coal_input(world: &World, heat_j: f64) -> Result<Option<Input>> {
 
 impl World {
     /// The city as a source of the merchants' goods.
-    fn study_city(&self, number: RegionNumber) -> Result<IronSource> {
+    pub(crate) fn study_city(&self, number: RegionNumber) -> Result<IronSource> {
         let shown = self.region(number)?;
         Ok(IronSource {
             region: number,
@@ -177,7 +182,7 @@ impl World {
     }
 
     /// Cost every candidate point of the shown region for `day`, cheapest first.
-    fn resin_study(
+    pub(crate) fn resin_study(
         &self,
         number: RegionNumber,
         day: &Day,
@@ -632,7 +637,7 @@ impl World {
     }
 }
 
-fn empty_day(_kind: WorksKind, grams: u64) -> Day {
+pub(crate) fn empty_day(_kind: WorksKind, grams: u64) -> Day {
     Day {
         inputs: Vec::new(),
         product_cargo: "methanol",

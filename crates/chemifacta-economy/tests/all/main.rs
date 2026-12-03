@@ -10,6 +10,7 @@ mod economy;
 mod exports;
 mod fat1d_soapworks;
 mod fat1e_recovery;
+mod ferm1_works;
 mod loans;
 mod mine1;
 mod ops1;

@@ -57,6 +57,12 @@ pub fn physical_cargo(cargo: &str) -> &str {
         // casein plastic, solids, in sacks.
         "methanol" | "acetic_acid" | "wood_tar" | "formalin" | "skim_milk" => "water",
         "phenol" | "phenolic_resin" | "casein_plastic" => "soda_ash",
+        // FERM1-2: roots and tubers as bulk solids; grain, malt, dried starch
+        // and pressed yeast in sacks; syrup and spirit in barrels
+        // [simplification: the M11 cargoes have no foodstuffs of their own].
+        "ferm_sugar_root" | "ferm_tuber" | "chalk" => "coal",
+        "ferm_grain" | "malt" | "dried_starch" | "pressed_yeast" => "soda_ash",
+        "sugar_syrup" | "ethanol" => "water",
         "tallow" | "coconut_oil" | "caustic_liquor" | "caustic_soda" | "crude_glycerin"
         | "liquid_ammonia" | "nitric_acid" | "nitrite_liquor" | "crude_oil"
         | "retort_crude_oil" | "lamp_oil" | "naphtha" | "heavy_oil" | "alizarin_paste" => "water",

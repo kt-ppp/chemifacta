@@ -2891,6 +2891,7 @@ mod tests {
             alizarin: None,
             rubber: None,
             resin: None,
+            ferm: None,
             haul_silver: 0,
             wages_silver: 0,
         });
@@ -3143,6 +3144,7 @@ mod tests {
                 alizarin: None,
                 rubber: None,
                 resin: None,
+                ferm: None,
                 haul_silver: 10,
                 wages_silver: 60,
             }),
@@ -3161,6 +3163,7 @@ mod tests {
             shale_retort: None,
             rubber: None,
             resin: None,
+            ferm: None,
             magazine: None,
             damaged: None,
         };

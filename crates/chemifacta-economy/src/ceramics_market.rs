@@ -53,6 +53,10 @@ pub const EBONITE: &str = "ebonite";
 /// POLY1c-2 「熱硬化性樹脂の製品」「カゼイン樹脂の製品」.
 pub const PHENOLIC_RESIN_WARE: &str = "phenolic_resin";
 pub const CASEIN_PLASTIC_WARE: &str = "casein_plastic";
+/// FERM1-2 「エタノール」「酢酸」「圧搾した醸し菌」.
+pub const ETHANOL_WARE: &str = "ethanol";
+pub const ACETIC_ACID_WARE: &str = "acetic_acid";
+pub const PRESSED_YEAST_WARE: &str = "pressed_yeast";
 /// FAT1e: glycerin from outside the city, offered at the price ceiling:
 /// this many times the city's demand, over this width about the ceiling.
 const OUTSIDE_CAPACITY_RATIO: f64 = 1000.0;
@@ -83,10 +87,15 @@ pub enum Ware {
     /// POLY1c-2: cured phenolic resin goods and hardened casein plastic goods.
     PhenolicResin,
     CaseinPlastic,
+    /// FERM1-2: ethanol and acetic acid by their pure content, and the
+    /// pressed yeast cake.
+    Ethanol,
+    AceticAcid,
+    PressedYeast,
 }
 
 impl Ware {
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 16] = [
         Self::Glass,
         Self::Lime,
         Self::BleachingPowder,
@@ -100,6 +109,9 @@ impl Ware {
         Self::Ebonite,
         Self::PhenolicResin,
         Self::CaseinPlastic,
+        Self::Ethanol,
+        Self::AceticAcid,
+        Self::PressedYeast,
     ];
     pub fn code(self) -> &'static str {
         match self {
@@ -116,6 +128,9 @@ impl Ware {
             Self::Ebonite => EBONITE,
             Self::PhenolicResin => PHENOLIC_RESIN_WARE,
             Self::CaseinPlastic => CASEIN_PLASTIC_WARE,
+            Self::Ethanol => ETHANOL_WARE,
+            Self::AceticAcid => ACETIC_ACID_WARE,
+            Self::PressedYeast => PRESSED_YEAST_WARE,
         }
     }
 }
@@ -331,6 +346,17 @@ struct ResinFile {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct FermFile {
+    schema_version: u32,
+    #[allow(dead_code)]
+    classification: String,
+    ethanol: WareSettings,
+    acetic_acid: WareSettings,
+    pressed_yeast: WareSettings,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct ChlorAlkaliFile {
     schema_version: u32,
     bleaching_powder: WareSettings,
@@ -407,6 +433,18 @@ impl WareSettings {
                     _ => file.casein_plastic,
                 }
             }
+            Ware::Ethanol | Ware::AceticAcid | Ware::PressedYeast => {
+                let file: FermFile = toml::from_str(include_str!(
+                    "../../../data/economy/fermentation-markets.toml"
+                ))
+                .map_err(invalid)?;
+                require(file.schema_version == 1, "fermentation market schema")?;
+                match ware {
+                    Ware::Ethanol => file.ethanol,
+                    Ware::AceticAcid => file.acetic_acid,
+                    _ => file.pressed_yeast,
+                }
+            }
         };
         settings.validate(ware)?;
         Ok(settings)
@@ -430,7 +468,10 @@ impl WareSettings {
                 | Ware::RubberGoods
                 | Ware::Ebonite
                 | Ware::PhenolicResin
-                | Ware::CaseinPlastic,
+                | Ware::CaseinPlastic
+                | Ware::Ethanol
+                | Ware::AceticAcid
+                | Ware::PressedYeast,
                 None,
             ) => true,
             _ => false,
@@ -450,7 +491,10 @@ impl WareSettings {
                 | Ware::RubberGoods
                 | Ware::Ebonite
                 | Ware::PhenolicResin
-                | Ware::CaseinPlastic,
+                | Ware::CaseinPlastic
+                | Ware::Ethanol
+                | Ware::AceticAcid
+                | Ware::PressedYeast,
                 None,
             ) => true,
             _ => false,
@@ -634,6 +678,9 @@ fn slot(data: &SaveData, ware: Ware) -> Option<&WareMarkets> {
         Ware::Ebonite => m.ebonite.as_ref(),
         Ware::PhenolicResin => m.phenolic_resin.as_ref(),
         Ware::CaseinPlastic => m.casein_plastic.as_ref(),
+        Ware::Ethanol => m.ethanol.as_ref(),
+        Ware::AceticAcid => m.acetic_acid.as_ref(),
+        Ware::PressedYeast => m.pressed_yeast.as_ref(),
     }
 }
 
@@ -653,6 +700,9 @@ fn slot_mut(data: &mut SaveData, ware: Ware) -> Option<&mut WareMarkets> {
         Ware::Ebonite => m.ebonite.as_mut(),
         Ware::PhenolicResin => m.phenolic_resin.as_mut(),
         Ware::CaseinPlastic => m.casein_plastic.as_mut(),
+        Ware::Ethanol => m.ethanol.as_mut(),
+        Ware::AceticAcid => m.acetic_acid.as_mut(),
+        Ware::PressedYeast => m.pressed_yeast.as_mut(),
     }
 }
 
@@ -740,6 +790,9 @@ pub(crate) fn adopt(
         Ware::Ebonite => state.ebonite = markets,
         Ware::PhenolicResin => state.phenolic_resin = markets,
         Ware::CaseinPlastic => state.casein_plastic = markets,
+        Ware::Ethanol => state.ethanol = markets,
+        Ware::AceticAcid => state.acetic_acid = markets,
+        Ware::PressedYeast => state.pressed_yeast = markets,
     }
     Ok(())
 }

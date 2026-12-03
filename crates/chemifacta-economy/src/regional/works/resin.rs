@@ -45,7 +45,7 @@ use chemifacta_core::resin::{
 };
 
 /// Relative tolerance of a day's element balance.
-const BALANCE_TOLERANCE: f64 = 1e-9;
+pub(super) const BALANCE_TOLERANCE: f64 = 1e-9;
 /// What a day's own chemicals may exceed its use by, relative.
 const SURPLUS_TOLERANCE: f64 = 1e-6;
 /// Heat below which no coal is drawn, J.
@@ -383,7 +383,7 @@ fn hexa_ammonia_lot(lot: &Lot) -> Result<Lot> {
 }
 
 /// Elements (mol) and unanalysed masses (kg) of lots together.
-fn balance_of(lots: &[&Lot]) -> Result<BTreeMap<String, f64>> {
+pub(super) fn balance_of(lots: &[&Lot]) -> Result<BTreeMap<String, f64>> {
     let mut out = BTreeMap::new();
     for lot in lots {
         for (e, n) in lot.element_mol(elements()?).map_err(error)? {
@@ -399,7 +399,7 @@ fn balance_of(lots: &[&Lot]) -> Result<BTreeMap<String, f64>> {
 /// The definite chemicals of a lot as environmental amounts, kg, and the rest of
 /// the lot.
 type Chemicals = Vec<(Chemical, f64)>;
-fn chemicals_and_rest(lot: &Lot) -> Result<(Chemicals, Lot)> {
+pub(super) fn chemicals_and_rest(lot: &Lot) -> Result<(Chemicals, Lot)> {
     let mut chemicals: BTreeMap<String, (Chemical, f64)> = BTreeMap::new();
     let mut rest = Vec::new();
     for c in &lot.components {
@@ -438,7 +438,7 @@ fn chemicals_and_rest(lot: &Lot) -> Result<(Chemicals, Lot)> {
 
 /// Where a lot of waste goes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Medium {
+pub(super) enum Medium {
     River,
     Air,
     Land,
@@ -545,7 +545,7 @@ impl RegionalIndustry {
     }
 
     /// A preview of `kg` of a warehouse item, with the plan of its haul.
-    fn preview_feed(
+    pub(super) fn preview_feed(
         &self,
         item: &'static str,
         kg: f64,
@@ -869,7 +869,7 @@ impl RegionalIndustry {
     /// water or the air (the environment's own accounts), the rest to a held
     /// release. Returns its mass, kg.
     #[allow(clippy::too_many_arguments)]
-    fn resin_waste(
+    pub(super) fn resin_waste(
         &mut self,
         works: &Works,
         node: u32,
@@ -911,7 +911,7 @@ impl RegionalIndustry {
     /// feeds (less the oxygen and the river's water already counted), taken into
     /// the works' account. A negative difference is an error: a day may not lose
     /// mass or an element.
-    fn resin_external_inputs(
+    pub(super) fn resin_external_inputs(
         &mut self,
         feeds: &[&Lot],
         outputs: &[&Lot],

@@ -1,0 +1,93 @@
+# FERM1-2 works chemistry settings (docs/process/FERM1.md FERM1-2 report).
+# Everything here is [provisional] (game settings) unless a comment cites a
+# source; none of it is fitted to a result. The batch figures follow the
+# sources of FERM1-1 (Wiley 1910 for malt and mash, Thorpe 1912/1913 and
+# Rogers 1921 for vinegar and starch works).
+schema_version = 1
+classification = "provisional"
+
+[malting]
+# Share of the grain's starch respired to CO2 and water in steeping,
+# germination and kilning. The ledgered malt (data/ferm1/fermentation.toml
+# crop.malt: 77 kg dry malt per 100 kg of grain, starch share 0.649) holds
+# 50 kg of starch from 65 kg [derived] -> 0.23.
+respired_starch_fraction = 0.23
+# Heat of the kiln per kg of water driven off is the latent heat over this
+# efficiency [simplification: hot-air kiln, 50 %].
+kiln_efficiency = 0.5
+
+[starch]
+# Water the rasped tuber is washed with, kg per kg of tuber.
+wash_water_per_kg = 2.0
+# Share of the tuber starch the works recovers (potato starch works
+# recover most of it; 85 % is a provisional figure).
+recovery = 0.85
+cake_moisture = 0.40
+dried_moisture = 0.13
+# Water the fibre keeps, kg per kg of solids (as the juice pulp, FERM1-1).
+pulp_water_per_kg = 1.5
+dryer_efficiency = 0.5
+
+[press]
+# Water added at the press, kg per kg of root (FERM1-1 extract_juice).
+wash_water_per_kg = 0.3
+# Sucrose mass fraction of the syrup (molasses-like, 50-55 %; Thorpe).
+syrup_sucrose_fraction = 0.55
+# Steam economy of the evaporators: kg of water driven off per unit of
+# latent heat given [simplification: triple effect].
+evaporator_effects = 3.0
+
+[yeast]
+# Water of the pressed yeast cake, mass fraction [provisional]. The cells
+# are the lot's yeast cells (CHO only, FERM1-1).
+pressed_moisture = 0.70
+
+[mash]
+# Malt per kg of grain or dried starch (dry malt 8-15 % of the grain,
+# Wiley 1910 p. 35).
+malt_per_base = 0.10
+# Water of the mash, kg per kg of starch.
+water_per_kg_starch = 4.0
+liquefy_k = 343.15
+rest_k = 328.15
+rest_hours = 3.0
+# Acid saccharification: acid share of the liquid, steam cooking (30-50 psi,
+# 135-148 C, Wiley 1910 p. 22; Rogers 1921), the chalk is stoichiometric.
+acid_fraction = 0.005
+acid_water_per_kg_starch = 3.0
+acid_temperature_k = 413.15
+acid_hours = 1.0
+chalk_excess = 1.0
+# A syrup is brought to this sugar mass fraction before it is fermented.
+syrup_must_sugar_fraction = 0.16
+
+[brew]
+ferment_hours = 72.0
+# Heat to bring the mash (kg x cp) from the ambient to its cooking
+# temperature, over the efficiency of the heater [simplification].
+mash_cp_j_per_kg_k = 3800.0
+ambient_k = 288.15
+heater_efficiency = 0.75
+# Pot still: latent heats of the distillate (J/kg), cp of the beer, its
+# boiling point, efficiency of the steam still.
+ethanol_latent_j_per_kg = 846000.0
+water_latent_j_per_kg = 2257000.0
+beer_cp_j_per_kg_k = 4000.0
+beer_boil_k = 365.15
+still_efficiency = 0.7
+
+[vinegar]
+# Ethanol mass fraction of the liquor and hours the batch stands; the
+# Orleans cask is slow (8-14 days), the Schutzenbach tower fast.
+cask_ethanol_fraction = 0.05
+cask_hours = 336.0
+tower_ethanol_fraction = 0.08
+tower_hours = 48.0
+
+[inspection]
+# Methanol above this mass fraction of a spirit is refused at the shipping
+# inspection [provisional: any measurable wood spirit].
+methanol_limit_fraction = 0.0001
+# Spirit at or under this ethanol mass fraction is not a fire object (BM503
+# p. 86: water 85 wt% or more does not burn).
+fire_ethanol_fraction = 0.15

@@ -223,3 +223,95 @@
 | `works.ferm.hazard.ethanol_fire` / `methanol_adulteration` | 安全警告表示 | TODO：高濃度エタノール在庫の引火危険（ACID2e 防液堤・避雷針）、メタノール混入警報 |
 | `regional_inventory.crop.*` / `ferm_market.*` | 地域作物発注・市場説明 | TODO：気候別の作物供給上限・注文 UI、在来品（醸造酒・伝統酢）との市場説明 |
 | `location_study.*ferm*` | 立地比較画面の項目・注記 | TODO：1 t あたり建設費・原料費（生作物 vs 乾燥デンプン・粗糖）・輸送費比較注記 |
+
+---
+
+## 6. FERM1-2 実装報告（工場・作物供給・市場・安全・立地比較）
+
+方針：`docs/design/ferm1-fermentation.md` 末尾「FERM1-2 の方針」。範囲は中核・経済・惑星・セーブ。画面と確定の文言は FERM1-3。
+
+### 6.1 作ったもの
+
+| 層 | 内容 |
+|---|---|
+| 中核 `fermentation/works.rs` | 倉庫の材料（`Lot`）と実験台の材料（`OrganicLot`）の相互変換、前処理所の 3 方式（麦芽・甘根の搾汁と煮詰め・丸芋のデンプン洗い出し）、蒸留所（仕込み → 糖化 → 発酵 → 酵母の圧搾 → 単式蒸留）、酢の工場（酢づくり菌の酸化、樽式／塔式）、出荷の検査（メタノール）、火災の対象（強い酒精）。どの工程も入口と出口の元素を 1e-9 の相対誤差で照合する。1 日分が実験台の上限（5 t）を超えるときは、同じ大きさの桶（3 t）を並べて数倍する（モデルは比例）。設定は `data/ferm1/works.toml`。 |
+| 経済 `regional/works/ferm.rs` | 工場 3 種（`StarchSugarWorks`「前処理所」・`AlcoholDistillery`「蒸留所」・`VinegarWorks`「酢の工場」）。大きさ・人員・建設費は `data/economy/fermentation-works.toml`。倉庫から作物・麦芽・乾燥デンプン・糖蜜・酒精を取り、不足する分だけ石炭（熱）・川の水・商人の硫酸とチョークを使う。廃棄は 蒸留かす→川、搾りかす・汚泥→土地、発酵ガス・蒸気→大気。硫酸は POLY1c-2.1 と同じく倉庫の分を先に使い、足りない分を商人から買う。 |
+| 経済 `crop_supply.rs` | 作物の地域供給（穂実 `grain`・甘根 `root`・丸芋 `tuber`）。乳の供給と同じ仕組み：地域の気候帯ごとに年の上限と値段の段階、常設の注文（`Command::SetCropOrder`）、毎日の配達（`DayReport.crop_deliveries`）、元帳の行 `LEDGER_CROPS`。 |
+| 市場 | `Ware::Ethanol`（純エタノール）、`Ware::AceticAcid`（純酢酸）、`Ware::PressedYeast`。ECON1b モデル A（`data/economy/fermentation-markets.toml`）。 |
+| 安全 | 蒸留所に防油堤・避雷針（ACID2e の精製所と同じ価格）。倉庫の強い酒精（エタノール 15 質量% 超）が火災の対象（重みは精製所の灯油と同じ。理由は 6.3）。火災・延焼・都市への補償・助言は ACID2e の仕組みを `IncidentKind::Distillery` として使う。出荷の検査：メタノールが 0.01 質量%（`inspection.methanol_limit_fraction`）を超える酒精は売れず、酢の工場も止まる。 |
+| 惑星 | 建設・見積り・設定変更・防油堤・避雷針（`World::build_ferm_works` ほか）、作物の注文と地域の供給の表（`set_crop_order` / `crop_supply_view`）、3 品の売却（`ware_item` / `ware_goods`）、地域間輸送の荷の種類（`network.rs`）、立地比較 2 種（`ferm_site.rs`）。 |
+| セーブ | 新しい項目はすべて `Option` で、無いときは書き出さない。古いセーブのバイト一致は 6.5。 |
+
+### 6.2 コーディネーターから任された判断
+
+1. **圧搾した醸し菌（酵母）の形**：生の湿った塊（水 70%、`pressed_moisture`）として出荷する。乾燥酵母は作らない。出口は小さな市場 `Ware::PressedYeast`（特別発注にはしない）。理由は、蒸留所の副産物に買い手がないと倉庫に溜まり続けるため。値段と需要は [暫定]（出典を読んでいない）。
+2. **酢酸の P₀ 22 銀/kg の扱い**：POLY1c の木材乾留の酢酸と酢の工場の酢酸を **同じ品目 `acetic_acid`・同じ市場 `Ware::AceticAcid`** にした（元の POLY1c に酢酸の市場は無く、倉庫に貯めるだけだったので、新しい市場を作って合流させた）。純酢酸の質量で売る（P₀ 22 銀/kg は 28% 酢酸 20.8・輸入精製酢酸 23.7 の間 [推算]）。市場は最初の木材乾留所または酢の工場で始まる。木材乾留所の酢酸もこの市場で売れるようになる。
+3. **作物ごとの気候の向き不向き [暫定]**：穂実は乾いた半湿潤の平野が最良（上限 1.5 倍・値段 0.85 倍）、湿潤は 1.2 倍、半乾燥は 1.0 倍、乾燥は 0.3 倍、極乾燥は 0.03 倍。甘根は水を要する（湿潤 1.5 倍・乾燥 0.1 倍）。丸芋は最も広い範囲で育つ（湿潤 1.3、半乾燥でも 0.8）。基準の値段は穂実 3.0・甘根 0.85・丸芋 0.95 銀/kg（Wiley 1910・Census 1900 の換算、2.3 節）。年の上限は基準 120/200/200 kg/人・年。気候帯ごとの倍率は出典が無く [暫定]。
+
+### 6.3 判断した点（報告）
+
+- **火災の重み**：エタノールを精製所の「灯油」と同じ重み（1 kg あたり）にした。`refinery_reference_stock_kg`＝50 t を超えると確率が上がり、上限は 5 倍。エタノール蒸気の爆発範囲は 3.28–18.95 vol%（BM503、2.2 節 5）で、灯油より引火しやすい側だが、重みを変える数値の出典は読んでいない [簡略化]。
+- **15 質量%**：BM503 の記載（15 質量%以下は引火対象外）。ビール（約 12 質量%）は火災の対象外で、蒸留した酒精（一回の単式蒸留で約 23 質量%）は対象。
+- **単式蒸留だけ**：蒸留所は 1 回の単式蒸留（「低酒精」）までで、精留塔による 95% 近くへの濃縮は作らない。酢の工場はこの酒精を薄めて使う。
+- **メタノールが酒精に入る経路**：今のゲームには、発酵で酒精にメタノールが入る経路が無い（ペクチンからの微量のメタノールは作っていない）。検査は、外から倉庫に入った酒精（試験ではその注入）で動く。実際に混入する経路は、木精を酒精に混ぜる設計（FERM2 以降）が入ったときに意味を持つ。
+- **作物の輸送**：地域間では、根・塊茎は石炭と同じ荷、穀・麦芽・乾燥デンプン・酵母は袋、糖蜜・酒精は樽として運ぶ（M11 の荷に食品の種類が無いため [簡略化]）。
+- **前処理所の経路の比較**：立地比較「エタノール」は、前処理を要しない「穂実＋酸糖化」の 1 通りだけを比べる（麦芽・デンプン・糖蜜の経路は前処理所が先に要るため、比較に含めていない [簡略化]）。
+
+### 6.4 出典との照らし合わせ（合わせ込んでいない）
+
+| 項目 | ゲームの値 | 出典 | 判定 |
+|---|---|---|---|
+| 麦芽の収量 | 穀 1000 kg から乾麦芽 740–800 kg の範囲（試験の判定幅）。呼吸で失うデンプンは 23% [暫定] | 2.2 節 1：穀 100 kg → 乾燥麦芽 76–78 kg（Wiley 1910） | 範囲内（呼吸損失率 23% はこの収量に合う値として置いた [暫定]。出典に呼吸損失率の記載は読んでいない） |
+| 穀からのエタノール収量 | 穂実（デンプン 65%）20 t → 酒精中の純エタノール 約 5.7 t（**0.287 kg/kg 穀**） | 理論：デンプン 1 kg → グルコース 1.111 kg → エタノール 0.5111 倍＝0.568 kg/kg デンプン → 穀 0.369 kg/kg（2.2 節 3 の 51.11%）。Pasteur の収支は理論の約 95%（2.2 節 3） | ゲームは理論の **78%**。差は、糖化で残るデキストリン、酵母・副生物（Pasteur の約 5%）、蒸留の損失による。実際の蒸留所の収率の出典は読んでいないので、実測との優劣は判定しない（合わせ込んでいない） |
+| ビールの濃さ | 発酵後 11.8 質量% | もろみ最終アルコール濃度は通常 5–12 wt%（2.2 節 3） | 範囲内 |
+| 酒精の濃さ | 約 23 質量%（単式蒸留 1 回、`still_efficiency` 0.7） | 出典は読んでいない。ORG1c の Rayleigh 分留の考え方を単段で使った [簡略化] | 判定しない |
+| 食酢の収量 | 理論 1.304 kg 酢酸/kg エタノール（試験は 1.0–1.304 の範囲）、塔式は 6% 損失 | 2.2 節 4：理論 1.304、塔式の損失 約 6% | 一致 |
+| 建設費・人員 | 蒸留所 60,000 銀/(t/日)、酢 40,000 銀/(t/日) | 2.3 節 | 出典から換算した [推算] |
+| 製造原価 | エタノール 11,434–12,096 銀/t（市場の中心 18,000）、酢酸 10,921 銀/t（22,000） | 市場の P₀（2.3 節） | 原価＜市場価格（利ざやは残る）。値は合わせ込みではない |
+
+### 6.5 確かめたこと
+
+| 項目 | 結果 |
+|---|---|
+| 保存則 | 中核：全バッチの元素照合（1e-9）。経済・惑星：日ごとの works 元素収支とプラネットの質量収支が毎日閉じる（`ferm1_works` 惑星 5 件・経済 4 件・中核 8 件の試験）。 |
+| 決定論 | 同じ初期状態から 2 つの世界を 6 日進めて `save_json` がバイト一致（`ferm_works_save_load_and_replay_identically_and_stay_quick`）。火災の判定は日・シードで決まる乱数。 |
+| 日送りの性能 | 3 工場が動く 1 日（デバッグビルド、世界 2 つ）0.17 秒（上限 5 秒）。 |
+| 立地比較 | エタノール（1 t あたり）：地域 2 で 11,434 銀（穂実 9,412）、地域 3 で 12,096 銀（穂実 10,457）。穂実の値段・石炭・輸送費で順位が変わる。酢酸：蒸留所の酒精を使って 10,921 銀/t。蒸留所が無いと `NoSpiritSource`、気候が穂実を供給できないと `NoCropSupply`。 |
+| 古いセーブのバイト一致 | 6.6 |
+| 全体の検証 | `tools/test-rust.sh`：1582 件＋文書 5 件が通った（失敗 0）。`cargo clippy --workspace --all-targets -- -D warnings` 警告なし。`cargo fmt --all -- --check` 差分なし。Godot `tools/test-godot.sh --only w3`：647 チェック PASS。 |
+
+### 6.6 古いセーブ
+
+- 変更の前（`b417a46`）の worktree を `/dev/shm` に作り、樹脂の鎖（木材乾留所・ホルマリン・フェノール 2 種・フェノール樹脂・カゼイン樹脂、乳の注文）の 8 日目のセーブ A と、さらに 6 日進めたセーブ B を書いた。
+- 現在のビルドで A を読み直して書き出すと、A とバイト列で同じ。そのまま 6 日進めると B とバイト列で同じ（台帳の内容のハッシュも同じで、置き換え不要だった。新しい項目はすべて `Option` で、無いときは書き出さないため）。
+- 一時のテスト・worktree・ターゲットは消した。
+
+### 6.7 FERM1-3 向けの文言キー（すべて TODO。5.3 に追加するもの）
+
+| キー（仮） | 用途 |
+|---|---|
+| `works.name.starch_sugar_works` / `alcohol_distillery` / `vinegar_works` | 工場の名前（方針の仮称：前処理所・蒸留所・酢の工場） |
+| `works.ferm.method.pre.malting` / `sugar_press` / `starch_extraction` | 前処理所の方式（麦芽・搾汁・デンプン洗い出し） |
+| `works.ferm.method.saccharify.malt` / `acid` | 蒸留所の糖化方式 |
+| `works.ferm.method.base.grain` / `dried_starch` / `syrup` | 蒸留所の仕込みの材料 |
+| `works.ferm.strain.brewing_1` / `brewing_2_cold` / `wild_monosaccharide` | 醸し菌の株（1 号・2 号（低温）・野生） |
+| `works.ferm.strain.acetic_slow_cask` / `acetic_fast_tower`、`works.ferm.method.acetic.cask` / `tower` | 酢の工場の株と方式（樽式・塔式） |
+| `works.ferm.safeguard.bund` / `lightning` | 蒸留所の防油堤・避雷針 |
+| `works.ferm.reason.*`（`no_grain` `no_sugar_root` `no_tuber` `no_malt` `no_dried_starch` `no_sugar_syrup` `no_spirit` `methanol_in_spirit` と既存の `no_fuel` `no_water` `no_reagent_funds` `no_reagent_road` `operating_funds` `damaged`） | 止まっている理由 |
+| `works.ferm.limit.*`（`grain` `sugar_root` `tuber` `malt` `dried_starch` `sugar_syrup` `spirit` `methanol_in_spirit` `fuel` `water` `reagent_road` `reagent_funds` `funds`） | 減産の理由 |
+| `works.ferm.row.*` | 日の記録の行（feed_kg・used_kg・coal_kg・water_t・released_kg・reagent_silver・strength・beer_ethanol_fraction） |
+| `works.ferm.released.kiln_gas` / `evaporator_vapour` / `press_pulp` / `dryer_vapour` / `starch_pulp` / `starch_effluent` / `vat_gas` / `stillage` / `saccharification_sludge` / `acetic_gas` | 廃棄の出口の名前 |
+| `works.item.ferm_grain` / `ferm_sugar_root` / `ferm_tuber` / `malt` / `dried_starch` / `sugar_syrup` / `ethanol` / `pressed_yeast` | 倉庫の品目名（酢酸は既存 `acetic_acid`） |
+| `works.refusal.invalid_ferm_rate` / `invalid_ferm_works` / `invalid_ferm_safeguard` / `no_ethanol` / `no_acetic_acid` / `no_pressed_yeast` / `methanol_in_spirit` | 拒否の文 |
+| `incident.kind.distillery` | 事故の施設名（蒸留所） |
+| `ware.ethanol` / `ware.acetic_acid` / `ware.pressed_yeast` | 市場の品目名 |
+| `regional_inventory.crop.*`（`grain` `root` `tuber`、注文・上限・値段・今日の買える量） | 作物の地域注文の画面 |
+| `saved_text.ledger.crops`（現在の仮の元帳の行は `LEDGER_CROPS`＝「作物（穂実・甘根・丸芋）」） | 元帳の行 |
+| `location_study.ethanol` / `location_study.acetic_ferm`、費目 `raw:grain` `raw:sulfuric_acid` `raw:chalk` `raw:ethanol` `transport:ethanol` `transport:acetic_acid` `transport:ferm_grain` `transport:chalk`、未見積り `no_crop_supply` `no_spirit_source` | 立地比較（「エタノール」「酢酸（発酵）」） |
+
+### 6.8 できていないこと・限界
+
+- 画面と確定の文言は FERM1-3（6.7 のキーはすべて TODO。`LEDGER_CROPS` の元帳の行だけ仮の文言「作物（穂実・甘根・丸芋）」を入れてある）。Godot 側は、今ある画面を壊さないよう `ferm: None` を通しただけで、新しい工場の画面は無い。
+- 蒸留所は単式蒸留 1 回まで（強い酒精 95% への精留は無い）。メタノールが酒精に入る経路は、外から倉庫に入った酒精だけ（6.3）。
+- 立地比較「エタノール」は穂実＋酸糖化の経路 1 通りだけ。酢酸（発酵）は蒸留所の酒精の原価（作物・薬品・人員・建設・償却、石炭は含まない）を使う。
+- 圧搾酵母の市場・エタノールの需要（1 kg/人・年）・作物の気候倍率・火災の重みは [暫定]（出典を読んでいない）。

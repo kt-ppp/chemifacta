@@ -1812,6 +1812,88 @@ impl World {
         self.ensure_milk_supply()?;
         Ok(self.economy.set_milk_order(number, kg_per_day)?)
     }
+    /// FERM1-2: a region's standing daily order of a crop (穂実・甘根・丸芋),
+    /// kg/day (0 stops). The region's climate class is the supply's tier.
+    pub fn set_crop_order(
+        &mut self,
+        number: RegionNumber,
+        crop: &str,
+        kg_per_day: f64,
+    ) -> Result<()> {
+        let zone = self.config.slot(number)?.climate_zone.code().to_owned();
+        Ok(self
+            .economy
+            .set_crop_order(number, crop, kg_per_day, &zone)?)
+    }
+    /// FERM1-2: a region's crop supply as the order panel reads it.
+    pub fn crop_supply_view(
+        &self,
+        number: RegionNumber,
+    ) -> Result<Option<chemifacta_economy::CropRegionView>> {
+        let zone = self.config.slot(number)?.climate_zone.code().to_owned();
+        Ok(self.economy.crop_supply_view(number, Some(&zone))?)
+    }
+    /// FERM1-2: the estimate of a fermentation works.
+    pub fn quote_ferm_works(
+        &self,
+        number: RegionNumber,
+        kind: chemifacta_economy::regional::works::WorksKind,
+        position: Position,
+        grams_per_day: u64,
+        state: chemifacta_economy::regional::works::FermState,
+    ) -> Result<WorksQuote> {
+        self.factory_allowed(number)?;
+        let region = self.region(number)?;
+        Ok(region
+            .industry
+            .quote_ferm_works(&self.economy, kind, position, grams_per_day, state)?)
+    }
+    /// FERM1-2: build a fermentation works (the pre-treatment works, the
+    /// distillery or the vinegar works). The ethanol, pressed yeast and acetic
+    /// acid markets start with the first of their works.
+    pub fn build_ferm_works(
+        &mut self,
+        number: RegionNumber,
+        kind: chemifacta_economy::regional::works::WorksKind,
+        position: Position,
+        grams_per_day: u64,
+        state: chemifacta_economy::regional::works::FermState,
+    ) -> Result<u64> {
+        self.quote_ferm_works(number, kind, position, grams_per_day, state)?;
+        self.with_region(number, |region, industry, economy| {
+            Ok(industry.build_ferm_works_in(
+                region,
+                kind,
+                position,
+                grams_per_day,
+                state,
+                economy,
+                ledger_region(number),
+            )?)
+        })
+    }
+    /// FERM1-2: a fermentation works' method and strains (from the next day).
+    pub fn set_ferm_works(
+        &mut self,
+        number: RegionNumber,
+        works: u64,
+        setting: chemifacta_economy::regional::works::FermState,
+    ) -> Result<()> {
+        self.with_region(number, |_, industry, _| {
+            Ok(industry.set_ferm_works(works, setting)?)
+        })
+    }
+    /// FERM1-2: a distillery's bund / lightning conductor (ACID2e's prices).
+    pub fn add_distillery_bund(&mut self, number: RegionNumber, works: u64) -> Result<u64> {
+        self.with_region(number, |_, industry, economy| {
+            Ok(industry.add_distillery_bund(works, economy, ledger_region(number))?)
+        })
+    }
+    pub fn add_distillery_lightning(&mut self, number: RegionNumber, works: u64) -> Result<u64> {
+        self.with_region(number, |_, industry, economy| {
+            Ok(industry.add_distillery_lightning(works, economy, ledger_region(number))?)
+        })
+    }
     /// POLY1c-2: the estimate of a resin works.
     pub fn quote_resin_works(
         &self,
@@ -2547,6 +2629,15 @@ impl World {
                 chemifacta_economy::Ware::CaseinPlastic => {
                     industry.take_item_for_sale(item, WorksRefusal::NoCaseinPlastic)?;
                 }
+                chemifacta_economy::Ware::Ethanol => {
+                    industry.take_item_for_sale(item, WorksRefusal::NoEthanol)?;
+                }
+                chemifacta_economy::Ware::AceticAcid => {
+                    industry.take_item_for_sale(item, WorksRefusal::NoAceticAcid)?;
+                }
+                chemifacta_economy::Ware::PressedYeast => {
+                    industry.take_item_for_sale(item, WorksRefusal::NoPressedYeast)?;
+                }
             }
             Ok(sale)
         })
@@ -3166,6 +3257,13 @@ impl World {
             )?;
         }
         let today = self.economy.day();
+        for d in &economy.crop_deliveries {
+            self.regions
+                .get_mut(&d.region)
+                .ok_or(PlanetError::Missing("crop region"))?
+                .industry
+                .receive_crop(&d.crop, d.micrograms, today)?;
+        }
         for d in &economy.milk_deliveries {
             self.regions
                 .get_mut(&d.region)
@@ -3655,6 +3753,9 @@ fn ware_item(ware: chemifacta_economy::Ware) -> &'static str {
         chemifacta_economy::Ware::Ebonite => works::EBONITE,
         chemifacta_economy::Ware::PhenolicResin => works::PHENOLIC_RESIN,
         chemifacta_economy::Ware::CaseinPlastic => works::CASEIN_PLASTIC,
+        chemifacta_economy::Ware::Ethanol => works::ETHANOL,
+        chemifacta_economy::Ware::AceticAcid => works::ACETIC_ACID,
+        chemifacta_economy::Ware::PressedYeast => works::PRESSED_YEAST,
     }
 }
 
@@ -3722,6 +3823,22 @@ fn ware_goods(
         ),
         chemifacta_economy::Ware::CaseinPlastic => (
             held(industry, item, WorksRefusal::NoCaseinPlastic)?,
+            Default::default(),
+        ),
+        // FERM1-2: the spirit is sold by its ethanol; wood spirit in it is
+        // refused at the shipping inspection. The vinegar and the wood acid
+        // are one item, sold by the pure acid.
+        chemifacta_economy::Ware::Ethanol => {
+            held(industry, item, WorksRefusal::NoEthanol)?;
+            industry.inspect_ethanol_stock()?;
+            (industry.ethanol_pure_kg()?, Default::default())
+        }
+        chemifacta_economy::Ware::AceticAcid => {
+            held(industry, item, WorksRefusal::NoAceticAcid)?;
+            (industry.acetic_pure_kg()?, Default::default())
+        }
+        chemifacta_economy::Ware::PressedYeast => (
+            held(industry, item, WorksRefusal::NoPressedYeast)?,
             Default::default(),
         ),
     })

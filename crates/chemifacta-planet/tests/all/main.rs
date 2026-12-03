@@ -10,6 +10,7 @@ mod econ2b;
 mod elec2d_works;
 mod fat1d_soapworks;
 mod fat1e_recovery;
+mod ferm1_works;
 mod hp1d_ammonia;
 mod hp1e2_nitric;
 mod hp1f2_coke_oven_ammonia;

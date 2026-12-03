@@ -165,6 +165,16 @@ pub(crate) struct MarketState {
     pub(crate) phenolic_resin: Option<crate::ceramics_market::WareMarkets>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) casein_plastic: Option<crate::ceramics_market::WareMarkets>,
+    /// FERM1-2: ethanol, acetic acid and pressed yeast (absent until a save's
+    /// first fermentation works), and the regional crop supply.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) ethanol: Option<crate::ceramics_market::WareMarkets>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) acetic_acid: Option<crate::ceramics_market::WareMarkets>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) pressed_yeast: Option<crate::ceramics_market::WareMarkets>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) crop_supply: Option<crate::crop_supply::CropSupplyMarkets>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) milk_supply: Option<crate::milk_supply::MilkSupplyMarkets>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -215,6 +225,10 @@ impl MarketState {
             rubber_import: None,
             phenolic_resin: None,
             casein_plastic: None,
+            ethanol: None,
+            acetic_acid: None,
+            pressed_yeast: None,
+            crop_supply: None,
             milk_supply: None,
             fertilizer: settings.fertilizer.as_ref().map(|f| {
                 crate::fertilizer_market::new_home(settings.default_population, f)
