@@ -1,7 +1,6 @@
 # MET2b-1: the copper fire-refining hearth (docs/process/MET2.md 14). Entries are marked
-#   [JANAF]  read from NIST-JANAF Thermochemical Tables (Chase 1998), table ids given;
-#            values are the printed rows, not smoothed. Redistribution terms of NIST SRD 13
-#            were not checked beyond citing the source (flag for the coordinator).
+#   [USGS B2131]  Robie & Hemingway (1995), USGS Bulletin 2131, the printed rows (MET1a
+#            decision 5: the pure phases come from this bulletin). NIST-JANAF is not used.
 #   [historical] read from Levy 1912 / Peters / Ulke 1903 (only a direction or a range).
 #   [provisional] a value chosen for the model, with the reason given; none is fitted to a
 #            historical number.
@@ -9,7 +8,7 @@ schema_version = 1
 classification = "provisional"
 
 [validity]
-# Hearth temperature range, K: the two JANAF rows (1400 and 1500 K) are interpolated, never
+# Hearth temperature range, K: the two printed rows (1400 and 1500 K) are interpolated, never
 # extrapolated. Fire refining runs near 1473 K (1200 C) [historical, Levy 1912 IX, Peters].
 minimum_k = 1400.0
 maximum_k = 1500.0
@@ -21,28 +20,38 @@ max_run_s = 28800.0
 max_charge_kg = 100.0
 
 [thermo]
-# Rows at 1400 and 1500 K. Formation enthalpy and Gibbs energy, kJ/mol, from the elements in
-# their stable states at T (liquid copper, liquid lead, solid or liquid iron).
+# Rows at 1400 and 1500 K, inside the printed ranges of the bulletin rows used here.
+# Formation enthalpy and Gibbs energy, kJ/mol, from the elements in their stable states at T.
 t_k = [1400.0, 1500.0]
-# [JANAF] Cu2O(cr,l), table Cu-021. The 1500 K row is still the crystal (it melts near 1508 K).
-cu2o_df_h_kj = [-191.165, -190.132]
-cu2o_df_g_kj = [-66.321, -57.438]
-# [JANAF] FeO(cr,l), table Fe-020 (stoichiometric FeO; below its 1650 K melting point the
-# crystal is taken as the pure-oxide reference of the slag [simplification]).
-feo_df_h_kj = [-269.361, -268.484]
-feo_df_g_kj = [-181.649, -175.415]
-# [JANAF] PbO(cr,l), table O-008 (liquid above 1159 K).
-pbo_df_h_kj = [-185.918, -184.103]
-pbo_df_g_kj = [-86.183, -79.123]
-# [JANAF] Cu(cr,l), table Cu-004: H(T) - H(298.15 K), kJ/mol (melting included).
-cu_increment_kj = [44.177, 47.462]
+# [USGS B2131] Cuprite, Cu2O, cubic crystals 298.15 to 1509 K, printed p.189 (PDF p.195).
+cu2o_df_h_kj = [-191.0, -189.4]
+cu2o_df_g_kj = [-66.2, -57.4]
+# [USGS B2131] Ferrous oxide (fictive, stoichiometric FeO), crystals 298.15 to 1800 K,
+# printed p.191 (PDF p.197). The nonstoichiometric wustite Fe0.947O (p.190) is not used: the
+# model's slag oxide is the stoichiometric FeO. The crystal is taken as the pure-oxide
+# reference of the slag [simplification].
+feo_df_h_kj = [-273.3, -273.0]
+feo_df_g_kj = [-179.0, -172.3]
+# [USGS B2131] Copper, face-centred cubic to 1357.8 K and liquid above, printed p.85
+# (PDF p.91). H(T) - H(298.15 K) = T x printed (HT-H298)/T, which is 31.55 at 1400 K and
+# 31.63 at 1500 K. The melting enthalpy (13.14 kJ/mol) is included.
+cu_increment_kj = [44.17, 47.445]
+# PbO (litharge) has no printed row at 1400 K or 1500 K: the bulletin gives it to 1000 K only
+# (printed p.208, PDF p.214). It is not extrapolated: no heat of PbO is counted at the hearth
+# temperature (its amount is reported as unmodelled oxide).
 
 [exchange]
-# Gibbs energy of  M + nu Cu2O -> MOnu(slag) + 2 nu Cu  at the hearth, kJ per mol M. Fe and Pb are
-# computed from the JANAF rows above. No JANAF table exists for NiO, As2O3 or Sb2O3, and no
-# source was read for them, so the three values below are [provisional] (unconfirmed): they set
-# only the order the historical books give (iron and lead go readily, antimony and arsenic less
-# so, nickel hardly at all: Levy 1912 IX, Ulke 1903 p.26, 148). Not temperature dependent.
+# Gibbs energy of  M + nu Cu2O -> MOnu(slag) + 2 nu Cu  at the hearth, kJ per mol M. Fe is computed
+# from the bulletin rows above (FeO minus Cu2O, interpolated).
+# Pb: the only in-range point of the bulletin is 1000 K (PbO -119.0, Cu2O -95.5 kJ/mol, both
+# printed), so dG = -23.5 kJ/mol is applied as a constant at the hearth. This is an unconfirmed
+# assumption [provisional, unconfirmed]: nothing is read at 1400 K or 1500 K and the
+# temperature dependence is ignored.
+lead_dg_kj = -23.5
+# No bulletin row exists for NiO, As2O3 or Sb2O3 and no source was read for them, so these
+# three are [provisional] (unconfirmed): they set only the order the historical books give
+# (iron and lead go readily, antimony and arsenic less so, nickel hardly at all: Levy 1912 IX,
+# Ulke 1903 p.26, 148). Not temperature dependent.
 nickel_dg_kj = -10.0
 arsenic_dg_kj = -18.0
 antimony_dg_kj = -25.0

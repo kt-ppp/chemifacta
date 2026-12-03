@@ -12,7 +12,8 @@
 //!   in the metal.
 //! - Exchange equilibria `M + nu Cu2O = MOnu + 2 nu Cu`, `K = exp(-dG/RT)`,
 //!   `x(MOnu, slag) = K a(Cu2O)^nu x(M, metal)`. dG of Fe and Pb from the
-//!   NIST-JANAF rows; of Ni, As, Sb [provisional].
+//!   USGS Bulletin 2131 rows; of Pb (no row at the hearth temperature, a
+//!   constant [provisional]) and Ni, As, Sb [provisional].
 //! - The oxygen of the bath fixes `a(Cu2O)`: the total oxygen held in the
 //!   condensed phases (less that of SiO2 and P2O5, which always oxidise) is
 //!   a monotone function of `a`, solved by bisection. Oxygen beyond the
@@ -146,10 +147,10 @@ pub struct RunReport {
     /// Vapour that left, mol by formula (As2O3, Sb2O3); its oxygen is counted.
     pub gas_mol: BTreeMap<String, f64>,
     /// Heat released by the changes of the condensed phases whose formation
-    /// enthalpy is held (Cu2O, FeO, PbO), J.
+    /// enthalpy is held (Cu2O, FeO), J.
     pub heat_released_j: f64,
-    /// Oxide formed whose formation enthalpy is not held (NiO, AsO1.5, SbO1.5,
-    /// SiO2, P2O5), mol of oxide units now in the hearth [unmodelled].
+    /// Oxide formed whose formation enthalpy is not held (PbO, NiO, AsO1.5,
+    /// SbO1.5, SiO2, P2O5), mol of oxide units now in the hearth [unmodelled].
     pub unmodelled_oxide_mol: f64,
 }
 
@@ -207,12 +208,11 @@ fn constants(t: f64, p: &Params) -> [f64; 5] {
     let th = &p.thermo;
     let rt = R * t;
     let dg_fe = th.at(th.feo_df_g_kj, t) - th.at(th.cu2o_df_g_kj, t);
-    let dg_pb = th.at(th.pbo_df_g_kj, t) - th.at(th.cu2o_df_g_kj, t);
     let ex = &p.exchange;
     [
         dg_fe,
         ex.nickel_dg_kj,
-        dg_pb,
+        ex.lead_dg_kj,
         ex.arsenic_dg_kj,
         ex.antimony_dg_kj,
     ]
@@ -438,10 +438,7 @@ impl FireHearth {
         let t = self.temperature_k;
         let h_cu2o = th.at(th.cu2o_df_h_kj, t) * 1000.0;
         let h_feo = th.at(th.feo_df_h_kj, t) * 1000.0;
-        let h_pbo = th.at(th.pbo_df_h_kj, t) * 1000.0;
-        Ok((part.cu2o_metal + part.cu2o_slag) * h_cu2o
-            + part.imp_slag[Imp::Fe.index()] * h_feo
-            + part.imp_slag[Imp::Pb.index()] * h_pbo)
+        Ok((part.cu2o_metal + part.cu2o_slag) * h_cu2o + part.imp_slag[Imp::Fe.index()] * h_feo)
     }
 
     fn unmodelled_oxide_mol(&self) -> f64 {
@@ -449,6 +446,7 @@ impl FireHearth {
         p.imp_slag[Imp::Ni.index()]
             + p.imp_slag[Imp::As.index()]
             + p.imp_slag[Imp::Sb.index()]
+            + p.imp_slag[Imp::Pb.index()]
             + p.sio2
             + p.p2o5
     }

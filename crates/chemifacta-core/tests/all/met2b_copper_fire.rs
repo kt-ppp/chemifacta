@@ -74,6 +74,20 @@ fn data_loads_and_the_hearth_range_is_inside_the_printed_rows() {
     assert!(p.thermo.t_k[0] <= p.validity.minimum_k && p.validity.maximum_k <= p.thermo.t_k[1]);
 }
 
+/// The printed USGS Bulletin 2131 rows the model uses, at 1400 and 1500 K (copper:
+/// T x printed (HT-H298)/T; cuprite and FeO: the printed columns).
+#[test]
+fn the_held_rows_are_the_printed_usgs_values() {
+    let p = params().unwrap();
+    let th = &p.thermo;
+    assert_eq!(th.t_k, [1400.0, 1500.0]);
+    assert_eq!(th.cu2o_df_g_kj, [-66.2, -57.4]);
+    assert_eq!(th.feo_df_g_kj, [-179.0, -172.3]);
+    assert_eq!(th.cu_increment_kj, [44.17, 47.445]);
+    // Lead has no row at the hearth temperature: one provisional constant from 1000 K.
+    assert_eq!(p.exchange.lead_dg_kj, -119.0 - (-95.5));
+}
+
 #[test]
 fn charge_closes_the_elements_with_the_air_and_the_gas() {
     let e = elements();
@@ -140,17 +154,14 @@ fn a_blow_conserves_elements_and_the_heat_is_the_held_formation_enthalpy() {
     let part = h.partition();
     let h_cu2o = th.at(th.cu2o_df_h_kj, T) * 1000.0;
     let h_feo = th.at(th.feo_df_h_kj, T) * 1000.0;
-    let h_pbo = th.at(th.pbo_df_h_kj, T) * 1000.0;
-    let held = (part.cu2o_metal + part.cu2o_slag) * h_cu2o
-        + part.imp_slag[0] * h_feo
-        + part.imp_slag[2] * h_pbo;
+    // PbO is not held (no in-range row): its heat is not counted.
+    let held = (part.cu2o_metal + part.cu2o_slag) * h_cu2o + part.imp_slag[0] * h_feo;
     assert!(r.heat_released_j > 0.0);
     // The hearth started with no oxide held at all in this charge besides what the
     // blister's Cu2O brought; compare against the difference to that start.
     let start = charged(&e);
     let sp = start.partition();
-    let held0 =
-        (sp.cu2o_metal + sp.cu2o_slag) * h_cu2o + sp.imp_slag[0] * h_feo + sp.imp_slag[2] * h_pbo;
+    let held0 = (sp.cu2o_metal + sp.cu2o_slag) * h_cu2o + sp.imp_slag[0] * h_feo;
     assert!((r.heat_released_j - (held0 - held)).abs() <= 1e-6 * held.abs().max(1.0));
 }
 

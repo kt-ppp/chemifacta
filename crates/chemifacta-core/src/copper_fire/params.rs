@@ -35,7 +35,7 @@ pub struct Validity {
     pub max_charge_kg: f64,
 }
 
-/// Printed rows at `t_k[0]` and `t_k[1]`.
+/// Printed rows at `t_k[0]` and `t_k[1]` (USGS Bulletin 2131).
 #[derive(Debug, Clone, Copy, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Thermo {
@@ -44,8 +44,6 @@ pub struct Thermo {
     pub cu2o_df_g_kj: [f64; 2],
     pub feo_df_h_kj: [f64; 2],
     pub feo_df_g_kj: [f64; 2],
-    pub pbo_df_h_kj: [f64; 2],
-    pub pbo_df_g_kj: [f64; 2],
     pub cu_increment_kj: [f64; 2],
 }
 
@@ -60,6 +58,7 @@ impl Thermo {
 #[derive(Debug, Clone, Copy, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Exchange {
+    pub lead_dg_kj: f64,
     pub nickel_dg_kj: f64,
     pub arsenic_dg_kj: f64,
     pub antimony_dg_kj: f64,
