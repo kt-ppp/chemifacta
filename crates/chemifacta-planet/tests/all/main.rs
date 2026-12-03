@@ -28,6 +28,7 @@ mod pet1d_refinery;
 mod pet1e_cracking;
 mod petroleum;
 mod poly1c2_resin;
+mod poly1d2_cellulose;
 mod poly1e_rubber;
 mod regions_w1_2;
 #[path = "../support/mod.rs"]

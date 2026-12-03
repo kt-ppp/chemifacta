@@ -261,26 +261,99 @@
 
 ---
 
-## 4. 要る画面の文言の一覧（`TODO`・設計未確定のため仮文言は作らない）
+## 4. 要る画面の文言の鍵の一覧（`TODO`・設計未確定のため仮文言は作らない）
 
-コーディネーターからの回答時に文言を決定できるよう、既存キー構造（`game/text/ja.csv`）に合わせて必要な一覧を示す（実装時に `POLY1d-3` で投入。未確定の日本語本文はここで確定させず内容のみ記載）。
+コーディネーターからの回答時に文言を決定できるよう、`POLY1d-1`・`POLY1d-2` で確定した Rust 側の列挙型・品目・事故・拒否コードおよび既存の `game/text/ja.csv` 命名規則に合わせて、必要なキーの一覧を示す（実装・本訳は `POLY1d-3` で投入。未確定の日本語本文はここで確定させず内容のみ記載）。
 
 1. **実験画面（`polymer_panel.tab.regenerated_cellulose`・`rayon_panel.*`）**
-   - タブ見出し：`TODO`（再生セルロースタブ名）
-   - 操作名（`rayon_panel.op.*`）：`TODO`（亜硫酸パルプ化、ソーダパルプ化、アルカリ精製・漂白、CS2製造〔レトルト／電気〕、マーセル化・老成、キサントゲン化、溶解・熟成、酸浴紡糸〔レーヨン〕、製膜＋グリセリン浴〔セロハン〕、銅アンモニア溶解・漏斗延伸紡糸、各種試験〔粘度・塩価、乾湿引張と伸び、比重、濃硫酸呈色、Ca(SCN)2鑑別、燃焼〕）
-   - 入力欄ラベル・選択肢（`rayon_panel.input.*`）：`TODO`（樹種選択、NaOH濃度%、老成温度℃・日数、CS2配合%、熟成温度℃・時間、グリセリン浴有無・濃度%、銅・アンモニア比、試験条件〔乾燥／湿潤〕）
-   - 見た目・結果・測定値の読み（`rayon_panel.look.*`, `rayon_panel.read.*`）：`TODO`（白・褐色のパルプシート、橙色のキサントゲン酸塊、琥珀の粘いビスコース、ゲル化凝固塊、青い銅アンモニア液、光沢ある糸、透明で脆い膜／しなやかな透明膜、比重・乾湿強さ g/d・伸び %・収率 %・DS・呈色結果）
-   - 断り・注意・予測（`rayon_panel.refusal.*`, `rayon_panel.note.*`, `rayon_panel.predict_*`）：`TODO`（過熟成ゲル化、乾燥温度・水質異常、木種不適、CS2の発火・爆発性と神経毒性警告、銅回収の注記、湿潤強さ低下の予測・実測説明、実験範囲外の断り）
-   - 研究ノート記録文（`saved_text.rayon.*`）：`TODO`
+   - タブ：`polymer_panel.tab.regenerated_cellulose` = `TODO`（再生セルロースタブ名）
+   - 操作名（`rayon_panel.op.*`）：`cook_sulfite`, `cook_soda`, `purify_pulp`, `make_cs2_retort`, `make_cs2_electric`, `steep_and_age`, `xanthate`, `dissolve_and_ripen`, `spin_viscose_rayon`, `cast_cellophane`, `prepare_cuprammonium`, `spin_cuprammonium`, `test_properties` (`TODO`)
+   - 入力・設定ラベル（`rayon_panel.input.*`）：`wood_lot`, `sulfite_acid`, `limestone`, `naoh_wt_pct`, `steep_temp_c`, `aging_hours`, `cs2_charge_pct`, `ripen_hours`, `glycerin_bath`, `wash_temp_c`, `extra_recovery_vats`, `stretch_pct`, `wet_test` (`TODO`)
+   - 見た目・結果・測定値（`rayon_panel.look.*`, `rayon_panel.read.*`）：パルプ色・粘調ビスコース・ゲル凝固・青色銅アンモニア液・光沢糸・透明膜・比重・乾湿強さ（g/d）・伸び・DS・H2SO4/Ca(SCN)2/燃焼鑑別結果 (`TODO`)
+   - 断り・警告・予測（`rayon_panel.refusal.*`, `rayon_panel.note.*`, `rayon_panel.predict.*`）：木種不明（`wood_kind`）、過熟成ゲル化、温度・圧力範囲外、`CS2` の爆発範囲（1.25–50 vol%）・低い引火点（-30 ℃）・自己発火点（100 ℃）・水より重い密度（1.26）と神経毒性警告、銅・アンモニア回収が研究ではなく設備・温度依存である説明 (`TODO`)
+   - 研究ノート（`saved_text.rayon.*`）：`TODO`
 
-2. **工場と倉庫・品目（`works.*`, `item.*`）**
-   - 工場名・説明（`works.pulp_mill.*`, `works.cs2_works.*`, `works.viscose_works.*`, `works.cuprammonium_works.*`）：`TODO`（名前・説明・方法選択肢・設定行・生産/消費行・停止理由・減産理由〔木材・硫黄・苛性ソーダ・CS2・水・資金等〕）
-   - 地図上の印（`works.map_mark.*`）：同梱フォントで既存と重複しない 1 文字（`POLY1d-2`/`3` で確認）
-   - 新規品目名（`item.*`）：`TODO`（溶解パルプ、二硫化炭素、再生セルロース繊維〔レーヨン〕、透明セルロース膜〔セロハン〕 等）
+2. **工場（`WorksKind`）・詳細表示・停止／拒否理由**
+   - 工場名・概要・地図凡例：`works.kind.pulp_mill`, `works.kind.carbon_disulfide_works`, `works.kind.viscose_works`, `works.kind.cuprammonium_works`, `works.desc.*`, `works.legend`（既存記号 `△□◆▲◎▽○◁▷☆❖◩■▤▦▼✚◐★` と重ならない 4 記号を同梱フォントで選定）(`TODO`)
+   - 建設・設定フォーム：
+     - `works.pulp_mill.method.sulfite`, `works.pulp_mill.method.soda`, `works.pulp_mill.dissolving`, `works.pulp_mill.unbleached` (`TODO`)
+     - `works.cs2_works.route.retort`, `works.cs2_works.route.electric_furnace` (`TODO`)
+     - `works.viscose_works.product.rayon`, `works.viscose_works.product.cellophane` (`TODO`)
+     - `works.cuprammonium_works.extra_recovery_vats`, `works.cuprammonium_works.wash_temp_c`, `works.cuprammonium_works.recovery_summary`（Cu / NH3 回収率表示）(`TODO`)
+   - 停止・減産理由（`WorksReason` / `CelluloseLimit`）：
+     - `works.reason.no_charcoal`, `works.reason.no_dissolving_pulp`, `works.reason.no_carbon_disulfide`, `works.reason.wood_kind_unknown`（既存 `no_material`, `no_power`, `no_fuel`, `no_water`, `no_reagent_road`, `no_reagent_funds`, `operating_funds`, `damaged` は再利用可能）(`TODO`)
+   - 建設・設定拒否（`WorksRefusal`）：
+     - `works.refusal.invalid_cellulose_rate`, `works.refusal.invalid_cellulose_works`, `works.refusal.invalid_cellulose_conditions`, `works.refusal.invalid_cellulose_safeguard`, `works.refusal.no_rayon_fiber`, `works.refusal.no_cellophane` (`TODO`)
 
-3. **安全・事故（`ACID2e` 連携：`incident.*`, `incident_log.*`, `planet.notice.incident_*`）**
-   - 施設種別名・原因・対策提案・通知文：`TODO`（CS2 工場／貯蔵槽での火災・爆発・蒸気漏洩通知、水封貯蔵・換気隔離・非火花設備・避雷針の提案文、統計設定確率の注記）
+3. **倉庫・品目・市場**
+   - 倉庫品目（`item.*`）：`item.unbleached_pulp`, `item.dissolving_pulp`, `item.carbon_disulfide`, `item.rayon_fiber`, `item.cellophane` (`TODO`：研究画面では仮称または外観記述、台帳名称確定後は正規名)
+   - 市場名・在来帯（`Ware::RayonFiber`, `Ware::Cellophane`, `regional_inventory.*`）：
+     - `ware.rayon_fiber`, `ware.cellophane` (`TODO`)
+     - `market.incumbent.fine_plant_fiber`（精製された植物の長繊維）, `market.incumbent.lustrous_long_filament`（高値の光沢ある長繊維 ※地球種名「絹」「蚕」不使用）, `market.incumbent.waxed_paper_membrane_and_foil`（蠟引き紙と高級包装膜箔）(`TODO`)
 
-4. **市場・立地比較（`regional_inventory.*_market.*`, `location_study.rayon.*`）**
-   - 市場名・在来生産者の見出し・注記（決定 5 に従う架空植物/動物繊維名）：`TODO`
-   - 立地比較の見出し・製法別名・見積不能メッセージ・内訳行：`TODO`
+4. **安全・事故（`ACID2e` 連携）**
+   - 施設種別：`incident.kind.cs2_works` (`TODO`)
+   - 安全対策・設置ボタン：`works.cs2_works.safeguard.water_seal_tank`（水封貯蔵槽）, `works.cs2_works.safeguard.ventilation_isolation`（換気・火気隔離）, `works.cs2_works.safeguard.lightning_conductor`（避雷針）(`TODO`)
+   - 対策提案：`incident.advice.water_seal_tank`, `incident.advice.ventilation_isolation`（既存 `lightning_conductor`, `reduce_stock` は再利用）(`TODO`)
+   - 通知・記録：`incident_log.cs2_works.summary`, `planet.notice.incident_cs2_works` (`TODO`)
+
+5. **立地比較（`location_study`）**
+   - 製法選択肢：`location_study.cellulose.viscose_sulfite`, `location_study.cellulose.viscose_soda`, `location_study.cellulose.cuprammonium_plain`, `location_study.cellulose.cuprammonium_vats` (`TODO`)
+   - 見積不能／地点不足：`location_study.cellulose.unestimated.no_wood`, `location_study.cellulose.unestimated.no_coal`, `location_study.cellulose.shortage.river_water`, `location_study.cellulose.shortage.road`, `location_study.cellulose.shortage.no_place` (`TODO`)
+   - 原価内訳・電源表示：`location_study.cost.water_treatment`, `location_study.cellulose.uses_water_wheel`, `location_study.cellulose.cs2_route` (`TODO`)
+
+---
+
+## 5. `POLY1d-2` 実装・照合・検証の記録（2026-12-03）
+
+### 5.1 実装した構成（`core` / `economy` / `planet` / `data`）
+
+1. **`chemifacta-core::cellulose::works`**（[works.rs](../../crates/chemifacta-core/src/cellulose/works.rs)・[data/poly1d/cellulose-works.toml](../../data/poly1d/cellulose-works.toml)）
+   - パルプ工場（亜硫酸法・ソーダ法、未漂白／溶解パルプ切替、黒液アルカリ 90% 回収 `[史料: WM20/USDA80]`）、`CS2` 工場（炭化炉レトルト・電気炉）、ビスコース工場（レーヨン・セロハン＋グリセリン浴）、銅アンモニア工場（追加回収槽 `extra_recovery_vats` と洗浄温度のみによる Cu/NH3 回収、研究解放なし `[採用方針]`）。
+   - 投入された木材・木炭の `ash_components`（`Chemical` 酸化物＋残余灰 `WOOD_ASH_REMAINDER_RECORD`）を取り込み時に一旦無機灰質量へまとめ、工程後に元の酸化物成分ごと廃液・残渣へ戻すことで、全元素・未同定物質ともに `1e-9` 以内で厳密保存する。
+2. **`chemifacta-economy`**（[cellulose.rs](../../crates/chemifacta-economy/src/regional/works/cellulose.rs)・[explosives.rs](../../crates/chemifacta-economy/src/regional/works/explosives.rs)・[resin_own.rs](../../crates/chemifacta-economy/src/regional/works/resin_own.rs)・[data/economy/cellulose-works.toml](../../data/economy/cellulose-works.toml)・[data/economy/cellulose-market.toml](../../data/economy/cellulose-market.toml)）
+   - 薬品は自前倉庫（鉛室硫酸・苛性ソーダ/苛性液・ソーダ灰＋生石灰苛性化・堆積硫黄・石灰石・さらし粉・液体アンモニア・グリセリン）を優先消費し、不足分のみ都市商人から購入する（`POLY1c-2.1` と同じ方針）。
+   - 木材は `WOOD_CONIFER` / `WOOD_BROADLEAF` を樹種に応じて選び、樹種不明の混合材のみが残る場合は `WorksReason::WoodKindUnknown` で停止する。
+   - **用水量のスケール整理 `[簡略化/暫定]`**：当初 `USGS WSP 1330-D` の総通水量（溶解パルプ `800 L/kg`・ビスコース `920 L/kg`・10 t/日規模）をそのまま河川取水量としたところ、半乾燥の第1地域の最大河川流量（約 `69–70 t/日`）を超過して運転不能になった。そのため、`data/economy/cellulose-works.toml` は白水循環・密閉浴冷却を前提とした **正味淡水補給量**（未漂白 `20`・溶解 `30`・`CS2` `10`・ビスコース `60`・銅アンモニア `220 kg/kg`）および標準規模（パルプ `500 kg/日`・`CS2` `250 kg/日`・紡糸 `200 kg/日`）として定義し、総通水量との差を同ファイルに明記した。
+   - **`CS2` の安全と `ACID2e` 事故**：`IncidentKind::Cs2Works` を追加。防護策は `water_seal_tank`（水封貯蔵槽）・`ventilation_isolation`（換気隔離）・`lightning_conductor`（避雷針）。事故時は在庫に比例した確率で発生し、`CS2 + 3 O2 -> CO2 + 2 SO2` の燃焼排出を大気へ、未燃焼分を土壌へ放出して元素・質量を保存し、復旧と助言更新（`outstanding_advice`）を行う。
+   - **市場**：`Ware::RayonFiber`（最初の紡糸工場建設時に開市、二帯在来品 `[暫定]`）・`Ware::Cellophane`（最初のビスコース工場建設時に開市 `[暫定]`）。
+3. **`chemifacta-planet`**（[cellulose_site.rs](../../crates/chemifacta-planet/src/cellulose_site.rs)・[world.rs](../../crates/chemifacta-planet/src/world.rs)・[network.rs](../../crates/chemifacta-planet/src/network.rs)）
+   - 地域間輸送品目・貨物規則、施設見積・建設・設定・安全投資 API、および地域別立地比較 `compare_cellulose_sites`（針葉樹＋硫黄／広葉樹＋ソーダ／水量豊富な地域の銅アンモニア＋水車・蒸気電源自動比較）を実装。
+
+---
+
+### 5.2 史料との照らし合わせ表（合わせ込みは行わない）
+
+| 項目 | 史料値（出典） | 本実装の実測・計算値 | 備考・差異の要因 |
+|---|---|---|---|
+| 針葉樹・亜硫酸未漂白パルプ乾燥収率 | `43–47 %`（`USDA Bull. 620`, Table 31） | 目標 1,000 kg 設計で範囲 `[0.43, 0.47]` 内（検証済） | `core` 試験で厳密検証 |
+| 広葉樹・ソーダ未漂白パルプ乾燥収率 | `46–55 %`（`USDA Bull. 80`） | 範囲 `[0.46, 0.55]` 内、黒液アルカリ回収 `90 %`（`WM20` `88–92 %`） | `core` 試験で厳密検証 |
+| 二硫化炭素 `S` 収率・`C` 効率 | レトルト `82 %` / 電炉 `~90 %`（`Thorpe 1912`, `CM29`） | レトルト `0.82 / 0.78`、電炉 `0.90 / 0.88`（1 kg 単位保存） | 電気炉は `PowerPool`（水車/蒸気）を直接駆動 |
+| 銅アンモニア Cu / NH3 回収率 | 連続回収で Cu `~90–95 %`・NH3 `~80–85 %`（`US 1,728,565`, `US 2,322,778`） | 標準槽 `Cu 72 %` / 追加回収槽+45℃洗浄 `Cu 87 %`・`NH3 83 %` | 薬品代が明瞭に低下（研究解放なし） |
+| レーヨン原価（第1地域・亜硫酸ビスコース） | 1929年米国工場価格 `$1.09/lb`（`CM29`, 賃金換算約 `120 銀/kg` `[推算]`） | **`168.18 銀/kg`**（`168,178.4 銀/t`） | **差異の理由**：既存の経済設定（`ECON2`）では硫酸 `30.75 銀/kg`・苛性ソーダ `106.69 銀/kg` と19世紀中葉基準の高値を用いており、酸・苛性ソーダ代だけで約 `142 銀/kg` を占めるため（1929年実勢への合わせ込みは行っていない） |
+| 銅アンモニア原価（第5地域・回収槽なし vs あり） | 高級品としてビスコースより高価（高濃度の銅・アンモニア損失） | 回収槽なし `294.06 銀/kg` → 回収槽あり `230.00 銀/kg`（`-64.06 銀/kg`） | 既存アンモニア基準価（`692.4 銀/kg`）が高く、回収槽の効果が大きい |
+
+### 5.3 立地比較の結果（`compare_cellulose_sites`、合わせ込みなし実測）
+
+| 地域・製法（代表最安地点） | 総原価（銀/t レーヨン） | 木材費（銀/t） | 硫黄費（銀/t） | 用水（t/日） | 所見（史料と経済条件の一致点） |
+|---|---|---|---|---|---|
+| 第1地域（針葉樹＋天然硫黄）：亜硫酸ビスコース | **168,178.4** | 241.1 | 191.8（鉱床＋精製） | ~28 t/日 | 針葉樹の優位（α-セルロース回収 `0.93`）＋天然硫黄鉱床でソーダ法（`172,302.2`）より **`-4,124 銀/t` 有利** |
+| 第2地域（広葉樹＋沿岸）：ソーダビスコース | 175,141.0 | **219.6** | 1,723.1（`CS2` のみ） | ~27 t/日 | 広葉樹で木材消費が亜硫酸より少なく硫黄も `CS2` 分だけだが、現行 `NaOH`（`106.69 銀/kg`）と `S`（`6.3 銀/kg`）の価格差により総原価では第2地域亜硫酸（`171,664.0`）がわずかに下回る（実直に報告） |
+| 第5地域（広葉樹＋湿潤多水）：銅アンモニア（回収槽あり） | 229,998.2（なし `294,059.6`） | 259.7 | 534.1（酸原料分） | **55.1 t/日** | 高水量地域で安定運転し、追加回収槽が原価を約 `22 %` 削減 |
+
+---
+
+### 5.4 検証記録
+
+1. **`chemifacta-core`**：`cargo test -p chemifacta-core --lib --test all` — 単体 `10 passed`・統合 `431 passed`（`ignored 13`, `0 failed`）。4工場・全反応・保存則（`< 1e-9`）・範囲外拒否を検証。
+2. **`chemifacta-economy`**：`cargo test -p chemifacta-economy --lib --test all` — 単体 `43 passed`・統合 `196 passed`（`0 failed`）。
+3. **`chemifacta-planet`**：`cargo test -p chemifacta-planet --lib --test all` — 単体 `1 passed`・統合 `164 passed`（`0 failed`）。新規 `poly1d2_cellulose` 4試験で4工場全鎖、倉庫薬品優先消費、研究不要での銅アンモニア回収、`RayonFiber`/`Cellophane` 市場売却、`CS2` 事故（`SO2`/`CO2` 大気放出＋土壌流出＋復旧＋助言）、決定論（セーブ完全一致）、第1/第2/第5地域立地比較を検証。
+4. **`chemifacta-godot` / 文言検査 / 静的検査**：`cargo test -p chemifacta-godot --lib`（`157 passed`, `4 ignored`, `0 failed`）、`python3 tools/check-ui-text.py`（`UI TEXT PASS: 4656 keys; 0 uncatalogued Japanese literals`）、`cargo clippy --workspace --all-targets -- -D warnings`（警告・エラーなし）。
+5. **古いセーブのバイト一致（作業前 `e581efc` を `/dev/shm` に展開して比較）**：
+   - `e581efc` で書き出した `measure_w1` セーブ（`2,707,937` バイト）を現版で読み込み再保存：`loaded 2707937 bytes; resaved equal: true`。
+   - 基準版・現版の `measure_w1 3 3` 出力 JSON バイト列比較：`BYTES_IDENTICAL=0`（完全一致）。
+   - `econ2c_oldsave` で旧セーブを40日進行：`balanced`, `reload equal: true` を確認し、`/dev/shm` の一時ツリーは削除した。
+6. **日送りの性能（`measure_w1 3 3`、`--release` 3回中央値）**：
+   - 基準版（`e581efc`）：`34.919 ms/day`（全3回 `[85.316, 34.919, 34.764]`、`planet audit 0.105 ms`）。
+   - 現版（`POLY1d-2`）：`36.427 ms/day`（全3回 `[91.015, 35.535, 36.427]`、`planet audit 0.100 ms`）。既存工場への影響は誤差範囲内（`+1.5 ms`）。
+

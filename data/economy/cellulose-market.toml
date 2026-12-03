@@ -1,0 +1,37 @@
+# POLY1d-2 (docs/process/POLY1d.md Q7 Option A, docs/design/pet1-petroleum-polymers.md):
+# city markets for regenerated cellulose fiber (rayon) and transparent cellulose film (cellophane),
+# ECON1b model A, captured into a save at the first works of each kind.
+# Historical anchors:
+# - rayon_fiber: CM29 p. 730 (1927 US rayon yarn $1.409/lb = 510.7 silver/kg at $1 = 164.39 silver);
+#   D0 = 0.15 kg/person/year [provisional], elasticity = 1.2 [provisional].
+#   Incumbents use fictional general names (no Earth animal/plant names, Decision 5):
+#   fine plant-fiber yarn + rare lustrous long-filament yarn.
+# - cellophane: CM29 p. 730 allied sheets ~6.2% of rayon sales; P0 = 800 silver/kg,
+#   D0 = 0.008 kg/person/year, elasticity = 0.8 [all provisional].
+schema_version = 1
+classification = "provisional"
+
+[rayon_fiber]
+reference_price_per_kg = 510.0
+kg_per_person_year = 0.15
+elasticity = 1.2
+[[rayon_fiber.bands]]
+name = "fine_plant_fiber"
+capacity_ratio = 0.70
+cost_low_ratio = 0.35
+cost_high_ratio = 0.55
+[[rayon_fiber.bands]]
+name = "lustrous_long_filament"
+capacity_ratio = 1.20
+cost_low_ratio = 0.60
+cost_high_ratio = 2.20
+
+[cellophane]
+reference_price_per_kg = 800.0
+kg_per_person_year = 0.008
+elasticity = 0.8
+[[cellophane.bands]]
+name = "waxed_paper_membrane_and_foil"
+capacity_ratio = 2.0
+cost_low_ratio = 0.70
+cost_high_ratio = 1.30

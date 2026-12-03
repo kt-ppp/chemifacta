@@ -2872,6 +2872,7 @@ mod tests {
             alizarin: None,
             rubber: None,
             resin: None,
+            cellulose: None,
             haul_silver: 0,
             wages_silver: 0,
         });
@@ -3124,6 +3125,7 @@ mod tests {
                 alizarin: None,
                 rubber: None,
                 resin: None,
+                cellulose: None,
                 haul_silver: 10,
                 wages_silver: 60,
             }),
@@ -3144,6 +3146,10 @@ mod tests {
             resin: None,
             magazine: None,
             damaged: None,
+            pulp_mill: None,
+            cs2_works: None,
+            viscose: None,
+            cuprammonium: None,
         };
         let rv = record_view(&w);
         let g = &rv["soap"]["glycerin"];

@@ -53,6 +53,9 @@ pub const EBONITE: &str = "ebonite";
 /// POLY1c-2 「熱硬化性樹脂の製品」「カゼイン樹脂の製品」.
 pub const PHENOLIC_RESIN_WARE: &str = "phenolic_resin";
 pub const CASEIN_PLASTIC_WARE: &str = "casein_plastic";
+/// POLY1d-2 「再生セルロースの繊維」「セロハン」.
+pub const RAYON_FIBER_WARE: &str = "rayon_fiber";
+pub const CELLOPHANE_WARE: &str = "cellophane";
 /// FAT1e: glycerin from outside the city, offered at the price ceiling:
 /// this many times the city's demand, over this width about the ceiling.
 const OUTSIDE_CAPACITY_RATIO: f64 = 1000.0;
@@ -83,10 +86,13 @@ pub enum Ware {
     /// POLY1c-2: cured phenolic resin goods and hardened casein plastic goods.
     PhenolicResin,
     CaseinPlastic,
+    /// POLY1d-2: regenerated cellulose fiber (rayon) and cellophane film.
+    RayonFiber,
+    Cellophane,
 }
 
 impl Ware {
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 15] = [
         Self::Glass,
         Self::Lime,
         Self::BleachingPowder,
@@ -100,6 +106,8 @@ impl Ware {
         Self::Ebonite,
         Self::PhenolicResin,
         Self::CaseinPlastic,
+        Self::RayonFiber,
+        Self::Cellophane,
     ];
     pub fn code(self) -> &'static str {
         match self {
@@ -116,6 +124,8 @@ impl Ware {
             Self::Ebonite => EBONITE,
             Self::PhenolicResin => PHENOLIC_RESIN_WARE,
             Self::CaseinPlastic => CASEIN_PLASTIC_WARE,
+            Self::RayonFiber => RAYON_FIBER_WARE,
+            Self::Cellophane => CELLOPHANE_WARE,
         }
     }
 }
@@ -331,6 +341,16 @@ struct ResinFile {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct CelluloseFile {
+    schema_version: u32,
+    #[allow(dead_code)]
+    classification: String,
+    rayon_fiber: WareSettings,
+    cellophane: WareSettings,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct ChlorAlkaliFile {
     schema_version: u32,
     bleaching_powder: WareSettings,
@@ -407,6 +427,16 @@ impl WareSettings {
                     _ => file.casein_plastic,
                 }
             }
+            Ware::RayonFiber | Ware::Cellophane => {
+                let file: CelluloseFile =
+                    toml::from_str(include_str!("../../../data/economy/cellulose-market.toml"))
+                        .map_err(invalid)?;
+                require(file.schema_version == 1, "cellulose market schema")?;
+                match ware {
+                    Ware::RayonFiber => file.rayon_fiber,
+                    _ => file.cellophane,
+                }
+            }
         };
         settings.validate(ware)?;
         Ok(settings)
@@ -430,7 +460,9 @@ impl WareSettings {
                 | Ware::RubberGoods
                 | Ware::Ebonite
                 | Ware::PhenolicResin
-                | Ware::CaseinPlastic,
+                | Ware::CaseinPlastic
+                | Ware::RayonFiber
+                | Ware::Cellophane,
                 None,
             ) => true,
             _ => false,
@@ -450,7 +482,9 @@ impl WareSettings {
                 | Ware::RubberGoods
                 | Ware::Ebonite
                 | Ware::PhenolicResin
-                | Ware::CaseinPlastic,
+                | Ware::CaseinPlastic
+                | Ware::RayonFiber
+                | Ware::Cellophane,
                 None,
             ) => true,
             _ => false,
@@ -634,6 +668,8 @@ fn slot(data: &SaveData, ware: Ware) -> Option<&WareMarkets> {
         Ware::Ebonite => m.ebonite.as_ref(),
         Ware::PhenolicResin => m.phenolic_resin.as_ref(),
         Ware::CaseinPlastic => m.casein_plastic.as_ref(),
+        Ware::RayonFiber => m.rayon_fiber.as_ref(),
+        Ware::Cellophane => m.cellophane.as_ref(),
     }
 }
 
@@ -653,6 +689,8 @@ fn slot_mut(data: &mut SaveData, ware: Ware) -> Option<&mut WareMarkets> {
         Ware::Ebonite => m.ebonite.as_mut(),
         Ware::PhenolicResin => m.phenolic_resin.as_mut(),
         Ware::CaseinPlastic => m.casein_plastic.as_mut(),
+        Ware::RayonFiber => m.rayon_fiber.as_mut(),
+        Ware::Cellophane => m.cellophane.as_mut(),
     }
 }
 
@@ -740,6 +778,8 @@ pub(crate) fn adopt(
         Ware::Ebonite => state.ebonite = markets,
         Ware::PhenolicResin => state.phenolic_resin = markets,
         Ware::CaseinPlastic => state.casein_plastic = markets,
+        Ware::RayonFiber => state.rayon_fiber = markets,
+        Ware::Cellophane => state.cellophane = markets,
     }
     Ok(())
 }

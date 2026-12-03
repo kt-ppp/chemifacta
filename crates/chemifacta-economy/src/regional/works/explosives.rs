@@ -570,6 +570,7 @@ pub enum IncidentKind {
     Magazine,
     Refinery,
     Mine,
+    Cs2Works,
 }
 
 impl IncidentKind {
@@ -578,6 +579,7 @@ impl IncidentKind {
             Self::Magazine => "magazine",
             Self::Refinery => "refinery",
             Self::Mine => "mine",
+            Self::Cs2Works => "cs2_works",
         }
     }
 }
@@ -591,6 +593,8 @@ pub enum IncidentAdvice {
     SeparateStorage,
     UseMasonry,
     BuildBund,
+    InstallWaterSealTank,
+    InstallVentilationIsolation,
 }
 
 impl IncidentAdvice {
@@ -602,6 +606,8 @@ impl IncidentAdvice {
             Self::SeparateStorage => "separate_storage",
             Self::UseMasonry => "masonry",
             Self::BuildBund => "bund",
+            Self::InstallWaterSealTank => "water_seal_tank",
+            Self::InstallVentilationIsolation => "ventilation_isolation",
         }
     }
 }
@@ -998,6 +1004,8 @@ impl RegionalIndustry {
                         IncidentAdvice::UseMasonry => !m.input.masonry,
                         IncidentAdvice::ReduceStock => m.total_kg() > s.magazine.small_capacity_kg,
                         IncidentAdvice::BuildBund => false,
+                        IncidentAdvice::InstallWaterSealTank => false,
+                        IncidentAdvice::InstallVentilationIsolation => false,
                     }
                 } else if let Some(r) = &w.refinery {
                     match a {
@@ -1007,6 +1015,20 @@ impl RegionalIndustry {
                             self.refinery_stock_kgs().is_ok_and(|(naphtha, lamp, off)| {
                                 naphtha + lamp + off > s.accidents.refinery_reference_stock_kg
                             })
+                        }
+                        _ => false,
+                    }
+                } else if let Some(cs) = &w.cs2_works {
+                    let Ok(cs_set) = super::cellulose::CelluloseWorksSettings::bundled() else {
+                        return true;
+                    };
+                    match a {
+                        IncidentAdvice::InstallWaterSealTank => !cs.water_seal_tank,
+                        IncidentAdvice::InstallVentilationIsolation => !cs.ventilation_isolation,
+                        IncidentAdvice::InstallLightningConductor => !cs.lightning_conductor,
+                        IncidentAdvice::ReduceStock => {
+                            self.works_item_kg(CARBON_DISULFIDE).unwrap_or(0.0)
+                                > cs_set.cs2_safety.reference_stock_kg
                         }
                         _ => false,
                     }
@@ -1825,6 +1847,149 @@ impl RegionalIndustry {
                 today.push(IncidentRecord {
                     day,
                     kind: IncidentKind::Refinery,
+                    facility_id: id,
+                    mineral: None,
+                    cause,
+                    lost_kg,
+                    damage,
+                    nearby_damaged,
+                    city_compensation_silver,
+                    air_emitted_kg: air_kg,
+                    land_emitted_kg: land_kg,
+                    river_emitted_kg: 0.0,
+                    advice,
+                });
+            } else if let Some(cs_state) = &w_snapshot.cs2_works {
+                let cs_set = super::cellulose::CelluloseWorksSettings::bundled()?;
+                let cs = &cs_set.cs2_safety;
+                let cs2_kg = self.works_item_kg(CARBON_DISULFIDE)?;
+                if cs2_kg <= 1e-6 {
+                    continue;
+                }
+                let factor = (cs2_kg / cs.reference_stock_kg).min(cs.max_stock_factor);
+                let w0 = (cs.base_daily_probability / 3.0) * factor;
+                let equip_w = w0
+                    * if cs_state.ventilation_isolation {
+                        cs.ventilation_prob_factor
+                    } else {
+                        1.0
+                    };
+                let fire_w = w0
+                    * if cs_state.lightning_conductor {
+                        cs.lightning_prob_factor
+                    } else {
+                        1.0
+                    };
+                let trans_w = w0
+                    * if cs_state.water_seal_tank {
+                        cs.water_seal_prob_factor
+                    } else {
+                        1.0
+                    };
+                let prob = (equip_w + fire_w + trans_w).min(0.95);
+                let u = daily_uniform(self.seed, day, 0x4353_3257_4f52_4b01, id);
+                if u >= prob {
+                    continue;
+                }
+                let cause = pick_cause(u / prob.max(1e-15), equip_w, fire_w, trans_w);
+                let v = daily_uniform(self.seed, day, 0x4353_3257_4f52_4b02, id);
+                let protected = cs_state.water_seal_tank && cs_state.ventilation_isolation;
+                let damage = if protected {
+                    if v < cs.minor_share_protected {
+                        DamageLevel::Minor
+                    } else {
+                        DamageLevel::Major
+                    }
+                } else if v < cs.minor_share_plain {
+                    DamageLevel::Minor
+                } else {
+                    DamageLevel::Major
+                };
+                let share = if cs_state.water_seal_tank {
+                    cs.loss_share_protected
+                } else {
+                    cs.loss_share_plain
+                };
+                let taken = self.store_take_even(CARBON_DISULFIDE, cs2_kg * share)?;
+                let mut lost_kg = 0.0;
+                let mut air_kg = 0.0;
+                let mut land_kg = 0.0;
+                if let Some(lot) = taken {
+                    lost_kg = lot_kg(&lot)?;
+                    let burn_share = match cause {
+                        AccidentCause::ExternalFire | AccidentCause::EquipmentFailure => {
+                            cs.burn_share_fire
+                        }
+                        AccidentCause::TransportAccident => cs.burn_share_leak,
+                    };
+                    let (burn_lot, spill_lot) = lot.split(burn_share).map_err(error)?;
+                    let el = lot_elements(&burn_lot)?;
+                    if el.values().any(|n| *n > 0.0) {
+                        let (flue, air) = combustion(&el)?;
+                        let flue_stock = kg_stock(flue)?;
+                        air_kg = mass(&flue_stock)? as f64 / 1e9;
+                        self.works_account.inputs.add_elements(&air);
+                        self.works_account.emitted.add_stock(&flue_stock)?;
+                        merge(&mut self.works_emitted, &flue_stock)?;
+                        emissions.push(self.emission_at(
+                            w_snapshot.id,
+                            w_snapshot.position,
+                            "cs2-works-fire",
+                            flue_stock,
+                            day,
+                        )?);
+                    }
+                    land_kg = lot_kg(&spill_lot)?;
+                    self.release_lot(
+                        id,
+                        "cs2-works-spill",
+                        ReleaseTo::Land,
+                        w_snapshot.position,
+                        spill_lot,
+                        day,
+                    )?;
+                }
+                let w_mut = self.works.get_mut(&id).expect("cs2 works exists");
+                w_mut.damaged = Some(damage);
+                w_mut.reason = Some(WorksReason::Damaged);
+                let radius = if cs_state.ventilation_isolation {
+                    cs.spread_m_protected
+                } else {
+                    cs.spread_m_unprotected
+                };
+                let comp_est = if protected {
+                    0
+                } else {
+                    ((cs.city_compensation_base_silver as f64) * (lost_kg / 500.0).clamp(0.5, 6.0))
+                        .round() as u64
+                };
+                let (nearby_damaged, city_compensation_silver) = self.apply_spread_damage(
+                    Some(id),
+                    None,
+                    w_snapshot.position,
+                    radius,
+                    city_pos,
+                    cs.city_radius_m,
+                    comp_est,
+                    funds,
+                    charges,
+                );
+                let mut advice = Vec::new();
+                if !cs_state.water_seal_tank {
+                    advice.push(IncidentAdvice::InstallWaterSealTank);
+                }
+                if !cs_state.ventilation_isolation {
+                    advice.push(IncidentAdvice::InstallVentilationIsolation);
+                }
+                if !cs_state.lightning_conductor {
+                    advice.push(IncidentAdvice::InstallLightningConductor);
+                }
+                if cs2_kg > cs.reference_stock_kg {
+                    advice.push(IncidentAdvice::ReduceStock);
+                }
+                today.push(IncidentRecord {
+                    day,
+                    kind: IncidentKind::Cs2Works,
                     facility_id: id,
                     mineral: None,
                     cause,
