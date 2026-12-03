@@ -1427,7 +1427,7 @@ pub struct LotDispatch {
 }
 /// MET1d-3: the works items that may go to another region (fuel and pig
 /// iron; decision 2).
-pub const SHIPPABLE_WORKS_ITEMS: [&str; 37] = [
+pub const SHIPPABLE_WORKS_ITEMS: [&str; 42] = [
     works::CHARCOAL,
     works::COKE,
     works::PIG_IRON,
@@ -1470,6 +1470,12 @@ pub const SHIPPABLE_WORKS_ITEMS: [&str; 37] = [
     works::PHENOL,
     works::PHENOLIC_RESIN,
     works::CASEIN_PLASTIC,
+    // POLY1d-2: the regenerated cellulose chain's products.
+    works::UNBLEACHED_PULP,
+    works::DISSOLVING_PULP,
+    works::CARBON_DISULFIDE,
+    works::RAYON_FIBER,
+    works::CELLOPHANE,
 ];
 /// Whether a works item may go to another region: one of
 /// `SHIPPABLE_WORKS_ITEMS`, or crude brought from another region.

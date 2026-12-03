@@ -767,6 +767,27 @@ func _draw_works_mark(center: Vector2, kind: String) -> void:
 			half.append(center + Vector2.from_angle(PI / 2.0 + PI * index / 12.0) * 6.5)
 		draw_colored_polygon(half, ACCENT)
 		return
+	# POLY1d-3: the four regenerated-cellulose works' marks (all in the bundled
+	# font, none used before): ◑ pulp mill (right half filled), ◒ carbon
+	# disulfide works (lower half), ◓ viscose works (upper half), ▩ cuprammonium
+	# works (a square of a grid).
+	if kind == "pulp_mill" or kind == "carbon_disulfide_works" or kind == "viscose_works":
+		draw_circle(center, 8.5, Color("11151B"))
+		draw_arc(center, 6.5, 0.0, TAU, 24, ACCENT, 1.6, true)
+		var turn := {"pulp_mill": -PI / 2.0, "carbon_disulfide_works": 0.0, "viscose_works": PI}[kind] as float
+		var cellulose_half := PackedVector2Array([center])
+		for index in range(13):
+			cellulose_half.append(center + Vector2.from_angle(turn + PI * index / 12.0) * 6.5)
+		draw_colored_polygon(cellulose_half, ACCENT)
+		return
+	if kind == "cuprammonium_works":
+		draw_rect(Rect2(center - Vector2(8.5, 8.5), Vector2(17, 17)), Color("11151B"))
+		draw_rect(Rect2(center - Vector2(6.5, 6.5), Vector2(13, 13)), ACCENT, false, 1.6)
+		for at: float in [-2.2, 2.2]:
+			draw_line(center + Vector2(at, -6.5), center + Vector2(at, 6.5), ACCENT, 1.4, true)
+			draw_line(center + Vector2(-6.5, at), center + Vector2(6.5, at), ACCENT, 1.4, true)
+		draw_line(center + Vector2(-6.5, -6.5), center + Vector2(6.5, 6.5), ACCENT, 1.2, true)
+		return
 	if kind == "shale_retort_works":
 		# PET1d: ▤ shale retort works (a square of layers).
 		draw_rect(Rect2(center - Vector2(8.5, 8.5), Vector2(17, 17)), Color("11151B"))

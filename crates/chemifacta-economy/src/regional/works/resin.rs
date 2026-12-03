@@ -438,7 +438,7 @@ fn chemicals_and_rest(lot: &Lot) -> Result<(Chemicals, Lot)> {
 
 /// Where a lot of waste goes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Medium {
+pub(super) enum Medium {
     River,
     Air,
     Land,
@@ -545,7 +545,7 @@ impl RegionalIndustry {
     }
 
     /// A preview of `kg` of a warehouse item, with the plan of its haul.
-    fn preview_feed(
+    pub(super) fn preview_feed(
         &self,
         item: &'static str,
         kg: f64,
@@ -869,7 +869,7 @@ impl RegionalIndustry {
     /// water or the air (the environment's own accounts), the rest to a held
     /// release. Returns its mass, kg.
     #[allow(clippy::too_many_arguments)]
-    fn resin_waste(
+    pub(super) fn resin_waste(
         &mut self,
         works: &Works,
         node: u32,
@@ -911,7 +911,7 @@ impl RegionalIndustry {
     /// feeds (less the oxygen and the river's water already counted), taken into
     /// the works' account. A negative difference is an error: a day may not lose
     /// mass or an element.
-    fn resin_external_inputs(
+    pub(super) fn resin_external_inputs(
         &mut self,
         feeds: &[&Lot],
         outputs: &[&Lot],

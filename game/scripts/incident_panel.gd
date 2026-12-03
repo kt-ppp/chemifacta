@@ -20,6 +20,9 @@ const ADVICE_KEYS := {
 	"separate_storage": "incident_log.advice.separate_storage",
 	"masonry": "incident_log.advice.masonry",
 	"bund": "incident_log.advice.bund",
+	# POLY1d-3: the carbon disulfide works'.
+	"water_seal_tank": "incident_log.advice.water_seal_tank",
+	"ventilation_isolation": "incident_log.advice.ventilation_isolation",
 }
 
 
@@ -110,4 +113,6 @@ static func _facility_label(inc: Dictionary) -> String:
 		name_key = "works.name.powder_magazine"
 	elif fkind == "refinery":
 		name_key = "works.name.refinery"
+	elif fkind == "cs2_works":
+		name_key = "works.name.carbon_disulfide_works"
 	return str(TranslationServer.translate("incident_log.facility")) % [reg, str(TranslationServer.translate(name_key))]

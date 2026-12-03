@@ -12,6 +12,9 @@ const PETROLEUM_WARES := {
 	# POLY1c-3.
 	"phenolic_resin": {"node": "PhenolicResin", "title": "regional_inventory.phenolic_resin_market.incumbents_title", "market": "works.item.phenolic_resin"},
 	"casein_plastic": {"node": "CaseinPlastic", "title": "regional_inventory.casein_plastic_market.incumbents_title", "market": "works.item.casein_plastic"},
+	# POLY1d-3: the markets 「再生セルロースの繊維」 and 「セロハン」.
+	"rayon_fiber": {"node": "RayonFiber", "title": "regional_inventory.rayon_fiber_market.incumbents_title", "market": "works.market_item.rayon_fiber"},
+	"cellophane": {"node": "Cellophane", "title": "regional_inventory.cellophane_market.incumbents_title", "market": "works.market_item.cellophane"},
 }
 ## The market notes of a ware besides the generic two.
 const WARE_NOTE_KEYS := {
@@ -20,6 +23,8 @@ const WARE_NOTE_KEYS := {
 	"ebonite": ["regional_inventory.ebonite_market.note_incumbents"],
 	"phenolic_resin": ["regional_inventory.phenolic_resin_market.note_incumbents"],
 	"casein_plastic": ["regional_inventory.casein_plastic_market.note_incumbents"],
+	"rayon_fiber": ["regional_inventory.rayon_fiber_market.note_incumbents"],
+	"cellophane": ["regional_inventory.cellophane_market.note_incumbents"],
 }
 const Bar = preload("res://scripts/sandbox_bar.gd")
 const Formula = preload("res://scripts/formula_display.gd")

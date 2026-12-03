@@ -38,6 +38,8 @@ var coke_oven_gas: RefCounted
 var rubber: RefCounted
 ## POLY1c-3: the polymer screen's resin bench.
 var resin: RefCounted
+## POLY1d-3: the polymer screen's regenerated-cellulose bench.
+var cellulose: RefCounted
 ## HP1e-3: the nitric acid bench (the acid and fertilizer screen's tab).
 var nitric: RefCounted
 ## PET1c-2: the petroleum bench.
@@ -191,6 +193,13 @@ func ensure_resin() -> RefCounted:
 	return resin
 
 
+func ensure_cellulose() -> RefCounted:
+	ensure_sessions()
+	if cellulose == null:
+		cellulose = ClassDB.instantiate("CelluloseLabSession")
+	return cellulose
+
+
 func ensure_petroleum() -> RefCounted:
 	ensure_sessions()
 	if petroleum == null:
@@ -227,6 +236,7 @@ func start_challenge(seed: int = 12345) -> Dictionary:
 	coke_oven_gas = null
 	rubber = null
 	resin = null
+	cellulose = null
 	nitric = null
 	petroleum = null
 	record_links = {}
@@ -261,6 +271,7 @@ func start_free() -> void:
 	coke_oven_gas = null
 	rubber = null
 	resin = null
+	cellulose = null
 	nitric = null
 	petroleum = null
 	challenge = null
@@ -400,13 +411,16 @@ func save_workspace(path: String = SAVE_PATH) -> Dictionary:
 	var resin_json: String = ensure_resin().export_json()
 	if resin_json.is_empty() or resin_json.to_utf8_buffer().size() > 8 * 1024 * 1024:
 		return failure(tr("notebook_workspace.save_workspace.error_2"), "notebook_workspace.save_workspace.error_2")
+	var cellulose_json: String = ensure_cellulose().export_json()
+	if cellulose_json.is_empty() or cellulose_json.to_utf8_buffer().size() > 8 * 1024 * 1024:
+		return failure(tr("notebook_workspace.save_workspace.error_2"), "notebook_workspace.save_workspace.error_2")
 	var nitric_json: String = ensure_nitric().export_json()
 	if nitric_json.is_empty() or nitric_json.to_utf8_buffer().size() > 8 * 1024 * 1024:
 		return failure(tr("notebook_workspace.save_workspace.error_2"), "notebook_workspace.save_workspace.error_2")
 	var petroleum_json: String = ensure_petroleum().export_json()
 	if petroleum_json.is_empty() or petroleum_json.to_utf8_buffer().size() > 8 * 1024 * 1024:
 		return failure(tr("notebook_workspace.save_workspace.error_2"), "notebook_workspace.save_workspace.error_2")
-	var fields := {"facility_json": facility_json, "schema": Archive.SCHEMA, "economic_revision": Archive.ECONOMIC_REVISION, "notebook_json": note.json, "lab_json": experiment.json, "lab_specimen": int(lab.research_specimen()) if lab.has_method("research_specimen") else 0, "recovery_json": recovery_json, "sulfuric_json": sulfuric_json, "preheater_json": preheater_json, "metallurgy_json": metallurgy_json, "ceramics_json": ceramics_json, "fertilizer_json": fertilizer_json, "soap_json": soap_json, "elec_json": elec_json, "organic_json": organic_json, "chlor_alkali_json": chlor_alkali_json, "dyeing_json": dyeing_json, "high_pressure_json": high_pressure_json, "rubber_json": rubber_json, "resin_json": resin_json, "nitric_json": nitric_json, "petroleum_json": petroleum_json,
+	var fields := {"facility_json": facility_json, "schema": Archive.SCHEMA, "economic_revision": Archive.ECONOMIC_REVISION, "notebook_json": note.json, "lab_json": experiment.json, "lab_specimen": int(lab.research_specimen()) if lab.has_method("research_specimen") else 0, "recovery_json": recovery_json, "sulfuric_json": sulfuric_json, "preheater_json": preheater_json, "metallurgy_json": metallurgy_json, "ceramics_json": ceramics_json, "fertilizer_json": fertilizer_json, "soap_json": soap_json, "elec_json": elec_json, "organic_json": organic_json, "chlor_alkali_json": chlor_alkali_json, "dyeing_json": dyeing_json, "high_pressure_json": high_pressure_json, "rubber_json": rubber_json, "resin_json": resin_json, "cellulose_json": cellulose_json, "nitric_json": nitric_json, "petroleum_json": petroleum_json,
 		"economy_json": economy.json, "world_json": RegionWorkspace.session.save_json(),
 		"sandbox_active": SandboxWorkspace.active, "speed": SandboxWorkspace.speed, "elapsed_hours": SandboxWorkspace.elapsed_hours,
 		"challenge_json": quest.json, "intro_page": intro_page, "hints_closed": hints_closed,
@@ -630,6 +644,12 @@ func load_workspace(path: String = SAVE_PATH) -> Dictionary:
 		if not payload.resin_json is String: return failure(tr("notebook_workspace.load_workspace.error_16"), "notebook_workspace.load_workspace.error_16")
 		var resin_restored: Dictionary = candidate_resin.restore_json(payload.resin_json, candidate_note)
 		if not resin_restored.get("ok", false): return resin_restored
+	# POLY1d-3: saves from before have no regenerated-cellulose bench.
+	var candidate_cellulose: RefCounted = ClassDB.instantiate("CelluloseLabSession")
+	if payload.has("cellulose_json"):
+		if not payload.cellulose_json is String: return failure(tr("notebook_workspace.load_workspace.error_16"), "notebook_workspace.load_workspace.error_16")
+		var cellulose_restored: Dictionary = candidate_cellulose.restore_json(payload.cellulose_json, candidate_note)
+		if not cellulose_restored.get("ok", false): return cellulose_restored
 	var candidate_nitric: RefCounted = ClassDB.instantiate("NitricSession")
 	if payload.has("nitric_json"):
 		if not payload.nitric_json is String: return failure(tr("notebook_workspace.load_workspace.error_16"), "notebook_workspace.load_workspace.error_16")
@@ -672,6 +692,7 @@ func load_workspace(path: String = SAVE_PATH) -> Dictionary:
 	coke_oven_gas = candidate_benches.get("coke_oven_gas_json")
 	rubber = candidate_rubber
 	resin = candidate_resin
+	cellulose = candidate_cellulose
 	nitric = candidate_nitric
 	petroleum = candidate_petroleum
 	lab = candidate_lab

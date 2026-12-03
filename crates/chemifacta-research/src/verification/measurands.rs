@@ -199,8 +199,10 @@ pub fn instrument_facts(id: &str) -> Option<InstrumentFacts> {
         "lime-testing-machine" | resin::TENSILE_METER | cellulose::TENSILE_METER => {
             physical("strength", T::StrengthTester)
         }
+        cellulose::WET_TENSILE_METER => physical("wet_strength", T::StrengthTester),
         cellulose::ELONGATION_METER => physical("elongation", T::StrengthTester),
         cellulose::SALT_METER => physical("salt_index", T::ConcentrationMeter),
+        cellulose::DS_METER => physical("xanthate_ds", T::ConcentrationMeter),
         resin::ELECTROMETER => physical("surface_resistivity", T::Voltmeter),
         "recovery-concentration-meter" => physical("ammonia_concentration", T::ConcentrationMeter),
         ammonia::TOWER_INLET_CONCENTRATION => {

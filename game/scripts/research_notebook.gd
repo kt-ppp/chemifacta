@@ -1216,6 +1216,23 @@ static func operation_text(operation: Variant) -> String:
 		# The measuring of a piece: one combined operation.
 		"MeasureResinPiece": return str(TranslationServer.translate("resin_panel.op.measure"))
 		"ObserveResin": return str(TranslationServer.translate("ceramics_panel.observe"))
+		# POLY1d-3 「高分子の実験」の再生セルロース: the screen's operations.
+		"PourCellulose": return str(TranslationServer.translate("rubber_panel.op.pour"))
+		"WeighCellulose": return str(TranslationServer.translate("organic_panel.weigh"))
+		"MakeCs2Cellulose":
+			return str(TranslationServer.translate("rayon_panel.op.make_cs2_electric" if str(data.get("route", "")) == "electric_furnace" else "rayon_panel.op.make_cs2_retort"))
+		"CookPulpCellulose":
+			return str(TranslationServer.translate("rayon_panel.op.cook_soda" if str(data.get("method", "")) == "soda" else "rayon_panel.op.cook_sulfite"))
+		"PurifyPulpCellulose": return str(TranslationServer.translate("rayon_panel.op.purify_pulp"))
+		"SteepAgeCellulose": return str(TranslationServer.translate("rayon_panel.op.steep_and_age"))
+		"XanthateCellulose": return str(TranslationServer.translate("rayon_panel.op.xanthate"))
+		"DissolveRipenCellulose": return str(TranslationServer.translate("rayon_panel.op.dissolve_and_ripen"))
+		"SpinViscoseRayonCellulose": return str(TranslationServer.translate("rayon_panel.op.spin_viscose_rayon"))
+		"CastCellophaneCellulose": return str(TranslationServer.translate("rayon_panel.op.cast_cellophane"))
+		"PrepareCuprammoniumCellulose": return str(TranslationServer.translate("rayon_panel.op.prepare_cuprammonium"))
+		"SpinCuprammoniumCellulose": return str(TranslationServer.translate("rayon_panel.op.spin_cuprammonium"))
+		"MeasureCellulose", "TestCelluloseIdentification": return str(TranslationServer.translate("rayon_panel.op.test_properties"))
+		"ObserveCellulose": return str(TranslationServer.translate("ceramics_panel.observe"))
 		# HP1e-3 「硝酸」: the tab's operations.
 		"NitricRetort": return str(TranslationServer.translate("nitric_panel.op.retort"))
 		"NitricOxidizeAmmonia": return str(TranslationServer.translate("nitric_panel.op.oxidize"))
@@ -1285,6 +1302,10 @@ static func observation_text(kind: Variant, vessel: String = "") -> String:
 			var resin_tag := ""
 			if resin_id.split("-").size() == 4: resin_tag = resin_id.split("-")[1]
 			return str(resin_screen.seen_text(vessel_name(vessel), str(kind[name].get("trial", "")), str(kind[name].get("appearance_code", "")), str(kind[name].get("verdict_code", "")), resin_tag))
+		# POLY1d-3: what a regenerated-cellulose look, work or test shows.
+		if name == "Cellulose" and kind[name] is Dictionary:
+			var rayon_screen: GDScript = load("res://scripts/rayon_view.gd")
+			return str(rayon_screen.seen_text(vessel_name(vessel), str(kind[name].get("trial", "")), str(kind[name].get("appearance_code", "")), str(kind[name].get("verdict_code", ""))))
 		# PET1c-2: what is seen at the petroleum bench.
 		if name == "Petroleum" and kind[name] is Dictionary:
 			var petroleum: GDScript = load("res://scripts/petroleum_lab_panel.gd")
@@ -1782,6 +1803,8 @@ static func vessel_name(id: String) -> String:
 	if not rubber.is_empty(): return rubber
 	var resin := resin_vessel(id)
 	if not resin.is_empty(): return resin
+	var cellulose := cellulose_vessel(id)
+	if not cellulose.is_empty(): return cellulose
 	var petroleum := petroleum_vessel(id)
 	if not petroleum.is_empty(): return petroleum
 	var dyeing := dye_vessel(id)
@@ -1848,6 +1871,13 @@ static func rubber_vessel(id: String) -> String:
 static func resin_vessel(id: String) -> String:
 	if not id.begins_with("resin-"): return ""
 	var view: GDScript = load("res://scripts/resin_view.gd")
+	return str(view.id_name(id))
+
+
+## POLY1d-3: a regenerated-cellulose bench container.
+static func cellulose_vessel(id: String) -> String:
+	if not id.begins_with("cellulose-"): return ""
+	var view: GDScript = load("res://scripts/rayon_view.gd")
 	return str(view.id_name(id))
 
 

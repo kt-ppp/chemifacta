@@ -316,3 +316,184 @@ fn cuprammonium_spinning_equipment_recovery_and_h2so4_test() {
     );
     assert!((view::measure_specific_gravity(&extra.rayon, &tbl).unwrap() - 1.50).abs() < 1e-6);
 }
+
+#[test]
+fn industrial_works_conserve_elements_and_match_sourced_yield_windows() {
+    use chemifacta_core::cellulose::works::{self, ViscoseProduct};
+    use chemifacta_core::metallurgy::lot::{Component, Lot};
+    use chemifacta_core::resin::works::{BROADLEAF_FOREST_SAMPLE, CONIFER_FOREST_SAMPLE};
+
+    let tbl = t();
+    let wood_lot = |sample: &str, kg: f64| -> Lot {
+        let mut lot = Lot::new(
+            works::WOOD_RECORD,
+            "test:forest",
+            vec![
+                Component::Matrix {
+                    record: works::WOOD_RECORD.into(),
+                    mass_kg: kg * 0.995,
+                    mass_fractions: BTreeMap::from([
+                        ("C".into(), 0.505),
+                        ("H".into(), 0.062),
+                        ("O".into(), 0.433),
+                    ]),
+                },
+                Component::Unresolved {
+                    record: chemifacta_core::metallurgy::lot::WOOD_ASH_RECORD.into(),
+                    mass_kg: kg * 0.005,
+                },
+            ],
+        );
+        lot.wood_analysis = Some(chemifacta_core::metallurgy::lot::WoodAnalysis {
+            sample: sample.into(),
+            ash: 0.005,
+            carbon_daf: 0.505,
+            hydrogen_daf: 0.062,
+            oxygen_daf: 0.433,
+            source: "test".into(),
+        });
+        lot
+    };
+
+    // 1. Pulp mill: sulfite conifer & soda broadleaf, unbleached & dissolving.
+    let req_sulfite =
+        works::pulp_mill_requirements(false, 1000.0, PulpMethod::Sulfite, true, &tbl).unwrap();
+    let conifer = wood_lot(CONIFER_FOREST_SAMPLE, req_sulfite.dry_wood_kg);
+    let sulfite_batch = works::run_pulp_mill(
+        &conifer,
+        PulpMethod::Sulfite,
+        true,
+        req_sulfite.sulfur_kg,
+        req_sulfite.limestone_caco3_kg,
+        req_sulfite.naoh_kg,
+        req_sulfite.bleach_powder_kg,
+        &tbl,
+    )
+    .unwrap();
+    assert!(
+        (sulfite_batch.pulp_kg - 1000.0).abs() < 5.0,
+        "pulp_kg={}",
+        sulfite_batch.pulp_kg
+    );
+    // Dry unbleached sulfite yield check:
+    let req_unbleached =
+        works::pulp_mill_requirements(false, 1000.0, PulpMethod::Sulfite, false, &tbl).unwrap();
+    let dry_unbleached_yield = (1000.0 * (1.0 - tbl.settings.pulp.unbleached_moisture_fraction))
+        / req_unbleached.dry_wood_kg;
+    assert!(
+        (0.43..=0.47).contains(&dry_unbleached_yield),
+        "sulfite dry yield {dry_unbleached_yield} outside USDA620 [0.43, 0.47]"
+    );
+
+    let req_soda =
+        works::pulp_mill_requirements(true, 1000.0, PulpMethod::Soda, false, &tbl).unwrap();
+    let dry_soda_yield =
+        (1000.0 * (1.0 - tbl.settings.pulp.unbleached_moisture_fraction)) / req_soda.dry_wood_kg;
+    assert!(
+        (0.46..=0.55).contains(&dry_soda_yield),
+        "soda dry yield {dry_soda_yield} outside USDA80 [0.46, 0.55]"
+    );
+    let broadleaf = wood_lot(BROADLEAF_FOREST_SAMPLE, req_soda.dry_wood_kg);
+    let soda_batch = works::run_pulp_mill(
+        &broadleaf,
+        PulpMethod::Soda,
+        false,
+        0.0,
+        0.0,
+        req_soda.naoh_kg,
+        0.0,
+        &tbl,
+    )
+    .unwrap();
+    assert!((soda_batch.pulp_kg - 1000.0).abs() < 5.0);
+
+    // 2. CS2 works: retort vs electric.
+    let charcoal = Lot::new(
+        "material.charcoal",
+        "test:kiln",
+        vec![Component::Matrix {
+            record: "material.charcoal".into(),
+            mass_kg: 1000.0,
+            mass_fractions: BTreeMap::from([
+                ("C".into(), 0.85),
+                ("H".into(), 0.03),
+                ("O".into(), 0.12),
+            ]),
+        }],
+    );
+    let cs2_req =
+        works::cs2_works_requirements(&charcoal, 500.0, Cs2Route::ElectricFurnace, &tbl).unwrap();
+    assert!((cs2_req.electric_kwh / 500.0 - 1.90).abs() < 1e-6);
+    let char_for_cs2 = charcoal.scaled(cs2_req.charcoal_kg / 1000.0);
+    let cs2_batch = works::run_cs2_works(
+        &char_for_cs2,
+        cs2_req.sulfur_kg,
+        Cs2Route::ElectricFurnace,
+        &tbl,
+    )
+    .unwrap();
+    assert!((cs2_batch.cs2_kg - 500.0).abs() < 5.0);
+
+    // 3. Viscose works: rayon & cellophane.
+    let v_req = works::viscose_works_requirements(&sulfite_batch.pulp, ViscoseProduct::Rayon, &tbl)
+        .unwrap();
+    let cs2_for_v = cs2_batch.cs2.scaled(v_req.cs2_kg / cs2_batch.cs2_kg);
+    let rayon_batch =
+        works::run_viscose_works(&sulfite_batch.pulp, &cs2_for_v, ViscoseProduct::Rayon, &tbl)
+            .unwrap();
+    assert!(rayon_batch.product_kg > 700.0 && rayon_batch.product_kg < 1100.0);
+
+    let c_req =
+        works::viscose_works_requirements(&sulfite_batch.pulp, ViscoseProduct::Cellophane, &tbl)
+            .unwrap();
+    assert!(c_req.glycerol_kg > 50.0);
+    let cello_batch = works::run_viscose_works(
+        &sulfite_batch.pulp,
+        &cs2_for_v,
+        ViscoseProduct::Cellophane,
+        &tbl,
+    )
+    .unwrap();
+    assert!(cello_batch.product_kg > rayon_batch.product_kg);
+
+    // 4. Cuprammonium works: extra recovery vats reduce Cu/NH3 makeup without research unlock.
+    let cupra_base =
+        works::cuprammonium_works_requirements(&sulfite_batch.pulp, false, 313.15, &tbl).unwrap();
+    let cupra_extra =
+        works::cuprammonium_works_requirements(&sulfite_batch.pulp, true, 328.15, &tbl).unwrap();
+    assert!(cupra_extra.cu_recovery_fraction > cupra_base.cu_recovery_fraction);
+    assert!(cupra_extra.nh3_recovery_fraction > cupra_base.nh3_recovery_fraction);
+    assert!(cupra_extra.cuso4_5h2o_kg < cupra_base.cuso4_5h2o_kg);
+    assert!(cupra_extra.nh3_kg < cupra_base.nh3_kg);
+    let cupra_batch =
+        works::run_cuprammonium_works(&sulfite_batch.pulp, true, 328.15, &tbl).unwrap();
+    assert!(cupra_batch.rayon_kg > 750.0 && cupra_batch.rayon_kg < 1100.0);
+
+    // 5. Unknown wood sample refused cleanly.
+    let unknown_wood = Lot::new(
+        works::WOOD_RECORD,
+        "test:unknown",
+        vec![Component::Matrix {
+            record: works::WOOD_RECORD.into(),
+            mass_kg: 100.0,
+            mass_fractions: BTreeMap::from([
+                ("C".into(), 0.5),
+                ("H".into(), 0.06),
+                ("O".into(), 0.44),
+            ]),
+        }],
+    );
+    assert!(matches!(
+        works::run_pulp_mill(
+            &unknown_wood,
+            PulpMethod::Sulfite,
+            false,
+            10.0,
+            10.0,
+            0.0,
+            0.0,
+            &tbl
+        ),
+        Err(CelluloseError::Refused("wood_kind"))
+    ));
+}

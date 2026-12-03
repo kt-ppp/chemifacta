@@ -54,6 +54,7 @@ use std::{
 };
 
 pub mod ammonia;
+pub mod cellulose;
 pub mod chlor_alkali;
 pub mod explosives;
 mod kilns;
@@ -67,6 +68,12 @@ pub use ammonia::{
     HydrogenSource, NitrogenSource,
 };
 pub(in crate::regional) use ammonia::{CokeGasPool, CokeGasSupply, OwnAmmonia};
+pub use cellulose::{
+    CUSO4_REAGENT, CelluloseLimit, CelluloseLocationSettings, CelluloseMerchantSettings,
+    CelluloseRecord, CelluloseWorksSettings, Cs2Plant, Cs2SafetySettings, Cs2WorksInput,
+    Cs2WorksState, CuprammoniumPlant, CuprammoniumState, GLUCOSE_REAGENT, NA2S_REAGENT,
+    PulpMillPlant, PulpMillState, ViscosePlant, ViscoseState, ZNSO4_REAGENT,
+};
 pub use chlor_alkali::{
     CAUSTIC_SODA_MATERIAL, CausticFinish, CellHousePlan, CellLimit, ChlorAlkaliInput,
     ChlorAlkaliRecord, ChlorAlkaliSettings, ChlorAlkaliState, PanSplit, cell_house_plan, pan_split,
@@ -212,7 +219,14 @@ pub const CASEIN_PLASTIC: &str = "casein_plastic";
 /// ACID2e: 「黒色火薬」「ダイナマイト」.
 pub const BLACK_POWDER: &str = "black_powder";
 pub const DYNAMITE: &str = "dynamite";
-pub const ITEMS: [&str; 60] = [
+/// POLY1d-2: the regenerated cellulose chain's items: 「未漂白パルプ」「溶解パルプ」
+/// 「二硫化炭素」「再生セルロースの繊維」「セロハン」.
+pub const UNBLEACHED_PULP: &str = "unbleached_pulp";
+pub const DISSOLVING_PULP: &str = "dissolving_pulp";
+pub const CARBON_DISULFIDE: &str = "carbon_disulfide";
+pub const RAYON_FIBER: &str = "rayon_fiber";
+pub const CELLOPHANE: &str = "cellophane";
+pub const ITEMS: [&str; 65] = [
     WOOD,
     WOOD_BROADLEAF,
     WOOD_CONIFER,
@@ -273,6 +287,11 @@ pub const ITEMS: [&str; 60] = [
     CASEIN_PLASTIC,
     OXYGEN,
     ETHYLENE_FRACTION,
+    UNBLEACHED_PULP,
+    DISSOLVING_PULP,
+    CARBON_DISULFIDE,
+    RAYON_FIBER,
+    CELLOPHANE,
 ];
 /// The wood item a lot of wood is kept as: by the forest sample it was cut
 /// from (the unsorted one when it does not say).
@@ -581,7 +600,11 @@ impl WorksSettings {
             | WorksKind::SyntheticPhenolWorks
             | WorksKind::PhenolicResinWorks
             | WorksKind::CaseinPlasticWorks
-            | WorksKind::PowderMagazine => {
+            | WorksKind::PowderMagazine
+            | WorksKind::PulpMill
+            | WorksKind::CarbonDisulfideWorks
+            | WorksKind::ViscoseWorks
+            | WorksKind::CuprammoniumWorks => {
                 return None;
             }
         })
@@ -750,9 +773,14 @@ pub enum WorksKind {
     SyntheticPhenolWorks,
     PhenolicResinWorks,
     CaseinPlasticWorks,
+    /// POLY1d-2 「パルプ工場」「二硫化炭素工場」「ビスコース工場」「銅アンモニア工場」
+    PulpMill,
+    CarbonDisulfideWorks,
+    ViscoseWorks,
+    CuprammoniumWorks,
 }
 impl WorksKind {
-    pub const ALL: [Self; 25] = [
+    pub const ALL: [Self; 29] = [
         Self::LoggingCamp,
         Self::CharcoalKiln,
         Self::CokeOvens,
@@ -778,6 +806,10 @@ impl WorksKind {
         Self::SyntheticPhenolWorks,
         Self::PhenolicResinWorks,
         Self::CaseinPlasticWorks,
+        Self::PulpMill,
+        Self::CarbonDisulfideWorks,
+        Self::ViscoseWorks,
+        Self::CuprammoniumWorks,
     ];
     pub fn code(self) -> &'static str {
         match self {
@@ -806,6 +838,10 @@ impl WorksKind {
             Self::SyntheticPhenolWorks => "synthetic_phenol_works",
             Self::PhenolicResinWorks => "phenolic_resin_works",
             Self::CaseinPlasticWorks => "casein_plastic_works",
+            Self::PulpMill => "pulp_mill",
+            Self::CarbonDisulfideWorks => "carbon_disulfide_works",
+            Self::ViscoseWorks => "viscose_works",
+            Self::CuprammoniumWorks => "cuprammonium_works",
         }
     }
     pub fn from_code(code: &str) -> Option<Self> {
@@ -917,6 +953,10 @@ pub enum WorksReason {
     NoFormalin,
     NoSkimMilk,
     WoodKindUnknown,
+    /// POLY1d-2: no charcoal, dissolving pulp, or carbon disulfide in the warehouse.
+    NoCharcoal,
+    NoDissolvingPulp,
+    NoCarbonDisulfide,
 }
 impl WorksReason {
     pub fn code(self) -> &'static str {
@@ -973,6 +1013,9 @@ impl WorksReason {
             Self::NoFormalin => "no_formalin",
             Self::NoSkimMilk => "no_skim_milk",
             Self::WoodKindUnknown => "wood_kind_unknown",
+            Self::NoCharcoal => "no_charcoal",
+            Self::NoDissolvingPulp => "no_dissolving_pulp",
+            Self::NoCarbonDisulfide => "no_carbon_disulfide",
         }
     }
 }
@@ -1373,6 +1416,9 @@ pub struct WorksRecord {
     /// POLY1c-2: a resin works' running day.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub resin: Option<ResinRecord>,
+    /// POLY1d-2: a cellulose works' running day.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cellulose: Option<CelluloseRecord>,
     /// MET1d-3: the day's freight of the materials (silver) and the crew's
     /// wages (for 「1 日の費用」). Omitted when 0 (records from before).
     #[serde(default, skip_serializing_if = "is_zero")]
@@ -1411,6 +1457,7 @@ impl WorksRecord {
             alizarin: None,
             rubber: None,
             resin: None,
+            cellulose: None,
             haul_silver: 0,
             wages_silver: 0,
         }
@@ -1494,6 +1541,15 @@ pub struct Works {
     /// ACID2e: accident damage halting operation until repaired.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub damaged: Option<DamageLevel>,
+    /// POLY1d-2: cellulose chain works states.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pulp_mill: Option<PulpMillState>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cs2_works: Option<Cs2WorksState>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub viscose: Option<ViscoseState>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cuprammonium: Option<CuprammoniumState>,
 }
 impl Works {
     pub fn status(&self, today: u64) -> WorksStatus {
@@ -1758,6 +1814,13 @@ pub enum WorksRefusal {
     NotDamaged,
     InvalidRefinerySafeguard,
     InvalidExplosiveOrder,
+    /// POLY1d-2: cellulose works sizing, settings, safeguards, or empty market stock.
+    InvalidCelluloseRate,
+    InvalidCelluloseWorks,
+    InvalidCelluloseConditions,
+    InvalidCelluloseSafeguard,
+    NoRayonFiber,
+    NoCellophane,
 }
 impl WorksRefusal {
     pub fn code(self) -> &'static str {
@@ -1836,6 +1899,12 @@ impl WorksRefusal {
             Self::NotDamaged => "not_damaged",
             Self::InvalidRefinerySafeguard => "invalid_refinery_safeguard",
             Self::InvalidExplosiveOrder => "invalid_explosive_order",
+            Self::InvalidCelluloseRate => "invalid_cellulose_rate",
+            Self::InvalidCelluloseWorks => "invalid_cellulose_works",
+            Self::InvalidCelluloseConditions => "invalid_cellulose_conditions",
+            Self::InvalidCelluloseSafeguard => "invalid_cellulose_safeguard",
+            Self::NoRayonFiber => "no_rayon_fiber",
+            Self::NoCellophane => "no_cellophane",
         }
     }
 }
@@ -1887,6 +1956,11 @@ pub struct WorksQuote {
     pub resin: Option<ResinState>,
     /// ACID2e: a powder magazine's size and safeguards.
     pub magazine: Option<MagazineInput>,
+    /// POLY1d-2: cellulose chain works quotes.
+    pub pulp_mill: Option<PulpMillState>,
+    pub cs2_works: Option<Cs2WorksInput>,
+    pub viscose: Option<ViscoseState>,
+    pub cuprammonium: Option<CuprammoniumState>,
 }
 impl WorksQuote {
     /// 「1 日の費用 … 銀」.
@@ -1934,6 +2008,9 @@ fn crew_of(settings: &WorksSettings, works: &Works) -> Result<u64> {
     }
     if works.kind.is_resin() {
         return resin_crew(works.kind, works.grams_per_day);
+    }
+    if works.kind.is_cellulose() {
+        return cellulose::cellulose_crew(works);
     }
     if works.rubber.is_some() {
         return Ok(RubberWorksSettings::bundled()?
@@ -2621,6 +2698,10 @@ impl RegionalIndustry {
             rubber: None,
             resin: None,
             magazine: None,
+            pulp_mill: None,
+            cs2_works: None,
+            viscose: None,
+            cuprammonium: None,
         })
     }
 
@@ -2858,6 +2939,10 @@ impl RegionalIndustry {
             rubber: None,
             resin: None,
             magazine: None,
+            pulp_mill: None,
+            cs2_works: None,
+            viscose: None,
+            cuprammonium: None,
         })
     }
 
@@ -2965,6 +3050,14 @@ impl RegionalIndustry {
             }
             WorksKind::CaseinPlasticWorks => {
                 account.ensure_ware_market(crate::Ware::CaseinPlastic)?;
+            }
+            // POLY1d-2: the regenerated cellulose fiber & film markets from the first spinning works on.
+            WorksKind::ViscoseWorks => {
+                account.ensure_ware_market(crate::Ware::RayonFiber)?;
+                account.ensure_ware_market(crate::Ware::Cellophane)?;
+            }
+            WorksKind::CuprammoniumWorks => {
+                account.ensure_ware_market(crate::Ware::RayonFiber)?;
             }
             WorksKind::SoapWorks if start_soap_market && !account.soap_market_started() => {
                 let h = next
@@ -3096,6 +3189,10 @@ impl RegionalIndustry {
                 resin,
                 magazine,
                 damaged: None,
+                pulp_mill: quote.pulp_mill,
+                cs2_works: quote.cs2_works.map(Into::into),
+                viscose: quote.viscose,
+                cuprammonium: quote.cuprammonium,
             },
         );
         next.validate(region)?;
@@ -4177,6 +4274,12 @@ impl RegionalIndustry {
                     | WorksKind::SyntheticPhenolWorks
                     | WorksKind::PhenolicResinWorks
                     | WorksKind::CaseinPlasticWorks => self.resin_works_ready(&works)?,
+                    WorksKind::PulpMill
+                    | WorksKind::CarbonDisulfideWorks
+                    | WorksKind::ViscoseWorks
+                    | WorksKind::CuprammoniumWorks => {
+                        self.cellulose_works_ready(&works, region, &pool)?
+                    }
                     WorksKind::PowderMagazine => Ok(()),
                 };
                 match ready {
@@ -4281,6 +4384,12 @@ impl RegionalIndustry {
                                     | WorksKind::CaseinPlasticWorks => {
                                         self.step_resin_works(&works, next_day, emissions, at)?
                                     }
+                                    WorksKind::PulpMill
+                                    | WorksKind::CarbonDisulfideWorks
+                                    | WorksKind::ViscoseWorks
+                                    | WorksKind::CuprammoniumWorks => self.step_cellulose_works(
+                                        &works, next_day, emissions, at, &mut pool,
+                                    )?,
                                     WorksKind::PowderMagazine => {
                                         Ok((WorksRecord::empty(next_day), 0))
                                     }
@@ -4293,7 +4402,9 @@ impl RegionalIndustry {
                         // ELEC2d: the power houses' fuel freight goes to
                         // their records.
                         let power_haul = match works.kind {
-                            WorksKind::ChlorAlkaliWorks | WorksKind::AmmoniaWorks => {
+                            WorksKind::ChlorAlkaliWorks
+                            | WorksKind::AmmoniaWorks
+                            | WorksKind::CarbonDisulfideWorks => {
                                 let total: f64 = pool.supplies.iter().map(|s| s.haul).sum();
                                 let counted = std::mem::replace(&mut counted_haul, total);
                                 total - counted
@@ -4332,6 +4443,18 @@ impl RegionalIndustry {
                                     charges.push((
                                         LedgerCategory::FuelAndRawMaterial,
                                         r.reagent_silver,
+                                        crate::saved::LEDGER_MERCHANT_CHEMICALS.into(),
+                                    ));
+                                }
+                                if let Some(c) = &record.cellulose
+                                    && c.reagent_silver > 0
+                                {
+                                    *funds = funds
+                                        .checked_sub(c.reagent_silver)
+                                        .ok_or_else(|| error("cellulose works funds"))?;
+                                    charges.push((
+                                        LedgerCategory::FuelAndRawMaterial,
+                                        c.reagent_silver,
                                         crate::saved::LEDGER_MERCHANT_CHEMICALS.into(),
                                     ));
                                 }
@@ -4579,6 +4702,7 @@ impl RegionalIndustry {
             alizarin: None,
             rubber: None,
             resin: None,
+            cellulose: None,
             haul_silver: 0,
             wages_silver: 0,
         })
@@ -4675,6 +4799,7 @@ impl RegionalIndustry {
                 alizarin: None,
                 rubber: None,
                 resin: None,
+                cellulose: None,
                 haul_silver: 0,
                 wages_silver: 0,
             },
@@ -4797,6 +4922,7 @@ impl RegionalIndustry {
             alizarin: None,
             rubber: None,
             resin: None,
+            cellulose: None,
             haul_silver: 0,
             wages_silver: 0,
         };
@@ -5111,6 +5237,7 @@ impl RegionalIndustry {
                     && w.resin
                         .as_ref()
                         .is_none_or(|r| resin::checked_resin(w.kind, w.grams_per_day, r).is_ok())
+                    && (!w.kind.is_cellulose() || cellulose::checked_cellulose_works(w).is_ok())
                     && w.magazine.as_ref().is_none_or(|m| m.validate().is_ok())
                     && w.rubber
                         .as_ref()
@@ -5233,6 +5360,7 @@ impl RegionalIndustry {
                                     | WorksKind::PowderMagazine
                             )
                             && !w.kind.is_resin()
+                            && !w.kind.is_cellulose()
                             && settings
                                 .crew(w.kind, c.grams_per_day)
                                 .is_ok_and(|n| n == c.crew_count)
@@ -5655,6 +5783,7 @@ impl RegionalIndustry {
             alizarin: None,
             rubber: None,
             resin: None,
+            cellulose: None,
             haul_silver: 0,
             wages_silver: 0,
         };

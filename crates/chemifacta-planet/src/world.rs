@@ -1870,6 +1870,193 @@ impl World {
             Ok(industry.set_phenolic_resin_works(works, setting)?)
         })
     }
+    /// POLY1d-2: estimate & build & configure pulp mill, CS2 works (with ACID2e safeguards),
+    /// viscose works, and cuprammonium works (equipment-only recovery, no research unlock).
+    pub fn quote_pulp_mill(
+        &self,
+        number: RegionNumber,
+        position: Position,
+        grams_per_day: u64,
+        setting: chemifacta_economy::regional::works::PulpMillState,
+    ) -> Result<WorksQuote> {
+        self.factory_allowed(number)?;
+        let region = self.region(number)?;
+        Ok(region
+            .industry
+            .quote_pulp_mill(&self.economy, position, grams_per_day, setting)?)
+    }
+    pub fn build_pulp_mill(
+        &mut self,
+        number: RegionNumber,
+        position: Position,
+        grams_per_day: u64,
+        setting: chemifacta_economy::regional::works::PulpMillState,
+    ) -> Result<u64> {
+        self.quote_pulp_mill(number, position, grams_per_day, setting)?;
+        self.with_region(number, |region, industry, economy| {
+            Ok(industry.build_pulp_mill_in(
+                region,
+                position,
+                grams_per_day,
+                setting,
+                economy,
+                ledger_region(number),
+            )?)
+        })
+    }
+    pub fn set_pulp_mill(
+        &mut self,
+        number: RegionNumber,
+        works: u64,
+        setting: chemifacta_economy::regional::works::PulpMillState,
+    ) -> Result<()> {
+        self.with_region(number, |_, industry, _| {
+            Ok(industry.set_pulp_mill(works, setting)?)
+        })
+    }
+    pub fn quote_cs2_works(
+        &self,
+        number: RegionNumber,
+        position: Position,
+        grams_per_day: u64,
+        input: chemifacta_economy::regional::works::Cs2WorksInput,
+    ) -> Result<WorksQuote> {
+        self.factory_allowed(number)?;
+        let region = self.region(number)?;
+        Ok(region
+            .industry
+            .quote_cs2_works(&self.economy, position, grams_per_day, input)?)
+    }
+    pub fn build_cs2_works(
+        &mut self,
+        number: RegionNumber,
+        position: Position,
+        grams_per_day: u64,
+        input: chemifacta_economy::regional::works::Cs2WorksInput,
+    ) -> Result<u64> {
+        self.quote_cs2_works(number, position, grams_per_day, input)?;
+        self.with_region(number, |region, industry, economy| {
+            Ok(industry.build_cs2_works_in(
+                region,
+                position,
+                grams_per_day,
+                input,
+                economy,
+                ledger_region(number),
+            )?)
+        })
+    }
+    pub fn add_cs2_water_seal(&mut self, number: RegionNumber, works: u64) -> Result<u64> {
+        self.with_region(number, |_, industry, economy| {
+            Ok(industry.add_cs2_water_seal(works, economy, ledger_region(number))?)
+        })
+    }
+    pub fn add_cs2_ventilation(&mut self, number: RegionNumber, works: u64) -> Result<u64> {
+        self.with_region(number, |_, industry, economy| {
+            Ok(industry.add_cs2_ventilation(works, economy, ledger_region(number))?)
+        })
+    }
+    pub fn add_cs2_lightning(&mut self, number: RegionNumber, works: u64) -> Result<u64> {
+        self.with_region(number, |_, industry, economy| {
+            Ok(industry.add_cs2_lightning(works, economy, ledger_region(number))?)
+        })
+    }
+    pub fn quote_viscose_works(
+        &self,
+        number: RegionNumber,
+        position: Position,
+        grams_per_day: u64,
+        setting: chemifacta_economy::regional::works::ViscoseState,
+    ) -> Result<WorksQuote> {
+        self.factory_allowed(number)?;
+        let region = self.region(number)?;
+        Ok(region
+            .industry
+            .quote_viscose_works(&self.economy, position, grams_per_day, setting)?)
+    }
+    pub fn build_viscose_works(
+        &mut self,
+        number: RegionNumber,
+        position: Position,
+        grams_per_day: u64,
+        setting: chemifacta_economy::regional::works::ViscoseState,
+    ) -> Result<u64> {
+        self.quote_viscose_works(number, position, grams_per_day, setting)?;
+        self.with_region(number, |region, industry, economy| {
+            Ok(industry.build_viscose_works_in(
+                region,
+                position,
+                grams_per_day,
+                setting,
+                economy,
+                ledger_region(number),
+            )?)
+        })
+    }
+    pub fn set_viscose_works(
+        &mut self,
+        number: RegionNumber,
+        works: u64,
+        setting: chemifacta_economy::regional::works::ViscoseState,
+    ) -> Result<()> {
+        self.with_region(number, |_, industry, _| {
+            Ok(industry.set_viscose_works(works, setting)?)
+        })
+    }
+    pub fn quote_cuprammonium_works(
+        &self,
+        number: RegionNumber,
+        position: Position,
+        grams_per_day: u64,
+        setting: chemifacta_economy::regional::works::CuprammoniumState,
+    ) -> Result<WorksQuote> {
+        self.factory_allowed(number)?;
+        let region = self.region(number)?;
+        Ok(region.industry.quote_cuprammonium_works(
+            &self.economy,
+            position,
+            grams_per_day,
+            setting,
+        )?)
+    }
+    pub fn build_cuprammonium_works(
+        &mut self,
+        number: RegionNumber,
+        position: Position,
+        grams_per_day: u64,
+        setting: chemifacta_economy::regional::works::CuprammoniumState,
+    ) -> Result<u64> {
+        self.quote_cuprammonium_works(number, position, grams_per_day, setting)?;
+        self.with_region(number, |region, industry, economy| {
+            Ok(industry.build_cuprammonium_works_in(
+                region,
+                position,
+                grams_per_day,
+                setting,
+                economy,
+                ledger_region(number),
+            )?)
+        })
+    }
+    pub fn set_cuprammonium_works(
+        &mut self,
+        number: RegionNumber,
+        works: u64,
+        wash_temp_c: u32,
+    ) -> Result<()> {
+        self.with_region(number, |_, industry, _| {
+            Ok(industry.set_cuprammonium_works(works, wash_temp_c)?)
+        })
+    }
+    pub fn add_cuprammonium_recovery_vats(
+        &mut self,
+        number: RegionNumber,
+        works: u64,
+    ) -> Result<u64> {
+        self.with_region(number, |_, industry, economy| {
+            Ok(industry.add_cuprammonium_recovery_vats(works, economy, ledger_region(number))?)
+        })
+    }
     /// PET1d: the estimate of a shale retort works.
     pub fn quote_shale_retort(
         &self,
@@ -2546,6 +2733,12 @@ impl World {
                 }
                 chemifacta_economy::Ware::CaseinPlastic => {
                     industry.take_item_for_sale(item, WorksRefusal::NoCaseinPlastic)?;
+                }
+                chemifacta_economy::Ware::RayonFiber => {
+                    industry.take_item_for_sale(item, WorksRefusal::NoRayonFiber)?;
+                }
+                chemifacta_economy::Ware::Cellophane => {
+                    industry.take_item_for_sale(item, WorksRefusal::NoCellophane)?;
                 }
             }
             Ok(sale)
@@ -3655,6 +3848,8 @@ fn ware_item(ware: chemifacta_economy::Ware) -> &'static str {
         chemifacta_economy::Ware::Ebonite => works::EBONITE,
         chemifacta_economy::Ware::PhenolicResin => works::PHENOLIC_RESIN,
         chemifacta_economy::Ware::CaseinPlastic => works::CASEIN_PLASTIC,
+        chemifacta_economy::Ware::RayonFiber => works::RAYON_FIBER,
+        chemifacta_economy::Ware::Cellophane => works::CELLOPHANE,
     }
 }
 
@@ -3722,6 +3917,14 @@ fn ware_goods(
         ),
         chemifacta_economy::Ware::CaseinPlastic => (
             held(industry, item, WorksRefusal::NoCaseinPlastic)?,
+            Default::default(),
+        ),
+        chemifacta_economy::Ware::RayonFiber => (
+            held(industry, item, WorksRefusal::NoRayonFiber)?,
+            Default::default(),
+        ),
+        chemifacta_economy::Ware::Cellophane => (
+            held(industry, item, WorksRefusal::NoCellophane)?,
             Default::default(),
         ),
     })

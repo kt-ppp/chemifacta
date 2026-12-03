@@ -30,6 +30,12 @@ use chemifacta_core::{
     soap::{MATERIAL_MIX, MATERIAL_SODA_ASH},
 };
 
+pub(super) const BLEACHING_POWDER_REAGENT: &str = "bleaching_powder";
+pub(super) const AMMONIA_REAGENT: &str = "ammonia";
+pub(super) const GLYCERIN_REAGENT: &str = "glycerin";
+pub(super) const LIMESTONE_REAGENT: &str = "limestone";
+pub(super) const SULFUR_REAGENT: &str = "sulfur";
+
 /// A reagent's share of the day's need below which no merchant is paid.
 const SETTLED: f64 = 1e-9;
 
@@ -41,6 +47,11 @@ pub(super) struct OwnReagents {
     slaked: Option<ItemPlan>,
     quicklime: Option<ItemPlan>,
     soda: Option<SodaDraw>,
+    bleach: Option<ItemPlan>,
+    ammonia: Option<ItemPlan>,
+    glycerin: Option<ItemPlan>,
+    limestone: Option<Draw>,
+    pub(super) depot_sulfur_kg: f64,
     /// Na2CO3 the soda ash gives directly and the Na2CO3 it causticizes, mol.
     direct_soda_mol: f64,
     causticize_mol: f64,
@@ -279,6 +290,128 @@ impl RegionalIndustry {
                 }
             }
         }
+
+        // Bleaching powder (by CaCl2O.H2O).
+        let bleach_kg = kg_of(BLEACHING_POWDER_REAGENT);
+        if bleach_kg > 0.0
+            && let Some(lot) = self.works_store.get(BLEACHING_POWDER)
+        {
+            let per_kg = formula_mol(lot, "CaCl2O.H2O") * molar_kg("CaCl2O.H2O")? / lot_kg(lot)?;
+            if per_kg > 0.0 {
+                let plan = self.plan_item(
+                    road,
+                    region,
+                    BLEACHING_POWDER,
+                    bleach_kg / per_kg * (1.0 + SETTLED),
+                    to,
+                )?;
+                if plan.kg > 0.0 {
+                    own.freight += plan.freight;
+                    own.covered
+                        .insert(BLEACHING_POWDER_REAGENT, (plan.kg * per_kg).min(bleach_kg));
+                    own.bleach = Some(plan);
+                }
+            }
+        }
+
+        // Liquid ammonia (by NH3).
+        let nh3_kg = kg_of(AMMONIA_REAGENT);
+        if nh3_kg > 0.0
+            && let Some(lot) = self.works_store.get(LIQUID_AMMONIA)
+        {
+            let per_kg = formula_mol(lot, "NH3") * molar_kg("NH3")? / lot_kg(lot)?;
+            if per_kg > 0.0 {
+                let plan = self.plan_item(
+                    road,
+                    region,
+                    LIQUID_AMMONIA,
+                    nh3_kg / per_kg * (1.0 + SETTLED),
+                    to,
+                )?;
+                if plan.kg > 0.0 {
+                    own.freight += plan.freight;
+                    own.covered
+                        .insert(AMMONIA_REAGENT, (plan.kg * per_kg).min(nh3_kg));
+                    own.ammonia = Some(plan);
+                }
+            }
+        }
+
+        // Crude glycerin (by C3H8O3).
+        let glyc_kg = kg_of(GLYCERIN_REAGENT);
+        if glyc_kg > 0.0
+            && let Some(lot) = self.works_store.get(GLYCERIN)
+        {
+            let per_kg = formula_mol(lot, "C3H8O3") * molar_kg("C3H8O3")? / lot_kg(lot)?;
+            if per_kg > 0.0 {
+                let plan = self.plan_item(
+                    road,
+                    region,
+                    GLYCERIN,
+                    glyc_kg / per_kg * (1.0 + SETTLED),
+                    to,
+                )?;
+                if plan.kg > 0.0 {
+                    own.freight += plan.freight;
+                    own.covered
+                        .insert(GLYCERIN_REAGENT, (plan.kg * per_kg).min(glyc_kg));
+                    own.glycerin = Some(plan);
+                }
+            }
+        }
+
+        // Mined limestone (by CaCO3).
+        let lime_stone_kg = kg_of(LIMESTONE_REAGENT);
+        if lime_stone_kg > 0.0 && !self.furnace_lots(LIMESTONE_MATERIAL).is_empty() {
+            let probe = self.draw(LIMESTONE_MATERIAL, lime_stone_kg, road, region, to)?;
+            let share = match &probe.lot {
+                Some(lot) => {
+                    let caco3 = lot
+                        .components
+                        .iter()
+                        .map(|c| match c {
+                            Component::Phase {
+                                species: Species::Calcite,
+                                mol,
+                            } => *mol,
+                            Component::Chemical { formula, mol, .. } if formula == "CaCO3" => *mol,
+                            _ => 0.0,
+                        })
+                        .sum::<f64>();
+                    caco3 * molar_kg("CaCO3")? / lot_kg(lot)?.max(1e-12)
+                }
+                None => 0.0,
+            };
+            if share > 0.0 {
+                let draw = self.draw(
+                    LIMESTONE_MATERIAL,
+                    lime_stone_kg / share * (1.0 + SETTLED),
+                    road,
+                    region,
+                    to,
+                )?;
+                if draw.kg > 0.0 {
+                    own.freight += draw.freight(1.0);
+                    own.covered
+                        .insert(LIMESTONE_REAGENT, (draw.kg * share).min(lime_stone_kg));
+                    own.limestone = Some(draw);
+                }
+            }
+        }
+
+        // Depot elemental sulfur (at the city warehouse).
+        let sulfur_kg = kg_of(SULFUR_REAGENT);
+        if sulfur_kg > 0.0 {
+            let depot_kg = self.depot_sulfur_kg()?.min(sulfur_kg);
+            if depot_kg > 0.0 {
+                let city = road.city;
+                if let Some(rate) = road.per_kg(region, city, to)? {
+                    own.freight += depot_kg * rate;
+                    own.depot_sulfur_kg = depot_kg;
+                    own.covered.insert(SULFUR_REAGENT, depot_kg);
+                }
+            }
+        }
         Ok(own)
     }
 
@@ -422,6 +555,100 @@ impl RegionalIndustry {
             )?;
             pure.push(comp);
             taken.used_kg.insert(SLAKED_LIME.into(), used);
+        }
+
+        // The warehouse's bleaching powder.
+        if let Some(plan) = &own.bleach {
+            let lot = self
+                .store_take_parts(BLEACHING_POWDER, &plan.parts)?
+                .ok_or_else(|| error("cellulose works bleaching powder"))?;
+            let used = (formula_mol(&lot, "CaCl2O.H2O") * molar_kg("CaCl2O.H2O")?)
+                .min(kg_of(BLEACHING_POWDER_REAGENT));
+            let comp = pure_chemical("CaCl2O.H2O", "s", mol_of(used, "CaCl2O.H2O")?);
+            add_balance(&mut dump, &lot, 1.0)?;
+            add_balance(
+                &mut dump,
+                &Lot::new(MATERIAL_MIX, "own", vec![comp.clone()]),
+                -1.0,
+            )?;
+            pure.push(comp);
+            taken.used_kg.insert(BLEACHING_POWDER_REAGENT.into(), used);
+        }
+
+        // The warehouse's liquid ammonia.
+        if let Some(plan) = &own.ammonia {
+            let lot = self
+                .store_take_parts(LIQUID_AMMONIA, &plan.parts)?
+                .ok_or_else(|| error("cellulose works liquid ammonia"))?;
+            let used = (formula_mol(&lot, "NH3") * molar_kg("NH3")?).min(kg_of(AMMONIA_REAGENT));
+            let comp = pure_chemical("NH3", "aq", mol_of(used, "NH3")?);
+            add_balance(&mut river, &lot, 1.0)?;
+            add_balance(
+                &mut river,
+                &Lot::new(MATERIAL_MIX, "own", vec![comp.clone()]),
+                -1.0,
+            )?;
+            pure.push(comp);
+            taken.used_kg.insert(AMMONIA_REAGENT.into(), used);
+        }
+
+        // The warehouse's crude glycerin.
+        if let Some(plan) = &own.glycerin {
+            let lot = self
+                .store_take_parts(GLYCERIN, &plan.parts)?
+                .ok_or_else(|| error("cellulose works glycerin"))?;
+            let used =
+                (formula_mol(&lot, "C3H8O3") * molar_kg("C3H8O3")?).min(kg_of(GLYCERIN_REAGENT));
+            let comp = pure_chemical("C3H8O3", "l", mol_of(used, "C3H8O3")?);
+            add_balance(&mut river, &lot, 1.0)?;
+            add_balance(
+                &mut river,
+                &Lot::new(MATERIAL_MIX, "own", vec![comp.clone()]),
+                -1.0,
+            )?;
+            pure.push(comp);
+            taken.used_kg.insert(GLYCERIN_REAGENT.into(), used);
+        }
+
+        // Mined limestone from regional lots.
+        if let Some(draw) = &own.limestone
+            && let Some(lot) = self.take_draw(draw, 1.0)?
+        {
+            self.works_account.inputs.add_lot(&lot)?;
+            let caco3_mol = lot
+                .components
+                .iter()
+                .map(|c| match c {
+                    Component::Phase {
+                        species: Species::Calcite,
+                        mol,
+                    } => *mol,
+                    Component::Chemical { formula, mol, .. } if formula == "CaCO3" => *mol,
+                    _ => 0.0,
+                })
+                .sum::<f64>();
+            let used = (caco3_mol * molar_kg("CaCO3")?).min(kg_of(LIMESTONE_REAGENT));
+            let comp = pure_chemical("CaCO3", "s", mol_of(used, "CaCO3")?);
+            add_balance(&mut dump, &lot, 1.0)?;
+            add_balance(
+                &mut dump,
+                &Lot::new(MATERIAL_MIX, "own", vec![comp.clone()]),
+                -1.0,
+            )?;
+            pure.push(comp);
+            taken.used_kg.insert(LIMESTONE_REAGENT.into(), used);
+        }
+
+        // Depot elemental sulfur.
+        if own.depot_sulfur_kg > 0.0 {
+            let taken_kg = self.take_depot_sulfur(own.depot_sulfur_kg)?;
+            if taken_kg > 0.0 {
+                let comp = pure_chemical("S", "s", mol_of(taken_kg, "S")?);
+                let lot = Lot::new(MATERIAL_MIX, "depot-sulfur", vec![comp.clone()]);
+                self.works_account.inputs.add_lot(&lot)?;
+                pure.push(comp);
+                taken.used_kg.insert(SULFUR_REAGENT.into(), taken_kg);
+            }
         }
 
         if let Some(lot) = rest_lot("resin-reagent-liquor", &river)? {
