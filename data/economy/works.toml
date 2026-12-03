@@ -229,6 +229,10 @@ roast_hold_s = 7200.0
 react_k = 1000.0
 so2_bar = 0.05
 react_hold_s = 3600.0
+# MET3a-2.3: the coal of the furnace, 0.46 kg per kg of ore charged [史料]: Hofman, Metallurgy of
+# Lead (1918) p. 92, page image checked: "The consumption of fuel was 4,600 lb., or 46 per cent.
+# of the ore charged" (the 1865 Silesian furnace; the source says "fuel", taken as coal).
+coal_kg_per_kg_ore = 0.46
 
 # MET3a-2: the lead blast furnace works (溶鉱炉). People: a lead furnace of the
 # source's size takes a charge of 85-100 t a day with 12 people (E), of which

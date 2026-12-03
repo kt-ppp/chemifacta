@@ -12,10 +12,15 @@
 //! Simplifications: ore, fluxes and coal are taken from the shown region
 //! only; the ore's grade is the surveyed lead sulfide, so its silver (not
 //! known to the player before an assay, and not paid for until MET3b) is not
-//! counted; the bullion's mass is its lead. The reverberatory works burns no
-//! fuel in the model (its heat is not evaluated, MET3a-1), so its cost has no
-//! coal; the source's coal for it (46 % of the ore, OCR) is not in the cost
-//! [unresolved]. The slag, the water and the dust cost nothing.
+//! counted; the bullion's mass is its lead. The slag, the water and the dust
+//! cost nothing.
+//!
+//! MET3a-2.3: the reverberatory works burns the source's coal (46 % of the
+//! ore, Hofman 1918 p. 92, `data/economy/works.toml`): the comparison takes it
+//! from the cheapest delivered surveyed, analysed coal deposit of the shown
+//! region (its mining cost and the road freight) and reports the carbon
+//! dioxide and the ash the coal leaves per tonne with the cost, not priced. A
+//! region with no surveyed coal cannot be estimated for it.
 //!
 //! MET3a-2.1: the blast furnace's fluxes are not fixed ratios. For each
 //! combination of a surveyed galena deposit, iron ore deposit, limestone
@@ -134,6 +139,13 @@ pub struct LeadEstimate {
     /// The cinder the chamber made on its last day, kg (0 when not on
     /// record or when the flux is iron ore).
     pub cinder_supply_kg_per_day: f64,
+    /// MET3a-2.3: the reverberatory works' coal per tonne of bullion, the
+    /// carbon dioxide and the ash it leaves (not priced), and where the coal
+    /// is dug. The blast furnace's coke is `coke_kg_per_t`: zero here.
+    pub coal_kg_per_t: f64,
+    pub fuel_co2_kg_per_t: f64,
+    pub fuel_ash_kg_per_t: f64,
+    pub coal_source: Option<LeadSource>,
     /// Text keys of the notes of this estimate (`NOTE_CINDER_*`).
     pub notes: Vec<&'static str>,
 }
@@ -331,8 +343,31 @@ impl World {
                 }
             }
         }
+        // MET3a-2.3: the reverberatory works' coal: surveyed, analysed coal
+        // deposits (their carbon and ash per kg of the analysed coal).
+        let mut burning_coals: Vec<(DepositId, Position, f64, f64)> = Vec::new();
+        if !blast {
+            let e = elements()?;
+            let co2_kg = species_molar_mass_formula("CO2", e).map_err(invalid)?;
+            for d in region.truth().deposits() {
+                if let Some((_, at)) = surveyed(region, d.id, Substance::C)
+                    && let Some(a) = region.coal_analysis(d.id, e).map_err(invalid)?
+                {
+                    let reported = a.carbon + a.hydrogen + a.oxygen + a.nitrogen + a.sulfur + a.ash;
+                    if reported > 0.0 {
+                        // Carbon per kg (the analysis's fraction / 12.011 g
+                        // per mol is the CO2 mol) and the ash fraction.
+                        let c_mol = a.carbon
+                            / reported
+                            / species_molar_mass_formula("C", e).map_err(invalid)?;
+                        burning_coals.push((d.id, at, c_mol * co2_kg, a.ash / reported));
+                    }
+                }
+            }
+        }
         let unestimated = galena.is_empty()
-            || (blast && (iron_ores.is_empty() || limestones.is_empty() || coals.is_empty()));
+            || (blast && (iron_ores.is_empty() || limestones.is_empty() || coals.is_empty()))
+            || (!blast && burning_coals.is_empty());
         let ore_day_kg = LEAD_ORE_GRAMS_PER_DAY as f64 / 1000.0;
         let day_cost = works::works_day_cost(economy, works.kind(), LEAD_ORE_GRAMS_PER_DAY, false)
             .map_err(invalid)?;
@@ -368,6 +403,11 @@ impl World {
         for (_, _, _, at, _) in &coals {
             coal_freight.push(rates_to(*at)?);
         }
+        let mut burning_freight = Vec::new();
+        for (_, at, _, _) in &burning_coals {
+            burning_freight.push(rates_to(*at)?);
+        }
+        let coal_ratio = settings.lead_reverberatory.coal_kg_per_kg_ore;
         let mine = |deposit: DepositId, kg: f64| -> Result<f64> {
             Ok(shown
                 .industry()
@@ -580,6 +620,10 @@ impl World {
                                 IronChoice::Ore(_) => 0.0,
                                 IronChoice::Cinder(i) => cinders[i].source.kg_per_day,
                             },
+                            coal_kg_per_t: 0.0,
+                            fuel_co2_kg_per_t: 0.0,
+                            fuel_ash_kg_per_t: 0.0,
+                            coal_source: None,
                             notes: match c.iron {
                                 IronChoice::Ore(_) => Vec::new(),
                                 IronChoice::Cinder(i) => {
@@ -628,6 +672,25 @@ impl World {
                             ore_kg_per_t * mine(*deposit, ore_day_kg)?,
                         );
                         costs.insert("transport:ore".to_owned(), ore_kg_per_t * ore_road);
+                        // MET3a-2.3: the coal, the cheapest delivered one.
+                        let coal_kg_per_t = ore_kg_per_t * coal_ratio;
+                        let coal_day = ore_day_kg * coal_ratio;
+                        let mut coal_best: Option<(f64, f64, f64, usize)> = None;
+                        for (ki, (coal_deposit, _, _, _)) in burning_coals.iter().enumerate() {
+                            let Some((coal_road, _)) = burning_freight[ki][ci] else {
+                                continue;
+                            };
+                            let raw = coal_kg_per_t * mine(*coal_deposit, coal_day)?;
+                            let haul = coal_kg_per_t * coal_road;
+                            if coal_best.is_none_or(|(r0, h0, _, _)| raw + haul < r0 + h0) {
+                                coal_best = Some((raw, haul, 0.0, ki));
+                            }
+                        }
+                        let Some((coal_raw, coal_haul, _, coal_i)) = coal_best else {
+                            continue;
+                        };
+                        costs.insert("raw:coal".to_owned(), coal_raw);
+                        costs.insert("transport:coal".to_owned(), coal_haul);
                         costs.insert("wages".to_owned(), per_t(day_cost.wages));
                         costs.insert("upkeep".to_owned(), per_t(day_cost.upkeep));
                         costs.insert("capital".to_owned(), per_t(day_cost.capital));
@@ -651,6 +714,14 @@ impl World {
                             },
                             iron_flux: LeadIronFlux::IronOre,
                             cinder_supply_kg_per_day: 0.0,
+                            coal_kg_per_t,
+                            fuel_co2_kg_per_t: coal_kg_per_t * burning_coals[coal_i].2,
+                            fuel_ash_kg_per_t: coal_kg_per_t * burning_coals[coal_i].3,
+                            coal_source: Some(LeadSource {
+                                region: number,
+                                position: burning_coals[coal_i].1,
+                                deposit: burning_coals[coal_i].0,
+                            }),
                             notes: Vec::new(),
                         };
                         if best

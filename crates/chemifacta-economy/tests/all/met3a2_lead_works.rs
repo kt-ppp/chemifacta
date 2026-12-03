@@ -12,7 +12,10 @@ use chemifacta_economy::{
     Economy, LedgerCategory, LedgerRegion,
     regional::{
         RegionalIndustry,
-        works::{COKE, LEAD_BULLION, LIMESTONE_MATERIAL, ORE_GALENA, ORE_MATERIAL, WorksKind},
+        works::{
+            COKE, LEAD_BULLION, LIMESTONE_MATERIAL, ORE_GALENA, ORE_MATERIAL, WorksKind,
+            WorksReason,
+        },
     },
 };
 use chemifacta_environment::{Chemical, Micrograms, Phase, Stock};
@@ -138,6 +141,21 @@ fn coke(kg: f64) -> Lot {
     )
 }
 
+/// A coal as the warehouse's mine lots keep it (a pilot coal's analysis).
+fn coal(kg: f64) -> (Stock, Lot) {
+    let el = chemifacta_core::element::ElementTable::builtin().unwrap();
+    let pilot = chemifacta_core::metallurgy::carbonization::pilot().unwrap();
+    let entry = pilot
+        .entries
+        .iter()
+        .find(|e| e.sample == "usbm-b510-390")
+        .unwrap();
+    let lot = Lot::coal(&entry.analysis(), kg, &el).unwrap();
+    let ug = (lot.mass_kg(&el).unwrap() * 1e9).round() as u128;
+    let stock = Stock::new([(solid("C"), Micrograms(ug))]).unwrap();
+    (stock, lot)
+}
+
 struct Run {
     runtime: RegionalIndustry,
     region: Region,
@@ -156,6 +174,12 @@ fn day(kind: WorksKind, ore_kg: f64, with_flux: bool) -> Run {
     runtime
         .receive_interregion_lot(2, "test-galena", &stock, &lot)
         .unwrap();
+    if kind == WorksKind::LeadReverberatoryWorks {
+        let (stock, lot) = coal(2.0 * ore_kg);
+        runtime
+            .receive_interregion_lot(2, "test-coal", &stock, &lot)
+            .unwrap();
+    }
     if with_flux {
         let (stock, lot) = iron_ore(4.0 * ore_kg);
         runtime
@@ -213,6 +237,72 @@ fn a_reverberatory_day_makes_bullion_with_its_silver_and_balances() {
     // The bullion keeps its silver in the lot: it is not paid for.
     assert!(rec.silver_in_bullion_kg > 0.0, "{rec:?}");
     assert!(rec.so2_kg > 0.0, "{rec:?}");
+    // MET3a-2.3: the furnace burnt the source's 46 % of the ore as coal
+    // (Hofman 1918 p. 92); its carbon went to the stack as CO2 and its ash to
+    // the land. (The works audit in `day` closes the elements with them.)
+    assert!((rec.coal_kg / rec.ore_kg - 0.46).abs() < 1e-6, "{rec:?}");
+    assert!(rec.fuel_co2_kg > 0.5 * rec.coal_kg, "{rec:?}");
+    assert!(
+        rec.fuel_ash_kg > 0.0 && rec.fuel_ash_kg < rec.coal_kg,
+        "{rec:?}"
+    );
+}
+
+#[test]
+fn a_reverberatory_day_without_coal_smelts_nothing_and_says_why() {
+    let mut region = surveyed_region();
+    let mut economy = Economy::new(93).unwrap();
+    economy
+        .credit(LedgerCategory::Sale, 200_000_000, "MET3a-2.3 test capital")
+        .unwrap();
+    let pos = region.truth().cities()[0].position;
+    let mut runtime = RegionalIndustry::new(&mut region).unwrap();
+    let (stock, lot) = galena_ore(10.0);
+    runtime
+        .receive_interregion_lot(2, "test-galena", &stock, &lot)
+        .unwrap();
+    let id = runtime
+        .build_works_in(
+            &region,
+            WorksKind::LeadReverberatoryWorks,
+            pos,
+            10_000,
+            None,
+            None,
+            None,
+            &mut economy,
+            LedgerRegion::HOME,
+        )
+        .unwrap();
+    // Not enough coal for the day (46 % of 10 kg of ore is 4.6 kg) is the
+    // same as none: nothing leaves the warehouse.
+    let (stock, lot) = coal(2.0);
+    runtime
+        .receive_interregion_lot(2, "test-coal", &stock, &lot)
+        .unwrap();
+    for _ in 0..2 {
+        runtime.advance_day(&mut region, &mut economy).unwrap();
+        let works = &runtime.works()[&id];
+        assert_eq!(
+            works.reason,
+            Some(WorksReason::NoFuel),
+            "{:?}",
+            works.reason
+        );
+        assert!(works.last.is_none(), "no bullion was made");
+        assert_eq!(runtime.works_item_kg(LEAD_BULLION).unwrap(), 0.0);
+        assert!(runtime.conservation_audit(&region).unwrap().balanced);
+        assert!(runtime.works_audit().unwrap().balanced);
+    }
+    // With the coal the day smelts.
+    let (stock, lot) = coal(10.0);
+    runtime
+        .receive_interregion_lot(2, "test-coal-more", &stock, &lot)
+        .unwrap();
+    runtime.advance_day(&mut region, &mut economy).unwrap();
+    assert!(runtime.works()[&id].last.is_some());
+    assert!(runtime.works_item_kg(LEAD_BULLION).unwrap() > 0.0);
+    assert!(runtime.works_audit().unwrap().balanced);
 }
 
 #[test]
@@ -335,6 +425,12 @@ fn thirty_days_of_each_lead_works_keep_both_audits_balanced() {
             runtime
                 .receive_interregion_lot(2, &format!("g{d}"), &s, &l)
                 .unwrap();
+            if kind == WorksKind::LeadReverberatoryWorks {
+                let (s, l) = coal(10.0);
+                runtime
+                    .receive_interregion_lot(2, &format!("c{d}"), &s, &l)
+                    .unwrap();
+            }
             if flux {
                 let (s, l) = iron_ore(40.0);
                 runtime
