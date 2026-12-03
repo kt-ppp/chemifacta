@@ -22,6 +22,20 @@ max_run_s = 1209600.0
 # Stirred (air-lift circulated) bath, as in the refineries [historical, Ulke p.29].
 stirred = true
 
+[kinetics]
+# Exchange current density of Cu2+/Cu in the refining bath, A/m2 (ELEC3d: it replaces the ELEC1b
+# bench's provisional 20 A/m2 for this cell only; the bench's value is unchanged). Source: Werner,
+# Zeng, Free, Zhang and Cho, J. Electrochem. Soc. 165 (2018) E190, the section "Cathode kinetics",
+# eq. 27 and the text after it (CC BY-NC-ND 4.0; numbers only, no text is reproduced): after
+# Newman's review of Mattsson and Bockris (1959), the exchange current density of copper
+# deposition in acid copper sulfate is 100 A/m2 at 1 mol/L Cu2+ and goes as
+# (a_Cu / a_ref)^(1 - beta/2), with the symmetry factor beta = 0.5 (exponent 0.75). At the
+# standard bath of Ulke 1903 (Cu 38 g/L = 0.60 mol/L): 100 x 0.60^0.75 = 68.2 A/m2 [derived].
+# [simplification] the concentration (not the activity) is used, at the standard bath, and it
+# does not follow the bath's copper through the run; the value at 25 C is used at 45 C, where the
+# true value is higher (the temperature dependence is not in the source) [unverified].
+copper_exchange_current_a_per_m2 = 68.2
+
 [anode]
 # Cuprous share of the copper that dissolves at the anode (Wohlwill: the Cu+ disproportionates into
 # Cu2+ and a red copper powder). Only the direction is historical: the share falls as the current
@@ -80,6 +94,12 @@ arsenic_trioxide_per_h = 0.01
 [bench]
 # The bench cell [provisional]: one anode plate and one cathode sheet facing each other.
 electrode_area_m2 = 0.01
+# Plate-to-plate gap of the default bench cell [provisional], kept at 4 cm. ELEC3d reviewed it against
+# the works and did NOT change it (changing a default to bring the voltage into the historical
+# range would be fitting): Ulke pp.83-86 describes a refinery with "about 1.25 in" (3.2 cm) between
+# anode and cathode, about 10 A/ft2 (108 A/m2), 0.3-0.4 V a tank [historical]; p.20 gives 5 cm
+# (0.1 V rising to 0.25 V in a neutral bath) and p.9 2-2.5 in. All are inside the bench's range
+# (1-10 cm). docs/process/ELEC3.md 13.1 records the voltage at both gaps.
 default_gap_m = 0.04
 minimum_gap_m = 0.01
 maximum_gap_m = 0.10

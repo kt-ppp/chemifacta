@@ -267,3 +267,66 @@ fn heat_is_work_minus_enthalpy_change() {
     assert!(r.work_j > 0.0);
     assert!((r.heat_j - (r.work_j - r.enthalpy_change_j)).abs() < 1e-9 * r.work_j.abs().max(1.0));
 }
+
+/// ELEC3d: the bath's voltage at the conditions of the historical works, as a record and
+/// a range, never a fit. The Ulke refinery of pp.83-86 ran about 10 A/ft2 (108 A/m2) with
+/// a 1.25 in (3.2 cm) gap and 0.3-0.4 V a tank; the Pembrey tank 0.3 V at 10 A/ft2.
+/// The model's bath conductivity (about 12 S/m) is below the 25 S/m a 0.3 V tank with 3.2 cm
+/// of bath would imply; the ohmic part is three quarters of the model's 0.38 V [unverified].
+#[test]
+fn the_bath_voltage_at_the_historical_works_is_recorded_not_fitted() {
+    let e = elements();
+    let b = bath(0.2, 0.6, None, &e);
+    let c = RefiningCell::new(
+        &lots::crude_anode(AnodeGradeName::FireRefined, 0.2, &e).unwrap(),
+        &lots::starter_sheet(0.02, &e).unwrap(),
+        &b,
+        AREA,
+        0.032,
+        T,
+        &e,
+    )
+    .unwrap();
+    let v = c.voltage_now(108.0 * AREA, T, &e).unwrap();
+    eprintln!("ELEC3D_VOLTAGE {v:?}");
+    // The kinetic part comes from the exchange current of the refining bath (68.2 A/m2): the
+    // two electrodes' overpotentials are far below the former 0.11 V each.
+    assert!(v.anode_overpotential_v < 0.06, "{v:?}");
+    assert!(v.cathode_overpotential_v < 0.06, "{v:?}");
+    // The total is inside the range between the historical tank and the old default (0.74 V).
+    assert!(v.terminal_v > 0.3 && v.terminal_v < 0.74, "{v:?}");
+    assert!((v.bath_conductivity_s_per_m - 12.0).abs() < 3.0, "{v:?}");
+    // At the conditions the 0.74 V of ELEC3b was recorded at (150 A/m2, 4 cm) the voltage is
+    // lower with the refining bath's exchange current.
+    let old = RefiningCell::new(
+        &lots::crude_anode(AnodeGradeName::FireRefined, 0.2, &e).unwrap(),
+        &lots::starter_sheet(0.02, &e).unwrap(),
+        &b,
+        AREA,
+        0.04,
+        T,
+        &e,
+    )
+    .unwrap()
+    .voltage_now(150.0 * AREA, T, &e)
+    .unwrap();
+    eprintln!("ELEC3D_VOLTAGE_OLD_CONDITIONS {old:?}");
+    assert!(old.terminal_v < 0.74 && old.terminal_v > v.terminal_v, "{old:?}");
+    // The same works with the bath of Ulke's "nearly normal" composition (5-6 % free acid and
+    // 15-20 % bluestone, p.27) in place of the bench's thinner one (3.9 % and 12.5 %): recorded.
+    let normal = bath(0.30, 0.87, None, &e);
+    let n = RefiningCell::new(
+        &lots::crude_anode(AnodeGradeName::FireRefined, 0.2, &e).unwrap(),
+        &lots::starter_sheet(0.02, &e).unwrap(),
+        &normal,
+        AREA,
+        0.032,
+        T,
+        &e,
+    )
+    .unwrap()
+    .voltage_now(108.0 * AREA, T, &e)
+    .unwrap();
+    eprintln!("ELEC3D_VOLTAGE_NORMAL_BATH {n:?}");
+    assert!(n.bath_conductivity_s_per_m > 0.0 && n.terminal_v > 0.0, "{n:?}");
+}

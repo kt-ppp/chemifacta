@@ -16,6 +16,7 @@ pub struct Params {
     pub schema_version: u32,
     pub classification: String,
     pub validity: Validity,
+    pub kinetics: Kinetics,
     pub anode: Anode,
     pub codeposition: Codeposition,
     pub slime: Slime,
@@ -35,6 +36,15 @@ pub struct Validity {
     pub max_substep_s: f64,
     pub max_run_s: f64,
     pub stirred: bool,
+}
+
+/// The electrode kinetics of the refining bath (ELEC3d). The bench cells of ELEC1b keep their
+/// own copper exchange current density (`data/elec/electro.toml`).
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Kinetics {
+    /// Exchange current density of Cu2+/Cu in the acid copper sulfate bath, A/m2.
+    pub copper_exchange_current_a_per_m2: f64,
 }
 
 #[derive(Debug, Clone, Copy, Deserialize)]

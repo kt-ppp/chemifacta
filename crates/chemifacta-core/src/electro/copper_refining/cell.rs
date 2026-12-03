@@ -15,7 +15,9 @@ use crate::{
     electro::{
         ATMOSPHERIC_PRESSURE_PA, Error, FARADAY_C_PER_MOL, check_conservation,
         conductivity::{ConductivityReport, ElectrolyteComposition, evaluate_conductivity},
-        kinetics::{anode_terms, cathode_terms, fraction_for, solve_electrode_potential},
+        kinetics::{
+            HalfReactionTerm, anode_terms, cathode_terms, fraction_for, solve_electrode_potential,
+        },
         params::{ElectrodeMaterial, HalfReaction, check_temperature},
         thermo::nernst_equilibria,
         thermo_298,
@@ -38,6 +40,16 @@ impl RefiningStop {
         match self {
             Self::AnodeConsumed => Error::Range("the anode is used up"),
             Self::BathRange => Error::Range("the bath left the range of the model"),
+        }
+    }
+}
+
+/// The refining bath's own exchange current density for Cu2+/Cu (ELEC3d: the bench's
+/// value in `electro.toml` is a provisional one for a stirred 1 M bath at 25 C).
+fn set_copper_exchange_current(terms: &mut [HalfReactionTerm], j0_a_per_m2: f64) {
+    for t in terms {
+        if t.reaction == HalfReaction::CopperRedox {
+            t.j0_a_per_m2 = j0_a_per_m2;
         }
     }
 }
@@ -385,7 +397,7 @@ impl RefiningCell {
         let p = params()?;
         let j = current_a / self.area_m2;
         let eq = nernst_equilibria(r, self.pressure_pa)?;
-        let cat = cathode_terms(
+        let mut cat = cathode_terms(
             ElectrodeMaterial::Copper,
             r,
             &eq,
@@ -393,14 +405,16 @@ impl RefiningCell {
             true,
             true,
         )?;
+        set_copper_exchange_current(&mut cat, p.kinetics.copper_exchange_current_a_per_m2);
         let (e_c, parts_c) = solve_electrode_potential(-j, &cat, temperature_k, eq.e_eq_cu_v)?;
-        let ano = anode_terms(
+        let mut ano = anode_terms(
             ElectrodeMaterial::Copper,
             &eq,
             self.anode.get(Sp::Cu),
             0.0,
             false,
         )?;
+        set_copper_exchange_current(&mut ano, p.kinetics.copper_exchange_current_a_per_m2);
         let (e_a, _) = solve_electrode_potential(j, &ano, temperature_k, eq.e_eq_cu_v)?;
         let f_her = fraction_for(HalfReaction::HydrogenEvolution, &cat, &parts_c);
         let film_kg = p.anode.film_adherent_share * m.of(&self.slime);
