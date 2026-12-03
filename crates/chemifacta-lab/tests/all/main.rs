@@ -18,6 +18,7 @@ mod hp1f_coal_gas;
 mod laboratory;
 mod met2a_copper_wet;
 mod met2b_copper_fire;
+mod met3a_lead;
 mod metallurgy;
 mod org1c_organic;
 mod org1d_dyeing;

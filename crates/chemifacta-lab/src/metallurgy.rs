@@ -148,6 +148,20 @@ pub enum MetallurgyEvaluation {
         mass_kg: f64,
         received_mol: BTreeMap<String, f64>,
     },
+    /// MET3a-1: a lead charge roasted and reacted in the reverberatory test
+    /// furnace.
+    LeadFurnace {
+        result: Box<chemifacta_core::metallurgy::lead::ReverbResult>,
+        duration_s: f64,
+        atmosphere_exchange_mol: BTreeMap<String, f64>,
+    },
+    /// MET3a-1: the PbSO4 of a sample weighed; the sample's elements left
+    /// the bench.
+    LeadAssay {
+        assay: chemifacta_core::metallurgy::lead::LeadAssay,
+        duration_s: f64,
+        atmosphere_exchange_mol: BTreeMap<String, f64>,
+    },
     /// MET1c-2: glassware washed; `discarded_mol` are the elements that went
     /// to the drain (vessel contents and wash water).
     Washed {
@@ -161,6 +175,14 @@ impl MetallurgyEvaluation {
     pub fn atmosphere_exchange(&self) -> BTreeMap<String, f64> {
         match self {
             Self::Furnace {
+                atmosphere_exchange_mol,
+                ..
+            }
+            | Self::LeadFurnace {
+                atmosphere_exchange_mol,
+                ..
+            }
+            | Self::LeadAssay {
                 atmosphere_exchange_mol,
                 ..
             }
@@ -186,6 +208,8 @@ impl MetallurgyEvaluation {
             | Self::Furnace { duration_s, .. }
             | Self::Retort { duration_s, .. }
             | Self::Digestion { duration_s, .. }
+            | Self::LeadFurnace { duration_s, .. }
+            | Self::LeadAssay { duration_s, .. }
             | Self::Ignition { duration_s, .. } => *duration_s,
             Self::Received { .. } => 0.0,
             Self::Washed { duration_s, .. } => *duration_s,
@@ -299,6 +323,9 @@ pub fn operation_seconds(op: &Operation) -> Option<f64> {
         Operation::IgnitePrecipitate { seconds, .. } => seconds.max(0.0) + COOLING_S,
         Operation::CalculateIronFraction { .. } => 0.0,
         Operation::WeighLot { .. } => 0.0,
+        Operation::FireLeadFurnace { .. } | Operation::AssayLead { .. } => {
+            return crate::lead::operation_seconds(op);
+        }
         Operation::WashGlassware { vessels, .. } => GLASS_WASH_S * vessels.len() as f64,
         _ => return None,
     })
@@ -566,7 +593,7 @@ impl Lab {
         Ok(lab)
     }
 
-    fn metallurgy(&self) -> Result<(), LabError> {
+    pub(crate) fn metallurgy(&self) -> Result<(), LabError> {
         if self.metallurgy_mode {
             Ok(())
         } else {

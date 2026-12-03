@@ -143,6 +143,7 @@ pub fn instrument_facts(id: &str) -> Option<InstrumentFacts> {
         | "met-balance"
         | "cer-balance"
         | "lime-balance"
+        | chemifacta_lab::lead::BALANCE
         | "dye-balance"
         | "elec-balance"
         | "fert-balance"

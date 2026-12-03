@@ -231,6 +231,18 @@ pub enum PlayerOperation {
         lot: String,
         instrument: String,
     },
+    /// MET3a-1 lead bench.
+    FireLeadFurnace {
+        charge: String,
+        bullion: String,
+        residue: String,
+        dust: String,
+        settings: chemifacta_core::metallurgy::lead::ReverbSettings,
+    },
+    AssayLead {
+        sample: String,
+        instrument: String,
+    },
     WashGlassware {
         vessels: Vec<String>,
         water: String,
@@ -1772,6 +1784,23 @@ impl From<&Operation> for PlayerOperation {
             },
             Operation::WeighLot { lot, instrument } => Self::WeighLot {
                 lot: lot.clone(),
+                instrument: instrument.clone(),
+            },
+            Operation::FireLeadFurnace {
+                charge,
+                bullion,
+                residue,
+                dust,
+                settings,
+            } => Self::FireLeadFurnace {
+                charge: charge.clone(),
+                bullion: bullion.clone(),
+                residue: residue.clone(),
+                dust: dust.clone(),
+                settings: *settings,
+            },
+            Operation::AssayLead { sample, instrument } => Self::AssayLead {
+                sample: sample.clone(),
                 instrument: instrument.clone(),
             },
             Operation::WashGlassware {
@@ -4055,6 +4084,23 @@ impl PlayerOperation {
             },
             Self::WeighLot { lot, instrument } => Operation::WeighLot {
                 lot: lot.clone(),
+                instrument: instrument.clone(),
+            },
+            Self::FireLeadFurnace {
+                charge,
+                bullion,
+                residue,
+                dust,
+                settings,
+            } => Operation::FireLeadFurnace {
+                charge: charge.clone(),
+                bullion: bullion.clone(),
+                residue: residue.clone(),
+                dust: dust.clone(),
+                settings: *settings,
+            },
+            Self::AssayLead { sample, instrument } => Operation::AssayLead {
+                sample: sample.clone(),
                 instrument: instrument.clone(),
             },
             Self::WashGlassware {

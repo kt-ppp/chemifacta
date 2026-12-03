@@ -201,6 +201,10 @@ pub(super) const ALL: &[(&str, &str)] = &[
         include_str!("../../../../data/ledger/met1d2b.toml"),
     ),
     (
+        "met3a.toml",
+        include_str!("../../../../data/ledger/met3a.toml"),
+    ),
+    (
         "cer1b1.toml",
         include_str!("../../../../data/ledger/cer1b1.toml"),
     ),
