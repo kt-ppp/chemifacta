@@ -28,9 +28,7 @@
 mod coal;
 mod coke_oven;
 pub use coal::{CoalGasRecord, coal_catalyst_kg};
-pub use coke_oven::{
-    AirSeparationRecord, CokeOvenGasRecord, coke_oven_catalyst_kg,
-};
+pub use coke_oven::{AirSeparationRecord, CokeOvenGasRecord, coke_oven_catalyst_kg};
 pub(in crate::regional) use coke_oven::{CokeGasPool, CokeGasSupply};
 
 use super::power_house::{PowerPool, SupplyPart, steam_flue, terrain_cell};
@@ -453,7 +451,9 @@ pub fn charge_kg(input: &AmmoniaWorksInput, grams_per_day: u64) -> Result<f64> {
             air_sep_catalyst_kg(input.conditions(), grams_per_day)
         }
         (HydrogenSource::Coal, _) => coal_catalyst_kg(input.conditions(), grams_per_day),
-        (HydrogenSource::CokeOvenGas, _) => coke_oven_catalyst_kg(input.conditions(), grams_per_day),
+        (HydrogenSource::CokeOvenGas, _) => {
+            coke_oven_catalyst_kg(input.conditions(), grams_per_day)
+        }
     }
 }
 
@@ -1244,7 +1244,9 @@ impl RegionalIndustry {
             .as_mut()
             .ok_or_else(|| refusal(WorksRefusal::InvalidAmmoniaConditions))?;
         // Another source of gas or nitrogen is another works.
-        if input.source != state.input.source || input.nitrogen_source != state.input.nitrogen_source {
+        if input.source != state.input.source
+            || input.nitrogen_source != state.input.nitrogen_source
+        {
             return Err(refusal(WorksRefusal::InvalidAmmoniaConditions));
         }
         state.input = checked_ammonia(grams, input)?;

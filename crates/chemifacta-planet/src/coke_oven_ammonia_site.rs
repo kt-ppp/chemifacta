@@ -584,7 +584,8 @@ impl World {
         let construction = ammonia_construction + power_construction;
         let crew = settings.crew(COMPARED_GRAMS_PER_DAY) + power_crew;
         costs.insert("wages".into(), economy.labor_quote(crew)? as f64 * per_t);
-        let shift = settings.shift_catalyst_silver(HydrogenSource::CokeOvenGas, ammonia_construction);
+        let shift =
+            settings.shift_catalyst_silver(HydrogenSource::CokeOvenGas, ammonia_construction);
         let upkeep = works_settings.upkeep_per_day(construction)? as f64
             + (settings.vessel_silver_per_day(ammonia_construction)
                 + settings.copper_silver_per_day(HydrogenSource::CokeOvenGas, ammonia_construction))

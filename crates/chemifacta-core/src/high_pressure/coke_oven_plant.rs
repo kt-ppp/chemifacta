@@ -391,7 +391,7 @@ fn solve_template(
     let o2_in = sep.hydrogen.amounts.oxygen;
     let denom = 3.0 * n2_per_air.nitrogen + 2.0 * n2_per_air.oxygen;
     let air_mol = (h2_in - 2.0 * o2_in - 3.0 * (n2_in - ln2_mol)) / denom;
-    if !(air_mol > 0.0) || air_mol * n2_per_air.nitrogen <= ln2_mol {
+    if !positive(air_mol) || air_mol * n2_per_air.nitrogen <= ln2_mol {
         return Err(refused(Refusal::NoGas));
     }
     let gas_n2_mol = Gases {
@@ -402,7 +402,7 @@ fn solve_template(
     };
     let n2_liq = cached_n2_liquefier()?;
     let liq_yield = n2_liq.liquid[0];
-    if !(liq_yield > 0.0) {
+    if !positive(liq_yield) {
         return Err(refused(Refusal::ColdShort));
     }
     let ln2_electric_j = ln2_mol / liq_yield * n2_liq.electric_j;
@@ -445,9 +445,10 @@ fn solve_template(
 
     let mut ww_vent = ww.released;
     let ww_h2s = std::mem::replace(&mut ww_vent.hydrogen_sulfide, 0.0);
-    let mut vented_process = ww_vent
-        .plus(&sep.trapped_impurities)
-        .plus(&Gases::of(&[(Gas::CarbonDioxide, aw.carbon_dioxide_taken_mol)]));
+    let mut vented_process = ww_vent.plus(&sep.trapped_impurities).plus(&Gases::of(&[(
+        Gas::CarbonDioxide,
+        aw.carbon_dioxide_taken_mol,
+    )]));
     // Any trace CO2 in trapped_impurities came from dry gas; already in trapped_impurities.
     let _ = &mut vented_process;
     let total_h2s = ww_h2s + aw.hydrogen_sulfide_taken_mol;
@@ -524,10 +525,7 @@ fn balance(
         t.liquid_oxygen,
         t.gas_oxygen,
         water(
-            t.water_returned_mol
-                + t.caustic_water_mol
-                + t.deox_drain_mol
-                + t.compression_drain_mol,
+            t.water_returned_mol + t.caustic_water_mol + t.deox_drain_mol + t.compression_drain_mol,
         ),
         Gases {
             carbon_dioxide: t.caustic_co2_mol,

@@ -892,8 +892,7 @@ pub fn separate_with_draw(s: &PlantSettings, draw: LiquidDraw) -> Result<Plant, 
         if balance > 0.0 {
             return Err(refused(Refusal::ColdShort));
         }
-        let (_t_feed, feed_flash) =
-            flash_at_enthalpy(eos, &z, p_l, h_dew + balance / (1.0 - e))?;
+        let (_t_feed, feed_flash) = flash_at_enthalpy(eos, &z, p_l, h_dew + balance / (1.0 - e))?;
         let liquid_share = (1.0 - feed_flash.vapour_fraction).clamp(0.0, 0.95);
         let lower_feed = scaled(&z, 1.0 - e);
         let feed_liquid = scaled(&lower_feed, liquid_share);
@@ -1015,18 +1014,8 @@ pub fn separate_with_draw(s: &PlantSettings, draw: LiquidDraw) -> Result<Plant, 
             break;
         }
     }
-    let (
-        t_feed,
-        liquid_share,
-        lower,
-        upper,
-        t_bottom,
-        gas_n2,
-        gas_o2,
-        ln2_draw,
-        lo2_draw,
-        balance,
-    ) = solved.ok_or_else(|| refused(Refusal::NotConverged))?;
+    let (t_feed, liquid_share, lower, upper, t_bottom, gas_n2, gas_o2, ln2_draw, lo2_draw, balance) =
+        solved.ok_or_else(|| refused(Refusal::NotConverged))?;
     // The exchanger profile: the air cooled to the lower column's feed
     // condition, the gaseous products warmed.
     let mut hot = Vec::new();

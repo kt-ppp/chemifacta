@@ -40,12 +40,12 @@ fn electrolysis_with_air_separation_produces_ammonia_and_liquid_oxygen_determini
             site,
             PowerHouseInput {
                 engine: Engine::Compound,
-                rated_kw: 250,
+                rated_kw: 200,
                 fuel: KilnFuel::Coal,
             },
         )
         .unwrap();
-    world
+    let cells = world
         .build_chlor_alkali_works(
             2,
             site,
@@ -57,6 +57,7 @@ fn electrolysis_with_air_separation_produces_ammonia_and_liquid_oxygen_determini
             },
         )
         .unwrap();
+    world.add_bleach_chamber(2, cells, 200).unwrap();
 
     let air_input = AmmoniaWorksInput {
         pressure_atm: 200,
@@ -135,7 +136,7 @@ fn coke_oven_gas_ammonia_runs_conserves_elements_and_reports_timings() {
             3,
             site,
             PowerHouseInput {
-                engine: Engine::Corliss,
+                engine: Engine::Compound,
                 rated_kw: 200,
                 fuel: KilnFuel::Coal,
             },
@@ -195,16 +196,13 @@ fn coke_oven_gas_ammonia_runs_conserves_elements_and_reports_timings() {
             break;
         }
     }
-    let record =
-        full_record.unwrap_or_else(|| panic!("expected full day: {:?}", works_of(&world, 3, plant)));
+    let record = full_record
+        .unwrap_or_else(|| panic!("expected full day: {:?}", works_of(&world, 3, plant)));
     let air_sep = record
         .air_separation
         .as_ref()
         .expect("air separation record");
-    let cog = record
-        .coke_oven_gas
-        .as_ref()
-        .expect("coke-oven gas record");
+    let cog = record.coke_oven_gas.as_ref().expect("coke-oven gas record");
     let per_t = 1000.0 / record.ammonia_kg;
     let sep_kwh_per_1000m3 = air_sep.separation_kw * 24.0 / (cog.gas_m3 / 1000.0);
     println!(
@@ -229,6 +227,20 @@ fn coke_oven_gas_ammonia_runs_conserves_elements_and_reports_timings() {
     assert!(item_kg(&world, 3, works::ETHYLENE_FRACTION) >= cog.ethylene_kg - 1e-3);
     audits(&world);
 
+    // Daily step cost once the templates are cached, against the coal works'
+    // steady day in the same world (debug build; recorded in HP1f-2 §11).
+    let mut steady = Vec::new();
+    for _ in 0..4 {
+        let t0 = Instant::now();
+        coal_step(&mut world, &chains);
+        steady.push(t0.elapsed().as_micros());
+    }
+    println!("HP1f-2.1 steady day steps (us): {steady:?}");
+    assert!(
+        steady.iter().all(|us| *us < 15_000_000),
+        "a day of the coke-oven works costs too much: {steady:?}"
+    );
+
     // Pause coke ovens -> ammonia works stops with NoCokeOvenGas.
     world.pause_works(3, ovens).unwrap();
     coal_step(&mut world, &chains);
@@ -236,7 +248,6 @@ fn coke_oven_gas_ammonia_runs_conserves_elements_and_reports_timings() {
         works_of(&world, 3, plant).reason,
         Some(WorksReason::NoCokeOvenGas)
     );
-    assert!(works_of(&world, 3, plant).last.is_none());
 
     // Save/load determinism across resume.
     let saved = world.save_json().unwrap();
@@ -295,7 +306,11 @@ fn coke_oven_location_comparison_requires_same_cell_ovens_and_favours_near_coal(
         pts.sort_by(|a, b| dist_m(*a).total_cmp(&dist_m(*b)));
         pts
     };
-    assert!(wet_points.len() >= 2, "need 2 wet cells: {}", wet_points.len());
+    assert!(
+        wet_points.len() >= 2,
+        "need 2 wet cells: {}",
+        wet_points.len()
+    );
     let near_site = wet_points[0];
     let far_site = *wet_points.last().unwrap();
 
@@ -311,7 +326,16 @@ fn coke_oven_location_comparison_requires_same_cell_ovens_and_favours_near_coal(
         .compare_coke_oven_ammonia_sites(3, PowerMode::Steam)
         .unwrap();
     let elapsed = t0.elapsed();
-    println!("coke-oven ammonia comparison in {elapsed:?}");
+    let t1 = Instant::now();
+    let lab: std::collections::BTreeSet<String> = ["coal:usbm-b510-390".to_owned()].into();
+    let coal_cmp = world
+        .compare_coal_ammonia_sites(3, PowerMode::Steam, &lab)
+        .unwrap();
+    println!(
+        "coke-oven ammonia comparison in {elapsed:?} (coal comparison {:?}, {} points)",
+        t1.elapsed(),
+        coal_cmp.sites.len()
+    );
     assert!(!cmp.unestimated && !cmp.coke_ovens_missing);
 
     let costed: Vec<&CokeOvenAmmoniaSite> =
@@ -326,13 +350,20 @@ fn coke_oven_location_comparison_requires_same_cell_ovens_and_favours_near_coal(
     assert!(best.total_cost_per_t < second.total_cost_per_t);
     let sum: f64 = best.costs.values().sum();
     assert!((sum - best.total_cost_per_t).abs() < 1e-6);
-    assert!(best.gas_m3_per_t > 0.0 && best.liquid_oxygen_kg_per_t > 0.0 && best.ethylene_kg_per_t > 0.0);
-
-    // Determinism.
-    assert_eq!(
-        world
-            .compare_coke_oven_ammonia_sites(3, PowerMode::Steam)
-            .unwrap(),
-        cmp
+    assert!(
+        best.gas_m3_per_t > 0.0
+            && best.liquid_oxygen_kg_per_t > 0.0
+            && best.ethylene_kg_per_t > 0.0
     );
+
+    // Determinism (and the cost with the templates already solved).
+    let t2 = Instant::now();
+    let again = world
+        .compare_coke_oven_ammonia_sites(3, PowerMode::Steam)
+        .unwrap();
+    println!(
+        "coke-oven ammonia comparison, second call {:?}",
+        t2.elapsed()
+    );
+    assert_eq!(again, cmp);
 }

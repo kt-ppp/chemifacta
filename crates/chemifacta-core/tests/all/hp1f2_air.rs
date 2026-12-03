@@ -14,7 +14,7 @@ use chemifacta_core::{
         air_eos::{self, Eos, Mix},
         air_params::air_params,
         air_separation::{
-            self, Columns, LiquidDraw, LiquefierSettings, Machine, PlantSettings, boil_off,
+            self, Columns, LiquefierSettings, LiquidDraw, Machine, PlantSettings, boil_off,
             fit_interaction, liquefy, separate, separate_with_draw,
         },
     },

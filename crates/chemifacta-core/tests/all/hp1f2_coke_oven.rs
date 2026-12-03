@@ -224,6 +224,7 @@ fn separation_is_deterministic_and_params_keep_kij_zero_provisional() {
 
 #[test]
 fn air_plant_and_coke_oven_plant_templates_conserve_elements_and_match_tom25() {
+    use chemifacta_core::element::ElementTable;
     use chemifacta_core::high_pressure::{
         air_plant,
         coke_oven_plant::{self, CokeOvenGasComposition},
@@ -231,7 +232,6 @@ fn air_plant_and_coke_oven_plant_templates_conserve_elements_and_match_tom25() {
         molar_mass_kg,
         plant::PlantConditions,
     };
-    use chemifacta_core::element::ElementTable;
 
     let elements = ElementTable::builtin().unwrap();
     let cond = PlantConditions {
@@ -244,14 +244,15 @@ fn air_plant_and_coke_oven_plant_templates_conserve_elements_and_match_tom25() {
     let nh3_per_h2 = air_t.ammonia_kg_per_mol(&elements).unwrap();
     assert!(nh3_per_h2 > 0.008, "nh3_per_h2 {nh3_per_h2}");
     assert!(air_t.liquid_oxygen.oxygen > 0.0);
-    let air_sep_kwh_per_t =
-        (air_t.air_separation_electric_j / 3.6e6) * (1000.0 / nh3_per_h2);
+    let air_sep_kwh_per_t = (air_t.air_separation_electric_j / 3.6e6) * (1000.0 / nh3_per_h2);
     let synth_kwh_per_t =
         (air_t.drive_energy(Drive::Electric).unwrap().electric_j / 3.6e6) * (1000.0 / nh3_per_h2);
     eprintln!(
         "Electrolysis+AirSep (200atm,500C): air={:.3} mol/molH2, LO2={:.2} kg/tNH3, air_sep={:.0} kWh/t, synth={:.0} kWh/t, outlet={:.1}%",
         air_t.air_mol,
-        air_t.liquid_oxygen.oxygen * molar_mass_kg("O2", &elements).unwrap() * (1000.0 / nh3_per_h2),
+        air_t.liquid_oxygen.oxygen
+            * molar_mass_kg("O2", &elements).unwrap()
+            * (1000.0 / nh3_per_h2),
         air_sep_kwh_per_t,
         synth_kwh_per_t,
         air_t.outlet_ammonia_fraction * 100.0,

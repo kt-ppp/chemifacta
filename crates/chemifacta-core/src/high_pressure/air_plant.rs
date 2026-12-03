@@ -28,6 +28,7 @@ use super::{
     data_error, molar_mass_kg,
     params::params,
     plant::{LIQUID_AMMONIA_RECORD, PlantConditions, plant_params, wash_purge},
+    positive,
     purification::{deoxidize, mix, saturated_water_mol},
     refused,
     synthesis::CatalystKind,
@@ -75,11 +76,9 @@ pub(crate) fn unit_air_separation(
 
 pub(crate) fn cached_air_unit() -> Result<&'static Plant, HpError> {
     static UNIT: OnceLock<Result<Plant, HpError>> = OnceLock::new();
-    UNIT.get_or_init(|| {
-        unit_air_separation(0.0, AIR_SEP_OXYGEN_LIQUID_SHARE, AIR_SEP_PRESSURE_PA)
-    })
-    .as_ref()
-    .map_err(Clone::clone)
+    UNIT.get_or_init(|| unit_air_separation(0.0, AIR_SEP_OXYGEN_LIQUID_SHARE, AIR_SEP_PRESSURE_PA))
+        .as_ref()
+        .map_err(Clone::clone)
 }
 
 /// Raw dry air (including atmospheric CO2) per mole entering the air unit.
@@ -215,7 +214,7 @@ fn solve_template(conditions: PlantConditions) -> Result<AirSepPlantTemplate, Hp
     let air_unit = cached_air_unit()?;
     let n2_per_air = to_gases(&air_unit.nitrogen);
     let denom = 3.0 * n2_per_air.nitrogen + 2.0 * n2_per_air.oxygen;
-    if !(denom > 0.0) {
+    if !positive(denom) {
         return Err(refused(Refusal::NoGas));
     }
     let air_mol = kept.amounts.hydrogen / denom;

@@ -238,8 +238,7 @@ impl RegionalIndustry {
             let supply = &pool.supplies[part.index];
             let mut kg = 0.0;
             if part.steam_kg > 0.0 {
-                let Some((combustion, reach)) =
-                    self.fuel_supply(supply.fuel, road, region, to)?
+                let Some((combustion, reach)) = self.fuel_supply(supply.fuel, road, region, to)?
                 else {
                     return Ok(Err(AmmoniaLimit::Power));
                 };
@@ -267,7 +266,10 @@ impl RegionalIndustry {
             freight += self.fuel_take(*fuel, *kg, road, region, to)?.freight();
         }
         // Caustic soda for air-separation CO2 and cold-box drying.
-        let per_oh = params().map_err(error)?.desiccant.caustic_soda_water_per_hydroxide;
+        let per_oh = params()
+            .map_err(error)?
+            .desiccant
+            .caustic_soda_water_per_hydroxide;
         let mut hydroxide =
             (2.0 * t.caustic_co2_mol + t.caustic_water_mol / per_oh * 1.1) * gas_mol;
         let want_oh = hydroxide;
@@ -330,6 +332,7 @@ impl RegionalIndustry {
     }
 
     /// One day of a coke-oven gas ammonia works.
+    #[allow(clippy::too_many_arguments)]
     pub(super) fn step_coke_oven_ammonia_works(
         &mut self,
         works: &mut Works,
@@ -350,8 +353,8 @@ impl RegionalIndustry {
         if held_mol <= 0.0 {
             return Ok(Err(WorksReason::NoCokeOvenGas));
         }
-        let comp = CokeOvenGasComposition::from_gases(&coke_gas.combined_gases(cell))
-            .map_err(error)?;
+        let comp =
+            CokeOvenGasComposition::from_gases(&coke_gas.combined_gases(cell)).map_err(error)?;
         let template = coke_oven_plant::template(input.conditions(), comp).map_err(error)?;
         let per = template.ammonia_kg_per_mol_gas(e).map_err(error)?;
         let full_mol = works.grams_per_day as f64 / 1000.0 / per;
@@ -447,19 +450,19 @@ impl RegionalIndustry {
         self.works_account.inputs.add_stock(&parcel)?;
         let lye_water_kg = needs.lye.as_ref().map_or(0.0, |l| l.water_kg);
         let engine_steam_kg = needs.engine_steam_kg;
-        let kept_kg = (template.scrub_water_mol + template.purge_scrub_water_mol)
-            * take
-            * water_molar
-            + lye_water_kg
-            + engine_steam_kg;
+        let kept_kg =
+            (template.scrub_water_mol + template.purge_scrub_water_mol) * take * water_molar
+                + lye_water_kg
+                + engine_steam_kg;
         let kept_ug = ((kept_kg * 1e9).round() as u128).min(parcel.water_mass().0);
         let mut back = parcel;
         let kept = Stock::new([(Chemical::new("H2O", Phase::Liquid)?, Micrograms(kept_ug))])?;
         super::super::super::subtract(&mut back, &kept)?;
-        let returned_water_kg =
-            (template.water_returned_mol + template.deox_drain_mol + template.compression_drain_mol)
-                * take
-                * water_molar;
+        let returned_water_kg = (template.water_returned_mol
+            + template.deox_drain_mol
+            + template.compression_drain_mol)
+            * take
+            * water_molar;
         let sulfide_kg =
             template.hydrogen_sulfide_mol * take * molar_mass_kg("H2S", e).map_err(error)?;
         let prewash_nh3_kg =
