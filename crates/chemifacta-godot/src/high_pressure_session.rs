@@ -24,11 +24,15 @@
 use std::sync::OnceLock;
 
 use chemifacta_core::high_pressure::{
-    ATM_PA, STP_MOLAR_VOLUME_M3, coal_gas::Generator, compression::Drive, purification::DryingAgent,
+    ATM_PA, STP_MOLAR_VOLUME_M3,
+    air_separation::{Columns, Machine},
+    coal_gas::Generator,
+    compression::Drive,
+    purification::DryingAgent,
 };
 use chemifacta_lab::{
     ExperimentRecord, Lab, LabError, Measurement, ObservationKind, Operation, RecordedStep,
-    Warning, coal_gas,
+    Warning, air_separation, coal_gas, coke_oven,
     high_pressure::{self, HighPressureEvaluation, HighPressureObservation, operation_seconds},
 };
 use godot::prelude::*;
@@ -38,7 +42,13 @@ use serde_json::{Value, json};
 const CELSIUS_ZERO_K: f64 = 273.15;
 const MAXIMUM_SHOWN_BATCHES: usize = 3;
 /// The steps that name a work, in order of precedence.
-const MAIN_ACTIONS: [&str; 12] = [
+const MAIN_ACTIONS: [&str; 18] = [
+    "air_plant",
+    "air_liquefy",
+    "air_boil_off",
+    "coke_separate",
+    "coke_ammonia_wash",
+    "coke_water_wash",
     "hp_synthesis",
     "hp_titrate",
     "coal_copper",
@@ -78,6 +88,14 @@ struct HighPressureFile {
     /// HP1f-1: this session's bench is the coal gas bench.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     coal: bool,
+    /// HP1f-2a: this session's bench is the air separation bench (a coal gas
+    /// bench with a liquefier, a still and separation plants).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    air: bool,
+    /// HP1f-2b: this session's bench is the coke-oven gas cryogenic separation
+    /// bench (pressurized water wash, ammonia water wash and cold box).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    coke_oven: bool,
 }
 
 /// One step of the bench panel (the screen sends a JSON array of these).
@@ -203,6 +221,76 @@ enum Step {
         gas: String,
         sample_l: f64,
     },
+    /// HP1f-2a: compress, purify and liquefy room air (`machine`: `linde` or
+    /// `claude`; the engine's share and inlet only for `claude`).
+    AirLiquefy {
+        machine: Machine,
+        air_mol: f64,
+        pressure_atm: f64,
+        flow_mol_s: f64,
+        #[serde(default)]
+        engine_fraction: f64,
+        #[serde(default)]
+        engine_c: f64,
+        precool: bool,
+    },
+    /// HP1f-2a: boil part of the liquid air in a Dewar off.
+    AirBoilOff {
+        liquid: String,
+        fraction: f64,
+        pressure_atm: f64,
+    },
+    /// HP1f-2a: a separation plant on room air (`columns`: `single` or
+    /// `double`).
+    AirPlant {
+        machine: Machine,
+        columns: Columns,
+        air_mol: f64,
+        pressure_atm: f64,
+        flow_mol_s: f64,
+        stages_first: usize,
+        #[serde(default)]
+        stages_second: usize,
+        #[serde(default)]
+        engine_fraction: f64,
+        #[serde(default)]
+        engine_c: f64,
+        precool: bool,
+        #[serde(default)]
+        boil_up: f64,
+    },
+    /// HP1f-2b: pressurized water wash of coke-oven gas (`mol`: default all).
+    CokeWaterWash {
+        gas: String,
+        #[serde(default)]
+        mol: Option<f64>,
+        pressure_atm: f64,
+        water_kg: f64,
+        water_c: f64,
+    },
+    /// HP1f-2b: 3 % ammonia water wash of H2S and residual CO2.
+    CokeAmmoniaWash {
+        gas: String,
+        #[serde(default)]
+        mol: Option<f64>,
+        liquor_kg: f64,
+        temperature_c: f64,
+    },
+    /// HP1f-2b: 3-stage cryogenic separation of pretreated coke-oven gas.
+    CokeSeparate {
+        gas: String,
+        #[serde(default)]
+        mol: Option<f64>,
+        flow_mol_s: f64,
+        ethylene_c: f64,
+        methane_c: f64,
+        liquid_nitrogen_mol: f64,
+        wash_c: f64,
+        wash_stages: usize,
+        expand_hydrogen: bool,
+        #[serde(default)]
+        precool: bool,
+    },
 }
 
 /// A refusal the screen words (`code`), or an internal problem.
@@ -247,7 +335,12 @@ fn steps(file: &HighPressureFile) -> &[RecordedStep] {
 }
 
 /// The kinds of lots a step leaves behind (never used up on this bench).
-const LOT_TAGS: [&str; 10] = [
+const LOT_TAGS: [&str; 15] = [
+    "airliquid",
+    "airsoda",
+    "airrest",
+    "cokewater",
+    "cokespent",
     "gendrain",
     "ash",
     "shiftwater",
@@ -295,6 +388,37 @@ fn outputs(op: &Operation) -> Vec<&str> {
             liquor_into,
             ..
         } => vec![gas_into, liquor_into],
+        Operation::AirLiquefy {
+            liquid_into,
+            gas_into,
+            carbonate_into,
+            ..
+        } => vec![liquid_into, gas_into, carbonate_into],
+        Operation::AirBoilOff {
+            vapour_into,
+            liquid_into,
+            ..
+        } => vec![vapour_into, liquid_into],
+        Operation::AirRunPlant {
+            nitrogen_into,
+            oxygen_into,
+            waste_into,
+            carbonate_into,
+            ..
+        } => vec![nitrogen_into, oxygen_into, waste_into, carbonate_into],
+        Operation::CokeWaterWash {
+            into, water_into, ..
+        } => vec![into, water_into],
+        Operation::CokeAmmoniaWash {
+            into, spent_into, ..
+        } => vec![into, spent_into],
+        Operation::CokeSeparate {
+            hydrogen_into,
+            ethylene_into,
+            methane_into,
+            tail_into,
+            ..
+        } => vec![hydrogen_into, ethylene_into, methane_into, tail_into],
         Operation::HpMixGases { into, .. } => vec![into],
         Operation::HpDryGas {
             into, spent_into, ..
@@ -329,7 +453,11 @@ fn new_id(file: &HighPressureFile, lab: &Lab, tag: &str) -> String {
             .filter(|id| tag_of(id) == tag)
             .count()
     };
-    let prefix = if file.coal { "cg" } else { "hp" };
+    let prefix = if file.coal || file.air || file.coke_oven {
+        "cg"
+    } else {
+        "hp"
+    };
     format!("{prefix}-{tag}-{}-{}", steps(file).len() + 1, made + 1)
 }
 
@@ -343,9 +471,12 @@ fn number_of(id: &str) -> Option<u32> {
     made_name(id)?.split('-').nth(2)?.parse().ok()
 }
 
-const STOCKS: [(&str, &str); 9] = [
+const STOCKS: [(&str, &str); 12] = [
     (coal_gas::COKE, "coke"),
     (coal_gas::COPPER_LIQUOR, "copper_liquor"),
+    (coke_oven::COKE_OVEN_GAS, "coke_oven_gas"),
+    (coke_oven::AMMONIA_WATER, "ammonia_water"),
+    (coke_oven::LIQUID_NITROGEN, "liquid_nitrogen"),
     (
         high_pressure::ELECTROLYTIC_HYDROGEN,
         "electrolytic_hydrogen",
@@ -710,6 +841,164 @@ fn operation(file: &HighPressureFile, lab: &Lab, step: &Step) -> Result<Operatio
                 sample_m3: sample_l * 1e-3,
             }
         }
+        Step::AirLiquefy {
+            machine,
+            air_mol,
+            pressure_atm,
+            flow_mol_s,
+            engine_fraction,
+            engine_c,
+            precool,
+        } => {
+            finite(&[
+                *air_mol,
+                *pressure_atm,
+                *flow_mol_s,
+                *engine_fraction,
+                *engine_c,
+            ])?;
+            Operation::AirLiquefy {
+                machine: *machine,
+                air_mol: *air_mol,
+                high_pressure_pa: pressure_atm * ATM_PA,
+                flow_mol_s: *flow_mol_s,
+                engine_fraction: *engine_fraction,
+                engine_inlet_k: engine_c + CELSIUS_ZERO_K,
+                precool: *precool,
+                liquid_into: new_id(file, lab, "airliquid"),
+                gas_into: new_id(file, lab, "airgas"),
+                carbonate_into: new_id(file, lab, "airsoda"),
+            }
+        }
+        Step::AirBoilOff {
+            liquid,
+            fraction,
+            pressure_atm,
+        } => {
+            finite(&[*fraction, *pressure_atm])?;
+            Operation::AirBoilOff {
+                liquid: chosen(lab, liquid)?,
+                fraction: *fraction,
+                pressure_pa: pressure_atm * ATM_PA,
+                vapour_into: new_id(file, lab, "airvapour"),
+                liquid_into: new_id(file, lab, "airrest"),
+            }
+        }
+        Step::AirPlant {
+            machine,
+            columns,
+            air_mol,
+            pressure_atm,
+            flow_mol_s,
+            stages_first,
+            stages_second,
+            engine_fraction,
+            engine_c,
+            precool,
+            boil_up,
+        } => {
+            finite(&[
+                *air_mol,
+                *pressure_atm,
+                *flow_mol_s,
+                *engine_fraction,
+                *engine_c,
+                *boil_up,
+            ])?;
+            Operation::AirRunPlant {
+                machine: *machine,
+                columns: *columns,
+                air_mol: *air_mol,
+                high_pressure_pa: pressure_atm * ATM_PA,
+                flow_mol_s: *flow_mol_s,
+                stages_first: *stages_first,
+                stages_second: *stages_second,
+                engine_fraction: *engine_fraction,
+                engine_inlet_k: engine_c + CELSIUS_ZERO_K,
+                precool: *precool,
+                single_boil_up: *boil_up,
+                nitrogen_into: new_id(file, lab, "airn2"),
+                oxygen_into: new_id(file, lab, "airo2"),
+                waste_into: new_id(file, lab, "airwaste"),
+                carbonate_into: new_id(file, lab, "airsoda"),
+            }
+        }
+        Step::CokeWaterWash {
+            gas,
+            mol,
+            pressure_atm,
+            water_kg,
+            water_c,
+        } => {
+            finite(&[*pressure_atm, *water_kg, *water_c])?;
+            let gas = chosen(lab, gas)?;
+            Operation::CokeWaterWash {
+                gas_mol: gas_mol(lab, &gas, *mol)?,
+                gas,
+                pressure_pa: pressure_atm * ATM_PA,
+                water: high_pressure::WATER.into(),
+                water_kg: *water_kg,
+                water_temperature_k: water_c + CELSIUS_ZERO_K,
+                into: new_id(file, lab, "cokewashed"),
+                water_into: new_id(file, lab, "cokewater"),
+            }
+        }
+        Step::CokeAmmoniaWash {
+            gas,
+            mol,
+            liquor_kg,
+            temperature_c,
+        } => {
+            finite(&[*liquor_kg, *temperature_c])?;
+            let gas = chosen(lab, gas)?;
+            Operation::CokeAmmoniaWash {
+                gas_mol: gas_mol(lab, &gas, *mol)?,
+                gas,
+                liquor: coke_oven::AMMONIA_WATER.into(),
+                liquor_kg: *liquor_kg,
+                temperature_k: temperature_c + CELSIUS_ZERO_K,
+                into: new_id(file, lab, "cokesweet"),
+                spent_into: new_id(file, lab, "cokespent"),
+            }
+        }
+        Step::CokeSeparate {
+            gas,
+            mol,
+            flow_mol_s,
+            ethylene_c,
+            methane_c,
+            liquid_nitrogen_mol,
+            wash_c,
+            wash_stages,
+            expand_hydrogen,
+            precool,
+        } => {
+            finite(&[
+                *flow_mol_s,
+                *ethylene_c,
+                *methane_c,
+                *liquid_nitrogen_mol,
+                *wash_c,
+            ])?;
+            let gas = chosen(lab, gas)?;
+            Operation::CokeSeparate {
+                gas_mol: gas_mol(lab, &gas, *mol)?,
+                gas,
+                flow_mol_s: *flow_mol_s,
+                ethylene_k: ethylene_c + CELSIUS_ZERO_K,
+                methane_k: methane_c + CELSIUS_ZERO_K,
+                liquid_nitrogen: coke_oven::LIQUID_NITROGEN.into(),
+                liquid_nitrogen_mol: *liquid_nitrogen_mol,
+                wash_k: wash_c + CELSIUS_ZERO_K,
+                wash_stages: *wash_stages,
+                expand_hydrogen: *expand_hydrogen,
+                precool: *precool,
+                hydrogen_into: new_id(file, lab, "cokeh2"),
+                ethylene_into: new_id(file, lab, "cokec2h4"),
+                methane_into: new_id(file, lab, "cokech4"),
+                tail_into: new_id(file, lab, "coketail"),
+            }
+        }
     })
 }
 
@@ -718,7 +1007,7 @@ fn lab_of<'a>(file: &mut HighPressureFile, live: &'a mut Option<Lab>) -> Result<
         let lab = match &file.experiment {
             Some(r) => Lab::replay(r).map_err(reason)?,
             None => {
-                let from = if file.coal {
+                let from = if file.coal || file.air || file.coke_oven {
                     file.serial.max(COAL_SERIAL_BASE)
                 } else {
                     file.serial
@@ -726,7 +1015,11 @@ fn lab_of<'a>(file: &mut HighPressureFile, live: &'a mut Option<Lab>) -> Result<
                 let serial = from
                     .checked_add(1)
                     .ok_or_else(|| "experiment ID overflow".to_string())?;
-                let lab = if file.coal {
+                let lab = if file.coke_oven {
+                    coke_oven::coke_oven_lab(serial)
+                } else if file.air {
+                    air_separation::air_lab(serial)
+                } else if file.coal {
                     coal_gas::coal_gas_lab(serial)
                 } else {
                     high_pressure::high_pressure_lab(serial)
@@ -784,6 +1077,12 @@ fn step_action(step: &Step) -> &'static str {
         Step::Regenerate { .. } => "coal_regenerate",
         Step::CoalAnalyse { .. } => "coal_analyse",
         Step::CoalTrace { .. } => "coal_trace",
+        Step::AirLiquefy { .. } => "air_liquefy",
+        Step::AirBoilOff { .. } => "air_boil_off",
+        Step::AirPlant { .. } => "air_plant",
+        Step::CokeWaterWash { .. } => "coke_water_wash",
+        Step::CokeAmmoniaWash { .. } => "coke_ammonia_wash",
+        Step::CokeSeparate { .. } => "coke_separate",
     }
 }
 
@@ -864,6 +1163,12 @@ fn kind_of(op: &Operation) -> Option<&'static str> {
         Operation::CoalRegenerateLiquor { .. } => "regenerate",
         Operation::CoalAnalyseGas { .. } => "coal_analyse",
         Operation::CoalMeasureCarbonMonoxide { .. } => "coal_trace",
+        Operation::AirLiquefy { .. } => "air_liquefy",
+        Operation::AirBoilOff { .. } => "air_boil_off",
+        Operation::AirRunPlant { .. } => "air_plant",
+        Operation::CokeWaterWash { .. } => "coke_water_wash",
+        Operation::CokeAmmoniaWash { .. } => "coke_ammonia_wash",
+        Operation::CokeSeparate { .. } => "coke_separate",
         _ => return None,
     })
 }
@@ -987,7 +1292,7 @@ fn public_state(file: &HighPressureFile, lab: Option<&Lab>) -> Value {
             "batches": batches_view(file),
         }),
     };
-    json!({"ok": true, "bench": bench, "claim": file.claim, "coal": file.coal})
+    json!({"ok": true, "bench": bench, "claim": file.claim, "coal": file.coal || file.air || file.coke_oven, "air": file.air, "coke_oven": file.coke_oven})
 }
 
 /// Read an archive: the record is replayed step by step.
@@ -1055,6 +1360,26 @@ impl HighPressureSession {
         self.ensure()
     }
 
+    fn ensure_air(&mut self) -> Result<(), Fail> {
+        if !self.file.air {
+            if self.file.experiment.is_some() {
+                return Err(code("input"));
+            }
+            self.file.air = true;
+        }
+        self.ensure()
+    }
+
+    fn ensure_coke(&mut self) -> Result<(), Fail> {
+        if !self.file.coke_oven {
+            if self.file.experiment.is_some() {
+                return Err(code("input"));
+            }
+            self.file.coke_oven = true;
+        }
+        self.ensure()
+    }
+
     fn state_value(&self) -> Value {
         public_state(&self.file, self.live_lab.as_ref())
     }
@@ -1085,6 +1410,20 @@ impl HighPressureSession {
     #[func]
     fn open_coal_bench(&mut self) -> VarDictionary {
         respond(self.ensure_coal().map(|()| self.state_value()))
+    }
+
+    /// HP1f-2a: open (or create) the air separation bench. Refused when the
+    /// session already holds another bench.
+    #[func]
+    fn open_air_bench(&mut self) -> VarDictionary {
+        respond(self.ensure_air().map(|()| self.state_value()))
+    }
+
+    /// HP1f-2b: open (or create) the coke-oven gas cryogenic separation bench.
+    /// Refused when the session already holds another bench.
+    #[func]
+    fn open_coke_bench(&mut self) -> VarDictionary {
+        respond(self.ensure_coke().map(|()| self.state_value()))
     }
 
     /// Time an operation needs, s, without running it (operation as JSON).
@@ -1353,6 +1692,55 @@ mod tests {
     }
 
     #[test]
+    fn the_air_bench_liquefies_boils_off_and_separates_and_restores() {
+        let file = HighPressureFile {
+            air: true,
+            ..HighPressureFile::default()
+        };
+        let first = steps_of(json!([
+            {"kind": "air_liquefy", "machine": "linde", "air_mol": 100.0,
+             "pressure_atm": 200.0, "flow_mol_s": 1.2, "precool": true},
+            {"kind": "air_boil_off", "liquid": "auto:airliquid", "fraction": 0.5,
+             "pressure_atm": 1.0},
+            {"kind": "air_plant", "machine": "linde", "columns": "double",
+             "air_mol": 100.0, "pressure_atm": 80.0, "flow_mol_s": 1.2,
+             "stages_first": 20, "stages_second": 30, "precool": true},
+            {"kind": "analyse", "gas": "auto:airo2"},
+        ]));
+        let (_, stages) = work_on(file, &first).unwrap();
+        let (file, lab) = restore(stages.last().unwrap()).unwrap();
+        assert!(file.air);
+        let lab = lab.unwrap();
+        assert!(
+            lab.state()
+                .lots
+                .keys()
+                .any(|id| id.starts_with("cg-airrest-2-"))
+        );
+        assert!(
+            lab.state()
+                .pressure_gases
+                .keys()
+                .any(|id| id.starts_with("cg-airo2-3-"))
+        );
+        let state = public_state(&file, Some(&lab));
+        assert_eq!(state["air"], true);
+        assert_eq!(state["bench"]["batches"][0]["action"], "air_plant");
+        // The record replays to the same state.
+        let again = restore(stages.last().unwrap()).unwrap().0;
+        assert_eq!(
+            serde_json::to_string(&again.experiment).unwrap(),
+            serde_json::to_string(&file.experiment).unwrap()
+        );
+        // A plain high-pressure session cannot take air steps.
+        let plain = steps_of(json!([
+            {"kind": "air_liquefy", "machine": "linde", "air_mol": 100.0,
+             "pressure_atm": 200.0, "flow_mol_s": 1.2, "precool": true},
+        ]));
+        assert!(work_on(HighPressureFile::default(), &plain).is_err());
+    }
+
+    #[test]
     fn the_coal_bench_goes_from_coke_to_ammonia_and_restores() {
         let file = HighPressureFile {
             coal: true,
@@ -1476,5 +1864,77 @@ mod tests {
         }
         assert!(parse_steps("[{\"kind\":\"melt\"}]").is_err());
         assert!(parse_steps("[]").is_err());
+    }
+
+    #[test]
+    fn the_coke_bench_washes_separates_and_restores() {
+        let file = HighPressureFile {
+            coke_oven: true,
+            ..HighPressureFile::default()
+        };
+        let flow = steps_of(json!([
+            {"kind": "coke_water_wash", "gas": coke_oven::COKE_OVEN_GAS,
+             "mol": 80.0, "pressure_atm": 25.0, "water_kg": 180.0, "water_c": 15.0},
+            {"kind": "coke_ammonia_wash", "gas": "auto:cokewashed",
+             "liquor_kg": 4.0, "temperature_c": 20.0},
+            {"kind": "dry", "gas": "auto:cokesweet",
+             "agent": "caustic_soda", "agent_g": 200.0},
+            {"kind": "coke_separate", "gas": "auto:dried",
+             "flow_mol_s": 10.0, "ethylene_c": -110.0, "methane_c": -180.0,
+             "liquid_nitrogen_mol": 4.0, "wash_c": -205.0, "wash_stages": 8,
+             "expand_hydrogen": true, "precool": false},
+            {"kind": "coal_trace", "gas": "auto:cokeh2", "sample_l": 1.0},
+            {"kind": "coal_analyse", "gas": "auto:cokec2h4"},
+        ]));
+        let (_, stages) = work_on(file, &flow).unwrap();
+        let (file, lab) = restore(stages.last().unwrap()).unwrap();
+        assert!(file.coke_oven);
+        let lab = lab.unwrap();
+        assert!(
+            lab.state()
+                .pressure_gases
+                .keys()
+                .any(|id| id.starts_with("cg-cokeh2-4-"))
+        );
+        assert!(
+            lab.state()
+                .pressure_gases
+                .keys()
+                .any(|id| id.starts_with("cg-cokec2h4-4-"))
+        );
+        assert!(
+            lab.state()
+                .lots
+                .keys()
+                .any(|id| id.starts_with("cg-cokespent-2-"))
+        );
+        let state = public_state(&file, Some(&lab));
+        assert_eq!(state["coke_oven"], true);
+        assert_eq!(state["bench"]["batches"][0]["action"], "coke_separate");
+        let text = state.to_string();
+        for secret in [
+            "\"amounts\"",
+            "\"hydrogen\"",
+            "\"methane\"",
+            "\"ethylene\"",
+            "\"hydrogen_sulfide\"",
+            "exchange_mol",
+        ] {
+            assert!(!text.contains(secret), "{secret}");
+        }
+        assert!(text.contains("coke-wash-drive"));
+        assert!(text.contains("coke-ammonia-regenerator"));
+        assert!(text.contains("coke-cold-drive"));
+        let again = restore(stages.last().unwrap()).unwrap().0;
+        assert_eq!(
+            serde_json::to_string(&again.experiment).unwrap(),
+            serde_json::to_string(&file.experiment).unwrap()
+        );
+        // A plain high-pressure session cannot take coke-oven separation steps.
+        let plain = steps_of(json!([
+            {"kind": "coke_water_wash", "gas": coke_oven::COKE_OVEN_GAS,
+             "mol": 20.0, "pressure_atm": 25.0, "water_kg": 40.0, "water_c": 15.0},
+        ]));
+        assert!(work_on(HighPressureFile::default(), &plain).is_err());
     }
 }

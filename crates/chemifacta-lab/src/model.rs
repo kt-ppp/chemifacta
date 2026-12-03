@@ -1198,6 +1198,87 @@ pub enum Operation {
         gas: String,
         sample_m3: f64,
     },
+    /// HP1f-2a: compress, purify and liquefy room air; the liquid goes into
+    /// the Dewar `liquid_into`, the gas that went back into `gas_into`, the
+    /// sodium carbonate of the caustic tower into `carbonate_into`.
+    AirLiquefy {
+        machine: chemifacta_core::high_pressure::air_separation::Machine,
+        air_mol: f64,
+        high_pressure_pa: f64,
+        flow_mol_s: f64,
+        engine_fraction: f64,
+        engine_inlet_k: f64,
+        precool: bool,
+        liquid_into: String,
+        gas_into: String,
+        carbonate_into: String,
+    },
+    /// HP1f-2a: boil part of the liquid in a Dewar off at a pressure.
+    AirBoilOff {
+        liquid: String,
+        fraction: f64,
+        pressure_pa: f64,
+        vapour_into: String,
+        liquid_into: String,
+    },
+    /// HP1f-2a: run a separation plant on room air.
+    AirRunPlant {
+        machine: chemifacta_core::high_pressure::air_separation::Machine,
+        columns: chemifacta_core::high_pressure::air_separation::Columns,
+        air_mol: f64,
+        high_pressure_pa: f64,
+        flow_mol_s: f64,
+        stages_first: usize,
+        stages_second: usize,
+        engine_fraction: f64,
+        engine_inlet_k: f64,
+        precool: bool,
+        single_boil_up: f64,
+        nitrogen_into: String,
+        oxygen_into: String,
+        waste_into: String,
+        carbonate_into: String,
+    },
+    /// HP1f-2b: compress coke-oven gas (if below pressure) and wash with water.
+    CokeWaterWash {
+        gas: String,
+        gas_mol: f64,
+        pressure_pa: f64,
+        water: String,
+        water_kg: f64,
+        water_temperature_k: f64,
+        into: String,
+        water_into: String,
+    },
+    /// HP1f-2b: wash compressed coke-oven gas with 3 % ammonia water.
+    CokeAmmoniaWash {
+        gas: String,
+        gas_mol: f64,
+        liquor: String,
+        liquor_kg: f64,
+        temperature_k: f64,
+        into: String,
+        spent_into: String,
+    },
+    /// HP1f-2b: cryogenic separation of purified coke-oven gas (-110 C
+    /// ethylene condenser, -180 C methane condenser, liquid-nitrogen CO wash).
+    CokeSeparate {
+        gas: String,
+        gas_mol: f64,
+        flow_mol_s: f64,
+        ethylene_k: f64,
+        methane_k: f64,
+        liquid_nitrogen: String,
+        liquid_nitrogen_mol: f64,
+        wash_k: f64,
+        wash_stages: usize,
+        expand_hydrogen: bool,
+        precool: bool,
+        hydrogen_into: String,
+        ethylene_into: String,
+        methane_into: String,
+        tail_into: String,
+    },
     /// HP1b: weigh a lot on the high-pressure bench.
     HpWeighLot {
         lot: String,
