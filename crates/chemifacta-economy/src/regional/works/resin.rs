@@ -34,6 +34,7 @@
 //! feeds and checking that the difference is never negative.
 
 use super::refining::{PlantSizeSettings, short_of};
+use super::resin_own::OwnReagents;
 use super::*;
 use chemifacta_core::resin::{
     ResinError, Tables,
@@ -210,7 +211,7 @@ fn tables() -> Result<&'static Tables> {
         .map_err(|e| error(e.clone()))
 }
 
-fn molar_kg(formula: &str) -> Result<f64> {
+pub(super) fn molar_kg(formula: &str) -> Result<f64> {
     tables()?.molar_kg(formula).map_err(error)
 }
 
@@ -335,6 +336,10 @@ pub struct ResinRecord {
     pub released_kg: BTreeMap<String, f64>,
     /// The merchants' chemicals, silver (the freight is the works' own).
     pub reagent_silver: u64,
+    /// POLY1c-2.1: the pure chemical kg the works' own stock gave toward the
+    /// day's chemicals, by code (the rest of `used_kg` was the merchants').
+    #[serde(default)]
+    pub own_kg: BTreeMap<String, f64>,
     pub limit: Option<ResinLimit>,
 }
 
@@ -444,8 +449,10 @@ struct ResinPlan {
     feeds: Vec<(&'static str, ItemPlan)>,
     heat_j: f64,
     coal_kg: f64,
-    /// The merchants' chemicals, kg by code, and their price, silver.
+    /// The day's chemicals (pure kg by code), what the warehouse gives toward
+    /// them and the merchants' rest, and its price, silver.
     reagents: Vec<(&'static str, f64)>,
+    own: OwnReagents,
     reagent_silver: u64,
     freight: f64,
 }
@@ -494,7 +501,14 @@ impl RegionalIndustry {
             .resin
             .ok_or_else(|| error("resin works without its settings"))?;
         Ok(match works.kind {
-            WorksKind::WoodDistillery if !held(WOOD)? => Err(WorksReason::NoMaterial),
+            WorksKind::WoodDistillery if self.wood_item(true).is_none() => {
+                // POLY1c-2.1: only wood that still knows its kind.
+                Err(if self.wood_item(false).is_some() {
+                    WorksReason::WoodKindUnknown
+                } else {
+                    WorksReason::NoMaterial
+                })
+            }
             WorksKind::FormalinWorks if !held(METHANOL)? => Err(WorksReason::NoMethanol),
             WorksKind::TarPhenolWorks if !held(TAR_MIDDLE_OIL)? => Err(WorksReason::NoMiddleOil),
             WorksKind::SyntheticPhenolWorks if !held(TAR_LIGHT_OIL)? => {
@@ -510,7 +524,7 @@ impl RegionalIndustry {
                     Err(WorksReason::NoFormalin)
                 } else if setting.method == PhenolicMethod::NovolakHexa && !held(LIQUID_AMMONIA)? {
                     Err(WorksReason::NoLiquidAmmonia)
-                } else if setting.filled && !held(WOOD)? {
+                } else if setting.filled && self.wood_item(false).is_none() {
                     Err(WorksReason::NoMaterial)
                 } else {
                     Ok(())
@@ -576,12 +590,19 @@ impl RegionalIndustry {
         };
         Ok(match works.kind {
             WorksKind::WoodDistillery => {
-                let Some((plan, preview)) = self.preview_feed(WOOD, kg, road, region, to)? else {
+                let Some(item) = self.wood_item(true) else {
+                    return Ok(Err(if self.wood_item(false).is_some() {
+                        ResinLimit::WoodKind
+                    } else {
+                        ResinLimit::Wood
+                    }));
+                };
+                let Some((plan, preview)) = self.preview_feed(item, kg, road, region, to)? else {
                     return Ok(Err(ResinLimit::Wood));
                 };
                 match plant::run_wood_distillery(&preview, t) {
                     Ok(batch) => Ok(Need {
-                        feeds: vec![(WOOD, plan)],
+                        feeds: vec![(item, plan)],
                         heat_j: batch.net_fuel_heat_j,
                         water_kg: cooling,
                         reagents: Vec::new(),
@@ -709,13 +730,16 @@ impl RegionalIndustry {
                 }
                 let mut wood = None;
                 if setting.filled {
+                    let Some(item) = self.wood_item(false) else {
+                        return Ok(Err(ResinLimit::Wood));
+                    };
                     let Some((plan, preview)) =
-                        self.preview_feed(WOOD, need.wood_flour_kg, road, region, to)?
+                        self.preview_feed(item, need.wood_flour_kg, road, region, to)?
                     else {
                         return Ok(Err(ResinLimit::Wood));
                     };
                     wood = Some(preview);
-                    feeds.push((WOOD, plan));
+                    feeds.push((item, plan));
                 }
                 match plant::run_phenolic_resin_works(
                     &phenol,
@@ -789,7 +813,11 @@ impl RegionalIndustry {
             Err(limit) => return Ok(Err(limit)),
         };
         let mut freight: f64 = need.feeds.iter().map(|(_, p)| p.freight).sum();
-        let reagent_kg: f64 = need.reagents.iter().map(|(_, kg)| kg).sum();
+        // POLY1c-2.1: the warehouse's chemicals first, the merchants' the rest.
+        let own = self.plan_own_reagents(&need.reagents, road, region, pos)?;
+        freight += own.freight;
+        let merchant = own.merchant(&need.reagents);
+        let reagent_kg: f64 = merchant.iter().map(|(_, kg)| kg).sum();
         let mut reagent_silver = 0u64;
         if reagent_kg > 0.0 {
             let city = road.city;
@@ -797,7 +825,7 @@ impl RegionalIndustry {
                 return Ok(Err(ResinLimit::ReagentRoad));
             };
             freight += reagent_kg * rate;
-            for (code, kg) in &need.reagents {
+            for (code, kg) in &merchant {
                 reagent_silver += charge_value(kg * settings.price(code))?;
             }
         }
@@ -815,7 +843,8 @@ impl RegionalIndustry {
                 .fuel_take(KilnFuel::Coal, coal_kg, road, region, pos)?
                 .freight();
         }
-        if need.water_kg > 0.0 && need.water_kg + 1.0 > self.river_kg(node) {
+        let water_kg = need.water_kg + own.water_kg;
+        if water_kg > 0.0 && water_kg + 1.0 > self.river_kg(node) {
             return Ok(Err(ResinLimit::Water));
         }
         if reagent_silver > available {
@@ -830,6 +859,7 @@ impl RegionalIndustry {
             heat_j: need.heat_j,
             coal_kg,
             reagents: need.reagents,
+            own,
             reagent_silver,
             freight,
         }))
@@ -998,12 +1028,21 @@ impl RegionalIndustry {
         for (code, reagent_kg) in &plan.reagents {
             made.used_kg.insert((*code).to_owned(), *reagent_kg);
         }
+        // POLY1c-2.1: the warehouse's chemicals, the merchants' the rest.
+        let taken = self.take_own_reagents(works, &plan.own, &plan.reagents, day)?;
+        made.water_kg += taken.slaking_kg;
+        let with_own = |base: &[&Lot]| -> Vec<Lot> {
+            base.iter()
+                .map(|l| (*l).clone())
+                .chain(taken.pure.iter().cloned())
+                .collect()
+        };
         let oil_origin = |lot: &Lot| lot.material.clone();
 
         match works.kind {
             WorksKind::WoodDistillery => {
                 let batch: WoodDistilleryBatch =
-                    plant::run_wood_distillery(&lots[WOOD], t).map_err(error)?;
+                    plant::run_wood_distillery(&lots[main], t).map_err(error)?;
                 made.heat_j = batch.net_fuel_heat_j;
                 self.burn_oil(
                     works,
@@ -1092,8 +1131,9 @@ impl RegionalIndustry {
                     spent_liquor,
                     ..
                 } = batch;
+                let feeds = with_own(&[&lots[TAR_MIDDLE_OIL]]);
                 self.resin_external_inputs(
-                    &[&lots[TAR_MIDDLE_OIL]],
+                    &feeds.iter().collect::<Vec<_>>(),
                     &[&phenol, &dephenolated_oil, &spent_liquor],
                     &[],
                     made.kept_water_kg,
@@ -1132,8 +1172,9 @@ impl RegionalIndustry {
                     &residual_oil.origin,
                     residual_oil.components,
                 );
+                let feeds = with_own(&[&lots[TAR_LIGHT_OIL]]);
                 self.resin_external_inputs(
-                    &[&lots[TAR_LIGHT_OIL]],
+                    &feeds.iter().collect::<Vec<_>>(),
                     &[&phenol, &residual_oil, &solid_cake, &spent_liquor],
                     &[],
                     0.0,
@@ -1176,7 +1217,7 @@ impl RegionalIndustry {
                     &lots[PHENOL],
                     &lots[FORMALIN],
                     ammonia.as_ref(),
-                    lots.get(WOOD),
+                    lots.iter().find(|(k, _)| is_wood_item(k)).map(|(_, l)| l),
                     setting.method,
                     setting.filled,
                     t,
@@ -1250,8 +1291,9 @@ impl RegionalIndustry {
                     spent_bath,
                     ..
                 } = batch;
+                let feeds = with_own(&[&lots[SKIM_MILK], &lots[FORMALIN]]);
                 self.resin_external_inputs(
-                    &[&lots[SKIM_MILK], &lots[FORMALIN]],
+                    &feeds.iter().collect::<Vec<_>>(),
                     &[&plastic, &whey, &spent_bath],
                     &[],
                     made.kept_water_kg,
@@ -1301,7 +1343,7 @@ impl RegionalIndustry {
             works,
             node,
             parcel,
-            made.kept_water_kg,
+            made.kept_water_kg + taken.slaking_kg,
             "resin-works-water",
             day,
             emissions,
@@ -1313,6 +1355,7 @@ impl RegionalIndustry {
             water_t,
             released_kg: made.released_kg,
             reagent_silver: plan.reagent_silver,
+            own_kg: taken.used_kg.clone(),
             limit,
         };
         Ok(Ok((

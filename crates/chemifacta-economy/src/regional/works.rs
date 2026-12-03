@@ -89,6 +89,7 @@ pub use refining::{
     ShaleRetortRecord, ShaleRetortState, crude_item, crude_item_parts,
 };
 mod resin;
+mod resin_own;
 pub use resin::{
     PhenolicSetting, ResinLimit, ResinMerchantSettings, ResinPlant, ResinRecord, ResinState,
     ResinWorksSettings, resin_crew,
@@ -119,6 +120,17 @@ pub use superphosphate::{
 pub const WORKS_ID_BASE: u64 = 3_000_000_000;
 /// Warehouse items of the works (keys of `works_store`), in screen order.
 pub const WOOD: &str = "wood";
+/// POLY1c-2.1: the wood of the logging camps by its kind (the item is named
+/// by the forest sample the wood was cut from; `WOOD` stays the old, unsorted
+/// item of the saves from before).
+pub const WOOD_BROADLEAF: &str = "wood_broadleaf";
+pub const WOOD_CONIFER: &str = "wood_conifer";
+/// The warehouse's wood items, the old one last.
+pub const WOOD_ITEMS: [&str; 3] = [WOOD_BROADLEAF, WOOD_CONIFER, WOOD];
+/// Whether `item` is one of the wood items.
+pub fn is_wood_item(item: &str) -> bool {
+    WOOD_ITEMS.contains(&item)
+}
 pub const CHARCOAL: &str = "charcoal";
 pub const COKE: &str = "coke";
 pub const TAR: &str = "tar";
@@ -195,8 +207,10 @@ pub const CASEIN_PLASTIC: &str = "casein_plastic";
 /// ACID2e: 「黒色火薬」「ダイナマイト」.
 pub const BLACK_POWDER: &str = "black_powder";
 pub const DYNAMITE: &str = "dynamite";
-pub const ITEMS: [&str; 56] = [
+pub const ITEMS: [&str; 58] = [
     WOOD,
+    WOOD_BROADLEAF,
+    WOOD_CONIFER,
     CHARCOAL,
     COKE,
     TAR,
@@ -253,6 +267,15 @@ pub const ITEMS: [&str; 56] = [
     SKIM_MILK,
     CASEIN_PLASTIC,
 ];
+/// The wood item a lot of wood is kept as: by the forest sample it was cut
+/// from (the unsorted one when it does not say).
+pub fn wood_item_of(lot: &Lot) -> &'static str {
+    match lot.wood_analysis.as_ref().map(|a| a.sample.as_str()) {
+        Some(chemifacta_core::resin::works::BROADLEAF_FOREST_SAMPLE) => WOOD_BROADLEAF,
+        Some(chemifacta_core::resin::works::CONIFER_FOREST_SAMPLE) => WOOD_CONIFER,
+        _ => WOOD,
+    }
+}
 /// Whether `item` is a warehouse item: one of `ITEMS`, or crude brought from
 /// another region (`CRUDE_ITEMS`).
 pub fn is_item(item: &str) -> bool {
@@ -267,8 +290,10 @@ pub const LIMESTONE_MATERIAL: &str = "material.limestone_ore";
 /// [simplification, decision Q4].
 const COLD_BLAST_K: f64 = 298.15;
 /// Items the research/analysis bench may take from the warehouse.
-pub const BENCH_ITEMS: [&str; 9] = [
+pub const BENCH_ITEMS: [&str; 11] = [
     WOOD,
+    WOOD_BROADLEAF,
+    WOOD_CONIFER,
     CHARCOAL,
     COKE,
     LIQUOR,
@@ -2273,6 +2298,33 @@ impl RegionalIndustry {
     }
     pub fn works_account(&self) -> &WorksAccount {
         &self.works_account
+    }
+    /// POLY1c-2.1: the wood item the warehouse holds most of (a tie: broadleaf,
+    /// conifer, the old unsorted one); with `analysed` only the lots that
+    /// still know their forest sample [simplification: one kind a day].
+    pub(super) fn wood_item(&self, analysed: bool) -> Option<&'static str> {
+        let mut best: Option<(&'static str, f64)> = None;
+        for item in WOOD_ITEMS {
+            let Some(lot) = self.works_store.get(item) else {
+                continue;
+            };
+            if analysed && lot.wood_analysis.is_none() {
+                continue;
+            }
+            let kg = lot_kg(lot).unwrap_or(0.0);
+            if kg > 0.0 && best.is_none_or(|(_, most)| kg > most) {
+                best = Some((item, kg));
+            }
+        }
+        best.map(|(item, _)| item)
+    }
+    /// The warehouse item a kiln fuel is drawn from: none for coal; for wood
+    /// the kind held most of.
+    pub(super) fn fuel_item(&self, fuel: KilnFuel) -> Option<&'static str> {
+        match fuel.item() {
+            Some(WOOD) => Some(self.wood_item(false).unwrap_or(WOOD)),
+            other => other,
+        }
     }
     /// kg of a works item in the warehouse (or in powder magazines for explosives).
     pub fn works_item_kg(&self, item: &str) -> Result<f64> {
@@ -4349,10 +4401,10 @@ impl RegionalIndustry {
         })
     }
     fn kiln_ready(&self) -> Result<std::result::Result<(), WorksReason>> {
-        let wood = self.works_store.get(WOOD);
-        Ok(match wood {
-            Some(lot) if lot.wood_analysis.is_some() && lot_kg(lot)? > 0.0 => Ok(()),
-            _ => Err(WorksReason::NoMaterial),
+        let held = self.wood_item(true);
+        Ok(match held {
+            Some(_) => Ok(()),
+            None => Err(WorksReason::NoMaterial),
         })
     }
     /// The warehouse coal lots the ovens can carbonize, in a fixed order
@@ -4478,11 +4530,13 @@ impl RegionalIndustry {
             .checked_add(works.grams_per_day)
             .ok_or_else(|| error("wood cut overflow"))?;
         let kg = works.grams_per_day as f64 / 1000.0;
-        self.store_add_at(WOOD, lot, Some(works.position))?;
+        // POLY1c-2.1: by the kind of the forest it was cut in.
+        let item = wood_item_of(&lot);
+        self.store_add_at(item, lot, Some(works.position))?;
         Ok(WorksRecord {
             day,
             input_kg: kg,
-            outputs_kg: [(WOOD.to_owned(), kg)].into_iter().collect(),
+            outputs_kg: [(item.to_owned(), kg)].into_iter().collect(),
             gas_m3: None,
             heating_gas_m3: None,
             coke_scrubber_nh3_kg: None,
@@ -4517,11 +4571,13 @@ impl RegionalIndustry {
         let final_c = works
             .temperature_c
             .ok_or_else(|| error("kiln without a temperature"))?;
-        // MET1d-3: the wood of the cheapest haul first, its freight paid.
+        // MET1d-3: the wood of the cheapest haul first, its freight paid
+        // (POLY1c-2.1: of the kind the warehouse holds most of).
+        let wood_item = self.wood_item(true).unwrap_or(WOOD);
         let plan = self.plan_item(
             at.road,
             at.region,
-            WOOD,
+            wood_item,
             works.grams_per_day as f64 / 1000.0,
             works.position,
         )?;
@@ -4533,7 +4589,7 @@ impl RegionalIndustry {
             return Ok(Err(WorksReason::OperatingFunds));
         }
         let wood = self
-            .store_take_parts(WOOD, &plan.parts)?
+            .store_take_parts(wood_item, &plan.parts)?
             .ok_or_else(|| error("kiln without wood"))?;
         let analysis = wood
             .wood_analysis

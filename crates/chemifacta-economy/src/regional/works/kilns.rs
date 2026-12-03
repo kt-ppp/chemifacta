@@ -502,7 +502,7 @@ impl RegionalIndustry {
     }
     /// Whether the warehouse holds any of a kiln fuel.
     pub(super) fn kiln_fuel_held(&self, fuel: KilnFuel) -> Result<bool> {
-        Ok(match fuel.item() {
+        Ok(match self.fuel_item(fuel) {
             None => !self.coal_lot_keys().is_empty(),
             Some(item) => self.works_item_kg(item)? > 0.0,
         })
@@ -515,7 +515,7 @@ impl RegionalIndustry {
         region: &Region,
         to: Position,
     ) -> Result<Option<(Lot, f64)>> {
-        let (lot, kg) = match fuel.item() {
+        let (lot, kg) = match self.fuel_item(fuel) {
             None => {
                 let d = self.draw_keys(&self.coal_lot_keys(), f64::INFINITY, road, region, to)?;
                 match d.lot {
@@ -545,7 +545,7 @@ impl RegionalIndustry {
         region: &Region,
         to: Position,
     ) -> Result<FuelTake> {
-        Ok(match fuel.item() {
+        Ok(match self.fuel_item(fuel) {
             None => FuelTake::Lots(Box::new(self.draw_keys(
                 &self.coal_lot_keys(),
                 kg,
