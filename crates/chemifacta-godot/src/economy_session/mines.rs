@@ -163,11 +163,17 @@ fn mine_view(m: &Mine, industry: &RegionalIndustry, settings: &MineSettings) -> 
             .map_or(0.0, |s| {
                 (m.ore_grams_per_day as f64 / 1e6) * s.blasting_kg_per_t(m.explosive, m.method)
             }),
+        // TXT3: on a day with no powder the mine digs at the plain rate (the
+        // day's dig), so the rate shown is the plain one then.
         "t_per_person_day": chemifacta_economy::regional::works::ExplosivesSettings::bundled()
             .ok()
             .map_or(settings.t_per_person_day(m.mineral), |s| {
-                settings.t_per_person_day(m.mineral)
-                    * s.productivity_multiplier(m.explosive, m.mineral)
+                if m.missing_explosive {
+                    settings.t_per_person_day(m.mineral)
+                } else {
+                    settings.t_per_person_day(m.mineral)
+                        * s.productivity_multiplier(m.explosive, m.mineral)
+                }
             }),
         "explosive_multiplier": chemifacta_economy::regional::works::ExplosivesSettings::bundled()
             .ok()

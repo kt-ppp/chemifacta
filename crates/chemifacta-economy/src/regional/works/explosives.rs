@@ -974,6 +974,49 @@ impl RegionalIndustry {
         &self.incidents
     }
 
+    /// TXT3: the advice of an incident record that still applies to its
+    /// facility now: only the safeguards the facility has not got yet, and
+    /// 「在庫を減らす」 only while the stock is still above the line the
+    /// advice was given for. A facility that is gone has none. The record
+    /// itself (and so the saved state) is not changed.
+    pub fn outstanding_advice(&self, rec: &IncidentRecord) -> Vec<IncidentAdvice> {
+        let Some(w) = self.works.get(&rec.facility_id) else {
+            return Vec::new();
+        };
+        let Ok(s) = ExplosivesSettings::bundled() else {
+            return rec.advice.clone();
+        };
+        rec.advice
+            .iter()
+            .copied()
+            .filter(|a| {
+                if let Some(m) = &w.magazine {
+                    match a {
+                        IncidentAdvice::InstallLightningConductor => !m.input.lightning_conductor,
+                        IncidentAdvice::BuildEarthMound => !m.input.earth_mound,
+                        IncidentAdvice::SeparateStorage => !m.input.separate_storage,
+                        IncidentAdvice::UseMasonry => !m.input.masonry,
+                        IncidentAdvice::ReduceStock => m.total_kg() > s.magazine.small_capacity_kg,
+                        IncidentAdvice::BuildBund => false,
+                    }
+                } else if let Some(r) = &w.refinery {
+                    match a {
+                        IncidentAdvice::BuildBund => !r.bund,
+                        IncidentAdvice::InstallLightningConductor => !r.lightning_conductor,
+                        IncidentAdvice::ReduceStock => {
+                            self.refinery_stock_kgs().is_ok_and(|(naphtha, lamp, off)| {
+                                naphtha + lamp + off > s.accidents.refinery_reference_stock_kg
+                            })
+                        }
+                        _ => false,
+                    }
+                } else {
+                    false
+                }
+            })
+            .collect()
+    }
+
     /// Total free capacity (kg) across all undamaged powder magazines in this region.
     pub fn magazine_free_kg(&self) -> Result<f64> {
         let mut total = 0.0;
