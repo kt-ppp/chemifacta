@@ -74,18 +74,53 @@ fn data_loads_and_the_hearth_range_is_inside_the_printed_rows() {
     assert!(p.thermo.t_k[0] <= p.validity.minimum_k && p.validity.maximum_k <= p.thermo.t_k[1]);
 }
 
-/// The printed USGS Bulletin 2131 rows the model uses, at 1400 and 1500 K (copper:
-/// T x printed (HT-H298)/T; cuprite and FeO: the printed columns).
+/// The printed USGS Bulletin 2131 rows the model uses, at 1400 and 1500 K, checked against the
+/// printed pages (copper p.85: T x printed (HT-H298)/T = 1400 x 31.55 and 1500 x 31.63;
+/// cuprite p.189; ferrous oxide (fictive) p.191).
 #[test]
 fn the_held_rows_are_the_printed_usgs_values() {
     let p = params().unwrap();
     let th = &p.thermo;
     assert_eq!(th.t_k, [1400.0, 1500.0]);
+    assert_eq!(th.cu2o_df_h_kj, [-191.0, -189.4]);
     assert_eq!(th.cu2o_df_g_kj, [-66.2, -57.4]);
+    assert_eq!(th.feo_df_h_kj, [-273.3, -273.0]);
     assert_eq!(th.feo_df_g_kj, [-179.0, -172.3]);
-    assert_eq!(th.cu_increment_kj, [44.17, 47.445]);
-    // Lead has no row at the hearth temperature: one provisional constant from 1000 K.
-    assert_eq!(p.exchange.lead_dg_kj, -119.0 - (-95.5));
+    assert!((th.cu_increment_kj[0] - 1400.0 * 31.55 / 1000.0).abs() < 1e-9);
+    assert!((th.cu_increment_kj[1] - 1500.0 * 31.63 / 1000.0).abs() < 1e-9);
+}
+
+/// Lead has no printed row at the hearth temperature (USGS PbO stops at 1000 K), so its
+/// exchange constant is [provisional, unconfirmed]. The only thing the model claims for it is
+/// the order the books give: iron more easily oxidised than lead, lead more than nickel. The
+/// order must hold over the whole hearth range, not at one temperature.
+#[test]
+fn the_exchange_order_iron_lead_nickel_holds_over_the_hearth_range() {
+    let e = elements();
+    let p = params().unwrap();
+    let ex = &p.exchange;
+    let th = &p.thermo;
+    for t in [1400.0, 1450.0, 1473.15, 1500.0] {
+        let dg_fe = th.at(th.feo_df_g_kj, t) - th.at(th.cu2o_df_g_kj, t);
+        assert!(
+            dg_fe < ex.lead_dg_kj && ex.lead_dg_kj < ex.nickel_dg_kj,
+            "{t} K"
+        );
+        let mut h = FireHearth::new(t).unwrap();
+        h.charge(&blister_charge(&e), &e).unwrap();
+        for _ in 0..8 {
+            h.run(HOUR, true, &e).unwrap();
+        }
+        assert!(
+            removed_share(&h, Imp::Fe) > removed_share(&h, Imp::Pb),
+            "{t} K"
+        );
+        assert!(
+            removed_share(&h, Imp::Pb) > removed_share(&h, Imp::Ni),
+            "{t} K"
+        );
+        h.validate(&e).unwrap();
+    }
 }
 
 #[test]
@@ -154,7 +189,8 @@ fn a_blow_conserves_elements_and_the_heat_is_the_held_formation_enthalpy() {
     let part = h.partition();
     let h_cu2o = th.at(th.cu2o_df_h_kj, T) * 1000.0;
     let h_feo = th.at(th.feo_df_h_kj, T) * 1000.0;
-    // PbO is not held (no in-range row): its heat is not counted.
+    // PbO is not held (the USGS table stops at 1000 K): its heat is not counted, and its
+    // amount is reported with the oxides of unknown formation enthalpy.
     let held = (part.cu2o_metal + part.cu2o_slag) * h_cu2o + part.imp_slag[0] * h_feo;
     assert!(r.heat_released_j > 0.0);
     // The hearth started with no oxide held at all in this charge besides what the
@@ -163,6 +199,15 @@ fn a_blow_conserves_elements_and_the_heat_is_the_held_formation_enthalpy() {
     let sp = start.partition();
     let held0 = (sp.cu2o_metal + sp.cu2o_slag) * h_cu2o + sp.imp_slag[0] * h_feo;
     assert!((r.heat_released_j - (held0 - held)).abs() <= 1e-6 * held.abs().max(1.0));
+    let at = |imp: Imp| Imp::ALL.iter().position(|i| *i == imp).unwrap();
+    let unmodelled = part.imp_slag[at(Imp::Ni)]
+        + part.imp_slag[at(Imp::As)]
+        + part.imp_slag[at(Imp::Sb)]
+        + part.imp_slag[at(Imp::Pb)]
+        + part.sio2
+        + part.p2o5;
+    assert!(part.imp_slag[at(Imp::Pb)] > 0.0);
+    assert!((r.unmodelled_oxide_mol - unmodelled).abs() <= 1e-12 * unmodelled.max(1.0));
 }
 
 #[test]

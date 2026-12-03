@@ -8,7 +8,7 @@ use chemifacta_economy::{
     regional::{
         FactoryDesign, FactorySize, LeadChamberPilotConditions, ShipmentSource,
         mine::MineOutput,
-        works::{FurnaceFuel, FurnaceInput, PIG_IRON, WorksKind},
+        works::{CEMENT_COPPER, FurnaceFuel, FurnaceInput, PIG_IRON, WorksKind},
     },
 };
 use chemifacta_industry::{public::PublicScenario, scenario::fully_surveyed_knowledge};
@@ -248,4 +248,32 @@ fn wet_copper_gets_its_acid_and_iron_over_the_trade_and_every_account_balances()
         "{wet:?}"
     );
     assert!(wet.copper_in_cement_kg > 0.0, "{wet:?}");
+
+    // The cement copper in the warehouse sells to the outside refiner at the price of
+    // the copper the cake holds, and the accounts still balance.
+    let (held, share) = {
+        let industry = world.region(ARID).unwrap().industry();
+        (
+            industry.works_item_kg(CEMENT_COPPER).unwrap(),
+            industry.cement_copper_fraction().unwrap(),
+        )
+    };
+    assert!(held > 0.3, "cement copper held {held}");
+    // The arid region's ore is poor (about 2.5 % copper): the cake holds about a
+    // fifth to a quarter copper, and the refiner pays for that copper only.
+    assert!((0.1..0.5).contains(&share), "copper share {share}");
+    let sale = world.sell_cement_copper(ARID, 0.2).unwrap();
+    // The price per kg is the reference price for the copper the cake holds.
+    let per_kg = 34.0 * share / 0.75;
+    assert!((sale.quote.base_price_per_kg - per_kg).abs() < 1e-9 * per_kg);
+    let expected: f64 = per_kg * (1.0 - 0.5 * 0.1 / 1000.0) * 0.2;
+    assert_eq!(sale.quote.amount, expected.floor() as u64);
+    let left = world
+        .region(ARID)
+        .unwrap()
+        .industry()
+        .works_item_kg(CEMENT_COPPER)
+        .unwrap();
+    assert!((held - 0.2 - left).abs() < 1e-9 * held, "{held} {left}");
+    check_planet(&world);
 }

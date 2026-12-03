@@ -555,12 +555,17 @@ enum Command {
     AdoptPigIronMarket {
         settings: PigIronSettings,
     },
-    /// MET1d-2: sell pig iron by weight at a region's city market.
+    /// MET2a-2: sell cement copper to the outside refiner (`copper_fraction`
+    /// is the copper share of the lot sold; a command recorded before it
+    /// existed replays with the share its price was for).
     SellCementCopper {
         kg: f64,
+        #[serde(default = "default_cement_copper_fraction")]
+        copper_fraction: f64,
         transport_days: u64,
         settings: copper_market::CopperSaleSettings,
     },
+    /// MET1d-2: sell pig iron by weight at a region's city market.
     SellPigIron {
         region: u32,
         kg: f64,
@@ -1449,7 +1454,6 @@ impl Economy {
         pig_iron_quote(&self.data, region, kg)
     }
 
-    /// MET1d-2: sell `kg` of pig iron at a region's city; paid on arrival.
     /// MET2a-2: kilograms of cement copper the outside refiner still takes today.
     pub fn cement_copper_room_kg(&self) -> Result<f64, EconomyError> {
         Ok(copper_market::room_kg(
@@ -1458,20 +1462,33 @@ impl Economy {
         ))
     }
 
-    /// MET2a-2: the price of selling `kg` of cement copper today.
-    pub fn cement_copper_quote_in(&self, kg: f64) -> Result<MarketQuote, EconomyError> {
-        cement_copper_quote(&self.data, &CopperSaleSettings::bundled()?, kg)
+    /// MET2a-2: the price of selling `kg` of a cement copper holding
+    /// `copper_fraction` copper (by mass) today.
+    pub fn cement_copper_quote_in(
+        &self,
+        kg: f64,
+        copper_fraction: f64,
+    ) -> Result<MarketQuote, EconomyError> {
+        cement_copper_quote(
+            &self.data,
+            &CopperSaleSettings::bundled()?,
+            kg,
+            copper_fraction,
+        )
     }
 
-    /// MET2a-2: sell cement copper to the outside refiner; paid on arrival.
+    /// MET2a-2: sell cement copper (holding `copper_fraction` copper) to the
+    /// outside refiner; paid on arrival.
     pub fn sell_cement_copper_in(
         &mut self,
         kg: f64,
+        copper_fraction: f64,
         transport_days: u64,
     ) -> Result<MarketSaleReport, EconomyError> {
         let settings = CopperSaleSettings::bundled()?;
         match self.commit(Command::SellCementCopper {
             kg,
+            copper_fraction,
             transport_days,
             settings,
         })? {
@@ -1480,6 +1497,7 @@ impl Economy {
         }
     }
 
+    /// MET1d-2: sell `kg` of pig iron at a region's city; paid on arrival.
     pub fn sell_pig_iron_in(
         &mut self,
         region: u32,
@@ -2357,10 +2375,11 @@ fn apply(data: &mut SaveData, command: &Command) -> Result<ResultData, EconomyEr
         }
         Command::SellCementCopper {
             kg,
+            copper_fraction,
             transport_days,
             settings,
         } => {
-            let mut quote = cement_copper_quote(data, settings, *kg)?;
+            let mut quote = cement_copper_quote(data, settings, *kg, *copper_fraction)?;
             quote.transport_days = *transport_days;
             copper_market::record_sale(data, *kg)?;
             settle_sale(data, quote, LedgerCategory::Sale)
@@ -3405,12 +3424,20 @@ fn ammonia_quote(
     })
 }
 
+/// The copper share a command recorded without one is priced at (the share
+/// the first price was set for).
+fn default_cement_copper_fraction() -> f64 {
+    0.75
+}
+
 fn cement_copper_quote(
     data: &SaveData,
     settings: &CopperSaleSettings,
     kg: f64,
+    copper_fraction: f64,
 ) -> Result<MarketQuote, EconomyError> {
-    let (base_price_per_kg, coefficient) = copper_market::quote(data, settings, kg)?;
+    let (base_price_per_kg, coefficient) =
+        copper_market::quote(data, settings, kg, copper_fraction)?;
     let value = base_price_per_kg * kg * coefficient;
     require(
         value.is_finite() && value >= 0.0 && value < MAX_MONEY as f64,

@@ -127,7 +127,9 @@ pub use superphosphate::{
     SuperphosphateDenBatch, SuperphosphateInput, SuperphosphateRecord, SuperphosphateSettings,
     SuperphosphateState, feedstock_lot,
 };
-pub use wet_copper::{WetCopperRecord, WetCopperSettings, WetCopperState};
+pub use wet_copper::{
+    WetCopperRecord, WetCopperReference, WetCopperSettings, WetCopperState, wet_copper_reference,
+};
 
 /// Works ids live apart from factory and mine ids (environmental releases
 /// are keyed by id).

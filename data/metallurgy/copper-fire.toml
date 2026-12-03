@@ -43,10 +43,12 @@ cu_increment_kj = [44.17, 47.445]
 [exchange]
 # Gibbs energy of  M + nu Cu2O -> MOnu(slag) + 2 nu Cu  at the hearth, kJ per mol M. Fe is computed
 # from the bulletin rows above (FeO minus Cu2O, interpolated).
-# Pb: the only in-range point of the bulletin is 1000 K (PbO -119.0, Cu2O -95.5 kJ/mol, both
-# printed), so dG = -23.5 kJ/mol is applied as a constant at the hearth. This is an unconfirmed
-# assumption [provisional, unconfirmed]: nothing is read at 1400 K or 1500 K and the
-# temperature dependence is ignored.
+# Pb [provisional, unconfirmed]: the bulletin's PbO (litharge, p.208) stops at 1000 K, so there is
+# no printed row at 1400 or 1500 K, and nothing is extrapolated or read from another table. The
+# value below is a chosen constant, independent of temperature; it is tested only for the order
+# the historical books give (iron first, then lead, then nickel). Its size is of the order of the
+# printed 1000 K difference of PbO and Cu2O (-119.0 - (-95.5) = -23.5 kJ/mol), which is a hint
+# for the magnitude and not a derivation of the value at the hearth.
 lead_dg_kj = -23.5
 # No bulletin row exists for NiO, As2O3 or Sb2O3 and no source was read for them, so these
 # three are [provisional] (unconfirmed): they set only the order the historical books give

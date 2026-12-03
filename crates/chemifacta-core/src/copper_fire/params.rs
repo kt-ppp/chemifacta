@@ -58,6 +58,8 @@ impl Thermo {
 #[derive(Debug, Clone, Copy, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Exchange {
+    /// [provisional, unconfirmed] The USGS PbO table stops at 1000 K, so there is no printed
+    /// row at the hearth temperature; the value only sets the order of the exchange.
     pub lead_dg_kj: f64,
     pub nickel_dg_kj: f64,
     pub arsenic_dg_kj: f64,
