@@ -1,0 +1,719 @@
+# POLY1c ledger records (2026-12-03): wood destructive distillation,
+# methanol oxidation / formalin, synthetic phenol intermediates, phenolic
+# resins (Bakelite) and casein plastic (Galalith), with cleared public-domain
+# sources (docs/process/POLY1c.md). Figures kept in data/resin/resin-tables.toml
+# are checked against these properties by tests.
+schema_version = 1
+
+[[sources]]
+id = "usda-bull-129"
+citation = "Hawley, L.F. & Palmer, R.C. (1914), Yields from the Destructive Distillation of Certain Hardwoods, USDA Bulletin No. 129, U.S. Government Printing Office, Washington, D.C."
+url = "https://archive.org/details/yieldsfromdestru129hawl"
+retrieved = "2026-12-03"
+revision = "yieldsfromdestru129hawl.pdf; Tables 1-3 (pp. 5-9) checked on page images; sha256 is that of yieldsfromdestru129hawl.pdf"
+sha256 = "8eae7a5ce3e6cd96c9a4042044bcd60aedc75b9fc1c6e063fb77a4cd133772e9"
+permission = "cleared"
+terms_quote = "Work of the United States Department of Agriculture (U.S. government publication, 1914); archive.org marks NOT_IN_COPYRIGHT."
+terms_url = "https://archive.org/details/yieldsfromdestru129hawl"
+scope = "Used: hardwood destructive distillation wood alcohol, acetic acid, total tar and charcoal yields per oven-dry wood (Tables 2-3, pp. 7-9) and retort temperature control (327-415 C, p. 4)."
+
+[[sources]]
+id = "usda-bull-508"
+citation = "Palmer, R.C. (1917), Yields from the Destructive Distillation of Certain Hardwoods (Second Progress Report), USDA Bulletin No. 508, U.S. Government Printing Office, Washington, D.C."
+url = "https://archive.org/details/yieldsfromdestru508palm"
+retrieved = "2026-12-03"
+revision = "yieldsfromdestru508palm.pdf; Tables 4-5 (p. 7) and commercial practice (p. 8) checked on page images; sha256 is that of yieldsfromdestru508palm.pdf"
+sha256 = "ea0f6e7185c8a7ebdbd27b9f4ab5fd4b5e74d1690f0babe61060188f9a459717"
+permission = "cleared"
+terms_quote = "Work of the United States Department of Agriculture (U.S. government publication, 1917); archive.org marks NOT_IN_COPYRIGHT."
+terms_url = "https://archive.org/details/yieldsfromdestru508palm"
+scope = "Used: pyroligneous acid, charcoal and tar per cord of hardwood (Table 5, p. 7) and commercial yield notes (p. 8)."
+
+[[sources]]
+id = "thorpe-1913-v5"
+citation = "Thorpe, T.E. (ed.) (1913), A Dictionary of Applied Chemistry, revised and enlarged edition, vol. V, Longmans, Green and Co., London: 'Wood, Destructive Distillation of', pp. 779-788"
+url = "https://archive.org/details/dictionaryofappl05thorrich"
+retrieved = "2026-12-03"
+revision = "Internet Archive item dictionaryofappl05thorrich, djvu text and page images pp. 780, 786, 787; sha256 is that of dictionaryofappl05thorrich_djvu.txt"
+sha256 = "2485201be01226ecfa5bc6e000acb88dd2e0e85ca0905a51209d626cec4a36ec"
+permission = "cleared"
+terms_quote = "Public domain: published in 1913 (US public domain: published before 1931); Thorpe died in 1925 (>100 years pma)."
+terms_url = "https://archive.org/details/dictionaryofappl05thorrich"
+scope = "Used: catalytic oxidation of methanol over copper wire-net at ~400 C (max 80 lb CH2O per 100 lb CH3OH = ~85% of theoretical 93.75 lb), formalin composition (35-40% CH2O, 12-15% CH3OH, 53-45% H2O), and wood tar creosote content (<= 1%, pp. 786-787)."
+
+[[sources]]
+id = "thorpe-1912-v1-carbolic"
+citation = "Thorpe, T.E. (ed.) (1912), A Dictionary of Applied Chemistry, revised and enlarged edition, vol. I, Longmans, Green and Co., London: 'Carbolic Acid, Phenol', pp. 656-658"
+url = "https://archive.org/details/dictionaryofappl01thorrich"
+retrieved = "2026-12-03"
+revision = "Internet Archive item dictionaryofappl01thorrich, djvu text; sha256 is that of dictionaryofappl01thorrich_djvu.txt"
+sha256 = "3dfd9fe219bd80eeba80480e14298b1b9b94321c2d19ada7f02022b6a259adbb"
+permission = "cleared"
+terms_quote = "Public domain: published in 1912 (US public domain: published before 1931); Thorpe died in 1925 (>100 years pma)."
+terms_url = "https://archive.org/details/dictionaryofappl01thorrich"
+scope = "Used: coal-tar phenol recovery from middle/carbolic oil (170-230 C) by caustic soda wash (sp.gr. 1.075-1.100), carbon dioxide and small sulfuric acid decomposition of sodium phenoxide, and lime recausticising (pp. 656-658)."
+
+[[sources]]
+id = "rogers-1921"
+citation = "Rogers, A. (ed.) (1921), Industrial Chemistry: A Manual for the Student and Manufacturer, 3rd ed., D. Van Nostrand, New York, pp. 471, 634-642"
+url = "https://archive.org/details/industrialchemi00rogegoog"
+retrieved = "2026-12-03"
+revision = "Internet Archive item industrialchemi00rogegoog, djvu text; sha256 is that of industrialchemi00rogegoog_djvu.txt"
+sha256 = "31402d1fa36250b495e50975112977a7ff9bfc81f96f30cbcb0259db459543ea"
+permission = "cleared"
+terms_quote = "Public domain: published in 1921 (US public domain: published before 1931); Rogers died in 1938 (>85 years pma)."
+terms_url = "https://archive.org/details/industrialchemi00rogegoog"
+scope = "Used: synthetic phenol route (sodium benzenesulfonate fusion with caustic soda and acid liberation, p. 471), wood-type distinction (hardwood acid/alcohol vs resinous softwood low acid/alcohol, pp. 634, 639-640)."
+
+[[sources]]
+id = "us-tariff-1926"
+citation = "U.S. Tariff Commission (1926), Census of Dyes and Other Synthetic Organic Chemicals, 1925, Tariff Information Series No. 34, U.S. Government Printing Office, Washington, D.C., pp. 22-23, 59, 149"
+url = "https://archive.org/details/syntheticorganic1925unit"
+retrieved = "2026-12-03"
+revision = "syntheticorganic1925unit.pdf; Table 9 (pp. 22-23), p. 59 and Table 33 (p. 149) checked on page images; sha256 is that of syntheticorganic1925unit.pdf"
+sha256 = "9f77739a6f9d741074d451aee7824820ff942d1b9d5056a11595507ab839c1f8"
+permission = "cleared"
+terms_quote = "Work of the United States Tariff Commission (U.S. government publication, 1926)."
+terms_url = "https://archive.org/details/syntheticorganic1925unit"
+scope = "Used: phenolic resin routes (alkali or hexamethylenetetramine condensation, p. 59), US phenol statistics (Table 9, pp. 22-23) and formaldehyde solution (<=40%) + hexamethylenetetramine figures (Table 33, p. 149)."
+
+[[sources]]
+id = "baekeland-1909-942699"
+citation = "Baekeland, L.H. (1909), Method of Making Insoluble Products of Phenol and Formaldehyde, U.S. Patent 942,699 (filed July 13, 1907; patented Dec. 7, 1909)"
+url = "https://patents.google.com/patent/US942699A/en"
+retrieved = "2026-12-03"
+revision = "US942699.pdf; sha256 is that of US942699.pdf"
+sha256 = "91b63f1cfe7c4a24739ea63c9d45caa8059e74010ae3a2191bed97616a384dc5"
+permission = "cleared"
+terms_quote = "United States Patent specification (published 1909; expired public domain)."
+terms_url = "https://patents.google.com/patent/US942699A/en"
+scope = "Used: curing temperature (110-140 C) and counteracting vapor pressure to prevent porous expansion."
+
+[[sources]]
+id = "baekeland-1909-942700"
+citation = "Baekeland, L.H. (1909), Condensation Product of Phenol and Formaldehyde and Method of Making the Same, U.S. Patent 942,700 (filed Dec. 1909; patented Dec. 7, 1909)"
+url = "https://patents.google.com/patent/US942700A/en"
+retrieved = "2026-12-03"
+revision = "US942700.pdf; sha256 is that of US942700.pdf"
+sha256 = "d511539a60a3c7aafc699c3b98aa1a28741e96197f7247631d8be6c9cc709b72"
+permission = "cleared"
+terms_quote = "United States Patent specification (published 1909; expired public domain)."
+terms_url = "https://patents.google.com/patent/US942700A/en"
+scope = "Used: three-stage phenolic condensation distinction (A, B, C) and infusible/insoluble final stage C."
+
+[[sources]]
+id = "baekeland-1909-942809"
+citation = "Baekeland, L.H. (1909), Condensation Product and Method of Making Same, U.S. Patent 942,809 (patented Dec. 7, 1909)"
+url = "https://patents.google.com/patent/US942809A/en"
+retrieved = "2026-12-03"
+revision = "US942809.pdf; sha256 is that of US942809.pdf"
+sha256 = "1f8400d8a573e31b0fe89e2250d0eb2013f2ec34f8d59bbdef982e535769053b"
+permission = "cleared"
+terms_quote = "United States Patent specification (published 1909; expired public domain)."
+terms_url = "https://patents.google.com/patent/US942809A/en"
+scope = "Used: base-catalyst limits and wood-flour or fibrous filler molding."
+
+[[sources]]
+id = "ellis-1923"
+citation = "Ellis, C. (1923), Synthetic Resins and Their Plastics, The Chemical Catalog Company, New York, pp. 94-96, 111"
+url = "https://archive.org/details/in.ernet.dli.2015.45132"
+retrieved = "2026-12-03"
+revision = "Internet Archive item in.ernet.dli.2015.45132, djvu text and page images n96-n98; sha256 is that of ellis_1923_djvu.txt"
+sha256 = "3e9d19cfe5225a8e0e64ebfa1eb2b8aa9376e9d2542b8e3ece4c3d903e9a9c92"
+permission = "cleared"
+terms_quote = "Public domain: published in 1923 (US pre-1929); Carleton Ellis died in 1941 (>80 years pma)."
+terms_url = "https://archive.org/details/in.ernet.dli.2015.45132"
+scope = "Used: novolak vs three-stage A/B/C behavior, Bakelizer pressurized bake (100-140 C, ~140 psi), and pure phenol-hexa (~5:1 mol) tensile strength 4000-5200 psi (pp. 96, 111)."
+
+[[sources]]
+id = "nbs-tp-216"
+citation = "Dellinger, J.H. & Preston, J.L. (1922), Properties of Electrical Insulating Materials of the Laminated Phenol-Methylene Type, Technologic Papers of the Bureau of Standards No. 216, U.S. Government Printing Office, Washington, D.C., Tables 47-48, pp. 622-627"
+url = "https://archive.org/details/propertiesofel1922216dell"
+retrieved = "2026-12-03"
+revision = "propertiesofel1922216dell.pdf; Tables 47-48 (pp. 622-627) checked on page images; sha256 is that of propertiesofel1922216dell.pdf"
+sha256 = "27bedff447526110ea35d443c9cd333ec5754e2767f9a89ec8208df13a60ecf6"
+permission = "cleared"
+terms_quote = "Work of the National Bureau of Standards (U.S. government publication, 1922)."
+terms_url = "https://archive.org/details/propertiesofel1922216dell"
+scope = "Used: molded and laminated phenolic properties in Table 47 (pp. 622-623) and Table 48 summary (pp. 626-627)."
+
+[[sources]]
+id = "usda-bull-661"
+citation = "Dahlberg, A.O. (1918), The Manufacture of Casein from Buttermilk or Skim Milk, USDA Bulletin No. 661, U.S. Government Printing Office, Washington, D.C., pp. 24-26"
+url = "https://archive.org/details/manufactureofcas661dahl"
+retrieved = "2026-12-03"
+revision = "manufactureofcas661dahl.pdf; pp. 8, 24-26 checked on page images; sha256 is that of manufactureofcas661dahl.pdf"
+sha256 = "7aacc373f740b493bece3962323ef297a723ec6921f7ac51dc4c7bb04c95c5c3"
+permission = "cleared"
+terms_quote = "Work of the United States Department of Agriculture (U.S. government publication, 1918)."
+terms_url = "https://archive.org/details/manufactureofcas661dahl"
+scope = "Used: skim-milk casein dry yields (2.9-3.5%, average 3.0-3.25% at 5-7% moisture, p. 26) and sulfuric acid vs natural-lactic coagulation and washing (pp. 24-25)."
+
+[[sources]]
+id = "usda-bai-bull-156"
+citation = "Eckles, C.H. & Shaw, R.H. (1913), The Influence of Breed and Individuality on the Composition and Properties of Milk, USDA Bureau of Animal Industry Bulletin No. 156, U.S. Government Printing Office, Washington, D.C."
+url = "https://archive.org/details/breed00usde"
+retrieved = "2026-12-03"
+revision = "Internet Archive item breed00usde, djvu text; sha256 is that of breed00usde_djvu.txt"
+sha256 = "f306678ebd099c271fe5714192fc5fb59ba7574c8b40762e7d6b5790b2647494"
+permission = "cleared"
+terms_quote = "Work of the United States Department of Agriculture (U.S. government publication, 1913)."
+terms_url = "https://archive.org/details/breed00usde"
+scope = "Used: milk casein mass fraction (2.36-2.74%) and casein share of total milk protein (80.4-83.5%) used as reference model for planetary dairy milk."
+
+[[sources]]
+id = "spitteler-1900-us646844"
+citation = "Krische, W. & Spitteler, A. (1900), Process of Manufacturing Water-Resisting Products from Casein, U.S. Patent 646,844 (patented Apr. 3, 1900)"
+url = "https://patents.google.com/patent/US646844A/en"
+retrieved = "2026-12-03"
+revision = "US646844.pdf; sha256 is that of US646844.pdf"
+sha256 = "a133933e06117f5c23b06e2c9101d8d6c4f9397f2cc5f011019edfbef91671c9"
+permission = "cleared"
+terms_quote = "United States Patent specification (published 1900; expired public domain)."
+terms_url = "https://patents.google.com/patent/US646844A/en"
+scope = "Used: hardening acid/salt-coagulated casein in ~20% aqueous formaldehyde solution and drying under slight pressure to water-resisting horn-like plastic."
+
+# ------------------------------------------------------------------ Canonical substances
+
+[[records]]
+id = "substance.formaldehyde"
+name = "formaldehyde"
+aliases = ["methanal"]
+kind = "molecule"
+priority = "one"
+domain = "c,f,h,i"
+source = "thorpe-1913-v5"
+[records.structure]
+formula = "CH2O"
+phase = "g"
+description = "Formaldehyde CH2O, gaseous monomer reference state; canonical identity of the formaldehyde name slot (candidate.c11_001). Supplied commercially dissolved in aqueous formalin."
+components = []
+
+[[records]]
+id = "substance.hexamethylenetetramine"
+name = "hexamethylenetetramine"
+aliases = ["urotropin", "hexamine", "methenamine", "hexa"]
+kind = "crystal"
+priority = "one"
+domain = "f,h"
+source = "us-tariff-1926"
+[records.structure]
+formula = "C6H12N4"
+phase = "s"
+description = "Hexamethylenetetramine (CH2)6N4 formed from ammonia and formaldehyde (4 NH3 + 6 CH2O -> C6H12N4 + 6 H2O); dry curing agent for two-stage novolak resins."
+components = []
+
+[[records]]
+id = "substance.benzenesulfonic_acid"
+name = "benzenesulfonic acid"
+aliases = ["benzenesulphonic acid"]
+kind = "molecule"
+priority = "one"
+domain = "f"
+source = "rogers-1921"
+[records.structure]
+formula = "C6H6O3S"
+phase = "aq"
+description = "Benzenesulfonic acid C6H5SO3H, canonical identity of candidate.c17_007; intermediate in synthetic phenol manufacture from benzene."
+components = []
+
+[[records]]
+id = "substance.calcium_benzenesulfonate"
+name = "calcium benzenesulfonate"
+aliases = ["calcium benzenesulphonate"]
+kind = "crystal"
+priority = "one"
+domain = "f"
+source = "rogers-1921"
+[records.structure]
+formula = "C12H10CaO6S2"
+phase = "aq"
+description = "Calcium benzenesulfonate Ca(C6H5SO3)2 formed by neutralizing sulfonation mass with lime/limestone to separate gypsum from excess sulfuric acid."
+components = []
+
+[[records]]
+id = "substance.sodium_benzenesulfonate"
+name = "sodium benzenesulfonate"
+aliases = ["sodium benzenesulphonate"]
+kind = "crystal"
+priority = "one"
+domain = "f"
+source = "rogers-1921"
+[records.structure]
+formula = "C6H5NaO3S"
+phase = "s"
+description = "Sodium benzenesulfonate C6H5SO3Na fed into molten caustic soda fusion to produce sodium phenoxide."
+components = []
+
+[[records]]
+id = "substance.sodium_phenoxide"
+name = "sodium phenoxide"
+aliases = ["sodium phenolate", "sodium carbolate"]
+kind = "crystal"
+priority = "one"
+domain = "f"
+source = "thorpe-1912-v1-carbolic"
+[records.structure]
+formula = "C6H5NaO"
+phase = "aq"
+description = "Sodium phenoxide C6H5ONa in aqueous alkaline liquor, from coal-tar alkali washing or alkali fusion of sodium benzenesulfonate."
+components = []
+
+[[records]]
+id = "substance.lactic_acid"
+name = "lactic acid"
+aliases = []
+kind = "molecule"
+priority = "one"
+domain = "f,i"
+source = "usda-bull-661"
+[records.structure]
+formula = "C3H6O3"
+phase = "aq"
+description = "Lactic acid CH3CH(OH)COOH formed during natural souring of milk in the ejector casein method (POLY1c)."
+components = []
+
+# ------------------------------------------------------------------ Planet feeds & resin materials
+
+[[records]]
+id = "material.broadleaf_wood"
+name = "broadleaf forest wood"
+aliases = []
+kind = "natural_feed"
+priority = "one"
+domain = "h"
+source = "project-candidates"
+[records.structure]
+description = "Timber of the planet's moist broadleaf forests [fiction]; dry-distillation yields in POLY1c follow empirical hardwood data."
+components = []
+
+[[records]]
+id = "material.conifer_wood"
+name = "conifer basin wood"
+aliases = []
+kind = "natural_feed"
+priority = "one"
+domain = "h"
+source = "project-candidates"
+[records.structure]
+description = "Timber of the planet's dry-basin coniferous forests [fiction]; dry-distillation gives low methanol/acetic acid and heavier resinous tar."
+components = []
+
+[[records]]
+id = "material.pyroligneous_acid"
+name = "pyroligneous acid"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "f,h"
+source = "project-candidates"
+[records.structure]
+description = "Aqueous condensate from destructive distillation of wood holding water, acetic acid, methanol, acetone and a small fraction of wood tar (POLY1c)."
+components = []
+
+[[records]]
+id = "material.wood_tar"
+name = "wood tar"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "f,h"
+source = "project-candidates"
+[records.structure]
+description = "Settled and dissolved tar fraction from wood distillation; holds trace phenol (not an economical phenol source) and an element-conserving representative C/H/O remainder [provisional] (POLY1c)."
+components = []
+
+[[records]]
+id = "material.formalin"
+name = "formalin"
+aliases = ["formaldehyde solution"]
+kind = "material"
+priority = "one"
+domain = "f,h"
+source = "project-candidates"
+[records.structure]
+description = "Aqueous solution of ~37-40 wt% formaldehyde stabilized with ~12 wt% methanol against paraformaldehyde precipitation (POLY1c)."
+components = []
+
+[[records]]
+id = "material.wood_flour"
+name = "wood flour"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "h"
+source = "project-candidates"
+[records.structure]
+description = "Finely ground dried wood-meal filler compounded into phenolic molding resins [provisional cellulose/lignin composition] (POLY1c)."
+components = []
+
+[[records]]
+id = "material.phenolic_resol"
+name = "phenolic resol (stage A/B)"
+aliases = ["bakelite A", "bakelite B", "one-stage phenolic resin"]
+kind = "formulation"
+priority = "one"
+domain = "h"
+source = "project-candidates"
+[records.structure]
+description = "Alkali-catalyzed one-stage phenol-formaldehyde prepolymer holding methylol-rich phenolic chains before final curing (POLY1c)."
+components = []
+
+[[records]]
+id = "material.phenolic_novolak"
+name = "phenolic novolak"
+aliases = ["novolac"]
+kind = "formulation"
+priority = "one"
+domain = "h"
+source = "project-candidates"
+[records.structure]
+description = "Acid-catalyzed two-stage fusible, alcohol-soluble phenolic resin made with excess phenol; hardens only upon adding a methylene donor such as hexamethylenetetramine (POLY1c)."
+components = []
+
+[[records]]
+id = "material.cured_phenolic_resin"
+name = "cured phenolic resin (stage C)"
+aliases = ["bakelite C"]
+kind = "material"
+priority = "one"
+domain = "h"
+source = "project-candidates"
+[records.structure]
+description = "Infusible, solvent-insoluble crosslinked phenol-formaldehyde resin network, unfilled or wood-flour filled (POLY1c)."
+components = []
+
+[[records]]
+id = "material.skim_milk"
+name = "skim milk of the dairy herd"
+aliases = []
+kind = "natural_feed"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+description = "Skimmed milk of the planet's dairy livestock [fiction]; casein (~2.65%), soluble whey protein, lactose, ash and water follow empirical milk figures (POLY1c)."
+components = []
+
+[[records]]
+id = "material.whey"
+name = "whey"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+description = "Aqueous liquor separated after casein coagulation, holding water, lactose, whey protein, milk salts and excess acid (POLY1c)."
+components = []
+
+[[records]]
+id = "material.dry_casein"
+name = "dried casein powder"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "h,i"
+source = "project-candidates"
+[records.structure]
+description = "Acid-precipitated, washed and dried milk casein (polymer.casein) holding ~6% moisture and minor ash (POLY1c)."
+components = []
+
+[[records]]
+id = "material.casein_plastic"
+name = "hardened casein plastic"
+aliases = ["galalith"]
+kind = "material"
+priority = "one"
+domain = "h,i"
+source = "project-candidates"
+[records.structure]
+description = "Formalin-hardened horn-like casein plastic: polymer.casein crosslinked with methylene bridges, water and residual formaldehyde (POLY1c)."
+components = []
+
+# ------------------------------------------------------------------ Cleared empirical properties
+
+[[properties]]
+id = "poly1c.wood.beech_birch_maple_heartwood_yields"
+record = "material.broadleaf_wood"
+quantity = "hardwood_distillation_percent"
+unit = "percent of oven-dry wood"
+source = "usda-bull-129"
+locator = "Tables 2-3, pp. 7, 9 (page images checked)"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [1.95, 2.23, 5.56, 5.77, 9.4, 41.9, 1.45, 1.62, 6.71, 6.19, 12.0, 40.6, 1.94, 1.94, 5.42, 5.66, 12.8, 40.6]
+notes = "Six-tuples [MeOH IN/WI %, MeOH PA %, AcOH IN/WI %, AcOH PA %, Total tar %, Charcoal %] for three standard heartwoods (beech, birch, maple) from USDA Bull. 129."
+[properties.validity]
+temperature_k = { min = 593.15, max = 688.15 }
+pressure_pa = { min = 95000.0, max = 105000.0 }
+
+[[properties]]
+id = "poly1c.wood.pyroligneous_acid_commercial_cord"
+record = "material.broadleaf_wood"
+quantity = "pyroligneous_charcoal_tar_per_cord_lb"
+unit = "lb per cord"
+source = "usda-bull-508"
+locator = "Table 5, p. 7 (page image checked)"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [1113.5, 1357.0, 334.0, 3785.0, 1155.5, 1299.5, 305.0, 3875.0, 1120.0, 1428.0, 364.0, 3600.0]
+notes = "Quadruples [pyroligneous acid lb, charcoal lb, tar lb, cord dry weight lb] for the three standard heartwood/slab sets."
+[properties.validity]
+temperature_k = { min = 593.15, max = 688.15 }
+pressure_pa = { min = 95000.0, max = 105000.0 }
+
+[[properties]]
+id = "poly1c.formalin.methanol_oxidation_yield_and_grade"
+record = "substance.formaldehyde"
+quantity = "methanol_oxidation_yield_and_formalin_composition"
+unit = "degC, percent"
+source = "thorpe-1913-v5"
+locator = "p. 786 (page image checked)"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [400.0, 93.75, 80.0, 85.0, 37.5, 12.0, 50.5]
+notes = "[copper wire-net temperature C, theoretical lb CH2O per 100 lb CH3OH, practical best lb, ~theoretical %, formalin CH2O midpoint wt%, CH3OH wt%, H2O wt%]."
+[properties.validity]
+temperature_k = { min = 293.15, max = 673.15 }
+pressure_pa = { min = 95000.0, max = 105000.0 }
+
+[[properties]]
+id = "poly1c.wood_tar.creosote_phenol_share"
+record = "material.wood_tar"
+quantity = "creosote_upper_bound_percent"
+unit = "percent"
+source = "thorpe-1913-v5"
+locator = "p. 787 (page image checked)"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [1.0]
+notes = "Maximum creosote share in hardwood tar (~1% phenol-bearing fraction, much poorer than coal tar)."
+[properties.validity]
+temperature_k = { min = 273.15, max = 573.15 }
+pressure_pa = { min = 95000.0, max = 105000.0 }
+
+[[properties]]
+id = "poly1c.bakelite.cure_conditions"
+record = "material.cured_phenolic_resin"
+quantity = "cure_temperature_and_bakelizer_pressure"
+unit = "degC, psi"
+source = "baekeland-1909-942699"
+locator = "US Patent 942,699 p. 2 lines 10-12 (110-140 C)"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [110.0, 140.0]
+notes = "[cure temperature low C, cure temperature high C]."
+[properties.validity]
+temperature_k = { min = 383.15, max = 413.15 }
+pressure_pa = { min = 101325.0, max = 1200000.0 }
+
+[[properties]]
+id = "poly1c.bakelite.pure_hexa_tensile"
+record = "material.cured_phenolic_resin"
+quantity = "pure_phenol_hexa_5_to_1_tensile_psi"
+unit = "psi"
+source = "ellis-1923"
+locator = "p. 111 (djvu text line 7326)"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [4000.0, 5200.0, 100.0, 140.0, 140.0]
+notes = "[pure phenol:hexa 5:1 tensile low psi, high psi, Bakelizer bake low C, high C, air pressure psi]."
+[properties.validity]
+temperature_k = { min = 293.15, max = 413.15 }
+pressure_pa = { min = 101325.0, max = 1100000.0 }
+
+[[properties]]
+id = "poly1c.bakelite.nbs216_molded_properties"
+record = "material.cured_phenolic_resin"
+quantity = "nbs_table47_molded_phenolic"
+unit = "ohm, deg, V/mm, psi, %, g/cm3"
+source = "nbs-tp-216"
+locator = "Table 47, pp. 622-623 (page image checked)"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [1.0e11, 5.0, 7.5, 9000.0, 40000.0, 3500.0, 7000.0, 0.05, 0.2, 1.3, 1.4, 149.0]
+notes = "[surface resistivity at 50% RH ohm, dielectric constant low, high, dielectric strength low V/mm, high V/mm, tensile low psi, high psi, 24h water absorption low %, high %, density low g/cm3, high g/cm3, continuous heat limit C]."
+[properties.validity]
+temperature_k = { min = 293.15, max = 422.15 }
+pressure_pa = { min = 95000.0, max = 105000.0 }
+
+[[properties]]
+id = "poly1c.bakelite.nbs216_laminated_summary"
+record = "material.cured_phenolic_resin"
+quantity = "nbs_table48_laminated_xx_x"
+unit = "g/cm3, %, psi, MPa-scale"
+source = "nbs-tp-216"
+locator = "Table 48, p. 626 (page image checked)"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [1.34, 0.21, 12800.0, 5.2, 1.34, 1.76, 17800.0, 5.5]
+notes = "Quadruples [density g/cm3, 24h water %, tensile psi, dielectric constant] for Bakelite-Dilecto grade XX and grade X."
+[properties.validity]
+temperature_k = { min = 293.15, max = 323.15 }
+pressure_pa = { min = 95000.0, max = 105000.0 }
+
+[[properties]]
+id = "poly1c.milk.casein_fraction"
+record = "material.skim_milk"
+quantity = "milk_casein_and_protein_share"
+unit = "percent"
+source = "usda-bai-bull-156"
+locator = "Table pp. 15, 24 (djvu lines 1645, 2491)"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [2.36, 2.74, 80.4, 83.5]
+notes = "[milk casein low %, high %, casein % of total milk protein low, high] used as basis for planetary dairy milk."
+[properties.validity]
+temperature_k = { min = 277.15, max = 325.15 }
+pressure_pa = { min = 95000.0, max = 105000.0 }
+
+[[properties]]
+id = "poly1c.casein.skim_milk_yield_and_whey_acidity"
+record = "material.dry_casein"
+quantity = "skim_milk_casein_yield_percent"
+unit = "percent"
+source = "usda-bull-661"
+locator = "pp. 24-26 (page images checked)"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [2.9, 3.5, 3.0, 3.25, 5.0, 7.0, 0.30, 0.32]
+notes = "[yield range low %, high %, avg well-dried low %, high %, moisture low %, high %, clear whey acidity low %, high %]."
+[properties.validity]
+temperature_k = { min = 293.15, max = 335.15 }
+pressure_pa = { min = 95000.0, max = 105000.0 }
+
+[[properties]]
+id = "poly1c.casein_plastic.formalin_bath"
+record = "material.casein_plastic"
+quantity = "formalin_hardening_concentration_percent"
+unit = "percent"
+source = "spitteler-1900-us646844"
+locator = "U.S. Patent 646,844 p. 1 lines 44-48"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [20.0]
+notes = "Aqueous formaldehyde bath (~20 wt%) for hardening coagulated casein into horn-like water-resisting plastic."
+[properties.validity]
+temperature_k = { min = 285.15, max = 305.15 }
+pressure_pa = { min = 95000.0, max = 105000.0 }
+
+# ------------------------------------------------------------------ Bindings (poly1c namespace)
+
+[[bindings]]
+namespace = "poly1c"
+key = "formaldehyde"
+record = "substance.formaldehyde"
+
+[[bindings]]
+namespace = "poly1c"
+key = "hexamethylenetetramine"
+record = "substance.hexamethylenetetramine"
+
+[[bindings]]
+namespace = "poly1c"
+key = "benzenesulfonic_acid"
+record = "substance.benzenesulfonic_acid"
+
+[[bindings]]
+namespace = "poly1c"
+key = "calcium_benzenesulfonate"
+record = "substance.calcium_benzenesulfonate"
+
+[[bindings]]
+namespace = "poly1c"
+key = "sodium_benzenesulfonate"
+record = "substance.sodium_benzenesulfonate"
+
+[[bindings]]
+namespace = "poly1c"
+key = "sodium_phenoxide"
+record = "substance.sodium_phenoxide"
+
+[[bindings]]
+namespace = "poly1c"
+key = "lactic_acid"
+record = "substance.lactic_acid"
+
+[[bindings]]
+namespace = "poly1c"
+key = "broadleaf_wood"
+record = "material.broadleaf_wood"
+
+[[bindings]]
+namespace = "poly1c"
+key = "conifer_wood"
+record = "material.conifer_wood"
+
+[[bindings]]
+namespace = "poly1c"
+key = "wood_tar"
+record = "material.wood_tar"
+
+[[bindings]]
+namespace = "poly1c"
+key = "formalin"
+record = "material.formalin"
+
+[[bindings]]
+namespace = "poly1c"
+key = "phenolic_resol"
+record = "material.phenolic_resol"
+
+[[bindings]]
+namespace = "poly1c"
+key = "phenolic_novolak"
+record = "material.phenolic_novolak"
+
+[[bindings]]
+namespace = "poly1c"
+key = "cured_phenolic_resin"
+record = "material.cured_phenolic_resin"
+
+[[bindings]]
+namespace = "poly1c"
+key = "skim_milk"
+record = "material.skim_milk"
+
+[[bindings]]
+namespace = "poly1c"
+key = "dry_casein"
+record = "material.dry_casein"
+
+[[bindings]]
+namespace = "poly1c"
+key = "casein_plastic"
+record = "material.casein_plastic"

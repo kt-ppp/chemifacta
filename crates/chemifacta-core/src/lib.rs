@@ -37,6 +37,7 @@ pub mod polymer;
 pub mod power;
 pub mod provenance;
 pub mod reaction;
+pub mod resin;
 pub mod rubber;
 pub mod saved_text;
 pub mod soap;

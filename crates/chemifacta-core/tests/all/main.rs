@@ -39,6 +39,7 @@ mod pet1e_cracking;
 mod pitzer;
 mod poly1a_polymers;
 mod poly1b_rubber;
+mod poly1c_resin;
 mod poly1e_rubber_works;
 mod preheater;
 mod slag_liquidus;
