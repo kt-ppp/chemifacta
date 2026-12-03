@@ -1,0 +1,26 @@
+# MET3a-1: the lead ore samples of the lead bench. Mass fractions of the ore; the rest is quartz gangue.
+# [provisional] game values chosen inside the ranges of the sources (Encyclopaedia Britannica 11th ed. "Lead": the roast-reaction furnace
+# takes ores with at least 58 % lead (70 % usual) and at most 4-5 % silica, little zinc and pyrite; galena always carries silver sulfide,
+# 0.01 % to 0.3 % silver, rarely 1 %). Not measurements of a real ore. Ag2S is the form of the silver (the lot keeps it as a definite chemical).
+schema_version = 1
+
+[[ore]]
+id = "concentrate"
+pbs = 0.92
+zns = 0.02
+fes2 = 0.02
+ag2s = 0.0008
+
+[[ore]]
+id = "ordinary"
+pbs = 0.80
+zns = 0.04
+fes2 = 0.05
+ag2s = 0.0008
+
+[[ore]]
+id = "zinc-pyrite"
+pbs = 0.30
+zns = 0.20
+fes2 = 0.20
+ag2s = 0.0012

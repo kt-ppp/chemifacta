@@ -1,0 +1,19 @@
+# MET3a-1: measured SO2 equilibrium pressures of the two reversible reactions of the roast-reaction (air-reduction) method of lead smelting.
+# Source: ledger source "hofman-1918" (Hofman, Metallurgy of Lead, 1918, section 41, printed pp.47-48, read on the page image), who quotes Schenck and Rassbach (1907-08).
+# Pressures are for pure SO2 over the solids, in mmHg (Hofman's unit; 760 mmHg = 1 atm = 101325 Pa), at the temperatures in degrees Celsius as printed.
+# Classification: measurement (the USGS-Bulletin 2131 evaluation agrees within a factor of 3 up to 900 K; docs/process/MET3.md 2.1).
+schema_version = 1
+source = "hofman-1918"
+mmhg_pa = 133.322368
+
+# PbS + 2PbO <-> 3Pb + SO2 (reaction a)
+[[reaction]]
+id = "a"
+so2_per_reaction = 1.0
+points = [[692.0, 6.0], [755.0, 38.0], [800.0, 99.0], [847.0, 544.0], [870.0, 830.0]]
+
+# PbS + PbSO4 <-> 2Pb + 2SO2 (reaction b). The pressure is that of the SO2 (2 mol per reaction).
+[[reaction]]
+id = "b"
+so2_per_reaction = 2.0
+points = [[609.0, 30.0], [655.0, 155.0], [700.0, 422.0], [723.0, 735.0]]

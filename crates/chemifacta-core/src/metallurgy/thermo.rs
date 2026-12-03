@@ -263,7 +263,7 @@ impl Point {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
-struct Row {
+pub(crate) struct Row {
     t: f64,
     cp: f64,
     s: f64,
@@ -272,7 +272,7 @@ struct Row {
 }
 
 #[derive(Debug, Clone)]
-struct Branch {
+pub(crate) struct Branch {
     record: String,
     rows: Vec<Row>,
 }
@@ -287,7 +287,7 @@ impl Branch {
 }
 
 #[derive(Debug, Clone)]
-struct Data {
+pub(crate) struct Data {
     formation_h: f64,
     branches: Vec<Branch>,
     /// Printed heat of fusion at the melting point (K, J/mol), if imported.
@@ -462,33 +462,7 @@ impl Thermochemistry {
     }
 
     fn evaluate(&self, species: Species, kelvin: f64, low_side: bool) -> Result<Point, Error> {
-        if !kelvin.is_finite() {
-            return Err(Error::Input("temperature must be finite"));
-        }
-        let d = &self.data[&species];
-        let branch = d
-            .branches
-            .iter()
-            .filter(|b| (b.min()..=b.max()).contains(&kelvin))
-            .reduce(|a, b| if low_side { a } else { b })
-            .ok_or(Error::Range("temperature outside the printed USGS rows"))?;
-        let rows = &branch.rows;
-        let i = rows.partition_point(|r| r.t < kelvin);
-        let (cp, s, h, estimated) = if rows[i].t == kelvin {
-            (rows[i].cp, rows[i].s, rows[i].h, rows[i].estimated)
-        } else {
-            let (a, b) = (rows[i - 1], rows[i]);
-            let w = (kelvin - a.t) / (b.t - a.t);
-            let lerp = |x: f64, y: f64| x + (y - x) * w;
-            (lerp(a.cp, b.cp), lerp(a.s, b.s), lerp(a.h, b.h), true)
-        };
-        Ok(Point {
-            phase_record: branch.record.clone(),
-            enthalpy_j_per_mol: d.formation_h + h,
-            entropy_j_per_mol_k: s,
-            heat_capacity_j_per_mol_k: cp,
-            estimated,
-        })
+        evaluate_data(&self.data[&species], kelvin, low_side)
     }
 
     /// Dimensionless standard chemical potential G/(RT) at 1 bar.
@@ -679,4 +653,108 @@ pub fn fictive_ferrous_oxide_reactions() -> Vec<Reaction> {
             ],
         },
     ]
+}
+
+/// MET3a-1: the printed rows of one more species (the lead system), loaded
+/// from the ledger by its branch keys (low to high temperature, the first
+/// key carrying the formation enthalpy). Same row checks and evaluation as
+/// [`Thermochemistry`], kept apart so that the MET1 data (and the replay
+/// fingerprints built from it) do not change.
+pub(crate) fn load_data(ledger: &Ledger, keys: &[&str]) -> Result<Data, Error> {
+    let formation = ledger
+        .property(&format!("usgs.{}.formation_enthalpy", keys[0]))
+        .ok_or_else(|| Error::Data(format!("missing {} formation enthalpy", keys[0])))?;
+    let mut branches = Vec::new();
+    for key in keys {
+        let table = |quantity: &str| -> Result<Vec<[f64; 2]>, Error> {
+            let p = ledger
+                .property(&format!("usgs.{key}.{quantity}"))
+                .ok_or_else(|| Error::Data(format!("missing {key}/{quantity}")))?;
+            if p.model != "table" {
+                return Err(Error::Data(format!("{key}/{quantity} is not a table")));
+            }
+            Ok(p.values.as_chunks::<2>().0.to_vec())
+        };
+        let (cp, s, h) = (
+            table("heat_capacity")?,
+            table("entropy")?,
+            table("enthalpy_increment")?,
+        );
+        if cp.len() != s.len() || s.len() != h.len() || cp.is_empty() {
+            return Err(Error::Data(format!("{key}: row mismatch")));
+        }
+        let mut rows = Vec::new();
+        for ((a, b), c) in cp.iter().zip(&s).zip(&h) {
+            if a[0] != b[0] || b[0] != c[0] {
+                return Err(Error::Data(format!("{key}: temperature mismatch")));
+            }
+            rows.push(Row {
+                t: a[0],
+                cp: a[1],
+                s: b[1],
+                h: c[1],
+                estimated: false,
+            });
+        }
+        let record = ledger
+            .property(&format!("usgs.{key}.heat_capacity"))
+            .map(|p| p.record.clone())
+            .unwrap_or_default();
+        branches.push(Branch { record, rows });
+    }
+    for pair in branches.windows(2) {
+        if pair[0].max() != pair[1].min() {
+            return Err(Error::Data(format!("{}: branches do not meet", keys[0])));
+        }
+    }
+    Ok(Data {
+        formation_h: formation.values[0],
+        branches,
+        fusion: None,
+    })
+}
+
+impl Data {
+    /// Adds `delta` J/mol to the formation enthalpy (a change of the
+    /// reference state of an element, recorded by the caller).
+    pub(crate) fn shift_formation(&mut self, delta: f64) {
+        self.formation_h += delta;
+    }
+
+    pub(crate) fn range(&self) -> (f64, f64) {
+        (
+            self.branches[0].min(),
+            self.branches[self.branches.len() - 1].max(),
+        )
+    }
+}
+
+/// A point of one species' printed rows (see [`Thermochemistry::at`]).
+pub(crate) fn evaluate_data(d: &Data, kelvin: f64, low_side: bool) -> Result<Point, Error> {
+    if !kelvin.is_finite() {
+        return Err(Error::Input("temperature must be finite"));
+    }
+    let branch = d
+        .branches
+        .iter()
+        .filter(|b| (b.min()..=b.max()).contains(&kelvin))
+        .reduce(|a, b| if low_side { a } else { b })
+        .ok_or(Error::Range("temperature outside the printed USGS rows"))?;
+    let rows = &branch.rows;
+    let i = rows.partition_point(|r| r.t < kelvin);
+    let (cp, s, h, estimated) = if rows[i].t == kelvin {
+        (rows[i].cp, rows[i].s, rows[i].h, rows[i].estimated)
+    } else {
+        let (a, b) = (rows[i - 1], rows[i]);
+        let w = (kelvin - a.t) / (b.t - a.t);
+        let lerp = |x: f64, y: f64| x + (y - x) * w;
+        (lerp(a.cp, b.cp), lerp(a.s, b.s), lerp(a.h, b.h), true)
+    };
+    Ok(Point {
+        phase_record: branch.record.clone(),
+        enthalpy_j_per_mol: d.formation_h + h,
+        entropy_j_per_mol_k: s,
+        heat_capacity_j_per_mol_k: cp,
+        estimated,
+    })
 }

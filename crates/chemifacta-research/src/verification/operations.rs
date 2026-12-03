@@ -235,6 +235,16 @@ pub fn operation_facts(op: &P) -> OperationFacts {
             .products([product])
             .products(pack_residue.iter()),
         P::WeighLot { lot, .. } => f(READ).samples([lot]),
+        P::FireLeadFurnace {
+            charge,
+            bullion,
+            residue,
+            dust,
+            ..
+        } => f(Making)
+            .samples([charge])
+            .products([bullion, residue, dust]),
+        P::AssayLead { sample, .. } => f(PORTION).samples([sample]).emptied([sample]),
         P::WashGlassware { vessels, water, .. } => {
             f(Setup).reagents([water]).emptied(vessels.iter())
         }
