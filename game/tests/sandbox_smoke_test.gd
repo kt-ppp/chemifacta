@@ -33,13 +33,18 @@ func part(name: String) -> bool:
 	return only_parts.is_empty() or only_parts.has(name)
 
 
+const PART_ORDER := ["research_work", "metallurgy", "ceramics", "fertilizer", "fat1c",
+	"elec", "salt", "organic", "dyeing", "hp", "rubber", "note2", "ui4", "ui3"]
+
+
 ## TEST1: the parts after the common start, in the order they run. A split
 ## suite (sandbox_1/_2/_3_smoke_test.gd) names its share in `suite_parts()`;
 ## together the suites run every part exactly once.
 func all_parts() -> Array:
-	return [["research_work", research_work], ["metallurgy", metallurgy], ["ceramics", ceramics], ["fertilizer", fertilizer],
-		["fat1c", fat1c], ["elec", elec], ["salt", salt], ["organic", organic], ["dyeing", dyeing], ["hp", high_pressure],
-		["rubber", rubber], ["note2", note2], ["ui4", ui4], ["ui3", ui3]]
+	var out := []
+	for name: String in PART_ORDER:
+		out.append([name, Callable(self, "high_pressure" if name == "hp" else name)])
+	return out
 
 
 ## TEST1: the parts a split suite runs (empty = all, as the whole suite and

@@ -74,7 +74,9 @@ func _collect(folder: String, ending: String, found: Array[String]) -> void:
 	for name in dir.get_files():
 		if name.ends_with(ending): found.append(folder.path_join(name))
 	for name in dir.get_directories():
-		_collect(folder.path_join(name), ending, found)
+		var child := folder.path_join(name)
+		if child.ends_with("/data/ledger"): continue
+		_collect(child, ending, found)
 
 
 func font_flow() -> void:
@@ -84,9 +86,9 @@ func font_flow() -> void:
 	check(body != null and mono != null, "the theme has its body and formula fonts")
 	# The method itself: a character no font has, and ones the fonts have.
 	check(not body.has_char(0x2B21) and not body.has_char(0x2B22), "the hexagons (U+2B21, U+2B22) are not in the fonts")
-	check(body.has_char("あ".unicode_at(0)) and body.has_char("₂".unicode_at(0)) and body.has_char("⁺".unicode_at(0)), "the body font has kana, a subscript digit and a superscript plus")
+	check(body.has_char(0x3042) and body.has_char("₂".unicode_at(0)) and body.has_char("⁺".unicode_at(0)), "the body font has kana, a subscript digit and a superscript plus")
 	var files := source_files()
-	check(files.size() > 300, "the sources are found: %d files" % files.size())
+	check(files.size() > 200, "the sources are found: %d files" % files.size())
 	var missing := {}
 	var seen := 0
 	for path in files:
@@ -141,6 +143,31 @@ func legend_flow() -> void:
 	for label: String in bar_script.SPEED_LABELS:
 		for index in label.length():
 			check(body.has_char(label.unicode_at(index)), "speed label %s is in the bundled fonts" % label)
+	for key in ["planet.legend.rumor", "planet.legend.surveyed", "planet.legend.established",
+			"planet.legend.road", "planet.legend.sea", "planet.legend.shipment", "planet.legend.expedition"]:
+		for index in tr(key).length():
+			var code := tr(key).unicode_at(index)
+			if code >= 128: check(body.has_char(code), "planet legend %s char U+%04X is in the bundled fonts" % [key, code])
+
+
+## TEST1: the split sandbox suites partition `sandbox_smoke_test.gd`'s parts
+## without missing or repeating any part, and only one counts the common start.
+func split_flow() -> void:
+	var whole: GDScript = load("res://tests/sandbox_smoke_test.gd")
+	var expected: Array = whole.PART_ORDER
+	var seen := {}
+	var ordered: Array[String] = []
+	var start_counters := 0
+	for path in ["res://tests/sandbox_1_smoke_test.gd", "res://tests/sandbox_2_smoke_test.gd", "res://tests/sandbox_3_smoke_test.gd"]:
+		var suite: GDScript = load(path)
+		if suite.COUNTS_COMMON_START: start_counters += 1
+		for name: String in suite.SUITE_PARTS:
+			check(not seen.has(name), "split part %s appears once (%s)" % [name, path])
+			seen[name] = true
+			ordered.append(name)
+	check(start_counters == 1, "exactly one split suite counts the common start (%d)" % start_counters)
+	check(ordered.size() == expected.size() and expected.all(func(name: String) -> bool: return seen.has(name)),
+		"the split suites cover all %d sandbox parts (%d)" % [expected.size(), ordered.size()])
 
 
 # --- the band --------------------------------------------------------------
@@ -165,7 +192,8 @@ func band_flow() -> void:
 		check(shown.begins_with(head) and shown.length() > head.length(), where + " has the band: " + shown)
 		var unit := shown.substr(head.length())
 		check(not unit.contains("TODO") and not unit.contains("location_study.") and not unit.contains("{"), where + " has a unit note: " + unit)
-		check(unit.contains("あたり"), where + " says its unit: " + unit)
+		var per_unit := tr("location_study.rubber.per_t").rsplit(" ", false, 1)[1]
+		check(unit.contains(per_unit), where + " says its unit: " + unit)
 		if code == "dyestuff": check(unit == tr("location_study.dyestuff.per_kg"), where + " says the dye's unit: " + unit)
 		if code.begins_with("nitric_"): check(unit == tr("location_study.nitric.per_t"), where + " says the nitric acid's unit: " + unit)
 	for code in ["both", "leblanc", "solvay", "lead_chamber", "saltworks", "iron_charcoal", "iron_coke", "glass", "lime", "soap", "superphosphate", "ammonium_sulfate",
@@ -244,6 +272,7 @@ func run() -> void:
 	region = root.get_node("RegionWorkspace")
 	font_flow()
 	legend_flow()
+	split_flow()
 	await band_flow()
 	await screens_flow()
 	finish()

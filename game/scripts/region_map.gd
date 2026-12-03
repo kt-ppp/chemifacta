@@ -754,11 +754,11 @@ func _draw_works_mark(center: Vector2, kind: String) -> void:
 		# ELEC2d, TXT2: ❖ salt electrolysis works (four small ◆ round a point;
 		# it was a ◇ around a small ◆, a glyph the bundled fonts lack; ◇ alone
 		# is a planned survey).
-		var tips := [Vector2(0, -4.6), Vector2(4.6, 0), Vector2(0, 4.6), Vector2(-4.6, 0)]
-		for radius: float in [6.2, 4.2]:
+		var tips := [Vector2(0, -4.5), Vector2(4.5, 0), Vector2(0, 4.5), Vector2(-4.5, 0)]
+		for radius: float in [4.5, 3.0]:
 			for tip: Vector2 in tips:
 				var diamond := PackedVector2Array([center + tip + Vector2(0, -radius), center + tip + Vector2(radius, 0), center + tip + Vector2(0, radius), center + tip + Vector2(-radius, 0)])
-				draw_colored_polygon(diamond, Color("11151B") if radius > 5.0 else ACCENT)
+				draw_colored_polygon(diamond, Color("11151B") if radius > 4.0 else ACCENT)
 		return
 	if kind == "glassworks":
 		# CER1d: ◎ glassworks (two rings, dark edge as the ◇).
