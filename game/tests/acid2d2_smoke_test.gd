@@ -447,7 +447,7 @@ func run() -> void:
 	clean(study, "LocationStudy superphosphate")
 	var best_ssp: Dictionary = study.selected()
 	check(best_ssp.has("total_cost_per_t"), "R1 superphosphate location estimated")
-	check(study.recovery_note.text == tr("location_study.superphosphate.note"), "superphosphate note shown")
+	check(study.recovery_note.text == tr("location_study.superphosphate.note") + "\n" + (tr("location_study.fertilizer.pilot_scale_note") % "3.6"), "superphosphate note shown")
 	await shot("acid2d2-compare-ssp.png")
 
 	check(_choose(study.route, "ammonium_sulfate"), "ammonium_sulfate route selectable")
@@ -459,7 +459,7 @@ func run() -> void:
 	clean(study, "LocationStudy ammonium_sulfate")
 	var best_as: Dictionary = study.selected()
 	check(best_as.has("total_cost_per_t"), "R1 ammonium_sulfate location estimated")
-	check(study.recovery_note.text == tr("location_study.ammonium_sulfate.note"), "ammonium_sulfate note shown")
+	check(study.recovery_note.text == tr("location_study.ammonium_sulfate.note") + "\n" + (tr("location_study.fertilizer.pilot_scale_note") % "5.0"), "ammonium_sulfate note shown")
 	check(int(best_ssp.get("id", -1)) != int(best_as.get("id", -1)), "optimal location shifts between SSP (%s) and AS (%s)" % [str(best_ssp.get("id", -1)), str(best_as.get("id", -1))])
 	await shot("acid2d2-compare-as.png")
 

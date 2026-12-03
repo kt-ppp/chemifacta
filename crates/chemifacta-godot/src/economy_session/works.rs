@@ -2545,6 +2545,7 @@ fn fertilizer_stage_view(c: &chemifacta_planet::FertilizerComparison) -> Value {
         .collect();
     json!({
         "product": c.product.code(),
+        "default_feed_t_per_day": c.default_feed_t_per_day,
         "unestimated": c.unestimated,
         "unestimated_reason": c.unestimated_reason.code(),
         "sites": sites,

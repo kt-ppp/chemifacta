@@ -2,7 +2,7 @@
 //! with its coal mine): the port's crude rubber and its yearly cap, a day's
 //! goods, ebonite and off-standard rubber, their markets, shipments, the
 //! conservation of the planet, and saves byte for byte.
-use crate::elec2d_works::{Chains, audits, item_kg, step, supplies, wet_site, works_of};
+use crate::elec2d_works::{Chains, audits, deposit, item_kg, step, supplies, wet_site, works_of};
 use crate::pet1d_refinery::refused;
 use chemifacta_core::rubber::works::Cure;
 use chemifacta_economy::{
@@ -135,6 +135,65 @@ fn the_rubber_works_washes_cures_and_sells_with_the_port_rubber() {
     let e = world.quote_ware(2, Ware::RubberGoods).unwrap_err();
     assert!(refused(&e, WorksRefusal::NoRubberGoods), "{e:?}");
     audits(&world);
+}
+
+/// ECON2c (decision Q1 A): a rubber works uses the sulfur in its region's
+/// warehouse before the city merchant's, and pays the merchant only for the
+/// rest.
+#[test]
+fn the_rubber_works_uses_the_warehouse_sulfur_before_the_merchants() {
+    let (mut world, mut chains, plant) = rubber_world();
+    // The home region mines native sulfur and sends 3 kg to region 2 (a
+    // day's sulfur is 4.15 kg: 1.15 kg are left to the merchant).
+    let (sulfur, _) = deposit(&world, HOME_REGION, chemifacta_world::Mineral::NativeSulfur);
+    let mine = world.build_mine(HOME_REGION, sulfur, 2_000_000).unwrap();
+    chains.add_mine(HOME_REGION, mine);
+    let held = |world: &World, n| {
+        world
+            .region(n)
+            .unwrap()
+            .industry()
+            .depot_sulfur_kg()
+            .unwrap()
+    };
+    for _ in 0..5 {
+        if held(&world, HOME_REGION) > 10.0 {
+            break;
+        }
+        step(&mut world, &chains);
+    }
+    assert!(held(&world, HOME_REGION) > 10.0);
+    // Stop the mine's supply and the rubber works' first purchase, then ship.
+    let source = ShipmentSource::Depot {
+        cargo: "sulfur".into(),
+    };
+    let kind = [RouteKind::Road, RouteKind::Sea]
+        .into_iter()
+        .find(|&k| {
+            world
+                .quote_shipment(HOME_REGION, 2, k, &source, 3.0)
+                .is_ok()
+        })
+        .unwrap();
+    let days = world
+        .quote_shipment(HOME_REGION, 2, kind, &source, 3.0)
+        .unwrap()
+        .days;
+    world.send(HOME_REGION, 2, kind, source, 3.0).unwrap();
+    for _ in 0..days {
+        step(&mut world, &chains);
+    }
+    assert!((held(&world, 2) - 3.0).abs() < 1e-6, "{}", held(&world, 2));
+    step(&mut world, &chains);
+    let r = record(&world, 2, plant);
+    assert!((r.sulphur_kg - 4.15).abs() < 1e-6);
+    // The merchant sold 1.15 kg at 6.3 (8 silver, rounded up), not 4.15 kg.
+    assert_eq!(r.sulfur_silver, 8);
+    assert!(held(&world, 2).abs() < 1e-9, "{}", held(&world, 2));
+    audits(&world);
+    // The warehouse is empty: the next day pays for all of it.
+    step(&mut world, &chains);
+    assert_eq!(record(&world, 2, plant).sulfur_silver, 27);
 }
 
 #[test]

@@ -34,10 +34,7 @@ use chemifacta_core::petroleum_refining::{
     plant::{self, RefineForm},
     retort, stock,
 };
-use chemifacta_economy::{
-    Ware, WareSettings,
-    regional::works::{KilnFuel, PetroleumWorksSettings, WorksSettings},
-};
+use chemifacta_economy::regional::works::{KilnFuel, PetroleumWorksSettings, WorksSettings};
 use chemifacta_world::{
     BedKind, CrudeAssay, CrudeFamily, Finding, KnownHoleState, PetroleumData, Position,
 };
@@ -381,7 +378,7 @@ impl World {
         let construction = size.construction_silver(grams)?;
         let wages = economy.labor_quote(size.crew(grams))? as f64;
         let upkeep = WorksSettings::bundled()?.upkeep_per_day(construction)? as f64;
-        let soda_price = WareSettings::bundled(Ware::Caustic)?.reference_price_per_kg;
+        let soda_price = World::caustic_soda_price()?;
         let mut acid_prices = Vec::with_capacity(crudes.len());
         for (_, _, per) in &crudes {
             acid_prices.push(self.quoted_acid_price(number, per.h2so4_kg * crude_kg_a_day)?);

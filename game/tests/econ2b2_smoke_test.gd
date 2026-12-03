@@ -9,6 +9,7 @@ const Fixture = preload("res://tests/m14_fixture.gd")
 # Loaded after the autoloads exist (their scripts name them).
 var Inventory: GDScript
 var Bar: GDScript
+var WorksPanel: GDScript
 var checks := 0
 var failures := 0
 var output := ""
@@ -108,6 +109,7 @@ func run() -> void:
 	notes = root.get_node("NotebookWorkspace")
 	Inventory = load("res://scripts/regional_inventory.gd")
 	Bar = load("res://scripts/sandbox_bar.gd")
+	WorksPanel = load("res://scripts/works_panel.gd")
 	if not check(sandbox.start_new().get("ok", false), "new sandbox"): finish(); return
 	sandbox.background_compute = false
 	sandbox.research_time = false
@@ -139,7 +141,12 @@ func market_rows() -> void:
 		var incumbents := tr("regional_inventory.soda_market.incumbents") % [Bar.mass_number(float(item.incumbent_supply_previous_day_kg)), roundi(float(item.incumbent_utilization_previous_day) * 100.0)]
 		check(text_of(inventory, prefix + "Incumbents") == incumbents, code + " incumbents: " + text_of(inventory, prefix + "Incumbents"))
 		# Region 1 has sulfur, so no acid freight: 84.56; sal ammoniac 692.4.
-		check(text_of(inventory, prefix + "OutsideSupply") == tr("regional_inventory.%s_market.outside" % code) % str(entry[2]), code + " outside supply: " + text_of(inventory, prefix + "OutsideSupply"))
+		var expected_outside := tr("regional_inventory.%s_market.outside" % code) % str(entry[2])
+		if item.get("outside_annual_cap_kg") != null:
+			var rem_t := float(item.get("outside_remaining_kg", 0.0)) / 1000.0
+			var cap_t := float(item.get("outside_annual_cap_kg", 0.0)) / 1000.0
+			expected_outside += " " + tr("regional_inventory.chemical_market.outside_cap") % [WorksPanel.tonnes(rem_t), WorksPanel.tonnes(cap_t)]
+		check(text_of(inventory, prefix + "OutsideSupply") == expected_outside, code + " outside supply: " + text_of(inventory, prefix + "OutsideSupply"))
 	check(text_of(inventory, "AcidMarketNote_note_outside") == tr("regional_inventory.sulfuric_acid_market.note_outside"), "outside note under the acid")
 	for key: String in ["note_day", "note_incumbents"]:
 		check(text_of(inventory, "AcidMarketNote_" + key) == tr("regional_inventory.soda_market." + key), "acid " + key)

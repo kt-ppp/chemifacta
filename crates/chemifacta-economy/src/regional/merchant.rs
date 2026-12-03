@@ -50,8 +50,8 @@ pub(super) fn price_lot(
     let micrograms = chemical_micrograms(lot, chemical)?;
     ensure(micrograms > 0, "merchant lot without its chemical")?;
     let quote = book
-        .quote(chemical, micrograms as f64 / 1e9)
-        .map_err(error)?;
+        .take_quote(chemical, micrograms as f64 / 1e9)
+        .map_err(RegionalError::Economy)?;
     Ok(ChemicalPurchase {
         chemical,
         micrograms,

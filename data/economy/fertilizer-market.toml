@@ -17,7 +17,10 @@ kg_per_person_year = 1.10
 cap_kg_per_ha_year = 25.0
 
 [market.p2o5]
-reference_price_per_kg = 14.0
+# Richardson & Watts 1863 p. 231: commercial superphosphate GBP 7 / LT (= 5.512
+# silver/kg SSP; at ~15.7% soluble P2O5 => 35.0 silver/kg P2O5). Matches N
+# reference price (GBP 50-60 / LT NH3 in the same table).
+reference_price_per_kg = 35.0
 kg_per_person_year = 2.50
 cap_kg_per_ha_year = 40.0
 

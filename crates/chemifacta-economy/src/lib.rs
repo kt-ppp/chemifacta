@@ -65,6 +65,22 @@ use thiserror::Error;
 // Also bounds lifetime gross credits/debits so every public signed total fits.
 pub const MAX_MONEY: u64 = i64::MAX as u64;
 
+/// ECON2c: the bundled price of elemental sulfur at the deposit, silver/kg
+/// (`costs.toml`, which a save does not hold).
+pub fn bundled_deposit_sulfur_price_per_kg() -> Result<f64, EconomyError> {
+    Ok(chemifacta_industry::Costs::bundled()
+        .map_err(|e| EconomyError::Invalid(e.to_string()))?
+        .sulfur_per_kg)
+}
+
+/// ECON2c: the bundled remote (imported) soda nitre price, silver/kg
+/// (`costs.toml`).
+pub fn bundled_remote_nitre_price_per_kg() -> Result<f64, EconomyError> {
+    Ok(chemifacta_industry::Costs::bundled()
+        .map_err(|e| EconomyError::Invalid(e.to_string()))?
+        .nitre_remote_per_kg)
+}
+
 /// Whole silver for public messages. Keep separators at the presentation edge.
 pub fn format_silver(value: u64) -> String {
     let digits = value.to_string();
@@ -105,6 +121,15 @@ pub enum EconomyError {
     ExportNotBought {
         component: String,
         export_price_per_kg: f64,
+    },
+    /// ECON2c: a merchant chemical's outside supply reached its annual limit.
+    #[error(
+        "outside {chemical} reached this year's limit: {remaining_kg} kg left of {annual_cap_kg} kg"
+    )]
+    MerchantOutsideCap {
+        chemical: String,
+        annual_cap_kg: f64,
+        remaining_kg: f64,
     },
     /// W3: an order is delivered in its city's region only.
     #[error("order {id} is delivered in region {order_region}, not {region}")]
@@ -482,6 +507,18 @@ enum Command {
         settings: Box<ChemicalMarketSettings>,
         /// Each open city's acid freight (BAL7b F2), silver per kg.
         acid_freight: Vec<(u32, f64)>,
+        /// ECON2c: the reviewed P2O5 reference price of an older save's
+        /// fertilizer market (absent: ECON2b-1 form, no change).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        fertilizer_p2o5_reference_price_per_kg: Option<f64>,
+    },
+    /// ECON2c: adopt revised merchant/reagent/operating/fertilizer prices and
+    /// annual outside supply caps on an older save (once, on its next day).
+    AdoptMerchantPriceReview {
+        chemical_settings: Box<ChemicalMarketSettings>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        nitric_outside_annual_cap_kg: Option<f64>,
+        fertilizer_p2o5_reference_price_per_kg: f64,
     },
     /// ECON2b-1: what a region's works bought from their merchant today.
     MerchantPurchase {
@@ -948,6 +985,33 @@ impl Economy {
         chemical_market::markets(&self.data).is_some()
     }
 
+    /// ECON2c: whether `adopt_merchant_price_review` would update an older
+    /// save (it has merchant chemical markets from ECON2b without ECON2c).
+    pub fn merchant_price_review_pending(&self) -> bool {
+        self.chemical_markets_started() && !self.merchant_price_review_adopted()
+    }
+
+    pub fn merchant_price_review_adopted(&self) -> bool {
+        chemical_market::price_review_adopted(&self.data)
+    }
+
+    /// ECON2c: adopt the revised chemical market caps, reagent/operating
+    /// prices and fertilizer P2O5 price in one replayed command.
+    pub fn adopt_merchant_price_review(&mut self) -> Result<bool, EconomyError> {
+        if !self.merchant_price_review_pending() {
+            return Ok(false);
+        }
+        self.commit(Command::AdoptMerchantPriceReview {
+            chemical_settings: Box::new(ChemicalMarketSettings::bundled()?),
+            nitric_outside_annual_cap_kg: bundled_nitric_settings()?.outside_annual_cap_kg,
+            fertilizer_p2o5_reference_price_per_kg:
+                crate::fertilizer_market::FertilizerMarketSettings::bundled()?
+                    .p2o5
+                    .reference_price_per_kg,
+        })?;
+        Ok(true)
+    }
+
     /// ECON2b-1: start the merchant's sulfuric acid and ammonia markets in
     /// every open city, with the bundled settings captured in one replayed
     /// command; `acid_freight` gives each open city's acid freight (absent:
@@ -956,11 +1020,34 @@ impl Economy {
         &mut self,
         acid_freight: &std::collections::BTreeMap<u32, f64>,
     ) -> Result<bool, EconomyError> {
+        // ECON2c: an older save's fertilizer market takes the reviewed P2O5
+        // price with the reviewed settings.
+        let p2o5 = crate::fertilizer_market::FertilizerMarketSettings::bundled()?
+            .p2o5
+            .reference_price_per_kg;
+        self.adopt_chemical_markets_with(
+            ChemicalMarketSettings::bundled()?,
+            Some(p2o5),
+            acid_freight,
+        )
+    }
+
+    /// `adopt_chemical_markets` with the settings (and the fertilizer P2O5
+    /// price, None: unchanged) the caller gives: tests build the ECON2b-1
+    /// form of an older save with it; the game uses the bundled ones.
+    #[doc(hidden)]
+    pub fn adopt_chemical_markets_with(
+        &mut self,
+        settings: ChemicalMarketSettings,
+        fertilizer_p2o5_reference_price_per_kg: Option<f64>,
+        acid_freight: &std::collections::BTreeMap<u32, f64>,
+    ) -> Result<bool, EconomyError> {
         if !self.chemical_markets_pending() {
             return Ok(false);
         }
         self.commit(Command::AdoptChemicalMarkets {
-            settings: Box::new(ChemicalMarketSettings::bundled()?),
+            settings: Box::new(settings),
+            fertilizer_p2o5_reference_price_per_kg,
             acid_freight: acid_freight
                 .iter()
                 .filter(|(region, _)| self.has_city_market(**region))
@@ -2056,8 +2143,27 @@ fn apply(data: &mut SaveData, command: &Command) -> Result<ResultData, EconomyEr
         Command::AdoptChemicalMarkets {
             settings,
             acid_freight,
+            fertilizer_p2o5_reference_price_per_kg,
         } => {
-            chemical_market::adopt(data, (**settings).clone(), acid_freight)?;
+            chemical_market::adopt(
+                data,
+                (**settings).clone(),
+                acid_freight,
+                *fertilizer_p2o5_reference_price_per_kg,
+            )?;
+            Ok(ResultData::Updated)
+        }
+        Command::AdoptMerchantPriceReview {
+            chemical_settings,
+            nitric_outside_annual_cap_kg,
+            fertilizer_p2o5_reference_price_per_kg,
+        } => {
+            chemical_market::adopt_price_review(
+                data,
+                (**chemical_settings).clone(),
+                *nitric_outside_annual_cap_kg,
+                *fertilizer_p2o5_reference_price_per_kg,
+            )?;
             Ok(ResultData::Updated)
         }
         Command::MerchantPurchase {

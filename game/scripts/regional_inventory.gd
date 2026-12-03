@@ -27,7 +27,7 @@ const WorksPanel = preload("res://scripts/works_panel.gd")
 ## player's 「休止」 and the crew reassembled after 「再開」).
 const STATUS_KEYS := {"running": "regional_inventory.refresh.running", "waiting": "regional_inventory.refresh.waiting", "stopped": "factory_operation.status.stopped_funds", "paused": "factory_operation.status.paused", "reassembling": "factory_operation.status.reassembling"}
 ## OPS1 reason codes (saved by the native session) -> catalog sentences.
-const REASON_KEYS := {"water": "factory_operation.reason.water", "unavailable": "factory_operation.reason.unavailable", "deposit": "factory_operation.reason.deposit", "freight_capacity": "factory_operation.reason.freight_capacity", "purchase_funds": "factory_operation.reason.purchase_funds", "in_transit": "factory_operation.reason.in_transit", "operating_funds": "factory_operation.reason.operating_funds", "missing": "regional_inventory.refresh.label_10", "arrived_today": "factory_operation.reason.arrived_today", "road_flooded": "factory_operation.reason.road_flooded", "intake_salted": "factory_operation.reason.intake_salted"}
+const REASON_KEYS := {"water": "factory_operation.reason.water", "unavailable": "factory_operation.reason.unavailable", "deposit": "factory_operation.reason.deposit", "freight_capacity": "factory_operation.reason.freight_capacity", "purchase_funds": "factory_operation.reason.purchase_funds", "in_transit": "factory_operation.reason.in_transit", "operating_funds": "factory_operation.reason.operating_funds", "missing": "regional_inventory.refresh.label_10", "arrived_today": "factory_operation.reason.arrived_today", "road_flooded": "factory_operation.reason.road_flooded", "intake_salted": "factory_operation.reason.intake_salted", "outside_cap": "factory_operation.reason.outside_cap"}
 ## Reasons that inform rather than warn (the lot is on its way or came today).
 const NOTE_REASONS := ["in_transit", "arrived_today"]
 ## UI2: daily streams below 0.005 kg (those rounding to 0.00 kg) collapse into one trace line.
@@ -498,7 +498,13 @@ func merchant_market_rows(state: Dictionary, chemical: String) -> void:
 	row.name = prefix + "Incumbents"
 	warehouse_rows.add_child(row)
 	var outside_key := "regional_inventory.sulfuric_acid_market.outside" if acid else "regional_inventory.ammonia_market.outside"
-	var outside := View.label(tr(outside_key) % export_price_text(float(market.get("outside_price_per_kg", 0.0))), "MonoLabel", true)
+	var outside_text := tr(outside_key) % export_price_text(float(market.get("outside_price_per_kg", 0.0)))
+	var cap_val: Variant = market.get("outside_annual_cap_kg")
+	if cap_val != null:
+		var rem_t := float(market.get("outside_remaining_kg", 0.0)) / 1000.0
+		var cap_t := float(cap_val) / 1000.0
+		outside_text += " " + tr("regional_inventory.chemical_market.outside_cap") % [WorksPanel.tonnes(rem_t), WorksPanel.tonnes(cap_t)]
+	var outside := View.label(outside_text, "MonoLabel", true)
 	outside.name = prefix + "OutsideSupply"
 	warehouse_rows.add_child(outside)
 	var notes: Array = ["regional_inventory.soda_market.note_day", "regional_inventory.soda_market.note_incumbents", "regional_inventory.sulfuric_acid_market.note_outside"] if acid else ["regional_inventory.ammonia_market.note_buyers"]

@@ -19,8 +19,10 @@ incumbent_capacity_ratio = 2.0
 incumbent_cost_low_ratio = 0.6
 incumbent_cost_high_ratio = 1.4
 # Green vitriol distilling, the older and dearer method (Dossie's 10d-12d a
-# pound, its middle) [from sources]; no limit on the quantity [provisional].
+# pound, its middle) [from sources]; J. D. Starck 1872 Bohemia output ~1,500
+# t/yr split evenly across 6 cities = 250 t/yr per city (Lunge 1891 I p. 838).
 outside_price_per_kg = 84.56
+outside_annual_cap_kg = 250000.0
 # The city's acid freight (BAL7b F2) is added to both prices.
 regional_freight = true
 
@@ -34,13 +36,14 @@ elasticity = 0.5
 incumbent_capacity_ratio = 2.0
 incumbent_cost_low_ratio = 0.6
 incumbent_cost_high_ratio = 1.4
-# Imported sal ammoniac at P0, without a limit [provisional]: a buyer pays
-# what it paid before; a seller's own supply brings the price down.
+# Imported sal ammoniac at P0: Calcutta 1824-25 exports 114 LT/yr = 36.9 t/yr
+# NH3 split evenly across 6 cities = 6.15 t/yr per city (McCulloch 1835).
 outside_price_per_kg = 692.4
+outside_annual_cap_kg = 6150.0
 regional_freight = false
 
-# Decision 7: the laboratory's reagents at the new reference prices (BAL2's
-# rule: pure price x kg/mol x 5).
+# Decision 7 / ECON2c: the laboratory's reagents at the new reference prices
+# (BAL2's rule: pure price x kg/mol x 5, and bullion floor + prep for AgNO3).
 [[reagent_prices]]
 formula = "H2SO4"
 # 30.75 x 0.098072 x 5
@@ -49,6 +52,18 @@ silver_per_mol = 15.07857
 formula = "NH3"
 # 692.4 x 0.017031 x 5 (unchanged)
 silver_per_mol = 58.961322
+[[reagent_prices]]
+formula = "NaOH"
+silver_per_mol = 21.34
+[[reagent_prices]]
+formula = "AgNO3"
+silver_per_mol = 1000
+[[reagent_prices]]
+formula = "S"
+silver_per_mol = 0.347851
+[[reagent_prices]]
+formula = "NaNO3"
+silver_per_mol = 3.10230655
 
 # The pilot plant's raw materials, bought by the kg at the reference price.
 [[operating_prices]]
@@ -57,3 +72,9 @@ silver_per_kg = 30.75
 [[operating_prices]]
 item = "ammonia"
 silver_per_kg = 692.4
+[[operating_prices]]
+item = "sulfur"
+silver_per_kg = 2.17
+[[operating_prices]]
+item = "nitre"
+silver_per_kg = 7.30

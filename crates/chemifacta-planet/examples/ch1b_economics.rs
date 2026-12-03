@@ -83,7 +83,9 @@ fn nitre(quote: &FactoryQuote) -> (f64, f64, bool) {
         .find(|f| f.material == Material::Nitre)
         .map(|f| {
             let kg = f.daily_stock.total().unwrap().0 as f64 / 1e9;
-            let price = f.silver_per_kg.unwrap_or(7.2995);
+            let price = f
+                .silver_per_kg
+                .unwrap_or_else(|| chemifacta_industry::Costs::bundled().unwrap().nitre_per_kg);
             (
                 kg * price + f.route.cost_microcredits as f64 / 1e6,
                 kg,
@@ -120,6 +122,7 @@ fn main() {
     println!(
         "| region | source | towers | merchant nitre silver/kg | acid t/day | H2SO4 % | construction | silver/t H2SO4 | of which nitre | nitre from | nitre at the deposit price: silver/t |"
     );
+    let costs = chemifacta_industry::Costs::bundled().unwrap();
     let mut own_acid = Vec::new();
     for (number, name) in REGIONS {
         let freight = InterRegionNetwork::export_freight(&config, &catalog, number).unwrap();
@@ -157,7 +160,7 @@ fn main() {
                 let (nitre_day, nitre_kg, merchant) = nitre(&quote);
                 // The same works with its nitre at the deposit price and no
                 // freight (a works beside a nitratine deposit).
-                let beside = per_t - (nitre_day - nitre_kg * 7.2995) / t;
+                let beside = per_t - (nitre_day - nitre_kg * costs.nitre_per_kg) / t;
                 let strength = quote
                     .outputs
                     .get("product-acid")
@@ -190,9 +193,9 @@ fn main() {
                 for f in &quote.feeds {
                     let kg = f.daily_stock.total().unwrap().0 as f64 / 1e9;
                     let price = f.silver_per_kg.unwrap_or(match f.material {
-                        Material::Sulfur => 6.3,
-                        Material::Pyrite => 1.8036,
-                        Material::Nitre => 7.2995,
+                        Material::Sulfur => costs.sulfur_per_kg,
+                        Material::Pyrite => costs.pyrite_per_kg,
+                        Material::Nitre => costs.nitre_per_kg,
                         Material::SulfuricAcid => prices.sulfuric_acid_per_kg,
                         _ => 0.001,
                     });

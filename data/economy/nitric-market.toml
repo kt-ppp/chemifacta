@@ -22,7 +22,8 @@ elasticity = 0.5
 incumbent_capacity_ratio = 2.0
 incumbent_cost_low_ratio = 0.6
 incumbent_cost_high_ratio = 1.4
-# Dearer outside acid, no quantity limit [provisional]: 2.75 P0, as the
-# sulfuric market's outside price per its P0 (84.56 / 30.75).
+# Dearer outside acid, limited to small laboratory/trial use (50 kg/day = 18.25 t/yr
+# per city) [provisional]; 2.75 P0, as sulfuric outside / P0.
 outside_price_per_kg = 165.0
+outside_annual_cap_kg = 18250.0
 regional_freight = true
