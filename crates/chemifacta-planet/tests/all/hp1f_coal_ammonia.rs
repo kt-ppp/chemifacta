@@ -44,7 +44,7 @@ fn surveyed(world: &mut World, n: RegionNumber) {
         .unwrap();
 }
 
-fn planet() -> World {
+pub(crate) fn planet() -> World {
     let mut economy = Economy::new(12).unwrap();
     economy
         .credit(LedgerCategory::Sale, 900_000_000, "HP1f test capital")
@@ -218,6 +218,7 @@ fn coal_input(drive: CompressorDrive) -> AmmoniaWorksInput {
         bed_c: 500,
         drive,
         source: HydrogenSource::Coal,
+        nitrogen_source: Default::default(),
     }
 }
 

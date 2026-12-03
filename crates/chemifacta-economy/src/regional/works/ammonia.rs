@@ -26,14 +26,20 @@
 //! cell's hydrogen.
 
 mod coal;
+mod coke_oven;
 pub use coal::{CoalGasRecord, coal_catalyst_kg};
+pub use coke_oven::{
+    AirSeparationRecord, CokeOvenGasRecord, coke_oven_catalyst_kg,
+};
+pub(in crate::regional) use coke_oven::{CokeGasPool, CokeGasSupply};
 
 use super::power_house::{PowerPool, SupplyPart, steam_flue, terrain_cell};
 use super::*;
 use chemifacta_core::{
     high_pressure::{
         Gases,
-        compression::Drive,
+        air_plant::{self, AirSepPlantTemplate},
+        compression::{Drive, DriveEnergy},
         molar_mass_kg,
         plant::{self, PlantConditions, PlantTemplate},
     },
@@ -71,7 +77,7 @@ impl CompressorDrive {
     }
 }
 
-/// HP1f-1.1 「水素の出どころ」：「食塩電解」「石炭の合成ガス」.
+/// HP1f-1.1 / HP1f-2.1 「水素の出どころ」：「食塩電解」「石炭の合成ガス」「コークス炉ガス」.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum HydrogenSource {
@@ -80,13 +86,16 @@ pub enum HydrogenSource {
     Electrolysis,
     /// Its own water gas and producer gas from warehouse coke.
     Coal,
+    /// Raw coke-oven gas from the same cell's coke ovens, separated cryogenically.
+    CokeOvenGas,
 }
 impl HydrogenSource {
-    pub const ALL: [Self; 2] = [Self::Electrolysis, Self::Coal];
+    pub const ALL: [Self; 3] = [Self::Electrolysis, Self::Coal, Self::CokeOvenGas];
     pub fn code(self) -> &'static str {
         match self {
             Self::Electrolysis => "electrolysis",
             Self::Coal => "coal",
+            Self::CokeOvenGas => "coke_oven_gas",
         }
     }
     pub fn from_code(code: &str) -> Option<Self> {
@@ -94,6 +103,32 @@ impl HydrogenSource {
     }
     pub fn is_electrolysis(&self) -> bool {
         *self == Self::Electrolysis
+    }
+}
+
+/// HP1f-2.1 「窒素の出どころ」.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum NitrogenSource {
+    /// HP1d: nitrogen by burning part of the hydrogen in air (or producer gas for coal).
+    #[default]
+    HydrogenCombustion,
+    /// HP1f-2.1 「空気の分離」: cryogenic double-column air separation.
+    AirSeparation,
+}
+impl NitrogenSource {
+    pub const ALL: [Self; 2] = [Self::HydrogenCombustion, Self::AirSeparation];
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::HydrogenCombustion => "hydrogen_combustion",
+            Self::AirSeparation => "air_separation",
+        }
+    }
+    pub fn from_code(code: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|d| d.code() == code)
+    }
+    pub fn is_default(&self) -> bool {
+        *self == Self::HydrogenCombustion
     }
 }
 
@@ -108,6 +143,9 @@ pub struct AmmoniaWorksInput {
     /// Left out of saves when electrolysis, as before HP1f-1.1.
     #[serde(default, skip_serializing_if = "HydrogenSource::is_electrolysis")]
     pub source: HydrogenSource,
+    /// Left out of saves when default (`HydrogenCombustion`), as before HP1f-2.1.
+    #[serde(default, skip_serializing_if = "NitrogenSource::is_default")]
+    pub nitrogen_source: NitrogenSource,
 }
 impl AmmoniaWorksInput {
     pub fn conditions(&self) -> PlantConditions {
@@ -146,6 +184,8 @@ pub enum AmmoniaLimit {
     /// (the works causticizes them for the last CO2).
     SodaAsh,
     Quicklime,
+    /// HP1f-2.1 「コークス炉ガスが足りないため、つくる量が減っています。」
+    CokeOvenGas,
 }
 impl AmmoniaLimit {
     pub fn code(self) -> &'static str {
@@ -158,6 +198,7 @@ impl AmmoniaLimit {
             Self::Coke => "coke",
             Self::SodaAsh => "soda_ash",
             Self::Quicklime => "quicklime",
+            Self::CokeOvenGas => "coke_oven_gas",
         }
     }
     fn reason(self) -> WorksReason {
@@ -170,6 +211,7 @@ impl AmmoniaLimit {
             Self::Coke => WorksReason::NoCoke,
             Self::SodaAsh => WorksReason::NoSodaAsh,
             Self::Quicklime => WorksReason::NoQuicklime,
+            Self::CokeOvenGas => WorksReason::NoCokeOvenGas,
         }
     }
 }
@@ -201,6 +243,12 @@ pub struct AmmoniaRecord {
     /// boiler coal, its hydrogen fields zero).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub coal_gas: Option<CoalGasRecord>,
+    /// HP1f-2.1: cryogenic air-separation rows (for `AirSeparation` or `CokeOvenGas`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub air_separation: Option<AirSeparationRecord>,
+    /// HP1f-2.1: coke-oven gas cryogenic separation rows.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub coke_oven_gas: Option<CokeOvenGasRecord>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -223,6 +271,10 @@ pub struct AmmoniaSettings {
     /// HP1f-1.1: the shift catalyst replaced with the synthesis catalyst,
     /// per mille of the construction.
     pub coal_shift_catalyst_per_mille: u64,
+    /// HP1f-2.1: a works on electrolytic hydrogen and air separation.
+    pub air_sep_construction_silver_per_t_per_day: u64,
+    /// HP1f-2.1: a works on coke-oven gas and air separation.
+    pub coke_oven_construction_silver_per_t_per_day: u64,
     pub vessel_share: f64,
     pub vessel_life_years: f64,
     pub inspection_per_mille_per_year: u64,
@@ -253,6 +305,8 @@ impl AmmoniaSettings {
             && self.pilot_crew <= self.industrial_crew
             && self.construction_silver_per_t_per_day > 0
             && self.coal_construction_silver_per_t_per_day > 0
+            && self.air_sep_construction_silver_per_t_per_day > 0
+            && self.coke_oven_construction_silver_per_t_per_day > 0
             && self.coal_copper_per_mille_per_year <= 1000
             && self.coal_shift_catalyst_per_mille <= 1000
             && (0.0..=1.0).contains(&self.vessel_share)
@@ -266,6 +320,7 @@ impl AmmoniaSettings {
                 bed_c: self.default_bed_c,
                 drive: CompressorDrive::Electric,
                 source: HydrogenSource::Electrolysis,
+                nitrogen_source: NitrogenSource::HydrogenCombustion,
             })
             .conditions()
             .check()
@@ -289,9 +344,36 @@ impl AmmoniaSettings {
     }
     /// The plant without its synthesis catalyst, silver.
     pub fn plant_silver_for(&self, source: HydrogenSource, grams_per_day: u64) -> Result<u64> {
-        let rate = match source {
-            HydrogenSource::Electrolysis => self.construction_silver_per_t_per_day,
-            HydrogenSource::Coal => self.coal_construction_silver_per_t_per_day,
+        self.plant_silver_for_input(
+            &AmmoniaWorksInput {
+                pressure_atm: self.default_pressure_atm,
+                bed_c: self.default_bed_c,
+                drive: CompressorDrive::Electric,
+                source,
+                nitrogen_source: match source {
+                    HydrogenSource::CokeOvenGas => NitrogenSource::AirSeparation,
+                    _ => NitrogenSource::HydrogenCombustion,
+                },
+            },
+            grams_per_day,
+        )
+    }
+
+    /// The plant without its synthesis catalyst, silver, for `input`.
+    pub fn plant_silver_for_input(
+        &self,
+        input: &AmmoniaWorksInput,
+        grams_per_day: u64,
+    ) -> Result<u64> {
+        let rate = match (input.source, input.nitrogen_source) {
+            (HydrogenSource::Electrolysis, NitrogenSource::HydrogenCombustion) => {
+                self.construction_silver_per_t_per_day
+            }
+            (HydrogenSource::Electrolysis, NitrogenSource::AirSeparation) => {
+                self.air_sep_construction_silver_per_t_per_day
+            }
+            (HydrogenSource::Coal, _) => self.coal_construction_silver_per_t_per_day,
+            (HydrogenSource::CokeOvenGas, _) => self.coke_oven_construction_silver_per_t_per_day,
         };
         let v = u128::from(grams_per_day) * u128::from(rate) / 1_000_000;
         u64::try_from(v).map_err(error)
@@ -299,7 +381,7 @@ impl AmmoniaSettings {
     /// The copper made up in a coal works' liquor, silver a day.
     pub fn copper_silver_per_day(&self, source: HydrogenSource, construction_silver: u64) -> u64 {
         match source {
-            HydrogenSource::Electrolysis => 0,
+            HydrogenSource::Electrolysis | HydrogenSource::CokeOvenGas => 0,
             HydrogenSource::Coal => (construction_silver as f64
                 * self.coal_copper_per_mille_per_year as f64
                 / 1000.0
@@ -310,7 +392,7 @@ impl AmmoniaSettings {
     /// The shift catalyst's price with each replacement, silver.
     pub fn shift_catalyst_silver(&self, source: HydrogenSource, construction_silver: u64) -> u64 {
         match source {
-            HydrogenSource::Electrolysis => 0,
+            HydrogenSource::Electrolysis | HydrogenSource::CokeOvenGas => 0,
             HydrogenSource::Coal => {
                 (construction_silver as f64 * self.coal_shift_catalyst_per_mille as f64 / 1000.0)
                     .ceil() as u64
@@ -348,12 +430,30 @@ pub fn catalyst_kg(conditions: PlantConditions, grams_per_day: u64) -> Result<f6
     Ok(t.catalyst_m3_per_mol_h * mol_per_h * density)
 }
 
+/// The catalyst of an air-separation electrolytic works of `grams_per_day`, kg.
+pub fn air_sep_catalyst_kg(conditions: PlantConditions, grams_per_day: u64) -> Result<f64> {
+    let t = air_plant::template(conditions).map_err(error)?;
+    let per = t.ammonia_kg_per_mol(elements()?).map_err(error)?;
+    let mol_per_h = grams_per_day as f64 / 1000.0 / per / 24.0;
+    let density = chemifacta_core::high_pressure::params::params()
+        .map_err(error)?
+        .catalyst
+        .bulk_density_kg_per_m3;
+    Ok(t.catalyst_m3_per_mol_h * mol_per_h * density)
+}
+
 /// The synthesis catalyst of a works of `grams_per_day`, kg, from either
 /// source of its gas.
 pub fn charge_kg(input: &AmmoniaWorksInput, grams_per_day: u64) -> Result<f64> {
-    match input.source {
-        HydrogenSource::Electrolysis => catalyst_kg(input.conditions(), grams_per_day),
-        HydrogenSource::Coal => coal_catalyst_kg(input.conditions(), grams_per_day),
+    match (input.source, input.nitrogen_source) {
+        (HydrogenSource::Electrolysis, NitrogenSource::HydrogenCombustion) => {
+            catalyst_kg(input.conditions(), grams_per_day)
+        }
+        (HydrogenSource::Electrolysis, NitrogenSource::AirSeparation) => {
+            air_sep_catalyst_kg(input.conditions(), grams_per_day)
+        }
+        (HydrogenSource::Coal, _) => coal_catalyst_kg(input.conditions(), grams_per_day),
+        (HydrogenSource::CokeOvenGas, _) => coke_oven_catalyst_kg(input.conditions(), grams_per_day),
     }
 }
 
@@ -367,6 +467,14 @@ pub(super) fn checked_ammonia(
         return Err(refusal(WorksRefusal::InvalidAmmoniaRate));
     }
     if input.conditions().check().is_err() {
+        return Err(refusal(WorksRefusal::InvalidAmmoniaConditions));
+    }
+    let valid_sources = match input.source {
+        HydrogenSource::Electrolysis => true,
+        HydrogenSource::Coal => input.nitrogen_source == NitrogenSource::HydrogenCombustion,
+        HydrogenSource::CokeOvenGas => input.nitrogen_source == NitrogenSource::AirSeparation,
+    };
+    if !valid_sources {
         return Err(refusal(WorksRefusal::InvalidAmmoniaConditions));
     }
     Ok(input)
@@ -449,8 +557,112 @@ struct DayNeeds {
     freight: f64,
 }
 
+#[derive(Clone, Copy)]
+enum ElecTemplate<'a> {
+    Combustion(&'a PlantTemplate),
+    AirSep(&'a AirSepPlantTemplate),
+}
+
+impl<'a> ElecTemplate<'a> {
+    fn drive_energy(self, drive: Drive) -> Result<DriveEnergy> {
+        match self {
+            Self::Combustion(t) => t.drive_energy(drive).map_err(error),
+            Self::AirSep(t) => t.drive_energy(drive).map_err(error),
+        }
+    }
+
+    fn separation_electric_j(self) -> f64 {
+        match self {
+            Self::Combustion(_) => 0.0,
+            Self::AirSep(t) => t.air_separation_electric_j,
+        }
+    }
+
+    fn scrub_water_mol(self) -> f64 {
+        match self {
+            Self::Combustion(t) => t.scrub_water_mol,
+            Self::AirSep(t) => t.scrub_water_mol,
+        }
+    }
+
+    fn carbon_dioxide_mol(self) -> f64 {
+        match self {
+            Self::Combustion(t) => t.carbon_dioxide_mol,
+            Self::AirSep(t) => t.carbon_dioxide_mol,
+        }
+    }
+
+    fn extra_condensed_mol(self) -> f64 {
+        match self {
+            Self::Combustion(t) => t.burner_water_mol + t.compression_drain_mol,
+            Self::AirSep(t) => t.deox_drain_mol + t.compression_drain_mol,
+        }
+    }
+
+    fn air_gases(self, take: f64) -> Result<Gases> {
+        match self {
+            Self::Combustion(t) => Ok(t.air.scaled(take)),
+            Self::AirSep(t) => coke_oven::air_gases_for_mol(t.air_mol * take),
+        }
+    }
+
+    fn vented_off(self, take: f64) -> Gases {
+        match self {
+            Self::Combustion(t) => t.vented.plus(&t.purge_vent).plus(&t.leak).scaled(take),
+            Self::AirSep(t) => t
+                .vented
+                .plus(&t.gas_oxygen)
+                .plus(&t.purge_vent)
+                .plus(&t.leak)
+                .scaled(take),
+        }
+    }
+
+    fn ammonia_lot(self, take: f64) -> Lot {
+        match self {
+            Self::Combustion(t) => t.ammonia_lot(take),
+            Self::AirSep(t) => t.ammonia_lot(take),
+        }
+    }
+
+    fn ammonia_kg_per_mol(self, e: &chemifacta_core::element::ElementTable) -> Result<f64> {
+        match self {
+            Self::Combustion(t) => t.ammonia_kg_per_mol(e).map_err(error),
+            Self::AirSep(t) => t.ammonia_kg_per_mol(e).map_err(error),
+        }
+    }
+
+    fn washed_ammonia_mol(self) -> f64 {
+        match self {
+            Self::Combustion(t) => t.washed_ammonia_mol,
+            Self::AirSep(t) => t.washed_ammonia_mol,
+        }
+    }
+
+    fn outlet_ammonia_fraction(self) -> f64 {
+        match self {
+            Self::Combustion(t) => t.outlet_ammonia_fraction,
+            Self::AirSep(t) => t.outlet_ammonia_fraction,
+        }
+    }
+
+    fn burnt_hydrogen_share(self) -> f64 {
+        match self {
+            Self::Combustion(t) => t.hydrogen_burnt_mol,
+            Self::AirSep(_) => 0.0,
+        }
+    }
+
+    fn oxygen_lot(self, take: f64) -> Option<Lot> {
+        match self {
+            Self::Combustion(_) => None,
+            Self::AirSep(t) => Some(t.oxygen_lot(take)),
+        }
+    }
+}
+
 struct Shift<'a> {
-    template: &'a PlantTemplate,
+    template: ElecTemplate<'a>,
     drive: CompressorDrive,
     position: Position,
     cell: Cell,
@@ -524,6 +736,7 @@ impl RegionalIndustry {
         region: &Region,
         pool: &PowerPool,
         hydrogen: &HydrogenPool,
+        coke_gas: &CokeGasPool,
     ) -> Result<std::result::Result<(), WorksReason>> {
         let state = works
             .ammonia
@@ -532,8 +745,14 @@ impl RegionalIndustry {
         if state.catalyst_days_left == 0 {
             return Ok(Err(WorksReason::CatalystSpent));
         }
-        if state.input.source == HydrogenSource::Coal {
-            return self.coal_ammonia_ready(works, region, pool, state.input.drive);
+        match state.input.source {
+            HydrogenSource::Coal => {
+                return self.coal_ammonia_ready(works, region, pool, state.input.drive);
+            }
+            HydrogenSource::CokeOvenGas => {
+                return self.coke_oven_ammonia_ready(works, region, pool, coke_gas);
+            }
+            HydrogenSource::Electrolysis => {}
         }
         let cell = terrain_cell(region, works.position)?;
         if !self.electrolysis_in_cell(region, cell)? {
@@ -541,6 +760,11 @@ impl RegionalIndustry {
         }
         if hydrogen.available(cell) <= 0.0 {
             return Ok(Err(WorksReason::NoHydrogen));
+        }
+        if state.input.nitrogen_source == NitrogenSource::AirSeparation
+            && pool.plan(cell, 1.0, 24.0)?.hours <= 0.0
+        {
+            return Ok(Err(WorksReason::NoPower));
         }
         Ok(match state.input.drive {
             CompressorDrive::Steam if !self.kiln_fuel_held(KilnFuel::Coal)? => {
@@ -584,59 +808,61 @@ impl RegionalIndustry {
     ) -> Result<std::result::Result<DayNeeds, AmmoniaLimit>> {
         let t = shift.template;
         let e = elements()?;
-        let energy = t.drive_energy(shift.drive.core()).map_err(error)?;
+        let energy = t.drive_energy(shift.drive.core())?;
         let boiler = &power::settings().map_err(error)?.boiler;
         let to = shift.position;
         let mut power_parts = Vec::new();
         let mut coal_kg = 0.0;
         let mut boiler_steam_kg = 0.0;
         let mut freight = 0.0;
-        match shift.drive {
-            CompressorDrive::Electric => {
-                let load_kw = energy.electric_j * shift.full_mol / 3.6e6 / 24.0;
-                let hours = 24.0 * hydrogen_mol / shift.full_mol;
-                let plan = pool.plan(shift.cell, load_kw, hours)?;
-                if plan.hours + 1e-9 < hours {
-                    return Ok(Err(AmmoniaLimit::Power));
-                }
-                let mut need: BTreeMap<KilnFuel, f64> = BTreeMap::new();
-                for part in &plan.parts {
-                    let supply = &pool.supplies[part.index];
-                    let mut kg = 0.0;
-                    if part.steam_kg > 0.0 {
-                        let Some((combustion, reach)) =
-                            self.fuel_supply(supply.fuel, road, region, to)?
-                        else {
-                            return Ok(Err(AmmoniaLimit::Power));
-                        };
-                        kg = Self::steam_fuel_kg(part.steam_kg, combustion)?;
-                        let total = need.entry(supply.fuel).or_default();
-                        *total += kg;
-                        if *total > reach + 1e-6 {
-                            return Ok(Err(AmmoniaLimit::Power));
-                        }
+        let sep_j = t.separation_electric_j();
+        let synth_j = if shift.drive == CompressorDrive::Electric {
+            energy.electric_j
+        } else {
+            0.0
+        };
+        let mut need: BTreeMap<KilnFuel, f64> = BTreeMap::new();
+        if sep_j + synth_j > 0.0 {
+            let load_kw = (sep_j + synth_j) * shift.full_mol / 3.6e6 / 24.0;
+            let hours = 24.0 * hydrogen_mol / shift.full_mol;
+            let plan = pool.plan(shift.cell, load_kw, hours)?;
+            if plan.hours + 1e-9 < hours {
+                return Ok(Err(AmmoniaLimit::Power));
+            }
+            for part in &plan.parts {
+                let supply = &pool.supplies[part.index];
+                let mut kg = 0.0;
+                if part.steam_kg > 0.0 {
+                    let Some((combustion, reach)) =
+                        self.fuel_supply(supply.fuel, road, region, to)?
+                    else {
+                        return Ok(Err(AmmoniaLimit::Power));
+                    };
+                    kg = Self::steam_fuel_kg(part.steam_kg, combustion)?;
+                    let total = need.entry(supply.fuel).or_default();
+                    *total += kg;
+                    if *total > reach + 1e-6 {
+                        return Ok(Err(AmmoniaLimit::Power));
                     }
-                    power_parts.push((*part, kg));
                 }
-                for (fuel, kg) in &need {
-                    freight += self.fuel_take(*fuel, *kg, road, region, to)?.freight();
-                }
+                power_parts.push((*part, kg));
             }
-            CompressorDrive::Steam => {
-                boiler_steam_kg = energy.steam_kg * hydrogen_mol;
-                let Some((combustion, reach)) =
-                    self.fuel_supply(KilnFuel::Coal, road, region, to)?
-                else {
-                    return Ok(Err(AmmoniaLimit::Fuel));
-                };
-                coal_kg = Self::steam_fuel_kg(boiler_steam_kg, combustion)?;
-                if coal_kg > reach + 1e-6 {
-                    return Ok(Err(AmmoniaLimit::Fuel));
-                }
-                freight += self
-                    .fuel_take(KilnFuel::Coal, coal_kg, road, region, to)?
-                    .freight();
+        }
+        if shift.drive == CompressorDrive::Steam {
+            boiler_steam_kg = energy.steam_kg * hydrogen_mol;
+            let Some((combustion, reach)) = self.fuel_supply(KilnFuel::Coal, road, region, to)?
+            else {
+                return Ok(Err(AmmoniaLimit::Fuel));
+            };
+            coal_kg = Self::steam_fuel_kg(boiler_steam_kg, combustion)?;
+            let total = need.entry(KilnFuel::Coal).or_default();
+            *total += coal_kg;
+            if *total > reach + 1e-6 {
+                return Ok(Err(AmmoniaLimit::Fuel));
             }
+        }
+        for (fuel, kg) in &need {
+            freight += self.fuel_take(*fuel, *kg, road, region, to)?.freight();
         }
         // River water: the cell gas's wash (it all goes back), the purge's
         // scrub, and the engine's boiler feed.
@@ -646,7 +872,7 @@ impl RegionalIndustry {
                 .map_err(error)?;
         let wash_in =
             wash.water_out_mol - shift.steam_ratio * hydrogen_mol + wash.gas.amounts.water;
-        let water_kg = (wash_in + t.scrub_water_mol * hydrogen_mol) * water_molar
+        let water_kg = (wash_in + t.scrub_water_mol() * hydrogen_mol) * water_molar
             + boiler_steam_kg * (1.0 + boiler.blowdown_share);
         let river_kg = self
             .environment
@@ -656,7 +882,7 @@ impl RegionalIndustry {
             return Ok(Err(AmmoniaLimit::Water));
         }
         // The caustic liquor for the air's CO2 (the cell's own product).
-        let mut hydroxide = 2.0 * t.carbon_dioxide_mol * hydrogen_mol;
+        let mut hydroxide = 2.0 * t.carbon_dioxide_mol() * hydrogen_mol;
         let mut caustic = Vec::new();
         for item in [CAUSTIC_LIQUOR, CAUSTIC_SODA] {
             if hydroxide <= 0.0 {
@@ -711,27 +937,52 @@ impl RegionalIndustry {
         at: Today<'_>,
         pool: &mut PowerPool,
         hydrogen: &mut HydrogenPool,
+        coke_gas: &mut CokeGasPool,
     ) -> Result<std::result::Result<(WorksRecord, u64), WorksReason>> {
         let e = elements()?;
         let state = works
             .ammonia
             .clone()
             .ok_or_else(|| error("ammonia works without state"))?;
-        if state.input.source == HydrogenSource::Coal {
-            return self.step_coal_ammonia_works(works, state.input, day, emissions, at, pool);
+        match state.input.source {
+            HydrogenSource::Coal => {
+                return self.step_coal_ammonia_works(works, state.input, day, emissions, at, pool);
+            }
+            HydrogenSource::CokeOvenGas => {
+                return self.step_coke_oven_ammonia_works(
+                    works,
+                    state.input,
+                    day,
+                    emissions,
+                    at,
+                    pool,
+                    coke_gas,
+                );
+            }
+            HydrogenSource::Electrolysis => {}
         }
-        let template: Arc<PlantTemplate> =
-            plant::template(state.input.conditions()).map_err(error)?;
+        let combustion_tpl: Option<Arc<PlantTemplate>>;
+        let air_sep_tpl: Option<Arc<AirSepPlantTemplate>>;
+        let template = match state.input.nitrogen_source {
+            NitrogenSource::HydrogenCombustion => {
+                combustion_tpl = Some(plant::template(state.input.conditions()).map_err(error)?);
+                ElecTemplate::Combustion(combustion_tpl.as_deref().unwrap())
+            }
+            NitrogenSource::AirSeparation => {
+                air_sep_tpl = Some(air_plant::template(state.input.conditions()).map_err(error)?);
+                ElecTemplate::AirSep(air_sep_tpl.as_deref().unwrap())
+            }
+        };
         let pos = works.position;
         let cell = terrain_cell(at.region, pos)?;
         let held = hydrogen.available(cell);
         if held <= 0.0 {
             return Ok(Err(WorksReason::NoHydrogen));
         }
-        let full_mol = hydrogen_for_mol(&template, works.grams_per_day as f64 / 1000.0)?;
+        let full_mol = works.grams_per_day as f64 / 1000.0 / template.ammonia_kg_per_mol(e)?;
         let (steam_ratio, cell_k) = hydrogen.steam_and_temperature(cell);
         let shift = Shift {
-            template: &template,
+            template,
             drive: state.input.drive,
             position: pos,
             cell,
@@ -820,13 +1071,13 @@ impl RegionalIndustry {
         let parcel = self.environment.extract_water(node, liters)?;
         self.works_account.inputs.add_stock(&parcel)?;
         let boiler_steam_kg = needs.boiler_steam_kg;
-        let kept_kg = template.scrub_water_mol * take * water_molar + boiler_steam_kg;
+        let kept_kg = template.scrub_water_mol() * take * water_molar + boiler_steam_kg;
         let kept_ug = ((kept_kg * 1e9).round() as u128).min(parcel.water_mass().0);
         let mut back = parcel;
         let kept = Stock::new([(Chemical::new("H2O", Phase::Liquid)?, Micrograms(kept_ug))])?;
         super::super::subtract(&mut back, &kept)?;
-        let condensed_mol = steam_mol - washed.gas.amounts.water
-            + (template.burner_water_mol + template.compression_drain_mol) * take;
+        let condensed_mol =
+            steam_mol - washed.gas.amounts.water + template.extra_condensed_mol() * take;
         let condensed = Stock::new([(
             Chemical::new("H2O", Phase::Liquid)?,
             Micrograms((condensed_mol.max(0.0) * water_molar * 1e9).round() as u128),
@@ -843,20 +1094,16 @@ impl RegionalIndustry {
             )?;
         }
 
-        // The burner's air in; the lost hydrogen, the leak and the washed
-        // purge out.
-        let air = template.air.scaled(take);
+        // The burner's / air-separation unit's air in; the lost hydrogen,
+        // the leak, any unliquefied O2 and the washed purge out.
+        let air = template.air_gases(take)?;
         let air_stock = super::super::kg_stock(gas_flue(&air)?)?;
         self.works_account.inputs.add_stock(&air_stock)?;
-        let off = template
-            .vented
-            .scaled(take)
-            .plus(&template.purge_vent.scaled(take))
-            .plus(&template.leak.scaled(take));
+        let off = template.vented_off(take);
         self.emit_flue(works, "synthesis-vent", gas_flue(&off)?, day, emissions)?;
 
         // The air's CO2 into caustic liquor (the spent portion to the land).
-        let co2 = template.carbon_dioxide_mol * take;
+        let co2 = template.carbon_dioxide_mol() * take;
         let hydroxide: f64 = needs.caustic.iter().map(|c| c.2).sum();
         for (item, plan, oh) in &needs.caustic {
             let portion = self
@@ -869,10 +1116,10 @@ impl RegionalIndustry {
 
         // The products.
         let ammonia = template.ammonia_lot(take);
-        let ammonia_kg = template.ammonia_kg_per_mol(e).map_err(error)? * take;
+        let ammonia_kg = template.ammonia_kg_per_mol(e)? * take;
         let ammonia_lot_kg = lot_kg(&ammonia)?;
         self.store_add_at(LIQUID_AMMONIA, ammonia, Some(pos))?;
-        let washed_nh3_mol = template.washed_ammonia_mol * take;
+        let washed_nh3_mol = template.washed_ammonia_mol() * take;
         let share = plant::plant_params()
             .map_err(error)?
             .ammonia_water_mass_fraction;
@@ -891,27 +1138,44 @@ impl RegionalIndustry {
             // All of it free ammonia (no coke oven's fixed salts).
             self.liquor_free_nh3_mol += washed_nh3_mol;
         }
+        let mut o2_kg = 0.0;
+        if let Some(o2_lot) = template.oxygen_lot(take) {
+            o2_kg = lot_kg(&o2_lot)?;
+            if o2_kg > 0.0 {
+                outputs_kg.insert(OXYGEN.to_owned(), o2_kg);
+                self.store_add_at(OXYGEN, o2_lot, Some(pos))?;
+            }
+        }
 
         let hydrogen_kg = take * molar_mass_kg("H2", e).map_err(error)?;
         if let Some(st) = works.ammonia.as_mut() {
             st.catalyst_days_left = st.catalyst_days_left.saturating_sub(1);
         }
-        let energy = template
-            .drive_energy(state.input.drive.core())
-            .map_err(error)?;
+        let energy = template.drive_energy(state.input.drive.core())?;
+        let air_separation = if matches!(template, ElecTemplate::AirSep(_)) {
+            Some(AirSeparationRecord {
+                air_kg: coke_oven::gases_mass_kg(&air, e)?,
+                liquid_oxygen_kg: o2_kg,
+                separation_kw: template.separation_electric_j() * take / 3.6e6 / 24.0,
+            })
+        } else {
+            None
+        };
         let record = AmmoniaRecord {
             ammonia_kg,
             hydrogen_kg,
-            burnt_hydrogen_kg: hydrogen_kg * template.hydrogen_burnt_mol,
+            burnt_hydrogen_kg: hydrogen_kg * template.burnt_hydrogen_share(),
             drive: state.input.drive,
             electric_kwh: energy.electric_j * take / 3.6e6,
             steam_t: boiler_steam_kg / 1000.0,
             coal_kg: coal_taken_kg,
-            outlet_ammonia_fraction: template.outlet_ammonia_fraction,
+            outlet_ammonia_fraction: template.outlet_ammonia_fraction(),
             ammonia_water_kg: water_ammonia_kg,
             water_t: liters as f64 / 1000.0,
             limit,
             coal_gas: None,
+            air_separation,
+            coke_oven_gas: None,
         };
         let freight = charge_value(needs.freight)?;
         Ok(Ok((
@@ -938,7 +1202,7 @@ impl RegionalIndustry {
         let settings = AmmoniaSettings::bundled()?;
         let catalyst = settings.catalyst_silver(charge_kg(&input, grams_per_day)?)?;
         let construction = settings
-            .plant_silver_for(input.source, grams_per_day)?
+            .plant_silver_for_input(&input, grams_per_day)?
             .checked_add(catalyst)
             .ok_or_else(|| error("construction overflow"))?;
         let mut quote = self.electric_quote(
@@ -979,8 +1243,8 @@ impl RegionalIndustry {
             .ammonia
             .as_mut()
             .ok_or_else(|| refusal(WorksRefusal::InvalidAmmoniaConditions))?;
-        // Another source of the gas is another works.
-        if input.source != state.input.source {
+        // Another source of gas or nitrogen is another works.
+        if input.source != state.input.source || input.nitrogen_source != state.input.nitrogen_source {
             return Err(refusal(WorksRefusal::InvalidAmmoniaConditions));
         }
         state.input = checked_ammonia(grams, input)?;

@@ -170,6 +170,7 @@ impl World {
             bed_c: settings.default_bed_c,
             drive,
             source: Default::default(),
+            nitrogen_source: Default::default(),
         };
         let conditions = PlantConditions {
             pressure_atm: works_input.pressure_atm,

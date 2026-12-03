@@ -32,6 +32,13 @@ coal_construction_silver_per_t_per_day = 10_000_000
 coal_copper_per_mille_per_year = 10
 coal_shift_catalyst_per_mille = 10
 
+# HP1f-2.1: a works on electrolytic hydrogen and cryogenic air separation
+# (HP1d + Linde air separation [provisional]), and on coke-oven gas + air
+# separation (Greenwood 1919 p.174: £80,000 for 35,000 ft3/h H2 ~ 12 t NH3/day,
+# plus air separation and synthesis [provisional]).
+air_sep_construction_silver_per_t_per_day = 9_500_000
+coke_oven_construction_silver_per_t_per_day = 11_000_000
+
 # High-pressure vessels: this share of the construction wears out over their
 # life (hydrogen attack), and they are inspected each year; both are charged
 # with the upkeep every day.

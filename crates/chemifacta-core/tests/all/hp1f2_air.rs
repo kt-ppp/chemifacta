@@ -14,8 +14,8 @@ use chemifacta_core::{
         air_eos::{self, Eos, Mix},
         air_params::air_params,
         air_separation::{
-            self, Columns, LiquefierSettings, Machine, PlantSettings, boil_off, fit_interaction,
-            liquefy, separate,
+            self, Columns, LiquidDraw, LiquefierSettings, Machine, PlantSettings, boil_off,
+            fit_interaction, liquefy, separate, separate_with_draw,
         },
     },
     ledger::Ledger,
@@ -337,4 +337,78 @@ fn the_plant_is_deterministic() {
     let a = plant(Columns::Double, Machine::Linde, 80.0, 20, 30).unwrap();
     let b = plant(Columns::Double, Machine::Linde, 80.0, 20, 30).unwrap();
     assert_eq!(a, b);
+}
+
+#[test]
+fn liquid_draw_recovers_purity_and_closes_balance() {
+    let base = PlantSettings {
+        machine: Machine::Claude,
+        columns: Columns::Double,
+        air_mol: 100.0,
+        high_pressure_pa: 100.0 * ATM_PA,
+        ambient_k: 288.15,
+        flow_mol_s: 1.2,
+        stages_first: 20,
+        stages_second: 30,
+        engine_fraction: 0.30,
+        engine_inlet_k: 230.0,
+        precool: true,
+        single_boil_up: 0.0,
+    };
+    let no_draw = separate(&base).unwrap();
+    let with_o2 = separate_with_draw(
+        &base,
+        LiquidDraw {
+            nitrogen_fraction: 0.0,
+            oxygen_fraction: 0.70,
+        },
+    )
+    .unwrap();
+    assert!(
+        with_o2.oxygen_purity > no_draw.oxygen_purity && with_o2.oxygen_purity > 0.90,
+        "O2 purity {} vs no draw {}",
+        with_o2.oxygen_purity,
+        no_draw.oxygen_purity
+    );
+    assert!(n(&with_o2.liquid_oxygen) > 10.0);
+
+    // Linde 150-200 atm and Claude 60-100 atm with liquid draw.
+    // Linde 200 atm with liquid oxygen draw closes the balance and keeps high purity.
+    let linde = separate_with_draw(
+        &PlantSettings {
+            machine: Machine::Linde,
+            high_pressure_pa: 200.0 * ATM_PA,
+            stages_first: 20,
+            stages_second: 30,
+            ..base
+        },
+        LiquidDraw {
+            nitrogen_fraction: 0.0,
+            oxygen_fraction: 0.40,
+        },
+    )
+    .unwrap();
+    assert!(linde.oxygen_purity > 0.97);
+    assert!(linde.nitrogen_purity > 0.98);
+    let sum = air_eos::plus(
+        &air_eos::plus(&linde.nitrogen, &linde.liquid_nitrogen),
+        &air_eos::plus(&linde.oxygen, &linde.liquid_oxygen),
+    );
+    for i in 0..3 {
+        assert!((sum[i] - linde.pretreated.air[i]).abs() < 1e-6 * 100.0);
+    }
+    assert!(linde.minimum_approach_k >= 0.0);
+
+    // Asking for more liquid than the cold balance supports is refused as ColdShort.
+    let refused_cold = separate_with_draw(
+        &base,
+        LiquidDraw {
+            nitrogen_fraction: 0.0,
+            oxygen_fraction: 1.0,
+        },
+    );
+    assert!(
+        matches!(refused_cold, Err(HpError::Refused(Refusal::ColdShort))),
+        "{refused_cold:?}"
+    );
 }

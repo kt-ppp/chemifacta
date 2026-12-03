@@ -5,6 +5,7 @@
 
 mod ammonia_site;
 mod coal_ammonia_site;
+mod coke_oven_ammonia_site;
 mod config;
 mod dyestuff_site;
 mod elec_site;
@@ -23,6 +24,7 @@ mod world;
 
 pub use ammonia_site::*;
 pub use coal_ammonia_site::*;
+pub use coke_oven_ammonia_site::*;
 pub use config::*;
 pub use dyestuff_site::*;
 pub use elec_site::*;

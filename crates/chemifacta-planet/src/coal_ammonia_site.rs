@@ -151,15 +151,15 @@ struct CokeKind {
 /// Na2CO3 (kg) and quicklime (kg as held) causticized for 1 mol of
 /// hydroxide, and the water (kg).
 #[derive(Debug, Clone, Copy)]
-struct PerHydroxide {
-    soda_kg: f64,
-    lime_kg: f64,
-    water_kg: f64,
+pub(crate) struct PerHydroxide {
+    pub(crate) soda_kg: f64,
+    pub(crate) lime_kg: f64,
+    pub(crate) water_kg: f64,
 }
 
 /// With one source's quicklime, at the soap works' proportions of Na2CO3 and
 /// free CaO.
-fn per_hydroxide(quicklime: &EstimateQuicklime) -> Result<PerHydroxide> {
+pub(crate) fn per_hydroxide(quicklime: &EstimateQuicklime) -> Result<PerHydroxide> {
     let e = elements()?;
     let f = &soap::works::works_settings().map_err(invalid)?.formulation;
     let cao_per_na2co3 = f.quicklime_per_fat_kg / f.soda_ash_per_fat_kg;
@@ -664,6 +664,7 @@ impl World {
             bed_c: t.conditions.bed_c,
             drive,
             source: HydrogenSource::Coal,
+            nitrogen_source: Default::default(),
         };
         let catalyst_silver = settings.catalyst_silver(works::ammonia::coal_catalyst_kg(
             t.conditions,
