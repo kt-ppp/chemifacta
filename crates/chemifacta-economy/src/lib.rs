@@ -507,6 +507,10 @@ enum Command {
         settings: Box<ChemicalMarketSettings>,
         /// Each open city's acid freight (BAL7b F2), silver per kg.
         acid_freight: Vec<(u32, f64)>,
+        /// ECON2c: the reviewed P2O5 reference price of an older save's
+        /// fertilizer market (absent: ECON2b-1 form, no change).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        fertilizer_p2o5_reference_price_per_kg: Option<f64>,
     },
     /// ECON2c: adopt revised merchant/reagent/operating/fertilizer prices and
     /// annual outside supply caps on an older save (once, on its next day).
@@ -1016,16 +1020,26 @@ impl Economy {
         &mut self,
         acid_freight: &std::collections::BTreeMap<u32, f64>,
     ) -> Result<bool, EconomyError> {
-        self.adopt_chemical_markets_with(ChemicalMarketSettings::bundled()?, acid_freight)
+        // ECON2c: an older save's fertilizer market takes the reviewed P2O5
+        // price with the reviewed settings.
+        let p2o5 = crate::fertilizer_market::FertilizerMarketSettings::bundled()?
+            .p2o5
+            .reference_price_per_kg;
+        self.adopt_chemical_markets_with(
+            ChemicalMarketSettings::bundled()?,
+            Some(p2o5),
+            acid_freight,
+        )
     }
 
-    /// `adopt_chemical_markets` with settings the caller gives (tests build
-    /// the ECON2b-1 form of an older save with it; the game uses the bundled
-    /// settings).
+    /// `adopt_chemical_markets` with the settings (and the fertilizer P2O5
+    /// price, None: unchanged) the caller gives: tests build the ECON2b-1
+    /// form of an older save with it; the game uses the bundled ones.
     #[doc(hidden)]
     pub fn adopt_chemical_markets_with(
         &mut self,
         settings: ChemicalMarketSettings,
+        fertilizer_p2o5_reference_price_per_kg: Option<f64>,
         acid_freight: &std::collections::BTreeMap<u32, f64>,
     ) -> Result<bool, EconomyError> {
         if !self.chemical_markets_pending() {
@@ -1033,6 +1047,7 @@ impl Economy {
         }
         self.commit(Command::AdoptChemicalMarkets {
             settings: Box::new(settings),
+            fertilizer_p2o5_reference_price_per_kg,
             acid_freight: acid_freight
                 .iter()
                 .filter(|(region, _)| self.has_city_market(**region))
@@ -2128,8 +2143,14 @@ fn apply(data: &mut SaveData, command: &Command) -> Result<ResultData, EconomyEr
         Command::AdoptChemicalMarkets {
             settings,
             acid_freight,
+            fertilizer_p2o5_reference_price_per_kg,
         } => {
-            chemical_market::adopt(data, (**settings).clone(), acid_freight)?;
+            chemical_market::adopt(
+                data,
+                (**settings).clone(),
+                acid_freight,
+                *fertilizer_p2o5_reference_price_per_kg,
+            )?;
             Ok(ResultData::Updated)
         }
         Command::AdoptMerchantPriceReview {

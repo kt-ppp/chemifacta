@@ -398,6 +398,7 @@ pub(crate) fn adopt(
     data: &mut SaveData,
     settings: ChemicalMarketSettings,
     freight: &[(u32, f64)],
+    fertilizer_p2o5_reference_price_per_kg: Option<f64>,
 ) -> Result<(), EconomyError> {
     require(
         data.state
@@ -437,6 +438,21 @@ pub(crate) fn adopt(
                 curve.utilization(previous / d0);
         }
         regions.insert(region, city);
+    }
+    if let Some(price) = fertilizer_p2o5_reference_price_per_kg {
+        require(
+            price.is_finite() && (1e-6..=1e6).contains(&price),
+            "invalid fertilizer price",
+        )?;
+        if let Some(fert) = data
+            .state
+            .market
+            .as_mut()
+            .and_then(|m| m.fertilizer.as_mut())
+        {
+            fert.settings.p2o5.reference_price_per_kg = price;
+            fert.settings.validate()?;
+        }
     }
     let adopted_day = data.state.day;
     let price_review_day = settings

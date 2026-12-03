@@ -3,8 +3,8 @@
   "economy": "legacy archive schema2",
   "parts": {
     "planet": [
-      24628908,
-      "b2633054bc13fe4876efc998b8f64b59f53e75a0540ced75aa04d27dd8b4312d"
+      24628954,
+      "312cc4b48ad34016be9e5c3da152e65cd4e14d9ebfd4616f49c3f146dc5b98db"
     ],
     "planet.config": [
       6197,
@@ -75,12 +75,12 @@
       "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b"
     ],
     "planet.economy": [
-      1738729,
-      "15f44561908f1d5d31e26d1f1fe0ac8906350b8f365db6155dcedeab55095cbc"
+      1738775,
+      "7e9516ff67d1563cb7f7396781db606dd6857d1cfa000c13b27b571d3a263c16"
     ],
     "planet.economy.commands": [
-      831107,
-      "207be9a9446481efe8a0a57d3fec146ec7bba938d127eb123e26da1b653be460"
+      831153,
+      "1852f88859599984d8260061606dfefd5c95140db1435e489beb53fda8405f7f"
     ],
     "planet.economy.config": [
       2037,

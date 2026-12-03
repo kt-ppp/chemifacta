@@ -186,7 +186,7 @@ fn econ2b_settings() -> chemifacta_economy::ChemicalMarketSettings {
 fn an_econ2b_save_adopts_the_price_review_once_and_keeps_its_bytes_before() {
     let mut e = Economy::new(7).unwrap();
     assert!(
-        e.adopt_chemical_markets_with(econ2b_settings(), &BTreeMap::new())
+        e.adopt_chemical_markets_with(econ2b_settings(), None, &BTreeMap::new())
             .unwrap()
     );
     assert!(e.merchant_price_review_pending());
@@ -290,4 +290,28 @@ fn the_outside_supply_stops_at_its_annual_limit_and_a_new_year_restores_it() {
     let bytes = serde_json::to_vec(&e).unwrap();
     let loaded: Economy = serde_json::from_slice(&bytes).unwrap();
     assert_eq!(loaded, e);
+}
+
+#[test]
+fn adopting_the_reviewed_markets_reprices_an_older_fertilizer_market_once() {
+    let mut e = Economy::new(7).unwrap();
+    assert!(e.fertilizer_market_started());
+    let price = |e: &Economy| {
+        let text = serde_json::to_string(&e).unwrap();
+        text.contains("\"p2o5\":{\"reference_price_per_kg\":40.0")
+    };
+    assert!(!price(&e));
+    // The command carries the price: the older market is repriced with the
+    // reviewed settings, in one replayed command.
+    let settings = chemifacta_economy::ChemicalMarketSettings::bundled().unwrap();
+    assert!(
+        e.adopt_chemical_markets_with(settings, Some(40.0), &BTreeMap::new())
+            .unwrap()
+    );
+    assert!(price(&e));
+    assert!(!e.merchant_price_review_pending());
+    let bytes = serde_json::to_vec(&e).unwrap();
+    let loaded: Economy = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(serde_json::to_vec(&loaded).unwrap(), bytes);
+    assert!(price(&loaded));
 }
