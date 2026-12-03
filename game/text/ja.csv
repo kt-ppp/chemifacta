@@ -251,7 +251,7 @@ formula_lab.build_ui.label,化学式ラボ
 formula_lab.build_elements.content,元素ライブラリ
 formula_lab.build_elements.label,118 元素 ／ クリックで入力に追加
 formula_lab.build_elements.element_search_placeholder_text,記号・英名・原子番号で検索
-formula_lab.build_elements.legend,Z    記号   英名 / 標準原子量 A_r
+formula_lab.build_elements.legend,Z    記号   英名 / 標準原子量
 formula_lab.build_elements.legend_tooltip_text,標準原子量は単位のない数（無次元）です。± は出典の表にある不確かさで、統計的な標準偏差とは限りません。
 formula_lab.build_elements.label_2,— 未定義 ／ △ 区間原子量の簡略値
 formula_lab.build_workbench.content,化学式を調べる
