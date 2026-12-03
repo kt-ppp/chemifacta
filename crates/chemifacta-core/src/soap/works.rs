@@ -201,26 +201,25 @@ pub struct SoapBatchOutput {
     pub mean_soap_molar_mass_kg_per_mol: f64,
     pub free_alkali_oh_mol_per_kg: f64,
     pub hardness_loss_soap_kg: f64,
+    pub grained: bool,
     pub heat: SoapBatchHeat,
 }
 
-fn mix_lots(lots: &[&Lot]) -> Lot {
-    let origin = lots
-        .first()
-        .map(|l| l.origin.as_str())
-        .unwrap_or("soap-works");
-    let mut parts = Vec::new();
-    for l in lots {
-        parts.extend(l.components.iter().cloned());
-    }
-    Lot::new(MATERIAL_MIX, origin, parts)
+struct PreparedBoil {
+    fat_kg: f64,
+    soda_kg: f64,
+    lime_kg: f64,
+    caust_water_kg: f64,
+    kettle_water_kg: f64,
+    caustic_kg: f64,
+    caust_res: Option<super::causticize::CausticizeResult>,
+    causticizers: u64,
+    boil_amt: Amounts,
+    off_gas_mol: BTreeMap<String, f64>,
+    evap_steam_kg: f64,
 }
 
-/// Run one 4-day soap factory batch on the given charges.
-pub fn run_batch(
-    input: SoapBatchInput<'_>,
-    elements: &ElementTable,
-) -> Result<SoapBatchOutput, Error> {
+fn prepare_boil(input: SoapBatchInput<'_>, elements: &ElementTable) -> Result<PreparedBoil, Error> {
     let settings = works_settings()?;
     let fat_kg = input
         .fat
@@ -235,10 +234,6 @@ pub fn run_batch(
         .map_err(|e| Error::Data(e.to_string()))?;
     let lime_kg = input
         .quicklime
-        .mass_kg(elements)
-        .map_err(|e| Error::Data(e.to_string()))?;
-    let salt_kg = input
-        .salt
         .mass_kg(elements)
         .map_err(|e| Error::Data(e.to_string()))?;
     let caust_water_kg = input
@@ -314,13 +309,34 @@ pub fn run_batch(
     }
     let evap_steam_kg = evap_mol * h2o_mm;
 
-    // 4. Salt out & take out curd + spent lye (industrial salt may carry moisture
-    // and co-crystallized evaporite ions/impurities alongside NaCl).
-    let mut salt_amt = Amounts::of(input.salt, elements)?;
+    Ok(PreparedBoil {
+        fat_kg,
+        soda_kg,
+        lime_kg,
+        caust_water_kg,
+        kettle_water_kg,
+        caustic_kg,
+        caust_res,
+        causticizers,
+        boil_amt,
+        off_gas_mol,
+        evap_steam_kg,
+    })
+}
+
+fn validate_and_salt(
+    boil_amt: &Amounts,
+    salt: &Lot,
+    caustic_kg: f64,
+    fat_origin: &str,
+    elements: &ElementTable,
+) -> Result<super::kettle::SaltResult, Error> {
+    let settings = works_settings()?;
+    let mut salt_amt = Amounts::of(salt, elements)?;
     let na_cl = salt_amt.solid(crate::soap::Solid::Salt);
     // ELEC2d: bought liquor may bring all the salt with it; then none is
     // weighed in.
-    let dissolved_only = caustic_kg > 0.0 && input.salt.components.is_empty();
+    let dissolved_only = caustic_kg > 0.0 && salt.components.is_empty();
     if (na_cl <= 0.0 && !dissolved_only)
         || salt_amt.chains() > 0.0
         || salt_amt.glyceryl > 0.0
@@ -341,13 +357,11 @@ pub fn run_batch(
         },
         ..Amounts::default()
     };
-    let with_salt_brine = boil_amt
-        .plus(&salt_amt)
-        .lot(MATERIAL_MIX, &input.fat.origin);
-    let salted = if dissolved_only {
-        super::kettle::salt_out_dissolved(&with_salt_brine, elements)?
+    let with_salt_brine = boil_amt.plus(&salt_amt).lot(MATERIAL_MIX, fat_origin);
+    if dissolved_only {
+        super::kettle::salt_out_dissolved(&with_salt_brine, elements)
     } else {
-        let pure_salt = pure_salt_amt.lot(crate::soap::MATERIAL_SALT, &input.salt.origin);
+        let pure_salt = pure_salt_amt.lot(crate::soap::MATERIAL_SALT, &salt.origin);
         salt_out(
             &with_salt_brine,
             &pure_salt,
@@ -355,9 +369,133 @@ pub fn run_batch(
                 rest_s: settings.kettle.salt_rest_hours * 3600.0,
             },
             elements,
-        )?
-    };
+        )
+    }
+}
+
+/// FAT1f: extra mass (kg) of `extra_salt_sample` needed on top of `input.salt`
+/// for the kettle to grain (`0.0` if it already grains; `None` if even halite
+/// saturation or the sample's water/sodium ratio cannot grain it).
+pub fn extra_salt_to_grain(
+    input: SoapBatchInput<'_>,
+    extra_salt_sample: &Lot,
+    elements: &ElementTable,
+) -> Result<Option<f64>, Error> {
+    let prep = prepare_boil(input, elements)?;
+    let base_salted = validate_and_salt(
+        &prep.boil_amt,
+        input.salt,
+        prep.caustic_kg,
+        &input.fat.origin,
+        elements,
+    )?;
+    if base_salted.graining.grained {
+        return Ok(Some(0.0));
+    }
+    let sample_kg = extra_salt_sample
+        .mass_kg(elements)
+        .map_err(|e| Error::Data(e.to_string()))?;
+    if !(sample_kg.is_finite() && sample_kg > 0.0) {
+        return Err(Error::Input("extra salt sample mass must be positive"));
+    }
+    let sample_amt = Amounts::of(extra_salt_sample, elements)?;
+    let nacl_per_kg = sample_amt.solid(crate::soap::Solid::Salt) / sample_kg;
+    let water_per_kg = sample_amt.water_kg(elements)? / sample_kg;
+    let ca_mg_per_kg =
+        (sample_amt.ion(super::Ion::Calcium) + sample_amt.ion(super::Ion::Magnesium)) / sample_kg;
+    if nacl_per_kg <= 0.0 {
+        return Ok(None);
+    }
+
+    let base_amt = Amounts::of(&base_salted.boil.product, elements)?;
+    let base_water_kg = base_amt.water_kg(elements)?;
+    let base_g = base_salted.graining;
+    if base_water_kg <= 0.0 || base_g.threshold_mol_per_kg <= 0.0 {
+        return Ok(None);
+    }
+    let net_na_per_kg =
+        nacl_per_kg + 2.0 * ca_mg_per_kg - base_g.threshold_mol_per_kg * water_per_kg;
+    if net_na_per_kg <= 0.0 {
+        return Ok(None);
+    }
+    let deficit_na_mol =
+        (base_g.threshold_mol_per_kg - base_g.sodium_mol_per_kg).max(0.0) * base_water_kg;
+    let mut extra_kg = (deficit_na_mol / net_na_per_kg) * (1.0 + 1e-6) + 1e-6;
+    let base_salt_amt = Amounts::of(input.salt, elements)?;
+
+    for _ in 0..8 {
+        let trial_salt = base_salt_amt
+            .plus(&sample_amt.scaled(extra_kg / sample_kg))
+            .lot(crate::soap::MATERIAL_SALT, &extra_salt_sample.origin);
+        let salted = validate_and_salt(
+            &prep.boil_amt,
+            &trial_salt,
+            prep.caustic_kg,
+            &input.fat.origin,
+            elements,
+        )?;
+        if salted.graining.grained {
+            return Ok(Some(extra_kg));
+        }
+        let amt = Amounts::of(&salted.boil.product, elements)?;
+        if amt.solid(crate::soap::Solid::Salt) > 1e-12 {
+            // Halite already saturated without reaching the threshold.
+            return Ok(None);
+        }
+        let w_kg = amt.water_kg(elements)?;
+        let g = salted.graining;
+        let step_net = nacl_per_kg + 2.0 * ca_mg_per_kg - g.threshold_mol_per_kg * water_per_kg;
+        if step_net <= 0.0 {
+            return Ok(None);
+        }
+        let rem_mol = (g.threshold_mol_per_kg - g.sodium_mol_per_kg).max(0.0) * w_kg;
+        extra_kg += (rem_mol / step_net) * (1.0 + 1e-6) + 1e-6;
+    }
+    Ok(None)
+}
+
+fn mix_lots(lots: &[&Lot]) -> Lot {
+    let origin = lots
+        .first()
+        .map(|l| l.origin.as_str())
+        .unwrap_or("soap-works");
+    let mut parts = Vec::new();
+    for l in lots {
+        parts.extend(l.components.iter().cloned());
+    }
+    Lot::new(MATERIAL_MIX, origin, parts)
+}
+
+/// Run one 4-day soap factory batch on the given charges.
+pub fn run_batch(
+    input: SoapBatchInput<'_>,
+    elements: &ElementTable,
+) -> Result<SoapBatchOutput, Error> {
+    let settings = works_settings()?;
+    let salt_kg = input
+        .salt
+        .mass_kg(elements)
+        .map_err(|e| Error::Data(e.to_string()))?;
+    let prep = prepare_boil(input, elements)?;
+    let salted = validate_and_salt(
+        &prep.boil_amt,
+        input.salt,
+        prep.caustic_kg,
+        &input.fat.origin,
+        elements,
+    )?;
     let taken = take_out(&salted.boil.product, elements)?;
+    let grained = taken.graining.grained;
+    let fat_kg = prep.fat_kg;
+    let soda_kg = prep.soda_kg;
+    let lime_kg = prep.lime_kg;
+    let caust_water_kg = prep.caust_water_kg;
+    let kettle_water_kg = prep.kettle_water_kg;
+    let caustic_kg = prep.caustic_kg;
+    let caust_res = prep.caust_res;
+    let causticizers = prep.causticizers;
+    let off_gas_mol = prep.off_gas_mol;
+    let evap_steam_kg = prep.evap_steam_kg;
 
     // 5. Partition per FAT1d Decision 2:
     //    - curd sodium soap stays in `soap`;
@@ -494,6 +632,7 @@ pub fn run_batch(
         mean_soap_molar_mass_kg_per_mol,
         free_alkali_oh_mol_per_kg,
         hardness_loss_soap_kg,
+        grained,
         heat: SoapBatchHeat {
             sensible_j,
             evap_j,

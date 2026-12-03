@@ -267,11 +267,12 @@ impl World {
             &at.salt.source,
             false,
         );
-        costs.insert("raw:quicklime".into(), f.lime_kg * at.lime_price * per_t);
+        let quicklime_kg = f.lime_cao_kg / at.lime_free_share;
+        costs.insert("raw:quicklime".into(), quicklime_kg * at.lime_price * per_t);
         leg(
             &mut costs,
             "quicklime",
-            f.lime_kg,
+            quicklime_kg,
             at.lime.rate,
             &at.lime.source,
             false,

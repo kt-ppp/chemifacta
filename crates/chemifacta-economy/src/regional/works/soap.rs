@@ -36,7 +36,7 @@ use chemifacta_core::{
         self, Amounts, IONS, Ion, MATERIAL_SODA_ASH, MATERIAL_SPENT_LYE, MATERIAL_WATER,
         REAGENT_IMPURITY_RECORD, SALT_RECORD, SODA_RECORD,
         recovery::{self, RecoveryInput, RecoveryOutput},
-        works::{SoapBatchInput, full_charge_lye, run_batch, works_settings},
+        works::{SoapBatchInput, extra_salt_to_grain, full_charge_lye, run_batch, works_settings},
     },
 };
 use chemifacta_environment::Micrograms;
@@ -543,6 +543,13 @@ pub(super) fn batch_held_tally(batch: &SoapKettleBatch, tally: &mut Tally) -> Re
     Ok(())
 }
 
+struct PlannedSoapSalt {
+    returned: Option<(Lot, Option<Lot>)>,
+    plan: super::kilns::SodaDraw,
+    req_kg: f64,
+    lots: Option<(Lot, Lot)>,
+}
+
 impl RegionalIndustry {
     pub(super) fn salt_stocks(
         &self,
@@ -556,6 +563,57 @@ impl RegionalIndustry {
             ug += mass(s)?;
         }
         Ok(ug as f64 / 1e9)
+    }
+
+    fn plan_soap_salt(
+        &self,
+        state: &SoapWorksState,
+        wanted: f64,
+        road: &mut Haul,
+        region: &Region,
+        pos: Position,
+    ) -> Result<PlannedSoapSalt> {
+        let held_salt = returned_salt_kg(state)?;
+        let returned_kg = held_salt.min(wanted);
+        let returned = match state.recovery.as_ref().and_then(|r| r.salt.as_ref()) {
+            Some(lot) if returned_kg > 0.0 => Some(if returned_kg >= held_salt {
+                (lot.clone(), None)
+            } else {
+                let (taken, rest) = lot.split(returned_kg / held_salt).map_err(error)?;
+                (taken, Some(rest))
+            }),
+            _ => None,
+        };
+        let req_kg = wanted - returned_kg;
+        let plan = self.salt_draw(req_kg, road, region, pos)?;
+        if plan.kg < req_kg - 1e-6 {
+            return Ok(PlannedSoapSalt {
+                returned,
+                plan,
+                req_kg,
+                lots: None,
+            });
+        }
+        let salt_taken = or_nothing(
+            self.dry_take_product_depot(SALT_CARGO, salt_lot, &plan, 1.0)?,
+            req_kg,
+            "material.salt",
+            "soap salt",
+        )?;
+        let salted = match &returned {
+            Some((back, _)) => {
+                let mut parts = salt_taken.components.clone();
+                parts.extend(back.components.iter().cloned());
+                Lot::new(&salt_taken.material, &salt_taken.origin, parts)
+            }
+            None => salt_taken.clone(),
+        };
+        Ok(PlannedSoapSalt {
+            returned,
+            plan,
+            req_kg,
+            lots: Some((salt_taken, salted)),
+        })
     }
 
     fn salt_draw(
@@ -916,23 +974,14 @@ impl RegionalIndustry {
                 None => (fat_kg * f.kettle_water_per_fat_kg, 0.0),
             };
             // FAT1e: the salt the recovery took out of the last lye first.
-            let wanted_salt = (fat_kg * f.salt_per_fat_kg - salt_in_caustic_kg).max(0.0);
-            let held_salt = returned_salt_kg(&state)?;
-            let returned_kg = held_salt.min(wanted_salt);
-            let returned = match state.recovery.as_ref().and_then(|r| r.salt.as_ref()) {
-                Some(lot) if returned_kg > 0.0 => Some(if returned_kg >= held_salt {
-                    (lot.clone(), None)
-                } else {
-                    let (taken, rest) = lot.split(returned_kg / held_salt).map_err(error)?;
-                    (taken, Some(rest))
-                }),
-                _ => None,
-            };
-            let req_salt = wanted_salt - returned_kg;
-            let salt_plan = self.salt_draw(req_salt, at.road, at.region, pos)?;
-            if salt_plan.kg < req_salt - 1e-6 {
+            let base_wanted = (fat_kg * f.salt_per_fat_kg - salt_in_caustic_kg).max(0.0);
+            let base_planned = self.plan_soap_salt(&state, base_wanted, at.road, at.region, pos)?;
+            let Some((base_salt_taken, base_salted)) = base_planned.lots else {
                 return Ok(Err(WorksReason::NoSalt));
-            }
+            };
+            let base_returned = base_planned.returned;
+            let base_salt_plan = base_planned.plan;
+            let base_req = base_planned.req_kg;
             let water_node = self.water_node_at_works(pos)?;
             // Without bought caustic the water is the whole recipe's, by the
             // same arithmetic as before ELEC2d (a rounding apart would draw a
@@ -983,12 +1032,6 @@ impl RegionalIndustry {
                 soap::MATERIAL_MIX,
                 "soap quicklime",
             )?;
-            let salt_taken = or_nothing(
-                self.dry_take_product_depot(SALT_CARGO, salt_lot, &salt_plan, 1.0)?,
-                req_salt,
-                "material.salt",
-                "soap salt",
-            )?;
             let water_stock = match water_liters {
                 0 => Stock::default(),
                 liters => super::super::preview_water(&self.environment, water_node, liters)?,
@@ -997,27 +1040,87 @@ impl RegionalIndustry {
             if let Some(b) = &bought {
                 super::super::merge(&mut bystander, &b.chlorate)?;
             }
-            let salted = match &returned {
-                Some((back, _)) => {
-                    let mut parts = salt_taken.components.clone();
-                    parts.extend(back.components.iter().cloned());
-                    Lot::new(&salt_taken.material, &salt_taken.origin, parts)
-                }
-                None => salt_taken.clone(),
+            let base_input = SoapBatchInput {
+                fat: &fat_taken,
+                soda_ash: &soda_taken,
+                quicklime: &lime_taken,
+                salt: &base_salted,
+                water_causticize: &w_c,
+                water_kettle: &w_k,
+                caustic: bought.as_ref().map(|b| &b.lot),
             };
-            let out = run_batch(
-                SoapBatchInput {
-                    fat: &fat_taken,
-                    soda_ash: &soda_taken,
-                    quicklime: &lime_taken,
-                    salt: &salted,
-                    water_causticize: &w_c,
-                    water_kettle: &w_k,
-                    caustic: bought.as_ref().map(|b| &b.lot),
-                },
-                e,
-            )
-            .map_err(error)?;
+            let base_out = run_batch(base_input, e).map_err(error)?;
+            // FAT1f: if the base charge does not grain (e.g. pure coconut oil),
+            // add salt from warehouse/depot until it grains; if salt is short,
+            // run with the base charge only and flag `salt_short`.
+            let (returned, salt_plan, req_salt, salt_taken, out) = if base_out.grained {
+                (
+                    base_returned,
+                    base_salt_plan,
+                    base_req,
+                    base_salt_taken,
+                    base_out,
+                )
+            } else {
+                let mut total_wanted = base_wanted;
+                let mut sample = soap::lots::salt(1.0, "estimate", e).map_err(error)?;
+                let mut cur_salted = base_salted.clone();
+                let mut chosen = None;
+                for _ in 0..4 {
+                    let cur_input = SoapBatchInput {
+                        salt: &cur_salted,
+                        ..base_input
+                    };
+                    let Some(extra_kg) =
+                        extra_salt_to_grain(cur_input, &sample, e).map_err(error)?
+                    else {
+                        break;
+                    };
+                    if extra_kg <= 0.0 {
+                        break;
+                    }
+                    total_wanted += extra_kg;
+                    let planned =
+                        self.plan_soap_salt(&state, total_wanted, at.road, at.region, pos)?;
+                    let Some((taken, salted)) = planned.lots else {
+                        break;
+                    };
+                    let trial_out = run_batch(
+                        SoapBatchInput {
+                            salt: &salted,
+                            ..base_input
+                        },
+                        e,
+                    )
+                    .map_err(error)?;
+                    if trial_out.grained {
+                        chosen = Some((
+                            planned.returned,
+                            planned.plan,
+                            planned.req_kg,
+                            taken,
+                            trial_out,
+                        ));
+                        break;
+                    }
+                    let taken_kg = lot_kg(&taken)?;
+                    if taken_kg > 0.0 {
+                        sample = taken.scaled(1.0 / taken_kg);
+                    }
+                    cur_salted = salted;
+                }
+                match chosen {
+                    Some(found) => found,
+                    None => (
+                        base_returned,
+                        base_salt_plan,
+                        base_req,
+                        base_salt_taken,
+                        base_out,
+                    ),
+                }
+            };
+            let salt_short = !out.grained;
             let batch_fuel_kg = out.heat.fuel_kg(&fuel).map_err(error)?;
             // FAT1e: the recovery takes this batch's lye if the acid is held.
             let glycerin = if state.recovery.is_some() {
@@ -1082,6 +1185,7 @@ impl RegionalIndustry {
                 salt_taken,
                 water_stock,
                 (returned.map(|(_, rest)| rest), glycerin, recovery_fuel_kg),
+                salt_short,
             ));
         }
 
@@ -1105,6 +1209,7 @@ impl RegionalIndustry {
             salt_expected,
             water_expected,
             (salt_left, glycerin, recovery_fuel_kg),
+            salt_short,
         )) = start_plans
         {
             let t_lot = match &tallow_plan {
@@ -1200,6 +1305,7 @@ impl RegionalIndustry {
                 batch_fuel_kg,
                 caustic_naoh_kg,
                 glycerin,
+                salt_short,
             };
             (batch, fuel_taken, freight, true)
         } else {
@@ -1264,6 +1370,7 @@ impl RegionalIndustry {
                 salt_kg: g.salt_kg,
                 fuel_kg: g.fuel_kg,
             }),
+            salt_short: batch.salt_short,
         };
 
         if complete {

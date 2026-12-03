@@ -998,6 +998,11 @@ pub struct SoapKettleBatch {
     /// not the river).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub glycerin: Option<GlycerinBatch>,
+    /// FAT1f: true when warehouse/depot salt fell short of the graining
+    /// threshold, so the batch ran with only the base charge and did not
+    /// grain (no glycerin recovery).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub salt_short: bool,
 }
 /// FAT1e: what the recovery makes of a batch's spent lye, held until the
 /// batch ends (the sodium sulfate that crystallized is in the batch's mud
@@ -1069,6 +1074,10 @@ pub struct SoapRecord {
     /// FAT1e: the batch's glycerin recovery.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub glycerin: Option<GlycerinRecord>,
+    /// FAT1f: true when the batch ran without graining because salt fell
+    /// short of the threshold.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub salt_short: bool,
 }
 /// FAT1e 「粗グリセリン」「中和に使う酸」「戻した食塩」「回収の燃料」, per batch.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]

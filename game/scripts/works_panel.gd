@@ -1537,6 +1537,10 @@ static func reason_lines(item: Dictionary, days: int) -> Array:
 	var p: Variant = (last as Dictionary).get("power") if last is Dictionary else null
 	if code == "running" and p is Dictionary and str(p.get("limit", "")) == "water":
 		lines.append([str(TranslationServer.translate("works.power.reason.water")), "MutedLabel"])
+	# FAT1f: salt fell short of graining the soap kettle.
+	var sp: Variant = (last as Dictionary).get("soap") if last is Dictionary else null
+	if code == "running" and sp is Dictionary and bool(sp.get("salt_short", false)):
+		lines.append([str(TranslationServer.translate("works.soap.reason.salt_short")), "WarningLabel"])
 	return lines
 
 
@@ -1653,6 +1657,8 @@ static func add_details(details: VBoxContainer, works: Dictionary, read: Diction
 				# ELEC2d: bought caustic soda in the batch (its pure NaOH).
 				if float(sd.get("caustic_naoh_t", 0.0)) > 0.0:
 					lines.append(["WorksSoapCaustic_%d", "works.soap.caustic_line", [tonnes(float(sd.caustic_naoh_t))]])
+				if bool(sd.get("salt_short", false)):
+					lines.append(["WorksSoapSaltShort_%d", "works.soap.reason.salt_short", [], "WarningLabel"])
 			lines.append_array(glycerin_lines(st, sp))
 		"coke_ovens":
 			if last is Dictionary:
@@ -1699,7 +1705,8 @@ static func add_details(details: VBoxContainer, works: Dictionary, read: Diction
 	for entry: Array in lines:
 		var text := str(TranslationServer.translate(str(entry[1])))
 		var formatted := text if (entry[2] as Array).is_empty() else (text % entry[2])
-		var line := View.label(formatted, "MonoLabel", true)
+		var style := str(entry[3]) if entry.size() > 3 else "MonoLabel"
+		var line := View.label(formatted, style, true)
 		line.name = str(entry[0]) % id
 		details.add_child(line)
 	# MET1d-3: the last working day's cost, the haul of its materials included.

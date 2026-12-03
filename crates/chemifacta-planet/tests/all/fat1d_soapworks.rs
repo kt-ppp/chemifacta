@@ -252,11 +252,14 @@ fn forest_pos(world: &World, n: RegionNumber) -> Position {
 /// Returns `(mines, r1_salt_factory_id, r2_soda_factory_id)`.
 fn build_full_supply_chains(world: &mut World) -> (Vec<(RegionNumber, u64)>, u64, u64) {
     let salt_node = city_node(world, HOME_REGION);
+    let mut solar_cond = SaltworksConditions::improved(0.0);
+    solar_cond.solar_fraction = 1.0;
+    solar_cond.drying_fraction = 0.0;
     let r1_salt = world
         .build_factory_design(
             HOME_REGION,
             salt_node,
-            FactoryDesign::Saltworks(SaltworksConditions::improved(0.85)),
+            FactoryDesign::Saltworks(solar_cond),
             FactorySize::Pilot,
             1.0,
             None,
@@ -828,11 +831,14 @@ fn solvay_effluent_hardens_olde_port_intake_and_reduces_soap_washes() {
     // Build R1 saltworks + R2 coal/limestone/lime kiln + Solvay at Olde Port's city_node(2)
     // (same siting as W3 `port_factory`).
     let salt_node = city_node(&world, HOME_REGION);
+    let mut solar_cond = SaltworksConditions::improved(0.0);
+    solar_cond.solar_fraction = 1.0;
+    solar_cond.drying_fraction = 0.0;
     let r1_salt = world
         .build_factory_design(
             HOME_REGION,
             salt_node,
-            FactoryDesign::Saltworks(SaltworksConditions::improved(0.85)),
+            FactoryDesign::Saltworks(solar_cond),
             FactorySize::Pilot,
             1.0,
             None,
@@ -969,5 +975,157 @@ fn solvay_effluent_hardens_olde_port_intake_and_reduces_soap_washes() {
         q_hard.silver,
         q_soft.silver
     );
+    audits(&world);
+}
+
+#[test]
+fn fat1f_coconut_only_works_and_location_comparison_grain_and_recover_glycerin() {
+    let mut world = setup_world(&[2], true);
+    world
+        .set_soap_feed_order(2, Feedstock::CoconutOil, 600.0)
+        .unwrap();
+    for _ in 0..10 {
+        world.advance_day().unwrap();
+    }
+    world
+        .set_soap_feed_order(2, Feedstock::CoconutOil, 0.0)
+        .unwrap();
+    assert!(item_kg(&world, 2, works::COCONUT_OIL) >= 500.0);
+
+    let salt_node = city_node(&world, HOME_REGION);
+    let mut solar_cond = SaltworksConditions::improved(0.0);
+    solar_cond.solar_fraction = 1.0;
+    solar_cond.drying_fraction = 0.0;
+    let r1_salt = world
+        .build_factory_design(
+            HOME_REGION,
+            salt_node,
+            FactoryDesign::Saltworks(solar_cond),
+            FactorySize::Pilot,
+            1.0,
+            None,
+        )
+        .unwrap();
+    let acid_id = world
+        .build_factory_design(
+            HOME_REGION,
+            salt_node,
+            FactoryDesign::LeadChamber(Default::default()),
+            FactorySize::Pilot,
+            1.0,
+            None,
+        )
+        .unwrap();
+    let coal = world
+        .build_mine(2, deposit(&world, 2, Mineral::Coal), 8_000_000)
+        .unwrap();
+    let lime = world
+        .build_mine(2, deposit(&world, 2, Mineral::Limestone), 8_000_000)
+        .unwrap();
+    world
+        .with_region(2, |_, industry, _| {
+            industry.set_mine_output(coal, MineOutput::Lots)?;
+            industry.set_mine_output(lime, MineOutput::Lots)?;
+            Ok(())
+        })
+        .unwrap();
+    let lime_at = deposit_pos(&world, 2, Mineral::Limestone);
+    world
+        .build_kiln_works(
+            2,
+            WorksKind::LimeKiln,
+            lime_at,
+            3_000_000,
+            None,
+            None,
+            Some(KilnForm::Lime(KilnFuel::Coal)),
+        )
+        .unwrap();
+    let mines = vec![(2, coal), (2, lime)];
+    let city_at = city_node(&world, 2);
+    world
+        .build_factory(
+            2,
+            city_at,
+            SodaRoute::Solvay,
+            SodaSettings::default(),
+            FactorySize::Pilot,
+            1.0,
+        )
+        .unwrap();
+
+    for _ in 0..25 {
+        move_mines(&mut world, &mines);
+        world.advance_day().unwrap();
+    }
+    for (src, qty) in [
+        (ShipmentSource::Warehouse { factory: r1_salt }, 2000.0),
+        (ShipmentSource::Warehouse { factory: acid_id }, 500.0),
+    ] {
+        let route = route_between(&world, HOME_REGION, 2, &src, qty);
+        let sq = world
+            .quote_shipment(HOME_REGION, 2, route, &src, qty)
+            .unwrap();
+        world.send(HOME_REGION, 2, route, src, qty).unwrap();
+        for _ in 0..=sq.days {
+            move_mines(&mut world, &mines);
+            world.advance_day().unwrap();
+        }
+    }
+
+    // Location comparison on R2 chooses 0 % tallow (coconut only) and grains it:
+    // its active fraction is ~0.56 (not ~0.26 ungrained) and salt_per_t > 0.25 * 500 / soap_t.
+    let cmp = world.compare_soap_sites(2, &BTreeSet::new()).unwrap();
+    assert!(!cmp.unestimated);
+
+    // Build coconut-only soap works with glycerin recovery at a wet site.
+    let (_, soap_pos) = wet_candidate(&world, 2);
+    let soap_id = world
+        .build_soap_works(
+            2,
+            soap_pos,
+            SoapInput {
+                batch_fat_grams: 500_000,
+                tallow_percent: 0,
+                fuel: KilnFuel::Coal,
+            },
+        )
+        .unwrap();
+    world.add_glycerin_recovery(2, soap_id).unwrap();
+
+    let salt_before = world
+        .region(2)
+        .unwrap()
+        .industry()
+        .soapworks_salt_kg()
+        .unwrap();
+    move_mines(&mut world, &mines);
+    world.advance_day().unwrap();
+    let salt_drawn = salt_before
+        - world
+            .region(2)
+            .unwrap()
+            .industry()
+            .soapworks_salt_kg()
+            .unwrap();
+    assert!(salt_drawn > 125.0 + 1.0, "salt_drawn={salt_drawn}");
+
+    let saved = world.save_json().unwrap();
+    let mut twin = World::load_json(&saved).unwrap();
+    for _ in 0..3 {
+        move_mines(&mut world, &mines);
+        world.advance_day().unwrap();
+        move_mines(&mut twin, &mines);
+        twin.advance_day().unwrap();
+    }
+    assert_eq!(world.save_json().unwrap(), twin.save_json().unwrap());
+
+    let w = works_of(&world, 2, soap_id);
+    let rec = w.last.as_ref().unwrap().soap.as_ref().unwrap();
+    assert!(rec.batch_complete);
+    assert!(!rec.salt_short);
+    assert!(rec.active_fraction > 0.45 && rec.active_fraction < 0.70);
+    assert!(rec.glycerin.is_some());
+    assert!(item_kg(&world, 2, works::GLYCERIN) > 20.0);
     audits(&world);
 }

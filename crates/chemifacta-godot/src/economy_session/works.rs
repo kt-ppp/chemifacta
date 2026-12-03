@@ -483,6 +483,8 @@ fn record_view(w: &Works) -> Value {
             // FAT1e: the batch's glycerin recovery.
             "glycerin": s.glycerin.as_ref().map(|g| glycerin_view(
                 g.crude_kg, g.purity, g.acid_kg, g.salt_kg, g.fuel_kg)),
+            // FAT1f: salt fell short of the graining threshold.
+            "salt_short": s.salt_short,
         })),
     });
     super::electro_works::record_extras(&mut v, w);
@@ -598,6 +600,7 @@ pub(super) fn works_view(
                 "glycerin": b.glycerin.as_ref().map(|g| glycerin_view(
                     g.crude_kg, g.purity, g.hydrochloric_kg + g.sulfuric_kg,
                     g.salt_kg, g.fuel_kg)),
+                "salt_short": b.salt_short,
             })),
         });
     }
@@ -3100,6 +3103,7 @@ mod tests {
                         salt_kg: 245.0,
                         fuel_kg: 300.0,
                     }),
+                    salt_short: false,
                 }),
                 power: None,
                 chlor_alkali: None,
@@ -3142,6 +3146,19 @@ mod tests {
             (fuel_per_t - expected).abs() < 1e-12,
             "got {fuel_per_t}, expected {expected}"
         );
+
+        assert_eq!(rv["soap"]["salt_short"], false);
+
+        let mut short_w = w.clone();
+        short_w
+            .last
+            .as_mut()
+            .unwrap()
+            .soap
+            .as_mut()
+            .unwrap()
+            .salt_short = true;
+        assert_eq!(record_view(&short_w)["soap"]["salt_short"], true);
 
         let mut zero_w = w.clone();
         zero_w.last.as_mut().unwrap().soap.as_mut().unwrap().soap_kg = 0.0;

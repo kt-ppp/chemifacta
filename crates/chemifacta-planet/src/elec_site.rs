@@ -23,8 +23,8 @@
 //! 3.3 to 3.8 MWh per tonne of NaOH is given beside it (ELEC2c's answer 1:
 //! the model's cell voltage is below the historical one).
 //!
-//! Simplifications: the salt is taken as pure NaCl and the quicklime as
-//! pure CaO; the brine's water is free.
+//! Simplifications: the salt is taken as pure NaCl; the quicklime is
+//! weighed by its free CaO (`reagent_estimate`); the brine's water is free.
 use std::collections::{BTreeMap, BTreeSet};
 
 use chemifacta_core::{
@@ -183,7 +183,7 @@ pub(crate) struct Flows {
     pub(crate) steam_kg: f64,
     pub(crate) pan_coal_water_kg: f64,
     pub(crate) salt_kg: f64,
-    pub(crate) lime_kg: f64,
+    pub(crate) lime_cao_kg: f64,
     pub(crate) bleach_kg: f64,
     pub(crate) product_kg: f64,
     pub(crate) product: &'static str,
@@ -255,7 +255,7 @@ pub(crate) fn flows(
         steam_kg,
         pan_coal_water_kg,
         salt_kg: o.plan.salt_mol * faradays * molar("NaCl")?,
-        lime_kg: o.plan.lime_ca_mol * faradays * molar("CaO")?,
+        lime_cao_kg: o.plan.lime_ca_mol * faradays * molar("CaO")?,
         bleach_kg: o.plan.bleach_kg * faradays,
         product_kg,
         product,
@@ -274,6 +274,7 @@ pub(crate) struct SiteInputs<'a> {
     pub(crate) salt_price: f64,
     pub(crate) lime: Delivered,
     pub(crate) lime_price: f64,
+    pub(crate) lime_free_share: f64,
     pub(crate) coal: Vec<(Delivered, &'a FuelKind)>,
     pub(crate) product_rate: Option<(f64, f64)>,
     pub(crate) city: IronSource,
@@ -556,6 +557,7 @@ impl World {
         };
         let lime_price = WareSettings::bundled(Ware::Lime)?.reference_price_per_kg;
         let mut limes = vec![city.clone()];
+        let mut lime_shares = vec![self.estimate_quicklime(number)?.free_share];
         for (&n, s) in self.regions() {
             for w in s.industry().works().values() {
                 if w.kind == WorksKind::LimeKiln {
@@ -564,6 +566,7 @@ impl World {
                         position: w.position,
                         deposit: None,
                     });
+                    lime_shares.push(self.estimate_quicklime(n)?.free_share);
                 }
             }
         }
@@ -617,7 +620,22 @@ impl World {
                     })
             };
             let salt = cheapest(0, i_lime, &|i| salts[i].1);
-            let lime = cheapest(i_lime, i_coal, &|_| lime_price);
+            let lime = (i_lime..i_coal)
+                .filter_map(|i| delivered[i].map(|r| (i, r)))
+                .min_by(|a, b| {
+                    let per =
+                        |x: &(usize, (f64, f64))| (lime_price + x.1.0) / lime_shares[x.0 - i_lime];
+                    per(a).total_cmp(&per(b)).then(a.0.cmp(&b.0))
+                })
+                .map(|(i, rate)| {
+                    (
+                        lime_shares[i - i_lime],
+                        Delivered {
+                            source: all[i].1.clone(),
+                            rate,
+                        },
+                    )
+                });
             let coal: Vec<(Delivered, &FuelKind)> = (i_coal..all.len())
                 .filter_map(|i| {
                     let kind = coals[i - i_coal].fuel.map(|k| &kinds[k])?;
@@ -630,7 +648,7 @@ impl World {
                     ))
                 })
                 .collect();
-            let (Some((salt_i, salt)), Some((_, lime))) = (salt, lime) else {
+            let (Some((salt_i, salt)), Some((lime_free_share, lime))) = (salt, lime) else {
                 sites.push((site, at, None));
                 continue;
             };
@@ -639,6 +657,7 @@ impl World {
                 salt_price: salts[salt_i].1,
                 lime,
                 lime_price,
+                lime_free_share,
                 coal,
                 product_rate,
                 city: city.clone(),
@@ -814,11 +833,12 @@ impl World {
             &at.salt.source,
             false,
         );
-        costs.insert("raw:quicklime".into(), f.lime_kg * at.lime_price * per_t);
+        let quicklime_kg = f.lime_cao_kg / at.lime_free_share;
+        costs.insert("raw:quicklime".into(), quicklime_kg * at.lime_price * per_t);
         leg(
             &mut costs,
             "quicklime",
-            f.lime_kg,
+            quicklime_kg,
             at.lime.rate,
             &at.lime.source,
             false,
