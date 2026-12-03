@@ -10,6 +10,8 @@ mod elec2b_chlor_alkali;
 mod fat1b_soap;
 mod hp1b_ammonia;
 mod hp1e_nitric;
+mod hp1f2_air;
+mod hp1f2_coke_oven;
 mod hp1f_coal_gas;
 mod laboratory;
 mod metallurgy;

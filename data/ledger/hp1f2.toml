@@ -1,0 +1,135 @@
+# HP1f-2a ledger records (2026-12-03): the liquid-vapour equilibria of
+# nitrogen, oxygen and argon measured at low temperature, from the
+# International Critical Tables vol. III (1928) p.351 (argon with oxygen and
+# with nitrogen) and p.352 (oxygen with nitrogen, seven isotherms). They
+# check the Peng-Robinson equilibrium of the air separation (two of the seven
+# oxygen-nitrogen isotherms also fix its one interaction coefficient, see
+# docs/process/HP1f-2.md). Every value was read from the page images (the
+# OCR scrambles the p.351 tables). IDs start with "airsep." so that the HP1b,
+# HP1e and HP1f benches' data fingerprints are unchanged.
+schema_version = 1
+
+[[sources]]
+id = "ict-vol3-1928-air-vle"
+citation = "International Critical Tables of Numerical Data, Physics, Chemistry and Technology, vol. III (National Research Council; McGraw-Hill, 1928): P-T-X relations for systems of two components with liquid and vapour, F. C. Kracek, printed pp.351-352 (argon-oxygen, argon-nitrogen, oxygen-nitrogen). The oxygen-nitrogen table cites references 66, 67 and 173 of that section."
+url = "https://archive.org/details/internationalcri0003nati"
+retrieved = "2026-12-03"
+revision = "Internet Archive scan internationalcri0003nati, leaves 371 and 372; sha256 of its OCR text, values read from the page images"
+sha256 = "00c36bffb9c9637627e1c6d43dc5a8574f6c241cac17df5689f7f4e1d5f53701"
+permission = "cleared"
+terms_quote = "On January 1, 2024, thousands of copyrighted works from 1928 will enter the US public domain"
+terms_url = "https://web.law.duke.edu/cspd/publicdomainday/2024/"
+scope = "Published 1928, public domain in the United States; terms outside the US not checked (as for the HP1b, HP1e and HP1f use of this volume). Only the tables named in the properties are transcribed."
+
+[[properties]]
+id = "airsep.ict3.oxygen_nitrogen.pressure"
+record = "species.legacy_053"
+quantity = "vle_pressure_rows"
+unit = "degC, atm"
+source = "ict-vol3-1928-air-vle"
+locator = "ICT vol. III p.352, 'Values of p in atm. and of Mol % O2 in coexisting liquid and vapor phases', rows p"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+# Per row: t (Celsius, Leiden scale), then the total pressure over the liquid
+# of 0, 10, 20, 30, 40, 50, 60, 70, 80, 90 and 100 mol % O2 (the table has no
+# pressure printed in its 95 % column).
+values = [
+  -198.68, 0.702, 0.6521, 0.6015, 0.5505, 0.4994, 0.4474, 0.3937, 0.3378, 0.2775, 0.2106, 0.1380,
+  -194.03, 1.214, 1.126, 1.038, 0.9535, 0.8651, 0.7777, 0.6873, 0.5934, 0.4944, 0.3868, 0.2687,
+  -182.63, 3.689, 3.439, 3.186, 2.931, 2.674, 2.414, 2.152, 1.886, 1.613, 1.331, 1.033,
+  -173.19, 7.634, 7.131, 6.630, 6.127, 5.624, 5.120, 4.618, 4.102, 3.583, 3.050, 2.496,
+  -163.08, 14.58, 13.62, 12.68, 11.76, 10.86, 9.96, 9.066, 8.172, 7.271, 6.357, 5.415,
+  -153.21, 24.94, 23.25, 21.63, 20.08, 18.59, 17.17, 15.76, 14.38, 12.99, 11.60, 10.15,
+  -148.13, 31.94, 29.75, 27.69, 25.73, 23.88, 22.10, 20.35, 18.65, 16.95, 15.24, 13.47,
+]
+notes = "Seven isotherms, 12 numbers a row. The 95 % column of the table gives vapour compositions only."
+[properties.validity]
+
+[[properties]]
+id = "airsep.ict3.oxygen_nitrogen.vapour"
+record = "species.legacy_053"
+quantity = "vle_vapour_rows"
+unit = "degC, mol %"
+source = "ict-vol3-1928-air-vle"
+locator = "ICT vol. III p.352, rows C (mol % O2 in the vapour)"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+# Per row: t, then the vapour's O2 (mol %) over the liquid of 0, 10, 20, 30,
+# 40, 50, 60, 70, 80, 90, 95 and 100 mol % O2.
+values = [
+  -198.68, 0.0, 2.68, 5.48, 8.54, 12.04, 16.26, 21.65, 29.02, 40.06, 58.98, 74.79, 100.0,
+  -194.03, 0.0, 3.04, 6.22, 9.69, 13.65, 18.39, 24.35, 32.33, 43.93, 62.81, 77.74, 100.0,
+  -182.63, 0.0, 3.86, 7.98, 12.50, 17.61, 23.60, 30.90, 40.18, 52.69, 70.80, 83.44, 100.0,
+  -173.19, 0.0, 4.63, 9.54, 14.88, 20.84, 27.68, 35.77, 45.69, 58.35, 75.41, 86.46, 100.0,
+  -163.08, 0.0, 5.64, 11.43, 17.54, 24.17, 31.55, 40.02, 50.09, 62.47, 78.40, 88.30, 100.0,
+  -153.21, 0.0, 6.75, 13.52, 20.48, 27.82, 35.78, 44.63, 54.78, 66.76, 81.39, 90.09, 100.0,
+  -148.13, 0.0, 7.53, 14.85, 22.20, 29.81, 37.91, 46.79, 56.81, 68.47, 82.49, 90.71, 100.0,
+]
+notes = "Seven isotherms, 13 numbers a row."
+[properties.validity]
+
+[[properties]]
+id = "airsep.ict3.argon_oxygen.partial_pressures"
+record = "element.ar"
+quantity = "vle_partial_pressure_rows"
+unit = "mol %, mol %, mmHg, mmHg"
+source = "ict-vol3-1928-air-vle"
+locator = "ICT vol. III p.351, A = Argon, B = O2, t = 82.1 K"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+# Per row: argon in the liquid, argon in the vapour (mol %), the oxygen and
+# the argon partial pressures (mmHg) at 82.1 K. The row of the saturated
+# solution with solid argon (92.7 %) is left out.
+values = [
+  0.0, 0.0, 300.0, 0.0,
+  3.3, 5.8, 290.5, 17.0,
+  5.6, 9.2, 283.5, 28.5,
+  10.2, 16.0, 269.8, 51.4,
+  13.6, 20.6, 260.0, 67.5,
+  100.0, 100.0, 0.0, 411.0,
+]
+notes = "Temperature of the table: 82.1 K."
+[properties.validity]
+
+[[properties]]
+id = "airsep.ict3.argon_nitrogen.isobar_760"
+record = "element.ar"
+quantity = "vle_isobar_rows"
+unit = "wt % N2, K"
+source = "ict-vol3-1928-air-vle"
+locator = "ICT vol. III p.351, A = Argon, B = N2, isobars, the 760 mmHg column"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+# Pairs of nitrogen in the system (WEIGHT per cent) and the boiling point (K)
+# at 760 mmHg.
+values = [0.0, 87.26, 10.0, 85.25, 31.5, 82.40, 65.3, 79.41, 82.6, 78.30, 99.0, 77.35, 100.0, 77.28]
+notes = "Weight per cent, not mole per cent."
+[properties.validity]
+
+[[properties]]
+id = "airsep.ict3.argon_nitrogen.dew_760"
+record = "element.ar"
+quantity = "vle_isobar_rows"
+unit = "wt % N2, K"
+source = "ict-vol3-1928-air-vle"
+locator = "ICT vol. III p.351, A = Argon, B = N2, isobars, dew points, the 760 mmHg column"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [24.3, 85.46, 52.8, 82.97, 74.05, 80.66]
+notes = "Weight per cent of nitrogen in the system, dew point in K."
+[properties.validity]

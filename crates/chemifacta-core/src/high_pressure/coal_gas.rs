@@ -203,7 +203,7 @@ struct Tables {
     liquor: [f64; 3],
 }
 
-fn rows<const N: usize>(ledger: &Ledger, id: &str) -> Result<Vec<[f64; N]>, HpError> {
+pub(crate) fn rows<const N: usize>(ledger: &Ledger, id: &str) -> Result<Vec<[f64; N]>, HpError> {
     let v = property(ledger, id)?;
     if v.is_empty() || !v.len().is_multiple_of(N) {
         return Err(HpError::Data(format!("{id}: row length")));
@@ -281,7 +281,7 @@ fn tables() -> Result<&'static Tables, HpError> {
 }
 
 /// ln of the value linear in T between rows (t, value), within the rows.
-fn interpolate_ln(rows: &[(f64, f64)], t: f64) -> Result<f64, HpError> {
+pub(crate) fn interpolate_ln(rows: &[(f64, f64)], t: f64) -> Result<f64, HpError> {
     let inside = rows
         .first()
         .zip(rows.last())
@@ -299,7 +299,7 @@ fn interpolate_ln(rows: &[(f64, f64)], t: f64) -> Result<f64, HpError> {
 }
 
 /// The element table, parsed once (the works solve their templates often).
-fn element_table() -> Result<&'static ElementTable, HpError> {
+pub(crate) fn element_table() -> Result<&'static ElementTable, HpError> {
     static E: OnceLock<Result<ElementTable, HpError>> = OnceLock::new();
     E.get_or_init(|| ElementTable::builtin().map_err(data_error))
         .as_ref()

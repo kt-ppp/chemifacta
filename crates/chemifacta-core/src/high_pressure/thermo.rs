@@ -86,7 +86,12 @@ fn usgs_slug(g: Gas) -> Option<&'static str> {
         Gas::Ammonia => Some("ammonia"),
         Gas::Water => Some("steam"),
         Gas::CarbonDioxide => Some("carbon_dioxide"),
-        Gas::Argon | Gas::CarbonMonoxide | Gas::Methane => None,
+        Gas::Argon
+        | Gas::CarbonMonoxide
+        | Gas::Methane
+        | Gas::Ethylene
+        | Gas::Ethane
+        | Gas::HydrogenSulfide => None,
     }
 }
 
@@ -101,12 +106,18 @@ pub(crate) fn nasa_slug(g: Gas) -> &'static str {
         Gas::CarbonDioxide => "carbon_dioxide",
         Gas::CarbonMonoxide => "carbon_monoxide",
         Gas::Methane => "methane",
+        Gas::Ethylene => "ethylene",
+        Gas::Ethane => "ethane",
+        Gas::HydrogenSulfide => "hydrogen_sulfide",
     }
 }
 
 /// HP1f species, whose ledger IDs start with "coalgas." (the HP1b and HP1e
 /// data fingerprints count "nasa." IDs).
 const COAL_NASA_SPECIES: [&str; 2] = ["carbon_monoxide", "methane"];
+
+/// HP1f-2b species, whose ledger IDs start with "cokeoven.".
+const COKE_OVEN_NASA_SPECIES: [&str; 3] = ["ethylene", "ethane", "hydrogen_sulfide"];
 
 pub(crate) fn property<'a>(ledger: &'a Ledger, id: &str) -> Result<&'a [f64], HpError> {
     ledger
@@ -261,6 +272,10 @@ impl Thermo {
         }
         for slug in COAL_NASA_SPECIES {
             let id = format!("coalgas.nasa.{slug}.coefficients");
+            nasa.insert(slug, load_nasa_property(&ledger, &id)?);
+        }
+        for slug in COKE_OVEN_NASA_SPECIES {
+            let id = format!("cokeoven.nasa.{slug}.coefficients");
             nasa.insert(slug, load_nasa_property(&ledger, &id)?);
         }
         let liquid_water_formation = property(&ledger, "usgs.water.formation_enthalpy")?[0];

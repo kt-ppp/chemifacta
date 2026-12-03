@@ -81,14 +81,18 @@ fn load_critical() -> Result<BTreeMap<Gas, Critical>, HpError> {
             },
         );
     }
-    // HP1f: CO and CH4 from the printed saturation rows (ln p linear in 1/T).
-    for (gas, slug) in [
-        (Gas::CarbonMonoxide, "carbon_monoxide"),
-        (Gas::Methane, "methane"),
+    // HP1f: CO and CH4, and HP1f-2b: C2H4, C2H6 and H2S from printed
+    // saturation rows (ln p linear in 1/T).
+    for (gas, prefix, slug) in [
+        (Gas::CarbonMonoxide, "coalgas", "carbon_monoxide"),
+        (Gas::Methane, "coalgas", "methane"),
+        (Gas::Ethylene, "cokeoven", "ethylene"),
+        (Gas::Ethane, "cokeoven", "ethane"),
+        (Gas::HydrogenSulfide, "cokeoven", "hydrogen_sulfide"),
     ] {
-        let point = read(&format!("coalgas.ict3.{slug}.critical_point"))?;
+        let point = read(&format!("{prefix}.ict3.{slug}.critical_point"))?;
         let (tc_c, pc_atm) = (point[0], point[1]);
-        let rows = read(&format!("coalgas.ict3.{slug}.vapour_pressure"))?;
+        let rows = read(&format!("{prefix}.ict3.{slug}.vapour_pressure"))?;
         let p_atm = saturation_between_rows(&rows, 0.7 * (tc_c + ICT_ZERO_K))?;
         out.insert(
             gas,

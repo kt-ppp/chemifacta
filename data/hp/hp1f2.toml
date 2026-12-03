@@ -1,0 +1,105 @@
+# HP1f-2a: model constants of the air separation (docs/process/HP1f-2.md,
+# coordinator's decisions of 2026-12-03). The critical constants of nitrogen,
+# oxygen and argon, their ideal-gas thermochemistry and dry air come from the
+# ledger (HP1b); the measured liquid-vapour equilibria that check the model
+# are ledger properties "airsep.*" (data/ledger/hp1f2.toml). Classes:
+# [calibrated] fitted to stated historical points only, [provisional] chosen
+# without a source that fixes the value, [simplification] a stated
+# simplification, [range] model range.
+schema_version = 1
+
+[equilibrium]
+# [calibrated] Peng-Robinson interaction coefficient of nitrogen with oxygen,
+# fitted to the -198.68 and -163.08 C isotherms of ICT vol. III p.352 (the
+# test `interaction_coefficient_is_the_fit` repeats the fit). The argon pairs
+# are 0 and are checked, not fitted.
+kij_nitrogen_oxygen = -0.0029
+fit_isotherms_c = [-198.68, -163.08]
+# [range] liquid-vapour solutions: temperature, pressure, and the reduced
+# temperature of nitrogen below which the equilibrium is solved.
+minimum_temperature_k = 60.0
+maximum_pressure_pa = 2026500.0
+maximum_nitrogen_reduced_temperature = 0.97
+
+[cold_box]
+# [provisional] The warm end of the counterflow exchangers cannot be closer
+# than this; the actual warm-end approach follows from the cold balance.
+minimum_warm_approach_k = 2.0
+# [range] the largest warm-end approach the plant holds its cold with.
+maximum_warm_approach_k = 12.0
+# [provisional] Heat leaking into the cold part, J per mol of air at the
+# reference flow, and how it falls with the flow (the surface grows slower
+# than the volume): leak per mol = reference * (reference_flow / flow)^(1/3).
+leak_reference_j_per_mol = 30.0
+leak_reference_flow_mol_s = 1.239
+leak_flow_exponent = 0.3333333333333333
+# [provisional] The cold end of the high-pressure stream stays this far above
+# the boiling return stream of the separator.
+cold_end_approach_k = 2.0
+# [range] flow of air, mol/s (1 to 5000 m3/h at 0 C and 1 atm).
+minimum_flow_mol_s = 0.0124
+maximum_flow_mol_s = 62.0
+# [simplification] the pinch check cuts the exchanger into this many steps.
+profile_steps = 120
+
+[expander]
+# [provisional] Claude's engine: isentropic efficiency, the share of its work
+# the plant gets back (the rest goes to a brake) and the range of the share of
+# the air it takes.
+isentropic_efficiency = 0.75
+work_recovery = 0.0
+minimum_fraction = 0.05
+maximum_fraction = 0.8
+# [range] the temperature the air enters the engine.
+minimum_inlet_k = 120.0
+maximum_inlet_k = 260.0
+
+[pretreatment]
+# [provisional] Ammonia refrigeration before the cold part (Greenwood p.82):
+# the air is cooled to this temperature, its water frozen or condensed out
+# [simplification: all water removed], at a coefficient of performance.
+precool_k = 243.15
+refrigeration_cop = 2.0
+# Carbon dioxide taken by caustic soda: 2 NaOH + CO2 -> Na2CO3 + H2O.
+caustic_mol_per_co2 = 2.0
+
+[column]
+# [range] stages of an equilibrium column.
+minimum_stages = 3
+maximum_stages = 80
+# [provisional] pressures of the columns, Pa: the single column and the
+# double column's two (Greenwood p.86: lower column about 4 atm).
+single_pressure_pa = 131722.5
+lower_pressure_pa = 506625.0
+upper_pressure_pa = 131722.5
+# [range] pressures the columns are solved at.
+minimum_pressure_pa = 101325.0
+maximum_lower_pressure_pa = 810600.0
+# [provisional] The lower column's condenser must be hotter than the upper
+# column's bottom by at least this many kelvin.
+minimum_condenser_approach_k = 0.5
+# [provisional] the share of the lower column's overhead liquid sent back as
+# its reflux; the rest goes to the upper column's top.
+lower_reflux_fraction = 0.55
+# [provisional] boil-up of the single column, mol per mol of air.
+single_boil_up = 0.80
+# Convergence of the stage-by-stage solution.
+tolerance = 1.0e-9
+maximum_iterations = 4000
+
+[timing]
+# Seconds of the bench's operations (RT1): a liquefier run, a still run and a
+# separation run.
+liquefy_s = 5400.0
+distill_s = 3600.0
+separate_s = 7200.0
+
+[bench]
+# The bench's Dewar and caustic tower.
+dewar_l = 5.0
+caustic_soda_kg = 2.0
+# [range] mol of air taken by one run.
+maximum_air_mol = 400.0
+# [provisional] liquid air, 0.87 kg/L over 28.96 g/mol.
+liquid_mol_per_l = 30.0
+still_steps = 40
