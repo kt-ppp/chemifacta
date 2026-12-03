@@ -66,6 +66,10 @@ const MAIN_ACTIONS: [&str; 18] = [
 /// high-pressure bench's, so the research notebook never takes a run on one
 /// bench for the same sample as a run on the other.
 const COAL_SERIAL_BASE: u64 = 1 << 40;
+/// HP1f-2.2: the air separation bench's and the coke-oven gas bench's are
+/// numbered from their own, so no two benches share an experiment ID.
+const AIR_SERIAL_BASE: u64 = 2 << 40;
+const COKE_OVEN_SERIAL_BASE: u64 = 3 << 40;
 
 /// The steps one requested work added, and the key of its name.
 #[derive(Clone, Serialize, Deserialize)]
@@ -1007,7 +1011,11 @@ fn lab_of<'a>(file: &mut HighPressureFile, live: &'a mut Option<Lab>) -> Result<
         let lab = match &file.experiment {
             Some(r) => Lab::replay(r).map_err(reason)?,
             None => {
-                let from = if file.coal || file.air || file.coke_oven {
+                let from = if file.coke_oven {
+                    file.serial.max(COKE_OVEN_SERIAL_BASE)
+                } else if file.air {
+                    file.serial.max(AIR_SERIAL_BASE)
+                } else if file.coal {
                     file.serial.max(COAL_SERIAL_BASE)
                 } else {
                     file.serial

@@ -30,6 +30,10 @@ var high_pressure: RefCounted
 ## HP1f-1.2: the coal gas bench (a HighPressureSession of its own). Saved only
 ## once its bench is made, so a save without one stays as it was.
 var coal_gas: RefCounted
+## HP1f-2.2: the air separation bench and the coke-oven gas bench (each a
+## HighPressureSession of its own), saved likewise only once made.
+var air_separation: RefCounted
+var coke_oven_gas: RefCounted
 ## POLY1b-2: the polymer screen's rubber bench.
 var rubber: RefCounted
 ## POLY1c-3: the polymer screen's resin bench.
@@ -152,6 +156,20 @@ func ensure_coal_gas() -> RefCounted:
 	return coal_gas
 
 
+func ensure_air_separation() -> RefCounted:
+	ensure_sessions()
+	if air_separation == null:
+		air_separation = ClassDB.instantiate("HighPressureSession")
+	return air_separation
+
+
+func ensure_coke_oven_gas() -> RefCounted:
+	ensure_sessions()
+	if coke_oven_gas == null:
+		coke_oven_gas = ClassDB.instantiate("HighPressureSession")
+	return coke_oven_gas
+
+
 func ensure_nitric() -> RefCounted:
 	ensure_sessions()
 	if nitric == null:
@@ -205,6 +223,8 @@ func start_challenge(seed: int = 12345) -> Dictionary:
 	dyeing = null
 	high_pressure = null
 	coal_gas = null
+	air_separation = null
+	coke_oven_gas = null
 	rubber = null
 	resin = null
 	nitric = null
@@ -237,6 +257,8 @@ func start_free() -> void:
 	dyeing = null
 	high_pressure = null
 	coal_gas = null
+	air_separation = null
+	coke_oven_gas = null
 	rubber = null
 	resin = null
 	nitric = null
@@ -395,6 +417,13 @@ func save_workspace(path: String = SAVE_PATH) -> Dictionary:
 		if coal_gas_json.is_empty() or coal_gas_json.to_utf8_buffer().size() > 8 * 1024 * 1024:
 			return failure(tr("notebook_workspace.save_workspace.error_2"), "notebook_workspace.save_workspace.error_2")
 		fields["coal_gas_json"] = coal_gas_json
+	for bench: Array in [[air_separation, "air_separation_json"], [coke_oven_gas, "coke_oven_gas_json"]]:
+		var session: RefCounted = bench[0]
+		if session != null and session.get_state().get("bench") != null:
+			var bench_json: String = session.export_json()
+			if bench_json.is_empty() or bench_json.to_utf8_buffer().size() > 8 * 1024 * 1024:
+				return failure(tr("notebook_workspace.save_workspace.error_2"), "notebook_workspace.save_workspace.error_2")
+			fields[bench[1]] = bench_json
 	var payload := JSON.stringify(fields)
 	if payload.to_utf8_buffer().size() > MAX_BYTES:
 		return failure(tr("notebook_workspace.save_workspace.error_2"), "notebook_workspace.save_workspace.error_2")
@@ -581,6 +610,15 @@ func load_workspace(path: String = SAVE_PATH) -> Dictionary:
 		candidate_coal_gas = ClassDB.instantiate("HighPressureSession")
 		var coal_gas_restored: Dictionary = candidate_coal_gas.restore_json(payload.coal_gas_json, candidate_note)
 		if not coal_gas_restored.get("ok", false): return coal_gas_restored
+	# HP1f-2.2: a save without an air separation or coke-oven gas bench has none.
+	var candidate_benches := {}
+	for field: String in ["air_separation_json", "coke_oven_gas_json"]:
+		if not payload.has(field): continue
+		if not payload[field] is String: return failure(tr("notebook_workspace.load_workspace.error_16"), "notebook_workspace.load_workspace.error_16")
+		var restored_bench: RefCounted = ClassDB.instantiate("HighPressureSession")
+		var bench_restored: Dictionary = restored_bench.restore_json(payload[field], candidate_note)
+		if not bench_restored.get("ok", false): return bench_restored
+		candidate_benches[field] = restored_bench
 	var candidate_rubber: RefCounted = ClassDB.instantiate("RubberLabSession")
 	if payload.has("rubber_json"):
 		if not payload.rubber_json is String: return failure(tr("notebook_workspace.load_workspace.error_16"), "notebook_workspace.load_workspace.error_16")
@@ -630,6 +668,8 @@ func load_workspace(path: String = SAVE_PATH) -> Dictionary:
 	dyeing = candidate_dyeing
 	high_pressure = candidate_high_pressure
 	coal_gas = candidate_coal_gas
+	air_separation = candidate_benches.get("air_separation_json")
+	coke_oven_gas = candidate_benches.get("coke_oven_gas_json")
 	rubber = candidate_rubber
 	resin = candidate_resin
 	nitric = candidate_nitric

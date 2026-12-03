@@ -924,7 +924,7 @@ func hills_works() -> void:
 	check(dispose_liquor != null and not dispose_liquor.disabled and dispose_liquor.text == tr("works.ovens.dispose_liquor") % Bar.grouped(str(int(read.liquor_disposal_silver))), "MET1d-1/ACID2d-2 liquor disposal button with cost")
 	await capture(dispose_tar, "met1d1-ovens.png")
 	# The warehouse: the works' items and the two seams of the coal.
-	for item in ["wood", "charcoal", "coke", "tar", "ammonia_liquor"]:
+	for item in ["wood_conifer", "charcoal", "coke", "tar", "ammonia_liquor"]:
 		check(inventory.find_child("WarehouseWorks_" + item, true, false) != null, "MET1d-1 warehouse row " + item)
 	check(_text_of(inventory, "WarehouseWorks_wood_conifer").begins_with(tr("works.item.wood_conifer") + "  ") and _text_of(inventory, "WarehouseWorks_ammonia_liquor").begins_with(tr("works.item.liquor") + "  "), "MET1d-1 the items' names")
 	check(_text_of(inventory, "WarehouseLot_mine_%d_main" % mine_id).begins_with(tr("works.seam.main") + "  ") and _text_of(inventory, "WarehouseLot_mine_%d_pyritic_bench" % mine_id).begins_with(tr("works.seam.pyritic_bench") + "  "), "MET1d-1 the two coal seams by name")

@@ -1176,6 +1176,13 @@ static func operation_text(operation: Variant) -> String:
 		"CoalRegenerateLiquor": return str(TranslationServer.translate("hp_panel.op.regenerate"))
 		"CoalAnalyseGas": return str(TranslationServer.translate("hp_panel.op.analyse"))
 		"CoalMeasureCarbonMonoxide": return str(TranslationServer.translate("hp_panel.op.coal_trace"))
+		# HP1f-2.2 「空気の分離」「コークス炉ガス」: the tabs' operations.
+		"AirLiquefy": return str(TranslationServer.translate("hp_panel.op.air_liquefy"))
+		"AirBoilOff": return str(TranslationServer.translate("hp_panel.op.air_boil_off"))
+		"AirRunPlant": return str(TranslationServer.translate("hp_panel.op.air_plant"))
+		"CokeWaterWash": return str(TranslationServer.translate("hp_panel.op.coke_water_wash"))
+		"CokeAmmoniaWash": return str(TranslationServer.translate("hp_panel.op.coke_ammonia_wash"))
+		"CokeSeparate": return str(TranslationServer.translate("hp_panel.op.coke_separate"))
 		# POLY1b-2 「高分子の実験」のゴム: the screen's operations.
 		"PourRubber": return str(TranslationServer.translate("rubber_panel.op.pour"))
 		"WeighRubber": return str(TranslationServer.translate("organic_panel.weigh"))
@@ -1803,7 +1810,8 @@ static func vessel_name(id: String) -> String:
 ## script is loaded at run time (it preloads this one).
 static func high_pressure_vessel(id: String) -> String:
 	# HP1f-1.2: and the coal gas bench's ("cg-..." and its "coal-..." places).
-	if not (id.begins_with("hp-") or id.begins_with("cg-") or id.begins_with("coal-")): return ""
+	# HP1f-2.2: and the air separation's and the coke-oven gas bench's places and stocks.
+	if not (id.begins_with("hp-") or id.begins_with("cg-") or id.begins_with("coal-") or id.begins_with("air-") or id.begins_with("coke-")): return ""
 	var screen: GDScript = load("res://scripts/high_pressure_panel.gd")
 	var place: String = screen.place_name(id)
 	return place if not place.is_empty() else str(screen.id_name(id))
