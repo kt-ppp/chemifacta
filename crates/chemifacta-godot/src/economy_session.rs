@@ -34,6 +34,7 @@ pub(crate) mod petroleum_works;
 pub(crate) mod purification;
 pub(crate) mod regions;
 pub(crate) mod research;
+pub(crate) mod resin_works;
 pub(crate) mod rubber_works;
 pub(crate) mod salt;
 pub(crate) mod transport;

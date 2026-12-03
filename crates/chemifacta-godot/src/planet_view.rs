@@ -104,7 +104,21 @@ pub(crate) fn cargo_label(planet: Option<&World>, cargo: &str) -> String {
     // POLY1e & ACID2e: rubber works items and explosives use their warehouse names.
     if matches!(
         cargo,
-        "crude_rubber" | "rubber_goods" | "ebonite" | "black_powder" | "dynamite"
+        "crude_rubber"
+            | "rubber_goods"
+            | "ebonite"
+            | "black_powder"
+            | "dynamite"
+            | "methanol"
+            | "acetic_acid"
+            | "wood_tar"
+            | "formalin"
+            | "phenol"
+            | "phenolic_resin"
+            | "skim_milk"
+            | "casein_plastic"
+            | "wood_broadleaf"
+            | "wood_conifer"
     ) {
         return crate::translation::lookup(&format!("works.item.{cargo}"));
     }

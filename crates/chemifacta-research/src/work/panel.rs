@@ -300,7 +300,7 @@ pub(super) fn record_method(panel: &str, ops: &[&Operation], details: &[String])
         return rubber_method(ops);
     }
     if panel == "resin" {
-        return None;
+        return resin_method(ops);
     }
     if panel == "nitric" {
         return nitric_method(ops, details);
@@ -585,6 +585,39 @@ fn coal_gas_method(ops: &[&Operation], details: &[String]) -> Option<String> {
         Operation::CoalScrubGas { .. } => Some(saved::COAL_SCRUB.to_owned()),
         Operation::CoalCopperWash { .. } => Some(saved::COAL_COPPER.to_owned()),
         _ => None,
+    })
+}
+
+/// POLY1c-3: the stored method of a resin record: the cure's temperature or
+/// the condensation's catalyst; `None` (the work's name) for the rest, also
+/// when the record holds two different settings.
+fn resin_method(ops: &[&Operation]) -> Option<String> {
+    use crate::saved;
+    use chemifacta_core::resin::PfCatalyst;
+    let mut condensed: Vec<PfCatalyst> = Vec::new();
+    let mut cured: Vec<String> = Vec::new();
+    for op in ops {
+        match op {
+            Operation::CondensePhenolicResin { catalyst, .. } => condensed.push(*catalyst),
+            Operation::CurePhenolicResin { temperature_k, .. } => {
+                cured.push(format!("{:.0}", temperature_k - 273.15));
+            }
+            _ => {}
+        }
+    }
+    if let Some(first) = cured.first() {
+        return cured
+            .iter()
+            .all(|c| c == first)
+            .then(|| saved::resin_cure(first));
+    }
+    let first = condensed.first()?;
+    condensed.iter().all(|c| c == first).then(|| {
+        match first {
+            PfCatalyst::Base => saved::RESIN_CONDENSE_AMMONIA,
+            PfCatalyst::Acid => saved::RESIN_CONDENSE_ACID,
+        }
+        .to_owned()
     })
 }
 

@@ -259,6 +259,18 @@ pub fn rubber_cure(temperature_c: &str, minutes: &str) -> String {
     )
 }
 
+/// POLY1c-3 (pet1-petroleum-polymers.md 「樹脂の縮合（%s）」「樹脂の硬化（%s）」):
+/// the resin bench's two methods that carry a setting. The condensation names
+/// its catalyst (the parameter's content is the worker's choice, reported);
+/// the cure its whole ℃. The other works are named by their action.
+pub const RESIN_CONDENSE_AMMONIA: &str = "樹脂の縮合（アンモニア）";
+pub const RESIN_CONDENSE_ACID: &str = "樹脂の縮合（酸）";
+pub const RESIN_CURE: &str = "樹脂の硬化（{temperature} ℃）";
+
+pub fn resin_cure(temperature_c: &str) -> String {
+    chemifacta_core::saved_text::fill(RESIN_CURE, &[("temperature", temperature_c)])
+}
+
 /// HP1e-3: the nitric acid bench's record methods. The titration's and the
 /// hydrometer's originals are the evidence rationales too.
 pub const NITRIC_RETORT: &str = "硝酸の蒸留（{temperature} ℃）";

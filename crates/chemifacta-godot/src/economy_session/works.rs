@@ -268,6 +268,9 @@ fn ware_arg(ware: &GString) -> Result<chemifacta_economy::Ware, MineRefusal> {
         // POLY1e.
         "rubber_goods" => Ok(chemifacta_economy::Ware::RubberGoods),
         "ebonite" => Ok(chemifacta_economy::Ware::Ebonite),
+        // POLY1c-3.
+        "phenolic_resin" => Ok(chemifacta_economy::Ware::PhenolicResin),
+        "casein_plastic" => Ok(chemifacta_economy::Ware::CaseinPlastic),
         _ => Err(MineRefusal::Other(Refusal::from(err("ware")))),
     }
 }
@@ -370,6 +373,7 @@ pub(super) fn quote_view(q: &WorksQuote, n: RegionNumber) -> Value {
     super::nitric_works::quote_extras(&mut v, q);
     super::petroleum_works::quote_extras(&mut v, q);
     super::rubber_works::quote_extras(&mut v, q);
+    super::resin_works::quote_extras(&mut v, q);
     super::explosives::quote_extras(&mut v, q);
     v
 }
@@ -494,6 +498,7 @@ fn record_view(w: &Works) -> Value {
     super::petroleum_works::record_extras(&mut v, w);
     super::dyestuff_works::record_extras(&mut v, w);
     super::rubber_works::record_extras(&mut v, w);
+    super::resin_works::record_extras(&mut v, w);
     v
 }
 pub(super) fn works_view(
@@ -631,6 +636,7 @@ pub(super) fn works_view(
     super::nitric_works::state_extras(&mut v, w, industry.nitric_gauze_silver(w.id).ok());
     super::petroleum_works::state_extras(&mut v, w, industry);
     super::rubber_works::state_extras(&mut v, w);
+    super::resin_works::state_extras(&mut v, w);
     super::explosives::state_extras(&mut v, w, industry);
     if w.kind == WorksKind::CharcoalKiln {
         v["temperatures"] = json!(
@@ -711,6 +717,8 @@ impl EconomySession {
                 "dyestuff_limits": super::dyestuff_works::limits(),
                 // POLY1e.
                 "rubber_limits": super::rubber_works::limits(),
+                // POLY1c-3.
+                "resin_limits": super::resin_works::limits(),
                 // ACID2e.
                 "explosive_limits": super::explosives::limits(),
                 "explosive_orders": super::explosives::orders_view(state.industry()),
@@ -1168,11 +1176,22 @@ impl EconomySession {
             // the markets (added here: the macro above is at its limit).
             view["rubber_limits"] = super::rubber_works::limits();
             view["rubber_import"] = super::rubber_works::import_view(&planet, n);
+            // POLY1c-3: the six resin works' sizes, the milk order, the markets.
+            view["resin_limits"] = super::resin_works::limits();
+            view["milk_order"] = super::resin_works::milk_view(&planet, n);
             view["explosive_limits"] = super::explosives::limits();
             view["explosive_orders"] = super::explosives::orders_view(industry);
             for (key, ware) in [
                 ("rubber_goods_market", chemifacta_economy::Ware::RubberGoods),
                 ("ebonite_market", chemifacta_economy::Ware::Ebonite),
+                (
+                    "phenolic_resin_market",
+                    chemifacta_economy::Ware::PhenolicResin,
+                ),
+                (
+                    "casein_plastic_market",
+                    chemifacta_economy::Ware::CaseinPlastic,
+                ),
             ] {
                 view[key] = json!(ware_view(planet.economy(), ware, n));
             }
