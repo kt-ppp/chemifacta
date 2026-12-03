@@ -658,9 +658,9 @@ fn lineage_is_deterministic_and_renumbers_containers() {
 #[test]
 fn every_instrument_is_in_the_table() {
     use chemifacta_lab::{
-        ammonia_recovery as ammonia, chlor_alkali, coal_gas, dyeing, electro, fertilizer, glass,
-        high_pressure, lime, metallurgy, nitric, organic, petroleum, preheater, resin, rubber,
-        salt_lake, soap, sulfuric_acid as acid,
+        ammonia_recovery as ammonia, chlor_alkali, coal_gas, copper_refining, dyeing, electro,
+        fertilizer, glass, high_pressure, lime, metallurgy, nitric, organic, petroleum, preheater,
+        resin, rubber, salt_lake, soap, sulfuric_acid as acid,
     };
     let labs = [
         acid::sulfuric_lab(1).unwrap().record(),
@@ -671,6 +671,7 @@ fn every_instrument_is_in_the_table() {
         preheater::standard_sample_lab(1).unwrap().record(),
         chlor_alkali::chlor_alkali_lab(1).unwrap().record(),
         coal_gas::coal_gas_lab(1).unwrap().record(),
+        copper_refining::copper_refining_lab(1).unwrap().record(),
         dyeing::dyeing_lab(1).unwrap().record(),
         electro::electro_lab(1).unwrap().record(),
         electro::panel_lab(1).unwrap().record(),

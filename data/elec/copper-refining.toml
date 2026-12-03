@@ -1,0 +1,175 @@
+# ELEC3b provisional and historical settings of the copper refining cell (2026-12-04).
+# Nothing here is a measured property of the model. Entries marked [historical] are read
+# from Ulke, "Modern Electrolytic Copper Refining" (1903); everything else is [provisional]:
+# a value chosen for the model, with the reason given. The electrode kinetics, the
+# conductivity and the 298.15 K thermochemistry are the ELEC1b ones
+# (data/elec/electro.toml, phreeqc-conductivity.toml, data/ledger/elec1b.toml) and are not
+# changed here. See docs/process/ELEC3b.md.
+schema_version = 1
+classification = "provisional"
+
+[validity]
+# Bath temperature range of the bench [provisional]: 20-70 C. Practice 40-50 C [historical, Ulke pp.25, 51].
+minimum_k = 293.15
+maximum_k = 343.15
+# Current density range of the refining cell [historical]: 2 to 45 A/ft2 (Ulke p.51) = 21.5 to 484 A/m2.
+minimum_current_density_a_per_m2 = 20.0
+maximum_current_density_a_per_m2 = 500.0
+# One substep of the integration [provisional], s.
+max_substep_s = 600.0
+# Longest single run [provisional]: 14 days (a cathode stays 7 days at Raritan, Ulke p.69), s.
+max_run_s = 1209600.0
+# Stirred (air-lift circulated) bath, as in the refineries [historical, Ulke p.29].
+stirred = true
+
+[anode]
+# Cuprous share of the copper that dissolves at the anode (Wohlwill: the Cu+ disproportionates into
+# Cu2+ and a red copper powder). Only the direction is historical: the share falls as the current
+# density rises and grows with the acidity (Ulke p.21). The size is [provisional] and is not fitted:
+# Hamburg recovered about 2 % of the anode copper a year as bluestone at 2-4 A/ft2 (Ulke p.23), which
+# is a loose upper bound on the powder, taken as x/2 = 0.02 at 3 A/ft2 (32.3 A/m2).
+cuprous_share_reference = 0.04
+cuprous_reference_current_density_a_per_m2 = 32.3
+cuprous_reference_acid_g_per_l = 70.0
+cuprous_current_exponent = 0.5
+cuprous_acid_exponent = 0.5
+cuprous_share_maximum = 0.5
+# Slime film on the anode [provisional]: the share of the slime that clings, the film's bulk density and
+# its specific resistance (bath resistivity / porosity^1.5 with porosity 0.3, a rough estimate).
+film_adherent_share = 0.5
+film_bulk_density_kg_per_m3 = 2000.0
+film_resistivity_ohm_m = 0.12
+# Contact and conductor resistance of the bench cell [provisional], ohm m2.
+contact_resistance_ohm_m2 = 1.0e-4
+
+[codeposition]
+# Only the order of the effects is historical (Ulke pp.18-19, 29): arsenic and silver reach the cathode
+# when the bath is neutral or short of copper, antimony and iron when it is short of copper, and slime
+# is carried onto the cathode mechanically at high current densities and in a cloudy bath. The numbers
+# are [provisional] and not fitted.
+# Free acid (g H2SO4 per L) at which the "neutral bath" fault is half on.
+neutral_acid_half_g_per_l = 10.0
+# Copper (g/L) at which the "short of copper" fault is half on (iron sprouts below 2 g/L, Ulke p.19).
+starved_copper_half_g_per_l = 5.0
+# Share of the cathode current that goes to the metal at full fault and at its half concentration.
+arsenic_share_at_full_fault = 0.30
+arsenic_half_g_per_l = 1.0
+iron_share_at_full_fault = 0.30
+iron_half_g_per_l = 2.0
+# Silver dissolves from the anode and is thrown down on the cathode when the bath is neutral and has
+# no chloride; hydrochloric acid or salt in the bath prevents it (Ulke p.18).
+silver_dissolving_share_at_full_fault = 0.5
+chloride_protection_half_mol_per_kgw = 2.0e-4
+# Mechanical carry-over: kg of slime on the cathode per kg of copper deposited
+# = coefficient * (j / j_ref)^exponent * (suspended slime kg / bath kg).
+mechanical_coefficient = 10.0
+mechanical_reference_current_density_a_per_m2 = 107.64
+mechanical_exponent = 2.0
+suspended_slime_share = 0.05
+mechanical_maximum_share_of_suspended = 0.5
+
+[slime]
+# Slow chemical changes of the slime in the acid bath [provisional, first order, per hour at the
+# reference acidity, scaled with the acidity]: Cu2O + 2H+ -> Cu + Cu2+ + H2O (Ulke p.18, "Kiliani"),
+# Cu + 1/2 O2 + 2H+ -> Cu2+ + H2O (the powder dissolves in air, Ulke p.22), As2O3 + 3H2O -> 2 H3AsO3 (p.18).
+reference_acid_g_per_l = 70.0
+cuprous_oxide_per_h = 0.02
+copper_powder_per_h = 0.01
+arsenic_trioxide_per_h = 0.01
+
+[bench]
+# The bench cell [provisional]: one anode plate and one cathode sheet facing each other.
+electrode_area_m2 = 0.01
+default_gap_m = 0.04
+minimum_gap_m = 0.01
+maximum_gap_m = 0.10
+max_current_a = 5.0
+# Stocks, kg.
+water_kg = 4.0
+chalcanthite_kg = 0.6
+oil_of_vitriol_kg = 0.2
+hydrochloric_acid_kg = 0.2
+starter_sheet_kg = 0.02
+anode_plate_kg = 0.2
+# Oil of vitriol, 66 deg Be: 93.2 % H2SO4 by mass (Ulke pp.48-49 name it as 66 Be).
+oil_of_vitriol_h2so4_mass_fraction = 0.932
+# Hydrochloric acid of the bench, mol/L equivalent: 1 mol HCl per kg of water.
+hydrochloric_acid_mol_per_kgw = 1.0
+
+[anodes]
+# Crude copper anodes, mass fractions of the species; copper is the balance. [historical] bases:
+#  fire_refined: the better fire-refined blister of Kalakent (Ulke p.145): Ag+Au 0.06-0.08 %, Pb 0.027 %,
+#                As 0.038 %, Sb 0.060 %, Ni+Co 0.031 %, Fe 0.009 %.
+#  blister:      Kalakent cement-copper anodes (Ulke p.132: Ag 0.4-1 %, O 0.2-1 %, Fe 0.02-0.7 %, As 0.8 %,
+#                Pb 0.05 %) with the gold of Raritan (3-4 oz/t, p.86).
+#  nickeliferous: the anodes of Ulke's Sault Ste. Marie design (p.148: 88 % Cu, 8.8 % Ni, 22.13 oz Ag/t).
+# The oxygen is carried as Cu2O and the share of arsenic and antimony that is oxidised is [provisional]:
+# Ulke (p.26) says most of them are oxidised in the converter and reach the slime as insulators.
+[anodes.fire_refined]
+cu2o = 0.0020
+ag = 0.0007
+au = 0.000001
+ni = 0.00031
+fe = 0.00009
+pb = 0.00027
+as_metal = 0.000076
+as2o3 = 0.000304
+sb_metal = 0.00012
+sb2o3 = 0.00048
+
+[anodes.blister]
+cu2o = 0.0100
+ag = 0.0100
+au = 0.00012
+ni = 0.0005
+fe = 0.0030
+pb = 0.0005
+as_metal = 0.0016
+as2o3 = 0.0064
+sb_metal = 0.0002
+sb2o3 = 0.0008
+
+[anodes.nickeliferous]
+cu2o = 0.0050
+ag = 0.00076
+au = 0.0
+ni = 0.088
+fe = 0.0010
+pb = 0.0005
+as_metal = 0.0004
+as2o3 = 0.0016
+sb_metal = 0.0
+sb2o3 = 0.0
+
+[assay]
+# Resolution and random half width of each analysis [provisional; wet methods of the time].
+# Mass fractions of a solid sample.
+solid_resolution = 1.0e-6
+solid_half_width_copper = 5.0e-4
+solid_half_width_silver = 2.0e-5
+solid_half_width_gold = 2.0e-6
+solid_half_width_arsenic = 2.0e-5
+solid_half_width_antimony = 3.0e-5
+solid_half_width_nickel = 3.0e-5
+solid_half_width_iron = 3.0e-5
+solid_half_width_lead = 3.0e-5
+# Bath analyses, kg/m3 (= g/L).
+bath_resolution = 0.01
+bath_half_width_copper = 0.3
+bath_half_width_acid = 0.5
+bath_half_width_arsenic = 0.05
+bath_half_width_nickel = 0.1
+bath_half_width_iron = 0.1
+bath_half_width_chloride = 0.01
+# Sample mass of an analysis, kg [provisional].
+minimum_sample_kg = 0.001
+maximum_sample_kg = 0.05
+
+[timing]
+# RT1 durations of the bench operations [provisional], s.
+prepare_bath_s = 900.0
+assemble_s = 900.0
+heat_s = 1800.0
+collect_slime_s = 900.0
+assay_bath_s = 1800.0
+assay_solid_s = 7200.0

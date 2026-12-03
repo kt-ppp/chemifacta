@@ -16,7 +16,7 @@ use super::{Result, error, materials, time};
 use crate::require;
 
 /// Panels whose sessions can be deferred (their export JSON is opaque here).
-pub const PANELS: [&str; 20] = [
+pub const PANELS: [&str; 21] = [
     "recovery",
     "preheater",
     "sulfuric",
@@ -27,6 +27,7 @@ pub const PANELS: [&str; 20] = [
     "elec",
     "organic",
     "chlor-alkali",
+    "copper-refining",
     "dyeing",
     "high-pressure",
     "rubber",
@@ -293,6 +294,9 @@ pub(super) fn record_method(panel: &str, ops: &[&Operation], details: &[String])
     if panel == "chlor-alkali" {
         return salt_method(ops, details.first().map(String::as_str));
     }
+    if panel == "copper-refining" {
+        return copper_refining_method(ops);
+    }
     if panel == "high-pressure" {
         return high_pressure_method(ops, details);
     }
@@ -509,6 +513,19 @@ fn elec_method(ops: &[&Operation]) -> Option<String> {
         Operation::ElectrolyzeWithPowerSupply { .. } => Some(saved::elec_electrolysis("supply")),
         Operation::WeighElectroElectrode { .. } => Some(saved::ELEC_WEIGH.to_owned()),
         Operation::MeasureElectroGasVolume { .. } => Some(saved::ELEC_GAS_VOLUME.to_owned()),
+        _ => None,
+    })
+}
+
+/// ELEC3b: the stored method of a copper refining record: its first run, bath
+/// analysis or solid analysis; `None` (the work's name) for making a bath,
+/// assembling, weighing, looking or taking apart only.
+fn copper_refining_method(ops: &[&Operation]) -> Option<String> {
+    use crate::saved;
+    ops.iter().find_map(|op| match op {
+        Operation::RunRefiningCell { .. } => Some(saved::COPPER_REFINING.to_owned()),
+        Operation::AssayRefiningBath { .. } => Some(saved::COPPER_BATH_ASSAY.to_owned()),
+        Operation::AssayRefiningSolid { .. } => Some(saved::COPPER_SOLID_ASSAY.to_owned()),
         _ => None,
     })
 }

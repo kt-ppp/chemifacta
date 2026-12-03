@@ -1290,6 +1290,44 @@ pub enum Operation {
         lot: String,
         sample_kg: f64,
     },
+    /// ELEC3b: make a refining bath from stocks (water, copper sulphate
+    /// crystals, oil of vitriol, dilute hydrochloric acid), each as
+    /// `(stock, kg)`.
+    PrepareRefiningBath {
+        parts: Vec<(String, f64)>,
+        into: String,
+    },
+    /// ELEC3b: charge a copper refining cell with a crude copper anode, a
+    /// starter sheet and a bath; `gap_m` is the distance between the plates.
+    AssembleRefiningCell {
+        cell: String,
+        anode: String,
+        anode_kg: f64,
+        cathode: String,
+        cathode_kg: f64,
+        bath: String,
+        bath_kg: f64,
+        gap_m: f64,
+    },
+    /// ELEC3b: pass current from the bench supply through the refining cell
+    /// held at a temperature.
+    RunRefiningCell {
+        cell: String,
+        current_a: f64,
+        duration_s: f64,
+        temperature_k: f64,
+    },
+    /// ELEC3b: analyse a bath sample for copper, free acid, arsenic, nickel,
+    /// iron and chloride.
+    AssayRefiningBath {
+        lot: String,
+        sample_kg: f64,
+    },
+    /// ELEC3b: analyse a solid sample (anode, cathode or slime).
+    AssayRefiningSolid {
+        lot: String,
+        sample_kg: f64,
+    },
     /// HP1b: wash (cool) gas with water from a water stock.
     HpWashGas {
         gas: String,

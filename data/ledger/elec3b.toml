@@ -1,0 +1,133 @@
+# ELEC3b ledger records (2026-12-04): electrolytic copper refining.
+# The species of the crude copper anode, the slime and the bath that are not already in the ledger.
+# Thermochemistry of these species is not used by the model (docs/process/ELEC3b.md, section 3.6).
+schema_version = 1
+
+[[records]]
+id = "substance.arsenic_trioxide"
+name = "arsenic(III) oxide"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+formula = "As2O3"
+phase = "s"
+description = "Arsenic(III) oxide As2O3(s): the oxidised arsenic of a crude copper anode, an insulator that passes to the slime (Ulke 1903, p.26)."
+components = []
+
+[[records]]
+id = "substance.antimony_trioxide"
+name = "antimony(III) oxide"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+formula = "Sb2O3"
+phase = "s"
+description = "Antimony(III) oxide Sb2O3(s): stands for the oxide and basic sulphate of antimony of the anode and the slime (CHEMIFACTA simplification, ELEC3b)."
+components = []
+
+[[records]]
+id = "aqueous.ni_2plus"
+name = "nickel ion"
+aliases = []
+kind = "ion"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+formula = "Ni^2+"
+phase = "aq"
+description = "Nickel(II) ion Ni^2+(aq): nickel of the anode stays in the bath (Ulke 1903, pp.31, 53)."
+components = []
+
+[[records]]
+id = "aqueous.arsenious_acid"
+name = "arsenious acid"
+aliases = []
+kind = "molecule"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+formula = "H3AsO3"
+phase = "aq"
+description = "Arsenious acid H3AsO3(aq): metallic arsenic of the anode dissolves as arsenious acid (Ulke 1903, p.18)."
+components = []
+
+[[records]]
+id = "material.crude_copper_anode"
+name = "crude copper anode"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "A cast plate of blister or fire-refined copper with oxygen, silver, gold and base metals (ELEC3b)."
+components = ["substance.copper", "substance.cuprite", "element.ag", "element.au", "element.ni", "substance.iron", "substance.lead", "element.as", "substance.arsenic_trioxide", "element.sb", "substance.antimony_trioxide"]
+
+[[records]]
+id = "material.copper_refining_bath"
+name = "copper refining bath"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "Copper sulphate and sulphuric acid in water, with chloride and the impurities taken from the anode (ELEC3b)."
+components = ["species.legacy_001", "species.legacy_003", "species.legacy_012", "aqueous.cu_2plus", "species.legacy_011", "aqueous.ni_2plus", "aqueous.fe_2plus", "aqueous.arsenious_acid"]
+
+[[records]]
+id = "material.anode_slime"
+name = "anode slime"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "What falls from the anode in the bath: silver, gold, oxides, lead sulphate and copper powder (ELEC3b)."
+components = ["substance.copper", "substance.cuprite", "element.ag", "element.au", "substance.lead", "substance.anglesite", "substance.arsenic_trioxide", "substance.antimony_trioxide"]
+
+[[records]]
+id = "material.copper_starter_sheet"
+name = "copper starter sheet"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "A thin sheet of electrolytic copper on which the cathode deposit grows (ELEC3b)."
+components = ["substance.copper"]
+
+[[records]]
+id = "material.oil_of_vitriol_66be"
+name = "oil of vitriol"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "Concentrated sulphuric acid, 66 degrees Baume, 93.2 % H2SO4 (ELEC3b)."
+components = ["species.legacy_047", "species.legacy_001"]
+
+[[records]]
+id = "material.dilute_hydrochloric_acid_1m"
+name = "hydrochloric acid"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "Dilute hydrochloric acid, 1 mol HCl per kg of water (ELEC3b)."
+components = ["species.legacy_003", "species.legacy_011", "species.legacy_001"]
+

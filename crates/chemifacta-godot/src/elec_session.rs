@@ -327,6 +327,8 @@ fn cell_kind(slot: &ElectroCellSlot) -> &'static str {
         ElectroCellSlot::Electrolysis(_) => "electrolysis",
         // The ELEC2b salt cell is not part of this panel's bench.
         ElectroCellSlot::Diaphragm(_) => "diaphragm",
+        // The ELEC3b refining cell is not part of this panel's bench either.
+        ElectroCellSlot::Refining(_) => "refining",
     }
 }
 
@@ -807,6 +809,10 @@ fn slice_readings(slice: &[RecordedStep], lab: &Lab) -> Value {
                             ElectroObservation::DiaphragmCell(c) => json!({"salt_cell": c}),
                             ElectroObservation::SaltLot(l) => json!({"salt_lot": l}),
                             ElectroObservation::SaltEvent(e) => json!({"salt_event": e}),
+                            // The ELEC3b refining cell is not part of this panel.
+                            ElectroObservation::RefiningCell(c) => json!({"refining_cell": c}),
+                            ElectroObservation::RefiningLot(l) => json!({"refining_lot": l}),
+                            ElectroObservation::RefiningEvent(e) => json!({"refining_event": e}),
                         };
                         let material = lab.state().lots.get(target).map(|l| l.material.clone());
                         seen.push(json!({"key": key, "target": target, "material": material, "view": view}));

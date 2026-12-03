@@ -211,6 +211,13 @@ pub const SALT_CATHOLYTE: &str = "陰極の側の液の滴定";
 pub const SALT_BLEACH: &str = "さらし粉づくり";
 pub const SALT_CHLORINE: &str = "有効塩素の測定";
 
+/// ELEC3b: the methods of the copper refining bench's records. TODO(ELEC3-2):
+/// these are placeholders; ELEC3-2 writes the stored originals (ELEC3.md,
+/// chapter 9). `{grade}` is a key (`fire_refined`, `blister`, `nickeliferous`).
+pub const COPPER_REFINING: &str = "TODO(ELEC3-2) copper refining run";
+pub const COPPER_BATH_ASSAY: &str = "TODO(ELEC3-2) copper bath assay";
+pub const COPPER_SOLID_ASSAY: &str = "TODO(ELEC3-2) copper solid assay";
+
 /// HP1c (hp1c-screens.md 研究ノート): the methods of the high-pressure
 /// bench's records, stored as these originals. `{pressure}` is whole atm
 /// (the cylinder's), `{temperature}` whole ℃ (the bed's). The gas analysis

@@ -656,6 +656,36 @@ pub enum PlayerOperation {
         lot: String,
         sample_kg: f64,
     },
+    /// ELEC3b: the copper refining bench (SI units, as the laboratory
+    /// operations).
+    PrepareRefiningBath {
+        parts: Vec<(String, f64)>,
+        into: String,
+    },
+    AssembleRefiningCell {
+        cell: String,
+        anode: String,
+        anode_kg: f64,
+        cathode: String,
+        cathode_kg: f64,
+        bath: String,
+        bath_kg: f64,
+        gap_m: f64,
+    },
+    RunRefiningCell {
+        cell: String,
+        current_a: f64,
+        duration_s: f64,
+        temperature_k: f64,
+    },
+    AssayRefiningBath {
+        lot: String,
+        sample_kg: f64,
+    },
+    AssayRefiningSolid {
+        lot: String,
+        sample_kg: f64,
+    },
     /// HP1c: the high-pressure bench (as the laboratory operations).
     HpWashGas {
         gas: String,
@@ -2278,6 +2308,48 @@ impl From<&Operation> for PlayerOperation {
                 off_gas: off_gas.clone(),
             },
             Operation::AssayAvailableChlorine { lot, sample_kg } => Self::AssayAvailableChlorine {
+                lot: lot.clone(),
+                sample_kg: *sample_kg,
+            },
+            Operation::PrepareRefiningBath { parts, into } => Self::PrepareRefiningBath {
+                parts: parts.clone(),
+                into: into.clone(),
+            },
+            Operation::AssembleRefiningCell {
+                cell,
+                anode,
+                anode_kg,
+                cathode,
+                cathode_kg,
+                bath,
+                bath_kg,
+                gap_m,
+            } => Self::AssembleRefiningCell {
+                cell: cell.clone(),
+                anode: anode.clone(),
+                anode_kg: *anode_kg,
+                cathode: cathode.clone(),
+                cathode_kg: *cathode_kg,
+                bath: bath.clone(),
+                bath_kg: *bath_kg,
+                gap_m: *gap_m,
+            },
+            Operation::RunRefiningCell {
+                cell,
+                current_a,
+                duration_s,
+                temperature_k,
+            } => Self::RunRefiningCell {
+                cell: cell.clone(),
+                current_a: *current_a,
+                duration_s: *duration_s,
+                temperature_k: *temperature_k,
+            },
+            Operation::AssayRefiningBath { lot, sample_kg } => Self::AssayRefiningBath {
+                lot: lot.clone(),
+                sample_kg: *sample_kg,
+            },
+            Operation::AssayRefiningSolid { lot, sample_kg } => Self::AssayRefiningSolid {
                 lot: lot.clone(),
                 sample_kg: *sample_kg,
             },
@@ -4310,6 +4382,48 @@ impl PlayerOperation {
                 off_gas: off_gas.clone(),
             },
             Self::AssayAvailableChlorine { lot, sample_kg } => Operation::AssayAvailableChlorine {
+                lot: lot.clone(),
+                sample_kg: *sample_kg,
+            },
+            Self::PrepareRefiningBath { parts, into } => Operation::PrepareRefiningBath {
+                parts: parts.clone(),
+                into: into.clone(),
+            },
+            Self::AssembleRefiningCell {
+                cell,
+                anode,
+                anode_kg,
+                cathode,
+                cathode_kg,
+                bath,
+                bath_kg,
+                gap_m,
+            } => Operation::AssembleRefiningCell {
+                cell: cell.clone(),
+                anode: anode.clone(),
+                anode_kg: *anode_kg,
+                cathode: cathode.clone(),
+                cathode_kg: *cathode_kg,
+                bath: bath.clone(),
+                bath_kg: *bath_kg,
+                gap_m: *gap_m,
+            },
+            Self::RunRefiningCell {
+                cell,
+                current_a,
+                duration_s,
+                temperature_k,
+            } => Operation::RunRefiningCell {
+                cell: cell.clone(),
+                current_a: *current_a,
+                duration_s: *duration_s,
+                temperature_k: *temperature_k,
+            },
+            Self::AssayRefiningBath { lot, sample_kg } => Operation::AssayRefiningBath {
+                lot: lot.clone(),
+                sample_kg: *sample_kg,
+            },
+            Self::AssayRefiningSolid { lot, sample_kg } => Operation::AssayRefiningSolid {
                 lot: lot.clone(),
                 sample_kg: *sample_kg,
             },

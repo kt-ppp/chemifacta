@@ -123,9 +123,9 @@ const fn named(
 pub fn instrument_facts(id: &str) -> Option<InstrumentFacts> {
     use Technique as T;
     use chemifacta_lab::{
-        ammonia_recovery as ammonia, cellulose, chlor_alkali as salt, coal_gas, fertilizer,
-        high_pressure as hp, metallurgy, nitric, organic, preheater, resin, rubber, soap,
-        sulfuric_acid as acid,
+        ammonia_recovery as ammonia, cellulose, chlor_alkali as salt, coal_gas,
+        copper_refining as copper, fertilizer, high_pressure as hp, metallurgy, nitric, organic,
+        preheater, resin, rubber, soap, sulfuric_acid as acid,
     };
     let mass = || physical("mass", T::Balance);
     let temperature = || physical("temperature", T::Thermometer);
@@ -301,6 +301,22 @@ pub fn instrument_facts(id: &str) -> Option<InstrumentFacts> {
             T::Titrimetry,
             &[coal_gas::TRACE_CARBON_MONOXIDE_FRACTION],
         ),
+        // ELEC3b: the refining bench's analyses are read as calibrated
+        // concentration instruments [simplification: no blank tests yet].
+        copper::BATH_COPPER => named("bath_copper_concentration", T::ConcentrationMeter, &[]),
+        copper::BATH_ACID => named("bath_free_acid_concentration", T::ConcentrationMeter, &[]),
+        copper::BATH_ARSENIC => named("bath_arsenic_concentration", T::ConcentrationMeter, &[]),
+        copper::BATH_NICKEL => named("bath_nickel_concentration", T::ConcentrationMeter, &[]),
+        copper::BATH_IRON => named("bath_iron_concentration", T::ConcentrationMeter, &[]),
+        copper::BATH_CHLORIDE => named("bath_chloride_concentration", T::ConcentrationMeter, &[]),
+        copper::SOLID_COPPER => named("solid_copper_fraction", T::ConcentrationMeter, &[]),
+        copper::SOLID_SILVER => named("solid_silver_fraction", T::ConcentrationMeter, &[]),
+        copper::SOLID_GOLD => named("solid_gold_fraction", T::ConcentrationMeter, &[]),
+        copper::SOLID_ARSENIC => named("solid_arsenic_fraction", T::ConcentrationMeter, &[]),
+        copper::SOLID_ANTIMONY => named("solid_antimony_fraction", T::ConcentrationMeter, &[]),
+        copper::SOLID_NICKEL => named("solid_nickel_fraction", T::ConcentrationMeter, &[]),
+        copper::SOLID_IRON => named("solid_iron_fraction", T::ConcentrationMeter, &[]),
+        copper::SOLID_LEAD => named("solid_lead_fraction", T::ConcentrationMeter, &[]),
         salt::NAOH_FRACTION => named(
             "sodium_hydroxide_fraction",
             T::Titrimetry,
