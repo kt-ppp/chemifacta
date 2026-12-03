@@ -1,0 +1,70 @@
+# POLY1d cleared primary-source data tables (2026-12-03).
+# Every numerical field in this file corresponds verbatim to cleared ledger
+# properties in data/ledger/poly1d.toml (tested by poly1d_cellulose).
+schema_version = 1
+classification = "empirical"
+
+sources = [
+    "usda-bull-620",
+    "witham-1920",
+    "usda-bull-80",
+    "thorpe-1912-v1-cs2",
+    "niosh-1977-cs2",
+    "usgs-wsp-1330d",
+    "brandenberger-1925-us1548864",
+    "hartmann-1929-us1728565",
+    "thorpe-1913-v4-silk",
+    "nbs-rp-361",
+    "nbs-rp-821",
+]
+
+[pulp]
+# USDA Bull. 620 (spruce sulfite) & Witham 1920 (mill sulfite benchmarks)
+sulfite_screened_yield_percent = [43.0, 47.0]
+sulfite_bleach_powder_percent = [11.0, 22.0]
+sulfite_crude_yield_percent = [49.0, 53.0]
+sulfite_mill_materials_lb_per_ton = [232.0, 300.0, 1300.0, 1500.0] # [S, CaCO3, coal low, coal high]
+
+# USDA Bull. 80 Tables 10-11, 15-17 (aspen soda pulp)
+soda_screened_yield_percent = [46.0, 55.0]
+soda_naoh_charge_percent = [20.0, 25.0]
+soda_alkali_recovery_percent = [88.0, 92.0]
+soda_bleach_powder_percent = [10.0, 16.0]
+
+[carbon_disulfide]
+# Thorpe 1912 Vol. I pp. 675, 677
+gerard_retort_24h_lb = [530.0, 242.0, 570.0] # [sulfur, charcoal, CS2]
+taylor_furnace_24h_kw_and_lb = [660.0, 14000.0, 25000.0] # [kW, output low lb, output high lb]
+
+# NIOSH 77-156 Table XIII-1 (p. 184)
+hazard_constants = [76.14, 46.25, 1.26, 2.63, 1.25, 50.0, -30.0, 100.0, 20.0]
+
+[viscose]
+# USGS WSP 1330-D p. 147
+steeping_naoh_wt_percent = 18.0
+cs2_per_crumb_ratio = 0.10
+bath_h2so4_wt_percent = [8.0, 12.0]
+bath_na2so4_wt_percent = [13.0, 20.0]
+bath_znso4_wt_percent = 1.0
+bath_glucose_wt_percent = [4.0, 10.0]
+
+# U.S. Patent 1,548,864 (Brandenberger 1925)
+cellophane_glycerin_bath_spgr = [1.009, 1.012, 8.0]
+
+[cuprammonium]
+# U.S. Patent 1,728,565 (Hartmann 1929)
+dissolution_ratio = [100.0, 59.0, 300.0, 2.6, 2.3] # [cellulose kg, Cu(OH)2 kg, NH3 aq L, pure ratio, basic sulfate ratio]
+
+[fiber_properties]
+# Thorpe 1913 Vol. IV
+rayon_sp_gr = 1.50
+real_silk_sp_gr = 1.36
+normal_moisture_percent = [10.0, 11.0]
+wet_tenacity_loss_percent = [50.0, 60.0]
+early_dry_tenacity_g_per_den = [1.0, 1.4]
+
+# NBS RP 361 (1931, 65% RH, 70 F, 150 denier)
+nbs361_tenacity_and_stretch = [1.61, 2.55, 16.0, 23.0, 1.62, 12.0, 16.0]
+
+# NBS RP 821 (1935, 70 C)
+ca_thiocyanate_separation = [1.20, 1.35, 1.36, 70.0]

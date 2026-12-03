@@ -1,0 +1,754 @@
+# POLY1d ledger records (2026-12-03): wood pulp (sulfite and soda),
+# carbon disulfide manufacture & safety, viscose rayon & cellophane, and
+# cuprammonium rayon, with cleared public-domain sources (docs/process/POLY1d.md).
+# Figures kept in data/poly1d/cellulose-tables.toml are checked against these
+# properties by tests.
+schema_version = 1
+
+# ------------------------------------------------------------------ Sources
+
+[[sources]]
+id = "witham-1920"
+citation = "Witham, G.S. (1920), Modern Pulp and Paper Making, Chemical Catalog Co., New York, pp. 3, 180-235"
+url = "https://archive.org/details/cu31924004414318"
+retrieved = "2026-12-03"
+revision = "Internet Archive item cu31924004414318, djvu text; sha256 is that of cu31924004414318_djvu.txt"
+sha256 = "6df3e0a88bdc29b5300fd56d8748d2bf3e9248b78572a1d1fb778dd85ad1331d"
+permission = "cleared"
+terms_quote = "Public domain: published in 1920 in the United States (expired US copyright; Internet Archive marks NOT_IN_COPYRIGHT)."
+terms_url = "https://archive.org/details/cu31924004414318"
+scope = "Used: sulfite pulp crude yield and reagent/fuel benchmarks per ton pulp (p. 3), soda pulp recovery and causticizing (60 lb CaO per 100 lb Na2CO3), and bleaching powder (~35-37% available chlorine)."
+
+[[sources]]
+id = "usda-bull-80"
+citation = "Surface, H.E. (1914), Effects of Varying Certain Cooking Conditions in Producing Soda Pulp from Aspen, USDA Bulletin No. 80, U.S. Government Printing Office, Washington, D.C."
+url = "https://archive.org/details/effectsofvarying80surf"
+retrieved = "2026-12-03"
+revision = "effectsofvarying80surf.pdf; Tables 10-11, 15, 16, 17 (pp. 50-51, 58-60) checked on page images; sha256 is that of effectsofvarying80surf.pdf"
+sha256 = "5375df7c57ce6405adfcd2ed6b07e5bec9a8ef729edd09360fd22360364eb8ff"
+permission = "cleared"
+terms_quote = "Work of the United States Department of Agriculture (U.S. government publication, 1914; archive.org marks NOT_IN_COPYRIGHT)."
+terms_url = "https://archive.org/details/effectsofvarying80surf"
+scope = "Used: soda pulp cooking conditions (5-10% NaOH, 88-95% causticity, 110 psi, 5-10 h; Tables 16-17), screened yield (46-55% typical), NaOH charge (20-25% of dry wood), alkali recovery (88-92%) and bleach consumption (10-16%)."
+
+[[sources]]
+id = "usda-bull-620"
+citation = "Lunak, S.E. (1918), Effect of Varying Certain Cooking Conditions in the Production of Sulphite Pulp from Spruce, USDA Bulletin No. 620, U.S. Government Printing Office, Washington, D.C."
+url = "https://archive.org/details/effectofvaryingc620luna"
+retrieved = "2026-12-03"
+revision = "effectofvaryingc620luna.pdf; pp. 8, 14-15 and Plates I-II checked on page images; sha256 is that of effectofvaryingc620luna.pdf"
+sha256 = "13a75ebdc680d1d27283b3c637a67536efbda30ed050c343120fc291387a12c5"
+permission = "cleared"
+terms_quote = "Work of the United States Department of Agriculture (U.S. government publication, 1918; archive.org marks NOT_IN_COPYRIGHT)."
+terms_url = "https://archive.org/details/effectofvaryingc620luna"
+scope = "Used: spruce sulfite pulp screened yields (~43-47%), free vs combined SO2 (1% combined threshold) and bleach consumption (11-22%)."
+
+[[sources]]
+id = "thorpe-1912-v1-cs2"
+citation = "Thorpe, T.E. (ed.) (1912), A Dictionary of Applied Chemistry, revised and enlarged edition, vol. I, Longmans, Green and Co., London: 'Carbon Disulphide', pp. 673-682"
+url = "https://archive.org/details/dictionaryofappl01thorrich"
+retrieved = "2026-12-03"
+revision = "Internet Archive item dictionaryofappl01thorrich, djvu text; sha256 is that of dictionaryofappl01thorrich_djvu.txt"
+sha256 = "3dfd9fe219bd80eeba80480e14298b1b9b94321c2d19ada7f02022b6a259adbb"
+permission = "cleared"
+terms_quote = "Public domain: published in 1912 (US public domain before 1931); Thorpe died in 1925 (>100 years pma)."
+terms_url = "https://archive.org/details/dictionaryofappl01thorrich"
+scope = "Used: retort CS2 manufacture (Gerard: 530 lb S + 242 lb charcoal -> 570 lb CS2 / 24h), Taylor electric furnace (660 kW -> 14,000-25,000 lb / 24h), sp.gr. 1.292 (0 C), b.p. 46.0 C, ignition 149 C, drum storage and toxicity."
+
+[[sources]]
+id = "thorpe-1913-v4-silk"
+citation = "Thorpe, T.E. (ed.) (1913), A Dictionary of Applied Chemistry, revised and enlarged edition, vol. IV, Longmans, Green and Co., London: 'Silk, Artificial'"
+url = "https://archive.org/details/dictionaryofappl04thorrich"
+retrieved = "2026-12-03"
+revision = "Internet Archive item dictionaryofappl04thorrich, djvu text; sha256 is that of dictionaryofappl04thorrich_djvu.txt"
+sha256 = "686516c57f8d56c39e455664b2dd1816abba72fe1f1ec9ffebcfdef520966a4a"
+permission = "cleared"
+terms_quote = "Public domain: published in 1913 (US public domain before 1931); Thorpe died in 1925 (>100 years pma)."
+terms_url = "https://archive.org/details/dictionaryofappl04thorrich"
+scope = "Used: viscose and cuprammonium spinning processes, specific gravity (~1.50 vs real silk 1.36), normal moisture (10-11%), wet tenacity loss (50-60%), dry tenacity (1.0-1.4 g/denier), and H2SO4 color test (cuprammonium yellow-brown vs viscose reddish-brown)."
+
+[[sources]]
+id = "rogers-1921-poly1d"
+citation = "Rogers, A. (ed.) (1921), Industrial Chemistry: A Manual for the Student and Manufacturer, 3rd ed., D. Van Nostrand, New York, pp. 1054-1063"
+url = "https://archive.org/details/industrialchemi00rogegoog"
+retrieved = "2026-12-03"
+revision = "Internet Archive item industrialchemi00rogegoog, djvu text; sha256 is that of industrialchemi00rogegoog_djvu.txt"
+sha256 = "31402d1fa36250b495e50975112977a7ff9bfc81f96f30cbcb0259db459543ea"
+permission = "cleared"
+terms_quote = "Public domain: published in 1921 (US public domain before 1931); Rogers died in 1938 (>85 years pma)."
+terms_url = "https://archive.org/details/industrialchemi00rogegoog"
+scope = "Used: CS2 electric furnace, cellulose mercerization, xanthation stoichiometry, viscose rayon and cellophane overview."
+
+[[sources]]
+id = "cross-bevan-1906"
+citation = "Cross, C.F. & Bevan, E.J. (1906), Researches on Cellulose II (1900-1905), Longmans, Green and Co., London, pp. 94-98"
+url = "https://archive.org/details/cellresearcheson00crosrich"
+retrieved = "2026-12-03"
+revision = "Internet Archive item cellresearcheson00crosrich, djvu text; sha256 is that of cellresearcheson00crosrich_djvu.txt"
+sha256 = "7588cb0b1359fe59ab1cc95cb26525e2b38878a627301bd4cc45cdbc0bce4627"
+permission = "cleared"
+terms_quote = "Public domain: published in 1906; Cross died in 1935 and Bevan in 1921 (>90 years pma)."
+terms_url = "https://archive.org/details/cellresearcheson00crosrich"
+scope = "Used: continuous xanthate decomposition (ripening C6 -> C12 -> C24 -> spontaneous coagulation), brine/alcohol precipitation index, and xanthate-alkali titration."
+
+[[sources]]
+id = "usda-bull-145"
+citation = "Hinds, W.E. & Ewell, E.E. (1902), Carbon Bisulphide as an Insecticide, USDA Farmers' Bulletin No. 145, U.S. Government Printing Office, Washington, D.C."
+url = "https://archive.org/details/farmbul0145"
+retrieved = "2026-12-03"
+revision = "farmbul0145.pdf; sha256 is that of farmbul0145.pdf"
+sha256 = "9a20bdb9bfd24c8da6344110b1a98bf8a8bcdfaf96df95bc7f632e8dba2f4cff"
+permission = "cleared"
+terms_quote = "Work of the United States Department of Agriculture (U.S. government publication, 1902; archive.org marks NOT_IN_COPYRIGHT)."
+terms_url = "https://archive.org/details/farmbul0145"
+scope = "Used: CS2 water blanket storage (liquid sp.gr. 1.29), vapor density (2.63 x air), and Ewell ignition temperature (147.5 C = 297.5 F)."
+
+[[sources]]
+id = "us-bom-bull-503"
+citation = "Coward, H.F. & Jones, G.W. (1952), Limits of Flammability of Gases and Vapors, U.S. Bureau of Mines Bulletin 503, U.S. Government Printing Office, Washington, D.C., pp. 29-30"
+url = "https://archive.org/details/DTIC_AD0701575"
+retrieved = "2026-12-03"
+revision = "DTIC_AD0701575.pdf; pp. 29-30 (Table 9) checked on page images; sha256 is that of DTIC_AD0701575.pdf"
+sha256 = "a68f5e2d3b2c21aa0d8e8b6fc6cff009ee053c87b5fca214c23b6729528c06aa"
+permission = "cleared"
+terms_quote = "Work of the U.S. Bureau of Mines (U.S. government publication, 1952)."
+terms_url = "https://archive.org/details/DTIC_AD0701575"
+scope = "Used: CS2 flammability limits in air (1.25-44.5% upward open tube; 1.06-50.0% closed vessels, Table 9)."
+
+[[sources]]
+id = "niosh-1977-cs2"
+citation = "NIOSH (1977), Criteria for a Recommended Standard: Occupational Exposure to Carbon Disulfide, DHEW (NIOSH) Publication No. 77-156, pp. 22-25, 184-185"
+url = "https://stacks.cdc.gov/view/cdc/19387/cdc_19387_DS1.pdf"
+retrieved = "2026-12-03"
+revision = "cdc_19387_DS1.pdf; Tables XIII-1 and XIII-2 (pp. 184-185) checked on page images; sha256 is that of cdc_19387_DS1.pdf"
+sha256 = "813cdd1863a37d19217f2cbbc84d98c1f9c66d674d95b12298d37bca5d459603"
+permission = "cleared"
+terms_quote = "Work of the U.S. Department of Health, Education, and Welfare / NIOSH (U.S. government publication, 1977)."
+terms_url = "https://stacks.cdc.gov/view/cdc/19387/cdc_19387_DS1.pdf"
+scope = "Used: CS2 physical/hazard constants (Table XIII-1: MW 76.14, b.p. 46.25 C, sp.gr. 1.26, vapor density 2.63, flashpoint -30 C, autoignition 100 C, flammable limits 1.25-50%) and historical occupational exposure limits (20 ppm ACGIH/OSHA)."
+
+[[sources]]
+id = "nbs-rp-361"
+citation = "Hamm, H.A. & Cleveland, R.S. (1931), Relation Between the Twist and Certain Properties of Rayon Yarns, Bureau of Standards Journal of Research vol. 7 no. 4 (RP 361), pp. 617-620"
+url = "https://archive.org/details/relationbetweent74617hamm"
+retrieved = "2026-12-03"
+revision = "relationbetweent74617hamm.pdf; pp. 617-620 (Table 1 and Figure 1) checked on page images; sha256 is that of relationbetweent74617hamm.pdf"
+sha256 = "077af59a48d21882d59ceeb5e136f3a0a086369c78464ed298b9274db542e027"
+permission = "cleared"
+terms_quote = "Work of the U.S. Bureau of Standards (U.S. government publication, 1931)."
+terms_url = "https://archive.org/details/relationbetweent74617hamm"
+scope = "Used: standard conditioning (65% RH, 70 F), cuprammonium (149 denier, 112 filaments, ~1.62 g/d, 12-16% elongation) and viscose (150 denier, ~1.61 g/d standard vs ~2.55 g/d high-stretch, 10-23% elongation) measurements."
+
+[[sources]]
+id = "nbs-rp-821"
+citation = "Mease, R.T. & Jessup, D.A. (1935), Quantitative Analysis of Silk-Cotton-Rayon Mixtures, Journal of Research of the National Bureau of Standards vol. 15 (RP 821), pp. 189-196"
+url = "https://archive.org/details/jresv15n2p189_A1b"
+retrieved = "2026-12-03"
+revision = "jresv15n2p189_A1b.pdf; sha256 is that of jresv15n2p189_A1b.pdf"
+sha256 = "1a5d2a2fdcaa8ea3d4d4da4ef976e47f55a7049c538048ac280b52c4f6355687"
+permission = "cleared"
+terms_quote = "Work of the National Bureau of Standards (U.S. government publication, 1935)."
+terms_url = "https://archive.org/details/jresv15n2p189_A1b"
+scope = "Used: quantitative separation at 70 C in aqueous calcium thiocyanate (sp.gr. 1.20 dissolves silk; sp.gr. 1.35-1.36 dissolves regenerated-cellulose rayon while leaving cotton)."
+
+[[sources]]
+id = "posselt-1920"
+citation = "Posselt, E.A. (1920), Fabric Analysis, Textile Publishing Co., New York (Posselt died 1921)"
+url = "https://archive.org/details/fabricanalysisco00poss"
+retrieved = "2026-12-03"
+revision = "Internet Archive item fabricanalysisco00poss, djvu text; sha256 is that of fabricanalysisco00poss_djvu.txt"
+sha256 = "c264e5033bfd22b3d5c6dfb62ceddd5a144211c10b42feb66c3589313f19baca"
+permission = "cleared"
+terms_quote = "Public domain: published in 1920 in the United States; author died in 1921 (>100 years pma)."
+terms_url = "https://archive.org/details/fabricanalysisco00poss"
+scope = "Used: qualitative burning distinction between cellulosic fibers (rapid flame, burnt-paper odor, slight ash) and animal protein fibers."
+
+[[sources]]
+id = "usgs-wsp-1330d"
+citation = "Mussey, O.D. (1957), Water Requirements of the Rayon- and Acetate-Fiber Industry, U.S. Geological Survey Water-Supply Paper 1330-D, pp. 141-179"
+url = "https://pubs.usgs.gov/wsp/1330d/report.pdf"
+retrieved = "2026-12-03"
+revision = "usgs_wsp_1330d.pdf; sha256 is that of usgs_wsp_1330d.pdf"
+sha256 = "c526c4dce900bda5eb2a5ec0269c11a4fc74414b4cae97790d20b1bae36388cb"
+permission = "cleared"
+terms_quote = "Work of the U.S. Geological Survey (U.S. government publication, 1957)."
+terms_url = "https://pubs.usgs.gov/wsp/1330d/report.pdf"
+scope = "Used: purified dissolving wood cellulose alkali extraction & bleaching (p. 145-146), viscose steeping (18% NaOH), CS2 xanthation (1:10 crumbs), spinning bath (8-12% H2SO4, 13-20% Na2SO4, 1% ZnSO4, 4-10% glucose), cuprammonium water-funnel + H2SO4 bath, and unit water/BOD comparisons."
+
+[[sources]]
+id = "brandenberger-1925-us1548864"
+citation = "Brandenberger, J.E. (1925), Manufacture of Viscose Films, Etc., U.S. Patent 1,548,864 (patented Aug. 11, 1925)"
+url = "https://patentimages.storage.googleapis.com/pdfs/US1548864.pdf"
+retrieved = "2026-12-03"
+revision = "US1548864.pdf; sha256 is that of US1548864.pdf"
+sha256 = "e96fe23167709abb9193740bb6973140453c3b8e24e8cd1c2ce0dec5ffa1e324"
+permission = "cleared"
+terms_quote = "United States Patent specification (published 1925; expired public domain)."
+terms_url = "https://patentimages.storage.googleapis.com/pdfs/US1548864.pdf"
+scope = "Used: continuous cellophane bath sequence (Na2SO4+H2SO4 coagulating, dilute H2SO4 converting, NaOH/Na2S desulfuring, hypochlorite bleaching, and glycerine plasticizing bath at sp.gr. 1.009-1.012)."
+
+[[sources]]
+id = "hartmann-1929-us1728565"
+citation = "Hartmann, A. (1929), Copper-Oxide Ammonia-Cellulose Solution for Spinning Artificial Silk by the Stretch-Spinning Process, U.S. Patent 1,728,565 (patented Sept. 17, 1929)"
+url = "https://patentimages.storage.googleapis.com/pdfs/US1728565.pdf"
+retrieved = "2026-12-03"
+revision = "US1728565.pdf; sha256 is that of US1728565.pdf"
+sha256 = "fbda04f2fe259431145f8017d44e39bdf5314e7a46cf398b2afb3d4bfb400d2f"
+permission = "cleared"
+terms_quote = "United States Patent specification (published 1929; expired public domain)."
+terms_url = "https://patentimages.storage.googleapis.com/pdfs/US1728565.pdf"
+scope = "Used: cuprammonium dissolution stoichiometry (100 kg cellulose : 59 kg pure Cu(OH)2 : 300 L aqueous ammonia, Cu:cellulose = 1:2.6)."
+
+[[sources]]
+id = "furness-1943-us2322778"
+citation = "Furness, W.H. (1943), Recovery of Caustic Soda, Copper, and Ammonia from Freshly Spun Cuprammonium Rayon, U.S. Patent 2,322,778"
+url = "https://patentimages.storage.googleapis.com/pdfs/US2322778.pdf"
+retrieved = "2026-12-03"
+revision = "US2322778.pdf; sha256 is that of US2322778.pdf"
+sha256 = "5879a13b5a97e3ed1a6faa4304bacec0edcb41ffb16c3442da2d0af728e830da"
+permission = "cleared"
+terms_quote = "United States Patent specification (published 1943; expired public domain)."
+terms_url = "https://patentimages.storage.googleapis.com/pdfs/US2322778.pdf"
+scope = "Used: caustic setting bath (25-45 g/L NaOH), hot-water NH3 boiling recovery, Cu(OH)2 / basic copper sulfate precipitation and reuse."
+
+# ------------------------------------------------------------------ Substances & Fragment
+
+[[records]]
+id = "substance.carbon_disulfide"
+name = "carbon disulfide"
+aliases = ["carbon bisulphide", "carbon disulphide"]
+kind = "molecule"
+priority = "one"
+domain = "c,h"
+source = "project-candidates"
+[records.structure]
+formula = "CS2"
+phase = "l"
+description = "Carbon disulfide CS2(l), volatile, extremely flammable and neurotoxic solvent synthesized from charcoal and sulfur vapor for cellulose xanthation (POLY1d)."
+components = []
+
+[[records]]
+id = "substance.calcium_bisulfite"
+name = "calcium bisulfite"
+aliases = ["calcium hydrogen sulfite"]
+kind = "crystal"
+priority = "one"
+domain = "d"
+source = "project-candidates"
+[records.structure]
+formula = "Ca(HSO3)2"
+phase = "aq"
+description = "Dissolved calcium bisulfite Ca(HSO3)2(aq), the cooking acid salt of the sulfite wood-pulping liquor (POLY1d)."
+components = []
+
+[[records]]
+id = "substance.sodium_sulfide"
+name = "sodium sulfide"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "d"
+source = "project-candidates"
+[records.structure]
+formula = "Na2S"
+phase = "s"
+description = "Sodium sulfide Na2S(s), used in dilute hot aqueous solution to desulfur freshly regenerated viscose fiber and film (POLY1d)."
+components = []
+
+[[records]]
+id = "substance.copper_hydroxide"
+name = "copper(II) hydroxide"
+aliases = ["cupric hydroxide"]
+kind = "crystal"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+formula = "Cu(OH)2"
+phase = "s"
+description = "Copper(II) hydroxide Cu(OH)2(s), dissolved in aqueous ammonia to form Schweizer's reagent for the cuprammonium process (POLY1d)."
+components = []
+
+[[records]]
+id = "substance.glucose"
+name = "glucose"
+aliases = ["dextrose"]
+kind = "molecule"
+priority = "one"
+domain = "c,g"
+source = "project-candidates"
+[records.structure]
+formula = "C6H12O6"
+phase = "s"
+description = "D-glucose C6H12O6(s), spinning-bath additive that retards rapid acid attack and crystallization in the viscose coagulation bath (POLY1d)."
+components = []
+
+[[records]]
+id = "substance.calcium_thiocyanate"
+name = "calcium thiocyanate"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "a"
+source = "project-candidates"
+[records.structure]
+formula = "Ca(SCN)2"
+phase = "s"
+description = "Calcium thiocyanate Ca(SCN)2(s); aqueous solutions of sp.gr. 1.20 and 1.35-1.36 separate animal silk, regenerated cellulose rayon and cotton at 70 C (NBS RP821)."
+components = []
+
+[[records]]
+id = "substituent.xanthic_acid"
+name = "dithiocarbonate (xanthate) substituent"
+aliases = ["cellulose xanthic acid group"]
+kind = "polymer_fragment"
+priority = "one"
+domain = "h"
+source = "project-candidates"
+[records.structure]
+description = "Neutral -C(=S)SH substituent bound to an oxygen atom of unit.beta_1_4_anhydroglucose (replacing the hydroxyl hydrogen) to track degree of xanthation DS; sodium salt behavior in alkali cellulose/viscose is accounted with co-present NaOH conserving C, H, O, S, Na (POLY1d Q2 Plan A)."
+components = []
+[records.structure.fragment]
+role = "substituent"
+formula = "CHS2"
+attachments = [{ atom = 0, order = 1, port = "bond" }]
+link = { site = "hydroxyl" }
+[records.structure.fragment.graph]
+source = "cross-bevan-1906"
+smiles = "*C(=S)S"
+atoms = [
+    { element = "C", hydrogens = 0 },
+    { element = "S", hydrogens = 0 },
+    { element = "S", hydrogens = 1 },
+]
+bonds = [
+    { atoms = [0, 1], order = 2 },
+    { atoms = [0, 2], order = 1 },
+]
+
+# ------------------------------------------------------------------ Materials
+
+[[records]]
+id = "material.sulfite_pulp"
+name = "unbleached sulfite wood pulp"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "h"
+source = "project-candidates"
+[records.structure]
+description = "Conifer wood cooked in calcium bisulfite liquor with free SO2, washed and screened; contains polymer.cellulose with minor residual hemicellulose/lignin (POLY1d)."
+components = []
+
+[[records]]
+id = "material.soda_pulp"
+name = "unbleached soda wood pulp"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "h"
+source = "project-candidates"
+[records.structure]
+description = "Broadleaf wood cooked in hot caustic soda liquor, washed and screened; short-fiber cellulose pulp with minor residual hemicellulose/lignin (POLY1d)."
+components = []
+
+[[records]]
+id = "material.dissolving_pulp"
+name = "bleached dissolving wood pulp"
+aliases = ["purified wood cellulose"]
+kind = "material"
+priority = "one"
+domain = "h"
+source = "project-candidates"
+[records.structure]
+description = "Bleached, hot-alkali purified high alpha-cellulose wood pulp low in beta/gamma hemicellulose and trace metals (Fe, Mn) suitable for viscose or cuprammonium dissolution (POLY1d)."
+components = []
+
+[[records]]
+id = "material.alkali_cellulose"
+name = "alkali cellulose crumbs"
+aliases = ["soda cellulose"]
+kind = "material"
+priority = "one"
+domain = "h"
+source = "project-candidates"
+[records.structure]
+description = "Pressed and shredded sheets of dissolving pulp steeped in ~18 wt% NaOH and aged to regulate cellulose chain DP before xanthation (POLY1d)."
+components = []
+
+[[records]]
+id = "material.cellulose_xanthate"
+name = "cellulose xanthate crumbs"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "h"
+source = "project-candidates"
+[records.structure]
+description = "Orange water-soluble reaction mass of alkali cellulose and CS2 carrying substituent.xanthic_acid groups (initial DS ~0.5-0.65) alongside NaOH and water (POLY1d)."
+components = []
+
+[[records]]
+id = "material.viscose"
+name = "viscose spinning solution"
+aliases = ["viscose dope"]
+kind = "material"
+priority = "one"
+domain = "h"
+source = "project-candidates"
+[records.structure]
+description = "Aqueous alkaline cellulose xanthate solution (~7-8% cellulose, ~6.5% NaOH) undergoing ripening by gradual xanthate hydrolysis before extrusion (POLY1d)."
+components = []
+
+[[records]]
+id = "material.cuprammonium_cellulose"
+name = "cuprammonium cellulose solution"
+aliases = ["cuoxam cellulose dope"]
+kind = "material"
+priority = "one"
+domain = "h"
+source = "project-candidates"
+[records.structure]
+description = "Cellulose dissolved in aqueous ammoniacal copper(II) hydroxide (Schweizer's reagent) ready for funnel stretch spinning (POLY1d)."
+components = []
+
+[[records]]
+id = "material.viscose_rayon"
+name = "viscose rayon fiber"
+aliases = ["viscose artificial silk"]
+kind = "material"
+priority = "one"
+domain = "h"
+source = "project-candidates"
+[records.structure]
+description = "Regenerated cellulose filament spun from ripened viscose into an acid-sulfate-zinc bath, desulfured and washed (POLY1d)."
+components = []
+
+[[records]]
+id = "material.cellophane"
+name = "regenerated cellulose film (cellophane)"
+aliases = ["cellophane"]
+kind = "material"
+priority = "one"
+domain = "h"
+source = "project-candidates"
+[records.structure]
+description = "Continuous transparent sheet of regenerated cellulose cast from viscose into coagulating/acid baths and optionally softened in aqueous glycerol (POLY1d)."
+components = []
+
+[[records]]
+id = "material.cuprammonium_rayon"
+name = "cuprammonium rayon fiber"
+aliases = ["cuprammonium artificial silk"]
+kind = "material"
+priority = "one"
+domain = "h"
+source = "project-candidates"
+[records.structure]
+description = "Fine-filament regenerated cellulose yarn spun by stretch-drawing cuprammonium cellulose solution in deaerated water and setting in dilute sulfuric acid (POLY1d)."
+components = []
+
+# ------------------------------------------------------------------ Cleared Properties
+
+[[properties]]
+id = "poly1d.pulp.spruce_sulfite_yields"
+record = "material.sulfite_pulp"
+quantity = "sulfite_screened_yield_and_bleach_percent"
+unit = "percent"
+source = "usda-bull-620"
+locator = "pp. 8, 14-15 (page images checked)"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [43.0, 47.0, 11.0, 22.0]
+notes = "[screened spruce sulfite pulp yield low %, high %, bleaching powder on pulp low %, high %]."
+[properties.validity]
+temperature_k = { min = 293.15, max = 423.15 }
+pressure_pa = { min = 95000.0, max = 650000.0 }
+
+[[properties]]
+id = "poly1d.pulp.sulfite_mill_materials"
+record = "material.sulfite_pulp"
+quantity = "sulfite_mill_materials_per_short_ton"
+unit = "lb per short ton pulp"
+source = "witham-1920"
+locator = "p. 3"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [49.0, 53.0, 232.0, 300.0, 1300.0, 1500.0]
+notes = "[crude yield low %, high %, sulfur lb/ton, limestone lb/ton, steam coal low lb/ton, high lb/ton]."
+[properties.validity]
+temperature_k = { min = 293.15, max = 423.15 }
+pressure_pa = { min = 95000.0, max = 650000.0 }
+
+[[properties]]
+id = "poly1d.pulp.aspen_soda_yields"
+record = "material.soda_pulp"
+quantity = "soda_screened_yield_charge_recovery_percent"
+unit = "percent"
+source = "usda-bull-80"
+locator = "Tables 10-11, 15-17 (pp. 50-51, 58-60, page images checked)"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [46.0, 55.0, 20.0, 25.0, 88.0, 92.0, 10.0, 16.0]
+notes = "[screened yield low %, high %, NaOH on dry wood low %, high %, alkali recovery low %, high %, bleach low %, high %]."
+[properties.validity]
+temperature_k = { min = 373.15, max = 463.15 }
+pressure_pa = { min = 100000.0, max = 1000000.0 }
+
+[[properties]]
+id = "poly1d.cs2.gerard_retort_24h"
+record = "substance.carbon_disulfide"
+quantity = "gerard_retort_24h_mass_balance_lb"
+unit = "lb"
+source = "thorpe-1912-v1-cs2"
+locator = "p. 675"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [530.0, 242.0, 570.0]
+notes = "[sulfur feed lb/24h, wood charcoal feed lb/24h, crude CS2 output lb/24h] giving S yield 90.6% and C utilization 37.2%."
+[properties.validity]
+temperature_k = { min = 293.15, max = 1200.0 }
+pressure_pa = { min = 95000.0, max = 120000.0 }
+
+[[properties]]
+id = "poly1d.cs2.taylor_electric_furnace"
+record = "substance.carbon_disulfide"
+quantity = "taylor_electric_furnace_24h"
+unit = "kW and lb/24h"
+source = "thorpe-1912-v1-cs2"
+locator = "p. 677"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [660.0, 14000.0, 25000.0]
+notes = "[power kW, daily CS2 output low lb/24h, high lb/24h] (~1.40-2.49 kWh/kg CS2)."
+[properties.validity]
+temperature_k = { min = 293.15, max = 1500.0 }
+pressure_pa = { min = 95000.0, max = 120000.0 }
+
+[[properties]]
+id = "poly1d.cs2.hazard_constants"
+record = "substance.carbon_disulfide"
+quantity = "cs2_physical_and_hazard_constants"
+unit = "mixed (g/mol, C, ratio, vol%, ppm)"
+source = "niosh-1977-cs2"
+locator = "Table XIII-1 (p. 184, page image checked)"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [76.14, 46.25, 1.26, 2.63, 1.25, 50.0, -30.0, 100.0, 20.0]
+notes = "[MW, b.p. C, sp.gr., vapor density air=1, LEL vol%, UEL vol%, flashpoint C, autoignition C, OSHA/ACGIH TLV ppm]."
+[properties.validity]
+temperature_k = { min = 230.0, max = 400.0 }
+pressure_pa = { min = 95000.0, max = 105000.0 }
+
+[[properties]]
+id = "poly1d.viscose.steeping_and_bath"
+record = "material.viscose"
+quantity = "viscose_steeping_xanthation_and_bath_wt_percent"
+unit = "wt% and ratio"
+source = "usgs-wsp-1330d"
+locator = "p. 147"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [18.0, 0.10, 8.0, 12.0, 13.0, 20.0, 1.0, 4.0, 10.0]
+notes = "[steeping NaOH %, CS2/crumb ratio, bath H2SO4 low %, high %, Na2SO4 low %, high %, ZnSO4 %, glucose low %, high %]."
+[properties.validity]
+temperature_k = { min = 285.15, max = 335.15 }
+pressure_pa = { min = 95000.0, max = 110000.0 }
+
+[[properties]]
+id = "poly1d.cellophane.glycerin_bath_spgr"
+record = "material.cellophane"
+quantity = "glycerin_plasticizer_bath_specific_gravity"
+unit = "specific gravity"
+source = "brandenberger-1925-us1548864"
+locator = "U.S. Patent 1,548,864 p. 2 lines 13-17"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [1.009, 1.012, 8.0]
+notes = "[bath sp.gr. low, bath sp.gr. high, immersion time s]."
+[properties.validity]
+temperature_k = { min = 285.15, max = 325.15 }
+pressure_pa = { min = 95000.0, max = 105000.0 }
+
+[[properties]]
+id = "poly1d.cuprammonium.dissolution_ratio"
+record = "material.cuprammonium_cellulose"
+quantity = "cellulose_to_copper_hydroxide_and_ammonia_charge"
+unit = "kg per 100 kg cellulose and L"
+source = "hartmann-1929-us1728565"
+locator = "U.S. Patent 1,728,565 p. 1 lines 42-69"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [100.0, 59.0, 300.0, 2.6, 2.3]
+notes = "[cellulose kg, pure Cu(OH)2 kg, aqueous ammonia L, cellulose:Cu ratio with pure Cu(OH)2, cellulose:Cu ratio with basic sulfate]."
+[properties.validity]
+temperature_k = { min = 273.15, max = 325.15 }
+pressure_pa = { min = 95000.0, max = 105000.0 }
+
+[[properties]]
+id = "poly1d.rayon.density_and_wet_loss"
+record = "material.viscose_rayon"
+quantity = "rayon_density_moisture_tenacity_and_wet_loss"
+unit = "sp.gr., %, g/denier"
+source = "thorpe-1913-v4-silk"
+locator = "Silk, Artificial"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [1.50, 1.36, 10.0, 11.0, 50.0, 60.0, 1.0, 1.4]
+notes = "[rayon sp.gr., real silk sp.gr., normal moisture low %, high %, wet tenacity loss low %, high %, dry tenacity low g/d, high g/d]."
+[properties.validity]
+temperature_k = { min = 285.15, max = 310.15 }
+pressure_pa = { min = 95000.0, max = 105000.0 }
+
+[[properties]]
+id = "poly1d.rayon.nbs361_tensile_elongation"
+record = "material.viscose_rayon"
+quantity = "rayon_150_denier_tenacity_and_elongation_65rh_70f"
+unit = "g/denier and %"
+source = "nbs-rp-361"
+locator = "pp. 618-619 Table 1 and Fig. 1 (page images checked)"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [1.61, 2.55, 16.0, 23.0, 1.62, 12.0, 16.0]
+notes = "[standard viscose dry tenacity g/d, high-stretch viscose g/d, viscose stretch %, upper stretch %, cuprammonium dry tenacity g/d, cupra stretch low %, high %]."
+[properties.validity]
+temperature_k = { min = 292.15, max = 296.15 }
+pressure_pa = { min = 95000.0, max = 105000.0 }
+
+[[properties]]
+id = "poly1d.rayon.thiocyanate_separation"
+record = "material.viscose_rayon"
+quantity = "calcium_thiocyanate_bath_spgr_70c"
+unit = "specific gravity and C"
+source = "nbs-rp-821"
+locator = "p. 191"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [1.20, 1.35, 1.36, 70.0]
+notes = "[silk dissolution Ca(SCN)2 sp.gr., regenerated cellulose dissolution sp.gr. low, high, bath temperature C]."
+[properties.validity]
+temperature_k = { min = 340.15, max = 346.15 }
+pressure_pa = { min = 95000.0, max = 105000.0 }
+
+# ------------------------------------------------------------------ Bindings (poly1d namespace)
+
+[[bindings]]
+namespace = "poly1d"
+key = "carbon_disulfide"
+record = "substance.carbon_disulfide"
+
+[[bindings]]
+namespace = "poly1d"
+key = "calcium_bisulfite"
+record = "substance.calcium_bisulfite"
+
+[[bindings]]
+namespace = "poly1d"
+key = "sodium_sulfide"
+record = "substance.sodium_sulfide"
+
+[[bindings]]
+namespace = "poly1d"
+key = "copper_hydroxide"
+record = "substance.copper_hydroxide"
+
+[[bindings]]
+namespace = "poly1d"
+key = "glucose"
+record = "substance.glucose"
+
+[[bindings]]
+namespace = "poly1d"
+key = "calcium_thiocyanate"
+record = "substance.calcium_thiocyanate"
+
+[[bindings]]
+namespace = "poly1d"
+key = "xanthic_acid"
+record = "substituent.xanthic_acid"
+
+[[bindings]]
+namespace = "poly1d"
+key = "sulfite_pulp"
+record = "material.sulfite_pulp"
+
+[[bindings]]
+namespace = "poly1d"
+key = "soda_pulp"
+record = "material.soda_pulp"
+
+[[bindings]]
+namespace = "poly1d"
+key = "dissolving_pulp"
+record = "material.dissolving_pulp"
+
+[[bindings]]
+namespace = "poly1d"
+key = "alkali_cellulose"
+record = "material.alkali_cellulose"
+
+[[bindings]]
+namespace = "poly1d"
+key = "cellulose_xanthate"
+record = "material.cellulose_xanthate"
+
+[[bindings]]
+namespace = "poly1d"
+key = "viscose"
+record = "material.viscose"
+
+[[bindings]]
+namespace = "poly1d"
+key = "cuprammonium_cellulose"
+record = "material.cuprammonium_cellulose"
+
+[[bindings]]
+namespace = "poly1d"
+key = "viscose_rayon"
+record = "material.viscose_rayon"
+
+[[bindings]]
+namespace = "poly1d"
+key = "cellophane"
+record = "material.cellophane"
+
+[[bindings]]
+namespace = "poly1d"
+key = "cuprammonium_rayon"
+record = "material.cuprammonium_rayon"

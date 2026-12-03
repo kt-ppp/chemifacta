@@ -685,6 +685,7 @@ fn every_instrument_is_in_the_table() {
         petroleum::petroleum_lab(1).unwrap().record(),
         rubber::rubber_lab(1).unwrap().record(),
         resin::resin_lab(1).unwrap().record(),
+        cellulose::cellulose_lab(1).unwrap().record(),
         salt_lake::laboratory(1).unwrap().record(),
         soap::soap_lab(1).unwrap().record(),
     ];

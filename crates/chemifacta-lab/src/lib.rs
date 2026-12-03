@@ -5,6 +5,7 @@ pub mod ammonia_recovery;
 pub mod blank;
 mod brine_adapter;
 pub mod brine_purification;
+pub mod cellulose;
 mod chemistry;
 pub mod chlor_alkali;
 pub mod coal_gas;
@@ -139,6 +140,8 @@ pub struct Lab {
     rubber_mode: bool,
     /// POLY1c resin bench (wood distillation, Bakelite and casein plastic).
     resin_mode: bool,
+    /// POLY1d cellulose bench (pulping, CS2, viscose and cuprammonium rayon).
+    cellulose_mode: bool,
     equilibrium_settings: std::collections::BTreeMap<String, EquilibriumSettings>,
     chemistry: Chemistry,
     initial: Bench,
@@ -222,6 +225,7 @@ impl Lab {
             petroleum_mode: false,
             rubber_mode: false,
             resin_mode: false,
+            cellulose_mode: false,
             formation_offset_j: 0.0,
             equilibrium_settings: Default::default(),
             seed,
@@ -404,6 +408,12 @@ impl Lab {
                     *expected.elements_mol.entry(element.clone()).or_default() += n;
                 }
             }
+            // POLY1d external process reagents/air fed in pulping, CS2 and spinning.
+            if let Warning::Cellulose(e) = warning {
+                for (element, n) in e.atmosphere_exchange() {
+                    *expected.elements_mol.entry(element.clone()).or_default() += n;
+                }
+            }
             // PET1c samples brought in, still and retort gas and burnt oil.
             if let Warning::Petroleum(e) = warning {
                 for (element, n) in e.atmosphere_exchange() {
@@ -468,6 +478,13 @@ impl Lab {
         // replay a prefix of its record.
         let mut lab = if record.manifest.models.iter().any(|x| x == resin::MODEL_TAG) {
             Self::new_resin(record.initial.clone(), record.seed)?
+        } else if record
+            .manifest
+            .models
+            .iter()
+            .any(|x| x == cellulose::MODEL_TAG)
+        {
+            Self::new_cellulose(record.initial.clone(), record.seed)?
         } else if record
             .manifest
             .models
@@ -600,6 +617,13 @@ impl Lab {
     pub fn replay(record: &ExperimentRecord) -> Result<Self, LabError> {
         let mut lab = if record.manifest.models.iter().any(|x| x == resin::MODEL_TAG) {
             Self::new_resin(record.initial.clone(), record.seed)?
+        } else if record
+            .manifest
+            .models
+            .iter()
+            .any(|x| x == cellulose::MODEL_TAG)
+        {
+            Self::new_cellulose(record.initial.clone(), record.seed)?
         } else if record
             .manifest
             .models
@@ -819,6 +843,11 @@ impl Lab {
                         }
                     }
                     if let Warning::Resin(e) = w {
+                        for (element, n) in e.atmosphere_exchange() {
+                            *expected.elements_mol.entry(element.clone()).or_default() += n;
+                        }
+                    }
+                    if let Warning::Cellulose(e) = w {
                         for (element, n) in e.atmosphere_exchange() {
                             *expected.elements_mol.entry(element.clone()).or_default() += n;
                         }
@@ -2004,6 +2033,21 @@ impl Lab {
             | Operation::TestResinHeat { .. }
             | Operation::MeasureResinPiece { .. }
             | Operation::ObserveResin { .. } => self.apply_resin(b, op, r, rng)?,
+            Operation::PourCellulose { .. }
+            | Operation::WeighCellulose { .. }
+            | Operation::MakeCs2Cellulose { .. }
+            | Operation::CookPulpCellulose { .. }
+            | Operation::PurifyPulpCellulose { .. }
+            | Operation::SteepAgeCellulose { .. }
+            | Operation::XanthateCellulose { .. }
+            | Operation::DissolveRipenCellulose { .. }
+            | Operation::SpinViscoseRayonCellulose { .. }
+            | Operation::CastCellophaneCellulose { .. }
+            | Operation::PrepareCuprammoniumCellulose { .. }
+            | Operation::SpinCuprammoniumCellulose { .. }
+            | Operation::MeasureCellulose { .. }
+            | Operation::TestCelluloseIdentification { .. }
+            | Operation::ObserveCellulose { .. } => self.apply_cellulose(b, op, r, rng)?,
             Operation::ConfigureEquilibrium { vessel, settings } => {
                 if !self.brine_mode {
                     return Err(LabError::Invalid(

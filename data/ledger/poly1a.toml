@@ -1195,6 +1195,7 @@ components = []
 architecture = "linear"
 units = ["unit.beta_1_4_anhydroglucose"]
 ends = [{ record = "end.hydrogen", per_chain = 1 }, { record = "end.hydroxyl", per_chain = 1 }]
+links = ["substituent.xanthic_acid"]
 
 [[records]]
 id = "polymer.casein"

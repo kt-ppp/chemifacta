@@ -16,7 +16,7 @@ use super::{Result, error, materials, time};
 use crate::require;
 
 /// Panels whose sessions can be deferred (their export JSON is opaque here).
-pub const PANELS: [&str; 19] = [
+pub const PANELS: [&str; 20] = [
     "recovery",
     "preheater",
     "sulfuric",
@@ -31,6 +31,7 @@ pub const PANELS: [&str; 19] = [
     "high-pressure",
     "rubber",
     "resin",
+    "cellulose",
     "nitric",
     "petroleum",
     "coal-gas",
@@ -307,7 +308,7 @@ pub(super) fn record_method(panel: &str, ops: &[&Operation], details: &[String])
     if panel == "rubber" {
         return rubber_method(ops);
     }
-    if panel == "resin" {
+    if panel == "resin" || panel == "cellulose" {
         return None;
     }
     if panel == "nitric" {

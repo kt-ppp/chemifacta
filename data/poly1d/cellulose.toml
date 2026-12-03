@@ -1,0 +1,163 @@
+# POLY1d provisional bench settings, compositions, kinetics and timings (2026-12-03).
+# Sourced yields, bath compositions, hazard constants and tensile measurements come from
+# data/poly1d/cellulose-tables.toml; wood cellulosic/lignin fractions, aging/ripening
+# kinetic laws, DP curves, copper/ammonia bench recovery, measurement noise and bench
+# step durations are [provisional]. No nitrocellulose chemistry is modeled (Decision 4).
+schema_version = 1
+classification = "provisional"
+
+[wood.broadleaf]
+# Fictional moist broadleaf wood with higher alpha/hemicellulose than conifer, soda preferred [provisional].
+moisture_fraction = 0.12
+ash_fraction_dry = 0.005
+cellulose_fraction_dry = 0.500
+lignin_hemicellulose_fraction_dry = 0.490
+# Mean C6H10O5 vs non-cellulosic wood organic (approx 50% C, 6% H, 44% O overall)
+lignin_c_wt_pct = 55.6
+lignin_h_wt_pct = 5.8
+lignin_o_wt_pct = 38.6
+resin_extractives_dry = 0.005
+charcoal_carbon_fraction = 0.85
+
+[wood.conifer]
+# Fictional dry conifer wood: sulfite preferred, slightly higher lignin/resin [provisional].
+moisture_fraction = 0.10
+ash_fraction_dry = 0.005
+cellulose_fraction_dry = 0.460
+lignin_hemicellulose_fraction_dry = 0.510
+lignin_c_wt_pct = 56.5
+lignin_h_wt_pct = 6.2
+lignin_o_wt_pct = 37.3
+resin_extractives_dry = 0.025
+charcoal_carbon_fraction = 0.85
+
+[pulp]
+# Unbleached -> dissolving pulp purification [provisional].
+sulfite_combined_so2_min_wt_pct = 0.01
+sulfite_ca_hso3_excess_factor = 1.15
+soda_naoh_charge_fraction_dry = 0.22
+bleach_available_cl2_fraction = 0.36
+dissolving_alkali_extract_fraction = 0.12 # removes low-DP beta/gamma hemicellulose
+dissolving_alpha_cellulose_purity = 0.92
+unbleached_dp = 850.0
+dissolving_dp = 780.0
+unbleached_moisture_fraction = 0.08
+dissolving_moisture_fraction = 0.07
+
+[cs2]
+# Gerard retort: 530 lb S + 242 lb charcoal -> 570 lb CS2; coal firing fuel [provisional].
+retort_s_yield = 0.9058
+retort_c_efficiency = 0.4375
+electric_s_yield = 0.95
+electric_c_efficiency = 0.82
+electric_kwh_per_kg = 1.90
+retort_min_temp_k = 1023.15
+retort_max_temp_k = 1223.15
+
+[viscose]
+# Steeping, aging, xanthation, dissolution & ripening [provisional kinetics].
+steep_naoh_wt_pct = 0.18
+pressed_crumb_to_dry_pulp_mass = 3.00
+pressed_naoh_wt_pct = 0.155
+pressed_cellulose_wt_pct = 0.315
+target_spinning_dp = 340.0
+aging_ref_temp_k = 295.15
+aging_rate_per_hour = 0.020
+cs2_charge_min_ratio_cell = 0.10
+cs2_charge_opt_ratio_cell = 0.33
+cs2_charge_max_ratio_cell = 0.50
+xanthate_initial_ds_at_opt = 0.55
+# Dissolving dope (~7.5% cellulose, ~6.5% NaOH)
+dope_target_cellulose_wt_pct = 0.075
+dope_target_naoh_wt_pct = 0.065
+# Ripening DS decay: DS(t) = DS0 * exp(-k(T) * hours); spinnable [0.22, 0.45]; <0.16 gels
+ripen_ref_temp_k = 291.15
+ripen_rate_per_hour = 0.011
+spinnable_ds_min = 0.22
+spinnable_ds_max = 0.45
+gel_ds_threshold = 0.16
+# Regeneration & spinning bath
+spin_h2so4_min_wt_pct = 0.05
+spin_na2so4_min_wt_pct = 0.08
+spin_stretch_min_pct = 0.0
+spin_stretch_opt_pct = 65.0
+spin_stretch_max_pct = 120.0
+cellophane_glycerin_bath_wt_pct = 0.045 # matches sp.gr. 1.009-1.012
+cellophane_retained_glycerin_dry = 0.12
+cellophane_moisture_fraction = 0.08
+rayon_moisture_fraction = 0.105
+
+[cuprammonium]
+# Hartmann 1929 ratio: 59 kg Cu(OH)2 / 100 kg cellulose (Cu:cell = 1:2.6) + NH3(aq)
+cuoh2_per_cellulose_kg = 0.59
+ammonia_nh3_per_cellulose_kg = 0.85
+dope_cellulose_wt_pct = 0.09
+stretch_factor_min = 20.0
+stretch_factor_opt = 80.0
+stretch_factor_max = 150.0
+# Recovery by equipment configuration (no research unlock, AGENTS.md 3.2)
+base_cu_recovery = 0.72
+extra_vat_cu_recovery = 0.85
+base_nh3_recovery = 0.65
+extra_vat_nh3_recovery = 0.75
+
+[ranges]
+charge_kg = [0.005, 10.0]
+sample_kg = [0.002, 2.0]
+temperature_k = [273.15, 1300.0]
+hours = [0.0, 240.0]
+
+[instruments]
+balance_resolution_kg = 1.0e-5
+balance_random_kg = 2.0e-5
+thermometer_resolution_k = 0.5
+thermometer_random_k = 0.5
+tenacity_resolution_g_den = 0.02
+tenacity_random_g_den = 0.04
+elongation_resolution_pct = 0.5
+elongation_random_pct = 0.6
+viscosity_resolution_s = 0.5
+viscosity_random_s = 1.0
+salt_index_resolution = 0.1
+salt_index_random = 0.2
+density_resolution = 0.005
+density_random = 0.005
+
+[bench]
+broadleaf_wood_kg = 4.0
+conifer_wood_kg = 4.0
+charcoal_kg = 2.0
+sulfur_kg = 3.0
+limestone_kg = 2.0
+naoh_kg = 4.0
+h2so4_kg = 4.0
+na2so4_kg = 3.0
+znso4_kg = 0.5
+glucose_kg = 1.0
+na2s_kg = 1.0
+bleaching_powder_kg = 2.0
+glycerin_kg = 1.0
+cuoh2_kg = 1.5
+cuso4_kg = 1.5
+ammonia_aq_kg = 4.0
+ca_thiocyanate_kg = 1.0
+water_kg = 40.0
+
+[time]
+pour_s = 30.0
+weigh_s = 60.0
+make_cs2_s = 1800.0
+cook_pulp_s = 2400.0
+purify_pulp_s = 1800.0
+steep_age_s = 900.0
+xanthate_s = 1200.0
+dissolve_ripen_s = 900.0
+spin_viscose_s = 1200.0
+cast_cellophane_s = 1200.0
+prepare_cupra_s = 1200.0
+spin_cupra_s = 1200.0
+measure_dope_s = 300.0
+measure_tensile_s = 600.0
+measure_density_s = 300.0
+test_identify_s = 300.0
+observe_s = 120.0
