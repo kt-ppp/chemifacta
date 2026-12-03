@@ -1,0 +1,76 @@
+# POLY1c-2: chemical operating conditions for the six resin-chain works
+# (docs/process/POLY1c.md Q1-Q8 Option A, docs/core/POLY1c-1.md).
+# All figures below are either empirical bounds from cleared POLY1c sources
+# (data/resin/resin-tables.toml) or [provisional] works operating points
+# inside those bounds.
+schema_version = 1
+classification = "provisional"
+
+[wood_distillery]
+# Inside USDA Bull. 129 retort range (327-415 C; complete minimum 320 C).
+retort_temperature_c = 380.0
+# Process heat for drying, retort heating and pyroligneous acid/spirit
+# distillation, J per kg of dry wood [provisional], and furnace efficiency [provisional].
+process_heat_j_per_kg_wood = 2_500_000.0
+furnace_efficiency = 0.55
+
+[formalin_works]
+# Thorpe 1913 Vol. V p. 786: Cu wire-net catalyst at ~400 C.
+catalyst_temperature_c = 400.0
+# Stoichiometric excess O2 per mol CH3OH fed (>= 0.48 required by core) [provisional].
+o2_per_meoh_mol = 0.60
+# Scrubber water per kg CH3OH fed -> ~37.3 wt% CH2O, ~12.4 wt% CH3OH formalin.
+scrubber_water_per_meoh_kg = 0.376
+# Vaporizer and column steam duty, J per kg CH3OH [provisional].
+process_heat_j_per_kg_meoh = 2_000_000.0
+boiler_efficiency = 0.6667
+
+[tar_phenol_works]
+# Thorpe 1912 Vol. I pp. 656-658: ~15% NaOH wash + H2SO4 liberation.
+naoh_per_phenol_mol = 1.15
+naoh_solution_wt_fraction = 0.15
+h2so4_excess_factor = 1.05
+# Steam heat for washing, stripping and vacuum rectification, J per kg phenol [provisional].
+process_heat_j_per_kg_phenol = 3_000_000.0
+boiler_efficiency = 0.6667
+
+[synthetic_phenol_works]
+# Rogers 1921 p. 471 / resin-reactions.toml: autoclave alkali fusion > 310 C.
+fusion_temperature_c = 320.0
+fusion_pressure_pa = 500_000.0
+# Minimum lead-chamber acid H2SO4 mass fraction for sulfonation pan duty [provisional].
+min_acid_fraction = 0.74
+# Sulfonator, evaporator, autoclave fusion & phenol still heat, J per kg benzene [provisional].
+process_heat_j_per_kg_benzene = 12_000_000.0
+furnace_efficiency = 0.55
+
+[phenolic_resin_works]
+# Baekeland US 942,699 / Ellis 1923: 110-140 C pressurized Bakelizer/press cure.
+condensation_temperature_c = 90.0
+cure_temperature_c = 130.0
+cure_pressure_pa = 965_000.0
+cure_minutes = 60.0
+# Resol CH2O/phenol molar ratio (range 0.95..=2.00) [provisional].
+resol_ch2o_per_phenol_mol = 1.25
+# Novolak CH2O/phenol molar ratio (<= 0.88) and phenol:hexa molar ratio (> 4.8) [provisional].
+novolak_ch2o_per_phenol_mol = 0.75
+novolak_phenol_per_hexa_mol = 5.5
+# Wood flour filler mass ratio to phenol charged when filled = true (~45 wt% filler) [provisional].
+wood_flour_per_phenol_kg = 0.85
+# Steam & press heat duty, J per kg phenol [provisional].
+process_heat_j_per_kg_phenol = 8_000_000.0
+boiler_efficiency = 0.6667
+
+[casein_plastic_works]
+# USDA Bull. 661 p. 25: 120 F (48.9 C) sulfuric coagulation; optimum 3.0 g H2SO4 / kg milk.
+coagulation_temperature_c = 48.9
+h2so4_per_milk_kg = 0.0030
+# Spitteler US 646,844: ~20 wt% aqueous formaldehyde bath, >= 7 days immersion.
+hardening_temperature_c = 20.0
+hardening_days = 10.0
+hardening_bath_ch2o_wt_fraction = 0.20
+# Commercial (~37.5%) formalin fed per kg dry casein (diluted to 20% bath) [provisional].
+formalin_per_dry_casein_kg = 0.20
+# Warming, drying (<54 C), warm-press shaping (~80 C), J per kg skim milk [provisional].
+process_heat_j_per_kg_milk = 500_000.0
+boiler_efficiency = 0.6667

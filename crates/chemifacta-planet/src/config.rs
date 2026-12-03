@@ -45,6 +45,16 @@ pub enum ClimateZone {
 }
 
 impl ClimateZone {
+    /// The class's code (as it is saved).
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::HyperArid => "hyper_arid",
+            Self::Arid => "arid",
+            Self::SemiArid => "semi_arid",
+            Self::DrySubhumid => "dry_subhumid",
+            Self::Humid => "humid",
+        }
+    }
     /// Thresholds 0.05 / 0.20 / 0.50 / 0.65 on P / E (integer per-mille).
     pub fn from_climate(precipitation_mm: u32, evaporation_mm: u32) -> Result<Self> {
         ensure(evaporation_mm > 0, "climate evaporation")?;

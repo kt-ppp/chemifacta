@@ -2701,7 +2701,7 @@ mod tests {
         let v = works_view(&runtime.works()[&camp], &runtime, &region, settings);
         assert_eq!(v["status"], "running");
         assert_eq!(v["reason"], Value::Null);
-        assert_eq!(v["last"]["outputs_t"]["wood"], 1.0);
+        assert_eq!(v["last"]["outputs_t"]["wood_conifer"], 1.0);
         assert!(v["forest_stock_t"].as_f64().unwrap() > 0.0);
         let v = works_view(&runtime.works()[&kiln], &runtime, &region, settings);
         // Region 1's wood is pine: 0.8 x 22.5 % at 400 C.
@@ -2871,6 +2871,7 @@ mod tests {
             tar_distillery: None,
             alizarin: None,
             rubber: None,
+            resin: None,
             haul_silver: 0,
             wages_silver: 0,
         });
@@ -3122,6 +3123,7 @@ mod tests {
                 tar_distillery: None,
                 alizarin: None,
                 rubber: None,
+                resin: None,
                 haul_silver: 10,
                 wages_silver: 60,
             }),
@@ -3139,6 +3141,7 @@ mod tests {
             refinery: None,
             shale_retort: None,
             rubber: None,
+            resin: None,
             magazine: None,
             damaged: None,
         };

@@ -89,6 +89,12 @@ pub use refining::{
     RefineryLimit, RefineryRecord, RefineryState, RetortWorksLimit, ShaleRetortInput,
     ShaleRetortRecord, ShaleRetortState, crude_item, crude_item_parts,
 };
+mod resin;
+mod resin_own;
+pub use resin::{
+    PhenolicSetting, ResinLimit, ResinMerchantSettings, ResinPlant, ResinRecord, ResinState,
+    ResinWorksSettings, resin_crew,
+};
 mod rubber;
 pub use rubber::{
     RubberInputsSettings, RubberLimit, RubberRecord, RubberState, RubberWorksSettings, rubber_unit,
@@ -115,6 +121,17 @@ pub use superphosphate::{
 pub const WORKS_ID_BASE: u64 = 3_000_000_000;
 /// Warehouse items of the works (keys of `works_store`), in screen order.
 pub const WOOD: &str = "wood";
+/// POLY1c-2.1: the wood of the logging camps by its kind (the item is named
+/// by the forest sample the wood was cut from; `WOOD` stays the old, unsorted
+/// item of the saves from before).
+pub const WOOD_BROADLEAF: &str = "wood_broadleaf";
+pub const WOOD_CONIFER: &str = "wood_conifer";
+/// The warehouse's wood items, the old one last.
+pub const WOOD_ITEMS: [&str; 3] = [WOOD_BROADLEAF, WOOD_CONIFER, WOOD];
+/// Whether `item` is one of the wood items.
+pub fn is_wood_item(item: &str) -> bool {
+    WOOD_ITEMS.contains(&item)
+}
 pub const CHARCOAL: &str = "charcoal";
 pub const COKE: &str = "coke";
 pub const TAR: &str = "tar";
@@ -182,11 +199,23 @@ pub const ALIZARIN_PASTE: &str = "alizarin_paste";
 pub const CRUDE_RUBBER: &str = "crude_rubber";
 pub const RUBBER_GOODS: &str = "rubber_goods";
 pub const EBONITE: &str = "ebonite";
+/// POLY1c-2: the resin chain's items: 「メタノール（木精）」「酢酸」「木タール」
+/// 「ホルマリン」「フェノール」「熱硬化性樹脂」「脱脂乳」「カゼイン樹脂」.
+pub const METHANOL: &str = "methanol";
+pub const ACETIC_ACID: &str = "acetic_acid";
+pub const WOOD_TAR: &str = "wood_tar";
+pub const FORMALIN: &str = "formalin";
+pub const PHENOL: &str = "phenol";
+pub const PHENOLIC_RESIN: &str = "phenolic_resin";
+pub const SKIM_MILK: &str = "skim_milk";
+pub const CASEIN_PLASTIC: &str = "casein_plastic";
 /// ACID2e: 「黒色火薬」「ダイナマイト」.
 pub const BLACK_POWDER: &str = "black_powder";
 pub const DYNAMITE: &str = "dynamite";
-pub const ITEMS: [&str; 50] = [
+pub const ITEMS: [&str; 60] = [
     WOOD,
+    WOOD_BROADLEAF,
+    WOOD_CONIFER,
     CHARCOAL,
     COKE,
     TAR,
@@ -234,9 +263,26 @@ pub const ITEMS: [&str; 50] = [
     EBONITE,
     BLACK_POWDER,
     DYNAMITE,
+    METHANOL,
+    ACETIC_ACID,
+    WOOD_TAR,
+    FORMALIN,
+    PHENOL,
+    PHENOLIC_RESIN,
+    SKIM_MILK,
+    CASEIN_PLASTIC,
     OXYGEN,
     ETHYLENE_FRACTION,
 ];
+/// The wood item a lot of wood is kept as: by the forest sample it was cut
+/// from (the unsorted one when it does not say).
+pub fn wood_item_of(lot: &Lot) -> &'static str {
+    match lot.wood_analysis.as_ref().map(|a| a.sample.as_str()) {
+        Some(chemifacta_core::resin::works::BROADLEAF_FOREST_SAMPLE) => WOOD_BROADLEAF,
+        Some(chemifacta_core::resin::works::CONIFER_FOREST_SAMPLE) => WOOD_CONIFER,
+        _ => WOOD,
+    }
+}
 /// Whether `item` is a warehouse item: one of `ITEMS`, or crude brought from
 /// another region (`CRUDE_ITEMS`).
 pub fn is_item(item: &str) -> bool {
@@ -251,8 +297,10 @@ pub const LIMESTONE_MATERIAL: &str = "material.limestone_ore";
 /// [simplification, decision Q4].
 const COLD_BLAST_K: f64 = 298.15;
 /// Items the research/analysis bench may take from the warehouse.
-pub const BENCH_ITEMS: [&str; 9] = [
+pub const BENCH_ITEMS: [&str; 11] = [
     WOOD,
+    WOOD_BROADLEAF,
+    WOOD_CONIFER,
     CHARCOAL,
     COKE,
     LIQUOR,
@@ -527,6 +575,12 @@ impl WorksSettings {
             | WorksKind::TarDistillery
             | WorksKind::AlizarinWorks
             | WorksKind::RubberWorks
+            | WorksKind::WoodDistillery
+            | WorksKind::FormalinWorks
+            | WorksKind::TarPhenolWorks
+            | WorksKind::SyntheticPhenolWorks
+            | WorksKind::PhenolicResinWorks
+            | WorksKind::CaseinPlasticWorks
             | WorksKind::PowderMagazine => {
                 return None;
             }
@@ -688,9 +742,17 @@ pub enum WorksKind {
     RubberWorks,
     /// ACID2e 「火薬庫」
     PowderMagazine,
+    /// POLY1c-2 「木材乾留所」「ホルマリン工場」「タール酸の抽出工場」
+    /// 「合成フェノール工場」「フェノール樹脂工場」「カゼイン樹脂工場」
+    WoodDistillery,
+    FormalinWorks,
+    TarPhenolWorks,
+    SyntheticPhenolWorks,
+    PhenolicResinWorks,
+    CaseinPlasticWorks,
 }
 impl WorksKind {
-    pub const ALL: [Self; 19] = [
+    pub const ALL: [Self; 25] = [
         Self::LoggingCamp,
         Self::CharcoalKiln,
         Self::CokeOvens,
@@ -710,6 +772,12 @@ impl WorksKind {
         Self::AlizarinWorks,
         Self::RubberWorks,
         Self::PowderMagazine,
+        Self::WoodDistillery,
+        Self::FormalinWorks,
+        Self::TarPhenolWorks,
+        Self::SyntheticPhenolWorks,
+        Self::PhenolicResinWorks,
+        Self::CaseinPlasticWorks,
     ];
     pub fn code(self) -> &'static str {
         match self {
@@ -732,6 +800,12 @@ impl WorksKind {
             Self::AlizarinWorks => "alizarin_works",
             Self::RubberWorks => "rubber_works",
             Self::PowderMagazine => "powder_magazine",
+            Self::WoodDistillery => "wood_distillery",
+            Self::FormalinWorks => "formalin_works",
+            Self::TarPhenolWorks => "tar_phenol_works",
+            Self::SyntheticPhenolWorks => "synthetic_phenol_works",
+            Self::PhenolicResinWorks => "phenolic_resin_works",
+            Self::CaseinPlasticWorks => "casein_plastic_works",
         }
     }
     pub fn from_code(code: &str) -> Option<Self> {
@@ -833,6 +907,16 @@ pub enum WorksReason {
     NoSulfurRoad,
     /// ACID2e 「事故で壊れたため、止まっています。」
     Damaged,
+    /// POLY1c-2: no methanol, tar middle oil, tar light oil (benzene), phenol,
+    /// formalin or skim milk in the warehouse; the warehouse's wood is of mixed or
+    /// unknown kind, so the retort cannot read its yields.
+    NoMethanol,
+    NoMiddleOil,
+    NoLightOil,
+    NoPhenol,
+    NoFormalin,
+    NoSkimMilk,
+    WoodKindUnknown,
 }
 impl WorksReason {
     pub fn code(self) -> &'static str {
@@ -882,6 +966,13 @@ impl WorksReason {
             Self::NoCrudeRubber => "no_crude_rubber",
             Self::NoSulfurRoad => "no_sulfur_road",
             Self::Damaged => "damaged",
+            Self::NoMethanol => "no_methanol",
+            Self::NoMiddleOil => "no_middle_oil",
+            Self::NoLightOil => "no_light_oil",
+            Self::NoPhenol => "no_phenol",
+            Self::NoFormalin => "no_formalin",
+            Self::NoSkimMilk => "no_skim_milk",
+            Self::WoodKindUnknown => "wood_kind_unknown",
         }
     }
 }
@@ -1279,6 +1370,9 @@ pub struct WorksRecord {
     /// POLY1e: a rubber works' running day.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rubber: Option<RubberRecord>,
+    /// POLY1c-2: a resin works' running day.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resin: Option<ResinRecord>,
     /// MET1d-3: the day's freight of the materials (silver) and the crew's
     /// wages (for 「1 日の費用」). Omitted when 0 (records from before).
     #[serde(default, skip_serializing_if = "is_zero")]
@@ -1316,6 +1410,7 @@ impl WorksRecord {
             tar_distillery: None,
             alizarin: None,
             rubber: None,
+            resin: None,
             haul_silver: 0,
             wages_silver: 0,
         }
@@ -1390,6 +1485,9 @@ pub struct Works {
     /// POLY1e: a rubber works' cure.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rubber: Option<RubberState>,
+    /// POLY1c-2: a resin works' setting (the phenolic resin works' method).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resin: Option<ResinState>,
     /// ACID2e: a powder magazine's size, safeguards, and explosive stock.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub magazine: Option<MagazineState>,
@@ -1645,6 +1743,12 @@ pub enum WorksRefusal {
     InvalidRubberWorks,
     NoRubberGoods,
     NoEbonite,
+    /// POLY1c-2: a resin works' size or setting outside what it can do; no
+    /// phenolic resin or casein plastic to sell.
+    InvalidResinRate,
+    InvalidResinWorks,
+    NoPhenolicResin,
+    NoCaseinPlastic,
     /// ACID2e: magazine siting/capacity/safeguards, refinery safeguards, orders, repair.
     InvalidMagazine,
     MagazineTooCloseToCity,
@@ -1720,6 +1824,10 @@ impl WorksRefusal {
             Self::InvalidRubberWorks => "invalid_rubber_works",
             Self::NoRubberGoods => "no_rubber_goods",
             Self::NoEbonite => "no_ebonite",
+            Self::InvalidResinRate => "invalid_resin_rate",
+            Self::InvalidResinWorks => "invalid_resin_works",
+            Self::NoPhenolicResin => "no_phenolic_resin",
+            Self::NoCaseinPlastic => "no_casein_plastic",
             Self::InvalidMagazine => "invalid_magazine",
             Self::MagazineTooCloseToCity => "magazine_too_close_to_city",
             Self::MagazineTooCloseToFacility => "magazine_too_close_to_facility",
@@ -1775,6 +1883,8 @@ pub struct WorksQuote {
     pub shale_retort: Option<ShaleRetortInput>,
     /// POLY1e: a rubber works' cure.
     pub rubber: Option<chemifacta_core::rubber::works::Cure>,
+    /// POLY1c-2: a resin works' setting.
+    pub resin: Option<ResinState>,
     /// ACID2e: a powder magazine's size and safeguards.
     pub magazine: Option<MagazineInput>,
 }
@@ -1821,6 +1931,9 @@ fn crew_of(settings: &WorksSettings, works: &Works) -> Result<u64> {
         return Ok(PetroleumWorksSettings::bundled()?
             .shale_retort
             .crew(works.grams_per_day));
+    }
+    if works.kind.is_resin() {
+        return resin_crew(works.kind, works.grams_per_day);
     }
     if works.rubber.is_some() {
         return Ok(RubberWorksSettings::bundled()?
@@ -2199,6 +2312,33 @@ impl RegionalIndustry {
     pub fn works_account(&self) -> &WorksAccount {
         &self.works_account
     }
+    /// POLY1c-2.1: the wood item the warehouse holds most of (a tie: broadleaf,
+    /// conifer, the old unsorted one); with `analysed` only the lots that
+    /// still know their forest sample [simplification: one kind a day].
+    pub(super) fn wood_item(&self, analysed: bool) -> Option<&'static str> {
+        let mut best: Option<(&'static str, f64)> = None;
+        for item in WOOD_ITEMS {
+            let Some(lot) = self.works_store.get(item) else {
+                continue;
+            };
+            if analysed && lot.wood_analysis.is_none() {
+                continue;
+            }
+            let kg = lot_kg(lot).unwrap_or(0.0);
+            if kg > 0.0 && best.is_none_or(|(_, most)| kg > most) {
+                best = Some((item, kg));
+            }
+        }
+        best.map(|(item, _)| item)
+    }
+    /// The warehouse item a kiln fuel is drawn from: none for coal; for wood
+    /// the kind held most of.
+    pub(super) fn fuel_item(&self, fuel: KilnFuel) -> Option<&'static str> {
+        match fuel.item() {
+            Some(WOOD) => Some(self.wood_item(false).unwrap_or(WOOD)),
+            other => other,
+        }
+    }
     /// kg of a works item in the warehouse (or in powder magazines for explosives).
     pub fn works_item_kg(&self, item: &str) -> Result<f64> {
         let store_kg = self.works_store.get(item).map_or(Ok(0.0), lot_kg)?;
@@ -2479,6 +2619,7 @@ impl RegionalIndustry {
             refinery: None,
             shale_retort: None,
             rubber: None,
+            resin: None,
             magazine: None,
         })
     }
@@ -2715,6 +2856,7 @@ impl RegionalIndustry {
             refinery: None,
             shale_retort: None,
             rubber: None,
+            resin: None,
             magazine: None,
         })
     }
@@ -2816,6 +2958,14 @@ impl RegionalIndustry {
                 account.ensure_ware_market(crate::Ware::Ebonite)?;
                 account.ensure_rubber_import()?;
             }
+            // POLY1c-2: the phenolic resin and the casein plastic markets from
+            // the first works of each kind on (the milk supply is the planet's).
+            WorksKind::PhenolicResinWorks => {
+                account.ensure_ware_market(crate::Ware::PhenolicResin)?;
+            }
+            WorksKind::CaseinPlasticWorks => {
+                account.ensure_ware_market(crate::Ware::CaseinPlastic)?;
+            }
             WorksKind::SoapWorks if start_soap_market && !account.soap_market_started() => {
                 let h = next
                     .environment
@@ -2865,6 +3015,7 @@ impl RegionalIndustry {
         });
         let shale_retort = quote.shale_retort.map(|input| ShaleRetortState { input });
         let rubber = quote.rubber.map(|cure| RubberState { cure });
+        let resin = quote.resin;
         let magazine = quote.magazine.map(MagazineState::new);
         let ammonia = match quote.ammonia {
             Some(input) => {
@@ -2942,6 +3093,7 @@ impl RegionalIndustry {
                 refinery,
                 shale_retort,
                 rubber,
+                resin,
                 magazine,
                 damaged: None,
             },
@@ -3287,7 +3439,8 @@ impl RegionalIndustry {
                 | WorksKind::Refinery
                 | WorksKind::RubberWorks
                 | WorksKind::PowderMagazine
-        ) {
+        ) || works.kind.is_resin()
+        {
             return Err(refusal(WorksRefusal::InvalidRate));
         }
         if works.kind == WorksKind::SuperphosphateWorks
@@ -4018,6 +4171,12 @@ impl RegionalIndustry {
                     WorksKind::TarDistillery => self.tar_distillery_ready(&works)?,
                     WorksKind::AlizarinWorks => self.alizarin_works_ready(&works)?,
                     WorksKind::RubberWorks => self.rubber_works_ready(&works)?,
+                    WorksKind::WoodDistillery
+                    | WorksKind::FormalinWorks
+                    | WorksKind::TarPhenolWorks
+                    | WorksKind::SyntheticPhenolWorks
+                    | WorksKind::PhenolicResinWorks
+                    | WorksKind::CaseinPlasticWorks => self.resin_works_ready(&works)?,
                     WorksKind::PowderMagazine => Ok(()),
                 };
                 match ready {
@@ -4114,6 +4273,14 @@ impl RegionalIndustry {
                                     WorksKind::RubberWorks => {
                                         self.step_rubber_works(&works, next_day, emissions, at)?
                                     }
+                                    WorksKind::WoodDistillery
+                                    | WorksKind::FormalinWorks
+                                    | WorksKind::TarPhenolWorks
+                                    | WorksKind::SyntheticPhenolWorks
+                                    | WorksKind::PhenolicResinWorks
+                                    | WorksKind::CaseinPlasticWorks => {
+                                        self.step_resin_works(&works, next_day, emissions, at)?
+                                    }
                                     WorksKind::PowderMagazine => {
                                         Ok((WorksRecord::empty(next_day), 0))
                                     }
@@ -4153,6 +4320,20 @@ impl RegionalIndustry {
                                             ));
                                         }
                                     }
+                                }
+                                // POLY1c-2: a resin works' merchants' chemicals,
+                                // booked together as the raw materials of the day.
+                                if let Some(r) = &record.resin
+                                    && r.reagent_silver > 0
+                                {
+                                    *funds = funds
+                                        .checked_sub(r.reagent_silver)
+                                        .ok_or_else(|| error("resin works funds"))?;
+                                    charges.push((
+                                        LedgerCategory::FuelAndRawMaterial,
+                                        r.reagent_silver,
+                                        crate::saved::LEDGER_MERCHANT_CHEMICALS.into(),
+                                    ));
                                 }
                                 // ORG1f: the merchants' chemicals of the day
                                 // (the day's plan kept them within the funds).
@@ -4244,10 +4425,10 @@ impl RegionalIndustry {
         })
     }
     fn kiln_ready(&self) -> Result<std::result::Result<(), WorksReason>> {
-        let wood = self.works_store.get(WOOD);
-        Ok(match wood {
-            Some(lot) if lot.wood_analysis.is_some() && lot_kg(lot)? > 0.0 => Ok(()),
-            _ => Err(WorksReason::NoMaterial),
+        let held = self.wood_item(true);
+        Ok(match held {
+            Some(_) => Ok(()),
+            None => Err(WorksReason::NoMaterial),
         })
     }
     /// The warehouse coal lots the ovens can carbonize, in a fixed order
@@ -4373,11 +4554,13 @@ impl RegionalIndustry {
             .checked_add(works.grams_per_day)
             .ok_or_else(|| error("wood cut overflow"))?;
         let kg = works.grams_per_day as f64 / 1000.0;
-        self.store_add_at(WOOD, lot, Some(works.position))?;
+        // POLY1c-2.1: by the kind of the forest it was cut in.
+        let item = wood_item_of(&lot);
+        self.store_add_at(item, lot, Some(works.position))?;
         Ok(WorksRecord {
             day,
             input_kg: kg,
-            outputs_kg: [(WOOD.to_owned(), kg)].into_iter().collect(),
+            outputs_kg: [(item.to_owned(), kg)].into_iter().collect(),
             gas_m3: None,
             heating_gas_m3: None,
             coke_scrubber_nh3_kg: None,
@@ -4395,6 +4578,7 @@ impl RegionalIndustry {
             tar_distillery: None,
             alizarin: None,
             rubber: None,
+            resin: None,
             haul_silver: 0,
             wages_silver: 0,
         })
@@ -4411,11 +4595,13 @@ impl RegionalIndustry {
         let final_c = works
             .temperature_c
             .ok_or_else(|| error("kiln without a temperature"))?;
-        // MET1d-3: the wood of the cheapest haul first, its freight paid.
+        // MET1d-3: the wood of the cheapest haul first, its freight paid
+        // (POLY1c-2.1: of the kind the warehouse holds most of).
+        let wood_item = self.wood_item(true).unwrap_or(WOOD);
         let plan = self.plan_item(
             at.road,
             at.region,
-            WOOD,
+            wood_item,
             works.grams_per_day as f64 / 1000.0,
             works.position,
         )?;
@@ -4427,7 +4613,7 @@ impl RegionalIndustry {
             return Ok(Err(WorksReason::OperatingFunds));
         }
         let wood = self
-            .store_take_parts(WOOD, &plan.parts)?
+            .store_take_parts(wood_item, &plan.parts)?
             .ok_or_else(|| error("kiln without wood"))?;
         let analysis = wood
             .wood_analysis
@@ -4488,6 +4674,7 @@ impl RegionalIndustry {
                 tar_distillery: None,
                 alizarin: None,
                 rubber: None,
+                resin: None,
                 haul_silver: 0,
                 wages_silver: 0,
             },
@@ -4609,6 +4796,7 @@ impl RegionalIndustry {
             tar_distillery: None,
             alizarin: None,
             rubber: None,
+            resin: None,
             haul_silver: 0,
             wages_silver: 0,
         };
@@ -4919,6 +5107,10 @@ impl RegionalIndustry {
                     && (w.kind == WorksKind::ShaleRetortWorks) == w.shale_retort.is_some()
                     && (w.kind == WorksKind::RubberWorks) == w.rubber.is_some()
                     && (w.kind == WorksKind::PowderMagazine) == w.magazine.is_some()
+                    && w.kind.is_resin() == w.resin.is_some()
+                    && w.resin
+                        .as_ref()
+                        .is_none_or(|r| resin::checked_resin(w.kind, w.grams_per_day, r).is_ok())
                     && w.magazine.as_ref().is_none_or(|m| m.validate().is_ok())
                     && w.rubber
                         .as_ref()
@@ -5040,6 +5232,7 @@ impl RegionalIndustry {
                                     | WorksKind::RubberWorks
                                     | WorksKind::PowderMagazine
                             )
+                            && !w.kind.is_resin()
                             && settings
                                 .crew(w.kind, c.grams_per_day)
                                 .is_ok_and(|n| n == c.crew_count)
@@ -5461,6 +5654,7 @@ impl RegionalIndustry {
             tar_distillery: None,
             alizarin: None,
             rubber: None,
+            resin: None,
             haul_silver: 0,
             wages_silver: 0,
         };
