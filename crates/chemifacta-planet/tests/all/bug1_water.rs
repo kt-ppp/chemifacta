@@ -75,6 +75,7 @@ fn chain(world: &mut World, site: Position) -> (u64, u64) {
                 bed_c: 500,
                 drive: CompressorDrive::Electric,
                 source: Default::default(),
+                nitrogen_source: Default::default(),
             },
         )
         .unwrap();

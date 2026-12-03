@@ -25,12 +25,14 @@
 pub mod air_column;
 pub mod air_eos;
 pub mod air_params;
+pub mod air_plant;
 pub mod air_separation;
 pub mod coal_gas;
 pub mod coal_plant;
 pub mod coke_oven;
 pub mod coke_oven_eos;
 pub mod coke_oven_params;
+pub mod coke_oven_plant;
 pub mod compression;
 pub mod eos;
 pub mod params;

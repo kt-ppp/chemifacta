@@ -4665,3 +4665,20 @@ incident_log.advice.masonry,石造にすると、被害が小さくなります�
 incident_log.advice.bund,防油堤を築くと、火災が広がりにくくなります。
 saved_text.ledger.repair,修理費
 saved_text.ledger.compensation,都市への補償
+works.ammonia.source.coke_oven_gas,コークス炉ガス
+works.ammonia.nitrogen,窒素の出どころ
+works.ammonia.nitrogen.hydrogen_combustion,水素の一部を空気で燃やす
+works.ammonia.nitrogen.air_separation,空気の分離
+works.ammonia.air_line,空気 %s t/日
+works.ammonia.liquid_oxygen_line,液体酸素 %s kg/日（倉庫へ）
+works.ammonia.coke_gas_line,コークス炉ガス %s m³/日
+works.ammonia.returned_gas_line,炉へ戻すガス %s m³/日
+works.ammonia.ethylene_line,エチレン留分 %s kg/日（倉庫へ）
+works.ammonia.separation_power_line,分離の動力 %s kW
+works.ammonia.reason.no_coke_ovens,同じ地点にコークス炉がないため、止まっています。
+works.ammonia.reason.coke_oven_gas_short,コークス炉ガスが足りないため、つくる量が減っています。
+works.item.oxygen,酸素
+works.item.ethylene_fraction,エチレン留分
+location_study.build_controls.ammonia_coke_oven,アンモニア（コークス炉ガス）
+location_study.ammonia_coke_oven.unestimated,アンモニアの費用は、同じ地点のコークス炉がないため見積もれません。
+location_study.ammonia_coke_oven.note_separation_power,空気の分離の動力は、動力所の燃料で数えています。

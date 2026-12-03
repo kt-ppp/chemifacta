@@ -22,7 +22,7 @@ const RATE_KEYS := {"logging_camp": "works.camp.rate", "charcoal_kiln": "works.k
 ## CER1d/FAT1d/ACID2d-1/ACID2d-2: default rates for works build forms.
 const RATE_DEFAULTS := {"glassworks": 0.5, "lime_kiln": 4.0, "soap_works": 1.36, "superphosphate_works": 3.6, "ammonium_sulfate_works": 1.0, "tar_distillery": 10.0, "alizarin_works": 5.0}
 ## The works' warehouse items (`works_in` store) -> catalog names.
-const ITEM_KEYS := {"wood": "works.item.wood", "charcoal": "works.item.charcoal", "coke": "works.item.coke", "tar": "works.item.tar", "ammonia_liquor": "works.item.liquor", "pig_iron": "works.item.pig_iron", "slag": "works.item.slag", "glass": "works.item.glass", "quicklime": "works.item.quicklime", "soap": "works.item.soap", "tallow": "works.item.tallow", "coconut_oil": "works.item.coconut_oil", "mud_scum": "works.item.mud_scum", "phosphate_rock": "works.item.phosphate_rock", "bone_ash": "works.item.bone_ash", "superphosphate": "works.item.superphosphate", "hydrochloric_acid": "works.item.hydrochloric_acid", "ammonium_sulfate": "works.item.ammonium_sulfate", "caustic_liquor": "works.item.caustic_liquor", "caustic_soda": "works.item.caustic_soda", "bleaching_powder": "works.item.bleaching_powder", "slaked_lime": "works.item.slaked_lime", "crude_glycerin": "works.item.crude_glycerin", "liquid_ammonia": "works.item.liquid_ammonia", "nitre": "works.item.nitre", "nitric_acid": "works.item.nitric_acid", "nitre_cake": "works.item.nitre_cake", "nitrite_liquor": "works.item.nitrite_liquor", "lamp_oil": "works.item.lamp_oil", "paraffin_wax": "works.item.paraffin_wax", "naphtha": "works.item.naphtha", "heavy_oil": "works.item.heavy_oil", "petroleum_coke": "works.item.petroleum_coke", "retort_crude_oil": "works.item.retort_crude_oil", "sludge_acid": "works.item.sludge_acid", "off_spec_lamp_oil": "works.item.off_spec_lamp_oil", "crude_anthracene": "works.item.crude_anthracene", "anthracene_mother_liquor": "works.item.anthracene_mother_liquor", "tar_light_oil": "works.item.tar_light_oil", "tar_middle_oil": "works.item.tar_middle_oil", "tar_heavy_oil": "works.item.tar_heavy_oil", "pitch": "works.item.pitch", "alizarin_paste": "works.item.alizarin_paste", "crude_rubber": "works.item.crude_rubber", "rubber_goods": "works.item.rubber_goods", "ebonite": "works.item.ebonite", "off_standard_rubber": "works.item.off_standard_rubber", "black_powder": "works.item.black_powder", "dynamite": "works.item.dynamite"}
+const ITEM_KEYS := {"wood": "works.item.wood", "charcoal": "works.item.charcoal", "coke": "works.item.coke", "tar": "works.item.tar", "ammonia_liquor": "works.item.liquor", "pig_iron": "works.item.pig_iron", "slag": "works.item.slag", "glass": "works.item.glass", "quicklime": "works.item.quicklime", "soap": "works.item.soap", "tallow": "works.item.tallow", "coconut_oil": "works.item.coconut_oil", "mud_scum": "works.item.mud_scum", "phosphate_rock": "works.item.phosphate_rock", "bone_ash": "works.item.bone_ash", "superphosphate": "works.item.superphosphate", "hydrochloric_acid": "works.item.hydrochloric_acid", "ammonium_sulfate": "works.item.ammonium_sulfate", "caustic_liquor": "works.item.caustic_liquor", "caustic_soda": "works.item.caustic_soda", "bleaching_powder": "works.item.bleaching_powder", "slaked_lime": "works.item.slaked_lime", "crude_glycerin": "works.item.crude_glycerin", "liquid_ammonia": "works.item.liquid_ammonia", "nitre": "works.item.nitre", "nitric_acid": "works.item.nitric_acid", "nitre_cake": "works.item.nitre_cake", "nitrite_liquor": "works.item.nitrite_liquor", "lamp_oil": "works.item.lamp_oil", "paraffin_wax": "works.item.paraffin_wax", "naphtha": "works.item.naphtha", "heavy_oil": "works.item.heavy_oil", "petroleum_coke": "works.item.petroleum_coke", "retort_crude_oil": "works.item.retort_crude_oil", "sludge_acid": "works.item.sludge_acid", "off_spec_lamp_oil": "works.item.off_spec_lamp_oil", "crude_anthracene": "works.item.crude_anthracene", "anthracene_mother_liquor": "works.item.anthracene_mother_liquor", "tar_light_oil": "works.item.tar_light_oil", "tar_middle_oil": "works.item.tar_middle_oil", "tar_heavy_oil": "works.item.tar_heavy_oil", "pitch": "works.item.pitch", "alizarin_paste": "works.item.alizarin_paste", "crude_rubber": "works.item.crude_rubber", "rubber_goods": "works.item.rubber_goods", "ebonite": "works.item.ebonite", "off_standard_rubber": "works.item.off_standard_rubber", "black_powder": "works.item.black_powder", "dynamite": "works.item.dynamite", "oxygen": "works.item.oxygen", "ethylene_fraction": "works.item.ethylene_fraction"}
 ## PET1d-2.1: the names the data gives brought crude (see `item_name`).
 static var crude_names: Dictionary = {}
 ## CER1d (design 「CER1d の設計」画面): the kilns' 「燃料」 (「石炭」「木炭」「木材」),
@@ -67,12 +67,15 @@ const CELL_LIMIT_KEYS := {"power": "works.elec.reason.power", "chamber": "works.
 ## its stoppages and what cut a day's output.
 const DRIVES := ["steam", "electric"]
 ## HP1f-1.1 「水素の出どころ」 of the ammonia works.
-const SOURCES := ["electrolysis", "coal"]
-const SOURCE_KEYS := {"electrolysis": "works.ammonia.source.electrolysis", "coal": "works.ammonia.source.coal"}
+const SOURCES := ["electrolysis", "coal", "coke_oven_gas"]
+const SOURCE_KEYS := {"electrolysis": "works.ammonia.source.electrolysis", "coal": "works.ammonia.source.coal", "coke_oven_gas": "works.ammonia.source.coke_oven_gas"}
+## HP1f-2.1 「窒素の出どころ」 of the ammonia works.
+const NITROGEN_SOURCES := ["hydrogen_combustion", "air_separation"]
+const NITROGEN_KEYS := {"hydrogen_combustion": "works.ammonia.nitrogen.hydrogen_combustion", "air_separation": "works.ammonia.nitrogen.air_separation"}
 const DRIVE_KEYS := {"steam": "works.ammonia.drive.steam", "electric": "works.ammonia.drive.electric"}
 ## HP1d.1: stopped for want of all hydrogen or current (a day cut short keeps
 ## the 「減っています」 sentences below).
-const AMMONIA_REASON_KEYS := {"no_coke": "works.reason.no_coke", "no_soda_ash": "works.reason.no_soda_ash", "no_quicklime": "works.reason.no_quicklime", "no_electrolysis": "works.ammonia.reason.no_electrolysis", "no_hydrogen": "works.ammonia.reason.no_hydrogen", "no_power": "works.ammonia.reason.no_power", "no_fuel": "works.reason.no_fuel", "no_water": "works.reason.water_short", "catalyst_spent": "works.ammonia.reason.catalyst", "operating_funds": "factory_operation.reason.operating_funds"}
+const AMMONIA_REASON_KEYS := {"no_coke": "works.reason.no_coke", "no_soda_ash": "works.reason.no_soda_ash", "no_quicklime": "works.reason.no_quicklime", "no_electrolysis": "works.ammonia.reason.no_electrolysis", "no_hydrogen": "works.ammonia.reason.no_hydrogen", "no_coke_ovens": "works.ammonia.reason.no_coke_ovens", "no_coke_oven_gas": "works.ammonia.reason.no_hydrogen", "no_power": "works.ammonia.reason.no_power", "no_fuel": "works.reason.no_fuel", "no_water": "works.reason.water_short", "catalyst_spent": "works.ammonia.reason.catalyst", "operating_funds": "factory_operation.reason.operating_funds"}
 ## HP1e-2 (docs/design/hp1e-nitric.md 「HP1e-2」画面): the nitric acid works'
 ## 「製法」 and its stoppages. HP1e-2.1: the sentence of a day cut short, by
 ## what cut it (a day cut by the river or the funds reads alike for the
@@ -118,7 +121,7 @@ const REFINERY_METHOD_KEYS := {"straight": "works.refinery.method_straight", "cr
 const REFINERY_CRACKING_CUTS := ["naphtha", "kerosene", "heavy"]
 const ROCKS := ["oil_shale", "cannel_coal"]
 const ROCK_KEYS := {"oil_shale": "pet.bed.oil_shale", "cannel_coal": "pet.bed.cannel_coal"}
-const AMMONIA_LIMIT_KEYS := {"coke": "works.ammonia.reason.coke_short", "soda_ash": "works.ammonia.reason.causticize_short", "quicklime": "works.ammonia.reason.causticize_short", "hydrogen": "works.ammonia.reason.hydrogen", "power": "works.ammonia.reason.power", "fuel": "works.reason.no_fuel", "water": "works.reduced.water", "funds": "works.reduced.funds"}
+const AMMONIA_LIMIT_KEYS := {"coke": "works.ammonia.reason.coke_short", "soda_ash": "works.ammonia.reason.causticize_short", "quicklime": "works.ammonia.reason.causticize_short", "hydrogen": "works.ammonia.reason.hydrogen", "coke_oven_gas": "works.ammonia.reason.coke_oven_gas_short", "power": "works.ammonia.reason.power", "fuel": "works.reason.no_fuel", "water": "works.reduced.water", "funds": "works.reduced.funds"}
 
 signal changed
 
@@ -310,10 +313,14 @@ func _init() -> void:
 	ammonia_box.add_theme_constant_override("separation", 6)
 	form.add_child(ammonia_box)
 	ammonia = ammonia_inputs(ammonia_box, "WorksFormAmmonia", {})
+	fit_nitrogen(ammonia)
 	for spin: SpinBox in [ammonia.kg, ammonia.pressure, ammonia.temperature]:
 		spin.value_changed.connect(func(_value: float): requote())
 	(ammonia.drive as OptionButton).item_selected.connect(func(_index: int): requote())
-	(ammonia.source as OptionButton).item_selected.connect(func(_index: int): requote())
+	(ammonia.source as OptionButton).item_selected.connect(func(_index: int):
+		fit_nitrogen(ammonia)
+		requote())
+	(ammonia.nitrogen as OptionButton).item_selected.connect(func(_index: int): requote())
 	nitric_box = VBoxContainer.new()
 	nitric_box.name = "WorksFormNitric"
 	nitric_box.add_theme_constant_override("separation", 6)
@@ -539,12 +546,25 @@ static func ammonium_sulfate_args(inputs: Dictionary) -> Array:
 ## 「圧力 %s atm」, 「温度 %d ℃」 and 「圧縮の動力」.
 static func ammonia_inputs(parent: Control, prefix: String, limits: Dictionary) -> Dictionary:
 	var source := labelled_option(parent, "works.ammonia.source", prefix + "Source", SOURCES, SOURCE_KEYS)
+	var nitrogen := labelled_option(parent, "works.ammonia.nitrogen", prefix + "Nitrogen", NITROGEN_SOURCES, NITROGEN_KEYS)
 	var kg := value_row(parent, "works.ammonia.rate", prefix + "Rate", "%s", float(limits.get("min_kg", 20.0)), float(limits.get("max_kg", 2000.0)), 1.0)
 	kg.value = float(limits.get("default_kg", 20.0))
 	var rest := ammonia_condition_inputs(parent, prefix, limits)
 	rest["kg"] = kg
 	rest["source"] = source
+	rest["nitrogen"] = nitrogen
 	return rest
+
+
+## HP1f-2.1: the nitrogen's source follows the hydrogen's: coke-oven gas is
+## always separated from air, coal takes the producer gas's nitrogen; only a
+## salt electrolysis works chooses.
+static func fit_nitrogen(inputs: Dictionary) -> void:
+	var source := str(View.value(inputs.source))
+	var nitrogen := inputs.nitrogen as OptionButton
+	if source == "coke_oven_gas": View.choose(nitrogen, "air_separation")
+	elif source == "coal": View.choose(nitrogen, "hydrogen_combustion")
+	nitrogen.disabled = source != "electrolysis"
 
 
 ## HP1d: the conditions a built works can change.
@@ -561,9 +581,10 @@ static func ammonia_condition_inputs(parent: Control, prefix: String, limits: Di
 
 ## The conditions' arguments; `source` is a built works' (it cannot change),
 ## else the form's choice.
-static func ammonia_condition_args(inputs: Dictionary, source := "") -> Array:
+static func ammonia_condition_args(inputs: Dictionary, source := "", nitrogen := "") -> Array:
 	var from := source if not source.is_empty() else str(View.value(inputs.source))
-	return [roundi((inputs.pressure as SpinBox).value), roundi((inputs.temperature as SpinBox).value), str(View.value(inputs.drive)), from]
+	var nitrogen_from := nitrogen if not nitrogen.is_empty() else (str(View.value(inputs.nitrogen)) if inputs.has("nitrogen") else "hydrogen_combustion")
+	return [roundi((inputs.pressure as SpinBox).value), roundi((inputs.temperature as SpinBox).value), str(View.value(inputs.drive)), from, nitrogen_from]
 
 
 static func ammonia_args(inputs: Dictionary) -> Array:
@@ -1287,6 +1308,8 @@ func apply_request(request: Dictionary) -> void:
 			if request.has(entry[1]): (entry[0] as SpinBox).set_value_no_signal(float(request[entry[1]]))
 		if str(request.get("drive", "")) in DRIVES: View.choose(ammonia.drive, str(request.drive))
 		View.choose(ammonia.source, str(request.get("source", "electrolysis")))
+		View.choose(ammonia.nitrogen, str(request.get("nitrogen_source", "hydrogen_combustion")))
+		fit_nitrogen(ammonia)
 		_render()
 		requote()
 		return
@@ -1781,6 +1804,8 @@ static func add_details(details: VBoxContainer, works: Dictionary, read: Diction
 		notes = ["works.ammonia.note_nitrogen", "works.ammonia.note_vessel"]
 		# HP1f-1.1: coal gas takes its nitrogen from the producer gas.
 		if str((works.get("ammonia_works", {}) as Dictionary).get("source", "")) == "coal": notes = ["works.ammonia.note_vessel"]
+		# HP1f-2.1: nitrogen from the air separation is not burnt hydrogen.
+		if str((works.get("ammonia_works", {}) as Dictionary).get("nitrogen_source", "")) == "air_separation": notes = ["works.ammonia.note_vessel"]
 	elif kind == "refinery": notes = ["works.refinery.note_stock_fire", "works.petroleum.note_fire", "works.petroleum.note_provisional"]
 	elif kind == "powder_magazine": notes = ["works.powder_magazine.note_trade", "works.powder_magazine.note_probability"]
 	elif kind == "shale_retort_works": notes = ["works.petroleum.note_provisional"]
@@ -2009,12 +2034,18 @@ static func add_ammonia_settings(details: VBoxContainer, works: Dictionary, read
 	var source_line := View.label("%s　%s" % [str(TranslationServer.translate("works.ammonia.source")), str(TranslationServer.translate(str(SOURCE_KEYS.get(source, ""))))], "MonoLabel", true)
 	source_line.name = "WorksNh3Source_%d" % id
 	details.add_child(source_line)
+	# HP1f-2.1: 「窒素の出どころ」 once it is the air separation.
+	var nitrogen := str(state.get("nitrogen_source", "hydrogen_combustion"))
+	if nitrogen == "air_separation":
+		var nitrogen_line := View.label("%s　%s" % [str(TranslationServer.translate("works.ammonia.nitrogen")), str(TranslationServer.translate(str(NITROGEN_KEYS.get(nitrogen, ""))))], "MonoLabel", true)
+		nitrogen_line.name = "WorksNh3Nitrogen_%d" % id
+		details.add_child(nitrogen_line)
 	var inputs := ammonia_condition_inputs(details, "WorksNh3_%d" % id, read.get("ammonia_limits", {}))
 	(inputs.pressure as SpinBox).set_value_no_signal(float(state.get("pressure_atm", 200)))
 	(inputs.temperature as SpinBox).set_value_no_signal(float(state.get("bed_c", 500)))
 	View.choose(inputs.drive, str(state.get("drive", "steam")))
 	var apply := View.button(details, str(TranslationServer.translate("mine.rate.apply")), func():
-		_command("set_ammonia_works_in", [id] + ammonia_condition_args(inputs, source), region, func(_done: Dictionary): return str(TranslationServer.translate("works.result.rate_changed"))))
+		_command("set_ammonia_works_in", [id] + ammonia_condition_args(inputs, source, nitrogen), region, func(_done: Dictionary): return str(TranslationServer.translate("works.result.rate_changed"))))
 	apply.name = "WorksNh3Apply_%d" % id
 	var silver := int(state.get("replace_silver", 0)) if state.get("replace_silver") != null else 0
 	var replace := View.button(details, str(TranslationServer.translate("works.ammonia.replace_button")) % Bar.grouped(str(silver)), func(): _command("replace_ammonia_catalyst_in", [id], region, func(done: Dictionary): return str(TranslationServer.translate("works.ammonia.replaced")) % Bar.grouped(str(int(done.get("silver", 0))))))
@@ -2037,8 +2068,20 @@ static func ammonia_lines(works: Dictionary) -> Array:
 			lines.append(["WorksNh3SteamCoal_%d", "works.ammonia.steam_coal_line", [tonnes(float(coal.steam_coal_t))]])
 			lines.append(["WorksNh3WashWater_%d", "works.ammonia.wash_water_line", [tonnes(float(coal.wash_water_t))]])
 			lines.append(["WorksNh3Copper_%d", "works.ammonia.copper_line", [Bar.mass_number(float(coal.copper_makeup_kg))]])
+		elif (a as Dictionary).get("coke_oven_gas") is Dictionary:
+			# HP1f-2.1: the coke-oven gas taken, and what goes back to the ovens.
+			var oven: Dictionary = a.coke_oven_gas
+			lines.append(["WorksNh3CokeGas_%d", "works.ammonia.coke_gas_line", [Bar.grouped("%d" % roundi(float(oven.gas_m3)))]])
+			lines.append(["WorksNh3ReturnedGas_%d", "works.ammonia.returned_gas_line", [Bar.grouped("%d" % roundi(float(oven.returned_gas_m3)))]])
+			lines.append(["WorksNh3Ethylene_%d", "works.ammonia.ethylene_line", [Bar.mass_number(float(oven.ethylene_kg))]])
 		else:
 			lines.append(["WorksNh3Hydrogen_%d", "works.ammonia.hydrogen_line", [Bar.mass_number(float(a.hydrogen_kg)), Bar.mass_number(float(a.burnt_hydrogen_kg))]])
+		# HP1f-2.1: the cryogenic air separation's rows.
+		var air: Variant = (a as Dictionary).get("air_separation")
+		if air is Dictionary:
+			lines.append(["WorksNh3Air_%d", "works.ammonia.air_line", [tonnes(float(air.air_t))]])
+			lines.append(["WorksNh3LiquidOxygen_%d", "works.ammonia.liquid_oxygen_line", [Bar.mass_number(float(air.liquid_oxygen_kg))]])
+			lines.append(["WorksNh3SeparationPower_%d", "works.ammonia.separation_power_line", ["%.1f" % float(air.separation_kw)]])
 		if str(a.drive) == "electric":
 			lines.append(["WorksNh3Power_%d", "works.ammonia.power_line", [Bar.grouped("%d" % roundi(float(a.electric_kwh)))]])
 		else:

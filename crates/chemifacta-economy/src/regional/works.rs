@@ -61,11 +61,12 @@ pub mod nitric;
 pub mod power_house;
 pub mod refining;
 pub mod soap;
-pub(in crate::regional) use ammonia::OwnAmmonia;
 pub use ammonia::{
-    AmmoniaLimit, AmmoniaMakeup, AmmoniaRecord, AmmoniaSettings, AmmoniaWorksInput,
-    AmmoniaWorksState, CoalGasRecord, CompressorDrive, HydrogenSource,
+    AirSeparationRecord, AmmoniaLimit, AmmoniaMakeup, AmmoniaRecord, AmmoniaSettings,
+    AmmoniaWorksInput, AmmoniaWorksState, CoalGasRecord, CokeOvenGasRecord, CompressorDrive,
+    HydrogenSource, NitrogenSource,
 };
+pub(in crate::regional) use ammonia::{CokeGasPool, CokeGasSupply, OwnAmmonia};
 pub use chlor_alkali::{
     CAUSTIC_SODA_MATERIAL, CausticFinish, CellHousePlan, CellLimit, ChlorAlkaliInput,
     ChlorAlkaliRecord, ChlorAlkaliSettings, ChlorAlkaliState, PanSplit, cell_house_plan, pan_split,
@@ -146,6 +147,10 @@ pub const SLAKED_LIME_ITEM: &str = "slaked_lime";
 pub const GLYCERIN: &str = "crude_glycerin";
 /// HP1d: the ammonia works' product (「液体アンモニア」).
 pub const LIQUID_AMMONIA: &str = "liquid_ammonia";
+/// HP1f-2.1: the cryogenic air-separation / coke-oven gas ammonia works'
+/// by-products (「酸素」「エチレン留分」).
+pub const OXYGEN: &str = "oxygen";
+pub const ETHYLENE_FRACTION: &str = "ethylene_fraction";
 /// HP1e-2: the soda nitre bought for the nitric acid works (「硝石」), its
 /// acid (「硝酸」), the retort's cake (「硝石かす」) and the soda tower's
 /// liquor (「亜硝酸と硝酸の塩の液」).
@@ -180,7 +185,7 @@ pub const EBONITE: &str = "ebonite";
 /// ACID2e: 「黒色火薬」「ダイナマイト」.
 pub const BLACK_POWDER: &str = "black_powder";
 pub const DYNAMITE: &str = "dynamite";
-pub const ITEMS: [&str; 48] = [
+pub const ITEMS: [&str; 50] = [
     WOOD,
     CHARCOAL,
     COKE,
@@ -229,6 +234,8 @@ pub const ITEMS: [&str; 48] = [
     EBONITE,
     BLACK_POWDER,
     DYNAMITE,
+    OXYGEN,
+    ETHYLENE_FRACTION,
 ];
 /// Whether `item` is a warehouse item: one of `ITEMS`, or crude brought from
 /// another region (`CRUDE_ITEMS`).
@@ -794,6 +801,10 @@ pub enum WorksReason {
     NoElectrolysis,
     /// HP1d: no hydrogen from the cell's electrolysis works today.
     NoHydrogen,
+    /// HP1f-2.1 「同じ地点にコークス炉がないため、止まっています。」
+    NoCokeOvens,
+    /// HP1f-2.1: no raw coke-oven gas from the cell's coke ovens today.
+    NoCokeOvenGas,
     /// HP1d: an ammonium sulfate works on liquid ammonia with none held.
     NoLiquidAmmonia,
     /// HP1d 「触媒を入れ替えてください。」
@@ -855,6 +866,8 @@ impl WorksReason {
             Self::NoElectrolysis => "no_electrolysis",
             Self::NoCoke => "no_coke",
             Self::NoHydrogen => "no_hydrogen",
+            Self::NoCokeOvens => "no_coke_ovens",
+            Self::NoCokeOvenGas => "no_coke_oven_gas",
             Self::NoLiquidAmmonia => "no_liquid_ammonia",
             Self::CatalystSpent => "catalyst_spent",
             Self::NoNitre => "no_nitre",
@@ -3930,6 +3943,9 @@ impl RegionalIndustry {
         let mut pool = power_house::PowerPool::default();
         // HP1d: the hydrogen of the cells that have an ammonia works.
         let mut hydrogen = ammonia::HydrogenPool::default();
+        // HP1f-2.1: the raw gas of coke ovens whose cell has a coke-oven gas
+        // ammonia works (plus the methane/tail gas returned to heat them).
+        let mut coke_gas = CokeGasPool::default();
         let mut counted_haul = 0.0;
         // MET1d-3: today's road, for the works that take materials.
         let mut road = if self
@@ -3994,7 +4010,7 @@ impl RegionalIndustry {
                         self.chlor_alkali_ready(&works, region, &pool)?
                     }
                     WorksKind::AmmoniaWorks => {
-                        self.ammonia_ready(&works, region, &pool, &hydrogen)?
+                        self.ammonia_ready(&works, region, &pool, &hydrogen, &coke_gas)?
                     }
                     WorksKind::NitricWorks => self.nitric_ready(&works)?,
                     WorksKind::ShaleRetortWorks => self.shale_retort_ready(&works)?,
@@ -4024,82 +4040,89 @@ impl RegionalIndustry {
                         // it does not work (its crew is paid, as on the
                         // furnace's other idle days).
                         let available = *funds;
-                        let done =
-                            match works.kind {
-                                WorksKind::LoggingCamp => {
-                                    Ok((self.cut_wood(region, &works, next_day)?, 0))
-                                }
-                                kind => {
-                                    let road = road.as_mut().ok_or_else(|| error("works road"))?;
-                                    let at = Today {
-                                        region: &*region,
-                                        road,
-                                        available,
-                                    };
-                                    match kind {
-                                        WorksKind::CharcoalKiln => self.burn_charcoal(
-                                            settings, &works, next_day, emissions, at,
+                        let done = match works.kind {
+                            WorksKind::LoggingCamp => {
+                                Ok((self.cut_wood(region, &works, next_day)?, 0))
+                            }
+                            kind => {
+                                let road = road.as_mut().ok_or_else(|| error("works road"))?;
+                                let at = Today {
+                                    region: &*region,
+                                    road,
+                                    available,
+                                };
+                                match kind {
+                                    WorksKind::CharcoalKiln => self
+                                        .burn_charcoal(settings, &works, next_day, emissions, at)?,
+                                    WorksKind::CokeOvens => self.make_coke(
+                                        settings,
+                                        &works,
+                                        next_day,
+                                        emissions,
+                                        at,
+                                        &mut coke_gas,
+                                    )?,
+                                    WorksKind::Glassworks => {
+                                        self.melt_glass(&works, next_day, emissions, at)?
+                                    }
+                                    WorksKind::LimeKiln => {
+                                        self.burn_lime(&works, next_day, emissions, at)?
+                                    }
+                                    WorksKind::SuperphosphateWorks => self
+                                        .mix_superphosphate_works(
+                                            settings, &mut works, next_day, released, emissions, at,
                                         )?,
-                                        WorksKind::CokeOvens => self
-                                            .make_coke(settings, &works, next_day, emissions, at)?,
-                                        WorksKind::Glassworks => {
-                                            self.melt_glass(&works, next_day, emissions, at)?
-                                        }
-                                        WorksKind::LimeKiln => {
-                                            self.burn_lime(&works, next_day, emissions, at)?
-                                        }
-                                        WorksKind::SuperphosphateWorks => self
-                                            .mix_superphosphate_works(
-                                                settings, &mut works, next_day, released,
-                                                emissions, at,
-                                            )?,
-                                        WorksKind::AmmoniumSulfateWorks => self
-                                            .step_ammonium_sulfate_works(
-                                                settings, &mut works, next_day, emissions, at,
-                                            )?,
-                                        WorksKind::SoapWorks => self
-                                            .step_soap_works(&mut works, next_day, emissions, at)?,
-                                        WorksKind::ChlorAlkaliWorks => self.step_chlor_alkali(
-                                            &mut works,
-                                            next_day,
-                                            emissions,
-                                            at,
-                                            &mut pool,
-                                            &mut hydrogen,
-                                        )?,
-                                        WorksKind::AmmoniaWorks => self.step_ammonia_works(
-                                            &mut works,
-                                            next_day,
-                                            emissions,
-                                            at,
-                                            &mut pool,
-                                            &mut hydrogen,
-                                        )?,
-                                        WorksKind::NitricWorks => self.step_nitric_works(
-                                            &mut works, next_day, emissions, at,
-                                        )?,
-                                        WorksKind::ShaleRetortWorks => {
-                                            self.step_shale_retort(&works, next_day, emissions, at)?
-                                        }
-                                        WorksKind::Refinery => {
-                                            self.step_refinery(&works, next_day, emissions, at)?
-                                        }
-                                        WorksKind::TarDistillery => self
-                                            .step_tar_distillery(&works, next_day, emissions, at)?,
-                                        WorksKind::AlizarinWorks => self
-                                            .step_alizarin_works(&works, next_day, emissions, at)?,
-                                        WorksKind::RubberWorks => {
-                                            self.step_rubber_works(&works, next_day, emissions, at)?
-                                        }
-                                        WorksKind::PowderMagazine => {
-                                            Ok((WorksRecord::empty(next_day), 0))
-                                        }
-                                        _ => self.smelt_iron(
+                                    WorksKind::AmmoniumSulfateWorks => self
+                                        .step_ammonium_sulfate_works(
                                             settings, &mut works, next_day, emissions, at,
                                         )?,
+                                    WorksKind::SoapWorks => {
+                                        self.step_soap_works(&mut works, next_day, emissions, at)?
                                     }
+                                    WorksKind::ChlorAlkaliWorks => self.step_chlor_alkali(
+                                        &mut works,
+                                        next_day,
+                                        emissions,
+                                        at,
+                                        &mut pool,
+                                        &mut hydrogen,
+                                    )?,
+                                    WorksKind::AmmoniaWorks => self.step_ammonia_works(
+                                        &mut works,
+                                        next_day,
+                                        emissions,
+                                        at,
+                                        &mut pool,
+                                        &mut hydrogen,
+                                        &mut coke_gas,
+                                    )?,
+                                    WorksKind::NitricWorks => {
+                                        self.step_nitric_works(&mut works, next_day, emissions, at)?
+                                    }
+                                    WorksKind::ShaleRetortWorks => {
+                                        self.step_shale_retort(&works, next_day, emissions, at)?
+                                    }
+                                    WorksKind::Refinery => {
+                                        self.step_refinery(&works, next_day, emissions, at)?
+                                    }
+                                    WorksKind::TarDistillery => {
+                                        self.step_tar_distillery(&works, next_day, emissions, at)?
+                                    }
+                                    WorksKind::AlizarinWorks => {
+                                        self.step_alizarin_works(&works, next_day, emissions, at)?
+                                    }
+                                    WorksKind::RubberWorks => {
+                                        self.step_rubber_works(&works, next_day, emissions, at)?
+                                    }
+                                    WorksKind::PowderMagazine => {
+                                        Ok((WorksRecord::empty(next_day), 0))
+                                    }
+                                    _ => self.smelt_iron(
+                                        settings, &mut works, next_day, emissions, at,
+                                    )?,
                                 }
-                            };
+                            }
+                        };
                         // ELEC2d: the power houses' fuel freight goes to
                         // their records.
                         let power_haul = match works.kind {
@@ -4182,6 +4205,7 @@ impl RegionalIndustry {
             self.works.insert(id, works);
         }
         self.vent_hydrogen(hydrogen, next_day, emissions)?;
+        self.close_coke_gas(coke_gas, next_day, emissions)?;
         for supply in &pool.supplies {
             self.close_supply(supply, next_day, emissions)?;
             let power = supply.record()?;
@@ -4478,6 +4502,7 @@ impl RegionalIndustry {
         day: u64,
         emissions: &mut Vec<chemifacta_environment::Emission>,
         at: Today<'_>,
+        coke_gas: &mut CokeGasPool,
     ) -> Result<std::result::Result<(WorksRecord, u64), WorksReason>> {
         let (usable, _) = self.oven_coal()?;
         // MET1d-3: the coal of the cheapest haul first, its freight paid.
@@ -4711,9 +4736,20 @@ impl RegionalIndustry {
             } else {
                 1.0
             };
-            let (flue, air) = combustion(&lot_elements(&gas)?)?;
-            self.works_account.inputs.add_elements(&air);
-            self.emit_flue(works, "oven-flue", flue, day, emissions)?;
+            if self.coke_oven_ammonia_in_cell(at.region, works.position)? {
+                let gases = chemifacta_core::high_pressure::coke_oven_plant::gases_from_lot(&gas)
+                    .map_err(error)?;
+                coke_gas.supplies.push(CokeGasSupply {
+                    cell: power_house::terrain_cell(at.region, works.position)?,
+                    works: works.clone(),
+                    gases,
+                    returned: Default::default(),
+                });
+            } else {
+                let (flue, air) = combustion(&lot_elements(&gas)?)?;
+                self.works_account.inputs.add_elements(&air);
+                self.emit_flue(works, "oven-flue", flue, day, emissions)?;
+            }
             self.release_lot(
                 works.id,
                 "unrecovered",

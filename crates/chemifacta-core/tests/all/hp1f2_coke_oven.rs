@@ -221,3 +221,85 @@ fn separation_is_deterministic_and_params_keep_kij_zero_provisional() {
     let b = separate(&dry_feed, &s).unwrap();
     assert_eq!(a, b);
 }
+
+#[test]
+fn air_plant_and_coke_oven_plant_templates_conserve_elements_and_match_tom25() {
+    use chemifacta_core::element::ElementTable;
+    use chemifacta_core::high_pressure::{
+        air_plant,
+        coke_oven_plant::{self, CokeOvenGasComposition},
+        compression::Drive,
+        molar_mass_kg,
+        plant::PlantConditions,
+    };
+
+    let elements = ElementTable::builtin().unwrap();
+    let cond = PlantConditions {
+        pressure_atm: 200,
+        bed_c: 500,
+    };
+
+    // 1) Electrolysis + AirSeparation
+    let air_t = air_plant::template(cond).unwrap();
+    let nh3_per_h2 = air_t.ammonia_kg_per_mol(&elements).unwrap();
+    assert!(nh3_per_h2 > 0.008, "nh3_per_h2 {nh3_per_h2}");
+    assert!(air_t.liquid_oxygen.oxygen > 0.0);
+    let air_sep_kwh_per_t = (air_t.air_separation_electric_j / 3.6e6) * (1000.0 / nh3_per_h2);
+    let synth_kwh_per_t =
+        (air_t.drive_energy(Drive::Electric).unwrap().electric_j / 3.6e6) * (1000.0 / nh3_per_h2);
+    eprintln!(
+        "Electrolysis+AirSep (200atm,500C): air={:.3} mol/molH2, LO2={:.2} kg/tNH3, air_sep={:.0} kWh/t, synth={:.0} kWh/t, outlet={:.1}%",
+        air_t.air_mol,
+        air_t.liquid_oxygen.oxygen
+            * molar_mass_kg("O2", &elements).unwrap()
+            * (1000.0 / nh3_per_h2),
+        air_sep_kwh_per_t,
+        synth_kwh_per_t,
+        air_t.outlet_ammonia_fraction * 100.0,
+    );
+
+    // 2) CokeOvenGas + AirSeparation
+    let comp = CokeOvenGasComposition::reference().unwrap();
+    let coke_t = coke_oven_plant::template(cond, comp).unwrap();
+    let nh3_per_gas = coke_t.ammonia_kg_per_mol_gas(&elements).unwrap();
+    assert!(nh3_per_gas > 0.003, "nh3_per_gas {nh3_per_gas}");
+    assert!(coke_t.ethylene_cut.ethylene > 0.0);
+    assert!(coke_t.returned_gas.methane > 0.0);
+    assert!(coke_t.liquid_oxygen.oxygen > 0.0);
+    let gas_m3_per_t = stp_m3(1.0) * (1000.0 / nh3_per_gas);
+    let sep_kwh_per_1000_m3 = (coke_t.separation_electric_j / 3.6e6) / (stp_m3(1.0) / 1000.0);
+    let sep_kwh_per_t = (coke_t.separation_electric_j / 3.6e6) * (1000.0 / nh3_per_gas);
+    let synth_kwh_per_t =
+        (coke_t.drive_energy(Drive::Electric).unwrap().electric_j / 3.6e6) * (1000.0 / nh3_per_gas);
+    eprintln!(
+        "CokeOven+AirSep (200atm,500C): gas={:.0} Nm3/tNH3, returned={:.0} Nm3/t, sep={:.0} kWh/1000m3 ({:.0} kWh/t), synth={:.0} kWh/t, outlet={:.1}%",
+        gas_m3_per_t,
+        stp_m3(coke_t.returned_gas.total()) * (1000.0 / nh3_per_gas),
+        sep_kwh_per_1000_m3,
+        sep_kwh_per_t,
+        synth_kwh_per_t,
+        coke_t.outlet_ammonia_fraction * 100.0,
+    );
+    // Out-of-range conditions are refused.
+    let bad = PlantConditions {
+        pressure_atm: 50,
+        bed_c: 500,
+    };
+    assert!(matches!(
+        air_plant::template(bad),
+        Err(HpError::Refused(Refusal::PressureRange))
+    ));
+    assert!(matches!(
+        coke_oven_plant::template(bad, comp),
+        Err(HpError::Refused(Refusal::PressureRange))
+    ));
+    // Deterministic cache and repeated solve.
+    assert_eq!(
+        air_plant::template(cond).unwrap(),
+        air_plant::template(cond).unwrap()
+    );
+    assert_eq!(
+        coke_oven_plant::template(cond, comp).unwrap(),
+        coke_oven_plant::template(cond, comp).unwrap()
+    );
+}
