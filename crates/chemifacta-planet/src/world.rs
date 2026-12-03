@@ -1576,7 +1576,13 @@ impl World {
     ) -> Result<u64> {
         self.factory_allowed(number)?;
         self.with_region(number, |region, industry, economy| {
-            Ok(industry.build_magazine_in(region, position, input, economy, ledger_region(number))?)
+            Ok(industry.build_magazine_in(
+                region,
+                position,
+                input,
+                economy,
+                ledger_region(number),
+            )?)
         })
     }
     /// ACID2e: add a lightning conductor to a powder magazine.
@@ -1618,8 +1624,8 @@ impl World {
             ));
         }
         let grams = (kg_per_day * 1000.0).round() as u64;
-        let price = chemifacta_economy::regional::works::ExplosivesSettings::bundled()?
-            .price_per_kg(kind);
+        let price =
+            chemifacta_economy::regional::works::ExplosivesSettings::bundled()?.price_per_kg(kind);
         self.factory_allowed(number)?;
         self.with_region(number, |_, industry, _| {
             Ok(industry.set_explosive_order(kind, grams, price)?)

@@ -22,9 +22,8 @@ fn magazine_input_arg(
     earth_mound: bool,
     separate_storage: bool,
 ) -> Result<MagazineInput, MineRefusal> {
-    let size = MagazineSize::from_code(&size.to_string()).ok_or_else(|| {
-        MineRefusal::Code(json!({"code": WorksRefusal::InvalidMagazine.code()}))
-    })?;
+    let size = MagazineSize::from_code(&size.to_string())
+        .ok_or_else(|| MineRefusal::Code(json!({"code": WorksRefusal::InvalidMagazine.code()})))?;
     Ok(MagazineInput {
         size,
         masonry,
@@ -118,10 +117,13 @@ pub(super) fn orders_view(industry: &RegionalIndustry) -> Value {
 }
 
 pub(super) fn incidents_view(planet: &World) -> Value {
+    // A region's industry counts days from its own start; the screens show the
+    // planet's day. The offset is the same for every record of a region.
     let mut rows: Vec<(u64, u32, &works::IncidentRecord)> = Vec::new();
     for (&n, state) in planet.regions() {
+        let offset = planet.today().saturating_sub(state.industry().day());
         for rec in state.industry().incidents() {
-            rows.push((rec.day, n, rec));
+            rows.push((rec.day + offset, n, rec));
         }
     }
     rows.sort_by(|a, b| {
@@ -181,9 +183,7 @@ impl EconomySession {
                 separate_storage,
             )?;
             let planet = self.assembled(&world)?;
-            let quote = planet
-                .quote_magazine(n, at, input)
-                .map_err(works_refusal)?;
+            let quote = planet.quote_magazine(n, at, input).map_err(works_refusal)?;
             let mut v = quote_view(&quote, n);
             v["ok"] = json!(true);
             Ok(v)
@@ -219,9 +219,7 @@ impl EconomySession {
                 separate_storage,
             )?;
             self.mine_command(world, |planet| {
-                let id = planet
-                    .build_magazine(n, at, input)
-                    .map_err(works_refusal)?;
+                let id = planet.build_magazine(n, at, input).map_err(works_refusal)?;
                 let state = planet.region(n).map_err(crate::planet_view::refusal)?;
                 let industry = state.industry();
                 Ok(json!({
@@ -272,9 +270,7 @@ impl EconomySession {
             let n = region_arg(region)?;
             let id = id_arg(works_id)?;
             self.mine_command(world, |planet| {
-                let silver = planet
-                    .add_magazine_mound(n, id)
-                    .map_err(works_refusal)?;
+                let silver = planet.add_magazine_mound(n, id).map_err(works_refusal)?;
                 Ok(json!({"works_id": id, "region": n, "silver": silver}))
             })
         })())

@@ -5,9 +5,7 @@ use crate::elec2d_works::{audits, step, wet_site, works_of};
 use crate::pet1d_refinery::{refinery_input, refinery_world};
 use chemifacta_economy::regional::{
     ShipmentSource,
-    works::{
-        self, CrudeSource, ExplosiveKind, ExplosivesSettings, MagazineInput, MagazineSize,
-    },
+    works::{self, CrudeSource, ExplosiveKind, ExplosivesSettings, MagazineInput, MagazineSize},
 };
 use chemifacta_planet::*;
 use chemifacta_world::Position;
@@ -81,7 +79,12 @@ fn planet_powder_magazine_refinery_safeguards_and_audit() {
     // 2. Build refinery in region 2 and fit bund + lightning conductor.
     let site2 = wet_site(&world, 2);
     let ref_id = world
-        .build_refinery(2, site2, 2_000_000, &refinery_input(CrudeSource::Tank(well_id)))
+        .build_refinery(
+            2,
+            site2,
+            2_000_000,
+            &refinery_input(CrudeSource::Tank(well_id)),
+        )
         .unwrap();
     let bund_cost = world.add_refinery_bund(2, ref_id).unwrap();
     assert_eq!(bund_cost, s.refinery_safeguards.bund_silver);
@@ -98,7 +101,14 @@ fn planet_powder_magazine_refinery_safeguards_and_audit() {
         .works_item_kg(works::BLACK_POWDER)
         .unwrap();
     assert!((held_bp - 300.0).abs() < 1e-6);
-    assert!(works_of(&world, HOME_REGION, mag1).magazine.as_ref().unwrap().input.earth_mound);
+    assert!(
+        works_of(&world, HOME_REGION, mag1)
+            .magazine
+            .as_ref()
+            .unwrap()
+            .input
+            .earth_mound
+    );
     let r_state = works_of(&world, 2, ref_id).refinery.unwrap();
     assert!(r_state.bund);
     assert!(r_state.lightning_conductor);

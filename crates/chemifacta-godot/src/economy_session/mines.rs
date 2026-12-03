@@ -525,9 +525,10 @@ impl EconomySession {
         mine_response((|| {
             let n = region_arg(region)?;
             let id = id_arg(mine)?;
-            let choice =
-                chemifacta_economy::regional::works::ExplosiveChoice::from_code(&explosive.to_string())
-                    .ok_or_else(|| MineRefusal::Other(Refusal::from(err("mine explosive"))))?;
+            let choice = chemifacta_economy::regional::works::ExplosiveChoice::from_code(
+                &explosive.to_string(),
+            )
+            .ok_or_else(|| MineRefusal::Other(Refusal::from(err("mine explosive"))))?;
             self.mine_command(world, |planet| {
                 planet
                     .set_mine_explosive(n, id, choice)

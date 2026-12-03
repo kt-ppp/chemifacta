@@ -452,8 +452,9 @@ func refinery_flow() -> int:
 	for row: Array in [["WorksRefinerySize_%d", "works.refinery.rate"], ["WorksRefineryDepotAcid_%d", "works.refinery.acid_strength"], ["WorksRefineryCrude_%d", "works.refinery.crude_line"], ["WorksRefineryLamp_%d", "works.refinery.lamp_line"], ["WorksRefineryWax_%d", "works.refinery.wax_line"], ["WorksRefineryNaphtha_%d", "works.refinery.naphtha_line"], ["WorksRefineryHeavy_%d", "works.refinery.heavy_line"], ["WorksRefineryCoke_%d", "works.refinery.coke_line"], ["WorksRefineryAcid_%d", "works.refinery.acid_line"], ["WorksRefinerySoda_%d", "works.refinery.soda_line"], ["WorksRefinerySludge_%d", "works.refinery.sludge_line"], ["WorksRefinerySpentSoda_%d", "works.refinery.spent_soda_line"], ["WorksRefineryOwnFuel_%d", "works.refinery.own_fuel_line"], ["WorksRefineryCoal_%d", "works.refinery.coal_line"], ["WorksRefineryChiller_%d", "works.refinery.chiller_line"]]:
 		_starts(inv, str(row[0]) % id, str(row[1]))
 	check(_text_of(inv, "WorksRefineryLamp_%d" % id).contains("51.7 ℃"), "the burning point: " + _text_of(inv, "WorksRefineryLamp_%d" % id))
-	check(_text_of(inv, "WorksNote_%d" % id) == tr("works.petroleum.note_fire"), "fire note")
-	check(_text_of(inv, "WorksNote_%d_1" % id) == tr("works.petroleum.note_provisional"), "provisional note")
+	check(_text_of(inv, "WorksNote_%d" % id) == tr("works.refinery.note_stock_fire"), "ACID2e stock fire note")
+	check(_text_of(inv, "WorksNote_%d_1" % id) == tr("works.petroleum.note_fire"), "fire note")
+	check(_text_of(inv, "WorksNote_%d_2" % id) == tr("works.petroleum.note_provisional"), "provisional note")
 	await show_rows(inv, "WorksRefineryCrude_%d" % id, "WorksNote_%d_1" % id)
 	clean(inv, "refinery details")
 	await shot("pet1d-refinery.png")
@@ -817,7 +818,7 @@ func map_flow() -> void:
 	var view: Control = current_scene
 	view.set_mode("resources")
 	await settle()
-	check(tr("works.legend").ends_with("▤ " + tr("works.name.shale_retort_works") + "　▦ " + tr("works.name.refinery") + "　▼ " + tr("works.name.tar_distillery") + "　✚ " + tr("works.name.alizarin_works") + "　◐ " + tr("works.name.rubber_works")), "legend ends with ▤ ▦ ▼ ✚ ◐")
+	check(tr("works.legend").ends_with("▤ " + tr("works.name.shale_retort_works") + "　▦ " + tr("works.name.refinery") + "　▼ " + tr("works.name.tar_distillery") + "　✚ " + tr("works.name.alizarin_works") + "　◐ " + tr("works.name.rubber_works") + "　★ " + tr("works.name.powder_magazine")), "legend ends with ▤ ▦ ▼ ✚ ◐")
 	check(view.legend.text.contains(tr("works.legend")), "the legend is shown")
 	check(tr("works.panel.description").contains(tr("works.name.refinery")) and tr("works.panel.description").contains(tr("works.name.shale_retort_works")), "the build section names them")
 	var font := view.get_theme_default_font()

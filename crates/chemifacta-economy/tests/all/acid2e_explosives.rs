@@ -168,9 +168,17 @@ fn explosive_orders_and_mine_blasting_and_stockout_fallback() {
     let mut base_ind = industry.clone();
     let mut base_econ = economy.clone();
     let mine_base_id = base_ind
-        .build_mine_in(&base_region, deposit, 50_000_000, &mut base_econ, LedgerRegion::HOME)
+        .build_mine_in(
+            &base_region,
+            deposit,
+            50_000_000,
+            &mut base_econ,
+            LedgerRegion::HOME,
+        )
         .unwrap();
-    let report_base = base_ind.advance_day(&mut base_region, &mut base_econ).unwrap();
+    let report_base = base_ind
+        .advance_day(&mut base_region, &mut base_econ)
+        .unwrap();
     assert_eq!(base_ind.mines()[&mine_base_id].mined_grams, 50_000_000);
     assert!(report_base.incidents.is_empty());
 
@@ -184,7 +192,13 @@ fn explosive_orders_and_mine_blasting_and_stockout_fallback() {
 
     // Build mine first so we can place magazine along a reachable road.
     let mine_id = industry
-        .build_mine_in(&region, deposit, 50_000_000, &mut economy, LedgerRegion::HOME)
+        .build_mine_in(
+            &region,
+            deposit,
+            50_000_000,
+            &mut economy,
+            LedgerRegion::HOME,
+        )
         .unwrap();
     let base_crew = industry.mines()[&mine_id].crew_count;
     let mag_pos = land_reachable_from_mine(&industry, &region, industry.mines()[&mine_id].position);
@@ -307,7 +321,10 @@ fn deterministic_magazine_accident_triggers_repairs_and_filters_advice() {
     assert_eq!(inc.river_emitted_kg, 0.0);
     // Magazine advice must NOT include BuildBund!
     assert!(!inc.advice.contains(&IncidentAdvice::BuildBund));
-    assert!(inc.advice.contains(&IncidentAdvice::InstallLightningConductor));
+    assert!(
+        inc.advice
+            .contains(&IncidentAdvice::InstallLightningConductor)
+    );
     assert!(inc.advice.contains(&IncidentAdvice::BuildEarthMound));
     assert!(inc.advice.contains(&IncidentAdvice::SeparateStorage));
     assert!(inc.advice.contains(&IncidentAdvice::UseMasonry));
@@ -315,7 +332,10 @@ fn deterministic_magazine_accident_triggers_repairs_and_filters_advice() {
     // Magazine is now stopped due to damage.
     let w = &industry.works()[&mag_id];
     assert_eq!(w.reason, Some(WorksReason::Damaged));
-    assert_eq!(w.status(industry.day() + 1), WorksStatus::Stopped(WorksReason::Damaged));
+    assert_eq!(
+        w.status(industry.day() + 1),
+        WorksStatus::Stopped(WorksReason::Damaged)
+    );
     check_conservation(&industry, &region);
 
     // Repair works and retrofit safeguards; conservation remains closed.
@@ -335,7 +355,10 @@ fn deterministic_magazine_accident_triggers_repairs_and_filters_advice() {
     assert_eq!(m_cost, settings.magazine.earth_mound_silver);
 
     industry.advance_day(&mut region, &mut economy).unwrap();
-    assert_eq!(industry.works()[&mag_id].status(industry.day() + 1), WorksStatus::Running);
+    assert_eq!(
+        industry.works()[&mag_id].status(industry.day() + 1),
+        WorksStatus::Running
+    );
     check_conservation(&industry, &region);
 
     // Determinism check: re-running same seed gives bit-identical incident record.

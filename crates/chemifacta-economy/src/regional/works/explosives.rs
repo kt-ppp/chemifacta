@@ -72,9 +72,7 @@ pub struct AccidentSettings {
     pub refinery_reference_stock_kg: f64,
     pub refinery_naphtha_weight: f64,
     pub refinery_max_stock_factor: f64,
-    pub masonry_prob_factor: f64,
     pub lightning_prob_factor: f64,
-    pub mound_prob_factor: f64,
     pub separate_prob_factor: f64,
     pub minor_repair_fraction: f64,
     pub major_repair_fraction: f64,
@@ -83,6 +81,25 @@ pub struct AccidentSettings {
     pub band_large_m: u32,
     pub refinery_unbunded_spread_m: u32,
     pub city_compensation_base_silver: u64,
+    // [provisional] shares of damage and loss; game settings, not predictions.
+    pub magazine_minor_share_masonry: f64,
+    pub magazine_minor_share_plain: f64,
+    pub magazine_loss_minor_masonry: f64,
+    pub magazine_loss_major_masonry: f64,
+    pub magazine_loss_minor_plain: f64,
+    pub magazine_loss_major_plain: f64,
+    pub magazine_air_share: f64,
+    pub magazine_city_radius_m: u32,
+    pub magazine_city_radius_mounded_m: u32,
+    pub refinery_minor_share_bund: f64,
+    pub refinery_minor_share_plain: f64,
+    pub refinery_loss_share_bund: f64,
+    pub refinery_loss_share_plain: f64,
+    pub refinery_burn_share: f64,
+    pub refinery_city_radius_m: u32,
+    pub mine_minor_share: f64,
+    pub mine_major_spread_m: u32,
+    pub mine_city_radius_m: u32,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -144,10 +161,21 @@ impl ExplosivesSettings {
                 && pos(self.accidents.refinery_reference_stock_kg)
                 && pos(self.accidents.refinery_naphtha_weight)
                 && pos(self.accidents.refinery_max_stock_factor)
-                && prob(self.accidents.masonry_prob_factor)
                 && prob(self.accidents.lightning_prob_factor)
-                && prob(self.accidents.mound_prob_factor)
                 && prob(self.accidents.separate_prob_factor)
+                && prob(self.accidents.magazine_minor_share_masonry)
+                && prob(self.accidents.magazine_minor_share_plain)
+                && prob(self.accidents.magazine_loss_minor_masonry)
+                && prob(self.accidents.magazine_loss_major_masonry)
+                && prob(self.accidents.magazine_loss_minor_plain)
+                && prob(self.accidents.magazine_loss_major_plain)
+                && prob(self.accidents.magazine_air_share)
+                && prob(self.accidents.refinery_minor_share_bund)
+                && prob(self.accidents.refinery_minor_share_plain)
+                && prob(self.accidents.refinery_loss_share_bund)
+                && prob(self.accidents.refinery_loss_share_plain)
+                && prob(self.accidents.refinery_burn_share)
+                && prob(self.accidents.mine_minor_share)
                 && prob(self.accidents.minor_repair_fraction)
                 && prob(self.accidents.major_repair_fraction),
             "invalid explosives settings",
@@ -581,6 +609,8 @@ impl IncidentAdvice {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct IncidentRecord {
+    /// The region industry's day (completed days); the screens show the
+    /// planet's day, one more.
     pub day: u64,
     pub kind: IncidentKind,
     pub facility_id: u64,
@@ -619,8 +649,7 @@ pub fn daily_uniform(seed: u64, day: u64, tag: u64, entity_id: u64) -> f64 {
 pub fn distance_sq_m(a: Position, b: Position) -> u64 {
     let dx = (i64::from(a.x_m) - i64::from(b.x_m)).unsigned_abs();
     let dz = (i64::from(a.z_m) - i64::from(b.z_m)).unsigned_abs();
-    dx.saturating_mul(dx)
-        .saturating_add(dz.saturating_mul(dz))
+    dx.saturating_mul(dx).saturating_add(dz.saturating_mul(dz))
 }
 
 pub fn pick_cause(u: f64, equip_w: f64, fire_w: f64, trans_w: f64) -> AccidentCause {
@@ -637,6 +666,9 @@ pub fn pick_cause(u: f64, equip_w: f64, fire_w: f64, trans_w: f64) -> AccidentCa
         AccidentCause::TransportAccident
     }
 }
+
+/// Where a mine's explosive comes from (magazine id, kg) and the haul silver.
+pub type MineExplosivePlan = (Vec<(u64, f64)>, u64);
 
 pub fn checked_magazine_input(input: MagazineInput) -> Result<MagazineInput> {
     let s = ExplosivesSettings::bundled()?;
@@ -968,9 +1000,7 @@ impl RegionalIndustry {
         let ids: Vec<u64> = self
             .works
             .iter()
-            .filter_map(|(id, w)| {
-                (w.damaged.is_none() && w.magazine.is_some()).then_some(*id)
-            })
+            .filter_map(|(id, w)| (w.damaged.is_none() && w.magazine.is_some()).then_some(*id))
             .collect();
         let mut remaining_kg = total;
         for id in ids {
@@ -1036,18 +1066,17 @@ impl RegionalIndustry {
             let lot = kind.lot(grams as f64 / 1000.0);
             self.works_account.inputs.add_lot(&lot)?;
             let excess = self.store_explosive_in_magazines(kind, lot)?;
-            ensure(excess.is_none(), "explosive stored within magazine capacity")?;
+            ensure(
+                excess.is_none(),
+                "explosive stored within magazine capacity",
+            )?;
             *funds -= cost;
             if cost > 0 {
                 let ledger_key = match kind {
                     ExplosiveKind::BlackPowder => crate::saved::LEDGER_BLACK_POWDER,
                     ExplosiveKind::Dynamite => crate::saved::LEDGER_DYNAMITE,
                 };
-                charges.push((
-                    LedgerCategory::FuelAndRawMaterial,
-                    cost,
-                    ledger_key.into(),
-                ));
+                charges.push((LedgerCategory::FuelAndRawMaterial, cost, ledger_key.into()));
             }
         }
         Ok(())
@@ -1162,15 +1191,12 @@ impl RegionalIndustry {
         mine_pos: Position,
         kind: ExplosiveKind,
         need_kg: f64,
-    ) -> Result<Option<(Vec<(u64, f64)>, u64)>> {
+    ) -> Result<Option<MineExplosivePlan>> {
         if need_kg <= 0.0 {
             return Ok(Some((Vec::new(), 0)));
         }
         let has_any = self.works.values().any(|w| {
-            w.damaged.is_none()
-                && w.magazine
-                    .as_ref()
-                    .is_some_and(|m| m.kind_kg(kind) > 1e-12)
+            w.damaged.is_none() && w.magazine.as_ref().is_some_and(|m| m.kind_kg(kind) > 1e-12)
         });
         if !has_any {
             return Ok(None);
@@ -1237,28 +1263,38 @@ impl RegionalIndustry {
             }
         }
         if let Some(lot) = merged {
-            self.release_lot(mine_id, "mine-blasting", ReleaseTo::Land, mine_pos, lot, day)?;
+            self.release_lot(
+                mine_id,
+                "mine-blasting",
+                ReleaseTo::Land,
+                mine_pos,
+                lot,
+                day,
+            )?;
         }
         Ok(total)
     }
 
     pub fn works_repair_cost(&self, id: u64) -> Result<Option<u64>> {
-        let w = self.works.get(&id).ok_or_else(|| refusal(WorksRefusal::UnknownWorks))?;
+        let w = self
+            .works
+            .get(&id)
+            .ok_or_else(|| refusal(WorksRefusal::UnknownWorks))?;
         w.damaged
             .map(|lvl| ExplosivesSettings::bundled()?.repair_cost(w.construction_silver, lvl))
             .transpose()
     }
 
     pub fn factory_repair_cost(&self, id: u64) -> Result<Option<u64>> {
-        let f = self.factories.get(&id).ok_or_else(|| error("unknown factory"))?;
+        let f = self
+            .factories
+            .get(&id)
+            .ok_or_else(|| error("unknown factory"))?;
         let Some(lvl) = f.damaged else {
             return Ok(None);
         };
         let mut f = f.clone();
-        let extra = f
-            .hcl_absorber
-            .as_ref()
-            .map_or(0, |a| a.construction_silver);
+        let extra = f.hcl_absorber.as_ref().map_or(0, |a| a.construction_silver);
         let c = f.process()?.construction_silver.saturating_add(extra);
         Ok(Some(ExplosivesSettings::bundled()?.repair_cost(c, lvl)?))
     }
@@ -1488,21 +1524,21 @@ impl RegionalIndustry {
                 let cause = pick_cause(u / prob.max(1e-15), equip_w, fire_w, trans_w);
                 let v = daily_uniform(self.seed, day, 0x4143_4944_3265_0102, id);
                 let damage = if mag_snap.input.masonry {
-                    if v < 0.80 {
+                    if v < s.accidents.magazine_minor_share_masonry {
                         DamageLevel::Minor
                     } else {
                         DamageLevel::Major
                     }
-                } else if v < 0.45 {
+                } else if v < s.accidents.magazine_minor_share_plain {
                     DamageLevel::Minor
                 } else {
                     DamageLevel::Major
                 };
                 let loss_frac = match (damage, mag_snap.input.masonry) {
-                    (DamageLevel::Minor, true) => 0.25,
-                    (DamageLevel::Major, true) => 0.50,
-                    (DamageLevel::Minor, false) => 0.50,
-                    (DamageLevel::Major, false) => 0.90,
+                    (DamageLevel::Minor, true) => s.accidents.magazine_loss_minor_masonry,
+                    (DamageLevel::Major, true) => s.accidents.magazine_loss_major_masonry,
+                    (DamageLevel::Minor, false) => s.accidents.magazine_loss_minor_plain,
+                    (DamageLevel::Major, false) => s.accidents.magazine_loss_major_plain,
                 };
                 let w_mut = self.works.get_mut(&id).expect("magazine exists");
                 w_mut.damaged = Some(damage);
@@ -1528,7 +1564,8 @@ impl RegionalIndustry {
                 let mut land_kg = 0.0;
                 if let Some(lot) = combined {
                     lost_kg = lot_kg(&lot)?;
-                    let (air_lot, land_lot) = lot.split(0.8).map_err(error)?;
+                    let (air_lot, land_lot) =
+                        lot.split(s.accidents.magazine_air_share).map_err(error)?;
                     air_kg = lot_kg(&air_lot)?;
                     land_kg = lot_kg(&land_lot)?;
                     self.release_lot(
@@ -1561,9 +1598,9 @@ impl RegionalIndustry {
                     radius /= 2;
                 }
                 let city_radius = if mag_snap.input.earth_mound {
-                    1_000
+                    s.accidents.magazine_city_radius_mounded_m
                 } else {
-                    2_000
+                    s.accidents.magazine_city_radius_m
                 };
                 let comp_est = ((s.accidents.city_compensation_base_silver as f64)
                     * (lost_kg / 500.0).clamp(0.5, 10.0)
@@ -1638,17 +1675,21 @@ impl RegionalIndustry {
                 let cause = pick_cause(u / prob.max(1e-15), equip_w, fire_w, trans_w);
                 let v = daily_uniform(self.seed, day, 0x4143_4944_3265_0202, id);
                 let damage = if ref_state.bund {
-                    if v < 0.85 {
+                    if v < s.accidents.refinery_minor_share_bund {
                         DamageLevel::Minor
                     } else {
                         DamageLevel::Major
                     }
-                } else if v < 0.40 {
+                } else if v < s.accidents.refinery_minor_share_plain {
                     DamageLevel::Minor
                 } else {
                     DamageLevel::Major
                 };
-                let share = if ref_state.bund { 0.25 } else { 0.55 };
+                let share = if ref_state.bund {
+                    s.accidents.refinery_loss_share_bund
+                } else {
+                    s.accidents.refinery_loss_share_plain
+                };
                 let mut taken: Option<Lot> = None;
                 for (item, avail) in [
                     (NAPHTHA, naphtha_kg),
@@ -1669,7 +1710,8 @@ impl RegionalIndustry {
                 let mut land_kg = 0.0;
                 if let Some(lot) = taken {
                     lost_kg = lot_kg(&lot)?;
-                    let (burn_lot, spill_lot) = lot.split(0.8).map_err(error)?;
+                    let (burn_lot, spill_lot) =
+                        lot.split(s.accidents.refinery_burn_share).map_err(error)?;
                     let el = lot_elements(&burn_lot)?;
                     if el.values().any(|n| *n > 0.0) {
                         let (flue, air) = combustion(&el)?;
@@ -1704,7 +1746,11 @@ impl RegionalIndustry {
                 } else {
                     s.accidents.refinery_unbunded_spread_m
                 };
-                let city_radius = if ref_state.bund { 0 } else { 500 };
+                let city_radius = if ref_state.bund {
+                    0
+                } else {
+                    s.accidents.refinery_city_radius_m
+                };
                 let comp_est = if ref_state.bund {
                     0
                 } else {
@@ -1770,7 +1816,7 @@ impl RegionalIndustry {
             let w0 = prob / 3.0;
             let cause = pick_cause(u / prob.max(1e-15), w0, w0, w0);
             let v = daily_uniform(self.seed, day, 0x4143_4944_3265_0302, id);
-            let damage = if v < 0.70 {
+            let damage = if v < s.accidents.mine_minor_share {
                 DamageLevel::Minor
             } else {
                 DamageLevel::Major
@@ -1780,7 +1826,7 @@ impl RegionalIndustry {
             m_mut.reason = Some(crate::regional::mine::MineReason::Damaged);
             let radius = match damage {
                 DamageLevel::Minor => 0,
-                DamageLevel::Major => 150,
+                DamageLevel::Major => s.accidents.mine_major_spread_m,
             };
             let comp_est = if damage == DamageLevel::Major {
                 s.accidents.city_compensation_base_silver
@@ -1793,7 +1839,7 @@ impl RegionalIndustry {
                 m_snap.position,
                 radius,
                 city_pos,
-                500,
+                s.accidents.mine_city_radius_m,
                 comp_est,
                 funds,
                 charges,

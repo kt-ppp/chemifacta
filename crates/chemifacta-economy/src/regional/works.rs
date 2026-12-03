@@ -61,11 +61,6 @@ pub mod nitric;
 pub mod power_house;
 pub mod refining;
 pub mod soap;
-pub use explosives::{
-    AccidentCause, DamageLevel, ExplosiveChoice, ExplosiveKind, ExplosiveOrder,
-    ExplosivesSettings, IncidentAdvice, IncidentKind, IncidentRecord, MagazineInput, MagazineSize,
-    MagazineState, BLACK_POWDER_ITEM, BLACK_POWDER_RECORD, DYNAMITE_ITEM, DYNAMITE_RECORD,
-};
 pub(in crate::regional) use ammonia::OwnAmmonia;
 pub use ammonia::{
     AmmoniaLimit, AmmoniaMakeup, AmmoniaRecord, AmmoniaSettings, AmmoniaWorksInput,
@@ -74,6 +69,11 @@ pub use ammonia::{
 pub use chlor_alkali::{
     CAUSTIC_SODA_MATERIAL, CausticFinish, CellHousePlan, CellLimit, ChlorAlkaliInput,
     ChlorAlkaliRecord, ChlorAlkaliSettings, ChlorAlkaliState, PanSplit, cell_house_plan, pan_split,
+};
+pub use explosives::{
+    AccidentCause, BLACK_POWDER_ITEM, BLACK_POWDER_RECORD, DYNAMITE_ITEM, DYNAMITE_RECORD,
+    DamageLevel, ExplosiveChoice, ExplosiveKind, ExplosiveOrder, ExplosivesSettings,
+    IncidentAdvice, IncidentKind, IncidentRecord, MagazineInput, MagazineSize, MagazineState,
 };
 pub use kilns::{free_lime_share, grade_code};
 pub use nitric::{

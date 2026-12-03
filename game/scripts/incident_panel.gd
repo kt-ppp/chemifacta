@@ -104,9 +104,10 @@ func _ready() -> void:
 
 static func _facility_label(inc: Dictionary) -> String:
 	var reg := RegionWorkspace.region_name(int(inc.get("region", 1)))
-	var fkind := str(inc.get("facility_kind", inc.get("kind", "")))
+	var fkind := str(inc.get("kind", ""))
+	var name_key := "mine.panel.heading"
 	if fkind == "magazine":
-		return tr("incident_log.facility") % [reg, tr("works.name.powder_magazine")]
-	if fkind == "refinery":
-		return tr("incident_log.facility") % [reg, tr("works.name.refinery")]
-	return tr("incident_log.facility") % [reg, tr("mine.panel.heading")]
+		name_key = "works.name.powder_magazine"
+	elif fkind == "refinery":
+		name_key = "works.name.refinery"
+	return str(TranslationServer.translate("incident_log.facility")) % [reg, str(TranslationServer.translate(name_key))]

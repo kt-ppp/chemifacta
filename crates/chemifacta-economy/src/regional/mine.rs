@@ -143,7 +143,11 @@ impl MineSettings {
     /// The crew of a mine digging `ore_grams_per_day`: whole persons, at
     /// least one.
     pub fn crew(&self, mineral: Mineral, ore_grams_per_day: u64) -> Result<u64> {
-        self.crew_with_explosive(mineral, ore_grams_per_day, super::works::explosives::ExplosiveChoice::None)
+        self.crew_with_explosive(
+            mineral,
+            ore_grams_per_day,
+            super::works::explosives::ExplosiveChoice::None,
+        )
     }
     /// ACID2e: crew with optional blasting explosive multiplier.
     pub fn crew_with_explosive(
@@ -593,7 +597,10 @@ pub struct Mine {
     #[serde(default, skip_serializing_if = "MineOutput::is_separated")]
     pub output: MineOutput,
     /// ACID2e: blasting explosive selected for this mine (None keeps old behaviour).
-    #[serde(default, skip_serializing_if = "super::works::explosives::ExplosiveChoice::is_none")]
+    #[serde(
+        default,
+        skip_serializing_if = "super::works::explosives::ExplosiveChoice::is_none"
+    )]
     pub explosive: super::works::explosives::ExplosiveChoice,
     /// ACID2e: true when blasting explosive was chosen but magazines had none today.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -1322,8 +1329,7 @@ impl RegionalIndustry {
             } else {
                 let mut ex_plan: Option<(
                     super::works::explosives::ExplosiveKind,
-                    Vec<(u64, f64)>,
-                    u64,
+                    super::works::explosives::MineExplosivePlan,
                 )> = None;
                 let mut grams_cap = None;
                 if let Some(ex_kind) = mine.explosive.kind() {
@@ -1342,7 +1348,7 @@ impl RegionalIndustry {
                         if let Some((parts, haul_silver)) =
                             self.plan_mine_explosive(region, mine.position, ex_kind, need_kg)?
                         {
-                            ex_plan = Some((ex_kind, parts, haul_silver));
+                            ex_plan = Some((ex_kind, (parts, haul_silver)));
                         } else {
                             let base_grams = (mine.crew_count as f64
                                 * settings.t_per_person_day(mine.mineral)
@@ -1366,7 +1372,7 @@ impl RegionalIndustry {
                         let disposal = charge_value(
                             mass(&dug.residue)? as f64 / 1e9 * costs.solid_waste_per_kg,
                         )?;
-                        let ex_haul = ex_plan.as_ref().map_or(0, |p| p.2);
+                        let ex_haul = ex_plan.as_ref().map_or(0, |p| p.1.1);
                         let total = wages
                             .saturating_add(power)
                             .saturating_add(disposal)
@@ -1402,7 +1408,7 @@ impl RegionalIndustry {
                                     charges.push((category, value, text.into()));
                                 }
                             }
-                            if let Some((ex_kind, parts, _)) = ex_plan {
+                            if let Some((ex_kind, (parts, _))) = ex_plan {
                                 let taken_kg = self.take_mine_explosive(
                                     mine.id,
                                     mine.position,

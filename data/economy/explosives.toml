@@ -61,10 +61,8 @@ refinery_reference_stock_kg = 50_000.0
 refinery_naphtha_weight = 3.0
 refinery_max_stock_factor = 5.0
 
-# Safeguard risk factors:
-masonry_prob_factor = 0.5
+# Safeguard risk factors (masonry and earth mound reduce damage, not frequency):
 lightning_prob_factor = 0.5
-mound_prob_factor = 0.7
 separate_prob_factor = 0.6
 
 # Repair cost fractions of construction_silver:
@@ -77,3 +75,23 @@ band_standard_m = 500
 band_large_m = 1_000
 refinery_unbunded_spread_m = 500
 city_compensation_base_silver = 2_000
+
+# [provisional] Damage and loss shares; game settings, not blast physics.
+magazine_minor_share_masonry = 0.80
+magazine_minor_share_plain = 0.45
+magazine_loss_minor_masonry = 0.25
+magazine_loss_major_masonry = 0.50
+magazine_loss_minor_plain = 0.50
+magazine_loss_major_plain = 0.90
+magazine_air_share = 0.8
+magazine_city_radius_m = 2_000
+magazine_city_radius_mounded_m = 1_000
+refinery_minor_share_bund = 0.85
+refinery_minor_share_plain = 0.40
+refinery_loss_share_bund = 0.25
+refinery_loss_share_plain = 0.55
+refinery_burn_share = 0.8
+refinery_city_radius_m = 500
+mine_minor_share = 0.70
+mine_major_spread_m = 150
+mine_city_radius_m = 500

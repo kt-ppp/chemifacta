@@ -72,7 +72,7 @@ func state() -> Dictionary:
 	result["speed"] = speed
 	return result
 
-func start_new(seed: int = 123, institution_name: Variant = null) -> Dictionary:
+func start_new(seed: int = 123, institution_name: Variant = null, region_seed: int = 8141) -> Dictionary:
 	var refused := refuse_while_advancing()
 	if not refused.is_empty(): return refused
 	var candidate: RefCounted = ClassDB.instantiate("EconomySession")
@@ -86,7 +86,7 @@ func start_new(seed: int = 123, institution_name: Variant = null) -> Dictionary:
 	result = NotebookWorkspace.lab.load_scenario("sandbox-lab-v1", seed)
 	if not result.get("ok", false): return result
 	var world := WorldSession.new()
-	result = world.generate_region(8141)
+	result = world.generate_region(region_seed)
 	if not result.get("ok", false): return result
 	var transport: Dictionary = candidate.configure_transport(world)
 	if not transport.get("ok", false): return transport
