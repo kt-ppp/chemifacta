@@ -4530,10 +4530,9 @@ impl RegionalIndustry {
                                         .lead_reverberatory_day(
                                             settings, &works, next_day, emissions, at,
                                         )?,
-                                    WorksKind::LeadBlastFurnaceWorks => self
-                                        .lead_blast_day(
-                                            settings, &works, next_day, emissions, at,
-                                        )?,
+                                    WorksKind::LeadBlastFurnaceWorks => self.lead_blast_day(
+                                        settings, &works, next_day, emissions, at,
+                                    )?,
                                     WorksKind::AmmoniumSulfateWorks => self
                                         .step_ammonium_sulfate_works(
                                             settings, &mut works, next_day, emissions, at,

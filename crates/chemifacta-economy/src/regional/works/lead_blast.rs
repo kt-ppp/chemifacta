@@ -176,15 +176,8 @@ impl RegionalIndustry {
         let coke_taken = self
             .store_take_parts(COKE, &coke_plan.parts)?
             .ok_or_else(|| error("lead blast furnace coke"))?;
-        let result = smelt(
-            &ore_taken,
-            &iron_taken,
-            &lime_taken,
-            &coke_taken,
-            values,
-            e,
-        )
-        .map_err(error)?;
+        let result =
+            smelt(&ore_taken, &iron_taken, &lime_taken, &coke_taken, values, e).map_err(error)?;
         let origin = format!("lead-blast-furnace-{}", works.id);
 
         // Accounts: ore and fluxes leave the regional account as issued lots;

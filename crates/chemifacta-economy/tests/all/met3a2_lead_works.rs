@@ -190,7 +190,13 @@ fn a_reverberatory_day_makes_bullion_with_its_silver_and_balances() {
     let held = run.runtime.works_item_kg(LEAD_BULLION).unwrap();
     assert!(held > 0.0, "bullion held {held}");
     let works = run.runtime.works().values().next().unwrap();
-    let rec = works.last.as_ref().unwrap().lead_reverberatory.clone().unwrap();
+    let rec = works
+        .last
+        .as_ref()
+        .unwrap()
+        .lead_reverberatory
+        .clone()
+        .unwrap();
     assert!(rec.lead_in_kg > 0.0 && rec.lead_in_bullion_kg > 0.0);
     assert!(rec.lead_in_bullion_kg <= rec.lead_in_kg * (1.0 + 1e-9));
     // The bullion keeps its silver in the lot: it is not paid for.
@@ -257,7 +263,11 @@ fn a_blast_furnace_stops_without_its_flux_or_coke() {
             )
             .unwrap();
         runtime.advance_day(&mut region, &mut economy).unwrap();
-        assert_eq!(runtime.works_item_kg(LEAD_BULLION).unwrap(), 0.0, "{missing}");
+        assert_eq!(
+            runtime.works_item_kg(LEAD_BULLION).unwrap(),
+            0.0,
+            "{missing}"
+        );
         assert!(runtime.works()[&id].last.is_none(), "{missing} still ran");
         assert!(runtime.works_audit().unwrap().balanced);
     }
@@ -324,7 +334,10 @@ fn thirty_days_of_each_lead_works_keep_both_audits_balanced() {
             }
             runtime.advance_day(&mut region, &mut economy).unwrap();
             if d % 10 == 9 {
-                assert!(runtime.conservation_audit(&region).unwrap().balanced, "{kind:?} day {d}");
+                assert!(
+                    runtime.conservation_audit(&region).unwrap().balanced,
+                    "{kind:?} day {d}"
+                );
                 assert!(runtime.works_audit().unwrap().balanced, "{kind:?} day {d}");
             }
         }

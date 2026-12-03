@@ -43,9 +43,9 @@ fn is_zero(n: &u64) -> bool {
 /// their own.
 pub fn physical_cargo(cargo: &str) -> &str {
     match cargo {
-        "hematite_ore" | "charcoal" | "coke" | "pig_iron" | "lead_bullion" | "wood" | "river_sand" | "mud_scum"
-        | "phosphate_rock" | "bone_ash" | "superphosphate" | "ammonium_sulfate" | "nitre"
-        | "nitre_cake" => "coal",
+        "hematite_ore" | "charcoal" | "coke" | "pig_iron" | "lead_bullion" | "wood"
+        | "river_sand" | "mud_scum" | "phosphate_rock" | "bone_ash" | "superphosphate"
+        | "ammonium_sulfate" | "nitre" | "nitre_cake" => "coal",
         "hydrochloric_acid" => "recovered_hydrochloric_acid",
         // HP1d: liquid ammonia in its pressure vessels is carried as a
         // liquid [simplification].

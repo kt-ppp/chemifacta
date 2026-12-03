@@ -212,7 +212,9 @@ pub fn smelt(
     for (i, lot) in lots.iter().enumerate() {
         for (k, v) in lot.element_mol(e)? {
             if !ALLOWED.contains(&k.as_str()) {
-                return Err(Error::Range("charge element outside the lead furnace model"));
+                return Err(Error::Range(
+                    "charge element outside the lead furnace model",
+                ));
             }
             add(&mut el, &k, v);
         }
@@ -226,7 +228,7 @@ pub fn smelt(
     }
     let get = |m: &BTreeMap<String, f64>, k: &str| m.get(k).copied().unwrap_or(0.0);
     let (pb, ag, s) = (get(&el, "Pb"), get(&el, "Ag"), get(&el, "S"));
-    if !(pb > 0.0) {
+    if pb.is_nan() || pb <= 0.0 {
         return Err(Error::Input("the lead blast furnace needs lead in the ore"));
     }
     let v = values;
@@ -322,7 +324,8 @@ pub fn smelt(
         ("FeO", v.slag_feo_range),
         ("CaO", v.slag_cao_range),
     ] {
-        let kg = oxide_mol.get(oxide).copied().unwrap_or(0.0) * species_molar_mass_formula(oxide, e)?;
+        let kg =
+            oxide_mol.get(oxide).copied().unwrap_or(0.0) * species_molar_mass_formula(oxide, e)?;
         let fraction = if slag_kg > 0.0 { kg / slag_kg } else { 0.0 };
         slag_checks.push(SlagCheck {
             oxide,

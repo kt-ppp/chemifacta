@@ -33,7 +33,7 @@ pub struct LeadReverberatorySettings {
 }
 
 impl LeadReverberatorySettings {
-    fn reverb(&self) -> ReverbSettings {
+    pub fn reverb(&self) -> ReverbSettings {
         ReverbSettings {
             roast_k: self.roast_k,
             air_ratio: self.air_ratio,
