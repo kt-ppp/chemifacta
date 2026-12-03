@@ -357,7 +357,11 @@ pub fn operation_facts(op: &P) -> OperationFacts {
         | P::AssayAmmonia { lot, .. }
         | P::TitrateLot { lot, .. }
         | P::TitrateCatholyte { lot, .. }
-        | P::AssayAvailableChlorine { lot, .. } => f(PORTION).samples([lot]),
+        | P::AssayAvailableChlorine { lot, .. }
+        | P::AssayRefiningBath { lot, .. }
+        | P::AssayRefiningSolid { lot, .. }
+        | P::AssayWetCopperLiquor { lot, .. }
+        | P::AssayWetCopperSolid { lot, .. } => f(PORTION).samples([lot]),
         P::ObserveFertilizer { lot } | P::ObserveSoap { lot } => f(READ).samples([lot]),
         // --- soap ------------------------------------------------------------
         P::AddToSoapPot { from, pot, .. } => f(Moving).samples([from]).products([pot]),
@@ -516,6 +520,41 @@ pub fn operation_facts(op: &P) -> OperationFacts {
             .samples([cell])
             .products([cell, anode_gas])
             .products(cathode_gas.iter()),
+        // --- the copper refining cell ----------------------------------------
+        P::PrepareRefiningBath { parts, into } => f(Making)
+            .samples(parts.iter().map(|(id, _)| id))
+            .products([into]),
+        P::AssembleRefiningCell {
+            cell,
+            anode,
+            cathode,
+            bath,
+            ..
+        } => f(Making)
+            .samples([bath])
+            .reagents([anode, cathode])
+            .products([cell]),
+        P::RunRefiningCell { cell, .. } => f(Making).samples([cell]).products([cell]),
+        // --- the wet copper tank ---------------------------------------------
+        P::ChargeWetCopperTank {
+            tank,
+            solids,
+            liquids,
+        } => f(Making)
+            .samples(liquids.iter().map(|(id, _)| id))
+            .reagents(solids.iter().map(|(id, _)| id))
+            .products([tank]),
+        P::AddToWetCopperTank { tank, stock, .. } => f(Making).reagents([stock]).products([tank]),
+        P::RunWetCopperTank { tank, .. } => f(Making).samples([tank]).products([tank]),
+        P::SeparateWetCopperTank {
+            tank,
+            liquor_into,
+            solids_into,
+            iron_into,
+        } => f(Making)
+            .samples([tank])
+            .products([liquor_into, solids_into])
+            .products(iron_into.iter()),
         P::AnalyseCellGas { gas_lot } => f(PORTION).samples([gas_lot]),
         P::AbsorbChlorine {
             lime,

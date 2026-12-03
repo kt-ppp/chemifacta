@@ -15,6 +15,7 @@
 pub mod cell;
 pub mod chlor_alkali;
 pub mod conductivity;
+pub mod copper_refining;
 pub mod ict;
 pub mod kinetics;
 pub mod lots;

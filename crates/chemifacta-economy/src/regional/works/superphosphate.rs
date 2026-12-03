@@ -652,6 +652,7 @@ impl RegionalIndustry {
                 coke_scrubber_nh3_kg: None,
                 furnace: None,
                 kiln: None,
+                wet_copper: None,
                 superphosphate: Some(SuperphosphateRecord {
                     feed: sp_state.feed,
                     curing_days: sp_state.curing_days,

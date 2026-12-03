@@ -292,6 +292,7 @@ pub fn lot_supported(mineral: Mineral) -> bool {
             | Mineral::Pyrite
             | Mineral::Limestone
             | Mineral::RiverSand
+            | Mineral::Atacamite
     )
 }
 /// The dug ore as a composition-preserving lot. Coal takes the deposit's
@@ -331,6 +332,9 @@ pub fn ore_lot(
         // CER1d: river sand as dug (its quartz and kaolinite fines; washing
         // and sorting are not modelled).
         Mineral::RiverSand => "material.river_sand",
+        // MET2a-2: the copper oxide ore as dug (the lump; grinding is the wet
+        // works' step) [simplification].
+        Mineral::Atacamite => "material.atacamite_ore_lump",
         _ => return Err(error("no composition-preserving lot for this mineral")),
     };
     let mut components = Vec::new();
@@ -347,6 +351,18 @@ pub fn ore_lot(
             chemifacta_world::Substance::SiO2 => phase(Species::Quartz)?,
             chemifacta_world::Substance::Kaolinite => phase(Species::Kaolinite)?,
             chemifacta_world::Substance::CaCO3 => phase(Species::Calcite)?,
+            // MET2a-2: atacamite, a ledger substance (MET2a-1, no
+            // thermodynamic data: its identity and molar mass only).
+            chemifacta_world::Substance::Atacamite => Component::Chemical {
+                record: "substance.atacamite".into(),
+                formula: "Cu2Cl(OH)3".into(),
+                phase: "s".into(),
+                mol: g / chemifacta_core::metallurgy::lot::species_molar_mass_formula(
+                    "Cu2Cl(OH)3",
+                    &elements,
+                )
+                .map_err(error)?,
+            },
             chemifacta_world::Substance::FeS2 => Component::Chemical {
                 record: "species.legacy_071".into(),
                 formula: "FeS2".into(),
@@ -482,7 +498,10 @@ pub fn seam_lots(
 /// hematite ironstone for the blast furnace; CER1d (coordinator's answer Q3
 /// f): river sand for the glassworks, its grade the deposit's composition.
 pub fn lots_only(mineral: Mineral) -> bool {
-    matches!(mineral, Mineral::Hematite | Mineral::RiverSand)
+    matches!(
+        mineral,
+        Mineral::Hematite | Mineral::RiverSand | Mineral::Atacamite
+    )
 }
 /// The feed material (and freight cargo) of a mineral's principal
 /// component; None for minerals no process takes.
@@ -505,9 +524,13 @@ pub fn mining_method(mineral: Mineral) -> Option<MiningMethod> {
         // [provisional].
         // CER1d: the channel sand lies at the surface (depth 0) and is dug
         // open [provisional: the quarry labour rate by analogy].
-        Mineral::Limestone | Mineral::Nitratine | Mineral::Hematite | Mineral::RiverSand => {
-            Some(MiningMethod::Open)
-        }
+        // MET2a-2: the atacamite of the arid plateau is at the surface in the
+        // oxidised zone, worked open [provisional].
+        Mineral::Limestone
+        | Mineral::Nitratine
+        | Mineral::Hematite
+        | Mineral::RiverSand
+        | Mineral::Atacamite => Some(MiningMethod::Open),
         _ => None,
     }
 }
