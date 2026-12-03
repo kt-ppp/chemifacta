@@ -32,5 +32,5 @@ static func format_formula(ascii: String, charge: int) -> String:
 		if absi(charge) > 1:
 			for digit in str(absi(charge)):
 				rendered += SUP[int(digit)]
-		rendered += "⁺" if charge > 0 else "⁻"
+		rendered += "⁺" if charge > 0 else "−"
 	return rendered

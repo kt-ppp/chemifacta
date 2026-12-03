@@ -52,7 +52,7 @@ func _run() -> void:
 			undefined_count += 1
 			_check(element.uncertainty == null and element.classification == "undefined", "undefined fields preserved")
 	_check(undefined_count == 34, "no isotope mass-number substitution")
-	for pair: Array in [["H2O", 0, "H₂O"], ["SO4^2-", -2, "SO₄²⁻"], ["NH4+", 1, "NH₄⁺"], ["Fe3+", 1, "Fe₃⁺"], ["[Fe(CN)6]4-", -4, "[Fe(CN)₆]⁴⁻"], ["CuSO4.5H2O", 0, "CuSO₄·5H₂O"]]:
+	for pair: Array in [["H2O", 0, "H₂O"], ["SO4^2-", -2, "SO₄²−"], ["NH4+", 1, "NH₄⁺"], ["Fe3+", 1, "Fe₃⁺"], ["[Fe(CN)6]4-", -4, "[Fe(CN)₆]⁴−"], ["CuSO4.5H2O", 0, "CuSO₄·5H₂O"]]:
 		_check(Display.format_formula(pair[0], pair[1]) == pair[2], "chemical typography: " + pair[0])
 	var packed: PackedScene = load("res://scenes/formula_lab.tscn")
 	if packed == null:
@@ -73,7 +73,7 @@ func _run() -> void:
 	_check_layout(view, Rect2(0, 0, 1280, 720))
 	view.formula_input.text = "SO4^2-"
 	view.submit_formula()
-	_check(view.formula_label.text == "SO₄²⁻" and view.charge_label.text == "-2", "ion UI")
+	_check(view.formula_label.text == "SO₄²−" and view.charge_label.text == "-2", "ion UI")
 	view.formula_input.text = "H0"
 	view.submit_formula(true)
 	_check(not view.error_label.text.is_empty() and view.mass_label.text == "—", "error clears stale results")

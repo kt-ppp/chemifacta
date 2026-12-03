@@ -12,7 +12,7 @@ extends SceneTree
 ## - the soda works' 「アンモニアの補給（倉庫から %s kg・商人から %s kg）」
 ## - the warehouse's 「液体アンモニア」 sale and the ammonia market
 ## - 「アンモニア（合成）」 location comparison and 「この場所にアンモニア合成工場を建てる」
-## - the map's ⬡ and legend
+## - the map's ◩ and legend
 ## - TXT1: the salt works' card on the terrain map (txt1-map-factories.png)
 ## With an output directory argument, saves the `hp1d-*.png` screenshots and
 ## TXT1's map.
@@ -472,12 +472,12 @@ func run() -> void:
 			print("HP1D water comparison: ", best.get("total_cost_per_t", "unestimated"))
 			clean(view, "water comparison")
 
-	# The map's ⬡ and the legend.
+	# The map's ◩ and the legend.
 	await screen("region_map")
 	current_scene.set_mode("resources")
 	current_scene.select_position(site + Vector2(6000, -6000))
 	await settle()
-	check(tr("works.legend").ends_with("⬡ " + tr("works.name.ammonia_works") + "　⬢ " + tr("works.name.nitric_works") + "　▤ " + tr("works.name.shale_retort_works") + "　▦ " + tr("works.name.refinery") + "　▼ " + tr("works.name.tar_distillery") + "　✚ " + tr("works.name.alizarin_works") + "　◐ " + tr("works.name.rubber_works")), "legend ends with ⬡")
+	check(tr("works.legend").ends_with("◩ " + tr("works.name.ammonia_works") + "　■ " + tr("works.name.nitric_works") + "　▤ " + tr("works.name.shale_retort_works") + "　▦ " + tr("works.name.refinery") + "　▼ " + tr("works.name.tar_distillery") + "　✚ " + tr("works.name.alizarin_works") + "　◐ " + tr("works.name.rubber_works")), "legend ends with ◩")
 	check(get_root().get_theme_default_font() != null, "default font")
 	await shot("hp1d-map.png")
 

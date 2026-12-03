@@ -2,7 +2,7 @@ extends SceneTree
 ## ELEC2d smoke test & screenshot capture:
 ## - 「動力所」 (a steam engine in region 1 and a water wheel in region 2) and
 ##   「食塩電解工場」 with its 「さらし粉の室」 built from the map's forms
-## - The cells' day rows, the notes, 「陽極を取り替える」 and the map's ☆ / ◈
+## - The cells' day rows, the notes, 「陽極を取り替える」 and the map's ☆ / ❖
 ## - 「さらし粉」「苛性ソーダ」 sales (their strength and NaOH lines) and their
 ##   markets' incumbents
 ## - ELEC2d.1: the forms' range refusals and 「陽極の取り替え」 in the costs
@@ -393,13 +393,13 @@ func run() -> void:
 		clean(inv, "water wheel details")
 		await shot("elec2d-power-wheel.png")
 
-	# Region 1's map with ☆ and ◈ and the legend.
+	# Region 1's map with ☆ and ❖ and the legend.
 	check(region.set_region(1).get("ok", false), "back to R1")
 	await screen("region_map")
 	current_scene.set_mode("resources")
 	current_scene.select_position(site)
 	await settle()
-	check(tr("works.legend").ends_with("◈ " + tr("works.name.chlor_alkali_works") + "　⬡ " + tr("works.name.ammonia_works") + "　⬢ " + tr("works.name.nitric_works") + "　▤ " + tr("works.name.shale_retort_works") + "　▦ " + tr("works.name.refinery") + "　▼ " + tr("works.name.tar_distillery") + "　✚ " + tr("works.name.alizarin_works") + "　◐ " + tr("works.name.rubber_works")), "legend has ◈ before ⬡")
+	check(tr("works.legend").ends_with("❖ " + tr("works.name.chlor_alkali_works") + "　◩ " + tr("works.name.ammonia_works") + "　■ " + tr("works.name.nitric_works") + "　▤ " + tr("works.name.shale_retort_works") + "　▦ " + tr("works.name.refinery") + "　▼ " + tr("works.name.tar_distillery") + "　✚ " + tr("works.name.alizarin_works") + "　◐ " + tr("works.name.rubber_works")), "legend has ❖ before ◩")
 	await shot("elec2d-map.png")
 
 	check(sandbox.planet_audit().get("balanced", false), "planet audit balanced at end of ELEC2D")

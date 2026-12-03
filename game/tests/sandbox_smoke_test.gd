@@ -32,6 +32,34 @@ func frames() -> void:
 func part(name: String) -> bool:
 	return only_parts.is_empty() or only_parts.has(name)
 
+
+const PART_ORDER := ["research_work", "metallurgy", "ceramics", "fertilizer", "fat1c",
+	"elec", "salt", "organic", "dyeing", "hp", "rubber", "note2", "ui4", "ui3"]
+
+
+## TEST1: the parts after the common start, in the order they run. A split
+## suite (sandbox_1/_2/_3_smoke_test.gd) names its share in `suite_parts()`;
+## together the suites run every part exactly once.
+func all_parts() -> Array:
+	var out := []
+	for name: String in PART_ORDER:
+		out.append([name, Callable(self, "high_pressure" if name == "hp" else name)])
+	return out
+
+
+## TEST1: the parts a split suite runs (empty = all, as the whole suite and
+## the screenshots do; a second argument still overrides it).
+func suite_parts() -> PackedStringArray:
+	return PackedStringArray()
+
+
+## TEST1: whether this suite's checks include the common start's. Every split
+## suite runs the common start (the parts need its state), but only the first
+## counts its checks and failures-as-checks, so the suites' counts add up to
+## the whole's; a failure in any suite's common start still fails that suite.
+func counts_common_start() -> bool:
+	return true
+
 func capture(name: String) -> void:
 	if capture_dir.is_empty(): return
 	for index in range(6): await process_frame
@@ -57,8 +85,10 @@ func pass_marker() -> String:
 
 
 func run() -> void:
+	var started := Time.get_ticks_msec()
 	root.size = Vector2i(1280, 720)
 	var arguments := OS.get_cmdline_user_args()
+	only_parts = suite_parts()
 	if not arguments.is_empty(): capture_dir = arguments[0]
 	if arguments.size() > 1: only_parts = arguments[1].split(",", false)
 	sandbox = root.get_node("SandboxWorkspace")
@@ -254,20 +284,14 @@ func run() -> void:
 	check(not sandbox.session.run_template(template_note, 999, template_lab).ok and sandbox.session.export_json().json == unchanged, "invalid template preserves economy")
 	# UI4: a second argument (a comma list such as "ui4") runs only those
 	# parts after the common start, for screenshots; the suite runs them all.
-	if part("research_work"): await research_work()
-	if part("metallurgy"): await metallurgy()
-	if part("ceramics"): await ceramics()
-	if part("fertilizer"): await fertilizer()
-	if part("fat1c"): await fat1c()
-	if part("elec"): await elec()
-	if part("salt"): await salt()
-	if part("organic"): await organic()
-	if part("dyeing"): await dyeing()
-	if part("hp"): await high_pressure()
-	if part("rubber"): await rubber()
-	if part("note2"): await note2()
-	if part("ui4"): await ui4()
-	if part("ui3"): await ui3()
+	print("S common start: %d checks, %.1f s" % [checks, (Time.get_ticks_msec() - started) / 1000.0])
+	if not counts_common_start(): checks = 0
+	for entry: Array in all_parts():
+		if not part(str(entry[0])): continue
+		var part_started := Time.get_ticks_msec()
+		var part_checks := checks
+		await (entry[1] as Callable).call()
+		print("S part %s: %d checks, %.1f s" % [entry[0], checks - part_checks, (Time.get_ticks_msec() - part_started) / 1000.0])
 	await extra_parts()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
 	if failures == 0: print("%s / %d checks" % [pass_marker(), checks])

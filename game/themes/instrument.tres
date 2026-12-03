@@ -6,6 +6,7 @@
 [sub_resource type="FontVariation" id="Body"]
 base_font = ExtResource("1")
 variation_opentype = {2003265652: 400.0}
+fallbacks = Array[Font]([ExtResource("2")])
 
 [sub_resource type="FontVariation" id="Mono"]
 base_font = ExtResource("2")
