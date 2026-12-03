@@ -78,9 +78,20 @@ fn galena_ore(kg: f64) -> (Stock, Lot) {
     (stock, lot)
 }
 
-/// An iron ore with its quartz gangue and kaolinite clay.
+/// An iron ore with its quartz gangue and kaolinite clay: a rich one (80 %
+/// hematite), which the slag calculation can use.
 fn iron_ore(kg: f64) -> (Stock, Lot) {
-    let (fe2o3, clay) = (0.30 * kg, 0.10 * kg);
+    iron_ore_of(kg, 0.80, 0.05)
+}
+
+/// A poor, siliceous iron ore (30 % hematite): its silica is more than its
+/// iron oxide, so the slag cannot reach the printed ranges with it.
+fn poor_iron_ore(kg: f64) -> (Stock, Lot) {
+    iron_ore_of(kg, 0.30, 0.10)
+}
+
+fn iron_ore_of(kg: f64, fe_share: f64, clay_share: f64) -> (Stock, Lot) {
+    let (fe2o3, clay) = (fe_share * kg, clay_share * kg);
     let quartz = kg - fe2o3 - clay;
     let kaolinite = chemifacta_world::Substance::Kaolinite.formula();
     let lot = Lot::new(
@@ -146,11 +157,11 @@ fn day(kind: WorksKind, ore_kg: f64, with_flux: bool) -> Run {
         .receive_interregion_lot(2, "test-galena", &stock, &lot)
         .unwrap();
     if with_flux {
-        let (stock, lot) = iron_ore(ore_kg);
+        let (stock, lot) = iron_ore(4.0 * ore_kg);
         runtime
             .receive_interregion_lot(2, "test-iron-ore", &stock, &lot)
             .unwrap();
-        let (stock, lot) = limestone(ore_kg);
+        let (stock, lot) = limestone(3.0 * ore_kg);
         runtime
             .receive_interregion_lot(2, "test-limestone", &stock, &lot)
             .unwrap();
@@ -210,15 +221,18 @@ fn a_blast_furnace_day_makes_bullion_slag_and_balances() {
     assert!(run.runtime.works_item_kg(LEAD_BULLION).unwrap() > 0.0);
     let works = run.runtime.works().values().next().unwrap();
     let rec = works.last.as_ref().unwrap().lead_blast.clone().unwrap();
-    // 0.40 kg of iron ore and 0.25 kg of limestone per kg of ore, coke 12 %.
-    assert!((rec.iron_flux_kg - 4.0).abs() < 1e-6, "{rec:?}");
-    assert!((rec.limestone_kg - 2.5).abs() < 1e-6, "{rec:?}");
+    // The ratios were calculated (MET3a-2.1) from the analysed compositions;
+    // coke 12 % of the charge.
+    assert!(rec.ratios_calculated, "{rec:?}");
+    assert!(rec.iron_flux_kg > 0.0 && rec.limestone_kg >= 0.0, "{rec:?}");
+    assert!((rec.iron_flux_kg / rec.ore_kg - rec.iron_flux_kg_per_kg_ore).abs() < 1e-9);
     let charge = rec.ore_kg + rec.iron_flux_kg + rec.limestone_kg;
     assert!((rec.coke_kg / charge - 0.12).abs() < 1e-6, "{rec:?}");
     assert!(rec.slag_kg > 0.0 && rec.dust_kg > 0.0 && rec.so2_kg > 0.0);
     assert!((rec.lead_recovery - 0.91).abs() < 1e-9);
     assert!(rec.silver_in_bullion_kg > 0.0);
-    // The slag is a result, reported against the printed ranges.
+    // The calculated ratios give a slag inside every printed range.
+    assert!(rec.slag_checks.iter().all(|c| c.within), "{rec:?}");
     let names: Vec<_> = rec.slag_checks.iter().map(|c| c.oxide.as_str()).collect();
     assert_eq!(names, ["SiO2", "FeO", "CaO"]);
     // The gangue of the ore and of the fluxes is in the slag: far more slag
@@ -322,7 +336,7 @@ fn thirty_days_of_each_lead_works_keep_both_audits_balanced() {
                 .receive_interregion_lot(2, &format!("g{d}"), &s, &l)
                 .unwrap();
             if flux {
-                let (s, l) = iron_ore(10.0);
+                let (s, l) = iron_ore(40.0);
                 runtime
                     .receive_interregion_lot(2, &format!("i{d}"), &s, &l)
                     .unwrap();
@@ -343,4 +357,171 @@ fn thirty_days_of_each_lead_works_keep_both_audits_balanced() {
         }
         assert!(runtime.works_item_kg(LEAD_BULLION).unwrap() > 0.0);
     }
+}
+
+/// A blast furnace works with the given warehouse and ratios, one day.
+fn blast_with(
+    iron: Option<(Stock, Lot)>,
+    ratios: Option<chemifacta_economy::regional::works::FluxRatios>,
+) -> (RegionalIndustry, Region, u64) {
+    let mut region = surveyed_region();
+    let mut economy = Economy::new(93).unwrap();
+    economy
+        .credit(LedgerCategory::Sale, 200_000_000, "MET3a-2.1 test capital")
+        .unwrap();
+    let pos = region.truth().cities()[0].position;
+    let mut runtime = RegionalIndustry::new(&mut region).unwrap();
+    let (s, l) = galena_ore(10.0);
+    runtime.receive_interregion_lot(2, "g", &s, &l).unwrap();
+    if let Some((s, l)) = iron {
+        runtime.receive_interregion_lot(2, "i", &s, &l).unwrap();
+    }
+    let (s, l) = limestone(20.0);
+    runtime.receive_interregion_lot(2, "l", &s, &l).unwrap();
+    runtime.receive_works_item(COKE, &coke(100.0)).unwrap();
+    let id = runtime
+        .build_works_in(
+            &region,
+            WorksKind::LeadBlastFurnaceWorks,
+            pos,
+            10_000,
+            None,
+            None,
+            None,
+            &mut economy,
+            LedgerRegion::HOME,
+        )
+        .unwrap();
+    if let Some(r) = ratios {
+        runtime
+            .set_lead_blast_flux(
+                id,
+                chemifacta_economy::regional::works::IronFlux::IronOre,
+                r,
+            )
+            .unwrap();
+    }
+    runtime.advance_day(&mut region, &mut economy).unwrap();
+    (runtime, region, id)
+}
+
+/// Every warehouse lot's mass, kg, by key (galena ore, iron ore, limestone,
+/// coke): what a refused day must leave untouched.
+fn warehouse_kg(runtime: &RegionalIndustry) -> (f64, f64) {
+    let lots: f64 = runtime
+        .warehouse_lots()
+        .iter()
+        .map(|(_, y)| {
+            y.stock
+                .entries()
+                .values()
+                .map(|m| m.0 as f64 / 1e9)
+                .sum::<f64>()
+        })
+        .sum();
+    (lots, runtime.works_item_kg(COKE).unwrap())
+}
+
+#[test]
+fn a_charge_whose_slag_is_outside_the_ranges_is_not_smelted_and_stays_in_the_warehouse() {
+    use chemifacta_economy::regional::works::{FluxRatios, WorksReason};
+    // The old fixed ratios (0.40 and 0.25) on the poor iron ore: the slag is
+    // far from the printed one.
+    let ratios = FluxRatios::Fixed {
+        iron_flux_kg_per_kg_ore: 0.40,
+        limestone_kg_per_kg_ore: 0.25,
+    };
+    let (runtime, _region, id) = blast_with(Some(poor_iron_ore(10.0)), Some(ratios));
+    let works = &runtime.works()[&id];
+    assert_eq!(works.reason, Some(WorksReason::SlagOutOfRange));
+    assert!(works.last.is_none(), "it smelted out of range");
+    assert_eq!(runtime.works_item_kg(LEAD_BULLION).unwrap(), 0.0);
+    // The slag it would have made is the works' record.
+    let note = &works.lead_blast.as_ref().unwrap().last_slag;
+    assert_eq!(note.len(), 3);
+    assert!(note.iter().any(|c| !c.within));
+    // Nothing left the warehouse: the galena (10 kg), the iron ore (10 kg),
+    // the limestone (20 kg) and the 100 kg of coke are all there.
+    let (lots, coke_kg) = warehouse_kg(&runtime);
+    assert!((lots - 40.0).abs() < 1e-6, "{lots}");
+    assert!((coke_kg - 100.0).abs() < 1e-9, "{coke_kg}");
+    // No element was made or lost on the day that did not smelt.
+    assert!(runtime.works_audit().unwrap().balanced);
+}
+
+#[test]
+fn the_calculation_says_it_cannot_when_the_iron_flux_holds_too_much_silica() {
+    use chemifacta_economy::regional::works::WorksReason;
+    // The default (calculated) ratios on the poor iron ore: no ratio reaches
+    // the ranges, so nothing is smelted and the reason is not a charge's.
+    let (runtime, _region, id) = blast_with(Some(poor_iron_ore(10.0)), None);
+    let works = &runtime.works()[&id];
+    assert_eq!(works.reason, Some(WorksReason::FluxOutOfReach));
+    assert!(works.last.is_none());
+    assert_eq!(runtime.works_item_kg(LEAD_BULLION).unwrap(), 0.0);
+    let (lots, coke_kg) = warehouse_kg(&runtime);
+    assert!((lots - 40.0).abs() < 1e-6 && (coke_kg - 100.0).abs() < 1e-9);
+    // The nearest calculable slag is kept to explain why.
+    let note = &works.lead_blast.as_ref().unwrap().last_slag;
+    assert!(note.iter().any(|c| !c.within));
+    assert!(runtime.works_audit().unwrap().balanced);
+}
+
+#[test]
+fn ratios_the_player_sets_smelt_when_the_slag_is_within_the_ranges() {
+    use chemifacta_economy::regional::works::FluxRatios;
+    // Take the calculated day's ratios and set them as fixed ones: the same
+    // charge smelts again, and the slag is within the ranges.
+    let (calc, _r, id) = blast_with(Some(iron_ore(40.0)), None);
+    let rec = calc.works()[&id]
+        .last
+        .as_ref()
+        .unwrap()
+        .lead_blast
+        .clone()
+        .unwrap();
+    assert!(rec.ratios_calculated);
+    let fixed = FluxRatios::Fixed {
+        iron_flux_kg_per_kg_ore: rec.iron_flux_kg_per_kg_ore,
+        limestone_kg_per_kg_ore: rec.limestone_kg_per_kg_ore,
+    };
+    let (runtime, _region, id) = blast_with(Some(iron_ore(40.0)), Some(fixed));
+    let again = runtime.works()[&id]
+        .last
+        .as_ref()
+        .unwrap()
+        .lead_blast
+        .clone()
+        .unwrap();
+    assert!(!again.ratios_calculated);
+    assert!(again.slag_checks.iter().all(|c| c.within), "{again:?}");
+    assert!((again.slag_kg - rec.slag_kg).abs() < 1e-6 * rec.slag_kg);
+}
+
+#[test]
+fn the_flux_settings_are_bounded_and_belong_to_a_lead_blast_furnace() {
+    use chemifacta_economy::regional::works::{FluxRatios, IronFlux};
+    let (mut runtime, _region, id) = blast_with(Some(iron_ore(40.0)), None);
+    for bad in [-0.1, f64::NAN, 3.5] {
+        assert!(
+            runtime
+                .set_lead_blast_flux(
+                    id,
+                    IronFlux::IronOre,
+                    FluxRatios::Fixed {
+                        iron_flux_kg_per_kg_ore: bad,
+                        limestone_kg_per_kg_ore: 0.2,
+                    },
+                )
+                .is_err()
+        );
+    }
+    assert!(
+        runtime
+            .set_lead_blast_flux(9999, IronFlux::Cinder, FluxRatios::Calculated)
+            .is_err()
+    );
+    runtime
+        .set_lead_blast_flux(id, IronFlux::Cinder, FluxRatios::Calculated)
+        .unwrap();
 }

@@ -3959,10 +3959,6 @@ impl RegionalIndustry {
         &mut self,
         take: u128,
     ) -> Result<chemifacta_core::metallurgy::lot::Lot> {
-        use chemifacta_core::metallurgy::{
-            lot::{Component, Lot, species_molar_mass, species_molar_mass_formula},
-            thermo::Species,
-        };
         let stock = self
             .depot
             .get(CINDER_CARGO)
@@ -3971,24 +3967,7 @@ impl RegionalIndustry {
         let total = mass(&stock)?;
         ensure(take > 0 && take <= total, "issue exceeds the kept cinder")?;
         let portion = portion(&stock, take, total)?;
-        let elements = chemifacta_core::element::ElementTable::builtin().map_err(error)?;
-        let mut components = Vec::new();
-        for (c, m) in portion.entries() {
-            let kg = m.0 as f64 / 1e9;
-            components.push(match c.formula() {
-                "Fe2O3" => Component::Phase {
-                    species: Species::Hematite,
-                    mol: kg / species_molar_mass(Species::Hematite, &elements).map_err(error)?,
-                },
-                "FeS2" => Component::Chemical {
-                    record: "species.legacy_071".into(),
-                    formula: "FeS2".into(),
-                    phase: "s".into(),
-                    mol: kg / species_molar_mass_formula("FeS2", &elements).map_err(error)?,
-                },
-                _ => return Err(error("cinder component")),
-            });
-        }
+        let lot = cinder_lot_of(&portion)?;
         let mut rest = stock;
         subtract(&mut rest, &portion)?;
         merge(&mut self.lots_issued, &portion)?;
@@ -3997,11 +3976,24 @@ impl RegionalIndustry {
         } else {
             self.depot.insert(CINDER_CARGO.into(), rest);
         }
-        Ok(Lot::new(
-            "material.pyrite_cinder",
-            "lead-chamber-cinder",
-            components,
-        ))
+        Ok(lot)
+    }
+    /// MET3a-2.1: the lot `take` µg of the kept cinder would be, without
+    /// issuing it (the cinder's composition is the record of the lead
+    /// chamber that made it). None when the depot holds none.
+    pub fn preview_cinder_lot(
+        &self,
+        take: u128,
+    ) -> Result<Option<chemifacta_core::metallurgy::lot::Lot>> {
+        let Some(stock) = self.depot.get(CINDER_CARGO) else {
+            return Ok(None);
+        };
+        let total = mass(stock)?;
+        if total == 0 || take == 0 {
+            return Ok(None);
+        }
+        let take = take.min(total);
+        Ok(Some(cinder_lot_of(&portion(stock, take, total)?)?))
     }
     pub fn set_enabled(&mut self, id: u64, enabled: bool) -> Result<()> {
         if enabled {
@@ -7750,6 +7742,37 @@ fn purchase_cost(feed: &Feed, c: &Costs) -> Result<u64> {
         let lot = feed.merchant_lot.as_ref().unwrap_or(&feed.daily_stock);
         charge_value(mass(lot)? as f64 / 1e9 * price)
     }
+}
+/// The lot of a portion of the kept cinder (iron(III) oxide as hematite,
+/// unburnt pyrite).
+fn cinder_lot_of(portion: &Stock) -> Result<chemifacta_core::metallurgy::lot::Lot> {
+    use chemifacta_core::metallurgy::{
+        lot::{Component, Lot, species_molar_mass, species_molar_mass_formula},
+        thermo::Species,
+    };
+    let elements = chemifacta_core::element::ElementTable::builtin().map_err(error)?;
+    let mut components = Vec::new();
+    for (c, m) in portion.entries() {
+        let kg = m.0 as f64 / 1e9;
+        components.push(match c.formula() {
+            "Fe2O3" => Component::Phase {
+                species: Species::Hematite,
+                mol: kg / species_molar_mass(Species::Hematite, &elements).map_err(error)?,
+            },
+            "FeS2" => Component::Chemical {
+                record: "species.legacy_071".into(),
+                formula: "FeS2".into(),
+                phase: "s".into(),
+                mol: kg / species_molar_mass_formula("FeS2", &elements).map_err(error)?,
+            },
+            _ => return Err(error("cinder component")),
+        });
+    }
+    Ok(Lot::new(
+        "material.pyrite_cinder",
+        "lead-chamber-cinder",
+        components,
+    ))
 }
 /// MET1b-2: depot cargo of the kept pyrites cinder.
 pub const CINDER_CARGO: &str = "pyrites-cinder";

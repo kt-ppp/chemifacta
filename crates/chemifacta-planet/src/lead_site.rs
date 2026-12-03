@@ -16,16 +16,29 @@
 //! fuel in the model (its heat is not evaluated, MET3a-1), so its cost has no
 //! coal; the source's coal for it (46 % of the ore, OCR) is not in the cost
 //! [unresolved]. The slag, the water and the dust cost nothing.
+//!
+//! MET3a-2.1: the blast furnace's fluxes are not fixed ratios. For each
+//! combination of a surveyed galena deposit, iron ore deposit, limestone
+//! deposit and carbonized coal, the iron ore and limestone per kg of ore are
+//! the slag calculation's (`lead_smelt::flux_plan`) on the compositions the
+//! surveys' sample analyses report (a deposit not analysed completely is not
+//! used: nothing is calculated for it). A site whose reachable inputs give no
+//! slag within the printed ranges has no estimate, with its reason. The
+//! comparison charges the iron ore as the iron flux; the pyrites cinder lies in
+//! the depot without a place, so it carries no haul and is not compared.
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
 use chemifacta_core::metallurgy::{
     lead::{DUST_RECORD, LeadThermo, So2Equilibrium, reverberatory},
-    lead_smelt::{SmeltValues, coke_kg},
+    lead_smelt::{FluxError, FluxPlan, SmeltValues, flux_plan},
     lot::{Component, Lot, species_molar_mass_formula},
     thermo::Species,
 };
-use chemifacta_economy::regional::works::{self, WorksKind, WorksSettings};
+use chemifacta_economy::regional::{
+    mine::analysed_ore_lot,
+    works::{self, WorksKind, WorksSettings},
+};
 use chemifacta_logistics::NodeId;
 use chemifacta_world::{DepositId, Position, Substance};
 
@@ -38,6 +51,12 @@ pub const LEAD_ORE_GRAMS_PER_DAY: u64 = 10_000_000;
 /// wording is TODO (MET3a-3).
 pub const NOTE_REVERBERATORY: &str = "location_study.lead_reverberatory.note";
 pub const NOTE_BLAST_FURNACE: &str = "location_study.lead_blast_furnace.note";
+/// MET3a-2.1: why a blast furnace site has no estimate (text keys; the
+/// coordinator's wording is TODO): no ratio of the iron ore and the limestone
+/// within reach of the site brings the slag into the printed ranges (入れられない),
+/// or the surveyed ore, iron ore or limestone was not analysed completely.
+pub const REASON_FLUX_OUT_OF_REACH: &str = "location_study.lead_blast_furnace.flux_out_of_reach";
+pub const REASON_FLUX_NOT_ANALYSED: &str = "location_study.lead_blast_furnace.flux_not_analysed";
 
 /// Which works the comparison is for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -91,8 +110,13 @@ pub struct LeadEstimate {
 pub struct LeadSite {
     pub site: NodeId,
     pub position: Position,
-    /// None: no surveyed galena (or flux or coke) reaches it by road.
+    /// None: no surveyed galena (or flux or coke) reaches it by road, or the
+    /// slag cannot be brought into the printed ranges (see `reason`).
     pub estimate: Option<LeadEstimate>,
+    /// MET3a-2.1: the text key of why a blast furnace site cannot be
+    /// estimated, when it is the slag (see `REASON_*`); None for a site
+    /// without a road to its inputs.
+    pub reason: Option<&'static str>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -190,12 +214,21 @@ fn reference(
     })
 }
 
-/// A delivered source of one input: the cheapest of the candidates.
-struct Delivered {
-    /// Silver per kg at the mine (or ovens) at the day's need.
-    at_source: f64,
-    /// Silver per kg of road to the candidate.
-    road: f64,
+/// A surveyed deposit and the freight rates from it to every candidate.
+struct Source {
+    deposit: DepositId,
+    /// Per candidate: (silver per kg of road, ...) or None without a road.
+    freight: Vec<Option<(f64, f64)>>,
+}
+
+/// One combination of inputs of a blast furnace: the slag calculation's
+/// result for it and the cost of each input at its source per tonne of ore.
+struct Combo {
+    galena: usize,
+    iron: usize,
+    lime: usize,
+    coal: usize,
+    plan: std::result::Result<FluxPlan, FluxError>,
 }
 
 impl World {
@@ -231,7 +264,8 @@ impl World {
         } else {
             vec![]
         };
-        // Coke: a coal whose pilot sample has been carbonized anywhere.
+        // Coke: a coal whose pilot sample has been carbonized anywhere; its
+        // composition is the ovens' estimate for that coal.
         let mut carbonized = std::collections::BTreeSet::new();
         for s in self.regions().values() {
             carbonized.extend(s.industry().carbonized().iter().cloned());
@@ -240,11 +274,11 @@ impl World {
         if blast {
             for d in region.truth().deposits() {
                 if let Some((_, at)) = surveyed(region, d.id, Substance::C)
-                    && let Some((_, dug, charged, sample)) =
+                    && let Some((coke_lot, dug, charged, sample)) =
                         works::coke_estimate(region, d.id).map_err(invalid)?
                     && carbonized.contains(&format!("coal:{sample}"))
                 {
-                    coals.push((d.id, dug, charged, at));
+                    coals.push((d.id, dug, charged, at, coke_lot));
                 }
             }
         }
@@ -253,34 +287,27 @@ impl World {
         let ore_day_kg = LEAD_ORE_GRAMS_PER_DAY as f64 / 1000.0;
         let day_cost = works::works_day_cost(economy, works.kind(), LEAD_ORE_GRAMS_PER_DAY, false)
             .map_err(invalid)?;
-        let (iron_ratio, lime_ratio) = (
-            settings.lead_blast_furnace.iron_ore_kg_per_kg_ore,
-            settings.lead_blast_furnace.limestone_kg_per_kg_ore,
-        );
-        let charge_per_ore = 1.0 + iron_ratio + lime_ratio;
-        let coke_per_ore = coke_kg(charge_per_ore, &values);
         let mut road = shown.industry().haul(region)?;
         let positions: Vec<Position> = candidates.iter().map(|c| c.1).collect();
-        let rates = |road: &mut chemifacta_economy::regional::haul::Haul,
-                     at: Position|
-         -> Result<Vec<Option<(f64, f64)>>> {
+        let mut rates_to = |at: Position| -> Result<Vec<Option<(f64, f64)>>> {
             Ok(road.rates_from(region, at, &positions)?)
         };
-        let mut galena_freight = Vec::new();
-        for (_, _, at) in &galena {
-            galena_freight.push(rates(&mut road, *at)?);
-        }
-        let mut iron_freight = Vec::new();
-        for (_, _, at) in &iron_ores {
-            iron_freight.push(rates(&mut road, *at)?);
-        }
-        let mut lime_freight = Vec::new();
-        for (_, _, at) in &limestones {
-            lime_freight.push(rates(&mut road, *at)?);
-        }
+        let mut source = |list: &[(DepositId, u64, Position)]| -> Result<Vec<Source>> {
+            let mut out = Vec::new();
+            for (deposit, _, at) in list {
+                out.push(Source {
+                    deposit: *deposit,
+                    freight: rates_to(*at)?,
+                });
+            }
+            Ok(out)
+        };
+        let galena_src = source(&galena)?;
+        let iron_src = source(&iron_ores)?;
+        let lime_src = source(&limestones)?;
         let mut coal_freight = Vec::new();
-        for (_, _, _, at) in &coals {
-            coal_freight.push(rates(&mut road, *at)?);
+        for (_, _, _, at, _) in &coals {
+            coal_freight.push(rates_to(*at)?);
         }
         let mine = |deposit: DepositId, kg: f64| -> Result<f64> {
             Ok(shown
@@ -290,131 +317,210 @@ impl World {
                 .total()
                 / kg)
         };
-        // The cheapest delivered source of a flux at a candidate.
-        let cheapest = |sources: &[(DepositId, u64, Position)],
-                        freight: &[Vec<Option<(f64, f64)>>],
-                        ci: usize,
-                        day_kg: f64|
-         -> Result<Option<Delivered>> {
-            let mut best: Option<Delivered> = None;
-            for (si, (deposit, _, _)) in sources.iter().enumerate() {
-                let Some((road, _)) = freight[si][ci] else {
-                    continue;
-                };
-                let at_source = mine(*deposit, day_kg)?;
-                if best
-                    .as_ref()
-                    .is_none_or(|b| at_source + road < b.at_source + b.road)
-                {
-                    best = Some(Delivered { at_source, road });
+        // The compositions as analysed (None: not analysed completely).
+        let analysed = |list: &[Source]| -> Result<Vec<Option<Lot>>> {
+            list.iter()
+                .map(|s| analysed_ore_lot(region, s.deposit).map_err(invalid))
+                .collect()
+        };
+        let galena_lot = analysed(&galena_src)?;
+        let iron_lot = analysed(&iron_src)?;
+        let lime_lot = analysed(&lime_src)?;
+        let e = elements()?;
+        // The slag calculation for every combination of inputs (it does not
+        // depend on the site).
+        let mut combos: Vec<Combo> = Vec::new();
+        if blast {
+            for (gi, g) in galena_lot.iter().enumerate() {
+                for (ii, i) in iron_lot.iter().enumerate() {
+                    for (li, l) in lime_lot.iter().enumerate() {
+                        for (ki, k) in coals.iter().enumerate() {
+                            let plan = flux_plan(
+                                g.as_ref(),
+                                i.as_ref(),
+                                l.as_ref(),
+                                Some(&k.4),
+                                &values,
+                                e,
+                            );
+                            combos.push(Combo {
+                                galena: gi,
+                                iron: ii,
+                                lime: li,
+                                coal: ki,
+                                plan,
+                            });
+                        }
+                    }
                 }
             }
-            Ok(best)
-        };
+        }
+        // What of the sources' costs does not depend on the site.
         let mut sites = Vec::with_capacity(candidates.len());
         for (ci, (site, position)) in candidates.iter().enumerate() {
             let mut best: Option<LeadEstimate> = None;
+            let mut reason: Option<&'static str> = None;
             if !unestimated {
-                // The flux and the coke do not depend on the ore deposit.
-                let iron = if blast {
-                    cheapest(&iron_ores, &iron_freight, ci, ore_day_kg * iron_ratio)?
-                } else {
-                    None
-                };
-                let lime = if blast {
-                    cheapest(&limestones, &lime_freight, ci, ore_day_kg * lime_ratio)?
-                } else {
-                    None
-                };
-                let mut coke: Option<Delivered> = None;
                 if blast {
-                    let day_kg = ore_day_kg * coke_per_ore;
-                    for (si, (deposit, dug, charged, _)) in coals.iter().enumerate() {
-                        let Some((road, _)) = coal_freight[si][ci] else {
+                    let mut out_of_reach = false;
+                    let mut not_analysed = false;
+                    for c in &combos {
+                        let (Some((ore_road, _)), Some((iron_road, _)), Some((lime_road, _))) = (
+                            galena_src[c.galena].freight[ci],
+                            iron_src[c.iron].freight[ci],
+                            lime_src[c.lime].freight[ci],
+                        ) else {
                             continue;
                         };
-                        let at_source = (mine(*deposit, day_kg * dug)? * dug
+                        let Some((coke_road, _)) = coal_freight[c.coal][ci] else {
+                            continue;
+                        };
+                        let plan = match &c.plan {
+                            Ok(plan) => plan,
+                            Err(FluxError::OutOfReach(_)) => {
+                                out_of_reach = true;
+                                continue;
+                            }
+                            Err(FluxError::NotAnalysed(_)) => {
+                                not_analysed = true;
+                                continue;
+                            }
+                            Err(FluxError::Model(_)) => continue,
+                        };
+                        let (deposit, ppm, at) = &galena[c.galena];
+                        let r = reference(works, settings, &values, *ppm)?;
+                        if r.lead <= 0.0 {
+                            continue;
+                        }
+                        let ore_kg_per_t = 1000.0 / r.lead;
+                        let bullion_t_per_day = r.lead * ore_day_kg / 1000.0;
+                        let per_t = |silver_per_day: f64| silver_per_day / bullion_t_per_day;
+                        let iron_kg = ore_kg_per_t * plan.iron_flux_kg_per_kg_ore;
+                        let lime_kg = ore_kg_per_t * plan.limestone_kg_per_kg_ore;
+                        let coke_kg_per_t = ore_kg_per_t * plan.coke_kg_per_kg_ore;
+                        let mut costs = BTreeMap::new();
+                        costs.insert(
+                            "raw:ore".to_owned(),
+                            ore_kg_per_t * mine(*deposit, ore_day_kg)?,
+                        );
+                        costs.insert("transport:ore".to_owned(), ore_kg_per_t * ore_road);
+                        let iron_day = ore_day_kg * plan.iron_flux_kg_per_kg_ore;
+                        let lime_day = ore_day_kg * plan.limestone_kg_per_kg_ore;
+                        // A flux of ratio 0 is not bought.
+                        let iron_at = if iron_day > 0.0 {
+                            mine(iron_src[c.iron].deposit, iron_day)?
+                        } else {
+                            0.0
+                        };
+                        let lime_at = if lime_day > 0.0 {
+                            mine(lime_src[c.lime].deposit, lime_day)?
+                        } else {
+                            0.0
+                        };
+                        let (_, dug, charged, _, _) = &coals[c.coal];
+                        let coke_day = ore_day_kg * plan.coke_kg_per_kg_ore;
+                        let coke_at = (mine(coals[c.coal].0, coke_day * dug)? * dug
                             + works::works_day_cost(
                                 economy,
                                 WorksKind::CokeOvens,
-                                grams(day_kg * charged),
+                                grams(coke_day * charged),
                                 false,
                             )
                             .map_err(invalid)?
                             .total()
-                                / day_kg)
+                                / coke_day)
                             .max(0.0);
-                        if coke
+                        costs.insert("raw:iron_ore".to_owned(), iron_kg * iron_at);
+                        costs.insert("transport:iron_ore".to_owned(), iron_kg * iron_road);
+                        costs.insert("raw:limestone".to_owned(), lime_kg * lime_at);
+                        costs.insert("transport:limestone".to_owned(), lime_kg * lime_road);
+                        costs.insert("raw:coke".to_owned(), coke_kg_per_t * coke_at);
+                        costs.insert("transport:coke".to_owned(), coke_kg_per_t * coke_road);
+                        costs.insert("wages".to_owned(), per_t(day_cost.wages));
+                        costs.insert("upkeep".to_owned(), per_t(day_cost.upkeep));
+                        costs.insert("capital".to_owned(), per_t(day_cost.capital));
+                        costs.insert("power".to_owned(), per_t(day_cost.power));
+                        let total_cost_per_t = costs.values().sum();
+                        let estimate = LeadEstimate {
+                            total_cost_per_t,
+                            costs,
+                            ore_kg_per_t,
+                            iron_ore_kg_per_t: iron_kg,
+                            limestone_kg_per_t: lime_kg,
+                            coke_kg_per_t,
+                            bullion_t_per_day,
+                            so2_kg_per_t: ore_kg_per_t * r.so2,
+                            dust_kg_per_t: ore_kg_per_t * r.dust,
+                            source: LeadSource {
+                                region: number,
+                                position: *at,
+                                deposit: *deposit,
+                            },
+                        };
+                        if best
                             .as_ref()
-                            .is_none_or(|b| at_source + road < b.at_source + b.road)
+                            .is_none_or(|b| estimate.total_cost_per_t < b.total_cost_per_t)
                         {
-                            coke = Some(Delivered { at_source, road });
+                            best = Some(estimate);
                         }
                     }
-                }
-                if blast && (iron.is_none() || lime.is_none() || coke.is_none()) {
-                    sites.push(LeadSite {
-                        site: *site,
-                        position: *position,
-                        estimate: None,
-                    });
-                    continue;
-                }
-                for (di, (deposit, ppm, at)) in galena.iter().enumerate() {
-                    let Some((ore_road, _)) = galena_freight[di][ci] else {
-                        continue;
-                    };
-                    let r = reference(works, settings, &values, *ppm)?;
-                    if r.lead <= 0.0 {
-                        continue;
+                    if best.is_none() {
+                        // No combination of inputs reachable from the site
+                        // gives a slag within the printed ranges: say so
+                        // (a site without a road says nothing).
+                        reason = if out_of_reach {
+                            Some(REASON_FLUX_OUT_OF_REACH)
+                        } else if not_analysed {
+                            Some(REASON_FLUX_NOT_ANALYSED)
+                        } else {
+                            None
+                        };
                     }
-                    let ore_kg_per_t = 1000.0 / r.lead;
-                    let bullion_t_per_day = r.lead * ore_day_kg / 1000.0;
-                    let per_t = |silver_per_day: f64| silver_per_day / bullion_t_per_day;
-                    let mut costs = BTreeMap::new();
-                    costs.insert(
-                        "raw:ore".to_owned(),
-                        ore_kg_per_t * mine(*deposit, ore_day_kg)?,
-                    );
-                    costs.insert("transport:ore".to_owned(), ore_kg_per_t * ore_road);
-                    let (mut iron_kg, mut lime_kg, mut coke_kg_per_t) = (0.0, 0.0, 0.0);
-                    if let (Some(i), Some(l), Some(c)) = (&iron, &lime, &coke) {
-                        iron_kg = ore_kg_per_t * iron_ratio;
-                        lime_kg = ore_kg_per_t * lime_ratio;
-                        coke_kg_per_t = ore_kg_per_t * coke_per_ore;
-                        costs.insert("raw:iron_ore".to_owned(), iron_kg * i.at_source);
-                        costs.insert("transport:iron_ore".to_owned(), iron_kg * i.road);
-                        costs.insert("raw:limestone".to_owned(), lime_kg * l.at_source);
-                        costs.insert("transport:limestone".to_owned(), lime_kg * l.road);
-                        costs.insert("raw:coke".to_owned(), coke_kg_per_t * c.at_source);
-                        costs.insert("transport:coke".to_owned(), coke_kg_per_t * c.road);
-                    }
-                    costs.insert("wages".to_owned(), per_t(day_cost.wages));
-                    costs.insert("upkeep".to_owned(), per_t(day_cost.upkeep));
-                    costs.insert("capital".to_owned(), per_t(day_cost.capital));
-                    costs.insert("power".to_owned(), per_t(day_cost.power));
-                    let total_cost_per_t = costs.values().sum();
-                    let estimate = LeadEstimate {
-                        total_cost_per_t,
-                        costs,
-                        ore_kg_per_t,
-                        iron_ore_kg_per_t: iron_kg,
-                        limestone_kg_per_t: lime_kg,
-                        coke_kg_per_t,
-                        bullion_t_per_day,
-                        so2_kg_per_t: ore_kg_per_t * r.so2,
-                        dust_kg_per_t: ore_kg_per_t * r.dust,
-                        source: LeadSource {
-                            region: number,
-                            position: *at,
-                            deposit: *deposit,
-                        },
-                    };
-                    if best
-                        .as_ref()
-                        .is_none_or(|b| estimate.total_cost_per_t < b.total_cost_per_t)
-                    {
-                        best = Some(estimate);
+                } else {
+                    for (di, (deposit, ppm, at)) in galena.iter().enumerate() {
+                        let Some((ore_road, _)) = galena_src[di].freight[ci] else {
+                            continue;
+                        };
+                        let r = reference(works, settings, &values, *ppm)?;
+                        if r.lead <= 0.0 {
+                            continue;
+                        }
+                        let ore_kg_per_t = 1000.0 / r.lead;
+                        let bullion_t_per_day = r.lead * ore_day_kg / 1000.0;
+                        let per_t = |silver_per_day: f64| silver_per_day / bullion_t_per_day;
+                        let mut costs = BTreeMap::new();
+                        costs.insert(
+                            "raw:ore".to_owned(),
+                            ore_kg_per_t * mine(*deposit, ore_day_kg)?,
+                        );
+                        costs.insert("transport:ore".to_owned(), ore_kg_per_t * ore_road);
+                        costs.insert("wages".to_owned(), per_t(day_cost.wages));
+                        costs.insert("upkeep".to_owned(), per_t(day_cost.upkeep));
+                        costs.insert("capital".to_owned(), per_t(day_cost.capital));
+                        costs.insert("power".to_owned(), per_t(day_cost.power));
+                        let total_cost_per_t = costs.values().sum();
+                        let estimate = LeadEstimate {
+                            total_cost_per_t,
+                            costs,
+                            ore_kg_per_t,
+                            iron_ore_kg_per_t: 0.0,
+                            limestone_kg_per_t: 0.0,
+                            coke_kg_per_t: 0.0,
+                            bullion_t_per_day,
+                            so2_kg_per_t: ore_kg_per_t * r.so2,
+                            dust_kg_per_t: ore_kg_per_t * r.dust,
+                            source: LeadSource {
+                                region: number,
+                                position: *at,
+                                deposit: *deposit,
+                            },
+                        };
+                        if best
+                            .as_ref()
+                            .is_none_or(|b| estimate.total_cost_per_t < b.total_cost_per_t)
+                        {
+                            best = Some(estimate);
+                        }
                     }
                 }
             }
@@ -422,6 +528,7 @@ impl World {
                 site: *site,
                 position: *position,
                 estimate: best,
+                reason,
             });
         }
         sites.sort_by(|a, b| match (&a.estimate, &b.estimate) {

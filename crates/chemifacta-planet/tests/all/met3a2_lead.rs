@@ -3,6 +3,7 @@
 //! furnace and a reverberatory works fed from the warehouse, the bullion sold
 //! on the city's lead market, every audit balanced; and the two lead location
 //! comparisons (「鉛（反射炉）」「鉛（溶鉱炉）」).
+use chemifacta_economy::regional::{FactoryDesign, FactorySize, LeadChamberPilotConditions};
 use chemifacta_economy::{
     Economy, LedgerCategory, Ware,
     regional::{
@@ -10,9 +11,14 @@ use chemifacta_economy::{
         works::{self, WorksKind},
     },
 };
-use chemifacta_industry::scenario::fully_surveyed_knowledge;
+use chemifacta_industry::{public::PublicScenario, scenario::fully_surveyed_knowledge};
+use chemifacta_lab::sulfuric_acid::SulfurSource;
+use chemifacta_logistics::NodeId;
 use chemifacta_planet::*;
-use chemifacta_world::{DepositId, Mineral, Position};
+use chemifacta_world::{
+    AssayProtocol, DepositId, Estimate, Measurement, Mineral, Position, Property, SurveyArea,
+    SurveyId, SurveyMethod, SurveyReport, SurveyTarget,
+};
 
 const HILLS: RegionNumber = 3;
 
@@ -139,7 +145,9 @@ fn the_galena_deposit_is_the_last_of_the_hills_and_a_lots_only_ore() {
 
 #[test]
 fn a_lead_blast_furnace_makes_bullion_that_sells_on_the_lead_market() {
-    let mut world = supplied();
+    // MET3a-2.1: the hills' own iron ore cannot flux the lead slag, so the
+    // furnace charges the lead chambers' pyrites cinder.
+    let (mut world, _id) = cinder_fluxed();
     let coke = world
         .region(HILLS)
         .unwrap()
@@ -147,19 +155,7 @@ fn a_lead_blast_furnace_makes_bullion_that_sells_on_the_lead_market() {
         .works_item_kg(works::COKE)
         .unwrap();
     assert!(coke > 0.0, "the ovens made coke");
-    assert!(!world.economy().ware_market_started(Ware::Lead));
-    let at = city(&world);
-    world
-        .build_works(
-            HILLS,
-            WorksKind::LeadBlastFurnaceWorks,
-            at,
-            2_000_000,
-            None,
-            None,
-        )
-        .unwrap();
-    // The first lead works opens the lead market (captured once).
+    // The first lead works opened the lead market (captured once).
     assert!(world.economy().ware_market_started(Ware::Lead));
     for _ in 0..4 {
         world.advance_day().unwrap();
@@ -211,22 +207,35 @@ fn a_lead_blast_furnace_makes_bullion_that_sells_on_the_lead_market() {
 #[test]
 fn thirty_days_of_both_lead_works_keep_every_audit_balanced_and_repeat() {
     let run = || {
-        let mut world = supplied();
+        // The blast furnace charges the kept cinder (MET3a-2.1); both works
+        // run beside it.
+        let (mut world, _) = cinder_fluxed();
         let at = city(&world);
-        for kind in [
-            WorksKind::LeadReverberatoryWorks,
-            WorksKind::LeadBlastFurnaceWorks,
-        ] {
-            world
-                .build_works(HILLS, kind, at, 1_000_000, None, None)
-                .unwrap();
-        }
+        world
+            .build_works(
+                HILLS,
+                WorksKind::LeadReverberatoryWorks,
+                at,
+                100_000,
+                None,
+                None,
+            )
+            .unwrap();
         for day in 0..30 {
             world.advance_day().unwrap();
             if day % 10 == 9 {
                 audits(&world);
             }
         }
+        assert!(
+            world
+                .region(HILLS)
+                .unwrap()
+                .industry()
+                .works_item_kg(works::LEAD_BULLION)
+                .unwrap()
+                > 0.0
+        );
         world
     };
     let a = run();
@@ -281,7 +290,7 @@ fn the_reverberatory_comparison_prices_each_surveyed_galena_source() {
 }
 
 #[test]
-fn the_blast_furnace_comparison_needs_a_carbonized_coal_and_prices_the_flux_and_coke() {
+fn the_blast_furnace_comparison_needs_a_carbonized_coal() {
     let world = planet();
     let c = world
         .compare_lead_sites(HILLS, LeadWorks::BlastFurnace)
@@ -289,11 +298,395 @@ fn the_blast_furnace_comparison_needs_a_carbonized_coal_and_prices_the_flux_and_
     assert!(c.unestimated, "no coal has been carbonized");
     assert_eq!(c.note, NOTE_BLAST_FURNACE);
     assert!(c.sites.iter().all(|s| s.estimate.is_none()));
-    let world = supplied();
+}
+
+// ---- MET3a-2.1: the slag of the blast furnace ----
+
+fn protocol() -> AssayProtocol {
+    AssayProtocol {
+        grade_resolution_ppm: 1000,
+        salinity_resolution_mg_per_water_liter: 100,
+    }
+}
+
+fn next_survey_id(world: &World) -> u64 {
+    world
+        .region(HILLS)
+        .unwrap()
+        .region()
+        .knowledge()
+        .reports()
+        .iter()
+        .map(|r| r.id.0)
+        .max()
+        .unwrap_or(0)
+        + 1
+}
+
+/// The report a sample analysis of each given mineral's deposit gives
+/// (every component of the ore, quantized to the protocol's resolution as
+/// `FieldSample::analyse` does). The test builds it from the deposit's
+/// initial composition instead of debiting a sample from the deposit.
+fn analyse(world: &mut World, minerals: &[Mineral]) {
+    for mineral in minerals {
+        let id = deposit(world, *mineral);
+        let survey = next_survey_id(world);
+        let day = world.day();
+        let d = world
+            .region(HILLS)
+            .unwrap()
+            .region()
+            .truth()
+            .deposits()
+            .iter()
+            .find(|d| d.id == id)
+            .unwrap()
+            .clone();
+        let resolution = u64::from(protocol().grade_resolution_ppm);
+        let measurements = d
+            .initial_stock
+            .components()
+            .keys()
+            .map(|substance| {
+                let ppm = u64::from(d.initial_stock.fraction_ppm(*substance).unwrap());
+                Measurement {
+                    property: Property::MassFractionPpm(*substance),
+                    estimate: Estimate {
+                        value: (ppm / resolution * resolution + resolution / 2).min(1_000_000),
+                        absolute_uncertainty: resolution / 2 + 1,
+                    },
+                }
+            })
+            .collect();
+        let report = SurveyReport {
+            id: SurveyId(survey),
+            target: SurveyTarget::Deposit(id),
+            area: SurveyArea {
+                center: d.position,
+                radius_m: 0,
+            },
+            day,
+            method: SurveyMethod::SampleAnalysis,
+            surface: None,
+            measurements,
+        };
+        world
+            .with_region(HILLS, |r, industry, _| {
+                industry.apply_survey(r, report)?;
+                Ok(())
+            })
+            .unwrap();
+    }
+}
+
+fn blast_works(world: &mut World, grams: u64) -> u64 {
+    let at = city(world);
+    world
+        .build_works(
+            HILLS,
+            WorksKind::LeadBlastFurnaceWorks,
+            at,
+            grams,
+            None,
+            None,
+        )
+        .unwrap()
+}
+
+fn reason(world: &World, id: u64) -> Option<works::WorksReason> {
+    world.region(HILLS).unwrap().industry().works()[&id].reason
+}
+
+fn galena_kg(world: &World) -> f64 {
+    world
+        .region(HILLS)
+        .unwrap()
+        .industry()
+        .warehouse_lots()
+        .iter()
+        .filter(|(_, y)| y.lot.material == works::ORE_GALENA)
+        .map(|(_, y)| {
+            y.stock
+                .entries()
+                .values()
+                .map(|m| m.0 as f64 / 1e9)
+                .sum::<f64>()
+        })
+        .sum()
+}
+
+#[test]
+fn nothing_is_calculated_for_an_ore_that_was_surveyed_but_not_analysed() {
+    let mut world = supplied();
+    let id = blast_works(&mut world, 1_000_000);
+    let before = galena_kg(&world);
+    assert!(before > 0.0);
+    world.advance_day().unwrap();
+    assert_eq!(
+        reason(&world, id),
+        Some(works::WorksReason::FluxNotAnalysed)
+    );
+    assert_eq!(galena_kg(&world), before, "the ore stayed in the warehouse");
+    audits(&world);
+}
+
+#[test]
+fn the_iron_ore_of_the_hills_is_too_siliceous_to_flux_the_lead_slag() {
+    let mut world = supplied();
+    analyse(
+        &mut world,
+        &[Mineral::Galena, Mineral::Hematite, Mineral::Limestone],
+    );
+    let id = blast_works(&mut world, 1_000_000);
+    let before = galena_kg(&world);
+    world.advance_day().unwrap();
+    // No ratio of this iron ore and limestone brings the slag into the printed
+    // ranges (the ore's and the iron ore's silica are too much): nothing is
+    // smelted, and the warehouse keeps the charge.
+    assert_eq!(reason(&world, id), Some(works::WorksReason::FluxOutOfReach));
+    assert_eq!(galena_kg(&world), before);
+    let industry = world.region(HILLS).unwrap().industry();
+    assert_eq!(industry.works_item_kg(works::LEAD_BULLION).unwrap(), 0.0);
+    assert!(industry.works()[&id].last.is_none());
+    audits(&world);
+    // The works' own ratios (the old 0.40 and 0.25): the charge's slag is
+    // far from the printed one, and it is not smelted either.
+    world
+        .with_region(HILLS, |_, industry, _| {
+            Ok(industry.set_lead_blast_flux(
+                id,
+                works::IronFlux::IronOre,
+                works::FluxRatios::Fixed {
+                    iron_flux_kg_per_kg_ore: 0.40,
+                    limestone_kg_per_kg_ore: 0.25,
+                },
+            )?)
+        })
+        .unwrap();
+    world.advance_day().unwrap();
+    assert_eq!(reason(&world, id), Some(works::WorksReason::SlagOutOfRange));
+    assert_eq!(galena_kg(&world), before);
+    let note = world.region(HILLS).unwrap().industry().works()[&id]
+        .lead_blast
+        .clone()
+        .unwrap()
+        .last_slag;
+    // SiO2 near 78 % (MET3a-2's finding), far above the printed 30-33 %.
+    assert!(note[0].fraction > 0.7 && !note[0].within, "{note:?}");
+    audits(&world);
+}
+
+fn city_node(world: &World) -> NodeId {
+    let state = world.region(HILLS).unwrap();
+    let topology = PublicScenario::build(state.region(), state.region().knowledge()).unwrap();
+    let city = state.region().truth().cities()[0].position;
+    topology
+        .network
+        .nodes()
+        .values()
+        .find(|node| node.position == city)
+        .unwrap()
+        .id
+}
+
+/// The pyrite lead chamber, keeping its cinder, run until the depot holds
+/// `grams` of it.
+fn keep_cinder(world: &mut World, grams: u64) {
+    let chamber = world
+        .build_factory_design(
+            HILLS,
+            city_node(world),
+            FactoryDesign::LeadChamber(LeadChamberPilotConditions {
+                source: SulfurSource::Pyrite,
+                ..LeadChamberPilotConditions::default()
+            }),
+            FactorySize::Pilot,
+            0.1,
+            None,
+        )
+        .unwrap();
+    world
+        .with_region(HILLS, |_, industry, _| {
+            industry.set_keep_cinder(chamber, true)?;
+            Ok(())
+        })
+        .unwrap();
+    for _ in 0..40 {
+        world.advance_day().unwrap();
+        if world
+            .region(HILLS)
+            .unwrap()
+            .industry()
+            .cinder_grams()
+            .unwrap()
+            >= grams
+        {
+            return;
+        }
+    }
+    panic!("the chamber kept too little cinder");
+}
+
+/// The world of the pyrites cinder flux: supplied, analysed, the chamber's
+/// cinder kept, a blast furnace works charging it (calculated ratios).
+fn cinder_fluxed() -> (World, u64) {
+    let mut world = supplied();
+    analyse(&mut world, &[Mineral::Galena, Mineral::Limestone]);
+    keep_cinder(&mut world, 100_000);
+    let id = blast_works(&mut world, 20_000);
+    world
+        .with_region(HILLS, |_, industry, _| {
+            Ok(industry.set_lead_blast_flux(
+                id,
+                works::IronFlux::Cinder,
+                works::FluxRatios::Calculated,
+            )?)
+        })
+        .unwrap();
+    (world, id)
+}
+
+#[test]
+fn the_pyrites_cinder_fluxes_the_lead_slag_into_the_printed_ranges() {
+    let (mut world, id) = cinder_fluxed();
+    for _ in 0..3 {
+        world.advance_day().unwrap();
+        audits(&world);
+    }
+    let industry = world.region(HILLS).unwrap().industry();
+    let record = industry.works()[&id]
+        .last
+        .clone()
+        .expect("a working day")
+        .lead_blast
+        .expect("a lead blast day");
+    assert_eq!(record.iron_flux_kind, works::IronFlux::Cinder);
+    assert!(
+        record.ratios_calculated && record.iron_flux_kg > 0.0,
+        "{record:?}"
+    );
+    assert!(
+        record.slag_checks.iter().all(|c| c.within),
+        "the calculated charge gives the printed slag: {:?}",
+        record.slag_checks
+    );
+    assert!(record.silver_in_bullion_kg > 0.0 && record.so2_kg > 0.0);
+    // The iron flux was the kept cinder (the chamber keeps adding to it; the
+    // audits above close with what the furnace took), the bullion is held.
+    assert!(industry.works_item_kg(works::LEAD_BULLION).unwrap() > 0.0);
+}
+
+#[test]
+fn the_cinder_flux_days_repeat_exactly_and_survive_a_save() {
+    let run = || {
+        let (mut world, _) = cinder_fluxed();
+        for _ in 0..6 {
+            world.advance_day().unwrap();
+        }
+        audits(&world);
+        world
+    };
+    let a = run();
+    let b = run();
+    let bytes = a.save_json().unwrap();
+    assert_eq!(bytes, b.save_json().unwrap());
+    assert_eq!(
+        World::load_json(&bytes).unwrap().save_json().unwrap(),
+        bytes
+    );
+}
+
+#[test]
+fn the_blast_furnace_comparison_takes_its_fluxes_from_the_slag_calculation() {
+    let mut world = supplied();
+    // Surveyed for their principal grade only: nothing is calculated for
+    // ores that were not analysed, and the site says why.
     let c = world
         .compare_lead_sites(HILLS, LeadWorks::BlastFurnace)
         .unwrap();
     assert!(!c.unestimated);
+    assert!(c.sites.iter().all(|s| s.estimate.is_none()));
+    assert!(
+        c.sites
+            .iter()
+            .any(|s| s.reason == Some(REASON_FLUX_NOT_ANALYSED)),
+        "a site that reaches the inputs says they were not analysed"
+    );
+    assert!(
+        c.sites
+            .iter()
+            .all(|s| s.reason.is_none() || s.reason == Some(REASON_FLUX_NOT_ANALYSED))
+    );
+    // Analysed: the hills' own iron ore is too siliceous; no site can be
+    // estimated, and the reason is that the slag cannot be brought in range.
+    analyse(
+        &mut world,
+        &[Mineral::Galena, Mineral::Hematite, Mineral::Limestone],
+    );
+    let c = world
+        .compare_lead_sites(HILLS, LeadWorks::BlastFurnace)
+        .unwrap();
+    assert!(c.sites.iter().all(|s| s.estimate.is_none()));
+    assert!(
+        c.sites
+            .iter()
+            .any(|s| s.reason == Some(REASON_FLUX_OUT_OF_REACH))
+    );
+    assert!(
+        c.sites
+            .iter()
+            .all(|s| s.reason.is_none() || s.reason == Some(REASON_FLUX_OUT_OF_REACH))
+    );
+    // A pretend analysis (a test input, not the deposit's truth) of a rich
+    // iron ore: the slag calculation reaches the ranges and the sites are
+    // priced with the calculated fluxes.
+    let iron = deposit(&world, Mineral::Hematite);
+    let at = world
+        .region(HILLS)
+        .unwrap()
+        .region()
+        .truth()
+        .deposits()
+        .iter()
+        .find(|d| d.id == iron)
+        .unwrap()
+        .position;
+    let survey = next_survey_id(&world);
+    let day = world.day();
+    let report = SurveyReport {
+        id: SurveyId(survey),
+        target: SurveyTarget::Deposit(iron),
+        area: SurveyArea {
+            center: at,
+            radius_m: 0,
+        },
+        day,
+        method: SurveyMethod::SampleAnalysis,
+        surface: None,
+        measurements: [
+            (chemifacta_world::Substance::Fe2O3, 850_500),
+            (chemifacta_world::Substance::SiO2, 148_500),
+            (chemifacta_world::Substance::Kaolinite, 0),
+        ]
+        .into_iter()
+        .map(|(s, v)| Measurement {
+            property: Property::MassFractionPpm(s),
+            estimate: Estimate {
+                value: v,
+                absolute_uncertainty: 501,
+            },
+        })
+        .collect(),
+    };
+    world
+        .with_region(HILLS, |r, industry, _| {
+            industry.apply_survey(r, report)?;
+            Ok(())
+        })
+        .unwrap();
+    let c = world
+        .compare_lead_sites(HILLS, LeadWorks::BlastFurnace)
+        .unwrap();
     let best = c.sites[0].estimate.clone().expect("estimated");
     let sum: f64 = best.costs.values().sum();
     assert!((sum - best.total_cost_per_t).abs() < 1e-6 * sum.max(1.0));
@@ -307,18 +700,24 @@ fn the_blast_furnace_comparison_needs_a_carbonized_coal_and_prices_the_flux_and_
     ] {
         assert!(best.costs.contains_key(key), "missing {key}");
     }
-    // Per kg of ore: 0.40 iron ore, 0.25 limestone, coke 12 % of the charge.
-    assert!((best.iron_ore_kg_per_t / best.ore_kg_per_t - 0.40).abs() < 1e-9);
-    assert!((best.limestone_kg_per_t / best.ore_kg_per_t - 0.25).abs() < 1e-9);
-    assert!((best.coke_kg_per_t / best.ore_kg_per_t - 0.12 * 1.65).abs() < 1e-9);
-    // The reverberatory works needs no flux or coke; the blast furnace wins
-    // lead from more of the ore (0.91) than the batch does not claim, so the
-    // two comparisons differ.
+    // The fluxes are the calculated ones: iron ore per kg of ore within the
+    // search bound, coke the sourced 12 % of the charge.
+    let x = best.iron_ore_kg_per_t / best.ore_kg_per_t;
+    let y = best.limestone_kg_per_t / best.ore_kg_per_t;
+    assert!(x > 0.0 && x <= 3.0 && (0.0..=3.0).contains(&y), "{x} {y}");
+    assert!((best.coke_kg_per_t / best.ore_kg_per_t - 0.12 * (1.0 + x + y)).abs() < 1e-9);
+    // The reverberatory works needs no flux or coke.
     let rev = world
         .compare_lead_sites(HILLS, LeadWorks::Reverberatory)
         .unwrap();
     assert_ne!(
         rev.sites[0].estimate.as_ref().unwrap().total_cost_per_t,
         best.total_cost_per_t
+    );
+    assert_eq!(
+        world
+            .compare_lead_sites(HILLS, LeadWorks::BlastFurnace)
+            .unwrap(),
+        c
     );
 }

@@ -68,6 +68,9 @@ pub struct SmeltValues {
     pub slag_sio2_range: [f64; 2],
     pub slag_feo_range: [f64; 2],
     pub slag_cao_range: [f64; 2],
+    /// MET3a-2.1: the upper bound of the flux calculation's search, kg of
+    /// the iron flux and of the limestone per kg of ore [provisional].
+    pub flux_search_max_kg_per_kg_ore: f64,
 }
 
 impl SmeltValues {
@@ -105,6 +108,9 @@ impl SmeltValues {
             || !range(&self.slag_sio2_range)
             || !range(&self.slag_feo_range)
             || !range(&self.slag_cao_range)
+            || !(self.flux_search_max_kg_per_kg_ore.is_finite()
+                && self.flux_search_max_kg_per_kg_ore > 0.0
+                && self.flux_search_max_kg_per_kg_ore <= 10.0)
         {
             return Err(Error::Data("lead smelting values are inconsistent".into()));
         }
@@ -352,4 +358,250 @@ pub fn smelt(
         coke_share_of_charge: coke_share,
         heat_evaluated: false,
     })
+}
+
+// ---------------------------------------------------------------------
+// MET3a-2.1: the slag calculation (the flux ratios that bring the slag into
+// the printed ranges).
+// ---------------------------------------------------------------------
+
+/// Whether every printed range holds for a slag (the furnace smelts only
+/// then).
+pub fn slag_in_range(checks: &[SlagCheck]) -> bool {
+    !checks.is_empty() && checks.iter().all(|c| c.within)
+}
+
+/// Why the flux ratios were not calculated.
+#[derive(Debug, Clone, PartialEq)]
+pub enum FluxError {
+    /// A charge component has no analysed composition (`"ore"`,
+    /// `"iron_flux"`, `"limestone"` or `"coke"`): nothing is calculated for
+    /// a material that was not analysed.
+    NotAnalysed(&'static str),
+    /// No ratio within the search bound brings the slag into all three
+    /// printed ranges (an iron flux too rich in silica, say).
+    OutOfReach(FluxPlan),
+    /// The charge is outside the furnace model.
+    Model(Error),
+}
+
+/// The flux ratios of a charge and the slag they give.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FluxPlan {
+    /// Kg of the iron flux and of the limestone per kg of ore.
+    pub iron_flux_kg_per_kg_ore: f64,
+    pub limestone_kg_per_kg_ore: f64,
+    /// Kg of coke per kg of ore at the sourced share of the charge.
+    pub coke_kg_per_kg_ore: f64,
+    /// The calculated slag against the printed ranges.
+    pub slag_checks: Vec<SlagCheck>,
+    /// The worst distance of a slag oxide from the middle of its range, as a
+    /// fraction of the half-width of the range (0 = at the middle, 1 = at the
+    /// edge; above 1 = outside).
+    pub worst_distance: f64,
+}
+
+/// One kg of a lot, as the slag takes it: the moles of each slag oxide it
+/// makes, the lead and silver, and the unresolved mass.
+struct SlagTerms {
+    oxide_mol: [f64; 11],
+    lead_mol: f64,
+    silver_mol: f64,
+    unresolved_kg: f64,
+}
+
+/// The molar masses the slag needs, kg/mol, in `SLAG_OXIDES` order.
+struct SlagMasses {
+    oxide: [f64; 11],
+    pbo: f64,
+    ag: f64,
+}
+
+impl SlagMasses {
+    fn new(e: &ElementTable) -> Result<Self, Error> {
+        let mut oxide = [0.0; 11];
+        for (i, (_, _, formula, _, _)) in SLAG_OXIDES.iter().enumerate() {
+            oxide[i] = species_molar_mass_formula(formula, e)?;
+        }
+        Ok(Self {
+            oxide,
+            pbo: species_molar_mass_formula("PbO", e)?,
+            ag: species_molar_mass_formula("Ag", e)?,
+        })
+    }
+}
+
+fn slag_terms(lot: &Lot, e: &ElementTable) -> Result<SlagTerms, Error> {
+    let mass = lot.mass_kg(e)?;
+    if !(mass.is_finite() && mass > 0.0) {
+        return Err(Error::Input("a charge component without mass"));
+    }
+    let mut el = lot.element_mol(e)?;
+    for v in el.values_mut() {
+        *v /= mass;
+    }
+    if el.keys().any(|k| !ALLOWED.contains(&k.as_str())) {
+        return Err(Error::Range(
+            "charge element outside the lead furnace model",
+        ));
+    }
+    let get = |k: &str| el.get(k).copied().unwrap_or(0.0);
+    let mut oxide_mol = [0.0; 11];
+    for (i, (element, atoms, _, _, _)) in SLAG_OXIDES.iter().enumerate() {
+        oxide_mol[i] = get(element) / atoms;
+    }
+    Ok(SlagTerms {
+        oxide_mol,
+        lead_mol: get("Pb"),
+        silver_mol: get("Ag"),
+        unresolved_kg: lot.unresolved_kg().values().sum::<f64>() / mass,
+    })
+}
+
+/// The slag oxides' fractions of the slag of `ore + x iron + y limestone +
+/// coke` (per kg of ore), SiO2, FeO and CaO first, and the slag mass.
+fn slag_of(
+    terms: &[&SlagTerms; 4],
+    x: f64,
+    y: f64,
+    coke_share: f64,
+    masses: &SlagMasses,
+    v: &SmeltValues,
+) -> ([f64; 3], f64) {
+    let coke = coke_share * (1.0 + x + y);
+    let w = [1.0, x, y, coke];
+    let mut oxide_kg = [0.0; 11];
+    let (mut pb, mut ag, mut unresolved) = (0.0, 0.0, 0.0);
+    for (t, wi) in terms.iter().zip(w) {
+        for (i, m) in t.oxide_mol.iter().enumerate() {
+            oxide_kg[i] += wi * m * masses.oxide[i];
+        }
+        pb += wi * t.lead_mol;
+        ag += wi * t.silver_mol;
+        unresolved += wi * t.unresolved_kg;
+    }
+    let slag_kg: f64 = oxide_kg.iter().sum::<f64>()
+        + v.lead_to_slag * pb * masses.pbo
+        + v.silver_to_slag * ag * masses.ag
+        + unresolved;
+    if slag_kg <= 0.0 {
+        return ([0.0; 3], 0.0);
+    }
+    (
+        [oxide_kg[0], oxide_kg[1], oxide_kg[2]].map(|k| k / slag_kg),
+        slag_kg,
+    )
+}
+
+fn distance(fractions: &[f64; 3], v: &SmeltValues) -> f64 {
+    [v.slag_sio2_range, v.slag_feo_range, v.slag_cao_range]
+        .iter()
+        .zip(fractions)
+        .map(|(r, f)| {
+            let (mid, half) = (0.5 * (r[0] + r[1]), 0.5 * (r[1] - r[0]));
+            (f - mid).abs() / half
+        })
+        .fold(0.0, f64::max)
+}
+
+/// The flux ratios that bring the slag to the middle of the printed ranges
+/// (the source's slag calculation [史料 E]): the iron flux and the limestone,
+/// per kg of the ore, that minimise the worst distance of SiO2, FeO and CaO
+/// from the middle of their ranges, over `0..=flux_search_max_kg_per_kg_ore`
+/// each. The coke is the sourced share of the charge, with its ash.
+///
+/// Each component is the composition *as analysed*; `None` is a material
+/// that was not analysed, and nothing is calculated for it. When no ratio
+/// within the bound reaches all three ranges, the error carries the nearest
+/// plan (a result for the report, never a charge to smelt).
+/// Deterministic: a fixed grid, refined a fixed number of times.
+pub fn flux_plan(
+    ore: Option<&Lot>,
+    iron_flux: Option<&Lot>,
+    limestone: Option<&Lot>,
+    coke: Option<&Lot>,
+    values: &SmeltValues,
+    e: &ElementTable,
+) -> Result<FluxPlan, FluxError> {
+    values.validate().map_err(FluxError::Model)?;
+    let need = |lot: Option<&Lot>, name: &'static str| -> Result<SlagTerms, FluxError> {
+        slag_terms(lot.ok_or(FluxError::NotAnalysed(name))?, e).map_err(FluxError::Model)
+    };
+    let terms = [
+        need(ore, "ore")?,
+        need(iron_flux, "iron_flux")?,
+        need(limestone, "limestone")?,
+        need(coke, "coke")?,
+    ];
+    let t = [&terms[0], &terms[1], &terms[2], &terms[3]];
+    if terms[0].lead_mol <= 0.0 {
+        return Err(FluxError::Model(Error::Input(
+            "the lead blast furnace needs lead in the ore",
+        )));
+    }
+    let masses = SlagMasses::new(e).map_err(FluxError::Model)?;
+    let share = values.coke_share_of_charge;
+    let max = values.flux_search_max_kg_per_kg_ore;
+    let eval = |x: f64, y: f64| {
+        let (f, _) = slag_of(&t, x, y, share, &masses, values);
+        distance(&f, values)
+    };
+    // A coarse grid over the box, then three refinements around the best.
+    let (mut bx, mut by, mut bd) = (0.0, 0.0, f64::INFINITY);
+    let n = 120usize;
+    for i in 0..=n {
+        let x = max * i as f64 / n as f64;
+        for j in 0..=n {
+            let y = max * j as f64 / n as f64;
+            let d = eval(x, y);
+            if d < bd {
+                (bx, by, bd) = (x, y, d);
+            }
+        }
+    }
+    let mut step = max / n as f64;
+    for _ in 0..4 {
+        let (cx, cy) = (bx, by);
+        let m = 20i32;
+        let h = step / f64::from(m);
+        for i in -m..=m {
+            let x = (cx + f64::from(i) * h).clamp(0.0, max);
+            for j in -m..=m {
+                let y = (cy + f64::from(j) * h).clamp(0.0, max);
+                let d = eval(x, y);
+                if d < bd {
+                    (bx, by, bd) = (x, y, d);
+                }
+            }
+        }
+        step = h;
+    }
+    let (fractions, _) = slag_of(&t, bx, by, share, &masses, values);
+    let slag_checks = [
+        ("SiO2", values.slag_sio2_range),
+        ("FeO", values.slag_feo_range),
+        ("CaO", values.slag_cao_range),
+    ]
+    .iter()
+    .zip(fractions)
+    .map(|((oxide, range), fraction)| SlagCheck {
+        oxide,
+        fraction,
+        min: range[0],
+        max: range[1],
+        within: fraction >= range[0] && fraction <= range[1],
+    })
+    .collect();
+    let plan = FluxPlan {
+        iron_flux_kg_per_kg_ore: bx,
+        limestone_kg_per_kg_ore: by,
+        coke_kg_per_kg_ore: share * (1.0 + bx + by),
+        slag_checks,
+        worst_distance: bd,
+    };
+    if slag_in_range(&plan.slag_checks) {
+        Ok(plan)
+    } else {
+        Err(FluxError::OutOfReach(plan))
+    }
 }

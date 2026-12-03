@@ -70,3 +70,58 @@
 ## 6. 単位
 
 `species_molar_mass_formula` は kg/mol を返す。元素の収支は mol で、質量は kg で記録する。
+
+---
+
+# MET3a-2.1 — 鉛の溶鉱炉のスラグ（史料の範囲の外では製錬しない）
+
+作った日：2026-12-04。基準：`docs/design/met3-lead-silver.md` 末尾「MET3a-2.1 溶鉱炉のスラグ」。上流のクレートには日本語の文字列を置かず、鍵だけを返す。画面の文言は作っていない（TODO。下の 6 章）。
+
+## 1. 直したこと
+MET3a-2 の発見（地域 3 の溶鉱炉のスラグは SiO₂ 78 %、史料の 30–33 % から大きく外れる）を、**範囲の外では製錬しない** ことで直した。比を合わせ込んで通すのではなく、(1) 範囲の外の装入は製錬せず原料を倉庫に残す、(2) 分析した成分からスラグが範囲の中ほどになる融剤の比を計算する、(3) 鉄の融剤に焼鉱を選べる、の三つにした。
+
+| 項目 | 内容 |
+|---|---|
+| 範囲の外では製錬しない | その日の装入（鉱石・鉄の融剤・石灰石・コークスの実際の成分）で出るスラグを、倉庫から取り出す**前**に `smelt` で計算し、`slag_*_range`（出典つき、広げていない）のどれかの外なら製錬しない。原料・コークスは倉庫に残り（試験で質量を確認）、理由 `slag_out_of_range` が工場の記録に残る。出るはずだったスラグの組成は工場の状態 `last_slag` に残る（データ。文は画面の段階） |
+| 鉄の融剤の選択 | 工場の設定 `iron_flux`：`iron_ore`（倉庫の鉄鉱石、既定）／`cinder`（焼鉱＝硫酸の鉛室が残して保管した Fe₂O₃＋未焼の FeS₂、`pyrites-cinder`）。設定は `set_lead_blast_flux(工場, 融剤, 比)`（経済）。焼鉱は倉庫の `depot` にあり場所を持たないので、運賃は付かない（下の 5 章） |
+| 融剤の計算（中核） | `core::metallurgy::lead_smelt::flux_plan(鉱石, 鉄の融剤, 石灰石, コークス, 値)`：鉄の融剤と石灰石の（鉱石 1 kg あたりの）量を、SiO₂・FeO・CaO が各範囲の中央から最も遠い値（範囲の半幅で割る）を最小にするように、格子探索（0〜`flux_search_max_kg_per_kg_ore`＝3、固定の格子を 4 回細かくする）で決める。コークスは史料の 12 %（灰分つき）。**分析していない品は `None` で渡し、`NotAnalysed` を返して計算しない**。範囲に入れられないときは `OutOfReach`（最も近い計画つき）。決定論的 |
+| 工場の既定の比 | `ratios = Calculated`（既定）：毎日、引き出す倉庫の品の**分析した成分**から `flux_plan` で出す（引き出す量と成分が一致するまで最大 4 回繰り返す）。鉱山の品の分析は、その鉱床の試料分析の報告（`analysed_ore_lot`：各成分の品位の合計が 100 % から測定の不確かさ以内で埋まっているときだけ）。他地域から届いた品はロットに記録された成分、焼鉱と コークスは製造側の記録。分析が足りなければ `flux_not_analysed`、範囲に入れられなければ `flux_out_of_reach`（どちらも製錬しない）。プレイヤーが比を決める `Fixed{…}` も選べるが、範囲の外なら製錬しない |
+| 立地の比較「鉛（溶鉱炉）」 | 融剤の比は固定の 0.40・0.25 をやめ、（方鉛鉱・鉄鉱石・石灰石・石炭）の組み合わせごとに `flux_plan`（調査で分析した成分）から出す。**入れられない地点は「見積もれない」**で、理由の鍵 `location_study.lead_blast_furnace.flux_out_of_reach`／`…flux_not_analysed` を `LeadSite.reason` に持つ（道がない地点は理由なし）。固定の割増しは置かない |
+| 固定比の廃止 | `data/economy/works.toml` の `[lead_blast_furnace]`（鉄鉱石 0.40・石灰石 0.25）を削除。探索の上限だけ `data/metallurgy/lead-smelting.toml` に置いた（[暫定]） |
+
+## 2. 史料
+- **スラグの計算**：Britannica 11 版「Lead」（Wikisource、E）「In making up a charge, the ores and fluxes, whose chemical compositions have been determined, are mixed so as to form … typical slags」＝装入は成分を分析した鉱石と融剤を混ぜて典型的なスラグにする。範囲 SiO₂ 30–33 %・Fe(Mn)O 27–50 %・Ca(Mg,Ba)O 12–28 %、鉛 1 % 未満（変更なし）。
+- **焼鉱（burnt pyrite）を鉛の溶鉱炉の鉄の融剤に使った史料**：Hofman, *Metallurgy of Lead*（1918、archive.org `metallurgylead01hofmgoog` の OCR 本文）。
+  - p. 341（OCR の柱から）：Freiberg の溶鉱炉の頭の装入は「slag-roasted lead ore, slag, and burnt pyrite」（焙焼した鉛鉱石・スラグ・焼鉱）。
+  - p. 343：「smelting raw galena concentrate with burnt pyrite as flux」（方鉛鉱の精鉱を焼鉱を融剤にして溶かす）。この操業では Fe₂O₃ の Fe への還元で CO が多くなると述べる。
+  - p. 202（焼結の装入）：「pre-roasted pyrite concentrate as iron flux」。
+  頁は OCR の柱（ページ番号）から。**頁画像は確かめていない**（OCR の数字の取り違えの可能性）。ゲームの焼鉱は硫酸の鉛室の残渣（Fe₂O₃＋未焼の FeS₂）で、Hofman の「burnt pyrite」と同種の物。
+- 探索の上限 3 kg/kg 鉱石は史料の値ではなく探索の範囲 [暫定]。
+
+## 3. 確かめたこと（MET3a-2.1 の試験）
+- **計算した比で範囲に入る**（core・経済・planet）：試験の焼鉱（Fe₂O₃ 97 %）で、計算した比の装入を `smelt` に流すと、計算が予告したスラグの組成と炉の実際のスラグが 1e-9 以内で一致し、3 つの範囲すべてに入る。決定論的（同じ入力で同じ計画）。
+- **地域 3 の実際の姿（planet）**：方鉛鉱・赤鉄鉱・石灰岩を分析すると、赤鉄鉱の鉱石（Fe₂O₃ 15–20 %、珪石の脈石）では **どの比でも範囲に入れられない**（`flux_out_of_reach`、製錬しない）。MET3a-2 の旧比（0.40・0.25）を手で設定しても `slag_out_of_range`（SiO₂ 70 % 超）で製錬せず、方鉛鉱はそのまま倉庫に残る。**分析していない**ときは `flux_not_analysed`。**鉛室の焼鉱**（黄鉄鉱の鉛室が残したもの）を融剤にすると製錬でき、鉱石 1 kg あたり焼鉱 1.41 kg・石灰石 1.36 kg、スラグは SiO₂ 32.1 %・FeO 43.4 %・CaO 23.4 %（すべて範囲内）、鉛の回収 0.91。つまり **この地域で鉛を溶鉱炉で作るには、硫酸の鉛室（黄鉄鉱）が要る** ＝ 硫酸の工場と鉛の製錬所の連携が必要になった（意図した遊びの形）。
+- **元素の保存（製錬しなかった日も）**：製錬しない日は何も倉庫から出ないので、works 監査（元素）・惑星の保存監査とも平衡（`a_charge_whose_slag_is_outside_…`、`the_calculation_says_it_cannot_…`、planet の 3 試験で、倉庫の質量が日の前後で同じことも確認）。製錬した日・30 日の運転（反射炉と並行）も平衡で、同じ条件を 2 回走らせて保存がバイトまで同じ、保存→読み込み→再保存も同じ。
+- **立地の比較**：地域 3 の実データでは、分析前は `flux_not_analysed`、分析後は `flux_out_of_reach` で全地点が「見積もれない」。赤鉄鉱を**仮に**鉄分の多い組成と分析した（試験用の入力。実際の鉱床ではない）ときは、計算した比（鉱石 1 kg あたり鉄鉱石 x、石灰石 y、コークスは 12 %×(1+x+y)）で全地点が値付けされる。
+- **古いセーブ**：基準の main（738cab1）の一時作業ツリー（`/dev/shm`）で、石炭・赤鉄鉱・石灰岩の採掘場、コークス炉、鉄の高炉、焼鉱を保管する鉛室、焼鉱の払い出しを含むセーブを書き、今の版で読み込んで 33 日進めた結果が、基準で 33 日進めたセーブと**バイト一致**（1,784,969 バイト。台帳の内容ハッシュのみ置き換え）。一時の試験と作業ツリーは消した。
+- **試験**：core（lib 10＋all 512、13 無視）、economy（lib 44＋all 216）、planet（lib 1＋all 184）がすべて通る。`cargo clippy --workspace --all-targets -- -D warnings`、`cargo fmt --all -- --check`、`python3 tools/check-ui-text.py` が通る。godot は、`WorksRefusal`/`WorksReason`/`WorksKind` の新しい変種を画面が参照しないため `tools/test-godot.sh` は実行していない（**未確認**。clippy で godot クレートのビルドは通っている）。
+
+## 4. 変えたものの一覧
+- core：`lead_smelt.rs`（`flux_plan`、`FluxPlan`、`FluxError`、`slag_in_range`）、`data/metallurgy/lead-smelting.toml`（`flux_search_max_kg_per_kg_ore`）。
+- economy：`regional/mine.rs`（`analysed_ore_lot`、成分の対応づけを `ore_component` に切り出し）、`regional.rs`（`preview_cinder_lot`、焼鉱のロットづくりを `cinder_lot_of` に切り出し。払い出しの動作は不変）、`works/lead_blast.rs`（`IronFlux`、`FluxRatios`、`set_lead_blast_flux`、`last_slag`、日の処理）、`works.rs`（`WorksReason` に `flux_not_analysed`・`flux_out_of_reach`・`slag_out_of_range`、`WorksRefusal::InvalidFlux`）。`data/economy/works.toml` の `[lead_blast_furnace]` を削除。
+- planet：`lead_site.rs`（組み合わせごとの `flux_plan`、`LeadSite.reason`、`REASON_*`）。
+- `LeadBlastRecord` に `iron_flux_kind`・`iron_flux_kg_per_kg_ore`・`limestone_kg_per_kg_ore`・`ratios_calculated` を足した。
+
+## 5. 簡略化と残り
+- **焼鉱の場所**：焼鉱は倉庫（depot）に場所なしで保管されるので、溶鉱炉に運ぶ運賃が付かず、**硫酸の工場と鉛の製錬所が近いと有利になる効果は入っていない**（設計の文書の 2。焼鉱に置き場を持たせる段階が要る）。立地の比較は鉄の融剤として鉄鉱石だけを見て、焼鉱は比べていない。
+- **分析の扱い**：鉱山の品の分析＝その鉱床の試料分析の報告（調査で一部の成分しか報告されていない鉱床は「分析していない」）。他地域から届いたロット・焼鉱・コークスは、ロットに記録された成分を分析済みとして扱う [簡略化]。
+- **計算の目的関数**：3 つの酸化物の「範囲の中央からの距離（半幅で割る）」の最大値を最小にする（SiO₂ の範囲が狭いので SiO₂ が中央に近づく）。PbO・ZnO・Al₂O₃ などはスラグの質量に入るが範囲の対象ではない。範囲の対象外の Mg を CaO に数えない（史料の Ca(Mg,Ba)O より厳しい側）。
+- 探索の上限 3 kg/kg 鉱石、固定比の上限（同じ値）は [暫定]。
+- 製錬の可否の判定は倉庫の引き出し前の見積もり（µg の切り捨て前）で行う。切り捨てによる組成の差は 1e-9 程度で、境界のごく近くでだけ判定が実際と食い違い得る [簡略化]。
+
+## 6. 画面の文言（TODO。コーディネーターが書く）
+`game/text/ja.csv` に足していない（画面が参照していないため）。鉛の溶鉱炉の画面を作る段階で必要：
+- 工場の停止理由 `flux_not_analysed`（融剤の比を計算するのに、鉱石・融剤の成分を分析していない）、`flux_out_of_reach`（この鉄の融剤では、どの比でもスラグが史料の範囲に入らない）、`slag_out_of_range`（この装入ではスラグが史料の範囲から外れるため製錬しない。出るはずだった組成は `last_slag`）、既存の `no_iron_flux`。
+- 設定の拒否 `invalid_flux`。
+- 鉄の融剤の選択肢「鉄鉱石」「焼鉱」、比の設定「計算する」「自分で決める」。
+- 立地の比較の理由 `location_study.lead_blast_furnace.flux_out_of_reach`（入れられない）、`…flux_not_analysed`。

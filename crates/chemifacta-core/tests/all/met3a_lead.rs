@@ -624,3 +624,205 @@ fn what_the_furnace_cannot_model_is_refused() {
     );
     assert!(smelt(&barren, &hem, &lime, &coke, &v, &e).is_err());
 }
+
+// ---- MET3a-2.1: the slag calculation (flux ratios) ----
+
+use chemifacta_core::metallurgy::lead_smelt::{FluxError, flux_plan, slag_in_range};
+
+/// Burnt pyrite as the lead chamber leaves it: hematite with a little
+/// unburnt pyrite (as `issue_cinder_lot` issues it).
+fn cinder(kg: f64, e: &ElementTable) -> Lot {
+    Lot::new(
+        "material.pyrite_cinder",
+        "test-cinder",
+        vec![
+            phase_mol(Species::Hematite, 0.97 * kg, e),
+            Component::Chemical {
+                record: "species.legacy_071".into(),
+                formula: "FeS2".into(),
+                phase: "s".into(),
+                mol: 0.03 * kg / species_molar_mass_formula("FeS2", e).unwrap(),
+            },
+        ],
+    )
+}
+
+/// The slag calculation's ratios, then the furnace on that charge.
+fn smelt_at(
+    plan: &chemifacta_core::metallurgy::lead_smelt::FluxPlan,
+    ore: &Lot,
+    iron: &Lot,
+    lime: &Lot,
+    coke_lot: &Lot,
+    v: &SmeltValues,
+    e: &ElementTable,
+) -> chemifacta_core::metallurgy::lead_smelt::SmeltResult {
+    let kg = 10.0;
+    let coke_kg_day = coke_kg(
+        kg * (1.0 + plan.iron_flux_kg_per_kg_ore + plan.limestone_kg_per_kg_ore),
+        v,
+    );
+    let coke_day = coke_lot.scaled(coke_kg_day / coke_lot.mass_kg(e).unwrap());
+    smelt(
+        &ore.scaled(kg / ore.mass_kg(e).unwrap()),
+        &iron.scaled(kg * plan.iron_flux_kg_per_kg_ore / iron.mass_kg(e).unwrap()),
+        &lime.scaled(kg * plan.limestone_kg_per_kg_ore / lime.mass_kg(e).unwrap()),
+        &coke_day,
+        v,
+        e,
+    )
+    .unwrap()
+}
+
+#[test]
+fn the_calculated_ratios_bring_the_slag_into_every_printed_range() {
+    let e = ElementTable::builtin().unwrap();
+    let v = SmeltValues::bundled().unwrap();
+    let ore = ore_lot("concentrate", 1.0, &e).unwrap();
+    let (iron, lime, coke_lot) = (cinder(1.0, &e), limestone(1.0, &e), coke(1.0, &e));
+    let plan = flux_plan(
+        Some(&ore),
+        Some(&iron),
+        Some(&lime),
+        Some(&coke_lot),
+        &v,
+        &e,
+    )
+    .unwrap();
+    assert!(slag_in_range(&plan.slag_checks));
+    assert!(plan.worst_distance <= 1.0);
+    assert!(plan.iron_flux_kg_per_kg_ore > 0.0 && plan.limestone_kg_per_kg_ore >= 0.0);
+    // The furnace's own slag on that charge is the calculated one (the
+    // calculation does not predict a slag the furnace would not make).
+    let r = smelt_at(&plan, &ore, &iron, &lime, &coke_lot, &v, &e);
+    assert!(slag_in_range(&r.slag_checks));
+    for (a, b) in plan.slag_checks.iter().zip(&r.slag_checks) {
+        assert_eq!(a.oxide, b.oxide);
+        assert!(
+            (a.fraction - b.fraction).abs() < 1e-9,
+            "{}: calculated {} furnace {}",
+            a.oxide,
+            a.fraction,
+            b.fraction
+        );
+    }
+    // The coke is the sourced share of the charge, ash included.
+    assert!(
+        (plan.coke_kg_per_kg_ore
+            - v.coke_share_of_charge
+                * (1.0 + plan.iron_flux_kg_per_kg_ore + plan.limestone_kg_per_kg_ore))
+            .abs()
+            < 1e-12
+    );
+    // Deterministic.
+    let again = flux_plan(
+        Some(&ore),
+        Some(&iron),
+        Some(&lime),
+        Some(&coke_lot),
+        &v,
+        &e,
+    )
+    .unwrap();
+    assert_eq!(plan, again);
+}
+
+#[test]
+fn a_poor_siliceous_iron_flux_cannot_bring_the_slag_into_range() {
+    let e = ElementTable::builtin().unwrap();
+    let v = SmeltValues::bundled().unwrap();
+    // The iron ore of the fixtures (30 % hematite, 70 % quartz and clay): its
+    // silica is more than its iron oxide, so no ratio reaches FeO >= 27 % with
+    // SiO2 <= 33 %.
+    let ore = ore_lot("concentrate", 1.0, &e).unwrap();
+    let (iron, lime, coke_lot) = (iron_flux(1.0, &e), limestone(1.0, &e), coke(1.0, &e));
+    match flux_plan(
+        Some(&ore),
+        Some(&iron),
+        Some(&lime),
+        Some(&coke_lot),
+        &v,
+        &e,
+    ) {
+        Err(FluxError::OutOfReach(nearest)) => {
+            assert!(nearest.worst_distance > 1.0);
+            assert!(!slag_in_range(&nearest.slag_checks));
+        }
+        other => panic!("expected out of reach, got {other:?}"),
+    }
+}
+
+#[test]
+fn nothing_is_calculated_for_a_material_that_was_not_analysed() {
+    let e = ElementTable::builtin().unwrap();
+    let v = SmeltValues::bundled().unwrap();
+    let ore = ore_lot("concentrate", 1.0, &e).unwrap();
+    let (iron, lime, coke_lot) = (cinder(1.0, &e), limestone(1.0, &e), coke(1.0, &e));
+    let name = |r: Result<_, FluxError>| match r {
+        Err(FluxError::NotAnalysed(n)) => n,
+        other => panic!("expected not analysed, got {other:?}"),
+    };
+    assert_eq!(
+        name(flux_plan(
+            None,
+            Some(&iron),
+            Some(&lime),
+            Some(&coke_lot),
+            &v,
+            &e
+        )),
+        "ore"
+    );
+    assert_eq!(
+        name(flux_plan(
+            Some(&ore),
+            None,
+            Some(&lime),
+            Some(&coke_lot),
+            &v,
+            &e
+        )),
+        "iron_flux"
+    );
+    assert_eq!(
+        name(flux_plan(
+            Some(&ore),
+            Some(&iron),
+            None,
+            Some(&coke_lot),
+            &v,
+            &e
+        )),
+        "limestone"
+    );
+    assert_eq!(
+        name(flux_plan(
+            Some(&ore),
+            Some(&iron),
+            Some(&lime),
+            None,
+            &v,
+            &e
+        )),
+        "coke"
+    );
+}
+
+#[test]
+fn an_ore_without_lead_has_no_lead_slag_to_calculate() {
+    let e = ElementTable::builtin().unwrap();
+    let v = SmeltValues::bundled().unwrap();
+    let barren = limestone(1.0, &e);
+    let (iron, lime, coke_lot) = (cinder(1.0, &e), limestone(1.0, &e), coke(1.0, &e));
+    assert!(matches!(
+        flux_plan(
+            Some(&barren),
+            Some(&iron),
+            Some(&lime),
+            Some(&coke_lot),
+            &v,
+            &e
+        ),
+        Err(FluxError::Model(_))
+    ));
+}

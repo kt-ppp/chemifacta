@@ -125,7 +125,7 @@ mod lead_blast;
 mod lead_reverberatory;
 mod superphosphate;
 mod wet_copper;
-pub use lead_blast::{LeadBlastRecord, LeadBlastSettings, LeadBlastState, LeadSlagCheck};
+pub use lead_blast::{FluxRatios, IronFlux, LeadBlastRecord, LeadBlastState, LeadSlagCheck};
 pub use lead_reverberatory::{
     LeadReverberatoryRecord, LeadReverberatorySettings, LeadReverberatoryState,
 };
@@ -488,7 +488,6 @@ pub struct WorksSettings {
     pub lead_reverberatory_works: KindSettings,
     pub lead_reverberatory: LeadReverberatorySettings,
     pub lead_blast_furnace_works: KindSettings,
-    pub lead_blast_furnace: LeadBlastSettings,
     /// ACID2d-2.
     pub coke_scrubber: CokeScrubberSettings,
     pub ammonium_sulfate_works: KindSettings,
@@ -580,7 +579,6 @@ impl WorksSettings {
         let positive = |x: f64| x.is_finite() && x > 0.0;
         self.wet_copper.validate()?;
         self.lead_reverberatory.validate()?;
-        self.lead_blast_furnace.validate()?;
         ensure(
             self.schema_version == 1
                 && self.classification == "provisional"
@@ -955,6 +953,19 @@ pub enum WorksReason {
     NoLimestone,
     /// MET3a-2 「倉庫に鉄鉱石（融剤）がないため、止まっています。」(TODO: the sentence is the coordinator's)
     NoIronFlux,
+    /// MET3a-2.1 (TODO: the sentence is the coordinator's): the flux ratios
+    /// are set to be calculated and a charge component was not analysed, so
+    /// nothing is calculated; the charge stays in the warehouse.
+    FluxNotAnalysed,
+    /// MET3a-2.1 (TODO: the sentence is the coordinator's): no ratio of the
+    /// iron flux and the limestone brings the slag into the printed ranges
+    /// (the iron flux holds too much silica); nothing is smelted.
+    FluxOutOfReach,
+    /// MET3a-2.1 (TODO: the sentence is the coordinator's): the day's charge
+    /// would make a slag outside the printed ranges (it would not melt as the
+    /// source's slag); nothing is smelted and the charge stays in the
+    /// warehouse. The slag it would have made is in the works' state.
+    SlagOutOfRange,
     /// The furnace model refused the day's charge for another reason (e.g.
     /// limestone that does not calcine above the reserve zone).
     FurnaceOutOfRange,
@@ -1066,6 +1077,9 @@ impl WorksReason {
             Self::NoFuel => "no_fuel",
             Self::NoLimestone => "no_limestone",
             Self::NoIronFlux => "no_iron_flux",
+            Self::FluxNotAnalysed => "flux_not_analysed",
+            Self::FluxOutOfReach => "flux_out_of_reach",
+            Self::SlagOutOfRange => "slag_out_of_range",
             Self::FurnaceOutOfRange => "furnace_out_of_range",
             Self::NoSand => "no_sand",
             Self::NoSodaAsh => "no_soda_ash",
@@ -1842,6 +1856,9 @@ pub enum WorksRefusal {
     /// MET1d-2: the blast furnace's settings are missing or belong to
     /// another kind; or the stove is already there.
     InvalidFurnace,
+    /// MET3a-2.1: a lead blast furnace's flux setting outside its bounds (or
+    /// a works that is not a lead blast furnace).
+    InvalidFlux,
     /// MET1d-2: no pig iron in the warehouse.
     NoPigIron,
     /// MET1d-2b: no slag in the warehouse to dispose of.
@@ -1981,6 +1998,7 @@ impl WorksRefusal {
             Self::InvalidLimestone => "invalid_limestone",
             Self::InvalidBlast => "invalid_blast",
             Self::InvalidFurnace => "invalid_furnace",
+            Self::InvalidFlux => "invalid_flux",
             Self::NoPigIron => "no_pig_iron",
             Self::InvalidBatch => "invalid_batch",
             Self::InvalidKiln => "invalid_kiln",
@@ -4531,7 +4549,7 @@ impl RegionalIndustry {
                                             settings, &works, next_day, emissions, at,
                                         )?,
                                     WorksKind::LeadBlastFurnaceWorks => self.lead_blast_day(
-                                        settings, &works, next_day, emissions, at,
+                                        settings, &mut works, next_day, emissions, at,
                                     )?,
                                     WorksKind::AmmoniumSulfateWorks => self
                                         .step_ammonium_sulfate_works(

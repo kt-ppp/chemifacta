@@ -237,10 +237,3 @@ react_hold_s = 3600.0
 [lead_blast_furnace_works]
 t_per_person_day = 5.0
 plant_silver_per_t_per_day = 40000
-
-# The works' flux ratios, kg of the warehouse's iron ore and of limestone per
-# kg of galena ore [provisional: the sources give the slag, not the charge
-# ratios; set inside what the region's rock allows]. The slag is a result.
-[lead_blast_furnace]
-iron_ore_kg_per_kg_ore = 0.40
-limestone_kg_per_kg_ore = 0.25

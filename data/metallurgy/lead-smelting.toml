@@ -27,3 +27,7 @@ sulfur_to_dust_matte = 0.10
 slag_sio2_range = [0.30, 0.33]
 slag_feo_range = [0.27, 0.50]
 slag_cao_range = [0.12, 0.28]
+
+# MET3a-2.1: the flux calculation (the source's "ores and fluxes, whose chemical compositions have been determined, are mixed so as to form ... typical slags" [史料 E]).
+# The upper bound of the search for the iron flux and for the limestone, kg per kg of the ore [暫定: a bound of the search, not a source value]. A ratio above it is not calculated.
+flux_search_max_kg_per_kg_ore = 3.0
