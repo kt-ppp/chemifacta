@@ -1924,5 +1924,77 @@
     "text": "予測する引張強さ {value} MPa",
     "category": "saved_gd",
     "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "搾汁",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "糖化（{method}）",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "発酵（{strain}）",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "旋光の測定",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "フェーリングの滴定",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "ヨウ素の試験",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "糖度の測定",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "メタノールの試験",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "予測する還元糖 {value} g/100 mL",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "予測するエタノール {value} %",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "予測する酢酸 {value} %",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "作物（穂実・甘根・丸芋）",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
   }
 ]

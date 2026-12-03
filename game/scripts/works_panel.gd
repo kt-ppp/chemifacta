@@ -14,15 +14,15 @@ const MinePanel = preload("res://scripts/mine_panel.gd")
 const RATE_MIN := 0.1
 const RATE_MAX := 500.0
 const RATE_DEFAULT := 1.0
-const KINDS := ["logging_camp", "charcoal_kiln", "coke_ovens", "blast_furnace", "glassworks", "lime_kiln", "soap_works", "superphosphate_works", "ammonium_sulfate_works", "power_house", "chlor_alkali_works", "ammonia_works", "nitric_works", "shale_retort_works", "refinery", "tar_distillery", "alizarin_works", "rubber_works", "powder_magazine", "wood_distillery", "formalin_works", "tar_phenol_works", "synthetic_phenol_works", "phenolic_resin_works", "casein_plastic_works"]
-const NAME_KEYS := {"logging_camp": "works.name.logging_camp", "charcoal_kiln": "works.name.charcoal_kiln", "coke_ovens": "works.name.coke_ovens", "blast_furnace": "works.name.blast_furnace", "glassworks": "works.name.glassworks", "lime_kiln": "works.name.lime_kiln", "soap_works": "works.name.soap_works", "superphosphate_works": "works.name.superphosphate_works", "ammonium_sulfate_works": "works.name.ammonium_sulfate_works", "power_house": "works.name.power_house", "chlor_alkali_works": "works.name.chlor_alkali_works", "ammonia_works": "works.name.ammonia_works", "nitric_works": "works.name.nitric_works", "shale_retort_works": "works.name.shale_retort_works", "refinery": "works.name.refinery", "tar_distillery": "works.name.tar_distillery", "alizarin_works": "works.name.alizarin_works", "rubber_works": "works.name.rubber_works", "powder_magazine": "works.name.powder_magazine", "wood_distillery": "works.name.wood_distillery", "formalin_works": "works.name.formalin_works", "tar_phenol_works": "works.name.tar_phenol_works", "synthetic_phenol_works": "works.name.synthetic_phenol_works", "phenolic_resin_works": "works.name.phenolic_resin_works", "casein_plastic_works": "works.name.casein_plastic_works"}
+const KINDS := ["logging_camp", "charcoal_kiln", "coke_ovens", "blast_furnace", "glassworks", "lime_kiln", "soap_works", "superphosphate_works", "ammonium_sulfate_works", "power_house", "chlor_alkali_works", "ammonia_works", "nitric_works", "shale_retort_works", "refinery", "tar_distillery", "alizarin_works", "rubber_works", "powder_magazine", "wood_distillery", "formalin_works", "tar_phenol_works", "synthetic_phenol_works", "phenolic_resin_works", "casein_plastic_works", "starch_sugar_works", "alcohol_distillery", "vinegar_works"]
+const NAME_KEYS := {"logging_camp": "works.name.logging_camp", "charcoal_kiln": "works.name.charcoal_kiln", "coke_ovens": "works.name.coke_ovens", "blast_furnace": "works.name.blast_furnace", "glassworks": "works.name.glassworks", "lime_kiln": "works.name.lime_kiln", "soap_works": "works.name.soap_works", "superphosphate_works": "works.name.superphosphate_works", "ammonium_sulfate_works": "works.name.ammonium_sulfate_works", "power_house": "works.name.power_house", "chlor_alkali_works": "works.name.chlor_alkali_works", "ammonia_works": "works.name.ammonia_works", "nitric_works": "works.name.nitric_works", "shale_retort_works": "works.name.shale_retort_works", "refinery": "works.name.refinery", "tar_distillery": "works.name.tar_distillery", "alizarin_works": "works.name.alizarin_works", "rubber_works": "works.name.rubber_works", "powder_magazine": "works.name.powder_magazine", "wood_distillery": "works.name.wood_distillery", "formalin_works": "works.name.formalin_works", "tar_phenol_works": "works.name.tar_phenol_works", "synthetic_phenol_works": "works.name.synthetic_phenol_works", "phenolic_resin_works": "works.name.phenolic_resin_works", "casein_plastic_works": "works.name.casein_plastic_works", "starch_sugar_works": "works.name.starch_sugar_works", "alcohol_distillery": "works.name.alcohol_distillery", "vinegar_works": "works.name.vinegar_works"}
 ## The daily amount of each works: 「伐る量 %s t/日（乾いた木の量）」, 「1 日に焼く木の量
 ## %s t」, 「1 日に乾留する原炭の量 %s t」 (the input's label and unit around %s).
-const RATE_KEYS := {"logging_camp": "works.camp.rate", "charcoal_kiln": "works.kiln.rate", "coke_ovens": "works.ovens.rate", "blast_furnace": "works.furnace.rate", "glassworks": "works.glass.rate", "lime_kiln": "works.lime.rate", "soap_works": "works.soap.rate", "superphosphate_works": "works.superphosphate.rate", "ammonium_sulfate_works": "works.ammonium_sulfate.rate", "tar_distillery": "works.tar_distillery.rate", "alizarin_works": "works.alizarin.rate", "wood_distillery": "works.resin.rate.wood_distillery", "formalin_works": "works.resin.rate.formalin_works", "tar_phenol_works": "works.resin.rate.tar_phenol_works", "synthetic_phenol_works": "works.resin.rate.synthetic_phenol_works", "phenolic_resin_works": "works.resin.rate.phenolic_resin_works", "casein_plastic_works": "works.resin.rate.casein_plastic_works"}
+const RATE_KEYS := {"logging_camp": "works.camp.rate", "charcoal_kiln": "works.kiln.rate", "coke_ovens": "works.ovens.rate", "blast_furnace": "works.furnace.rate", "glassworks": "works.glass.rate", "lime_kiln": "works.lime.rate", "soap_works": "works.soap.rate", "superphosphate_works": "works.superphosphate.rate", "ammonium_sulfate_works": "works.ammonium_sulfate.rate", "tar_distillery": "works.tar_distillery.rate", "alizarin_works": "works.alizarin.rate", "wood_distillery": "works.resin.rate.wood_distillery", "formalin_works": "works.resin.rate.formalin_works", "tar_phenol_works": "works.resin.rate.tar_phenol_works", "synthetic_phenol_works": "works.resin.rate.synthetic_phenol_works", "phenolic_resin_works": "works.resin.rate.phenolic_resin_works", "casein_plastic_works": "works.resin.rate.casein_plastic_works", "starch_sugar_works": "works.ferm.rate.starch_sugar_works", "alcohol_distillery": "works.ferm.rate.alcohol_distillery", "vinegar_works": "works.ferm.rate.vinegar_works"}
 ## CER1d/FAT1d/ACID2d-1/ACID2d-2: default rates for works build forms.
-const RATE_DEFAULTS := {"glassworks": 0.5, "lime_kiln": 4.0, "soap_works": 1.36, "superphosphate_works": 3.6, "ammonium_sulfate_works": 1.0, "tar_distillery": 10.0, "alizarin_works": 5.0, "wood_distillery": 1.0, "formalin_works": 200.0, "tar_phenol_works": 1200.0, "synthetic_phenol_works": 1000.0, "phenolic_resin_works": 100.0, "casein_plastic_works": 1000.0}
+const RATE_DEFAULTS := {"glassworks": 0.5, "lime_kiln": 4.0, "soap_works": 1.36, "superphosphate_works": 3.6, "ammonium_sulfate_works": 1.0, "tar_distillery": 10.0, "alizarin_works": 5.0, "wood_distillery": 1.0, "formalin_works": 200.0, "tar_phenol_works": 1200.0, "synthetic_phenol_works": 1000.0, "phenolic_resin_works": 100.0, "casein_plastic_works": 1000.0, "starch_sugar_works": 1000.0, "alcohol_distillery": 1000.0, "vinegar_works": 1000.0}
 ## The works' warehouse items (`works_in` store) -> catalog names.
-const ITEM_KEYS := {"wood": "works.item.wood", "wood_broadleaf": "works.item.wood_broadleaf", "wood_conifer": "works.item.wood_conifer", "charcoal": "works.item.charcoal", "coke": "works.item.coke", "tar": "works.item.tar", "ammonia_liquor": "works.item.liquor", "pig_iron": "works.item.pig_iron", "slag": "works.item.slag", "glass": "works.item.glass", "quicklime": "works.item.quicklime", "soap": "works.item.soap", "tallow": "works.item.tallow", "coconut_oil": "works.item.coconut_oil", "mud_scum": "works.item.mud_scum", "phosphate_rock": "works.item.phosphate_rock", "bone_ash": "works.item.bone_ash", "superphosphate": "works.item.superphosphate", "hydrochloric_acid": "works.item.hydrochloric_acid", "ammonium_sulfate": "works.item.ammonium_sulfate", "caustic_liquor": "works.item.caustic_liquor", "caustic_soda": "works.item.caustic_soda", "bleaching_powder": "works.item.bleaching_powder", "slaked_lime": "works.item.slaked_lime", "crude_glycerin": "works.item.crude_glycerin", "liquid_ammonia": "works.item.liquid_ammonia", "nitre": "works.item.nitre", "nitric_acid": "works.item.nitric_acid", "nitre_cake": "works.item.nitre_cake", "nitrite_liquor": "works.item.nitrite_liquor", "lamp_oil": "works.item.lamp_oil", "paraffin_wax": "works.item.paraffin_wax", "naphtha": "works.item.naphtha", "heavy_oil": "works.item.heavy_oil", "petroleum_coke": "works.item.petroleum_coke", "retort_crude_oil": "works.item.retort_crude_oil", "sludge_acid": "works.item.sludge_acid", "off_spec_lamp_oil": "works.item.off_spec_lamp_oil", "crude_anthracene": "works.item.crude_anthracene", "anthracene_mother_liquor": "works.item.anthracene_mother_liquor", "tar_light_oil": "works.item.tar_light_oil", "tar_middle_oil": "works.item.tar_middle_oil", "tar_heavy_oil": "works.item.tar_heavy_oil", "pitch": "works.item.pitch", "alizarin_paste": "works.item.alizarin_paste", "crude_rubber": "works.item.crude_rubber", "rubber_goods": "works.item.rubber_goods", "ebonite": "works.item.ebonite", "off_standard_rubber": "works.item.off_standard_rubber", "black_powder": "works.item.black_powder", "dynamite": "works.item.dynamite", "oxygen": "works.item.oxygen", "ethylene_fraction": "works.item.ethylene_fraction", "methanol": "works.item.methanol", "acetic_acid": "works.item.acetic_acid", "wood_tar": "works.item.wood_tar", "formalin": "works.item.formalin", "phenol": "works.item.phenol", "phenolic_resin": "works.item.phenolic_resin", "skim_milk": "works.item.skim_milk", "casein_plastic": "works.item.casein_plastic"}
+const ITEM_KEYS := {"wood": "works.item.wood", "wood_broadleaf": "works.item.wood_broadleaf", "wood_conifer": "works.item.wood_conifer", "charcoal": "works.item.charcoal", "coke": "works.item.coke", "tar": "works.item.tar", "ammonia_liquor": "works.item.liquor", "pig_iron": "works.item.pig_iron", "slag": "works.item.slag", "glass": "works.item.glass", "quicklime": "works.item.quicklime", "soap": "works.item.soap", "tallow": "works.item.tallow", "coconut_oil": "works.item.coconut_oil", "mud_scum": "works.item.mud_scum", "phosphate_rock": "works.item.phosphate_rock", "bone_ash": "works.item.bone_ash", "superphosphate": "works.item.superphosphate", "hydrochloric_acid": "works.item.hydrochloric_acid", "ammonium_sulfate": "works.item.ammonium_sulfate", "caustic_liquor": "works.item.caustic_liquor", "caustic_soda": "works.item.caustic_soda", "bleaching_powder": "works.item.bleaching_powder", "slaked_lime": "works.item.slaked_lime", "crude_glycerin": "works.item.crude_glycerin", "liquid_ammonia": "works.item.liquid_ammonia", "nitre": "works.item.nitre", "nitric_acid": "works.item.nitric_acid", "nitre_cake": "works.item.nitre_cake", "nitrite_liquor": "works.item.nitrite_liquor", "lamp_oil": "works.item.lamp_oil", "paraffin_wax": "works.item.paraffin_wax", "naphtha": "works.item.naphtha", "heavy_oil": "works.item.heavy_oil", "petroleum_coke": "works.item.petroleum_coke", "retort_crude_oil": "works.item.retort_crude_oil", "sludge_acid": "works.item.sludge_acid", "off_spec_lamp_oil": "works.item.off_spec_lamp_oil", "crude_anthracene": "works.item.crude_anthracene", "anthracene_mother_liquor": "works.item.anthracene_mother_liquor", "tar_light_oil": "works.item.tar_light_oil", "tar_middle_oil": "works.item.tar_middle_oil", "tar_heavy_oil": "works.item.tar_heavy_oil", "pitch": "works.item.pitch", "alizarin_paste": "works.item.alizarin_paste", "crude_rubber": "works.item.crude_rubber", "rubber_goods": "works.item.rubber_goods", "ebonite": "works.item.ebonite", "off_standard_rubber": "works.item.off_standard_rubber", "black_powder": "works.item.black_powder", "dynamite": "works.item.dynamite", "oxygen": "works.item.oxygen", "ethylene_fraction": "works.item.ethylene_fraction", "methanol": "works.item.methanol", "acetic_acid": "works.item.acetic_acid", "wood_tar": "works.item.wood_tar", "formalin": "works.item.formalin", "phenol": "works.item.phenol", "phenolic_resin": "works.item.phenolic_resin", "skim_milk": "works.item.skim_milk", "casein_plastic": "works.item.casein_plastic", "ferm_grain": "works.item.ferm_grain", "ferm_sugar_root": "works.item.ferm_sugar_root", "ferm_tuber": "works.item.ferm_tuber", "malt": "works.item.malt", "dried_starch": "works.item.dried_starch", "sugar_syrup": "works.item.sugar_syrup", "ethanol": "works.item.ethanol", "pressed_yeast": "works.item.pressed_yeast", "chalk": "works.item.chalk"}
 ## PET1d-2.1: the names the data gives brought crude (see `item_name`).
 static var crude_names: Dictionary = {}
 ## CER1d (design 「CER1d の設計」画面): the kilns' 「燃料」 (「石炭」「木炭」「木材」),
@@ -86,7 +86,7 @@ const NITRIC_METHOD_KEYS := {"retort": "works.nitric.method.retort", "oxidation"
 const NITRIC_REASON_KEYS := {"no_nitre": "works.reason.no_nitre", "no_sulfuric_acid": "works.reason.no_sulfuric_acid", "no_liquid_ammonia": "works.reason.no_liquid_ammonia", "no_fuel": "works.reason.no_fuel", "gauze_spent": "works.nitric.reason.gauze", "no_water": "works.reason.water_short", "operating_funds": "factory_operation.reason.operating_funds"}
 ## PET1d (docs/design/pet1d-refinery.md 「画面」, 「PET1d.1」): the refinery's and
 ## the shale retort works' descriptions, stoppages and days cut short.
-const KIND_DESCRIPTION_KEYS := {"refinery": "works.petroleum.description_refinery", "shale_retort_works": "works.petroleum.description_retort", "tar_distillery": "works.dyestuff.description_tar", "alizarin_works": "works.dyestuff.description_alizarin", "rubber_works": "works.rubber.description", "powder_magazine": "works.powder_magazine.description", "wood_distillery": "works.resin.description.wood_distillery", "formalin_works": "works.resin.description.formalin_works", "tar_phenol_works": "works.resin.description.tar_phenol_works", "synthetic_phenol_works": "works.resin.description.synthetic_phenol_works", "phenolic_resin_works": "works.resin.description.phenolic_resin_works", "casein_plastic_works": "works.resin.description.casein_plastic_works"}
+const KIND_DESCRIPTION_KEYS := {"refinery": "works.petroleum.description_refinery", "shale_retort_works": "works.petroleum.description_retort", "tar_distillery": "works.dyestuff.description_tar", "alizarin_works": "works.dyestuff.description_alizarin", "rubber_works": "works.rubber.description", "powder_magazine": "works.powder_magazine.description", "wood_distillery": "works.resin.description.wood_distillery", "formalin_works": "works.resin.description.formalin_works", "tar_phenol_works": "works.resin.description.tar_phenol_works", "synthetic_phenol_works": "works.resin.description.synthetic_phenol_works", "phenolic_resin_works": "works.resin.description.phenolic_resin_works", "casein_plastic_works": "works.resin.description.casein_plastic_works", "starch_sugar_works": "works.ferm.description.starch_sugar_works", "alcohol_distillery": "works.ferm.description.alcohol_distillery", "vinegar_works": "works.ferm.description.vinegar_works"}
 const MAGAZINE_SIZES := ["small", "standard", "large"]
 const MAGAZINE_SIZE_KEYS := {"small": "works.powder_magazine.size_small", "standard": "works.powder_magazine.size_standard", "large": "works.powder_magazine.size_large"}
 const MAGAZINE_STRUCTURES := ["masonry", "wooden"]
@@ -105,6 +105,33 @@ const RESIN_LIMIT_KEYS := {"wood": "works.nitric.reduced", "methanol": "works.ni
 const RESIN_FEED_KEYS := {"wood_distillery": "works.resin.row.wood", "formalin_works": "works.resin.row.methanol", "tar_phenol_works": "works.resin.row.middle_oil", "synthetic_phenol_works": "works.resin.row.benzene", "phenolic_resin_works": "works.resin.row.phenol", "casein_plastic_works": "works.resin.row.skim_milk"}
 const PHENOLIC_METHODS := ["resol", "novolak_hexa"]
 const PHENOLIC_METHOD_KEYS := {"resol": "works.resin.method.resol", "novolak_hexa": "works.resin.method.novolak_hexa"}
+## FERM1-3 (docs/design/ferm1-fermentation.md 「FERM1-3 の文言」): the three fermentation works.
+const FERM_KINDS := ["starch_sugar_works", "alcohol_distillery", "vinegar_works"]
+const FERM_PRE_METHODS := ["malting", "sugar_press", "starch_extraction"]
+const FERM_PRE_KEYS := {"malting": "works.ferm.pre.malting", "sugar_press": "works.ferm.pre.sugar_press", "starch_extraction": "works.ferm.pre.starch_extraction"}
+const FERM_DISTILL_BASES := ["grain", "dried_starch", "syrup"]
+const FERM_DISTILL_BASE_KEYS := {"grain": "works.ferm.base.grain", "dried_starch": "works.ferm.base.dried_starch", "syrup": "works.ferm.base.syrup"}
+const FERM_SACCHARIFY_METHODS := ["malt", "acid"]
+const FERM_SACCHARIFY_KEYS := {"malt": "works.ferm.saccharify.malt", "acid": "works.ferm.saccharify.acid"}
+const FERM_YEAST_STRAINS := ["brewing_1", "brewing_2_cold", "wild_monosaccharide"]
+const FERM_ACETIC_METHODS := ["cask", "tower"]
+const FERM_ACETIC_METHOD_KEYS := {"cask": "works.ferm.acetic.cask", "tower": "works.ferm.acetic.tower"}
+const FERM_ACETIC_STRAINS := ["slow_cask", "fast_tower"]
+const FERM_STRAIN_KEYS := {"brewing_1": "ferm_panel.strain.brewing_1", "brewing_2_cold": "ferm_panel.strain.brewing_2_cold", "wild_monosaccharide": "ferm_panel.strain.wild_monosaccharide", "slow_cask": "ferm_panel.strain.slow_cask", "fast_tower": "ferm_panel.strain.fast_tower"}
+const FERM_REASON_KEYS := {"no_grain": "works.ferm.reason.no_grain", "no_sugar_root": "works.ferm.reason.no_sugar_root", "no_tuber": "works.ferm.reason.no_tuber", "no_malt": "works.ferm.reason.no_malt", "no_dried_starch": "works.ferm.reason.no_dried_starch", "no_sugar_syrup": "works.ferm.reason.no_sugar_syrup", "no_spirit": "works.ferm.reason.no_spirit", "methanol_in_spirit": "works.ferm.reason.methanol_in_spirit", "no_fuel": "works.reason.no_fuel", "no_water": "works.reason.water_short", "no_reagent_funds": "works.alizarin.reason.no_reagent_funds", "no_reagent_road": "works.alizarin.reason.no_reagent_road", "operating_funds": "factory_operation.reason.operating_funds"}
+const FERM_LIMIT_KEYS := {"grain": "works.nitric.reduced", "sugar_root": "works.nitric.reduced", "tuber": "works.nitric.reduced", "malt": "works.nitric.reduced", "dried_starch": "works.nitric.reduced", "sugar_syrup": "works.nitric.reduced", "spirit": "works.nitric.reduced", "methanol_in_spirit": "works.ferm.reason.methanol_in_spirit", "fuel": "works.nitric.reduced", "water": "works.reduced.water", "reagent_road": "works.ferm.reduced_reagent_road", "reagent_funds": "works.reduced.funds", "funds": "works.reduced.funds"}
+const FERM_RELEASED_KEYS := {
+	"kiln-gas": "works.ferm.released.kiln_gas", "kiln_gas": "works.ferm.released.kiln_gas",
+	"evaporator-vapour": "works.ferm.released.evaporator_vapour", "evaporator_vapour": "works.ferm.released.evaporator_vapour",
+	"press-pulp": "works.ferm.released.press_pulp", "press_pulp": "works.ferm.released.press_pulp",
+	"dryer-vapour": "works.ferm.released.dryer_vapour", "dryer_vapour": "works.ferm.released.dryer_vapour",
+	"starch-pulp": "works.ferm.released.starch_pulp", "starch_pulp": "works.ferm.released.starch_pulp",
+	"starch-effluent": "works.ferm.released.starch_effluent", "starch_effluent": "works.ferm.released.starch_effluent",
+	"vat-gas": "works.ferm.released.vat_gas", "vat_gas": "works.ferm.released.vat_gas",
+	"stillage": "works.ferm.released.stillage",
+	"saccharification-sludge": "works.ferm.released.saccharification_sludge", "saccharification_sludge": "works.ferm.released.saccharification_sludge",
+	"acetic-gas": "works.ferm.released.acetic_gas", "acetic_gas": "works.ferm.released.acetic_gas",
+}
 const DYESTUFF_REASON_KEYS := {"no_tar": "works.tar_distillery.reason.no_tar", "no_crude_anthracene": "works.alizarin.reason.no_crude_anthracene", "no_sulfuric_acid": "works.reason.no_sulfuric_acid", "no_soda_ash": "works.reason.no_soda_ash", "no_quicklime": "works.reason.no_quicklime", "no_limestone": "works.reason.no_limestone", "no_fuel": "works.reason.no_fuel", "no_water": "works.reason.water_short", "no_reagent_funds": "works.alizarin.reason.no_reagent_funds", "no_reagent_road": "works.alizarin.reason.no_reagent_road", "operating_funds": "factory_operation.reason.operating_funds"}
 const DYESTUFF_LIMIT_KEYS := {"tar": "works.nitric.reduced", "crude_anthracene": "works.nitric.reduced", "acid": "works.nitric.reduced", "soda_ash": "works.refinery.reduced_causticize", "quicklime": "works.refinery.reduced_causticize", "limestone": "works.nitric.reduced", "fuel": "works.nitric.reduced", "reagent_road": "works.nitric.reduced", "water": "works.reduced.water", "reagent_funds": "works.reduced.funds", "funds": "works.reduced.funds"}
 const DYESTUFF_NOTES := {"tar_distillery": ["works.tar_distillery.note_aggregate", "works.dyestuff.note_provisional"], "alizarin_works": ["works.alizarin.note_recipe", "works.alizarin.note_prices", "works.alizarin.note_toxic", "works.dyestuff.note_provisional"]}
@@ -194,6 +221,9 @@ var rubber: Dictionary = {}
 ## POLY1c-3: the phenolic resin works' method and filling.
 var resin_box: VBoxContainer
 var resin: Dictionary = {}
+## FERM1-3: the three fermentation works' forms.
+var ferm_box: VBoxContainer
+var ferm: Dictionary = {}
 ## ACID2e: the powder magazine's form.
 var magazine_box: VBoxContainer
 var magazine: Dictionary = {}
@@ -253,6 +283,11 @@ func _init() -> void:
 	resin = resin_inputs(resin_box, "WorksFormResin", true)
 	(resin.method as OptionButton).item_selected.connect(func(_index: int): requote())
 	(resin.filled as CheckBox).toggled.connect(func(_on: bool): requote())
+	ferm_box = VBoxContainer.new()
+	ferm_box.name = "WorksFormFerm"
+	ferm_box.add_theme_constant_override("separation", 6)
+	form.add_child(ferm_box)
+	ferm = ferm_inputs(ferm_box, "WorksFormFerm", true, func(): requote())
 	temperature_choice = OptionButton.new()
 	temperature_choice.name = "WorksFormTemperature"
 	temperature_choice.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1181,6 +1216,14 @@ static func error_text(refused: Dictionary, temperatures: Array = []) -> String:
 		"invalid_resin_works": return str(TranslationServer.translate("works.resin.error.method"))
 		"no_phenolic_resin": return str(TranslationServer.translate("works.resin.error.no_phenolic_resin"))
 		"no_casein_plastic": return str(TranslationServer.translate("works.resin.error.no_casein_plastic"))
+		# FERM1-3: the fermentation works, safeguards, markets, and methanol inspection refusal.
+		"invalid_ferm_rate": return str(TranslationServer.translate("works.ferm.error.rate"))
+		"invalid_ferm_works": return str(TranslationServer.translate("works.ferm.error.method"))
+		"invalid_ferm_safeguard": return str(TranslationServer.translate("works.ferm.error.safeguard"))
+		"no_ethanol": return str(TranslationServer.translate("works.ferm.error.no_ethanol"))
+		"no_acetic_acid": return str(TranslationServer.translate("works.ferm.error.no_acetic_acid"))
+		"no_pressed_yeast": return str(TranslationServer.translate("works.ferm.error.no_pressed_yeast"))
+		"methanol_in_spirit": return str(TranslationServer.translate("works.ferm.error.methanol_in_spirit"))
 		"invalid_blast":
 			var limits: Dictionary = refused.get("limits", {})
 			return str(TranslationServer.translate("works.error.temperature")) % [int(limits.get("min_blast_c", 0)), int(limits.get("max_blast_c", 0))]
@@ -1256,6 +1299,7 @@ func refresh() -> void:
 	_fit_dyestuff_ranges(site.get("dyestuff_limits"))
 	_fit_rubber_form()
 	_fit_resin_ranges()
+	_fit_ferm_ranges()
 	_render()
 	requote()
 
@@ -1285,6 +1329,8 @@ func _render() -> void:
 	retort_box.visible = kind == "shale_retort_works"
 	rubber_box.visible = kind == "rubber_works"
 	resin_box.visible = kind == "phenolic_resin_works"
+	ferm_box.visible = kind in FERM_KINDS
+	if kind in FERM_KINDS: sync_ferm_inputs(ferm, kind)
 	magazine_box.visible = kind == "powder_magazine"
 	kind_note.text = tr(KIND_DESCRIPTION_KEYS[kind]) if KIND_DESCRIPTION_KEYS.has(kind) else ""
 	kind_note.visible = not kind_note.text.is_empty()
@@ -1323,6 +1369,8 @@ func requote() -> void:
 		read = session().call("quote_tar_distillery_in" if kind == "tar_distillery" else "quote_alizarin_works_in", RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y), (_rate_rows[kind] as SpinBox).value)
 	elif kind in RESIN_KINDS:
 		read = session().callv("quote_resin_works_in", [RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y), kind, (_rate_rows[kind] as SpinBox).value] + resin_args(kind, resin))
+	elif kind in FERM_KINDS:
+		read = session().callv("quote_ferm_works_in", [RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y), kind, (_rate_rows[kind] as SpinBox).value] + ferm_args(kind, ferm))
 	elif kind == "rubber_works":
 		read = session().callv("quote_rubber_works_in", [RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y), (rubber.rate as SpinBox).value] + cure_args(rubber))
 	elif kind == "powder_magazine":
@@ -1447,6 +1495,14 @@ func apply_request(request: Dictionary) -> void:
 		_render()
 		requote()
 		return
+	# FERM1-3: a fermentation works of the location comparison.
+	if kind in FERM_KINDS:
+		View.choose(kind_choice, kind)
+		var ferm_size: Dictionary = site.get("ferm_limits", {}).get("works", {}).get(kind, {})
+		if not ferm_size.is_empty(): (_rate_rows[kind] as SpinBox).set_value_no_signal(float(ferm_size.default))
+		_render()
+		requote()
+		return
 	# ORG1f-2: the alizarin works of the location comparison (the form's size).
 	if kind in DYESTUFF_KINDS:
 		View.choose(kind_choice, kind)
@@ -1515,6 +1571,8 @@ func build() -> Dictionary:
 		built = session().call("build_tar_distillery_in" if kind == "tar_distillery" else "build_alizarin_works_in", RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y), (_rate_rows[kind] as SpinBox).value)
 	elif kind in RESIN_KINDS:
 		built = session().callv("build_resin_works_in", [RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y), kind, (_rate_rows[kind] as SpinBox).value] + resin_args(kind, resin))
+	elif kind in FERM_KINDS:
+		built = session().callv("build_ferm_works_in", [RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y), kind, (_rate_rows[kind] as SpinBox).value] + ferm_args(kind, ferm))
 	elif kind == "rubber_works":
 		built = session().callv("build_rubber_works_in", [RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y), (rubber.rate as SpinBox).value] + cure_args(rubber))
 	elif kind == "powder_magazine":
@@ -1605,6 +1663,8 @@ static func reason_lines(item: Dictionary, days: int) -> Array:
 		return [[str(TranslationServer.translate(RETORT_REASON_KEYS[str(item.reason)])), "WarningLabel" if str(item.reason) == "operating_funds" else "MutedLabel"]]
 	if kind in RESIN_KINDS and RESIN_REASON_KEYS.has(str(item.get("reason", ""))):
 		return [[str(TranslationServer.translate(RESIN_REASON_KEYS[str(item.reason)])), "WarningLabel" if str(item.reason) in ["operating_funds", "no_reagent_funds"] else "MutedLabel"]]
+	if kind in FERM_KINDS and FERM_REASON_KEYS.has(str(item.get("reason", ""))):
+		return [[str(TranslationServer.translate(FERM_REASON_KEYS[str(item.reason)])), "WarningLabel" if str(item.reason) in ["operating_funds", "no_reagent_funds", "methanol_in_spirit"] else "MutedLabel"]]
 	if kind in DYESTUFF_KINDS and DYESTUFF_REASON_KEYS.has(str(item.get("reason", ""))):
 		return [[str(TranslationServer.translate(DYESTUFF_REASON_KEYS[str(item.reason)])), "WarningLabel" if str(item.reason) in ["operating_funds", "no_reagent_funds"] else "MutedLabel"]]
 	if kind == "power_house" and str(item.get("reason", "")) == "no_river_water":
@@ -1686,6 +1746,10 @@ static func reason_lines(item: Dictionary, days: int) -> Array:
 	var resin_day: Variant = (last as Dictionary).get("resin") if last is Dictionary else null
 	if code == "running" and resin_day is Dictionary and RESIN_LIMIT_KEYS.has(str(resin_day.get("limit", ""))):
 		lines.append([str(TranslationServer.translate(RESIN_LIMIT_KEYS[str(resin_day.limit)])), "MutedLabel"])
+	# FERM1-3: a fermentation works' day cut short.
+	var ferm_day: Variant = (last as Dictionary).get("ferm") if last is Dictionary else null
+	if code == "running" and ferm_day is Dictionary and FERM_LIMIT_KEYS.has(str(ferm_day.get("limit", ""))):
+		lines.append([str(TranslationServer.translate(FERM_LIMIT_KEYS[str(ferm_day.limit)])), "MutedLabel"])
 	# ORG1f-2: a dyestuff works' day cut short.
 	for record: String in ["tar_distillery", "alizarin"]:
 		var d: Variant = (last as Dictionary).get(record) if last is Dictionary else null
@@ -1710,7 +1774,9 @@ static func add_details(details: VBoxContainer, works: Dictionary, read: Diction
 	details.add_child(View.label(str(TranslationServer.translate("regional_inventory.refresh.label")) % [float(works.get("x_m", 0)) / 1000.0, float(works.get("z_m", 0)) / 1000.0], "MonoLabel"))
 	if kind in RESIN_KINDS:
 		add_resin_settings(details, works, region)
-	if kind != "soap_works" and not kind in FORM_KINDS and not kind in RESIN_KINDS:
+	if kind in FERM_KINDS:
+		add_ferm_settings(details, works, region)
+	if kind != "soap_works" and not kind in FORM_KINDS and not kind in RESIN_KINDS and not kind in FERM_KINDS:
 		# HP1d.1: on liquid ammonia the amount is its own, in kg.
 		var liquid := kind == "ammonium_sulfate_works" and str((works.get("ammonium_sulfate", {}) as Dictionary).get("feed", "liquor")) == "liquid_ammonia"
 		var per_t := 1000.0 if liquid or kind == "alizarin_works" else 1.0
@@ -1798,6 +1864,8 @@ static func add_details(details: VBoxContainer, works: Dictionary, read: Diction
 			lines = rubber_lines(works)
 		"wood_distillery", "formalin_works", "tar_phenol_works", "synthetic_phenol_works", "phenolic_resin_works", "casein_plastic_works":
 			lines = resin_lines(works)
+		"starch_sugar_works", "alcohol_distillery", "vinegar_works":
+			lines = ferm_lines(works)
 		"powder_magazine":
 			add_magazine_settings(details, works, region)
 			lines = magazine_lines(works)
@@ -2515,6 +2583,168 @@ static func resin_lines(works: Dictionary) -> Array:
 	lines.append(["WorksResinWater_%d", "works.resin.row.water", [tonnes(float(r.get("water_t", 0.0)))]])
 	if int(r.get("reagent_silver", 0)) > 0:
 		lines.append(["WorksResinSilver_%d", "works.resin.row.merchant_silver", [Bar.grouped(str(int(r.get("reagent_silver", 0))))]])
+	return lines
+
+
+## FERM1-3: size ranges (`ferm_limits`, in kg/day).
+func _fit_ferm_ranges() -> void:
+	var limits: Dictionary = site.get("ferm_limits", {}).get("works", {})
+	for kind: String in FERM_KINDS:
+		var size: Dictionary = limits.get(kind, {})
+		if size.is_empty(): continue
+		var spin: SpinBox = _rate_rows[kind]
+		var wanted := spin.value
+		spin.min_value = float(size.min)
+		spin.max_value = float(size.max)
+		spin.step = 1.0
+		spin.set_value_no_signal(clampf(wanted, spin.min_value, spin.max_value))
+
+
+static func ferm_inputs(parent: Control, prefix: String, with_rate: bool, on_change: Callable = Callable()) -> Dictionary:
+	var inputs := {}
+	var pre_box := View.column(parent)
+	pre_box.name = prefix + "PreBox"
+	var pre_method := View.option(pre_box, str(TranslationServer.translate("works.resin.method")))
+	pre_method.name = prefix + "PreMethod"
+	for code: String in FERM_PRE_METHODS:
+		View.add_option(pre_method, str(TranslationServer.translate(FERM_PRE_KEYS[code])), code)
+	inputs["pre_box"] = pre_box
+	inputs["pre_method"] = pre_method
+
+	var dist_box := View.column(parent)
+	dist_box.name = prefix + "DistBox"
+	var base := View.option(dist_box, str(TranslationServer.translate("works.ferm.base")))
+	base.name = prefix + "DistBase"
+	for code: String in FERM_DISTILL_BASES:
+		View.add_option(base, str(TranslationServer.translate(FERM_DISTILL_BASE_KEYS[code])), code)
+	var saccharify := View.option(dist_box, str(TranslationServer.translate("works.ferm.saccharify")))
+	saccharify.name = prefix + "Saccharify"
+	for code: String in FERM_SACCHARIFY_METHODS:
+		View.add_option(saccharify, str(TranslationServer.translate(FERM_SACCHARIFY_KEYS[code])), code)
+	var yeast := View.option(dist_box, str(TranslationServer.translate("works.ferm.strain")))
+	yeast.name = prefix + "YeastStrain"
+	for code: String in FERM_YEAST_STRAINS:
+		View.add_option(yeast, str(TranslationServer.translate(FERM_STRAIN_KEYS[code])), code)
+	inputs["dist_box"] = dist_box
+	inputs["base"] = base
+	inputs["saccharify"] = saccharify
+	inputs["yeast"] = yeast
+
+	var vin_box := View.column(parent)
+	vin_box.name = prefix + "VinBox"
+	var vmethod := View.option(vin_box, str(TranslationServer.translate("works.resin.method")))
+	vmethod.name = prefix + "VinMethod"
+	for code: String in FERM_ACETIC_METHODS:
+		View.add_option(vmethod, str(TranslationServer.translate(FERM_ACETIC_METHOD_KEYS[code])), code)
+	var vstrain := View.option(vin_box, str(TranslationServer.translate("works.ferm.strain")))
+	vstrain.name = prefix + "VinStrain"
+	for code: String in FERM_ACETIC_STRAINS:
+		View.add_option(vstrain, str(TranslationServer.translate(FERM_STRAIN_KEYS[code])), code)
+	inputs["vin_box"] = vin_box
+	inputs["vinegar_method"] = vmethod
+	inputs["vinegar_strain"] = vstrain
+
+	if not with_rate:
+		var note := View.label(str(TranslationServer.translate("works.refinery.method_next_day")), "MutedLabel", true)
+		note.name = prefix + "NextDay"
+		parent.add_child(note)
+	if on_change.is_valid():
+		for opt: OptionButton in [pre_method, base, saccharify, yeast, vmethod, vstrain]:
+			opt.item_selected.connect(func(_i: int):
+				(saccharify as Control).visible = str(View.value(base)) != "syrup"
+				on_change.call())
+	else:
+		base.item_selected.connect(func(_i: int):
+			(saccharify as Control).visible = str(View.value(base)) != "syrup")
+	return inputs
+
+
+static func sync_ferm_inputs(inputs: Dictionary, kind: String) -> void:
+	(inputs.pre_box as Control).visible = kind == "starch_sugar_works"
+	(inputs.dist_box as Control).visible = kind == "alcohol_distillery"
+	(inputs.vin_box as Control).visible = kind == "vinegar_works"
+	if kind == "alcohol_distillery":
+		(inputs.saccharify as Control).visible = str(View.value(inputs.base)) != "syrup"
+
+
+static func ferm_args(kind: String, inputs: Dictionary) -> Array:
+	match kind:
+		"starch_sugar_works":
+			return [str(View.value(inputs.pre_method)), "", ""]
+		"alcohol_distillery":
+			return [str(View.value(inputs.base)), str(View.value(inputs.saccharify)), str(View.value(inputs.yeast))]
+		"vinegar_works":
+			return [str(View.value(inputs.vinegar_method)), str(View.value(inputs.vinegar_strain)), ""]
+	return ["", "", ""]
+
+
+static func add_ferm_settings(details: VBoxContainer, works: Dictionary, region: int) -> void:
+	var id := int(works.works_id)
+	var kind := str(works.kind)
+	var kg := float(works.get("t_per_day", 0.0)) * 1000.0
+	var size_line := View.label(str(TranslationServer.translate(RATE_KEYS[kind])) % Bar.mass_number(kg), "MonoLabel", true)
+	size_line.name = "WorksFermSize_%d" % id
+	details.add_child(size_line)
+	var state: Dictionary = works.get("ferm_works", {})
+	var inputs := ferm_inputs(details, "WorksFerm_%d" % id, false)
+	if kind == "starch_sugar_works":
+		View.choose(inputs.pre_method, str(state.get("method", "malting")))
+	elif kind == "alcohol_distillery":
+		View.choose(inputs.base, str(state.get("base", "grain")))
+		View.choose(inputs.saccharify, str(state.get("saccharify", "acid")))
+		View.choose(inputs.yeast, str(state.get("strain", "brewing_1")))
+	elif kind == "vinegar_works":
+		View.choose(inputs.vinegar_method, str(state.get("method", "tower")))
+		View.choose(inputs.vinegar_strain, str(state.get("strain", "fast_tower")))
+	sync_ferm_inputs(inputs, kind)
+	var apply := View.button(details, str(TranslationServer.translate("mine.rate.apply")), func():
+		_command("set_ferm_works_in", [id, kind] + ferm_args(kind, inputs), region, func(_done: Dictionary): return str(TranslationServer.translate("works.result.rate_changed"))))
+	apply.name = "WorksFermApply_%d" % id
+	if kind == "alcohol_distillery":
+		for entry: Array in [
+			["bund", "works.safety.bund", "works.safety.bund_button", "works.safety.action_bund", "works.safety.result_bund", "add_distillery_bund_in", "bund_silver", "WorksDistilleryBund"],
+			["lightning_conductor", "works.safety.lightning", "works.safety.lightning_button", "works.safety.action_lightning", "works.safety.result_lightning", "add_distillery_lightning_in", "lightning_silver", "WorksDistilleryLightning"],
+		]:
+			var has_it := bool(state.get(str(entry[0]), false))
+			var status_line := View.label(str(TranslationServer.translate("works.safety.line")) % [str(TranslationServer.translate(str(entry[1]))), str(TranslationServer.translate("works.safety.yes" if has_it else "works.safety.no"))], "MonoLabel", true)
+			status_line.name = "%sStatus_%d" % [str(entry[7]), id]
+			details.add_child(status_line)
+			if not has_it:
+				var silver := int(state.get(str(entry[6]), 0))
+				var btn := View.button(details, str(TranslationServer.translate(str(entry[2]))) % Bar.grouped(str(silver)), func(): confirm_safeguard(details, id, "alcohol_distillery", str(entry[3]), str(entry[4]), str(entry[5]), silver, region))
+				btn.name = "%sBtn_%d" % [str(entry[7]), id]
+
+
+static func ferm_lines(works: Dictionary) -> Array:
+	var last: Variant = works.get("last")
+	var r: Variant = (last as Dictionary).get("ferm") if last is Dictionary else null
+	if not r is Dictionary: return []
+	var used: Dictionary = r.get("used_kg", {})
+	var released: Dictionary = r.get("released_kg", {})
+	var outputs: Dictionary = (last as Dictionary).get("outputs_t", {})
+	var feed_kg := float(r.get("feed_kg", 0.0))
+	var lines: Array = []
+	lines.append(["WorksFermFeed_%d", "works.ferm.row.used", [Bar.mass_number(feed_kg)]])
+	for item_code: Variant in used:
+		var k := str(item_code)
+		var kg := float(used[k])
+		if kg > 0.0 and ITEM_KEYS.has(k):
+			lines.append(["WorksFermUsed_%s_%%d" % k, "works.ferm.row.item_used", [str(TranslationServer.translate(ITEM_KEYS[k])), Bar.mass_number(kg)]])
+	for out_code: String in ["malt", "sugar_syrup", "dried_starch", "ethanol", "pressed_yeast", "acetic_acid"]:
+		if float(outputs.get(out_code, 0.0)) > 0.0:
+			lines.append(["WorksFermOut_%s_%%d" % out_code, "works.ferm.row.item_out", [str(TranslationServer.translate(ITEM_KEYS[out_code])), Bar.mass_number(float(outputs[out_code]) * 1000.0)]])
+	if str(works.kind) == "alcohol_distillery":
+		lines.append(["WorksFermBeerStrength_%d", "works.ferm.row.beer_strength", ["%.2f" % (float(r.get("beer_ethanol_fraction", 0.0)) * 100.0)]])
+		lines.append(["WorksFermStrength_%d", "works.ferm.row.strength", ["%.2f" % (float(r.get("strength", 0.0)) * 100.0)]])
+	lines.append(["WorksFermCoal_%d", "works.resin.row.coal", [tonnes(float(r.get("coal_t", 0.0)))]])
+	lines.append(["WorksFermWater_%d", "works.resin.row.water", [tonnes(float(r.get("water_t", 0.0)))]])
+	for port_code: Variant in released:
+		var pk := str(port_code)
+		var rkg := float(released[pk])
+		if rkg > 0.0 and FERM_RELEASED_KEYS.has(pk):
+			lines.append(["WorksFermRel_%s_%%d" % pk.replace("-", "_"), "works.ferm.row.released", [Bar.mass_number(rkg), str(TranslationServer.translate(FERM_RELEASED_KEYS[pk]))]])
+	if int(r.get("reagent_silver", 0)) > 0:
+		lines.append(["WorksFermSilver_%d", "works.resin.row.merchant_silver", [Bar.grouped(str(int(r.get("reagent_silver", 0))))]])
 	return lines
 
 

@@ -451,6 +451,8 @@ func notice_lines(today_only: bool = false) -> Array:
 				head = tr("planet.notice.incident_magazine") % [int(notice.get("day", 0)), reg, cause, MapView.kg_text(float(notice.get("lost_kg", 0.0)))]
 			elif fkind == "refinery":
 				head = tr("planet.notice.incident_refinery") % [int(notice.get("day", 0)), reg, cause]
+			elif fkind == "distillery":
+				head = tr("planet.notice.incident_distillery") % [int(notice.get("day", 0)), reg, cause]
 			else:
 				head = tr("planet.notice.incident_mine") % [int(notice.get("day", 0)), reg, cause]
 			var parts: Array[String] = [head]

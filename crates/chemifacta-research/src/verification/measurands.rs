@@ -189,6 +189,9 @@ pub fn instrument_facts(id: &str) -> Option<InstrumentFacts> {
             physical("specific_gravity", T::Hydrometry)
         }
         ferm::BALLING => physical("balling_fraction", T::Hydrometry),
+        ferm::ETHANOL_FRACTION => named("ethanol_fraction", T::Hydrometry, &[]),
+        ferm::ACETIC_FRACTION => named("acetic_fraction", T::TitrimetryWithBlank, &[]),
+        ferm::REDUCING_SUGAR => named("reducing_sugar", T::TitrimetryWithBlank, &[]),
         ferm::POLARIMETER => physical("optical_rotation", T::Polarimetry),
         ferm::REFRACTOMETER => physical("refractometer_scale", T::ConcentrationMeter),
         ferm::CALORIMETER => physical("fermentation_heat", T::EnergyMeter),

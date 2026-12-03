@@ -137,7 +137,7 @@ pub(super) fn state_extras(v: &mut Value, w: &Works) {
     }
 }
 
-fn outcome_view(outcome: &Option<FeedBuyOutcome>) -> Value {
+pub(super) fn outcome_view(outcome: &Option<FeedBuyOutcome>) -> Value {
     match outcome {
         None => Value::Null,
         Some(FeedBuyOutcome::Bought {
@@ -189,7 +189,7 @@ pub(super) fn milk_view(planet: &World, n: RegionNumber) -> Value {
     }
 }
 
-fn stage_view(c: &ResinComparison) -> Value {
+pub(super) fn stage_view(c: &ResinComparison) -> Value {
     let sites: Vec<Value> = c
         .sites
         .iter()

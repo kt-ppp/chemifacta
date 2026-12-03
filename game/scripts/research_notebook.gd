@@ -1019,6 +1019,9 @@ static func quantity_text(reading: Dictionary) -> String:
 	if str(reading.get("instrument", "")) == "resin-electrometer":
 		var resin: GDScript = load("res://scripts/resin_view.gd")
 		return str(TranslationServer.translate("resin_panel.reading.resistance")) % str(resin._scientific_text(float(reading.get("value", 0))))
+	if str(reading.get("instrument", "")) in ["ferm-polarimeter", "ferm-balling-scale", "ferm-refractometer", "ferm-ethanol-fraction", "ferm-acetic-fraction", "ferm-reducing-sugar"]:
+		var ferm: GDScript = load("res://scripts/fermentation_panel.gd")
+		return str(ferm.reading_line(reading, ""))
 	var unit := str(reading.get("unit", ""))
 	var resolution := float(reading.get("resolution", 0.001))
 	var digits := clampi(int(ceil(-log(maxf(resolution, 0.000001)) / log(10.0))), 0, 6)
@@ -1239,6 +1242,17 @@ static func operation_text(operation: Variant) -> String:
 		"FireTestOil": return str(TranslationServer.translate("petroleum_lab.op.fire_test"))
 		"MeasureOilGravity": return str(TranslationServer.translate("petroleum_lab.op.gravity"))
 		"ObservePetroleum": return str(TranslationServer.translate("petroleum_lab.op.observe"))
+		# FERM1-3 「発酵と糖の実験」: the screen's operations.
+		"PourFerm": return str(TranslationServer.translate("rubber_panel.op.pour"))
+		"WeighFerm": return str(TranslationServer.translate("organic_panel.weigh"))
+		"ObserveFerm": return str(TranslationServer.translate("ceramics_panel.observe"))
+		"PressJuiceFerm": return str(TranslationServer.translate("ferm_panel.op.extract_juice"))
+		"MashMaltFerm": return str(TranslationServer.translate("ferm_panel.op.saccharify_malt"))
+		"CookAcidFerm": return str(TranslationServer.translate("ferm_panel.op.saccharify_acid"))
+		"FermentAlcoholFerm": return str(TranslationServer.translate("ferm_panel.op.ferment_alcohol"))
+		"FermentAceticFerm": return str(TranslationServer.translate("ferm_panel.op.ferment_acetic"))
+		"StripBeerFerm": return str(TranslationServer.translate("ferm_panel.op.send_to_still"))
+		"TestFerm": return str(TranslationServer.translate("ferm_panel.op.tests_heading"))
 	return str(TranslationServer.translate("research_notebook.operation_text.text_26"))
 
 
@@ -1289,6 +1303,10 @@ static func observation_text(kind: Variant, vessel: String = "") -> String:
 		if name == "Petroleum" and kind[name] is Dictionary:
 			var petroleum: GDScript = load("res://scripts/petroleum_lab_panel.gd")
 			return str(petroleum.seen_text(vessel_name(vessel), kind[name].get("codes", [])))
+		# FERM1-3: what is seen at the fermentation bench.
+		if name == "Ferm" and kind[name] is Dictionary:
+			var ferm_screen: GDScript = load("res://scripts/fermentation_panel.gd")
+			return str(ferm_screen.seen_text(vessel_name(vessel), str(kind[name].get("trial", "")), str(kind[name].get("appearance_code", "")), str(kind[name].get("verdict_code", ""))))
 		# ORG1d-2: a cloth, a bath or a fastness test of the dyeing bench.
 		if name == "Dye" and kind[name] is Dictionary:
 			return dye_observation_text(vessel_name(vessel), kind[name])
@@ -1784,6 +1802,8 @@ static func vessel_name(id: String) -> String:
 	if not resin.is_empty(): return resin
 	var petroleum := petroleum_vessel(id)
 	if not petroleum.is_empty(): return petroleum
+	var ferm := ferm_vessel(id)
+	if not ferm.is_empty(): return ferm
 	var dyeing := dye_vessel(id)
 	if not dyeing.is_empty(): return dyeing
 	# CH1c-2: a lead-chamber works' daily readout (「鉛室」).
@@ -1849,6 +1869,13 @@ static func resin_vessel(id: String) -> String:
 	if not id.begins_with("resin-"): return ""
 	var view: GDScript = load("res://scripts/resin_view.gd")
 	return str(view.id_name(id))
+
+
+## FERM1-3: a fermentation bench container.
+static func ferm_vessel(id: String) -> String:
+	if not id.begins_with("ferm-"): return ""
+	var panel: GDScript = load("res://scripts/fermentation_panel.gd")
+	return str(panel.id_name(id))
 
 
 static func high_pressure_observation_text(name: String, seen: Variant) -> String:
@@ -2211,6 +2238,18 @@ static func instrument_name(id: String) -> String:
 		"resin-tensile-tester": str(TranslationServer.translate("resin_panel.op.strength")),
 		"resin-density-meter": str(TranslationServer.translate("resin_panel.op.strength")),
 		"resin-electrometer": str(TranslationServer.translate("resin_panel.op.insulation")),
+		# FERM1-3: the fermentation bench's instruments and derived values.
+		"ferm-balance": str(TranslationServer.translate("research_notebook.instrument_name.balance")),
+		"ferm-thermometer": str(TranslationServer.translate("research_notebook.instrument_name.thermometer")),
+		"ferm-polarimeter": str(TranslationServer.translate("ferm_panel.op.polarimeter")),
+		"ferm-burette": str(TranslationServer.translate("nitric_panel.instrument.burette")),
+		"ferm-hydrometer": str(TranslationServer.translate("nitric_panel.instrument.hydrometer")),
+		"ferm-balling-scale": str(TranslationServer.translate("ferm_panel.op.balling")),
+		"ferm-refractometer": str(TranslationServer.translate("ferm_panel.instrument.refractometer")),
+		"ferm-calorimeter": str(TranslationServer.translate("ferm_panel.instrument.calorimeter")),
+		"ferm-ethanol-fraction": str(TranslationServer.translate("ferm_panel.predict.target_ethanol")),
+		"ferm-acetic-fraction": str(TranslationServer.translate("ferm_panel.predict.target_acetic")),
+		"ferm-reducing-sugar": str(TranslationServer.translate("ferm_panel.predict.target_sugar")),
 		# HP1c: the high-pressure bench's instruments and derived values.
 		"hp-balance": str(TranslationServer.translate("research_notebook.instrument_name.balance")),
 		"hp-analytical-balance": str(TranslationServer.translate("research_notebook.instrument_name.balance")),

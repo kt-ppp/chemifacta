@@ -114,6 +114,23 @@ func request_resin_build() -> Dictionary:
 	return request
 
 
+## FERM1-3 「エタノール（蒸留所）」「酢酸（発酵）」.
+var ferm_build_button: Button
+const FERM_ROUTE_KEYS := {"ferm_ethanol": "location_study.build_controls.ferm_ethanol", "ferm_acetic": "location_study.build_controls.ferm_acetic"}
+const FERM_BUTTON_KEYS := {"ferm_ethanol": "location_study.build_details.ferm_button_ethanol", "ferm_acetic": "location_study.build_details.ferm_button_acetic"}
+const FERM_NOTICE_KEYS := {"ferm_ethanol": "location_study.build_ui.notice_ferm_ethanol", "ferm_acetic": "location_study.build_ui.notice_ferm_acetic"}
+const FERM_PER_T_KEYS := {"ethanol": "location_study.ferm.per_t_ethanol", "acetic": "location_study.ferm.per_t_acetic"}
+func request_ferm_build() -> Dictionary:
+	var item := selected()
+	if item.is_empty() or not ferm_mode(): return {}
+	var kinds := {"ferm_ethanol": "alcohol_distillery", "ferm_acetic": "vinegar_works"}
+	var request := {"kind": kinds[str(View.value(route))]}
+	RegionWorkspace.selected = Vector2(float(item.x_m), float(item.z_m))
+	RegionWorkspace.pending_works = request
+	get_tree().change_scene_to_file("res://scenes/region_map.tscn")
+	return request
+
+
 ## ACID2d-2: 「この場所に過リン酸石灰工場を建てる」「この場所に硫安工場を建てる」.
 var fertilizer_build_button: Button
 var _iron_ticket := -1
@@ -295,6 +312,7 @@ func _build_controls(parent: Node) -> void:
 		View.add_option(route, tr("location_study.build_controls.dyestuff"), "dyestuff")
 		View.add_option(route, tr("location_study.build_controls.rubber_goods"), "rubber_goods")
 		for code: String in RESIN_ROUTE_KEYS: View.add_option(route, tr(RESIN_ROUTE_KEYS[code]), code)
+		for code: String in FERM_ROUTE_KEYS: View.add_option(route, tr(FERM_ROUTE_KEYS[code]), code)
 	_build_lead_controls(rows)
 	_build_saltworks_controls(rows)
 	_build_iron_controls(rows)
@@ -550,9 +568,13 @@ func rubber_mode() -> bool:
 func resin_mode() -> bool:
 	return route != null and str(View.value(route)).begins_with("resin_")
 
+## FERM1-3: 「エタノール（蒸留所）」「酢酸（発酵）」.
+func ferm_mode() -> bool:
+	return route != null and str(View.value(route)).begins_with("ferm_")
+
 ## The works comparisons computed off the main thread (iron, glass, lime, soap, fertilizer, caustic soda, ammonia, nitric acid, petroleum, dye, rubber).
 func works_mode() -> bool:
-	return iron_mode() or kiln_mode() or soap_mode() or fertilizer_mode() or caustic_mode() or ammonia_mode() or nitric_mode() or petroleum_mode() or dyestuff_mode() or rubber_mode() or resin_mode()
+	return iron_mode() or kiln_mode() or soap_mode() or fertilizer_mode() or caustic_mode() or ammonia_mode() or nitric_mode() or petroleum_mode() or dyestuff_mode() or rubber_mode() or resin_mode() or ferm_mode()
 
 ## CER1d: 「窯：るつぼ窯」 before research, 「窯：蓄熱式」 after (glass only).
 func _sync_kiln_label() -> void:
@@ -671,7 +693,8 @@ func _sync_route() -> void:
 	var dye := dyestuff_mode()
 	var rubber := rubber_mode()
 	var resin := resin_mode()
-	var special := lead or sw or iron or kiln or soap or fert or caustic or ammonia or nitric or oil or dye or rubber or resin
+	var ferm := ferm_mode()
+	var special := lead or sw or iron or kiln or soap or fert or caustic or ammonia or nitric or oil or dye or rubber or resin or ferm
 	if lead_controls != null: lead_controls.visible = lead
 	if saltworks_controls != null: saltworks_controls.visible = sw
 	if iron_controls != null: iron_controls.visible = iron
@@ -679,12 +702,15 @@ func _sync_route() -> void:
 	if soda_controls != null: soda_controls.visible = not special
 	# HP1d: the ammonia comparison takes the same power choice.
 	if elec_controls != null: elec_controls.visible = caustic or ammonia
-	if build_button != null: build_button.visible = not (iron or kiln or soap or fert or caustic or ammonia or nitric or oil or dye or rubber or resin)
+	if build_button != null: build_button.visible = not (iron or kiln or soap or fert or caustic or ammonia or nitric or oil or dye or rubber or resin or ferm)
 	if dyestuff_build_button != null: dyestuff_build_button.visible = dye
 	if rubber_build_button != null: rubber_build_button.visible = rubber
 	if resin_build_button != null:
 		resin_build_button.visible = resin
 		if resin: resin_build_button.text = tr(RESIN_BUTTON_KEYS[str(View.value(route))])
+	if ferm_build_button != null:
+		ferm_build_button.visible = ferm
+		if ferm: ferm_build_button.text = tr(FERM_BUTTON_KEYS[str(View.value(route))])
 	if nitric_build_button != null: nitric_build_button.visible = nitric
 	if petroleum_build_button != null:
 		petroleum_build_button.visible = oil
@@ -718,6 +744,7 @@ func _sync_route() -> void:
 		if oil: notice.text = tr("location_study.build_ui.notice_lamp_oil") if lamp_oil_route(View.value(route)) else tr("location_study.build_ui.notice_shale_oil")
 		if rubber: notice.text = tr("location_study.build_ui.notice_rubber")
 		if resin: notice.text = tr(RESIN_NOTICE_KEYS[str(View.value(route))])
+		if ferm: notice.text = tr(FERM_NOTICE_KEYS[str(View.value(route))])
 		if fert: notice.text = tr("location_study.build_ui.notice_superphosphate") if str(View.value(route)) == "superphosphate" else tr("location_study.build_ui.notice_ammonium_sulfate")
 	if comparison != null: comparison.visible = not (lead or sw)
 	if lead: stage_key = "lead"
@@ -817,6 +844,9 @@ func _build_details(parent: Node) -> void:
 	resin_build_button = View.button(rows, tr("location_study.build_details.resin_button_methanol"), request_resin_build)
 	resin_build_button.name = "LocationResinBuild"
 	resin_build_button.visible = false
+	ferm_build_button = View.button(rows, tr("location_study.build_details.ferm_button_ethanol"), request_ferm_build)
+	ferm_build_button.name = "LocationFermBuild"
+	ferm_build_button.visible = false
 	fertilizer_build_button = View.button(rows, tr("location_study.build_details.superphosphate_button"), request_fertilizer_build)
 	fertilizer_build_button.name = "LocationFertilizerBuild"
 	fertilizer_build_button.visible = false
@@ -1038,6 +1068,7 @@ func _set_computing(on: bool) -> void:
 	if dyestuff_build_button != null: dyestuff_build_button.disabled = on or selected().is_empty()
 	if rubber_build_button != null: rubber_build_button.disabled = on or selected().is_empty()
 	if resin_build_button != null: resin_build_button.disabled = on or selected().is_empty()
+	if ferm_build_button != null: ferm_build_button.disabled = on or selected().is_empty()
 	if fertilizer_build_button != null: fertilizer_build_button.disabled = on or selected().is_empty()
 
 func _accept_comparison(next: Dictionary, started: int) -> void:
@@ -1131,6 +1162,23 @@ func request_iron_build() -> Dictionary:
 	get_tree().change_scene_to_file("res://scenes/region_map.tscn")
 	return request
 
+
+## FERM1-3 「エタノール（蒸留所）」「酢酸（発酵）」.
+var ferm_build_button: Button
+const FERM_ROUTE_KEYS := {"ferm_ethanol": "location_study.build_controls.ferm_ethanol", "ferm_acetic": "location_study.build_controls.ferm_acetic"}
+const FERM_BUTTON_KEYS := {"ferm_ethanol": "location_study.build_details.ferm_button_ethanol", "ferm_acetic": "location_study.build_details.ferm_button_acetic"}
+const FERM_NOTICE_KEYS := {"ferm_ethanol": "location_study.build_ui.notice_ferm_ethanol", "ferm_acetic": "location_study.build_ui.notice_ferm_acetic"}
+const FERM_PER_T_KEYS := {"ethanol": "location_study.ferm.per_t_ethanol", "acetic": "location_study.ferm.per_t_acetic"}
+func request_ferm_build() -> Dictionary:
+	var item := selected()
+	if item.is_empty() or not ferm_mode(): return {}
+	var kinds := {"ferm_ethanol": "alcohol_distillery", "ferm_acetic": "vinegar_works"}
+	var request := {"kind": kinds[str(View.value(route))]}
+	RegionWorkspace.selected = Vector2(float(item.x_m), float(item.z_m))
+	RegionWorkspace.pending_works = request
+	get_tree().change_scene_to_file("res://scenes/region_map.tscn")
+	return request
+
 ## CER1d.1 (design 「CER1d の文言」4): as the blast furnace's, the map's
 ## 「施設を建てる」 on the chosen point with 「ガラス工房」 or 「石灰窯」 and the
 ## fuel of this comparison's estimate there (its batch and size are the
@@ -1142,6 +1190,23 @@ func request_kiln_build() -> Dictionary:
 	var kind := "glassworks" if str(View.value(route)) == "glass" else "lime_kiln"
 	var request := {"kind": kind}
 	if str(item.get("fuel", "")) != "": request["fuel"] = str(item.fuel)
+	RegionWorkspace.selected = Vector2(float(item.x_m), float(item.z_m))
+	RegionWorkspace.pending_works = request
+	get_tree().change_scene_to_file("res://scenes/region_map.tscn")
+	return request
+
+
+## FERM1-3 「エタノール（蒸留所）」「酢酸（発酵）」.
+var ferm_build_button: Button
+const FERM_ROUTE_KEYS := {"ferm_ethanol": "location_study.build_controls.ferm_ethanol", "ferm_acetic": "location_study.build_controls.ferm_acetic"}
+const FERM_BUTTON_KEYS := {"ferm_ethanol": "location_study.build_details.ferm_button_ethanol", "ferm_acetic": "location_study.build_details.ferm_button_acetic"}
+const FERM_NOTICE_KEYS := {"ferm_ethanol": "location_study.build_ui.notice_ferm_ethanol", "ferm_acetic": "location_study.build_ui.notice_ferm_acetic"}
+const FERM_PER_T_KEYS := {"ethanol": "location_study.ferm.per_t_ethanol", "acetic": "location_study.ferm.per_t_acetic"}
+func request_ferm_build() -> Dictionary:
+	var item := selected()
+	if item.is_empty() or not ferm_mode(): return {}
+	var kinds := {"ferm_ethanol": "alcohol_distillery", "ferm_acetic": "vinegar_works"}
+	var request := {"kind": kinds[str(View.value(route))]}
 	RegionWorkspace.selected = Vector2(float(item.x_m), float(item.z_m))
 	RegionWorkspace.pending_works = request
 	get_tree().change_scene_to_file("res://scenes/region_map.tscn")
@@ -1160,6 +1225,23 @@ func request_soap_build() -> Dictionary:
 	get_tree().change_scene_to_file("res://scenes/region_map.tscn")
 	return request
 
+
+## FERM1-3 「エタノール（蒸留所）」「酢酸（発酵）」.
+var ferm_build_button: Button
+const FERM_ROUTE_KEYS := {"ferm_ethanol": "location_study.build_controls.ferm_ethanol", "ferm_acetic": "location_study.build_controls.ferm_acetic"}
+const FERM_BUTTON_KEYS := {"ferm_ethanol": "location_study.build_details.ferm_button_ethanol", "ferm_acetic": "location_study.build_details.ferm_button_acetic"}
+const FERM_NOTICE_KEYS := {"ferm_ethanol": "location_study.build_ui.notice_ferm_ethanol", "ferm_acetic": "location_study.build_ui.notice_ferm_acetic"}
+const FERM_PER_T_KEYS := {"ethanol": "location_study.ferm.per_t_ethanol", "acetic": "location_study.ferm.per_t_acetic"}
+func request_ferm_build() -> Dictionary:
+	var item := selected()
+	if item.is_empty() or not ferm_mode(): return {}
+	var kinds := {"ferm_ethanol": "alcohol_distillery", "ferm_acetic": "vinegar_works"}
+	var request := {"kind": kinds[str(View.value(route))]}
+	RegionWorkspace.selected = Vector2(float(item.x_m), float(item.z_m))
+	RegionWorkspace.pending_works = request
+	get_tree().change_scene_to_file("res://scenes/region_map.tscn")
+	return request
+
 ## ELEC2d: 「この場所に食塩電解工場を建てる」 opens the map's build form at the
 ## chosen point with this estimate's cells (the power house is built from the
 ## same form).
@@ -1171,6 +1253,23 @@ func request_caustic_build() -> Dictionary:
 	if cells is Dictionary:
 		for key: String in ["cells", "anode", "draw_mol_per_l", "finish"]:
 			request[key] = cells[key]
+	RegionWorkspace.selected = Vector2(float(item.x_m), float(item.z_m))
+	RegionWorkspace.pending_works = request
+	get_tree().change_scene_to_file("res://scenes/region_map.tscn")
+	return request
+
+
+## FERM1-3 「エタノール（蒸留所）」「酢酸（発酵）」.
+var ferm_build_button: Button
+const FERM_ROUTE_KEYS := {"ferm_ethanol": "location_study.build_controls.ferm_ethanol", "ferm_acetic": "location_study.build_controls.ferm_acetic"}
+const FERM_BUTTON_KEYS := {"ferm_ethanol": "location_study.build_details.ferm_button_ethanol", "ferm_acetic": "location_study.build_details.ferm_button_acetic"}
+const FERM_NOTICE_KEYS := {"ferm_ethanol": "location_study.build_ui.notice_ferm_ethanol", "ferm_acetic": "location_study.build_ui.notice_ferm_acetic"}
+const FERM_PER_T_KEYS := {"ethanol": "location_study.ferm.per_t_ethanol", "acetic": "location_study.ferm.per_t_acetic"}
+func request_ferm_build() -> Dictionary:
+	var item := selected()
+	if item.is_empty() or not ferm_mode(): return {}
+	var kinds := {"ferm_ethanol": "alcohol_distillery", "ferm_acetic": "vinegar_works"}
+	var request := {"kind": kinds[str(View.value(route))]}
 	RegionWorkspace.selected = Vector2(float(item.x_m), float(item.z_m))
 	RegionWorkspace.pending_works = request
 	get_tree().change_scene_to_file("res://scenes/region_map.tscn")
@@ -1194,6 +1293,23 @@ func request_ammonia_build() -> Dictionary:
 	get_tree().change_scene_to_file("res://scenes/region_map.tscn")
 	return request
 
+
+## FERM1-3 「エタノール（蒸留所）」「酢酸（発酵）」.
+var ferm_build_button: Button
+const FERM_ROUTE_KEYS := {"ferm_ethanol": "location_study.build_controls.ferm_ethanol", "ferm_acetic": "location_study.build_controls.ferm_acetic"}
+const FERM_BUTTON_KEYS := {"ferm_ethanol": "location_study.build_details.ferm_button_ethanol", "ferm_acetic": "location_study.build_details.ferm_button_acetic"}
+const FERM_NOTICE_KEYS := {"ferm_ethanol": "location_study.build_ui.notice_ferm_ethanol", "ferm_acetic": "location_study.build_ui.notice_ferm_acetic"}
+const FERM_PER_T_KEYS := {"ethanol": "location_study.ferm.per_t_ethanol", "acetic": "location_study.ferm.per_t_acetic"}
+func request_ferm_build() -> Dictionary:
+	var item := selected()
+	if item.is_empty() or not ferm_mode(): return {}
+	var kinds := {"ferm_ethanol": "alcohol_distillery", "ferm_acetic": "vinegar_works"}
+	var request := {"kind": kinds[str(View.value(route))]}
+	RegionWorkspace.selected = Vector2(float(item.x_m), float(item.z_m))
+	RegionWorkspace.pending_works = request
+	get_tree().change_scene_to_file("res://scenes/region_map.tscn")
+	return request
+
 ## HP1e-2: 「この場所に硝酸工場を建てる」 opens the map's build form at the
 ## chosen point with this estimate's method, size and towers.
 func request_nitric_build() -> Dictionary:
@@ -1204,6 +1320,23 @@ func request_nitric_build() -> Dictionary:
 	if design is Dictionary:
 		for key: String in ["method", "kg_per_day", "towers", "water_c", "soda_tower"]:
 			request[key] = design[key]
+	RegionWorkspace.selected = Vector2(float(item.x_m), float(item.z_m))
+	RegionWorkspace.pending_works = request
+	get_tree().change_scene_to_file("res://scenes/region_map.tscn")
+	return request
+
+
+## FERM1-3 「エタノール（蒸留所）」「酢酸（発酵）」.
+var ferm_build_button: Button
+const FERM_ROUTE_KEYS := {"ferm_ethanol": "location_study.build_controls.ferm_ethanol", "ferm_acetic": "location_study.build_controls.ferm_acetic"}
+const FERM_BUTTON_KEYS := {"ferm_ethanol": "location_study.build_details.ferm_button_ethanol", "ferm_acetic": "location_study.build_details.ferm_button_acetic"}
+const FERM_NOTICE_KEYS := {"ferm_ethanol": "location_study.build_ui.notice_ferm_ethanol", "ferm_acetic": "location_study.build_ui.notice_ferm_acetic"}
+const FERM_PER_T_KEYS := {"ethanol": "location_study.ferm.per_t_ethanol", "acetic": "location_study.ferm.per_t_acetic"}
+func request_ferm_build() -> Dictionary:
+	var item := selected()
+	if item.is_empty() or not ferm_mode(): return {}
+	var kinds := {"ferm_ethanol": "alcohol_distillery", "ferm_acetic": "vinegar_works"}
+	var request := {"kind": kinds[str(View.value(route))]}
 	RegionWorkspace.selected = Vector2(float(item.x_m), float(item.z_m))
 	RegionWorkspace.pending_works = request
 	get_tree().change_scene_to_file("res://scenes/region_map.tscn")
@@ -1225,12 +1358,46 @@ func request_petroleum_build() -> Dictionary:
 	get_tree().change_scene_to_file("res://scenes/region_map.tscn")
 	return request
 
+
+## FERM1-3 「エタノール（蒸留所）」「酢酸（発酵）」.
+var ferm_build_button: Button
+const FERM_ROUTE_KEYS := {"ferm_ethanol": "location_study.build_controls.ferm_ethanol", "ferm_acetic": "location_study.build_controls.ferm_acetic"}
+const FERM_BUTTON_KEYS := {"ferm_ethanol": "location_study.build_details.ferm_button_ethanol", "ferm_acetic": "location_study.build_details.ferm_button_acetic"}
+const FERM_NOTICE_KEYS := {"ferm_ethanol": "location_study.build_ui.notice_ferm_ethanol", "ferm_acetic": "location_study.build_ui.notice_ferm_acetic"}
+const FERM_PER_T_KEYS := {"ethanol": "location_study.ferm.per_t_ethanol", "acetic": "location_study.ferm.per_t_acetic"}
+func request_ferm_build() -> Dictionary:
+	var item := selected()
+	if item.is_empty() or not ferm_mode(): return {}
+	var kinds := {"ferm_ethanol": "alcohol_distillery", "ferm_acetic": "vinegar_works"}
+	var request := {"kind": kinds[str(View.value(route))]}
+	RegionWorkspace.selected = Vector2(float(item.x_m), float(item.z_m))
+	RegionWorkspace.pending_works = request
+	get_tree().change_scene_to_file("res://scenes/region_map.tscn")
+	return request
+
 ## ORG1f-2 「この場所にアリザリン工場を建てる」 opens the map's build form at
 ## the chosen point (the form's default size).
 func request_dyestuff_build() -> Dictionary:
 	var item := selected()
 	if item.is_empty() or not dyestuff_mode(): return {}
 	var request := {"kind": "alizarin_works"}
+	RegionWorkspace.selected = Vector2(float(item.x_m), float(item.z_m))
+	RegionWorkspace.pending_works = request
+	get_tree().change_scene_to_file("res://scenes/region_map.tscn")
+	return request
+
+
+## FERM1-3 「エタノール（蒸留所）」「酢酸（発酵）」.
+var ferm_build_button: Button
+const FERM_ROUTE_KEYS := {"ferm_ethanol": "location_study.build_controls.ferm_ethanol", "ferm_acetic": "location_study.build_controls.ferm_acetic"}
+const FERM_BUTTON_KEYS := {"ferm_ethanol": "location_study.build_details.ferm_button_ethanol", "ferm_acetic": "location_study.build_details.ferm_button_acetic"}
+const FERM_NOTICE_KEYS := {"ferm_ethanol": "location_study.build_ui.notice_ferm_ethanol", "ferm_acetic": "location_study.build_ui.notice_ferm_acetic"}
+const FERM_PER_T_KEYS := {"ethanol": "location_study.ferm.per_t_ethanol", "acetic": "location_study.ferm.per_t_acetic"}
+func request_ferm_build() -> Dictionary:
+	var item := selected()
+	if item.is_empty() or not ferm_mode(): return {}
+	var kinds := {"ferm_ethanol": "alcohol_distillery", "ferm_acetic": "vinegar_works"}
+	var request := {"kind": kinds[str(View.value(route))]}
 	RegionWorkspace.selected = Vector2(float(item.x_m), float(item.z_m))
 	RegionWorkspace.pending_works = request
 	get_tree().change_scene_to_file("res://scenes/region_map.tscn")
@@ -1247,6 +1414,23 @@ func request_rubber_build() -> Dictionary:
 	get_tree().change_scene_to_file("res://scenes/region_map.tscn")
 	return request
 
+
+## FERM1-3 「エタノール（蒸留所）」「酢酸（発酵）」.
+var ferm_build_button: Button
+const FERM_ROUTE_KEYS := {"ferm_ethanol": "location_study.build_controls.ferm_ethanol", "ferm_acetic": "location_study.build_controls.ferm_acetic"}
+const FERM_BUTTON_KEYS := {"ferm_ethanol": "location_study.build_details.ferm_button_ethanol", "ferm_acetic": "location_study.build_details.ferm_button_acetic"}
+const FERM_NOTICE_KEYS := {"ferm_ethanol": "location_study.build_ui.notice_ferm_ethanol", "ferm_acetic": "location_study.build_ui.notice_ferm_acetic"}
+const FERM_PER_T_KEYS := {"ethanol": "location_study.ferm.per_t_ethanol", "acetic": "location_study.ferm.per_t_acetic"}
+func request_ferm_build() -> Dictionary:
+	var item := selected()
+	if item.is_empty() or not ferm_mode(): return {}
+	var kinds := {"ferm_ethanol": "alcohol_distillery", "ferm_acetic": "vinegar_works"}
+	var request := {"kind": kinds[str(View.value(route))]}
+	RegionWorkspace.selected = Vector2(float(item.x_m), float(item.z_m))
+	RegionWorkspace.pending_works = request
+	get_tree().change_scene_to_file("res://scenes/region_map.tscn")
+	return request
+
 ## ACID2d-2: 「この場所に過リン酸石灰工場を建てる」 / 「この場所に硫安工場を建てる」.
 func request_fertilizer_build() -> Dictionary:
 	var item := selected()
@@ -1255,6 +1439,23 @@ func request_fertilizer_build() -> Dictionary:
 	var request := {"kind": kind}
 	if str(item.get("feedstock", "")) != "": request["feed"] = str(item.feedstock)
 	if str(item.get("fuel", "")) != "": request["fuel"] = str(item.fuel)
+	RegionWorkspace.selected = Vector2(float(item.x_m), float(item.z_m))
+	RegionWorkspace.pending_works = request
+	get_tree().change_scene_to_file("res://scenes/region_map.tscn")
+	return request
+
+
+## FERM1-3 「エタノール（蒸留所）」「酢酸（発酵）」.
+var ferm_build_button: Button
+const FERM_ROUTE_KEYS := {"ferm_ethanol": "location_study.build_controls.ferm_ethanol", "ferm_acetic": "location_study.build_controls.ferm_acetic"}
+const FERM_BUTTON_KEYS := {"ferm_ethanol": "location_study.build_details.ferm_button_ethanol", "ferm_acetic": "location_study.build_details.ferm_button_acetic"}
+const FERM_NOTICE_KEYS := {"ferm_ethanol": "location_study.build_ui.notice_ferm_ethanol", "ferm_acetic": "location_study.build_ui.notice_ferm_acetic"}
+const FERM_PER_T_KEYS := {"ethanol": "location_study.ferm.per_t_ethanol", "acetic": "location_study.ferm.per_t_acetic"}
+func request_ferm_build() -> Dictionary:
+	var item := selected()
+	if item.is_empty() or not ferm_mode(): return {}
+	var kinds := {"ferm_ethanol": "alcohol_distillery", "ferm_acetic": "vinegar_works"}
+	var request := {"kind": kinds[str(View.value(route))]}
 	RegionWorkspace.selected = Vector2(float(item.x_m), float(item.z_m))
 	RegionWorkspace.pending_works = request
 	get_tree().change_scene_to_file("res://scenes/region_map.tscn")
@@ -1290,6 +1491,8 @@ func _start_iron(started: int) -> void:
 		begun = SandboxWorkspace.session.call("start_compare_rubber_in", RegionWorkspace.session, RegionWorkspace.region)
 	elif resin_mode():
 		begun = SandboxWorkspace.session.call("start_compare_resin_in", RegionWorkspace.session, RegionWorkspace.region, str(View.value(route)).trim_prefix("resin_"))
+	elif ferm_mode():
+		begun = SandboxWorkspace.session.call("start_compare_ferm_in", RegionWorkspace.session, RegionWorkspace.region, str(View.value(route)).trim_prefix("ferm_"))
 	elif fertilizer_mode():
 		var fert: Variant = NotebookWorkspace.ensure_fertilizer()
 		begun = SandboxWorkspace.session.call("start_compare_fertilizer_in", RegionWorkspace.session, RegionWorkspace.region, str(View.value(route)), lab, fert)
@@ -1337,7 +1540,7 @@ func _accept_iron(compared: Dictionary, started: int) -> void:
 	var unestimated := bool(compared.get("unestimated", false))
 	var limits: Variant = compared.get("limits")
 	if limits is Dictionary: iron_limits = limits
-	if not kiln_mode() and not soap_mode() and not fertilizer_mode() and not caustic_mode() and not ammonia_mode() and not nitric_mode() and not petroleum_mode() and not dyestuff_mode() and not rubber_mode() and not resin_mode(): iron_ambient_c = float(compared.get("before", {}).get("blast_c", iron_ambient_c))
+	if not kiln_mode() and not soap_mode() and not fertilizer_mode() and not caustic_mode() and not ammonia_mode() and not nitric_mode() and not petroleum_mode() and not dyestuff_mode() and not rubber_mode() and not resin_mode() and not ferm_mode(): iron_ambient_c = float(compared.get("before", {}).get("blast_c", iron_ambient_c))
 	result = {"ok": true, "map": map_data, "before": iron_stage(compared.get("before", {}), code, unestimated), "after": iron_stage(compared.get("after", {}), code, unestimated), "economics_available": true}
 	if stage_key not in ["before", "after"]: stage_key = "after"
 	_sync_iron_blast()
@@ -1433,7 +1636,7 @@ static func iron_stage(view: Dictionary, code: String, unestimated: bool) -> Dic
 				item["rubber"] = site.get("rubber")
 				item["transit_days"] = int(site.get("transit_days", 0))
 			# POLY1c-3: the compared works' size.
-			if code.begins_with("resin_"):
+			if code.begins_with("resin_") or code.begins_with("ferm_"):
 				item["resin"] = site.get("resin")
 			var flows := []
 			for leg: Dictionary in site.get("transport", []):
@@ -1444,7 +1647,7 @@ static func iron_stage(view: Dictionary, code: String, unestimated: bool) -> Dic
 				best = item.id
 				best_item = item
 		candidates.append(item)
-	return {"candidates": candidates, "best_id": best, "best": best_item if best != null else null, "iron": true, "kiln": code in ["glass", "lime"], "soap": code == "soap", "fertilizer": code in ["superphosphate", "ammonium_sulfate"], "caustic": code == "caustic_soda", "ammonia": code in ["ammonia_synthesis", "ammonia_coal", "ammonia_coke_oven"], "ammonia_coal": code == "ammonia_coal", "ammonia_coke_oven": code == "ammonia_coke_oven", "nitric": code.begins_with("nitric_"), "petroleum": code.begins_with("petroleum_"), "dyestuff": per_kg, "rubber": code == "rubber_goods", "resin": code.begins_with("resin_"), "unestimated_reason": str(view.get("unestimated_reason", "")), "unestimated": unestimated, "blast_c": float(view.get("blast_c", 0.0))}
+	return {"candidates": candidates, "best_id": best, "best": best_item if best != null else null, "iron": true, "kiln": code in ["glass", "lime"], "soap": code == "soap", "fertilizer": code in ["superphosphate", "ammonium_sulfate"], "caustic": code == "caustic_soda", "ammonia": code in ["ammonia_synthesis", "ammonia_coal", "ammonia_coke_oven"], "ammonia_coal": code == "ammonia_coal", "ammonia_coke_oven": code == "ammonia_coke_oven", "nitric": code.begins_with("nitric_"), "petroleum": code.begins_with("petroleum_"), "dyestuff": per_kg, "rubber": code == "rubber_goods", "resin": code.begins_with("resin_"), "ferm": code.begins_with("ferm_"), "unestimated_reason": str(view.get("unestimated_reason", "")), "unestimated": unestimated, "blast_c": float(view.get("blast_c", 0.0))}
 
 func _best_id(stage: Dictionary) -> int:
 	return int(stage.best_id) if stage.get("best_id") != null else (int(stage.candidates[0].id) if not stage.get("candidates", []).is_empty() else -1)
@@ -1491,6 +1694,7 @@ func _render_stage() -> void:
 	if dyestuff_build_button != null: dyestuff_build_button.disabled = item.is_empty() or computing
 	if rubber_build_button != null: rubber_build_button.disabled = item.is_empty() or computing
 	if resin_build_button != null: resin_build_button.disabled = item.is_empty() or computing
+	if ferm_build_button != null: ferm_build_button.disabled = item.is_empty() or computing
 	if fertilizer_build_button != null: fertilizer_build_button.disabled = item.is_empty() or computing
 	_render_intakes(item)
 	_render_investment(_intake_quote)
@@ -1530,6 +1734,7 @@ func _render_stage() -> void:
 			elif bool(stage.get("dyestuff", false)): legend.text = dyestuff_unestimated_text(stage, item)
 			elif bool(stage.get("rubber", false)): legend.text = rubber_unestimated_text(stage)
 			elif bool(stage.get("resin", false)): legend.text = resin_unestimated_text(stage, item)
+			elif bool(stage.get("ferm", false)): legend.text = ferm_unestimated_text(stage, item)
 			elif iron: legend.text = fertilizer_unestimated_text(stage, item) if bool(stage.get("fertilizer", false)) else (tr("location_study.soap.unestimated_water") if bool(stage.get("soap", false)) else (kiln_unestimated_text(item) if bool(stage.get("kiln", false)) else tr("location_study.iron.unestimated")))
 			else: legend.text = _unestimated_legend(stage, tr("location_study.render_stage.legend_unestimated"))
 		return
@@ -1547,6 +1752,7 @@ func _render_stage() -> void:
 	elif bool(stage.get("dyestuff", false)): energy.text = dyestuff_design_text(item)
 	elif bool(stage.get("rubber", false)): energy.text = rubber_design_text(item)
 	elif bool(stage.get("resin", false)): energy.text = resin_design_text(item)
+	elif bool(stage.get("ferm", false)): energy.text = ferm_design_text(item)
 	elif iron: energy.text = (tr("location_study.soap.hardness_line") % ("%.1f" % float(item.get("water_hardness_mg_l", 0.0)))) if bool(stage.get("soap", false)) else ("" if (bool(stage.get("kiln", false)) or bool(stage.get("fertilizer", false))) else tr("location_study.iron.slag") % ("%.2f" % float(item.get("slag_t_per_t", 0.0))))
 	elif sw: energy.text = tr("location_study.saltworks.pond_area") % Bar.area_text(float(item.get("pond_area_m2", 0.0)))
 	elif lead: energy.text = ""
@@ -1768,6 +1974,29 @@ static func resin_design_text(item: Dictionary) -> String:
 	return text
 
 
+## FERM1-3: why a fermentation comparison has no cost.
+static func ferm_unestimated_text(stage: Dictionary, item: Dictionary) -> String:
+	var key := ""
+	match str(item.get("route", "")):
+		"ferm_ethanol":
+			key = "location_study.ferm.unestimated_ethanol" if str(stage.get("unestimated_reason", "")) == "no_crop_supply" else ""
+		"ferm_acetic":
+			key = "location_study.ferm.unestimated_acetic" if str(stage.get("unestimated_reason", "")) == "no_spirit_source" else ""
+	return str(TranslationServer.translate(key)) if not key.is_empty() else ""
+
+
+## FERM1-3: 「エタノール 1 t あたり」「酢酸 1 t あたり」 and the compared works' size.
+static func ferm_design_text(item: Dictionary) -> String:
+	var design: Variant = item.get("resin")
+	if not design is Dictionary: return ""
+	var t := func(key: String) -> String: return str(TranslationServer.translate(key))
+	var route := str(item.get("route", "")).trim_prefix("ferm_")
+	var text: String = t.call(FERM_PER_T_KEYS[route])
+	var kg := float(design.kg_per_day)
+	text += "\n" + t.call("works.ferm.rate." + ("alcohol_distillery" if route == "ethanol" else "vinegar_works")) % Bar.mass_number(kg)
+	return text
+
+
 ## PET1d: 「灯油 1 t あたり」「粗油 1 t あたり」 and the compared works' size;
 ## PET1d-2.1: that other regions' crude is among the sources.
 static func petroleum_design_text(item: Dictionary) -> String:
@@ -1820,6 +2049,12 @@ func _render_recovery_note(stage: Dictionary, item: Dictionary) -> void:
 		# POLY1c-3: why there is no cost.
 		if not item.is_empty() and item.get("unestimated", false):
 			recovery_note.text = resin_unestimated_text(stage, item)
+		recovery_note.visible = not recovery_note.text.is_empty()
+		return
+	if bool(stage.get("ferm", false)):
+		# FERM1-3: why there is no cost.
+		if not item.is_empty() and item.get("unestimated", false):
+			recovery_note.text = ferm_unestimated_text(stage, item)
 		recovery_note.visible = not recovery_note.text.is_empty()
 		return
 	if bool(stage.get("rubber", false)):
@@ -1935,6 +2170,7 @@ func _route_name(item: Dictionary) -> String:
 	if code == "dyestuff": return tr("location_study.build_controls.dyestuff")
 	if code == "rubber_goods": return tr("location_study.build_controls.rubber_goods")
 	if RESIN_ROUTE_KEYS.has(code): return tr(RESIN_ROUTE_KEYS[code])
+	if FERM_ROUTE_KEYS.has(code): return tr(FERM_ROUTE_KEYS[code])
 	if code == "superphosphate": return tr("location_study.build_controls.superphosphate")
 	if code == "ammonium_sulfate": return tr("location_study.build_controls.ammonium_sulfate")
 	if code == "lead_chamber": return tr("RUST_INDUSTRY_ROUTE_LEAD_CHAMBER")
@@ -1990,7 +2226,9 @@ func _material_name(key: String) -> String:
 		# POLY1e: the rubber works' port rubber and goods.
 		"crude_rubber":tr("works.item.crude_rubber"),"rubber_goods":tr("works.item.rubber_goods"),
 		# POLY1c-3: the resin comparisons' feeds and chemicals.
-		"methanol":tr("works.item.methanol"),"formalin":tr("works.item.formalin"),"skim_milk":tr("works.item.skim_milk"),"tar_light_oil":tr("works.resin.material.light_oil"),"slaked_lime":tr("works.resin.row.slaked_lime_name")}.get(key,key))
+		"methanol":tr("works.item.methanol"),"formalin":tr("works.item.formalin"),"skim_milk":tr("works.item.skim_milk"),"tar_light_oil":tr("works.resin.material.light_oil"),"slaked_lime":tr("works.resin.row.slaked_lime_name"),
+		# FERM1-3: the fermentation comparisons' grain, ethanol, acetic acid and chalk.
+		"ferm_grain":tr("works.item.ferm_grain"),"ethanol":tr("works.item.ethanol"),"acetic_acid":tr("works.item.acetic_acid"),"chalk":tr("works.item.chalk")}.get(key,key))
 
 ## OPS1: the selected site's water intake choices, quoted for the shown
 ## method, conditions and design factor.

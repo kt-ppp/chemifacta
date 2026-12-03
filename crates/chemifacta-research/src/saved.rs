@@ -348,6 +348,28 @@ pub fn salt_electrolysis(anode: &str) -> String {
     chemifacta_core::saved_text::fill(SALT_ELECTROLYSIS, &[("anode", anode)])
 }
 
+/// FERM1-3 (docs/design/ferm1-fermentation.md 「手法の欄」): the fermentation
+/// bench's record methods. `{method}` is `malt` or `acid`; `{strain}` is a
+/// strain code (`brewing_1`, `brewing_2_cold`, `wild_monosaccharide`,
+/// `slow_cask`, `fast_tower`).
+pub const FERM_JUICE: &str = "搾汁";
+pub const FERM_SACCHARIFY: &str = "糖化（{method}）";
+pub const FERM_FERMENT: &str = "発酵（{strain}）";
+pub const FERM_POLARIMETER: &str = "旋光の測定";
+pub const FERM_FEHLING: &str = "フェーリングの滴定";
+pub const FERM_IODINE: &str = "ヨウ素の試験";
+pub const FERM_BALLING: &str = "糖度の測定";
+pub const FERM_ACID_TITRATE: &str = "酸の滴定";
+pub const FERM_METHANOL_TEST: &str = "メタノールの試験";
+
+pub fn ferm_saccharify(method: &str) -> String {
+    chemifacta_core::saved_text::fill(FERM_SACCHARIFY, &[("method", method)])
+}
+
+pub fn ferm_ferment(strain: &str) -> String {
+    chemifacta_core::saved_text::fill(FERM_FERMENT, &[("strain", strain)])
+}
+
 pub fn organic_tar(still: &str) -> String {
     chemifacta_core::saved_text::fill(ORGANIC_TAR, &[("still", still)])
 }

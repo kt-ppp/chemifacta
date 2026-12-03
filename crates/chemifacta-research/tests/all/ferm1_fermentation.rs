@@ -8,8 +8,8 @@ use chemifacta_core::fermentation::{Strain, view::Test};
 use chemifacta_lab::{
     ExperimentRecord, Operation,
     fermentation::{
-        BALANCE, BALLING, BURETTE, CALORIMETER, HYDROMETER, POLARIMETER, REFRACTOMETER, ROOT,
-        THERMOMETER, ferm_lab,
+        ACETIC_FRACTION, BALANCE, BALLING, BURETTE, CALORIMETER, ETHANOL_FRACTION, HYDROMETER,
+        POLARIMETER, REDUCING_SUGAR, REFRACTOMETER, ROOT, THERMOMETER, ferm_lab,
     },
 };
 use chemifacta_research::{
@@ -59,6 +59,9 @@ fn every_bench_instrument_has_a_measurand_and_the_panel_queues() {
         BALLING,
         REFRACTOMETER,
         CALORIMETER,
+        ETHANOL_FRACTION,
+        ACETIC_FRACTION,
+        REDUCING_SUGAR,
     ] {
         assert!(instrument_facts(id).is_some(), "{id}");
     }

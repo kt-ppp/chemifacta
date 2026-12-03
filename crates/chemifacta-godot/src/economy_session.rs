@@ -26,6 +26,7 @@ pub(crate) mod background;
 pub(crate) mod dyestuff_works;
 pub(crate) mod electro_works;
 pub(crate) mod explosives;
+pub(crate) mod ferm_works;
 pub(crate) mod limestone;
 pub(crate) mod mines;
 pub(crate) mod nitric_works;

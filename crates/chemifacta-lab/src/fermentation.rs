@@ -43,6 +43,11 @@ pub const BALLING: &str = "ferm-balling-scale";
 pub const REFRACTOMETER: &str = "ferm-refractometer";
 pub const CALORIMETER: &str = "ferm-calorimeter";
 
+// Derived values (instrument names).
+pub const ETHANOL_FRACTION: &str = "ferm-ethanol-fraction";
+pub const ACETIC_FRACTION: &str = "ferm-acetic-fraction";
+pub const REDUCING_SUGAR: &str = "ferm-reducing-sugar";
+
 /// Redacted backend truth of a fermentation bench step.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct FermEvaluation {
@@ -357,6 +362,31 @@ fn record_thermometer(
     )
 }
 
+fn derived(
+    lot_id: &str,
+    instrument: &str,
+    value: f64,
+    unit: Unit,
+    scale: f64,
+    source: &crate::Measurement,
+    at_s: f64,
+) -> crate::Measurement {
+    let resolution = (source.resolution * scale).max(f64::MIN_POSITIVE);
+    let standard_uncertainty = (source.standard_uncertainty * scale).max(resolution / 12.0_f64.sqrt());
+    let maximum_error = (source.maximum_error * scale).max(standard_uncertainty);
+    crate::Measurement {
+        vessel: lot_id.into(),
+        instrument: instrument.into(),
+        time_s: at_s,
+        value,
+        unit,
+        resolution,
+        standard_uncertainty,
+        maximum_error,
+        calibration: source.calibration,
+    }
+}
+
 fn test_seconds(test: Test, s: &data::Times) -> f64 {
     match test {
         Test::Polarimeter { inverted: false } => s.polarimeter_s,
@@ -629,7 +659,7 @@ fn plan(b: &Bench, op: &Operation, rng: &mut u64) -> Result<Plan, LabError> {
                     Reading::BallingFraction => (BALLING, Unit::Fraction, 1.0),
                     Reading::RefractometerScale => (REFRACTOMETER, Unit::Fraction, 0.01),
                 };
-                measurements.push(measure(
+                let m = measure(
                     value * scale,
                     unit,
                     id,
@@ -637,7 +667,61 @@ fn plan(b: &Bench, op: &Operation, rng: &mut u64) -> Result<Plan, LabError> {
                     t_at,
                     meter(b, name)?,
                     rng,
-                )?);
+                )?;
+                match reading {
+                    Reading::SpecificGravity
+                        if l.material == core::SPIRIT_RECORD
+                            || l.material == core::BEER_RECORD =>
+                    {
+                        if let Ok((strength, per_gravity)) =
+                            chemifacta_core::organic_still::binary::strength_from_gravity(m.value)
+                        {
+                            measurements.push(derived(
+                                id,
+                                ETHANOL_FRACTION,
+                                strength,
+                                Unit::Fraction,
+                                per_gravity,
+                                &m,
+                                t_at,
+                            ));
+                        }
+                    }
+                    Reading::AcidTitreMl => {
+                        let per_m3 = (1.0 / ML) * 0.1e-3 * t.mm.acetic * 1000.0
+                            / t.settings.analysis.titration_sample_g;
+                        measurements.push(derived(
+                            id,
+                            ACETIC_FRACTION,
+                            m.value * per_m3,
+                            Unit::Fraction,
+                            per_m3,
+                            &m,
+                            t_at,
+                        ));
+                    }
+                    Reading::FehlingTitreMl => {
+                        if let Test::Fehling { dilution } = *test
+                            && m.value > 0.0
+                        {
+                            let k =
+                                (t.sourced.sugars.fehling_ratios[0] / 10.0) * dilution * 1000.0;
+                            let sugar_kg_m3 = (k * ML) / m.value;
+                            let slope = sugar_kg_m3 / m.value;
+                            measurements.push(derived(
+                                id,
+                                REDUCING_SUGAR,
+                                sugar_kg_m3,
+                                Unit::KilogramPerCubicMetre,
+                                slope,
+                                &m,
+                                t_at,
+                            ));
+                        }
+                    }
+                    _ => {}
+                }
+                measurements.push(m);
             }
             observations.push(obs(
                 id,

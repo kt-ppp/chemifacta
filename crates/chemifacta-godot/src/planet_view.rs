@@ -119,6 +119,15 @@ pub(crate) fn cargo_label(planet: Option<&World>, cargo: &str) -> String {
             | "casein_plastic"
             | "wood_broadleaf"
             | "wood_conifer"
+            | "ferm_grain"
+            | "ferm_sugar_root"
+            | "ferm_tuber"
+            | "malt"
+            | "dried_starch"
+            | "sugar_syrup"
+            | "ethanol"
+            | "pressed_yeast"
+            | "chalk"
     ) {
         return crate::translation::lookup(&format!("works.item.{cargo}"));
     }
