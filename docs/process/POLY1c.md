@@ -365,3 +365,76 @@
 - economy 196 件・planet 160 件が通る（`poly1c2_resin` の新しい 2 件：「薬品は倉庫を先に」「木は種類ごと」を含む）。`cargo clippy --workspace --all-targets -- -D warnings`・`cargo fmt --all -- --check` が通る。
 - 試験の直し：met1d1_works の木の品目（地域 3 は針葉樹）、godot の works_view の試験（`wood_conifer`）。
 - main の HP1f-2.1 との衝突（`works.rs`：どちらも工場を足した）は、両方を残して解いた（ITEMS は 60 品目、日の処理の match に両方の腕）。
+
+---
+
+## 9. POLY1c-3 の結果（樹脂の画面・6 工場の画面・乳の注文・市場・立地の比較、2026-12-03）
+
+### 9.1 作ったもの
+- **実験の画面「樹脂」**（`game/scripts/resin_view.gd`、「高分子の実験」の 2 つ目の切り替え）：左に試料（容器の一覧・観察・量る）、中央に操作（木の乾留・メタノールの酸化・ヘキサ・縮合・木粉・硬化・カゼインの凝固と硬化・溶剤・加熱・吸水・強さ・絶縁）と下書き、右に研究ノート（N2d の共通部品 `StudyColumn`）。作業は下書きに積み、「依頼する」で日数がかかる（研究の所要日数と同じ流れ）。組成は画面に出さない（容器の中身は名前と見た目だけ）。実験台が使う水・アンモニア・苛性ソーダ・硫酸・コールタール油・ベンゼン・木粉・酸素は一覧に出さない。
+  - Rust 側：`chemifacta-godot/src/resin_lab_session.rs`（`ResinLabSession`：開く・作業の開始と確認・見積もり・研究ノートの主張・保存と復元）。保存は `resin_json`（古いセーブには無く、実験台は新しく始まる）。
+  - 研究ノートの手法名は `saved_text.gd` に対応（`樹脂の縮合（アンモニア／酸）`・`樹脂の硬化（{temperature} ℃）`・`吸水の試験`・`強さの測定`・予測 3 種）。
+- **6 工場の画面**（`works_panel.gd`）：木材乾留所・ホルマリン工場・タール酸の抽出所・合成フェノール工場・フェノール樹脂工場・カゼイン樹脂工場。建てる欄・1 日の量（木材乾留所は t、ほかは kg）・止まる理由・量が減った理由・日の行（原料・できた品・商人の薬品と代金）・フェノール樹脂工場の方法（一段／二段）と「木粉を混ぜる」（次の日から変わる）・拒否の文。
+- **乳の注文**（`regional_inventory.gd`）：倉庫欄の「乳の注文」（1 日の注文・値段・上限・今日買える量・気候・最後の買い入れ）。**市場**：熱硬化性樹脂の製品とカゼイン樹脂の製品（在来の生産者の行と注記、「市場で売る」）。
+- **立地の比較**（`location_study.gd`）：製法「メタノール（木材乾留所）」「フェノール（合成）」「カゼイン樹脂の製品」、釦「この場所に〜を建てる」（地図の建てる欄が開く）、1 t あたりの帯と処理量、見積もれない理由。
+- **地図の印**（`region_map.gd`）：木材乾留所 ◇・ホルマリン工場 ◉・タール酸の抽出所 ▨・合成フェノール工場 ⊗・フェノール樹脂工場 ▥・カゼイン樹脂工場 ⊘（凡例の「✚ アリザリン工場」と「◐ ゴム工場」の間に追加。図形は描画で、凡例の文字はすべて同梱のフォントにあり、石油の凡例の記号（⊕・▣ など）と重ならない。txt2 が検査する）。
+- ja.csv に 194 キー（`resin_panel.*`・`works.resin.*`・`regional_inventory.milk.*`・`*_market.*`・`location_study.resin.*`・`saved_text.resin.*` ほか）。文言は設計（POLY1c-3 の文言）のとおり。
+
+### 9.2 設計にない文言・仮の扱い（Claude の決定をお願いします）
+設計の「」の文（196 件）は機械で照合し、4 件を除いて ja.csv に入っている（下の「入れていない文」）。次は設計にないので、仮に置いた文です。
+- **操作の入力欄の名前**：`resin_panel.input.catalyst`「触媒」・`.ratio`「ホルマリンとフェノールの比 %s」・`.pressure`「圧力」・`.pressure.raised`「加圧（%s atm）」・`.filler`「木粉 %s %%」・`.bath`「ホルマリンの濃さ %s %%」・`.days`「浸す日数 %d 日」、触媒の選択肢「なし／アンモニア／酸」、圧力「常圧」。
+- **研究ノートの予測の対象の名前**：`resin_panel.target.gravity`「比重」・`.absorption`「吸水」・`.tensile`「引張強さ」。
+- **材料名**：`resin_panel.material.formalin_20`「ホルマリン（約 20 %）」（設計は約 40 % だけ。カゼインの硬化の浴に使う薄い方）。
+- **工場の行**：`works.resin.row.merchant_silver`「商人の薬品代 %s 銀/日」、`works.resin.row.slaked_lime_name`「消石灰」、`works.resin.reduced_reagent_road`「商人の薬品を運ぶ道がないため、つくる量が減っています。」、`works.resin.material.light_oil`「軽油（ベンゼン）」。量が足りない日の文は既存の「原料か燃料が足りないため、つくる量が減っています。」を使った（原料別の文は設計にない）。
+- **「立地の比較」の注の帯**：既存の形（「△ 価格と費用は、… ／ … ／ 」）に、設計の単位「メタノール 1 t あたり」「フェノール 1 t あたり」「カゼイン樹脂 1 t あたり」をつないだ（`location_study.build_ui.notice_resin_*`）。
+- **木の名前**：main の HP1f-2.2 の読み替えに合わせ、実験台の材料名も「木材（広葉樹）」「木材（針葉樹）」にした（設計の「広葉樹の木」「針葉樹の木」の読み替え）。
+- 入れていない文：「粗い木精」（実験台に該当する容器がない）、「絶縁の強さ %s kV/mm」（下の食い違い）、「樹脂の縮合（%s）」「樹脂の硬化（%s）」は `saved_text` の対応表の形（`{temperature}` など）で入れた。
+
+### 9.3 設計と実装の食い違い（報告）
+- **絶縁の強さ**：設計は「絶縁の強さ %s kV/mm」だが、実験台の測定器は**表面抵抗（Ω）**を返し、絶縁破壊の強さ（kV/mm）はコアにない。画面は既存の汎用の読み（「100000000000 ± 2327373340.6 Ω」の形）のままで、文は入れていない。kV/mm を出すなら、コアに絶縁破壊の測定を足す必要がある（別の仕事）。
+- **収率の読み**：設計に「収率 %s %%」があるが、樹脂の実験台に収率の測定はない（出さない）。
+- **測定の 3 つの釦**（吸水・強さと比重・絶縁）は、どれを押しても吸水・引張強さ・表面抵抗（・充填ありなら比重）を同時に測る（コアの測定は 1 操作）。釦は作業の名前を決めるだけ。
+- **混ぜる操作の釦**：木粉を混ぜるのは縮合の直後の樹脂に対して（硬化の後の樹脂には使えない、「この試料は、この操作に使えません。」）。
+- 木粉を入れない樹脂は比重が出ない（設計の注意のとおり）。
+- 水・アンモニアなど実験台が自分で使う材料は、容器の一覧と選択肢に出さない（`HIDDEN`）。試料の「注ぐ」操作は画面にない（倉庫の材料は実験台に最初からある。設計の操作の一覧にも注ぐ操作はない）。
+- 工場の日の行に**石炭（燃料）と水の行は出していない**（設計の「工場の行」の一覧にないため。量が足りない日は「燃料が足りない」「川の水が足りない」の文で出る）。
+- 流れの確認で分かったこと：丘陵では木材乾留所が川の水不足で量が減る日がある（既存の水の文で出る）。木材乾留所の木は、伐採所 1 つ（1 t/日）では 10 t/日の大きさに足りない。
+
+### 9.4 検証
+- Rust：`tools/test-rust.sh`・`cargo clippy --workspace --all-targets -- -D warnings`・`cargo fmt --all -- --check`。結果は 9.5。
+- GDScript：`tools/check-ui-text.py` が通る（4751 キー・未登録の日本語 0）。
+- 新しい画面の試験：
+  - `poly1c3`（`game/tests/poly1c3_smoke_test.gd`）：**画面の操作だけで**樹脂の縮合・硬化・吸水の測定を 1 回の作業で行い、研究ノートに主張を立て、吸水の予測を登録し、同じ条件でもう一度つくって**検証済み（Verified）**まで進める。強さの測定、木粉入りの樹脂の比重、材料の足りない・使えない試料の拒否、保存と読み込み、**古いセーブ（`resin_json` なし）は新しい実験台で始まる**、**新しい実験台で同じ作業をして同じ値になる（決定論）**を確かめる（439 チェック）。
+  - `poly1c3w`（`game/tests/poly1c3w_smoke_test.gd`）：丘陵の地域で、石炭鉱山と伐採所から始め、立地の比較（木材乾留所・見積もれないフェノールとカゼイン・鎖がそろったあとのフェノールとカゼイン）、建てる欄から 6 工場を建て、14 日回して日の行・止まる理由・量が減った理由・乳の注文（設定して買えた）・フェノール樹脂工場の方法の変更・市場の行と売却・地図の凡例と印を確かめる（428 チェック）。惑星の収支は釣り合っている。
+- 撮影：`tools/capture-poly1c3.sh` が `docs/godot/poly1c3-*.png`（実験台 5 枚・工場と比較と市場など 14 枚）を保存する。目で見た（開始・検証済み・メタノールの比較・フェノール樹脂工場・乳の注文）。
+- w3（works の変更で再実行）と、関係する Godot の試験は 9.5。
+
+### 9.5 試験の結果
+- **main（HP1f-2.2）を取り込んだ**（コミット 3ffc82c）。衝突は `chemifacta-research/src/work/panel.rs`（手法名の関数：樹脂と空気の分離・コークス炉ガスの両方を残した）、`sandbox_workspace.gd` の PANELS、`works_panel.gd` の ITEM_KEYS（main の木の品目名に、樹脂の品目を足した）、`ja.csv`、`inline-exceptions.json`、`tools/test-godot.sh`（スイートの一覧）。`saved_text.gd` の「薬品代」「脱脂乳」は main と重なったので 1 組にした。木の品目名は main の「木材（広葉樹）」「木材（針葉樹）」に合わせた。
+- 取り込み後に直した試験：地図の凡例の記号を、石油の凡例の記号（⊕・▣）と重ならないものにした（`txt2` が見つけた）、凡例の末尾を見る試験（acid2d1・acid2d2・hp1d・hp1e2・elec2d・pet1d・org1f2・w3）に樹脂の 6 つを足した、`txt2` の工場の印の数を 25 に、w3 の木の品目名。
+- Rust：`tools/test-rust.sh` が通る（取り込み前 1540 件、取り込み後の結果は下）、`cargo clippy --workspace --all-targets -- -D warnings`、`cargo fmt --all -- --check` が通る。
+- Godot：`check-ui-text`・`text`・`region`・`location`・`w3`（647）・`econ2b2`・`hp1e3`・`hp1f21`・`hp1f22`（586）・`n2d`（635）・`acid2d1`・`acid2d2`・`elec2d`・`hp1d`・`hp1e2`・`pet1d`（643）・`org1f2`（411）・`poly1e`（310）・`poly1c3`（434）・`poly1c3w`（413）・`txt2`（248）・`txt3` が PASS。ディスクの規則：キャッシュは消さず、同じワークスペースで流した。
+
+---
+
+## 10. POLY1c-3.1 の結果（樹脂の画面の小さな直し＋冶金実験台の倉庫の木、2026-12-03）
+
+### 10.1 POLY1c-3.1 の直し（4 件）
+設計：[docs/design/pet1-petroleum-polymers.md](../design/pet1-petroleum-polymers.md) の「POLY1c-3 の 9.2・9.3 への答えと POLY1c-3.1」。
+
+1. **絶縁の測定は表面抵抗**：`game/text/ja.csv` に `resin_panel.reading.resistance`（「表面抵抗 %s Ω」）を足し、`resin_panel.op.insulation` を「絶縁を測る」に直した。同梱字体を確認したところ `JetBrainsMono.ttf` に上付き数字 `⁰¹²³⁴⁵⁶⁷⁸⁹`（`FormulaDisplay.SUP`）と `×`・`Ω` がすべて揃っている（`NotoSansJP.ttf` には `⁵`–`⁹`・`⁰` がないが `MonoLabel`／フォールバックおよび `txt2` で `⁰`–`⁹` が通る）ため、`resin_view.gd` に `_scientific_text` を置いて `1.00 × 10¹¹` の形で出すようにした（`research_notebook.gd` の `quantity_text` でも `resin-electrometer` を同じ形に揃えた）。
+2. **測定の 3 つの釦を 1 つにまとめる**：`ja.csv` に `resin_panel.op.measure`（「試験片を測る（吸水・強さ・表面抵抗）」）を足し、`resin_view.gd` の 3 つの測定欄を 1 つの `ResinMeasure` にまとめた（`resin_lab_session.rs` の `Step::Measure` の `work_action` は既定で `resin_measure` を返し、`saved_text.gd` の `ACTION_NAMES` と `research_notebook.gd` の `MeasureResinPiece` を対応させた。旧セーブや古い `view` 指定向けの `resin_absorption`・`resin_strength`・`resin_insulation` も残している）。
+3. **工場の行に石炭と水を足す**：`ja.csv` に `works.resin.row.coal`（「石炭 %s t/日」）と `works.resin.row.water`（「水 %s t/日」）を足し、`works_panel.gd` の `resin_lines` で `WorksResinCoal_%d`・`WorksResinWater_%d` を出すようにした（`resin_works.rs` の `record_view` が既に `coal_t`・`water_t` を返している）。
+4. **木材乾留所の最初の大きさ 1 t/日**：`data/economy/resin-works.toml` の `[wood_distillery] default_grams_per_day` を `10_000_000` から `1_000_000` へ、`works_panel.gd` の `RATE_DEFAULTS["wood_distillery"]` を `10.0` から `1.0` へ直した（建てるとき・立地比較からの遷移の双方が 1.0 t/日になる）。
+
+### 10.2 冶金実験台の倉庫の木（`sandbox-1` の直し）
+- `chemifacta-economy` の `BENCH_ITEMS` には既に `WOOD_BROADLEAF`・`WOOD_CONIFER`・`WOOD` が入っていたが、`game/scripts/metallurgy_panel.gd` の `WORKS_ITEMS` に `wood_broadleaf`・`wood_conifer` が抜けており、`MATERIALS` にも `material.wood` が抜けていたため、倉庫の木が一覧に正しい名前で出ず、受け取り後の実験台一覧にも載らなかった。`WORKS_ITEMS` に `wood_broadleaf`（「木材（広葉樹）」）・`wood_conifer`（「木材（針葉樹）」）を、`MATERIALS` に `material.wood`（`works.item.wood`）を足した。
+- 他の実験台で `warehouse_lots_in` を呼ぶ画面（`soap_panel.gd`・`ceramics_panel.gd`・`fertilizer_panel.gd`）はそれぞれの原料品目だけを通しており、木を扱うのは `metallurgy_panel.gd` と `regional_inventory.gd`（`MetallurgyPanel.warehouse_lot_name` を共用）のみであることを確認した。
+- `game/tests/sandbox_smoke_test.gd` の `MET1d-1.1` を、地域 1 の伐採所が出す `works:wood_conifer`（および `warehouse_lot_name` の 2 樹種）を確かめる形に直した。
+
+### 10.3 検証と古いセーブ
+- **Rust**：変更クレート・関連クレート `cargo test -p chemifacta-economy --lib --test all`（43 + 196 passed）、`cargo test -p chemifacta-planet --lib --test all`（1 + 160 passed）、`cargo test -p chemifacta-godot --lib`（159 passed, 4 ignored）、`cargo clippy --workspace --all-targets -- -D warnings`、`cargo fmt --all -- --check` がすべて通過。
+- **UI テキストとフォント**：`python3 tools/check-ui-text.py` が PASS（4,853 キー、未登録の日本語 0、例外 321 件）。`txt2` が 264 ファイル・6,264 文字で欠字 0 を確認。
+- **Godot スイート**：`tools/test-godot.sh --only ...` で `check-ui-text`・`text`（4,853 件）・`sandbox-1`（1,030 チェック）・`w3`（647 チェック）・`n2d`（635 チェック）・`poly1c3`（438／撮影時 443 チェック）・`poly1c3w`（425／撮影時 440 チェック）・`txt2`（248 チェック）・`txt3`（83 チェック）がすべて PASS。
+- **撮影**：`tools/capture-poly1c3.sh --skip-build` で `docs/godot/poly1c3-*.png` を撮り直し、画像で `試験片を測る（吸水・強さ・表面抵抗）`・`表面抵抗 1.00 × 10¹¹ Ω`・木材乾留所 `1.0 t`・樹脂工場の `石炭 %s t/日` と `水 %s t/日` を目視確認した。
+- **古いセーブ**：作業前の基準 `main`（`233721b`）の一時作業ツリーを `/dev/shm` に作り、地域 3 に炭鉱・伐採所・炭焼き窯・コークス炉を建てて 5 日進めたセーブを作成した。現在の版で読み直すと再保存がバイト列で一致し（`RESAVE_EQ=true`）、保存則を確かめつつ 10 日進めたセーブも基準版で 10 日進めたセーブとバイト列で一致した（`AFTER10_EQ=true`）。一時作業ツリーと生成物は終了時に削除した。

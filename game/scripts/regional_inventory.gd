@@ -9,12 +9,17 @@ const PETROLEUM_WARES := {
 	"naphtha": {"node": "Naphtha", "title": "regional_inventory.naphtha_market.incumbents_title", "market": "works.market_item.naphtha"},
 	"rubber_goods": {"node": "RubberGoods", "title": "regional_inventory.rubber_goods_market.incumbents_title", "market": "works.item.rubber_goods"},
 	"ebonite": {"node": "Ebonite", "title": "regional_inventory.ebonite_market.incumbents_title", "market": "works.item.ebonite"},
+	# POLY1c-3.
+	"phenolic_resin": {"node": "PhenolicResin", "title": "regional_inventory.phenolic_resin_market.incumbents_title", "market": "works.item.phenolic_resin"},
+	"casein_plastic": {"node": "CaseinPlastic", "title": "regional_inventory.casein_plastic_market.incumbents_title", "market": "works.item.casein_plastic"},
 }
 ## The market notes of a ware besides the generic two.
 const WARE_NOTE_KEYS := {
 	"lamp_oil": ["regional_inventory.lamp_oil_market.note_standard", "regional_inventory.lamp_oil_market.note_unmeasured"],
 	"rubber_goods": ["regional_inventory.rubber_goods_market.note_incumbents"],
 	"ebonite": ["regional_inventory.ebonite_market.note_incumbents"],
+	"phenolic_resin": ["regional_inventory.phenolic_resin_market.note_incumbents"],
+	"casein_plastic": ["regional_inventory.casein_plastic_market.note_incumbents"],
 }
 const Bar = preload("res://scripts/sandbox_bar.gd")
 const Formula = preload("res://scripts/formula_display.gd")
@@ -398,6 +403,7 @@ func refresh() -> void:
 	fertilizer_market_rows(works_read)
 	soap_market_rows(works_read)
 	rubber_import_rows(works_read)
+	milk_order_rows(works_read)
 	for ware: String in PETROLEUM_WARES: petroleum_market_rows(works_read, ware)
 	dye_market_rows(works_read)
 	# HP1e-2: the nitric acid market once it runs, and the nitre order.
@@ -841,6 +847,47 @@ func rubber_import_rows(works_read: Dictionary) -> void:
 	var market: Variant = works_read.get("rubber_import")
 	if not market is Dictionary or not bool((market as Dictionary).get("port", false)): return
 	_add_feedstock_row("crude_rubber", market, "works.feed.crude_rubber_row", "RubberFeedCrudeRow", "RubberFeedConfigure_crude_rubber", "RubberFeed", "set_rubber_order_in", 1.0)
+
+
+## POLY1c-3 「乳の注文」: the region's daily standing order of skim milk, its
+## price, the day's cap, what can be bought today, the climate and the last buy.
+const CLIMATE_KEYS := {"hyper_arid": "regional_inventory.milk.climate_hyper_arid", "arid": "regional_inventory.milk.climate_arid", "semi_arid": "regional_inventory.milk.climate_semi_arid", "dry_subhumid": "regional_inventory.milk.climate_dry_subhumid", "humid": "regional_inventory.milk.climate_humid"}
+const MILK_RESULT_KEYS := {"bought": "regional_inventory.milk.result_bought", "short_supply": "regional_inventory.milk.result_short", "insufficient_funds": "regional_inventory.milk.result_funds"}
+var milk_order_spin: SpinBox
+
+
+func milk_order_rows(works_read: Dictionary) -> void:
+	if warehouse_rows.find_child("MilkOrderTitle", false, false) != null: return
+	var milk: Variant = works_read.get("milk_order")
+	if not milk is Dictionary or not bool((milk as Dictionary).get("available", false)) or not bool((milk as Dictionary).get("started", false)): return
+	var m: Dictionary = milk
+	var title := View.label(tr("regional_inventory.milk.title"), "SectionTitle", true)
+	title.name = "MilkOrderTitle"
+	warehouse_rows.add_child(title)
+	milk_order_spin = WorksPanel.value_row(warehouse_rows, "regional_inventory.milk.order", "MilkOrderKg", "%s", 0.0, 100000000.0, 1.0)
+	milk_order_spin.set_value_no_signal(float(m.get("order_kg_per_day", 0.0)))
+	View.button(warehouse_rows, tr("mine.rate.apply"), set_milk_order).name = "MilkOrderApply"
+	for entry: Array in [["MilkPrice", "regional_inventory.milk.price", "%.2f" % float(m.get("price_per_kg", 0.0))], ["MilkCap", "regional_inventory.milk.cap", Bar.mass_number(float(m.get("daily_cap_kg", 0.0)))], ["MilkToday", "regional_inventory.milk.today", Bar.mass_number(float(m.get("available_today_kg", 0.0)))]]:
+		var row := View.label(tr(str(entry[1])) % str(entry[2]), "MonoLabel", true)
+		row.name = str(entry[0])
+		warehouse_rows.add_child(row)
+	var climate := View.label(tr("regional_inventory.milk.climate") % tr(str(CLIMATE_KEYS.get(str(m.get("climate_zone", "")), "regional_inventory.milk.climate_humid"))), "MutedLabel", true)
+	climate.name = "MilkClimate"
+	warehouse_rows.add_child(climate)
+	var last: Variant = m.get("last_buy")
+	if last is Dictionary and MILK_RESULT_KEYS.has(str(last.get("kind", ""))):
+		var text := tr(str(MILK_RESULT_KEYS[str(last.kind)]))
+		if "%s" in text: text = text % Bar.mass_number(float(last.get("bought_kg", 0.0)))
+		var result := View.label(text, "MutedLabel", true)
+		result.name = "MilkLastBuy"
+		warehouse_rows.add_child(result)
+
+
+func set_milk_order() -> Dictionary:
+	var done: Dictionary = SandboxWorkspace.session.call("set_milk_order_in", RegionWorkspace.session, shown_region(), milk_order_spin.value)
+	status.text = "" if done.get("ok", false) else WorksPanel.error_text(done)
+	if done.get("ok", false): SandboxWorkspace.changed.emit()
+	return done
 
 
 ## PET1d 「市場で売る」 of the region's lamp oil, wax or naphtha (all of it);

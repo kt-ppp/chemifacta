@@ -2491,7 +2491,7 @@ saved_text.metallurgy.prediction,予測する鉄の割合 {value}%
 saved_text.metallurgy.rationale_crucible,るつぼ炉の試験
 saved_text.metallurgy.rationale_retort,乾留の試験
 works.panel.heading,施設を建てる
-works.panel.description,選んだ地点に、伐採所・炭焼き窯・コークス炉・高炉・ガラス工房・石灰窯・石けん工場・過リン酸石灰工場・硫安工場・動力所・食塩電解工場・アンモニア合成工場・硝酸工場・頁岩の乾留工場・製油所・タール蒸留所・アリザリン工場・ゴム工場を建てます。伐採所のほかは、この地域の倉庫から材料を取り、できたものを倉庫に戻します。
+works.panel.description,選んだ地点に、伐採所・炭焼き窯・コークス炉・高炉・ガラス工房・石灰窯・石けん工場・過リン酸石灰工場・硫安工場・動力所・食塩電解工場・アンモニア合成工場・硝酸工場・頁岩の乾留工場・製油所・タール蒸留所・アリザリン工場・ゴム工場・木材乾留所・ホルマリン工場・タール酸の抽出所・合成フェノール工場・フェノール樹脂工場・カゼイン樹脂工場を建てます。伐採所のほかは、この地域の倉庫から材料を取り、できたものを倉庫に戻します。
 works.name.logging_camp,伐採所
 works.name.charcoal_kiln,炭焼き窯
 works.name.coke_ovens,コークス炉
@@ -2532,7 +2532,7 @@ works.error.not_land,この地点には建てられません（陸ではあり�
 works.error.temperature,この温度では計算できません。%d〜%d ℃ で選んでください。
 works.button.remove,撤去する
 works.confirm.remove,%sを撤去します。建設費は戻りません。よろしいですか？
-works.legend,△ 伐採所　□ 炭焼き窯　◆ コークス炉　▲ 高炉　◎ ガラス工房　▽ 石灰窯　○ 石けん工場　◁ 過リン酸石灰工場　▷ 硫安工場　☆ 動力所　❖ 食塩電解工場　◩ アンモニア合成工場　■ 硝酸工場　▤ 頁岩の乾留工場　▦ 製油所　▼ タール蒸留所　✚ アリザリン工場　◐ ゴム工場　★ 火薬庫
+works.legend,△ 伐採所　□ 炭焼き窯　◆ コークス炉　▲ 高炉　◎ ガラス工房　▽ 石灰窯　○ 石けん工場　◁ 過リン酸石灰工場　▷ 硫安工場　☆ 動力所　❖ 食塩電解工場　◩ アンモニア合成工場　■ 硝酸工場　▤ 頁岩の乾留工場　▦ 製油所　▼ タール蒸留所　✚ アリザリン工場　◇ 木材乾留所　◉ ホルマリン工場　▨ タール酸の抽出所　⊗ 合成フェノール工場　▥ フェノール樹脂工場　⊘ カゼイン樹脂工場　◐ ゴム工場　★ 火薬庫
 works.note.simplified,窯と炉の収率は、研究室とパイロットの試験の値をそのまま使っています。運賃は数えていますが、運ぶ日数は数えていません。
 works.name.blast_furnace,高炉
 works.furnace.rate,1 日に装入する鉱石の量 %s t
@@ -3128,7 +3128,7 @@ elec_panel.input.current,電流 %s A
 elec_panel.wiring.series,直列
 elec_panel.wiring.parallel,並列
 elec_panel.source.supply,電源
-elec_panel.note.power_supply,"電源は、決めた電流を流し続ける装置として計算しています。発電機と配線は、のちの研究で扱います。"
+elec_panel.note.power_supply,電源は、決めた電流を流し続ける装置として計算しています。発電機と配線は、のちの研究で扱います。
 elec_panel.note.uncalibrated_meters,電圧計と電流計は、校正するまで少しずれた値を示します。
 elec_panel.reading.voltage,電圧 %s V
 elec_panel.reading.current,電流 %s A
@@ -4781,3 +4781,200 @@ saved_text.air.prediction_oxygen,予測する酸素の純度 {value} %
 saved_text.air.prediction_nitrogen,予測する窒素の純度 {value} %
 saved_text.coke.separate,コークス炉ガスの低温分離
 saved_text.coke.prediction_hydrogen,予測する水素の純度 {value} %
+polymer_panel.tab.resin,樹脂
+resin_panel.op.distill,木を乾留する
+resin_panel.op.oxidize,メタノールを酸化する
+resin_panel.op.hexa,ヘキサをつくる
+resin_panel.op.condense,フェノールとホルマリンを縮合する
+resin_panel.op.compound,木粉を混ぜる
+resin_panel.op.cure,硬化させる
+resin_panel.op.milk,乳からカゼインを取る
+resin_panel.op.harden,カゼインをホルマリンで硬化させる
+resin_panel.op.solvent,溶剤に浸す
+resin_panel.op.heat,加熱して軟らかさを見る
+resin_panel.op.absorption,水に浸して吸水を測る
+resin_panel.op.strength,強さと比重を測る
+resin_panel.op.insulation,絶縁を測る
+resin_panel.op.measure,試験片を測る（吸水・強さ・表面抵抗）
+resin_panel.input.catalyst,触媒
+resin_panel.catalyst.none,なし
+resin_panel.catalyst.ammonia,アンモニア
+resin_panel.catalyst.acid,酸
+resin_panel.input.ratio,ホルマリンとフェノールの比 %s
+resin_panel.input.pressure,圧力
+resin_panel.pressure.normal,常圧
+resin_panel.pressure.raised,加圧（%s atm）
+resin_panel.input.filler,木粉 %s %%
+resin_panel.input.bath,ホルマリンの濃さ %s %%
+resin_panel.input.days,浸す日数 %d 日
+resin_panel.material.wood_broadleaf,木材（広葉樹）
+resin_panel.material.wood_conifer,木材（針葉樹）
+resin_panel.material.skim_milk,脱脂乳
+resin_panel.material.pyroligneous,木酢液
+resin_panel.material.wood_tar,木タール
+resin_panel.material.methanol,メタノール
+resin_panel.material.formalin,ホルマリン（約 40 %）
+resin_panel.material.formalin_20,ホルマリン（約 20 %）
+resin_panel.material.hexa,ヘキサ
+resin_panel.material.phenol,フェノール
+resin_panel.material.resol_a,初期の縮合物（A）
+resin_panel.material.resol_b,中間の樹脂（B）
+resin_panel.material.novolak,ノボラック
+resin_panel.material.cured_foamed,泡だらけの樹脂
+resin_panel.material.cured,硬化したフェノール樹脂
+resin_panel.material.cured_filled,木粉入りのフェノール樹脂
+resin_panel.material.dry_casein,乾燥カゼイン
+resin_panel.material.casein_plastic,硬化したカゼイン樹脂
+resin_panel.material.charcoal,木炭
+resin_panel.material.acetic_acid,酢酸
+resin_panel.look.viscous,琥珀色の粘い液
+resin_panel.look.brittle_solid,もろい固体
+resin_panel.look.elastic_b,弾力のある中間体
+resin_panel.look.foam,泡だらけで穴の多い塊
+resin_panel.look.plate,硬く光沢のある板
+resin_panel.look.milky,白い液
+resin_panel.look.curd,白い凝乳
+resin_panel.look.horn,角のような半透明の板
+resin_panel.look.charcoal,黒い炭
+resin_panel.look.pyroligneous,褐色の液
+resin_panel.look.tar,黒い粘い液
+resin_panel.solvent.dissolves,溶ける
+resin_panel.solvent.swells,膨れる
+resin_panel.solvent.insoluble,溶けない
+resin_panel.heat.melts,溶ける
+resin_panel.heat.softens,軟らかくなる
+resin_panel.heat.rigid,軟らかくならない
+resin_panel.reading.gravity,比重 %s
+resin_panel.reading.tensile,引張強さ %s MPa
+resin_panel.reading.absorption,24 時間の吸水 %s %%
+resin_panel.reading.resistance,表面抵抗 %s Ω
+resin_panel.refusal.catalyst,触媒が扱える範囲の外です。
+resin_panel.refusal.temperature,温度が扱える範囲の外です。
+resin_panel.refusal.pressure,圧力が扱える範囲の外です。
+resin_panel.refusal.ratio,比が扱える範囲の外です。
+resin_panel.refusal.kind,この試料は、この操作に使えません。
+resin_panel.refusal.unmeasured,この条件は、史料に測定がありません。
+resin_panel.refusal.busy,この容器は使用中です。
+resin_panel.refusal.short,材料が足りません。
+resin_panel.refusal.input,入力を確かめてください。
+resin_panel.note.toxic,フェノールとホルムアルデヒドは有毒です。
+resin_panel.note.density,木粉を入れない樹脂の比重は、史料に測定がありません。
+resin_panel.note.conifer,針葉樹の乾留の収率は、史料からの推算（暫定）です。
+resin_panel.note.casein,カゼインの硬化には、ホルマリンに長く浸す必要があります。
+resin_panel.method.distill,木の乾留
+resin_panel.method.oxidize,メタノールの酸化
+resin_panel.method.milk,カゼインの分離
+resin_panel.method.harden,カゼインの硬化
+resin_panel.method.solvent,溶剤の試験
+resin_panel.method.heat,加熱の試験
+resin_panel.method.absorption,吸水の試験
+resin_panel.method.strength,強さの測定
+resin_panel.method.insulation,絶縁の測定
+resin_panel.predict.gravity,予測する比重 %s
+resin_panel.predict.absorption,予測する吸水 %s %%
+resin_panel.predict.tensile,予測する引張強さ %s MPa
+resin_panel.target.gravity,比重
+resin_panel.target.absorption,吸水
+resin_panel.target.tensile,引張強さ
+saved_text.resin.condense_ammonia,樹脂の縮合（アンモニア）
+saved_text.resin.condense_acid,樹脂の縮合（酸）
+saved_text.resin.cure,樹脂の硬化（{temperature} ℃）
+saved_text.resin.prediction_gravity,予測する比重 {value}
+saved_text.resin.prediction_absorption,予測する吸水 {value} %
+saved_text.resin.prediction_tensile,予測する引張強さ {value} MPa
+works.name.wood_distillery,木材乾留所
+works.name.formalin_works,ホルマリン工場
+works.name.tar_phenol_works,タール酸の抽出所
+works.name.synthetic_phenol_works,合成フェノール工場
+works.name.phenolic_resin_works,フェノール樹脂工場
+works.name.casein_plastic_works,カゼイン樹脂工場
+works.resin.description.wood_distillery,木を乾留して、木炭・メタノール・酢酸・木タールをとります。
+works.resin.description.formalin_works,メタノールを空気で酸化して、ホルマリンをつくります。
+works.resin.description.tar_phenol_works,タールの中油からフェノールを取り出します。
+works.resin.description.synthetic_phenol_works,ベンゼンからフェノールを合成します。
+works.resin.description.phenolic_resin_works,フェノールとホルマリンから樹脂の成形品をつくります。
+works.resin.description.casein_plastic_works,乳のカゼインとホルマリンから樹脂の細工品をつくります。
+works.resin.rate.wood_distillery,1 日に乾留する木 %s t
+works.resin.rate.formalin_works,1 日に使うメタノール %s kg
+works.resin.rate.tar_phenol_works,1 日に処理する中油 %s kg
+works.resin.rate.synthetic_phenol_works,1 日に使うベンゼン %s kg
+works.resin.rate.phenolic_resin_works,1 日につくる樹脂 %s kg
+works.resin.rate.casein_plastic_works,1 日につくるカゼイン樹脂 %s kg
+works.resin.method,方法
+works.resin.method.resol,一段（レゾール）
+works.resin.method.novolak_hexa,二段（ノボラックとヘキサ）
+works.resin.filled,木粉を混ぜる
+works.resin.row.wood,木 %s t/日
+works.resin.row.charcoal,木炭 %s kg/日
+works.resin.row.methanol,メタノール %s kg/日
+works.resin.row.acetic_acid,酢酸 %s kg/日
+works.resin.row.wood_tar,木タール %s kg/日
+works.resin.row.formalin,ホルマリン %s kg/日
+works.resin.row.middle_oil,中油 %s kg/日
+works.resin.row.benzene,ベンゼン %s kg/日
+works.resin.row.phenol,フェノール %s kg/日
+works.resin.row.phenolic_resin,熱硬化性樹脂の製品 %s kg/日
+works.resin.row.skim_milk,脱脂乳 %s kg/日
+works.resin.row.casein_plastic,カゼイン樹脂の製品 %s kg/日
+works.resin.row.sulfuric_acid,硫酸 %s kg/日
+works.resin.row.soda_ash,ソーダ灰 %s kg/日
+works.resin.row.caustic_soda,苛性ソーダ %s kg/日
+works.resin.row.slaked_lime,消石灰 %s kg/日
+works.resin.row.coal,石炭 %s t/日
+works.resin.row.water,水 %s t/日
+works.resin.row.merchant_silver,商人の薬品代 %s 銀/日
+works.resin.row.slaked_lime_name,消石灰
+works.resin.material.light_oil,軽油（ベンゼン）
+works.resin.reason.no_methanol,倉庫にメタノールがないため、止まっています。
+works.resin.reason.no_middle_oil,倉庫に中油がないため、止まっています。
+works.resin.reason.no_light_oil,倉庫に軽油（ベンゼン）がないため、止まっています。
+works.resin.reason.no_phenol,倉庫にフェノールがないため、止まっています。
+works.resin.reason.no_formalin,倉庫にホルマリンがないため、止まっています。
+works.resin.reason.no_skim_milk,脱脂乳が届かないため、止まっています。
+works.resin.reduced_reagent_road,商人の薬品を運ぶ道がないため、つくる量が減っています。
+works.resin.error.rate,量が扱える範囲の外です。
+works.resin.error.method,この方法は、この工場では選べません。
+works.resin.error.no_phenolic_resin,倉庫に熱硬化性樹脂の製品がありません。
+works.resin.error.no_casein_plastic,倉庫にカゼイン樹脂の製品がありません。
+works.item.methanol,メタノール
+works.item.acetic_acid,酢酸
+works.item.wood_tar,木タール
+works.item.formalin,ホルマリン
+works.item.phenol,フェノール
+works.item.phenolic_resin,熱硬化性樹脂の製品
+works.item.casein_plastic,カゼイン樹脂の製品
+regional_inventory.phenolic_resin_market.incumbents_title,在来の生産者（熱硬化性樹脂の製品）
+regional_inventory.phenolic_resin_market.note_incumbents,在来の品は、角・磁器・硬いゴムの細工です。
+regional_inventory.casein_plastic_market.incumbents_title,在来の生産者（カゼイン樹脂の製品）
+regional_inventory.casein_plastic_market.note_incumbents,在来の品は、角・貝・骨の細工です。
+regional_inventory.milk.title,乳の注文
+regional_inventory.milk.order,1 日の注文 %s kg
+regional_inventory.milk.price,値段 %s 銀/kg
+regional_inventory.milk.cap,1 日の上限 %s kg
+regional_inventory.milk.today,今日買える量 %s kg
+regional_inventory.milk.climate,気候：%s
+regional_inventory.milk.climate_hyper_arid,極乾燥
+regional_inventory.milk.climate_arid,乾燥
+regional_inventory.milk.climate_semi_arid,半乾燥
+regional_inventory.milk.climate_dry_subhumid,乾いた半湿潤
+regional_inventory.milk.climate_humid,湿潤
+regional_inventory.milk.result_bought,買えました（%s kg）。
+regional_inventory.milk.result_short,供給が足りず、%s kg だけ買えました。
+regional_inventory.milk.result_funds,資金が足りず、買えませんでした。
+location_study.build_controls.resin_methanol,メタノール（木材乾留所）
+location_study.build_controls.resin_phenol,フェノール（合成）
+location_study.build_controls.resin_casein,カゼイン樹脂の製品
+location_study.build_details.resin_button_methanol,この場所に木材乾留所を建てる
+location_study.build_details.resin_button_phenol,この場所に合成フェノール工場を建てる
+location_study.build_details.resin_button_casein,この場所にカゼイン樹脂工場を建てる
+location_study.resin.per_t_methanol,メタノール 1 t あたり
+location_study.resin.per_t_phenol,フェノール 1 t あたり
+location_study.resin.per_t_casein,カゼイン樹脂 1 t あたり
+location_study.resin.unestimated_coal,メタノールの費用は、燃料の石炭を調べるまで見積もれません。
+location_study.resin.unestimated_wood,メタノールの費用は、木を調べるまで見積もれません。
+location_study.resin.unestimated_tar,フェノールの費用は、同じ地域にタール蒸留所がないため見積もれません。
+location_study.resin.unestimated_formalin,カゼイン樹脂の費用は、同じ地域にホルマリン工場がないため見積もれません。
+location_study.resin.unestimated_milk,カゼイン樹脂の費用は、乳の供給がないため見積もれません。
+location_study.build_ui.notice_resin_methanol,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ メタノール 1 t あたり
+location_study.build_ui.notice_resin_phenol,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ フェノール 1 t あたり
+location_study.build_ui.notice_resin_casein,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ カゼイン樹脂 1 t あたり
