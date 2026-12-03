@@ -131,6 +131,15 @@ pub struct WetTank {
     pub aerated: bool,
     /// Hydrogen was bubbling at the end of the last run.
     pub bubbling: bool,
+    /// Largest charge the tank takes, kg (the bench's [validity] limit, or a
+    /// plant's tank: MET2a-2).
+    #[serde(default = "bench_limit_kg")]
+    pub limit_kg: f64,
+}
+
+/// The bench tank's largest charge, kg ([validity] of the parameters).
+fn bench_limit_kg() -> f64 {
+    params().map_or(f64::INFINITY, |p| p.validity.max_tank_kg)
 }
 
 /// What a separation gives.
@@ -252,7 +261,22 @@ impl WetTank {
         temperature_k: f64,
         elements: &ElementTable,
     ) -> Result<Self, Error> {
+        Self::with_limit(solids, liquids, temperature_k, elements, bench_limit_kg())
+    }
+
+    /// `new` for a plant's tank: the same model, with the charge limit
+    /// `limit_kg` instead of the bench's [validity] (MET2a-2).
+    pub fn with_limit(
+        solids: &[Lot],
+        liquids: &[Lot],
+        temperature_k: f64,
+        elements: &ElementTable,
+        limit_kg: f64,
+    ) -> Result<Self, Error> {
         let p = params()?;
+        if !(limit_kg.is_finite() && limit_kg > 0.0) {
+            return Err(Error::Input("tank limit must be positive"));
+        }
         check_temperature(temperature_k)?;
         if temperature_k < p.validity.minimum_k || temperature_k > p.validity.maximum_k {
             return Err(Error::Range("tank temperature outside the model's range"));
@@ -269,6 +293,7 @@ impl WetTank {
             elapsed_s: 0.0,
             aerated: false,
             bubbling: false,
+            limit_kg,
         };
         for lot in solids.iter().chain(liquids) {
             tank.absorb(lot, elements)?;
@@ -282,7 +307,6 @@ impl WetTank {
     /// Put a lot into the tank: solids take the grind or form of their
     /// material, liquids join the liquor.
     pub fn absorb(&mut self, lot: &Lot, elements: &ElementTable) -> Result<(), Error> {
-        let p = params()?;
         lot.validate(elements)?;
         let inv = Inv::from_lot(lot)?;
         let kg = |sp: Sp| sp.kg_per_mol(elements);
@@ -326,7 +350,7 @@ impl WetTank {
         }
         let m = Masses::new(elements)?;
         let total = m.mass(&next.solids) + m.mass(&next.liquor);
-        if total > p.validity.max_tank_kg {
+        if total > self.limit_kg {
             return Err(Error::Range("the tank cannot hold that much"));
         }
         *self = next;

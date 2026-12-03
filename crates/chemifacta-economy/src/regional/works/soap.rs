@@ -1431,6 +1431,7 @@ impl RegionalIndustry {
                 furnace: None,
                 kiln: None,
                 superphosphate: None,
+                wet_copper: None,
                 ammonium_sulfate: None,
                 soap: Some(soap_rec),
                 power: None,

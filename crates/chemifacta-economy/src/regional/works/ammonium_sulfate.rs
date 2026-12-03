@@ -744,6 +744,7 @@ impl RegionalIndustry {
                 furnace: None,
                 kiln: None,
                 superphosphate: None,
+                wet_copper: None,
                 ammonium_sulfate: Some(AmmoniumSulfateRecord {
                     fuel: state.fuel,
                     liquor_kg: liquor_taken_kg,
