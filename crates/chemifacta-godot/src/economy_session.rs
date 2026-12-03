@@ -25,6 +25,7 @@ pub(crate) mod ammonia_works;
 pub(crate) mod background;
 pub(crate) mod dyestuff_works;
 pub(crate) mod electro_works;
+pub(crate) mod explosives;
 pub(crate) mod limestone;
 pub(crate) mod mines;
 pub(crate) mod nitric_works;
@@ -3232,6 +3233,7 @@ mod tests {
                 FactoryReason::IntakeSalted { .. } => "intake_salted",
                 FactoryReason::OperatingFunds => "operating_funds",
                 FactoryReason::NoWarehouseAmmonia => "no_warehouse_ammonia",
+                FactoryReason::Damaged => "damaged",
                 FactoryReason::Missing { .. } => "missing",
             })
             .collect();

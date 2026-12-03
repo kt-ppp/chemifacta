@@ -699,6 +699,19 @@ func _draw_works_mark(center: Vector2, kind: String) -> void:
 		draw_polyline(star, Color("11151B"), 4.5, true)
 		draw_polyline(star, ACCENT, 1.6, true)
 		return
+	if kind == "powder_magazine":
+		# ACID2e: ★ powder magazine (filled 5-point star matching power_house's ☆).
+		var outer := PackedVector2Array()
+		var inner := PackedVector2Array()
+		for index in range(10):
+			var angle := -PI / 2.0 + PI * index / 5.0
+			var r_in := 7.8 if index % 2 == 0 else 3.4
+			var r_out := 9.5 if index % 2 == 0 else 4.3
+			inner.append(center + Vector2.from_angle(angle) * r_in)
+			outer.append(center + Vector2.from_angle(angle) * r_out)
+		draw_colored_polygon(outer, Color("11151B"))
+		draw_colored_polygon(inner, ACCENT)
+		return
 	if kind == "ammonia_works":
 		# HP1d, TXT2: ◩ ammonia synthesis works (a square with its upper-left
 		# half filled; it was a hexagon, which the bundled fonts lack).

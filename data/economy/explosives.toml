@@ -1,0 +1,79 @@
+# ACID2e (docs/design/acid2-acids-fertilizer.md, docs/process/ACID2e.md):
+# commercial industrial explosives storage, mine blasting use, refinery
+# stock fire safeguards, and deterministic daily accident model.
+# No manufacturing methods, formulations, or explosive power values.
+schema_version = 1
+classification = "provisional"
+source = "UK Explosives Act 1875 (38 & 39 Vict. c. 17) & SI 1984/510; American Table of Distances (1910-1914 IME, 27 CFR 555.218); H. W. Hughes, Text-Book of Coal-Mining (1893) pp.89-90; C. Pamely, Colliery Manager's Handbook (1904) pp.39,75-81; US 1900 Census Vol.10 Pt.5 pp.592-596 (commercial values); B. Redwood, Treatise on Petroleum 3rd ed. Vol.2 (1913) pp.149-190"
+limitations = "Commercial lots only; no manufacture or formulations. Daily accident frequencies are provisional game values not calibrated as real-world risk predictions. Accident spread uses statutory distance bands, not blast physics."
+
+[trade]
+# US 1900 Census wholesale values converted at gold parity ($1 = 164.39 silver):
+# black blasting powder $0.08753/kg -> 14.4 silver/kg; dynamite $0.2118/kg -> 34.8 silver/kg.
+black_powder_silver_per_kg = 14.4
+dynamite_silver_per_kg = 34.8
+max_order_grams_per_day = 500_000_000
+
+[magazine]
+small_capacity_kg = 500.0
+standard_capacity_kg = 2_000.0
+large_capacity_kg = 10_000.0
+# EA75 First Sched. Part 2 & ATD mapped to 250 m region grid:
+min_city_distance_m = 1_500
+min_facility_distance_m = 250
+min_facility_distance_mounded_m = 125
+min_magazine_distance_m = 100
+min_magazine_distance_mounded_m = 50
+# EA75 s.17(5) & First Sched. Part 2(2): > 500 kg needs masonry or lightning conductor.
+require_safeguard_above_kg = 500.0
+# Provisional construction & safeguard costs:
+construction_silver_per_t = 10_000
+masonry_multiplier = 1.5
+lightning_conductor_silver = 1_000
+earth_mound_silver = 3_000
+crew_small = 1
+crew_standard = 1
+crew_large = 2
+
+[refinery_safeguards]
+bund_silver = 5_000
+lightning_conductor_silver = 1_500
+
+[mining]
+# Black powder: 1 lb/long ton underground (0.45 kg/t), quarry bench 0.20 kg/t.
+black_powder_kg_per_t_underground = 0.45
+black_powder_kg_per_t_open = 0.20
+# Dynamite [provisional]:
+dynamite_kg_per_t_underground = 0.20
+dynamite_kg_per_t_open = 0.15
+# Output per person-day multipliers:
+# Hughes 1893 pp.89-90 Podmore Hall trial: 14.26 / 10.64 = 1.340.
+black_powder_multiplier = 1.34
+dynamite_coal_multiplier = 1.34
+dynamite_hard_rock_multiplier = 1.60
+
+[accidents]
+# Provisional daily baseline (not calibrated to real-world frequencies):
+magazine_base_daily_probability = 0.0001
+mine_base_daily_probability = 0.0001
+refinery_base_daily_probability = 0.0001
+refinery_reference_stock_kg = 50_000.0
+refinery_naphtha_weight = 3.0
+refinery_max_stock_factor = 5.0
+
+# Safeguard risk factors:
+masonry_prob_factor = 0.5
+lightning_prob_factor = 0.5
+mound_prob_factor = 0.7
+separate_prob_factor = 0.6
+
+# Repair cost fractions of construction_silver:
+minor_repair_fraction = 0.15
+major_repair_fraction = 0.40
+
+# Statutory distance bands for spread (metres; halved when mounded):
+band_small_m = 250
+band_standard_m = 500
+band_large_m = 1_000
+refinery_unbunded_spread_m = 500
+city_compensation_base_silver = 2_000

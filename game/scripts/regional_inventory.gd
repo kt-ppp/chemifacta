@@ -249,6 +249,10 @@ func refresh() -> void:
 			factory_details.add_child(View.label(tr("regional_inventory.refresh.label_8") + ContactorPicker.design_text(conditions.absorber.get("contactor")), "NoteLabel", true))
 		if factory.get("operating_cost_per_day") != null:
 			factory_details.add_child(View.label(tr("regional_inventory.refresh.label_9") % Bar.money(int(factory.get("operating_cost_per_day", 0))), "MonoLabel", true))
+		if factory.get("damaged") != null and factory.get("repair_silver") != null:
+			var r_silver := int(factory.repair_silver)
+			var r_btn := View.button(factory_details, tr("works.repair.button") % Bar.grouped(str(r_silver)), confirm_repair_factory.bind(id, r_silver))
+			r_btn.name = "FactoryRepair_%d" % id
 	# MET1d-1: the logging camps, charcoal kilns and coke ovens of the region.
 	var works_read: Dictionary = SandboxWorkspace.session.call("works_in", RegionWorkspace.session, shown_region()) if SandboxWorkspace.active and SandboxWorkspace.session != null else {}
 	if not works_read.get("ok", false): works_read = {}
@@ -399,6 +403,7 @@ func refresh() -> void:
 	# HP1e-2: the nitric acid market once it runs, and the nitre order.
 	nitric_market_rows(state)
 	nitre_purchase_rows(works_read)
+	explosive_purchase_rows(works_read)
 	var receipt: Variant = _latest_sale(false)
 	if receipt is Dictionary and JSON.stringify(receipt) != _market_receipt:
 		_market_receipt = JSON.stringify(receipt)
@@ -543,6 +548,93 @@ func nitre_purchase_rows(works_read: Dictionary) -> void:
 	warehouse_rows.add_child(row)
 	var button := View.button(warehouse_rows, tr("works.feed.configure_button"), configure_nitre_order.bind(order))
 	button.name = "NitreFeedConfigure"
+
+
+## ACID2e: city-merchant explosive orders (black powder & dynamite).
+func explosive_purchase_rows(works_read: Dictionary) -> void:
+	var orders: Variant = works_read.get("explosive_orders")
+	if not orders is Dictionary: return
+	var has_mag := (works_read.get("works", []) as Array).any(func(w: Dictionary): return str(w.get("kind", "")) == "powder_magazine")
+	for kind: String in ["black_powder", "dynamite"]:
+		var order: Variant = (orders as Dictionary).get(kind)
+		if not order is Dictionary: continue
+		var o: Dictionary = order
+		if not has_mag and float(o.get("kg_per_day", 0.0)) <= 0.0: continue
+		var row_name := "ExplosiveOrderRow_%s" % kind
+		if warehouse_rows.find_child(row_name, false, false) != null: continue
+		var label_key := "works.feed.black_powder_row" if kind == "black_powder" else "works.feed.dynamite_row"
+		var row := View.label(tr(label_key), "MonoLabel", true)
+		row.name = row_name
+		warehouse_rows.add_child(row)
+		if bool(o.get("stopped_full", false)):
+			var stopped := View.label(tr("works.feed.stopped_full"), "WarningLabel", true)
+			stopped.name = "ExplosiveOrderFull_%s" % kind
+			warehouse_rows.add_child(stopped)
+		var btn := View.button(warehouse_rows, tr("works.feed.configure_button"), configure_explosive_order.bind(kind, o))
+		btn.name = "ExplosiveOrderConfigure_%s" % kind
+
+
+func configure_explosive_order(kind: String, order: Dictionary) -> ConfirmationDialog:
+	var item_label := WorksPanel.item_name(kind)
+	var city := RegionWorkspace.city_name(shown_region())
+	var dialog := ConfirmationDialog.new()
+	dialog.name = "ExplosiveOrderDialog_%s" % kind
+	dialog.title = tr("works.feed.dialog_title") % [item_label, city]
+	dialog.max_size = Vector2i(760, 480)
+	var content := VBoxContainer.new()
+	content.name = "ExplosiveOrderContent"
+	content.add_theme_constant_override("separation", 8)
+	dialog.add_child(content)
+	var rate := WorksPanel.value_row(content, "works.feed.rate_label", "ExplosiveOrderRate", "%s", 0.0, float(order.get("max_kg", 10000.0)) / 1000.0, 0.01)
+	rate.value = float(order.get("kg_per_day", 0.0)) / 1000.0
+	var stop_note := View.label(tr("works.feed.stop_note"), "MutedLabel", true)
+	content.add_child(stop_note)
+	var price := View.label(tr("works.feed.price_line") % export_price_text(float(order.get("price_per_kg", 0.0))), "MonoLabel", true)
+	content.add_child(price)
+	var free := View.label(tr("works.powder_magazine.free") % Bar.mass_number(float(order.get("free_kg", 0.0))), "MonoLabel", true)
+	content.add_child(free)
+	dialog.get_ok_button().text = tr("works.feed.confirm_button")
+	dialog.get_cancel_button().text = tr("mine.panel.cancel")
+	View.style_dialog(dialog, preload("res://themes/instrument.tres"))
+	var reg := shown_region()
+	dialog.confirmed.connect(func():
+		var kg := rate.value * 1000.0
+		var done: Dictionary = SandboxWorkspace.session.call("set_explosive_order_in", RegionWorkspace.session, reg, kind, kg)
+		if done.get("ok", false):
+			status.text = (tr("works.feed.notice_stopped") % item_label) if kg <= 0.0 else (tr("works.feed.notice_set") % [item_label, WorksPanel.tonnes(rate.value)])
+		else:
+			status.text = tr("works.repair.funds") if str(done.get("error", {}).get("code", "")) == "funds" else WorksPanel.error_text(done)
+		SandboxWorkspace.changed.emit()
+		dialog.queue_free())
+	dialog.canceled.connect(dialog.queue_free)
+	add_child(dialog)
+	dialog.popup_centered(Vector2i(520, 280))
+	return dialog
+
+
+func confirm_repair_factory(id: int, silver: int) -> ConfirmationDialog:
+	var dialog := ConfirmationDialog.new()
+	dialog.name = "FactoryRepairConfirmation"
+	dialog.title = tr("works.repair.button") % Bar.grouped(str(silver))
+	dialog.dialog_autowrap = true
+	dialog.max_size = Vector2i(760, 480)
+	dialog.dialog_text = tr("works.repair.confirm") % Bar.grouped(str(silver))
+	dialog.get_ok_button().text = tr("works.repair.button") % Bar.grouped(str(silver))
+	dialog.get_cancel_button().text = tr("mine.panel.cancel")
+	View.style_dialog(dialog, preload("res://themes/instrument.tres"))
+	var reg := shown_region()
+	dialog.confirmed.connect(func():
+		var done: Dictionary = SandboxWorkspace.session.call("repair_factory_in", RegionWorkspace.session, reg, id)
+		if done.get("ok", false):
+			status.text = tr("works.repair.result") % Bar.grouped(str(int(done.get("silver", silver))))
+		else:
+			status.text = tr("works.repair.funds") if str(done.get("error", {}).get("code", "")) == "funds" else WorksPanel.error_text(done)
+		SandboxWorkspace.changed.emit()
+		dialog.queue_free())
+	dialog.canceled.connect(dialog.queue_free)
+	add_child(dialog)
+	dialog.popup_centered(Vector2i(520, 160))
+	return dialog
 
 
 ## HP1e-2: the nitre order's window (daily tonnes; 0 stops).
@@ -1375,7 +1467,7 @@ func _configure_feedstock(
 		if done.get("ok", false):
 			status.text = (tr("works.feed.notice_stopped") % item_label) if rate.value <= 0.0 else (tr("works.feed.notice_set") % [item_label, WorksPanel.tonnes(rate.value)])
 		else:
-			status.text = WorksPanel.error_text(done)
+			status.text = tr("works.repair.funds") if str(done.get("error", {}).get("code", "")) == "funds" else WorksPanel.error_text(done)
 		SandboxWorkspace.changed.emit()
 		dialog.queue_free())
 	dialog.canceled.connect(dialog.queue_free)
@@ -1535,6 +1627,8 @@ static func reason_text(reason: Dictionary, factory: Dictionary) -> String:
 	# HP1e-2: a lead chamber on ammonia without it in the warehouse.
 	if kind == "no_warehouse_ammonia":
 		return str(TranslationServer.translate("works.reason.no_liquid_ammonia"))
+	if kind == "damaged":
+		return str(TranslationServer.translate("works.reason.damaged"))
 	if kind == "intake_salted":
 		return str(TranslationServer.translate("factory_operation.reason.intake_salted"))
 	if kind == "missing":

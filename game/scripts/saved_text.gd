@@ -496,6 +496,11 @@ const LEDGER_EXACT := {
 	# POLY1e: the rubber works' ledger names.
 	"生ゴム（洗う前）": "works.item.crude_rubber",
 	"布と配合剤": "saved_text.ledger.rubber_materials",
+	# ACID2e: commercial explosives, repair, and compensation.
+	"黒色火薬": "works.item.black_powder",
+	"ダイナマイト": "works.item.dynamite",
+	"修理": "saved_text.ledger.repair",
+	"事故の補償": "saved_text.ledger.compensation",
 }
 
 ## Clients of the founding region's orders (generated, data/economy/orders.toml

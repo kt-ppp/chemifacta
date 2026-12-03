@@ -59,9 +59,9 @@ pub fn physical_cargo(cargo: &str) -> &str {
         // whose names also begin "crude_").
         "crude_anthracene" => "coal",
         crude if chemifacta_economy::regional::works::crude_item_parts(crude).is_some() => "water",
-        // POLY1e: crude rubber, rubber goods and ebonite in sacks too.
+        // POLY1e & ACID2e: packaged solid goods & commercial explosives in cases/sacks.
         "soap" | "quicklime" | "bleaching_powder" | "slaked_lime" | "paraffin_wax"
-        | "crude_rubber" | "rubber_goods" | "ebonite" => "soda_ash",
+        | "crude_rubber" | "rubber_goods" | "ebonite" | "black_powder" | "dynamite" => "soda_ash",
         other => other,
     }
 }

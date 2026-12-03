@@ -50,6 +50,11 @@ pub const LEDGER_SOAP_WORKS: &str = "石けん工場";
 pub const LEDGER_CRUDE_RUBBER: &str = "生ゴム（洗う前）";
 pub const LEDGER_SULFUR: &str = "硫黄";
 pub const LEDGER_RUBBER_MATERIALS: &str = "布と配合剤";
+/// ACID2e: commercial explosives, repairs, and accident compensation.
+pub const LEDGER_BLACK_POWDER: &str = "黒色火薬";
+pub const LEDGER_DYNAMITE: &str = "ダイナマイト";
+pub const LEDGER_REPAIR: &str = "修理";
+pub const LEDGER_COMPENSATION: &str = "事故の補償";
 
 /// Ledger description of a loan's borrowing and repayments.
 pub(crate) fn loan_name(kind: crate::loan::LoanKind) -> &'static str {

@@ -143,10 +143,39 @@ impl MineSettings {
     /// The crew of a mine digging `ore_grams_per_day`: whole persons, at
     /// least one.
     pub fn crew(&self, mineral: Mineral, ore_grams_per_day: u64) -> Result<u64> {
+        self.crew_with_explosive(mineral, ore_grams_per_day, super::works::explosives::ExplosiveChoice::None)
+    }
+    /// ACID2e: crew with optional blasting explosive multiplier.
+    pub fn crew_with_explosive(
+        &self,
+        mineral: Mineral,
+        ore_grams_per_day: u64,
+        explosive: super::works::explosives::ExplosiveChoice,
+    ) -> Result<u64> {
         let tonnes = ore_grams_per_day as f64 / 1e6;
-        let crew = (tonnes / self.t_per_person_day(mineral)).ceil().max(1.0);
+        let mult = if explosive.is_none() {
+            1.0
+        } else {
+            super::works::explosives::ExplosivesSettings::bundled()?
+                .productivity_multiplier(explosive, mineral)
+        };
+        let rate = self.t_per_person_day(mineral) * mult;
+        let crew = (tonnes / rate).ceil().max(1.0);
         ensure(crew.is_finite() && crew < 1e12, "mine crew overflow")?;
         Ok(crew as u64)
+    }
+    /// ACID2e: maximum ore rate with optional blasting explosive multiplier.
+    pub fn max_ore_grams_with_explosive(
+        &self,
+        mineral: Mineral,
+        explosive: super::works::explosives::ExplosiveChoice,
+    ) -> Result<u64> {
+        if explosive.is_none() {
+            return Ok(self.max_ore_grams_per_day);
+        }
+        let mult = super::works::explosives::ExplosivesSettings::bundled()?
+            .productivity_multiplier(explosive, mineral);
+        Ok((self.max_ore_grams_per_day as f64 * mult).round() as u64)
     }
     /// Construction cost: the surface plant per tonne of ore a day, and for
     /// an underground mine a pair of shafts down to the deposit.
@@ -500,6 +529,8 @@ pub enum MineReason {
     FreightCapacity,
     /// No open road between the mine and the warehouse today.
     NoRoute,
+    /// ACID2e: stopped because of accident damage.
+    Damaged,
 }
 impl MineReason {
     pub fn code(self) -> &'static str {
@@ -508,6 +539,7 @@ impl MineReason {
             Self::OperatingFunds => "operating_funds",
             Self::FreightCapacity => "freight_capacity",
             Self::NoRoute => "no_route",
+            Self::Damaged => "damaged",
         }
     }
 }
@@ -560,6 +592,15 @@ pub struct Mine {
     /// MET1b-2: separated principal component (MINE1) or whole-ore lots.
     #[serde(default, skip_serializing_if = "MineOutput::is_separated")]
     pub output: MineOutput,
+    /// ACID2e: blasting explosive selected for this mine (None keeps old behaviour).
+    #[serde(default, skip_serializing_if = "super::works::explosives::ExplosiveChoice::is_none")]
+    pub explosive: super::works::explosives::ExplosiveChoice,
+    /// ACID2e: true when blasting explosive was chosen but magazines had none today.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub missing_explosive: bool,
+    /// ACID2e: damaged by an accident and awaiting repair.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub damaged: Option<super::works::explosives::DamageLevel>,
 }
 impl Mine {
     pub fn material(&self) -> Result<Material> {
@@ -655,11 +696,13 @@ impl MineQuote {
     }
 }
 /// What a mine did on a day (report only; never saved).
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct MineDay {
     pub status: MineStatus,
     pub ore_grams: u64,
     pub wages_paid: bool,
+    /// ACID2e: kg of blasting explosive actually used today.
+    pub explosive_kg: f64,
 }
 
 pub(super) fn refusal(r: MineRefusal) -> RegionalError {
@@ -928,6 +971,9 @@ impl RegionalIndustry {
                 } else {
                     MineOutput::Separated
                 },
+                explosive: super::works::explosives::ExplosiveChoice::None,
+                missing_explosive: false,
+                damaged: None,
             },
         );
         next.validate(region)?;
@@ -955,13 +1001,14 @@ impl RegionalIndustry {
     /// the new rate.
     pub fn set_mine_rate(&mut self, id: u64, ore_grams_per_day: u64) -> Result<u64> {
         let settings = MineSettings::bundled()?;
-        if ore_grams_per_day == 0 || ore_grams_per_day > settings.max_ore_grams_per_day {
-            return Err(refusal(MineRefusal::InvalidRate));
-        }
         let today = self.day + 1;
         let days = OperationSettings::bundled()?.crew_reassembly_days;
         let mine = self.mine_mut(id)?;
-        let crew = settings.crew(mine.mineral, ore_grams_per_day)?;
+        let max_rate = settings.max_ore_grams_with_explosive(mine.mineral, mine.explosive)?;
+        if ore_grams_per_day == 0 || ore_grams_per_day > max_rate {
+            return Err(refusal(MineRefusal::InvalidRate));
+        }
+        let crew = settings.crew_with_explosive(mine.mineral, ore_grams_per_day, mine.explosive)?;
         let from_day = today + days;
         if ore_grams_per_day == mine.ore_grams_per_day {
             mine.rate_change = None;
@@ -973,6 +1020,33 @@ impl RegionalIndustry {
             from_day,
         });
         Ok(from_day)
+    }
+    /// ACID2e: select blasting explosive for a mine (None restores baseline behaviour).
+    pub fn set_mine_explosive(
+        &mut self,
+        id: u64,
+        choice: super::works::explosives::ExplosiveChoice,
+    ) -> Result<()> {
+        let settings = MineSettings::bundled()?;
+        let mine = self.mine_mut(id)?;
+        mine.explosive = choice;
+        let max_rate = settings.max_ore_grams_with_explosive(mine.mineral, choice)?;
+        if mine.ore_grams_per_day > max_rate {
+            mine.ore_grams_per_day = max_rate;
+        }
+        mine.crew_count =
+            settings.crew_with_explosive(mine.mineral, mine.ore_grams_per_day, choice)?;
+        if let Some(change) = &mut mine.rate_change {
+            if change.ore_grams_per_day > max_rate {
+                change.ore_grams_per_day = max_rate;
+            }
+            change.crew_count =
+                settings.crew_with_explosive(mine.mineral, change.ore_grams_per_day, choice)?;
+        }
+        if choice.is_none() {
+            mine.missing_explosive = false;
+        }
+        Ok(())
     }
     /// MET1b-2: choose whether the mine separates its ore (MINE1) or keeps
     /// whole-ore lots at its yard. Applies from the next day's digging.
@@ -1224,9 +1298,15 @@ impl RegionalIndustry {
                 status: MineStatus::Paused,
                 ore_grams: 0,
                 wages_paid: false,
+                explosive_kg: 0.0,
             };
             if !mine.enabled {
                 mine.reason = None;
+                mine.missing_explosive = false;
+            } else if mine.damaged.is_some() {
+                mine.reason = Some(MineReason::Damaged);
+                mine.missing_explosive = false;
+                day.status = MineStatus::Stopped(MineReason::Damaged);
             } else if reassembling {
                 // OPS1: a reassembling crew draws its wages when covered.
                 mine.reason = None;
@@ -1240,9 +1320,42 @@ impl RegionalIndustry {
                     day.status = MineStatus::Stopped(MineReason::OperatingFunds);
                 }
             } else {
-                match self.dig(region, &mine, warehouse, closed)? {
+                let mut ex_plan: Option<(
+                    super::works::explosives::ExplosiveKind,
+                    Vec<(u64, f64)>,
+                    u64,
+                )> = None;
+                let mut grams_cap = None;
+                if let Some(ex_kind) = mine.explosive.kind() {
+                    let deposit = region
+                        .truth()
+                        .deposits()
+                        .iter()
+                        .find(|d| d.id == mine.deposit)
+                        .ok_or_else(|| error("mine deposit missing"))?;
+                    let remaining = deposit.remaining()?.0;
+                    let target_grams = mine.ore_grams_per_day.min(remaining);
+                    if remaining > 0 && target_grams > 0 {
+                        let ex_s = super::works::explosives::ExplosivesSettings::bundled()?;
+                        let kg_per_t = ex_s.blasting_kg_per_t(mine.explosive, mine.method);
+                        let need_kg = (target_grams as f64 / 1e6) * kg_per_t;
+                        if let Some((parts, haul_silver)) =
+                            self.plan_mine_explosive(region, mine.position, ex_kind, need_kg)?
+                        {
+                            ex_plan = Some((ex_kind, parts, haul_silver));
+                        } else {
+                            let base_grams = (mine.crew_count as f64
+                                * settings.t_per_person_day(mine.mineral)
+                                * 1e6)
+                                .round() as u64;
+                            grams_cap = Some(base_grams.max(1));
+                        }
+                    }
+                }
+                match self.dig(region, &mine, grams_cap, warehouse, closed)? {
                     Err(reason) => {
                         mine.reason = Some(reason);
+                        mine.missing_explosive = false;
                         day.status = MineStatus::Stopped(reason);
                     }
                     Ok(dug) => {
@@ -1253,12 +1366,15 @@ impl RegionalIndustry {
                         let disposal = charge_value(
                             mass(&dug.residue)? as f64 / 1e9 * costs.solid_waste_per_kg,
                         )?;
+                        let ex_haul = ex_plan.as_ref().map_or(0, |p| p.2);
                         let total = wages
                             .saturating_add(power)
                             .saturating_add(disposal)
-                            .saturating_add(dug.freight);
+                            .saturating_add(dug.freight)
+                            .saturating_add(ex_haul);
                         if total > *funds {
                             mine.reason = Some(MineReason::OperatingFunds);
+                            mine.missing_explosive = false;
                             day.status = MineStatus::Stopped(MineReason::OperatingFunds);
                         } else {
                             *funds -= total;
@@ -1273,7 +1389,7 @@ impl RegionalIndustry {
                                 ),
                                 (
                                     LedgerCategory::Transport,
-                                    dug.freight,
+                                    dug.freight.saturating_add(ex_haul),
                                     crate::saved::LEDGER_TRANSPORT,
                                 ),
                                 (
@@ -1285,6 +1401,19 @@ impl RegionalIndustry {
                                 if value > 0 {
                                     charges.push((category, value, text.into()));
                                 }
+                            }
+                            if let Some((ex_kind, parts, _)) = ex_plan {
+                                let taken_kg = self.take_mine_explosive(
+                                    mine.id,
+                                    mine.position,
+                                    ex_kind,
+                                    &parts,
+                                    next_day,
+                                )?;
+                                day.explosive_kg = taken_kg;
+                                mine.missing_explosive = false;
+                            } else {
+                                mine.missing_explosive = !mine.explosive.is_none();
                             }
                             day.ore_grams = dug.ore_grams;
                             self.commit_dig(region, &mut mine, dug, next_day, emissions)?;
@@ -1307,6 +1436,7 @@ impl RegionalIndustry {
         &self,
         region: &Region,
         mine: &Mine,
+        grams_cap: Option<u64>,
         warehouse: NodeId,
         closed: &std::collections::BTreeSet<chemifacta_logistics::LinkId>,
     ) -> Result<std::result::Result<Dug, MineReason>> {
@@ -1321,7 +1451,10 @@ impl RegionalIndustry {
         if deposit.stock.amount(substance).0 == 0 || remaining == 0 {
             return Ok(Err(MineReason::Exhausted));
         }
-        let grams = mine.ore_grams_per_day.min(remaining);
+        let target = grams_cap
+            .map_or(mine.ore_grams_per_day, |c| mine.ore_grams_per_day.min(c))
+            .max(1);
+        let grams = target.min(remaining);
         let mut world = region.clone();
         let ore = world.extract_ore(mine.deposit, Grams(grams))?;
         let raw = world_stock(&ore, Phase::Solid)?;
@@ -1580,13 +1713,22 @@ impl RegionalIndustry {
                     && (mineral_material(m.mineral).is_some()
                         || (lots_only(m.mineral) && m.output == MineOutput::Lots))
                     && m.ore_grams_per_day > 0
-                    && m.ore_grams_per_day <= settings.max_ore_grams_per_day
-                    && m.crew_count == settings.crew(m.mineral, m.ore_grams_per_day)?
+                    && m.ore_grams_per_day
+                        <= settings.max_ore_grams_with_explosive(m.mineral, m.explosive)?
+                    && m.crew_count
+                        == settings.crew_with_explosive(
+                            m.mineral,
+                            m.ore_grams_per_day,
+                            m.explosive,
+                        )?
                     && m.rate_change.is_none_or(|c| {
+                        let max_r = settings
+                            .max_ore_grams_with_explosive(m.mineral, m.explosive)
+                            .unwrap_or(0);
                         c.ore_grams_per_day > 0
-                            && c.ore_grams_per_day <= settings.max_ore_grams_per_day
+                            && c.ore_grams_per_day <= max_r
                             && settings
-                                .crew(m.mineral, c.ore_grams_per_day)
+                                .crew_with_explosive(m.mineral, c.ore_grams_per_day, m.explosive)
                                 .is_ok_and(|n| n == c.crew_count)
                     }),
                 "mine state",

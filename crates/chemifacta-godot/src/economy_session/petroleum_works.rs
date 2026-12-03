@@ -167,7 +167,16 @@ pub(super) fn record_extras(v: &mut Value, w: &Works) {
 /// the region's acid (「倉庫の硫酸の濃さ」), whether it runs or waits.
 pub(super) fn state_extras(v: &mut Value, w: &Works, industry: &RegionalIndustry) {
     if let Some(st) = &w.refinery {
-        v["refinery_works"] = refinery_view(&st.input);
+        let mut rv = refinery_view(&st.input);
+        let ex = works::ExplosivesSettings::bundled().ok();
+        rv["bund"] = json!(st.bund);
+        rv["lightning_conductor"] = json!(st.lightning_conductor);
+        rv["bund_silver"] = json!(ex.as_ref().map_or(0, |s| s.refinery_safeguards.bund_silver));
+        rv["lightning_silver"] = json!(
+            ex.as_ref()
+                .map_or(0, |s| s.refinery_safeguards.lightning_conductor_silver)
+        );
+        v["refinery_works"] = rv;
         v["wash_acid_percent"] = json!(
             industry
                 .strongest_acid_fraction()

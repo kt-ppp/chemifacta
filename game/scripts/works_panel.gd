@@ -14,15 +14,15 @@ const MinePanel = preload("res://scripts/mine_panel.gd")
 const RATE_MIN := 0.1
 const RATE_MAX := 500.0
 const RATE_DEFAULT := 1.0
-const KINDS := ["logging_camp", "charcoal_kiln", "coke_ovens", "blast_furnace", "glassworks", "lime_kiln", "soap_works", "superphosphate_works", "ammonium_sulfate_works", "power_house", "chlor_alkali_works", "ammonia_works", "nitric_works", "shale_retort_works", "refinery", "tar_distillery", "alizarin_works", "rubber_works"]
-const NAME_KEYS := {"logging_camp": "works.name.logging_camp", "charcoal_kiln": "works.name.charcoal_kiln", "coke_ovens": "works.name.coke_ovens", "blast_furnace": "works.name.blast_furnace", "glassworks": "works.name.glassworks", "lime_kiln": "works.name.lime_kiln", "soap_works": "works.name.soap_works", "superphosphate_works": "works.name.superphosphate_works", "ammonium_sulfate_works": "works.name.ammonium_sulfate_works", "power_house": "works.name.power_house", "chlor_alkali_works": "works.name.chlor_alkali_works", "ammonia_works": "works.name.ammonia_works", "nitric_works": "works.name.nitric_works", "shale_retort_works": "works.name.shale_retort_works", "refinery": "works.name.refinery", "tar_distillery": "works.name.tar_distillery", "alizarin_works": "works.name.alizarin_works", "rubber_works": "works.name.rubber_works"}
+const KINDS := ["logging_camp", "charcoal_kiln", "coke_ovens", "blast_furnace", "glassworks", "lime_kiln", "soap_works", "superphosphate_works", "ammonium_sulfate_works", "power_house", "chlor_alkali_works", "ammonia_works", "nitric_works", "shale_retort_works", "refinery", "tar_distillery", "alizarin_works", "rubber_works", "powder_magazine"]
+const NAME_KEYS := {"logging_camp": "works.name.logging_camp", "charcoal_kiln": "works.name.charcoal_kiln", "coke_ovens": "works.name.coke_ovens", "blast_furnace": "works.name.blast_furnace", "glassworks": "works.name.glassworks", "lime_kiln": "works.name.lime_kiln", "soap_works": "works.name.soap_works", "superphosphate_works": "works.name.superphosphate_works", "ammonium_sulfate_works": "works.name.ammonium_sulfate_works", "power_house": "works.name.power_house", "chlor_alkali_works": "works.name.chlor_alkali_works", "ammonia_works": "works.name.ammonia_works", "nitric_works": "works.name.nitric_works", "shale_retort_works": "works.name.shale_retort_works", "refinery": "works.name.refinery", "tar_distillery": "works.name.tar_distillery", "alizarin_works": "works.name.alizarin_works", "rubber_works": "works.name.rubber_works", "powder_magazine": "works.name.powder_magazine"}
 ## The daily amount of each works: 「伐る量 %s t/日（乾いた木の量）」, 「1 日に焼く木の量
 ## %s t」, 「1 日に乾留する原炭の量 %s t」 (the input's label and unit around %s).
 const RATE_KEYS := {"logging_camp": "works.camp.rate", "charcoal_kiln": "works.kiln.rate", "coke_ovens": "works.ovens.rate", "blast_furnace": "works.furnace.rate", "glassworks": "works.glass.rate", "lime_kiln": "works.lime.rate", "soap_works": "works.soap.rate", "superphosphate_works": "works.superphosphate.rate", "ammonium_sulfate_works": "works.ammonium_sulfate.rate", "tar_distillery": "works.tar_distillery.rate", "alizarin_works": "works.alizarin.rate"}
 ## CER1d/FAT1d/ACID2d-1/ACID2d-2: default rates for works build forms.
 const RATE_DEFAULTS := {"glassworks": 0.5, "lime_kiln": 4.0, "soap_works": 1.36, "superphosphate_works": 3.6, "ammonium_sulfate_works": 1.0, "tar_distillery": 10.0, "alizarin_works": 5.0}
 ## The works' warehouse items (`works_in` store) -> catalog names.
-const ITEM_KEYS := {"wood": "works.item.wood", "charcoal": "works.item.charcoal", "coke": "works.item.coke", "tar": "works.item.tar", "ammonia_liquor": "works.item.liquor", "pig_iron": "works.item.pig_iron", "slag": "works.item.slag", "glass": "works.item.glass", "quicklime": "works.item.quicklime", "soap": "works.item.soap", "tallow": "works.item.tallow", "coconut_oil": "works.item.coconut_oil", "mud_scum": "works.item.mud_scum", "phosphate_rock": "works.item.phosphate_rock", "bone_ash": "works.item.bone_ash", "superphosphate": "works.item.superphosphate", "hydrochloric_acid": "works.item.hydrochloric_acid", "ammonium_sulfate": "works.item.ammonium_sulfate", "caustic_liquor": "works.item.caustic_liquor", "caustic_soda": "works.item.caustic_soda", "bleaching_powder": "works.item.bleaching_powder", "slaked_lime": "works.item.slaked_lime", "crude_glycerin": "works.item.crude_glycerin", "liquid_ammonia": "works.item.liquid_ammonia", "nitre": "works.item.nitre", "nitric_acid": "works.item.nitric_acid", "nitre_cake": "works.item.nitre_cake", "nitrite_liquor": "works.item.nitrite_liquor", "lamp_oil": "works.item.lamp_oil", "paraffin_wax": "works.item.paraffin_wax", "naphtha": "works.item.naphtha", "heavy_oil": "works.item.heavy_oil", "petroleum_coke": "works.item.petroleum_coke", "retort_crude_oil": "works.item.retort_crude_oil", "sludge_acid": "works.item.sludge_acid", "off_spec_lamp_oil": "works.item.off_spec_lamp_oil", "crude_anthracene": "works.item.crude_anthracene", "anthracene_mother_liquor": "works.item.anthracene_mother_liquor", "tar_light_oil": "works.item.tar_light_oil", "tar_middle_oil": "works.item.tar_middle_oil", "tar_heavy_oil": "works.item.tar_heavy_oil", "pitch": "works.item.pitch", "alizarin_paste": "works.item.alizarin_paste", "crude_rubber": "works.item.crude_rubber", "rubber_goods": "works.item.rubber_goods", "ebonite": "works.item.ebonite", "off_standard_rubber": "works.item.off_standard_rubber"}
+const ITEM_KEYS := {"wood": "works.item.wood", "charcoal": "works.item.charcoal", "coke": "works.item.coke", "tar": "works.item.tar", "ammonia_liquor": "works.item.liquor", "pig_iron": "works.item.pig_iron", "slag": "works.item.slag", "glass": "works.item.glass", "quicklime": "works.item.quicklime", "soap": "works.item.soap", "tallow": "works.item.tallow", "coconut_oil": "works.item.coconut_oil", "mud_scum": "works.item.mud_scum", "phosphate_rock": "works.item.phosphate_rock", "bone_ash": "works.item.bone_ash", "superphosphate": "works.item.superphosphate", "hydrochloric_acid": "works.item.hydrochloric_acid", "ammonium_sulfate": "works.item.ammonium_sulfate", "caustic_liquor": "works.item.caustic_liquor", "caustic_soda": "works.item.caustic_soda", "bleaching_powder": "works.item.bleaching_powder", "slaked_lime": "works.item.slaked_lime", "crude_glycerin": "works.item.crude_glycerin", "liquid_ammonia": "works.item.liquid_ammonia", "nitre": "works.item.nitre", "nitric_acid": "works.item.nitric_acid", "nitre_cake": "works.item.nitre_cake", "nitrite_liquor": "works.item.nitrite_liquor", "lamp_oil": "works.item.lamp_oil", "paraffin_wax": "works.item.paraffin_wax", "naphtha": "works.item.naphtha", "heavy_oil": "works.item.heavy_oil", "petroleum_coke": "works.item.petroleum_coke", "retort_crude_oil": "works.item.retort_crude_oil", "sludge_acid": "works.item.sludge_acid", "off_spec_lamp_oil": "works.item.off_spec_lamp_oil", "crude_anthracene": "works.item.crude_anthracene", "anthracene_mother_liquor": "works.item.anthracene_mother_liquor", "tar_light_oil": "works.item.tar_light_oil", "tar_middle_oil": "works.item.tar_middle_oil", "tar_heavy_oil": "works.item.tar_heavy_oil", "pitch": "works.item.pitch", "alizarin_paste": "works.item.alizarin_paste", "crude_rubber": "works.item.crude_rubber", "rubber_goods": "works.item.rubber_goods", "ebonite": "works.item.ebonite", "off_standard_rubber": "works.item.off_standard_rubber", "black_powder": "works.item.black_powder", "dynamite": "works.item.dynamite"}
 ## PET1d-2.1: the names the data gives brought crude (see `item_name`).
 static var crude_names: Dictionary = {}
 ## CER1d (design 「CER1d の設計」画面): the kilns' 「燃料」 (「石炭」「木炭」「木材」),
@@ -53,7 +53,7 @@ const SEAM_KEYS := {"main": "works.seam.main", "pyritic_bench": "works.seam.pyri
 const KILN_DEFAULT_C := 400
 ## ELEC2d (design 「ELEC2d の設計」画面): the facilities built from their own
 ## forms instead of a daily amount, the engines and the cell house's choices.
-const FORM_KINDS := ["power_house", "chlor_alkali_works", "ammonia_works", "nitric_works", "shale_retort_works", "refinery", "rubber_works"]
+const FORM_KINDS := ["power_house", "chlor_alkali_works", "ammonia_works", "nitric_works", "shale_retort_works", "refinery", "rubber_works", "powder_magazine"]
 const ENGINES := ["single_exhaust", "corliss", "compound", "water_wheel"]
 const ENGINE_KEYS := {"single_exhaust": "works.power.engine.single_exhaust", "corliss": "works.power.engine.corliss", "compound": "works.power.engine.compound", "water_wheel": "works.power.engine.water_wheel"}
 const ANODES := ["magnetite", "carbon"]
@@ -83,7 +83,11 @@ const NITRIC_METHOD_KEYS := {"retort": "works.nitric.method.retort", "oxidation"
 const NITRIC_REASON_KEYS := {"no_nitre": "works.reason.no_nitre", "no_sulfuric_acid": "works.reason.no_sulfuric_acid", "no_liquid_ammonia": "works.reason.no_liquid_ammonia", "no_fuel": "works.reason.no_fuel", "gauze_spent": "works.nitric.reason.gauze", "no_water": "works.reason.water_short", "operating_funds": "factory_operation.reason.operating_funds"}
 ## PET1d (docs/design/pet1d-refinery.md 「画面」, 「PET1d.1」): the refinery's and
 ## the shale retort works' descriptions, stoppages and days cut short.
-const KIND_DESCRIPTION_KEYS := {"refinery": "works.petroleum.description_refinery", "shale_retort_works": "works.petroleum.description_retort", "tar_distillery": "works.dyestuff.description_tar", "alizarin_works": "works.dyestuff.description_alizarin", "rubber_works": "works.rubber.description"}
+const KIND_DESCRIPTION_KEYS := {"refinery": "works.petroleum.description_refinery", "shale_retort_works": "works.petroleum.description_retort", "tar_distillery": "works.dyestuff.description_tar", "alizarin_works": "works.dyestuff.description_alizarin", "rubber_works": "works.rubber.description", "powder_magazine": "works.powder_magazine.description"}
+const MAGAZINE_SIZES := ["small", "standard", "large"]
+const MAGAZINE_SIZE_KEYS := {"small": "works.powder_magazine.size_small", "standard": "works.powder_magazine.size_standard", "large": "works.powder_magazine.size_large"}
+const MAGAZINE_STRUCTURES := ["masonry", "wooden"]
+const MAGAZINE_STRUCTURE_KEYS := {"masonry": "works.powder_magazine.masonry", "wooden": "works.powder_magazine.wooden"}
 ## ORG1f-2 (docs/design/org1-organic.md 「ORG1f の質問への答えと文言」,
 ## 「ORG1f-1 7.4・7.5 への答え」): the tar distillery's and the synthetic
 ## alizarin works' stoppages, days cut short (with the existing sentences) and
@@ -175,6 +179,9 @@ var retort_box: VBoxContainer
 ## POLY1e: the rubber works' form.
 var rubber_box: VBoxContainer
 var rubber: Dictionary = {}
+## ACID2e: the powder magazine's form.
+var magazine_box: VBoxContainer
+var magazine: Dictionary = {}
 var retort: Dictionary = {}
 ## HP1d.1: an ammonium sulfate works on liquid ammonia is sized in its kg.
 var _liquid_rate: SpinBox
@@ -337,6 +344,11 @@ func _init() -> void:
 		show_cure_warning(rubber)
 		requote())
 	(rubber.rate as SpinBox).value_changed.connect(func(_value: float): requote())
+	magazine_box = VBoxContainer.new()
+	magazine_box.name = "WorksFormMagazine"
+	magazine_box.add_theme_constant_override("separation", 6)
+	form.add_child(magazine_box)
+	magazine = magazine_inputs(magazine_box, "WorksFormMagazine", requote)
 	for index in range(3):
 		var line := View.label("", "", true)
 		line.name = "WorksQuoteLine%d" % index
@@ -1065,9 +1077,18 @@ static func error_text(refused: Dictionary, temperatures: Array = []) -> String:
 		"invalid_blast":
 			var limits: Dictionary = refused.get("limits", {})
 			return str(TranslationServer.translate("works.error.temperature")) % [int(limits.get("min_blast_c", 0)), int(limits.get("max_blast_c", 0))]
+		"magazine_too_close_to_city": return str(TranslationServer.translate("works.powder_magazine.error.city"))
+		"magazine_too_close_to_facility":
+			var ex: Dictionary = refused.get("explosive_limits", {})
+			return str(TranslationServer.translate("works.powder_magazine.error.facility")) % [int(ex.get("min_facility_distance_m", 250)), int(ex.get("min_facility_distance_mounded_m", 125))]
+		"magazine_too_close_to_magazine":
+			var ex: Dictionary = refused.get("explosive_limits", {})
+			return str(TranslationServer.translate("works.powder_magazine.error.magazine")) % [int(ex.get("min_magazine_distance_m", 100)), int(ex.get("min_magazine_distance_mounded_m", 50))]
+		"magazine_needs_masonry_or_lightning": return str(TranslationServer.translate("works.powder_magazine.error.safeguard"))
+		"invalid_magazine": return str(TranslationServer.translate("works.powder_magazine.error.size"))
 		"funds": return str(TranslationServer.translate("mine.error.funds")) % Bar.grouped(str(int(error.get("required", 0))))
 		"factory_site": return str(TranslationServer.translate("mine.error.factory_site"))
-		"invalid_rate", "unknown_works", "no_byproducts", "invalid_limestone", "invalid_furnace", "no_pig_iron", "invalid_batch", "invalid_kiln", "no_glass", "no_quicklime", "invalid_superphosphate", "no_fertilizer", "invalid_soap", "no_soap", "no_mud_scum", "invalid_ammonium_sulfate", "no_ammonium_sulfate", "invalid_scrubber", "invalid_hcl_absorber", "no_tar", "no_liquor", "invalid_chlor_alkali", "anodes_new", "no_caustic", "no_bleaching_powder", "invalid_glycerin_recovery", "no_glycerin", "invalid_ammonia_rate", "invalid_ammonia_conditions", "catalyst_new", "no_liquid_ammonia", "invalid_nitric_rate", "invalid_nitric_conditions", "gauze_new", "no_nitric_acid", "invalid_nitre_order", "invalid_refinery_rate", "invalid_refinery", "no_lamp_oil", "no_paraffin_wax", "no_naphtha", "invalid_retort_rate", "invalid_retort_works", "invalid_rubber_rate", "invalid_rubber_works", "no_rubber_goods", "no_ebonite": return str(TranslationServer.translate("RUST_COMMON_ERROR_DATA"))
+		"invalid_rate", "unknown_works", "no_byproducts", "invalid_limestone", "invalid_furnace", "no_pig_iron", "invalid_batch", "invalid_kiln", "no_glass", "no_quicklime", "invalid_superphosphate", "no_fertilizer", "invalid_soap", "no_soap", "no_mud_scum", "invalid_ammonium_sulfate", "no_ammonium_sulfate", "invalid_scrubber", "invalid_hcl_absorber", "no_tar", "no_liquor", "invalid_chlor_alkali", "anodes_new", "no_caustic", "no_bleaching_powder", "invalid_glycerin_recovery", "no_glycerin", "invalid_ammonia_rate", "invalid_ammonia_conditions", "catalyst_new", "no_liquid_ammonia", "invalid_nitric_rate", "invalid_nitric_conditions", "gauze_new", "no_nitric_acid", "invalid_nitre_order", "invalid_refinery_rate", "invalid_refinery", "no_lamp_oil", "no_paraffin_wax", "no_naphtha", "invalid_retort_rate", "invalid_retort_works", "invalid_rubber_rate", "invalid_rubber_works", "no_rubber_goods", "no_ebonite", "not_damaged", "invalid_refinery_safeguard", "invalid_explosive_order": return str(TranslationServer.translate("RUST_COMMON_ERROR_DATA"))
 	return str(error.get("message", TranslationServer.translate("region.result.text")))
 
 
@@ -1155,6 +1176,7 @@ func _render() -> void:
 	refinery_box.visible = kind == "refinery"
 	retort_box.visible = kind == "shale_retort_works"
 	rubber_box.visible = kind == "rubber_works"
+	magazine_box.visible = kind == "powder_magazine"
 	kind_note.text = tr(KIND_DESCRIPTION_KEYS[kind]) if KIND_DESCRIPTION_KEYS.has(kind) else ""
 	kind_note.visible = not kind_note.text.is_empty()
 	(ammonium_sulfate.fuel_box as Control).visible = str(View.value(ammonium_sulfate.feed)) == "liquor"
@@ -1192,6 +1214,8 @@ func requote() -> void:
 		read = session().call("quote_tar_distillery_in" if kind == "tar_distillery" else "quote_alizarin_works_in", RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y), (_rate_rows[kind] as SpinBox).value)
 	elif kind == "rubber_works":
 		read = session().callv("quote_rubber_works_in", [RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y), (rubber.rate as SpinBox).value] + cure_args(rubber))
+	elif kind == "powder_magazine":
+		read = session().callv("quote_powder_magazine_in", [RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y)] + magazine_args(magazine))
 	elif kind == "blast_furnace":
 		read = session().callv("quote_furnace_in", [RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y), (_rate_rows[kind] as SpinBox).value] + _furnace_args())
 	elif kind == "glassworks":
@@ -1212,6 +1236,7 @@ func requote() -> void:
 			(furnace.stove as CheckBox).text = tr("works.furnace.stove_check") % Bar.grouped(str(int(read.stove_silver)))
 	else:
 		read["limits"] = site.get("furnace_limits", {})
+		read["explosive_limits"] = site.get("explosive_limits", {})
 		quote_error.text = error_text(read, site.get("temperatures", []))
 	_render_quote()
 
@@ -1369,6 +1394,8 @@ func build() -> Dictionary:
 		built = session().call("build_tar_distillery_in" if kind == "tar_distillery" else "build_alizarin_works_in", RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y), (_rate_rows[kind] as SpinBox).value)
 	elif kind == "rubber_works":
 		built = session().callv("build_rubber_works_in", [RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y), (rubber.rate as SpinBox).value] + cure_args(rubber))
+	elif kind == "powder_magazine":
+		built = session().callv("build_powder_magazine_in", [RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y)] + magazine_args(magazine))
 	elif kind == "blast_furnace":
 		built = session().callv("build_furnace_in", [RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y), (_rate_rows[kind] as SpinBox).value] + _furnace_args())
 	elif kind == "glassworks":
@@ -1458,6 +1485,7 @@ static func reason_lines(item: Dictionary, days: int) -> Array:
 	if kind == "power_house" and str(item.get("reason", "")) == "no_river_water":
 		return [[str(TranslationServer.translate("works.power.reason.water")), "MutedLabel"]]
 	match str(item.get("reason", "")):
+		"damaged": return [[str(TranslationServer.translate("works.reason.damaged")), "WarningLabel"]]
 		"exhausted": return [[str(TranslationServer.translate("works.reason.exhausted")), "WarningLabel"]]
 		"coal_out_of_range": return [[str(TranslationServer.translate("works.reason.coal_out_of_range")), "WarningLabel"]]
 		"operating_funds": return [[str(TranslationServer.translate("factory_operation.reason.operating_funds")), "WarningLabel"]]
@@ -1637,6 +1665,9 @@ static func add_details(details: VBoxContainer, works: Dictionary, read: Diction
 		"rubber_works":
 			add_rubber_settings(details, works, read, region)
 			lines = rubber_lines(works)
+		"powder_magazine":
+			add_magazine_settings(details, works, region)
+			lines = magazine_lines(works)
 		"soap_works":
 			add_soap_settings(details, works, read, region)
 			var st: Dictionary = works.get("soapworks", {})
@@ -1731,6 +1762,10 @@ static func add_details(details: VBoxContainer, works: Dictionary, read: Diction
 		var dispose_liquor := View.button(details, str(TranslationServer.translate("works.ovens.dispose_liquor")) % Bar.grouped(str(liquor_silver)), func(): _command("dispose_liquor_in", [], region, func(done: Dictionary): return str(TranslationServer.translate("works.result.disposed_liquor")) % Bar.grouped(str(int(done.get("silver", 0)))), id))
 		dispose_liquor.name = "WorksDisposeLiquor_%d" % id
 		dispose_liquor.disabled = _store_item_kg(read, "ammonia_liquor") <= 0.0
+	if works.get("damaged") != null and works.get("repair_silver") != null:
+		var r_silver := int(works.repair_silver)
+		var r_btn := View.button(details, str(TranslationServer.translate("works.repair.button")) % Bar.grouped(str(r_silver)), func(): confirm_repair_works(details, id, kind, r_silver, region))
+		r_btn.name = "WorksRepair_%d" % id
 	# 「撤去する」 with its confirmation (move = remove and build elsewhere).
 	var remove := View.button(details, str(TranslationServer.translate("works.button.remove")), func(): confirm_remove(details, id, kind, region))
 	remove.name = "WorksRemove_%d" % id
@@ -1746,7 +1781,8 @@ static func add_details(details: VBoxContainer, works: Dictionary, read: Diction
 		notes = ["works.ammonia.note_nitrogen", "works.ammonia.note_vessel"]
 		# HP1f-1.1: coal gas takes its nitrogen from the producer gas.
 		if str((works.get("ammonia_works", {}) as Dictionary).get("source", "")) == "coal": notes = ["works.ammonia.note_vessel"]
-	elif kind == "refinery": notes = ["works.petroleum.note_fire", "works.petroleum.note_provisional"]
+	elif kind == "refinery": notes = ["works.refinery.note_stock_fire", "works.petroleum.note_fire", "works.petroleum.note_provisional"]
+	elif kind == "powder_magazine": notes = ["works.powder_magazine.note_trade", "works.powder_magazine.note_probability"]
 	elif kind == "shale_retort_works": notes = ["works.petroleum.note_provisional"]
 	elif kind in DYESTUFF_KINDS: notes = DYESTUFF_NOTES[kind]
 	elif kind == "rubber_works": notes = RUBBER_NOTES.duplicate()
@@ -2088,6 +2124,130 @@ static func add_refinery_settings(details: VBoxContainer, works: Dictionary, rea
 	var apply := View.button(details, str(TranslationServer.translate("mine.rate.apply")), func():
 		_command("set_refinery_in", [id] + refinery_args(inputs), region, func(_done: Dictionary): return str(TranslationServer.translate("works.result.rate_changed"))))
 	apply.name = "WorksRefineryApply_%d" % id
+	# ACID2e: refinery safeguards (bund & lightning conductor).
+	for entry: Array in [
+		["bund", "works.safety.bund", "works.safety.bund_button", "works.safety.action_bund", "works.safety.result_bund", "add_refinery_bund_in", "bund_silver", "WorksRefineryBund"],
+		["lightning_conductor", "works.safety.lightning", "works.safety.lightning_button", "works.safety.action_lightning", "works.safety.result_lightning", "add_refinery_lightning_in", "lightning_silver", "WorksRefineryLightning"],
+	]:
+		var has_it := bool(state.get(str(entry[0]), false))
+		var status_line := View.label(str(TranslationServer.translate("works.safety.line")) % [str(TranslationServer.translate(str(entry[1]))), str(TranslationServer.translate("works.safety.yes" if has_it else "works.safety.no"))], "MonoLabel", true)
+		status_line.name = "%sStatus_%d" % [str(entry[7]), id]
+		details.add_child(status_line)
+		if not has_it:
+			var silver := int(state.get(str(entry[6]), 0))
+			var btn := View.button(details, str(TranslationServer.translate(str(entry[2]))) % Bar.grouped(str(silver)), func(): confirm_safeguard(details, id, "refinery", str(entry[3]), str(entry[4]), str(entry[5]), silver, region))
+			btn.name = "%sBtn_%d" % [str(entry[7]), id]
+
+
+## ACID2e: powder magazine form, detail lines, retrofit safeguards, and repairs.
+static func magazine_inputs(parent: Control, prefix: String, on_change: Callable = Callable()) -> Dictionary:
+	var size := labelled_option(parent, "works.powder_magazine.size", prefix + "Size", MAGAZINE_SIZES, MAGAZINE_SIZE_KEYS)
+	var structure := labelled_option(parent, "works.powder_magazine.structure", prefix + "Structure", MAGAZINE_STRUCTURES, MAGAZINE_STRUCTURE_KEYS)
+	var lightning := CheckBox.new()
+	lightning.name = prefix + "Lightning"
+	lightning.text = str(TranslationServer.translate("works.powder_magazine.lightning_check"))
+	parent.add_child(lightning)
+	var mound := CheckBox.new()
+	mound.name = prefix + "Mound"
+	mound.text = str(TranslationServer.translate("works.powder_magazine.mound_check"))
+	parent.add_child(mound)
+	var separate := CheckBox.new()
+	separate.name = prefix + "Separate"
+	separate.text = str(TranslationServer.translate("works.powder_magazine.separate_check"))
+	parent.add_child(separate)
+	if on_change.is_valid():
+		size.item_selected.connect(func(_i: int): on_change.call())
+		structure.item_selected.connect(func(_i: int): on_change.call())
+		lightning.toggled.connect(func(_on: bool): on_change.call())
+		mound.toggled.connect(func(_on: bool): on_change.call())
+		separate.toggled.connect(func(_on: bool): on_change.call())
+	return {"size": size, "structure": structure, "lightning": lightning, "mound": mound, "separate": separate}
+
+
+static func magazine_args(inputs: Dictionary) -> Array:
+	return [
+		str(View.value(inputs.size)),
+		str(View.value(inputs.structure)) == "masonry",
+		(inputs.lightning as CheckBox).button_pressed,
+		(inputs.mound as CheckBox).button_pressed,
+		(inputs.separate as CheckBox).button_pressed,
+	]
+
+
+static func magazine_lines(works: Dictionary) -> Array:
+	var mag: Variant = works.get("magazine")
+	if not mag is Dictionary: return []
+	var m: Dictionary = mag
+	var id := int(works.works_id)
+	var lines: Array = [
+		["WorksMagBp_%d", "works.powder_magazine.black_powder", [Bar.mass_number(float(m.get("black_powder_kg", 0.0)))]],
+		["WorksMagDy_%d", "works.powder_magazine.dynamite", [Bar.mass_number(float(m.get("dynamite_kg", 0.0)))]],
+		["WorksMagFree_%d", "works.powder_magazine.free", [Bar.mass_number(float(m.get("free_kg", 0.0)))]],
+		["WorksMagMasonry_%d", "works.safety.line", [str(TranslationServer.translate("works.safety.masonry")), str(TranslationServer.translate("works.safety.yes" if bool(m.get("masonry", false)) else "works.safety.no"))]],
+		["WorksMagLightning_%d", "works.safety.line", [str(TranslationServer.translate("works.safety.lightning")), str(TranslationServer.translate("works.safety.yes" if bool(m.get("lightning_conductor", false)) else "works.safety.no"))]],
+		["WorksMagMound_%d", "works.safety.line", [str(TranslationServer.translate("works.safety.mound")), str(TranslationServer.translate("works.safety.yes" if bool(m.get("earth_mound", false)) else "works.safety.no"))]],
+		["WorksMagSeparate_%d", "works.safety.line", [str(TranslationServer.translate("works.safety.separate")), str(TranslationServer.translate("works.safety.yes" if bool(m.get("separate_storage", false)) else "works.safety.no"))]],
+	]
+	return lines
+
+
+static func add_magazine_settings(details: VBoxContainer, works: Dictionary, region: int) -> void:
+	var id := int(works.works_id)
+	var m: Dictionary = works.get("magazine", {})
+	var size_key := str(MAGAZINE_SIZE_KEYS.get(str(m.get("size", "small")), "works.powder_magazine.size_small"))
+	var size_line := View.label(str(TranslationServer.translate("works.safety.line")) % [str(TranslationServer.translate("works.powder_magazine.size")), str(TranslationServer.translate(size_key))], "MonoLabel", true)
+	size_line.name = "WorksMagSize_%d" % id
+	details.add_child(size_line)
+	for entry: Array in [
+		["lightning_conductor", "works.safety.lightning_button", "works.safety.action_lightning", "works.safety.result_lightning", "add_magazine_lightning_in", "lightning_silver", "WorksMagLightningBtn"],
+		["earth_mound", "works.safety.mound_button", "works.safety.action_mound", "works.safety.result_mound", "add_magazine_mound_in", "mound_silver", "WorksMagMoundBtn"],
+	]:
+		if not bool(m.get(str(entry[0]), false)):
+			var silver := int(m.get(str(entry[5]), 0))
+			var btn := View.button(details, str(TranslationServer.translate(str(entry[1]))) % Bar.grouped(str(silver)), func(): confirm_safeguard(details, id, "powder_magazine", str(entry[2]), str(entry[3]), str(entry[4]), silver, region))
+			btn.name = "%s_%d" % [str(entry[6]), id]
+
+
+static func confirm_safeguard(parent: Node, id: int, kind: String, action_key: String, result_key: String, command: String, silver: int, region: int) -> ConfirmationDialog:
+	var dialog := ConfirmationDialog.new()
+	dialog.name = "WorksSafeguardConfirmation"
+	dialog.title = kind_name(kind)
+	dialog.dialog_autowrap = true
+	dialog.max_size = Vector2i(760, 480)
+	dialog.dialog_text = str(TranslationServer.translate("works.safety.confirm")) % [str(TranslationServer.translate(action_key)), Bar.grouped(str(silver))]
+	dialog.get_ok_button().text = str(TranslationServer.translate(action_key))
+	dialog.get_cancel_button().text = str(TranslationServer.translate("mine.panel.cancel"))
+	View.style_dialog(dialog, preload("res://themes/instrument.tres"))
+	dialog.confirmed.connect(func():
+		dialog.queue_free()
+		_command(command, [id], region, func(done: Dictionary): return str(TranslationServer.translate(result_key)) % Bar.grouped(str(int(done.get("silver", silver))))))
+	dialog.canceled.connect(dialog.queue_free)
+	parent.add_child(dialog)
+	dialog.popup_centered(Vector2i(520, 160))
+	return dialog
+
+
+static func confirm_repair_works(parent: Node, id: int, kind: String, silver: int, region: int) -> ConfirmationDialog:
+	var dialog := ConfirmationDialog.new()
+	dialog.name = "WorksRepairConfirmation"
+	dialog.title = kind_name(kind)
+	dialog.dialog_autowrap = true
+	dialog.max_size = Vector2i(760, 480)
+	dialog.dialog_text = str(TranslationServer.translate("works.repair.confirm")) % Bar.grouped(str(silver))
+	dialog.get_ok_button().text = str(TranslationServer.translate("works.repair.button")) % Bar.grouped(str(silver))
+	dialog.get_cancel_button().text = str(TranslationServer.translate("mine.panel.cancel"))
+	View.style_dialog(dialog, preload("res://themes/instrument.tres"))
+	dialog.confirmed.connect(func():
+		dialog.queue_free()
+		var done := _command("repair_works_in", [id], region, func(d: Dictionary): return str(TranslationServer.translate("works.repair.result")) % Bar.grouped(str(int(d.get("silver", silver)))))
+		if not done.get("ok", false):
+			var msg := str(TranslationServer.translate("works.repair.funds")) if str(done.get("error", {}).get("code", "")) == "funds" else error_text(done)
+			notice = {"id": id, "text": msg}
+			SandboxWorkspace.changed.emit())
+	dialog.canceled.connect(dialog.queue_free)
+	parent.add_child(dialog)
+	dialog.popup_centered(Vector2i(520, 160))
+	return dialog
 
 
 ## The rows of a refinery's last day, and the strength of the region's acid

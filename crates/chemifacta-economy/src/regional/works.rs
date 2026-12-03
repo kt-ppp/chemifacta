@@ -55,11 +55,17 @@ use std::{
 
 pub mod ammonia;
 pub mod chlor_alkali;
+pub mod explosives;
 mod kilns;
 pub mod nitric;
 pub mod power_house;
 pub mod refining;
 pub mod soap;
+pub use explosives::{
+    AccidentCause, DamageLevel, ExplosiveChoice, ExplosiveKind, ExplosiveOrder,
+    ExplosivesSettings, IncidentAdvice, IncidentKind, IncidentRecord, MagazineInput, MagazineSize,
+    MagazineState, BLACK_POWDER_ITEM, BLACK_POWDER_RECORD, DYNAMITE_ITEM, DYNAMITE_RECORD,
+};
 pub(in crate::regional) use ammonia::OwnAmmonia;
 pub use ammonia::{
     AmmoniaLimit, AmmoniaMakeup, AmmoniaRecord, AmmoniaSettings, AmmoniaWorksInput,
@@ -171,7 +177,10 @@ pub const ALIZARIN_PASTE: &str = "alizarin_paste";
 pub const CRUDE_RUBBER: &str = "crude_rubber";
 pub const RUBBER_GOODS: &str = "rubber_goods";
 pub const EBONITE: &str = "ebonite";
-pub const ITEMS: [&str; 46] = [
+/// ACID2e: 「黒色火薬」「ダイナマイト」.
+pub const BLACK_POWDER: &str = "black_powder";
+pub const DYNAMITE: &str = "dynamite";
+pub const ITEMS: [&str; 48] = [
     WOOD,
     CHARCOAL,
     COKE,
@@ -218,6 +227,8 @@ pub const ITEMS: [&str; 46] = [
     CRUDE_RUBBER,
     RUBBER_GOODS,
     EBONITE,
+    BLACK_POWDER,
+    DYNAMITE,
 ];
 /// Whether `item` is a warehouse item: one of `ITEMS`, or crude brought from
 /// another region (`CRUDE_ITEMS`).
@@ -508,7 +519,8 @@ impl WorksSettings {
             | WorksKind::Refinery
             | WorksKind::TarDistillery
             | WorksKind::AlizarinWorks
-            | WorksKind::RubberWorks => {
+            | WorksKind::RubberWorks
+            | WorksKind::PowderMagazine => {
                 return None;
             }
         })
@@ -667,9 +679,11 @@ pub enum WorksKind {
     AlizarinWorks,
     /// POLY1e 「ゴム工場」
     RubberWorks,
+    /// ACID2e 「火薬庫」
+    PowderMagazine,
 }
 impl WorksKind {
-    pub const ALL: [Self; 18] = [
+    pub const ALL: [Self; 19] = [
         Self::LoggingCamp,
         Self::CharcoalKiln,
         Self::CokeOvens,
@@ -688,6 +702,7 @@ impl WorksKind {
         Self::TarDistillery,
         Self::AlizarinWorks,
         Self::RubberWorks,
+        Self::PowderMagazine,
     ];
     pub fn code(self) -> &'static str {
         match self {
@@ -709,6 +724,7 @@ impl WorksKind {
             Self::TarDistillery => "tar_distillery",
             Self::AlizarinWorks => "alizarin_works",
             Self::RubberWorks => "rubber_works",
+            Self::PowderMagazine => "powder_magazine",
         }
     }
     pub fn from_code(code: &str) -> Option<Self> {
@@ -804,6 +820,8 @@ pub enum WorksReason {
     NoCrudeRubber,
     /// POLY1e 「硫黄を運ぶ道がないため、止まっています。」
     NoSulfurRoad,
+    /// ACID2e 「事故で壊れたため、止まっています。」
+    Damaged,
 }
 impl WorksReason {
     pub fn code(self) -> &'static str {
@@ -850,6 +868,7 @@ impl WorksReason {
             Self::NoReagentRoad => "no_reagent_road",
             Self::NoCrudeRubber => "no_crude_rubber",
             Self::NoSulfurRoad => "no_sulfur_road",
+            Self::Damaged => "damaged",
         }
     }
 }
@@ -1358,6 +1377,12 @@ pub struct Works {
     /// POLY1e: a rubber works' cure.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rubber: Option<RubberState>,
+    /// ACID2e: a powder magazine's size, safeguards, and explosive stock.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub magazine: Option<MagazineState>,
+    /// ACID2e: accident damage halting operation until repaired.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub damaged: Option<DamageLevel>,
 }
 impl Works {
     pub fn status(&self, today: u64) -> WorksStatus {
@@ -1607,6 +1632,15 @@ pub enum WorksRefusal {
     InvalidRubberWorks,
     NoRubberGoods,
     NoEbonite,
+    /// ACID2e: magazine siting/capacity/safeguards, refinery safeguards, orders, repair.
+    InvalidMagazine,
+    MagazineTooCloseToCity,
+    MagazineTooCloseToFacility,
+    MagazineTooCloseToMagazine,
+    MagazineNeedsMasonryOrLightning,
+    NotDamaged,
+    InvalidRefinerySafeguard,
+    InvalidExplosiveOrder,
 }
 impl WorksRefusal {
     pub fn code(self) -> &'static str {
@@ -1673,6 +1707,14 @@ impl WorksRefusal {
             Self::InvalidRubberWorks => "invalid_rubber_works",
             Self::NoRubberGoods => "no_rubber_goods",
             Self::NoEbonite => "no_ebonite",
+            Self::InvalidMagazine => "invalid_magazine",
+            Self::MagazineTooCloseToCity => "magazine_too_close_to_city",
+            Self::MagazineTooCloseToFacility => "magazine_too_close_to_facility",
+            Self::MagazineTooCloseToMagazine => "magazine_too_close_to_magazine",
+            Self::MagazineNeedsMasonryOrLightning => "magazine_needs_masonry_or_lightning",
+            Self::NotDamaged => "not_damaged",
+            Self::InvalidRefinerySafeguard => "invalid_refinery_safeguard",
+            Self::InvalidExplosiveOrder => "invalid_explosive_order",
         }
     }
 }
@@ -1720,6 +1762,8 @@ pub struct WorksQuote {
     pub shale_retort: Option<ShaleRetortInput>,
     /// POLY1e: a rubber works' cure.
     pub rubber: Option<chemifacta_core::rubber::works::Cure>,
+    /// ACID2e: a powder magazine's size and safeguards.
+    pub magazine: Option<MagazineInput>,
 }
 impl WorksQuote {
     /// 「1 日の費用 … 銀」.
@@ -1769,6 +1813,9 @@ fn crew_of(settings: &WorksSettings, works: &Works) -> Result<u64> {
         return Ok(RubberWorksSettings::bundled()?
             .rubber_works
             .crew(works.grams_per_day));
+    }
+    if let Some(m) = &works.magazine {
+        return Ok(ExplosivesSettings::bundled()?.magazine_crew(m.input.size));
     }
     settings.crew(works.kind, works.grams_per_day)
 }
@@ -2139,9 +2186,13 @@ impl RegionalIndustry {
     pub fn works_account(&self) -> &WorksAccount {
         &self.works_account
     }
-    /// kg of a works item in the warehouse.
+    /// kg of a works item in the warehouse (or in powder magazines for explosives).
     pub fn works_item_kg(&self, item: &str) -> Result<f64> {
-        self.works_store.get(item).map_or(Ok(0.0), lot_kg)
+        let store_kg = self.works_store.get(item).map_or(Ok(0.0), lot_kg)?;
+        if let Some(kind) = ExplosiveKind::from_code(item) {
+            return Ok(store_kg + self.magazine_item_kg(kind));
+        }
+        Ok(store_kg)
     }
     /// 「副産物を処分する（{銀} 銀）」: the disposal cost of the byproducts in
     /// the warehouse (the bundled solid-waste price per kg [provisional]).
@@ -2415,6 +2466,7 @@ impl RegionalIndustry {
             refinery: None,
             shale_retort: None,
             rubber: None,
+            magazine: None,
         })
     }
 
@@ -2650,6 +2702,7 @@ impl RegionalIndustry {
             refinery: None,
             shale_retort: None,
             rubber: None,
+            magazine: None,
         })
     }
 
@@ -2792,9 +2845,14 @@ impl RegionalIndustry {
             }),
             None => None,
         };
-        let refinery = quote.refinery.map(|input| RefineryState { input });
+        let refinery = quote.refinery.map(|input| RefineryState {
+            input,
+            bund: false,
+            lightning_conductor: false,
+        });
         let shale_retort = quote.shale_retort.map(|input| ShaleRetortState { input });
         let rubber = quote.rubber.map(|cure| RubberState { cure });
+        let magazine = quote.magazine.map(MagazineState::new);
         let ammonia = match quote.ammonia {
             Some(input) => {
                 let kg = ammonia::charge_kg(&input, grams_per_day)?;
@@ -2871,6 +2929,8 @@ impl RegionalIndustry {
                 refinery,
                 shale_retort,
                 rubber,
+                magazine,
+                damaged: None,
             },
         );
         next.validate(region)?;
@@ -3108,6 +3168,9 @@ impl RegionalIndustry {
     /// its places to the city (the places of the cheapest haul first), and
     /// the parts. Refused when a place holding the item has no road.
     pub fn item_to_city(&self, region: &Region, item: &str, kg: f64) -> Result<ItemPlan> {
+        if let Some(kind) = ExplosiveKind::from_code(item) {
+            return self.explosive_to_city(region, kind, kg);
+        }
         let mut road = self.haul(region)?;
         let city = road.city;
         let held = self.works_item_kg(item)?;
@@ -3121,10 +3184,13 @@ impl RegionalIndustry {
     /// MET1d-3 (decision 2): take up to `kg` of a shippable works item for
     /// another region, from the places of the cheapest haul to the city.
     pub(super) fn ship_works_item(&mut self, region: &Region, item: &str, kg: f64) -> Result<Lot> {
-        let plan = self.item_to_city(region, item, kg)?;
-        let lot = self
-            .store_take_parts(item, &plan.parts)?
-            .ok_or_else(|| error("no such warehouse item"))?;
+        let lot = if let Some(kind) = ExplosiveKind::from_code(item) {
+            self.take_explosive_for_shipment(region, kind, kg)?
+        } else {
+            let plan = self.item_to_city(region, item, kg)?;
+            self.store_take_parts(item, &plan.parts)?
+                .ok_or_else(|| error("no such warehouse item"))?
+        };
         self.works_account.shipped.add_lot(&lot)?;
         Ok(lot)
     }
@@ -3133,6 +3199,14 @@ impl RegionalIndustry {
     pub fn receive_works_item(&mut self, item: &str, lot: &Lot) -> Result<()> {
         ensure(is_item(item), "works item")?;
         self.works_account.received.add_lot(lot)?;
+        if let Some(kind) = ExplosiveKind::from_code(item)
+            && let Some(excess) = self.store_explosive_in_magazines(kind, lot.clone())?
+        {
+            return self.store_add_at(item, excess, None);
+        }
+        if ExplosiveKind::from_code(item).is_some() {
+            return Ok(());
+        }
         self.store_add_at(item, lot.clone(), None)
     }
     /// MET1d-3: replace (or, None, remove) a warehouse lot.
@@ -3199,6 +3273,7 @@ impl RegionalIndustry {
                 | WorksKind::ShaleRetortWorks
                 | WorksKind::Refinery
                 | WorksKind::RubberWorks
+                | WorksKind::PowderMagazine
         ) {
             return Err(refusal(WorksRefusal::InvalidRate));
         }
@@ -3350,6 +3425,25 @@ impl RegionalIndustry {
                 position: works.position,
                 stock,
             });
+        }
+        // ACID2e: explosives held inside a demolished magazine are released
+        // to land to preserve mass accounting.
+        if let Some(mag) = works.magazine {
+            for (port, lot) in [
+                ("demolish-black-powder", mag.black_powder),
+                ("demolish-dynamite", mag.dynamite),
+            ] {
+                if let Some(lot) = lot {
+                    self.release_lot(
+                        works.id,
+                        port,
+                        ReleaseTo::Land,
+                        works.position,
+                        lot,
+                        self.day,
+                    )?;
+                }
+            }
         }
         Ok(())
     }
@@ -3870,6 +3964,8 @@ impl RegionalIndustry {
             let released = self.release_superphosphate_den(&mut works, next_day, emissions)?;
             if !works.enabled {
                 works.reason = None;
+            } else if works.damaged.is_some() {
+                works.reason = Some(WorksReason::Damaged);
             } else if reassembling {
                 works.reason = None;
                 if wages <= *funds {
@@ -3906,6 +4002,7 @@ impl RegionalIndustry {
                     WorksKind::TarDistillery => self.tar_distillery_ready(&works)?,
                     WorksKind::AlizarinWorks => self.alizarin_works_ready(&works)?,
                     WorksKind::RubberWorks => self.rubber_works_ready(&works)?,
+                    WorksKind::PowderMagazine => Ok(()),
                 };
                 match ready {
                     Err(reason) => works.reason = Some(reason),
@@ -3993,6 +4090,9 @@ impl RegionalIndustry {
                                             .step_alizarin_works(&works, next_day, emissions, at)?,
                                         WorksKind::RubberWorks => {
                                             self.step_rubber_works(&works, next_day, emissions, at)?
+                                        }
+                                        WorksKind::PowderMagazine => {
+                                            Ok((WorksRecord::empty(next_day), 0))
                                         }
                                         _ => self.smelt_iron(
                                             settings, &mut works, next_day, emissions, at,
@@ -4704,6 +4804,14 @@ impl RegionalIndustry {
         {
             soap::batch_held_tally(batch, &mut held)?;
         }
+        for mag in self.works.values().filter_map(|w| w.magazine.as_ref()) {
+            if let Some(lot) = &mag.black_powder {
+                held.add_lot(lot)?;
+            }
+            if let Some(lot) = &mag.dynamite {
+                held.add_lot(lot)?;
+            }
+        }
         let mut released = Tally::default();
         for r in self.works_released.values() {
             released.add_lot(&r.lot)?;
@@ -4774,6 +4882,8 @@ impl RegionalIndustry {
                     && (w.kind == WorksKind::Refinery) == w.refinery.is_some()
                     && (w.kind == WorksKind::ShaleRetortWorks) == w.shale_retort.is_some()
                     && (w.kind == WorksKind::RubberWorks) == w.rubber.is_some()
+                    && (w.kind == WorksKind::PowderMagazine) == w.magazine.is_some()
+                    && w.magazine.as_ref().is_none_or(|m| m.validate().is_ok())
                     && w.rubber
                         .as_ref()
                         .is_none_or(|r| rubber::checked_rubber(w.grams_per_day, r.cure).is_ok())
@@ -4892,6 +5002,7 @@ impl RegionalIndustry {
                                     | WorksKind::ShaleRetortWorks
                                     | WorksKind::Refinery
                                     | WorksKind::RubberWorks
+                                    | WorksKind::PowderMagazine
                             )
                             && settings
                                 .crew(w.kind, c.grams_per_day)
@@ -4912,6 +5023,9 @@ impl RegionalIndustry {
         }
         if let Some(order) = self.nitre_order {
             ensure(order.validate()?, "nitre order")?;
+        }
+        for order in self.explosive_orders.values() {
+            ensure(order.validate()?, "explosive order")?;
         }
         // MET1d-3: an item's places hold the item's mass.
         for (item, places) in &self.works_places {
