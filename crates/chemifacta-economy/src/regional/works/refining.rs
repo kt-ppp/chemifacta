@@ -167,6 +167,10 @@ impl RefineryInput {
 #[serde(deny_unknown_fields)]
 pub struct RefineryState {
     pub input: RefineryInput,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub bund: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub lightning_conductor: bool,
 }
 
 /// What kept a refinery's day below its size.

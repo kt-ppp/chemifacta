@@ -735,6 +735,9 @@ pub struct Factory {
     /// (`Sulfate`) factory; omitted on older or un-equipped factories.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hcl_absorber: Option<HclAbsorberState>,
+    /// ACID2e: accident damage halting operation until repaired.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub damaged: Option<works::DamageLevel>,
     // Derived from immutable process inputs; never a physical/saved inventory.
     #[serde(skip)]
     process_cache: ProcessCache,
@@ -1227,6 +1230,8 @@ pub struct RegionalDayReport {
     pub factories: BTreeMap<u64, FactoryDay>,
     /// T1: freight that entered each link today. Report only.
     pub link_flows: BTreeMap<chemifacta_logistics::LinkId, chemifacta_logistics::LinkFlow>,
+    /// ACID2e: accidents recorded today in this region.
+    pub incidents: Vec<works::IncidentRecord>,
 }
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MaterialAudit {
@@ -1359,6 +1364,12 @@ pub struct RegionalIndustry {
     /// (「硝石（都市の商人から買う）」). Omitted when none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     nitre_order: Option<works::NitreOrder>,
+    /// ACID2e: standing city-merchant orders for commercial explosives.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    explosive_orders: BTreeMap<works::ExplosiveKind, works::ExplosiveOrder>,
+    /// ACID2e: recorded safety incidents (powder magazines, refineries, blasting).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    incidents: Vec<works::IncidentRecord>,
     /// PET1b: boreholes, oil wells and pits on organic beds, and what they
     /// hold. Omitted until the first rig or pit.
     #[serde(default, skip_serializing_if = "PetroleumWorks::is_unused")]
@@ -1416,7 +1427,7 @@ pub struct LotDispatch {
 }
 /// MET1d-3: the works items that may go to another region (fuel and pig
 /// iron; decision 2).
-pub const SHIPPABLE_WORKS_ITEMS: [&str; 28] = [
+pub const SHIPPABLE_WORKS_ITEMS: [&str; 30] = [
     works::CHARCOAL,
     works::COKE,
     works::PIG_IRON,
@@ -1449,6 +1460,8 @@ pub const SHIPPABLE_WORKS_ITEMS: [&str; 28] = [
     works::CRUDE_RUBBER,
     works::RUBBER_GOODS,
     works::EBONITE,
+    works::BLACK_POWDER,
+    works::DYNAMITE,
 ];
 /// Whether a works item may go to another region: one of
 /// `SHIPPABLE_WORKS_ITEMS`, or crude brought from another region.
@@ -1487,6 +1500,8 @@ pub struct StagedDay {
     /// ECON2b-1: what the region's works bought from the merchant chemical
     /// markets today, µg of each chemical (its silver is in `charges`).
     pub merchant_purchases: BTreeMap<MerchantChemical, u64>,
+    /// ACID2e: safety incidents triggered today in this region.
+    pub incidents: Vec<works::IncidentRecord>,
 }
 /// One factory's day (BAL3 diagnostic): whether it produced, why not, and
 /// what each feed port's replenishment did. Report only: never saved and
@@ -1517,6 +1532,8 @@ pub enum IdleReason {
     /// HP1e-2: a lead chamber on ammonia found no liquid ammonia in the
     /// warehouse.
     WarehouseAmmonia,
+    /// ACID2e: halted by accident damage until repaired.
+    Damaged,
 }
 /// One feed port of a factory on a day.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -1688,6 +1705,8 @@ pub struct PendingStage {
     link_flows: BTreeMap<chemifacta_logistics::LinkId, chemifacta_logistics::LinkFlow>,
     /// ECON2b-1: today's merchant chemical purchases.
     merchant_purchases: BTreeMap<MerchantChemical, u64>,
+    /// ACID2e: today's accidents.
+    incidents: Vec<works::IncidentRecord>,
 }
 // Bundled model and prices are immutable compiled inputs. Cache only successful
 // construction; invalid bundled inputs still return the original typed error.
@@ -1830,6 +1849,8 @@ impl RegionalIndustry {
             glass_grades: BTreeMap::new(),
             liquor_free_nh3_mol: 0.0,
             nitre_order: None,
+            explosive_orders: BTreeMap::new(),
+            incidents: Vec::new(),
             day_flows: transport::DayFlows::default(),
             public_cache: transport::PublicCache::default(),
         };
@@ -3686,6 +3707,7 @@ impl RegionalIndustry {
                 saltworks: quote.saltworks,
                 salt_feed: quote.settings.salt_feed.clone(),
                 hcl_absorber: None,
+                damaged: None,
                 process_cache: ProcessCache::default(),
             },
         );
@@ -4077,6 +4099,7 @@ impl RegionalIndustry {
             economy: economy_report,
             factories: staged.factories,
             link_flows: staged.link_flows,
+            incidents: staged.incidents,
         })
     }
     /// Silver that today's production in every region may commit before any
@@ -4351,6 +4374,20 @@ impl RegionalIndustry {
                     FactoryDay {
                         status: FactoryStatus::Stopped,
                         idle: Some(IdleReason::Disabled),
+                        feeds: Vec::new(),
+                        wages_paid: false,
+                    },
+                );
+                self.factories.insert(id, factory);
+                continue;
+            }
+            if factory.damaged.is_some() {
+                factory.status = FactoryStatus::Stopped;
+                days.insert(
+                    id,
+                    FactoryDay {
+                        status: FactoryStatus::Stopped,
+                        idle: Some(IdleReason::Damaged),
                         feeds: Vec::new(),
                         wages_paid: false,
                     },
@@ -5017,8 +5054,10 @@ impl RegionalIndustry {
             );
             self.factories.insert(id, factory);
         }
+        // ACID2e: buy ordered commercial explosives into magazines before mines blast.
+        self.buy_explosives(&mut funds, &mut charges)?;
         // MINE1: the mines dig after the factories ordered their lots.
-        self.run_mines(
+        let mine_days = self.run_mines(
             region,
             next_day,
             labor_rate,
@@ -5047,6 +5086,15 @@ impl RegionalIndustry {
             &mut charges,
             &mut emissions,
             &mut crews,
+        )?;
+        // ACID2e: daily deterministic accident rolls after production.
+        let incidents = self.run_accidents(
+            region,
+            next_day,
+            &mine_days,
+            &mut funds,
+            &mut charges,
+            &mut emissions,
         )?;
         // T1 display: the freight entering each link today, before today's
         // arrivals leave the books.
@@ -5135,6 +5183,7 @@ impl RegionalIndustry {
             crews,
             link_flows,
             merchant_purchases,
+            incidents,
         })
     }
     fn finish_physical(&mut self, region: &mut Region, pending: PendingStage) -> Result<StagedDay> {
@@ -5160,6 +5209,7 @@ impl RegionalIndustry {
             factories: pending.factories,
             link_flows: pending.link_flows,
             merchant_purchases: pending.merchant_purchases,
+            incidents: pending.incidents,
         })
     }
     /// Open-ocean boundary of a coastal region (W1): standard seawater that
@@ -7988,6 +8038,7 @@ mod integration_boundaries {
             saltworks: None,
             salt_feed: None,
             hcl_absorber: None,
+            damaged: None,
             process_cache: ProcessCache::default(),
         };
         let first = factory.process().unwrap();

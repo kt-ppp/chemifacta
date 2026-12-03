@@ -52,6 +52,12 @@ var output_box: VBoxContainer
 var output_choice: OptionButton
 var yard_line: Label
 var yard_button: Button
+## ACID2e: blasting explosive choice, rate/multiplier lines, repair button.
+var explosive_choice: OptionButton
+var explosive_usage_line: Label
+var explosive_efficiency_line: Label
+var missing_explosive_line: Label
+var repair_button: Button
 ## CER1d: a sand pit's washing note (the coordinator's answer to question 2).
 var wash_note: Label
 var pause_button: Button
@@ -138,6 +144,23 @@ func _init() -> void:
 	wash_note = View.label(tr("mine.note.sand_washing"), "MutedLabel", true)
 	wash_note.name = "MineWashNote"
 	output_box.add_child(wash_note)
+	explosive_choice = View.option(mine_box, tr("mine.explosive.title"))
+	explosive_choice.name = "MineExplosive"
+	View.add_option(explosive_choice, tr("mine.explosive.none"), "none")
+	View.add_option(explosive_choice, tr("works.item.black_powder"), "black_powder")
+	View.add_option(explosive_choice, tr("works.item.dynamite"), "dynamite")
+	explosive_choice.item_selected.connect(func(_index: int): set_explosive(str(View.value(explosive_choice))))
+	explosive_usage_line = View.label("", "MonoLabel", true)
+	explosive_usage_line.name = "MineExplosiveUsage"
+	mine_box.add_child(explosive_usage_line)
+	explosive_efficiency_line = View.label("", "MonoLabel", true)
+	explosive_efficiency_line.name = "MineExplosiveEfficiency"
+	mine_box.add_child(explosive_efficiency_line)
+	missing_explosive_line = View.label(tr("mine.explosive.missing"), "WarningLabel", true)
+	missing_explosive_line.name = "MineExplosiveMissing"
+	mine_box.add_child(missing_explosive_line)
+	repair_button = View.button(mine_box, "", confirm_repair)
+	repair_button.name = "MineRepair"
 	var buttons := View.row(mine_box)
 	pause_button = View.button(buttons, "", toggle_pause)
 	pause_button.name = "MinePause"
@@ -312,6 +335,19 @@ func _render_mine() -> void:
 	yard_line.visible = yard > 0.0 or str(mine.get("output", "")) == "lots"
 	yard_button.visible = yard > 0.0
 	wash_note.visible = str(mine.get("mineral", "")) == "river_sand"
+	var ex_code := str(mine.get("explosive", "none"))
+	View.choose(explosive_choice, ex_code)
+	var ex_kg := float(mine.get("explosive_kg_per_day", 0.0))
+	explosive_usage_line.visible = ex_code != "none"
+	explosive_usage_line.text = tr("mine.explosive.usage") % Bar.mass_number(ex_kg)
+	explosive_efficiency_line.visible = ex_code != "none"
+	# TXT3: on a day with no powder the rate is the plain one: 「火薬を使えば …倍」.
+	explosive_efficiency_line.text = tr("mine.explosive.efficiency_missing" if bool(mine.get("missing_explosive", false)) else "mine.explosive.efficiency") % ["%.2f" % float(mine.get("t_per_person_day", 0.0)), "%.2f" % float(mine.get("explosive_multiplier", 1.0))]
+	missing_explosive_line.visible = bool(mine.get("missing_explosive", false))
+	var repair_cost: Variant = mine.get("repair_silver")
+	repair_button.visible = mine.get("damaged") != null and repair_cost != null
+	if repair_button.visible:
+		repair_button.text = tr("works.repair.button") % Bar.grouped(str(int(repair_cost)))
 	var paused := code == "paused"
 	pause_button.text = tr("factory_operation.button.resume") if paused else tr("factory_operation.button.pause")
 	pause_button.name = "MineResume" if paused else "MinePause"
@@ -331,6 +367,7 @@ static func reason_lines(item: Dictionary, days: int) -> Array:
 		"freight_capacity": lines.append([str(TranslationServer.translate("factory_operation.reason.freight_capacity")) % item_name(str(item.get("cargo", ""))), "WarningLabel"])
 		"no_route": lines.append([str(TranslationServer.translate("mine.reason.no_route")), "WarningLabel"])
 		"operating_funds": lines.append([str(TranslationServer.translate("factory_operation.reason.operating_funds")), "WarningLabel"])
+		"damaged": lines.append([str(TranslationServer.translate("works.reason.damaged")), "WarningLabel"])
 	return lines
 
 
@@ -359,6 +396,50 @@ func set_output(output: String) -> Dictionary:
 	result.text = ""
 	_after_change()
 	return done
+
+
+func set_explosive(choice: String) -> Dictionary:
+	if mine.is_empty() or choice == str(mine.get("explosive", "none")): return {"ok": true}
+	var done: Dictionary = session().call("set_mine_explosive_in", RegionWorkspace.session, RegionWorkspace.region, int(mine.mine_id), choice)
+	if not done.get("ok", false):
+		_show_error(done)
+		return done
+	result.text = ""
+	_after_change()
+	return done
+
+
+func confirm_repair() -> ConfirmationDialog:
+	if mine.is_empty() or mine.get("repair_silver") == null: return null
+	var silver := int(mine.repair_silver)
+	var dialog := ConfirmationDialog.new()
+	dialog.name = "MineRepairConfirmation"
+	dialog.title = tr("mine.panel.heading")
+	dialog.dialog_autowrap = true
+	dialog.max_size = Vector2i(760, 480)
+	dialog.dialog_text = tr("works.repair.confirm") % Bar.grouped(str(silver))
+	dialog.get_ok_button().text = tr("works.repair.button") % Bar.grouped(str(silver))
+	dialog.get_cancel_button().text = tr("mine.panel.cancel")
+	View.style_dialog(dialog, preload("res://themes/instrument.tres"))
+	var mine_id := int(mine.mine_id)
+	dialog.confirmed.connect(func():
+		var done: Dictionary = session().call("repair_mine_in", RegionWorkspace.session, RegionWorkspace.region, mine_id)
+		if done.get("ok", false):
+			result.text = tr("works.repair.result") % Bar.grouped(str(int(done.get("silver", silver))))
+			result.theme_type_variation = "MutedLabel"
+			_after_change()
+		else:
+			if str(done.get("error", {}).get("code", "")) == "funds":
+				result.text = tr("works.repair.funds")
+				result.theme_type_variation = "DangerLabel"
+				result.visible = true
+			else:
+				_show_error(done)
+		dialog.queue_free())
+	dialog.canceled.connect(dialog.queue_free)
+	add_child(dialog)
+	dialog.popup_centered(Vector2i(520, 160))
+	return dialog
 
 
 ## MET1c 「置き場から払い出す」: the whole yard goes to the warehouse as a lot.

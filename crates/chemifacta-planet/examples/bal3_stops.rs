@@ -176,6 +176,7 @@ fn label(day: &FactoryDay) -> String {
         Some(IdleReason::Funds) => "funds (running cost and wages)".into(),
         Some(IdleReason::Reassembling) => "crew reassembling".into(),
         Some(IdleReason::WarehouseAmmonia) => "no warehouse ammonia".into(),
+        Some(IdleReason::Damaged) => "damaged".into(),
         Some(IdleReason::Feeds) => {
             let mut text = String::from("feeds:");
             for feed in day.feeds.iter().filter(|f| !f.ready) {

@@ -298,6 +298,22 @@ pub(crate) fn compute_day(inputs: DayInputs) -> Result<DayOutcome, String> {
             }
         }
     }
+    for (&region_num, r_day) in &day.regions {
+        for inc in &r_day.incidents {
+            notices.push(PlanetNotice::Incident {
+                day: day.day,
+                region: region_num,
+                facility_kind: inc.kind,
+                mineral: inc
+                    .mineral
+                    .map(|m| crate::economy_session::mines::mineral_code(m).to_owned()),
+                cause: inc.cause,
+                lost_kg: inc.lost_kg,
+                nearby_damaged: inc.nearby_damaged,
+                city_compensation_silver: inc.city_compensation_silver,
+            });
+        }
+    }
     let excess = notices
         .len()
         .saturating_sub(crate::planet_view::NOTICE_LIMIT);

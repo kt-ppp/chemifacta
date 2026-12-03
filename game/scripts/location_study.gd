@@ -1335,6 +1335,11 @@ static func kiln_note(item: Dictionary) -> String:
 	return str(TranslationServer.translate(key))
 
 
+## TXT3: the key of the selected point's total, by the study's unit (銀/kg for the dye, 銀/t otherwise).
+static func selected_total_key(unit_kg: bool) -> String:
+	return "location_study.dyestuff.total" if unit_kg else "location_study.render_stage.selected_total_text_2"
+
+
 ## MET1d-3: a stage of the iron comparison as this screen's stage.
 static func iron_stage(view: Dictionary, code: String, unestimated: bool) -> Dictionary:
 	var candidates := []
@@ -1347,6 +1352,8 @@ static func iron_stage(view: Dictionary, code: String, unestimated: bool) -> Dic
 		var item := {"id": int(site.candidate_id), "x_m": float(site.x_m), "z_m": float(site.z_m), "route": code}
 		if site.get("unestimated", true):
 			item["unestimated"] = true
+			# TXT3: the 「？」 total carries the study's unit too (銀/kg for the dye).
+			if per_kg: item["unit_kg"] = true
 			if site.has("unestimated_water"): item["unestimated_water"] = bool(site.unestimated_water)
 			# HP1f-1.1: a coal point short of something of its own is a cross
 			# on the map; 「？」 stays for an analysis not yet made.
@@ -1465,7 +1472,7 @@ func _render_stage() -> void:
 		chart.visible = false
 		# LOC1: the ammonia process without a recorded recovery: 「？」.
 		if item.get("unestimated", false):
-			selected_total.text = "" if item.has("site_shortage") else tr("location_study.render_stage.selected_total_text_2") % "？"
+			selected_total.text = "" if item.has("site_shortage") else tr(selected_total_key(bool(item.get("unit_kg", false)))) % "？"
 			# CH1c-2: a lead chamber without a recorded conversion; SALT1c: saltworks without analysed brine.
 			if lead: legend.text = lead_prediction_text(stage.get("prediction", {}))
 			elif sw: legend.text = tr("RUST_INDUSTRY_SALTWORKS_BRINE_UNESTIMATED")
@@ -1482,7 +1489,7 @@ func _render_stage() -> void:
 		return
 	selected_title.text = tr("location_study.render_stage.selected_title_text_3") % [int(item.id),_route_name(item),tr("location_study.render_stage.text") if int(item.id)==_best_id(stage) else "",float(item.x_m)/1000,float(item.z_m)/1000]
 	var unit_kg := bool(item.get("unit_kg", false))
-	selected_total.text = tr("location_study.dyestuff.total" if unit_kg else "location_study.render_stage.selected_total_text_2") % whole_silver(float(item.total_cost_per_t))
+	selected_total.text = tr(selected_total_key(unit_kg)) % whole_silver(float(item.total_cost_per_t))
 	chart.visible = true
 	chart.set_costs(item)
 	# The lead chamber's comparison has no energy ledger; saltworks shows its pond area.

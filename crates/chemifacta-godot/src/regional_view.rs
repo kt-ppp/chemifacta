@@ -357,6 +357,7 @@ fn reason_view(reason: &FactoryReason) -> Value {
         FactoryReason::OutsideCap { material } => ("outside_cap", Some(*material), None),
         FactoryReason::OperatingFunds => ("operating_funds", None, None),
         FactoryReason::NoWarehouseAmmonia => ("no_warehouse_ammonia", None, None),
+        FactoryReason::Damaged => ("damaged", None, None),
         FactoryReason::Missing { material } => ("missing", Some(*material), None),
     };
     json!({"kind":kind,"material":material.map(material_label),"arrival_day":arrival})
@@ -608,7 +609,10 @@ pub(crate) fn industry_view(
                 "chamber_ammonia_kg_per_day":factory.chamber_ammonia_kg_per_day().map_err(|e| e.to_string())?,
                 "pyrite_fired":factory.lead_chamber.as_ref().is_some_and(|d| d.conditions.source == chemifacta_core::sulfuric_acid::SulfurSource::Pyrite),
                 // ACID2d-2: optional Leblanc HCl packed absorption tower.
-                "hcl_absorber": hcl_absorber_view(factory, Some(runtime), operated)}));
+                "hcl_absorber": hcl_absorber_view(factory, Some(runtime), operated),
+                // ACID2e: accident damage & repair cost.
+                "damaged": factory.damaged.map(|d| d.code()),
+                "repair_silver": runtime.factory_repair_cost(factory.id).ok().flatten()}));
             // PET1c-2: the acid in this works' own warehouse, which the
             // petroleum bench can draw on.
             if factory.product() == chemifacta_economy::regional::FactoryProduct::SulfuricAcid

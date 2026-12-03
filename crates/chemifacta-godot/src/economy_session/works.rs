@@ -370,6 +370,7 @@ pub(super) fn quote_view(q: &WorksQuote, n: RegionNumber) -> Value {
     super::nitric_works::quote_extras(&mut v, q);
     super::petroleum_works::quote_extras(&mut v, q);
     super::rubber_works::quote_extras(&mut v, q);
+    super::explosives::quote_extras(&mut v, q);
     v
 }
 fn record_view(w: &Works) -> Value {
@@ -630,6 +631,7 @@ pub(super) fn works_view(
     super::nitric_works::state_extras(&mut v, w, industry.nitric_gauze_silver(w.id).ok());
     super::petroleum_works::state_extras(&mut v, w, industry);
     super::rubber_works::state_extras(&mut v, w);
+    super::explosives::state_extras(&mut v, w, industry);
     if w.kind == WorksKind::CharcoalKiln {
         v["temperatures"] = json!(
             region
@@ -709,6 +711,9 @@ impl EconomySession {
                 "dyestuff_limits": super::dyestuff_works::limits(),
                 // POLY1e.
                 "rubber_limits": super::rubber_works::limits(),
+                // ACID2e.
+                "explosive_limits": super::explosives::limits(),
+                "explosive_orders": super::explosives::orders_view(state.industry()),
             }))
         })())
     }
@@ -1163,6 +1168,8 @@ impl EconomySession {
             // the markets (added here: the macro above is at its limit).
             view["rubber_limits"] = super::rubber_works::limits();
             view["rubber_import"] = super::rubber_works::import_view(&planet, n);
+            view["explosive_limits"] = super::explosives::limits();
+            view["explosive_orders"] = super::explosives::orders_view(industry);
             for (key, ware) in [
                 ("rubber_goods_market", chemifacta_economy::Ware::RubberGoods),
                 ("ebonite_market", chemifacta_economy::Ware::Ebonite),
@@ -3132,6 +3139,8 @@ mod tests {
             refinery: None,
             shale_retort: None,
             rubber: None,
+            magazine: None,
+            damaged: None,
         };
         let rv = record_view(&w);
         let g = &rv["soap"]["glycerin"];

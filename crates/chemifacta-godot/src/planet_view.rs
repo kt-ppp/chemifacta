@@ -71,6 +71,17 @@ pub(crate) enum PlanetNotice {
         region: RegionNumber,
         cargo: String,
     },
+    /// ACID2e: powder magazine accident, refinery fire, or mine blasting accident.
+    Incident {
+        day: u64,
+        region: RegionNumber,
+        facility_kind: chemifacta_economy::regional::works::IncidentKind,
+        mineral: Option<String>,
+        cause: chemifacta_economy::regional::works::AccidentCause,
+        lost_kg: f64,
+        nearby_damaged: u32,
+        city_compensation_silver: u64,
+    },
 }
 
 fn code<T: Serialize>(value: &T) -> Result<Value, String> {
@@ -90,8 +101,11 @@ pub(crate) fn cargo_label(planet: Option<&World>, cargo: &str) -> String {
     {
         return name;
     }
-    // POLY1e: the rubber works' items by their warehouse names.
-    if matches!(cargo, "crude_rubber" | "rubber_goods" | "ebonite") {
+    // POLY1e & ACID2e: rubber works items and explosives use their warehouse names.
+    if matches!(
+        cargo,
+        "crude_rubber" | "rubber_goods" | "ebonite" | "black_powder" | "dynamite"
+    ) {
         return crate::translation::lookup(&format!("works.item.{cargo}"));
     }
     fixed_cargo_label(cargo).to_owned()
@@ -505,7 +519,7 @@ pub(crate) fn planet_view(world: &World, notices: &[PlanetNotice]) -> Result<Val
                 | PlanetNotice::RubberFeedNoFunds { cargo, .. } => {
                     value["cargo_label"] = json!(cargo_label(Some(world), cargo));
                 }
-                PlanetNotice::Surveyed { .. } => {}
+                PlanetNotice::Surveyed { .. } | PlanetNotice::Incident { .. } => {}
             }
             Ok(value)
         })

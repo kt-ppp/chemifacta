@@ -154,6 +154,30 @@ fn mine_view(m: &Mine, industry: &RegionalIndustry, settings: &MineSettings) -> 
             seams.values().flat_map(|y| y.stock.entries().values())
                 .map(|g| g.0 as f64).sum::<f64>() / 1e12
         }),
+        "explosive": m.explosive.code(),
+        "missing_explosive": m.missing_explosive,
+        "damaged": m.damaged.map(|d| d.code()),
+        "repair_silver": industry.mine_repair_cost(m.id).ok().flatten(),
+        "explosive_kg_per_day": chemifacta_economy::regional::works::ExplosivesSettings::bundled()
+            .ok()
+            .map_or(0.0, |s| {
+                (m.ore_grams_per_day as f64 / 1e6) * s.blasting_kg_per_t(m.explosive, m.method)
+            }),
+        // TXT3: on a day with no powder the mine digs at the plain rate (the
+        // day's dig), so the rate shown is the plain one then.
+        "t_per_person_day": chemifacta_economy::regional::works::ExplosivesSettings::bundled()
+            .ok()
+            .map_or(settings.t_per_person_day(m.mineral), |s| {
+                if m.missing_explosive {
+                    settings.t_per_person_day(m.mineral)
+                } else {
+                    settings.t_per_person_day(m.mineral)
+                        * s.productivity_multiplier(m.explosive, m.mineral)
+                }
+            }),
+        "explosive_multiplier": chemifacta_economy::regional::works::ExplosivesSettings::bundled()
+            .ok()
+            .map_or(1.0, |s| s.productivity_multiplier(m.explosive, m.mineral)),
     })
 }
 /// MET1c: the whole-ore lots in a region's warehouse and its kept cinder,
@@ -489,6 +513,34 @@ impl EconomySession {
                 "warehouse": warehouse_view(industry),
                 "warehouse_lots": warehouse_lots_view(industry, state.region(), false)?,
             }))
+        })())
+    }
+
+    /// ACID2e 「発破の火薬」: `none`, `black_powder`, or `dynamite`.
+    #[func]
+    fn set_mine_explosive_in(
+        &mut self,
+        world: Gd<WorldSession>,
+        region: i64,
+        mine: i64,
+        explosive: GString,
+    ) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
+        mine_response((|| {
+            let n = region_arg(region)?;
+            let id = id_arg(mine)?;
+            let choice = chemifacta_economy::regional::works::ExplosiveChoice::from_code(
+                &explosive.to_string(),
+            )
+            .ok_or_else(|| MineRefusal::Other(Refusal::from(err("mine explosive"))))?;
+            self.mine_command(world, |planet| {
+                planet
+                    .set_mine_explosive(n, id, choice)
+                    .map_err(mine_refusal)?;
+                Ok(json!({"mine_id": id, "region": n, "explosive": choice.code()}))
+            })
         })())
     }
 
