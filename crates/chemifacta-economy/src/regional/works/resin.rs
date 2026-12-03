@@ -46,6 +46,8 @@ use chemifacta_core::resin::{
 
 /// Relative tolerance of a day's element balance.
 const BALANCE_TOLERANCE: f64 = 1e-9;
+/// What a day's own chemicals may exceed its use by, relative.
+const SURPLUS_TOLERANCE: f64 = 1e-6;
 /// Heat below which no coal is drawn, J.
 const HEAT_TRACE_J: f64 = 1e-3;
 
@@ -449,9 +451,8 @@ struct ResinPlan {
     feeds: Vec<(&'static str, ItemPlan)>,
     heat_j: f64,
     coal_kg: f64,
-    /// The day's chemicals (pure kg by code), what the warehouse gives toward
-    /// them and the merchants' rest, and its price, silver.
-    reagents: Vec<(&'static str, f64)>,
+    /// What the warehouse gives toward the day's chemicals (the merchants' rest
+    /// is bought at the price, silver).
     own: OwnReagents,
     reagent_silver: u64,
     freight: f64,
@@ -858,7 +859,6 @@ impl RegionalIndustry {
             feeds: need.feeds,
             heat_j: need.heat_j,
             coal_kg,
-            reagents: need.reagents,
             own,
             reagent_silver,
             freight,
@@ -918,6 +918,7 @@ impl RegionalIndustry {
         counted: &[&Lot],
         kept_water_kg: f64,
         what: &str,
+        own: Option<(&Works, u64)>,
     ) -> Result<()> {
         let out = balance_of(outputs)?;
         let mut inn = balance_of(feeds)?;
@@ -929,12 +930,19 @@ impl RegionalIndustry {
         *inn.entry("O".into()).or_default() += water_mol;
         let keys: std::collections::BTreeSet<String> =
             out.keys().chain(inn.keys()).cloned().collect();
+        // What the works' own chemicals gave beyond the day's use (the plan's
+        // amounts are the requirements', the run's a hair less) goes to the dump.
+        let mut surplus: BTreeMap<String, f64> = BTreeMap::new();
         for key in keys {
             let x = out.get(&key).copied().unwrap_or(0.0);
             let y = inn.get(&key).copied().unwrap_or(0.0);
             let diff = x - y;
             let scale = x.abs().max(y.abs()).max(1.0);
             if diff < -BALANCE_TOLERANCE * scale {
+                if own.is_some() && diff >= -SURPLUS_TOLERANCE * scale {
+                    surplus.insert(key, -diff);
+                    continue;
+                }
                 return Err(error(format!(
                     "{what}: {key} {y} -> {x} (feeds {inn:?}, outputs {out:?})"
                 )));
@@ -955,6 +963,21 @@ impl RegionalIndustry {
                         .entry(key)
                         .or_default() += diff;
                 }
+            }
+        }
+        if let Some((works, day)) = own
+            && !surplus.is_empty()
+        {
+            let lot = super::resin_own::rest_lot("resin-reagent-surplus", &surplus)?;
+            if let Some(lot) = lot {
+                self.release_lot(
+                    works.id,
+                    "resin-reagent-solids",
+                    ReleaseTo::Land,
+                    works.position,
+                    lot,
+                    day,
+                )?;
             }
         }
         Ok(())
@@ -1025,11 +1048,14 @@ impl RegionalIndustry {
                 .ok_or_else(|| error("resin works settings"))?
                 .water_kg_per_kg;
         made.water_kg = cooling;
-        for (code, reagent_kg) in &plan.reagents {
+        // The day's chemicals as the feeds taken ask for them (the plan's are the
+        // same to a rounding of the draws).
+        let reagents = actual_reagents(works.kind, &lots, settings)?;
+        for (code, reagent_kg) in &reagents {
             made.used_kg.insert((*code).to_owned(), *reagent_kg);
         }
         // POLY1c-2.1: the warehouse's chemicals, the merchants' the rest.
-        let taken = self.take_own_reagents(works, &plan.own, &plan.reagents, day)?;
+        let taken = self.take_own_reagents(works, &plan.own, &reagents, day)?;
         made.water_kg += taken.slaking_kg;
         let with_own = |base: &[&Lot]| -> Vec<Lot> {
             base.iter()
@@ -1138,6 +1164,7 @@ impl RegionalIndustry {
                     &[],
                     made.kept_water_kg,
                     "tar acid works",
+                    taken.pure.as_ref().map(|_| (works, day)),
                 )?;
                 let liquor_kg = self.resin_waste(
                     works,
@@ -1179,6 +1206,7 @@ impl RegionalIndustry {
                     &[],
                     0.0,
                     "synthetic phenol works",
+                    taken.pure.as_ref().map(|_| (works, day)),
                 )?;
                 let cake_kg = self.resin_waste(
                     works,
@@ -1242,6 +1270,7 @@ impl RegionalIndustry {
                     &[],
                     0.0,
                     "phenolic resin works",
+                    None,
                 )?;
                 let liquor_kg = self.resin_waste(
                     works,
@@ -1298,6 +1327,7 @@ impl RegionalIndustry {
                     &[],
                     made.kept_water_kg,
                     "casein plastic works",
+                    taken.pure.as_ref().map(|_| (works, day)),
                 )?;
                 let whey_kg = self.resin_waste(
                     works,
@@ -1438,6 +1468,43 @@ fn tar_reagents(
     let acid_kg = need.h2so4_mol * molar_kg("H2SO4")?;
     let acid_water = acid_kg * (1.0 / settings.merchant.acid_solution_wt_fraction - 1.0);
     Ok((naoh_kg, naoh_water, acid_kg, acid_water))
+}
+
+/// The chemicals (pure kg by code) a day's feeds ask for.
+fn actual_reagents(
+    kind: WorksKind,
+    lots: &BTreeMap<&'static str, Lot>,
+    settings: &ResinWorksSettings,
+) -> Result<Vec<(&'static str, f64)>> {
+    let t = tables()?;
+    Ok(match kind {
+        WorksKind::TarPhenolWorks => {
+            let need = plant::tar_phenol_requirements(&lots[TAR_MIDDLE_OIL], t).map_err(error)?;
+            let (naoh_kg, _, acid_kg, _) = tar_reagents(&need, settings)?;
+            vec![(CAUSTIC_SODA_REAGENT, naoh_kg), (SULFURIC_ACID, acid_kg)]
+        }
+        WorksKind::SyntheticPhenolWorks => {
+            let benzene_kg = plant::lot_chemical_kg(
+                &lots[TAR_LIGHT_OIL],
+                chemifacta_core::resin::BENZENE_RECORD,
+                t,
+            )
+            .map_err(error)?;
+            let need = plant::synthetic_phenol_requirements(benzene_kg, t).map_err(error)?;
+            vec![
+                (SULFURIC_ACID, need.h2so4_total_mol * molar_kg("H2SO4")?),
+                (SLAKED_LIME, need.cao_lime_mol * molar_kg("Ca(OH)2")?),
+                (SODA_ASH, need.soda_ash_mol * molar_kg("Na2CO3")?),
+                (CAUSTIC_SODA_REAGENT, need.naoh_mol * molar_kg("NaOH")?),
+            ]
+        }
+        WorksKind::CaseinPlasticWorks => {
+            let need =
+                plant::casein_plastic_requirements(lot_kg(&lots[SKIM_MILK])?, t).map_err(error)?;
+            vec![(SULFURIC_ACID, need.h2so4_kg)]
+        }
+        _ => Vec::new(),
+    })
 }
 
 /// The share of NH3 in the warehouse's liquid ammonia by mass.

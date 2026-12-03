@@ -149,7 +149,8 @@ fn the_tar_acid_and_synthetic_phenol_works_run_on_the_tar_cuts() {
         let r = record.resin.clone().unwrap();
         let out: f64 =
             record.outputs_kg.values().sum::<f64>() + r.released_kg.values().sum::<f64>();
-        let bought: f64 = r.used_kg.values().sum();
+        // POLY1c-2.1: what the works' own stock gave is not the merchants'.
+        let bought: f64 = r.used_kg.values().sum::<f64>();
         let water = if kept_water {
             r.used_kg["caustic_soda"] * (1.0 / 0.15 - 1.0)
                 + r.used_kg["sulfuric_acid"] * (1.0 / merchant.acid_solution_wt_fraction - 1.0)
@@ -597,4 +598,111 @@ fn base_chain_resin_only(world: &mut World) {
         };
         world.build_resin_works(3, kind, site, size, state).unwrap();
     }
+}
+
+/// `kg` of a home lead chamber's acid shipped to region 3.
+fn chamber_acid_to_3(world: &mut World, chains: &Chains, kg: f64) {
+    use chemifacta_economy::regional::{FactoryDesign, FactorySize, LeadChamberPilotConditions};
+    let site = crate::support::city_node(world, HOME_REGION);
+    let chamber = world
+        .build_factory_design(
+            HOME_REGION,
+            site,
+            FactoryDesign::LeadChamber(LeadChamberPilotConditions {
+                glover: true,
+                ..Default::default()
+            }),
+            FactorySize::Pilot,
+            0.5,
+            None,
+        )
+        .unwrap();
+    for _ in 0..12 {
+        step(world, chains);
+    }
+    let source = chemifacta_economy::regional::ShipmentSource::Warehouse { factory: chamber };
+    crate::hp1f_coal_ammonia::send(world, chains, HOME_REGION as u8, 3, source, kg);
+    world.pause_factory(HOME_REGION, chamber).unwrap();
+}
+
+/// POLY1c-2.1: the lead chambers' acid in the warehouse goes into the tar acid and
+/// the synthetic phenol works first; the merchants bring the rest. The day's
+/// element account stays closed and the silver of the day is the less.
+#[test]
+fn the_works_take_their_own_acid_before_the_merchants() {
+    let run = |own_acid: bool| {
+        let (mut world, chains) = with_tar_cuts();
+        let site = wettest(&world, 3).1;
+        let settings = ResinWorksSettings::bundled().unwrap();
+        if own_acid {
+            chamber_acid_to_3(&mut world, &chains, 300.0);
+        }
+        let tar_acid = world
+            .build_resin_works(
+                3,
+                WorksKind::TarPhenolWorks,
+                site,
+                settings.tar_phenol_works.size.default_grams_per_day,
+                none(),
+            )
+            .unwrap();
+        let synth = world
+            .build_resin_works(
+                3,
+                WorksKind::SyntheticPhenolWorks,
+                site,
+                settings.synthetic_phenol_works.size.default_grams_per_day,
+                none(),
+            )
+            .unwrap();
+        // The first day each works ran (the warehouse's acid is for the first days).
+        let mut first: [Option<works::ResinRecord>; 2] = [None, None];
+        for _ in 0..3 {
+            step(&mut world, &chains);
+            for (slot, id) in first.iter_mut().zip([tar_acid, synth]) {
+                if slot.is_none() {
+                    *slot = works_of(&world, 3, id).last.and_then(|r| r.resin);
+                }
+            }
+        }
+        audits(&world);
+        first.map(|r| r.expect("the works ran"))
+    };
+    let own = run(true);
+    let buy = run(false);
+    let mut own_acid = 0.0;
+    for (a, b) in own.iter().zip(&buy) {
+        println!(
+            "own {:?} kg, {} silver for {:.1} kg; all merchants {} silver for {:.1} kg",
+            a.own_kg, a.reagent_silver, a.feed_kg, b.reagent_silver, b.feed_kg
+        );
+        own_acid += a.own_kg.get("sulfuric_acid").copied().unwrap_or(0.0);
+        // The pure chemical the works used is the same per kg of feed either way.
+        let (ua, ub) = (a.used_kg["sulfuric_acid"], b.used_kg["sulfuric_acid"]);
+        assert!((ua / a.feed_kg - ub / b.feed_kg).abs() < 1e-6 * ua / a.feed_kg);
+        // What the warehouse gave is not bought: the silver per kg of feed is less
+        // or equal.
+        assert!(
+            (a.reagent_silver as f64) / a.feed_kg <= (b.reagent_silver as f64) / b.feed_kg + 1e-9
+        );
+    }
+    assert!(own_acid > 0.0, "the warehouse's acid was not taken");
+}
+
+/// POLY1c-2.1: a cut of broadleaf or conifer wood is kept as its own item; the
+/// distillery runs on the kinds it knows.
+#[test]
+fn the_logging_camp_keeps_the_wood_by_its_kind() {
+    let (mut world, chains) = setup();
+    let ids = base_chain(&mut world);
+    for _ in 0..3 {
+        step(&mut world, &chains);
+    }
+    show(&world, &ids);
+    let broadleaf = item_kg(&world, 3, works::WOOD_BROADLEAF);
+    let conifer = item_kg(&world, 3, works::WOOD_CONIFER);
+    let unsorted = item_kg(&world, 3, works::WOOD);
+    println!("wood: broadleaf {broadleaf} conifer {conifer} unsorted {unsorted}");
+    assert!(broadleaf + conifer > 0.0 && unsorted == 0.0);
+    audits(&world);
 }

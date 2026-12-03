@@ -133,7 +133,7 @@ fn add_balance(into: &mut BTreeMap<String, f64>, lot: &Lot, sign: f64) -> Result
 
 /// A lot of what is left (element amounts); a hair below zero is rounding, more
 /// is an error.
-fn rest_lot(origin: &str, rest: &BTreeMap<String, f64>) -> Result<Option<Lot>> {
+pub(super) fn rest_lot(origin: &str, rest: &BTreeMap<String, f64>) -> Result<Option<Lot>> {
     let mut elements_mol = BTreeMap::new();
     let mut components = Vec::new();
     for (key, n) in rest {
@@ -302,9 +302,8 @@ impl RegionalIndustry {
         // What is left of the lots: liquor to the river, solids to the dump.
         let mut river: BTreeMap<String, f64> = BTreeMap::new();
         let mut dump: BTreeMap<String, f64> = BTreeMap::new();
-        let mol_of = |lot_kg: f64, formula: &str| -> Result<f64> {
-            Ok(lot_kg / molar_kg(formula)?)
-        };
+        let mol_of =
+            |lot_kg: f64, formula: &str| -> Result<f64> { Ok(lot_kg / molar_kg(formula)?) };
 
         // Oil of vitriol.
         if let Some(draw) = &own.acid {
@@ -412,8 +411,8 @@ impl RegionalIndustry {
             let lot = self
                 .store_take_parts(SLAKED_LIME_ITEM, &plan.parts)?
                 .ok_or_else(|| error("resin works slaked lime"))?;
-            let used = (formula_mol(&lot, "Ca(OH)2") * molar_kg("Ca(OH)2")?)
-                .min(kg_of(SLAKED_LIME));
+            let used =
+                (formula_mol(&lot, "Ca(OH)2") * molar_kg("Ca(OH)2")?).min(kg_of(SLAKED_LIME));
             let comp = pure_chemical("Ca(OH)2", "s", mol_of(used, "Ca(OH)2")?);
             add_balance(&mut dump, &lot, 1.0)?;
             add_balance(
