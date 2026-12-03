@@ -30,10 +30,9 @@ pub const RECOVERY: f64 = 0.82608;
 /// Copper share of the cement copper, the reference day's (1.2289 / 2.4699)
 /// [推算].
 pub const CEMENT_CU_PURITY: f64 = 0.49753;
-/// The key of the note printed with the comparison. The text is the
-/// screen's to show (a catalog key; the wording is the coordinator's and
-/// still TODO in the catalog).
-pub const NOTE: &str = "RUST_PLANET_COPPER_SITE_NOTE";
+/// The note printed with the comparison: a text key; the coordinator's
+/// wording is in `game/text/ja.csv`.
+pub const NOTE: &str = "location_study.wet_copper.note";
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct CopperSource {
