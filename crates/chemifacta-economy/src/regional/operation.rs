@@ -234,6 +234,8 @@ pub enum FactoryReason {
     /// HP1e-2: no liquid ammonia in the warehouse for the lead chamber
     /// (`IdleReason::WarehouseAmmonia`).
     NoWarehouseAmmonia,
+    /// ACID2e: stopped by accident damage until repaired.
+    Damaged,
     /// A feed is short for a reason the day report does not name (the
     /// fallback sentence 「…が届いていません」).
     Missing { material: Material },
@@ -253,6 +255,10 @@ impl FactoryDay {
             Some(IdleReason::Funds) => reasons.push(FactoryReason::OperatingFunds),
             Some(IdleReason::WarehouseAmmonia) => {
                 reasons.push(FactoryReason::NoWarehouseAmmonia);
+                return reasons;
+            }
+            Some(IdleReason::Damaged) => {
+                reasons.push(FactoryReason::Damaged);
                 return reasons;
             }
             Some(IdleReason::Feeds) => {}

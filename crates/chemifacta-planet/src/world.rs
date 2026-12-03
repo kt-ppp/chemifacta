@@ -74,6 +74,8 @@ pub struct RegionDay {
     pub factories: BTreeMap<u64, FactoryDay>,
     /// T1: freight that entered each link of the region today (report only).
     pub link_flows: BTreeMap<chemifacta_logistics::LinkId, chemifacta_logistics::LinkFlow>,
+    /// ACID2e: accidents recorded today in this region.
+    pub incidents: Vec<chemifacta_economy::regional::works::IncidentRecord>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -99,6 +101,7 @@ impl PlanetDayReport {
             economy: self.economy.clone(),
             factories: home.factories.clone(),
             link_flows: home.link_flows.clone(),
+            incidents: home.incidents.clone(),
         })
     }
 }
@@ -1165,6 +1168,17 @@ impl World {
             Ok(industry.set_mine_rate(mine, ore_grams_per_day)?)
         })
     }
+    /// ACID2e: set blasting explosive choice on a mine.
+    pub fn set_mine_explosive(
+        &mut self,
+        number: RegionNumber,
+        mine: u64,
+        choice: chemifacta_economy::regional::works::ExplosiveChoice,
+    ) -> Result<()> {
+        self.with_region(number, |_, industry, _| {
+            Ok(industry.set_mine_explosive(mine, choice)?)
+        })
+    }
     /// MINE1 「休止」 of a mine.
     pub fn pause_mine(&mut self, number: RegionNumber, mine: u64) -> Result<()> {
         self.with_region(number, |_, industry, _| Ok(industry.pause_mine(mine)?))
@@ -1538,6 +1552,101 @@ impl World {
     pub fn issue_alizarin_paste(&mut self, number: RegionNumber, grams: u64) -> Result<(f64, f64)> {
         self.with_region(number, |_, industry, _| {
             Ok(industry.issue_alizarin_paste(grams)?)
+        })
+    }
+    /// ACID2e: quote a powder magazine in region `number`.
+    pub fn quote_magazine(
+        &self,
+        number: RegionNumber,
+        position: Position,
+        input: chemifacta_economy::regional::works::MagazineInput,
+    ) -> Result<WorksQuote> {
+        self.factory_allowed(number)?;
+        let state = self.region(number)?;
+        Ok(state
+            .industry
+            .quote_magazine(&state.region, &self.economy, position, input)?)
+    }
+    /// ACID2e: build a powder magazine in region `number`.
+    pub fn build_magazine(
+        &mut self,
+        number: RegionNumber,
+        position: Position,
+        input: chemifacta_economy::regional::works::MagazineInput,
+    ) -> Result<u64> {
+        self.factory_allowed(number)?;
+        self.with_region(number, |region, industry, economy| {
+            Ok(industry.build_magazine_in(
+                region,
+                position,
+                input,
+                economy,
+                ledger_region(number),
+            )?)
+        })
+    }
+    /// ACID2e: add a lightning conductor to a powder magazine.
+    pub fn add_magazine_lightning(&mut self, number: RegionNumber, works: u64) -> Result<u64> {
+        self.with_region(number, |_, industry, economy| {
+            Ok(industry.add_magazine_lightning(works, economy, ledger_region(number))?)
+        })
+    }
+    /// ACID2e: build an earth mound around a powder magazine.
+    pub fn add_magazine_mound(&mut self, number: RegionNumber, works: u64) -> Result<u64> {
+        self.with_region(number, |_, industry, economy| {
+            Ok(industry.add_magazine_mound(works, economy, ledger_region(number))?)
+        })
+    }
+    /// ACID2e: build a bund around a refinery.
+    pub fn add_refinery_bund(&mut self, number: RegionNumber, works: u64) -> Result<u64> {
+        self.with_region(number, |_, industry, economy| {
+            Ok(industry.add_refinery_bund(works, economy, ledger_region(number))?)
+        })
+    }
+    /// ACID2e: add a lightning conductor to a refinery.
+    pub fn add_refinery_lightning(&mut self, number: RegionNumber, works: u64) -> Result<u64> {
+        self.with_region(number, |_, industry, economy| {
+            Ok(industry.add_refinery_lightning(works, economy, ledger_region(number))?)
+        })
+    }
+    /// ACID2e: configure standing city-merchant explosive order (`kg_per_day == 0` stops it).
+    pub fn set_explosive_order(
+        &mut self,
+        number: RegionNumber,
+        kind: chemifacta_economy::regional::works::ExplosiveKind,
+        kg_per_day: f64,
+    ) -> Result<()> {
+        if !(0.0..=1e9).contains(&kg_per_day) {
+            return Err(PlanetError::Regional(
+                chemifacta_economy::regional::RegionalError::Works(
+                    chemifacta_economy::regional::works::WorksRefusal::InvalidExplosiveOrder,
+                ),
+            ));
+        }
+        let grams = (kg_per_day * 1000.0).round() as u64;
+        let price =
+            chemifacta_economy::regional::works::ExplosivesSettings::bundled()?.price_per_kg(kind);
+        self.factory_allowed(number)?;
+        self.with_region(number, |_, industry, _| {
+            Ok(industry.set_explosive_order(kind, grams, price)?)
+        })
+    }
+    /// ACID2e: repair a damaged works in region `number`.
+    pub fn repair_works(&mut self, number: RegionNumber, works: u64) -> Result<u64> {
+        self.with_region(number, |_, industry, economy| {
+            Ok(industry.repair_works(works, economy, ledger_region(number))?)
+        })
+    }
+    /// ACID2e: repair a damaged factory in region `number`.
+    pub fn repair_factory(&mut self, number: RegionNumber, factory: u64) -> Result<u64> {
+        self.with_region(number, |_, industry, economy| {
+            Ok(industry.repair_factory(factory, economy, ledger_region(number))?)
+        })
+    }
+    /// ACID2e: repair a damaged mine in region `number`.
+    pub fn repair_mine(&mut self, number: RegionNumber, mine: u64) -> Result<u64> {
+        self.with_region(number, |_, industry, economy| {
+            Ok(industry.repair_mine(mine, economy, ledger_region(number))?)
         })
     }
     /// PET1d: the estimate of a refinery.
@@ -3013,6 +3122,7 @@ impl World {
                             environment: d.environment,
                             factories: d.factories,
                             link_flows: d.link_flows,
+                            incidents: d.incidents,
                         },
                     )
                 })

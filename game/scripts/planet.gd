@@ -437,6 +437,30 @@ func notice_lines(today_only: bool = false) -> Array:
 			lines.append(tr("works.feed.notice_short") % [str(notice.cargo_label), ("%.2f" % (float(notice.bought_kg) / 1000.0)).trim_suffix("0").trim_suffix(".")])
 		elif notice.kind in ["soap_feed_no_funds", "fertilizer_feed_no_funds", "rubber_feed_no_funds"]:
 			lines.append(tr("factory_operation.reason.purchase_funds") % [str(notice.cargo_label), region_name(int(notice.region))])
+		elif notice.kind == "incident":
+			const CAUSE_KEYS := {
+				"equipment_failure": "incident.cause.equipment_failure",
+				"external_fire": "incident.cause.external_fire",
+				"transport_accident": "incident.cause.transport_accident",
+			}
+			var reg := region_name(int(notice.region))
+			var cause := tr(str(CAUSE_KEYS.get(str(notice.get("cause", "equipment_failure")), "incident.cause.equipment_failure")))
+			var head := ""
+			var fkind := str(notice.get("facility_kind", ""))
+			if fkind == "magazine":
+				head = tr("planet.notice.incident_magazine") % [int(notice.get("day", 0)), reg, cause, MapView.kg_text(float(notice.get("lost_kg", 0.0)))]
+			elif fkind == "refinery":
+				head = tr("planet.notice.incident_refinery") % [int(notice.get("day", 0)), reg, cause]
+			else:
+				head = tr("planet.notice.incident_mine") % [int(notice.get("day", 0)), reg, cause]
+			var parts: Array[String] = [head]
+			var nearby := int(notice.get("nearby_damaged", 0))
+			if nearby > 0:
+				parts.append(tr("planet.notice.incident_nearby") % nearby)
+			var comp := int(notice.get("city_compensation_silver", 0))
+			if comp > 0:
+				parts.append(tr("planet.notice.incident_compensation") % Bar.grouped(str(comp)))
+			lines.append(" ".join(parts))
 	return lines
 
 

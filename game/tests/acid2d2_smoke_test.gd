@@ -280,7 +280,7 @@ func run() -> void:
 	var built_as: Dictionary = wpanel.build()
 	if not check(built_as.get("ok", false), "build AS works via WorksPanel: " + JSON.stringify(built_as.get("error", {}))): finish(); return
 	var as_id := int(built_as.works_id)
-	check(tr("works.legend").ends_with("▷ " + tr("works.name.ammonium_sulfate_works") + "　☆ " + tr("works.name.power_house") + "　❖ " + tr("works.name.chlor_alkali_works") + "　◩ " + tr("works.name.ammonia_works") + "　■ " + tr("works.name.nitric_works") + "　▤ " + tr("works.name.shale_retort_works") + "　▦ " + tr("works.name.refinery") + "　▼ " + tr("works.name.tar_distillery") + "　✚ " + tr("works.name.alizarin_works") + "　◐ " + tr("works.name.rubber_works")), "legend ends with ▷ AS works and the ELEC2d marks")
+	check(tr("works.legend").ends_with("▷ " + tr("works.name.ammonium_sulfate_works") + "　☆ " + tr("works.name.power_house") + "　❖ " + tr("works.name.chlor_alkali_works") + "　◩ " + tr("works.name.ammonia_works") + "　■ " + tr("works.name.nitric_works") + "　▤ " + tr("works.name.shale_retort_works") + "　▦ " + tr("works.name.refinery") + "　▼ " + tr("works.name.tar_distillery") + "　✚ " + tr("works.name.alizarin_works") + "　◐ " + tr("works.name.rubber_works") + "　★ " + tr("works.name.powder_magazine")), "legend ends with ▷ AS works and the ELEC2d marks")
 	clean(map_view, "region_map after building AS works")
 
 	# Advance until shipped R1 sulfuric acid reaches R3 AND AS works crystallizes (NH4)2SO4!

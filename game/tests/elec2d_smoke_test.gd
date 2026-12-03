@@ -399,7 +399,7 @@ func run() -> void:
 	current_scene.set_mode("resources")
 	current_scene.select_position(site)
 	await settle()
-	check(tr("works.legend").ends_with("❖ " + tr("works.name.chlor_alkali_works") + "　◩ " + tr("works.name.ammonia_works") + "　■ " + tr("works.name.nitric_works") + "　▤ " + tr("works.name.shale_retort_works") + "　▦ " + tr("works.name.refinery") + "　▼ " + tr("works.name.tar_distillery") + "　✚ " + tr("works.name.alizarin_works") + "　◐ " + tr("works.name.rubber_works")), "legend has ❖ before ◩")
+	check(tr("works.legend").ends_with("❖ " + tr("works.name.chlor_alkali_works") + "　◩ " + tr("works.name.ammonia_works") + "　■ " + tr("works.name.nitric_works") + "　▤ " + tr("works.name.shale_retort_works") + "　▦ " + tr("works.name.refinery") + "　▼ " + tr("works.name.tar_distillery") + "　✚ " + tr("works.name.alizarin_works") + "　◐ " + tr("works.name.rubber_works") + "　★ " + tr("works.name.powder_magazine")), "legend has ❖ before ◩")
 	await shot("elec2d-map.png")
 
 	check(sandbox.planet_audit().get("balanced", false), "planet audit balanced at end of ELEC2D")

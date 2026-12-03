@@ -132,6 +132,7 @@ func _build_ui() -> void:
 	header.add_child(spacer)
 	button(header, tr("research_notebook.build_ui.text"), func(): load("res://scripts/recovery_panel.gd").open(self, "notebook")).name = "OpenAmmoniaRecovery"
 	button(header, tr("sulfuric_panel.title"), func(): load("res://scripts/sulfuric_panel.gd").open(self, "notebook")).name = "OpenSulfuricAcid"
+	button(header, tr("incident_log.title"), func(): load("res://scripts/incident_panel.gd").open(self)).name = "OpenIncidentLog"
 	button(header, tr("research_notebook.build_ui.text_2"), func(): get_tree().change_scene_to_file("res://scenes/formula_lab.tscn"))
 	button(header, tr("research_notebook.build_ui.text_3"), func(): _result(NotebookWorkspace.save_workspace(), tr("research_notebook.build_ui.text_4")))
 	button(header, tr("research_notebook.build_ui.text_5"), _load_workspace)
