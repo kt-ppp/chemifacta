@@ -1438,6 +1438,52 @@ pub enum Operation {
         lot: String,
         sample_kg: f64,
     },
+    /// MET2b: charge a fire-refining hearth with stocks, each `(stock, kg)`, and
+    /// bring it to `temperature_k`.
+    ChargeCopperHearth {
+        hearth: String,
+        stocks: Vec<(String, f64)>,
+        temperature_k: f64,
+    },
+    /// MET2b: add a stock to a hearth (sand, more copper).
+    AddToCopperHearth {
+        hearth: String,
+        stock: String,
+        kg: f64,
+    },
+    /// MET2b: blow air through the bath (`air`) or hold it, for a time.
+    BlowCopperHearth {
+        hearth: String,
+        duration_s: f64,
+        air: bool,
+    },
+    /// MET2b: push a reductant (charcoal, a wood pole) into the bath.
+    PoleCopperHearth {
+        hearth: String,
+        stock: String,
+        kg: f64,
+    },
+    /// MET2b: skim the slag off into a lot.
+    SkimCopperHearth {
+        hearth: String,
+        slag_into: String,
+    },
+    /// MET2b: dip a sample of the metal into a lot.
+    SampleCopperHearth {
+        hearth: String,
+        into: String,
+        kg: f64,
+    },
+    /// MET2b: cast the metal into a lot of anodes; the hearth is emptied.
+    CastCopperAnode {
+        hearth: String,
+        anode_into: String,
+    },
+    /// MET2b: analyse a sample of metal, slag or charge.
+    AssayCopperSample {
+        lot: String,
+        sample_kg: f64,
+    },
     /// HP1b: wash (cool) gas with water from a water stock.
     HpWashGas {
         gas: String,

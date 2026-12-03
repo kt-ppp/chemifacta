@@ -361,7 +361,8 @@ pub fn operation_facts(op: &P) -> OperationFacts {
         | P::AssayRefiningBath { lot, .. }
         | P::AssayRefiningSolid { lot, .. }
         | P::AssayWetCopperLiquor { lot, .. }
-        | P::AssayWetCopperSolid { lot, .. } => f(PORTION).samples([lot]),
+        | P::AssayWetCopperSolid { lot, .. }
+        | P::AssayCopperSample { lot, .. } => f(PORTION).samples([lot]),
         P::ObserveFertilizer { lot } | P::ObserveSoap { lot } => f(READ).samples([lot]),
         // --- soap ------------------------------------------------------------
         P::AddToSoapPot { from, pot, .. } => f(Moving).samples([from]).products([pot]),
@@ -555,6 +556,22 @@ pub fn operation_facts(op: &P) -> OperationFacts {
             .samples([tank])
             .products([liquor_into, solids_into])
             .products(iron_into.iter()),
+        // --- the copper fire-refining hearth ---------------------------------
+        P::ChargeCopperHearth { hearth, stocks, .. } => f(Making)
+            .reagents(stocks.iter().map(|(id, _)| id))
+            .products([hearth]),
+        P::AddToCopperHearth { hearth, stock, .. } => {
+            f(Making).reagents([stock]).products([hearth])
+        }
+        P::BlowCopperHearth { hearth, .. } => f(Making).samples([hearth]).products([hearth]),
+        P::PoleCopperHearth { hearth, stock, .. } => f(Making).reagents([stock]).products([hearth]),
+        P::SkimCopperHearth { hearth, slag_into } => {
+            f(Making).samples([hearth]).products([slag_into])
+        }
+        P::SampleCopperHearth { hearth, into, .. } => f(Moving).samples([hearth]).products([into]),
+        P::CastCopperAnode { hearth, anode_into } => {
+            f(Making).samples([hearth]).products([anode_into])
+        }
         P::AnalyseCellGas { gas_lot } => f(PORTION).samples([gas_lot]),
         P::AbsorbChlorine {
             lime,

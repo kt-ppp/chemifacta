@@ -32,6 +32,7 @@ mod hp1f2_coke_oven;
 mod hp1f_coal_gas;
 mod ledger;
 mod met2a_copper_wet;
+mod met2b_copper_fire;
 mod metallurgy;
 mod org1b_organic;
 mod org1c_still;

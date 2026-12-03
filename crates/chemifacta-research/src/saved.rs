@@ -224,6 +224,12 @@ pub const WET_COPPER_RUN: &str = "TODO(MET2-screens) wet copper tank run";
 pub const WET_COPPER_LIQUOR_ASSAY: &str = "TODO(MET2-screens) wet copper liquor assay";
 pub const WET_COPPER_SOLID_ASSAY: &str = "TODO(MET2-screens) wet copper solid assay";
 
+/// MET2b: the methods of the fire-refining bench's records. TODO(MET2-screens):
+/// placeholders; the stored originals are written with the screens' text.
+pub const COPPER_FIRE_BLOW: &str = "TODO(MET2-screens) copper hearth blow";
+pub const COPPER_FIRE_POLE: &str = "TODO(MET2-screens) copper hearth poling";
+pub const COPPER_FIRE_SAMPLE_ASSAY: &str = "TODO(MET2-screens) copper sample assay";
+
 /// HP1c (hp1c-screens.md 研究ノート): the methods of the high-pressure
 /// bench's records, stored as these originals. `{pressure}` is whole atm
 /// (the cylinder's), `{temperature}` whole ℃ (the bed's). The gas analysis
