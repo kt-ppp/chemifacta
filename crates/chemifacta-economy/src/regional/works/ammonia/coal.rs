@@ -85,7 +85,7 @@ struct Causticizing {
     hydroxide_per_na2co3: f64,
 }
 
-fn causticizing_pot(soda: &Lot, lime: &Lot, water_kg: f64) -> Result<Lot> {
+pub(super) fn causticizing_pot(soda: &Lot, lime: &Lot, water_kg: f64) -> Result<Lot> {
     let water = soap::lots::water(water_kg, "causticize", elements()?).map_err(error)?;
     let mut components = Vec::new();
     for lot in [soda, lime, &water] {
@@ -94,7 +94,7 @@ fn causticizing_pot(soda: &Lot, lime: &Lot, water_kg: f64) -> Result<Lot> {
     Ok(Lot::new(soap::MATERIAL_MIX, "ammonia-works", components))
 }
 
-fn causticize_settings() -> Result<CausticizeSettings> {
+pub(super) fn causticize_settings() -> Result<CausticizeSettings> {
     let s = soap::works::works_settings().map_err(error)?;
     Ok(CausticizeSettings {
         temperature_k: CELSIUS_K + s.causticize.temperature_c,
@@ -124,12 +124,12 @@ struct CoalNeeds {
     freight: f64,
 }
 
-struct LyeNeeds {
-    soda: super::super::kilns::SodaDraw,
-    lime: ItemPlan,
-    water_kg: f64,
+pub(super) struct LyeNeeds {
+    pub soda: super::super::kilns::SodaDraw,
+    pub lime: ItemPlan,
+    pub water_kg: f64,
     /// Hydroxide the lye must give, mol.
-    hydroxide_mol: f64,
+    pub hydroxide_mol: f64,
 }
 
 struct CoalShift<'a> {
@@ -176,7 +176,7 @@ impl RegionalIndustry {
 
     /// The causticizing of the lye still needed, or what falls short.
     #[allow(clippy::too_many_arguments)]
-    fn lye_needs(
+    pub(super) fn lye_needs(
         &self,
         hydroxide: f64,
         road: &mut Haul,
@@ -652,6 +652,8 @@ impl RegionalIndustry {
                 soda_ash_kg,
                 quicklime_kg,
             }),
+            air_separation: None,
+            coke_oven_gas: None,
         };
         let freight = charge_value(needs.freight)?;
         Ok(Ok((

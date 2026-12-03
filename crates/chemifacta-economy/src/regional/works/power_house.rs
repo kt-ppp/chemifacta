@@ -290,7 +290,7 @@ impl PowerPool {
 }
 
 /// The terrain cell of a position.
-pub(super) fn terrain_cell(region: &Region, position: Position) -> Result<Cell> {
+pub fn terrain_cell(region: &Region, position: Position) -> Result<Cell> {
     region
         .truth()
         .terrain()

@@ -497,9 +497,27 @@ pub struct Liquefied {
 
 /// Runs a liquefier until `air_mol` of air has been taken in.
 pub fn liquefy(s: &LiquefierSettings) -> Result<Liquefied, HpError> {
+    let pt = pretreat(s.air_mol)?;
+    liquefy_pretreated(pt, s)
+}
+
+/// Runs a liquefier on an already CO2-free nitrogen–oxygen–argon mixture
+/// `feed` (mol of each gas).
+pub fn liquefy_gas(feed: &Mix, s: &LiquefierSettings) -> Result<Liquefied, HpError> {
+    if feed.iter().any(|x| !x.is_finite() || *x < 0.0) || !positive(total(feed)) {
+        return Err(refused(Refusal::Input));
+    }
+    let pt = Pretreated {
+        air: *feed,
+        carbon_dioxide_mol: 0.0,
+        caustic_mol: 0.0,
+    };
+    liquefy_pretreated(pt, s)
+}
+
+fn liquefy_pretreated(pt: Pretreated, s: &LiquefierSettings) -> Result<Liquefied, HpError> {
     let c = &air_params()?.cold_box;
     let eos = model()?;
-    let pt = pretreat(s.air_mol)?;
     let p_low = ATM_PA;
     let z = fractions(&pt.air);
     let f = total(&pt.air);
@@ -717,11 +735,30 @@ pub struct PlantSettings {
     pub single_boil_up: f64,
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+pub struct LiquidDraw {
+    /// Share of the overhead nitrogen product drawn cold as liquid nitrogen
+    /// (0..=1), instead of warming in the main exchanger.
+    pub nitrogen_fraction: f64,
+    /// Share of the upper column's bottom liquid drawn as liquid oxygen
+    /// product (0..=1), instead of warming in the main exchanger.
+    pub oxygen_fraction: f64,
+}
+
+fn is_zero_mix(m: &Mix) -> bool {
+    *m == [0.0; 3]
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Plant {
     /// The overhead gas (nitrogen) and the bottom product (oxygen), mol.
     pub nitrogen: Mix,
     pub oxygen: Mix,
+    /// Liquid overhead (nitrogen) and bottom (oxygen) drawn cold, mol.
+    #[serde(default, skip_serializing_if = "is_zero_mix")]
+    pub liquid_nitrogen: Mix,
+    #[serde(default, skip_serializing_if = "is_zero_mix")]
+    pub liquid_oxygen: Mix,
     /// Air that went back out unseparated (the single column works on the
     /// liquefied part of the air only), mol.
     pub waste: Mix,
@@ -748,14 +785,31 @@ pub struct Plant {
     pub iterations: usize,
 }
 
-/// Runs a separation plant. The single column works on the liquid air a
-/// liquefier makes (the rest of the air goes back as waste); the double
-/// column takes all the air, with the liquid share the cold beyond the
-/// losses gives.
+/// Runs a separation plant without cold liquid draws. The single column
+/// works on the liquid air a liquefier makes (the rest of the air goes back
+/// as waste); the double column takes all the air, with the liquid share the
+/// cold beyond the losses gives.
 pub fn separate(s: &PlantSettings) -> Result<Plant, HpError> {
+    separate_with_draw(s, LiquidDraw::default())
+}
+
+/// Runs a separation plant with optional cold liquid draws of nitrogen (from
+/// the lower column condenser) and oxygen (from the upper column bottom).
+pub fn separate_with_draw(s: &PlantSettings, draw: LiquidDraw) -> Result<Plant, HpError> {
     let c = air_params()?;
     let eos = model()?;
+    if !(draw.nitrogen_fraction.is_finite()
+        && (0.0..=1.0).contains(&draw.nitrogen_fraction)
+        && draw.oxygen_fraction.is_finite()
+        && (0.0..=1.0).contains(&draw.oxygen_fraction))
+    {
+        return Err(refused(Refusal::Input));
+    }
+    let has_draw = draw.nitrogen_fraction > 0.0 || draw.oxygen_fraction > 0.0;
     if s.columns == Columns::Single {
+        if has_draw {
+            return Err(refused(Refusal::Input));
+        }
         return separate_single(s);
     }
     let pt = pretreat(s.air_mol)?;
@@ -784,75 +838,17 @@ pub fn separate(s: &PlantSettings) -> Result<Plant, HpError> {
     if !(p_l > p_u) {
         return Err(refused(Refusal::PressureRange));
     }
-    // Cold balance per mol of air: the air that goes in and the heat that
-    // leaks in against the gases that go out at the warm-end temperature.
-    // What is left over (cold beyond the losses) liquefies part of the feed.
     let h_f = eos.enthalpy(&z, t_box, s.high_pressure_pa, Phase::Vapour)?;
     let work_per = if e > 0.0 {
         e * engine(eos, &z, s.engine_inlet_k, s.high_pressure_pa, p_u)?.work_j_per_mol
     } else {
         0.0
     };
-    let out_h = eos.enthalpy(&z, t_w, p_u, Phase::Vapour)?;
-    let balance = h_f + leak - work_per - out_h;
-    if balance > 0.0 {
-        return Err(refused(Refusal::ColdShort));
-    }
     let dew_l = dew_temperature(eos, &z, p_l)?;
     let h_dew = eos.enthalpy(&z, dew_l.t, p_l, Phase::Vapour)?;
-    let (t_feed, feed_flash) = flash_at_enthalpy(eos, &z, p_l, h_dew + balance / (1.0 - e))?;
-    let liquid_share = (1.0 - feed_flash.vapour_fraction).clamp(0.0, 0.95);
-    // The lower column's feed: its liquid part at the bottom stage, its
-    // vapour part from below.
-    let lower_feed = scaled(&z, 1.0 - e);
-    let feed_liquid = scaled(&lower_feed, liquid_share);
-    let feed_vapour = scaled(&lower_feed, 1.0 - liquid_share);
-    let rho = c.column.lower_reflux_fraction;
-    let v1 = total(&feed_vapour);
-    // The lower column with a total condenser: the reflux has the
-    // composition of the overhead (fixed point).
-    let mut reflux = scaled(&[1.0, 0.0, 0.0], rho * v1);
-    let mut lower = None;
-    for _ in 0..300 {
-        let r = air_column::solve(
-            eos,
-            &ColumnSpec {
-                pressure_pa: p_l,
-                stages: s.stages_first,
-                reflux,
-                feeds: vec![Feed {
-                    stage: s.stages_first,
-                    liquid: feed_liquid,
-                    vapour: [0.0; 3],
-                }],
-                vapour_in: feed_vapour,
-                reboil_mol: 0.0,
-            },
-        )?;
-        let next = scaled(&fractions(&r.top_vapour), rho * v1);
-        let moved = (0..3)
-            .map(|i| (next[i] - reflux[i]).abs())
-            .fold(0.0, f64::max);
-        for i in 0..3 {
-            reflux[i] = 0.5 * (reflux[i] + next[i]);
-        }
-        lower = Some(r);
-        if moved < 1e-8 {
-            break;
-        }
-    }
-    let lower = lower.ok_or_else(|| refused(Refusal::NotConverged))?;
-    let y_top = fractions(&lower.top_vapour);
-    let t_cond = lower.temperatures[0];
-    let t_bottom_lower = *lower.temperatures.last().unwrap_or(&0.0);
     let latent = |x: &Mix, t: f64, p: f64| -> Result<f64, HpError> {
         Ok(eos.enthalpy(x, t, p, Phase::Vapour)? - eos.enthalpy(x, t, p, Phase::Liquid)?)
     };
-    // The condenser duty of the lower column: its overhead condensed.
-    let duty = total(&lower.top_vapour) * latent(&y_top, t_cond, p_l)?;
-    // The liquids that go up to the upper column are let down to its
-    // pressure; the vapour that flashes joins the upper column as vapour (the
-    // top one leaves at once, the liquor's goes in at its feed stage).
     let to_upper = |amounts: &Mix, t: f64| -> Result<(Mix, Mix), HpError> {
         let n = total(amounts);
         if n <= 1e-300 {
@@ -864,57 +860,164 @@ pub fn separate(s: &PlantSettings) -> Result<Plant, HpError> {
         let beta = fl.vapour_fraction.clamp(0.0, 1.0);
         Ok((scaled(&fl.x, n * (1.0 - beta)), scaled(&fl.y, n * beta)))
     };
-    let n2_amounts = scaled(&y_top, (1.0 - rho) * v1);
-    let (liquid_n2, flash_n2) = to_upper(&n2_amounts, t_cond)?;
-    let (liquor_liquid, liquor_vapour) = to_upper(&lower.bottom_liquid, t_bottom_lower)?;
-    let feed_stage = (s.stages_second / 2).max(1);
-    // The upper column's reboiler takes that duty: its boil-up follows from
-    // the latent heat at its bottom, found by iterating.
-    let mut boil = duty / 6800.0;
-    let mut upper = None;
-    for _ in 0..300 {
-        if boil >= total(&liquid_n2) + total(&liquor_liquid) {
-            return Err(refused(Refusal::NoGas));
+    let rho = c.column.lower_reflux_fraction;
+    let stream_h_phase = |m: &Mix, t: f64, p: f64, ph: Phase| -> Result<f64, HpError> {
+        let n = total(m);
+        if n <= 1e-300 {
+            return Ok(0.0);
         }
-        let r = air_column::solve(
-            eos,
-            &ColumnSpec {
-                pressure_pa: p_u,
-                stages: s.stages_second,
-                reflux: liquid_n2,
-                feeds: vec![
-                    Feed {
-                        stage: 1,
-                        liquid: [0.0; 3],
-                        vapour: flash_n2,
-                    },
-                    Feed {
-                        stage: feed_stage,
-                        liquid: liquor_liquid,
-                        vapour: plus(&liquor_vapour, &scaled(&z, e)),
-                    },
-                ],
-                vapour_in: [0.0; 3],
-                reboil_mol: boil,
-            },
-        )?;
-        let bottom = fractions(&r.bottom_liquid);
-        let t_b = *r.temperatures.last().unwrap_or(&0.0);
-        let next = duty / latent(&bottom, t_b, p_u)?;
-        let moved = (next - boil).abs();
-        boil = 0.5 * (boil + next);
-        upper = Some(r);
-        if moved < 1e-8 {
+        Ok(n * eos.enthalpy(&fractions(m), t, p, ph)?)
+    };
+
+    let mut out_h = if has_draw {
+        let n2_est = [1.0, 0.0, 0.0];
+        let o2_est = [0.0, 1.0, 0.0];
+        let ln2_est = draw.nitrogen_fraction * z[NITROGEN];
+        let lo2_est = draw.oxygen_fraction * (z[OXYGEN] + z[ARGON]);
+        let gn2_est = (z[NITROGEN] - ln2_est).max(0.0);
+        let go2_est = (z[OXYGEN] + z[ARGON] - lo2_est).max(0.0);
+        gn2_est * eos.enthalpy(&n2_est, t_w, p_u, Phase::Vapour)?
+            + go2_est * eos.enthalpy(&o2_est, t_w, p_u, Phase::Vapour)?
+            + ln2_est * eos.enthalpy(&n2_est, 79.5, p_u, Phase::Liquid)?
+            + lo2_est * eos.enthalpy(&o2_est, 92.5, p_u, Phase::Liquid)?
+    } else {
+        eos.enthalpy(&z, t_w, p_u, Phase::Vapour)?
+    };
+
+    let outer_limit = if has_draw { 12 } else { 1 };
+    let mut solved = None;
+    let mut prev_boil: Option<f64> = None;
+    for iter in 0..outer_limit {
+        let balance = h_f + leak - work_per - out_h;
+        if balance > 0.0 {
+            return Err(refused(Refusal::ColdShort));
+        }
+        let (_t_feed, feed_flash) = flash_at_enthalpy(eos, &z, p_l, h_dew + balance / (1.0 - e))?;
+        let liquid_share = (1.0 - feed_flash.vapour_fraction).clamp(0.0, 0.95);
+        let lower_feed = scaled(&z, 1.0 - e);
+        let feed_liquid = scaled(&lower_feed, liquid_share);
+        let feed_vapour = scaled(&lower_feed, 1.0 - liquid_share);
+        let v1 = total(&feed_vapour);
+        let mut reflux = scaled(&[1.0, 0.0, 0.0], rho * v1);
+        let mut lower = None;
+        for _ in 0..300 {
+            let r = air_column::solve(
+                eos,
+                &ColumnSpec {
+                    pressure_pa: p_l,
+                    stages: s.stages_first,
+                    reflux,
+                    feeds: vec![Feed {
+                        stage: s.stages_first,
+                        liquid: feed_liquid,
+                        vapour: [0.0; 3],
+                    }],
+                    vapour_in: feed_vapour,
+                    reboil_mol: 0.0,
+                },
+            )?;
+            let next = scaled(&fractions(&r.top_vapour), rho * v1);
+            let moved = (0..3)
+                .map(|i| (next[i] - reflux[i]).abs())
+                .fold(0.0, f64::max);
+            for i in 0..3 {
+                reflux[i] = 0.5 * (reflux[i] + next[i]);
+            }
+            lower = Some(r);
+            if moved < 1e-8 {
+                break;
+            }
+        }
+        let lower = lower.ok_or_else(|| refused(Refusal::NotConverged))?;
+        let y_top = fractions(&lower.top_vapour);
+        let t_cond = lower.temperatures[0];
+        let t_bottom_lower = *lower.temperatures.last().unwrap_or(&0.0);
+        let duty = total(&lower.top_vapour) * latent(&y_top, t_cond, p_l)?;
+        let n2_amounts = scaled(&y_top, (1.0 - rho) * v1);
+        let (liquid_n2, flash_n2) = to_upper(&n2_amounts, t_cond)?;
+        let (liquor_liquid, liquor_vapour) = to_upper(&lower.bottom_liquid, t_bottom_lower)?;
+        let feed_stage = (s.stages_second / 2).max(1);
+        let mut boil = prev_boil
+            .filter(|&b| b > 0.0 && b < total(&liquid_n2) + total(&liquor_liquid))
+            .unwrap_or(duty / 6800.0);
+        let mut upper = None;
+        for _ in 0..300 {
+            if boil >= total(&liquid_n2) + total(&liquor_liquid) {
+                return Err(refused(Refusal::NoGas));
+            }
+            let r = air_column::solve(
+                eos,
+                &ColumnSpec {
+                    pressure_pa: p_u,
+                    stages: s.stages_second,
+                    reflux: liquid_n2,
+                    feeds: vec![
+                        Feed {
+                            stage: 1,
+                            liquid: [0.0; 3],
+                            vapour: flash_n2,
+                        },
+                        Feed {
+                            stage: feed_stage,
+                            liquid: liquor_liquid,
+                            vapour: plus(&liquor_vapour, &scaled(&z, e)),
+                        },
+                    ],
+                    vapour_in: [0.0; 3],
+                    reboil_mol: boil,
+                },
+            )?;
+            let bottom = fractions(&r.bottom_liquid);
+            let t_b = *r.temperatures.last().unwrap_or(&0.0);
+            let next = duty / latent(&bottom, t_b, p_u)?;
+            let moved = (next - boil).abs();
+            boil = 0.5 * (boil + next);
+            upper = Some(r);
+            if moved < 1e-8 {
+                break;
+            }
+        }
+        let upper = upper.ok_or_else(|| refused(Refusal::NotConverged))?;
+        prev_boil = Some(boil);
+        let t_top = upper.temperatures[0];
+        let t_bottom = *upper.temperatures.last().unwrap_or(&0.0);
+        if t_cond - t_bottom < c.column.minimum_condenser_approach_k {
+            return Err(refused(Refusal::CondenserPinch));
+        }
+        let ln2_draw = scaled(&upper.top_vapour, draw.nitrogen_fraction);
+        let gas_n2 = scaled(&upper.top_vapour, 1.0 - draw.nitrogen_fraction);
+        let lo2_draw = scaled(&upper.bottom_liquid, draw.oxygen_fraction);
+        let gas_o2 = scaled(&upper.bottom_liquid, 1.0 - draw.oxygen_fraction);
+        let new_out_h = if has_draw {
+            stream_h_phase(&gas_n2, t_w, p_u, Phase::Vapour)?
+                + stream_h_phase(&gas_o2, t_w, p_u, Phase::Vapour)?
+                + stream_h_phase(&ln2_draw, t_top, p_u, Phase::Liquid)?
+                + stream_h_phase(&lo2_draw, t_bottom, p_u, Phase::Liquid)?
+        } else {
+            out_h
+        };
+        let done = !has_draw || (new_out_h - out_h).abs() < 1e-3 * h_f.abs().max(1.0);
+        out_h = 0.5 * (out_h + new_out_h);
+        solved = Some((
+            _t_feed,
+            liquid_share,
+            lower,
+            upper,
+            t_bottom,
+            gas_n2,
+            gas_o2,
+            ln2_draw,
+            lo2_draw,
+            balance,
+        ));
+        if done || iter + 1 == outer_limit {
             break;
         }
     }
-    let upper = upper.ok_or_else(|| refused(Refusal::NotConverged))?;
-    let t_bottom = *upper.temperatures.last().unwrap_or(&0.0);
-    if t_cond - t_bottom < c.column.minimum_condenser_approach_k {
-        return Err(refused(Refusal::CondenserPinch));
-    }
+    let (t_feed, liquid_share, lower, upper, t_bottom, gas_n2, gas_o2, ln2_draw, lo2_draw, balance) =
+        solved.ok_or_else(|| refused(Refusal::NotConverged))?;
     // The exchanger profile: the air cooled to the lower column's feed
-    // condition, the products warmed.
+    // condition, the gaseous products warmed.
     let mut hot = Vec::new();
     let (mut lo_t, mut hi_t) = (60.0, t_box);
     let h_valve = h_dew + balance / (1.0 - e);
@@ -949,18 +1052,21 @@ pub fn separate(s: &PlantSettings) -> Result<Plant, HpError> {
             t_end: t_c,
         });
     }
-    let cold = [
-        Cold {
-            amounts: upper.top_vapour,
+    let mut cold = Vec::new();
+    if total(&gas_n2) > 1e-12 {
+        cold.push(Cold {
+            amounts: gas_n2,
             p: p_u,
             t_start: upper.temperatures[0],
-        },
-        Cold {
-            amounts: upper.bottom_liquid,
+        });
+    }
+    if total(&gas_o2) > 1e-12 {
+        cold.push(Cold {
+            amounts: gas_o2,
             p: p_u,
             t_start: t_bottom,
-        },
-    ];
+        });
+    }
     let approach = minimum_approach(eos, &hot, &cold, t_w)?.unwrap_or(f64::INFINITY);
     if approach < 0.0 {
         return Err(refused(Refusal::ExchangerPinch));
@@ -971,17 +1077,26 @@ pub fn separate(s: &PlantSettings) -> Result<Plant, HpError> {
     } else {
         0.0
     };
-    let mut nitrogen = scaled(&upper.top_vapour, f);
-    let mut oxygen = scaled(&upper.bottom_liquid, f);
+    let mut nitrogen = scaled(&gas_n2, f);
+    let mut liquid_nitrogen = scaled(&ln2_draw, f);
+    let mut oxygen = scaled(&gas_o2, f);
+    let mut liquid_oxygen = scaled(&lo2_draw, f);
     close_split(
         &pt.air,
-        &mut [&mut nitrogen, &mut oxygen],
+        &mut [
+            &mut nitrogen,
+            &mut liquid_nitrogen,
+            &mut oxygen,
+            &mut liquid_oxygen,
+        ],
         1e-6,
         "separation plant",
     )?;
-    Ok(plant_result(
+    Ok(plant_result_with_draw(
         nitrogen,
         oxygen,
+        liquid_nitrogen,
+        liquid_oxygen,
         [0.0; 3],
         pt,
         p_u,
@@ -995,6 +1110,60 @@ pub fn separate(s: &PlantSettings) -> Result<Plant, HpError> {
         t_bottom,
         lower.iterations + upper.iterations,
     ))
+}
+
+#[allow(clippy::too_many_arguments)]
+fn plant_result_with_draw(
+    nitrogen: Mix,
+    oxygen: Mix,
+    liquid_nitrogen: Mix,
+    liquid_oxygen: Mix,
+    waste: Mix,
+    pretreated: Pretreated,
+    pressure: f64,
+    feed_liquid_fraction: f64,
+    approach: f64,
+    comp: &Compression,
+    cooling: f64,
+    engine_work_j: f64,
+    heat_leak_j: f64,
+    top_k: f64,
+    bottom_k: f64,
+    iterations: usize,
+) -> Plant {
+    let purity = |a: &Mix, b: &Mix, i: usize| {
+        let m = plus(a, b);
+        if total(&m) > 0.0 {
+            m[i] / total(&m)
+        } else {
+            0.0
+        }
+    };
+    let total_o2 = plus(&oxygen, &liquid_oxygen);
+    Plant {
+        nitrogen_purity: purity(&nitrogen, &liquid_nitrogen, NITROGEN),
+        oxygen_purity: purity(&oxygen, &liquid_oxygen, OXYGEN),
+        oxygen_recovery: total_o2[OXYGEN] / pretreated.air[OXYGEN],
+        nitrogen,
+        oxygen,
+        liquid_nitrogen,
+        liquid_oxygen,
+        waste,
+        pretreated,
+        pressure_product_pa: pressure,
+        feed_liquid_fraction,
+        minimum_approach_k: approach,
+        compressor_stages: comp.stages,
+        compressor_shaft_j: comp.shaft_j,
+        compressor_cooler_heat_j: comp.cooler_heat_j,
+        electric_j: comp.electric_j + cooling,
+        refrigeration_electric_j: cooling,
+        engine_work_j,
+        heat_leak_j,
+        top_k,
+        bottom_k,
+        iterations,
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1014,29 +1183,24 @@ fn plant_result(
     bottom_k: f64,
     iterations: usize,
 ) -> Plant {
-    let purity = |m: &Mix, i: usize| if total(m) > 0.0 { m[i] / total(m) } else { 0.0 };
-    Plant {
-        nitrogen_purity: purity(&nitrogen, NITROGEN),
-        oxygen_purity: purity(&oxygen, OXYGEN),
-        oxygen_recovery: oxygen[OXYGEN] / pretreated.air[OXYGEN],
+    plant_result_with_draw(
         nitrogen,
         oxygen,
+        [0.0; 3],
+        [0.0; 3],
         waste,
         pretreated,
-        pressure_product_pa: pressure,
+        pressure,
         feed_liquid_fraction,
-        minimum_approach_k: approach,
-        compressor_stages: comp.stages,
-        compressor_shaft_j: comp.shaft_j,
-        compressor_cooler_heat_j: comp.cooler_heat_j,
-        electric_j: comp.electric_j + cooling,
-        refrigeration_electric_j: cooling,
+        approach,
+        comp,
+        cooling,
         engine_work_j,
         heat_leak_j,
         top_k,
         bottom_k,
         iterations,
-    }
+    )
 }
 
 /// The single column: a Linde liquefier makes liquid air, the column

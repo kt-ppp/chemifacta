@@ -337,6 +337,7 @@ fn the_two_stage_resin_takes_the_warehouse_ammonia() {
                 bed_c: 500,
                 drive: works::CompressorDrive::Steam,
                 source: works::HydrogenSource::Coal,
+                nitrogen_source: Default::default(),
             },
         )
         .unwrap();
