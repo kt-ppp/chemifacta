@@ -78,11 +78,11 @@ func p3_refused(view: Control, code: String, what: String) -> void:
 	view.clear_draft()
 
 
-## Condense, cure and weigh the water it takes up, in one work.
+## Condense, cure and measure the piece in one work.
 func p3_sample(view: Control, what: String) -> void:
 	p3_press(view, "ResinCondense")
 	p3_press(view, "ResinCure")
-	p3_press(view, "ResinMeasure_absorption")
+	p3_press(view, "ResinMeasure")
 	check(view.draft.size() == 3, "POLY1c-3 the draft holds the three steps: " + str(view.draft.size()))
 	await p3_work(view, what)
 
@@ -116,9 +116,12 @@ func resin_bench() -> void:
 	for entry: Array in [["ResinNoteConifer", "resin_panel.note.conifer"], ["ResinNoteCasein", "resin_panel.note.casein"], ["ResinNoteDensity", "resin_panel.note.density"]]:
 		var shown: Label = view.find_child(entry[0], true, false)
 		check(shown != null and shown.text == tr(entry[1]), "POLY1c-3 note " + str(entry[1]))
-	for entry: Array in [["ResinDistill", "resin_panel.op.distill"], ["ResinOxidize", "resin_panel.op.oxidize"], ["ResinHexa", "resin_panel.op.hexa"], ["ResinCondense", "resin_panel.op.condense"], ["ResinCompound", "resin_panel.op.compound"], ["ResinCure", "resin_panel.op.cure"], ["ResinMilk", "resin_panel.op.milk"], ["ResinHarden", "resin_panel.op.harden"], ["ResinSolventTest", "resin_panel.op.solvent"], ["ResinHeatTest", "resin_panel.op.heat"], ["ResinMeasure_absorption", "resin_panel.op.absorption"], ["ResinMeasure_strength", "resin_panel.op.strength"], ["ResinMeasure_insulation", "resin_panel.op.insulation"]]:
+	for entry: Array in [["ResinDistill", "resin_panel.op.distill"], ["ResinOxidize", "resin_panel.op.oxidize"], ["ResinHexa", "resin_panel.op.hexa"], ["ResinCondense", "resin_panel.op.condense"], ["ResinCompound", "resin_panel.op.compound"], ["ResinCure", "resin_panel.op.cure"], ["ResinMilk", "resin_panel.op.milk"], ["ResinHarden", "resin_panel.op.harden"], ["ResinSolventTest", "resin_panel.op.solvent"], ["ResinHeatTest", "resin_panel.op.heat"], ["ResinMeasure", "resin_panel.op.measure"]]:
 		var button: Button = view.find_child(entry[0], true, false) as Button
 		check(button != null and button.text == tr(entry[1]), "POLY1c-3 button " + str(entry[1]))
+	for old_button: String in ["ResinMeasure_absorption", "ResinMeasure_strength", "ResinMeasure_insulation"]:
+		check(view.find_child(old_button, true, false) == null, "POLY1c-3 old measure button gone: " + old_button)
+	check(view._scientific_text(1.0e11) == "1.00 × 10¹¹" and view._scientific_text(9.999e10) == "1.00 × 10¹¹" and view._scientific_text(5.0e10) == "5.00 × 10¹⁰" and view._scientific_text(1.0e9) == "1.00 × 10⁹", "POLY1c-3.1 large numbers as 1.00 × 10¹¹")
 	var names: Array = view.source_items.map(func(item: Dictionary): return str(item.name))
 	for key: String in ["resin_panel.material.wood_broadleaf", "resin_panel.material.wood_conifer", "resin_panel.material.methanol", "resin_panel.material.formalin", "resin_panel.material.formalin_20", "resin_panel.material.phenol", "resin_panel.material.hexa", "resin_panel.material.skim_milk", "resin_panel.material.acetic_acid"]:
 		check(names.has(tr(key)), "POLY1c-3 the stock " + tr(key) + " is listed: " + str(names))
@@ -137,12 +140,18 @@ func resin_bench() -> void:
 	view.clear_draft()
 	view.grams["condense"].value = 100.0
 
-	# 1. A resin condensed, cured and weighed for the water it takes up.
+	# 1. A resin condensed, cured and measured in one work.
 	await p3_sample(view, "the first resin")
 	var batch := met1c_text(view.results.find_child("ResinBatch_0", true, false))
-	check(batch.contains(tr("resin_panel.op.condense")) and batch.contains(tr("resin_panel.op.cure")) and batch.contains(tr("resin_panel.op.absorption")), "POLY1c-3 the work's operations: " + batch)
+	check(batch.contains(tr("resin_panel.op.condense")) and batch.contains(tr("resin_panel.op.cure")) and batch.contains(tr("resin_panel.op.measure")), "POLY1c-3 the work's operations: " + batch)
 	var absorption := n2d_reading(view, "steps", "resin-water-absorption")
 	check(absorption > 0.0 and absorption < 0.5, "POLY1c-3 the water taken up: %f" % absorption)
+	var resistance := n2d_reading(view, "steps", "resin-electrometer")
+	check(resistance >= 1.0e10, "POLY1c-3.1 surface resistance: %s Ohm" % str(resistance))
+	var resistance_label: Label = null
+	for child: Node in view.results.find_child("ResinBatch_0", true, false).find_children("*", "Label", true, false):
+		if str(child.name).ends_with("_resin_electrometer"): resistance_label = child as Label
+	check(resistance_label != null and resistance_label.text.contains(tr("resin_panel.reading.resistance").get_slice("%s", 0)) and resistance_label.text.contains(" × 10") and resistance_label.text.contains(" Ω") and not resistance_label.text.contains("±"), "POLY1c-3.1 surface resistance reading: " + (resistance_label.text if resistance_label != null else "null"))
 	check(view.source_items.any(func(item: Dictionary): return str(item.tag) == "resin"), "POLY1c-3 the resin is listed")
 	p3_clean(view, "first resin")
 	await view._scroll_to_results()
@@ -166,7 +175,7 @@ func resin_bench() -> void:
 	await p3_capture("verified")
 
 	# 4. The strength and the density.
-	p3_press(view, "ResinMeasure_strength")
+	p3_press(view, "ResinMeasure")
 	await p3_work(view, "the strength")
 	var tensile := n2d_reading(view, "steps", "resin-tensile-tester")
 	check(tensile > 1.0e6, "POLY1c-3 the tensile strength: %f Pa" % tensile)
@@ -180,7 +189,7 @@ func resin_bench() -> void:
 	p3_press(view, "ResinCondense")
 	p3_press(view, "ResinCompound")
 	p3_press(view, "ResinCure")
-	p3_press(view, "ResinMeasure_strength")
+	p3_press(view, "ResinMeasure")
 	await p3_work(view, "a filled resin")
 	var gravity := n2d_reading(view, "steps", "resin-density-meter")
 	check(gravity > 1000.0, "POLY1c-3 a filled resin's density: %f" % gravity)

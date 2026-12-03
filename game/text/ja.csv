@@ -4794,7 +4794,8 @@ resin_panel.op.solvent,溶剤に浸す
 resin_panel.op.heat,加熱して軟らかさを見る
 resin_panel.op.absorption,水に浸して吸水を測る
 resin_panel.op.strength,強さと比重を測る
-resin_panel.op.insulation,絶縁の強さを測る
+resin_panel.op.insulation,絶縁を測る
+resin_panel.op.measure,試験片を測る（吸水・強さ・表面抵抗）
 resin_panel.input.catalyst,触媒
 resin_panel.catalyst.none,なし
 resin_panel.catalyst.ammonia,アンモニア
@@ -4846,6 +4847,7 @@ resin_panel.heat.rigid,軟らかくならない
 resin_panel.reading.gravity,比重 %s
 resin_panel.reading.tensile,引張強さ %s MPa
 resin_panel.reading.absorption,24 時間の吸水 %s %%
+resin_panel.reading.resistance,表面抵抗 %s Ω
 resin_panel.refusal.catalyst,触媒が扱える範囲の外です。
 resin_panel.refusal.temperature,温度が扱える範囲の外です。
 resin_panel.refusal.pressure,圧力が扱える範囲の外です。
@@ -4918,6 +4920,8 @@ works.resin.row.sulfuric_acid,硫酸 %s kg/日
 works.resin.row.soda_ash,ソーダ灰 %s kg/日
 works.resin.row.caustic_soda,苛性ソーダ %s kg/日
 works.resin.row.slaked_lime,消石灰 %s kg/日
+works.resin.row.coal,石炭 %s t/日
+works.resin.row.water,水 %s t/日
 works.resin.row.merchant_silver,商人の薬品代 %s 銀/日
 works.resin.row.slaked_lime_name,消石灰
 works.resin.material.light_oil,軽油（ベンゼン）

@@ -670,10 +670,11 @@ func metallurgy() -> void:
 	check(camp.get("ok", false), "MET1d-1.1 a logging camp in region 1 " + JSON.stringify(camp.get("error", {})))
 	check(sandbox.advance_days(2).get("ok", false), "MET1c the report arrives")
 	panel.refresh()
+	check(panel.warehouse_lot_name({"item": "wood_broadleaf"}) == tr("works.item.wood_broadleaf") and panel.warehouse_lot_name({"item": "wood_conifer"}) == tr("works.item.wood_conifer"), "MET1d-1.1 both wood kinds are named for the bench")
 	var wood_index := -1
 	for index in sources.item_count:
-		if str(panel._sources[index].get("key", "")) == "works:wood": wood_index = index
-	check(wood_index >= 0 and sources.get_item_text(wood_index).begins_with(tr("works.item.wood")), "MET1d-1.1 the warehouse's wood in the bench's list")
+		if str(panel._sources[index].get("key", "")) in ["works:wood_conifer", "works:wood_broadleaf", "works:wood"]: wood_index = index
+	check(wood_index >= 0 and str(panel._sources[wood_index].get("key", "")) == "works:wood_conifer" and sources.get_item_text(wood_index).begins_with(tr("works.item.wood_conifer")), "MET1d-1.1 the warehouse's wood in the bench's list")
 	if wood_index >= 0:
 		sources.select(wood_index)
 		panel._render_source()

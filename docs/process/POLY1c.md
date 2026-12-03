@@ -414,3 +414,27 @@
 - 取り込み後に直した試験：地図の凡例の記号を、石油の凡例の記号（⊕・▣）と重ならないものにした（`txt2` が見つけた）、凡例の末尾を見る試験（acid2d1・acid2d2・hp1d・hp1e2・elec2d・pet1d・org1f2・w3）に樹脂の 6 つを足した、`txt2` の工場の印の数を 25 に、w3 の木の品目名。
 - Rust：`tools/test-rust.sh` が通る（取り込み前 1540 件、取り込み後の結果は下）、`cargo clippy --workspace --all-targets -- -D warnings`、`cargo fmt --all -- --check` が通る。
 - Godot：`check-ui-text`・`text`・`region`・`location`・`w3`（647）・`econ2b2`・`hp1e3`・`hp1f21`・`hp1f22`（586）・`n2d`（635）・`acid2d1`・`acid2d2`・`elec2d`・`hp1d`・`hp1e2`・`pet1d`（643）・`org1f2`（411）・`poly1e`（310）・`poly1c3`（434）・`poly1c3w`（413）・`txt2`（248）・`txt3` が PASS。ディスクの規則：キャッシュは消さず、同じワークスペースで流した。
+
+---
+
+## 10. POLY1c-3.1 の結果（樹脂の画面の小さな直し＋冶金実験台の倉庫の木、2026-12-03）
+
+### 10.1 POLY1c-3.1 の直し（4 件）
+設計：[docs/design/pet1-petroleum-polymers.md](../design/pet1-petroleum-polymers.md) の「POLY1c-3 の 9.2・9.3 への答えと POLY1c-3.1」。
+
+1. **絶縁の測定は表面抵抗**：`game/text/ja.csv` に `resin_panel.reading.resistance`（「表面抵抗 %s Ω」）を足し、`resin_panel.op.insulation` を「絶縁を測る」に直した。同梱字体を確認したところ `JetBrainsMono.ttf` に上付き数字 `⁰¹²³⁴⁵⁶⁷⁸⁹`（`FormulaDisplay.SUP`）と `×`・`Ω` がすべて揃っている（`NotoSansJP.ttf` には `⁵`–`⁹`・`⁰` がないが `MonoLabel`／フォールバックおよび `txt2` で `⁰`–`⁹` が通る）ため、`resin_view.gd` に `_scientific_text` を置いて `1.00 × 10¹¹` の形で出すようにした（`research_notebook.gd` の `quantity_text` でも `resin-electrometer` を同じ形に揃えた）。
+2. **測定の 3 つの釦を 1 つにまとめる**：`ja.csv` に `resin_panel.op.measure`（「試験片を測る（吸水・強さ・表面抵抗）」）を足し、`resin_view.gd` の 3 つの測定欄を 1 つの `ResinMeasure` にまとめた（`resin_lab_session.rs` の `Step::Measure` の `work_action` は既定で `resin_measure` を返し、`saved_text.gd` の `ACTION_NAMES` と `research_notebook.gd` の `MeasureResinPiece` を対応させた。旧セーブや古い `view` 指定向けの `resin_absorption`・`resin_strength`・`resin_insulation` も残している）。
+3. **工場の行に石炭と水を足す**：`ja.csv` に `works.resin.row.coal`（「石炭 %s t/日」）と `works.resin.row.water`（「水 %s t/日」）を足し、`works_panel.gd` の `resin_lines` で `WorksResinCoal_%d`・`WorksResinWater_%d` を出すようにした（`resin_works.rs` の `record_view` が既に `coal_t`・`water_t` を返している）。
+4. **木材乾留所の最初の大きさ 1 t/日**：`data/economy/resin-works.toml` の `[wood_distillery] default_grams_per_day` を `10_000_000` から `1_000_000` へ、`works_panel.gd` の `RATE_DEFAULTS["wood_distillery"]` を `10.0` から `1.0` へ直した（建てるとき・立地比較からの遷移の双方が 1.0 t/日になる）。
+
+### 10.2 冶金実験台の倉庫の木（`sandbox-1` の直し）
+- `chemifacta-economy` の `BENCH_ITEMS` には既に `WOOD_BROADLEAF`・`WOOD_CONIFER`・`WOOD` が入っていたが、`game/scripts/metallurgy_panel.gd` の `WORKS_ITEMS` に `wood_broadleaf`・`wood_conifer` が抜けており、`MATERIALS` にも `material.wood` が抜けていたため、倉庫の木が一覧に正しい名前で出ず、受け取り後の実験台一覧にも載らなかった。`WORKS_ITEMS` に `wood_broadleaf`（「木材（広葉樹）」）・`wood_conifer`（「木材（針葉樹）」）を、`MATERIALS` に `material.wood`（`works.item.wood`）を足した。
+- 他の実験台で `warehouse_lots_in` を呼ぶ画面（`soap_panel.gd`・`ceramics_panel.gd`・`fertilizer_panel.gd`）はそれぞれの原料品目だけを通しており、木を扱うのは `metallurgy_panel.gd` と `regional_inventory.gd`（`MetallurgyPanel.warehouse_lot_name` を共用）のみであることを確認した。
+- `game/tests/sandbox_smoke_test.gd` の `MET1d-1.1` を、地域 1 の伐採所が出す `works:wood_conifer`（および `warehouse_lot_name` の 2 樹種）を確かめる形に直した。
+
+### 10.3 検証と古いセーブ
+- **Rust**：変更クレート・関連クレート `cargo test -p chemifacta-economy --lib --test all`（43 + 196 passed）、`cargo test -p chemifacta-planet --lib --test all`（1 + 160 passed）、`cargo test -p chemifacta-godot --lib`（159 passed, 4 ignored）、`cargo clippy --workspace --all-targets -- -D warnings`、`cargo fmt --all -- --check` がすべて通過。
+- **UI テキストとフォント**：`python3 tools/check-ui-text.py` が PASS（4,853 キー、未登録の日本語 0、例外 321 件）。`txt2` が 264 ファイル・6,264 文字で欠字 0 を確認。
+- **Godot スイート**：`tools/test-godot.sh --only ...` で `check-ui-text`・`text`（4,853 件）・`sandbox-1`（1,030 チェック）・`w3`（647 チェック）・`n2d`（635 チェック）・`poly1c3`（438／撮影時 443 チェック）・`poly1c3w`（425／撮影時 440 チェック）・`txt2`（248 チェック）・`txt3`（83 チェック）がすべて PASS。
+- **撮影**：`tools/capture-poly1c3.sh --skip-build` で `docs/godot/poly1c3-*.png` を撮り直し、画像で `試験片を測る（吸水・強さ・表面抵抗）`・`表面抵抗 1.00 × 10¹¹ Ω`・木材乾留所 `1.0 t`・樹脂工場の `石炭 %s t/日` と `水 %s t/日` を目視確認した。
+- **古いセーブ**：作業前の基準 `main`（`233721b`）の一時作業ツリーを `/dev/shm` に作り、地域 3 に炭鉱・伐採所・炭焼き窯・コークス炉を建てて 5 日進めたセーブを作成した。現在の版で読み直すと再保存がバイト列で一致し（`RESAVE_EQ=true`）、保存則を確かめつつ 10 日進めたセーブも基準版で 10 日進めたセーブとバイト列で一致した（`AFTER10_EQ=true`）。一時作業ツリーと生成物は終了時に削除した。

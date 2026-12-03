@@ -212,6 +212,7 @@ const WORK_ACTIONS := {
 	"resin_absorption": "resin_panel.method.absorption",
 	"resin_strength": "resin_panel.method.strength",
 	"resin_insulation": "resin_panel.method.insulation",
+	"resin_measure": "resin_panel.op.measure",
 	"resin_weigh": "organic_panel.weigh",
 	"resin_observe": "dyeing_panel.work.observe",
 	# PET1c-2 「石油の実験」.

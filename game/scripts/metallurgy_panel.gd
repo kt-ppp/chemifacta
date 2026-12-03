@@ -57,6 +57,7 @@ const MATERIALS := {
 	"material.river_sand": "works.item.sand",
 	"material.pyrite_cinder": "metallurgy_panel.name.cinder",
 	"material.field_sample": "metallurgy_panel.name.field_sample",
+	"material.wood": "works.item.wood",
 	"material.charcoal": "metallurgy_panel.name.charcoal",
 	"material.coke": "metallurgy_panel.name.coke",
 	"material.char": "metallurgy_panel.name.char",
@@ -76,7 +77,7 @@ const MATERIALS := {
 ## MET1d-1 (decision Q1 A): region 3's coal seams kept apart in the warehouse.
 const SEAMS := {"main": "works.seam.main", "pyritic_bench": "works.seam.pyritic_bench"}
 ## MET1d-1.1 (design 「追加 2」9): the works' items the bench may take.
-const WORKS_ITEMS := {"wood": "works.item.wood", "charcoal": "works.item.charcoal", "coke": "works.item.coke", "ammonia_liquor": "works.item.liquor", "phosphate_rock": "works.item.phosphate_rock", "bone_ash": "works.item.bone_ash", "superphosphate": "works.item.superphosphate", "hydrochloric_acid": "works.item.hydrochloric_acid", "ammonium_sulfate": "works.item.ammonium_sulfate"}
+const WORKS_ITEMS := {"wood": "works.item.wood", "wood_broadleaf": "works.item.wood_broadleaf", "wood_conifer": "works.item.wood_conifer", "charcoal": "works.item.charcoal", "coke": "works.item.coke", "ammonia_liquor": "works.item.liquor", "phosphate_rock": "works.item.phosphate_rock", "bone_ash": "works.item.bone_ash", "superphosphate": "works.item.superphosphate", "hydrochloric_acid": "works.item.hydrochloric_acid", "ammonium_sulfate": "works.item.ammonium_sulfate"}
 ## Containers named by their role, whatever their material.
 const TAGS := {
 	"field": "metallurgy_panel.name.field_sample",
