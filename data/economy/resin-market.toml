@@ -1,0 +1,30 @@
+# POLY1c-2 (docs/process/POLY1c.md Q8 Option A): city markets for thermosetting
+# phenolic resin goods and hardened casein plastic goods (ECON1b model A),
+# captured into a save at the first works of each kind.
+# Historical anchors:
+# - phenolic_resin: Ellis 1923 p. 94 (1921 US phenolic resin $0.8075/lb = 292.7 silver/kg);
+#   US Tariff Comm. 1926 p. 59 (~0.055 kg/person/year in 1925).
+# - casein_plastic: US Tariff Comm. 1921 p. 89 (1914 Galalith 10 t/day, 10M RM/yr -> ~107-130
+#   silver/kg, ~0.045-0.055 kg/person/year).
+# Elasticities and incumbent bands are [provisional].
+schema_version = 1
+
+[phenolic_resin]
+reference_price_per_kg = 292.7
+kg_per_person_year = 0.055
+elasticity = 1.0
+[[phenolic_resin.bands]]
+name = "horn_porcelain_and_hard_rubber"
+capacity_ratio = 2.0
+cost_low_ratio = 0.7
+cost_high_ratio = 1.3
+
+[casein_plastic]
+reference_price_per_kg = 120.0
+kg_per_person_year = 0.050
+elasticity = 1.0
+[[casein_plastic.bands]]
+name = "horn_shell_and_bone"
+capacity_ratio = 2.0
+cost_low_ratio = 0.7
+cost_high_ratio = 1.3

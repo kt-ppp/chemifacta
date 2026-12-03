@@ -1,0 +1,89 @@
+# POLY1c-2 (docs/process/POLY1c.md Q1-Q8 Option A, docs/design/pet1-petroleum-polymers.md):
+# plant sizes, crews, construction costs, cooling/washing water, merchant ammonia
+# fallback, and planetary dairy skim milk supply. All figures are [provisional].
+schema_version = 1
+classification = "provisional"
+
+[wood_distillery]
+min_grams_per_day = 500_000
+max_grams_per_day = 100_000_000
+default_grams_per_day = 10_000_000
+min_crew = 2
+t_per_person_day = 2.0
+construction_silver_per_t_per_day = 40_000
+cooling_water_kg_per_kg_wood = 15.0
+
+[formalin_works]
+min_grams_per_day = 20_000
+max_grams_per_day = 20_000_000
+default_grams_per_day = 200_000
+min_crew = 2
+t_per_person_day = 0.20
+construction_silver_per_t_per_day = 200_000
+cooling_water_kg_per_kg_meoh = 20.0
+
+[tar_phenol_works]
+min_grams_per_day = 50_000
+max_grams_per_day = 50_000_000
+default_grams_per_day = 1_200_000
+min_crew = 2
+t_per_person_day = 1.0
+construction_silver_per_t_per_day = 40_000
+water_kg_per_kg_middle_oil = 10.0
+
+# St16 pp. 19, 42: 1 short ton/day phenol (~1.15 t/day benzene) = $35,000 w/ bldg & power;
+# at 50 silver/$ = 1,750,000 silver -> ~1,500,000 silver per (t benzene/day).
+# No research unlock (AGENTS.md 3.2).
+[synthetic_phenol_works]
+min_grams_per_day = 50_000
+max_grams_per_day = 20_000_000
+default_grams_per_day = 1_000_000
+min_crew = 4
+t_per_person_day = 0.08
+construction_silver_per_t_per_day = 1_500_000
+water_kg_per_kg_benzene = 25.0
+
+[phenolic_resin_works]
+min_grams_per_day = 10_000
+max_grams_per_day = 20_000_000
+default_grams_per_day = 100_000
+min_crew = 2
+t_per_person_day = 0.20
+construction_silver_per_t_per_day = 200_000
+cooling_water_kg_per_kg_phenol = 15.0
+
+[casein_plastic_works]
+min_grams_per_day = 100_000
+max_grams_per_day = 50_000_000
+default_grams_per_day = 1_000_000
+min_crew = 2
+t_per_person_day = 0.50
+construction_silver_per_t_per_day = 30_000
+water_kg_per_kg_milk = 3.0
+
+# Planetary dairy livestock skim milk supply (Q6 Option A [provisional]):
+# Back-calculated from TC21 1919 dried casein 47.7 silver/kg & D18 3.1% yield -> ~1.0-1.5 silver/kg.
+# Humid alluvial/coastal regions hold larger herds and cheaper milk than arid regions.
+[milk_supply]
+base_price_silver_per_kg = 1.20
+base_cap_kg_per_person_year = 40.0
+
+[[milk_supply.climate_tiers]]
+climate_zone = "humid"
+cap_multiplier = 1.50
+price_multiplier = 0.85
+
+[[milk_supply.climate_tiers]]
+climate_zone = "dry_subhumid"
+cap_multiplier = 0.80
+price_multiplier = 1.05
+
+[[milk_supply.climate_tiers]]
+climate_zone = "semi_arid"
+cap_multiplier = 0.50
+price_multiplier = 1.20
+
+[[milk_supply.climate_tiers]]
+climate_zone = "arid"
+cap_multiplier = 0.25
+price_multiplier = 1.45

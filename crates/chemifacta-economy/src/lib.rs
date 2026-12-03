@@ -44,6 +44,11 @@ pub use fertilizer_market::{
 };
 mod rubber_import;
 pub use rubber_import::{RubberDelivery, RubberImport, RubberImportSettings};
+mod milk_supply;
+pub use milk_supply::{
+    MilkClimateTier, MilkDelivery, MilkRegionProfile, MilkRegionState, MilkRegionView,
+    MilkSupplyMarkets, MilkSupplySettings,
+};
 mod soap_market;
 pub use soap_market::{
     FeedBuyOutcome, Feedstock, FeedstockDelivery, SoapMarketSettings, SoapMarketView, SoapQuote,
@@ -375,6 +380,9 @@ pub struct DayReport {
     /// POLY1e: the day's crude rubber at the port.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rubber_delivery: Option<RubberDelivery>,
+    /// POLY1c-2: the day's dairy skim-milk purchases per region.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub milk_deliveries: Vec<MilkDelivery>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -499,6 +507,9 @@ enum Command {
         /// markets have started.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         acid_freight_per_kg: Option<f64>,
+        /// POLY1c-2: climate profile for the regional milk supply pool.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        milk_profile: Option<MilkRegionProfile>,
     },
     /// ECON2b-1: the merchant's sulfuric acid and ammonia become two-sided
     /// model A markets (a new game at its start, an older save on its next
@@ -606,6 +617,17 @@ enum Command {
         settings: RubberImportSettings,
     },
     SetRubberOrder {
+        kg_per_day: f64,
+    },
+    /// POLY1c-2: start the regional dairy skim-milk supply pools (at a save's first casein works),
+    /// capturing settings and region climate profiles into the replay log.
+    AdoptMilkSupply {
+        settings: MilkSupplySettings,
+        profiles: Vec<(u32, MilkRegionProfile)>,
+    },
+    /// POLY1c-2: configure daily skim-milk buying rate (kg/day) in a region.
+    SetMilkOrder {
+        region: u32,
         kg_per_day: f64,
     },
     /// FAT1d: configure daily buying rate (kg/day) of tallow or coconut oil.
@@ -953,6 +975,27 @@ impl Economy {
         soap_hardness_mg_l: Option<f64>,
         acid_freight_per_kg: f64,
     ) -> Result<(), EconomyError> {
+        self.open_city_market_with_region_markets(
+            region,
+            settings,
+            fertilizer_soil,
+            soap_hardness_mg_l,
+            acid_freight_per_kg,
+            None,
+        )
+    }
+
+    /// `open_city_market_with_freight` with the city's milk climate profile
+    /// (POLY1c-2; recorded only once `milk_supply` has started).
+    pub fn open_city_market_with_region_markets(
+        &mut self,
+        region: u32,
+        settings: CityMarketSettings,
+        fertilizer_soil: Option<RegionSoilProfile>,
+        soap_hardness_mg_l: Option<f64>,
+        acid_freight_per_kg: f64,
+        milk_profile: Option<MilkRegionProfile>,
+    ) -> Result<(), EconomyError> {
         let soap_hardness_mg_l = if self.soap_market_started() {
             soap_hardness_mg_l
         } else {
@@ -961,12 +1004,18 @@ impl Economy {
         let acid_freight_per_kg = self
             .chemical_markets_started()
             .then_some(acid_freight_per_kg);
+        let milk_profile = if self.milk_supply_started() {
+            milk_profile
+        } else {
+            None
+        };
         self.commit(Command::OpenCityMarket {
             region,
             settings,
             fertilizer_soil,
             soap_hardness_mg_l,
             acid_freight_per_kg,
+            milk_profile,
         })?;
         Ok(())
     }
@@ -1242,6 +1291,42 @@ impl Economy {
     /// POLY1e: the daily order of crude rubber at the port, kg (0 stops).
     pub fn set_rubber_order(&mut self, kg_per_day: f64) -> Result<(), EconomyError> {
         self.commit(Command::SetRubberOrder { kg_per_day })?;
+        Ok(())
+    }
+
+    /// POLY1c-2: whether the regional milk supply pools have started.
+    pub fn milk_supply_started(&self) -> bool {
+        milk_supply::adopted(&self.data)
+    }
+
+    /// POLY1c-2: start the regional milk supply pools (at a save's first casein works),
+    /// capturing bundled settings and each open region's climate profile.
+    pub fn ensure_milk_supply(
+        &mut self,
+        profiles: Vec<(u32, MilkRegionProfile)>,
+    ) -> Result<bool, EconomyError> {
+        if self.data.state.market.is_none() || milk_supply::adopted(&self.data) {
+            return Ok(false);
+        }
+        self.commit(Command::AdoptMilkSupply {
+            settings: MilkSupplySettings::bundled()?,
+            profiles,
+        })?;
+        Ok(true)
+    }
+
+    /// POLY1c-2: view of a region's daily dairy skim-milk supply pool.
+    pub fn milk_supply_view(
+        &self,
+        region: u32,
+        climate_hint: Option<&str>,
+    ) -> Result<Option<MilkRegionView>, EconomyError> {
+        milk_supply::view(&self.data, region, climate_hint)
+    }
+
+    /// POLY1c-2: configure a region's standing daily skim-milk order, kg/day (0 stops).
+    pub fn set_milk_order(&mut self, region: u32, kg_per_day: f64) -> Result<(), EconomyError> {
+        self.commit(Command::SetMilkOrder { region, kg_per_day })?;
         Ok(())
     }
 
@@ -1681,7 +1766,8 @@ impl Economy {
     ) -> Result<DayReport, EconomyError> {
         let needs_reserve = soap_market::adopted(&self.data)
             || fertilizer_market::has_active_orders(&self.data)
-            || rubber_import::view(&self.data).is_some_and(|r| r.order_kg_per_day > 0.0);
+            || rubber_import::view(&self.data).is_some_and(|r| r.order_kg_per_day > 0.0)
+            || milk_supply::has_active_orders(&self.data);
         let cmd = if reserved_silver == 0 || !needs_reserve {
             Command::AdvanceDay { equipment_count }
         } else {
@@ -1956,7 +2042,8 @@ impl Economy {
             "saved economy state differs from deterministic replay",
         )?;
         soap_market::validate(&self.data)?;
-        rubber_import::validate(&self.data)
+        rubber_import::validate(&self.data)?;
+        milk_supply::validate(&self.data)
     }
 
     /// The log replayed from `base` (or the initial state). Snapshots are
@@ -2129,6 +2216,7 @@ fn apply(data: &mut SaveData, command: &Command) -> Result<ResultData, EconomyEr
             fertilizer_soil,
             soap_hardness_mg_l,
             acid_freight_per_kg,
+            milk_profile,
         } => {
             market::open_city(
                 data,
@@ -2137,6 +2225,7 @@ fn apply(data: &mut SaveData, command: &Command) -> Result<ResultData, EconomyEr
                 fertilizer_soil.clone(),
                 *soap_hardness_mg_l,
                 *acid_freight_per_kg,
+                milk_profile.clone(),
             )?;
             Ok(ResultData::Updated)
         }
@@ -2312,6 +2401,14 @@ fn apply(data: &mut SaveData, command: &Command) -> Result<ResultData, EconomyEr
         }
         Command::SetRubberOrder { kg_per_day } => {
             rubber_import::set_order(data, *kg_per_day)?;
+            Ok(ResultData::Updated)
+        }
+        Command::AdoptMilkSupply { settings, profiles } => {
+            milk_supply::adopt(data, settings.clone(), profiles)?;
+            Ok(ResultData::Updated)
+        }
+        Command::SetMilkOrder { region, kg_per_day } => {
+            milk_supply::set_order(data, *region, *kg_per_day)?;
             Ok(ResultData::Updated)
         }
         Command::SetSoapFeedOrder {
@@ -2637,6 +2734,21 @@ fn apply_advance_day(
             region,
         )?;
     }
+    let milk_deliveries = milk_supply::advance_day(data, reserved_silver)?;
+    for delivery in &milk_deliveries {
+        let region = LedgerRegion {
+            region: delivery.region,
+            destination: None,
+        };
+        post_in(
+            &mut data.state,
+            LedgerCategory::FuelAndRawMaterial,
+            delivery.spent_silver,
+            saved::LEDGER_SKIM_MILK,
+            false,
+            region,
+        )?;
+    }
     data.state.generator.last_processed_day = day;
     if data.schema_version == SCHEMA {
         // W4: entries older than DETAIL_DAYS join their month's row.
@@ -2654,6 +2766,7 @@ fn apply_advance_day(
         fertilizer_deliveries,
         feedstock_deliveries,
         rubber_delivery,
+        milk_deliveries,
     }))
 }
 
@@ -3062,7 +3175,9 @@ fn ware_quote(
         | Ware::Naphtha
         | Ware::Dye
         | Ware::RubberGoods
-        | Ware::Ebonite => {
+        | Ware::Ebonite
+        | Ware::PhenolicResin
+        | Ware::CaseinPlastic => {
             require(grades.is_empty(), "this ware has no grades")?;
             (kg, 1.0)
         }

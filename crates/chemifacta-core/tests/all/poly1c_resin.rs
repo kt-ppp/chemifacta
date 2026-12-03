@@ -417,3 +417,192 @@ fn casein_coagulation_and_formalin_hardening_to_galalith() {
         SolventVerdict::InsolubleResists
     );
 }
+
+#[test]
+fn resin_works_pipeline_conserves_mass_and_elements_across_all_six_works() {
+    use chemifacta_core::metallurgy::lot::{Component, Lot, WoodAnalysis};
+    use chemifacta_core::resin::works::{
+        BROADLEAF_FOREST_SAMPLE, CONIFER_FOREST_SAMPLE, PhenolicMethod, casein_plastic_requirements,
+        formalin_works_lot, lot_chemical_kg, methanol_works_lot, phenolic_requirements,
+        phenol_works_lot, run_casein_plastic_works, run_formalin_works, run_phenolic_resin_works,
+        run_synthetic_phenol_works, run_tar_phenol_works, run_wood_distillery, settings,
+        skim_milk_works_lot, synthetic_phenol_requirements, tar_phenol_requirements,
+    };
+
+    let tbl = t();
+    let _ws = settings().unwrap();
+
+    let broadleaf = WoodAnalysis {
+        sample: BROADLEAF_FOREST_SAMPLE.into(),
+        ash: 0.0053,
+        carbon_daf: 0.499,
+        hydrogen_daf: 0.0606,
+        oxygen_daf: 0.440,
+        source: "usgs-sir2004-5292".into(),
+    };
+    let conifer = WoodAnalysis {
+        sample: CONIFER_FOREST_SAMPLE.into(),
+        ash: 0.0054,
+        carbon_daf: 0.512,
+        hydrogen_daf: 0.0631,
+        oxygen_daf: 0.425,
+        source: "usgs-sir2004-5292".into(),
+    };
+
+    // Unknown wood kind is refused with "kind".
+    let unknown_wood = Lot::wood(
+        &WoodAnalysis {
+            sample: "unknown-species".into(),
+            ..broadleaf.clone()
+        },
+        100.0,
+        &tbl.elements,
+    )
+    .unwrap();
+    assert_eq!(
+        code(run_wood_distillery(&unknown_wood, &tbl)),
+        "kind"
+    );
+
+    // 1. Wood distillery: broadleaf yields more methanol & acetic acid than conifer.
+    let b_lot = Lot::wood(&broadleaf, 1000.0, &tbl.elements).unwrap();
+    let c_lot = Lot::wood(&conifer, 1000.0, &tbl.elements).unwrap();
+    let b_wd = run_wood_distillery(&b_lot, &tbl).unwrap();
+    let c_wd = run_wood_distillery(&c_lot, &tbl).unwrap();
+    let b_meoh = lot_chemical_kg(&b_wd.methanol, rx::METHANOL_RECORD, &tbl).unwrap();
+    let c_meoh = lot_chemical_kg(&c_wd.methanol, rx::METHANOL_RECORD, &tbl).unwrap();
+    assert!(b_meoh > c_meoh && b_meoh > 15.0 && c_meoh < 10.0);
+
+    // 2. Formalin works from methanol (~37.3% CH2O).
+    let meoh_feed = methanol_works_lot(50.0, "test", &tbl).unwrap();
+    let fm_batch = run_formalin_works(&meoh_feed, &tbl).unwrap();
+    let fm_mass = fm_batch.formalin.mass_kg(&tbl.elements).unwrap();
+    let fm_ch2o = lot_chemical_kg(&fm_batch.formalin, rx::FORMALDEHYDE_RECORD, &tbl).unwrap();
+    assert!((fm_ch2o / fm_mass - 0.373).abs() < 0.02);
+
+    // 3. Coal-tar middle-oil phenol extraction works.
+    let phenol_in_mid_mol = 6.28 / tbl.molar_kg("C6H6O").unwrap();
+    let mid_oil = Lot::new(
+        "material.tar_middle_oil",
+        "test-tar-distillery",
+        vec![
+            Component::Chemical {
+                record: rx::PHENOL_RECORD.into(),
+                formula: "C6H6O".into(),
+                phase: "l".into(),
+                mol: phenol_in_mid_mol,
+            },
+            Component::Matrix {
+                record: "poly1c:neutral_tar_oil".into(),
+                mass_kg: 93.72,
+                mass_fractions: [("C".into(), 0.90), ("H".into(), 0.08), ("O".into(), 0.02)]
+                    .into(),
+            },
+        ],
+    );
+    let tar_req = tar_phenol_requirements(&mid_oil, &tbl).unwrap();
+    let tp_batch = run_tar_phenol_works(
+        &mid_oil,
+        tar_req.naoh_mol,
+        2.0,
+        tar_req.h2so4_mol,
+        1.5,
+        &tbl,
+    )
+    .unwrap();
+    let tp_phenol_kg = lot_chemical_kg(&tp_batch.phenol, rx::PHENOL_RECORD, &tbl).unwrap();
+    assert!((tp_phenol_kg - 6.0).abs() < 0.5);
+
+    // 4. Synthetic phenol works from coal-tar light-oil benzene (always open).
+    let bz_mol = 50.0 / tbl.molar_kg("C6H6").unwrap();
+    let light_oil = Lot::new(
+        "material.tar_light_oil",
+        "test-tar-distillery",
+        vec![
+            Component::Chemical {
+                record: rx::BENZENE_RECORD.into(),
+                formula: "C6H6".into(),
+                phase: "l".into(),
+                mol: bz_mol,
+            },
+            Component::Matrix {
+                record: "poly1c:light_aromatic".into(),
+                mass_kg: 30.0,
+                mass_fractions: [("C".into(), 0.91), ("H".into(), 0.09)].into(),
+            },
+        ],
+    );
+    let syn_req = synthetic_phenol_requirements(50.0, &tbl).unwrap();
+    assert!(syn_req.h2so4_total_mol > 2.0 * syn_req.benzene_mol);
+    let sp_batch = run_synthetic_phenol_works(&light_oil, 1.0, 15.0, 12.0, &tbl).unwrap();
+    let sp_phenol_kg = lot_chemical_kg(&sp_batch.phenol, rx::PHENOL_RECORD, &tbl).unwrap();
+    assert!(
+        (39.0..=50.0).contains(&sp_phenol_kg),
+        "unexpected synthetic phenol yield: {sp_phenol_kg} kg"
+    );
+
+    // 5. Phenolic resin works (both Resol and Novolak+Hexa with wood flour).
+    let ph_feed = phenol_works_lot(20.0, "test", &tbl).unwrap();
+    let resol_req = phenolic_requirements(20.0, PhenolicMethod::Resol, true, &tbl).unwrap();
+    let fm_resol = formalin_works_lot(resol_req.total_formalin_kg, "test", &tbl).unwrap();
+    let wf_resol = Lot::wood(&broadleaf, resol_req.wood_flour_kg, &tbl.elements).unwrap();
+    let resol_batch = run_phenolic_resin_works(
+        &ph_feed,
+        &fm_resol,
+        None,
+        Some(&wf_resol),
+        PhenolicMethod::Resol,
+        true,
+        &tbl,
+    )
+    .unwrap();
+    assert!(resol_batch.product.mass_kg(&tbl.elements).unwrap() > 35.0);
+
+    let nov_req = phenolic_requirements(20.0, PhenolicMethod::NovolakHexa, true, &tbl).unwrap();
+    let fm_nov = formalin_works_lot(nov_req.total_formalin_kg, "test", &tbl).unwrap();
+    let wf_nov = Lot::wood(&broadleaf, nov_req.wood_flour_kg, &tbl.elements).unwrap();
+    let nh3_lot = Lot::new(
+        rx::AMMONIA_AQ_RECORD,
+        "test",
+        vec![
+            Component::Chemical {
+                record: rx::AMMONIA_AQ_SPECIES.into(),
+                formula: "NH3".into(),
+                phase: "aq".into(),
+                mol: nov_req.nh3_mol,
+            },
+            Component::Chemical {
+                record: rx::WATER_SPECIES.into(),
+                formula: "H2O".into(),
+                phase: "l".into(),
+                mol: nov_req.nh3_mol * 3.0,
+            },
+        ],
+    );
+    let nov_batch = run_phenolic_resin_works(
+        &ph_feed,
+        &fm_nov,
+        Some(&nh3_lot),
+        Some(&wf_nov),
+        PhenolicMethod::NovolakHexa,
+        true,
+        &tbl,
+    )
+    .unwrap();
+    assert!(nov_batch.product.mass_kg(&tbl.elements).unwrap() > 35.0);
+
+    // 6. Casein plastic works (milk -> dry casein -> ~20% CH2O Galalith bath).
+    let milk_lot = skim_milk_works_lot(100.0, "test", &tbl).unwrap();
+    let c_req = casein_plastic_requirements(100.0, &tbl).unwrap();
+    let fm_cas = formalin_works_lot(c_req.formalin_kg, "test", &tbl).unwrap();
+    let cas_batch = run_casein_plastic_works(
+        &milk_lot,
+        c_req.h2so4_kg,
+        c_req.h2so4_kg * 9.0,
+        &fm_cas,
+        &tbl,
+    )
+    .unwrap();
+    assert!((2.8..=3.6).contains(&cas_batch.dry_casein_kg));
+    assert!(cas_batch.plastic.mass_kg(&tbl.elements).unwrap() >= cas_batch.dry_casein_kg);
+}

@@ -50,6 +50,9 @@ pub const DYE: &str = "dye";
 /// POLY1e 「ゴム製品」「エボナイト」.
 pub const RUBBER_GOODS: &str = "rubber_goods";
 pub const EBONITE: &str = "ebonite";
+/// POLY1c-2 「熱硬化性樹脂の製品」「カゼイン樹脂の製品」.
+pub const PHENOLIC_RESIN_WARE: &str = "phenolic_resin";
+pub const CASEIN_PLASTIC_WARE: &str = "casein_plastic";
 /// FAT1e: glycerin from outside the city, offered at the price ceiling:
 /// this many times the city's demand, over this width about the ceiling.
 const OUTSIDE_CAPACITY_RATIO: f64 = 1000.0;
@@ -77,10 +80,13 @@ pub enum Ware {
     /// POLY1e: soft rubber goods and hard rubber (ebonite).
     RubberGoods,
     Ebonite,
+    /// POLY1c-2: cured phenolic resin goods and hardened casein plastic goods.
+    PhenolicResin,
+    CaseinPlastic,
 }
 
 impl Ware {
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 13] = [
         Self::Glass,
         Self::Lime,
         Self::BleachingPowder,
@@ -92,6 +98,8 @@ impl Ware {
         Self::Dye,
         Self::RubberGoods,
         Self::Ebonite,
+        Self::PhenolicResin,
+        Self::CaseinPlastic,
     ];
     pub fn code(self) -> &'static str {
         match self {
@@ -106,6 +114,8 @@ impl Ware {
             Self::Dye => DYE,
             Self::RubberGoods => RUBBER_GOODS,
             Self::Ebonite => EBONITE,
+            Self::PhenolicResin => PHENOLIC_RESIN_WARE,
+            Self::CaseinPlastic => CASEIN_PLASTIC_WARE,
         }
     }
 }
@@ -311,6 +321,16 @@ struct RubberFile {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct ResinFile {
+    schema_version: u32,
+    #[allow(dead_code)]
+    classification: String,
+    phenolic_resin: WareSettings,
+    casein_plastic: WareSettings,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct ChlorAlkaliFile {
     schema_version: u32,
     bleaching_powder: WareSettings,
@@ -377,6 +397,16 @@ impl WareSettings {
                     _ => file.ebonite,
                 }
             }
+            Ware::PhenolicResin | Ware::CaseinPlastic => {
+                let file: ResinFile =
+                    toml::from_str(include_str!("../../../data/economy/resin-market.toml"))
+                        .map_err(invalid)?;
+                require(file.schema_version == 1, "resin market schema")?;
+                match ware {
+                    Ware::PhenolicResin => file.phenolic_resin,
+                    _ => file.casein_plastic,
+                }
+            }
         };
         settings.validate(ware)?;
         Ok(settings)
@@ -398,7 +428,9 @@ impl WareSettings {
                 | Ware::Naphtha
                 | Ware::Dye
                 | Ware::RubberGoods
-                | Ware::Ebonite,
+                | Ware::Ebonite
+                | Ware::PhenolicResin
+                | Ware::CaseinPlastic,
                 None,
             ) => true,
             _ => false,
@@ -416,7 +448,9 @@ impl WareSettings {
                 | Ware::Naphtha
                 | Ware::Dye
                 | Ware::RubberGoods
-                | Ware::Ebonite,
+                | Ware::Ebonite
+                | Ware::PhenolicResin
+                | Ware::CaseinPlastic,
                 None,
             ) => true,
             _ => false,
@@ -598,6 +632,8 @@ fn slot(data: &SaveData, ware: Ware) -> Option<&WareMarkets> {
         Ware::Dye => m.dye.as_ref(),
         Ware::RubberGoods => m.rubber_goods.as_ref(),
         Ware::Ebonite => m.ebonite.as_ref(),
+        Ware::PhenolicResin => m.phenolic_resin.as_ref(),
+        Ware::CaseinPlastic => m.casein_plastic.as_ref(),
     }
 }
 
@@ -615,6 +651,8 @@ fn slot_mut(data: &mut SaveData, ware: Ware) -> Option<&mut WareMarkets> {
         Ware::Dye => m.dye.as_mut(),
         Ware::RubberGoods => m.rubber_goods.as_mut(),
         Ware::Ebonite => m.ebonite.as_mut(),
+        Ware::PhenolicResin => m.phenolic_resin.as_mut(),
+        Ware::CaseinPlastic => m.casein_plastic.as_mut(),
     }
 }
 
@@ -700,6 +738,8 @@ pub(crate) fn adopt(
         Ware::Dye => state.dye = markets,
         Ware::RubberGoods => state.rubber_goods = markets,
         Ware::Ebonite => state.ebonite = markets,
+        Ware::PhenolicResin => state.phenolic_resin = markets,
+        Ware::CaseinPlastic => state.casein_plastic = markets,
     }
     Ok(())
 }
