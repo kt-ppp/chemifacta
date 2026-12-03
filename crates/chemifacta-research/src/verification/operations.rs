@@ -669,6 +669,121 @@ pub fn operation_facts(op: &P) -> OperationFacts {
         P::AssayCombinedSulphur {
             lot, extract_to, ..
         } => f(PORTION).samples([lot]).products([extract_to]),
+        // --- resin (POLY1c) -------------------------------------------------
+        P::PourResin { from, to, .. } => f(Moving).samples([from]).products([to]),
+        P::WeighResin { lot }
+        | P::ObserveResin { lot }
+        | P::TestResinSolvent { lot, .. }
+        | P::TestResinHeat { lot, .. }
+        | P::MeasureResinPiece { lot } => f(READ).samples([lot]),
+        P::DistillWoodResin {
+            wood,
+            charcoal_to,
+            pyroligneous_to,
+            tar_to,
+            gas_to,
+            ..
+        } => f(Making)
+            .samples([wood])
+            .products([charcoal_to, pyroligneous_to, tar_to, gas_to]),
+        P::OxidizeMethanolResin {
+            methanol,
+            oxygen,
+            water,
+            water_kg,
+            formalin_to,
+            offgas_to,
+            ..
+        } => {
+            let role = f(Making)
+                .samples([methanol])
+                .products([formalin_to, offgas_to]);
+            if *water_kg > 0.0 {
+                role.reagents([oxygen, water])
+            } else {
+                role.reagents([oxygen])
+            }
+        }
+        P::MakeHexaResin {
+            formalin,
+            ammonia,
+            hexa_to,
+            liquor_to,
+            ..
+        } => f(Making)
+            .samples([formalin])
+            .reagents([ammonia])
+            .products([hexa_to, liquor_to]),
+        P::ExtractTarPhenolResin {
+            oil,
+            naoh,
+            phenoxide_to,
+            raffinate_to,
+            ..
+        } => f(Making)
+            .samples([oil])
+            .reagents([naoh])
+            .products([phenoxide_to, raffinate_to]),
+        P::AcidifyPhenoxideResin {
+            phenoxide,
+            acid,
+            phenol_to,
+            liquor_to,
+            ..
+        } => f(Making)
+            .samples([phenoxide])
+            .reagents([acid])
+            .products([phenol_to, liquor_to]),
+        P::SynthesizePhenolResin {
+            benzene,
+            phenol_to,
+            byproduct_to,
+            ..
+        } => f(Making)
+            .samples([benzene])
+            .products([phenol_to, byproduct_to]),
+        P::CondensePhenolicResin {
+            phenol,
+            formalin,
+            resin_to,
+            liquor_to,
+            ..
+        } => f(Making)
+            .samples([phenol, formalin])
+            .products([resin_to, liquor_to]),
+        P::CompoundPhenolicResin {
+            resin,
+            filler,
+            hexa,
+            to,
+            ..
+        } => f(Making)
+            .samples([resin])
+            .reagents(filler.iter().chain(hexa.iter()))
+            .products([to]),
+        P::CurePhenolicResin { mix, offgas_to, .. } => {
+            f(Making).samples([mix]).products([mix, offgas_to])
+        }
+        P::CoagulateMilkResin {
+            milk,
+            acid,
+            casein_to,
+            whey_to,
+            ..
+        } => f(Making)
+            .samples([milk])
+            .reagents(acid.iter())
+            .products([casein_to, whey_to]),
+        P::HardenCaseinResin {
+            casein,
+            formalin,
+            plastic_to,
+            bath_to,
+            ..
+        } => f(Making)
+            .samples([casein])
+            .reagents([formalin])
+            .products([plastic_to, bath_to]),
         // --- nitric acid (HP1e) --------------------------------------------
         P::NitricRetort {
             nitre,

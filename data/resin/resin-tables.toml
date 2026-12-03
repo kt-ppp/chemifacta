@@ -1,0 +1,86 @@
+# POLY1c cleared primary-source data (2026-12-03, docs/process/POLY1c.md).
+# Every number below comes from a cleared source in data/ledger/poly1c.toml
+# and is checked against the ledger properties by chemifacta-core tests.
+schema_version = 1
+
+sources = [
+    "usda-bull-129",
+    "usda-bull-508",
+    "thorpe-1913-v5",
+    "thorpe-1912-v1-carbolic",
+    "rogers-1921",
+    "us-tariff-1926",
+    "baekeland-1909-942699",
+    "baekeland-1909-942700",
+    "baekeland-1909-942809",
+    "ellis-1923",
+    "nbs-tp-216",
+    "usda-bull-661",
+    "usda-bai-bull-156",
+    "spitteler-1900-us646844",
+]
+
+[wood_distillation]
+# USDA Bull. 129 Tables 2-3 (pp. 7, 9): standard heartwood yields (% oven-dry wood).
+# Order: [MeOH IN/WI, MeOH PA, AcOH IN/WI, AcOH PA, Total tar, Charcoal] for 3 standards.
+source_bull129 = "usda-bull-129"
+heartwood_percent = [
+    1.95, 2.23, 5.56, 5.77, 9.4, 41.9,
+    1.45, 1.62, 6.71, 6.19, 12.0, 40.6,
+    1.94, 1.94, 5.42, 5.66, 12.8, 40.6,
+]
+# USDA Bull. 508 Table 5 (p. 7): [pyroligneous acid lb, charcoal lb, tar lb, dry cord lb] for 3 standards.
+source_bull508 = "usda-bull-508"
+cord_lb = [
+    1113.5, 1357.0, 334.0, 3785.0,
+    1155.5, 1299.5, 305.0, 3875.0,
+    1120.0, 1428.0, 364.0, 3600.0,
+]
+retort_temperature_c = [327.0, 415.0]
+complete_minimum_c = 320.0
+
+[wood_tar]
+source = "thorpe-1913-v5"
+creosote_upper_bound_percent = 1.0
+
+[formalin]
+source = "thorpe-1913-v5"
+catalyst_temperature_c = 400.0
+theoretical_ch2o_per_100_meoh = 93.75
+practical_max_ch2o_per_100_meoh = 80.0
+practical_theoretical_percent = 85.0
+grade_ch2o_wt_percent = 37.5
+grade_meoh_wt_percent = 12.0
+grade_water_wt_percent = 50.5
+
+[bakelite]
+source_patents = "baekeland-1909-942699"
+source_ellis = "ellis-1923"
+source_nbs = "nbs-tp-216"
+cure_temperature_c = [110.0, 140.0]
+pure_hexa_5_to_1_tensile_psi = [4000.0, 5200.0]
+bakelizer_bake_c = [100.0, 140.0]
+bakelizer_air_pressure_psi = 140.0
+# NBS TP 216 Table 47 molded phenolic column (pp. 622-623)
+nbs_molded_surface_resistivity_ohm = 1.0e11
+nbs_molded_dielectric_constant = [5.0, 7.5]
+nbs_molded_dielectric_strength_v_per_mm = [9000.0, 40000.0]
+nbs_molded_tensile_psi = [3500.0, 7000.0]
+nbs_molded_water_24h_percent = [0.05, 0.2]
+nbs_molded_density_g_cm3 = [1.3, 1.4]
+nbs_continuous_heat_limit_c = 149.0
+# NBS TP 216 Table 48 laminated grades XX and X (p. 626)
+nbs_laminated_xx = [1.34, 0.21, 12800.0, 5.2]
+nbs_laminated_x = [1.34, 1.76, 17800.0, 5.5]
+
+[milk_casein]
+source_milk = "usda-bai-bull-156"
+source_casein = "usda-bull-661"
+source_hardening = "spitteler-1900-us646844"
+milk_casein_percent = [2.36, 2.74]
+casein_share_of_protein_percent = [80.4, 83.5]
+skim_casein_yield_range_percent = [2.9, 3.5]
+skim_casein_yield_avg_percent = [3.0, 3.25]
+casein_moisture_percent = [5.0, 7.0]
+clear_whey_acidity_percent = [0.30, 0.32]
+formalin_hardening_wt_percent = 20.0

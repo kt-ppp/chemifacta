@@ -927,6 +927,128 @@ pub enum Operation {
     ObserveRubber {
         lot: String,
     },
+    /// POLY1c: resin & wood-distillation bench operations.
+    PourResin {
+        from: String,
+        to: String,
+        mass_kg: f64,
+    },
+    WeighResin {
+        lot: String,
+    },
+    DistillWoodResin {
+        wood: String,
+        wood_kg: f64,
+        temperature_k: f64,
+        charcoal_to: String,
+        pyroligneous_to: String,
+        tar_to: String,
+        gas_to: String,
+    },
+    OxidizeMethanolResin {
+        methanol: String,
+        methanol_kg: f64,
+        oxygen: String,
+        oxygen_kg: f64,
+        water: String,
+        water_kg: f64,
+        copper_catalyst: bool,
+        temperature_k: f64,
+        formalin_to: String,
+        offgas_to: String,
+    },
+    MakeHexaResin {
+        formalin: String,
+        formalin_kg: f64,
+        ammonia: String,
+        ammonia_kg: f64,
+        hexa_to: String,
+        liquor_to: String,
+    },
+    ExtractTarPhenolResin {
+        oil: String,
+        oil_kg: f64,
+        naoh: String,
+        naoh_kg: f64,
+        phenoxide_to: String,
+        raffinate_to: String,
+    },
+    AcidifyPhenoxideResin {
+        phenoxide: String,
+        phenoxide_kg: f64,
+        acid: String,
+        acid_kg: f64,
+        phenol_to: String,
+        liquor_to: String,
+    },
+    SynthesizePhenolResin {
+        benzene: String,
+        benzene_kg: f64,
+        fusion_temperature_k: f64,
+        fusion_pressure_pa: f64,
+        phenol_to: String,
+        byproduct_to: String,
+    },
+    CondensePhenolicResin {
+        phenol: String,
+        phenol_kg: f64,
+        formalin: String,
+        formalin_kg: f64,
+        catalyst: chemifacta_core::resin::PfCatalyst,
+        temperature_k: f64,
+        resin_to: String,
+        liquor_to: String,
+    },
+    CompoundPhenolicResin {
+        resin: String,
+        resin_kg: f64,
+        filler: Option<String>,
+        filler_kg: f64,
+        hexa: Option<String>,
+        hexa_kg: f64,
+        to: String,
+    },
+    CurePhenolicResin {
+        mix: String,
+        temperature_k: f64,
+        pressure_pa: f64,
+        minutes: f64,
+        offgas_to: String,
+    },
+    CoagulateMilkResin {
+        milk: String,
+        milk_kg: f64,
+        coagulant: chemifacta_core::resin::MilkCoagulant,
+        acid: Option<String>,
+        acid_kg: f64,
+        temperature_k: f64,
+        casein_to: String,
+        whey_to: String,
+    },
+    HardenCaseinResin {
+        casein: String,
+        casein_kg: f64,
+        formalin: String,
+        formalin_kg: f64,
+        days: f64,
+        temperature_k: f64,
+        plastic_to: String,
+        bath_to: String,
+    },
+    TestResinSolvent {
+        lot: String,
+        solvent: chemifacta_core::resin::view::ResinSolvent,
+    },
+    TestResinHeat {
+        lot: String,
+        temperature_k: f64,
+    },
+    MeasureResinPiece {
+        lot: String,
+    },
+    ObserveResin {
+        lot: String,
+    },
     /// ORG1d: cut a sample of `mass_kg` from the bench's stock cloth.
     CutCloth {
         fibre: chemifacta_core::dyeing::Fibre,
@@ -1485,6 +1607,8 @@ pub enum ObservationKind {
     Petroleum(crate::petroleum::PetroleumObservation),
     /// POLY1b: what a rubber trial or look shows (no composition).
     Rubber(crate::rubber::RubberObservation),
+    /// POLY1c: what a resin or casein trial/look shows (no composition).
+    Resin(crate::resin::ResinObservation),
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -1523,6 +1647,8 @@ pub enum Warning {
     Petroleum(Box<crate::petroleum::PetroleumEvaluation>),
     /// POLY1b backend truth (cures and determinations); redacted.
     Rubber(Box<crate::rubber::RubberEvaluation>),
+    /// POLY1c backend truth (distillations, resins and casein); redacted.
+    Resin(Box<crate::resin::ResinEvaluation>),
     /// M3c opt-in caloric proxy; physical reaction/solute heat is unevaluated.
     UncalibratedBrineCaloricProxy {
         missing_species: Vec<String>,

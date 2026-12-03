@@ -24,6 +24,7 @@ pub mod nitric;
 pub mod organic;
 pub mod petroleum;
 pub mod preheater;
+pub mod resin;
 pub mod rubber;
 pub mod salt_lake;
 pub mod samples;
@@ -129,6 +130,8 @@ pub struct Lab {
     petroleum_mode: bool,
     /// POLY1b rubber bench (latex, cures and the sulphur determination).
     rubber_mode: bool,
+    /// POLY1c resin bench (wood distillation, Bakelite and casein plastic).
+    resin_mode: bool,
     equilibrium_settings: std::collections::BTreeMap<String, EquilibriumSettings>,
     chemistry: Chemistry,
     initial: Bench,
@@ -209,6 +212,7 @@ impl Lab {
             nitric_mode: false,
             petroleum_mode: false,
             rubber_mode: false,
+            resin_mode: false,
             formation_offset_j: 0.0,
             equilibrium_settings: Default::default(),
             seed,
@@ -385,6 +389,12 @@ impl Lab {
                     *expected.elements_mol.entry(element.clone()).or_default() += n;
                 }
             }
+            // POLY1c external process reagents fed in multi-step synthesis.
+            if let Warning::Resin(e) = warning {
+                for (element, n) in e.atmosphere_exchange() {
+                    *expected.elements_mol.entry(element.clone()).or_default() += n;
+                }
+            }
             // PET1c samples brought in, still and retort gas and burnt oil.
             if let Warning::Petroleum(e) = warning {
                 for (element, n) in e.atmosphere_exchange() {
@@ -447,7 +457,9 @@ impl Lab {
     fn for_record(record: &ExperimentRecord) -> Result<Self, LabError> {
         // MET1c: the metallurgy bench too (as `replay`), so research work can
         // replay a prefix of its record.
-        let mut lab = if record
+        let mut lab = if record.manifest.models.iter().any(|x| x == resin::MODEL_TAG) {
+            Self::new_resin(record.initial.clone(), record.seed)?
+        } else if record
             .manifest
             .models
             .iter()
@@ -563,7 +575,9 @@ impl Lab {
     }
 
     pub fn replay(record: &ExperimentRecord) -> Result<Self, LabError> {
-        let mut lab = if record
+        let mut lab = if record.manifest.models.iter().any(|x| x == resin::MODEL_TAG) {
+            Self::new_resin(record.initial.clone(), record.seed)?
+        } else if record
             .manifest
             .models
             .iter()
@@ -763,6 +777,11 @@ impl Lab {
                         }
                     }
                     if let Warning::Rubber(e) = w {
+                        for (element, n) in e.atmosphere_exchange() {
+                            *expected.elements_mol.entry(element.clone()).or_default() += n;
+                        }
+                    }
+                    if let Warning::Resin(e) = w {
                         for (element, n) in e.atmosphere_exchange() {
                             *expected.elements_mol.entry(element.clone()).or_default() += n;
                         }
@@ -1925,6 +1944,23 @@ impl Lab {
             | Operation::SwellRubber { .. }
             | Operation::StretchRubber { .. }
             | Operation::ObserveRubber { .. } => self.apply_rubber(b, op, r, rng)?,
+            Operation::PourResin { .. }
+            | Operation::WeighResin { .. }
+            | Operation::DistillWoodResin { .. }
+            | Operation::OxidizeMethanolResin { .. }
+            | Operation::MakeHexaResin { .. }
+            | Operation::ExtractTarPhenolResin { .. }
+            | Operation::AcidifyPhenoxideResin { .. }
+            | Operation::SynthesizePhenolResin { .. }
+            | Operation::CondensePhenolicResin { .. }
+            | Operation::CompoundPhenolicResin { .. }
+            | Operation::CurePhenolicResin { .. }
+            | Operation::CoagulateMilkResin { .. }
+            | Operation::HardenCaseinResin { .. }
+            | Operation::TestResinSolvent { .. }
+            | Operation::TestResinHeat { .. }
+            | Operation::MeasureResinPiece { .. }
+            | Operation::ObserveResin { .. } => self.apply_resin(b, op, r, rng)?,
             Operation::ConfigureEquilibrium { vessel, settings } => {
                 if !self.brine_mode {
                     return Err(LabError::Invalid(
