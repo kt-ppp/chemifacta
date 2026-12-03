@@ -920,6 +920,62 @@ pub fn operation_facts(op: &P) -> OperationFacts {
         } => f(Making)
             .samples([cuoxam])
             .products([rayon_to, recovery_to, effluent_to]),
+        // --- sugar, starch and fermentation (FERM1) -----------------------
+        P::PourFerm { from, to, .. } => f(Moving).samples([from]).products([to]),
+        P::WeighFerm { lot } | P::ObserveFerm { lot } => f(READ).samples([lot]),
+        P::TestFerm { lot, test } => {
+            use chemifacta_core::fermentation::view::Test;
+            // The polarimeter, hydrometer, iodine drop and refractometer
+            // leave the sample; the titrations and colour tests use some up.
+            match test {
+                Test::Polarimeter { .. }
+                | Test::Gravity
+                | Test::Iodine
+                | Test::MethanolRefractometer => f(READ).samples([lot]),
+                _ => f(PORTION).samples([lot]),
+            }
+        }
+        P::PressJuiceFerm {
+            roots,
+            juice_to,
+            pulp_to,
+            ..
+        } => f(Making).samples([roots]).products([juice_to, pulp_to]),
+        P::MashMaltFerm {
+            base,
+            malt,
+            mash_to,
+            ..
+        } => f(Making).samples([base, malt]).products([mash_to]),
+        P::CookAcidFerm {
+            source,
+            mash_to,
+            sludge_to,
+            gas_to,
+            ..
+        } => f(Making)
+            .samples([source])
+            .products([mash_to])
+            .products(sludge_to.iter())
+            .products(gas_to.iter()),
+        P::FermentAlcoholFerm {
+            must,
+            beer_to,
+            gas_to,
+            ..
+        } => f(Making).samples([must]).products([beer_to, gas_to]),
+        P::FermentAceticFerm {
+            liquor,
+            vinegar_to,
+            gas_to,
+            ..
+        } => f(Making).samples([liquor]).products([vinegar_to, gas_to]),
+        P::StripBeerFerm {
+            beer,
+            spirit_to,
+            stillage_to,
+            ..
+        } => f(Making).samples([beer]).products([spirit_to, stillage_to]),
         // --- nitric acid (HP1e) --------------------------------------------
         P::NitricRetort {
             nitre,

@@ -8,6 +8,7 @@ mod cer1b2_lime;
 mod elec1b_electro;
 mod elec2b_chlor_alkali;
 mod fat1b_soap;
+mod ferm1_fermentation;
 mod hp1b_ammonia;
 mod hp1e_nitric;
 mod hp1f2_air;

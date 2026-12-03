@@ -18,6 +18,7 @@ mod elec2d_works;
 mod fat1b_soap;
 mod fat1d_works;
 mod fat1e_recovery;
+mod ferm1_fermentation;
 mod foundations;
 mod high_temperature;
 mod hp1b_ammonia;

@@ -131,6 +131,10 @@ pub fn measurand(
                 context.push(format!("trial:{}", seen.trial));
                 context.push(format!("verdict:{}", seen.verdict_code));
             }
+            if let ObservationKind::Ferm(seen) = &observation.kind {
+                context.push(format!("trial:{}", seen.trial));
+                context.push(format!("verdict:{}", seen.verdict_code));
+            }
             Some((
                 Measurand {
                     quantity: "observed".to_owned(),

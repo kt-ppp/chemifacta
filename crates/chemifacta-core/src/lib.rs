@@ -18,6 +18,7 @@ pub mod electro;
 pub mod element;
 pub mod energy;
 pub mod equilibrium;
+pub mod fermentation;
 pub mod fertilizer;
 pub mod formula;
 pub mod gas_solid;

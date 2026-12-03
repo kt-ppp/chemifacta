@@ -137,6 +137,13 @@ fn complete_names_bindings_permissions_and_unchanged_models() {
                 "thorpe-1913-v4-silk",
                 "nbs-rp-361",
                 "nbs-rp-821",
+                // FERM1: sugars, starch, alcoholic and acetic fermentation.
+                "wiley-1910-bull130",
+                "aoac-1912-bull107",
+                "thorpe-1912-v1-ferm",
+                "thorpe-1912-v2-ferm",
+                "thorpe-1913-v5-sugar",
+                "rogers-1921-ferm",
             ]
             .contains(&p.source.as_str()),
             "{}",

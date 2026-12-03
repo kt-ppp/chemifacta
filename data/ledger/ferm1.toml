@@ -1,0 +1,730 @@
+# FERM1 ledger records (2026-12-03): sugars, starch, alcoholic and acetic
+# fermentation. Sources are US government publications or books published
+# before 1931 (public domain); figures kept in data/ferm1/fermentation-tables.toml
+# are checked against these properties by tests (docs/process/FERM1.md,
+# docs/core/FERM1-1.md). Invented crop and microbe names are in the game
+# texts, not here: records keep neutral English names.
+schema_version = 1
+
+# ------------------------------------------------------------------ Sources
+[[sources]]
+id = "wiley-1910-bull130"
+citation = "Wiley, H.W. et al. (1910), Manufacture of Denatured Alcohol, USDA Bureau of Chemistry Bulletin No. 130, U.S. Government Printing Office, Washington, D.C."
+url = "https://archive.org/details/manufactureofden13wile"
+retrieved = "2026-12-03"
+revision = "Internet Archive item manufactureofden13wile, djvu text; sha256 is that of manufactureofden13wile_djvu.txt (the sucrose specific rotation misread as +86.5 on p. 20 is +66.5 by Thorpe 1913 vol. V)"
+sha256 = "4aa138ea573044a66c70c7049061597306c1fac99d819a6337e8ac5627d2595e"
+permission = "cleared"
+terms_quote = "Work of the United States Department of Agriculture (U.S. government publication, 1910; Wiley died 1930)."
+terms_url = "https://archive.org/details/manufactureofden13wile"
+scope = "Used: starch and sugar contents of grain, potato and sugar beet (pp. 25-31), malt and diastase temperatures (pp. 32-48), yeast enzyme temperatures (pp. 33, 50-52), acid saccharification (p. 22), iodine colours (p. 71), 10% glucose and maltose specific gravities."
+
+[[sources]]
+id = "aoac-1912-bull107"
+citation = "Wiley, H.W. (ed.) (1912), Official and Provisional Methods of Analysis of the Association of Official Agricultural Chemists, USDA Bureau of Chemistry Bulletin No. 107 (revised), U.S. Government Printing Office, Washington, D.C."
+url = "https://archive.org/details/officialprovisio10asso"
+retrieved = "2026-12-03"
+revision = "Internet Archive item officialprovisio10asso, djvu text; sha256 is that of officialprovisio10asso_djvu.txt"
+sha256 = "7bdf000e5889b4ba39833e0cafa950e69ad4b860cd50da5586771bcbfad6e38d"
+permission = "cleared"
+terms_quote = "Work of the United States Department of Agriculture (U.S. government publication, 1912)."
+terms_url = "https://archive.org/details/officialprovisio10asso"
+scope = "Used: Soxhlet-Fehling titration (100 mL = 0.475 g glucose), Clerget formula (142.66 - T/2, normal weight 26.000 g), starch hydrolysis factor 0.90, vinegar titration (1 mL N/10 NaOH = 0.0060 g acetic acid), methanol tests (Riche-Bardy, immersion refractometer)."
+
+[[sources]]
+id = "thorpe-1912-v1-ferm"
+citation = "Thorpe, T.E. (ed.) (1912), A Dictionary of Applied Chemistry, revised and enlarged edition, vol. I, Longmans, Green and Co., London: 'Acetic Acid', 'Carbohydrates'"
+url = "https://archive.org/details/dictionaryofappl01thorrich"
+retrieved = "2026-12-03"
+revision = "Internet Archive item dictionaryofappl01thorrich, djvu text; sha256 is that of dictionaryofappl01thorrich_djvu.txt"
+sha256 = "3dfd9fe219bd80eeba80480e14298b1b9b94321c2d19ada7f02022b6a259adbb"
+permission = "cleared"
+terms_quote = "Public domain: published in 1912 (US public domain before 1931); Thorpe died in 1925 (>100 years pma)."
+terms_url = "https://archive.org/details/dictionaryofappl01thorrich"
+scope = "Used: Orleans and Schutzenbach vinegar processes (temperatures, ethanol feed 3-10 %, acid 6-12 %, about 6 % loss), wood-vinegar tar stopping the acetic bacteria (p. 12), sugar rotations and Barfoed's test."
+
+[[sources]]
+id = "thorpe-1912-v2-ferm"
+citation = "Thorpe, T.E. (ed.) (1912), A Dictionary of Applied Chemistry, revised and enlarged edition, vol. II, Longmans, Green and Co., London: 'Fermentation'"
+url = "https://archive.org/details/dictionaryofappl02thorrich"
+retrieved = "2026-12-03"
+revision = "Internet Archive item dictionaryofappl02thorrich, djvu text; sha256 is that of dictionaryofappl02thorrich_djvu.txt"
+sha256 = "29573a70c39e09ba5e414677242c22470b1531bd853083ac0c634db5a0427ae3"
+permission = "cleared"
+terms_quote = "Public domain: published in 1912 (US public domain before 1931); Thorpe died in 1925 (>100 years pma)."
+terms_url = "https://archive.org/details/dictionaryofappl02thorrich"
+scope = "Used: Pasteur's mass balance of alcoholic fermentation, Bouffard's heat of fermentation (23.5 kcal per mole of glucose), Slator's temperature coefficients, fusel oil share (0.1-0.7 % of the alcohol)."
+
+[[sources]]
+id = "thorpe-1913-v5-sugar"
+citation = "Thorpe, T.E. (ed.) (1913), A Dictionary of Applied Chemistry, revised and enlarged edition, vol. V, Longmans, Green and Co., London: 'Starch', 'Sugar Analysis' (Table I)"
+url = "https://archive.org/details/dictionaryofappl05thorrich"
+retrieved = "2026-12-03"
+revision = "Internet Archive item dictionaryofappl05thorrich, djvu text; sha256 is that of dictionaryofappl05thorrich_djvu.txt"
+sha256 = "2485201be01226ecfa5bc6e000acb88dd2e0e85ca0905a51209d626cec4a36ec"
+permission = "cleared"
+terms_quote = "Public domain: published in 1913 (US public domain before 1931); Thorpe died in 1925 (>100 years pma)."
+terms_url = "https://archive.org/details/dictionaryofappl05thorrich"
+scope = "Used: specific rotations of sucrose (+66.502 at 26 g per 100 mL), maltose and glucose (Tollens, Meissel formulae), Fehling reduction ratios of glucose, fructose and maltose."
+
+[[sources]]
+id = "rogers-1921-ferm"
+citation = "Rogers, A. (ed.) (1921), Industrial Chemistry: A Manual for the Student and Manufacturer, 3rd ed., D. Van Nostrand, New York, pp. 904-910"
+url = "https://archive.org/details/industrialchemi00rogegoog"
+retrieved = "2026-12-03"
+revision = "Internet Archive item industrialchemi00rogegoog, djvu text; sha256 is that of industrialchemi00rogegoog_djvu.txt"
+sha256 = "31402d1fa36250b495e50975112977a7ff9bfc81f96f30cbcb0259db459543ea"
+permission = "cleared"
+terms_quote = "Public domain: published in 1921 (US public domain before 1931); Rogers died in 1938 (>85 years pma)."
+terms_url = "https://archive.org/details/industrialchemi00rogegoog"
+scope = "Used: moisture of commercial starch and grain (12-15 %), pressure acid saccharifier (30-50 psi, 92-94 parts of starch per 100 of glucose)."
+
+# ------------------------------------------------------------------ Substances
+
+[[records]]
+id = "substance.fructose"
+name = "fructose"
+aliases = ["levulose", "fruit sugar"]
+kind = "molecule"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+formula = "C6H12O6"
+phase = "s"
+description = "D-Fructose C6H12O6, ketohexose of invert sugar (identity cross-check ChEBI CHEBI:15824); levorotatory, fermented by yeast directly (FERM1)."
+components = []
+
+[[records]]
+id = "substance.sucrose"
+name = "sucrose"
+aliases = ["cane sugar", "beet sugar"]
+kind = "molecule"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+formula = "C12H22O11"
+phase = "s"
+description = "Sucrose C12H22O11 (identity cross-check ChEBI CHEBI:17992); a non-reducing disaccharide of glucose and fructose, inverted by dilute acid or invertase (FERM1)."
+components = []
+
+[[records]]
+id = "substance.maltose"
+name = "maltose"
+aliases = ["malt sugar"]
+kind = "molecule"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+formula = "C12H22O11"
+phase = "s"
+description = "Maltose C12H22O11 (identity cross-check ChEBI CHEBI:17306); the reducing disaccharide made from starch by diastase, split by yeast maltase (FERM1). Distinct from sucrose (same formula)."
+components = []
+
+[[records]]
+id = "substance.succinic_acid"
+name = "succinic acid"
+aliases = ["butanedioic acid"]
+kind = "molecule"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+formula = "C4H6O4"
+phase = "s"
+description = "Succinic acid HOOC-CH2-CH2-COOH, a fixed (non-volatile) by-product of alcoholic fermentation (Pasteur: 0.67 per 100 of sucrose) (FERM1)."
+components = []
+
+[[records]]
+id = "substance.isoamyl_alcohol"
+name = "isoamyl alcohol"
+aliases = ["3-methylbutan-1-ol", "fusel oil"]
+kind = "molecule"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+formula = "C5H12O"
+phase = "l"
+description = "3-Methylbutan-1-ol C5H12O(l), the main part of fusel oil, formed in fermentation from amino acids (Ehrlich); stands for the whole fusel oil [simplification] (FERM1)."
+components = []
+
+[[records]]
+id = "substance.acetaldehyde"
+name = "acetaldehyde"
+aliases = ["ethanal"]
+kind = "molecule"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+formula = "C2H4O"
+phase = "l"
+description = "Acetaldehyde CH3CHO(l) (boiling point 20.8 C), the volatile product of incomplete oxidation of ethanol that escapes from vinegar generators (FERM1)."
+components = []
+
+# ------------------------------------------------------------------ Starch
+
+[[records]]
+id = "unit.alpha_1_4_anhydroglucose"
+name = "alpha-(1->4) anhydroglucose unit"
+aliases = []
+kind = "polymer_fragment"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+description = "The anhydro-alpha-D-glucose unit C6H10O5 of an (1->4)-alpha-D-glucan such as amylose (same connection graph as the beta unit of cellulose; the configuration is the difference) (FERM1)."
+components = []
+[records.structure.fragment]
+role = "repeat_unit"
+formula = "C6H10O5"
+configuration = "alpha-D-gluco, (1->4)"
+attachments = [{ atom = 0, order = 1, port = "head" }, { atom = 6, order = 1, port = "tail" }]
+sites = [{ kind = "hydroxyl", atom = 7 }, { kind = "hydroxyl", atom = 8 }, { kind = "hydroxyl", atom = 10 }]
+[records.structure.fragment.graph]
+source = "project-candidates"
+atoms = [
+    { element = "C", hydrogens = 1 },
+    { element = "C", hydrogens = 1 },
+    { element = "C", hydrogens = 1 },
+    { element = "O" },
+    { element = "C", hydrogens = 1 },
+    { element = "C", hydrogens = 1 },
+    { element = "O" },
+    { element = "O", hydrogens = 1 },
+    { element = "O", hydrogens = 1 },
+    { element = "C", hydrogens = 2 },
+    { element = "O", hydrogens = 1 },
+]
+bonds = [
+    { atoms = [1, 0], order = 1 },
+    { atoms = [1, 9], order = 1 },
+    { atoms = [2, 6], order = 1 },
+    { atoms = [3, 1], order = 1 },
+    { atoms = [2, 3], order = 1 },
+    { atoms = [2, 4], order = 1 },
+    { atoms = [4, 7], order = 1 },
+    { atoms = [5, 0], order = 1 },
+    { atoms = [4, 5], order = 1 },
+    { atoms = [5, 8], order = 1 },
+    { atoms = [9, 10], order = 1 },
+]
+
+[[records]]
+id = "polymer.starch"
+name = "starch"
+aliases = ["dextrin"]
+kind = "polymer"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+description = "An (1->4)-alpha-D-glucan, (C6H10O5)n; starch and its dextrins differ in chain length only, which a lot carries as its degree of polymerisation (identity cross-check ChEBI CHEBI:28017). Branches and the amylose/amylopectin split are not resolved [simplification] (FERM1)."
+components = []
+[records.structure.polymer]
+architecture = "linear"
+units = ["unit.alpha_1_4_anhydroglucose"]
+ends = [{ record = "end.hydrogen", per_chain = 1 }, { record = "end.hydroxyl", per_chain = 1 }]
+links = []
+
+# ------------------------------------------------------------------ Materials
+
+[[records]]
+id = "material.starchy_grain"
+name = "starchy grain"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+description = "Dry cereal-type grain of the planet (crop name in the game texts): starch about 65 %, moisture 12 %, the rest protein, fibre and ash (Wiley 1910, Rogers 1921); the crop is invented, its composition is the measured one (FERM1)."
+components = []
+
+[[records]]
+id = "material.malted_grain"
+name = "malted grain"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+description = "Germinated and kiln-dried grain that carries diastase (Wiley 1910): about 77 kg of dry malt from 100 kg of grain, starch share nearly unchanged; the diastase is a protein part the lot keeps apart from the rest (FERM1)."
+components = []
+
+[[records]]
+id = "material.sugar_root"
+name = "sugar root"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+description = "A sugar-rich root crop (name in the game texts): sucrose about 14 %, water about 78 %, pulp (Wiley 1910 sugar beet 10-25 %, mean 14 %) (FERM1)."
+components = []
+
+[[records]]
+id = "material.starch_tuber"
+name = "starch tuber"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+description = "A starch-rich tuber crop (name in the game texts): starch about 18 % (Wiley 1910), water about 75 %, fibre (FERM1)."
+components = []
+
+[[records]]
+id = "material.sugar_juice"
+name = "sugar-root juice"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+description = "Pressed or diffused juice of the sugar root: aqueous sucrose with the dissolved remainder; the pulp is kept apart (FERM1)."
+components = []
+
+[[records]]
+id = "material.crop_pulp"
+name = "crop pulp"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+description = "Pressed pulp or spent solids of a crop left after the juice or mash is taken (FERM1)."
+components = []
+
+[[records]]
+id = "material.saccharified_mash"
+name = "saccharified mash"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+description = "Cooked starch crop turned to maltose, glucose and dextrin by malt diastase or by dilute acid under pressure; still holds the grain solids (FERM1)."
+components = []
+
+[[records]]
+id = "material.fermented_mash"
+name = "fermented mash"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+description = "A must or mash after the action of yeast: ethanol, water, glycerol, succinic acid, fusel oil, yeast cells and what is left of the sugars (Pasteur's balance) (FERM1)."
+components = []
+
+[[records]]
+id = "material.fermented_vinegar"
+name = "fermented vinegar"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+description = "Dilute acetic acid made by the oxidation of ethanol by acetic bacteria: acetic acid in water with the dissolved remainder of the liquor (FERM1)."
+components = []
+
+[[records]]
+id = "material.fermentation_stillage"
+name = "fermentation stillage"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+description = "What stays in the pot when the alcohol is driven out of the fermented mash: water, glycerol, succinic acid, cells, unfermented sugars, solids (FERM1)."
+components = []
+
+[[records]]
+id = "material.saccharification_sludge"
+name = "saccharification sludge"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+description = "Calcium sulfate and excess chalk settled out when the acid of a pressure saccharification is neutralised (FERM1)."
+components = []
+
+[[records]]
+id = "material.fermentation_gas"
+name = "fermentation gas"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+description = "Gas leaving a fermenter or a vinegar generator: carbon dioxide with a little alcohol, or acetaldehyde and ethanol vapour (FERM1)."
+components = []
+
+[[records]]
+id = "material.wood_spirit"
+name = "wood spirit"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+description = "Crude methanol of wood distillation as a reagent that may be mixed into a must by mistake (the methanol contamination of a fermented product) (FERM1)."
+components = []
+
+# ------------------------------------------------------------------ Properties
+
+[[properties]]
+id = "ferm1.crop.composition"
+record = "material.starchy_grain"
+quantity = "crop_starch_and_sucrose_mass_fraction"
+unit = "mass fraction"
+source = "wiley-1910-bull130"
+locator = "pp. 25-31"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [0.65, 0.18, 0.14, 0.10, 0.25]
+notes = "[grain starch (maize, barley >= 65 %), potato starch (mean 18 %), sugar beet sucrose mean, low, high]."
+[properties.validity]
+temperature_k = { min = 273.15, max = 423.15 }
+pressure_pa = { min = 95000.0, max = 650000.0 }
+
+[[properties]]
+id = "ferm1.crop.grain_moisture"
+record = "material.starchy_grain"
+quantity = "commercial_grain_and_starch_moisture"
+unit = "mass fraction"
+source = "rogers-1921-ferm"
+locator = "p. 904"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [0.12, 0.15]
+notes = "[moisture of commercial starch and grain, low, high]."
+[properties.validity]
+temperature_k = { min = 273.15, max = 423.15 }
+pressure_pa = { min = 95000.0, max = 650000.0 }
+
+[[properties]]
+id = "ferm1.sugar.rotation"
+record = "substance.sucrose"
+quantity = "specific_rotation_20c"
+unit = "degree mL per g dm"
+source = "thorpe-1913-v5-sugar"
+locator = "Table I and the glucose, fructose and maltose articles"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [66.502, 52.5, 0.018796, 0.00051683, -92.0, 140.375, 0.01837, 0.095]
+notes = "[sucrose at 26 g per 100 mL; glucose Tollens a, b, c (52.5 + 0.018796 P + 0.00051683 P^2); fructose at equilibrium; maltose Meissel a, b (per % P), c (per K): 140.375 - 0.01837 P - 0.095 T]."
+[properties.validity]
+temperature_k = { min = 283.15, max = 303.15 }
+pressure_pa = { min = 95000.0, max = 110000.0 }
+
+[[properties]]
+id = "ferm1.sugar.fehling_ratios"
+record = "substance.glucose"
+quantity = "fehling_reduction_by_100ml_soxhlet"
+unit = "g"
+source = "thorpe-1913-v5-sugar"
+locator = "sugar analysis"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [0.475, 0.513, 0.619, 0.625]
+notes = "[glucose g reducing 100 mL Soxhlet-Fehling, fructose g (2 min boil), maltose reducing power relative to glucose low, high]."
+[properties.validity]
+temperature_k = { min = 283.15, max = 373.15 }
+pressure_pa = { min = 95000.0, max = 110000.0 }
+
+[[properties]]
+id = "ferm1.sugar.solution_gravity"
+record = "substance.maltose"
+quantity = "specific_gravity_of_10_percent_solution"
+unit = "1"
+source = "wiley-1910-bull130"
+locator = "sugar tables"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [10.0, 1.0385, 1.0393]
+notes = "[percent by mass, glucose specific gravity at 15.5 C, maltose]."
+[properties.validity]
+temperature_k = { min = 283.15, max = 303.15 }
+pressure_pa = { min = 95000.0, max = 110000.0 }
+
+[[properties]]
+id = "ferm1.analysis.constants"
+record = "substance.sucrose"
+quantity = "clerget_and_titration_constants"
+unit = "mixed"
+source = "aoac-1912-bull107"
+locator = "Fehling, Clerget, vinegar, starch methods"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [142.66, 0.5, 26.0, 0.90, 0.0060]
+notes = "[Clerget constant, Clerget temperature factor per K, normal weight g per 100 mL, starch to glucose factor, g acetic acid per mL N/10 NaOH]."
+[properties.validity]
+temperature_k = { min = 283.15, max = 343.15 }
+pressure_pa = { min = 95000.0, max = 110000.0 }
+
+[[properties]]
+id = "ferm1.diastase.temperatures"
+record = "material.malted_grain"
+quantity = "diastase_temperatures_and_sugar_share"
+unit = "degC and fraction"
+source = "wiley-1910-bull130"
+locator = "pp. 32-48"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [70.0, 93.0, 50.0, 55.0, 63.0, 80.0, 0.80, 0.20]
+notes = "[liquefaction optimum C, inactivation C, saccharification optimum low C, high C, rapid decline above C, complete inactivation C, maltose share, dextrin share of a batch saccharification]."
+[properties.validity]
+temperature_k = { min = 303.15, max = 373.15 }
+pressure_pa = { min = 95000.0, max = 110000.0 }
+
+[[properties]]
+id = "ferm1.yeast.enzyme_temperatures"
+record = "material.fermented_mash"
+quantity = "yeast_enzyme_temperatures"
+unit = "degC"
+source = "wiley-1910-bull130"
+locator = "pp. 33, 50-52"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [40.0, 55.0, 55.0, 75.0, 41.0]
+notes = "[maltase optimum, maltase killed, invertase optimum, invertase killed, zymase stopped]."
+[properties.validity]
+temperature_k = { min = 273.15, max = 353.15 }
+pressure_pa = { min = 95000.0, max = 110000.0 }
+
+[[properties]]
+id = "ferm1.fermentation.practice"
+record = "material.fermented_mash"
+quantity = "alcoholic_fermentation_practice"
+unit = "degC, h, wt%"
+source = "wiley-1910-bull130"
+locator = "pp. 50-52, 127-133"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [17.0, 23.0, 30.0, 32.5, 48.0, 96.0, 5.0, 12.0]
+notes = "[start C low, high, working maximum C low, high, hours low, high, final alcohol wt% low, high]."
+[properties.validity]
+temperature_k = { min = 273.15, max = 313.15 }
+pressure_pa = { min = 95000.0, max = 110000.0 }
+
+[[properties]]
+id = "ferm1.pasteur.balance"
+record = "substance.ethanol"
+quantity = "pasteur_mass_balance_per_sucrose"
+unit = "g per 100 g sucrose"
+source = "thorpe-1912-v2-ferm"
+locator = "Fermentation"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [105.36, 51.11, 49.42, 3.16, 0.67, 1.00, 0.001, 0.007, 23.5]
+notes = "[invert sugar g, ethanol, carbon dioxide, glycerol, succinic acid, cells and extract, fusel oil share of the alcohol low, high, Bouffard heat kcal per mol glucose]."
+[properties.validity]
+temperature_k = { min = 278.15, max = 313.15 }
+pressure_pa = { min = 95000.0, max = 110000.0 }
+
+[[properties]]
+id = "ferm1.slator.q10"
+record = "material.fermented_mash"
+quantity = "fermentation_rate_q10"
+unit = "1"
+source = "thorpe-1912-v2-ferm"
+locator = "Fermentation"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [5.6, 5.0, 1.6, 30.0]
+notes = "[Q10 near 5 C, that temperature C, Q10 near 30 C, that temperature C]."
+[properties.validity]
+temperature_k = { min = 278.15, max = 308.15 }
+pressure_pa = { min = 95000.0, max = 110000.0 }
+
+[[properties]]
+id = "ferm1.acetic.process"
+record = "material.fermented_vinegar"
+quantity = "vinegar_process_practice"
+unit = "degC, wt%, fraction"
+source = "thorpe-1912-v1-ferm"
+locator = "Acetic Acid"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [25.0, 3.0, 10.0, 6.0, 12.0, 37.0, 4.0, 0.06]
+notes = "[Orleans temperature C, ethanol feed low wt%, high wt%, acid reached low wt%, high wt%, Schutzenbach temperature C, its feed wt%, loss fraction]."
+[properties.validity]
+temperature_k = { min = 288.15, max = 313.15 }
+pressure_pa = { min = 95000.0, max = 110000.0 }
+
+[[properties]]
+id = "ferm1.acid_saccharification"
+record = "material.saccharified_mash"
+quantity = "acid_saccharification_practice"
+unit = "psi, parts"
+source = "rogers-1921-ferm"
+locator = "pp. 905-910"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [30.0, 50.0, 92.0, 94.0, 90.0]
+notes = "[pressure low psi, high psi, parts of starch for 100 of glucose low, high, theoretical parts]."
+[properties.validity]
+temperature_k = { min = 398.15, max = 423.15 }
+pressure_pa = { min = 95000.0, max = 650000.0 }
+
+[[properties]]
+id = "ferm1.methanol.detection"
+record = "substance.methanol"
+quantity = "methanol_tests_in_alcohol"
+unit = "wt% and scale parts"
+source = "aoac-1912-bull107"
+locator = "pp. 99-105"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [1.0, 18.38, 47.2, 25.4]
+notes = "[methanol per cent that turns the Riche-Bardy test violet, wt% of the immersion-refractometer comparison, scale parts of ethanol, of methanol at that strength]."
+[properties.validity]
+temperature_k = { min = 288.15, max = 298.15 }
+pressure_pa = { min = 95000.0, max = 110000.0 }
+
+# ------------------------------------------------------------------ Bindings
+
+[[bindings]]
+namespace = "ferm1"
+key = "starchy_grain"
+record = "material.starchy_grain"
+
+[[bindings]]
+namespace = "ferm1"
+key = "malted_grain"
+record = "material.malted_grain"
+
+[[bindings]]
+namespace = "ferm1"
+key = "sugar_root"
+record = "material.sugar_root"
+
+[[bindings]]
+namespace = "ferm1"
+key = "starch_tuber"
+record = "material.starch_tuber"
+
+[[bindings]]
+namespace = "ferm1"
+key = "sugar_juice"
+record = "material.sugar_juice"
+
+[[bindings]]
+namespace = "ferm1"
+key = "crop_pulp"
+record = "material.crop_pulp"
+
+[[bindings]]
+namespace = "ferm1"
+key = "saccharified_mash"
+record = "material.saccharified_mash"
+
+[[bindings]]
+namespace = "ferm1"
+key = "fermented_mash"
+record = "material.fermented_mash"
+
+[[bindings]]
+namespace = "ferm1"
+key = "fermented_vinegar"
+record = "material.fermented_vinegar"
+
+[[bindings]]
+namespace = "ferm1"
+key = "fermentation_stillage"
+record = "material.fermentation_stillage"
+
+[[bindings]]
+namespace = "ferm1"
+key = "saccharification_sludge"
+record = "material.saccharification_sludge"
+
+[[bindings]]
+namespace = "ferm1"
+key = "fermentation_gas"
+record = "material.fermentation_gas"
+
+[[bindings]]
+namespace = "ferm1"
+key = "wood_spirit"
+record = "material.wood_spirit"
+
+[[bindings]]
+namespace = "ferm1"
+key = "fructose"
+record = "substance.fructose"
+
+[[bindings]]
+namespace = "ferm1"
+key = "sucrose"
+record = "substance.sucrose"
+
+[[bindings]]
+namespace = "ferm1"
+key = "maltose"
+record = "substance.maltose"
+
+[[bindings]]
+namespace = "ferm1"
+key = "starch"
+record = "polymer.starch"

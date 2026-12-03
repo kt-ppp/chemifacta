@@ -12,6 +12,7 @@ pub mod coal_gas;
 pub mod coke_oven;
 pub mod dyeing;
 pub mod electro;
+pub mod fermentation;
 pub mod fertilizer;
 pub mod glass;
 pub mod high_pressure;
@@ -142,6 +143,8 @@ pub struct Lab {
     resin_mode: bool,
     /// POLY1d cellulose bench (pulping, CS2, viscose and cuprammonium rayon).
     cellulose_mode: bool,
+    /// FERM1 sugar, starch and fermentation bench.
+    ferm_mode: bool,
     equilibrium_settings: std::collections::BTreeMap<String, EquilibriumSettings>,
     chemistry: Chemistry,
     initial: Bench,
@@ -226,6 +229,7 @@ impl Lab {
             rubber_mode: false,
             resin_mode: false,
             cellulose_mode: false,
+            ferm_mode: false,
             formation_offset_j: 0.0,
             equilibrium_settings: Default::default(),
             seed,
@@ -414,6 +418,12 @@ impl Lab {
                     *expected.elements_mol.entry(element.clone()).or_default() += n;
                 }
             }
+            // FERM1 water, acid, chalk and air fed to a juice, mash or vinegar.
+            if let Warning::Ferm(e) = warning {
+                for (element, n) in e.atmosphere_exchange() {
+                    *expected.elements_mol.entry(element.clone()).or_default() += n;
+                }
+            }
             // PET1c samples brought in, still and retort gas and burnt oil.
             if let Warning::Petroleum(e) = warning {
                 for (element, n) in e.atmosphere_exchange() {
@@ -476,7 +486,14 @@ impl Lab {
     fn for_record(record: &ExperimentRecord) -> Result<Self, LabError> {
         // MET1c: the metallurgy bench too (as `replay`), so research work can
         // replay a prefix of its record.
-        let mut lab = if record.manifest.models.iter().any(|x| x == resin::MODEL_TAG) {
+        let mut lab = if record
+            .manifest
+            .models
+            .iter()
+            .any(|x| x == fermentation::MODEL_TAG)
+        {
+            Self::new_ferm(record.initial.clone(), record.seed)?
+        } else if record.manifest.models.iter().any(|x| x == resin::MODEL_TAG) {
             Self::new_resin(record.initial.clone(), record.seed)?
         } else if record
             .manifest
@@ -615,7 +632,14 @@ impl Lab {
     }
 
     pub fn replay(record: &ExperimentRecord) -> Result<Self, LabError> {
-        let mut lab = if record.manifest.models.iter().any(|x| x == resin::MODEL_TAG) {
+        let mut lab = if record
+            .manifest
+            .models
+            .iter()
+            .any(|x| x == fermentation::MODEL_TAG)
+        {
+            Self::new_ferm(record.initial.clone(), record.seed)?
+        } else if record.manifest.models.iter().any(|x| x == resin::MODEL_TAG) {
             Self::new_resin(record.initial.clone(), record.seed)?
         } else if record
             .manifest
@@ -848,6 +872,11 @@ impl Lab {
                         }
                     }
                     if let Warning::Cellulose(e) = w {
+                        for (element, n) in e.atmosphere_exchange() {
+                            *expected.elements_mol.entry(element.clone()).or_default() += n;
+                        }
+                    }
+                    if let Warning::Ferm(e) = w {
                         for (element, n) in e.atmosphere_exchange() {
                             *expected.elements_mol.entry(element.clone()).or_default() += n;
                         }
@@ -2048,6 +2077,16 @@ impl Lab {
             | Operation::MeasureCellulose { .. }
             | Operation::TestCelluloseIdentification { .. }
             | Operation::ObserveCellulose { .. } => self.apply_cellulose(b, op, r, rng)?,
+            Operation::PourFerm { .. }
+            | Operation::WeighFerm { .. }
+            | Operation::PressJuiceFerm { .. }
+            | Operation::MashMaltFerm { .. }
+            | Operation::CookAcidFerm { .. }
+            | Operation::FermentAlcoholFerm { .. }
+            | Operation::FermentAceticFerm { .. }
+            | Operation::StripBeerFerm { .. }
+            | Operation::TestFerm { .. }
+            | Operation::ObserveFerm { .. } => self.apply_ferm(b, op, r, rng)?,
             Operation::ConfigureEquilibrium { vessel, settings } => {
                 if !self.brine_mode {
                     return Err(LabError::Invalid(
