@@ -127,9 +127,9 @@ pub fn instrument_facts(id: &str) -> Option<InstrumentFacts> {
     use Technique as T;
     use chemifacta_lab::{
         ammonia_recovery as ammonia, cellulose, chlor_alkali as salt, coal_gas,
-        copper_refining as copper, copper_wet as wet, fermentation as ferm, fertilizer,
-        high_pressure as hp, metallurgy, nitric, organic, preheater, resin, rubber, soap,
-        sulfuric_acid as acid,
+        copper_fire as fire, copper_refining as copper, copper_wet as wet, fermentation as ferm,
+        fertilizer, high_pressure as hp, metallurgy, nitric, organic, preheater, resin, rubber,
+        soap, sulfuric_acid as acid,
     };
     let mass = || physical("mass", T::Balance);
     let temperature = || physical("temperature", T::Thermometer);
@@ -347,6 +347,18 @@ pub fn instrument_facts(id: &str) -> Option<InstrumentFacts> {
         wet::SOLID_IRON => named("wet_solid_iron_fraction", T::ConcentrationMeter, &[]),
         wet::SOLID_CHLORINE => named("wet_solid_chlorine_fraction", T::ConcentrationMeter, &[]),
         wet::SOLID_SILICON => named("wet_solid_silicon_fraction", T::ConcentrationMeter, &[]),
+        // MET2b: the fire-refining bench's analyses of a sample, read as calibrated
+        // concentration instruments [simplification: no blank tests yet].
+        fire::SAMPLE_COPPER => named("fire_sample_copper_fraction", T::ConcentrationMeter, &[]),
+        fire::SAMPLE_IRON => named("fire_sample_iron_fraction", T::ConcentrationMeter, &[]),
+        fire::SAMPLE_NICKEL => named("fire_sample_nickel_fraction", T::ConcentrationMeter, &[]),
+        fire::SAMPLE_LEAD => named("fire_sample_lead_fraction", T::ConcentrationMeter, &[]),
+        fire::SAMPLE_ARSENIC => named("fire_sample_arsenic_fraction", T::ConcentrationMeter, &[]),
+        fire::SAMPLE_ANTIMONY => named("fire_sample_antimony_fraction", T::ConcentrationMeter, &[]),
+        fire::SAMPLE_SILVER => named("fire_sample_silver_fraction", T::ConcentrationMeter, &[]),
+        fire::SAMPLE_GOLD => named("fire_sample_gold_fraction", T::ConcentrationMeter, &[]),
+        fire::SAMPLE_SILICON => named("fire_sample_silicon_fraction", T::ConcentrationMeter, &[]),
+        fire::SAMPLE_OXYGEN => named("fire_sample_oxygen_fraction", T::ConcentrationMeter, &[]),
         salt::NAOH_FRACTION => named(
             "sodium_hydroxide_fraction",
             T::Titrimetry,

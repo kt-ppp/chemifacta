@@ -16,7 +16,7 @@ use super::{Result, error, materials, time};
 use crate::require;
 
 /// Panels whose sessions can be deferred (their export JSON is opaque here).
-pub const PANELS: [&str; 23] = [
+pub const PANELS: [&str; 24] = [
     "recovery",
     "preheater",
     "sulfuric",
@@ -29,6 +29,7 @@ pub const PANELS: [&str; 23] = [
     "chlor-alkali",
     "copper-refining",
     "copper-wet",
+    "copper-fire",
     "dyeing",
     "high-pressure",
     "rubber",
@@ -302,6 +303,9 @@ pub(super) fn record_method(panel: &str, ops: &[&Operation], details: &[String])
     if panel == "copper-wet" {
         return copper_wet_method(ops);
     }
+    if panel == "copper-fire" {
+        return copper_fire_method(ops);
+    }
     if panel == "high-pressure" {
         return high_pressure_method(ops, details);
     }
@@ -547,6 +551,19 @@ fn copper_wet_method(ops: &[&Operation]) -> Option<String> {
         Operation::RunWetCopperTank { .. } => Some(saved::WET_COPPER_RUN.to_owned()),
         Operation::AssayWetCopperLiquor { .. } => Some(saved::WET_COPPER_LIQUOR_ASSAY.to_owned()),
         Operation::AssayWetCopperSolid { .. } => Some(saved::WET_COPPER_SOLID_ASSAY.to_owned()),
+        _ => None,
+    })
+}
+
+/// MET2b: the stored method of a fire-refining record: its first blow, poling
+/// or sample analysis; `None` (the work's name) for charging, adding, skimming,
+/// sampling, casting, weighing or looking only.
+fn copper_fire_method(ops: &[&Operation]) -> Option<String> {
+    use crate::saved;
+    ops.iter().find_map(|op| match op {
+        Operation::BlowCopperHearth { .. } => Some(saved::COPPER_FIRE_BLOW.to_owned()),
+        Operation::PoleCopperHearth { .. } => Some(saved::COPPER_FIRE_POLE.to_owned()),
+        Operation::AssayCopperSample { .. } => Some(saved::COPPER_FIRE_SAMPLE_ASSAY.to_owned()),
         _ => None,
     })
 }

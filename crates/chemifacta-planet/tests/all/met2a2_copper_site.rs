@@ -2,7 +2,7 @@
 //! unestimated without a pig iron market; with it, every estimate is the sum
 //! of its costs, the list is cheapest first, the acid-to-iron ratio is the
 //! chemistry's, and the note is the coordinator's wording.
-use chemifacta_economy::{Economy, LedgerCategory};
+use chemifacta_economy::{Economy, LedgerCategory, regional::works::wet_copper_reference};
 use chemifacta_industry::scenario::fully_surveyed_knowledge;
 use chemifacta_planet::*;
 
@@ -78,14 +78,42 @@ fn every_estimate_adds_up_and_the_list_is_cheapest_first() {
         }
         assert!(estimate.cement_t_per_day > 0.0);
         // 0.75 mol H2SO4 and 1 mol Fe per mol Cu, both with the excess 1.2:
-        // acid per kg of iron = 0.75 * 98.079 / 55.845.
+        // acid per kg of iron = 0.75 * 98.079 / 55.845, per kg of the reference pig iron
+        // (96 % iron) that much less.
         let ratio = estimate.acid_kg_per_t / estimate.iron_kg_per_t;
-        let expected = 0.75 * 98.079 / 55.845;
+        let expected = 0.75 * 98.079 / 55.845 * 0.96;
         assert!(
             (ratio - expected).abs() < 1e-3,
             "ratio {ratio} vs {expected}"
         );
+        // The acid itself, from the copper in the ore that makes a tonne of cement
+        // copper (the cake's copper share over the recovery): 1.2 x 0.75 x 98.079 /
+        // 63.546 kg of acid per kg of copper in the ore; about 0.84 t per tonne.
+        let cu_in_ore_per_t = 1000.0 * estimate.copper_share / estimate.recovery;
+        let acid = cu_in_ore_per_t * 1.2 * 0.75 * 98.079 / 63.546;
+        assert!(
+            (estimate.acid_kg_per_t - acid).abs() < 1e-3 * acid,
+            "acid {} vs {acid}",
+            estimate.acid_kg_per_t
+        );
+        assert!(
+            estimate.recovery > 0.0 && estimate.recovery <= 1.0,
+            "recovery {}",
+            estimate.recovery
+        );
+        assert!(estimate.copper_share > 0.0 && estimate.copper_share < 1.0);
+        // The ore needed holds that copper (atacamite is 59.5 % copper at most).
+        assert!(estimate.ore_kg_per_t * 0.595 >= cu_in_ore_per_t);
         if last == estimate.total_cost_per_t {
+            eprintln!(
+                "COPPER_SITE recovery {:.4} share {:.4} ore {:.0} kg/t acid {:.0} kg/t iron {:.0} kg/t cement {:.3} t/day",
+                estimate.recovery,
+                estimate.copper_share,
+                estimate.ore_kg_per_t,
+                estimate.acid_kg_per_t,
+                estimate.iron_kg_per_t,
+                estimate.cement_t_per_day
+            );
             eprintln!(
                 "COPPER_SITE best {:.2} silver/t {:?}",
                 estimate.total_cost_per_t, estimate.costs
@@ -93,4 +121,29 @@ fn every_estimate_adds_up_and_the_list_is_cheapest_first() {
         }
     }
     assert!(priced > 0, "no site reaches the surveyed atacamite");
+}
+
+/// The comparison runs the works' own day at the deposit's grade: its recovery and
+/// the cake's copper share are what a works day makes, and they fall as the ore gets
+/// poorer (a fixed reference day priced every ore as the rich one).
+#[test]
+fn the_comparison_runs_the_works_day_at_the_deposits_grade() {
+    let rich = wet_copper_reference(0.149).unwrap();
+    let poor = wet_copper_reference(0.025).unwrap();
+    // The reference day of the economy test (10 kg of ore holding 1.488 kg copper).
+    assert!((rich.recovery - 0.826).abs() < 0.01, "{rich:?}");
+    assert!((rich.copper_share - 0.4975).abs() < 0.01, "{rich:?}");
+    assert!(poor.recovery < rich.recovery && poor.copper_share < rich.copper_share);
+    // 1.2 x 0.75 x 98.079 / 63.546 kg of acid and 1.2 x 55.845 / 63.546 / 0.96 kg of pig
+    // iron per kg of copper in the ore.
+    for r in [rich, poor] {
+        assert!(
+            (r.acid_kg_per_kg_cu - 1.2 * 0.75 * 98.079 / 63.546).abs() < 2e-3,
+            "{r:?}"
+        );
+        assert!(
+            (r.pig_iron_kg_per_kg_cu - 1.2 * 55.845 / 63.546 / 0.96).abs() < 2e-3,
+            "{r:?}"
+        );
+    }
 }

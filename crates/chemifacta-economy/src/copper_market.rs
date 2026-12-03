@@ -1,6 +1,7 @@
-//! MET2a-2: cement copper sold to an outside refiner. A flat reference price
-//! that falls linearly with the day's sales up to a daily cap; no population
-//! demand. A lot is paid the integral of the price over the lot, so selling it
+//! MET2a-2: cement copper sold to an outside refiner. A reference price per kg
+//! of a cement copper of the reference copper share, paid in proportion to the
+//! copper the lot holds (a wetter or poorer cake is paid less per kg); it falls
+//! linearly with the day's sales up to a daily cap; no population demand. A lot is paid the integral of the price over the lot, so selling it
 //! in parts gives the same money (the same rule as the pig iron lot).
 //! Settings: data/economy/cement-copper.toml (all [推算] / [暫定]).
 use serde::{Deserialize, Serialize};
@@ -12,9 +13,19 @@ pub const COMPONENT: &str = "cement_copper";
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CopperSaleSettings {
+    /// Silver per kg of a cement copper holding `reference_copper_fraction` copper.
     pub reference_price_per_kg: f64,
     pub daily_cap_kg: f64,
     pub slope: f64,
+    /// The copper share (by mass) the reference price is for [推算]. A command
+    /// recorded before this field existed replays with the default.
+    #[serde(default = "default_reference_copper_fraction")]
+    pub reference_copper_fraction: f64,
+}
+
+/// The cement copper's copper share the first version of the price assumed.
+fn default_reference_copper_fraction() -> f64 {
+    0.75
 }
 
 #[derive(Deserialize)]
@@ -24,6 +35,7 @@ struct SettingsFile {
     reference_price_per_kg: f64,
     daily_cap_kg: f64,
     slope: f64,
+    reference_copper_fraction: f64,
 }
 
 impl CopperSaleSettings {
@@ -36,6 +48,7 @@ impl CopperSaleSettings {
             reference_price_per_kg: file.reference_price_per_kg,
             daily_cap_kg: file.daily_cap_kg,
             slope: file.slope,
+            reference_copper_fraction: file.reference_copper_fraction,
         };
         settings.validate()?;
         Ok(settings)
@@ -48,7 +61,9 @@ impl CopperSaleSettings {
                 && self.daily_cap_kg.is_finite()
                 && (1.0..=1.0e9).contains(&self.daily_cap_kg)
                 && self.slope.is_finite()
-                && (0.0..1.0).contains(&self.slope),
+                && (0.0..1.0).contains(&self.slope)
+                && self.reference_copper_fraction.is_finite()
+                && (0.1..=1.0).contains(&self.reference_copper_fraction),
             "invalid cement copper sale settings",
         )
     }
@@ -82,15 +97,23 @@ pub(crate) fn room_kg(data: &SaveData, settings: &CopperSaleSettings) -> f64 {
     (settings.daily_cap_kg - sold_today(data)).max(0.0)
 }
 
-/// (P0, the lot's mean coefficient) of selling `kg` today: the price at the
-/// middle of the lot, P0 (1 - slope (q + kg/2) / cap), is exact for a linear
-/// price.
+/// (the lot's price per kg, the lot's mean coefficient) of selling `kg` of a
+/// cement copper holding `copper_fraction` copper today. The price per kg is
+/// the reference price in proportion to the copper share
+/// (`P0 * copper_fraction / reference_copper_fraction`: the refiner pays for the
+/// copper in the lot); the coefficient at the middle of the lot,
+/// `1 - slope (q + kg/2) / cap`, is exact for a linear price.
 pub(crate) fn quote(
     data: &SaveData,
     settings: &CopperSaleSettings,
     kg: f64,
+    copper_fraction: f64,
 ) -> Result<(f64, f64), EconomyError> {
     require(kg.is_finite() && kg > 0.0, "invalid cement copper quantity")?;
+    require(
+        copper_fraction.is_finite() && copper_fraction > 0.0 && copper_fraction <= 1.0,
+        "invalid cement copper share",
+    )?;
     let q0 = sold_today(data);
     require(
         q0 + kg <= settings.daily_cap_kg * (1.0 + 1e-12),
@@ -98,7 +121,7 @@ pub(crate) fn quote(
     )?;
     let mid = q0 + kg / 2.0;
     Ok((
-        settings.reference_price_per_kg,
+        settings.reference_price_per_kg * copper_fraction / settings.reference_copper_fraction,
         1.0 - settings.slope * mid / settings.daily_cap_kg,
     ))
 }
