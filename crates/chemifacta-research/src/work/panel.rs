@@ -16,7 +16,7 @@ use super::{Result, error, materials, time};
 use crate::require;
 
 /// Panels whose sessions can be deferred (their export JSON is opaque here).
-pub const PANELS: [&str; 21] = [
+pub const PANELS: [&str; 22] = [
     "recovery",
     "preheater",
     "sulfuric",
@@ -28,6 +28,7 @@ pub const PANELS: [&str; 21] = [
     "organic",
     "chlor-alkali",
     "copper-refining",
+    "copper-wet",
     "dyeing",
     "high-pressure",
     "rubber",
@@ -297,6 +298,9 @@ pub(super) fn record_method(panel: &str, ops: &[&Operation], details: &[String])
     if panel == "copper-refining" {
         return copper_refining_method(ops);
     }
+    if panel == "copper-wet" {
+        return copper_wet_method(ops);
+    }
     if panel == "high-pressure" {
         return high_pressure_method(ops, details);
     }
@@ -526,6 +530,19 @@ fn copper_refining_method(ops: &[&Operation]) -> Option<String> {
         Operation::RunRefiningCell { .. } => Some(saved::COPPER_REFINING.to_owned()),
         Operation::AssayRefiningBath { .. } => Some(saved::COPPER_BATH_ASSAY.to_owned()),
         Operation::AssayRefiningSolid { .. } => Some(saved::COPPER_SOLID_ASSAY.to_owned()),
+        _ => None,
+    })
+}
+
+/// MET2a: the stored method of a wet copper record: its first run, liquor
+/// analysis or solid analysis; `None` (the work's name) for charging, adding,
+/// separating, weighing or looking only.
+fn copper_wet_method(ops: &[&Operation]) -> Option<String> {
+    use crate::saved;
+    ops.iter().find_map(|op| match op {
+        Operation::RunWetCopperTank { .. } => Some(saved::WET_COPPER_RUN.to_owned()),
+        Operation::AssayWetCopperLiquor { .. } => Some(saved::WET_COPPER_LIQUOR_ASSAY.to_owned()),
+        Operation::AssayWetCopperSolid { .. } => Some(saved::WET_COPPER_SOLID_ASSAY.to_owned()),
         _ => None,
     })
 }

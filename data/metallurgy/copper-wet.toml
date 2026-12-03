@@ -1,0 +1,129 @@
+# MET2a provisional settings of the wet copper tank (2026-12-04): acid leaching of atacamite
+# Cu2(OH)3Cl and cementation of copper on iron. Nothing here is a measured property of the
+# model: no licensed measurement of the leaching or cementation rate was available
+# (docs/process/MET2.md, chapter 1), so every rate constant is [provisional] and is chosen only so
+# that the order of magnitude of the time scales is that of the sources (agitation leaching 2-5 h,
+# US EPA TRD Vol.4 p.1-69; ground ore 90 % below 75 um). The stoichiometry is exact; the
+# 298.15 K enthalpies of the iron ions are USGS B2131 (data/ledger/met2a.toml). Rates are
+# "k * area * concentration" with an Arrhenius factor about 298.15 K. Atacamite has no
+# thermodynamic data in NBS TN 270-4 (checked, pp.13-15) or the ledger, so no heat of leaching
+# is modelled [unconfirmed].
+schema_version = 1
+classification = "provisional"
+
+[validity]
+# Temperature range of the tank [provisional], K: 10-95 C.
+minimum_k = 283.15
+maximum_k = 368.15
+# One substep of the integration: at most max_substep_s, at least min_substep_s, and short
+# enough that no reactant changes by more than step_fraction in a substep [provisional].
+max_substep_s = 120.0
+min_substep_s = 0.5
+step_fraction = 0.05
+# The speciation (volume, free H+) is solved again when a major species changed by this share.
+respeciate_share = 0.01
+# Longest single run [provisional]: 3 days, s.
+max_run_s = 259200.0
+# Largest charge of the tank, kg of solids and liquor together [provisional].
+max_tank_kg = 20.0
+# Densities used for the specific surface of grains and pieces (sphere or plate) [provisional].
+atacamite_density_kg_per_m3 = 3760.0
+iron_density_kg_per_m3 = 7870.0
+copper_density_kg_per_m3 = 8960.0
+
+[grind]
+# Diameters of atacamite grains by the grinding of an ore lot [provisional]: the ground ore is
+# 90 % below 75 um (US EPA TRD Vol.4 p.1-69, agitation leaching), the others are rough sizes.
+lump_diameter_m = 0.02
+crushed_diameter_m = 0.002
+ground_diameter_m = 0.000075
+
+[iron]
+# Forms of scrap iron [provisional]: lump = 50 mm pig iron block (sphere), sheet = 1 mm thick
+# scrap (plate, both faces), powder = 100 um grains (sphere).
+lump_diameter_m = 0.05
+sheet_thickness_m = 0.001
+powder_diameter_m = 0.0001
+# Share of the coarse iron that has flaked off as fines when the solids are taken out [provisional].
+coarse_fines_share = 0.03
+
+[cement_copper]
+# Grain size of precipitated copper, which sets its area for re-dissolution [provisional].
+diameter_m = 0.00002
+
+[leach]
+# dn(atacamite)/dt = k * f(T) * A * c_H (mol/s), c_H the free hydrogen ion, mol/m3 [provisional].
+rate_m_per_s = 1.0e-7
+activation_kj_per_mol = 40.0
+
+[cementation]
+# Mass-transfer-like constants k, m/s, of the reactions at the iron surface, and the activation
+# energies [provisional]. Cu2+ + Fe, H+ + Fe, Fe3+ + Fe, O2 + Fe.
+cu2_rate_m_per_s = 5.0e-5
+cu2_activation_kj_per_mol = 20.0
+acid_rate_m_per_s = 5.0e-9
+acid_activation_kj_per_mol = 40.0
+ferric_rate_m_per_s = 3.0e-5
+ferric_activation_kj_per_mol = 20.0
+oxygen_rate_m_per_s = 3.0e-5
+oxygen_activation_kj_per_mol = 20.0
+# Dissolved oxygen of an aerated, open tank at 298.15 K, mol/m3 (air-saturated fresh water,
+# about 8 mg/L) [provisional; not corrected for salt or temperature].
+dissolved_oxygen_mol_per_m3 = 0.26
+# Air oxidation of Fe2+ to Fe3+ in an aerated acid liquor, first order, 1/s [provisional]
+# (slow without bacteria).
+ferrous_oxidation_per_s = 2.0e-9
+ferrous_oxidation_activation_kj_per_mol = 60.0
+# Re-dissolution of precipitated copper by Fe3+ and by oxygen with acid, m/s [provisional].
+copper_ferric_rate_m_per_s = 1.0e-6
+copper_oxygen_rate_m_per_s = 1.0e-6
+copper_activation_kj_per_mol = 30.0
+
+[separation]
+# Liquor kept by the wet solids when they are filtered off, kg per kg of solids [provisional].
+retained_liquor_kg_per_kg = 0.4
+# Most of the liquor the cake may keep, share of the tank's liquor.
+retained_liquor_maximum_share = 0.9
+
+[bench]
+# The bench tank [provisional]: a stirred open vessel, charge limited by max_tank_kg.
+# Stocks, kg. The ore of the deposit is atacamite (1.5-3.5 % of the ore, MET2.md 3) in quartz;
+# the hand-picked sample is a richer piece [provisional].
+water_kg = 8.0
+oil_of_vitriol_kg = 0.8
+ore_as_dug_crushed_kg = 3.0
+ore_as_dug_ground_kg = 3.0
+ore_picked_ground_kg = 1.0
+iron_sheet_kg = 1.0
+iron_lump_kg = 1.0
+iron_powder_kg = 0.3
+# Mass fraction of atacamite of the ore stocks [provisional].
+ore_as_dug_atacamite_fraction = 0.025
+ore_picked_atacamite_fraction = 0.30
+# Oil of vitriol, 66 deg Be: 93.2 % H2SO4 by mass.
+oil_of_vitriol_h2so4_mass_fraction = 0.932
+
+[assay]
+# Resolution and random half width of each analysis [provisional; wet methods of the time].
+# Liquor analyses, kg/m3 (= g/L); solid analyses, mass fractions.
+liquor_resolution = 0.01
+liquor_half_width_copper = 0.3
+liquor_half_width_acid = 0.5
+liquor_half_width_iron = 0.1
+liquor_half_width_chloride = 0.05
+solid_resolution = 1.0e-6
+solid_half_width_copper = 5.0e-4
+solid_half_width_iron = 5.0e-4
+solid_half_width_chlorine = 3.0e-4
+solid_half_width_silicon = 5.0e-4
+minimum_sample_kg = 0.001
+maximum_sample_kg = 0.2
+
+[timing]
+# RT1 durations of the bench operations [provisional], s.
+charge_s = 900.0
+add_s = 300.0
+heat_s = 1800.0
+separate_s = 2700.0
+assay_liquor_s = 1800.0
+assay_solid_s = 7200.0

@@ -329,6 +329,8 @@ fn cell_kind(slot: &ElectroCellSlot) -> &'static str {
         ElectroCellSlot::Diaphragm(_) => "diaphragm",
         // The ELEC3b refining cell is not part of this panel's bench either.
         ElectroCellSlot::Refining(_) => "refining",
+        // The MET2a wet copper tank is not part of this panel's bench either.
+        ElectroCellSlot::WetCopper(_) => "wet-copper",
     }
 }
 
@@ -813,6 +815,10 @@ fn slice_readings(slice: &[RecordedStep], lab: &Lab) -> Value {
                             ElectroObservation::RefiningCell(c) => json!({"refining_cell": c}),
                             ElectroObservation::RefiningLot(l) => json!({"refining_lot": l}),
                             ElectroObservation::RefiningEvent(e) => json!({"refining_event": e}),
+                            // The MET2a wet copper tank is not part of this panel.
+                            ElectroObservation::WetCopperTank(c) => json!({"wet_copper_tank": c}),
+                            ElectroObservation::WetCopperLot(l) => json!({"wet_copper_lot": l}),
+                            ElectroObservation::WetCopperEvent(e) => json!({"wet_copper_event": e}),
                         };
                         let material = lab.state().lots.get(target).map(|l| l.material.clone());
                         seen.push(json!({"key": key, "target": target, "material": material, "view": view}));

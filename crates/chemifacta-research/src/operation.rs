@@ -686,6 +686,37 @@ pub enum PlayerOperation {
         lot: String,
         sample_kg: f64,
     },
+    /// MET2a: the wet copper tank (SI units, as the laboratory operations).
+    ChargeWetCopperTank {
+        tank: String,
+        solids: Vec<(String, f64)>,
+        liquids: Vec<(String, f64)>,
+    },
+    AddToWetCopperTank {
+        tank: String,
+        stock: String,
+        kg: f64,
+    },
+    RunWetCopperTank {
+        tank: String,
+        duration_s: f64,
+        temperature_k: f64,
+        aerated: bool,
+    },
+    SeparateWetCopperTank {
+        tank: String,
+        liquor_into: String,
+        solids_into: String,
+        iron_into: Option<String>,
+    },
+    AssayWetCopperLiquor {
+        lot: String,
+        sample_kg: f64,
+    },
+    AssayWetCopperSolid {
+        lot: String,
+        sample_kg: f64,
+    },
     /// HP1c: the high-pressure bench (as the laboratory operations).
     HpWashGas {
         gas: String,
@@ -2350,6 +2381,50 @@ impl From<&Operation> for PlayerOperation {
                 sample_kg: *sample_kg,
             },
             Operation::AssayRefiningSolid { lot, sample_kg } => Self::AssayRefiningSolid {
+                lot: lot.clone(),
+                sample_kg: *sample_kg,
+            },
+            Operation::ChargeWetCopperTank {
+                tank,
+                solids,
+                liquids,
+            } => Self::ChargeWetCopperTank {
+                tank: tank.clone(),
+                solids: solids.clone(),
+                liquids: liquids.clone(),
+            },
+            Operation::AddToWetCopperTank { tank, stock, kg } => Self::AddToWetCopperTank {
+                tank: tank.clone(),
+                stock: stock.clone(),
+                kg: *kg,
+            },
+            Operation::RunWetCopperTank {
+                tank,
+                duration_s,
+                temperature_k,
+                aerated,
+            } => Self::RunWetCopperTank {
+                tank: tank.clone(),
+                duration_s: *duration_s,
+                temperature_k: *temperature_k,
+                aerated: *aerated,
+            },
+            Operation::SeparateWetCopperTank {
+                tank,
+                liquor_into,
+                solids_into,
+                iron_into,
+            } => Self::SeparateWetCopperTank {
+                tank: tank.clone(),
+                liquor_into: liquor_into.clone(),
+                solids_into: solids_into.clone(),
+                iron_into: iron_into.clone(),
+            },
+            Operation::AssayWetCopperLiquor { lot, sample_kg } => Self::AssayWetCopperLiquor {
+                lot: lot.clone(),
+                sample_kg: *sample_kg,
+            },
+            Operation::AssayWetCopperSolid { lot, sample_kg } => Self::AssayWetCopperSolid {
                 lot: lot.clone(),
                 sample_kg: *sample_kg,
             },
@@ -4424,6 +4499,50 @@ impl PlayerOperation {
                 sample_kg: *sample_kg,
             },
             Self::AssayRefiningSolid { lot, sample_kg } => Operation::AssayRefiningSolid {
+                lot: lot.clone(),
+                sample_kg: *sample_kg,
+            },
+            Self::ChargeWetCopperTank {
+                tank,
+                solids,
+                liquids,
+            } => Operation::ChargeWetCopperTank {
+                tank: tank.clone(),
+                solids: solids.clone(),
+                liquids: liquids.clone(),
+            },
+            Self::AddToWetCopperTank { tank, stock, kg } => Operation::AddToWetCopperTank {
+                tank: tank.clone(),
+                stock: stock.clone(),
+                kg: *kg,
+            },
+            Self::RunWetCopperTank {
+                tank,
+                duration_s,
+                temperature_k,
+                aerated,
+            } => Operation::RunWetCopperTank {
+                tank: tank.clone(),
+                duration_s: *duration_s,
+                temperature_k: *temperature_k,
+                aerated: *aerated,
+            },
+            Self::SeparateWetCopperTank {
+                tank,
+                liquor_into,
+                solids_into,
+                iron_into,
+            } => Operation::SeparateWetCopperTank {
+                tank: tank.clone(),
+                liquor_into: liquor_into.clone(),
+                solids_into: solids_into.clone(),
+                iron_into: iron_into.clone(),
+            },
+            Self::AssayWetCopperLiquor { lot, sample_kg } => Operation::AssayWetCopperLiquor {
+                lot: lot.clone(),
+                sample_kg: *sample_kg,
+            },
+            Self::AssayWetCopperSolid { lot, sample_kg } => Operation::AssayWetCopperSolid {
                 lot: lot.clone(),
                 sample_kg: *sample_kg,
             },

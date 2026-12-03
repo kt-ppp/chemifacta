@@ -83,6 +83,8 @@ pub enum ElectroCellSlot {
     Diaphragm(Box<DiaphragmCell>),
     /// ELEC3b: the copper refining cell.
     Refining(Box<RefiningCell>),
+    /// MET2a: the wet copper tank.
+    WetCopper(Box<chemifacta_core::copper_wet::WetTank>),
 }
 
 impl ElectroCellSlot {
@@ -93,6 +95,7 @@ impl ElectroCellSlot {
             Self::Electrolysis(c) => vec![&c.anode, &c.cathode, &c.bath],
             Self::Diaphragm(c) => return c.element_mol(elements),
             Self::Refining(c) => return c.element_mol(elements),
+            Self::WetCopper(c) => return c.element_mol(elements),
         };
         for lot in lots {
             for (k, v) in lot.element_mol(elements)? {
@@ -113,6 +116,7 @@ impl ElectroCellSlot {
                 + c.bath.charge(elements)?),
             Self::Diaphragm(c) => c.charge(elements),
             Self::Refining(c) => c.charge(elements),
+            Self::WetCopper(c) => c.charge(elements),
         }
     }
 
@@ -131,6 +135,7 @@ impl ElectroCellSlot {
             }
             Self::Diaphragm(c) => c.validate(elements)?,
             Self::Refining(c) => c.validate(elements)?,
+            Self::WetCopper(c) => c.validate(elements)?,
         }
         Ok(())
     }
@@ -151,6 +156,11 @@ pub enum ElectroObservation {
     RefiningCell(RefiningCellView),
     RefiningLot(RefiningLotView),
     RefiningEvent(crate::copper_refining::RefiningEvent),
+    /// MET2a: the wet copper tank, a lot of its materials, or something seen
+    /// while working with it.
+    WetCopperTank(chemifacta_core::copper_wet::WetTankView),
+    WetCopperLot(chemifacta_core::copper_wet::WetLotView),
+    WetCopperEvent(crate::copper_wet::WetCopperEvent),
 }
 
 /// Backend evaluation truth (redacted from `StepResult::player_view`).
@@ -214,6 +224,8 @@ pub enum ElectroEvaluation {
     ChlorAlkali(Box<crate::chlor_alkali::ChlorAlkaliEvaluation>),
     /// ELEC3b refining cell and its analyses.
     CopperRefining(Box<crate::copper_refining::RefiningEvaluation>),
+    /// MET2a wet copper tank and its analyses.
+    WetCopper(Box<crate::copper_wet::WetCopperEvaluation>),
 }
 
 impl ElectroEvaluation {
@@ -229,6 +241,7 @@ impl ElectroEvaluation {
             } => atmosphere_exchange_mol.clone(),
             Self::ChlorAlkali(e) => e.atmosphere_exchange(),
             Self::CopperRefining(e) => e.atmosphere_exchange(),
+            Self::WetCopper(e) => e.atmosphere_exchange(),
             _ => BTreeMap::new(),
         }
     }
@@ -467,7 +480,8 @@ fn remove_and_build_bank(
                 ElectroCellSlot::Daniell(c) => row.push((**c).clone()),
                 ElectroCellSlot::Electrolysis(_)
                 | ElectroCellSlot::Diaphragm(_)
-                | ElectroCellSlot::Refining(_) => {
+                | ElectroCellSlot::Refining(_)
+                | ElectroCellSlot::WetCopper(_) => {
                     return Err(LabError::Invalid(format!(
                         "cell {id} is an electrolysis cell, not a Daniell battery cell"
                     )));
@@ -844,7 +858,8 @@ impl Lab {
             ElectroCellSlot::Electrolysis(c) => (**c).clone(),
             ElectroCellSlot::Daniell(_)
             | ElectroCellSlot::Diaphragm(_)
-            | ElectroCellSlot::Refining(_) => {
+            | ElectroCellSlot::Refining(_)
+            | ElectroCellSlot::WetCopper(_) => {
                 return Err(LabError::Invalid(
                     "target electrolysis container must be an electrolysis cell".into(),
                 ));
@@ -945,7 +960,8 @@ impl Lab {
             ElectroCellSlot::Electrolysis(c) => (**c).clone(),
             ElectroCellSlot::Daniell(_)
             | ElectroCellSlot::Diaphragm(_)
-            | ElectroCellSlot::Refining(_) => {
+            | ElectroCellSlot::Refining(_)
+            | ElectroCellSlot::WetCopper(_) => {
                 return Err(LabError::Invalid(
                     "target electrolysis container must be an electrolysis cell".into(),
                 ));
@@ -1055,6 +1071,11 @@ impl Lab {
                     ElectrodeSide::Anode => anode,
                     ElectrodeSide::Cathode => cathode,
                 }
+            }
+            ElectroCellSlot::WetCopper(_) => {
+                return Err(LabError::Invalid(
+                    "a wet copper tank has no electrodes to weigh".into(),
+                ));
             }
         };
         let mass_kg = lot.mass_kg(elements).map_err(core)?;
@@ -1183,6 +1204,11 @@ impl Lab {
                 b.lots.insert(anolyte_out.into(), anolyte);
                 b.lots.insert(c_out.into(), catholyte);
             }
+            ElectroCellSlot::WetCopper(_) => {
+                return Err(LabError::Invalid(
+                    "a wet copper tank is emptied with SeparateWetCopperTank".into(),
+                ));
+            }
             ElectroCellSlot::Refining(c) => {
                 let slime_out = catholyte_out.ok_or_else(|| {
                     LabError::Invalid(
@@ -1230,6 +1256,9 @@ impl Lab {
                 ElectroCellSlot::Diaphragm(c) => {
                     ElectroObservation::DiaphragmCell(salt_view::view_cell(c))
                 }
+                ElectroCellSlot::WetCopper(c) => ElectroObservation::WetCopperTank(
+                    chemifacta_core::copper_wet::view::view_tank(c, elements).map_err(core)?,
+                ),
                 ElectroCellSlot::Refining(c) => ElectroObservation::RefiningCell(
                     chemifacta_core::electro::copper_refining::view::view_cell(c, elements)
                         .map_err(core)?,
@@ -1243,7 +1272,12 @@ impl Lab {
                         .map_err(core)?
                     {
                         Some(seen) => ElectroObservation::RefiningLot(seen),
-                        None => ElectroObservation::Lot(view_lot(lot, elements).map_err(core)?),
+                        None => match chemifacta_core::copper_wet::view::view_lot(lot, elements)
+                            .map_err(core)?
+                        {
+                            Some(seen) => ElectroObservation::WetCopperLot(seen),
+                            None => ElectroObservation::Lot(view_lot(lot, elements).map_err(core)?),
+                        },
                     }
                 }
             }
