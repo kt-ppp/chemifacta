@@ -1,0 +1,125 @@
+# FERM1-2 (docs/process/FERM1.md, docs/design/ferm1-fermentation.md): the
+# sizes, crews, construction costs and process water of the three
+# fermentation works, the merchants' chalk, and the regional supply of the
+# three crops. Every figure is [provisional] unless a comment names its source.
+schema_version = 1
+classification = "provisional"
+
+# Sizes are in grams of the main feed a day: the crop of the pre-treatment
+# works, the grain, dried starch or syrup of the distillery, the spirit of
+# the vinegar works. Construction cost: Wiley 1910 pp. 62-64 and the Census
+# of 1900 (alcohol distilleries, starch works, vinegar works) at 50 silver
+# a dollar [derived; FERM1.md 2.3]: about 60,000 silver per (t of feed / day)
+# for the distillery and the pre-treatment works, 40,000 for the vinegar works.
+[starch_sugar_works]
+min_grams_per_day = 500_000
+max_grams_per_day = 200_000_000
+default_grams_per_day = 10_000_000
+min_crew = 2
+t_per_person_day = 3.0
+construction_silver_per_t_per_day = 60_000
+water_kg_per_kg = 4.0
+
+[alcohol_distillery]
+min_grams_per_day = 500_000
+max_grams_per_day = 100_000_000
+default_grams_per_day = 20_000_000
+min_crew = 2
+t_per_person_day = 4.0
+construction_silver_per_t_per_day = 60_000
+water_kg_per_kg = 12.0
+
+[vinegar_works]
+min_grams_per_day = 100_000
+max_grams_per_day = 20_000_000
+default_grams_per_day = 2_000_000
+min_crew = 1
+t_per_person_day = 1.0
+construction_silver_per_t_per_day = 40_000
+water_kg_per_kg = 6.0
+
+# The city merchants' chalk (acid saccharification's neutraliser), silver a kg
+# of CaCO3, with the freight added [provisional: the price of slaked lime of
+# data/economy/resin-works.toml].
+[merchant]
+chalk_silver_per_kg = 0.65
+
+# Regional supply of the three crops (Q1 Option A): the share of a region's
+# harvest that reaches the market for industrial use, kg per person and year,
+# before the climate tier. Prices: FERM1.md 2.3 (Census 1900 and Wiley 1910:
+# starchy grain 2.14-4.53 silver/kg, centre 3.0; potato and sugar beet
+# 0.72-1.07, centre 0.9) [derived]. The climate tiers are [provisional]:
+# grain from semi-arid to humid land (best on the dry sub-humid plains), the
+# sugar root wants water (humid best, almost none in arid regions), the tuber
+# grows over the widest range (Wiley 1910 pp. 25-31; FERM1.md Q1).
+[crop_supply.grain]
+base_price_silver_per_kg = 3.0
+base_cap_kg_per_person_year = 120.0
+[[crop_supply.grain.climate_tiers]]
+climate_zone = "humid"
+cap_multiplier = 1.2
+price_multiplier = 0.9
+[[crop_supply.grain.climate_tiers]]
+climate_zone = "dry_subhumid"
+cap_multiplier = 1.5
+price_multiplier = 0.85
+[[crop_supply.grain.climate_tiers]]
+climate_zone = "semi_arid"
+cap_multiplier = 1.0
+price_multiplier = 1.0
+[[crop_supply.grain.climate_tiers]]
+climate_zone = "arid"
+cap_multiplier = 0.3
+price_multiplier = 1.4
+[[crop_supply.grain.climate_tiers]]
+climate_zone = "hyper_arid"
+cap_multiplier = 0.03
+price_multiplier = 2.0
+
+[crop_supply.root]
+base_price_silver_per_kg = 0.85
+base_cap_kg_per_person_year = 200.0
+[[crop_supply.root.climate_tiers]]
+climate_zone = "humid"
+cap_multiplier = 1.5
+price_multiplier = 0.85
+[[crop_supply.root.climate_tiers]]
+climate_zone = "dry_subhumid"
+cap_multiplier = 1.0
+price_multiplier = 1.0
+[[crop_supply.root.climate_tiers]]
+climate_zone = "semi_arid"
+cap_multiplier = 0.4
+price_multiplier = 1.3
+[[crop_supply.root.climate_tiers]]
+climate_zone = "arid"
+cap_multiplier = 0.1
+price_multiplier = 1.7
+[[crop_supply.root.climate_tiers]]
+climate_zone = "hyper_arid"
+cap_multiplier = 0.01
+price_multiplier = 2.5
+
+[crop_supply.tuber]
+base_price_silver_per_kg = 0.95
+base_cap_kg_per_person_year = 200.0
+[[crop_supply.tuber.climate_tiers]]
+climate_zone = "humid"
+cap_multiplier = 1.3
+price_multiplier = 0.9
+[[crop_supply.tuber.climate_tiers]]
+climate_zone = "dry_subhumid"
+cap_multiplier = 1.2
+price_multiplier = 0.9
+[[crop_supply.tuber.climate_tiers]]
+climate_zone = "semi_arid"
+cap_multiplier = 0.8
+price_multiplier = 1.1
+[[crop_supply.tuber.climate_tiers]]
+climate_zone = "arid"
+cap_multiplier = 0.3
+price_multiplier = 1.5
+[[crop_supply.tuber.climate_tiers]]
+climate_zone = "hyper_arid"
+cap_multiplier = 0.03
+price_multiplier = 2.0

@@ -570,6 +570,8 @@ pub enum IncidentKind {
     Magazine,
     Refinery,
     Mine,
+    /// FERM1-2: a distillery's stock of high-strength ethanol.
+    Distillery,
     Cs2Works,
 }
 
@@ -579,6 +581,7 @@ impl IncidentKind {
             Self::Magazine => "magazine",
             Self::Refinery => "refinery",
             Self::Mine => "mine",
+            Self::Distillery => "distillery",
             Self::Cs2Works => "cs2_works",
         }
     }
@@ -1016,6 +1019,15 @@ impl RegionalIndustry {
                                 naphtha + lamp + off > s.accidents.refinery_reference_stock_kg
                             })
                         }
+                        _ => false,
+                    }
+                } else if let Some(f) = &w.ferm {
+                    match a {
+                        IncidentAdvice::BuildBund => !f.bund,
+                        IncidentAdvice::InstallLightningConductor => !f.lightning_conductor,
+                        IncidentAdvice::ReduceStock => self
+                            .strong_ethanol_kg()
+                            .is_ok_and(|kg| kg > s.accidents.refinery_reference_stock_kg),
                         _ => false,
                     }
                 } else if let Some(cs) = &w.cs2_works {
@@ -1847,6 +1859,138 @@ impl RegionalIndustry {
                 today.push(IncidentRecord {
                     day,
                     kind: IncidentKind::Refinery,
+                    facility_id: id,
+                    mineral: None,
+                    cause,
+                    lost_kg,
+                    damage,
+                    nearby_damaged,
+                    city_compensation_silver,
+                    air_emitted_kg: air_kg,
+                    land_emitted_kg: land_kg,
+                    river_emitted_kg: 0.0,
+                    advice,
+                });
+            } else if let Some(f_state) = w_snapshot.ferm.filter(|f| f.distill.is_some()) {
+                // FERM1-2: the warehouse's high-strength ethanol (above the
+                // strength at which water puts the flame out) is the fire
+                // stock, with the refinery's constants (ACID2e): ethanol
+                // weighs like lamp oil [simplification].
+                let strong_kg = self.strong_ethanol_kg()?;
+                if strong_kg <= 1e-6 {
+                    continue;
+                }
+                let factor = (strong_kg / s.accidents.refinery_reference_stock_kg)
+                    .min(s.accidents.refinery_max_stock_factor);
+                let w0 = (s.accidents.refinery_base_daily_probability / 3.0) * factor;
+                let equip_w = w0;
+                let fire_w = w0
+                    * if f_state.lightning_conductor {
+                        s.accidents.lightning_prob_factor
+                    } else {
+                        1.0
+                    };
+                let trans_w = w0;
+                let prob = (equip_w + fire_w + trans_w).min(0.95);
+                let u = daily_uniform(self.seed, day, 0x4645_524d_3102_0001, id);
+                if u >= prob {
+                    continue;
+                }
+                let cause = pick_cause(u / prob.max(1e-15), equip_w, fire_w, trans_w);
+                let v = daily_uniform(self.seed, day, 0x4645_524d_3102_0002, id);
+                let (minor_share, share) = if f_state.bund {
+                    (
+                        s.accidents.refinery_minor_share_bund,
+                        s.accidents.refinery_loss_share_bund,
+                    )
+                } else {
+                    (
+                        s.accidents.refinery_minor_share_plain,
+                        s.accidents.refinery_loss_share_plain,
+                    )
+                };
+                let damage = if v < minor_share {
+                    DamageLevel::Minor
+                } else {
+                    DamageLevel::Major
+                };
+                let mut lost_kg = 0.0;
+                let mut air_kg = 0.0;
+                let mut land_kg = 0.0;
+                if let Some(lot) =
+                    self.store_take_even(crate::regional::works::ETHANOL, strong_kg * share)?
+                {
+                    lost_kg = lot_kg(&lot)?;
+                    let (burn_lot, spill_lot) =
+                        lot.split(s.accidents.refinery_burn_share).map_err(error)?;
+                    let el = lot_elements(&burn_lot)?;
+                    if el.values().any(|n| *n > 0.0) {
+                        let (flue, air) = combustion(&el)?;
+                        let flue_stock = kg_stock(flue)?;
+                        air_kg = mass(&flue_stock)? as f64 / 1e9;
+                        self.works_account.inputs.add_elements(&air);
+                        self.works_account.emitted.add_stock(&flue_stock)?;
+                        merge(&mut self.works_emitted, &flue_stock)?;
+                        emissions.push(self.emission_at(
+                            w_snapshot.id,
+                            w_snapshot.position,
+                            "distillery-fire",
+                            flue_stock,
+                            day,
+                        )?);
+                    }
+                    land_kg = lot_kg(&spill_lot)?;
+                    self.release_lot(
+                        id,
+                        "distillery-fire-spill",
+                        ReleaseTo::Land,
+                        w_snapshot.position,
+                        spill_lot,
+                        day,
+                    )?;
+                }
+                let w_mut = self.works.get_mut(&id).expect("distillery exists");
+                w_mut.damaged = Some(damage);
+                w_mut.reason = Some(WorksReason::Damaged);
+                let (radius, city_radius) = if f_state.bund {
+                    (0, 0)
+                } else {
+                    (
+                        s.accidents.refinery_unbunded_spread_m,
+                        s.accidents.refinery_city_radius_m,
+                    )
+                };
+                let comp_est = if f_state.bund {
+                    0
+                } else {
+                    ((s.accidents.city_compensation_base_silver as f64)
+                        * (lost_kg / 500.0).clamp(0.5, 6.0))
+                    .round() as u64
+                };
+                let (nearby_damaged, city_compensation_silver) = self.apply_spread_damage(
+                    Some(id),
+                    None,
+                    w_snapshot.position,
+                    radius,
+                    city_pos,
+                    city_radius,
+                    comp_est,
+                    funds,
+                    charges,
+                );
+                let mut advice = Vec::new();
+                if !f_state.bund {
+                    advice.push(IncidentAdvice::BuildBund);
+                }
+                if !f_state.lightning_conductor {
+                    advice.push(IncidentAdvice::InstallLightningConductor);
+                }
+                if strong_kg > s.accidents.refinery_reference_stock_kg {
+                    advice.push(IncidentAdvice::ReduceStock);
+                }
+                today.push(IncidentRecord {
+                    day,
+                    kind: IncidentKind::Distillery,
                     facility_id: id,
                     mineral: None,
                     cause,

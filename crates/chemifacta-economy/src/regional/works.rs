@@ -96,8 +96,12 @@ pub use refining::{
     RefineryLimit, RefineryRecord, RefineryState, RetortWorksLimit, ShaleRetortInput,
     ShaleRetortRecord, ShaleRetortState, crude_item, crude_item_parts,
 };
+mod ferm;
 mod resin;
 mod resin_own;
+pub use ferm::{
+    FermLimit, FermPlant, FermRecord, FermState, FermWorksSettings, PreMethod, ferm_crew,
+};
 pub use resin::{
     PhenolicSetting, ResinLimit, ResinMerchantSettings, ResinPlant, ResinRecord, ResinState,
     ResinWorksSettings, resin_crew,
@@ -219,6 +223,18 @@ pub const CASEIN_PLASTIC: &str = "casein_plastic";
 /// ACID2e: 「黒色火薬」「ダイナマイト」.
 pub const BLACK_POWDER: &str = "black_powder";
 pub const DYNAMITE: &str = "dynamite";
+/// FERM1-2: the crops bought from the region's farms 「穂実」「甘根」「丸芋」,
+/// what the pre-treatment works make (malt, dried starch, sugar syrup) and the
+/// distillery's spirit and pressed yeast. The acetic acid of the vinegar works
+/// joins `ACETIC_ACID`.
+pub const CROP_GRAIN: &str = "ferm_grain";
+pub const CROP_ROOT: &str = "ferm_sugar_root";
+pub const CROP_TUBER: &str = "ferm_tuber";
+pub const MALT: &str = "malt";
+pub const DRIED_STARCH: &str = "dried_starch";
+pub const SUGAR_SYRUP: &str = "sugar_syrup";
+pub const ETHANOL: &str = "ethanol";
+pub const PRESSED_YEAST: &str = "pressed_yeast";
 /// POLY1d-2: the regenerated cellulose chain's items: 「未漂白パルプ」「溶解パルプ」
 /// 「二硫化炭素」「再生セルロースの繊維」「セロハン」.
 pub const UNBLEACHED_PULP: &str = "unbleached_pulp";
@@ -226,7 +242,7 @@ pub const DISSOLVING_PULP: &str = "dissolving_pulp";
 pub const CARBON_DISULFIDE: &str = "carbon_disulfide";
 pub const RAYON_FIBER: &str = "rayon_fiber";
 pub const CELLOPHANE: &str = "cellophane";
-pub const ITEMS: [&str; 65] = [
+pub const ITEMS: [&str; 73] = [
     WOOD,
     WOOD_BROADLEAF,
     WOOD_CONIFER,
@@ -287,6 +303,14 @@ pub const ITEMS: [&str; 65] = [
     CASEIN_PLASTIC,
     OXYGEN,
     ETHYLENE_FRACTION,
+    CROP_GRAIN,
+    CROP_ROOT,
+    CROP_TUBER,
+    MALT,
+    DRIED_STARCH,
+    SUGAR_SYRUP,
+    ETHANOL,
+    PRESSED_YEAST,
     UNBLEACHED_PULP,
     DISSOLVING_PULP,
     CARBON_DISULFIDE,
@@ -600,6 +624,9 @@ impl WorksSettings {
             | WorksKind::SyntheticPhenolWorks
             | WorksKind::PhenolicResinWorks
             | WorksKind::CaseinPlasticWorks
+            | WorksKind::StarchSugarWorks
+            | WorksKind::AlcoholDistillery
+            | WorksKind::VinegarWorks
             | WorksKind::PowderMagazine
             | WorksKind::PulpMill
             | WorksKind::CarbonDisulfideWorks
@@ -773,6 +800,10 @@ pub enum WorksKind {
     SyntheticPhenolWorks,
     PhenolicResinWorks,
     CaseinPlasticWorks,
+    /// FERM1-2 「前処理所」「蒸留所」「酢の工場」
+    StarchSugarWorks,
+    AlcoholDistillery,
+    VinegarWorks,
     /// POLY1d-2 「パルプ工場」「二硫化炭素工場」「ビスコース工場」「銅アンモニア工場」
     PulpMill,
     CarbonDisulfideWorks,
@@ -780,7 +811,7 @@ pub enum WorksKind {
     CuprammoniumWorks,
 }
 impl WorksKind {
-    pub const ALL: [Self; 29] = [
+    pub const ALL: [Self; 32] = [
         Self::LoggingCamp,
         Self::CharcoalKiln,
         Self::CokeOvens,
@@ -806,6 +837,9 @@ impl WorksKind {
         Self::SyntheticPhenolWorks,
         Self::PhenolicResinWorks,
         Self::CaseinPlasticWorks,
+        Self::StarchSugarWorks,
+        Self::AlcoholDistillery,
+        Self::VinegarWorks,
         Self::PulpMill,
         Self::CarbonDisulfideWorks,
         Self::ViscoseWorks,
@@ -838,6 +872,9 @@ impl WorksKind {
             Self::SyntheticPhenolWorks => "synthetic_phenol_works",
             Self::PhenolicResinWorks => "phenolic_resin_works",
             Self::CaseinPlasticWorks => "casein_plastic_works",
+            Self::StarchSugarWorks => "starch_sugar_works",
+            Self::AlcoholDistillery => "alcohol_distillery",
+            Self::VinegarWorks => "vinegar_works",
             Self::PulpMill => "pulp_mill",
             Self::CarbonDisulfideWorks => "carbon_disulfide_works",
             Self::ViscoseWorks => "viscose_works",
@@ -953,6 +990,16 @@ pub enum WorksReason {
     NoFormalin,
     NoSkimMilk,
     WoodKindUnknown,
+    /// FERM1-2: no crop, malt, dried starch, syrup or spirit in the warehouse;
+    /// the spirit holds wood spirit.
+    NoGrain,
+    NoSugarRoot,
+    NoTuber,
+    NoMalt,
+    NoDriedStarch,
+    NoSugarSyrup,
+    NoSpirit,
+    MethanolInSpirit,
     /// POLY1d-2: no charcoal, dissolving pulp, or carbon disulfide in the warehouse.
     NoCharcoal,
     NoDissolvingPulp,
@@ -1013,6 +1060,14 @@ impl WorksReason {
             Self::NoFormalin => "no_formalin",
             Self::NoSkimMilk => "no_skim_milk",
             Self::WoodKindUnknown => "wood_kind_unknown",
+            Self::NoGrain => "no_grain",
+            Self::NoSugarRoot => "no_sugar_root",
+            Self::NoTuber => "no_tuber",
+            Self::NoMalt => "no_malt",
+            Self::NoDriedStarch => "no_dried_starch",
+            Self::NoSugarSyrup => "no_sugar_syrup",
+            Self::NoSpirit => "no_spirit",
+            Self::MethanolInSpirit => "methanol_in_spirit",
             Self::NoCharcoal => "no_charcoal",
             Self::NoDissolvingPulp => "no_dissolving_pulp",
             Self::NoCarbonDisulfide => "no_carbon_disulfide",
@@ -1416,6 +1471,9 @@ pub struct WorksRecord {
     /// POLY1c-2: a resin works' running day.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub resin: Option<ResinRecord>,
+    /// FERM1-2: a fermentation works' running day.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ferm: Option<FermRecord>,
     /// POLY1d-2: a cellulose works' running day.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cellulose: Option<CelluloseRecord>,
@@ -1457,6 +1515,7 @@ impl WorksRecord {
             alizarin: None,
             rubber: None,
             resin: None,
+            ferm: None,
             cellulose: None,
             haul_silver: 0,
             wages_silver: 0,
@@ -1535,6 +1594,9 @@ pub struct Works {
     /// POLY1c-2: a resin works' setting (the phenolic resin works' method).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub resin: Option<ResinState>,
+    /// FERM1-2: a fermentation works' method and safeguards.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ferm: Option<FermState>,
     /// ACID2e: a powder magazine's size, safeguards, and explosive stock.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub magazine: Option<MagazineState>,
@@ -1805,6 +1867,16 @@ pub enum WorksRefusal {
     InvalidResinWorks,
     NoPhenolicResin,
     NoCaseinPlastic,
+    /// FERM1-2: a fermentation works' size or setting outside what it can do;
+    /// no ethanol, acetic acid or pressed yeast to sell; wood spirit in the
+    /// spirit at the shipping inspection; a safeguard of a works that has none.
+    InvalidFermRate,
+    InvalidFermWorks,
+    NoEthanol,
+    NoAceticAcid,
+    NoPressedYeast,
+    MethanolInSpirit,
+    InvalidFermSafeguard,
     /// ACID2e: magazine siting/capacity/safeguards, refinery safeguards, orders, repair.
     InvalidMagazine,
     MagazineTooCloseToCity,
@@ -1891,6 +1963,13 @@ impl WorksRefusal {
             Self::InvalidResinWorks => "invalid_resin_works",
             Self::NoPhenolicResin => "no_phenolic_resin",
             Self::NoCaseinPlastic => "no_casein_plastic",
+            Self::InvalidFermRate => "invalid_ferm_rate",
+            Self::InvalidFermWorks => "invalid_ferm_works",
+            Self::NoEthanol => "no_ethanol",
+            Self::NoAceticAcid => "no_acetic_acid",
+            Self::NoPressedYeast => "no_pressed_yeast",
+            Self::MethanolInSpirit => "methanol_in_spirit",
+            Self::InvalidFermSafeguard => "invalid_ferm_safeguard",
             Self::InvalidMagazine => "invalid_magazine",
             Self::MagazineTooCloseToCity => "magazine_too_close_to_city",
             Self::MagazineTooCloseToFacility => "magazine_too_close_to_facility",
@@ -1954,6 +2033,8 @@ pub struct WorksQuote {
     pub rubber: Option<chemifacta_core::rubber::works::Cure>,
     /// POLY1c-2: a resin works' setting.
     pub resin: Option<ResinState>,
+    /// FERM1-2: a fermentation works' setting.
+    pub ferm: Option<FermState>,
     /// ACID2e: a powder magazine's size and safeguards.
     pub magazine: Option<MagazineInput>,
     /// POLY1d-2: cellulose chain works quotes.
@@ -2008,6 +2089,9 @@ fn crew_of(settings: &WorksSettings, works: &Works) -> Result<u64> {
     }
     if works.kind.is_resin() {
         return resin_crew(works.kind, works.grams_per_day);
+    }
+    if works.kind.is_ferm() {
+        return ferm_crew(works.kind, works.grams_per_day);
     }
     if works.kind.is_cellulose() {
         return cellulose::cellulose_crew(works);
@@ -2697,6 +2781,7 @@ impl RegionalIndustry {
             shale_retort: None,
             rubber: None,
             resin: None,
+            ferm: None,
             magazine: None,
             pulp_mill: None,
             cs2_works: None,
@@ -2938,6 +3023,7 @@ impl RegionalIndustry {
             shale_retort: None,
             rubber: None,
             resin: None,
+            ferm: None,
             magazine: None,
             pulp_mill: None,
             cs2_works: None,
@@ -3051,6 +3137,16 @@ impl RegionalIndustry {
             WorksKind::CaseinPlasticWorks => {
                 account.ensure_ware_market(crate::Ware::CaseinPlastic)?;
             }
+            // FERM1-2: the acetic acid market is the wood acid's and the
+            // vinegar's, one ware; ethanol and pressed yeast from the first
+            // distillery on (the crop supply is the planet's).
+            WorksKind::WoodDistillery | WorksKind::VinegarWorks => {
+                account.ensure_ware_market(crate::Ware::AceticAcid)?;
+            }
+            WorksKind::AlcoholDistillery => {
+                account.ensure_ware_market(crate::Ware::Ethanol)?;
+                account.ensure_ware_market(crate::Ware::PressedYeast)?;
+            }
             // POLY1d-2: the regenerated cellulose fiber & film markets from the first spinning works on.
             WorksKind::ViscoseWorks => {
                 account.ensure_ware_market(crate::Ware::RayonFiber)?;
@@ -3109,6 +3205,7 @@ impl RegionalIndustry {
         let shale_retort = quote.shale_retort.map(|input| ShaleRetortState { input });
         let rubber = quote.rubber.map(|cure| RubberState { cure });
         let resin = quote.resin;
+        let ferm = quote.ferm;
         let magazine = quote.magazine.map(MagazineState::new);
         let ammonia = match quote.ammonia {
             Some(input) => {
@@ -3187,6 +3284,7 @@ impl RegionalIndustry {
                 shale_retort,
                 rubber,
                 resin,
+                ferm,
                 magazine,
                 damaged: None,
                 pulp_mill: quote.pulp_mill,
@@ -3537,6 +3635,7 @@ impl RegionalIndustry {
                 | WorksKind::RubberWorks
                 | WorksKind::PowderMagazine
         ) || works.kind.is_resin()
+            || works.kind.is_ferm()
         {
             return Err(refusal(WorksRefusal::InvalidRate));
         }
@@ -4274,6 +4373,9 @@ impl RegionalIndustry {
                     | WorksKind::SyntheticPhenolWorks
                     | WorksKind::PhenolicResinWorks
                     | WorksKind::CaseinPlasticWorks => self.resin_works_ready(&works)?,
+                    WorksKind::StarchSugarWorks
+                    | WorksKind::AlcoholDistillery
+                    | WorksKind::VinegarWorks => self.ferm_works_ready(&works)?,
                     WorksKind::PulpMill
                     | WorksKind::CarbonDisulfideWorks
                     | WorksKind::ViscoseWorks
@@ -4384,6 +4486,11 @@ impl RegionalIndustry {
                                     | WorksKind::CaseinPlasticWorks => {
                                         self.step_resin_works(&works, next_day, emissions, at)?
                                     }
+                                    WorksKind::StarchSugarWorks
+                                    | WorksKind::AlcoholDistillery
+                                    | WorksKind::VinegarWorks => {
+                                        self.step_ferm_works(&works, next_day, emissions, at)?
+                                    }
                                     WorksKind::PulpMill
                                     | WorksKind::CarbonDisulfideWorks
                                     | WorksKind::ViscoseWorks
@@ -4440,6 +4547,20 @@ impl RegionalIndustry {
                                     *funds = funds
                                         .checked_sub(r.reagent_silver)
                                         .ok_or_else(|| error("resin works funds"))?;
+                                    charges.push((
+                                        LedgerCategory::FuelAndRawMaterial,
+                                        r.reagent_silver,
+                                        crate::saved::LEDGER_MERCHANT_CHEMICALS.into(),
+                                    ));
+                                }
+                                // FERM1-2: a fermentation works' merchants' chalk and
+                                // acid, booked as the raw materials of the day.
+                                if let Some(r) = &record.ferm
+                                    && r.reagent_silver > 0
+                                {
+                                    *funds = funds
+                                        .checked_sub(r.reagent_silver)
+                                        .ok_or_else(|| error("fermentation works funds"))?;
                                     charges.push((
                                         LedgerCategory::FuelAndRawMaterial,
                                         r.reagent_silver,
@@ -4702,6 +4823,7 @@ impl RegionalIndustry {
             alizarin: None,
             rubber: None,
             resin: None,
+            ferm: None,
             cellulose: None,
             haul_silver: 0,
             wages_silver: 0,
@@ -4799,6 +4921,7 @@ impl RegionalIndustry {
                 alizarin: None,
                 rubber: None,
                 resin: None,
+                ferm: None,
                 cellulose: None,
                 haul_silver: 0,
                 wages_silver: 0,
@@ -4922,6 +5045,7 @@ impl RegionalIndustry {
             alizarin: None,
             rubber: None,
             resin: None,
+            ferm: None,
             cellulose: None,
             haul_silver: 0,
             wages_silver: 0,
@@ -5233,6 +5357,10 @@ impl RegionalIndustry {
                     && (w.kind == WorksKind::ShaleRetortWorks) == w.shale_retort.is_some()
                     && (w.kind == WorksKind::RubberWorks) == w.rubber.is_some()
                     && (w.kind == WorksKind::PowderMagazine) == w.magazine.is_some()
+                    && w.kind.is_ferm() == w.ferm.is_some()
+                    && w.ferm
+                        .as_ref()
+                        .is_none_or(|f| ferm::checked_ferm(w.kind, w.grams_per_day, f).is_ok())
                     && w.kind.is_resin() == w.resin.is_some()
                     && w.resin
                         .as_ref()
@@ -5360,6 +5488,7 @@ impl RegionalIndustry {
                                     | WorksKind::PowderMagazine
                             )
                             && !w.kind.is_resin()
+                            && !w.kind.is_ferm()
                             && !w.kind.is_cellulose()
                             && settings
                                 .crew(w.kind, c.grams_per_day)
@@ -5783,6 +5912,7 @@ impl RegionalIndustry {
             alizarin: None,
             rubber: None,
             resin: None,
+            ferm: None,
             cellulose: None,
             haul_silver: 0,
             wages_silver: 0,

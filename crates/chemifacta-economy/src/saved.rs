@@ -52,6 +52,10 @@ pub const LEDGER_SULFUR: &str = "硫黄";
 pub const LEDGER_RUBBER_MATERIALS: &str = "布と配合剤";
 /// POLY1c-2: the dairy skim milk bought for the casein plastic works.
 pub const LEDGER_SKIM_MILK: &str = "脱脂乳";
+/// FERM1-2: the crops bought for the fermentation works (names of the three
+/// crops from docs/design/ferm1-fermentation.md; the line's wording is a
+/// TODO for FERM1-3).
+pub const LEDGER_CROPS: &str = "作物（穂実・甘根・丸芋）";
 /// POLY1c-2: the merchants' chemicals of the resin works (the name decided in
 /// POLY1c-2.1).
 pub const LEDGER_MERCHANT_CHEMICALS: &str = "薬品代";

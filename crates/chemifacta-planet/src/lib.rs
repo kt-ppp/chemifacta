@@ -10,6 +10,7 @@ mod coke_oven_ammonia_site;
 mod config;
 mod dyestuff_site;
 mod elec_site;
+mod ferm_site;
 mod fertilizer_site;
 mod iron_site;
 mod kiln_site;

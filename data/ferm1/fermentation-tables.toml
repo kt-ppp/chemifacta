@@ -1,0 +1,55 @@
+# FERM1 measured and empirical figures (docs/process/FERM1.md section 2).
+# Each array equals the ledger property named beside it (data/ledger/ferm1.toml);
+# tests compare them. Provisional numbers are in fermentation.toml, not here.
+schema_version = 1
+classification = "empirical"
+sources = [
+    "wiley-1910-bull130",
+    "aoac-1912-bull107",
+    "thorpe-1912-v1-ferm",
+    "thorpe-1912-v2-ferm",
+    "thorpe-1913-v5-sugar",
+    "rogers-1921-ferm",
+]
+
+[crops]
+# ferm1.crop.composition: grain starch, potato starch, beet sucrose mean, low, high
+starch_and_sucrose_fraction = [0.65, 0.18, 0.14, 0.10, 0.25]
+# ferm1.crop.grain_moisture
+grain_moisture_fraction = [0.12, 0.15]
+
+[sugars]
+# ferm1.sugar.rotation
+rotation = [66.502, 52.5, 0.018796, 0.00051683, -92.0, 140.375, 0.01837, 0.095]
+# ferm1.sugar.fehling_ratios
+fehling_ratios = [0.475, 0.513, 0.619, 0.625]
+# ferm1.sugar.solution_gravity
+solution_gravity = [10.0, 1.0385, 1.0393]
+# ferm1.analysis.constants
+analysis_constants = [142.66, 0.5, 26.0, 0.90, 0.0060]
+
+[enzymes]
+# ferm1.diastase.temperatures
+diastase = [70.0, 93.0, 50.0, 55.0, 63.0, 80.0, 0.80, 0.20]
+# ferm1.yeast.enzyme_temperatures
+yeast_enzyme_c = [40.0, 55.0, 55.0, 75.0, 41.0]
+
+[fermentation]
+# ferm1.fermentation.practice
+practice = [17.0, 23.0, 30.0, 32.5, 48.0, 96.0, 5.0, 12.0]
+# ferm1.pasteur.balance
+pasteur = [105.36, 51.11, 49.42, 3.16, 0.67, 1.00, 0.001, 0.007, 23.5]
+# ferm1.slator.q10
+slator_q10 = [5.6, 5.0, 1.6, 30.0]
+
+[acetic]
+# ferm1.acetic.process
+practice = [25.0, 3.0, 10.0, 6.0, 12.0, 37.0, 4.0, 0.06]
+
+[acid_saccharification]
+# ferm1.acid_saccharification
+practice = [30.0, 50.0, 92.0, 94.0, 90.0]
+
+[methanol]
+# ferm1.methanol.detection
+detection = [1.0, 18.38, 47.2, 25.4]

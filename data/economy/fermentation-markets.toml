@@ -1,0 +1,49 @@
+# FERM1-2: city markets for ethanol, acetic acid and pressed yeast (ECON1b
+# model A), captured into a save at the first works that makes them (the
+# acetic acid market at the first wood distillery or vinegar works: the wood
+# acid of POLY1c-2 and the vinegar of FERM1-2 are one ware, sold by its pure
+# acid). All figures are [provisional] unless a source is named; none is set
+# from a profit target.
+# - ethanol: pure ethanol. Price 14.0-22.4 silver/kg from Wiley 1910 pp. 86,
+#   101 (95 % denatured alcohol, 25-40 cents a gallon at 164.39 silver a
+#   dollar), centre 18.0 [derived]. The per-person demand is a game setting
+#   [provisional]: no source for it was read.
+# - acetic_acid: pure acid. Price 22.0 silver/kg (Munroe 1902 p. 15: 28 %
+#   acid 20.8, imported refined 23.7) [derived]. Demand 0.158 kg a person
+#   and year: 26.60 million lb of commercial acid in the census of 1900
+#   for 76.2 million persons [derived; the lb are acid as sold].
+# - pressed_yeast: the cake (about 70 % water). Price and demand are
+#   [provisional]; no source for either was read. A small market, so that
+#   the yeast the distillery presses out has a buyer without a special order.
+schema_version = 1
+classification = "provisional"
+
+[ethanol]
+reference_price_per_kg = 18.0
+kg_per_person_year = 1.0
+elasticity = 1.0
+[[ethanol.bands]]
+name = "wood_spirit_and_potable_distillers"
+capacity_ratio = 2.0
+cost_low_ratio = 0.7
+cost_high_ratio = 1.3
+
+[acetic_acid]
+reference_price_per_kg = 22.0
+kg_per_person_year = 0.158
+elasticity = 1.0
+[[acetic_acid.bands]]
+name = "wood_acid_and_lime_acetate_makers"
+capacity_ratio = 2.0
+cost_low_ratio = 0.7
+cost_high_ratio = 1.3
+
+[pressed_yeast]
+reference_price_per_kg = 40.0
+kg_per_person_year = 0.02
+elasticity = 1.0
+[[pressed_yeast.bands]]
+name = "bakers_leaven_and_brewers_yeast"
+capacity_ratio = 2.0
+cost_low_ratio = 0.7
+cost_high_ratio = 1.3

@@ -190,7 +190,7 @@ fn fragments_are_graphs_with_open_bonds_and_checked_sites() {
         .records()
         .filter(|r| r.kind == Kind::PolymerFragment)
         .collect();
-    assert_eq!(records.len(), 32);
+    assert_eq!(records.len(), 33);
     for r in &records {
         let f = ledger.fragment(&r.id).unwrap();
         f.validate(&els()).unwrap();

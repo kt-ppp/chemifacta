@@ -2491,7 +2491,7 @@ saved_text.metallurgy.prediction,予測する鉄の割合 {value}%
 saved_text.metallurgy.rationale_crucible,るつぼ炉の試験
 saved_text.metallurgy.rationale_retort,乾留の試験
 works.panel.heading,施設を建てる
-works.panel.description,選んだ地点に、伐採所・炭焼き窯・コークス炉・高炉・ガラス工房・石灰窯・石けん工場・過リン酸石灰工場・硫安工場・動力所・食塩電解工場・アンモニア合成工場・硝酸工場・頁岩の乾留工場・製油所・タール蒸留所・アリザリン工場・ゴム工場・木材乾留所・ホルマリン工場・タール酸の抽出所・合成フェノール工場・フェノール樹脂工場・カゼイン樹脂工場を建てます。伐採所のほかは、この地域の倉庫から材料を取り、できたものを倉庫に戻します。
+works.panel.description,選んだ地点に、伐採所・炭焼き窯・コークス炉・高炉・ガラス工房・石灰窯・石けん工場・過リン酸石灰工場・硫安工場・動力所・食塩電解工場・アンモニア合成工場・硝酸工場・頁岩の乾留工場・製油所・タール蒸留所・アリザリン工場・ゴム工場・木材乾留所・ホルマリン工場・タール酸の抽出所・合成フェノール工場・フェノール樹脂工場・カゼイン樹脂工場・前処理所・蒸留所・酢の工場を建てます。伐採所のほかは、この地域の倉庫から材料を取り、できたものを倉庫に戻します。
 works.name.logging_camp,伐採所
 works.name.charcoal_kiln,炭焼き窯
 works.name.coke_ovens,コークス炉
@@ -2532,7 +2532,7 @@ works.error.not_land,この地点には建てられません（陸ではあり�
 works.error.temperature,この温度では計算できません。%d〜%d ℃ で選んでください。
 works.button.remove,撤去する
 works.confirm.remove,%sを撤去します。建設費は戻りません。よろしいですか？
-works.legend,△ 伐採所　□ 炭焼き窯　◆ コークス炉　▲ 高炉　◎ ガラス工房　▽ 石灰窯　○ 石けん工場　◁ 過リン酸石灰工場　▷ 硫安工場　☆ 動力所　❖ 食塩電解工場　◩ アンモニア合成工場　■ 硝酸工場　▤ 頁岩の乾留工場　▦ 製油所　▼ タール蒸留所　✚ アリザリン工場　◇ 木材乾留所　◉ ホルマリン工場　▨ タール酸の抽出所　⊗ 合成フェノール工場　▥ フェノール樹脂工場　⊘ カゼイン樹脂工場　◐ ゴム工場　★ 火薬庫　◑ パルプ工場　◒ 二硫化炭素工場　◓ ビスコース工場　▩ 銅アンモニア工場
+works.legend,△ 伐採所　□ 炭焼き窯　◆ コークス炉　▲ 高炉　◎ ガラス工房　▽ 石灰窯　○ 石けん工場　◁ 過リン酸石灰工場　▷ 硫安工場　☆ 動力所　❖ 食塩電解工場　◩ アンモニア合成工場　■ 硝酸工場　▤ 頁岩の乾留工場　▦ 製油所　▼ タール蒸留所　✚ アリザリン工場　◇ 木材乾留所　◉ ホルマリン工場　▨ タール酸の抽出所　⊗ 合成フェノール工場　▥ フェノール樹脂工場　⊘ カゼイン樹脂工場　◐ ゴム工場　★ 火薬庫　◧ 前処理所　◨ 蒸留所　◪ 酢の工場　◑ パルプ工場　◒ 二硫化炭素工場　◓ ビスコース工場　▩ 銅アンモニア工場
 works.note.simplified,窯と炉の収率は、研究室とパイロットの試験の値をそのまま使っています。運賃は数えていますが、運ぶ日数は数えていません。
 works.name.blast_furnace,高炉
 works.furnace.rate,1 日に装入する鉱石の量 %s t
@@ -4978,6 +4978,206 @@ location_study.resin.unestimated_milk,カゼイン樹脂の費用は、乳の供
 location_study.build_ui.notice_resin_methanol,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ メタノール 1 t あたり
 location_study.build_ui.notice_resin_phenol,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ フェノール 1 t あたり
 location_study.build_ui.notice_resin_casein,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ カゼイン樹脂 1 t あたり
+ferm_panel.title,発酵と糖の実験
+ferm_panel.name.grain,穂実
+ferm_panel.name.malt,芽出し穂実
+ferm_panel.name.root,甘根
+ferm_panel.name.tuber,丸芋
+ferm_panel.name.sweet_juice,甘根の搾り汁
+ferm_panel.name.pulp,搾りかす
+ferm_panel.name.mash,糖化した液
+ferm_panel.name.beer,発酵した液
+ferm_panel.name.vinegar,酢
+ferm_panel.name.stillage,蒸留の残り液
+ferm_panel.name.sludge,糖化のおり
+ferm_panel.name.gas,発酵の炭酸ガス
+ferm_panel.name.wood_spirit,木精
+ferm_panel.name.wood_vinegar,木酢液
+ferm_panel.name.spirit,エタノール溶液
+ferm_panel.name.mixed,混ぜた液
+ferm_panel.strain.brewing_1,醸し菌 1 号
+ferm_panel.strain.brewing_2_cold,醸し菌 2 号（低温）
+ferm_panel.strain.wild_monosaccharide,野生の醸し菌（単糖だけ）
+ferm_panel.strain.slow_cask,酢づくり菌 1 号（ゆっくり）
+ferm_panel.strain.fast_tower,酢づくり菌 2 号（速い）
+ferm_panel.acetic_method.cask,樽で（ゆっくり）
+ferm_panel.acetic_method.tower,塔で（速い）
+ferm_panel.op.extract_juice,搾る
+ferm_panel.op.saccharify_malt,芽出し穂実で糖化する
+ferm_panel.op.saccharify_acid,酸と熱で糖化する
+ferm_panel.op.ferment_alcohol,醸し菌で発酵させる
+ferm_panel.op.ferment_acetic,酢づくり菌で発酵させる
+ferm_panel.op.send_to_still,こして蒸留へ回す
+ferm_panel.op.polarimeter,旋光を測る
+ferm_panel.op.clerget,酸で転化して旋光を測り直す
+ferm_panel.op.fehling,フェーリング液で滴定する
+ferm_panel.op.barfoed,バーフォードの試験をする
+ferm_panel.op.iodine,ヨウ素で調べる
+ferm_panel.op.balling,糖度計で測る
+ferm_panel.op.acid_titrate,アルカリで滴定する（全酸・揮発する酸）
+ferm_panel.op.acid_total,全酸
+ferm_panel.op.acid_volatile,揮発する酸
+ferm_panel.op.barium_ash,鉱酸と灰分を調べる
+ferm_panel.op.methanol_test,メタノールの混入を調べる
+ferm_panel.op.methanol_refractometer,屈折計で調べる
+ferm_panel.op.tests_heading,糖・酸・アルコールを調べる
+ferm_panel.look.iodine_blue,濃い青
+ferm_panel.look.iodine_red_brown,赤褐色
+ferm_panel.look.iodine_clear,色が変わらない
+ferm_panel.look.fehling_red,赤い沈殿が出る
+ferm_panel.look.fehling_none,変わらない
+ferm_panel.look.barfoed_quick,すぐに赤い沈殿が出る
+ferm_panel.look.barfoed_slow,遅れて出る
+ferm_panel.look.barfoed_none,出ない
+ferm_panel.look.methanol_violet,赤紫に色づく
+ferm_panel.look.methanol_clear,色づかない
+ferm_panel.look.barium_precipitate,白い沈殿が出る
+ferm_panel.look.barium_clear,沈殿は出ない
+ferm_panel.look.cloudy_beer,濁った液
+ferm_panel.look.clear_vinegar,澄んだ酢
+ferm_panel.look.foaming,泡立つ液
+ferm_panel.reading.polarimeter,比旋光度 %s°
+ferm_panel.reading.reducing_sugar,還元糖 %s g/100 mL
+ferm_panel.reading.balling,糖度 %s °Bx
+ferm_panel.reading.acetic,酢酸 %s %%
+ferm_panel.reading.ethanol,エタノール %s %%
+ferm_panel.reading.refractometer,屈折計 %s
+ferm_panel.note.hypotheses_split,菌の性質は、仮説と測定を分けて記録します。
+ferm_panel.note.ethanol_flammable,エタノールの蒸気は燃えやすいです。
+ferm_panel.pour.new_vessel,新しい容器へ
+ferm_panel.input.hours,時間 %s 時間
+ferm_panel.refusal.kind,この試料は、この操作に使えません。
+ferm_panel.refusal.temperature,温度が扱える範囲の外です。
+ferm_panel.refusal.input,分量か時間を見直してください。
+ferm_panel.refusal.titre,酸が濃すぎて滴定が終点まで届きません。
+ferm_panel.refusal.methanol,メタノールが含まれています。
+ferm_panel.refusal.no_alcohol,アルコールが含まれていません。
+ferm_panel.refusal.too_strong,エタノールが濃すぎて働きません。
+ferm_panel.refusal.too_thick,糖や糊が濃すぎて扱えません。
+ferm_panel.refusal.too_dry,水が足りません。
+ferm_panel.alert.temperature_high,温度が高すぎて、菌が働けなくなりました。
+ferm_panel.alert.ethanol_strong,エタノールが濃すぎて、菌が働けなくなりました。
+ferm_panel.alert.tar_poisoned,タールが混じっていて、酢づくり菌が働けません。
+ferm_panel.target.ethanol,エタノール
+ferm_panel.target.reducing_sugar,還元糖
+ferm_panel.target.acetic_acid,酢酸
+ferm_panel.predict.reducing_sugar,予測する還元糖 %s g/100 mL
+ferm_panel.predict.ethanol,予測するエタノール %s %%
+ferm_panel.predict.acetic,予測する酢酸 %s %%
+ferm_panel.predict.target_ethanol,エタノールの濃さ
+ferm_panel.predict.target_acetic,酢酸の濃さ
+ferm_panel.predict.target_sugar,還元糖の濃さ
+ferm_panel.instrument.refractometer,屈折計
+ferm_panel.instrument.calorimeter,熱量計
+ferm_panel.strain.section_title,菌の性質
+ferm_panel.strain.hypothesis_heading,仮説：
+ferm_panel.strain.measured_heading,測定：
+ferm_panel.strain.hypo.sugars,使える糖
+ferm_panel.strain.hypo.temperature,よく育つ温度
+ferm_panel.strain.hypo.makes_methanol,メタノールをつくるか
+ferm_panel.strain.hypo.tar_tolerant,タールに耐えるか
+ferm_panel.strain.save_hypothesis,仮説を記録する
+ferm_panel.strain.no_measurements,まだ測定がありません。
+ferm_panel.strain.measured.trials,試した回数 %d 回
+ferm_panel.strain.measured.temp_range,測った温度 %s〜%s ℃
+ferm_panel.strain.measured.worked,発酵した原料：%s
+ferm_panel.strain.measured.failed,発酵しなかった原料：%s
+ferm_panel.strain.measured.max_ethanol,最高エタノール %s %%
+ferm_panel.strain.measured.max_acetic,最高酢酸 %s %%
+ferm_panel.strain.measured.max_heat,最大発熱 %s kJ
+saved_text.ferm.juice,搾汁
+saved_text.ferm.saccharify,糖化（{method}）
+saved_text.ferm.ferment,発酵（{strain}）
+saved_text.ferm.polarimeter,旋光の測定
+saved_text.ferm.fehling,フェーリングの滴定
+saved_text.ferm.iodine,ヨウ素の試験
+saved_text.ferm.balling,糖度の測定
+saved_text.ferm.methanol_test,メタノールの試験
+saved_text.ferm.prediction_reducing_sugar,予測する還元糖 {value} g/100 mL
+saved_text.ferm.prediction_ethanol,予測するエタノール {value} %
+saved_text.ferm.prediction_acetic,予測する酢酸 {value} %
+saved_text.ledger.crops,作物
+works.name.starch_sugar_works,前処理所
+works.name.alcohol_distillery,蒸留所
+works.name.vinegar_works,酢の工場
+works.ferm.description.starch_sugar_works,穂実を芽出しし、甘根を搾り、丸芋からデンプンをとります。
+works.ferm.description.alcohol_distillery,糖を醸し菌で発酵させ、エタノールを蒸留します。
+works.ferm.description.vinegar_works,エタノールを酢づくり菌で発酵させ、酢をつくります。
+works.ferm.rate.starch_sugar_works,1 日に扱う作物 %s kg/日
+works.ferm.rate.alcohol_distillery,1 日に扱う糖や穀粒 %s kg/日
+works.ferm.rate.vinegar_works,1 日に扱うエタノール %s kg/日
+works.ferm.pre.malting,芽出し（麦芽）
+works.ferm.pre.sugar_press,搾汁（甘根）
+works.ferm.pre.starch_extraction,デンプンの洗い出し（丸芋）
+works.ferm.base,仕込み
+works.ferm.base.grain,穂実
+works.ferm.base.dried_starch,乾いたデンプン
+works.ferm.base.syrup,糖のシロップ
+works.ferm.saccharify,糖化
+works.ferm.saccharify.malt,芽出し穂実で
+works.ferm.saccharify.acid,酸と熱で
+works.ferm.strain,使う菌
+works.ferm.acetic.cask,樽で（ゆっくり）
+works.ferm.acetic.tower,塔で（速い）
+works.ferm.row.used,使った量 %s kg/日
+works.ferm.row.item_used,使ったもの（%s） %s kg/日
+works.ferm.row.item_out,できたもの（%s） %s kg/日
+works.ferm.row.released,出たもの %s kg/日（%s）
+works.ferm.row.strength,エタノールの濃さ %s %%
+works.ferm.row.beer_strength,発酵した液のエタノール %s %%
+works.ferm.released.kiln_gas,芽出しの窯のガス
+works.ferm.released.evaporator_vapour,煮詰めた蒸気
+works.ferm.released.press_pulp,搾りかす
+works.ferm.released.dryer_vapour,乾燥の蒸気
+works.ferm.released.starch_pulp,デンプンかす
+works.ferm.released.starch_effluent,洗いの廃水
+works.ferm.released.vat_gas,発酵の炭酸ガス
+works.ferm.released.stillage,蒸留の残り液
+works.ferm.released.saccharification_sludge,糖化のおり
+works.ferm.released.acetic_gas,酢の発酵の排気
+works.ferm.reason.no_grain,倉庫に穂実がないため、止まっています。
+works.ferm.reason.no_sugar_root,倉庫に甘根がないため、止まっています。
+works.ferm.reason.no_tuber,倉庫に丸芋がないため、止まっています。
+works.ferm.reason.no_malt,倉庫に芽出し穂実がないため、止まっています。
+works.ferm.reason.no_dried_starch,倉庫に乾いたデンプンがないため、止まっています。
+works.ferm.reason.no_sugar_syrup,倉庫に糖のシロップがないため、止まっています。
+works.ferm.reason.no_spirit,倉庫にエタノールがないため、止まっています。
+works.ferm.reason.methanol_in_spirit,エタノールにメタノールが混じっているため、止まっています。
+works.ferm.reduced_reagent_road,商人の薬品を運ぶ道がないため、つくる量が減っています。
+works.ferm.error.rate,量が扱える範囲の外です。
+works.ferm.error.method,この方法は、この工場では選べません。
+works.ferm.error.safeguard,この安全の工夫は、この工場には付けられません。
+works.ferm.error.no_ethanol,倉庫にエタノールがありません。
+works.ferm.error.no_acetic_acid,倉庫に酢酸がありません。
+works.ferm.error.no_pressed_yeast,倉庫に圧搾した醸し菌がありません。
+works.ferm.error.methanol_in_spirit,メタノールが混じったエタノールは出荷できません。
+works.item.ferm_grain,穂実
+works.item.ferm_sugar_root,甘根
+works.item.ferm_tuber,丸芋
+works.item.malt,芽出し穂実
+works.item.dried_starch,乾いたデンプン
+works.item.sugar_syrup,糖のシロップ
+works.item.ethanol,エタノール
+works.item.pressed_yeast,圧搾した醸し菌
+works.item.chalk,チョーク
+regional_inventory.crop.title,作物の注文
+regional_inventory.ethanol_market.incumbents_title,在来の生産者（エタノール）
+regional_inventory.ethanol_market.note_incumbents,在来の品は、従来の蒸留酒から引く酒気です。
+regional_inventory.acetic_acid_market.incumbents_title,在来の生産者（酢酸）
+regional_inventory.acetic_acid_market.note_incumbents,在来の品は、木酢酸と醸造酢です。
+regional_inventory.pressed_yeast_market.incumbents_title,在来の生産者（圧搾した醸し菌）
+regional_inventory.pressed_yeast_market.note_incumbents,在来の品は、醸造所から分けてもらう種菌です。
+planet.notice.incident_distillery,第 %d 日：%s の蒸留所で火災（%s）。
+location_study.build_controls.ferm_ethanol,エタノール（蒸留所）
+location_study.build_controls.ferm_acetic,酢酸（発酵）
+location_study.build_details.ferm_button_ethanol,この場所に蒸留所を建てる
+location_study.build_details.ferm_button_acetic,この場所に酢の工場を建てる
+location_study.ferm.per_t_ethanol,エタノール 1 t あたり
+location_study.ferm.per_t_acetic,酢酸 1 t あたり
+location_study.ferm.unestimated_ethanol,エタノールの費用は、作物の供給がないため見積もれません。
+location_study.ferm.unestimated_acetic,酢酸の費用は、同じ地域に蒸留所がないため見積もれません。
+location_study.build_ui.notice_ferm_ethanol,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ エタノール 1 t あたり
+location_study.build_ui.notice_ferm_acetic,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ 酢酸 1 t あたり
 polymer_panel.tab.cellulose,再生セルロース
 rayon_panel.op.cook_sulfite,亜硫酸で蒸解する
 rayon_panel.op.cook_soda,ソーダで蒸解する

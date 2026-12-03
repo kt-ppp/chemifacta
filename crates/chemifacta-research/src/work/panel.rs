@@ -16,7 +16,7 @@ use super::{Result, error, materials, time};
 use crate::require;
 
 /// Panels whose sessions can be deferred (their export JSON is opaque here).
-pub const PANELS: [&str; 20] = [
+pub const PANELS: [&str; 21] = [
     "recovery",
     "preheater",
     "sulfuric",
@@ -32,6 +32,7 @@ pub const PANELS: [&str; 20] = [
     "rubber",
     "resin",
     "cellulose",
+    "fermentation",
     "nitric",
     "petroleum",
     "coal-gas",
@@ -310,6 +311,9 @@ pub(super) fn record_method(panel: &str, ops: &[&Operation], details: &[String])
     }
     if panel == "resin" {
         return resin_method(ops);
+    }
+    if panel == "fermentation" {
+        return ferm_method(ops);
     }
     if panel == "cellulose" {
         return cellulose_method(ops);
@@ -631,6 +635,63 @@ fn resin_method(ops: &[&Operation]) -> Option<String> {
         }
         .to_owned()
     })
+}
+
+fn ferm_method(ops: &[&Operation]) -> Option<String> {
+    use crate::saved;
+    use chemifacta_core::fermentation::{AceticStrain, Strain, view::Test};
+    let mut strains: Vec<&'static str> = Vec::new();
+    let mut saccharify: Vec<&'static str> = Vec::new();
+    let mut pressed = false;
+    let mut tests: Vec<&'static str> = Vec::new();
+    for op in ops {
+        match op {
+            Operation::FermentAlcoholFerm { strain, .. } => strains.push(match strain {
+                Strain::Brewing1 => "brewing_1",
+                Strain::Brewing2Cold => "brewing_2_cold",
+                Strain::WildMonosaccharide => "wild_monosaccharide",
+            }),
+            Operation::FermentAceticFerm { strain, .. } => strains.push(match strain {
+                AceticStrain::SlowCask => "slow_cask",
+                AceticStrain::FastTower => "fast_tower",
+            }),
+            Operation::MashMaltFerm { .. } => saccharify.push("malt"),
+            Operation::CookAcidFerm { .. } => saccharify.push("acid"),
+            Operation::PressJuiceFerm { .. } => pressed = true,
+            Operation::TestFerm { test, .. } => match test {
+                Test::Polarimeter { .. } => tests.push(saved::FERM_POLARIMETER),
+                Test::Fehling { .. } => tests.push(saved::FERM_FEHLING),
+                Test::Iodine => tests.push(saved::FERM_IODINE),
+                Test::Gravity => tests.push(saved::FERM_BALLING),
+                Test::TotalAcid | Test::VolatileAcid => tests.push(saved::FERM_ACID_TITRATE),
+                Test::MethanolColour | Test::MethanolRefractometer => {
+                    tests.push(saved::FERM_METHANOL_TEST)
+                }
+                Test::Barfoed | Test::MineralAcid => {}
+            },
+            _ => {}
+        }
+    }
+    if let Some(&first) = strains.first() {
+        return strains
+            .iter()
+            .all(|s| *s == first)
+            .then(|| saved::ferm_ferment(first));
+    }
+    if let Some(&first) = saccharify.first() {
+        return saccharify
+            .iter()
+            .all(|m| *m == first)
+            .then(|| saved::ferm_saccharify(first));
+    }
+    if pressed {
+        return Some(saved::FERM_JUICE.to_owned());
+    }
+    let first = tests.first()?;
+    tests
+        .iter()
+        .all(|t| t == first)
+        .then(|| (*first).to_owned())
 }
 
 /// POLY1d-3: the stored method of a cellulose bench record.

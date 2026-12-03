@@ -1,4 +1,5 @@
 mod ammonia_recovery;
+mod ferm1_fermentation;
 mod hp1f2_air_coke;
 mod hp1f_coal;
 mod note2c;

@@ -45,7 +45,7 @@ use chemifacta_core::resin::{
 };
 
 /// Relative tolerance of a day's element balance.
-const BALANCE_TOLERANCE: f64 = 1e-9;
+pub(super) const BALANCE_TOLERANCE: f64 = 1e-9;
 /// What a day's own chemicals may exceed its use by, relative.
 const SURPLUS_TOLERANCE: f64 = 1e-6;
 /// Heat below which no coal is drawn, J.
@@ -383,7 +383,7 @@ fn hexa_ammonia_lot(lot: &Lot) -> Result<Lot> {
 }
 
 /// Elements (mol) and unanalysed masses (kg) of lots together.
-fn balance_of(lots: &[&Lot]) -> Result<BTreeMap<String, f64>> {
+pub(super) fn balance_of(lots: &[&Lot]) -> Result<BTreeMap<String, f64>> {
     let mut out = BTreeMap::new();
     for lot in lots {
         for (e, n) in lot.element_mol(elements()?).map_err(error)? {
@@ -399,7 +399,7 @@ fn balance_of(lots: &[&Lot]) -> Result<BTreeMap<String, f64>> {
 /// The definite chemicals of a lot as environmental amounts, kg, and the rest of
 /// the lot.
 type Chemicals = Vec<(Chemical, f64)>;
-fn chemicals_and_rest(lot: &Lot) -> Result<(Chemicals, Lot)> {
+pub(super) fn chemicals_and_rest(lot: &Lot) -> Result<(Chemicals, Lot)> {
     let mut chemicals: BTreeMap<String, (Chemical, f64)> = BTreeMap::new();
     let mut rest = Vec::new();
     for c in &lot.components {

@@ -12,6 +12,10 @@ const PETROLEUM_WARES := {
 	# POLY1c-3.
 	"phenolic_resin": {"node": "PhenolicResin", "title": "regional_inventory.phenolic_resin_market.incumbents_title", "market": "works.item.phenolic_resin"},
 	"casein_plastic": {"node": "CaseinPlastic", "title": "regional_inventory.casein_plastic_market.incumbents_title", "market": "works.item.casein_plastic"},
+	# FERM1-3.
+	"ethanol": {"node": "Ethanol", "title": "regional_inventory.ethanol_market.incumbents_title", "market": "works.item.ethanol"},
+	"acetic_acid": {"node": "AceticAcid", "title": "regional_inventory.acetic_acid_market.incumbents_title", "market": "works.item.acetic_acid"},
+	"pressed_yeast": {"node": "PressedYeast", "title": "regional_inventory.pressed_yeast_market.incumbents_title", "market": "works.item.pressed_yeast"},
 	# POLY1d-3: the markets 「再生セルロースの繊維」 and 「セロハン」.
 	"rayon_fiber": {"node": "RayonFiber", "title": "regional_inventory.rayon_fiber_market.incumbents_title", "market": "works.market_item.rayon_fiber"},
 	"cellophane": {"node": "Cellophane", "title": "regional_inventory.cellophane_market.incumbents_title", "market": "works.market_item.cellophane"},
@@ -23,6 +27,9 @@ const WARE_NOTE_KEYS := {
 	"ebonite": ["regional_inventory.ebonite_market.note_incumbents"],
 	"phenolic_resin": ["regional_inventory.phenolic_resin_market.note_incumbents"],
 	"casein_plastic": ["regional_inventory.casein_plastic_market.note_incumbents"],
+	"ethanol": ["regional_inventory.ethanol_market.note_incumbents"],
+	"acetic_acid": ["regional_inventory.acetic_acid_market.note_incumbents"],
+	"pressed_yeast": ["regional_inventory.pressed_yeast_market.note_incumbents"],
 	"rayon_fiber": ["regional_inventory.rayon_fiber_market.note_incumbents"],
 	"cellophane": ["regional_inventory.cellophane_market.note_incumbents"],
 }
@@ -409,6 +416,7 @@ func refresh() -> void:
 	soap_market_rows(works_read)
 	rubber_import_rows(works_read)
 	milk_order_rows(works_read)
+	crop_order_rows(works_read)
 	for ware: String in PETROLEUM_WARES: petroleum_market_rows(works_read, ware)
 	dye_market_rows(works_read)
 	# HP1e-2: the nitric acid market once it runs, and the nitre order.
@@ -890,6 +898,54 @@ func milk_order_rows(works_read: Dictionary) -> void:
 
 func set_milk_order() -> Dictionary:
 	var done: Dictionary = SandboxWorkspace.session.call("set_milk_order_in", RegionWorkspace.session, shown_region(), milk_order_spin.value)
+	status.text = "" if done.get("ok", false) else WorksPanel.error_text(done)
+	if done.get("ok", false): SandboxWorkspace.changed.emit()
+	return done
+
+
+## FERM1-3 「作物の注文」: standing daily orders of grain, sugar root and tuber.
+const CROP_NAME_KEYS := {"grain": "ferm_panel.name.grain", "root": "ferm_panel.name.root", "tuber": "ferm_panel.name.tuber"}
+var crop_order_spins: Dictionary = {}
+
+
+func crop_order_rows(works_read: Dictionary) -> void:
+	if warehouse_rows.find_child("CropOrderTitle", false, false) != null: return
+	var supply: Variant = works_read.get("crop_order")
+	if not supply is Dictionary or not bool((supply as Dictionary).get("available", false)): return
+	var s: Dictionary = supply
+	var title := View.label(tr("regional_inventory.crop.title"), "SectionTitle", true)
+	title.name = "CropOrderTitle"
+	warehouse_rows.add_child(title)
+	var climate := View.label(tr("regional_inventory.milk.climate") % tr(str(CLIMATE_KEYS.get(str(s.get("climate_zone", "")), "regional_inventory.milk.climate_humid"))), "MutedLabel", true)
+	climate.name = "CropClimate"
+	warehouse_rows.add_child(climate)
+	crop_order_spins.clear()
+	for entry: Dictionary in s.get("crops", []):
+		var crop := str(entry.get("crop", ""))
+		if not CROP_NAME_KEYS.has(crop): continue
+		var sub := View.label(tr(CROP_NAME_KEYS[crop]), "SectionTitle", true)
+		sub.name = "CropOrderHeading_" + crop
+		warehouse_rows.add_child(sub)
+		var spin := WorksPanel.value_row(warehouse_rows, "regional_inventory.milk.order", "CropOrderKg_" + crop, "%s", 0.0, 100000000.0, 1.0)
+		spin.set_value_no_signal(float(entry.get("order_kg_per_day", 0.0)))
+		crop_order_spins[crop] = spin
+		View.button(warehouse_rows, tr("mine.rate.apply"), set_crop_order.bind(crop, spin)).name = "CropOrderApply_" + crop
+		for info: Array in [["CropPrice_" + crop, "regional_inventory.milk.price", "%.2f" % float(entry.get("price_per_kg", 0.0))], ["CropCap_" + crop, "regional_inventory.milk.cap", Bar.mass_number(float(entry.get("daily_cap_kg", 0.0)))], ["CropToday_" + crop, "regional_inventory.milk.today", Bar.mass_number(float(entry.get("available_today_kg", 0.0)))]]:
+			var row := View.label(tr(str(info[1])) % str(info[2]), "MonoLabel", true)
+			row.name = str(info[0])
+			warehouse_rows.add_child(row)
+		var last: Variant = entry.get("last_buy")
+		if last is Dictionary and MILK_RESULT_KEYS.has(str(last.get("kind", ""))):
+			var text := tr(str(MILK_RESULT_KEYS[str(last.kind)]))
+			if "%s" in text: text = text % Bar.mass_number(float(last.get("bought_kg", 0.0)))
+			var res := View.label(text, "MutedLabel", true)
+			res.name = "CropLastBuy_" + crop
+			warehouse_rows.add_child(res)
+
+
+func set_crop_order(crop: String, spin: SpinBox = null) -> Dictionary:
+	var amount := spin.value if spin != null else (float(crop_order_spins[crop].value) if crop_order_spins.has(crop) else 0.0)
+	var done: Dictionary = SandboxWorkspace.session.call("set_crop_order_in", RegionWorkspace.session, shown_region(), crop, amount)
 	status.text = "" if done.get("ok", false) else WorksPanel.error_text(done)
 	if done.get("ok", false): SandboxWorkspace.changed.emit()
 	return done

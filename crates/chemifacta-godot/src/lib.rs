@@ -15,6 +15,7 @@ mod chlor_alkali_session;
 mod dyeing_session;
 mod economy_session;
 mod elec_session;
+mod ferm_lab_session;
 mod fertilizer_session;
 mod glass_session;
 mod high_pressure_session;

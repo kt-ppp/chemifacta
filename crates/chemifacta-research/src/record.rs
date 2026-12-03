@@ -50,6 +50,8 @@ pub enum QuantityUnit {
     MolPerLitre,
     /// HP1c: an electricity meter's reading, kWh.
     KilowattHour,
+    /// FERM1: the angle of a polarimeter, degrees.
+    Degree,
 }
 
 impl From<Unit> for QuantityUnit {
@@ -77,6 +79,7 @@ impl From<Unit> for QuantityUnit {
             Unit::SpecificGravity => Self::SpecificGravity,
             Unit::MolPerLitre => Self::MolPerLitre,
             Unit::KilowattHour => Self::KilowattHour,
+            Unit::Degree => Self::Degree,
         }
     }
 }

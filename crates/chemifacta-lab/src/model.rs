@@ -1049,6 +1049,77 @@ pub enum Operation {
     ObserveResin {
         lot: String,
     },
+    /// FERM1: sugar, starch and fermentation bench operations.
+    PourFerm {
+        from: String,
+        to: String,
+        mass_kg: f64,
+    },
+    WeighFerm {
+        lot: String,
+    },
+    PressJuiceFerm {
+        roots: String,
+        root_kg: f64,
+        water_kg: f64,
+        juice_to: String,
+        pulp_to: String,
+    },
+    MashMaltFerm {
+        base: String,
+        base_kg: f64,
+        malt: String,
+        malt_kg: f64,
+        water_kg: f64,
+        liquefy_k: f64,
+        rest_k: f64,
+        rest_hours: f64,
+        mash_to: String,
+    },
+    CookAcidFerm {
+        source: String,
+        kg: f64,
+        h2so4_kg: f64,
+        water_kg: f64,
+        temperature_k: f64,
+        hours: f64,
+        caco3_kg: f64,
+        mash_to: String,
+        sludge_to: Option<String>,
+        gas_to: Option<String>,
+    },
+    FermentAlcoholFerm {
+        must: String,
+        kg: f64,
+        strain: chemifacta_core::fermentation::Strain,
+        temperature_k: f64,
+        hours: f64,
+        beer_to: String,
+        gas_to: String,
+    },
+    FermentAceticFerm {
+        liquor: String,
+        kg: f64,
+        strain: chemifacta_core::fermentation::AceticStrain,
+        method: chemifacta_core::fermentation::AceticMethod,
+        temperature_k: f64,
+        hours: f64,
+        vinegar_to: String,
+        gas_to: String,
+    },
+    StripBeerFerm {
+        beer: String,
+        kg: f64,
+        spirit_to: String,
+        stillage_to: String,
+    },
+    TestFerm {
+        lot: String,
+        test: chemifacta_core::fermentation::view::Test,
+    },
+    ObserveFerm {
+        lot: String,
+    },
     /// POLY1d: regenerated-cellulose, pulping & CS2 bench operations.
     PourCellulose {
         from: String,
@@ -1811,6 +1882,8 @@ pub enum ObservationKind {
     Resin(crate::resin::ResinObservation),
     /// POLY1d: what a regenerated-cellulose, pulp or CS2 trial/look shows (no composition).
     Cellulose(crate::cellulose::CelluloseObservation),
+    /// FERM1: what a sugar, starch or fermentation trial/look shows (no composition).
+    Ferm(crate::fermentation::FermObservation),
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -1853,6 +1926,8 @@ pub enum Warning {
     Resin(Box<crate::resin::ResinEvaluation>),
     /// POLY1d backend truth (pulping, CS2, viscose and cuprammonium); redacted.
     Cellulose(Box<crate::cellulose::CelluloseEvaluation>),
+    /// FERM1 backend truth (juice, mash, fermentation, vinegar, still); redacted.
+    Ferm(Box<crate::fermentation::FermEvaluation>),
     /// M3c opt-in caloric proxy; physical reaction/solute heat is unevaluated.
     UncalibratedBrineCaloricProxy {
         missing_species: Vec<String>,
@@ -1929,6 +2004,8 @@ pub enum Unit {
     MolPerLitre,
     /// HP1c: an electricity meter's reading, kWh.
     KilowattHour,
+    /// FERM1: the angle of a polarimeter, degrees.
+    Degree,
 }
 
 /// No true value or species identity is included in a measurement.

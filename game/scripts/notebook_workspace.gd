@@ -44,6 +44,8 @@ var cellulose: RefCounted
 var nitric: RefCounted
 ## PET1c-2: the petroleum bench.
 var petroleum: RefCounted
+## FERM1-3: the fermentation bench. Saved only once used so older saves keep their bytes.
+var fermentation: RefCounted
 var challenge: RefCounted
 var intro_page := 0
 var hints_closed := false
@@ -207,6 +209,13 @@ func ensure_petroleum() -> RefCounted:
 	return petroleum
 
 
+func ensure_fermentation() -> RefCounted:
+	ensure_sessions()
+	if fermentation == null:
+		fermentation = ClassDB.instantiate("FermLabSession")
+	return fermentation
+
+
 func start_challenge(seed: int = 12345) -> Dictionary:
 	var candidate_lab: RefCounted = ClassDB.instantiate("LabSession")
 	var candidate_challenge: RefCounted = ClassDB.instantiate("ChallengeSession")
@@ -239,6 +248,7 @@ func start_challenge(seed: int = 12345) -> Dictionary:
 	cellulose = null
 	nitric = null
 	petroleum = null
+	fermentation = null
 	record_links = {}
 	active_template = 0
 	active_sample = 0
@@ -274,6 +284,7 @@ func start_free() -> void:
 	cellulose = null
 	nitric = null
 	petroleum = null
+	fermentation = null
 	challenge = null
 	record_links = {}
 	active_template = 0
@@ -438,6 +449,11 @@ func save_workspace(path: String = SAVE_PATH) -> Dictionary:
 			if bench_json.is_empty() or bench_json.to_utf8_buffer().size() > 8 * 1024 * 1024:
 				return failure(tr("notebook_workspace.save_workspace.error_2"), "notebook_workspace.save_workspace.error_2")
 			fields[bench[1]] = bench_json
+	if fermentation != null and _ferm_has_data(fermentation):
+		var ferm_json: String = fermentation.export_json()
+		if ferm_json.is_empty() or ferm_json.to_utf8_buffer().size() > 8 * 1024 * 1024:
+			return failure(tr("notebook_workspace.save_workspace.error_2"), "notebook_workspace.save_workspace.error_2")
+		fields["fermentation_json"] = ferm_json
 	var payload := JSON.stringify(fields)
 	if payload.to_utf8_buffer().size() > MAX_BYTES:
 		return failure(tr("notebook_workspace.save_workspace.error_2"), "notebook_workspace.save_workspace.error_2")
@@ -661,6 +677,13 @@ func load_workspace(path: String = SAVE_PATH) -> Dictionary:
 		if not payload.petroleum_json is String: return failure(tr("notebook_workspace.load_workspace.error_16"), "notebook_workspace.load_workspace.error_16")
 		var petroleum_restored: Dictionary = candidate_petroleum.restore_json(payload.petroleum_json, candidate_note)
 		if not petroleum_restored.get("ok", false): return petroleum_restored
+	# FERM1-3: saves from before have no fermentation bench.
+	var candidate_fermentation: RefCounted = null
+	if payload.has("fermentation_json"):
+		if not payload.fermentation_json is String: return failure(tr("notebook_workspace.load_workspace.error_16"), "notebook_workspace.load_workspace.error_16")
+		candidate_fermentation = ClassDB.instantiate("FermLabSession")
+		var ferm_restored: Dictionary = candidate_fermentation.restore_json(payload.fermentation_json, candidate_note)
+		if not ferm_restored.get("ok", false): return ferm_restored
 	# RT1b-2: the bench shows a specimen in research custody: mark the
 	# restored session as its mirror again (never live material).
 	var lab_specimen := _read_id(payload.get("lab_specimen", 0))
@@ -695,6 +718,7 @@ func load_workspace(path: String = SAVE_PATH) -> Dictionary:
 	cellulose = candidate_cellulose
 	nitric = candidate_nitric
 	petroleum = candidate_petroleum
+	fermentation = candidate_fermentation
 	lab = candidate_lab
 	challenge = candidate_challenge
 	intro_page = saved_intro
@@ -746,6 +770,19 @@ func _has_id(items: Array, id: int, record: bool = false) -> bool:
 	for item: Dictionary in items:
 		if int(item.metadata.id if record else item.id) == id:
 			return true
+	return false
+
+
+func _ferm_has_data(ferm_session: RefCounted) -> bool:
+	var st: Dictionary = ferm_session.get_state()
+	if st.get("bench") != null:
+		return true
+	var hyps: Variant = st.get("hypotheses", {})
+	if hyps is Dictionary:
+		for k: Variant in hyps:
+			var h: Dictionary = hyps[k]
+			if not str(h.get("sugars", "")).is_empty() or not str(h.get("temperature", "")).is_empty() or not str(h.get("makes_methanol", "")).is_empty() or not str(h.get("tar_tolerant", "")).is_empty():
+				return true
 	return false
 
 

@@ -767,6 +767,24 @@ func _draw_works_mark(center: Vector2, kind: String) -> void:
 			half.append(center + Vector2.from_angle(PI / 2.0 + PI * index / 12.0) * 6.5)
 		draw_colored_polygon(half, ACCENT)
 		return
+	if kind == "starch_sugar_works":
+		# FERM1-3: ◧ starch/sugar pre-treatment works (left half filled).
+		draw_rect(Rect2(center - Vector2(8.5, 8.5), Vector2(17, 17)), Color("11151B"))
+		draw_rect(Rect2(center - Vector2(6.5, 6.5), Vector2(13, 13)), ACCENT, false, 1.6)
+		draw_rect(Rect2(center - Vector2(6.5, 6.5), Vector2(6.5, 13)), ACCENT)
+		return
+	if kind == "alcohol_distillery":
+		# FERM1-3: ◨ alcohol distillery (right half filled).
+		draw_rect(Rect2(center - Vector2(8.5, 8.5), Vector2(17, 17)), Color("11151B"))
+		draw_rect(Rect2(center - Vector2(6.5, 6.5), Vector2(13, 13)), ACCENT, false, 1.6)
+		draw_rect(Rect2(center - Vector2(0.0, 6.5), Vector2(6.5, 13)), ACCENT)
+		return
+	if kind == "vinegar_works":
+		# FERM1-3: ◪ vinegar works (lower-right diagonal half filled).
+		draw_rect(Rect2(center - Vector2(8.5, 8.5), Vector2(17, 17)), Color("11151B"))
+		draw_rect(Rect2(center - Vector2(6.5, 6.5), Vector2(13, 13)), ACCENT, false, 1.6)
+		draw_colored_polygon(PackedVector2Array([center + Vector2(6.5, -6.5), center + Vector2(6.5, 6.5), center + Vector2(-6.5, 6.5)]), ACCENT)
+		return
 	# POLY1d-3: the four regenerated-cellulose works' marks (all in the bundled
 	# font, none used before): ◑ pulp mill (right half filled), ◒ carbon
 	# disulfide works (lower half), ◓ viscose works (upper half), ▩ cuprammonium

@@ -65,6 +65,8 @@ const WORK_PANELS := {
 	"nitric": "fertilizer_panel.title",
 	# PET1c-2 「石油の実験」.
 	"petroleum": "petroleum_lab.title",
+	# FERM1-3 「発酵と糖の実験」.
+	"fermentation": "ferm_panel.title",
 }
 const WORK_ACTIONS := {
 	"distill": "recovery_panel.ready.button_3",
@@ -254,6 +256,25 @@ const WORK_ACTIONS := {
 	"dyeing_soap": "dyeing_panel.work.soap",
 	"dyeing_test": "dyeing_panel.section.test",
 	"dyeing_observe": "dyeing_panel.work.observe",
+	# FERM1-3 「発酵と糖の実験」.
+	"ferm_extract_juice": "ferm_panel.op.extract_juice",
+	"ferm_saccharify_malt": "ferm_panel.op.saccharify_malt",
+	"ferm_saccharify_acid": "ferm_panel.op.saccharify_acid",
+	"ferm_alcohol": "ferm_panel.op.ferment_alcohol",
+	"ferm_acetic": "ferm_panel.op.ferment_acetic",
+	"ferm_still": "ferm_panel.op.send_to_still",
+	"ferm_polarimeter": "ferm_panel.op.polarimeter",
+	"ferm_clerget": "ferm_panel.op.clerget",
+	"ferm_fehling": "ferm_panel.op.fehling",
+	"ferm_barfoed": "ferm_panel.op.barfoed",
+	"ferm_iodine": "ferm_panel.op.iodine",
+	"ferm_balling": "ferm_panel.op.balling",
+	"ferm_acid_titrate": "ferm_panel.op.acid_titrate",
+	"ferm_barium_ash": "ferm_panel.op.barium_ash",
+	"ferm_methanol_test": "ferm_panel.op.methanol_test",
+	"ferm_pour": "rubber_panel.op.pour",
+	"ferm_weigh": "organic_panel.weigh",
+	"ferm_observe": "dyeing_panel.work.observe",
 }
 ## MET1c: the methods of metallurgy records (crates/chemifacta-research/src/saved.rs).
 const METALLURGY_CRUCIBLE := "るつぼ炉（{temperature} ℃、{atmosphere}、{minutes} 分）"
@@ -432,6 +453,24 @@ const DYEING_MORDANTS := {"none": "dyeing_panel.mordant.none", "alum": "dyeing_p
 const DYEING_STUFFS := {"madder": "dyeing_panel.name.madder", "alizarin_paste": "dyeing_panel.name.alizarin_paste"}
 const DYEING_TESTS := {"light": "dyeing_panel.test.light", "washing": "dyeing_panel.test.washing", "rubbing": "dyeing_panel.test.rubbing"}
 const DYEING_TEST_SEPARATOR := "・"
+## FERM1-3: the fermentation bench's record methods and prediction statements.
+const FERM_JUICE := "搾汁"
+const FERM_SACCHARIFY := "糖化（{method}）"
+const FERM_FERMENT := "発酵（{strain}）"
+const FERM_POLARIMETER := "旋光の測定"
+const FERM_FEHLING := "フェーリングの滴定"
+const FERM_IODINE := "ヨウ素の試験"
+const FERM_BALLING := "糖度の測定"
+const FERM_ACID_TITRATE := FERTILIZER_TITRATION
+const FERM_METHANOL_TEST := "メタノールの試験"
+const FERM_RATIONALE_SUGAR := FERM_FEHLING
+const FERM_RATIONALE_ETHANOL := FERM_BALLING
+const FERM_RATIONALE_ACETIC := FERM_ACID_TITRATE
+const FERM_PREDICTION_REDUCING_SUGAR := "予測する還元糖 {value} g/100 mL"
+const FERM_PREDICTION_ETHANOL := "予測するエタノール {value} %"
+const FERM_PREDICTION_ACETIC := "予測する酢酸 {value} %"
+const FERM_SACCHARIFY_METHODS := {"malt": "works.ferm.saccharify.malt", "acid": "works.ferm.saccharify.acid"}
+const FERM_STRAINS := {"brewing_1": "ferm_panel.strain.brewing_1", "brewing_2_cold": "ferm_panel.strain.brewing_2_cold", "wild_monosaccharide": "ferm_panel.strain.wild_monosaccharide", "slow_cask": "ferm_panel.strain.slow_cask", "fast_tower": "ferm_panel.strain.fast_tower"}
 const PROCESS_NOTES := "プレイヤーが表示した工程計算結果。実測ではない。"
 ## Written by the Rust adapter as its own line of process-record notes.
 const PROCESS_ESTIMATE_NOTE := "M9 工程定常計算。実測・校正済み分析ではありません。純度はM6規約の計算推定値です。"
@@ -540,6 +579,13 @@ const EXACT := {
 	PETROLEUM_ACID_WASH: "saved_text.petroleum.acid_wash",
 	PETROLEUM_PRESS: "saved_text.petroleum.press",
 	PETROLEUM_FIRE_TEST: "saved_text.petroleum.fire_test",
+	# FERM1-3.
+	FERM_JUICE: "saved_text.ferm.juice",
+	FERM_POLARIMETER: "saved_text.ferm.polarimeter",
+	FERM_FEHLING: "saved_text.ferm.fehling",
+	FERM_IODINE: "saved_text.ferm.iodine",
+	FERM_BALLING: "saved_text.ferm.balling",
+	FERM_METHANOL_TEST: "saved_text.ferm.methanol_test",
 	PROCESS_ESTIMATE_NOTE: "saved_text.process.estimate_note",
 }
 
@@ -594,6 +640,8 @@ const LEDGER_EXACT := {
 	# POLY1c-2: the casein plastic works' milk and the resin works' chemicals.
 	"脱脂乳": "works.item.skim_milk",
 	"薬品代": "saved_text.ledger.merchant_chemicals",
+	# FERM1-2 / FERM1-3: crops bought for fermentation works.
+	"作物（穂実・甘根・丸芋）": "saved_text.ledger.crops",
 	# ACID2e: commercial explosives, repair, and compensation.
 	"黒色火薬": "works.item.black_powder",
 	"ダイナマイト": "works.item.dynamite",
@@ -706,6 +754,11 @@ const TEMPLATES := [
 	[RAYON_PREDICTION_GRAVITY, "saved_text.rayon.prediction_gravity", {}],
 	[PETROLEUM_PREDICTION_FIRE, "saved_text.petroleum.prediction_fire", {}],
 	[PETROLEUM_PREDICTION_GRAVITY, "saved_text.petroleum.prediction_gravity", {}],
+	[FERM_SACCHARIFY, "saved_text.ferm.saccharify", {"method": "ferm_saccharify_method"}],
+	[FERM_FERMENT, "saved_text.ferm.ferment", {"strain": "ferm_strain"}],
+	[FERM_PREDICTION_REDUCING_SUGAR, "saved_text.ferm.prediction_reducing_sugar", {}],
+	[FERM_PREDICTION_ETHANOL, "saved_text.ferm.prediction_ethanol", {}],
+	[FERM_PREDICTION_ACETIC, "saved_text.ferm.prediction_acetic", {}],
 ]
 
 ## Generated special orders (crates/chemifacta-economy/src/saved.rs).
@@ -815,6 +868,19 @@ static func petroleum_prediction_fire(celsius: float) -> String:
 
 static func petroleum_prediction_gravity(gravity: float) -> String:
 	return PETROLEUM_PREDICTION_GRAVITY.format({"value": "%.3f" % gravity})
+
+
+## FERM1-3: the stored statements of the fermentation bench's predictions.
+static func ferm_prediction_reducing_sugar(g_per_100ml: float) -> String:
+	return FERM_PREDICTION_REDUCING_SUGAR.format({"value": "%.1f" % g_per_100ml})
+
+
+static func ferm_prediction_ethanol(percent: float) -> String:
+	return FERM_PREDICTION_ETHANOL.format({"value": "%.1f" % percent})
+
+
+static func ferm_prediction_acetic(percent: float) -> String:
+	return FERM_PREDICTION_ACETIC.format({"value": "%.1f" % percent})
 
 
 ## HP1c: the stored statement of an off-gas ammonia prediction (%).
@@ -1027,6 +1093,10 @@ static func _value(value: String, kind: String) -> Variant:
 			return _tr(DYEING_MORDANTS[value]) if DYEING_MORDANTS.has(value) else null
 		"dye_stuff":
 			return _tr(DYEING_STUFFS[value]) if DYEING_STUFFS.has(value) else null
+		"ferm_saccharify_method":
+			return _tr(FERM_SACCHARIFY_METHODS[value]) if FERM_SACCHARIFY_METHODS.has(value) else null
+		"ferm_strain":
+			return _tr(FERM_STRAINS[value]) if FERM_STRAINS.has(value) else null
 		"dye_tests":
 			var named: Array[String] = []
 			for code in value.split(DYEING_TEST_SEPARATOR):
