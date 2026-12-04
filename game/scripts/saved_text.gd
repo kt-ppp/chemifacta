@@ -141,6 +141,32 @@ const WORK_ACTIONS := {
 	"electrolyze_supply": "elec_panel.electrolyze_supply",
 	"weigh_electrodes": "elec_panel.weigh_electrodes",
 	"measure_gas": "elec_panel.measure_gas",
+	# MET2S-1 「電気の実験」の銅.
+	"wet_charge": "elec_panel.copper.wet.charge",
+	"wet_add": "elec_panel.copper.wet.add",
+	"wet_run": "elec_panel.copper.wet.run",
+	"wet_separate": "elec_panel.copper.wet.separate",
+	"wet_assay_liquor": "elec_panel.copper.wet.assay_liquor",
+	"wet_assay_solid": "elec_panel.copper.wet.assay_solid",
+	"fire_charge": "elec_panel.copper.fire.charge",
+	"fire_add": "elec_panel.copper.fire.add",
+	"fire_blow": "elec_panel.copper.fire.blow",
+	"fire_hold": "elec_panel.copper.fire.hold",
+	"fire_pole": "elec_panel.copper.fire.pole",
+	"fire_skim": "elec_panel.copper.fire.skim",
+	"fire_sample": "elec_panel.copper.fire.sample",
+	"fire_cast": "elec_panel.copper.fire.cast",
+	"fire_assay": "elec_panel.copper.fire.assay",
+	"bath_prepare": "elec_panel.copper.refine.bath",
+	"cell_assemble": "elec_panel.copper.refine.assemble",
+	"cell_run": "elec_panel.copper.refine.run",
+	"cell_disassemble": "elec_panel.copper.refine.disassemble",
+	"bath_assay": "elec_panel.copper.refine.assay_bath",
+	"cell_solid_assay": "elec_panel.copper.refine.assay_solid",
+	# MET2S-1 「冶金の実験」の硫化銅.
+	"roast_copper": "metallurgy_panel.record.cu_roast",
+	"smelt_matte": "metallurgy_panel.record.cu_matte",
+	"convert_matte": "metallurgy_panel.record.cu_converter",
 	"disassemble": "elec_panel.disassemble",
 	"calibrate": "elec_panel.calibrate",
 	# ORG1e 「有機の実験」.
@@ -354,6 +380,11 @@ const ELEC_ELECTROLYSIS := "電気分解（{source}）"
 const ELEC_WEIGH := "電極の秤量"
 const ELEC_GAS_VOLUME := "気体の体積の測定"
 const ELEC_PREDICTION_EMF := "予測する起電力 {value} V"
+## MET2S-1: the predictions of an analysis of the copper items (g/L, %) and
+## the name of such a reading as evidence.
+const ELEC_PREDICTION_LIQUOR := "予測する分析の値 {value} g/L"
+const ELEC_PREDICTION_PERCENT := "予測する分析の値 {value}%"
+const ELEC_COPPER_ASSAY := "銅の実験の分析の読み"
 const ELEC_SOURCES := {"battery": "elec_panel.tab.battery", "supply": "elec_panel.source.supply"}
 ## ORG1e: the organic panel's record methods, rationale and prediction
 ## originals (crates/chemifacta-research/src/saved.rs).
@@ -541,6 +572,8 @@ const EXACT := {
 	ELEC_DISCHARGE: "saved_text.elec.discharge",
 	ELEC_WEIGH: "saved_text.elec.weigh",
 	ELEC_GAS_VOLUME: "saved_text.elec.gas_volume",
+	# MET2S-1.
+	ELEC_COPPER_ASSAY: "saved_text.elec.copper_assay",
 	# ORG1e.
 	ORGANIC_SPIRIT: "saved_text.organic.spirit",
 	ORGANIC_STAGES: "saved_text.organic.stages",
@@ -744,6 +777,8 @@ const TEMPLATES := [
 	[SOAP_PREDICTION_SV, "saved_text.soap.prediction_sv", {}],
 	[ELEC_ELECTROLYSIS, "saved_text.elec.electrolysis", {"source": "elec_source"}],
 	[ELEC_PREDICTION_EMF, "saved_text.elec.prediction_emf", {}],
+	[ELEC_PREDICTION_LIQUOR, "saved_text.elec.prediction_liquor", {}],
+	[ELEC_PREDICTION_PERCENT, "saved_text.elec.prediction_percent", {}],
 	[ORGANIC_TAR, "saved_text.organic.tar", {"still": "organic_still"}],
 	[ORGANIC_PREDICTION_STAGES, "saved_text.organic.prediction_stages", {}],
 	[DYEING_DYE, "saved_text.dyeing.dye", {"fibre": "dye_fibre", "mordant": "dye_mordant", "dyestuff": "dye_stuff"}],
@@ -841,6 +876,15 @@ static func soap_prediction_sv(mg_koh_per_g: float) -> String:
 ## ELEC1c: the stored statement of an open-circuit EMF prediction (V).
 static func elec_prediction_emf(volts: float) -> String:
 	return ELEC_PREDICTION_EMF.format({"value": "%.2f" % volts})
+
+
+## MET2S-1: the stored statements of an analysis prediction (g/L; %).
+static func elec_prediction_liquor(grams_per_litre: float) -> String:
+	return ELEC_PREDICTION_LIQUOR.format({"value": "%.2f" % grams_per_litre})
+
+
+static func elec_prediction_percent(percent: float) -> String:
+	return ELEC_PREDICTION_PERCENT.format({"value": "%.3f" % percent})
 
 
 ## ORG1e: the stored statement of a theoretical-stage prediction.

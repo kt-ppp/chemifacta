@@ -12,6 +12,7 @@ pub mod coal_gas;
 pub mod coke_oven;
 pub mod copper;
 pub mod copper_fire;
+pub mod copper_panel;
 pub mod copper_refining;
 pub mod copper_wet;
 pub mod dyeing;
@@ -506,6 +507,13 @@ impl Lab {
             .manifest
             .models
             .iter()
+            .any(|x| x == copper_panel::MODEL_TAG)
+        {
+            Self::new_elec_copper_panel(record.initial.clone(), record.seed)?
+        } else if record
+            .manifest
+            .models
+            .iter()
             .any(|x| x == fermentation::MODEL_TAG)
         {
             Self::new_ferm(record.initial.clone(), record.seed)?
@@ -670,6 +678,13 @@ impl Lab {
 
     pub fn replay(record: &ExperimentRecord) -> Result<Self, LabError> {
         let mut lab = if record
+            .manifest
+            .models
+            .iter()
+            .any(|x| x == copper_panel::MODEL_TAG)
+        {
+            Self::new_elec_copper_panel(record.initial.clone(), record.seed)?
+        } else if record
             .manifest
             .models
             .iter()

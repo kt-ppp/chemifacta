@@ -39,6 +39,8 @@ use serde_json::{Value, json};
 
 use crate::background::{Background, Tickets};
 
+mod copper;
+
 type Work = Background<Result<(String, Vec<String>), Fail>>;
 
 const PREFIX: &str = "elec";
@@ -108,7 +110,10 @@ enum Step {
     /// 「電池の電圧を測る」 (the newest Daniell cell, circuit open).
     MeasureVoltage,
     /// 「電池で電流を流す」 (the newest Daniell cell across a resistor).
-    Discharge { minutes: f64, resistance_ohm: f64 },
+    Discharge {
+        minutes: f64,
+        resistance_ohm: f64,
+    },
     /// 「電池で電気分解する」 (the newest `cells` Daniell cells).
     ElectrolyzeBattery {
         cells: u32,
@@ -116,23 +121,126 @@ enum Step {
         minutes: f64,
     },
     /// 「電源で電気分解する」 (constant current).
-    ElectrolyzeSupply { current_a: f64, minutes: f64 },
+    ElectrolyzeSupply {
+        current_a: f64,
+        minutes: f64,
+    },
     /// 「電極を量る」: both electrodes of the newest cell (`auto:battery`,
     /// `auto:electrolysis`).
-    WeighElectrodes { cell: String },
+    WeighElectrodes {
+        cell: String,
+    },
     /// 「気体の量を測る」: the newest collected gases, over water.
     MeasureGas,
     /// 「槽をばらす」: the newest cell (`auto:battery`, `auto:electrolysis`).
-    Disassemble { cell: String },
+    Disassemble {
+        cell: String,
+    },
     /// 「観察する」: the newest cell (`auto:…`) or a lot.
-    Observe { target: String },
+    Observe {
+        target: String,
+    },
     /// 「校正する」.
-    Calibrate { instrument: String },
+    Calibrate {
+        instrument: String,
+    },
+    /// MET2S-1 「浸出と置換の槽に入れる」: solids (the ore, the scrap iron) and
+    /// liquids (water, oil of vitriol, a liquor), each `(stock or lot, grams)`.
+    WetCharge {
+        solids: Vec<(String, f64)>,
+        liquids: Vec<(String, f64)>,
+    },
+    /// 「足す」: one more stock into the newest tank.
+    WetAdd {
+        stock: String,
+        grams: f64,
+    },
+    /// 「かき混ぜて置く」: the newest tank open to the air for `hours`.
+    WetRun {
+        hours: f64,
+    },
+    /// 「液と固体を分ける」.
+    WetSeparate,
+    /// 「液を分析する」 / 「固体を分析する」: a sample (grams) of a lot.
+    WetAssayLiquor {
+        lot: String,
+        grams: f64,
+    },
+    WetAssaySolid {
+        lot: String,
+        grams: f64,
+    },
+    /// MET2S-1 「炉床に入れる」: a metal stock and the flux sand (grams), the
+    /// hearth at `temperature_c`.
+    FireCharge {
+        stock: String,
+        grams: f64,
+        sand_grams: f64,
+        temperature_c: f64,
+    },
+    /// 「足す」.
+    FireAdd {
+        stock: String,
+        grams: f64,
+    },
+    /// 「空気を吹き込む」 (`air`) / 「そのまま保つ」.
+    FireBlow {
+        minutes: f64,
+        air: bool,
+    },
+    /// 「さおを入れる」: wood pole (grams).
+    FirePole {
+        grams: f64,
+    },
+    /// 「スラグをすくう」.
+    FireSkim,
+    /// 「金属を採る」 (grams).
+    FireSample {
+        grams: f64,
+    },
+    /// 「陽極に鋳る」.
+    FireCast,
+    /// 「試料を分析する」.
+    FireAssay {
+        lot: String,
+        grams: f64,
+    },
+    /// MET2S-1 「浴をつくる」: copper and free acid in g/L.
+    BathPrepare {
+        copper_g_per_l: f64,
+        acid_g_per_l: f64,
+    },
+    /// 「槽を組む」: an anode (grams of a stock or a lot), the starter sheet
+    /// and the newest bath, the plates `gap_cm` apart.
+    CellAssemble {
+        anode: String,
+        anode_grams: f64,
+        gap_cm: f64,
+    },
+    /// 「電気を流す」: current density (A/m²), hours, bath temperature (℃).
+    CellRun {
+        density_a_per_m2: f64,
+        hours: f64,
+        temperature_c: f64,
+    },
+    /// 「槽をばらす」 for the refining cell (the slime is weighed).
+    CellDisassemble,
+    /// 「浴を分析する」 / 「固体を分析する」.
+    BathAssay {
+        lot: String,
+        grams: f64,
+    },
+    CellSolidAssay {
+        lot: String,
+        grams: f64,
+    },
 }
 
 #[derive(Debug)]
 enum Fail {
     Code(&'static str),
+    /// A refusal that names a window of ℃ (`low_c`, `high_c`).
+    Window(&'static str, f64, f64),
     Other(String),
 }
 
@@ -239,6 +347,9 @@ pub(crate) fn refusal(error: &LabError) -> Option<&'static str> {
 }
 
 fn classify(error: LabError) -> Fail {
+    if let Some(copper) = copper::refusal(&error) {
+        return copper;
+    }
     match refusal(&error) {
         Some(code) => Fail::Code(code),
         None => Fail::Other(error.to_string()),
@@ -250,7 +361,7 @@ fn ensure_lab<'a>(file: &mut ElecFile, live_lab: &'a mut Option<Lab>) -> Result<
         let lab = match &file.experiment {
             Some(record) => Lab::replay(record).map_err(reason)?,
             None => {
-                let lab = electro::panel_lab(1).map_err(reason)?;
+                let lab = chemifacta_lab::copper_panel::panel_lab(1).map_err(reason)?;
                 file.experiment = Some(lab.record());
                 lab
             }
@@ -303,6 +414,8 @@ fn tag_of(id: &str) -> &str {
         electro::WATER => "water",
         electro::CHALCANTHITE => "chalcanthite",
         electro::GOSLARITE => "goslarite",
+        // MET2S-1: the copper benches' stocks are named by their own IDs.
+        _ if id.starts_with("cw-") || id.starts_with("cf-") || id.starts_with("cr-") => id,
         _ => {
             let mut parts = id.split('-');
             if parts.next() == Some(PREFIX) {
@@ -327,7 +440,7 @@ fn cell_kind(slot: &ElectroCellSlot) -> &'static str {
         ElectroCellSlot::Electrolysis(_) => "electrolysis",
         // The ELEC2b salt cell is not part of this panel's bench.
         ElectroCellSlot::Diaphragm(_) => "diaphragm",
-        // The ELEC3b refining cell is not part of this panel's bench either.
+        // MET2S-1: the copper cells are the copper tab's.
         ElectroCellSlot::Refining(_) => "refining",
         // The MET2a wet copper tank is not part of this panel's bench either.
         ElectroCellSlot::WetCopper(_) => "wet-copper",
@@ -353,7 +466,16 @@ fn cells_of(lab: &Lab, kind: &str) -> Vec<String> {
 fn resolve_cell(lab: &Lab, target: &str) -> Result<String, Fail> {
     let kind = target
         .strip_prefix("auto:")
-        .filter(|k| ["battery", "electrolysis"].contains(k))
+        .filter(|k| {
+            [
+                "battery",
+                "electrolysis",
+                "refining",
+                "wet-copper",
+                "copper-fire",
+            ]
+            .contains(k)
+        })
         .ok_or(Fail::Code("unknown_mode"))?;
     cells_of(lab, kind)
         .into_iter()
@@ -396,6 +518,9 @@ fn seconds_of(minutes: f64) -> Result<f64, Fail> {
 }
 
 fn run_step(file: &mut ElecFile, live_lab: &mut Option<Lab>, step: &Step) -> Result<(), Fail> {
+    if copper::is_copper(step) {
+        return copper::run(file, live_lab, step);
+    }
     let d = params().map_err(reason)?.cell_defaults.clone();
     let lab = ensure_lab(file, live_lab)?;
     let op = match step {
@@ -583,6 +708,8 @@ fn run_step(file: &mut ElecFile, live_lab: &mut Option<Lab>, step: &Step) -> Res
                 systematic_bias: 0.0,
             }
         }
+        // The copper items are run above.
+        _ => return Err(Fail::Code("unknown_mode")),
     };
     execute_on(file, live_lab, op)
 }
@@ -619,7 +746,13 @@ fn lots_view(lab: &Lab) -> Vec<Value> {
 
 fn cells_view(lab: &Lab) -> Vec<Value> {
     let mut out = Vec::new();
-    for kind in ["battery", "electrolysis"] {
+    for kind in [
+        "battery",
+        "electrolysis",
+        "wet-copper",
+        "copper-fire",
+        "refining",
+    ] {
         for id in cells_of(lab, kind) {
             out.push(json!({"id": id, "kind": kind}));
         }
@@ -675,21 +808,35 @@ fn step_action(step: &Step) -> &'static str {
         Step::Disassemble { .. } => "disassemble",
         Step::Observe { .. } => "observe",
         Step::Calibrate { .. } => "calibrate",
+        other => copper::action(other).unwrap_or("prepare_solution"),
     }
 }
 
+/// The actions that name a draft (the first of them; else the first step).
+const MAIN_ACTIONS: [&str; 16] = [
+    "electrolyze_battery",
+    "electrolyze_supply",
+    "discharge",
+    "measure_voltage",
+    "weigh_electrodes",
+    "measure_gas",
+    // MET2S-1: the copper items.
+    "wet_run",
+    "wet_assay_liquor",
+    "wet_assay_solid",
+    "fire_blow",
+    "fire_hold",
+    "fire_pole",
+    "fire_assay",
+    "cell_run",
+    "bath_assay",
+    "cell_solid_assay",
+];
+
 fn draft_action(steps: &[Step]) -> &'static str {
-    const MAIN: [&str; 6] = [
-        "electrolyze_battery",
-        "electrolyze_supply",
-        "discharge",
-        "measure_voltage",
-        "weigh_electrodes",
-        "measure_gas",
-    ];
     for step in steps {
         let action = step_action(step);
-        if MAIN.contains(&action) {
+        if MAIN_ACTIONS.contains(&action) {
             return action;
         }
     }
@@ -710,22 +857,14 @@ fn op_action(op: &Operation) -> &'static str {
         Operation::DisassembleElectroCell { .. } => "disassemble",
         Operation::ObserveElectro { .. } => "observe",
         Operation::Calibrate { .. } => "calibrate",
-        _ => "prepare_solution",
+        other => copper::op_action(other).unwrap_or("prepare_solution"),
     }
 }
 
 fn infer_slice_action(slice: &[RecordedStep]) -> &'static str {
-    const MAIN: [&str; 6] = [
-        "electrolyze_battery",
-        "electrolyze_supply",
-        "discharge",
-        "measure_voltage",
-        "weigh_electrodes",
-        "measure_gas",
-    ];
     for s in slice {
         let action = op_action(&s.operation);
-        if MAIN.contains(&action) {
+        if MAIN_ACTIONS.contains(&action) {
             return action;
         }
     }
@@ -746,6 +885,7 @@ fn slice_readings(slice: &[RecordedStep], lab: &Lab) -> Value {
         match tag_of(id) {
             "daniell" => "battery",
             "cell" => "electrolysis",
+            "refcell" => "refining",
             _ => "",
         }
     };
@@ -851,7 +991,18 @@ fn slice_readings(slice: &[RecordedStep], lab: &Lab) -> Value {
         "seen": seen,
         "calibrated": calibrated,
         "viscosity_warning": viscosity_warning,
+        "copper": copper::slice_view(slice),
     })
+}
+
+/// A batch's readings, with the refining cell's summary worked from the
+/// weighings up to the end of the batch when the batch touched it.
+fn batch_readings(all: &[RecordedStep], start: usize, end: usize, lab: &Lab) -> Value {
+    let mut item = slice_readings(&all[start..end], lab);
+    if copper::touches_refining(&all[start..end]) {
+        item["refining"] = copper::refining_summary(&all[..end]);
+    }
+    item
 }
 
 fn readings_view(file: &ElecFile, lab: &Lab) -> Value {
@@ -861,7 +1012,7 @@ fn readings_view(file: &ElecFile, lab: &Lab) -> Value {
     let mut batches = Vec::new();
     if file.works.is_empty() {
         if !all_steps.is_empty() {
-            let mut item = slice_readings(all_steps, lab);
+            let mut item = batch_readings(all_steps, 0, all_steps.len(), lab);
             item["batch_index"] = json!(0);
             item["batch_count"] = json!(1);
             item["action"] = json!(infer_slice_action(all_steps));
@@ -876,7 +1027,7 @@ fn readings_view(file: &ElecFile, lab: &Lab) -> Value {
                 continue;
             }
             let slice = &all_steps[start..end];
-            let mut item = slice_readings(slice, lab);
+            let mut item = batch_readings(all_steps, start, end, lab);
             let action = w
                 .action
                 .as_deref()
@@ -963,7 +1114,7 @@ impl ElecSession {
             .serial
             .checked_add(1)
             .ok_or_else(|| "experiment ID overflow".to_string())?;
-        let lab = electro::panel_lab(serial).map_err(reason)?;
+        let lab = chemifacta_lab::copper_panel::panel_lab(serial).map_err(reason)?;
         self.file.serial = serial;
         self.file.experiment = Some(lab.record());
         self.file.works.clear();
@@ -1161,6 +1312,16 @@ fn respond(value: Result<Value, Fail>) -> VarDictionary {
                 "message": crate::translation::source("RUST_COMMON_ERROR_INPUT")
             }
         })),
+        Err(Fail::Window(code, low_c, high_c)) => dictionary(json!({
+            "ok": false,
+            "error": {
+                "kind": "electro",
+                "code": code,
+                "low_c": low_c,
+                "high_c": high_c,
+                "message": crate::translation::source("RUST_COMMON_ERROR_INPUT")
+            }
+        })),
         Err(Fail::Other(error)) => {
             godot_warn!("ELEC1c diagnostic: {error}");
             dictionary(json!({
@@ -1194,6 +1355,7 @@ mod tests {
         let mut live = None;
         let out = match run_step(&mut copy, &mut live, &step) {
             Err(Fail::Code(c)) => c,
+            Err(Fail::Window(c, _, _)) => c,
             Err(Fail::Other(m)) => panic!("internal: {m}"),
             Ok(()) => panic!("unexpectedly succeeded: {step:?}"),
         };
@@ -1627,5 +1789,134 @@ mod tests {
         );
         assert_eq!(code(&mut file, &mut lab, Step::MeasureGas), "short");
         assert!(parse_steps("[{\"kind\": \"melt\"}]").is_err());
+    }
+    /// MET2S-1: the copper items on the electricity bench as steps: the
+    /// leaching tank and its analyses, the fire-refining hearth, the
+    /// refining cell with its readings, a replay of the whole record, the
+    /// codes the screen words and no composition in the view.
+    #[test]
+    fn met2s_copper_items_run_read_and_refuse() {
+        let (mut file, mut lab) = (ElecFile::default(), None);
+        ensure_lab(&mut file, &mut lab).unwrap();
+        let leach: Vec<Step> = serde_json::from_str(
+            r#"[{"kind":"wet_charge","solids":[["cw-ore-picked-ground",500]],
+                 "liquids":[["cw-water",3000],["cw-oil-of-vitriol",300]]},
+                {"kind":"wet_run","hours":6},
+                {"kind":"wet_separate"}]"#,
+        )
+        .unwrap();
+        for step in &leach {
+            run_step(&mut file, &mut lab, step).unwrap();
+        }
+        let lab_ref = lab.as_ref().unwrap();
+        let liquor = newest_lot(lab_ref, "liquor").unwrap();
+        run_step(
+            &mut file,
+            &mut lab,
+            &Step::WetAssayLiquor {
+                lot: liquor,
+                grams: 20.0,
+            },
+        )
+        .unwrap();
+        let view = readings_view(&file, lab.as_ref().unwrap()).to_string();
+        for secret in ["WetCopper", "mol", "mass_fractions", "Atacamite", "truth"] {
+            assert!(!view.contains(secret), "{secret}");
+        }
+        let assays = copper::slice_view(steps(&file))["assays"].clone();
+        assert_eq!(assays[0]["bench"], "wet_liquor");
+        assert!(assays[0]["readings"].as_array().unwrap().len() >= 5);
+        // The fire hearth: a blister charge, a blow, a skim, a sample and a cast.
+        for step in [
+            Step::FireCharge {
+                stock: "cf-blister".into(),
+                grams: 1000.0,
+                sand_grams: 100.0,
+                temperature_c: 1200.0,
+            },
+            Step::FireBlow {
+                minutes: 20.0,
+                air: true,
+            },
+            Step::FireSkim,
+            Step::FireSample { grams: 5.0 },
+        ] {
+            run_step(&mut file, &mut lab, &step).unwrap();
+        }
+        assert_eq!(
+            code(
+                &mut file,
+                &mut lab,
+                Step::FireCharge {
+                    stock: "cf-blister".into(),
+                    grams: 10.0,
+                    sand_grams: 0.0,
+                    temperature_c: 500.0,
+                },
+            ),
+            "temperature_range"
+        );
+        run_step(&mut file, &mut lab, &Step::FireCast).unwrap();
+        // The refining cell on the stocks' fire-refined anode.
+        for step in [
+            Step::BathPrepare {
+                copper_g_per_l: 40.0,
+                acid_g_per_l: 50.0,
+            },
+            Step::CellAssemble {
+                anode: "cr-anode-fire-refined".into(),
+                anode_grams: 200.0,
+                gap_cm: 4.0,
+            },
+            Step::WeighElectrodes {
+                cell: "auto:refining".into(),
+            },
+            Step::CellRun {
+                density_a_per_m2: 150.0,
+                hours: 4.0,
+                temperature_c: 45.0,
+            },
+            Step::WeighElectrodes {
+                cell: "auto:refining".into(),
+            },
+        ] {
+            run_step(&mut file, &mut lab, &step).unwrap();
+        }
+        let summary = copper::refining_summary(steps(&file));
+        let loss = summary["anode_loss_g"].as_f64().unwrap();
+        let gain = summary["cathode_gain_g"].as_f64().unwrap();
+        let eff = summary["efficiency_percent"].as_f64().unwrap();
+        assert!(loss > 0.0 && gain > 0.0, "{summary}");
+        assert!((70.0..=105.0).contains(&eff), "{summary}");
+        // The cell is taken apart: the slime is weighed.
+        run_step(&mut file, &mut lab, &Step::CellDisassemble).unwrap();
+        // A saved record replays.
+        let text = serde_json::to_string(&file).unwrap();
+        let (back, _) = restore(&text).unwrap();
+        assert_eq!(steps(&back).len(), steps(&file).len());
+        // The refining refusals: no cell, a bath outside the stocks.
+        assert_eq!(
+            code(
+                &mut file,
+                &mut lab,
+                Step::CellRun {
+                    density_a_per_m2: 100.0,
+                    hours: 1.0,
+                    temperature_c: 45.0,
+                },
+            ),
+            "no_cell"
+        );
+        assert_eq!(
+            code(
+                &mut file,
+                &mut lab,
+                Step::BathPrepare {
+                    copper_g_per_l: 100.0,
+                    acid_g_per_l: 50.0,
+                },
+            ),
+            "short"
+        );
     }
 }

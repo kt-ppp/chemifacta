@@ -5476,3 +5476,215 @@ location_study.lead_reverberatory.note,石炭は市場の値段で数えてい�
 location_study.lead_blast_furnace.note,鉄の融剤・石灰石・コークスは、分析した成分から計算した比で数えています。粗鉛の銀の代金は入れていません。
 location_study.lead_blast_furnace.cinder_price_note,焼鉱は、自分の硫酸の工場から運ぶとして、鉄鉱石の値段を鉄の量で換算しています。
 location_study.lead_blast_furnace.cinder_supply_short,自分の硫酸の工場から出る焼鉱が、この工場の 1 日の量に足りません。
+elec_panel.tab.copper,銅
+elec_panel.copper.wet.title,浸出と置換の槽
+elec_panel.copper.wet.description,酸化銅の鉱石を薄い硫酸に溶かし（浸出）、出てきた液に鉄くずを入れて、銅を鉄と入れ替えて沈めます（置換）。沈んだ銅はセメント銅と呼ばれます。
+elec_panel.copper.wet.solid_feed,TODO（槽に入れる固体の欄の名前）
+elec_panel.copper.wet.liquid_feed,TODO（槽に入れる液の欄の名前）
+elec_panel.copper.wet.charge,槽に入れる
+elec_panel.copper.wet.add,足す
+elec_panel.copper.wet.add_feed,TODO（足すものの欄の名前）
+elec_panel.copper.wet.run,かき混ぜて置く
+elec_panel.copper.wet.hours,置く時間 %s 時間
+elec_panel.copper.wet.separate,液と固体を分ける
+elec_panel.copper.wet.assay_liquor,液を分析する
+elec_panel.copper.wet.assay_solid,固体を分析する
+elec_panel.copper.wet.assay_lot,TODO（分析する試料の欄の名前）
+elec_panel.copper.wet.liquor_copper,銅 %s g/L
+elec_panel.copper.wet.liquor_acid,硫酸 %s g/L
+elec_panel.copper.wet.liquor_iron_ii,鉄(II) %s g/L
+elec_panel.copper.wet.liquor_iron_iii,鉄(III) %s g/L
+elec_panel.copper.wet.liquor_chloride,塩化物 %s g/L
+elec_panel.copper.wet.solid_copper,銅 %s %%
+elec_panel.copper.wet.solid_iron,鉄 %s %%
+elec_panel.copper.wet.solid_chlorine,塩素 %s %%
+elec_panel.copper.wet.solid_silicon,ケイ素 %s %%
+elec_panel.copper.wet.stopped,液が模型の範囲を外れたので、途中で止めました。
+elec_panel.copper.wet.note_heat,アタカマイトが溶けるときの熱は計算していません（熱化学のデータがありません）。
+elec_panel.copper.wet.look_colorless_liquid,TODO（槽の液の見え方：無色の液）
+elec_panel.copper.wet.look_oily_liquid,TODO（槽の液の見え方：油のような無色の液）
+elec_panel.copper.wet.look_blue_liquid,TODO（槽の液の見え方：青い液）
+elec_panel.copper.wet.look_green_liquid,TODO（槽の液の見え方：緑の液）
+elec_panel.copper.wet.look_pale_green_liquid,TODO（槽の液の見え方：薄い緑の液）
+elec_panel.copper.wet.look_yellowish_green_liquid,TODO（槽の液の見え方：黄みがかった緑の液）
+elec_panel.copper.wet.look_green_speckled_rock,TODO（槽の固体の見え方：緑の斑点のある岩）
+elec_panel.copper.wet.look_grey_rock,TODO（槽の固体の見え方：灰色の岩か砂）
+elec_panel.copper.wet.look_grey_metal,TODO（槽の固体の見え方：灰色の金属の欠片）
+elec_panel.copper.wet.look_grey_powder,TODO（槽の固体の見え方：灰色の粉）
+elec_panel.copper.wet.look_red_brown_powder,TODO（槽の固体の見え方：赤褐色のふわふわした粉）
+elec_panel.copper.wet.look_dull_solid,TODO（槽の固体の見え方：くすんだ固体）
+elec_panel.copper.wet.look_bubbling,TODO（槽の見え方：鉄から泡が上がる）
+elec_panel.copper.wet.look_liquor,TODO（槽の液の欄の名前）
+elec_panel.copper.wet.look_solids,TODO（槽の固体の欄の名前）
+elec_panel.copper.fire.title,火の精製の炉床
+elec_panel.copper.fire.description,セメント銅や粗銅を炉床で溶かし、空気を吹き込んで鉄などの不純物を酸化してスラグにし、すくい取ります。最後に生木のさおを入れて余分な酸素を除き（ポーリング）、陽極に鋳ます。
+elec_panel.copper.fire.charge,炉床に入れる
+elec_panel.copper.fire.charge_feed,TODO（炉床に入れる金属の欄の名前）
+elec_panel.copper.fire.sand_feed,TODO（炉床に入れる融剤の欄の名前）
+elec_panel.copper.fire.temperature,炉床の温度 %d ℃
+elec_panel.copper.fire.add,足す
+elec_panel.copper.fire.add_feed,TODO（炉床に足すものの欄の名前）
+elec_panel.copper.fire.blow,空気を吹き込む
+elec_panel.copper.fire.blow_minutes,吹く時間 %s 分
+elec_panel.copper.fire.hold,そのまま保つ
+elec_panel.copper.fire.pole,さおを入れる
+elec_panel.copper.fire.pole_input,TODO（さおの量の入力の文言：さおを入れる時間ではなく量で入れます）
+elec_panel.copper.fire.skim,スラグをすくう
+elec_panel.copper.fire.sample,金属を採る
+elec_panel.copper.fire.sample_input,TODO（金属を採る量の入力の文言）
+elec_panel.copper.fire.cast,陽極に鋳る
+elec_panel.copper.fire.assay,試料を分析する
+elec_panel.copper.fire.surface,湯の面
+elec_panel.copper.fire.surface_bright,明るい
+elec_panel.copper.fire.surface_dull,鈍い
+elec_panel.copper.fire.surface_crusted,殻がかかっている
+elec_panel.copper.fire.note_surface,湯の面の見え方は手がかりです。原因は分析で確かめます。
+elec_panel.copper.fire.note_heat,酸化物のうち、生成の熱のデータがあるもの（Cu₂O・FeO）だけ熱を計算しています。
+elec_panel.copper.fire.copper,銅 %s %%
+elec_panel.copper.fire.iron,鉄 %s %%
+elec_panel.copper.fire.nickel,ニッケル %s %%
+elec_panel.copper.fire.lead,鉛 %s %%
+elec_panel.copper.fire.arsenic,ヒ素 %s %%
+elec_panel.copper.fire.antimony,アンチモン %s %%
+elec_panel.copper.fire.silver,銀 %s %%
+elec_panel.copper.fire.gold,金 %s %%
+elec_panel.copper.fire.silicon,ケイ素 %s %%
+elec_panel.copper.fire.oxygen,酸素 %s %%
+elec_panel.copper.refine.title,銅の電解精錬
+elec_panel.copper.refine.description,粗銅を陽極、薄い銅板を陰極にして、硫酸銅と硫酸の浴で電気を流します。陽極の銅が溶けて陰極に純粋な銅が付き、金や銀などは陽極の泥として槽の底にたまります。
+elec_panel.copper.refine.bath,浴をつくる
+elec_panel.copper.refine.bath_copper,浴の銅 %s g/L
+elec_panel.copper.refine.bath_acid,浴の硫酸 %s g/L
+elec_panel.copper.refine.assemble,槽を組む
+elec_panel.copper.refine.anode_feed,TODO（槽に組む陽極の欄の名前）
+elec_panel.copper.refine.gap,板の間隔 %s cm
+elec_panel.copper.refine.run,電気を流す
+elec_panel.copper.refine.density,電流密度 %s A/m²
+elec_panel.copper.refine.hours,通電の時間 %s 時間
+elec_panel.copper.refine.temperature,浴の温度 %d ℃
+elec_panel.copper.refine.disassemble,槽をばらす
+elec_panel.copper.refine.assay_bath,浴を分析する
+elec_panel.copper.refine.assay_solid,固体を分析する
+elec_panel.copper.refine.voltage,槽の電圧 %s V
+elec_panel.copper.refine.anode_loss,陽極の減り %s g
+elec_panel.copper.refine.cathode_gain,陰極の増え %s g
+elec_panel.copper.refine.slime,陽極の泥 %s g
+elec_panel.copper.refine.efficiency,電流効率 %s %%（陰極の増えと流した電気から）
+elec_panel.copper.refine.bath_look,浴
+elec_panel.copper.refine.cathode_look,陰極
+elec_panel.copper.refine.anode_look,陽極
+elec_panel.copper.refine.look_blue,青い
+elec_panel.copper.refine.look_greenish_blue,緑がかった青
+elec_panel.copper.refine.look_pale_blue,TODO（浴の見え方：薄い青）
+elec_panel.copper.refine.look_colorless,TODO（浴の見え方：無色）
+elec_panel.copper.refine.look_oily,TODO（浴の見え方：油のような無色の液）
+elec_panel.copper.refine.look_plate,TODO（槽の中身の見え方：鋳た銅の板）
+elec_panel.copper.refine.look_sheet,TODO（槽の中身の見え方：薄い銅の板）
+elec_panel.copper.refine.look_powder,TODO（槽の中身の見え方：暗い茶色の粉）
+elec_panel.copper.refine.cathode_smooth,滑らか
+elec_panel.copper.refine.cathode_dark,暗い
+elec_panel.copper.refine.cathode_rough,TODO（陰極の見え方：灰色の結晶のまだら）
+elec_panel.copper.refine.anode_slime,赤い粉が付いている
+elec_panel.copper.refine.safety,硫酸とヒ素は体に害があります。
+elec_panel.copper.refine.stop_bath,浴の銅が足りなくなったので、止めました。
+elec_panel.copper.refine.stop_anode,TODO（陽極を使い切って止まったときの文言）
+elec_panel.copper.name.ore_crushed,TODO（砕いた鉱石の名前）
+elec_panel.copper.name.ore_ground,TODO（挽いた鉱石の名前）
+elec_panel.copper.name.ore_picked,TODO（選り分けて挽いた鉱石の名前）
+elec_panel.copper.name.iron_sheet,TODO（鉄の板の名前）
+elec_panel.copper.name.iron_lump,TODO（鉄の塊の名前）
+elec_panel.copper.name.iron_powder,TODO（鉄の粉の名前）
+elec_panel.copper.name.acid,TODO（硫酸（油状）の名前）
+elec_panel.copper.name.hydrochloric,TODO（塩酸の名前）
+elec_panel.copper.name.cement_copper,セメント銅
+elec_panel.copper.name.blister,TODO（粗銅の在庫の名前）
+elec_panel.copper.name.sand,珪砂
+elec_panel.copper.name.charcoal,TODO（木炭の名前）
+elec_panel.copper.name.wood_pole,生木のさお
+elec_panel.copper.name.starter_sheet,TODO（陰極の薄い銅板の名前）
+elec_panel.copper.name.anode_fire_refined,TODO（火で精製した銅の陽極の名前）
+elec_panel.copper.name.anode_blister,粗銅
+elec_panel.copper.name.anode_nickeliferous,TODO（ニッケルを含む粗銅の陽極の名前）
+elec_panel.copper.name.liquor,TODO（槽から分けた液の名前）
+elec_panel.copper.name.solids,TODO（槽から分けた固体の名前）
+elec_panel.copper.name.iron_pieces,鉄くず
+elec_panel.copper.name.slag,火の精製のスラグ
+elec_panel.copper.name.sample,TODO（炉床から採った金属の名前）
+elec_panel.copper.name.anode,陽極銅
+elec_panel.copper.name.bath,TODO（つくった浴の名前）
+elec_panel.copper.name.used_anode,TODO（使った陽極の名前）
+elec_panel.copper.name.cathode,精製した銅（陰極）
+elec_panel.copper.name.slime,陽極の泥
+elec_panel.copper.name.used_bath,TODO（使った浴の名前）
+elec_panel.copper.refusal.old_bench,TODO（この記録の実験台では銅の操作を使えないときの文言）
+elec_panel.copper.refusal.no_tank,TODO（槽がないときの文言）
+elec_panel.copper.refusal.no_cell,TODO（電解の槽が組まれていないときの文言）
+elec_panel.copper.refusal.slag_left,スラグが残っているので鋳造できません。先にすくってください。
+elec_panel.copper.refusal.hearth_empty,炉床が空です。
+elec_panel.copper.refusal.no_slag,TODO（すくうスラグがないときの文言）
+elec_panel.copper.refusal.charge_range,この装入物は模型の範囲の外です。
+elec_panel.copper.refusal.sample_big,試料が大きすぎます。
+elec_panel.copper.refusal.too_oxidised,吹きすぎて銅が酸化され、鋳造できる銅が足りません。
+elec_panel.copper.refusal.wrong_sample,TODO（この試料はこの分析にかけられないときの文言）
+elec_panel.copper.refusal.wet_range,液が模型の範囲を外れたので、途中で止めました。
+elec_panel.copper.refusal.refine_range,浴の濃さ・温度・電流密度のどれかが、計算できる範囲の外です。
+elec_panel.copper.refusal.refine_anode,陽極が粗銅ではありません。
+elec_panel.copper.predict_liquor,予測する分析の値 %s g/L
+elec_panel.copper.predict_percent,予測する分析の値 %s %%
+saved_text.elec.prediction_liquor,予測する分析の値 {value} g/L
+saved_text.elec.prediction_percent,予測する分析の値 {value}%
+metallurgy_panel.cu.roast.title,銅の鉱石の焙焼
+metallurgy_panel.cu.roast.description,黄銅鉱の鉱石を空気の中で焼き、硫黄の一部を SO₂ として追い出します。鉄の硫化物が先に燃え、銅の硫化物は後まで残ります。
+metallurgy_panel.cu.roast.temperature,焙焼の温度 %d ℃
+metallurgy_panel.cu.roast.air,空気の量 %d %%（黄鉄鉱と黄銅鉱の鉄を焼く量に対して）
+metallurgy_panel.cu.roast.hold,焙焼の時間 %s 分
+metallurgy_panel.cu.roast.button,焙焼する
+metallurgy_panel.cu.matte.title,マットの溶錬（反射炉）
+metallurgy_panel.cu.matte.description,焼いた鉱石を融剤と一緒に溶かし、銅と鉄の硫化物の湯（マット）とスラグに分けます。
+metallurgy_panel.cu.matte.hold,溶かしておく時間 %s 分
+metallurgy_panel.cu.matte.button,反射炉で溶かす
+metallurgy_panel.cu.converter.title,転炉で吹く
+metallurgy_panel.cu.converter.description,溶けたマットに珪砂を加えて空気を吹き込み、鉄をスラグに、硫黄を SO₂ にして、粗銅を得ます。
+metallurgy_panel.cu.converter.button,転炉で吹く
+metallurgy_panel.cu.note_heat,炉の熱は、データの範囲の中だけ計算しています。
+metallurgy_panel.cu.note_converter,転炉の第二段のスラグは計算していません。
+metallurgy_panel.cu.note_silver,粗銅の銀は、分析するまで分かりません。
+metallurgy_panel.cu.name.ore,黄銅鉱（CuFeS₂）
+metallurgy_panel.cu.name.ore_deposit,TODO（銅の鉱石の見分けの名前：鉱床の鉱石）
+metallurgy_panel.cu.name.ore_rich,TODO（銅の鉱石の見分けの名前：富鉱）
+metallurgy_panel.cu.name.ore_pyritic,TODO（銅の鉱石の見分けの名前：黄鉄鉱を含む鉱石）
+metallurgy_panel.cu.name.flux_iron,TODO（鉄の融剤の名前）
+metallurgy_panel.cu.name.flux_silica,TODO（珪酸の融剤の名前）
+metallurgy_panel.cu.name.flux_limestone,TODO（石灰石の融剤の名前）
+metallurgy_panel.cu.name.calcine,焼いた鉱石
+metallurgy_panel.cu.name.matte,マット
+metallurgy_panel.cu.name.mslag,スラグ
+metallurgy_panel.cu.name.blister,粗銅
+metallurgy_panel.cu.name.cslag,転炉のスラグ
+metallurgy_panel.cu.refusal.matte_grade,このマットは銅の割合が、模型で確かめた範囲（35〜65 %）の外になるため、計算しません。焙焼の空気の量を変えてみてください。
+metallurgy_panel.cu.refusal.slag_range,この装入ではスラグの組成が、反射炉で流せる範囲を外れるため、溶錬しません。融剤を見直してください。
+metallurgy_panel.cu.refusal.no_calcine,TODO（焼いた鉱石がまだないときの文言）
+metallurgy_panel.cu.refusal.no_matte,TODO（マットがまだないときの文言）
+metallurgy_panel.record.cu_roast,銅の鉱石の焙焼
+metallurgy_panel.record.cu_matte,マットの溶錬
+metallurgy_panel.record.cu_converter,転炉で吹く
+elec_panel.copper.word.copper,銅
+elec_panel.copper.word.iron,鉄
+elec_panel.copper.word.nickel,ニッケル
+elec_panel.copper.word.lead,鉛
+elec_panel.copper.word.arsenic,ヒ素
+elec_panel.copper.word.antimony,アンチモン
+elec_panel.copper.word.silver,銀
+elec_panel.copper.word.gold,金
+elec_panel.copper.word.silicon,ケイ素
+elec_panel.copper.word.oxygen,酸素
+elec_panel.copper.word.chlorine,塩素
+elec_panel.copper.word.chloride,塩化物
+elec_panel.copper.word.acid,硫酸
+elec_panel.copper.word.iron_ii,鉄(II)
+elec_panel.copper.word.iron_iii,鉄(III)
+saved_text.elec.copper_assay,TODO（銅の実験の分析の記録の名前）
+metallurgy_panel.cu.matte.flux_iron_input,鉄の融剤 %s g
+metallurgy_panel.cu.matte.flux_silica_input,珪砂 %s g
+metallurgy_panel.cu.matte.flux_limestone_input,石灰石 %s g
+metallurgy_panel.cu.converter.silica_input,珪砂 %s g

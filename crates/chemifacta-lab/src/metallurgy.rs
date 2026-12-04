@@ -660,6 +660,8 @@ fn standard_bench(sets: usize, wash_water: bool) -> Result<Bench, LabError> {
     // is as before.
     if wash_water {
         crate::silver::add_bullion_stock(&mut bench)?;
+        // MET2S-1: and the copper bench's three ores and three fluxes.
+        crate::copper::add_copper_stock(&mut bench)?;
     }
     Ok(bench)
 }
