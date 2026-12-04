@@ -98,7 +98,7 @@ fn deposits_follow_geology_and_have_finite_compositions() {
             Mineral::NativeSulfur => Geology::Volcanic,
             Mineral::Hematite => Geology::Sandstone,
             Mineral::Pyrite => Geology::CoalBearingSediments,
-            Mineral::Pumice | Mineral::Atacamite => Geology::Volcanic,
+            Mineral::Pumice | Mineral::Atacamite | Mineral::Chalcopyrite => Geology::Volcanic,
             Mineral::Clay | Mineral::RiverSand | Mineral::Nitratine => Geology::Alluvium,
             Mineral::Borax => Geology::Evaporite,
             Mineral::Galena => Geology::CarbonateHills,

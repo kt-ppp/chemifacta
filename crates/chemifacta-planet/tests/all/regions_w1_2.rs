@@ -189,6 +189,14 @@ fn deposits_and_waters_have_the_documented_compositions() {
                     Mineral::Atacamite => assert!((15_000..=50_000).contains(&grade)),
                     // MET3a-2: galena of the carbonate hills, 15-30 % of the ore.
                     Mineral::Galena => assert!((150_000..=300_000).contains(&grade)),
+                    // MET2b-2: chalcopyrite of the arid plateau, 15-25 % of the
+                    // ore, with pyrite, calcite and clay as companions and a
+                    // trace of silver sulfide.
+                    Mineral::Chalcopyrite => {
+                        assert!((150_000..=250_000).contains(&grade));
+                        assert_eq!(d.stock.fraction_ppm(Substance::FeS2).unwrap(), 180_000);
+                        assert!(d.stock.amount(Substance::SilverSulfide).0 > 0);
+                    }
                     other => panic!("unexpected {other:?}"),
                 }
             }
@@ -273,6 +281,7 @@ fn every_world_substance_is_identified_by_the_chemistry_core() {
         (Substance::Atacamite, "ClCu2H3O3"),
         (Substance::Galena, "PbS"),
         (Substance::SilverSulfide, "Ag2S"),
+        (Substance::Chalcopyrite, "CuFeS2"),
     ];
     for s in Substance::ALL {
         Chemical::new(s.formula(), Phase::Solid).unwrap();

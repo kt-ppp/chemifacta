@@ -230,6 +230,13 @@ impl LeadThermo {
         self.enthalpy(Sub::Lead(s), kelvin)
     }
 
+    /// Absolute enthalpy of a MET1 species (formation enthalpy at 298.15 K
+    /// plus the printed increment), J/mol; MET2b-2 reads the copper roast's
+    /// oxygen, hematite and inert solids through it.
+    pub fn base_enthalpy_of(&self, s: Species, kelvin: f64) -> Result<f64, Error> {
+        self.enthalpy(Sub::Base(s), kelvin)
+    }
+
     /// Absolute enthalpy (formation enthalpy at 298.15 K plus the increment), J/mol.
     fn enthalpy(&self, sub: Sub, kelvin: f64) -> Result<f64, Error> {
         Ok(self.point(sub, kelvin)?.0)

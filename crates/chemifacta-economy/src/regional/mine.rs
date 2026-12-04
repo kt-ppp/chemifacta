@@ -294,6 +294,7 @@ pub fn lot_supported(mineral: Mineral) -> bool {
             | Mineral::RiverSand
             | Mineral::Atacamite
             | Mineral::Galena
+            | Mineral::Chalcopyrite
     )
 }
 /// The dug ore as a composition-preserving lot. Coal takes the deposit's
@@ -336,6 +337,9 @@ pub fn ore_lot(
         // MET3a-2: the galena ore as dug (the lump; the blast furnace takes it
         // as it is) [simplification].
         Mineral::Galena => "material.galena_ore",
+        // MET2b-2: the copper sulfide ore as dug (the lump; the roast takes it
+        // as it is) [simplification].
+        Mineral::Chalcopyrite => "material.chalcopyrite_ore",
         _ => return Err(error("no composition-preserving lot for this mineral")),
     };
     let mut components = Vec::new();
@@ -353,8 +357,9 @@ pub fn ore_lot(
     ))
 }
 /// MET3a-2.1: the substances an ore sample's analysis can report (those the
-/// ore lots carry), in a fixed order.
-const ANALYSED_SUBSTANCES: [chemifacta_world::Substance; 8] = [
+/// ore lots carry), in a fixed order. MET2b-2 added the chalcopyrite, after
+/// the eight older ones (the order of an analysis of an older ore is kept).
+const ANALYSED_SUBSTANCES: [chemifacta_world::Substance; 9] = [
     chemifacta_world::Substance::Fe2O3,
     chemifacta_world::Substance::SiO2,
     chemifacta_world::Substance::Kaolinite,
@@ -363,6 +368,7 @@ const ANALYSED_SUBSTANCES: [chemifacta_world::Substance; 8] = [
     chemifacta_world::Substance::Galena,
     chemifacta_world::Substance::SilverSulfide,
     chemifacta_world::Substance::FeS2,
+    chemifacta_world::Substance::Chalcopyrite,
 ];
 /// MET3a-2.1: the composition of a deposit's ore *as analysed*: one kg of the
 /// ore as the surveys' sample analyses report it (each substance's grade, ppm
@@ -454,6 +460,17 @@ fn ore_component(
             phase: "s".into(),
             mol: g / chemifacta_core::metallurgy::lot::species_molar_mass_formula("Ag2S", elements)
                 .map_err(error)?,
+        },
+        // MET2b-2: chalcopyrite, a ledger substance (the roast's heat uses its
+        // USGS rows, data/ledger/met2b2.toml).
+        chemifacta_world::Substance::Chalcopyrite => Component::Chemical {
+            record: "substance.chalcopyrite".into(),
+            formula: "CuFeS2".into(),
+            phase: "s".into(),
+            mol: g / chemifacta_core::metallurgy::lot::species_molar_mass_formula(
+                "CuFeS2", elements,
+            )
+            .map_err(error)?,
         },
         chemifacta_world::Substance::FeS2 => Component::Chemical {
             record: "species.legacy_071".into(),
@@ -584,7 +601,11 @@ pub fn seam_lots(
 pub fn lots_only(mineral: Mineral) -> bool {
     matches!(
         mineral,
-        Mineral::Hematite | Mineral::RiverSand | Mineral::Atacamite | Mineral::Galena
+        Mineral::Hematite
+            | Mineral::RiverSand
+            | Mineral::Atacamite
+            | Mineral::Galena
+            | Mineral::Chalcopyrite
     )
 }
 /// The feed material (and freight cargo) of a mineral's principal
@@ -617,7 +638,10 @@ pub fn mining_method(mineral: Mineral) -> Option<MiningMethod> {
         | Mineral::Atacamite
         // MET3a-2: the galena lies at 5 m in the carbonate hills, quarried
         // [provisional].
-        | Mineral::Galena => Some(MiningMethod::Open),
+        | Mineral::Galena
+        // MET2b-2: the chalcopyrite lies under 10 m of the oxidised zone in
+        // the volcanic rocks, quarried [provisional].
+        | Mineral::Chalcopyrite => Some(MiningMethod::Open),
         _ => None,
     }
 }

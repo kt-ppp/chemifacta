@@ -120,7 +120,8 @@ pub fn omniscient_demo_scenario_with_options(
             | Mineral::Nitratine
             | Mineral::Borax
             | Mineral::Atacamite
-            | Mineral::Galena => &[],
+            | Mineral::Galena
+            | Mineral::Chalcopyrite => &[],
         };
         for &material in materials {
             terminals.push(Terminal {
