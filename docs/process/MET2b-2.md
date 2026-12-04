@@ -112,3 +112,32 @@ NIST-JANAF と WebBook は使っていない（MET1a の決定 5）。有料の�
 
 - P の頁と数字は OCR のみ（頁の画像未確認）。Q5 の CaO・Al₂O₃、Q7 の貴金属の損失は [暫定]。H §121 の「スラグの銅はマットの銅の 0.5–1 %」の読みも未確認。
 - 黄銅鉱の USGS の行（CuFeS₂ p.128）の値を実験台に取り込むときは、表の値を MET2b-1.1 のとおり USGS から取り、写しの頁を確かめる。
+
+## 10. 実装の結果（2026-12-04）
+
+### 10.1 作ったもの
+- **鉱床**：地域 6（乾燥した高原）に黄銅鉱の鉱床を 4 つ目の規則として足した。専用の乱数の流れなので、既存の鉱床・都市・古いセーブは変わらない。随伴は黄鉄鉱・方解石・カオリナイト、銀は微量（C1、硫化銀 574 ppm of 主成分）。採掘場は黄銅鉱を掘れる（露天）。
+- **台帳**：`data/ledger/met2b2.toml`（黄銅鉱・輝銅鉱・テナー鉱の USGS Bulletin 2131 の 4 量、硫黄の基準、鉱石・焙焼鉱・マット・2 種のスラグ・粗銅の品目）。台帳の内容のハッシュが変わる。
+- **中核**：`crates/chemifacta-core/src/metallurgy/copper_sulfide.rs`。焙焼（773–1000 K、空気比で S と Fe の燃え方を決める）、マットの溶錬（融剤の計画 `matte_flux_plan`＝鉄の融剤・珪石・石灰石の 3 つ、MET3a-2.1 の形）、転炉（マット＋珪石、鉄をスラグへ・S を SO₂ へ）。値は `data/metallurgy/copper-sulfide.toml`（[史料]／[暫定] を行ごとに注記）。
+- **実験台**：`chemifacta-lab::copper`。操作 `FireCopperRoast`・`FireCopperMatteFurnace`・`BlowCopperConverter`、標準の台（鉱石 3 種「deposit」「rich」「pyritic」・融剤 3 種・天びん）。所要時間は操作の入力から決まり、実験台の時計に加わる。
+- **研究ノート**：`chemifacta-research` の `PlayerOperation` に 3 操作、系譜（作るもの・使うもの）、天びんの測定量。
+
+### 10.2 模型の性質（正直に）
+- マットの品位は焙焼の空気比で決まる。標準の「deposit」鉱（銅 約 7 %）は、ごく軽い焙焼（空気比 約 0.3）でないとマットにならない（貧鉱では、スラグへの銅の損失が銅の約 20 %）。
+- マットの品位 35–65 % の外は「この模型の有効範囲の外」なので計算しない（物理的にできないのではない）。断る鍵は同じ意味。
+- 転炉の第二段（造銅期のスラグ）は模型にない（`CONVERTER_UNMODELLED`）。スラグの CaO・Al₂O₃ の範囲は [暫定]。
+- 熱は USGS の行がある範囲（焙焼 ≤ 1000 K）だけ出す。それより上は元素の行き先だけを史料の操業の値で決め、平衡は出さない。カオリナイトが入ると 800 K より上では熱は出さない。
+- 実験台の結果は `Warning::Metallurgy` に入れ、`player_view` では見えない（組成を勝手に教えない）。
+
+### 10.3 画面に要る鍵（最終。文言は画面の段階で書く）
+- 鉱物：`RUST_WORLD_MINERAL_CHALCOPYRITE`（ja.csv に TODO 付きで足した。方鉛鉱と同じ形）。
+- 台帳の品目：`material.chalcopyrite_ore`、`material.calcine_copper`、`material.copper_matte`（既存）、`material.copper_matte_slag`、`material.copper_converter_slag`、`material.copper_blister`。
+- 実験台の操作：`bench.copper_roast`、`bench.copper_matte_smelt`、`bench.copper_convert`（鍵だけ。ja.csv には画面が参照するときに足す）。
+- 範囲の外の理由：`refusal.copper_roast_temperature`、`refusal.copper_matte_grade`（意味：この模型の有効範囲の外）、`refusal.copper_slag_range`、`refusal.copper_flux_unreachable`、`refusal.copper_flux_unanalysed`、`refusal.copper_converter_matte_grade`。
+- 翻訳ファイル（バイナリ）は main の版を採ったので、マージ後に Godot で作り直す。
+
+### 10.4 確かめたこと
+- 触ったクレートの試験：core（`met2b2_copper_sulfide` 16 件、元素・質量の保存、決定性、断り）、lab（4 件：鉱石 → 焙焼 → マット → 粗銅の道、断った後に実験台が変わらない、決定性）、research（3 件：記録の往復、系譜、天びん）。clippy `-D warnings`、`cargo fmt`。
+- **古いセーブ**：基準（main の 46351e2）の作業ツリーを `/dev/shm` に作り、6 地域の惑星の 0・12・33 日のセーブを書き、今の版で（台帳のハッシュだけ置き換えて）読み込んだ。0 日の読み書き、12 日・33 日までの進行、12 日から読み込んで 33 日までの進行は、すべてバイト一致。
+- **新しい惑星**：基準との差は地域 6 の `truth.deposits` と `runtime.initial_mass` の 2 つの部分だけ。既存の 3 つの鉱床は一致し、黄銅鉱が 4 つ目に足されている。
+- planet の固定値（w4）は、地域 6 の上の 2 部分だけ作り直す（古いセーブの確認のあと）。

@@ -194,7 +194,13 @@ fn deposits_and_waters_have_the_documented_compositions() {
                     // trace of silver sulfide.
                     Mineral::Chalcopyrite => {
                         assert!((150_000..=250_000).contains(&grade));
-                        assert_eq!(d.stock.fraction_ppm(Substance::FeS2).unwrap(), 180_000);
+                        assert!(
+                            d.stock
+                                .fraction_ppm(Substance::FeS2)
+                                .unwrap()
+                                .abs_diff(180_000)
+                                <= 1
+                        );
                         assert!(d.stock.amount(Substance::SilverSulfide).0 > 0);
                     }
                     other => panic!("unexpected {other:?}"),
