@@ -392,6 +392,32 @@ pub enum Operation {
         dust: String,
         settings: chemifacta_core::metallurgy::lead::ReverbSettings,
     },
+    /// MET2b-2: roast a chalcopyrite ore charge in air (a partial roast: the
+    /// iron of the sulfides burns before the copper); the roasted ore goes to
+    /// `calcine`.
+    FireCopperRoast {
+        charge: String,
+        calcine: String,
+        settings: chemifacta_core::metallurgy::copper_sulfide::RoastSettings,
+    },
+    /// MET2b-2: smelt the roasted ore with its fluxes in the reverberatory
+    /// furnace to a matte and a slag. Refused when the matte or the slag is
+    /// outside the model's validity range.
+    FireCopperMatteFurnace {
+        calcine: String,
+        fluxes: Vec<String>,
+        matte: String,
+        slag: String,
+        settings: chemifacta_core::metallurgy::copper_sulfide::MatteSettings,
+    },
+    /// MET2b-2: blow a matte with its silica flux in the converter to blister
+    /// copper and a first-stage slag.
+    BlowCopperConverter {
+        matte: String,
+        fluxes: Vec<String>,
+        blister: String,
+        slag: String,
+    },
     /// MET3a-1: dissolve a sample, precipitate its lead as PbSO4 and weigh
     /// the precipitate on a balance. The sample is used up.
     AssayLead {

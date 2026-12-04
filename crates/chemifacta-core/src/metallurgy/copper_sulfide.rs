@@ -413,12 +413,12 @@ fn lot_of(material: &str, origin: &str, parts: Vec<Component>) -> Lot {
     Lot::new(material, origin, components)
 }
 
-/// Elements taken from the room (+) or given to it (-) so that the products
-/// and the gases hold the charge's elements: the gas exchange of a step.
+/// The elements the step's lots took from the room (+) or gave to it (-):
+/// the products' elements less the charge's (the gases that leave are in no
+/// lot, so the sulfur of the SO2 shows as given, the air's oxygen as taken).
 fn exchange(
     charge: &[&Lot],
     products: &[&Lot],
-    gases: &BTreeMap<String, f64>,
     e: &ElementTable,
 ) -> Result<BTreeMap<String, f64>, Error> {
     let mut out: BTreeMap<String, f64> = BTreeMap::new();
@@ -426,22 +426,6 @@ fn exchange(
         for (k, v) in lot.element_mol(e)? {
             add(&mut out, &k, v);
         }
-    }
-    let gas = Lot::new(
-        "gas",
-        "furnace",
-        gases
-            .iter()
-            .map(|(formula, mol)| Component::Chemical {
-                record: "gas".into(),
-                formula: formula.clone(),
-                phase: "g".into(),
-                mol: *mol,
-            })
-            .collect(),
-    );
-    for (k, v) in gas.element_mol(e)? {
-        add(&mut out, &k, v);
     }
     for lot in charge {
         for (k, v) in lot.element_mol(e)? {
@@ -526,7 +510,8 @@ pub struct RoastResult {
     /// printed rows at the temperature (kaolinite above 800 K, say).
     pub heat_requirement_j: Option<f64>,
     pub duration_s: f64,
-    /// Elements taken from the room (+) or given to it (-).
+    /// Elements the lots took from the room (+) or gave to it (-): the
+    /// gases that leave are in no lot.
     pub atmosphere_exchange_mol: BTreeMap<String, f64>,
 }
 
@@ -634,11 +619,7 @@ pub fn roast(
         parts.push(chem(TENORITE, "s", cuo));
     }
     let calcine = lot_of(CALCINE_RECORD, "copper-roast", parts);
-    let mut gases = BTreeMap::new();
-    if so2 > 0.0 {
-        gases.insert("SO2".to_owned(), so2);
-    }
-    let exchange = exchange(&[charge], &[&calcine], &gases, e)?;
+    let exchange = exchange(&[charge], &[&calcine], e)?;
 
     // Heat, where the printed rows reach.
     let t = settings.temperature_k;
@@ -1032,7 +1013,8 @@ pub struct MatteResult {
     pub matte_grade_range: [f64; 2],
     pub heat_evaluated: bool,
     pub duration_s: f64,
-    /// Elements taken from the room (+) or given to it (-).
+    /// Elements the lots took from the room (+) or gave to it (-): the
+    /// gases that leave are in no lot.
     pub atmosphere_exchange_mol: BTreeMap<String, f64>,
 }
 
@@ -1107,7 +1089,7 @@ pub fn matte_smelt(
     }
     let mut charge_lots: Vec<&Lot> = vec![calcine];
     charge_lots.extend(fluxes);
-    let exchange = exchange(&charge_lots, &[&matte, &slag], &gas_mol, e)?;
+    let exchange = exchange(&charge_lots, &[&matte, &slag], e)?;
     let cu = get(&charge.el, "Cu");
     let ag = get(&charge.el, "Ag");
     Ok(MatteResult {
@@ -1583,7 +1565,7 @@ pub fn convert(
     }
     let mut charge_lots: Vec<&Lot> = vec![matte];
     charge_lots.extend(fluxes);
-    let exchange = exchange(&charge_lots, &[&blister, &slag], &gas_mol, e)?;
+    let exchange = exchange(&charge_lots, &[&blister, &slag], e)?;
     let (cu, ag) = (get(&charge.el, "Cu"), get(&charge.el, "Ag"));
     let blister_kg = blister.mass_kg(e)?;
     Ok(ConverterResult {

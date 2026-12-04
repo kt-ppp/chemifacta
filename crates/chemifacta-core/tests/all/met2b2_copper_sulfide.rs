@@ -47,10 +47,28 @@ fn elements(lot: &Lot, e: &ElementTable) -> BTreeMap<String, f64> {
     lot.element_mol(e).unwrap()
 }
 
-/// Every element the step changed, other than O, must be exactly balanced by
-/// the gases of the step; the oxygen taken from the room is the air's.
-fn assert_only_oxygen_exchanged(exchange: &BTreeMap<String, f64>, o2: f64, what: &str) {
-    for (el, mol) in exchange {
+/// The exchange of a step is the air's oxygen taken and the gases given:
+/// exchange + the gases' elements leaves only the oxygen of the air.
+fn assert_only_oxygen_exchanged(
+    exchange: &BTreeMap<String, f64>,
+    gases: &[(&str, f64)],
+    o2: f64,
+    what: &str,
+) {
+    let mut total = exchange.clone();
+    for (formula, mol) in gases {
+        let parts: &[(&str, f64)] = match *formula {
+            "SO2" => &[("S", 1.0), ("O", 2.0)],
+            "CO2" => &[("C", 1.0), ("O", 2.0)],
+            "CO" => &[("C", 1.0), ("O", 1.0)],
+            "H2O" => &[("H", 2.0), ("O", 1.0)],
+            other => panic!("{other}"),
+        };
+        for (el, n) in parts {
+            *total.entry((*el).to_owned()).or_insert(0.0) += n * mol;
+        }
+    }
+    for (el, mol) in &total {
         if el == "O" {
             assert!(
                 (mol - 2.0 * o2).abs() <= 1e-9 * (1.0 + mol.abs()),
@@ -60,6 +78,10 @@ fn assert_only_oxygen_exchanged(exchange: &BTreeMap<String, f64>, o2: f64, what:
             assert!(mol.abs() < 1e-9, "{what}: {el} exchange {mol}");
         }
     }
+}
+
+fn gas_list(gas: &BTreeMap<String, f64>) -> Vec<(&str, f64)> {
+    gas.iter().map(|(k, v)| (k.as_str(), *v)).collect()
 }
 
 #[test]
@@ -193,6 +215,7 @@ fn roast_conserves_elements_and_mass() {
             let r = cu::roast(&ore, &s, &t, &v, &e).unwrap();
             assert_only_oxygen_exchanged(
                 &r.atmosphere_exchange_mol,
+                &[("SO2", r.so2_mol)],
                 r.o2_consumed_mol,
                 &format!("{sample} {ratio}"),
             );
@@ -297,7 +320,12 @@ fn matte_smelting_conserves_elements_and_stays_in_the_sourced_ranges() {
             "{sample}: {}",
             m.matte_grade
         );
-        assert_only_oxygen_exchanged(&m.atmosphere_exchange_mol, m.air_o2_mol, sample);
+        assert_only_oxygen_exchanged(
+            &m.atmosphere_exchange_mol,
+            &gas_list(&m.gas_mol),
+            m.air_o2_mol,
+            sample,
+        );
         // Copper: the matte keeps all but the slag's sourced 0.4 % Cu.
         assert!((m.slag_copper_fraction - v.matte.slag_copper_mass_fraction).abs() < 1e-9);
         // The slag is several times the copper's mass: its sourced 0.4 % Cu
@@ -432,7 +460,12 @@ fn converter_blows_the_matte_to_blister_by_the_sourced_removals() {
     let (_, m, _) = smelted("rich", 0.5);
     let quartz = cu::silica_flux_lot(0.0 + m.matte.mass_kg(&e).unwrap() * 0.5, &e).unwrap();
     let c = cu::convert(&m.matte, &[&quartz], &v, &e).unwrap();
-    assert_only_oxygen_exchanged(&c.atmosphere_exchange_mol, c.air_o2_mol, "converter");
+    assert_only_oxygen_exchanged(
+        &c.atmosphere_exchange_mol,
+        &gas_list(&c.gas_mol),
+        c.air_o2_mol,
+        "converter",
+    );
     // H p.326 Table 70: iron and sulfur 99 % out.
     let before = elements(&m.matte, &e);
     let blister = elements(&c.blister, &e);
