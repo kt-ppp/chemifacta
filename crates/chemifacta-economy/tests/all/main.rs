@@ -7,6 +7,7 @@ mod city_markets;
 mod econ1b;
 mod econ2b;
 mod economy;
+mod elec3d_refineries;
 mod exports;
 mod fat1d_soapworks;
 mod fat1e_recovery;

@@ -16,6 +16,9 @@ pub struct Params {
     pub schema_version: u32,
     pub classification: String,
     pub validity: Validity,
+    pub kinetics: Kinetics,
+    pub bleed: Bleed,
+    pub works: Works,
     pub anode: Anode,
     pub codeposition: Codeposition,
     pub slime: Slime,
@@ -35,6 +38,15 @@ pub struct Validity {
     pub max_substep_s: f64,
     pub max_run_s: f64,
     pub stirred: bool,
+}
+
+/// The electrode kinetics of the refining bath (ELEC3d). The bench cells of ELEC1b keep their
+/// own copper exchange current density (`data/elec/electro.toml`).
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Kinetics {
+    /// Exchange current density of Cu2+/Cu in the acid copper sulfate bath, A/m2.
+    pub copper_exchange_current_a_per_m2: f64,
 }
 
 #[derive(Debug, Clone, Copy, Deserialize)]
@@ -142,6 +154,36 @@ pub struct Assay {
     pub bath_half_width_chloride: f64,
     pub minimum_sample_kg: f64,
     pub maximum_sample_kg: f64,
+}
+
+/// ELEC3d: what the works does with the bath it draws off.
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Bleed {
+    /// Share of the copper in the bleed that crystallises as bluestone.
+    pub copper_crystal_recovery: f64,
+    /// Share of the nickel in the mother liquor that crystallises as nickel vitriol.
+    pub nickel_crystal_recovery: f64,
+    /// The largest share of the bath drawn off in a day.
+    pub max_daily_fraction: f64,
+}
+
+/// ELEC3d: the works' tank (one tank of 22 anodes and 23 cathodes) and its current.
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Works {
+    /// Active anode area of a tank, m2.
+    pub tank_area_m2: f64,
+    /// Bath in a tank, m3.
+    pub tank_bath_m3: f64,
+    /// Starter sheets in a tank, kg of copper.
+    pub tank_starter_kg: f64,
+    /// Plate gap, m, bath temperature, K, and the current density the works starts at, A/m2.
+    pub gap_m: f64,
+    pub temperature_k: f64,
+    pub current_density_a_per_m2: f64,
+    /// Bath density, kg/m3 (for the make-up of a tank's bath).
+    pub bath_density_kg_per_m3: f64,
 }
 
 #[derive(Debug, Clone, Copy, Deserialize)]

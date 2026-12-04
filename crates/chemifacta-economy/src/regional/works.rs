@@ -121,10 +121,15 @@ pub use ammonium_sulfate::{
     AmmoniumSulfateWorksSettings, CokeScrubberSettings, HclAbsorberConfig, grams_in_feed,
     liquor_equivalent_grams,
 };
+mod copper_refinery;
 mod lead_blast;
 mod lead_reverberatory;
 mod superphosphate;
 mod wet_copper;
+pub use copper_refinery::{
+    ElectrolyticLimit, ElectrolyticRecord, ElectrolyticReference, ElectrolyticRefinerySettings,
+    ElectrolyticState, FireRefineryRecord, FireRefinerySettings, electrolytic_reference,
+};
 pub use lead_blast::{FluxRatios, IronFlux, LeadBlastRecord, LeadBlastState, LeadSlagCheck};
 pub use lead_reverberatory::{
     LeadReverberatoryRecord, LeadReverberatorySettings, LeadReverberatoryState,
@@ -260,7 +265,16 @@ pub const DISSOLVING_PULP: &str = "dissolving_pulp";
 pub const CARBON_DISULFIDE: &str = "carbon_disulfide";
 pub const RAYON_FIBER: &str = "rayon_fiber";
 pub const CELLOPHANE: &str = "cellophane";
-pub const ITEMS: [&str; 75] = [
+/// ELEC3d: the copper refineries' items. 「粗銅」 (blister, bought from the merchants),
+/// 「陽極銅」 (fire-refined, cast in anode plates), 「精製銅」 (the cathode copper), 「陽極の泥」,
+/// 「胆礬」, 「ニッケル礬」.
+pub const BLISTER_COPPER: &str = "blister_copper";
+pub const ANODE_COPPER: &str = "anode_copper";
+pub const REFINED_COPPER: &str = "refined_copper";
+pub const ANODE_SLIME: &str = "anode_slime";
+pub const BLUESTONE: &str = "bluestone";
+pub const NICKEL_VITRIOL: &str = "nickel_vitriol";
+pub const ITEMS: [&str; 81] = [
     WOOD,
     WOOD_BROADLEAF,
     WOOD_CONIFER,
@@ -336,6 +350,12 @@ pub const ITEMS: [&str; 75] = [
     CARBON_DISULFIDE,
     RAYON_FIBER,
     CELLOPHANE,
+    BLISTER_COPPER,
+    ANODE_COPPER,
+    REFINED_COPPER,
+    ANODE_SLIME,
+    BLUESTONE,
+    NICKEL_VITRIOL,
 ];
 /// The wood item a lot of wood is kept as: by the forest sample it was cut
 /// from (the unsorted one when it does not say).
@@ -486,6 +506,11 @@ pub struct WorksSettings {
     /// MET2a-2.
     pub wet_copper_works: KindSettings,
     pub wet_copper: WetCopperSettings,
+    /// ELEC3d.
+    pub fire_refinery_works: KindSettings,
+    pub fire_refinery: FireRefinerySettings,
+    pub electrolytic_refinery_works: KindSettings,
+    pub electrolytic_refinery: ElectrolyticRefinerySettings,
     /// MET3a-2.
     pub lead_reverberatory_works: KindSettings,
     pub lead_reverberatory: LeadReverberatorySettings,
@@ -601,6 +626,8 @@ impl WorksSettings {
                 .iter()
                 .all(|k| positive(k.t_per_person_day))
                 && self.coke_scrubber.validate().is_ok()
+                && self.fire_refinery.validate().is_ok()
+                && self.electrolytic_refinery.validate().is_ok()
                 && self.glycerin_recovery.plant_silver_per_t_per_day > 0
                 && self.superphosphate.validate().is_ok()
                 && self.ammonium_sulfate.validate().is_ok()
@@ -639,6 +666,8 @@ impl WorksSettings {
             WorksKind::AmmoniumSulfateWorks => &self.ammonium_sulfate_works,
             WorksKind::SoapWorks => &self.soap_works,
             WorksKind::WetCopperWorks => &self.wet_copper_works,
+            WorksKind::FireRefinery => &self.fire_refinery_works,
+            WorksKind::ElectrolyticRefinery => &self.electrolytic_refinery_works,
             WorksKind::LeadReverberatoryWorks => &self.lead_reverberatory_works,
             WorksKind::LeadBlastFurnaceWorks => &self.lead_blast_furnace_works,
             WorksKind::PowerHouse
@@ -848,9 +877,13 @@ pub enum WorksKind {
     CarbonDisulfideWorks,
     ViscoseWorks,
     CuprammoniumWorks,
+    /// ELEC3d 「火の精錬所」「電解精錬所」 (after the wet works each day: the cement
+    /// copper is fire-refined to anodes, and the anodes are refined electrolytically).
+    FireRefinery,
+    ElectrolyticRefinery,
 }
 impl WorksKind {
-    pub const ALL: [Self; 35] = [
+    pub const ALL: [Self; 37] = [
         Self::LoggingCamp,
         Self::CharcoalKiln,
         Self::CokeOvens,
@@ -884,6 +917,8 @@ impl WorksKind {
         Self::ViscoseWorks,
         Self::CuprammoniumWorks,
         Self::WetCopperWorks,
+        Self::FireRefinery,
+        Self::ElectrolyticRefinery,
         Self::LeadReverberatoryWorks,
         Self::LeadBlastFurnaceWorks,
     ];
@@ -922,6 +957,8 @@ impl WorksKind {
             Self::ViscoseWorks => "viscose_works",
             Self::CuprammoniumWorks => "cuprammonium_works",
             Self::WetCopperWorks => "wet_copper_works",
+            Self::FireRefinery => "fire_refinery",
+            Self::ElectrolyticRefinery => "electrolytic_refinery",
             Self::LeadReverberatoryWorks => "lead_reverberatory_works",
             Self::LeadBlastFurnaceWorks => "lead_blast_furnace_works",
         }
@@ -1066,6 +1103,10 @@ pub enum WorksReason {
     NoCharcoal,
     NoDissolvingPulp,
     NoCarbonDisulfide,
+    /// ELEC3d: no cement copper or blister for the fire refinery; no anode copper
+    /// or blister for the electrolytic refinery.
+    NoCopperCharge,
+    NoAnodeCopper,
 }
 impl WorksReason {
     pub fn code(self) -> &'static str {
@@ -1138,6 +1179,8 @@ impl WorksReason {
             Self::NoCharcoal => "no_charcoal",
             Self::NoDissolvingPulp => "no_dissolving_pulp",
             Self::NoCarbonDisulfide => "no_carbon_disulfide",
+            Self::NoCopperCharge => "no_copper_charge",
+            Self::NoAnodeCopper => "no_anode_copper",
         }
     }
 }
@@ -1553,6 +1596,11 @@ pub struct WorksRecord {
     /// POLY1d-2: a cellulose works' running day.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cellulose: Option<CelluloseRecord>,
+    /// ELEC3d: a fire refinery's and an electrolytic refinery's day.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fire_refinery: Option<FireRefineryRecord>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub electrolytic: Option<ElectrolyticRecord>,
     /// MET1d-3: the day's freight of the materials (silver) and the crew's
     /// wages (for 「1 日の費用」). Omitted when 0 (records from before).
     #[serde(default, skip_serializing_if = "is_zero")]
@@ -1596,6 +1644,8 @@ impl WorksRecord {
             resin: None,
             ferm: None,
             cellulose: None,
+            fire_refinery: None,
+            electrolytic: None,
             haul_silver: 0,
             wages_silver: 0,
         }
@@ -1700,6 +1750,9 @@ pub struct Works {
     pub viscose: Option<ViscoseState>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cuprammonium: Option<CuprammoniumState>,
+    /// ELEC3d: an electrolytic refinery's tanks, bath and starter sheets.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub electrolytic: Option<ElectrolyticState>,
 }
 impl Works {
     pub fn status(&self, today: u64) -> WorksStatus {
@@ -1984,6 +2037,13 @@ pub enum WorksRefusal {
     InvalidCelluloseSafeguard,
     NoRayonFiber,
     NoCellophane,
+    /// ELEC3d: nothing of the item in the warehouse to sell; a purchase outside the
+    /// merchants' range.
+    NoRefinedCopper,
+    NoBluestone,
+    NoAnodeSlime,
+    NoNickelVitriol,
+    InvalidBlisterPurchase,
     /// MET3a-2 「倉庫に粗鉛がありません」(TODO: the sentence is the coordinator's)
     NoLeadBullion,
 }
@@ -2078,6 +2138,11 @@ impl WorksRefusal {
             Self::InvalidCelluloseSafeguard => "invalid_cellulose_safeguard",
             Self::NoRayonFiber => "no_rayon_fiber",
             Self::NoCellophane => "no_cellophane",
+            Self::NoRefinedCopper => "no_refined_copper",
+            Self::NoBluestone => "no_bluestone",
+            Self::NoAnodeSlime => "no_anode_slime",
+            Self::NoNickelVitriol => "no_nickel_vitriol",
+            Self::InvalidBlisterPurchase => "invalid_blister_purchase",
             Self::NoLeadBullion => "no_lead_bullion",
         }
     }
@@ -2752,6 +2817,15 @@ impl RegionalIndustry {
         if grams_per_day == 0 || grams_per_day > settings.max_grams_per_day {
             return Err(refusal(WorksRefusal::InvalidRate));
         }
+        // ELEC3d: the smallest day of the copper refineries.
+        let least_kg = match kind {
+            WorksKind::FireRefinery => settings.fire_refinery.min_kg_per_day,
+            WorksKind::ElectrolyticRefinery => settings.electrolytic_refinery.min_kg_per_day,
+            _ => 0.0,
+        };
+        if (grams_per_day as f64) < least_kg * 1000.0 {
+            return Err(refusal(WorksRefusal::InvalidRate));
+        }
         let cell = region
             .truth()
             .terrain()
@@ -3153,6 +3227,17 @@ impl RegionalIndustry {
         self.insert_quoted_works(region, economy, ledger_region, false, quote)
     }
 
+    /// ELEC3d 「粗銅を買い入れる」: whether an electrolytic refinery buys the blister it lacks.
+    pub fn set_electrolytic_blister_purchase(&mut self, id: u64, buy: bool) -> Result<()> {
+        let works = self.works_mut(id)?;
+        let state = works
+            .electrolytic
+            .as_mut()
+            .ok_or_else(|| refusal(WorksRefusal::UnknownWorks))?;
+        state.buy_blister = buy;
+        Ok(())
+    }
+
     /// ELEC2d: a steam power house's fuel (from the next day).
     pub fn set_power_house_fuel(&mut self, id: u64, fuel: KilnFuel) -> Result<()> {
         let works = self.works_mut(id)?;
@@ -3250,6 +3335,12 @@ impl RegionalIndustry {
             WorksKind::CuprammoniumWorks => {
                 account.ensure_ware_market(crate::Ware::RayonFiber)?;
             }
+            // ELEC3d: the refined copper's and the bluestone's markets from the first
+            // electrolytic refinery on.
+            WorksKind::ElectrolyticRefinery => {
+                account.ensure_ware_market(crate::Ware::RefinedCopper)?;
+                account.ensure_ware_market(crate::Ware::Bluestone)?;
+            }
             // MET3a-2: lead bullion's market from the first lead works on.
             WorksKind::LeadReverberatoryWorks | WorksKind::LeadBlastFurnaceWorks => {
                 account.ensure_ware_market(crate::Ware::Lead)?;
@@ -3320,6 +3411,14 @@ impl RegionalIndustry {
                 })
             }
             None => None,
+        };
+        let electrolytic = if kind == WorksKind::ElectrolyticRefinery {
+            let state = ElectrolyticState::new(grams_per_day)?;
+            next.works_account.inputs.add_lot(&state.bath)?;
+            next.works_account.inputs.add_lot(&state.starter)?;
+            Some(state)
+        } else {
+            None
         };
         next.works.insert(
             id,
@@ -3395,6 +3494,7 @@ impl RegionalIndustry {
                 cs2_works: quote.cs2_works.map(Into::into),
                 viscose: quote.viscose,
                 cuprammonium: quote.cuprammonium,
+                electrolytic,
             },
         );
         next.validate(region)?;
@@ -4490,6 +4590,10 @@ impl RegionalIndustry {
                         self.cellulose_works_ready(&works, region, &pool)?
                     }
                     WorksKind::PowderMagazine => Ok(()),
+                    WorksKind::FireRefinery => self.fire_refinery_ready()?,
+                    WorksKind::ElectrolyticRefinery => {
+                        self.electrolytic_ready(&works, region, &pool)?
+                    }
                 };
                 match ready {
                     Err(reason) => works.reason = Some(reason),
@@ -4617,6 +4721,12 @@ impl RegionalIndustry {
                                     WorksKind::PowderMagazine => {
                                         Ok((WorksRecord::empty(next_day), 0))
                                     }
+                                    WorksKind::FireRefinery => self.fire_refinery_day(
+                                        settings, &works, next_day, emissions, at,
+                                    )?,
+                                    WorksKind::ElectrolyticRefinery => self.electrolytic_day(
+                                        settings, &mut works, next_day, emissions, at, &mut pool,
+                                    )?,
                                     _ => self.smelt_iron(
                                         settings, &mut works, next_day, emissions, at,
                                     )?,
@@ -4628,6 +4738,7 @@ impl RegionalIndustry {
                         let power_haul = match works.kind {
                             WorksKind::ChlorAlkaliWorks
                             | WorksKind::AmmoniaWorks
+                            | WorksKind::ElectrolyticRefinery
                             | WorksKind::CarbonDisulfideWorks => {
                                 let total: f64 = pool.supplies.iter().map(|s| s.haul).sum();
                                 let counted = std::mem::replace(&mut counted_haul, total);
@@ -4655,6 +4766,20 @@ impl RegionalIndustry {
                                             ));
                                         }
                                     }
+                                }
+                                // ELEC3d: an electrolytic refinery's blister bought from the
+                                // merchants (the day's plan kept it within the funds).
+                                if let Some(r) = &record.electrolytic
+                                    && r.blister_silver > 0
+                                {
+                                    *funds = funds
+                                        .checked_sub(r.blister_silver)
+                                        .ok_or_else(|| error("blister funds"))?;
+                                    charges.push((
+                                        LedgerCategory::FuelAndRawMaterial,
+                                        r.blister_silver,
+                                        crate::saved::LEDGER_BLISTER_COPPER.into(),
+                                    ));
                                 }
                                 // POLY1c-2: a resin works' merchants' chemicals,
                                 // booked together as the raw materials of the day.
@@ -4945,6 +5070,8 @@ impl RegionalIndustry {
             resin: None,
             ferm: None,
             cellulose: None,
+            fire_refinery: None,
+            electrolytic: None,
             haul_silver: 0,
             wages_silver: 0,
         })
@@ -5046,6 +5173,8 @@ impl RegionalIndustry {
                 resin: None,
                 ferm: None,
                 cellulose: None,
+                fire_refinery: None,
+                electrolytic: None,
                 haul_silver: 0,
                 wages_silver: 0,
             },
@@ -5173,6 +5302,8 @@ impl RegionalIndustry {
             resin: None,
             ferm: None,
             cellulose: None,
+            fire_refinery: None,
+            electrolytic: None,
             haul_silver: 0,
             wages_silver: 0,
         };
@@ -5375,6 +5506,10 @@ impl RegionalIndustry {
         for st in self.works.values().filter_map(|w| w.ammonia.as_ref()) {
             held.add_lot(&st.catalyst)?;
         }
+        for st in self.works.values().filter_map(|w| w.electrolytic.as_ref()) {
+            held.add_lot(&st.bath)?;
+            held.add_lot(&st.starter)?;
+        }
         for salt in self
             .works
             .values()
@@ -5480,6 +5615,7 @@ impl RegionalIndustry {
                     && (w.kind == WorksKind::AmmoniaWorks) == w.ammonia.is_some()
                     && (w.kind == WorksKind::NitricWorks) == w.nitric.is_some()
                     && (w.kind == WorksKind::Refinery) == w.refinery.is_some()
+                    && (w.kind == WorksKind::ElectrolyticRefinery) == w.electrolytic.is_some()
                     && (w.kind == WorksKind::ShaleRetortWorks) == w.shale_retort.is_some()
                     && (w.kind == WorksKind::RubberWorks) == w.rubber.is_some()
                     && (w.kind == WorksKind::PowderMagazine) == w.magazine.is_some()
@@ -6043,6 +6179,8 @@ impl RegionalIndustry {
             resin: None,
             ferm: None,
             cellulose: None,
+            fire_refinery: None,
+            electrolytic: None,
             haul_silver: 0,
             wages_silver: 0,
         };

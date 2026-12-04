@@ -2,6 +2,7 @@ mod ammonia_recovery;
 mod ferm1_fermentation;
 mod hp1f2_air_coke;
 mod hp1f_coal;
+mod met2b2_copper_sulfide;
 mod met3a_lead;
 mod note2c;
 mod pet1c2;

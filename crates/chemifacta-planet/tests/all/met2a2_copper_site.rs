@@ -77,14 +77,17 @@ fn every_estimate_adds_up_and_the_list_is_cheapest_first() {
             assert!(estimate.costs.contains_key(key), "missing {key}");
         }
         assert!(estimate.cement_t_per_day > 0.0);
-        // 0.75 mol H2SO4 and 1 mol Fe per mol Cu, both with the excess 1.2:
-        // acid per kg of iron = 0.75 * 98.079 / 55.845, per kg of the reference pig iron
-        // (96 % iron) that much less.
-        let ratio = estimate.acid_kg_per_t / estimate.iron_kg_per_t;
-        let expected = 0.75 * 98.079 / 55.845 * 0.96;
+        // The iron the day uses is what the copper took and the acid and the air's iron(III)
+        // wasted, less the coarse iron picked out and returned (MET2b-1.2): at least the
+        // stoichiometric iron of the copper cemented (1 mol per mol Cu, in the reference pig
+        // iron of 96 % iron), and no more than the 2.0 times that is put in.
+        let cu_in_ore_per_t0 = 1000.0 * estimate.copper_share / estimate.recovery;
+        let iron_per_cu = estimate.iron_kg_per_t / cu_in_ore_per_t0;
+        let stoich = 55.845 / 63.546 / 0.96;
         assert!(
-            (ratio - expected).abs() < 1e-3,
-            "ratio {ratio} vs {expected}"
+            iron_per_cu >= stoich * estimate.recovery * 0.999 && iron_per_cu <= 2.0 * stoich,
+            "iron per kg of copper {iron_per_cu} (stoichiometric {stoich}, recovery {})",
+            estimate.recovery
         );
         // The acid itself, from the copper in the ore that makes a tonne of cement
         // copper (the cake's copper share over the recovery): 1.2 x 0.75 x 98.079 /
@@ -131,18 +134,21 @@ fn the_comparison_runs_the_works_day_at_the_deposits_grade() {
     let rich = wet_copper_reference(0.149).unwrap();
     let poor = wet_copper_reference(0.025).unwrap();
     // The reference day of the economy test (10 kg of ore holding 1.488 kg copper).
-    assert!((rich.recovery - 0.826).abs() < 0.01, "{rich:?}");
-    assert!((rich.copper_share - 0.4975).abs() < 0.01, "{rich:?}");
+    assert!((rich.recovery - 0.881).abs() < 0.01, "{rich:?}");
+    assert!((rich.copper_share - 0.5094).abs() < 0.01, "{rich:?}");
     assert!(poor.recovery < rich.recovery && poor.copper_share < rich.copper_share);
-    // 1.2 x 0.75 x 98.079 / 63.546 kg of acid and 1.2 x 55.845 / 63.546 / 0.96 kg of pig
-    // iron per kg of copper in the ore.
+    // 1.2 x 0.75 x 98.079 / 63.546 kg of acid per kg of copper in the ore; the pig iron
+    // the day uses (2.0 x 55.845 / 63.546 / 0.96 put in, less what is returned) is more
+    // than the stoichiometric iron of the copper cemented and less than what is put in.
     for r in [rich, poor] {
         assert!(
             (r.acid_kg_per_kg_cu - 1.2 * 0.75 * 98.079 / 63.546).abs() < 2e-3,
             "{r:?}"
         );
+        let stoich = 55.845 / 63.546 / 0.96;
         assert!(
-            (r.pig_iron_kg_per_kg_cu - 1.2 * 55.845 / 63.546 / 0.96).abs() < 2e-3,
+            r.pig_iron_kg_per_kg_cu > stoich * r.recovery * 0.999
+                && r.pig_iron_kg_per_kg_cu < 2.0 * stoich,
             "{r:?}"
         );
     }

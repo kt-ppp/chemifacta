@@ -17,3 +17,15 @@ daily_cap_kg = 1000.0
 # The price falls linearly with the day's sales: P = P0 (1 - slope q / cap),
 # so the price at the cap is (1 - slope) P0 [暫定].
 slope = 0.5
+# MET2b-1.2 (docs/process/MET2.md 16): the terms of the trade. The refiner pays for the copper in
+# the lot less an arbitrary deduction: the assay less 1.3 units, "supposed to represent the average
+# loss in smelting" [史料: Peters, Modern Copper Smelting, 13th impression 1905 (copyright 1895),
+# pp.39-41; Levy 1912 gives no figure]. 1.3 units = 0.013 of the lot's mass.
+deduction_fraction = 0.013
+# The refiner's toll, silver per kg of the copper paid for [推算]: the fire refining of the blister
+# (Peters p.509: $67.06 to refine 24,000 lb = 0.2794 cent/lb; 1 cent = 1.6439 silver at the gold
+# parity of ELEC2a, 0.45359 kg/lb: 1.0126) plus the electrolytic refining (Ulke 1903 p.3: $4-5 a
+# short ton for a large works, middle $4.5; 164.39 silver/dollar, 907.185 kg: 0.8154) = 1.828.
+# The smelting of cement copper in the blister furnace, which the refiner also does, is not in the
+# toll (no source: Peters says only that it "just about repays the cost of its treatment") [暫定].
+refining_charge_per_kg = 1.83

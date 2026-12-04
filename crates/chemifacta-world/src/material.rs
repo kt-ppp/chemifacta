@@ -65,11 +65,13 @@ pub enum Substance {
     Galena,
     /// Silver sulfide Ag2S, the trace of silver in the galena (MET3a-2).
     SilverSulfide,
+    /// Chalcopyrite CuFeS2 principal component (MET2b-2, arid plateau).
+    Chalcopyrite,
 }
 
 impl Substance {
     /// Every substance in fixed enum order (conservation audits iterate this).
-    pub const ALL: [Self; 21] = [
+    pub const ALL: [Self; 22] = [
         Self::NaCl,
         Self::MgCl2,
         Self::CaCl2,
@@ -91,6 +93,7 @@ impl Substance {
         Self::Atacamite,
         Self::Galena,
         Self::SilverSulfide,
+        Self::Chalcopyrite,
     ];
     pub fn formula(self) -> &'static str {
         match self {
@@ -115,6 +118,7 @@ impl Substance {
             Self::Atacamite => "Cu2Cl(OH)3",
             Self::Galena => "PbS",
             Self::SilverSulfide => "Ag2S",
+            Self::Chalcopyrite => "CuFeS2",
         }
     }
     pub fn is_salt(self) -> bool {

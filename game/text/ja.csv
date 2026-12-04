@@ -1744,6 +1744,7 @@ RUST_WORLD_MINERAL_NITRATINE,ソーダ硝石（NaNO₃）
 RUST_WORLD_MINERAL_BORAX,ホウ砂（Na₂B₄O₇·10H₂O）
 RUST_WORLD_MINERAL_ATACAMITE,アタカマ石（Cu₂Cl(OH)₃）
 RUST_WORLD_MINERAL_GALENA,TODO（方鉛鉱 PbS）
+RUST_WORLD_MINERAL_CHALCOPYRITE,TODO（黄銅鉱 CuFeS₂）
 RUST_WORLD_SURVEY_ORE_SUMMARY,{name}の鉱石を見つけました。主成分 {} {:.2}%（±{:.2}%）。
 RUST_WORLD_GEOLOGY_EVAPORITE,蒸発岩
 RUST_WORLD_GEOLOGY_ALLUVIUM,沖積層
@@ -2563,6 +2564,7 @@ works.reason.ore_out_of_range,この鉱石は、高炉で計算できる範囲�
 works.reason.furnace_out_of_range,この装入は、高炉で計算できる範囲の外です。
 works.result.stove,熱風炉をつけました（%s 銀）。送風の温度は %d ℃ から始めます。
 works.item.pig_iron,銑鉄
+works.item.blister_copper,粗銅
 works.item.slag,スラグ
 works.pig_iron.sell_dialog,銑鉄 %s を %s の市場で売ります。代金の見込みは %s 銀（1 kg あたり %s 銀）。
 location_study.build_controls.iron_charcoal,製鉄（木炭）

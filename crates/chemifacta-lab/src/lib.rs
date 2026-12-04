@@ -10,6 +10,7 @@ mod chemistry;
 pub mod chlor_alkali;
 pub mod coal_gas;
 pub mod coke_oven;
+pub mod copper;
 pub mod copper_fire;
 pub mod copper_refining;
 pub mod copper_wet;
@@ -1494,6 +1495,24 @@ impl Lab {
             Operation::AssayLead { sample, instrument } => {
                 self.assay_lead_op(b, sample, instrument, r, rng)?
             }
+            Operation::FireCopperRoast {
+                charge,
+                calcine,
+                settings,
+            } => self.fire_copper_roast(b, charge, calcine, settings, r)?,
+            Operation::FireCopperMatteFurnace {
+                calcine,
+                fluxes,
+                matte,
+                slag,
+                settings,
+            } => self.fire_copper_matte_furnace(b, calcine, fluxes, matte, slag, settings, r)?,
+            Operation::BlowCopperConverter {
+                matte,
+                fluxes,
+                blister,
+                slag,
+            } => self.blow_copper_converter(b, matte, fluxes, blister, slag, r)?,
             Operation::WeighLot { lot, instrument } => {
                 self.weigh_lot(b, lot, instrument, r, rng)?
             }

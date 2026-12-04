@@ -1,0 +1,279 @@
+# MET2b-2 ledger records (2026-12-04): the copper sulfide materials of the roast, the matte and the converter, and the USGS Bulletin 2131 rows of chalcopyrite, chalcocite and tenorite (the heat of the roast, 298.15-1000 K).
+# The rows are the printed table "formation from the elements" of each phase, transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval except across the printed phase transitions (chalcocite 376 and 710 K, chalcopyrite 820 and 930 K). enthalpy_increment = T x printed (H-H298)/T.
+schema_version = 1
+
+[[records]]
+id = "material.chalcopyrite_ore"
+name = "chalcopyrite ore"
+aliases = []
+kind = "natural_feed"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Ore lot: chalcopyrite with pyrite, a trace of silver sulfide, calcite, kaolinite clay and quartz gangue (MET2b-2). The lot carries its own component amounts; this record lists possible constituents only."
+components = ["substance.chalcopyrite", "species.legacy_071", "substance.silver_sulfide", "species.legacy_023", "substance.kaolinite", "substance.quartz"]
+
+[[records]]
+id = "material.calcine_copper"
+name = "calcined copper ore"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Roasted copper sulfide ore (MET2b-2): the sulfides left after the partial roast with the iron oxide the roast made. The lot carries its own component amounts."
+components = ["substance.chalcopyrite", "species.legacy_071", "substance.chalcocite", "substance.tenorite", "species.legacy_072", "substance.silver_sulfide", "species.legacy_023", "substance.kaolinite", "substance.quartz"]
+
+[[records]]
+id = "material.copper_matte_slag"
+name = "copper matte smelting slag"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Slag of the matte smelting (MET2b-2): the oxides of the iron, silicon, calcium and aluminium of the charge, with the copper the slag keeps as sulfide. The lot carries its own component amounts."
+components = ["substance.ferrous_oxide", "substance.quartz", "species.legacy_024", "substance.alumina", "substance.chalcocite"]
+
+[[records]]
+id = "material.copper_converter_slag"
+name = "copper converter slag"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Slag of the converter (MET2b-2): fayalite-forming ferrous oxide and silica of the first blow, with the copper it carries. The lot carries its own component amounts."
+components = ["substance.ferrous_oxide", "substance.quartz", "substance.chalcocite", "substance.cuprite"]
+
+[[records]]
+id = "material.copper_blister"
+name = "blister copper from the converter"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Blister copper blown in the converter (MET2b-2): copper with the silver, and the sulfur and iron the blow left. The lot carries its own component amounts."
+components = ["substance.copper", "substance.silver", "substance.iron", "element.s"]
+
+[[properties]]
+id = "usgs.chalcopyrite.formation_enthalpy"
+record = "substance.chalcopyrite"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.128, PDF p.134; CHALCOPYRITE CuFeS2, tetragonal crystals 298.15-820 K, tetragonal 820-930 K, cubic 930-1200 K (ISS above 820 K), sulfur reference orthorhombic sulfur; column formation_enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [-194900.0]
+notes = "CHALCOPYRITE CuFeS2, tetragonal crystals 298.15-820 K, tetragonal 820-930 K, cubic 930-1200 K (ISS above 820 K), sulfur reference orthorhombic sulfur, per formula unit. MET2b-2: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T within rounding, and each interval of H matches the mean Cp times the interval except across the printed phase transitions (chalcocite 376 and 710 K, chalcopyrite 820 and 930 K). enthalpy_increment = T x printed (H-H298)/T."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.chalcopyrite.heat_capacity"
+record = "substance.chalcopyrite"
+quantity = "heat_capacity"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.128, PDF p.134; CHALCOPYRITE CuFeS2, tetragonal crystals 298.15-820 K, tetragonal 820-930 K, cubic 930-1200 K (ISS above 820 K), sulfur reference orthorhombic sulfur; column heat_capacity"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 95.8, 300.0, 96.24, 400.0, 106.26, 500.0, 109.15, 600.0, 114.53, 700.0, 123.84, 800.0, 136.83, 900.0, 203.75, 1000.0, 172.49, 1100.0, 172.49, 1200.0, 172.49]
+notes = "CHALCOPYRITE CuFeS2, tetragonal crystals 298.15-820 K, tetragonal 820-930 K, cubic 930-1200 K (ISS above 820 K), sulfur reference orthorhombic sulfur, per formula unit. MET2b-2: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T within rounding, and each interval of H matches the mean Cp times the interval except across the printed phase transitions (chalcocite 376 and 710 K, chalcopyrite 820 and 930 K). enthalpy_increment = T x printed (H-H298)/T."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1200.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.chalcopyrite.entropy"
+record = "substance.chalcopyrite"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.128, PDF p.134; CHALCOPYRITE CuFeS2, tetragonal crystals 298.15-820 K, tetragonal 820-930 K, cubic 930-1200 K (ISS above 820 K), sulfur reference orthorhombic sulfur; column entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 124.9, 300.0, 125.49, 400.0, 155.01, 500.0, 179.02, 600.0, 199.34, 700.0, 217.64, 800.0, 234.99, 900.0, 264.7, 1000.0, 285.0, 1100.0, 301.44, 1200.0, 316.45]
+notes = "CHALCOPYRITE CuFeS2, tetragonal crystals 298.15-820 K, tetragonal 820-930 K, cubic 930-1200 K (ISS above 820 K), sulfur reference orthorhombic sulfur, per formula unit. MET2b-2: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T within rounding, and each interval of H matches the mean Cp times the interval except across the printed phase transitions (chalcocite 376 and 710 K, chalcopyrite 820 and 930 K). enthalpy_increment = T x printed (H-H298)/T."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1200.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.chalcopyrite.enthalpy_increment"
+record = "substance.chalcopyrite"
+quantity = "enthalpy_increment"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.128, PDF p.134; CHALCOPYRITE CuFeS2, tetragonal crystals 298.15-820 K, tetragonal 820-930 K, cubic 930-1200 K (ISS above 820 K), sulfur reference orthorhombic sulfur; column enthalpy_increment"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 0.0, 300.0, 177.0, 400.0, 10460.0, 500.0, 21225.0, 600.0, 32382.0, 700.0, 44268.0, 800.0, 57272.0, 900.0, 82332.0, 1000.0, 101420.0, 1100.0, 118668.0, 1200.0, 135924.0]
+notes = "CHALCOPYRITE CuFeS2, tetragonal crystals 298.15-820 K, tetragonal 820-930 K, cubic 930-1200 K (ISS above 820 K), sulfur reference orthorhombic sulfur, per formula unit. MET2b-2: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T within rounding, and each interval of H matches the mean Cp times the interval except across the printed phase transitions (chalcocite 376 and 710 K, chalcopyrite 820 and 930 K). enthalpy_increment = T x printed (H-H298)/T."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1200.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.chalcocite.formation_enthalpy"
+record = "substance.chalcocite"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.153, PDF p.159; CHALCOCITE Cu2S, orthorhombic 298.15-376 K, hexagonal 376-710 K, cubic 710-1403 K (rows to 1400 K), sulfur reference orthorhombic sulfur (the first of the two printed tables of the phase); column formation_enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [-83900.0]
+notes = "CHALCOCITE Cu2S, orthorhombic 298.15-376 K, hexagonal 376-710 K, cubic 710-1403 K (rows to 1400 K), sulfur reference orthorhombic sulfur (the first of the two printed tables of the phase), per formula unit. MET2b-2: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T within rounding, and each interval of H matches the mean Cp times the interval except across the printed phase transitions (chalcocite 376 and 710 K, chalcopyrite 820 and 930 K). enthalpy_increment = T x printed (H-H298)/T."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.chalcocite.heat_capacity"
+record = "substance.chalcocite"
+quantity = "heat_capacity"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.153, PDF p.159; CHALCOCITE Cu2S, orthorhombic 298.15-376 K, hexagonal 376-710 K, cubic 710-1403 K (rows to 1400 K), sulfur reference orthorhombic sulfur (the first of the two printed tables of the phase); column heat_capacity"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 76.84, 400.0, 98.83, 500.0, 95.31, 600.0, 92.3, 700.0, 89.79, 800.0, 82.76, 900.0, 82.5, 1000.0, 85.02, 1100.0, 85.02, 1200.0, 85.02, 1300.0, 85.02, 1400.0, 85.02]
+notes = "CHALCOCITE Cu2S, orthorhombic 298.15-376 K, hexagonal 376-710 K, cubic 710-1403 K (rows to 1400 K), sulfur reference orthorhombic sulfur (the first of the two printed tables of the phase), per formula unit. MET2b-2: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T within rounding, and each interval of H matches the mean Cp times the interval except across the printed phase transitions (chalcocite 376 and 710 K, chalcopyrite 820 and 930 K). enthalpy_increment = T x printed (H-H298)/T."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1400.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.chalcocite.entropy"
+record = "substance.chalcocite"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.153, PDF p.159; CHALCOCITE Cu2S, orthorhombic 298.15-376 K, hexagonal 376-710 K, cubic 710-1403 K (rows to 1400 K), sulfur reference orthorhombic sulfur (the first of the two printed tables of the phase); column entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 116.2, 400.0, 151.07, 500.0, 172.84, 600.0, 189.93, 700.0, 203.97, 800.0, 216.94, 900.0, 226.66, 1000.0, 235.65, 1100.0, 243.77, 1200.0, 251.17, 1300.0, 257.95, 1400.0, 264.23]
+notes = "CHALCOCITE Cu2S, orthorhombic 298.15-376 K, hexagonal 376-710 K, cubic 710-1403 K (rows to 1400 K), sulfur reference orthorhombic sulfur (the first of the two printed tables of the phase), per formula unit. MET2b-2: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T within rounding, and each interval of H matches the mean Cp times the interval except across the printed phase transitions (chalcocite 376 and 710 K, chalcopyrite 820 and 930 K). enthalpy_increment = T x printed (H-H298)/T."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1400.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.chalcocite.enthalpy_increment"
+record = "substance.chalcocite"
+quantity = "enthalpy_increment"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.153, PDF p.159; CHALCOCITE Cu2S, orthorhombic 298.15-376 K, hexagonal 376-710 K, cubic 710-1403 K (rows to 1400 K), sulfur reference orthorhombic sulfur (the first of the two printed tables of the phase); column enthalpy_increment"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 0.0, 400.0, 12456.0, 500.0, 22165.0, 600.0, 31536.0, 700.0, 40642.0, 800.0, 50280.0, 900.0, 58536.0, 1000.0, 67020.0, 1100.0, 75548.0, 1200.0, 84036.0, 1300.0, 93223.0, 1400.0, 101010.0]
+notes = "CHALCOCITE Cu2S, orthorhombic 298.15-376 K, hexagonal 376-710 K, cubic 710-1403 K (rows to 1400 K), sulfur reference orthorhombic sulfur (the first of the two printed tables of the phase), per formula unit. MET2b-2: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T within rounding, and each interval of H matches the mean Cp times the interval except across the printed phase transitions (chalcocite 376 and 710 K, chalcopyrite 820 and 930 K). enthalpy_increment = T x printed (H-H298)/T."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1400.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.tenorite.formation_enthalpy"
+record = "substance.tenorite"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.188, PDF p.194; TENORITE CuO, monoclinic crystals 298.15-1400 K; column formation_enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [-156100.0]
+notes = "TENORITE CuO, monoclinic crystals 298.15-1400 K, per formula unit. MET2b-2: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T within rounding, and each interval of H matches the mean Cp times the interval except across the printed phase transitions (chalcocite 376 and 710 K, chalcopyrite 820 and 930 K). enthalpy_increment = T x printed (H-H298)/T."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.tenorite.heat_capacity"
+record = "substance.tenorite"
+quantity = "heat_capacity"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.188, PDF p.194; TENORITE CuO, monoclinic crystals 298.15-1400 K; column heat_capacity"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 42.3, 300.0, 42.44, 400.0, 47.07, 500.0, 49.32, 600.0, 50.8, 700.0, 51.98, 800.0, 53.05, 900.0, 54.09, 1000.0, 55.13, 1100.0, 56.18, 1200.0, 57.25, 1300.0, 58.33, 1400.0, 59.43]
+notes = "TENORITE CuO, monoclinic crystals 298.15-1400 K, per formula unit. MET2b-2: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T within rounding, and each interval of H matches the mean Cp times the interval except across the printed phase transitions (chalcocite 376 and 710 K, chalcopyrite 820 and 930 K). enthalpy_increment = T x printed (H-H298)/T."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1400.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.tenorite.entropy"
+record = "substance.tenorite"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.188, PDF p.194; TENORITE CuO, monoclinic crystals 298.15-1400 K; column entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 42.6, 300.0, 42.86, 400.0, 55.8, 500.0, 66.57, 600.0, 75.7, 700.0, 83.62, 800.0, 90.63, 900.0, 96.94, 1000.0, 102.69, 1100.0, 108.0, 1200.0, 112.93, 1300.0, 117.56, 1400.0, 121.92]
+notes = "TENORITE CuO, monoclinic crystals 298.15-1400 K, per formula unit. MET2b-2: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T within rounding, and each interval of H matches the mean Cp times the interval except across the printed phase transitions (chalcocite 376 and 710 K, chalcopyrite 820 and 930 K). enthalpy_increment = T x printed (H-H298)/T."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1400.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.tenorite.enthalpy_increment"
+record = "substance.tenorite"
+quantity = "enthalpy_increment"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.188, PDF p.194; TENORITE CuO, monoclinic crystals 298.15-1400 K; column enthalpy_increment"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 0.0, 300.0, 78.0, 400.0, 4588.0, 500.0, 9415.0, 600.0, 14424.0, 700.0, 19565.0, 800.0, 24816.0, 900.0, 30177.0, 1000.0, 35640.0, 1100.0, 41206.0, 1200.0, 46872.0, 1300.0, 52650.0, 1400.0, 58534.0]
+notes = "TENORITE CuO, monoclinic crystals 298.15-1400 K, per formula unit. MET2b-2: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T within rounding, and each interval of H matches the mean Cp times the interval except across the printed phase transitions (chalcocite 376 and 710 K, chalcopyrite 820 and 930 K). enthalpy_increment = T x printed (H-H298)/T."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1400.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
