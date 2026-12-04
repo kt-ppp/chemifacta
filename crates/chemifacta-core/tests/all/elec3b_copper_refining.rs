@@ -311,7 +311,10 @@ fn the_bath_voltage_at_the_historical_works_is_recorded_not_fitted() {
     .voltage_now(150.0 * AREA, T, &e)
     .unwrap();
     eprintln!("ELEC3D_VOLTAGE_OLD_CONDITIONS {old:?}");
-    assert!(old.terminal_v < 0.74 && old.terminal_v > v.terminal_v, "{old:?}");
+    assert!(
+        old.terminal_v < 0.74 && old.terminal_v > v.terminal_v,
+        "{old:?}"
+    );
     // The same works with the bath of Ulke's "nearly normal" composition (5-6 % free acid and
     // 15-20 % bluestone, p.27) in place of the bench's thinner one (3.9 % and 12.5 %): recorded.
     let normal = bath(0.30, 0.87, None, &e);
@@ -328,5 +331,8 @@ fn the_bath_voltage_at_the_historical_works_is_recorded_not_fitted() {
     .voltage_now(108.0 * AREA, T, &e)
     .unwrap();
     eprintln!("ELEC3D_VOLTAGE_NORMAL_BATH {n:?}");
-    assert!(n.bath_conductivity_s_per_m > 0.0 && n.terminal_v > 0.0, "{n:?}");
+    assert!(
+        n.bath_conductivity_s_per_m > 0.0 && n.terminal_v > 0.0,
+        "{n:?}"
+    );
 }

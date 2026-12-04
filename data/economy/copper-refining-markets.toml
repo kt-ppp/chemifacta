@@ -1,0 +1,47 @@
+# ELEC3d (docs/process/ELEC3.md 14): city markets for electrolytic (cathode) copper and bluestone,
+# ECON1b model A, captured into a save at the first electrolytic refinery. The incumbents are the
+# refiners and vitriol makers of the city's trade (no named firms).
+schema_version = 1
+classification = "provisional"
+
+# Refined copper by its mass. P0 = 45.33 silver/kg: Ulke 1903 gives the price of the refined metal as
+# 43.5 to 47.1 silver/kg at the gold parity of ELEC2a (docs/process/ELEC3.md 5), the middle of it
+# [推算]. The demand per person (electrical wire, brass, sheathing) and the elasticity are [暫定]: no
+# per-person consumption of an early industrial town was read. The costs of the incumbents are
+# [暫定] and set around P0 so that the city clears at P0 when it opens: the cheaper refiners
+# work from the nearby smelters' blister, the dearer from distant ones with the freight.
+[refined_copper]
+reference_price_per_kg = 45.33
+kg_per_person_year = 1.0
+elasticity = 0.6
+[[refined_copper.bands]]
+name = "smelter_side_refiners"
+capacity_ratio = 0.7
+cost_low_ratio = 0.75
+cost_high_ratio = 0.95
+[[refined_copper.bands]]
+name = "distant_refiners"
+capacity_ratio = 1.2
+cost_low_ratio = 0.95
+cost_high_ratio = 1.5
+
+# Bluestone (CuSO4.5H2O crystals) by the weight of the crystals. P0 = 13.5 silver/kg: Hofman 1914
+# (Metallurgy of Copper, section 239) gives 3.73 cents per pound as the cost of 5000 lb a day in a
+# plant near New York City in 1900 (copper and acid 152.63 of 183.93 dollars); 3.73 x 1.6439 silver
+# per cent / 0.45359 kg per lb = 13.52 silver/kg [推算]. The cost is the producers' cost, not a
+# price read from a market; taking it as P0 is [暫定]. The demand (the vine sprays, dyers and
+# electroplaters) and the elasticity are [暫定].
+[bluestone]
+reference_price_per_kg = 13.5
+kg_per_person_year = 0.05
+elasticity = 0.8
+[[bluestone.bands]]
+name = "vitriol_works"
+capacity_ratio = 0.8
+cost_low_ratio = 0.70
+cost_high_ratio = 0.95
+[[bluestone.bands]]
+name = "distant_vitriol_works"
+capacity_ratio = 1.2
+cost_low_ratio = 0.95
+cost_high_ratio = 1.60

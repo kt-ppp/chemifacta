@@ -221,3 +221,51 @@ iron_excess = 2.0
 # 1902, p.75: "two tons of water being used to one ton of the ore") [historical].
 water_kg_per_kg_ore = 2.0
 temperature_k = 308.15
+
+# ELEC3d (docs/process/ELEC3.md 14): the copper refineries. Rates are the kg of the input a day
+# (cement copper for the fire refinery, anode copper for the electrolytic one), in grams.
+# All [provisional].
+[fire_refinery_works]
+# The crew of a fire refinery handles this much cement copper a day (t) [provisional: by analogy
+# with the smelting works; no sourced figure].
+t_per_person_day = 0.5
+plant_silver_per_t_per_day = 120000
+
+[fire_refinery]
+# One representative heat of the hearth, scaled to the day's charge (the core hearth holds 100 kg at
+# most) [簡略化].
+heat_kg = 80.0
+# The hearth at 1473 K [historical: fire refining runs near 1200 C, Levy 1912 IX, Peters].
+temperature_k = 1473.0
+# One blow with air, hours, and the blows at most [provisional; the heat of Levy and Ulke takes hours, 48 here at most]:
+# the cement copper holds iron (12 % in the core's bench stock) that takes the blow's oxygen first, so
+# the blow goes on until the iron left in the metal is under 0.03 % of it (the fire-refined grade of
+# ELEC3b has 0.009 % Fe, Ulke 1903 p.145).
+blow_hours = 1.0
+max_blows = 48
+target_fe_share = 0.0003
+# One dose of the poling charcoal, as a share of the metal's mass, and the doses at most [provisional].
+pole_dose_share = 0.002
+max_doses = 60
+# The cuprous oxide the poling leaves in the metal, as a share of its mass: 0.2 % is the fire-refined
+# grade of ELEC3b (Ulke 1903 p.145, Kalakent) [provisional].
+target_cu2o_share = 0.002
+# Share of the coal's heat that heats the charge of the reverberatory hearth [provisional: no source was
+# found for the hearth's efficiency].
+hearth_efficiency = 0.2
+# The smallest charge a day takes, kg.
+min_kg_per_day = 1.0
+
+[electrolytic_refinery_works]
+# One person handles this much anode copper a day (t) [provisional: Ulke 1903 gives the works' tanks and
+# not the men; a large works of tens of tonnes a day is run by tens of men].
+t_per_person_day = 1.0
+plant_silver_per_t_per_day = 400000
+
+[electrolytic_refinery]
+# The smallest anode copper a day takes, kg: the least current that keeps the current density of one
+# tank at the cell's lower limit (20 A/m2), with a margin.
+min_kg_per_day = 15.0
+# Anode taken above the copper the current dissolves, as a share (the undissolved anode returns to the
+# warehouse).
+anode_margin = 1.05

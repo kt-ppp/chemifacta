@@ -771,6 +771,8 @@ impl RegionalIndustry {
                 resin: None,
                 ferm: None,
                 cellulose: None,
+                fire_refinery: None,
+                electrolytic: None,
                 haul_silver: 0,
                 wages_silver: 0,
             },

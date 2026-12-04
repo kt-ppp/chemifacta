@@ -17,6 +17,8 @@ pub struct Params {
     pub classification: String,
     pub validity: Validity,
     pub kinetics: Kinetics,
+    pub bleed: Bleed,
+    pub works: Works,
     pub anode: Anode,
     pub codeposition: Codeposition,
     pub slime: Slime,
@@ -152,6 +154,36 @@ pub struct Assay {
     pub bath_half_width_chloride: f64,
     pub minimum_sample_kg: f64,
     pub maximum_sample_kg: f64,
+}
+
+/// ELEC3d: what the works does with the bath it draws off.
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Bleed {
+    /// Share of the copper in the bleed that crystallises as bluestone.
+    pub copper_crystal_recovery: f64,
+    /// Share of the nickel in the mother liquor that crystallises as nickel vitriol.
+    pub nickel_crystal_recovery: f64,
+    /// The largest share of the bath drawn off in a day.
+    pub max_daily_fraction: f64,
+}
+
+/// ELEC3d: the works' tank (one tank of 22 anodes and 23 cathodes) and its current.
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Works {
+    /// Active anode area of a tank, m2.
+    pub tank_area_m2: f64,
+    /// Bath in a tank, m3.
+    pub tank_bath_m3: f64,
+    /// Starter sheets in a tank, kg of copper.
+    pub tank_starter_kg: f64,
+    /// Plate gap, m, bath temperature, K, and the current density the works starts at, A/m2.
+    pub gap_m: f64,
+    pub temperature_k: f64,
+    pub current_density_a_per_m2: f64,
+    /// Bath density, kg/m3 (for the make-up of a tank's bath).
+    pub bath_density_kg_per_m3: f64,
 }
 
 #[derive(Debug, Clone, Copy, Deserialize)]

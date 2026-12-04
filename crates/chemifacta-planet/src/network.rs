@@ -43,6 +43,10 @@ fn is_zero(n: &u64) -> bool {
 /// their own.
 pub fn physical_cargo(cargo: &str) -> &str {
     match cargo {
+        // ELEC3d: the copper in its plates and cakes goes as the pig iron does; the crystals and
+        // the slime in sacks.
+        "blister_copper" | "anode_copper" | "refined_copper" => "coal",
+        "bluestone" | "nickel_vitriol" | "anode_slime" => "soda_ash",
         "hematite_ore" | "charcoal" | "coke" | "pig_iron" | "wood" | "river_sand" | "mud_scum"
         | "phosphate_rock" | "bone_ash" | "superphosphate" | "ammonium_sulfate" | "nitre"
         | "nitre_cake" => "coal",

@@ -36,6 +36,36 @@ stirred = true
 # true value is higher (the temperature dependence is not in the source) [unverified].
 copper_exchange_current_a_per_m2 = 68.2
 
+[bleed]
+# ELEC3d: the bath is kept by drawing off a part and crystallising its copper as bluestone (Ulke
+# pp.27-31: Baltimore drew off a fifth at a time; the crystallising plant is a "necessary adjunct").
+# Share of the copper in the bleed that crystallises [estimate]: Hofman 1914, section 239, the Selby
+# bluestone plant recovered 96.6 % of the copper charged in the crystals (the page was read from the
+# OCR text and not checked on the page image); 0.95 is used, below it.
+copper_crystal_recovery = 0.95
+# Share of the nickel in the mother liquor that crystallises as nickel vitriol [provisional: no source
+# read; Ulke p.31 and p.53 say only that the nickel stays in the bath and is recovered as a salt].
+nickel_crystal_recovery = 0.60
+# The most of the bath drawn off in one day [provisional].
+max_daily_fraction = 0.20
+
+[works]
+# ELEC3d: one tank of the Ulke refinery of pp.83-86: 22 anodes and 23 cathodes of 2 x 2.5 ft
+# (0.61 x 0.76 m) [historical]. Anode face area 22 x 2 x 0.465 = 20.4 m2 (all of the plate taken as
+# immersed) [derived].
+tank_area_m2 = 20.4
+# Bath in a tank [provisional]: the tank is 9 ft 10 in long (3.0 m, p.85) and the other two
+# dimensions are not read; 2 m3 stands for it.
+tank_bath_m3 = 2.0
+# Starter sheets [provisional]: 23 cathodes of about 4 kg (36 hours of deposit, Ulke p.69).
+tank_starter_kg = 92.0
+# The works' gap and bath temperature are the refinery's of pp.83-86 (3.2 cm, 45 C [p.25]); the
+# current density is 10 A/ft2 = 107.6 A/m2 (p.85), a works value, not the bench's.
+gap_m = 0.032
+temperature_k = 318.15
+current_density_a_per_m2 = 107.6
+bath_density_kg_per_m3 = 1200.0
+
 [anode]
 # Cuprous share of the copper that dissolves at the anode (Wohlwill: the Cu+ disproportionates into
 # Cu2+ and a red copper powder). Only the direction is historical: the share falls as the current

@@ -31,8 +31,10 @@ pub use chemical_market::{
     MerchantChemical, MerchantLot, NITRIC_COMPONENT, NitricView, bundled_nitric_settings,
 };
 mod copper_market;
+mod copper_trade;
 mod iron_market;
 pub use copper_market::{COMPONENT as CEMENT_COPPER_SALE, CopperSaleSettings};
+pub use copper_trade::{BlisterTerms, COMPONENT as ANODE_SLIME_SALE, SlimeSaleSettings};
 pub use iron_market::{COMPONENT as PIG_IRON, IncumbentBand, PigIronSettings, PigIronView};
 mod ceramics_market;
 pub use ceramics_market::{
@@ -564,6 +566,15 @@ enum Command {
         copper_fraction: f64,
         transport_days: u64,
         settings: copper_market::CopperSaleSettings,
+    },
+    /// ELEC3d: sell anode slime to the merchant, who pays for the silver and the gold in it
+    /// (`silver_kg` and `gold_kg` are the metals the lot holds).
+    SellAnodeSlime {
+        kg: f64,
+        silver_kg: f64,
+        gold_kg: f64,
+        transport_days: u64,
+        settings: copper_trade::SlimeSaleSettings,
     },
     /// MET1d-2: sell pig iron by weight at a region's city market.
     SellPigIron {
@@ -1497,6 +1508,52 @@ impl Economy {
         }
     }
 
+    /// ELEC3d: kilograms of anode slime the merchant still takes today.
+    pub fn anode_slime_room_kg(&self) -> Result<f64, EconomyError> {
+        Ok(copper_trade::room_kg(
+            &self.data,
+            &SlimeSaleSettings::bundled()?,
+        ))
+    }
+
+    /// ELEC3d: the price of selling `kg` of anode slime holding `silver_kg` of silver and
+    /// `gold_kg` of gold today.
+    pub fn anode_slime_quote_in(
+        &self,
+        kg: f64,
+        silver_kg: f64,
+        gold_kg: f64,
+    ) -> Result<MarketQuote, EconomyError> {
+        anode_slime_quote(
+            &self.data,
+            &SlimeSaleSettings::bundled()?,
+            kg,
+            silver_kg,
+            gold_kg,
+        )
+    }
+
+    /// ELEC3d: sell anode slime to the merchant; paid on arrival.
+    pub fn sell_anode_slime_in(
+        &mut self,
+        kg: f64,
+        silver_kg: f64,
+        gold_kg: f64,
+        transport_days: u64,
+    ) -> Result<MarketSaleReport, EconomyError> {
+        let settings = SlimeSaleSettings::bundled()?;
+        match self.commit(Command::SellAnodeSlime {
+            kg,
+            silver_kg,
+            gold_kg,
+            transport_days,
+            settings,
+        })? {
+            ResultData::Sale(v) => Ok(v),
+            _ => unreachable!(),
+        }
+    }
+
     /// MET1d-2: sell `kg` of pig iron at a region's city; paid on arrival.
     pub fn sell_pig_iron_in(
         &mut self,
@@ -2382,6 +2439,18 @@ fn apply(data: &mut SaveData, command: &Command) -> Result<ResultData, EconomyEr
             let mut quote = cement_copper_quote(data, settings, *kg, *copper_fraction)?;
             quote.transport_days = *transport_days;
             copper_market::record_sale(data, *kg)?;
+            settle_sale(data, quote, LedgerCategory::Sale)
+        }
+        Command::SellAnodeSlime {
+            kg,
+            silver_kg,
+            gold_kg,
+            transport_days,
+            settings,
+        } => {
+            let mut quote = anode_slime_quote(data, settings, *kg, *silver_kg, *gold_kg)?;
+            quote.transport_days = *transport_days;
+            copper_trade::record_sale(data, *kg)?;
             settle_sale(data, quote, LedgerCategory::Sale)
         }
         Command::SellPigIron {
@@ -3321,7 +3390,9 @@ fn ware_quote(
         | Ware::AceticAcid
         | Ware::PressedYeast
         | Ware::RayonFiber
-        | Ware::Cellophane => {
+        | Ware::Cellophane
+        | Ware::RefinedCopper
+        | Ware::Bluestone => {
             require(grades.is_empty(), "this ware has no grades")?;
             (kg, 1.0)
         }
@@ -3451,6 +3522,38 @@ fn cement_copper_quote(
     };
     Ok(MarketQuote {
         component: copper_market::COMPONENT.into(),
+        mass_kg: exact(kg),
+        purity: exact(1.0),
+        quality_coefficient: 1.0,
+        base_price_per_kg,
+        demand_price_coefficient: coefficient,
+        amount: value.floor() as u64,
+        transport_days: 0,
+    })
+}
+
+fn anode_slime_quote(
+    data: &SaveData,
+    settings: &SlimeSaleSettings,
+    kg: f64,
+    silver_kg: f64,
+    gold_kg: f64,
+) -> Result<MarketQuote, EconomyError> {
+    let (base_price_per_kg, coefficient) =
+        copper_trade::quote(data, settings, kg, silver_kg, gold_kg)?;
+    let value = base_price_per_kg * kg * coefficient;
+    require(
+        value.is_finite() && value >= 0.0 && value < MAX_MONEY as f64,
+        "invalid market valuation",
+    )?;
+    let exact = |value: f64| InspectionValue {
+        value,
+        resolution: 0.0,
+        standard_uncertainty: 0.0,
+        maximum_error: 0.0,
+    };
+    Ok(MarketQuote {
+        component: copper_trade::COMPONENT.into(),
         mass_kg: exact(kg),
         purity: exact(1.0),
         quality_coefficient: 1.0,

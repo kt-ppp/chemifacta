@@ -186,9 +186,9 @@ fn aqueous_only(inv: &Inv) -> bool {
 }
 
 fn solid_only(inv: &Inv) -> bool {
-    inv.0
-        .iter()
-        .all(|(s, n)| *n == 0.0 || (s.is_solid() && !matches!(s, Sp::Chalcanthite)))
+    inv.0.iter().all(|(s, n)| {
+        *n == 0.0 || (s.is_solid() && !matches!(s, Sp::Chalcanthite | Sp::Morenosite))
+    })
 }
 
 fn charge_of(inv: &Inv) -> f64 {

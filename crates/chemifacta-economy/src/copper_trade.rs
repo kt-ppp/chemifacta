@@ -1,0 +1,196 @@
+//! ELEC3d: the merchant trade of the copper refineries (data/economy/copper-trade.toml).
+//! The anode slime is sold to a merchant who pays for the silver and the gold in it (their price
+//! times a payout share); the price falls linearly with the day's sales up to a daily cap, as the
+//! cement copper's. The blister the player buys is priced from the refined copper's price less the
+//! refining toll, plus its precious metals.
+use serde::{Deserialize, Serialize};
+
+use crate::{EconomyError, SaveData, require};
+
+pub const COMPONENT: &str = "anode_slime";
+
+/// The slime sale's settings (captured by the replayed command).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SlimeSaleSettings {
+    /// Silver (the currency) per kg of silver and of gold.
+    pub silver_per_kg_silver: f64,
+    pub gold_per_kg_gold: f64,
+    /// The share of the metals' value that is paid.
+    pub payout: f64,
+    pub daily_cap_kg: f64,
+    pub slope: f64,
+}
+
+/// The blister purchase's settings (the price per kg of the grade's copper, silver and gold).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct BlisterTerms {
+    pub copper_per_kg: f64,
+    pub silver_per_kg_silver: f64,
+    pub gold_per_kg_gold: f64,
+    pub daily_cap_kg: f64,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Metals {
+    silver_per_kg_silver: f64,
+    gold_per_kg_gold: f64,
+    payout: f64,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Slime {
+    daily_cap_kg: f64,
+    slope: f64,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Blister {
+    daily_cap_kg: f64,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct File {
+    schema_version: u32,
+    metals: Metals,
+    slime: Slime,
+    blister: Blister,
+}
+
+fn file() -> Result<File, EconomyError> {
+    let f: File = toml::from_str(include_str!("../../../data/economy/copper-trade.toml"))
+        .map_err(|e| EconomyError::Invalid(e.to_string()))?;
+    require(f.schema_version == 1, "copper trade settings schema")?;
+    Ok(f)
+}
+
+impl SlimeSaleSettings {
+    pub fn bundled() -> Result<Self, EconomyError> {
+        let f = file()?;
+        let s = Self {
+            silver_per_kg_silver: f.metals.silver_per_kg_silver,
+            gold_per_kg_gold: f.metals.gold_per_kg_gold,
+            payout: f.metals.payout,
+            daily_cap_kg: f.slime.daily_cap_kg,
+            slope: f.slime.slope,
+        };
+        s.validate()?;
+        Ok(s)
+    }
+
+    pub fn validate(&self) -> Result<(), EconomyError> {
+        let pos = |v: f64| v.is_finite() && v > 0.0;
+        require(
+            pos(self.silver_per_kg_silver)
+                && pos(self.gold_per_kg_gold)
+                && self.payout.is_finite()
+                && (0.1..=1.0).contains(&self.payout)
+                && self.daily_cap_kg.is_finite()
+                && (1.0..=1.0e9).contains(&self.daily_cap_kg)
+                && self.slope.is_finite()
+                && (0.0..1.0).contains(&self.slope),
+            "invalid anode slime sale settings",
+        )
+    }
+}
+
+impl BlisterTerms {
+    /// The copper price is the refined copper's reference price (per kg of copper) less the
+    /// refining toll, from the cement copper's terms.
+    pub fn bundled() -> Result<Self, EconomyError> {
+        let f = file()?;
+        let c = crate::CopperSaleSettings::bundled()?;
+        let terms = Self {
+            copper_per_kg: c.reference_price_per_kg / c.reference_copper_fraction
+                - c.refining_charge_per_kg,
+            silver_per_kg_silver: f.metals.silver_per_kg_silver * f.metals.payout,
+            gold_per_kg_gold: f.metals.gold_per_kg_gold * f.metals.payout,
+            daily_cap_kg: f.blister.daily_cap_kg,
+        };
+        require(
+            terms.copper_per_kg > 0.0 && terms.daily_cap_kg >= 1.0,
+            "invalid blister terms",
+        )?;
+        Ok(terms)
+    }
+
+    /// Silver (the currency) for `kg` of a blister holding these mass fractions.
+    pub fn price(&self, kg: f64, copper: f64, silver: f64, gold: f64) -> f64 {
+        kg * (copper * self.copper_per_kg
+            + silver * self.silver_per_kg_silver
+            + gold * self.gold_per_kg_gold)
+    }
+}
+
+/// The slime sold today, kept in the market state (a new day starts at zero).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SlimeSales {
+    pub day: u64,
+    pub sold_kg: f64,
+}
+
+fn sold_today(data: &SaveData) -> f64 {
+    data.state
+        .market
+        .as_ref()
+        .and_then(|m| m.anode_slime.as_ref())
+        .map_or(0.0, |s| {
+            if s.day == data.state.day {
+                s.sold_kg
+            } else {
+                0.0
+            }
+        })
+}
+
+/// Kilograms of slime the merchant still takes today.
+pub(crate) fn room_kg(data: &SaveData, settings: &SlimeSaleSettings) -> f64 {
+    (settings.daily_cap_kg - sold_today(data)).max(0.0)
+}
+
+/// (the lot's price per kg, the lot's mean coefficient) of selling `kg` of slime holding
+/// `silver_kg` of silver and `gold_kg` of gold today: the metals' value at the payout, spread over
+/// the lot's mass; the coefficient at the middle of the lot, `1 - slope (q + kg/2) / cap`.
+pub(crate) fn quote(
+    data: &SaveData,
+    settings: &SlimeSaleSettings,
+    kg: f64,
+    silver_kg: f64,
+    gold_kg: f64,
+) -> Result<(f64, f64), EconomyError> {
+    require(kg.is_finite() && kg > 0.0, "invalid anode slime quantity")?;
+    require(
+        silver_kg.is_finite()
+            && gold_kg.is_finite()
+            && silver_kg >= 0.0
+            && gold_kg >= 0.0
+            && silver_kg + gold_kg <= kg * (1.0 + 1e-9),
+        "invalid anode slime metals",
+    )?;
+    let q0 = sold_today(data);
+    require(
+        q0 + kg <= settings.daily_cap_kg * (1.0 + 1e-12),
+        "anode slime is over the merchant's daily cap",
+    )?;
+    let value = settings.payout
+        * (silver_kg * settings.silver_per_kg_silver + gold_kg * settings.gold_per_kg_gold);
+    Ok((
+        value / kg,
+        1.0 - settings.slope * (q0 + kg / 2.0) / settings.daily_cap_kg,
+    ))
+}
+
+pub(crate) fn record_sale(data: &mut SaveData, kg: f64) -> Result<(), EconomyError> {
+    let day = data.state.day;
+    let sold = sold_today(data) + kg;
+    require(sold.is_finite(), "anode slime sales overflow")?;
+    let market = data
+        .state
+        .market
+        .as_mut()
+        .ok_or_else(|| EconomyError::Invalid("the market has no demand model".into()))?;
+    market.anode_slime = Some(SlimeSales { day, sold_kg: sold });
+    Ok(())
+}

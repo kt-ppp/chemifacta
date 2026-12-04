@@ -4,6 +4,7 @@
 //! `docs/process/ELEC3b.md`.
 
 pub mod assay;
+pub mod bleed;
 pub mod cell;
 pub mod lots;
 pub mod params;

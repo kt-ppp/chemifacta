@@ -182,6 +182,11 @@ pub(crate) struct MarketState {
     pub(crate) rayon_fiber: Option<crate::ceramics_market::WareMarkets>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) cellophane: Option<crate::ceramics_market::WareMarkets>,
+    /// ELEC3d: electrolytic copper and bluestone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) refined_copper: Option<crate::ceramics_market::WareMarkets>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) bluestone: Option<crate::ceramics_market::WareMarkets>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) fertilizer: Option<crate::fertilizer_market::FertilizerMarkets>,
     /// ECON2b-1: the merchant's sulfuric acid and ammonia in model A, both
@@ -194,6 +199,9 @@ pub(crate) struct MarketState {
     /// MET2a-2: cement copper sold to the outside refiner (today's sales).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) cement_copper: Option<crate::copper_market::CopperSales>,
+    /// ELEC3d: the anode slime sold today.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) anode_slime: Option<crate::copper_trade::SlimeSales>,
 }
 
 impl MarketState {
@@ -239,6 +247,8 @@ impl MarketState {
             crop_supply: None,
             rayon_fiber: None,
             cellophane: None,
+            refined_copper: None,
+            bluestone: None,
             milk_supply: None,
             fertilizer: settings.fertilizer.as_ref().map(|f| {
                 crate::fertilizer_market::new_home(settings.default_population, f)
@@ -247,6 +257,7 @@ impl MarketState {
             chemicals: None,
             soap: None,
             cement_copper: None,
+            anode_slime: None,
         }
     }
 }
