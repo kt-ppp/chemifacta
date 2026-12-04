@@ -472,7 +472,6 @@ func _build_lead_and_silver(center: VBoxContainer) -> void:
 	cupel_air = _number(center, "metallurgy_panel.cupel.air", 5, 150, 5, 120, "CupelAir")
 	_lead_estimates["cupel"] = _estimate_label(center, "CupelEstimate")
 	View.button(center, tr("metallurgy_panel.cupel.button"), func(): lead_step("cupel")).name = "Cupel"
-	center.add_child(View.label(tr("metallurgy_panel.silver.note_vanished"), "MutedLabel", true))
 	center.add_child(View.label(tr("metallurgy_panel.silver.note_heat"), "MutedLabel", true))
 	center.add_child(View.label(tr("metallurgy_panel.silver.safety"), "MutedLabel", true))
 	center.add_child(HSeparator.new())
@@ -492,7 +491,6 @@ func _build_lead_and_silver(center: VBoxContainer) -> void:
 	_lead_estimates["pattinson"] = _estimate_label(center, "PattinsonEstimate")
 	View.button(center, tr("metallurgy_panel.pattinson.button"), func(): lead_step("pattinson")).name = "Pattinson"
 	center.add_child(View.label(tr("metallurgy_panel.pattinson.note_limit"), "MutedLabel", true))
-	center.add_child(View.label(tr("metallurgy_panel.pattinson.note_liquor"), "MutedLabel", true))
 	center.add_child(View.label(tr("metallurgy_panel.silver.note_heat"), "MutedLabel", true))
 	center.add_child(View.label(tr("metallurgy_panel.silver.safety"), "MutedLabel", true))
 	center.add_child(HSeparator.new())
@@ -544,10 +542,25 @@ func _study_spec() -> Dictionary:
 		"source": evidence_source,
 		"number": {"spin": {"min": 0, "max": 100, "step": 0.1, "suffix": "%", "value": 30},
 			"tolerance": {"min": 0.1, "max": 50, "step": 0.1, "suffix": "%", "value": 2},
-			"label": func(v: float): return tr("metallurgy_panel.predict_iron") % v,
-			"statement": func(v: float): return SavedText.metallurgy_prediction(v),
+			"label": func(v: float): return tr(PREDICT_KEYS[_fraction_target()]) % v,
+			"statement": func(v: float): return SavedText.metallurgy_prediction(v, _fraction_target()),
 			"unit": func(): return "Fraction", "scale": func(): return 0.01},
 	}
+
+
+const PREDICT_KEYS := {"iron": "metallurgy_panel.predict_iron", "lead": "metallurgy_panel.predict_lead", "silver": "metallurgy_panel.predict_silver"}
+
+
+## MET3S.1: what the prediction is of: the fraction of the reading the claim
+## is compared with (lead or silver fraction), else the iron fraction.
+func _fraction_target() -> String:
+	if study_column == null: return "iron"
+	var found: Variant = StudyColumn.datum_of(study_column._baseline_source())
+	if found is Dictionary and found.has("Measurement"):
+		match str(found.Measurement.get("instrument", "")):
+			"met-lead-analysis": return "lead"
+			"met-silver-analysis": return "silver"
+	return "iron"
 
 
 func _alias_study_column() -> void:
@@ -1016,6 +1029,10 @@ func evidence_source() -> Dictionary:
 				var instrument := str(measured[datum].get("instrument", ""))
 				if instrument == "met-iron-analysis":
 					return {"source": {"record": record.metadata.id, "step": step_index, "datum": {"Measurement": datum}}, "rationale": SavedText.METALLURGY_ASSAY}
+				if instrument == "met-lead-analysis":
+					return {"source": {"record": record.metadata.id, "step": step_index, "datum": {"Measurement": datum}}, "rationale": SavedText.METALLURGY_LEAD_ASSAY}
+				if instrument == "met-silver-analysis":
+					return {"source": {"record": record.metadata.id, "step": step_index, "datum": {"Measurement": datum}}, "rationale": SavedText.METALLURGY_SILVER_ASSAY}
 				if found.is_empty() and step.operation is Dictionary and step.operation.has("WeighLot"):
 					found = {"record": record.metadata.id, "step": step_index, "datum": {"Measurement": datum}}
 		if found.is_empty(): continue
@@ -1209,9 +1226,6 @@ func _render_lead_run(run: Dictionary) -> void:
 		var silver := View.label(tr("metallurgy_panel.lead.silver_unknown"), "MutedLabel", true)
 		silver.name = "LeadSilverUnknown"
 		lines.append(silver)
-		lines.append(View.label(tr("metallurgy_panel.lead.note_heat"), "MutedLabel", true))
-		lines.append(View.label(tr("metallurgy_panel.lead.note_source"), "MutedLabel", true))
-		lines.append(View.label(tr("metallurgy_panel.lead.safety"), "MutedLabel", true))
 	elif kind == "cupel":
 		var bead := 0.0
 		for product: Dictionary in run.get("products", []):
@@ -1221,15 +1235,8 @@ func _render_lead_run(run: Dictionary) -> void:
 			reading.name = "SilverFraction"
 			lines.append(reading)
 		lines.append(View.label(tr("metallurgy_panel.silver.note_vanished"), "MutedLabel", true))
-		lines.append(View.label(tr("metallurgy_panel.silver.note_heat"), "MutedLabel", true))
-		lines.append(View.label(tr("metallurgy_panel.silver.safety"), "MutedLabel", true))
 	elif kind == "pattinson":
-		lines.append(View.label(tr("metallurgy_panel.pattinson.note_limit"), "MutedLabel", true))
 		lines.append(View.label(tr("metallurgy_panel.pattinson.note_liquor"), "MutedLabel", true))
-		lines.append(View.label(tr("metallurgy_panel.silver.note_heat"), "MutedLabel", true))
-		lines.append(View.label(tr("metallurgy_panel.silver.safety"), "MutedLabel", true))
-	else:
-		lines.append(View.label(tr("metallurgy_panel.silver.note_heat"), "MutedLabel", true))
 	for line in lines: results.add_child(line)
 
 

@@ -587,6 +587,7 @@ func dyestuff_mode() -> bool:
 	return route != null and str(View.value(route)) == "dyestuff"
 
 ## MET3S: 「鉛（反射炉）」「鉛（溶鉱炉）」.
+const LEAD_BUTTON_KEYS := {"lead_reverberatory_works": "location_study.build_details.lead_button_reverberatory", "lead_blast_furnace_works": "location_study.build_details.lead_button_blast"}
 const LEAD_WORKS_ROUTE_KEYS := {"lead_reverberatory_works": "location_study.build_controls.lead_reverberatory", "lead_blast_furnace_works": "location_study.build_controls.lead_blast_furnace"}
 ## MET3S: the keys the planet's comparison hands over (the notes and the
 ## reasons), as the catalog holds them.
@@ -746,7 +747,9 @@ func _sync_route() -> void:
 	if build_button != null: build_button.visible = not (iron or kiln or soap or fert or caustic or ammonia or nitric or oil or dye or rubber or lead_works or resin or ferm or cellulose)
 	if dyestuff_build_button != null: dyestuff_build_button.visible = dye
 	if rubber_build_button != null: rubber_build_button.visible = rubber
-	if lead_build_button != null: lead_build_button.visible = lead_works
+	if lead_build_button != null:
+		lead_build_button.visible = lead_works
+		if lead_works: lead_build_button.text = tr(LEAD_BUTTON_KEYS[str(View.value(route))])
 	if resin_build_button != null:
 		resin_build_button.visible = resin
 		if resin: resin_build_button.text = tr(RESIN_BUTTON_KEYS[str(View.value(route))])
@@ -888,7 +891,7 @@ func _build_details(parent: Node) -> void:
 	rubber_build_button = View.button(rows, tr("location_study.build_details.rubber_button"), request_rubber_build)
 	rubber_build_button.name = "LocationRubberBuild"
 	rubber_build_button.visible = false
-	lead_build_button = View.button(rows, tr("location_study.build_details.lead_button"), request_lead_build)
+	lead_build_button = View.button(rows, tr("location_study.build_details.lead_button_reverberatory"), request_lead_build)
 	lead_build_button.name = "LocationLeadBuild"
 	lead_build_button.visible = false
 	resin_build_button = View.button(rows, tr("location_study.build_details.resin_button_methanol"), request_resin_build)
@@ -1618,7 +1621,8 @@ func _render_stage() -> void:
 		flow_details.text = tr("location_study.render_stage.flow_details_text")
 		chart.set_costs({})
 		chart.visible = false
-		legend.text = tr("location_study.render_stage.legend_text")
+		# The report check box belongs to the soda comparison only.
+		legend.text = tr("location_study.render_stage.legend_text_works") if iron else tr("location_study.render_stage.legend_text")
 		return
 	if not item.has("total_cost_per_t"):
 		selected_title.text = tr("location_study.render_stage.selected_title_text_2") % [int(item.id), _route_name(item), float(item.x_m)/1000, float(item.z_m)/1000]

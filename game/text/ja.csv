@@ -646,6 +646,7 @@ location_study.render_stage.selected_total_text,算出できません
 location_study.render_stage.energy_text,調べていない資源は、供給に数えません。
 location_study.render_stage.flow_details_text,調達経路はありません。
 location_study.render_stage.legend_text,灰色は供給が足りない場所です。数値と最適地は算出できません。「石灰石の調査報告を使用」にチェックを入れると比較できます。
+location_study.render_stage.legend_text_works,灰色は供給が足りない場所です。数値と最適地は算出できません。
 location_study.render_stage.selected_title_text_2,"候補 #%d ／ %s
 東 %.2f km・南 %.2f km"
 location_study.render_stage.selected_title_text_3,"候補 #%d ／ %s%s
@@ -2461,9 +2462,17 @@ metallurgy_panel.refusal.wood,木の乾留は、この温度と時間では計�
 metallurgy_panel.vessel.ammonia,アンモニア水
 metallurgy_panel.apparatus.crucible,るつぼ
 metallurgy_panel.instrument.iron,鉄の割合
+metallurgy_panel.instrument.lead,鉛の割合
+metallurgy_panel.instrument.silver,銀の割合
+metallurgy_panel.predict_lead,予測する鉛の割合 %.1f%%
+metallurgy_panel.predict_silver,予測する銀の割合 %.1f%%
+metallurgy_panel.lead_assay.calculate,鉛の割合を計算する
+metallurgy_panel.cupel.calculate,銀の割合を計算する
 saved_text.metallurgy.crucible,るつぼ炉（{temperature} ℃、{atmosphere}、{minutes} 分）
 saved_text.metallurgy.retort,乾留（最終 {temperature} ℃、{rate} ℃/分）
 saved_text.metallurgy.assay,重量分析（鉄）
+saved_text.metallurgy.assay_lead,重量分析（鉛）
+saved_text.metallurgy.assay_silver,灰吹き試金（銀）
 mine.output.title,採掘したものの扱い
 mine.output.separated,分けて倉庫へ入れる
 mine.output.lots,鉱石のまま置き場に積む
@@ -2489,6 +2498,8 @@ research_notebook.color_name.black,黒色
 research_notebook.color_name.grey,灰色
 research_notebook.color_name.silver_grey,銀灰色
 saved_text.metallurgy.prediction,予測する鉄の割合 {value}%
+saved_text.metallurgy.prediction_lead,予測する鉛の割合 {value}%
+saved_text.metallurgy.prediction_silver,予測する銀の割合 {value}%
 saved_text.metallurgy.rationale_crucible,るつぼ炉の試験
 saved_text.metallurgy.rationale_retort,乾留の試験
 works.panel.heading,施設を建てる
@@ -5422,7 +5433,7 @@ works.name.lead_reverberatory_works,鉛の反射炉
 works.name.lead_blast_furnace_works,鉛の溶鉱炉
 works.lead.description_reverberatory,方鉛鉱の鉱石を焼いて、焙焼反応法で粗鉛を取り出します。鉛の多い鉱石に向きます。
 works.lead.description_blast,鉱石を鉄の融剤・石灰石・コークスと一緒に溶かし、粗鉛とスラグに分けます。鉛の少ない鉱石にも使えますが、融剤でスラグの組成を整える必要があります。
-works.lead.rate,TODO（1 日に処理する鉱石の量 %s t）
+works.lead.rate,1 日に処理する鉱石 %s t
 works.lead.iron_flux,鉄の融剤
 works.lead.flux.iron_ore,鉄鉱石
 works.lead.flux.cinder,焼鉱
@@ -5453,7 +5464,8 @@ regional_inventory.lead_market.incumbents_title,在来の生産者（鉛）
 regional_inventory.lead_market.note_sale,粗鉛は鉛の値段で売れます。含まれる銀の代金は入りません（銀を取り出すには、倉庫に残しておきます）。
 location_study.build_controls.lead_reverberatory,鉛（反射炉）
 location_study.build_controls.lead_blast_furnace,鉛（溶鉱炉）
-location_study.build_details.lead_button,TODO（この場所に鉛の工場を建てる）
+location_study.build_details.lead_button_reverberatory,この場所に鉛の反射炉を建てる
+location_study.build_details.lead_button_blast,この場所に鉛の溶鉱炉を建てる
 location_study.build_ui.notice_lead_works,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ 鉛 1 t あたり（粗鉛の鉛）
 location_study.lead.per_t,鉛 1 t あたり（粗鉛の鉛）
 location_study.lead.unestimated_slag,この地点の鉄の融剤では、スラグを流せる組成にできません。
@@ -5461,4 +5473,4 @@ location_study.lead.unestimated_analysis,鉛の費用は、鉱石と融剤を分
 location_study.lead_reverberatory.note,石炭は市場の値段で数えています。粗鉛の銀の代金は入れていません。
 location_study.lead_blast_furnace.note,鉄の融剤・石灰石・コークスは、分析した成分から計算した比で数えています。粗鉛の銀の代金は入れていません。
 location_study.lead_blast_furnace.cinder_price_note,焼鉱は、自分の硫酸の工場から運ぶとして、鉄鉱石の値段を鉄の量で換算しています。
-location_study.lead_blast_furnace.cinder_supply_short,TODO（焼鉱の量が比較の工場の装入より少ないときの注記）
+location_study.lead_blast_furnace.cinder_supply_short,自分の硫酸の工場から出る焼鉱が、この工場の 1 日の量に足りません。

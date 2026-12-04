@@ -299,6 +299,8 @@ pub fn operation_facts(op: &P) -> OperationFacts {
             paper, crucible, ..
         } => f(Handling).samples([paper]).products([crucible]),
         P::CalculateIronFraction { .. }
+        | P::CalculateLeadFraction { .. }
+        | P::CalculateSilverFraction { .. }
         | P::CalculatePhosphorusFraction { .. }
         | P::CalculateStillStages { .. } => f(Working),
         // --- glass and lime ------------------------------------------------

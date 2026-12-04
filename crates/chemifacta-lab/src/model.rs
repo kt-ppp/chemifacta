@@ -398,6 +398,21 @@ pub enum Operation {
         sample: String,
         instrument: String,
     },
+    /// MET3S.1: the lead mass fraction of an assayed sample from the
+    /// player's weighings only (the lead sulfate and the sample), never from
+    /// the inventory, as `CalculateIronFraction` does for iron.
+    CalculateLeadFraction {
+        balance: String,
+        pbso4_kg: f64,
+        sample_kg: f64,
+    },
+    /// MET3S.1: the silver mass fraction of a bullion sample from the
+    /// player's weighings only (the weighed bead and the sample).
+    CalculateSilverFraction {
+        balance: String,
+        bead_kg: f64,
+        sample_kg: f64,
+    },
     /// MET3b-1: cupel a lead bullion on a hearth (灰吹き): the lead goes to
     /// litharge, the litharge runs off or is taken up by the hearth, the
     /// silver stays. The doré, the litharge and the hearth's lead go to the

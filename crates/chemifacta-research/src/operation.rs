@@ -243,6 +243,16 @@ pub enum PlayerOperation {
         sample: String,
         instrument: String,
     },
+    CalculateLeadFraction {
+        balance: String,
+        pbso4_kg: f64,
+        sample_kg: f64,
+    },
+    CalculateSilverFraction {
+        balance: String,
+        bead_kg: f64,
+        sample_kg: f64,
+    },
     /// MET3b-1 silver bench.
     Cupel {
         charge: String,
@@ -1824,6 +1834,24 @@ impl From<&Operation> for PlayerOperation {
             Operation::AssayLead { sample, instrument } => Self::AssayLead {
                 sample: sample.clone(),
                 instrument: instrument.clone(),
+            },
+            Operation::CalculateLeadFraction {
+                balance,
+                pbso4_kg,
+                sample_kg,
+            } => Self::CalculateLeadFraction {
+                balance: balance.clone(),
+                pbso4_kg: *pbso4_kg,
+                sample_kg: *sample_kg,
+            },
+            Operation::CalculateSilverFraction {
+                balance,
+                bead_kg,
+                sample_kg,
+            } => Self::CalculateSilverFraction {
+                balance: balance.clone(),
+                bead_kg: *bead_kg,
+                sample_kg: *sample_kg,
             },
             Operation::Cupel {
                 charge,
@@ -4163,6 +4191,24 @@ impl PlayerOperation {
             Self::AssayLead { sample, instrument } => Operation::AssayLead {
                 sample: sample.clone(),
                 instrument: instrument.clone(),
+            },
+            Self::CalculateLeadFraction {
+                balance,
+                pbso4_kg,
+                sample_kg,
+            } => Operation::CalculateLeadFraction {
+                balance: balance.clone(),
+                pbso4_kg: *pbso4_kg,
+                sample_kg: *sample_kg,
+            },
+            Self::CalculateSilverFraction {
+                balance,
+                bead_kg,
+                sample_kg,
+            } => Operation::CalculateSilverFraction {
+                balance: balance.clone(),
+                bead_kg: *bead_kg,
+                sample_kg: *sample_kg,
             },
             Self::Cupel {
                 charge,

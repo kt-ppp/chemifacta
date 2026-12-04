@@ -1097,6 +1097,8 @@ static func operation_text(operation: Variant) -> String:
 		# MET3S: the lead and silver items of the same panel.
 		"FireLeadFurnace": return str(TranslationServer.translate("metallurgy_panel.lead.fire"))
 		"AssayLead": return str(TranslationServer.translate("metallurgy_panel.lead_assay.button"))
+		"CalculateLeadFraction": return str(TranslationServer.translate("metallurgy_panel.lead_assay.calculate"))
+		"CalculateSilverFraction": return str(TranslationServer.translate("metallurgy_panel.cupel.calculate"))
 		"Cupel": return str(TranslationServer.translate("metallurgy_panel.cupel.button"))
 		"ReduceLitharge": return str(TranslationServer.translate("metallurgy_panel.reduce.button"))
 		"PattinsonStep": return str(TranslationServer.translate("metallurgy_panel.pattinson.button"))
@@ -2268,6 +2270,8 @@ static func instrument_name(id: String) -> String:
 		# MET1c: the metallurgy bench's balance, pH meter and calculated iron fraction.
 		"met-balance": str(TranslationServer.translate("research_notebook.instrument_name.balance")), "met-ph": str(TranslationServer.translate("research_notebook.instrument_name.recovery_ph")),
 		"met-iron-analysis": str(TranslationServer.translate("metallurgy_panel.instrument.iron")),
+		"met-lead-analysis": str(TranslationServer.translate("metallurgy_panel.instrument.lead")),
+		"met-silver-analysis": str(TranslationServer.translate("metallurgy_panel.instrument.silver")),
 		# CER1c: the ceramics benches' balances.
 		"cer-balance": str(TranslationServer.translate("research_notebook.instrument_name.balance")), "lime-balance": str(TranslationServer.translate("research_notebook.instrument_name.balance")),
 		# ACID2c: the acids and fertilizer bench's instruments.

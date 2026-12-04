@@ -1076,7 +1076,8 @@ fn run_step(file: &mut MetallurgyFile, live: &mut Option<Lab>, step: &Step) -> R
         Step::AssayLead => {
             let lab = lab_of(file, live)?;
             let sample = weighed(file, lab).ok_or_else(|| code("sample_short"))?;
-            execute(
+            let sample_weighing = weighing_of(file, &sample);
+            let result = execute(
                 file,
                 live,
                 Operation::AssayLead {
@@ -1085,6 +1086,20 @@ fn run_step(file: &mut MetallurgyFile, live: &mut Option<Lab>, step: &Step) -> R
                 },
                 Some(step),
             )?;
+            // MET3S.1: the lead fraction is worked from the player's own two
+            // weighings and recorded as a reading, as the iron fraction is.
+            if let (Some(pbso4), Some(sample)) = (result.measurements.first(), sample_weighing) {
+                execute(
+                    file,
+                    live,
+                    Operation::CalculateLeadFraction {
+                        balance: met::BALANCE.into(),
+                        pbso4_kg: pbso4.value,
+                        sample_kg: sample.value,
+                    },
+                    Some(step),
+                )?;
+            }
         }
         Step::Cupel {
             hearth_c,
@@ -1096,6 +1111,7 @@ fn run_step(file: &mut MetallurgyFile, live: &mut Option<Lab>, step: &Step) -> R
             let lab = lab_of(file, live)?;
             let charge = weighed(file, lab).ok_or_else(|| code("sample_short"))?;
             let ids = ["ldore", "llitharge", "lhearth"].map(|t| new_id(file, t));
+            let sample_weighing = weighing_of(file, &charge);
             execute(
                 file,
                 live,
@@ -1112,6 +1128,26 @@ fn run_step(file: &mut MetallurgyFile, live: &mut Option<Lab>, step: &Step) -> R
                 Some(step),
             )?;
             weigh_products(file, live, &ids, step)?;
+            // MET3S.1: the silver fraction from the weighed bead and the
+            // weighed sample, recorded as a reading.
+            let bead = steps(file).iter().rev().find_map(|s| match &s.operation {
+                Operation::WeighLot { lot, .. } if *lot == ids[0] => {
+                    s.result.measurements.first().cloned()
+                }
+                _ => None,
+            });
+            if let (Some(bead), Some(sample)) = (bead, sample_weighing) {
+                execute(
+                    file,
+                    live,
+                    Operation::CalculateSilverFraction {
+                        balance: met::BALANCE.into(),
+                        bead_kg: bead.value,
+                        sample_kg: sample.value,
+                    },
+                    Some(step),
+                )?;
+            }
         }
         Step::ReduceLitharge { furnace_c } => {
             if !furnace_c.is_finite() {

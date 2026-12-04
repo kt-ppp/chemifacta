@@ -15,7 +15,7 @@ const Bar = preload("res://scripts/sandbox_bar.gd")
 const GALENA := Vector2(29750, 22500)
 const HILLS_COAL := Vector2(12500, 30000)
 const HILLS_CITY := Vector2(20000, 30000)
-const SHOTS := 9
+const SHOTS := 11
 var checks := 0
 var failures := 0
 var output := ""
@@ -182,7 +182,8 @@ func bench_flow() -> void:
 	if reading != null:
 		var percent := float(reading.text.get_slice(" ", 1).trim_suffix("%"))
 		check(absf(percent - 1.5) < 0.1, "the silver is the bullion's 1.5 % within the weighing error: " + reading.text)
-	check(visible_text(panel.results).contains(tr("metallurgy_panel.silver.note_vanished")) and visible_text(panel.results).contains(tr("metallurgy_panel.silver.note_heat")), "the notes under the result")
+	check(visible_text(panel.results).contains(tr("metallurgy_panel.silver.note_vanished")), "the result's own note")
+	check(not visible_text(panel.results).contains(tr("metallurgy_panel.silver.note_heat")) and not visible_text(panel.results).contains(tr("metallurgy_panel.silver.safety")), "the item's notes are not repeated under the result")
 	await shot("met3-bench-cupel-result.png")
 	# リサージの還元: the litharge with the bench's charcoal.
 	check(pick(panel, tr("metallurgy_panel.name.llitharge")), "the litharge is listed")
@@ -210,7 +211,8 @@ func bench_flow() -> void:
 	if await deliver(panel, "the Pattinson step"):
 		var text_after := visible_text(panel.results)
 		check(text_after.contains(tr("metallurgy_panel.name.lcrystal")) and text_after.contains(tr("metallurgy_panel.name.lenriched")), "the crystals and the enriched lead are weighed: " + text_after.replace("\n", " | "))
-		check(text_after.contains(tr("metallurgy_panel.pattinson.note_limit")) and text_after.contains(tr("metallurgy_panel.pattinson.note_liquor")), "the Pattinson notes")
+		check(text_after.contains(tr("metallurgy_panel.pattinson.note_liquor")) and not text_after.contains(tr("metallurgy_panel.pattinson.note_limit")), "the Pattinson result keeps only its own note")
+		check(visible_text(panel).count(tr("metallurgy_panel.pattinson.note_limit")) == 1, "the Pattinson limit shows once")
 		await shot("met3-bench-pattinson-result.png")
 	# The notebook has the runs by name.
 	var names := []
@@ -244,15 +246,24 @@ func works_flow() -> void:
 	# The comparison: the band and the routes.
 	await screen("location_study")
 	var study: Control = current_scene
-	for code: String in ["lead_reverberatory_works", "lead_blast_furnace_works"]:
+	for code: String in ["lead_blast_furnace_works", "lead_reverberatory_works"]:
 		var found := false
 		for index in study.route.item_count:
 			if str(study.route.get_item_metadata(index)) == code:
 				found = true
 				study.route.select(index)
 				study._sync_route()
+				study.refresh()
+				await settle()
 		check(found, "the route " + code)
 		check(study.notice.text == tr("location_study.build_ui.notice_lead_works") and study.notice.text.get_slice(" ／ ", 2).contains("1 t"), "the band names 1 t of lead: " + study.notice.text)
+		print("MET3S comparison ", code, " selected=", JSON.stringify(study.selected()).left(300), " explanation=", study.explanation.text, " recovery=", study.recovery_note.text, " branches=", study.branches.text, " comparison=", study.comparison.text, " legend=", study.legend.text)
+		# No sentence of the ammonia comparison, nor the limestone survey
+		# report's check box, belongs to a lead works.
+		var shown := visible_text(study)
+		check(not shown.contains(tr("location_study.render_stage.recovery_estimate").get_slice("：", 0)) and not shown.contains(tr("location_study.render_stage.legend_text")) and not shown.contains(tr("location_study.build_controls.knowledge_text")), code + " shows nothing of the ammonia or the limestone report check: " + shown.replace("\n", " | ").left(600))
+		if code == "lead_blast_furnace_works": await shot("met3-location-blast-furnace.png")
+	check(study.selected().has("total_cost_per_t"), "the reverberatory works' best site has a cost: " + JSON.stringify(study.selected()).left(300))
 	await shot("met3-location-comparison.png")
 	# The works' form in the map.
 	await screen("region_map")
@@ -274,13 +285,19 @@ func works_flow() -> void:
 	check(legend.contains("◔ " + tr("works.name.lead_reverberatory_works")) and legend.contains("◕ " + tr("works.name.lead_blast_furnace_works")), "the legend's marks")
 	await scroll_top_to(panel.kind_choice)
 	await shot("met3-works-build.png")
-	# A day: no coal or no iron flux stops them with their reasons.
-	check(sandbox.advance_days(1).get("ok", false), "a day")
+	# Days of running: the works have their readings, or stop with their reasons.
+	check(sandbox.advance_days(3).get("ok", false), "three days")
+	for id: int in mines: session.call("move_mine_yard_in", region.session, 3, id)
+	check(sandbox.advance_days(2).get("ok", false), "two more days")
 	var read: Dictionary = session.call("works_in", region.session, 3)
 	var blast := {}
+	var reverb := {}
 	for w: Dictionary in read.get("works", []):
 		if str(w.kind) == "lead_blast_furnace_works": blast = w
-	check(not blast.is_empty(), "the blast furnace is listed")
+		if str(w.kind) == "lead_reverberatory_works": reverb = w
+	check(not blast.is_empty() and not reverb.is_empty(), "the lead works are listed")
+	print("MET3S reverberatory ", JSON.stringify(reverb))
+	print("MET3S blast ", JSON.stringify(blast))
 	for code: String in ["no_ore", "no_fuel"]:
 		check(works_script.reason_lines({"status": "stopped", "reason": code, "kind": "lead_reverberatory_works"}, 3) == [[tr("works.reason." + code), "MutedLabel"]], "the reverberatory's reason " + code)
 	for code: String in ["no_iron_flux", "flux_not_analysed", "flux_out_of_reach"]:
@@ -304,8 +321,18 @@ func works_flow() -> void:
 	await settle()
 	check(view.inventory.find_child("WorksLead_%d" % id + "Flux", true, false) != null, "the flux choice in the works' details")
 	check(visible_text(view.inventory).contains(tr("works.lead.note_silver")) and visible_text(view.inventory).contains(tr("works.lead.note_slag")), "the notes of the blast furnace")
-	await scroll_top_to(view.inventory.find_child("WorksLead_%d" % id + "Flux", true, false))
+	var flux_choice: Control = view.inventory.find_child("WorksLead_%d" % id + "Flux", true, false)
+	var flux_heading: Control = flux_choice.get_parent().get_child(flux_choice.get_index() - 1) if flux_choice.get_index() > 0 else flux_choice
+	check(flux_heading is Label and (flux_heading as Label).text == tr("works.lead.iron_flux"), "the heading above the iron flux choice")
+	await scroll_top_to(flux_heading)
 	await shot("met3-works-details.png")
+	# The reverberatory works after its days: the readings.
+	view.inventory.select_factory(int(reverb.works_id))
+	await settle()
+	var reverb_text := visible_text(view.inventory)
+	print("MET3S reverberatory details: ", reverb_text.replace("\n", " | "))
+	await scroll_top_to(view.inventory.find_child("WorksLead_%d" % int(reverb.works_id) + "Flux", true, false) if view.inventory.find_child("WorksLead_%d" % int(reverb.works_id) + "Flux", true, false) != null else view.inventory)
+	await shot("met3-works-reverberatory.png")
 	# The market: the ware, and the names.
 	var quote: Dictionary = session.call("quote_ware_in", region.session, 3, "lead")
 	check(quote.get("ok", false) or str(quote.get("error", {}).get("code", "")) == "no_lead_bullion", "the lead market answers " + JSON.stringify(quote))

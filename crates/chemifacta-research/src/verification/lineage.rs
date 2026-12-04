@@ -241,6 +241,12 @@ fn worked_from(op: &PlayerOperation) -> Vec<(Input, f64)> {
         PlayerOperation::CalculateIronFraction { residue_kg, .. } => {
             vec![(Input::Weighing, *residue_kg)]
         }
+        PlayerOperation::CalculateLeadFraction { pbso4_kg, .. } => {
+            vec![(Input::Weighing, *pbso4_kg)]
+        }
+        PlayerOperation::CalculateSilverFraction { bead_kg, .. } => {
+            vec![(Input::Weighing, *bead_kg)]
+        }
         PlayerOperation::CalculatePhosphorusFraction {
             pyrophosphate_kg, ..
         } => vec![(Input::Weighing, *pyrophosphate_kg)],
