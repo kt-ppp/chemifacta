@@ -243,6 +243,28 @@ pub enum PlayerOperation {
         sample: String,
         instrument: String,
     },
+    /// MET3b-1 silver bench.
+    Cupel {
+        charge: String,
+        dore: String,
+        litharge: String,
+        hearth: String,
+        settings: chemifacta_core::metallurgy::silver::CupelSettings,
+    },
+    ReduceLitharge {
+        litharge: String,
+        fuel: String,
+        lead: String,
+        residue: String,
+        settings: chemifacta_core::metallurgy::silver::ReduceSettings,
+    },
+    PattinsonStep {
+        melt: String,
+        crystals: String,
+        enriched: String,
+        skimmings: String,
+        settings: chemifacta_core::metallurgy::silver::PattinsonSettings,
+    },
     WashGlassware {
         vessels: Vec<String>,
         water: String,
@@ -1763,6 +1785,45 @@ impl From<&Operation> for PlayerOperation {
             Operation::AssayLead { sample, instrument } => Self::AssayLead {
                 sample: sample.clone(),
                 instrument: instrument.clone(),
+            },
+            Operation::Cupel {
+                charge,
+                dore,
+                litharge,
+                hearth,
+                settings,
+            } => Self::Cupel {
+                charge: charge.clone(),
+                dore: dore.clone(),
+                litharge: litharge.clone(),
+                hearth: hearth.clone(),
+                settings: *settings,
+            },
+            Operation::ReduceLitharge {
+                litharge,
+                fuel,
+                lead,
+                residue,
+                settings,
+            } => Self::ReduceLitharge {
+                litharge: litharge.clone(),
+                fuel: fuel.clone(),
+                lead: lead.clone(),
+                residue: residue.clone(),
+                settings: *settings,
+            },
+            Operation::PattinsonStep {
+                melt,
+                crystals,
+                enriched,
+                skimmings,
+                settings,
+            } => Self::PattinsonStep {
+                melt: melt.clone(),
+                crystals: crystals.clone(),
+                enriched: enriched.clone(),
+                skimmings: skimmings.clone(),
+                settings: *settings,
             },
             Operation::WashGlassware {
                 vessels,
@@ -4018,6 +4079,45 @@ impl PlayerOperation {
             Self::AssayLead { sample, instrument } => Operation::AssayLead {
                 sample: sample.clone(),
                 instrument: instrument.clone(),
+            },
+            Self::Cupel {
+                charge,
+                dore,
+                litharge,
+                hearth,
+                settings,
+            } => Operation::Cupel {
+                charge: charge.clone(),
+                dore: dore.clone(),
+                litharge: litharge.clone(),
+                hearth: hearth.clone(),
+                settings: *settings,
+            },
+            Self::ReduceLitharge {
+                litharge,
+                fuel,
+                lead,
+                residue,
+                settings,
+            } => Operation::ReduceLitharge {
+                litharge: litharge.clone(),
+                fuel: fuel.clone(),
+                lead: lead.clone(),
+                residue: residue.clone(),
+                settings: *settings,
+            },
+            Self::PattinsonStep {
+                melt,
+                crystals,
+                enriched,
+                skimmings,
+                settings,
+            } => Operation::PattinsonStep {
+                melt: melt.clone(),
+                crystals: crystals.clone(),
+                enriched: enriched.clone(),
+                skimmings: skimmings.clone(),
+                settings: *settings,
             },
             Self::WashGlassware {
                 vessels,

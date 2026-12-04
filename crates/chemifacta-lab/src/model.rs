@@ -398,6 +398,37 @@ pub enum Operation {
         sample: String,
         instrument: String,
     },
+    /// MET3b-1: cupel a lead bullion on a hearth (灰吹き): the lead goes to
+    /// litharge, the litharge runs off or is taken up by the hearth, the
+    /// silver stays. The doré, the litharge and the hearth's lead go to the
+    /// containers named (a product that is empty is not made). A fire assay
+    /// of silver is this on a small sample, the bead weighed.
+    Cupel {
+        charge: String,
+        dore: String,
+        litharge: String,
+        hearth: String,
+        settings: chemifacta_core::metallurgy::silver::CupelSettings,
+    },
+    /// MET3b-1: reduce litharge with the carbon of a fuel; the lead (with its
+    /// silver) and the residue go to the containers named.
+    ReduceLitharge {
+        litharge: String,
+        fuel: String,
+        lead: String,
+        residue: String,
+        settings: chemifacta_core::metallurgy::silver::ReduceSettings,
+    },
+    /// MET3b-1: one Pattinson treatment: the molten bullion is cooled to the
+    /// pot's temperature, the crystals of lead are ladled out and the
+    /// enriched lead is left (the skimmings are lifted off).
+    PattinsonStep {
+        melt: String,
+        crystals: String,
+        enriched: String,
+        skimmings: String,
+        settings: chemifacta_core::metallurgy::silver::PattinsonSettings,
+    },
     /// MET1c: weigh a whole lot on a balance (a product after a furnace or
     /// retort run). Only the reading is produced; the lot is unchanged.
     WeighLot {

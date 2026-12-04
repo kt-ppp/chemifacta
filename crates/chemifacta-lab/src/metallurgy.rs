@@ -162,6 +162,24 @@ pub enum MetallurgyEvaluation {
         duration_s: f64,
         atmosphere_exchange_mol: BTreeMap<String, f64>,
     },
+    /// MET3b-1: a lead bullion cupelled.
+    Cupellation {
+        result: Box<chemifacta_core::metallurgy::silver::CupelResult>,
+        duration_s: f64,
+        atmosphere_exchange_mol: BTreeMap<String, f64>,
+    },
+    /// MET3b-1: litharge reduced with carbon.
+    LithargeReduction {
+        result: Box<chemifacta_core::metallurgy::silver::ReduceResult>,
+        duration_s: f64,
+        atmosphere_exchange_mol: BTreeMap<String, f64>,
+    },
+    /// MET3b-1: one Pattinson step.
+    Pattinson {
+        result: Box<chemifacta_core::metallurgy::silver::PattinsonResult>,
+        duration_s: f64,
+        atmosphere_exchange_mol: BTreeMap<String, f64>,
+    },
     /// MET1c-2: glassware washed; `discarded_mol` are the elements that went
     /// to the drain (vessel contents and wash water).
     Washed {
@@ -183,6 +201,18 @@ impl MetallurgyEvaluation {
                 ..
             }
             | Self::LeadAssay {
+                atmosphere_exchange_mol,
+                ..
+            }
+            | Self::Cupellation {
+                atmosphere_exchange_mol,
+                ..
+            }
+            | Self::LithargeReduction {
+                atmosphere_exchange_mol,
+                ..
+            }
+            | Self::Pattinson {
                 atmosphere_exchange_mol,
                 ..
             }
@@ -210,6 +240,9 @@ impl MetallurgyEvaluation {
             | Self::Digestion { duration_s, .. }
             | Self::LeadFurnace { duration_s, .. }
             | Self::LeadAssay { duration_s, .. }
+            | Self::Cupellation { duration_s, .. }
+            | Self::LithargeReduction { duration_s, .. }
+            | Self::Pattinson { duration_s, .. }
             | Self::Ignition { duration_s, .. } => *duration_s,
             Self::Received { .. } => 0.0,
             Self::Washed { duration_s, .. } => *duration_s,
@@ -325,6 +358,11 @@ pub fn operation_seconds(op: &Operation) -> Option<f64> {
         Operation::WeighLot { .. } => 0.0,
         Operation::FireLeadFurnace { .. } | Operation::AssayLead { .. } => {
             return crate::lead::operation_seconds(op);
+        }
+        Operation::Cupel { .. }
+        | Operation::ReduceLitharge { .. }
+        | Operation::PattinsonStep { .. } => {
+            return crate::silver::operation_seconds(op);
         }
         Operation::WashGlassware { vessels, .. } => GLASS_WASH_S * vessels.len() as f64,
         _ => return None,
