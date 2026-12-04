@@ -1,0 +1,59 @@
+# MET2b-2: the operating values of the copper sulfide route (roast, matte smelting in the reverberatory furnace, converter) (docs/process/MET2b-2.md).
+# No equilibrium is computed for the liquid matte and slag (USGS Bulletin 2131 has solid pure phases only): the element destinations and the ranges below are the sources' operating values, [史料] or [暫定].
+# Sources: H = Hofman, Metallurgy of Copper (1914); P = Peters, The Practice of Copper Smelting (1911); E = Encyclopaedia Britannica 11th ed. "Copper"; A = US EPA AP-42 section 12.3; U = USGS Bulletin 2131 (Robie and Hemingway 1995).
+schema_version = 1
+classification = "provisional"
+
+[roast]
+# The roast is evaluated where USGS Bulletin 2131 prints the rows of every species of its heat balance: CuFeS2 to 1200 K, FeS2 to 1000 K, Cu2S and CuO to 1400 K [U]. Below 773.15 K the roast does not run [暫定: the sources put the first oxidation of the sulfides near 500 C].
+temperature_min_k = 773.15
+temperature_max_k = 1000.0
+# Oxygen supplied as a fraction of what burns the pyrite and the iron of the chalcopyrite to Fe2O3 and SO2 and leaves the copper as Cu2S; above 1 the rest oxidises Cu2S to CuO [暫定: the sources roast copper ores only so far that the iron is oxidised before the copper, H, P].
+air_ratio_max = 1.5
+# Heating, holding and drawing the roast, seconds [暫定].
+heat_up_s = 3600.0
+draw_s = 1800.0
+hold_max_s = 86400.0
+
+[matte]
+# Share of the sulfur of the roasted charge burnt to SO2 by the furnace's air while the charge melts, mass fraction [史料 P: 12 % of the sulfur of a roasted ore escapes in the smelting].
+sulfur_burnt_share = 0.12
+# Silver to the matte (the rest to the slag) [暫定: the converter's 98 % of H Table 70 is the nearest printed value].
+silver_to_matte = 0.98
+# Copper in the slag, mass fraction of the slag as Cu [史料 H s.150: reverberatory slag 0.3-0.5 % Cu; the middle 0.4 % is [暫定]]. The copper the slag keeps is Cu2S (entrained matte); the slag mass and the copper are solved together.
+slag_copper_mass_fraction = 0.004
+# The matte grades the model's relations hold for, mass fraction of Cu in the matte [史料 A: 35-65 % Cu]. Outside it nothing is calculated (the matte is not impossible: the model's validity ends).
+matte_grade_range = [0.35, 0.65]
+# The printed slag ranges, mass fraction of the slag [min, max]: SiO2 30-46 % [史料 P 30-45 %, E 46 %], FeO 30-55 % [史料 P examples 48 and 55, H 44.8]; CaO and Al2O3 0-15 % [暫定: no source read states a range; H's calculated slag has CaO 8.3 and Al2O3 8.8].
+# A comparison only: the slag is a result of the charge's real components and is reported against these ranges, never fitted to them.
+slag_sio2_range = [0.30, 0.46]
+slag_feo_range = [0.30, 0.55]
+slag_cao_range = [0.0, 0.15]
+slag_al2o3_range = [0.0, 0.15]
+# The upper bound of the flux calculation's search, kg of the silica flux and of the limestone per kg of the roasted ore [暫定: a bound of the search, not a source value]. A ratio above it is not calculated.
+flux_search_max_kg_per_kg_ore = 3.0
+# Charging, melting, tapping and cooling, seconds [暫定].
+heat_up_s = 10800.0
+tap_s = 3600.0
+
+[converter]
+# Removal of the impurities of the matte by the blow, mass fraction of each element [史料 H p.326 Table 70, Keller; page image checked]: S 99, Fe 99 %. The other elements of the table (Zn 99, Co 99, Ni 37, Pb 96, Bi 97, Sb 71, As 81, Te 40, Se 47 %) are not in the ore of this model and are refused in the charge.
+sulfur_removed = 0.99
+iron_removed = 0.99
+# The copper of the first-stage slag, mass fraction of the slag as Cu [史料 H p.324: about 2 % (2.4 on the page); E 1-2 %]. Entrained matte (Cu2S).
+slag1_copper_mass_fraction = 0.02
+# Silver to the blister copper, the rest to the first-stage slag [暫定: E's "more than 5 % of the matte's precious metal lost is not allowed"; no printed number read].
+silver_to_blister = 0.98
+# The matte grades the converter's relations hold for, mass fraction of Cu in the matte [史料 A].
+matte_grade_range = [0.35, 0.65]
+# The first-stage slag against the Great Falls average [史料 H p.324: SiO2 30, FeO 55, Al2O3 9, CaO 1, Cu 2 %]. A comparison only, not a refusal. The ranges are [暫定]: the average's 9 % alumina comes from the siliceous ore the works used as flux; a quartz flux has none, so the same slag holds more FeO (the SiO2 and FeO shares sum to about 97.5 % with 2 % Cu).
+slag1_sio2_range = [0.25, 0.40]
+slag1_feo_range = [0.50, 0.70]
+# The upper bound of the silica search, kg per kg of matte [暫定].
+silica_search_max_kg_per_kg_matte = 1.5
+# Charging, the two blows with the skimming between, pouring, seconds [史料 H: the blow takes 60-90 minutes; the rest 暫定].
+charge_s = 1800.0
+slag_blow_s = 3600.0
+skim_s = 900.0
+copper_blow_s = 1800.0
+pour_s = 1800.0

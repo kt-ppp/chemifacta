@@ -273,6 +273,28 @@ pub fn operation_facts(op: &P) -> OperationFacts {
         } => f(Making)
             .samples([melt])
             .products([crystals, enriched, skimmings]),
+        P::FireCopperRoast {
+            charge, calcine, ..
+        } => f(Making).samples([charge]).products([calcine]),
+        P::FireCopperMatteFurnace {
+            calcine,
+            fluxes,
+            matte,
+            slag,
+            ..
+        } => f(Making)
+            .samples([calcine])
+            .reagents(fluxes.iter())
+            .products([matte, slag]),
+        P::BlowCopperConverter {
+            matte,
+            fluxes,
+            blister,
+            slag,
+        } => f(Making)
+            .samples([matte])
+            .reagents(fluxes.iter())
+            .products([blister, slag]),
         P::WashGlassware { vessels, water, .. } => {
             f(Setup).reagents([water]).emptied(vessels.iter())
         }

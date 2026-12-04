@@ -201,6 +201,18 @@ struct DepositRule {
     /// MET3a-2: the deposit's random draws come from their own stream, so the
     /// deposits and the cities drawn before it keep their values.
     own_stream: bool,
+    /// MET2b-2: companion substances of the gangue, ppm of the deposit mass
+    /// (no random draw; the quartz gangue keeps the rest). Empty for every
+    /// rule that predates MET2b-2.
+    companions: &'static [(Substance, u64)],
+}
+
+/// MET2b-2 rule with companion substances (ppm of the deposit mass).
+const fn with_companions(
+    rule: DepositRule,
+    companions: &'static [(Substance, u64)],
+) -> DepositRule {
+    DepositRule { companions, ..rule }
 }
 
 /// MET3a-2 rule with a trace substance (ppm of the principal mass).
@@ -258,6 +270,7 @@ const fn deposit(
         clay_ppm_of_gangue: 0,
         trace: None,
         own_stream: false,
+        companions: &[],
     }
 }
 
@@ -420,7 +433,7 @@ const PLAIN_DEPOSITS: [DepositRule; 2] = [
 
 /// W1.2 arid plateau (provisional): nitratine caliche in alluvial fill, borax
 /// in the playa evaporites, atacamite in the oxidised zone of volcanic rocks.
-const ARID_DEPOSITS: [DepositRule; 3] = [
+const ARID_DEPOSITS: [DepositRule; 4] = [
     deposit(
         Mineral::Nitratine,
         1_000,
@@ -445,6 +458,40 @@ const ARID_DEPOSITS: [DepositRule; 3] = [
         (2_000_000_000_000, 6_000_000_000_000),
         (15_000, 35_000),
     ),
+    // MET2b-2 (provisional): chalcopyrite under the atacamite's oxidised zone,
+    // with pyrite, calcite and clay as companions and a trace of silver
+    // sulfide; its own random stream after the three rules above, so the
+    // three older deposits keep their values.
+    own_stream(with_companions(
+        with_trace(
+            deposit(
+                Mineral::Chalcopyrite,
+                10_000,
+                120,
+                (21000, 9000),
+                (1_000_000_000_000, 3_000_000_000_000),
+                (150_000, 100_000),
+            ),
+            Substance::SilverSulfide,
+            CHALCOPYRITE_SILVER_PPM_OF_PRINCIPAL,
+        ),
+        &CHALCOPYRITE_COMPANIONS,
+    )),
+];
+
+/// MET2b-2 (provisional): silver sulfide in the chalcopyrite deposit, ppm of
+/// the chalcopyrite. 100 g Ag per tonne of ore at a 20 % chalcopyrite grade is
+/// 0.05 % of the chalcopyrite as Ag, 0.0574 % as Ag2S, below the sources'
+/// 4.3 oz/ton (147 g/t) example of a roasted ore (docs/process/MET2b-2.md Q1).
+pub const CHALCOPYRITE_SILVER_PPM_OF_PRINCIPAL: u64 = 574;
+
+/// MET2b-2 (provisional): companions of the chalcopyrite deposit, ppm of the
+/// deposit mass: pyrite 18 %, calcite 4 %, kaolinite clay 3 %; the quartz
+/// gangue is the remainder.
+const CHALCOPYRITE_COMPANIONS: [(Substance, u64); 3] = [
+    (Substance::FeS2, 180_000),
+    (Substance::CaCO3, 40_000),
+    (Substance::Kaolinite, 30_000),
 ];
 
 /// Rhyolitic pumice, mass ppm (sum 1,000,000): Le Maitre (1976) average
@@ -1042,11 +1089,27 @@ fn finish(
             // MET3a-2: the principal and its trace; the gangue keeps the rest.
             let principal = mass * ppm / 1_000_000;
             let traced = principal * trace_ppm / 1_000_000;
-            MassInventory::new([
+            // MET2b-2: companions of the gangue, fixed shares of the mass.
+            let companions: Vec<_> = rule
+                .companions
+                .iter()
+                .map(|&(s, p)| (s, mass * p / 1_000_000))
+                .collect();
+            let companion_total: u64 = companions.iter().map(|c| c.1).sum();
+            require(
+                principal + traced + companion_total <= mass,
+                "deposit companions exceed the mass",
+            )?;
+            let mut parts = vec![
                 (mineral.principal_component(), Grams(principal)),
                 (trace, Grams(traced)),
-                (rule.gangue, Grams(mass - principal - traced)),
-            ])?
+                (
+                    rule.gangue,
+                    Grams(mass - principal - traced - companion_total),
+                ),
+            ];
+            parts.extend(companions.into_iter().map(|(s, g)| (s, Grams(g))));
+            MassInventory::new(parts)?
         } else {
             let principal = mass * ppm / 1_000_000;
             let gangue = mass - principal;

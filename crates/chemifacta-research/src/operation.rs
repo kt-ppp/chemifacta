@@ -275,6 +275,25 @@ pub enum PlayerOperation {
         skimmings: String,
         settings: chemifacta_core::metallurgy::silver::PattinsonSettings,
     },
+    /// MET2b-2 copper sulfide bench.
+    FireCopperRoast {
+        charge: String,
+        calcine: String,
+        settings: chemifacta_core::metallurgy::copper_sulfide::RoastSettings,
+    },
+    FireCopperMatteFurnace {
+        calcine: String,
+        fluxes: Vec<String>,
+        matte: String,
+        slag: String,
+        settings: chemifacta_core::metallurgy::copper_sulfide::MatteSettings,
+    },
+    BlowCopperConverter {
+        matte: String,
+        fluxes: Vec<String>,
+        blister: String,
+        slag: String,
+    },
     WashGlassware {
         vessels: Vec<String>,
         water: String,
@@ -1891,6 +1910,39 @@ impl From<&Operation> for PlayerOperation {
                 enriched: enriched.clone(),
                 skimmings: skimmings.clone(),
                 settings: *settings,
+            },
+            Operation::FireCopperRoast {
+                charge,
+                calcine,
+                settings,
+            } => Self::FireCopperRoast {
+                charge: charge.clone(),
+                calcine: calcine.clone(),
+                settings: *settings,
+            },
+            Operation::FireCopperMatteFurnace {
+                calcine,
+                fluxes,
+                matte,
+                slag,
+                settings,
+            } => Self::FireCopperMatteFurnace {
+                calcine: calcine.clone(),
+                fluxes: fluxes.clone(),
+                matte: matte.clone(),
+                slag: slag.clone(),
+                settings: *settings,
+            },
+            Operation::BlowCopperConverter {
+                matte,
+                fluxes,
+                blister,
+                slag,
+            } => Self::BlowCopperConverter {
+                matte: matte.clone(),
+                fluxes: fluxes.clone(),
+                blister: blister.clone(),
+                slag: slag.clone(),
             },
             Operation::WashGlassware {
                 vessels,
@@ -4248,6 +4300,39 @@ impl PlayerOperation {
                 enriched: enriched.clone(),
                 skimmings: skimmings.clone(),
                 settings: *settings,
+            },
+            Self::FireCopperRoast {
+                charge,
+                calcine,
+                settings,
+            } => Operation::FireCopperRoast {
+                charge: charge.clone(),
+                calcine: calcine.clone(),
+                settings: *settings,
+            },
+            Self::FireCopperMatteFurnace {
+                calcine,
+                fluxes,
+                matte,
+                slag,
+                settings,
+            } => Operation::FireCopperMatteFurnace {
+                calcine: calcine.clone(),
+                fluxes: fluxes.clone(),
+                matte: matte.clone(),
+                slag: slag.clone(),
+                settings: *settings,
+            },
+            Self::BlowCopperConverter {
+                matte,
+                fluxes,
+                blister,
+                slag,
+            } => Operation::BlowCopperConverter {
+                matte: matte.clone(),
+                fluxes: fluxes.clone(),
+                blister: blister.clone(),
+                slag: slag.clone(),
             },
             Self::WashGlassware {
                 vessels,

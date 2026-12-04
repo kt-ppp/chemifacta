@@ -278,6 +278,9 @@ fn ware_arg(ware: &GString) -> Result<chemifacta_economy::Ware, MineRefusal> {
         // POLY1d-3.
         "rayon_fiber" => Ok(chemifacta_economy::Ware::RayonFiber),
         "cellophane" => Ok(chemifacta_economy::Ware::Cellophane),
+        // ELEC3d.
+        "refined_copper" => Ok(chemifacta_economy::Ware::RefinedCopper),
+        "bluestone" => Ok(chemifacta_economy::Ware::Bluestone),
         // MET3a-2.
         "lead" => Ok(chemifacta_economy::Ware::Lead),
         _ => Err(MineRefusal::Other(Refusal::from(err("ware")))),
@@ -1329,6 +1332,11 @@ impl EconomySession {
                 ("cellophane_market", chemifacta_economy::Ware::Cellophane),
                 // MET3S: the lead market (the warehouse's bullion).
                 ("lead_market", chemifacta_economy::Ware::Lead),
+                (
+                    "refined_copper_market",
+                    chemifacta_economy::Ware::RefinedCopper,
+                ),
+                ("bluestone_market", chemifacta_economy::Ware::Bluestone),
             ] {
                 view[key] = json!(ware_view(planet.economy(), ware, n));
             }
@@ -3033,6 +3041,8 @@ mod tests {
             resin: None,
             ferm: None,
             cellulose: None,
+            fire_refinery: None,
+            electrolytic: None,
             haul_silver: 0,
             wages_silver: 0,
         });
@@ -3290,6 +3300,8 @@ mod tests {
                 resin: None,
                 ferm: None,
                 cellulose: None,
+                fire_refinery: None,
+                electrolytic: None,
                 haul_silver: 10,
                 wages_silver: 60,
             }),
@@ -3318,6 +3330,7 @@ mod tests {
             cs2_works: None,
             viscose: None,
             cuprammonium: None,
+            electrolytic: None,
         };
         let rv = record_view(&w);
         let g = &rv["soap"]["glycerin"];

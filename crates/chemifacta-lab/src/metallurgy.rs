@@ -184,6 +184,24 @@ pub enum MetallurgyEvaluation {
         duration_s: f64,
         atmosphere_exchange_mol: BTreeMap<String, f64>,
     },
+    /// MET2b-2: a copper sulfide charge roasted.
+    CopperRoast {
+        result: Box<chemifacta_core::metallurgy::copper_sulfide::RoastResult>,
+        duration_s: f64,
+        atmosphere_exchange_mol: BTreeMap<String, f64>,
+    },
+    /// MET2b-2: a roasted charge smelted to matte and slag.
+    CopperMatte {
+        result: Box<chemifacta_core::metallurgy::copper_sulfide::MatteResult>,
+        duration_s: f64,
+        atmosphere_exchange_mol: BTreeMap<String, f64>,
+    },
+    /// MET2b-2: a matte blown to blister copper.
+    CopperConverter {
+        result: Box<chemifacta_core::metallurgy::copper_sulfide::ConverterResult>,
+        duration_s: f64,
+        atmosphere_exchange_mol: BTreeMap<String, f64>,
+    },
     /// MET1c-2: glassware washed; `discarded_mol` are the elements that went
     /// to the drain (vessel contents and wash water).
     Washed {
@@ -220,6 +238,18 @@ impl MetallurgyEvaluation {
                 atmosphere_exchange_mol,
                 ..
             }
+            | Self::CopperRoast {
+                atmosphere_exchange_mol,
+                ..
+            }
+            | Self::CopperMatte {
+                atmosphere_exchange_mol,
+                ..
+            }
+            | Self::CopperConverter {
+                atmosphere_exchange_mol,
+                ..
+            }
             | Self::Digestion {
                 atmosphere_exchange_mol,
                 ..
@@ -247,6 +277,9 @@ impl MetallurgyEvaluation {
             | Self::Cupellation { duration_s, .. }
             | Self::LithargeReduction { duration_s, .. }
             | Self::Pattinson { duration_s, .. }
+            | Self::CopperRoast { duration_s, .. }
+            | Self::CopperMatte { duration_s, .. }
+            | Self::CopperConverter { duration_s, .. }
             | Self::Ignition { duration_s, .. } => *duration_s,
             Self::Received { .. } => 0.0,
             Self::Washed { duration_s, .. } => *duration_s,
@@ -369,6 +402,11 @@ pub fn operation_seconds(op: &Operation) -> Option<f64> {
         | Operation::ReduceLitharge { .. }
         | Operation::PattinsonStep { .. } => {
             return crate::silver::operation_seconds(op);
+        }
+        Operation::FireCopperRoast { .. }
+        | Operation::FireCopperMatteFurnace { .. }
+        | Operation::BlowCopperConverter { .. } => {
+            return crate::copper::operation_seconds(op);
         }
         Operation::WashGlassware { vessels, .. } => GLASS_WASH_S * vessels.len() as f64,
         _ => return None,

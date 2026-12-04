@@ -84,10 +84,19 @@ pub struct WetCopperRecord {
     pub copper_to_river_kg: f64,
     /// Hydrogen to the air at the hood, kg.
     pub hydrogen_kg: f64,
+    /// MET2b-1.2: the coarse iron left in the tank, picked out of the cake and
+    /// returned to the warehouse (not written when none: a record made before
+    /// keeps its bytes), kg. The iron the day used is `iron_kg` less this.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub iron_returned_kg: f64,
     /// Residue to land (quartz gangue, unleached ore, the liquor it keeps),
     /// kg, and the copper in it, kg.
     pub tailings_kg: f64,
     pub copper_to_tailings_kg: f64,
+}
+
+fn is_zero(x: &f64) -> bool {
+    *x == 0.0
 }
 
 /// Mass of a lot's element `symbol`, kg (zero when it is absent).
@@ -177,6 +186,11 @@ struct DayChemistry {
     liquor: Lot,
     /// Hydrogen of the cementation tank, mol.
     hydrogen_mol: f64,
+    /// The coarse iron picked out of the cake (the works returns it to the
+    /// warehouse: Greenawalt 1912, p.190, the granulated iron is washed on a
+    /// trommel and the iron taken off by a magnetic separator and "returned to
+    /// the tanks"), as pig iron.
+    iron_back: Option<Lot>,
 }
 
 /// The day: leach the ore in the acid and river water, take the residue off,
@@ -245,7 +259,27 @@ fn day_chemistry(
     let report = cement_tank
         .run(86_400.0, w.temperature_k, false, e)
         .map_err(error)?;
-    let sep = cement_tank.separate(false, e).map_err(error)?;
+    let sep = cement_tank.separate(true, e).map_err(error)?;
+    // The picked iron goes back as the pig iron's own iron phase (the store's lots and the
+    // next day's `pig_rest` filter know it by that).
+    let iron_back = match sep.iron {
+        Some(l) => {
+            let mut parts = Vec::new();
+            for c in &l.components {
+                match c {
+                    Component::Chemical { formula, mol, .. } if formula == "Fe" => {
+                        parts.push(Component::Phase {
+                            species: Species::Iron,
+                            mol: *mol,
+                        })
+                    }
+                    _ => return Err(error("picked iron outside the wet copper model")),
+                }
+            }
+            Some(Lot::new(&pig.material, "wet-copper-returned-iron", parts))
+        }
+        None => None,
+    };
     let cement = Lot::new(
         &sep.solids.material,
         &sep.solids.origin,
@@ -262,6 +296,7 @@ fn day_chemistry(
         cement,
         liquor: sep.liquor,
         hydrogen_mol: report.hydrogen_mol,
+        iron_back,
     })
 }
 
@@ -275,7 +310,8 @@ pub struct WetCopperReference {
     pub copper_share: f64,
     /// Sulfuric acid, kg of H2SO4 per kg of copper in the ore.
     pub acid_kg_per_kg_cu: f64,
-    /// Pig iron, kg per kg of copper in the ore.
+    /// Pig iron the day uses, kg per kg of copper in the ore: what is put in less
+    /// the coarse iron picked out of the cake and returned to the warehouse.
     pub pig_iron_kg_per_kg_cu: f64,
 }
 
@@ -349,11 +385,17 @@ fn wet_copper_reference_with(w: &WetCopperSettings, cu_grade: f64) -> Result<Wet
     );
     let day = day_chemistry(w, &ore, &acid_lot, &pig, e)?;
     let cu_cement = element_kg(&day.cement, "Cu", e)?;
+    // MET2b-1.2: the coarse iron the day leaves is picked out and goes back to the
+    // warehouse, so the iron a day uses is what is not returned.
+    let returned_share = match &day.iron_back {
+        Some(l) => element_kg(l, "Fe", e)? / fe_kg,
+        None => 0.0,
+    };
     Ok(WetCopperReference {
         recovery: cu_cement / cu_kg,
         copper_share: cu_cement / lot_kg(&day.cement)?,
         acid_kg_per_kg_cu: acid_kg / cu_kg,
-        pig_iron_kg_per_kg_cu: lot_kg(&pig)? / cu_kg,
+        pig_iron_kg_per_kg_cu: lot_kg(&pig)? * (1.0 - returned_share) / cu_kg,
     })
 }
 
@@ -436,7 +478,12 @@ impl RegionalIndustry {
             cement,
             liquor,
             hydrogen_mol,
+            iron_back,
         } = day_chemistry(w, &ore_taken, &acid_lot, &pig, e)?;
+        let iron_returned_kg = match &iron_back {
+            Some(l) => element_kg(l, "Fe", e)?,
+            None => 0.0,
+        };
         let copper_to_tailings_kg = element_kg(&residue, "Cu", e)?;
         let tailings_kg = lot_kg(&residue)?;
 
@@ -467,6 +514,9 @@ impl RegionalIndustry {
             emissions,
         )?;
         self.store_add_at(CEMENT_COPPER, cement, Some(works.position))?;
+        if let Some(iron) = iron_back {
+            self.store_add_at(PIG_IRON, iron, Some(works.position))?;
+        }
         self.release_lot(
             works.id,
             "wet-copper-tailings",
@@ -492,6 +542,7 @@ impl RegionalIndustry {
             liquor_kg,
             copper_to_river_kg,
             hydrogen_kg: h2_kg,
+            iron_returned_kg,
             tailings_kg,
             copper_to_tailings_kg,
         });

@@ -29,8 +29,11 @@ pub enum Sp {
     Sb,
     Sb2O3,
     PbSO4,
-    /// Crystalline copper sulphate pentahydrate (only in a stock being dissolved).
+    /// Crystalline copper sulphate pentahydrate (a stock being dissolved, or the
+    /// bluestone crystallised from the bath's bleed).
     Chalcanthite,
+    /// ELEC3d: crystalline nickel sulphate heptahydrate (nickel vitriol) from the bleed.
+    Morenosite,
     // Aqueous.
     Water,
     HPlus,
@@ -61,6 +64,7 @@ pub const LEAD_RECORD: &str = "substance.lead";
 pub const ARSENIC_RECORD: &str = "element.as";
 pub const ANTIMONY_RECORD: &str = "element.sb";
 pub const ANGLESITE_RECORD: &str = "substance.anglesite";
+pub const MORENOSITE_RECORD: &str = "substance.morenosite";
 
 // Materials of the lots (`data/ledger/elec3b.toml`).
 pub const CRUDE_ANODE: &str = "material.crude_copper_anode";
@@ -72,7 +76,7 @@ pub const HYDROCHLORIC_ACID: &str = "material.dilute_hydrochloric_acid_1m";
 pub const CATHODE_DEPOSIT: &str = "material.copper_starter_sheet";
 
 impl Sp {
-    pub const ALL: [Sp; 24] = [
+    pub const ALL: [Sp; 25] = [
         Sp::Cu,
         Sp::Cu2O,
         Sp::Ag,
@@ -86,6 +90,7 @@ impl Sp {
         Sp::Sb2O3,
         Sp::PbSO4,
         Sp::Chalcanthite,
+        Sp::Morenosite,
         Sp::Water,
         Sp::HPlus,
         Sp::So4,
@@ -115,6 +120,7 @@ impl Sp {
             Sp::Sb2O3 => (ANTIMONY_TRIOXIDE_RECORD, "Sb2O3", "s"),
             Sp::PbSO4 => (ANGLESITE_RECORD, "PbSO4", "s"),
             Sp::Chalcanthite => (CHALCANTHITE_RECORD, "CuSO4·5H2O", "s"),
+            Sp::Morenosite => (MORENOSITE_RECORD, "NiSO4·7H2O", "s"),
             Sp::Water => (WATER_RECORD, "H2O", "l"),
             Sp::HPlus => (H_PLUS_RECORD, "H+", "aq"),
             Sp::So4 => (SO4_2MINUS_RECORD, "SO4^2-", "aq"),

@@ -1,0 +1,31 @@
+# MET2b-2: the copper sulfide ore samples of the copper bench (docs/process/MET2b-2.md Q1). Mass fractions of the ore; the rest is quartz gangue.
+# [provisional] game values chosen inside the ranges of the sources (Peters 1911: a roasted sulfide ore of Cu 7 %, S 6 %, 4.3 oz/ton silver; Hofman 1914: matte from ores of 5-12 % Cu).
+# Not measurements of a real ore. Chalcopyrite, pyrite, calcite, kaolinite and Ag2S are definite components of the lot.
+schema_version = 1
+
+# The chalcopyrite deposit of the arid plateau as generated (docs/process/MET2b-2.md Q1 A): chalcopyrite 20 %, pyrite 18 %, calcite 4 %, kaolinite 3 %, 100 g Ag per tonne as Ag2S.
+[[ore]]
+id = "deposit"
+chalcopyrite = 0.20
+pyrite = 0.18
+calcite = 0.04
+kaolinite = 0.03
+ag2s = 0.0001148
+
+# A hand-picked rich lump: little pyrite, so the matte's grade is high.
+[[ore]]
+id = "rich"
+chalcopyrite = 0.55
+pyrite = 0.05
+calcite = 0.02
+kaolinite = 0.02
+ag2s = 0.0003
+
+# A pyritic ore: much pyrite, so the matte's grade is low.
+[[ore]]
+id = "pyritic"
+chalcopyrite = 0.10
+pyrite = 0.40
+calcite = 0.02
+kaolinite = 0.02
+ag2s = 0.00006

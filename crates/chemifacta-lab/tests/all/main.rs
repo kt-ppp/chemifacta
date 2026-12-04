@@ -17,6 +17,7 @@ mod hp1f2_coke_oven;
 mod hp1f_coal_gas;
 mod laboratory;
 mod met2a_copper_wet;
+mod met2b2_copper_sulfide;
 mod met2b_copper_fire;
 mod met3a_lead;
 mod met3b_silver;

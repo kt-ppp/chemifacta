@@ -103,7 +103,7 @@ impl ResourceKind {
             Mineral::RiverSand => Self::RiverSand,
             Mineral::Nitratine => Self::Nitratine,
             Mineral::Borax => Self::Borax,
-            Mineral::Atacamite => Self::CopperOre,
+            Mineral::Atacamite | Mineral::Chalcopyrite => Self::CopperOre,
             Mineral::Galena => Self::LeadOre,
         }
     }
@@ -127,7 +127,13 @@ impl ResourceKind {
         if kind.has_hot_springs() {
             result.push(Self::HotSpringWater);
         }
-        result.extend(kind.deposit_minerals().into_iter().map(Self::of_mineral));
+        for resource in kind.deposit_minerals().into_iter().map(Self::of_mineral) {
+            // MET2b-2: the chalcopyrite and the atacamite are both copper
+            // ore; a resource kind is listed once.
+            if !result.contains(&resource) {
+                result.push(resource);
+            }
+        }
         Some(result)
     }
 }

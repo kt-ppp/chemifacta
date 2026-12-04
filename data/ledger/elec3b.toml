@@ -131,3 +131,17 @@ source = "project-candidates"
 description = "Dilute hydrochloric acid, 1 mol HCl per kg of water (ELEC3b)."
 components = ["species.legacy_003", "species.legacy_011", "species.legacy_001"]
 
+
+[[records]]
+id = "substance.morenosite"
+name = "morenosite"
+aliases = ["nickel vitriol", "nickel(II) sulfate heptahydrate"]
+kind = "crystal"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+formula = "NiSO4·7H2O"
+phase = "s"
+description = "Crystalline nickel(II) sulfate heptahydrate NiSO4·7H2O(s): the nickel of the refining bath's bleed crystallised as nickel vitriol (ELEC3d; Ulke 1903 pp.31, 53 say the nickel stays in the bath and is recovered as a salt). Its thermochemistry is not used."
+components = []

@@ -673,7 +673,7 @@ impl RegionalIndustry {
     }
 
     /// A fuel's heat and reachable kg, looked up once a day.
-    fn cached_fuel(
+    pub(super) fn cached_fuel(
         &self,
         fuels: &mut BTreeMap<KilnFuel, Option<(f64, f64)>>,
         fuel: KilnFuel,

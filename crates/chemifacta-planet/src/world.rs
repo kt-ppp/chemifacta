@@ -2554,6 +2554,37 @@ impl World {
             Ok(sale)
         })
     }
+    /// ELEC3d: sell region `number`'s warehouse anode slime to the merchant, up to the merchant's
+    /// daily cap, paid for the silver and the gold the lot holds; the freight is charged on the
+    /// share sold.
+    pub fn sell_anode_slime(
+        &mut self,
+        number: RegionNumber,
+        kg: f64,
+    ) -> Result<chemifacta_economy::MarketSaleReport> {
+        self.with_region(number, |region, industry, economy| {
+            let item = chemifacta_economy::regional::works::ANODE_SLIME;
+            let (held, silver, gold) = industry.anode_slime_held()?;
+            if held <= 0.0 {
+                return Err(works_refusal(WorksRefusal::NoAnodeSlime));
+            }
+            let sell = kg.min(held).min(economy.anode_slime_room_kg()?);
+            let share = sell / held;
+            let freight_all = industry.item_sale_freight(region, item)?;
+            let freight = (freight_all as f64 * share).round() as u64;
+            let sale = economy.sell_anode_slime_in(sell, silver * share, gold * share, 0)?;
+            if freight > 0 {
+                economy.expense_in(
+                    LedgerCategory::Transport,
+                    freight,
+                    saved::LEDGER_TRANSPORT,
+                    ledger_region(number),
+                )?;
+            }
+            industry.take_anode_slime_for_sale(sell)?;
+            Ok(sale)
+        })
+    }
     /// ACID2d-1: quote selling region `number`'s warehouse superphosphate at its city market.
     pub fn quote_fertilizer(&self, number: RegionNumber) -> Result<FertilizerQuote> {
         self.quote_fertilizer_for(number, chemifacta_economy::regional::works::SUPERPHOSPHATE)
@@ -2875,6 +2906,12 @@ impl World {
                 }
                 chemifacta_economy::Ware::Cellophane => {
                     industry.take_item_for_sale(item, WorksRefusal::NoCellophane)?;
+                }
+                chemifacta_economy::Ware::RefinedCopper => {
+                    industry.take_item_for_sale(item, WorksRefusal::NoRefinedCopper)?;
+                }
+                chemifacta_economy::Ware::Bluestone => {
+                    industry.take_item_for_sale(item, WorksRefusal::NoBluestone)?;
                 }
                 // MET3a-2: the whole bullion leaves, its silver with it
                 // (unpaid until MET3b).
@@ -4001,6 +4038,8 @@ fn ware_item(ware: chemifacta_economy::Ware) -> &'static str {
         chemifacta_economy::Ware::PressedYeast => works::PRESSED_YEAST,
         chemifacta_economy::Ware::RayonFiber => works::RAYON_FIBER,
         chemifacta_economy::Ware::Cellophane => works::CELLOPHANE,
+        chemifacta_economy::Ware::RefinedCopper => works::REFINED_COPPER,
+        chemifacta_economy::Ware::Bluestone => works::BLUESTONE,
         chemifacta_economy::Ware::Lead => works::LEAD_BULLION,
     }
 }
@@ -4093,6 +4132,14 @@ fn ware_goods(
         ),
         chemifacta_economy::Ware::Cellophane => (
             held(industry, item, WorksRefusal::NoCellophane)?,
+            Default::default(),
+        ),
+        chemifacta_economy::Ware::RefinedCopper => (
+            held(industry, item, WorksRefusal::NoRefinedCopper)?,
+            Default::default(),
+        ),
+        chemifacta_economy::Ware::Bluestone => (
+            held(industry, item, WorksRefusal::NoBluestone)?,
             Default::default(),
         ),
         // MET3a-2: the bullion is sold by weight; the silver in it is not

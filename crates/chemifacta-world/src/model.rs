@@ -339,6 +339,9 @@ pub enum Mineral {
     /// Galena (PbS) lead ore of the carbonate hills, with a trace of silver
     /// sulfide (MET3a-2; docs/process/MET3a-2.md).
     Galena,
+    /// Chalcopyrite (CuFeS2) copper sulfide ore of the arid plateau, with
+    /// pyrite and a trace of silver sulfide (MET2b-2; docs/process/MET2b-2.md).
+    Chalcopyrite,
 }
 
 impl Mineral {
@@ -355,6 +358,7 @@ impl Mineral {
             Self::Borax => Substance::Borax,
             Self::Atacamite => Substance::Atacamite,
             Self::Galena => Substance::Galena,
+            Self::Chalcopyrite => Substance::Chalcopyrite,
         }
     }
     /// Host lithology checked on generation and load (fictional geology rule).
@@ -362,7 +366,9 @@ impl Mineral {
         match self {
             Self::Limestone | Self::Galena => Geology::CarbonateHills,
             Self::Coal | Self::Pyrite => Geology::CoalBearingSediments,
-            Self::NativeSulfur | Self::Pumice | Self::Atacamite => Geology::Volcanic,
+            Self::NativeSulfur | Self::Pumice | Self::Atacamite | Self::Chalcopyrite => {
+                Geology::Volcanic
+            }
             Self::Hematite => Geology::Sandstone,
             Self::Clay | Self::RiverSand | Self::Nitratine => Geology::Alluvium,
             Self::Borax => Geology::Evaporite,
