@@ -5,12 +5,10 @@
 schema_version = 1
 
 [metals]
-# The price of the precious metals of the slime and the blister, silver (the currency) per kg of the
-# metal [暫定: no price of the period was read; the gold is at the mint parity of ELEC2a (1 dollar =
-# 1.5046 g of gold: 664.6 dollars a kg = 109,255 silver/kg at 164.39 silver per dollar), the silver
-# is the 1900 market (about 0.60 dollar a troy ounce, 19.3 dollars a kg = 3,171 silver/kg), whose year
-# was not checked against a source].
-silver_per_kg_silver = 3171.0
+# The gold of the slime and the blister, silver (the currency) per kg [暫定: no price of the period was
+# read; the gold is at the mint parity of ELEC2a (1 dollar = 1.5046 g of gold: 664.6 dollars a kg =
+# 109,255 silver/kg at 164.39 silver per dollar)]. The silver of the slime and the blister is counted at the
+# currency's parity (precious-metals.toml, ELEC3d.1), not at a market price of 1900 (3,171 silver/kg).
 gold_per_kg_gold = 109255.0
 # The share of the metals' value the buyer of the slime pays [暫定: the refiner of the slime takes the rest
 # for the parting, the losses and the profit; no source was read].

@@ -34,7 +34,6 @@ pub struct BlisterTerms {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Metals {
-    silver_per_kg_silver: f64,
     gold_per_kg_gold: f64,
     payout: f64,
 }
@@ -69,7 +68,7 @@ impl SlimeSaleSettings {
     pub fn bundled() -> Result<Self, EconomyError> {
         let f = file()?;
         let s = Self {
-            silver_per_kg_silver: f.metals.silver_per_kg_silver,
+            silver_per_kg_silver: crate::silver_parity_per_kg()?,
             gold_per_kg_gold: f.metals.gold_per_kg_gold,
             payout: f.metals.payout,
             daily_cap_kg: f.slime.daily_cap_kg,
@@ -77,6 +76,11 @@ impl SlimeSaleSettings {
         };
         s.validate()?;
         Ok(s)
+    }
+
+    /// The payment for the silver and the gold of a lot, silver (the currency).
+    pub fn metals_value(&self, silver_kg: f64, gold_kg: f64) -> f64 {
+        self.payout * (silver_kg * self.silver_per_kg_silver + gold_kg * self.gold_per_kg_gold)
     }
 
     pub fn validate(&self) -> Result<(), EconomyError> {
@@ -104,7 +108,7 @@ impl BlisterTerms {
         let terms = Self {
             copper_per_kg: c.reference_price_per_kg / c.reference_copper_fraction
                 - c.refining_charge_per_kg,
-            silver_per_kg_silver: f.metals.silver_per_kg_silver * f.metals.payout,
+            silver_per_kg_silver: crate::silver_parity_per_kg()? * f.metals.payout,
             gold_per_kg_gold: f.metals.gold_per_kg_gold * f.metals.payout,
             daily_cap_kg: f.blister.daily_cap_kg,
         };
@@ -174,8 +178,7 @@ pub(crate) fn quote(
         q0 + kg <= settings.daily_cap_kg * (1.0 + 1e-12),
         "anode slime is over the merchant's daily cap",
     )?;
-    let value = settings.payout
-        * (silver_kg * settings.silver_per_kg_silver + gold_kg * settings.gold_per_kg_gold);
+    let value = settings.metals_value(silver_kg, gold_kg);
     Ok((
         value / kg,
         1.0 - settings.slope * (q0 + kg / 2.0) / settings.daily_cap_kg,
@@ -193,4 +196,39 @@ pub(crate) fn record_sale(data: &mut SaveData, kg: f64) -> Result<(), EconomyErr
         .ok_or_else(|| EconomyError::Invalid("the market has no demand model".into()))?;
     market.anode_slime = Some(SlimeSales { day, sold_kg: sold });
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// ELEC3d.1: the silver of the slime and of the blister is counted at the currency's parity
+    /// (0.1392 g of fine silver a coin), the gold at the mint parity; a recorded sale keeps the
+    /// settings it was made with.
+    #[test]
+    fn silver_is_counted_at_the_currency_parity() {
+        let parity = crate::silver_parity_per_kg().unwrap();
+        assert!((parity - 1000.0 / 0.1392).abs() < 1e-9);
+        assert!((7183.0..7184.0).contains(&parity), "{parity}");
+        let s = SlimeSaleSettings::bundled().unwrap();
+        assert_eq!(s.silver_per_kg_silver, parity);
+        assert_eq!(s.gold_per_kg_gold, 109255.0);
+        let b = BlisterTerms::bundled().unwrap();
+        assert_eq!(b.silver_per_kg_silver, parity * s.payout);
+        assert_eq!(b.gold_per_kg_gold, 109255.0 * s.payout);
+        // A lot of 30 kg of silver and 0.5 kg of gold.
+        let new = s.metals_value(30.0, 0.5);
+        assert!((new - s.payout * (30.0 * parity + 0.5 * 109255.0)).abs() < 1e-6);
+        // A sale recorded before ELEC3d.1 holds the 1900 market's 3,171 and is replayed at it.
+        let old: SlimeSaleSettings = serde_json::from_str(
+            r#"{"silver_per_kg_silver":3171.0,"gold_per_kg_gold":109255.0,"payout":0.92,
+                "daily_cap_kg":2000.0,"slope":0.3}"#,
+        )
+        .unwrap();
+        assert_eq!(old.silver_per_kg_silver, 3171.0);
+        assert!(
+            (old.metals_value(30.0, 0.5) - 0.92 * (30.0 * 3171.0 + 0.5 * 109255.0)).abs() < 1e-6
+        );
+        assert!(new > old.metals_value(30.0, 0.5));
+    }
 }

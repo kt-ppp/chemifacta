@@ -32,6 +32,8 @@ pub use chemical_market::{
 };
 mod copper_market;
 mod copper_trade;
+mod precious_metals;
+pub use precious_metals::silver_parity_per_kg;
 mod iron_market;
 pub use copper_market::{COMPONENT as CEMENT_COPPER_SALE, CopperSaleSettings};
 pub use copper_trade::{BlisterTerms, COMPONENT as ANODE_SLIME_SALE, SlimeSaleSettings};

@@ -883,7 +883,7 @@ pub enum WorksKind {
     ElectrolyticRefinery,
 }
 impl WorksKind {
-    pub const ALL: [Self; 35] = [
+    pub const ALL: [Self; 37] = [
         Self::LoggingCamp,
         Self::CharcoalKiln,
         Self::CokeOvens,

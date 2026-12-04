@@ -1,0 +1,12 @@
+# ELEC3d.1 (docs/design/met2-copper.md): the game's currency in silver and what a kilogram of silver
+# is worth in it. One datum, read by the copper refineries' trade (copper-trade.toml: the silver of
+# the anode slime and of the blister) and, later, by MET3b-2's sale of silver bullion to the mint.
+# The gold's price stays in copper-trade.toml (the mint parity of ELEC2a).
+schema_version = 1
+
+[currency]
+# Fine silver in one coin ("銀"), grams (MET3 answer 7, docs/design/met3-lead-silver.md; the figure is
+# to be checked against the page image before MET3b-2). A kilogram of silver is worth
+# 1000 / 0.1392 = 7,183.9 coins [推算: the coin's fineness and weight come from the game's currency,
+# not from a market price].
+silver_grams_per_coin = 0.1392
