@@ -29,6 +29,7 @@ mod w4_economy;
 
 mod met2a2_copper_sale;
 mod met2a2_wet_copper;
+mod met3a2_lead_works;
 mod org1f_dye_market;
 mod pet1c_acid;
 mod proc5;

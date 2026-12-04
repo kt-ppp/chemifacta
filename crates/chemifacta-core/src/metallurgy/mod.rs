@@ -13,6 +13,7 @@ pub mod blast_furnace;
 pub mod carbonization;
 pub mod equilibrium;
 pub mod lead;
+pub mod lead_smelt;
 pub mod lot;
 pub mod reduction;
 pub mod retort;

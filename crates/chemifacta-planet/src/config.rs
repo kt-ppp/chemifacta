@@ -87,6 +87,7 @@ pub enum ResourceKind {
     Nitratine,
     Borax,
     CopperOre,
+    LeadOre,
 }
 
 impl ResourceKind {
@@ -103,6 +104,7 @@ impl ResourceKind {
             Mineral::Nitratine => Self::Nitratine,
             Mineral::Borax => Self::Borax,
             Mineral::Atacamite => Self::CopperOre,
+            Mineral::Galena => Self::LeadOre,
         }
     }
     /// Resource kinds a generation rule produces: its water body (the sea, or
@@ -450,8 +452,19 @@ impl PlanetConfig {
                 }
             }
             if let Some(resources) = ResourceKind::of_region_kind(slot.kind) {
+                // MET3a-2: a save made before the lead ore was added to the
+                // coal-and-iron hills keeps its slot as it was (its region 3
+                // is already generated; only a region opened later has the
+                // galena).
+                let before_later_additions: Vec<_> = resources
+                    .iter()
+                    .copied()
+                    .filter(|r| {
+                        !(slot.kind == RegionKind::CoalIronHills && *r == ResourceKind::LeadOre)
+                    })
+                    .collect();
                 ensure(
-                    resources == slot.resources,
+                    resources == slot.resources || before_later_additions == slot.resources,
                     "slot resources differ from the generation rule",
                 )?;
                 config.validate()?;

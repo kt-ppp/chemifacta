@@ -3392,7 +3392,8 @@ fn ware_quote(
         | Ware::RayonFiber
         | Ware::Cellophane
         | Ware::RefinedCopper
-        | Ware::Bluestone => {
+        | Ware::Bluestone
+        | Ware::Lead => {
             require(grades.is_empty(), "this ware has no grades")?;
             (kg, 1.0)
         }

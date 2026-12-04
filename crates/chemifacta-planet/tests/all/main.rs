@@ -25,6 +25,7 @@ mod met2a2_copper_mine;
 mod met2a2_copper_site;
 mod met2a2_copper_trade;
 mod met2a2_save_shape;
+mod met3a2_lead;
 mod migration;
 mod mine1;
 mod ops1;

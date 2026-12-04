@@ -61,11 +61,15 @@ pub enum Substance {
     Borax,
     /// Atacamite Cu2Cl(OH)3 principal component (arid copper oxide zone).
     Atacamite,
+    /// Galena PbS principal component (MET3a-2, carbonate hills).
+    Galena,
+    /// Silver sulfide Ag2S, the trace of silver in the galena (MET3a-2).
+    SilverSulfide,
 }
 
 impl Substance {
     /// Every substance in fixed enum order (conservation audits iterate this).
-    pub const ALL: [Self; 19] = [
+    pub const ALL: [Self; 21] = [
         Self::NaCl,
         Self::MgCl2,
         Self::CaCl2,
@@ -85,6 +89,8 @@ impl Substance {
         Self::NaNO3,
         Self::Borax,
         Self::Atacamite,
+        Self::Galena,
+        Self::SilverSulfide,
     ];
     pub fn formula(self) -> &'static str {
         match self {
@@ -107,6 +113,8 @@ impl Substance {
             Self::NaNO3 => "NaNO3",
             Self::Borax => "Na2B4O7·10H2O",
             Self::Atacamite => "Cu2Cl(OH)3",
+            Self::Galena => "PbS",
+            Self::SilverSulfide => "Ag2S",
         }
     }
     pub fn is_salt(self) -> bool {

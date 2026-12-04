@@ -269,3 +269,29 @@ min_kg_per_day = 15.0
 # Anode taken above the copper the current dissolves, as a share (the undissolved anode returns to the
 # warehouse).
 anode_margin = 1.05
+
+# MET3a-2 (docs/process/MET3a-2.md): the lead reverberatory works (反射炉). The crew and the
+# construction take the wet copper works' form, with provisional values (no sourced figure).
+[lead_reverberatory_works]
+t_per_person_day = 0.5
+plant_silver_per_t_per_day = 60000
+
+# The roast-reaction batch's settings of the works, inside the core model's ranges:
+# roast 850 K (773.15-900), air 1.0 of the sulfide oxygen (0-1.5), reaction 1000 K
+# (800-1200) with the furnace gas at 0.05 bar SO2 (0.001-0.5). Holds: 2 h roast,
+# 1 h reaction [all provisional].
+[lead_reverberatory]
+roast_k = 850.0
+air_ratio = 1.0
+roast_hold_s = 7200.0
+react_k = 1000.0
+so2_bar = 0.05
+react_hold_s = 3600.0
+
+# MET3a-2: the lead blast furnace works (溶鉱炉). People: a lead furnace of the
+# source's size takes a charge of 85-100 t a day with 12 people (E), of which
+# about 6/10 is ore, i.e. 5 t of ore per person-day [史料 E から導出]; the
+# construction takes the iron blast furnace's figure [provisional].
+[lead_blast_furnace_works]
+t_per_person_day = 5.0
+plant_silver_per_t_per_day = 40000

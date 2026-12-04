@@ -2901,6 +2901,11 @@ impl World {
                 chemifacta_economy::Ware::Bluestone => {
                     industry.take_item_for_sale(item, WorksRefusal::NoBluestone)?;
                 }
+                // MET3a-2: the whole bullion leaves, its silver with it
+                // (unpaid until MET3b).
+                chemifacta_economy::Ware::Lead => {
+                    industry.take_item_for_sale(item, WorksRefusal::NoLeadBullion)?;
+                }
             }
             Ok(sale)
         })
@@ -4023,6 +4028,7 @@ fn ware_item(ware: chemifacta_economy::Ware) -> &'static str {
         chemifacta_economy::Ware::Cellophane => works::CELLOPHANE,
         chemifacta_economy::Ware::RefinedCopper => works::REFINED_COPPER,
         chemifacta_economy::Ware::Bluestone => works::BLUESTONE,
+        chemifacta_economy::Ware::Lead => works::LEAD_BULLION,
     }
 }
 
@@ -4122,6 +4128,12 @@ fn ware_goods(
         ),
         chemifacta_economy::Ware::Bluestone => (
             held(industry, item, WorksRefusal::NoBluestone)?,
+            Default::default(),
+        ),
+        // MET3a-2: the bullion is sold by weight; the silver in it is not
+        // paid for (MET3b).
+        chemifacta_economy::Ware::Lead => (
+            held(industry, item, WorksRefusal::NoLeadBullion)?,
             Default::default(),
         ),
     })

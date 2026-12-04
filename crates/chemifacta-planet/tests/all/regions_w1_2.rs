@@ -187,6 +187,8 @@ fn deposits_and_waters_have_the_documented_compositions() {
                     Mineral::Nitratine => assert!((60_000..=150_000).contains(&grade)),
                     Mineral::Borax => assert!((150_000..=400_000).contains(&grade)),
                     Mineral::Atacamite => assert!((15_000..=50_000).contains(&grade)),
+                    // MET3a-2: galena of the carbonate hills, 15-30 % of the ore.
+                    Mineral::Galena => assert!((150_000..=300_000).contains(&grade)),
                     other => panic!("unexpected {other:?}"),
                 }
             }
@@ -269,6 +271,8 @@ fn every_world_substance_is_identified_by_the_chemistry_core() {
         (Substance::NaNO3, "NNaO3"),
         (Substance::Borax, "B4H20Na2O17"),
         (Substance::Atacamite, "ClCu2H3O3"),
+        (Substance::Galena, "PbS"),
+        (Substance::SilverSulfide, "Ag2S"),
     ];
     for s in Substance::ALL {
         Chemical::new(s.formula(), Phase::Solid).unwrap();

@@ -63,6 +63,8 @@ pub const CELLOPHANE_WARE: &str = "cellophane";
 /// ELEC3d 「精製銅」「胆礬」, by their copper content (refined copper) and crystal weight.
 pub const REFINED_COPPER_WARE: &str = "refined_copper";
 pub const BLUESTONE_WARE: &str = "bluestone";
+/// MET3a-2 「鉛」: lead bullion by weight (its silver is not paid for).
+pub const LEAD_WARE: &str = "lead";
 /// FAT1e: glycerin from outside the city, offered at the price ceiling:
 /// this many times the city's demand, over this width about the ceiling.
 const OUTSIDE_CAPACITY_RATIO: f64 = 1000.0;
@@ -104,10 +106,13 @@ pub enum Ware {
     /// ELEC3d: electrolytic (cathode) copper and bluestone (CuSO4·5H2O crystals).
     RefinedCopper,
     Bluestone,
+    /// MET3a-2: lead bullion by weight, as pig iron (the silver in it is not
+    /// paid for until MET3b).
+    Lead,
 }
 
 impl Ware {
-    pub const ALL: [Self; 20] = [
+    pub const ALL: [Self; 21] = [
         Self::Glass,
         Self::Lime,
         Self::BleachingPowder,
@@ -128,6 +133,7 @@ impl Ware {
         Self::Cellophane,
         Self::RefinedCopper,
         Self::Bluestone,
+        Self::Lead,
     ];
     pub fn code(self) -> &'static str {
         match self {
@@ -151,6 +157,7 @@ impl Ware {
             Self::Cellophane => CELLOPHANE_WARE,
             Self::RefinedCopper => REFINED_COPPER_WARE,
             Self::Bluestone => BLUESTONE_WARE,
+            Self::Lead => LEAD_WARE,
         }
     }
 }
@@ -397,6 +404,15 @@ struct CopperRefiningFile {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct LeadFile {
+    schema_version: u32,
+    #[allow(dead_code)]
+    classification: String,
+    lead: WareSettings,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct ChlorAlkaliFile {
     schema_version: u32,
     bleaching_powder: WareSettings,
@@ -506,6 +522,13 @@ impl WareSettings {
                     _ => file.bluestone,
                 }
             }
+            Ware::Lead => {
+                let file: LeadFile =
+                    toml::from_str(include_str!("../../../data/economy/lead-market.toml"))
+                        .map_err(invalid)?;
+                require(file.schema_version == 1, "lead market schema")?;
+                file.lead
+            }
         };
         settings.validate(ware)?;
         Ok(settings)
@@ -536,7 +559,8 @@ impl WareSettings {
                 | Ware::RayonFiber
                 | Ware::Cellophane
                 | Ware::RefinedCopper
-                | Ware::Bluestone,
+                | Ware::Bluestone
+                | Ware::Lead,
                 None,
             ) => true,
             _ => false,
@@ -563,7 +587,8 @@ impl WareSettings {
                 | Ware::RayonFiber
                 | Ware::Cellophane
                 | Ware::RefinedCopper
-                | Ware::Bluestone,
+                | Ware::Bluestone
+                | Ware::Lead,
                 None,
             ) => true,
             _ => false,
@@ -754,6 +779,7 @@ fn slot(data: &SaveData, ware: Ware) -> Option<&WareMarkets> {
         Ware::Cellophane => m.cellophane.as_ref(),
         Ware::RefinedCopper => m.refined_copper.as_ref(),
         Ware::Bluestone => m.bluestone.as_ref(),
+        Ware::Lead => m.lead.as_ref(),
     }
 }
 
@@ -780,6 +806,7 @@ fn slot_mut(data: &mut SaveData, ware: Ware) -> Option<&mut WareMarkets> {
         Ware::Cellophane => m.cellophane.as_mut(),
         Ware::RefinedCopper => m.refined_copper.as_mut(),
         Ware::Bluestone => m.bluestone.as_mut(),
+        Ware::Lead => m.lead.as_mut(),
     }
 }
 
@@ -874,6 +901,7 @@ pub(crate) fn adopt(
         Ware::Cellophane => state.cellophane = markets,
         Ware::RefinedCopper => state.refined_copper = markets,
         Ware::Bluestone => state.bluestone = markets,
+        Ware::Lead => state.lead = markets,
     }
     Ok(())
 }

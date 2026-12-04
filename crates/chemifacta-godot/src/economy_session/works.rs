@@ -281,6 +281,8 @@ fn ware_arg(ware: &GString) -> Result<chemifacta_economy::Ware, MineRefusal> {
         // ELEC3d.
         "refined_copper" => Ok(chemifacta_economy::Ware::RefinedCopper),
         "bluestone" => Ok(chemifacta_economy::Ware::Bluestone),
+        // MET3a-2.
+        "lead" => Ok(chemifacta_economy::Ware::Lead),
         _ => Err(MineRefusal::Other(Refusal::from(err("ware")))),
     }
 }
@@ -2918,6 +2920,8 @@ mod tests {
             }),
             superphosphate: None,
             wet_copper: None,
+            lead_reverberatory: None,
+            lead_blast: None,
             ammonium_sulfate: None,
             soap: None,
             power: None,
@@ -3150,6 +3154,8 @@ mod tests {
                 kiln: None,
                 superphosphate: None,
                 wet_copper: None,
+                lead_reverberatory: None,
+                lead_blast: None,
                 ammonium_sulfate: None,
                 soap: Some(SoapRecord {
                     fuel: KilnFuel::Wood,
@@ -3199,6 +3205,8 @@ mod tests {
             lime_fuel: None,
             superphosphate: None,
             wet_copper: None,
+            lead_reverberatory: None,
+            lead_blast: None,
             ammonium_sulfate: None,
             has_scrubber: false,
             soapworks: None,
