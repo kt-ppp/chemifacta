@@ -144,7 +144,10 @@ run_checked() {
   name="$(basename "$log_file" .log)"
   local time_file="$log_dir/$name.time"
   # Godot can return 0 even after a GDScript parse error; inspect both signals.
-  if ! /usr/bin/time -f "%e\t%U\t%S\t%M" -o "$time_file" timeout "${GODOT_TEST_TIMEOUT_SECONDS:-90}" "$@" >"$log_file" 2>&1; then
+  # The limit is a hang guard. GODOT_TEST_TIMEOUT_SCALE (default 3) leaves room
+  # for runs that the disk governor (.private/orca/io-governor.sh) pauses.
+  local limit=$(( ${GODOT_TEST_TIMEOUT_SECONDS:-90} * ${GODOT_TEST_TIMEOUT_SCALE:-3} ))
+  if ! /usr/bin/time -f "%e\t%U\t%S\t%M" -o "$time_file" timeout "$limit" "$@" >"$log_file" 2>&1; then
     cat "$log_file"
     record_time "$name" "$time_file" "$log_file"
     return 1
