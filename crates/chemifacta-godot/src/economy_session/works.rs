@@ -391,6 +391,11 @@ pub(super) fn quote_view(q: &WorksQuote, n: RegionNumber) -> Value {
     super::explosives::quote_extras(&mut v, q);
     v
 }
+/// MET3S: one printed slag range against the day's slag (percent).
+fn slag_check_view(c: &chemifacta_economy::regional::works::LeadSlagCheck) -> Value {
+    json!({"oxide": c.oxide, "percent": c.fraction * 100.0,
+        "min_percent": c.min * 100.0, "max_percent": c.max * 100.0, "within": c.within})
+}
 fn record_view(w: &Works) -> Value {
     let Some(r) = &w.last else {
         return Value::Null;
@@ -506,6 +511,39 @@ fn record_view(w: &Works) -> Value {
             "salt_short": s.salt_short,
         })),
     });
+    // MET3S: the lead works' day (numbers and codes; the screen words them).
+    if let Some(l) = &r.lead_reverberatory {
+        v["lead_reverberatory"] = json!({
+            "ore_t": l.ore_kg / 1000.0,
+            "bullion_t": l.bullion_kg / 1000.0,
+            "residue_t": l.residue_kg / 1000.0,
+            "dust_kg": l.dust_kg,
+            "so2_kg": l.so2_kg,
+            "coal_t": l.coal_kg / 1000.0,
+            "fuel_co2_t": l.fuel_co2_kg / 1000.0,
+            "fuel_ash_t": l.fuel_ash_kg / 1000.0,
+            "lead_recovery_percent": l.lead_recovery * 100.0,
+            "unmodelled": l.unmodelled,
+        });
+    }
+    if let Some(l) = &r.lead_blast {
+        v["lead_blast"] = json!({
+            "ore_t": l.ore_kg / 1000.0,
+            "iron_flux_t": l.iron_flux_kg / 1000.0,
+            "limestone_t": l.limestone_kg / 1000.0,
+            "coke_t": l.coke_kg / 1000.0,
+            "bullion_t": l.bullion_kg / 1000.0,
+            "slag_t": l.slag_kg / 1000.0,
+            "dust_kg": l.dust_kg,
+            "so2_kg": l.so2_kg,
+            "lead_recovery_percent": l.lead_recovery * 100.0,
+            "iron_flux_kind": l.iron_flux_kind,
+            "iron_flux_kg_per_kg_ore": l.iron_flux_kg_per_kg_ore,
+            "limestone_kg_per_kg_ore": l.limestone_kg_per_kg_ore,
+            "ratios_calculated": l.ratios_calculated,
+            "slag": l.slag_checks.iter().map(slag_check_view).collect::<Vec<_>>(),
+        });
+    }
     super::electro_works::record_extras(&mut v, w);
     super::ammonia_works::record_extras(&mut v, w);
     super::nitric_works::record_extras(&mut v, w);
@@ -565,6 +603,28 @@ pub(super) fn works_view(
                 .map_or(0.0, |kg| kg / 1000.0),
             "stove_silver": settings.stove_silver(w.grams_per_day).unwrap_or(0),
         });
+    }
+    // MET3S: a lead blast furnace's settings and the last slag against the
+    // printed ranges.
+    if let Some(l) = &w.lead_blast {
+        v["lead_blast"] = json!({
+            "iron_flux": l.iron_flux,
+            "ratios": match l.ratios {
+                chemifacta_economy::regional::works::FluxRatios::Calculated => json!({"mode": "calculated"}),
+                chemifacta_economy::regional::works::FluxRatios::Fixed {
+                    iron_flux_kg_per_kg_ore, limestone_kg_per_kg_ore,
+                } => json!({"mode": "fixed", "iron_flux": iron_flux_kg_per_kg_ore,
+                    "limestone": limestone_kg_per_kg_ore}),
+            },
+            "last_slag": l.last_slag.iter().map(slag_check_view).collect::<Vec<_>>(),
+        });
+    }
+    if w.lead_reverberatory.is_some() {
+        v["lead_reverberatory"] = json!({"settings": {
+            "roast_c": settings.lead_reverberatory.roast_k - 273.15,
+            "react_c": settings.lead_reverberatory.react_k - 273.15,
+            "so2_atm": settings.lead_reverberatory.so2_bar / 1.01325,
+        }});
     }
     if let Some(g) = &w.glassworks {
         v["glassworks"] = json!({
@@ -840,6 +900,49 @@ impl EconomySession {
                 let from = planet.set_works_rate(n, id, grams).map_err(works_refusal)?;
                 Ok(json!({"works_id": id, "region": n, "from_day": from,
                     "days": from.saturating_sub(today)}))
+            })
+        })())
+    }
+
+    /// MET3S: a lead blast furnace's iron flux (`iron_ore`, `cinder`) and flux
+    /// ratios (`calculated`, or `fixed` with the kg of iron flux and of
+    /// limestone per kg of ore), from the next day.
+    #[func]
+    #[allow(clippy::too_many_arguments)] // The form's inputs.
+    fn set_lead_blast_flux_in(
+        &mut self,
+        world: Gd<WorldSession>,
+        region: i64,
+        works_id: i64,
+        iron_flux: GString,
+        mode: GString,
+        iron_flux_kg_per_kg: f64,
+        limestone_kg_per_kg: f64,
+    ) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
+        works_response((|| {
+            let n = region_arg(region)?;
+            let id = id_arg(works_id)?;
+            let flux = match iron_flux.to_string().as_str() {
+                "iron_ore" => chemifacta_economy::regional::works::IronFlux::IronOre,
+                "cinder" => chemifacta_economy::regional::works::IronFlux::Cinder,
+                _ => return Err(MineRefusal::Code(json!({"code": "invalid_flux"}))),
+            };
+            let ratios = match mode.to_string().as_str() {
+                "calculated" => chemifacta_economy::regional::works::FluxRatios::Calculated,
+                "fixed" => chemifacta_economy::regional::works::FluxRatios::Fixed {
+                    iron_flux_kg_per_kg_ore: iron_flux_kg_per_kg,
+                    limestone_kg_per_kg_ore: limestone_kg_per_kg,
+                },
+                _ => return Err(MineRefusal::Code(json!({"code": "invalid_flux"}))),
+            };
+            self.mine_command(world, |planet| {
+                planet
+                    .set_lead_blast_flux(n, id, flux, ratios)
+                    .map_err(works_refusal)?;
+                Ok(json!({"works_id": id, "region": n}))
             })
         })())
     }
@@ -1227,6 +1330,8 @@ impl EconomySession {
                 ),
                 ("rayon_fiber_market", chemifacta_economy::Ware::RayonFiber),
                 ("cellophane_market", chemifacta_economy::Ware::Cellophane),
+                // MET3S: the lead market (the warehouse's bullion).
+                ("lead_market", chemifacta_economy::Ware::Lead),
                 (
                     "refined_copper_market",
                     chemifacta_economy::Ware::RefinedCopper,

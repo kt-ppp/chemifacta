@@ -269,6 +269,8 @@ fn the_reverberatory_comparison_prices_each_surveyed_galena_source() {
         for key in [
             "raw:ore",
             "transport:ore",
+            "raw:coal",
+            "transport:coal",
             "wages",
             "upkeep",
             "capital",
@@ -276,6 +278,12 @@ fn the_reverberatory_comparison_prices_each_surveyed_galena_source() {
         ] {
             assert!(e.costs.contains_key(key), "missing {key}");
         }
+        // MET3a-2.3: the source's 46 % of the ore as coal, priced, with its
+        // carbon dioxide and ash reported (not priced).
+        assert!((e.coal_kg_per_t / e.ore_kg_per_t - 0.46).abs() < 1e-9);
+        assert!(e.costs["raw:coal"] > 0.0 && e.coal_source.is_some());
+        assert!(e.fuel_co2_kg_per_t > 0.5 * e.coal_kg_per_t, "{e:?}");
+        assert!(e.fuel_ash_kg_per_t > 0.0 && e.fuel_ash_kg_per_t < e.coal_kg_per_t);
         assert!(e.ore_kg_per_t > 1000.0 && e.bullion_t_per_day > 0.0);
         assert!(e.so2_kg_per_t > 0.0 && e.dust_kg_per_t > 0.0);
         assert!(e.coke_kg_per_t == 0.0);
@@ -720,4 +728,110 @@ fn the_blast_furnace_comparison_takes_its_fluxes_from_the_slag_calculation() {
             .unwrap(),
         c
     );
+}
+
+/// MET3a-2.2: the pyrites cinder is the comparison's second iron flux, from
+/// the player's own lead chamber, hauled from its place and priced by the
+/// iron ore's price by its iron; without a chamber keeping its cinder there is
+/// no cinder plan.
+#[test]
+fn the_comparison_offers_the_cinder_of_the_players_own_lead_chamber() {
+    let mut world = supplied();
+    analyse(&mut world, &[Mineral::Galena, Mineral::Limestone]);
+    // No lead chamber: the hills' iron ore cannot flux the slag and there is
+    // nothing else to offer.
+    let none = world
+        .compare_lead_sites(HILLS, LeadWorks::BlastFurnace)
+        .unwrap();
+    assert!(none.sites.iter().all(|s| s.estimate.is_none()));
+    keep_cinder(&mut world, 100_000);
+    let c = world
+        .compare_lead_sites(HILLS, LeadWorks::BlastFurnace)
+        .unwrap();
+    let priced: Vec<&LeadSite> = c.sites.iter().filter(|s| s.estimate.is_some()).collect();
+    assert!(!priced.is_empty(), "the chamber's cinder is a plan");
+    let chamber = world
+        .region(HILLS)
+        .unwrap()
+        .industry()
+        .cinder_sources()
+        .unwrap();
+    assert_eq!(chamber.len(), 1);
+    let mut some_haul = false;
+    for site in &priced {
+        let e = site.estimate.as_ref().unwrap();
+        assert_eq!(
+            e.iron_flux,
+            LeadIronFlux::Cinder {
+                factory: chamber[0].factory,
+                position: chamber[0].position
+            }
+        );
+        assert!(e.cinder_kg_per_t > 0.0 && e.iron_ore_kg_per_t == 0.0);
+        assert!(e.costs.contains_key("raw:cinder") && e.costs.contains_key("transport:cinder"));
+        assert!(!e.costs.contains_key("raw:iron_ore"));
+        assert!(e.costs["raw:cinder"] > 0.0, "the cinder is priced");
+        assert!(e.notes.contains(&NOTE_CINDER_PRICE));
+        let sum: f64 = e.costs.values().sum();
+        assert!((sum - e.total_cost_per_t).abs() < 1e-6 * sum.max(1.0));
+        some_haul |= e.costs["transport:cinder"] > 0.0;
+    }
+    assert!(some_haul, "a site away from the chamber pays its haul");
+    // Deterministic.
+    assert_eq!(
+        world
+            .compare_lead_sites(HILLS, LeadWorks::BlastFurnace)
+            .unwrap(),
+        c
+    );
+}
+
+/// MET3a-2.3: in the planet's world the reverberatory works burns the mined
+/// coal at the source's 46 % of its ore, and stops when the coal is gone.
+#[test]
+fn the_reverberatory_works_burns_the_mined_coal_and_every_audit_balances() {
+    let mut world = supplied();
+    let at = city(&world);
+    let id = world
+        .build_works(
+            HILLS,
+            WorksKind::LeadReverberatoryWorks,
+            at,
+            100_000,
+            None,
+            None,
+        )
+        .unwrap();
+    let coal_before = coal_kg(&world);
+    assert!(coal_before > 0.0);
+    for _ in 0..4 {
+        world.advance_day().unwrap();
+        audits(&world);
+    }
+    let industry = world.region(HILLS).unwrap().industry();
+    let record = industry.works()[&id]
+        .last
+        .clone()
+        .expect("a working day")
+        .lead_reverberatory
+        .expect("a reverberatory day");
+    assert!(
+        (record.coal_kg / record.ore_kg - 0.46).abs() < 1e-6,
+        "{record:?}"
+    );
+    assert!(record.fuel_co2_kg > 0.0 && record.fuel_ash_kg > 0.0);
+    assert!(coal_kg(&world) < coal_before, "the coal was used");
+}
+
+fn coal_kg(world: &World) -> f64 {
+    let e = chemifacta_core::element::ElementTable::builtin().unwrap();
+    world
+        .region(HILLS)
+        .unwrap()
+        .industry()
+        .warehouse_lots()
+        .into_iter()
+        .filter(|(_, y)| y.lot.material == "material.coal")
+        .map(|(_, y)| y.lot.mass_kg(&e).unwrap())
+        .sum()
 }

@@ -1,0 +1,56 @@
+# MET3b-1 (docs/process/MET3b-1.md): the values of the silver refining core,
+# cupellation (灰吹き), the reduction of litharge and one Pattinson crystallization
+# step. Each value says what it is: [source] a printed figure, [estimate]
+# computed from printed data, [provisional] a game setting with no printed
+# figure (to be replaced when one is found), [simplification] a model choice.
+
+[cupellation]
+# Hearth temperature range of the cupellation furnace, K. [provisional]: the
+# working range of the practice (about 850-1000 C), kept below the temperatures
+# where silver is lost by volatilisation (not modelled); the source figure for
+# the practice's temperature has not been read (MET3b-1 open item). The upper
+# bound is the melting point of silver (1234.9 K, USGS B2131) plus a margin
+# kept inside the 1273 K bound.
+hearth_min_k = 1123.15
+hearth_max_k = 1273.15
+# Oxygen supplied per oxygen that turns every lead of the charge to PbO (0-1.5).
+oxygen_ratio_max = 1.5
+# The share of the litharge the hearth takes up (the bone-ash or marl hearth is
+# porous; the rest runs off the face of the hearth). [provisional], from the
+# lead loss of about 5 % of a cupellation (Britannica 11th "Lead"; Hofman 1918
+# §273: "litharge is absorbed by the hearth or flows off"); the absorbed lead is
+# kept as a lot (the hearth bottoms are smelted again), not lost.
+hearth_absorbs_litharge = 0.05
+# The share of the silver that goes into the litharge (drops carried with it),
+# in proportion to the share of the lead oxidised. [provisional]: no printed
+# figure was found (Hofman's Table 107 column is OCR-garbled and unread).
+silver_in_litharge = 0.001
+
+[reduction]
+# Furnace temperature range of the reduction of litharge by carbon, K: the
+# range where the USGS rows of litharge exist (to 1000 K); below, lead is
+# molten (600.6 K) and the carbon is fast enough [provisional lower bound].
+furnace_min_k = 800.0
+furnace_max_k = 1000.0
+# Carbon supplied per carbon that reduces all the litharge to lead giving CO2
+# (2 PbO + C = 2 Pb + CO2); 0-3.
+carbon_ratio_max = 3.0
+# Share of the lead (with its silver) that stays in the residue as drops
+# instead of joining the metal. [provisional]
+entrained_metal = 0.02
+
+[pattinson]
+# The most silver the enriched lead may hold, mass fraction: "the limit of
+# enrichment is 2 1/4 per cent" (Percy, Metallurgy of Lead, p. 138, page image
+# checked). [source] Above it the model refuses (no eutectic data was read).
+limit_mass_fraction_ag = 0.0225
+# Mother liquor carried by the crystals ladled out, mass per mass of crystals.
+# [provisional]
+mother_liquor_per_crystal = 0.05
+# The share of the lead of the pot that the air turns to skimmings (PbO) in one
+# step: about 20 % over the whole run of 8 oz/ton lead through 8-15 pots
+# (Britannica 11th "Lead" via MET3.md 2.2), taken as 12 pots: 0.20 / 12.
+# [estimate; provisional split]
+skim_fraction_per_step = 0.0166667
+# The pot's temperature range: the melting point of lead (600.6 K, USGS) down
+# to the temperature of the printed limit (computed from the liquidus).

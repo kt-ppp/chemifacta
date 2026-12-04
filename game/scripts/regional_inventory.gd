@@ -19,6 +19,8 @@ const PETROLEUM_WARES := {
 	# POLY1d-3: the markets 「再生セルロースの繊維」 and 「セロハン」.
 	"rayon_fiber": {"node": "RayonFiber", "title": "regional_inventory.rayon_fiber_market.incumbents_title", "market": "works.market_item.rayon_fiber"},
 	"cellophane": {"node": "Cellophane", "title": "regional_inventory.cellophane_market.incumbents_title", "market": "works.market_item.cellophane"},
+	# MET3S: the lead market (the warehouse's item is the bullion, 「粗鉛」).
+	"lead": {"node": "Lead", "title": "regional_inventory.lead_market.incumbents_title", "market": "works.market_item.lead", "item": "lead_bullion"},
 }
 ## The market notes of a ware besides the generic two.
 const WARE_NOTE_KEYS := {
@@ -32,6 +34,7 @@ const WARE_NOTE_KEYS := {
 	"pressed_yeast": ["regional_inventory.pressed_yeast_market.note_incumbents"],
 	"rayon_fiber": ["regional_inventory.rayon_fiber_market.note_incumbents"],
 	"cellophane": ["regional_inventory.cellophane_market.note_incumbents"],
+	"lead": ["regional_inventory.lead_market.note_sale"],
 }
 const Bar = preload("res://scripts/sandbox_bar.gd")
 const Formula = preload("res://scripts/formula_display.gd")
@@ -397,6 +400,12 @@ func refresh() -> void:
 			var sell_petroleum_button := View.button(warehouse_rows, tr("regional_inventory.refresh.button"), sell_petroleum.bind(str(item.item)))
 			sell_petroleum_button.name = "WarehouseSell_" + str(item.item)
 			petroleum_market_rows(works_read, str(item.item))
+		# MET3S: the lead bullion sells on the lead market (by its weight; the
+		# silver in it is not paid for).
+		if str(item.item) == "lead_bullion":
+			var sell_lead_button := View.button(warehouse_rows, tr("regional_inventory.refresh.button"), sell_petroleum.bind("lead"))
+			sell_lead_button.name = "WarehouseSell_lead_bullion"
+			petroleum_market_rows(works_read, "lead")
 		# ORG1f-2: the alizarin paste sells on the dye market (by its alizarin)
 		# and goes to the dyeing bench.
 		if str(item.item) == "alizarin_paste":
@@ -973,6 +982,11 @@ func petroleum_sale_dialog(ware: String, quote: Dictionary) -> ConfirmationDialo
 	dialog.add_child(content)
 	var text := View.label(tr("works.fertilizer.sell_dialog") % [component_name(ware), quantity(float(quote.mass_kg)), RegionWorkspace.city_name(shown_region()), Bar.grouped(str(int(quote.amount))), export_price_text(float(quote.price_per_kg))], "", true)
 	text.name = "PetroleumSaleText"
+	if ware == "lead":
+		var lead_note := View.label(tr("regional_inventory.lead_market.note_sale"), "MutedLabel", true)
+		lead_note.name = "LeadSaleNote"
+		lead_note.custom_minimum_size.x = 600
+		content.add_child(lead_note)
 	text.custom_minimum_size.x = 600
 	content.add_child(text)
 	var freight := View.label(tr("works.pig_iron.sell_freight") % Bar.grouped(str(int(quote.get("freight_silver", 0)))), "MutedLabel", true)

@@ -727,6 +727,12 @@ impl Data {
             self.branches[self.branches.len() - 1].max(),
         )
     }
+
+    /// The temperature where the first two printed branches meet (the
+    /// melting point of a species printed as crystal and liquid rows).
+    pub(crate) fn first_junction(&self) -> Option<f64> {
+        (self.branches.len() > 1).then(|| self.branches[0].max())
+    }
 }
 
 /// A point of one species' printed rows (see [`Thermochemistry::at`]).

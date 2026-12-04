@@ -13,8 +13,10 @@
 //! from recorded weighings are immediate (no bench time).
 use chemifacta_core::metallurgy::{
     carbonization::{self, Branch},
+    lead::{self, LeadThermo, ReverbSettings, So2Equilibrium},
     lot::{Component, Lot},
     retort::RetortSettings,
+    silver::{self, CupelSettings, PattinsonSettings, ReduceSettings, SilverValues},
     thermo::{Species, Thermochemistry},
 };
 use chemifacta_lab::{
@@ -41,6 +43,11 @@ const RETAINED_LIQUID_FRACTION: f64 = 0.05;
 /// The retort runs at the room's pressure (the panel has no vacuum pump).
 const RETORT_PRESSURE_PA: f64 = 101_325.0;
 const REFERENCE_K: f64 = 298.15;
+/// One atmosphere in bar (the screen's furnace-gas pressures are in atm).
+const ATM_BAR: f64 = 1.01325;
+/// MET3S: charcoal taken with a litharge to reduce, as a fraction of the
+/// litharge's mass [provisional: about twice the carbon the reduction needs].
+const REDUCTION_CHARCOAL_FRACTION: f64 = 0.05;
 /// Ideal-gas molar volume at 0 ℃ and 1 atm, L/mol (gas volumes shown).
 const MOLAR_VOLUME_L: f64 = 22.414;
 
@@ -101,6 +108,33 @@ enum Step {
     },
     /// MET1c-2 「器具を洗う」: every used glassware set is washed and back.
     Clean,
+    /// MET3S 「鉛の反射炉（焙焼と反応）」: the weighed sample roasted and then
+    /// reacted with the air shut (temperatures in ℃, the furnace gas's SO2 in
+    /// atmospheres, times in minutes).
+    FireLead {
+        roast_c: f64,
+        air_percent: f64,
+        roast_minutes: f64,
+        react_c: f64,
+        so2_atm: f64,
+        react_minutes: f64,
+    },
+    /// MET3S 「鉛の分析」: the weighed sample's lead as lead sulfate.
+    AssayLead,
+    /// MET3S 「灰吹き（銀の試金）」.
+    Cupel {
+        hearth_c: f64,
+        air_percent: f64,
+    },
+    /// MET3S 「リサージの還元」: the weighed sample (litharge) with charcoal.
+    ReduceLitharge {
+        furnace_c: f64,
+    },
+    /// MET3S 「Pattinson の鍋」: the weighed sample (a lead with silver).
+    Pattinson {
+        start_c: f64,
+        pot_c: f64,
+    },
 }
 
 /// A refusal the screen words (`code`), or an internal problem.
@@ -238,7 +272,129 @@ fn classify(error: LabError, step: Option<&Step>) -> Fail {
         }
         return code("retort_range");
     }
+    // MET3S: the lead and silver steps' refusals (the ranges in ℃ for the screen).
+    if let Some(step) = step
+        && let Some(refused) = classify_silver_lead(&m, step)
+    {
+        return refused;
+    }
     Fail::Other(m)
+}
+
+/// ℃ bounds of a K window for the screen (rounded inward).
+fn celsius_window(low_k: f64, high_k: f64) -> Value {
+    json!({"code": "temperature_range", "low_c": (low_k - 273.15).ceil(), "high_c": (high_k - 273.15).floor()})
+}
+
+fn so2_equilibrium() -> Result<&'static So2Equilibrium, Fail> {
+    static E: OnceLock<Result<So2Equilibrium, String>> = OnceLock::new();
+    E.get_or_init(|| So2Equilibrium::builtin().map_err(|e| e.to_string()))
+        .as_ref()
+        .map_err(|e| Fail::Other(e.clone()))
+}
+
+fn lead_thermo() -> Result<&'static LeadThermo, Fail> {
+    static T: OnceLock<Result<LeadThermo, String>> = OnceLock::new();
+    T.get_or_init(|| LeadThermo::builtin().map_err(|e| e.to_string()))
+        .as_ref()
+        .map_err(|e| Fail::Other(e.clone()))
+}
+
+fn silver_values() -> Result<&'static SilverValues, Fail> {
+    static V: OnceLock<Result<SilverValues, String>> = OnceLock::new();
+    V.get_or_init(|| SilverValues::bundled().map_err(|e| e.to_string()))
+        .as_ref()
+        .map_err(|e| Fail::Other(e.clone()))
+}
+
+/// The measured SO2 pressures' temperature window (both reactions), K.
+fn equilibrium_window() -> Result<(f64, f64), Fail> {
+    let e = so2_equilibrium()?;
+    let (a, b) = (
+        e.range(lead::Reaction::LeadOxideAndSulfide),
+        e.range(lead::Reaction::LeadSulfateAndSulfide),
+    );
+    Ok((a.0.min(b.0), a.1.max(b.1)))
+}
+
+fn classify_silver_lead(m: &str, step: &Step) -> Option<Fail> {
+    let has = |parts: &[&str]| parts.iter().any(|p| m.contains(p));
+    let fail = |v: Value| Some(Fail::Code(v));
+    match step {
+        Step::FireLead { .. } => {
+            if has(&["roast temperature outside"]) {
+                return fail(celsius_window(lead::ROAST_MIN_K, lead::ROAST_MAX_K));
+            }
+            if has(&["reaction temperature outside"]) {
+                return fail(celsius_window(lead::REACT_MIN_K, lead::REACT_MAX_K));
+            }
+            if has(&["measured SO2 pressures", "printed"]) {
+                let (low, high) = equilibrium_window().ok()?;
+                let mut v = celsius_window(low, high);
+                v["code"] = json!("equilibrium_range");
+                return fail(v);
+            }
+            if has(&["SO2 pressure outside", "air ratio", "hold times"]) {
+                return Some(code("input"));
+            }
+            None
+        }
+        Step::Cupel { .. } => {
+            if has(&["outside the cupellation range"]) {
+                let c = &silver_values().ok()?.cupellation;
+                return fail(celsius_window(c.hearth_min_k, c.hearth_max_k));
+            }
+            if has(&["oxygen ratio"]) {
+                return Some(code("input"));
+            }
+            if has(&["lead and silver metal only"]) {
+                return Some(code("metal_only"));
+            }
+            None
+        }
+        Step::ReduceLitharge { .. } => {
+            if has(&["reduction furnace is outside"]) {
+                let r = &silver_values().ok()?.reduction;
+                return fail(celsius_window(r.furnace_min_k, r.furnace_max_k));
+            }
+            if has(&["needs carbon"]) {
+                return Some(code("no_carbon"));
+            }
+            if has(&["litharge (with its lead and silver) only"]) {
+                return Some(code("litharge_only"));
+            }
+            None
+        }
+        Step::Pattinson { pot_c, .. } => {
+            if has(&["more silver than the 2.25"]) {
+                return Some(code("pattinson_rich"));
+            }
+            if has(&["lead and silver metal only"]) {
+                return Some(code("metal_only"));
+            }
+            if has(&["the pot is between"]) {
+                let (limit, melt) = pattinson_window().ok()?;
+                if pot_c + 273.15 < limit {
+                    return fail(json!({"code": "pot_cold", "above_c": (limit - 273.15).ceil()}));
+                }
+                return fail(celsius_window(limit, melt));
+            }
+            if has(&["the melt is charged between"]) {
+                let melt = lead_thermo().ok()?.lead_fusion().ok()?.0;
+                let high = lead_thermo().ok()?.range(lead::LeadSpecies::Lead).1;
+                return fail(celsius_window(melt, high));
+            }
+            None
+        }
+        _ => None,
+    }
+}
+
+/// The Pattinson pot's window, K: the 2.25 % limit's temperature to the
+/// melting point of lead.
+fn pattinson_window() -> Result<(f64, f64), Fail> {
+    silver::pattinson_pot_window(silver_values()?, lead_thermo()?, elements())
+        .map_err(|e| Fail::Other(e.to_string()))
 }
 
 fn lab_of<'a>(file: &mut MetallurgyFile, live: &'a mut Option<Lab>) -> Result<&'a mut Lab, Fail> {
@@ -301,6 +457,9 @@ fn tag_of(id: &str) -> &str {
         met::ORE => "ore",
         met::COAL => "coal",
         met::CHARCOAL => "charcoal",
+        // MET3S: the silver bench's two bullions on the panel's bench.
+        chemifacta_lab::silver::BULLION_POOR => "poorlead",
+        chemifacta_lab::silver::BULLION_RICH => "richlead",
         _ => id
             .strip_prefix("met-")
             .and_then(|rest| rest.rsplit_once('-'))
@@ -868,8 +1027,273 @@ fn run_step(file: &mut MetallurgyFile, live: &mut Option<Lab>, step: &Step) -> R
                 other => other,
             })?;
         }
+        Step::FireLead {
+            roast_c,
+            air_percent,
+            roast_minutes,
+            react_c,
+            so2_atm,
+            react_minutes,
+        } => {
+            if ![
+                roast_c,
+                air_percent,
+                roast_minutes,
+                react_c,
+                so2_atm,
+                react_minutes,
+            ]
+            .iter()
+            .all(|x| x.is_finite())
+            {
+                return Err(code("input"));
+            }
+            let lab = lab_of(file, live)?;
+            let charge = weighed(file, lab).ok_or_else(|| code("sample_short"))?;
+            let settings = ReverbSettings {
+                roast_k: roast_c + 273.15,
+                air_ratio: air_percent / 100.0,
+                roast_hold_s: roast_minutes * 60.0,
+                react_k: react_c + 273.15,
+                so2_bar: so2_atm * ATM_BAR,
+                react_hold_s: react_minutes * 60.0,
+            };
+            let ids = ["lbullion", "lresidue", "ldust"].map(|t| new_id(file, t));
+            execute(
+                file,
+                live,
+                Operation::FireLeadFurnace {
+                    charge,
+                    bullion: ids[0].clone(),
+                    residue: ids[1].clone(),
+                    dust: ids[2].clone(),
+                    settings,
+                },
+                Some(step),
+            )?;
+            weigh_products(file, live, &ids, step)?;
+        }
+        Step::AssayLead => {
+            let lab = lab_of(file, live)?;
+            let sample = weighed(file, lab).ok_or_else(|| code("sample_short"))?;
+            let sample_weighing = weighing_of(file, &sample);
+            let result = execute(
+                file,
+                live,
+                Operation::AssayLead {
+                    sample,
+                    instrument: met::BALANCE.into(),
+                },
+                Some(step),
+            )?;
+            // MET3S.1: the lead fraction is worked from the player's own two
+            // weighings and recorded as a reading, as the iron fraction is.
+            if let (Some(pbso4), Some(sample)) = (result.measurements.first(), sample_weighing) {
+                execute(
+                    file,
+                    live,
+                    Operation::CalculateLeadFraction {
+                        balance: met::BALANCE.into(),
+                        pbso4_kg: pbso4.value,
+                        sample_kg: sample.value,
+                    },
+                    Some(step),
+                )?;
+            }
+        }
+        Step::Cupel {
+            hearth_c,
+            air_percent,
+        } => {
+            if !hearth_c.is_finite() || !air_percent.is_finite() {
+                return Err(code("input"));
+            }
+            let lab = lab_of(file, live)?;
+            let charge = weighed(file, lab).ok_or_else(|| code("sample_short"))?;
+            let ids = ["ldore", "llitharge", "lhearth"].map(|t| new_id(file, t));
+            let sample_weighing = weighing_of(file, &charge);
+            execute(
+                file,
+                live,
+                Operation::Cupel {
+                    charge,
+                    dore: ids[0].clone(),
+                    litharge: ids[1].clone(),
+                    hearth: ids[2].clone(),
+                    settings: CupelSettings {
+                        hearth_k: hearth_c + 273.15,
+                        oxygen_ratio: air_percent / 100.0,
+                    },
+                },
+                Some(step),
+            )?;
+            weigh_products(file, live, &ids, step)?;
+            // MET3S.1: the silver fraction from the weighed bead and the
+            // weighed sample, recorded as a reading.
+            let bead = steps(file).iter().rev().find_map(|s| match &s.operation {
+                Operation::WeighLot { lot, .. } if *lot == ids[0] => {
+                    s.result.measurements.first().cloned()
+                }
+                _ => None,
+            });
+            if let (Some(bead), Some(sample)) = (bead, sample_weighing) {
+                execute(
+                    file,
+                    live,
+                    Operation::CalculateSilverFraction {
+                        balance: met::BALANCE.into(),
+                        bead_kg: bead.value,
+                        sample_kg: sample.value,
+                    },
+                    Some(step),
+                )?;
+            }
+        }
+        Step::ReduceLitharge { furnace_c } => {
+            if !furnace_c.is_finite() {
+                return Err(code("input"));
+            }
+            let lab = lab_of(file, live)?;
+            let litharge = weighed(file, lab).ok_or_else(|| code("sample_short"))?;
+            let wanted = lot_kg(lab, &litharge).unwrap_or(0.0) * REDUCTION_CHARCOAL_FRACTION;
+            // The bench's charcoal (the standard stock first), as much as is
+            // taken for this litharge.
+            let mut ids: Vec<&String> = lab
+                .state()
+                .lots
+                .iter()
+                .filter(|(_, l)| l.material == "material.charcoal")
+                .map(|(id, _)| id)
+                .collect();
+            ids.sort_by_key(|id| (id.as_str() != met::CHARCOAL, id.as_str().to_owned()));
+            let from = ids
+                .into_iter()
+                .find(|id| lot_kg(lab, id).is_some_and(|kg| kg > 0.0))
+                .cloned()
+                .ok_or_else(|| code("no_carbon"))?;
+            let available = lot_kg(lab, &from).unwrap_or(0.0);
+            let fuel = new_id(file, "fuel");
+            execute(
+                file,
+                live,
+                Operation::SampleLot {
+                    from,
+                    to: fuel.clone(),
+                    mass_kg: wanted.min(available),
+                },
+                Some(step),
+            )?;
+            let ids = ["lreduced", "lredresidue"].map(|t| new_id(file, t));
+            execute(
+                file,
+                live,
+                Operation::ReduceLitharge {
+                    litharge,
+                    fuel,
+                    lead: ids[0].clone(),
+                    residue: ids[1].clone(),
+                    settings: ReduceSettings {
+                        furnace_k: furnace_c + 273.15,
+                    },
+                },
+                Some(step),
+            )?;
+            weigh_products(file, live, &ids, step)?;
+        }
+        Step::Pattinson { start_c, pot_c } => {
+            if !start_c.is_finite() || !pot_c.is_finite() {
+                return Err(code("input"));
+            }
+            let lab = lab_of(file, live)?;
+            let melt = weighed(file, lab).ok_or_else(|| code("sample_short"))?;
+            let ids = ["lcrystal", "lenriched", "lskim"].map(|t| new_id(file, t));
+            execute(
+                file,
+                live,
+                Operation::PattinsonStep {
+                    melt,
+                    crystals: ids[0].clone(),
+                    enriched: ids[1].clone(),
+                    skimmings: ids[2].clone(),
+                    settings: PattinsonSettings {
+                        start_k: start_c + 273.15,
+                        pot_k: pot_c + 273.15,
+                    },
+                },
+                Some(step),
+            )?;
+            weigh_products(file, live, &ids, step)?;
+        }
     }
     Ok(())
+}
+
+/// MET3S: the products of a lead or silver operation that exist are weighed
+/// on the balance (an absent one, such as no skimmings, is skipped).
+fn weigh_products(
+    file: &mut MetallurgyFile,
+    live: &mut Option<Lab>,
+    ids: &[String],
+    step: &Step,
+) -> Result<(), Fail> {
+    for id in ids {
+        if lot_kg(lab_of(file, live)?, id).is_some_and(|kg| kg > 0.0) {
+            execute(
+                file,
+                live,
+                Operation::WeighLot {
+                    lot: id.clone(),
+                    instrument: met::BALANCE.into(),
+                },
+                Some(step),
+            )?;
+        }
+    }
+    Ok(())
+}
+
+/// The lot a weighed sample was taken from.
+fn source_of(file: &MetallurgyFile, sample: &str) -> Option<String> {
+    steps(file).iter().find_map(|s| match &s.operation {
+        Operation::SampleLot { from, to, .. } if to == sample => Some(from.clone()),
+        _ => None,
+    })
+}
+
+/// MET3S: the lead of an assay, as a mass fraction, from the player's own
+/// readings: the lead in the weighed lead sulfate over the weighed sample.
+fn lead_fraction(pbso4_kg: f64, sample_kg: f64) -> Option<f64> {
+    let e = elements();
+    let pb = chemifacta_core::metallurgy::lot::species_molar_mass_formula("Pb", e).ok()?;
+    let sulfate = chemifacta_core::metallurgy::lot::species_molar_mass_formula("PbSO4", e).ok()?;
+    (sample_kg > 0.0 && pbso4_kg.is_finite()).then(|| pbso4_kg * pb / sulfate / sample_kg)
+}
+
+/// The assays of lead the player has made, newest first: the lot the sample
+/// was taken from, and the readings.
+fn lead_assays(file: &MetallurgyFile) -> Vec<(String, Measurement, Measurement)> {
+    let mut found = Vec::new();
+    for s in steps(file).iter().rev() {
+        let Operation::AssayLead { sample, .. } = &s.operation else {
+            continue;
+        };
+        let (Some(pbso4), Some(weighed)) = (
+            s.result.measurements.first().cloned(),
+            weighing_of(file, sample),
+        ) else {
+            continue;
+        };
+        found.push((source_of(file, sample).unwrap_or_default(), weighed, pbso4));
+    }
+    found
+}
+
+/// The lead fraction the player's latest assay of a sample of lot `lot` gave.
+fn assayed_lead_fraction(file: &MetallurgyFile, lot: &str) -> Option<f64> {
+    lead_assays(file)
+        .into_iter()
+        .find(|(from, _, _)| from == lot)
+        .and_then(|(_, sample, pbso4)| lead_fraction(pbso4.value, sample.value))
 }
 
 fn reading(m: &Measurement) -> Value {
@@ -911,7 +1335,12 @@ fn last_run(file: &MetallurgyFile) -> Value {
     let Some(at) = all.iter().rposition(|s| {
         matches!(
             s.operation,
-            Operation::FireCrucible { .. } | Operation::CarbonizeInRetort { .. }
+            Operation::FireCrucible { .. }
+                | Operation::CarbonizeInRetort { .. }
+                | Operation::FireLeadFurnace { .. }
+                | Operation::Cupel { .. }
+                | Operation::ReduceLitharge { .. }
+                | Operation::PattinsonStep { .. }
         )
     }) else {
         return Value::Null;
@@ -1007,8 +1436,126 @@ fn last_run(file: &MetallurgyFile) -> Value {
             json!({"kind": "retort", "products": products, "branch": branch,
                 "standard_errors": errors})
         }
+        // MET3S: the lead and silver benches' runs. A product shows by the
+        // role of its container (its tag) and the balance's reading only.
+        (
+            Operation::FireLeadFurnace {
+                charge,
+                bullion,
+                residue,
+                dust,
+                ..
+            },
+            Some(MetallurgyEvaluation::LeadFurnace { result, .. }),
+        ) => {
+            let products = role_products(
+                &[
+                    ("lbullion", bullion),
+                    ("lresidue", residue),
+                    ("ldust", dust),
+                ],
+                &weighed,
+            );
+            let eq = so2_equilibrium().ok();
+            let reactions: Vec<Value> = [
+                ("a", result.react.verdict_a, lead::Reaction::LeadOxideAndSulfide),
+                ("b", result.react.verdict_b, lead::Reaction::LeadSulfateAndSulfide),
+            ]
+            .into_iter()
+            .filter_map(|(id, verdict, reaction)| {
+                let verdict = verdict?;
+                Some(json!({"id": id, "runs": verdict == lead::Verdict::Runs,
+                    "equilibrium_bar": eq.and_then(|e| e.pressure_bar(reaction, result.settings.react_k).ok())}))
+            })
+            .collect();
+            // 鉛の回収: only from the player's own assays of the ore and of the bullion.
+            let recovery = (|| {
+                let ore = assayed_lead_fraction(file, &source_of(file, charge)?)?;
+                let made = assayed_lead_fraction(file, bullion)?;
+                let m_charge = weighing_of(file, charge)?.value;
+                let m_bullion = all[at + 1..].iter().find_map(|s| match &s.operation {
+                    Operation::WeighLot { lot, .. } if lot == bullion => {
+                        s.result.measurements.first().map(|m| m.value)
+                    }
+                    _ => None,
+                })?;
+                (ore > 0.0 && m_charge > 0.0).then(|| m_bullion * made / (m_charge * ore) * 100.0)
+            })();
+            json!({"kind": "lead_furnace", "products": products,
+                "so2_litres": (result.roast.so2_out_mol + result.react.so2_out_mol) * MOLAR_VOLUME_L,
+                "react_c": result.settings.react_k - 273.15,
+                "furnace_so2_bar": result.settings.so2_bar,
+                "reactions": reactions, "recovery_percent": recovery})
+        }
+        (
+            Operation::Cupel {
+                charge,
+                dore,
+                litharge,
+                hearth,
+                ..
+            },
+            Some(MetallurgyEvaluation::Cupellation { .. }),
+        ) => {
+            let products = role_products(
+                &[
+                    ("ldore", dore),
+                    ("llitharge", litharge),
+                    ("lhearth", hearth),
+                ],
+                &weighed,
+            );
+            // 銀の割合: the bead's weight over the sample's, the player's own reading.
+            let bead = weighed(dore);
+            let sample = weighing_of(file, charge);
+            let percent = match (&bead, &sample) {
+                (Some(b), Some(m)) if m.value > 0.0 => {
+                    b["value"].as_f64().map(|v| v / m.value * 100.0)
+                }
+                _ => None,
+            };
+            json!({"kind": "cupel", "products": products, "silver_percent": percent})
+        }
+        (
+            Operation::ReduceLitharge { lead, residue, .. },
+            Some(MetallurgyEvaluation::LithargeReduction { .. }),
+        ) => json!({"kind": "reduce", "products":
+            role_products(&[("lreduced", lead), ("lredresidue", residue)], &weighed)}),
+        (
+            Operation::PattinsonStep {
+                crystals,
+                enriched,
+                skimmings,
+                ..
+            },
+            Some(MetallurgyEvaluation::Pattinson { .. }),
+        ) => json!({"kind": "pattinson", "products": role_products(&[
+            ("lcrystal", crystals), ("lenriched", enriched), ("lskim", skimmings)], &weighed)}),
         _ => Value::Null,
     }
+}
+
+/// The products of a lead or silver run that were weighed (those that exist).
+fn role_products(roles: &[(&str, &String)], weighed: &dyn Fn(&str) -> Option<Value>) -> Vec<Value> {
+    roles
+        .iter()
+        .filter_map(|(tag, id)| {
+            let reading = weighed(id)?;
+            Some(json!({"tag": tag, "material": Value::Null, "reading": reading}))
+        })
+        .collect()
+}
+
+/// MET3S 「鉛の分析」: the newest assay of lead as the player's readings.
+fn lead_assay_view(file: &MetallurgyFile) -> Value {
+    lead_assays(file)
+        .into_iter()
+        .next()
+        .map(|(_, sample, pbso4)| {
+            json!({"fraction_percent": lead_fraction(pbso4.value, sample.value).map(|f| f * 100.0),
+                "pbso4": reading(&pbso4), "sample": reading(&sample)})
+        })
+        .unwrap_or(Value::Null)
 }
 
 fn assay_view(file: &MetallurgyFile) -> Value {
@@ -1040,6 +1587,7 @@ fn assay_view(file: &MetallurgyFile) -> Value {
 fn public_state(file: &MetallurgyFile, lab: Option<&Lab>) -> Value {
     let Some(lab) = lab else {
         return json!({"ok": true, "bench": null, "last_run": null, "assay": null,
+            "lead_assay": null,
             "sets_left": met::ASSAY_SETS, "claim": file.claim});
     };
     let state = lab.state();
@@ -1060,6 +1608,7 @@ fn public_state(file: &MetallurgyFile, lab: Option<&Lab>) -> Value {
             "reading": weighing_of(file, id).as_ref().map(reading)})),
         "last_run": last_run(file),
         "assay": assay_view(file),
+        "lead_assay": lead_assay_view(file),
         "sets_left": met::ASSAY_SETS.saturating_sub(used_sets(file).len()),
         "claim": file.claim,
         "ammonia_left_ml": ammonia_left(file) * 1e6,
@@ -1607,5 +2156,167 @@ mod tests {
             ),
             "no_pilot"
         );
+    }
+
+    /// MET3S: the lead and silver items as research steps on the panel's
+    /// bench: the reverberatory furnace and its readings, the assay of lead,
+    /// a cupellation, the litharge's reduction and a Pattinson pot, the codes
+    /// the screen words, and nothing of a lot's composition in the state.
+    #[test]
+    fn met3s_lead_and_silver_steps_readings_and_refusals() {
+        let (mut file, mut live) = file();
+        let e = elements();
+        let ore = lead::ore_lot("ordinary", 1.0, e).unwrap();
+        execute(
+            &mut file,
+            &mut live,
+            Operation::ReceiveLot {
+                to: "met-received-1".into(),
+                lot: ore,
+            },
+            None,
+        )
+        .unwrap();
+        let run = |file: &MetallurgyFile, json: &str| {
+            let steps: Vec<Step> = serde_json::from_str(json).unwrap();
+            work_on(file.clone(), &steps).map(|(_, stages)| {
+                serde_json::from_str::<MetallurgyFile>(stages.last().unwrap()).unwrap()
+            })
+        };
+        let refused = |file: &MetallurgyFile, json: &str| match run(file, json) {
+            Err(Fail::Code(c)) => c,
+            other => panic!("{json}: {:?}", other.err()),
+        };
+        // 鉛の分析 of the ore, then the furnace on another sample of it.
+        let assayed = run(
+            &file,
+            r#"[{"kind":"sample","from":"met-received-1","grams":0.5},{"kind":"assay_lead"}]"#,
+        )
+        .unwrap();
+        let view = lead_assay_view(&assayed);
+        let percent = view["fraction_percent"].as_f64().unwrap();
+        assert!((20.0..90.0).contains(&percent), "{percent}");
+        let fired = run(
+            &assayed,
+            r#"[{"kind":"sample","from":"met-received-1","grams":20},
+                {"kind":"fire_lead","roast_c":580,"air_percent":50,"roast_minutes":60,
+                 "react_c":800,"so2_atm":0.05,"react_minutes":60}]"#,
+        )
+        .unwrap();
+        let last = last_run(&fired);
+        assert_eq!(last["kind"], "lead_furnace");
+        let tags: Vec<&str> = last["products"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|p| p["tag"].as_str().unwrap())
+            .collect();
+        assert!(tags.contains(&"lbullion"), "{tags:?}");
+        assert!(last["so2_litres"].as_f64().unwrap() > 0.0);
+        assert!(last["reactions"].as_array().is_some_and(|r| !r.is_empty()));
+        // No recovery before the bullion is assayed too; the state names no
+        // composition.
+        assert!(last["recovery_percent"].is_null());
+        let lab = Lab::replay(fired.experiment.as_ref().unwrap()).unwrap();
+        let state = public_state(&fired, Some(&lab)).to_string() + &last.to_string();
+        for secret in ["Pb", "Ag", "PbS", "mol", "mass_fractions", "Galena"] {
+            assert!(!state.contains(secret), "{secret}");
+        }
+        // The bullion's assay (a sample of the bullion lot) gives the recovery.
+        let bullion_id = lab
+            .state()
+            .lots
+            .keys()
+            .find(|id| id.starts_with("met-lbullion-"))
+            .unwrap()
+            .clone();
+        let recovered = run(
+            &fired,
+            &format!(
+                r#"[{{"kind":"sample","from":"{bullion_id}","grams":0.5}},{{"kind":"assay_lead"}}]"#
+            ),
+        )
+        .unwrap();
+        // The run's recovery reads the assays of the charge's lot and of the bullion.
+        let again = last_run(&recovered)["recovery_percent"].as_f64();
+        assert!(
+            again.is_some_and(|r| (30.0..=110.0).contains(&r)),
+            "{again:?}"
+        );
+        // Out of range: the roast, the reaction and the data's window.
+        let c = refused(
+            &file,
+            r#"[{"kind":"sample","from":"met-received-1","grams":5},
+                {"kind":"fire_lead","roast_c":900,"air_percent":50,"roast_minutes":60,
+                 "react_c":800,"so2_atm":0.05,"react_minutes":60}]"#,
+        );
+        assert_eq!(c["code"], "temperature_range");
+        assert_eq!(c["low_c"], 500.0);
+        // 灰吹き of the rich bullion: the bead and the percent from the readings.
+        let cupelled = run(
+            &file,
+            r#"[{"kind":"sample","from":"silver-bullion-rich","grams":1},
+                {"kind":"cupel","hearth_c":950,"air_percent":120}]"#,
+        )
+        .unwrap();
+        let last = last_run(&cupelled);
+        assert_eq!(last["kind"], "cupel");
+        let silver = last["silver_percent"].as_f64().unwrap();
+        assert!((1.0..2.0).contains(&silver), "{silver}");
+        assert_eq!(last["products"][0]["tag"], "ldore");
+        // The litharge goes back to lead with the bench's charcoal.
+        let reduced = run(
+            &cupelled,
+            &format!(
+                r#"[{{"kind":"sample","from":"{}","grams":0.5}},{{"kind":"reduce_litharge","furnace_c":650}}]"#,
+                lot_of_tag(&cupelled, "llitharge")
+            ),
+        )
+        .unwrap();
+        assert_eq!(last_run(&reduced)["kind"], "reduce");
+        // A Pattinson pot of the rich lead; the window and the 2.25 % limit.
+        let pot = run(
+            &file,
+            r#"[{"kind":"sample","from":"silver-bullion-rich","grams":100},
+                {"kind":"pattinson","start_c":400,"pot_c":315}]"#,
+        )
+        .unwrap();
+        assert_eq!(last_run(&pot)["kind"], "pattinson");
+        let cold = refused(
+            &file,
+            r#"[{"kind":"sample","from":"silver-bullion-rich","grams":100},
+                {"kind":"pattinson","start_c":400,"pot_c":250}]"#,
+        );
+        assert_eq!(cold["code"], "pot_cold");
+        assert!(cold["above_c"].as_f64().unwrap() > 290.0);
+        let hot = refused(
+            &file,
+            r#"[{"kind":"sample","from":"silver-bullion-rich","grams":100},
+                {"kind":"pattinson","start_c":400,"pot_c":330}]"#,
+        );
+        assert_eq!(hot["code"], "temperature_range");
+        // Not litharge, and no weighed sample.
+        let c = refused(
+            &file,
+            r#"[{"kind":"sample","from":"silver-bullion-rich","grams":1},
+                {"kind":"reduce_litharge","furnace_c":650}]"#,
+        );
+        assert_eq!(c["code"], "litharge_only");
+        let c = refused(
+            &file,
+            r#"[{"kind":"cupel","hearth_c":950,"air_percent":120}]"#,
+        );
+        assert_eq!(c["code"], "sample_short");
+        assert_eq!(tag_of("silver-bullion-poor"), "poorlead");
+    }
+
+    fn lot_of_tag(file: &MetallurgyFile, tag: &str) -> String {
+        let lab = Lab::replay(file.experiment.as_ref().unwrap()).unwrap();
+        lab.state()
+            .lots
+            .keys()
+            .find(|id| tag_of(id) == tag)
+            .unwrap()
+            .clone()
     }
 }

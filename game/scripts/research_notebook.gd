@@ -403,6 +403,8 @@ func _render_detail() -> void:
 		for datum_index in range(report.measurements.size()):
 			var reading: Dictionary = shown_reading(int(meta.id), report.measurements[datum_index])
 			var reading_text := quantity_text(reading)
+			var weighed_name := lead_reading_name(step.operation, str(reading.get("vessel", "")))
+			if not weighed_name.is_empty(): reading_text = weighed_name + "　" + reading_text
 			if is_blank(step.operation): reading_text = blank_text(reading_text)
 			details.append(reading_text + " ／ " + (tr("research_notebook.render_detail.text") if reading.calibration == "Calibrated" else tr("research_notebook.render_detail.text_2")))
 			details.append(tr("research_notebook.render_detail.text_3") % [float(reading.resolution), float(reading.maximum_error), str(UNITS.get(reading.unit, reading.unit))])
@@ -466,6 +468,9 @@ func _render_axes() -> void:
 					continue
 				var key := str(reading.vessel) + "/" + str(reading.instrument) + ("/pilot" if pilot else "")
 				measurements[key] = {"name": reading_name(str(reading.instrument), pilot), "value": {"vessel": reading.vessel, "instrument": reading.instrument}}
+				# MET3S: a lead or silver weighing is named by what it weighs.
+				var weighed_name := lead_reading_name(step.operation, str(reading.vessel))
+				if not weighed_name.is_empty(): measurements[key]["label"] = weighed_name
 	for key: String in conditions:
 		var unit := str(UNITS.get(conditions[key].quantity.unit, ""))
 		add_option(_x_axis, condition_label(key) + (" / " + unit if not unit.is_empty() else ""), key)
@@ -488,6 +493,9 @@ func _render_axes() -> void:
 	for key: String in measurements:
 		var entry: Dictionary = measurements[key]
 		if not entry.has("works"):
+			if entry.has("label"):
+				add_option(_y_axis, str(entry.label), entry.value)
+				continue
 			add_option(_y_axis, vessel_name(str(entry.value.vessel)) + " ／ " + str(entry.name), entry.value)
 			continue
 		var works: Dictionary = entry.works
@@ -1086,6 +1094,14 @@ static func operation_text(operation: Variant) -> String:
 		"DigestInAcid": return str(TranslationServer.translate("metallurgy_panel.assay.digest"))
 		"IgnitePrecipitate": return str(TranslationServer.translate("metallurgy_panel.assay.ignite"))
 		"CalculateIronFraction": return str(TranslationServer.translate("metallurgy_panel.assay.calculate"))
+		# MET3S: the lead and silver items of the same panel.
+		"FireLeadFurnace": return str(TranslationServer.translate("metallurgy_panel.lead.fire"))
+		"AssayLead": return str(TranslationServer.translate("metallurgy_panel.lead_assay.button"))
+		"CalculateLeadFraction": return str(TranslationServer.translate("metallurgy_panel.lead_assay.calculate"))
+		"CalculateSilverFraction": return str(TranslationServer.translate("metallurgy_panel.cupel.calculate"))
+		"Cupel": return str(TranslationServer.translate("metallurgy_panel.cupel.button"))
+		"ReduceLitharge": return str(TranslationServer.translate("metallurgy_panel.reduce.button"))
+		"PattinsonStep": return str(TranslationServer.translate("metallurgy_panel.pattinson.button"))
 		# CER1c 「窯業の実験」: the panel's buttons.
 		"AddToBatch": return str(TranslationServer.translate("ceramics_panel.glass.weigh_batch"))
 		"MeltBatch": return str(TranslationServer.translate("ceramics_panel.glass.melt"))
@@ -1638,6 +1654,9 @@ static func works_display_name(works: Dictionary) -> String:
 ## MET1c: the metallurgy bench's glassware and stocks (each assay has a set
 ## of its own: `met-beaker-2` ...).
 static func metallurgy_vessel(id: String) -> String:
+	# MET3S: the two bullions the panel's bench holds.
+	if id == "silver-bullion-poor": return str(TranslationServer.translate("metallurgy_panel.name.poorlead"))
+	if id == "silver-bullion-rich": return str(TranslationServer.translate("metallurgy_panel.name.richlead"))
 	if not id.begins_with("met-"): return ""
 	var base := id
 	var tail := id.get_slice("-", id.get_slice_count("-") - 1)
@@ -1658,6 +1677,30 @@ static func metallurgy_vessel(id: String) -> String:
 		"met-waste": return str(TranslationServer.translate("research_notebook.vessel_name.waste"))
 		"met-residue-paper", "met-precipitate-paper": return str(TranslationServer.translate("RUST_LAB_VESSEL_FILTER"))
 		"met-crucible": return str(TranslationServer.translate("metallurgy_panel.apparatus.crucible"))
+		# MET3S: the lead and silver benches' lots, named by their roles.
+		"met-lbullion": return str(TranslationServer.translate("metallurgy_panel.name.lbullion"))
+		"met-lresidue": return str(TranslationServer.translate("metallurgy_panel.name.lresidue"))
+		"met-ldust": return str(TranslationServer.translate("metallurgy_panel.name.ldust"))
+		"met-ldore": return str(TranslationServer.translate("metallurgy_panel.name.ldore"))
+		"met-llitharge": return str(TranslationServer.translate("metallurgy_panel.name.llitharge"))
+		"met-lhearth": return str(TranslationServer.translate("metallurgy_panel.name.lhearth"))
+		"met-lreduced": return str(TranslationServer.translate("metallurgy_panel.name.lreduced"))
+		"met-lredresidue": return str(TranslationServer.translate("metallurgy_panel.name.lredresidue"))
+		"met-lcrystal": return str(TranslationServer.translate("metallurgy_panel.name.lcrystal"))
+		"met-lenriched": return str(TranslationServer.translate("metallurgy_panel.name.lenriched"))
+		"met-lskim": return str(TranslationServer.translate("metallurgy_panel.name.lskim"))
+	return ""
+
+
+## MET3S: the readings of the lead and silver items by what they weigh:
+## 「硫酸鉛の質量」「粗鉛の質量」「銀の粒の質量」 (empty for any other step).
+static func lead_reading_name(operation: Variant, vessel: String) -> String:
+	if not operation is Dictionary: return ""
+	if operation.has("AssayLead"): return str(TranslationServer.translate("metallurgy_panel.reading.pbso4"))
+	if operation.has("WeighLot"):
+		var base := vessel.rsplit("-", true, 1)[0] if vessel.begins_with("met-") else vessel
+		if base == "met-lbullion": return str(TranslationServer.translate("metallurgy_panel.reading.bullion"))
+		if base == "met-ldore": return str(TranslationServer.translate("metallurgy_panel.reading.bead"))
 	return ""
 
 
@@ -2227,6 +2270,8 @@ static func instrument_name(id: String) -> String:
 		# MET1c: the metallurgy bench's balance, pH meter and calculated iron fraction.
 		"met-balance": str(TranslationServer.translate("research_notebook.instrument_name.balance")), "met-ph": str(TranslationServer.translate("research_notebook.instrument_name.recovery_ph")),
 		"met-iron-analysis": str(TranslationServer.translate("metallurgy_panel.instrument.iron")),
+		"met-lead-analysis": str(TranslationServer.translate("metallurgy_panel.instrument.lead")),
+		"met-silver-analysis": str(TranslationServer.translate("metallurgy_panel.instrument.silver")),
 		# CER1c: the ceramics benches' balances.
 		"cer-balance": str(TranslationServer.translate("research_notebook.instrument_name.balance")), "lime-balance": str(TranslationServer.translate("research_notebook.instrument_name.balance")),
 		# ACID2c: the acids and fertilizer bench's instruments.

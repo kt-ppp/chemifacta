@@ -245,6 +245,34 @@ pub fn operation_facts(op: &P) -> OperationFacts {
             .samples([charge])
             .products([bullion, residue, dust]),
         P::AssayLead { sample, .. } => f(PORTION).samples([sample]).emptied([sample]),
+        P::Cupel {
+            charge,
+            dore,
+            litharge,
+            hearth,
+            ..
+        } => f(Making)
+            .samples([charge])
+            .products([dore, litharge, hearth]),
+        P::ReduceLitharge {
+            litharge,
+            fuel,
+            lead,
+            residue,
+            ..
+        } => f(Making)
+            .samples([litharge])
+            .reagents([fuel])
+            .products([lead, residue]),
+        P::PattinsonStep {
+            melt,
+            crystals,
+            enriched,
+            skimmings,
+            ..
+        } => f(Making)
+            .samples([melt])
+            .products([crystals, enriched, skimmings]),
         P::FireCopperRoast {
             charge, calcine, ..
         } => f(Making).samples([charge]).products([calcine]),
@@ -293,6 +321,8 @@ pub fn operation_facts(op: &P) -> OperationFacts {
             paper, crucible, ..
         } => f(Handling).samples([paper]).products([crucible]),
         P::CalculateIronFraction { .. }
+        | P::CalculateLeadFraction { .. }
+        | P::CalculateSilverFraction { .. }
         | P::CalculatePhosphorusFraction { .. }
         | P::CalculateStillStages { .. } => f(Working),
         // --- glass and lime ------------------------------------------------

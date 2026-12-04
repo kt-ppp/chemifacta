@@ -243,6 +243,38 @@ pub enum PlayerOperation {
         sample: String,
         instrument: String,
     },
+    CalculateLeadFraction {
+        balance: String,
+        pbso4_kg: f64,
+        sample_kg: f64,
+    },
+    CalculateSilverFraction {
+        balance: String,
+        bead_kg: f64,
+        sample_kg: f64,
+    },
+    /// MET3b-1 silver bench.
+    Cupel {
+        charge: String,
+        dore: String,
+        litharge: String,
+        hearth: String,
+        settings: chemifacta_core::metallurgy::silver::CupelSettings,
+    },
+    ReduceLitharge {
+        litharge: String,
+        fuel: String,
+        lead: String,
+        residue: String,
+        settings: chemifacta_core::metallurgy::silver::ReduceSettings,
+    },
+    PattinsonStep {
+        melt: String,
+        crystals: String,
+        enriched: String,
+        skimmings: String,
+        settings: chemifacta_core::metallurgy::silver::PattinsonSettings,
+    },
     /// MET2b-2 copper sulfide bench.
     FireCopperRoast {
         charge: String,
@@ -1821,6 +1853,63 @@ impl From<&Operation> for PlayerOperation {
             Operation::AssayLead { sample, instrument } => Self::AssayLead {
                 sample: sample.clone(),
                 instrument: instrument.clone(),
+            },
+            Operation::CalculateLeadFraction {
+                balance,
+                pbso4_kg,
+                sample_kg,
+            } => Self::CalculateLeadFraction {
+                balance: balance.clone(),
+                pbso4_kg: *pbso4_kg,
+                sample_kg: *sample_kg,
+            },
+            Operation::CalculateSilverFraction {
+                balance,
+                bead_kg,
+                sample_kg,
+            } => Self::CalculateSilverFraction {
+                balance: balance.clone(),
+                bead_kg: *bead_kg,
+                sample_kg: *sample_kg,
+            },
+            Operation::Cupel {
+                charge,
+                dore,
+                litharge,
+                hearth,
+                settings,
+            } => Self::Cupel {
+                charge: charge.clone(),
+                dore: dore.clone(),
+                litharge: litharge.clone(),
+                hearth: hearth.clone(),
+                settings: *settings,
+            },
+            Operation::ReduceLitharge {
+                litharge,
+                fuel,
+                lead,
+                residue,
+                settings,
+            } => Self::ReduceLitharge {
+                litharge: litharge.clone(),
+                fuel: fuel.clone(),
+                lead: lead.clone(),
+                residue: residue.clone(),
+                settings: *settings,
+            },
+            Operation::PattinsonStep {
+                melt,
+                crystals,
+                enriched,
+                skimmings,
+                settings,
+            } => Self::PattinsonStep {
+                melt: melt.clone(),
+                crystals: crystals.clone(),
+                enriched: enriched.clone(),
+                skimmings: skimmings.clone(),
+                settings: *settings,
             },
             Operation::FireCopperRoast {
                 charge,
@@ -4154,6 +4243,63 @@ impl PlayerOperation {
             Self::AssayLead { sample, instrument } => Operation::AssayLead {
                 sample: sample.clone(),
                 instrument: instrument.clone(),
+            },
+            Self::CalculateLeadFraction {
+                balance,
+                pbso4_kg,
+                sample_kg,
+            } => Operation::CalculateLeadFraction {
+                balance: balance.clone(),
+                pbso4_kg: *pbso4_kg,
+                sample_kg: *sample_kg,
+            },
+            Self::CalculateSilverFraction {
+                balance,
+                bead_kg,
+                sample_kg,
+            } => Operation::CalculateSilverFraction {
+                balance: balance.clone(),
+                bead_kg: *bead_kg,
+                sample_kg: *sample_kg,
+            },
+            Self::Cupel {
+                charge,
+                dore,
+                litharge,
+                hearth,
+                settings,
+            } => Operation::Cupel {
+                charge: charge.clone(),
+                dore: dore.clone(),
+                litharge: litharge.clone(),
+                hearth: hearth.clone(),
+                settings: *settings,
+            },
+            Self::ReduceLitharge {
+                litharge,
+                fuel,
+                lead,
+                residue,
+                settings,
+            } => Operation::ReduceLitharge {
+                litharge: litharge.clone(),
+                fuel: fuel.clone(),
+                lead: lead.clone(),
+                residue: residue.clone(),
+                settings: *settings,
+            },
+            Self::PattinsonStep {
+                melt,
+                crystals,
+                enriched,
+                skimmings,
+                settings,
+            } => Operation::PattinsonStep {
+                melt: melt.clone(),
+                crystals: crystals.clone(),
+                enriched: enriched.clone(),
+                skimmings: skimmings.clone(),
+                settings: *settings,
             },
             Self::FireCopperRoast {
                 charge,
