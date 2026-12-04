@@ -46,6 +46,13 @@ const REFUSALS := {
 	"input": "metallurgy_panel.refusal.input",
 	# MET1d-1 (MET1c's leftover): the wash water ran out.
 	"water_short": "metallurgy_panel.refusal.water_short",
+	# MET3S: the lead and silver items.
+	"equilibrium_range": "metallurgy_panel.refusal.equilibrium_range",
+	"metal_only": "metallurgy_panel.refusal.metal_only",
+	"litharge_only": "metallurgy_panel.refusal.litharge_only",
+	"no_carbon": "metallurgy_panel.refusal.no_carbon",
+	"pattinson_rich": "metallurgy_panel.refusal.pattinson_rich",
+	"pot_cold": "metallurgy_panel.refusal.pot_cold",
 }
 ## Ledger material records -> lot names (met1c-screens.md ロットと材料の名前).
 const MATERIALS := {
@@ -73,6 +80,16 @@ const MATERIALS := {
 	"material.superphosphate": "works.item.superphosphate",
 	"material.hydrochloric_acid": "works.item.hydrochloric_acid",
 	"material.ammonium_sulfate_crystal": "works.item.ammonium_sulfate",
+	# MET3S: the galena ore of a mine, and the lead and silver lots.
+	"material.galena_ore": "metallurgy_panel.name.galena",
+	"material.lead_bullion": "metallurgy_panel.name.lbullion",
+	"material.lead_furnace_residue": "metallurgy_panel.name.lresidue",
+	"material.lead_furnace_dust": "metallurgy_panel.name.ldust",
+	"material.silver_dore": "metallurgy_panel.name.ldore",
+	"material.litharge": "metallurgy_panel.name.llitharge",
+	"material.cupel_hearth_lead": "metallurgy_panel.name.lhearth",
+	"material.lead_skimmings": "metallurgy_panel.name.lskim",
+	"material.litharge_reduction_residue": "metallurgy_panel.name.lredresidue",
 }
 ## MET1d-1 (decision Q1 A): region 3's coal seams kept apart in the warehouse.
 const SEAMS := {"main": "works.seam.main", "pyritic_bench": "works.seam.pyritic_bench"}
@@ -84,6 +101,20 @@ const TAGS := {
 	"sample": "metallurgy_panel.name.weighed",
 	"product": "metallurgy_panel.name.crucible",
 	"residue": "metallurgy_panel.name.pack_residue",
+	# MET3S: the lead and silver benches' lots, named by their roles.
+	"lbullion": "metallurgy_panel.name.lbullion",
+	"lresidue": "metallurgy_panel.name.lresidue",
+	"ldust": "metallurgy_panel.name.ldust",
+	"ldore": "metallurgy_panel.name.ldore",
+	"llitharge": "metallurgy_panel.name.llitharge",
+	"lhearth": "metallurgy_panel.name.lhearth",
+	"lreduced": "metallurgy_panel.name.lreduced",
+	"lredresidue": "metallurgy_panel.name.lredresidue",
+	"lcrystal": "metallurgy_panel.name.lcrystal",
+	"lenriched": "metallurgy_panel.name.lenriched",
+	"lskim": "metallurgy_panel.name.lskim",
+	"poorlead": "metallurgy_panel.name.poorlead",
+	"richlead": "metallurgy_panel.name.richlead",
 }
 ## Steps of the draft: [action key (the work's name), button text key].
 const STEPS := {
@@ -98,11 +129,19 @@ const STEPS := {
 	"ignite": ["ignite", "metallurgy_panel.assay.ignite"],
 	"weigh": ["weigh", "metallurgy_panel.assay.weigh"],
 	"calculate": ["calculate_iron", "metallurgy_panel.assay.calculate"],
+	# MET3S: the lead and silver items.
+	"fire_lead": ["fire_lead_furnace", "metallurgy_panel.lead.fire"],
+	"assay_lead": ["assay_lead", "metallurgy_panel.lead_assay.button"],
+	"cupel": ["cupel", "metallurgy_panel.cupel.button"],
+	"reduce_litharge": ["reduce_litharge", "metallurgy_panel.reduce.button"],
+	"pattinson": ["pattinson", "metallurgy_panel.pattinson.button"],
 }
+## The lead and silver operations (each one is a work of its own).
+const LEAD_KINDS := ["fire_lead", "assay_lead", "cupel", "reduce_litharge", "pattinson"]
 ## The assay's steps (a draft of two or more is named 「鉄の分析」).
 const ASSAY_KINDS := ["digest", "ammonia", "filter", "wash", "ignite", "weigh", "calculate"]
 ## Containers of the standard bench and of received samples (item forms).
-const STOCK_TAGS := ["ore", "coal", "charcoal"]
+const STOCK_TAGS := ["ore", "coal", "charcoal", "poorlead", "richlead"]
 const RECEIVED_TAGS := ["field", "received"]
 var mode := "lab"
 var session: RefCounted
@@ -132,6 +171,21 @@ var draft: Array = []
 var draft_rows: VBoxContainer
 var draft_estimate: Label
 var iron_line: Label
+## MET3S 「鉛の反射炉」「鉛の分析」「灰吹き」「リサージの還元」「Pattinson の鍋」.
+var lead_roast_temperature: SpinBox
+var lead_air: SpinBox
+var lead_roast_hold: SpinBox
+var lead_react_temperature: SpinBox
+var lead_so2: SpinBox
+var lead_react_hold: SpinBox
+var cupel_temperature: SpinBox
+var cupel_air: SpinBox
+var reduce_temperature: SpinBox
+var pattinson_start: SpinBox
+var pattinson_pot: SpinBox
+var lead_line: Label
+## The estimate label of each of the lead and silver items (name -> label).
+var _lead_estimates := {}
 var results: VBoxContainer
 var pending_line: Label
 # 右：研究ノート
@@ -193,8 +247,9 @@ static func refusal_text(response: Dictionary) -> String:
 	var code := str(error.get("code", ""))
 	if str(error.get("kind", "")) == "metallurgy" and REFUSALS.has(code):
 		var text := str(TranslationServer.translate(REFUSALS[code]))
-		if code == "temperature_range":
+		if code == "temperature_range" or code == "equilibrium_range":
 			return text % [int(error.get("low_c", 25)), int(error.get("high_c", 0))]
+		if code == "pot_cold": return text % int(error.get("above_c", 0))
 		return text
 	return Work.ResearchJobs.refusal_text(response)
 
@@ -244,7 +299,7 @@ func _column(parent: Node, width: int, node_name: String) -> VBoxContainer:
 
 ## A number input under its label; the label shows the value through `key`
 ## (「温度 %d ℃」「量り取る量 %s g」...).
-func _number(parent: Node, key: String, minimum: float, maximum: float, increment: float, initial: float, node_name: String) -> SpinBox:
+func _number(parent: Node, key: String, minimum: float, maximum: float, increment: float, initial: float, node_name: String, decimals: int = 2) -> SpinBox:
 	var text := View.label("", "NoteLabel", true)
 	parent.add_child(text)
 	var control := SpinBox.new()
@@ -257,18 +312,18 @@ func _number(parent: Node, key: String, minimum: float, maximum: float, incremen
 	parent.add_child(control)
 	var render := func(value: float):
 		var template := tr(key)
-		text.text = template % (int(round(value)) if template.contains("%d") else _number_text(value))
+		text.text = template % (int(round(value)) if template.contains("%d") else _number_text(value, decimals))
 		# Only the estimate whose steps changed is worked out again (cached by
 		# its steps and the bench's record).
 		_refresh_estimates()
 	control.value_changed.connect(render)
-	text.text = tr(key) % (int(round(initial)) if tr(key).contains("%d") else _number_text(initial))
+	text.text = tr(key) % (int(round(initial)) if tr(key).contains("%d") else _number_text(initial, decimals))
 	return control
 
 
-static func _number_text(value: float) -> String:
-	var shown := "%.2f" % value
-	shown = shown.rstrip("0").rstrip(".")
+static func _number_text(value: float, decimals: int = 2) -> String:
+	var shown := "%.*f" % [decimals, value]
+	if shown.contains("."): shown = shown.rstrip("0").rstrip(".")
 	return shown
 
 
@@ -372,6 +427,7 @@ func _build_operations(center: VBoxContainer) -> void:
 	iron_line.name = "IronFraction"
 	center.add_child(iron_line)
 	center.add_child(HSeparator.new())
+	_build_lead_and_silver(center)
 	# 結果
 	pending_line = View.label("", "NoteLabel", true)
 	pending_line.name = "MetallurgyPending"
@@ -380,6 +436,89 @@ func _build_operations(center: VBoxContainer) -> void:
 	results.name = "MetallurgyResults"
 	results.add_theme_constant_override("separation", 2)
 	center.add_child(results)
+
+
+## MET3S: the lead and silver items, each laid out like the crucible furnace
+## (title, description, inputs, the estimate, the button, the notes).
+func _build_lead_and_silver(center: VBoxContainer) -> void:
+	# 鉛の反射炉（焙焼と反応）
+	center.add_child(View.label(tr("metallurgy_panel.lead.title"), "SectionTitle"))
+	center.add_child(View.label(tr("metallurgy_panel.lead.description"), "MutedLabel", true))
+	lead_roast_temperature = _number(center, "metallurgy_panel.lead.roast_temperature", 500, 626, 5, 580, "LeadRoastTemperature")
+	lead_air = _number(center, "metallurgy_panel.lead.air", 0, 150, 5, 50, "LeadAir")
+	lead_roast_hold = _number(center, "metallurgy_panel.lead.roast_hold", 0, 600, 5, 60, "LeadRoastHold")
+	lead_react_temperature = _number(center, "metallurgy_panel.lead.react_temperature", 527, 926, 5, 800, "LeadReactTemperature")
+	lead_so2 = _number(center, "metallurgy_panel.lead.so2", 0.001, 0.49, 0.001, 0.05, "LeadSo2", 3)
+	lead_react_hold = _number(center, "metallurgy_panel.lead.react_hold", 0, 600, 5, 60, "LeadReactHold")
+	_lead_estimates["fire_lead"] = _estimate_label(center, "LeadFireEstimate")
+	View.button(center, tr("metallurgy_panel.lead.fire"), func(): lead_step("fire_lead")).name = "FireLead"
+	center.add_child(View.label(tr("metallurgy_panel.lead.note_heat"), "MutedLabel", true))
+	center.add_child(View.label(tr("metallurgy_panel.lead.note_source"), "MutedLabel", true))
+	center.add_child(View.label(tr("metallurgy_panel.lead.safety"), "MutedLabel", true))
+	center.add_child(HSeparator.new())
+	# 鉛の分析
+	center.add_child(View.label(tr("metallurgy_panel.lead_assay.title"), "SectionTitle"))
+	center.add_child(View.label(tr("metallurgy_panel.lead_assay.description"), "MutedLabel", true))
+	_lead_estimates["assay_lead"] = _estimate_label(center, "LeadAssayEstimate")
+	View.button(center, tr("metallurgy_panel.lead_assay.button"), func(): lead_step("assay_lead")).name = "AssayLead"
+	lead_line = View.label("", "MonoLabel", true)
+	lead_line.name = "LeadFraction"
+	center.add_child(lead_line)
+	center.add_child(HSeparator.new())
+	# 灰吹き（銀の試金）
+	center.add_child(View.label(tr("metallurgy_panel.cupel.title"), "SectionTitle"))
+	center.add_child(View.label(tr("metallurgy_panel.cupel.description"), "MutedLabel", true))
+	cupel_temperature = _number(center, "metallurgy_panel.cupel.temperature", 850, 1000, 5, 950, "CupelTemperature")
+	cupel_air = _number(center, "metallurgy_panel.cupel.air", 5, 150, 5, 120, "CupelAir")
+	_lead_estimates["cupel"] = _estimate_label(center, "CupelEstimate")
+	View.button(center, tr("metallurgy_panel.cupel.button"), func(): lead_step("cupel")).name = "Cupel"
+	center.add_child(View.label(tr("metallurgy_panel.silver.note_vanished"), "MutedLabel", true))
+	center.add_child(View.label(tr("metallurgy_panel.silver.note_heat"), "MutedLabel", true))
+	center.add_child(View.label(tr("metallurgy_panel.silver.safety"), "MutedLabel", true))
+	center.add_child(HSeparator.new())
+	# リサージの還元
+	center.add_child(View.label(tr("metallurgy_panel.reduce.title"), "SectionTitle"))
+	center.add_child(View.label(tr("metallurgy_panel.reduce.description"), "MutedLabel", true))
+	reduce_temperature = _number(center, "metallurgy_panel.reduce.temperature", 527, 726, 5, 650, "ReduceTemperature")
+	_lead_estimates["reduce_litharge"] = _estimate_label(center, "ReduceEstimate")
+	View.button(center, tr("metallurgy_panel.reduce.button"), func(): lead_step("reduce_litharge")).name = "ReduceLitharge"
+	center.add_child(View.label(tr("metallurgy_panel.silver.note_heat"), "MutedLabel", true))
+	center.add_child(HSeparator.new())
+	# Pattinson の鍋（結晶で銀を寄せる）
+	center.add_child(View.label(tr("metallurgy_panel.pattinson.title"), "SectionTitle"))
+	center.add_child(View.label(tr("metallurgy_panel.pattinson.description"), "MutedLabel", true))
+	pattinson_start = _number(center, "metallurgy_panel.pattinson.start", 328, 900, 5, 400, "PattinsonStart")
+	pattinson_pot = _number(center, "metallurgy_panel.pattinson.pot", 250, 330, 1, 315, "PattinsonPot")
+	_lead_estimates["pattinson"] = _estimate_label(center, "PattinsonEstimate")
+	View.button(center, tr("metallurgy_panel.pattinson.button"), func(): lead_step("pattinson")).name = "Pattinson"
+	center.add_child(View.label(tr("metallurgy_panel.pattinson.note_limit"), "MutedLabel", true))
+	center.add_child(View.label(tr("metallurgy_panel.pattinson.note_liquor"), "MutedLabel", true))
+	center.add_child(View.label(tr("metallurgy_panel.silver.note_heat"), "MutedLabel", true))
+	center.add_child(View.label(tr("metallurgy_panel.silver.safety"), "MutedLabel", true))
+	center.add_child(HSeparator.new())
+
+
+func _lead_step(kind: String) -> Dictionary:
+	match kind:
+		"fire_lead":
+			return {"kind": "fire_lead", "roast_c": lead_roast_temperature.value, "air_percent": lead_air.value, "roast_minutes": lead_roast_hold.value,
+				"react_c": lead_react_temperature.value, "so2_atm": lead_so2.value, "react_minutes": lead_react_hold.value}
+		"cupel": return {"kind": "cupel", "hearth_c": cupel_temperature.value, "air_percent": cupel_air.value}
+		"reduce_litharge": return {"kind": "reduce_litharge", "furnace_c": reduce_temperature.value}
+		"pattinson": return {"kind": "pattinson", "start_c": pattinson_start.value, "pot_c": pattinson_pot.value}
+	return {"kind": kind}
+
+
+## A lead or silver operation: requested at once on the weighed sample, or
+## added after the draft's steps when a draft is open (one work with them).
+func lead_step(kind: String) -> Dictionary:
+	if not draft.is_empty():
+		_add(_lead_step(kind))
+		return {"ok": true, "draft": true}
+	return _request([_lead_step(kind)], str(STEPS[kind][0]), find_child(str(BUTTON_NAMES[kind]), true, false))
+
+
+const BUTTON_NAMES := {"fire_lead": "FireLead", "assay_lead": "AssayLead", "cupel": "Cupel", "reduce_litharge": "ReduceLitharge", "pattinson": "Pattinson"}
 
 
 func _build_notebook(right: VBoxContainer) -> void:
@@ -600,7 +739,7 @@ static func draft_action(steps: Array) -> String:
 	var assay_steps := 0
 	for step: Dictionary in steps:
 		var kind := StudyColumn.kind_of(step)
-		if kind in ["fire", "carbonize"]: return str(STEPS[kind][0])
+		if kind in ["fire", "carbonize"] or kind in LEAD_KINDS: return str(STEPS[kind][0])
 		if kind in ASSAY_KINDS: assay_steps += 1
 	if assay_steps >= 2: return "iron_assay"
 	for step: Dictionary in steps:
@@ -661,6 +800,10 @@ func _step_text(step: Dictionary) -> String:
 		"digest": return name + "　" + tr("metallurgy_panel.assay.acid") % _number_text(float(step.acid_ml))
 		"ammonia": return name + "　" + tr("metallurgy_panel.assay.ammonia_ml") % _number_text(float(step.ml))
 		"ignite": return name + "　" + tr("metallurgy_panel.crucible.temperature") % int(round(float(step.temperature_c)))
+		"fire_lead": return name + "　" + tr("metallurgy_panel.lead.roast_temperature") % int(round(float(step.roast_c))) + "　" + tr("metallurgy_panel.lead.react_temperature") % int(round(float(step.react_c)))
+		"cupel": return name + "　" + tr("metallurgy_panel.cupel.temperature") % int(round(float(step.hearth_c)))
+		"reduce_litharge": return name + "　" + tr("metallurgy_panel.reduce.temperature") % int(round(float(step.furnace_c)))
+		"pattinson": return name + "　" + tr("metallurgy_panel.pattinson.pot") % int(round(float(step.pot_c)))
 	return name
 
 
@@ -804,7 +947,9 @@ func _exit_tree() -> void:
 
 
 func _estimate_labels() -> Dictionary:
-	return {"fire": fire_estimate, "retort": retort_estimate, "draft": draft_estimate}
+	var labels := {"fire": fire_estimate, "retort": retort_estimate, "draft": draft_estimate}
+	labels.merge(_lead_estimates)
+	return labels
 
 
 ## The estimates of the furnace and the retort alone (no draft open) and of
@@ -813,6 +958,8 @@ func _refresh_estimates() -> void:
 	if draft_estimate == null or fire_estimate == null or retort_estimate == null: return
 	var shown := Work.active() and Work.pending(KEY).is_empty() and not _working
 	var steps := {"fire": _fire_steps() if draft.is_empty() else [], "retort": _retort_steps() if draft.is_empty() else [], "draft": _draft_steps()}
+	for kind: String in _lead_estimates:
+		steps[kind] = [_lead_step(kind)] if draft.is_empty() else []
 	var labels := _estimate_labels()
 	for name: String in labels:
 		var label: Label = labels[name]
@@ -934,6 +1081,7 @@ func refresh() -> void:
 		weighed_line.text = tr("metallurgy_panel.product") % [tr("metallurgy_panel.name.weighed"), _grams(weighed.reading)]
 	weighed_line.visible = not weighed_line.text.is_empty()
 	_render_iron(state.get("assay"))
+	_render_lead(state.get("lead_assay"))
 	_render_results(state.get("last_run"))
 	# A result that has just arrived is brought into view.
 	var run := JSON.stringify(state.get("last_run"))
@@ -968,6 +1116,14 @@ func _render_iron(assay: Variant) -> void:
 	iron_line.visible = not iron_line.text.is_empty()
 
 
+## MET3S 「鉛の分析」: the lead worked out from the weighings the player made.
+func _render_lead(assay: Variant) -> void:
+	lead_line.text = ""
+	if assay is Dictionary and assay.get("fraction_percent") != null:
+		lead_line.text = tr("metallurgy_panel.lead_assay.result") % [float(assay.fraction_percent), _grams(assay.pbso4)]
+	lead_line.visible = not lead_line.text.is_empty()
+
+
 func _render_results(run: Variant) -> void:
 	for child in results.get_children():
 		results.remove_child(child)
@@ -995,6 +1151,9 @@ func _render_results(run: Variant) -> void:
 		results.add_child(View.label(tr("metallurgy_panel.crucible.note"), "MutedLabel", true))
 		results.add_child(View.label(tr("metallurgy_panel.fuel_note"), "MutedLabel", true))
 		return
+	if str(run.get("kind", "")) in ["lead_furnace", "cupel", "reduce", "pattinson"]:
+		_render_lead_run(run)
+		return
 	match str(run.get("branch", "")):
 		"assay500":
 			var errors: Array[String] = []
@@ -1009,6 +1168,68 @@ func _render_results(run: Variant) -> void:
 			results.add_child(note)
 	results.add_child(View.label(tr("metallurgy_panel.retort.heat_note"), "MutedLabel", true))
 	results.add_child(View.label(tr("metallurgy_panel.fuel_note"), "MutedLabel", true))
+
+
+## MET3S: the reactions' verdicts (the core's ids "a" and "b").
+const LEAD_RUNS_KEYS := {"a": "metallurgy_panel.lead.runs_a", "b": "metallurgy_panel.lead.runs_b"}
+const LEAD_BLOCKED_KEYS := {"a": "metallurgy_panel.lead.blocked_a", "b": "metallurgy_panel.lead.blocked_b"}
+
+
+## MET3S: pressure in bar shown in atmospheres.
+static func _atm_text(bar: float) -> String:
+	var atm := bar / 1.01325
+	return _number_text(atm, 4 if atm < 0.1 else 3)
+
+
+## MET3S: what a lead or silver run adds under its products: the gas and the
+## reactions' verdicts, the readings the player works out, and the notes.
+func _render_lead_run(run: Dictionary) -> void:
+	var lines: Array[Label] = []
+	var kind := str(run.get("kind", ""))
+	if kind == "lead_furnace":
+		var gas := View.label(tr("metallurgy_panel.lead.gas") % _number_text(snappedf(float(run.so2_litres), 0.01)), "MonoLabel", true)
+		gas.name = "LeadGasVolume"
+		lines.append(gas)
+		var react_c := int(round(float(run.react_c)))
+		var furnace := _atm_text(float(run.furnace_so2_bar))
+		for reaction: Dictionary in run.get("reactions", []):
+			var suffix := str(reaction.id)
+			var equilibrium := _atm_text(float(reaction.equilibrium_bar)) if reaction.get("equilibrium_bar") != null else tr("metallurgy_panel.lead.unknown_pressure")
+			var verdict: String
+			if bool(reaction.runs): verdict = tr(str(LEAD_RUNS_KEYS[suffix])) % [react_c, equilibrium, furnace]
+			else: verdict = tr(str(LEAD_BLOCKED_KEYS[suffix])) % [furnace, react_c, equilibrium]
+			var line := View.label(verdict, "NoteLabel", true)
+			line.name = "LeadReaction_" + suffix
+			lines.append(line)
+		if run.get("recovery_percent") != null:
+			var recovery := View.label(tr("metallurgy_panel.lead.recovery") % _number_text(snappedf(float(run.recovery_percent), 0.1), 1), "MonoLabel", true)
+			recovery.name = "LeadRecovery"
+			lines.append(recovery)
+		var silver := View.label(tr("metallurgy_panel.lead.silver_unknown"), "MutedLabel", true)
+		silver.name = "LeadSilverUnknown"
+		lines.append(silver)
+		lines.append(View.label(tr("metallurgy_panel.lead.note_heat"), "MutedLabel", true))
+		lines.append(View.label(tr("metallurgy_panel.lead.note_source"), "MutedLabel", true))
+		lines.append(View.label(tr("metallurgy_panel.lead.safety"), "MutedLabel", true))
+	elif kind == "cupel":
+		var bead := 0.0
+		for product: Dictionary in run.get("products", []):
+			if str(product.tag) == "ldore" and product.get("reading") is Dictionary: bead = float(product.reading.value) * 1e6
+		if run.get("silver_percent") != null and bead > 0.0:
+			var reading := View.label(tr("metallurgy_panel.cupel.reading") % [_number_text(float(run.silver_percent), 3), _number_text(snappedf(bead, 0.1), 1)], "MonoLabel", true)
+			reading.name = "SilverFraction"
+			lines.append(reading)
+		lines.append(View.label(tr("metallurgy_panel.silver.note_vanished"), "MutedLabel", true))
+		lines.append(View.label(tr("metallurgy_panel.silver.note_heat"), "MutedLabel", true))
+		lines.append(View.label(tr("metallurgy_panel.silver.safety"), "MutedLabel", true))
+	elif kind == "pattinson":
+		lines.append(View.label(tr("metallurgy_panel.pattinson.note_limit"), "MutedLabel", true))
+		lines.append(View.label(tr("metallurgy_panel.pattinson.note_liquor"), "MutedLabel", true))
+		lines.append(View.label(tr("metallurgy_panel.silver.note_heat"), "MutedLabel", true))
+		lines.append(View.label(tr("metallurgy_panel.silver.safety"), "MutedLabel", true))
+	else:
+		lines.append(View.label(tr("metallurgy_panel.silver.note_heat"), "MutedLabel", true))
+	for line in lines: results.add_child(line)
 
 
 static func _product_material(run: Dictionary, tag: String) -> Variant:

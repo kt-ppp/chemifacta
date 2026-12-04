@@ -91,6 +91,12 @@ const WORK_ACTIONS := {
 	"calculate_iron": "metallurgy_panel.assay.calculate",
 	"iron_assay": "metallurgy_panel.assay.title",
 	"clean_glassware": "metallurgy_panel.assay.clean",
+	# MET3S 「冶金の実験」の鉛と銀.
+	"fire_lead_furnace": "metallurgy_panel.record.lead_furnace",
+	"assay_lead": "metallurgy_panel.record.lead_assay",
+	"cupel": "metallurgy_panel.record.cupel",
+	"reduce_litharge": "metallurgy_panel.record.reduce",
+	"pattinson": "metallurgy_panel.record.pattinson",
 	# CER1c 「窯業の実験」 ("sample" and "weigh" are the metallurgy panel's words).
 	"batch": "ceramics_panel.glass.weigh_batch",
 	"melt": "ceramics_panel.glass.melt",

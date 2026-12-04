@@ -611,6 +611,12 @@ fn standard_bench(sets: usize, wash_water: bool) -> Result<Bench, LabError> {
         PH_METER.into(),
         instrument(InstrumentKind::PhMeter, 0.01, 0.0),
     );
+    // MET3S: the panel's bench also holds the silver bench's two bullions
+    // (a poor and a rich lead) to refine; the standard bench of `metallurgy_lab`
+    // is as before.
+    if wash_water {
+        crate::silver::add_bullion_stock(&mut bench)?;
+    }
     Ok(bench)
 }
 

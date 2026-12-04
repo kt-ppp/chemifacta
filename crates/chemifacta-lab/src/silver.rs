@@ -150,6 +150,20 @@ pub fn standard_bench() -> Result<Bench, LabError> {
     Ok(bench)
 }
 
+/// MET3S: the two bullion stocks of the silver bench on another bench (the
+/// metallurgy panel's), under the same container IDs [provisional stocks].
+pub fn add_bullion_stock(bench: &mut Bench) -> Result<(), LabError> {
+    bench.lots.insert(
+        BULLION_POOR.into(),
+        bullion_lot(BULLION_STOCK_KG, POOR_SILVER_FRACTION)?,
+    );
+    bench.lots.insert(
+        BULLION_RICH.into(),
+        bullion_lot(BULLION_STOCK_KG, RICH_SILVER_FRACTION)?,
+    );
+    Ok(())
+}
+
 /// A fresh standard silver bench.
 pub fn silver_lab(seed: u64) -> Result<Lab, LabError> {
     Lab::new_metallurgy(standard_bench()?, seed)

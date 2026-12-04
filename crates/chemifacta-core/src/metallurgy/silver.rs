@@ -535,6 +535,19 @@ pub struct PattinsonResult {
     pub unmodelled: Vec<String>,
 }
 
+/// The window of a Pattinson pot's temperature, K: from the temperature of
+/// the printed 2.25 % silver limit (the ideal dilute liquidus there) up to
+/// the melting point of lead (MET3S: the screen words the pot's range).
+pub fn pattinson_pot_window(
+    values: &SilverValues,
+    thermo: &LeadThermo,
+    elements: &ElementTable,
+) -> Result<(f64, f64), Error> {
+    let (tm, hf) = thermo.lead_fusion()?;
+    let x_limit = mole_fraction_ag(values.pattinson.limit_mass_fraction_ag, elements)?;
+    Ok((liquidus_temperature(x_limit, tm, hf)?, tm))
+}
+
 /// One Pattinson step (see the module text).
 pub fn pattinson_step(
     melt: &Lot,
