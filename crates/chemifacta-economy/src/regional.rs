@@ -692,6 +692,11 @@ pub struct Factory {
     /// Omitted when false.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub ammonia_nox: bool,
+    /// MET2b-3: a sulfur-fed lead chamber takes its sulfur from the SO2 gas of a
+    /// copper smelter on its cell (the sulfur the gas holds goes to its feed);
+    /// it buys none. Omitted when false.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub gas_fed: bool,
     pub produced_days: u64,
     pub enabled: bool,
     settings: [f64; 11],
@@ -3709,6 +3714,7 @@ impl RegionalIndustry {
                 byproducts: Stock::default(),
                 keep_cinder: false,
                 ammonia_nox: false,
+                gas_fed: false,
                 produced_days: 0,
                 enabled: true,
                 settings: stored(&quote.settings),
@@ -3862,6 +3868,31 @@ impl RegionalIndustry {
             "only a pyrite-fired lead chamber has cinder",
         )?;
         f.keep_cinder = keep;
+        Ok(())
+    }
+    /// MET2b-3: a sulfur-fired lead chamber takes its sulfur from the gas of a
+    /// copper smelter on its cell (`gas_fed`) instead of buying it. Applies
+    /// from the next day's run; the sulfur in its feed stays.
+    pub fn set_lead_chamber_gas_fed(&mut self, id: u64, gas_fed: bool) -> Result<()> {
+        let f = self
+            .factories
+            .get_mut(&id)
+            .ok_or_else(|| error("missing factory"))?;
+        let sulfur = f.lead_chamber.as_ref().is_some_and(|d| {
+            d.conditions.source == chemifacta_core::sulfuric_acid::SulfurSource::Sulfur
+        });
+        ensure(
+            !gas_fed || sulfur,
+            "only a sulfur-fired lead chamber can take a smelter's gas",
+        )?;
+        ensure(
+            !gas_fed
+                || f.feeds.iter().any(|d| {
+                    d.material == Material::Sulfur && d.daily_stock.items_slice().len() == 1
+                }),
+            "the chamber has no single-species sulfur feed",
+        )?;
+        f.gas_fed = gas_fed;
         Ok(())
     }
     /// HP1e-2 「窒素の酸化物」: take a lead chamber's nitrogen oxides from
@@ -4366,6 +4397,18 @@ impl RegionalIndustry {
         // links under today's water, saved links kept for lots on their way).
         let closed = self.refresh_public(region)?;
         let mut crews = 0u64;
+        // MET2b-3: the copper smelters run first, so that the gas they send is
+        // in the lead chambers' feeds the same day.
+        self.run_works(
+            region,
+            next_day,
+            labor_rate,
+            &mut funds,
+            &mut charges,
+            &mut emissions,
+            &mut crews,
+            works::WorksPhase::GasSources,
+        )?;
         for id in self.factories.keys().copied().collect::<Vec<_>>() {
             let mut factory = self.factories.remove(&id).expect("factory id");
             if !factory.enabled {
@@ -4758,6 +4801,12 @@ impl RegionalIndustry {
                             });
                         }
                     };
+                    // MET2b-3: a gas-fed chamber's sulfur is the smelter's gas; none
+                    // is ordered.
+                    if factory.gas_fed && feed.material == Material::Sulfur {
+                        outcome(Replenishment::NotNeeded, None);
+                        continue;
+                    }
                     // T1: a lot that takes k days on the road is used k days after
                     // it is ordered, so the port keeps k lots in stock or on their
                     // way (one per day until it arrives) and the plant runs every
@@ -5083,6 +5132,7 @@ impl RegionalIndustry {
             &mut charges,
             &mut emissions,
             &mut crews,
+            works::WorksPhase::Rest,
         )?;
         // PET1b: then the rigs, oil wells and pits.
         self.run_petroleum(
@@ -8064,6 +8114,7 @@ mod integration_boundaries {
             byproducts: Stock::default(),
             keep_cinder: false,
             ammonia_nox: false,
+            gas_fed: false,
             produced_days: 0,
             enabled: true,
             settings: stored(&SodaSettings::default()),

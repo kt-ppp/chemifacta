@@ -295,3 +295,28 @@ react_hold_s = 3600.0
 [lead_blast_furnace_works]
 t_per_person_day = 5.0
 plant_silver_per_t_per_day = 40000
+
+# MET2b-3 (docs/process/MET2b-3.md): the dry copper smelter (銅の製錬所（乾式）): the roast, the
+# matte furnace and the converter in a day. People: 0.4 person-days per t of ore for the roast
+# (Hofman, the roasting furnaces' crews) plus the furnace and converter crews (a converter shift of
+# a skimmer and two punchers): about 0.65 person-days per t, i.e. 1.5 t of ore per person-day
+# [暫定]. Construction: the lead reverberatory 60,000 (the roast) plus the iron blast furnace
+# 40,000 (the smelting) plus about 20,000 for the converters [暫定: no sourced figure; Hofman's and
+# Peters' per-ton costs are in OCR tables too broken to read].
+[copper_smelter_works]
+t_per_person_day = 1.5
+plant_silver_per_t_per_day = 120000
+
+# The roast and the matte hold, inside the core model's ranges: 790 K (773.15-1000), a 1 h hold, the
+# matte held 30 min [all provisional]. The roast's air (a fraction of the oxygen that burns the
+# pyrite and the iron of the chalcopyrite; the rest of the iron and sulfur is left to make the
+# matte) is not one number: the works takes the first of the list (the richest roast, the most SO2
+# for the chambers) whose charge the slag calculation can bring into the printed ranges. A leaner
+# roast leaves more iron and gives a slag in range with a poorer iron flux: the arid plateau's ore as
+# generated (20 % chalcopyrite, 18 % pyrite, quartz gangue) needs 0.3-0.35 with the model's reference
+# fluxes and 0.15 or less with the ironstone of 60 % Fe2O3 [core scan, MET2b-3].
+[copper_smelter]
+roast_k = 790.0
+roast_air_ratios = [0.5, 0.4, 0.3, 0.2, 0.15, 0.1, 0.05]
+roast_hold_s = 3600.0
+matte_hold_s = 1800.0

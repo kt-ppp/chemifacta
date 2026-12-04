@@ -8,6 +8,8 @@ use serde::{Deserialize, Serialize};
 use crate::{EconomyError, SaveData, require};
 
 pub const COMPONENT: &str = "anode_slime";
+/// MET2b-3: the blister copper the player sells.
+pub const BLISTER_COMPONENT: &str = "blister_copper";
 
 /// The slime sale's settings (captured by the replayed command).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -125,6 +127,126 @@ impl BlisterTerms {
             + silver * self.silver_per_kg_silver
             + gold * self.gold_per_kg_gold)
     }
+}
+
+/// MET2b-3: the blister sale's settings (captured by the replayed command): the buying terms of
+/// the blister the player may buy (`BlisterTerms`) at which the merchant also takes it, with the
+/// slime's fall of the price with the day's sales.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BlisterSaleSettings {
+    pub copper_per_kg: f64,
+    pub silver_per_kg_silver: f64,
+    pub gold_per_kg_gold: f64,
+    pub daily_cap_kg: f64,
+    pub slope: f64,
+}
+
+impl BlisterSaleSettings {
+    pub fn bundled() -> Result<Self, EconomyError> {
+        let t = BlisterTerms::bundled()?;
+        let s = Self {
+            copper_per_kg: t.copper_per_kg,
+            silver_per_kg_silver: t.silver_per_kg_silver,
+            gold_per_kg_gold: t.gold_per_kg_gold,
+            daily_cap_kg: t.daily_cap_kg,
+            slope: file()?.slime.slope,
+        };
+        s.validate()?;
+        Ok(s)
+    }
+
+    pub fn terms(&self) -> BlisterTerms {
+        BlisterTerms {
+            copper_per_kg: self.copper_per_kg,
+            silver_per_kg_silver: self.silver_per_kg_silver,
+            gold_per_kg_gold: self.gold_per_kg_gold,
+            daily_cap_kg: self.daily_cap_kg,
+        }
+    }
+
+    pub fn validate(&self) -> Result<(), EconomyError> {
+        let pos = |v: f64| v.is_finite() && v > 0.0;
+        require(
+            pos(self.copper_per_kg)
+                && pos(self.silver_per_kg_silver)
+                && pos(self.gold_per_kg_gold)
+                && self.daily_cap_kg.is_finite()
+                && (1.0..=1.0e9).contains(&self.daily_cap_kg)
+                && self.slope.is_finite()
+                && (0.0..1.0).contains(&self.slope),
+            "invalid blister copper sale settings",
+        )
+    }
+}
+
+fn blister_sold_today(data: &SaveData) -> f64 {
+    data.state
+        .market
+        .as_ref()
+        .and_then(|m| m.blister_copper.as_ref())
+        .map_or(0.0, |s| {
+            if s.day == data.state.day {
+                s.sold_kg
+            } else {
+                0.0
+            }
+        })
+}
+
+/// Kilograms of blister the merchant still takes today.
+pub(crate) fn blister_room_kg(data: &SaveData, settings: &BlisterSaleSettings) -> f64 {
+    (settings.daily_cap_kg - blister_sold_today(data)).max(0.0)
+}
+
+/// (the lot's price per kg, the lot's mean coefficient) of selling `kg` of blister holding
+/// `copper_kg`, `silver_kg` and `gold_kg` of the metals today, at the buying terms; the
+/// coefficient at the middle of the lot.
+pub(crate) fn blister_quote(
+    data: &SaveData,
+    settings: &BlisterSaleSettings,
+    kg: f64,
+    copper_kg: f64,
+    silver_kg: f64,
+    gold_kg: f64,
+) -> Result<(f64, f64), EconomyError> {
+    require(
+        kg.is_finite() && kg > 0.0,
+        "invalid blister copper quantity",
+    )?;
+    require(
+        copper_kg.is_finite()
+            && silver_kg.is_finite()
+            && gold_kg.is_finite()
+            && copper_kg >= 0.0
+            && silver_kg >= 0.0
+            && gold_kg >= 0.0
+            && copper_kg + silver_kg + gold_kg <= kg * (1.0 + 1e-9),
+        "invalid blister copper metals",
+    )?;
+    let q0 = blister_sold_today(data);
+    require(
+        q0 + kg <= settings.daily_cap_kg * (1.0 + 1e-12),
+        "blister copper is over the merchant's daily cap",
+    )?;
+    let value = settings.terms().price(1.0, copper_kg, silver_kg, gold_kg);
+    Ok((
+        value / kg,
+        1.0 - settings.slope * (q0 + kg / 2.0) / settings.daily_cap_kg,
+    ))
+}
+
+pub(crate) fn record_blister_sale(data: &mut SaveData, kg: f64) -> Result<(), EconomyError> {
+    let day = data.state.day;
+    let sold = blister_sold_today(data) + kg;
+    require(sold.is_finite(), "blister copper sales overflow")?;
+    let market = data
+        .state
+        .market
+        .as_mut()
+        .ok_or_else(|| EconomyError::Invalid("the market has no demand model".into()))?;
+    market.blister_copper = Some(SlimeSales { day, sold_kg: sold });
+    Ok(())
 }
 
 /// The slime sold today, kept in the market state (a new day starts at zero).

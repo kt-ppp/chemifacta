@@ -2573,6 +2573,43 @@ impl World {
             Ok(sale)
         })
     }
+    /// MET2b-3: sell region `number`'s warehouse blister copper to the merchant, up to the
+    /// merchant's daily cap, paid for the copper, the silver and the gold the lot holds at the
+    /// blister buying terms; the freight is charged on the share sold.
+    pub fn sell_blister_copper(
+        &mut self,
+        number: RegionNumber,
+        kg: f64,
+    ) -> Result<chemifacta_economy::MarketSaleReport> {
+        self.with_region(number, |region, industry, economy| {
+            let item = chemifacta_economy::regional::works::BLISTER_COPPER;
+            let (held, copper, silver, gold) = industry.blister_held()?;
+            if held <= 0.0 {
+                return Err(works_refusal(WorksRefusal::NoBlisterCopper));
+            }
+            let sell = kg.min(held).min(economy.blister_copper_room_kg()?);
+            let share = sell / held;
+            let freight_all = industry.item_sale_freight(region, item)?;
+            let freight = (freight_all as f64 * share).round() as u64;
+            let sale = economy.sell_blister_copper_in(
+                sell,
+                copper * share,
+                silver * share,
+                gold * share,
+                0,
+            )?;
+            if freight > 0 {
+                economy.expense_in(
+                    LedgerCategory::Transport,
+                    freight,
+                    saved::LEDGER_TRANSPORT,
+                    ledger_region(number),
+                )?;
+            }
+            industry.take_blister_for_sale(sell)?;
+            Ok(sale)
+        })
+    }
     /// ACID2d-1: quote selling region `number`'s warehouse superphosphate at its city market.
     pub fn quote_fertilizer(&self, number: RegionNumber) -> Result<FertilizerQuote> {
         self.quote_fertilizer_for(number, chemifacta_economy::regional::works::SUPERPHOSPHATE)

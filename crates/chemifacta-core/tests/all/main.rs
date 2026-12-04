@@ -34,6 +34,7 @@ mod hp1f_coal_gas;
 mod ledger;
 mod met2a_copper_wet;
 mod met2b2_copper_sulfide;
+mod met2b3_copper_smelter_gas;
 mod met2b_copper_fire;
 mod met3a_lead;
 mod metallurgy;

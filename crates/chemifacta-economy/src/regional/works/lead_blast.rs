@@ -203,7 +203,7 @@ impl RegionalIndustry {
     /// sample analyses report it (None when the deposit was not analysed
     /// completely), a lot received from another region as its recorded
     /// composition. Scaled to the drawn mass.
-    fn analysed_draw(&self, draw: &Draw, region: &Region) -> Result<Option<Lot>> {
+    pub(super) fn analysed_draw(&self, draw: &Draw, region: &Region) -> Result<Option<Lot>> {
         let e = elements()?;
         let mut out: Option<Lot> = None;
         for (key, ug, _) in &draw.parts {

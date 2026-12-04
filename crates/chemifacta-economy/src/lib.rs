@@ -36,7 +36,10 @@ mod precious_metals;
 pub use precious_metals::silver_parity_per_kg;
 mod iron_market;
 pub use copper_market::{COMPONENT as CEMENT_COPPER_SALE, CopperSaleSettings};
-pub use copper_trade::{BlisterTerms, COMPONENT as ANODE_SLIME_SALE, SlimeSaleSettings};
+pub use copper_trade::{
+    BLISTER_COMPONENT as BLISTER_COPPER_SALE, BlisterSaleSettings, BlisterTerms,
+    COMPONENT as ANODE_SLIME_SALE, SlimeSaleSettings,
+};
 pub use iron_market::{COMPONENT as PIG_IRON, IncumbentBand, PigIronSettings, PigIronView};
 mod ceramics_market;
 pub use ceramics_market::{
@@ -577,6 +580,17 @@ enum Command {
         gold_kg: f64,
         transport_days: u64,
         settings: copper_trade::SlimeSaleSettings,
+    },
+    /// MET2b-3: sell blister copper to the merchant, who pays for the copper, the silver
+    /// and the gold in it at the blister buying terms (`copper_kg`, `silver_kg` and
+    /// `gold_kg` are the metals the lot holds). Appended after the older variants.
+    SellBlisterCopper {
+        kg: f64,
+        copper_kg: f64,
+        silver_kg: f64,
+        gold_kg: f64,
+        transport_days: u64,
+        settings: copper_trade::BlisterSaleSettings,
     },
     /// MET1d-2: sell pig iron by weight at a region's city market.
     SellPigIron {
@@ -1556,6 +1570,55 @@ impl Economy {
         }
     }
 
+    /// MET2b-3: kilograms of blister copper the merchant still takes today.
+    pub fn blister_copper_room_kg(&self) -> Result<f64, EconomyError> {
+        Ok(copper_trade::blister_room_kg(
+            &self.data,
+            &BlisterSaleSettings::bundled()?,
+        ))
+    }
+
+    /// MET2b-3: the price of selling `kg` of blister copper holding the given metals today.
+    pub fn blister_copper_quote_in(
+        &self,
+        kg: f64,
+        copper_kg: f64,
+        silver_kg: f64,
+        gold_kg: f64,
+    ) -> Result<MarketQuote, EconomyError> {
+        blister_copper_quote(
+            &self.data,
+            &BlisterSaleSettings::bundled()?,
+            kg,
+            copper_kg,
+            silver_kg,
+            gold_kg,
+        )
+    }
+
+    /// MET2b-3: sell blister copper to the merchant; paid on arrival.
+    pub fn sell_blister_copper_in(
+        &mut self,
+        kg: f64,
+        copper_kg: f64,
+        silver_kg: f64,
+        gold_kg: f64,
+        transport_days: u64,
+    ) -> Result<MarketSaleReport, EconomyError> {
+        let settings = BlisterSaleSettings::bundled()?;
+        match self.commit(Command::SellBlisterCopper {
+            kg,
+            copper_kg,
+            silver_kg,
+            gold_kg,
+            transport_days,
+            settings,
+        })? {
+            ResultData::Sale(v) => Ok(v),
+            _ => unreachable!(),
+        }
+    }
+
     /// MET1d-2: sell `kg` of pig iron at a region's city; paid on arrival.
     pub fn sell_pig_iron_in(
         &mut self,
@@ -2453,6 +2516,20 @@ fn apply(data: &mut SaveData, command: &Command) -> Result<ResultData, EconomyEr
             let mut quote = anode_slime_quote(data, settings, *kg, *silver_kg, *gold_kg)?;
             quote.transport_days = *transport_days;
             copper_trade::record_sale(data, *kg)?;
+            settle_sale(data, quote, LedgerCategory::Sale)
+        }
+        Command::SellBlisterCopper {
+            kg,
+            copper_kg,
+            silver_kg,
+            gold_kg,
+            transport_days,
+            settings,
+        } => {
+            let mut quote =
+                blister_copper_quote(data, settings, *kg, *copper_kg, *silver_kg, *gold_kg)?;
+            quote.transport_days = *transport_days;
+            copper_trade::record_blister_sale(data, *kg)?;
             settle_sale(data, quote, LedgerCategory::Sale)
         }
         Command::SellPigIron {
@@ -3557,6 +3634,39 @@ fn anode_slime_quote(
     };
     Ok(MarketQuote {
         component: copper_trade::COMPONENT.into(),
+        mass_kg: exact(kg),
+        purity: exact(1.0),
+        quality_coefficient: 1.0,
+        base_price_per_kg,
+        demand_price_coefficient: coefficient,
+        amount: value.floor() as u64,
+        transport_days: 0,
+    })
+}
+
+fn blister_copper_quote(
+    data: &SaveData,
+    settings: &BlisterSaleSettings,
+    kg: f64,
+    copper_kg: f64,
+    silver_kg: f64,
+    gold_kg: f64,
+) -> Result<MarketQuote, EconomyError> {
+    let (base_price_per_kg, coefficient) =
+        copper_trade::blister_quote(data, settings, kg, copper_kg, silver_kg, gold_kg)?;
+    let value = base_price_per_kg * kg * coefficient;
+    require(
+        value.is_finite() && value >= 0.0 && value < MAX_MONEY as f64,
+        "invalid market valuation",
+    )?;
+    let exact = |value: f64| InspectionValue {
+        value,
+        resolution: 0.0,
+        standard_uncertainty: 0.0,
+        maximum_error: 0.0,
+    };
+    Ok(MarketQuote {
+        component: copper_trade::BLISTER_COMPONENT.into(),
         mass_kg: exact(kg),
         purity: exact(1.0),
         quality_coefficient: 1.0,

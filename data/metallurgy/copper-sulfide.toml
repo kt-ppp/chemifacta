@@ -57,3 +57,24 @@ slag_blow_s = 3600.0
 skim_s = 900.0
 copper_blow_s = 1800.0
 pour_s = 1800.0
+
+# MET2b-3: the furnace gases and the fuel of the dry copper works (docs/process/MET2b-3.md).
+[gas]
+# Air that leaks into the roaster, as a multiple of the process air [暫定, MET2b-3 Q2]: the model burns all the oxygen it is given, which would leave 21 % SO2; the printed roaster gases are 2.25-7.91 % SO2 [史料 H, Wedge furnace 2.25 % and the insulated Sjostedt furnace 7.91 %], and 2.0 gives about 7 % for the standard ore.
+roaster_leak_air_ratio = 2.0
+# Air drawn into the converter's hood, as a multiple of the blast [暫定]: the printed converter gases are 2.8 % (flue) to 5.4-11 % (pots) [史料 H]; 2.0 turns the blow's 15-21 % into about 5-7 %.
+converter_hood_leak_air_ratio = 2.0
+# Excess air of the fuel-fired reverberatory furnace over what burns its fuel and its sulfur, only for the SO2 share of its gas that the record reports [暫定].
+furnace_excess_air_ratio = 0.5
+# The SO2 share (mole fraction of the gas) a lead chamber is fed at least [史料 L p.322: 4 % at the chambers is the minimum at which sulfuric acid is made without losing money; an economic floor, not a chemical one]. Gas below it is not sent.
+chamber_so2_min_fraction = 0.04
+# Mole fraction of oxygen in dry air [簡略化, the same as the sulfuric-acid model's].
+air_oxygen_mole_fraction = 0.21
+
+[fuel]
+# Coal of the matte furnace, kg per kg of its charge (the calcine, the fluxes and the returned slag) [暫定, MET2b-3 Q6: P p.421 gives the ore to coal ratio 3:1 (old) to 4.75:1 (recent), about 4:1].
+furnace_coal_kg_per_kg_charge = 0.25
+# Coal of the roast, kg per kg of ore, by the ore's sulfur [暫定: H: an ore of 28 % S or more burns by itself, one below 15 % S takes fuel; 9 % is the 7 ft Pearce furnace's 182 lb per ton]. Linear between the two sulfur shares.
+roast_coal_rich_sulfur_fraction = 0.28
+roast_coal_lean_sulfur_fraction = 0.15
+roast_coal_kg_per_kg_ore_lean = 0.09

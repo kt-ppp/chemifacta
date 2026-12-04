@@ -192,6 +192,27 @@ pub struct ConverterValues {
     pub pour_s: f64,
 }
 
+/// MET2b-3: the furnace gases (leaks, the lead chamber's floor).
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GasValues {
+    pub roaster_leak_air_ratio: f64,
+    pub converter_hood_leak_air_ratio: f64,
+    pub furnace_excess_air_ratio: f64,
+    pub chamber_so2_min_fraction: f64,
+    pub air_oxygen_mole_fraction: f64,
+}
+
+/// MET2b-3: the fuel ratios of the roast and the matte furnace.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FuelValues {
+    pub furnace_coal_kg_per_kg_charge: f64,
+    pub roast_coal_rich_sulfur_fraction: f64,
+    pub roast_coal_lean_sulfur_fraction: f64,
+    pub roast_coal_kg_per_kg_ore_lean: f64,
+}
+
 /// The operating values of the route (data/metallurgy/copper-sulfide.toml).
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -201,6 +222,8 @@ pub struct Values {
     pub roast: RoastValues,
     pub matte: MatteValues,
     pub converter: ConverterValues,
+    pub gas: GasValues,
+    pub fuel: FuelValues,
 }
 
 impl Values {
@@ -216,7 +239,24 @@ impl Values {
         let range = |r: &[f64; 2]| frac(r[0]) && frac(r[1]) && r[0] < r[1];
         let pos = |x: f64| x.is_finite() && x > 0.0;
         let (r, m, c) = (&self.roast, &self.matte, &self.converter);
+        let (g, f) = (&self.gas, &self.fuel);
         if self.schema_version != 1
+            || !(g.roaster_leak_air_ratio.is_finite()
+                && (0.0..=20.0).contains(&g.roaster_leak_air_ratio)
+                && g.converter_hood_leak_air_ratio.is_finite()
+                && (0.0..=20.0).contains(&g.converter_hood_leak_air_ratio)
+                && g.furnace_excess_air_ratio.is_finite()
+                && (0.0..=5.0).contains(&g.furnace_excess_air_ratio)
+                && frac(g.chamber_so2_min_fraction)
+                && g.air_oxygen_mole_fraction > 0.1
+                && g.air_oxygen_mole_fraction < 0.3)
+            || !(f.furnace_coal_kg_per_kg_charge.is_finite()
+                && (0.0..=1.0).contains(&f.furnace_coal_kg_per_kg_charge)
+                && frac(f.roast_coal_rich_sulfur_fraction)
+                && frac(f.roast_coal_lean_sulfur_fraction)
+                && f.roast_coal_lean_sulfur_fraction < f.roast_coal_rich_sulfur_fraction
+                && frac(f.roast_coal_kg_per_kg_ore_lean))
+            || self.schema_version != 1
             || !(pos(r.temperature_min_k)
                 && r.temperature_min_k < r.temperature_max_k
                 && r.temperature_max_k <= 1000.0)

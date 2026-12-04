@@ -1,7 +1,7 @@
 # MET2b-3 — 乾式の銅の工場：調査と質問
 
 作った日：2026-12-04（Sonnet の Worker）。基準：`docs/design/met2-copper.md` の「MET2b-3 乾式の銅の工場」、main の 547845f を合流した hp1a-highpressure。
-**状態：調査と質問の段階。工場・SO₂ の道・市場・立地は、コーディネーターの答えを受けてから作る**（この文書にコードは含まれない）。画面の文言は作っていない。
+**状態：実装済み（第 10 節）。第 1〜9 節は調査と質問の記録で、答えは A（Q3 は B、Q9 は B）。**画面の文言は作っていない。
 
 ## 1. 先に言っておくこと（要点）
 
@@ -165,3 +165,45 @@
 - Hofman・Peters の工場の費用と人数の表は OCR が壊れていて、Q7・Q8 の値は類推。
 - ニッケル礬の市場の値段は史料になく、金属の値打ちからの [推算]。
 - 鉛室の模型が受ける SO₂ 濃度の範囲は、実装前に確かめる。
+
+## 10. 実装の結果（2026-12-04）
+
+### 10.1 作ったもの
+
+- **core**（`chemifacta-core`）：`metallurgy/copper_smelter.rs`（ガスの組成。焙焼炉・転炉のガスは漏れ込み空気 L = 2.0、反射炉のガスは過剰空気 0.5。SO₂ の割合は日の物質収支から出し、設定しない）、`data/metallurgy/copper-sulfide.toml` に `[gas]`・`[fuel]`。試験 `met2b3_copper_smelter_gas`。
+- **工場「銅の製錬所（乾式）」**（`WorksKind::CopperSmelterWorks`、`works/copper_smelter.rs`）：1 日で 焙焼 → 反射炉（マット） → 転炉（粗銅）。転炉の第一段スラグは工場の中に一晩置き、翌日の反射炉に戻す（元素の収支に入る）。融剤（鉄鉱石・砂・石灰石）の比は、分析した成分から毎日計算する（分析していなければ製錬しない）。石炭は倉庫から史料の比で取り、燃焼の CO₂・H₂O・灰も元素の収支に入れる。
+- **焙焼の空気比**：1 つの数ではなく、`works.toml` の `roast_air_ratios`（0.5 から 0.05）の先頭から、スラグが範囲に入る最も濃い焙焼を毎日選ぶ（濃いほど SO₂ が多く鉛室に送れる）。選んだ値は日の記録 `roast_air_ratio` に残る。
+- **SO₂ の道**：焙焼炉と転炉のガスで SO₂ が 4 % 以上のものを、同じ位置の鉛室の工場へ送る。反射炉のガスは送らない。残りは大気。鉛室は「ガスで硫黄を受ける」設定（`set_lead_chamber_gas_fed`）にし、受けた硫黄は鉛室の硫黄の在庫に入る（買わない）。製錬所側は `set_copper_smelter_gas_route`（焙焼炉・転炉の別に送る／送らない）。Q3 B：ガスを出す工場が工場より先に動く（`WorksPhase::GasSources`）。
+- **粗銅の売り**（Q5・Q6）：`Command::SellBlisterCopper`、`Economy::sell_blister_copper_in`、`World::sell_blister_copper`。値段は MET2b-1.2 の買い入れ条件（`BlisterTerms`：銅は精銅の基準価格から精錬の手間賃を引いた値、銀は貨幣の平価 7,183 銀/kg に払い戻し率 0.92、金は造幣局の平価に 0.92）で、1 日の上限 5,000 kg、売るほど価格が下がる（傾き 0.3）。運賃は売った分だけ。粗銅は電解精錬所の入力と同じ品目（`blister_copper`）で、そのまま電解精錬所の入力にもなる。
+- **立地の比較「粗銅（乾式）」**（`World::compare_smelter_sites`、`copper_smelter_site.rs`）：鉱石は表示中の地域、融剤と石炭は他の地域も（惑星の航路で）。粗銅 1 t あたりに、鉱石・融剤・石炭の採掘費と運賃、賃金・維持・資本・動力を足す。SO₂ は大気へ出る量と送れる量を添える。**硫酸の工場（鉛室）が同じ地点にある場合の有利は、送れるガスの量（鉛室の 1 日の硫黄が上限、SO₂ 4 % 以上のガスだけ）に、鉛室が買うはずだった硫黄の値段を掛けて、費用から引く**（固定の割増しはない）。
+- **水車の診断**（Q10）：`wheel_at` は壊れていない。家の地域の川のセル 5,293 点で水車の地点が取れ（落差と流量あり）、取れないのは「陸の格子セルでない」195 点と「落差がない」41 点だけ。見積もれなかった理由は、**水車が取れる電力が最大 3.3 kW で、電解精錬所の直流が 124 kW だから**（物理）。比較は地点ごとに理由の鍵を返す（`RefinerySite.reason`）。
+
+### 10.2 確かめたこと
+
+- core 全試験（lib 12、統合 550）、economy 全試験（lib 45、統合 234）、planet 全試験（lib 1、統合 191）が通った。clippy（`--workspace --all-targets -D warnings`）、`cargo fmt --all` が通った。`python3 tools/check-ui-text.py` が通った（未登録の日本語リテラル 0）。
+- **保存則**：製錬所の日（融剤・石炭・戻りスラグ・ガスを含む）と、鉛室へ送ったガスで `conservation_audit` と `works_audit` が平衡。**30 日**（製錬所と鉛室を同じセルに置き、毎日材料を補給）で 10 日ごとに平衡。
+- **決定論**：同じ 2 日を 2 回走らせて記録・粗銅の重さがビットまで同じ。
+- **古いセーブ**：基準（d3f10fe）の作業ツリーを `/dev/shm` に作り、鉱山・伐採所・炭焼き窯・コークス炉の 5 日目までのセーブを書き、今の版で 1 日目を読み込んで 4 日進めると、5 日目のセーブとバイトまで同じ（1,769,206 バイト。台帳のハッシュも同じ）。作業ツリーは消した。新しい保存項目はすべて `skip_serializing_if` で、列挙の項目は末尾に足した。
+- Godot の w3：`tools/test-godot.sh --only w3` が通った（W3 PASS / 647 checks）。
+
+### 10.3 画面に要る鍵の最終一覧（文言は作っていない。画面から参照されない鍵は `game/text/ja.csv` に足していない）
+
+- 工場の種類の鍵：`copper_smelter_works`（`WorksKind::key`）。名前「銅の製錬所（乾式）」と説明は画面の段階で決める。
+- 日の記録の項目（`CopperSmelterRecord`）：`roast_air_ratio`、鉱石・融剤・石炭の kg、戻りスラグ、マットの重さと品位、粗銅の重さ・銅・銀、銅の回収率、スラグの検査（`slag_checks`）、焙焼炉・転炉・反射炉ガスの SO₂ の割合、SO₂ の総量・送った量・大気へ出た量、ガスの行き先（`ToAir` 大気／`TooLean` 薄くて送れない／`NoChamber` 鉛室がない／`Sent` 送った）、受けた鉛室の id。
+- 止まる理由（`WorksReason`、既存の鍵を使う）：`no_ore`、`flux_not_analysed`、`flux_out_of_reach`、`furnace_out_of_range`、`slag_out_of_range`、`no_iron_flux`、`no_sand`、`no_limestone`、`no_fuel`、`operating_funds`。
+- 拒否（`WorksRefusal`、新規）：`no_acid_works_here`（同じセルにガスで受ける鉛室がない）、`invalid_gas_route`、`no_blister_copper`。
+- 市場の成分名：`blister_copper`（売りの記録の成分）。倉庫の品目 `blister_copper`。
+- 立地「粗銅（乾式）」：`location_study.dry_copper.note`、見積もれない理由 `location_study.dry_copper.no_ore`／`no_coal`／`no_flux`（比較全体）、地点ごとの理由 `location_study.dry_copper.flux_out_of_reach`／`flux_not_analysed`／`out_of_range`。見出し `location_study.dry_copper.name`（「粗銅（乾式）」）は画面の段階で。費用の内訳の鍵：`raw:ore`、`transport:ore`、`raw:iron_ore`、`transport:iron_ore`、`raw:sand`、`transport:sand`、`raw:limestone`、`transport:limestone`、`raw:coal`、`transport:coal`、`wages`、`upkeep`、`capital`、`power`、`credit:acid_works`（負。鉛室がある地点のみ）。
+- 電解精錬所の水車（Q10）：`location_study.copper_refinery.wheel_too_weak`（水車の電力が直流に足りない）、`location_study.copper_refinery.no_wheel_site`（川のセルで落差と流量のある地点ではない）、`location_study.copper_refinery.no_road`（道が届かない）。
+- ニッケル礬（Q9 B）：売り先を作らない。倉庫に溜まるだけなので、新しい鍵はない。
+
+### 10.4 Q の答えとの違い・未確認・報告
+
+1. **Q4 A の「`SulfurSource` の新しい項目」は作らず、鉛室の `Factory.gas_fed`（真偽）にした**。理由：`SulfurSource`（lab の列挙）を増やすと lab・保存の形に触り、古いセーブの形が変わる。`gas_fed` は偽のとき保存しない（古いセーブはバイトまで同じ）。鉛室は既存の硫黄の受け入れ口を使うので、ガスの硫黄は「硫黄の在庫」に入り、鉛室の容量の規則（1 日分の在庫の 2 倍まで）で受け取る量が決まる。
+2. **ガスの体積の規則**：鉛室ごとに「1 日の硫黄 ÷ 設計の SO₂ 割合」を 1 日に受けられるガスの体積とし、薄いガスは多く、濃いガスは少なく硫黄に換算する。受けきれなかった分は大気へ出る。
+3. **転炉の第一段スラグは一晩工場に置く**（元素の収支の対象）。粗銅の残りの硫黄は焼き切って SO₂ にし、電解精錬所の入力の化学種（固体の Cu・Ag・Fe）に合わせる。
+4. **粗銅の売り値の銀**は、貨幣の平価 × 0.92（買い入れ条件と同じ）。Q6 の「平価 7,183 銀/kg」のまま、払い戻し率だけが掛かる。
+5. **重要（報告）：この世界の地域の鉄鉱石（赤鉄鉱 35 % ＋石英 57 %）では、乾燥高原の鉱石（黄銅鉱 20 %・黄鉄鉱 18 %・石英の脈石）のスラグが印刷された範囲に入らない（`flux_out_of_reach`）**。core の走査では、基準の鉄鉱石（Fe₂O₃ 60 %）なら空気比 0.15 以下で、基準の融剤なら 0.3〜0.35 で入る。そのため、立地の比較の試験は「Fe₂O₃ 60 % と分析した鉄鉱石」を試験の入力として与えている（`analyse_rich_iron`、仮の分析で、鉱床の真の姿ではない）。ゲームの世界で製錬所を動かすには、より鉄の多い融剤（例：黄鉄鉱の焼け殻、より鉄の多い鉱床）が要る。決めるのは設計の領域（融剤の候補の追加か、スラグの範囲の見直し）なので、変えていない。
+6. **立地の比較の簡略化**：転炉の戻りスラグは最初の日の装入に入れない。銀（鉱石中）の値は費用から引かない（売るときに粗銅の値段に入る）。スラグ・灰・反射炉のガスは費用なし。融剤・石炭の運賃は `coal` の貨物（バルクの固体）として計算。
+7. **台帳の項目は増やしていない**（古いセーブのハッシュが変わらない）。
+8. **Godot の画面・ja.csv は変えていない**（画面は MET2S の段階）。Godot のバインディングは、工場の種類の一覧（3 か所）に `copper_smelter: None` を足しただけ。

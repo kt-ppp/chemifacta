@@ -38,6 +38,15 @@ pub const REFINERY_GRAMS_PER_DAY: u64 = 10_000_000;
 /// `game/text/ja.csv`).
 pub const REFINERY_NOTE: &str = "location_study.copper_refinery.note";
 const CAPITAL_DAYS: f64 = 3650.0;
+/// MET2b-3: why a water-wheel site cannot be estimated (text keys; the screen's words are in
+/// docs/process/MET2b-3.md section 10). The wheel's site model works (a river cell with a fall
+/// and a flow gives a power), but a wheel on the home region's rivers gives a few kilowatts
+/// while the refinery's direct current is over a hundred: `wheel_too_weak`. A point that is no
+/// river cell with a fall and a flow has `no_wheel_site`; one the roads do not reach,
+/// `no_road`.
+pub const REFINERY_REASON_WHEEL_TOO_WEAK: &str = "location_study.copper_refinery.wheel_too_weak";
+pub const REFINERY_REASON_NO_WHEEL_SITE: &str = "location_study.copper_refinery.no_wheel_site";
+pub const REFINERY_REASON_NO_ROAD: &str = "location_study.copper_refinery.no_road";
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct RefineryEstimate {
@@ -64,6 +73,9 @@ pub struct RefinerySite {
     pub site: u64,
     pub position: Position,
     pub estimate: Option<RefineryEstimate>,
+    /// MET2b-3: why a water-wheel site has no estimate (text keys, `REFINERY_REASON_*`); None
+    /// for a site that has one, and for the steam power.
+    pub reason: Option<&'static str>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -104,6 +116,7 @@ impl World {
                     site,
                     position,
                     estimate: None,
+                    reason: None,
                 })
                 .collect::<Vec<_>>()
         };
@@ -175,6 +188,7 @@ impl World {
                     site,
                     position: at,
                     estimate: None,
+                    reason: (mode == PowerMode::Water).then_some(REFINERY_REASON_NO_WHEEL_SITE),
                 });
                 continue;
             }
@@ -184,6 +198,7 @@ impl World {
                     site,
                     position: at,
                     estimate: None,
+                    reason: (mode == PowerMode::Water).then_some(REFINERY_REASON_NO_ROAD),
                 });
                 continue;
             };
@@ -313,10 +328,18 @@ impl World {
                     best = Some(estimate);
                 }
             }
+            // A wheel that cannot carry the refinery's load is the reason of a water site
+            // without an estimate.
+            let reason = if best.is_none() && mode == PowerMode::Water {
+                Some(REFINERY_REASON_WHEEL_TOO_WEAK)
+            } else {
+                None
+            };
             sites.push(RefinerySite {
                 site,
                 position: at,
                 estimate: best,
+                reason,
             });
         }
         sites.sort_by(|a, b| match (&a.estimate, &b.estimate) {

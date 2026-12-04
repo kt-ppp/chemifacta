@@ -2922,6 +2922,7 @@ mod tests {
             wet_copper: None,
             lead_reverberatory: None,
             lead_blast: None,
+            copper_smelter: None,
             ammonium_sulfate: None,
             soap: None,
             power: None,
@@ -3156,6 +3157,7 @@ mod tests {
                 wet_copper: None,
                 lead_reverberatory: None,
                 lead_blast: None,
+                copper_smelter: None,
                 ammonium_sulfate: None,
                 soap: Some(SoapRecord {
                     fuel: KilnFuel::Wood,
@@ -3207,6 +3209,7 @@ mod tests {
             wet_copper: None,
             lead_reverberatory: None,
             lead_blast: None,
+            copper_smelter: None,
             ammonium_sulfate: None,
             has_scrubber: false,
             soapworks: None,

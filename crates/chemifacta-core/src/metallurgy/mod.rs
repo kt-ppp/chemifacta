@@ -11,6 +11,7 @@ pub mod assay;
 pub mod balance;
 pub mod blast_furnace;
 pub mod carbonization;
+pub mod copper_smelter;
 pub mod copper_sulfide;
 pub mod equilibrium;
 pub mod lead;
