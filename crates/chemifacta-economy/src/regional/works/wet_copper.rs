@@ -21,8 +21,12 @@ use chemifacta_core::{
         IronForm, Sp, WetTank, lots as cw_lots,
         species::{ORE_GROUND, QUARTZ_RECORD},
     },
-    metallurgy::{lot::Component, thermo::Species},
+    metallurgy::{
+        lot::{Component, species_molar_mass_formula},
+        thermo::Species,
+    },
 };
+use chemifacta_environment::{Chemical, Micrograms, Phase, Stock};
 
 /// The wet works' provisional settings (data/economy/works.toml
 /// `[wet_copper]`): all [provisional], none set from a profit target.
@@ -150,6 +154,209 @@ fn tank_acid(acid: &Lot) -> Result<Lot> {
     Ok(Lot::new(&acid.material, &acid.origin, components))
 }
 
+/// What a day needs for `cu_mol` of copper in the ore: the sulfuric acid, kg of
+/// H2SO4 (atacamite + 3 H+ -> 2 Cu2+ + Cl- + 3 H2O: 0.75 mol per mol Cu), and the
+/// iron, kg of Fe (Cu2+ + Fe -> Cu + Fe2+: 1 mol per mol Cu), each with the
+/// works' excess.
+fn reagents_kg(cu_mol: f64, w: &WetCopperSettings, e: &ElementTable) -> Result<(f64, f64)> {
+    let acid = 0.75 * cu_mol * Sp::SulfuricAcid.kg_per_mol(e).map_err(error)? * w.acid_excess;
+    let iron = cu_mol * Sp::Fe.kg_per_mol(e).map_err(error)? * w.iron_excess;
+    Ok((acid, iron))
+}
+
+/// What one day's chemistry made from the ore, the acid and the pig iron it was
+/// given (accounts are the caller's).
+struct DayChemistry {
+    /// River water used.
+    water: Lot,
+    /// Leach residue (quartz gangue, unleached ore, the liquor it keeps).
+    residue: Lot,
+    /// Cement copper: the cake, with the pig iron's other components.
+    cement: Lot,
+    /// Spent liquor.
+    liquor: Lot,
+    /// Hydrogen of the cementation tank, mol.
+    hydrogen_mol: f64,
+}
+
+/// The day: leach the ore in the acid and river water, take the residue off,
+/// cement the pregnant liquor on the pig iron's iron. The pig iron's other
+/// components pass into the cement copper.
+fn day_chemistry(
+    w: &WetCopperSettings,
+    ore: &Lot,
+    acid_lot: &Lot,
+    pig: &Lot,
+    e: &ElementTable,
+) -> Result<DayChemistry> {
+    let fe_kg = element_kg(pig, "Fe", e)?;
+    let iron = cw_lots::scrap_iron(IronForm::Lump, fe_kg, e).map_err(error)?;
+    // The pig iron's other components pass the tank.
+    let pig_rest = Lot::new(
+        &pig.material,
+        &pig.origin,
+        pig.components
+            .iter()
+            .filter(|c| {
+                !matches!(
+                    c,
+                    Component::Phase {
+                        species: Species::Iron,
+                        ..
+                    }
+                )
+            })
+            .cloned()
+            .collect(),
+    );
+    let ore_kg = lot_kg(ore)?;
+    let water = cw_lots::water(w.water_kg_per_kg_ore * ore_kg, e).map_err(error)?;
+    // 1. Leach the ore in the tank with the acid and the river water; the
+    //    residue (quartz gangue, unleached atacamite) is taken off to land.
+    let ore_tank = tank_ore(ore)?;
+    let acid_tank = tank_acid(acid_lot)?;
+    let leach_kg = [&ore_tank, &acid_tank, &water]
+        .into_iter()
+        .map(|l| l.mass_kg(e).map_err(error))
+        .sum::<Result<f64>>()?;
+    let mut leach = WetTank::with_limit(
+        std::slice::from_ref(&ore_tank),
+        &[acid_tank, water.clone()],
+        w.temperature_k,
+        e,
+        leach_kg * 1.000_001 + 1e-9,
+    )
+    .map_err(error)?;
+    leach
+        .run(86_400.0, w.temperature_k, false, e)
+        .map_err(error)?;
+    let pregnant = leach.separate(false, e).map_err(error)?;
+    // 2. Cement the copper of the pregnant liquor on the iron.
+    let iron_kg_lot = lot_kg(&iron)?;
+    let pls_kg = lot_kg(&pregnant.liquor)?;
+    let mut cement_tank = WetTank::with_limit(
+        std::slice::from_ref(&iron),
+        std::slice::from_ref(&pregnant.liquor),
+        w.temperature_k,
+        e,
+        (iron_kg_lot + pls_kg) * 1.000_001 + 1e-9,
+    )
+    .map_err(error)?;
+    let report = cement_tank
+        .run(86_400.0, w.temperature_k, false, e)
+        .map_err(error)?;
+    let sep = cement_tank.separate(false, e).map_err(error)?;
+    let cement = Lot::new(
+        &sep.solids.material,
+        &sep.solids.origin,
+        sep.solids
+            .components
+            .iter()
+            .chain(pig_rest.components.iter())
+            .cloned()
+            .collect(),
+    );
+    Ok(DayChemistry {
+        water,
+        residue: pregnant.solids,
+        cement,
+        liquor: sep.liquor,
+        hydrogen_mol: report.hydrogen_mol,
+    })
+}
+
+/// What a day of the wet works makes of an ore of a copper grade, per kg of the
+/// copper in the ore (the location comparison's reference day).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct WetCopperReference {
+    /// Copper in the cement copper / copper in the ore.
+    pub recovery: f64,
+    /// Copper share of the cement copper cake (by mass, wet).
+    pub copper_share: f64,
+    /// Sulfuric acid, kg of H2SO4 per kg of copper in the ore.
+    pub acid_kg_per_kg_cu: f64,
+    /// Pig iron, kg per kg of copper in the ore.
+    pub pig_iron_kg_per_kg_cu: f64,
+}
+
+/// The works' day on 10 kg of an ore of copper grade `cu_grade` (copper by
+/// mass; the rest quartz), with the chamber acid as 75 % H2SO4 and a pig iron
+/// of 96 % iron and 4 % carbon [簡略化: the day's reference, as the economy
+/// test's]: the recovery and the cake's copper share depend on the grade
+/// (the liquor is dilute for a poor ore while the iron's surface scales with
+/// the copper), so the location comparison runs the day at the deposit's grade.
+pub fn wet_copper_reference(cu_grade: f64) -> Result<WetCopperReference> {
+    wet_copper_reference_with(&WorksSettings::bundled()?.wet_copper, cu_grade)
+}
+
+fn wet_copper_reference_with(w: &WetCopperSettings, cu_grade: f64) -> Result<WetCopperReference> {
+    let e = elements()?;
+    let atacamite_kg_per_kg_cu = species_molar_mass_formula("Cu2Cl(OH)3", e).map_err(error)?
+        / (2.0 * Sp::Cu.kg_per_mol(e).map_err(error)?);
+    let atacamite_share = cu_grade * atacamite_kg_per_kg_cu;
+    if !(cu_grade.is_finite() && cu_grade > 0.0 && atacamite_share <= 1.0) {
+        return Err(error("ore grade of the wet copper reference day"));
+    }
+    let ore_kg = 10.0;
+    let cu_kg = ore_kg * cu_grade;
+    let cu_mol = cu_kg / Sp::Cu.kg_per_mol(e).map_err(error)?;
+    let ore = Lot::new(
+        ORE_ATACAMITE,
+        "reference-day",
+        vec![
+            Component::Chemical {
+                record: "substance.atacamite".into(),
+                formula: "Cu2Cl(OH)3".into(),
+                phase: "s".into(),
+                mol: ore_kg * atacamite_share
+                    / species_molar_mass_formula("Cu2Cl(OH)3", e).map_err(error)?,
+            },
+            Component::Phase {
+                species: Species::Quartz,
+                mol: ore_kg * (1.0 - atacamite_share)
+                    / species_molar_mass_formula("SiO2", e).map_err(error)?,
+            },
+        ],
+    );
+    let (acid_kg, fe_kg) = reagents_kg(cu_mol, w, e)?;
+    let acid_stock = Stock::new([
+        (
+            Chemical::new("H2SO4", Phase::Liquid)?,
+            Micrograms((acid_kg * 1e9).round() as u128),
+        ),
+        (
+            Chemical::new("H2O", Phase::Liquid)?,
+            Micrograms((acid_kg / 3.0 * 1e9).round() as u128),
+        ),
+    ])
+    .map_err(error)?;
+    let acid_lot = acid_lot_from_stock(&acid_stock)?;
+    let fe_mol = fe_kg / Sp::Fe.kg_per_mol(e).map_err(error)?;
+    let pig = Lot::new(
+        "material.pig_iron",
+        "reference-day",
+        vec![
+            Component::Phase {
+                species: Species::Iron,
+                mol: fe_mol,
+            },
+            Component::Phase {
+                species: Species::Carbon,
+                mol: fe_mol * 0.04 / 0.96 * Sp::Fe.kg_per_mol(e).map_err(error)?
+                    / species_molar_mass_formula("C", e).map_err(error)?,
+            },
+        ],
+    );
+    let day = day_chemistry(w, &ore, &acid_lot, &pig, e)?;
+    let cu_cement = element_kg(&day.cement, "Cu", e)?;
+    Ok(WetCopperReference {
+        recovery: cu_cement / cu_kg,
+        copper_share: cu_cement / lot_kg(&day.cement)?,
+        acid_kg_per_kg_cu: acid_kg / cu_kg,
+        pig_iron_kg_per_kg_cu: lot_kg(&pig)? / cu_kg,
+    })
+}
+
 impl RegionalIndustry {
     /// Ore, pig iron and acid all held in the region (the day can start).
     pub(super) fn wet_copper_ready(&self) -> Result<std::result::Result<(), WorksReason>> {
@@ -188,12 +395,8 @@ impl RegionalIndustry {
         if cu_kg_ore <= 0.0 {
             return Ok(Err(WorksReason::NoOre));
         }
-        // Atacamite + 3 H+ -> 2 Cu2+ + Cl- + 3 H2O: 0.75 mol H2SO4 per mol Cu.
         let cu_mol = cu_kg_ore / Sp::Cu.kg_per_mol(e).map_err(error)?;
-        let h2so4_req_kg =
-            0.75 * cu_mol * Sp::SulfuricAcid.kg_per_mol(e).map_err(error)? * w.acid_excess;
-        // Cu2+ + Fe -> Cu + Fe2+: 1 mol Fe per mol Cu.
-        let fe_req_kg = cu_mol * Sp::Fe.kg_per_mol(e).map_err(error)? * w.iron_excess;
+        let (h2so4_req_kg, fe_req_kg) = reagents_kg(cu_mol, w, e)?;
         let fe_share = match self.works_store.get(PIG_IRON) {
             Some(pig) => element_kg(pig, "Fe", e)? / lot_kg(pig)?,
             None => return Ok(Err(WorksReason::NoPigIron)),
@@ -226,65 +429,16 @@ impl RegionalIndustry {
             .ok_or_else(|| error("wet copper pig iron"))?;
         let pig_kg = lot_kg(&pig)?;
         let fe_kg = element_kg(&pig, "Fe", e)?;
-        let iron = cw_lots::scrap_iron(IronForm::Lump, fe_kg, e).map_err(error)?;
-        // The pig iron's other components pass the tank.
-        let pig_rest = Lot::new(
-            &pig.material,
-            &pig.origin,
-            pig.components
-                .iter()
-                .filter(|c| {
-                    !matches!(
-                        c,
-                        Component::Phase {
-                            species: Species::Iron,
-                            ..
-                        }
-                    )
-                })
-                .cloned()
-                .collect(),
-        );
         let ore_kg = lot_kg(&ore_taken)?;
-        let water = cw_lots::water(w.water_kg_per_kg_ore * ore_kg, e).map_err(error)?;
-        // 1. Leach the ore in the tank with the acid and the river water; the
-        //    residue (quartz gangue, unleached atacamite) is taken off to land.
-        let ore_tank = tank_ore(&ore_taken)?;
-        let acid_tank = tank_acid(&acid_lot)?;
-        let leach_kg = [&ore_tank, &acid_tank, &water]
-            .into_iter()
-            .map(|l| l.mass_kg(e).map_err(error))
-            .sum::<Result<f64>>()?;
-        let mut leach = WetTank::with_limit(
-            std::slice::from_ref(&ore_tank),
-            &[acid_tank, water.clone()],
-            w.temperature_k,
-            e,
-            leach_kg * 1.000_001 + 1e-9,
-        )
-        .map_err(error)?;
-        leach
-            .run(86_400.0, w.temperature_k, false, e)
-            .map_err(error)?;
-        let pregnant = leach.separate(false, e).map_err(error)?;
-        let residue = pregnant.solids;
+        let DayChemistry {
+            water,
+            residue,
+            cement,
+            liquor,
+            hydrogen_mol,
+        } = day_chemistry(w, &ore_taken, &acid_lot, &pig, e)?;
         let copper_to_tailings_kg = element_kg(&residue, "Cu", e)?;
         let tailings_kg = lot_kg(&residue)?;
-        // 2. Cement the copper of the pregnant liquor on the iron.
-        let iron_kg_lot = lot_kg(&iron)?;
-        let pls_kg = lot_kg(&pregnant.liquor)?;
-        let mut cement_tank = WetTank::with_limit(
-            std::slice::from_ref(&iron),
-            std::slice::from_ref(&pregnant.liquor),
-            w.temperature_k,
-            e,
-            (iron_kg_lot + pls_kg) * 1.000_001 + 1e-9,
-        )
-        .map_err(error)?;
-        let report = cement_tank
-            .run(86_400.0, w.temperature_k, false, e)
-            .map_err(error)?;
-        let sep = cement_tank.separate(false, e).map_err(error)?;
 
         // Accounts: what left the warehouse for the day enters the works'
         // account (the store's pig iron was already held there); the water
@@ -292,21 +446,11 @@ impl RegionalIndustry {
         self.works_account.inputs.add_lot(&ore_taken)?;
         self.works_account.inputs.add_lot(&acid_lot)?;
         self.works_account.inputs.add_lot(&water)?;
-        let cement = Lot::new(
-            &sep.solids.material,
-            &sep.solids.origin,
-            sep.solids
-                .components
-                .iter()
-                .chain(pig_rest.components.iter())
-                .cloned()
-                .collect(),
-        );
         let cement_kg = lot_kg(&cement)?;
         let copper_in_cement_kg = element_kg(&cement, "Cu", e)?;
-        let liquor_kg = lot_kg(&sep.liquor)?;
-        let copper_to_river_kg = element_kg(&sep.liquor, "Cu", e)?;
-        let liquor_stock = chemical_stock(&sep.liquor)?;
+        let liquor_kg = lot_kg(&liquor)?;
+        let copper_to_river_kg = element_kg(&liquor, "Cu", e)?;
+        let liquor_stock = chemical_stock(&liquor)?;
         self.works_account.emitted.add_stock(&liquor_stock)?;
         self.works_pending.push(PendingRelease {
             works: works.id,
@@ -314,11 +458,11 @@ impl RegionalIndustry {
             position: works.position,
             stock: liquor_stock,
         });
-        let h2_kg = report.hydrogen_mol * 2.016e-3;
+        let h2_kg = hydrogen_mol * 2.016e-3;
         self.emit_flue(
             works,
             "wet-copper-hydrogen",
-            kilns::gas_list(&BTreeMap::from([("H2".to_string(), report.hydrogen_mol)]))?,
+            kilns::gas_list(&BTreeMap::from([("H2".to_string(), hydrogen_mol)]))?,
             day,
             emissions,
         )?;
@@ -367,6 +511,20 @@ impl RegionalIndustry {
         }
         self.works_account.sold.add_lot(&lot)?;
         Ok(lot)
+    }
+
+    /// The copper share (by mass, retained liquor and the pig iron's carbon
+    /// included) of the cement copper the warehouse holds; 0 when it holds none.
+    /// The refiner pays for the copper in the lot (`copper_market`).
+    pub fn cement_copper_fraction(&self) -> Result<f64> {
+        let Some(lot) = self.works_store.get(CEMENT_COPPER) else {
+            return Ok(0.0);
+        };
+        let mass = lot_kg(lot)?;
+        if mass <= 0.0 {
+            return Ok(0.0);
+        }
+        Ok(element_kg(lot, "Cu", elements()?)? / mass)
     }
 
     /// Freight of the whole warehouse cement copper to the city (the sale

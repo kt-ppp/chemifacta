@@ -2510,8 +2510,8 @@ impl World {
         })
     }
     /// MET2a-2: sell region `number`'s warehouse cement copper to the outside
-    /// refiner, up to the refiner's daily cap; the freight is charged on the
-    /// share sold of the warehouse's cement copper.
+    /// refiner, up to the refiner's daily cap, paid for the copper the lot holds;
+    /// the freight is charged on the share sold of the warehouse's cement copper.
     pub fn sell_cement_copper(
         &mut self,
         number: RegionNumber,
@@ -2521,13 +2521,15 @@ impl World {
             let item = chemifacta_economy::regional::works::CEMENT_COPPER;
             let held = industry.works_item_kg(item)?;
             let sell = kg.min(held).min(economy.cement_copper_room_kg()?);
+            // The refiner pays for the copper the warehouse's cake holds.
+            let fraction = industry.cement_copper_fraction()?;
             let freight_all = industry.cement_copper_sale_freight(region)?;
             let freight = if held > 0.0 {
                 (freight_all as f64 * sell / held).round() as u64
             } else {
                 0
             };
-            let sale = economy.sell_cement_copper_in(sell, 0)?;
+            let sale = economy.sell_cement_copper_in(sell, fraction, 0)?;
             if freight > 0 {
                 economy.expense_in(
                     LedgerCategory::Transport,

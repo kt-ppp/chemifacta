@@ -153,6 +153,27 @@ fn wet_day_then_sell(sell_kg: f64) -> (String, f64, f64, u64) {
         wet.copper_in_ore_kg
     );
     assert!(wet.tailings_kg > 0.0);
+    // The day's reagents are the stoichiometry with the works' 20 % excess
+    // (data/economy/works.toml): 0.75 mol H2SO4 and 1 mol Fe per mol Cu.
+    let cu_mol = wet.copper_in_ore_kg / 0.063546;
+    assert!(
+        (wet.h2so4_kg - 1.2 * 0.75 * cu_mol * 0.098079).abs() < 1e-3 * wet.h2so4_kg,
+        "acid {} for {} kg Cu",
+        wet.h2so4_kg,
+        wet.copper_in_ore_kg
+    );
+    assert!(
+        (wet.iron_kg - 1.2 * cu_mol * 0.055845).abs() < 1e-3 * wet.iron_kg,
+        "iron {} for {} kg Cu",
+        wet.iron_kg,
+        wet.copper_in_ore_kg
+    );
+    // The location comparison (planet `copper_site`) takes its recovery and the
+    // cake's copper share from this reference day; they must stay what it holds.
+    let recovery = wet.copper_in_cement_kg / wet.copper_in_ore_kg;
+    let share = wet.copper_in_cement_kg / wet.cement_kg;
+    assert!((recovery - 0.82608).abs() < 1e-4, "recovery {recovery}");
+    assert!((share - 0.49753).abs() < 1e-4, "copper share {share}");
     let held = runtime.works_item_kg(CEMENT_COPPER).unwrap();
     assert!(held > 0.0, "cement copper held {held}");
     let funds_before = economy.funds();
@@ -160,7 +181,8 @@ fn wet_day_then_sell(sell_kg: f64) -> (String, f64, f64, u64) {
     let mut left = held;
     if sell_kg > 0.0 {
         let _ = runtime.take_cement_copper_for_sale(sell_kg).unwrap();
-        let sale = economy.sell_cement_copper_in(sell_kg, 0).unwrap();
+        let fraction = runtime.cement_copper_fraction().unwrap();
+        let sale = economy.sell_cement_copper_in(sell_kg, fraction, 0).unwrap();
         paid = sale.quote.amount;
         left = runtime.works_item_kg(CEMENT_COPPER).unwrap();
         assert!((held - sell_kg - left).abs() < 1e-9 * held, "{held} {left}");
@@ -176,8 +198,11 @@ fn the_warehouse_copper_sold_to_the_refiner_leaves_and_is_paid() {
     let (_, held, left, paid) = wet_day_then_sell(0.5);
     assert!(held > 0.5, "{held}");
     assert!(left > 0.0 && left < held);
-    // 34 silver/kg at the middle of the first 0.5 kg: 34 (1 - 0.5*0.25/1000) * 0.5.
-    assert!(paid > 0 && paid <= 17, "{paid}");
+    // The refiner pays for the copper the cake holds: 34 silver/kg at a copper share
+    // of 0.75, in proportion, at the middle of the first 0.5 kg (q = 0.25).
+    let share = 0.49753;
+    let expected: f64 = 34.0 * share / 0.75 * (1.0 - 0.5 * 0.25 / 1000.0) * 0.5;
+    assert_eq!(paid, expected.floor() as u64, "{paid} vs {expected}");
 }
 
 #[test]

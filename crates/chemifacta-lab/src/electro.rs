@@ -85,6 +85,8 @@ pub enum ElectroCellSlot {
     Refining(Box<RefiningCell>),
     /// MET2a: the wet copper tank.
     WetCopper(Box<chemifacta_core::copper_wet::WetTank>),
+    /// MET2b: the copper fire-refining hearth.
+    CopperFire(Box<chemifacta_core::copper_fire::FireHearth>),
 }
 
 impl ElectroCellSlot {
@@ -96,6 +98,7 @@ impl ElectroCellSlot {
             Self::Diaphragm(c) => return c.element_mol(elements),
             Self::Refining(c) => return c.element_mol(elements),
             Self::WetCopper(c) => return c.element_mol(elements),
+            Self::CopperFire(c) => return Ok(c.element_mol()),
         };
         for lot in lots {
             for (k, v) in lot.element_mol(elements)? {
@@ -117,6 +120,7 @@ impl ElectroCellSlot {
             Self::Diaphragm(c) => c.charge(elements),
             Self::Refining(c) => c.charge(elements),
             Self::WetCopper(c) => c.charge(elements),
+            Self::CopperFire(_) => Ok(0.0),
         }
     }
 
@@ -136,6 +140,7 @@ impl ElectroCellSlot {
             Self::Diaphragm(c) => c.validate(elements)?,
             Self::Refining(c) => c.validate(elements)?,
             Self::WetCopper(c) => c.validate(elements)?,
+            Self::CopperFire(c) => c.validate(elements)?,
         }
         Ok(())
     }
@@ -161,6 +166,8 @@ pub enum ElectroObservation {
     WetCopperTank(chemifacta_core::copper_wet::WetTankView),
     WetCopperLot(chemifacta_core::copper_wet::WetLotView),
     WetCopperEvent(crate::copper_wet::WetCopperEvent),
+    /// MET2b: the fire-refining hearth.
+    CopperFireHearth(chemifacta_core::copper_fire::HearthView),
 }
 
 /// Backend evaluation truth (redacted from `StepResult::player_view`).
@@ -226,6 +233,8 @@ pub enum ElectroEvaluation {
     CopperRefining(Box<crate::copper_refining::RefiningEvaluation>),
     /// MET2a wet copper tank and its analyses.
     WetCopper(Box<crate::copper_wet::WetCopperEvaluation>),
+    /// MET2b copper fire-refining hearth and its analyses.
+    CopperFire(Box<crate::copper_fire::CopperFireEvaluation>),
 }
 
 impl ElectroEvaluation {
@@ -242,6 +251,7 @@ impl ElectroEvaluation {
             Self::ChlorAlkali(e) => e.atmosphere_exchange(),
             Self::CopperRefining(e) => e.atmosphere_exchange(),
             Self::WetCopper(e) => e.atmosphere_exchange(),
+            Self::CopperFire(e) => e.atmosphere_exchange(),
             _ => BTreeMap::new(),
         }
     }
@@ -481,7 +491,8 @@ fn remove_and_build_bank(
                 ElectroCellSlot::Electrolysis(_)
                 | ElectroCellSlot::Diaphragm(_)
                 | ElectroCellSlot::Refining(_)
-                | ElectroCellSlot::WetCopper(_) => {
+                | ElectroCellSlot::WetCopper(_)
+                | ElectroCellSlot::CopperFire(_) => {
                     return Err(LabError::Invalid(format!(
                         "cell {id} is an electrolysis cell, not a Daniell battery cell"
                     )));
@@ -859,7 +870,8 @@ impl Lab {
             ElectroCellSlot::Daniell(_)
             | ElectroCellSlot::Diaphragm(_)
             | ElectroCellSlot::Refining(_)
-            | ElectroCellSlot::WetCopper(_) => {
+            | ElectroCellSlot::WetCopper(_)
+            | ElectroCellSlot::CopperFire(_) => {
                 return Err(LabError::Invalid(
                     "target electrolysis container must be an electrolysis cell".into(),
                 ));
@@ -961,7 +973,8 @@ impl Lab {
             ElectroCellSlot::Daniell(_)
             | ElectroCellSlot::Diaphragm(_)
             | ElectroCellSlot::Refining(_)
-            | ElectroCellSlot::WetCopper(_) => {
+            | ElectroCellSlot::WetCopper(_)
+            | ElectroCellSlot::CopperFire(_) => {
                 return Err(LabError::Invalid(
                     "target electrolysis container must be an electrolysis cell".into(),
                 ));
@@ -1072,9 +1085,9 @@ impl Lab {
                     ElectrodeSide::Cathode => cathode,
                 }
             }
-            ElectroCellSlot::WetCopper(_) => {
+            ElectroCellSlot::WetCopper(_) | ElectroCellSlot::CopperFire(_) => {
                 return Err(LabError::Invalid(
-                    "a wet copper tank has no electrodes to weigh".into(),
+                    "a copper furnace or tank has no electrodes to weigh".into(),
                 ));
             }
         };
@@ -1209,6 +1222,11 @@ impl Lab {
                     "a wet copper tank is emptied with SeparateWetCopperTank".into(),
                 ));
             }
+            ElectroCellSlot::CopperFire(_) => {
+                return Err(LabError::Invalid(
+                    "a fire-refining hearth is emptied by skimming and casting".into(),
+                ));
+            }
             ElectroCellSlot::Refining(c) => {
                 let slime_out = catholyte_out.ok_or_else(|| {
                     LabError::Invalid(
@@ -1258,6 +1276,9 @@ impl Lab {
                 }
                 ElectroCellSlot::WetCopper(c) => ElectroObservation::WetCopperTank(
                     chemifacta_core::copper_wet::view::view_tank(c, elements).map_err(core)?,
+                ),
+                ElectroCellSlot::CopperFire(c) => ElectroObservation::CopperFireHearth(
+                    chemifacta_core::copper_fire::view::view_hearth(c, elements).map_err(core)?,
                 ),
                 ElectroCellSlot::Refining(c) => ElectroObservation::RefiningCell(
                     chemifacta_core::electro::copper_refining::view::view_cell(c, elements)

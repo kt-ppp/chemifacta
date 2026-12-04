@@ -10,6 +10,7 @@ mod chemistry;
 pub mod chlor_alkali;
 pub mod coal_gas;
 pub mod coke_oven;
+pub mod copper_fire;
 pub mod copper_refining;
 pub mod copper_wet;
 pub mod dyeing;
@@ -133,6 +134,8 @@ pub struct Lab {
     copper_refining_mode: bool,
     /// MET2a wet copper tank and its analyses (on the electrochemistry bench).
     copper_wet_mode: bool,
+    /// MET2b copper fire-refining hearth (the wet copper bench's too).
+    copper_fire_mode: bool,
     /// HP1b high-pressure gas and ammonia synthesis bench.
     high_pressure_mode: bool,
     /// HP1f coal synthesis gas (the high-pressure bench's operations too).
@@ -231,6 +234,7 @@ impl Lab {
             chlor_alkali_mode: false,
             copper_refining_mode: false,
             copper_wet_mode: false,
+            copper_fire_mode: false,
             high_pressure_mode: false,
             coal_gas_mode: false,
             air_mode: false,
@@ -587,6 +591,13 @@ impl Lab {
             .manifest
             .models
             .iter()
+            .any(|x| x == copper_fire::MODEL_TAG)
+        {
+            Self::new_copper_fire(record.initial.clone(), record.seed)?
+        } else if record
+            .manifest
+            .models
+            .iter()
             .any(|x| x == copper_wet::MODEL_TAG)
         {
             Self::new_copper_wet(record.initial.clone(), record.seed)?
@@ -743,6 +754,13 @@ impl Lab {
             .any(|x| x == copper_refining::MODEL_TAG)
         {
             Self::new_copper_refining(record.initial.clone(), record.seed)?
+        } else if record
+            .manifest
+            .models
+            .iter()
+            .any(|x| x == copper_fire::MODEL_TAG)
+        {
+            Self::new_copper_fire(record.initial.clone(), record.seed)?
         } else if record
             .manifest
             .models
@@ -2131,6 +2149,34 @@ impl Lab {
             }
             Operation::AssayWetCopperSolid { lot, sample_kg } => {
                 self.assay_wet_copper_solid_op(b, lot, *sample_kg, r, rng)?
+            }
+            Operation::ChargeCopperHearth {
+                hearth,
+                stocks,
+                temperature_k,
+            } => self.charge_copper_hearth_op(b, hearth, stocks, *temperature_k, r, rng)?,
+            Operation::AddToCopperHearth { hearth, stock, kg } => {
+                self.add_to_copper_hearth_op(b, hearth, stock, *kg, r, rng)?
+            }
+            Operation::BlowCopperHearth {
+                hearth,
+                duration_s,
+                air,
+            } => self.blow_copper_hearth_op(b, hearth, *duration_s, *air, r, rng)?,
+            Operation::PoleCopperHearth { hearth, stock, kg } => {
+                self.pole_copper_hearth_op(b, hearth, stock, *kg, r, rng)?
+            }
+            Operation::SkimCopperHearth { hearth, slag_into } => {
+                self.skim_copper_hearth_op(b, hearth, slag_into, r, rng)?
+            }
+            Operation::SampleCopperHearth { hearth, into, kg } => {
+                self.sample_copper_hearth_op(b, hearth, into, *kg, r, rng)?
+            }
+            Operation::CastCopperAnode { hearth, anode_into } => {
+                self.cast_copper_anode_op(b, hearth, anode_into, r, rng)?
+            }
+            Operation::AssayCopperSample { lot, sample_kg } => {
+                self.assay_copper_sample_op(b, lot, *sample_kg, r, rng)?
             }
             Operation::HpWashGas { .. }
             | Operation::HpDeoxidizeGas { .. }

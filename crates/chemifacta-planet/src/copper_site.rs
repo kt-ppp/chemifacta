@@ -8,14 +8,21 @@
 //! iron market price plus the road freight from the city, and the works'
 //! wages, upkeep, capital and power per day.
 //!
-//! Simplifications (MET2.md §12): ore is taken from the shown region only;
-//! water, the spent liquor and the tailings cost nothing; the recovery, the
-//! purity, and the acid and iron per kg of copper are the reference day's
-//! values.
+//! The works' day is run at each deposit's grade (`wet_copper_reference`): the
+//! recovery of copper and the copper share of the cake depend on the grade (a
+//! poor ore makes a dilute liquor while the iron's surface scales with the
+//! copper), so a fixed reference day would be wrong for the surveyed ores.
+//!
+//! Simplifications (MET2.md §13): ore is taken from the shown region only;
+//! water, the spent liquor and the tailings cost nothing; the day is run on a
+//! reference acid (75 % H2SO4) and pig iron (96 % iron); the acid and iron per
+//! kg of copper are the works' own (stoichiometry with the works' excess).
 use std::collections::BTreeMap;
 
 use chemifacta_core::metallurgy::lot::species_molar_mass_formula;
-use chemifacta_economy::regional::works::{self, WorksKind, WorksSettings};
+use chemifacta_economy::regional::works::{
+    self, WetCopperReference, WorksKind, wet_copper_reference,
+};
 use chemifacta_logistics::NodeId;
 use chemifacta_world::{DepositId, Position, Substance};
 
@@ -24,12 +31,6 @@ use crate::{RegionNumber, Result, World};
 
 /// The comparison's plant size: ore a day (the build form's default) [暫定].
 pub const COPPER_ORE_GRAMS_PER_DAY: u64 = 10_000_000;
-/// Copper in the cement copper / copper in the ore, the reference day's
-/// (1.2289 / 1.4878) [推算].
-pub const RECOVERY: f64 = 0.82608;
-/// Copper share of the cement copper, the reference day's (1.2289 / 2.4699)
-/// [推算].
-pub const CEMENT_CU_PURITY: f64 = 0.49753;
 /// The note printed with the comparison: a text key; the coordinator's
 /// wording is in `game/text/ja.csv`.
 pub const NOTE: &str = "location_study.wet_copper.note";
@@ -50,7 +51,13 @@ pub struct CopperEstimate {
     pub costs: BTreeMap<String, f64>,
     pub ore_kg_per_t: f64,
     pub acid_kg_per_t: f64,
+    /// Pig iron (the iron bought), kg per tonne of cement copper.
     pub iron_kg_per_t: f64,
+    /// Copper in the cement copper / copper in the ore, the works' day at this
+    /// deposit's grade.
+    pub recovery: f64,
+    /// Copper share of the cement copper cake (by mass), the same day.
+    pub copper_share: f64,
     pub cement_t_per_day: f64,
     pub source: CopperSource,
 }
@@ -75,8 +82,6 @@ pub struct CopperComparison {
 impl World {
     /// MET2a-2: the wet copper location comparison of region `number`.
     pub fn compare_copper_sites(&self, number: RegionNumber) -> Result<CopperComparison> {
-        let settings = WorksSettings::bundled().map_err(invalid)?;
-        let wet = &settings.wet_copper;
         let shown = self.region(number)?;
         let region = shown.region();
         let economy = self.economy();
@@ -94,14 +99,28 @@ impl World {
         let e = elements()?;
         let mass = |formula: &str| species_molar_mass_formula(formula, e).map_err(invalid);
         let cu = mass("Cu")?;
-        let fe = mass("Fe")?;
         let atacamite = mass("Cu2Cl(OH)3")?;
-        let h2so4 = mass("H2SO4")?;
-        // Per kg of copper in the ore: 0.75 mol H2SO4 per mol Cu and 1 mol Fe
-        // per mol Cu, each with the works' excess.
         let cu_per_atacamite = 2.0 * cu / atacamite;
-        let acid_per_kg_cu = 0.75 * h2so4 / cu * wet.acid_excess;
-        let iron_per_kg_cu = fe / cu * wet.iron_excess;
+        // The works' day at each deposit's grade (once per deposit): the
+        // recovery, the cake's copper share, and the acid and pig iron per kg
+        // of copper in the ore.
+        let references: Vec<Option<WetCopperReference>> = deposits
+            .iter()
+            .map(|(_, ppm, _)| {
+                if unestimated {
+                    return Ok(None);
+                }
+                let grade = *ppm as f64 / 1e6 * cu_per_atacamite;
+                if !grade.is_finite() || grade <= 0.0 {
+                    return Ok(None);
+                }
+                let reference = wet_copper_reference(grade).map_err(invalid)?;
+                // A deposit the works recovers (almost) no copper from has no cement
+                // copper to price.
+                Ok((reference.recovery > 1e-3 && reference.copper_share > 1e-3)
+                    .then_some(reference))
+            })
+            .collect::<Result<_>>()?;
         let ore_day_kg = COPPER_ORE_GRAMS_PER_DAY as f64 / 1000.0;
         let day_cost = works::works_day_cost(
             economy,
@@ -128,8 +147,14 @@ impl World {
                     let Some((ore_road, _)) = ore_freight[di][ci] else {
                         continue;
                     };
+                    let Some(reference) = references[di] else {
+                        continue;
+                    };
                     let grade = *ppm as f64 / 1e6 * cu_per_atacamite;
-                    let cement_per_kg_ore = RECOVERY * grade / CEMENT_CU_PURITY;
+                    let (recovery, copper_share) = (reference.recovery, reference.copper_share);
+                    let acid_per_kg_cu = reference.acid_kg_per_kg_cu;
+                    let iron_per_kg_cu = reference.pig_iron_kg_per_kg_cu;
+                    let cement_per_kg_ore = recovery * grade / copper_share;
                     let cement_t_per_day = cement_per_kg_ore * ore_day_kg / 1000.0;
                     let mine = shown
                         .industry()
@@ -137,7 +162,8 @@ impl World {
                         .map_err(invalid)?
                         .total()
                         / ore_day_kg;
-                    let cu_per_kg_cement = CEMENT_CU_PURITY / RECOVERY;
+                    // Copper in the ore for each kg of cement copper.
+                    let cu_per_kg_cement = copper_share / recovery;
                     let ore_kg_per_t = 1000.0 / cement_per_kg_ore;
                     let acid_kg_per_t = 1000.0 * cu_per_kg_cement * acid_per_kg_cu;
                     let iron_kg_per_t = 1000.0 * cu_per_kg_cement * iron_per_kg_cu;
@@ -169,6 +195,8 @@ impl World {
                         ore_kg_per_t,
                         acid_kg_per_t,
                         iron_kg_per_t,
+                        recovery,
+                        copper_share,
                         cement_t_per_day,
                         source: CopperSource {
                             region: number,

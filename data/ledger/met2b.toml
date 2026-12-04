@@ -1,0 +1,51 @@
+# MET2b-1 ledger records (2026-12-04): the copper fire-refining hearth. Materials only: the hearth's
+# slag is an elemental analysis (a melt of oxides), not a single compound.
+schema_version = 1
+
+[[records]]
+id = "material.copper_fire_slag"
+name = "copper fire-refining slag"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "The skimmed slag of a fire-refining hearth: oxides of iron, lead, nickel, arsenic, antimony and silicon, phosphorus pentoxide and cuprous oxide, kept as an elemental analysis (MET2b-1)."
+components = ["substance.quartz", "substance.cuprite"]
+
+[[records]]
+id = "material.copper_fire_flux"
+name = "silica sand flux"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Silica sand thrown on the hearth to make a slag of the oxides (MET2b-1)."
+components = ["substance.quartz"]
+
+[[records]]
+id = "material.copper_pole_wood"
+name = "green wood pole"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "A wood pole pushed into the molten copper to take its oxygen away (poling), kept as an elemental analysis of carbon, hydrogen and oxygen (MET2b-1)."
+components = []
+
+[[records]]
+id = "material.copper_fire_cement_stock"
+name = "cement copper as charged"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Damp cement copper charged to a fire-refining hearth: copper, iron, quartz and water (MET2b-1 bench stock)."
+components = ["substance.copper", "substance.iron", "substance.quartz"]

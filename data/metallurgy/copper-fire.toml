@@ -1,0 +1,118 @@
+# MET2b-1: the copper fire-refining hearth (docs/process/MET2.md 14). Entries are marked
+#   [USGS B2131]  Robie & Hemingway (1995), USGS Bulletin 2131, the printed rows (MET1a
+#            decision 5: the pure phases come from this bulletin). NIST-JANAF is not used.
+#   [historical] read from Levy 1912 / Peters / Ulke 1903 (only a direction or a range).
+#   [provisional] a value chosen for the model, with the reason given; none is fitted to a
+#            historical number.
+schema_version = 1
+classification = "provisional"
+
+[validity]
+# Hearth temperature range, K: the two printed rows (1400 and 1500 K) are interpolated, never
+# extrapolated. Fire refining runs near 1473 K (1200 C) [historical, Levy 1912 IX, Peters].
+minimum_k = 1400.0
+maximum_k = 1500.0
+# One substep of a blow, s [provisional].
+max_substep_s = 120.0
+# Longest single blow or hold, s (a refining heat takes hours) [provisional].
+max_run_s = 28800.0
+# Largest charge the bench hearth holds, kg [provisional].
+max_charge_kg = 100.0
+
+[thermo]
+# Rows at 1400 and 1500 K, inside the printed ranges of the bulletin rows used here.
+# Formation enthalpy and Gibbs energy, kJ/mol, from the elements in their stable states at T.
+t_k = [1400.0, 1500.0]
+# [USGS B2131] Cuprite, Cu2O, cubic crystals 298.15 to 1509 K, printed p.189 (PDF p.195).
+cu2o_df_h_kj = [-191.0, -189.4]
+cu2o_df_g_kj = [-66.2, -57.4]
+# [USGS B2131] Ferrous oxide (fictive, stoichiometric FeO), crystals 298.15 to 1800 K,
+# printed p.191 (PDF p.197). The nonstoichiometric wustite Fe0.947O (p.190) is not used: the
+# model's slag oxide is the stoichiometric FeO. The crystal is taken as the pure-oxide
+# reference of the slag [simplification].
+feo_df_h_kj = [-273.3, -273.0]
+feo_df_g_kj = [-179.0, -172.3]
+# [USGS B2131] Copper, face-centred cubic to 1357.8 K and liquid above, printed p.85
+# (PDF p.91). H(T) - H(298.15 K) = T x printed (HT-H298)/T, which is 31.55 at 1400 K and
+# 31.63 at 1500 K. The melting enthalpy (13.14 kJ/mol) is included.
+cu_increment_kj = [44.17, 47.445]
+# PbO (litharge) has no printed row at 1400 K or 1500 K: the bulletin gives it to 1000 K only
+# (printed p.208, PDF p.214). It is not extrapolated: no heat of PbO is counted at the hearth
+# temperature (its amount is reported as unmodelled oxide).
+
+[exchange]
+# Gibbs energy of  M + nu Cu2O -> MOnu(slag) + 2 nu Cu  at the hearth, kJ per mol M. Fe is computed
+# from the bulletin rows above (FeO minus Cu2O, interpolated).
+# Pb [provisional, unconfirmed]: the bulletin's PbO (litharge, p.208) stops at 1000 K, so there is
+# no printed row at 1400 or 1500 K, and nothing is extrapolated or read from another table. The
+# value below is a chosen constant, independent of temperature; it is tested only for the order
+# the historical books give (iron first, then lead, then nickel). Its size is of the order of the
+# printed 1000 K difference of PbO and Cu2O (-119.0 - (-95.5) = -23.5 kJ/mol), which is a hint
+# for the magnitude and not a derivation of the value at the hearth.
+lead_dg_kj = -23.5
+# No bulletin row exists for NiO, As2O3 or Sb2O3 and no source was read for them, so these
+# three are [provisional] (unconfirmed): they set only the order the historical books give
+# (iron and lead go readily, antimony and arsenic less so, nickel hardly at all: Levy 1912 IX,
+# Ulke 1903 p.26, 148). Not temperature dependent.
+nickel_dg_kj = -10.0
+arsenic_dg_kj = -18.0
+antimony_dg_kj = -25.0
+
+[copper_oxygen]
+# Mole fraction of Cu2O in liquid copper at which it is saturated (activity 1). A round number
+# from the Cu-O phase diagram (about 0.9 mass % O near 1200 C), not read from a source here
+# [provisional]. Cu2O dissolved in the metal is taken as ideal below that (Henry's law).
+saturation_mole_fraction = 0.035
+
+[blow]
+# Oxygen that the bath takes from the blast, mol O2 per s per kg of bath [provisional]. A heat
+# of Levy 1912 IX and Ulke 1903 takes hours.
+absorbed_o2_mol_per_s_per_kg = 3.0e-5
+
+[volatility]
+# Share of the arsenic and antimony oxides in the slag that leaves as vapour of the trioxide,
+# per hour [provisional]. Only the direction is historical (the trioxides are volatile).
+arsenic_per_h = 0.30
+antimony_per_h = 0.10
+
+[poling]
+# Share of the oxygen demand of the reductant (carbon and hydrogen burning to CO2 and H2O, less
+# the oxygen it carries) that is taken from the bath rather than from the air [provisional].
+oxygen_share_from_bath = 0.4
+
+[bench]
+# Stocks of the bench, kg [provisional]. Cement copper: Cu within the 65-85 % of the EPA
+# TRD Vol.4 range (a range, not a fit), with the iron, quartz and water it brings.
+cement_copper_kg = 5.0
+cement_copper_cu = 0.78
+cement_copper_fe = 0.12
+cement_copper_quartz = 0.06
+cement_copper_water = 0.04
+blister_kg = 5.0
+flux_sand_kg = 2.0
+charcoal_kg = 1.0
+wood_pole_kg = 1.0
+# Green wood pole, dry mass fractions of C, H, O (cellulose-lignin; N and ash left out)
+# [provisional].
+wood_c = 0.50
+wood_h = 0.06
+wood_o = 0.44
+
+[assay]
+# Resolution and random half width of the analyses, mass fraction [provisional; wet methods].
+resolution = 1.0e-6
+half_width_major = 5.0e-4
+half_width_minor = 3.0e-5
+half_width_trace = 2.0e-6
+minimum_sample_kg = 0.001
+maximum_sample_kg = 0.05
+
+[timing]
+# RT1 durations of the bench operations, s [provisional; Levy 1912 IX describes hours].
+charge_s = 1800.0
+melt_s = 7200.0
+add_s = 600.0
+pole_s = 3600.0
+skim_s = 1800.0
+cast_s = 1800.0
+assay_s = 900.0

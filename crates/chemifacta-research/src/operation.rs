@@ -751,6 +751,45 @@ pub enum PlayerOperation {
         lot: String,
         sample_kg: f64,
     },
+    /// MET2b: the copper fire-refining hearth (SI units, as the laboratory
+    /// operations).
+    ChargeCopperHearth {
+        hearth: String,
+        stocks: Vec<(String, f64)>,
+        temperature_k: f64,
+    },
+    AddToCopperHearth {
+        hearth: String,
+        stock: String,
+        kg: f64,
+    },
+    BlowCopperHearth {
+        hearth: String,
+        duration_s: f64,
+        air: bool,
+    },
+    PoleCopperHearth {
+        hearth: String,
+        stock: String,
+        kg: f64,
+    },
+    SkimCopperHearth {
+        hearth: String,
+        slag_into: String,
+    },
+    SampleCopperHearth {
+        hearth: String,
+        into: String,
+        kg: f64,
+    },
+    CastCopperAnode {
+        hearth: String,
+        anode_into: String,
+    },
+    AssayCopperSample {
+        lot: String,
+        sample_kg: f64,
+    },
     /// HP1c: the high-pressure bench (as the laboratory operations).
     HpWashGas {
         gas: String,
@@ -2586,6 +2625,51 @@ impl From<&Operation> for PlayerOperation {
                 sample_kg: *sample_kg,
             },
             Operation::AssayWetCopperSolid { lot, sample_kg } => Self::AssayWetCopperSolid {
+                lot: lot.clone(),
+                sample_kg: *sample_kg,
+            },
+            Operation::ChargeCopperHearth {
+                hearth,
+                stocks,
+                temperature_k,
+            } => Self::ChargeCopperHearth {
+                hearth: hearth.clone(),
+                stocks: stocks.clone(),
+                temperature_k: *temperature_k,
+            },
+            Operation::AddToCopperHearth { hearth, stock, kg } => Self::AddToCopperHearth {
+                hearth: hearth.clone(),
+                stock: stock.clone(),
+                kg: *kg,
+            },
+            Operation::BlowCopperHearth {
+                hearth,
+                duration_s,
+                air,
+            } => Self::BlowCopperHearth {
+                hearth: hearth.clone(),
+                duration_s: *duration_s,
+                air: *air,
+            },
+            Operation::PoleCopperHearth { hearth, stock, kg } => Self::PoleCopperHearth {
+                hearth: hearth.clone(),
+                stock: stock.clone(),
+                kg: *kg,
+            },
+            Operation::SkimCopperHearth { hearth, slag_into } => Self::SkimCopperHearth {
+                hearth: hearth.clone(),
+                slag_into: slag_into.clone(),
+            },
+            Operation::SampleCopperHearth { hearth, into, kg } => Self::SampleCopperHearth {
+                hearth: hearth.clone(),
+                into: into.clone(),
+                kg: *kg,
+            },
+            Operation::CastCopperAnode { hearth, anode_into } => Self::CastCopperAnode {
+                hearth: hearth.clone(),
+                anode_into: anode_into.clone(),
+            },
+            Operation::AssayCopperSample { lot, sample_kg } => Self::AssayCopperSample {
                 lot: lot.clone(),
                 sample_kg: *sample_kg,
             },
@@ -4875,6 +4959,51 @@ impl PlayerOperation {
                 sample_kg: *sample_kg,
             },
             Self::AssayWetCopperSolid { lot, sample_kg } => Operation::AssayWetCopperSolid {
+                lot: lot.clone(),
+                sample_kg: *sample_kg,
+            },
+            Self::ChargeCopperHearth {
+                hearth,
+                stocks,
+                temperature_k,
+            } => Operation::ChargeCopperHearth {
+                hearth: hearth.clone(),
+                stocks: stocks.clone(),
+                temperature_k: *temperature_k,
+            },
+            Self::AddToCopperHearth { hearth, stock, kg } => Operation::AddToCopperHearth {
+                hearth: hearth.clone(),
+                stock: stock.clone(),
+                kg: *kg,
+            },
+            Self::BlowCopperHearth {
+                hearth,
+                duration_s,
+                air,
+            } => Operation::BlowCopperHearth {
+                hearth: hearth.clone(),
+                duration_s: *duration_s,
+                air: *air,
+            },
+            Self::PoleCopperHearth { hearth, stock, kg } => Operation::PoleCopperHearth {
+                hearth: hearth.clone(),
+                stock: stock.clone(),
+                kg: *kg,
+            },
+            Self::SkimCopperHearth { hearth, slag_into } => Operation::SkimCopperHearth {
+                hearth: hearth.clone(),
+                slag_into: slag_into.clone(),
+            },
+            Self::SampleCopperHearth { hearth, into, kg } => Operation::SampleCopperHearth {
+                hearth: hearth.clone(),
+                into: into.clone(),
+                kg: *kg,
+            },
+            Self::CastCopperAnode { hearth, anode_into } => Operation::CastCopperAnode {
+                hearth: hearth.clone(),
+                anode_into: anode_into.clone(),
+            },
+            Self::AssayCopperSample { lot, sample_kg } => Operation::AssayCopperSample {
                 lot: lot.clone(),
                 sample_kg: *sample_kg,
             },
