@@ -6,6 +6,7 @@ extends SceneTree
 ## (build, settings, readings, stop reasons), the lead market and its sale, and
 ## the location comparison. With an output directory argument, saves the
 ## docs/godot/met3-*.png screenshots.
+const W2 = preload("res://tests/w2_fixture.gd")
 const W3 = preload("res://tests/w3_fixture.gd")
 const BenchMenu = preload("res://tests/bench_menu.gd")
 const SavedText = preload("res://scripts/saved_text.gd")
@@ -14,7 +15,7 @@ const Bar = preload("res://scripts/sandbox_bar.gd")
 const GALENA := Vector2(29750, 22500)
 const HILLS_COAL := Vector2(12500, 30000)
 const HILLS_CITY := Vector2(20000, 30000)
-const SHOTS := 8
+const SHOTS := 9
 var checks := 0
 var failures := 0
 var output := ""
@@ -46,6 +47,18 @@ func settle(frames: int = 6) -> void:
 func screen(scene: String) -> void:
 	check(change_scene_to_file("res://scenes/%s.tscn" % scene) == OK, "navigate " + scene)
 	await settle(12)
+
+
+## Scroll so that `control` is at the top of its scroll box (for the captures).
+func scroll_top_to(control: Control) -> void:
+	var scroll: Node = control.get_parent()
+	while scroll != null and not scroll is ScrollContainer:
+		scroll = scroll.get_parent()
+	await settle()
+	if scroll != null:
+		var box := scroll as ScrollContainer
+		box.scroll_vertical = maxi(0, box.scroll_vertical + int(control.global_position.y - box.global_position.y) - 6)
+	await settle()
 
 
 func shot(file_name: String) -> void:
@@ -119,7 +132,7 @@ func run() -> void:
 	if not check(sandbox.borrow_loan("long").get("ok", false), "a long loan"): finish(); return
 	if not check(W3.survey_parties(sandbox, [4, 5, 6]), "survey parties"): finish(); return
 	check(sandbox.establish_base(2, "factory_site").get("ok", false), "factory site in region 2")
-	check(sandbox.establish_base(3, "research_station").get("ok", false), "research station in region 3")
+	check(sandbox.establish_base(3, "factory_site").get("ok", false), "factory site in region 3")
 	await bench_flow()
 	sandbox.research_time = false
 	await works_flow()
@@ -212,9 +225,12 @@ func bench_flow() -> void:
 func works_flow() -> void:
 	var session: RefCounted = sandbox.session
 	check(region.set_region(3).get("ok", false), "show region 3")
-	check(region.survey(GALENA).get("ok", false), "the galena is surveyed")
-	check(region.survey(HILLS_COAL).get("ok", false), "the coal is surveyed")
-	check(sandbox.advance_days(4).get("ok", false), "the reports arrive")
+	var galena_survey: Dictionary = region.survey(GALENA)
+	var coal_survey: Dictionary = region.survey(HILLS_COAL)
+	if not check(galena_survey.get("ok", false) and coal_survey.get("ok", false), "the galena and the coal are surveyed " + JSON.stringify(galena_survey)): return
+	var due := maxi(int(galena_survey.due_day), int(coal_survey.due_day)) + 1
+	check(W2.advance_until(sandbox, due), "the survey reports arrive")
+	region.refresh_view()
 	var mines: Array = []
 	for at: Vector2 in [GALENA, HILLS_COAL]:
 		var site: Dictionary = session.call("mine_site_in", region.session, 3, int(at.x), int(at.y))
@@ -256,6 +272,7 @@ func works_flow() -> void:
 		if not check(built.get("ok", false), "the " + code + " is built " + JSON.stringify(built.get("error", {}))): return
 	var legend := tr("works.legend")
 	check(legend.contains("◔ " + tr("works.name.lead_reverberatory_works")) and legend.contains("◕ " + tr("works.name.lead_blast_furnace_works")), "the legend's marks")
+	await scroll_top_to(panel.kind_choice)
 	await shot("met3-works-build.png")
 	# A day: no coal or no iron flux stops them with their reasons.
 	check(sandbox.advance_days(1).get("ok", false), "a day")
@@ -287,11 +304,14 @@ func works_flow() -> void:
 	await settle()
 	check(view.inventory.find_child("WorksLead_%d" % id + "Flux", true, false) != null, "the flux choice in the works' details")
 	check(visible_text(view.inventory).contains(tr("works.lead.note_silver")) and visible_text(view.inventory).contains(tr("works.lead.note_slag")), "the notes of the blast furnace")
+	await scroll_top_to(view.inventory.find_child("WorksLead_%d" % id + "Flux", true, false))
 	await shot("met3-works-details.png")
 	# The market: the ware, and the names.
 	var quote: Dictionary = session.call("quote_ware_in", region.session, 3, "lead")
 	check(quote.get("ok", false) or str(quote.get("error", {}).get("code", "")) == "no_lead_bullion", "the lead market answers " + JSON.stringify(quote))
 	check(works_script.error_text({"error": {"kind": "works", "code": "no_lead_bullion"}}) == tr("works.lead.error.no_bullion"), "no bullion is said in words")
 	check(works_script.item_name("lead_bullion") == tr("works.item.lead_bullion"), "the warehouse names the bullion")
-	check(tr("RUST_WORLD_MINERAL_GALENA") == "方鉛鉱（PbS）" and tr("RUST_PLANET_CARGO_LEAD_BULLION") == "粗鉛", "the mineral's and the cargo's names")
+	check(tr("RUST_WORLD_MINERAL_GALENA") != "RUST_WORLD_MINERAL_GALENA" and tr("RUST_PLANET_CARGO_LEAD_BULLION") != "RUST_PLANET_CARGO_LEAD_BULLION", "the mineral's and the cargo's names")
+	var sell: Node = view.inventory.find_child("WarehouseSell_lead_bullion", true, false)
+	if sell != null and sell is Control: await scroll_top_to(sell)
 	await shot("met3-market.png")

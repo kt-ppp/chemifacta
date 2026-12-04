@@ -34,4 +34,29 @@
 - 鉛鉱石の標準の台（台の方鉛鉱）は足していない。鉛の反射炉と分析は、調査した方鉛鉱の試料か倉庫の方鉛鉱で使う。
 
 ## 3. 検証
-RESULTS
+結果はすべてこの作業ツリーの最終の状態で確かめた（ディスクの一時停止あり）。
+
+| 確認 | 結果 |
+|---|---|
+| Godot `met3s`（新規。実験台の 5 項目の操作、研究ノート、工場の建設と運転、止まった理由、立地の比較、市場と販売、名前） | PASS（撮影つき 112 件、撮影なし 102 件） |
+| Godot `w3` | PASS 647 件（工場名の一覧と凡例の期待に、鉛の 2 種を足した） |
+| Godot `location`（M12UI） | PASS 806 件 |
+| Godot `sandbox-3` | PASS 1007 件 |
+| Godot `txt2`（凡例の印の字形と重なり。◔ ◕ は同梱フォントにあり、重ならない。印は 32 → 34） | PASS 290 件 |
+| Godot `txt3` | PASS 107 件 |
+| `python3 tools/check-ui-text.py` | 通った |
+| Rust：godot クレートの単体試験 `met3s_lead_and_silver_steps_readings_and_refusals`（分析の前に成分が出ない、拒否、読み） | 通った |
+| Rust：lab の `met3a_lead`・`met3b_silver`・`metallurgy` | 14 件通った |
+| `cargo clippy`（core・lab・planet・godot、`--all-targets -D warnings`）、`cargo fmt --all -- --check` | 通った |
+| 旧セーブ | 基準 cf16d80 の一時ワークツリー（/dev/shm、検証後に削除）で、鉛の溶鉱炉（焼鉱の融剤）の工場を建てて 3 日目と 13 日目のセーブを書き出し、この作業ツリーで同じ操作を繰り返して比べた。台帳の内容ハッシュだけ置き換えて、2 つとも**バイト単位で一致**。プローブの試験は両方から消した |
+
+- 実験台の標準の台に足した貧鉛・富鉛は、実験記録が初期の台を持つので古い記録に影響しない（lab の旧記録の試験で確認）。lab のデータ（TOML）は編集していない。
+- 全体の確認（`cargo test --workspace` 相当の全試験）はコーディネーターが行う。この作業では触ったクレートとスイートだけを流した。
+- 画面写真（docs/godot/）：met3-bench-lead-items、met3-bench-cupel-draft、met3-bench-cupel-result、met3-bench-reduce-result、met3-bench-pattinson-result、met3-location-comparison、met3-works-build、met3-works-details、met3-market の 9 枚。`tools/capture-met3s.sh` で撮り直せる。
+- 立地の比較の写真は、調べた鉛の供給源がまだない場面なので「算出できません」の理由が出ている（見積りの帯と数値は met3s の検査で確かめた）。
+
+## 4. 作業中に直した既存の試験
+- `w3`：工場名の一覧と凡例に「鉛の反射炉」「鉛の溶鉱炉」（◔ ◕）を追加。
+- `txt2`：凡例の印の数を 32 から 34 にした。
+- `tools/test-godot.sh`：スイート `met3s` を追加。
+- 実験台の表示：質量が 0 のときの「-0.0000 g」を「0.0000 g」にした。

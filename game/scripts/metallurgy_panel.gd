@@ -1101,7 +1101,8 @@ func _scroll_to_results() -> void:
 
 
 static func _grams(reading: Dictionary) -> String:
-	return "%.4f" % (float(reading.value) * 1000.0)
+	var shown := "%.4f" % (float(reading.value) * 1000.0)
+	return shown.trim_prefix("-") if shown == "-0.0000" else shown
 
 
 func _render_iron(assay: Variant) -> void:

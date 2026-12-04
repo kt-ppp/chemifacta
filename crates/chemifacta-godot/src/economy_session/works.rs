@@ -905,6 +905,7 @@ impl EconomySession {
     /// ratios (`calculated`, or `fixed` with the kg of iron flux and of
     /// limestone per kg of ore), from the next day.
     #[func]
+    #[allow(clippy::too_many_arguments)] // The form's inputs.
     fn set_lead_blast_flux_in(
         &mut self,
         world: Gd<WorldSession>,
