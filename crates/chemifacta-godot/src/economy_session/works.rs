@@ -285,6 +285,13 @@ fn ware_arg(ware: &GString) -> Result<chemifacta_economy::Ware, MineRefusal> {
         "lead" => Ok(chemifacta_economy::Ware::Lead),
         // MET3b-2.
         "litharge" => Ok(chemifacta_economy::Ware::Litharge),
+        // FERM2-4.
+        "salicylic_acid" => Ok(chemifacta_economy::Ware::SalicylicAcid),
+        "aspirin" => Ok(chemifacta_economy::Ware::Aspirin),
+        "acetanilide" => Ok(chemifacta_economy::Ware::Acetanilide),
+        "ether" => Ok(chemifacta_economy::Ware::Ether),
+        "chloroform" => Ok(chemifacta_economy::Ware::Chloroform),
+        "granulated_sugar" => Ok(chemifacta_economy::Ware::GranulatedSugar),
         _ => Err(MineRefusal::Other(Refusal::from(err("ware")))),
     }
 }
@@ -1461,6 +1468,19 @@ impl EconomySession {
                     chemifacta_economy::Ware::RefinedCopper,
                 ),
                 ("bluestone_market", chemifacta_economy::Ware::Bluestone),
+                // FERM2-4.
+                (
+                    "salicylic_acid_market",
+                    chemifacta_economy::Ware::SalicylicAcid,
+                ),
+                ("aspirin_market", chemifacta_economy::Ware::Aspirin),
+                ("acetanilide_market", chemifacta_economy::Ware::Acetanilide),
+                ("ether_market", chemifacta_economy::Ware::Ether),
+                ("chloroform_market", chemifacta_economy::Ware::Chloroform),
+                (
+                    "granulated_sugar_market",
+                    chemifacta_economy::Ware::GranulatedSugar,
+                ),
             ] {
                 view[key] = json!(ware_view(planet.economy(), ware, n));
             }
@@ -1951,6 +1971,8 @@ impl EconomySession {
                         "mass_kg": sale.quote.mass_kg.value,
                         "amount": sale.quote.amount,
                         "settlement_day": sale.settlement_day,
+                        // FERM2-4: 1 when the sugar met the standard.
+                        "quality_coefficient": sale.quote.quality_coefficient,
                     })),
                     Err(e) => Err(e),
                 }

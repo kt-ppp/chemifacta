@@ -2770,5 +2770,59 @@
     "text": "（今日の残り ",
     "category": "test_expectation",
     "reason": "MET3S-2.1 の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "予測する融点 {value} ℃",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "予測する Brix {value} 度",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "予測する糖度 {value} °Z",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "試験の読み",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "予測する比重 {value}（25 ℃）",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/tests/ferm2s_smoke_test.gd",
+    "text": "純度",
+    "category": "test_leak",
+    "reason": "検出用の文字列：画面が組成・純度の語を出していないことを確かめる（表示しない）。"
+  },
+  {
+    "file": "game/tests/ferm2s_smoke_test.gd",
+    "text": "含量",
+    "category": "test_leak",
+    "reason": "検出用の文字列：画面が組成・純度の語を出していないことを確かめる（表示しない）。"
+  },
+  {
+    "file": "game/tests/ferm2s_smoke_test.gd",
+    "text": "組成",
+    "category": "test_leak",
+    "reason": "検出用の文字列：画面が組成・純度の語を出していないことを確かめる（表示しない）。"
+  },
+  {
+    "file": "game/tests/ferm2s_smoke_test.gd",
+    "text": "サリチル酸ナトリウム",
+    "category": "test_leak",
+    "reason": "検出用の文字列：画面が組成・純度の語を出していないことを確かめる（表示しない）。"
   }
 ]

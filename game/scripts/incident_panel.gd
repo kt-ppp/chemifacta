@@ -115,6 +115,8 @@ static func _facility_label(inc: Dictionary) -> String:
 		name_key = "works.name.refinery"
 	elif fkind == "distillery":
 		name_key = "works.name.alcohol_distillery"
+	elif fkind == "solvent_works":
+		name_key = "works.name.solvent_works"
 	elif fkind == "cs2_works":
 		name_key = "works.name.carbon_disulfide_works"
 	return str(TranslationServer.translate("incident_log.facility")) % [reg, str(TranslationServer.translate(name_key))]

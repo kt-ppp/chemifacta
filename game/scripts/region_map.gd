@@ -819,6 +819,18 @@ func _draw_works_mark(center: Vector2, kind: String) -> void:
 		draw_rect(Rect2(center - Vector2(6.5, 6.5), Vector2(13, 13)), ACCENT, false, 1.6)
 		draw_colored_polygon(PackedVector2Array([center + Vector2(6.5, -6.5), center + Vector2(6.5, 6.5), center + Vector2(-6.5, 6.5)]), ACCENT)
 		return
+	if kind == "pharma_works" or kind == "solvent_works" or kind == "sugar_refinery":
+		# FERM2-4: ◢ pharmaceutical works (lower-right triangle filled), ◣ solvent
+		# works (lower-left), ◤ sugar refinery (upper-left).
+		draw_rect(Rect2(center - Vector2(8.5, 8.5), Vector2(17, 17)), Color("11151B"))
+		draw_rect(Rect2(center - Vector2(6.5, 6.5), Vector2(13, 13)), ACCENT, false, 1.6)
+		var tl := center + Vector2(-6.5, -6.5)
+		var tr_ := center + Vector2(6.5, -6.5)
+		var bl := center + Vector2(-6.5, 6.5)
+		var br := center + Vector2(6.5, 6.5)
+		var corners := {"pharma_works": [tr_, br, bl], "solvent_works": [tl, br, bl], "sugar_refinery": [tl, tr_, bl]}[kind] as Array
+		draw_colored_polygon(PackedVector2Array(corners), ACCENT)
+		return
 	# POLY1d-3: the four regenerated-cellulose works' marks (all in the bundled
 	# font, none used before): ◑ pulp mill (right half filled), ◒ carbon
 	# disulfide works (lower half), ◓ viscose works (upper half), ▩ cuprammonium

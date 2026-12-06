@@ -27,6 +27,7 @@ mod nitric_session;
 mod notebook_session;
 mod organic_session;
 mod petroleum_lab_session;
+mod pharma_food_session;
 mod planet_view;
 mod preheater_session;
 mod process_session;

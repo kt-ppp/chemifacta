@@ -2545,7 +2545,7 @@ works.error.not_land,この地点には建てられません（陸ではあり�
 works.error.temperature,この温度では計算できません。%d〜%d ℃ で選んでください。
 works.button.remove,撤去する
 works.confirm.remove,%sを撤去します。建設費は戻りません。よろしいですか？
-works.legend,△ 伐採所　□ 炭焼き窯　◆ コークス炉　▲ 高炉　◎ ガラス工房　▽ 石灰窯　○ 石けん工場　◁ 過リン酸石灰工場　▷ 硫安工場　☆ 動力所　❖ 食塩電解工場　◩ アンモニア合成工場　■ 硝酸工場　▤ 頁岩の乾留工場　▦ 製油所　▼ タール蒸留所　✚ アリザリン工場　◇ 木材乾留所　◉ ホルマリン工場　▨ タール酸の抽出所　⊗ 合成フェノール工場　▥ フェノール樹脂工場　⊘ カゼイン樹脂工場　◐ ゴム工場　★ 火薬庫　◧ 前処理所　◨ 蒸留所　◪ 酢の工場　◑ パルプ工場　◒ 二硫化炭素工場　◓ ビスコース工場　▩ 銅アンモニア工場　◔ 鉛の反射炉　◕ 鉛の溶鉱炉　▢ 湿式銅工場　◫ 火の精錬所　⊠ 電解精錬所　◊ 銅の製錬所（乾式）　▧ 銀の精錬所
+works.legend,△ 伐採所　□ 炭焼き窯　◆ コークス炉　▲ 高炉　◎ ガラス工房　▽ 石灰窯　○ 石けん工場　◁ 過リン酸石灰工場　▷ 硫安工場　☆ 動力所　❖ 食塩電解工場　◩ アンモニア合成工場　■ 硝酸工場　▤ 頁岩の乾留工場　▦ 製油所　▼ タール蒸留所　✚ アリザリン工場　◇ 木材乾留所　◉ ホルマリン工場　▨ タール酸の抽出所　⊗ 合成フェノール工場　▥ フェノール樹脂工場　⊘ カゼイン樹脂工場　◐ ゴム工場　★ 火薬庫　◧ 前処理所　◨ 蒸留所　◪ 酢の工場　◑ パルプ工場　◒ 二硫化炭素工場　◓ ビスコース工場　▩ 銅アンモニア工場　◔ 鉛の反射炉　◕ 鉛の溶鉱炉　▢ 湿式銅工場　◫ 火の精錬所　⊠ 電解精錬所　◊ 銅の製錬所（乾式）　▧ 銀の精錬所　◢ 製薬所　◣ 溶剤所　◤ 精糖所
 works.note.simplified,窯と炉の収率は、研究室とパイロットの試験の値をそのまま使っています。運賃は数えていますが、運ぶ日数は数えていません。
 works.name.blast_furnace,高炉
 works.furnace.rate,1 日に装入する鉱石の量 %s t
@@ -5838,3 +5838,342 @@ location_study.silver_bullion.no_coal,石炭を調べていないため、見積
 location_study.silver_bullion.break_even,損益分岐の含銀量 %s g/t（これより銀の多い粗鉛なら、銀の精錬で利益が出ます）
 location_study.silver_bullion.assay_used,含銀量は、あなたが灰吹きで分析した粗鉛の記録（銀 %s %%）を使っています。
 uncertainty_text.not_detected,検出されず（%s 未満）
+ferm2_panel.title.pharma,医薬の実験
+ferm2_panel.title.food,食品の実験
+ferm2_panel.samples,入れ物
+ferm2_panel.operations,操作と試験
+ferm2_panel.description.pharma,すでにある薬品から、規格に合う医薬の化学品を合成し、精製して試験します。値打ちは純度で決まります。
+ferm2_panel.description.food,作物の糖液から精製した砂糖をつくり、重曹の規格を試験します。
+ferm2_panel.note.spec,規格は米国薬局方 第 9 版（1916）によります。
+ferm2_panel.note.no_effect,薬が体にどう効くかは扱いません。純度と規格だけを試験します。
+ferm2_panel.note.vapours,エーテルとクロロホルムの蒸気は燃えやすいか体に害があります。
+ferm2_panel.lot_line,%s　%s kg
+ferm2_panel.op.carboxylate,フェノールの塩に二酸化炭素を圧入する
+ferm2_panel.op.acidify,酸を加えてサリチル酸を沈める
+ferm2_panel.op.recrystallise,再結晶する
+ferm2_panel.op.dry,乾かす
+ferm2_panel.op.acetanilide,アニリンを酢酸と煮てアセトアニリドをつくる
+ferm2_panel.op.aspirin,サリチル酸をアセチル化する
+ferm2_panel.op.drown,水に注いで沈める
+ferm2_panel.op.ester,メタノールとエステルにする
+ferm2_panel.op.ether,エタノールと硫酸でエーテルを蒸留する
+ferm2_panel.op.chloroform,エタノールとさらし粉でクロロホルムを蒸留する
+ferm2_panel.op.rectify,精留する
+ferm2_panel.op.melt,粗糖を溶かす
+ferm2_panel.op.defecate,石灰で清浄する
+ferm2_panel.op.carbonate,二酸化炭素を吹き込む（炭酸化）
+ferm2_panel.op.evaporate,煮詰める
+ferm2_panel.op.filter,骨炭でろ過する
+ferm2_panel.op.sweeten_off,骨炭から糖を洗い出す
+ferm2_panel.op.revivify,骨炭を焼き直す
+ferm2_panel.op.crystallise,結晶させる
+ferm2_panel.run,実行する
+ferm2_panel.look,見る
+ferm2_panel.route.kolbe,Kolbe 法（ナトリウム塩）
+ferm2_panel.route.schmitt,Schmitt 法（加圧）
+ferm2_panel.acid.hydrochloric,塩酸
+ferm2_panel.acid.sulfuric,硫酸
+ferm2_panel.solvent.water,水
+ferm2_panel.solvent.ethanol90,90 % エタノール
+ferm2_panel.gas.carbon_dioxide,二酸化炭素
+ferm2_panel.gas.sulphur_dioxide,二酸化硫黄
+ferm2_panel.pour.title,移す
+ferm2_panel.pour.from,移す入れ物
+ferm2_panel.pour.kg,量（kg）
+ferm2_panel.tests.title,調べる
+ferm2_panel.tests.lot,調べる入れ物
+ferm2_panel.tests.which,試験
+ferm2_panel.tests.run,試験する
+ferm2_panel.test.melting_point,融点
+ferm2_panel.test.ferric_chloride,塩化鉄(III)の試験
+ferm2_panel.test.ash_residue,強熱の残分
+ferm2_panel.test.acid_titration,酸の滴定
+ferm2_panel.test.gravity,比重
+ferm2_panel.test.litmus,リトマス
+ferm2_panel.test.chloride,塩化物の試験
+ferm2_panel.test.aldehyde,アルデヒドの試験
+ferm2_panel.test.brix,Brix
+ferm2_panel.test.polarisation,旋光度
+ferm2_panel.test.reducing,還元糖
+ferm2_panel.test.alkalinity,アルカリ度
+ferm2_panel.test.colour,色
+ferm2_panel.test.ash,灰分
+ferm2_panel.test.moisture,水分
+ferm2_panel.test.char_activity,骨炭の脱色の力
+ferm2_panel.test.char_sulphide,骨炭の硫化物
+ferm2_panel.test.ignition_loss,強熱減量
+ferm2_panel.test.bicarbonate_titration,重曹の滴定
+ferm2_panel.set.kg,%s kg
+ferm2_panel.set.pressure,圧力 %s 気圧
+ferm2_panel.set.hours,%s 時間
+ferm2_panel.reading.balance,天秤 %s kg
+ferm2_panel.reading.heat,熱 %s kJ
+ferm2_panel.reading.melting_point,融点 %s ℃
+ferm2_panel.reading.ash_residue,残分 %s %%
+ferm2_panel.reading.acid_titration,N/10 水酸化ナトリウム %s mL
+ferm2_panel.reading.gravity,比重 %s（25 ℃）
+ferm2_panel.reading.brix,Brix %s 度
+ferm2_panel.reading.polarisation,糖度 %s °Z
+ferm2_panel.reading.alkalinity,%s %% CaO
+ferm2_panel.reading.bicarbonate_titration,N 硫酸 %s mL
+ferm2_panel.reading.fraction,%s %%
+ferm2_panel.short.carboxylate,圧入した入れ物
+ferm2_panel.short.acidify,酸を加えた入れ物
+ferm2_panel.short.recrystallise,再結晶した入れ物
+ferm2_panel.short.dry,乾かした入れ物
+ferm2_panel.short.acetanilide,煮た入れ物
+ferm2_panel.short.aspirin,アセチル化した入れ物
+ferm2_panel.short.drown,水に注いだ入れ物
+ferm2_panel.short.ester,エステルにした入れ物
+ferm2_panel.short.ether,エーテルの蒸留の入れ物
+ferm2_panel.short.chloroform,クロロホルムの蒸留の入れ物
+ferm2_panel.short.rectify,精留した入れ物
+ferm2_panel.short.melt,溶かした入れ物
+ferm2_panel.short.defecate,清浄した入れ物
+ferm2_panel.short.carbonate,炭酸化した入れ物
+ferm2_panel.short.evaporate,煮詰めた入れ物
+ferm2_panel.short.filter,ろ過した入れ物
+ferm2_panel.short.sweeten_off,洗った骨炭
+ferm2_panel.short.revivify,焼き直した骨炭
+ferm2_panel.short.crystallise,結晶の入れ物
+ferm2_panel.short.char_sulphide,骨炭の硫化物
+ferm2_panel.short.char_activity,骨炭の脱色の力
+ferm2_panel.short.reducing,還元糖
+ferm2_panel.short.colour,色
+ferm2_panel.short.ash,灰分
+ferm2_panel.short.moisture,水分
+ferm2_panel.short.ignition_loss,強熱減量
+ferm2_panel.product.distillate,留出液
+ferm2_panel.product.liquor,母液
+ferm2_panel.product.residue,残り
+ferm2_panel.product.pot,釜の残り
+ferm2_panel.product.forerun,初留
+ferm2_panel.product.scum,石灰のあく
+ferm2_panel.product.scale,釜の湯あか
+ferm2_panel.product.spent,使った骨炭
+ferm2_panel.product.water,洗い出した水
+ferm2_panel.product.syrup,糖蜜
+ferm2_panel.product.mixed,混ぜた入れ物
+ferm2_panel.stock.phenol,フェノール
+ferm2_panel.stock.aniline,アニリン
+ferm2_panel.stock.glacial_acetic_acid,氷酢酸
+ferm2_panel.stock.acetic_anhydride,無水酢酸
+ferm2_panel.stock.methanol,メタノール
+ferm2_panel.stock.ethanol90,90 % エタノール
+ferm2_panel.stock.acetone,アセトン
+ferm2_panel.stock.bleaching_powder,さらし粉
+ferm2_panel.stock.diffusion_juice,甘根の浸出液
+ferm2_panel.stock.raw_sugar,粗糖
+ferm2_panel.stock.lime,消石灰
+ferm2_panel.stock.bone_char,骨炭
+ferm2_panel.stock.bicarbonate_crude,粗製の重曹
+ferm2_panel.stock.bicarbonate_pure,精製の重曹
+ferm2_panel.field.phenol,フェノールの入れ物
+ferm2_panel.field.phenol_kg,フェノールの量（kg）
+ferm2_panel.field.naoh_kg,水酸化ナトリウムの量（kg）
+ferm2_panel.field.route,経路
+ferm2_panel.field.temperature_c,温度（℃）
+ferm2_panel.field.pressure_atm,圧力（気圧）
+ferm2_panel.field.hours,時間（時間）
+ferm2_panel.field.cake,入れ物
+ferm2_panel.field.cake_kg,量（kg）
+ferm2_panel.field.acid,酸
+ferm2_panel.field.acid_kg,酸の量（kg）
+ferm2_panel.field.water_kg,水の量（kg）
+ferm2_panel.field.crude,入れ物
+ferm2_panel.field.crude_kg,量（kg）
+ferm2_panel.field.solvent,溶媒
+ferm2_panel.field.solvent_kg,溶媒の量（kg）
+ferm2_panel.field.hot_c,熱い温度（℃）
+ferm2_panel.field.cool_c,冷やす温度（℃）
+ferm2_panel.field.wet,入れ物
+ferm2_panel.field.kg,量（kg）
+ferm2_panel.field.aniline,アニリンの入れ物
+ferm2_panel.field.aniline_kg,アニリンの量（kg）
+ferm2_panel.field.acetic,氷酢酸の入れ物
+ferm2_panel.field.acetic_kg,氷酢酸の量（kg）
+ferm2_panel.field.open,開いた器で煮る
+ferm2_panel.field.anhydride,無水酢酸の入れ物
+ferm2_panel.field.anhydride_kg,無水酢酸の量（kg）
+ferm2_panel.field.catalyst_kg,触媒の量（kg）
+ferm2_panel.field.iron_vessel,鉄の器を使う
+ferm2_panel.field.mix,入れ物
+ferm2_panel.field.mix_kg,量（kg）
+ferm2_panel.field.methanol,メタノールの入れ物
+ferm2_panel.field.methanol_kg,メタノールの量（kg）
+ferm2_panel.field.alcohol,エタノールの入れ物
+ferm2_panel.field.alcohol_kg,エタノールの量（kg）
+ferm2_panel.field.substrate,原料の入れ物
+ferm2_panel.field.substrate_kg,原料の量（kg）
+ferm2_panel.field.powder,さらし粉の入れ物
+ferm2_panel.field.powder_kg,さらし粉の量（kg）
+ferm2_panel.field.low_c,低い切り温度（℃）
+ferm2_panel.field.high_c,高い切り温度（℃）
+ferm2_panel.field.sugar,粗糖の入れ物
+ferm2_panel.field.sugar_kg,粗糖の量（kg）
+ferm2_panel.field.juice,入れ物
+ferm2_panel.field.juice_kg,量（kg）
+ferm2_panel.field.lime,消石灰の入れ物
+ferm2_panel.field.lime_kg,消石灰の量（kg）
+ferm2_panel.field.limed,入れ物
+ferm2_panel.field.limed_kg,量（kg）
+ferm2_panel.field.gas,ガス
+ferm2_panel.field.gas_kg,ガスの量（kg）
+ferm2_panel.field.liquor,入れ物
+ferm2_panel.field.liquor_kg,量（kg）
+ferm2_panel.field.target_brix_percent,煮詰めた後の Brix（%）
+ferm2_panel.field.bed,入れ物
+ferm2_panel.field.bed_kg,量（kg）
+ferm2_panel.field.liquor_c,液の温度（℃）
+ferm2_panel.field.bed_c,骨炭の温度（℃）
+ferm2_panel.field.kiln_c,窯の温度（℃）
+ferm2_panel.field.air_kg,空気の量（kg）
+ferm2_panel.field.water_percent,残す水分（%）
+ferm2_panel.field.pan_c,釜の温度（℃）
+ferm2_panel.field.wash_kg,洗いの水の量（kg）
+ferm2_panel.refusal.input,入力を確かめてください。
+ferm2_panel.refusal.insufficient_material,材料が足りません。
+ferm2_panel.refusal.wrong_material,この操作に使えない物です。
+ferm2_panel.refusal.container,入れ物がありません。
+ferm2_panel.refusal.instrument,その計測器がありません。
+ferm2_panel.refusal.empty_lot,中身がありません。
+ferm2_panel.refusal.bad,この品は使えません。
+ferm2_panel.refusal.no_phenol,フェノールがありません。
+ferm2_panel.refusal.no_aniline,アニリンがありません。
+ferm2_panel.refusal.no_acetic_acid,酢酸がありません。
+ferm2_panel.refusal.no_salicylic_acid,サリチル酸がありません。
+ferm2_panel.refusal.no_anhydride,無水酢酸がありません。
+ferm2_panel.refusal.no_methanol,メタノールがありません。
+ferm2_panel.refusal.no_ethanol,エタノールがありません。
+ferm2_panel.refusal.no_substrate,原料がありません。
+ferm2_panel.refusal.no_bleaching_powder,さらし粉がありません。
+ferm2_panel.refusal.no_water,水がありません。
+ferm2_panel.refusal.no_juice,糖液がありません。
+ferm2_panel.refusal.no_lime,石灰がありません。
+ferm2_panel.refusal.no_sugar,砂糖がありません。
+ferm2_panel.refusal.pressure_too_low,圧力が低すぎて反応が進みません。
+ferm2_panel.refusal.pressure_too_high,この器具の耐えられる圧力を超えます。
+ferm2_panel.refusal.temperature_too_low,温度が低すぎて反応が進みません。
+ferm2_panel.refusal.not_enough_water,水が足りません。
+ferm2_panel.refusal.lime_shortage,石灰が足りません。
+ferm2_panel.refusal.catalyst_too_much,触媒が多すぎます。
+ferm2_panel.refusal.cooling_order,冷やす先の温度は、今の温度より低くしてください。
+ferm2_panel.refusal.dry_too_hot,この温度では品が溶けるか分解します。
+ferm2_panel.refusal.above_melting,融点より高い温度です。
+ferm2_panel.refusal.not_a_crystalline_solid,結晶の固体ではありません。
+ferm2_panel.refusal.not_a_liquid,液ではありません。
+ferm2_panel.refusal.brix_not_higher,煮詰めた後の Brix は、今より高くしてください。
+ferm2_panel.refusal.supersaturated,過飽和で、計算できる範囲の外です。
+ferm2_panel.refusal.not_clear,液が澄んでいないので、ろ過できません。
+ferm2_panel.refusal.range,%s が計算できる範囲の外です。
+ferm2_panel.range.charge,原料の量
+ferm2_panel.range.water,水の量
+ferm2_panel.range.temperature,温度
+ferm2_panel.range.bed_temperature,骨炭の温度
+ferm2_panel.range.hours,時間
+ferm2_panel.range.pressure,圧力
+ferm2_panel.range.gas,ガスの量
+ferm2_panel.range.air,空気の量
+ferm2_panel.range.lime,石灰の量
+ferm2_panel.range.brix,Brix
+ferm2_panel.range.alkali_ratio,アルカリの比
+ferm2_panel.range.catalyst,触媒の量
+ferm2_panel.range.cut,切り温度
+ferm2_panel.range.water_fraction,残す水分
+ferm2_panel.range.wash,洗いの水の量
+ferm2_panel.look.white_powder,白い粉
+ferm2_panel.look.brown_cake,茶色の塊
+ferm2_panel.look.white_crystals,白い結晶
+ferm2_panel.look.tinted_crystals,色のついた結晶
+ferm2_panel.look.damp_crystals,湿った結晶
+ferm2_panel.look.paste,どろどろした塊
+ferm2_panel.look.clear_mobile_liquid,さらさらした透明な液
+ferm2_panel.look.clear_liquid,透明な液
+ferm2_panel.look.clear_heavy_liquid,重い透明な液
+ferm2_panel.look.cloudy_liquid,濁った液
+ferm2_panel.look.dark_liquid,黒っぽい液
+ferm2_panel.look.gas,気体
+ferm2_panel.look.brown_crystals,茶色の結晶
+ferm2_panel.look.damp_powder,湿った粉
+ferm2_panel.look.amber_liquid,こはく色の液
+ferm2_panel.look.black_granules,黒い粒
+ferm2_panel.look.wet_black_granules,湿った黒い粒
+ferm2_panel.verdict.ferric_violet,紫になる
+ferm2_panel.verdict.ferric_faint_violet,かすかに紫になる
+ferm2_panel.verdict.ferric_no_colour,色が変わらない
+ferm2_panel.verdict.litmus_acid,酸性
+ferm2_panel.verdict.litmus_alkaline,アルカリ性
+ferm2_panel.verdict.litmus_neutral,中性
+ferm2_panel.verdict.chloride_turbid,白く濁る
+ferm2_panel.verdict.chloride_clear,濁らない
+ferm2_panel.verdict.aldehyde_reduces,還元する（アルデヒドがある）
+ferm2_panel.verdict.aldehyde_no_reaction,変化しない
+ferm2_panel.verdict.phenolphthalein_red,赤くなる
+ferm2_panel.verdict.phenolphthalein_colourless,色が出ない
+ferm2_panel.target.melting,予測する読み：融点
+ferm2_panel.target.gravity,予測する読み：比重
+ferm2_panel.target.brix,予測する読み：Brix
+ferm2_panel.target.polarisation,予測する読み：糖度（旋光度）
+ferm2_panel.predict.melting,予測する融点 %s ℃
+ferm2_panel.predict.gravity,予測する比重 %s（25 ℃）
+ferm2_panel.predict.brix,予測する Brix %s 度
+ferm2_panel.predict.polarisation,予測する糖度 %s °Z
+saved_text.ferm2.prediction_melting,予測する融点 {value} ℃
+saved_text.ferm2.prediction_gravity,予測する比重 {value}（25 ℃）
+saved_text.ferm2.prediction_brix,予測する Brix {value} 度
+saved_text.ferm2.prediction_polarisation,予測する糖度 {value} °Z
+saved_text.ferm2.test,試験の読み
+works.name.pharma_works,製薬所
+works.name.solvent_works,溶剤所
+works.name.sugar_refinery,精糖所
+works.ferm2.description.pharma_works,サリチル酸・アスピリン・アセトアニリドを合成し、再結晶して規格に合わせます。
+works.ferm2.description.solvent_works,エタノールからエーテルとクロロホルムを蒸留します。
+works.ferm2.description.sugar_refinery,甘根の糖液を清浄し、骨炭でろ過して精製糖を結晶させます。
+works.ferm2.rate.pharma_works,1 日に扱う原料 %s kg
+works.ferm2.rate.solvent_works,1 日に扱うエタノール %s kg
+works.ferm2.rate.sugar_refinery,1 日に扱う糖液 %s kg
+works.ferm2.make,つくるもの
+works.ferm2.make.salicylic_kolbe,サリチル酸（Kolbe 法）
+works.ferm2.make.salicylic_schmitt,サリチル酸（Schmitt 法）
+works.ferm2.make.aspirin,アスピリン
+works.ferm2.make.acetanilide,アセトアニリド
+works.ferm2.make.ether,エーテル
+works.ferm2.make.chloroform,クロロホルム
+works.ferm2.reason.no_salicylic_acid,倉庫にサリチル酸がないため、止まっています。
+works.ferm2.reason.no_acetic_acid_feed,倉庫に酢酸がないため、止まっています。
+works.ferm2.limit.phenol,足りない物：フェノール
+works.ferm2.limit.salicylic_acid,足りない物：サリチル酸
+works.ferm2.limit.acetic_acid,足りない物：酢酸
+works.item.salicylic_acid,サリチル酸
+works.item.aspirin,アスピリン（アセチルサリチル酸）
+works.item.acetanilide,アセトアニリド
+works.item.ether,エーテル
+works.item.chloroform,クロロホルム
+works.item.granulated_sugar,精製糖
+works.item.bone_char,骨炭
+works.error.no_ware,倉庫に %s がありません。
+works.ferm2.error.off_specification,規格に合わないので、医薬としては売れません。
+regional_inventory.salicylic_acid_market.incumbents_title,在来の生産者（サリチル酸）
+regional_inventory.aspirin_market.incumbents_title,在来の生産者（アスピリン）
+regional_inventory.acetanilide_market.incumbents_title,在来の生産者（アセトアニリド）
+regional_inventory.ether_market.incumbents_title,在来の生産者（エーテル）
+regional_inventory.chloroform_market.incumbents_title,在来の生産者（クロロホルム）
+regional_inventory.granulated_sugar_market.incumbents_title,在来の生産者（精製糖）
+regional_inventory.salicylic_acid_market.note_buyers,薬の製造所と染め物屋が買います。
+regional_inventory.aspirin_market.note_buyers,薬種商と錠剤の製造所が買います。
+regional_inventory.acetanilide_market.note_buyers,薬種商と染料の中間品の製造所が買います。
+regional_inventory.ether_market.note_buyers,病院と研究室の納入業者が買います。
+regional_inventory.chloroform_market.note_buyers,病院と研究室の納入業者が買います。
+regional_inventory.granulated_sugar_market.note_buyers,砂糖の精製所と菓子屋が買います。
+regional_inventory.pharma_market.note_spec,医薬は規格に合うものだけが売れます。値段は 1919〜1920 年の米国の値から換算した推定です。
+regional_inventory.granulated_sugar_market.off_spec,規格に合わないので、粗糖の値段（%s 倍）で売りました。
+location_study.build_controls.ferm_salicylic,サリチル酸
+location_study.build_controls.ferm_sugar,精製糖
+location_study.build_details.ferm_button_salicylic,この場所に製薬所を建てる
+location_study.build_details.ferm_button_sugar,この場所に精糖所を建てる
+location_study.ferm.per_t_salicylic,サリチル酸 1 t あたり
+location_study.ferm.per_t_sugar,精製糖 1 t あたり
+location_study.ferm.unestimated_salicylic,フェノールの工場がないため、見積もれません。
+location_study.ferm.unestimated_sugar,糖液をつくる前処理所がないため、見積もれません。
+location_study.build_ui.notice_ferm_salicylic,△ 価格と費用は、20 世紀初めの史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ サリチル酸 1 t あたり
+location_study.build_ui.notice_ferm_sugar,△ 価格と費用は、20 世紀初めの史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ 精製糖 1 t あたり

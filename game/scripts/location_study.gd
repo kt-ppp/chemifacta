@@ -119,14 +119,14 @@ func request_resin_build() -> Dictionary:
 
 ## FERM1-3 「エタノール（蒸留所）」「酢酸（発酵）」.
 var ferm_build_button: Button
-const FERM_ROUTE_KEYS := {"ferm_ethanol": "location_study.build_controls.ferm_ethanol", "ferm_acetic": "location_study.build_controls.ferm_acetic"}
-const FERM_BUTTON_KEYS := {"ferm_ethanol": "location_study.build_details.ferm_button_ethanol", "ferm_acetic": "location_study.build_details.ferm_button_acetic"}
-const FERM_NOTICE_KEYS := {"ferm_ethanol": "location_study.build_ui.notice_ferm_ethanol", "ferm_acetic": "location_study.build_ui.notice_ferm_acetic"}
-const FERM_PER_T_KEYS := {"ethanol": "location_study.ferm.per_t_ethanol", "acetic": "location_study.ferm.per_t_acetic"}
+const FERM_ROUTE_KEYS := {"ferm_ethanol": "location_study.build_controls.ferm_ethanol", "ferm_acetic": "location_study.build_controls.ferm_acetic", "ferm_salicylic": "location_study.build_controls.ferm_salicylic", "ferm_sugar": "location_study.build_controls.ferm_sugar"}
+const FERM_BUTTON_KEYS := {"ferm_ethanol": "location_study.build_details.ferm_button_ethanol", "ferm_acetic": "location_study.build_details.ferm_button_acetic", "ferm_salicylic": "location_study.build_details.ferm_button_salicylic", "ferm_sugar": "location_study.build_details.ferm_button_sugar"}
+const FERM_NOTICE_KEYS := {"ferm_ethanol": "location_study.build_ui.notice_ferm_ethanol", "ferm_acetic": "location_study.build_ui.notice_ferm_acetic", "ferm_salicylic": "location_study.build_ui.notice_ferm_salicylic", "ferm_sugar": "location_study.build_ui.notice_ferm_sugar"}
+const FERM_PER_T_KEYS := {"ethanol": "location_study.ferm.per_t_ethanol", "acetic": "location_study.ferm.per_t_acetic", "salicylic": "location_study.ferm.per_t_salicylic", "sugar": "location_study.ferm.per_t_sugar"}
 func request_ferm_build() -> Dictionary:
 	var item := selected()
 	if item.is_empty() or not ferm_mode(): return {}
-	var kinds := {"ferm_ethanol": "alcohol_distillery", "ferm_acetic": "vinegar_works"}
+	var kinds := {"ferm_ethanol": "alcohol_distillery", "ferm_acetic": "vinegar_works", "ferm_salicylic": "pharma_works", "ferm_sugar": "sugar_refinery"}
 	var request := {"kind": kinds[str(View.value(route))]}
 	RegionWorkspace.selected = Vector2(float(item.x_m), float(item.z_m))
 	RegionWorkspace.pending_works = request
@@ -2018,6 +2018,10 @@ static func ferm_unestimated_text(stage: Dictionary, item: Dictionary) -> String
 			key = "location_study.ferm.unestimated_ethanol" if str(stage.get("unestimated_reason", "")) == "no_crop_supply" else ""
 		"ferm_acetic":
 			key = "location_study.ferm.unestimated_acetic" if str(stage.get("unestimated_reason", "")) == "no_spirit_source" else ""
+		"ferm_salicylic":
+			key = "location_study.ferm.unestimated_salicylic" if str(stage.get("unestimated_reason", "")) == "no_phenol_source" else ""
+		"ferm_sugar":
+			key = "location_study.ferm.unestimated_sugar" if str(stage.get("unestimated_reason", "")) == "no_syrup_source" else ""
 	return str(TranslationServer.translate(key)) if not key.is_empty() else ""
 
 
@@ -2029,7 +2033,7 @@ static func ferm_design_text(item: Dictionary) -> String:
 	var route := str(item.get("route", "")).trim_prefix("ferm_")
 	var text: String = t.call(FERM_PER_T_KEYS[route])
 	var kg := float(design.kg_per_day)
-	text += "\n" + t.call("works.ferm.rate." + ("alcohol_distillery" if route == "ethanol" else "vinegar_works")) % Bar.mass_number(kg)
+	text += "\n" + t.call("works.ferm.rate." + {"ethanol": "alcohol_distillery", "acetic": "vinegar_works"}[route]) % Bar.mass_number(kg) if route in ["ethanol", "acetic"] else t.call("works.ferm2.rate." + ("pharma_works" if route == "salicylic" else "sugar_refinery")) % Bar.mass_number(kg)
 	return text
 
 
