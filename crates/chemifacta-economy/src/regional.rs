@@ -7210,6 +7210,7 @@ impl RegionalIndustry {
             .map(|(id, _)| id.parse().map_err(error))
             .collect::<Result<_>>()?;
         let mut runtime: Self = serde_json::from_value(save.runtime).map_err(error)?;
+        runtime.repair_places()?;
         runtime.adopt_lime_defaults(&old_lime)?;
         runtime.adopt_brine_templates(region, &old_brine)?;
         runtime.adopt_direct_heat_rule(region, &old_heat_rule)?;

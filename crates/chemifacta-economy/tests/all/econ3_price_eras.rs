@@ -166,6 +166,40 @@ fn base_era_values_follow_their_method() {
                     "{id}: {expected}"
                 );
             }
+            "cost_model" => {
+                // The cost of a plain spirit: the wheat of the base era (shillings a
+                // Winchester quarter to silver a kg) times the grain the distillery
+                // takes a kg of ethanol, and the model's other costs; under the rum's
+                // price, which is the upper bound.
+                let floats = |key: &str| -> Vec<f64> {
+                    row[key]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .map(|v| v.as_float().unwrap())
+                        .collect()
+                };
+                let wheat = floats("wheat_series");
+                let mean = wheat.iter().sum::<f64>() / wheat.len() as f64;
+                let silver_per_kg =
+                    mean * float(row, "silver_per_shilling") / float(row, "quarter_kg");
+                let expected =
+                    silver_per_kg * float(row, "grain_kg_per_kg") + float(row, "other_cost");
+                assert!(
+                    (target.unwrap() - expected).abs() < 0.006 * expected,
+                    "{id}: {expected}"
+                );
+                let rum = floats("upper_series");
+                let upper = rum.iter().sum::<f64>() / rum.len() as f64 * float(row, "upper_factor");
+                assert!(
+                    (upper - float(row, "upper")).abs() < 0.006 * upper,
+                    "{id}: {upper}"
+                );
+                assert!(
+                    target.unwrap() <= float(row, "upper"),
+                    "{id}: over its upper bound"
+                );
+            }
             "feed_cost" => {
                 let copper = float(by_id("copper_refined"), "target");
                 let acid = float(by_id("h2so4_market"), "target");

@@ -303,22 +303,31 @@ id = 'ethanol'
 ware = 'ethanol'
 file = 'fermentation-markets.toml'
 key = 'ethanol.reference_price_per_kg'
-value = 66.63
+value = 32.55
 previous = 18.0
 unit = 'silver/kg ethanol'
-year = 1910
-country = 'US'
-currency = 'dollars'
-class = 'derived'
+year = 1788
+country = 'GB'
+currency = 'silver'
+class = 'estimate'
 tier = 2
-method = 'tooke_upper'
+method = 'cost_model'
 applied = true
-target = 66.63
-series = [51.25, 38.0, 40.5, 34.0, 29.7, 33.5, 37.75, 33.0, 39.25, 47.5, 50.75, 55.5, 42.17]
-factor = 1.6254004
-source = 'Tooke II p.412 (n421)'
-pending = 'plain (grain/molasses) spirit 1780s price'
-note = 'Tooke II p.412, Jamaica rum 1782-94, ex duty (the duty of 5-8 shillings stands in its own column and is larger than the price). Rum is aged and flavoured: an upper bound for a plain spirit [provisional].'
+target = 32.55
+# ECON3b.1: the cost of a plain spirit: the wheat of the Gazette average (Kirkland 1917 pp.31-32, 1782-94, shillings a Winchester quarter of 480 lb),
+# the grain of the FERM1 distillery model a kg of ethanol (acid saccharification, 10457.33 silver/t of raw:grain at 3.0 silver/kg), the other costs of the model.
+wheat_series = [49.25, 54.25, 50.3333333, 43.0833333, 40.0, 42.4166667, 46.3333333, 52.75, 54.75, 48.5833333, 40.25, 49.25, 52.25]
+silver_per_shilling = 40.0
+quarter_kg = 217.7243376
+grain_kg_per_kg = 3.4857766
+other_cost = 1.830535
+# The upper bound: the Jamaica rum of Tooke II p.412 (n421), 13 years of 40.99 pence a proof gallon, ex duty, a kg of ethanol.
+upper = 66.63
+upper_series = [51.25, 38.0, 40.5, 34.0, 29.7, 33.5, 37.75, 33.0, 39.25, 47.5, 50.75, 55.5, 42.17]
+upper_factor = 1.6254004
+source = 'Kirkland 1917 pp.31-32 (wheat); Tooke II p.412 (n421) (upper bound)'
+pending = 'a plain (grain) spirit price of the 1780s: not found; this is the cost'
+note = 'ECON3b.1: 32.55 = 3.4858 kg x 8.811 silver/kg + 1.83. The rum (66.63, aged and flavoured, ex duty) is the upper bound. Was 66.63 (ECON3b) and 18.0 (Wiley 1910).'
 
 [[prices]]
 id = 'lamp_oil'
@@ -533,7 +542,7 @@ id = 'acetic'
 ware = 'acetic acid'
 file = 'fermentation-markets.toml'
 key = 'acetic_acid.reference_price_per_kg'
-value = 81.44
+value = 39.78
 previous = 22.0
 unit = 'silver/kg'
 year = 1902
@@ -543,11 +552,11 @@ class = 'derived'
 tier = 2
 method = 'ratio_parent'
 applied = true
-target = 81.44
+target = 39.78
 parent = 'ethanol'
 ratio = 1.2222222222222223
 pending = 'vinegar price 1780s'
-note = 'ECON3b: the 1900-1910 ratio to the ethanol (22.0/18.0) kept on the base era’s ethanol [provisional]. Was 22.0.'
+note = 'ECON3b.1: the 1900-1910 ratio to the ethanol (22.0/18.0) kept on the base era’s ethanol [provisional]. Was 81.44 (ECON3b) and 22.0.'
 
 [[prices]]
 id = 'yeast'
@@ -781,18 +790,21 @@ id = 'salicylic'
 ware = 'salicylic acid'
 file = 'ferm2-markets.toml'
 key = 'salicylic_acid.reference_price_per_kg'
-value = 400.0
+value = 67.59
+previous = 400.0
 unit = 'silver/kg'
-year = 0
-country = '-'
-currency = 'silver'
+year = 1919
+country = 'US'
+currency = 'dollars'
 class = 'provisional'
 tier = 3
-method = 'pending'
-applied = false
-pending = 'base-era incumbent, or re-derive from the base-era feeds in ECON3b'
-reason = 'no base-era datum (pending) or a live works file or an internal price structure kept together (rubber, ADV1e: follows the feeds): see docs/process/ECON3.md 12'
-note = 'no source'
+method = 'ratio_parent'
+applied = true
+target = 67.59
+parent = 'aspirin'
+ratio = 0.4860267
+pending = 'base-era incumbent price of the salicylic acid'
+note = 'ECON3b.1: the ratio to the aspirin of the 1900-1919 prices (400 / 823) kept on the aspirin of the base era, so that the acid costs less than the aspirin made of it (0.767 kg of acid a kg of aspirin) [provisional]. Was 400.0.'
 
 [[prices]]
 id = 'ether'

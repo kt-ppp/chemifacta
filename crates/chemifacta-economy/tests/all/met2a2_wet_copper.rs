@@ -191,6 +191,11 @@ fn wet_day_then_sell(sell_kg: f64) -> (String, f64, f64, u64) {
         assert_eq!(economy.funds(), funds_before + paid);
         let audit = runtime.works_audit().unwrap();
         assert!(audit.balanced, "works account {audit:?}");
+        // ECON3b.1: a save written after a part of the cement copper was sold loads and
+        // writes the same bytes (the places of the item follow the mass that is left).
+        let bytes = runtime.save_json().unwrap();
+        let loaded = RegionalIndustry::load_json(&bytes, &region).unwrap();
+        assert_eq!(loaded.save_json().unwrap(), bytes);
     }
     (fingerprint, held, left, paid)
 }
