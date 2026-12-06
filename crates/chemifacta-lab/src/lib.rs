@@ -2559,6 +2559,16 @@ impl Lab {
                 points,
                 *with_floor,
             )?),
+            Operation::ReceiveNuclearLot { into, lot } => {
+                self.receive_nuclear_lot_op(b, into, lot)?
+            }
+            Operation::RunOreStep {
+                step,
+                from,
+                liquid,
+                solid,
+                gas,
+            } => self.run_ore_step_op(b, step, from, liquid, solid, gas)?,
             Operation::PrepareSmelterBath { parts, into } => {
                 self.prepare_smelter_bath_op(b, parts, into, r, rng)?
             }

@@ -252,10 +252,6 @@ fn chem(formula: &str, phase: &str, mol: f64) -> Component {
     }
 }
 
-fn water_phase(formula: &str) -> &'static str {
-    if formula == WATER { "l" } else { "aq" }
-}
-
 /// Mol of a chemical in a lot, any phase.
 pub fn mol_of(lot: &Lot, formula: &str) -> f64 {
     lot.components
@@ -1154,7 +1150,138 @@ pub fn nuclides_of(lot: &Lot) -> Option<&NuclideInventory> {
     lot.nuclides.as_deref()
 }
 
-#[allow(dead_code)]
-fn _unused(_: &str) -> &'static str {
-    water_phase("")
+/// One step of the ore chemistry with the amounts the player charges. The
+/// lab bench and the works run the same steps through [`OreStep::apply`].
+#[derive(Debug, Clone, PartialEq, serde::Serialize, Deserialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub enum OreStep {
+    LeachUranium {
+        sulfuric_mol: f64,
+        oxidant_mol: f64,
+        water_kg: f64,
+    },
+    PrecipitateDiuranate {
+        naoh_mol: f64,
+    },
+    DigestMonazite {
+        sulfuric_mol: f64,
+        water_kg: f64,
+    },
+    PrecipitateThorium {
+        naoh_mol: f64,
+    },
+    ThoriumNitrate {
+        naoh_mol: f64,
+        hno3_mol: f64,
+        water_kg: f64,
+    },
+    PrecipitateRareEarths {
+        oxalic_mol: f64,
+    },
+    DissolveResidue {
+        hcl_mol: f64,
+        water_kg: f64,
+    },
+    CoprecipitateRadium {
+        bacl2_mol: f64,
+        sulfuric_mol: f64,
+    },
+    ConvertToChloride {
+        carbon_mol: f64,
+        hcl_mol: f64,
+        water_kg: f64,
+    },
+    CrystalliseChloride {
+        crystallised: f64,
+        water_kg: f64,
+        evaporate_kg: f64,
+    },
+}
+
+impl OreStep {
+    /// Time the step takes, s [provisional: a working shift or more, set from
+    /// the way these steps were done by hand; no data]. The lots go on
+    /// decaying meanwhile.
+    pub fn seconds(&self) -> f64 {
+        const HOUR: f64 = 3600.0;
+        match self {
+            Self::LeachUranium { .. } => 8.0 * HOUR,
+            Self::PrecipitateDiuranate { .. } => 3.0 * HOUR,
+            Self::DigestMonazite { .. } => 8.0 * HOUR,
+            Self::PrecipitateThorium { .. } | Self::PrecipitateRareEarths { .. } => 3.0 * HOUR,
+            Self::ThoriumNitrate { .. } => 4.0 * HOUR,
+            Self::DissolveResidue { .. } => 6.0 * HOUR,
+            Self::CoprecipitateRadium { .. } => 4.0 * HOUR,
+            Self::ConvertToChloride { .. } => 10.0 * HOUR,
+            Self::CrystalliseChloride { .. } => 12.0 * HOUR,
+        }
+    }
+
+    /// Runs the step on `input` with the built-in settings.
+    pub fn apply(
+        &self,
+        input: &Lot,
+        s: &RadioSettings,
+        table: &NuclideTable,
+        elements: &ElementTable,
+    ) -> Result<Routed> {
+        match *self {
+            Self::LeachUranium {
+                sulfuric_mol,
+                oxidant_mol,
+                water_kg,
+            } => leach_uranium(
+                input,
+                sulfuric_mol,
+                oxidant_mol,
+                water_kg,
+                s,
+                table,
+                elements,
+            ),
+            Self::PrecipitateDiuranate { naoh_mol } => {
+                precipitate_diuranate(input, naoh_mol, s, table, elements)
+            }
+            Self::DigestMonazite {
+                sulfuric_mol,
+                water_kg,
+            } => digest_monazite(input, sulfuric_mol, water_kg, s, table, elements),
+            Self::PrecipitateThorium { naoh_mol } => {
+                precipitate_thorium(input, naoh_mol, s, table, elements).map(|(r, _)| r)
+            }
+            Self::ThoriumNitrate {
+                naoh_mol,
+                hno3_mol,
+                water_kg,
+            } => thorium_nitrate(input, naoh_mol, hno3_mol, water_kg, s, table, elements),
+            Self::PrecipitateRareEarths { oxalic_mol } => {
+                precipitate_rare_earths(input, oxalic_mol, s, table, elements)
+            }
+            Self::DissolveResidue { hcl_mol, water_kg } => {
+                dissolve_residue(input, hcl_mol, water_kg, s, table, elements)
+            }
+            Self::CoprecipitateRadium {
+                bacl2_mol,
+                sulfuric_mol,
+            } => coprecipitate_radium(input, bacl2_mol, sulfuric_mol, s, table, elements),
+            Self::ConvertToChloride {
+                carbon_mol,
+                hcl_mol,
+                water_kg,
+            } => convert_to_chloride(input, carbon_mol, hcl_mol, water_kg, table, elements),
+            Self::CrystalliseChloride {
+                crystallised,
+                water_kg,
+                evaporate_kg,
+            } => crystallise_chloride(
+                input,
+                crystallised,
+                water_kg,
+                evaporate_kg,
+                s,
+                table,
+                elements,
+            ),
+        }
+    }
 }

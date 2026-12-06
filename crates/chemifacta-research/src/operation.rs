@@ -857,6 +857,19 @@ pub enum PlayerOperation {
     WaitNuclear {
         seconds: f64,
     },
+    /// NUC1d: an ore lot (with its nuclides) goes on the radiation bench.
+    ReceiveNuclearLot {
+        into: String,
+        lot: Box<chemifacta_core::metallurgy::lot::Lot>,
+    },
+    /// NUC1d: a step of the uranium and thorium ore chemistry.
+    RunOreStep {
+        step: chemifacta_core::nuclear::radiochem::OreStep,
+        from: String,
+        liquid: String,
+        solid: String,
+        gas: String,
+    },
     MeasureNuclearBackground {
         instrument: String,
         setup: chemifacta_core::nuclear::measure::Setup,
@@ -3287,6 +3300,23 @@ impl From<&Operation> for PlayerOperation {
                 fractions: fractions.clone(),
             },
             Operation::WaitNuclear { seconds } => Self::WaitNuclear { seconds: *seconds },
+            Operation::ReceiveNuclearLot { into, lot } => Self::ReceiveNuclearLot {
+                into: into.clone(),
+                lot: lot.clone(),
+            },
+            Operation::RunOreStep {
+                step,
+                from,
+                liquid,
+                solid,
+                gas,
+            } => Self::RunOreStep {
+                step: step.clone(),
+                from: from.clone(),
+                liquid: liquid.clone(),
+                solid: solid.clone(),
+                gas: gas.clone(),
+            },
             Operation::MeasureNuclearBackground {
                 instrument,
                 setup,
@@ -6444,6 +6474,23 @@ impl PlayerOperation {
                 fractions: fractions.clone(),
             },
             Self::WaitNuclear { seconds } => Operation::WaitNuclear { seconds: *seconds },
+            Self::ReceiveNuclearLot { into, lot } => Operation::ReceiveNuclearLot {
+                into: into.clone(),
+                lot: lot.clone(),
+            },
+            Self::RunOreStep {
+                step,
+                from,
+                liquid,
+                solid,
+                gas,
+            } => Operation::RunOreStep {
+                step: step.clone(),
+                from: from.clone(),
+                liquid: liquid.clone(),
+                solid: solid.clone(),
+                gas: gas.clone(),
+            },
             Self::MeasureNuclearBackground {
                 instrument,
                 setup,

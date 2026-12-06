@@ -14,7 +14,10 @@ pub(crate) fn refusal_key(error: &LabError) -> Option<String> {
     match error {
         LabError::Invalid(m) => {
             let key = m.split(':').next()?;
-            (key.starts_with("measure.") || key.starts_with("nuclear.")).then(|| key.to_string())
+            (key.starts_with("measure.")
+                || key.starts_with("nuclear.")
+                || key.starts_with("radiochem."))
+            .then(|| key.to_string())
         }
         LabError::MissingEquipment(_) => Some("measure.unknown_instrument".into()),
         LabError::MissingVessel(_) => Some("measure.unknown_sample".into()),
@@ -198,6 +201,83 @@ mod tests {
             "measure.unknown_instrument"
         );
         // The record replays to the same state.
+        let replayed = Lab::replay(&lab.record()).unwrap();
+        assert_eq!(replayed.state(), lab.state());
+    }
+
+    #[test]
+    fn ore_steps_leave_as_keys_and_the_lots_follow() {
+        use chemifacta_core::element::ElementTable;
+        use chemifacta_core::metallurgy::lot::{Component, Lot, species_molar_mass_formula};
+        use chemifacta_core::nuclear::{NuclideTable, ore::OreSeries, radiochem::OreStep};
+        let el = ElementTable::builtin().unwrap();
+        let t = NuclideTable::builtin().unwrap();
+        let mol = |f: &str, kg: f64| kg / species_molar_mass_formula(f, &el).unwrap();
+        let chem = |f: &str, kg: f64| Component::Chemical {
+            record: format!("test.{f}"),
+            formula: f.into(),
+            phase: "s".into(),
+            mol: mol(f, kg),
+        };
+        let ore = Lot::new(
+            "material.uraninite_ore",
+            "test",
+            vec![chem("UO2", 1e-6), chem("SiO2", 9e-6)],
+        )
+        .with_series_nuclides(&t, OreSeries::Uranium, &el)
+        .unwrap();
+        let mut lab = nuclear::nuclear_lab(11).unwrap();
+        let receive = Operation::ReceiveNuclearLot {
+            into: "ore".into(),
+            lot: Box::new(ore),
+        };
+        assert_eq!(run_operation(&mut lab, &op(&receive))["ok"], true);
+        // The digestion of monazite on a uranium ore: a refusal with its key.
+        let wrong = Operation::RunOreStep {
+            step: OreStep::DigestMonazite {
+                sulfuric_mol: 1.0,
+                water_kg: 1.0,
+            },
+            from: "ore".into(),
+            liquid: "a".into(),
+            solid: "b".into(),
+            gas: "c".into(),
+        };
+        let before = lab.state().clone();
+        let v = run_operation(&mut lab, &op(&wrong));
+        assert_eq!(v["error"]["key"], "radiochem.missing_material");
+        assert_eq!(lab.state(), &before);
+        // The leach runs and takes eight hours.
+        let u = mol("UO2", 1e-6);
+        let leach = Operation::RunOreStep {
+            step: OreStep::LeachUranium {
+                sulfuric_mol: 3.0 * u,
+                oxidant_mol: 1.2 * u,
+                water_kg: 0.0001,
+            },
+            from: "ore".into(),
+            liquid: "liquor".into(),
+            solid: "residue".into(),
+            gas: "gas".into(),
+        };
+        let v = run_operation(&mut lab, &op(&leach));
+        assert_eq!(v["ok"], true);
+        assert_eq!(v["seconds"], 8.0 * 3600.0);
+        // A name already taken is a key, not a panic.
+        let again = Operation::RunOreStep {
+            step: OreStep::DissolveResidue {
+                hcl_mol: 1.0,
+                water_kg: 1.0,
+            },
+            from: "residue".into(),
+            liquid: "liquor".into(),
+            solid: "s".into(),
+            gas: "g".into(),
+        };
+        assert_eq!(
+            run_operation(&mut lab, &op(&again))["error"]["key"],
+            "measure.sample_exists"
+        );
         let replayed = Lab::replay(&lab.record()).unwrap();
         assert_eq!(replayed.state(), lab.state());
     }

@@ -73,6 +73,8 @@ pub fn operation_seconds(op: &Operation) -> Option<f64> {
         | Operation::CalculateNuclearNet { .. }
         | Operation::FitNuclearHalfLife { .. } => Some(0.0),
         Operation::SeparateNuclearSample { .. } => Some(SEPARATION_S),
+        Operation::ReceiveNuclearLot { .. } => Some(0.0),
+        Operation::RunOreStep { step, .. } => Some(step.seconds()),
         Operation::WaitNuclear { seconds } => Some(*seconds),
         Operation::MeasureNuclearBackground { seconds, .. }
         | Operation::MeasureNuclearSample { seconds, .. } => Some(*seconds),
@@ -219,6 +221,67 @@ impl Lab {
             .map_err(nuc)?;
         *nb = trial;
         self.advance(b, SEPARATION_S)
+    }
+
+    /// NUC1d: an ore lot (with its nuclides) goes on the bench.
+    pub(crate) fn receive_nuclear_lot_op(
+        &self,
+        b: &mut Bench,
+        into: &str,
+        lot: &chemifacta_core::metallurgy::lot::Lot,
+    ) -> Result<(), LabError> {
+        self.nuclear_bench(b)?
+            .add_lot(into, lot.clone())
+            .map_err(nuc)
+    }
+
+    /// NUC1d: one step of the ore chemistry. The bench's lots decay for the
+    /// time of the step first; the step then works on what is left, and the
+    /// three lots it makes replace the input. Nothing changes on a refusal.
+    pub(crate) fn run_ore_step_op(
+        &self,
+        b: &mut Bench,
+        step: &chemifacta_core::nuclear::radiochem::OreStep,
+        from: &str,
+        liquid: &str,
+        solid: &str,
+        gas: &str,
+    ) -> Result<(), LabError> {
+        use chemifacta_core::nuclear::radiochem::RadioSettings;
+        let names = [liquid, solid, gas];
+        for (i, n) in names.iter().enumerate() {
+            if n.is_empty() || *n == from || names[..i].contains(n) {
+                return Err(nuc(MeasureError::InvalidParameter("sample name")));
+            }
+        }
+        let t = table()?;
+        let elements = chemifacta_core::element::ElementTable::builtin()
+            .map_err(|e| LabError::Chemistry(e.to_string()))?;
+        let settings = RadioSettings::builtin().map_err(|e| LabError::Chemistry(e.to_string()))?;
+        let seconds = step.seconds();
+        let nb = self.nuclear_bench(b)?;
+        let mut trial = nb.clone();
+        trial.wait(t, seconds).map_err(nuc)?;
+        for n in names {
+            if trial.lot(n).is_some() || trial.sample(n).is_some() {
+                return Err(nuc(MeasureError::SampleExists(n.into())));
+            }
+        }
+        let input = trial.take_lot(from).map_err(nuc)?;
+        let routed = step
+            .apply(&input, &settings, t, &elements)
+            .map_err(|e| LabError::Invalid(format!("{}: {e}", e.key())))?;
+        for (n, lot) in [
+            (liquid, routed.liquid),
+            (solid, routed.solid),
+            (gas, routed.gas),
+        ] {
+            if !lot.components.is_empty() {
+                trial.add_lot(n, lot).map_err(nuc)?;
+            }
+        }
+        *nb = trial;
+        self.advance(b, seconds)
     }
 
     pub(crate) fn wait_nuclear_op(&self, b: &mut Bench, seconds: f64) -> Result<(), LabError> {

@@ -61,6 +61,9 @@ pub enum MeasureError {
     SampleExists(String),
     #[error("the exposure record is invalid: {0}")]
     InvalidExposure(&'static str),
+    /// NUC1d: a lot on the bench could not follow the step.
+    #[error("a lot could not follow the step: {0}")]
+    Lot(String),
 }
 
 impl MeasureError {
@@ -77,6 +80,7 @@ impl MeasureError {
             MeasureError::UnknownSample(_) => "measure.unknown_sample",
             MeasureError::SampleExists(_) => "measure.sample_exists",
             MeasureError::InvalidExposure(_) => "measure.invalid_exposure",
+            MeasureError::Lot(_) => "measure.lot",
         }
     }
 }

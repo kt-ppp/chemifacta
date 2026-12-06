@@ -27,6 +27,26 @@ fn operations() -> Vec<Operation> {
             fractions: vec![("Th".into(), 0.9)],
         },
         Operation::WaitNuclear { seconds: 86_400.0 },
+        // NUC1d: an ore lot and a step of the ore chemistry.
+        Operation::ReceiveNuclearLot {
+            into: "ore2".into(),
+            lot: Box::new(chemifacta_core::metallurgy::lot::Lot::new(
+                "material.uraninite_ore",
+                "test",
+                Vec::new(),
+            )),
+        },
+        Operation::RunOreStep {
+            step: chemifacta_core::nuclear::radiochem::OreStep::CrystalliseChloride {
+                crystallised: 0.5,
+                water_kg: 0.0,
+                evaporate_kg: 0.1,
+            },
+            from: "ore2".into(),
+            liquid: "x".into(),
+            solid: "y".into(),
+            gas: "z".into(),
+        },
         Operation::MeasureNuclearBackground {
             instrument: GEIGER_COUNTER.into(),
             setup: Setup::default(),

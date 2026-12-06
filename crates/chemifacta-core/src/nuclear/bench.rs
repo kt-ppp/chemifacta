@@ -18,6 +18,7 @@ use super::measure::{
 };
 use super::radiation::RadiationTable;
 use super::{DecayPropagator, NuclideInventory, NuclideTable};
+use crate::metallurgy::lot::Lot;
 
 /// Longest counting time, s.
 pub const MAX_LIVE_TIME_S: f64 = 1e7;
@@ -58,6 +59,10 @@ pub struct NuclearBench {
     installed: BTreeSet<DetectorKind>,
     specs: DetectorSpecs,
     samples: BTreeMap<String, NuclideInventory>,
+    /// NUC1d: ore and the lots made from it (they carry their nuclides).
+    /// Omitted when empty, so older benches keep their bytes.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    lots: BTreeMap<String, Lot>,
     log: Vec<Measurement>,
     #[serde(skip)]
     propagators: BTreeMap<u64, DecayPropagator>,
@@ -72,6 +77,7 @@ impl PartialEq for NuclearBench {
             && self.installed == o.installed
             && self.specs == o.specs
             && self.samples == o.samples
+            && self.lots == o.lots
             && self.log == o.log
     }
 }
@@ -120,6 +126,42 @@ impl NuclearBench {
         self.samples.keys().map(String::as_str)
     }
 
+    /// NUC1d: a lot on the bench.
+    pub fn lot(&self, name: &str) -> Option<&Lot> {
+        self.lots.get(name)
+    }
+
+    pub fn lot_names(&self) -> impl Iterator<Item = &str> {
+        self.lots.keys().map(String::as_str)
+    }
+
+    /// Whether a sample or a lot of this name is on the bench.
+    fn name_taken(&self, name: &str) -> bool {
+        self.samples.contains_key(name) || self.lots.contains_key(name)
+    }
+
+    /// NUC1d: puts a lot with nuclides on the bench.
+    pub fn add_lot(&mut self, name: &str, lot: Lot) -> Result<(), MeasureError> {
+        if name.is_empty() {
+            return Err(MeasureError::InvalidParameter("sample name"));
+        }
+        if self.name_taken(name) {
+            return Err(MeasureError::SampleExists(name.into()));
+        }
+        if lot.nuclides.is_none() {
+            return Err(MeasureError::InvalidParameter("lot without nuclides"));
+        }
+        self.lots.insert(name.into(), lot);
+        Ok(())
+    }
+
+    /// NUC1d: takes a lot off the bench (a step that uses it up).
+    pub fn take_lot(&mut self, name: &str) -> Result<Lot, MeasureError> {
+        self.lots
+            .remove(name)
+            .ok_or_else(|| MeasureError::UnknownSample(name.into()))
+    }
+
     pub fn add_sample(
         &mut self,
         table: &NuclideTable,
@@ -129,7 +171,7 @@ impl NuclearBench {
         if name.is_empty() {
             return Err(MeasureError::InvalidParameter("sample name"));
         }
-        if self.samples.contains_key(name) {
+        if self.name_taken(name) {
             return Err(MeasureError::SampleExists(name.into()));
         }
         inv.validate(table)?;
@@ -152,7 +194,7 @@ impl NuclearBench {
             return Err(MeasureError::InvalidParameter("sample name"));
         }
         for n in [precipitate, liquid] {
-            if n != sample && self.samples.contains_key(n) {
+            if n != sample && self.name_taken(n) {
                 return Err(MeasureError::SampleExists(n.into()));
             }
         }
@@ -190,7 +232,15 @@ impl NuclearBench {
             for inv in next.values_mut() {
                 inv.decay_with(table, &p)?;
             }
+            let mut lots = self.lots.clone();
+            if !lots.is_empty() {
+                let elements = lot_elements()?;
+                for lot in lots.values_mut() {
+                    lot.decay(table, &p, &elements).map_err(lot_error)?;
+                }
+            }
             self.samples = next;
+            self.lots = lots;
         }
         self.elapsed_s += seconds;
         Ok(())
@@ -236,21 +286,34 @@ impl NuclearBench {
             return Err(MeasureError::OutOfRange("live_time"));
         }
         setup.validate()?;
-        let start = match sample {
-            Some(n) => self
+        // A lot's nuclides stand for the sample; its components decay with them.
+        let lot_sample = sample.and_then(|n| self.lots.get(n)).cloned();
+        let start = match (sample, &lot_sample) {
+            (Some(_), Some(l)) => l
+                .nuclides
+                .as_deref()
+                .cloned()
+                .ok_or(MeasureError::InvalidParameter("lot without nuclides"))?,
+            (Some(n), None) => self
                 .samples
                 .get(n)
                 .ok_or_else(|| MeasureError::UnknownSample(n.into()))?
                 .clone(),
-            None => NuclideInventory::new(),
+            (None, _) => NuclideInventory::new(),
         };
         let rad = RadiationTable::builtin()?;
         // Mean over the window (Simpson); the trapezoid must agree.
+        let mut end_lot = lot_sample.clone();
         let (mid, end) = if sample.is_some() {
             let mut mid = start.clone();
             mid.decay_with(table, &self.propagator(table, t / 2.0)?.clone())?;
             let mut end = start.clone();
-            end.decay_with(table, &self.propagator(table, t)?.clone())?;
+            let p_end = self.propagator(table, t)?.clone();
+            end.decay_with(table, &p_end)?;
+            if let Some(l) = end_lot.as_mut() {
+                l.decay(table, &p_end, &lot_elements()?)
+                    .map_err(lot_error)?;
+            }
             (mid, end)
         } else {
             (start.clone(), start.clone())
@@ -319,7 +382,14 @@ impl NuclearBench {
         };
         // Commit: nothing above changed the bench.
         if let Some(n) = sample {
-            self.samples.insert(n.to_string(), end);
+            match end_lot {
+                Some(l) => {
+                    self.lots.insert(n.to_string(), l);
+                }
+                None => {
+                    self.samples.insert(n.to_string(), end);
+                }
+            }
         }
         self.next_index += 1;
         self.elapsed_s += t;
@@ -417,4 +487,12 @@ pub fn scale_dose_rate_by_distance(
         return Err(MeasureError::InvalidExposure("distance"));
     }
     Ok(rate_ref * (r_ref_m / r_m).powi(2))
+}
+
+fn lot_elements() -> Result<crate::element::ElementTable, MeasureError> {
+    crate::element::ElementTable::builtin().map_err(|_| MeasureError::InvalidParameter("elements"))
+}
+
+fn lot_error(e: crate::metallurgy::Error) -> MeasureError {
+    MeasureError::Lot(e.to_string())
 }

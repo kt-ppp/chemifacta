@@ -117,19 +117,23 @@ fn assert_closed(c: &Ctx, inputs: &[&Lot], r: &Routed, what: &str) {
 /// carry the same elements as its nuclides.
 fn assert_nuclear(c: &Ctx, inputs: &[&Lot], r: &Routed, what: &str) {
     let outs = [&r.liquid, &r.solid, &r.gas];
-    let total = |lots: &[&Lot], f: &dyn Fn(&NuclideInventory) -> f64| -> f64 {
+    let invs = |lots: &[&Lot]| -> Vec<NuclideInventory> {
         lots.iter()
-            .filter_map(|l| l.nuclides.as_deref())
-            .map(f)
+            .filter_map(|l| l.nuclides.as_deref().cloned())
+            .collect()
+    };
+    let (before, after) = (invs(inputs), invs(&outs));
+    let sum = |v: &[NuclideInventory], which: u8| -> f64 {
+        v.iter()
+            .map(|i| match which {
+                0 => i.mass_number_sum(&c.t),
+                1 => i.nuclei_excluding_helium(&c.t),
+                _ => i.charge_account(&c.t),
+            })
             .sum()
     };
-    let measures: [(&str, Box<dyn Fn(&NuclideInventory) -> f64 + '_>); 3] = [
-        ("A", Box::new(|i| i.mass_number_sum(&c.t))),
-        ("nuclei", Box::new(|i| i.nuclei_excluding_helium(&c.t))),
-        ("charge", Box::new(|i| i.charge_account(&c.t))),
-    ];
-    for (name, f) in &measures {
-        let (a, b) = (total(inputs, f.as_ref()), total(&outs, f.as_ref()));
+    for (which, name) in ["A", "nuclei", "charge"].iter().enumerate() {
+        let (a, b) = (sum(&before, which as u8), sum(&after, which as u8));
         assert!(rel(b, a) < 1e-12, "{what}: {name}: {a} -> {b}");
     }
     for lot in outs {

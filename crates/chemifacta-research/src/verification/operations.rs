@@ -656,6 +656,17 @@ pub fn operation_facts(op: &P) -> OperationFacts {
             .samples([sample])
             .products([precipitate, liquid])
             .emptied([sample]),
+        P::ReceiveNuclearLot { into, .. } => f(Moving).products([into]),
+        P::RunOreStep {
+            from,
+            liquid,
+            solid,
+            gas,
+            ..
+        } => f(Making)
+            .samples([from])
+            .products([liquid, solid, gas])
+            .emptied([from]),
         P::MeasureNuclearBackground { .. } => f(Blank),
         P::MeasureNuclearSample { sample, .. } => f(READ).samples([sample]),
         // --- the photographic bench -------------------------------------------

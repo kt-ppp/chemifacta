@@ -1880,6 +1880,22 @@ pub enum Operation {
         points: Vec<(f64, f64, f64)>,
         with_floor: bool,
     },
+    /// NUC1d: puts an ore (or another lot with nuclides) on the radiation bench.
+    ReceiveNuclearLot {
+        into: String,
+        lot: Box<chemifacta_core::metallurgy::lot::Lot>,
+    },
+    /// NUC1d: one step of the uranium and thorium ore chemistry on a lot of the
+    /// bench. The lot is used up; the liquid, the solid and the gas are new
+    /// lots. The reagents are taken from the bench's supply [simplification:
+    /// no stock is kept for them].
+    RunOreStep {
+        step: chemifacta_core::nuclear::radiochem::OreStep,
+        from: String,
+        liquid: String,
+        solid: String,
+        gas: String,
+    },
     /// ADV1c: pour solutions together (stocks, each `(stock, kg)`); ammonia and silver settle
     /// into the silver-ammonia complex, silver chloride settles out.
     MixPhotoSolutions {

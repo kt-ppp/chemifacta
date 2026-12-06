@@ -29,6 +29,7 @@ mod met3a_lead;
 mod met3b_silver;
 mod metallurgy;
 mod nuc1b1_nuclear;
+mod nuc1d_ore;
 mod org1c_organic;
 mod org1d_dyeing;
 mod pet1c_petroleum;
