@@ -1,0 +1,679 @@
+# NUC1d ledger records (2026-12-07): the ores of uranium and thorium, the salts of their working and the materials of the steps.
+# Identity and molar mass only: no thermodynamic property is entered here (the steps use stoichiometry and the settings in data/nuclear/radiochem.toml).
+schema_version = 1
+
+[[records]]
+id = "substance.uraninite"
+name = "uraninite"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+formula = "UO2"
+phase = "s"
+description = "Uraninite UO2(s), the uranium oxide ore mineral; molar mass only (NUC1d)."
+components = []
+
+[[records]]
+id = "substance.uranyl_sulfate"
+name = "uranyl sulfate"
+aliases = []
+kind = "molecule"
+priority = "one"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+formula = "UO2SO4"
+phase = "aq"
+description = "Uranyl sulfate UO2SO4(aq), what the oxidising sulfuric leach of uraninite gives (NUC1d)."
+components = []
+
+[[records]]
+id = "substance.sodium_diuranate"
+name = "sodium diuranate"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+formula = "Na2U2O7"
+phase = "s"
+description = "Sodium diuranate Na2U2O7(s), the uranium yellow precipitated from the leach liquor with soda (NUC1d)."
+components = []
+
+[[records]]
+id = "substance.thorite"
+name = "thorite"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+formula = "ThSiO4"
+phase = "s"
+description = "Thorite ThSiO4(s), the thorium part of monazite sand as modelled (NUC1d: thorium silicate, a simplification of the thorium held in monazite)."
+components = []
+
+[[records]]
+id = "substance.cerium_phosphate"
+name = "cerium phosphate"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+formula = "CePO4"
+phase = "s"
+description = "Cerium phosphate CePO4(s), the main rare-earth part of monazite (NUC1d)."
+components = []
+
+[[records]]
+id = "substance.lanthanum_phosphate"
+name = "lanthanum phosphate"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+formula = "LaPO4"
+phase = "s"
+description = "Lanthanum phosphate LaPO4(s), a rare-earth part of monazite (NUC1d)."
+components = []
+
+[[records]]
+id = "substance.neodymium_phosphate"
+name = "neodymium phosphate"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+formula = "NdPO4"
+phase = "s"
+description = "Neodymium phosphate NdPO4(s), a rare-earth part of monazite (NUC1d)."
+components = []
+
+[[records]]
+id = "substance.cerium_sulfate"
+name = "cerium(III) sulfate"
+aliases = []
+kind = "molecule"
+priority = "one"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+formula = "Ce2(SO4)3"
+phase = "aq"
+description = "Cerium(III) sulfate Ce2(SO4)3(aq) in the sulfuric digest of monazite (NUC1d)."
+components = []
+
+[[records]]
+id = "substance.lanthanum_sulfate"
+name = "lanthanum sulfate"
+aliases = []
+kind = "molecule"
+priority = "one"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+formula = "La2(SO4)3"
+phase = "aq"
+description = "Lanthanum sulfate La2(SO4)3(aq) in the sulfuric digest of monazite (NUC1d)."
+components = []
+
+[[records]]
+id = "substance.neodymium_sulfate"
+name = "neodymium sulfate"
+aliases = []
+kind = "molecule"
+priority = "one"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+formula = "Nd2(SO4)3"
+phase = "aq"
+description = "Neodymium sulfate Nd2(SO4)3(aq) in the sulfuric digest of monazite (NUC1d)."
+components = []
+
+[[records]]
+id = "substance.thorium_sulfate"
+name = "thorium sulfate"
+aliases = []
+kind = "molecule"
+priority = "one"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+formula = "Th(SO4)2"
+phase = "aq"
+description = "Thorium sulfate Th(SO4)2(aq) in the sulfuric digest of monazite (NUC1d)."
+components = []
+
+[[records]]
+id = "substance.thorium_phosphate"
+name = "thorium phosphate"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+formula = "Th3(PO4)4"
+phase = "s"
+description = "Thorium phosphate Th3(PO4)4(s), what the first pH stage of the digest liquor gives (NUC1d)."
+components = []
+
+[[records]]
+id = "substance.thorium_nitrate"
+name = "thorium nitrate"
+aliases = []
+kind = "molecule"
+priority = "one"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+formula = "Th(NO3)4"
+phase = "aq"
+description = "Thorium nitrate Th(NO3)4(aq), the raw material of the gas mantle (NUC1d)."
+components = []
+
+[[records]]
+id = "substance.thorium_oxalate"
+name = "thorium oxalate"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+formula = "Th(C2O4)2"
+phase = "s"
+description = "Thorium oxalate Th(C2O4)2(s), the thorium that stayed with the rare earths (NUC1d)."
+components = []
+
+[[records]]
+id = "substance.cerium_oxalate"
+name = "cerium oxalate"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+formula = "Ce2(C2O4)3"
+phase = "s"
+description = "Cerium oxalate Ce2(C2O4)3(s), the rare-earth oxalate precipitate (NUC1d)."
+components = []
+
+[[records]]
+id = "substance.lanthanum_oxalate"
+name = "lanthanum oxalate"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+formula = "La2(C2O4)3"
+phase = "s"
+description = "Lanthanum oxalate La2(C2O4)3(s), the rare-earth oxalate precipitate (NUC1d)."
+components = []
+
+[[records]]
+id = "substance.neodymium_oxalate"
+name = "neodymium oxalate"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+formula = "Nd2(C2O4)3"
+phase = "s"
+description = "Neodymium oxalate Nd2(C2O4)3(s), the rare-earth oxalate precipitate (NUC1d)."
+components = []
+
+[[records]]
+id = "substance.radium_chloride"
+name = "radium chloride"
+aliases = []
+kind = "molecule"
+priority = "one"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+formula = "RaCl2"
+phase = "aq"
+description = "Radium chloride RaCl2, the salt radium is worked as (Curie; NUC1d). Molar mass only."
+components = []
+
+[[records]]
+id = "substance.radium_sulfate"
+name = "radium sulfate"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+formula = "RaSO4"
+phase = "s"
+description = "Radium sulfate RaSO4(s), the least soluble sulfate; it goes with barium sulfate (NUC1d). Molar mass only."
+components = []
+
+[[records]]
+id = "substance.barium_chloride"
+name = "barium chloride"
+aliases = []
+kind = "molecule"
+priority = "one"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+formula = "BaCl2"
+phase = "aq"
+description = "Barium chloride BaCl2, the carrier of the radium and the salt crystallised in fractions (NUC1d)."
+components = []
+
+[[records]]
+id = "substance.lead_chloride"
+name = "lead chloride"
+aliases = []
+kind = "molecule"
+priority = "one"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+formula = "PbCl2"
+phase = "aq"
+description = "Lead chloride PbCl2, the lead of the ore series taken into hydrochloric solution (NUC1d)."
+components = []
+
+[[records]]
+id = "substance.pyrolusite"
+name = "manganese dioxide"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+formula = "MnO2"
+phase = "s"
+description = "Manganese dioxide MnO2(s), the oxidant of the uranium leach (NUC1d)."
+components = []
+
+[[records]]
+id = "substance.manganese_sulfate"
+name = "manganese sulfate"
+aliases = []
+kind = "molecule"
+priority = "one"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+formula = "MnSO4"
+phase = "aq"
+description = "Manganese sulfate MnSO4(aq), the leach's reduced manganese (NUC1d)."
+components = []
+
+[[records]]
+id = "substance.manganese_hydroxide"
+name = "manganese hydroxide"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+formula = "Mn(OH)2"
+phase = "s"
+description = "Manganese hydroxide Mn(OH)2(s), precipitated with the uranium yellow by the soda (NUC1d)."
+components = []
+
+[[records]]
+id = "substance.sodium_phosphate"
+name = "sodium phosphate"
+aliases = []
+kind = "molecule"
+priority = "one"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+formula = "Na3PO4"
+phase = "aq"
+description = "Trisodium phosphate Na3PO4(aq) in the neutralised digest liquor (NUC1d)."
+components = []
+
+[[records]]
+id = "substance.sodium_dihydrogen_phosphate"
+name = "sodium dihydrogen phosphate"
+aliases = []
+kind = "molecule"
+priority = "one"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+formula = "NaH2PO4"
+phase = "aq"
+description = "Sodium dihydrogen phosphate NaH2PO4(aq) in the neutralised digest liquor (NUC1d)."
+components = []
+
+[[records]]
+id = "material.uraninite_ore"
+name = "uraninite ore"
+aliases = []
+kind = "natural_feed"
+priority = "one"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+description = "Ore lot: uraninite UO2 in a quartz gangue, low grade, with its decay series at secular equilibrium in the lot's nuclides (NUC1d)."
+components = ["substance.uraninite", "substance.quartz"]
+
+[[records]]
+id = "material.monazite_sand"
+name = "monazite sand"
+aliases = []
+kind = "natural_feed"
+priority = "one"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+description = "Coast sand: monazite as the phosphates of cerium, lanthanum and neodymium and thorium as thorite, in a quartz gangue; thorium series at secular equilibrium (NUC1d)."
+components = ["substance.cerium_phosphate", "substance.lanthanum_phosphate", "substance.neodymium_phosphate", "substance.thorite", "substance.quartz"]
+
+[[records]]
+id = "material.uranium_leach_liquor"
+name = "uranium leach liquor"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+description = "Sulfuric leach liquor of a uraninite ore: uranyl sulfate, manganese sulfate, free acid, the thorium share and its series elements (NUC1d)."
+components = ["substance.uranyl_sulfate", "substance.manganese_sulfate"]
+
+[[records]]
+id = "material.uranium_leach_residue"
+name = "uranium leach residue"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+description = "Leach residue: gangue, unleached uraninite, manganese dioxide and most of the radium and lead of the series (NUC1d). Radioactive waste."
+components = ["substance.uraninite", "substance.quartz", "substance.pyrolusite"]
+
+[[records]]
+id = "material.uranium_yellow"
+name = "uranium yellow"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+description = "Sodium diuranate precipitated from the leach liquor, with the thorium and manganese hydroxide that go with it (NUC1d). A colourant raw material."
+components = ["substance.sodium_diuranate", "substance.manganese_hydroxide"]
+
+[[records]]
+id = "material.diuranate_filtrate"
+name = "diuranate filtrate"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+description = "Filtrate of the uranium yellow precipitation: sodium sulfate and what stayed dissolved (NUC1d)."
+components = ["substance.sodium_diuranate"]
+
+[[records]]
+id = "material.monazite_liquor"
+name = "monazite digest liquor"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+description = "Hot concentrated sulfuric acid digest of monazite sand: thorium and rare-earth sulfates and phosphoric acid (NUC1d)."
+components = ["substance.thorium_sulfate", "substance.cerium_sulfate", "substance.lanthanum_sulfate", "substance.neodymium_sulfate"]
+
+[[records]]
+id = "material.monazite_residue"
+name = "monazite digest residue"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+description = "Undigested sand and the radium of the thorium series that stays in it (NUC1d). Radioactive waste."
+components = ["substance.cerium_phosphate", "substance.quartz"]
+
+[[records]]
+id = "material.thorium_phosphate"
+name = "thorium phosphate cake"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+description = "Thorium phosphate with a little rare-earth phosphate from the first pH stage (NUC1d)."
+components = ["substance.thorium_phosphate"]
+
+[[records]]
+id = "material.thorium_filtrate"
+name = "thorium stage filtrate"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+description = "Filtrate of the thorium stage: rare-earth sulfates, sodium salts and acid (NUC1d)."
+components = ["substance.cerium_sulfate"]
+
+[[records]]
+id = "material.thorium_nitrate_solution"
+name = "thorium nitrate solution"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+description = "Thorium nitrate in solution from the cake and nitric acid: the gas mantle raw material (NUC1d)."
+components = ["substance.thorium_nitrate"]
+
+[[records]]
+id = "material.thorium_nitrate_residue"
+name = "thorium nitrate residue"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+description = "What the nitric acid did not dissolve of the thorium cake (NUC1d)."
+components = ["substance.thorium_phosphate"]
+
+[[records]]
+id = "material.rare_earth_filtrate"
+name = "rare-earth oxalate filtrate"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+description = "Filtrate after the rare-earth oxalates (NUC1d)."
+components = ["substance.oxalic_acid"]
+
+[[records]]
+id = "material.rare_earth_oxalates"
+name = "rare-earth oxalates"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+description = "Cerium, lanthanum and neodymium oxalates with the thorium that stayed (NUC1d)."
+components = ["substance.cerium_oxalate", "substance.lanthanum_oxalate", "substance.neodymium_oxalate", "substance.thorium_oxalate"]
+
+[[records]]
+id = "material.radium_solution"
+name = "radium chloride solution"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+description = "Residue taken into hydrochloric solution: radium and lead chlorides (NUC1d)."
+components = ["substance.radium_chloride", "substance.lead_chloride"]
+
+[[records]]
+id = "material.radium_residue"
+name = "radium residue"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+description = "What the acid did not dissolve of the residue (NUC1d). Radioactive waste."
+components = ["substance.quartz"]
+
+[[records]]
+id = "material.radium_filtrate"
+name = "radium filtrate"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+description = "Filtrate after barium sulfate carried the radium out (NUC1d)."
+components = ["substance.barium_chloride"]
+
+[[records]]
+id = "material.radium_barium_sulfate"
+name = "radium-barium sulfate"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+description = "Barium sulfate with the radium and lead sulfates that went with it by coprecipitation (NUC1d)."
+components = ["substance.radium_sulfate"]
+
+[[records]]
+id = "material.chloride_solution"
+name = "radium-barium chloride solution"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+description = "Barium and radium chlorides back in solution after the sulfate was reduced (NUC1d)."
+components = ["substance.radium_chloride", "substance.barium_chloride"]
+
+[[records]]
+id = "material.sulfate_left"
+name = "sulfate left over"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+description = "Sulfates the reduction did not take (NUC1d)."
+components = ["substance.radium_sulfate"]
+
+[[records]]
+id = "material.conversion_gas"
+name = "conversion gas"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+description = "Carbon monoxide and hydrogen sulfide of the sulfate reduction and the sulfide acid step (NUC1d)."
+components = ["species.legacy_052", "substance.hydrogen_sulfide"]
+
+[[records]]
+id = "material.chloride_mother_liquor"
+name = "chloride mother liquor"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+description = "Mother liquor of a fractional crystallisation of radium-barium chloride (NUC1d)."
+components = ["substance.radium_chloride", "substance.barium_chloride"]
+
+[[records]]
+id = "material.radium_barium_chloride"
+name = "radium-barium chloride crystals"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+description = "Crystals of a stage of fractional crystallisation, richer in radium than the solution (NUC1d)."
+components = ["substance.radium_chloride", "substance.barium_chloride"]
+
+[[records]]
+id = "material.ore_off_gas"
+name = "ore gas"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+description = "Gases of an ore working: radon (and the helium of alpha decay) with the gases of the step (NUC1d)."
+components = ["species.legacy_052"]
+
+[[records]]
+id = "material.water_vapour"
+name = "water vapour"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+description = "Water leaving a crystallisation as vapour (NUC1d)."
+components = ["species.legacy_002"]
+
+[[records]]
+id = "material.radiochem_reagents"
+name = "radiochemistry reagents charged"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "k"
+source = "project-candidates"
+[records.structure]
+description = "The reagents charged to a step of the ore chemistry, kept as a lot for the element account (NUC1d)."
+components = ["species.legacy_057"]

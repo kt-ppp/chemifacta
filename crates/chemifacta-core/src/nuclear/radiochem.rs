@@ -187,8 +187,60 @@ const RARE_EARTHS: [(&str, &str, &str); 3] = [
     ("Nd", "NdPO4", "Nd2(SO4)3"),
 ];
 
+/// Ledger records of the chemicals of the steps (data/ledger/nuc1d.toml and the
+/// older records of the reagents).
+const RECORDS: [(&str, &str); 41] = [
+    ("UO2", "substance.uraninite"),
+    ("UO2SO4", "substance.uranyl_sulfate"),
+    ("Na2U2O7", "substance.sodium_diuranate"),
+    ("ThSiO4", "substance.thorite"),
+    ("CePO4", "substance.cerium_phosphate"),
+    ("LaPO4", "substance.lanthanum_phosphate"),
+    ("NdPO4", "substance.neodymium_phosphate"),
+    ("Ce2(SO4)3", "substance.cerium_sulfate"),
+    ("La2(SO4)3", "substance.lanthanum_sulfate"),
+    ("Nd2(SO4)3", "substance.neodymium_sulfate"),
+    ("Th(SO4)2", "substance.thorium_sulfate"),
+    ("Th3(PO4)4", "substance.thorium_phosphate"),
+    ("Th(NO3)4", "substance.thorium_nitrate"),
+    ("Th(C2O4)2", "substance.thorium_oxalate"),
+    ("Ce2(C2O4)3", "substance.cerium_oxalate"),
+    ("La2(C2O4)3", "substance.lanthanum_oxalate"),
+    ("Nd2(C2O4)3", "substance.neodymium_oxalate"),
+    ("H2C2O4", "substance.oxalic_acid"),
+    ("RaCl2", "substance.radium_chloride"),
+    ("RaSO4", "substance.radium_sulfate"),
+    ("BaCl2", "substance.barium_chloride"),
+    ("PbCl2", "substance.lead_chloride"),
+    ("MnO2", "substance.pyrolusite"),
+    ("MnSO4", "substance.manganese_sulfate"),
+    ("Mn(OH)2", "substance.manganese_hydroxide"),
+    ("Na3PO4", "substance.sodium_phosphate"),
+    ("NaH2PO4", "substance.sodium_dihydrogen_phosphate"),
+    ("BaSO4", "species.legacy_022"),
+    ("C", "species.legacy_056"),
+    ("CO", "species.legacy_052"),
+    ("H2", "substance.hydrogen"),
+    ("H2S", "substance.hydrogen_sulfide"),
+    ("Na2SO4", "species.legacy_036"),
+    ("NaNO3", "species.legacy_070"),
+    ("NaOH", "substance.sodium_hydroxide"),
+    ("PbSO4", "substance.anglesite"),
+    ("SiO2", "substance.quartz"),
+    ("H2SO4", "species.legacy_060"),
+    ("HCl", "species.legacy_057"),
+    ("HNO3", "species.legacy_069"),
+    ("H3PO4", "aqueous.h3po4_aq"),
+];
+
 fn record_of(formula: &str) -> String {
-    format!("substance.radiochem.{}", formula.to_lowercase())
+    if formula == WATER {
+        return "species.legacy_001".into();
+    }
+    RECORDS.iter().find(|(f, _)| *f == formula).map_or_else(
+        || format!("substance.radiochem.{}", formula.to_lowercase()),
+        |(_, r)| (*r).to_string(),
+    )
 }
 
 fn chem(formula: &str, phase: &str, mol: f64) -> Component {
