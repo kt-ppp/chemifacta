@@ -523,7 +523,7 @@ func _assay_lines(group: Control, assay: Dictionary, prefix: String, index: int)
 		if WET_LIQUOR_KEYS.has(instrument): text = panel._assay_text(_t(str(WET_LIQUOR_KEYS[instrument])), reading, scale, places, unit)
 		elif WET_SOLID_KEYS.has(instrument): text = panel._assay_text(_t(str(WET_SOLID_KEYS[instrument])), reading, scale, places, unit)
 		elif bench == "fire": text = panel._assay_text(_t(str(FIRE_KEYS[str(READING_WORDS[instrument])])), reading, scale, places, unit)
-		else: text = panel._assay_text(reading_name(instrument) + " %s " + unit, reading, scale, places, unit)
+		else: text = panel._assay_text(reading_name(instrument) + " %s " + unit.replace("%", "%%"), reading, scale, places, unit)
 		_line(group, text, "MonoLabel", "%sCopperAssay_%d_%s" % [prefix, index, instrument])
 
 
