@@ -122,6 +122,7 @@ pub use ammonium_sulfate::{
     liquor_equivalent_grams,
 };
 mod copper_refinery;
+mod copper_smelter;
 mod lead_blast;
 mod lead_reverberatory;
 mod superphosphate;
@@ -129,6 +130,10 @@ mod wet_copper;
 pub use copper_refinery::{
     ElectrolyticLimit, ElectrolyticRecord, ElectrolyticReference, ElectrolyticRefinerySettings,
     ElectrolyticState, FireRefineryRecord, FireRefinerySettings, electrolytic_reference,
+};
+pub use copper_smelter::{
+    CopperReference, CopperSmelterRecord, CopperSmelterSettings, CopperSmelterState, GasFate,
+    GasRoute, RoastAir, copper_reference,
 };
 pub use lead_blast::{FluxRatios, IronFlux, LeadBlastRecord, LeadBlastState, LeadSlagCheck};
 pub use lead_reverberatory::{
@@ -170,6 +175,9 @@ pub const ORE_ATACAMITE: &str = "material.atacamite_ore_lump";
 /// lead reverberatory works makes (the warehouse's item).
 pub const ORE_GALENA: &str = "material.galena_ore";
 pub const LEAD_BULLION: &str = "lead_bullion";
+/// MET2b-3: the chalcopyrite ore as the mine lots it is (the dry copper
+/// smelter's ore).
+pub const ORE_CHALCOPYRITE: &str = "material.chalcopyrite_ore";
 /// MET2a-2: the wet works' cement copper, the warehouse's item.
 pub const CEMENT_COPPER: &str = "cement_copper";
 pub const SLAG: &str = "slag";
@@ -515,6 +523,9 @@ pub struct WorksSettings {
     pub lead_reverberatory_works: KindSettings,
     pub lead_reverberatory: LeadReverberatorySettings,
     pub lead_blast_furnace_works: KindSettings,
+    /// MET2b-3.
+    pub copper_smelter_works: KindSettings,
+    pub copper_smelter: CopperSmelterSettings,
     /// ACID2d-2.
     pub coke_scrubber: CokeScrubberSettings,
     pub ammonium_sulfate_works: KindSettings,
@@ -606,6 +617,11 @@ impl WorksSettings {
         let positive = |x: f64| x.is_finite() && x > 0.0;
         self.wet_copper.validate()?;
         self.lead_reverberatory.validate()?;
+        self.copper_smelter.validate()?;
+        ensure(
+            positive(self.copper_smelter_works.t_per_person_day),
+            "invalid copper smelter crew",
+        )?;
         ensure(
             self.schema_version == 1
                 && self.classification == "provisional"
@@ -670,6 +686,7 @@ impl WorksSettings {
             WorksKind::ElectrolyticRefinery => &self.electrolytic_refinery_works,
             WorksKind::LeadReverberatoryWorks => &self.lead_reverberatory_works,
             WorksKind::LeadBlastFurnaceWorks => &self.lead_blast_furnace_works,
+            WorksKind::CopperSmelterWorks => &self.copper_smelter_works,
             WorksKind::PowerHouse
             | WorksKind::ChlorAlkaliWorks
             | WorksKind::AmmoniaWorks
@@ -881,9 +898,11 @@ pub enum WorksKind {
     /// copper is fire-refined to anodes, and the anodes are refined electrolytically).
     FireRefinery,
     ElectrolyticRefinery,
+    /// MET2b-3 「銅の製錬所（乾式）」: the roast, the matte furnace and the converter in a day.
+    CopperSmelterWorks,
 }
 impl WorksKind {
-    pub const ALL: [Self; 37] = [
+    pub const ALL: [Self; 38] = [
         Self::LoggingCamp,
         Self::CharcoalKiln,
         Self::CokeOvens,
@@ -921,6 +940,7 @@ impl WorksKind {
         Self::ElectrolyticRefinery,
         Self::LeadReverberatoryWorks,
         Self::LeadBlastFurnaceWorks,
+        Self::CopperSmelterWorks,
     ];
     pub fn code(self) -> &'static str {
         match self {
@@ -961,11 +981,19 @@ impl WorksKind {
             Self::ElectrolyticRefinery => "electrolytic_refinery",
             Self::LeadReverberatoryWorks => "lead_reverberatory_works",
             Self::LeadBlastFurnaceWorks => "lead_blast_furnace_works",
+            Self::CopperSmelterWorks => "copper_smelter_works",
         }
     }
     pub fn from_code(code: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|k| k.code() == code)
     }
+}
+/// MET2b-3: which works `run_works` runs: the gas sources (the smelters,
+/// before the factories) or the others (after the mines).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum WorksPhase {
+    GasSources,
+    Rest,
 }
 /// Why a works did not work on its last day.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -1556,6 +1584,9 @@ pub struct WorksRecord {
     /// MET3a-2: a lead blast furnace's day.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lead_blast: Option<LeadBlastRecord>,
+    /// MET2b-3: a dry copper smelter's day.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub copper_smelter: Option<CopperSmelterRecord>,
     /// ACID2d-2: an ammonium sulfate works' day.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ammonium_sulfate: Option<AmmoniumSulfateRecord>,
@@ -1630,6 +1661,7 @@ impl WorksRecord {
             wet_copper: None,
             lead_reverberatory: None,
             lead_blast: None,
+            copper_smelter: None,
             ammonium_sulfate: None,
             soap: None,
             power: None,
@@ -1700,6 +1732,9 @@ pub struct Works {
     /// MET3a-2: a lead blast furnace (its state marks the kind).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lead_blast: Option<LeadBlastState>,
+    /// MET2b-3: a dry copper smelter (its state marks the kind).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub copper_smelter: Option<CopperSmelterState>,
     /// ACID2d-2: an ammonium sulfate works' boiler fuel and saturator mother liquor.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ammonium_sulfate: Option<AmmoniumSulfateState>,
@@ -2046,6 +2081,13 @@ pub enum WorksRefusal {
     InvalidBlisterPurchase,
     /// MET3a-2 「倉庫に粗鉛がありません」(TODO: the sentence is the coordinator's)
     NoLeadBullion,
+    /// MET2b-3 (TODO: the sentence is the coordinator's): no lead chamber set to take gas stands on
+    /// the smelter's cell.
+    NoAcidWorksHere,
+    /// MET2b-3: the gas route is not one the smelter has (a works that is not a smelter).
+    InvalidGasRoute,
+    /// MET2b-3: no blister in the warehouse to sell.
+    NoBlisterCopper,
 }
 impl WorksRefusal {
     pub fn code(self) -> &'static str {
@@ -2144,6 +2186,9 @@ impl WorksRefusal {
             Self::NoNickelVitriol => "no_nickel_vitriol",
             Self::InvalidBlisterPurchase => "invalid_blister_purchase",
             Self::NoLeadBullion => "no_lead_bullion",
+            Self::NoAcidWorksHere => "no_acid_works_here",
+            Self::InvalidGasRoute => "invalid_gas_route",
+            Self::NoBlisterCopper => "no_blister_copper",
         }
     }
 }
@@ -3461,6 +3506,8 @@ impl RegionalIndustry {
                     .then(LeadReverberatoryState::default),
                 lead_blast: (kind == WorksKind::LeadBlastFurnaceWorks)
                     .then(LeadBlastState::default),
+                copper_smelter: (kind == WorksKind::CopperSmelterWorks)
+                    .then(CopperSmelterState::default),
                 superphosphate: quote.superphosphate.map(|sp| SuperphosphateState {
                     feed: sp.feed,
                     curing_days: sp.curing_days,
@@ -4472,8 +4519,27 @@ impl RegionalIndustry {
         charges: &mut Vec<(LedgerCategory, u64, String)>,
         emissions: &mut Vec<chemifacta_environment::Emission>,
         crews: &mut u64,
+        phase: WorksPhase,
     ) -> Result<()> {
-        for pending in std::mem::take(&mut self.works_pending) {
+        // MET2b-3: the smelters (the sources of the lead chambers' gas) run
+        // before the factories (`WorksPhase::GasSources`, only when one is
+        // built: an older save does not run this phase at all); the other works
+        // run after the mines.
+        let gas_phase = phase == WorksPhase::GasSources;
+        if gas_phase
+            && !self
+                .works
+                .values()
+                .any(|w| w.kind == WorksKind::CopperSmelterWorks)
+        {
+            return Ok(());
+        }
+        let pendings = if gas_phase {
+            Vec::new()
+        } else {
+            std::mem::take(&mut self.works_pending)
+        };
+        for pending in pendings {
             merge(&mut self.works_emitted, &pending.stock)?;
             emissions.push(self.emission_at(
                 pending.works,
@@ -4484,12 +4550,19 @@ impl RegionalIndustry {
             )?);
         }
         // HP1e-2: the ordered nitre arrives before the works' day.
-        self.buy_nitre(funds, charges)?;
+        if !gas_phase {
+            self.buy_nitre(funds, charges)?;
+        }
         if self.works.is_empty() {
             return Ok(());
         }
         let settings = WorksSettings::bundled()?;
-        let mut ids: Vec<(WorksKind, u64)> = self.works.values().map(|w| (w.kind, w.id)).collect();
+        let mut ids: Vec<(WorksKind, u64)> = self
+            .works
+            .values()
+            .filter(|w| (w.kind == WorksKind::CopperSmelterWorks) == gas_phase)
+            .map(|w| (w.kind, w.id))
+            .collect();
         // ELEC2d: the power houses open first; their loads follow in the
         // order of the others.
         ids.sort_by_key(|&(kind, id)| (kind != WorksKind::PowerHouse, kind, id));
@@ -4557,6 +4630,7 @@ impl RegionalIndustry {
                     WorksKind::WetCopperWorks => self.wet_copper_ready()?,
                     WorksKind::LeadReverberatoryWorks => self.lead_reverberatory_ready()?,
                     WorksKind::LeadBlastFurnaceWorks => self.lead_blast_ready()?,
+                    WorksKind::CopperSmelterWorks => self.copper_smelter_ready()?,
                     WorksKind::AmmoniumSulfateWorks => {
                         self.ammonium_sulfate_ready(settings, &works)?
                     }
@@ -4655,6 +4729,9 @@ impl RegionalIndustry {
                                             settings, &works, next_day, emissions, at,
                                         )?,
                                     WorksKind::LeadBlastFurnaceWorks => self.lead_blast_day(
+                                        settings, &mut works, next_day, emissions, at,
+                                    )?,
+                                    WorksKind::CopperSmelterWorks => self.copper_smelter_day(
                                         settings, &mut works, next_day, emissions, at,
                                     )?,
                                     WorksKind::AmmoniumSulfateWorks => self
@@ -4871,6 +4948,9 @@ impl RegionalIndustry {
             }
             self.works.insert(id, works);
         }
+        if gas_phase {
+            return Ok(());
+        }
         self.vent_hydrogen(hydrogen, next_day, emissions)?;
         self.close_coke_gas(coke_gas, next_day, emissions)?;
         for supply in &pool.supplies {
@@ -5056,6 +5136,7 @@ impl RegionalIndustry {
             wet_copper: None,
             lead_reverberatory: None,
             lead_blast: None,
+            copper_smelter: None,
             ammonium_sulfate: None,
             soap: None,
             power: None,
@@ -5159,6 +5240,7 @@ impl RegionalIndustry {
                 wet_copper: None,
                 lead_reverberatory: None,
                 lead_blast: None,
+                copper_smelter: None,
                 ammonium_sulfate: None,
                 soap: None,
                 power: None,
@@ -5288,6 +5370,7 @@ impl RegionalIndustry {
             wet_copper: None,
             lead_reverberatory: None,
             lead_blast: None,
+            copper_smelter: None,
             ammonium_sulfate: None,
             soap: None,
             power: None,
@@ -5506,6 +5589,14 @@ impl RegionalIndustry {
         for st in self.works.values().filter_map(|w| w.ammonia.as_ref()) {
             held.add_lot(&st.catalyst)?;
         }
+        // MET2b-3: the converter slag a smelter keeps for the next day's furnace charge.
+        for slag in self
+            .works
+            .values()
+            .filter_map(|w| w.copper_smelter.as_ref()?.carried_slag.as_ref())
+        {
+            held.add_lot(slag)?;
+        }
         for st in self.works.values().filter_map(|w| w.electrolytic.as_ref()) {
             held.add_lot(&st.bath)?;
             held.add_lot(&st.starter)?;
@@ -5616,6 +5707,7 @@ impl RegionalIndustry {
                     && (w.kind == WorksKind::NitricWorks) == w.nitric.is_some()
                     && (w.kind == WorksKind::Refinery) == w.refinery.is_some()
                     && (w.kind == WorksKind::ElectrolyticRefinery) == w.electrolytic.is_some()
+                    && (w.kind == WorksKind::CopperSmelterWorks) == w.copper_smelter.is_some()
                     && (w.kind == WorksKind::ShaleRetortWorks) == w.shale_retort.is_some()
                     && (w.kind == WorksKind::RubberWorks) == w.rubber.is_some()
                     && (w.kind == WorksKind::PowderMagazine) == w.magazine.is_some()
@@ -6165,6 +6257,7 @@ impl RegionalIndustry {
             wet_copper: None,
             lead_reverberatory: None,
             lead_blast: None,
+            copper_smelter: None,
             ammonium_sulfate: None,
             soap: None,
             power: None,

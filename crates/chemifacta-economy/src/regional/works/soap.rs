@@ -1434,6 +1434,7 @@ impl RegionalIndustry {
                 wet_copper: None,
                 lead_reverberatory: None,
                 lead_blast: None,
+                copper_smelter: None,
                 ammonium_sulfate: None,
                 soap: Some(soap_rec),
                 power: None,

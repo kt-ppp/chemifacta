@@ -2463,6 +2463,18 @@ impl World {
             Ok(industry.set_lead_blast_flux(works, iron_flux, ratios)?)
         })
     }
+    /// MET2b-3.1: change a dry copper smelter's iron flux and roast air ratio.
+    pub fn set_copper_smelter_flux(
+        &mut self,
+        number: RegionNumber,
+        works: u64,
+        iron_flux: chemifacta_economy::regional::works::IronFlux,
+        roast_air: chemifacta_economy::regional::works::RoastAir,
+    ) -> Result<()> {
+        self.with_region(number, |_, industry, _| {
+            Ok(industry.set_copper_smelter_flux(works, iron_flux, roast_air)?)
+        })
+    }
     /// ACID2d-1: read region `number`'s fertilizer market state, soil deficiency weights and
     /// arable area, and standing feedstock purchase pools.
     pub fn fertilizer_market_view(
@@ -2582,6 +2594,43 @@ impl World {
                 )?;
             }
             industry.take_anode_slime_for_sale(sell)?;
+            Ok(sale)
+        })
+    }
+    /// MET2b-3: sell region `number`'s warehouse blister copper to the merchant, up to the
+    /// merchant's daily cap, paid for the copper, the silver and the gold the lot holds at the
+    /// blister buying terms; the freight is charged on the share sold.
+    pub fn sell_blister_copper(
+        &mut self,
+        number: RegionNumber,
+        kg: f64,
+    ) -> Result<chemifacta_economy::MarketSaleReport> {
+        self.with_region(number, |region, industry, economy| {
+            let item = chemifacta_economy::regional::works::BLISTER_COPPER;
+            let (held, copper, silver, gold) = industry.blister_held()?;
+            if held <= 0.0 {
+                return Err(works_refusal(WorksRefusal::NoBlisterCopper));
+            }
+            let sell = kg.min(held).min(economy.blister_copper_room_kg()?);
+            let share = sell / held;
+            let freight_all = industry.item_sale_freight(region, item)?;
+            let freight = (freight_all as f64 * share).round() as u64;
+            let sale = economy.sell_blister_copper_in(
+                sell,
+                copper * share,
+                silver * share,
+                gold * share,
+                0,
+            )?;
+            if freight > 0 {
+                economy.expense_in(
+                    LedgerCategory::Transport,
+                    freight,
+                    saved::LEDGER_TRANSPORT,
+                    ledger_region(number),
+                )?;
+            }
+            industry.take_blister_for_sale(sell)?;
             Ok(sale)
         })
     }

@@ -205,6 +205,9 @@ pub(crate) struct MarketState {
     /// ELEC3d: the anode slime sold today.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) anode_slime: Option<crate::copper_trade::SlimeSales>,
+    /// MET2b-3: the blister copper sold today.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) blister_copper: Option<crate::copper_trade::SlimeSales>,
 }
 
 impl MarketState {
@@ -262,6 +265,7 @@ impl MarketState {
             soap: None,
             cement_copper: None,
             anode_slime: None,
+            blister_copper: None,
         }
     }
 }

@@ -65,6 +65,9 @@ pub fn physical_cargo(cargo: &str) -> &str {
         // and pressed yeast in sacks; syrup and spirit in barrels
         // [simplification: the M11 cargoes have no foodstuffs of their own].
         "ferm_sugar_root" | "ferm_tuber" | "chalk" => "coal",
+        // MET2b-3.2: the pyrites cinder of a lead chamber, a dry bulk solid like the ore it
+        // replaces as the iron flux [simplification: M11 has no cargo of its own].
+        chemifacta_economy::regional::CINDER_CARGO => "coal",
         "ferm_grain" | "malt" | "dried_starch" | "pressed_yeast" => "soda_ash",
         "sugar_syrup" | "ethanol" => "water",
         "tallow" | "coconut_oil" | "caustic_liquor" | "caustic_soda" | "crude_glycerin"
