@@ -1,0 +1,103 @@
+//! ECON3c.1: the prices the works read from the merchants that ECON3c moved to
+//! the base era (docs/process/ECON3.md 14, 15): black powder and dynamite, the
+//! rubber works' sulphur, the cellulose works' sulphur, glycerin and bluestone,
+//! and the FERM2 merchants' chemicals. The table is copied into the region's
+//! save when the first works is built there; a region that already had works
+//! without a table (an older save) keeps the earlier prices, which are kept
+//! here, so its days replay byte for byte.
+use std::collections::BTreeMap;
+
+use serde::{Deserialize, Serialize};
+
+use super::cellulose::{CUSO4_REAGENT, CelluloseWorksSettings};
+use super::explosives::{ExplosiveKind, ExplosivesSettings};
+use super::ferm::FermWorksSettings;
+use super::resin_own::{GLYCERIN_REAGENT, SULFUR_REAGENT};
+use super::rubber::RubberWorksSettings;
+use super::*;
+
+/// The merchants' prices a region's works use, silver a kg.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WorksInputPrices {
+    pub black_powder: f64,
+    pub dynamite: f64,
+    pub rubber_sulfur: f64,
+    pub cellulose_sulfur: f64,
+    pub cellulose_glycerin: f64,
+    pub cellulose_cuso4: f64,
+    /// FERM2 and ADV1e merchants by code (`ferm2_merchant` of the data).
+    pub ferm2: BTreeMap<String, f64>,
+}
+
+impl WorksInputPrices {
+    /// The prices of the data files now (a new game).
+    pub fn current() -> Result<Self> {
+        let explosives = ExplosivesSettings::bundled()?;
+        let cellulose = CelluloseWorksSettings::bundled()?;
+        Ok(Self {
+            black_powder: explosives.price_per_kg(ExplosiveKind::BlackPowder),
+            dynamite: explosives.price_per_kg(ExplosiveKind::Dynamite),
+            rubber_sulfur: RubberWorksSettings::bundled()?.inputs.sulfur_silver_per_kg,
+            cellulose_sulfur: cellulose.price(SULFUR_REAGENT),
+            cellulose_glycerin: cellulose.price(GLYCERIN_REAGENT),
+            cellulose_cuso4: cellulose.price(CUSO4_REAGENT),
+            ferm2: FermWorksSettings::bundled()?.ferm2_merchant.clone(),
+        })
+    }
+
+    /// The prices before ECON3c (1900 prices at the gold parity, the sulphur
+    /// of 1861, the glycerin and bluestone of the cellulose works' sources):
+    /// what a region with works but no table was running on.
+    pub fn earlier() -> Result<Self> {
+        let mut prices = Self::current()?;
+        prices.black_powder = 14.4;
+        prices.dynamite = 34.8;
+        prices.rubber_sulfur = 6.3;
+        prices.cellulose_sulfur = 6.3;
+        prices.cellulose_glycerin = 34.4;
+        prices.cellulose_cuso4 = 20.2;
+        for (code, price) in [
+            ("sodium_hydroxide", 2.5),
+            ("bleaching_powder", 1.5),
+            ("ethanol_90", 16.0),
+            ("lime", 0.5),
+            ("salt", 0.3),
+        ] {
+            prices.ferm2.insert(code.to_owned(), price);
+        }
+        Ok(prices)
+    }
+
+    pub fn explosive(&self, kind: ExplosiveKind) -> f64 {
+        match kind {
+            ExplosiveKind::BlackPowder => self.black_powder,
+            ExplosiveKind::Dynamite => self.dynamite,
+        }
+    }
+
+    /// A FERM2 or ADV1e merchant's chemical (the oil of vitriol is the resin
+    /// works' price, as in `FermWorksSettings::ferm2_price`).
+    pub fn ferm2_price(&self, code: &str) -> Result<f64> {
+        if code == "sulfuric_acid" {
+            return Ok(ResinWorksSettings::bundled()?
+                .merchant
+                .sulfuric_acid_silver_per_kg);
+        }
+        self.ferm2
+            .get(code)
+            .copied()
+            .ok_or_else(|| error(format!("no price for the merchant's {code}")))
+    }
+
+    /// The cellulose works' reagent price: the three that moved come from the
+    /// table, the others from the data.
+    pub fn cellulose_price(&self, settings: &CelluloseWorksSettings, reagent: &str) -> f64 {
+        match reagent {
+            SULFUR_REAGENT => self.cellulose_sulfur,
+            GLYCERIN_REAGENT => self.cellulose_glycerin,
+            CUSO4_REAGENT => self.cellulose_cuso4,
+            _ => settings.price(reagent),
+        }
+    }
+}

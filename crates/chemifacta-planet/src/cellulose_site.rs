@@ -230,7 +230,10 @@ impl World {
                 }
             }
         }
-        sulfur_sources.push((city.clone(), settings.merchant.sulfur_silver_per_kg));
+        sulfur_sources.push((
+            city.clone(),
+            shown.industry().input_prices()?.cellulose_sulfur,
+        ));
 
         // Surveyed limestone + merchant limestone.
         let mut lime_sources: Vec<(IronSource, f64)> = Vec::new();
@@ -368,6 +371,7 @@ impl World {
         }
 
         let m = &settings.merchant;
+        let input_prices = shown.industry().input_prices()?;
         let pulp_water_kg =
             pulp_req.water_kg + settings.pulp_mill.water_kg_per_kg_dissolving * pulp_batch.pulp_kg;
 
@@ -499,7 +503,7 @@ impl World {
                     .size(extra_recovery_vats)
                     .crew(c_grams);
                 let (cw, cu, cc) = site_costs(self, c_con, c_crew)?;
-                let extra = creq.cuso4_5h2o_kg * m.cuso4_5h2o_silver_per_kg
+                let extra = creq.cuso4_5h2o_kg * input_prices.cellulose_cuso4
                     + creq.nh3_kg * m.ammonia_silver_per_kg
                     + pulp_req.bleach_powder_kg * m.bleaching_powder_silver_per_kg;
                 let water = pulp_water_kg

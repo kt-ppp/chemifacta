@@ -1332,6 +1332,11 @@ pub struct RegionalIndustry {
     /// of the regional mass account). All omitted when empty.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     works: BTreeMap<u64, works::Works>,
+    /// ECON3c.1: the merchants' prices the works of this region use, copied
+    /// when the first works is built here. Omitted until then; a region that
+    /// has works without it (a save from before) runs on the earlier prices.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    input_prices: Option<works::WorksInputPrices>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     works_store: BTreeMap<String, chemifacta_core::metallurgy::lot::Lot>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -1873,6 +1878,7 @@ impl RegionalIndustry {
             mine_seam_yards: BTreeMap::new(),
             depot_seam_lots: BTreeMap::new(),
             works: BTreeMap::new(),
+            input_prices: None,
             works_store: BTreeMap::new(),
             works_released: BTreeMap::new(),
             works_pending: Vec::new(),

@@ -22,7 +22,7 @@ cost_low_ratio = 0.70
 cost_high_ratio = 1.30
 
 [feedstock]
-tallow_price_per_kg = 32.0
+tallow_price_per_kg = 33.98
 coconut_oil_price_per_kg = 35.0
 tallow_cap_kg_per_person_year = 1.8
 coconut_oil_port_region = 2

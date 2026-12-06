@@ -55,16 +55,16 @@ sulfuric_acid_silver_per_kg = 30.75
 soda_ash_silver_per_kg = 70.74
 caustic_soda_silver_per_kg = 106.69
 slaked_lime_silver_per_kg = 0.65
-sulfur_silver_per_kg = 6.3
+sulfur_silver_per_kg = 2.17
 limestone_silver_per_kg = 1.5
 bleaching_powder_silver_per_kg = 10.0
-# CM29 p. 655: ZnSO4 10.2 silver/kg, CuSO4.5H2O 20.2 silver/kg.
+# CM29 p. 655: ZnSO4 10.2 silver/kg (CuSO4.5H2O 20.2 there; ECON3c: the bluestone row of the ledger, 34.4).
 znso4_silver_per_kg = 10.2
 na2s_silver_per_kg = 15.0
 glucose_silver_per_kg = 12.0
 # FAT1e glycerin market P0.
-glycerin_silver_per_kg = 34.4
-cuso4_5h2o_silver_per_kg = 20.2
+glycerin_silver_per_kg = 10.46
+cuso4_5h2o_silver_per_kg = 34.4
 # ECON2b ammonia P0.
 ammonia_silver_per_kg = 692.4
 acid_solution_wt_fraction = 0.20

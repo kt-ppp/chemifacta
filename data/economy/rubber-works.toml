@@ -29,9 +29,10 @@ wash_water_kg_per_kg = 20.0
 # Cloth, fillers and other materials bought partly made (7,641,178 dollars
 # for 8,022 t): money only, with no mass or chemistry [simplification].
 other_materials_silver_per_kg = 156.0
-# The city merchants' sulphur, silver a kg (the lead chambers' price, BAL2
-# S2), with the road freight from the city.
-sulfur_silver_per_kg = 6.3
+# The city merchants' sulphur, silver a kg. ECON3c: the one price of sulphur in
+# the data (the 1887 Sicily gate of ECON2c, ledger row sulfur; it was 6.3, the
+# lead chambers' price of BAL2 S2, 1861 London).
+sulfur_silver_per_kg = 2.17
 
 # The port's crude rubber, as coconut oil: ordered only in the port region,
 # up to the year's arrivals (about 2.7 times the demand of every city).

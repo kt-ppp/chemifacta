@@ -860,8 +860,9 @@ impl RegionalIndustry {
                 return Ok(Err(CelluloseLimit::ReagentRoad));
             };
             freight += merchant_kg * rate;
+            let prices = self.input_prices()?;
             for (code, kg) in &merchant {
-                reagent_silver += charge_value(kg * s.price(code))?;
+                reagent_silver += charge_value(kg * prices.cellulose_price(s, code))?;
             }
         }
         let mut coal_kg = 0.0;

@@ -261,7 +261,8 @@ id = 'tallow'
 ware = 'tallow (feedstock)'
 file = 'soap-market.toml'
 key = 'feedstock.tallow_price_per_kg'
-value = 32.0
+value = 33.98
+previous = 32.0
 unit = 'silver/kg'
 year = 1840
 country = 'GB'
@@ -269,12 +270,11 @@ currency = 'pounds'
 class = 'derived'
 tier = 2
 method = 'tooke'
-applied = false
+applied = true
 target = 33.98
 series = [37.75, 34.0, 39.75, 45.33, 50.83, 52.0, 39.67, 42.83, 43.25, 42.67, 45.5, 43.0, 44.5]
 factor = 0.7873652
 source = 'Tooke II p.415 (n424)'
-reason = 'the file is read by the soap works (feedstock); 6 % from 33.98, left (not worth a change of an old save)'
 note = 'Tooke II p.415, Russia Y.C. tallow, quarterly quotes 1782-94 in s/cwt. Close to the 32 now.'
 
 [[prices]]
@@ -353,6 +353,24 @@ note = 'Tooke II p.407, Northern Fishery (whale) oil, per tun of 252 gallons 178
 [[prices]]
 id = 'sulfur'
 ware = 'sulfur'
+file = 'chemical-markets.toml'
+key = 'operating_prices[item=sulfur].silver_per_kg'
+value = 2.17
+unit = 'silver/kg'
+year = 1887
+country = 'IT'
+currency = 'pounds'
+class = 'derived'
+tier = 2
+method = 'pending'
+applied = false
+pending = 'brimstone price 1782-94 (Dossie 1758 near p.158? Parkes 1830? Postlethwayt)'
+reason = 'no base-era datum (pending); ECON3c: the one price of sulfur in the data is the 1887 Sicily gate of ECON2c (2.17), the works files read it'
+note = 'ECON3c: two values for one ware, 6.30 (1861 London rough brimstone, the older merchant price) and 2.17 (1887 Sicily gate, ECON2c, adopted by the merchant price review). The later decision, 2.17, is the one price; 6.3 stays in config.toml as the older form (row sulfur_old_config). Not in Tooke.'
+
+[[prices]]
+id = 'sulfur_old_config'
+ware = 'sulfur (pre-ECON2c form)'
 file = 'config.toml'
 key = 'operating_prices[item=sulfur].silver_per_kg'
 value = 6.3
@@ -361,12 +379,11 @@ year = 1861
 country = 'GB'
 currency = 'pounds'
 class = 'derived'
-tier = 2
-method = 'pending'
+tier = 1
+method = 'legacy'
 applied = false
-pending = 'brimstone price 1782-94 (Dossie 1758 near p.158? Parkes 1830? Postlethwayt)'
-reason = 'no base-era datum (pending) or a live works file or an internal price structure kept together (rubber, ADV1e: follows the feeds): see docs/process/ECON3.md 12'
-note = 'Two values for one ware: 6.30 (1861 London rough brimstone, merchant) and 2.17 (1887 Sicily mine gate, ECON2c). Not in Tooke.'
+reason = 'older-save form, never applied'
+note = 'The price of the lead-chamber pilot plant before ECON2c (1861 London rough brimstone). A save holds its own copy of config.toml; tests build the older form with it.'
 
 [[prices]]
 id = 'nitre'
@@ -502,7 +519,8 @@ id = 'black_powder'
 ware = 'black powder'
 file = 'explosives.toml'
 key = 'trade.black_powder_silver_per_kg'
-value = 14.4
+value = 4.38
+previous = 14.4
 unit = 'silver/kg'
 year = 1900
 country = 'US'
@@ -510,11 +528,10 @@ currency = 'dollars'
 class = 'derived'
 tier = 2
 method = 'wage_parity'
-applied = false
+applied = true
 target = 4.38
 wage_dollars = 2.0
 pending = 'gunpowder price 1782-94 (Government contract prices, Parliamentary papers)'
-reason = 'live file (explosives.toml is read by the works at every run, not captured by a command): ECON3c'
 note = 'US census 1900 wholesale value. Fallback: wage parity.'
 
 [[prices]]
@@ -522,7 +539,8 @@ id = 'dynamite'
 ware = 'dynamite'
 file = 'explosives.toml'
 key = 'trade.dynamite_silver_per_kg'
-value = 34.8
+value = 10.58
+previous = 34.8
 unit = 'silver/kg'
 year = 1900
 country = 'US'
@@ -530,11 +548,10 @@ currency = 'dollars'
 class = 'derived'
 tier = 3
 method = 'wage_parity'
-applied = false
+applied = true
 target = 10.58
 wage_dollars = 2.0
 pending = 'incumbent: black powder (previous row)'
-reason = 'live file (explosives.toml is read by the works at every run, not captured by a command): ECON3c'
 note = 'Invented 1867; incumbent in the base era is black powder. Fallback: wage parity.'
 
 [[prices]]
@@ -1021,3 +1038,741 @@ applied = false
 pending = 'manure and bone price 1780s; superphosphate (1842) is tier 3'
 reason = 'no base-era datum (pending) or a live works file or an internal price structure kept together (rubber, ADV1e: follows the feeds): see docs/process/ECON3.md 12'
 note = 'no source'
+
+# ECON3c: the inputs the works buy from the merchants and the crop supply (docs/process/ECON3.md 14).
+# `ref`: the file holds the price of the ware row named by `parent` (one value for one ware); `wheat`: the wheat of the
+# ethanol row; `ratio_parent` as before. A pending row names the datum that is missing; its value is not moved.
+
+[[prices]]
+id = 'cel_h2so4'
+ware = 'sulfuric acid (cellulose works merchant)'
+file = 'cellulose-works.toml'
+key = 'merchant.sulfuric_acid_silver_per_kg'
+value = 30.75
+unit = 'silver/kg'
+year = 1788
+country = 'GB'
+currency = 'silver'
+class = 'derived'
+tier = 2
+method = 'ref'
+applied = true
+target = 30.75
+parent = 'h2so4_market'
+note = 'ECON3c: the works reads the same price as the ledger row of the ware (one value for one ware).'
+
+[[prices]]
+id = 'cel_soda'
+ware = 'soda ash (cellulose works merchant)'
+file = 'cellulose-works.toml'
+key = 'merchant.soda_ash_silver_per_kg'
+value = 70.74
+unit = 'silver/kg'
+year = 1788
+country = 'GB'
+currency = 'silver'
+class = 'derived'
+tier = 2
+method = 'ref'
+applied = true
+target = 70.74
+parent = 'na2co3'
+note = 'ECON3c: the works reads the same price as the ledger row of the ware (one value for one ware).'
+
+[[prices]]
+id = 'cel_lime'
+ware = 'slaked lime (cellulose works merchant)'
+file = 'cellulose-works.toml'
+key = 'merchant.slaked_lime_silver_per_kg'
+value = 0.65
+unit = 'silver/kg'
+year = 1788
+country = 'GB'
+currency = 'silver'
+class = 'derived'
+tier = 2
+method = 'ref'
+applied = true
+target = 0.65
+parent = 'lime'
+note = 'ECON3c: the works reads the same price as the ledger row of the ware (one value for one ware).'
+
+[[prices]]
+id = 'cel_sulfur'
+ware = 'sulfur (cellulose works merchant)'
+file = 'cellulose-works.toml'
+key = 'merchant.sulfur_silver_per_kg'
+value = 2.17
+previous = 6.3
+unit = 'silver/kg'
+year = 1788
+country = 'GB'
+currency = 'silver'
+class = 'derived'
+tier = 2
+method = 'ref'
+applied = true
+target = 2.17
+parent = 'sulfur'
+note = 'ECON3c: the works reads the same price as the ledger row of the ware (one value for one ware).'
+
+[[prices]]
+id = 'cel_bleach'
+ware = 'bleaching powder (cellulose works merchant)'
+file = 'cellulose-works.toml'
+key = 'merchant.bleaching_powder_silver_per_kg'
+value = 10.0
+unit = 'silver/kg'
+year = 1788
+country = 'GB'
+currency = 'silver'
+class = 'derived'
+tier = 2
+method = 'ref'
+applied = true
+target = 10.0
+parent = 'bleach'
+note = 'ECON3c: the works reads the same price as the ledger row of the ware (one value for one ware).'
+
+[[prices]]
+id = 'cel_glycerin'
+ware = 'glycerin (cellulose works merchant)'
+file = 'cellulose-works.toml'
+key = 'merchant.glycerin_silver_per_kg'
+value = 10.46
+previous = 34.4
+unit = 'silver/kg'
+year = 1788
+country = 'GB'
+currency = 'silver'
+class = 'derived'
+tier = 2
+method = 'ref'
+applied = true
+target = 10.46
+parent = 'glycerin'
+note = 'ECON3c: the works reads the same price as the ledger row of the ware (one value for one ware). Was the FAT1e P0 of 1919-21 (34.4).'
+
+[[prices]]
+id = 'cel_cuso4'
+ware = 'copper sulfate pentahydrate (cellulose works merchant)'
+file = 'cellulose-works.toml'
+key = 'merchant.cuso4_5h2o_silver_per_kg'
+value = 34.4
+previous = 20.2
+unit = 'silver/kg'
+year = 1788
+country = 'GB'
+currency = 'silver'
+class = 'derived'
+tier = 2
+method = 'ref'
+applied = true
+target = 34.4
+parent = 'bluestone'
+note = 'ECON3c: the works reads the same price as the ledger row of the ware (one value for one ware). Was CM29 p.655 (20.2); the market row follows the copper and the acid of the base era.'
+
+[[prices]]
+id = 'cel_ammonia'
+ware = 'ammonia (cellulose works merchant)'
+file = 'cellulose-works.toml'
+key = 'merchant.ammonia_silver_per_kg'
+value = 692.4
+unit = 'silver/kg'
+year = 1788
+country = 'GB'
+currency = 'silver'
+class = 'derived'
+tier = 2
+method = 'ref'
+applied = true
+target = 692.4
+parent = 'nh3'
+note = 'ECON3c: the works reads the same price as the ledger row of the ware (one value for one ware).'
+
+[[prices]]
+id = 'res_h2so4'
+ware = 'sulfuric acid (resin works merchant)'
+file = 'resin-works.toml'
+key = 'merchant.sulfuric_acid_silver_per_kg'
+value = 30.75
+unit = 'silver/kg'
+year = 1788
+country = 'GB'
+currency = 'silver'
+class = 'derived'
+tier = 2
+method = 'ref'
+applied = true
+target = 30.75
+parent = 'h2so4_market'
+note = 'ECON3c: the works reads the same price as the ledger row of the ware (one value for one ware).'
+
+[[prices]]
+id = 'res_soda'
+ware = 'soda ash (resin works merchant)'
+file = 'resin-works.toml'
+key = 'merchant.soda_ash_silver_per_kg'
+value = 70.74
+unit = 'silver/kg'
+year = 1788
+country = 'GB'
+currency = 'silver'
+class = 'derived'
+tier = 2
+method = 'ref'
+applied = true
+target = 70.74
+parent = 'na2co3'
+note = 'ECON3c: the works reads the same price as the ledger row of the ware (one value for one ware).'
+
+[[prices]]
+id = 'res_caustic'
+ware = 'caustic soda (resin works merchant)'
+file = 'resin-works.toml'
+key = 'merchant.caustic_soda_silver_per_kg'
+value = 106.69
+unit = 'silver/kg'
+year = 1788
+country = 'GB'
+currency = 'silver'
+class = 'derived'
+tier = 2
+method = 'ref'
+applied = true
+target = 106.69
+parent = 'caustic'
+note = 'ECON3c: the works reads the same price as the ledger row of the ware (one value for one ware).'
+
+[[prices]]
+id = 'res_lime'
+ware = 'slaked lime (resin works merchant)'
+file = 'resin-works.toml'
+key = 'merchant.slaked_lime_silver_per_kg'
+value = 0.65
+unit = 'silver/kg'
+year = 1788
+country = 'GB'
+currency = 'silver'
+class = 'derived'
+tier = 2
+method = 'ref'
+applied = true
+target = 0.65
+parent = 'lime'
+note = 'ECON3c: the works reads the same price as the ledger row of the ware (one value for one ware).'
+
+[[prices]]
+id = 'rub_sulfur'
+ware = 'sulfur (rubber works merchant)'
+file = 'rubber-works.toml'
+key = 'inputs.sulfur_silver_per_kg'
+value = 2.17
+previous = 6.3
+unit = 'silver/kg'
+year = 1788
+country = 'GB'
+currency = 'silver'
+class = 'derived'
+tier = 2
+method = 'ref'
+applied = true
+target = 2.17
+parent = 'sulfur'
+note = 'ECON3c: the works reads the same price as the ledger row of the ware (one value for one ware).'
+
+[[prices]]
+id = 'ferm_naoh'
+ware = 'sodium hydroxide (FERM2 merchant)'
+file = 'fermentation-works.toml'
+key = 'ferm2_merchant.sodium_hydroxide'
+value = 106.69
+previous = 2.5
+unit = 'silver/kg'
+year = 1788
+country = 'GB'
+currency = 'silver'
+class = 'derived'
+tier = 2
+method = 'ref'
+applied = true
+target = 106.69
+parent = 'caustic'
+note = 'ECON3c: the works reads the same price as the ledger row of the ware (one value for one ware). Was 2.5 (1900 dollars at the gold parity), 40 times under the caustic soda of the resin and the cellulose works.'
+
+[[prices]]
+id = 'ferm_lime'
+ware = 'lime (FERM2 merchant)'
+file = 'fermentation-works.toml'
+key = 'ferm2_merchant.lime'
+value = 0.65
+previous = 0.5
+unit = 'silver/kg'
+year = 1788
+country = 'GB'
+currency = 'silver'
+class = 'derived'
+tier = 2
+method = 'ref'
+applied = true
+target = 0.65
+parent = 'lime'
+note = 'ECON3c: the works reads the same price as the ledger row of the ware (one value for one ware).'
+
+[[prices]]
+id = 'ferm_bleach'
+ware = 'bleaching powder (FERM2 merchant)'
+file = 'fermentation-works.toml'
+key = 'ferm2_merchant.bleaching_powder'
+value = 10.0
+previous = 1.5
+unit = 'silver/kg'
+year = 1788
+country = 'GB'
+currency = 'silver'
+class = 'derived'
+tier = 2
+method = 'ref'
+applied = true
+target = 10.0
+parent = 'bleach'
+note = 'ECON3c: the works reads the same price as the ledger row of the ware (one value for one ware).'
+
+[[prices]]
+id = 'ferm_salt'
+ware = 'salt (FERM2 merchant)'
+file = 'fermentation-works.toml'
+key = 'ferm2_merchant.salt'
+value = 3.76
+previous = 0.3
+unit = 'silver/kg'
+year = 1788
+country = 'GB'
+currency = 'silver'
+class = 'derived'
+tier = 2
+method = 'ref'
+applied = true
+target = 3.76
+parent = 'nacl'
+note = 'ECON3c: the works reads the same price as the ledger row of the ware (one value for one ware).'
+
+[[prices]]
+id = 'ferm_chalk'
+ware = 'chalk (acid saccharification merchant)'
+file = 'fermentation-works.toml'
+key = 'merchant.chalk_silver_per_kg'
+value = 0.65
+unit = 'silver/kg'
+year = 1788
+country = 'GB'
+currency = 'silver'
+class = 'derived'
+tier = 2
+method = 'ref'
+applied = true
+target = 0.65
+parent = 'lime'
+note = 'ECON3c: the file says it is the price of slaked lime; the test keeps them the same.'
+
+[[prices]]
+id = 'ferm_ethanol90'
+ware = 'ethanol 90 % (FERM2 merchant, a kg of the spirit)'
+file = 'fermentation-works.toml'
+key = 'ferm2_merchant.ethanol_90'
+value = 29.3
+previous = 16.0
+unit = 'silver/kg'
+year = 1788
+country = 'GB'
+currency = 'silver'
+class = 'derived'
+tier = 2
+method = 'ratio_parent'
+applied = true
+target = 29.3
+parent = 'ethanol'
+ratio = 0.9
+note = 'ECON3c: 90 % of the ethanol market price a kg of spirit, so the merchant is never cheaper than the market for the ethanol it holds (no buying at the merchant to sell on the market). Was 16.0 against 18.0 a kg of pure ethanol in 1900.'
+
+[[prices]]
+id = 'crop_grain'
+ware = 'grain (crop supply, the industrial share of the harvest)'
+file = 'fermentation-works.toml'
+key = 'crop_supply.grain.base_price_silver_per_kg'
+value = 8.81
+previous = 3.0
+unit = 'silver/kg'
+year = 1788
+country = 'GB'
+currency = 'silver'
+class = 'derived'
+tier = 2
+method = 'wheat'
+applied = true
+target = 8.81
+parent = 'ethanol'
+note = 'ECON3c: the wheat of the Gazette average of 1782-94 (Kirkland 1917 pp.31-32, the series of the ethanol row), in silver a kg; it is the grain of the ethanol cost model. Was 3.0 (US Census 1900 and Wiley 1910 at the gold parity). A save keeps the supply settings it captured at its first order.'
+
+[[prices]]
+id = 'crop_root'
+ware = 'sugar root (crop supply)'
+file = 'fermentation-works.toml'
+key = 'crop_supply.root.base_price_silver_per_kg'
+value = 2.5
+previous = 0.85
+unit = 'silver/kg'
+year = 1788
+country = 'GB'
+currency = 'silver'
+class = 'estimate'
+tier = 2
+method = 'ratio_parent'
+applied = true
+target = 2.5
+parent = 'crop_grain'
+ratio = 0.28333
+note = 'ECON3c [provisional]: the ratio of 1900 (0.85 / 3.0) to the grain of the base era; no root price of 1782-94 found.'
+
+[[prices]]
+id = 'crop_tuber'
+ware = 'tuber (crop supply)'
+file = 'fermentation-works.toml'
+key = 'crop_supply.tuber.base_price_silver_per_kg'
+value = 2.79
+previous = 0.95
+unit = 'silver/kg'
+year = 1788
+country = 'GB'
+currency = 'silver'
+class = 'estimate'
+tier = 2
+method = 'ratio_parent'
+applied = true
+target = 2.79
+parent = 'crop_grain'
+ratio = 0.31667
+note = 'ECON3c [provisional]: the ratio of 1900 (0.95 / 3.0) to the grain of the base era; no potato price of 1782-94 found.'
+
+[[prices]]
+id = 'cel_limestone'
+ware = 'limestone (cellulose works merchant)'
+file = 'cellulose-works.toml'
+key = 'merchant.limestone_silver_per_kg'
+value = 1.5
+unit = 'silver/kg'
+year = 1900
+country = 'US'
+currency = 'dollars'
+class = 'derived'
+tier = 3
+method = 'pending'
+applied = false
+pending = 'limestone, city price 1782-94'
+reason = 'ECON3c: no base-era datum; the works input stays at its own source until the datum is found (see docs/process/ECON3.md 14)'
+note = 'Also config.toml operating_prices limestone 0.08 (quarry gate, a different thing).'
+
+[[prices]]
+id = 'cel_na2s'
+ware = 'sodium sulfide (cellulose works merchant)'
+file = 'cellulose-works.toml'
+key = 'merchant.na2s_silver_per_kg'
+value = 15.0
+unit = 'silver/kg'
+year = 1900
+country = 'US'
+currency = 'dollars'
+class = 'derived'
+tier = 3
+method = 'pending'
+applied = false
+pending = 'sodium sulfide price (a ware of 1860 and later)'
+reason = 'ECON3c: no base-era datum; the works input stays at its own source until the datum is found (see docs/process/ECON3.md 14)'
+note = ''
+
+[[prices]]
+id = 'cel_glucose'
+ware = 'glucose (cellulose works merchant)'
+file = 'cellulose-works.toml'
+key = 'merchant.glucose_silver_per_kg'
+value = 12.0
+unit = 'silver/kg'
+year = 1900
+country = 'US'
+currency = 'dollars'
+class = 'derived'
+tier = 3
+method = 'pending'
+applied = false
+pending = 'glucose price of the base era (starch sugar, 1811 and later)'
+reason = 'ECON3c: no base-era datum; the works input stays at its own source until the datum is found (see docs/process/ECON3.md 14)'
+note = ''
+
+[[prices]]
+id = 'rub_other'
+ware = 'other materials of the rubber works (money only)'
+file = 'rubber-works.toml'
+key = 'inputs.other_materials_silver_per_kg'
+value = 156.0
+unit = 'silver/kg'
+year = 1900
+country = 'US'
+currency = 'dollars'
+class = 'derived'
+tier = 3
+method = 'pending'
+applied = false
+pending = 'cloth and fillers: no ware, a share of the product price'
+reason = 'ECON3c: no base-era datum; the works input stays at its own source until the datum is found (see docs/process/ECON3.md 14)'
+note = ''
+
+[[prices]]
+id = 'rub_crude'
+ware = 'crude rubber (import)'
+file = 'rubber-works.toml'
+key = 'import.crude_rubber_silver_per_kg'
+value = 230.0
+unit = 'silver/kg'
+year = 1900
+country = 'US'
+currency = 'dollars'
+class = 'derived'
+tier = 3
+method = 'pending'
+applied = false
+pending = 'caoutchouc price 1782-94'
+reason = 'ECON3c: no base-era datum; the works input stays at its own source until the datum is found (see docs/process/ECON3.md 14)'
+note = ''
+
+[[prices]]
+id = 'dye_dichromate'
+ware = 'potassium dichromate (dyestuff works merchant)'
+file = 'dyestuff-works.toml'
+key = 'merchant.potassium_dichromate_silver_per_kg'
+value = 69.8
+unit = 'silver/kg'
+year = 1861
+country = 'GB'
+currency = 'pounds'
+class = 'derived'
+tier = 3
+method = 'pending'
+applied = false
+pending = 'bichromate of potash: made from 1820s; a ware of 1861 price'
+reason = 'ECON3c: no base-era datum; the works input stays at its own source until the datum is found (see docs/process/ECON3.md 14)'
+note = ''
+
+[[prices]]
+id = 'dye_chlorate'
+ware = 'potassium chlorate (dyestuff works merchant)'
+file = 'dyestuff-works.toml'
+key = 'merchant.potassium_chlorate_silver_per_kg'
+value = 75.3
+unit = 'silver/kg'
+year = 1861
+country = 'GB'
+currency = 'pounds'
+class = 'derived'
+tier = 3
+method = 'pending'
+applied = false
+pending = 'chlorate of potash: made from 1800s; a ware of 1861 price'
+reason = 'ECON3c: no base-era datum; the works input stays at its own source until the datum is found (see docs/process/ECON3.md 14)'
+note = ''
+
+[[prices]]
+id = 'dye_fuming'
+ware = 'fuming sulfuric acid (dyestuff works merchant)'
+file = 'dyestuff-works.toml'
+key = 'merchant.fuming_sulfuric_acid_silver_per_kg'
+value = 150.0
+unit = 'silver/kg'
+year = 1900
+country = 'US'
+currency = 'dollars'
+class = 'derived'
+tier = 3
+method = 'pending'
+applied = false
+pending = 'Nordhausen oil of vitriol price'
+reason = 'ECON3c: no base-era datum; the works input stays at its own source until the datum is found (see docs/process/ECON3.md 14)'
+note = ''
+
+[[prices]]
+id = 'milk'
+ware = 'skim milk (casein works supply)'
+file = 'resin-works.toml'
+key = 'milk_supply.base_price_silver_per_kg'
+value = 1.2
+unit = 'silver/kg'
+year = 1919
+country = 'US'
+currency = 'dollars'
+class = 'derived'
+tier = 3
+method = 'pending'
+applied = false
+pending = 'milk price of the base era'
+reason = 'ECON3c: no base-era datum; the works input stays at its own source until the datum is found (see docs/process/ECON3.md 14)'
+note = ''
+
+[[prices]]
+id = 'ferm_hcl'
+ware = 'hydrochloric acid (FERM2 merchant)'
+file = 'fermentation-works.toml'
+key = 'ferm2_merchant.hydrochloric_acid'
+value = 0.8
+unit = 'silver/kg'
+year = 1900
+country = 'US'
+currency = 'dollars'
+class = 'derived'
+tier = 3
+method = 'pending'
+applied = false
+pending = 'muriatic acid price 1782-94'
+reason = 'ECON3c: no base-era datum; the works input stays at its own source until the datum is found (see docs/process/ECON3.md 14)'
+note = 'The config.toml older form holds 2.0.'
+
+[[prices]]
+id = 'ferm_aniline'
+ware = 'aniline (FERM2 merchant)'
+file = 'fermentation-works.toml'
+key = 'ferm2_merchant.aniline'
+value = 6.0
+unit = 'silver/kg'
+year = 1900
+country = 'US'
+currency = 'dollars'
+class = 'derived'
+tier = 3
+method = 'pending'
+applied = false
+pending = 'aniline (a ware of 1856 and later): wage parity of its first prices'
+reason = 'ECON3c: no base-era datum; the works input stays at its own source until the datum is found (see docs/process/ECON3.md 14)'
+note = ''
+
+[[prices]]
+id = 'ferm_anhydride'
+ware = 'acetic anhydride (FERM2 merchant)'
+file = 'fermentation-works.toml'
+key = 'ferm2_merchant.acetic_anhydride'
+value = 8.0
+unit = 'silver/kg'
+year = 1900
+country = 'US'
+currency = 'dollars'
+class = 'derived'
+tier = 3
+method = 'pending'
+applied = false
+pending = 'acetic anhydride price (a ware of 1852 and later)'
+reason = 'ECON3c: no base-era datum; the works input stays at its own source until the datum is found (see docs/process/ECON3.md 14)'
+note = ''
+
+[[prices]]
+id = 'ferm_bone_char'
+ware = 'bone char (FERM2 merchant)'
+file = 'fermentation-works.toml'
+key = 'ferm2_merchant.bone_char'
+value = 3.0
+unit = 'silver/kg'
+year = 1900
+country = 'US'
+currency = 'dollars'
+class = 'derived'
+tier = 3
+method = 'pending'
+applied = false
+pending = 'bone black price 1782-94'
+reason = 'ECON3c: no base-era datum; the works input stays at its own source until the datum is found (see docs/process/ECON3.md 14)'
+note = ''
+
+[[prices]]
+id = 'ferm_co2'
+ware = 'carbon dioxide (FERM2 merchant)'
+file = 'fermentation-works.toml'
+key = 'ferm2_merchant.carbon_dioxide'
+value = 0.1
+unit = 'silver/kg'
+year = 1900
+country = 'US'
+currency = 'dollars'
+class = 'derived'
+tier = 3
+method = 'pending'
+applied = false
+pending = 'carbonic acid gas: no base-era trade'
+reason = 'ECON3c: no base-era datum; the works input stays at its own source until the datum is found (see docs/process/ECON3.md 14)'
+note = ''
+
+[[prices]]
+id = 'ferm_paper'
+ware = 'blank photographic paper (ADV1e merchant)'
+file = 'fermentation-works.toml'
+key = 'ferm2_merchant.blank_paper'
+value = 8.0
+unit = 'silver/kg'
+year = 1900
+country = 'US'
+currency = 'dollars'
+class = 'derived'
+tier = 3
+method = 'pending'
+applied = false
+pending = 'photographic paper: a ware of 1850 and later'
+reason = 'ECON3c: no base-era datum; the works input stays at its own source until the datum is found (see docs/process/ECON3.md 14)'
+note = ''
+
+[[prices]]
+id = 'ferm_graphite'
+ware = 'graphite electrode (ADV1e merchant)'
+file = 'fermentation-works.toml'
+key = 'ferm2_merchant.graphite_electrode'
+value = 6.0
+unit = 'silver/kg'
+year = 1900
+country = 'US'
+currency = 'dollars'
+class = 'derived'
+tier = 3
+method = 'pending'
+applied = false
+pending = 'carbon electrode: a ware of 1880 and later'
+reason = 'ECON3c: no base-era datum; the works input stays at its own source until the datum is found (see docs/process/ECON3.md 14)'
+note = ''
+
+[[prices]]
+id = 'ferm_chlorine'
+ware = 'chlorine (ADV1e merchant)'
+file = 'fermentation-works.toml'
+key = 'ferm2_merchant.chlorine'
+value = 3.0
+unit = 'silver/kg'
+year = 1900
+country = 'US'
+currency = 'dollars'
+class = 'derived'
+tier = 3
+method = 'pending'
+applied = false
+pending = 'liquid chlorine: a ware of 1890 and later'
+reason = 'ECON3c: no base-era datum; the works input stays at its own source until the datum is found (see docs/process/ECON3.md 14)'
+note = ''
+
+[[prices]]
+id = 'nitre_old_config'
+ware = 'nitre (pre-ECON2c form)'
+file = 'config.toml'
+key = 'operating_prices[item=nitre].silver_per_kg'
+value = 9.8421
+unit = 'silver/kg NaNO3'
+year = 1871
+country = 'GB'
+currency = 'pounds'
+class = 'derived'
+tier = 1
+method = 'legacy'
+applied = false
+reason = 'older-save form, never applied (ECON3c: the one price of nitre in the data is the 7.30 of chemical-markets.toml, row nitre)'
+note = 'The price of the lead-chamber pilot plant before ECON2c. A save holds its own copy of config.toml; tests build the older form with it. The 5.80 of data/industry/costs.toml is the producer deposit price, not the merchant.'

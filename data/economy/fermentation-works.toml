@@ -116,21 +116,23 @@ water_kg_per_kg = 30.0
 
 # The merchants' chemicals of the three works, silver a kg [provisional]. The
 # sulfuric acid is the resin chain's (data/economy/resin-works.toml). The
-# ethanol 90 % is priced near the ethanol market's reference (18 silver/kg of
-# pure ethanol, data/economy/fermentation-markets.toml).
+# ethanol 90 % is 0.9 of the ethanol market's reference a kg of the spirit
+# (data/economy/fermentation-markets.toml). ECON3c: the prices of the wares that
+# have a ledger row (caustic soda, lime, bleaching powder, salt, ethanol) are the
+# ledger's; the others stay at their own sources, see data/economy/price-eras.toml.
 [ferm2_merchant]
-sodium_hydroxide = 2.5
+sodium_hydroxide = 106.69
 hydrochloric_acid = 0.8
 aniline = 6.0
 acetic_anhydride = 8.0
-bleaching_powder = 1.5
-ethanol_90 = 16.0
-lime = 0.5
+bleaching_powder = 10.0
+ethanol_90 = 29.3
+lime = 0.65
 bone_char = 3.0
 carbon_dioxide = 0.1
 # ADV1e: table salt, blank photographic paper, the furnace's graphite
 # electrodes and chlorine [provisional]. The oil of vitriol is the resin chain's.
-salt = 0.3
+salt = 3.76
 blank_paper = 8.0
 graphite_electrode = 6.0
 chlorine = 3.0
@@ -143,14 +145,16 @@ chalk_silver_per_kg = 0.65
 
 # Regional supply of the three crops (Q1 Option A): the share of a region's
 # harvest that reaches the market for industrial use, kg per person and year,
-# before the climate tier. Prices: FERM1.md 2.3 (Census 1900 and Wiley 1910:
-# starchy grain 2.14-4.53 silver/kg, centre 3.0; potato and sugar root
-# 0.72-1.07, centre 0.9) [derived]. The climate tiers are [provisional]:
+# before the climate tier. Prices (ECON3c, ledger rows crop_grain, crop_root,
+# crop_tuber): the grain is the wheat of 1782-94 (Kirkland 1917), 8.81 silver/kg;
+# the sugar root and the tuber are the 1900 ratios to the grain [provisional]
+# (FERM1.md 2.3 had the Census 1900 and Wiley 1910 prices: grain 3.0, root 0.85,
+# tuber 0.95). The climate tiers are [provisional]:
 # grain from semi-arid to humid land (best on the dry sub-humid plains), the
 # sugar root wants water (humid best, almost none in arid regions), the tuber
 # grows over the widest range (Wiley 1910 pp. 25-31; FERM1.md Q1).
 [crop_supply.grain]
-base_price_silver_per_kg = 3.0
+base_price_silver_per_kg = 8.81
 base_cap_kg_per_person_year = 120.0
 [[crop_supply.grain.climate_tiers]]
 climate_zone = "humid"
@@ -174,7 +178,7 @@ cap_multiplier = 0.03
 price_multiplier = 2.0
 
 [crop_supply.root]
-base_price_silver_per_kg = 0.85
+base_price_silver_per_kg = 2.5
 base_cap_kg_per_person_year = 200.0
 [[crop_supply.root.climate_tiers]]
 climate_zone = "humid"
@@ -198,7 +202,7 @@ cap_multiplier = 0.01
 price_multiplier = 2.5
 
 [crop_supply.tuber]
-base_price_silver_per_kg = 0.95
+base_price_silver_per_kg = 2.79
 base_cap_kg_per_person_year = 200.0
 [[crop_supply.tuber.climate_tiers]]
 climate_zone = "humid"
