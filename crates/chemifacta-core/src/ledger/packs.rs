@@ -336,6 +336,10 @@ pub(super) const ALL: &[(&str, &str)] = &[
         "ferm1.toml",
         include_str!("../../../../data/ledger/ferm1.toml"),
     ),
+    (
+        "ferm2.toml",
+        include_str!("../../../../data/ledger/ferm2.toml"),
+    ),
 ];
 pub(super) const LEGACY: &[(&str, &str)] = &[
     (

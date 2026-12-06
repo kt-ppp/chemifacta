@@ -281,3 +281,17 @@ FERM1 に乾燥デンプン（水分 13 %）があり、工業の精製等級の
 - クロロホルム・エーテルの収率と値段の出典、無水酢酸の工業の一次出典は見つかっていない。
 - 骨炭と骨の乾留、ニッケル鉱石の供給は、既存の data にあるか確認していない（FERM2-2 の最初の調査）。
 - 古いセーブの比較は、コードを変えていないので行っていない（FERM2-1 以降で必要）。
+
+---
+
+## 8. FERM2-1 が返す鍵の一覧（画面の文言は FERM2-4 で書く）
+
+実装は `docs/core/FERM2-1.md`。上流のクレート（core・lab・research）には日本語の文言を入れていない。実験台が返す次の鍵に文言が要る（**すべて TODO**）。
+
+- **外観（`appearance_code`）**：`white_powder`、`brown_cake`、`white_crystals`、`tinted_crystals`、`damp_crystals`、`paste`、`clear_mobile_liquid`、`clear_liquid`、`clear_heavy_liquid`、`cloudy_liquid`、`dark_liquid`、`gas`。
+- **判定（`verdict_code`）**：`ferric_violet`、`ferric_faint_violet`、`ferric_no_colour`、`litmus_acid`、`litmus_alkaline`、`litmus_neutral`、`chloride_turbid`、`chloride_clear`、`aldehyde_reduces`、`aldehyde_no_reaction`。
+- **試験（`trial`）**：`melting_point`、`ferric_chloride`、`ash_residue`、`acid_titration`、`gravity`、`litmus`、`chloride`、`aldehyde`、`look`、および操作の名前（`carboxylate`、`carboxylate_distillate`、`acidify`、`acidify_liquor`、`recrystallise`、`recrystallise_liquor`、`recrystallise_residue`、`dry`、`dry_vapour`、`acetanilide`、`acetanilide_vapour`、`aspirin`、`aspirin_vapour`、`drown`、`drown_liquor`、`ester`、`ether`、`ether_pot`、`ether_vapour`、`chloroform`、`chloroform_residue`、`chloroform_vapour`、`rectify`、`rectify_forerun`、`rectify_pot`、`rectify_vapour`）。
+- **経路（`Route`）**：`kolbe`、`schmitt`。酸（`Acid`）：`hydrochloric`、`sulfuric`。溶媒（`Solvent`）：`water`、`ethanol90`。商人の品（`Stock`）：`phenol`、`aniline`、`glacial_acetic_acid`、`acetic_anhydride`、`methanol`、`ethanol90`、`acetone`、`bleaching_powder`。
+- **読み（単位）**：融点（K）、灰分（割合）、滴定の量（m³、N/10 水酸化ナトリウム）、比重（25 ℃）、反応熱（J）。
+- **拒否（`pharma:<コード>`）**：`charge_out_of_range`、`water_out_of_range`、`temperature_out_of_range`、`hours_out_of_range`、`pressure_out_of_range`、`insufficient_material`、`unknown_substance`、`container`、`missing`、`instrument`、`no_phenol`、`alkali_ratio_out_of_range`、`pressure_too_low`、`pressure_too_high`、`temperature_too_low`、`not_enough_water`、`no_water`、`cooling_order`、`dry_too_hot`、`above_melting`、`no_aniline`、`no_acetic_acid`、`no_salicylic_acid`、`no_anhydride`、`no_methanol`、`no_ethanol`、`no_substrate`、`no_bleaching_powder`、`lime_shortage`、`catalyst_out_of_range`、`catalyst_too_much`、`cut_out_of_range`、`not_a_crystalline_solid`、`not_a_liquid`、`empty_lot`、`bad`。
+

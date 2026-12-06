@@ -1,0 +1,47 @@
+# FERM2 sourced figures (2026-12-06). Each array equals the ledger property of the same name
+# (data/ledger/ferm2.toml); the core checks this at start-up (docs/core/FERM2-1.md).
+schema_version = 1
+classification = "empirical"
+sources = ["usp9-1916", "thorpe-1912-v1-pharma", "thorpe-1912-v2-pharma", "thorpe-1912-v4-pharma", "barrowcliff-1921"]
+
+[salicylic]
+# [melting point min, melting point max, assay min (dry), ash max, mL water per g at 25 C, mL boiling water per g].
+spec = [156.0, 159.0, 0.993, 0.001, 460.0, 15.0]
+# [Schmitt autoclave temperature low, high, temperature up to which only the salicylate forms, temperature at which the para acid is the main product, share of para and hydroxyisophthalic acids in a well regulated process].
+carboxylation = [120.0, 140.0, 150.0, 220.0, 0.004]
+# [start temperature, temperature after some hours, final temperature, hours low, hours high, share of the phenol that distils back].
+kolbe = [100.0, 180.0, 200.0, 6.0, 8.0, 0.5]
+
+[acetanilide]
+# [melting point min, max, ash max, mL water per g at 25 C, mL boiling water per g].
+spec = [112.0, 114.0, 0.0005, 190.0, 20.0]
+# [Matheson pressure process temperature low, high, parts of dilute acid per part of aniline, Thorpe melting point].
+practice = [150.0, 160.0, 1.25, 114.2]
+
+[aspirin]
+# [melting point low, high, mL cold water per g, mL 90 % alcohol per g].
+spec = [134.0, 135.0, 400.0, 5.0]
+# [salicylic acid kg, acetic anhydride kg, concentrated sulphuric acid kg, start temperature low, high, final temperature].
+charge = [138.0, 120.0, 0.5, 50.0, 60.0, 90.0]
+# [conversion at equilibrium at 25 C (24 h), that temperature K, conversion at 50 C (3.5 h), that temperature K, rate factor per 10 K, temperature above which salicylosalicylic acid forms K].
+equilibrium = [0.94, 298.15, 0.86, 323.15, 2.2, 363.15]
+
+[ether]
+# [temperature low, high, best low, best high (above it sulphur dioxide forms), parts sulphuric acid, parts alcohol, alcohol strength].
+practice = [130.0, 140.0, 140.0, 145.0, 9.0, 5.0, 0.9]
+# [ether min, ether max, specific gravity min, max at 25 C, boiling point].
+spec = [0.955, 0.975, 0.713, 0.716, 35.0]
+
+[chloroform]
+# [parts of 85 % alcohol, parts of water, parts of bleaching powder, available chlorine of the powder (min), alcohol strength, starting temperature, temperature above which the cooling is turned on, highest distillation temperature].
+practice = [3.0, 60.0, 12.0, 0.35, 0.85, 40.0, 60.0, 64.0]
+# [chloroform min, max, alcohol min, max, specific gravity min, max at 25 C, boiling point].
+spec = [0.99, 0.994, 0.006, 0.01, 1.474, 1.478, 61.2]
+
+[phenol]
+# [phenol min, congealing point min, residue on evaporation max, 0.1 N bromine: g phenol per mL].
+spec = [0.97, 38.0, 0.0005, 0.001568]
+
+[bicarbonate]
+# [NaHCO3 min (dry), loss on heating at 100 C, g NaHCO3 per mL of N sulphuric acid].
+spec = [0.99, 0.365, 0.08401]

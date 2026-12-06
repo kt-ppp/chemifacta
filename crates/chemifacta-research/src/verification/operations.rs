@@ -1096,6 +1096,117 @@ pub fn operation_facts(op: &P) -> OperationFacts {
             stillage_to,
             ..
         } => f(Making).samples([beer]).products([spirit_to, stillage_to]),
+        // --- medicinal chemicals (FERM2) -----------------------------------
+        P::PourPharma { from, to, .. } => f(Moving).samples([from]).products([to]),
+        P::WeighPharma { lot } | P::ObservePharma { lot } => f(READ).samples([lot]),
+        P::TestPharma { lot, test } => {
+            use chemifacta_core::pharma::view::Test;
+            // The melting point, ash and titration use up a little of the sample; the
+            // hydrometer reading and the drops of reagent leave it.
+            match test {
+                Test::Gravity | Test::FerricChloride | Test::Litmus => f(READ).samples([lot]),
+                _ => f(PORTION).samples([lot]),
+            }
+        }
+        P::CarboxylatePharma {
+            phenol,
+            cake_to,
+            distillate_to,
+            ..
+        } => f(Making)
+            .samples([phenol])
+            .products([cake_to, distillate_to]),
+        P::AcidifyPharma {
+            cake,
+            crystals_to,
+            liquor_to,
+            ..
+        } => f(Making).samples([cake]).products([crystals_to, liquor_to]),
+        P::RecrystallisePharma {
+            crude,
+            crystals_to,
+            liquor_to,
+            residue_to,
+            ..
+        } => f(Making)
+            .samples([crude])
+            .products([crystals_to, liquor_to])
+            .products(residue_to.iter()),
+        P::DryPharma {
+            wet,
+            dried_to,
+            vapour_to,
+            ..
+        } => f(Making)
+            .samples([wet])
+            .products([dried_to])
+            .products(vapour_to.iter()),
+        P::AcetylateAnilinePharma {
+            aniline,
+            acetic,
+            crude_to,
+            vapour_to,
+            ..
+        } => f(Making)
+            .samples([aniline, acetic])
+            .products([crude_to])
+            .products(vapour_to.iter()),
+        P::AcetylateSalicylicPharma {
+            acid,
+            anhydride,
+            mix_to,
+            vapour_to,
+            ..
+        } => f(Making)
+            .samples([acid, anhydride])
+            .products([mix_to])
+            .products(vapour_to.iter()),
+        P::DrownPharma {
+            mix,
+            crystals_to,
+            liquor_to,
+            ..
+        } => f(Making).samples([mix]).products([crystals_to, liquor_to]),
+        P::EsterifyPharma {
+            acid,
+            methanol,
+            mix_to,
+            ..
+        } => f(Making).samples([acid, methanol]).products([mix_to]),
+        P::EtherPharma {
+            alcohol,
+            crude_to,
+            pot_to,
+            vapour_to,
+            ..
+        } => f(Making)
+            .samples([alcohol])
+            .products([crude_to, pot_to])
+            .products(vapour_to.iter()),
+        P::ChloroformPharma {
+            substrate,
+            powder,
+            crude_to,
+            residue_to,
+            vapour_to,
+            ..
+        } => f(Making)
+            .samples([substrate, powder])
+            .products([crude_to, residue_to])
+            .products(vapour_to.iter()),
+        P::RectifyPharma {
+            crude,
+            main_to,
+            forerun_to,
+            pot_to,
+            vapour_to,
+            ..
+        } => f(Making)
+            .samples([crude])
+            .products([main_to])
+            .products(forerun_to.iter())
+            .products(pot_to.iter())
+            .products(vapour_to.iter()),
         // --- nitric acid (HP1e) --------------------------------------------
         P::NitricRetort {
             nitre,

@@ -22,6 +22,7 @@ mod fat1d_works;
 mod fat1e_recovery;
 mod ferm1_fermentation;
 mod ferm1_works;
+mod ferm2_pharma;
 mod foundations;
 mod high_temperature;
 mod hp1b_ammonia;
