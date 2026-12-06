@@ -984,6 +984,9 @@ fn slice_readings(slice: &[RecordedStep], lab: &Lab) -> Value {
                             ElectroObservation::PhotoSheet(c) => json!({"photo_sheet": c}),
                             ElectroObservation::PhotoLot(l) => json!({"photo_lot": l}),
                             ElectroObservation::PhotoEvent(e) => json!({"photo_event": e}),
+                            // The ADV1d silicon bench is not part of this panel either.
+                            ElectroObservation::SiliconLot(l) => json!({"silicon_lot": l}),
+                            ElectroObservation::SiliconEvent(e) => json!({"silicon_event": e}),
                         };
                         let material = lab.state().lots.get(target).map(|l| l.material.clone());
                         seen.push(json!({"key": key, "target": target, "material": material, "view": view}));

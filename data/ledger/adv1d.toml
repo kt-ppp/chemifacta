@@ -1,0 +1,407 @@
+# ADV1d ledger records (2026-12-06): the electric-furnace silicon, the chlorosilanes and their impurities.
+# No thermodynamic property is entered here: the numbers the model uses (NBS TN 270-3 pages, USGS B2131 p.213) are in
+# data/silicon/silicon.toml with their pages, and the records of silicon, quartz, graphite, carbon monoxide, hydrogen,
+# hydrogen chloride and chlorine already carry theirs (docs/process/ADV1d.md).
+schema_version = 1
+
+[[records]]
+id = "substance.silicon_carbide"
+name = "silicon carbide"
+aliases = ["carborundum", "moissanite"]
+kind = "crystal"
+priority = "one"
+domain = "j"
+source = "project-candidates"
+[records.structure]
+formula = "SiC"
+phase = "s"
+description = "Silicon carbide SiC(s), the carborundum of Acheson's furnace (ADV1d; Acheson 1893). Formation values: NBS TN 270-3 Table 24(5) (298 K only), kept in data/silicon/silicon.toml."
+components = []
+
+[[records]]
+id = "substance.aluminium"
+name = "aluminium"
+aliases = ["aluminum"]
+kind = "element"
+priority = "one"
+domain = "j"
+source = "project-candidates"
+[records.structure]
+formula = "Al"
+phase = "s"
+description = "Aluminium Al(s), an impurity metal of the furnace silicon (ADV1d)."
+components = []
+
+[[records]]
+id = "substance.calcium"
+name = "calcium"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "j"
+source = "project-candidates"
+[records.structure]
+formula = "Ca"
+phase = "s"
+description = "Calcium Ca(s), an impurity metal of the furnace silicon (ADV1d)."
+components = []
+
+[[records]]
+id = "substance.boron"
+name = "boron"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "j"
+source = "project-candidates"
+[records.structure]
+formula = "B"
+phase = "s"
+description = "Boron B(s), a trace impurity of the furnace silicon (ADV1d)."
+components = []
+
+[[records]]
+id = "substance.phosphorus"
+name = "phosphorus"
+aliases = ["red phosphorus"]
+kind = "element"
+priority = "one"
+domain = "j"
+source = "project-candidates"
+[records.structure]
+formula = "P"
+phase = "s"
+description = "Phosphorus P(s) as the trace element of the furnace silicon (ADV1d); the allotrope is not distinguished."
+components = []
+
+[[records]]
+id = "substance.boron_oxide"
+name = "boron trioxide"
+aliases = ["boric oxide", "boron oxide"]
+kind = "crystal"
+priority = "one"
+domain = "j"
+source = "project-candidates"
+[records.structure]
+formula = "B2O3"
+phase = "s"
+description = "Boron trioxide B2O3(s), a trace of the quartz and the ash of coke and charcoal (ADV1d)."
+components = []
+
+[[records]]
+id = "substance.trichlorosilane"
+name = "trichlorosilane"
+aliases = ["silicochloroform", "silicon chloroform"]
+kind = "molecule"
+priority = "one"
+domain = "j"
+source = "project-candidates"
+[records.structure]
+formula = "SiHCl3"
+phase = "l"
+description = "Trichlorosilane SiHCl3(l), boiling near 305 K (Wohler and Buff 1857; ADV1d). NBS TN 270-3 Table 24(3)."
+components = []
+
+[[records]]
+id = "substance.silicon_tetrachloride"
+name = "silicon tetrachloride"
+aliases = ["tetrachlorosilane"]
+kind = "molecule"
+priority = "one"
+domain = "j"
+source = "project-candidates"
+[records.structure]
+formula = "SiCl4"
+phase = "l"
+description = "Silicon tetrachloride SiCl4(l) (Berzelius 1824; ADV1d). NBS TN 270-3 Table 24(3)."
+components = []
+
+[[records]]
+id = "substance.boron_trichloride"
+name = "boron trichloride"
+aliases = []
+kind = "molecule"
+priority = "one"
+domain = "j"
+source = "project-candidates"
+[records.structure]
+formula = "BCl3"
+phase = "l"
+description = "Boron trichloride BCl3(l), the light impurity of the chlorosilanes (ADV1d). NBS TN 270-3 Table 28(5)."
+components = []
+
+[[records]]
+id = "substance.phosphorus_trichloride"
+name = "phosphorus trichloride"
+aliases = []
+kind = "molecule"
+priority = "one"
+domain = "j"
+source = "project-candidates"
+[records.structure]
+formula = "PCl3"
+phase = "l"
+description = "Phosphorus trichloride PCl3(l), the heavy impurity of the chlorosilanes (ADV1d). NBS TN 270-3 Table 19(7)."
+components = []
+
+[[records]]
+id = "substance.aluminium_chloride"
+name = "aluminium chloride"
+aliases = ["aluminum chloride"]
+kind = "crystal"
+priority = "one"
+domain = "j"
+source = "project-candidates"
+[records.structure]
+formula = "AlCl3"
+phase = "s"
+description = "Aluminium chloride AlCl3(s), non-volatile at the temperatures of the rectifying column (ADV1d) [simplification]."
+components = []
+
+[[records]]
+id = "substance.ferrous_chloride"
+name = "ferrous chloride"
+aliases = ["iron(II) chloride"]
+kind = "crystal"
+priority = "one"
+domain = "j"
+source = "project-candidates"
+[records.structure]
+formula = "FeCl2"
+phase = "s"
+description = "Iron(II) chloride FeCl2(s), what iron becomes with hydrogen chloride (ADV1d); non-volatile [simplification]."
+components = []
+
+[[records]]
+id = "substance.ferric_chloride"
+name = "ferric chloride"
+aliases = ["iron(III) chloride"]
+kind = "crystal"
+priority = "one"
+domain = "j"
+source = "project-candidates"
+[records.structure]
+formula = "FeCl3"
+phase = "s"
+description = "Iron(III) chloride FeCl3(s), what iron becomes with chlorine (ADV1d); non-volatile at the column [simplification]."
+components = []
+
+[[records]]
+id = "aqueous.silicate"
+name = "silicate ion"
+aliases = ["metasilicate ion"]
+kind = "ion"
+priority = "one"
+domain = "j"
+source = "project-candidates"
+[records.structure]
+formula = "SiO3^2-"
+phase = "aq"
+description = "Metasilicate ion SiO3(2-), what silicon becomes in hot alkali (ADV1d)."
+components = []
+
+[[records]]
+id = "aqueous.aluminate"
+name = "aluminate ion"
+aliases = ["tetrahydroxoaluminate ion"]
+kind = "ion"
+priority = "one"
+domain = "j"
+source = "project-candidates"
+[records.structure]
+formula = "Al(OH)4-"
+phase = "aq"
+description = "Tetrahydroxoaluminate ion Al(OH)4(-), what aluminium becomes in alkali (ADV1d)."
+components = []
+
+[[records]]
+id = "material.furnace_quartz"
+name = "furnace quartz"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "j"
+source = "project-candidates"
+[records.structure]
+description = "Lump quartz (silica with a trace of aluminium, iron, calcium, boron and phosphorus oxides) for the electric furnace (ADV1d)."
+components = ["substance.quartz"]
+
+[[records]]
+id = "material.furnace_sand"
+name = "furnace sand"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "j"
+source = "project-candidates"
+[records.structure]
+description = "River sand with its clay and iron oxide, for the electric furnace (ADV1d)."
+components = ["substance.quartz"]
+
+[[records]]
+id = "material.furnace_coke"
+name = "furnace coke"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "j"
+source = "project-candidates"
+[records.structure]
+description = "Coke with its ash oxides (only the oxides the model knows), as the reducing carbon of the furnace (ADV1d)."
+components = ["species.legacy_056"]
+
+[[records]]
+id = "material.furnace_charcoal"
+name = "furnace charcoal"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "j"
+source = "project-candidates"
+[records.structure]
+description = "Charcoal with its ash oxides (only the oxides the model knows), as the reducing carbon of the furnace (ADV1d)."
+components = ["species.legacy_056"]
+
+[[records]]
+id = "material.crude_silicon"
+name = "crude silicon"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "j"
+source = "project-candidates"
+[records.structure]
+description = "Tapped metal of the electric furnace: silicon with iron, aluminium, calcium, boron and phosphorus (ADV1d)."
+components = ["substance.silicon", "substance.iron", "substance.aluminium", "substance.calcium", "substance.boron", "substance.phosphorus"]
+
+[[records]]
+id = "material.silicon_carbide_lump"
+name = "silicon carbide"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "j"
+source = "project-candidates"
+[records.structure]
+description = "The carbide lump of the furnace (ADV1d)."
+components = ["substance.silicon_carbide"]
+
+[[records]]
+id = "material.furnace_residue"
+name = "furnace residue"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "j"
+source = "project-candidates"
+[records.structure]
+description = "What the electric furnace left of the charge: quartz, carbon and ash oxides (ADV1d)."
+components = ["substance.quartz", "species.legacy_056"]
+
+[[records]]
+id = "material.silica_fume"
+name = "silica fume"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "j"
+source = "project-candidates"
+[records.structure]
+description = "The fine silica of the SiO smoke of the furnace after it burned at the mouth (ADV1d)."
+components = ["substance.quartz"]
+
+[[records]]
+id = "material.si_alkali_lye"
+name = "alkali lye"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "j"
+source = "project-candidates"
+[records.structure]
+description = "Sodium hydroxide in water for the silicon assay (ADV1d)."
+components = ["species.legacy_005", "species.legacy_004", "species.legacy_001"]
+
+[[records]]
+id = "material.silicon_assay_slurry"
+name = "silicon assay slurry"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "j"
+source = "project-candidates"
+[records.structure]
+description = "The lye, silicate and the insoluble residue after the alkali assay of silicon (ADV1d)."
+components = ["aqueous.silicate", "species.legacy_001"]
+
+[[records]]
+id = "material.si_hydrogen_chloride"
+name = "hydrogen chloride gas"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "j"
+source = "project-candidates"
+[records.structure]
+description = "Dry hydrogen chloride from a cylinder for the chlorination of silicon (ADV1d)."
+components = ["species.legacy_048"]
+
+[[records]]
+id = "material.si_chlorine"
+name = "chlorine gas"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "j"
+source = "project-candidates"
+[records.structure]
+description = "Dry chlorine from a cylinder for the chlorination of silicon (ADV1d)."
+components = ["substance.chlorine"]
+
+[[records]]
+id = "material.crude_chlorosilane"
+name = "crude chlorosilane"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "j"
+source = "project-candidates"
+[records.structure]
+description = "The liquid the cold trap took from the chlorination of silicon: trichlorosilane and silicon tetrachloride with a little boron and phosphorus chloride and dust (ADV1d)."
+components = ["substance.trichlorosilane", "substance.silicon_tetrachloride", "substance.boron_trichloride", "substance.phosphorus_trichloride"]
+
+[[records]]
+id = "material.chlorination_residue"
+name = "chlorination residue"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "j"
+source = "project-candidates"
+[records.structure]
+description = "What stays in the reactor: unreacted silicon, carbide, and the non-volatile chlorides of aluminium, iron and calcium (ADV1d)."
+components = ["substance.silicon", "substance.aluminium_chloride", "substance.ferrous_chloride"]
+
+[[records]]
+id = "material.chlorosilane_cut"
+name = "chlorosilane cut"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "j"
+source = "project-candidates"
+[records.structure]
+description = "A cut of the rectifying column (ADV1d)."
+components = ["substance.trichlorosilane", "substance.silicon_tetrachloride", "substance.boron_trichloride", "substance.phosphorus_trichloride"]
+
+[[records]]
+id = "material.chlorosilane_pot_residue"
+name = "chlorosilane pot residue"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "j"
+source = "project-candidates"
+[records.structure]
+description = "The pot's liquid after a run, with the dust of the non-volatile chlorides (ADV1d)."
+components = ["substance.silicon_tetrachloride", "substance.phosphorus_trichloride", "substance.aluminium_chloride"]

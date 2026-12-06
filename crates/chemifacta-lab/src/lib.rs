@@ -27,6 +27,7 @@ pub mod lead_acid;
 pub mod lime;
 pub mod pharma;
 pub mod photo;
+pub mod silicon;
 pub mod silver;
 pub use brine_adapter::*;
 mod instruments;
@@ -142,6 +143,7 @@ pub struct Lab {
     lead_acid_mode: bool,
     /// ADV1c photographic bench (on the electrochemistry bench).
     photo_mode: bool,
+    silicon_mode: bool,
     /// MET2a wet copper tank and its analyses (on the electrochemistry bench).
     copper_wet_mode: bool,
     /// MET2b copper fire-refining hearth (the wet copper bench's too).
@@ -248,6 +250,7 @@ impl Lab {
             copper_refining_mode: false,
             lead_acid_mode: false,
             photo_mode: false,
+            silicon_mode: false,
             copper_wet_mode: false,
             copper_fire_mode: false,
             high_pressure_mode: false,
@@ -632,6 +635,13 @@ impl Lab {
             .any(|x| x == lead_acid::MODEL_TAG)
         {
             Self::new_lead_acid(record.initial.clone(), record.seed)?
+        } else if record
+            .manifest
+            .models
+            .iter()
+            .any(|x| x == silicon::MODEL_TAG)
+        {
+            Self::new_silicon(record.initial.clone(), record.seed)?
         } else if record.manifest.models.iter().any(|x| x == photo::MODEL_TAG) {
             Self::new_photo(record.initial.clone(), record.seed)?
         } else if record
@@ -824,6 +834,13 @@ impl Lab {
             .any(|x| x == lead_acid::MODEL_TAG)
         {
             Self::new_lead_acid(record.initial.clone(), record.seed)?
+        } else if record
+            .manifest
+            .models
+            .iter()
+            .any(|x| x == silicon::MODEL_TAG)
+        {
+            Self::new_silicon(record.initial.clone(), record.seed)?
         } else if record.manifest.models.iter().any(|x| x == photo::MODEL_TAG) {
             Self::new_photo(record.initial.clone(), record.seed)?
         } else if record
@@ -2283,6 +2300,93 @@ impl Lab {
                 self.read_photo_density_op(b, sheet, *zone, r, rng)?
             }
             Operation::WeighPhotoSheet { sheet } => self.weigh_photo_sheet_op(b, sheet, r, rng)?,
+            Operation::RunElectricFurnace {
+                quartz,
+                quartz_kg,
+                carbon,
+                carbon_kg,
+                power_w,
+                duration_s,
+                operating_k,
+                into,
+            } => self.run_electric_furnace_op(
+                b,
+                (quartz, *quartz_kg),
+                (carbon, *carbon_kg),
+                *power_w,
+                *duration_s,
+                *operating_k,
+                into,
+                r,
+                rng,
+            )?,
+            Operation::AssaySilicon {
+                sample,
+                sample_kg,
+                lye,
+                lye_kg,
+                duration_s,
+                temperature_k,
+                into,
+            } => self.assay_silicon_op(
+                b,
+                (sample, *sample_kg),
+                (lye, *lye_kg),
+                *duration_s,
+                *temperature_k,
+                into,
+                r,
+                rng,
+            )?,
+            Operation::ChlorinateSilicon {
+                sample,
+                sample_kg,
+                reagent,
+                reagent_kg,
+                reactor_k,
+                duration_s,
+                trap_k,
+                into,
+            } => self.chlorinate_silicon_op(
+                b,
+                (sample, *sample_kg),
+                (reagent, *reagent_kg),
+                *reactor_k,
+                *duration_s,
+                *trap_k,
+                into,
+                r,
+                rng,
+            )?,
+            Operation::RectifyChlorosilane {
+                feed,
+                stages,
+                reflux_ratio,
+                heater_w,
+                condenser_k,
+                equilibrate_s,
+                head_limits_k,
+                max_duration_s,
+                into,
+            } => self.rectify_chlorosilane_op(
+                b,
+                feed,
+                &chemifacta_core::silicon::rectify::ColumnSettings {
+                    stages: *stages,
+                    reflux_ratio: *reflux_ratio,
+                    heater_w: *heater_w,
+                    condenser_k: *condenser_k,
+                    equilibrate_s: *equilibrate_s,
+                    head_limits_k: head_limits_k.clone(),
+                    max_duration_s: *max_duration_s,
+                },
+                into,
+                r,
+                rng,
+            )?,
+            Operation::AnalyseChlorosilane { lot, sample_kg } => {
+                self.analyse_chlorosilane_op(b, lot, *sample_kg, r, rng)?
+            }
             Operation::MakeSilverMirror {
                 plate,
                 liquid,
@@ -2796,6 +2900,12 @@ impl Lab {
                     InstrumentKind::Hydrometer => {
                         return Err(LabError::Invalid(
                             "use the organic bench to take a spirit's strength".into(),
+                        ));
+                    }
+                    InstrumentKind::ProcessMeter => {
+                        return Err(LabError::Invalid(
+                            "read the meters of the furnace, the flask and the column on the silicon bench"
+                                .into(),
                         ));
                     }
                     InstrumentKind::Photometer => {

@@ -78,3 +78,92 @@ NBS Technical Note 270-3（Wagman ら、1968、米国標準局。[PDF](https://n
 ---
 
 （以下は答えの後に追記する：実装の記録）
+
+## 6. 答えと実装の記録（2026-12-06）
+
+### 6.1 コーディネーターの答え
+
+Q1〜Q4 はすべて **案 A**。SiC の高温の表がないこと、蒸気圧が推算であることは [推算]・[暫定] として記録する（下の 6.4）。
+
+| 質問 | 実装 |
+|---|---|
+| Q1 電気炉の模型 | 集約モデル。エネルギーはヘスの法則（298 K の冷たい装入物 → 液体ケイ素 1800 K・ガス 1000 K など）。1800 K の外の平衡は計算も外挿もしない。運転温度（1900〜2300 K）は SiO の損失と SiC の割合にだけ効く |
+| Q2 生成物 | 金属ケイ素と SiC。フェロシリコンは作らない（鉄は金属の不純物） |
+| Q3 クロロシラン | HCl の経路（SiHCl₃ 主）と Cl₂ の経路（SiCl₄）。精留は SiHCl₃／SiCl₄ に BCl₃（軽）・PCl₃（重）。Fe・Al・Ca の塩化物は不揮発として釜・反応器に残る [簡略化] |
+| Q4 分析 | アルカリでの水素発生（体積）＋残渣の秤量。Al・Ca の水素の干渉あり |
+
+### 6.2 作ったもの
+
+| 層 | ファイル | 内容 |
+|---|---|---|
+| データ | `data/silicon/silicon.toml` | 全項目が暫定。NBS・USGS の値は読んだ頁を注記 |
+| 台帳 | `data/ledger/adv1d.toml`、`ledger/packs.rs` | 物質 15（SiC・Al・Ca・B・P・B₂O₃・SiHCl₃・SiCl₄・BCl₃・PCl₃・AlCl₃・FeCl₂・FeCl₃・ケイ酸イオン・アルミン酸イオン）と材料 16 |
+| 中核 | `chemifacta-core/src/silicon/` | `furnace`（電気炉）、`assay`（アルカリ分析）、`chlorination`（HCl・Cl₂ の塩素化と冷却トラップ）、`rectify`（回分精留）、`thermo`（蒸気圧・ΔH・平衡）、`species`（31 化学種と在庫 `Inv`）、`view`（見た目の種別）、`params` |
+| 実験台 | `chemifacta-lab/src/silicon.rs`、`model.rs`、`electro.rs`、`lib.rs` | 電気化学の実験台の上（ADV1c と同じ作り）。`Lab::new_silicon`、モデルタグ `ADV1d-silicon-USGS-B2131-NBS-TN270-3`、操作 5 つ、計器 4 つ |
+| 研究ノート | `chemifacta-research/src/{operation,saved,work/panel}.rs`、`verification/{operations,measurands}.rs` | 操作の写し、計器の測定量、方法名の仮置き（TODO） |
+| 試験 | 中核 `tests/all/adv1d_silicon.rs`（14）、実験台（3）、研究ノート（2） | 保存則・範囲の外・決定性・再生 |
+
+**操作**：`RunElectricFurnace`（石英または砂＋コークスまたは木炭、電力・時間・運転温度。生成物は `{into}-metal`・`-carbide`・`-residue`・`-fume`）、`AssaySilicon`（試料＋アルカリ液。水素の体積と残渣の重さを読む）、`ChlorinateSilicon`（試料＋HCl または Cl₂、反応器温度・時間・トラップ温度。凝縮液は `{into}`、残りは `{into}-residue`）、`RectifyChlorosilane`（段数・還流比・加熱・凝縮器温度・全還流時間・塔頂温度の区切り。留分は `{into}-cut1…`、釜は `{into}-pot`）、`AnalyseChlorosilane`（試料の塩素の質量分率と沸点。試料は加水分解して流す）。
+
+**計器**：`si-energy-meter`（J）、`si-gas-burette`（m³）、`si-chloride-titrator`（質量分率）、`si-head-thermometer`（K）。ほかに電気化学の実験台の天秤・温度計。
+
+**在庫**：`si-quartz`、`si-sand`、`si-coke`、`si-charcoal`、`si-lye`、`si-hydrogen-chloride`、`si-chlorine`。
+
+**保存則**：炉は元素（Si・O・C と不純物）とエネルギー（電力 ＝ 反応 ＋ 内張り ＋ 損失 ＋ 余り）、アルカリ分析は元素・電荷（水素は外へ）、塩素化は Si・Cl・H・B・P・Al・Fe（ベントは外へ）、精留は 4 つの塩化物の物質量（釜 ＋ 塔 ＋ 留分 ＋ ベント）を、試験で確かめた。実験台では各操作の前後で全元素が、評価の `atmosphere_exchange`（煙突・排水に出た分）を除いて一致する。
+
+**範囲の外は断る**：炉（電力 5〜100 kW、運転温度 1900〜2300 K、装入物 0.5〜40 kg）、反応器（450〜700 K）、トラップ・凝縮器（270〜300 K）、蒸気圧の範囲（270〜350 K）、段数・還流比・加熱、アルカリ分析（298〜372 K）。外の値は `Error::Range` を返し、在庫は減らない。
+
+### 6.3 秤量・実験の読み取りだけ（真値は見せない）
+
+実験台は ADV1c と同じく、真値を `Warning::Electro`（`player_view` で消える）に入れ、プレイヤーに見えるのは計器の読み・`ElectroObservation`（鍵だけ）。乱数はシード管理で、同じシードと同じ操作は同じ読みを返す。
+
+### 6.4 [推算]・[暫定]・[簡略化]・[未確認]
+
+- **[推算] SiC の高温の熱容量・生成熱の表がない**：B2131 に SiC の行がなく、NBS TN 270-3 は 298 K の値だけ。炉は SiC の生成エンタルピーを 298 K の値で扱い、SiC を含む平衡は計算しない。SiC と Si の割合は、炭素比と運転温度の関数（`carbide_fraction`）で与える [暫定]。2100 K 付近で切り替わるとする温度は文献の記述 [現代値、未確認]。
+- **[推算] クロロシランの蒸気圧は直接の表でなく、NBS の液と気の ΔfG の差から**：p(298 K) = exp(−ΔvapG/RT)。温度依存は ΔvapH（SiCl₄ だけ ΔCp の補正）。範囲は 270〜350 K。現代の沸点（BCl₃ 285.7 K、SiHCl₃ 305 K、SiCl₄ 330.8 K、PCl₃ 349.1 K [現代値、未確認]）と ±2〜4 K で合う（試験では範囲の比較だけ）。NBS の ΔfG は 0.01〜0.1 kcal/mol の桁の丸めがあり、不確かさは ±10 % 程度。
+- **[推算] HCl の経路の平衡**：NBS の 298 K の値と一定の ΔCp から、450〜700 K。Si ＋ 3HCl ⇌ SiHCl₃ ＋ H₂（ΔG(298 K) は NBS と USGS の ΔfG から計算し、試験で検算）。SiH₂Cl₂・SiH₃Cl は生成熱の表がないので入れない。
+- **[暫定]**：炉の損失・内張り・SiO の損失・電極の消耗・不純物の還元の割合（`[furnace]`）、塩素化の速度（`[chlorination]`）、アルカリ分析の速度（`[assay]`）、精留塔の保持量・加熱効率（`[rectify]`）、実験台の在庫・計器の分解能（`[bench]`）、操作の所要時間（`[timing]`）。どれも史料の操業に合わせて調整していない。
+- **[簡略化]**：Fe・Al・Ca の塩化物は不揮発（ごく一部が飛沫として凝縮液に混じる）。B・P は塩化物（BCl₃・PCl₃）として全量出る。塔は理想溶液（ラウールの法則）・一定のモル流量（CMO）。炉の SiO は微細なシリカになる煙として扱い、再び炭素と反応して SiC・Si になる戻りは入れない。
+- **電力の原単位は結果**：装入物 39 kg・100 kW・2 h・2150 K で 約 23 kWh/kg（計量した電力の全部を、金属ケイ素の質量で割る。装入物が尽きた後の余りも含む）。60 kW・3 h では 約 20 kWh/kg。現代の工業炉の 11〜13 kWh/kg [現代値、未確認] より大きい。理由は、実験用の小さな炉で熱損失の割合が大きいこと、SiO の損失（収率 約 0.70）。値に合わせて係数を調整していない。
+- **[未確認]**：NBS の頁の数値は 90° 回した頁画像から読み、実装で使った行を `silicon.toml` の注記の頁と照合した。B2131 の SiO の表（印刷 p.213、PDF 219）は、実装後に頁の画像で `silicon.toml` の (H−H₂₉₈)/T の 17 行と 298 K の 4 値を 1 行ずつ照合して一致した。NBS の行（SiC・SiCl₄・SiHCl₃・BCl₃・PCl₃）は、実装前に頁の画像で読んだもので、実装後の再照合はしていない。
+
+### 6.5 画面の文言（TODO、画面の段階で決める）
+
+利用者に見える文章は書いていない。仮置きと鍵：
+
+- 方法名（`chemifacta-research/src/saved.rs`、すべて `TODO(ADV1d-screens)`）：`SILICON_FURNACE`、`SILICON_ASSAY`、`SILICON_CHLORINATION`、`SILICON_RECTIFICATION`、`SILICON_ANALYSIS`。
+- 出来事の鍵（`SiliconEvent`）：`FurnaceMouthFlame`、`GasFromFlask`、`AcidGasToHood`、`FumingLiquid`、`PotRanLow`、`ColumnRanDry`。危険の警告（CO・H₂・HCl・Cl₂・クロロシランの加水分解）は鍵だけで、本文はない。
+- 見た目の種別（`silicon::view::Kind`）：`SiliconMetal`、`CarbideLump`、`FurnaceResidue`、`Fume`、`AssaySlurry`、`FumingLiquid`、`SaltResidue`（と `cloudy`）。
+- 炉が止まった理由（`Limit`）：`NotHot`・`Carbon`・`Quartz`・`Energy`。精留が止まった理由（`Stop`）：`LastCut`・`PotLow`・`Time`・`ColumnDry`。
+- 計器の測定量（`measurands.rs`）：`furnace_electricity`、`hydrogen_volume`、`chloride_fraction`、`head_temperature`。
+- 台帳の名前（`data/ledger/adv1d.toml` の `name`・`description`）は英語の仮置き。
+
+### 6.6 後の段階へ
+
+- 工場・市場・画面（電力の立地、水力の地域が有利になる、など）。
+- 四日市 2014 の乾固物の爆発の機構。
+- 高温の SiC の表（見つかれば炉の SiC の割合を平衡から出せる）。直接の蒸気圧の表（見つかれば推算を置き換える）。
+- フェロシリコン（Fe–Si の溶体）、ADV1e のホウ素・リンの除去。
+
+### 6.7 検証の結果（2026-12-06）
+
+| 検証 | 結果 |
+|---|---|
+| 中核 `cargo test -p chemifacta-core --test all -- ledger:: adv1d_silicon:: adv1c_photo::` | 34 件成功 |
+| 実験台 `cargo test -p chemifacta-lab --test all -- adv1d_silicon:: adv1c_photo:: electro` | 9 件成功 |
+| 研究ノート `cargo test -p chemifacta-research --test all -- adv1d_silicon:: adv1c_photo::` | 4 件成功 |
+| `cargo check --workspace --all-targets` | 通った（Godot の連携 crate を含む） |
+| `cargo clippy --workspace --all-targets -- -D warnings` | 警告なし |
+| `cargo fmt --all -- --check` | 差分なし |
+| `python3 tools/check-ui-text.py`、`python3 tools/check-ledger.py` | 通った |
+| 上流 crate（core・lab・research）に日本語の文字列 | なし（`silicon/`・`silicon.rs`・`adv1d.toml` を検索） |
+
+**旧セーブ・旧実験記録のバイト一致**（`/dev/shm` の一時ワークツリー、基準は作業前の HEAD 806c2b3）：
+- 惑星のセーブ（遠征 → 拠点の設営 → 調査の反映した地域、0 日目と 30 日後の 2 つ）を基準の版で書き出し、現行の版で読み込んで再保存すると 0 日目と同じバイト列。30 日進めた結果も、基準の版の 30 日後とバイトで一致した。比べる前に、台帳の内容ハッシュ（新しい台帳の記録が増えたので変わる）だけを置き換えた。
+- ADV1c の実験台（`photo_lab`）の実験記録（硝酸銀の調製・混合）を基準の版で書き出し、現行の版で再生して再度シリアライズすると、同じ文字列（13 630 バイト）。
+- 既存の実験台のデータファイルは触っていない（`data_fingerprint()` は変わらない）。追加したのは新しいファイルと、列挙型の末尾への追加だけ。
+- 一時ワークツリー・一時の試験・`/dev/shm` の作業ディレクトリは削除した。
+
+**未確認**：
+- Godot の試験（`tools/test-godot.sh --only elec2d`）は実行していない。変更は `elec_session.rs` の観測の `match` の 2 行の追加だけで、`cargo check --workspace --all-targets` は通っている。画面は作っていないので、表示の確認もない。
+- 試験は触った範囲だけ。`cargo test --workspace` と `tools/test-rust.sh` の全体は、ディスクの規則により実行していない。

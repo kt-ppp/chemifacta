@@ -47,6 +47,7 @@ pub mod reaction;
 pub mod resin;
 pub mod rubber;
 pub mod saved_text;
+pub mod silicon;
 pub mod soap;
 pub mod species;
 pub mod sulfuric_acid;
