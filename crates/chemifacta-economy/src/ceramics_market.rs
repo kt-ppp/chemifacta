@@ -70,6 +70,11 @@ pub const PHOTO_PAPER_WARE: &str = "photo_paper";
 pub const SILICON_METAL_WARE: &str = "silicon_metal";
 pub const SILICON_CARBIDE_WARE: &str = "silicon_carbide";
 pub const CHLOROSILANE_WARE: &str = "chlorosilane";
+/// NUC1e: the radioactive-ore works' products.
+pub const URANIUM_YELLOW_WARE: &str = "uranium_yellow";
+pub const THORIUM_NITRATE_WARE: &str = "thorium_nitrate";
+pub const RARE_EARTH_OXALATE_WARE: &str = "rare_earth_oxalate";
+pub const RADIUM_CHLORIDE_WARE: &str = "radium_chloride";
 /// POLY1d-2 「再生セルロースの繊維」「セロハン」.
 pub const RAYON_FIBER_WARE: &str = "rayon_fiber";
 pub const CELLOPHANE_WARE: &str = "cellophane";
@@ -142,10 +147,15 @@ pub enum Ware {
     SiliconMetal,
     SiliconCarbide,
     Chlorosilane,
+    /// NUC1e: uranium yellow, thorium nitrate, the rare-earth oxalate and radium chloride (sold by its radium).
+    UraniumYellow,
+    ThoriumNitrate,
+    RareEarthOxalate,
+    RadiumChloride,
 }
 
 impl Ware {
-    pub const ALL: [Self; 33] = [
+    pub const ALL: [Self; 37] = [
         Self::Glass,
         Self::Lime,
         Self::BleachingPowder,
@@ -179,6 +189,10 @@ impl Ware {
         Self::SiliconMetal,
         Self::SiliconCarbide,
         Self::Chlorosilane,
+        Self::UraniumYellow,
+        Self::ThoriumNitrate,
+        Self::RareEarthOxalate,
+        Self::RadiumChloride,
     ];
     pub fn code(self) -> &'static str {
         match self {
@@ -215,6 +229,10 @@ impl Ware {
             Self::SiliconMetal => SILICON_METAL_WARE,
             Self::SiliconCarbide => SILICON_CARBIDE_WARE,
             Self::Chlorosilane => CHLOROSILANE_WARE,
+            Self::UraniumYellow => URANIUM_YELLOW_WARE,
+            Self::ThoriumNitrate => THORIUM_NITRATE_WARE,
+            Self::RareEarthOxalate => RARE_EARTH_OXALATE_WARE,
+            Self::RadiumChloride => RADIUM_CHLORIDE_WARE,
         }
     }
 }
@@ -472,6 +490,18 @@ struct Adv1File {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct Nuc1File {
+    schema_version: u32,
+    #[allow(dead_code)]
+    classification: String,
+    uranium_yellow: WareSettings,
+    thorium_nitrate: WareSettings,
+    rare_earth_oxalate: WareSettings,
+    radium_chloride: WareSettings,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct CelluloseFile {
     schema_version: u32,
     #[allow(dead_code)]
@@ -645,6 +675,21 @@ impl WareSettings {
                 require(file.schema_version == 1, "lead market schema")?;
                 file.lead
             }
+            Ware::UraniumYellow
+            | Ware::ThoriumNitrate
+            | Ware::RareEarthOxalate
+            | Ware::RadiumChloride => {
+                let file: Nuc1File =
+                    toml::from_str(include_str!("../../../data/economy/nuc1-markets.toml"))
+                        .map_err(invalid)?;
+                require(file.schema_version == 1, "NUC1e market schema")?;
+                match ware {
+                    Ware::UraniumYellow => file.uranium_yellow,
+                    Ware::ThoriumNitrate => file.thorium_nitrate,
+                    Ware::RareEarthOxalate => file.rare_earth_oxalate,
+                    _ => file.radium_chloride,
+                }
+            }
             Ware::Accumulator
             | Ware::PhotoPaper
             | Ware::SiliconMetal
@@ -712,7 +757,11 @@ impl WareSettings {
                 | Ware::PhotoPaper
                 | Ware::SiliconMetal
                 | Ware::SiliconCarbide
-                | Ware::Chlorosilane,
+                | Ware::Chlorosilane
+                | Ware::UraniumYellow
+                | Ware::ThoriumNitrate
+                | Ware::RareEarthOxalate
+                | Ware::RadiumChloride,
                 None,
             ) => true,
             _ => false,
@@ -752,7 +801,11 @@ impl WareSettings {
                 | Ware::PhotoPaper
                 | Ware::SiliconMetal
                 | Ware::SiliconCarbide
-                | Ware::Chlorosilane,
+                | Ware::Chlorosilane
+                | Ware::UraniumYellow
+                | Ware::ThoriumNitrate
+                | Ware::RareEarthOxalate
+                | Ware::RadiumChloride,
                 None,
             ) => true,
             _ => false,
@@ -789,9 +842,9 @@ impl WareSettings {
         };
         require(
             self.reference_price_per_kg.is_finite()
-                && (0.001..=10_000.0).contains(&self.reference_price_per_kg)
+                && (0.001..=1.0e12).contains(&self.reference_price_per_kg)
                 && self.kg_per_person_year.is_finite()
-                && (0.001..=1000.0).contains(&self.kg_per_person_year)
+                && (1e-12..=1000.0).contains(&self.kg_per_person_year)
                 && self.elasticity.is_finite()
                 && (0.05..=5.0).contains(&self.elasticity)
                 && (1..=4).contains(&self.bands.len())
@@ -956,6 +1009,10 @@ fn slot(data: &SaveData, ware: Ware) -> Option<&WareMarkets> {
         Ware::SiliconMetal => m.silicon_metal.as_ref(),
         Ware::SiliconCarbide => m.silicon_carbide.as_ref(),
         Ware::Chlorosilane => m.chlorosilane.as_ref(),
+        Ware::UraniumYellow => m.uranium_yellow.as_ref(),
+        Ware::ThoriumNitrate => m.thorium_nitrate.as_ref(),
+        Ware::RareEarthOxalate => m.rare_earth_oxalate.as_ref(),
+        Ware::RadiumChloride => m.radium_chloride.as_ref(),
     }
 }
 
@@ -995,6 +1052,10 @@ fn slot_mut(data: &mut SaveData, ware: Ware) -> Option<&mut WareMarkets> {
         Ware::SiliconMetal => m.silicon_metal.as_mut(),
         Ware::SiliconCarbide => m.silicon_carbide.as_mut(),
         Ware::Chlorosilane => m.chlorosilane.as_mut(),
+        Ware::UraniumYellow => m.uranium_yellow.as_mut(),
+        Ware::ThoriumNitrate => m.thorium_nitrate.as_mut(),
+        Ware::RareEarthOxalate => m.rare_earth_oxalate.as_mut(),
+        Ware::RadiumChloride => m.radium_chloride.as_mut(),
     }
 }
 
@@ -1102,6 +1163,10 @@ pub(crate) fn adopt(
         Ware::SiliconMetal => state.silicon_metal = markets,
         Ware::SiliconCarbide => state.silicon_carbide = markets,
         Ware::Chlorosilane => state.chlorosilane = markets,
+        Ware::UraniumYellow => state.uranium_yellow = markets,
+        Ware::ThoriumNitrate => state.thorium_nitrate = markets,
+        Ware::RareEarthOxalate => state.rare_earth_oxalate = markets,
+        Ware::RadiumChloride => state.radium_chloride = markets,
     }
     Ok(())
 }

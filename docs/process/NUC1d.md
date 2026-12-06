@@ -2,7 +2,7 @@
 
 2026-12-07 / Worker（Claude Code）。ブランチ `pet1a-petroleum`（`main` の 6a41e35「NUC1d 方針」を取り込み済み）。方針：[nuc1-nuclear.md](../design/nuc1-nuclear.md) 末尾「NUC1d 鉱石の化学と工場」、調査：[NUC1.md](NUC1.md)、中核・測定：[NUC1a.md](NUC1a.md)・[NUC1b.md](NUC1b.md)・[NUC1b1.md](NUC1b1.md)。先例：[MET3a-2.md](MET3a-2.md)（方鉛鉱）、[MET2b-2.md](MET2b-2.md)（黄銅鉱）。
 
-**この文書の状態：2026-12-07、質問への答え（すべて案 A）を受けて NUC1d-1 を実装済み（§6）。NUC1d-2（工場・倉庫の品目・線量の記録）は §7 に追記する。** 画面の文言は作らない（鍵の一覧は §6.6）。
+**この文書の状態：2026-12-07、質問への答え（すべて案 A）を受けて NUC1d-1 を実装済み（§6）。NUC1d-2（工場・倉庫の品目・線量の記録）は §7。** 画面の文言は作らない（鍵の一覧は §6.6）。
 
 **線引き**：濃縮・再処理・兵器に関わるものは扱わない。核分裂・中性子・Z>92 のデータは入れない。ウランは天然の組成のまま（組成を変える工程はない）。ラジウムの分離は、方針に書かれた史料の方法（バリウムとの共沈・分別結晶）だけ。
 
@@ -142,5 +142,50 @@
 | clippy・fmt・check-ledger | 通過（check-ui-text は main の `txt2_smoke_test.gd:193` の 2 件で失敗：main と同じ内容で、今回の変更とは無関係） |
 | Godot（w3 など）の画面の試験 | NUC1d-2（工場を足したあと）に実行 |
 
-### 6.9 NUC1d-2 の残り
-3 つの工場（ウラン処理所・モナズ石の処理所・ラジウム室）、倉庫の品目（鉱石・ウランの黄・硝酸トリウム・希土類・塩化ラジウム・夜光塗料の原料と、放射性の残渣の保管上限）、外部 γ の線量の記録と換気・Rn、`works.toml` の設定、30 日の監査、Godot の w3。
+---
+
+## 7. NUC1d-2 の結果（3 つの工場・倉庫の品目・線量の記録・崩壊の帳簿）
+
+### 7.1 工場（economy `regional/works/nuc1.rs`、流れは core `nuclear::works`、数値は `data/nuclear/works.toml`）
+- 工場の種類：`uranium_works`（ウラン処理所）・`monazite_works`（モナズ石の処理所）・`radium_room`（ラジウム室）。状態は `Works.nuc`（換気と線量の日々。空なら保存形式に出ない）、1 日の記録は `WorksRecord.nuc`（同）。
+- **ウラン処理所**：閃ウラン鉱の鉱石（鉱山の倉庫の Lot）→ 硫酸・MnO₂ で浸出 → 液を NaOH で中和・沈殿（二ウラン酸ナトリウム＝「ウランの黄」、色材の原料）。浸出残渣（Ra・Pb の硫酸塩）は放射性の残渣へ。
+- **モナズ石の処理所**：砂 → 硫酸で分解 → pH を設定（既定 1.7）まで上げてトリウムを沈殿 → NaOH・HNO₃ で硝酸トリウムの溶液（ガスマントルの原料）。濾液から希土類のシュウ酸塩（希土類混合物）。残渣は放射性の残渣へ。
+- **ラジウム室**：倉庫の放射性の残渣 → HCl で Ra・Pb を溶かす（必要な酸は余りを仕込んで測る）→ BaCl₂ 担体と硫酸で共沈（Doerner–Hoskins）→ 炭素と HCl で塩化物へ → 分別結晶（α=1.5）→ 塩化ラジウム・バリウムの濃縮物（夜光塗料の原料）。ここで止まる：濃縮・再処理・兵器の工程はない。
+- 試薬は商人から買う（`works.toml [nuc1.reagent_silver_per_kg]`、運賃つき、台帳の「薬品代」）。水も試薬として数える[簡略化]。1 日の仕込みは日の終わりに一度に行い、実験台の所要時間（時間）は記録に出すだけで進めない[簡略化]。
+- 倉庫の品目（`ITEMS` 99→105、`SHIPPABLE_WORKS_ITEMS` 48→53）：`uranium_yellow`・`thorium_nitrate`・`rare_earth_oxalate`・`radium_chloride`（製品）、`radioactive_residue`（残渣：ラジウム室の原料、運べる）、`radioactive_liquor`（溶液の廃液）。保管の上限 `store_limit_kg`（既定 5×10⁶ kg）に達するとウラン・モナズ石の処理所は `waste_full` で止まる[暫定]。**廃棄・処分の工程は作っていない**（[未決定]：残渣の処分）。
+- 製品の売り先（市場）は作っていない：倉庫の品目で止める。
+
+### 7.2 崩壊と元素の帳簿
+- 核種つきの Lot（倉庫・放出済みの Lot）は 1 日ごとに崩壊する（`decay_nuclide_lots`、1 日の伝播行列は 1 回だけ作る）。**崩壊は元素を変える**ので、帳簿には増えた元素を `inputs`、減った元素を新しい `works_account.decayed`（空なら保存形式に出ない）に入れる。`works_audit` の出す側に `decayed` を足した。
+- 質量のない系列元素（Po・At・Rn・Fr・Ra・Ac・Pa には標準原子量がない）は、Lot の質量計算では系列の主な核種の質量数を使う（`metallurgy::lot::molar_mass` の代替。サイズの目安で、勘定は核種と mol で行う）[簡略化]。
+
+### 7.3 線量・ラジオン（`nuclear::dose`）
+- 外部 γ だけ：空気カーマ率 K = Σ A·(線の収率·E·(μen/ρ)) / (4πr²)（ENSDF の γ と Hubbell の空気の係数）、Sv≈Gy。点線源・遮蔽なし・自己吸収なし（上限）。10 keV 未満の線は数えない。r の下限 5 cm。内部被ばく・α・β・ラドンの娘核種の肺の線量は作らない。
+- 1 日の作業者の線量 ＝ 原料（距離 2 m・4 時間）＋ 製品（距離 1 m・2 時間）の線量率×時間（`works.toml [nuc1.work]` [暫定]）。直近 365 日の合計を記録し、**仮の年限度 20 mSv**（ICRP の職業人の平均。この世界での確立した値ではない仮説）と比べて `over_limit` を立てる。病気などの結果は作らない。
+- ラドン（Rn-222・Rn-220）は濃度（Bq/m³）だけ：その日の放出（気体の Lot の核種）を勤務時間に均等に出し、部屋の体積（600 m³）と換気回数（既定 4 回/時、プレイヤーが 0.5〜30 で設定：`set_nuc_ventilation`）から定常濃度を出す。線量は作らない。
+
+### 7.4 古いセーブ・保存形式（結果）
+- 新しい保存項目（`Works.nuc`・`WorksRecord.nuc`・`WorksAccount.decayed`）は空のとき保存形式に出ない。`WorksKind::ALL` は 46→49、`ITEMS` と `SHIPPABLE` は末尾への追加。
+- **古いセーブのバイト照合**：基点 8118def の一時 worktree（/dev/shm、確認後に削除）で鉛の工場つきの地域を 5 日目・30 日目に書き、今のコードで 5 日目を読んだ。再保存は**同じバイト列**、25 日進めた結果も 30 日目と**バイト一致**（台帳の内容ハッシュはセーブ内の全箇所を置き換えた。NUC1d-1 で台帳に記録を足したため）。
+
+### 7.5 試験
+| 対象 | 結果 |
+|---|---|
+| core `nuc1d_works`（6：3 つの工場の流れの元素・質量数・核の閉じ、決定性、γ の逆二乗とラドンの換気） | 通過 |
+| core `nuc1`（55）・metallurgy（14）・foundations（24） | 通過 |
+| economy `nuc1d_works`（5：ウラン処理所→ラジウム室、モナズ石、原料なしの停止、換気の設定、決定性。**毎日 `works_audit` が釣り合う**。ウラン＋ラジウム室は 33 日） | 通過 |
+| economy 全件（265）・planet 全件（206） | 通過 |
+| clippy・fmt | 下の §7.7 |
+
+### 7.6 画面の鍵の一覧（文言は書いていない。ADV1e と同じく鍵の通過のみで、Godot の一覧・建設の画面には出していない）
+- 工場の種類：`uranium_works`・`monazite_works`・`radium_room`
+- 倉庫の品：`uranium_yellow`・`thorium_nitrate`・`rare_earth_oxalate`・`radium_chloride`・`radioactive_residue`・`radioactive_liquor`
+- 止まる理由（`WorksReason`）：`no_radioactive_residue`・`waste_full`（原料の鉱石なしは既存の `no_ore`、薬品は既存の `no_reagent_funds`・`no_reagent_road`）
+- 拒否（`WorksRefusal`）：`invalid_nuc_ventilation`
+- 記録（`NucRecord`）：`feed_kg`・`reagent_kg`・`reagent_silver`・`residue_kg`・`liquor_kg`・`gas_kg`・`step_hours`・`feed_msv_per_h`・`dose_msv`・`dose_year_msv`・`over_limit`・`radon_bq_per_m3`・`ventilation_per_hour`
+- 新しい画面の文章は作っていない（ja.csv の変更は §6.6 の 2 件のみ）。
+
+### 7.7 残したこと・未確認
+- 画面（工場の建設・一覧・線量の表示）は未実装。残渣の処分、製品の市場、事故（ラドンの滞留・火災など）は後。
+- 流れの数値（過剰率・pH・結晶の割合）、試薬の値段、作業の距離・時間、部屋の体積は **[暫定]**（出典なし）。
+

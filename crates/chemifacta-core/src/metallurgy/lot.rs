@@ -925,11 +925,44 @@ pub fn species_molar_mass_formula(formula: &str, elements: &ElementTable) -> Res
 }
 
 pub(crate) fn molar_mass(formula: &str, elements: &ElementTable) -> Result<f64, Error> {
-    Formula::parse(formula, elements)
-        .map_err(|e| Error::Data(e.to_string()))?
-        .molar_mass(elements)
-        .map(|m| m.0)
-        .map_err(|e| Error::Data(e.to_string()))
+    let f = Formula::parse(formula, elements).map_err(|e| Error::Data(e.to_string()))?;
+    match f.molar_mass(elements) {
+        Ok(m) => Ok(m.0),
+        Err(crate::formula::MolarMassError::UndefinedAtomicWeight(_)) => {
+            // NUC1d: the elements of the natural decay series that have no
+            // standard atomic weight are given the mass number of the
+            // series' principal nuclide [simplification: the lot's mass is
+            // a size, not an account; the nuclides carry the exact masses].
+            let mut g = 0.0;
+            for (symbol, count) in f.composition() {
+                let weight = elements
+                    .get(symbol)
+                    .and_then(|e| e.atomic_weight)
+                    .or_else(|| series_conventional_weight(symbol))
+                    .ok_or_else(|| {
+                        Error::Data(format!("standard atomic weight is undefined for {symbol}"))
+                    })?;
+                g += weight * f64::from(*count);
+            }
+            Ok(g * 0.001)
+        }
+        Err(e) => Err(Error::Data(e.to_string())),
+    }
+}
+
+/// g/mol of the series elements without a standard atomic weight: the mass
+/// number of the principal nuclide of the natural series.
+fn series_conventional_weight(symbol: &str) -> Option<f64> {
+    Some(match symbol {
+        "Po" => 210.0,
+        "At" => 218.0,
+        "Rn" => 222.0,
+        "Fr" => 223.0,
+        "Ra" => 226.0,
+        "Ac" => 227.0,
+        "Pa" => 231.0,
+        _ => return None,
+    })
 }
 
 /// kg/mol of a metallurgy species (nonstoichiometric wustite included).

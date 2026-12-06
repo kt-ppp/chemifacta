@@ -291,6 +291,10 @@ fn ware_arg(ware: &GString) -> Result<chemifacta_economy::Ware, MineRefusal> {
         "silicon_metal" => Ok(chemifacta_economy::Ware::SiliconMetal),
         "silicon_carbide" => Ok(chemifacta_economy::Ware::SiliconCarbide),
         "chlorosilane" => Ok(chemifacta_economy::Ware::Chlorosilane),
+        "uranium_yellow" => Ok(chemifacta_economy::Ware::UraniumYellow),
+        "thorium_nitrate" => Ok(chemifacta_economy::Ware::ThoriumNitrate),
+        "rare_earth_oxalate" => Ok(chemifacta_economy::Ware::RareEarthOxalate),
+        "radium_chloride" => Ok(chemifacta_economy::Ware::RadiumChloride),
         // FERM2-4.
         "salicylic_acid" => Ok(chemifacta_economy::Ware::SalicylicAcid),
         "aspirin" => Ok(chemifacta_economy::Ware::Aspirin),
@@ -1201,6 +1205,34 @@ impl EconomySession {
         })())
     }
 
+    /// NUC1e 「放射性の残渣を処分する」: put the radioactive residue and liquor on the
+    /// land at (x_m, z_m); silver paid.
+    #[func]
+    fn dispose_radioactive_in(
+        &mut self,
+        world: Gd<WorldSession>,
+        region: i64,
+        x_m: i64,
+        z_m: i64,
+    ) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
+        works_response((|| {
+            let n = region_arg(region)?;
+            let (x, z) = (
+                u32::try_from(x_m).map_err(|_| MineRefusal::Code(json!({"code": "not_land"})))?,
+                u32::try_from(z_m).map_err(|_| MineRefusal::Code(json!({"code": "not_land"})))?,
+            );
+            self.mine_command(world, |planet| {
+                let silver = planet
+                    .dispose_radioactive_stores(n, x, z)
+                    .map_err(works_refusal)?;
+                Ok(json!({"region": n, "silver": silver}))
+            })
+        })())
+    }
+
     /// ACID2d-2 「アンモニア水を処分する（%s 銀）」: silver paid.
     #[func]
     fn dispose_liquor_in(&mut self, world: Gd<WorldSession>, region: i64) -> VarDictionary {
@@ -1483,6 +1515,22 @@ impl EconomySession {
                 (
                     "chlorosilane_market",
                     chemifacta_economy::Ware::Chlorosilane,
+                ),
+                (
+                    "uranium_yellow_market",
+                    chemifacta_economy::Ware::UraniumYellow,
+                ),
+                (
+                    "thorium_nitrate_market",
+                    chemifacta_economy::Ware::ThoriumNitrate,
+                ),
+                (
+                    "rare_earth_oxalate_market",
+                    chemifacta_economy::Ware::RareEarthOxalate,
+                ),
+                (
+                    "radium_chloride_market",
+                    chemifacta_economy::Ware::RadiumChloride,
                 ),
                 (
                     "refined_copper_market",
@@ -3196,6 +3244,7 @@ mod tests {
             lead_blast: None,
             copper_smelter: None,
             silver_refinery: None,
+            nuc: None,
             ammonium_sulfate: None,
             soap: None,
             power: None,
@@ -3432,6 +3481,7 @@ mod tests {
                 lead_blast: None,
                 copper_smelter: None,
                 silver_refinery: None,
+                nuc: None,
                 ammonium_sulfate: None,
                 soap: Some(SoapRecord {
                     fuel: KilnFuel::Wood,
@@ -3485,6 +3535,7 @@ mod tests {
             lead_blast: None,
             copper_smelter: None,
             silver_refinery: None,
+            nuc: None,
             ammonium_sulfate: None,
             has_scrubber: false,
             soapworks: None,

@@ -3135,6 +3135,19 @@ impl World {
                 chemifacta_economy::Ware::Chlorosilane => {
                     industry.take_item_for_sale(item, WorksRefusal::NoChlorosilane)?;
                 }
+                // NUC1e: the ore works' products, after the buyers' inspection.
+                chemifacta_economy::Ware::UraniumYellow => {
+                    industry.take_item_for_sale(item, WorksRefusal::NoUraniumYellow)?;
+                }
+                chemifacta_economy::Ware::ThoriumNitrate => {
+                    industry.take_item_for_sale(item, WorksRefusal::NoThoriumNitrate)?;
+                }
+                chemifacta_economy::Ware::RareEarthOxalate => {
+                    industry.take_item_for_sale(item, WorksRefusal::NoRareEarthOxalate)?;
+                }
+                chemifacta_economy::Ware::RadiumChloride => {
+                    industry.take_item_for_sale(item, WorksRefusal::NoRadiumChloride)?;
+                }
             }
             Ok(sale)
         })
@@ -3349,6 +3362,79 @@ impl World {
     pub fn dispose_works_liquor(&mut self, number: RegionNumber) -> Result<u64> {
         self.with_region(number, |region, industry, economy| {
             Ok(industry.dispose_works_liquor(region, economy, ledger_region(number))?)
+        })
+    }
+
+    /// NUC1e 「放射性の残渣を処分する」 in region `number`, on the land at (`x_m`, `z_m`):
+    /// returns the silver paid.
+    pub fn dispose_radioactive_stores(
+        &mut self,
+        number: RegionNumber,
+        x_m: u32,
+        z_m: u32,
+    ) -> Result<u64> {
+        self.with_region(number, |region, industry, economy| {
+            Ok(industry.dispose_radioactive_stores(
+                region,
+                economy,
+                ledger_region(number),
+                chemifacta_world::Position { x_m, z_m },
+            )?)
+        })
+    }
+    /// NUC1e: the sites radioactive stores were put at in region `number`.
+    pub fn radioactive_sites(
+        &self,
+        number: RegionNumber,
+    ) -> Result<Vec<chemifacta_economy::regional::works::RadioactiveSite>> {
+        let state = self.region(number)?;
+        Ok(state.industry().radioactive_sites(state.region())?)
+    }
+    /// NUC1f 「遮へいを置く」 at a station of a nuclear works: the silver paid.
+    pub fn set_nuc_shield(
+        &mut self,
+        number: RegionNumber,
+        works: u64,
+        station: chemifacta_economy::regional::works::NucStation,
+        shield: Option<chemifacta_core::nuclear::dose::Shield>,
+    ) -> Result<u64> {
+        self.with_region(number, |_, industry, economy| {
+            Ok(industry.set_nuc_shield(works, station, shield, economy, ledger_region(number))?)
+        })
+    }
+    /// NUC1f: the working distance of a station, m.
+    pub fn set_nuc_distance(
+        &mut self,
+        number: RegionNumber,
+        works: u64,
+        station: chemifacta_economy::regional::works::NucStation,
+        metres: f64,
+    ) -> Result<()> {
+        self.with_region(number, |_, industry, _| {
+            Ok(industry.set_nuc_distance(works, station, metres)?)
+        })
+    }
+    /// NUC1f: the roster of radiation workers over the hands a day takes.
+    pub fn set_nuc_roster(&mut self, number: RegionNumber, works: u64, factor: f64) -> Result<()> {
+        self.with_region(number, |_, industry, _| {
+            Ok(industry.set_nuc_roster(works, factor)?)
+        })
+    }
+    /// NUC1f: fit a drip tray or a dust enclosure: the silver paid.
+    pub fn add_nuc_safeguard(
+        &mut self,
+        number: RegionNumber,
+        works: u64,
+        safeguard: chemifacta_economy::regional::works::NucSafeguard,
+    ) -> Result<u64> {
+        self.with_region(number, |_, industry, economy| {
+            Ok(industry.add_nuc_safeguard(works, safeguard, economy, ledger_region(number))?)
+        })
+    }
+    /// NUC1f 「床を片づける」: the silver paid.
+    pub fn clean_nuc_floor(&mut self, number: RegionNumber, works: u64) -> Result<u64> {
+        self.with_region(number, |region, industry, economy| {
+            Ok(industry.clean_nuc_floor(region, works, economy, ledger_region(number))?)
         })
     }
 
@@ -4357,6 +4443,10 @@ fn ware_item(ware: chemifacta_economy::Ware) -> &'static str {
         chemifacta_economy::Ware::SiliconMetal => works::SILICON_METAL,
         chemifacta_economy::Ware::SiliconCarbide => works::SILICON_CARBIDE,
         chemifacta_economy::Ware::Chlorosilane => works::CHLOROSILANE,
+        chemifacta_economy::Ware::UraniumYellow => works::URANIUM_YELLOW,
+        chemifacta_economy::Ware::ThoriumNitrate => works::THORIUM_NITRATE,
+        chemifacta_economy::Ware::RareEarthOxalate => works::RARE_EARTH_OXALATE,
+        chemifacta_economy::Ware::RadiumChloride => works::RADIUM_CHLORIDE,
     }
 }
 
@@ -4553,6 +4643,24 @@ fn ware_goods(
                 held(industry, item, WorksRefusal::NoChlorosilane)?,
                 Default::default(),
             )
+        }
+        // NUC1e: the ore works' products are bought by their true composition;
+        // the radium chloride is sold by its radium (the barium goes with it).
+        chemifacta_economy::Ware::UraniumYellow => {
+            industry.inspect_nuc1_stock(item, WorksRefusal::NoUraniumYellow)?;
+            (industry.nuc1_sale_kg(item)?, Default::default())
+        }
+        chemifacta_economy::Ware::ThoriumNitrate => {
+            industry.inspect_nuc1_stock(item, WorksRefusal::NoThoriumNitrate)?;
+            (industry.nuc1_sale_kg(item)?, Default::default())
+        }
+        chemifacta_economy::Ware::RareEarthOxalate => {
+            industry.inspect_nuc1_stock(item, WorksRefusal::NoRareEarthOxalate)?;
+            (industry.nuc1_sale_kg(item)?, Default::default())
+        }
+        chemifacta_economy::Ware::RadiumChloride => {
+            industry.inspect_nuc1_stock(item, WorksRefusal::NoRadiumChloride)?;
+            (industry.nuc1_sale_kg(item)?, Default::default())
         }
     })
 }

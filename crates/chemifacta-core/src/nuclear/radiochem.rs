@@ -900,12 +900,17 @@ pub fn dissolve_residue(
             2 if comp.contains_key("O") => (false, comp["O"]),
             _ => continue,
         };
+        let share = share_of(symbol);
+        if share <= 0.0 {
+            // Only radium and lead go into solution; the other trace
+            // elements (uranium, astatine, ... from the decay) stay as they are.
+            continue;
+        }
         let v = if is_free {
             valence(symbol).ok_or(RadiochemError::Input("no valence for a trace element"))?
         } else {
             2 * o / a
         };
-        let share = share_of(symbol);
         if share > 0.0 && *mol > 0.0 {
             let acid_per_mol = f64::from(v * a);
             need += share * mol * acid_per_mol;

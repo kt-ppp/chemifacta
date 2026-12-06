@@ -749,6 +749,7 @@ impl RegionalIndustry {
                 lead_blast: None,
                 copper_smelter: None,
                 silver_refinery: None,
+                nuc: None,
                 ammonium_sulfate: Some(AmmoniumSulfateRecord {
                     fuel: state.fuel,
                     liquor_kg: liquor_taken_kg,
