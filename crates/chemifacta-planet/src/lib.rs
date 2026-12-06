@@ -3,6 +3,7 @@
 //! Holds no display text: screen wording is chosen by keys and error variants.
 #![forbid(unsafe_code)]
 
+mod adv1_site;
 mod ammonia_site;
 mod cellulose_site;
 mod coal_ammonia_site;
@@ -31,6 +32,7 @@ mod silver_refinery_site;
 mod soap_site;
 mod world;
 
+pub use adv1_site::*;
 pub use ammonia_site::*;
 pub use cellulose_site::*;
 pub use coal_ammonia_site::*;

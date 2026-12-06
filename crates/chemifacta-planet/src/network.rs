@@ -76,6 +76,11 @@ pub fn physical_cargo(cargo: &str) -> &str {
         "salicylic_acid" | "aspirin" | "acetanilide" | "granulated_sugar" => "soda_ash",
         "ether" | "chloroform" => "water",
         "bone_char" => "coal",
+        // ADV1e: the accumulator cells, the photographic paper and the silicon
+        // metal and carbide in cases and sacks; the chlorosilane in closed drums
+        // [simplification: M11 has no cargo of its own].
+        "accumulator" | "photo_paper" | "silicon_metal" | "silicon_carbide" => "soda_ash",
+        "chlorosilane" => "water",
         "tallow" | "coconut_oil" | "caustic_liquor" | "caustic_soda" | "crude_glycerin"
         | "liquid_ammonia" | "nitric_acid" | "nitrite_liquor" | "crude_oil"
         | "retort_crude_oil" | "lamp_oil" | "naphtha" | "heavy_oil" | "alizarin_paste" => "water",

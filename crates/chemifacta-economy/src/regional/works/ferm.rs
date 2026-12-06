@@ -609,7 +609,14 @@ pub struct FermRecord {
     pub strength: f64,
     #[serde(default)]
     pub beer_ethanol_fraction: f64,
+    /// ADV1e: the direct current the day took, kWh.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub electric_kwh: f64,
     pub limit: Option<FermLimit>,
+}
+
+fn is_zero(x: &f64) -> bool {
+    *x == 0.0
 }
 
 /// The draws of a day.
@@ -1267,6 +1274,7 @@ impl RegionalIndustry {
             own_kg: taken.used_kg.clone(),
             strength: made.strength,
             beer_ethanol_fraction: made.beer_ethanol_fraction,
+            electric_kwh: 0.0,
             limit,
         };
         Ok(Ok((

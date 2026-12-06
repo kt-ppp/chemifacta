@@ -1,6 +1,7 @@
 mod acid2d1_superphosphate;
 mod acid2d2_ammsulfate;
 mod acid2e_explosives;
+mod adv1e_works;
 mod bal1;
 mod ch1b;
 mod city_markets;

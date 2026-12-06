@@ -3120,6 +3120,22 @@ impl World {
                 chemifacta_economy::Ware::Litharge => {
                     industry.take_item_for_sale(item, WorksRefusal::NoLitharge)?;
                 }
+                // ADV1e: the advanced materials, after the buyers' inspection.
+                chemifacta_economy::Ware::Accumulator => {
+                    industry.take_item_for_sale(item, WorksRefusal::NoAccumulator)?;
+                }
+                chemifacta_economy::Ware::PhotoPaper => {
+                    industry.take_item_for_sale(item, WorksRefusal::NoPhotoPaper)?;
+                }
+                chemifacta_economy::Ware::SiliconMetal => {
+                    industry.take_item_for_sale(item, WorksRefusal::NoSiliconMetalStock)?;
+                }
+                chemifacta_economy::Ware::SiliconCarbide => {
+                    industry.take_item_for_sale(item, WorksRefusal::NoSiliconCarbideStock)?;
+                }
+                chemifacta_economy::Ware::Chlorosilane => {
+                    industry.take_item_for_sale(item, WorksRefusal::NoChlorosilane)?;
+                }
             }
             Ok(sale)
         })
@@ -4337,6 +4353,11 @@ fn ware_item(ware: chemifacta_economy::Ware) -> &'static str {
         chemifacta_economy::Ware::Bluestone => works::BLUESTONE,
         chemifacta_economy::Ware::Lead => works::LEAD_BULLION,
         chemifacta_economy::Ware::Litharge => works::LITHARGE,
+        chemifacta_economy::Ware::Accumulator => works::ACCUMULATOR,
+        chemifacta_economy::Ware::PhotoPaper => works::PHOTO_PAPER,
+        chemifacta_economy::Ware::SiliconMetal => works::SILICON_METAL,
+        chemifacta_economy::Ware::SiliconCarbide => works::SILICON_CARBIDE,
+        chemifacta_economy::Ware::Chlorosilane => works::CHLOROSILANE,
     }
 }
 
@@ -4497,6 +4518,43 @@ fn ware_goods(
             held(industry, item, WorksRefusal::NoLitharge)?,
             Default::default(),
         ),
+        // ADV1e: sold only when the whole stock meets the buyers' standard
+        // (the shipping inspection by its true composition).
+        chemifacta_economy::Ware::Accumulator => {
+            industry.inspect_adv1_stock(item, WorksRefusal::NoAccumulator)?;
+            (
+                held(industry, item, WorksRefusal::NoAccumulator)?,
+                Default::default(),
+            )
+        }
+        chemifacta_economy::Ware::PhotoPaper => {
+            industry.inspect_adv1_stock(item, WorksRefusal::NoPhotoPaper)?;
+            (
+                held(industry, item, WorksRefusal::NoPhotoPaper)?,
+                Default::default(),
+            )
+        }
+        chemifacta_economy::Ware::SiliconMetal => {
+            industry.inspect_adv1_stock(item, WorksRefusal::NoSiliconMetalStock)?;
+            (
+                held(industry, item, WorksRefusal::NoSiliconMetalStock)?,
+                Default::default(),
+            )
+        }
+        chemifacta_economy::Ware::SiliconCarbide => {
+            industry.inspect_adv1_stock(item, WorksRefusal::NoSiliconCarbideStock)?;
+            (
+                held(industry, item, WorksRefusal::NoSiliconCarbideStock)?,
+                Default::default(),
+            )
+        }
+        chemifacta_economy::Ware::Chlorosilane => {
+            industry.inspect_adv1_stock(item, WorksRefusal::NoChlorosilane)?;
+            (
+                held(industry, item, WorksRefusal::NoChlorosilane)?,
+                Default::default(),
+            )
+        }
     })
 }
 

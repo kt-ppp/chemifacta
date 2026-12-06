@@ -96,12 +96,13 @@ pub use refining::{
     RefineryLimit, RefineryRecord, RefineryState, RetortWorksLimit, ShaleRetortInput,
     ShaleRetortRecord, ShaleRetortState, crude_item, crude_item_parts,
 };
+mod adv1;
 mod ferm;
 mod ferm2;
 mod resin;
 mod resin_own;
 pub use ferm::{
-    FermLimit, FermPlant, FermRecord, FermState, FermWorksSettings, PreMethod, ferm_crew,
+    AdvMake, FermLimit, FermPlant, FermRecord, FermState, FermWorksSettings, PreMethod, ferm_crew,
 };
 pub use resin::{
     PhenolicSetting, ResinLimit, ResinMerchantSettings, ResinPlant, ResinRecord, ResinState,
@@ -3542,6 +3543,21 @@ impl RegionalIndustry {
             WorksKind::SugarRefinery => {
                 account.ensure_ware_market(crate::Ware::GranulatedSugar)?;
             }
+            // ADV1e: the buyers of the advanced materials from the first works
+            // that makes the ware.
+            WorksKind::AccumulatorWorks => {
+                account.ensure_ware_market(crate::Ware::Accumulator)?;
+            }
+            WorksKind::PhotoWorks => {
+                account.ensure_ware_market(crate::Ware::PhotoPaper)?;
+            }
+            WorksKind::SiliconFurnaceWorks => {
+                account.ensure_ware_market(crate::Ware::SiliconMetal)?;
+                account.ensure_ware_market(crate::Ware::SiliconCarbide)?;
+            }
+            WorksKind::ChlorosilaneWorks => {
+                account.ensure_ware_market(crate::Ware::Chlorosilane)?;
+            }
             WorksKind::AlcoholDistillery => {
                 account.ensure_ware_market(crate::Ware::Ethanol)?;
                 account.ensure_ware_market(crate::Ware::PressedYeast)?;
@@ -4843,6 +4859,12 @@ impl RegionalIndustry {
                     WorksKind::PharmaWorks | WorksKind::SolventWorks | WorksKind::SugarRefinery => {
                         self.ferm2_works_ready(&works)?
                     }
+                    WorksKind::AccumulatorWorks
+                    | WorksKind::PhotoWorks
+                    | WorksKind::SiliconFurnaceWorks
+                    | WorksKind::ChlorosilaneWorks => {
+                        self.adv1_works_ready(&works, region, &pool)?
+                    }
                     WorksKind::PulpMill
                     | WorksKind::CarbonDisulfideWorks
                     | WorksKind::ViscoseWorks
@@ -4983,6 +5005,12 @@ impl RegionalIndustry {
                                     | WorksKind::SugarRefinery => {
                                         self.step_ferm2_works(&works, next_day, emissions, at)?
                                     }
+                                    WorksKind::AccumulatorWorks
+                                    | WorksKind::PhotoWorks
+                                    | WorksKind::SiliconFurnaceWorks
+                                    | WorksKind::ChlorosilaneWorks => self.step_adv1_works(
+                                        &works, next_day, emissions, at, &mut pool,
+                                    )?,
                                     WorksKind::PulpMill
                                     | WorksKind::CarbonDisulfideWorks
                                     | WorksKind::ViscoseWorks

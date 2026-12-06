@@ -24,13 +24,25 @@ fn chem(record: &str, formula: &str, phase: &str, kg: f64, molar: f64) -> Compon
 }
 
 fn lead(kg: f64) -> Lot {
-    Lot::new("material.lead", "t", vec![chem("substance.lead", "Pb", "s", kg, 0.2072)])
+    Lot::new(
+        "material.lead",
+        "t",
+        vec![chem("substance.lead", "Pb", "s", kg, 0.2072)],
+    )
 }
 fn litharge(kg: f64) -> Lot {
-    Lot::new("material.litharge", "t", vec![chem("substance.lead_oxide", "PbO", "s", kg, 0.2232)])
+    Lot::new(
+        "material.litharge",
+        "t",
+        vec![chem("substance.lead_oxide", "PbO", "s", kg, 0.2232)],
+    )
 }
 fn silver(kg: f64) -> Lot {
-    Lot::new("material.silver", "t", vec![chem("substance.silver", "Ag", "s", kg, 0.10787)])
+    Lot::new(
+        "material.silver",
+        "t",
+        vec![chem("substance.silver", "Ag", "s", kg, 0.10787)],
+    )
 }
 fn nitric(kg: f64, w: f64) -> Lot {
     Lot::new(
@@ -58,7 +70,13 @@ fn sand(kg: f64) -> Lot {
         "t",
         vec![
             chem("substance.quartz", "SiO2", "s", kg * 0.93, 0.0600843),
-            chem("substance.kaolinite", "Al2Si2O5(OH)4", "s", kg * 0.05, 0.25816),
+            chem(
+                "substance.kaolinite",
+                "Al2Si2O5(OH)4",
+                "s",
+                kg * 0.05,
+                0.25816,
+            ),
             chem("species.legacy_072", "Fe2O3", "s", kg * 0.02, 0.15969),
         ],
     )
@@ -84,7 +102,11 @@ fn coke(kg: f64) -> Lot {
     )
 }
 fn chlorine(kg: f64) -> Lot {
-    Lot::new("material.chlorine", "t", vec![chem("substance.chlorine", "Cl2", "g", kg, 0.070906)])
+    Lot::new(
+        "material.chlorine",
+        "t",
+        vec![chem("substance.chlorine", "Cl2", "g", kg, 0.070906)],
+    )
 }
 
 fn totals(lots: &[&Lot], el: &ElementTable) -> BTreeMap<String, f64> {
@@ -102,7 +124,12 @@ fn tol() -> f64 {
     1e-9
 }
 
-fn assert_nothing_lost(b: &AdvBatch, feeds: &[&Lot], water_kg: f64, el: &ElementTable) -> BTreeMap<String, f64> {
+fn assert_nothing_lost(
+    b: &AdvBatch,
+    feeds: &[&Lot],
+    water_kg: f64,
+    el: &ElementTable,
+) -> BTreeMap<String, f64> {
     let mut outs: Vec<&Lot> = b.products.iter().map(|p| &p.1).collect();
     outs.extend(b.wastes.iter().map(|w| &w.lot));
     let out = totals(&outs, el);
@@ -111,7 +138,10 @@ fn assert_nothing_lost(b: &AdvBatch, feeds: &[&Lot], water_kg: f64, el: &Element
     *inn.entry("O".into()).or_default() += water_kg / 0.018015;
     let mut extra = BTreeMap::new();
     for k in out.keys().chain(inn.keys()) {
-        let (x, y) = (out.get(k).copied().unwrap_or(0.0), inn.get(k).copied().unwrap_or(0.0));
+        let (x, y) = (
+            out.get(k).copied().unwrap_or(0.0),
+            inn.get(k).copied().unwrap_or(0.0),
+        );
         let d = x - y;
         assert!(d >= -tol() * x.max(y).max(1.0), "{k} lost: {y} -> {x}");
         if d > 1e-9 {
@@ -128,7 +158,12 @@ fn accumulator_day_forms_cells_and_loses_nothing() {
     let kg = adv::accumulator_litharge_kg(&l, &litharge(1.0), &el).unwrap();
     let li = litharge(kg);
     let b = adv::run_accumulator(&l, &li, &el).unwrap();
-    println!("vats {} electric kWh {} merchants {:?}", b.vats, b.electric_j / 3.6e6, b.merchants);
+    println!(
+        "vats {} electric kWh {} merchants {:?}",
+        b.vats,
+        b.electric_j / 3.6e6,
+        b.merchants
+    );
     let oil = b.merchants[0].1;
     // The merchant's oil of vitriol is a feed of the day.
     let acid = chemifacta_core::electro::lead_acid::lots::oil_of_vitriol(oil, &el).unwrap();
@@ -152,16 +187,28 @@ fn photo_day_makes_paper_that_meets_the_standard() {
     let salt = Lot::new(
         "material.salt",
         "t",
-        vec![
-            chem("species.legacy_005", "Na+", "aq", 0.0, 0.0229898),
-        ],
+        vec![chem("species.legacy_005", "Na+", "aq", 0.0, 0.0229898)],
     );
     let _ = salt;
     println!("merchants {:?} water {}", b.merchants, b.kept_water_kg);
     let salt_kg = b.merchants[0].1;
-    let nacl = Lot::new("material.salt", "t", vec![chem("substance.halite", "NaCl", "s", salt_kg, 0.05844)]);
+    let nacl = Lot::new(
+        "material.salt",
+        "t",
+        vec![chem("substance.halite", "NaCl", "s", salt_kg, 0.05844)],
+    );
     let paper_kg = b.merchants[1].1;
-    let paper = Lot::new("material.blank_paper", "t", vec![chem("substance.cellulose", "C6H10O5", "s", paper_kg, chemifacta_core::metallurgy::lot::species_molar_mass_formula("C6H10O5", &el).unwrap())]);
+    let paper = Lot::new(
+        "material.blank_paper",
+        "t",
+        vec![chem(
+            "substance.cellulose",
+            "C6H10O5",
+            "s",
+            paper_kg,
+            chemifacta_core::metallurgy::lot::species_molar_mass_formula("C6H10O5", &el).unwrap(),
+        )],
+    );
     let extra = assert_nothing_lost(&b, &[&s, &a, &nacl, &paper], b.kept_water_kg, &el);
     println!("extra {extra:?}");
     let (g, share) = adv::photo_coverage(&b.products[0].1, &el).unwrap();
@@ -177,8 +224,15 @@ fn furnace_day_makes_metal_or_carbide() {
         let ck = adv::furnace_carbon_kg(&sd, &coke(1.0), make, &el).unwrap();
         let c = coke(ck);
         let b = adv::run_furnace(&sd, &c, make, &el).unwrap();
-        println!("{make:?} vats {} kWh {} products {:?}", b.vats, b.electric_j / 3.6e6,
-            b.products.iter().map(|p| (p.0, p.1.mass_kg(&el).unwrap())).collect::<Vec<_>>());
+        println!(
+            "{make:?} vats {} kWh {} products {:?}",
+            b.vats,
+            b.electric_j / 3.6e6,
+            b.products
+                .iter()
+                .map(|p| (p.0, p.1.mass_kg(&el).unwrap()))
+                .collect::<Vec<_>>()
+        );
         let extra = assert_nothing_lost(&b, &[&sd, &c], 0.0, &el);
         println!("extra {extra:?}");
         for (item, lot) in &b.products {
@@ -197,7 +251,13 @@ fn chlorosilane_day_rectifies() {
     let sd = sand(180.0);
     let ck = adv::furnace_carbon_kg(&sd, &coke(1.0), FurnaceMake::Metal, &el).unwrap();
     let f = adv::run_furnace(&sd, &coke(ck), FurnaceMake::Metal, &el).unwrap();
-    let metal = f.products.iter().find(|p| p.0 == "silicon_metal").unwrap().1.clone();
+    let metal = f
+        .products
+        .iter()
+        .find(|p| p.0 == "silicon_metal")
+        .unwrap()
+        .1
+        .clone();
     for make in [ChlorosilaneMake::Hcl, ChlorosilaneMake::Chlorine] {
         let acid_sample = hcl_acid(1.0, 0.35);
         let kg = adv::chlorosilane_reagent_kg(&metal, Some(&acid_sample), make, &el).unwrap();
@@ -206,10 +266,20 @@ fn chlorosilane_day_rectifies() {
             ChlorosilaneMake::Chlorine => chlorine(kg),
         };
         let b = adv::run_chlorosilane(&metal, &reagent, make, &el).unwrap();
-        println!("{make:?} vats {} products {:?} heat {}", b.vats,
-            b.products.iter().map(|p| (p.0, p.1.mass_kg(&el).unwrap())).collect::<Vec<_>>(), b.heat_j);
+        println!(
+            "{make:?} vats {} products {:?} heat {}",
+            b.vats,
+            b.products
+                .iter()
+                .map(|p| (p.0, p.1.mass_kg(&el).unwrap()))
+                .collect::<Vec<_>>(),
+            b.heat_j
+        );
         let extra = assert_nothing_lost(&b, &[&metal, &reagent], 0.0, &el);
         println!("extra {extra:?}");
-        println!("impurity {}", adv::chlorosilane_impurity_share(&b.products[0].1, &el).unwrap());
+        println!(
+            "impurity {}",
+            adv::chlorosilane_impurity_share(&b.products[0].1, &el).unwrap()
+        );
     }
 }

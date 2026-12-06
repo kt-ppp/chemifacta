@@ -1,0 +1,75 @@
+# ADV1e (docs/process/ADV1e.md): city markets for the accumulator, the
+# photographic paper, the silicon metal, the silicon carbide and the
+# chlorosilane (ECON1b model A), captured into a save at the first works that
+# makes them. A lot that does not meet its standard is not bought (the
+# shipping inspection of the works, `adv1_works::*_meets_spec`).
+#
+# Every price and every demand is [provisional]: no source for the prices or
+# the quantities of these wares in the world of the game was read (ADV1e.md 3,
+# Q3 option A: a source is named only where it was read in the page, and none
+# was). The prices are set at about 1.5 to 2.5 times the cost of the works'
+# own feeds at the warehouse prices of the game (lead 15.7, litharge 16.9,
+# oil of vitriol 30.75 silver/kg; silver at the currency's parity), so that a
+# works with a cheap supply can live and one with a dear supply cannot.
+# The silicon metal's price (22 silver/kg) is set from the location study
+# (`compare_silicon_sites`, seed 8141: 7.7 to 17 silver/kg on a water wheel, 11
+# to 16 on steam near the coal, 50 and more far from it), so that the
+# electricity and the coal decide: near its coal or a good fall a works is at
+# about twice its cost, far from them it is not paid for. The carbide's 18 is
+# set the same way.
+# The demands are small per person, game settings: the buyers are the
+# telegraph and lighting users (accumulators), the photographers (paper), the
+# steelmakers and alloy makers (silicon metal), the grinding-wheel makers
+# (carbide) and the chemical makers (chlorosilane).
+schema_version = 1
+classification = "provisional"
+
+[accumulator]
+reference_price_per_kg = 25.0
+kg_per_person_year = 0.02
+elasticity = 1.0
+[[accumulator.bands]]
+name = "telegraph_and_lighting_users"
+capacity_ratio = 2.0
+cost_low_ratio = 0.7
+cost_high_ratio = 1.3
+
+[photo_paper]
+reference_price_per_kg = 150.0
+kg_per_person_year = 0.002
+elasticity = 1.0
+[[photo_paper.bands]]
+name = "photographers_and_printers"
+capacity_ratio = 2.0
+cost_low_ratio = 0.7
+cost_high_ratio = 1.3
+
+[silicon_metal]
+reference_price_per_kg = 22.0
+kg_per_person_year = 0.03
+elasticity = 1.0
+[[silicon_metal.bands]]
+name = "steelmakers_and_alloy_makers"
+capacity_ratio = 2.0
+cost_low_ratio = 0.7
+cost_high_ratio = 1.3
+
+[silicon_carbide]
+reference_price_per_kg = 18.0
+kg_per_person_year = 0.05
+elasticity = 1.0
+[[silicon_carbide.bands]]
+name = "grinding_wheel_makers"
+capacity_ratio = 2.0
+cost_low_ratio = 0.7
+cost_high_ratio = 1.3
+
+[chlorosilane]
+reference_price_per_kg = 45.0
+kg_per_person_year = 0.002
+elasticity = 1.0
+[[chlorosilane.bands]]
+name = "chemical_makers"
+capacity_ratio = 2.0
+cost_low_ratio = 0.7
+cost_high_ratio = 1.3

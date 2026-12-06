@@ -15,8 +15,7 @@ use crate::{
     electro::{
         Error as CoreError,
         lead_acid::{
-            AccumulatorCell, Direction, Inv as LaInv, Sp as LaSp,
-            lots as la_lots,
+            AccumulatorCell, Direction, Inv as LaInv, Sp as LaSp, lots as la_lots,
             params::params as la_params,
         },
     },
@@ -184,7 +183,9 @@ pub mod vat {
 // -------------------------------------------------------------- helpers
 
 fn atomic_kg(e: &ElementTable, symbol: &str) -> R<f64> {
-    Ok(crate::metallurgy::lot::species_molar_mass_formula(symbol, e)?)
+    Ok(crate::metallurgy::lot::species_molar_mass_formula(
+        symbol, e,
+    )?)
 }
 
 /// Element amounts of a lot of the warehouse; a lot with an unresolved part
@@ -272,7 +273,8 @@ fn split_rest(
         }
     }
     Ok(vec![
-        rest_lot(&format!("material.{air}"), &a, e, scale)?.and_then(|lot| out(air, Waste::Air, lot)),
+        rest_lot(&format!("material.{air}"), &a, e, scale)?
+            .and_then(|lot| out(air, Waste::Air, lot)),
         rest_lot(&format!("material.{land}"), &l, e, scale)?
             .and_then(|lot| out(land, Waste::Land, lot)),
     ])
@@ -294,7 +296,11 @@ fn accumulator_vats(lead: &Lot, e: &ElementTable) -> R<f64> {
 pub fn accumulator_litharge_kg(lead: &Lot, litharge: &Lot, e: &ElementTable) -> R<f64> {
     let n = accumulator_vats(lead, e)?;
     let m = elements_of(litharge, e)?;
-    let pbo = m.get("Pb").copied().unwrap_or(0.0).min(m.get("O").copied().unwrap_or(0.0));
+    let pbo = m
+        .get("Pb")
+        .copied()
+        .unwrap_or(0.0)
+        .min(m.get("O").copied().unwrap_or(0.0));
     if pbo <= 0.0 {
         return Err(AdvError::Refused("no_litharge"));
     }
@@ -328,7 +334,10 @@ pub fn run_accumulator(lead: &Lot, litharge: &Lot, e: &ElementTable) -> R<AdvBat
         inv.add(LaSp::PbO, p);
         inv.lot(la_lots_plate(), "")
     };
-    let (neg, pos) = (plate(grid_mol / 2.0, paste_mol / 2.0), plate(grid_mol / 2.0, paste_mol / 2.0));
+    let (neg, pos) = (
+        plate(grid_mol / 2.0, paste_mol / 2.0),
+        plate(grid_mol / 2.0, paste_mol / 2.0),
+    );
     let acid = la_lots::prepare_acid(
         &[
             la_lots::oil_of_vitriol(vat::ACID_OIL_KG, e)?,
@@ -447,7 +456,8 @@ pub fn photo_nitric_kg(silver_mol: f64, acid: &Lot, e: &ElementTable) -> R<f64> 
     let inv = nitric_inv(acid, e)?;
     let w = inv.get(PhSp::Hno3) * PhSp::Hno3.kg_per_mol(e)? / inv.mass_kg(e)?;
     let d = &crate::photo::params::params()?.dissolving;
-    let phi = ((w - d.no_below_mass_fraction) / (d.no2_above_mass_fraction - d.no_below_mass_fraction))
+    let phi = ((w - d.no_below_mass_fraction)
+        / (d.no2_above_mass_fraction - d.no_below_mass_fraction))
         .clamp(0.0, 1.0);
     let need = silver_mol * (2.0 * phi + 4.0 / 3.0 * (1.0 - phi)) * vat::ACID_EXCESS;
     Ok(need * PhSp::Hno3.kg_per_mol(e)? / w)
@@ -602,7 +612,10 @@ pub fn photo_coverage(lot: &Lot, e: &ElementTable) -> R<(f64, f64)> {
 
 pub fn photo_meets_spec(lot: &Lot, e: &ElementTable) -> R<bool> {
     let (g, share) = photo_coverage(lot, e)?;
-    Ok((vat::AGCL_G_PER_M2_MIN..=vat::AGCL_G_PER_M2_MAX).contains(&g) && share >= vat::AGCL_SHARE_MIN)
+    Ok(
+        (vat::AGCL_G_PER_M2_MIN..=vat::AGCL_G_PER_M2_MAX).contains(&g)
+            && share >= vat::AGCL_SHARE_MIN,
+    )
 }
 
 // ----------------------------------------------------------------- furnace
@@ -656,12 +669,7 @@ fn quartz_mol(sand: &Lot, e: &ElementTable) -> R<f64> {
 }
 
 /// Kilograms of this carbon lot a day of `sand` needs for the make.
-pub fn furnace_carbon_kg(
-    sand: &Lot,
-    carbon: &Lot,
-    make: FurnaceMake,
-    e: &ElementTable,
-) -> R<f64> {
+pub fn furnace_carbon_kg(sand: &Lot, carbon: &Lot, make: FurnaceMake, e: &ElementTable) -> R<f64> {
     let q = quartz_mol(sand, e)?;
     let c_per_kg = furnace_part(carbon, e)?.0.get(SiSp::Carbon) / carbon.mass_kg(e)?;
     if q <= 0.0 || c_per_kg <= 0.0 {
@@ -726,7 +734,8 @@ pub fn run_furnace(sand: &Lot, carbon: &Lot, make: FurnaceMake, e: &ElementTable
     wastes.push(out(
         "furnace-residue",
         Waste::Land,
-        run.residue.lot(crate::silicon::species::FURNACE_RESIDUE, ""),
+        run.residue
+            .lot(crate::silicon::species::FURNACE_RESIDUE, ""),
     ));
     wastes.extend(split_rest(&rest, e, 1.0, "furnace-volatiles", "feed-ash")?);
     let metal = run.metal.lot(METAL_MATERIAL, "");
@@ -818,9 +827,7 @@ pub fn chlorosilane_reagent_kg(
             let acid = acid_sample.ok_or(AdvError::Refused("no_acid"))?;
             3.0 * si * vat::HCL_EXCESS / hcl_per_kg(acid, e)?
         }
-        ChlorosilaneMake::Chlorine => {
-            2.0 * si * vat::CL2_EXCESS * SiSp::Cl2.kg_per_mol(e)? / 2.0
-        }
+        ChlorosilaneMake::Chlorine => 2.0 * si * vat::CL2_EXCESS * SiSp::Cl2.kg_per_mol(e)? / 2.0,
     })
 }
 
@@ -864,7 +871,11 @@ pub fn run_chlorosilane(
             if m.keys().any(|k| k != "Cl") {
                 return Err(AdvError::Refused("not_chlorine"));
             }
-            (Reagent::Cl2, m.get("Cl").copied().unwrap_or(0.0) / 2.0, None)
+            (
+                Reagent::Cl2,
+                m.get("Cl").copied().unwrap_or(0.0) / 2.0,
+                None,
+            )
         }
     };
     let run = chlorination::run(
@@ -912,7 +923,8 @@ pub fn run_chlorosilane(
     wastes.push(out(
         "chlorination-residue",
         Waste::Land,
-        run.residue.lot(crate::silicon::species::CHLORINATION_RESIDUE, ""),
+        run.residue
+            .lot(crate::silicon::species::CHLORINATION_RESIDUE, ""),
     ));
     let mut vent_comps = Vec::new();
     let column_vent: Vec<(&str, f64)> = column
@@ -942,10 +954,7 @@ pub fn run_chlorosilane(
     }
     let merchants = match make {
         ChlorosilaneMake::Hcl => vec![],
-        ChlorosilaneMake::Chlorine => vec![(
-            "chlorine",
-            reagent_mol * SiSp::Cl2.kg_per_mol(e)?,
-        )],
+        ChlorosilaneMake::Chlorine => vec![("chlorine", reagent_mol * SiSp::Cl2.kg_per_mol(e)?)],
     };
     let b = AdvBatch {
         products: vec![(CHLOROSILANE, product.lot(CHLOROSILANE_MATERIAL, ""))],
@@ -989,3 +998,62 @@ pub fn chlorosilane_impurity_share(lot: &Lot, e: &ElementTable) -> R<f64> {
         + inv.get(SiSp::PCl3) * SiSp::PCl3.kg_per_mol(e)?;
     Ok(imp / total)
 }
+
+/// What one reference vat of the electric furnace takes and makes (for the
+/// location study): pure quartz sand and pure carbon, [簡略化：灰と不純物なし].
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct FurnaceReference {
+    pub sand_kg: f64,
+    pub carbon_kg: f64,
+    /// The silicon metal lot's mass, kg.
+    pub metal_kg: f64,
+    /// The direct current of the vat, kWh.
+    pub electric_kwh: f64,
+}
+
+/// The reference vat of the metal make.
+pub fn furnace_reference(e: &ElementTable) -> R<FurnaceReference> {
+    use crate::metallurgy::lot::{Component, species_molar_mass_formula};
+    let quartz = |kg: f64| {
+        Ok::<_, AdvError>(Lot::new(
+            SAND_MATERIAL_REFERENCE,
+            "reference",
+            vec![Component::Chemical {
+                record: "substance.quartz".into(),
+                formula: "SiO2".into(),
+                phase: "s".into(),
+                mol: kg / species_molar_mass_formula("SiO2", e).map_err(AdvError::from)?,
+            }],
+        ))
+    };
+    let carbon = |kg: f64| {
+        Ok::<_, AdvError>(Lot::new(
+            "material.coke",
+            "reference",
+            vec![Component::Chemical {
+                record: "species.legacy_056".into(),
+                formula: "C".into(),
+                phase: "s".into(),
+                mol: kg / species_molar_mass_formula("C", e).map_err(AdvError::from)?,
+            }],
+        ))
+    };
+    let sand = quartz(vat::SAND_KG)?;
+    let probe = carbon(1.0)?;
+    let carbon_kg = furnace_carbon_kg(&sand, &probe, FurnaceMake::Metal, e)?;
+    let batch = run_furnace(&sand, &carbon(carbon_kg)?, FurnaceMake::Metal, e)?;
+    let metal_kg = batch
+        .products
+        .iter()
+        .filter(|(item, _)| *item == SILICON_METAL)
+        .map(|(_, l)| l.mass_kg(e))
+        .sum::<Result<f64, _>>()?;
+    Ok(FurnaceReference {
+        sand_kg: vat::SAND_KG,
+        carbon_kg,
+        metal_kg,
+        electric_kwh: batch.electric_j / 3.6e6,
+    })
+}
+
+const SAND_MATERIAL_REFERENCE: &str = "material.river_sand";

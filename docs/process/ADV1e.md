@@ -57,4 +57,63 @@
 
 ---
 
-（以下は答えの後に追記する：実装の記録）
+## 5. 答え
+
+コーディネーターの答え：**Q1〜Q4 はすべて案 A**。事故は今は作らない（クロロシランの漏れと電気炉の事故は後の候補、§9）。
+
+## 6. 実装の記録
+
+| 層 | 場所 | 内容 |
+|---|---|---|
+| 中核 | `chemifacta-core/src/adv1_works.rs` | 4 工場の 1 日の化学（蓄電池の形成まで・感光紙の塗布・電気炉・塩素化と精留）。倉庫のロットを元素の物質量で扱う。`furnace_reference`（立地比較の基準の桶） |
+| 経済 | `regional/works/adv1.rs` | 日の流れ（準備 → 必要量 → 計画 → 二分探索 → 実行）。FERM2-3 の `FermState`/`FermRecord` を共有（`FermState.adv`、`FermRecord.electric_kwh`、どちらも既定値は書かない）。砂は砂場の倉庫のロットから `draw` で取り、その日の工場の元素の帳簿に入れる |
+| 設定 | `data/economy/fermentation-works.toml` | 4 工場の大きさ・人員・建設費・水、商人の品（`salt`・`blank_paper`・`graphite_electrode`・`chlorine`）。すべて **[暫定]** |
+| 市場 | `data/economy/adv1-markets.toml`、`ceramics_market.rs`、`market.rs`、`planet/world.rs` | 5 品の ECON1b 型の市場。最初にその品を作る工場を建てた時にセーブへ取り込む（古いセーブは欄が `None` で変わらない）。売る前の検査は中核の `*_meets_spec`（実際の成分） |
+| 立地 | `planet/src/adv1_site.rs` | `compare_silicon_sites(number, mode)`：金属ケイ素 1 t の費用を、同じ地点で蒸気機関と水車に分けて比べる（ELEC2d の `power_site_estimates`）。石炭・人員・維持・建設（10 年）・製品の運賃の内訳つき |
+| Godot | `economy_session/works.rs` | 市場の品の鍵の通過のみ（画面は作っていない） |
+
+**電気炉の電力（Q4）**：同じ地形セルの動力所から `pool.plan` で取り、24 時間分をまかなえる量まで二分探索で減らす。動力所がなければ `no_power`、足りなければその日の量が減る。蒸気の動力所なら石炭と川の水を使い、水車なら燃料なし（水が足りる所のみ）。
+
+**買い手の検査（Q2）**：蓄電池は正極の形成済みの割合（0.55 以上）、感光紙は塩化銀の被覆量（5〜40 g/m²）と塩化銀の割合（0.97 以上）、金属ケイ素は Si の質量分率、炭化ケイ素は SiC の分率、クロロシランは BCl₃・PCl₃ の残り（0.1 % 以下）。規格外は `off_specification` で断る。金属ケイ素・炭化ケイ素の等級による値段の比は **作っていない**（規格内か外かの 2 値、[簡略化]）。
+
+**この世界の砂とコークスは B・P を含まない**ので、クロロシランの不純物の精留（BCl₃・PCl₃ を落とす分）は今は試されない（不純物の割合は 0）。ホウ素・リンを含む原料を入れた時に働く [記録]。
+
+### 値段と需要の出典（Q3）
+
+- **見つかった頁で確かめた [史料] はない。** 値段・需要はすべて **[暫定]**。
+- 金属ケイ素 22・炭化ケイ素 18（銀/kg）は、立地比較（シード 8141：水車で 7.7〜17、石炭の近くの蒸気で 11〜16、遠い所で 50 以上 銀/kg）から、近くなら約 2 倍の帯に置いた。
+- 蓄電池 25、感光紙 150、クロロシラン 45（銀/kg）は、原料の倉庫値（鉛 15.7・リサージ 16.9・硫酸 30.75、銀地金は通貨の平価）から約 1.4〜2 倍。感光紙は銀（約 7184 銀/kg）を含むので銀の費用を越える帯にした。
+- 需要（一人あたり・年）は小さな [暫定]。
+
+## 7. 検証
+
+- 中核：`cargo test -p chemifacta-core --test all adv1e_works::`（4 件。各日の元素の収支、許容 1e-9）。
+- 経済：`cargo test -p chemifacta-economy --test all adv1e_works::`（6 件：蓄電池・感光紙・クロロシラン・電気炉の日、電力のない炉と空の倉庫の拒否、30 日の収支と再現）。
+- 惑星：`cargo test -p chemifacta-planet --test all adv1e_site::`（立地比較。比べてもセーブが変わらない、内訳の和、安い順）。
+- 触った既存の試験（ferm1_works・ferm2・city_markets・econ1b・planet の ferm2_works・markets・world、経済の lib）。
+- **古いセーブのバイト一致**：作業前の HEAD 82eb7e7 の一時ワークツリー（`/dev/shm`）で FERM2-3 の 20 日のセーブを書き、現在の木で同じ操作の結果とバイトで比べて一致。古いセーブを読み込んで 1 日進むことも確認（その後、一時の試験とワークツリーは消した）。
+- `cargo clippy -D warnings`（core・economy・planet・godot）、`cargo fmt --check`、`python3 tools/check-ui-text.py`、`tools/check-ledger.py`：通過。
+- Godot：`tools/test-godot.sh --only w3`：W3 PASS / 647 checks。
+- 惑星の `advance_day` は惑星全体の物質収支を検査するので、倉庫へ試験用に物を入れる試験は経済の層で行った（工場の元素の帳簿と地域の収支の検査は毎日通った）。
+
+## 8. 画面の鍵の一覧（文言は書いていない）
+
+- 工場の種類：`accumulator_works`・`photo_works`・`silicon_furnace_works`・`chlorosilane_works`
+- 作り方（`FermState.adv`）：`accumulator`・`photo_paper`・`silicon_metal`・`silicon_carbide`・`chlorosilane_hcl`・`chlorosilane_chlorine`
+- 倉庫の品・市場の品：`accumulator`・`photo_paper`・`silicon_metal`・`silicon_carbide`・`chlorosilane`（Godot の市場の鍵は `<品>_market`）
+- 止まる理由（`WorksReason`）：`no_lead_feed`・`no_litharge_feed`・`no_silver_feed`・`no_nitric_acid_feed`・`no_carbon_feed`・`no_silicon_metal_feed`・`no_hydrochloric_acid_feed`（電気炉は既存の `no_power`・`no_sand`）
+- 拒否（`WorksRefusal`）：`no_accumulator`・`no_photo_paper`・`no_silicon_metal_stock`・`no_silicon_carbide_stock`・`no_chlorosilane`、規格外は既存の `off_specification`
+- 日の制限（`FermLimit`）：`lead`・`litharge`・`silver`・`nitric_acid`・`sand`・`carbon`・`silicon_metal`・`hydrochloric_acid`・`power`（既存の `fuel`・`water`・`funds` ほか）
+- 商人の品：`salt`・`blank_paper`・`graphite_electrode`・`chlorine`（`sulfuric_acid` は既存）
+- 廃棄物の口：`furnace-gas`・`furnace-residue`・`furnace-volatiles`・`silica-fume` ほか（`FermRecord.released_kg`）
+- 立地比較の費用の内訳：`fuel:coal`・`transport:coal`・`transport:silicon_metal`・`wages`・`upkeep`・`capital`
+- 危険の警告の鍵は作っていない（事故を作らないため）。
+
+## 9. 後の候補・残したこと
+
+- 事故：クロロシランの漏れ（加水分解・火災・爆発、四日市 2014 の機構）、電気炉の事故（電極・炉の破損・煙）。
+- 立地比較は金属ケイ素のみ。蓄電池・感光紙・クロロシランの立地比較は後（運賃の差が小さいことが予想される）。
+- 感光紙の定着液からの銀の回収、蓄電池の再生（廃鉛の回収）。
+- 金属ケイ素・炭化ケイ素の等級による値段の比。
+- Godot の工場の一覧・建設の画面に 4 工場を出す（今は鍵の通過のみ）。
+- 砂の運賃は電気炉の費用比較に入れていない（砂は現地で採る [簡略化]）。
