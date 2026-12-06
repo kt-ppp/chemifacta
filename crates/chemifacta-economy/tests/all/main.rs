@@ -11,6 +11,7 @@ mod econ3_price_eras;
 mod econ3c_works_prices;
 mod economy;
 mod elec3d_refineries;
+mod elec4c_works;
 mod exports;
 mod fat1d_soapworks;
 mod fat1e_recovery;

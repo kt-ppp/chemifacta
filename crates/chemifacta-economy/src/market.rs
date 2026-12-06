@@ -197,6 +197,9 @@ pub(crate) struct MarketState {
     pub(crate) silicon_carbide: Option<crate::ceramics_market::WareMarkets>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) chlorosilane: Option<crate::ceramics_market::WareMarkets>,
+    /// ELEC4-3: the aluminium market.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) aluminium: Option<crate::ceramics_market::WareMarkets>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) crop_supply: Option<crate::crop_supply::CropSupplyMarkets>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -291,6 +294,7 @@ impl MarketState {
             silicon_metal: None,
             silicon_carbide: None,
             chlorosilane: None,
+            aluminium: None,
             crop_supply: None,
             rayon_fiber: None,
             cellophane: None,

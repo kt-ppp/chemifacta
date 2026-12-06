@@ -22,6 +22,7 @@ pub struct Params {
     pub bench: Bench,
     pub assay: Assay,
     pub timing: Timing,
+    pub works: PotWorks,
 }
 
 #[derive(Debug, Clone, Copy, Deserialize)]
@@ -103,6 +104,22 @@ pub struct Bench {
     pub alumina_kg: f64,
     pub carbon_anode_kg: f64,
     pub minimum_anode_kg: f64,
+}
+
+/// ELEC4-3: the reference pot of the works' potline (one pot of the many the works runs).
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PotWorks {
+    pub current_a: f64,
+    pub gap_m: f64,
+    pub working_k: f64,
+    pub cryolite_kg: f64,
+    pub aluminium_fluoride_kg: f64,
+    pub fluorspar_kg: f64,
+    pub alumina_kg: f64,
+    pub anode_kg: f64,
+    /// The most the pot's temperature may differ after a day from its working temperature, K.
+    pub max_drift_k: f64,
 }
 
 #[derive(Debug, Clone, Copy, Deserialize)]

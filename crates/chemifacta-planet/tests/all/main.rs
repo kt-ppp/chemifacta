@@ -10,6 +10,7 @@ mod config;
 mod econ2b;
 mod elec2d_works;
 mod elec3d_refinery_site;
+mod elec4c_site;
 mod fat1d_soapworks;
 mod fat1e_recovery;
 mod ferm1_works;

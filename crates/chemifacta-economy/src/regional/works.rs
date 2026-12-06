@@ -316,7 +316,9 @@ pub const PHOTO_PAPER: &str = chemifacta_core::adv1_works::PHOTO_PAPER;
 pub const SILICON_METAL: &str = chemifacta_core::adv1_works::SILICON_METAL;
 pub const SILICON_CARBIDE: &str = chemifacta_core::adv1_works::SILICON_CARBIDE;
 pub const CHLOROSILANE: &str = chemifacta_core::adv1_works::CHLOROSILANE;
-pub const ITEMS: [&str; 99] = [
+/// ELEC4-3: the aluminium ingot of the aluminium works.
+pub const ALUMINIUM: &str = chemifacta_core::electro::aluminium::works::ALUMINIUM;
+pub const ITEMS: [&str; 100] = [
     WOOD,
     WOOD_BROADLEAF,
     WOOD_CONIFER,
@@ -416,6 +418,7 @@ pub const ITEMS: [&str; 99] = [
     RICH_LEAD,
     CUPEL_HEARTH_LEAD,
     LEAD_SKIMMINGS,
+    ALUMINIUM,
 ];
 /// The wood item a lot of wood is kept as: by the forest sample it was cut
 /// from (the unsorted one when it does not say).
@@ -773,6 +776,7 @@ impl WorksSettings {
             | WorksKind::PhotoWorks
             | WorksKind::SiliconFurnaceWorks
             | WorksKind::ChlorosilaneWorks
+            | WorksKind::AluminiumWorks
             | WorksKind::PowderMagazine
             | WorksKind::PulpMill
             | WorksKind::CarbonDisulfideWorks
@@ -979,9 +983,11 @@ pub enum WorksKind {
     CopperSmelterWorks,
     /// MET3b-2 「銀の精錬所」: Pattinson steps, the cupel and the boil of the anode slime.
     SilverRefinery,
+    /// ELEC4-3 「アルミニウムの電解所」: a potline on the direct current of the power houses of its cell.
+    AluminiumWorks,
 }
 impl WorksKind {
-    pub const ALL: [Self; 46] = [
+    pub const ALL: [Self; 47] = [
         Self::LoggingCamp,
         Self::CharcoalKiln,
         Self::CokeOvens,
@@ -1028,6 +1034,7 @@ impl WorksKind {
         Self::LeadBlastFurnaceWorks,
         Self::CopperSmelterWorks,
         Self::SilverRefinery,
+        Self::AluminiumWorks,
     ];
     pub fn code(self) -> &'static str {
         match self {
@@ -1077,6 +1084,7 @@ impl WorksKind {
             Self::LeadBlastFurnaceWorks => "lead_blast_furnace_works",
             Self::CopperSmelterWorks => "copper_smelter_works",
             Self::SilverRefinery => "silver_refinery",
+            Self::AluminiumWorks => "aluminium_works",
         }
     }
     pub fn from_code(code: &str) -> Option<Self> {
@@ -2200,6 +2208,8 @@ pub enum WorksRefusal {
     NoSiliconMetalStock,
     NoSiliconCarbideStock,
     NoChlorosilane,
+    /// ELEC4-3: no aluminium of the aluminium works to sell.
+    NoAluminium,
     OffSpecification,
     /// ACID2e: magazine siting/capacity/safeguards, refinery safeguards, orders, repair.
     InvalidMagazine,
@@ -2327,6 +2337,7 @@ impl WorksRefusal {
             Self::NoSiliconMetalStock => "no_silicon_metal_stock",
             Self::NoSiliconCarbideStock => "no_silicon_carbide_stock",
             Self::NoChlorosilane => "no_chlorosilane",
+            Self::NoAluminium => "no_aluminium",
             Self::OffSpecification => "off_specification",
             Self::InvalidMagazine => "invalid_magazine",
             Self::MagazineTooCloseToCity => "magazine_too_close_to_city",
@@ -3563,6 +3574,9 @@ impl RegionalIndustry {
             }
             WorksKind::PhotoWorks => {
                 account.ensure_ware_market(crate::Ware::PhotoPaper)?;
+            }
+            WorksKind::AluminiumWorks => {
+                account.ensure_ware_market(crate::Ware::Aluminium)?;
             }
             WorksKind::SiliconFurnaceWorks => {
                 account.ensure_ware_market(crate::Ware::SiliconMetal)?;
@@ -4915,9 +4929,8 @@ impl RegionalIndustry {
                     WorksKind::AccumulatorWorks
                     | WorksKind::PhotoWorks
                     | WorksKind::SiliconFurnaceWorks
-                    | WorksKind::ChlorosilaneWorks => {
-                        self.adv1_works_ready(&works, region, &pool)?
-                    }
+                    | WorksKind::ChlorosilaneWorks
+                    | WorksKind::AluminiumWorks => self.adv1_works_ready(&works, region, &pool)?,
                     WorksKind::PulpMill
                     | WorksKind::CarbonDisulfideWorks
                     | WorksKind::ViscoseWorks
@@ -5061,7 +5074,8 @@ impl RegionalIndustry {
                                     WorksKind::AccumulatorWorks
                                     | WorksKind::PhotoWorks
                                     | WorksKind::SiliconFurnaceWorks
-                                    | WorksKind::ChlorosilaneWorks => self.step_adv1_works(
+                                    | WorksKind::ChlorosilaneWorks
+                                    | WorksKind::AluminiumWorks => self.step_adv1_works(
                                         &works, next_day, emissions, at, &mut pool,
                                     )?,
                                     WorksKind::PulpMill

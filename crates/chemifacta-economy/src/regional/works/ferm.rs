@@ -70,6 +70,7 @@ struct RawFile {
     photo_works: RawPlant,
     silicon_furnace_works: RawPlant,
     chlorosilane_works: RawPlant,
+    aluminium_works: RawPlant,
     ferm2_merchant: BTreeMap<String, f64>,
 }
 
@@ -114,6 +115,8 @@ pub struct FermWorksSettings {
     pub photo_works: FermPlant,
     pub silicon_furnace_works: FermPlant,
     pub chlorosilane_works: FermPlant,
+    /// ELEC4-3: the aluminium works.
+    pub aluminium_works: FermPlant,
     pub ferm2_merchant: BTreeMap<String, f64>,
 }
 
@@ -137,6 +140,7 @@ impl FermWorksSettings {
                 photo_works: raw.photo_works.into(),
                 silicon_furnace_works: raw.silicon_furnace_works.into(),
                 chlorosilane_works: raw.chlorosilane_works.into(),
+                aluminium_works: raw.aluminium_works.into(),
                 ferm2_merchant: raw.ferm2_merchant,
             };
             let positive = |x: f64| x.is_finite() && x > 0.0;
@@ -172,6 +176,7 @@ impl FermWorksSettings {
             WorksKind::PhotoWorks => &self.photo_works,
             WorksKind::SiliconFurnaceWorks => &self.silicon_furnace_works,
             WorksKind::ChlorosilaneWorks => &self.chlorosilane_works,
+            WorksKind::AluminiumWorks => &self.aluminium_works,
             _ => return None,
         })
     }
@@ -213,7 +218,7 @@ impl WorksKind {
     }
     /// FERM2-3: the pharmaceutical works, the solvent works and the sugar
     /// refinery (they share `FermState` and `FermRecord`).
-    pub const FERM2: [Self; 7] = [
+    pub const FERM2: [Self; 8] = [
         Self::PharmaWorks,
         Self::SolventWorks,
         Self::SugarRefinery,
@@ -221,17 +226,19 @@ impl WorksKind {
         Self::PhotoWorks,
         Self::SiliconFurnaceWorks,
         Self::ChlorosilaneWorks,
+        Self::AluminiumWorks,
     ];
     pub fn is_ferm2(self) -> bool {
         Self::FERM2.contains(&self)
     }
     /// ADV1e: the four works of the advanced materials (they share
     /// `FermState` and `FermRecord` with FERM2-3).
-    pub const ADV1: [Self; 4] = [
+    pub const ADV1: [Self; 5] = [
         Self::AccumulatorWorks,
         Self::PhotoWorks,
         Self::SiliconFurnaceWorks,
         Self::ChlorosilaneWorks,
+        Self::AluminiumWorks,
     ];
     pub fn is_adv1(self) -> bool {
         Self::ADV1.contains(&self)
@@ -332,6 +339,8 @@ pub enum AdvMake {
     SiliconCarbide,
     ChlorosilaneHcl,
     ChlorosilaneChlorine,
+    /// ELEC4-3: the potline.
+    Aluminium,
 }
 
 impl AdvMake {
@@ -343,6 +352,7 @@ impl AdvMake {
             Self::SiliconCarbide => "silicon_carbide",
             Self::ChlorosilaneHcl => "chlorosilane_hcl",
             Self::ChlorosilaneChlorine => "chlorosilane_chlorine",
+            Self::Aluminium => "aluminium",
         }
     }
     /// The kind of works the make belongs to.
@@ -352,6 +362,7 @@ impl AdvMake {
             Self::PhotoPaper => WorksKind::PhotoWorks,
             Self::SiliconMetal | Self::SiliconCarbide => WorksKind::SiliconFurnaceWorks,
             Self::ChlorosilaneHcl | Self::ChlorosilaneChlorine => WorksKind::ChlorosilaneWorks,
+            Self::Aluminium => WorksKind::AluminiumWorks,
         }
     }
 }

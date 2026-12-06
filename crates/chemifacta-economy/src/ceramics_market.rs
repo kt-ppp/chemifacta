@@ -70,6 +70,8 @@ pub const PHOTO_PAPER_WARE: &str = "photo_paper";
 pub const SILICON_METAL_WARE: &str = "silicon_metal";
 pub const SILICON_CARBIDE_WARE: &str = "silicon_carbide";
 pub const CHLOROSILANE_WARE: &str = "chlorosilane";
+/// ELEC4-3 「アルミニウム」.
+pub const ALUMINIUM_WARE: &str = "aluminium";
 /// POLY1d-2 「再生セルロースの繊維」「セロハン」.
 pub const RAYON_FIBER_WARE: &str = "rayon_fiber";
 pub const CELLOPHANE_WARE: &str = "cellophane";
@@ -142,10 +144,12 @@ pub enum Ware {
     SiliconMetal,
     SiliconCarbide,
     Chlorosilane,
+    /// ELEC4-3: aluminium (the ingot), sold only when it meets the buyers' standard.
+    Aluminium,
 }
 
 impl Ware {
-    pub const ALL: [Self; 33] = [
+    pub const ALL: [Self; 34] = [
         Self::Glass,
         Self::Lime,
         Self::BleachingPowder,
@@ -179,6 +183,7 @@ impl Ware {
         Self::SiliconMetal,
         Self::SiliconCarbide,
         Self::Chlorosilane,
+        Self::Aluminium,
     ];
     pub fn code(self) -> &'static str {
         match self {
@@ -215,6 +220,7 @@ impl Ware {
             Self::SiliconMetal => SILICON_METAL_WARE,
             Self::SiliconCarbide => SILICON_CARBIDE_WARE,
             Self::Chlorosilane => CHLOROSILANE_WARE,
+            Self::Aluminium => ALUMINIUM_WARE,
         }
     }
 }
@@ -472,6 +478,15 @@ struct Adv1File {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct AluminiumFile {
+    schema_version: u32,
+    #[allow(dead_code)]
+    classification: String,
+    aluminium: WareSettings,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct CelluloseFile {
     schema_version: u32,
     #[allow(dead_code)]
@@ -662,6 +677,13 @@ impl WareSettings {
                     _ => file.chlorosilane,
                 }
             }
+            Ware::Aluminium => {
+                let file: AluminiumFile =
+                    toml::from_str(include_str!("../../../data/economy/aluminium-market.toml"))
+                        .map_err(invalid)?;
+                require(file.schema_version == 1, "aluminium market schema")?;
+                file.aluminium
+            }
             Ware::Litharge => {
                 let file: LithargeFile =
                     toml::from_str(include_str!("../../../data/economy/litharge-market.toml"))
@@ -712,7 +734,8 @@ impl WareSettings {
                 | Ware::PhotoPaper
                 | Ware::SiliconMetal
                 | Ware::SiliconCarbide
-                | Ware::Chlorosilane,
+                | Ware::Chlorosilane
+                | Ware::Aluminium,
                 None,
             ) => true,
             _ => false,
@@ -752,7 +775,8 @@ impl WareSettings {
                 | Ware::PhotoPaper
                 | Ware::SiliconMetal
                 | Ware::SiliconCarbide
-                | Ware::Chlorosilane,
+                | Ware::Chlorosilane
+                | Ware::Aluminium,
                 None,
             ) => true,
             _ => false,
@@ -956,6 +980,7 @@ fn slot(data: &SaveData, ware: Ware) -> Option<&WareMarkets> {
         Ware::SiliconMetal => m.silicon_metal.as_ref(),
         Ware::SiliconCarbide => m.silicon_carbide.as_ref(),
         Ware::Chlorosilane => m.chlorosilane.as_ref(),
+        Ware::Aluminium => m.aluminium.as_ref(),
     }
 }
 
@@ -995,6 +1020,7 @@ fn slot_mut(data: &mut SaveData, ware: Ware) -> Option<&mut WareMarkets> {
         Ware::SiliconMetal => m.silicon_metal.as_mut(),
         Ware::SiliconCarbide => m.silicon_carbide.as_mut(),
         Ware::Chlorosilane => m.chlorosilane.as_mut(),
+        Ware::Aluminium => m.aluminium.as_mut(),
     }
 }
 
@@ -1102,6 +1128,7 @@ pub(crate) fn adopt(
         Ware::SiliconMetal => state.silicon_metal = markets,
         Ware::SiliconCarbide => state.silicon_carbide = markets,
         Ware::Chlorosilane => state.chlorosilane = markets,
+        Ware::Aluminium => state.aluminium = markets,
     }
     Ok(())
 }

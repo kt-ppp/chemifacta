@@ -84,10 +84,17 @@ impl WorksInputPrices {
                 .merchant
                 .sulfuric_acid_silver_per_kg);
         }
-        self.ferm2
-            .get(code)
-            .copied()
-            .ok_or_else(|| error(format!("no price for the merchant's {code}")))
+        // A region that captured its table before a merchant's code existed (ELEC4-3's alumina,
+        // cryolite, aluminium fluoride and carbon anode) reads the data's price for it: only works
+        // built after the code was added use it.
+        match self.ferm2.get(code) {
+            Some(price) => Ok(*price),
+            None => FermWorksSettings::bundled()?
+                .ferm2_merchant
+                .get(code)
+                .copied()
+                .ok_or_else(|| error(format!("no price for the merchant's {code}"))),
+        }
     }
 
     /// The cellulose works' reagent price: the three that moved come from the

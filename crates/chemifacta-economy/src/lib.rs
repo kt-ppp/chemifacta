@@ -3594,7 +3594,8 @@ fn ware_quote(
         | Ware::PhotoPaper
         | Ware::SiliconMetal
         | Ware::SiliconCarbide
-        | Ware::Chlorosilane => {
+        | Ware::Chlorosilane
+        | Ware::Aluminium => {
             require(grades.is_empty(), "this ware has no grades")?;
             (kg, 1.0)
         }

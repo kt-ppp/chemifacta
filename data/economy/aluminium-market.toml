@@ -1,0 +1,25 @@
+# ELEC4-3 (docs/process/ELEC4-3.md): the aluminium ingot as a product of ECON1b's model A in every city
+# market. Captured into a save by one replayed command when its first aluminium works is built
+# (Economy::ensure_ware_market(Ware::Aluminium)); later changes here do not alter a save that already has
+# it. A lot that does not meet its standard (aluminium's mass share of the ingot, `aluminium_meets_spec`)
+# is not bought.
+#
+# P0 (ECON3 ledger row `aluminium`): 1894 Pittsburgh, 50 cents a pound [historical: Richards, Aluminium,
+# 1896, the price table, see docs/process/ELEC4.md 5], that is 181.21 silver/kg at the gold parity of the
+# dollar (164.39 coins), and at the ledger's wage parity (1 dollar = 50 coins) 55.12 silver/kg. The
+# wage of 1894 was not read: the day's wage of 1900 (2 dollars) is the ledger's default [provisional].
+#
+# The demand is a game setting, never set from a profit target: 0.02 kg a person and year, about a tenth of
+# the 1910 United States' (ELEC4.md 7, [provisional]); the elasticity is the other new wares' [provisional].
+schema_version = 1
+classification = "provisional"
+
+[aluminium]
+reference_price_per_kg = 55.12
+kg_per_person_year = 0.02
+elasticity = 1.0
+[[aluminium.bands]]
+name = "metal_users_of_the_new_light_metal"
+capacity_ratio = 2.0
+cost_low_ratio = 0.7
+cost_high_ratio = 1.3

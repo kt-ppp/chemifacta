@@ -23,6 +23,7 @@ use super::power_house::{PowerPool, SupplyPart, terrain_cell};
 use super::resin::Medium;
 use super::*;
 use chemifacta_core::adv1_works::{self as adv, AdvBatch, AdvError, ChlorosilaneMake, FurnaceMake};
+use chemifacta_core::electro::aluminium::works as alu;
 use chemifacta_core::works_bridge::Waste;
 
 /// Heat below which no coal is drawn, J.
@@ -45,6 +46,8 @@ fn main_item(make: AdvMake) -> (Option<&'static str>, FermLimit) {
         AdvMake::ChlorosilaneHcl | AdvMake::ChlorosilaneChlorine => {
             (Some(SILICON_METAL), FermLimit::SiliconMetal)
         }
+        // The potline takes nothing from the warehouse: its feeds are the merchants'.
+        AdvMake::Aluminium => (None, FermLimit::Power),
     }
 }
 
@@ -66,6 +69,7 @@ fn chlorosilane_make(make: AdvMake) -> ChlorosilaneMake {
 fn run_batch(make: AdvMake, main: &Lot, second: Option<&Lot>) -> Result<Option<AdvBatch>> {
     let e = elements()?;
     let r = match make {
+        AdvMake::Aluminium => return Err(error("the potline has no feed lots")),
         AdvMake::Accumulator => {
             adv::run_accumulator(main, second.ok_or_else(|| error("litharge"))?, e)
         }
@@ -105,6 +109,22 @@ fn chlorine_lot(kg: f64) -> Result<Lot> {
             mol,
         }],
     ))
+}
+
+/// ELEC4-3: the day of the potline that taps `kg` of aluminium, as a batch of the
+/// advanced-materials works.
+fn potline_batch(kg: f64) -> Result<AdvBatch> {
+    let b = alu::run_potline(kg, elements()?).map_err(error)?;
+    Ok(AdvBatch {
+        products: b.products,
+        wastes: b.wastes,
+        merchants: b.merchants,
+        kept_water_kg: 0.0,
+        cooling_water_kg: 0.0,
+        heat_j: 0.0,
+        electric_j: b.electric_j,
+        vats: b.pots,
+    })
 }
 
 /// What a day asks of the works.
@@ -182,6 +202,12 @@ impl RegionalIndustry {
                     return Ok(Err(WorksReason::NoNitricAcidFeed));
                 }
             }
+            AdvMake::Aluminium => {
+                let cell = terrain_cell(region, works.position)?;
+                if pool.plan(cell, 1.0, 24.0)?.hours <= 0.0 {
+                    return Ok(Err(WorksReason::NoPower));
+                }
+            }
             AdvMake::SiliconMetal | AdvMake::SiliconCarbide => {
                 if self.furnace_lots(SAND_MATERIAL).is_empty() {
                     return Ok(Err(WorksReason::NoSand));
@@ -229,6 +255,9 @@ impl RegionalIndustry {
         >,
     > {
         let e = elements()?;
+        if make == AdvMake::Aluminium {
+            return Err(error("the potline has no feed previews"));
+        }
         let (item, limit) = main_item(make);
         let mut feeds = Vec::new();
         let mut sand = None;
@@ -333,6 +362,7 @@ impl RegionalIndustry {
                 };
                 return Ok(Ok((main, Some(chlorine_lot(kg2)?), feeds, sand, None)));
             }
+            AdvMake::Aluminium => return Err(error("the potline has no second feed")),
         };
         let item2 = second_item.ok_or_else(|| error("second feed"))?;
         let Some((plan, lot)) = self.preview_feed(item2, second_kg, road, to_region(region), to)?
@@ -367,6 +397,20 @@ impl RegionalIndustry {
             .adv
             .ok_or_else(|| error("ADV1 works without its make"))?;
         let (_, limit) = main_item(make);
+        if make == AdvMake::Aluminium {
+            let batch = potline_batch(kg)?;
+            return Ok(Ok((
+                Need {
+                    feeds: Vec::new(),
+                    sand: None,
+                    heat_j: batch.heat_j,
+                    electric_kwh: batch.electric_j / 3.6e6,
+                    water_kg: cooling,
+                    merchants: batch.merchants,
+                },
+                None,
+            )));
+        }
         let (main, second, feeds, sand, carbon_item) =
             match self.adv1_previews(make, kg, road, region, to)? {
                 Ok(p) => p,
@@ -546,55 +590,78 @@ impl RegionalIndustry {
                 .ok_or_else(|| error(format!("ADV1 works {item}")))?;
             lots.push((item, lot));
         }
-        let main_lot: Lot = match &plan.sand {
-            Some(draw) => {
-                let lot = self
-                    .take_draw(draw, 1.0)?
-                    .ok_or_else(|| error("ADV1 works sand"))?;
-                // The yard's sand comes into the works' account.
-                self.works_account.inputs.add_lot(&lot)?;
-                lot
-            }
-            None => lots
-                .first()
-                .map(|(_, l)| l.clone())
-                .ok_or_else(|| error("ADV1 works main feed"))?,
-        };
-        let second_lot: Option<Lot> = match make {
-            AdvMake::ChlorosilaneChlorine => None,
-            AdvMake::SiliconMetal | AdvMake::SiliconCarbide => lots.first().map(|(_, l)| l.clone()),
-            _ => lots.get(1).map(|(_, l)| l.clone()),
-        };
-        let second_lot = match (make, second_lot) {
-            (AdvMake::ChlorosilaneChlorine, _) => {
-                let e = elements()?;
-                let kg =
-                    adv::chlorosilane_reagent_kg(&main_lot, None, ChlorosilaneMake::Chlorine, e)
-                        .map_err(error)?;
-                Some(chlorine_lot(kg)?)
-            }
-            (_, l) => l,
-        };
-        let Some(batch) = run_batch(make, &main_lot, second_lot.as_ref())? else {
-            return Err(error("ADV1 works: the feed the plan took is refused"));
-        };
         let settings = FermWorksSettings::bundled()?;
         let cooling = plan.grams as f64 / 1000.0
             * settings
                 .plant(works.kind)
                 .ok_or_else(|| error("ADV1 works settings"))?
                 .water_kg_per_kg;
-        let feed_kg = lot_kg(&main_lot)?;
+        // The batch of the day, the lots the warehouse gave (the day's balance counts them)
+        // and the main feed's mass.
+        let (batch, feed_lots, feed_kg): (AdvBatch, Vec<Lot>, f64) = if make == AdvMake::Aluminium {
+            // The potline takes nothing from the warehouse: alumina, cryolite, aluminium
+            // fluoride and carbon anodes are the merchants' (the balance below counts
+            // their elements as the works' external input).
+            let batch = potline_batch(plan.grams as f64 / 1000.0)?;
+            let alumina_kg = batch
+                .merchants
+                .iter()
+                .find(|(code, _)| *code == alu::ALUMINA_CODE)
+                .map_or(0.0, |(_, kg)| *kg);
+            (batch, Vec::new(), alumina_kg)
+        } else {
+            let main_lot: Lot = match &plan.sand {
+                Some(draw) => {
+                    let lot = self
+                        .take_draw(draw, 1.0)?
+                        .ok_or_else(|| error("ADV1 works sand"))?;
+                    // The yard's sand comes into the works' account.
+                    self.works_account.inputs.add_lot(&lot)?;
+                    lot
+                }
+                None => lots
+                    .first()
+                    .map(|(_, l)| l.clone())
+                    .ok_or_else(|| error("ADV1 works main feed"))?,
+            };
+            let second_lot: Option<Lot> = match make {
+                AdvMake::ChlorosilaneChlorine => None,
+                AdvMake::SiliconMetal | AdvMake::SiliconCarbide => {
+                    lots.first().map(|(_, l)| l.clone())
+                }
+                _ => lots.get(1).map(|(_, l)| l.clone()),
+            };
+            let second_lot = match (make, second_lot) {
+                (AdvMake::ChlorosilaneChlorine, _) => {
+                    let e = elements()?;
+                    let kg = adv::chlorosilane_reagent_kg(
+                        &main_lot,
+                        None,
+                        ChlorosilaneMake::Chlorine,
+                        e,
+                    )
+                    .map_err(error)?;
+                    Some(chlorine_lot(kg)?)
+                }
+                (_, l) => l,
+            };
+            let Some(batch) = run_batch(make, &main_lot, second_lot.as_ref())? else {
+                return Err(error("ADV1 works: the feed the plan took is refused"));
+            };
+            let feed_kg = lot_kg(&main_lot)?;
 
-        // The balance of the day: what the warehouse gave and the water kept,
-        // against the products and the wastes; the difference is the
-        // merchants', the air's and the electrodes'.
-        let mut feed_refs: Vec<&Lot> = vec![&main_lot];
-        if let Some(s) = &second_lot
-            && make != AdvMake::ChlorosilaneChlorine
-        {
-            feed_refs.push(s);
-        }
+            // The balance of the day: what the warehouse gave and the water kept,
+            // against the products and the wastes; the difference is the
+            // merchants', the air's and the electrodes'.
+            let mut feed_lots = vec![main_lot];
+            if let Some(s) = second_lot
+                && make != AdvMake::ChlorosilaneChlorine
+            {
+                feed_lots.push(s);
+            }
+            (batch, feed_lots, feed_kg)
+        };
+        let feed_refs: Vec<&Lot> = feed_lots.iter().collect();
         let mut outputs: Vec<&Lot> = batch.products.iter().map(|p| &p.1).collect();
         outputs.extend(batch.wastes.iter().map(|w| &w.lot));
         self.resin_external_inputs(
@@ -698,6 +765,9 @@ impl RegionalIndustry {
             }
             SILICON_CARBIDE => {
                 Ok(adv::carbide_share(lot, e).map_err(error)? >= adv::vat::CARBIDE_SIC_MIN)
+            }
+            ALUMINIUM => {
+                Ok(alu::ingot_aluminium_share(lot, e).map_err(error)? >= alu::INGOT_AL_MIN)
             }
             CHLOROSILANE => {
                 Ok(adv::chlorosilane_impurity_share(lot, e).map_err(error)?

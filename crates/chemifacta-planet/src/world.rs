@@ -3135,6 +3135,10 @@ impl World {
                 chemifacta_economy::Ware::Chlorosilane => {
                     industry.take_item_for_sale(item, WorksRefusal::NoChlorosilane)?;
                 }
+                // ELEC4-3: the aluminium ingot, after the buyers' inspection.
+                chemifacta_economy::Ware::Aluminium => {
+                    industry.take_item_for_sale(item, WorksRefusal::NoAluminium)?;
+                }
             }
             Ok(sale)
         })
@@ -4357,6 +4361,7 @@ fn ware_item(ware: chemifacta_economy::Ware) -> &'static str {
         chemifacta_economy::Ware::SiliconMetal => works::SILICON_METAL,
         chemifacta_economy::Ware::SiliconCarbide => works::SILICON_CARBIDE,
         chemifacta_economy::Ware::Chlorosilane => works::CHLOROSILANE,
+        chemifacta_economy::Ware::Aluminium => works::ALUMINIUM,
     }
 }
 
@@ -4551,6 +4556,13 @@ fn ware_goods(
             industry.inspect_adv1_stock(item, WorksRefusal::NoChlorosilane)?;
             (
                 held(industry, item, WorksRefusal::NoChlorosilane)?,
+                Default::default(),
+            )
+        }
+        chemifacta_economy::Ware::Aluminium => {
+            industry.inspect_adv1_stock(item, WorksRefusal::NoAluminium)?;
+            (
+                held(industry, item, WorksRefusal::NoAluminium)?,
                 Default::default(),
             )
         }
