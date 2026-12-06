@@ -180,3 +180,25 @@
 - U：https://archive.org/details/modernelectrolyt00ulkerich（pp.47〜50、pp.77〜78）
 - H：https://archive.org/details/metallurgylead01hofmgoog（§218、§220 pp.471〜472、§272）
 - B：https://dukesfield.org.uk/transcription/letters-benjamin-johnson-to-cox-payser-co-9-mar-1833 、https://dukesfield.org.uk/transcription/letters-benjamin-johnson-to-grace-yallop-18-jul-1833
+
+---
+
+## 12. 実装の結果（MET3b-2.1〜2.3）
+
+### 12.1 作ったもの
+- **核（MET3b-2.1、`silver_works.rs`）**：Pattinson の鍋（結晶の割合から鍋の温度 `pot_k_for_crystal_share`）、泥の硫酸煮（`boil_slime`：胆礬と砒素の液を出す）、泥つきの灰吹き（`cupel_with_slime`：金は銀地金に残り、Cu は CuO、Sb は Sb₂O₃、PbSO₄ は滓へ、As₂O₃ は煙へ）。
+- **経済（MET3b-2.2）**：銀の精錬所（`WorksKind::SilverRefinery`、コード `silver_refinery`）。1 日の流れは「粗鉛 → Pattinson の段（0〜15 段、2.25 % の限界で止まる）→ 富鉛を灰吹き（litharge・炉床の鉛・銀地金）→ 貧鉛・浮き滓は倉庫へ」。設定（次の日から）：段数、結晶の割合、灰吹きをするか、litharge を木炭で鉛へ戻すか、富鉛 1 kg あたりに足す泥の量。品目：`silver_bullion`・`litharge`・`poor_lead`・`rich_lead`・`cupel_hearth_lead`・`lead_skimmings`。
+- **市場**：litharge の市場（`Ware::Litharge`、基準価格 ＝ 鉛 × 1.074、需要は鉛の 5 % [暫定]）。造幣局の買い入れ（`Command::SellSilverBullion`）：銀は `silver_parity_per_kg()`（`precious-metals.toml`）×1.0、金は ELEC2a の金の平価×1.0、上限は 2.16 g/人・年（地域の人口で割る）、超えた分は倉庫に残る。
+- **惑星**：貧鉛・litharge・銀地金の売り（`sell_poor_lead`・`sell_litharge`・`sell_silver_bullion`）、設定（`set_silver_refinery`）、立地の比較「銀地金」（`compare_silver_sites`）。
+- **Godot アダプタ**：記録・設定の数値と符号、`set_silver_refinery_in`・`sell_silver_bullion_in`・`sell_poor_lead_in`、`litharge_market`。**画面（GDScript）の変更はしていない**（文言を作らない決まり。10 章の鍵は画面から参照するときに足す）。
+
+### 12.2 史料からの外れ・簡略化（正直な記録）
+- **硫酸の量**：泥 1 kg に 66°Bé の硫酸 0.75 kg（Ulke の記述を短トン読みしたもの。0.68 ではない）。
+- **連鎖 A の限界**：向流の梯子ではないので、各段の結晶（貧鉛）に銀が一部残る（試験の入力で 25 % 前後）。梯子（案 B）は後の段階。
+- 灰吹きの炉の熱・酸化の速さ・銀の揮発は計算していない（記録の `unmodelled` に出る）。
+- 立地の比較では、粗鉛を市の鉛の値段で数え、泥の煮と造幣局の日の上限は入れていない。
+
+### 12.3 試験（触った所だけ）
+- 核：`cargo test -p chemifacta-core --test all met3b2_silver_works::`（6 件）。
+- 経済：`cargo test -p chemifacta-economy --test all met3b2_silver_refinery::`（8 件。1 日の収支と元素の監査、灰吹きの有無、泥の煮と金、litharge の還元、理由の符号、30 日の繰り返し、造幣局の平価と上限、litharge の市場）。
+- 惑星：`cargo test -p chemifacta-planet --test all met3b2_planet::`（地域 3 の焼鉱を地域 6 へ運び、乾式の銅の製錬所が `Cinder` で製錬する日までの収支・30 日・決定論、立地の比較「銀地金」）。
