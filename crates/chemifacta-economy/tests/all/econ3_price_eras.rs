@@ -6,17 +6,17 @@ use std::path::PathBuf;
 
 use toml::Value;
 
-fn economy_dir() -> PathBuf {
+pub(crate) fn economy_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data/economy")
 }
 
-fn load(name: &str) -> Value {
+pub(crate) fn load(name: &str) -> Value {
     let text = std::fs::read_to_string(economy_dir().join(name)).unwrap();
     toml::from_str(&text).unwrap()
 }
 
 /// `a.b[field=value].c`: tables by name, an array of tables by a field.
-fn resolve<'a>(root: &'a Value, key: &str) -> Option<&'a Value> {
+pub(crate) fn resolve<'a>(root: &'a Value, key: &str) -> Option<&'a Value> {
     let mut at = root;
     for part in key.split('.') {
         at = match part.split_once('[') {
@@ -46,6 +46,13 @@ fn collect(value: &Value, path: &str, found: &mut BTreeSet<String>) {
 
 fn ledger() -> Value {
     load("price-eras.toml")
+}
+
+/// The price a ware has in the data: its base-era value, or its own value while the
+/// base-era datum is pending.
+fn effective(row: &Value) -> f64 {
+    row.get("target")
+        .map_or_else(|| float(row, "value"), |t| t.as_float().unwrap())
 }
 
 fn float(row: &Value, name: &str) -> f64 {
@@ -158,12 +165,69 @@ fn base_era_values_follow_their_method() {
                     "{id}"
                 );
             }
+            "ref" => {
+                // ECON3c: one value for one ware: the price the parent's ware has.
+                let parent = by_id(row["parent"].as_str().unwrap());
+                assert_eq!(target, Some(effective(parent)), "{id}");
+            }
+            "wheat" => {
+                // The grain of the crop supply is the wheat of the base era, the
+                // series of the ethanol row (shillings a Winchester quarter).
+                let ethanol = by_id(row["parent"].as_str().unwrap());
+                let series: Vec<f64> = ethanol["wheat_series"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|v| v.as_float().unwrap())
+                    .collect();
+                let expected = series.iter().sum::<f64>() / series.len() as f64
+                    * float(ethanol, "silver_per_shilling")
+                    / float(ethanol, "quarter_kg");
+                assert!(
+                    (target.unwrap() - expected).abs() < 0.006 * expected,
+                    "{id}: {expected}"
+                );
+            }
             "ratio_parent" => {
                 let parent = by_id(row["parent"].as_str().unwrap());
-                let expected = float(parent, "target") * float(row, "ratio");
+                let expected = effective(parent) * float(row, "ratio");
                 assert!(
                     (target.unwrap() - expected).abs() < 0.006,
                     "{id}: {expected}"
+                );
+            }
+            "cost_model" => {
+                // The cost of a plain spirit: the wheat of the base era (shillings a
+                // Winchester quarter to silver a kg) times the grain the distillery
+                // takes a kg of ethanol, and the model's other costs; under the rum's
+                // price, which is the upper bound.
+                let floats = |key: &str| -> Vec<f64> {
+                    row[key]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .map(|v| v.as_float().unwrap())
+                        .collect()
+                };
+                let wheat = floats("wheat_series");
+                let mean = wheat.iter().sum::<f64>() / wheat.len() as f64;
+                let silver_per_kg =
+                    mean * float(row, "silver_per_shilling") / float(row, "quarter_kg");
+                let expected =
+                    silver_per_kg * float(row, "grain_kg_per_kg") + float(row, "other_cost");
+                assert!(
+                    (target.unwrap() - expected).abs() < 0.006 * expected,
+                    "{id}: {expected}"
+                );
+                let rum = floats("upper_series");
+                let upper = rum.iter().sum::<f64>() / rum.len() as f64 * float(row, "upper_factor");
+                assert!(
+                    (upper - float(row, "upper")).abs() < 0.006 * upper,
+                    "{id}: {upper}"
+                );
+                assert!(
+                    target.unwrap() <= float(row, "upper"),
+                    "{id}: over its upper bound"
                 );
             }
             "feed_cost" => {

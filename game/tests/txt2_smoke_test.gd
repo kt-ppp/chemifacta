@@ -190,7 +190,8 @@ func band_flow() -> void:
 		var shown: String = view.notice.text
 		var where := "route %s (%s)" % [code, view.route.get_item_text(index)]
 		# FERM2 routes price from early-20th-century sources; the band says so.
-		var route_head := head if shown.begins_with(head) else head.replace("19 世紀の史料", "20 世紀初めの史料")
+		var ferm_parts := tr("location_study.build_ui.notice_ferm_salicylic").split(" ／ ")
+		var route_head := head if shown.begins_with(head) else ferm_parts[0] + " ／ " + ferm_parts[1] + " ／ "
 		check(shown.begins_with(route_head) and shown.length() > route_head.length(), where + " has the band: " + shown)
 		var unit := shown.substr(route_head.length())
 		check(not unit.contains("TODO") and not unit.contains("location_study.") and not unit.contains("{"), where + " has a unit note: " + unit)

@@ -61,7 +61,7 @@ impl World {
         number: RegionNumber,
         merchants: &[(&'static str, f64)],
     ) -> Result<Vec<Input>> {
-        let ferm = FermWorksSettings::bundled()?;
+        let prices = self.region(number)?.industry().input_prices()?;
         let city = self.study_city(number)?;
         let mut inputs = Vec::new();
         for (code, kg) in merchants {
@@ -72,7 +72,7 @@ impl World {
                 cargo: code,
                 material: code,
                 cost_key: format!("raw:{code}"),
-                sources: vec![(city.clone(), ferm.ferm2_price(code)?, *kg)],
+                sources: vec![(city.clone(), prices.ferm2_price(code)?, *kg)],
             });
         }
         Ok(inputs)

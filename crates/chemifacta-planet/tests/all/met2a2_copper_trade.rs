@@ -277,4 +277,15 @@ fn wet_copper_gets_its_acid_and_iron_over_the_trade_and_every_account_balances()
         .unwrap();
     assert!((held - 0.2 - left).abs() < 1e-9 * held, "{held} {left}");
     check_planet(&world);
+    // ECON3b.1: a save written after only a part of the cement copper was sold loads
+    // (the places of the item must follow the mass left), writes the same bytes, and
+    // the same days after it repeat.
+    let saved = world.save_json().unwrap();
+    let mut twin = World::load_json(&saved).unwrap();
+    assert!(twin.save_json().unwrap() == saved, "the round trip differs");
+    for _ in 0..3 {
+        world.advance_day().unwrap();
+        twin.advance_day().unwrap();
+    }
+    assert!(world.save_json().unwrap() == twin.save_json().unwrap());
 }

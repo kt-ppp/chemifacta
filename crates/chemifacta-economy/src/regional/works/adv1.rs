@@ -131,12 +131,11 @@ struct Plan {
 }
 
 /// Silver of a day's merchants' chemicals.
-fn merchants_silver(merchants: &[(&'static str, f64)]) -> Result<u64> {
-    let settings = FermWorksSettings::bundled()?;
+fn merchants_silver(prices: &WorksInputPrices, merchants: &[(&'static str, f64)]) -> Result<u64> {
     let mut silver = 0u64;
     for (code, kg) in merchants {
         silver = silver
-            .checked_add(charge_value(kg * settings.ferm2_price(code)?)?)
+            .checked_add(charge_value(kg * prices.ferm2_price(code)?)?)
             .ok_or_else(|| error("merchant silver overflow"))?;
     }
     Ok(silver)
@@ -409,7 +408,7 @@ impl RegionalIndustry {
         if let Some(d) = &need.sand {
             freight += d.freight(1.0);
         }
-        let reagent_silver = merchants_silver(&need.merchants)?;
+        let reagent_silver = merchants_silver(&self.input_prices()?, &need.merchants)?;
         let reagent_kg: f64 = need.merchants.iter().map(|(_, kg)| kg).sum();
         if reagent_kg > 0.0 {
             let city = road.city;
