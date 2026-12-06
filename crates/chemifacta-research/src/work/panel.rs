@@ -302,6 +302,9 @@ pub(super) fn record_method(panel: &str, ops: &[&Operation], details: &[String])
     if panel == "copper-refining" {
         return copper_refining_method(ops);
     }
+    if panel == "lead-acid" {
+        return accumulator_method(ops);
+    }
     if panel == "copper-wet" {
         return copper_wet_method(ops);
     }
@@ -543,6 +546,29 @@ fn copper_refining_method(ops: &[&Operation]) -> Option<String> {
         Operation::RunRefiningCell { .. } => Some(saved::COPPER_REFINING.to_owned()),
         Operation::AssayRefiningBath { .. } => Some(saved::COPPER_BATH_ASSAY.to_owned()),
         Operation::AssayRefiningSolid { .. } => Some(saved::COPPER_SOLID_ASSAY.to_owned()),
+        _ => None,
+    })
+}
+
+/// ADV1b: the stored method of a lead-acid record: its first run (charge or discharge),
+/// acid titration or hydrometer reading; `None` (the work's name) for making acid or plates,
+/// assembling, weighing, looking or taking apart only.
+fn accumulator_method(ops: &[&Operation]) -> Option<String> {
+    use crate::saved;
+    use chemifacta_core::electro::lead_acid::Direction;
+    ops.iter().find_map(|op| match op {
+        Operation::RunAccumulator {
+            direction: Direction::Charge,
+            ..
+        } => Some(saved::ACCUMULATOR_CHARGE.to_owned()),
+        Operation::RunAccumulator {
+            direction: Direction::Discharge,
+            ..
+        } => Some(saved::ACCUMULATOR_DISCHARGE.to_owned()),
+        Operation::AssayAccumulatorAcid { .. } => Some(saved::ACCUMULATOR_ACID_ASSAY.to_owned()),
+        Operation::ReadAccumulatorHydrometer { .. } => {
+            Some(saved::ACCUMULATOR_HYDROMETER.to_owned())
+        }
         _ => None,
     })
 }

@@ -446,6 +446,8 @@ fn cell_kind(slot: &ElectroCellSlot) -> &'static str {
         ElectroCellSlot::WetCopper(_) => "wet-copper",
         // The MET2b fire-refining hearth is not part of this panel's bench either.
         ElectroCellSlot::CopperFire(_) => "copper-fire",
+        // The ADV1b lead-acid cell is not part of this panel's bench (its panel is later).
+        ElectroCellSlot::Accumulator(_) => "accumulator",
     }
 }
 
@@ -967,6 +969,14 @@ fn slice_readings(slice: &[RecordedStep], lab: &Lab) -> Value {
                             // The MET2b fire-refining hearth is not part of this panel.
                             ElectroObservation::CopperFireHearth(c) => {
                                 json!({"copper_fire_hearth": c})
+                            }
+                            // The ADV1b lead-acid cell is not part of this panel.
+                            ElectroObservation::AccumulatorCell(c) => {
+                                json!({"accumulator_cell": c})
+                            }
+                            ElectroObservation::AccumulatorLot(l) => json!({"accumulator_lot": l}),
+                            ElectroObservation::AccumulatorEvent(e) => {
+                                json!({"accumulator_event": e})
                             }
                         };
                         let material = lab.state().lots.get(target).map(|l| l.material.clone());

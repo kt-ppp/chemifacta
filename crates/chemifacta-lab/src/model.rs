@@ -1719,6 +1719,53 @@ pub enum Operation {
         lot: String,
         sample_kg: f64,
     },
+    /// ADV1b: make the acid of a lead-acid cell from stocks (water, oil of
+    /// vitriol), each as `(stock, kg)`.
+    PrepareAccumulatorAcid {
+        parts: Vec<(String, f64)>,
+        into: String,
+    },
+    /// ADV1b: paste a lead grid with litharge into a plate for a Faure cell.
+    PastePlate {
+        grid: String,
+        grid_kg: f64,
+        litharge: String,
+        litharge_kg: f64,
+        into: String,
+    },
+    /// ADV1b: charge a lead-acid cell with a negative plate, a positive plate
+    /// (lead sheets or pasted plates) and acid; `gap_m` is the distance between
+    /// the plates.
+    AssembleAccumulator {
+        cell: String,
+        negative: String,
+        negative_kg: f64,
+        positive: String,
+        positive_kg: f64,
+        acid: String,
+        acid_kg: f64,
+        gap_m: f64,
+    },
+    /// ADV1b: pass a set current through the lead-acid cell, charging or
+    /// discharging, held at a temperature; the run ends early at `cutoff_v`
+    /// (a floor on discharge, a ceiling on charge) if one is given.
+    RunAccumulator {
+        cell: String,
+        direction: chemifacta_core::electro::lead_acid::Direction,
+        current_a: f64,
+        duration_s: f64,
+        temperature_k: f64,
+        cutoff_v: Option<f64>,
+    },
+    /// ADV1b: read the hydrometer in an acid (lot) or in a lead-acid cell.
+    ReadAccumulatorHydrometer {
+        target: String,
+    },
+    /// ADV1b: titrate a sample of acid for its sulphuric acid share.
+    AssayAccumulatorAcid {
+        lot: String,
+        sample_kg: f64,
+    },
     /// MET2S-1.1: the change of an electrode's mass over a refining run from
     /// the player's two weighings of it (anode: before minus after; cathode:
     /// after minus before), never from the inventory.

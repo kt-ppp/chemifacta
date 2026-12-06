@@ -1,4 +1,5 @@
 mod acid2b_fertilizer;
+mod adv1b_lead_acid;
 mod ammonia_recovery;
 mod blank;
 mod brine_laboratory;

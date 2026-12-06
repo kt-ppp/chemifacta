@@ -424,6 +424,7 @@ pub fn operation_facts(op: &P) -> OperationFacts {
         | P::AssayAvailableChlorine { lot, .. }
         | P::AssayRefiningBath { lot, .. }
         | P::AssayRefiningSolid { lot, .. }
+        | P::AssayAccumulatorAcid { lot, .. }
         | P::AssayWetCopperLiquor { lot, .. }
         | P::AssayWetCopperSolid { lot, .. }
         | P::AssayCopperSample { lot, .. } => f(PORTION).samples([lot]),
@@ -600,6 +601,31 @@ pub fn operation_facts(op: &P) -> OperationFacts {
             .reagents([anode, cathode])
             .products([cell]),
         P::RunRefiningCell { cell, .. } => f(Making).samples([cell]).products([cell]),
+        // --- the lead-acid cell ----------------------------------------------
+        P::PrepareAccumulatorAcid { parts, into } => f(Making)
+            .samples(parts.iter().map(|(id, _)| id))
+            .products([into]),
+        P::PastePlate {
+            grid,
+            litharge,
+            into,
+            ..
+        } => f(Making)
+            .samples([grid])
+            .reagents([litharge])
+            .products([into]),
+        P::AssembleAccumulator {
+            cell,
+            negative,
+            positive,
+            acid,
+            ..
+        } => f(Making)
+            .samples([acid])
+            .reagents([negative, positive])
+            .products([cell]),
+        P::RunAccumulator { cell, .. } => f(Making).samples([cell]).products([cell]),
+        P::ReadAccumulatorHydrometer { target } => f(READ).samples([target]),
         // --- the wet copper tank ---------------------------------------------
         P::ChargeWetCopperTank {
             tank,

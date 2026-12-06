@@ -128,8 +128,8 @@ pub fn instrument_facts(id: &str) -> Option<InstrumentFacts> {
     use chemifacta_lab::{
         ammonia_recovery as ammonia, cellulose, chlor_alkali as salt, coal_gas,
         copper_fire as fire, copper_refining as copper, copper_wet as wet, fermentation as ferm,
-        fertilizer, food, high_pressure as hp, metallurgy, nitric, organic, pharma, preheater,
-        resin, rubber, soap, sulfuric_acid as acid,
+        fertilizer, food, high_pressure as hp, lead_acid as accumulator, metallurgy, nitric,
+        organic, pharma, preheater, resin, rubber, soap, sulfuric_acid as acid,
     };
     let mass = || physical("mass", T::Balance);
     let temperature = || physical("temperature", T::Thermometer);
@@ -343,6 +343,13 @@ pub fn instrument_facts(id: &str) -> Option<InstrumentFacts> {
             T::Titrimetry,
             &[coal_gas::TRACE_CARBON_MONOXIDE_FRACTION],
         ),
+        // ADV1b: the lead-acid bench's hydrometer reads a specific gravity at the liquid's own
+        // temperature; the titration is read as a calibrated concentration instrument
+        // [simplification: no blank test yet].
+        accumulator::HYDROMETER => physical("specific_gravity", T::Hydrometry),
+        accumulator::ACID_TITRATION => {
+            named("accumulator_acid_fraction", T::ConcentrationMeter, &[])
+        }
         // ELEC3b: the refining bench's analyses are read as calibrated
         // concentration instruments [simplification: no blank tests yet].
         copper::BATH_COPPER => named("bath_copper_concentration", T::ConcentrationMeter, &[]),

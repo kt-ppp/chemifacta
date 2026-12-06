@@ -1,0 +1,131 @@
+# ADV1b ledger records (2026-12-06): the lead-acid accumulator (Plante 1860, Faure 1881).
+# Lead dioxide (plattnerite) and the Gibbs energy of anglesite are new rows read from USGS Bulletin 2131
+# (page images checked: printed p.18 = PDF p.24 and printed p.29 = PDF p.35). The plates, the paste and the
+# electrolyte are materials built from records already in the ledger.
+schema_version = 1
+
+[[records]]
+id = "substance.plattnerite"
+name = "plattnerite"
+aliases = ["lead dioxide", "lead(IV) oxide", "lead peroxide"]
+kind = "crystal"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+formula = "PbO2"
+phase = "s"
+description = "Lead(IV) oxide PbO2(s), tetragonal: the dark-brown active material of the charged positive plate of a lead-acid cell (ADV1b; Bureau of Standards Circular 92, p.21)."
+components = []
+
+[[records]]
+id = "material.lead_sheet"
+name = "lead sheet"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "A rolled lead plate for a Plante cell: only a thin surface layer takes part in the cell reactions (ADV1b)."
+components = ["substance.lead"]
+
+[[records]]
+id = "material.accumulator_pasted_plate"
+name = "pasted plate"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "A lead grid carrying a paste of lead sulphate made from litharge and sulphuric acid, for a Faure cell (ADV1b)."
+components = ["substance.lead", "substance.lead_oxide", "substance.anglesite", "substance.plattnerite"]
+
+[[records]]
+id = "material.accumulator_acid"
+name = "accumulator acid"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "Sulphuric acid and water for a lead-acid cell (ADV1b)."
+components = ["species.legacy_001", "species.legacy_003", "species.legacy_012"]
+
+[[properties]]
+id = "usgs.plattnerite.formation_enthalpy"
+record = "substance.plattnerite"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.18 (PDF p.24); PLATTNERITE PbO2; column formation_enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+uncertainty = 2900.0
+legacy = false
+model = "scalar"
+values = [-277400.0]
+notes = "PbO2(s) at 298.15 K, -277.4 kJ/mol (uncertainty 2.9 kJ/mol). Read from the page image."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.plattnerite.gibbs_formation_energy"
+record = "substance.plattnerite"
+quantity = "gibbs_formation_energy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.18 (PDF p.24); PLATTNERITE PbO2; column gibbs_formation_energy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+uncertainty = 2900.0
+legacy = false
+model = "scalar"
+values = [-218300.0]
+notes = "PbO2(s) at 298.15 K, -218.3 kJ/mol (uncertainty 2.9 kJ/mol). Read from the page image."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.plattnerite.entropy"
+record = "substance.plattnerite"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.18 (PDF p.24); PLATTNERITE PbO2; column entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+uncertainty = 0.4
+legacy = false
+model = "scalar"
+values = [71.8]
+notes = "PbO2(s) standard molar entropy at 298.15 K (uncertainty 0.4 J/(mol K)). Read from the page image."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.anglesite.gibbs_formation_energy"
+record = "substance.anglesite"
+quantity = "gibbs_formation_energy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.29 (PDF p.35); ANGLESITE PbSO4; column gibbs_formation_energy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+uncertainty = 500.0
+legacy = false
+model = "scalar"
+values = [-813100.0]
+notes = "PbSO4(s) at 298.15 K, -813.1 kJ/mol (uncertainty 0.5 kJ/mol). Read from the page image; the enthalpy (-920.0 kJ/mol) and the entropy (148.5 J/(mol K)) are already in met3a.toml."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }

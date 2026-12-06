@@ -1,0 +1,126 @@
+# ADV1b: the lead-acid accumulator (Plante 1860, Faure 1881). Provisional settings; the values read from
+# a source say so and name it. Nothing here is fitted to the historical figures it is compared with
+# (docs/process/ADV1b.md).
+schema_version = 1
+classification = "provisional"
+
+[validity]
+# Pitzer (USGS pitzer.dat) is used between 273.15 and 373.15 K; the bench stays at ordinary room and
+# warm-room temperatures [provisional].
+minimum_k = 273.15
+maximum_k = 333.15
+# Acid strength the electrolyte model covers, mol H2SO4 per kg water. The lower end is the weakest
+# acid with a conductivity row (ICT vol. VI, p.241: 2 N = about 1.1 mol/kg); the upper end keeps the
+# equivalent concentration at 10 N, below the parenthesised 11 N row.
+minimum_molality = 1.1
+maximum_molality = 6.3
+max_current_a = 10.0
+max_run_s = 200000.0
+# One substep of a run, s. Long runs are cut into at most `max_steps` of them.
+max_substep_s = 120.0
+max_steps = 800
+
+[electrolyte]
+# Density of sulphuric acid in water at 20 C, g/mL, by mass fraction H2SO4.
+# Bureau of Standards Circular 19 (6th ed., 1924), Table 13, p.26, from Domke (1900); read from the text
+# layer and the page, rows 0 to 50 per cent. The density of water at 20 C is the 0 row.
+density_20c = [
+  [0.00, 0.99823], [0.01, 1.00506], [0.02, 1.01178], [0.03, 1.01839], [0.04, 1.02500],
+  [0.05, 1.03168], [0.06, 1.03843], [0.07, 1.04527], [0.08, 1.05216], [0.09, 1.05909],
+  [0.10, 1.06609], [0.11, 1.07314], [0.12, 1.08026], [0.13, 1.08744], [0.14, 1.09468],
+  [0.15, 1.10199], [0.16, 1.10936], [0.17, 1.11679], [0.18, 1.12428], [0.19, 1.13183],
+  [0.20, 1.13943], [0.21, 1.14709], [0.22, 1.15480], [0.23, 1.16258], [0.24, 1.17041],
+  [0.25, 1.17830], [0.26, 1.18624], [0.27, 1.19423], [0.28, 1.20227], [0.29, 1.21036],
+  [0.30, 1.21850], [0.31, 1.22669], [0.32, 1.23492], [0.33, 1.24320], [0.34, 1.25154],
+  [0.35, 1.25992], [0.36, 1.26836], [0.37, 1.27685], [0.38, 1.28543], [0.39, 1.29407],
+  [0.40, 1.30278], [0.41, 1.31157], [0.42, 1.32043], [0.43, 1.32938], [0.44, 1.33843],
+  [0.45, 1.34759], [0.46, 1.35686], [0.47, 1.36625], [0.48, 1.37574], [0.49, 1.38533],
+  [0.50, 1.39505],
+]
+# A hydrometer's reading falls this much per kelvin of warming: Circular 92 (1920), p.37, says 3 points of
+# the third decimal for each 5 C, to be added to a reading taken above 25 C.
+gravity_per_k = 0.0006
+# Equivalent conductivity of 1/2 H2SO4 at 18 C, S cm2/eq, by concentration in mol/m3 of 1/2 H2SO4
+# (= meq/L). International Critical Tables vol. VI (1929), Part II, Table 3, p.241, read from the page image.
+# The 11 000 row is parenthesised in the table and left out.
+conductivity_18c = [
+  [2000.0, 182.7], [3000.0, 166.5], [4000.0, 150.5], [5000.0, 134.6], [6000.0, 119.1],
+  [7000.0, 105.0], [8000.0, 92.3], [9000.0, 80.8], [10000.0, 70.3],
+]
+# Conductivity rises with temperature by this share per kelvin about 18 C: the 0.2 N row of the same table
+# (374.4 at 18 C and 417.9 at 25 C, 1.66 %/K) [estimate: a dilute value, taken for every strength; strong acid
+# probably rises less].
+conductivity_per_k = 0.0166
+# Association of sulphate and hydrogen ion, SO4^2- + H+ = HSO4-, from the USGS `pitzer.dat` of the ledger
+# (data/brine-equilibria.toml, "bisulfate_association"): log10 K at 25 C and the enthalpy. The file's own
+# analytic temperature fit is not used (the equilibrium table accepts the entry at 298.15 K only); the
+# constant moves with temperature by van 't Hoff's relation at a constant enthalpy [simplification].
+bisulfate_log10_k_association_25 = 1.988
+bisulfate_enthalpy_j_per_mol = 16108.4
+
+[plates]
+# Share of a rolled lead sheet that takes part (a Plante plate has only a skin) [provisional].
+sheet_active_fraction = 0.02
+# Exchange current density of each plate's main reaction, per square metre of the plate's outline
+# [provisional; a porous plate has a much larger true area].
+positive_exchange_current_a_per_m2 = 10.0
+negative_exchange_current_a_per_m2 = 100.0
+# True surface of a pasted (porous) plate over its outline: the paste is a sponge, so its reaction surface is
+# many times the outline [provisional; set before the run was compared with the charging voltages of Circular 92,
+# not fitted to them; a rolled sheet is 1]. A first run with the outline only gave a gassing voltage far above any
+# source, which is why the factor exists.
+pasted_plate_roughness = 50.0
+# The smallest share of a plate's area that still reacts when its reactant is nearly gone.
+minimum_area_share = 0.005
+# Resistance of grids, plates and contacts, ohm m2 [provisional].
+plate_resistance_ohm_m2 = 2.0e-4
+# Ratio of the separator's resistance to the same gap of free acid (MacMullin number) [provisional].
+separator_factor = 3.0
+# Share of the active material that can be reached at the 5-hour rate: "approximately 25 per cent of the
+# theoretical capacity of the active material is used in the reactions at the normal or five-hour rate"
+# (Bureau of Standards Circular 92 (1920), p.22).
+utilisation_at_five_hour_rate = 0.25
+# Exponent of the rate dependence of that share: it falls as (rate)^-(p-1) [provisional; Peukert-type].
+rate_exponent = 1.2
+maximum_utilisation = 0.9
+# Voltage drop scale as the reachable material runs out: -b ln(1 - x), V [provisional].
+exhaustion_scale_v = 0.12
+
+[side_reactions]
+# Hydrogen on lead and oxygen on lead dioxide: i = i0 exp(eta/b) per square metre of outline. The slopes are
+# RT/(alpha F) at alpha = 0.5 and 298 K. The exchange currents are provisional: for hydrogen on lead they
+# are taken from a remembered Tafel line (eta = 1.56 V + 0.11 V log j in A/cm2, not looked up); for oxygen
+# they are a guess.
+hydrogen_exchange_current_a_per_m2 = 6.0e-10
+oxygen_exchange_current_a_per_m2 = 1.0e-6
+charge_transfer_coefficient = 0.5
+
+[bench]
+plate_outline_m2 = 0.02
+default_gap_m = 0.005
+minimum_gap_m = 0.002
+maximum_gap_m = 0.02
+# Stocks, kg.
+water_kg = 5.0
+oil_of_vitriol_kg = 2.0
+lead_sheet_kg = 3.0
+litharge_kg = 2.0
+oil_of_vitriol_h2so4_mass_fraction = 0.932
+
+[assay]
+# Hydrometer reading resolution and random half-width (specific gravity) and acid titration (mass fraction)
+# [provisional].
+gravity_resolution = 0.001
+gravity_half_width = 0.0005
+acid_resolution = 0.001
+acid_half_width = 0.002
+minimum_sample_kg = 0.001
+maximum_sample_kg = 0.2
+
+[timing]
+prepare_acid_s = 300.0
+paste_s = 1800.0
+assemble_s = 600.0
+heat_s = 120.0
+read_s = 30.0
+assay_acid_s = 900.0

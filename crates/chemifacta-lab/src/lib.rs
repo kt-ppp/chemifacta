@@ -23,6 +23,7 @@ pub mod food;
 pub mod glass;
 pub mod high_pressure;
 pub mod lead;
+pub mod lead_acid;
 pub mod lime;
 pub mod pharma;
 pub mod silver;
@@ -136,6 +137,8 @@ pub struct Lab {
     /// ELEC3b copper refining cell and its analyses (on the electrochemistry
     /// bench).
     copper_refining_mode: bool,
+    /// ADV1b lead-acid accumulator (on the electrochemistry bench).
+    lead_acid_mode: bool,
     /// MET2a wet copper tank and its analyses (on the electrochemistry bench).
     copper_wet_mode: bool,
     /// MET2b copper fire-refining hearth (the wet copper bench's too).
@@ -240,6 +243,7 @@ impl Lab {
             dyeing_mode: false,
             chlor_alkali_mode: false,
             copper_refining_mode: false,
+            lead_acid_mode: false,
             copper_wet_mode: false,
             copper_fire_mode: false,
             high_pressure_mode: false,
@@ -621,6 +625,13 @@ impl Lab {
             .manifest
             .models
             .iter()
+            .any(|x| x == lead_acid::MODEL_TAG)
+        {
+            Self::new_lead_acid(record.initial.clone(), record.seed)?
+        } else if record
+            .manifest
+            .models
+            .iter()
             .any(|x| x == copper_refining::MODEL_TAG)
         {
             Self::new_copper_refining(record.initial.clone(), record.seed)?
@@ -800,6 +811,13 @@ impl Lab {
             .any(|x| x == organic::MODEL_TAG)
         {
             Self::new_organic(record.initial.clone(), record.seed)?
+        } else if record
+            .manifest
+            .models
+            .iter()
+            .any(|x| x == lead_acid::MODEL_TAG)
+        {
+            Self::new_lead_acid(record.initial.clone(), record.seed)?
         } else if record
             .manifest
             .models
@@ -2210,6 +2228,61 @@ impl Lab {
             }
             Operation::AssayRefiningSolid { lot, sample_kg } => {
                 self.assay_refining_solid_op(b, lot, *sample_kg, r, rng)?
+            }
+            Operation::PrepareAccumulatorAcid { parts, into } => {
+                self.prepare_accumulator_acid_op(b, parts, into, r, rng)?
+            }
+            Operation::PastePlate {
+                grid,
+                grid_kg,
+                litharge,
+                litharge_kg,
+                into,
+            } => {
+                self.paste_plate_op(b, (grid, *grid_kg), (litharge, *litharge_kg), into, r, rng)?
+            }
+            Operation::AssembleAccumulator {
+                cell,
+                negative,
+                negative_kg,
+                positive,
+                positive_kg,
+                acid,
+                acid_kg,
+                gap_m,
+            } => self.assemble_accumulator_op(
+                b,
+                cell,
+                (negative, *negative_kg),
+                (positive, *positive_kg),
+                (acid, *acid_kg),
+                *gap_m,
+                r,
+                rng,
+            )?,
+            Operation::RunAccumulator {
+                cell,
+                direction,
+                current_a,
+                duration_s,
+                temperature_k,
+                cutoff_v,
+            } => self.run_accumulator_op(
+                b,
+                cell,
+                *direction,
+                *current_a,
+                *duration_s,
+                *temperature_k,
+                *cutoff_v,
+                r,
+                rng,
+            )?,
+            Operation::ReadAccumulatorHydrometer { target } => {
+                self.read_accumulator_hydrometer_op(b, target, r, rng)?
+            }
+            Operation::AssayAccumulatorAcid { lot, sample_kg } => {
+                self.assay_accumulator_acid_op(b, lot, *sample_kg, r, rng)?
             }
             Operation::CalculateElectrodeMassChange {
                 balance,
