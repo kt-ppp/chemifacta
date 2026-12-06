@@ -54,6 +54,8 @@ pub enum QuantityUnit {
     Degree,
     /// ADV1c: optical density of a photographic layer.
     OpticalDensity,
+    /// ELEC4b: a ratio of two amounts (the molar ratio NaF/AlF3 of a bath).
+    Ratio,
 }
 
 impl From<Unit> for QuantityUnit {
@@ -83,6 +85,7 @@ impl From<Unit> for QuantityUnit {
             Unit::KilowattHour => Self::KilowattHour,
             Unit::Degree => Self::Degree,
             Unit::OpticalDensity => Self::OpticalDensity,
+            Unit::Ratio => Self::Ratio,
         }
     }
 }

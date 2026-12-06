@@ -1,6 +1,7 @@
 //! Display-independent, transactional LAB simulation. See docs/lab/M3b.md.
 #![doc = include_str!("../../../docs/lab/M3b.md")]
 pub mod air_separation;
+pub mod aluminium;
 pub mod ammonia_recovery;
 pub mod blank;
 mod brine_adapter;
@@ -140,6 +141,8 @@ pub struct Lab {
     copper_refining_mode: bool,
     /// ADV1b lead-acid accumulator (on the electrochemistry bench).
     lead_acid_mode: bool,
+    /// ELEC4b aluminium cell (on the electrochemistry bench).
+    aluminium_mode: bool,
     /// ADV1c photographic bench (on the electrochemistry bench).
     photo_mode: bool,
     /// MET2a wet copper tank and its analyses (on the electrochemistry bench).
@@ -247,6 +250,7 @@ impl Lab {
             chlor_alkali_mode: false,
             copper_refining_mode: false,
             lead_acid_mode: false,
+            aluminium_mode: false,
             photo_mode: false,
             copper_wet_mode: false,
             copper_fire_mode: false,
@@ -632,6 +636,13 @@ impl Lab {
             .any(|x| x == lead_acid::MODEL_TAG)
         {
             Self::new_lead_acid(record.initial.clone(), record.seed)?
+        } else if record
+            .manifest
+            .models
+            .iter()
+            .any(|x| x == aluminium::MODEL_TAG)
+        {
+            Self::new_aluminium(record.initial.clone(), record.seed)?
         } else if record.manifest.models.iter().any(|x| x == photo::MODEL_TAG) {
             Self::new_photo(record.initial.clone(), record.seed)?
         } else if record
@@ -824,6 +835,13 @@ impl Lab {
             .any(|x| x == lead_acid::MODEL_TAG)
         {
             Self::new_lead_acid(record.initial.clone(), record.seed)?
+        } else if record
+            .manifest
+            .models
+            .iter()
+            .any(|x| x == aluminium::MODEL_TAG)
+        {
+            Self::new_aluminium(record.initial.clone(), record.seed)?
         } else if record.manifest.models.iter().any(|x| x == photo::MODEL_TAG) {
             Self::new_photo(record.initial.clone(), record.seed)?
         } else if record
@@ -2369,6 +2387,48 @@ impl Lab {
             }
             Operation::AssayAccumulatorAcid { lot, sample_kg } => {
                 self.assay_accumulator_acid_op(b, lot, *sample_kg, r, rng)?
+            }
+            Operation::PrepareSmelterBath { parts, into } => {
+                self.prepare_smelter_bath_op(b, parts, into, r, rng)?
+            }
+            Operation::AssembleSmelter {
+                cell,
+                bath,
+                bath_kg,
+                anode,
+                anode_kg,
+                gap_m,
+            } => self.assemble_smelter_op(
+                b,
+                cell,
+                (bath, *bath_kg),
+                (anode, *anode_kg),
+                *gap_m,
+                r,
+                rng,
+            )?,
+            Operation::HeatSmelter { cell, target_k } => {
+                self.heat_smelter_op(b, cell, *target_k, r, rng)?
+            }
+            Operation::RunSmelter {
+                cell,
+                current_a,
+                duration_s,
+                furnace_w,
+            } => self.run_smelter_op(b, cell, *current_a, *duration_s, *furnace_w, r, rng)?,
+            Operation::FeedSmelter { cell, lot, lot_kg } => {
+                self.feed_smelter_op(b, cell, (lot, *lot_kg), r, rng)?
+            }
+            Operation::TapSmelterMetal { cell, into } => {
+                self.tap_smelter_metal_op(b, cell, into, r, rng)?
+            }
+            Operation::SampleSmelterBath {
+                cell,
+                sample_kg,
+                into,
+            } => self.sample_smelter_bath_op(b, cell, *sample_kg, into, r, rng)?,
+            Operation::AssaySmelterBath { lot, sample_kg } => {
+                self.assay_smelter_bath_op(b, lot, *sample_kg, r, rng)?
             }
             Operation::CalculateElectrodeMassChange {
                 balance,

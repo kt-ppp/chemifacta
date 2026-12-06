@@ -34,7 +34,7 @@
 | 陽極の炭素 | 1 lb のアルミニウムあたり **1 lb 未満**（Richards の反応式 Al₂O₃＋3C → 2Al＋3CO で理論 2/3 lb）。1952 年は約 2/3 lb（石油コークスと石炭タールピッチ）。**CO₂ になる理想では 1 kg あたり 0.334 kg**、現代の実績は 0.40〜0.45 kg。1890 年の陽極は 3 in の炭素の円柱 6〜10 本（250〜300 A/本）、15 in から 3〜4 in まで減ったら交換 | [史料] pp.377–378、[評価データ] WSP p.116、ELEC1a |
 | 内張り | 炭素。**約 2.5 年**で交換（Hall の槽は鋳鉄の外箱＋ 3 in の焼いた炭素）。浴材の損失は**100 lb のアルミニウムあたり 2 lb 以下** | [史料] p.380、[評価データ] WSP p.116 |
 | アルミナの使用量 | 100 lb の焼いたアルミナから 50 lb 強のアルミニウム（理論 52.94 %、純度 99 %＋）。1 lb あたり約 **1.9〜2.0 lb**（理論 1.889） | [史料] p.379、[評価データ] WSP p.116 |
-| 熱の収支（小さな槽） | 発生：ジュール熱 9,720 cal/h＋炭素の酸化 960 ＝ 10,680。分配：アルミナの加熱 250、金属が持ち去る 175、**放射・伝導 10,265** | [史料] Richards p.384 |
+| 熱の収支（小さな槽） | 発生：ジュール熱 9,720 kcal/h＋炭素の酸化 960 ＝ 10,680（単位は kcal/h。cal/h とした初稿は誤り、2026-12-06 に ELEC4-1 で原文の桁から訂正）。分配：アルミナの加熱 250、金属が持ち去る 175、**放射・伝導 10,265** | [史料] Richards p.384 |
 | 浴の伝導度 | NaF–AlF₃–CaF₂–Al₂O₃（CR 2.1〜3.0、CaF₂・Al₂O₃ ≦ 8 wt%）を液相線〜1300 K で測定し、**式にまとめている**（誤差 1.5 %）。温度・CR が上がると伝導度は上がり、CaF₂・Al₂O₃ が増えると下がる。活性化エネルギー 15.8〜22.5 kJ/mol | [評価データ] Arkhipov & Tkacheva, Materials 14 (23) 7419, CC BY 4.0。**式の係数は本文から取る（実装時）。範囲の外では使わない** |
 | 浴の液相線 | 氷晶石–アルミナの共晶 960 ℃（アルミナ 約 11 %）、CR を下げる・CaF₂ を足すと下がる | [評価データ] 概説。**式・表は出典を確かめていない [未確認]**（上の論文は液相線も報告している可能性。実装時に確かめる） |
 
@@ -223,6 +223,6 @@
 - J. W. Richards, *Aluminium: its history, occurrence, properties, metallurgy and applications*, 3rd ed., Philadelphia 1896（米国で保護期間満了。archive.org の `cu31924003633751`、本文を読んだ）：pp.46–47（氷晶石）、pp.142–145（アルミナの製法・Bayer）、pp.374–386（Hall 法、槽・電圧・費用・熱の収支）、価格表。
 - H. L. Conklin, *Water Requirements of the Aluminum Industry*, USGS Water-Supply Paper 1330-C, 1956（米国政府の公開資料、本文を読んだ）：pp.106–120。
 - R. A. Robie & B. S. Hemingway, USGS Bulletin 2131, 1995（原 PDF のハッシュ ca89fc07… を確認。氷晶石 p.262〜263、アルミニウム p.68 付近、コランダム、ギブス石・ベーマイト・ダイアスポア）。
-- P. Arkhipov & O. Tkacheva, "The Electrical Conductivity of Molten Oxide-Fluoride Cryolite Mixtures", *Materials* 14 (23), 7419 (2021)（CC BY 4.0、概要を読んだ。式の係数は実装時）。
+- P. Arkhipov & O. Tkacheva, "The Electrical Conductivity of Molten Oxide-Fluoride Cryolite Mixtures", *Materials* 14 (23), 7419 (2021)（CC BY 4.0）。ELEC4-1 で全文を読み、表 1 の 9 組成の A・B を使った。論文の式 (8) は表 1・2 の値より約 0.9 S/cm 大きく、印刷の誤りと思われるので使っていない（`docs/process/ELEC4-1.md`）。
 - 米国鉱山局 RI 8353（1979）・RI 8759（1983）（粘土の酸法。公有、題名と要旨のみ）。
 - ELEC1a の調査（ACS の商業化史料、USGS WSP 25 ほか）。

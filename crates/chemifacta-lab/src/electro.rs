@@ -89,6 +89,8 @@ pub enum ElectroCellSlot {
     CopperFire(Box<chemifacta_core::copper_fire::FireHearth>),
     /// ADV1b: the lead-acid accumulator.
     Accumulator(Box<chemifacta_core::electro::lead_acid::AccumulatorCell>),
+    /// ELEC4b: the aluminium cell.
+    Smelter(Box<chemifacta_core::electro::aluminium::SmelterCell>),
     /// ADV1c: a coated sheet of paper or glass, or a silver mirror plate.
     Photo(Box<chemifacta_core::photo::PhotoSheet>),
 }
@@ -104,6 +106,7 @@ impl ElectroCellSlot {
             Self::WetCopper(c) => return c.element_mol(elements),
             Self::CopperFire(c) => return Ok(c.element_mol()),
             Self::Accumulator(c) => return c.element_mol(elements),
+            Self::Smelter(c) => return c.element_mol(elements),
             Self::Photo(c) => return c.total().element_mol(elements),
         };
         for lot in lots {
@@ -128,6 +131,7 @@ impl ElectroCellSlot {
             Self::WetCopper(c) => c.charge(elements),
             Self::CopperFire(_) => Ok(0.0),
             Self::Accumulator(c) => c.charge(elements),
+            Self::Smelter(c) => c.charge(elements),
             Self::Photo(c) => Ok(c.total().net_charge()),
         }
     }
@@ -150,6 +154,7 @@ impl ElectroCellSlot {
             Self::WetCopper(c) => c.validate(elements)?,
             Self::CopperFire(c) => c.validate(elements)?,
             Self::Accumulator(c) => c.validate(elements)?,
+            Self::Smelter(c) => c.validate(elements)?,
             Self::Photo(c) => c.lot().validate(elements)?,
         }
         Ok(())
@@ -183,6 +188,11 @@ pub enum ElectroObservation {
     AccumulatorCell(chemifacta_core::electro::lead_acid::view::AccumulatorCellView),
     AccumulatorLot(chemifacta_core::electro::lead_acid::view::AccumulatorLotView),
     AccumulatorEvent(crate::lead_acid::AccumulatorEvent),
+    /// ELEC4b: the aluminium cell, a lot of its materials, or something seen while
+    /// working with it.
+    SmelterCell(chemifacta_core::electro::aluminium::view::SmelterCellView),
+    SmelterLot(chemifacta_core::electro::aluminium::view::SmelterLotView),
+    SmelterEvent(crate::aluminium::SmelterEvent),
     /// ADV1c: a sheet, a liquid of the photographic bench, or something seen working with them.
     PhotoSheet(chemifacta_core::photo::view::SheetView),
     PhotoLot(chemifacta_core::photo::view::LiquidView),
@@ -256,6 +266,8 @@ pub enum ElectroEvaluation {
     CopperFire(Box<crate::copper_fire::CopperFireEvaluation>),
     /// ADV1b lead-acid accumulator and its analyses.
     LeadAcid(Box<crate::lead_acid::AccumulatorEvaluation>),
+    /// ELEC4b aluminium cell and its analyses.
+    Aluminium(Box<crate::aluminium::SmelterEvaluation>),
     /// ADV1c photographic silver chloride, silver mirror and silver recovery.
     Photo(Box<crate::photo::PhotoEvaluation>),
 }
@@ -276,6 +288,7 @@ impl ElectroEvaluation {
             Self::WetCopper(e) => e.atmosphere_exchange(),
             Self::CopperFire(e) => e.atmosphere_exchange(),
             Self::LeadAcid(e) => e.atmosphere_exchange(),
+            Self::Aluminium(e) => e.atmosphere_exchange(),
             Self::Photo(e) => e.atmosphere_exchange(),
             _ => BTreeMap::new(),
         }
@@ -518,6 +531,7 @@ fn remove_and_build_bank(
                 | ElectroCellSlot::Refining(_)
                 | ElectroCellSlot::WetCopper(_)
                 | ElectroCellSlot::Accumulator(_)
+                | ElectroCellSlot::Smelter(_)
                 | ElectroCellSlot::Photo(_)
                 | ElectroCellSlot::CopperFire(_) => {
                     return Err(LabError::Invalid(format!(
@@ -899,6 +913,7 @@ impl Lab {
             | ElectroCellSlot::Refining(_)
             | ElectroCellSlot::WetCopper(_)
             | ElectroCellSlot::Accumulator(_)
+            | ElectroCellSlot::Smelter(_)
             | ElectroCellSlot::Photo(_)
             | ElectroCellSlot::CopperFire(_) => {
                 return Err(LabError::Invalid(
@@ -1004,6 +1019,7 @@ impl Lab {
             | ElectroCellSlot::Refining(_)
             | ElectroCellSlot::WetCopper(_)
             | ElectroCellSlot::Accumulator(_)
+            | ElectroCellSlot::Smelter(_)
             | ElectroCellSlot::Photo(_)
             | ElectroCellSlot::CopperFire(_) => {
                 return Err(LabError::Invalid(
@@ -1122,6 +1138,14 @@ impl Lab {
                 match side {
                     ElectrodeSide::Anode => positive,
                     ElectrodeSide::Cathode => negative,
+                }
+            }
+            ElectroCellSlot::Smelter(c) => {
+                // The carbon anode is the anode side, the metal pad the cathode side.
+                let [_, metal, anode] = c.lots(elements).map_err(core)?;
+                match side {
+                    ElectrodeSide::Anode => anode,
+                    ElectrodeSide::Cathode => metal,
                 }
             }
             ElectroCellSlot::WetCopper(_) | ElectroCellSlot::CopperFire(_) => {
@@ -1284,6 +1308,14 @@ impl Lab {
                 b.lots.insert(cathode_out.into(), negative);
                 b.lots.insert(anolyte_out.into(), acid);
             }
+            ElectroCellSlot::Smelter(c) => {
+                // The carbon anode to the anode container, the metal to the cathode container,
+                // the bath to the anolyte container.
+                let [bath, metal, anode] = c.lots(&self.chemistry.elements).map_err(core)?;
+                b.lots.insert(anode_out.into(), anode);
+                b.lots.insert(cathode_out.into(), metal);
+                b.lots.insert(anolyte_out.into(), bath);
+            }
             ElectroCellSlot::Refining(c) => {
                 let slime_out = catholyte_out.ok_or_else(|| {
                     LabError::Invalid(
@@ -1341,6 +1373,10 @@ impl Lab {
                     chemifacta_core::electro::lead_acid::view::view_cell(c, elements)
                         .map_err(core)?,
                 ),
+                ElectroCellSlot::Smelter(c) => ElectroObservation::SmelterCell(
+                    chemifacta_core::electro::aluminium::view::view_cell(c, elements)
+                        .map_err(core)?,
+                ),
                 ElectroCellSlot::Refining(c) => ElectroObservation::RefiningCell(
                     chemifacta_core::electro::copper_refining::view::view_cell(c, elements)
                         .map_err(core)?,
@@ -1361,6 +1397,10 @@ impl Lab {
                                 .map_err(core)?
                         {
                             ElectroObservation::AccumulatorLot(seen)
+                        } else if let Some(seen) =
+                            chemifacta_core::electro::aluminium::view::view_lot(lot)
+                        {
+                            ElectroObservation::SmelterLot(seen)
                         } else {
                             match chemifacta_core::electro::copper_refining::view::view_lot(
                                 lot, elements,

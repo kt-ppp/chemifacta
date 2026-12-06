@@ -1768,6 +1768,57 @@ pub enum Operation {
         lot: String,
         sample_kg: f64,
     },
+    /// ELEC4b: mix the bath of an aluminium cell from stocks (cryolite, aluminium
+    /// fluoride, fluorspar, alumina), each as `(stock, kg)`.
+    PrepareSmelterBath {
+        parts: Vec<(String, f64)>,
+        into: String,
+    },
+    /// ELEC4b: set up an aluminium cell with a bath and a carbon anode; `gap_m` is
+    /// the distance from the anode to the metal.
+    AssembleSmelter {
+        cell: String,
+        bath: String,
+        bath_kg: f64,
+        anode: String,
+        anode_kg: f64,
+        gap_m: f64,
+    },
+    /// ELEC4b: heat the cell with the furnace (at full power) until it reaches `target_k`.
+    HeatSmelter {
+        cell: String,
+        target_k: f64,
+    },
+    /// ELEC4b: pass a set current through the aluminium cell for `duration_s`, with
+    /// the furnace giving `furnace_w` (0 A holds or lets the cell cool).
+    RunSmelter {
+        cell: String,
+        current_a: f64,
+        duration_s: f64,
+        furnace_w: f64,
+    },
+    /// ELEC4b: feed a stock (or a bath) into the cell's bath.
+    FeedSmelter {
+        cell: String,
+        lot: String,
+        lot_kg: f64,
+    },
+    /// ELEC4b: tap the metal pad of the cell into a container.
+    TapSmelterMetal {
+        cell: String,
+        into: String,
+    },
+    /// ELEC4b: take a sample of the bath out of the cell, cooled.
+    SampleSmelterBath {
+        cell: String,
+        sample_kg: f64,
+        into: String,
+    },
+    /// ELEC4b: assay a sample of bath for its alumina and its cryolite ratio.
+    AssaySmelterBath {
+        lot: String,
+        sample_kg: f64,
+    },
     /// ADV1c: pour solutions together (stocks, each `(stock, kg)`); ammonia and silver settle
     /// into the silver-ammonia complex, silver chloride settles out.
     MixPhotoSolutions {
@@ -2591,6 +2642,8 @@ pub enum Unit {
     Degree,
     /// ADV1c: optical density, log10 of incident over transmitted (or reflected) light.
     OpticalDensity,
+    /// ELEC4b: a ratio of two amounts (the molar ratio NaF/AlF3 of a bath).
+    Ratio,
 }
 
 /// No true value or species identity is included in a measurement.

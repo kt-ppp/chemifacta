@@ -126,7 +126,7 @@ const fn named(
 pub fn instrument_facts(id: &str) -> Option<InstrumentFacts> {
     use Technique as T;
     use chemifacta_lab::{
-        ammonia_recovery as ammonia, cellulose, chlor_alkali as salt, coal_gas,
+        aluminium, ammonia_recovery as ammonia, cellulose, chlor_alkali as salt, coal_gas,
         copper_fire as fire, copper_refining as copper, copper_wet as wet, fermentation as ferm,
         fertilizer, food, high_pressure as hp, lead_acid as accumulator, metallurgy, nitric,
         organic, pharma, photo, preheater, resin, rubber, soap, sulfuric_acid as acid,
@@ -350,6 +350,12 @@ pub fn instrument_facts(id: &str) -> Option<InstrumentFacts> {
         accumulator::ACID_TITRATION => {
             named("accumulator_acid_fraction", T::ConcentrationMeter, &[])
         }
+        // ELEC4b: the aluminium bench's two bath analyses are read as calibrated concentration
+        // instruments [simplification: no blank tests yet].
+        aluminium::ASSAY_ALUMINA => {
+            named("smelter_bath_alumina_fraction", T::ConcentrationMeter, &[])
+        }
+        aluminium::ASSAY_RATIO => named("smelter_bath_cryolite_ratio", T::ConcentrationMeter, &[]),
         // ADV1c: the densitometer reads an optical density, the reflectometer the light a film
         // passes and returns [simplification: no blank test yet].
         photo::DENSITOMETER => named("optical_density", T::ConcentrationMeter, &[]),

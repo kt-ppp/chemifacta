@@ -305,6 +305,9 @@ pub(super) fn record_method(panel: &str, ops: &[&Operation], details: &[String])
     if panel == "lead-acid" {
         return accumulator_method(ops);
     }
+    if panel == "aluminium" {
+        return smelter_method(ops);
+    }
     if panel == "photo" {
         return photo_method(ops);
     }
@@ -593,6 +596,19 @@ fn photo_method(ops: &[&Operation]) -> Option<String> {
             Some(saved::SILVER_MIRROR.to_owned())
         }
         Operation::RecoverSilverWithIron { .. } => Some(saved::SILVER_RECOVERY.to_owned()),
+        _ => None,
+    })
+}
+
+/// ELEC4b: the stored method of an aluminium record: its first run, heating or bath assay;
+/// `None` (the work's name) for mixing, assembling, feeding, tapping, sampling, weighing or
+/// looking only.
+fn smelter_method(ops: &[&Operation]) -> Option<String> {
+    use crate::saved;
+    ops.iter().find_map(|op| match op {
+        Operation::RunSmelter { .. } => Some(saved::SMELTER_RUN.to_owned()),
+        Operation::HeatSmelter { .. } => Some(saved::SMELTER_HEATING.to_owned()),
+        Operation::AssaySmelterBath { .. } => Some(saved::SMELTER_BATH_ASSAY.to_owned()),
         _ => None,
     })
 }

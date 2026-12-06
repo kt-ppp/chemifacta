@@ -448,6 +448,8 @@ fn cell_kind(slot: &ElectroCellSlot) -> &'static str {
         ElectroCellSlot::CopperFire(_) => "copper-fire",
         // The ADV1b lead-acid cell is not part of this panel's bench (its panel is later).
         ElectroCellSlot::Accumulator(_) => "accumulator",
+        // The ELEC4b aluminium cell is not part of this panel's bench either (its panel is later).
+        ElectroCellSlot::Smelter(_) => "smelter",
         // The ADV1c photographic bench has no panel yet (its screens are later).
         ElectroCellSlot::Photo(_) => "photo",
     }
@@ -980,6 +982,10 @@ fn slice_readings(slice: &[RecordedStep], lab: &Lab) -> Value {
                             ElectroObservation::AccumulatorEvent(e) => {
                                 json!({"accumulator_event": e})
                             }
+                            // The ELEC4b aluminium cell is not part of this panel.
+                            ElectroObservation::SmelterCell(c) => json!({"smelter_cell": c}),
+                            ElectroObservation::SmelterLot(l) => json!({"smelter_lot": l}),
+                            ElectroObservation::SmelterEvent(e) => json!({"smelter_event": e}),
                             // The ADV1c photographic bench is not part of this panel.
                             ElectroObservation::PhotoSheet(c) => json!({"photo_sheet": c}),
                             ElectroObservation::PhotoLot(l) => json!({"photo_lot": l}),

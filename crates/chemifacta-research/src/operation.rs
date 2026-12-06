@@ -797,6 +797,47 @@ pub enum PlayerOperation {
         lot: String,
         sample_kg: f64,
     },
+    /// ELEC4b: the aluminium bench (SI units, as the laboratory operations).
+    PrepareSmelterBath {
+        parts: Vec<(String, f64)>,
+        into: String,
+    },
+    AssembleSmelter {
+        cell: String,
+        bath: String,
+        bath_kg: f64,
+        anode: String,
+        anode_kg: f64,
+        gap_m: f64,
+    },
+    HeatSmelter {
+        cell: String,
+        target_k: f64,
+    },
+    RunSmelter {
+        cell: String,
+        current_a: f64,
+        duration_s: f64,
+        furnace_w: f64,
+    },
+    FeedSmelter {
+        cell: String,
+        lot: String,
+        lot_kg: f64,
+    },
+    TapSmelterMetal {
+        cell: String,
+        into: String,
+    },
+    SampleSmelterBath {
+        cell: String,
+        sample_kg: f64,
+        into: String,
+    },
+    AssaySmelterBath {
+        lot: String,
+        sample_kg: f64,
+    },
     /// ADV1c: the photographic bench and the silver mirror (SI units, as the laboratory operations).
     MixPhotoSolutions {
         parts: Vec<(String, f64)>,
@@ -3074,6 +3115,62 @@ impl From<&Operation> for PlayerOperation {
                 target: target.clone(),
             },
             Operation::AssayAccumulatorAcid { lot, sample_kg } => Self::AssayAccumulatorAcid {
+                lot: lot.clone(),
+                sample_kg: *sample_kg,
+            },
+            Operation::PrepareSmelterBath { parts, into } => Self::PrepareSmelterBath {
+                parts: parts.clone(),
+                into: into.clone(),
+            },
+            Operation::AssembleSmelter {
+                cell,
+                bath,
+                bath_kg,
+                anode,
+                anode_kg,
+                gap_m,
+            } => Self::AssembleSmelter {
+                cell: cell.clone(),
+                bath: bath.clone(),
+                bath_kg: *bath_kg,
+                anode: anode.clone(),
+                anode_kg: *anode_kg,
+                gap_m: *gap_m,
+            },
+            Operation::HeatSmelter { cell, target_k } => Self::HeatSmelter {
+                cell: cell.clone(),
+                target_k: *target_k,
+            },
+            Operation::RunSmelter {
+                cell,
+                current_a,
+                duration_s,
+                furnace_w,
+            } => Self::RunSmelter {
+                cell: cell.clone(),
+                current_a: *current_a,
+                duration_s: *duration_s,
+                furnace_w: *furnace_w,
+            },
+            Operation::FeedSmelter { cell, lot, lot_kg } => Self::FeedSmelter {
+                cell: cell.clone(),
+                lot: lot.clone(),
+                lot_kg: *lot_kg,
+            },
+            Operation::TapSmelterMetal { cell, into } => Self::TapSmelterMetal {
+                cell: cell.clone(),
+                into: into.clone(),
+            },
+            Operation::SampleSmelterBath {
+                cell,
+                sample_kg,
+                into,
+            } => Self::SampleSmelterBath {
+                cell: cell.clone(),
+                sample_kg: *sample_kg,
+                into: into.clone(),
+            },
+            Operation::AssaySmelterBath { lot, sample_kg } => Self::AssaySmelterBath {
                 lot: lot.clone(),
                 sample_kg: *sample_kg,
             },
@@ -6027,6 +6124,62 @@ impl PlayerOperation {
                 target: target.clone(),
             },
             Self::AssayAccumulatorAcid { lot, sample_kg } => Operation::AssayAccumulatorAcid {
+                lot: lot.clone(),
+                sample_kg: *sample_kg,
+            },
+            Self::PrepareSmelterBath { parts, into } => Operation::PrepareSmelterBath {
+                parts: parts.clone(),
+                into: into.clone(),
+            },
+            Self::AssembleSmelter {
+                cell,
+                bath,
+                bath_kg,
+                anode,
+                anode_kg,
+                gap_m,
+            } => Operation::AssembleSmelter {
+                cell: cell.clone(),
+                bath: bath.clone(),
+                bath_kg: *bath_kg,
+                anode: anode.clone(),
+                anode_kg: *anode_kg,
+                gap_m: *gap_m,
+            },
+            Self::HeatSmelter { cell, target_k } => Operation::HeatSmelter {
+                cell: cell.clone(),
+                target_k: *target_k,
+            },
+            Self::RunSmelter {
+                cell,
+                current_a,
+                duration_s,
+                furnace_w,
+            } => Operation::RunSmelter {
+                cell: cell.clone(),
+                current_a: *current_a,
+                duration_s: *duration_s,
+                furnace_w: *furnace_w,
+            },
+            Self::FeedSmelter { cell, lot, lot_kg } => Operation::FeedSmelter {
+                cell: cell.clone(),
+                lot: lot.clone(),
+                lot_kg: *lot_kg,
+            },
+            Self::TapSmelterMetal { cell, into } => Operation::TapSmelterMetal {
+                cell: cell.clone(),
+                into: into.clone(),
+            },
+            Self::SampleSmelterBath {
+                cell,
+                sample_kg,
+                into,
+            } => Operation::SampleSmelterBath {
+                cell: cell.clone(),
+                sample_kg: *sample_kg,
+                into: into.clone(),
+            },
+            Self::AssaySmelterBath { lot, sample_kg } => Operation::AssaySmelterBath {
                 lot: lot.clone(),
                 sample_kg: *sample_kg,
             },
