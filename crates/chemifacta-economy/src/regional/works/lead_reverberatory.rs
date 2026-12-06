@@ -7,6 +7,16 @@
 //! goes to land; the dust and the SO2 go to the air as the environment
 //! accounts record them.
 //!
+//! MET3a-2.3: the furnace burns coal. Hofman (1918) p. 92 (page image
+//! checked): "The consumption of fuel was 4,600 lb., or 46 per cent. of the
+//! ore charged" in the Silesian reverberatory of 1865; the works takes that
+//! ratio [史料] of the day's ore from the warehouse's coal (taken as the
+//! fuel; the source says "fuel"), burns it as the other works burn coal (CO2,
+//! steam, SO2 of the coal's sulfur to the stack, its ash to the land, the air
+//! drawn into the works' element account) and pays its haul. A day without
+//! the coal does not smelt (`NoFuel`). The ratio is the source's, not
+//! derived from a heat balance: no heat is evaluated.
+//!
 //! [simplification] The model's unmodelled list (slag, the reactions without
 //! rate data, the lead fume, the hearth and wall losses) is carried in the
 //! record, not in the accounts. No heat is evaluated for the reaction stage
@@ -30,6 +40,8 @@ pub struct LeadReverberatorySettings {
     pub react_k: f64,
     pub so2_bar: f64,
     pub react_hold_s: f64,
+    /// MET3a-2.3: coal burnt per kg of ore charged (Hofman 1918 p. 92: 0.46).
+    pub coal_kg_per_kg_ore: f64,
 }
 
 impl LeadReverberatorySettings {
@@ -45,6 +57,10 @@ impl LeadReverberatorySettings {
     }
 
     pub(super) fn validate(&self) -> Result<()> {
+        if !(self.coal_kg_per_kg_ore.is_finite() && (0.0..=2.0).contains(&self.coal_kg_per_kg_ore))
+        {
+            return Err(error("invalid lead reverberatory coal ratio"));
+        }
         self.reverb()
             .validate()
             .map_err(|_| error("invalid lead reverberatory settings"))
@@ -74,6 +90,14 @@ pub struct LeadReverberatoryRecord {
     pub dust_kg: f64,
     /// SO2 to the air at the stack, kg.
     pub so2_kg: f64,
+    /// MET3a-2.3: the coal burnt, kg, the carbon dioxide it made and the ash
+    /// it left on the land, kg.
+    #[serde(default)]
+    pub coal_kg: f64,
+    #[serde(default)]
+    pub fuel_co2_kg: f64,
+    #[serde(default)]
+    pub fuel_ash_kg: f64,
     pub lead_recovery: f64,
     pub silver_recovery: f64,
     /// The model's unmodelled list for this day.
@@ -101,6 +125,10 @@ impl RegionalIndustry {
     pub(super) fn lead_reverberatory_ready(&self) -> Result<std::result::Result<(), WorksReason>> {
         if self.furnace_lots(ORE_GALENA).is_empty() {
             return Ok(Err(WorksReason::NoOre));
+        }
+        // MET3a-2.3: no coal, no smelting.
+        if !self.kiln_fuel_held(KilnFuel::Coal)? {
+            return Ok(Err(WorksReason::NoFuel));
         }
         Ok(Ok(()))
     }
@@ -131,7 +159,23 @@ impl RegionalIndustry {
         if lead_in <= 0.0 {
             return Ok(Err(WorksReason::NoOre));
         }
-        let freight = charge_value(ore.freight(1.0))?;
+        // MET3a-2.3: the day's coal, the source's share of the ore; the day
+        // does not start without all of it (nothing leaves the warehouse).
+        let coal_kg = ore.kg * settings.lead_reverberatory.coal_kg_per_kg_ore;
+        let coal_draw = if coal_kg > 0.0 {
+            let draw =
+                self.fuel_take(KilnFuel::Coal, coal_kg, at.road, at.region, works.position)?;
+            if let super::kilns::FuelTake::Lots(d) = &draw
+                && d.kg < coal_kg * (1.0 - 1e-9)
+            {
+                return Ok(Err(WorksReason::NoFuel));
+            }
+            Some(draw)
+        } else {
+            None
+        };
+        let freight =
+            charge_value(ore.freight(1.0) + coal_draw.as_ref().map_or(0.0, |d| d.freight()))?;
         if freight > at.available {
             return Ok(Err(WorksReason::OperatingFunds));
         }
@@ -199,6 +243,24 @@ impl RegionalIndustry {
         }
         self.works_account.inputs.add_elements(&air_in);
 
+        // MET3a-2.3: the coal burns (flue gas to the stack, ash to the land,
+        // the air it draws into the account).
+        let (coal_burnt_kg, fuel_co2_kg, fuel_ash_kg) = match &coal_draw {
+            Some(draw) => {
+                let coal = self
+                    .take_fuel(draw)?
+                    .ok_or_else(|| error("lead reverberatory coal"))?;
+                let carbon = lot_elements(&without_ash(&coal))?
+                    .get("C")
+                    .copied()
+                    .unwrap_or(0.0);
+                let co2 = carbon * so2_co2_kg_per_mol("CO2", e)?;
+                let ash = lot_kg(&ash_of(&coal, "material.coal_ash"))?;
+                self.burn_fuel(works, KilnFuel::Coal, &coal, day, emissions)?;
+                (lot_kg(&coal)?, co2, ash)
+            }
+            None => (0.0, 0.0, 0.0),
+        };
         self.emit_flue(
             works,
             "lead-reverberatory-so2",
@@ -240,6 +302,9 @@ impl RegionalIndustry {
             residue_kg,
             dust_kg,
             so2_kg,
+            coal_kg: coal_burnt_kg,
+            fuel_co2_kg,
+            fuel_ash_kg,
             lead_recovery: result.lead_recovery,
             silver_recovery: result.silver_recovery,
             unmodelled: result.unmodelled.clone(),
@@ -263,5 +328,9 @@ fn ag_kg(e: &ElementTable) -> Result<f64> {
 }
 
 fn so2_kg_per_mol(e: &ElementTable) -> Result<f64> {
-    chemifacta_core::metallurgy::lot::species_molar_mass_formula("SO2", e).map_err(error)
+    so2_co2_kg_per_mol("SO2", e)
+}
+
+fn so2_co2_kg_per_mol(formula: &str, e: &ElementTable) -> Result<f64> {
+    chemifacta_core::metallurgy::lot::species_molar_mass_formula(formula, e).map_err(error)
 }

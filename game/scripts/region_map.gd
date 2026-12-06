@@ -767,6 +767,17 @@ func _draw_works_mark(center: Vector2, kind: String) -> void:
 			half.append(center + Vector2.from_angle(PI / 2.0 + PI * index / 12.0) * 6.5)
 		draw_colored_polygon(half, ACCENT)
 		return
+	if kind == "lead_reverberatory_works" or kind == "lead_blast_furnace_works":
+		# MET3S: ◔ lead reverberatory works (a ring with its upper-right quarter
+		# filled), ◕ lead blast furnace works (a ring with three quarters filled).
+		draw_circle(center, 8.5, Color("11151B"))
+		draw_arc(center, 6.5, 0.0, TAU, 24, ACCENT, 1.6, true)
+		var quarters := 1 if kind == "lead_reverberatory_works" else 3
+		var lead_part := PackedVector2Array([center])
+		for index in range(6 * quarters + 1):
+			lead_part.append(center + Vector2.from_angle(-PI / 2.0 + (PI / 2.0) * index / 6.0) * 6.5)
+		draw_colored_polygon(lead_part, ACCENT)
+		return
 	if kind == "starch_sugar_works":
 		# FERM1-3: ◧ starch/sugar pre-treatment works (left half filled).
 		draw_rect(Rect2(center - Vector2(8.5, 8.5), Vector2(17, 17)), Color("11151B"))

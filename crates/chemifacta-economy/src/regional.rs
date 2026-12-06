@@ -1613,6 +1613,16 @@ pub enum RefusalCause {
     /// ECON2c: the merchant's outside supply reached this year's limit.
     OutsideCap,
 }
+/// MET3a-2.2: a place that makes the pyrites cinder (`cinder_sources`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct CinderSource {
+    pub factory: u64,
+    pub position: Position,
+    /// 1 kg of the cinder as that lead chamber makes it.
+    pub lot: chemifacta_core::metallurgy::lot::Lot,
+    /// The cinder it made on its last day, kg (0: not on record).
+    pub kg_per_day: f64,
+}
 /// CH1b: a lead-chamber site comparison (`compare_lead_chamber_sites`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct LeadChamberComparison {
@@ -4025,6 +4035,51 @@ impl RegionalIndustry {
         }
         let take = take.min(total);
         Ok(Some(cinder_lot_of(&portion(stock, take, total)?)?))
+    }
+    /// MET3a-2.2: where the pyrites cinder of this region is made: one entry
+    /// per pyrite-fired lead chamber that keeps its cinder, with the cinder's
+    /// composition (1 kg) as that chamber's last day made it (the depot's
+    /// kept cinder when the chamber has no output on record) and the cinder it
+    /// made that day, kg. A chamber that made no cinder yet and an empty
+    /// depot give no entry: the composition is not known before the first.
+    pub fn cinder_sources(&self) -> Result<Vec<CinderSource>> {
+        let e = chemifacta_core::element::ElementTable::builtin().map_err(error)?;
+        let mut out = Vec::new();
+        for (id, f) in &self.factories {
+            if f.method != FactoryMethod::LeadChamber || !f.keep_cinder {
+                continue;
+            }
+            let from_output = match f
+                .outputs
+                .get(chemifacta_industry::lead_chamber::RESIDUE_PORT)
+            {
+                Some(residue) => {
+                    let (cinder, _) = split_cinder(residue)?;
+                    (mass(&cinder)? > 0).then_some(cinder)
+                }
+                None => None,
+            };
+            let (stock, kg_per_day) = match (from_output, self.depot.get(CINDER_CARGO)) {
+                (Some(cinder), _) => {
+                    let kg = mass(&cinder)? as f64 / 1e9;
+                    (cinder, kg)
+                }
+                (None, Some(kept)) if mass(kept)? > 0 => (kept.clone(), 0.0),
+                _ => continue,
+            };
+            let lot = cinder_lot_of(&stock)?;
+            let kg = lot.mass_kg(&e).map_err(error)?;
+            if kg.is_nan() || kg <= 0.0 {
+                continue;
+            }
+            out.push(CinderSource {
+                factory: *id,
+                position: f.position,
+                lot: lot.scaled(1.0 / kg),
+                kg_per_day,
+            });
+        }
+        Ok(out)
     }
     pub fn set_enabled(&mut self, id: u64, enabled: bool) -> Result<()> {
         if enabled {

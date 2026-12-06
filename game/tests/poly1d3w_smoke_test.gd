@@ -394,7 +394,7 @@ func map_flow() -> void:
 	view.set_mode("resources")
 	await settle()
 	var legend: String = tr("works.legend")
-	check(legend.contains("◑ " + tr("works.name.pulp_mill")) and legend.contains("◒ " + tr("works.name.carbon_disulfide_works")) and legend.contains("◓ " + tr("works.name.viscose_works")) and legend.ends_with("▩ " + tr("works.name.cuprammonium_works")), "the four new marks are in the legend")
+	check(legend.contains("◑ " + tr("works.name.pulp_mill")) and legend.contains("◒ " + tr("works.name.carbon_disulfide_works")) and legend.contains("◓ " + tr("works.name.viscose_works")) and legend.contains("▩ " + tr("works.name.cuprammonium_works")), "the four new marks are in the legend")
 	check(view.legend.text.contains(legend), "the legend is shown")
 	var font := view.get_theme_default_font()
 	for glyph: String in ["◑", "◒", "◓", "▩"]:

@@ -2451,6 +2451,18 @@ impl World {
             Ok(industry.set_ammonium_sulfate_works(works, input)?)
         })
     }
+    /// MET3S: change a lead blast furnace's iron flux and flux ratios.
+    pub fn set_lead_blast_flux(
+        &mut self,
+        number: RegionNumber,
+        works: u64,
+        iron_flux: chemifacta_economy::regional::works::IronFlux,
+        ratios: chemifacta_economy::regional::works::FluxRatios,
+    ) -> Result<()> {
+        self.with_region(number, |_, industry, _| {
+            Ok(industry.set_lead_blast_flux(works, iron_flux, ratios)?)
+        })
+    }
     /// ACID2d-1: read region `number`'s fertilizer market state, soil deficiency weights and
     /// arable area, and standing feedstock purchase pools.
     pub fn fertilizer_market_view(

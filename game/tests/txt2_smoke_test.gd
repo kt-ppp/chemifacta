@@ -123,7 +123,7 @@ func legend_flow() -> void:
 	var region: Array[String] = []
 	for key in ["region_map.legend_text.text_4", "region_map.legend_text.text_5"]:
 		region.append_array(legend_glyphs(tr(key)))
-	check(works.size() == 32 and oil.size() == 5 and region.size() >= 5, "the legends' marks are read: %d works, %d oil, %d region" % [works.size(), oil.size(), region.size()])
+	check(works.size() == 34 and oil.size() == 5 and region.size() >= 5, "the legends' marks are read: %d works, %d oil, %d region" % [works.size(), oil.size(), region.size()])
 	var all: Array[String] = []
 	all.append_array(works)
 	all.append_array(oil)

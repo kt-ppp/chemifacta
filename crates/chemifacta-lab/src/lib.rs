@@ -22,6 +22,7 @@ pub mod glass;
 pub mod high_pressure;
 pub mod lead;
 pub mod lime;
+pub mod silver;
 pub use brine_adapter::*;
 mod instruments;
 mod salt_operations;
@@ -1495,6 +1496,27 @@ impl Lab {
             Operation::AssayLead { sample, instrument } => {
                 self.assay_lead_op(b, sample, instrument, r, rng)?
             }
+            Operation::Cupel {
+                charge,
+                dore,
+                litharge,
+                hearth,
+                settings,
+            } => self.cupel_op(b, charge, dore, litharge, hearth, settings, r)?,
+            Operation::ReduceLitharge {
+                litharge,
+                fuel,
+                lead,
+                residue,
+                settings,
+            } => self.reduce_litharge_op(b, litharge, fuel, lead, residue, settings, r)?,
+            Operation::PattinsonStep {
+                melt,
+                crystals,
+                enriched,
+                skimmings,
+                settings,
+            } => self.pattinson_op(b, melt, crystals, enriched, skimmings, settings, r)?,
             Operation::FireCopperRoast {
                 charge,
                 calcine,
@@ -1639,6 +1661,22 @@ impl Lab {
                     *residue_kg,
                     *sample_kg,
                 )?);
+            }
+            Operation::CalculateLeadFraction {
+                balance,
+                pbso4_kg,
+                sample_kg,
+            } => {
+                r.measurements
+                    .push(self.calculate_lead_fraction(b, balance, *pbso4_kg, *sample_kg)?);
+            }
+            Operation::CalculateSilverFraction {
+                balance,
+                bead_kg,
+                sample_kg,
+            } => {
+                r.measurements
+                    .push(self.calculate_silver_fraction(b, balance, *bead_kg, *sample_kg)?);
             }
             Operation::GenerateHclGas {
                 salt,

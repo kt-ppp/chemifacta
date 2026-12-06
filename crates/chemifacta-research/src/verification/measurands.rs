@@ -270,6 +270,8 @@ pub fn instrument_facts(id: &str) -> Option<InstrumentFacts> {
         ammonia::PILOT_RECOVERED_CONCENTRATION => plant("pilot_recovered_concentration"),
         // Chemical analyses.
         metallurgy::ANALYSIS => named("iron_fraction", T::Gravimetry, &[metallurgy::ANALYSIS]),
+        metallurgy::LEAD_ANALYSIS => named("lead_fraction", T::Gravimetry, &[]),
+        metallurgy::SILVER_ANALYSIS => named("silver_fraction", T::Gravimetry, &[]),
         ammonia::ANALYSIS => named(
             "ammonia_recovered",
             T::Titrimetry,

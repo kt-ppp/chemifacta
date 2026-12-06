@@ -73,6 +73,10 @@ pub const BALANCE: &str = "met-balance";
 pub const PH_METER: &str = "met-ph";
 /// Derived "iron in the sample" result from the player's weighings.
 pub const ANALYSIS: &str = "met-iron-analysis";
+/// Derived "lead in the sample" and "silver in the sample" results from the
+/// player's weighings (MET3S.1).
+pub const LEAD_ANALYSIS: &str = "met-lead-analysis";
+pub const SILVER_ANALYSIS: &str = "met-silver-analysis";
 
 /// Initial stocks of the standard bench [provisional scenario settings].
 pub const ORE_STOCK_KG: f64 = 0.05;
@@ -162,6 +166,24 @@ pub enum MetallurgyEvaluation {
         duration_s: f64,
         atmosphere_exchange_mol: BTreeMap<String, f64>,
     },
+    /// MET3b-1: a lead bullion cupelled.
+    Cupellation {
+        result: Box<chemifacta_core::metallurgy::silver::CupelResult>,
+        duration_s: f64,
+        atmosphere_exchange_mol: BTreeMap<String, f64>,
+    },
+    /// MET3b-1: litharge reduced with carbon.
+    LithargeReduction {
+        result: Box<chemifacta_core::metallurgy::silver::ReduceResult>,
+        duration_s: f64,
+        atmosphere_exchange_mol: BTreeMap<String, f64>,
+    },
+    /// MET3b-1: one Pattinson step.
+    Pattinson {
+        result: Box<chemifacta_core::metallurgy::silver::PattinsonResult>,
+        duration_s: f64,
+        atmosphere_exchange_mol: BTreeMap<String, f64>,
+    },
     /// MET2b-2: a copper sulfide charge roasted.
     CopperRoast {
         result: Box<chemifacta_core::metallurgy::copper_sulfide::RoastResult>,
@@ -204,6 +226,18 @@ impl MetallurgyEvaluation {
                 atmosphere_exchange_mol,
                 ..
             }
+            | Self::Cupellation {
+                atmosphere_exchange_mol,
+                ..
+            }
+            | Self::LithargeReduction {
+                atmosphere_exchange_mol,
+                ..
+            }
+            | Self::Pattinson {
+                atmosphere_exchange_mol,
+                ..
+            }
             | Self::CopperRoast {
                 atmosphere_exchange_mol,
                 ..
@@ -240,6 +274,9 @@ impl MetallurgyEvaluation {
             | Self::Digestion { duration_s, .. }
             | Self::LeadFurnace { duration_s, .. }
             | Self::LeadAssay { duration_s, .. }
+            | Self::Cupellation { duration_s, .. }
+            | Self::LithargeReduction { duration_s, .. }
+            | Self::Pattinson { duration_s, .. }
             | Self::CopperRoast { duration_s, .. }
             | Self::CopperMatte { duration_s, .. }
             | Self::CopperConverter { duration_s, .. }
@@ -354,10 +391,17 @@ pub fn operation_seconds(op: &Operation) -> Option<f64> {
         Operation::CarbonizeInRetort { settings, .. } => settings.program_seconds() + COOLING_S,
         Operation::DigestInAcid { seconds, .. } => seconds.max(0.0),
         Operation::IgnitePrecipitate { seconds, .. } => seconds.max(0.0) + COOLING_S,
-        Operation::CalculateIronFraction { .. } => 0.0,
+        Operation::CalculateIronFraction { .. }
+        | Operation::CalculateLeadFraction { .. }
+        | Operation::CalculateSilverFraction { .. } => 0.0,
         Operation::WeighLot { .. } => 0.0,
         Operation::FireLeadFurnace { .. } | Operation::AssayLead { .. } => {
             return crate::lead::operation_seconds(op);
+        }
+        Operation::Cupel { .. }
+        | Operation::ReduceLitharge { .. }
+        | Operation::PattinsonStep { .. } => {
+            return crate::silver::operation_seconds(op);
         }
         Operation::FireCopperRoast { .. }
         | Operation::FireCopperMatteFurnace { .. }
@@ -611,6 +655,12 @@ fn standard_bench(sets: usize, wash_water: bool) -> Result<Bench, LabError> {
         PH_METER.into(),
         instrument(InstrumentKind::PhMeter, 0.01, 0.0),
     );
+    // MET3S: the panel's bench also holds the silver bench's two bullions
+    // (a poor and a rich lead) to refine; the standard bench of `metallurgy_lab`
+    // is as before.
+    if wash_water {
+        crate::silver::add_bullion_stock(&mut bench)?;
+    }
     Ok(bench)
 }
 
@@ -1298,6 +1348,78 @@ impl Lab {
             maximum_error: value * rel_bound,
             calibration: i.calibration,
         })
+    }
+
+    /// MET3S.1: a mass fraction worked from two of the player's weighings
+    /// (`mass_kg` of what is weighed over `sample_kg`, times `factor` to the
+    /// element), with the balance's uncertainty as the iron fraction has it.
+    pub(crate) fn calculate_assay_fraction(
+        &self,
+        b: &Bench,
+        balance: &str,
+        mass_kg: f64,
+        sample_kg: f64,
+        factor: f64,
+        instrument: &str,
+    ) -> Result<Measurement, LabError> {
+        self.metallurgy()?;
+        let i = b
+            .instruments
+            .get(balance)
+            .ok_or_else(|| LabError::MissingEquipment(balance.into()))?;
+        if i.kind != InstrumentKind::Balance {
+            return Err(LabError::Invalid("weighings need a balance".into()));
+        }
+        if !(mass_kg.is_finite() && mass_kg >= 0.0 && sample_kg.is_finite() && sample_kg > 0.0) {
+            return Err(LabError::Invalid("weighings must be positive".into()));
+        }
+        let value = mass_kg * factor / sample_kg;
+        let u = ((i.random_half_width / 3.0_f64.sqrt()).hypot(i.resolution / 12.0_f64.sqrt()))
+            .hypot(i.systematic_bias)
+            * 2.0_f64.sqrt();
+        let bound = 2.0 * (i.random_half_width + 0.5 * i.resolution + i.systematic_bias.abs());
+        let rel_u = (u / mass_kg.max(1e-300)).hypot(u / sample_kg);
+        let rel_bound = bound / mass_kg.max(1e-300) + bound / sample_kg;
+        Ok(Measurement {
+            vessel: CRUCIBLE.into(),
+            instrument: instrument.into(),
+            time_s: b.elapsed_s,
+            value,
+            unit: Unit::Fraction,
+            resolution: factor * i.resolution / sample_kg,
+            standard_uncertainty: value * rel_u,
+            maximum_error: value * rel_bound,
+            calibration: i.calibration,
+        })
+    }
+
+    /// MET3S.1: the lead of a weighed lead sulfate precipitate, as a mass
+    /// fraction of the weighed sample.
+    pub(crate) fn calculate_lead_fraction(
+        &self,
+        b: &Bench,
+        balance: &str,
+        pbso4_kg: f64,
+        sample_kg: f64,
+    ) -> Result<Measurement, LabError> {
+        let e = &self.chemistry.elements;
+        let pb =
+            chemifacta_core::metallurgy::lot::species_molar_mass_formula("Pb", e).map_err(met)?;
+        let sulfate = chemifacta_core::metallurgy::lot::species_molar_mass_formula("PbSO4", e)
+            .map_err(met)?;
+        self.calculate_assay_fraction(b, balance, pbso4_kg, sample_kg, pb / sulfate, LEAD_ANALYSIS)
+    }
+
+    /// MET3S.1: the silver of a weighed bead [simplification: the bead is
+    /// taken as silver], as a mass fraction of the weighed sample.
+    pub(crate) fn calculate_silver_fraction(
+        &self,
+        b: &Bench,
+        balance: &str,
+        bead_kg: f64,
+        sample_kg: f64,
+    ) -> Result<Measurement, LabError> {
+        self.calculate_assay_fraction(b, balance, bead_kg, sample_kg, 1.0, SILVER_ANALYSIS)
     }
 
     /// Speciation of one vessel with the PHREEQC iron selection at 298.15 K.

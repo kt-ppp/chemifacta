@@ -19,6 +19,7 @@ pub mod lead_smelt;
 pub mod lot;
 pub mod reduction;
 pub mod retort;
+pub mod silver;
 pub mod slag;
 pub mod thermo;
 

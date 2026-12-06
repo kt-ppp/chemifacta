@@ -84,3 +84,25 @@
 - 注記「炉の熱は、データの範囲の中だけ計算しています。」「転炉の第二段のスラグは計算していません。」「粗銅の銀は、分析するまで分かりません。」
 - 名前：「黄銅鉱（CuFeS₂）」（鉱物）。
 - **MET2b-3 の質問への答え（2026-12-04、f401139 の MET2b-3.md 5 章）**：Q1〜Q8・Q10 は案 A（Q3 は推奨の B：ガスの供給源の works を工場より先に動かす。できなければ A にして理由を書く。Q8 は A で進め、史料の費用が見つかれば置き換える）。**Q9 は B**：ニッケル礬は売り先を持たず倉庫にたまるだけ（量は 1 日数十 mg）。のちの電気めっきの段階で原料にする。
+
+## MET2S-1.1 仮の文の確定と直し（2026-12-06、MET2S-1 ecbb138 の MET2-screens.md 2 章）
+鍵＝文（このとおり入れる）：
+- `RUST_WORLD_MINERAL_CHALCOPYRITE`＝黄銅鉱（CuFeS₂）
+- 浸出と置換：`wet.solid_feed`＝入れる固体、`wet.liquid_feed`＝入れる液、`wet.add_feed`＝足すもの、`wet.assay_lot`＝分析する試料、`wet.look_liquor`＝槽の液、`wet.look_solids`＝槽の底の固体、`look_colorless_liquid`＝無色の液、`look_oily_liquid`＝油のような無色の液、`look_blue_liquid`＝青い液、`look_green_liquid`＝緑の液、`look_pale_green_liquid`＝薄い緑の液、`look_yellowish_green_liquid`＝黄みがかった緑の液、`look_green_speckled_rock`＝緑の斑点のある岩、`look_grey_rock`＝灰色の岩と砂、`look_grey_metal`＝灰色の金属の欠片、`look_grey_powder`＝灰色の粉、`look_red_brown_powder`＝赤褐色のふわふわした粉、`look_dull_solid`＝くすんだ固体、`look_bubbling`＝鉄から細かい泡が上がっている
+- 火の精製：`fire.charge_feed`＝炉床に入れる金属、`fire.sand_feed`＝融剤、`fire.add_feed`＝足すもの、`fire.pole_input`＝入れる生木のさおの量（g）、`fire.sample_input`＝採る金属の量（g）
+- 電解精錬：`refine.anode_feed`＝陽極にする銅、`refine.look_pale_blue`＝薄い青、`refine.look_colorless`＝無色、`refine.look_oily`＝油のような無色の液、`refine.look_plate`＝鋳た銅の板、`refine.look_sheet`＝薄い銅の板、`refine.look_powder`＝暗い茶色の粉、`refine.cathode_rough`＝灰色の結晶がまだらに付いている、`refine.stop_anode`＝陽極の銅を使い切ったので、止めました。
+- 名前：`name.ore_crushed`＝砕いた鉱石、`name.ore_ground`＝挽いた鉱石、`name.ore_picked`＝選り分けて挽いた鉱石、`name.iron_sheet`＝鉄の板、`name.iron_lump`＝鉄の塊、`name.iron_powder`＝鉄の粉、`name.acid`＝濃い硫酸、`name.hydrochloric`＝塩酸、`name.blister`＝粗銅、`name.charcoal`＝木炭、`name.starter_sheet`＝陰極の薄い銅板、`name.anode_fire_refined`＝火で精製した陽極、`name.anode_nickeliferous`＝ニッケルを含む粗銅の陽極、`name.liquor`＝分けた液、`name.solids`＝分けた固体、`name.sample`＝炉床から採った金属、`name.bath`＝電解の浴、`name.used_anode`＝使った陽極、`name.used_bath`＝使った浴
+- 断る文：`refusal.old_bench`＝この記録の実験台では、銅の操作は使えません。新しい実験台で試してください。`refusal.no_tank`＝槽がありません。先に槽に入れてください。`refusal.no_cell`＝電解の槽が組まれていません。先に槽を組んでください。`refusal.no_slag`＝すくうスラグがありません。`refusal.wrong_sample`＝この試料は、この分析にかけられません。
+- 冶金の画面：`cu.name.ore_deposit`＝黄銅鉱の鉱石（鉱床から）、`cu.name.ore_rich`＝黄銅鉱の富鉱、`cu.name.ore_pyritic`＝黄鉄鉱の多い銅の鉱石、`cu.name.flux_iron`＝鉄の融剤、`cu.name.flux_silica`＝珪砂、`cu.name.flux_limestone`＝石灰石、`cu.refusal.no_calcine`＝焼いた鉱石がまだありません。先に焙焼してください。`cu.refusal.no_matte`＝マットがまだありません。先に反射炉で溶かしてください。
+- `saved_text.elec.copper_assay`＝銅の実験の分析。タブの名前「銅」は採用。
+直すこと：
+1. 陽極の見え方：模型にない「もろい」「緑の膜」「白い膜」は出さない。陽極の泥は「陽極の表面に黒っぽい泥が付いている」にする（銅の電解の泥は暗い色）。
+2. 陽極の減り・陰極の増え・電流効率を、鉛と銀の割合（MET3S.1）と同じく lab の計算の操作にして、研究ノートの読みと事前予測に使えるようにする。
+3. 予測の文（`saved_text.elec.prediction_liquor`・`prediction_percent`）は撮影で確かめる。撮影を撮り直す。
+
+## MET2b-3.1 銅の製錬所の鉄の融剤（2026-12-06、MET2b-3 0bddbd3 の 10.4 の 5）
+この世界の地域の鉄鉱石（赤鉄鉱 35 %・石英 57 %）では、乾燥高原の黄銅鉱のスラグが史料の範囲に入らない。鉛の溶鉱炉（MET3a-2.1・2.2）と同じく：
+1. 鉄の融剤に「焼鉱（酸化鉄）」（自分の硫酸の工場の焙焼炉から出る倉庫の cinder）を選べるようにする。融剤の比は分析した成分から計算する（同じ flux_plan）。
+2. 焙焼の空気の比を工場の設定にし、鉱石の中の黄鉄鉱の鉄がスラグの鉄になる分も計算に入れる（焙焼を強めると鉄の融剤が要らなくなる場合を、計算で示す）。
+3. 立地の比較「粗銅（乾式）」で、焼鉱は自分の硫酸の工場から運ぶとして、鉄鉱石の値段を鉄の量で換算する [暫定]（鉛と同じ）。範囲に入らない地点は理由つきで見積もれない。
+4. 地域 6 で、硫酸の工場の焼鉱を使えば範囲に入るか（入る焙焼の比と融剤の比）を記録する。合わせ込まない。
