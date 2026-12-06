@@ -778,6 +778,22 @@ func _draw_works_mark(center: Vector2, kind: String) -> void:
 			lead_part.append(center + Vector2.from_angle(-PI / 2.0 + (PI / 2.0) * index / 6.0) * 6.5)
 		draw_colored_polygon(lead_part, ACCENT)
 		return
+	if kind in ["wet_copper_works", "fire_refinery", "electrolytic_refinery", "copper_smelter_works"]:
+		# MET2S-2: ▢ wet copper works (a square), ◫ fire refinery (a square split by a line),
+		# ⊠ electrolytic refinery (a square crossed), ◊ copper smelter (a diamond).
+		if kind == "copper_smelter_works":
+			var diamond := PackedVector2Array([center + Vector2(0, -9.5), center + Vector2(9.5, 0), center + Vector2(0, 9.5), center + Vector2(-9.5, 0)])
+			draw_colored_polygon(diamond, Color("11151B"))
+			draw_polyline(PackedVector2Array([diamond[0], diamond[1], diamond[2], diamond[3], diamond[0]]), ACCENT, 1.8)
+			return
+		draw_rect(Rect2(center - Vector2(8.5, 8.5), Vector2(17, 17)), Color("11151B"))
+		draw_rect(Rect2(center - Vector2(6.5, 6.5), Vector2(13, 13)), ACCENT, false, 1.8)
+		if kind == "fire_refinery":
+			draw_line(center + Vector2(0, -6.5), center + Vector2(0, 6.5), ACCENT, 1.6)
+		elif kind == "electrolytic_refinery":
+			draw_line(center + Vector2(-6.5, -6.5), center + Vector2(6.5, 6.5), ACCENT, 1.6)
+			draw_line(center + Vector2(-6.5, 6.5), center + Vector2(6.5, -6.5), ACCENT, 1.6)
+		return
 	if kind == "starch_sugar_works":
 		# FERM1-3: ◧ starch/sugar pre-treatment works (left half filled).
 		draw_rect(Rect2(center - Vector2(8.5, 8.5), Vector2(17, 17)), Color("11151B"))

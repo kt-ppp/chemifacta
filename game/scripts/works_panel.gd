@@ -14,15 +14,15 @@ const MinePanel = preload("res://scripts/mine_panel.gd")
 const RATE_MIN := 0.1
 const RATE_MAX := 500.0
 const RATE_DEFAULT := 1.0
-const KINDS := ["logging_camp", "charcoal_kiln", "coke_ovens", "blast_furnace", "glassworks", "lime_kiln", "soap_works", "superphosphate_works", "ammonium_sulfate_works", "power_house", "chlor_alkali_works", "ammonia_works", "nitric_works", "shale_retort_works", "refinery", "tar_distillery", "alizarin_works", "rubber_works", "powder_magazine", "wood_distillery", "formalin_works", "tar_phenol_works", "synthetic_phenol_works", "phenolic_resin_works", "casein_plastic_works", "starch_sugar_works", "alcohol_distillery", "vinegar_works", "pulp_mill", "carbon_disulfide_works", "viscose_works", "cuprammonium_works", "lead_reverberatory_works", "lead_blast_furnace_works"]
-const NAME_KEYS := {"logging_camp": "works.name.logging_camp", "charcoal_kiln": "works.name.charcoal_kiln", "coke_ovens": "works.name.coke_ovens", "blast_furnace": "works.name.blast_furnace", "glassworks": "works.name.glassworks", "lime_kiln": "works.name.lime_kiln", "soap_works": "works.name.soap_works", "superphosphate_works": "works.name.superphosphate_works", "ammonium_sulfate_works": "works.name.ammonium_sulfate_works", "power_house": "works.name.power_house", "chlor_alkali_works": "works.name.chlor_alkali_works", "ammonia_works": "works.name.ammonia_works", "nitric_works": "works.name.nitric_works", "shale_retort_works": "works.name.shale_retort_works", "refinery": "works.name.refinery", "tar_distillery": "works.name.tar_distillery", "alizarin_works": "works.name.alizarin_works", "rubber_works": "works.name.rubber_works", "powder_magazine": "works.name.powder_magazine", "wood_distillery": "works.name.wood_distillery", "formalin_works": "works.name.formalin_works", "tar_phenol_works": "works.name.tar_phenol_works", "synthetic_phenol_works": "works.name.synthetic_phenol_works", "phenolic_resin_works": "works.name.phenolic_resin_works", "casein_plastic_works": "works.name.casein_plastic_works", "starch_sugar_works": "works.name.starch_sugar_works", "alcohol_distillery": "works.name.alcohol_distillery", "vinegar_works": "works.name.vinegar_works", "pulp_mill": "works.name.pulp_mill", "carbon_disulfide_works": "works.name.carbon_disulfide_works", "viscose_works": "works.name.viscose_works", "cuprammonium_works": "works.name.cuprammonium_works", "lead_reverberatory_works": "works.name.lead_reverberatory_works", "lead_blast_furnace_works": "works.name.lead_blast_furnace_works"}
+const KINDS := ["logging_camp", "charcoal_kiln", "coke_ovens", "blast_furnace", "glassworks", "lime_kiln", "soap_works", "superphosphate_works", "ammonium_sulfate_works", "power_house", "chlor_alkali_works", "ammonia_works", "nitric_works", "shale_retort_works", "refinery", "tar_distillery", "alizarin_works", "rubber_works", "powder_magazine", "wood_distillery", "formalin_works", "tar_phenol_works", "synthetic_phenol_works", "phenolic_resin_works", "casein_plastic_works", "starch_sugar_works", "alcohol_distillery", "vinegar_works", "pulp_mill", "carbon_disulfide_works", "viscose_works", "cuprammonium_works", "lead_reverberatory_works", "lead_blast_furnace_works", "wet_copper_works", "fire_refinery", "electrolytic_refinery", "copper_smelter_works"]
+const NAME_KEYS := {"logging_camp": "works.name.logging_camp", "charcoal_kiln": "works.name.charcoal_kiln", "coke_ovens": "works.name.coke_ovens", "blast_furnace": "works.name.blast_furnace", "glassworks": "works.name.glassworks", "lime_kiln": "works.name.lime_kiln", "soap_works": "works.name.soap_works", "superphosphate_works": "works.name.superphosphate_works", "ammonium_sulfate_works": "works.name.ammonium_sulfate_works", "power_house": "works.name.power_house", "chlor_alkali_works": "works.name.chlor_alkali_works", "ammonia_works": "works.name.ammonia_works", "nitric_works": "works.name.nitric_works", "shale_retort_works": "works.name.shale_retort_works", "refinery": "works.name.refinery", "tar_distillery": "works.name.tar_distillery", "alizarin_works": "works.name.alizarin_works", "rubber_works": "works.name.rubber_works", "powder_magazine": "works.name.powder_magazine", "wood_distillery": "works.name.wood_distillery", "formalin_works": "works.name.formalin_works", "tar_phenol_works": "works.name.tar_phenol_works", "synthetic_phenol_works": "works.name.synthetic_phenol_works", "phenolic_resin_works": "works.name.phenolic_resin_works", "casein_plastic_works": "works.name.casein_plastic_works", "starch_sugar_works": "works.name.starch_sugar_works", "alcohol_distillery": "works.name.alcohol_distillery", "vinegar_works": "works.name.vinegar_works", "pulp_mill": "works.name.pulp_mill", "carbon_disulfide_works": "works.name.carbon_disulfide_works", "viscose_works": "works.name.viscose_works", "cuprammonium_works": "works.name.cuprammonium_works", "lead_reverberatory_works": "works.name.lead_reverberatory_works", "lead_blast_furnace_works": "works.name.lead_blast_furnace_works", "wet_copper_works": "works.name.wet_copper_works", "fire_refinery": "works.name.fire_refinery", "electrolytic_refinery": "works.name.electrolytic_refinery", "copper_smelter_works": "works.name.copper_smelter_works"}
 ## The daily amount of each works: 「伐る量 %s t/日（乾いた木の量）」, 「1 日に焼く木の量
 ## %s t」, 「1 日に乾留する原炭の量 %s t」 (the input's label and unit around %s).
-const RATE_KEYS := {"logging_camp": "works.camp.rate", "charcoal_kiln": "works.kiln.rate", "coke_ovens": "works.ovens.rate", "blast_furnace": "works.furnace.rate", "glassworks": "works.glass.rate", "lime_kiln": "works.lime.rate", "soap_works": "works.soap.rate", "superphosphate_works": "works.superphosphate.rate", "ammonium_sulfate_works": "works.ammonium_sulfate.rate", "tar_distillery": "works.tar_distillery.rate", "alizarin_works": "works.alizarin.rate", "wood_distillery": "works.resin.rate.wood_distillery", "formalin_works": "works.resin.rate.formalin_works", "tar_phenol_works": "works.resin.rate.tar_phenol_works", "synthetic_phenol_works": "works.resin.rate.synthetic_phenol_works", "phenolic_resin_works": "works.resin.rate.phenolic_resin_works", "casein_plastic_works": "works.resin.rate.casein_plastic_works", "starch_sugar_works": "works.ferm.rate.starch_sugar_works", "alcohol_distillery": "works.ferm.rate.alcohol_distillery", "vinegar_works": "works.ferm.rate.vinegar_works", "pulp_mill": "works.cellulose.rate.pulp_mill", "carbon_disulfide_works": "works.cellulose.rate.carbon_disulfide_works", "viscose_works": "works.cellulose.rate.viscose_works", "cuprammonium_works": "works.cellulose.rate.cuprammonium_works", "lead_reverberatory_works": "works.lead.rate", "lead_blast_furnace_works": "works.lead.rate"}
+const RATE_KEYS := {"logging_camp": "works.camp.rate", "charcoal_kiln": "works.kiln.rate", "coke_ovens": "works.ovens.rate", "blast_furnace": "works.furnace.rate", "glassworks": "works.glass.rate", "lime_kiln": "works.lime.rate", "soap_works": "works.soap.rate", "superphosphate_works": "works.superphosphate.rate", "ammonium_sulfate_works": "works.ammonium_sulfate.rate", "tar_distillery": "works.tar_distillery.rate", "alizarin_works": "works.alizarin.rate", "wood_distillery": "works.resin.rate.wood_distillery", "formalin_works": "works.resin.rate.formalin_works", "tar_phenol_works": "works.resin.rate.tar_phenol_works", "synthetic_phenol_works": "works.resin.rate.synthetic_phenol_works", "phenolic_resin_works": "works.resin.rate.phenolic_resin_works", "casein_plastic_works": "works.resin.rate.casein_plastic_works", "starch_sugar_works": "works.ferm.rate.starch_sugar_works", "alcohol_distillery": "works.ferm.rate.alcohol_distillery", "vinegar_works": "works.ferm.rate.vinegar_works", "pulp_mill": "works.cellulose.rate.pulp_mill", "carbon_disulfide_works": "works.cellulose.rate.carbon_disulfide_works", "viscose_works": "works.cellulose.rate.viscose_works", "cuprammonium_works": "works.cellulose.rate.cuprammonium_works", "lead_reverberatory_works": "works.lead.rate", "lead_blast_furnace_works": "works.lead.rate", "wet_copper_works": "works.copper.rate.wet", "fire_refinery": "works.copper.rate.refine", "electrolytic_refinery": "works.copper.rate.refine", "copper_smelter_works": "works.copper.rate.smelter"}
 ## CER1d/FAT1d/ACID2d-1/ACID2d-2: default rates for works build forms.
-const RATE_DEFAULTS := {"glassworks": 0.5, "lime_kiln": 4.0, "soap_works": 1.36, "superphosphate_works": 3.6, "ammonium_sulfate_works": 1.0, "tar_distillery": 10.0, "alizarin_works": 5.0, "wood_distillery": 1.0, "formalin_works": 200.0, "tar_phenol_works": 1200.0, "synthetic_phenol_works": 1000.0, "phenolic_resin_works": 100.0, "casein_plastic_works": 1000.0, "starch_sugar_works": 1000.0, "alcohol_distillery": 1000.0, "vinegar_works": 1000.0, "pulp_mill": 500.0, "carbon_disulfide_works": 250.0, "viscose_works": 200.0, "cuprammonium_works": 200.0, "lead_reverberatory_works": 10.0, "lead_blast_furnace_works": 10.0}
+const RATE_DEFAULTS := {"glassworks": 0.5, "lime_kiln": 4.0, "soap_works": 1.36, "superphosphate_works": 3.6, "ammonium_sulfate_works": 1.0, "tar_distillery": 10.0, "alizarin_works": 5.0, "wood_distillery": 1.0, "formalin_works": 200.0, "tar_phenol_works": 1200.0, "synthetic_phenol_works": 1000.0, "phenolic_resin_works": 100.0, "casein_plastic_works": 1000.0, "starch_sugar_works": 1000.0, "alcohol_distillery": 1000.0, "vinegar_works": 1000.0, "pulp_mill": 500.0, "carbon_disulfide_works": 250.0, "viscose_works": 200.0, "cuprammonium_works": 200.0, "lead_reverberatory_works": 10.0, "lead_blast_furnace_works": 10.0, "wet_copper_works": 10.0, "fire_refinery": 1.0, "electrolytic_refinery": 10.0, "copper_smelter_works": 10.0}
 ## The works' warehouse items (`works_in` store) -> catalog names.
-const ITEM_KEYS := {"lead_bullion": "works.item.lead_bullion", "wood": "works.item.wood", "wood_broadleaf": "works.item.wood_broadleaf", "wood_conifer": "works.item.wood_conifer", "charcoal": "works.item.charcoal", "coke": "works.item.coke", "tar": "works.item.tar", "ammonia_liquor": "works.item.liquor", "pig_iron": "works.item.pig_iron", "slag": "works.item.slag", "glass": "works.item.glass", "quicklime": "works.item.quicklime", "soap": "works.item.soap", "tallow": "works.item.tallow", "coconut_oil": "works.item.coconut_oil", "mud_scum": "works.item.mud_scum", "phosphate_rock": "works.item.phosphate_rock", "bone_ash": "works.item.bone_ash", "superphosphate": "works.item.superphosphate", "hydrochloric_acid": "works.item.hydrochloric_acid", "ammonium_sulfate": "works.item.ammonium_sulfate", "caustic_liquor": "works.item.caustic_liquor", "caustic_soda": "works.item.caustic_soda", "bleaching_powder": "works.item.bleaching_powder", "slaked_lime": "works.item.slaked_lime", "crude_glycerin": "works.item.crude_glycerin", "liquid_ammonia": "works.item.liquid_ammonia", "nitre": "works.item.nitre", "nitric_acid": "works.item.nitric_acid", "nitre_cake": "works.item.nitre_cake", "nitrite_liquor": "works.item.nitrite_liquor", "lamp_oil": "works.item.lamp_oil", "paraffin_wax": "works.item.paraffin_wax", "naphtha": "works.item.naphtha", "heavy_oil": "works.item.heavy_oil", "petroleum_coke": "works.item.petroleum_coke", "retort_crude_oil": "works.item.retort_crude_oil", "sludge_acid": "works.item.sludge_acid", "off_spec_lamp_oil": "works.item.off_spec_lamp_oil", "crude_anthracene": "works.item.crude_anthracene", "anthracene_mother_liquor": "works.item.anthracene_mother_liquor", "tar_light_oil": "works.item.tar_light_oil", "tar_middle_oil": "works.item.tar_middle_oil", "tar_heavy_oil": "works.item.tar_heavy_oil", "pitch": "works.item.pitch", "alizarin_paste": "works.item.alizarin_paste", "crude_rubber": "works.item.crude_rubber", "rubber_goods": "works.item.rubber_goods", "ebonite": "works.item.ebonite", "off_standard_rubber": "works.item.off_standard_rubber", "black_powder": "works.item.black_powder", "dynamite": "works.item.dynamite", "oxygen": "works.item.oxygen", "ethylene_fraction": "works.item.ethylene_fraction", "methanol": "works.item.methanol", "acetic_acid": "works.item.acetic_acid", "wood_tar": "works.item.wood_tar", "formalin": "works.item.formalin", "phenol": "works.item.phenol", "phenolic_resin": "works.item.phenolic_resin", "skim_milk": "works.item.skim_milk", "casein_plastic": "works.item.casein_plastic", "ferm_grain": "works.item.ferm_grain", "ferm_sugar_root": "works.item.ferm_sugar_root", "ferm_tuber": "works.item.ferm_tuber", "malt": "works.item.malt", "dried_starch": "works.item.dried_starch", "sugar_syrup": "works.item.sugar_syrup", "ethanol": "works.item.ethanol", "pressed_yeast": "works.item.pressed_yeast", "chalk": "works.item.chalk", "unbleached_pulp": "works.item.unbleached_pulp", "dissolving_pulp": "works.item.dissolving_pulp", "carbon_disulfide": "works.item.carbon_disulfide", "rayon_fiber": "works.item.rayon_fiber", "cellophane": "works.item.cellophane"}
+const ITEM_KEYS := {"lead_bullion": "works.item.lead_bullion", "wood": "works.item.wood", "wood_broadleaf": "works.item.wood_broadleaf", "wood_conifer": "works.item.wood_conifer", "charcoal": "works.item.charcoal", "coke": "works.item.coke", "tar": "works.item.tar", "ammonia_liquor": "works.item.liquor", "pig_iron": "works.item.pig_iron", "slag": "works.item.slag", "glass": "works.item.glass", "quicklime": "works.item.quicklime", "soap": "works.item.soap", "tallow": "works.item.tallow", "coconut_oil": "works.item.coconut_oil", "mud_scum": "works.item.mud_scum", "phosphate_rock": "works.item.phosphate_rock", "bone_ash": "works.item.bone_ash", "superphosphate": "works.item.superphosphate", "hydrochloric_acid": "works.item.hydrochloric_acid", "ammonium_sulfate": "works.item.ammonium_sulfate", "caustic_liquor": "works.item.caustic_liquor", "caustic_soda": "works.item.caustic_soda", "bleaching_powder": "works.item.bleaching_powder", "slaked_lime": "works.item.slaked_lime", "crude_glycerin": "works.item.crude_glycerin", "liquid_ammonia": "works.item.liquid_ammonia", "nitre": "works.item.nitre", "nitric_acid": "works.item.nitric_acid", "nitre_cake": "works.item.nitre_cake", "nitrite_liquor": "works.item.nitrite_liquor", "lamp_oil": "works.item.lamp_oil", "paraffin_wax": "works.item.paraffin_wax", "naphtha": "works.item.naphtha", "heavy_oil": "works.item.heavy_oil", "petroleum_coke": "works.item.petroleum_coke", "retort_crude_oil": "works.item.retort_crude_oil", "sludge_acid": "works.item.sludge_acid", "off_spec_lamp_oil": "works.item.off_spec_lamp_oil", "crude_anthracene": "works.item.crude_anthracene", "anthracene_mother_liquor": "works.item.anthracene_mother_liquor", "tar_light_oil": "works.item.tar_light_oil", "tar_middle_oil": "works.item.tar_middle_oil", "tar_heavy_oil": "works.item.tar_heavy_oil", "pitch": "works.item.pitch", "alizarin_paste": "works.item.alizarin_paste", "crude_rubber": "works.item.crude_rubber", "rubber_goods": "works.item.rubber_goods", "ebonite": "works.item.ebonite", "off_standard_rubber": "works.item.off_standard_rubber", "black_powder": "works.item.black_powder", "dynamite": "works.item.dynamite", "oxygen": "works.item.oxygen", "ethylene_fraction": "works.item.ethylene_fraction", "methanol": "works.item.methanol", "acetic_acid": "works.item.acetic_acid", "wood_tar": "works.item.wood_tar", "formalin": "works.item.formalin", "phenol": "works.item.phenol", "phenolic_resin": "works.item.phenolic_resin", "skim_milk": "works.item.skim_milk", "casein_plastic": "works.item.casein_plastic", "ferm_grain": "works.item.ferm_grain", "ferm_sugar_root": "works.item.ferm_sugar_root", "ferm_tuber": "works.item.ferm_tuber", "malt": "works.item.malt", "dried_starch": "works.item.dried_starch", "sugar_syrup": "works.item.sugar_syrup", "ethanol": "works.item.ethanol", "pressed_yeast": "works.item.pressed_yeast", "chalk": "works.item.chalk", "unbleached_pulp": "works.item.unbleached_pulp", "dissolving_pulp": "works.item.dissolving_pulp", "carbon_disulfide": "works.item.carbon_disulfide", "rayon_fiber": "works.item.rayon_fiber", "cellophane": "works.item.cellophane", "blister_copper": "works.item.blister_copper", "cement_copper": "works.item.cement_copper", "anode_copper": "works.item.anode_copper", "refined_copper": "works.item.refined_copper", "anode_slime": "works.item.anode_slime", "bluestone": "works.item.bluestone", "nickel_vitriol": "works.item.nickel_vitriol"}
 ## PET1d-2.1: the names the data gives brought crude (see `item_name`).
 static var crude_names: Dictionary = {}
 ## CER1d (design 「CER1d の設計」画面): the kilns' 「燃料」 (「石炭」「木炭」「木材」),
@@ -88,12 +88,21 @@ const NITRIC_REASON_KEYS := {"no_nitre": "works.reason.no_nitre", "no_sulfuric_a
 ## the shale retort works' descriptions, stoppages and days cut short.
 ## MET3S 「鉛の工場」: the iron fluxes and the flux ratios' modes, the reasons.
 const LEAD_KINDS := ["lead_reverberatory_works", "lead_blast_furnace_works"]
+
+## MET2S-2 「銅の工場」: the dry smelter's iron fluxes and roast air modes, the reasons.
+const COPPER_KINDS := ["wet_copper_works", "fire_refinery", "electrolytic_refinery", "copper_smelter_works"]
+const COPPER_FLUXES := ["iron_ore", "cinder"]
+const COPPER_FLUX_KEYS := {"iron_ore": "works.copper.flux.iron_ore", "cinder": "works.copper.flux.cinder"}
+const COPPER_AIR_MODES := ["calculated", "fixed"]
+const COPPER_AIR_KEYS := {"calculated": "works.copper.air.calculated", "fixed": "works.copper.air.fixed"}
+const COPPER_REASON_KEYS := {"no_ore": "works.reason.no_ore", "no_pig_iron": "works.copper.reason.no_pig_iron", "no_sulfuric_acid": "works.reason.no_sulfuric_acid", "no_anode_copper": "works.copper.reason.no_anode_copper", "no_copper_charge": "works.copper.reason.no_copper_charge", "no_charcoal": "works.cellulose.reason.no_charcoal", "no_fuel": "works.reason.no_fuel", "no_power": "works.copper.reason.power_short", "operating_funds": "factory_operation.reason.operating_funds", "no_iron_flux": "works.reason.no_iron_flux", "flux_not_analysed": "works.reason.flux_not_analysed", "flux_out_of_reach": "works.copper.reason.flux_out_of_reach", "furnace_out_of_range": "works.copper.reason.furnace_out_of_range", "slag_out_of_range": "works.copper.reason.slag_out_of_range", "no_sand": "works.copper.reason.no_sand", "no_limestone": "works.reason.no_limestone"}
+const COPPER_GAS_KEYS := {"sent": "works.copper.gas.sent", "no_chamber": "works.copper.gas.no_chamber"}
 const LEAD_FLUXES := ["iron_ore", "cinder"]
 const LEAD_FLUX_KEYS := {"iron_ore": "works.lead.flux.iron_ore", "cinder": "works.lead.flux.cinder"}
 const LEAD_MODES := ["calculated", "fixed"]
 const LEAD_MODE_KEYS := {"calculated": "works.lead.mode.calculated", "fixed": "works.lead.mode.fixed"}
 const LEAD_REASON_KEYS := {"no_iron_flux": "works.reason.no_iron_flux", "flux_not_analysed": "works.reason.flux_not_analysed", "flux_out_of_reach": "works.reason.flux_out_of_reach", "slag_out_of_range": "works.reason.slag_out_of_range"}
-const KIND_DESCRIPTION_KEYS := {"lead_reverberatory_works": "works.lead.description_reverberatory", "lead_blast_furnace_works": "works.lead.description_blast", "refinery": "works.petroleum.description_refinery", "shale_retort_works": "works.petroleum.description_retort", "tar_distillery": "works.dyestuff.description_tar", "alizarin_works": "works.dyestuff.description_alizarin", "rubber_works": "works.rubber.description", "powder_magazine": "works.powder_magazine.description", "wood_distillery": "works.resin.description.wood_distillery", "formalin_works": "works.resin.description.formalin_works", "tar_phenol_works": "works.resin.description.tar_phenol_works", "synthetic_phenol_works": "works.resin.description.synthetic_phenol_works", "phenolic_resin_works": "works.resin.description.phenolic_resin_works", "casein_plastic_works": "works.resin.description.casein_plastic_works", "starch_sugar_works": "works.ferm.description.starch_sugar_works", "alcohol_distillery": "works.ferm.description.alcohol_distillery", "vinegar_works": "works.ferm.description.vinegar_works", "pulp_mill": "works.cellulose.description.pulp_mill", "carbon_disulfide_works": "works.cellulose.description.carbon_disulfide_works", "viscose_works": "works.cellulose.description.viscose_works", "cuprammonium_works": "works.cellulose.description.cuprammonium_works"}
+const KIND_DESCRIPTION_KEYS := {"lead_reverberatory_works": "works.lead.description_reverberatory", "lead_blast_furnace_works": "works.lead.description_blast", "refinery": "works.petroleum.description_refinery", "shale_retort_works": "works.petroleum.description_retort", "tar_distillery": "works.dyestuff.description_tar", "alizarin_works": "works.dyestuff.description_alizarin", "rubber_works": "works.rubber.description", "powder_magazine": "works.powder_magazine.description", "wood_distillery": "works.resin.description.wood_distillery", "formalin_works": "works.resin.description.formalin_works", "tar_phenol_works": "works.resin.description.tar_phenol_works", "synthetic_phenol_works": "works.resin.description.synthetic_phenol_works", "phenolic_resin_works": "works.resin.description.phenolic_resin_works", "casein_plastic_works": "works.resin.description.casein_plastic_works", "starch_sugar_works": "works.ferm.description.starch_sugar_works", "alcohol_distillery": "works.ferm.description.alcohol_distillery", "vinegar_works": "works.ferm.description.vinegar_works", "pulp_mill": "works.cellulose.description.pulp_mill", "carbon_disulfide_works": "works.cellulose.description.carbon_disulfide_works", "viscose_works": "works.cellulose.description.viscose_works", "cuprammonium_works": "works.cellulose.description.cuprammonium_works", "wet_copper_works": "works.copper.description.wet_copper_works", "fire_refinery": "works.copper.description.fire_refinery", "electrolytic_refinery": "works.copper.description.electrolytic_refinery", "copper_smelter_works": "works.copper.description.copper_smelter_works"}
 const MAGAZINE_SIZES := ["small", "standard", "large"]
 const MAGAZINE_SIZE_KEYS := {"small": "works.powder_magazine.size_small", "standard": "works.powder_magazine.size_standard", "large": "works.powder_magazine.size_large"}
 const MAGAZINE_STRUCTURES := ["masonry", "wooden"]
@@ -1412,6 +1421,13 @@ static func error_text(refused: Dictionary, temperatures: Array = []) -> String:
 		"invalid_magazine": return str(TranslationServer.translate("works.powder_magazine.error.size"))
 		"invalid_flux": return str(TranslationServer.translate("works.lead.error.flux"))
 		"no_lead_bullion": return str(TranslationServer.translate("works.lead.error.no_bullion"))
+		"no_cement_copper": return str(TranslationServer.translate("works.copper.error.no_cement_copper"))
+		"no_blister_copper": return str(TranslationServer.translate("works.copper.error.no_blister_copper"))
+		"no_refined_copper": return str(TranslationServer.translate("works.copper.error.no_refined_copper"))
+		"no_bluestone": return str(TranslationServer.translate("works.copper.error.no_bluestone"))
+		"no_anode_slime": return str(TranslationServer.translate("works.copper.error.no_anode_slime"))
+		"no_acid_works_here": return str(TranslationServer.translate("works.copper.error.no_acid_works_here"))
+		"invalid_gas_route": return str(TranslationServer.translate("works.copper.error.invalid_gas_route"))
 		"funds": return str(TranslationServer.translate("mine.error.funds")) % Bar.grouped(str(int(error.get("required", 0))))
 		"factory_site": return str(TranslationServer.translate("mine.error.factory_site"))
 		"invalid_rate", "unknown_works", "no_byproducts", "invalid_limestone", "invalid_furnace", "no_pig_iron", "invalid_batch", "invalid_kiln", "no_glass", "no_quicklime", "invalid_superphosphate", "no_fertilizer", "invalid_soap", "no_soap", "no_mud_scum", "invalid_ammonium_sulfate", "no_ammonium_sulfate", "invalid_scrubber", "invalid_hcl_absorber", "no_tar", "no_liquor", "invalid_chlor_alkali", "anodes_new", "no_caustic", "no_bleaching_powder", "invalid_glycerin_recovery", "no_glycerin", "invalid_ammonia_rate", "invalid_ammonia_conditions", "catalyst_new", "no_liquid_ammonia", "invalid_nitric_rate", "invalid_nitric_conditions", "gauze_new", "no_nitric_acid", "invalid_nitre_order", "invalid_refinery_rate", "invalid_refinery", "no_lamp_oil", "no_paraffin_wax", "no_naphtha", "invalid_retort_rate", "invalid_retort_works", "invalid_rubber_rate", "invalid_rubber_works", "no_rubber_goods", "no_ebonite", "not_damaged", "invalid_refinery_safeguard", "invalid_explosive_order": return str(TranslationServer.translate("RUST_COMMON_ERROR_DATA"))
@@ -1596,7 +1612,7 @@ func apply_request(request: Dictionary) -> void:
 		requote()
 		return
 	# MET3S: a lead works of the location comparison (the form's defaults).
-	if kind in LEAD_KINDS:
+	if kind in LEAD_KINDS or kind in COPPER_KINDS:
 		View.choose(kind_choice, kind)
 		_render()
 		requote()
@@ -1875,6 +1891,10 @@ static func reason_lines(item: Dictionary, days: int) -> Array:
 		return [[str(TranslationServer.translate(FERM_REASON_KEYS[str(item.reason)])), "WarningLabel" if str(item.reason) in ["operating_funds", "no_reagent_funds", "methanol_in_spirit"] else "MutedLabel"]]
 	if kind in DYESTUFF_KINDS and DYESTUFF_REASON_KEYS.has(str(item.get("reason", ""))):
 		return [[str(TranslationServer.translate(DYESTUFF_REASON_KEYS[str(item.reason)])), "WarningLabel" if str(item.reason) in ["operating_funds", "no_reagent_funds"] else "MutedLabel"]]
+	if kind in COPPER_KINDS and COPPER_REASON_KEYS.has(str(item.get("reason", ""))):
+		if str(item.reason) == "slag_out_of_range":
+			return [[copper_slag_reason(item), "WarningLabel"]]
+		return [[str(TranslationServer.translate(COPPER_REASON_KEYS[str(item.reason)])), "WarningLabel" if str(item.reason) in ["operating_funds", "furnace_out_of_range"] else "MutedLabel"]]
 	if kind in LEAD_KINDS and LEAD_REASON_KEYS.has(str(item.get("reason", ""))):
 		if str(item.reason) == "slag_out_of_range":
 			return [[lead_slag_reason(item), "WarningLabel"]]
@@ -2128,6 +2148,8 @@ static func add_details(details: VBoxContainer, works: Dictionary, read: Diction
 					["WorksLeadDust_%d", "works.lead.dust", [Bar.mass_number(float(lb.get("dust_kg", 0.0)))]],
 					["WorksLeadSo2_%d", "works.lead.so2", [Bar.mass_number(float(lb.get("so2_kg", 0.0)))]],
 					["WorksLeadCoke_%d", "works.lead.coke", [tonnes(float(lb.get("coke_t", 0.0)))]]]
+		"wet_copper_works", "fire_refinery", "electrolytic_refinery", "copper_smelter_works":
+			lines = copper_lines(kind, works, details, region)
 		"coke_ovens":
 			if last is Dictionary:
 				lines = [["WorksCoke_%d", "works.ovens.coke", [tonnes(float(outputs.get("coke", 0.0)))]],
@@ -2236,6 +2258,8 @@ static func add_details(details: VBoxContainer, works: Dictionary, read: Diction
 		notes = ["works.soap.note_heat", "works.glycerin.note_recovered" if recovered else "works.soap.note_glycerin", "works.soap.note_caustic"]
 	elif kind == "lead_reverberatory_works": notes = ["works.lead.note_silver", "works.lead.note_heat_reverberatory"]
 	elif kind == "lead_blast_furnace_works": notes = ["works.lead.note_silver", "works.lead.note_heat_blast", "works.lead.note_slag"]
+	elif kind == "copper_smelter_works": notes = ["works.copper.note_smelter_gas", "works.copper.note_heat"]
+	elif kind == "electrolytic_refinery": notes = ["works.copper.note_slime"]
 	elif kind == "power_house": notes = ["works.power.note"]
 	elif kind == "chlor_alkali_works": notes = ["works.elec.note_hydrogen", "works.elec.note_voltage"]
 	for index in notes.size():
@@ -2267,6 +2291,118 @@ static func add_furnace_settings(details: VBoxContainer, works: Dictionary, read
 		var silver := int(state.get("stove_silver", 0))
 		var add := View.button(details, str(TranslationServer.translate("works.furnace.stove_button")), func(): confirm_stove(details, id, silver, region))
 		add.name = "WorksStove_%d" % id
+
+
+## MET2S-2: a copper works' readings of its last day (and its settings, for the dry smelter and
+## the electrolytic refinery).
+static func copper_lines(kind: String, works: Dictionary, details: VBoxContainer, region: int) -> Array:
+	var lines := []
+	var last: Variant = works.get("last")
+	var record_key: String = {"wet_copper_works": "wet_copper", "fire_refinery": "fire_refinery", "electrolytic_refinery": "electrolytic", "copper_smelter_works": "copper_smelter"}[kind]
+	var record: Variant = (last as Dictionary).get(record_key) if last is Dictionary else null
+	match kind:
+		"wet_copper_works":
+			if record is Dictionary:
+				lines = [["WorksCuCement_%d", "works.copper.wet.cement", [tonnes(float(record.get("cement_t", 0.0))), "%.1f" % float(record.get("cement_copper_percent", 0.0))]],
+					["WorksCuAcid_%d", "works.copper.wet.acid", [tonnes(float(record.get("acid_t", 0.0)))]],
+					["WorksCuIron_%d", "works.copper.wet.iron", [tonnes(float(record.get("iron_t", 0.0)))]],
+					["WorksCuRiver_%d", "works.copper.wet.river", [Bar.mass_number(float(record.get("copper_to_river_kg", 0.0)))]]]
+		"fire_refinery":
+			if record is Dictionary:
+				lines = [["WorksCuAnode_%d", "works.copper.fire.anode", [tonnes(float(record.get("anode_t", 0.0)))]],
+					["WorksCuSlag_%d", "works.copper.fire.slag", [tonnes(float(record.get("slag_t", 0.0))), Bar.mass_number(float(record.get("copper_in_slag_kg", 0.0)))]],
+					["WorksCuCoal_%d", "works.copper.fire.coal", [tonnes(float(record.get("coal_t", 0.0)))]]]
+		"electrolytic_refinery":
+			add_copper_refinery_settings(details, works, region)
+			if record is Dictionary:
+				lines = [["WorksCuRefined_%d", "works.copper.elec.refined", [tonnes(float(record.get("refined_t", 0.0)))]],
+					["WorksCuSlime_%d", "works.copper.elec.slime", [Bar.mass_number(float(record.get("slime_kg", 0.0)))]],
+					["WorksCuBluestone_%d", "works.copper.elec.bluestone", [Bar.mass_number(float(record.get("bluestone_kg", 0.0)))]],
+					["WorksCuKwh_%d", "works.copper.elec.kwh", [Bar.mass_number(float(record.get("kwh", 0.0)))]],
+					["WorksCuVolts_%d", "works.copper.elec.volts", ["%.2f" % float(record.get("voltage_v", 0.0))]]]
+				if float(record.get("blister_t", 0.0)) > 0.0:
+					lines.append(["WorksCuBlister_%d", "works.copper.elec.blister", [tonnes(float(record.get("blister_t", 0.0)))]])
+				if str(record.get("limit", "")) == "power":
+					lines.append(["WorksCuPowerShort_%d", "works.copper.reason.power_short", [], "WarningLabel"])
+		"copper_smelter_works":
+			add_copper_smelter_settings(details, works, region)
+			if record is Dictionary:
+				lines = [["WorksCuBlisterOut_%d", "works.copper.smelter.blister", [tonnes(float(record.get("blister_t", 0.0)))]],
+					["WorksCuMatte_%d", "works.copper.smelter.matte", [tonnes(float(record.get("matte_t", 0.0))), "%.1f" % float(record.get("matte_grade_percent", 0.0))]],
+					["WorksCuSmelterSlag_%d", "works.copper.smelter.slag", [tonnes(float(record.get("slag_t", 0.0)))]],
+					["WorksCuSmelterCoal_%d", "works.copper.smelter.coal", [tonnes(float(record.get("coal_t", 0.0)))]],
+					["WorksCuSo2_%d", "works.copper.smelter.so2", ["%.3f" % float(record.get("so2_t", 0.0)), "%.3f" % float(record.get("so2_sent_t", 0.0)), "%.3f" % float(record.get("so2_air_t", 0.0))]],
+					["WorksCuReverbGas_%d", "works.copper.gas.reverberatory", []]]
+	return lines
+
+
+## MET2S-2: 「陽極銅が足りないときは粗銅を買い入れる」 (from the next day).
+static func add_copper_refinery_settings(details: VBoxContainer, works: Dictionary, region: int) -> void:
+	var id := int(works.works_id)
+	var state: Dictionary = works.get("electrolytic", {})
+	var buy := CheckBox.new()
+	buy.name = "WorksCuBuy_%d" % id
+	buy.text = str(TranslationServer.translate("works.copper.buy_blister"))
+	buy.set_pressed_no_signal(bool(state.get("buy_blister", false)))
+	details.add_child(buy)
+	var apply := View.button(details, str(TranslationServer.translate("mine.rate.apply")), func():
+		_command("set_electrolytic_blister_purchase_in", [id, buy.button_pressed], region, func(_done: Dictionary): return str(TranslationServer.translate("works.result.rate_changed"))))
+	apply.name = "WorksCuBuyApply_%d" % id
+
+
+## MET2S-2: the dry smelter's 「鉄の融剤」, 「焙焼の空気」 and which gases go to the acid works
+## (「変更する」 from the next day). The record's gas sentence stands under its switch.
+static func add_copper_smelter_settings(details: VBoxContainer, works: Dictionary, region: int) -> void:
+	var id := int(works.works_id)
+	var state: Dictionary = works.get("copper_smelter", {})
+	var prefix := "WorksCu_%d" % id
+	var flux := labelled_option(details, "works.copper.iron_flux", prefix + "Flux", COPPER_FLUXES, COPPER_FLUX_KEYS)
+	View.choose(flux, str(state.get("iron_flux", "iron_ore")))
+	var mode := labelled_option(details, "works.copper.roast_air", prefix + "Air", COPPER_AIR_MODES, COPPER_AIR_KEYS)
+	var air: Dictionary = state.get("roast_air", {"mode": "calculated"})
+	View.choose(mode, str(air.get("mode", "calculated")))
+	var ratio := value_row(details, "works.copper.air_ratio", prefix + "AirRatio", "%s", 0.0, 10.0, 0.01)
+	ratio.set_value_no_signal(float(air.get("ratio", 0.5)))
+	var show := func(): ratio.get_parent().get_parent().visible = str(View.value(mode)) == "fixed"
+	mode.item_selected.connect(func(_index: int): show.call())
+	show.call()
+	var route: Dictionary = state.get("gas_route", {})
+	var last: Variant = works.get("last")
+	var record: Variant = (last as Dictionary).get("copper_smelter") if last is Dictionary else null
+	var roaster := CheckBox.new()
+	roaster.name = prefix + "Roaster"
+	roaster.text = str(TranslationServer.translate("works.copper.gas_roaster"))
+	roaster.set_pressed_no_signal(bool(route.get("roaster", false)))
+	details.add_child(roaster)
+	if record is Dictionary: copper_gas_line(details, prefix + "RoasterGas", str(record.get("roaster_gas", "")), float(record.get("roaster_so2_percent", 0.0)))
+	var converter := CheckBox.new()
+	converter.name = prefix + "Converter"
+	converter.text = str(TranslationServer.translate("works.copper.gas_converter"))
+	converter.set_pressed_no_signal(bool(route.get("converter", false)))
+	details.add_child(converter)
+	if record is Dictionary: copper_gas_line(details, prefix + "ConverterGas", str(record.get("converter_gas", "")), float(record.get("converter_so2_percent", 0.0)))
+	var apply := View.button(details, str(TranslationServer.translate("mine.rate.apply")), func():
+		_command("set_copper_smelter_in", [id, str(View.value(flux)), str(View.value(mode)), ratio.value, roaster.button_pressed, converter.button_pressed], region, func(_done: Dictionary): return str(TranslationServer.translate("works.result.rate_changed"))))
+	apply.name = prefix + "Apply"
+
+
+## The sentence of what became of a gas of the last day (nothing for a gas not sent that was
+## not lean either).
+static func copper_gas_line(details: VBoxContainer, node_name: String, fate: String, so2_percent: float) -> void:
+	var text := ""
+	if fate == "too_lean": text = str(TranslationServer.translate("works.copper.gas.too_lean")) % ("%.1f" % so2_percent)
+	elif COPPER_GAS_KEYS.has(fate): text = str(TranslationServer.translate(COPPER_GAS_KEYS[fate]))
+	if text.is_empty(): return
+	var line := View.label(text, "MutedLabel", true)
+	line.name = node_name
+	details.add_child(line)
+
+
+## MET2S-2 「範囲の外」: the slag that would have been made.
+static func copper_slag_reason(item: Dictionary) -> String:
+	var state: Variant = item.get("copper_smelter")
+	var checks: Variant = (state as Dictionary).get("last_slag", []) if state is Dictionary else []
+	return str(TranslationServer.translate("works.copper.reason.slag_out_of_range")) % [lead_slag_numbers(checks, "SiO2"), lead_slag_numbers(checks, "FeO"), lead_slag_numbers(checks, "CaO")]
 
 
 ## MET3S: a slag oxide's percent of the last slag examined ("SiO2", "FeO",

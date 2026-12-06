@@ -578,6 +578,7 @@ fn record_view(w: &Works) -> Value {
             "slag": l.slag_checks.iter().map(slag_check_view).collect::<Vec<_>>(),
         });
     }
+    super::copper_works::record_extras(&mut v, r);
     super::electro_works::record_extras(&mut v, w);
     super::ammonia_works::record_extras(&mut v, w);
     super::nitric_works::record_extras(&mut v, w);
@@ -671,6 +672,7 @@ pub(super) fn works_view(
             "so2_atm": settings.lead_reverberatory.so2_bar / 1.01325,
         }});
     }
+    super::copper_works::settings_extras(&mut v, w);
     if let Some(g) = &w.glassworks {
         v["glassworks"] = json!({
             "furnace": g.furnace.code(),
