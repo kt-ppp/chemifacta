@@ -121,6 +121,16 @@ pub fn standard_bench() -> Result<Bench, LabError> {
     Ok(bench)
 }
 
+/// MET2S-1: the copper bench's ore and flux stocks on another bench (the
+/// metallurgy panel's), under the same container IDs [provisional stocks].
+pub fn add_copper_stock(bench: &mut Bench) -> Result<(), LabError> {
+    let standard = standard_bench()?;
+    for (id, lot) in standard.lots {
+        bench.lots.entry(id).or_insert(lot);
+    }
+    Ok(())
+}
+
 /// A fresh standard copper bench.
 pub fn copper_lab(seed: u64) -> Result<Lab, LabError> {
     Lab::new_metallurgy(standard_bench()?, seed)

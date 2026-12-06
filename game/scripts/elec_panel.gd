@@ -15,9 +15,10 @@ const SavedText = preload("res://scripts/saved_text.gd")
 const Metallurgy = preload("res://scripts/metallurgy_panel.gd")
 const UncertaintyText = preload("res://scripts/uncertainty_text.gd")
 const SaltView = preload("res://scripts/salt_cell_view.gd")
+const CopperView = preload("res://scripts/elec_copper_view.gd")
 
-const KEEP := ["CloseElecPanel", "TabBattery", "TabElectrolysis", "TabSalt", "ElecSamplesScroll", "ElecOperationsScroll", "ElecNotebookScroll"]
-const TABS := ["battery", "electrolysis", "salt"]
+const KEEP := ["CloseElecPanel", "TabBattery", "TabElectrolysis", "TabSalt", "TabCopper", "ElecSamplesScroll", "ElecOperationsScroll", "ElecNotebookScroll"]
+const TABS := ["battery", "electrolysis", "salt", "copper"]
 
 const STOCK_NAMES := {
 	"elec-zinc-plate": "elec_panel.name.zinc_plate",
@@ -101,6 +102,11 @@ var active_tab := "battery"
 var tab_battery: Button
 var tab_electrolysis: Button
 var tab_salt: Button
+## MET2S-1: the copper items (the tab 「銅」) and their widgets.
+var tab_copper: Button
+var copper: CopperView
+var copper_left: VBoxContainer
+var copper_center: VBoxContainer
 ## The battery and electrolysis columns (locked by their research work).
 var elec_columns: HBoxContainer
 ## ELEC2c: the salt electrolysis tab, made when it is first shown.
@@ -180,6 +186,9 @@ static func open(parent: Node, _context: String = "lab") -> Control:
 static func refusal_text(response: Dictionary) -> String:
 	var error: Dictionary = response.get("error", {})
 	var code := str(error.get("code", ""))
+	if str(error.get("kind", "")) in [KEY, "electro"]:
+		var copper_text := CopperView.refusal_text(error)
+		if not copper_text.is_empty(): return copper_text
 	if str(error.get("kind", "")) in [KEY, "electro"] and REFUSALS.has(code):
 		return str(TranslationServer.translate(REFUSALS[code]))
 	return Work.ResearchJobs.refusal_text(response)
@@ -187,6 +196,8 @@ static func refusal_text(response: Dictionary) -> String:
 
 static func lot_name(id: String, tag: String, material: Variant) -> String:
 	if STOCK_NAMES.has(id): return str(TranslationServer.translate(STOCK_NAMES[id]))
+	var copper_name := CopperView.lot_name(id, tag)
+	if not copper_name.is_empty(): return copper_name
 	var mat := str(material)
 	match tag:
 		"prepared":
@@ -213,7 +224,7 @@ static func _instrument_label(id: String) -> String:
 
 static func _item_text(id: String, name: String, kg: float) -> String:
 	var shown := Metallurgy._mass_g(kg)
-	if STOCK_NAMES.has(id): return str(TranslationServer.translate("metallurgy_panel.item_standard")) % [name, shown]
+	if STOCK_NAMES.has(id) or CopperView.is_stock(id): return str(TranslationServer.translate("metallurgy_panel.item_standard")) % [name, shown]
 	return str(TranslationServer.translate("metallurgy_panel.item_lot")) % [name, shown]
 
 
@@ -252,6 +263,9 @@ func _ready() -> void:
 	tab_salt = View.button(header, tr("salt_panel.tab"), select_tab.bind("salt"))
 	tab_salt.name = "TabSalt"
 	tab_salt.toggle_mode = true
+	tab_copper = View.button(header, tr("elec_panel.tab.copper"), select_tab.bind("copper"))
+	tab_copper.name = "TabCopper"
+	tab_copper.toggle_mode = true
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(spacer)
@@ -298,6 +312,7 @@ func _sync_tabs() -> void:
 	tab_battery.set_pressed_no_signal(active_tab == "battery")
 	tab_electrolysis.set_pressed_no_signal(active_tab == "electrolysis")
 	tab_salt.set_pressed_no_signal(active_tab == "salt")
+	tab_copper.set_pressed_no_signal(active_tab == "copper")
 	elec_columns.visible = active_tab != "salt"
 	status.visible = active_tab != "salt"
 	if salt != null: salt.visible = active_tab == "salt"
@@ -306,6 +321,8 @@ func _sync_tabs() -> void:
 	electrolysis_left.visible = active_tab == "electrolysis"
 	battery_center.visible = active_tab == "battery"
 	electrolysis_center.visible = active_tab == "electrolysis"
+	copper_left.visible = active_tab == "copper"
+	copper_center.visible = active_tab == "copper"
 
 
 func _dropdown(parent: Control, node_name: String) -> OptionButton:
@@ -425,6 +442,10 @@ func _build_samples(parent: Control) -> void:
 	cell_bath = eb_pair[0]
 	cell_bath_grams = eb_pair[1]
 
+	copper_left = View.column(left)
+	copper = CopperView.new(self)
+	copper.build_left(copper_left)
+
 	left.add_child(HSeparator.new())
 	var cal_head := View.row(left)
 	cal_head.add_theme_constant_override("separation", 6)
@@ -502,6 +523,9 @@ func _build_operations(parent: Control) -> void:
 	View.button(el_look, tr("ceramics_panel.observe"), func(): add_step({"kind": "observe", "target": "auto:electrolysis"})).name = "ObserveElectrolysis"
 	View.button(el_look, tr("elec_panel.disassemble"), func(): add_step({"kind": "disassemble", "cell": "auto:electrolysis"})).name = "DisassembleElectrolysis"
 
+	copper_center = View.column(col)
+	copper.build_center(copper_center)
+
 	col.add_child(HSeparator.new())
 	col.add_child(View.label(tr("research_work.draft.title"), "NoteLabel"))
 	draft_rows = View.column(col)
@@ -549,12 +573,70 @@ func _study_spec() -> Dictionary:
 		"result": _notebook_result,
 		"own": record_is_elec,
 		"source": evidence_source,
-		"number": {"spin": {"min": 0.0, "max": 20.0, "step": 0.01, "suffix": " V", "value": 1.1},
-			"tolerance": {"min": 0.01, "max": 10.0, "step": 0.01, "suffix": " V", "value": 0.02},
-			"label": func(v: float): return tr("elec_panel.predict_emf") % ("%.2f" % v),
-			"statement": func(v: float): return SavedText.elec_prediction_emf(v),
-			"unit": func(): return "Volt", "scale": func(): return 1.0},
+		"number": {"spin": PREDICT_SPECS.emf.spin, "tolerance": PREDICT_SPECS.emf.tolerance,
+			"label": func(v: float): return _predict_label(v),
+			"statement": func(v: float): return _predict_statement(v),
+			"unit": func(): return str(PREDICT_SPECS[_prediction_target()].unit),
+			"scale": func(): return float(PREDICT_SPECS[_prediction_target()].scale)},
 	}
+
+
+## MET2S-1: what the prediction is of: the reading the claim is compared with
+## (a liquid's g/L or a fraction of an analysis of the copper items), else the
+## open-circuit voltage (as MET3S.1's lead and silver fractions).
+const PREDICT_SPECS := {
+	"emf": {"unit": "Volt", "scale": 1.0,
+		"spin": {"min": 0.0, "max": 20.0, "step": 0.01, "suffix": " V", "value": 1.1},
+		"tolerance": {"min": 0.01, "max": 10.0, "step": 0.01, "suffix": " V", "value": 0.02}},
+	"liquor": {"unit": "KilogramPerCubicMetre", "scale": 1.0,
+		"spin": {"min": 0.0, "max": 400.0, "step": 0.01, "suffix": " g/L", "value": 10.0},
+		"tolerance": {"min": 0.01, "max": 200.0, "step": 0.01, "suffix": " g/L", "value": 1.0}},
+	"grams": {"unit": "Kilogram", "scale": 0.001,
+		"spin": {"min": 0.0, "max": 2000.0, "step": 0.001, "suffix": " g", "value": 1.0},
+		"tolerance": {"min": 0.001, "max": 500.0, "step": 0.001, "suffix": " g", "value": 0.05}},
+	"percent": {"unit": "Fraction", "scale": 0.01,
+		"spin": {"min": 0.0, "max": 100.0, "step": 0.001, "suffix": " %", "value": 50.0},
+		"tolerance": {"min": 0.001, "max": 50.0, "step": 0.001, "suffix": " %", "value": 1.0}},
+}
+var _prediction_shown := "emf"
+
+
+func _prediction_target() -> String:
+	if study_column == null: return "emf"
+	var found: Variant = StudyColumn.datum_of(study_column._baseline_source())
+	if found is Dictionary and found.has("Measurement"):
+		var instrument := str(found.Measurement.get("instrument", ""))
+		if CopperView.is_analysis(instrument):
+			if CopperView.is_mass_reading(instrument): return "grams"
+			return "liquor" if CopperView.is_liquid_reading(instrument) else "percent"
+	return "emf"
+
+
+func _predict_label(v: float) -> String:
+	match _prediction_target():
+		"liquor": return tr("elec_panel.copper.predict_liquor") % Metallurgy._number_text(v)
+		"percent": return tr("elec_panel.copper.predict_percent") % Metallurgy._number_text(v)
+		"grams": return tr("elec_panel.copper.predict_grams") % Metallurgy._number_text(v, 3)
+	return tr("elec_panel.predict_emf") % ("%.2f" % v)
+
+
+func _predict_statement(v: float) -> String:
+	match _prediction_target():
+		"liquor": return SavedText.elec_prediction_liquor(v)
+		"percent": return SavedText.elec_prediction_percent(v)
+		"grams": return SavedText.elec_prediction_grams(v)
+	return SavedText.elec_prediction_emf(v)
+
+
+## The prediction's input follows the reading it is compared with.
+func _sync_prediction_target() -> void:
+	if study_column == null: return
+	var target := _prediction_target()
+	if target == _prediction_shown: return
+	_prediction_shown = target
+	StudyColumn.configure(study_column.predicted, PREDICT_SPECS[target].spin)
+	StudyColumn.configure(study_column.tolerance, PREDICT_SPECS[target].tolerance)
+	study_column._render_prediction()
 
 
 func _alias_study_column() -> void:
@@ -638,6 +720,7 @@ func _render_sources() -> void:
 		_fill_dropdown(cell_anode, electrodes, "elec-platinum-strip")
 		_fill_dropdown(cell_cathode, electrodes, "elec-platinum-strip")
 		_fill_dropdown(cell_bath, liquids, "elec-h2so4-1m")
+		copper.render_sources(ordered)
 	if not fresh.is_empty():
 		View.choose(source_choice, fresh)
 	source_choice.tooltip_text = source_choice.get_item_text(source_choice.selected) if source_choice.selected >= 0 else ""
@@ -740,10 +823,18 @@ func _draft_steps() -> Array:
 	return steps
 
 
+static func _action_of(step: Dictionary) -> String:
+	if CopperView.STEPS.has(str(step.kind)): return CopperView.action_of(step)
+	return str(STEPS[str(step.kind)][0])
+
+
 static func draft_action(steps: Array) -> String:
+	# MET2S-1: a copper item's main step names the work before the plain weighings do.
 	for step: Dictionary in steps:
-		if str(step.kind) in MAIN_STEPS: return str(STEPS[str(step.kind)][0])
-	return str(STEPS[str(steps[0].kind)][0]) if not steps.is_empty() else "prepare_solution"
+		if str(step.kind) in CopperView.MAIN_STEPS: return _action_of(step)
+	for step: Dictionary in steps:
+		if str(step.kind) in MAIN_STEPS or str(step.kind) in CopperView.MAIN_STEPS: return _action_of(step)
+	return _action_of(steps[0]) if not steps.is_empty() else "prepare_solution"
 
 
 func request_draft() -> Dictionary:
@@ -758,6 +849,7 @@ func request_draft() -> Dictionary:
 
 func _step_text(step: Dictionary) -> String:
 	var kind := str(step.kind)
+	if CopperView.STEPS.has(kind): return CopperView.step_text(step)
 	var parts: Array[String] = [tr(str(STEPS[kind][1]))]
 	match kind:
 		"prepare_solution", "observe", "calibrate":
@@ -952,6 +1044,7 @@ func evidence_source() -> Dictionary:
 		var emf_found := {}
 		var gas_found := {}
 		var weigh_found := {}
+		var assay_found := {}
 		for step_index in range(record.steps.size() - 1, -1, -1):
 			var step: Dictionary = record.steps[step_index]
 			var operation: Variant = step.operation
@@ -964,8 +1057,17 @@ func evidence_source() -> Dictionary:
 				gas_found = {"source": source.merged({"datum": {"Measurement": 0}}), "rationale": SavedText.ELEC_GAS_VOLUME}
 			elif weigh_found.is_empty() and operation.has("WeighElectroElectrode") and not measured.is_empty():
 				weigh_found = {"source": source.merged({"datum": {"Measurement": 0}}), "rationale": SavedText.ELEC_WEIGH}
+			elif assay_found.is_empty():
+				# MET2S-1: the first reading of an analysis of the copper items.
+				for datum in measured.size():
+					if CopperView.is_analysis(str(measured[datum].get("instrument", ""))):
+						assay_found = {"source": source.merged({"datum": {"Measurement": datum}}), "rationale": SavedText.ELEC_COPPER_ASSAY}
+						break
 		if not emf_found.is_empty(): return emf_found
 		if not gas_found.is_empty(): return gas_found
+		# MET2S-1.1: a run's worked readings (the anode's loss, the cathode's gain,
+		# the current efficiency) are better evidence than its bare weighings.
+		if not assay_found.is_empty(): return assay_found
 		if not weigh_found.is_empty(): return weigh_found
 	return {}
 
@@ -1026,6 +1128,7 @@ func refresh() -> void:
 		_scroll_to_results.call_deferred()
 	_shown_results = snapshot
 	_render_records()
+	_sync_prediction_target()
 	_refresh_estimates()
 
 
@@ -1118,6 +1221,11 @@ func _render_batch(group: Control, batch: Dictionary, idx: int, elec_records: Ar
 			var lot_label := lot_name(str(entry.get("target", "")), key, entry.get("material"))
 			seen_index += 1
 			_group_result(group, View.elec_observation_text(lot_label, view), "NoteLabel", "%sLotObs_%d" % [prefix, seen_index])
+		elif CopperView.handles(view):
+			for line: String in copper.view_lines(view):
+				seen_index += 1
+				_group_result(group, line, "NoteLabel", "%sCopperObs_%d" % [prefix, seen_index])
+	copper.render_batch(group, batch, prefix)
 	var has_run := discharge is Dictionary or electrolysis is Dictionary
 	if has_run:
 		_group_result(group, tr("elec_panel.note.exchange_current"), "MutedLabel", prefix + "NoteExchange")

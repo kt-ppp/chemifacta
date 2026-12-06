@@ -53,6 +53,11 @@ const REFUSALS := {
 	"no_carbon": "metallurgy_panel.refusal.no_carbon",
 	"pattinson_rich": "metallurgy_panel.refusal.pattinson_rich",
 	"pot_cold": "metallurgy_panel.refusal.pot_cold",
+	# MET2S-1: the copper sulfide route.
+	"matte_grade": "metallurgy_panel.cu.refusal.matte_grade",
+	"slag_range": "metallurgy_panel.cu.refusal.slag_range",
+	"no_calcine": "metallurgy_panel.cu.refusal.no_calcine",
+	"no_matte": "metallurgy_panel.cu.refusal.no_matte",
 }
 ## Ledger material records -> lot names (met1c-screens.md ロットと材料の名前).
 const MATERIALS := {
@@ -90,6 +95,8 @@ const MATERIALS := {
 	"material.cupel_hearth_lead": "metallurgy_panel.name.lhearth",
 	"material.lead_skimmings": "metallurgy_panel.name.lskim",
 	"material.litharge_reduction_residue": "metallurgy_panel.name.lredresidue",
+	# MET2S-1: the chalcopyrite ore of a mine.
+	"material.chalcopyrite_ore": "metallurgy_panel.cu.name.ore",
 }
 ## MET1d-1 (decision Q1 A): region 3's coal seams kept apart in the warehouse.
 const SEAMS := {"main": "works.seam.main", "pyritic_bench": "works.seam.pyritic_bench"}
@@ -115,6 +122,21 @@ const TAGS := {
 	"lskim": "metallurgy_panel.name.lskim",
 	"poorlead": "metallurgy_panel.name.poorlead",
 	"richlead": "metallurgy_panel.name.richlead",
+	# MET2S-1: the copper sulfide route's lots, named by their roles.
+	"calcine": "metallurgy_panel.cu.name.calcine",
+	"matte": "metallurgy_panel.cu.name.matte",
+	"mslag": "metallurgy_panel.cu.name.mslag",
+	"blister": "metallurgy_panel.cu.name.blister",
+	"cslag": "metallurgy_panel.cu.name.cslag",
+}
+## MET2S-1: the copper bench's stocks (three ores and three fluxes), by ID.
+const COPPER_STOCK_NAMES := {
+	"copper-ore-deposit": "metallurgy_panel.cu.name.ore_deposit",
+	"copper-ore-rich": "metallurgy_panel.cu.name.ore_rich",
+	"copper-ore-pyritic": "metallurgy_panel.cu.name.ore_pyritic",
+	"copper-flux-iron": "metallurgy_panel.cu.name.flux_iron",
+	"copper-flux-silica": "metallurgy_panel.cu.name.flux_silica",
+	"copper-flux-limestone": "metallurgy_panel.cu.name.flux_limestone",
 }
 ## Steps of the draft: [action key (the work's name), button text key].
 const STEPS := {
@@ -135,13 +157,17 @@ const STEPS := {
 	"cupel": ["cupel", "metallurgy_panel.cupel.button"],
 	"reduce_litharge": ["reduce_litharge", "metallurgy_panel.reduce.button"],
 	"pattinson": ["pattinson", "metallurgy_panel.pattinson.button"],
+	# MET2S-1: the copper sulfide items.
+	"roast_copper": ["roast_copper", "metallurgy_panel.cu.roast.button"],
+	"smelt_matte": ["smelt_matte", "metallurgy_panel.cu.matte.button"],
+	"convert_matte": ["convert_matte", "metallurgy_panel.cu.converter.button"],
 }
 ## The lead and silver operations (each one is a work of its own).
-const LEAD_KINDS := ["fire_lead", "assay_lead", "cupel", "reduce_litharge", "pattinson"]
+const LEAD_KINDS := ["fire_lead", "assay_lead", "cupel", "reduce_litharge", "pattinson", "roast_copper", "smelt_matte", "convert_matte"]
 ## The assay's steps (a draft of two or more is named 「鉄の分析」).
 const ASSAY_KINDS := ["digest", "ammonia", "filter", "wash", "ignite", "weigh", "calculate"]
 ## Containers of the standard bench and of received samples (item forms).
-const STOCK_TAGS := ["ore", "coal", "charcoal", "poorlead", "richlead"]
+const STOCK_TAGS := ["ore", "coal", "charcoal", "poorlead", "richlead", "copperore", "copperflux"]
 const RECEIVED_TAGS := ["field", "received"]
 var mode := "lab"
 var session: RefCounted
@@ -183,6 +209,14 @@ var cupel_air: SpinBox
 var reduce_temperature: SpinBox
 var pattinson_start: SpinBox
 var pattinson_pot: SpinBox
+var copper_roast_temperature: SpinBox
+var copper_air: SpinBox
+var copper_roast_hold: SpinBox
+var copper_matte_hold: SpinBox
+var copper_flux_iron: SpinBox
+var copper_flux_silica: SpinBox
+var copper_flux_limestone: SpinBox
+var copper_convert_silica: SpinBox
 var lead_line: Label
 ## The estimate label of each of the lead and silver items (name -> label).
 var _lead_estimates := {}
@@ -428,6 +462,7 @@ func _build_operations(center: VBoxContainer) -> void:
 	center.add_child(iron_line)
 	center.add_child(HSeparator.new())
 	_build_lead_and_silver(center)
+	_build_copper_sulfide(center)
 	# 結果
 	pending_line = View.label("", "NoteLabel", true)
 	pending_line.name = "MetallurgyPending"
@@ -496,6 +531,38 @@ func _build_lead_and_silver(center: VBoxContainer) -> void:
 	center.add_child(HSeparator.new())
 
 
+## MET2S-1: the copper sulfide items (roast, matte furnace, converter), laid
+## out as the lead items are; their notes stand here once, not under results.
+func _build_copper_sulfide(center: VBoxContainer) -> void:
+	center.add_child(HSeparator.new())
+	center.add_child(View.label(tr("metallurgy_panel.cu.roast.title"), "SectionTitle"))
+	center.add_child(View.label(tr("metallurgy_panel.cu.roast.description"), "MutedLabel", true))
+	copper_roast_temperature = _number(center, "metallurgy_panel.cu.roast.temperature", 500, 726, 5, 517, "CopperRoastTemperature")
+	copper_air = _number(center, "metallurgy_panel.cu.roast.air", 0, 150, 5, 50, "CopperAir")
+	copper_roast_hold = _number(center, "metallurgy_panel.cu.roast.hold", 0, 1440, 5, 60, "CopperRoastHold")
+	_lead_estimates["roast_copper"] = _estimate_label(center, "CopperRoastEstimate")
+	View.button(center, tr("metallurgy_panel.cu.roast.button"), func(): lead_step("roast_copper")).name = "RoastCopper"
+	center.add_child(View.label(tr("metallurgy_panel.cu.note_heat"), "MutedLabel", true))
+	center.add_child(HSeparator.new())
+	center.add_child(View.label(tr("metallurgy_panel.cu.matte.title"), "SectionTitle"))
+	center.add_child(View.label(tr("metallurgy_panel.cu.matte.description"), "MutedLabel", true))
+	copper_flux_iron = _number(center, "metallurgy_panel.cu.matte.flux_iron_input", 0, 2000, 1, 50, "CopperFluxIron", 1)
+	copper_flux_silica = _number(center, "metallurgy_panel.cu.matte.flux_silica_input", 0, 2000, 1, 0, "CopperFluxSilica", 1)
+	copper_flux_limestone = _number(center, "metallurgy_panel.cu.matte.flux_limestone_input", 0, 2000, 1, 20, "CopperFluxLimestone", 1)
+	copper_matte_hold = _number(center, "metallurgy_panel.cu.matte.hold", 0, 1440, 5, 30, "CopperMatteHold")
+	_lead_estimates["smelt_matte"] = _estimate_label(center, "CopperMatteEstimate")
+	View.button(center, tr("metallurgy_panel.cu.matte.button"), func(): lead_step("smelt_matte")).name = "SmeltMatte"
+	center.add_child(View.label(tr("metallurgy_panel.cu.note_heat"), "MutedLabel", true))
+	center.add_child(HSeparator.new())
+	center.add_child(View.label(tr("metallurgy_panel.cu.converter.title"), "SectionTitle"))
+	center.add_child(View.label(tr("metallurgy_panel.cu.converter.description"), "MutedLabel", true))
+	copper_convert_silica = _number(center, "metallurgy_panel.cu.converter.silica_input", 0, 2000, 1, 100, "CopperConvertSilica", 1)
+	_lead_estimates["convert_matte"] = _estimate_label(center, "CopperConverterEstimate")
+	View.button(center, tr("metallurgy_panel.cu.converter.button"), func(): lead_step("convert_matte")).name = "ConvertMatte"
+	center.add_child(View.label(tr("metallurgy_panel.cu.note_converter"), "MutedLabel", true))
+	center.add_child(View.label(tr("metallurgy_panel.cu.note_silver"), "MutedLabel", true))
+
+
 func _lead_step(kind: String) -> Dictionary:
 	match kind:
 		"fire_lead":
@@ -504,6 +571,9 @@ func _lead_step(kind: String) -> Dictionary:
 		"cupel": return {"kind": "cupel", "hearth_c": cupel_temperature.value, "air_percent": cupel_air.value}
 		"reduce_litharge": return {"kind": "reduce_litharge", "furnace_c": reduce_temperature.value}
 		"pattinson": return {"kind": "pattinson", "start_c": pattinson_start.value, "pot_c": pattinson_pot.value}
+		"roast_copper": return {"kind": "roast_copper", "roast_c": copper_roast_temperature.value, "air_percent": copper_air.value, "hold_minutes": copper_roast_hold.value}
+		"smelt_matte": return {"kind": "smelt_matte", "iron_flux_grams": copper_flux_iron.value, "silica_grams": copper_flux_silica.value, "limestone_grams": copper_flux_limestone.value, "hold_minutes": copper_matte_hold.value}
+		"convert_matte": return {"kind": "convert_matte", "silica_grams": copper_convert_silica.value}
 	return {"kind": kind}
 
 
@@ -516,7 +586,7 @@ func lead_step(kind: String) -> Dictionary:
 	return _request([_lead_step(kind)], str(STEPS[kind][0]), find_child(str(BUTTON_NAMES[kind]), true, false))
 
 
-const BUTTON_NAMES := {"fire_lead": "FireLead", "assay_lead": "AssayLead", "cupel": "Cupel", "reduce_litharge": "ReduceLitharge", "pattinson": "Pattinson"}
+const BUTTON_NAMES := {"fire_lead": "FireLead", "assay_lead": "AssayLead", "cupel": "Cupel", "reduce_litharge": "ReduceLitharge", "pattinson": "Pattinson", "roast_copper": "RoastCopper", "smelt_matte": "SmeltMatte", "convert_matte": "ConvertMatte"}
 
 
 func _build_notebook(right: VBoxContainer) -> void:
@@ -591,11 +661,17 @@ func _source_items() -> Array:
 				"text": tr("metallurgy_panel.sample_warehouse") % [warehouse_lot_name(lot), _kg_text(float(lot.kg))]})
 	var state: Dictionary = session.get_state()
 	var bench: Variant = state.get("bench")
+	var copper_items: Array = []
 	if bench is Dictionary:
 		for lot: Dictionary in bench.get("lots", []):
-			var name := lot_name(str(lot.tag), lot.get("material"))
+			if str(lot.tag) == "copperflux": continue
+			var name := tr(COPPER_STOCK_NAMES[str(lot.id)]) if COPPER_STOCK_NAMES.has(str(lot.id)) else lot_name(str(lot.tag), lot.get("material"))
 			if name.is_empty(): continue
-			items.append({"kind": "bench", "id": str(lot.id), "name": name, "text": bench_item(str(lot.tag), name, float(lot.get("kg", 0.0)))})
+			var item := {"kind": "bench", "id": str(lot.id), "name": name, "text": bench_item(str(lot.tag), name, float(lot.get("kg", 0.0)))}
+			# MET2S-1: the copper ores follow the older stocks (the first item is what the screen opens on).
+			if COPPER_STOCK_NAMES.has(str(lot.id)): copper_items.append(item)
+			else: items.append(item)
+	items.append_array(copper_items)
 	return items
 
 
@@ -817,6 +893,8 @@ func _step_text(step: Dictionary) -> String:
 		"cupel": return name + "　" + tr("metallurgy_panel.cupel.temperature") % int(round(float(step.hearth_c)))
 		"reduce_litharge": return name + "　" + tr("metallurgy_panel.reduce.temperature") % int(round(float(step.furnace_c)))
 		"pattinson": return name + "　" + tr("metallurgy_panel.pattinson.pot") % int(round(float(step.pot_c)))
+		"roast_copper": return name + "　" + tr("metallurgy_panel.cu.roast.temperature") % int(round(float(step.roast_c))) + "　" + tr("metallurgy_panel.cu.roast.air") % int(round(float(step.air_percent)))
+		"smelt_matte": return name + "　" + tr("metallurgy_panel.cu.matte.hold") % _number_text(float(step.hold_minutes))
 	return name
 
 
@@ -1171,6 +1249,9 @@ func _render_results(run: Variant) -> void:
 		return
 	if str(run.get("kind", "")) in ["lead_furnace", "cupel", "reduce", "pattinson"]:
 		_render_lead_run(run)
+		return
+	# MET2S-1: the copper sulfide route shows its products only (notes stand under the items).
+	if str(run.get("kind", "")) in ["copper_roast", "copper_matte", "copper_converter"]:
 		return
 	match str(run.get("branch", "")):
 		"assay500":

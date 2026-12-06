@@ -1488,6 +1488,23 @@ pub enum Operation {
         lot: String,
         sample_kg: f64,
     },
+    /// MET2S-1.1: the change of an electrode's mass over a refining run from
+    /// the player's two weighings of it (anode: before minus after; cathode:
+    /// after minus before), never from the inventory.
+    CalculateElectrodeMassChange {
+        balance: String,
+        side: crate::electro::ElectrodeSide,
+        before_kg: f64,
+        after_kg: f64,
+    },
+    /// MET2S-1.1: the cathode current efficiency of a refining run from the
+    /// weighed cathode gain and the charge passed (ammeter reading times the
+    /// run's time), as a fraction of the copper Faraday's law gives.
+    CalculateCurrentEfficiency {
+        balance: String,
+        gain_kg: f64,
+        charge_c: f64,
+    },
     /// MET2a: charge a stirred wet copper tank with stocks of ore, scrap iron
     /// (`solids`) and water, oil of vitriol (`liquids`), each as `(stock, kg)`.
     ChargeWetCopperTank {

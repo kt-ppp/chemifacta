@@ -12,6 +12,7 @@ pub mod coal_gas;
 pub mod coke_oven;
 pub mod copper;
 pub mod copper_fire;
+pub mod copper_panel;
 pub mod copper_refining;
 pub mod copper_wet;
 pub mod dyeing;
@@ -506,6 +507,13 @@ impl Lab {
             .manifest
             .models
             .iter()
+            .any(|x| x == copper_panel::MODEL_TAG)
+        {
+            Self::new_elec_copper_panel(record.initial.clone(), record.seed)?
+        } else if record
+            .manifest
+            .models
+            .iter()
             .any(|x| x == fermentation::MODEL_TAG)
         {
             Self::new_ferm(record.initial.clone(), record.seed)?
@@ -670,6 +678,13 @@ impl Lab {
 
     pub fn replay(record: &ExperimentRecord) -> Result<Self, LabError> {
         let mut lab = if record
+            .manifest
+            .models
+            .iter()
+            .any(|x| x == copper_panel::MODEL_TAG)
+        {
+            Self::new_elec_copper_panel(record.initial.clone(), record.seed)?
+        } else if record
             .manifest
             .models
             .iter()
@@ -2149,6 +2164,21 @@ impl Lab {
             Operation::AssayRefiningSolid { lot, sample_kg } => {
                 self.assay_refining_solid_op(b, lot, *sample_kg, r, rng)?
             }
+            Operation::CalculateElectrodeMassChange {
+                balance,
+                side,
+                before_kg,
+                after_kg,
+            } => r.measurements.push(
+                self.calculate_electrode_mass_change(b, balance, *side, *before_kg, *after_kg)?,
+            ),
+            Operation::CalculateCurrentEfficiency {
+                balance,
+                gain_kg,
+                charge_c,
+            } => r
+                .measurements
+                .push(self.calculate_current_efficiency(b, balance, *gain_kg, *charge_c)?),
             Operation::ChargeWetCopperTank {
                 tank,
                 solids,

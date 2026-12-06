@@ -13,6 +13,7 @@
 //! from recorded weighings are immediate (no bench time).
 use chemifacta_core::metallurgy::{
     carbonization::{self, Branch},
+    copper_sulfide::{self as cu, MatteSettings, RoastSettings},
     lead::{self, LeadThermo, ReverbSettings, So2Equilibrium},
     lot::{Component, Lot},
     retort::RetortSettings,
@@ -134,6 +135,25 @@ enum Step {
     Pattinson {
         start_c: f64,
         pot_c: f64,
+    },
+    /// MET2S-1 「銅の鉱石の焙焼」: the weighed sample roasted in air (the
+    /// air as a percentage of what burns the iron's sulfide).
+    RoastCopper {
+        roast_c: f64,
+        air_percent: f64,
+        hold_minutes: f64,
+    },
+    /// MET2S-1 「マットの溶錬（反射炉）」: the newest roasted ore melted with
+    /// fluxes taken from the stocks (grams; 0 leaves one out).
+    SmeltMatte {
+        iron_flux_grams: f64,
+        silica_grams: f64,
+        limestone_grams: f64,
+        hold_minutes: f64,
+    },
+    /// MET2S-1 「転炉で吹く」: the newest matte with silica (grams).
+    ConvertMatte {
+        silica_grams: f64,
     },
 }
 
@@ -271,6 +291,24 @@ fn classify(error: LabError, step: Option<&Step>) -> Fail {
             return code("no_pilot");
         }
         return code("retort_range");
+    }
+    // MET2S-1: the copper sulfide route's refusals (keys of the upstream crate).
+    if has(&[cu::REFUSAL_ROAST_TEMPERATURE]) {
+        let v = cu::Values::bundled()
+            .ok()
+            .map(|v| (v.roast.temperature_min_k, v.roast.temperature_max_k));
+        if let Some((low, high)) = v {
+            return Fail::Code(celsius_window(low, high));
+        }
+    }
+    if has(&[cu::REFUSAL_MATTE_GRADE, cu::REFUSAL_CONVERTER_MATTE_GRADE]) {
+        return code("matte_grade");
+    }
+    if has(&[cu::REFUSAL_SLAG_RANGE, cu::REFUSAL_FLUX_UNREACHABLE]) {
+        return code("slag_range");
+    }
+    if has(&["air ratio must be between", "hold time outside the bench"]) {
+        return code("input");
     }
     // MET3S: the lead and silver steps' refusals (the ranges in ℃ for the screen).
     if let Some(step) = step
@@ -457,6 +495,13 @@ fn tag_of(id: &str) -> &str {
         met::ORE => "ore",
         met::COAL => "coal",
         met::CHARCOAL => "charcoal",
+        // MET2S-1: the copper bench's ores and fluxes on the panel's bench.
+        chemifacta_lab::copper::ORE_DEPOSIT
+        | chemifacta_lab::copper::ORE_RICH
+        | chemifacta_lab::copper::ORE_PYRITIC => "copperore",
+        chemifacta_lab::copper::FLUX_IRON
+        | chemifacta_lab::copper::FLUX_SILICA
+        | chemifacta_lab::copper::FLUX_LIMESTONE => "copperflux",
         // MET3S: the silver bench's two bullions on the panel's bench.
         chemifacta_lab::silver::BULLION_POOR => "poorlead",
         chemifacta_lab::silver::BULLION_RICH => "richlead",
@@ -1224,8 +1269,176 @@ fn run_step(file: &mut MetallurgyFile, live: &mut Option<Lab>, step: &Step) -> R
             )?;
             weigh_products(file, live, &ids, step)?;
         }
+        Step::RoastCopper {
+            roast_c,
+            air_percent,
+            hold_minutes,
+        } => {
+            if ![roast_c, air_percent, hold_minutes]
+                .iter()
+                .all(|x| x.is_finite())
+            {
+                return Err(code("input"));
+            }
+            let lab = lab_of(file, live)?;
+            let charge = weighed(file, lab).ok_or_else(|| code("sample_short"))?;
+            let calcine = new_id(file, "calcine");
+            execute(
+                file,
+                live,
+                Operation::FireCopperRoast {
+                    charge,
+                    calcine: calcine.clone(),
+                    settings: RoastSettings {
+                        temperature_k: roast_c + 273.15,
+                        air_ratio: air_percent / 100.0,
+                        hold_s: hold_minutes * 60.0,
+                    },
+                },
+                Some(step),
+            )?;
+            weigh_products(file, live, &[calcine], step)?;
+        }
+        Step::SmeltMatte {
+            iron_flux_grams,
+            silica_grams,
+            limestone_grams,
+            hold_minutes,
+        } => {
+            if ![iron_flux_grams, silica_grams, limestone_grams, hold_minutes]
+                .iter()
+                .all(|x| x.is_finite() && **x >= 0.0)
+            {
+                return Err(code("input"));
+            }
+            let calcine = newest_lot(file, live, "calcine")?.ok_or_else(|| code("no_calcine"))?;
+            // The fluxes are weighed out of the stocks and the furnace is fired;
+            // a refusal leaves the bench as it was.
+            let (saved_file, saved_live) = (file.experiment.clone(), live.clone());
+            let result = (|| {
+                let mut fluxes = Vec::new();
+                for (tag, from, grams) in [
+                    ("mfluxiron", cu_stock::FLUX_IRON, *iron_flux_grams),
+                    ("mfluxsilica", cu_stock::FLUX_SILICA, *silica_grams),
+                    ("mfluxlime", cu_stock::FLUX_LIMESTONE, *limestone_grams),
+                ] {
+                    if grams > 0.0 {
+                        fluxes.push(take_sample(file, live, from, grams, tag, step)?);
+                    }
+                }
+                let ids = ["matte", "mslag"].map(|t| new_id(file, t));
+                execute(
+                    file,
+                    live,
+                    Operation::FireCopperMatteFurnace {
+                        calcine,
+                        fluxes,
+                        matte: ids[0].clone(),
+                        slag: ids[1].clone(),
+                        settings: MatteSettings {
+                            hold_s: hold_minutes * 60.0,
+                        },
+                    },
+                    Some(step),
+                )?;
+                weigh_products(file, live, &ids, step)
+            })();
+            if result.is_err() {
+                file.experiment = saved_file;
+                *live = saved_live;
+            }
+            result?;
+        }
+        Step::ConvertMatte { silica_grams } => {
+            if !silica_grams.is_finite() || *silica_grams < 0.0 {
+                return Err(code("input"));
+            }
+            let matte = newest_lot(file, live, "matte")?.ok_or_else(|| code("no_matte"))?;
+            let (saved_file, saved_live) = (file.experiment.clone(), live.clone());
+            let result = (|| {
+                let mut fluxes = Vec::new();
+                if *silica_grams > 0.0 {
+                    fluxes.push(take_sample(
+                        file,
+                        live,
+                        cu_stock::FLUX_SILICA,
+                        *silica_grams,
+                        "cflux",
+                        step,
+                    )?);
+                }
+                let ids = ["blister", "cslag"].map(|t| new_id(file, t));
+                execute(
+                    file,
+                    live,
+                    Operation::BlowCopperConverter {
+                        matte,
+                        fluxes,
+                        blister: ids[0].clone(),
+                        slag: ids[1].clone(),
+                    },
+                    Some(step),
+                )?;
+                weigh_products(file, live, &ids, step)
+            })();
+            if result.is_err() {
+                file.experiment = saved_file;
+                *live = saved_live;
+            }
+            result?;
+        }
     }
     Ok(())
+}
+
+use chemifacta_lab::copper as cu_stock;
+
+/// The newest lot of `tag` still on the bench (a product of the run before).
+fn newest_lot(
+    file: &mut MetallurgyFile,
+    live: &mut Option<Lab>,
+    tag: &str,
+) -> Result<Option<String>, Fail> {
+    let lab = lab_of(file, live)?;
+    Ok(steps(file)
+        .iter()
+        .rev()
+        .find_map(|s| match &s.operation {
+            Operation::FireCopperRoast { calcine: id, .. } if tag == "calcine" => Some(id),
+            Operation::FireCopperMatteFurnace { matte: id, .. } if tag == "matte" => Some(id),
+            _ => None,
+        })
+        .filter(|id| lot_kg(lab, id).is_some_and(|kg| kg > 0.0))
+        .cloned())
+}
+
+/// A sample of `grams` of a stock into a new container named by `tag`.
+fn take_sample(
+    file: &mut MetallurgyFile,
+    live: &mut Option<Lab>,
+    from: &str,
+    grams: f64,
+    tag: &str,
+    step: &Step,
+) -> Result<String, Fail> {
+    let lab = lab_of(file, live)?;
+    let available = lot_kg(lab, from).ok_or_else(|| code("sample_short"))?;
+    let kg = grams * 1e-3;
+    if kg > available * (1.0 + 1e-9) {
+        return Err(code("sample_short"));
+    }
+    let to = new_id(file, tag);
+    execute(
+        file,
+        live,
+        Operation::SampleLot {
+            from: from.into(),
+            to: to.clone(),
+            mass_kg: kg.min(available),
+        },
+        Some(step),
+    )?;
+    Ok(to)
 }
 
 /// MET3S: the products of a lead or silver operation that exist are weighed
@@ -1341,6 +1554,9 @@ fn last_run(file: &MetallurgyFile) -> Value {
                 | Operation::Cupel { .. }
                 | Operation::ReduceLitharge { .. }
                 | Operation::PattinsonStep { .. }
+                | Operation::FireCopperRoast { .. }
+                | Operation::FireCopperMatteFurnace { .. }
+                | Operation::BlowCopperConverter { .. }
         )
     }) else {
         return Value::Null;
@@ -1531,6 +1747,24 @@ fn last_run(file: &MetallurgyFile) -> Value {
             Some(MetallurgyEvaluation::Pattinson { .. }),
         ) => json!({"kind": "pattinson", "products": role_products(&[
             ("lcrystal", crystals), ("lenriched", enriched), ("lskim", skimmings)], &weighed)}),
+        // MET2S-1: the copper sulfide route's runs. A product shows by the role
+        // of its container and the balance's reading only; the furnace gas is
+        // not shown as an amount (nothing here names a composition).
+        (
+            Operation::FireCopperRoast { calcine, .. },
+            Some(MetallurgyEvaluation::CopperRoast { .. }),
+        ) => json!({"kind": "copper_roast",
+            "products": role_products(&[("calcine", calcine)], &weighed)}),
+        (
+            Operation::FireCopperMatteFurnace { matte, slag, .. },
+            Some(MetallurgyEvaluation::CopperMatte { .. }),
+        ) => json!({"kind": "copper_matte",
+            "products": role_products(&[("matte", matte), ("mslag", slag)], &weighed)}),
+        (
+            Operation::BlowCopperConverter { blister, slag, .. },
+            Some(MetallurgyEvaluation::CopperConverter { .. }),
+        ) => json!({"kind": "copper_converter",
+            "products": role_products(&[("blister", blister), ("cslag", slag)], &weighed)}),
         _ => Value::Null,
     }
 }
@@ -2156,6 +2390,135 @@ mod tests {
             ),
             "no_pilot"
         );
+    }
+
+    /// MET2S-1: the copper sulfide route on the panel's bench: roast, matte and
+    /// converter as steps, the products weighed, a refused furnace leaving the
+    /// bench as it was, the codes the screen words, and no composition shown.
+    #[test]
+    fn met2s_copper_sulfide_steps_products_and_refusals() {
+        let (file, _) = file();
+        let run = |file: &MetallurgyFile, json: &str| {
+            let steps: Vec<Step> = serde_json::from_str(json).unwrap();
+            work_on(file.clone(), &steps).map(|(_, stages)| {
+                serde_json::from_str::<MetallurgyFile>(stages.last().unwrap()).unwrap()
+            })
+        };
+        let refused = |file: &MetallurgyFile, json: &str| match run(file, json) {
+            Err(Fail::Code(c)) => c,
+            other => panic!("{json}: {:?}", other.err()),
+        };
+        let roasted = run(
+            &file,
+            r#"[{"kind":"sample","from":"copper-ore-rich","grams":300},
+                {"kind":"roast_copper","roast_c":517,"air_percent":50,"hold_minutes":60}]"#,
+        )
+        .unwrap();
+        let last = last_run(&roasted);
+        assert_eq!(last["kind"], "copper_roast");
+        assert_eq!(last["products"][0]["tag"], "calcine");
+        assert!(last["products"][0]["reading"]["value"].as_f64().unwrap() > 0.0);
+        // The flux amounts from the flux plan of the calcine and the stocks.
+        let e = elements();
+        let v = cu::Values::bundled().unwrap();
+        let lab = Lab::replay(roasted.experiment.as_ref().unwrap()).unwrap();
+        let lot = |id: &str| lab.state().lots[id].clone();
+        let calcine_id = newest_lot_of(&roasted, &lab, "calcine");
+        let calcine = lot(&calcine_id);
+        let plan = cu::matte_flux_plan(
+            Some(&calcine),
+            Some(&lot(chemifacta_lab::copper::FLUX_IRON)),
+            Some(&lot(chemifacta_lab::copper::FLUX_SILICA)),
+            Some(&lot(chemifacta_lab::copper::FLUX_LIMESTONE)),
+            &v,
+            e,
+        )
+        .unwrap();
+        let mass = calcine.mass_kg(e).unwrap();
+        let smelt = format!(
+            r#"[{{"kind":"smelt_matte","iron_flux_grams":{},"silica_grams":0,
+                 "limestone_grams":{},"hold_minutes":30}}]"#,
+            plan.iron_flux_kg_per_kg_calcine * mass * 1e3,
+            plan.limestone_kg_per_kg_calcine * mass * 1e3 + 1e-6
+        );
+        let smelted = run(&roasted, &smelt).unwrap();
+        let last = last_run(&smelted);
+        assert_eq!(last["kind"], "copper_matte");
+        assert_eq!(last["products"].as_array().unwrap().len(), 2);
+        let blown = run(&smelted, r#"[{"kind":"convert_matte","silica_grams":150}]"#).unwrap();
+        let last = last_run(&blown);
+        assert_eq!(last["kind"], "copper_converter");
+        let tags: Vec<&str> = last["products"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|p| p["tag"].as_str().unwrap())
+            .collect();
+        assert_eq!(tags, ["blister", "cslag"]);
+        // No composition in the state.
+        let lab = Lab::replay(blown.experiment.as_ref().unwrap()).unwrap();
+        let shown = public_state(&blown, Some(&lab)).to_string();
+        for secret in ["Cu2S", "CuFeS2", "mol", "mass_fractions", "copper_fraction"] {
+            assert!(!shown.contains(secret), "{secret}");
+        }
+        // Refusals: a temperature outside the roast's window, a matte before
+        // a roast, a converter before a matte, flux not on the bench.
+        let hot = refused(
+            &file,
+            r#"[{"kind":"sample","from":"copper-ore-rich","grams":100},
+                {"kind":"roast_copper","roast_c":300,"air_percent":50,"hold_minutes":60}]"#,
+        );
+        assert_eq!(
+            hot,
+            json!({"code":"temperature_range","low_c":500.0,"high_c":726.0})
+        );
+        assert_eq!(
+            refused(
+                &file,
+                r#"[{"kind":"smelt_matte","iron_flux_grams":10,"silica_grams":0,"limestone_grams":0,"hold_minutes":30}]"#
+            ),
+            json!({"code":"no_calcine"})
+        );
+        assert_eq!(
+            refused(&roasted, r#"[{"kind":"convert_matte","silica_grams":10}]"#),
+            json!({"code":"no_matte"})
+        );
+        assert_eq!(
+            refused(
+                &roasted,
+                r#"[{"kind":"smelt_matte","iron_flux_grams":5000,"silica_grams":0,"limestone_grams":0,"hold_minutes":30}]"#
+            ),
+            json!({"code":"sample_short"})
+        );
+        // A hard roast leaves a matte outside the model's range; the bench
+        // keeps the calcine and no flux sample.
+        let hard = run(
+            &file,
+            r#"[{"kind":"sample","from":"copper-ore-rich","grams":300},
+                {"kind":"roast_copper","roast_c":517,"air_percent":150,"hold_minutes":60}]"#,
+        )
+        .unwrap();
+        assert_eq!(
+            refused(
+                &hard,
+                r#"[{"kind":"smelt_matte","iron_flux_grams":0,"silica_grams":100,"limestone_grams":0,"hold_minutes":30}]"#
+            ),
+            json!({"code":"matte_grade"})
+        );
+    }
+
+    fn newest_lot_of(file: &MetallurgyFile, lab: &Lab, tag: &str) -> String {
+        steps(file)
+            .iter()
+            .rev()
+            .find_map(|s| match &s.operation {
+                Operation::FireCopperRoast { calcine, .. } if tag == "calcine" => {
+                    Some(calcine.clone())
+                }
+                _ => None,
+            })
+            .filter(|id| lab.state().lots.contains_key(id))
+            .unwrap()
     }
 
     /// MET3S: the lead and silver items as research steps on the panel's

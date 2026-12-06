@@ -1146,8 +1146,36 @@ static func operation_text(operation: Variant) -> String:
 		"ElectrolyzeWithBattery": return str(TranslationServer.translate("elec_panel.electrolyze_battery"))
 		"ElectrolyzeWithPowerSupply": return str(TranslationServer.translate("elec_panel.electrolyze_supply"))
 		"WeighElectroElectrode": return str(TranslationServer.translate("elec_panel.weigh_electrodes"))
+		"CalculateElectrodeMassChange": return str(TranslationServer.translate("elec_panel.weigh_electrodes"))
+		"CalculateCurrentEfficiency": return str(TranslationServer.translate("elec_panel.copper.word.efficiency"))
 		"MeasureElectroGasVolume": return str(TranslationServer.translate("elec_panel.measure_gas"))
-		"DisassembleElectroCell": return str(TranslationServer.translate("elec_panel.disassemble"))
+		"DisassembleElectroCell":
+			# MET2S-1: the refining cell is taken apart with its own button's words.
+			if str(data.get("cell", "")).contains("-refcell-"): return str(TranslationServer.translate("elec_panel.copper.refine.disassemble"))
+			return str(TranslationServer.translate("elec_panel.disassemble"))
+		# MET2S-1 「電気の実験」の銅と「冶金の実験」の硫化銅.
+		"ChargeWetCopperTank": return str(TranslationServer.translate("elec_panel.copper.wet.charge"))
+		"AddToWetCopperTank": return str(TranslationServer.translate("elec_panel.copper.wet.add"))
+		"RunWetCopperTank": return str(TranslationServer.translate("elec_panel.copper.wet.run"))
+		"SeparateWetCopperTank": return str(TranslationServer.translate("elec_panel.copper.wet.separate"))
+		"AssayWetCopperLiquor": return str(TranslationServer.translate("elec_panel.copper.wet.assay_liquor"))
+		"AssayWetCopperSolid": return str(TranslationServer.translate("elec_panel.copper.wet.assay_solid"))
+		"ChargeCopperHearth": return str(TranslationServer.translate("elec_panel.copper.fire.charge"))
+		"AddToCopperHearth": return str(TranslationServer.translate("elec_panel.copper.fire.add"))
+		"BlowCopperHearth": return str(TranslationServer.translate("elec_panel.copper.fire.blow" if bool(data.get("air", true)) else "elec_panel.copper.fire.hold"))
+		"PoleCopperHearth": return str(TranslationServer.translate("elec_panel.copper.fire.pole"))
+		"SkimCopperHearth": return str(TranslationServer.translate("elec_panel.copper.fire.skim"))
+		"SampleCopperHearth": return str(TranslationServer.translate("elec_panel.copper.fire.sample"))
+		"CastCopperAnode": return str(TranslationServer.translate("elec_panel.copper.fire.cast"))
+		"AssayCopperSample": return str(TranslationServer.translate("elec_panel.copper.fire.assay"))
+		"PrepareRefiningBath": return str(TranslationServer.translate("elec_panel.copper.refine.bath"))
+		"AssembleRefiningCell": return str(TranslationServer.translate("elec_panel.copper.refine.assemble"))
+		"RunRefiningCell": return str(TranslationServer.translate("elec_panel.copper.refine.run"))
+		"AssayRefiningBath": return str(TranslationServer.translate("elec_panel.copper.refine.assay_bath"))
+		"AssayRefiningSolid": return str(TranslationServer.translate("elec_panel.copper.refine.assay_solid"))
+		"FireCopperRoast": return str(TranslationServer.translate("metallurgy_panel.cu.roast.button"))
+		"FireCopperMatteFurnace": return str(TranslationServer.translate("metallurgy_panel.cu.matte.button"))
+		"BlowCopperConverter": return str(TranslationServer.translate("metallurgy_panel.cu.converter.button"))
 		"ObserveElectro": return str(TranslationServer.translate("ceramics_panel.observe"))
 		# ORG1e 「有機の実験」: the panel's buttons.
 		"PourOrganic": return str(TranslationServer.translate("organic_panel.weigh"))
@@ -2293,6 +2321,26 @@ static func instrument_name(id: String) -> String:
 		"dye-balance": str(TranslationServer.translate("research_notebook.instrument_name.balance")),
 		"organic-balance": str(TranslationServer.translate("research_notebook.instrument_name.balance")),
 		"organic-thermometer": str(TranslationServer.translate("research_notebook.instrument_name.thermometer")),
+		# MET2S-1: the copper items' analysis readings (the word of the element or the liquor's part).
+		"cw-liquor-copper": str(TranslationServer.translate("elec_panel.copper.word.copper")), "cw-liquor-acid": str(TranslationServer.translate("elec_panel.copper.word.acid")),
+		"cw-liquor-iron-ii": str(TranslationServer.translate("elec_panel.copper.word.iron_ii")), "cw-liquor-iron-iii": str(TranslationServer.translate("elec_panel.copper.word.iron_iii")),
+		"cw-liquor-chloride": str(TranslationServer.translate("elec_panel.copper.word.chloride")),
+		"cw-solid-copper": str(TranslationServer.translate("elec_panel.copper.word.copper")), "cw-solid-iron": str(TranslationServer.translate("elec_panel.copper.word.iron")),
+		"cw-solid-chlorine": str(TranslationServer.translate("elec_panel.copper.word.chlorine")), "cw-solid-silicon": str(TranslationServer.translate("elec_panel.copper.word.silicon")),
+		"cf-sample-copper": str(TranslationServer.translate("elec_panel.copper.word.copper")), "cf-sample-iron": str(TranslationServer.translate("elec_panel.copper.word.iron")),
+		"cf-sample-nickel": str(TranslationServer.translate("elec_panel.copper.word.nickel")), "cf-sample-lead": str(TranslationServer.translate("elec_panel.copper.word.lead")),
+		"cf-sample-arsenic": str(TranslationServer.translate("elec_panel.copper.word.arsenic")), "cf-sample-antimony": str(TranslationServer.translate("elec_panel.copper.word.antimony")),
+		"cf-sample-silver": str(TranslationServer.translate("elec_panel.copper.word.silver")), "cf-sample-gold": str(TranslationServer.translate("elec_panel.copper.word.gold")),
+		"cf-sample-silicon": str(TranslationServer.translate("elec_panel.copper.word.silicon")), "cf-sample-oxygen": str(TranslationServer.translate("elec_panel.copper.word.oxygen")),
+		"cr-bath-copper": str(TranslationServer.translate("elec_panel.copper.word.copper")), "cr-bath-acid": str(TranslationServer.translate("elec_panel.copper.word.acid")),
+		"cr-bath-arsenic": str(TranslationServer.translate("elec_panel.copper.word.arsenic")), "cr-bath-nickel": str(TranslationServer.translate("elec_panel.copper.word.nickel")),
+		"cr-bath-iron": str(TranslationServer.translate("elec_panel.copper.word.iron")), "cr-bath-chloride": str(TranslationServer.translate("elec_panel.copper.word.chloride")),
+		"cr-solid-copper": str(TranslationServer.translate("elec_panel.copper.word.copper")), "cr-solid-silver": str(TranslationServer.translate("elec_panel.copper.word.silver")),
+		"cr-solid-gold": str(TranslationServer.translate("elec_panel.copper.word.gold")), "cr-solid-arsenic": str(TranslationServer.translate("elec_panel.copper.word.arsenic")),
+		"cr-solid-antimony": str(TranslationServer.translate("elec_panel.copper.word.antimony")), "cr-solid-nickel": str(TranslationServer.translate("elec_panel.copper.word.nickel")),
+		"cr-solid-iron": str(TranslationServer.translate("elec_panel.copper.word.iron")), "cr-solid-lead": str(TranslationServer.translate("elec_panel.copper.word.lead")),
+		"cr-anode-loss": str(TranslationServer.translate("elec_panel.copper.word.anode_loss")), "cr-cathode-gain": str(TranslationServer.translate("elec_panel.copper.word.cathode_gain")),
+		"cr-current-efficiency": str(TranslationServer.translate("elec_panel.copper.word.efficiency")),
 		"organic-hydrometer": str(TranslationServer.translate("saved_text.organic.gravity")),
 		"organic-ethanol-fraction": str(TranslationServer.translate("saved_text.organic.gravity")),
 		"organic-still-stages": str(TranslationServer.translate("saved_text.organic.stages")),
