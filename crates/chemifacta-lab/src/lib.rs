@@ -23,6 +23,7 @@ pub mod glass;
 pub mod high_pressure;
 pub mod lead;
 pub mod lime;
+pub mod pharma;
 pub mod silver;
 pub use brine_adapter::*;
 mod instruments;
@@ -159,6 +160,8 @@ pub struct Lab {
     cellulose_mode: bool,
     /// FERM1 sugar, starch and fermentation bench.
     ferm_mode: bool,
+    /// FERM2 medicinal-chemicals bench.
+    pharma_mode: bool,
     equilibrium_settings: std::collections::BTreeMap<String, EquilibriumSettings>,
     chemistry: Chemistry,
     initial: Bench,
@@ -247,6 +250,7 @@ impl Lab {
             resin_mode: false,
             cellulose_mode: false,
             ferm_mode: false,
+            pharma_mode: false,
             formation_offset_j: 0.0,
             equilibrium_settings: Default::default(),
             seed,
@@ -441,6 +445,12 @@ impl Lab {
                     *expected.elements_mol.entry(element.clone()).or_default() += n;
                 }
             }
+            // FERM2 alkali, acid, water, carbon dioxide and vessel iron fed to a bench lot.
+            if let Warning::Pharma(e) = warning {
+                for (element, n) in e.atmosphere_exchange() {
+                    *expected.elements_mol.entry(element.clone()).or_default() += n;
+                }
+            }
             // PET1c samples brought in, still and retort gas and burnt oil.
             if let Warning::Petroleum(e) = warning {
                 for (element, n) in e.atmosphere_exchange() {
@@ -510,6 +520,13 @@ impl Lab {
             .any(|x| x == copper_panel::MODEL_TAG)
         {
             Self::new_elec_copper_panel(record.initial.clone(), record.seed)?
+        } else if record
+            .manifest
+            .models
+            .iter()
+            .any(|x| x == pharma::MODEL_TAG)
+        {
+            Self::new_pharma(record.initial.clone(), record.seed)?
         } else if record
             .manifest
             .models
@@ -684,6 +701,13 @@ impl Lab {
             .any(|x| x == copper_panel::MODEL_TAG)
         {
             Self::new_elec_copper_panel(record.initial.clone(), record.seed)?
+        } else if record
+            .manifest
+            .models
+            .iter()
+            .any(|x| x == pharma::MODEL_TAG)
+        {
+            Self::new_pharma(record.initial.clone(), record.seed)?
         } else if record
             .manifest
             .models
@@ -950,6 +974,11 @@ impl Lab {
                         }
                     }
                     if let Warning::Ferm(e) = w {
+                        for (element, n) in e.atmosphere_exchange() {
+                            *expected.elements_mol.entry(element.clone()).or_default() += n;
+                        }
+                    }
+                    if let Warning::Pharma(e) = w {
                         for (element, n) in e.atmosphere_exchange() {
                             *expected.elements_mol.entry(element.clone()).or_default() += n;
                         }
@@ -2340,6 +2369,21 @@ impl Lab {
             | Operation::StripBeerFerm { .. }
             | Operation::TestFerm { .. }
             | Operation::ObserveFerm { .. } => self.apply_ferm(b, op, r, rng)?,
+            Operation::PourPharma { .. }
+            | Operation::WeighPharma { .. }
+            | Operation::CarboxylatePharma { .. }
+            | Operation::AcidifyPharma { .. }
+            | Operation::RecrystallisePharma { .. }
+            | Operation::DryPharma { .. }
+            | Operation::AcetylateAnilinePharma { .. }
+            | Operation::AcetylateSalicylicPharma { .. }
+            | Operation::DrownPharma { .. }
+            | Operation::EsterifyPharma { .. }
+            | Operation::EtherPharma { .. }
+            | Operation::ChloroformPharma { .. }
+            | Operation::RectifyPharma { .. }
+            | Operation::TestPharma { .. }
+            | Operation::ObservePharma { .. } => self.apply_pharma(b, op, r, rng)?,
             Operation::ConfigureEquilibrium { vessel, settings } => {
                 if !self.brine_mode {
                     return Err(LabError::Invalid(

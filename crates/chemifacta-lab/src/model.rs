@@ -1209,6 +1209,135 @@ pub enum Operation {
     ObserveFerm {
         lot: String,
     },
+    /// FERM2: medicinal-chemicals bench operations.
+    PourPharma {
+        from: String,
+        to: String,
+        mass_kg: f64,
+    },
+    WeighPharma {
+        lot: String,
+    },
+    CarboxylatePharma {
+        phenol: String,
+        phenol_kg: f64,
+        naoh_kg: f64,
+        route: chemifacta_core::pharma::process::Route,
+        temperature_k: f64,
+        pressure_pa: f64,
+        hours: f64,
+        cake_to: String,
+        distillate_to: String,
+    },
+    AcidifyPharma {
+        cake: String,
+        cake_kg: f64,
+        acid: chemifacta_core::pharma::process::Acid,
+        acid_kg: f64,
+        water_kg: f64,
+        temperature_k: f64,
+        crystals_to: String,
+        liquor_to: String,
+    },
+    RecrystallisePharma {
+        crude: String,
+        crude_kg: f64,
+        solvent: chemifacta_core::pharma::process::Solvent,
+        solvent_kg: f64,
+        hot_k: f64,
+        cool_k: f64,
+        hours: f64,
+        crystals_to: String,
+        liquor_to: String,
+        residue_to: Option<String>,
+    },
+    DryPharma {
+        wet: String,
+        temperature_k: f64,
+        hours: f64,
+        dried_to: String,
+        vapour_to: Option<String>,
+    },
+    AcetylateAnilinePharma {
+        aniline: String,
+        aniline_kg: f64,
+        acetic: String,
+        acetic_kg: f64,
+        temperature_k: f64,
+        hours: f64,
+        open: bool,
+        crude_to: String,
+        vapour_to: Option<String>,
+    },
+    AcetylateSalicylicPharma {
+        acid: String,
+        acid_kg: f64,
+        anhydride: String,
+        anhydride_kg: f64,
+        catalyst_kg: f64,
+        iron_vessel: bool,
+        temperature_k: f64,
+        hours: f64,
+        mix_to: String,
+        vapour_to: Option<String>,
+    },
+    DrownPharma {
+        mix: String,
+        mix_kg: f64,
+        water_kg: f64,
+        temperature_k: f64,
+        crystals_to: String,
+        liquor_to: String,
+    },
+    EsterifyPharma {
+        acid: String,
+        acid_kg: f64,
+        methanol: String,
+        methanol_kg: f64,
+        catalyst_kg: f64,
+        temperature_k: f64,
+        hours: f64,
+        mix_to: String,
+    },
+    EtherPharma {
+        alcohol: String,
+        alcohol_kg: f64,
+        acid_kg: f64,
+        temperature_k: f64,
+        hours: f64,
+        crude_to: String,
+        pot_to: String,
+        vapour_to: Option<String>,
+    },
+    ChloroformPharma {
+        substrate: String,
+        substrate_kg: f64,
+        powder: String,
+        powder_kg: f64,
+        water_kg: f64,
+        temperature_k: f64,
+        hours: f64,
+        crude_to: String,
+        residue_to: String,
+        vapour_to: Option<String>,
+    },
+    RectifyPharma {
+        crude: String,
+        crude_kg: f64,
+        low_k: f64,
+        high_k: f64,
+        main_to: String,
+        forerun_to: Option<String>,
+        pot_to: Option<String>,
+        vapour_to: Option<String>,
+    },
+    TestPharma {
+        lot: String,
+        test: chemifacta_core::pharma::view::Test,
+    },
+    ObservePharma {
+        lot: String,
+    },
     /// POLY1d: regenerated-cellulose, pulping & CS2 bench operations.
     PourCellulose {
         from: String,
@@ -2113,6 +2242,8 @@ pub enum ObservationKind {
     Cellulose(crate::cellulose::CelluloseObservation),
     /// FERM1: what a sugar, starch or fermentation trial/look shows (no composition).
     Ferm(crate::fermentation::FermObservation),
+    /// FERM2: what a medicinal-chemicals trial or look shows (no composition).
+    Pharma(crate::pharma::PharmaObservation),
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -2157,6 +2288,8 @@ pub enum Warning {
     Cellulose(Box<crate::cellulose::CelluloseEvaluation>),
     /// FERM1 backend truth (juice, mash, fermentation, vinegar, still); redacted.
     Ferm(Box<crate::fermentation::FermEvaluation>),
+    /// FERM2 backend truth (carboxylation, acetylation, ether, chloroform); redacted.
+    Pharma(Box<crate::pharma::PharmaEvaluation>),
     /// M3c opt-in caloric proxy; physical reaction/solute heat is unevaluated.
     UncalibratedBrineCaloricProxy {
         missing_species: Vec<String>,
