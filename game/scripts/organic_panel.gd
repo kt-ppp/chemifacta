@@ -1116,7 +1116,7 @@ func _render_entry(group: Control, kind: String, data: Dictionary, number: int, 
 			if data.get("gravity") is Dictionary:
 				_line(group, name + "　" + tr("organic_panel.reading.gravity") % [Readings._measure_text(data.gravity, 1.0, 4), _celsius(float(data.get("temperature_c", 15.0)))], "MonoLabel", "%sGravity_%d" % [prefix, number])
 			if data.get("fraction") is Dictionary:
-				_line(group, name + "　" + tr("organic_panel.reading.ethanol") % Readings._measure_text(data.fraction, 100.0, 1), "MonoLabel", "%sEthanol_%d" % [prefix, number])
+				_line(group, name + "　" + Readings._assay_text(tr("organic_panel.reading.ethanol"), data.fraction, 100.0, 1, "%"), "MonoLabel", "%sEthanol_%d" % [prefix, number])
 		"seen":
 			var name := lot_name(str(data.tag), data.get("material"), data.get("number"))
 			if data.get("kind") is Dictionary:

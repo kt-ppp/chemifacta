@@ -22,8 +22,9 @@ fn groups(costs: &BTreeMap<String, f64>) -> Value {
     for (k, v) in costs {
         let head = k.split(':').next().unwrap_or("");
         let i = match (head, k.as_str()) {
+            // TXT5: the smelter's coal is fuel (`raw:coal`), not a raw material.
+            ("fuel" | "power", _) | (_, "power" | "raw:coal") => 1,
             ("raw" | "credit", _) => 0,
-            ("fuel" | "power", _) | (_, "power") => 1,
             ("transport", _) => 2,
             (_, "wages") => 3,
             (_, "upkeep") => 4,
@@ -641,5 +642,23 @@ mod tests {
         if let Ok(path) = std::env::var("MET2S2_VIEWS") {
             std::fs::write(path, serde_json::to_string_pretty(&out).unwrap()).unwrap();
         }
+    }
+
+    /// TXT5: the smelter's coal (`raw:coal`) is fuel; its freight is transport.
+    #[test]
+    fn smelter_coal_is_fuel() {
+        let costs: BTreeMap<String, f64> = [
+            ("raw:ore", 50.0),
+            ("raw:coal", 8.0),
+            ("transport:coal", 2.0),
+            ("power", 1.0),
+        ]
+        .iter()
+        .map(|(k, v)| ((*k).to_owned(), *v))
+        .collect();
+        let g = groups(&costs);
+        assert_eq!(g["raw"], 50.0);
+        assert_eq!(g["fuel"], 9.0);
+        assert_eq!(g["transport"], 2.0);
     }
 }

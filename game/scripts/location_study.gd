@@ -2227,13 +2227,18 @@ func _route_name(item: Dictionary) -> String:
 	if code == "lead_chamber": return tr("RUST_INDUSTRY_ROUTE_LEAD_CHAMBER")
 	return tr("location_study.build_controls.text_2") if code == "leblanc" else tr("location_study.build_controls.text_3")
 
+## TXT5: a candidate's place as 「東 %.2f km・南 %.2f km」 (not its number).
+func _place_text(item: Dictionary) -> String:
+	return tr("location_study.construction_text.coordinates") % [float(item.get("x_m", 0.0)) / 1000.0, float(item.get("z_m", 0.0)) / 1000.0]
+
+
 func _render_comparison() -> void:
 	var before: Dictionary = result.get("before",{}).get("best",{}) if result.get("before",{}).get("best") != null else {}
 	var after: Dictionary = result.get("after",{}).get("best",{}) if result.get("after",{}).get("best") != null else {}
 	if before.is_empty() or after.is_empty():
 		comparison.text = tr("location_study.render_comparison.comparison_text")
 	else:
-		comparison.text = tr("location_study.dyestuff.comparison" if bool(before.get("unit_kg", false)) else "location_study.render_comparison.comparison_text_2") % [before.id,after.id,_route_name(before),_route_name(after),whole_silver(float(before.total_cost_per_t)),whole_silver(float(after.total_cost_per_t)),whole_silver(float(after.total_cost_per_t)-float(before.total_cost_per_t), true)]
+		comparison.text = tr("location_study.dyestuff.comparison" if bool(before.get("unit_kg", false)) else "location_study.render_comparison.comparison_text_2") % [_place_text(before),_place_text(after),_route_name(before),_route_name(after),whole_silver(float(before.total_cost_per_t)),whole_silver(float(after.total_cost_per_t)),whole_silver(float(after.total_cost_per_t)-float(before.total_cost_per_t), true)]
 	explanation.text = str(result.get("explanation",tr("location_study.render_comparison.text")))
 
 func _render_branches() -> void:

@@ -1591,7 +1591,7 @@ static func reading_line(reading: Dictionary, at: String, container: Variant) ->
 	if head.is_empty(): head = id_name(at)
 	var text := ""
 	if DERIVED.has(instrument):
-		text = str(TranslationServer.translate(DERIVED[instrument])) % elec._measure_text(reading, 100.0, int(DERIVED_DECIMALS.get(instrument, 2)))
+		text = elec._assay_text(str(TranslationServer.translate(DERIVED[instrument])), reading, 100.0, int(DERIVED_DECIMALS.get(instrument, 2)), "%")
 	elif (at.begins_with("coal-") or at.begins_with("air-") or at.begins_with("coke-")) and instrument in ["hp-electricity-meter", "hp-steam-meter"]:
 		# HP1f-1.2: the wash pump's and the regenerator's own meters; HP1f-2.2:
 		# the air plant's and the cold box's.
