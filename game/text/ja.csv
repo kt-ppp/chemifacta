@@ -5836,4 +5836,4 @@ location_study.silver_bullion.note,粗鉛は市の鉛の値段で数えていま
 location_study.silver_bullion.not_assayed,粗鉛の含銀量を分析するまで見積もれません。
 location_study.silver_bullion.no_coal,石炭を調べていないため、見積もれません。
 location_study.silver_bullion.break_even,損益分岐の含銀量 %s g/t（これより銀の多い粗鉛なら、銀の精錬で利益が出ます）
-location_study.silver_bullion.assay_used,TODO（使った分析の記録の文）%s %%
+location_study.silver_bullion.assay_used,含銀量は、あなたが灰吹きで分析した粗鉛の記録（銀 %s %%）を使っています。
