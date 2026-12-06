@@ -594,11 +594,28 @@ func dyestuff_mode() -> bool:
 ## MET3S-2: 「銀地金」 stands with the lead works' comparisons (route `silver_bullion`, built as
 ## a `silver_refinery`).
 const SILVER_ROUTE := "silver_bullion"
+## The silver assay the last silver comparison used (the bench's 「銀の割合」 record, or none).
+var silver_assay := {}
 const LEAD_BUTTON_KEYS := {"lead_reverberatory_works": "location_study.build_details.lead_button_reverberatory", "lead_blast_furnace_works": "location_study.build_details.lead_button_blast", "silver_bullion": "location_study.build_details.silver_button"}
 const LEAD_WORKS_ROUTE_KEYS := {"lead_reverberatory_works": "location_study.build_controls.lead_reverberatory", "lead_blast_furnace_works": "location_study.build_controls.lead_blast_furnace", "silver_bullion": "location_study.build_controls.silver_bullion"}
 ## MET3S: the keys the planet's comparison hands over (the notes and the
 ## reasons), as the catalog holds them.
 const LEAD_NOTE_KEYS := ["location_study.lead_reverberatory.note", "location_study.lead_blast_furnace.note", "location_study.lead_blast_furnace.cinder_price_note", "location_study.lead_blast_furnace.cinder_supply_short", "location_study.silver_bullion.note"]
+## The silver comparison's stage carries the assay record it used (shown under the cost).
+func _with_assay(stage: Dictionary, code: String) -> Dictionary:
+	if code == SILVER_ROUTE and bool(silver_assay.get("found", false)): stage["silver_assay"] = silver_assay
+	return stage
+
+
+## MET3S-2.1: the player's latest 灰吹き of their own lead furnace's bullion (the bench's
+## 「銀の割合」 reading), else the test's stand-in; `found` false when there is none.
+func silver_assay_record() -> Dictionary:
+	if RegionWorkspace.silver_assay_g_per_t >= 0.0:
+		return {"found": true, "silver_g_per_t": RegionWorkspace.silver_assay_g_per_t, "percent": RegionWorkspace.silver_assay_g_per_t / 10000.0}
+	var found: Dictionary = NotebookWorkspace.ensure_metallurgy().silver_assay()
+	return found if found.get("found", false) else {"found": false}
+
+
 func lead_works_mode() -> bool:
 	return route != null and LEAD_WORKS_ROUTE_KEYS.has(str(View.value(route)))
 
@@ -1425,7 +1442,8 @@ func _start_iron(started: int) -> void:
 	elif rubber_mode():
 		begun = SandboxWorkspace.session.call("start_compare_rubber_in", RegionWorkspace.session, RegionWorkspace.region)
 	elif lead_works_mode() and str(View.value(route)) == SILVER_ROUTE:
-		begun = SandboxWorkspace.session.call("start_compare_silver_in", RegionWorkspace.session, RegionWorkspace.region, RegionWorkspace.silver_assay_g_per_t)
+		silver_assay = silver_assay_record()
+		begun = SandboxWorkspace.session.call("start_compare_silver_in", RegionWorkspace.session, RegionWorkspace.region, float(silver_assay.silver_g_per_t) if bool(silver_assay.get("found", false)) else -1.0)
 	elif lead_works_mode():
 		begun = SandboxWorkspace.session.call("start_compare_lead_in", RegionWorkspace.session, RegionWorkspace.region, str(View.value(route)))
 	elif copper_works_mode():
@@ -1484,7 +1502,7 @@ func _accept_iron(compared: Dictionary, started: int) -> void:
 	var limits: Variant = compared.get("limits")
 	if limits is Dictionary: iron_limits = limits
 	if not kiln_mode() and not soap_mode() and not fertilizer_mode() and not caustic_mode() and not ammonia_mode() and not nitric_mode() and not petroleum_mode() and not dyestuff_mode() and not rubber_mode() and not lead_works_mode() and not copper_works_mode() and not resin_mode() and not ferm_mode() and not cellulose_mode(): iron_ambient_c = float(compared.get("before", {}).get("blast_c", iron_ambient_c))
-	result = {"ok": true, "map": map_data, "before": iron_stage(compared.get("before", {}), code, unestimated), "after": iron_stage(compared.get("after", {}), code, unestimated), "economics_available": true}
+	result = {"ok": true, "map": map_data, "before": _with_assay(iron_stage(compared.get("before", {}), code, unestimated), code), "after": _with_assay(iron_stage(compared.get("after", {}), code, unestimated), code), "economics_available": true}
 	if stage_key not in ["before", "after"]: stage_key = "after"
 	_sync_iron_blast()
 	_sync_kiln_label()
@@ -1912,6 +1930,10 @@ static func lead_works_design_text(stage: Dictionary, item: Dictionary) -> Strin
 	if LEAD_NOTE_KEYS.has(note): text += "\n" + t.call(note)
 	for key: Variant in design.get("notes", []):
 		if LEAD_NOTE_KEYS.has(str(key)): text += "\n" + t.call(str(key))
+	if bool(stage.get("silver", false)):
+		if design.get("break_even_g_per_t") != null: text += "\n" + str(t.call("location_study.silver_bullion.break_even")) % ("%.0f" % float(design.break_even_g_per_t))
+		var used: Variant = stage.get("silver_assay")
+		if used is Dictionary: text += "\n" + str(t.call("location_study.silver_bullion.assay_used")) % ("%.2f" % float((used as Dictionary).get("percent", 0.0)))
 	return text
 
 

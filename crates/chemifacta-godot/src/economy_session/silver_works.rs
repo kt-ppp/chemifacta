@@ -53,6 +53,7 @@ fn stage_view(c: &SilverComparison) -> Value {
                         "litharge_kg_per_kg": e.litharge_kg_per_t * per_kg,
                         "person_days_per_kg": e.person_days_per_t * per_kg,
                         "steps_run": e.steps_run,
+                        "break_even_g_per_t": e.break_even_g_per_t,
                         "notes": [],
                     });
                     v["transport"] = json!([]);

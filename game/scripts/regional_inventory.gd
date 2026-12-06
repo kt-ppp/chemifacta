@@ -1015,7 +1015,8 @@ func sell_copper_item(item: String, held: float) -> Dictionary:
 func sell_silver_bullion(held: float) -> Dictionary:
 	var sale: Dictionary = SandboxWorkspace.session.call("sell_silver_bullion_in", RegionWorkspace.session, shown_region(), held)
 	if sale.get("ok", false):
-		status.text = tr("regional_inventory.mint_sale.status") % [WorksPanel.item_name("silver_bullion"), quantity(float(sale.mass_kg)), Bar.grouped(str(int(sale.amount)))]
+		var room := float(SandboxWorkspace.session.call("works_in", RegionWorkspace.session, shown_region()).get("silver_mint_room_kg", 0.0))
+		status.text = tr("regional_inventory.mint_sale.status") % [Bar.mass_number(float(sale.mass_kg)), Bar.grouped(str(int(sale.amount))), Bar.mass_number(room)]
 	else:
 		status.text = WorksPanel.error_text(sale)
 	SandboxWorkspace.changed.emit()

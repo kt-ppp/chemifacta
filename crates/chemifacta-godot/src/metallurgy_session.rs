@@ -1509,6 +1509,35 @@ fn assayed_lead_fraction(file: &MetallurgyFile, lot: &str) -> Option<f64> {
         .and_then(|(_, sample, pbso4)| lead_fraction(pbso4.value, sample.value))
 }
 
+/// MET3S-2.1: the latest 灰吹き of a sample of the player's own lead furnace bullion
+/// (`met-lbullion-*`), as the silver of the raw lead: the weighed bead over the weighed sample.
+fn silver_assay_value(file: &MetallurgyFile) -> Value {
+    for s in steps(file).iter().rev() {
+        let Operation::Cupel { charge, dore, .. } = &s.operation else {
+            continue;
+        };
+        let from_bullion =
+            source_of(file, charge).is_some_and(|from| from.starts_with("met-lbullion-"));
+        if !from_bullion {
+            continue;
+        }
+        let bead = steps(file).iter().rev().find_map(|t| match &t.operation {
+            Operation::WeighLot { lot, .. } if lot == dore => {
+                t.result.measurements.first().cloned()
+            }
+            _ => None,
+        });
+        if let (Some(bead), Some(sample)) = (bead, weighing_of(file, charge))
+            && sample.value > 0.0
+            && bead.value.is_finite()
+        {
+            let fraction = bead.value / sample.value;
+            return json!({"found": true, "percent": fraction * 100.0, "silver_g_per_t": fraction * 1.0e6});
+        }
+    }
+    json!({"found": false})
+}
+
 fn reading(m: &Measurement) -> Value {
     json!({"value": m.value, "standard_uncertainty": m.standard_uncertainty,
         "maximum_error": m.maximum_error, "resolution": m.resolution})
@@ -1907,6 +1936,14 @@ fn carbonized_woods(file: &MetallurgyFile) -> std::collections::BTreeSet<String>
 
 #[godot_api]
 impl MetallurgySession {
+    /// MET3S-2.1: the silver of the raw lead the player last cupelled from the bullion of their own
+    /// lead furnace: `found`, `percent` and `silver_g_per_t`, from the bead's weighing over the
+    /// sample's (the player's own readings). The location comparison of silver bullion uses it.
+    #[func]
+    fn silver_assay(&self) -> VarDictionary {
+        dictionary(silver_assay_value(&self.file))
+    }
+
     /// MET1d-3: `carbonized_woods` of this panel's record.
     #[func]
     fn carbonized_samples(&self) -> PackedStringArray {
@@ -2606,6 +2643,28 @@ mod tests {
             again.is_some_and(|r| (30.0..=110.0).contains(&r)),
             "{again:?}"
         );
+        // MET3S-2.1: no 灰吹き of the furnace's bullion yet: no assay; after one, the bead's
+        // weight over the sample's, and a cupelled stock lot is no assay of raw lead.
+        assert_eq!(silver_assay_value(&recovered)["found"], false);
+        let stock = run(
+            &recovered,
+            r#"[{"kind":"sample","from":"silver-bullion-rich","grams":1},
+                {"kind":"cupel","hearth_c":950,"air_percent":120}]"#,
+        )
+        .unwrap();
+        assert_eq!(silver_assay_value(&stock)["found"], false);
+        let cupelled_bullion = run(
+            &recovered,
+            &format!(
+                r#"[{{"kind":"sample","from":"{bullion_id}","grams":1}},
+                    {{"kind":"cupel","hearth_c":950,"air_percent":120}}]"#
+            ),
+        )
+        .unwrap();
+        let assay = silver_assay_value(&cupelled_bullion);
+        assert_eq!(assay["found"], true, "{assay}");
+        let g = assay["silver_g_per_t"].as_f64().unwrap();
+        assert!((0.0..50_000.0).contains(&g), "{g}");
         // Out of range: the roast, the reaction and the data's window.
         let c = refused(
             &file,
