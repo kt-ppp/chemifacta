@@ -430,9 +430,9 @@ fn the_glycerin_market_opens_at_its_price_and_follows_the_soapmakers() {
         (first.demand_kg_per_day - 0.025 * soap_view(&f).baseline_wet_kg_per_day).abs()
             < 1e-9 * first.demand_kg_per_day
     );
-    assert!((first.reference_price_per_kg - 34.4).abs() < 1e-12);
+    assert!((first.reference_price_per_kg - 10.46).abs() < 1e-12);
     assert!(
-        (first.marginal_price_per_kg - 34.4).abs() < 1e-6,
+        (first.marginal_price_per_kg - 10.46).abs() < 1e-6,
         "{first:?}"
     );
     assert!(
@@ -456,7 +456,7 @@ fn the_glycerin_market_opens_at_its_price_and_follows_the_soapmakers() {
     assert!((quote.mass_kg.value - pure).abs() < 1e-12);
     // A hundred days of the city's demand in one lot: well below P0.
     assert!(
-        f64::from(u32::try_from(quote.amount).unwrap()) < 0.5 * 34.4 * pure,
+        f64::from(u32::try_from(quote.amount).unwrap()) < 0.5 * 10.46 * pure,
         "{quote:?}"
     );
     f.economy
@@ -471,7 +471,7 @@ fn the_glycerin_market_opens_at_its_price_and_follows_the_soapmakers() {
         WorksRefusal::NoGlycerin,
     );
     f.audits();
-    assert!(view(&f).marginal_price_per_kg < 34.4);
+    assert!(view(&f).marginal_price_per_kg < 10.46);
     f.days(1);
     assert!(view(&f).incumbent_utilization_previous_day < 0.5);
 
@@ -494,7 +494,7 @@ fn the_glycerin_market_opens_at_its_price_and_follows_the_soapmakers() {
     let dry = view(&f);
     assert!(dry.incumbent_capacity_kg_per_day < 1e-9, "{dry:?}");
     assert!(
-        dry.marginal_price_per_kg > 34.4 && dry.marginal_price_per_kg < 34.4 * 1.32,
+        dry.marginal_price_per_kg > 10.46 && dry.marginal_price_per_kg < 10.46 * 1.32,
         "{dry:?}"
     );
 }

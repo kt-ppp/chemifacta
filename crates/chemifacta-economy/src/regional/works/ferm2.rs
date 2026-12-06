@@ -413,6 +413,7 @@ impl RegionalIndustry {
             own_kg: BTreeMap::new(),
             strength: 0.0,
             beer_ethanol_fraction: 0.0,
+            electric_kwh: 0.0,
             limit,
         };
         Ok(Ok((

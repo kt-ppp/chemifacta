@@ -129,7 +129,7 @@ pub fn instrument_facts(id: &str) -> Option<InstrumentFacts> {
         ammonia_recovery as ammonia, cellulose, chlor_alkali as salt, coal_gas,
         copper_fire as fire, copper_refining as copper, copper_wet as wet, fermentation as ferm,
         fertilizer, food, high_pressure as hp, lead_acid as accumulator, metallurgy, nitric,
-        organic, pharma, photo, preheater, resin, rubber, soap, sulfuric_acid as acid,
+        organic, pharma, photo, preheater, resin, rubber, silicon, soap, sulfuric_acid as acid,
     };
     let mass = || physical("mass", T::Balance);
     let temperature = || physical("temperature", T::Thermometer);
@@ -354,6 +354,11 @@ pub fn instrument_facts(id: &str) -> Option<InstrumentFacts> {
         // passes and returns [simplification: no blank test yet].
         photo::DENSITOMETER => named("optical_density", T::ConcentrationMeter, &[]),
         photo::REFLECTOMETER => named("film_light_fraction", T::ConcentrationMeter, &[]),
+        // ADV1d: the silicon bench's meters [simplification: no blank tests yet].
+        silicon::ENERGY_METER => named("furnace_electricity", T::EnergyMeter, &[]),
+        silicon::GAS_BURETTE => named("hydrogen_volume", T::GasMeter, &[]),
+        silicon::CHLORIDE_TITRATOR => named("chloride_fraction", T::ConcentrationMeter, &[]),
+        silicon::HEAD_THERMOMETER => named("head_temperature", T::Thermometer, &[]),
         // ELEC3b: the refining bench's analyses are read as calibrated
         // concentration instruments [simplification: no blank tests yet].
         copper::BATH_COPPER => named("bath_copper_concentration", T::ConcentrationMeter, &[]),

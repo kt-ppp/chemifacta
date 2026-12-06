@@ -285,6 +285,12 @@ fn ware_arg(ware: &GString) -> Result<chemifacta_economy::Ware, MineRefusal> {
         "lead" => Ok(chemifacta_economy::Ware::Lead),
         // MET3b-2.
         "litharge" => Ok(chemifacta_economy::Ware::Litharge),
+        // ADV1e.
+        "accumulator" => Ok(chemifacta_economy::Ware::Accumulator),
+        "photo_paper" => Ok(chemifacta_economy::Ware::PhotoPaper),
+        "silicon_metal" => Ok(chemifacta_economy::Ware::SiliconMetal),
+        "silicon_carbide" => Ok(chemifacta_economy::Ware::SiliconCarbide),
+        "chlorosilane" => Ok(chemifacta_economy::Ware::Chlorosilane),
         // FERM2-4.
         "salicylic_acid" => Ok(chemifacta_economy::Ware::SalicylicAcid),
         "aspirin" => Ok(chemifacta_economy::Ware::Aspirin),
@@ -1463,6 +1469,21 @@ impl EconomySession {
                 // MET3S: the lead market (the warehouse's bullion).
                 ("lead_market", chemifacta_economy::Ware::Lead),
                 ("litharge_market", chemifacta_economy::Ware::Litharge),
+                // ADV1e.
+                ("accumulator_market", chemifacta_economy::Ware::Accumulator),
+                ("photo_paper_market", chemifacta_economy::Ware::PhotoPaper),
+                (
+                    "silicon_metal_market",
+                    chemifacta_economy::Ware::SiliconMetal,
+                ),
+                (
+                    "silicon_carbide_market",
+                    chemifacta_economy::Ware::SiliconCarbide,
+                ),
+                (
+                    "chlorosilane_market",
+                    chemifacta_economy::Ware::Chlorosilane,
+                ),
                 (
                     "refined_copper_market",
                     chemifacta_economy::Ware::RefinedCopper,

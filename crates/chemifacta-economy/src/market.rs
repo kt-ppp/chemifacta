@@ -186,6 +186,17 @@ pub(crate) struct MarketState {
     pub(crate) chloroform: Option<crate::ceramics_market::WareMarkets>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) granulated_sugar: Option<crate::ceramics_market::WareMarkets>,
+    /// ADV1e: the markets of the advanced materials.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) accumulator: Option<crate::ceramics_market::WareMarkets>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) photo_paper: Option<crate::ceramics_market::WareMarkets>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) silicon_metal: Option<crate::ceramics_market::WareMarkets>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) silicon_carbide: Option<crate::ceramics_market::WareMarkets>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) chlorosilane: Option<crate::ceramics_market::WareMarkets>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) crop_supply: Option<crate::crop_supply::CropSupplyMarkets>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -275,6 +286,11 @@ impl MarketState {
             ether: None,
             chloroform: None,
             granulated_sugar: None,
+            accumulator: None,
+            photo_paper: None,
+            silicon_metal: None,
+            silicon_carbide: None,
+            chlorosilane: None,
             crop_supply: None,
             rayon_fiber: None,
             cellophane: None,

@@ -201,10 +201,10 @@ fn the_warehouse_copper_sold_to_the_refiner_leaves_and_is_paid() {
     assert!(held > 0.5, "{held}");
     assert!(left > 0.0 && left < held);
     // The refiner pays for the copper the cake holds less the deduction of 1.3 units, at
-    // 45.33 silver/kg of copper less the toll of 1.83, at the middle of the first
+    // 64.6 silver/kg of copper less the toll of 0.56 (ECON3b), at the middle of the first
     // 0.5 kg (q = 0.25).
     let share = 0.50941;
-    let expected: f64 = (share - 0.013) * (34.0 / 0.75 - 1.83) * (1.0 - 0.5 * 0.25 / 1000.0) * 0.5;
+    let expected: f64 = (share - 0.013) * (48.45 / 0.75 - 0.56) * (1.0 - 0.5 * 0.25 / 1000.0) * 0.5;
     assert_eq!(paid, expected.floor() as u64, "{paid} vs {expected}");
 }
 

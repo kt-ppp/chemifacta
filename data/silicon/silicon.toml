@@ -1,0 +1,221 @@
+# ADV1d: the electric-furnace silicon (Acheson 1893 carbide furnace; carbothermic silicon), its assay with alkali,
+# the chlorosilanes (Wohler and Buff 1857 trichlorosilane; Berzelius 1824 silicon tetrachloride) and their rectification.
+# Everything is provisional unless a comment names a source and says it was read from it (docs/process/ADV1d.md).
+# Nothing is fitted to a historical operation; the specific electricity of the furnace is a result, compared with the
+# modern 11 to 13 kWh/kg [modern value, not an input].
+schema_version = 1
+classification = "provisional"
+
+[validity]
+# Furnace of the bench: charge and settings the model accepts.
+charge_min_kg = 0.5
+charge_max_kg = 40.0
+power_min_w = 5.0e3
+power_max_w = 1.0e5
+run_max_s = 86400.0
+operating_min_k = 1900.0
+operating_max_k = 2300.0
+# Chlorination reactor and trap.
+reactor_min_k = 450.0
+reactor_max_k = 700.0
+reactor_max_s = 36000.0
+trap_min_k = 270.0
+trap_max_k = 300.0
+reagent_min_kg = 0.0005
+# Vapour pressures (from the NBS formation free energies of the liquids and gases) hold between these.
+vapour_min_k = 270.0
+vapour_max_k = 350.0
+# Rectifying column.
+stages_min = 2
+stages_max = 40
+reflux_min = 0.5
+reflux_max = 50.0
+heater_min_w = 20.0
+heater_max_w = 2000.0
+condenser_min_k = 270.0
+condenser_max_k = 300.0
+feed_min_kg = 0.05
+feed_max_kg = 10.0
+max_steps = 4000000
+# Alkali assay.
+assay_min_k = 298.0
+assay_max_k = 372.0
+assay_max_s = 14400.0
+sample_min_kg = 0.0002
+sample_max_kg = 0.02
+
+[furnace]
+# Heat that leaves a hot furnace without reaching the charge, W at the lowest operating temperature, and its rise per kelvin.
+loss_w = 2000.0
+loss_w_per_k = 4.0
+# Heating of the lining and the cold part of the charge, J per kelvin above 298.15 K (a cold start every run).
+lining_j_per_k = 18000.0
+# Where the carbon and the charge leave: the metal is tapped at the highest temperature the USGS rows give (1800 K,
+# liquid silicon); the carbon monoxide and SiO gas leave the top of the charge at this temperature [provisional].
+gas_exit_k = 1000.0
+tap_k = 1800.0
+# Fraction of the silicon converted that leaves as SiO and burns to silica fume: sigma = sio_0 + sio_slope * (T - 1900) / 100.
+sio_loss_at_1900 = 0.05
+sio_loss_per_100k = 0.06
+sio_loss_max = 0.6
+# Silicon carbide against silicon: the carbon ratio R = C/(2 SiO2) from which carbon in excess forms the carbide (stoichiometry),
+# the ratio at which all converted silicon is carbide (3 C per SiO2), and the temperature around which the carbide changes into
+# silicon (2 SiC + SiO2 = 3 Si + 2 CO) with its width. The temperature is the one the literature gives for 1 bar CO [modern
+# value, not checked]; USGS B2131 has no SiC and stops at 1800 K, so no equilibrium is computed here.
+carbide_ratio_start = 1.0
+carbide_ratio_full = 1.5
+carbide_change_k = 2100.0
+carbide_change_width_k = 60.0
+# Graphite electrode wear, kg of carbon per kWh, which reduces silica like the charge's carbon.
+electrode_kg_per_kwh = 0.008
+# Share of the oxide of each impurity that is reduced into the metal (the rest goes to the slag). Iron oxide goes first and entirely.
+reduced_fe2o3 = 1.0
+reduced_al2o3 = 0.12
+reduced_cao = 0.08
+reduced_b2o3 = 0.5
+reduced_p2o5 = 0.8
+
+[nbs]
+# NBS Technical Note 270-3 (Wagman et al. 1968), Table 24 (silicon), Table 28 (boron), Table 19 (phosphorus), read from the page
+# images (printed p.173, 175, 200, 90). kcal/mol and cal/(deg mol) (1 cal = 4.184 J). 298.15 K only.
+cal_j = 4.184
+# SiC, beta (cubic), p.175.
+sic_beta_hf_kcal = -15.6
+sic_beta_gf_kcal = -15.0
+sic_beta_s_cal = 3.97
+sic_beta_cp_cal = 6.42
+# The liquids and gases below are only the numbers the table prints (a missing Cp is left out).
+# SiCl4 liquid, gas (p.173).
+sicl4_liq_hf = -164.2
+sicl4_liq_gf = -148.16
+sicl4_liq_s = 57.3
+sicl4_liq_cp = 34.73
+sicl4_gas_hf = -157.03
+sicl4_gas_gf = -147.47
+sicl4_gas_s = 79.02
+sicl4_gas_cp = 21.57
+# SiHCl3 liquid (no Cp printed), gas (p.173).
+sihcl3_liq_hf = -128.9
+sihcl3_liq_gf = -115.34
+sihcl3_liq_s = 54.4
+sihcl3_gas_hf = -122.6
+sihcl3_gas_gf = -115.2
+sihcl3_gas_s = 74.99
+sihcl3_gas_cp = 18.12
+# BCl3 liquid, gas (p.200).
+bcl3_liq_hf = -102.1
+bcl3_liq_gf = -92.6
+bcl3_liq_s = 49.3
+bcl3_liq_cp = 25.5
+bcl3_gas_hf = -96.50
+bcl3_gas_gf = -92.91
+bcl3_gas_s = 69.31
+bcl3_gas_cp = 14.99
+# PCl3 liquid (no Cp printed), gas (p.90).
+pcl3_liq_hf = -76.4
+pcl3_liq_gf = -65.1
+pcl3_liq_s = 51.9
+pcl3_gas_hf = -68.6
+pcl3_gas_gf = -64.0
+pcl3_gas_s = 74.49
+pcl3_gas_cp = 17.17
+
+[usgs]
+# USGS B2131 printed p.213 (PDF 219), read from the page image: SiO ideal gas, (H_T - H_298)/T in J/(mol K) from 400 K,
+# and the 298.15 K values.
+sio_hf_298_kj = -100.4
+sio_gf_298_kj = -127.3
+sio_s_298 = 211.6
+sio_cp_298 = 29.90
+sio_hot_t = [298.15, 300.0, 400.0, 500.0, 600.0, 700.0, 800.0, 900.0, 1000.0, 1100.0, 1200.0, 1300.0, 1400.0, 1500.0, 1600.0, 1700.0, 1800.0]
+sio_hot_h_over_t = [0.0, 0.18, 7.77, 12.57, 15.96, 18.51, 20.51, 22.13, 23.47, 24.60, 25.56, 26.40, 27.13, 27.77, 28.34, 28.84, 29.30]
+# HCl ideal gas, printed p.251 (PDF text; the 298.15 K row): Cp 29.14, S 186.90 J/(mol K), formation -92.3 kJ/mol.
+hcl_hf_298_kj = -92.3
+hcl_s_298 = 186.90
+hcl_cp_298 = 29.14
+
+[chlorination]
+# Si + ligand: first-order conversion of the silicon powder, k = k0 exp(-Ea/R (1/T - 1/T_ref)), per second at T_ref [provisional].
+rate_hcl_per_s = 1.0e-3
+rate_cl2_per_s = 4.0e-3
+rate_ref_k = 600.0
+activation_j_per_mol = 80000.0
+# Share of the impurity metals that is chlorinated in a run (they are finely spread and react faster than the silicon).
+impurity_share = 1.0
+# Share of the non-volatile chlorides (and dust) the gas carries into the condensate.
+entrained_fraction = 0.002
+# Silicon carbide stays unreacted below this temperature (it chlorinates at red heat and above).
+carbide_inert = true
+
+[assay]
+# Si + 2 OH- + H2O -> SiO3^2- + 2 H2, first order in the silicon left: k = k_ref exp(-Ea/R (1/T - 1/T_ref)) * (c_OH / c_ref).
+rate_per_s = 2.0e-3
+rate_ref_k = 343.15
+activation_j_per_mol = 50000.0
+rate_ref_oh_mol_per_kg = 2.0
+# Excess of OH- over the demand of the sample the lye must have, and the water it must have for the reactions (mol per mol).
+oh_excess = 1.5
+
+[rectify]
+# A bench column: holdup of each stage, mol; holdup of the reflux drum and the minimum in the pot, mol.
+stage_holdup_mol = 0.3
+drum_holdup_mol = 1.0
+pot_minimum_mol = 0.5
+# Share of the heater's power that boils the liquid.
+heater_efficiency = 0.8
+time_step_fraction = 0.3
+max_step_s = 5.0
+# Pressure in the column, Pa (atmospheric).
+pressure_pa = 101325.0
+
+[bench]
+# Stocks: kg and the mass fractions. Ash and impurity oxides are only the ones the model knows (others normalised away).
+quartz_kg = 60.0
+quartz_sio2 = 0.9955
+quartz_al2o3 = 0.0030
+quartz_fe2o3 = 0.0010
+quartz_cao = 0.0004
+quartz_b2o3 = 0.00001
+quartz_p2o5 = 0.00009
+sand_kg = 60.0
+sand_sio2 = 0.9650
+sand_al2o3 = 0.0200
+sand_fe2o3 = 0.0100
+sand_cao = 0.0040
+sand_b2o3 = 0.00002
+sand_p2o5 = 0.00098
+coke_kg = 60.0
+coke_carbon = 0.880
+coke_sio2 = 0.0650
+coke_al2o3 = 0.0360
+coke_fe2o3 = 0.0110
+coke_cao = 0.0070
+coke_b2o3 = 0.00001
+coke_p2o5 = 0.00099
+charcoal_kg = 60.0
+charcoal_carbon = 0.940
+charcoal_sio2 = 0.0100
+charcoal_al2o3 = 0.0020
+charcoal_fe2o3 = 0.0010
+charcoal_cao = 0.0400
+charcoal_b2o3 = 0.00002
+charcoal_p2o5 = 0.00698
+lye_kg = 6.0
+lye_naoh_mol_per_kg_water = 6.0
+hcl_kg = 10.0
+chlorine_kg = 10.0
+furnace_kwh_resolution = 0.1
+furnace_kwh_half_width = 0.2
+gas_resolution = 1.0e-6
+gas_half_width = 5.0e-6
+chloride_resolution = 0.001
+chloride_half_width = 0.002
+head_resolution = 0.1
+head_half_width = 0.2
+
+[timing]
+furnace_overhead_s = 3600.0
+assay_overhead_s = 900.0
+chlorinate_overhead_s = 1800.0
+rectify_overhead_s = 1800.0
+analyse_s = 600.0

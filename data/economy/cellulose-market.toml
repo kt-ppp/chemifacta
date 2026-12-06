@@ -12,7 +12,9 @@ schema_version = 1
 classification = "provisional"
 
 [rayon_fiber]
-reference_price_per_kg = 510.0
+# ECON3b [暫定]: wage parity of 1927 (4.45 dollars a day, the NBER common-labour rate 0.555 dollars an hour x 8,
+# 1 dollar = 22.47 coins): 510 x 22.47 / 164.39. It was 510.0.
+reference_price_per_kg = 69.72
 kg_per_person_year = 0.15
 elasticity = 1.2
 [[rayon_fiber.bands]]

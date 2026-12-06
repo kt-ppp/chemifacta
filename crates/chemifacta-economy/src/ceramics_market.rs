@@ -64,6 +64,12 @@ pub const ACETANILIDE_WARE: &str = "acetanilide";
 pub const ETHER_WARE: &str = "ether";
 pub const CHLOROFORM_WARE: &str = "chloroform";
 pub const GRANULATED_SUGAR_WARE: &str = "granulated_sugar";
+/// ADV1e 「蓄電池」「感光紙」「金属ケイ素」「炭化ケイ素」「クロロシラン」.
+pub const ACCUMULATOR_WARE: &str = "accumulator";
+pub const PHOTO_PAPER_WARE: &str = "photo_paper";
+pub const SILICON_METAL_WARE: &str = "silicon_metal";
+pub const SILICON_CARBIDE_WARE: &str = "silicon_carbide";
+pub const CHLOROSILANE_WARE: &str = "chlorosilane";
 /// POLY1d-2 「再生セルロースの繊維」「セロハン」.
 pub const RAYON_FIBER_WARE: &str = "rayon_fiber";
 pub const CELLOPHANE_WARE: &str = "cellophane";
@@ -128,10 +134,18 @@ pub enum Ware {
     Lead,
     /// MET3b-2: litharge (PbO) by weight, for glass and glazes (the lead's form).
     Litharge,
+    /// ADV1e: the accumulator (by its mass), the photographic paper, the silicon
+    /// metal, the silicon carbide and the chlorosilane, each sold only when it
+    /// meets the buyers' standard.
+    Accumulator,
+    PhotoPaper,
+    SiliconMetal,
+    SiliconCarbide,
+    Chlorosilane,
 }
 
 impl Ware {
-    pub const ALL: [Self; 28] = [
+    pub const ALL: [Self; 33] = [
         Self::Glass,
         Self::Lime,
         Self::BleachingPowder,
@@ -160,6 +174,11 @@ impl Ware {
         Self::Bluestone,
         Self::Lead,
         Self::Litharge,
+        Self::Accumulator,
+        Self::PhotoPaper,
+        Self::SiliconMetal,
+        Self::SiliconCarbide,
+        Self::Chlorosilane,
     ];
     pub fn code(self) -> &'static str {
         match self {
@@ -191,6 +210,11 @@ impl Ware {
             Self::Bluestone => BLUESTONE_WARE,
             Self::Lead => LEAD_WARE,
             Self::Litharge => LITHARGE_WARE,
+            Self::Accumulator => ACCUMULATOR_WARE,
+            Self::PhotoPaper => PHOTO_PAPER_WARE,
+            Self::SiliconMetal => SILICON_METAL_WARE,
+            Self::SiliconCarbide => SILICON_CARBIDE_WARE,
+            Self::Chlorosilane => CHLOROSILANE_WARE,
         }
     }
 }
@@ -435,6 +459,19 @@ struct Ferm2File {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct Adv1File {
+    schema_version: u32,
+    #[allow(dead_code)]
+    classification: String,
+    accumulator: WareSettings,
+    photo_paper: WareSettings,
+    silicon_metal: WareSettings,
+    silicon_carbide: WareSettings,
+    chlorosilane: WareSettings,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct CelluloseFile {
     schema_version: u32,
     #[allow(dead_code)]
@@ -608,6 +645,23 @@ impl WareSettings {
                 require(file.schema_version == 1, "lead market schema")?;
                 file.lead
             }
+            Ware::Accumulator
+            | Ware::PhotoPaper
+            | Ware::SiliconMetal
+            | Ware::SiliconCarbide
+            | Ware::Chlorosilane => {
+                let file: Adv1File =
+                    toml::from_str(include_str!("../../../data/economy/adv1-markets.toml"))
+                        .map_err(invalid)?;
+                require(file.schema_version == 1, "ADV1e market schema")?;
+                match ware {
+                    Ware::Accumulator => file.accumulator,
+                    Ware::PhotoPaper => file.photo_paper,
+                    Ware::SiliconMetal => file.silicon_metal,
+                    Ware::SiliconCarbide => file.silicon_carbide,
+                    _ => file.chlorosilane,
+                }
+            }
             Ware::Litharge => {
                 let file: LithargeFile =
                     toml::from_str(include_str!("../../../data/economy/litharge-market.toml"))
@@ -653,7 +707,12 @@ impl WareSettings {
                 | Ware::RefinedCopper
                 | Ware::Bluestone
                 | Ware::Lead
-                | Ware::Litharge,
+                | Ware::Litharge
+                | Ware::Accumulator
+                | Ware::PhotoPaper
+                | Ware::SiliconMetal
+                | Ware::SiliconCarbide
+                | Ware::Chlorosilane,
                 None,
             ) => true,
             _ => false,
@@ -688,7 +747,12 @@ impl WareSettings {
                 | Ware::RefinedCopper
                 | Ware::Bluestone
                 | Ware::Lead
-                | Ware::Litharge,
+                | Ware::Litharge
+                | Ware::Accumulator
+                | Ware::PhotoPaper
+                | Ware::SiliconMetal
+                | Ware::SiliconCarbide
+                | Ware::Chlorosilane,
                 None,
             ) => true,
             _ => false,
@@ -887,6 +951,11 @@ fn slot(data: &SaveData, ware: Ware) -> Option<&WareMarkets> {
         Ware::Bluestone => m.bluestone.as_ref(),
         Ware::Lead => m.lead.as_ref(),
         Ware::Litharge => m.litharge.as_ref(),
+        Ware::Accumulator => m.accumulator.as_ref(),
+        Ware::PhotoPaper => m.photo_paper.as_ref(),
+        Ware::SiliconMetal => m.silicon_metal.as_ref(),
+        Ware::SiliconCarbide => m.silicon_carbide.as_ref(),
+        Ware::Chlorosilane => m.chlorosilane.as_ref(),
     }
 }
 
@@ -921,6 +990,11 @@ fn slot_mut(data: &mut SaveData, ware: Ware) -> Option<&mut WareMarkets> {
         Ware::Bluestone => m.bluestone.as_mut(),
         Ware::Lead => m.lead.as_mut(),
         Ware::Litharge => m.litharge.as_mut(),
+        Ware::Accumulator => m.accumulator.as_mut(),
+        Ware::PhotoPaper => m.photo_paper.as_mut(),
+        Ware::SiliconMetal => m.silicon_metal.as_mut(),
+        Ware::SiliconCarbide => m.silicon_carbide.as_mut(),
+        Ware::Chlorosilane => m.chlorosilane.as_mut(),
     }
 }
 
@@ -1023,6 +1097,11 @@ pub(crate) fn adopt(
         Ware::Bluestone => state.bluestone = markets,
         Ware::Lead => state.lead = markets,
         Ware::Litharge => state.litharge = markets,
+        Ware::Accumulator => state.accumulator = markets,
+        Ware::PhotoPaper => state.photo_paper = markets,
+        Ware::SiliconMetal => state.silicon_metal = markets,
+        Ware::SiliconCarbide => state.silicon_carbide = markets,
+        Ware::Chlorosilane => state.chlorosilane = markets,
     }
     Ok(())
 }

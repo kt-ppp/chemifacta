@@ -35,7 +35,9 @@ cost_low_ratio = 0.7
 cost_high_ratio = 1.3
 
 [aspirin]
-reference_price_per_kg = 823.0
+# ECON3b [暫定]: wage parity of 1919-20 (a day's wage 3.6 dollars = 100 coins, 1 dollar = 27.78 coins; 3.6 is the NBER common-labour
+# rate of January 1922, 0.45 dollars an hour x 8, used for 1919-21 as no earlier figure was read): 823 x 27.78 / 164.39. It was 823.0.
+reference_price_per_kg = 139.07
 kg_per_person_year = 0.0077
 elasticity = 1.0
 [[aspirin.bands]]
@@ -45,7 +47,8 @@ cost_low_ratio = 0.7
 cost_high_ratio = 1.3
 
 [acetanilide]
-reference_price_per_kg = 174.0
+# ECON3b [暫定]: the same wage parity as aspirin: 174 x 27.78 / 164.39. It was 174.0.
+reference_price_per_kg = 29.4
 kg_per_person_year = 0.004
 elasticity = 1.0
 [[acetanilide.bands]]
@@ -75,7 +78,9 @@ cost_low_ratio = 0.7
 cost_high_ratio = 1.3
 
 [granulated_sugar]
-reference_price_per_kg = 17.5
+# ECON3b: refined from the raw sugar of the base era (Tooke II p.414, Muscovado 1782-94 mean 33.85 silver/kg) by the ratio of 1900
+# (17.48 / 12.46 = 1.403) = 47.49 [推算; the ratio of the 1780s was not read]. It was 17.5 (United States 1900).
+reference_price_per_kg = 47.49
 kg_per_person_year = 25.0
 elasticity = 1.0
 [[granulated_sugar.bands]]

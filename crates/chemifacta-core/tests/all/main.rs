@@ -1,6 +1,8 @@
 mod acid2b_fertilizer;
 mod adv1b_lead_acid;
 mod adv1c_photo;
+mod adv1d_silicon;
+mod adv1e_works;
 mod alkali;
 mod ammonia_recovery;
 mod aqueous_equilibrium;

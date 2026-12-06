@@ -11,7 +11,8 @@ schema_version = 1
 classification = "provisional"
 
 [phenolic_resin]
-reference_price_per_kg = 292.7
+# ECON3b [暫定]: wage parity of 1921 (3.6 dollars a day, 1 dollar = 27.78 coins): 292.7 x 27.78 / 164.39. It was 292.7.
+reference_price_per_kg = 49.46
 kg_per_person_year = 0.055
 elasticity = 1.0
 [[phenolic_resin.bands]]
