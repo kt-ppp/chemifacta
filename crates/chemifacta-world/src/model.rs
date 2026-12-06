@@ -342,6 +342,13 @@ pub enum Mineral {
     /// Chalcopyrite (CuFeS2) copper sulfide ore of the arid plateau, with
     /// pyrite and a trace of silver sulfide (MET2b-2; docs/process/MET2b-2.md).
     Chalcopyrite,
+    /// Uraninite (UO2) of a hydrothermal vein in the carbonate hills, low
+    /// grade (NUC1d; docs/process/NUC1d.md). Its decay products are not part
+    /// of the deposit's mass: they are made when the ore is dug.
+    Uraninite,
+    /// Monazite heavy sand of the coast, a phosphate of the light rare earths
+    /// with thorium as huttonite (NUC1d).
+    Monazite,
 }
 
 impl Mineral {
@@ -359,18 +366,20 @@ impl Mineral {
             Self::Atacamite => Substance::Atacamite,
             Self::Galena => Substance::Galena,
             Self::Chalcopyrite => Substance::Chalcopyrite,
+            Self::Uraninite => Substance::Uraninite,
+            Self::Monazite => Substance::CePO4,
         }
     }
     /// Host lithology checked on generation and load (fictional geology rule).
     pub fn host_geology(self) -> Geology {
         match self {
-            Self::Limestone | Self::Galena => Geology::CarbonateHills,
+            Self::Limestone | Self::Galena | Self::Uraninite => Geology::CarbonateHills,
             Self::Coal | Self::Pyrite => Geology::CoalBearingSediments,
             Self::NativeSulfur | Self::Pumice | Self::Atacamite | Self::Chalcopyrite => {
                 Geology::Volcanic
             }
             Self::Hematite => Geology::Sandstone,
-            Self::Clay | Self::RiverSand | Self::Nitratine => Geology::Alluvium,
+            Self::Clay | Self::RiverSand | Self::Nitratine | Self::Monazite => Geology::Alluvium,
             Self::Borax => Geology::Evaporite,
         }
     }

@@ -16,8 +16,10 @@ mod bench;
 mod dd;
 mod inventory;
 pub mod measure;
+pub mod ore;
 mod propagator;
 pub mod radiation;
+pub mod radiochem;
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, OnceLock};

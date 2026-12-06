@@ -67,11 +67,22 @@ pub enum Substance {
     SilverSulfide,
     /// Chalcopyrite CuFeS2 principal component (MET2b-2, arid plateau).
     Chalcopyrite,
+    /// Uraninite UO2 principal component (NUC1d, carbonate hills).
+    Uraninite,
+    /// Cerium phosphate CePO4, the principal part of the monazite (NUC1d).
+    CePO4,
+    /// Lanthanum phosphate LaPO4, a part of the monazite (NUC1d).
+    LaPO4,
+    /// Neodymium phosphate NdPO4, a part of the monazite (NUC1d).
+    NdPO4,
+    /// Thorium silicate ThSiO4 (huttonite), the thorium of the monazite
+    /// (NUC1d): Th4+ and Si4+ replace a rare earth and phosphorus.
+    ThSiO4,
 }
 
 impl Substance {
     /// Every substance in fixed enum order (conservation audits iterate this).
-    pub const ALL: [Self; 22] = [
+    pub const ALL: [Self; 27] = [
         Self::NaCl,
         Self::MgCl2,
         Self::CaCl2,
@@ -94,6 +105,11 @@ impl Substance {
         Self::Galena,
         Self::SilverSulfide,
         Self::Chalcopyrite,
+        Self::Uraninite,
+        Self::CePO4,
+        Self::LaPO4,
+        Self::NdPO4,
+        Self::ThSiO4,
     ];
     pub fn formula(self) -> &'static str {
         match self {
@@ -119,6 +135,11 @@ impl Substance {
             Self::Galena => "PbS",
             Self::SilverSulfide => "Ag2S",
             Self::Chalcopyrite => "CuFeS2",
+            Self::Uraninite => "UO2",
+            Self::CePO4 => "CePO4",
+            Self::LaPO4 => "LaPO4",
+            Self::NdPO4 => "NdPO4",
+            Self::ThSiO4 => "ThSiO4",
         }
     }
     pub fn is_salt(self) -> bool {

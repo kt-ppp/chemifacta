@@ -88,6 +88,10 @@ pub enum ResourceKind {
     Borax,
     CopperOre,
     LeadOre,
+    /// NUC1d: the uraninite vein of the carbonate hills.
+    UraniumOre,
+    /// NUC1d: the monazite heavy sand of the coast.
+    ThoriumOre,
 }
 
 impl ResourceKind {
@@ -105,6 +109,8 @@ impl ResourceKind {
             Mineral::Borax => Self::Borax,
             Mineral::Atacamite | Mineral::Chalcopyrite => Self::CopperOre,
             Mineral::Galena => Self::LeadOre,
+            Mineral::Uraninite => Self::UraniumOre,
+            Mineral::Monazite => Self::ThoriumOre,
         }
     }
     /// Resource kinds a generation rule produces: its water body (the sea, or
@@ -462,15 +468,28 @@ impl PlanetConfig {
                 // coal-and-iron hills keeps its slot as it was (its region 3
                 // is already generated; only a region opened later has the
                 // galena).
-                let before_later_additions: Vec<_> = resources
-                    .iter()
-                    .copied()
-                    .filter(|r| {
-                        !(slot.kind == RegionKind::CoalIronHills && *r == ResourceKind::LeadOre)
-                    })
-                    .collect();
+                // NUC1d: likewise for the uraninite (hills) and the monazite
+                // (coast), added after it.
+                let without = |extra: &[(RegionKind, ResourceKind)]| -> Vec<ResourceKind> {
+                    resources
+                        .iter()
+                        .copied()
+                        .filter(|r| !extra.iter().any(|(k, x)| *k == slot.kind && x == r))
+                        .collect()
+                };
+                let before_nuc1d = without(&[
+                    (RegionKind::CoalIronHills, ResourceKind::UraniumOre),
+                    (RegionKind::CoastalPort, ResourceKind::ThoriumOre),
+                ]);
+                let before_later_additions = without(&[
+                    (RegionKind::CoalIronHills, ResourceKind::LeadOre),
+                    (RegionKind::CoalIronHills, ResourceKind::UraniumOre),
+                    (RegionKind::CoastalPort, ResourceKind::ThoriumOre),
+                ]);
                 ensure(
-                    resources == slot.resources || before_later_additions == slot.resources,
+                    resources == slot.resources
+                        || before_nuc1d == slot.resources
+                        || before_later_additions == slot.resources,
                     "slot resources differ from the generation rule",
                 )?;
                 config.validate()?;

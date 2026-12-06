@@ -162,6 +162,41 @@ impl NuclideInventory {
         Ok((taken, rest))
     }
 
+    /// The same sample times `factor` (a proportional part): nuclide amounts
+    /// and the decay history are extensive.
+    pub fn scaled(&self, factor: f64) -> Self {
+        let e = &self.emissions;
+        Self {
+            amounts: self
+                .amounts
+                .iter()
+                .map(|(k, v)| (k.clone(), v * factor))
+                .filter(|(_, v)| *v > 0.0)
+                .collect(),
+            emissions: Emissions {
+                alpha: e.alpha * factor,
+                beta_minus: e.beta_minus * factor,
+                electron_capture: e.electron_capture * factor,
+                isomeric_transition: e.isomeric_transition * factor,
+                released_mol_kev: e.released_mol_kev * factor,
+            },
+        }
+    }
+
+    /// The two samples together: amounts and decay histories add.
+    pub fn merged(&self, other: &Self) -> Self {
+        let mut out = self.clone();
+        for (k, v) in &other.amounts {
+            *out.amounts.entry(k.clone()).or_insert(0.0) += v;
+        }
+        out.emissions.alpha += other.emissions.alpha;
+        out.emissions.beta_minus += other.emissions.beta_minus;
+        out.emissions.electron_capture += other.emissions.electron_capture;
+        out.emissions.isomeric_transition += other.emissions.isomeric_transition;
+        out.emissions.released_mol_kev += other.emissions.released_mol_kev;
+        out
+    }
+
     /// Total mol of one element over all its nuclides.
     pub fn element_mol(&self, table: &NuclideTable, symbol: &str) -> f64 {
         let prefix = format!("{symbol}-");

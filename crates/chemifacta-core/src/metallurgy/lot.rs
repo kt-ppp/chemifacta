@@ -269,6 +269,13 @@ pub struct Lot {
     /// lime lot. Omitted when absent, so other lots keep their bytes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lime: Option<crate::lime::LimeState>,
+    /// NUC1d: the nuclides of the lot's radioactive-series elements (U, Th,
+    /// Pa, Ac, Ra, Rn, Po, Bi, Pb, Tl and the helium of the alpha decay).
+    /// The components carry the same elements as chemicals; [`Lot::decay`]
+    /// moves both together. Omitted when absent, so every other lot keeps its
+    /// bytes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nuclides: Option<crate::nuclear::NuclideInventory>,
 }
 
 pub const WATER_RECORD: &str = "species.legacy_001";
@@ -291,6 +298,7 @@ impl Lot {
             ash_analysis: None,
             glass: None,
             lime: None,
+            nuclides: None,
         }
     }
 
@@ -357,6 +365,7 @@ impl Lot {
             ash_analysis: None,
             glass: None,
             lime: None,
+            nuclides: None,
         })
     }
 
@@ -401,6 +410,7 @@ impl Lot {
             ash_analysis: None,
             glass: None,
             lime: None,
+            nuclides: None,
         })
     }
 
@@ -591,6 +601,9 @@ impl Lot {
                 }
             }
         }
+        if let Some(n) = &self.nuclides {
+            out.nuclides = Some(n.scaled(factor));
+        }
         out
     }
 
@@ -601,6 +614,9 @@ impl Lot {
         }
         let taken = self.scaled(fraction);
         let mut rest = self.scaled(1.0);
+        if let Some(n) = &self.nuclides {
+            rest.nuclides = Some(n.scaled(1.0 - fraction));
+        }
         for (r, (c, t)) in rest
             .components
             .iter_mut()
@@ -697,6 +713,10 @@ impl Lot {
                 _ => return Err(Error::Input("component kinds differ")),
             }
         }
+        out.nuclides = match (&self.nuclides, &other.nuclides) {
+            (Some(a), Some(b)) => Some(a.merged(b)),
+            (a, b) => a.clone().or_else(|| b.clone()),
+        };
         if out.coal_analysis != other.coal_analysis {
             out.coal_analysis = None;
         }
@@ -713,6 +733,159 @@ impl Lot {
             out.lime = None;
         }
         Ok(out)
+    }
+
+    /// NUC1d: the lot as an ore of a decay series: its uranium (or thorium)
+    /// gets the natural nuclides, and every product at secular equilibrium
+    /// (a deposit has no age). The products of the other elements are added to
+    /// the components as free elements, so the components carry exactly the
+    /// elements the nuclides do.
+    pub fn with_series_nuclides(
+        mut self,
+        table: &crate::nuclear::NuclideTable,
+        series: crate::nuclear::ore::OreSeries,
+        elements: &ElementTable,
+    ) -> Result<Self, Error> {
+        use crate::nuclear::ore::{OreSeries, equilibrium_inventory};
+        let parent = match series {
+            OreSeries::Uranium => "U",
+            OreSeries::Thorium => "Th",
+        };
+        let have = self
+            .element_mol(elements)?
+            .get(parent)
+            .copied()
+            .unwrap_or(0.0);
+        if have <= 0.0 {
+            return Err(Error::Input("an ore lot without its series' parent element"));
+        }
+        let inv = equilibrium_inventory(table, series, have)
+            .map_err(|e| Error::Data(e.to_string()))?;
+        for symbol in crate::nuclear::ore::SERIES_ELEMENTS {
+            if symbol == parent {
+                continue;
+            }
+            let mol = inv.element_mol(table, symbol);
+            if mol > 0.0 {
+                self.components.push(Component::Chemical {
+                    record: format!("element.{}", symbol.to_lowercase()),
+                    formula: symbol.to_string(),
+                    phase: if matches!(symbol, "Rn" | "He") { "g" } else { "s" }.to_string(),
+                    mol,
+                });
+            }
+        }
+        self.nuclides = Some(inv);
+        Ok(self)
+    }
+
+    /// NUC1d: lets the lot's nuclides decay with a prepared propagator and moves
+    /// the chemical components with them: the elements that lose atoms lose
+    /// them from the chemicals that carry them (in proportion to the atoms),
+    /// the elements that gain atoms (and the helium of the alpha decay) are
+    /// added as free elements. Returns the change of each element, mol (the
+    /// transmutation the caller must put in its element account: decay keeps
+    /// the mass numbers, not the elements). A lot without nuclides does not
+    /// change.
+    pub fn decay(
+        &mut self,
+        table: &crate::nuclear::NuclideTable,
+        propagator: &crate::nuclear::DecayPropagator,
+        elements: &ElementTable,
+    ) -> Result<BTreeMap<String, f64>, Error> {
+        let Some(inv) = self.nuclides.as_ref() else {
+            return Ok(BTreeMap::new());
+        };
+        let nuclear = |e: crate::nuclear::NuclearError| Error::Data(e.to_string());
+        let symbols = crate::nuclear::ore::SERIES_ELEMENTS;
+        let before: Vec<f64> = symbols.iter().map(|s| inv.element_mol(table, s)).collect();
+        let mut next = inv.clone();
+        next.decay_with(table, propagator).map_err(nuclear)?;
+        // Plan the change on a copy so a failure leaves the lot as it was.
+        let mut components = self.components.clone();
+        let mut change = BTreeMap::new();
+        for (symbol, was) in symbols.iter().zip(&before) {
+            let delta = next.element_mol(table, symbol) - was;
+            if delta == 0.0 {
+                continue;
+            }
+            if delta < 0.0 {
+                let mut carriers = Vec::new();
+                let mut total = 0.0;
+                for (i, c) in components.iter().enumerate() {
+                    if let Component::Chemical { formula, mol, .. } = c {
+                        let f = Formula::parse(formula, elements)
+                            .map_err(|e| Error::Data(e.to_string()))?;
+                        let count = f
+                            .composition()
+                            .iter()
+                            .find(|(e, _)| e.as_str() == *symbol)
+                            .map_or(0.0, |(_, a)| f64::from(*a));
+                        if count > 0.0 && *mol > 0.0 {
+                            carriers.push((i, f));
+                            total += count * mol;
+                        }
+                    }
+                }
+                let lost = -delta;
+                if lost > total * (1.0 + 1e-9) + 1e-30 {
+                    return Err(Error::Input("decay of an element the components lack"));
+                }
+                let share = if total > 0.0 { (lost / total).min(1.0) } else { 0.0 };
+                // The atoms of the other elements a chemical leaves behind stay
+                // in the lot as free atoms (decay changes only the series).
+                let mut left_behind: BTreeMap<String, f64> = BTreeMap::new();
+                for (i, f) in carriers {
+                    if let Component::Chemical { mol, .. } = &mut components[i] {
+                        let gone = *mol * share;
+                        for (e, a) in f.composition() {
+                            if !crate::nuclear::ore::SERIES_ELEMENTS.contains(&e.as_str()) {
+                                *left_behind.entry(e.clone()).or_insert(0.0) +=
+                                    f64::from(*a) * gone;
+                            }
+                        }
+                        *mol -= gone;
+                    }
+                }
+                for (e, n) in left_behind {
+                    let record = format!("element.{}", e.to_lowercase());
+                    let slot = components.iter_mut().find(|c| {
+                        matches!(c, Component::Chemical { record: r, formula, phase: p, .. }
+                            if *r == record && *formula == e && p == "s")
+                    });
+                    match slot {
+                        Some(Component::Chemical { mol, .. }) => *mol += n,
+                        _ => components.push(Component::Chemical {
+                            record,
+                            formula: e,
+                            phase: "s".to_string(),
+                            mol: n,
+                        }),
+                    }
+                }
+                change.insert((*symbol).to_string(), -lost.min(total));
+            } else {
+                let record = format!("element.{}", symbol.to_lowercase());
+                let phase = if matches!(*symbol, "Rn" | "He") { "g" } else { "s" };
+                let slot = components.iter_mut().find(|c| {
+                    matches!(c, Component::Chemical { record: r, formula, phase: p, .. }
+                        if *r == record && formula == symbol && p == phase)
+                });
+                match slot {
+                    Some(Component::Chemical { mol, .. }) => *mol += delta,
+                    _ => components.push(Component::Chemical {
+                        record,
+                        formula: (*symbol).to_string(),
+                        phase: phase.to_string(),
+                        mol: delta,
+                    }),
+                }
+                change.insert((*symbol).to_string(), delta);
+            }
+        }
+        self.components = components;
+        self.nuclides = Some(next);
+        Ok(change)
     }
 
     /// Amount of one metallurgy species in the lot (mol).
