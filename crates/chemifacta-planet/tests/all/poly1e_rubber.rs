@@ -121,7 +121,7 @@ fn the_rubber_works_washes_cures_and_sells_with_the_port_rubber() {
     assert!((r.coal_kg - 450.0).abs() < 1e-3, "{}", r.coal_kg);
     assert!((r.water_t - 1.0).abs() < 1e-3, "{}", r.water_t);
     assert!((r.coefficient - 3.03).abs() < 0.01);
-    assert_eq!((r.sulfur_silver, r.materials_silver), (27, 7_800));
+    assert_eq!((r.sulfur_silver, r.materials_silver), (10, 7_800));
     assert!(item_kg(&world, 2, works::RUBBER_GOODS) >= 45.6);
     // Each day's delivery arrives after the works' day.
     assert!((item_kg(&world, 2, works::CRUDE_RUBBER) - (240.0 - 50.0)).abs() < 1e-6);
@@ -187,13 +187,13 @@ fn the_rubber_works_uses_the_warehouse_sulfur_before_the_merchants() {
     step(&mut world, &chains);
     let r = record(&world, 2, plant);
     assert!((r.sulphur_kg - 4.15).abs() < 1e-6);
-    // The merchant sold 1.15 kg at 6.3 (8 silver, rounded up), not 4.15 kg.
-    assert_eq!(r.sulfur_silver, 8);
+    // The merchant sold 1.15 kg at 2.17 (3 silver, rounded up), not 4.15 kg.
+    assert_eq!(r.sulfur_silver, 3);
     assert!(held(&world, 2).abs() < 1e-9, "{}", held(&world, 2));
     audits(&world);
     // The warehouse is empty: the next day pays for all of it.
     step(&mut world, &chains);
-    assert_eq!(record(&world, 2, plant).sulfur_silver, 27);
+    assert_eq!(record(&world, 2, plant).sulfur_silver, 10);
 }
 
 #[test]

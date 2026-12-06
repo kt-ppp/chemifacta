@@ -8,10 +8,11 @@ source = "UK Explosives Act 1875 (38 & 39 Vict. c. 17) & SI 1984/510; American T
 limitations = "Commercial lots only; no manufacture or formulations. Daily accident frequencies are provisional game values not calibrated as real-world risk predictions. Accident spread uses statutory distance bands, not blast physics."
 
 [trade]
-# US 1900 Census wholesale values converted at gold parity ($1 = 164.39 silver):
-# black blasting powder $0.08753/kg -> 14.4 silver/kg; dynamite $0.2118/kg -> 34.8 silver/kg.
-black_powder_silver_per_kg = 14.4
-dynamite_silver_per_kg = 34.8
+# ECON3c: the base era's price by wage parity (data/economy/price-eras.toml, rows black_powder and dynamite) [provisional]:
+# the US 1900 Census wholesale values (black blasting powder $0.08753/kg, dynamite $0.2118/kg) as days of an unskilled wage,
+# 1 dollar = 50 silver (the 1900 values at the gold parity were 14.4 and 34.8).
+black_powder_silver_per_kg = 4.38
+dynamite_silver_per_kg = 10.58
 max_order_grams_per_day = 500_000_000
 
 [magazine]
