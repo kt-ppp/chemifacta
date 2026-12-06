@@ -74,8 +74,8 @@ pub struct SilverWorksValues {
 
 impl SilverWorksValues {
     pub fn bundled() -> Result<Self, Error> {
-        let v: Self = toml::from_str(SOURCE)
-            .map_err(|e| Error::Data(format!("silver works values: {e}")))?;
+        let v: Self =
+            toml::from_str(SOURCE).map_err(|e| Error::Data(format!("silver works values: {e}")))?;
         let b = &v.slime_boil;
         let frac = |x: f64| x.is_finite() && (0.0..=1.0).contains(&x);
         if v.schema_version != 1
@@ -198,7 +198,9 @@ pub fn boil_slime(
     elements: &ElementTable,
 ) -> Result<SlimeBoil, Error> {
     if !(acid_mol.is_finite() && acid_mol >= 0.0 && water_mol.is_finite() && water_mol >= 0.0) {
-        return Err(Error::Input("the acid and the water of a boil are nonnegative"));
+        return Err(Error::Input(
+            "the acid and the water of a boil are nonnegative",
+        ));
     }
     let mut s = by_formula(slime, elements)?;
     for key in s.keys() {
@@ -231,7 +233,9 @@ pub fn boil_slime(
     let water = water_mol + cu2plus - 3.0 * d_as2o3;
     let h3aso3 = 2.0 * d_as2o3;
     if water < -1e-12 * (1.0 + water_mol) {
-        return Err(Error::Range("the boil has too little water for the arsenic"));
+        return Err(Error::Range(
+            "the boil has too little water for the arsenic",
+        ));
     }
     let water = water.max(0.0);
     // The slime that is left.
@@ -260,12 +264,7 @@ pub fn boil_slime(
         .min(water / 5.0)
         .max(0.0);
     let bluestone = if blue_mol > 0.0 {
-        vec![chem(
-            CHALCANTHITE_RECORD,
-            "CuSO4·5H2O",
-            "s",
-            blue_mol,
-        )]
+        vec![chem(CHALCANTHITE_RECORD, "CuSO4·5H2O", "s", blue_mol)]
     } else {
         Vec::new()
     };
@@ -389,7 +388,11 @@ pub fn cupel_with_slime(
         .filter_map(nonzero)
         .collect();
     // O atoms: Cu -> CuO one, Cu2O -> 2 CuO one.
-    let air_o = bench.atmosphere_exchange_mol.get("O").copied().unwrap_or(0.0)
+    let air_o = bench
+        .atmosphere_exchange_mol
+        .get("O")
+        .copied()
+        .unwrap_or(0.0)
         + get(&s, "Cu")
         + get(&s, "Cu2O");
     let out = SlimeCupel {

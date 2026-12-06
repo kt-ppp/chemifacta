@@ -10,3 +10,15 @@ schema_version = 1
 # 1000 / 0.1392 = 7,183.9 coins [推算: the coin's fineness and weight come from the game's currency,
 # not from a market price].
 silver_grams_per_coin = 0.1392
+
+# MET3b-2 (docs/process/MET3b-2.md section 5.1): the mint buys silver bullion and the gold of a doré.
+[mint]
+# The mint pays the currency's parity (silver_parity_per_kg) times this ratio for fine silver, and
+# the gold mint parity of ELEC2a (copper-trade.toml gold_per_kg_gold) times it for gold
+# [provisional: the coordinator's answer to question 4, parity x 1.0].
+price_ratio = 1.0
+# The most silver a region's mint coins a year, grams per person of the region: McCulloch,
+# Dictionary of Commerce (1835), p.320: the silver coined per year, over the population of Great
+# Britain [推算, docs/process/MET3b-2.md section 5.1]. Silver beyond the day's share (this over the
+# days of the year, times the people) stays in the warehouse: a hard cap, no fall of the price.
+max_grams_per_person_year = 2.16

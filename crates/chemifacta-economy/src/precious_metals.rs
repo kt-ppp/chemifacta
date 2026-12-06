@@ -17,6 +17,9 @@ struct Currency {
 struct File {
     schema_version: u32,
     currency: Currency,
+    /// MET3b-2: the mint's terms, read by `silver_trade`.
+    #[allow(dead_code)]
+    mint: toml::Value,
 }
 
 /// Coins ("銀") one kilogram of fine silver is worth at the currency's parity.

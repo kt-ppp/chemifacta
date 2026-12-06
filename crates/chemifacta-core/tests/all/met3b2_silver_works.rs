@@ -53,8 +53,18 @@ fn slime(kg: f64, e: &ElementTable) -> Lot {
             chem("element.ag", "Ag", "s", part(0.495, "Ag")),
             chem("element.au", "Au", "s", part(0.005, "Au")),
             chem("substance.anglesite", "PbSO4", "s", part(0.10, "PbSO4")),
-            chem("substance.antimony_trioxide", "Sb2O3", "s", part(0.05, "Sb2O3")),
-            chem("substance.arsenic_trioxide", "As2O3", "s", part(0.05, "As2O3")),
+            chem(
+                "substance.antimony_trioxide",
+                "Sb2O3",
+                "s",
+                part(0.05, "Sb2O3"),
+            ),
+            chem(
+                "substance.arsenic_trioxide",
+                "As2O3",
+                "s",
+                part(0.05, "As2O3"),
+            ),
         ],
     )
 }
@@ -95,8 +105,7 @@ fn the_pot_takes_the_wanted_share_of_crystals() {
     .unwrap();
     // The lead that crystallised, before the mother liquor, is the share of the lead after the
     // skimming (the share the step is asked for).
-    let lead_after_skim =
-        (melt_lead(&melt, &e)) * (1.0 - v.pattinson.skim_fraction_per_step);
+    let lead_after_skim = (melt_lead(&melt, &e)) * (1.0 - v.pattinson.skim_fraction_per_step);
     let share = r.crystallised_mol / lead_after_skim;
     assert!((share - 2.0 / 3.0).abs() < 1e-3, "{share}");
     // A richer melt cannot crystallise two thirds without passing the printed limit: the pot is
@@ -162,7 +171,10 @@ fn too_little_acid_dissolves_less_copper_and_still_closes() {
     .unwrap();
     let b_low = boil_slime(&s, 5.0, 500.0 / kg_mol("H2O", &e), &w, &e).unwrap();
     assert!(b_low.copper_dissolved_mol < b_full.copper_dissolved_mol);
-    assert!((b_low.copper_dissolved_mol - 5.0).abs() < 1e-9, "the acid limits the copper");
+    assert!(
+        (b_low.copper_dissolved_mol - 5.0).abs() < 1e-9,
+        "the acid limits the copper"
+    );
     assert!(b_low.acid_left_mol.abs() < 1e-9);
 }
 
@@ -235,7 +247,10 @@ fn the_cupellation_without_slime_is_the_bench_cupellation() {
     };
     let r = cupel_with_slime(&rich, &empty, &s, &v, &e).unwrap();
     let bench = silver::cupel(&rich, &s, &v, &e).unwrap();
-    assert_eq!(r.alloy.components.len(), bench.alloy_lot("").components.len());
+    assert_eq!(
+        r.alloy.components.len(),
+        bench.alloy_lot("").components.len()
+    );
     assert!((r.lead_oxidised_mol - bench.lead_oxidised_mol).abs() < 1e-12);
     assert!(r.dross.components.is_empty() && r.fume.components.is_empty());
 }
