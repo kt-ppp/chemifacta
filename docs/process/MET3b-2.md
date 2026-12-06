@@ -178,5 +178,5 @@
 ## 11. 出典（URL）
 - M：https://archive.org/details/dictionarypracti00mccu（p.319 `page/n348`、p.320 `page/n349`、"Litharge" p.768、"Glass" p.602〜603）
 - U：https://archive.org/details/modernelectrolyt00ulkerich（pp.47〜50、pp.77〜78）
-- H：https://archive.org/details/metallurgylead01hofmgoog（§220 pp.471〜472、§248、§272）
+- H：https://archive.org/details/metallurgylead01hofmgoog（§218、§220 pp.471〜472、§272）
 - B：https://dukesfield.org.uk/transcription/letters-benjamin-johnson-to-cox-payser-co-9-mar-1833 、https://dukesfield.org.uk/transcription/letters-benjamin-johnson-to-grace-yallop-18-jul-1833
