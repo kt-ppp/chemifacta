@@ -1031,6 +1031,9 @@ static func quantity_text(reading: Dictionary) -> String:
 	if str(reading.get("instrument", "")) == "resin-electrometer":
 		var resin: GDScript = load("res://scripts/resin_view.gd")
 		return str(TranslationServer.translate("resin_panel.reading.resistance")) % str(resin._scientific_text(float(reading.get("value", 0))))
+	if str(reading.get("instrument", "")).begins_with("pharma-") or str(reading.get("instrument", "")).begins_with("food-"):
+		var ferm2: GDScript = load("res://scripts/ferm2_view.gd")
+		return str(ferm2.reading_line(reading, ""))
 	if str(reading.get("instrument", "")) in ["ferm-polarimeter", "ferm-balling-scale", "ferm-refractometer", "ferm-ethanol-fraction", "ferm-acetic-fraction", "ferm-reducing-sugar"]:
 		var ferm: GDScript = load("res://scripts/fermentation_panel.gd")
 		return str(ferm.reading_line(reading, ""))
@@ -1325,7 +1328,19 @@ static func operation_text(operation: Variant) -> String:
 		"FermentAceticFerm": return str(TranslationServer.translate("ferm_panel.op.ferment_acetic"))
 		"StripBeerFerm": return str(TranslationServer.translate("ferm_panel.op.send_to_still"))
 		"TestFerm": return str(TranslationServer.translate("ferm_panel.op.tests_heading"))
+	# FERM2-4 「医薬の実験」「食品の実験」.
+	var ferm2_name := ferm2_operation_name(kind)
+	if not ferm2_name.is_empty(): return ferm2_name
 	return str(TranslationServer.translate("research_notebook.operation_text.text_26"))
+
+
+## FERM2-4: the name of a pharmaceutical or food bench operation (`PourPharma`,
+## `DefecateFood`, ...); empty for any other.
+static func ferm2_operation_name(kind: String) -> String:
+	var base := kind.trim_suffix("Pharma").trim_suffix("Food")
+	if base == kind: return ""
+	var keys := {"Pour": "rubber_panel.op.pour", "Weigh": "organic_panel.weigh", "Observe": "ferm2_panel.look", "Test": "ferm2_panel.tests.run", "Carboxylate": "ferm2_panel.op.carboxylate", "Acidify": "ferm2_panel.op.acidify", "Recrystallise": "ferm2_panel.op.recrystallise", "Dry": "ferm2_panel.op.dry", "AcetylateAniline": "ferm2_panel.op.acetanilide", "AcetylateSalicylic": "ferm2_panel.op.aspirin", "Drown": "ferm2_panel.op.drown", "Esterify": "ferm2_panel.op.ester", "Ether": "ferm2_panel.op.ether", "Chloroform": "ferm2_panel.op.chloroform", "Rectify": "ferm2_panel.op.rectify", "Melt": "ferm2_panel.op.melt", "Defecate": "ferm2_panel.op.defecate", "Carbonate": "ferm2_panel.op.carbonate", "Evaporate": "ferm2_panel.op.evaporate", "FilterChar": "ferm2_panel.op.filter", "SweetenOff": "ferm2_panel.op.sweeten_off", "Revivify": "ferm2_panel.op.revivify", "Crystallise": "ferm2_panel.op.crystallise"}
+	return str(TranslationServer.translate(keys[base])) if keys.has(base) else ""
 
 
 static func _vessel_or_default(data: Dictionary, field: String) -> String:
@@ -1379,6 +1394,10 @@ static func observation_text(kind: Variant, vessel: String = "") -> String:
 		if name == "Petroleum" and kind[name] is Dictionary:
 			var petroleum: GDScript = load("res://scripts/petroleum_lab_panel.gd")
 			return str(petroleum.seen_text(vessel_name(vessel), kind[name].get("codes", [])))
+		# FERM2-4: what is seen at the pharmaceutical and the food bench.
+		if (name == "Pharma" or name == "Food") and kind[name] is Dictionary:
+			var ferm2_screen: GDScript = load("res://scripts/ferm2_view.gd")
+			return str(ferm2_screen.seen_text(vessel_name(vessel), str(kind[name].get("trial", "")), str(kind[name].get("appearance_code", "")), str(kind[name].get("verdict_code", ""))))
 		# FERM1-3: what is seen at the fermentation bench.
 		if name == "Ferm" and kind[name] is Dictionary:
 			var ferm_screen: GDScript = load("res://scripts/fermentation_panel.gd")
@@ -1909,6 +1928,8 @@ static func vessel_name(id: String) -> String:
 	if not petroleum.is_empty(): return petroleum
 	var ferm := ferm_vessel(id)
 	if not ferm.is_empty(): return ferm
+	var ferm2 := ferm2_vessel(id)
+	if not ferm2.is_empty(): return ferm2
 	var dyeing := dye_vessel(id)
 	if not dyeing.is_empty(): return dyeing
 	# CH1c-2: a lead-chamber works' daily readout (「鉛室」).
@@ -1980,6 +2001,13 @@ static func resin_vessel(id: String) -> String:
 static func ferm_vessel(id: String) -> String:
 	if not id.begins_with("ferm-"): return ""
 	var panel: GDScript = load("res://scripts/fermentation_panel.gd")
+	return str(panel.id_name(id))
+
+
+## FERM2-4: a pharmaceutical or food bench container.
+static func ferm2_vessel(id: String) -> String:
+	if not (id.begins_with("pf-") or id.begins_with("pharma-") or id.begins_with("food-")): return ""
+	var panel: GDScript = load("res://scripts/ferm2_view.gd")
 	return str(panel.id_name(id))
 
 
@@ -2372,6 +2400,17 @@ static func instrument_name(id: String) -> String:
 		"resin-tensile-tester": str(TranslationServer.translate("resin_panel.op.strength")),
 		"resin-density-meter": str(TranslationServer.translate("resin_panel.op.strength")),
 		"resin-electrometer": str(TranslationServer.translate("resin_panel.op.insulation")),
+		# FERM2-4: the pharmaceutical and food benches' instruments (the test's name).
+		"pharma-balance": str(TranslationServer.translate("research_notebook.instrument_name.balance")), "food-balance": str(TranslationServer.translate("research_notebook.instrument_name.balance")),
+		"pharma-thermometer": str(TranslationServer.translate("research_notebook.instrument_name.thermometer")), "food-thermometer": str(TranslationServer.translate("research_notebook.instrument_name.thermometer")),
+		"pharma-melting-point-apparatus": str(TranslationServer.translate("ferm2_panel.test.melting_point")), "pharma-hydrometer": str(TranslationServer.translate("ferm2_panel.test.gravity")),
+		"pharma-ash-balance": str(TranslationServer.translate("ferm2_panel.test.ash_residue")), "pharma-burette": str(TranslationServer.translate("ferm2_panel.test.acid_titration")),
+		"food-refractometer": str(TranslationServer.translate("ferm2_panel.test.brix")), "food-polarimeter": str(TranslationServer.translate("ferm2_panel.test.polarisation")),
+		"food-alkalinity-titration": str(TranslationServer.translate("ferm2_panel.test.alkalinity")), "food-reducing-sugar-test": str(TranslationServer.translate("ferm2_panel.test.reducing")),
+		"food-burette": str(TranslationServer.translate("ferm2_panel.test.bicarbonate_titration")), "food-colorimeter": str(TranslationServer.translate("ferm2_panel.test.colour")),
+		"food-ash-balance": str(TranslationServer.translate("ferm2_panel.test.ash")), "food-moisture-balance": str(TranslationServer.translate("ferm2_panel.test.moisture")),
+		"food-char-test": str(TranslationServer.translate("ferm2_panel.test.char_activity")),
+		"pharma-calorimeter": str(TranslationServer.translate("ferm2_panel.reading.heat").split(" ")[0]), "food-calorimeter": str(TranslationServer.translate("ferm2_panel.reading.heat").split(" ")[0]),
 		# FERM1-3: the fermentation bench's instruments and derived values.
 		"ferm-balance": str(TranslationServer.translate("research_notebook.instrument_name.balance")),
 		"ferm-thermometer": str(TranslationServer.translate("research_notebook.instrument_name.thermometer")),

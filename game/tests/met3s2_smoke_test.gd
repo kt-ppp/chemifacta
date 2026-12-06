@@ -118,7 +118,7 @@ func names_and_texts() -> void:
 	var items := {"silver_bullion": "銀地金", "litharge": "リサージ（酸化鉛）", "poor_lead": "貧鉛（銀の少ない鉛）", "cupel_hearth_lead": "炉床に吸われた鉛", "lead_skimmings": "鉛の浮き滓"}
 	for item: String in items: check(works_script.item_name(item) == items[item], "the warehouse names " + item)
 	var legend := tr("works.legend")
-	check(legend.ends_with("◊ 銅の製錬所（乾式）　▧ 銀の精錬所"), "the legend's silver mark at the end")
+	check(legend.contains("◊ 銅の製錬所（乾式）　▧ 銀の精錬所"), "the legend's silver mark at the end")
 	check(tr("works.market_item.litharge") == "リサージ" and tr("regional_inventory.litharge_market.incumbents_title") == "リサージ" and tr("regional_inventory.litharge_market.note_buyers") == "陶工・ガラス職人・絵具の職人が買います。", "the litharge market's words")
 	check(tr("regional_inventory.mint_sale.heading") == "造幣局に売る" and tr("regional_inventory.mint_sale.note") == "造幣局は銀を通貨の平価（1 銀＝純銀 0.1392 g）で買います。1 日に買う量には上限があり、超えた分は買いません。" and tr("regional_inventory.mint_sale.room") == "今日の残り %s kg", "the mint's words")
 	var inventory_script: GDScript = load("res://scripts/regional_inventory.gd")

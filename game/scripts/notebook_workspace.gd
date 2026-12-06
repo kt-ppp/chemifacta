@@ -46,6 +46,9 @@ var nitric: RefCounted
 var petroleum: RefCounted
 ## FERM1-3: the fermentation bench. Saved only once used so older saves keep their bytes.
 var fermentation: RefCounted
+## FERM2-4: the pharmaceutical and the food bench. Saved only once used.
+var pharma: RefCounted
+var food: RefCounted
 var challenge: RefCounted
 var intro_page := 0
 var hints_closed := false
@@ -209,6 +212,19 @@ func ensure_petroleum() -> RefCounted:
 	return petroleum
 
 
+func ensure_pharma_food(mode: String) -> RefCounted:
+	ensure_sessions()
+	if mode == "pharma":
+		if pharma == null:
+			pharma = ClassDB.instantiate("PharmaFoodLabSession")
+			pharma.set_mode("pharma")
+		return pharma
+	if food == null:
+		food = ClassDB.instantiate("PharmaFoodLabSession")
+		food.set_mode("food")
+	return food
+
+
 func ensure_fermentation() -> RefCounted:
 	ensure_sessions()
 	if fermentation == null:
@@ -249,6 +265,8 @@ func start_challenge(seed: int = 12345) -> Dictionary:
 	nitric = null
 	petroleum = null
 	fermentation = null
+	pharma = null
+	food = null
 	record_links = {}
 	active_template = 0
 	active_sample = 0
@@ -285,6 +303,8 @@ func start_free() -> void:
 	nitric = null
 	petroleum = null
 	fermentation = null
+	pharma = null
+	food = null
 	challenge = null
 	record_links = {}
 	active_template = 0
@@ -454,6 +474,12 @@ func save_workspace(path: String = SAVE_PATH) -> Dictionary:
 		if ferm_json.is_empty() or ferm_json.to_utf8_buffer().size() > 8 * 1024 * 1024:
 			return failure(tr("notebook_workspace.save_workspace.error_2"), "notebook_workspace.save_workspace.error_2")
 		fields["fermentation_json"] = ferm_json
+	for pf: Array in [[pharma, "pharma_json"], [food, "food_json"]]:
+		if pf[0] != null and pf[0].get_state().get("bench") != null:
+			var pf_json: String = pf[0].export_json()
+			if pf_json.is_empty() or pf_json.to_utf8_buffer().size() > 8 * 1024 * 1024:
+				return failure(tr("notebook_workspace.save_workspace.error_2"), "notebook_workspace.save_workspace.error_2")
+			fields[pf[1]] = pf_json
 	var payload := JSON.stringify(fields)
 	if payload.to_utf8_buffer().size() > MAX_BYTES:
 		return failure(tr("notebook_workspace.save_workspace.error_2"), "notebook_workspace.save_workspace.error_2")
@@ -684,6 +710,15 @@ func load_workspace(path: String = SAVE_PATH) -> Dictionary:
 		candidate_fermentation = ClassDB.instantiate("FermLabSession")
 		var ferm_restored: Dictionary = candidate_fermentation.restore_json(payload.fermentation_json, candidate_note)
 		if not ferm_restored.get("ok", false): return ferm_restored
+	# FERM2-4: saves from before have no pharmaceutical or food bench.
+	var candidate_pf := {}
+	for key: String in ["pharma", "food"]:
+		if payload.has(key + "_json"):
+			if not payload[key + "_json"] is String: return failure(tr("notebook_workspace.load_workspace.error_16"), "notebook_workspace.load_workspace.error_16")
+			var pf_session: RefCounted = ClassDB.instantiate("PharmaFoodLabSession")
+			var pf_restored: Dictionary = pf_session.restore_json(payload[key + "_json"], candidate_note)
+			if not pf_restored.get("ok", false): return pf_restored
+			candidate_pf[key] = pf_session
 	# RT1b-2: the bench shows a specimen in research custody: mark the
 	# restored session as its mirror again (never live material).
 	var lab_specimen := _read_id(payload.get("lab_specimen", 0))
@@ -719,6 +754,8 @@ func load_workspace(path: String = SAVE_PATH) -> Dictionary:
 	nitric = candidate_nitric
 	petroleum = candidate_petroleum
 	fermentation = candidate_fermentation
+	pharma = candidate_pf.get("pharma")
+	food = candidate_pf.get("food")
 	lab = candidate_lab
 	challenge = candidate_challenge
 	intro_page = saved_intro

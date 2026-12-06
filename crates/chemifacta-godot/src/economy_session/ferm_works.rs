@@ -12,6 +12,7 @@ use chemifacta_core::fermentation::{
     AceticMethod, AceticStrain, Strain,
     works::{DistillBase, DistillSetting, Saccharify, VinegarSetting},
 };
+use chemifacta_core::pharma::works::{PharmaMake, SolventMake};
 use chemifacta_economy::regional::works::{
     ExplosivesSettings, FermRecord, FermState, FermWorksSettings, PreMethod, Works, WorksKind,
     WorksQuote, WorksRefusal, WorksSettings,
@@ -25,6 +26,14 @@ const YEAST_STRAINS: [&str; 3] = ["brewing_1", "brewing_2_cold", "wild_monosacch
 const ACETIC_STRAINS: [&str; 2] = ["slow_cask", "fast_tower"];
 const ACETIC_METHODS: [&str; 2] = ["cask", "tower"];
 const CROPS: [&str; 3] = [CROP_GRAIN, CROP_ROOT, CROP_TUBER];
+/// FERM2-4: what the pharmaceutical works and the solvent works may make.
+const PHARMA_MAKES: [&str; 4] = [
+    "salicylic_kolbe",
+    "salicylic_schmitt",
+    "aspirin",
+    "acetanilide",
+];
+const SOLVENT_MAKES: [&str; 2] = ["ether", "chloroform"];
 
 fn code_refusal(r: WorksRefusal) -> MineRefusal {
     MineRefusal::Code(json!({"code": r.code()}))
@@ -32,7 +41,7 @@ fn code_refusal(r: WorksRefusal) -> MineRefusal {
 
 fn kind_arg(kind: &GString) -> Result<WorksKind, MineRefusal> {
     WorksKind::from_code(&kind.to_string())
-        .filter(|k| k.is_ferm())
+        .filter(|k| k.is_ferm() || k.is_ferm2())
         .ok_or_else(|| code_refusal(WorksRefusal::InvalidFermWorks))
 }
 
@@ -132,6 +141,40 @@ fn acetic_method_from_code(s: &str) -> Result<AceticMethod, MineRefusal> {
     }
 }
 
+fn pharma_make_code(m: PharmaMake) -> &'static str {
+    match m {
+        PharmaMake::SalicylicKolbe => "salicylic_kolbe",
+        PharmaMake::SalicylicSchmitt => "salicylic_schmitt",
+        PharmaMake::Aspirin => "aspirin",
+        PharmaMake::Acetanilide => "acetanilide",
+    }
+}
+
+fn pharma_make_from_code(s: &str) -> Result<PharmaMake, MineRefusal> {
+    match s {
+        "salicylic_kolbe" => Ok(PharmaMake::SalicylicKolbe),
+        "salicylic_schmitt" => Ok(PharmaMake::SalicylicSchmitt),
+        "aspirin" => Ok(PharmaMake::Aspirin),
+        "acetanilide" => Ok(PharmaMake::Acetanilide),
+        _ => Err(code_refusal(WorksRefusal::InvalidFermWorks)),
+    }
+}
+
+fn solvent_make_code(m: SolventMake) -> &'static str {
+    match m {
+        SolventMake::Ether => "ether",
+        SolventMake::Chloroform => "chloroform",
+    }
+}
+
+fn solvent_make_from_code(s: &str) -> Result<SolventMake, MineRefusal> {
+    match s {
+        "ether" => Ok(SolventMake::Ether),
+        "chloroform" => Ok(SolventMake::Chloroform),
+        _ => Err(code_refusal(WorksRefusal::InvalidFermWorks)),
+    }
+}
+
 fn state_arg(
     kind: WorksKind,
     arg1: &GString,
@@ -152,6 +195,9 @@ fn state_arg(
             method: acetic_method_from_code(&a1)?,
             strain: acetic_strain_from_code(&a2)?,
         })),
+        WorksKind::PharmaWorks => Ok(FermState::pharma(pharma_make_from_code(&a1)?)),
+        WorksKind::SolventWorks => Ok(FermState::solvent(solvent_make_from_code(&a1)?)),
+        WorksKind::SugarRefinery => Ok(FermState::refinery()),
         _ => Err(code_refusal(WorksRefusal::InvalidFermWorks)),
     }
 }
@@ -180,6 +226,19 @@ fn state_view(state: &FermState) -> Value {
             "method": acetic_method_code(v.method),
             "strain": acetic_strain_code(v.strain),
         })
+    } else if let Some(make) = state.pharma {
+        json!({"kind": "pharma", "make": pharma_make_code(make)})
+    } else if let Some(make) = state.solvent {
+        json!({
+            "kind": "solvent",
+            "make": solvent_make_code(make),
+            "bund": state.bund,
+            "lightning_conductor": state.lightning_conductor,
+            "bund_silver": bund_silver,
+            "lightning_silver": lightning_silver,
+        })
+    } else if state.refinery {
+        json!({"kind": "refinery"})
     } else {
         Value::Null
     }
@@ -194,7 +253,7 @@ pub(super) fn limits() -> Value {
                 return Value::Null;
             };
             let mut works = serde_json::Map::new();
-            for kind in WorksKind::FERM {
+            for kind in WorksKind::FERM.into_iter().chain(WorksKind::FERM2) {
                 let Some(plant) = settings.plant(kind) else {
                     continue;
                 };
@@ -218,6 +277,8 @@ pub(super) fn limits() -> Value {
                 "acetic_methods": ACETIC_METHODS,
                 "acetic_strains": ACETIC_STRAINS,
                 "crops": CROPS,
+                "pharma_makes": PHARMA_MAKES,
+                "solvent_makes": SOLVENT_MAKES,
                 "bund_silver": safeguards.map_or(0, |s| s.refinery_safeguards.bund_silver),
                 "lightning_silver": safeguards.map_or(0, |s| s.refinery_safeguards.lightning_conductor_silver),
             })
@@ -494,13 +555,15 @@ impl EconomySession {
         let route = route.to_string();
         let job = (|| -> Result<super::background::Job, String> {
             let n = region_number(region)?;
-            if !["ethanol", "acetic"].contains(&route.as_str()) {
+            if !["ethanol", "acetic", "salicylic", "sugar"].contains(&route.as_str()) {
                 return Err(err("ferm route"));
             }
             let planet = self.assembled(&world)?;
             Ok(Box::new(move || {
                 let c = match route.as_str() {
                     "ethanol" => planet.compare_ethanol_sites(n),
+                    "salicylic" => planet.compare_salicylic_sites(n),
+                    "sugar" => planet.compare_sugar_sites(n),
                     _ => planet.compare_vinegar_sites(n),
                 }
                 .map_err(planet_error)?;

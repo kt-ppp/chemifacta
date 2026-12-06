@@ -67,6 +67,9 @@ const WORK_PANELS := {
 	"petroleum": "petroleum_lab.title",
 	# FERM1-3 「発酵と糖の実験」.
 	"fermentation": "ferm_panel.title",
+	# FERM2-4 「医薬の実験」「食品の実験」.
+	"pharma": "ferm2_panel.title.pharma",
+	"food": "ferm2_panel.title.food",
 }
 const WORK_ACTIONS := {
 	"distill": "recovery_panel.ready.button_3",
@@ -307,6 +310,35 @@ const WORK_ACTIONS := {
 	"ferm_pour": "rubber_panel.op.pour",
 	"ferm_weigh": "organic_panel.weigh",
 	"ferm_observe": "dyeing_panel.work.observe",
+	# FERM2-4.
+	"pharma_carboxylate": "ferm2_panel.op.carboxylate",
+	"pharma_acidify": "ferm2_panel.op.acidify",
+	"pharma_recrystallise": "ferm2_panel.op.recrystallise",
+	"pharma_dry": "ferm2_panel.op.dry",
+	"pharma_acetanilide": "ferm2_panel.op.acetanilide",
+	"pharma_aspirin": "ferm2_panel.op.aspirin",
+	"pharma_drown": "ferm2_panel.op.drown",
+	"pharma_ester": "ferm2_panel.op.ester",
+	"pharma_ether": "ferm2_panel.op.ether",
+	"pharma_chloroform": "ferm2_panel.op.chloroform",
+	"pharma_rectify": "ferm2_panel.op.rectify",
+	"pharma_pour": "rubber_panel.op.pour",
+	"pharma_weigh": "organic_panel.weigh",
+	"pharma_observe": "ferm2_panel.look",
+	"pharma_test": "ferm2_panel.tests.run",
+	"food_melt": "ferm2_panel.op.melt",
+	"food_defecate": "ferm2_panel.op.defecate",
+	"food_carbonate": "ferm2_panel.op.carbonate",
+	"food_evaporate": "ferm2_panel.op.evaporate",
+	"food_filter": "ferm2_panel.op.filter",
+	"food_sweeten_off": "ferm2_panel.op.sweeten_off",
+	"food_revivify": "ferm2_panel.op.revivify",
+	"food_crystallise": "ferm2_panel.op.crystallise",
+	"food_dry": "ferm2_panel.op.dry",
+	"food_pour": "rubber_panel.op.pour",
+	"food_weigh": "organic_panel.weigh",
+	"food_observe": "ferm2_panel.look",
+	"food_test": "ferm2_panel.tests.run",
 }
 ## MET1c: the methods of metallurgy records (crates/chemifacta-research/src/saved.rs).
 const METALLURGY_CRUCIBLE := "るつぼ炉（{temperature} ℃、{atmosphere}、{minutes} 分）"
@@ -477,6 +509,11 @@ const RAYON_PREDICTION_GRAVITY := "予測する比重 {value}"
 ## originals (crates/chemifacta-research/src/saved.rs). A gravity record's
 ## original is the organic bench's (ORGANIC_GRAVITY).
 const PETROLEUM_DISTILL := "石油の蒸留"
+const FERM2_PREDICTION_MELTING := "予測する融点 {value} ℃"
+const FERM2_PREDICTION_GRAVITY := "予測する比重 {value}（25 ℃）"
+const FERM2_PREDICTION_BRIX := "予測する Brix {value} 度"
+const FERM2_PREDICTION_POLARISATION := "予測する糖度 {value} °Z"
+const FERM2_TEST := "試験の読み"
 const PETROLEUM_DISTILL_CRACKING := "石油の蒸留（分解）"
 const PETROLEUM_RETORT := "乾留"
 const PETROLEUM_ACID_WASH := "硫酸の洗浄"
@@ -806,6 +843,11 @@ const TEMPLATES := [
 	[RESIN_PREDICTION_TENSILE, "saved_text.resin.prediction_tensile", {}],
 	[RAYON_PREDICTION_WET, "saved_text.rayon.prediction_wet", {}],
 	[RAYON_PREDICTION_GRAVITY, "saved_text.rayon.prediction_gravity", {}],
+	[FERM2_PREDICTION_MELTING, "saved_text.ferm2.prediction_melting", {}],
+	[FERM2_PREDICTION_GRAVITY, "saved_text.ferm2.prediction_gravity", {}],
+	[FERM2_PREDICTION_BRIX, "saved_text.ferm2.prediction_brix", {}],
+	[FERM2_PREDICTION_POLARISATION, "saved_text.ferm2.prediction_polarisation", {}],
+	[FERM2_TEST, "saved_text.ferm2.test", {}],
 	[PETROLEUM_PREDICTION_FIRE, "saved_text.petroleum.prediction_fire", {}],
 	[PETROLEUM_PREDICTION_GRAVITY, "saved_text.petroleum.prediction_gravity", {}],
 	[FERM_SACCHARIFY, "saved_text.ferm.saccharify", {"method": "ferm_saccharify_method"}],
@@ -929,6 +971,23 @@ static func rayon_prediction_wet(g_per_denier: float) -> String:
 
 static func rayon_prediction_gravity(value: float) -> String:
 	return RAYON_PREDICTION_GRAVITY.format({"value": "%.2f" % value})
+
+
+## FERM2-4: the stored statements of the pharmaceutical and food benches' predictions.
+static func ferm2_prediction_melting(celsius: float) -> String:
+	return FERM2_PREDICTION_MELTING.format({"value": "%.1f" % celsius})
+
+
+static func ferm2_prediction_gravity(value: float) -> String:
+	return FERM2_PREDICTION_GRAVITY.format({"value": "%.3f" % value})
+
+
+static func ferm2_prediction_brix(value: float) -> String:
+	return FERM2_PREDICTION_BRIX.format({"value": "%.1f" % value})
+
+
+static func ferm2_prediction_polarisation(value: float) -> String:
+	return FERM2_PREDICTION_POLARISATION.format({"value": "%.1f" % value})
 
 
 ## PET1c-2: the stored statements of the petroleum bench's predictions.
