@@ -4,6 +4,10 @@ extends Control
 const Graph = preload("res://scripts/notebook_graph.gd")
 const SandboxBar = preload("res://scripts/sandbox_bar.gd")
 const SavedText = preload("res://scripts/saved_text.gd")
+const UncertaintyText = preload("res://scripts/uncertainty_text.gd")
+## TXT5: the units whose reading is an amount that can be absent (a heat, a
+## fraction, a concentration): below twice its uncertainty it shows 「検出されず」.
+const DETECTION_UNITS := ["Joule", "Fraction", "Percent", "KilogramPerCubicMetre", "GramPerKilogramLiquor", "MolPerLitre", "MolPerKilogramWater", "KilogramPerTonne", "MilligramKohPerGram", "KilowattHour", "Coulomb"]
 static var STAGES: Dictionary:
 	get:
 		return {
@@ -1033,7 +1037,14 @@ static func quantity_text(reading: Dictionary) -> String:
 	var unit := str(reading.get("unit", ""))
 	var resolution := float(reading.get("resolution", 0.001))
 	var digits := clampi(int(ceil(-log(maxf(resolution, 0.000001)) / log(10.0))), 0, 6)
-	var measured := "%.*f ± %.*f" % [digits, float(reading.get("value", 0)), mini(digits + 1, 6), float(reading.get("standard_uncertainty", 0))]
+	var value := float(reading.get("value", 0))
+	var uncertainty := float(reading.get("standard_uncertainty", 0))
+	if unit in DETECTION_UNITS and UncertaintyText.is_below(value, uncertainty):
+		return UncertaintyText.not_detected(uncertainty, str(UNITS.get(unit, unit)))
+	if unit == "Kelvin":
+		# TXT4: temperatures are shown in ℃ (an offset; the uncertainty is the same).
+		return "%.*f ± %.*f ℃" % [digits, value - 273.15, mini(digits + 1, 6), uncertainty]
+	var measured := "%.*f ± %.*f" % [digits, value, mini(digits + 1, 6), uncertainty]
 	return "pH " + measured if unit == "Ph" else measured + " " + str(UNITS.get(unit, unit))
 
 

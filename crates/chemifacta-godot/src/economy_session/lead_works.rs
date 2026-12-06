@@ -4,6 +4,27 @@
 use super::*;
 use chemifacta_planet::{LeadComparison, LeadIronFlux, LeadWorks, RegionNumber};
 
+/// TXT5: a cost group of a lead estimate. The coal a reverberatory works
+/// burns and the coke a blast furnace charges (`raw:coal`, `raw:coke`) are
+/// fuel, not raw material, and the power is counted with the fuel, so the
+/// groups add up to the total.
+fn group(costs: &std::collections::BTreeMap<String, f64>, prefix: &str) -> f64 {
+    let is_fuel = |k: &str| {
+        matches!(k.split(':').next(), Some("fuel" | "power")) || k == "raw:coal" || k == "raw:coke"
+    };
+    costs
+        .iter()
+        .filter(|(k, _)| {
+            if prefix == "fuel" {
+                is_fuel(k)
+            } else {
+                k.split(':').next() == Some(prefix) && !is_fuel(k)
+            }
+        })
+        .map(|(_, v)| *v)
+        .sum()
+}
+
 fn stage_view(c: &LeadComparison) -> Value {
     let sites: Vec<Value> = c
         .sites
@@ -17,13 +38,6 @@ fn stage_view(c: &LeadComparison) -> Value {
                 "reason": s.reason,
             }),
             Some(e) => {
-                let group = |prefix: &str| -> f64 {
-                    e.costs
-                        .iter()
-                        .filter(|(k, _)| k.split(':').next() == Some(prefix))
-                        .map(|(_, v)| *v)
-                        .sum()
-                };
                 let (flux, cinder_at) = match e.iron_flux {
                     LeadIronFlux::IronOre => ("iron_ore", None),
                     LeadIronFlux::Cinder { position, .. } => {
@@ -38,13 +52,13 @@ fn stage_view(c: &LeadComparison) -> Value {
                     "total_cost_per_t": e.total_cost_per_t,
                     "costs": e.costs,
                     "iron_groups": {
-                        "raw": group("raw"),
-                        "fuel": group("fuel"),
+                        "raw": group(&e.costs, "raw"),
+                        "fuel": group(&e.costs, "fuel"),
                         "waste": 0.0,
-                        "transport": group("transport"),
-                        "wages": group("wages"),
-                        "upkeep": group("upkeep"),
-                        "capital": group("capital"),
+                        "transport": group(&e.costs, "transport"),
+                        "wages": group(&e.costs, "wages"),
+                        "upkeep": group(&e.costs, "upkeep"),
+                        "capital": group(&e.costs, "capital"),
                     },
                     "lead": {
                         "ore_kg_per_t": e.ore_kg_per_t,
@@ -109,5 +123,51 @@ impl EconomySession {
             Ok(work) => dictionary(json!({"ok": true, "ticket": self.quotes.insert(work)})),
             Err(e) => response(Err(e)),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::group;
+    use std::collections::BTreeMap;
+
+    fn costs(items: &[(&str, f64)]) -> BTreeMap<String, f64> {
+        items.iter().map(|(k, v)| ((*k).to_owned(), *v)).collect()
+    }
+
+    /// TXT5: the reverberatory works' coal is fuel (it showed 「燃料 0」), the
+    /// coal's freight stays transport, and the groups add up to the total.
+    #[test]
+    fn reverberatory_coal_is_fuel() {
+        let c = costs(&[
+            ("raw:ore", 100.0),
+            ("transport:ore", 10.0),
+            ("raw:coal", 40.0),
+            ("transport:coal", 5.0),
+            ("wages", 3.0),
+            ("upkeep", 2.0),
+            ("capital", 1.0),
+            ("power", 0.5),
+        ]);
+        assert_eq!(group(&c, "fuel"), 40.5);
+        assert_eq!(group(&c, "raw"), 100.0);
+        assert_eq!(group(&c, "transport"), 15.0);
+        let sum: f64 = ["raw", "fuel", "transport", "wages", "upkeep", "capital"]
+            .iter()
+            .map(|p| group(&c, p))
+            .sum();
+        assert_eq!(sum, c.values().sum::<f64>());
+    }
+
+    /// The blast furnace's coke is its fuel too (as the iron works' `fuel:coke`).
+    #[test]
+    fn blast_furnace_coke_is_fuel() {
+        let c = costs(&[
+            ("raw:iron_ore", 7.0),
+            ("raw:limestone", 3.0),
+            ("raw:coke", 20.0),
+        ]);
+        assert_eq!(group(&c, "fuel"), 20.0);
+        assert_eq!(group(&c, "raw"), 10.0);
     }
 }

@@ -237,6 +237,20 @@ static func _measure_text(reading: Variant, scale: float = 1.0, min_dec: int = 2
 	return "%.*f ± %s" % [dec, val, UncertaintyText.number(unc, mini(dec, 4))]
 
 
+## TXT5: an analysis line from its template (「ニッケル %s %%」): the number, or
+## 「<name> 検出されず（<limit> <unit> 未満）」 when the reading does not reach
+## twice its uncertainty. Display only.
+static func _assay_text(template: String, reading: Variant, scale: float, min_dec: int, unit: String) -> String:
+	if reading is Dictionary:
+		var value := float(reading.get("value", 0.0)) * scale
+		var unc := float(reading.get("standard_uncertainty", 0.0)) * scale
+		if UncertaintyText.is_below(value, unc):
+			var cut := template.find("%s")
+			var head := template.substr(0, cut) if cut >= 0 else ""
+			return head + UncertaintyText.not_detected(unc, unit)
+	return template % _measure_text(reading, scale, min_dec)
+
+
 static func _temp_text(reading: Variant) -> String:
 	if not reading is Dictionary: return "—"
 	var res := float(reading.get("resolution", 0.1))

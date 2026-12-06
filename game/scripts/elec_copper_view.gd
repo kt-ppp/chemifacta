@@ -500,11 +500,6 @@ func _line(group: Control, text: String, variation: String, node_name: String) -
 	group.add_child(label)
 
 
-func _reading_value(instrument: String, reading: Dictionary) -> String:
-	if is_liquid_reading(instrument): return panel._measure_text(reading, 1.0, 2)
-	return panel._measure_text(reading, 100.0, 3)
-
-
 func _assay_lines(group: Control, assay: Dictionary, prefix: String, index: int) -> void:
 	var by_instrument := {}
 	for item: Dictionary in assay.get("readings", []):
@@ -518,12 +513,17 @@ func _assay_lines(group: Control, assay: Dictionary, prefix: String, index: int)
 	else: order = REFINING_SOLID_ORDER
 	for instrument: String in order:
 		if not by_instrument.has(instrument): continue
-		var shown := _reading_value(instrument, by_instrument[instrument])
+		var reading: Dictionary = by_instrument[instrument]
+		var liquid := is_liquid_reading(instrument)
+		var scale := 1.0 if liquid else 100.0
+		var places := 2 if liquid else 3
+		var unit := "g/L" if liquid else "%"
 		var text: String
-		if WET_LIQUOR_KEYS.has(instrument): text = _t(str(WET_LIQUOR_KEYS[instrument])) % shown
-		elif WET_SOLID_KEYS.has(instrument): text = _t(str(WET_SOLID_KEYS[instrument])) % shown
-		elif bench == "fire": text = _t(str(FIRE_KEYS[str(READING_WORDS[instrument])])) % shown
-		else: text = reading_name(instrument) + " " + shown + (" g/L" if is_liquid_reading(instrument) else " %")
+		# TXT5: a reading below twice its uncertainty is 「検出されず」, not a number.
+		if WET_LIQUOR_KEYS.has(instrument): text = panel._assay_text(_t(str(WET_LIQUOR_KEYS[instrument])), reading, scale, places, unit)
+		elif WET_SOLID_KEYS.has(instrument): text = panel._assay_text(_t(str(WET_SOLID_KEYS[instrument])), reading, scale, places, unit)
+		elif bench == "fire": text = panel._assay_text(_t(str(FIRE_KEYS[str(READING_WORDS[instrument])])), reading, scale, places, unit)
+		else: text = panel._assay_text(reading_name(instrument) + " %s " + unit, reading, scale, places, unit)
 		_line(group, text, "MonoLabel", "%sCopperAssay_%d_%s" % [prefix, index, instrument])
 
 

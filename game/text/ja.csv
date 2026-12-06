@@ -666,7 +666,7 @@ location_study.render_stage.recovery_estimate,アンモニアの回収率（あ�
 location_study.render_stage.brine_analysis_note,鹹水の組成は、第 %d 日の分析の値で計算しています。
 location_study.render_stage.legend_unestimated,？：回収率・石灰石の量・鹹水の組成のどれかをまだ測っていないため、見積もれない
 location_study.render_comparison.comparison_text,研究前後の最適地：算出できません
-location_study.render_comparison.comparison_text_2,"研究前 #%d → 研究後 #%d
+location_study.render_comparison.comparison_text_2,"研究前 %s → 研究後 %s
 %s → %s
 %s → %s 銀/t（差 %s）"
 location_study.render_comparison.text,調べたの供給点が足りません。
@@ -4017,7 +4017,7 @@ location_study.dyestuff.flow,"%s  %s kg/kg
   %.2f km・%s 銀/kg"
 location_study.dyestuff.legend,"低費用 ◀ 青緑 — 桃 ▶ 高費用 ／ %s〜%s 銀/kg
 黄枠＝最安 ／ 白枠＝選択中 ／ ×＝経路か供給が足りない ／ 数値をクリックで内訳を表示"
-location_study.dyestuff.comparison,"研究前 #%d → 研究後 #%d
+location_study.dyestuff.comparison,"研究前 %s → 研究後 %s
 %s → %s
 %s → %s 銀/kg（差 %s）"
 polymer_panel.title,高分子の実験
@@ -5837,3 +5837,4 @@ location_study.silver_bullion.not_assayed,粗鉛の含銀量を分析するま�
 location_study.silver_bullion.no_coal,石炭を調べていないため、見積もれません。
 location_study.silver_bullion.break_even,損益分岐の含銀量 %s g/t（これより銀の多い粗鉛なら、銀の精錬で利益が出ます）
 location_study.silver_bullion.assay_used,含銀量は、あなたが灰吹きで分析した粗鉛の記録（銀 %s %%）を使っています。
+uncertainty_text.not_detected,検出されず（%s 未満）
