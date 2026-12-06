@@ -384,7 +384,8 @@ const ELEC_PREDICTION_EMF := "予測する起電力 {value} V"
 ## the name of such a reading as evidence.
 const ELEC_PREDICTION_LIQUOR := "予測する分析の値 {value} g/L"
 const ELEC_PREDICTION_PERCENT := "予測する分析の値 {value}%"
-const ELEC_COPPER_ASSAY := "銅の実験の分析の読み"
+const ELEC_PREDICTION_GRAMS := "予測する分析の値 {value} g"
+const ELEC_COPPER_ASSAY := "銅の実験の分析"
 const ELEC_SOURCES := {"battery": "elec_panel.tab.battery", "supply": "elec_panel.source.supply"}
 ## ORG1e: the organic panel's record methods, rationale and prediction
 ## originals (crates/chemifacta-research/src/saved.rs).
@@ -779,6 +780,7 @@ const TEMPLATES := [
 	[ELEC_PREDICTION_EMF, "saved_text.elec.prediction_emf", {}],
 	[ELEC_PREDICTION_LIQUOR, "saved_text.elec.prediction_liquor", {}],
 	[ELEC_PREDICTION_PERCENT, "saved_text.elec.prediction_percent", {}],
+	[ELEC_PREDICTION_GRAMS, "saved_text.elec.prediction_grams", {}],
 	[ORGANIC_TAR, "saved_text.organic.tar", {"still": "organic_still"}],
 	[ORGANIC_PREDICTION_STAGES, "saved_text.organic.prediction_stages", {}],
 	[DYEING_DYE, "saved_text.dyeing.dye", {"fibre": "dye_fibre", "mordant": "dye_mordant", "dyestuff": "dye_stuff"}],
@@ -885,6 +887,11 @@ static func elec_prediction_liquor(grams_per_litre: float) -> String:
 
 static func elec_prediction_percent(percent: float) -> String:
 	return ELEC_PREDICTION_PERCENT.format({"value": "%.3f" % percent})
+
+
+## MET2S-1.1: the stored statement of an electrode's mass-change prediction (g).
+static func elec_prediction_grams(grams: float) -> String:
+	return ELEC_PREDICTION_GRAMS.format({"value": "%.3f" % grams})
 
 
 ## ORG1e: the stored statement of a theoretical-stage prediction.

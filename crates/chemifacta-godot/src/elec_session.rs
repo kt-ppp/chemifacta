@@ -656,6 +656,9 @@ fn run_step(file: &mut ElecFile, live_lab: &mut Option<Lab>, step: &Step) -> Res
                     },
                 )?;
             }
+            if cell.contains("-refcell-") {
+                copper::record_refining_readings(file, live_lab)?;
+            }
             return Ok(());
         }
         Step::MeasureGas => {

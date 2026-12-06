@@ -1146,6 +1146,8 @@ static func operation_text(operation: Variant) -> String:
 		"ElectrolyzeWithBattery": return str(TranslationServer.translate("elec_panel.electrolyze_battery"))
 		"ElectrolyzeWithPowerSupply": return str(TranslationServer.translate("elec_panel.electrolyze_supply"))
 		"WeighElectroElectrode": return str(TranslationServer.translate("elec_panel.weigh_electrodes"))
+		"CalculateElectrodeMassChange": return str(TranslationServer.translate("elec_panel.weigh_electrodes"))
+		"CalculateCurrentEfficiency": return str(TranslationServer.translate("elec_panel.copper.word.efficiency"))
 		"MeasureElectroGasVolume": return str(TranslationServer.translate("elec_panel.measure_gas"))
 		"DisassembleElectroCell":
 			# MET2S-1: the refining cell is taken apart with its own button's words.
@@ -2337,6 +2339,8 @@ static func instrument_name(id: String) -> String:
 		"cr-solid-gold": str(TranslationServer.translate("elec_panel.copper.word.gold")), "cr-solid-arsenic": str(TranslationServer.translate("elec_panel.copper.word.arsenic")),
 		"cr-solid-antimony": str(TranslationServer.translate("elec_panel.copper.word.antimony")), "cr-solid-nickel": str(TranslationServer.translate("elec_panel.copper.word.nickel")),
 		"cr-solid-iron": str(TranslationServer.translate("elec_panel.copper.word.iron")), "cr-solid-lead": str(TranslationServer.translate("elec_panel.copper.word.lead")),
+		"cr-anode-loss": str(TranslationServer.translate("elec_panel.copper.word.anode_loss")), "cr-cathode-gain": str(TranslationServer.translate("elec_panel.copper.word.cathode_gain")),
+		"cr-current-efficiency": str(TranslationServer.translate("elec_panel.copper.word.efficiency")),
 		"organic-hydrometer": str(TranslationServer.translate("saved_text.organic.gravity")),
 		"organic-ethanol-fraction": str(TranslationServer.translate("saved_text.organic.gravity")),
 		"organic-still-stages": str(TranslationServer.translate("saved_text.organic.stages")),

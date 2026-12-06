@@ -99,4 +99,64 @@ mod tests {
                 .any(|m| m == MODEL_TAG)
         );
     }
+
+    /// MET2S-1.1: the refining run's worked readings come from the player's
+    /// weighings (Faraday's law for the efficiency), with the balance's
+    /// uncertainty, and only on a bench with the refining cell.
+    #[test]
+    fn the_refining_readings_are_worked_from_the_weighings() {
+        use chemifacta_core::electro::FARADAY_C_PER_MOL;
+        let mut lab = panel_lab(5).unwrap();
+        let loss = lab
+            .execute(Operation::CalculateElectrodeMassChange {
+                balance: electro::BALANCE.into(),
+                side: electro::ElectrodeSide::Anode,
+                before_kg: 0.2,
+                after_kg: 0.19,
+            })
+            .unwrap();
+        let m = &loss.measurements[0];
+        assert_eq!(m.instrument, copper_refining::ANODE_LOSS);
+        assert!((m.value - 0.01).abs() < 1e-12 && m.standard_uncertainty > 0.0);
+        let gain = lab
+            .execute(Operation::CalculateElectrodeMassChange {
+                balance: electro::BALANCE.into(),
+                side: electro::ElectrodeSide::Cathode,
+                before_kg: 0.1,
+                after_kg: 0.11,
+            })
+            .unwrap();
+        assert!((gain.measurements[0].value - 0.01).abs() < 1e-12);
+        // Two faradays deposit one mole of copper (63.5 g): 31.77 g is half.
+        let eff = lab
+            .execute(Operation::CalculateCurrentEfficiency {
+                balance: electro::BALANCE.into(),
+                gain_kg: 0.03177,
+                charge_c: 2.0 * FARADAY_C_PER_MOL,
+            })
+            .unwrap();
+        let e = &eff.measurements[0];
+        assert_eq!(e.instrument, copper_refining::CURRENT_EFFICIENCY);
+        assert!((e.value - 0.5).abs() < 1e-3, "{}", e.value);
+        assert!(
+            lab.execute(Operation::CalculateCurrentEfficiency {
+                balance: electro::BALANCE.into(),
+                gain_kg: 0.01,
+                charge_c: 0.0,
+            })
+            .is_err()
+        );
+        // The plain electricity bench has no refining cell.
+        let mut plain = electro::panel_lab(5).unwrap();
+        assert!(
+            plain
+                .execute(Operation::CalculateElectrodeMassChange {
+                    balance: electro::BALANCE.into(),
+                    side: electro::ElectrodeSide::Anode,
+                    before_kg: 0.2,
+                    after_kg: 0.19,
+                })
+                .is_err()
+        );
+    }
 }

@@ -591,6 +591,9 @@ const PREDICT_SPECS := {
 	"liquor": {"unit": "KilogramPerCubicMetre", "scale": 1.0,
 		"spin": {"min": 0.0, "max": 400.0, "step": 0.01, "suffix": " g/L", "value": 10.0},
 		"tolerance": {"min": 0.01, "max": 200.0, "step": 0.01, "suffix": " g/L", "value": 1.0}},
+	"grams": {"unit": "Kilogram", "scale": 0.001,
+		"spin": {"min": 0.0, "max": 2000.0, "step": 0.001, "suffix": " g", "value": 1.0},
+		"tolerance": {"min": 0.001, "max": 500.0, "step": 0.001, "suffix": " g", "value": 0.05}},
 	"percent": {"unit": "Fraction", "scale": 0.01,
 		"spin": {"min": 0.0, "max": 100.0, "step": 0.001, "suffix": " %", "value": 50.0},
 		"tolerance": {"min": 0.001, "max": 50.0, "step": 0.001, "suffix": " %", "value": 1.0}},
@@ -604,6 +607,7 @@ func _prediction_target() -> String:
 	if found is Dictionary and found.has("Measurement"):
 		var instrument := str(found.Measurement.get("instrument", ""))
 		if CopperView.is_analysis(instrument):
+			if CopperView.is_mass_reading(instrument): return "grams"
 			return "liquor" if CopperView.is_liquid_reading(instrument) else "percent"
 	return "emf"
 
@@ -612,6 +616,7 @@ func _predict_label(v: float) -> String:
 	match _prediction_target():
 		"liquor": return tr("elec_panel.copper.predict_liquor") % Metallurgy._number_text(v)
 		"percent": return tr("elec_panel.copper.predict_percent") % Metallurgy._number_text(v)
+		"grams": return tr("elec_panel.copper.predict_grams") % Metallurgy._number_text(v, 3)
 	return tr("elec_panel.predict_emf") % ("%.2f" % v)
 
 
@@ -619,6 +624,7 @@ func _predict_statement(v: float) -> String:
 	match _prediction_target():
 		"liquor": return SavedText.elec_prediction_liquor(v)
 		"percent": return SavedText.elec_prediction_percent(v)
+		"grams": return SavedText.elec_prediction_grams(v)
 	return SavedText.elec_prediction_emf(v)
 
 
@@ -1059,8 +1065,10 @@ func evidence_source() -> Dictionary:
 						break
 		if not emf_found.is_empty(): return emf_found
 		if not gas_found.is_empty(): return gas_found
-		if not weigh_found.is_empty(): return weigh_found
+		# MET2S-1.1: a run's worked readings (the anode's loss, the cathode's gain,
+		# the current efficiency) are better evidence than its bare weighings.
 		if not assay_found.is_empty(): return assay_found
+		if not weigh_found.is_empty(): return weigh_found
 	return {}
 
 

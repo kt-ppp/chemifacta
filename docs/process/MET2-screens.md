@@ -66,3 +66,25 @@
 - 上の TODO（コーディネーターの文・デザインの決定）。
 - `elec2d` の凡例の期待の直し（地図の凡例。この作業の範囲外）。
 - 硫化銅の産物の分析（実験台での分析は、いまは粗銅を火の精製の台で量れるだけ）。
+
+## 5. MET2S-1.1：仮の文の確定と直し（2026-12-06）
+
+設計（docs/design/met2-copper.md 末尾「MET2S-1.1」）のとおりに直した。
+
+- **仮の文**：2 章の項目 1〜6 の TODO（66 件）をすべて設計の文に置き換えた（`ja.csv`。鍵＝文の一覧のとおり）。`saved_text.elec.copper_assay`＝「銅の実験の分析」（保存の原文の定数も合わせた）。`elec_panel.copper.refine.anode_look`（「陽極」の見出し）は使わなくなったので消した。
+- **陽極の見え方**：模型にない「もろい」「緑の膜」「白い膜」は出さない。陽極の泥は「陽極の表面に黒っぽい泥が付いている」の 1 行（見出しなし）。
+- **計算の操作**：lab に `CalculateElectrodeMassChange`（陽極の減り・陰極の増えを、プレイヤーが量った 2 回の秤量から）と `CalculateCurrentEfficiency`（陰極の増えと流した電気量からファラデーの法則で）を足した（MET3S.1 の鉛・銀の割合と同じ形。秤の不確かさを付ける。電流計の誤差は持たない［簡略化］）。研究側（`PlayerOperation`・由来の追跡・測定量の表）にも対応した。電解の槽で電極を量ると、走行の前後の秤量がそろっていれば自動でこの計算が記録され、画面の「陽極の減り・陰極の増え・電流効率」はその読みから出す。研究ノートに読みとして残り（名前は「陽極の減り」「陰極の増え」「電流効率」）、事前予測に使える。
+- **予測の欄**：陽極の減り・陰極の増えは g の欄（新規：`elec_panel.copper.predict_grams`・`saved_text.elec.prediction_grams`＝「予測する分析の値 … g」。既存の g/L・% の文と同じ形で作った。**文言の確認をお願いしたい**）、電流効率は % の欄。証拠の選び方は、走行の計算の読みを素の秤量より先にした。
+- **撮影**：`docs/godot/met2s-*.png` を撮り直し、予測の欄の文が見える `met2s-elec-prediction.png` を足した（7 枚）。
+
+### 検証
+| 確認 | 結果 |
+|---|---|
+| Godot `met2s`（撮影つき） | PASS 201 件 |
+| Godot `met3s` / `sandbox-1` / `sandbox-2` / `w3` | PASS 109 / 1030 / 648 / 647 件 |
+| `python3 tools/check-ui-text.py`（check-ui-text） | PASS（5567 キー） |
+| `chemifacta-godot --lib` | 167 件 PASS |
+| `chemifacta-lab --lib copper_panel`（計算の新規試験を含む） | PASS |
+| `chemifacta-research` の `note2c::`・`work::` | 13 件・36 件 PASS |
+| clippy（lab・godot・research と依存、`-D warnings`）・`cargo fmt --all -- --check` | 警告なし・PASS |
+| 古い実験の記録のバイト一致 | 基準（この作業の前の HEAD）の一時 worktree（/dev/shm）で、銅の台と電気の台の記録を書き出し、今の版で `Lab::replay` した記録と同じ操作のやり直しが、どちらも元の JSON とバイト一致。一時の worktree と試験は消した。 |

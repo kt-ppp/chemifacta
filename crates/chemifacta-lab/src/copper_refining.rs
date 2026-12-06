@@ -62,6 +62,13 @@ pub const BATH_NICKEL: &str = "cr-bath-nickel";
 pub const BATH_IRON: &str = "cr-bath-iron";
 pub const BATH_CHLORIDE: &str = "cr-bath-chloride";
 
+/// MET2S-1.1: readings worked from the player's weighings of a refining run:
+/// the anode's loss and the cathode's gain (kg), the cathode current
+/// efficiency (fraction).
+pub const ANODE_LOSS: &str = "cr-anode-loss";
+pub const CATHODE_GAIN: &str = "cr-cathode-gain";
+pub const CURRENT_EFFICIENCY: &str = "cr-current-efficiency";
+
 /// Solid analyses, mass fractions.
 pub const SOLID_COPPER: &str = "cr-solid-copper";
 pub const SOLID_SILVER: &str = "cr-solid-silver";
@@ -138,6 +145,8 @@ pub fn operation_seconds(op: &Operation) -> Option<f64> {
         Operation::RunRefiningCell { duration_s, .. } => checked(*duration_s).map(|d| t.heat_s + d),
         Operation::AssayRefiningBath { .. } => Some(t.assay_bath_s),
         Operation::AssayRefiningSolid { .. } => Some(t.assay_solid_s),
+        Operation::CalculateElectrodeMassChange { .. }
+        | Operation::CalculateCurrentEfficiency { .. } => Some(0.0),
         _ => None,
     }
 }
@@ -289,6 +298,90 @@ impl Lab {
                 "use Lab::new_copper_refining for the refining cell".into(),
             ))
         }
+    }
+
+    /// The balance's standard uncertainty and maximum error of one weighing.
+    fn balance_for_calculation(
+        &self,
+        b: &Bench,
+        balance: &str,
+    ) -> Result<(f64, f64, f64, crate::model::Calibration), LabError> {
+        self.copper_refining()?;
+        let i = b
+            .instruments
+            .get(balance)
+            .ok_or_else(|| LabError::MissingEquipment(balance.into()))?;
+        if i.kind != InstrumentKind::Balance {
+            return Err(LabError::Invalid("weighings need a balance".into()));
+        }
+        let u = ((i.random_half_width / 3.0_f64.sqrt()).hypot(i.resolution / 12.0_f64.sqrt()))
+            .hypot(i.systematic_bias);
+        let bound = 2.0 * (i.random_half_width + 0.5 * i.resolution + i.systematic_bias.abs());
+        Ok((u, bound, i.resolution, i.calibration))
+    }
+
+    /// MET2S-1.1: an electrode's mass change over a run from two weighings.
+    pub(crate) fn calculate_electrode_mass_change(
+        &self,
+        b: &Bench,
+        balance: &str,
+        side: crate::electro::ElectrodeSide,
+        before_kg: f64,
+        after_kg: f64,
+    ) -> Result<Measurement, LabError> {
+        let (u, bound, resolution, calibration) = self.balance_for_calculation(b, balance)?;
+        if !(before_kg.is_finite() && before_kg > 0.0 && after_kg.is_finite() && after_kg > 0.0) {
+            return Err(LabError::Invalid("weighings must be positive".into()));
+        }
+        let (value, instrument) = match side {
+            crate::electro::ElectrodeSide::Anode => (before_kg - after_kg, ANODE_LOSS),
+            crate::electro::ElectrodeSide::Cathode => (after_kg - before_kg, CATHODE_GAIN),
+        };
+        Ok(Measurement {
+            vessel: String::new(),
+            instrument: instrument.into(),
+            time_s: b.elapsed_s,
+            value,
+            unit: Unit::Kilogram,
+            resolution,
+            standard_uncertainty: u * 2.0_f64.sqrt(),
+            maximum_error: bound * 2.0,
+            calibration,
+        })
+    }
+
+    /// MET2S-1.1: the cathode current efficiency, the weighed gain over what
+    /// Faraday's law gives for the charge passed [the ammeter's own error is
+    /// not carried: simplification].
+    pub(crate) fn calculate_current_efficiency(
+        &self,
+        b: &Bench,
+        balance: &str,
+        gain_kg: f64,
+        charge_c: f64,
+    ) -> Result<Measurement, LabError> {
+        let (u, bound, resolution, calibration) = self.balance_for_calculation(b, balance)?;
+        if !(gain_kg.is_finite() && charge_c.is_finite() && charge_c > 0.0) {
+            return Err(LabError::Invalid("gain and charge must be given".into()));
+        }
+        let cu = chemifacta_core::metallurgy::lot::species_molar_mass_formula(
+            "Cu",
+            &self.chemistry.elements,
+        )
+        .map_err(|e| LabError::Invalid(e.to_string()))?;
+        let theory_kg = charge_c / (2.0 * chemifacta_core::electro::FARADAY_C_PER_MOL) * cu;
+        let value = gain_kg / theory_kg;
+        Ok(Measurement {
+            vessel: String::new(),
+            instrument: CURRENT_EFFICIENCY.into(),
+            time_s: b.elapsed_s,
+            value,
+            unit: Unit::Fraction,
+            resolution: resolution / theory_kg,
+            standard_uncertainty: u * 2.0_f64.sqrt() / theory_kg,
+            maximum_error: bound * 2.0 / theory_kg,
+            calibration,
+        })
     }
 
     fn report_refining(&self, r: &mut StepResult, e: RefiningEvaluation) {

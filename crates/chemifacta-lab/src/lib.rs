@@ -2164,6 +2164,21 @@ impl Lab {
             Operation::AssayRefiningSolid { lot, sample_kg } => {
                 self.assay_refining_solid_op(b, lot, *sample_kg, r, rng)?
             }
+            Operation::CalculateElectrodeMassChange {
+                balance,
+                side,
+                before_kg,
+                after_kg,
+            } => r.measurements.push(
+                self.calculate_electrode_mass_change(b, balance, *side, *before_kg, *after_kg)?,
+            ),
+            Operation::CalculateCurrentEfficiency {
+                balance,
+                gain_kg,
+                charge_c,
+            } => r
+                .measurements
+                .push(self.calculate_current_efficiency(b, balance, *gain_kg, *charge_c)?),
             Operation::ChargeWetCopperTank {
                 tank,
                 solids,

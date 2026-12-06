@@ -11,7 +11,7 @@
 
 use chemifacta_core::{
     copper_fire::params::params as fire_params,
-    electro::{FARADAY_C_PER_MOL, copper_refining::params::params as refining_params},
+    electro::copper_refining::params::params as refining_params,
 };
 use chemifacta_lab::{
     Lab, LabError, Operation, RecordedStep, Unit, copper_fire as fire, copper_refining as refine,
@@ -33,7 +33,6 @@ const BATH_KG_PER_LITRE: f64 = 1.1;
 const BATH_HCL_KG: f64 = 0.02;
 /// CuSO4·5H2O over Cu, by atomic masses.
 const CHALCANTHITE_PER_COPPER: f64 = 249.685 / 63.546;
-const COPPER_G_PER_MOL: f64 = 63.546;
 
 /// Whether `step` is one of the copper items' (the rest of the panel's steps
 /// are run by the parent module).
@@ -556,20 +555,22 @@ pub(super) fn slice_view(slice: &[RecordedStep]) -> Value {
     })
 }
 
-/// 「陽極の減り」「陰極の増え」「陽極の泥」「電流効率」 worked from the
-/// player's own weighings of the newest refining cell (before and after a run)
-/// and the readings of the run, as the iron fraction is worked from its
-/// weighings. `None` when the weighings are not there.
-pub(super) fn refining_summary(steps: &[RecordedStep]) -> Value {
-    // The cell of the latest run.
-    let Some(run_at) = steps
+/// The player's weighings of the newest refining cell around its latest run:
+/// `(index of the run, cell, side -> (index before, kg before, index after,
+/// kg after))`.
+struct RunWeighings {
+    run_at: usize,
+    cell: String,
+    anode: Option<(usize, f64, usize, f64)>,
+    cathode: Option<(usize, f64, usize, f64)>,
+}
+
+fn run_weighings(steps: &[RecordedStep]) -> Option<RunWeighings> {
+    let run_at = steps
         .iter()
-        .rposition(|s| matches!(s.operation, Operation::RunRefiningCell { .. }))
-    else {
-        return Value::Null;
-    };
+        .rposition(|s| matches!(s.operation, Operation::RunRefiningCell { .. }))?;
     let Operation::RunRefiningCell { cell, .. } = &steps[run_at].operation else {
-        return Value::Null;
+        return None;
     };
     let weighings = |side: electro::ElectrodeSide| -> Vec<(usize, f64)> {
         steps
@@ -597,23 +598,50 @@ pub(super) fn refining_summary(steps: &[RecordedStep]) -> Value {
         let before = all.iter().rev().find(|(i, _)| *i < run_at)?;
         Some((before.0, before.1, after.0, after.1))
     };
-    let anode = pair(electro::ElectrodeSide::Anode);
-    let cathode = pair(electro::ElectrodeSide::Cathode);
-    let slime = steps.iter().rev().find_map(|s| match &s.operation {
-        Operation::WeighLot { lot, .. } if lot.starts_with("elec-slime-") => {
-            s.result.measurements.first().map(|m| m.value)
-        }
-        _ => None,
-    });
-    let charge_between = |from: usize, to: usize| -> f64 {
-        steps[from..to]
+    Some(RunWeighings {
+        run_at,
+        cell: cell.clone(),
+        anode: pair(electro::ElectrodeSide::Anode),
+        cathode: pair(electro::ElectrodeSide::Cathode),
+    })
+}
+
+/// MET2S-1.1: 「陽極の減り」「陰極の増え」「電流効率」 worked as the lab's own
+/// calculation operations from the player's weighings of the newest refining
+/// cell before and after a run and the charge of the run's readings (as the
+/// iron fraction is worked from its weighings), so the notebook holds them as
+/// readings. Nothing is recorded where the weighings are not there.
+pub(super) fn record_refining_readings(
+    file: &mut ElecFile,
+    live: &mut Option<Lab>,
+) -> Result<(), Fail> {
+    let Some(w) = run_weighings(super::steps(file)) else {
+        return Ok(());
+    };
+    let mut ops = Vec::new();
+    if let Some((_, before, _, after)) = w.anode {
+        ops.push(Operation::CalculateElectrodeMassChange {
+            balance: electro::BALANCE.into(),
+            side: electro::ElectrodeSide::Anode,
+            before_kg: before,
+            after_kg: after,
+        });
+    }
+    if let Some((b_i, before, a_i, after)) = w.cathode {
+        ops.push(Operation::CalculateElectrodeMassChange {
+            balance: electro::BALANCE.into(),
+            side: electro::ElectrodeSide::Cathode,
+            before_kg: before,
+            after_kg: after,
+        });
+        let charge_c: f64 = super::steps(file)[b_i..a_i]
             .iter()
             .map(|s| match &s.operation {
                 Operation::RunRefiningCell {
                     cell: c,
                     duration_s,
                     ..
-                } if c == cell => s
+                } if *c == w.cell => s
                     .result
                     .measurements
                     .iter()
@@ -621,23 +649,53 @@ pub(super) fn refining_summary(steps: &[RecordedStep]) -> Value {
                     .map_or(0.0, |m| m.value * duration_s),
                 _ => 0.0,
             })
-            .sum()
+            .sum();
+        if charge_c > 0.0 {
+            ops.push(Operation::CalculateCurrentEfficiency {
+                balance: electro::BALANCE.into(),
+                gain_kg: after - before,
+                charge_c,
+            });
+        }
+    }
+    for op in ops {
+        execute_on(file, live, op)?;
+    }
+    Ok(())
+}
+
+/// 「陽極の減り」「陰極の増え」「陽極の泥」「電流効率」 as the screen shows
+/// them: the calculation readings recorded after the newest run (and the
+/// slime the player weighed). `Null` when there is none.
+pub(super) fn refining_summary(steps: &[RecordedStep]) -> Value {
+    let Some(w) = run_weighings(steps) else {
+        return Value::Null;
     };
-    let grams = |kg: f64| kg * 1000.0;
-    let anode_loss = anode.map(|(_, b, _, a)| grams(b - a));
-    let cathode_gain = cathode.map(|(_, b, _, a)| grams(a - b));
-    let efficiency = cathode.and_then(|(b_i, b, a_i, a)| {
-        let charge_c = charge_between(b_i, a_i);
-        let theory_g = charge_c / (2.0 * FARADAY_C_PER_MOL) * COPPER_G_PER_MOL;
-        (theory_g > 0.0).then(|| 100.0 * grams(a - b) / theory_g)
+    let reading = |instrument: &str| -> Option<f64> {
+        steps[w.run_at..].iter().rev().find_map(|s| {
+            s.result
+                .measurements
+                .iter()
+                .find(|m| m.instrument == instrument)
+                .map(|m| m.value)
+        })
+    };
+    let slime = steps.iter().rev().find_map(|s| match &s.operation {
+        Operation::WeighLot { lot, .. } if lot.starts_with("elec-slime-") => {
+            s.result.measurements.first().map(|m| m.value)
+        }
+        _ => None,
     });
+    let anode_loss = reading(refine::ANODE_LOSS).map(|kg| kg * 1000.0);
+    let cathode_gain = reading(refine::CATHODE_GAIN).map(|kg| kg * 1000.0);
+    let efficiency = reading(refine::CURRENT_EFFICIENCY).map(|f| f * 100.0);
     if anode_loss.is_none() && cathode_gain.is_none() && slime.is_none() {
         return Value::Null;
     }
     json!({
         "anode_loss_g": anode_loss,
         "cathode_gain_g": cathode_gain,
-        "slime_g": slime.map(grams),
+        "slime_g": slime.map(|kg| kg * 1000.0),
         "efficiency_percent": efficiency,
     })
 }
@@ -648,6 +706,8 @@ pub(super) fn touches_refining(slice: &[RecordedStep]) -> bool {
         Operation::RunRefiningCell { .. } => true,
         Operation::WeighElectroElectrode { cell, .. } => cell.contains("-refcell-"),
         Operation::WeighLot { lot, .. } => lot.starts_with("elec-slime-"),
+        Operation::CalculateElectrodeMassChange { .. }
+        | Operation::CalculateCurrentEfficiency { .. } => true,
         _ => false,
     })
 }

@@ -569,6 +569,17 @@ pub enum PlayerOperation {
         cell: String,
         side: chemifacta_lab::electro::ElectrodeSide,
     },
+    CalculateElectrodeMassChange {
+        balance: String,
+        side: chemifacta_lab::electro::ElectrodeSide,
+        before_kg: f64,
+        after_kg: f64,
+    },
+    CalculateCurrentEfficiency {
+        balance: String,
+        gain_kg: f64,
+        charge_c: f64,
+    },
     MeasureElectroGasVolume {
         gas_lot: String,
         wet_over_water: bool,
@@ -2390,6 +2401,26 @@ impl From<&Operation> for PlayerOperation {
             Operation::WeighElectroElectrode { cell, side } => Self::WeighElectroElectrode {
                 cell: cell.clone(),
                 side: *side,
+            },
+            Operation::CalculateElectrodeMassChange {
+                balance,
+                side,
+                before_kg,
+                after_kg,
+            } => Self::CalculateElectrodeMassChange {
+                balance: balance.clone(),
+                side: *side,
+                before_kg: *before_kg,
+                after_kg: *after_kg,
+            },
+            Operation::CalculateCurrentEfficiency {
+                balance,
+                gain_kg,
+                charge_c,
+            } => Self::CalculateCurrentEfficiency {
+                balance: balance.clone(),
+                gain_kg: *gain_kg,
+                charge_c: *charge_c,
             },
             Operation::MeasureElectroGasVolume {
                 gas_lot,
@@ -4780,6 +4811,26 @@ impl PlayerOperation {
             Self::WeighElectroElectrode { cell, side } => Operation::WeighElectroElectrode {
                 cell: cell.clone(),
                 side: *side,
+            },
+            Self::CalculateElectrodeMassChange {
+                balance,
+                side,
+                before_kg,
+                after_kg,
+            } => Operation::CalculateElectrodeMassChange {
+                balance: balance.clone(),
+                side: *side,
+                before_kg: *before_kg,
+                after_kg: *after_kg,
+            },
+            Self::CalculateCurrentEfficiency {
+                balance,
+                gain_kg,
+                charge_c,
+            } => Operation::CalculateCurrentEfficiency {
+                balance: balance.clone(),
+                gain_kg: *gain_kg,
+                charge_c: *charge_c,
             },
             Self::MeasureElectroGasVolume {
                 gas_lot,

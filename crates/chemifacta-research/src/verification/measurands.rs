@@ -272,6 +272,9 @@ pub fn instrument_facts(id: &str) -> Option<InstrumentFacts> {
         metallurgy::ANALYSIS => named("iron_fraction", T::Gravimetry, &[metallurgy::ANALYSIS]),
         metallurgy::LEAD_ANALYSIS => named("lead_fraction", T::Gravimetry, &[]),
         metallurgy::SILVER_ANALYSIS => named("silver_fraction", T::Gravimetry, &[]),
+        copper::ANODE_LOSS => named("anode_loss", T::Gravimetry, &[]),
+        copper::CATHODE_GAIN => named("cathode_gain", T::Gravimetry, &[]),
+        copper::CURRENT_EFFICIENCY => named("current_efficiency", T::Gravimetry, &[]),
         ammonia::ANALYSIS => named(
             "ammonia_recovered",
             T::Titrimetry,

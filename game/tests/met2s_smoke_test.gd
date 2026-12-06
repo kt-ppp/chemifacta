@@ -8,7 +8,7 @@ extends SceneTree
 ## directory argument, saves the docs/godot/met2s-*.png screenshots.
 const BenchMenu = preload("res://tests/bench_menu.gd")
 const SavedText = preload("res://scripts/saved_text.gd")
-const SHOTS := 6
+const SHOTS := 7
 var checks := 0
 var failures := 0
 var output := ""
@@ -371,6 +371,26 @@ func elec_flow() -> void:
 		check(results.contains(tr("elec_panel.copper.refine." + key).split("%s")[0]), "the reading " + key + ": " + results.replace("\n", " | ").left(400))
 	check(results.contains(tr("elec_panel.copper.refine.bath_look")) and results.contains(tr("elec_panel.copper.refine.cathode_smooth")), "the cathode and the bath are told by their looks")
 	check(not results.contains(tr("elec_panel.copper.refine.safety")), "the cell's note is not repeated under the result")
+	# MET2S-1.1: the anode's look is told by the model's own words only, and the
+	# run's worked readings are in the notebook and carry the prediction.
+	check(not results.contains(tr("elec_panel.copper.refine.cathode_look") + "　" + tr("elec_panel.copper.refine.anode_slime")), "the anode's look is a sentence of its own")
+	var worked := ""
+	for item: Dictionary in workspace.notebook.get_state().records:
+		for step: Dictionary in item.steps:
+			for reading: Dictionary in step.report.get("measurements", []):
+				worked += str(reading.get("instrument", "")) + " "
+	for instrument: String in ["cr-anode-loss", "cr-cathode-gain", "cr-current-efficiency"]:
+		check(worked.contains(instrument), "the notebook holds the worked reading " + instrument)
+	check(panel.View.instrument_name("cr-anode-loss") == tr("elec_panel.copper.word.anode_loss") and panel.View.instrument_name("cr-current-efficiency") == tr("elec_panel.copper.word.efficiency"), "the worked readings are named in words")
+	panel.claim.text = "the cell's current efficiency"
+	check(panel.create_claim().get("ok", false), "a claim on the run")
+	check(panel.link_evidence().get("ok", false), "the run's reading is linked")
+	panel.refresh()
+	check(panel._prediction_target() == "percent", "the efficiency is predicted in %: " + panel._prediction_target())
+	check(panel.predicted_label.text == tr("elec_panel.copper.predict_percent") % str(int(panel.predicted.value)), "the prediction sentence is shown: " + panel.predicted_label.text)
+	check(panel.CopperView.is_mass_reading("cr-anode-loss") and panel.CopperView.is_mass_reading("cr-cathode-gain") and not panel.CopperView.is_mass_reading("cr-current-efficiency"), "the mass readings are predicted in g")
+	await scroll_top_to(panel.predicted_label)
+	await shot("met2s-elec-prediction.png")
 	press(panel, "CopperRefineDisassemble")
 	if not await deliver(panel, "elec", "the cell is taken apart"): return
 	check(choose_prefix(panel.copper.refine_solid_choice, "elec-slime-"), "the slime is listed")

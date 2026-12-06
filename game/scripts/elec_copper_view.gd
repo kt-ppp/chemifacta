@@ -60,6 +60,8 @@ const READING_WORDS := {
 	"cr-bath-iron": "iron", "cr-bath-chloride": "chloride",
 	"cr-solid-copper": "copper", "cr-solid-silver": "silver", "cr-solid-gold": "gold", "cr-solid-arsenic": "arsenic",
 	"cr-solid-antimony": "antimony", "cr-solid-nickel": "nickel", "cr-solid-iron": "iron", "cr-solid-lead": "lead",
+	# MET2S-1.1: the readings the lab works from the player's weighings of a run.
+	"cr-anode-loss": "anode_loss", "cr-cathode-gain": "cathode_gain", "cr-current-efficiency": "efficiency",
 }
 ## Readings in g/L (the rest are mass fractions shown in %).
 const LIQUID_READINGS := ["cw-liquor-copper", "cw-liquor-acid", "cw-liquor-iron-ii", "cw-liquor-iron-iii", "cw-liquor-chloride",
@@ -208,6 +210,11 @@ static func lot_name(id: String, tag: String) -> String:
 
 static func is_analysis(instrument: String) -> bool:
 	return READING_WORDS.has(instrument)
+
+
+## The readings that are an electrode's mass change (kg in the record, g shown).
+static func is_mass_reading(instrument: String) -> bool:
+	return instrument == "cr-anode-loss" or instrument == "cr-cathode-gain"
 
 
 static func is_liquid_reading(instrument: String) -> bool:
@@ -570,7 +577,7 @@ func view_lines(view: Dictionary) -> Array[String]:
 		var cell: Dictionary = view.refining_cell
 		lines.append(_t("elec_panel.copper.refine.bath_look") + "　" + _refining_look(str(cell.get("bath", ""))))
 		if bool(cell.get("anode_slime_visible", false)):
-			lines.append(_t("elec_panel.copper.refine.anode_look") + "　" + _t("elec_panel.copper.refine.anode_slime"))
+			lines.append(_t("elec_panel.copper.refine.anode_slime"))
 		if bool(cell.get("current_passed", false)) and CATHODE_KEYS.has(str(cell.get("cathode_surface", ""))):
 			lines.append(_t("elec_panel.copper.refine.cathode_look") + "　" + _t(str(CATHODE_KEYS[str(cell.cathode_surface)])))
 	elif view.has("refining_lot"):

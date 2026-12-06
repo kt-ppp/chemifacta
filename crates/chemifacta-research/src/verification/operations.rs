@@ -323,6 +323,8 @@ pub fn operation_facts(op: &P) -> OperationFacts {
         P::CalculateIronFraction { .. }
         | P::CalculateLeadFraction { .. }
         | P::CalculateSilverFraction { .. }
+        | P::CalculateElectrodeMassChange { .. }
+        | P::CalculateCurrentEfficiency { .. }
         | P::CalculatePhosphorusFraction { .. }
         | P::CalculateStillStages { .. } => f(Working),
         // --- glass and lime ------------------------------------------------
