@@ -133,7 +133,7 @@ pub use copper_refinery::{
 };
 pub use copper_smelter::{
     CopperReference, CopperSmelterRecord, CopperSmelterSettings, CopperSmelterState, GasFate,
-    GasRoute, copper_reference,
+    GasRoute, RoastAir, copper_reference,
 };
 pub use lead_blast::{FluxRatios, IronFlux, LeadBlastRecord, LeadBlastState, LeadSlagCheck};
 pub use lead_reverberatory::{

@@ -27,7 +27,7 @@ use chemifacta_environment::{Chemical, Micrograms, Phase, Stock};
 use chemifacta_industry::{public::PublicScenario, scenario::fully_surveyed_knowledge};
 use chemifacta_world::Region;
 
-fn surveyed_region() -> Region {
+pub(crate) fn surveyed_region() -> Region {
     let mut region = Region::generate(0x4348454d).unwrap();
     for report in fully_surveyed_knowledge(&region).unwrap().reports() {
         region.apply_survey(report.clone()).unwrap();
@@ -95,13 +95,13 @@ fn receive(runtime: &mut RegionalIndustry, key: &str, lot: &Lot) {
 
 /// The warehouse of one day (and its multiples): the rich ore of the core's
 /// bench, the iron flux, sand and limestone, the coal.
-struct Supply {
-    ore: f64,
-    sand: bool,
-    coal: bool,
+pub(crate) struct Supply {
+    pub(crate) ore: f64,
+    pub(crate) sand: bool,
+    pub(crate) coal: bool,
 }
 
-fn supply(runtime: &mut RegionalIndustry, tag: &str, kg: f64, what: &Supply) {
+pub(crate) fn supply(runtime: &mut RegionalIndustry, tag: &str, kg: f64, what: &Supply) {
     let e = ElementTable::builtin().unwrap();
     receive(
         runtime,
@@ -154,22 +154,25 @@ fn supply(runtime: &mut RegionalIndustry, tag: &str, kg: f64, what: &Supply) {
     }
 }
 
-fn audits(runtime: &RegionalIndustry, region: &Region, what: &str) {
+pub(crate) fn audits(runtime: &RegionalIndustry, region: &Region, what: &str) {
     let m = runtime.conservation_audit(region).unwrap();
     assert!(m.balanced, "{what}: regional mass audit failed: {m:?}");
     let w = runtime.works_audit().unwrap();
     assert!(w.balanced, "{what}: works element audit failed: {w:?}");
 }
 
-struct Run {
-    runtime: RegionalIndustry,
-    region: Region,
-    economy: Economy,
-    id: u64,
+pub(crate) struct Run {
+    pub(crate) runtime: RegionalIndustry,
+    pub(crate) region: Region,
+    pub(crate) economy: Economy,
+    pub(crate) id: u64,
 }
 
-fn start(ore_kg: f64, what: &Supply) -> Run {
-    let mut region = surveyed_region();
+pub(crate) fn start(ore_kg: f64, what: &Supply) -> Run {
+    start_in(surveyed_region(), ore_kg, what)
+}
+
+pub(crate) fn start_in(mut region: Region, ore_kg: f64, what: &Supply) -> Run {
     let mut economy = Economy::new(93).unwrap();
     economy
         .credit(LedgerCategory::Sale, 900_000_000, "MET2b-3 test capital")
@@ -198,7 +201,7 @@ fn start(ore_kg: f64, what: &Supply) -> Run {
     }
 }
 
-fn full() -> Supply {
+pub(crate) fn full() -> Supply {
     Supply {
         ore: 1.0,
         sand: true,
@@ -321,7 +324,7 @@ fn a_smelter_stops_without_its_fluxes_or_coal_and_keeps_the_warehouse() {
     }
 }
 
-fn prices() -> MerchantPrices {
+pub(crate) fn prices() -> MerchantPrices {
     MerchantPrices::with_import_freight(10.026).unwrap()
 }
 

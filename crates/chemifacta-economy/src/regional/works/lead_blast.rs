@@ -130,14 +130,14 @@ pub struct LeadBlastRecord {
 type FluxAmounts = std::result::Result<(f64, f64, bool), (WorksReason, Vec<LeadSlagCheck>)>;
 
 /// The iron flux a day would charge.
-struct IronSource {
-    lot: Option<Lot>,
-    kg: f64,
-    freight: f64,
+pub(super) struct IronSource {
+    pub(super) lot: Option<Lot>,
+    pub(super) kg: f64,
+    pub(super) freight: f64,
     /// The warehouse draw (iron ore); None for the cinder.
-    ore: Option<Draw>,
+    pub(super) ore: Option<Draw>,
     /// µg of cinder to issue (0 for iron ore).
-    cinder_ug: u128,
+    pub(super) cinder_ug: u128,
 }
 
 fn smelt_values() -> Result<&'static SmeltValues> {
@@ -158,7 +158,7 @@ impl RegionalIndustry {
 
     /// MET3a-2.1: the iron flux: up to `kg` of the warehouse's iron ore, or
     /// of the kept cinder (which lies in the depot: no haul is charged).
-    fn lead_iron_source(
+    pub(super) fn lead_iron_source(
         &self,
         kind: IronFlux,
         kg: f64,

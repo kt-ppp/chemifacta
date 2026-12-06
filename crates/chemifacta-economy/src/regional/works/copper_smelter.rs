@@ -57,6 +57,19 @@ pub struct CopperSmelterSettings {
     pub matte_hold_s: f64,
 }
 
+/// MET2b-3.1: how the roast's air ratio is set.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RoastAir {
+    /// The richest roast of the settings' list the slag calculation can bring
+    /// into the printed ranges (the MET2b-3 rule).
+    #[default]
+    Richest,
+    /// The player's air ratio (inside the roast's validity range); the day
+    /// smelts only when the slag is within the printed ranges at it.
+    Fixed(f64),
+}
+
 impl CopperSmelterSettings {
     pub fn roast(&self) -> RoastSettings {
         RoastSettings {
@@ -131,6 +144,13 @@ fn is_default<T: Default + PartialEq>(v: &T) -> bool {
 pub struct CopperSmelterState {
     #[serde(default, skip_serializing_if = "is_default")]
     pub gas_route: GasRoute,
+    /// MET2b-3.1: the iron flux (the warehouse's iron ore, or the kept
+    /// pyrites cinder of the lead chambers).
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub iron_flux: IronFlux,
+    /// MET2b-3.1: the roast's air ratio.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub roast_air: RoastAir,
     /// The converter's first-stage slag of the last day, charged to the
     /// reverberatory furnace the next working day (in the element account).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -159,6 +179,9 @@ pub enum GasFate {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CopperSmelterRecord {
+    /// MET2b-3.1: the iron flux the day charged.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub iron_flux_kind: IronFlux,
     /// The roast's air ratio of the day (the richest the slag calculation allowed).
     pub roast_air_ratio: f64,
     pub ore_kg: f64,
@@ -491,7 +514,7 @@ impl RegionalIndustry {
         works: &mut Works,
         day: u64,
         emissions: &mut Vec<chemifacta_environment::Emission>,
-        at: Today<'_>,
+        mut at: Today<'_>,
     ) -> Result<std::result::Result<(WorksRecord, u64), WorksReason>> {
         let e = elements()?;
         let v = cu_values()?;
@@ -531,7 +554,10 @@ impl RegionalIndustry {
         // The roast's air: the richest roast of the list (the most SO2 for the
         // chambers) whose charge the slag calculation can bring into the printed
         // ranges; a leaner roast leaves more iron and sulfur for the matte.
-        let airs = settings.copper_smelter.roast_air_ratios.clone();
+        let airs = match state.roast_air {
+            RoastAir::Richest => settings.copper_smelter.roast_air_ratios.clone(),
+            RoastAir::Fixed(a) => vec![a],
+        };
         let mut chosen: Option<ChosenRoast> = None;
         'airs: for (k, &air) in airs.iter().enumerate() {
             let last = k + 1 == airs.len();
@@ -555,7 +581,8 @@ impl RegionalIndustry {
             let mut want = (charge_real_kg, charge_real_kg, charge_real_kg);
             let mut ratios = (0.0, 0.0, 0.0);
             for _ in 0..4 {
-                let iron = self.draw(ORE_MATERIAL, want.0.max(floor), at.road, at.region, pos)?;
+                let iron =
+                    self.lead_iron_source(state.iron_flux, want.0.max(floor), &mut at, pos)?;
                 let sand = self.draw(SAND_MATERIAL, want.1.max(floor), at.road, at.region, pos)?;
                 let lime = self.draw(
                     LIMESTONE_MATERIAL,
@@ -573,7 +600,13 @@ impl RegionalIndustry {
                 if lime.lot.is_none() {
                     return Ok(Err(WorksReason::NoLimestone));
                 }
-                let iron_an = self.analysed_draw(&iron, at.region)?;
+                let iron_an = match state.iron_flux {
+                    IronFlux::Cinder => iron.lot.clone(),
+                    IronFlux::IronOre => match &iron.ore {
+                        Some(d) => self.analysed_draw(d, at.region)?,
+                        None => None,
+                    },
+                };
                 let sand_an = self.analysed_draw(&sand, at.region)?;
                 let lime_an = self.analysed_draw(&lime, at.region)?;
                 match cu::matte_flux_plan(
@@ -627,7 +660,7 @@ impl RegionalIndustry {
             return Ok(Err(WorksReason::FurnaceOutOfRange));
         };
         let s = &s_day;
-        let iron = self.draw(ORE_MATERIAL, want.0, at.road, at.region, pos)?;
+        let iron = self.lead_iron_source(state.iron_flux, want.0, &mut at, pos)?;
         let lime = self.draw(LIMESTONE_MATERIAL, want.2, at.road, at.region, pos)?;
         if want.0 > 0.0 && (iron.lot.is_none() || iron.kg + 2e-6 < want.0 * (1.0 - 1e-9)) {
             return Ok(Err(WorksReason::NoIronFlux));
@@ -743,7 +776,7 @@ impl RegionalIndustry {
         };
         let freight = charge_value(
             ore.freight(1.0)
-                + iron.freight(1.0)
+                + iron.freight
                 + lime.freight(1.0)
                 + sand.freight(1.0)
                 + coal_draw.as_ref().map_or(0.0, |d| d.freight()),
@@ -764,7 +797,13 @@ impl RegionalIndustry {
                 None => Ok(empty_lot("none")),
             }
         };
-        let iron_taken = take_flux(self, &iron, "iron flux")?;
+        let iron_taken = match (&iron.lot, &iron.ore) {
+            (Some(_), Some(draw)) => self
+                .take_draw(draw, 1.0)?
+                .ok_or_else(|| error("copper smelter iron flux"))?,
+            (Some(_), None) => self.issue_cinder_micrograms(iron.cinder_ug)?,
+            (None, _) => empty_lot("none"),
+        };
         let lime_taken = take_flux(self, &lime, "limestone")?;
         let sand_taken = take_flux(self, &sand, "silica flux")?;
         let coal_taken = match &coal_draw {
@@ -1013,6 +1052,7 @@ impl RegionalIndustry {
             record.outputs_kg.insert(BLISTER_COPPER.into(), blister_kg);
         }
         record.copper_smelter = Some(CopperSmelterRecord {
+            iron_flux_kind: state.iron_flux,
             roast_air_ratio,
             ore_kg,
             copper_in_kg,
@@ -1094,6 +1134,30 @@ impl RegionalIndustry {
         Ok(())
     }
 
+    /// MET2b-3.1: a copper smelter's iron flux and roast air ratio, from the
+    /// next day. A fixed air ratio must be inside the roast's validity range.
+    pub fn set_copper_smelter_flux(
+        &mut self,
+        id: u64,
+        iron_flux: IronFlux,
+        roast_air: RoastAir,
+    ) -> Result<()> {
+        if let RoastAir::Fixed(a) = roast_air {
+            let ok = a.is_finite() && (0.0..=cu_values()?.roast.air_ratio_max).contains(&a);
+            if !ok {
+                return Err(refusal(WorksRefusal::InvalidFlux));
+            }
+        }
+        let state = self
+            .works_mut(id)?
+            .copper_smelter
+            .as_mut()
+            .ok_or_else(|| refusal(WorksRefusal::InvalidFlux))?;
+        state.iron_flux = iron_flux;
+        state.roast_air = roast_air;
+        Ok(())
+    }
+
     /// MET2b-3: the blister the warehouse holds: (kg, copper, silver, gold kg).
     pub fn blister_held(&self) -> Result<(f64, f64, f64, f64)> {
         let Some(lot) = self.works_store.get(BLISTER_COPPER) else {
@@ -1128,6 +1192,9 @@ impl RegionalIndustry {
 /// draws). All per kg of ore.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CopperReference {
+    /// MET2b-3.1: the roast's air ratio the reference day used (the richest
+    /// of the settings' list the slag calculation allowed).
+    pub roast_air_ratio: f64,
     pub blister_kg: f64,
     pub copper_in_blister_kg: f64,
     pub silver_in_blister_kg: f64,
@@ -1275,6 +1342,7 @@ pub fn copper_reference(
     let so2_kg_mol = species_molar_mass_formula("SO2", e).map_err(error)?;
     let per = 1.0 / kg;
     Ok(Ok(CopperReference {
+        roast_air_ratio: s.roast_air_ratios.first().copied().unwrap_or(0.0),
         blister_kg: lot_kg(&chain.blister)? * per,
         copper_in_blister_kg: element_kg_of(&chain.blister, "Cu", e)? * per,
         silver_in_blister_kg: element_kg_of(&chain.blister, "Ag", e)? * per,

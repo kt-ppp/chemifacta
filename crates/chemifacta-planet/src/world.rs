@@ -2463,6 +2463,18 @@ impl World {
             Ok(industry.set_lead_blast_flux(works, iron_flux, ratios)?)
         })
     }
+    /// MET2b-3.1: change a dry copper smelter's iron flux and roast air ratio.
+    pub fn set_copper_smelter_flux(
+        &mut self,
+        number: RegionNumber,
+        works: u64,
+        iron_flux: chemifacta_economy::regional::works::IronFlux,
+        roast_air: chemifacta_economy::regional::works::RoastAir,
+    ) -> Result<()> {
+        self.with_region(number, |_, industry, _| {
+            Ok(industry.set_copper_smelter_flux(works, iron_flux, roast_air)?)
+        })
+    }
     /// ACID2d-1: read region `number`'s fertilizer market state, soil deficiency weights and
     /// arable area, and standing feedstock purchase pools.
     pub fn fertilizer_market_view(

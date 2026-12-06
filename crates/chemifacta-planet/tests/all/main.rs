@@ -25,6 +25,7 @@ mod met2a2_copper_mine;
 mod met2a2_copper_site;
 mod met2a2_copper_trade;
 mod met2a2_save_shape;
+mod met2b31_cinder_flux;
 mod met2b3_smelter_site;
 mod met2b3_wheel_diagnosis;
 mod met3a2_lead;
