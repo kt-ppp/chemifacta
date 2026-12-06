@@ -141,8 +141,8 @@ priority = "one"
 domain = "l1"
 source = "project-candidates"
 [records.structure]
-description = "Silver left on a cupellation hearth (MET3b-1): silver with whatever lead the air has not yet oxidised. The lot carries its own component amounts."
-components = ["substance.silver", "substance.lead"]
+description = "Silver left on a cupellation hearth (MET3b-1): silver with whatever lead the air has not yet oxidised, and, when the hearth was charged with anode slime (MET3b-2), the gold. The lot carries its own component amounts."
+components = ["substance.silver", "substance.lead", "element.au"]
 
 [[records]]
 id = "material.litharge"
@@ -191,6 +191,42 @@ source = "project-candidates"
 [records.structure]
 description = "What stays in the furnace after litharge is reduced with carbon (MET3b-1): unreduced lead oxide, drops of lead and silver, carbon in excess and the fuel's ash. The lot carries its own component amounts."
 components = ["substance.lead_oxide", "substance.lead", "substance.silver", "species.legacy_056"]
+
+[[records]]
+id = "material.slime_cupel_dross"
+name = "slime cupellation dross"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "What the boiled anode slime leaves on a cupel hearth that is not silver, gold or lead (MET3b-2): copper oxide, antimony oxide and lead sulphate. The lot carries its own component amounts."
+components = ["substance.tenorite", "substance.antimony_trioxide", "substance.anglesite"]
+
+[[records]]
+id = "material.slime_cupel_fume"
+name = "slime cupellation fume"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "The arsenious oxide of the anode slime that goes up the flue of a cupel hearth (MET3b-2). The lot carries its own component amounts."
+components = ["substance.arsenic_trioxide"]
+
+[[records]]
+id = "material.slime_boil_liquor"
+name = "slime boil liquor"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "The acid solution left after the anode slime is boiled in sulphuric acid and its bluestone is taken (MET3b-2): copper sulphate, free acid and arsenious acid in water. The lot carries its own component amounts."
+components = ["aqueous.cu_2plus", "species.legacy_003", "species.legacy_012", "aqueous.arsenious_acid", "species.legacy_001"]
 
 [[sources]]
 id = "hofman-1918"

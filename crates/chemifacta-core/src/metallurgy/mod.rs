@@ -20,6 +20,7 @@ pub mod lot;
 pub mod reduction;
 pub mod retort;
 pub mod silver;
+pub mod silver_works;
 pub mod slag;
 pub mod thermo;
 
