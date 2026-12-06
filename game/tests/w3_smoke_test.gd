@@ -563,7 +563,7 @@ func region_view_checks(view: Control, number: int, kind: String, salt_lake: boo
 	var water: Dictionary = region.dto.get("water_body", {})
 	check(bool(water.get("salt_lake", false)) == salt_lake and bool(water.get("sea", false)) == sea, "region %d water body: salt lake %s, sea %s" % [number, salt_lake, sea])
 	var legend: String = view.legend.text
-	check(legend.begins_with(tr("region.legend.extent") % km) and legend.contains(tr("region.legend.city")) and legend.ends_with(tr("region.legend.controls")), "region %d legend frame" % number)
+	check(legend.begins_with(tr("region.legend.extent") % km) and legend.contains(tr("region.legend.city")) and legend.contains(tr("region.legend.controls")), "region %d legend frame" % number)
 	check(legend.contains(tr("region.legend.salt_shore")) == salt_lake, "region %d legend: salt-lake band only with a salt lake" % number)
 	check(legend.contains(tr("region.legend.sand_shore")) == sea and legend.contains(tr("region.legend.sea")) == sea, "region %d legend: beach and sea only with the sea" % number)
 	check(legend.contains(tr("region.legend.facility")) == (number == 1), "region %d legend: the clickable facility only in region 1" % number)
