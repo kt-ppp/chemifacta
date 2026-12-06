@@ -17,6 +17,7 @@ mod dd;
 mod inventory;
 pub mod measure;
 mod propagator;
+pub mod radiation;
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, OnceLock};

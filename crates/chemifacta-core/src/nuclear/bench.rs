@@ -13,9 +13,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::{Deserialize, Serialize};
 
 use super::measure::{
-    DetectorKind, DetectorSpecs, MeasureError, ReadingUnit, Rng, Setup, check_symbols, depth_cm,
-    expected_reading, expected_response, geiger_window,
+    DetectorKind, DetectorSpecs, MeasureError, ReadingUnit, Rng, Setup, check_symbols,
+    expected_reading, expected_response,
 };
+use super::radiation::RadiationTable;
 use super::{DecayPropagator, NuclideInventory, NuclideTable};
 
 /// Longest counting time, s.
@@ -230,11 +231,7 @@ impl NuclearBench {
                 .clone(),
             None => NuclideInventory::new(),
         };
-        let mut eff = setup.clone();
-        if kind == DetectorKind::GeigerCounter {
-            eff.absorbers.push(geiger_window(&self.specs));
-        }
-        let depth = depth_cm(kind, &self.specs);
+        let rad = RadiationTable::builtin()?;
         // Mean over the window (Simpson); the trapezoid must agree.
         let (mid, end) = if sample.is_some() {
             let mut mid = start.clone();
@@ -249,7 +246,7 @@ impl NuclearBench {
         let mut only = [0.0; 3];
         let mut unmodelled = 0.0;
         for (i, inv) in [&start, &mid, &end].into_iter().enumerate() {
-            let resp = expected_response(table, inv, &eff, depth)?;
+            let resp = expected_response(table, &rad, inv, setup, kind, &self.specs)?;
             if i == 0 {
                 unmodelled = resp.unmodelled_bq;
             }

@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use chemifacta_core::nuclear::measure::{
     self, Absorber, DetectorKind, MeasureError, ReadingUnit, Rng, Setup,
 };
+use chemifacta_core::nuclear::radiation::RadiationTable;
 use chemifacta_core::nuclear::{
     ExposureEntry, ExposureLog, NuclearBench, NuclideInventory, NuclideTable,
     scale_dose_rate_by_distance,
@@ -18,11 +19,34 @@ fn table() -> std::sync::Arc<NuclideTable> {
     NuclideTable::builtin().unwrap()
 }
 
+/// Expected response with the built-in tables; `depth` picks the detector
+/// (2 cm chamber, 3 cm Geiger tube, 6 cm electroscope).
+fn er(
+    t: &NuclideTable,
+    inv: &NuclideInventory,
+    setup: &Setup,
+    depth: f64,
+) -> Result<measure::Response, MeasureError> {
+    let kind = if depth == 2.0 {
+        DetectorKind::IonizationChamber
+    } else if depth == 3.0 {
+        DetectorKind::GeigerCounter
+    } else {
+        DetectorKind::Electroscope
+    };
+    measure::expected_response(
+        t,
+        &RadiationTable::builtin().unwrap(),
+        inv,
+        setup,
+        kind,
+        &measure::DetectorSpecs::default(),
+    )
+}
+
 fn thorium_aged(mol: f64) -> NuclideInventory {
     let t = table();
-    // Pure Th-232 (the table's "natural thorium" also lists 0.02 % Th-230).
-    let mut inv = NuclideInventory::new();
-    inv.add(&t, "Th-232", mol).unwrap();
+    let mut inv = NuclideInventory::natural(&t, "Th", mol).unwrap();
     inv.decay(&t, 100.0 * YEAR).unwrap();
     inv
 }
@@ -175,7 +199,7 @@ fn paper_stops_alpha_and_distance_shortens_the_reach() {
     let mut inv = NuclideInventory::new();
     inv.add(&t, "Ra-226", 1e-9).unwrap();
     let open = Setup::default();
-    let r0 = measure::expected_response(&t, &inv, &open, 3.0).unwrap();
+    let r0 = er(&t, &inv, &open, 3.0).unwrap();
     assert!(r0.reach_per_s > 0.0);
     // 1 nmol Ra-226: activity 3.66e4 Bq/ug..: check the emission rate itself.
     let act = inv.total_activity_bq(&t);
@@ -185,12 +209,7 @@ fn paper_stops_alpha_and_distance_shortens_the_reach() {
         gap_cm: 3.4,
         ..Setup::default()
     };
-    assert_eq!(
-        measure::expected_response(&t, &inv, &far, 3.0)
-            .unwrap()
-            .reach_per_s,
-        0.0
-    );
+    assert_eq!(er(&t, &inv, &far, 3.0).unwrap().reach_per_s, 0.0);
     let wrapped = Setup {
         absorbers: vec![paper()],
         ..Setup::default()
@@ -199,15 +218,10 @@ fn paper_stops_alpha_and_distance_shortens_the_reach() {
     // Even the 7.7 MeV alpha of a full chain is stopped by the paper.
     let mut uranium = NuclideInventory::natural(&t, "U", 1e-6).unwrap();
     uranium.decay(&t, 5e7 * YEAR).unwrap();
-    assert_eq!(
-        measure::expected_response(&t, &uranium, &wrapped, 3.0)
-            .unwrap()
-            .reach_per_s,
-        0.0
-    );
+    assert_eq!(er(&t, &uranium, &wrapped, 3.0).unwrap().reach_per_s, 0.0);
     // The 8.8 MeV alpha of Po-212 (thorium chain) crosses that paper; thick card stops it.
     let chain = thorium_aged(1e-6);
-    let after = measure::expected_response(&t, &chain, &wrapped, 3.0).unwrap();
+    let after = er(&t, &chain, &wrapped, 2.0).unwrap();
     assert!(after.reach_per_s > 0.0);
     let card = Setup {
         absorbers: vec![Absorber {
@@ -216,18 +230,8 @@ fn paper_stops_alpha_and_distance_shortens_the_reach() {
         }],
         ..Setup::default()
     };
-    assert_eq!(
-        measure::expected_response(&t, &chain, &card, 3.0)
-            .unwrap()
-            .reach_per_s,
-        0.0
-    );
-    assert!(
-        measure::expected_response(&t, &chain, &open, 3.0)
-            .unwrap()
-            .reach_per_s
-            > 0.0
-    );
+    assert_eq!(er(&t, &chain, &card, 3.0).unwrap().reach_per_s, 0.0);
+    assert!(er(&t, &chain, &open, 3.0).unwrap().reach_per_s > 0.0);
     // A thin foil lets only the longer-range alphas through: fewer than open.
     let foil = Setup {
         absorbers: vec![Absorber {
@@ -236,25 +240,25 @@ fn paper_stops_alpha_and_distance_shortens_the_reach() {
         }],
         ..Setup::default()
     };
-    let some = measure::expected_response(&t, &chain, &foil, 3.0)
-        .unwrap()
-        .reach_per_s;
-    let all = measure::expected_response(&t, &chain, &open, 3.0)
-        .unwrap()
-        .reach_per_s;
+    let some = er(&t, &chain, &foil, 3.0).unwrap().reach_per_s;
+    let all = er(&t, &chain, &open, 3.0).unwrap().reach_per_s;
     assert!(some > 0.0 && some < all);
 }
 
 #[test]
-fn beta_gamma_activity_is_reported_as_unmodelled_not_invented() {
+fn beta_gamma_emitters_are_seen_by_the_counter_and_the_chamber() {
     let t = table();
     let mut inv = NuclideInventory::new();
     inv.add(&t, "K-40", 1e-3).unwrap();
-    let r = measure::expected_response(&t, &inv, &Setup::default(), 3.0).unwrap();
-    assert_eq!(r.reach_per_s, 0.0);
-    assert_eq!(r.deposit_mev_per_s, 0.0);
-    assert!(r.unmodelled_bq > 1.0);
-    assert!((r.unmodelled_bq - inv.total_activity_bq(&t)).abs() < 1e-9 * r.unmodelled_bq);
+    let r = er(&t, &inv, &Setup::default(), 3.0).unwrap();
+    assert_eq!(r.reach_per_s, 0.0); // no alpha
+    assert!(r.counted_per_s > 0.0 && r.beta_reach_per_s > 0.0);
+    assert!(r.deposit_mev_per_s > 0.0);
+    assert_eq!(r.unmodelled_bq, 0.0);
+    // Beta from K-40 (E_max 1.31 MeV, mean 0.56): about half the beta decays
+    // (2π) minus the window and air; with the window the count is below that.
+    let act = inv.total_activity_bq(&t);
+    assert!(r.beta_reach_per_s < 0.5 * act * 0.8927 && r.beta_reach_per_s > 0.2 * act);
 }
 
 #[test]
@@ -434,7 +438,7 @@ fn ore_signal_is_proportional_to_uranium_and_stands_out_of_background() {
         let bg = measure::expected_reading(
             kind,
             &specs,
-            &measure::expected_response(&t, &NuclideInventory::new(), &setup, 6.0).unwrap(),
+            &er(&t, &NuclideInventory::new(), &setup, 6.0).unwrap(),
             &setup,
             true,
         )
@@ -445,7 +449,7 @@ fn ore_signal_is_proportional_to_uranium_and_stands_out_of_background() {
             } else {
                 2.0
             };
-            let r = measure::expected_response(&t, &ore(mol), &setup, d).unwrap();
+            let r = er(&t, &ore(mol), &setup, d).unwrap();
             measure::expected_reading(kind, &specs, &r, &setup, false).unwrap()
         };
         let (a, b) = (sig(1e-3), sig(2e-3));
@@ -458,7 +462,7 @@ fn ore_signal_is_proportional_to_uranium_and_stands_out_of_background() {
 fn discovery_flow_on_the_bench_background_then_sample() {
     let t = table();
     let mut b = bench_with_all(2026);
-    let mut inv = NuclideInventory::natural(&t, "U", 1e-3).unwrap();
+    let mut inv = NuclideInventory::natural(&t, "U", 1e-5).unwrap();
     inv.decay(&t, 5e7 * YEAR).unwrap();
     b.add_sample(&t, "ore", inv).unwrap();
     let setup = Setup {
@@ -476,19 +480,48 @@ fn discovery_flow_on_the_bench_background_then_sample() {
     assert!(bg.value > 0.3 && bg.value < 0.8);
     assert_eq!(bg.sample, None);
     assert_eq!(on.sample.as_deref(), Some("ore"));
-    assert!(on.unmodelled_bq > 0.0);
+    // Only Pa-234 (0.16 % of the Th-234 decays) has no radiation data.
+    assert!(on.unmodelled_bq > 0.0 && on.unmodelled_bq < 1e-3 * 14.0 * 6.022e23 * 1e-5 * 4.92e-18);
     assert_eq!(b.log().len(), 2);
     assert!((b.elapsed_s() - 1200.0).abs() < 1e-9);
-    // Paper in front: the ore falls back to background.
-    let wrapped = Setup {
-        absorbers: vec![paper()],
-        ..setup.clone()
+    // A thick ore layer gives few alpha (source_fraction 0.01); its beta and
+    // gamma pass paper, so paper changes little, while 600 mg/cm² of
+    // aluminium takes most of the beta away.
+    let net_of = |m: &chemifacta_core::nuclear::Measurement| {
+        measure::net_rate(m.value, m.sigma, bg.value, bg.sigma)
     };
-    let covered = b
-        .measure(&t, DetectorKind::GeigerCounter, "ore", &wrapped, 600.0)
+    let paper_m = b
+        .measure(
+            &t,
+            DetectorKind::GeigerCounter,
+            "ore",
+            &Setup {
+                absorbers: vec![paper()],
+                ..setup.clone()
+            },
+            600.0,
+        )
         .unwrap();
-    let (net2, s2) = measure::net_rate(covered.value, covered.sigma, bg.value, bg.sigma);
-    assert!(net2.abs() < 4.0 * s2, "{net2} ± {s2}");
+    let al_m = b
+        .measure(
+            &t,
+            DetectorKind::GeigerCounter,
+            "ore",
+            &Setup {
+                absorbers: vec![Absorber {
+                    areal_mg_cm2: 600.0,
+                    a_eff: 27.0,
+                }],
+                ..setup.clone()
+            },
+            600.0,
+        )
+        .unwrap();
+    let (np, sp) = net_of(&paper_m);
+    let (na, sa) = net_of(&al_m);
+    assert!(measure::significant(np, sp, 3.0));
+    assert!(na < 0.5 * np, "{na} {np}");
+    assert!(na > -4.0 * sa);
 }
 
 #[test]
@@ -645,9 +678,9 @@ fn thorium_x_is_separated_decays_with_ra224_half_life_and_the_thorium_recovers()
     b.separate(&t, "thorium", &frac, "hydroxide", "thorium-x")
         .unwrap();
     let setup = Setup::default();
-    // Liquid: count every day for ten days (600 s each), as Rutherford and Soddy did.
+    // Liquid: count every day for three weeks (600 s each), as Rutherford and Soddy did.
     let mut points = Vec::new();
-    for _ in 0..10 {
+    for _ in 0..24 {
         let m = b
             .measure(&t, DetectorKind::GeigerCounter, "thorium-x", &setup, 600.0)
             .unwrap();
@@ -661,7 +694,8 @@ fn thorium_x_is_separated_decays_with_ra224_half_life_and_the_thorium_recovers()
         .copied()
         .filter(|p| p.0 >= 3.0 * DAY - 1.0)
         .collect();
-    let fit = measure::fit_half_life(&late).unwrap();
+    let fit = measure::fit_half_life_with_floor(&late).unwrap();
+    assert!(fit.floor > 0.0, "Ac-228 beta stays as a constant part");
     let ra224 = t.get("Ra-224").unwrap().half_life_s.unwrap();
     assert!(
         (fit.half_life_s / ra224 - 1.0).abs() < 0.05,
@@ -687,7 +721,7 @@ fn thorium_x_is_separated_decays_with_ra224_half_life_and_the_thorium_recovers()
     }
     assert!(rates.windows(2).all(|w| w[1] > w[0]), "{rates:?}");
     let growth = rates[3] / rates[0];
-    assert!(growth > 2.5 && growth < 3.6, "{growth}");
+    assert!(growth > 2.5 && growth < 4.5, "{growth}");
 }
 
 #[test]
@@ -748,4 +782,159 @@ fn saved_forms_of_the_nuclide_inventory_and_the_bench_are_fixed() {
         json.starts_with(r#"{"seed":3,"elapsed_s":0.0,"next_index":0,"installed":[],"specs":{"#)
     );
     assert!(json.ends_with(r#""samples":{},"log":[]}"#));
+}
+
+#[test]
+fn half_life_fit_with_a_constant_part() {
+    let half = 3.6316 * DAY;
+    let lam = std::f64::consts::LN_2 / half;
+    let mut rng = Rng::new(5);
+    let pts: Vec<(f64, f64, f64)> = (0..14)
+        .map(|k| {
+            let t = k as f64 * DAY;
+            let n = rng
+                .poisson(100_000.0 * (-lam * t).exp() + 30_000.0)
+                .unwrap();
+            (t, n, n.sqrt())
+        })
+        .collect();
+    let f = measure::fit_half_life_with_floor(&pts).unwrap();
+    assert!((f.half_life_s - half).abs() < 4.0 * f.sigma_s, "{f:?}");
+    assert!((f.floor - 30_000.0).abs() < 1500.0, "{f:?}");
+    assert_eq!(
+        measure::fit_half_life_with_floor(&pts[..4]).unwrap_err(),
+        MeasureError::InsufficientData
+    );
+}
+
+#[test]
+fn thorium_230_comes_from_the_uranium_by_decay_not_from_the_composition() {
+    let t = table();
+    let fresh = NuclideInventory::natural(&t, "U", 1.0).unwrap();
+    assert_eq!(fresh.amount("Th-230"), 0.0);
+    let mut ore = fresh.clone();
+    ore.decay(&t, 5e7 * YEAR).unwrap();
+    let ratio = ore.activity_bq(&t, "Th-230").unwrap() / ore.activity_bq(&t, "U-238").unwrap();
+    assert!((ratio - 1.0).abs() < 1e-3, "{ratio}");
+    // Natural thorium has none.
+    let th = NuclideInventory::natural(&t, "Th", 1.0).unwrap();
+    assert_eq!(th.element_mol(&t, "Th"), th.amount("Th-232"));
+}
+
+#[test]
+fn radiation_data_balance_and_sources() {
+    let t = table();
+    let r = RadiationTable::builtin().unwrap();
+    assert!(r.source.contains("nds.iaea.org") && r.citation.contains("ENSDF"));
+    assert_eq!(r.iter().count(), 33);
+    // Known values: K-40 beta mean 560 keV (89.3 %), gamma 1461 keV (10.7 %).
+    let k = r.get("K-40").unwrap();
+    assert!((k.beta[0].mean_kev - 560.18).abs() < 0.1 && (k.beta[0].percent - 89.27).abs() < 0.1);
+    assert!(
+        k.gamma
+            .iter()
+            .any(|g| (g.energy_kev - 1460.8).abs() < 0.5 && (g.percent - 10.66).abs() < 0.2)
+    );
+    // Bi-214 strongest gamma 609 keV 45 %; Pa-234m beta end point 2.27 MeV.
+    let bi = r.get("Bi-214").unwrap();
+    assert!(
+        bi.gamma
+            .iter()
+            .any(|g| (g.energy_kev - 609.3).abs() < 0.5 && g.percent > 44.0 && g.percent < 47.0)
+    );
+    assert!(
+        r.get("Pa-234m")
+            .unwrap()
+            .beta
+            .iter()
+            .any(|b| b.endpoint_kev > 2260.0 && b.endpoint_kev < 2290.0)
+    );
+    // Absolute intensities: the beta sum matches the beta branch, and what is
+    // emitted never exceeds the decay energy (checked on load as well).
+    for n in r.iter() {
+        let nuc = t.get(&n.id).unwrap();
+        let beta_branch: f64 = nuc
+            .modes
+            .iter()
+            .filter(|m| m.kind == chemifacta_core::nuclear::DecayKind::BetaMinus)
+            .map(|m| m.fraction)
+            .sum::<f64>()
+            * 100.0;
+        let sum: f64 = n.beta.iter().map(|b| b.percent).sum::<f64>() + n.omitted_beta_percent;
+        if beta_branch > 0.0 {
+            assert!(
+                sum <= 1.02 * beta_branch + 0.5 && sum >= 0.9 * beta_branch,
+                "{}: {sum} vs {beta_branch}",
+                n.id
+            );
+        } else {
+            assert!(n.beta.is_empty(), "{}", n.id);
+        }
+    }
+    // Photon coefficients of air-like matter at 1 MeV: Hubbell 1969, NSRDS-NBS 29 (0.0636, 0.0280).
+    let (mu, mu_en) = r.air_coefficients(1.0).unwrap();
+    assert!((mu - 0.0636).abs() < 5e-4 && (mu_en - 0.0280).abs() < 5e-4);
+    assert!(r.air_coefficients(0.005).is_err() && r.air_coefficients(25.0).is_err());
+}
+
+#[test]
+fn gamma_reaches_the_counter_and_the_chamber_and_aluminium_foil_barely_changes_it() {
+    let t = table();
+    let mut inv = NuclideInventory::new();
+    inv.add(&t, "Bi-214", 1e-9).unwrap();
+    let open = Setup {
+        gap_cm: 5.0,
+        ..Setup::default()
+    };
+    let r = er(&t, &inv, &open, 3.0).unwrap();
+    assert!(r.counted_per_s > 0.0 && r.deposit_mev_per_s > 0.0);
+    // 5 cm and a beta-stopping 800 mg/cm² aluminium sheet: only gamma remains.
+    let sheet = Setup {
+        gap_cm: 5.0,
+        absorbers: vec![Absorber {
+            areal_mg_cm2: 3000.0,
+            a_eff: 27.0,
+        }],
+        ..Setup::default()
+    };
+    let g = er(&t, &inv, &sheet, 3.0).unwrap();
+    assert!(g.counted_per_s > 0.0 && g.counted_per_s < r.counted_per_s);
+    // Gamma falls with the inverse square of the distance.
+    let near = er(
+        &t,
+        &inv,
+        &Setup {
+            gap_cm: 5.0,
+            absorbers: sheet.absorbers.clone(),
+            ..Setup::default()
+        },
+        3.0,
+    )
+    .unwrap();
+    let far = er(
+        &t,
+        &inv,
+        &Setup {
+            gap_cm: 15.0,
+            absorbers: sheet.absorbers.clone(),
+            ..Setup::default()
+        },
+        3.0,
+    )
+    .unwrap();
+    let ratio = near.counted_per_s / far.counted_per_s;
+    let want = (16.5f64 / 6.5).powi(2);
+    assert!((ratio / want - 1.0).abs() < 0.02, "{ratio} {want}");
+    // Lead is refused: attenuation of high-Z sheets is not modelled yet.
+    let lead = Setup {
+        absorbers: vec![Absorber {
+            areal_mg_cm2: 500.0,
+            a_eff: 207.0,
+        }],
+        ..Setup::default()
+    };
+    assert_eq!(
+        er(&t, &inv, &lead, 3.0).unwrap_err().key(),
+        "measure.out_of_range"
+    );
 }

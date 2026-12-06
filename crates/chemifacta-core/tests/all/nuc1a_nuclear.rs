@@ -150,7 +150,9 @@ fn natural_uranium_composition() {
     assert!(rel(u.amount("U-235") / 10.0, 0.007204) < 1e-9);
     assert!(rel(u.amount("U-238") / 10.0, 0.992742) < 1e-9);
     let th = NuclideInventory::natural(&t, "Th", 1.0).unwrap();
-    assert!(rel(th.amount("Th-232"), 0.9998) < 1e-12);
+    // NUC1b.1: natural thorium is Th-232 alone (Th-230 comes from uranium by decay).
+    assert_eq!(th.amount("Th-232"), 1.0);
+    assert_eq!(th.amount("Th-230"), 0.0);
 }
 
 #[test]

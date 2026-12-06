@@ -109,6 +109,13 @@ for key in SELECT:
     print(f"mass_excess_unc_kev = {f(float(r['dme'].replace('#', '')))}")
     if st:
         print(f"excitation_kev = {f(float(r['exc'].replace('#', '')))}")
+    # NUC1b.1: natural thorium is Th-232 alone. NUBASE lists Th-230 at 0.02 %
+    # (thorium in uranium ores); the game derives Th-230 from the uranium
+    # amount by decay instead, so no abundance is kept for it.
+    if (a, z, st) == (230, 90, 0):
+        abundance = None
+    if (a, z, st) == (232, 90, 0):
+        abundance = 100.0
     if abundance is not None:
         print(f"abundance_percent = {f(abundance)}")
     if r["t"] == "stbl":

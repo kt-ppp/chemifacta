@@ -24,6 +24,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
+use super::radiation::RadiationTable;
 use super::{AVOGADRO, NuclearError, NuclideInventory, NuclideTable};
 
 /// Elementary charge, C (exact, SI 2019).
@@ -102,7 +103,7 @@ pub enum ReadingUnit {
 
 /// Instrument constants [provisional scenario settings].
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[serde(deny_unknown_fields, default)]
 pub struct DetectorSpecs {
     /// Natural ionisation of air in a closed vessel, ion pairs per cm³ per s
     /// [order of magnitude from Wilson's measurements as quoted by
@@ -132,6 +133,11 @@ pub struct DetectorSpecs {
     pub geiger_background_cps: f64,
     /// Fraction of alpha particles that reach the gas and are counted.
     pub geiger_intrinsic_efficiency: f64,
+    /// Sensitive area facing the source for gamma rays, cm².
+    pub geiger_area_cm2: f64,
+    /// Fraction of gamma photons crossing the tube that are counted
+    /// [provisional, a flat value of the order of 1 %].
+    pub geiger_gamma_efficiency: f64,
 }
 
 impl Default for DetectorSpecs {
@@ -154,6 +160,8 @@ impl Default for DetectorSpecs {
             geiger_dead_time_s: 150e-6,
             geiger_background_cps: 0.5,
             geiger_intrinsic_efficiency: 1.0,
+            geiger_area_cm2: 5.0,
+            geiger_gamma_efficiency: 0.01,
         }
     }
 }
@@ -173,6 +181,8 @@ impl DetectorSpecs {
             self.geiger_window_a_eff,
             self.geiger_dead_time_s,
             self.geiger_intrinsic_efficiency,
+            self.geiger_area_cm2,
+            self.geiger_gamma_efficiency,
         ];
         let nonneg = [
             self.natural_ionization_per_cm3_s,
@@ -184,6 +194,7 @@ impl DetectorSpecs {
         if pos.iter().any(|v| !(v.is_finite() && *v > 0.0))
             || nonneg.iter().any(|v| !(v.is_finite() && *v >= 0.0))
             || self.geiger_intrinsic_efficiency > 1.0
+            || self.geiger_gamma_efficiency > 1.0
         {
             return Err(MeasureError::InvalidParameter("detector specs"));
         }
@@ -247,7 +258,7 @@ impl Setup {
             return Err(MeasureError::OutOfRange("absorbers"));
         }
         for a in &self.absorbers {
-            if !(a.areal_mg_cm2.is_finite() && (0.0..=1000.0).contains(&a.areal_mg_cm2))
+            if !(a.areal_mg_cm2.is_finite() && (0.0..=5000.0).contains(&a.areal_mg_cm2))
                 || !(a.a_eff.is_finite() && (1.0..=210.0).contains(&a.a_eff))
             {
                 return Err(MeasureError::OutOfRange("absorber"));
@@ -324,25 +335,73 @@ pub fn alpha_lines(table: &NuclideTable) -> Vec<AlphaLine> {
 pub struct Response {
     /// Alpha particles per second that reach the sensitive gas.
     pub reach_per_s: f64,
-    /// Alpha energy deposited in the sensitive gas, MeV/s.
+    /// Counts per second a Geiger counter would register from the sample
+    /// (alpha + beta + gamma, efficiencies applied). Meaningful for the
+    /// Geiger counter only.
+    pub counted_per_s: f64,
+    /// Beta particles per second that reach the sensitive gas.
+    pub beta_reach_per_s: f64,
+    /// Energy deposited in the sensitive gas by alpha, beta and gamma, MeV/s.
     pub deposit_mev_per_s: f64,
-    /// Activity of the sample in modes the model cannot see (everything but
-    /// alpha decay), Bq: beta, gamma and capture data are not acquired.
+    /// Activity of decays the model has no radiation data for (neither alpha
+    /// nor an ENSDF beta/gamma entry), Bq.
     pub unmodelled_bq: f64,
 }
 
-/// Expected response of a detector with sensitive depth `depth_cm` to a sample.
+/// Air density at 20 °C, g/cm³ (used for the stopping of beta particles).
+pub const AIR_DENSITY_G_CM3: f64 = 1.2047e-3;
+/// Collision stopping power of air for beta particles, MeV cm²/g [rough
+/// constant, close to the minimum value; provisional].
+pub const BETA_STOPPING_AIR: f64 = 2.0;
+/// Empirical beta absorption coefficient μ = 17·E_max^−1.14 cm²/g (E_max in
+/// MeV, light absorbers) [remembered from health-physics texts, not
+/// re-checked: provisional].
+pub fn beta_mass_absorption(emax_mev: f64) -> f64 {
+    17.0 * emax_mev.powf(-1.14)
+}
+
+/// Katz–Penfold range of a beta of end-point energy `emax_mev` in light
+/// materials, mg/cm² [empirical, remembered, provisional].
+pub fn beta_range_mg_cm2(emax_mev: f64) -> f64 {
+    if emax_mev > 2.5 {
+        530.0 * emax_mev - 106.0
+    } else {
+        412.0 * emax_mev.powf(1.265 - 0.0954 * emax_mev.ln())
+    }
+}
+
+/// Expected response of a detector to a sample.
 pub fn expected_response(
     table: &NuclideTable,
+    rad: &RadiationTable,
     sample: &NuclideInventory,
     setup: &Setup,
-    depth_cm: f64,
+    kind: DetectorKind,
+    specs: &DetectorSpecs,
 ) -> Result<Response, MeasureError> {
     setup.validate()?;
-    let x = setup.path_air_cm();
+    let depth = depth_cm(kind, specs);
+    let volume = match kind {
+        DetectorKind::Electroscope => specs.electroscope_volume_cm3,
+        DetectorKind::IonizationChamber => specs.chamber_volume_cm3,
+        DetectorKind::GeigerCounter => 0.0,
+    };
+    let window = if kind == DetectorKind::GeigerCounter {
+        Some(geiger_window(specs))
+    } else {
+        None
+    };
+    let mut path_air = setup.path_air_cm();
+    let mut sheet_mg = setup.absorbers.iter().map(|a| a.areal_mg_cm2).sum::<f64>();
+    if let Some(w) = window {
+        path_air += w.air_equivalent_cm();
+        sheet_mg += w.areal_mg_cm2;
+    }
+    // Everything a beta crosses: the air gap and the sheets.
+    let beta_mg = setup.gap_cm * AIR_DENSITY_G_CM3 * 1000.0 + sheet_mg;
     let lines = alpha_lines(table);
     let mut out = Response::default();
-    let mut alpha_bq = 0.0;
+    let (mut alpha_counted, mut beta_counted, mut gamma_counted) = (0.0, 0.0, 0.0);
     for line in &lines {
         let id = &table.nuclides()[line.nuclide].id;
         let n = sample.amount(id);
@@ -354,22 +413,70 @@ pub fn expected_response(
             return Err(MeasureError::OutOfRange("alpha_energy"));
         }
         let rate = n * AVOGADRO * line.decay_constant * line.fraction;
-        alpha_bq += rate;
-        let r = alpha_range_air_cm(line.energy_mev) - x;
+        let r = alpha_range_air_cm(line.energy_mev) - path_air;
         if r <= 0.0 {
             continue;
         }
         let e_res = alpha_energy_for_range_mev(r);
-        let e_dep = if r <= depth_cm {
+        let e_dep = if r <= depth {
             e_res
         } else {
-            e_res - alpha_energy_for_range_mev(r - depth_cm)
+            e_res - alpha_energy_for_range_mev(r - depth)
         };
         let emitted = rate * GEOMETRY_2PI * setup.source_fraction;
         out.reach_per_s += emitted;
         out.deposit_mev_per_s += emitted * e_dep;
+        alpha_counted += emitted;
     }
-    out.unmodelled_bq = (sample.total_activity_bq(table) - alpha_bq).max(0.0);
+    // Beta and gamma from the ENSDF data (absolute intensities per decay).
+    let d_cm = (setup.gap_cm + depth / 2.0).max(1.0);
+    let sphere = 4.0 * std::f64::consts::PI * d_cm * d_cm;
+    let high_z = setup.absorbers.iter().any(|a| a.a_eff > 40.0);
+    for (i, n) in table.nuclides().iter().enumerate() {
+        let amount = sample.amount(&n.id);
+        if amount == 0.0 {
+            continue;
+        }
+        let Some(l) = n.decay_constant() else {
+            continue;
+        };
+        let activity = amount * AVOGADRO * l;
+        let has_alpha = lines.iter().any(|a| a.nuclide == i);
+        let Some(r) = rad.get(&n.id) else {
+            if !has_alpha {
+                out.unmodelled_bq += activity;
+            }
+            continue;
+        };
+        for b in &r.beta {
+            let emax = b.endpoint_kev / 1000.0;
+            if beta_mg >= beta_range_mg_cm2(emax) {
+                continue;
+            }
+            let t = (-beta_mass_absorption(emax) * beta_mg / 1000.0).exp();
+            let reach = activity * b.percent / 100.0 * GEOMETRY_2PI * t;
+            out.beta_reach_per_s += reach;
+            beta_counted += reach;
+            let stop = BETA_STOPPING_AIR * AIR_DENSITY_G_CM3 * depth;
+            out.deposit_mev_per_s += reach * (b.mean_kev / 1000.0).min(stop);
+        }
+        for g in &r.gamma {
+            if high_z {
+                return Err(MeasureError::OutOfRange("gamma_high_z_absorber"));
+            }
+            let e = g.energy_kev / 1000.0;
+            let (mu, mu_en) = rad
+                .air_coefficients(e.max(0.01))
+                .map_err(|_| MeasureError::OutOfRange("gamma_energy"))?;
+            let rate = activity * g.percent / 100.0;
+            let atten = (-mu * sheet_mg / 1000.0).exp();
+            let fluence = rate / sphere * atten;
+            gamma_counted += fluence * specs.geiger_area_cm2;
+            out.deposit_mev_per_s += fluence * e * mu_en * AIR_DENSITY_G_CM3 * volume;
+        }
+    }
+    out.counted_per_s = (alpha_counted + beta_counted) * specs.geiger_intrinsic_efficiency
+        + gamma_counted * specs.geiger_gamma_efficiency;
     Ok(out)
 }
 
@@ -535,6 +642,108 @@ pub fn fit_half_life(points: &[(f64, f64, f64)]) -> Result<HalfLifeFit, MeasureE
     })
 }
 
+/// Result of a decay-plus-constant fit.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct HalfLifeFloorFit {
+    pub half_life_s: f64,
+    pub sigma_s: f64,
+    pub amplitude: f64,
+    /// The constant part (a long-lived or equilibrium contribution).
+    pub floor: f64,
+    pub chi2_per_dof: f64,
+    pub used: usize,
+}
+
+/// Fits `v(t) = a·exp(−λt) + c` to points `(t, v, σ)`; for each λ the linear
+/// parameters `a` and `c` are solved exactly, λ is found by golden-section
+/// search on ln λ between half-lives of 0.01× and 100× the time span, and σ
+/// comes from the Δχ² = 1 interval. Needs ≥ 5 points with σ > 0.
+pub fn fit_half_life_with_floor(
+    points: &[(f64, f64, f64)],
+) -> Result<HalfLifeFloorFit, MeasureError> {
+    let pts: Vec<_> = points
+        .iter()
+        .filter(|(t, v, s)| t.is_finite() && v.is_finite() && s.is_finite() && *s > 0.0)
+        .copied()
+        .collect();
+    if pts.len() < 5 {
+        return Err(MeasureError::InsufficientData);
+    }
+    let span = pts.iter().map(|p| p.0).fold(f64::MIN, f64::max)
+        - pts.iter().map(|p| p.0).fold(f64::MAX, f64::min);
+    if span <= 0.0 {
+        return Err(MeasureError::InsufficientData);
+    }
+    // chi² at λ, with the best linear parameters.
+    let solve = |lam: f64| -> (f64, f64, f64) {
+        let (mut s11, mut s12, mut s22, mut b1, mut b2) = (0.0, 0.0, 0.0, 0.0, 0.0);
+        for (t, v, s) in &pts {
+            let w = 1.0 / (s * s);
+            let e = (-lam * t).exp();
+            s11 += w * e * e;
+            s12 += w * e;
+            s22 += w;
+            b1 += w * e * v;
+            b2 += w * v;
+        }
+        let d = s11 * s22 - s12 * s12;
+        if d <= 0.0 {
+            return (f64::MAX, 0.0, 0.0);
+        }
+        let a = (b1 * s22 - b2 * s12) / d;
+        let c = (s11 * b2 - s12 * b1) / d;
+        let chi2: f64 = pts
+            .iter()
+            .map(|(t, v, s)| ((v - a * (-lam * t).exp() - c) / s).powi(2))
+            .sum();
+        (chi2, a, c)
+    };
+    let ln2 = std::f64::consts::LN_2;
+    let (mut lo, mut hi) = ((ln2 / (100.0 * span)).ln(), (ln2 / (0.01 * span)).ln());
+    let phi = (5.0_f64.sqrt() - 1.0) / 2.0;
+    let f = |x: f64| solve(x.exp()).0;
+    for _ in 0..120 {
+        let (x1, x2) = (hi - phi * (hi - lo), lo + phi * (hi - lo));
+        if f(x1) < f(x2) {
+            hi = x2;
+        } else {
+            lo = x1;
+        }
+    }
+    let x0 = 0.5 * (lo + hi);
+    let lam = x0.exp();
+    let (chi2, a, c) = solve(lam);
+    if !(lam > 0.0 && a > 0.0) {
+        return Err(MeasureError::InsufficientData);
+    }
+    // Δχ² = 1 on each side of the minimum, by bisection on ln λ.
+    let edge = |dir: f64| {
+        let (mut near, mut far) = (x0, x0 + dir * 8.0);
+        if f(far) <= chi2 + 1.0 {
+            return far;
+        }
+        for _ in 0..80 {
+            let mid = 0.5 * (near + far);
+            if f(mid) <= chi2 + 1.0 {
+                near = mid;
+            } else {
+                far = mid;
+            }
+        }
+        near
+    };
+    let sigma_lam = 0.5 * (edge(1.0).exp() - edge(-1.0).exp());
+    let half = ln2 / lam;
+    Ok(HalfLifeFloorFit {
+        half_life_s: half,
+        sigma_s: half * sigma_lam / lam,
+        amplitude: a,
+        floor: c,
+        chi2_per_dof: chi2 / (pts.len() - 3) as f64,
+        used: pts.len(),
+    })
+}
+
 /// Everything per-setup that a bench needs from the specs.
 pub fn depth_cm(kind: DetectorKind, s: &DetectorSpecs) -> f64 {
     match kind {
@@ -578,7 +787,7 @@ pub fn expected_reading(
                 * collection_fraction(setup.voltage_v, specs.chamber_saturation_v)
         }
         DetectorKind::GeigerCounter => {
-            let n = response.reach_per_s * specs.geiger_intrinsic_efficiency
+            let n = response.counted_per_s
                 + if with_background {
                     specs.geiger_background_cps
                 } else {
