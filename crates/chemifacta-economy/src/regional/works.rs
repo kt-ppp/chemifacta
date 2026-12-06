@@ -4599,8 +4599,38 @@ impl RegionalIndustry {
             return Ok(self.works_store.remove(item));
         }
         let (taken, rest) = held.split(kg / total).map_err(error)?;
+        // ECON3b.1: the places of the item follow the mass left, evenly (a sale of a
+        // part of an item left them at the old total, and a save written then did
+        // not load).
+        let rest_kg = lot_kg(&rest)?;
+        let places = self.item_places(item)?;
         self.works_store.insert(item.to_owned(), rest);
+        if self.works_places.contains_key(item) {
+            self.set_places(item, haul::normalized(&places, rest_kg));
+        }
         Ok(Some(taken))
+    }
+    /// ECON3b.1: the places of a warehouse item written before the sale of a part of it
+    /// followed the mass left (the saves that did not load): scale them to the mass held.
+    pub(super) fn repair_places(&mut self) -> Result<()> {
+        let items: Vec<String> = self.works_places.keys().cloned().collect();
+        for item in items {
+            let Some(lot) = self.works_store.get(&item) else {
+                continue;
+            };
+            let total = lot_kg(lot)?;
+            let places = self.works_places[&item].clone();
+            let sum: f64 = places.iter().map(|p| p.kg).sum();
+            if total > 0.0
+                && sum.is_finite()
+                && sum > 0.0
+                && places.iter().all(|p| p.kg.is_finite() && p.kg > 0.0)
+                && (sum - total).abs() > 1e-9 * total
+            {
+                self.set_places(&item, haul::normalized(&places, total));
+            }
+        }
+        Ok(())
     }
     fn release_lot(
         &mut self,

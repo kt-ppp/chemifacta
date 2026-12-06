@@ -25,7 +25,9 @@ schema_version = 1
 classification = "provisional"
 
 [salicylic_acid]
-reference_price_per_kg = 400.0
+# ECON3b.1 [暫定]: the ratio to the aspirin of the 1900-1919 prices (400 / 823) kept on the aspirin of the base era (139.07):
+# 67.59, so that the acid costs less than the aspirin made of it. It was 400.0.
+reference_price_per_kg = 67.59
 kg_per_person_year = 0.002
 elasticity = 1.0
 [[salicylic_acid.bands]]
