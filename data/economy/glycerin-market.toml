@@ -9,7 +9,8 @@ schema_version = 1
 # 1904 value of US soap works' glycerin (SOAPMKT1a 5) times the crude's mean
 # share of the refined value per pound, 0.71 (USITC report 131, table 49,
 # 1919-35) [derived].
-reference_price_per_kg = 34.4
+# ECON3b [暫定]: the wage parity of 1900 (1 dollar = 50 coins; it was at the gold parity 164.39): 34.4 x 50 / 164.39 = 10.46.
+reference_price_per_kg = 10.46
 # D0: half of what the city's soap could give, 2.00 kg of soap per person and
 # year x 0.050 kg glycerol per kg x 1/2; the city's opening soap demand (its
 # multiplier included) sets it. No use for explosives is counted.

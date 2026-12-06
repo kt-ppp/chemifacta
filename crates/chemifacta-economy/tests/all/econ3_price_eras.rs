@@ -113,31 +113,67 @@ fn every_reference_price_of_the_markets_has_a_row() {
 #[test]
 fn base_era_values_follow_their_method() {
     let ledger = ledger();
-    let wage = 100.0 / float(&ledger["anchors"], "us_1900_day_wage_dollars");
+    let rows = ledger["prices"].as_array().unwrap();
+    let by_id = |id: &str| {
+        rows.iter()
+            .find(|row| row["id"].as_str() == Some(id))
+            .unwrap()
+    };
     let gold = float(&ledger["anchors"], "gold_parity_coins_per_dollar");
-    for row in ledger["prices"].as_array().unwrap() {
+    let default_wage = float(&ledger["anchors"], "us_1900_day_wage_dollars");
+    for row in rows {
         let id = row["id"].as_str().unwrap();
         let method = row["method"].as_str().unwrap();
         let value = float(row, "value");
+        let applied = row["applied"].as_bool().unwrap();
         let tier = row["tier"].as_integer().unwrap();
         assert!((1..=3).contains(&tier), "{id}");
         let target = row.get("target").map(|t| t.as_float().unwrap());
+        // An applied row holds its base-era value in its file; the others say why not.
+        if applied {
+            assert!((target.unwrap() - value).abs() < 1e-9, "{id}");
+        } else {
+            assert!(!row["reason"].as_str().unwrap_or("").is_empty(), "{id}");
+        }
+        let base = row.get("previous").map_or(value, |p| p.as_float().unwrap());
         match method {
             "same" => assert_eq!(target, Some(value), "{id}"),
             "legacy" => assert!(target.is_none(), "{id}"),
             "pending" => {
-                assert!(target.is_none(), "{id}");
+                assert!(target.is_none() && !applied, "{id}");
                 assert!(
                     !row["pending"].as_str().unwrap_or("").is_empty(),
                     "{id}: a pending row names the missing datum"
                 );
             }
             "wage_parity" => {
-                // Wage parity applies to US dollars only (the gold parity of those prices).
+                // Wage parity applies to the dollars of the United States only (the gold
+                // parity of those prices): 100 coins is the day's wage of that year.
                 assert_eq!(row["currency"].as_str(), Some("dollars"), "{id}");
+                let wage = row
+                    .get("wage_dollars")
+                    .map_or(default_wage, |w| w.as_float().unwrap());
                 assert!(
-                    (target.unwrap() - value * wage / gold).abs() < 0.006,
+                    (target.unwrap() - base * (100.0 / wage) / gold).abs() < 0.006,
                     "{id}"
+                );
+            }
+            "ratio_parent" => {
+                let parent = by_id(row["parent"].as_str().unwrap());
+                let expected = float(parent, "target") * float(row, "ratio");
+                assert!(
+                    (target.unwrap() - expected).abs() < 0.006,
+                    "{id}: {expected}"
+                );
+            }
+            "feed_cost" => {
+                let copper = float(by_id("copper_refined"), "target");
+                let acid = float(by_id("h2so4_market"), "target");
+                let expected = (float(row, "cu_kg") * copper + float(row, "h2so4_kg") * acid)
+                    / float(row, "material_share");
+                assert!(
+                    (target.unwrap() - expected).abs() < 0.05,
+                    "{id}: {expected}"
                 );
             }
             // The cement copper has no series of its own: see the end of the test.
@@ -161,25 +197,15 @@ fn base_era_values_follow_their_method() {
                 }
                 assert!(
                     (target.unwrap() - expected).abs() < 0.006 * expected.max(1.0),
-                    "{id}: ledger {:?}, recomputed {expected}",
-                    target
+                    "{id}: ledger {target:?}, recomputed {expected}"
                 );
             }
             other => panic!("{id}: unknown method {other}"),
         }
     }
     // The cement copper is the refined copper at its 0.75 copper share (MET2a-2).
-    let by_id = |id: &str| {
-        ledger["prices"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .find(|row| row["id"].as_str() == Some(id))
-            .unwrap()
-            .clone()
-    };
-    let refined = float(&by_id("copper_refined"), "target");
-    let cement = float(&by_id("copper_cement"), "target");
+    let refined = float(by_id("copper_refined"), "target");
+    let cement = float(by_id("copper_cement"), "target");
     assert!((cement - 0.75 * refined).abs() < 0.006);
 }
 

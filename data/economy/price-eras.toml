@@ -5,7 +5,10 @@
 # the base era, direct), 3 the ware did not (price of the incumbent older ware, or the wage-parity
 # fallback, 1 dollar = 50 coins). `method`: same, tooke, tooke_ratio, tooke_upper, wage_parity
 # (fallback, provisional), pending (datum named in `pending`), legacy (kept for older saves).
-# Only ECON3a: nothing here is read by the game yet; ECON3b will take the targets from here.
+# ECON3b: `applied = true` rows hold the base-era value in their data file now (`previous` is the old one); the
+# game reads the data files, not this ledger. `applied = false` rows keep the value of the file; `reason` says why.
+# More methods: feed_cost (the producers' cost at the base era's feeds), ratio_parent (the ratio to a ware of the
+# same era kept on the base era's price of that ware), wage_parity with `wage_dollars` (the day's wage of the year).
 # Tooke II pages are read from the page images (archive.org historyofpriceso02tookuoft, n = page + 9).
 schema_version = 1
 
@@ -38,6 +41,7 @@ currency = 'pence'
 class = 'source'
 tier = 1
 method = 'same'
+applied = true
 target = 30.75
 note = 'Dossie 1758 p.158, 4d/lb after the sulfur method, /0.956.'
 
@@ -54,6 +58,8 @@ currency = 'pence'
 class = 'source'
 tier = 1
 method = 'legacy'
+applied = false
+reason = 'older-save form, never applied'
 note = 'Dossie 10-12d/lb, the price BEFORE the sulfur method (ECON2a). Kept only as the older-save form: a save holds its own copy of config.toml, tests build the older form with it; a new game takes 30.75 by AdoptChemicalMarkets.'
 
 [[prices]]
@@ -69,6 +75,7 @@ currency = 'pounds'
 class = 'derived'
 tier = 1
 method = 'same'
+applied = true
 target = 70.74
 note = 'Tooke II p.397, Carthagena barilla 1782-94 in bond, 25 %.'
 
@@ -85,6 +92,7 @@ currency = 'pence'
 class = 'derived'
 tier = 1
 method = 'same'
+applied = true
 target = 692.4
 note = 'Ure 1839 p.1081, sal ammoniac 2s6d/lb. NH3 share of NH4Cl is 31.84 % (30d x 7.3487 / 0.3184 = 692.4); the old note "14.44 %" in config.toml was wrong.'
 
@@ -101,6 +109,7 @@ currency = 'silver'
 class = 'provisional'
 tier = 1
 method = 'same'
+applied = true
 target = 3.76
 note = 'SALT1b-4: from the model of the native salt making, not a quotation.'
 
@@ -117,6 +126,7 @@ currency = 'pounds'
 class = 'source'
 tier = 1
 method = 'same'
+applied = true
 target = 6.4
 note = 'Tintern charcoal pig iron 1794 (IRON1a).'
 
@@ -133,6 +143,7 @@ currency = 'pounds'
 class = 'derived'
 tier = 1
 method = 'same'
+applied = true
 target = 15.7
 note = 'Tooke II p.404 1782-99 median.'
 
@@ -149,6 +160,7 @@ currency = 'pounds'
 class = 'derived'
 tier = 1
 method = 'same'
+applied = true
 target = 16.9
 note = 'Lead x 1.074 (Blaydon letters 1833).'
 
@@ -165,6 +177,7 @@ currency = 'pence'
 class = 'derived'
 tier = 1
 method = 'same'
+applied = true
 target = 0.65
 note = 'Sussex 1792-93, 30 kg/bushel.'
 
@@ -181,6 +194,7 @@ currency = 'pounds'
 class = 'derived'
 tier = 1
 method = 'same'
+applied = true
 target = 20.0
 pending = '1782-94 glass price (excise-paid) - low priority'
 note = 'Untaxed window glass 1845 rounded; the glass of 1782-94 was taxed, no quotation of it was read.'
@@ -198,6 +212,7 @@ currency = 'shillings'
 class = 'derived'
 tier = 1
 method = 'same'
+applied = true
 target = 0.22
 pending = 'Newcastle coal 1782-94 (not in Tooke)'
 note = 'Newcastle manufacturing coal 5s6d/ton 1860 (BAL2 S5). Coal is near-constant in real terms; accepted for the base era.'
@@ -207,7 +222,8 @@ id = 'copper_refined'
 ware = 'refined copper'
 file = 'copper-refining-markets.toml'
 key = 'refined_copper.reference_price_per_kg'
-value = 45.33
+value = 64.6
+previous = 45.33
 unit = 'silver/kg'
 year = 1903
 country = 'US'
@@ -215,6 +231,7 @@ currency = 'dollars'
 class = 'derived'
 tier = 2
 method = 'tooke'
+applied = true
 target = 64.6
 series = [84.5, 84.5, 81.5, 78, 82, 80, 80, 76, 84, 86, 86]
 factor = 0.7873652
@@ -226,7 +243,8 @@ id = 'copper_cement'
 ware = 'cement copper'
 file = 'cement-copper.toml'
 key = 'reference_price_per_kg'
-value = 34.0
+value = 48.45
+previous = 34.0
 unit = 'silver/kg (copper share 0.75)'
 year = 1903
 country = 'US'
@@ -234,6 +252,7 @@ currency = 'dollars'
 class = 'derived'
 tier = 2
 method = 'tooke'
+applied = true
 target = 48.45
 note = 'Refined x 0.75 as now (MET2a-2).'
 
@@ -250,10 +269,12 @@ currency = 'pounds'
 class = 'derived'
 tier = 2
 method = 'tooke'
+applied = false
 target = 33.98
 series = [37.75, 34.0, 39.75, 45.33, 50.83, 52.0, 39.67, 42.83, 43.25, 42.67, 45.5, 43.0, 44.5]
 factor = 0.7873652
 source = 'Tooke II p.415 (n424)'
+reason = 'the file is read by the soap works (feedstock); 6 % from 33.98, left (not worth a change of an old save)'
 note = 'Tooke II p.415, Russia Y.C. tallow, quarterly quotes 1782-94 in s/cwt. Close to the 32 now.'
 
 [[prices]]
@@ -261,7 +282,8 @@ id = 'sugar_raw'
 ware = 'muscovado sugar (raw)'
 file = 'ferm2-markets.toml'
 key = 'granulated_sugar.reference_price_per_kg'
-value = 17.5
+value = 47.49
+previous = 17.5
 unit = 'silver/kg (value is the refined)'
 year = 1900
 country = 'US'
@@ -269,6 +291,7 @@ currency = 'dollars'
 class = 'derived'
 tier = 2
 method = 'tooke_ratio'
+applied = true
 target = 47.49
 series = [42.25, 30.5, 31.5, 32.25, 39.5, 36.33, 37.5, 39.0, 43.5, 57.25, 61.75, 58.25, 49.25]
 factor = 0.7873652
@@ -280,7 +303,8 @@ id = 'ethanol'
 ware = 'ethanol'
 file = 'fermentation-markets.toml'
 key = 'ethanol.reference_price_per_kg'
-value = 18.0
+value = 66.63
+previous = 18.0
 unit = 'silver/kg ethanol'
 year = 1910
 country = 'US'
@@ -288,19 +312,21 @@ currency = 'dollars'
 class = 'derived'
 tier = 2
 method = 'tooke_upper'
+applied = true
 target = 66.63
 series = [51.25, 38.0, 40.5, 34.0, 29.7, 33.5, 37.75, 33.0, 39.25, 47.5, 50.75, 55.5, 42.17]
 factor = 1.6254004
 source = 'Tooke II p.412 (n421)'
 pending = 'plain (grain/molasses) spirit 1780s price'
-note = 'Tooke II p.412 Jamaica rum, 1782-94 pence per proof gallon (ex duty); 2.0508 kg ethanol per imperial proof gallon (57.15 % vol, 0.78934 g/mL). Rum is a flavoured, aged spirit: an UPPER bound for a plain spirit [provisional].'
+note = 'Tooke II p.412, Jamaica rum 1782-94, ex duty (the duty of 5-8 shillings stands in its own column and is larger than the price). Rum is aged and flavoured: an upper bound for a plain spirit [provisional].'
 
 [[prices]]
 id = 'lamp_oil'
 ware = 'lamp oil'
 file = 'petroleum-markets.toml'
 key = 'lamp_oil.reference_price_per_kg'
-value = 30.0
+value = 20.0
+previous = 30.0
 unit = 'silver/kg'
 year = 1880
 country = 'US'
@@ -308,6 +334,7 @@ currency = 'dollars'
 class = 'derived'
 tier = 2
 method = 'tooke'
+applied = true
 target = 20.0
 series = [27.0, 25.0, 24.5, 23.5, 20.0, 18.0, 16.75, 17.5, 19.75, 20.75, 24.5, 23.5, 24.5]
 factor = 0.9115667
@@ -327,7 +354,9 @@ currency = 'pounds'
 class = 'derived'
 tier = 2
 method = 'pending'
+applied = false
 pending = 'brimstone price 1782-94 (Dossie 1758 near p.158? Parkes 1830? Postlethwayt)'
+reason = 'no base-era datum (pending) or a live works file or an internal price structure kept together (rubber, ADV1e: follows the feeds): see docs/process/ECON3.md 12'
 note = 'Two values for one ware: 6.30 (1861 London rough brimstone, merchant) and 2.17 (1887 Sicily mine gate, ECON2c). Not in Tooke.'
 
 [[prices]]
@@ -343,7 +372,9 @@ currency = 'pounds'
 class = 'derived'
 tier = 2
 method = 'pending'
+applied = false
 pending = 'saltpetre price 1782-94 (India, East India Company sales)'
+reason = 'no base-era datum (pending) or a live works file or an internal price structure kept together (rubber, ADV1e: follows the feeds): see docs/process/ECON3.md 12'
 note = 'Three values: 5.80 deposit, 7.30 port (1871 Lunge), 9.84 (costs.toml, old). Soda nitre came to Europe only after 1830; saltpetre (KNO3) is the 1780s ware.'
 
 [[prices]]
@@ -359,7 +390,9 @@ currency = 'pounds'
 class = 'derived'
 tier = 3
 method = 'pending'
+applied = false
 pending = 'price of bleaching liquor/powder 1799-1810 (Tennant), cost of the cloth bleacher'
+reason = 'no base-era datum (pending) or a live works file or an internal price structure kept together (rubber, ADV1e: follows the feeds): see docs/process/ECON3.md 12'
 note = 'Invented 1799; incumbents in the base era are sun-bleaching (no price). Priced beside the soda ash, caustic soda is 106.7 and bleaching powder 10: the eras differ by a factor of ten.'
 
 [[prices]]
@@ -375,6 +408,7 @@ currency = 'pounds'
 class = 'derived'
 tier = 1
 method = 'same'
+applied = true
 target = 106.69
 note = '1.472 x 70.74 + 2.55 (causticizing); follows the soda ash. The 6.0 in chlor-alkali-market.toml is a fallback that is never used while a soda ash price exists.'
 
@@ -391,7 +425,9 @@ currency = 'pounds'
 class = 'provisional'
 tier = 2
 method = 'pending'
+applied = false
 pending = 'soap price 1782-94 (Mortimer, Postlethwayt, excise accounts)'
+reason = 'no base-era datum (pending) or a live works file or an internal price structure kept together (rubber, ADV1e: follows the feeds): see docs/process/ECON3.md 12'
 note = 'Soap price of the 1780s: not in Tooke.'
 
 [[prices]]
@@ -407,7 +443,9 @@ currency = 'pounds'
 class = 'derived'
 tier = 3
 method = 'pending'
+applied = false
 pending = 'palm/coconut oil price (Tooke has Gallipoli olive oil, p.407, a candidate)'
+reason = 'no base-era datum (pending) or a live works file or an internal price structure kept together (rubber, ADV1e: follows the feeds): see docs/process/ECON3.md 12'
 note = 'Palm and coconut oil came to Europe in quantity after 1800.'
 
 [[prices]]
@@ -415,17 +453,22 @@ id = 'bluestone'
 ware = 'bluestone'
 file = 'copper-refining-markets.toml'
 key = 'bluestone.reference_price_per_kg'
-value = 13.5
+value = 34.4
+previous = 13.5
 unit = 'silver/kg'
 year = 1900
 country = 'US'
 currency = 'dollars'
 class = 'derived'
 tier = 2
-method = 'wage_parity'
-target = 4.11
+method = 'feed_cost'
+applied = true
+target = 34.4
+cu_kg = 0.2545
+h2so4_kg = 0.3927
+material_share = 0.83
 pending = 'copper sulphate price 1780s-1830s'
-note = 'Cost of the producers near New York 1900. Fallback: wage parity (1 dollar = 50 coins). The cellulose works buy it at 20.2 (CM29 1927): one ware in two years.'
+note = 'ECON3b: producers’ cost at the base era’s feeds: (0.2545 kg Cu x refined copper + 0.3927 kg H2SO4 x 30.75) / 0.83 (Hofman: copper and acid 152.63 of 183.93 dollars). Was 13.5 (1900 near New York). The cellulose works still buy CuSO4 at 20.2 (live file, ECON3c).'
 
 [[prices]]
 id = 'zinc_sulfate'
@@ -440,7 +483,9 @@ currency = 'dollars'
 class = 'derived'
 tier = 2
 method = 'pending'
+applied = false
 pending = 'the 1927 US wage (needed for wage parity)'
+reason = 'no base-era datum (pending) or a live works file or an internal price structure kept together (rubber, ADV1e: follows the feeds): see docs/process/ECON3.md 12'
 note = 'CM29 p.655 (1927).'
 
 [[prices]]
@@ -456,8 +501,11 @@ currency = 'dollars'
 class = 'derived'
 tier = 2
 method = 'wage_parity'
+applied = false
 target = 4.38
+wage_dollars = 2.0
 pending = 'gunpowder price 1782-94 (Government contract prices, Parliamentary papers)'
+reason = 'live file (explosives.toml is read by the works at every run, not captured by a command): ECON3c'
 note = 'US census 1900 wholesale value. Fallback: wage parity.'
 
 [[prices]]
@@ -473,8 +521,11 @@ currency = 'dollars'
 class = 'derived'
 tier = 3
 method = 'wage_parity'
+applied = false
 target = 10.58
+wage_dollars = 2.0
 pending = 'incumbent: black powder (previous row)'
+reason = 'live file (explosives.toml is read by the works at every run, not captured by a command): ECON3c'
 note = 'Invented 1867; incumbent in the base era is black powder. Fallback: wage parity.'
 
 [[prices]]
@@ -482,17 +533,21 @@ id = 'acetic'
 ware = 'acetic acid'
 file = 'fermentation-markets.toml'
 key = 'acetic_acid.reference_price_per_kg'
-value = 22.0
+value = 81.44
+previous = 22.0
 unit = 'silver/kg'
 year = 1902
 country = 'US'
 currency = 'dollars'
 class = 'derived'
 tier = 2
-method = 'wage_parity'
-target = 6.69
+method = 'ratio_parent'
+applied = true
+target = 81.44
+parent = 'ethanol'
+ratio = 1.2222222222222223
 pending = 'vinegar price 1780s'
-note = 'Munroe 1902. Fallback: wage parity. In the base era vinegar and pyroligneous acid.'
+note = 'ECON3b: the 1900-1910 ratio to the ethanol (22.0/18.0) kept on the base era’s ethanol [provisional]. Was 22.0.'
 
 [[prices]]
 id = 'yeast'
@@ -507,7 +562,9 @@ currency = 'silver'
 class = 'provisional'
 tier = 3
 method = 'pending'
+applied = false
 pending = 'brewer’s barm price'
+reason = 'no base-era datum (pending) or a live works file or an internal price structure kept together (rubber, ADV1e: follows the feeds): see docs/process/ECON3.md 12'
 note = 'No source.'
 
 [[prices]]
@@ -515,7 +572,8 @@ id = 'glycerin'
 ware = 'crude glycerin (pure)'
 file = 'glycerin-market.toml'
 key = 'glycerin.reference_price_per_kg'
-value = 34.4
+value = 10.46
+previous = 34.4
 unit = 'silver/kg'
 year = 1904
 country = 'US'
@@ -523,7 +581,9 @@ currency = 'dollars'
 class = 'derived'
 tier = 3
 method = 'wage_parity'
+applied = true
 target = 10.46
+wage_dollars = 2.0
 note = 'Discovered 1779, no trade before 1850s. Fallback: wage parity.'
 
 [[prices]]
@@ -531,32 +591,42 @@ id = 'paraffin'
 ware = 'paraffin wax'
 file = 'petroleum-markets.toml'
 key = 'paraffin_wax.reference_price_per_kg'
-value = 29.0
+value = 30.8
+previous = 29.0
 unit = 'silver/kg'
 year = 1880
 country = 'US'
 currency = 'dollars'
 class = 'derived'
 tier = 3
-method = 'pending'
+method = 'ratio_parent'
+applied = true
+target = 30.8
+parent = 'tallow'
+ratio = 0.90625
 pending = 'price in the base era of the incumbent ware'
-note = 'incumbent: beeswax and tallow candles'
+note = 'ECON3b: the ratio to the tallow of 1880 (29/32) kept on the base era’s tallow (Tooke II p.415) [provisional]. Was 29.0.'
 
 [[prices]]
 id = 'naphtha'
 ware = 'naphtha'
 file = 'petroleum-markets.toml'
 key = 'naphtha.reference_price_per_kg'
-value = 15.0
+value = 10.0
+previous = 15.0
 unit = 'silver/kg'
 year = 1880
 country = 'US'
 currency = 'dollars'
 class = 'derived'
 tier = 3
-method = 'pending'
+method = 'ratio_parent'
+applied = true
+target = 10.0
+parent = 'lamp_oil'
+ratio = 0.5
 pending = 'price in the base era of the incumbent ware'
-note = 'incumbent: turpentine'
+note = 'ECON3b: half the lamp oil’s (PET1d). Was 15.0.'
 
 [[prices]]
 id = 'dye'
@@ -571,7 +641,9 @@ currency = 'silver'
 class = 'provisional'
 tier = 3
 method = 'pending'
+applied = false
 pending = 'price in the base era of the incumbent ware'
+reason = 'no base-era datum (pending) or a live works file or an internal price structure kept together (rubber, ADV1e: follows the feeds): see docs/process/ECON3.md 12'
 note = 'incumbent: madder'
 
 [[prices]]
@@ -587,7 +659,9 @@ currency = 'dollars'
 class = 'derived'
 tier = 3
 method = 'pending'
+applied = false
 pending = 'price in the base era of the incumbent ware'
+reason = 'no base-era datum (pending) or a live works file or an internal price structure kept together (rubber, ADV1e: follows the feeds): see docs/process/ECON3.md 12'
 note = 'incumbent: leather and oilcloth; MOVE TOGETHER with crude rubber 230 and other materials 156 in rubber-works.toml (crude 230 per kg buys goods worth 650 per kg crude: not a conflict, my first survey was wrong)'
 
 [[prices]]
@@ -603,7 +677,9 @@ currency = 'dollars'
 class = 'derived'
 tier = 3
 method = 'pending'
+applied = false
 pending = 'price in the base era of the incumbent ware'
+reason = 'no base-era datum (pending) or a live works file or an internal price structure kept together (rubber, ADV1e: follows the feeds): see docs/process/ECON3.md 12'
 note = 'incumbent: horn, bone, wood'
 
 [[prices]]
@@ -619,7 +695,9 @@ currency = 'pounds'
 class = 'provisional'
 tier = 3
 method = 'pending'
+applied = false
 pending = 'price in the base era of the incumbent ware'
+reason = 'no base-era datum (pending) or a live works file or an internal price structure kept together (rubber, ADV1e: follows the feeds): see docs/process/ECON3.md 12'
 note = 'about twice the sulfuric (aqua fortis was known before 1782; no 1780s price read)'
 
 [[prices]]
@@ -627,31 +705,37 @@ id = 'aspirin'
 ware = 'aspirin'
 file = 'ferm2-markets.toml'
 key = 'aspirin.reference_price_per_kg'
-value = 823.0
+value = 139.07
+previous = 823.0
 unit = 'silver/kg'
 year = 1919
 country = 'US'
 currency = 'dollars'
 class = 'derived'
 tier = 3
-method = 'pending'
-pending = 'US unskilled day wage in 1919 (BLS) for wage parity; and the incumbent price'
-note = 'incumbent: willow bark and natural salicylates. War/post-war year.'
+method = 'wage_parity'
+applied = true
+target = 139.07
+wage_dollars = 3.6
+note = 'ECON3b [provisional]: wage parity of 1919-20; 3.6 dollars a day is the NBER common-labour rate of January 1922 (0.45 an hour x 8), used for 1919-21 as no earlier figure was read.'
 
 [[prices]]
 id = 'acetanilide'
 ware = 'acetanilide'
 file = 'ferm2-markets.toml'
 key = 'acetanilide.reference_price_per_kg'
-value = 174.0
+value = 29.4
+previous = 174.0
 unit = 'silver/kg'
 year = 1919
 country = 'US'
 currency = 'dollars'
 class = 'derived'
 tier = 3
-method = 'pending'
-pending = 'US unskilled day wage in 1919 (BLS) for wage parity; and the incumbent price'
+method = 'wage_parity'
+applied = true
+target = 29.4
+wage_dollars = 3.6
 note = 'incumbent: bark febrifuges (cinchona). War/post-war year.'
 
 [[prices]]
@@ -659,15 +743,18 @@ id = 'phenolic'
 ware = 'phenolic resin'
 file = 'resin-market.toml'
 key = 'phenolic_resin.reference_price_per_kg'
-value = 292.7
+value = 49.46
+previous = 292.7
 unit = 'silver/kg'
 year = 1921
 country = 'US'
 currency = 'dollars'
 class = 'derived'
 tier = 3
-method = 'pending'
-pending = 'US unskilled day wage in 1921 (BLS) for wage parity; and the incumbent price'
+method = 'wage_parity'
+applied = true
+target = 49.46
+wage_dollars = 3.6
 note = 'incumbent: shellac and natural resins. War/post-war year.'
 
 [[prices]]
@@ -675,16 +762,19 @@ id = 'rayon'
 ware = 'rayon fibre'
 file = 'cellulose-market.toml'
 key = 'rayon_fiber.reference_price_per_kg'
-value = 510.0
+value = 69.72
+previous = 510.0
 unit = 'silver/kg'
 year = 1927
 country = 'US'
 currency = 'dollars'
 class = 'derived'
 tier = 3
-method = 'pending'
-pending = 'US unskilled day wage in 1927 (BLS) for wage parity; and the incumbent price'
-note = 'incumbent: silk. War/post-war year.'
+method = 'wage_parity'
+applied = true
+target = 69.72
+wage_dollars = 4.45
+note = 'ECON3b [provisional]: wage parity of 1927; 4.45 dollars a day is the NBER common-labour rate of 1927 (0.555 an hour x 8, FRED M08259 from the NBER).'
 
 [[prices]]
 id = 'salicylic'
@@ -699,7 +789,9 @@ currency = 'silver'
 class = 'provisional'
 tier = 3
 method = 'pending'
+applied = false
 pending = 'base-era incumbent, or re-derive from the base-era feeds in ECON3b'
+reason = 'no base-era datum (pending) or a live works file or an internal price structure kept together (rubber, ADV1e: follows the feeds): see docs/process/ECON3.md 12'
 note = 'no source'
 
 [[prices]]
@@ -715,7 +807,9 @@ currency = 'silver'
 class = 'provisional'
 tier = 3
 method = 'pending'
+applied = false
 pending = 'base-era incumbent, or re-derive from the base-era feeds in ECON3b'
+reason = 'no base-era datum (pending) or a live works file or an internal price structure kept together (rubber, ADV1e: follows the feeds): see docs/process/ECON3.md 12'
 note = 'no source'
 
 [[prices]]
@@ -731,7 +825,9 @@ currency = 'silver'
 class = 'provisional'
 tier = 3
 method = 'pending'
+applied = false
 pending = 'base-era incumbent, or re-derive from the base-era feeds in ECON3b'
+reason = 'no base-era datum (pending) or a live works file or an internal price structure kept together (rubber, ADV1e: follows the feeds): see docs/process/ECON3.md 12'
 note = 'no source'
 
 [[prices]]
@@ -747,7 +843,9 @@ currency = 'silver'
 class = 'provisional'
 tier = 3
 method = 'pending'
+applied = false
 pending = 'base-era incumbent, or re-derive from the base-era feeds in ECON3b'
+reason = 'no base-era datum (pending) or a live works file or an internal price structure kept together (rubber, ADV1e: follows the feeds): see docs/process/ECON3.md 12'
 note = 'no source'
 
 [[prices]]
@@ -763,7 +861,9 @@ currency = 'silver'
 class = 'provisional'
 tier = 3
 method = 'pending'
+applied = false
 pending = 'base-era incumbent, or re-derive from the base-era feeds in ECON3b'
+reason = 'no base-era datum (pending) or a live works file or an internal price structure kept together (rubber, ADV1e: follows the feeds): see docs/process/ECON3.md 12'
 note = '1914 Germany, Galalith'
 
 [[prices]]
@@ -779,7 +879,9 @@ currency = 'silver'
 class = 'provisional'
 tier = 3
 method = 'pending'
+applied = false
 pending = 'base-era incumbent, or re-derive from the base-era feeds in ECON3b'
+reason = 'no base-era datum (pending) or a live works file or an internal price structure kept together (rubber, ADV1e: follows the feeds): see docs/process/ECON3.md 12'
 note = 'set at 1.5-2.5 x feed cost (ADV1e): follows the feeds'
 
 [[prices]]
@@ -795,7 +897,9 @@ currency = 'silver'
 class = 'provisional'
 tier = 3
 method = 'pending'
+applied = false
 pending = 'base-era incumbent, or re-derive from the base-era feeds in ECON3b'
+reason = 'no base-era datum (pending) or a live works file or an internal price structure kept together (rubber, ADV1e: follows the feeds): see docs/process/ECON3.md 12'
 note = 'set at 1.5-2.5 x feed cost (ADV1e): follows the feeds'
 
 [[prices]]
@@ -811,7 +915,9 @@ currency = 'silver'
 class = 'provisional'
 tier = 3
 method = 'pending'
+applied = false
 pending = 'base-era incumbent, or re-derive from the base-era feeds in ECON3b'
+reason = 'no base-era datum (pending) or a live works file or an internal price structure kept together (rubber, ADV1e: follows the feeds): see docs/process/ECON3.md 12'
 note = 'set from the site study: follows power and coal'
 
 [[prices]]
@@ -827,7 +933,9 @@ currency = 'silver'
 class = 'provisional'
 tier = 3
 method = 'pending'
+applied = false
 pending = 'base-era incumbent, or re-derive from the base-era feeds in ECON3b'
+reason = 'no base-era datum (pending) or a live works file or an internal price structure kept together (rubber, ADV1e: follows the feeds): see docs/process/ECON3.md 12'
 note = 'set from the site study: follows power and coal'
 
 [[prices]]
@@ -843,7 +951,9 @@ currency = 'silver'
 class = 'provisional'
 tier = 3
 method = 'pending'
+applied = false
 pending = 'base-era incumbent, or re-derive from the base-era feeds in ECON3b'
+reason = 'no base-era datum (pending) or a live works file or an internal price structure kept together (rubber, ADV1e: follows the feeds): see docs/process/ECON3.md 12'
 note = 'set at 1.5-2.5 x feed cost (ADV1e): follows the feeds'
 
 [[prices]]
@@ -859,7 +969,9 @@ currency = 'pounds'
 class = 'derived'
 tier = 2
 method = 'pending'
+applied = false
 pending = 'manure and bone price 1780s; superphosphate (1842) is tier 3'
+reason = 'no base-era datum (pending) or a live works file or an internal price structure kept together (rubber, ADV1e: follows the feeds): see docs/process/ECON3.md 12'
 note = 'Richardson & Watts 1863. Incumbents: manure, bone, ash.'
 
 [[prices]]
@@ -875,7 +987,9 @@ currency = 'pounds'
 class = 'derived'
 tier = 2
 method = 'pending'
+applied = false
 pending = 'manure and bone price 1780s; superphosphate (1842) is tier 3'
+reason = 'no base-era datum (pending) or a live works file or an internal price structure kept together (rubber, ADV1e: follows the feeds): see docs/process/ECON3.md 12'
 note = 'Richardson & Watts 1863. Incumbents: manure, bone, ash.'
 
 [[prices]]
@@ -891,5 +1005,7 @@ currency = 'silver'
 class = 'provisional'
 tier = 2
 method = 'pending'
+applied = false
 pending = 'manure and bone price 1780s; superphosphate (1842) is tier 3'
+reason = 'no base-era datum (pending) or a live works file or an internal price structure kept together (rubber, ADV1e: follows the feeds): see docs/process/ECON3.md 12'
 note = 'no source'

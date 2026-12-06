@@ -1,14 +1,14 @@
 //! MET2a-2 and MET2b-1.2: the outside refiner's price for cement copper. The
 //! refiner pays for the copper in the lot less the deduction of the trade (1.3
-//! units of the lot's mass) at the refined copper's price (45.33 silver/kg of
-//! copper) less the refining toll (1.83 silver/kg); the price falls linearly
+//! units of the lot's mass) at the refined copper's price (64.6 silver/kg of
+//! copper, ECON3b) less the refining toll (0.56 silver/kg); the price falls linearly
 //! with the day's sales up to the daily cap; a lot is paid the integral of the
 //! price, so splitting the sale keeps the money; a sale over the cap is refused
 //! and the money is not changed.
 
 /// Silver per kg of a lot of copper share `share`, before the day's fall.
 fn terms(share: f64) -> f64 {
-    (share - 0.013) * (34.0 / 0.75 - 1.83)
+    (share - 0.013) * (48.45 / 0.75 - 0.56)
 }
 use chemifacta_economy::{CopperSaleSettings, Economy, LedgerCategory};
 
@@ -25,12 +25,12 @@ fn the_first_sale_is_the_reference_price_at_the_middle_of_the_lot() {
     let mut economy = economy();
     let room = economy.cement_copper_room_kg().unwrap();
     assert!((room - 1000.0).abs() < 1e-9, "{room}");
-    // 0.737 of the lot is paid at 45.33 - 1.83 = 43.50 silver/kg; slope 0.5, cap
+    // 0.737 of the lot is paid at 64.6 - 0.56 = 64.04 silver/kg; slope 0.5, cap
     // 1000: at the middle of 100 kg (q = 50) the price falls to 0.975 of that.
     let expected = (terms(0.75) * 0.975 * 100.0).floor() as u64;
     let quote = economy.cement_copper_quote_in(100.0, 0.75).unwrap();
     assert_eq!(quote.amount, expected);
-    assert_eq!(expected, 3126);
+    assert_eq!(expected, 4601);
     let before = economy.funds();
     let sale = economy.sell_cement_copper_in(100.0, 0.75, 0).unwrap();
     assert_eq!(sale.quote.amount, expected);
@@ -93,7 +93,7 @@ fn the_price_follows_the_copper_the_lot_holds_less_the_deduction() {
 
 /// Settings recorded before the lot's copper share and the trade's terms were part of
 /// the command carry none of them: they read as the share 0.75, no deduction and no toll
-/// (the price of their time, 34 silver/kg at the reference share).
+/// (the price of their time, 48.45 silver/kg at the reference share since ECON3b).
 #[test]
 fn settings_recorded_without_the_terms_read_as_the_old_price() {
     let mut value = serde_json::to_value(CopperSaleSettings::bundled().unwrap()).unwrap();
@@ -109,7 +109,7 @@ fn settings_recorded_without_the_terms_read_as_the_old_price() {
     assert_eq!(old.reference_copper_fraction, 0.75);
     assert_eq!(old.deduction_fraction, 0.0);
     assert_eq!(old.refining_charge_per_kg, 0.0);
-    assert_eq!(old.reference_price_per_kg, 34.0);
+    assert_eq!(old.reference_price_per_kg, 48.45);
 }
 
 /// A command whose settings carry no terms (zero) is written without them, so a
