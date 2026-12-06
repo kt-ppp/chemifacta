@@ -2191,12 +2191,6 @@
   },
   {
     "file": "game/tests/met2s2_smoke_test.gd",
-    "text": "▢ 湿式銅工場　◫ 火の精錬所　⊠ 電解精錬所　◊ 銅の製錬所（乾式）",
-    "category": "test_expectation",
-    "reason": "MET2S-2 の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
-  },
-  {
-    "file": "game/tests/met2s2_smoke_test.gd",
     "text": "胆礬",
     "category": "test_expectation",
     "reason": "MET2S-2 の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
@@ -2440,5 +2434,341 @@
     "text": "1 日の費用 %s 銀",
     "category": "test_expectation",
     "reason": "MET2S-2 の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met3s2_smoke_test.gd",
+    "text": "銀の精錬所",
+    "category": "test_expectation",
+    "reason": "MET3S-2 の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met3s2_smoke_test.gd",
+    "text": "銀を含む粗鉛を鍋で冷やして結晶を分け（Pattinson）、銀の多い鉛を灰吹きして銀地金を得ます。電解精錬所の陽極の泥も、硫酸で煮て銅を除いてから灰吹きに足せます。",
+    "category": "test_expectation",
+    "reason": "MET3S-2 の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met3s2_smoke_test.gd",
+    "text": "銀地金",
+    "category": "test_expectation",
+    "reason": "MET3S-2 の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met3s2_smoke_test.gd",
+    "text": "リサージ（酸化鉛）",
+    "category": "test_expectation",
+    "reason": "MET3S-2 の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met3s2_smoke_test.gd",
+    "text": "貧鉛（銀の少ない鉛）",
+    "category": "test_expectation",
+    "reason": "MET3S-2 の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met3s2_smoke_test.gd",
+    "text": "炉床に吸われた鉛",
+    "category": "test_expectation",
+    "reason": "MET3S-2 の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met3s2_smoke_test.gd",
+    "text": "鉛の浮き滓",
+    "category": "test_expectation",
+    "reason": "MET3S-2 の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met3s2_smoke_test.gd",
+    "text": "◊ 銅の製錬所（乾式）　▧ 銀の精錬所",
+    "category": "test_expectation",
+    "reason": "MET3S-2 の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met3s2_smoke_test.gd",
+    "text": "リサージ",
+    "category": "test_expectation",
+    "reason": "MET3S-2 の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met3s2_smoke_test.gd",
+    "text": "陶工・ガラス職人・絵具の職人が買います。",
+    "category": "test_expectation",
+    "reason": "MET3S-2 の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met3s2_smoke_test.gd",
+    "text": "造幣局に売る",
+    "category": "test_expectation",
+    "reason": "MET3S-2 の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met3s2_smoke_test.gd",
+    "text": "造幣局は銀を通貨の平価（1 銀＝純銀 0.1392 g）で買います。1 日に買う量には上限があり、超えた分は買いません。",
+    "category": "test_expectation",
+    "reason": "MET3S-2 の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met3s2_smoke_test.gd",
+    "text": "今日の残り %s kg",
+    "category": "test_expectation",
+    "reason": "MET3S-2 の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met3s2_smoke_test.gd",
+    "text": "倉庫に粗鉛がないため、止まっています。",
+    "category": "test_expectation",
+    "reason": "MET3S-2 の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met3s2_smoke_test.gd",
+    "text": "倉庫に硫酸がないため、泥を煮られません。",
+    "category": "test_expectation",
+    "reason": "MET3S-2 の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met3s2_smoke_test.gd",
+    "text": "倉庫に陽極の泥がありません。",
+    "category": "test_expectation",
+    "reason": "MET3S-2 の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met3s2_smoke_test.gd",
+    "text": "銀が 2.25 % に達したので、これ以上の段は進めません。",
+    "category": "test_expectation",
+    "reason": "MET3S-2 の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met3s2_smoke_test.gd",
+    "text": "Pattinson の段を重ねても、貧鉛には銀が少し残ります。",
+    "category": "test_expectation",
+    "reason": "MET3S-2 の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met3s2_smoke_test.gd",
+    "text": "リサージの値段は、1833 年の製錬所の書簡の、鉛との値段の比によります。",
+    "category": "test_expectation",
+    "reason": "MET3S-2 の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met3s2_smoke_test.gd",
+    "text": "泥を硫酸で煮ると、銅は胆礬として倉庫に、ヒ素は液として捨てられます。",
+    "category": "test_expectation",
+    "reason": "MET3S-2 の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met3s2_smoke_test.gd",
+    "text": "Pattinson の段の数 %d",
+    "category": "test_expectation",
+    "reason": "MET3S-2 の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met3s2_smoke_test.gd",
+    "text": "結晶にする割合 %d %%",
+    "category": "test_expectation",
+    "reason": "MET3S-2 の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met3s2_smoke_test.gd",
+    "text": "灰吹きをする",
+    "category": "test_expectation",
+    "reason": "MET3S-2 の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met3s2_smoke_test.gd",
+    "text": "リサージを鉛に戻す",
+    "category": "test_expectation",
+    "reason": "MET3S-2 の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met3s2_smoke_test.gd",
+    "text": "陽極の泥を足す割合 %d %%",
+    "category": "test_expectation",
+    "reason": "MET3S-2 の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met3s2_smoke_test.gd",
+    "text": "泥を硫酸で煮てから足す",
+    "category": "test_expectation",
+    "reason": "MET3S-2 の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met3s2_smoke_test.gd",
+    "text": "この場所に銀の精錬所を建てる",
+    "category": "test_expectation",
+    "reason": "MET3S-2 の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met3s2_smoke_test.gd",
+    "text": "銀地金 1 kg あたり",
+    "category": "test_expectation",
+    "reason": "MET3S-2 の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met3s2_smoke_test.gd",
+    "text": "粗鉛の含銀量を分析するまで見積もれません。",
+    "category": "test_expectation",
+    "reason": "MET3S-2 の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met3s2_smoke_test.gd",
+    "text": "粗鉛は市の鉛の値段で数えています。泥の処理と造幣局の上限は入れていません。",
+    "category": "test_expectation",
+    "reason": "MET3S-2 の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met3s2_smoke_test.gd",
+    "text": " ／ 銀地金 1 kg あたり",
+    "category": "test_expectation",
+    "reason": "MET3S-2 の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met3s2_smoke_test.gd",
+    "text": " 銀/kg",
+    "category": "test_expectation",
+    "reason": "MET3S-2 の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met3s2_smoke_test.gd",
+    "text": "Pattinson の段の数",
+    "category": "test_expectation",
+    "reason": "MET3S-2 の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met3s2_smoke_test.gd",
+    "text": "結晶にする割合",
+    "category": "test_expectation",
+    "reason": "MET3S-2 の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met3s2_smoke_test.gd",
+    "text": "陽極の泥を足す割合",
+    "category": "test_expectation",
+    "reason": "MET3S-2 の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met3s2_smoke_test.gd",
+    "text": "粗鉛の銀：未分析",
+    "category": "test_expectation",
+    "reason": "MET3S-2 の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met3s2_smoke_test.gd",
+    "text": "銀地金 ",
+    "category": "test_expectation",
+    "reason": "MET3S-2 の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met3s2_smoke_test.gd",
+    "text": " kg/日",
+    "category": "test_expectation",
+    "reason": "MET3S-2 の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met3s2_smoke_test.gd",
+    "text": "リサージ ",
+    "category": "test_expectation",
+    "reason": "MET3S-2 の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met3s2_smoke_test.gd",
+    "text": "貧鉛 ",
+    "category": "test_expectation",
+    "reason": "MET3S-2 の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met3s2_smoke_test.gd",
+    "text": "石炭 ",
+    "category": "test_expectation",
+    "reason": "MET3S-2 の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met3s2_smoke_test.gd",
+    "text": "今日の残り ",
+    "category": "test_expectation",
+    "reason": "MET3S-2 の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met2s2_smoke_test.gd",
+    "text": "▢ 湿式銅工場　◫ 火の精錬所　⊠ 電解精錬所　◊ 銅の製錬所（乾式）　▧ 銀の精錬所",
+    "category": "test_expectation",
+    "reason": "MET3S-2: 銅の凡例の末尾に銀の精錬所の印が続くことを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met3s2_smoke_test.gd",
+    "text": "1 日に処理する粗鉛 %s t",
+    "category": "test_expectation",
+    "reason": "MET3S-2.1 の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met3s2_smoke_test.gd",
+    "text": "富鉛（銀の多い鉛）",
+    "category": "test_expectation",
+    "reason": "MET3S-2.1 の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met3s2_smoke_test.gd",
+    "text": "設定が範囲の外です。値を見直してください。",
+    "category": "test_expectation",
+    "reason": "MET3S-2.1 の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met3s2_smoke_test.gd",
+    "text": "倉庫に銀地金がありません。",
+    "category": "test_expectation",
+    "reason": "MET3S-2.1 の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met3s2_smoke_test.gd",
+    "text": "倉庫にリサージがありません。",
+    "category": "test_expectation",
+    "reason": "MET3S-2.1 の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met3s2_smoke_test.gd",
+    "text": "倉庫に貧鉛がありません。",
+    "category": "test_expectation",
+    "reason": "MET3S-2.1 の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met3s2_smoke_test.gd",
+    "text": "銀地金 %s kg を造幣局に売り、%s 銀を受け取りました（今日の残り %s kg）。",
+    "category": "test_expectation",
+    "reason": "MET3S-2.1 の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met3s2_smoke_test.gd",
+    "text": "石炭を調べていないため、見積もれません。",
+    "category": "test_expectation",
+    "reason": "MET3S-2.1 の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met3s2_smoke_test.gd",
+    "text": "no 灰吹き of the furnace's bullion on the bench: no assay record",
+    "category": "test_expectation",
+    "reason": "MET3S-2.1 の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met3s2_smoke_test.gd",
+    "text": "損益分岐の含銀量 ",
+    "category": "test_expectation",
+    "reason": "MET3S-2.1 の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met3s2_smoke_test.gd",
+    "text": " g/t（これより銀の多い粗鉛なら、銀の精錬で利益が出ます）",
+    "category": "test_expectation",
+    "reason": "MET3S-2.1 の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met3s2_smoke_test.gd",
+    "text": " kg を造幣局に売り、",
+    "category": "test_expectation",
+    "reason": "MET3S-2.1 の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met3s2_smoke_test.gd",
+    "text": "（今日の残り ",
+    "category": "test_expectation",
+    "reason": "MET3S-2.1 の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
   }
 ]

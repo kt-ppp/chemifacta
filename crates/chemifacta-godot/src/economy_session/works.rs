@@ -1432,6 +1432,8 @@ impl EconomySession {
             view["cellulose_limits"] = super::cellulose_works::limits();
             view["explosive_limits"] = super::explosives::limits();
             view["explosive_orders"] = super::explosives::orders_view(industry);
+            // MET3S-2 「今日の残り %s kg」: the silver the region's mint still takes today.
+            view["silver_mint_room_kg"] = json!(planet.economy().mint_room_kg(n).map_err(err)?);
             for (key, ware) in [
                 ("rubber_goods_market", chemifacta_economy::Ware::RubberGoods),
                 ("ebonite_market", chemifacta_economy::Ware::Ebonite),

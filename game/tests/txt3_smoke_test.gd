@@ -106,7 +106,7 @@ func unit_flow() -> void:
 			check(unit_kg == band_kg, where + " carries its unit onto the unestimated point")
 		var total := tr(location_study.selected_total_key(unit_kg)) % "？"
 		check(total == (tr(KG_TOTAL_KEY) if band_kg else tr(T_TOTAL_KEY)) % "？", where + " shows the question-mark total in its unit: " + total)
-	check(kg_routes == 1 and codes.has("dyestuff"), "only the dye is per kg (%d)" % kg_routes)
+	check(kg_routes == 2 and codes.has("dyestuff") and codes.has("silver_bullion"), "only the dye and the silver bullion are per kg (%d)" % kg_routes)
 	print("TXT3 units: %d routes" % codes.size())
 
 

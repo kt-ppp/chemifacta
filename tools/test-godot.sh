@@ -46,7 +46,7 @@ VALID_SUITES=(
   process-shutdown-scene-switch process-shutdown-app-quit
   region location sandbox-1 sandbox-2 sandbox-3 m14 sx1 ops1 t1b
   r1 r2 ch1c1 ch1c2 ch1c2_1 r3b r3c p4a p4b p4c mine1b w2 w3
-  name1 ui1 proc4c proc5c guide1 ui2 acid2d1 acid2d2 acid2e elec2d pet1b econ2b2 hp1d hp1e2 hp1e3 hp1f1 hp1f2 hp1f21 hp1f22 n2d pet1c2 pet1d org1f2 poly1e poly1c3 poly1c3w poly1d3 poly1d3w ferm13 ferm13w txt2 txt3 met3s met2s met2s2
+  name1 ui1 proc4c proc5c guide1 ui2 acid2d1 acid2d2 acid2e elec2d pet1b econ2b2 hp1d hp1e2 hp1e3 hp1f1 hp1f2 hp1f21 hp1f22 n2d pet1c2 pet1d org1f2 poly1e poly1c3 poly1c3w poly1d3 poly1d3w ferm13 ferm13w txt2 txt3 met3s met2s met2s2 met3s2
 )
 
 if (( LIST_ONLY )); then
@@ -250,3 +250,4 @@ run_suite txt3          'TXT3 PASS'         txt3-data   600 res://tests/txt3_smo
 run_suite met3s         'MET3S PASS'        met3s-data  900 res://tests/met3s_smoke_test.gd
 run_suite met2s         'MET2S PASS'        met2s-data  900 res://tests/met2s_smoke_test.gd
 run_suite met2s2        'MET2S2 PASS'       met2s2-data 900 res://tests/met2s2_smoke_test.gd
+run_suite met3s2        'MET3S2 PASS'       met3s2-data 900 res://tests/met3s2_smoke_test.gd

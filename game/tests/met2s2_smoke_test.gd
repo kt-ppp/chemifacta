@@ -134,7 +134,7 @@ func names_and_texts() -> void:
 	for item: String in items: check(WorksPanelScript.item_name(item) == items[item], "the warehouse names " + item)
 	# The legend ends with the four marks, each the form's.
 	var legend := tr("works.legend")
-	check(legend.ends_with("▢ 湿式銅工場　◫ 火の精錬所　⊠ 電解精錬所　◊ 銅の製錬所（乾式）"), "the legend's copper marks")
+	check(legend.ends_with("▢ 湿式銅工場　◫ 火の精錬所　⊠ 電解精錬所　◊ 銅の製錬所（乾式）　▧ 銀の精錬所"), "the legend's copper marks")
 	# The market names and the sales.
 	check(tr("works.market_item.refined_copper") == "精製した銅" and tr("works.market_item.bluestone") == "胆礬", "the markets' names")
 	var inventory_script: GDScript = load("res://scripts/regional_inventory.gd")
