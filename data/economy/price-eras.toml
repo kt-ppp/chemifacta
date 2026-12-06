@@ -1,0 +1,895 @@
+# ECON3a (docs/process/ECON3.md, docs/design/econ3-price-eras.md): the price ledger of the markets.
+# One row per reference price: where it is read from (file, key, value as it stands), its source year,
+# country and currency, and the value it has in the BASE ERA (Britain 1782-94, 1 pound = 800 coins).
+# `tier`: 1 the base era has a source (value stays), 2 the ware existed in the base era (price from
+# the base era, direct), 3 the ware did not (price of the incumbent older ware, or the wage-parity
+# fallback, 1 dollar = 50 coins). `method`: same, tooke, tooke_ratio, tooke_upper, wage_parity
+# (fallback, provisional), pending (datum named in `pending`), legacy (kept for older saves).
+# Only ECON3a: nothing here is read by the game yet; ECON3b will take the targets from here.
+# Tooke II pages are read from the page images (archive.org historyofpriceso02tookuoft, n = page + 9).
+schema_version = 1
+
+[anchors]
+# The currency: 1 coin = 0.1392 g of fine silver (MET3) and 1 pound = 800 coins. 111.37 g is the fine
+# silver of 1 pound of the old mint rate (62 shillings from the troy pound of 925/1000 standard silver,
+# 1601-1816): 5760 x 0.925 / 62 x 20 / 15.4324 = 111.37 g, over 800 = 0.13921 g [推算].
+coin_silver_grams = 0.1392
+pound_coins = 800.0
+mint_standard_shillings_per_troy_pound = 62.0
+troy_pound_grains = 5760.0
+standard_fineness = 0.925
+grains_per_gram = 15.4323584
+# Wage parity: an unskilled day is 100 coins. US 1900: 60 dollars a month / 30 = 2 dollars a day
+# (Gebhardt 1907 p.831 via ELEC2a 4.2), so 1 dollar = 50 coins; the gold parity 164.39 is not used for goods.
+us_1900_day_wage_dollars = 2.0
+coins_per_day = 100.0
+gold_parity_coins_per_dollar = 164.39
+
+[[prices]]
+id = 'h2so4_market'
+ware = 'sulfuric acid'
+file = 'chemical-markets.toml'
+key = 'sulfuric_acid.reference_price_per_kg'
+value = 30.75
+unit = 'silver/kg H2SO4'
+year = 1758
+country = 'GB'
+currency = 'pence'
+class = 'source'
+tier = 1
+method = 'same'
+target = 30.75
+note = 'Dossie 1758 p.158, 4d/lb after the sulfur method, /0.956.'
+
+[[prices]]
+id = 'h2so4_old_config'
+ware = 'sulfuric acid (pre-ECON2b form)'
+file = 'config.toml'
+key = 'market_prices[component=H2SO4].silver_per_kg'
+value = 84.56
+unit = 'silver/kg H2SO4'
+year = 1758
+country = 'GB'
+currency = 'pence'
+class = 'source'
+tier = 1
+method = 'legacy'
+note = 'Dossie 10-12d/lb, the price BEFORE the sulfur method (ECON2a). Kept only as the older-save form: a save holds its own copy of config.toml, tests build the older form with it; a new game takes 30.75 by AdoptChemicalMarkets.'
+
+[[prices]]
+id = 'na2co3'
+ware = 'soda ash'
+file = 'config.toml'
+key = 'market_prices[component=Na2CO3].silver_per_kg'
+value = 70.74
+unit = 'silver/kg Na2CO3'
+year = 1788
+country = 'GB'
+currency = 'pounds'
+class = 'derived'
+tier = 1
+method = 'same'
+target = 70.74
+note = 'Tooke II p.397, Carthagena barilla 1782-94 in bond, 25 %.'
+
+[[prices]]
+id = 'nh3'
+ware = 'ammonia'
+file = 'chemical-markets.toml'
+key = 'ammonia.reference_price_per_kg'
+value = 692.4
+unit = 'silver/kg NH3'
+year = 1799
+country = 'GB'
+currency = 'pence'
+class = 'derived'
+tier = 1
+method = 'same'
+target = 692.4
+note = 'Ure 1839 p.1081, sal ammoniac 2s6d/lb. NH3 share of NH4Cl is 31.84 % (30d x 7.3487 / 0.3184 = 692.4); the old note "14.44 %" in config.toml was wrong.'
+
+[[prices]]
+id = 'nacl'
+ware = 'salt'
+file = 'config.toml'
+key = 'market_prices[component=NaCl].silver_per_kg'
+value = 3.76
+unit = 'silver/kg NaCl'
+year = 0
+country = 'model'
+currency = 'silver'
+class = 'provisional'
+tier = 1
+method = 'same'
+target = 3.76
+note = 'SALT1b-4: from the model of the native salt making, not a quotation.'
+
+[[prices]]
+id = 'pig_iron'
+ware = 'pig iron'
+file = 'pig-iron.toml'
+key = 'reference_price_per_kg'
+value = 6.4
+unit = 'silver/kg'
+year = 1794
+country = 'GB'
+currency = 'pounds'
+class = 'source'
+tier = 1
+method = 'same'
+target = 6.4
+note = 'Tintern charcoal pig iron 1794 (IRON1a).'
+
+[[prices]]
+id = 'lead'
+ware = 'lead'
+file = 'lead-market.toml'
+key = 'lead.reference_price_per_kg'
+value = 15.7
+unit = 'silver/kg'
+year = 1790
+country = 'GB'
+currency = 'pounds'
+class = 'derived'
+tier = 1
+method = 'same'
+target = 15.7
+note = 'Tooke II p.404 1782-99 median.'
+
+[[prices]]
+id = 'litharge'
+ware = 'litharge'
+file = 'litharge-market.toml'
+key = 'litharge.reference_price_per_kg'
+value = 16.9
+unit = 'silver/kg'
+year = 1833
+country = 'GB'
+currency = 'pounds'
+class = 'derived'
+tier = 1
+method = 'same'
+target = 16.9
+note = 'Lead x 1.074 (Blaydon letters 1833).'
+
+[[prices]]
+id = 'lime'
+ware = 'quicklime'
+file = 'glass-lime.toml'
+key = 'lime.reference_price_per_kg'
+value = 0.65
+unit = 'silver/kg'
+year = 1792
+country = 'GB'
+currency = 'pence'
+class = 'derived'
+tier = 1
+method = 'same'
+target = 0.65
+note = 'Sussex 1792-93, 30 kg/bushel.'
+
+[[prices]]
+id = 'glass'
+ware = 'glass'
+file = 'glass-lime.toml'
+key = 'glass.reference_price_per_kg'
+value = 20.0
+unit = 'silver/kg'
+year = 1845
+country = 'GB'
+currency = 'pounds'
+class = 'derived'
+tier = 1
+method = 'same'
+target = 20.0
+pending = '1782-94 glass price (excise-paid) - low priority'
+note = 'Untaxed window glass 1845 rounded; the glass of 1782-94 was taxed, no quotation of it was read.'
+
+[[prices]]
+id = 'coal'
+ware = 'coal'
+file = 'config.toml'
+key = 'operating_prices[item=coal].silver_per_kg'
+value = 0.22
+unit = 'silver/kg'
+year = 1860
+country = 'GB'
+currency = 'shillings'
+class = 'derived'
+tier = 1
+method = 'same'
+target = 0.22
+pending = 'Newcastle coal 1782-94 (not in Tooke)'
+note = 'Newcastle manufacturing coal 5s6d/ton 1860 (BAL2 S5). Coal is near-constant in real terms; accepted for the base era.'
+
+[[prices]]
+id = 'copper_refined'
+ware = 'refined copper'
+file = 'copper-refining-markets.toml'
+key = 'refined_copper.reference_price_per_kg'
+value = 45.33
+unit = 'silver/kg'
+year = 1903
+country = 'US'
+currency = 'dollars'
+class = 'derived'
+tier = 2
+method = 'tooke'
+target = 64.6
+series = [84.5, 84.5, 81.5, 78, 82, 80, 80, 76, 84, 86, 86]
+factor = 0.7873652
+source = 'Tooke II p.400 (n409)'
+note = 'Tooke II p.400, British copper in cakes, mean of the quote 1782-92 in s/cwt (= pounds a ton); 1793 and later are war prices. Pounds a ton x 800 / 1016.047.'
+
+[[prices]]
+id = 'copper_cement'
+ware = 'cement copper'
+file = 'cement-copper.toml'
+key = 'reference_price_per_kg'
+value = 34.0
+unit = 'silver/kg (copper share 0.75)'
+year = 1903
+country = 'US'
+currency = 'dollars'
+class = 'derived'
+tier = 2
+method = 'tooke'
+target = 48.45
+note = 'Refined x 0.75 as now (MET2a-2).'
+
+[[prices]]
+id = 'tallow'
+ware = 'tallow (feedstock)'
+file = 'soap-market.toml'
+key = 'feedstock.tallow_price_per_kg'
+value = 32.0
+unit = 'silver/kg'
+year = 1840
+country = 'GB'
+currency = 'pounds'
+class = 'derived'
+tier = 2
+method = 'tooke'
+target = 33.98
+series = [37.75, 34.0, 39.75, 45.33, 50.83, 52.0, 39.67, 42.83, 43.25, 42.67, 45.5, 43.0, 44.5]
+factor = 0.7873652
+source = 'Tooke II p.415 (n424)'
+note = 'Tooke II p.415, Russia Y.C. tallow, quarterly quotes 1782-94 in s/cwt. Close to the 32 now.'
+
+[[prices]]
+id = 'sugar_raw'
+ware = 'muscovado sugar (raw)'
+file = 'ferm2-markets.toml'
+key = 'granulated_sugar.reference_price_per_kg'
+value = 17.5
+unit = 'silver/kg (value is the refined)'
+year = 1900
+country = 'US'
+currency = 'dollars'
+class = 'derived'
+tier = 2
+method = 'tooke_ratio'
+target = 47.49
+series = [42.25, 30.5, 31.5, 32.25, 39.5, 36.33, 37.5, 39.0, 43.5, 57.25, 61.75, 58.25, 49.25]
+factor = 0.7873652
+source = 'Tooke II p.414 (n423)'
+note = 'Raw: Tooke II p.414 muscovado 1782-94 = 33.85. Refined = raw x 1.403, the ratio of 1900 (FERM1.md 2.3: 17.48 / 12.46) [provisional: the ratio of 1780s refining is not read].'
+
+[[prices]]
+id = 'ethanol'
+ware = 'ethanol'
+file = 'fermentation-markets.toml'
+key = 'ethanol.reference_price_per_kg'
+value = 18.0
+unit = 'silver/kg ethanol'
+year = 1910
+country = 'US'
+currency = 'dollars'
+class = 'derived'
+tier = 2
+method = 'tooke_upper'
+target = 66.63
+series = [51.25, 38.0, 40.5, 34.0, 29.7, 33.5, 37.75, 33.0, 39.25, 47.5, 50.75, 55.5, 42.17]
+factor = 1.6254004
+source = 'Tooke II p.412 (n421)'
+pending = 'plain (grain/molasses) spirit 1780s price'
+note = 'Tooke II p.412 Jamaica rum, 1782-94 pence per proof gallon (ex duty); 2.0508 kg ethanol per imperial proof gallon (57.15 % vol, 0.78934 g/mL). Rum is a flavoured, aged spirit: an UPPER bound for a plain spirit [provisional].'
+
+[[prices]]
+id = 'lamp_oil'
+ware = 'lamp oil'
+file = 'petroleum-markets.toml'
+key = 'lamp_oil.reference_price_per_kg'
+value = 30.0
+unit = 'silver/kg'
+year = 1880
+country = 'US'
+currency = 'dollars'
+class = 'derived'
+tier = 2
+method = 'tooke'
+target = 20.0
+series = [27.0, 25.0, 24.5, 23.5, 20.0, 18.0, 16.75, 17.5, 19.75, 20.75, 24.5, 23.5, 24.5]
+factor = 0.9115667
+source = 'Tooke II p.407 (n416)'
+note = 'Tooke II p.407, Northern Fishery (whale) oil, per tun of 252 gallons 1782-94; 252 x 3.785412 L x 0.92 kg/L = 877.6 kg [density provisional]. Kerosene is a later ware (tier 3).'
+
+[[prices]]
+id = 'sulfur'
+ware = 'sulfur'
+file = 'config.toml'
+key = 'operating_prices[item=sulfur].silver_per_kg'
+value = 6.3
+unit = 'silver/kg'
+year = 1861
+country = 'GB'
+currency = 'pounds'
+class = 'derived'
+tier = 2
+method = 'pending'
+pending = 'brimstone price 1782-94 (Dossie 1758 near p.158? Parkes 1830? Postlethwayt)'
+note = 'Two values for one ware: 6.30 (1861 London rough brimstone, merchant) and 2.17 (1887 Sicily mine gate, ECON2c). Not in Tooke.'
+
+[[prices]]
+id = 'nitre'
+ware = 'nitre (NaNO3)'
+file = 'chemical-markets.toml'
+key = 'operating_prices[item=nitre].silver_per_kg'
+value = 7.3
+unit = 'silver/kg NaNO3'
+year = 1871
+country = 'GB'
+currency = 'pounds'
+class = 'derived'
+tier = 2
+method = 'pending'
+pending = 'saltpetre price 1782-94 (India, East India Company sales)'
+note = 'Three values: 5.80 deposit, 7.30 port (1871 Lunge), 9.84 (costs.toml, old). Soda nitre came to Europe only after 1830; saltpetre (KNO3) is the 1780s ware.'
+
+[[prices]]
+id = 'bleach'
+ware = 'bleaching powder'
+file = 'chlor-alkali-market.toml'
+key = 'bleaching_powder.reference_price_per_kg'
+value = 10.0
+unit = 'silver/kg at 36 %'
+year = 1869
+country = 'GB'
+currency = 'pounds'
+class = 'derived'
+tier = 3
+method = 'pending'
+pending = 'price of bleaching liquor/powder 1799-1810 (Tennant), cost of the cloth bleacher'
+note = 'Invented 1799; incumbents in the base era are sun-bleaching (no price). Priced beside the soda ash, caustic soda is 106.7 and bleaching powder 10: the eras differ by a factor of ten.'
+
+[[prices]]
+id = 'caustic'
+ware = 'caustic soda (works input)'
+file = 'cellulose-works.toml'
+key = 'merchant.caustic_soda_silver_per_kg'
+value = 106.69
+unit = 'silver/kg NaOH'
+year = 1788
+country = 'GB'
+currency = 'pounds'
+class = 'derived'
+tier = 1
+method = 'same'
+target = 106.69
+note = '1.472 x 70.74 + 2.55 (causticizing); follows the soda ash. The 6.0 in chlor-alkali-market.toml is a fallback that is never used while a soda ash price exists.'
+
+[[prices]]
+id = 'soap'
+ware = 'soap'
+file = 'soap-market.toml'
+key = 'soap.reference_price_per_kg'
+value = 36.0
+unit = 'silver/kg'
+year = 0
+country = 'GB'
+currency = 'pounds'
+class = 'provisional'
+tier = 2
+method = 'pending'
+pending = 'soap price 1782-94 (Mortimer, Postlethwayt, excise accounts)'
+note = 'Soap price of the 1780s: not in Tooke.'
+
+[[prices]]
+id = 'coconut_oil'
+ware = 'coconut oil'
+file = 'soap-market.toml'
+key = 'feedstock.coconut_oil_price_per_kg'
+value = 35.0
+unit = 'silver/kg'
+year = 1840
+country = 'GB'
+currency = 'pounds'
+class = 'derived'
+tier = 3
+method = 'pending'
+pending = 'palm/coconut oil price (Tooke has Gallipoli olive oil, p.407, a candidate)'
+note = 'Palm and coconut oil came to Europe in quantity after 1800.'
+
+[[prices]]
+id = 'bluestone'
+ware = 'bluestone'
+file = 'copper-refining-markets.toml'
+key = 'bluestone.reference_price_per_kg'
+value = 13.5
+unit = 'silver/kg'
+year = 1900
+country = 'US'
+currency = 'dollars'
+class = 'derived'
+tier = 2
+method = 'wage_parity'
+target = 4.11
+pending = 'copper sulphate price 1780s-1830s'
+note = 'Cost of the producers near New York 1900. Fallback: wage parity (1 dollar = 50 coins). The cellulose works buy it at 20.2 (CM29 1927): one ware in two years.'
+
+[[prices]]
+id = 'zinc_sulfate'
+ware = 'zinc sulfate (works input)'
+file = 'cellulose-works.toml'
+key = 'merchant.znso4_silver_per_kg'
+value = 10.2
+unit = 'silver/kg'
+year = 1927
+country = 'US'
+currency = 'dollars'
+class = 'derived'
+tier = 2
+method = 'pending'
+pending = 'the 1927 US wage (needed for wage parity)'
+note = 'CM29 p.655 (1927).'
+
+[[prices]]
+id = 'black_powder'
+ware = 'black powder'
+file = 'explosives.toml'
+key = 'trade.black_powder_silver_per_kg'
+value = 14.4
+unit = 'silver/kg'
+year = 1900
+country = 'US'
+currency = 'dollars'
+class = 'derived'
+tier = 2
+method = 'wage_parity'
+target = 4.38
+pending = 'gunpowder price 1782-94 (Government contract prices, Parliamentary papers)'
+note = 'US census 1900 wholesale value. Fallback: wage parity.'
+
+[[prices]]
+id = 'dynamite'
+ware = 'dynamite'
+file = 'explosives.toml'
+key = 'trade.dynamite_silver_per_kg'
+value = 34.8
+unit = 'silver/kg'
+year = 1900
+country = 'US'
+currency = 'dollars'
+class = 'derived'
+tier = 3
+method = 'wage_parity'
+target = 10.58
+pending = 'incumbent: black powder (previous row)'
+note = 'Invented 1867; incumbent in the base era is black powder. Fallback: wage parity.'
+
+[[prices]]
+id = 'acetic'
+ware = 'acetic acid'
+file = 'fermentation-markets.toml'
+key = 'acetic_acid.reference_price_per_kg'
+value = 22.0
+unit = 'silver/kg'
+year = 1902
+country = 'US'
+currency = 'dollars'
+class = 'derived'
+tier = 2
+method = 'wage_parity'
+target = 6.69
+pending = 'vinegar price 1780s'
+note = 'Munroe 1902. Fallback: wage parity. In the base era vinegar and pyroligneous acid.'
+
+[[prices]]
+id = 'yeast'
+ware = 'pressed yeast'
+file = 'fermentation-markets.toml'
+key = 'pressed_yeast.reference_price_per_kg'
+value = 40.0
+unit = 'silver/kg'
+year = 0
+country = '-'
+currency = 'silver'
+class = 'provisional'
+tier = 3
+method = 'pending'
+pending = 'brewer’s barm price'
+note = 'No source.'
+
+[[prices]]
+id = 'glycerin'
+ware = 'crude glycerin (pure)'
+file = 'glycerin-market.toml'
+key = 'glycerin.reference_price_per_kg'
+value = 34.4
+unit = 'silver/kg'
+year = 1904
+country = 'US'
+currency = 'dollars'
+class = 'derived'
+tier = 3
+method = 'wage_parity'
+target = 10.46
+note = 'Discovered 1779, no trade before 1850s. Fallback: wage parity.'
+
+[[prices]]
+id = 'paraffin'
+ware = 'paraffin wax'
+file = 'petroleum-markets.toml'
+key = 'paraffin_wax.reference_price_per_kg'
+value = 29.0
+unit = 'silver/kg'
+year = 1880
+country = 'US'
+currency = 'dollars'
+class = 'derived'
+tier = 3
+method = 'pending'
+pending = 'price in the base era of the incumbent ware'
+note = 'incumbent: beeswax and tallow candles'
+
+[[prices]]
+id = 'naphtha'
+ware = 'naphtha'
+file = 'petroleum-markets.toml'
+key = 'naphtha.reference_price_per_kg'
+value = 15.0
+unit = 'silver/kg'
+year = 1880
+country = 'US'
+currency = 'dollars'
+class = 'derived'
+tier = 3
+method = 'pending'
+pending = 'price in the base era of the incumbent ware'
+note = 'incumbent: turpentine'
+
+[[prices]]
+id = 'dye'
+ware = 'alizarin dye'
+file = 'dye-market.toml'
+key = 'dye.reference_price_per_kg'
+value = 2000.0
+unit = 'silver/kg'
+year = 0
+country = '-'
+currency = 'silver'
+class = 'provisional'
+tier = 3
+method = 'pending'
+pending = 'price in the base era of the incumbent ware'
+note = 'incumbent: madder'
+
+[[prices]]
+id = 'rubber_goods'
+ware = 'rubber goods'
+file = 'rubber-market.toml'
+key = 'rubber_goods.reference_price_per_kg'
+value = 710.0
+unit = 'silver/kg'
+year = 1900
+country = 'US'
+currency = 'dollars'
+class = 'derived'
+tier = 3
+method = 'pending'
+pending = 'price in the base era of the incumbent ware'
+note = 'incumbent: leather and oilcloth; MOVE TOGETHER with crude rubber 230 and other materials 156 in rubber-works.toml (crude 230 per kg buys goods worth 650 per kg crude: not a conflict, my first survey was wrong)'
+
+[[prices]]
+id = 'ebonite'
+ware = 'ebonite'
+file = 'rubber-market.toml'
+key = 'ebonite.reference_price_per_kg'
+value = 520.0
+unit = 'silver/kg'
+year = 1900
+country = 'US'
+currency = 'dollars'
+class = 'derived'
+tier = 3
+method = 'pending'
+pending = 'price in the base era of the incumbent ware'
+note = 'incumbent: horn, bone, wood'
+
+[[prices]]
+id = 'nitric'
+ware = 'nitric acid'
+file = 'nitric-market.toml'
+key = 'nitric_acid.reference_price_per_kg'
+value = 60.0
+unit = 'silver/kg'
+year = 1861
+country = 'GB'
+currency = 'pounds'
+class = 'provisional'
+tier = 3
+method = 'pending'
+pending = 'price in the base era of the incumbent ware'
+note = 'about twice the sulfuric (aqua fortis was known before 1782; no 1780s price read)'
+
+[[prices]]
+id = 'aspirin'
+ware = 'aspirin'
+file = 'ferm2-markets.toml'
+key = 'aspirin.reference_price_per_kg'
+value = 823.0
+unit = 'silver/kg'
+year = 1919
+country = 'US'
+currency = 'dollars'
+class = 'derived'
+tier = 3
+method = 'pending'
+pending = 'US unskilled day wage in 1919 (BLS) for wage parity; and the incumbent price'
+note = 'incumbent: willow bark and natural salicylates. War/post-war year.'
+
+[[prices]]
+id = 'acetanilide'
+ware = 'acetanilide'
+file = 'ferm2-markets.toml'
+key = 'acetanilide.reference_price_per_kg'
+value = 174.0
+unit = 'silver/kg'
+year = 1919
+country = 'US'
+currency = 'dollars'
+class = 'derived'
+tier = 3
+method = 'pending'
+pending = 'US unskilled day wage in 1919 (BLS) for wage parity; and the incumbent price'
+note = 'incumbent: bark febrifuges (cinchona). War/post-war year.'
+
+[[prices]]
+id = 'phenolic'
+ware = 'phenolic resin'
+file = 'resin-market.toml'
+key = 'phenolic_resin.reference_price_per_kg'
+value = 292.7
+unit = 'silver/kg'
+year = 1921
+country = 'US'
+currency = 'dollars'
+class = 'derived'
+tier = 3
+method = 'pending'
+pending = 'US unskilled day wage in 1921 (BLS) for wage parity; and the incumbent price'
+note = 'incumbent: shellac and natural resins. War/post-war year.'
+
+[[prices]]
+id = 'rayon'
+ware = 'rayon fibre'
+file = 'cellulose-market.toml'
+key = 'rayon_fiber.reference_price_per_kg'
+value = 510.0
+unit = 'silver/kg'
+year = 1927
+country = 'US'
+currency = 'dollars'
+class = 'derived'
+tier = 3
+method = 'pending'
+pending = 'US unskilled day wage in 1927 (BLS) for wage parity; and the incumbent price'
+note = 'incumbent: silk. War/post-war year.'
+
+[[prices]]
+id = 'salicylic'
+ware = 'salicylic acid'
+file = 'ferm2-markets.toml'
+key = 'salicylic_acid.reference_price_per_kg'
+value = 400.0
+unit = 'silver/kg'
+year = 0
+country = '-'
+currency = 'silver'
+class = 'provisional'
+tier = 3
+method = 'pending'
+pending = 'base-era incumbent, or re-derive from the base-era feeds in ECON3b'
+note = 'no source'
+
+[[prices]]
+id = 'ether'
+ware = 'ether'
+file = 'ferm2-markets.toml'
+key = 'ether.reference_price_per_kg'
+value = 60.0
+unit = 'silver/kg'
+year = 0
+country = '-'
+currency = 'silver'
+class = 'provisional'
+tier = 3
+method = 'pending'
+pending = 'base-era incumbent, or re-derive from the base-era feeds in ECON3b'
+note = 'no source'
+
+[[prices]]
+id = 'chloroform'
+ware = 'chloroform'
+file = 'ferm2-markets.toml'
+key = 'chloroform.reference_price_per_kg'
+value = 120.0
+unit = 'silver/kg'
+year = 0
+country = '-'
+currency = 'silver'
+class = 'provisional'
+tier = 3
+method = 'pending'
+pending = 'base-era incumbent, or re-derive from the base-era feeds in ECON3b'
+note = 'no source'
+
+[[prices]]
+id = 'cellophane'
+ware = 'cellophane'
+file = 'cellulose-market.toml'
+key = 'cellophane.reference_price_per_kg'
+value = 800.0
+unit = 'silver/kg'
+year = 0
+country = '-'
+currency = 'silver'
+class = 'provisional'
+tier = 3
+method = 'pending'
+pending = 'base-era incumbent, or re-derive from the base-era feeds in ECON3b'
+note = 'no source'
+
+[[prices]]
+id = 'casein'
+ware = 'casein plastic'
+file = 'resin-market.toml'
+key = 'casein_plastic.reference_price_per_kg'
+value = 120.0
+unit = 'silver/kg'
+year = 0
+country = '-'
+currency = 'silver'
+class = 'provisional'
+tier = 3
+method = 'pending'
+pending = 'base-era incumbent, or re-derive from the base-era feeds in ECON3b'
+note = '1914 Germany, Galalith'
+
+[[prices]]
+id = 'accumulator'
+ware = 'accumulator'
+file = 'adv1-markets.toml'
+key = 'accumulator.reference_price_per_kg'
+value = 25.0
+unit = 'silver/kg'
+year = 0
+country = '-'
+currency = 'silver'
+class = 'provisional'
+tier = 3
+method = 'pending'
+pending = 'base-era incumbent, or re-derive from the base-era feeds in ECON3b'
+note = 'set at 1.5-2.5 x feed cost (ADV1e): follows the feeds'
+
+[[prices]]
+id = 'photo_paper'
+ware = 'photographic paper'
+file = 'adv1-markets.toml'
+key = 'photo_paper.reference_price_per_kg'
+value = 150.0
+unit = 'silver/kg'
+year = 0
+country = '-'
+currency = 'silver'
+class = 'provisional'
+tier = 3
+method = 'pending'
+pending = 'base-era incumbent, or re-derive from the base-era feeds in ECON3b'
+note = 'set at 1.5-2.5 x feed cost (ADV1e): follows the feeds'
+
+[[prices]]
+id = 'silicon'
+ware = 'silicon metal'
+file = 'adv1-markets.toml'
+key = 'silicon_metal.reference_price_per_kg'
+value = 22.0
+unit = 'silver/kg'
+year = 0
+country = '-'
+currency = 'silver'
+class = 'provisional'
+tier = 3
+method = 'pending'
+pending = 'base-era incumbent, or re-derive from the base-era feeds in ECON3b'
+note = 'set from the site study: follows power and coal'
+
+[[prices]]
+id = 'carbide'
+ware = 'silicon carbide'
+file = 'adv1-markets.toml'
+key = 'silicon_carbide.reference_price_per_kg'
+value = 18.0
+unit = 'silver/kg'
+year = 0
+country = '-'
+currency = 'silver'
+class = 'provisional'
+tier = 3
+method = 'pending'
+pending = 'base-era incumbent, or re-derive from the base-era feeds in ECON3b'
+note = 'set from the site study: follows power and coal'
+
+[[prices]]
+id = 'chlorosilane'
+ware = 'chlorosilane'
+file = 'adv1-markets.toml'
+key = 'chlorosilane.reference_price_per_kg'
+value = 45.0
+unit = 'silver/kg'
+year = 0
+country = '-'
+currency = 'silver'
+class = 'provisional'
+tier = 3
+method = 'pending'
+pending = 'base-era incumbent, or re-derive from the base-era feeds in ECON3b'
+note = 'set at 1.5-2.5 x feed cost (ADV1e): follows the feeds'
+
+[[prices]]
+id = 'fert_n'
+ware = 'fertilizer N'
+file = 'fertilizer-market.toml'
+key = 'market.n.reference_price_per_kg'
+value = 55.0
+unit = 'silver/kg nutrient'
+year = 1863
+country = 'GB'
+currency = 'pounds'
+class = 'derived'
+tier = 2
+method = 'pending'
+pending = 'manure and bone price 1780s; superphosphate (1842) is tier 3'
+note = 'Richardson & Watts 1863. Incumbents: manure, bone, ash.'
+
+[[prices]]
+id = 'fert_p2o5'
+ware = 'fertilizer P2O5'
+file = 'fertilizer-market.toml'
+key = 'market.p2o5.reference_price_per_kg'
+value = 35.0
+unit = 'silver/kg nutrient'
+year = 1863
+country = 'GB'
+currency = 'pounds'
+class = 'derived'
+tier = 2
+method = 'pending'
+pending = 'manure and bone price 1780s; superphosphate (1842) is tier 3'
+note = 'Richardson & Watts 1863. Incumbents: manure, bone, ash.'
+
+[[prices]]
+id = 'fert_k2o'
+ware = 'fertilizer K2O'
+file = 'fertilizer-market.toml'
+key = 'market.k2o.reference_price_per_kg'
+value = 15.0
+unit = 'silver/kg nutrient'
+year = 0
+country = '-'
+currency = 'silver'
+class = 'provisional'
+tier = 2
+method = 'pending'
+pending = 'manure and bone price 1780s; superphosphate (1842) is tier 3'
+note = 'no source'
