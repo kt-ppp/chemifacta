@@ -1,0 +1,117 @@
+# NUC1d: settings of the radiochemistry of uranium and thorium ores
+# (docs/process/NUC1d.md). Every number here is [provisional] unless a source is
+# named; the half-lives and the nuclides are NUBASE2020 (data/nuclear). Chemistry
+# cannot tell isotopes apart, so each element's nuclides follow the element's
+# fraction (no isotope effect). Elements not listed in a table stay where they
+# are (fraction 0 to the stream named).
+schema_version = 1
+
+[leach]
+# Share of the uraninite's uranium the oxidising sulfuric leach dissolves
+# (limited by the oxidant and the acid charged). [provisional]
+uranium_extraction = 0.95
+# Share of each trace element that goes to the liquor (the rest stays in the
+# residue). Radium and lead: their sulfates are the least soluble (Ra: solubility
+# product of RaSO4 about 4e-11 mol2/L2, below BaSO4's 1.1e-10) [estimate], so
+# radium stays in the residue. The others are [provisional].
+[leach.liquor_fraction]
+Th = 0.5
+Pa = 0.5
+Po = 0.9
+Bi = 0.5
+Ac = 0.3
+Fr = 1.0
+Tl = 1.0
+At = 1.0
+Ra = 0.0
+Pb = 0.05
+
+[diuranate]
+# Share of the dissolved uranium that precipitates as sodium diuranate when the
+# base suffices. [provisional]
+recovery = 0.99
+# Share of each trace element that goes with the yellow precipitate.
+[diuranate.solid_fraction]
+Th = 0.98
+Pa = 0.98
+Bi = 0.98
+Po = 0.90
+Ac = 0.98
+Pb = 0.90
+Ra = 0.0
+Fr = 0.0
+Tl = 0.0
+
+[monazite]
+# Share of the rare-earth phosphates and of the huttonite the sulfuric
+# digestion attacks (about 200 C) when the acid suffices. [provisional]
+digest_extraction = 0.97
+# Share of each trace element that goes to the liquor after the digestion and
+# the water leach. Radium and lead stay as sulfates. [provisional]
+[monazite.liquor_fraction]
+Ac = 0.97
+Th = 0.97
+Pa = 0.5
+Po = 0.9
+Bi = 0.5
+Fr = 1.0
+Tl = 1.0
+At = 1.0
+Ra = 0.1
+Pb = 0.05
+
+[thorium]
+# Thorium phosphate comes out of the sulfate-phosphate liquor at low pH while
+# the rare earths stay; the rare-earth phosphates follow at higher pH. A
+# logistic in pH: share = 1 / (1 + 10^((centre - pH) / width... see the code.
+# Centres and width are [provisional] (recalled from the usual flowsheet of a
+# sulfuric-acid monazite works, not checked against a page).
+th_centre_ph = 1.3
+th_width_ph = 0.25
+ree_centre_ph = 2.3
+ree_width_ph = 0.25
+# Share of each trace element that goes with the thorium phosphate.
+[thorium.solid_fraction]
+Pa = 0.9
+Bi = 0.5
+Po = 0.5
+Ac = 0.1
+Pb = 0.2
+Ra = 0.0
+
+[thorium_nitrate]
+# Share of the thorium phosphate's thorium that comes out as the nitrate.
+recovery = 0.98
+[thorium_nitrate.solution_fraction]
+Pa = 0.5
+Bi = 0.1
+Po = 0.1
+Ac = 0.0
+Pb = 0.0
+Ra = 0.0
+
+[rare_earths]
+# Share of the rare earths in the liquor that precipitate as oxalates when the
+# acid suffices. [provisional]
+recovery = 0.99
+[rare_earths.solid_fraction]
+Ac = 0.99
+Ra = 0.0
+
+[radium]
+# Doerner-Hoskins law: ln(Ra0/Ra) = D ln(Ba0/Ba). D between 1 and 2 as a
+# function of temperature, salinity and rate (Doerner and Hoskins 1925; Bruno et
+# al. 2007: read through a search summary, the papers not read). [provisional]
+doerner_hoskins = 1.7
+# The share of the barium that stays in solution at most (solubility of BaSO4).
+barium_floor = 0.001
+# Share of the radium, lead and barium of a residue that the soda conversion and
+# the hydrochloric acid bring into solution. [provisional]
+residue_dissolve_radium = 0.9
+residue_dissolve_lead = 0.5
+# Fractional crystallisation of the chlorides: the radium chloride is less
+# soluble than the barium chloride, so the crystals are richer in radium. With
+# the share c of the barium crystallised, 1 - (1 - c)^alpha of the radium goes
+# with it. [provisional]: the order of the historical enrichment per stage (the
+# source gives no number; docs/process/NUC1d.md).
+chloride_alpha = 1.5

@@ -1,0 +1,136 @@
+# ELEC4b: the aluminium cell (Hall 1886, Heroult 1886): alumina dissolved in molten cryolite, carbon anode.
+# Provisional settings; the values read from a source say so and name it. Nothing here is fitted to the
+# voltages or efficiencies of the historical cells it is compared with (docs/process/ELEC4-1.md).
+schema_version = 1
+classification = "provisional"
+
+[validity]
+# The conductivity of the melt was measured between 1200 and 1336 K (Arkhipov & Tkacheva 2021). The cell
+# runs only inside that range; below the bath's liquidus it is frozen, above 1336 K the model has no data.
+minimum_k = 1200.0
+maximum_k = 1336.0
+# Molar cryolite ratio NaF/AlF3 (3.0 = cryolite), CaF2 and dissolved Al2O3 in mass per cent of the bath: the
+# measured range of the same paper (CR 2.1 to 3.0; additions up to 8 wt%).
+minimum_cryolite_ratio = 2.1
+maximum_cryolite_ratio = 3.0
+maximum_calcium_fluoride_wt = 8.0
+maximum_alumina_wt = 8.0
+max_current_a = 400.0
+# Current density on the anode face, A/m2 (8 A/cm2: Hall's 1888 pot carried about 6 A/cm2 on each rod).
+max_current_density_a_m2 = 80000.0
+max_run_s = 86400.0
+# One substep of a run, s; long runs are cut into at most `max_steps` of them.
+max_substep_s = 60.0
+max_steps = 1500
+
+[bath]
+# The alumina a bath holds in solution, mass per cent of the bath: the top of the range of the conductivity
+# measurements (not the solubility of alumina in cryolite, which is about 10 to 11 wt% at the eutectic
+# [estimate from an overview, not checked]). More alumina sits undissolved. Activity of dissolved alumina =
+# its mass per cent over this, for 1 at saturation [simplification: Henry's law].
+saturation_alumina_wt = 8.0
+# Liquidus of NaF-AlF3 melts by molar cryolite ratio, K: Arkhipov & Tkacheva 2021, Table 1 (their "T liq"
+# column, calculated there with Solheim's equation, which this project has not read).
+liquidus_by_ratio_k = [[2.1, 1244.0], [2.3, 1258.0], [2.5, 1277.0], [3.0, 1281.0]]
+# Lowering of the liquidus by dissolved alumina, K, at ratio 2.1 (same table: 1244 K without, 1222, 1210, 1200 K
+# with 2, 4, 6 wt%). The same lowering is applied at every ratio, and beyond 6 wt% at the last slope
+# [simplification]. Calcium fluoride is taken to change the liquidus by nothing [simplification: the paper's
+# rows with CaF2 also hold 2 wt% alumina and do not say what CaF2 alone does].
+liquidus_alumina_k = [[0.0, 0.0], [2.0, -22.0], [4.0, -34.0], [6.0, -44.0]]
+# A bath is molten from this far above its liquidus [provisional: no superheat is needed to be liquid].
+molten_margin_k = 0.0
+# The bath melts over this many kelvin below its liquidus in the energy balance [provisional]: the heat of
+# fusion of cryolite (113.75 kJ/mol, USGS B2131) is taken up between the liquidus minus this and the liquidus,
+# so that the enthalpy of the bath is a single-valued function of temperature [simplification: no mushy zone
+# is modelled; a run never goes below the liquidus].
+melting_width_k = 30.0
+
+[conductivity]
+# ln(kappa) = A + B/T, kappa in S/cm, T in K (Arkhipov & Tkacheva 2021, Table 1: the nine compositions with their
+# own A and B). A and B are fitted by least squares to those nine rows as linear functions of the molar cryolite
+# ratio CR, the wt% of Al2O3 and the wt% of CaF2: A = a0 + a1 CR + a2 Al2O3 + a3 CaF2 and likewise B. The fit
+# reproduces the nine tabulated conductivities within 0.5 % (at 1293 K) and the other 1233-1293 K values of the
+# paper's Table 2 within 0.5 %. The paper's own Equation (8) is not used: with its printed constants it gives
+# about 0.9 S/cm more than the paper's Tables 1 and 2 (apparently a misprint of the constant). The CaF2 rows
+# of Table 1 are taken to hold 2 wt% Al2O3 (Table 2 says so for the 5 wt% row; the 8 wt% row is assumed alike).
+a = [2.7962496305505438, -0.09531837640043521, 0.012175217219311052, 0.020211132931154212]
+b = [-2961.9975275850516, 354.9269931196082, -32.641272022153956, -52.02096607846781]
+
+[electrode]
+# Anode (carbon, CO2 evolution): Tafel slope per decade and exchange current density. The slope and the
+# exchange current are provisional; the exchange current is chosen so that the overpotential is about 0.45 V at
+# 0.8 A/cm2, in the "about 0.5 V" of the overviews of the industrial cell [overview, not a measurement]. The
+# total cell voltage was not used.
+anode_tafel_v_per_decade = 0.2
+anode_exchange_a_m2 = 45.0
+# Cathode (liquid aluminium on carbon): small overpotential [provisional].
+cathode_tafel_v_per_decade = 0.1
+cathode_exchange_a_m2 = 5000.0
+# Layer of CO2 bubbles under the anode: a resistance per area, ohm m2 (about 0.15 V at 0.8 A/cm2 in the same
+# overviews) [provisional].
+bubble_ohm_m2 = 1.9e-5
+# Bus bars, rod and lining of the bench cell, ohm [provisional].
+external_resistance_ohm = 0.002
+# Anode effect (the alumina is nearly gone): the cell voltage rises by this much, V, when the dissolved alumina
+# falls below the threshold, wt% of the bath. Richards (1896, p.378): a pot of 8 V rises to 10 V or more when the
+# alumina is used up and the fluoride fumes come; the threshold is provisional.
+anode_effect_threshold_wt = 1.0
+anode_effect_extra_v = 2.0
+
+[efficiency]
+# Aluminium dissolves in the bath and is oxidised again by the anode's CO2 (2Al + 3CO2 -> Al2O3 + 3CO): the loss
+# is the solubility (at the reference temperature) times a mass transfer coefficient times the area of the metal
+# pad. Solubility of aluminium in cryolite about 0.1 wt% [overview, not checked; provisional], mass transfer
+# coefficient of natural convection in a liquid, 1e-5 to 1e-4 m/s as an order of magnitude, the lower end taken
+# for an unstirred bench crucible [provisional]. The efficiency is a result of these two, not an input; with
+# 5e-5 m/s the same cell at 40 A would lose about half of its metal (docs/process/ELEC4-1.md).
+metal_solubility_mol_m3 = 78.0
+solubility_reference_k = 1233.15
+solubility_activation_j_per_mol = 50000.0
+mass_transfer_m_s = 1.0e-5
+# Bath material lost with the fume, kg per kg of aluminium (Richards 1896, p.380: not over 2 lb in 100 lb of
+# aluminium). It leaves as NaAlF4 (a sodium-aluminium fluoride vapour), which raises the cryolite ratio slowly
+# [simplification: the heat of its evaporation is not counted].
+fluoride_loss_kg_per_kg_al = 0.02
+
+[thermal]
+# Room temperature, K (the first row of the printed USGS tables) [provisional].
+ambient_k = 298.15
+# Heat lost from the cell to the room, W/K, and the carbon of the crucible that is warmed with the bath, kg
+# (the crucible is the cathode lining: it takes no part in the reactions). The bench cell is a small pot; the
+# heat loss of Hall's 1888 pot was about 12 kW at about 900 C (Richards 1896, p.384: 9720 "cal" a second hour,
+# printed as calories, is kilocalories an hour), about 13 W/K; the bench crucible is smaller and insulated
+# [provisional].
+wall_conductance_w_per_k = 1.0
+crucible_carbon_kg = 1.0
+furnace_max_w = 3000.0
+# A hotter stock than the room is not modelled: stocks come at room temperature.
+
+[bench]
+anode_face_m2 = 0.00456
+cathode_pad_m2 = 0.02
+default_gap_m = 0.025
+minimum_gap_m = 0.01
+maximum_gap_m = 0.06
+cryolite_kg = 5.0
+aluminium_fluoride_kg = 1.0
+fluorspar_kg = 0.5
+alumina_kg = 3.0
+carbon_anode_kg = 2.0
+minimum_anode_kg = 0.2
+
+[assay]
+# A sample of the cooled bath is analysed for its alumina and its cryolite ratio.
+fraction_resolution = 0.001
+fraction_half_width = 0.002
+ratio_resolution = 0.01
+ratio_half_width = 0.03
+minimum_sample_kg = 0.001
+maximum_sample_kg = 0.2
+
+[timing]
+prepare_bath_s = 600.0
+assemble_s = 900.0
+feed_s = 120.0
+tap_s = 300.0
+assay_s = 1800.0

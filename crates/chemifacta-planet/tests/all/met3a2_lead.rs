@@ -124,11 +124,14 @@ fn supplied() -> World {
 fn the_galena_deposit_is_the_last_of_the_hills_and_a_lots_only_ore() {
     let world = planet();
     let deposits = world.region(HILLS).unwrap().region().truth().deposits();
+    // NUC1d added the uraninite after the galena; the galena is the fifth.
     let last = deposits.last().unwrap();
-    assert_eq!(last.mineral, Mineral::Galena);
+    assert_eq!(last.mineral, Mineral::Uraninite);
     assert_eq!(last.id.0, deposits.len() as u64);
+    let galena = &deposits[deposits.len() - 2];
+    assert_eq!((galena.id.0, galena.mineral), (5, Mineral::Galena));
     // The four older deposits keep their numbers and minerals.
-    let first: Vec<_> = deposits[..deposits.len() - 1]
+    let first: Vec<_> = deposits[..deposits.len() - 2]
         .iter()
         .map(|d| (d.id.0, d.mineral))
         .collect();

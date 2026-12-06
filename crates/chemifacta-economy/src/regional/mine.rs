@@ -295,6 +295,8 @@ pub fn lot_supported(mineral: Mineral) -> bool {
             | Mineral::Atacamite
             | Mineral::Galena
             | Mineral::Chalcopyrite
+            | Mineral::Uraninite
+            | Mineral::Monazite
     )
 }
 /// The dug ore as a composition-preserving lot. Coal takes the deposit's
@@ -340,6 +342,10 @@ pub fn ore_lot(
         // MET2b-2: the copper sulfide ore as dug (the lump; the roast takes it
         // as it is) [simplification].
         Mineral::Chalcopyrite => "material.chalcopyrite_ore",
+        // NUC1d: the uranium ore and the monazite sand as dug; the nuclides of
+        // their series are added below at secular equilibrium (no deposit age).
+        Mineral::Uraninite => "material.uraninite_ore",
+        Mineral::Monazite => "material.monazite_sand",
         _ => return Err(error("no composition-preserving lot for this mineral")),
     };
     let mut components = Vec::new();
@@ -350,16 +356,23 @@ pub fn ore_lot(
             &elements,
         )?);
     }
-    Ok(Lot::new(
-        material,
-        &format!("deposit-{}", deposit.0),
-        components,
-    ))
+    let lot = Lot::new(material, &format!("deposit-{}", deposit.0), components);
+    let series = match mineral {
+        Mineral::Uraninite => Some(chemifacta_core::nuclear::ore::OreSeries::Uranium),
+        Mineral::Monazite => Some(chemifacta_core::nuclear::ore::OreSeries::Thorium),
+        _ => None,
+    };
+    let Some(series) = series else {
+        return Ok(lot);
+    };
+    let table = chemifacta_core::nuclear::NuclideTable::builtin().map_err(error)?;
+    lot.with_series_nuclides(&table, series, &elements)
+        .map_err(error)
 }
 /// MET3a-2.1: the substances an ore sample's analysis can report (those the
 /// ore lots carry), in a fixed order. MET2b-2 added the chalcopyrite, after
 /// the eight older ones (the order of an analysis of an older ore is kept).
-const ANALYSED_SUBSTANCES: [chemifacta_world::Substance; 9] = [
+const ANALYSED_SUBSTANCES: [chemifacta_world::Substance; 14] = [
     chemifacta_world::Substance::Fe2O3,
     chemifacta_world::Substance::SiO2,
     chemifacta_world::Substance::Kaolinite,
@@ -369,6 +382,12 @@ const ANALYSED_SUBSTANCES: [chemifacta_world::Substance; 9] = [
     chemifacta_world::Substance::SilverSulfide,
     chemifacta_world::Substance::FeS2,
     chemifacta_world::Substance::Chalcopyrite,
+    // NUC1d, after the nine older ones.
+    chemifacta_world::Substance::Uraninite,
+    chemifacta_world::Substance::CePO4,
+    chemifacta_world::Substance::LaPO4,
+    chemifacta_world::Substance::NdPO4,
+    chemifacta_world::Substance::ThSiO4,
 ];
 /// MET3a-2.1: the composition of a deposit's ore *as analysed*: one kg of the
 /// ore as the surveys' sample analyses report it (each substance's grade, ppm
@@ -472,6 +491,23 @@ fn ore_component(
             )
             .map_err(error)?,
         },
+        // NUC1d: uraninite (UO2) and the monazite parts; ledger substances of
+        // NUC1d (the molar masses only).
+        chemifacta_world::Substance::Uraninite => {
+            nuc1d_component("substance.uraninite", "UO2", g, elements)?
+        }
+        chemifacta_world::Substance::CePO4 => {
+            nuc1d_component("substance.cerium_phosphate", "CePO4", g, elements)?
+        }
+        chemifacta_world::Substance::LaPO4 => {
+            nuc1d_component("substance.lanthanum_phosphate", "LaPO4", g, elements)?
+        }
+        chemifacta_world::Substance::NdPO4 => {
+            nuc1d_component("substance.neodymium_phosphate", "NdPO4", g, elements)?
+        }
+        chemifacta_world::Substance::ThSiO4 => {
+            nuc1d_component("substance.thorite", "ThSiO4", g, elements)?
+        }
         chemifacta_world::Substance::FeS2 => Component::Chemical {
             record: "species.legacy_071".into(),
             formula: "FeS2".into(),
@@ -480,6 +516,22 @@ fn ore_component(
                 .map_err(error)?,
         },
         _ => return Err(error("ore component without a lot mapping")),
+    })
+}
+/// NUC1d: `kg` of a ledger substance as a solid chemical component.
+fn nuc1d_component(
+    record: &str,
+    formula: &str,
+    kg: f64,
+    elements: &chemifacta_core::element::ElementTable,
+) -> Result<chemifacta_core::metallurgy::lot::Component> {
+    Ok(chemifacta_core::metallurgy::lot::Component::Chemical {
+        record: record.into(),
+        formula: formula.into(),
+        phase: "s".into(),
+        mol: kg
+            / chemifacta_core::metallurgy::lot::species_molar_mass_formula(formula, elements)
+                .map_err(error)?,
     })
 }
 /// CER1d: the dug river sand split into the washed sand and the fines

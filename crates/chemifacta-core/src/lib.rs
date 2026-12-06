@@ -35,6 +35,7 @@ pub mod lime;
 pub mod metallurgy;
 pub mod mixture;
 pub mod nitric;
+pub mod nuclear;
 pub mod organic;
 pub mod organic_still;
 pub mod petroleum_refining;

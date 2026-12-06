@@ -320,7 +320,9 @@ pub fn operation_facts(op: &P) -> OperationFacts {
         P::IgnitePrecipitate {
             paper, crucible, ..
         } => f(Handling).samples([paper]).products([crucible]),
-        P::CalculateIronFraction { .. }
+        P::CalculateNuclearNet { .. }
+        | P::FitNuclearHalfLife { .. }
+        | P::CalculateIronFraction { .. }
         | P::CalculateLeadFraction { .. }
         | P::CalculateSilverFraction { .. }
         | P::CalculateElectrodeMassChange { .. }
@@ -425,6 +427,7 @@ pub fn operation_facts(op: &P) -> OperationFacts {
         | P::AssayRefiningBath { lot, .. }
         | P::AssayRefiningSolid { lot, .. }
         | P::AssayAccumulatorAcid { lot, .. }
+        | P::AssaySmelterBath { lot, .. }
         | P::AssayWetCopperLiquor { lot, .. }
         | P::AssayWetCopperSolid { lot, .. }
         | P::AssayCopperSample { lot, .. } => f(PORTION).samples([lot]),
@@ -626,6 +629,46 @@ pub fn operation_facts(op: &P) -> OperationFacts {
             .products([cell]),
         P::RunAccumulator { cell, .. } => f(Making).samples([cell]).products([cell]),
         P::ReadAccumulatorHydrometer { target } => f(READ).samples([target]),
+        // --- the aluminium cell ----------------------------------------------
+        P::PrepareSmelterBath { parts, into } => f(Making)
+            .samples(parts.iter().map(|(id, _)| id))
+            .products([into]),
+        P::AssembleSmelter {
+            cell, bath, anode, ..
+        } => f(Making).samples([bath]).reagents([anode]).products([cell]),
+        P::HeatSmelter { cell, .. } | P::RunSmelter { cell, .. } => {
+            f(Making).samples([cell]).products([cell])
+        }
+        P::FeedSmelter { cell, lot, .. } => {
+            f(Making).samples([cell]).reagents([lot]).products([cell])
+        }
+        P::TapSmelterMetal { cell, into } => f(Making).samples([cell]).products([into]),
+        P::SampleSmelterBath { cell, into, .. } => f(PORTION).samples([cell]).products([into]),
+        // --- the radiation bench ----------------------------------------------
+        P::InstallNuclearDetector { .. } | P::WaitNuclear { .. } => f(Setup),
+        P::ReceiveNuclearSample { into, .. } => f(Moving).products([into]),
+        P::SeparateNuclearSample {
+            sample,
+            precipitate,
+            liquid,
+            ..
+        } => f(Making)
+            .samples([sample])
+            .products([precipitate, liquid])
+            .emptied([sample]),
+        P::ReceiveNuclearLot { into, .. } => f(Moving).products([into]),
+        P::RunOreStep {
+            from,
+            liquid,
+            solid,
+            gas,
+            ..
+        } => f(Making)
+            .samples([from])
+            .products([liquid, solid, gas])
+            .emptied([from]),
+        P::MeasureNuclearBackground { .. } => f(Blank),
+        P::MeasureNuclearSample { sample, .. } => f(READ).samples([sample]),
         // --- the photographic bench -------------------------------------------
         P::MixPhotoSolutions { parts, into } => f(Making)
             .samples(parts.iter().map(|(id, _)| id))

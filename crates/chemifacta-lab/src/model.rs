@@ -190,6 +190,10 @@ pub struct Bench {
     /// serialized when empty, so older records keep their bytes.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub nitric_gases: BTreeMap<String, chemifacta_core::nitric::GasLot>,
+    /// NUC1b.1 radioactive samples, installed detectors and the log of the
+    /// counts. Never serialized when absent, so older records keep their bytes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nuclear: Option<chemifacta_core::nuclear::NuclearBench>,
 }
 
 impl Default for Bench {
@@ -210,6 +214,7 @@ impl Default for Bench {
             petroleum_lots: BTreeMap::new(),
             petroleum_rocks: BTreeMap::new(),
             nitric_gases: BTreeMap::new(),
+            nuclear: None,
         }
     }
 }
@@ -1771,6 +1776,126 @@ pub enum Operation {
         lot: String,
         sample_kg: f64,
     },
+    /// ELEC4b: mix the bath of an aluminium cell from stocks (cryolite, aluminium
+    /// fluoride, fluorspar, alumina), each as `(stock, kg)`.
+    PrepareSmelterBath {
+        parts: Vec<(String, f64)>,
+        into: String,
+    },
+    /// ELEC4b: set up an aluminium cell with a bath and a carbon anode; `gap_m` is
+    /// the distance from the anode to the metal.
+    AssembleSmelter {
+        cell: String,
+        bath: String,
+        bath_kg: f64,
+        anode: String,
+        anode_kg: f64,
+        gap_m: f64,
+    },
+    /// ELEC4b: heat the cell with the furnace (at full power) until it reaches `target_k`.
+    HeatSmelter {
+        cell: String,
+        target_k: f64,
+    },
+    /// ELEC4b: pass a set current through the aluminium cell for `duration_s`, with
+    /// the furnace giving `furnace_w` (0 A holds or lets the cell cool).
+    RunSmelter {
+        cell: String,
+        current_a: f64,
+        duration_s: f64,
+        furnace_w: f64,
+    },
+    /// ELEC4b: feed a stock (or a bath) into the cell's bath.
+    FeedSmelter {
+        cell: String,
+        lot: String,
+        lot_kg: f64,
+    },
+    /// ELEC4b: tap the metal pad of the cell into a container.
+    TapSmelterMetal {
+        cell: String,
+        into: String,
+    },
+    /// ELEC4b: take a sample of the bath out of the cell, cooled.
+    SampleSmelterBath {
+        cell: String,
+        sample_kg: f64,
+        into: String,
+    },
+    /// ELEC4b: assay a sample of bath for its alumina and its cryolite ratio.
+    AssaySmelterBath {
+        lot: String,
+        sample_kg: f64,
+    },
+    /// NUC1b.1: set up a detector on the radiation bench (it was bought or built
+    /// elsewhere; no research flag is involved).
+    InstallNuclearDetector {
+        instrument: String,
+    },
+    /// NUC1b.1: take `mol` of a stock (natural uranium or thorium, as an ore of
+    /// the given age: the decay products have grown in) as a sample.
+    ReceiveNuclearSample {
+        into: String,
+        stock: crate::nuclear::NuclearStock,
+        mol: f64,
+        age_years: f64,
+    },
+    /// NUC1b.1: precipitate and filter: `fractions[element]` of the sample goes to
+    /// the precipitate, the rest to the liquid. The sample is used up.
+    SeparateNuclearSample {
+        sample: String,
+        precipitate: String,
+        liquid: String,
+        fractions: Vec<(String, f64)>,
+    },
+    /// NUC1b.1: let the samples stand for `seconds`.
+    WaitNuclear {
+        seconds: f64,
+    },
+    /// NUC1b.1: count with nothing in front of the detector.
+    MeasureNuclearBackground {
+        instrument: String,
+        setup: chemifacta_core::nuclear::measure::Setup,
+        seconds: f64,
+    },
+    /// NUC1b.1: count a sample.
+    MeasureNuclearSample {
+        instrument: String,
+        sample: String,
+        setup: chemifacta_core::nuclear::measure::Setup,
+        seconds: f64,
+    },
+    /// NUC1b.1: net reading from the player's own gross and background readings.
+    CalculateNuclearNet {
+        instrument: String,
+        gross: f64,
+        gross_sigma: f64,
+        background: f64,
+        background_sigma: f64,
+    },
+    /// NUC1b.1: half-life from the player's own readings `(time_s, rate, sigma)`;
+    /// with a constant part when `with_floor`.
+    FitNuclearHalfLife {
+        instrument: String,
+        points: Vec<(f64, f64, f64)>,
+        with_floor: bool,
+    },
+    /// NUC1d: puts an ore (or another lot with nuclides) on the radiation bench.
+    ReceiveNuclearLot {
+        into: String,
+        lot: Box<chemifacta_core::metallurgy::lot::Lot>,
+    },
+    /// NUC1d: one step of the uranium and thorium ore chemistry on a lot of the
+    /// bench. The lot is used up; the liquid, the solid and the gas are new
+    /// lots. The reagents are taken from the bench's supply [simplification:
+    /// no stock is kept for them].
+    RunOreStep {
+        step: chemifacta_core::nuclear::radiochem::OreStep,
+        from: String,
+        liquid: String,
+        solid: String,
+        gas: String,
+    },
     /// ADV1c: pour solutions together (stocks, each `(stock, kg)`); ammonia and silver settle
     /// into the silver-ammonia complex, silver chloride settles out.
     MixPhotoSolutions {
@@ -2646,6 +2771,14 @@ pub enum Unit {
     Degree,
     /// ADV1c: optical density, log10 of incident over transmitted (or reflected) light.
     OpticalDensity,
+    /// ELEC4b: a ratio of two amounts (the molar ratio NaF/AlF3 of a bath).
+    Ratio,
+    /// NUC1b.1: counts per second of a counter.
+    PerSecond,
+    /// NUC1b.1: the fall of an electroscope leaf's voltage, V/s.
+    VoltPerSecond,
+    /// NUC1b.1: a time worked from readings (a half-life).
+    Second,
 }
 
 /// No true value or species identity is included in a measurement.

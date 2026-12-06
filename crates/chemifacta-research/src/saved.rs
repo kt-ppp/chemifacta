@@ -225,6 +225,12 @@ pub const ACCUMULATOR_DISCHARGE: &str = "TODO(ADV1b-screens) accumulator dischar
 pub const ACCUMULATOR_ACID_ASSAY: &str = "TODO(ADV1b-screens) accumulator acid assay";
 pub const ACCUMULATOR_HYDROMETER: &str = "TODO(ADV1b-screens) accumulator hydrometer reading";
 
+/// ELEC4b: the methods of the aluminium bench's records. TODO(ELEC4-2): placeholders; the stored
+/// originals are written with the screens' text.
+pub const SMELTER_RUN: &str = "TODO(ELEC4-2) aluminium cell run";
+pub const SMELTER_HEATING: &str = "TODO(ELEC4-2) aluminium cell heating";
+pub const SMELTER_BATH_ASSAY: &str = "TODO(ELEC4-2) aluminium bath assay";
+
 /// ADV1c: the methods of the photographic bench's records. TODO(ADV1c-screens): placeholders;
 /// the stored originals are written with the screens' text.
 pub const PHOTO_COAT: &str = "TODO(ADV1c-screens) coating a sheet with silver chloride";

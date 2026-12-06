@@ -797,6 +797,102 @@ pub enum PlayerOperation {
         lot: String,
         sample_kg: f64,
     },
+    /// ELEC4b: the aluminium bench (SI units, as the laboratory operations).
+    PrepareSmelterBath {
+        parts: Vec<(String, f64)>,
+        into: String,
+    },
+    AssembleSmelter {
+        cell: String,
+        bath: String,
+        bath_kg: f64,
+        anode: String,
+        anode_kg: f64,
+        gap_m: f64,
+    },
+    HeatSmelter {
+        cell: String,
+        target_k: f64,
+    },
+    RunSmelter {
+        cell: String,
+        current_a: f64,
+        duration_s: f64,
+        furnace_w: f64,
+    },
+    FeedSmelter {
+        cell: String,
+        lot: String,
+        lot_kg: f64,
+    },
+    TapSmelterMetal {
+        cell: String,
+        into: String,
+    },
+    SampleSmelterBath {
+        cell: String,
+        sample_kg: f64,
+        into: String,
+    },
+    AssaySmelterBath {
+        lot: String,
+        sample_kg: f64,
+    },
+    /// NUC1b.1: the radiation bench (SI units, as the laboratory operations).
+    InstallNuclearDetector {
+        instrument: String,
+    },
+    ReceiveNuclearSample {
+        into: String,
+        stock: chemifacta_lab::nuclear::NuclearStock,
+        mol: f64,
+        age_years: f64,
+    },
+    SeparateNuclearSample {
+        sample: String,
+        precipitate: String,
+        liquid: String,
+        fractions: Vec<(String, f64)>,
+    },
+    WaitNuclear {
+        seconds: f64,
+    },
+    /// NUC1d: an ore lot (with its nuclides) goes on the radiation bench.
+    ReceiveNuclearLot {
+        into: String,
+        lot: Box<chemifacta_core::metallurgy::lot::Lot>,
+    },
+    /// NUC1d: a step of the uranium and thorium ore chemistry.
+    RunOreStep {
+        step: chemifacta_core::nuclear::radiochem::OreStep,
+        from: String,
+        liquid: String,
+        solid: String,
+        gas: String,
+    },
+    MeasureNuclearBackground {
+        instrument: String,
+        setup: chemifacta_core::nuclear::measure::Setup,
+        seconds: f64,
+    },
+    MeasureNuclearSample {
+        instrument: String,
+        sample: String,
+        setup: chemifacta_core::nuclear::measure::Setup,
+        seconds: f64,
+    },
+    CalculateNuclearNet {
+        instrument: String,
+        gross: f64,
+        gross_sigma: f64,
+        background: f64,
+        background_sigma: f64,
+    },
+    FitNuclearHalfLife {
+        instrument: String,
+        points: Vec<(f64, f64, f64)>,
+        with_floor: bool,
+    },
     /// ADV1c: the photographic bench and the silver mirror (SI units, as the laboratory operations).
     MixPhotoSolutions {
         parts: Vec<(String, f64)>,
@@ -3121,6 +3217,147 @@ impl From<&Operation> for PlayerOperation {
             Operation::AssayAccumulatorAcid { lot, sample_kg } => Self::AssayAccumulatorAcid {
                 lot: lot.clone(),
                 sample_kg: *sample_kg,
+            },
+            Operation::PrepareSmelterBath { parts, into } => Self::PrepareSmelterBath {
+                parts: parts.clone(),
+                into: into.clone(),
+            },
+            Operation::AssembleSmelter {
+                cell,
+                bath,
+                bath_kg,
+                anode,
+                anode_kg,
+                gap_m,
+            } => Self::AssembleSmelter {
+                cell: cell.clone(),
+                bath: bath.clone(),
+                bath_kg: *bath_kg,
+                anode: anode.clone(),
+                anode_kg: *anode_kg,
+                gap_m: *gap_m,
+            },
+            Operation::HeatSmelter { cell, target_k } => Self::HeatSmelter {
+                cell: cell.clone(),
+                target_k: *target_k,
+            },
+            Operation::RunSmelter {
+                cell,
+                current_a,
+                duration_s,
+                furnace_w,
+            } => Self::RunSmelter {
+                cell: cell.clone(),
+                current_a: *current_a,
+                duration_s: *duration_s,
+                furnace_w: *furnace_w,
+            },
+            Operation::FeedSmelter { cell, lot, lot_kg } => Self::FeedSmelter {
+                cell: cell.clone(),
+                lot: lot.clone(),
+                lot_kg: *lot_kg,
+            },
+            Operation::TapSmelterMetal { cell, into } => Self::TapSmelterMetal {
+                cell: cell.clone(),
+                into: into.clone(),
+            },
+            Operation::SampleSmelterBath {
+                cell,
+                sample_kg,
+                into,
+            } => Self::SampleSmelterBath {
+                cell: cell.clone(),
+                sample_kg: *sample_kg,
+                into: into.clone(),
+            },
+            Operation::AssaySmelterBath { lot, sample_kg } => Self::AssaySmelterBath {
+                lot: lot.clone(),
+                sample_kg: *sample_kg,
+            },
+            Operation::InstallNuclearDetector { instrument } => Self::InstallNuclearDetector {
+                instrument: instrument.clone(),
+            },
+            Operation::ReceiveNuclearSample {
+                into,
+                stock,
+                mol,
+                age_years,
+            } => Self::ReceiveNuclearSample {
+                into: into.clone(),
+                stock: *stock,
+                mol: *mol,
+                age_years: *age_years,
+            },
+            Operation::SeparateNuclearSample {
+                sample,
+                precipitate,
+                liquid,
+                fractions,
+            } => Self::SeparateNuclearSample {
+                sample: sample.clone(),
+                precipitate: precipitate.clone(),
+                liquid: liquid.clone(),
+                fractions: fractions.clone(),
+            },
+            Operation::WaitNuclear { seconds } => Self::WaitNuclear { seconds: *seconds },
+            Operation::ReceiveNuclearLot { into, lot } => Self::ReceiveNuclearLot {
+                into: into.clone(),
+                lot: lot.clone(),
+            },
+            Operation::RunOreStep {
+                step,
+                from,
+                liquid,
+                solid,
+                gas,
+            } => Self::RunOreStep {
+                step: step.clone(),
+                from: from.clone(),
+                liquid: liquid.clone(),
+                solid: solid.clone(),
+                gas: gas.clone(),
+            },
+            Operation::MeasureNuclearBackground {
+                instrument,
+                setup,
+                seconds,
+            } => Self::MeasureNuclearBackground {
+                instrument: instrument.clone(),
+                setup: setup.clone(),
+                seconds: *seconds,
+            },
+            Operation::MeasureNuclearSample {
+                instrument,
+                sample,
+                setup,
+                seconds,
+            } => Self::MeasureNuclearSample {
+                instrument: instrument.clone(),
+                sample: sample.clone(),
+                setup: setup.clone(),
+                seconds: *seconds,
+            },
+            Operation::CalculateNuclearNet {
+                instrument,
+                gross,
+                gross_sigma,
+                background,
+                background_sigma,
+            } => Self::CalculateNuclearNet {
+                instrument: instrument.clone(),
+                gross: *gross,
+                gross_sigma: *gross_sigma,
+                background: *background,
+                background_sigma: *background_sigma,
+            },
+            Operation::FitNuclearHalfLife {
+                instrument,
+                points,
+                with_floor,
+            } => Self::FitNuclearHalfLife {
+                instrument: instrument.clone(),
+                points: points.clone(),
+                with_floor: *with_floor,
             },
             Operation::MixPhotoSolutions { parts, into } => Self::MixPhotoSolutions {
                 parts: parts.clone(),
@@ -6154,6 +6391,147 @@ impl PlayerOperation {
             Self::AssayAccumulatorAcid { lot, sample_kg } => Operation::AssayAccumulatorAcid {
                 lot: lot.clone(),
                 sample_kg: *sample_kg,
+            },
+            Self::PrepareSmelterBath { parts, into } => Operation::PrepareSmelterBath {
+                parts: parts.clone(),
+                into: into.clone(),
+            },
+            Self::AssembleSmelter {
+                cell,
+                bath,
+                bath_kg,
+                anode,
+                anode_kg,
+                gap_m,
+            } => Operation::AssembleSmelter {
+                cell: cell.clone(),
+                bath: bath.clone(),
+                bath_kg: *bath_kg,
+                anode: anode.clone(),
+                anode_kg: *anode_kg,
+                gap_m: *gap_m,
+            },
+            Self::HeatSmelter { cell, target_k } => Operation::HeatSmelter {
+                cell: cell.clone(),
+                target_k: *target_k,
+            },
+            Self::RunSmelter {
+                cell,
+                current_a,
+                duration_s,
+                furnace_w,
+            } => Operation::RunSmelter {
+                cell: cell.clone(),
+                current_a: *current_a,
+                duration_s: *duration_s,
+                furnace_w: *furnace_w,
+            },
+            Self::FeedSmelter { cell, lot, lot_kg } => Operation::FeedSmelter {
+                cell: cell.clone(),
+                lot: lot.clone(),
+                lot_kg: *lot_kg,
+            },
+            Self::TapSmelterMetal { cell, into } => Operation::TapSmelterMetal {
+                cell: cell.clone(),
+                into: into.clone(),
+            },
+            Self::SampleSmelterBath {
+                cell,
+                sample_kg,
+                into,
+            } => Operation::SampleSmelterBath {
+                cell: cell.clone(),
+                sample_kg: *sample_kg,
+                into: into.clone(),
+            },
+            Self::AssaySmelterBath { lot, sample_kg } => Operation::AssaySmelterBath {
+                lot: lot.clone(),
+                sample_kg: *sample_kg,
+            },
+            Self::InstallNuclearDetector { instrument } => Operation::InstallNuclearDetector {
+                instrument: instrument.clone(),
+            },
+            Self::ReceiveNuclearSample {
+                into,
+                stock,
+                mol,
+                age_years,
+            } => Operation::ReceiveNuclearSample {
+                into: into.clone(),
+                stock: *stock,
+                mol: *mol,
+                age_years: *age_years,
+            },
+            Self::SeparateNuclearSample {
+                sample,
+                precipitate,
+                liquid,
+                fractions,
+            } => Operation::SeparateNuclearSample {
+                sample: sample.clone(),
+                precipitate: precipitate.clone(),
+                liquid: liquid.clone(),
+                fractions: fractions.clone(),
+            },
+            Self::WaitNuclear { seconds } => Operation::WaitNuclear { seconds: *seconds },
+            Self::ReceiveNuclearLot { into, lot } => Operation::ReceiveNuclearLot {
+                into: into.clone(),
+                lot: lot.clone(),
+            },
+            Self::RunOreStep {
+                step,
+                from,
+                liquid,
+                solid,
+                gas,
+            } => Operation::RunOreStep {
+                step: step.clone(),
+                from: from.clone(),
+                liquid: liquid.clone(),
+                solid: solid.clone(),
+                gas: gas.clone(),
+            },
+            Self::MeasureNuclearBackground {
+                instrument,
+                setup,
+                seconds,
+            } => Operation::MeasureNuclearBackground {
+                instrument: instrument.clone(),
+                setup: setup.clone(),
+                seconds: *seconds,
+            },
+            Self::MeasureNuclearSample {
+                instrument,
+                sample,
+                setup,
+                seconds,
+            } => Operation::MeasureNuclearSample {
+                instrument: instrument.clone(),
+                sample: sample.clone(),
+                setup: setup.clone(),
+                seconds: *seconds,
+            },
+            Self::CalculateNuclearNet {
+                instrument,
+                gross,
+                gross_sigma,
+                background,
+                background_sigma,
+            } => Operation::CalculateNuclearNet {
+                instrument: instrument.clone(),
+                gross: *gross,
+                gross_sigma: *gross_sigma,
+                background: *background,
+                background_sigma: *background_sigma,
+            },
+            Self::FitNuclearHalfLife {
+                instrument,
+                points,
+                with_floor,
+            } => Operation::FitNuclearHalfLife {
+                instrument: instrument.clone(),
+                points: points.clone(),
+                with_floor: *with_floor,
             },
             Self::MixPhotoSolutions { parts, into } => Operation::MixPhotoSolutions {
                 parts: parts.clone(),

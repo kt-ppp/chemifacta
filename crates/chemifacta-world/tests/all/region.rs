@@ -99,9 +99,11 @@ fn deposits_follow_geology_and_have_finite_compositions() {
             Mineral::Hematite => Geology::Sandstone,
             Mineral::Pyrite => Geology::CoalBearingSediments,
             Mineral::Pumice | Mineral::Atacamite | Mineral::Chalcopyrite => Geology::Volcanic,
-            Mineral::Clay | Mineral::RiverSand | Mineral::Nitratine => Geology::Alluvium,
+            Mineral::Clay | Mineral::RiverSand | Mineral::Nitratine | Mineral::Monazite => {
+                Geology::Alluvium
+            }
             Mineral::Borax => Geology::Evaporite,
-            Mineral::Galena => Geology::CarbonateHills,
+            Mineral::Galena | Mineral::Uraninite => Geology::CarbonateHills,
         };
         assert_eq!(region.truth().terrain().geology_at(cell), Some(expected));
         assert!(d.grade_ppm().unwrap() > 0);

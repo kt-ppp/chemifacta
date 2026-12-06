@@ -19,20 +19,6 @@ description = "Silicon carbide SiC(s), the carborundum of Acheson's furnace (ADV
 components = []
 
 [[records]]
-id = "substance.aluminium"
-name = "aluminium"
-aliases = ["aluminum"]
-kind = "element"
-priority = "one"
-domain = "j"
-source = "project-candidates"
-[records.structure]
-formula = "Al"
-phase = "s"
-description = "Aluminium Al(s), an impurity metal of the furnace silicon (ADV1d)."
-components = []
-
-[[records]]
 id = "substance.calcium"
 name = "calcium"
 aliases = []

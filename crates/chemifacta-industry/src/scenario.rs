@@ -121,7 +121,9 @@ pub fn omniscient_demo_scenario_with_options(
             | Mineral::Borax
             | Mineral::Atacamite
             | Mineral::Galena
-            | Mineral::Chalcopyrite => &[],
+            | Mineral::Chalcopyrite
+            | Mineral::Uraninite
+            | Mineral::Monazite => &[],
         };
         for &material in materials {
             terminals.push(Terminal {

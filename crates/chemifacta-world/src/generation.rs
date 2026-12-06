@@ -205,6 +205,18 @@ struct DepositRule {
     /// (no random draw; the quartz gangue keeps the rest). Empty for every
     /// rule that predates MET2b-2.
     companions: &'static [(Substance, u64)],
+    /// NUC1d: the principal is several substances in fixed shares (ppm of the
+    /// principal mass, sum 1 000 000; the first takes the floor remainder).
+    /// Empty for every rule that predates NUC1d.
+    principal_parts: &'static [(Substance, u64)],
+}
+
+/// NUC1d rule whose principal is several substances.
+const fn with_parts(rule: DepositRule, parts: &'static [(Substance, u64)]) -> DepositRule {
+    DepositRule {
+        principal_parts: parts,
+        ..rule
+    }
 }
 
 /// MET2b-2 rule with companion substances (ppm of the deposit mass).
@@ -271,6 +283,7 @@ const fn deposit(
         trace: None,
         own_stream: false,
         companions: &[],
+        principal_parts: &[],
     }
 }
 
@@ -308,7 +321,7 @@ const SALT_LAKE_DEPOSITS: [DepositRule; 3] = [
 /// gangue is kaolinite, after the low side of the alumina of ordinary
 /// Clinton-type ores (USGS Bulletin 400 pp.27, 34); applies to newly
 /// generated worlds (saved deposits keep their composition).
-const COAL_HILLS_DEPOSITS: [DepositRule; 5] = [
+const COAL_HILLS_DEPOSITS: [DepositRule; 6] = [
     deposit(
         Mineral::Limestone,
         0,
@@ -359,6 +372,18 @@ const COAL_HILLS_DEPOSITS: [DepositRule; 5] = [
         Substance::SilverSulfide,
         1_150,
     )),
+    // NUC1d (provisional): uraninite in a hydrothermal vein of the carbonate
+    // hills beside the galena, low grade (UO2 0.1-2 % of the vein material,
+    // vein 10-100 kt), drawn from the same own stream after the galena so the
+    // five older deposits keep their values.
+    own_stream(deposit(
+        Mineral::Uraninite,
+        30_000,
+        130,
+        (23000, 18000),
+        (10_000_000_000, 90_000_000_000),
+        (1_000, 19_000),
+    )),
 ];
 
 /// MET1d-2b: kaolinite share of the region 3 ironstone's gangue, ppm.
@@ -366,7 +391,7 @@ pub const HEMATITE_CLAY_PPM_OF_GANGUE: u64 = 120_000;
 
 /// W1 coastal port (provisional): limestone cliffs on the eastern coast and a
 /// small, thinner inland coal measure.
-const COAST_DEPOSITS: [DepositRule; 2] = [
+const COAST_DEPOSITS: [DepositRule; 3] = [
     deposit(
         Mineral::Limestone,
         0,
@@ -383,6 +408,32 @@ const COAST_DEPOSITS: [DepositRule; 2] = [
         (500_000_000_000, 1_500_000_000_000),
         (500_000, 200_000),
     ),
+    // NUC1d (provisional): monazite heavy sand of the low coastal plain (1-5 %
+    // of the sand, 100-1000 kt of sand), its own stream (the coast had none),
+    // so the limestone and the coal keep their values.
+    own_stream(with_parts(
+        deposit(
+            Mineral::Monazite,
+            0,
+            2,
+            (30000, 16000),
+            (100_000_000_000, 900_000_000_000),
+            (10_000, 40_000),
+        ),
+        &MONAZITE_PARTS,
+    )),
+];
+
+/// NUC1d (provisional): the parts of the monazite, ppm of its mass. Thorium
+/// as ThSiO4 gives ThO2 7 wt% of the mineral (USGS Minerals Yearbook 2018 and
+/// 2019: beach-sand monazite concentrates 3-14 wt% ThO2); the phosphates of Ce,
+/// La and Nd take the rest in the ratio 0.45 : 0.24 : 0.17 of the rare earths
+/// (the other rare earths are left out: simplification).
+pub const MONAZITE_PARTS: [(Substance, u64); 4] = [
+    (Substance::CePO4, 478_000),
+    (Substance::LaPO4, 255_000),
+    (Substance::NdPO4, 181_000),
+    (Substance::ThSiO4, 86_000),
 ];
 
 /// W1.2 volcanic field (provisional): fumarolic native sulfur at shallow depth
@@ -1076,7 +1127,19 @@ fn finish(
             .unwrap();
         let mass = rule.mass_min_g + rng.below(rule.mass_span_g + 1);
         let ppm = rule.grade_min_ppm + rng.below(rule.grade_span_ppm + 1);
-        let stock = if mineral == Mineral::Pumice {
+        let stock = if !rule.principal_parts.is_empty() {
+            // NUC1d: the principal in fixed parts; the first takes the rest.
+            let principal = mass * ppm / 1_000_000;
+            let mut parts: Vec<_> = rule
+                .principal_parts
+                .iter()
+                .map(|&(s, p)| (s, Grams(principal * p / 1_000_000)))
+                .collect();
+            let assigned: u64 = parts.iter().map(|p| p.1.0).sum();
+            parts[0].1.0 += principal - assigned;
+            parts.push((rule.gangue, Grams(mass - principal)));
+            MassInventory::new(parts)?
+        } else if mineral == Mineral::Pumice {
             // Fixed oxide composition; the floor remainder goes to SiO2.
             let mut parts: Vec<_> = PUMICE_PPM
                 .iter()

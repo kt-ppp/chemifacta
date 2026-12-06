@@ -12,6 +12,7 @@
 //! ([`chlor_alkali`]) with the ICT conductivity tables ([`ict`]). The ELEC1b
 //! cells above still refuse chloride and concentrated liquors.
 
+pub mod aluminium;
 pub mod cell;
 pub mod chlor_alkali;
 pub mod conductivity;

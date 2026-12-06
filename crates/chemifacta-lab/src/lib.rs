@@ -1,6 +1,7 @@
 //! Display-independent, transactional LAB simulation. See docs/lab/M3b.md.
 #![doc = include_str!("../../../docs/lab/M3b.md")]
 pub mod air_separation;
+pub mod aluminium;
 pub mod ammonia_recovery;
 pub mod blank;
 mod brine_adapter;
@@ -37,6 +38,7 @@ pub use salt_operations::FLAME_ASSUMPTIONS;
 pub mod metallurgy;
 pub mod model;
 pub mod nitric;
+pub mod nuclear;
 pub mod organic;
 pub mod petroleum;
 pub mod preheater;
@@ -141,6 +143,10 @@ pub struct Lab {
     copper_refining_mode: bool,
     /// ADV1b lead-acid accumulator (on the electrochemistry bench).
     lead_acid_mode: bool,
+    /// ELEC4b aluminium cell (on the electrochemistry bench).
+    aluminium_mode: bool,
+    /// NUC1b.1 radiation bench (decay, detectors, counting).
+    nuclear_mode: bool,
     /// ADV1c photographic bench (on the electrochemistry bench).
     photo_mode: bool,
     silicon_mode: bool,
@@ -249,6 +255,8 @@ impl Lab {
             chlor_alkali_mode: false,
             copper_refining_mode: false,
             lead_acid_mode: false,
+            aluminium_mode: false,
+            nuclear_mode: false,
             photo_mode: false,
             silicon_mode: false,
             copper_wet_mode: false,
@@ -639,6 +647,20 @@ impl Lab {
             .manifest
             .models
             .iter()
+            .any(|x| x == aluminium::MODEL_TAG)
+        {
+            Self::new_aluminium(record.initial.clone(), record.seed)?
+        } else if record
+            .manifest
+            .models
+            .iter()
+            .any(|x| x == nuclear::MODEL_TAG)
+        {
+            Self::new_nuclear(record.initial.clone(), record.seed)?
+        } else if record
+            .manifest
+            .models
+            .iter()
             .any(|x| x == silicon::MODEL_TAG)
         {
             Self::new_silicon(record.initial.clone(), record.seed)?
@@ -834,6 +856,20 @@ impl Lab {
             .any(|x| x == lead_acid::MODEL_TAG)
         {
             Self::new_lead_acid(record.initial.clone(), record.seed)?
+        } else if record
+            .manifest
+            .models
+            .iter()
+            .any(|x| x == aluminium::MODEL_TAG)
+        {
+            Self::new_aluminium(record.initial.clone(), record.seed)?
+        } else if record
+            .manifest
+            .models
+            .iter()
+            .any(|x| x == nuclear::MODEL_TAG)
+        {
+            Self::new_nuclear(record.initial.clone(), record.seed)?
         } else if record
             .manifest
             .models
@@ -2473,6 +2509,107 @@ impl Lab {
             }
             Operation::AssayAccumulatorAcid { lot, sample_kg } => {
                 self.assay_accumulator_acid_op(b, lot, *sample_kg, r, rng)?
+            }
+            Operation::InstallNuclearDetector { instrument } => {
+                self.install_nuclear_detector_op(b, instrument)?
+            }
+            Operation::ReceiveNuclearSample {
+                into,
+                stock,
+                mol,
+                age_years,
+            } => self.receive_nuclear_sample_op(b, into, *stock, *mol, *age_years)?,
+            Operation::SeparateNuclearSample {
+                sample,
+                precipitate,
+                liquid,
+                fractions,
+            } => self.separate_nuclear_sample_op(b, sample, precipitate, liquid, fractions)?,
+            Operation::WaitNuclear { seconds } => self.wait_nuclear_op(b, *seconds)?,
+            Operation::MeasureNuclearBackground {
+                instrument,
+                setup,
+                seconds,
+            } => self.measure_nuclear_op(b, instrument, None, setup, *seconds, r)?,
+            Operation::MeasureNuclearSample {
+                instrument,
+                sample,
+                setup,
+                seconds,
+            } => self.measure_nuclear_op(b, instrument, Some(sample), setup, *seconds, r)?,
+            Operation::CalculateNuclearNet {
+                instrument,
+                gross,
+                gross_sigma,
+                background,
+                background_sigma,
+            } => r.measurements.push(self.calculate_nuclear_net(
+                b,
+                instrument,
+                (*gross, *gross_sigma),
+                (*background, *background_sigma),
+            )?),
+            Operation::FitNuclearHalfLife {
+                instrument,
+                points,
+                with_floor,
+            } => r.measurements.push(self.fit_nuclear_half_life(
+                b,
+                instrument,
+                points,
+                *with_floor,
+            )?),
+            Operation::ReceiveNuclearLot { into, lot } => {
+                self.receive_nuclear_lot_op(b, into, lot)?
+            }
+            Operation::RunOreStep {
+                step,
+                from,
+                liquid,
+                solid,
+                gas,
+            } => self.run_ore_step_op(b, step, from, liquid, solid, gas)?,
+            Operation::PrepareSmelterBath { parts, into } => {
+                self.prepare_smelter_bath_op(b, parts, into, r, rng)?
+            }
+            Operation::AssembleSmelter {
+                cell,
+                bath,
+                bath_kg,
+                anode,
+                anode_kg,
+                gap_m,
+            } => self.assemble_smelter_op(
+                b,
+                cell,
+                (bath, *bath_kg),
+                (anode, *anode_kg),
+                *gap_m,
+                r,
+                rng,
+            )?,
+            Operation::HeatSmelter { cell, target_k } => {
+                self.heat_smelter_op(b, cell, *target_k, r, rng)?
+            }
+            Operation::RunSmelter {
+                cell,
+                current_a,
+                duration_s,
+                furnace_w,
+            } => self.run_smelter_op(b, cell, *current_a, *duration_s, *furnace_w, r, rng)?,
+            Operation::FeedSmelter { cell, lot, lot_kg } => {
+                self.feed_smelter_op(b, cell, (lot, *lot_kg), r, rng)?
+            }
+            Operation::TapSmelterMetal { cell, into } => {
+                self.tap_smelter_metal_op(b, cell, into, r, rng)?
+            }
+            Operation::SampleSmelterBath {
+                cell,
+                sample_kg,
+                into,
+            } => self.sample_smelter_bath_op(b, cell, *sample_kg, into, r, rng)?,
+            Operation::AssaySmelterBath { lot, sample_kg } => {
+                self.assay_smelter_bath_op(b, lot, *sample_kg, r, rng)?
             }
             Operation::CalculateElectrodeMassChange {
                 balance,

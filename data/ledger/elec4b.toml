@@ -1,0 +1,305 @@
+# ELEC4b ledger records (2026-12-06): aluminium electrolysis in molten cryolite (Hall 1886, Heroult 1886).
+# New rows read from USGS Bulletin 2131 (printed p.68 ALUMINUM and p.262 CRYOLITE; page images checked, PDF
+# pages 74 and 268; the pdf's hash is the one of LEDGER1b). Aluminium is used only as the liquid metal (933.5 to
+# 1800 K) and cryolite as printed (solid forms to 1290 K, liquid above). Corundum, graphite, carbon monoxide and
+# dioxide are the rows already in usgs-b2131.toml. The sodium fluoride and aluminium fluoride records have no
+# property rows (not in B2131 / aluminium fluoride is not there).
+schema_version = 1
+
+[[records]]
+id = "substance.cryolite"
+name = "cryolite"
+aliases = ["Na3AlF6", "sodium hexafluoroaluminate"]
+kind = "crystal"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+formula = "Na3AlF6"
+phase = "s"
+description = "Na3AlF6(s), monoclinic below 836 K (USGS B2131 CRYOLITE, printed p.262): the solvent of the alumina in the aluminium cell (ELEC4b)."
+components = []
+
+[[records]]
+id = "substance.aluminium_fluoride"
+name = "aluminium fluoride"
+aliases = ["AlF3"]
+kind = "crystal"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+formula = "AlF3"
+phase = "s"
+description = "AlF3(s): the excess fluoride of an acid cryolite bath, lowering its melting point (ELEC4b). No thermodynamic rows (not in USGS B2131)."
+components = []
+
+[[records]]
+id = "substance.sodium_fluoride"
+name = "sodium fluoride"
+aliases = ["NaF", "villiaumite"]
+kind = "crystal"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+formula = "NaF"
+phase = "s"
+description = "NaF(s): in the bath when the molar ratio of NaF to AlF3 is above that of cryolite (ELEC4b). No property rows used."
+components = []
+
+[[records]]
+id = "substance.aluminium"
+name = "aluminium"
+aliases = ["aluminum", "Al"]
+kind = "crystal"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+formula = "Al"
+phase = "s"
+description = "Al(s): aluminium metal, the product of the cell (ELEC4b; USGS B2131 ALUMINUM, reference state, formation enthalpy 0) and an impurity metal of the furnace silicon (ADV1d)."
+components = []
+
+[[records]]
+id = "phase.aluminium_liquid"
+name = "aluminium, liquid"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+formula = "Al"
+phase = "l"
+description = "Al(l): molten aluminium above 933.5 K, the metal pad of the cell (USGS B2131 printed p.68, rows 933.5 to 1800 K)."
+components = []
+
+[[records]]
+id = "material.cryolite_powder"
+name = "cryolite powder"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "Cryolite (Na3AlF6) powder, natural or made; a bench stock of the aluminium cell (ELEC4b)."
+components = ["substance.cryolite"]
+
+[[records]]
+id = "material.aluminium_fluoride_powder"
+name = "aluminium fluoride powder"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "Aluminium fluoride (AlF3) powder, a bench stock of the aluminium cell (ELEC4b)."
+components = ["substance.aluminium_fluoride"]
+
+[[records]]
+id = "material.fluorspar_powder"
+name = "fluorspar powder"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "Fluorspar (CaF2) powder, a bench stock of the aluminium cell (ELEC4b)."
+components = ["substance.fluorite"]
+
+[[records]]
+id = "material.alumina_powder"
+name = "alumina powder"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "Calcined alumina (Al2O3) powder, a bench stock of the aluminium cell (ELEC4b)."
+components = ["substance.alumina"]
+
+[[records]]
+id = "material.carbon_anode"
+name = "carbon anode"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "A block of baked carbon for the anode of the aluminium cell (ELEC4b)."
+components = ["species.legacy_056"]
+
+[[records]]
+id = "material.smelter_bath"
+name = "smelter bath"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "Cryolite, aluminium fluoride, sodium fluoride, fluorspar and alumina mixed for the aluminium cell (ELEC4b)."
+components = ["substance.cryolite", "substance.aluminium_fluoride", "substance.sodium_fluoride", "substance.fluorite", "substance.alumina"]
+
+[[records]]
+id = "material.aluminium_ingot"
+name = "aluminium ingot"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "Metal from the aluminium cell (ELEC4b)."
+components = ["substance.aluminium"]
+
+[[properties]]
+id = "usgs.cryolite.formation_enthalpy"
+record = "substance.cryolite"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.262 (PDF p.268); CRYOLITE Na3AlF6; column formation_enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [-3316800.0]
+notes = "CRYOLITE Na3AlF6 at 298.15 K, -3316.8 kJ/mol as printed. ELEC4b."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.cryolite.heat_capacity"
+record = "substance.cryolite"
+quantity = "heat_capacity"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.262 (PDF p.268); CRYOLITE Na3AlF6; column heat_capacity"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 217.37, 300.0, 217.73, 400.0, 238.77, 500.0, 251.6, 600.0, 262.3, 700.0, 281.11, 800.0, 315.99, 900.0, 279.88, 1000.0, 284.68, 1100.0, 289.47, 1200.0, 300.41, 1300.0, 396.91, 1400.0, 396.91, 1500.0, 396.91, 1600.0, 396.91, 1700.0, 396.91, 1800.0, 396.91]
+notes = "CRYOLITE Na3AlF6 (monoclinic, cubic and gamma crystals 298.15 to 1290 K, liquid 1290 to 1800 K), per formula unit, rows as printed (the 1200 K to 1300 K step includes the melting at 1290 K, 113.75 kJ/mol). ELEC4b: the solvent of the aluminium bath; its liquid rows give the bath's heat capacity and enthalpy."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1800.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.cryolite.entropy"
+record = "substance.cryolite"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.262 (PDF p.268); CRYOLITE Na3AlF6; column entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 238.5, 300.0, 239.85, 400.0, 305.46, 500.0, 360.26, 600.0, 407.03, 700.0, 448.71, 800.0, 488.31, 900.0, 532.93, 1000.0, 562.66, 1100.0, 590.02, 1200.0, 617.49, 1300.0, 730.45, 1400.0, 759.86, 1500.0, 787.23, 1600.0, 812.84, 1700.0, 836.89, 1800.0, 859.57]
+notes = "CRYOLITE Na3AlF6 (monoclinic, cubic and gamma crystals 298.15 to 1290 K, liquid 1290 to 1800 K), per formula unit, rows as printed (the 1200 K to 1300 K step includes the melting at 1290 K, 113.75 kJ/mol). ELEC4b: the solvent of the aluminium bath; its liquid rows give the bath's heat capacity and enthalpy."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1800.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.cryolite.enthalpy_increment"
+record = "substance.cryolite"
+quantity = "enthalpy_increment"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.262 (PDF p.268); CRYOLITE Na3AlF6; column enthalpy_increment (T times the printed (H-H298)/T)"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 0.0, 300.0, 402.0, 400.0, 23264.0, 500.0, 47845.0, 600.0, 73512.0, 700.0, 100576.0, 800.0, 130272.0, 900.0, 167967.0, 1000.0, 196200.0, 1100.0, 224906.0, 1200.0, 256512.0, 1300.0, 401271.0, 1400.0, 440958.0, 1500.0, 480645.0, 1600.0, 520336.0, 1700.0, 560031.0, 1800.0, 599724.0]
+notes = "CRYOLITE Na3AlF6 (monoclinic, cubic and gamma crystals 298.15 to 1290 K, liquid 1290 to 1800 K), per formula unit, rows as printed (the 1200 K to 1300 K step includes the melting at 1290 K, 113.75 kJ/mol). ELEC4b: the solvent of the aluminium bath; its liquid rows give the bath's heat capacity and enthalpy."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1800.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.aluminium_liquid.formation_enthalpy"
+record = "phase.aluminium_liquid"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.68 (PDF p.74); ALUMINUM (REFERENCE STATE) liquid rows; column formation_enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [0.0]
+notes = "Aluminium reference state: 0 at 298.15 K by definition; the liquid is reached by the enthalpy increments of its own rows (which include the melting). ELEC4b."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.aluminium_liquid.heat_capacity"
+record = "phase.aluminium_liquid"
+quantity = "heat_capacity"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.68 (PDF p.74); ALUMINUM (REFERENCE STATE) liquid rows; column heat_capacity"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [933.5, 31.75, 1000.0, 31.75, 1100.0, 31.75, 1200.0, 31.75, 1300.0, 31.75, 1400.0, 31.75, 1500.0, 31.75, 1600.0, 31.75, 1700.0, 31.75, 1800.0, 31.75]
+notes = "ALUMINUM Al, liquid 933.5 to 1800 K, rows as printed (the 933.5 K row is the liquid just after melting, 10.71 kJ/mol). ELEC4b: the molten metal pad of the cell; the formation enthalpy of the reference state is 0."
+[properties.validity]
+temperature_k = { min = 933.5, max = 1800.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.aluminium_liquid.entropy"
+record = "phase.aluminium_liquid"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.68 (PDF p.74); ALUMINUM (REFERENCE STATE) liquid rows; column entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [933.5, 71.21, 1000.0, 73.4, 1100.0, 76.43, 1200.0, 79.19, 1300.0, 81.73, 1400.0, 84.08, 1500.0, 86.27, 1600.0, 88.32, 1700.0, 90.25, 1800.0, 92.06]
+notes = "ALUMINUM Al, liquid 933.5 to 1800 K, rows as printed (the 933.5 K row is the liquid just after melting, 10.71 kJ/mol). ELEC4b: the molten metal pad of the cell; the formation enthalpy of the reference state is 0."
+[properties.validity]
+temperature_k = { min = 933.5, max = 1800.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.aluminium_liquid.enthalpy_increment"
+record = "phase.aluminium_liquid"
+quantity = "enthalpy_increment"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.68 (PDF p.74); ALUMINUM (REFERENCE STATE) liquid rows; column enthalpy_increment (T times the printed (H-H298)/T), measured from solid Al at 298.15 K"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [933.5, 28686.455, 1000.0, 30810.0, 1100.0, 33979.0, 1200.0, 37152.0, 1300.0, 40300.0, 1400.0, 43512.0, 1500.0, 46680.0, 1600.0, 49856.0, 1700.0, 53023.0, 1800.0, 56214.0]
+notes = "ALUMINUM Al, liquid 933.5 to 1800 K, rows as printed (the 933.5 K row is the liquid just after melting, 10.71 kJ/mol). ELEC4b: the molten metal pad of the cell; the formation enthalpy of the reference state is 0."
+[properties.validity]
+temperature_k = { min = 933.5, max = 1800.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
