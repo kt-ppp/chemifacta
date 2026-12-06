@@ -49,6 +49,38 @@ pub struct Nuc1Settings {
     /// Silver a kg of each merchants' chemical, by the formula of the step's reagent.
     pub reagent_silver_per_kg: BTreeMap<String, f64>,
     pub work: Nuc1Work,
+    /// NUC1e: the buyers' standards of the products.
+    pub spec: Nuc1Spec,
+    /// NUC1e: the disposal of the radioactive stores.
+    pub disposal: Nuc1Disposal,
+}
+
+/// NUC1e: what the buyers take [暫定: no source of the buyers' standards was read].
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Nuc1Spec {
+    /// Uranium yellow: the uranium's share of the mass at least.
+    pub uranium_yellow_u_mass_min: f64,
+    /// Thorium nitrate: thorium over thorium and rare earths (mol) at least.
+    pub thorium_th_share_min: f64,
+    /// Rare-earth oxalate: thorium over thorium and rare earths (mol) at most.
+    pub oxalate_th_share_max: f64,
+    /// Radium chloride: the radium's share of the radium and barium (mol) at least.
+    pub radium_share_min: f64,
+}
+
+/// NUC1e: the disposal of the radioactive residue and liquor [暫定].
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Nuc1Disposal {
+    /// Silver a kg of the stores disposed (the carting, the evaporation of the
+    /// liquor and the burying).
+    pub silver_per_kg: f64,
+    /// The distance the dose rate of a site is given at, m.
+    pub site_distance_m: f64,
+    /// The share of the radon the radium of a site makes that leaves the ground
+    /// (the emanation of an uncovered heap) [暫定]; a record, not moved.
+    pub emanation: f64,
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -89,7 +121,15 @@ impl Nuc1Settings {
                 && w.ventilation_per_hour <= w.ventilation_max_per_hour
                 && positive(w.annual_limit_msv)
                 && (1..=3660).contains(&w.year_days)
-                && positive(w.store_limit_kg),
+                && positive(w.store_limit_kg)
+                && self.spec.uranium_yellow_u_mass_min > 0.0
+                && (0.0..=1.0).contains(&self.spec.thorium_th_share_min)
+                && (0.0..=1.0).contains(&self.spec.oxalate_th_share_max)
+                && (0.0..=1.0).contains(&self.spec.radium_share_min)
+                && self.disposal.silver_per_kg.is_finite()
+                && self.disposal.silver_per_kg >= 0.0
+                && self.disposal.site_distance_m >= chemifacta_core::nuclear::dose::MIN_DISTANCE_M
+                && (0.0..=1.0).contains(&self.disposal.emanation),
             "invalid NUC1 works settings",
         )
     }
@@ -521,3 +561,245 @@ impl RegionalIndustry {
 
 /// Avogadro constant, 1/mol (exact since 2019).
 const AVOGADRO: f64 = 6.022_140_76e23;
+
+/// NUC1e: where radioactive stores were put, from the state (nothing is saved
+/// for it). The radon figure is the share of the radium's radon that would
+/// leave an uncovered heap; the radon stays in the lot and is not moved to the
+/// air (a later step).
+#[derive(Debug, Clone, PartialEq)]
+pub struct RadioactiveSite {
+    pub position: Position,
+    pub kg: f64,
+    /// Bq of each nuclide with any activity.
+    pub bq: BTreeMap<String, f64>,
+    /// External gamma dose rate at the settings' distance, mSv/h.
+    pub dose_msv_per_h: f64,
+    /// Rn-222 that would leave the ground, Bq/s.
+    pub radon_exhalation_bq_per_s: f64,
+    /// Distance to the city's warehouse, m.
+    pub warehouse_distance_m: f64,
+    pub first_day: u64,
+    pub last_day: u64,
+}
+
+fn mol_of_element(lot: &Lot, symbol: &str, e: &ElementTable) -> Result<f64> {
+    Ok(lot
+        .element_mol(e)
+        .map_err(error)?
+        .get(symbol)
+        .copied()
+        .unwrap_or(0.0))
+}
+
+fn mass_of_element(lot: &Lot, symbol: &str, e: &ElementTable) -> Result<f64> {
+    let mol = mol_of_element(lot, symbol, e)?;
+    Ok(mol
+        * chemifacta_core::metallurgy::lot::species_molar_mass_formula(symbol, e).map_err(error)?)
+}
+
+impl RegionalIndustry {
+    /// NUC1e: whether the stock of a product meets the buyers' standard, by
+    /// its true composition.
+    pub fn nuc1_stock_meets_spec(&self, item: &str) -> Result<bool> {
+        let Some(lot) = self.works_store.get(item) else {
+            return Ok(false);
+        };
+        let e = elements()?;
+        let spec = &WorksSettings::bundled()?.nuc1.spec;
+        let total = lot_kg(lot)?;
+        if total <= 0.0 {
+            return Ok(false);
+        }
+        let th = mol_of_element(lot, "Th", e)?;
+        let re: f64 = ["Ce", "La", "Nd"]
+            .iter()
+            .map(|s| mol_of_element(lot, s, e))
+            .sum::<Result<f64>>()?;
+        match item {
+            URANIUM_YELLOW => {
+                Ok(mass_of_element(lot, "U", e)? / total >= spec.uranium_yellow_u_mass_min)
+            }
+            THORIUM_NITRATE => Ok(th > 0.0 && th / (th + re) >= spec.thorium_th_share_min),
+            RARE_EARTH_OXALATE => Ok(re > 0.0 && th / (th + re) <= spec.oxalate_th_share_max),
+            RADIUM_CHLORIDE => {
+                let ra = mol_of_element(lot, "Ra", e)?;
+                let ba = mol_of_element(lot, "Ba", e)?;
+                Ok(ra > 0.0 && ra / (ra + ba) >= spec.radium_share_min)
+            }
+            _ => Err(error("not a NUC1e product")),
+        }
+    }
+
+    /// The shipping inspection of a NUC1e ware: refused unless it meets the standard.
+    pub fn inspect_nuc1_stock(&self, item: &str, empty: WorksRefusal) -> Result<()> {
+        if self.works_item_kg(item)? <= 0.0 {
+            return Err(refusal(empty));
+        }
+        if self.nuc1_stock_meets_spec(item)? {
+            Ok(())
+        } else {
+            Err(refusal(WorksRefusal::OffSpecification))
+        }
+    }
+
+    /// The kg a NUC1e ware is sold by: the lot's mass, but for the radium chloride
+    /// the radium's own mass (the barium goes with it).
+    pub fn nuc1_sale_kg(&self, item: &str) -> Result<f64> {
+        if item == RADIUM_CHLORIDE {
+            let Some(lot) = self.works_store.get(item) else {
+                return Ok(0.0);
+            };
+            return mass_of_element(lot, "Ra", elements()?);
+        }
+        self.works_item_kg(item)
+    }
+
+    /// NUC1e 「放射性の残渣を処分する」: the warehouse's radioactive residue and
+    /// liquor are put on the land at `at` (the water of the liquor boils off to
+    /// the air; the salts and solids lie there with their nuclides and keep
+    /// decaying). Nothing goes to a river. Returns the silver paid.
+    pub fn dispose_radioactive_stores(
+        &mut self,
+        region: &Region,
+        economy: &mut crate::Economy,
+        ledger_region: crate::LedgerRegion,
+        at: Position,
+    ) -> Result<u64> {
+        self.check_land(at)?;
+        let held =
+            self.works_item_kg(RADIOACTIVE_RESIDUE)? + self.works_item_kg(RADIOACTIVE_LIQUOR)?;
+        if held <= 0.0 {
+            return Err(refusal(WorksRefusal::NoRadioactiveStore));
+        }
+        let settings = &WorksSettings::bundled()?.nuc1;
+        let cost = charge_value(held * settings.disposal.silver_per_kg)?;
+        let mut next = self.clone();
+        let mut account = economy.clone();
+        if cost > 0 {
+            account.expense_in(
+                LedgerCategory::Disposal,
+                cost,
+                crate::saved::LEDGER_DISPOSAL,
+                ledger_region,
+            )?;
+        }
+        let day = next.day + 1;
+        for (item, kind) in [
+            (RADIOACTIVE_RESIDUE, "residue"),
+            (RADIOACTIVE_LIQUOR, "liquor"),
+        ] {
+            let port = format!("disposal-radioactive-{kind}@{},{}", at.x_m, at.z_m);
+            for (_place, lot) in next.split_by_place(item)? {
+                let (water, solid) = split_water(lot);
+                if let Some(w) = water {
+                    next.release_lot(
+                        0,
+                        "disposal-radioactive-evaporation",
+                        ReleaseTo::Air,
+                        at,
+                        w,
+                        day,
+                    )?;
+                }
+                next.release_lot(0, &port, ReleaseTo::Land, at, solid, day)?;
+            }
+        }
+        next.validate(region)?;
+        *self = next;
+        *economy = account;
+        Ok(cost)
+    }
+
+    /// NUC1e: the sites radioactive stores were put at, from the released lots.
+    pub fn radioactive_sites(&self, region: &Region) -> Result<Vec<RadioactiveSite>> {
+        let t = tables()?;
+        let settings = &WorksSettings::bundled()?.nuc1.disposal;
+        let warehouse = self.warehouse_node(region)?;
+        let city = self
+            .logistics
+            .network()
+            .nodes()
+            .get(&warehouse)
+            .map(|n| n.position)
+            .ok_or_else(|| error("warehouse position"))?;
+        // The residue and the liquor's solids are two lots of one place: one site.
+        type Acc = (f64, chemifacta_core::nuclear::NuclideInventory, u64, u64);
+        let mut places: BTreeMap<(u32, u32), Acc> = BTreeMap::new();
+        for r in self.works_released.values() {
+            if !r.port.starts_with("disposal-radioactive-") || r.release != ReleaseTo::Land {
+                continue;
+            }
+            let Some(inv) = r.lot.nuclides.as_deref() else {
+                continue;
+            };
+            let kg = lot_kg(&r.lot)?;
+            let key = (r.position.x_m, r.position.z_m);
+            match places.get_mut(&key) {
+                Some(acc) => {
+                    acc.0 += kg;
+                    acc.1 = acc.1.merged(inv);
+                    acc.2 = acc.2.min(r.first_day);
+                    acc.3 = acc.3.max(r.last_day);
+                }
+                None => {
+                    places.insert(key, (kg, inv.clone(), r.first_day, r.last_day));
+                }
+            }
+        }
+        let mut out = Vec::new();
+        for ((x_m, z_m), (kg, inv, first_day, last_day)) in places {
+            let mut bq = BTreeMap::new();
+            for (id, _) in inv.iter() {
+                let a = inv.activity_bq(&t.nuclides, id).map_err(error)?;
+                if a > 0.0 {
+                    bq.insert(id.to_owned(), a);
+                }
+            }
+            let ra226 = bq.get("Ra-226").copied().unwrap_or(0.0);
+            let dx = f64::from(x_m) - f64::from(city.x_m);
+            let dz = f64::from(z_m) - f64::from(city.z_m);
+            out.push(RadioactiveSite {
+                position: Position { x_m, z_m },
+                kg,
+                bq,
+                dose_msv_per_h: gamma_dose_rate_msv_per_h(
+                    &inv,
+                    &t.nuclides,
+                    &t.radiation,
+                    settings.site_distance_m,
+                )
+                .map_err(error)?,
+                radon_exhalation_bq_per_s: settings.emanation * ra226,
+                warehouse_distance_m: (dx * dx + dz * dz).sqrt(),
+                first_day,
+                last_day,
+            });
+        }
+        Ok(out)
+    }
+}
+
+/// The water of a lot (formula H2O) apart from the rest; the nuclides stay
+/// with the rest.
+fn split_water(lot: Lot) -> (Option<Lot>, Lot) {
+    let (water, rest): (Vec<Component>, Vec<Component>) = lot
+        .components
+        .iter()
+        .cloned()
+        .partition(|c| matches!(c, Component::Chemical { formula, .. } if formula == "H2O"));
+    if water.is_empty() || rest.is_empty() {
+        return (None, lot);
+    }
+    let mut solid = lot.clone();
+    solid.components = rest;
+    for c in &mut solid.components {
+        if let Component::Chemical { phase, .. } = c
+            && phase == "aq"
+        {
+            *phase = "s".into();
+        }
+    }
+    let mut w = Lot::new(&lot.material, &lot.origin, water);
+    w.nuclides = None;
+    (Some(w), solid)
+}

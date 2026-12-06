@@ -145,7 +145,10 @@ pub use lead_blast::{FluxRatios, IronFlux, LeadBlastRecord, LeadBlastState, Lead
 pub use lead_reverberatory::{
     LeadReverberatoryRecord, LeadReverberatorySettings, LeadReverberatoryState,
 };
-pub use nuc1::{Nuc1Settings, NucRecord, NucWorksState, ORE_MONAZITE, ORE_URANINITE, product_item};
+pub use nuc1::{
+    Nuc1Settings, NucRecord, NucWorksState, ORE_MONAZITE, ORE_URANINITE, RadioactiveSite,
+    product_item,
+};
 pub use silver_refinery::{
     SilverLimit, SilverReference, SilverRefineryRecord, SilverRefinerySettings,
     SilverRefineryState, silver_refinery_reference,
@@ -2255,6 +2258,13 @@ pub enum WorksRefusal {
     NoSiliconMetalStock,
     NoSiliconCarbideStock,
     NoChlorosilane,
+    /// NUC1e: nothing of the ware to sell.
+    NoUraniumYellow,
+    NoThoriumNitrate,
+    NoRareEarthOxalate,
+    NoRadiumChloride,
+    /// NUC1e: no radioactive residue or liquor to dispose.
+    NoRadioactiveStore,
     OffSpecification,
     /// ACID2e: magazine siting/capacity/safeguards, refinery safeguards, orders, repair.
     InvalidMagazine,
@@ -2383,6 +2393,11 @@ impl WorksRefusal {
             Self::NoSiliconMetalStock => "no_silicon_metal_stock",
             Self::NoSiliconCarbideStock => "no_silicon_carbide_stock",
             Self::NoChlorosilane => "no_chlorosilane",
+            Self::NoUraniumYellow => "no_uranium_yellow",
+            Self::NoThoriumNitrate => "no_thorium_nitrate",
+            Self::NoRareEarthOxalate => "no_rare_earth_oxalate",
+            Self::NoRadiumChloride => "no_radium_chloride",
+            Self::NoRadioactiveStore => "no_radioactive_store",
             Self::OffSpecification => "off_specification",
             Self::InvalidMagazine => "invalid_magazine",
             Self::MagazineTooCloseToCity => "magazine_too_close_to_city",
@@ -3626,6 +3641,17 @@ impl RegionalIndustry {
             }
             WorksKind::ChlorosilaneWorks => {
                 account.ensure_ware_market(crate::Ware::Chlorosilane)?;
+            }
+            // NUC1e: the buyers of the ore works' products.
+            WorksKind::UraniumWorks => {
+                account.ensure_ware_market(crate::Ware::UraniumYellow)?;
+            }
+            WorksKind::MonaziteWorks => {
+                account.ensure_ware_market(crate::Ware::ThoriumNitrate)?;
+                account.ensure_ware_market(crate::Ware::RareEarthOxalate)?;
+            }
+            WorksKind::RadiumRoom => {
+                account.ensure_ware_market(crate::Ware::RadiumChloride)?;
             }
             WorksKind::AlcoholDistillery => {
                 account.ensure_ware_market(crate::Ware::Ethanol)?;

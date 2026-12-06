@@ -248,3 +248,127 @@ fn the_same_days_give_the_same_state() {
     };
     assert_eq!(run(), run());
 }
+
+// ---- NUC1e: the buyers' standards, the disposal and the sites ----
+
+/// The mass-number sum of every lot with nuclides in the stores and the released lots.
+fn mass_numbers(s: &Site) -> f64 {
+    let t = NuclideTable::builtin().unwrap();
+    let held: f64 = ["radioactive_residue", "radioactive_liquor"]
+        .iter()
+        .filter_map(|i| s.industry.works_store().get(*i))
+        .filter_map(|l| l.nuclides.as_deref().map(|n| n.mass_number_sum(&t)))
+        .sum();
+    let released: f64 = s
+        .industry
+        .works_released()
+        .values()
+        .filter_map(|r| r.lot.nuclides.as_deref().map(|n| n.mass_number_sum(&t)))
+        .sum();
+    held + released
+}
+
+#[test]
+fn the_products_meet_the_buyers_standards_and_an_empty_stock_is_refused() {
+    let mut s = site(0x4348_454d);
+    s.build(WorksKind::UraniumWorks, 200_000);
+    s.build(WorksKind::MonaziteWorks, 200_000);
+    s.build(WorksKind::RadiumRoom, 50_000);
+    s.give("ore-1", uraninite_ore(4_000.0));
+    s.give("sand-1", monazite_sand(3_000.0));
+    for _ in 0..3 {
+        s.day();
+    }
+    for item in [
+        URANIUM_YELLOW,
+        THORIUM_NITRATE,
+        RARE_EARTH_OXALATE,
+        RADIUM_CHLORIDE,
+    ] {
+        assert!(s.kg(item) > 0.0, "{item}");
+        assert!(s.industry.nuc1_stock_meets_spec(item).unwrap(), "{item}");
+    }
+    // The radium is sold by its own mass, far under the concentrate's.
+    let ra = s.industry.nuc1_sale_kg(RADIUM_CHLORIDE).unwrap();
+    assert!(ra > 0.0 && ra < s.kg(RADIUM_CHLORIDE) * 1e-3, "{ra}");
+    assert!(
+        s.industry
+            .inspect_nuc1_stock(
+                "uranium_yellow_none",
+                chemifacta_economy::regional::works::WorksRefusal::NoUraniumYellow
+            )
+            .is_err()
+    );
+}
+
+#[test]
+fn radioactive_stores_are_put_on_the_land_with_their_records_and_everything_balances() {
+    let mut s = site(0x4348_454d);
+    s.build(WorksKind::UraniumWorks, 200_000);
+    s.build(WorksKind::RadiumRoom, 5_000);
+    s.give("ore-1", uraninite_ore(400.0));
+    for _ in 0..4 {
+        s.day();
+    }
+    assert!(s.kg(RADIOACTIVE_RESIDUE) + s.kg(RADIOACTIVE_LIQUOR) > 0.0);
+    let held = s.kg(RADIOACTIVE_RESIDUE) + s.kg(RADIOACTIVE_LIQUOR);
+    let before = mass_numbers(&s);
+    let silver_before = s.economy.funds();
+    let at = s.at;
+    let paid = s
+        .industry
+        .dispose_radioactive_stores(&s.region, &mut s.economy, LedgerRegion::HOME, at)
+        .unwrap();
+    assert!(paid > 0 && s.economy.funds() < silver_before);
+    assert_eq!(s.kg(RADIOACTIVE_RESIDUE), 0.0);
+    assert_eq!(s.kg(RADIOACTIVE_LIQUOR), 0.0);
+    let a = s.industry.works_audit().unwrap();
+    assert!(a.balanced, "{a:?}");
+    // The nuclei went from the stores to the ground, none lost.
+    assert!(
+        (mass_numbers(&s) - before).abs() <= 1e-9 * before,
+        "{} {before}",
+        mass_numbers(&s)
+    );
+    let sites = s.industry.radioactive_sites(&s.region).unwrap();
+    assert_eq!(sites.len(), 1);
+    let site_ = &sites[0];
+    assert!(site_.kg > 0.0 && site_.kg <= held);
+    assert!(site_.dose_msv_per_h > 0.0 && site_.bq.contains_key("Ra-226"));
+    assert!(site_.radon_exhalation_bq_per_s > 0.0);
+    // Nothing more to dispose.
+    assert!(
+        s.industry
+            .dispose_radioactive_stores(&s.region, &mut s.economy, LedgerRegion::HOME, at)
+            .is_err()
+    );
+    // A month of decay keeps the nuclei and the account.
+    let sum0 = mass_numbers(&s);
+    for _ in 0..30 {
+        s.day();
+    }
+    assert!((mass_numbers(&s) - sum0).abs() <= 1e-9 * sum0);
+    let later = s.industry.radioactive_sites(&s.region).unwrap();
+    assert!(later[0].last_day >= site_.last_day);
+}
+
+#[test]
+fn disposal_is_deterministic() {
+    let run = || {
+        let mut s = site(0x4348_454d);
+        s.build(WorksKind::UraniumWorks, 200_000);
+        s.give("ore-1", uraninite_ore(1_000.0));
+        for _ in 0..3 {
+            s.day();
+        }
+        let at = s.at;
+        s.industry
+            .dispose_radioactive_stores(&s.region, &mut s.economy, LedgerRegion::HOME, at)
+            .unwrap();
+        for _ in 0..5 {
+            s.day();
+        }
+        serde_json::to_string(&s.industry).unwrap()
+    };
+    assert_eq!(run(), run());
+}

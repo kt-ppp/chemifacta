@@ -377,15 +377,19 @@ plant_silver_per_t_per_day = 400000
 [nuc1]
 # Silver a kg of the merchants' chemicals (the formula of the step's reagent).
 [nuc1.reagent_silver_per_kg]
-H2SO4 = 0.5
-MnO2 = 0.6
-NaOH = 2.5
+# NUC1e: the ledger's values where it has them (ECON3c: one price a ware): sulfuric acid 30.75,
+# caustic soda 106.69, nitric acid 60.0, hydrochloric acid 0.8 (pending in the ledger), coal 0.22 as
+# the reducing carbon. [provisional, no source read]: manganese dioxide, oxalic acid and barium
+# chloride, set on the scale of those. They were 0.5, 0.6, 2.5, 4.0, 6.0, 0.8, 3.0, 0.4 (NUC1d, unsourced).
+H2SO4 = 30.75
+MnO2 = 5.0
+NaOH = 106.69
 H2O = 0.001
-HNO3 = 4.0
-H2C2O4 = 6.0
+HNO3 = 60.0
+H2C2O4 = 60.0
 HCl = 0.8
-BaCl2 = 3.0
-C = 0.4
+BaCl2 = 40.0
+C = 0.22
 [nuc1.work]
 # A worker handles the feed at this distance for this many hours a day, and the product at its
 # distance for its hours (the lot is a point; the nearest distance the model takes is 0.05 m).
@@ -405,3 +409,16 @@ annual_limit_msv = 20.0
 year_days = 365
 # The works stop when the store of the radioactive residue and liquor holds this much, kg.
 store_limit_kg = 5.0e6
+[nuc1.spec]
+# NUC1e [provisional: no buyers' standards were read]. The buyers' inspection by the true composition.
+uranium_yellow_u_mass_min = 0.5
+thorium_th_share_min = 0.9
+oxalate_th_share_max = 0.05
+radium_share_min = 1.0e-9
+[nuc1.disposal]
+# NUC1e [provisional]: silver a kg of the stores (carting, boiling the liquor off, burying; 20 times the
+# ordinary solid waste's 0.015 for being radioactive); the dose
+# rate of a site is given at 1 m; the share of the radium's radon that leaves an uncovered heap.
+silver_per_kg = 0.3
+site_distance_m = 1.0
+emanation = 0.2

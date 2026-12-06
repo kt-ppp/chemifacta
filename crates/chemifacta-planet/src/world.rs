@@ -3135,6 +3135,19 @@ impl World {
                 chemifacta_economy::Ware::Chlorosilane => {
                     industry.take_item_for_sale(item, WorksRefusal::NoChlorosilane)?;
                 }
+                // NUC1e: the ore works' products, after the buyers' inspection.
+                chemifacta_economy::Ware::UraniumYellow => {
+                    industry.take_item_for_sale(item, WorksRefusal::NoUraniumYellow)?;
+                }
+                chemifacta_economy::Ware::ThoriumNitrate => {
+                    industry.take_item_for_sale(item, WorksRefusal::NoThoriumNitrate)?;
+                }
+                chemifacta_economy::Ware::RareEarthOxalate => {
+                    industry.take_item_for_sale(item, WorksRefusal::NoRareEarthOxalate)?;
+                }
+                chemifacta_economy::Ware::RadiumChloride => {
+                    industry.take_item_for_sale(item, WorksRefusal::NoRadiumChloride)?;
+                }
             }
             Ok(sale)
         })
@@ -3350,6 +3363,32 @@ impl World {
         self.with_region(number, |region, industry, economy| {
             Ok(industry.dispose_works_liquor(region, economy, ledger_region(number))?)
         })
+    }
+
+    /// NUC1e 「放射性の残渣を処分する」 in region `number`, on the land at (`x_m`, `z_m`):
+    /// returns the silver paid.
+    pub fn dispose_radioactive_stores(
+        &mut self,
+        number: RegionNumber,
+        x_m: u32,
+        z_m: u32,
+    ) -> Result<u64> {
+        self.with_region(number, |region, industry, economy| {
+            Ok(industry.dispose_radioactive_stores(
+                region,
+                economy,
+                ledger_region(number),
+                chemifacta_world::Position { x_m, z_m },
+            )?)
+        })
+    }
+    /// NUC1e: the sites radioactive stores were put at in region `number`.
+    pub fn radioactive_sites(
+        &self,
+        number: RegionNumber,
+    ) -> Result<Vec<chemifacta_economy::regional::works::RadioactiveSite>> {
+        let state = self.region(number)?;
+        Ok(state.industry().radioactive_sites(state.region())?)
     }
 
     /// The W3 market settings of `number`'s city: the slot's provisional
@@ -4357,6 +4396,10 @@ fn ware_item(ware: chemifacta_economy::Ware) -> &'static str {
         chemifacta_economy::Ware::SiliconMetal => works::SILICON_METAL,
         chemifacta_economy::Ware::SiliconCarbide => works::SILICON_CARBIDE,
         chemifacta_economy::Ware::Chlorosilane => works::CHLOROSILANE,
+        chemifacta_economy::Ware::UraniumYellow => works::URANIUM_YELLOW,
+        chemifacta_economy::Ware::ThoriumNitrate => works::THORIUM_NITRATE,
+        chemifacta_economy::Ware::RareEarthOxalate => works::RARE_EARTH_OXALATE,
+        chemifacta_economy::Ware::RadiumChloride => works::RADIUM_CHLORIDE,
     }
 }
 
@@ -4553,6 +4596,24 @@ fn ware_goods(
                 held(industry, item, WorksRefusal::NoChlorosilane)?,
                 Default::default(),
             )
+        }
+        // NUC1e: the ore works' products are bought by their true composition;
+        // the radium chloride is sold by its radium (the barium goes with it).
+        chemifacta_economy::Ware::UraniumYellow => {
+            industry.inspect_nuc1_stock(item, WorksRefusal::NoUraniumYellow)?;
+            (industry.nuc1_sale_kg(item)?, Default::default())
+        }
+        chemifacta_economy::Ware::ThoriumNitrate => {
+            industry.inspect_nuc1_stock(item, WorksRefusal::NoThoriumNitrate)?;
+            (industry.nuc1_sale_kg(item)?, Default::default())
+        }
+        chemifacta_economy::Ware::RareEarthOxalate => {
+            industry.inspect_nuc1_stock(item, WorksRefusal::NoRareEarthOxalate)?;
+            (industry.nuc1_sale_kg(item)?, Default::default())
+        }
+        chemifacta_economy::Ware::RadiumChloride => {
+            industry.inspect_nuc1_stock(item, WorksRefusal::NoRadiumChloride)?;
+            (industry.nuc1_sale_kg(item)?, Default::default())
         }
     })
 }

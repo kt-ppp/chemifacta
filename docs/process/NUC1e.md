@@ -2,7 +2,7 @@
 
 2026-12-07 / Worker（Claude Code）。ブランチ `pet1a-petroleum`（`main` の 8191d63「NUC1e 方針」を取り込み済み）。方針：[nuc1-nuclear.md](../design/nuc1-nuclear.md) 末尾「NUC1e 市場・立地・残渣」。前段：[NUC1d.md](NUC1d.md)（工場 3 つ・倉庫の品・線量）。先例：[ADV1e.md](ADV1e.md)（市場・規格の検査・立地比較）、[ECON3.md](ECON3.md)（値段の年代）。
 
-**状態：質問の段階（案 A・B、推奨つき）。** 画面の文言は作らない（鍵の一覧は実装後に §6 へ追記する）。
+**状態：質問への答え（すべて案 A、ラドンを環境の大気へ送るのは後の候補）を受けて実装済み（§6）。** 画面の文言は作らない（鍵の一覧は実装後に §6 へ追記する）。
 
 **線引き**：濃縮・再処理・兵器に関わるものは扱わない。売る品は着色料・マントル用の塩・希土類・ラジウム塩（夜光塗料・研究用）まで。処分は「置く・埋める」ことの記録で、再利用（再処理）の道は作らない。
 
@@ -83,7 +83,52 @@
 - 段階は 1 コミット（市場・処分・立地は互いに独立していて、確認はまとめて 1 回）。
 
 ## 5. 答え
-（待ち）
+コーディネーター（2026-12-07）：**Q1〜Q5 はすべて案 A**。ラドンを環境の大気へ送るのは後の候補で、今は出る量の記録だけ。
 
 ## 6. 実装の記録
-（実装後に追記）
+
+### 6.1 市場（`Ware` 33→37）
+- `Ware::{UraniumYellow, ThoriumNitrate, RareEarthOxalate, RadiumChloride}`（コードは倉庫の品と同じ）。`data/economy/nuc1-markets.toml`、`MarketState` の 4 欄（`Option`・`skip_serializing_if`：古いセーブは変わらない）、その品を作る最初の工場（ウラン処理所・モナズ石の処理所・ラジウム室）を建てた時にセーブへ取り込む（`ensure_ware_market`）。planet の `ware_item`・`ware_goods`・`physical_cargo`、Godot の `ware_arg` と市場の鍵 `*_market`。
+- 売る前の検査（`nuc1_stock_meets_spec`、実際の成分）：ウランの黄は U の質量分率 ≥ 0.5、硝酸トリウムは Th/(Th+希土類) ≥ 0.9、シュウ酸塩は Th の割合 ≤ 0.05、塩化ラジウムは Ra/(Ra+Ba) ≥ 1×10⁻⁹（`works.toml [nuc1.spec]`、**[暫定]**：買い手の規格の出典は読んでいない）。規格外は `off_specification`。
+- **塩化ラジウムは Ra の含量（kg）で売る**（`nuc1_sale_kg`）。バリウムは買い手へ渡る。Ra の元素は売却の項（`sold`）へ出る。
+- 値段・需要：基準の年代（英国 1782〜94）にこれらの品はない（ウランの発見 1789、トリウム 1828、ラジウム 1898）ので ECON3 の段 3。**すべて [暫定]**（頁で読めた値はない。Bull. 70・104 は未読）。ウランの黄 400、硝酸トリウム 250、希土類 120 銀/kg、Ra 3×10⁸ 銀/kg（30 万銀/g。ゲームの原価から。実際の 1913〜20 年の値は記憶では桁違いに高いが未確認）。市場の設定の検査の範囲を、価格の上限 10⁴→10¹² 銀/kg、一人あたり需要の下限 10⁻³→10⁻¹² kg に広げた（既存の値は範囲内）。
+
+### 6.2 残渣・廃液の処分（Q3 案 A）
+- `dispose_radioactive_stores(region, economy, ledger_region, at)`（planet：`dispose_radioactive_stores(number, x_m, z_m)`、Godot：`dispose_radioactive_in`）。陸地の 1 点（`NotLand` で断る）に、倉庫の残渣と廃液を**置く**。廃液の水（H₂O）は空へ蒸発（`ReleaseTo::Air`、核種は持たない）、塩と固体は核種ごと陸地の放出済みの Lot へ（毎日崩壊は続く）。**川へは流さない**。費用は 2 銀/kg（`works.toml [nuc1.disposal]`、[暫定]）。置くものがなければ `no_radioactive_store`。倉庫が空くので `waste_full` は解ける。
+- 記録（`radioactive_sites`、保存しない・状態から計算）：場所ごとに質量・核種ごとの放射能（Bq）・1 m の外部 γ の線量率（mSv/h）・**ラドンの出る量**（Ra-226 の放射能 × 出やすさ 0.2、[暫定]。Rn は Lot の中に残り、大気へは送らない）・倉庫（都市）までの距離・最初と最後の日。
+- 元素と核の収支：置く・蒸発させるは `works_released` に入るので `works_audit` に釣り合う。核の質量数の和は処分の前後と 30 日の崩壊で保たれる（試験）。売った Lot の核種は「売った」で系の外に出る。
+
+### 6.3 立地の比較（planet `nuc_site.rs`、Q4 案 A）
+`World::compare_nuc_sites(number)`：調査済みの閃ウラン鉱（ウラン処理所とその残渣のラジウム室）とモナズ石（モナズ石の処理所）の鉱床ごとに、**鉱床で処理するか・都市で処理するか**の 1 t の主製品の費用（試薬・鉱石／試薬／製品の運賃・人員・維持・建設 10 年・処分）の内訳と、作業者の年の線量（mSv）。鉱石の品位が運ぶ量を決める。固定のボーナスなし。[簡略化] 1 日の鉱石 10 t の規模、真の組成を調査済みの鉱床に使う。
+
+### 6.4 試薬の値段（Q5 案 A）
+NUC1d の仮の値を台帳の値に合わせた：H₂SO₄ 0.5→30.75、NaOH 2.5→106.69、HNO₃ 4.0→60.0、C 0.4→0.22（石炭）、HCl 0.8（台帳も 0.8）。出典のない MnO₂ 0.6→5.0、H₂C₂O₄ 6.0→60.0、BaCl₂ 3.0→40.0 は [暫定]。ウランの工場は NUC1d で入ったばかりで古いセーブにはない。
+
+### 6.5 画面の鍵の一覧（文言は書いていない）
+- 市場の品：`uranium_yellow`・`thorium_nitrate`・`rare_earth_oxalate`・`radium_chloride`（Godot の市場の鍵は `<品>_market`）。
+- 買い手の名前（`bands.name`）：`glaze_and_glass_colourists`・`gas_mantle_makers`・`gas_mantle_and_alloy_makers`・`luminous_paint_makers_and_laboratories`。
+- 断り（`WorksRefusal`）：`no_uranium_yellow`・`no_thorium_nitrate`・`no_rare_earth_oxalate`・`no_radium_chloride`・`no_radioactive_store`（`off_specification`・`not_land` は既存）。
+- 立地の費用の内訳の鍵：`reagents`・`transport:feed`・`transport:reagents`・`transport:product`・`wages`・`upkeep`・`capital`・`disposal`。工場の種類：`NucWorks::{Uranium, Monazite, Radium}`。
+- 場所の記録の項目：`kg`・`bq`（核種ごと）・`dose_msv_per_h`・`radon_exhalation_bq_per_s`・`warehouse_distance_m`・`first_day`・`last_day`。
+- 画面の新しい文章は作っていない。
+
+### 6.6 見つけたこと（NUC1d の抜け）
+NUC1d で鉱床と工場は足したが、**閃ウラン鉱・モナズ石の採掘の方式がなく鉱山を建てられなかった**（`UnsupportedMineral`。NUC1d の試験は鉱石を直接渡していた）。NUC1e で `mining_method`（閃ウラン鉱＝坑内掘り、モナズ石＝露天掘り、深さ約 30 m・浅い重砂の想定、[暫定]）と `lots_only` に足した。既存の鉱物は変わらない。
+
+### 6.7 検証
+| 対象 | 結果 |
+|---|---|
+| economy 全件（lib＋all）274 | 通過（ledger の行が足りない 1 件は price-eras.toml に 4 行を足して通過） |
+| economy `nuc1d_works` 8（新規 3：規格・処分と記録・決定論） | 通過。処分の前後と 30 日後に核の質量数の和が一致、`works_audit` は毎日釣り合う |
+| planet 全件（lib＋all）209（新規 `nuc1e_market` 2：鉱山 → ウラン処理所・ラジウム室 → 売却 → 処分 → 30 日、立地比較） | 通過（w4・30 日の保存試験を含む） |
+| clippy（economy・planet・godot、全ターゲット、`-D warnings`）・fmt | 通過 |
+| `python3 tools/check-ui-text.py` | 通過（0 uncatalogued） |
+| Godot w3 | 通過（647 checks） |
+| 古いセーブ | 基点（NUC1e 前の HEAD 83fb0e0）の一時の作業ツリー（/dev/shm）で、鉛の工場つきの地域を 5 日目・30 日目に書いた。今の版で 5 日目を読み、**再保存は同じバイト列、25 日進めた結果も 30 日目とバイト一致**（台帳に記録を足していないので、内容のハッシュの置き換えも不要）。一時の作業ツリーは削除済み。新しい欄は空のとき保存形式に出ない |
+| 立地比較の例（シード 0x4348454d、丘陵の閃ウラン鉱の鉱床、ウランの黄 1 t） | 鉱床で処理：試薬の運賃 約 33 万・処分 約 150 万など、都市で処理：鉱石の運賃 約 16 万。**試薬を運ぶ費用より鉱石を運ぶ費用が小さく、都市で処理が安い**（品位と運賃から出た結果、固定のボーナスなし） |
+
+### 6.8 残したこと・未確認
+- 値段・需要・買い手の規格・処分の費用・出やすさは **[暫定]**（出典を頁で読めていない。Bull. 70・104 は未読）。
+- ラドンを環境の大気へ送ること、覆土・地下水への溶出・長期の管理、画面（処分する場所の選択・場所の記録の表示）は後。
+- モナズ石の鉱山は海岸の地域で試験していない（経済の試験でモナズ石の工場は検証済み）。
+- 立地比較は規模を 1 日 10 t の鉱石に固定している。
