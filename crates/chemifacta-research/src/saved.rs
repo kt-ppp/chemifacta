@@ -225,6 +225,16 @@ pub const ACCUMULATOR_DISCHARGE: &str = "TODO(ADV1b-screens) accumulator dischar
 pub const ACCUMULATOR_ACID_ASSAY: &str = "TODO(ADV1b-screens) accumulator acid assay";
 pub const ACCUMULATOR_HYDROMETER: &str = "TODO(ADV1b-screens) accumulator hydrometer reading";
 
+/// ADV1c: the methods of the photographic bench's records. TODO(ADV1c-screens): placeholders;
+/// the stored originals are written with the screens' text.
+pub const PHOTO_COAT: &str = "TODO(ADV1c-screens) coating a sheet with silver chloride";
+pub const PHOTO_EXPOSE: &str = "TODO(ADV1c-screens) exposing a sheet through the step wedge";
+pub const PHOTO_DEVELOP: &str = "TODO(ADV1c-screens) developing a sheet with ferrous sulphate";
+pub const PHOTO_FIX: &str = "TODO(ADV1c-screens) fixing a sheet";
+pub const PHOTO_DENSITY: &str = "TODO(ADV1c-screens) reading the density of a step";
+pub const SILVER_MIRROR: &str = "TODO(ADV1c-screens) silver mirror";
+pub const SILVER_RECOVERY: &str = "TODO(ADV1c-screens) taking silver out with iron";
+
 /// MET2a: the methods of the wet copper bench's records. TODO(MET2-screens):
 /// placeholders; the stored originals are written with the screens' text.
 pub const WET_COPPER_RUN: &str = "TODO(MET2-screens) wet copper tank run";

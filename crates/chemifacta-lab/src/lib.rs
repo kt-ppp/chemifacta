@@ -26,6 +26,7 @@ pub mod lead;
 pub mod lead_acid;
 pub mod lime;
 pub mod pharma;
+pub mod photo;
 pub mod silver;
 pub use brine_adapter::*;
 mod instruments;
@@ -139,6 +140,8 @@ pub struct Lab {
     copper_refining_mode: bool,
     /// ADV1b lead-acid accumulator (on the electrochemistry bench).
     lead_acid_mode: bool,
+    /// ADV1c photographic bench (on the electrochemistry bench).
+    photo_mode: bool,
     /// MET2a wet copper tank and its analyses (on the electrochemistry bench).
     copper_wet_mode: bool,
     /// MET2b copper fire-refining hearth (the wet copper bench's too).
@@ -244,6 +247,7 @@ impl Lab {
             chlor_alkali_mode: false,
             copper_refining_mode: false,
             lead_acid_mode: false,
+            photo_mode: false,
             copper_wet_mode: false,
             copper_fire_mode: false,
             high_pressure_mode: false,
@@ -628,6 +632,8 @@ impl Lab {
             .any(|x| x == lead_acid::MODEL_TAG)
         {
             Self::new_lead_acid(record.initial.clone(), record.seed)?
+        } else if record.manifest.models.iter().any(|x| x == photo::MODEL_TAG) {
+            Self::new_photo(record.initial.clone(), record.seed)?
         } else if record
             .manifest
             .models
@@ -818,6 +824,8 @@ impl Lab {
             .any(|x| x == lead_acid::MODEL_TAG)
         {
             Self::new_lead_acid(record.initial.clone(), record.seed)?
+        } else if record.manifest.models.iter().any(|x| x == photo::MODEL_TAG) {
+            Self::new_photo(record.initial.clone(), record.seed)?
         } else if record
             .manifest
             .models
@@ -2229,6 +2237,84 @@ impl Lab {
             Operation::AssayRefiningSolid { lot, sample_kg } => {
                 self.assay_refining_solid_op(b, lot, *sample_kg, r, rng)?
             }
+            Operation::MixPhotoSolutions { parts, into } => {
+                self.mix_photo_solutions_op(b, parts, into, r, rng)?
+            }
+            Operation::DissolveSilverInAcid {
+                silver,
+                silver_kg,
+                acid,
+                acid_kg,
+                into,
+            } => {
+                self.dissolve_silver_op(b, (silver, *silver_kg), (acid, *acid_kg), into, r, rng)?
+            }
+            Operation::CoatPhotoSheet {
+                sheet,
+                substrate,
+                salt,
+                salt_kg,
+                silver,
+                silver_kg,
+            } => self.coat_photo_sheet_op(
+                b,
+                sheet,
+                *substrate,
+                (salt, *salt_kg),
+                (silver, *silver_kg),
+                r,
+                rng,
+            )?,
+            Operation::ExposePhotoSheet {
+                sheet,
+                light,
+                duration_s,
+                wedge,
+            } => self.expose_photo_sheet_op(b, sheet, *light, *duration_s, *wedge, r)?,
+            Operation::ImmersePhotoSheet {
+                sheet,
+                bath,
+                duration_s,
+                temperature_k,
+            } => {
+                self.immerse_photo_sheet_op(b, sheet, bath, *duration_s, *temperature_k, r, rng)?
+            }
+            Operation::ReadPhotoDensity { sheet, zone } => {
+                self.read_photo_density_op(b, sheet, *zone, r, rng)?
+            }
+            Operation::WeighPhotoSheet { sheet } => self.weigh_photo_sheet_op(b, sheet, r, rng)?,
+            Operation::MakeSilverMirror {
+                plate,
+                liquid,
+                reducer,
+                duration_s,
+                temperature_k,
+            } => self.make_silver_mirror_op(
+                b,
+                plate,
+                liquid,
+                *reducer,
+                *duration_s,
+                *temperature_k,
+                r,
+                rng,
+            )?,
+            Operation::ReadMirror { plate } => self.read_mirror_op(b, plate, r, rng)?,
+            Operation::RecoverSilverWithIron {
+                bath,
+                iron,
+                iron_kg,
+                duration_s,
+                temperature_k,
+            } => self.recover_silver_op(
+                b,
+                bath,
+                (iron, *iron_kg),
+                *duration_s,
+                *temperature_k,
+                r,
+                rng,
+            )?,
             Operation::PrepareAccumulatorAcid { parts, into } => {
                 self.prepare_accumulator_acid_op(b, parts, into, r, rng)?
             }
@@ -2710,6 +2796,12 @@ impl Lab {
                     InstrumentKind::Hydrometer => {
                         return Err(LabError::Invalid(
                             "use the organic bench to take a spirit's strength".into(),
+                        ));
+                    }
+                    InstrumentKind::Photometer => {
+                        return Err(LabError::Invalid(
+                            "read the densitometer and the reflectometer on the photographic bench"
+                                .into(),
                         ));
                     }
                     InstrumentKind::ElectricityMeter | InstrumentKind::SteamMeter => {

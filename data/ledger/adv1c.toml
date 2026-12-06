@@ -1,0 +1,331 @@
+# ADV1c ledger records (2026-12-06): photographic silver salts and the silver mirror (Talbot 1839, Archer 1851, Liebig 1835).
+# New rows are read from USGS Bulletin 2131 page images (PDF p.11 = printed p.5: Ag+; PDF p.29 = printed p.23: chlorargyrite).
+# No thermodynamic value is entered for thiosulfate, the ammine and thiosulfate complexes of silver or the organic ions: none could
+# be checked on a public-domain page (docs/process/ADV1c.md); their equilibrium settings in data/photo/photo.toml are provisional.
+schema_version = 1
+
+[[records]]
+id = "substance.chlorargyrite"
+name = "chlorargyrite"
+aliases = ["cerargyrite", "horn silver"]
+kind = "crystal"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+formula = "AgCl"
+phase = "s"
+description = "Silver chloride AgCl(s), cubic (chlorargyrite): the light-sensitive salt of salted paper (ADV1c; Talbot 1839)."
+components = []
+
+[[records]]
+id = "substance.argentous_oxide"
+name = "silver oxide"
+aliases = ["argentous oxide"]
+kind = "crystal"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+formula = "Ag2O"
+phase = "s"
+description = "Silver(I) oxide Ag2O(s): the brown precipitate of silver nitrate and alkali, which ammonia dissolves (ADV1c)."
+components = []
+
+[[records]]
+id = "aqueous.ag_nh3_2plus"
+name = "diamminesilver ion"
+aliases = ["silver ammine ion"]
+kind = "ion"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+formula = "Ag(NH3)2+"
+phase = "aq"
+description = "Diamminesilver(I) ion: the silver of the ammoniacal silver solution of the silver mirror (ADV1c; Liebig 1835)."
+components = []
+
+[[records]]
+id = "aqueous.agcl2_minus"
+name = "dichloroargentate ion"
+aliases = []
+kind = "ion"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+formula = "AgCl2-"
+phase = "aq"
+description = "Dichloroargentate(I) ion, which concentrated common salt solution forms from silver chloride (ADV1c)."
+components = []
+
+[[records]]
+id = "aqueous.s2o3_2minus"
+name = "thiosulphate ion"
+aliases = ["thiosulfate ion", "hyposulphite ion"]
+kind = "ion"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+formula = "S2O3^2-"
+phase = "aq"
+description = "Thiosulphate ion S2O3(2-): the fixing salt of photography (Herschel 1819/1839) (ADV1c)."
+components = []
+
+[[records]]
+id = "aqueous.ag_s2o3_2_3minus"
+name = "bis(thiosulphato)argentate ion"
+aliases = []
+kind = "ion"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+formula = "Ag(S2O3)2^3-"
+phase = "aq"
+description = "Bis(thiosulphato)argentate(I) ion: the soluble silver complex a thiosulphate fixing bath takes from the unexposed silver chloride (ADV1c)."
+components = []
+
+[[records]]
+id = "aqueous.formate"
+name = "formate ion"
+aliases = ["formiate ion"]
+kind = "ion"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+formula = "HCOO-"
+phase = "aq"
+description = "Formate ion, from the oxidation of formaldehyde by the silver mirror solution (ADV1c)."
+components = []
+
+[[records]]
+id = "aqueous.gluconate"
+name = "gluconate ion"
+aliases = []
+kind = "ion"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+formula = "C6H11O7-"
+phase = "aq"
+description = "Gluconate ion, from the oxidation of glucose by the silver mirror solution (ADV1c)."
+components = []
+
+[[records]]
+id = "aqueous.invert_sugar"
+name = "invert sugar (as glucose)"
+aliases = ["invert sugar"]
+kind = "molecule"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+formula = "C6H12O6"
+phase = "aq"
+description = "Dissolved reducing sugar of the silver mirror bench, counted as glucose C6H12O6 (ADV1c; simplification: fructose is not told apart)."
+components = []
+
+[[records]]
+id = "aqueous.formaldehyde"
+name = "formaldehyde, aqueous"
+aliases = ["formalin"]
+kind = "molecule"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+formula = "CH2O"
+phase = "aq"
+description = "Formaldehyde in water (formalin), a reducer of the silver mirror (ADV1c)."
+components = []
+
+[[records]]
+id = "material.photo_solution"
+name = "photographic solution"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "A water solution of the photographic bench (salt, silver nitrate, developer, fixer, rinse) (ADV1c)."
+components = ["species.legacy_001"]
+
+[[records]]
+id = "material.silver_nitrate_solution"
+name = "silver nitrate solution"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "Silver nitrate in water, with the free nitric acid left from dissolving silver (ADV1c)."
+components = ["species.legacy_010", "species.legacy_017", "species.legacy_001"]
+
+[[records]]
+id = "material.ammoniacal_silver"
+name = "ammoniacal silver solution"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "Silver nitrate with ammonia in water: the silver mirror reagent (ADV1c). A brown cloud of silver oxide shows that too little ammonia was used."
+components = ["aqueous.ag_nh3_2plus", "species.legacy_017", "species.legacy_001"]
+
+[[records]]
+id = "material.silver_sludge"
+name = "silver sludge"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "Fine silver and silver salts that settled out of a bath, for the silver works (ADV1c)."
+components = ["substance.silver", "substance.chlorargyrite"]
+
+[[records]]
+id = "material.photo_iron"
+name = "iron wire"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "Iron wire for taking silver out of used baths (ADV1c)."
+components = ["substance.iron"]
+
+[[records]]
+id = "material.photo_silver"
+name = "fine silver"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "Silver of the bench (ADV1c): fine silver for dissolving in nitric acid."
+components = ["substance.silver"]
+
+[[properties]]
+id = "usgs.silver_ion.formation_enthalpy"
+record = "species.legacy_010"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.5 (PDF p.11); Ag+ (aqueous ion), std. state m = 1; column enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+uncertainty = 100.0
+legacy = false
+model = "scalar"
+values = [105800.0]
+notes = "Ag+(aq) at 298.15 K, 105.8 kJ/mol (uncertainty 0.1). Read from the page image."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.silver_ion.gibbs_formation_energy"
+record = "species.legacy_010"
+quantity = "gibbs_formation_energy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.5 (PDF p.11); Ag+ (aqueous ion), std. state m = 1; column free energy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+uncertainty = 100.0
+legacy = false
+model = "scalar"
+values = [77100.0]
+notes = "Ag+(aq) at 298.15 K, 77.1 kJ/mol (uncertainty 0.1). Read from the page image."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.silver_ion.entropy"
+record = "species.legacy_010"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.5 (PDF p.11); Ag+ (aqueous ion), std. state m = 1; column entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+uncertainty = 0.4
+legacy = false
+model = "scalar"
+values = [73.45]
+notes = "Ag+(aq) standard partial molar entropy at 298.15 K (uncertainty 0.40 J/(mol K)). Read from the page image."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.chlorargyrite.formation_enthalpy"
+record = "substance.chlorargyrite"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.23 (PDF p.29); CHLORARGYRITE AgCl; column enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+uncertainty = 100.0
+legacy = false
+model = "scalar"
+values = [-127100.0]
+notes = "AgCl(s) at 298.15 K, -127.1 kJ/mol (uncertainty 0.1). Read from the page image."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.chlorargyrite.gibbs_formation_energy"
+record = "substance.chlorargyrite"
+quantity = "gibbs_formation_energy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.23 (PDF p.29); CHLORARGYRITE AgCl; column free energy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+uncertainty = 100.0
+legacy = false
+model = "scalar"
+values = [-109800.0]
+notes = "AgCl(s) at 298.15 K, -109.8 kJ/mol (uncertainty 0.1). Read from the page image."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.chlorargyrite.entropy"
+record = "substance.chlorargyrite"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.23 (PDF p.29); CHLORARGYRITE AgCl; column entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+uncertainty = 0.2
+legacy = false
+model = "scalar"
+values = [96.2]
+notes = "AgCl(s) standard molar entropy at 298.15 K (uncertainty 0.2 J/(mol K)). Read from the page image."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }

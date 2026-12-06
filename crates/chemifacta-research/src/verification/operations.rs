@@ -626,6 +626,38 @@ pub fn operation_facts(op: &P) -> OperationFacts {
             .products([cell]),
         P::RunAccumulator { cell, .. } => f(Making).samples([cell]).products([cell]),
         P::ReadAccumulatorHydrometer { target } => f(READ).samples([target]),
+        // --- the photographic bench -------------------------------------------
+        P::MixPhotoSolutions { parts, into } => f(Making)
+            .samples(parts.iter().map(|(id, _)| id))
+            .products([into]),
+        P::DissolveSilverInAcid {
+            silver, acid, into, ..
+        } => f(Making)
+            .samples([acid])
+            .reagents([silver])
+            .products([into]),
+        P::CoatPhotoSheet {
+            sheet,
+            salt,
+            silver,
+            ..
+        } => f(Making)
+            .samples([salt])
+            .reagents([silver])
+            .products([sheet]),
+        P::ExposePhotoSheet { sheet, .. } => f(Making).samples([sheet]).products([sheet]),
+        P::ImmersePhotoSheet { sheet, bath, .. } => f(Making)
+            .samples([sheet])
+            .reagents([bath])
+            .products([sheet]),
+        P::ReadPhotoDensity { sheet, .. } | P::WeighPhotoSheet { sheet } => {
+            f(READ).samples([sheet])
+        }
+        P::MakeSilverMirror { plate, liquid, .. } => f(Making).samples([liquid]).products([plate]),
+        P::ReadMirror { plate } => f(READ).samples([plate]),
+        P::RecoverSilverWithIron { bath, iron, .. } => {
+            f(Making).samples([bath]).reagents([iron]).products([bath])
+        }
         // --- the wet copper tank ---------------------------------------------
         P::ChargeWetCopperTank {
             tank,

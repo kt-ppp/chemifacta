@@ -129,7 +129,7 @@ pub fn instrument_facts(id: &str) -> Option<InstrumentFacts> {
         ammonia_recovery as ammonia, cellulose, chlor_alkali as salt, coal_gas,
         copper_fire as fire, copper_refining as copper, copper_wet as wet, fermentation as ferm,
         fertilizer, food, high_pressure as hp, lead_acid as accumulator, metallurgy, nitric,
-        organic, pharma, preheater, resin, rubber, soap, sulfuric_acid as acid,
+        organic, pharma, photo, preheater, resin, rubber, soap, sulfuric_acid as acid,
     };
     let mass = || physical("mass", T::Balance);
     let temperature = || physical("temperature", T::Thermometer);
@@ -350,6 +350,10 @@ pub fn instrument_facts(id: &str) -> Option<InstrumentFacts> {
         accumulator::ACID_TITRATION => {
             named("accumulator_acid_fraction", T::ConcentrationMeter, &[])
         }
+        // ADV1c: the densitometer reads an optical density, the reflectometer the light a film
+        // passes and returns [simplification: no blank test yet].
+        photo::DENSITOMETER => named("optical_density", T::ConcentrationMeter, &[]),
+        photo::REFLECTOMETER => named("film_light_fraction", T::ConcentrationMeter, &[]),
         // ELEC3b: the refining bench's analyses are read as calibrated
         // concentration instruments [simplification: no blank tests yet].
         copper::BATH_COPPER => named("bath_copper_concentration", T::ConcentrationMeter, &[]),

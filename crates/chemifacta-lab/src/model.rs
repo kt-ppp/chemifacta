@@ -112,6 +112,8 @@ pub enum InstrumentKind {
     ElectricityMeter,
     /// HP1c: a steam flow meter on a steam engine's supply.
     SteamMeter,
+    /// ADV1c: a densitometer or reflectometer on the photographic bench.
+    Photometer,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -1766,6 +1768,72 @@ pub enum Operation {
         lot: String,
         sample_kg: f64,
     },
+    /// ADV1c: pour solutions together (stocks, each `(stock, kg)`); ammonia and silver settle
+    /// into the silver-ammonia complex, silver chloride settles out.
+    MixPhotoSolutions {
+        parts: Vec<(String, f64)>,
+        into: String,
+    },
+    /// ADV1c: dissolve silver in nitric acid (the oxides of nitrogen go to the hood).
+    DissolveSilverInAcid {
+        silver: String,
+        silver_kg: f64,
+        acid: String,
+        acid_kg: f64,
+        into: String,
+    },
+    /// ADV1c: coat a sheet of paper or a glass plate with a salt solution and silver nitrate.
+    CoatPhotoSheet {
+        sheet: String,
+        substrate: chemifacta_core::photo::Substrate,
+        salt: String,
+        salt_kg: f64,
+        silver: String,
+        silver_kg: f64,
+    },
+    /// ADV1c: expose a coated sheet to a light, with or without the step wedge.
+    ExposePhotoSheet {
+        sheet: String,
+        light: chemifacta_core::photo::LightSource,
+        duration_s: f64,
+        wedge: bool,
+    },
+    /// ADV1c: hold a sheet in a bath (developer, fixing bath, water) at a temperature.
+    ImmersePhotoSheet {
+        sheet: String,
+        bath: String,
+        duration_s: f64,
+        temperature_k: f64,
+    },
+    /// ADV1c: read the density of one step of a sheet with the densitometer.
+    ReadPhotoDensity {
+        sheet: String,
+        zone: usize,
+    },
+    /// ADV1c: weigh a sheet with the silver in it (less the paper or glass).
+    WeighPhotoSheet {
+        sheet: String,
+    },
+    /// ADV1c: stand a clean glass plate in an ammoniacal silver solution with a reducer.
+    MakeSilverMirror {
+        plate: String,
+        liquid: String,
+        reducer: chemifacta_core::photo::Reducer,
+        duration_s: f64,
+        temperature_k: f64,
+    },
+    /// ADV1c: read the light a silver film passes and returns.
+    ReadMirror {
+        plate: String,
+    },
+    /// ADV1c: stand iron in a used bath to take the silver out.
+    RecoverSilverWithIron {
+        bath: String,
+        iron: String,
+        iron_kg: f64,
+        duration_s: f64,
+        temperature_k: f64,
+    },
     /// MET2S-1.1: the change of an electrode's mass over a refining run from
     /// the player's two weighings of it (anode: before minus after; cathode:
     /// after minus before), never from the inventory.
@@ -2521,6 +2589,8 @@ pub enum Unit {
     KilowattHour,
     /// FERM1: the angle of a polarimeter, degrees.
     Degree,
+    /// ADV1c: optical density, log10 of incident over transmitted (or reflected) light.
+    OpticalDensity,
 }
 
 /// No true value or species identity is included in a measurement.

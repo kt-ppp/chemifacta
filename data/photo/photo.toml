@@ -1,0 +1,175 @@
+# ADV1c: photographic silver chloride (salted paper, Talbot 1839; ferrous-sulphate physical development, Archer/Hunt 1850s;
+# fixing) and the silver mirror (Liebig 1835). Everything below is provisional unless a comment names a source and says it was
+# read from it. Nothing is fitted to a historical curve (docs/process/ADV1c.md).
+schema_version = 1
+classification = "provisional"
+
+[validity]
+# Activities are taken as concentrations: the model stops at 2 mol/L of any dissolved species [simplification].
+minimum_k = 278.15
+maximum_k = 318.15
+maximum_molarity = 2.0
+minimum_bath_kg = 0.005
+maximum_bath_kg = 5.0
+maximum_exposure_ls = 1.0e9
+maximum_immersion_s = 86400.0
+maximum_exposure_s = 86400.0
+max_substep_s = 15.0
+max_steps = 4000
+
+[equilibrium]
+# 298.15 K. Ksp of AgCl from the ledger's `ksp_agcl` (-9.75, USGS minteq.v4; the ledger's USGS B2131 rows give -9.76).
+ksp_agcl_log10 = -9.75
+# Ag+ + 2 NH3 = Ag(NH3)2+: log K = -11.268 for Ag+ + 2 NH4+ = Ag(NH3)2+ + 2 H+ (minteq.v4.dat, NIST SRD 46.4) plus twice the
+# ledger's pKa of NH4+ (9.244): 7.22. [modern value, USGS database]
+ammine_log10_beta2 = 7.22
+# Ag+ + 2 Cl- = AgCl2-: 5.25 (minteq.v4.dat, NIST SRD 46.3). [modern value, USGS database]
+chloro_log10_beta2 = 5.25
+# Ag+ + 2 S2O3^2- = Ag(S2O3)2^3-. PROVISIONAL: no public-domain page giving the constant could be checked (NBS Circular 500
+# lists only an enthalpy for the ion, -302 kcal/mol, with no free energy); the game's value lies in the 13 to 14 range that
+# modern compilations give and is not read from any source.
+thiosulfate_log10_beta2 = 13.6
+# Ag2O + 2 H+ = 2 Ag+ + H2O: 12.574 (minteq.v4.dat). Kw = 1e-14, pKa(NH4+) = 9.244 (ledger).
+ag2o_log10_k_acid = 12.574
+log10_kw = -14.0
+ammonium_pka = 9.244
+# Net charge kept below this ionic strength for the model to stand [simplification].
+maximum_ionic_strength = 1.5
+
+[molar_volume]
+# USGS Bulletin 2131, printed p.23 (chlorargyrite) and p.5 (silver), read from the page images; m3/mol.
+agcl_m3_per_mol = 25.73e-6
+ag_m3_per_mol = 10.272e-6
+
+[sheet]
+area_m2 = 0.01
+zones = 10
+# Neutral step wedge in front of the sheet: each step lets through this much less light, as optical density [provisional].
+wedge_density_step = 0.30
+paper_mass_kg = 0.0008
+glass_mass_kg = 0.0625
+# Liquid the layer holds, kg per m2 (the bath it carries away when taken out) [provisional].
+paper_liquid_kg_per_m2 = 0.4
+glass_liquid_kg_per_m2 = 0.1
+liquid_density_kg_per_l = 1.0
+
+[coating]
+# Mean grain diameter of the silver chloride made in the layer, at the reference silver strength, and how it varies with the
+# silver strength of the coating (grain ~ strength^exponent) [provisional].
+grain_diameter_um = 0.4
+reference_silver_mol_per_kg = 0.5
+grain_strength_exponent = 0.3
+
+[light]
+# Illuminance at the sheet, lux [rounded common values, provisional]. A candle gives 1 lux at 1 m by the definition of the unit
+# (Hurter and Driffield 1890 used the metre-candle-second; 1 lux second equals it).
+sun_lx = 1.0e5
+overcast_lx = 1.0e4
+shade_lx = 3.0e3
+minimum_candle_distance_m = 0.05
+maximum_candle_distance_m = 10.0
+
+[photolysis]
+# Printing-out: AgCl + light -> Ag + 1/2 Cl2, first order in the silver chloride left; exposure that turns 1 - 1/e of it [provisional; set so that a salted-paper print in full sun takes minutes to tens of minutes, as in Talbot's and Hunt's accounts, not fitted].
+printing_out_exposure_ls = 4.0e8
+
+[latent]
+# Developable grains: a grain needs `hits` absorbed light quanta; its sensitivity (exposure for one hit on average) is
+# log-normal over the grains. At the reference grain size the median is `median_ls`; it varies as 1/d^2 (cross-section) [provisional].
+hits = 2
+median_ls = 300.0
+sigma_ln = 1.0
+reference_diameter_um = 0.4
+# Share of the layer that reduces without light (fog) [provisional].
+fog_share = 0.002
+
+[development]
+# Ag+ + Fe2+ <=> Ag + Fe3+ on the silver of the layer. Rate = k * area * sites * ([Ag+][Fe2+] - [Fe3+]/K), mol/s per
+# (m2 mol2/L2); sites = (developable share + fog) * (1 + a boost from the silver already laid down) [provisional; the boost multiplies the nuclei, so a part of the layer with no latent image stays nearly clear].
+rate_mol_per_s_m2_per_molar2 = 0.5
+activation_j_per_mol = 40000.0
+autocatalysis_gain = 3.0
+autocatalysis_reference_mol_per_m2 = 5.0e-4
+
+[fixing]
+# Dissolving silver chloride grains by a ligand: rate = k * surface * [ligand] * (1 - Q/K) [provisional]; mol/(m2 s) per mol/L.
+dissolution_mol_per_s_m2_per_molar = 2.0e-4
+activation_j_per_mol = 35000.0
+
+[optics]
+# Optical density of the silver laid down: D = k * (silver per m2 of the zone, g/m2); paper reads by reflection with this floor
+# of surface reflectance. Covering power k [provisional].
+covering_power_per_g_m2 = 1.0
+paper_surface_reflectance = 0.01
+# Silver film on glass at 0.546 um. Bulk reflectance from the constants of chemically deposited silver seen through the glass
+# (n = 0.348, k = 8.51 at 0.540 um): International Critical Tables vol. V (1929), printed p.251 "Ag, Chem. (51)", read from the
+# page image; R = ((n-1)^2 + k^2) / ((n+1)^2 + k^2).
+wavelength_um = 0.546
+bulk_n = 0.348
+bulk_k = 8.51
+# Absorption index k of silver films by thickness (nm), 0.546 um: ICT vol. V, printed p.252, Table 4 "Ag (16)", read from the
+# page image (cathode-sputtered films). Transmission T = exp(-4 pi k d / lambda).
+film_k_by_thickness_nm = [
+  [0.6, 0.067], [0.9, 0.45], [2.4, 0.45], [2.8, 0.78], [5.5, 0.83], [28.6, 2.25], [53.2, 3.23],
+]
+silver_density_kg_m3 = 10500.0
+
+[mirror]
+# Silver from the ammoniacal solution by an aldehyde: rate on the glass = k_wall * area * [Ag(NH3)2+][R-CHO] * (OH/OH_ref)^order,
+# in the liquid = k_bulk * volume * the same concentrations; the share that lands in the liquid is silver sludge [provisional].
+wall_mol_per_s_m2_per_molar2 = 0.032
+bulk_mol_per_s_per_l_per_molar2 = 0.064
+activation_j_per_mol = 45000.0
+hydroxide_reference_molar = 2.0e-3
+hydroxide_order = 0.5
+sugar_rate_factor = 0.05
+# An ammoniacal silver solution kept longer than this is not to be used: it can form an explosive deposit (only a warning
+# is given; how it forms is not modelled) [provisional].
+standing_limit_s = 14400.0
+
+[recovery]
+# Iron takes silver out of a used bath: Fe + 2 Ag+ -> Fe2+ + 2 Ag (also from the thiosulphate complex); rate per iron surface.
+iron_surface_m2_per_kg = 20.0
+rate_mol_per_s_m2_per_molar = 3.0e-4
+activation_j_per_mol = 30000.0
+
+[dissolving]
+# Silver in nitric acid: with the acid weaker than `no_below` (mass fraction) the gas is NO, stronger than `no2_above` it is NO2,
+# between them a mixture [provisional, from the usual statement that dilute acid gives NO and concentrated acid NO2].
+no_below_mass_fraction = 0.30
+no2_above_mass_fraction = 0.50
+
+[bench]
+water_kg = 5.0
+salt_solution_kg = 1.0
+salt_mol_per_kg = 4.5
+copperas_solution_kg = 1.0
+copperas_mol_per_kg = 0.5
+thiosulfate_solution_kg = 1.0
+thiosulfate_mol_per_kg = 1.5
+ammonia_solution_kg = 1.0
+ammonia_mol_per_kg = 6.0
+lye_solution_kg = 1.0
+lye_mol_per_kg = 2.5
+formaldehyde_solution_kg = 0.5
+formaldehyde_mol_per_kg = 3.0
+sugar_solution_kg = 0.5
+sugar_mol_per_kg = 0.55
+nitric_acid_kg = 0.5
+nitric_acid_mass_fraction = 0.35
+silver_kg = 0.2
+iron_kg = 0.05
+assay_resolution = 0.01
+assay_half_width = 0.01
+reflectance_resolution = 0.001
+reflectance_half_width = 0.002
+
+[timing]
+dissolve_s = 1800.0
+prepare_s = 300.0
+coat_s = 900.0
+expose_overhead_s = 60.0
+immerse_overhead_s = 60.0
+read_s = 120.0
+recover_overhead_s = 120.0
+mirror_overhead_s = 300.0
