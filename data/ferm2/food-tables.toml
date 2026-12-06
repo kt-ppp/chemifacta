@@ -1,0 +1,33 @@
+# FERM2-2 sourced figures (2026-12-06). Each array equals the ledger property of the same name
+# (data/ledger/ferm2b.toml); the core checks this at start-up (docs/core/FERM2-2.md).
+schema_version = 1
+classification = "empirical"
+sources = ["spencer-meade-1917", "thorpe-1913-v5-beet-sugar"]
+
+[sugar]
+# [lime on juice %: true defecation low, high; with kieselguhr low, high; usual low, high; temperature at least, preferred low, preferred high, not higher than (degC); contact minutes low, high].
+liming = [0.5, 0.75, 1.0, 1.5, 2.0, 3.0, 75.0, 80.0, 85.0, 90.0, 5.0, 10.0]
+# [first saturation alkalinity % CaO; second-saturation lime %; final alkalinity % CaO low, high; thin juice Brix low, high; thick juice Brix low, high; massecuite water % low, high].
+saturation = [0.1, 0.5, 0.01, 0.04, 12.0, 13.0, 55.0, 60.0, 5.0, 10.0]
+# [percent sucrose of a saturated solution at 15.5 C, its specific gravity].
+solubility = [66.0, 1.326]
+# [green syrup purity low, high; after-product mother syrup low, high; exhausted molasses low, high; crystalliser entry degC low, high; final degC low, high; days low, high].
+after_products = [70.0, 80.0, 65.0, 70.0, 58.0, 60.0, 85.0, 90.0, 25.0, 40.0, 4.0, 5.0]
+# [lime lb per million lb raw sugar; available P2O5 lb low, high; liquor F; washed-sugar liquor Brix; raw washings Brix; P2O5 % of the black paste low, high].
+refinery_defecation = [1000.0, 500.0, 600.0, 180.0, 54.0, 60.0, 10.0, 12.0]
+
+[char]
+# [colour taken up low, high; mineral matter low, high; organic non-sugars low, high] (fractions).
+adsorption = [0.80, 0.85, 0.30, 0.40, 0.50, 0.60]
+# [lb char per lb raw sugar melted (at least); liquor degC; char cooled to at most degC; hours of a run or longer; liquor rate cubic feet per hour; moisture % entering driers; leaving driers; washing hours low, high; calcium sulphide fraction above which the black is unfit].
+practice = [1.0, 71.1, 65.6, 24.0, 150.0, 20.0, 3.0, 8.0, 10.0, 0.004]
+# [new: carbon, silica, CaSO4, CaS, CaCO3, iron, undetermined; used six months: the same seven] (percent by mass).
+composition = [9.61, 0.59, 0.16, 0.06, 8.92, 0.06, 80.70, 10.80, 0.67, 0.55, 0.24, 4.48, 0.23, 83.13]
+
+[refinery]
+# [first liquor purity low, high; second low, high; third low, high; fourth low, high; pan degC hard; soft low, high].
+liquors = [99.0, 99.5, 90.0, 93.0, 84.0, 87.0, 75.0, 80.0, 82.2, 48.9, 54.4]
+# [melt pol; granulated yield %; syrup yield %; syrup pol; sucrose lost %; standard granulated pol; barrel syrup: pol, reducing sugars, ash, water, organic non-sugar].
+balance = [95.0, 92.3, 5.0, 34.0, 1.0, 99.75, 34.0, 22.0, 6.0, 22.0, 16.0]
+# [raw sugar pol average low, high; washed sugar purity low, high; washings purity; washings % of raws low, high; magma syrup Brix low, high].
+raw_and_washed = [94.8, 95.7, 98.5, 99.0, 80.0, 14.0, 18.0, 65.0, 70.0]

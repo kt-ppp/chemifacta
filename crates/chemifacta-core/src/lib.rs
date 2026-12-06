@@ -22,6 +22,7 @@ pub mod energy;
 pub mod equilibrium;
 pub mod fermentation;
 pub mod fertilizer;
+pub mod food;
 pub mod formula;
 pub mod gas_solid;
 pub mod glass;

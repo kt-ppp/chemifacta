@@ -295,3 +295,17 @@ FERM1 に乾燥デンプン（水分 13 %）があり、工業の精製等級の
 - **読み（単位）**：融点（K）、灰分（割合）、滴定の量（m³、N/10 水酸化ナトリウム）、比重（25 ℃）、反応熱（J）。
 - **拒否（`pharma:<コード>`）**：`charge_out_of_range`、`water_out_of_range`、`temperature_out_of_range`、`hours_out_of_range`、`pressure_out_of_range`、`insufficient_material`、`unknown_substance`、`container`、`missing`、`instrument`、`no_phenol`、`alkali_ratio_out_of_range`、`pressure_too_low`、`pressure_too_high`、`temperature_too_low`、`not_enough_water`、`no_water`、`cooling_order`、`dry_too_hot`、`above_melting`、`no_aniline`、`no_acetic_acid`、`no_salicylic_acid`、`no_anhydride`、`no_methanol`、`no_ethanol`、`no_substrate`、`no_bleaching_powder`、`lime_shortage`、`catalyst_out_of_range`、`catalyst_too_much`、`cut_out_of_range`、`not_a_crystalline_solid`、`not_a_liquid`、`empty_lot`、`bad`。
 
+
+---
+
+## 9. FERM2-2 が返す鍵の一覧（画面の文言は FERM2-4 で書く）
+
+実装は `docs/core/FERM2-2.md`。上流のクレート（core・lab・research）には日本語の文言を入れていない。実験台が返す次の鍵に文言が要る（**すべて TODO**）。
+
+- **外観（`appearance_code`）**：`white_crystals`、`tinted_crystals`、`brown_crystals`、`damp_crystals`、`white_powder`、`damp_powder`、`paste`、`clear_liquid`、`amber_liquid`、`dark_liquid`、`cloudy_liquid`、`black_granules`、`wet_black_granules`、`gas`。
+- **判定（`verdict_code`）**：`phenolphthalein_red`、`phenolphthalein_colourless`、`chloride_turbid`、`chloride_clear`。
+- **試験（`trial`）**：`brix`、`polarisation`、`reducing`、`alkalinity`、`colour`、`ash`、`moisture`、`char_activity`、`char_sulphide`、`ignition_loss`、`bicarbonate_titration`、`chloride`、`look`、および操作の名前（`melt`、`defecate`、`carbonate`、`carbonate_scum`、`carbonate_gas`、`evaporate`、`evaporate_scale`、`evaporate_vapour`、`filter`、`filter_spent`、`filter_gas`、`sweeten_off`、`sweeten_off_water`、`revivify`、`revivify_gas`、`crystallise`、`crystallise_syrup`、`crystallise_vapour`、`dry`、`dry_vapour`）。
+- **ガス（`Gas`）**：`carbon_dioxide`、`sulphur_dioxide`。商人の品（`Stock`）：`diffusion_juice`、`raw_sugar`、`lime`、`bone_char`、`bicarbonate_crude`、`bicarbonate_pure`。製品（`Product`）：`granulated_sugar`、`sodium_bicarbonate`。規格の項目（`SpecItem`）：`polarisation`、`moisture`、`ash`、`colour`、`reducing`、`assay`、`ignition_loss`、`carbonate`、`chloride`。
+- **計測器（id）**：`food-balance`、`food-thermometer`、`food-refractometer`、`food-polarimeter`、`food-alkalinity-titration`、`food-reducing-sugar-test`、`food-burette`、`food-colorimeter`、`food-ash-balance`、`food-moisture-balance`、`food-char-test`、`food-calorimeter`。商人の品の容器：`food-diffusion-juice`、`food-raw-sugar`、`food-slaked-lime`、`food-bone-black`、`food-bicarbonate-crude`、`food-bicarbonate-pure`。研究パネル：`food`。
+- **読み（単位）**：Brix・旋光度・還元糖・アルカリ度（kg CaO/kg）・色・灰分・水分・強熱減量・骨炭の活性と硫化物（すべて割合）、滴定の量（m³、N 硫酸）、反応熱（J）。
+- **拒否（`food:<コード>`）**：`charge_out_of_range`、`water_out_of_range`、`temperature_out_of_range`、`bed_temperature_out_of_range`、`hours_out_of_range`、`gas_out_of_range`、`air_out_of_range`、`lime_out_of_range`、`brix_out_of_range`、`brix_not_higher`、`supersaturated`、`water_fraction_out_of_range`、`wash_out_of_range`、`cooling_order`、`insufficient_material`、`unknown_substance`、`wrong_material`、`not_clear`、`no_juice`、`no_lime`、`no_sugar`、`empty_lot`、`bad_stock`、`container`、`missing`、`instrument`、`bad`。

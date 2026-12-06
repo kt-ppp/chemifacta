@@ -10,6 +10,7 @@ mod elec2b_chlor_alkali;
 mod elec3b_copper_refining;
 mod fat1b_soap;
 mod ferm1_fermentation;
+mod ferm2_food;
 mod ferm2_pharma;
 mod hp1b_ammonia;
 mod hp1e_nitric;

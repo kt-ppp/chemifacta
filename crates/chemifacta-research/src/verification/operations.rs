@@ -1207,6 +1207,95 @@ pub fn operation_facts(op: &P) -> OperationFacts {
             .products(forerun_to.iter())
             .products(pot_to.iter())
             .products(vapour_to.iter()),
+        // --- sugar house and bicarbonate (FERM2-2) -------------------------
+        P::PourFood { from, to, .. } => f(Moving).samples([from]).products([to]),
+        P::WeighFood { lot } | P::ObserveFood { lot } => f(READ).samples([lot]),
+        P::TestFood { lot, test } => {
+            use chemifacta_core::food::view::Test;
+            // The reagent drops and the refractometer reading leave the sample; the ash,
+            // moisture, titration and ignition tests use a little up.
+            match test {
+                Test::Brix | Test::Polarisation | Test::Colour | Test::Alkalinity => {
+                    f(READ).samples([lot])
+                }
+                _ => f(PORTION).samples([lot]),
+            }
+        }
+        P::MeltFood {
+            sugar, liquor_to, ..
+        } => f(Making).samples([sugar]).products([liquor_to]),
+        P::DefecateFood {
+            juice,
+            lime,
+            limed_to,
+            ..
+        } => f(Making).samples([juice, lime]).products([limed_to]),
+        P::CarbonateFood {
+            limed,
+            liquor_to,
+            scum_to,
+            gas_to,
+            ..
+        } => f(Making)
+            .samples([limed])
+            .products([liquor_to, scum_to])
+            .products(gas_to.iter()),
+        P::EvaporateFood {
+            liquor,
+            syrup_to,
+            scale_to,
+            vapour_to,
+            ..
+        } => f(Making)
+            .samples([liquor])
+            .products([syrup_to])
+            .products(scale_to.iter())
+            .products(vapour_to.iter()),
+        P::FilterCharFood {
+            liquor,
+            bed,
+            filtrate_to,
+            spent_to,
+            gas_to,
+            ..
+        } => f(Making)
+            .samples([liquor, bed])
+            .products([filtrate_to, spent_to])
+            .products(gas_to.iter()),
+        P::SweetenOffFood {
+            bed,
+            bed_to,
+            sweet_to,
+            ..
+        } => f(Making).samples([bed]).products([bed_to, sweet_to]),
+        P::RevivifyFood {
+            bed,
+            revived_to,
+            gas_to,
+            ..
+        } => f(Making)
+            .samples([bed])
+            .products([revived_to])
+            .products(gas_to.iter()),
+        P::CrystalliseFood {
+            liquor,
+            crystals_to,
+            syrup_to,
+            vapour_to,
+            ..
+        } => f(Making)
+            .samples([liquor])
+            .products([crystals_to, syrup_to])
+            .products(vapour_to.iter()),
+        P::DryFood {
+            wet,
+            dried_to,
+            vapour_to,
+            ..
+        } => f(Making)
+            .samples([wet])
+            .products([dried_to])
+            .products(vapour_to.iter()),
         // --- nitric acid (HP1e) --------------------------------------------
         P::NitricRetort {
             nitre,
