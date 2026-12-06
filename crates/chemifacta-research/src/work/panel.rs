@@ -305,6 +305,9 @@ pub(super) fn record_method(panel: &str, ops: &[&Operation], details: &[String])
     if panel == "lead-acid" {
         return accumulator_method(ops);
     }
+    if panel == "photo" {
+        return photo_method(ops);
+    }
     if panel == "copper-wet" {
         return copper_wet_method(ops);
     }
@@ -569,6 +572,27 @@ fn accumulator_method(ops: &[&Operation]) -> Option<String> {
         Operation::ReadAccumulatorHydrometer { .. } => {
             Some(saved::ACCUMULATOR_HYDROMETER.to_owned())
         }
+        _ => None,
+    })
+}
+
+/// ADV1c: the stored method of a photographic record: its first coating, exposure, bath (a bath
+/// with ferrous salt is a developer, one with a ligand a fixing bath), density reading or mirror;
+/// `None` (the work's name) for mixing, weighing or looking only.
+fn photo_method(ops: &[&Operation]) -> Option<String> {
+    use crate::saved;
+    ops.iter().find_map(|op| match op {
+        Operation::CoatPhotoSheet { .. } => Some(saved::PHOTO_COAT.to_owned()),
+        Operation::ExposePhotoSheet { .. } => Some(saved::PHOTO_EXPOSE.to_owned()),
+        Operation::ImmersePhotoSheet { bath, .. } if bath.contains("fix") => {
+            Some(saved::PHOTO_FIX.to_owned())
+        }
+        Operation::ImmersePhotoSheet { .. } => Some(saved::PHOTO_DEVELOP.to_owned()),
+        Operation::ReadPhotoDensity { .. } => Some(saved::PHOTO_DENSITY.to_owned()),
+        Operation::MakeSilverMirror { .. } | Operation::ReadMirror { .. } => {
+            Some(saved::SILVER_MIRROR.to_owned())
+        }
+        Operation::RecoverSilverWithIron { .. } => Some(saved::SILVER_RECOVERY.to_owned()),
         _ => None,
     })
 }

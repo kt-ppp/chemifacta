@@ -797,6 +797,62 @@ pub enum PlayerOperation {
         lot: String,
         sample_kg: f64,
     },
+    /// ADV1c: the photographic bench and the silver mirror (SI units, as the laboratory operations).
+    MixPhotoSolutions {
+        parts: Vec<(String, f64)>,
+        into: String,
+    },
+    DissolveSilverInAcid {
+        silver: String,
+        silver_kg: f64,
+        acid: String,
+        acid_kg: f64,
+        into: String,
+    },
+    CoatPhotoSheet {
+        sheet: String,
+        substrate: chemifacta_core::photo::Substrate,
+        salt: String,
+        salt_kg: f64,
+        silver: String,
+        silver_kg: f64,
+    },
+    ExposePhotoSheet {
+        sheet: String,
+        light: chemifacta_core::photo::LightSource,
+        duration_s: f64,
+        wedge: bool,
+    },
+    ImmersePhotoSheet {
+        sheet: String,
+        bath: String,
+        duration_s: f64,
+        temperature_k: f64,
+    },
+    ReadPhotoDensity {
+        sheet: String,
+        zone: usize,
+    },
+    WeighPhotoSheet {
+        sheet: String,
+    },
+    MakeSilverMirror {
+        plate: String,
+        liquid: String,
+        reducer: chemifacta_core::photo::Reducer,
+        duration_s: f64,
+        temperature_k: f64,
+    },
+    ReadMirror {
+        plate: String,
+    },
+    RecoverSilverWithIron {
+        bath: String,
+        iron: String,
+        iron_kg: f64,
+        duration_s: f64,
+        temperature_k: f64,
+    },
     /// MET2a: the wet copper tank (SI units, as the laboratory operations).
     ChargeWetCopperTank {
         tank: String,
@@ -3020,6 +3076,96 @@ impl From<&Operation> for PlayerOperation {
             Operation::AssayAccumulatorAcid { lot, sample_kg } => Self::AssayAccumulatorAcid {
                 lot: lot.clone(),
                 sample_kg: *sample_kg,
+            },
+            Operation::MixPhotoSolutions { parts, into } => Self::MixPhotoSolutions {
+                parts: parts.clone(),
+                into: into.clone(),
+            },
+            Operation::DissolveSilverInAcid {
+                silver,
+                silver_kg,
+                acid,
+                acid_kg,
+                into,
+            } => Self::DissolveSilverInAcid {
+                silver: silver.clone(),
+                silver_kg: *silver_kg,
+                acid: acid.clone(),
+                acid_kg: *acid_kg,
+                into: into.clone(),
+            },
+            Operation::CoatPhotoSheet {
+                sheet,
+                substrate,
+                salt,
+                salt_kg,
+                silver,
+                silver_kg,
+            } => Self::CoatPhotoSheet {
+                sheet: sheet.clone(),
+                substrate: *substrate,
+                salt: salt.clone(),
+                salt_kg: *salt_kg,
+                silver: silver.clone(),
+                silver_kg: *silver_kg,
+            },
+            Operation::ExposePhotoSheet {
+                sheet,
+                light,
+                duration_s,
+                wedge,
+            } => Self::ExposePhotoSheet {
+                sheet: sheet.clone(),
+                light: *light,
+                duration_s: *duration_s,
+                wedge: *wedge,
+            },
+            Operation::ImmersePhotoSheet {
+                sheet,
+                bath,
+                duration_s,
+                temperature_k,
+            } => Self::ImmersePhotoSheet {
+                sheet: sheet.clone(),
+                bath: bath.clone(),
+                duration_s: *duration_s,
+                temperature_k: *temperature_k,
+            },
+            Operation::ReadPhotoDensity { sheet, zone } => Self::ReadPhotoDensity {
+                sheet: sheet.clone(),
+                zone: *zone,
+            },
+            Operation::WeighPhotoSheet { sheet } => Self::WeighPhotoSheet {
+                sheet: sheet.clone(),
+            },
+            Operation::MakeSilverMirror {
+                plate,
+                liquid,
+                reducer,
+                duration_s,
+                temperature_k,
+            } => Self::MakeSilverMirror {
+                plate: plate.clone(),
+                liquid: liquid.clone(),
+                reducer: *reducer,
+                duration_s: *duration_s,
+                temperature_k: *temperature_k,
+            },
+            Operation::ReadMirror { plate } => Self::ReadMirror {
+                plate: plate.clone(),
+            },
+            Operation::RecoverSilverWithIron {
+                bath,
+                iron,
+                iron_kg,
+                duration_s,
+                temperature_k,
+            } => Self::RecoverSilverWithIron {
+                bath: bath.clone(),
+                iron: iron.clone(),
+                iron_kg: *iron_kg,
+                duration_s: *duration_s,
+                temperature_k: *temperature_k,
             },
             Operation::ChargeWetCopperTank {
                 tank,
@@ -5883,6 +6029,96 @@ impl PlayerOperation {
             Self::AssayAccumulatorAcid { lot, sample_kg } => Operation::AssayAccumulatorAcid {
                 lot: lot.clone(),
                 sample_kg: *sample_kg,
+            },
+            Self::MixPhotoSolutions { parts, into } => Operation::MixPhotoSolutions {
+                parts: parts.clone(),
+                into: into.clone(),
+            },
+            Self::DissolveSilverInAcid {
+                silver,
+                silver_kg,
+                acid,
+                acid_kg,
+                into,
+            } => Operation::DissolveSilverInAcid {
+                silver: silver.clone(),
+                silver_kg: *silver_kg,
+                acid: acid.clone(),
+                acid_kg: *acid_kg,
+                into: into.clone(),
+            },
+            Self::CoatPhotoSheet {
+                sheet,
+                substrate,
+                salt,
+                salt_kg,
+                silver,
+                silver_kg,
+            } => Operation::CoatPhotoSheet {
+                sheet: sheet.clone(),
+                substrate: *substrate,
+                salt: salt.clone(),
+                salt_kg: *salt_kg,
+                silver: silver.clone(),
+                silver_kg: *silver_kg,
+            },
+            Self::ExposePhotoSheet {
+                sheet,
+                light,
+                duration_s,
+                wedge,
+            } => Operation::ExposePhotoSheet {
+                sheet: sheet.clone(),
+                light: *light,
+                duration_s: *duration_s,
+                wedge: *wedge,
+            },
+            Self::ImmersePhotoSheet {
+                sheet,
+                bath,
+                duration_s,
+                temperature_k,
+            } => Operation::ImmersePhotoSheet {
+                sheet: sheet.clone(),
+                bath: bath.clone(),
+                duration_s: *duration_s,
+                temperature_k: *temperature_k,
+            },
+            Self::ReadPhotoDensity { sheet, zone } => Operation::ReadPhotoDensity {
+                sheet: sheet.clone(),
+                zone: *zone,
+            },
+            Self::WeighPhotoSheet { sheet } => Operation::WeighPhotoSheet {
+                sheet: sheet.clone(),
+            },
+            Self::MakeSilverMirror {
+                plate,
+                liquid,
+                reducer,
+                duration_s,
+                temperature_k,
+            } => Operation::MakeSilverMirror {
+                plate: plate.clone(),
+                liquid: liquid.clone(),
+                reducer: *reducer,
+                duration_s: *duration_s,
+                temperature_k: *temperature_k,
+            },
+            Self::ReadMirror { plate } => Operation::ReadMirror {
+                plate: plate.clone(),
+            },
+            Self::RecoverSilverWithIron {
+                bath,
+                iron,
+                iron_kg,
+                duration_s,
+                temperature_k,
+            } => Operation::RecoverSilverWithIron {
+                bath: bath.clone(),
+                iron: iron.clone(),
+                iron_kg: *iron_kg,
+                duration_s: *duration_s,
+                temperature_k: *temperature_k,
             },
             Self::ChargeWetCopperTank {
                 tank,

@@ -89,6 +89,8 @@ pub enum ElectroCellSlot {
     CopperFire(Box<chemifacta_core::copper_fire::FireHearth>),
     /// ADV1b: the lead-acid accumulator.
     Accumulator(Box<chemifacta_core::electro::lead_acid::AccumulatorCell>),
+    /// ADV1c: a coated sheet of paper or glass, or a silver mirror plate.
+    Photo(Box<chemifacta_core::photo::PhotoSheet>),
 }
 
 impl ElectroCellSlot {
@@ -102,6 +104,7 @@ impl ElectroCellSlot {
             Self::WetCopper(c) => return c.element_mol(elements),
             Self::CopperFire(c) => return Ok(c.element_mol()),
             Self::Accumulator(c) => return c.element_mol(elements),
+            Self::Photo(c) => return c.total().element_mol(elements),
         };
         for lot in lots {
             for (k, v) in lot.element_mol(elements)? {
@@ -125,6 +128,7 @@ impl ElectroCellSlot {
             Self::WetCopper(c) => c.charge(elements),
             Self::CopperFire(_) => Ok(0.0),
             Self::Accumulator(c) => c.charge(elements),
+            Self::Photo(c) => Ok(c.total().net_charge()),
         }
     }
 
@@ -146,6 +150,7 @@ impl ElectroCellSlot {
             Self::WetCopper(c) => c.validate(elements)?,
             Self::CopperFire(c) => c.validate(elements)?,
             Self::Accumulator(c) => c.validate(elements)?,
+            Self::Photo(c) => c.lot().validate(elements)?,
         }
         Ok(())
     }
@@ -178,6 +183,10 @@ pub enum ElectroObservation {
     AccumulatorCell(chemifacta_core::electro::lead_acid::view::AccumulatorCellView),
     AccumulatorLot(chemifacta_core::electro::lead_acid::view::AccumulatorLotView),
     AccumulatorEvent(crate::lead_acid::AccumulatorEvent),
+    /// ADV1c: a sheet, a liquid of the photographic bench, or something seen working with them.
+    PhotoSheet(chemifacta_core::photo::view::SheetView),
+    PhotoLot(chemifacta_core::photo::view::LiquidView),
+    PhotoEvent(crate::photo::PhotoEvent),
 }
 
 /// Backend evaluation truth (redacted from `StepResult::player_view`).
@@ -247,6 +256,8 @@ pub enum ElectroEvaluation {
     CopperFire(Box<crate::copper_fire::CopperFireEvaluation>),
     /// ADV1b lead-acid accumulator and its analyses.
     LeadAcid(Box<crate::lead_acid::AccumulatorEvaluation>),
+    /// ADV1c photographic silver chloride, silver mirror and silver recovery.
+    Photo(Box<crate::photo::PhotoEvaluation>),
 }
 
 impl ElectroEvaluation {
@@ -265,6 +276,7 @@ impl ElectroEvaluation {
             Self::WetCopper(e) => e.atmosphere_exchange(),
             Self::CopperFire(e) => e.atmosphere_exchange(),
             Self::LeadAcid(e) => e.atmosphere_exchange(),
+            Self::Photo(e) => e.atmosphere_exchange(),
             _ => BTreeMap::new(),
         }
     }
@@ -506,6 +518,7 @@ fn remove_and_build_bank(
                 | ElectroCellSlot::Refining(_)
                 | ElectroCellSlot::WetCopper(_)
                 | ElectroCellSlot::Accumulator(_)
+                | ElectroCellSlot::Photo(_)
                 | ElectroCellSlot::CopperFire(_) => {
                     return Err(LabError::Invalid(format!(
                         "cell {id} is an electrolysis cell, not a Daniell battery cell"
@@ -886,6 +899,7 @@ impl Lab {
             | ElectroCellSlot::Refining(_)
             | ElectroCellSlot::WetCopper(_)
             | ElectroCellSlot::Accumulator(_)
+            | ElectroCellSlot::Photo(_)
             | ElectroCellSlot::CopperFire(_) => {
                 return Err(LabError::Invalid(
                     "target electrolysis container must be an electrolysis cell".into(),
@@ -990,6 +1004,7 @@ impl Lab {
             | ElectroCellSlot::Refining(_)
             | ElectroCellSlot::WetCopper(_)
             | ElectroCellSlot::Accumulator(_)
+            | ElectroCellSlot::Photo(_)
             | ElectroCellSlot::CopperFire(_) => {
                 return Err(LabError::Invalid(
                     "target electrolysis container must be an electrolysis cell".into(),
@@ -1112,6 +1127,11 @@ impl Lab {
             ElectroCellSlot::WetCopper(_) | ElectroCellSlot::CopperFire(_) => {
                 return Err(LabError::Invalid(
                     "a copper furnace or tank has no electrodes to weigh".into(),
+                ));
+            }
+            ElectroCellSlot::Photo(_) => {
+                return Err(LabError::Invalid(
+                    "a coated sheet has no electrodes to weigh; use WeighPhotoSheet".into(),
                 ));
             }
         };
@@ -1251,6 +1271,11 @@ impl Lab {
                     "a fire-refining hearth is emptied by skimming and casting".into(),
                 ));
             }
+            ElectroCellSlot::Photo(_) => {
+                return Err(LabError::Invalid(
+                    "a coated sheet is not taken apart as a cell".into(),
+                ));
+            }
             ElectroCellSlot::Accumulator(c) => {
                 // Positive plate to the anode container, negative to the cathode container,
                 // the acid to the anolyte container.
@@ -1320,31 +1345,38 @@ impl Lab {
                     chemifacta_core::electro::copper_refining::view::view_cell(c, elements)
                         .map_err(core)?,
                 ),
+                ElectroCellSlot::Photo(c) => {
+                    ElectroObservation::PhotoSheet(crate::photo::view_slot(c, elements)?)
+                }
             }
         } else if let Some(lot) = b.lots.get(target) {
-            match salt_view::view_lot(lot, elements).map_err(core)? {
-                Some(seen) => ElectroObservation::SaltLot(seen),
-                None => {
-                    if let Some(seen) =
-                        chemifacta_core::electro::lead_acid::view::view_lot(lot, elements)
-                            .map_err(core)?
-                    {
-                        ElectroObservation::AccumulatorLot(seen)
-                    } else {
-                        match chemifacta_core::electro::copper_refining::view::view_lot(
-                            lot, elements,
-                        )
-                        .map_err(core)?
+            if let Some(seen) = crate::photo::view_photo_lot(lot, elements)? {
+                ElectroObservation::PhotoLot(seen)
+            } else {
+                match salt_view::view_lot(lot, elements).map_err(core)? {
+                    Some(seen) => ElectroObservation::SaltLot(seen),
+                    None => {
+                        if let Some(seen) =
+                            chemifacta_core::electro::lead_acid::view::view_lot(lot, elements)
+                                .map_err(core)?
                         {
-                            Some(seen) => ElectroObservation::RefiningLot(seen),
-                            None => {
-                                match chemifacta_core::copper_wet::view::view_lot(lot, elements)
-                                    .map_err(core)?
-                                {
-                                    Some(seen) => ElectroObservation::WetCopperLot(seen),
-                                    None => ElectroObservation::Lot(
-                                        view_lot(lot, elements).map_err(core)?,
-                                    ),
+                            ElectroObservation::AccumulatorLot(seen)
+                        } else {
+                            match chemifacta_core::electro::copper_refining::view::view_lot(
+                                lot, elements,
+                            )
+                            .map_err(core)?
+                            {
+                                Some(seen) => ElectroObservation::RefiningLot(seen),
+                                None => {
+                                    match chemifacta_core::copper_wet::view::view_lot(lot, elements)
+                                        .map_err(core)?
+                                    {
+                                        Some(seen) => ElectroObservation::WetCopperLot(seen),
+                                        None => ElectroObservation::Lot(
+                                            view_lot(lot, elements).map_err(core)?,
+                                        ),
+                                    }
                                 }
                             }
                         }

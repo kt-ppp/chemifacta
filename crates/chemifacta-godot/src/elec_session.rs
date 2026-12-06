@@ -448,6 +448,8 @@ fn cell_kind(slot: &ElectroCellSlot) -> &'static str {
         ElectroCellSlot::CopperFire(_) => "copper-fire",
         // The ADV1b lead-acid cell is not part of this panel's bench (its panel is later).
         ElectroCellSlot::Accumulator(_) => "accumulator",
+        // The ADV1c photographic bench has no panel yet (its screens are later).
+        ElectroCellSlot::Photo(_) => "photo",
     }
 }
 
@@ -978,6 +980,10 @@ fn slice_readings(slice: &[RecordedStep], lab: &Lab) -> Value {
                             ElectroObservation::AccumulatorEvent(e) => {
                                 json!({"accumulator_event": e})
                             }
+                            // The ADV1c photographic bench is not part of this panel.
+                            ElectroObservation::PhotoSheet(c) => json!({"photo_sheet": c}),
+                            ElectroObservation::PhotoLot(l) => json!({"photo_lot": l}),
+                            ElectroObservation::PhotoEvent(e) => json!({"photo_event": e}),
                         };
                         let material = lab.state().lots.get(target).map(|l| l.material.clone());
                         seen.push(json!({"key": key, "target": target, "material": material, "view": view}));

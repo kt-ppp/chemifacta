@@ -660,7 +660,7 @@ fn every_instrument_is_in_the_table() {
     use chemifacta_lab::{
         ammonia_recovery as ammonia, chlor_alkali, coal_gas, copper_fire, copper_refining,
         copper_wet, dyeing, electro, fertilizer, glass, high_pressure, lead_acid, lime, metallurgy,
-        nitric, organic, petroleum, preheater, resin, rubber, salt_lake, soap,
+        nitric, organic, petroleum, photo, preheater, resin, rubber, salt_lake, soap,
         sulfuric_acid as acid,
     };
     let labs = [
@@ -677,6 +677,7 @@ fn every_instrument_is_in_the_table() {
         copper_fire::copper_fire_lab(1).unwrap().record(),
         dyeing::dyeing_lab(1).unwrap().record(),
         lead_acid::lead_acid_lab(1).unwrap().record(),
+        photo::photo_lab(1).unwrap().record(),
         electro::electro_lab(1).unwrap().record(),
         electro::panel_lab(1).unwrap().record(),
         fertilizer::fertilizer_lab(1).unwrap().record(),
