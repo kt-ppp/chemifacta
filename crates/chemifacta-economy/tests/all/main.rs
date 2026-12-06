@@ -32,6 +32,7 @@ mod met2a2_wet_copper;
 mod met2b31_copper_flux;
 mod met2b3_copper_smelter;
 mod met3a2_lead_works;
+mod met3b2_silver_refinery;
 mod org1f_dye_market;
 mod pet1c_acid;
 mod proc5;

@@ -66,6 +66,12 @@ fn file() -> Result<File, EconomyError> {
     Ok(f)
 }
 
+/// Coins ("銀") one kilogram of gold is worth at the mint parity (ELEC2a), read by the mint
+/// (MET3b-2) from the same datum as the slime's.
+pub(crate) fn gold_parity_per_kg() -> Result<f64, EconomyError> {
+    Ok(file()?.metals.gold_per_kg_gold)
+}
+
 impl SlimeSaleSettings {
     pub fn bundled() -> Result<Self, EconomyError> {
         let f = file()?;

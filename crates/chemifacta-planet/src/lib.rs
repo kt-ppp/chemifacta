@@ -26,6 +26,7 @@ mod petroleum_site;
 mod reagent_estimate;
 mod resin_site;
 mod rubber_site;
+mod silver_refinery_site;
 mod soap_site;
 mod world;
 
@@ -49,6 +50,7 @@ pub use nitric_site::*;
 pub use petroleum_site::*;
 pub use resin_site::*;
 pub use rubber_site::*;
+pub use silver_refinery_site::*;
 pub use soap_site::*;
 pub use world::*;
 

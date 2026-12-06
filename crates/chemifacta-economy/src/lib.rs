@@ -33,7 +33,9 @@ pub use chemical_market::{
 mod copper_market;
 mod copper_trade;
 mod precious_metals;
+mod silver_trade;
 pub use precious_metals::silver_parity_per_kg;
+pub use silver_trade::{COMPONENT as SILVER_BULLION_SALE, MintSettings};
 mod iron_market;
 pub use copper_market::{COMPONENT as CEMENT_COPPER_SALE, CopperSaleSettings};
 pub use copper_trade::{
@@ -591,6 +593,17 @@ enum Command {
         gold_kg: f64,
         transport_days: u64,
         settings: copper_trade::BlisterSaleSettings,
+    },
+    /// MET3b-2: sell silver bullion (and the gold of a doré) to a region's mint at the parity
+    /// (`silver_kg` and `gold_kg` are the metals the lot holds; `kg` is the whole lot).
+    /// Appended after the older variants.
+    SellSilverBullion {
+        region: u32,
+        kg: f64,
+        silver_kg: f64,
+        gold_kg: f64,
+        transport_days: u64,
+        settings: silver_trade::MintSettings,
     },
     /// MET1d-2: sell pig iron by weight at a region's city market.
     SellPigIron {
@@ -1570,6 +1583,69 @@ impl Economy {
         }
     }
 
+    /// MET3b-2: kilograms of silver the region's mint still takes today.
+    pub fn mint_room_kg(&self, region: u32) -> Result<f64, EconomyError> {
+        silver_trade::room_kg(&self.data, &MintSettings::bundled()?, region)
+    }
+
+    /// MET3b-2: the price the mint pays for a lot of `kg` holding `silver_kg` of silver and
+    /// `gold_kg` of gold today.
+    pub fn silver_bullion_quote_in(
+        &self,
+        region: u32,
+        kg: f64,
+        silver_kg: f64,
+        gold_kg: f64,
+    ) -> Result<MarketQuote, EconomyError> {
+        let settings = MintSettings::bundled()?;
+        let (base_price_per_kg, coefficient) =
+            silver_trade::quote(&self.data, &settings, region, kg, silver_kg, gold_kg)?;
+        let value = base_price_per_kg * kg * coefficient;
+        require(
+            value.is_finite() && value >= 0.0 && value < MAX_MONEY as f64,
+            "invalid market valuation",
+        )?;
+        let exact = |value: f64| InspectionValue {
+            value,
+            resolution: 0.0,
+            standard_uncertainty: 0.0,
+            maximum_error: 0.0,
+        };
+        Ok(MarketQuote {
+            component: silver_trade::COMPONENT.into(),
+            mass_kg: exact(kg),
+            purity: exact(1.0),
+            quality_coefficient: 1.0,
+            base_price_per_kg,
+            demand_price_coefficient: coefficient,
+            amount: value.floor() as u64,
+            transport_days: 0,
+        })
+    }
+
+    /// MET3b-2: sell silver bullion to a region's mint; paid on arrival.
+    pub fn sell_silver_bullion_in(
+        &mut self,
+        region: u32,
+        kg: f64,
+        silver_kg: f64,
+        gold_kg: f64,
+        transport_days: u64,
+    ) -> Result<MarketSaleReport, EconomyError> {
+        let settings = MintSettings::bundled()?;
+        match self.commit(Command::SellSilverBullion {
+            region,
+            kg,
+            silver_kg,
+            gold_kg,
+            transport_days,
+            settings,
+        })? {
+            ResultData::Sale(v) => Ok(v),
+            _ => unreachable!(),
+        }
+    }
+
     /// MET2b-3: kilograms of blister copper the merchant still takes today.
     pub fn blister_copper_room_kg(&self) -> Result<f64, EconomyError> {
         Ok(copper_trade::blister_room_kg(
@@ -2532,6 +2608,40 @@ fn apply(data: &mut SaveData, command: &Command) -> Result<ResultData, EconomyEr
             copper_trade::record_blister_sale(data, *kg)?;
             settle_sale(data, quote, LedgerCategory::Sale)
         }
+        Command::SellSilverBullion {
+            region,
+            kg,
+            silver_kg,
+            gold_kg,
+            transport_days,
+            settings,
+        } => {
+            let (base_price_per_kg, coefficient) =
+                silver_trade::quote(data, settings, *region, *kg, *silver_kg, *gold_kg)?;
+            let value = base_price_per_kg * kg * coefficient;
+            require(
+                value.is_finite() && value >= 0.0 && value < MAX_MONEY as f64,
+                "invalid market valuation",
+            )?;
+            let exact = |value: f64| InspectionValue {
+                value,
+                resolution: 0.0,
+                standard_uncertainty: 0.0,
+                maximum_error: 0.0,
+            };
+            let quote = MarketQuote {
+                component: silver_trade::COMPONENT.into(),
+                mass_kg: exact(*kg),
+                purity: exact(1.0),
+                quality_coefficient: 1.0,
+                base_price_per_kg,
+                demand_price_coefficient: coefficient,
+                amount: value.floor() as u64,
+                transport_days: *transport_days,
+            };
+            silver_trade::record_sale(data, *region, *silver_kg)?;
+            settle_sale(data, quote, LedgerCategory::Sale)
+        }
         Command::SellPigIron {
             region,
             kg,
@@ -3472,7 +3582,8 @@ fn ware_quote(
         | Ware::Cellophane
         | Ware::RefinedCopper
         | Ware::Bluestone
-        | Ware::Lead => {
+        | Ware::Lead
+        | Ware::Litharge => {
             require(grades.is_empty(), "this ware has no grades")?;
             (kg, 1.0)
         }

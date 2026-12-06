@@ -190,6 +190,9 @@ pub(crate) struct MarketState {
     /// MET3a-2: lead bullion.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) lead: Option<crate::ceramics_market::WareMarkets>,
+    /// MET3b-2: litharge.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) litharge: Option<crate::ceramics_market::WareMarkets>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) fertilizer: Option<crate::fertilizer_market::FertilizerMarkets>,
     /// ECON2b-1: the merchant's sulfuric acid and ammonia in model A, both
@@ -208,6 +211,9 @@ pub(crate) struct MarketState {
     /// MET2b-3: the blister copper sold today.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) blister_copper: Option<crate::copper_trade::SlimeSales>,
+    /// MET3b-2: the silver each region's mint took today.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) mint: Option<crate::silver_trade::MintSales>,
 }
 
 impl MarketState {
@@ -256,6 +262,7 @@ impl MarketState {
             refined_copper: None,
             bluestone: None,
             lead: None,
+            litharge: None,
             milk_supply: None,
             fertilizer: settings.fertilizer.as_ref().map(|f| {
                 crate::fertilizer_market::new_home(settings.default_population, f)
@@ -266,6 +273,7 @@ impl MarketState {
             cement_copper: None,
             anode_slime: None,
             blister_copper: None,
+            mint: None,
         }
     }
 }

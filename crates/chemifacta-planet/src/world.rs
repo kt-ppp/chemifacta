@@ -2967,8 +2967,99 @@ impl World {
                 chemifacta_economy::Ware::Lead => {
                     industry.take_item_for_sale(item, WorksRefusal::NoLeadBullion)?;
                 }
+                // MET3b-2: litharge by weight.
+                chemifacta_economy::Ware::Litharge => {
+                    industry.take_item_for_sale(item, WorksRefusal::NoLitharge)?;
+                }
             }
             Ok(sale)
+        })
+    }
+    /// MET3b-2: sell the region's poor lead (the silver refinery's crystals) at its city as lead
+    /// (by weight; the silver left in it is not paid for).
+    pub fn sell_poor_lead(
+        &mut self,
+        number: RegionNumber,
+    ) -> Result<chemifacta_economy::MarketSaleReport> {
+        self.sell_ware_item(
+            number,
+            chemifacta_economy::Ware::Lead,
+            chemifacta_economy::regional::works::POOR_LEAD,
+        )
+    }
+    /// MET3b-2: sell the region's litharge at its city (by weight).
+    pub fn sell_litharge(
+        &mut self,
+        number: RegionNumber,
+    ) -> Result<chemifacta_economy::MarketSaleReport> {
+        self.sell_ware(number, chemifacta_economy::Ware::Litharge)
+    }
+    /// MET3b-2: the silver of region `number`'s warehouse silver bullion the mint takes today,
+    /// and the lot's silver and gold: (kg of the lot to sell, silver kg, gold kg).
+    fn silver_bullion_lot(&self, number: RegionNumber, kg: f64) -> Result<(f64, f64, f64)> {
+        let state = self.region(number)?;
+        let (held, silver, gold) = state.industry.silver_bullion_held()?;
+        if held <= 0.0 {
+            return Err(works_refusal(WorksRefusal::NoSilverBullion));
+        }
+        let room = self.economy.mint_room_kg(number)?;
+        // The cap is on the silver of the day; the lot sold is in proportion.
+        let by_cap = if silver > 0.0 {
+            held * room / silver
+        } else {
+            held
+        };
+        let sell = kg.min(held).min(by_cap);
+        let share = sell / held;
+        Ok((sell, silver * share, gold * share))
+    }
+    /// MET3b-2: quote selling up to `kg` of region `number`'s silver bullion to the mint.
+    pub fn quote_silver_bullion(
+        &self,
+        number: RegionNumber,
+        kg: f64,
+    ) -> Result<chemifacta_economy::MarketQuote> {
+        let (sell, silver, gold) = self.silver_bullion_lot(number, kg)?;
+        Ok(self
+            .economy
+            .silver_bullion_quote_in(number, sell, silver, gold)?)
+    }
+    /// MET3b-2: sell up to `kg` of region `number`'s silver bullion (and the gold of a doré) to the
+    /// mint at the parity, up to the mint's daily cap; the rest stays in the warehouse. The
+    /// freight is charged on the share sold.
+    pub fn sell_silver_bullion(
+        &mut self,
+        number: RegionNumber,
+        kg: f64,
+    ) -> Result<chemifacta_economy::MarketSaleReport> {
+        let (sell, silver, gold) = self.silver_bullion_lot(number, kg)?;
+        self.with_region(number, |region, industry, economy| {
+            let item = chemifacta_economy::regional::works::SILVER_BULLION;
+            let (held, _, _) = industry.silver_bullion_held()?;
+            let freight_all = industry.item_sale_freight(region, item)?;
+            let freight = (freight_all as f64 * sell / held).round() as u64;
+            let sale = economy.sell_silver_bullion_in(number, sell, silver, gold, 0)?;
+            if freight > 0 {
+                economy.expense_in(
+                    LedgerCategory::Transport,
+                    freight,
+                    saved::LEDGER_TRANSPORT,
+                    ledger_region(number),
+                )?;
+            }
+            industry.take_silver_bullion_for_sale(sell)?;
+            Ok(sale)
+        })
+    }
+    /// MET3b-2: change a silver refinery's settings (from the next day).
+    pub fn set_silver_refinery(
+        &mut self,
+        number: RegionNumber,
+        works: u64,
+        state: chemifacta_economy::regional::works::SilverRefineryState,
+    ) -> Result<()> {
+        self.with_region(number, |_, industry, _| {
+            Ok(industry.set_silver_refinery(works, state)?)
         })
     }
     /// MET1d-2: a blast furnace's fuel, limestone and blast temperature
@@ -4090,6 +4181,7 @@ fn ware_item(ware: chemifacta_economy::Ware) -> &'static str {
         chemifacta_economy::Ware::RefinedCopper => works::REFINED_COPPER,
         chemifacta_economy::Ware::Bluestone => works::BLUESTONE,
         chemifacta_economy::Ware::Lead => works::LEAD_BULLION,
+        chemifacta_economy::Ware::Litharge => works::LITHARGE,
     }
 }
 
@@ -4195,6 +4287,10 @@ fn ware_goods(
         // paid for (MET3b).
         chemifacta_economy::Ware::Lead => (
             held(industry, item, WorksRefusal::NoLeadBullion)?,
+            Default::default(),
+        ),
+        chemifacta_economy::Ware::Litharge => (
+            held(industry, item, WorksRefusal::NoLitharge)?,
             Default::default(),
         ),
     })
