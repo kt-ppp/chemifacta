@@ -299,7 +299,8 @@ fn atoms_of(c: &Component, symbol: &str, elements: &ElementTable) -> Result<f64>
 /// Splits a worked lot into liquid, solid and gas. Gas components go to the
 /// gas. A component of a parent element (the uranium or thorium) goes by its
 /// phase; a trace series element goes by its share to the liquid
-/// (`trace_liquid`, `default_liquid` for the elements not listed); everything
+/// (`trace_liquid`, `default_liquid` for the elements not listed; a step that
+/// gives no table moves them by phase like everything else); everything
 /// else goes by its phase (`aq` and `l` to the liquid, `s` to the solid). The
 /// nuclides follow the components.
 #[allow(clippy::too_many_arguments)]
@@ -336,7 +337,7 @@ fn route(
         }
         let series = series_in(formula, elements)?;
         let is_parent = series.iter().any(|s| parents.contains(&s.as_str()));
-        if !series.is_empty() && !is_parent {
+        if !series.is_empty() && !is_parent && !trace_liquid.is_empty() {
             let f = series
                 .first()
                 .and_then(|s| trace_liquid.get(s))

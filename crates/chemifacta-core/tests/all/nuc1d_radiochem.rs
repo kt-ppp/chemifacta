@@ -9,13 +9,13 @@ use std::collections::BTreeMap;
 
 use chemifacta_core::element::ElementTable;
 use chemifacta_core::metallurgy::lot::{Component, Lot, species_molar_mass_formula};
-use chemifacta_core::nuclear::NuclideTable;
 use chemifacta_core::nuclear::ore::{OreSeries, SERIES_ELEMENTS};
 use chemifacta_core::nuclear::radiochem::{
-    RadioSettings, Routed, coprecipitate_radium, coprecipitated_share, convert_to_chloride,
+    RadioSettings, Routed, convert_to_chloride, coprecipitate_radium, coprecipitated_share,
     crystallise_chloride, digest_monazite, dissolve_residue, leach_uranium, liquor_ph, mol_of,
     precipitate_diuranate, precipitate_rare_earths, precipitate_thorium, thorium_nitrate,
 };
+use chemifacta_core::nuclear::{NuclideInventory, NuclideTable};
 
 struct Ctx {
     t: std::sync::Arc<NuclideTable>,
@@ -32,7 +32,11 @@ fn ctx() -> Ctx {
 }
 
 fn rel(a: f64, b: f64) -> f64 {
-    if b == 0.0 { a.abs() } else { ((a - b) / b).abs() }
+    if b == 0.0 {
+        a.abs()
+    } else {
+        ((a - b) / b).abs()
+    }
 }
 
 fn chemical(formula: &str, mol: f64) -> Component {
@@ -102,31 +106,40 @@ fn assert_closed(c: &Ctx, inputs: &[&Lot], r: &Routed, what: &str) {
             before.get(e).copied().unwrap_or(0.0),
             after.get(e).copied().unwrap_or(0.0),
         );
-        assert!((a - b).abs() <= 1e-9 * scale * 1e-3 + 1e-12 * b.abs(), "{what}: {e}: {b} -> {a}");
+        assert!(
+            (a - b).abs() <= 1e-9 * scale * 1e-3 + 1e-12 * b.abs(),
+            "{what}: {e}: {b} -> {a}"
+        );
     }
 }
 
 /// Mass numbers and nuclei of the nuclides are kept; every lot's components
 /// carry the same elements as its nuclides.
 fn assert_nuclear(c: &Ctx, inputs: &[&Lot], r: &Routed, what: &str) {
-    let sum = |f: &dyn Fn(&chemifacta_core::nuclear::NuclideInventory) -> f64,
-               lots: &[&Lot]| -> f64 {
-        lots.iter().filter_map(|l| l.nuclides.as_ref()).map(f).sum()
-    };
     let outs = [&r.liquid, &r.solid, &r.gas];
-    for (name, f) in [
-        ("A", &(|i: &chemifacta_core::nuclear::NuclideInventory| i.mass_number_sum(&c.t)) as &dyn Fn(_) -> f64),
-        ("nuclei", &|i| i.nuclei_excluding_helium(&c.t)),
-        ("charge", &|i| i.charge_account(&c.t)),
-    ] {
-        let (a, b) = (sum(f, inputs), sum(f, &outs));
+    let total = |lots: &[&Lot], f: &dyn Fn(&NuclideInventory) -> f64| -> f64 {
+        lots.iter()
+            .filter_map(|l| l.nuclides.as_deref())
+            .map(f)
+            .sum()
+    };
+    let measures: [(&str, Box<dyn Fn(&NuclideInventory) -> f64 + '_>); 3] = [
+        ("A", Box::new(|i| i.mass_number_sum(&c.t))),
+        ("nuclei", Box::new(|i| i.nuclei_excluding_helium(&c.t))),
+        ("charge", Box::new(|i| i.charge_account(&c.t))),
+    ];
+    for (name, f) in &measures {
+        let (a, b) = (total(inputs, f.as_ref()), total(&outs, f.as_ref()));
         assert!(rel(b, a) < 1e-12, "{what}: {name}: {a} -> {b}");
     }
     for lot in outs {
         let Some(inv) = &lot.nuclides else { continue };
         let mol = lot.element_mol(&c.el).unwrap();
         for symbol in SERIES_ELEMENTS {
-            let (n, m) = (inv.element_mol(&c.t, symbol), mol.get(symbol).copied().unwrap_or(0.0));
+            let (n, m) = (
+                inv.element_mol(&c.t, symbol),
+                mol.get(symbol).copied().unwrap_or(0.0),
+            );
             assert!(
                 (n - m).abs() <= 1e-9 * n.max(m) + 1e-30,
                 "{what}: {}: {symbol}: nuclides {n} vs components {m}",
@@ -142,7 +155,11 @@ fn check(c: &Ctx, inputs: &[&Lot], r: &Routed, what: &str) {
 }
 
 fn element(c: &Ctx, lot: &Lot, symbol: &str) -> f64 {
-    lot.element_mol(&c.el).unwrap().get(symbol).copied().unwrap_or(0.0)
+    lot.element_mol(&c.el)
+        .unwrap()
+        .get(symbol)
+        .copied()
+        .unwrap_or(0.0)
 }
 
 #[test]
@@ -161,7 +178,8 @@ fn the_leach_dissolves_the_uranium_and_leaves_radium_lead_in_the_residue() {
     assert!(element(&c, &r.solid, "Ra") > 0.0);
     assert!(element(&c, &r.gas, "Rn") > 0.0 && element(&c, &r.solid, "Rn") == 0.0);
     // Half of the thorium of the series goes to the liquor.
-    let th = element(&c, &r.liquid, "Th") / (element(&c, &r.liquid, "Th") + element(&c, &r.solid, "Th"));
+    let th =
+        element(&c, &r.liquid, "Th") / (element(&c, &r.liquid, "Th") + element(&c, &r.solid, "Th"));
     assert!((th - 0.5).abs() < 1e-9);
     // The uranium of the nuclides is split by the same share, natural composition kept.
     let l = r.liquid.nuclides.as_ref().unwrap();
@@ -195,9 +213,21 @@ fn the_yellow_precipitate_takes_the_uranium_the_base_allows() {
     let base = 2.0 * free_acid + 3.0 * dissolved * 1.2;
     let full = precipitate_diuranate(&leach.liquid, base, &c.s, &c.t, &c.el).unwrap();
     check(&c, &[&leach.liquid], &full, "yellow");
-    assert!(rel(2.0 * mol_of(&full.solid, "Na2U2O7"), dissolved * c.s.diuranate.recovery) < 1e-12);
+    assert!(
+        rel(
+            2.0 * mol_of(&full.solid, "Na2U2O7"),
+            dissolved * c.s.diuranate.recovery
+        ) < 1e-12
+    );
     // Half the base the uranium needs: half the uranium comes out.
-    let half = precipitate_diuranate(&leach.liquid, 2.0 * free_acid + 1.5 * dissolved, &c.s, &c.t, &c.el).unwrap();
+    let half = precipitate_diuranate(
+        &leach.liquid,
+        2.0 * free_acid + 1.5 * dissolved,
+        &c.s,
+        &c.t,
+        &c.el,
+    )
+    .unwrap();
     check(&c, &[&leach.liquid], &half, "half base");
     assert!(rel(2.0 * mol_of(&half.solid, "Na2U2O7"), 0.5 * dissolved) < 1e-9);
     // Less base than the acid: no uranium comes out.
@@ -220,7 +250,15 @@ fn the_digestion_attacks_the_monazite_by_its_acid() {
     assert!(rel(mol_of(&r.liquid, "Th(SO4)2"), ext * th) < 1e-12);
     assert!(rel(mol_of(&r.liquid, "H3PO4"), ext * ree) < 1e-12);
     // Short of acid, the extent falls in proportion.
-    let short = digest_monazite(&sand, 0.5 * ext * (1.5 * ree + 2.0 * th), 30.0, &c.s, &c.t, &c.el).unwrap();
+    let short = digest_monazite(
+        &sand,
+        0.5 * ext * (1.5 * ree + 2.0 * th),
+        30.0,
+        &c.s,
+        &c.t,
+        &c.el,
+    )
+    .unwrap();
     check(&c, &[&sand], &short, "short acid");
     assert!(rel(mol_of(&short.liquid, "Th(SO4)2"), 0.5 * ext * th) < 1e-9);
     assert!(mol_of(&short.liquid, "H2SO4") < 1e-9);
@@ -263,11 +301,17 @@ fn the_ph_rises_with_the_base_and_the_thorium_comes_out_before_the_rare_earths()
         assert!(th_left <= thorium_left + 1e-12 && re_left <= rare_left + 1e-12);
         thorium_left = th_left;
         rare_left = re_left;
-        if ph > 1.8 && th_left < 0.2 * mol_of(&dig.liquid, "Th(SO4)2") && re_left > 0.5 * mol_of(&dig.liquid, "Ce2(SO4)3") {
+        if ph > 1.8
+            && th_left < 0.2 * mol_of(&dig.liquid, "Th(SO4)2")
+            && re_left > 0.5 * mol_of(&dig.liquid, "Ce2(SO4)3")
+        {
             crossed = true;
         }
     }
-    assert!(crossed, "a pH exists where the thorium is out and the rare earths stay");
+    assert!(
+        crossed,
+        "a pH exists where the thorium is out and the rare earths stay"
+    );
 }
 
 #[test]
@@ -276,18 +320,42 @@ fn thorium_phosphate_becomes_nitrate_and_the_rare_earths_oxalate() {
     let sand = monazite_sand(&c, 0.05);
     let th = mol_of(&sand, "ThSiO4");
     let ree = mol_of(&sand, "CePO4") + mol_of(&sand, "LaPO4") + mol_of(&sand, "NdPO4");
-    let dig = digest_monazite(&sand, 2.0 * (1.5 * ree + 2.0 * th), 60.0, &c.s, &c.t, &c.el).unwrap();
+    let dig =
+        digest_monazite(&sand, 2.0 * (1.5 * ree + 2.0 * th), 60.0, &c.s, &c.t, &c.el).unwrap();
     let free = mol_of(&dig.liquid, "H2SO4");
     let (p, ph) = precipitate_thorium(&dig.liquid, 1.2 * free, &c.s, &c.t, &c.el).unwrap();
     assert!((1.0..2.4).contains(&ph), "{ph}");
     check(&c, &[&dig.liquid], &p, "phosphate");
     let phosphate = mol_of(&p.solid, "Th3(PO4)4");
     assert!(phosphate > 0.0);
-    let n = thorium_nitrate(&p.solid, 20.0 * phosphate, 20.0 * phosphate, 5.0, &c.s, &c.t, &c.el).unwrap();
+    let n = thorium_nitrate(
+        &p.solid,
+        20.0 * phosphate,
+        20.0 * phosphate,
+        5.0,
+        &c.s,
+        &c.t,
+        &c.el,
+    )
+    .unwrap();
     check(&c, &[&p.solid], &n, "nitrate");
-    assert!(rel(mol_of(&n.liquid, "Th(NO3)4"), 3.0 * phosphate * c.s.thorium_nitrate.recovery) < 1e-12);
+    assert!(
+        rel(
+            mol_of(&n.liquid, "Th(NO3)4"),
+            3.0 * phosphate * c.s.thorium_nitrate.recovery
+        ) < 1e-12
+    );
     // Short of nitric acid, the nitrate is what the acid allows.
-    let short = thorium_nitrate(&p.solid, 20.0 * phosphate, 2.0 * phosphate, 5.0, &c.s, &c.t, &c.el).unwrap();
+    let short = thorium_nitrate(
+        &p.solid,
+        20.0 * phosphate,
+        2.0 * phosphate,
+        5.0,
+        &c.s,
+        &c.t,
+        &c.el,
+    )
+    .unwrap();
     assert!(rel(mol_of(&short.liquid, "Th(NO3)4"), 0.5 * phosphate) < 1e-9);
     check(&c, &[&p.solid], &short, "short nitric");
     let ox = precipitate_rare_earths(&p.liquid, 10.0 * ree, &c.s, &c.t, &c.el).unwrap();
@@ -295,7 +363,12 @@ fn thorium_phosphate_becomes_nitrate_and_the_rare_earths_oxalate() {
     assert!(mol_of(&ox.solid, "Ce2(C2O4)3") > 0.0);
     // The rare earths come out at the settings' recovery of what the filtrate held.
     let ce = mol_of(&p.liquid, "Ce2(SO4)3");
-    assert!(rel(mol_of(&ox.solid, "Ce2(C2O4)3"), ce * c.s.rare_earths.recovery) < 1e-9);
+    assert!(
+        rel(
+            mol_of(&ox.solid, "Ce2(C2O4)3"),
+            ce * c.s.rare_earths.recovery
+        ) < 1e-9
+    );
 }
 
 #[test]
@@ -326,25 +399,59 @@ fn radium_is_taken_from_the_residue_with_barium_and_enriched_in_the_crystals() {
     // The soda conversion and the acid bring the radium into solution as the chloride.
     let d = dissolve_residue(&residue, 50.0, 100.0, &c.s, &c.t, &c.el).unwrap();
     check(&c, &[&residue], &d, "dissolve");
-    assert!(rel(mol_of(&d.liquid, "RaCl2"), c.s.radium.residue_dissolve_radium * ra0) < 1e-9);
-    assert!(rel(mol_of(&d.liquid, "PbCl2") / mol_of(&d.solid, "PbO").max(1e-300), 1.0) < 1.0e3);
+    assert!(
+        rel(
+            mol_of(&d.liquid, "RaCl2"),
+            c.s.radium.residue_dissolve_radium * ra0
+        ) < 1e-9
+    );
+    let pb0 = element(&c, &residue, "Pb");
+    assert!(
+        rel(
+            mol_of(&d.liquid, "PbCl2"),
+            c.s.radium.residue_dissolve_lead * pb0
+        ) < 1e-9
+    );
     // Barium carrier and sulfate: the radium goes with the barium sulfate.
     let ba = 2.0;
     let cp = coprecipitate_radium(&d.liquid, ba, 0.9 * ba, &c.s, &c.t, &c.el).unwrap();
     check(&c, &[&d.liquid], &cp, "coprecipitation");
-    let x = 0.9;
+    // The sulfate also goes to the trace sulfates, so a little less than 0.9 of
+    // the barium comes out; the share follows the barium that did.
+    let x = mol_of(&cp.solid, "BaSO4") / (ba + mol_of(&d.liquid, "BaCl2"));
+    assert!((x - 0.9).abs() < 1e-4, "{x}");
     let share = coprecipitated_share(x, c.s.radium.doerner_hoskins);
-    assert!(rel(mol_of(&cp.solid, "RaSO4"), share * mol_of(&d.liquid, "RaCl2")) < 1e-9);
-    assert!(rel(mol_of(&cp.solid, "BaSO4"), 0.9 * ba) < 1e-9);
+    assert!(
+        rel(
+            mol_of(&cp.solid, "RaSO4"),
+            share * mol_of(&d.liquid, "RaCl2")
+        ) < 1e-9
+    );
+    let spent =
+        mol_of(&cp.solid, "BaSO4") + mol_of(&cp.solid, "RaSO4") + mol_of(&cp.solid, "PbSO4");
+    assert!(
+        spent <= 0.9 * ba * (1.0 + 1e-9),
+        "no more sulfate used than charged"
+    );
     // All the barium and more of the sulfate: the share is capped by the floor.
     let all = coprecipitate_radium(&d.liquid, ba, 5.0 * ba, &c.s, &c.t, &c.el).unwrap();
     check(&c, &[&d.liquid], &all, "all barium");
-    assert!(rel(mol_of(&all.solid, "BaSO4"), ba * (1.0 - c.s.radium.barium_floor)) < 1e-9);
+    assert!(
+        rel(
+            mol_of(&all.solid, "BaSO4"),
+            ba * (1.0 - c.s.radium.barium_floor)
+        ) < 1e-9
+    );
     // Back to the chloride, then stages of fractional crystallisation.
     let carbon = 8.0 * ba;
     let conv = convert_to_chloride(&all.solid, carbon, 4.0 * ba, 40.0, &c.t, &c.el).unwrap();
     check(&c, &[&all.solid], &conv, "conversion");
-    assert!(rel(mol_of(&conv.liquid, "BaCl2"), ba * (1.0 - c.s.radium.barium_floor)) < 1e-9);
+    assert!(
+        rel(
+            mol_of(&conv.liquid, "BaCl2"),
+            ba * (1.0 - c.s.radium.barium_floor)
+        ) < 1e-9
+    );
     assert!(mol_of(&conv.gas, "H2S") > 0.0 && mol_of(&conv.gas, "CO") > 0.0);
     let mut salt = conv.liquid;
     let ratio = |l: &Lot| mol_of(l, "RaCl2") / (mol_of(l, "BaCl2") + mol_of(l, "RaCl2"));
@@ -354,10 +461,14 @@ fn radium_is_taken_from_the_residue_with_barium_and_enriched_in_the_crystals() {
         let cr = crystallise_chloride(&salt, 0.5, 0.0, 0.0, &c.s, &c.t, &c.el).unwrap();
         check(&c, &[&salt], &cr, "crystallise");
         let r_now = ratio(&cr.solid);
-        // The crystals are richer in radium than the solution they came from.
-        let enrichment = r_now / r_prev;
-        let expected = coprecipitated_share(0.5, c.s.radium.chloride_alpha) / 0.5;
-        assert!(rel(enrichment, expected) < 1e-9, "{enrichment} vs {expected}");
+        // The crystals are richer in radium than the solution they came from,
+        // by the stage factor (1 - (1 - c)^alpha) / c to the order of Ra / Ba.
+        assert!(r_now > r_prev);
+        let f = coprecipitated_share(0.5, c.s.radium.chloride_alpha);
+        let (ba_in, ra_in) = (mol_of(&salt, "BaCl2"), mol_of(&salt, "RaCl2"));
+        let expected = ra_in * f / (ba_in * 0.5 + ra_in * f);
+        assert!(rel(r_now, expected) < 1e-9, "{r_now} vs {expected}");
+        assert!(rel(r_now / r_prev, f / 0.5) < 1e-4);
         kept *= coprecipitated_share(0.5, c.s.radium.chloride_alpha);
         // Redissolve the crystals for the next stage (the same chemicals, now aqueous).
         let mut next = cr.solid.clone();
@@ -388,7 +499,11 @@ fn steps_are_deterministic_and_refuse_bad_input_without_touching_the_lot() {
         serde_json::to_string(&b.solid).unwrap()
     );
     let before = ore.clone();
-    for (acid, oxidant, water) in [(-1.0, 1.0, 1.0), (1.0, f64::NAN, 1.0), (1.0, 1.0, f64::INFINITY)] {
+    for (acid, oxidant, water) in [
+        (-1.0, 1.0, 1.0),
+        (1.0, f64::NAN, 1.0),
+        (1.0, 1.0, f64::INFINITY),
+    ] {
         let e = leach_uranium(&ore, acid, oxidant, water, &c.s, &c.t, &c.el).unwrap_err();
         assert_eq!(e.key(), "radiochem.invalid_input");
     }
@@ -419,5 +534,7 @@ fn the_chain_decays_in_the_lots_it_makes_and_radium_grows_its_radon() {
     assert!(change.get("Rn").copied().unwrap_or(0.0) >= 0.0);
     let after = solution.nuclides.as_ref().unwrap();
     assert!(after.amount("Rn-222") > 0.0);
-    assert!(after.activity_bq(&c.t, "Rn-222").unwrap() < after.activity_bq(&c.t, "Ra-226").unwrap());
+    assert!(
+        after.activity_bq(&c.t, "Rn-222").unwrap() < after.activity_bq(&c.t, "Ra-226").unwrap()
+    );
 }
