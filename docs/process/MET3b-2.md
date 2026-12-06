@@ -202,3 +202,12 @@
 - 核：`cargo test -p chemifacta-core --test all met3b2_silver_works::`（6 件）。
 - 経済：`cargo test -p chemifacta-economy --test all met3b2_silver_refinery::`（8 件。1 日の収支と元素の監査、灰吹きの有無、泥の煮と金、litharge の還元、理由の符号、30 日の繰り返し、造幣局の平価と上限、litharge の市場）。
 - 惑星：`cargo test -p chemifacta-planet --test all met3b2_planet::`（地域 3 の焼鉱を地域 6 へ運び、乾式の銅の製錬所が `Cinder` で製錬する日までの収支・30 日・決定論、立地の比較「銀地金」）。
+
+### 12.4 確かめた結果（2026-12-06）
+- 試験（触った所だけ）：core `met3b2`（6）、economy `met`（50）と lib（45）、planet `met3`（15）・`markets::`（9）、Godot アダプタ `works_views`（1）：すべて通った。
+- `cargo clippy --workspace --all-targets -- -D warnings`、`cargo fmt --all -- --check`、`python3 tools/check-ui-text.py`（PASS）、`tools/test-godot.sh --only w3`（W3 PASS / 647 checks）：通った。
+- 保存則：灰吹き（泥あり・なし）、Pattinson の連鎖、litharge の還元、泥の煮、工場の 1 日、30 日の `works_audit`・`conservation_audit`（経済の 8 件、惑星の 30 日）が平衡。
+- 平価：造幣局の買い入れは `silver_parity_per_kg()` と金の平価だけを読む（経済の `the_mint_pays_the_parity_up_to_its_daily_cap_and_litharge_has_a_market`）。
+- 惑星全体の試験（MET2b-3.2 の残り）：地域 3 の鉛室の焼鉱を地域 6 へ運び、地域 5 の川砂（地域 2・3 を経由）と地域 3 の石灰石・石炭、地域 6 の黄銅鉱を鉱山で掘って運び、地域 6 の乾式の銅の製錬所が `Cinder` で製錬する。`conservation_audit`・`works_audit` が毎日平衡、同じ操作を 2 回で同じセーブ（30 日）。注：試験が倉庫へ直接入れた品（`receive_interregion_lot`）は惑星の監査で釣り合わない（送った記録がない）ので、必ず鉱山と運搬を通す。
+- 古いセーブ：基準 `0281b80`（作業前）の一時の作業ツリーを `/dev/shm` に作り、鉛室と焼鉱のある惑星のセーブ（3 日目・23 日目）を作成。今の版で 3 日目のセーブを読み込み、保存し直して（台帳の内容のハッシュだけ置き換え）一致、20 日進めて 23 日目のセーブとバイト列が一致。一時の試験と作業ツリーは削除済み。
+- **未確認**：画面（GDScript）は変えていないので、新しい工場・品目・市場の画面表示は確かめていない。10 章の鍵をコーディネーターが決めた文言で足すとき、画面側（`works_panel.gd` の `KINDS`・`NAME_KEYS`・`ITEM_KEYS`、`location_study.gd`）の登録が要る。惑星の貨物名（`planet_view.rs`）は銀地金・litharge・貧鉛が「その他」と表示される。
