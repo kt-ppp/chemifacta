@@ -136,6 +136,10 @@ pub(crate) fn cargo_label(planet: Option<&World>, cargo: &str) -> String {
     ) {
         return crate::translation::lookup(&format!("works.item.{cargo}"));
     }
+    // MET2b-3.2: the kept pyrites cinder, by the name the warehouse already gives it.
+    if cargo == chemifacta_economy::regional::CINDER_CARGO {
+        return crate::translation::lookup("metallurgy_panel.name.cinder");
+    }
     fixed_cargo_label(cargo).to_owned()
 }
 

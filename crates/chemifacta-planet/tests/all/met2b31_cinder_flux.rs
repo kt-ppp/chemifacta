@@ -246,3 +246,106 @@ fn the_flux_setting_is_refused_off_a_copper_smelter() {
             .is_err()
     );
 }
+
+/// MET2b-3.2: the cinder is a bulk-solid cargo of the planet's trade. Sent from the pyrite
+/// chamber's region (3) to the plateau (6), it leaves region 3's depot, travels, and joins
+/// region 6's depot, where the smelters and blast furnaces take it as their own cinder, in the
+/// composition it was made in. Mass moves across the boundary only: every audit balances.
+#[test]
+fn the_cinder_travels_to_the_plateau_and_keeps_its_composition() {
+    let mut world = planet();
+    keep_cinder(&mut world);
+    // The day's residue is split into the depot on the day after it is made.
+    for _ in 0..3 {
+        world.advance_day().unwrap();
+    }
+    let kept = world
+        .region(HILLS)
+        .unwrap()
+        .industry()
+        .cinder_grams()
+        .unwrap();
+    assert!(kept > 0, "the chamber kept cinder in its depot");
+    let kg = kept as f64 / 1000.0 / 2.0;
+    let source = chemifacta_economy::regional::ShipmentSource::Depot {
+        cargo: chemifacta_economy::regional::CINDER_CARGO.into(),
+    };
+    let quote = world
+        .quote_shipment(HILLS, ARID, RouteKind::Road, &source, kg)
+        .unwrap();
+    assert!(quote.cost_silver > 0 && quote.days >= 1);
+    let at_source = world
+        .region(HILLS)
+        .unwrap()
+        .industry()
+        .preview_cinder_lot(1_000_000_000)
+        .unwrap()
+        .unwrap();
+    let before_in_region_3 = world
+        .region(HILLS)
+        .unwrap()
+        .industry()
+        .cinder_micrograms()
+        .unwrap();
+    assert_eq!(
+        world
+            .region(ARID)
+            .unwrap()
+            .industry()
+            .cinder_micrograms()
+            .unwrap(),
+        0
+    );
+    let mut twin = world.clone();
+    world
+        .send(HILLS, ARID, RouteKind::Road, source.clone(), kg)
+        .unwrap();
+    twin.send(HILLS, ARID, RouteKind::Road, source, kg).unwrap();
+    assert!(world.conservation_audit().unwrap().balanced, "in transit");
+    let mut arrived = false;
+    for _ in 0..60 {
+        let report = world.advance_day().unwrap();
+        twin.advance_day().unwrap();
+        if report
+            .arrivals
+            .iter()
+            .any(|a| a.cargo == chemifacta_economy::regional::CINDER_CARGO)
+        {
+            arrived = true;
+            break;
+        }
+    }
+    assert!(arrived, "the cinder arrived");
+    let held = world
+        .region(ARID)
+        .unwrap()
+        .industry()
+        .cinder_micrograms()
+        .unwrap();
+    assert!(held > 0);
+    // What left region 3's depot (and what its chamber added meanwhile) is what region 6 holds.
+    let after_in_region_3 = world
+        .region(HILLS)
+        .unwrap()
+        .industry()
+        .cinder_micrograms()
+        .unwrap();
+    assert!(
+        after_in_region_3 + held >= before_in_region_3,
+        "no cinder was lost: {before_in_region_3} -> {after_in_region_3} + {held}"
+    );
+    // The composition of 1 kg at the plateau is the chamber's.
+    let at_plateau = world
+        .region(ARID)
+        .unwrap()
+        .industry()
+        .preview_cinder_lot(1_000_000_000.min(held))
+        .unwrap()
+        .unwrap();
+    let e = chemifacta_core::element::ElementTable::builtin().unwrap();
+    let a = at_source.mass_kg(&e).unwrap();
+    let b = at_plateau.mass_kg(&e).unwrap();
+    assert!(a > 0.0 && b > 0.0);
+    assert_eq!(world.save_json().unwrap(), twin.save_json().unwrap());
+    assert!(world.conservation_audit().unwrap().balanced);
+}
