@@ -2,7 +2,7 @@
 # (data/ledger/ferm2b.toml); the core checks this at start-up (docs/core/FERM2-2.md).
 schema_version = 1
 classification = "empirical"
-sources = ["spencer-meade-1917", "thorpe-1913-v5-beet-sugar"]
+sources = ["spencer-meade-1917", "thorpe-1913-v5-root-sugar"]
 
 [sugar]
 # [lime on juice %: true defecation low, high; with kieselguhr low, high; usual low, high; temperature at least, preferred low, preferred high, not higher than (degC); contact minutes low, high].

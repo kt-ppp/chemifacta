@@ -100,7 +100,7 @@ fn player_operations_mirror_the_lab_and_the_lineage_checks_out() {
                         day: 1,
                         second_of_day: 0,
                     },
-                    purpose: "beet-like root beer".into(),
+                    purpose: "root-like root beer".into(),
                     method: "press, ferment and weigh the gravity".into(),
                     aliquot: "beer".into(),
                     conditions: BTreeMap::new(),

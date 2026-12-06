@@ -13,6 +13,7 @@ pub mod bed;
 pub mod data;
 pub mod sugar;
 pub mod view;
+pub mod works;
 
 use std::collections::BTreeMap;
 

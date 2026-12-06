@@ -152,7 +152,7 @@ fn complete_names_bindings_permissions_and_unchanged_models() {
                 "barrowcliff-1921",
                 // FERM2-2: sugar refining.
                 "spencer-meade-1917",
-                "thorpe-1913-v5-beet-sugar",
+                "thorpe-1913-v5-root-sugar",
             ]
             .contains(&p.source.as_str()),
             "{}",

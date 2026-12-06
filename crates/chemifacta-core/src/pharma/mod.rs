@@ -15,6 +15,7 @@
 pub mod data;
 pub mod process;
 pub mod view;
+pub mod works;
 
 use std::collections::BTreeMap;
 
