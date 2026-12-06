@@ -87,6 +87,8 @@ pub enum ElectroCellSlot {
     WetCopper(Box<chemifacta_core::copper_wet::WetTank>),
     /// MET2b: the copper fire-refining hearth.
     CopperFire(Box<chemifacta_core::copper_fire::FireHearth>),
+    /// ADV1b: the lead-acid accumulator.
+    Accumulator(Box<chemifacta_core::electro::lead_acid::AccumulatorCell>),
 }
 
 impl ElectroCellSlot {
@@ -99,6 +101,7 @@ impl ElectroCellSlot {
             Self::Refining(c) => return c.element_mol(elements),
             Self::WetCopper(c) => return c.element_mol(elements),
             Self::CopperFire(c) => return Ok(c.element_mol()),
+            Self::Accumulator(c) => return c.element_mol(elements),
         };
         for lot in lots {
             for (k, v) in lot.element_mol(elements)? {
@@ -121,6 +124,7 @@ impl ElectroCellSlot {
             Self::Refining(c) => c.charge(elements),
             Self::WetCopper(c) => c.charge(elements),
             Self::CopperFire(_) => Ok(0.0),
+            Self::Accumulator(c) => c.charge(elements),
         }
     }
 
@@ -141,6 +145,7 @@ impl ElectroCellSlot {
             Self::Refining(c) => c.validate(elements)?,
             Self::WetCopper(c) => c.validate(elements)?,
             Self::CopperFire(c) => c.validate(elements)?,
+            Self::Accumulator(c) => c.validate(elements)?,
         }
         Ok(())
     }
@@ -168,6 +173,11 @@ pub enum ElectroObservation {
     WetCopperEvent(crate::copper_wet::WetCopperEvent),
     /// MET2b: the fire-refining hearth.
     CopperFireHearth(chemifacta_core::copper_fire::HearthView),
+    /// ADV1b: the lead-acid cell, a lot of its materials, or something seen while
+    /// working with it.
+    AccumulatorCell(chemifacta_core::electro::lead_acid::view::AccumulatorCellView),
+    AccumulatorLot(chemifacta_core::electro::lead_acid::view::AccumulatorLotView),
+    AccumulatorEvent(crate::lead_acid::AccumulatorEvent),
 }
 
 /// Backend evaluation truth (redacted from `StepResult::player_view`).
@@ -235,6 +245,8 @@ pub enum ElectroEvaluation {
     WetCopper(Box<crate::copper_wet::WetCopperEvaluation>),
     /// MET2b copper fire-refining hearth and its analyses.
     CopperFire(Box<crate::copper_fire::CopperFireEvaluation>),
+    /// ADV1b lead-acid accumulator and its analyses.
+    LeadAcid(Box<crate::lead_acid::AccumulatorEvaluation>),
 }
 
 impl ElectroEvaluation {
@@ -252,6 +264,7 @@ impl ElectroEvaluation {
             Self::CopperRefining(e) => e.atmosphere_exchange(),
             Self::WetCopper(e) => e.atmosphere_exchange(),
             Self::CopperFire(e) => e.atmosphere_exchange(),
+            Self::LeadAcid(e) => e.atmosphere_exchange(),
             _ => BTreeMap::new(),
         }
     }
@@ -492,6 +505,7 @@ fn remove_and_build_bank(
                 | ElectroCellSlot::Diaphragm(_)
                 | ElectroCellSlot::Refining(_)
                 | ElectroCellSlot::WetCopper(_)
+                | ElectroCellSlot::Accumulator(_)
                 | ElectroCellSlot::CopperFire(_) => {
                     return Err(LabError::Invalid(format!(
                         "cell {id} is an electrolysis cell, not a Daniell battery cell"
@@ -871,6 +885,7 @@ impl Lab {
             | ElectroCellSlot::Diaphragm(_)
             | ElectroCellSlot::Refining(_)
             | ElectroCellSlot::WetCopper(_)
+            | ElectroCellSlot::Accumulator(_)
             | ElectroCellSlot::CopperFire(_) => {
                 return Err(LabError::Invalid(
                     "target electrolysis container must be an electrolysis cell".into(),
@@ -974,6 +989,7 @@ impl Lab {
             | ElectroCellSlot::Diaphragm(_)
             | ElectroCellSlot::Refining(_)
             | ElectroCellSlot::WetCopper(_)
+            | ElectroCellSlot::Accumulator(_)
             | ElectroCellSlot::CopperFire(_) => {
                 return Err(LabError::Invalid(
                     "target electrolysis container must be an electrolysis cell".into(),
@@ -1083,6 +1099,14 @@ impl Lab {
                 match side {
                     ElectrodeSide::Anode => anode,
                     ElectrodeSide::Cathode => cathode,
+                }
+            }
+            ElectroCellSlot::Accumulator(c) => {
+                // The positive plate is the anode side, the negative plate the cathode side.
+                let [negative, positive, _] = c.lots();
+                match side {
+                    ElectrodeSide::Anode => positive,
+                    ElectrodeSide::Cathode => negative,
                 }
             }
             ElectroCellSlot::WetCopper(_) | ElectroCellSlot::CopperFire(_) => {
@@ -1227,6 +1251,14 @@ impl Lab {
                     "a fire-refining hearth is emptied by skimming and casting".into(),
                 ));
             }
+            ElectroCellSlot::Accumulator(c) => {
+                // Positive plate to the anode container, negative to the cathode container,
+                // the acid to the anolyte container.
+                let [negative, positive, acid] = c.lots();
+                b.lots.insert(anode_out.into(), positive);
+                b.lots.insert(cathode_out.into(), negative);
+                b.lots.insert(anolyte_out.into(), acid);
+            }
             ElectroCellSlot::Refining(c) => {
                 let slime_out = catholyte_out.ok_or_else(|| {
                     LabError::Invalid(
@@ -1280,6 +1312,10 @@ impl Lab {
                 ElectroCellSlot::CopperFire(c) => ElectroObservation::CopperFireHearth(
                     chemifacta_core::copper_fire::view::view_hearth(c, elements).map_err(core)?,
                 ),
+                ElectroCellSlot::Accumulator(c) => ElectroObservation::AccumulatorCell(
+                    chemifacta_core::electro::lead_acid::view::view_cell(c, elements)
+                        .map_err(core)?,
+                ),
                 ElectroCellSlot::Refining(c) => ElectroObservation::RefiningCell(
                     chemifacta_core::electro::copper_refining::view::view_cell(c, elements)
                         .map_err(core)?,
@@ -1289,16 +1325,29 @@ impl Lab {
             match salt_view::view_lot(lot, elements).map_err(core)? {
                 Some(seen) => ElectroObservation::SaltLot(seen),
                 None => {
-                    match chemifacta_core::electro::copper_refining::view::view_lot(lot, elements)
-                        .map_err(core)?
-                    {
-                        Some(seen) => ElectroObservation::RefiningLot(seen),
-                        None => match chemifacta_core::copper_wet::view::view_lot(lot, elements)
+                    if let Some(seen) =
+                        chemifacta_core::electro::lead_acid::view::view_lot(lot, elements)
                             .map_err(core)?
+                    {
+                        ElectroObservation::AccumulatorLot(seen)
+                    } else {
+                        match chemifacta_core::electro::copper_refining::view::view_lot(
+                            lot, elements,
+                        )
+                        .map_err(core)?
                         {
-                            Some(seen) => ElectroObservation::WetCopperLot(seen),
-                            None => ElectroObservation::Lot(view_lot(lot, elements).map_err(core)?),
-                        },
+                            Some(seen) => ElectroObservation::RefiningLot(seen),
+                            None => {
+                                match chemifacta_core::copper_wet::view::view_lot(lot, elements)
+                                    .map_err(core)?
+                                {
+                                    Some(seen) => ElectroObservation::WetCopperLot(seen),
+                                    None => ElectroObservation::Lot(
+                                        view_lot(lot, elements).map_err(core)?,
+                                    ),
+                                }
+                            }
+                        }
                     }
                 }
             }

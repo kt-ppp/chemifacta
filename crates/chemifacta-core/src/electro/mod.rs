@@ -18,6 +18,7 @@ pub mod conductivity;
 pub mod copper_refining;
 pub mod ict;
 pub mod kinetics;
+pub mod lead_acid;
 pub mod lots;
 pub mod params;
 pub mod thermo;
@@ -300,7 +301,7 @@ pub struct SpeciesThermo {
     pub s_j_k: Option<f64>,
 }
 
-fn ledger_scalar(id: &str) -> Result<f64, Error> {
+pub(crate) fn ledger_scalar(id: &str) -> Result<f64, Error> {
     let ledger = crate::ledger::Ledger::builtin().map_err(|e| Error::Data(e.to_string()))?;
     ledger
         .property(id)

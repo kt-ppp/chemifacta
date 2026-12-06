@@ -218,6 +218,13 @@ pub const COPPER_REFINING: &str = "TODO(ELEC3-2) copper refining run";
 pub const COPPER_BATH_ASSAY: &str = "TODO(ELEC3-2) copper bath assay";
 pub const COPPER_SOLID_ASSAY: &str = "TODO(ELEC3-2) copper solid assay";
 
+/// ADV1b: the methods of the lead-acid bench's records. TODO(ADV1b-screens): placeholders;
+/// the stored originals are written with the screens' text.
+pub const ACCUMULATOR_CHARGE: &str = "TODO(ADV1b-screens) accumulator charge";
+pub const ACCUMULATOR_DISCHARGE: &str = "TODO(ADV1b-screens) accumulator discharge";
+pub const ACCUMULATOR_ACID_ASSAY: &str = "TODO(ADV1b-screens) accumulator acid assay";
+pub const ACCUMULATOR_HYDROMETER: &str = "TODO(ADV1b-screens) accumulator hydrometer reading";
+
 /// MET2a: the methods of the wet copper bench's records. TODO(MET2-screens):
 /// placeholders; the stored originals are written with the screens' text.
 pub const WET_COPPER_RUN: &str = "TODO(MET2-screens) wet copper tank run";
