@@ -17,7 +17,7 @@ sha256 = "4aa138ea573044a66c70c7049061597306c1fac99d819a6337e8ac5627d2595e"
 permission = "cleared"
 terms_quote = "Work of the United States Department of Agriculture (U.S. government publication, 1910; Wiley died 1930)."
 terms_url = "https://archive.org/details/manufactureofden13wile"
-scope = "Used: starch and sugar contents of grain, potato and sugar beet (pp. 25-31), malt and diastase temperatures (pp. 32-48), yeast enzyme temperatures (pp. 33, 50-52), acid saccharification (p. 22), iodine colours (p. 71), 10% glucose and maltose specific gravities."
+scope = "Used: starch and sugar contents of grain, potato and sugar root (pp. 25-31), malt and diastase temperatures (pp. 32-48), yeast enzyme temperatures (pp. 33, 50-52), acid saccharification (p. 22), iodine colours (p. 71), 10% glucose and maltose specific gravities."
 
 [[sources]]
 id = "aoac-1912-bull107"
@@ -98,7 +98,7 @@ components = []
 [[records]]
 id = "substance.sucrose"
 name = "sucrose"
-aliases = ["cane sugar", "beet sugar"]
+aliases = ["cane sugar", "root sugar"]
 kind = "molecule"
 priority = "one"
 domain = "i"
@@ -265,7 +265,7 @@ priority = "one"
 domain = "i"
 source = "project-candidates"
 [records.structure]
-description = "A sugar-rich root crop (name in the game texts): sucrose about 14 %, water about 78 %, pulp (Wiley 1910 sugar beet 10-25 %, mean 14 %) (FERM1)."
+description = "A sugar-rich root crop (name in the game texts): sucrose about 14 %, water about 78 %, pulp (Wiley 1910 sugar root 10-25 %, mean 14 %) (FERM1)."
 components = []
 
 [[records]]
@@ -403,7 +403,7 @@ evaluated = true
 legacy = false
 model = "parameters"
 values = [0.65, 0.18, 0.14, 0.10, 0.25]
-notes = "[grain starch (maize, barley >= 65 %), potato starch (mean 18 %), sugar beet sucrose mean, low, high]."
+notes = "[grain starch (maize, barley >= 65 %), potato starch (mean 18 %), sugar root sucrose mean, low, high]."
 [properties.validity]
 temperature_k = { min = 273.15, max = 423.15 }
 pressure_pa = { min = 95000.0, max = 650000.0 }

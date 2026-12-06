@@ -173,6 +173,19 @@ pub(crate) struct MarketState {
     pub(crate) acetic_acid: Option<crate::ceramics_market::WareMarkets>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) pressed_yeast: Option<crate::ceramics_market::WareMarkets>,
+    /// FERM2-3: the pharmaceutical and food markets.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) salicylic_acid: Option<crate::ceramics_market::WareMarkets>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) aspirin: Option<crate::ceramics_market::WareMarkets>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) acetanilide: Option<crate::ceramics_market::WareMarkets>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) ether: Option<crate::ceramics_market::WareMarkets>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) chloroform: Option<crate::ceramics_market::WareMarkets>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) granulated_sugar: Option<crate::ceramics_market::WareMarkets>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) crop_supply: Option<crate::crop_supply::CropSupplyMarkets>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -256,6 +269,12 @@ impl MarketState {
             ethanol: None,
             acetic_acid: None,
             pressed_yeast: None,
+            salicylic_acid: None,
+            aspirin: None,
+            acetanilide: None,
+            ether: None,
+            chloroform: None,
+            granulated_sugar: None,
             crop_supply: None,
             rayon_fiber: None,
             cellophane: None,

@@ -24,6 +24,7 @@ mod ferm1_fermentation;
 mod ferm1_works;
 mod ferm2_food;
 mod ferm2_pharma;
+mod ferm2_works;
 mod foundations;
 mod high_temperature;
 mod hp1b_ammonia;

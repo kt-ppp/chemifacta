@@ -1,0 +1,85 @@
+# FERM2-3 (docs/core/FERM2-3.md): city markets for the pharmacopoeial products
+# and the granulated sugar (ECON1b model A), captured into a save at the first
+# works that makes them. The buyers are the apothecaries (salicylic acid,
+# aspirin, acetanilide), the hospitals (ether, chloroform) and the confectioners
+# and food makers (granulated sugar). A lot that does not meet its standard is
+# not bought (the shipping inspection of the works); granulated sugar that
+# does not is sold at the raw sugar's share of the price.
+#
+# Prices: the US Tariff Commission's census of 1919 and 1920 (FERM2.md 4.1;
+# war-time prices, which swing widely) at 164.39 silver a dollar and 0.4536 kg
+# a lb: aspirin $2.27/lb = 823 silver/kg, acetanilide (pharmacopoeial)
+# $0.48/lb = 174 silver/kg [derived]. Salicylic acid's price column of the
+# census is unreadable (FERM2.md 4.1): set between the acetanilide's and the
+# aspirin's [provisional]. Ether and chloroform: no price was read
+# [provisional]. Granulated sugar: 17.5 silver/kg (FERM1.md 2.3, C00-V9P6
+# Table 9) [derived].
+#
+# Per-person demand: aspirin 7.7 g, acetanilide 4.0 g a person and year from
+# the 1919 production and an assumed population of 105 million (FERM2.md 4.1;
+# the population is not read in the source) [derived]; the others are game
+# settings [provisional]: salicylic acid 2 g, ether 1 g, chloroform 1 g (the settings floor);
+# sugar 25 kg (the census of 1900's per-capita figure was not read)
+# [provisional].
+schema_version = 1
+classification = "provisional"
+
+[salicylic_acid]
+reference_price_per_kg = 400.0
+kg_per_person_year = 0.002
+elasticity = 1.0
+[[salicylic_acid.bands]]
+name = "drug_makers_and_dyers"
+capacity_ratio = 2.0
+cost_low_ratio = 0.7
+cost_high_ratio = 1.3
+
+[aspirin]
+reference_price_per_kg = 823.0
+kg_per_person_year = 0.0077
+elasticity = 1.0
+[[aspirin.bands]]
+name = "druggists_tablet_makers"
+capacity_ratio = 2.0
+cost_low_ratio = 0.7
+cost_high_ratio = 1.3
+
+[acetanilide]
+reference_price_per_kg = 174.0
+kg_per_person_year = 0.004
+elasticity = 1.0
+[[acetanilide.bands]]
+name = "druggists_and_dye_intermediates"
+capacity_ratio = 2.0
+cost_low_ratio = 0.7
+cost_high_ratio = 1.3
+
+[ether]
+reference_price_per_kg = 60.0
+kg_per_person_year = 0.001
+elasticity = 1.0
+[[ether.bands]]
+name = "hospital_and_laboratory_suppliers"
+capacity_ratio = 2.0
+cost_low_ratio = 0.7
+cost_high_ratio = 1.3
+
+[chloroform]
+reference_price_per_kg = 120.0
+kg_per_person_year = 0.001
+elasticity = 1.0
+[[chloroform.bands]]
+name = "hospital_and_laboratory_suppliers"
+capacity_ratio = 2.0
+cost_low_ratio = 0.7
+cost_high_ratio = 1.3
+
+[granulated_sugar]
+reference_price_per_kg = 17.5
+kg_per_person_year = 25.0
+elasticity = 1.0
+[[granulated_sugar.bands]]
+name = "importing_refiners_and_confectioners"
+capacity_ratio = 2.0
+cost_low_ratio = 0.7
+cost_high_ratio = 1.3

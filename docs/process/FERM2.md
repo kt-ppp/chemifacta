@@ -309,3 +309,48 @@ FERM1 に乾燥デンプン（水分 13 %）があり、工業の精製等級の
 - **計測器（id）**：`food-balance`、`food-thermometer`、`food-refractometer`、`food-polarimeter`、`food-alkalinity-titration`、`food-reducing-sugar-test`、`food-burette`、`food-colorimeter`、`food-ash-balance`、`food-moisture-balance`、`food-char-test`、`food-calorimeter`。商人の品の容器：`food-diffusion-juice`、`food-raw-sugar`、`food-slaked-lime`、`food-bone-black`、`food-bicarbonate-crude`、`food-bicarbonate-pure`。研究パネル：`food`。
 - **読み（単位）**：Brix・旋光度・還元糖・アルカリ度（kg CaO/kg）・色・灰分・水分・強熱減量・骨炭の活性と硫化物（すべて割合）、滴定の量（m³、N 硫酸）、反応熱（J）。
 - **拒否（`food:<コード>`）**：`charge_out_of_range`、`water_out_of_range`、`temperature_out_of_range`、`bed_temperature_out_of_range`、`hours_out_of_range`、`gas_out_of_range`、`air_out_of_range`、`lime_out_of_range`、`brix_out_of_range`、`brix_not_higher`、`supersaturated`、`water_fraction_out_of_range`、`wash_out_of_range`、`cooling_order`、`insufficient_material`、`unknown_substance`、`wrong_material`、`not_clear`、`no_juice`、`no_lime`、`no_sugar`、`empty_lot`、`bad_stock`、`container`、`missing`、`instrument`、`bad`。
+
+---
+
+## 10. FERM2-3 工場・市場・事故の案（質問中。答えの前は実装しない）
+
+先例：FERM1-2（`fermentation/works.rs`・`regional/works/ferm.rs`・`ferm_site.rs`・市場 toml）、ACID2e（`IncidentKind`・防油堤・避雷針）、POLY1d-2（検査で断る出荷）。FERM2-1・2-2 の中核は 1 回の「実験台のバッチ」（上限は実験台の大きさ）で、工場は FERM1-2 と同じく**倉庫の材料⇔実験台のロットの変換と、日ごとの元素照合、同じ大きさの桶の並べ**で大きくする。
+
+### 10.1 質問
+
+- **Q1 工場の分け方**
+  - **A（推奨）：3 種**。**製薬所**（サリチル酸の炭酸化→酸析→再結晶、ナトリウム塩・メチル・アセトアニリド・アセチルサリチル酸〔無水酢酸は商人の外の品〕を方式の設定で選ぶ）、**溶剤所**（エーテル・クロロホルムの蒸留と精留。火災の対象になるのでここだけ防液堤・避雷針）、**精糖所**（清澄・飽充・濃縮・骨炭ろ過・再生・結晶・乾燥）。理由：サリチル酸系は原料・設備（圧力釜・結晶缶・乾燥）が共通、溶剤は引火性・蒸留設備と安全装置が別、糖は規模が桁違い（t/日）で別。FERM1-2 の 3 工場の粒度に揃う。
+  - B：品ごと 6 種（サリチル酸工場・アセトアニリド工場・アスピリン工場・エーテル工場・クロロホルム工場・精糖所）。設定は単純だが、中間物（サリチル酸）を工場間で倉庫に出し入れするだけの工場が増え、実装が約 2 倍になる。
+- **Q2 重曹**
+  - **A（推奨）：新しい工場を作らない**。既存のソーダ工場の重曹の窯の製品に、**食品・局方の規格の出荷検査**（FERM2-2 の `spec_check`）を足す。規格に届く重曹は食品・薬の市場で、届かない重曹は既存の工業の市場で売る（食品の市場に出せない）。
+  - B：重曹の洗い・再結晶の「仕上げ所」を作る（工場が 1 つ増える。再結晶の出典は未取得）。
+- **Q3 買い手と規格に届かない品**
+  - **A（推奨）：3 つの市場**（薬種商：サリチル酸系・アスピリン、病院：局方の品・溶剤〔エーテル・クロロホルム〕、菓子と食品：精製糖・食品の重曹）。需要 D₀ は FERM2.md §4.1 の桁（アスピリン約 7.7 g/人・年など）から起こした [暫定]、値は 1919〜20 年の米国の値 [暫定]（Q6 の答えどおり）。**規格に届かない品は医薬・食品の市場では売れず**（出荷の検査で断る＝POLY1d-2・FERM1-2 と同じ）、純度が足りる範囲で既存の工業の市場（フェノール・サリチル酸の工業級など）があるものだけそちらへ。無いもの（精製糖など）は、規格外の糖を**粗糖の値段（17.5 → 12.5 銀/kg の比）で食品市場に売る**。
+  - B：規格に届かない品も売れるが、規格との差に応じて値が下がる連続的な値引き。品質が値に連続的に効くが、出荷の検査（合否）のほうが先例と揃い、規格の判定の説明も単純。
+- **Q4 事故と安全**
+  - **A（推奨）：ACID2e の仕組みに `IncidentKind::Solvents`（溶剤所）を足す**。倉庫のエーテル（と引火性の強い溶剤）の在庫が火災の対象。エーテルは引火点が −45 ℃・爆発範囲 1.9〜36 vol%（出典は着手時に確認。未取得なら [暫定] と明示）で、蒸留の残りのエーテルの**過酸化物**は、蒸留かすに溜めると爆発の危険（「過酸化物の検査を通ったエーテルだけ蒸留」という出荷の検査で表す）。クロロホルムは**光と空気で分解して在庫の質が落ちる**（ホスゲンが生じる化学は事実だが、ゲームでは「質の劣化で規格に届かなくなり、検査で断る」までにし、中毒の事故は作らない）。精糖所は事故を作らない（出典に記載なし）。
+  - B：クロロホルムの分解でホスゲンの中毒の事故まで作る。化学兵器の性質もあり、方針（毒性を目的とする物質を扱わない）に近づくので非推奨。
+- **Q5 立地の比較**
+  - **A（推奨）：2 種**。「サリチル酸」（フェノールを自前の石炭系で作る地域と、商人から買う地域での 1 t あたりの原価）と「精製糖」（甘根を地域の農から買い精糖所で仕上げる原価。粗糖を輸入して精製のみにする場合との比較）。溶剤（エーテル）は原料がエタノール＋硫酸で FERM1-2 の蒸留所が使えるので比較に含めない。
+  - B：3 種に増やす（エーテルを加える）。
+- **Q6 今回の範囲**：工場・作物供給〔甘根〕・市場・安全・立地・惑星・セーブまで。Godot は今ある画面を壊さないよう `None` を通すだけで、画面と文言は FERM2-4。台帳の `ferm2.bicarbonate.spec` の説明の修正（値は強熱減量）は今回直す。
+
+### 10.2 後の案内
+
+答えの後に実装する。古いセーブのバイト一致、30 日の監査、決定論、触った試験、clippy、fmt、`check-ui-text.py`、Godot の w3 を確かめ、文言の鍵の一覧を本書 §11 に追記する。
+
+---
+
+## 11. FERM2-3 の実装と、文言の鍵（利用者に見える文は全て TODO。FERM2-4 で書く）
+
+実装と数値の根拠は `docs/core/FERM2-3.md`。上流のクレートは日本語を持たず、次の鍵を返す。画面の文言は **TODO**（Claude が書く）。
+
+- **工場の種類**（`WorksKind` の鍵）：`pharma_works`（製薬所）、`solvent_works`（溶剤所）、`sugar_refinery`（精糖所）。
+- **倉庫の品**：`salicylic_acid`、`aspirin`、`acetanilide`、`ether`、`chloroform`、`granulated_sugar`、`bone_char`。
+- **市場の品（`Ware`）**：`salicylic_acid`、`aspirin`、`acetanilide`、`ether`、`chloroform`、`granulated_sugar`。買い手の区分（市場 toml の `bands.name`）：`drug_makers_and_dyers`、`druggists_tablet_makers`、`druggists_and_dye_intermediates`、`hospital_and_laboratory_suppliers`、`importing_refiners_and_confectioners`。
+- **止まる理由（`WorksReason`）**：`no_phenol`（既存）、`no_salicylic_acid`、`no_acetic_acid_feed`、`no_spirit`（既存。溶剤所）、`no_sugar_syrup`（既存。精糖所）。
+- **足りない物（`FermLimit`）**：`phenol`、`salicylic_acid`、`acetic_acid`。
+- **出荷の断り（`WorksRefusal`）**：`no_salicylic_acid_stock`、`no_aspirin`、`no_acetanilide`、`no_ether`、`no_chloroform`、`no_granulated_sugar`、`off_specification`（規格に届かない品。薬と溶剤は断り、精糖は粗糖の値段の比で売る）、`invalid_ferm_safeguard`（既存。溶剤所だけ防液堤・避雷針を付けられる）。
+- **事故（`IncidentKind`）**：`solvent_works`。理由・助言は既存の火災の鍵（ACID2e）をそのまま使う。
+- **立地比較の「見積もれない理由」**：`no_phenol_source`（フェノール工場がない）、`no_syrup_source`（糖液を作る前処理工場がない）、既存の `no_coal`。比較の品：`salicylic_acid`、`granulated_sugar`。
+- **規格の売りの印**：精糖の売りの `price_ratio`（1 = 規格に届く、それ以外は粗糖の比）。

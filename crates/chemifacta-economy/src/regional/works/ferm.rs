@@ -30,6 +30,7 @@ use chemifacta_core::fermentation::{
     self as fx, FermError, Tables,
     works::{self as plant, DistillBase, DistillSetting, Saccharify, VinegarSetting},
 };
+use chemifacta_core::pharma::works::{PharmaMake, SolventMake};
 
 /// The merchants' chalk (code of the day's record).
 pub const CHALK: &str = "chalk";
@@ -62,6 +63,10 @@ struct RawFile {
     alcohol_distillery: RawPlant,
     vinegar_works: RawPlant,
     merchant: RawMerchant,
+    pharma_works: RawPlant,
+    solvent_works: RawPlant,
+    sugar_refinery: RawPlant,
+    ferm2_merchant: BTreeMap<String, f64>,
 }
 
 /// A fermentation works' size, crew and construction, and its cooling water a
@@ -94,6 +99,12 @@ pub struct FermWorksSettings {
     pub alcohol_distillery: FermPlant,
     pub vinegar_works: FermPlant,
     pub chalk_silver_per_kg: f64,
+    /// FERM2-3: the pharmaceutical works, the solvent works, the sugar
+    /// refinery, and the merchants' chemicals' prices, silver a kg.
+    pub pharma_works: FermPlant,
+    pub solvent_works: FermPlant,
+    pub sugar_refinery: FermPlant,
+    pub ferm2_merchant: BTreeMap<String, f64>,
 }
 
 impl FermWorksSettings {
@@ -109,14 +120,22 @@ impl FermWorksSettings {
                 alcohol_distillery: raw.alcohol_distillery.into(),
                 vinegar_works: raw.vinegar_works.into(),
                 chalk_silver_per_kg: raw.merchant.chalk_silver_per_kg,
+                pharma_works: raw.pharma_works.into(),
+                solvent_works: raw.solvent_works.into(),
+                sugar_refinery: raw.sugar_refinery.into(),
+                ferm2_merchant: raw.ferm2_merchant,
             };
             let positive = |x: f64| x.is_finite() && x > 0.0;
             if raw.schema_version != 1
                 || raw.classification != "provisional"
-                || !WorksKind::FERM.iter().all(|k| {
-                    s.plant(*k)
-                        .is_some_and(|p| p.size.valid() && positive(p.water_kg_per_kg))
-                })
+                || !s.ferm2_merchant.values().all(|p| positive(*p))
+                || !WorksKind::FERM
+                    .iter()
+                    .chain(WorksKind::FERM2.iter())
+                    .all(|k| {
+                        s.plant(*k)
+                            .is_some_and(|p| p.size.valid() && positive(p.water_kg_per_kg))
+                    })
                 || !positive(s.chalk_silver_per_kg)
             {
                 return Err("invalid fermentation works settings".into());
@@ -132,8 +151,24 @@ impl FermWorksSettings {
             WorksKind::StarchSugarWorks => &self.starch_sugar_works,
             WorksKind::AlcoholDistillery => &self.alcohol_distillery,
             WorksKind::VinegarWorks => &self.vinegar_works,
+            WorksKind::PharmaWorks => &self.pharma_works,
+            WorksKind::SolventWorks => &self.solvent_works,
+            WorksKind::SugarRefinery => &self.sugar_refinery,
             _ => return None,
         })
+    }
+
+    /// FERM2-3: a merchant's chemical, silver a kg.
+    pub fn ferm2_price(&self, code: &str) -> Result<f64> {
+        if code == "sulfuric_acid" {
+            return Ok(ResinWorksSettings::bundled()?
+                .merchant
+                .sulfuric_acid_silver_per_kg);
+        }
+        self.ferm2_merchant
+            .get(code)
+            .copied()
+            .ok_or_else(|| error(format!("no price for the merchant's {code}")))
     }
 
     fn price(&self, reagent: &str) -> Result<f64> {
@@ -158,10 +193,16 @@ impl WorksKind {
     pub fn is_ferm(self) -> bool {
         Self::FERM.contains(&self)
     }
+    /// FERM2-3: the pharmaceutical works, the solvent works and the sugar
+    /// refinery (they share `FermState` and `FermRecord`).
+    pub const FERM2: [Self; 3] = [Self::PharmaWorks, Self::SolventWorks, Self::SugarRefinery];
+    pub fn is_ferm2(self) -> bool {
+        Self::FERM2.contains(&self)
+    }
 }
 
 /// The chemistry tables of the fermentation chain, read once.
-fn tables() -> Result<&'static Tables> {
+pub(super) fn tables() -> Result<&'static Tables> {
     static T: OnceLock<std::result::Result<Tables, String>> = OnceLock::new();
     T.get_or_init(|| Tables::builtin().map_err(|e| e.to_string()))
         .as_ref()
@@ -230,6 +271,14 @@ pub struct FermState {
     pub bund: bool,
     #[serde(default, skip_serializing_if = "is_false")]
     pub lightning_conductor: bool,
+    /// FERM2-3: the pharmaceutical works' make, the solvent works' make, and
+    /// the sugar refinery (no setting).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pharma: Option<PharmaMake>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub solvent: Option<SolventMake>,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub refinery: bool,
 }
 
 fn is_false(b: &bool) -> bool {
@@ -237,6 +286,29 @@ fn is_false(b: &bool) -> bool {
 }
 
 impl FermState {
+    /// FERM2-3 「製薬所」「溶剤所」「精糖所」.
+    pub fn pharma(make: PharmaMake) -> Self {
+        Self {
+            pharma: Some(make),
+            ..Self::pre(PreMethod::Malting).without_pre()
+        }
+    }
+    pub fn solvent(make: SolventMake) -> Self {
+        Self {
+            solvent: Some(make),
+            ..Self::pre(PreMethod::Malting).without_pre()
+        }
+    }
+    pub fn refinery() -> Self {
+        Self {
+            refinery: true,
+            ..Self::pre(PreMethod::Malting).without_pre()
+        }
+    }
+    fn without_pre(mut self) -> Self {
+        self.pre = None;
+        self
+    }
     pub fn pre(method: PreMethod) -> Self {
         Self {
             pre: Some(method),
@@ -244,6 +316,9 @@ impl FermState {
             vinegar: None,
             bund: false,
             lightning_conductor: false,
+            pharma: None,
+            solvent: None,
+            refinery: false,
         }
     }
     pub fn distillery(setting: DistillSetting) -> Self {
@@ -253,6 +328,9 @@ impl FermState {
             vinegar: None,
             bund: false,
             lightning_conductor: false,
+            pharma: None,
+            solvent: None,
+            refinery: false,
         }
     }
     pub fn vinegar(setting: VinegarSetting) -> Self {
@@ -262,6 +340,9 @@ impl FermState {
             vinegar: Some(setting),
             bund: false,
             lightning_conductor: false,
+            pharma: None,
+            solvent: None,
+            refinery: false,
         }
     }
 }
@@ -274,6 +355,24 @@ pub(super) fn checked_ferm(kind: WorksKind, grams_per_day: u64, state: &FermStat
         .ok_or_else(|| refusal(WorksRefusal::InvalidFermWorks))?;
     if !plant.size.in_range(grams_per_day) {
         return Err(refusal(WorksRefusal::InvalidFermRate));
+    }
+    if kind.is_ferm2() {
+        let none = state.pre.is_none() && state.distill.is_none() && state.vinegar.is_none();
+        let fits = none
+            && match kind {
+                WorksKind::PharmaWorks => {
+                    state.pharma.is_some() && state.solvent.is_none() && !state.refinery
+                }
+                WorksKind::SolventWorks => {
+                    state.solvent.is_some() && state.pharma.is_none() && !state.refinery
+                }
+                _ => state.refinery && state.pharma.is_none() && state.solvent.is_none(),
+            };
+        // The safeguards are the solvent works' (ACID2e).
+        if !fits || (kind != WorksKind::SolventWorks && (state.bund || state.lightning_conductor)) {
+            return Err(refusal(WorksRefusal::InvalidFermWorks));
+        }
+        return Ok(());
     }
     let fits = match kind {
         WorksKind::StarchSugarWorks => {
@@ -307,6 +406,10 @@ pub enum FermLimit {
     DriedStarch,
     SugarSyrup,
     Spirit,
+    /// FERM2-3: no phenol, salicylic acid or acetic acid for the pharmaceutical works.
+    Phenol,
+    SalicylicAcid,
+    AceticAcid,
     /// The spirit holds wood spirit (methanol).
     MethanolInSpirit,
     Fuel,
@@ -329,6 +432,9 @@ impl FermLimit {
             Self::DriedStarch => "dried_starch",
             Self::SugarSyrup => "sugar_syrup",
             Self::Spirit => "spirit",
+            Self::Phenol => "phenol",
+            Self::SalicylicAcid => "salicylic_acid",
+            Self::AceticAcid => "acetic_acid",
             Self::MethanolInSpirit => "methanol_in_spirit",
             Self::Fuel => "fuel",
             Self::Water => "water",
@@ -337,8 +443,11 @@ impl FermLimit {
             Self::Funds => "funds",
         }
     }
-    fn reason(self) -> WorksReason {
+    pub(super) fn reason(self) -> WorksReason {
         match self {
+            Self::Phenol => WorksReason::NoPhenol,
+            Self::SalicylicAcid => WorksReason::NoSalicylicAcid,
+            Self::AceticAcid => WorksReason::NoAceticAcidFeed,
             Self::Grain => WorksReason::NoGrain,
             Self::SugarRoot => WorksReason::NoSugarRoot,
             Self::Tuber => WorksReason::NoTuber,
@@ -1146,7 +1255,10 @@ impl RegionalIndustry {
         let state = works
             .ferm
             .as_mut()
-            .filter(|f| f.distill.is_some() && !(if bund { f.bund } else { f.lightning_conductor }))
+            .filter(|f| {
+                (f.distill.is_some() || f.solvent.is_some())
+                    && !(if bund { f.bund } else { f.lightning_conductor })
+            })
             .ok_or_else(|| refusal(WorksRefusal::InvalidFermSafeguard))?;
         let cost = if bund {
             state.bund = true;
@@ -1172,7 +1284,7 @@ impl RegionalIndustry {
     }
 }
 
-fn to_region(region: &Region) -> &Region {
+pub(super) fn to_region(region: &Region) -> &Region {
     region
 }
 

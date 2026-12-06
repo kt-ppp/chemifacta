@@ -306,3 +306,50 @@ fn the_crop_order_buys_within_the_cap() {
             .is_err()
     );
 }
+
+/// FERM2-3: a solvent works holding a great stock of ether has a fire on a
+/// day the seed rolls it (the ether weighs `ETHER_FIRE_WEIGHT` times the
+/// ethanol); the day conserves, and a solvent works with no ether has none.
+#[test]
+fn a_solvent_works_with_ether_can_burn() {
+    use chemifacta_core::pharma::works::SolventMake;
+    let s0 = FermWorksSettings::bundled().unwrap();
+    let ex = chemifacta_economy::regional::works::ExplosivesSettings::bundled().unwrap();
+    let ether_kg = 25_000.0; // factor 5 at ten times the ethanol's weight
+    let probability = (ex.accidents.refinery_base_daily_probability * 5.0).min(0.95);
+    let first = works::WORKS_ID_BASE + 1;
+    let seed = (1_u64..400_000)
+        .find(|&sd| daily_uniform(sd, 1, 0x4645_524d_3102_0001, first) < probability * 0.9)
+        .expect("a seed that rolls a fire on day 1");
+    let mut s = site(seed);
+    let works_id = s.build(
+        WorksKind::SolventWorks,
+        s0.solvent_works.size.min_grams_per_day,
+        FermState::solvent(SolventMake::Ether),
+    );
+    assert_eq!(works_id, first);
+    let lot = Lot::new(
+        "material.ether",
+        "test",
+        vec![Component::Chemical {
+            record: chemifacta_core::pharma::ETHER.into(),
+            formula: "C4H10O".into(),
+            phase: "l".into(),
+            mol: ether_kg / 0.074_12,
+        }],
+    );
+    s.industry.receive_works_item(works::ETHER, &lot).unwrap();
+    let report = s
+        .industry
+        .advance_day(&mut s.region, &mut s.economy)
+        .unwrap();
+    assert_eq!(report.incidents.len(), 1, "{:?}", report.incidents);
+    let inc = &report.incidents[0];
+    assert_eq!(inc.kind, IncidentKind::SolventWorks);
+    assert_eq!(inc.facility_id, works_id);
+    assert!(inc.lost_kg > 0.0);
+    assert!(s.industry.works()[&works_id].reason == Some(WorksReason::Damaged));
+    s.audit();
+    let a = s.industry.conservation_audit(&s.region).unwrap();
+    assert!(a.balanced, "{a:?}");
+}

@@ -617,7 +617,7 @@ evaluated = true
 legacy = false
 model = "parameters"
 values = [0.99, 0.365, 0.08401]
-notes = "[NaHCO3 min (dry), loss on heating at 100 C, g NaHCO3 per mL of N sulphuric acid]."
+notes = "[NaHCO3 min (dry basis), minimum loss on ignition (the NaHCO3 to Na2CO3 change, not a loss on heating at 100 C), g NaHCO3 per mL of N sulphuric acid]."
 [properties.validity]
 temperature_k = { min = 278.15, max = 523.15 }
 pressure_pa = { min = 95000.0, max = 2000000.0 }

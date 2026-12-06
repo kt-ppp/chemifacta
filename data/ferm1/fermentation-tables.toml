@@ -13,7 +13,7 @@ sources = [
 ]
 
 [crops]
-# ferm1.crop.composition: grain starch, potato starch, beet sucrose mean, low, high
+# ferm1.crop.composition: grain starch, potato starch, sugar-root sucrose mean, low, high
 starch_and_sucrose_fraction = [0.65, 0.18, 0.14, 0.10, 0.25]
 # ferm1.crop.grain_moisture
 grain_moisture_fraction = [0.12, 0.15]

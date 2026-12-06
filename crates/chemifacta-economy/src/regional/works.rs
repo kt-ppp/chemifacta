@@ -97,6 +97,7 @@ pub use refining::{
     ShaleRetortRecord, ShaleRetortState, crude_item, crude_item_parts,
 };
 mod ferm;
+mod ferm2;
 mod resin;
 mod resin_own;
 pub use ferm::{
@@ -296,7 +297,16 @@ pub const REFINED_COPPER: &str = "refined_copper";
 pub const ANODE_SLIME: &str = "anode_slime";
 pub const BLUESTONE: &str = "bluestone";
 pub const NICKEL_VITRIOL: &str = "nickel_vitriol";
-pub const ITEMS: [&str; 87] = [
+/// FERM2-3: what the pharmaceutical, solvent and sugar works make, and the
+/// bone-black the refinery keeps in the warehouse.
+pub const SALICYLIC_ACID: &str = "salicylic_acid";
+pub const ASPIRIN: &str = "aspirin";
+pub const ACETANILIDE: &str = "acetanilide";
+pub const ETHER: &str = "ether";
+pub const CHLOROFORM: &str = "chloroform";
+pub const GRANULATED_SUGAR: &str = "granulated_sugar";
+pub const BONE_CHAR: &str = "bone_char";
+pub const ITEMS: [&str; 94] = [
     WOOD,
     WOOD_BROADLEAF,
     WOOD_CONIFER,
@@ -367,6 +377,13 @@ pub const ITEMS: [&str; 87] = [
     SUGAR_SYRUP,
     ETHANOL,
     PRESSED_YEAST,
+    SALICYLIC_ACID,
+    ASPIRIN,
+    ACETANILIDE,
+    ETHER,
+    CHLOROFORM,
+    GRANULATED_SUGAR,
+    BONE_CHAR,
     UNBLEACHED_PULP,
     DISSOLVING_PULP,
     CARBON_DISULFIDE,
@@ -734,6 +751,9 @@ impl WorksSettings {
             | WorksKind::StarchSugarWorks
             | WorksKind::AlcoholDistillery
             | WorksKind::VinegarWorks
+            | WorksKind::PharmaWorks
+            | WorksKind::SolventWorks
+            | WorksKind::SugarRefinery
             | WorksKind::PowderMagazine
             | WorksKind::PulpMill
             | WorksKind::CarbonDisulfideWorks
@@ -911,6 +931,10 @@ pub enum WorksKind {
     StarchSugarWorks,
     AlcoholDistillery,
     VinegarWorks,
+    /// FERM2-3 「製薬所」「溶剤所」「精糖所」
+    PharmaWorks,
+    SolventWorks,
+    SugarRefinery,
     /// MET2a-2 「湿式銅工場」 (the copper oxide ore leached and cemented on
     /// the pig iron; after the acid and iron are in the warehouse each day).
     WetCopperWorks,
@@ -933,7 +957,7 @@ pub enum WorksKind {
     SilverRefinery,
 }
 impl WorksKind {
-    pub const ALL: [Self; 39] = [
+    pub const ALL: [Self; 42] = [
         Self::LoggingCamp,
         Self::CharcoalKiln,
         Self::CokeOvens,
@@ -962,6 +986,9 @@ impl WorksKind {
         Self::StarchSugarWorks,
         Self::AlcoholDistillery,
         Self::VinegarWorks,
+        Self::PharmaWorks,
+        Self::SolventWorks,
+        Self::SugarRefinery,
         Self::PulpMill,
         Self::CarbonDisulfideWorks,
         Self::ViscoseWorks,
@@ -1004,6 +1031,9 @@ impl WorksKind {
             Self::StarchSugarWorks => "starch_sugar_works",
             Self::AlcoholDistillery => "alcohol_distillery",
             Self::VinegarWorks => "vinegar_works",
+            Self::PharmaWorks => "pharma_works",
+            Self::SolventWorks => "solvent_works",
+            Self::SugarRefinery => "sugar_refinery",
             Self::PulpMill => "pulp_mill",
             Self::CarbonDisulfideWorks => "carbon_disulfide_works",
             Self::ViscoseWorks => "viscose_works",
@@ -1160,6 +1190,9 @@ pub enum WorksReason {
     NoSugarSyrup,
     NoSpirit,
     MethanolInSpirit,
+    /// FERM2-3: no salicylic acid or acetic acid for the pharmaceutical works.
+    NoSalicylicAcid,
+    NoAceticAcidFeed,
     /// POLY1d-2: no charcoal, dissolving pulp, or carbon disulfide in the warehouse.
     NoCharcoal,
     NoDissolvingPulp,
@@ -1239,6 +1272,8 @@ impl WorksReason {
             Self::NoSugarSyrup => "no_sugar_syrup",
             Self::NoSpirit => "no_spirit",
             Self::MethanolInSpirit => "methanol_in_spirit",
+            Self::NoSalicylicAcid => "no_salicylic_acid",
+            Self::NoAceticAcidFeed => "no_acetic_acid_feed",
             Self::NoCharcoal => "no_charcoal",
             Self::NoDissolvingPulp => "no_dissolving_pulp",
             Self::NoCarbonDisulfide => "no_carbon_disulfide",
@@ -2104,6 +2139,14 @@ pub enum WorksRefusal {
     NoPressedYeast,
     MethanolInSpirit,
     InvalidFermSafeguard,
+    /// FERM2-3: nothing of the product to sell; the stock does not meet the standard.
+    NoSalicylicAcidStock,
+    NoAspirin,
+    NoAcetanilide,
+    NoEther,
+    NoChloroform,
+    NoGranulatedSugar,
+    OffSpecification,
     /// ACID2e: magazine siting/capacity/safeguards, refinery safeguards, orders, repair.
     InvalidMagazine,
     MagazineTooCloseToCity,
@@ -2219,6 +2262,13 @@ impl WorksRefusal {
             Self::NoPressedYeast => "no_pressed_yeast",
             Self::MethanolInSpirit => "methanol_in_spirit",
             Self::InvalidFermSafeguard => "invalid_ferm_safeguard",
+            Self::NoSalicylicAcidStock => "no_salicylic_acid_stock",
+            Self::NoAspirin => "no_aspirin",
+            Self::NoAcetanilide => "no_acetanilide",
+            Self::NoEther => "no_ether",
+            Self::NoChloroform => "no_chloroform",
+            Self::NoGranulatedSugar => "no_granulated_sugar",
+            Self::OffSpecification => "off_specification",
             Self::InvalidMagazine => "invalid_magazine",
             Self::MagazineTooCloseToCity => "magazine_too_close_to_city",
             Self::MagazineTooCloseToFacility => "magazine_too_close_to_facility",
@@ -2349,7 +2399,7 @@ fn crew_of(settings: &WorksSettings, works: &Works) -> Result<u64> {
     if works.kind.is_resin() {
         return resin_crew(works.kind, works.grams_per_day);
     }
-    if works.kind.is_ferm() {
+    if works.kind.is_ferm() || works.kind.is_ferm2() {
         return ferm_crew(works.kind, works.grams_per_day);
     }
     if works.kind.is_cellulose() {
@@ -3422,6 +3472,20 @@ impl RegionalIndustry {
             WorksKind::WoodDistillery | WorksKind::VinegarWorks => {
                 account.ensure_ware_market(crate::Ware::AceticAcid)?;
             }
+            // FERM2-3: the pharmaceutical and food markets from the first works
+            // that makes the ware.
+            WorksKind::PharmaWorks => {
+                account.ensure_ware_market(crate::Ware::SalicylicAcid)?;
+                account.ensure_ware_market(crate::Ware::Aspirin)?;
+                account.ensure_ware_market(crate::Ware::Acetanilide)?;
+            }
+            WorksKind::SolventWorks => {
+                account.ensure_ware_market(crate::Ware::Ether)?;
+                account.ensure_ware_market(crate::Ware::Chloroform)?;
+            }
+            WorksKind::SugarRefinery => {
+                account.ensure_ware_market(crate::Ware::GranulatedSugar)?;
+            }
             WorksKind::AlcoholDistillery => {
                 account.ensure_ware_market(crate::Ware::Ethanol)?;
                 account.ensure_ware_market(crate::Ware::PressedYeast)?;
@@ -3948,6 +4012,7 @@ impl RegionalIndustry {
                 | WorksKind::PowderMagazine
         ) || works.kind.is_resin()
             || works.kind.is_ferm()
+            || works.kind.is_ferm2()
         {
             return Err(refusal(WorksRefusal::InvalidRate));
         }
@@ -4719,6 +4784,9 @@ impl RegionalIndustry {
                     WorksKind::StarchSugarWorks
                     | WorksKind::AlcoholDistillery
                     | WorksKind::VinegarWorks => self.ferm_works_ready(&works)?,
+                    WorksKind::PharmaWorks | WorksKind::SolventWorks | WorksKind::SugarRefinery => {
+                        self.ferm2_works_ready(&works)?
+                    }
                     WorksKind::PulpMill
                     | WorksKind::CarbonDisulfideWorks
                     | WorksKind::ViscoseWorks
@@ -4853,6 +4921,11 @@ impl RegionalIndustry {
                                     | WorksKind::AlcoholDistillery
                                     | WorksKind::VinegarWorks => {
                                         self.step_ferm_works(&works, next_day, emissions, at)?
+                                    }
+                                    WorksKind::PharmaWorks
+                                    | WorksKind::SolventWorks
+                                    | WorksKind::SugarRefinery => {
+                                        self.step_ferm2_works(&works, next_day, emissions, at)?
                                     }
                                     WorksKind::PulpMill
                                     | WorksKind::CarbonDisulfideWorks
@@ -5780,7 +5853,7 @@ impl RegionalIndustry {
                     && (w.kind == WorksKind::ShaleRetortWorks) == w.shale_retort.is_some()
                     && (w.kind == WorksKind::RubberWorks) == w.rubber.is_some()
                     && (w.kind == WorksKind::PowderMagazine) == w.magazine.is_some()
-                    && w.kind.is_ferm() == w.ferm.is_some()
+                    && (w.kind.is_ferm() || w.kind.is_ferm2()) == w.ferm.is_some()
                     && w.ferm
                         .as_ref()
                         .is_none_or(|f| ferm::checked_ferm(w.kind, w.grams_per_day, f).is_ok())
@@ -5912,6 +5985,7 @@ impl RegionalIndustry {
                             )
                             && !w.kind.is_resin()
                             && !w.kind.is_ferm()
+                            && !w.kind.is_ferm2()
                             && !w.kind.is_cellulose()
                             && settings
                                 .crew(w.kind, c.grams_per_day)

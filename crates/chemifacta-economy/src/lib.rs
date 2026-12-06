@@ -45,7 +45,8 @@ pub use copper_trade::{
 pub use iron_market::{COMPONENT as PIG_IRON, IncumbentBand, PigIronSettings, PigIronView};
 mod ceramics_market;
 pub use ceramics_market::{
-    AVAILABLE_CHLORINE, GLASS, GlassGrade, GlassGradeSettings, LIME, Ware, WareSettings, WareView,
+    AVAILABLE_CHLORINE, GLASS, GlassGrade, GlassGradeSettings, LIME, SUGAR_PRICE_RATIO, Ware,
+    WareSettings, WareView,
 };
 mod fertilizer_market;
 pub use fertilizer_market::{
@@ -3578,6 +3579,11 @@ fn ware_quote(
         | Ware::Ethanol
         | Ware::AceticAcid
         | Ware::PressedYeast
+        | Ware::SalicylicAcid
+        | Ware::Aspirin
+        | Ware::Acetanilide
+        | Ware::Ether
+        | Ware::Chloroform
         | Ware::RayonFiber
         | Ware::Cellophane
         | Ware::RefinedCopper
@@ -3588,6 +3594,16 @@ fn ware_quote(
             (kg, 1.0)
         }
         Ware::BleachingPowder => ceramics_market::reference_strength_kg(data, kg, grades)?,
+        // FERM2-3: sugar that does not meet the standard fetches the raw
+        // sugar's share of the price (the ratio comes with the sale).
+        Ware::GranulatedSugar => (
+            kg,
+            grades
+                .get(ceramics_market::SUGAR_PRICE_RATIO)
+                .copied()
+                .unwrap_or(1.0)
+                .clamp(0.0, 1.0),
+        ),
     };
     let (base_price_per_kg, demand_price_coefficient) =
         ceramics_market::quote(data, ware, region, market_kg)?;

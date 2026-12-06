@@ -57,6 +57,13 @@ pub const CASEIN_PLASTIC_WARE: &str = "casein_plastic";
 pub const ETHANOL_WARE: &str = "ethanol";
 pub const ACETIC_ACID_WARE: &str = "acetic_acid";
 pub const PRESSED_YEAST_WARE: &str = "pressed_yeast";
+/// FERM2-3 「サリチル酸」「アスピリン」「アセトアニリド」「エーテル」「クロロホルム」「精製糖」.
+pub const SALICYLIC_ACID_WARE: &str = "salicylic_acid";
+pub const ASPIRIN_WARE: &str = "aspirin";
+pub const ACETANILIDE_WARE: &str = "acetanilide";
+pub const ETHER_WARE: &str = "ether";
+pub const CHLOROFORM_WARE: &str = "chloroform";
+pub const GRANULATED_SUGAR_WARE: &str = "granulated_sugar";
 /// POLY1d-2 「再生セルロースの繊維」「セロハン」.
 pub const RAYON_FIBER_WARE: &str = "rayon_fiber";
 pub const CELLOPHANE_WARE: &str = "cellophane";
@@ -102,6 +109,14 @@ pub enum Ware {
     Ethanol,
     AceticAcid,
     PressedYeast,
+    /// FERM2-3: the pharmacopoeial products (by their pure content) and the
+    /// granulated sugar.
+    SalicylicAcid,
+    Aspirin,
+    Acetanilide,
+    Ether,
+    Chloroform,
+    GranulatedSugar,
     /// POLY1d-2: regenerated cellulose fiber (rayon) and cellophane film.
     RayonFiber,
     Cellophane,
@@ -116,7 +131,7 @@ pub enum Ware {
 }
 
 impl Ware {
-    pub const ALL: [Self; 22] = [
+    pub const ALL: [Self; 28] = [
         Self::Glass,
         Self::Lime,
         Self::BleachingPowder,
@@ -133,6 +148,12 @@ impl Ware {
         Self::Ethanol,
         Self::AceticAcid,
         Self::PressedYeast,
+        Self::SalicylicAcid,
+        Self::Aspirin,
+        Self::Acetanilide,
+        Self::Ether,
+        Self::Chloroform,
+        Self::GranulatedSugar,
         Self::RayonFiber,
         Self::Cellophane,
         Self::RefinedCopper,
@@ -158,6 +179,12 @@ impl Ware {
             Self::Ethanol => ETHANOL_WARE,
             Self::AceticAcid => ACETIC_ACID_WARE,
             Self::PressedYeast => PRESSED_YEAST_WARE,
+            Self::SalicylicAcid => SALICYLIC_ACID_WARE,
+            Self::Aspirin => ASPIRIN_WARE,
+            Self::Acetanilide => ACETANILIDE_WARE,
+            Self::Ether => ETHER_WARE,
+            Self::Chloroform => CHLOROFORM_WARE,
+            Self::GranulatedSugar => GRANULATED_SUGAR_WARE,
             Self::RayonFiber => RAYON_FIBER_WARE,
             Self::Cellophane => CELLOPHANE_WARE,
             Self::RefinedCopper => REFINED_COPPER_WARE,
@@ -167,6 +194,10 @@ impl Ware {
         }
     }
 }
+
+/// FERM2-3: the key of a granulated sugar sale's price ratio (1 when it meets
+/// the standard), carried where a glass sale carries its grades.
+pub const SUGAR_PRICE_RATIO: &str = "price_ratio";
 
 /// ELEC2d: the key of a bleaching powder sale's quality (its available
 /// chlorine, mass fraction), carried where a glass sale carries its grades.
@@ -390,6 +421,20 @@ struct FermFile {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct Ferm2File {
+    schema_version: u32,
+    #[allow(dead_code)]
+    classification: String,
+    salicylic_acid: WareSettings,
+    aspirin: WareSettings,
+    acetanilide: WareSettings,
+    ether: WareSettings,
+    chloroform: WareSettings,
+    granulated_sugar: WareSettings,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct CelluloseFile {
     schema_version: u32,
     #[allow(dead_code)]
@@ -516,6 +561,25 @@ impl WareSettings {
                     _ => file.pressed_yeast,
                 }
             }
+            Ware::SalicylicAcid
+            | Ware::Aspirin
+            | Ware::Acetanilide
+            | Ware::Ether
+            | Ware::Chloroform
+            | Ware::GranulatedSugar => {
+                let file: Ferm2File =
+                    toml::from_str(include_str!("../../../data/economy/ferm2-markets.toml"))
+                        .map_err(invalid)?;
+                require(file.schema_version == 1, "FERM2 market schema")?;
+                match ware {
+                    Ware::SalicylicAcid => file.salicylic_acid,
+                    Ware::Aspirin => file.aspirin,
+                    Ware::Acetanilide => file.acetanilide,
+                    Ware::Ether => file.ether,
+                    Ware::Chloroform => file.chloroform,
+                    _ => file.granulated_sugar,
+                }
+            }
             Ware::RayonFiber | Ware::Cellophane => {
                 let file: CelluloseFile =
                     toml::from_str(include_str!("../../../data/economy/cellulose-market.toml"))
@@ -578,6 +642,12 @@ impl WareSettings {
                 | Ware::Ethanol
                 | Ware::AceticAcid
                 | Ware::PressedYeast
+                | Ware::SalicylicAcid
+                | Ware::Aspirin
+                | Ware::Acetanilide
+                | Ware::Ether
+                | Ware::Chloroform
+                | Ware::GranulatedSugar
                 | Ware::RayonFiber
                 | Ware::Cellophane
                 | Ware::RefinedCopper
@@ -607,6 +677,12 @@ impl WareSettings {
                 | Ware::Ethanol
                 | Ware::AceticAcid
                 | Ware::PressedYeast
+                | Ware::SalicylicAcid
+                | Ware::Aspirin
+                | Ware::Acetanilide
+                | Ware::Ether
+                | Ware::Chloroform
+                | Ware::GranulatedSugar
                 | Ware::RayonFiber
                 | Ware::Cellophane
                 | Ware::RefinedCopper
@@ -799,6 +875,12 @@ fn slot(data: &SaveData, ware: Ware) -> Option<&WareMarkets> {
         Ware::Ethanol => m.ethanol.as_ref(),
         Ware::AceticAcid => m.acetic_acid.as_ref(),
         Ware::PressedYeast => m.pressed_yeast.as_ref(),
+        Ware::SalicylicAcid => m.salicylic_acid.as_ref(),
+        Ware::Aspirin => m.aspirin.as_ref(),
+        Ware::Acetanilide => m.acetanilide.as_ref(),
+        Ware::Ether => m.ether.as_ref(),
+        Ware::Chloroform => m.chloroform.as_ref(),
+        Ware::GranulatedSugar => m.granulated_sugar.as_ref(),
         Ware::RayonFiber => m.rayon_fiber.as_ref(),
         Ware::Cellophane => m.cellophane.as_ref(),
         Ware::RefinedCopper => m.refined_copper.as_ref(),
@@ -827,6 +909,12 @@ fn slot_mut(data: &mut SaveData, ware: Ware) -> Option<&mut WareMarkets> {
         Ware::Ethanol => m.ethanol.as_mut(),
         Ware::AceticAcid => m.acetic_acid.as_mut(),
         Ware::PressedYeast => m.pressed_yeast.as_mut(),
+        Ware::SalicylicAcid => m.salicylic_acid.as_mut(),
+        Ware::Aspirin => m.aspirin.as_mut(),
+        Ware::Acetanilide => m.acetanilide.as_mut(),
+        Ware::Ether => m.ether.as_mut(),
+        Ware::Chloroform => m.chloroform.as_mut(),
+        Ware::GranulatedSugar => m.granulated_sugar.as_mut(),
         Ware::RayonFiber => m.rayon_fiber.as_mut(),
         Ware::Cellophane => m.cellophane.as_mut(),
         Ware::RefinedCopper => m.refined_copper.as_mut(),
@@ -923,6 +1011,12 @@ pub(crate) fn adopt(
         Ware::Ethanol => state.ethanol = markets,
         Ware::AceticAcid => state.acetic_acid = markets,
         Ware::PressedYeast => state.pressed_yeast = markets,
+        Ware::SalicylicAcid => state.salicylic_acid = markets,
+        Ware::Aspirin => state.aspirin = markets,
+        Ware::Acetanilide => state.acetanilide = markets,
+        Ware::Ether => state.ether = markets,
+        Ware::Chloroform => state.chloroform = markets,
+        Ware::GranulatedSugar => state.granulated_sugar = markets,
         Ware::RayonFiber => state.rayon_fiber = markets,
         Ware::Cellophane => state.cellophane = markets,
         Ware::RefinedCopper => state.refined_copper = markets,

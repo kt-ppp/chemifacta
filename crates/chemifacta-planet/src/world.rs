@@ -3081,6 +3081,24 @@ impl World {
                 chemifacta_economy::Ware::PressedYeast => {
                     industry.take_item_for_sale(item, WorksRefusal::NoPressedYeast)?;
                 }
+                chemifacta_economy::Ware::SalicylicAcid => {
+                    industry.take_item_for_sale(item, WorksRefusal::NoSalicylicAcidStock)?;
+                }
+                chemifacta_economy::Ware::Aspirin => {
+                    industry.take_item_for_sale(item, WorksRefusal::NoAspirin)?;
+                }
+                chemifacta_economy::Ware::Acetanilide => {
+                    industry.take_item_for_sale(item, WorksRefusal::NoAcetanilide)?;
+                }
+                chemifacta_economy::Ware::Ether => {
+                    industry.take_item_for_sale(item, WorksRefusal::NoEther)?;
+                }
+                chemifacta_economy::Ware::Chloroform => {
+                    industry.take_item_for_sale(item, WorksRefusal::NoChloroform)?;
+                }
+                chemifacta_economy::Ware::GranulatedSugar => {
+                    industry.take_item_for_sale(item, WorksRefusal::NoGranulatedSugar)?;
+                }
                 chemifacta_economy::Ware::RayonFiber => {
                     industry.take_item_for_sale(item, WorksRefusal::NoRayonFiber)?;
                 }
@@ -4307,6 +4325,12 @@ fn ware_item(ware: chemifacta_economy::Ware) -> &'static str {
         chemifacta_economy::Ware::Ethanol => works::ETHANOL,
         chemifacta_economy::Ware::AceticAcid => works::ACETIC_ACID,
         chemifacta_economy::Ware::PressedYeast => works::PRESSED_YEAST,
+        chemifacta_economy::Ware::SalicylicAcid => works::SALICYLIC_ACID,
+        chemifacta_economy::Ware::Aspirin => works::ASPIRIN,
+        chemifacta_economy::Ware::Acetanilide => works::ACETANILIDE,
+        chemifacta_economy::Ware::Ether => works::ETHER,
+        chemifacta_economy::Ware::Chloroform => works::CHLOROFORM,
+        chemifacta_economy::Ware::GranulatedSugar => works::GRANULATED_SUGAR,
         chemifacta_economy::Ware::RayonFiber => works::RAYON_FIBER,
         chemifacta_economy::Ware::Cellophane => works::CELLOPHANE,
         chemifacta_economy::Ware::RefinedCopper => works::REFINED_COPPER,
@@ -4398,6 +4422,55 @@ fn ware_goods(
             held(industry, item, WorksRefusal::NoPressedYeast)?,
             Default::default(),
         ),
+        // FERM2-3: the pharmacopoeial wares are sold only when the whole stock
+        // meets the standard (the buyer's test by its true composition); the
+        // granulated sugar that does not fetches the raw sugar's share.
+        chemifacta_economy::Ware::SalicylicAcid => {
+            industry.inspect_pharma_stock(item, WorksRefusal::NoSalicylicAcidStock)?;
+            (
+                held(industry, item, WorksRefusal::NoSalicylicAcidStock)?,
+                Default::default(),
+            )
+        }
+        chemifacta_economy::Ware::Aspirin => {
+            industry.inspect_pharma_stock(item, WorksRefusal::NoAspirin)?;
+            (
+                held(industry, item, WorksRefusal::NoAspirin)?,
+                Default::default(),
+            )
+        }
+        chemifacta_economy::Ware::Acetanilide => {
+            industry.inspect_pharma_stock(item, WorksRefusal::NoAcetanilide)?;
+            (
+                held(industry, item, WorksRefusal::NoAcetanilide)?,
+                Default::default(),
+            )
+        }
+        chemifacta_economy::Ware::Ether => {
+            industry.inspect_pharma_stock(item, WorksRefusal::NoEther)?;
+            (
+                held(industry, item, WorksRefusal::NoEther)?,
+                Default::default(),
+            )
+        }
+        chemifacta_economy::Ware::Chloroform => {
+            industry.inspect_pharma_stock(item, WorksRefusal::NoChloroform)?;
+            (
+                held(industry, item, WorksRefusal::NoChloroform)?,
+                Default::default(),
+            )
+        }
+        chemifacta_economy::Ware::GranulatedSugar => {
+            let kg = held(industry, item, WorksRefusal::NoGranulatedSugar)?;
+            let ratio = industry.sugar_price_ratio()?;
+            (
+                kg,
+                std::collections::BTreeMap::from([(
+                    chemifacta_economy::SUGAR_PRICE_RATIO.to_owned(),
+                    ratio,
+                )]),
+            )
+        }
         chemifacta_economy::Ware::RayonFiber => (
             held(industry, item, WorksRefusal::NoRayonFiber)?,
             Default::default(),
