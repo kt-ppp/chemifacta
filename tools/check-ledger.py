@@ -28,7 +28,7 @@ for line in (ROOT / 'docs/core/LEDGER1a-classes.md').read_text().splitlines():
         fields = line.split('|')
         key = 'candidate.' + fields[1].lower().replace('-', '_')
         expected[key] = fields[2]
-assert len(expected) == 1778
+assert len(expected) == 1777
 assert {k: v['name'] for k, v in records.items() if k.startswith('candidate.')} == expected
 for source in sources.values():
     path = ROOT / source['revision']

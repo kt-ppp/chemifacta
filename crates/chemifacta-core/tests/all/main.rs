@@ -46,6 +46,7 @@ mod met3a_lead;
 mod met3b2_silver_works;
 mod met3b_silver;
 mod metallurgy;
+mod nuc1a_nuclear;
 mod org1b_organic;
 mod org1c_still;
 mod org1d_dyeing;

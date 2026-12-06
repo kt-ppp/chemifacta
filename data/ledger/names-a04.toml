@@ -373,15 +373,6 @@ domain = "a,b,c,d,e,f,g,h,i,j,k"
 source = "project-candidates"
 
 [[records]]
-id = "candidate.a04_042"
-name = "六フッ化ウラン"
-aliases = []
-kind = "family"
-priority = "one"
-domain = "a,b,c,d,e,f,g,h,i,j,k"
-source = "project-candidates"
-
-[[records]]
 id = "candidate.a04_043"
 name = "放射性同位体"
 aliases = []

@@ -18,7 +18,7 @@ fn complete_names_bindings_permissions_and_unchanged_models() {
         a.records()
             .filter(|r| r.id.starts_with("candidate."))
             .count(),
-        1778
+        1777
     );
     for r in a.records().filter(|r| r.id.starts_with("candidate.")) {
         assert!(!a.has_properties(&r.id));

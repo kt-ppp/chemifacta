@@ -47,3 +47,13 @@ b2fe5e8987594e9ffd1d2ca52a2f5d73eb8335243893c5d6254b5ad69269591d  assets/license
 ## M10-G: 地域の地形・地図
 
 `region_world.gd`、`region_map.gd` と `region_ground.gdshader` / `region_water.gdshader` は独自の手続き描画。地形は `chemifacta-world` が生成した架空地域の250 m格子を読み、補間と表示専用ノイズで詳細化する。都市・塩湖施設の概略模型は Godot の基本形状と MultiMesh、地図の陰影・地質色・記号もコードで作成した。外部地形・モデル・テクスチャ・CC0素材・画像生成サービスの取得、有料物の購入はない。既存OFLフォントを継続使用し、追加ライセンスはない。`docs/godot/screenshots/m10g-*.png` は実際のGodot画面の撮影。
+
+## NUC1a: 核種のデータ（NUBASE2020・AME2020）
+
+`data/nuclear/nuclides.toml` の半減期・崩壊の様式・存在度・原子質量過剰は、次の評価データから選んだ 50 核種の値で、`tools/gen-nuclides.py` が取得したファイル `nubase_4.mas20.txt`（IAEA AMDC、2026-12-06 取得）から生成した。
+
+- F. G. Kondev, M. Wang, W. J. Huang, S. Naimi, G. Audi, "The NUBASE2020 evaluation of nuclear physics properties", *Chinese Physics C* **45**, 030001 (2021), doi:10.1088/1674-1137/abddae。
+- M. Wang, W. J. Huang, F. G. Kondev, G. Audi, S. Naimi, "The AME 2020 atomic mass evaluation (II)", *Chinese Physics C* **45**, 030003 (2021)。質量過剰は NUBASE2020 のファイルに含まれる値を使った。
+- ライセンス：Creative Commons Attribution 3.0（https://creativecommons.org/licenses/by/3.0/）。作者・論文の題・雑誌・DOI の表示を保つ。変更点：核種の選択、半減期の単位を秒に換算（1 年＝365.25 日）、崩壊の枝のうち娘核が表にないもの・自発核分裂・クラスター放出・二重ベータ崩壊を `omitted_percent` に集計して除外、残った枝の分岐比を 1 に規格化。
+- 配布物のクレジットの画面にもこの出典を書く（クレジットの画面は、リリース前の利用者の判断と一緒に作る）。
+- 有料物の購入・契約はない。
