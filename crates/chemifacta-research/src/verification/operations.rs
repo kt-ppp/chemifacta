@@ -690,6 +690,30 @@ pub fn operation_facts(op: &P) -> OperationFacts {
         P::RecoverSilverWithIron { bath, iron, .. } => {
             f(Making).samples([bath]).reagents([iron]).products([bath])
         }
+        // --- the silicon bench --------------------------------------------------
+        P::RunElectricFurnace {
+            quartz,
+            carbon,
+            into,
+            ..
+        } => f(Making)
+            .samples([quartz])
+            .reagents([carbon])
+            .products([into]),
+        P::AssaySilicon {
+            sample, lye, into, ..
+        } => f(Making).samples([sample]).reagents([lye]).products([into]),
+        P::ChlorinateSilicon {
+            sample,
+            reagent,
+            into,
+            ..
+        } => f(Making)
+            .samples([sample])
+            .reagents([reagent])
+            .products([into]),
+        P::RectifyChlorosilane { feed, into, .. } => f(Making).samples([feed]).products([into]),
+        P::AnalyseChlorosilane { lot, .. } => f(PORTION).samples([lot]),
         // --- the wet copper tank ---------------------------------------------
         P::ChargeWetCopperTank {
             tank,

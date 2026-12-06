@@ -311,6 +311,9 @@ pub(super) fn record_method(panel: &str, ops: &[&Operation], details: &[String])
     if panel == "photo" {
         return photo_method(ops);
     }
+    if panel == "silicon" {
+        return silicon_method(ops);
+    }
     if panel == "copper-wet" {
         return copper_wet_method(ops);
     }
@@ -609,6 +612,20 @@ fn smelter_method(ops: &[&Operation]) -> Option<String> {
         Operation::RunSmelter { .. } => Some(saved::SMELTER_RUN.to_owned()),
         Operation::HeatSmelter { .. } => Some(saved::SMELTER_HEATING.to_owned()),
         Operation::AssaySmelterBath { .. } => Some(saved::SMELTER_BATH_ASSAY.to_owned()),
+        _ => None,
+    })
+}
+
+/// ADV1d: the stored method of a silicon-bench record: its first furnace run, assay, chlorination, rectification or
+/// analysis; `None` (the work's name) for looking only.
+fn silicon_method(ops: &[&Operation]) -> Option<String> {
+    use crate::saved;
+    ops.iter().find_map(|op| match op {
+        Operation::RunElectricFurnace { .. } => Some(saved::SILICON_FURNACE.to_owned()),
+        Operation::AssaySilicon { .. } => Some(saved::SILICON_ASSAY.to_owned()),
+        Operation::ChlorinateSilicon { .. } => Some(saved::SILICON_CHLORINATION.to_owned()),
+        Operation::RectifyChlorosilane { .. } => Some(saved::SILICON_RECTIFICATION.to_owned()),
+        Operation::AnalyseChlorosilane { .. } => Some(saved::SILICON_ANALYSIS.to_owned()),
         _ => None,
     })
 }

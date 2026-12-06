@@ -19,7 +19,11 @@ schema_version = 1
 classification = "provisional"
 
 [ethanol]
-reference_price_per_kg = 18.0
+# ECON3b: 66.63 silver/kg of ethanol [推算]: Tooke II p.412, Jamaica rum 1782-94, mean 40.99 d a proof gallon (the quotation is
+# without the duty of 5 to 8 shillings a gallon, which stands in its own column and is larger than the price itself),
+# at 2.0508 kg of ethanol a proof gallon. Rum is an aged and flavoured spirit, so for a plain spirit it is an upper bound
+# [暫定]. It was 18.0 (Wiley 1910, a price of the United States).
+reference_price_per_kg = 66.63
 kg_per_person_year = 1.0
 elasticity = 1.0
 [[ethanol.bands]]
@@ -29,7 +33,8 @@ cost_low_ratio = 0.7
 cost_high_ratio = 1.3
 
 [acetic_acid]
-reference_price_per_kg = 22.0
+# ECON3b: the ethanol's ratio of 1900-1910 kept [暫定]: 22.0 / 18.0 x 66.63 = 81.44. It was 22.0 (Munroe 1902).
+reference_price_per_kg = 81.44
 kg_per_person_year = 0.158
 elasticity = 1.0
 [[acetic_acid.bands]]

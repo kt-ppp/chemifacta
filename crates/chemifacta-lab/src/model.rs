@@ -114,6 +114,9 @@ pub enum InstrumentKind {
     SteamMeter,
     /// ADV1c: a densitometer or reflectometer on the photographic bench.
     Photometer,
+    /// ADV1d: the energy meter of the furnace, the gas burette, the chloride titrator and the head thermometer of the
+    /// silicon bench.
+    ProcessMeter,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -1942,6 +1945,58 @@ pub enum Operation {
         iron_kg: f64,
         duration_s: f64,
         temperature_k: f64,
+    },
+    /// ADV1d: run the electric furnace on a lot of quartz (or sand) and a lot of coke (or charcoal); the products go to
+    /// `{into}-metal`, `{into}-carbide`, `{into}-residue` and `{into}-fume` (those that are not empty).
+    RunElectricFurnace {
+        quartz: String,
+        quartz_kg: f64,
+        carbon: String,
+        carbon_kg: f64,
+        power_w: f64,
+        duration_s: f64,
+        operating_k: f64,
+        into: String,
+    },
+    /// ADV1d: dissolve a sample of the metal in lye; the hydrogen is measured and the residue weighed.
+    AssaySilicon {
+        sample: String,
+        sample_kg: f64,
+        lye: String,
+        lye_kg: f64,
+        duration_s: f64,
+        temperature_k: f64,
+        into: String,
+    },
+    /// ADV1d: pass hydrogen chloride or chlorine over a sample of the metal; the liquid the trap took goes to `into`, what
+    /// is left in the reactor to `{into}-residue`.
+    ChlorinateSilicon {
+        sample: String,
+        sample_kg: f64,
+        reagent: String,
+        reagent_kg: f64,
+        reactor_k: f64,
+        duration_s: f64,
+        trap_k: f64,
+        into: String,
+    },
+    /// ADV1d: rectify a chlorosilane liquid in a batch column; the cuts go to `{into}-cut1`, `{into}-cut2` … and the pot to
+    /// `{into}-pot`.
+    RectifyChlorosilane {
+        feed: String,
+        stages: usize,
+        reflux_ratio: f64,
+        heater_w: f64,
+        condenser_k: f64,
+        equilibrate_s: f64,
+        head_limits_k: Vec<f64>,
+        max_duration_s: f64,
+        into: String,
+    },
+    /// ADV1d: the chloride and the boiling point of a sample of a chlorosilane liquid.
+    AnalyseChlorosilane {
+        lot: String,
+        sample_kg: f64,
     },
     /// MET2S-1.1: the change of an electrode's mass over a refining run from
     /// the player's two weighings of it (anode: before minus after; cathode:

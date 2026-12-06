@@ -126,7 +126,7 @@ fn a_lot_decays_with_its_components_and_keeps_the_conserved_numbers() {
         "test",
         vec![chemical("RaCl2", ra_mol)],
     );
-    lot.nuclides = Some(inv);
+    lot.nuclides = Some(Box::new(inv));
     let a0 = lot.nuclides.as_ref().unwrap().mass_number_sum(&t);
     let n0 = lot.nuclides.as_ref().unwrap().nuclei_excluding_helium(&t);
     let c0 = lot.nuclides.as_ref().unwrap().charge_account(&t);
@@ -136,8 +136,8 @@ fn a_lot_decays_with_its_components_and_keeps_the_conserved_numbers() {
     let after = lot.element_mol(&el).unwrap();
     // Every element's change in the components equals the reported change.
     for symbol in before.keys().chain(after.keys()) {
-        let d = after.get(symbol).copied().unwrap_or(0.0)
-            - before.get(symbol).copied().unwrap_or(0.0);
+        let d =
+            after.get(symbol).copied().unwrap_or(0.0) - before.get(symbol).copied().unwrap_or(0.0);
         let c = change.get(symbol.as_str()).copied().unwrap_or(0.0);
         if SERIES_ELEMENTS.contains(&symbol.as_str()) {
             assert!((d - c).abs() <= 1e-12 * ra_mol, "{symbol}: {d} vs {c}");
@@ -197,7 +197,12 @@ fn a_day_at_a_time_equals_the_whole_period_and_scaling_splitting_merging_keep_nu
     for (id, v) in inv.iter() {
         assert!(rel(m.amount(id), v) < 1e-12, "{id}");
     }
-    assert!(rel(x.nuclides.as_ref().unwrap().amount("Ra-226"), 0.3 * inv.amount("Ra-226")) < 1e-12);
+    assert!(
+        rel(
+            x.nuclides.as_ref().unwrap().amount("Ra-226"),
+            0.3 * inv.amount("Ra-226")
+        ) < 1e-12
+    );
     // An old-style lot decays to itself.
     let mut plain = uranium_ore(&el);
     let change = plain.decay(&t, &day, &el).unwrap();

@@ -72,6 +72,48 @@ t_per_person_day = 2.0
 construction_silver_per_t_per_day = 90_000
 water_kg_per_kg = 3.0
 
+# ADV1e (docs/process/ADV1e.md): the accumulator works (蓄電池工場), the
+# photographic paper works (感光材料工場), the electric-furnace works (電気炉工場)
+# and the chlorosilane still (クロロシラン精留所). Sizes are in grams of the main
+# feed a day: the lead of the grids, the silver, the river sand, the silicon
+# metal. Every figure is [provisional]: no source for the cost of these works
+# was read; they are set with the other chemical works above.
+[accumulator_works]
+min_grams_per_day = 30_000
+max_grams_per_day = 5_000_000
+default_grams_per_day = 300_000
+min_crew = 2
+t_per_person_day = 0.3
+construction_silver_per_t_per_day = 120_000
+water_kg_per_kg = 2.0
+
+[photo_works]
+min_grams_per_day = 5_000
+max_grams_per_day = 500_000
+default_grams_per_day = 50_000
+min_crew = 2
+t_per_person_day = 0.02
+construction_silver_per_t_per_day = 400_000
+water_kg_per_kg = 20.0
+
+[silicon_furnace_works]
+min_grams_per_day = 100_000
+max_grams_per_day = 20_000_000
+default_grams_per_day = 2_000_000
+min_crew = 3
+t_per_person_day = 1.0
+construction_silver_per_t_per_day = 200_000
+water_kg_per_kg = 3.0
+
+[chlorosilane_works]
+min_grams_per_day = 20_000
+max_grams_per_day = 3_000_000
+default_grams_per_day = 300_000
+min_crew = 3
+t_per_person_day = 0.3
+construction_silver_per_t_per_day = 300_000
+water_kg_per_kg = 30.0
+
 # The merchants' chemicals of the three works, silver a kg [provisional]. The
 # sulfuric acid is the resin chain's (data/economy/resin-works.toml). The
 # ethanol 90 % is priced near the ethanol market's reference (18 silver/kg of
@@ -86,6 +128,12 @@ ethanol_90 = 16.0
 lime = 0.5
 bone_char = 3.0
 carbon_dioxide = 0.1
+# ADV1e: table salt, blank photographic paper, the furnace's graphite
+# electrodes and chlorine [provisional]. The oil of vitriol is the resin chain's.
+salt = 0.3
+blank_paper = 8.0
+graphite_electrode = 6.0
+chlorine = 3.0
 
 # The city merchants' chalk (acid saccharification's neutraliser), silver a kg
 # of CaCO3, with the freight added [provisional: the price of slaked lime of

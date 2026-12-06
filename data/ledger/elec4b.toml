@@ -59,7 +59,7 @@ source = "project-candidates"
 [records.structure]
 formula = "Al"
 phase = "s"
-description = "Al(s): aluminium metal, the product of the cell (ELEC4b; USGS B2131 ALUMINUM, reference state, formation enthalpy 0)."
+description = "Al(s): aluminium metal, the product of the cell (ELEC4b; USGS B2131 ALUMINUM, reference state, formation enthalpy 0) and an impurity metal of the furnace silicon (ADV1d)."
 components = []
 
 [[records]]

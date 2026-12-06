@@ -275,7 +275,7 @@ pub struct Lot {
     /// moves both together. Omitted when absent, so every other lot keeps its
     /// bytes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub nuclides: Option<crate::nuclear::NuclideInventory>,
+    pub nuclides: Option<Box<crate::nuclear::NuclideInventory>>,
 }
 
 pub const WATER_RECORD: &str = "species.legacy_001";
@@ -602,7 +602,7 @@ impl Lot {
             }
         }
         if let Some(n) = &self.nuclides {
-            out.nuclides = Some(n.scaled(factor));
+            out.nuclides = Some(Box::new(n.scaled(factor)));
         }
         out
     }
@@ -615,7 +615,7 @@ impl Lot {
         let taken = self.scaled(fraction);
         let mut rest = self.scaled(1.0);
         if let Some(n) = &self.nuclides {
-            rest.nuclides = Some(n.scaled(1.0 - fraction));
+            rest.nuclides = Some(Box::new(n.scaled(1.0 - fraction)));
         }
         for (r, (c, t)) in rest
             .components
@@ -714,7 +714,7 @@ impl Lot {
             }
         }
         out.nuclides = match (&self.nuclides, &other.nuclides) {
-            (Some(a), Some(b)) => Some(a.merged(b)),
+            (Some(a), Some(b)) => Some(Box::new(a.merged(b))),
             (a, b) => a.clone().or_else(|| b.clone()),
         };
         if out.coal_analysis != other.coal_analysis {
@@ -757,10 +757,12 @@ impl Lot {
             .copied()
             .unwrap_or(0.0);
         if have <= 0.0 {
-            return Err(Error::Input("an ore lot without its series' parent element"));
+            return Err(Error::Input(
+                "an ore lot without its series' parent element",
+            ));
         }
-        let inv = equilibrium_inventory(table, series, have)
-            .map_err(|e| Error::Data(e.to_string()))?;
+        let inv =
+            equilibrium_inventory(table, series, have).map_err(|e| Error::Data(e.to_string()))?;
         for symbol in crate::nuclear::ore::SERIES_ELEMENTS {
             if symbol == parent {
                 continue;
@@ -770,12 +772,17 @@ impl Lot {
                 self.components.push(Component::Chemical {
                     record: format!("element.{}", symbol.to_lowercase()),
                     formula: symbol.to_string(),
-                    phase: if matches!(symbol, "Rn" | "He") { "g" } else { "s" }.to_string(),
+                    phase: if matches!(symbol, "Rn" | "He") {
+                        "g"
+                    } else {
+                        "s"
+                    }
+                    .to_string(),
                     mol,
                 });
             }
         }
-        self.nuclides = Some(inv);
+        self.nuclides = Some(Box::new(inv));
         Ok(self)
     }
 
@@ -831,7 +838,11 @@ impl Lot {
                 if lost > total * (1.0 + 1e-9) + 1e-30 {
                     return Err(Error::Input("decay of an element the components lack"));
                 }
-                let share = if total > 0.0 { (lost / total).min(1.0) } else { 0.0 };
+                let share = if total > 0.0 {
+                    (lost / total).min(1.0)
+                } else {
+                    0.0
+                };
                 // The atoms of the other elements a chemical leaves behind stay
                 // in the lot as free atoms (decay changes only the series).
                 let mut left_behind: BTreeMap<String, f64> = BTreeMap::new();
@@ -866,7 +877,11 @@ impl Lot {
                 change.insert((*symbol).to_string(), -lost.min(total));
             } else {
                 let record = format!("element.{}", symbol.to_lowercase());
-                let phase = if matches!(*symbol, "Rn" | "He") { "g" } else { "s" };
+                let phase = if matches!(*symbol, "Rn" | "He") {
+                    "g"
+                } else {
+                    "s"
+                };
                 let slot = components.iter_mut().find(|c| {
                     matches!(c, Component::Chemical { record: r, formula, phase: p, .. }
                         if *r == record && formula == symbol && p == phase)

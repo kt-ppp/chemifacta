@@ -182,7 +182,7 @@ mod tests {
     #[test]
     fn the_bundled_settings_are_valid_and_the_price_falls() {
         let s = CopperSaleSettings::bundled().unwrap();
-        assert!((s.reference_price_per_kg - 34.0).abs() < 1e-12);
+        assert!((s.reference_price_per_kg - 48.45).abs() < 1e-12);
         assert!(s.slope > 0.0 && s.slope < 1.0);
     }
 }

@@ -1,5 +1,6 @@
 mod adv1b_lead_acid;
 mod adv1c_photo;
+mod adv1d_silicon;
 mod ammonia_recovery;
 mod elec4b_aluminium;
 mod ferm1_fermentation;

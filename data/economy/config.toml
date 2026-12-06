@@ -23,6 +23,7 @@ component = "Na2CO3"
 silver_per_kg = 70.74
 # BAL7b（docs/economy/BAL7b.md）：Dossie 1758 の緑礬法による卸売価格（11d./lb、品位 95.60%）からの純 H2SO4 換算。
 # 各都市の基準価格は F2（硫黄・黄鉄鉱を持つ地域からの最安到達価格）により CityMarketSettings::sulfuric_acid_price_per_kg で地域ごとの値を持つ。旧値 6.0。
+# ECON3a：この 84.56 は ECON2b 前の形（Dossie の下がる前の値）。セーブは config.toml の写しを自分で持ち、旧形のセーブと試験がこの値で組み立てるので残す。新しい始まりの硫酸は AdoptChemicalMarkets が chemical-markets.toml の 30.75 を採る（値の台帳：price-eras.toml）。
 [[market_prices]]
 component = "H2SO4"
 silver_per_kg = 84.56
@@ -40,7 +41,8 @@ silver_per_kg = 0.001
 [[operating_prices]]
 item = "limestone"
 silver_per_kg = 0.08
-# BAL7b：Ure 1839 p. 1081（c.1799 硇砂 2s. 6d./lb、NH3 分率 14.44% 換算）。旧値 50。
+# BAL7b：Ure 1839 p. 1081（c.1799 硇砂 2s. 6d./lb、NH4Cl の NH3 分率 31.84% 換算：30d × 7.3487 ÷ 0.3184 = 692.4）。旧値 50。
+# （ECON3a：以前の注の「14.44%」は 692.4 と合わないので直した。値は変えていない。）
 [[operating_prices]]
 item = "ammonia"
 silver_per_kg = 692.4

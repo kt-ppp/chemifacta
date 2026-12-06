@@ -154,9 +154,10 @@ impl RadioSettings {
         ];
         if self.schema_version != 1
             || !scalars.iter().all(|x| unit(*x))
-            || !maps
-                .iter()
-                .all(|m| m.iter().all(|(k, v)| SERIES_ELEMENTS.contains(&k.as_str()) && unit(*v)))
+            || !maps.iter().all(|m| {
+                m.iter()
+                    .all(|(k, v)| SERIES_ELEMENTS.contains(&k.as_str()) && unit(*v))
+            })
             || !(self.radium.doerner_hoskins >= 1.0 && self.radium.doerner_hoskins <= 3.0)
             || !(self.radium.chloride_alpha >= 1.0 && self.radium.chloride_alpha <= 3.0)
             || !(self.thorium.th_width_ph > 0.0 && self.thorium.ree_width_ph > 0.0)
@@ -208,7 +209,9 @@ pub fn mol_of(lot: &Lot, formula: &str) -> f64 {
     lot.components
         .iter()
         .filter_map(|c| match c {
-            Component::Chemical { formula: f, mol, .. } if f == formula => Some(*mol),
+            Component::Chemical {
+                formula: f, mol, ..
+            } if f == formula => Some(*mol),
             _ => None,
         })
         .sum()
@@ -230,7 +233,9 @@ fn put(lot: &mut Lot, formula: &str, phase: &str, mol: f64) {
 fn take(lot: &mut Lot, formula: &str, mol: f64) {
     let mut left = mol;
     for c in &mut lot.components {
-        if let Component::Chemical { formula: f, mol: m, .. } = c
+        if let Component::Chemical {
+            formula: f, mol: m, ..
+        } = c
             && f == formula
             && left > 0.0
         {
@@ -252,7 +257,9 @@ fn finite_amount(x: f64) -> Result<f64> {
     if x.is_finite() && x >= 0.0 {
         Ok(x)
     } else {
-        Err(RadiochemError::Input("an amount must be finite and not negative"))
+        Err(RadiochemError::Input(
+            "an amount must be finite and not negative",
+        ))
     }
 }
 
@@ -310,7 +317,13 @@ fn route(
     let mut solid = Lot::new(materials.1, &work.origin, Vec::new());
     let mut gas = Lot::new(materials.2, &work.origin, Vec::new());
     for c in &work.components {
-        let Component::Chemical { formula, phase, mol, .. } = c else {
+        let Component::Chemical {
+            formula,
+            phase,
+            mol,
+            ..
+        } = c
+        else {
             solid.components.push(c.clone());
             continue;
         };
@@ -364,9 +377,9 @@ fn route(
         }
         let (g, rest) = inv.split_by_elements(table, &to_gas).map_err(data)?;
         let (l, s) = rest.split_by_elements(table, &to_liquid).map_err(data)?;
-        liquid.nuclides = Some(l);
-        solid.nuclides = Some(s);
-        gas.nuclides = Some(g);
+        liquid.nuclides = Some(Box::new(l));
+        solid.nuclides = Some(Box::new(s));
+        gas.nuclides = Some(Box::new(g));
     }
     Ok(Routed {
         liquid,
@@ -409,7 +422,9 @@ pub fn leach_uranium(
     if uo2 <= 0.0 {
         return Err(RadiochemError::Missing("uraninite"));
     }
-    let n = (uo2 * s.leach.uranium_extraction).min(oxidant).min(acid / 2.0);
+    let n = (uo2 * s.leach.uranium_extraction)
+        .min(oxidant)
+        .min(acid / 2.0);
     let mut w = working(ore);
     take(&mut w, "UO2", n);
     put(&mut w, "UO2SO4", "aq", n);
@@ -417,7 +432,11 @@ pub fn leach_uranium(
     put(&mut w, WATER, "l", 2.0 * n + water);
     put(&mut w, SULFURIC, "aq", acid - 2.0 * n);
     put(&mut w, "MnO2", "s", oxidant - n);
-    let charged = charged_lot(&[(SULFURIC, "aq", acid), ("MnO2", "s", oxidant), (WATER, "l", water)]);
+    let charged = charged_lot(&[
+        (SULFURIC, "aq", acid),
+        ("MnO2", "s", oxidant),
+        (WATER, "l", water),
+    ]);
     route(
         w,
         charged,
@@ -552,14 +571,20 @@ pub fn digest_monazite(
 /// high: [simplification]); pKa of HSO4- 1.99 and of H3PO4 2.15, 7.20, 12.35 at
 /// 25 C (CRC Handbook values, recalled, not checked against a page).
 pub fn liquor_ph(liquor: &Lot, naoh_mol: f64, elements: &ElementTable) -> Result<f64> {
-    let volume = (mol_of(liquor, WATER) * species_molar_mass_formula(WATER, elements).map_err(data)?)
-        .max(1e-9);
+    let volume = (mol_of(liquor, WATER)
+        * species_molar_mass_formula(WATER, elements).map_err(data)?)
+    .max(1e-9);
     let ree_sulfate: f64 = RARE_EARTHS.iter().map(|(_, _, s)| mol_of(liquor, s)).sum();
     let th = mol_of(liquor, "Th(SO4)2");
     let cations = naoh_mol + 4.0 * th + 6.0 * ree_sulfate;
     let sulfate = mol_of(liquor, SULFURIC) + 2.0 * th + 3.0 * ree_sulfate;
     let phosphate = mol_of(liquor, "H3PO4");
-    let (k2s, k1, k2, k3) = (10f64.powf(-1.99), 10f64.powf(-2.15), 10f64.powf(-7.20), 10f64.powf(-12.35));
+    let (k2s, k1, k2, k3) = (
+        10f64.powf(-1.99),
+        10f64.powf(-2.15),
+        10f64.powf(-7.20),
+        10f64.powf(-12.35),
+    );
     let balance = |h: f64| -> f64 {
         let c = cations / volume;
         let st = sulfate / volume;
@@ -567,7 +592,11 @@ pub fn liquor_ph(liquor: &Lot, naoh_mol: f64, elements: &ElementTable) -> Result
         let hso4 = st * h / (h + k2s);
         let so4 = st * k2s / (h + k2s);
         let d = h * h * h + k1 * h * h + k1 * k2 * h + k1 * k2 * k3;
-        let (h2p, hp, p) = (k1 * h * h / d * pt, k1 * k2 * h / d * pt, k1 * k2 * k3 / d * pt);
+        let (h2p, hp, p) = (
+            k1 * h * h / d * pt,
+            k1 * k2 * h / d * pt,
+            k1 * k2 * k3 / d * pt,
+        );
         c + h - hso4 - 2.0 * so4 - h2p - 2.0 * hp - 3.0 * p - 1e-14 / h
     };
     let (mut lo, mut hi) = (-2.0f64, 14.0f64);
@@ -671,7 +700,9 @@ pub fn thorium_nitrate(
     if th <= 0.0 {
         return Err(RadiochemError::Missing("thorium phosphate"));
     }
-    let n = (th * s.thorium_nitrate.recovery).min(base / 4.0).min(acid / 4.0);
+    let n = (th * s.thorium_nitrate.recovery)
+        .min(base / 4.0)
+        .min(acid / 4.0);
     let mut w = working(phosphate);
     take(&mut w, "Th3(PO4)4", n / 3.0);
     put(&mut w, "Na3PO4", "aq", 4.0 * n / 3.0);
@@ -685,7 +716,11 @@ pub fn thorium_nitrate(
     acid_left -= neutral;
     put(&mut w, "NaOH", "aq", base_left);
     put(&mut w, "HNO3", "aq", acid_left);
-    let charged = charged_lot(&[("NaOH", "aq", base), ("HNO3", "aq", acid), (WATER, "l", water)]);
+    let charged = charged_lot(&[
+        ("NaOH", "aq", base),
+        ("HNO3", "aq", acid),
+        (WATER, "l", water),
+    ]);
     route(
         w,
         charged,
@@ -732,7 +767,14 @@ pub fn precipitate_rare_earths(
         left -= 3.0 * n;
         any |= n > 0.0;
     }
-    if !any && mol_of(filtrate, "Th(SO4)2") + RARE_EARTHS.iter().map(|(_, _, s)| mol_of(filtrate, s)).sum::<f64>() <= 0.0 {
+    if !any
+        && mol_of(filtrate, "Th(SO4)2")
+            + RARE_EARTHS
+                .iter()
+                .map(|(_, _, s)| mol_of(filtrate, s))
+                .sum::<f64>()
+            <= 0.0
+    {
         return Err(RadiochemError::Missing("rare-earth sulfate"));
     }
     put(&mut w, "H2C2O4", "aq", left);
@@ -789,14 +831,20 @@ pub fn dissolve_residue(
     let mut plan: Vec<(usize, String, u32, u32, f64, f64)> = Vec::new();
     let mut need = 0.0;
     for (i, c) in residue.components.iter().enumerate() {
-        let Component::Chemical { formula, mol, .. } = c else { continue };
+        let Component::Chemical { formula, mol, .. } = c else {
+            continue;
+        };
         let f = Formula::parse(formula, elements).map_err(data)?;
         let comp = f.composition();
         let series: Vec<&String> = comp
             .keys()
-            .filter(|e| SERIES_ELEMENTS.contains(&e.as_str()) && e.as_str() != "He" && e.as_str() != "Rn")
+            .filter(|e| {
+                SERIES_ELEMENTS.contains(&e.as_str()) && e.as_str() != "He" && e.as_str() != "Rn"
+            })
             .collect();
-        let [symbol] = series.as_slice() else { continue };
+        let [symbol] = series.as_slice() else {
+            continue;
+        };
         let a = comp[*symbol];
         let (is_free, o) = match comp.len() {
             1 => (true, 0),
@@ -815,11 +863,17 @@ pub fn dissolve_residue(
             plan.push((i, (*symbol).clone(), a, o, share, f64::from(v)));
         }
     }
-    let scale = if need > acid && need > 0.0 { acid / need } else { 1.0 };
+    let scale = if need > acid && need > 0.0 {
+        acid / need
+    } else {
+        1.0
+    };
     let mut w = working(residue);
     let mut used = 0.0;
     for (i, symbol, a, o, share, v) in plan {
-        let Component::Chemical { mol, .. } = w.components[i].clone() else { continue };
+        let Component::Chemical { mol, .. } = w.components[i].clone() else {
+            continue;
+        };
         let n = mol * share * scale;
         if let Component::Chemical { mol: m, .. } = &mut w.components[i] {
             *m -= n;
@@ -945,7 +999,9 @@ pub fn convert_to_chloride(
     if ba + ra <= 0.0 {
         return Err(RadiochemError::Missing("barium sulfate"));
     }
-    let share = (carbon / (4.0 * (ba + ra))).min(acid / (2.0 * (ba + ra))).min(1.0);
+    let share = (carbon / (4.0 * (ba + ra)))
+        .min(acid / (2.0 * (ba + ra)))
+        .min(1.0);
     let mut w = working(sulfate);
     let mut c_used = 0.0;
     let mut a_used = 0.0;
@@ -994,7 +1050,9 @@ pub fn crystallise_chloride(
     elements: &ElementTable,
 ) -> Result<Routed> {
     if !(crystallised.is_finite() && (0.0..1.0).contains(&crystallised)) {
-        return Err(RadiochemError::Input("the crystallised share must be in [0, 1)"));
+        return Err(RadiochemError::Input(
+            "the crystallised share must be in [0, 1)",
+        ));
     }
     let water = water_mol(water_kg, elements)?;
     let boil = water_mol(evaporate_kg, elements)?;
@@ -1040,7 +1098,7 @@ pub fn elements_of(lot: &Lot, elements: &ElementTable) -> Result<BTreeMap<String
 
 /// Nuclides of a routed output (None for a lot made without nuclides).
 pub fn nuclides_of(lot: &Lot) -> Option<&NuclideInventory> {
-    lot.nuclides.as_ref()
+    lot.nuclides.as_deref()
 }
 
 #[allow(dead_code)]

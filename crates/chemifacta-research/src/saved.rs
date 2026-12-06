@@ -241,6 +241,14 @@ pub const PHOTO_DENSITY: &str = "TODO(ADV1c-screens) reading the density of a st
 pub const SILVER_MIRROR: &str = "TODO(ADV1c-screens) silver mirror";
 pub const SILVER_RECOVERY: &str = "TODO(ADV1c-screens) taking silver out with iron";
 
+/// ADV1d: the methods of the silicon bench's records. TODO(ADV1d-screens): placeholders; the stored originals are written
+/// with the screens' text.
+pub const SILICON_FURNACE: &str = "TODO(ADV1d-screens) electric furnace run";
+pub const SILICON_ASSAY: &str = "TODO(ADV1d-screens) silicon assay with lye";
+pub const SILICON_CHLORINATION: &str = "TODO(ADV1d-screens) chlorinating silicon";
+pub const SILICON_RECTIFICATION: &str = "TODO(ADV1d-screens) rectifying chlorosilane";
+pub const SILICON_ANALYSIS: &str = "TODO(ADV1d-screens) analysing a chlorosilane cut";
+
 /// MET2a: the methods of the wet copper bench's records. TODO(MET2-screens):
 /// placeholders; the stored originals are written with the screens' text.
 pub const WET_COPPER_RUN: &str = "TODO(MET2-screens) wet copper tank run";

@@ -4,14 +4,14 @@
 schema_version = 1
 classification = "provisional"
 
-# Refined copper by its mass. P0 = 45.33 silver/kg: Ulke 1903 gives the price of the refined metal as
-# 43.5 to 47.1 silver/kg at the gold parity of ELEC2a (docs/process/ELEC3.md 5), the middle of it
-# [推算]. The demand per person (electrical wire, brass, sheathing) and the elasticity are [暫定]: no
+# Refined copper by its mass. ECON3b: P0 = 64.6 silver/kg, the base era's price (Britain 1782-92): Tooke II p.400,
+# British copper in cakes, mean 82.05 s/cwt = GBP 82.05 a ton, x 800 / 1016.047 [推算, docs/process/ECON3.md 11.2].
+# It was 45.33 (Ulke 1903, 43.5 to 47.1 silver/kg at the gold parity of ELEC2a), a price of 1903. The demand per person (electrical wire, brass, sheathing) and the elasticity are [暫定]: no
 # per-person consumption of an early industrial town was read. The costs of the incumbents are
 # [暫定] and set around P0 so that the city clears at P0 when it opens: the cheaper refiners
 # work from the nearby smelters' blister, the dearer from distant ones with the freight.
 [refined_copper]
-reference_price_per_kg = 45.33
+reference_price_per_kg = 64.6
 kg_per_person_year = 1.0
 elasticity = 0.6
 [[refined_copper.bands]]
@@ -25,14 +25,16 @@ capacity_ratio = 1.2
 cost_low_ratio = 0.95
 cost_high_ratio = 1.5
 
-# Bluestone (CuSO4.5H2O crystals) by the weight of the crystals. P0 = 13.5 silver/kg: Hofman 1914
+# Bluestone (CuSO4.5H2O crystals) by the weight of the crystals. ECON3b: P0 = 34.4 silver/kg [推算, the producers' cost at
+# the base era's feeds]: 0.2545 kg Cu x 64.6 + 0.3927 kg H2SO4 x 30.75 = 28.52, which are 83 % of the cost (Hofman: copper
+# and acid 152.63 of 183.93 dollars) = 34.37. It was 13.5 silver/kg, the cost of 1900 near New York: Hofman 1914
 # (Metallurgy of Copper, section 239) gives 3.73 cents per pound as the cost of 5000 lb a day in a
 # plant near New York City in 1900 (copper and acid 152.63 of 183.93 dollars); 3.73 x 1.6439 silver
 # per cent / 0.45359 kg per lb = 13.52 silver/kg [推算]. The cost is the producers' cost, not a
 # price read from a market; taking it as P0 is [暫定]. The demand (the vine sprays, dyers and
 # electroplaters) and the elasticity are [暫定].
 [bluestone]
-reference_price_per_kg = 13.5
+reference_price_per_kg = 34.4
 kg_per_person_year = 0.05
 elasticity = 0.8
 [[bluestone.bands]]

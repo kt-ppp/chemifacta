@@ -197,6 +197,9 @@ pub enum ElectroObservation {
     PhotoSheet(chemifacta_core::photo::view::SheetView),
     PhotoLot(chemifacta_core::photo::view::LiquidView),
     PhotoEvent(crate::photo::PhotoEvent),
+    /// ADV1d: a lot of the silicon bench, or something seen working with it.
+    SiliconLot(chemifacta_core::silicon::view::SiliconLotView),
+    SiliconEvent(crate::silicon::SiliconEvent),
 }
 
 /// Backend evaluation truth (redacted from `StepResult::player_view`).
@@ -270,6 +273,8 @@ pub enum ElectroEvaluation {
     Aluminium(Box<crate::aluminium::SmelterEvaluation>),
     /// ADV1c photographic silver chloride, silver mirror and silver recovery.
     Photo(Box<crate::photo::PhotoEvaluation>),
+    /// ADV1d electric-furnace silicon, its assay, chlorination and rectification.
+    Silicon(Box<crate::silicon::SiliconEvaluation>),
 }
 
 impl ElectroEvaluation {
@@ -290,6 +295,7 @@ impl ElectroEvaluation {
             Self::LeadAcid(e) => e.atmosphere_exchange(),
             Self::Aluminium(e) => e.atmosphere_exchange(),
             Self::Photo(e) => e.atmosphere_exchange(),
+            Self::Silicon(e) => e.atmosphere_exchange(),
             _ => BTreeMap::new(),
         }
     }
@@ -1386,7 +1392,9 @@ impl Lab {
                 }
             }
         } else if let Some(lot) = b.lots.get(target) {
-            if let Some(seen) = crate::photo::view_photo_lot(lot, elements)? {
+            if let Some(seen) = crate::silicon::view_silicon_lot(lot)? {
+                ElectroObservation::SiliconLot(seen)
+            } else if let Some(seen) = crate::photo::view_photo_lot(lot, elements)? {
                 ElectroObservation::PhotoLot(seen)
             } else {
                 match salt_view::view_lot(lot, elements).map_err(core)? {

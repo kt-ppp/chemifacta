@@ -3,12 +3,12 @@
 # the replayed sale command (the settings travel in the command), so a later
 # change here does not alter a save that already sold copper.
 schema_version = 1
-# Refined copper at ELEC3 §5 (45.3 silver/kg, Ulke 1903 mid of 43.5-47.1)
-# times a cement copper of 0.75 copper = 34 silver/kg [推算].
-reference_price_per_kg = 34.0
+# ECON3b: the refined copper of the base era (64.6 silver/kg, Tooke II p.400, copper-refining-markets.toml)
+# times a cement copper of 0.75 copper = 48.45 silver/kg [推算]. It was 34.0 (Ulke 1903 45.3 x 0.75).
+reference_price_per_kg = 48.45
 # The copper share the price above is for. The refiner pays for the copper in the lot:
 # the price per kg of a lot is reference_price_per_kg x its copper share / this share, so
-# 45.3 silver per kg of contained copper, with no refining charge [暫定: none is sourced].
+# 64.6 silver per kg of contained copper (45.3 before ECON3b), with no refining charge [暫定: none is sourced].
 # (MET2a-2 review: the first version paid 34 silver per kg whatever the lot held; the
 # works' cake is wet and holds about 50 % copper, which it paid 1.5 times too much.)
 reference_copper_fraction = 0.75
@@ -25,7 +25,8 @@ deduction_fraction = 0.013
 # The refiner's toll, silver per kg of the copper paid for [推算]: the fire refining of the blister
 # (Peters p.509: $67.06 to refine 24,000 lb = 0.2794 cent/lb; 1 cent = 1.6439 silver at the gold
 # parity of ELEC2a, 0.45359 kg/lb: 1.0126) plus the electrolytic refining (Ulke 1903 p.3: $4-5 a
-# short ton for a large works, middle $4.5; 164.39 silver/dollar, 907.185 kg: 0.8154) = 1.828.
+# short ton for a large works, middle $4.5; 164.39 silver/dollar, 907.185 kg: 0.8154) = 1.828 at the gold parity of 1903. ECON3b: at the wage parity (1 dollar = 50 coins, 1900 wage 2 dollars a day) it is
+# 1.828 x 50 / 164.39 = 0.556 [暫定: the toll is wages and power of 1903, not a base-era figure].
 # The smelting of cement copper in the blister furnace, which the refiner also does, is not in the
 # toll (no source: Peters says only that it "just about repays the cost of its treatment") [暫定].
-refining_charge_per_kg = 1.83
+refining_charge_per_kg = 0.56

@@ -74,7 +74,10 @@ fn the_recovery_opens_the_citys_glycerin_market_and_saves_replay() {
             .ware_view(Ware::Glycerin, n)
             .unwrap()
             .unwrap();
-        assert!((view.marginal_price_per_kg - 34.4).abs() < 1e-6, "{view:?}");
+        assert!(
+            (view.marginal_price_per_kg - 10.46).abs() < 1e-6,
+            "{view:?}"
+        );
         assert!(view.demand_kg_per_day > 0.0);
     }
     // Without feeds the works waits (the recovery changes nothing of that),
