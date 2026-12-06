@@ -405,14 +405,14 @@ impl EconomySession {
                 } else {
                     knowledge.reports().to_vec()
                 };
-                let mut next = reports
+                let next = reports
                     .iter()
                     .map(|r| r.id.0)
                     .max()
                     .unwrap_or(0)
                     .max(known.unwrap_or(0))
                     + 1;
-                for d in &deposits {
+                for (offset, d) in (0_u64..).zip(&deposits) {
                     let measurements = if rich_iron && d.mineral == Mineral::Hematite {
                         let one = |substance, ppm: u64| Measurement {
                             property: Property::MassFractionPpm(substance),
@@ -445,7 +445,7 @@ impl EconomySession {
                             .collect()
                     };
                     reports.push(SurveyReport {
-                        id: SurveyId(next),
+                        id: SurveyId(next + offset),
                         target: SurveyTarget::Deposit(d.id),
                         area: SurveyArea {
                             center: d.position,
@@ -456,7 +456,6 @@ impl EconomySession {
                         surface: None,
                         measurements,
                     });
-                    next += 1;
                 }
                 planet
                     .with_region(n, |r, industry, _| {
