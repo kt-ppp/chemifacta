@@ -16,6 +16,7 @@ mod fat1e_recovery;
 mod ferm1_works;
 mod loans;
 mod mine1;
+mod nuc1d_works;
 mod ops1;
 mod perf1;
 mod pilot_balance;

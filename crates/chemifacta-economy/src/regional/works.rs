@@ -127,6 +127,7 @@ mod copper_refinery;
 mod copper_smelter;
 mod lead_blast;
 mod lead_reverberatory;
+mod nuc1;
 mod silver_refinery;
 mod superphosphate;
 mod wet_copper;
@@ -142,6 +143,7 @@ pub use lead_blast::{FluxRatios, IronFlux, LeadBlastRecord, LeadBlastState, Lead
 pub use lead_reverberatory::{
     LeadReverberatoryRecord, LeadReverberatorySettings, LeadReverberatoryState,
 };
+pub use nuc1::{Nuc1Settings, NucRecord, NucWorksState, ORE_MONAZITE, ORE_URANINITE, product_item};
 pub use silver_refinery::{
     SilverLimit, SilverReference, SilverRefineryRecord, SilverRefinerySettings,
     SilverRefineryState, silver_refinery_reference,
@@ -314,7 +316,17 @@ pub const PHOTO_PAPER: &str = chemifacta_core::adv1_works::PHOTO_PAPER;
 pub const SILICON_METAL: &str = chemifacta_core::adv1_works::SILICON_METAL;
 pub const SILICON_CARBIDE: &str = chemifacta_core::adv1_works::SILICON_CARBIDE;
 pub const CHLOROSILANE: &str = chemifacta_core::adv1_works::CHLOROSILANE;
-pub const ITEMS: [&str; 99] = [
+/// NUC1d-2: what the uranium works, the monazite works and the radium room make
+/// (uranium yellow, a colourant raw material; thorium nitrate solution, for gas
+/// mantles; a rare-earth oxalate; a radium-barium chloride concentrate, a
+/// luminous-paint raw material), and the radioactive stores.
+pub const URANIUM_YELLOW: &str = "uranium_yellow";
+pub const THORIUM_NITRATE: &str = "thorium_nitrate";
+pub const RARE_EARTH_OXALATE: &str = "rare_earth_oxalate";
+pub const RADIUM_CHLORIDE: &str = "radium_chloride";
+pub const RADIOACTIVE_RESIDUE: &str = "radioactive_residue";
+pub const RADIOACTIVE_LIQUOR: &str = "radioactive_liquor";
+pub const ITEMS: [&str; 105] = [
     WOOD,
     WOOD_BROADLEAF,
     WOOD_CONIFER,
@@ -414,6 +426,12 @@ pub const ITEMS: [&str; 99] = [
     RICH_LEAD,
     CUPEL_HEARTH_LEAD,
     LEAD_SKIMMINGS,
+    URANIUM_YELLOW,
+    THORIUM_NITRATE,
+    RARE_EARTH_OXALATE,
+    RADIUM_CHLORIDE,
+    RADIOACTIVE_RESIDUE,
+    RADIOACTIVE_LIQUOR,
 ];
 /// The wood item a lot of wood is kept as: by the forest sample it was cut
 /// from (the unsorted one when it does not say).
@@ -573,6 +591,11 @@ pub struct WorksSettings {
     pub lead_reverberatory_works: KindSettings,
     pub lead_reverberatory: LeadReverberatorySettings,
     pub lead_blast_furnace_works: KindSettings,
+    /// NUC1d-2.
+    pub uranium_works: KindSettings,
+    pub monazite_works: KindSettings,
+    pub radium_room: KindSettings,
+    pub nuc1: Nuc1Settings,
     /// MET2b-3.
     pub copper_smelter_works: KindSettings,
     pub copper_smelter: CopperSmelterSettings,
@@ -670,6 +693,7 @@ impl WorksSettings {
         let positive = |x: f64| x.is_finite() && x > 0.0;
         self.wet_copper.validate()?;
         self.lead_reverberatory.validate()?;
+        self.nuc1.validate()?;
         self.copper_smelter.validate()?;
         self.silver_refinery.validate()?;
         ensure(
@@ -743,6 +767,9 @@ impl WorksSettings {
             WorksKind::FireRefinery => &self.fire_refinery_works,
             WorksKind::ElectrolyticRefinery => &self.electrolytic_refinery_works,
             WorksKind::LeadReverberatoryWorks => &self.lead_reverberatory_works,
+            WorksKind::UraniumWorks => &self.uranium_works,
+            WorksKind::MonaziteWorks => &self.monazite_works,
+            WorksKind::RadiumRoom => &self.radium_room,
             WorksKind::LeadBlastFurnaceWorks => &self.lead_blast_furnace_works,
             WorksKind::CopperSmelterWorks => &self.copper_smelter_works,
             WorksKind::SilverRefinery => &self.silver_refinery_works,
@@ -962,6 +989,9 @@ pub enum WorksKind {
     WetCopperWorks,
     /// MET3a-2 「反射炉」: the galena ore fired in the roast-reaction batch.
     LeadReverberatoryWorks,
+    UraniumWorks,
+    MonaziteWorks,
+    RadiumRoom,
     /// MET3a-2 「溶鉱炉」: the galena ore smelted with iron ore, limestone and coke.
     LeadBlastFurnaceWorks,
     /// POLY1d-2 「パルプ工場」「二硫化炭素工場」「ビスコース工場」「銅アンモニア工場」
@@ -979,7 +1009,7 @@ pub enum WorksKind {
     SilverRefinery,
 }
 impl WorksKind {
-    pub const ALL: [Self; 46] = [
+    pub const ALL: [Self; 49] = [
         Self::LoggingCamp,
         Self::CharcoalKiln,
         Self::CokeOvens,
@@ -1023,6 +1053,9 @@ impl WorksKind {
         Self::FireRefinery,
         Self::ElectrolyticRefinery,
         Self::LeadReverberatoryWorks,
+        Self::UraniumWorks,
+        Self::MonaziteWorks,
+        Self::RadiumRoom,
         Self::LeadBlastFurnaceWorks,
         Self::CopperSmelterWorks,
         Self::SilverRefinery,
@@ -1072,6 +1105,9 @@ impl WorksKind {
             Self::FireRefinery => "fire_refinery",
             Self::ElectrolyticRefinery => "electrolytic_refinery",
             Self::LeadReverberatoryWorks => "lead_reverberatory_works",
+            Self::UraniumWorks => "uranium_works",
+            Self::MonaziteWorks => "monazite_works",
+            Self::RadiumRoom => "radium_room",
             Self::LeadBlastFurnaceWorks => "lead_blast_furnace_works",
             Self::CopperSmelterWorks => "copper_smelter_works",
             Self::SilverRefinery => "silver_refinery",
@@ -1242,6 +1278,10 @@ pub enum WorksReason {
     NoAnodeCopper,
     /// MET3b-2: no lead bullion (lead and silver only) for the silver refinery.
     NoRawLead,
+    /// NUC1d-2: the radium room has no radioactive residue to work.
+    NoRadioactiveResidue,
+    /// NUC1d-2: the radioactive stores are full.
+    WasteFull,
 }
 impl WorksReason {
     pub fn code(self) -> &'static str {
@@ -1326,6 +1366,8 @@ impl WorksReason {
             Self::NoCopperCharge => "no_copper_charge",
             Self::NoAnodeCopper => "no_anode_copper",
             Self::NoRawLead => "no_raw_lead",
+            Self::NoRadioactiveResidue => "no_radioactive_residue",
+            Self::WasteFull => "waste_full",
         }
     }
 }
@@ -1707,6 +1749,9 @@ pub struct WorksRecord {
     /// MET3b-2: a silver refinery's day.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub silver_refinery: Option<SilverRefineryRecord>,
+    /// NUC1d-2: a uranium works', monazite works' or radium room's day.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nuc: Option<NucRecord>,
     /// ACID2d-2: an ammonium sulfate works' day.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ammonium_sulfate: Option<AmmoniumSulfateRecord>,
@@ -1783,6 +1828,7 @@ impl WorksRecord {
             lead_blast: None,
             copper_smelter: None,
             silver_refinery: None,
+            nuc: None,
             ammonium_sulfate: None,
             soap: None,
             power: None,
@@ -1859,6 +1905,9 @@ pub struct Works {
     /// MET3b-2: a silver refinery's settings.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub silver_refinery: Option<SilverRefineryState>,
+    /// NUC1d-2: a uranium works', monazite works' or radium room's air and dose record.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nuc: Option<NucWorksState>,
     /// ACID2d-2: an ammonium sulfate works' boiler fuel and saturator mother liquor.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ammonium_sulfate: Option<AmmoniumSulfateState>,
@@ -2022,6 +2071,10 @@ pub struct WorksAccount {
     pub shipped: Tally,
     #[serde(default, skip_serializing_if = "Tally::is_empty")]
     pub received: Tally,
+    /// NUC1d-2: the elements radioactive decay has made into others (the
+    /// atoms that are gone; the atoms that came into being are inputs).
+    #[serde(default, skip_serializing_if = "Tally::is_empty")]
+    pub decayed: Tally,
 }
 impl WorksAccount {
     pub fn is_empty(&self) -> bool {
@@ -2075,6 +2128,8 @@ pub enum WorksRefusal {
     InvalidFlux,
     /// MET3b-2: not a silver refinery, or settings outside the ranges.
     InvalidSilverRefinery,
+    /// NUC1d-2: air changes outside the range, or a works that is not a NUC1d works.
+    InvalidNucVentilation,
     /// MET3b-2: no silver bullion for the mint; no litharge to sell.
     NoSilverBullion,
     NoLitharge,
@@ -2249,6 +2304,7 @@ impl WorksRefusal {
             Self::InvalidFurnace => "invalid_furnace",
             Self::InvalidFlux => "invalid_flux",
             Self::InvalidSilverRefinery => "invalid_silver_refinery",
+            Self::InvalidNucVentilation => "invalid_nuc_ventilation",
             Self::NoSilverBullion => "no_silver_bullion",
             Self::NoLitharge => "no_litharge",
             Self::NoPigIron => "no_pig_iron",
@@ -3660,6 +3716,14 @@ impl RegionalIndustry {
         } else {
             None
         };
+        let nuc = if matches!(
+            kind,
+            WorksKind::UraniumWorks | WorksKind::MonaziteWorks | WorksKind::RadiumRoom
+        ) {
+            Some(NucWorksState::new(&WorksSettings::bundled()?.nuc1))
+        } else {
+            None
+        };
         next.works.insert(
             id,
             Works {
@@ -3705,6 +3769,7 @@ impl RegionalIndustry {
                     .then(CopperSmelterState::default),
                 silver_refinery: (kind == WorksKind::SilverRefinery)
                     .then(SilverRefineryState::default),
+                nuc,
                 superphosphate: quote.superphosphate.map(|sp| SuperphosphateState {
                     feed: sp.feed,
                     curing_days: sp.curing_days,
@@ -4750,6 +4815,8 @@ impl RegionalIndustry {
         // HP1e-2: the ordered nitre arrives before the works' day.
         if !gas_phase {
             self.buy_nitre(funds, charges)?;
+            // NUC1d-2: a day of decay of the lots that have nuclides.
+            self.decay_nuclide_lots()?;
         }
         if self.works.is_empty() {
             return Ok(());
@@ -4827,6 +4894,9 @@ impl RegionalIndustry {
                     }
                     WorksKind::WetCopperWorks => self.wet_copper_ready()?,
                     WorksKind::LeadReverberatoryWorks => self.lead_reverberatory_ready()?,
+                    WorksKind::UraniumWorks | WorksKind::MonaziteWorks | WorksKind::RadiumRoom => {
+                        self.nuc1_works_ready(&works)?
+                    }
                     WorksKind::LeadBlastFurnaceWorks => self.lead_blast_ready()?,
                     WorksKind::CopperSmelterWorks => self.copper_smelter_ready()?,
                     WorksKind::SilverRefinery => self.silver_refinery_ready()?,
@@ -4936,6 +5006,10 @@ impl RegionalIndustry {
                                         .lead_reverberatory_day(
                                             settings, &works, next_day, emissions, at,
                                         )?,
+                                    WorksKind::UraniumWorks
+                                    | WorksKind::MonaziteWorks
+                                    | WorksKind::RadiumRoom => self
+                                        .nuc1_day(settings, &mut works, next_day, emissions, at)?,
                                     WorksKind::LeadBlastFurnaceWorks => self.lead_blast_day(
                                         settings, &mut works, next_day, emissions, at,
                                     )?,
@@ -5078,6 +5152,19 @@ impl RegionalIndustry {
                                         LedgerCategory::FuelAndRawMaterial,
                                         r.blister_silver,
                                         crate::saved::LEDGER_BLISTER_COPPER.into(),
+                                    ));
+                                }
+                                // NUC1d-2: the merchants' chemicals of a radiochemical works.
+                                if let Some(r) = &record.nuc
+                                    && r.reagent_silver > 0
+                                {
+                                    *funds = funds
+                                        .checked_sub(r.reagent_silver)
+                                        .ok_or_else(|| error("NUC1 works funds"))?;
+                                    charges.push((
+                                        LedgerCategory::FuelAndRawMaterial,
+                                        r.reagent_silver,
+                                        crate::saved::LEDGER_MERCHANT_CHEMICALS.into(),
                                     ));
                                 }
                                 // POLY1c-2: a resin works' merchants' chemicals,
@@ -5360,6 +5447,7 @@ impl RegionalIndustry {
             lead_blast: None,
             copper_smelter: None,
             silver_refinery: None,
+            nuc: None,
             ammonium_sulfate: None,
             soap: None,
             power: None,
@@ -5465,6 +5553,7 @@ impl RegionalIndustry {
                 lead_blast: None,
                 copper_smelter: None,
                 silver_refinery: None,
+                nuc: None,
                 ammonium_sulfate: None,
                 soap: None,
                 power: None,
@@ -5596,6 +5685,7 @@ impl RegionalIndustry {
             lead_blast: None,
             copper_smelter: None,
             silver_refinery: None,
+            nuc: None,
             ammonium_sulfate: None,
             soap: None,
             power: None,
@@ -5874,7 +5964,8 @@ impl RegionalIndustry {
             .plus(&emitted)
             .plus(&self.works_account.issued)
             .plus(&self.works_account.sold)
-            .plus(&self.works_account.shipped);
+            .plus(&self.works_account.shipped)
+            .plus(&self.works_account.decayed);
         let mut max = 0.0_f64;
         let keys: std::collections::BTreeSet<&String> = inputs
             .element_mol
@@ -5937,6 +6028,10 @@ impl RegionalIndustry {
                     && (w.kind == WorksKind::ShaleRetortWorks) == w.shale_retort.is_some()
                     && (w.kind == WorksKind::RubberWorks) == w.rubber.is_some()
                     && (w.kind == WorksKind::PowderMagazine) == w.magazine.is_some()
+                    && matches!(
+                        w.kind,
+                        WorksKind::UraniumWorks | WorksKind::MonaziteWorks | WorksKind::RadiumRoom
+                    ) == w.nuc.is_some()
                     && (w.kind.is_ferm() || w.kind.is_ferm2()) == w.ferm.is_some()
                     && w.ferm
                         .as_ref()
@@ -6079,6 +6174,14 @@ impl RegionalIndustry {
             )?;
             if let Some(cell) = w.cell {
                 ensure(region.forest_cell(cell).is_ok(), "logging camp cell")?;
+            }
+            if let Some(n) = &w.nuc {
+                let nw = &WorksSettings::bundled()?.nuc1.work;
+                ensure(
+                    n.ventilation_per_hour >= nw.ventilation_min_per_hour
+                        && n.ventilation_per_hour <= nw.ventilation_max_per_hour,
+                    "NUC1 works ventilation",
+                )?;
             }
             if let Some(hold_up) = w.furnace.as_ref().and_then(|f| f.hold_up.as_ref()) {
                 hold_up.validate(e).map_err(error)?;
@@ -6486,6 +6589,7 @@ impl RegionalIndustry {
             lead_blast: None,
             copper_smelter: None,
             silver_refinery: None,
+            nuc: None,
             ammonium_sulfate: None,
             soap: None,
             power: None,

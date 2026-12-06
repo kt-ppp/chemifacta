@@ -3196,6 +3196,7 @@ mod tests {
             lead_blast: None,
             copper_smelter: None,
             silver_refinery: None,
+            nuc: None,
             ammonium_sulfate: None,
             soap: None,
             power: None,
@@ -3432,6 +3433,7 @@ mod tests {
                 lead_blast: None,
                 copper_smelter: None,
                 silver_refinery: None,
+                nuc: None,
                 ammonium_sulfate: None,
                 soap: Some(SoapRecord {
                     fuel: KilnFuel::Wood,
@@ -3485,6 +3487,7 @@ mod tests {
             lead_blast: None,
             copper_smelter: None,
             silver_refinery: None,
+            nuc: None,
             ammonium_sulfate: None,
             has_scrubber: false,
             soapworks: None,

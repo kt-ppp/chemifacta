@@ -52,6 +52,7 @@ mod nuc1a_nuclear;
 mod nuc1b_measure;
 mod nuc1d_ore;
 mod nuc1d_radiochem;
+mod nuc1d_works;
 mod org1b_organic;
 mod org1c_still;
 mod org1d_dyeing;

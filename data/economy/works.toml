@@ -353,3 +353,55 @@ boil_water_kg_per_kg_slime = 3.0
 # temperature, K (800-1000) [暫定].
 reduction_carbon_ratio = 1.3
 reduction_furnace_k = 900.0
+
+# NUC1d-2 (docs/process/NUC1d.md): the uranium works, the monazite works and the radium room.
+# The crew and the construction take the lead reverberatory works' form with provisional values (no
+# sourced figure); the radium room is small and costly (a tonne of residue a day is a large room).
+[uranium_works]
+t_per_person_day = 0.5
+plant_silver_per_t_per_day = 80000
+
+[monazite_works]
+t_per_person_day = 0.5
+plant_silver_per_t_per_day = 80000
+
+[radium_room]
+t_per_person_day = 0.05
+plant_silver_per_t_per_day = 400000
+
+# The flowsheets are data/nuclear/works.toml; what the economy adds is the price of the merchants'
+# chemicals, the places and hours of the work near the radioactive lots (for the external gamma
+# dose), the room's air (radon concentration only) and the store of the radioactive residues.
+# Every figure is [provisional]; the dose limit is a stated hypothesis (20 mSv a year, the
+# ICRP occupational average), not a law of this world, and it makes no illness.
+[nuc1]
+# Silver a kg of the merchants' chemicals (the formula of the step's reagent).
+[nuc1.reagent_silver_per_kg]
+H2SO4 = 0.5
+MnO2 = 0.6
+NaOH = 2.5
+H2O = 0.001
+HNO3 = 4.0
+H2C2O4 = 6.0
+HCl = 0.8
+BaCl2 = 3.0
+C = 0.4
+[nuc1.work]
+# A worker handles the feed at this distance for this many hours a day, and the product at its
+# distance for its hours (the lot is a point; the nearest distance the model takes is 0.05 m).
+feed_distance_m = 2.0
+feed_hours = 4.0
+product_distance_m = 1.0
+product_hours = 2.0
+# The shift over which the day's radon reaches the room, h.
+shift_hours = 8.0
+# The room's volume, m3, and its air changes an hour (the player's range for the setting).
+room_m3 = 600.0
+ventilation_per_hour = 4.0
+ventilation_min_per_hour = 0.5
+ventilation_max_per_hour = 30.0
+# The hypothetical annual dose limit, mSv, and the days the rolling year keeps.
+annual_limit_msv = 20.0
+year_days = 365
+# The works stop when the store of the radioactive residue and liquor holds this much, kg.
+store_limit_kg = 5.0e6
