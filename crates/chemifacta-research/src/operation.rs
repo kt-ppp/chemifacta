@@ -838,6 +838,48 @@ pub enum PlayerOperation {
         lot: String,
         sample_kg: f64,
     },
+    /// NUC1b.1: the radiation bench (SI units, as the laboratory operations).
+    InstallNuclearDetector {
+        instrument: String,
+    },
+    ReceiveNuclearSample {
+        into: String,
+        stock: chemifacta_lab::nuclear::NuclearStock,
+        mol: f64,
+        age_years: f64,
+    },
+    SeparateNuclearSample {
+        sample: String,
+        precipitate: String,
+        liquid: String,
+        fractions: Vec<(String, f64)>,
+    },
+    WaitNuclear {
+        seconds: f64,
+    },
+    MeasureNuclearBackground {
+        instrument: String,
+        setup: chemifacta_core::nuclear::measure::Setup,
+        seconds: f64,
+    },
+    MeasureNuclearSample {
+        instrument: String,
+        sample: String,
+        setup: chemifacta_core::nuclear::measure::Setup,
+        seconds: f64,
+    },
+    CalculateNuclearNet {
+        instrument: String,
+        gross: f64,
+        gross_sigma: f64,
+        background: f64,
+        background_sigma: f64,
+    },
+    FitNuclearHalfLife {
+        instrument: String,
+        points: Vec<(f64, f64, f64)>,
+        with_floor: bool,
+    },
     /// ADV1c: the photographic bench and the silver mirror (SI units, as the laboratory operations).
     MixPhotoSolutions {
         parts: Vec<(String, f64)>,
@@ -3173,6 +3215,74 @@ impl From<&Operation> for PlayerOperation {
             Operation::AssaySmelterBath { lot, sample_kg } => Self::AssaySmelterBath {
                 lot: lot.clone(),
                 sample_kg: *sample_kg,
+            },
+            Operation::InstallNuclearDetector { instrument } => Self::InstallNuclearDetector {
+                instrument: instrument.clone(),
+            },
+            Operation::ReceiveNuclearSample {
+                into,
+                stock,
+                mol,
+                age_years,
+            } => Self::ReceiveNuclearSample {
+                into: into.clone(),
+                stock: *stock,
+                mol: *mol,
+                age_years: *age_years,
+            },
+            Operation::SeparateNuclearSample {
+                sample,
+                precipitate,
+                liquid,
+                fractions,
+            } => Self::SeparateNuclearSample {
+                sample: sample.clone(),
+                precipitate: precipitate.clone(),
+                liquid: liquid.clone(),
+                fractions: fractions.clone(),
+            },
+            Operation::WaitNuclear { seconds } => Self::WaitNuclear { seconds: *seconds },
+            Operation::MeasureNuclearBackground {
+                instrument,
+                setup,
+                seconds,
+            } => Self::MeasureNuclearBackground {
+                instrument: instrument.clone(),
+                setup: setup.clone(),
+                seconds: *seconds,
+            },
+            Operation::MeasureNuclearSample {
+                instrument,
+                sample,
+                setup,
+                seconds,
+            } => Self::MeasureNuclearSample {
+                instrument: instrument.clone(),
+                sample: sample.clone(),
+                setup: setup.clone(),
+                seconds: *seconds,
+            },
+            Operation::CalculateNuclearNet {
+                instrument,
+                gross,
+                gross_sigma,
+                background,
+                background_sigma,
+            } => Self::CalculateNuclearNet {
+                instrument: instrument.clone(),
+                gross: *gross,
+                gross_sigma: *gross_sigma,
+                background: *background,
+                background_sigma: *background_sigma,
+            },
+            Operation::FitNuclearHalfLife {
+                instrument,
+                points,
+                with_floor,
+            } => Self::FitNuclearHalfLife {
+                instrument: instrument.clone(),
+                points: points.clone(),
+                with_floor: *with_floor,
             },
             Operation::MixPhotoSolutions { parts, into } => Self::MixPhotoSolutions {
                 parts: parts.clone(),
@@ -6182,6 +6292,74 @@ impl PlayerOperation {
             Self::AssaySmelterBath { lot, sample_kg } => Operation::AssaySmelterBath {
                 lot: lot.clone(),
                 sample_kg: *sample_kg,
+            },
+            Self::InstallNuclearDetector { instrument } => Operation::InstallNuclearDetector {
+                instrument: instrument.clone(),
+            },
+            Self::ReceiveNuclearSample {
+                into,
+                stock,
+                mol,
+                age_years,
+            } => Operation::ReceiveNuclearSample {
+                into: into.clone(),
+                stock: *stock,
+                mol: *mol,
+                age_years: *age_years,
+            },
+            Self::SeparateNuclearSample {
+                sample,
+                precipitate,
+                liquid,
+                fractions,
+            } => Operation::SeparateNuclearSample {
+                sample: sample.clone(),
+                precipitate: precipitate.clone(),
+                liquid: liquid.clone(),
+                fractions: fractions.clone(),
+            },
+            Self::WaitNuclear { seconds } => Operation::WaitNuclear { seconds: *seconds },
+            Self::MeasureNuclearBackground {
+                instrument,
+                setup,
+                seconds,
+            } => Operation::MeasureNuclearBackground {
+                instrument: instrument.clone(),
+                setup: setup.clone(),
+                seconds: *seconds,
+            },
+            Self::MeasureNuclearSample {
+                instrument,
+                sample,
+                setup,
+                seconds,
+            } => Operation::MeasureNuclearSample {
+                instrument: instrument.clone(),
+                sample: sample.clone(),
+                setup: setup.clone(),
+                seconds: *seconds,
+            },
+            Self::CalculateNuclearNet {
+                instrument,
+                gross,
+                gross_sigma,
+                background,
+                background_sigma,
+            } => Operation::CalculateNuclearNet {
+                instrument: instrument.clone(),
+                gross: *gross,
+                gross_sigma: *gross_sigma,
+                background: *background,
+                background_sigma: *background_sigma,
+            },
+            Self::FitNuclearHalfLife {
+                instrument,
+                points,
+                with_floor,
+            } => Operation::FitNuclearHalfLife {
+                instrument: instrument.clone(),
+                points: points.clone(),
+                with_floor: *with_floor,
             },
             Self::MixPhotoSolutions { parts, into } => Operation::MixPhotoSolutions {
                 parts: parts.clone(),

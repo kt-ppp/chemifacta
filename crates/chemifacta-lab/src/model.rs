@@ -187,6 +187,10 @@ pub struct Bench {
     /// serialized when empty, so older records keep their bytes.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub nitric_gases: BTreeMap<String, chemifacta_core::nitric::GasLot>,
+    /// NUC1b.1 radioactive samples, installed detectors and the log of the
+    /// counts. Never serialized when absent, so older records keep their bytes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nuclear: Option<chemifacta_core::nuclear::NuclearBench>,
 }
 
 impl Default for Bench {
@@ -207,6 +211,7 @@ impl Default for Bench {
             petroleum_lots: BTreeMap::new(),
             petroleum_rocks: BTreeMap::new(),
             nitric_gases: BTreeMap::new(),
+            nuclear: None,
         }
     }
 }
@@ -1819,6 +1824,59 @@ pub enum Operation {
         lot: String,
         sample_kg: f64,
     },
+    /// NUC1b.1: set up a detector on the radiation bench (it was bought or built
+    /// elsewhere; no research flag is involved).
+    InstallNuclearDetector {
+        instrument: String,
+    },
+    /// NUC1b.1: take `mol` of a stock (natural uranium or thorium, as an ore of
+    /// the given age: the decay products have grown in) as a sample.
+    ReceiveNuclearSample {
+        into: String,
+        stock: crate::nuclear::NuclearStock,
+        mol: f64,
+        age_years: f64,
+    },
+    /// NUC1b.1: precipitate and filter: `fractions[element]` of the sample goes to
+    /// the precipitate, the rest to the liquid. The sample is used up.
+    SeparateNuclearSample {
+        sample: String,
+        precipitate: String,
+        liquid: String,
+        fractions: Vec<(String, f64)>,
+    },
+    /// NUC1b.1: let the samples stand for `seconds`.
+    WaitNuclear {
+        seconds: f64,
+    },
+    /// NUC1b.1: count with nothing in front of the detector.
+    MeasureNuclearBackground {
+        instrument: String,
+        setup: chemifacta_core::nuclear::measure::Setup,
+        seconds: f64,
+    },
+    /// NUC1b.1: count a sample.
+    MeasureNuclearSample {
+        instrument: String,
+        sample: String,
+        setup: chemifacta_core::nuclear::measure::Setup,
+        seconds: f64,
+    },
+    /// NUC1b.1: net reading from the player's own gross and background readings.
+    CalculateNuclearNet {
+        instrument: String,
+        gross: f64,
+        gross_sigma: f64,
+        background: f64,
+        background_sigma: f64,
+    },
+    /// NUC1b.1: half-life from the player's own readings `(time_s, rate, sigma)`;
+    /// with a constant part when `with_floor`.
+    FitNuclearHalfLife {
+        instrument: String,
+        points: Vec<(f64, f64, f64)>,
+        with_floor: bool,
+    },
     /// ADV1c: pour solutions together (stocks, each `(stock, kg)`); ammonia and silver settle
     /// into the silver-ammonia complex, silver chloride settles out.
     MixPhotoSolutions {
@@ -2644,6 +2702,12 @@ pub enum Unit {
     OpticalDensity,
     /// ELEC4b: a ratio of two amounts (the molar ratio NaF/AlF3 of a bath).
     Ratio,
+    /// NUC1b.1: counts per second of a counter.
+    PerSecond,
+    /// NUC1b.1: the fall of an electroscope leaf's voltage, V/s.
+    VoltPerSecond,
+    /// NUC1b.1: a time worked from readings (a half-life).
+    Second,
 }
 
 /// No true value or species identity is included in a measurement.

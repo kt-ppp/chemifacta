@@ -63,6 +63,19 @@ pub struct NuclearBench {
     propagators: BTreeMap<u64, DecayPropagator>,
 }
 
+impl PartialEq for NuclearBench {
+    /// The propagator cache is not part of the state.
+    fn eq(&self, o: &Self) -> bool {
+        self.seed == o.seed
+            && self.elapsed_s == o.elapsed_s
+            && self.next_index == o.next_index
+            && self.installed == o.installed
+            && self.specs == o.specs
+            && self.samples == o.samples
+            && self.log == o.log
+    }
+}
+
 impl NuclearBench {
     pub fn new(seed: u64) -> Self {
         Self {

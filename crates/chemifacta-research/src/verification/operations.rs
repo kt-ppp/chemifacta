@@ -320,7 +320,9 @@ pub fn operation_facts(op: &P) -> OperationFacts {
         P::IgnitePrecipitate {
             paper, crucible, ..
         } => f(Handling).samples([paper]).products([crucible]),
-        P::CalculateIronFraction { .. }
+        P::CalculateNuclearNet { .. }
+        | P::FitNuclearHalfLife { .. }
+        | P::CalculateIronFraction { .. }
         | P::CalculateLeadFraction { .. }
         | P::CalculateSilverFraction { .. }
         | P::CalculateElectrodeMassChange { .. }
@@ -642,6 +644,20 @@ pub fn operation_facts(op: &P) -> OperationFacts {
         }
         P::TapSmelterMetal { cell, into } => f(Making).samples([cell]).products([into]),
         P::SampleSmelterBath { cell, into, .. } => f(PORTION).samples([cell]).products([into]),
+        // --- the radiation bench ----------------------------------------------
+        P::InstallNuclearDetector { .. } | P::WaitNuclear { .. } => f(Setup),
+        P::ReceiveNuclearSample { into, .. } => f(Moving).products([into]),
+        P::SeparateNuclearSample {
+            sample,
+            precipitate,
+            liquid,
+            ..
+        } => f(Making)
+            .samples([sample])
+            .products([precipitate, liquid])
+            .emptied([sample]),
+        P::MeasureNuclearBackground { .. } => f(Blank),
+        P::MeasureNuclearSample { sample, .. } => f(READ).samples([sample]),
         // --- the photographic bench -------------------------------------------
         P::MixPhotoSolutions { parts, into } => f(Making)
             .samples(parts.iter().map(|(id, _)| id))

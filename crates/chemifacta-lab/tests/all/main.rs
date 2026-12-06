@@ -27,6 +27,7 @@ mod met2b_copper_fire;
 mod met3a_lead;
 mod met3b_silver;
 mod metallurgy;
+mod nuc1b1_nuclear;
 mod org1c_organic;
 mod org1d_dyeing;
 mod pet1c_petroleum;
