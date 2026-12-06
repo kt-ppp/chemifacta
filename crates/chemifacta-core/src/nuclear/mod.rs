@@ -12,8 +12,10 @@
 //! one-year step and 365 one-day steps agree and populations far below the
 //! `f64` noise floor of the chain are still resolved.
 
+mod bench;
 mod dd;
 mod inventory;
+pub mod measure;
 mod propagator;
 
 use std::collections::BTreeMap;
@@ -24,6 +26,9 @@ use thiserror::Error;
 
 use crate::element::ElementTable;
 
+pub use bench::{
+    ExposureEntry, ExposureLog, Measurement, NuclearBench, scale_dose_rate_by_distance,
+};
 pub use inventory::{Emissions, NuclideInventory};
 pub use propagator::DecayPropagator;
 

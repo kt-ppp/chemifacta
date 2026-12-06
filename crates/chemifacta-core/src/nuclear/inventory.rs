@@ -126,6 +126,42 @@ impl NuclideInventory {
         Ok(())
     }
 
+    /// Splits the sample by element (a precipitation, a filtration): the
+    /// first part takes `fraction[element]` of every nuclide of that element,
+    /// the second the rest. Chemistry cannot tell isotopes apart, so each
+    /// nuclide of an element follows the same fraction (isotope effects are
+    /// not modelled). Elements not listed stay wholly in the second part.
+    /// The decay history (`emissions`) stays with the second part, so the
+    /// conserved accounts of the two parts add up to those of the whole.
+    pub fn split_by_elements(
+        &self,
+        table: &NuclideTable,
+        fraction: &BTreeMap<String, f64>,
+    ) -> Result<(Self, Self), NuclearError> {
+        self.validate(table)?;
+        for f in fraction.values() {
+            if !(f.is_finite() && (0.0..=1.0).contains(f)) {
+                return Err(NuclearError::InvalidAmount);
+            }
+        }
+        let mut taken = Self::new();
+        let mut rest = Self::new();
+        rest.emissions = self.emissions;
+        for (id, &v) in &self.amounts {
+            let symbol = id.split('-').next().unwrap_or("");
+            let f = fraction.get(symbol).copied().unwrap_or(0.0);
+            let a = v * f;
+            let b = v - a;
+            if a > 0.0 {
+                taken.amounts.insert(id.clone(), a);
+            }
+            if b > 0.0 {
+                rest.amounts.insert(id.clone(), b);
+            }
+        }
+        Ok((taken, rest))
+    }
+
     /// Total mol of one element over all its nuclides.
     pub fn element_mol(&self, table: &NuclideTable, symbol: &str) -> f64 {
         let prefix = format!("{symbol}-");
