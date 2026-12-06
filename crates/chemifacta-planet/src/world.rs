@@ -370,6 +370,17 @@ fn planet_merchant_prices(
     Ok(out)
 }
 
+/// MET2S-2: the quote of selling the warehouse's cement copper, blister copper or anode slime
+/// to the outside buyer.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CopperTradeQuote {
+    pub held_kg: f64,
+    pub room_kg: f64,
+    pub sell_kg: f64,
+    pub amount: u64,
+    pub freight: u64,
+}
+
 impl World {
     /// A new planet: region 1 is the M10 salt-lake basin of `seed` (exactly
     /// `Region::generate(seed)`), established with the central laboratory.
@@ -2463,6 +2474,123 @@ impl World {
             Ok(industry.set_lead_blast_flux(works, iron_flux, ratios)?)
         })
     }
+    /// MET2S-2: change which gases of a dry copper smelter go to the acid works on its cell.
+    pub fn set_copper_smelter_gas_route(
+        &mut self,
+        number: RegionNumber,
+        works: u64,
+        route: chemifacta_economy::regional::works::GasRoute,
+    ) -> Result<()> {
+        self.with_region(number, |region, industry, _| {
+            Ok(industry.set_copper_smelter_gas_route(region, works, route)?)
+        })
+    }
+    /// MET2S-2: whether an electrolytic refinery buys blister copper when the anode copper
+    /// runs short.
+    pub fn set_electrolytic_blister_purchase(
+        &mut self,
+        number: RegionNumber,
+        works: u64,
+        buy: bool,
+    ) -> Result<()> {
+        self.with_region(number, |_, industry, _| {
+            Ok(industry.set_electrolytic_blister_purchase(works, buy)?)
+        })
+    }
+    /// MET2S-2: what selling `kg` of the warehouse's cement copper (`cement_copper`), blister
+    /// copper (`blister_copper`) or anode slime (`anode_slime`) to the outside buyer would
+    /// bring today (read only): the kilograms held, the room left in today's cap, the
+    /// kilograms that would sell, the price and the freight.
+    pub fn quote_copper_trade(
+        &self,
+        number: RegionNumber,
+        item: &str,
+        kg: f64,
+    ) -> Result<CopperTradeQuote> {
+        use chemifacta_economy::regional::works::{ANODE_SLIME, BLISTER_COPPER, CEMENT_COPPER};
+        let state = self.region(number)?;
+        let industry = state.industry();
+        let economy = self.economy();
+        let freight_all = industry.item_sale_freight(state.region(), item)?;
+        let (held, room, quote, refusal) = match item {
+            CEMENT_COPPER => {
+                let held = industry.works_item_kg(item)?;
+                let room = economy.cement_copper_room_kg()?;
+                let sell = kg.min(held).min(room);
+                let fraction = industry.cement_copper_fraction()?;
+                (
+                    held,
+                    room,
+                    if sell > 0.0 {
+                        Some((sell, economy.cement_copper_quote_in(sell, fraction)?))
+                    } else {
+                        None
+                    },
+                    WorksRefusal::NoCementCopper,
+                )
+            }
+            BLISTER_COPPER => {
+                let (held, copper, silver, gold) = industry.blister_held()?;
+                let room = economy.blister_copper_room_kg()?;
+                let sell = kg.min(held).min(room);
+                let share = if held > 0.0 { sell / held } else { 0.0 };
+                (
+                    held,
+                    room,
+                    if sell > 0.0 {
+                        Some((
+                            sell,
+                            economy.blister_copper_quote_in(
+                                sell,
+                                copper * share,
+                                silver * share,
+                                gold * share,
+                            )?,
+                        ))
+                    } else {
+                        None
+                    },
+                    WorksRefusal::NoBlisterCopper,
+                )
+            }
+            ANODE_SLIME => {
+                let (held, silver, gold) = industry.anode_slime_held()?;
+                let room = economy.anode_slime_room_kg()?;
+                let sell = kg.min(held).min(room);
+                let share = if held > 0.0 { sell / held } else { 0.0 };
+                (
+                    held,
+                    room,
+                    if sell > 0.0 {
+                        Some((
+                            sell,
+                            economy.anode_slime_quote_in(sell, silver * share, gold * share)?,
+                        ))
+                    } else {
+                        None
+                    },
+                    WorksRefusal::NoAnodeSlime,
+                )
+            }
+            _ => return Err(works_refusal(WorksRefusal::NoCementCopper)),
+        };
+        if held <= 0.0 {
+            return Err(works_refusal(refusal));
+        }
+        let (sell_kg, amount) = quote.map_or((0.0, 0), |(s, q)| (s, q.amount));
+        let freight = if held > 0.0 {
+            (freight_all as f64 * sell_kg / held).round() as u64
+        } else {
+            0
+        };
+        Ok(CopperTradeQuote {
+            held_kg: held,
+            room_kg: room,
+            sell_kg,
+            amount,
+            freight,
+        })
+    }
     /// MET2b-3.1: change a dry copper smelter's iron flux and roast air ratio.
     pub fn set_copper_smelter_flux(
         &mut self,
@@ -2544,6 +2672,9 @@ impl World {
         self.with_region(number, |region, industry, economy| {
             let item = chemifacta_economy::regional::works::CEMENT_COPPER;
             let held = industry.works_item_kg(item)?;
+            if held <= 0.0 {
+                return Err(works_refusal(WorksRefusal::NoCementCopper));
+            }
             let sell = kg.min(held).min(economy.cement_copper_room_kg()?);
             // The refiner pays for the copper the warehouse's cake holds.
             let fraction = industry.cement_copper_fraction()?;
