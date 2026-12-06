@@ -345,7 +345,7 @@ impl RegionalIndustry {
             return Ok(Err(RubberLimit::SulfurRoad));
         };
         let mut freight = crude.freight + sulphur_kg * rate;
-        let sulfur_silver = charge_value(merchant_sulfur_kg * inputs.sulfur_silver_per_kg)?;
+        let sulfur_silver = charge_value(merchant_sulfur_kg * self.input_prices()?.rubber_sulfur)?;
         let materials_silver = charge_value(kg * inputs.other_materials_silver_per_kg)?;
         let coal_kg = kg * inputs.coal_kg_per_kg;
         let Some((_, reach)) = self.fuel_supply(KilnFuel::Coal, road, region, position)? else {

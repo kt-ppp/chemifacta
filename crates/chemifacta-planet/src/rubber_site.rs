@@ -182,7 +182,7 @@ impl World {
             .min(sulphur_kg);
         let deposit_sulfur_price = chemifacta_economy::bundled_deposit_sulfur_price_per_kg()?;
         let effective_sulfur_silver = depot_sulfur * deposit_sulfur_price
-            + (sulphur_kg - depot_sulfur).max(0.0) * inputs.sulfur_silver_per_kg;
+            + (sulphur_kg - depot_sulfur).max(0.0) * shown.industry().input_prices()?.rubber_sulfur;
         // Each deposit's coal, at its own mine's cost a kg.
         let mut coal_unit = Vec::with_capacity(coals.len());
         for c in &coals {

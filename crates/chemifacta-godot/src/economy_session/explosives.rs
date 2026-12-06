@@ -104,7 +104,9 @@ pub(super) fn orders_view(industry: &RegionalIndustry) -> Value {
             "kind": kind.code(),
             "kg_per_day": ord.map_or(0.0, |o| o.grams_per_day as f64 / 1000.0),
             "order_price_per_kg": ord.map(|o| o.silver_per_kg),
-            "price_per_kg": s.price_per_kg(kind),
+            "price_per_kg": industry
+                .input_prices()
+                .map_or(s.price_per_kg(kind), |p| p.explosive(kind)),
             "max_kg": s.trade.max_order_grams_per_day as f64 / 1000.0,
             "stopped_full": ord.is_some_and(|o| o.stopped_full),
             "free_kg": industry.magazine_free_kg().unwrap_or(0.0),

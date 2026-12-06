@@ -287,3 +287,54 @@ fn no_product_is_cheaper_than_the_wares_it_is_made_from() {
         );
     }
 }
+
+#[test]
+fn the_earlier_and_current_tables_are_the_ledgers_previous_and_base_era_values() {
+    // ECON3c.1: the table a new works copies is the base era's; the table of a region
+    // with works from before is the previous column of the ledger.
+    use chemifacta_economy::regional::works::WorksInputPrices;
+    let ledger = load("price-eras.toml");
+    let rows = ledger["prices"].as_array().unwrap();
+    let row = |id: &str| rows.iter().find(|r| r["id"].as_str() == Some(id)).unwrap();
+    let (now, before) = (
+        WorksInputPrices::current().unwrap(),
+        WorksInputPrices::earlier().unwrap(),
+    );
+    let pairs = [
+        ("black_powder", now.black_powder, before.black_powder),
+        ("dynamite", now.dynamite, before.dynamite),
+        ("rub_sulfur", now.rubber_sulfur, before.rubber_sulfur),
+        ("cel_sulfur", now.cellulose_sulfur, before.cellulose_sulfur),
+        (
+            "cel_glycerin",
+            now.cellulose_glycerin,
+            before.cellulose_glycerin,
+        ),
+        ("cel_cuso4", now.cellulose_cuso4, before.cellulose_cuso4),
+        (
+            "ferm_naoh",
+            now.ferm2["sodium_hydroxide"],
+            before.ferm2["sodium_hydroxide"],
+        ),
+        (
+            "ferm_bleach",
+            now.ferm2["bleaching_powder"],
+            before.ferm2["bleaching_powder"],
+        ),
+        (
+            "ferm_ethanol90",
+            now.ferm2["ethanol_90"],
+            before.ferm2["ethanol_90"],
+        ),
+        ("ferm_lime", now.ferm2["lime"], before.ferm2["lime"]),
+        ("ferm_salt", now.ferm2["salt"], before.ferm2["salt"]),
+    ];
+    for (id, current, earlier) in pairs {
+        let r = row(id);
+        assert_eq!(current, r["value"].as_float().unwrap(), "{id}: the data");
+        assert_eq!(earlier, r["previous"].as_float().unwrap(), "{id}: before");
+    }
+    // Every other price is the same in both.
+    assert_eq!(now.ferm2["aniline"], before.ferm2["aniline"]);
+    assert_ne!(now, before);
+}

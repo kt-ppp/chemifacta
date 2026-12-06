@@ -343,3 +343,46 @@ fn the_rubber_comparison_hauls_the_port_rubber_and_the_coal() {
     assert!(away.transit_days > 0);
     assert!(away.costs["transport:crude_rubber"] > best.costs["transport:crude_rubber"]);
 }
+
+fn strip_input_prices(value: &mut serde_json::Value) -> usize {
+    match value {
+        serde_json::Value::Object(map) => {
+            let mut n = usize::from(map.remove("input_prices").is_some());
+            for inner in map.values_mut() {
+                n += strip_input_prices(inner);
+            }
+            n
+        }
+        serde_json::Value::Array(items) => items.iter_mut().map(strip_input_prices).sum(),
+        _ => 0,
+    }
+}
+
+/// ECON3c.1: the first works of a region copies the merchants' prices into the
+/// save; a region that has works but no copy (a save from before) keeps running
+/// on the earlier prices, so its days are what they were.
+#[test]
+fn a_region_without_a_price_table_runs_on_the_earlier_prices() {
+    let (mut world, chains, plant) = rubber_world();
+    let json = String::from_utf8(world.save_json().unwrap()).unwrap();
+    assert!(
+        json.contains("\"input_prices\""),
+        "a new works copies the table"
+    );
+    // The save of a region with works from before: no table.
+    let mut tree: serde_json::Value = serde_json::from_str(&json).unwrap();
+    assert!(strip_input_prices(&mut tree) >= 1);
+    let mut older = World::load_json(&serde_json::to_vec(&tree).unwrap()).unwrap();
+    let prices = |w: &World| w.region(2).unwrap().industry().input_prices().unwrap();
+    assert_eq!(prices(&world).rubber_sulfur, 2.17);
+    assert_eq!(prices(&older).rubber_sulfur, 6.3);
+    step(&mut world, &chains);
+    step(&mut older, &chains);
+    step(&mut world, &chains);
+    step(&mut older, &chains);
+    assert_eq!(record(&world, 2, plant).sulfur_silver, 10);
+    assert_eq!(record(&older, 2, plant).sulfur_silver, 27);
+    // The copy stays: the older region is not given a table by running.
+    let after = String::from_utf8(older.save_json().unwrap()).unwrap();
+    assert!(!after.contains("\"input_prices\""));
+}

@@ -98,6 +98,8 @@ pub use refining::{
 };
 mod adv1;
 mod ferm;
+mod input_prices;
+pub use input_prices::WorksInputPrices;
 mod ferm2;
 mod resin;
 mod resin_own;
@@ -2824,6 +2826,17 @@ fn lot_kg(lot: &Lot) -> Result<f64> {
 }
 
 impl RegionalIndustry {
+    /// ECON3c.1: the merchants' prices this region's works use: its copy, or,
+    /// before the first works is built, what the copy would be (the data's
+    /// prices; the earlier ones if the region has works but no copy).
+    pub fn input_prices(&self) -> Result<WorksInputPrices> {
+        match &self.input_prices {
+            Some(prices) => Ok(prices.clone()),
+            None if self.works.is_empty() => WorksInputPrices::current(),
+            None => WorksInputPrices::earlier(),
+        }
+    }
+
     pub fn works(&self) -> &BTreeMap<u64, Works> {
         &self.works
     }
@@ -3660,6 +3673,16 @@ impl RegionalIndustry {
         } else {
             None
         };
+        // ECON3c.1: the merchants' prices are copied into the region's save with
+        // its first works; a region that already has works without them is an
+        // older save and keeps the earlier prices.
+        if next.input_prices.is_none() {
+            next.input_prices = Some(if next.works.is_empty() {
+                WorksInputPrices::current()?
+            } else {
+                WorksInputPrices::earlier()?
+            });
+        }
         next.works.insert(
             id,
             Works {
