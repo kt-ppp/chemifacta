@@ -4,6 +4,7 @@
     "coal_t": 0.005318474278874443,
     "converter_gas": "to_air",
     "converter_so2_percent": 6.168106954144638,
+    "haul_silver": 0,
     "iron_flux_kind": "iron_ore",
     "matte_grade_percent": 64.99460293330618,
     "matte_t": 0.002842781136536964,
@@ -44,13 +45,15 @@
     "slag_t": 0.01489722492612645,
     "so2_air_t": 0.0043815020792962595,
     "so2_sent_t": -0.0,
-    "so2_t": 0.0043815020792962595
+    "so2_t": 0.0043815020792962595,
+    "wages_silver": 100
   },
   "copper_smelter_gas": {
     "blister_t": 0.0018399606098322553,
     "coal_t": 0.005318474278874443,
     "converter_gas": "sent",
     "converter_so2_percent": 6.168106954144638,
+    "haul_silver": 0,
     "iron_flux_kind": "iron_ore",
     "matte_grade_percent": 64.99460293330618,
     "matte_t": 0.002842781136536964,
@@ -91,30 +94,37 @@
     "slag_t": 0.01489722492612645,
     "so2_air_t": 0.0013437741737079873,
     "so2_sent_t": 0.0030377279055882715,
-    "so2_t": 0.004381502079296259
+    "so2_t": 0.004381502079296259,
+    "wages_silver": 100
   },
   "electrolytic": {
     "blister_t": 0.0,
     "bluestone_kg": 0.12042378689687333,
+    "haul_silver": 677,
     "kwh": 139.54122971042761,
     "limit": null,
     "refined_t": 0.5000272213071305,
     "slime_kg": 6.1677127066860145,
-    "voltage_v": 0.33085063228726425
+    "voltage_v": 0.33085063228726425,
+    "wages_silver": 100
   },
   "fire_refinery": {
     "anode_t": 0.14196747545114483,
     "charge_t": 0.2,
     "coal_t": 0.017308484147543574,
     "copper_in_slag_kg": 14.074950665390897,
-    "slag_t": 0.058667943059144
+    "haul_silver": 281,
+    "slag_t": 0.058667943059144,
+    "wages_silver": 100
   },
   "wet_copper": {
     "acid_t": 0.002066510583,
     "cement_copper_percent": 50.94082493859353,
     "cement_t": 0.002573043893699587,
     "copper_to_river_kg": 0.00031763074733164655,
+    "haul_silver": 0,
     "iron_t": 0.005338868467877879,
-    "ore_t": 0.010000409619601908
+    "ore_t": 0.010000409619601908,
+    "wages_silver": 100
   }
 }

@@ -148,6 +148,10 @@ func names_and_texts() -> void:
 	# The stop reasons in the designed words.
 	var reasons := {"no_anode_copper": "倉庫に陽極銅がないため、止まっています。", "no_pig_iron": "倉庫に鉄くずがないため、止まっています。", "no_sand": "倉庫に珪砂がないため、止まっています。"}
 	var cu_kinds := {"no_anode_copper": "electrolytic_refinery", "no_pig_iron": "wet_copper_works", "no_sand": "copper_smelter_works"}
+	var more := {"no_copper_charge": ["fire_refinery", "倉庫にセメント銅も粗銅もないため、止まっています。"], "flux_out_of_reach": ["copper_smelter_works", "この鉄の融剤では、どの比でもスラグを流せる組成にできません。珪酸の少ない鉄の融剤（焼鉱など）を使ってください。"], "furnace_out_of_range": ["copper_smelter_works", "この装入は、模型で計算できる範囲の外です。鉱石と融剤を見直してください。"]}
+	for code: String in more:
+		var label_class := "WarningLabel" if code == "furnace_out_of_range" else "MutedLabel"
+		check(WorksPanelScript.reason_lines({"status": "stopped", "reason": code, "kind": more[code][0]}, 3) == [[more[code][1], label_class]], "the stop reason " + code)
 	for code: String in reasons:
 		check(WorksPanelScript.reason_lines({"status": "stopped", "reason": code, "kind": cu_kinds[code]}, 3) == [[reasons[code], "MutedLabel"]], "the stop reason " + code)
 	# The location comparison's texts.
@@ -165,6 +169,7 @@ const CHALCOPYRITE := Vector2(21750, 7250)
 const ARID_CITY := Vector2(20000, 30000)
 var works_ids := {}
 var arid_view: Control
+var upkeep := {}
 
 
 func works_flow() -> void:
@@ -196,6 +201,9 @@ func works_flow() -> void:
 		var built: Dictionary = panel.build()
 		if not check(built.get("ok", false), "the " + code + " is built " + JSON.stringify(built.get("error", {}))): return
 		works_ids[code] = int(built.works_id)
+		for w: Dictionary in session.call("works_in", region.session, 6).get("works", []):
+			if int(w.works_id) == int(built.works_id): upkeep[code] = int(w.get("upkeep_per_day", 0))
+		check(int(upkeep.get(code, 0)) > 0, "the upkeep of " + code + " is counted: " + str(upkeep.get(code)))
 	# Days of running: the warehouse is empty, so each works stops with its reason in words.
 	check(sandbox.advance_days(2).get("ok", false), "two days")
 	var read: Dictionary = session.call("works_in", region.session, 6)
@@ -245,14 +253,7 @@ func works_flow() -> void:
 	check(arid_view.inventory.find_child("WarehouseSell_cement_copper", true, false) != null and arid_view.inventory.find_child("WarehouseSell_blister_copper", true, false) != null, "the sale buttons")
 	for token in ["%s", "%d", "RUST_", "works.item."]:
 		check(not inventory_text.contains(token), "no internal text " + token + " in the warehouse")
-	# The design gives no sentence for four stop reasons: they stand as TODO texts, reported
-	# (docs/process/MET2-screens.md, MET2S-2); no other TODO is on the screen.
-	var todo_lines := 0
-	for line in inventory_text.split("\n"):
-		if line.contains("TODO"):
-			todo_lines += 1
-			check(line.contains("火の精錬所の装入物") or line.contains("銅の製錬所："), "a TODO is one of the four reported: " + line)
-	check(todo_lines <= 2, "few TODO lines on the warehouse screen")
+	check(not inventory_text.contains("TODO"), "no TODO text on the warehouse screen")
 	var sell_button: Control = arid_view.inventory.find_child("WarehouseSell_cement_copper", true, false)
 	if sell_button != null: await scroll_top_to(sell_button)
 	await shot("met2s2-market.png")
@@ -273,9 +274,10 @@ func readings_flow() -> void:
 	var host := PanelContainer.new()
 	host.name = "ReadingsHost"
 	host.theme = theme
-	host.position = Vector2(0, 0)
-	host.custom_minimum_size = Vector2(1200, 560)
-	host.size = Vector2(1200, 560)
+	# The region map's right column (x 968..1268, as the lead works' details).
+	host.position = Vector2(968, 186)
+	host.custom_minimum_size = Vector2(300, 0)
+	host.size = Vector2(300, 0)
 	root.add_child(host)
 	# The settings and the last days' records, in the shapes of `works_in`.
 	var cases := [
@@ -290,6 +292,9 @@ func readings_flow() -> void:
 		var key := str(entry[1]).trim_suffix("_gas")
 		var works := {"works_id": 41, "kind": kind, "x_m": 20000, "z_m": 30000, "t_per_day": 10.0, "status": "working", "reason": null, "last": {"day": 3, "outputs_t": {}, "input_t": 0.0}}
 		works.last[key] = record
+		works.last["wages_silver"] = int(record.get("wages_silver", 0))
+		works.last["haul_silver"] = int(record.get("haul_silver", 0))
+		works["upkeep_per_day"] = int(upkeep.get(kind, 0))
 		works.merge(entry[2])
 		for child in host.get_children(): child.queue_free()
 		var details := VBoxContainer.new()
@@ -302,6 +307,7 @@ func readings_flow() -> void:
 		print("MET2S2 readings ", kind, ": ", text.replace("\n", " | "))
 		for token in ["TODO", "%s", "%d", "RUST_", "works."]:
 			check(not text.contains(token), "no internal text " + token + " in the readings of " + kind)
+		check(text.contains("1 日の費用 %s 銀" % Bar.grouped(str(int(record.get("wages_silver", 0)) + int(record.get("haul_silver", 0)) + int(upkeep.get(kind, 0))))) and int(record.get("wages_silver", 0)) > 0, "the daily cost of " + kind + " counts the wages: " + text)
 		var t: Callable = WorksPanelScript.tonnes
 		match kind:
 			"wet_copper_works":
@@ -330,6 +336,13 @@ func readings_flow() -> void:
 
 
 func location_flow() -> void:
+	# The supplies surveyed and analysed (a test shortcut, as the planet crate's site tests do),
+	# so the comparisons show costs.
+	check(sandbox.establish_base(5, "factory_site").get("ok", false), "factory site in region 5")
+	for entry: Array in [[2, false], [3, true], [5, false], [6, false]]:
+		var done: Dictionary = sandbox.session.call("fixture_survey_all_in", region.session, int(entry[0]), bool(entry[1]))
+		check(done.get("ok", false), "region %d surveyed and analysed %s" % [entry[0], JSON.stringify(done)])
+	check(region.set_region(6).get("ok", false), "region 6 again")
 	await screen("location_study")
 	var study: Control = current_scene
 	var notes := {"wet_copper_works": "location_study.wet_copper.note", "electrolytic_refinery": "location_study.copper_refinery.note", "copper_smelter_works": "location_study.dry_copper.note"}
@@ -362,6 +375,9 @@ func location_flow() -> void:
 		else:
 			var reasons := ["この地点の鉄の融剤では、スラグを流せる組成にできません。", "銅の費用は、鉱石と融剤を分析するまで見積もれません。", "この地点の水車では、直流が足りません。", "川の落差と流量のある地点ではありません。", "道が届いていません。", "石炭が届きません。", "鉱石が届きません。"]
 			check(reasons.any(func(r: String): return study.legend.text == r or study.recovery_note.text == r), code + " says why there is no cost: " + study.legend.text + " / " + study.recovery_note.text)
+		if code == "copper_smelter_works":
+			check(selected.has("iron_groups") and selected.has("copper_works"), "the dry copper comparison has a cost: " + JSON.stringify(selected).left(300))
+			print("MET2S2 priced band=", band, " energy=", study.energy.text.replace("\n", " | "))
 		await shot(shot_names[code])
 	# The build button takes its works to the map.
 	var request: Dictionary = study.request_copper_build() if not study.selected().is_empty() else {}

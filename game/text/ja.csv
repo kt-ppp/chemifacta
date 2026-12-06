@@ -5742,10 +5742,10 @@ works.copper.reason.no_anode_copper,倉庫に陽極銅がないため、止ま�
 works.copper.reason.power_short,直流が足りないため、精製を減らしています。
 works.copper.reason.no_pig_iron,倉庫に鉄くずがないため、止まっています。
 works.copper.reason.no_sand,倉庫に珪砂がないため、止まっています。
-works.copper.reason.no_copper_charge,TODO（火の精錬所の装入物：セメント銅も粗銅も倉庫にないときの文）
-works.copper.reason.flux_out_of_reach,TODO（銅の製錬所：この鉄の融剤ではスラグを流せる組成にできないときの文）
-works.copper.reason.furnace_out_of_range,TODO（銅の製錬所：この装入が模型の範囲の外のときの文）
-works.copper.reason.slag_out_of_range,TODO（銅の製錬所：スラグの組成が範囲の外のときの文。SiO₂ %s %%・FeO %s %%・CaO %s %%）
+works.copper.reason.no_copper_charge,倉庫にセメント銅も粗銅もないため、止まっています。
+works.copper.reason.flux_out_of_reach,この鉄の融剤では、どの比でもスラグを流せる組成にできません。珪酸の少ない鉄の融剤（焼鉱など）を使ってください。
+works.copper.reason.furnace_out_of_range,この装入は、模型で計算できる範囲の外です。鉱石と融剤を見直してください。
+works.copper.reason.slag_out_of_range,この装入ではスラグの組成が流せる範囲を外れるため、製錬していません（出るはずだったスラグ：SiO₂ %s %%・FeO %s %%・CaO %s %%）。融剤の比を見直してください。
 works.copper.error.no_cement_copper,倉庫にセメント銅がありません。
 works.copper.error.no_blister_copper,倉庫に粗銅がありません。
 works.copper.error.no_refined_copper,倉庫に精製した銅がありません。

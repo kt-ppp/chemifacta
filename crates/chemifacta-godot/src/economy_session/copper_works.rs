@@ -347,6 +347,130 @@ impl EconomySession {
         })())
     }
 
+    /// Test only: every deposit of the region surveyed and analysed (each ore component to
+    /// 1000 ppm), as `met2b3_smelter_site.rs` does; `rich_iron` also gives the region's
+    /// hematite the analysis of a rich ironstone (60 % Fe2O3, 35.2 % quartz, 4.8 % kaolinite).
+    /// A comparison with a cost can be shown without weeks of sampling.
+    #[func]
+    fn fixture_survey_all_in(
+        &mut self,
+        world: Gd<WorldSession>,
+        region: i64,
+        rich_iron: bool,
+    ) -> VarDictionary {
+        use chemifacta_world::{
+            Estimate, Measurement, Mineral, Property, Substance, SurveyArea, SurveyId,
+            SurveyMethod, SurveyReport, SurveyTarget,
+        };
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
+        works_response((|| {
+            let n = region_arg(region)?;
+            self.mine_command(world, |planet| {
+                let fresh = planet
+                    .config()
+                    .generate_region(planet.seed(), n)
+                    .map_err(|e| {
+                        MineRefusal::Code(json!({"code": "invalid_rate", "message": e.to_string()}))
+                    })?;
+                let knowledge = chemifacta_industry::scenario::fully_surveyed_knowledge(&fresh)
+                    .map_err(|e| {
+                        MineRefusal::Code(json!({"code": "invalid_rate", "message": e.to_string()}))
+                    })?;
+                let day = planet.day();
+                let deposits = planet
+                    .region(n)
+                    .map_err(|e| {
+                        MineRefusal::Code(json!({"code": "invalid_rate", "message": e.to_string()}))
+                    })?
+                    .region()
+                    .truth()
+                    .deposits()
+                    .to_vec();
+                let known = planet
+                    .region(n)
+                    .map_err(|e| {
+                        MineRefusal::Code(json!({"code": "invalid_rate", "message": e.to_string()}))
+                    })?
+                    .region()
+                    .knowledge()
+                    .reports()
+                    .iter()
+                    .map(|r| r.id.0)
+                    .max();
+                // A region that already holds reports keeps them: only the analyses are added.
+                let mut reports: Vec<SurveyReport> = if known.is_some() {
+                    Vec::new()
+                } else {
+                    knowledge.reports().to_vec()
+                };
+                let mut next = reports
+                    .iter()
+                    .map(|r| r.id.0)
+                    .max()
+                    .unwrap_or(0)
+                    .max(known.unwrap_or(0))
+                    + 1;
+                for d in &deposits {
+                    let measurements = if rich_iron && d.mineral == Mineral::Hematite {
+                        let one = |substance, ppm: u64| Measurement {
+                            property: Property::MassFractionPpm(substance),
+                            estimate: Estimate {
+                                value: ppm,
+                                absolute_uncertainty: 501,
+                            },
+                        };
+                        vec![
+                            one(Substance::Fe2O3, 600_000),
+                            one(Substance::SiO2, 352_000),
+                            one(Substance::Kaolinite, 48_000),
+                        ]
+                    } else {
+                        d.initial_stock
+                            .components()
+                            .keys()
+                            .map(|substance| {
+                                let ppm = u64::from(
+                                    d.initial_stock.fraction_ppm(*substance).unwrap_or(0),
+                                );
+                                Measurement {
+                                    property: Property::MassFractionPpm(*substance),
+                                    estimate: Estimate {
+                                        value: (ppm / 1000 * 1000 + 500).min(1_000_000),
+                                        absolute_uncertainty: 501,
+                                    },
+                                }
+                            })
+                            .collect()
+                    };
+                    reports.push(SurveyReport {
+                        id: SurveyId(next),
+                        target: SurveyTarget::Deposit(d.id),
+                        area: SurveyArea {
+                            center: d.position,
+                            radius_m: 0,
+                        },
+                        day,
+                        method: SurveyMethod::SampleAnalysis,
+                        surface: None,
+                        measurements,
+                    });
+                    next += 1;
+                }
+                planet
+                    .with_region(n, |r, industry, _| {
+                        for report in reports {
+                            industry.apply_survey(r, report)?;
+                        }
+                        Ok(())
+                    })
+                    .map_err(works_refusal)?;
+                Ok(json!({"region": n}))
+            })
+        })())
+    }
+
     /// Test only (as `start_comparison_surveyed`): `kg` of `cement_copper`, `blister_copper`
     /// or `anode_copper` arrives in the region's warehouse as an item from another region
     /// (the works' received account takes it), so the sale and the refineries' screens can be
@@ -510,6 +634,9 @@ mod tests {
                 }
                 _ => {}
             }
+            let mut view = view;
+            view["wages_silver"] = json!(r.wages_silver);
+            view["haul_silver"] = json!(r.haul_silver);
             out.insert(name.to_string(), view);
         }
         if let Ok(path) = std::env::var("MET2S2_VIEWS") {
