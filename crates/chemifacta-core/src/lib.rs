@@ -3,6 +3,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod adv1_works;
 pub mod alizarin_works;
 pub mod alkali;
 pub mod ammonia_recovery;

@@ -306,7 +306,14 @@ pub const ETHER: &str = "ether";
 pub const CHLOROFORM: &str = "chloroform";
 pub const GRANULATED_SUGAR: &str = "granulated_sugar";
 pub const BONE_CHAR: &str = "bone_char";
-pub const ITEMS: [&str; 94] = [
+/// ADV1e: what the accumulator, photographic paper, electric-furnace and
+/// chlorosilane works make (the codes of `chemifacta_core::adv1_works`).
+pub const ACCUMULATOR: &str = chemifacta_core::adv1_works::ACCUMULATOR;
+pub const PHOTO_PAPER: &str = chemifacta_core::adv1_works::PHOTO_PAPER;
+pub const SILICON_METAL: &str = chemifacta_core::adv1_works::SILICON_METAL;
+pub const SILICON_CARBIDE: &str = chemifacta_core::adv1_works::SILICON_CARBIDE;
+pub const CHLOROSILANE: &str = chemifacta_core::adv1_works::CHLOROSILANE;
+pub const ITEMS: [&str; 99] = [
     WOOD,
     WOOD_BROADLEAF,
     WOOD_CONIFER,
@@ -384,6 +391,11 @@ pub const ITEMS: [&str; 94] = [
     CHLOROFORM,
     GRANULATED_SUGAR,
     BONE_CHAR,
+    ACCUMULATOR,
+    PHOTO_PAPER,
+    SILICON_METAL,
+    SILICON_CARBIDE,
+    CHLOROSILANE,
     UNBLEACHED_PULP,
     DISSOLVING_PULP,
     CARBON_DISULFIDE,
@@ -754,6 +766,10 @@ impl WorksSettings {
             | WorksKind::PharmaWorks
             | WorksKind::SolventWorks
             | WorksKind::SugarRefinery
+            | WorksKind::AccumulatorWorks
+            | WorksKind::PhotoWorks
+            | WorksKind::SiliconFurnaceWorks
+            | WorksKind::ChlorosilaneWorks
             | WorksKind::PowderMagazine
             | WorksKind::PulpMill
             | WorksKind::CarbonDisulfideWorks
@@ -935,6 +951,11 @@ pub enum WorksKind {
     PharmaWorks,
     SolventWorks,
     SugarRefinery,
+    /// ADV1e 「蓄電池工場」「感光材料工場」「電気炉工場」「クロロシラン精留所」
+    AccumulatorWorks,
+    PhotoWorks,
+    SiliconFurnaceWorks,
+    ChlorosilaneWorks,
     /// MET2a-2 「湿式銅工場」 (the copper oxide ore leached and cemented on
     /// the pig iron; after the acid and iron are in the warehouse each day).
     WetCopperWorks,
@@ -957,7 +978,7 @@ pub enum WorksKind {
     SilverRefinery,
 }
 impl WorksKind {
-    pub const ALL: [Self; 42] = [
+    pub const ALL: [Self; 46] = [
         Self::LoggingCamp,
         Self::CharcoalKiln,
         Self::CokeOvens,
@@ -989,6 +1010,10 @@ impl WorksKind {
         Self::PharmaWorks,
         Self::SolventWorks,
         Self::SugarRefinery,
+        Self::AccumulatorWorks,
+        Self::PhotoWorks,
+        Self::SiliconFurnaceWorks,
+        Self::ChlorosilaneWorks,
         Self::PulpMill,
         Self::CarbonDisulfideWorks,
         Self::ViscoseWorks,
@@ -1034,6 +1059,10 @@ impl WorksKind {
             Self::PharmaWorks => "pharma_works",
             Self::SolventWorks => "solvent_works",
             Self::SugarRefinery => "sugar_refinery",
+            Self::AccumulatorWorks => "accumulator_works",
+            Self::PhotoWorks => "photo_works",
+            Self::SiliconFurnaceWorks => "silicon_furnace_works",
+            Self::ChlorosilaneWorks => "chlorosilane_works",
             Self::PulpMill => "pulp_mill",
             Self::CarbonDisulfideWorks => "carbon_disulfide_works",
             Self::ViscoseWorks => "viscose_works",
@@ -1193,6 +1222,15 @@ pub enum WorksReason {
     /// FERM2-3: no salicylic acid or acetic acid for the pharmaceutical works.
     NoSalicylicAcid,
     NoAceticAcidFeed,
+    /// ADV1e: the warehouse lacks the lead, litharge, silver, nitric acid,
+    /// carbon, silicon metal or hydrochloric acid of the day.
+    NoLeadFeed,
+    NoLithargeFeed,
+    NoSilverFeed,
+    NoNitricAcidFeed,
+    NoCarbonFeed,
+    NoSiliconMetalFeed,
+    NoHydrochloricAcidFeed,
     /// POLY1d-2: no charcoal, dissolving pulp, or carbon disulfide in the warehouse.
     NoCharcoal,
     NoDissolvingPulp,
@@ -1274,6 +1312,13 @@ impl WorksReason {
             Self::MethanolInSpirit => "methanol_in_spirit",
             Self::NoSalicylicAcid => "no_salicylic_acid",
             Self::NoAceticAcidFeed => "no_acetic_acid_feed",
+            Self::NoLeadFeed => "no_lead_feed",
+            Self::NoLithargeFeed => "no_litharge_feed",
+            Self::NoSilverFeed => "no_silver_feed",
+            Self::NoNitricAcidFeed => "no_nitric_acid_feed",
+            Self::NoCarbonFeed => "no_carbon_feed",
+            Self::NoSiliconMetalFeed => "no_silicon_metal_feed",
+            Self::NoHydrochloricAcidFeed => "no_hydrochloric_acid_feed",
             Self::NoCharcoal => "no_charcoal",
             Self::NoDissolvingPulp => "no_dissolving_pulp",
             Self::NoCarbonDisulfide => "no_carbon_disulfide",
@@ -2146,6 +2191,12 @@ pub enum WorksRefusal {
     NoEther,
     NoChloroform,
     NoGranulatedSugar,
+    /// ADV1e: nothing of the ware to sell.
+    NoAccumulator,
+    NoPhotoPaper,
+    NoSiliconMetalStock,
+    NoSiliconCarbideStock,
+    NoChlorosilane,
     OffSpecification,
     /// ACID2e: magazine siting/capacity/safeguards, refinery safeguards, orders, repair.
     InvalidMagazine,
@@ -2268,6 +2319,11 @@ impl WorksRefusal {
             Self::NoEther => "no_ether",
             Self::NoChloroform => "no_chloroform",
             Self::NoGranulatedSugar => "no_granulated_sugar",
+            Self::NoAccumulator => "no_accumulator",
+            Self::NoPhotoPaper => "no_photo_paper",
+            Self::NoSiliconMetalStock => "no_silicon_metal_stock",
+            Self::NoSiliconCarbideStock => "no_silicon_carbide_stock",
+            Self::NoChlorosilane => "no_chlorosilane",
             Self::OffSpecification => "off_specification",
             Self::InvalidMagazine => "invalid_magazine",
             Self::MagazineTooCloseToCity => "magazine_too_close_to_city",

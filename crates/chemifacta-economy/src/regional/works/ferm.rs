@@ -66,6 +66,10 @@ struct RawFile {
     pharma_works: RawPlant,
     solvent_works: RawPlant,
     sugar_refinery: RawPlant,
+    accumulator_works: RawPlant,
+    photo_works: RawPlant,
+    silicon_furnace_works: RawPlant,
+    chlorosilane_works: RawPlant,
     ferm2_merchant: BTreeMap<String, f64>,
 }
 
@@ -104,6 +108,12 @@ pub struct FermWorksSettings {
     pub pharma_works: FermPlant,
     pub solvent_works: FermPlant,
     pub sugar_refinery: FermPlant,
+    /// ADV1e: the accumulator, photographic paper, electric-furnace and
+    /// chlorosilane works.
+    pub accumulator_works: FermPlant,
+    pub photo_works: FermPlant,
+    pub silicon_furnace_works: FermPlant,
+    pub chlorosilane_works: FermPlant,
     pub ferm2_merchant: BTreeMap<String, f64>,
 }
 
@@ -123,6 +133,10 @@ impl FermWorksSettings {
                 pharma_works: raw.pharma_works.into(),
                 solvent_works: raw.solvent_works.into(),
                 sugar_refinery: raw.sugar_refinery.into(),
+                accumulator_works: raw.accumulator_works.into(),
+                photo_works: raw.photo_works.into(),
+                silicon_furnace_works: raw.silicon_furnace_works.into(),
+                chlorosilane_works: raw.chlorosilane_works.into(),
                 ferm2_merchant: raw.ferm2_merchant,
             };
             let positive = |x: f64| x.is_finite() && x > 0.0;
@@ -154,6 +168,10 @@ impl FermWorksSettings {
             WorksKind::PharmaWorks => &self.pharma_works,
             WorksKind::SolventWorks => &self.solvent_works,
             WorksKind::SugarRefinery => &self.sugar_refinery,
+            WorksKind::AccumulatorWorks => &self.accumulator_works,
+            WorksKind::PhotoWorks => &self.photo_works,
+            WorksKind::SiliconFurnaceWorks => &self.silicon_furnace_works,
+            WorksKind::ChlorosilaneWorks => &self.chlorosilane_works,
             _ => return None,
         })
     }
@@ -195,9 +213,28 @@ impl WorksKind {
     }
     /// FERM2-3: the pharmaceutical works, the solvent works and the sugar
     /// refinery (they share `FermState` and `FermRecord`).
-    pub const FERM2: [Self; 3] = [Self::PharmaWorks, Self::SolventWorks, Self::SugarRefinery];
+    pub const FERM2: [Self; 7] = [
+        Self::PharmaWorks,
+        Self::SolventWorks,
+        Self::SugarRefinery,
+        Self::AccumulatorWorks,
+        Self::PhotoWorks,
+        Self::SiliconFurnaceWorks,
+        Self::ChlorosilaneWorks,
+    ];
     pub fn is_ferm2(self) -> bool {
         Self::FERM2.contains(&self)
+    }
+    /// ADV1e: the four works of the advanced materials (they share
+    /// `FermState` and `FermRecord` with FERM2-3).
+    pub const ADV1: [Self; 4] = [
+        Self::AccumulatorWorks,
+        Self::PhotoWorks,
+        Self::SiliconFurnaceWorks,
+        Self::ChlorosilaneWorks,
+    ];
+    pub fn is_adv1(self) -> bool {
+        Self::ADV1.contains(&self)
     }
 }
 
@@ -279,6 +316,44 @@ pub struct FermState {
     pub solvent: Option<SolventMake>,
     #[serde(default, skip_serializing_if = "is_false")]
     pub refinery: bool,
+    /// ADV1e: the make of an accumulator, photographic paper, furnace or
+    /// chlorosilane works.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub adv: Option<AdvMake>,
+}
+
+/// ADV1e: what an advanced-materials works makes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AdvMake {
+    Accumulator,
+    PhotoPaper,
+    SiliconMetal,
+    SiliconCarbide,
+    ChlorosilaneHcl,
+    ChlorosilaneChlorine,
+}
+
+impl AdvMake {
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::Accumulator => "accumulator",
+            Self::PhotoPaper => "photo_paper",
+            Self::SiliconMetal => "silicon_metal",
+            Self::SiliconCarbide => "silicon_carbide",
+            Self::ChlorosilaneHcl => "chlorosilane_hcl",
+            Self::ChlorosilaneChlorine => "chlorosilane_chlorine",
+        }
+    }
+    /// The kind of works the make belongs to.
+    pub fn kind(self) -> WorksKind {
+        match self {
+            Self::Accumulator => WorksKind::AccumulatorWorks,
+            Self::PhotoPaper => WorksKind::PhotoWorks,
+            Self::SiliconMetal | Self::SiliconCarbide => WorksKind::SiliconFurnaceWorks,
+            Self::ChlorosilaneHcl | Self::ChlorosilaneChlorine => WorksKind::ChlorosilaneWorks,
+        }
+    }
 }
 
 fn is_false(b: &bool) -> bool {
@@ -286,6 +361,13 @@ fn is_false(b: &bool) -> bool {
 }
 
 impl FermState {
+    /// ADV1e 「蓄電池工場」「感光材料工場」「電気炉工場」「クロロシラン精留所」.
+    pub fn adv(make: AdvMake) -> Self {
+        Self {
+            adv: Some(make),
+            ..Self::pre(PreMethod::Malting).without_pre()
+        }
+    }
     /// FERM2-3 「製薬所」「溶剤所」「精糖所」.
     pub fn pharma(make: PharmaMake) -> Self {
         Self {
@@ -319,6 +401,7 @@ impl FermState {
             pharma: None,
             solvent: None,
             refinery: false,
+            adv: None,
         }
     }
     pub fn distillery(setting: DistillSetting) -> Self {
@@ -331,6 +414,7 @@ impl FermState {
             pharma: None,
             solvent: None,
             refinery: false,
+            adv: None,
         }
     }
     pub fn vinegar(setting: VinegarSetting) -> Self {
@@ -343,6 +427,7 @@ impl FermState {
             pharma: None,
             solvent: None,
             refinery: false,
+            adv: None,
         }
     }
 }
@@ -359,7 +444,12 @@ pub(super) fn checked_ferm(kind: WorksKind, grams_per_day: u64, state: &FermStat
     if kind.is_ferm2() {
         let none = state.pre.is_none() && state.distill.is_none() && state.vinegar.is_none();
         let fits = none
+            && state.adv.is_some() == kind.is_adv1()
+            && state.adv.is_none_or(|m| m.kind() == kind)
             && match kind {
+                k if k.is_adv1() => {
+                    state.pharma.is_none() && state.solvent.is_none() && !state.refinery
+                }
                 WorksKind::PharmaWorks => {
                     state.pharma.is_some() && state.solvent.is_none() && !state.refinery
                 }
@@ -410,6 +500,17 @@ pub enum FermLimit {
     Phenol,
     SalicylicAcid,
     AceticAcid,
+    /// ADV1e: no lead, litharge, silver, nitric acid, sand, carbon, silicon
+    /// metal or hydrochloric acid, or no power.
+    Lead,
+    Litharge,
+    Silver,
+    NitricAcid,
+    Sand,
+    Carbon,
+    SiliconMetal,
+    HydrochloricAcid,
+    Power,
     /// The spirit holds wood spirit (methanol).
     MethanolInSpirit,
     Fuel,
@@ -435,6 +536,15 @@ impl FermLimit {
             Self::Phenol => "phenol",
             Self::SalicylicAcid => "salicylic_acid",
             Self::AceticAcid => "acetic_acid",
+            Self::Lead => "lead",
+            Self::Litharge => "litharge",
+            Self::Silver => "silver",
+            Self::NitricAcid => "nitric_acid",
+            Self::Sand => "sand",
+            Self::Carbon => "carbon",
+            Self::SiliconMetal => "silicon_metal",
+            Self::HydrochloricAcid => "hydrochloric_acid",
+            Self::Power => "power",
             Self::MethanolInSpirit => "methanol_in_spirit",
             Self::Fuel => "fuel",
             Self::Water => "water",
@@ -448,6 +558,15 @@ impl FermLimit {
             Self::Phenol => WorksReason::NoPhenol,
             Self::SalicylicAcid => WorksReason::NoSalicylicAcid,
             Self::AceticAcid => WorksReason::NoAceticAcidFeed,
+            Self::Lead => WorksReason::NoLeadFeed,
+            Self::Litharge => WorksReason::NoLithargeFeed,
+            Self::Silver => WorksReason::NoSilverFeed,
+            Self::NitricAcid => WorksReason::NoNitricAcidFeed,
+            Self::Sand => WorksReason::NoSand,
+            Self::Carbon => WorksReason::NoCarbonFeed,
+            Self::SiliconMetal => WorksReason::NoSiliconMetalFeed,
+            Self::HydrochloricAcid => WorksReason::NoHydrochloricAcidFeed,
+            Self::Power => WorksReason::NoPower,
             Self::Grain => WorksReason::NoGrain,
             Self::SugarRoot => WorksReason::NoSugarRoot,
             Self::Tuber => WorksReason::NoTuber,
