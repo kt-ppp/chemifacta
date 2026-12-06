@@ -133,6 +133,13 @@ pub(crate) fn cargo_label(planet: Option<&World>, cargo: &str) -> String {
             | "carbon_disulfide"
             | "rayon_fiber"
             | "cellophane"
+            | "salicylic_acid"
+            | "aspirin"
+            | "acetanilide"
+            | "ether"
+            | "chloroform"
+            | "granulated_sugar"
+            | "bone_char"
     ) {
         return crate::translation::lookup(&format!("works.item.{cargo}"));
     }

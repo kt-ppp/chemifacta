@@ -3216,11 +3216,11 @@ func ui4() -> void:
 	if menu == null: return
 	check(row.find_child("ResearchLaboratory", true, false) != null and row.find_child("ResearchBench", true, false) != null, "UI4 the laboratory and bench choices are in the header")
 	var popup := menu.get_popup()
-	var expected := ["lab_bench.build_header.button", "sulfuric_panel.title", "metallurgy_panel.title", "ceramics_panel.title", "soap_panel.title", "fertilizer_panel.title", "elec_panel.title", "organic_panel.title", "hp_panel.title", "polymer_panel.title", "petroleum_lab.title", "ferm_panel.title", "lab_bench.build_header.button_2"]
+	var expected := ["lab_bench.build_header.button", "sulfuric_panel.title", "metallurgy_panel.title", "ceramics_panel.title", "soap_panel.title", "fertilizer_panel.title", "elec_panel.title", "organic_panel.title", "hp_panel.title", "polymer_panel.title", "petroleum_lab.title", "ferm_panel.title", "ferm2_panel.title.pharma", "ferm2_panel.title.food", "lab_bench.build_header.button_2"]
 	check(popup.item_count == expected.size(), "UI4 the menu has %d screens (%d)" % [expected.size(), popup.item_count])
 	for index in range(mini(popup.item_count, expected.size())):
 		check(popup.get_item_text(index) == tr(expected[index]) and not popup.is_item_disabled(index), "UI4 menu item %d is %s" % [index, expected[index]])
-	for name in ["OpenAmmoniaRecovery", "OpenSulfuricAcid", "OpenMetallurgy", "OpenCeramics", "OpenSoap", "OpenFertilizer", "OpenElectro", "OpenOrganic", "OpenHighPressure", "OpenPolymer", "OpenPetroleum"]:
+	for name in ["OpenAmmoniaRecovery", "OpenSulfuricAcid", "OpenMetallurgy", "OpenCeramics", "OpenSoap", "OpenFertilizer", "OpenElectro", "OpenOrganic", "OpenHighPressure", "OpenPolymer", "OpenPetroleum", "OpenPharma", "OpenFood"]:
 		check(row.find_child(name, true, false) == null, "UI4 no separate header button " + name)
 	for name in ["SaveExperiment", "LoadExperiment", "ResetExperiment"]:
 		check(row.find_child(name, true, false) is Button, "UI4 the header keeps the button " + name)

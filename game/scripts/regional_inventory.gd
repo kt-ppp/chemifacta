@@ -26,6 +26,13 @@ const PETROLEUM_WARES := {
 	"bluestone": {"node": "Bluestone", "title": "regional_inventory.bluestone_market.incumbents_title", "market": "works.market_item.bluestone"},
 	# MET3S-2: the litharge market (the warehouse's item of the same name).
 	"litharge": {"node": "Litharge", "title": "regional_inventory.litharge_market.incumbents_title", "market": "works.market_item.litharge"},
+	# FERM2-4: the pharmaceutical, solvent and sugar markets.
+	"salicylic_acid": {"node": "SalicylicAcid", "title": "regional_inventory.salicylic_acid_market.incumbents_title", "market": "works.item.salicylic_acid"},
+	"aspirin": {"node": "Aspirin", "title": "regional_inventory.aspirin_market.incumbents_title", "market": "works.item.aspirin"},
+	"acetanilide": {"node": "Acetanilide", "title": "regional_inventory.acetanilide_market.incumbents_title", "market": "works.item.acetanilide"},
+	"ether": {"node": "Ether", "title": "regional_inventory.ether_market.incumbents_title", "market": "works.item.ether"},
+	"chloroform": {"node": "Chloroform", "title": "regional_inventory.chloroform_market.incumbents_title", "market": "works.item.chloroform"},
+	"granulated_sugar": {"node": "GranulatedSugar", "title": "regional_inventory.granulated_sugar_market.incumbents_title", "market": "works.item.granulated_sugar"},
 }
 ## The market notes of a ware besides the generic two.
 const WARE_NOTE_KEYS := {
@@ -41,6 +48,12 @@ const WARE_NOTE_KEYS := {
 	"cellophane": ["regional_inventory.cellophane_market.note_incumbents"],
 	"lead": ["regional_inventory.lead_market.note_sale"],
 	"litharge": ["regional_inventory.litharge_market.note_buyers"],
+	"salicylic_acid": ["regional_inventory.pharma_market.note_spec", "regional_inventory.salicylic_acid_market.note_buyers"],
+	"aspirin": ["regional_inventory.pharma_market.note_spec", "regional_inventory.aspirin_market.note_buyers"],
+	"acetanilide": ["regional_inventory.pharma_market.note_spec", "regional_inventory.acetanilide_market.note_buyers"],
+	"ether": ["regional_inventory.pharma_market.note_spec", "regional_inventory.ether_market.note_buyers"],
+	"chloroform": ["regional_inventory.pharma_market.note_spec", "regional_inventory.chloroform_market.note_buyers"],
+	"granulated_sugar": ["regional_inventory.granulated_sugar_market.note_buyers"],
 }
 const Bar = preload("res://scripts/sandbox_bar.gd")
 const Formula = preload("res://scripts/formula_display.gd")
@@ -1075,6 +1088,9 @@ func petroleum_sale_dialog(ware: String, quote: Dictionary) -> ConfirmationDialo
 		var sale: Dictionary = SandboxWorkspace.session.call("sell_ware_in", RegionWorkspace.session, region, ware)
 		if sale.get("ok", false):
 			status.text = tr("regional_inventory.refresh.status_text") % [component_name(ware), quantity(float(sale.mass_kg)), Bar.money(int(sale.amount))]
+			# FERM2-4: sugar off the standard sells at the raw sugar's price.
+			if ware == "granulated_sugar" and float(sale.get("quality_coefficient", 1.0)) < 1.0:
+				status.text = tr("regional_inventory.granulated_sugar_market.off_spec") % ("%.2f" % float(sale.quality_coefficient))
 		else:
 			status.text = WorksPanel.error_text(sale)
 		SandboxWorkspace.changed.emit()
