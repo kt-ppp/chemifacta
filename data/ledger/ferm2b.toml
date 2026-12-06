@@ -1,0 +1,404 @@
+# FERM2-2 ledger records (2026-12-06): sugar refining (lime defecation, carbonatation,
+# bone-char filtration and revivification, crystallisation) and the sodium bicarbonate
+# specification. Sources are books published before 1931 (public domain); figures kept in
+# data/ferm2/food-tables.toml are checked against these properties by tests
+# (docs/process/FERM2.md, docs/core/FERM2-2.md). Records keep neutral English names; game
+# texts live in ja.csv.
+schema_version = 1
+
+[[sources]]
+id = "spencer-meade-1917"
+citation = "Spencer, G.L. and Meade, G.P. (1917), A Handbook for Cane-Sugar Manufacturers and Their Chemists, 4th ed., John Wiley & Sons, New York; chapter 'Sugar Refining' (sections 47-57)."
+url = "https://archive.org/details/ahandbookforcan00spengoog"
+retrieved = "2026-12-06"
+revision = "Internet Archive item ahandbookforcan00spengoog, djvu text; sha256 is that of ahandbookforcan00spengoog_djvu.txt"
+sha256 = "724f76466abd7fb44b19df9d7c05b707e96df5104b822b27744c516695d1f6c6"
+permission = "cleared"
+terms_quote = "Published in the United States in 1917 (before 1931): in the public domain in the United States."
+terms_url = "https://archive.org/details/ahandbookforcan00spengoog"
+scope = "Used: refinery defecation and char filtration (lime and phosphoric acid doses, 180 F, bone-black rate and temperatures, adsorption shares of colour, ash and organic non-sugars, revivification, Weinrich decarboniser, composition of new and used bone-black, the 0.4 % calcium sulphide limit), liquor classification by purity, pan temperatures, refinery yields."
+
+[[sources]]
+id = "thorpe-1913-v5-beet-sugar"
+citation = "Thorpe, T.E. (ed.) (1913), A Dictionary of Applied Chemistry, revised and enlarged edition, vol. V, Longmans, Green and Co., London: 'Sugar' (beet sugar manufacture: defecation, carbonatation, evaporation, crystallisation, after-products; properties of sucrose)."
+url = "https://archive.org/details/dictionaryofappl05thorrich"
+retrieved = "2026-12-06"
+revision = "Internet Archive item dictionaryofappl05thorrich, djvu text; sha256 is that of dictionaryofappl05thorrich_djvu.txt"
+sha256 = "2485201be01226ecfa5bc6e000acb88dd2e0e85ca0905a51209d626cec4a36ec"
+permission = "cleared"
+terms_quote = "Public domain: published in 1913 (US public domain before 1931); Thorpe died in 1925 (>100 years pma)."
+terms_url = "https://archive.org/details/dictionaryofappl05thorrich"
+scope = "Used: liming temperature, lime dose and contact time, carbonatation to 0.1 % CaO, second saturation with carbon dioxide and sulphur dioxide, thin-juice and thick-juice densities, vacuum-pan massecuite water, after-product purities and cooling, solubility of sucrose at 15.5 C."
+
+[[records]]
+id = "substance.oxalic_acid"
+name = "oxalic acid"
+aliases = ["ethanedioic acid"]
+kind = "molecule"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+formula = "C2H2O4"
+phase = "s"
+description = "Oxalic acid HOOC-COOH; one of the acids of beet and cane juice that lime precipitates as the calcium salt (FERM2-2)."
+components = []
+
+[[records]]
+id = "substance.calcium_oxalate"
+name = "calcium oxalate"
+aliases = []
+kind = "molecule"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+formula = "CaC2O4"
+phase = "s"
+description = "Calcium oxalate (anhydrous), the insoluble salt that lime defecation removes from sugar juice (FERM2-2)."
+components = []
+
+[[records]]
+id = "substance.calcium_lactate"
+name = "calcium lactate"
+aliases = []
+kind = "molecule"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+formula = "C6H10CaO6"
+phase = "s"
+description = "Calcium lactate (anhydrous), formed when hot lime resolves the invert sugar of a juice into lactic acid (FERM2-2); stays dissolved and adds to the ash and colour."
+components = []
+
+[[records]]
+id = "substance.calcium_sulfite"
+name = "calcium sulfite"
+aliases = []
+kind = "molecule"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+formula = "CaSO3"
+phase = "s"
+description = "Calcium sulfite (anhydrous), the precipitate of sulphur dioxide with lime in the second saturation of a juice (FERM2-2)."
+components = []
+
+[[records]]
+id = "material.sugar_liquor"
+name = "sugar liquor"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+description = "Aqueous liquor of sugars with its dissolved non-sugars and the fine precipitates it carries: diffusion juice, limed juice, thin and thick juice, melted raw sugar, syrup, sweet-water and green syrup (FERM2-2)."
+components = []
+
+[[records]]
+id = "material.raw_sugar"
+name = "raw sugar"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+description = "Raw centrifugal sugar: sucrose crystals with the film of molasses that still adheres (FERM2-2)."
+components = []
+
+[[records]]
+id = "material.sugar_crystals"
+name = "sugar crystals"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+description = "Crystals of sucrose from a vacuum pan after the centrifugal, wet with the film of mother liquor that is left, or dried (FERM2-2)."
+components = []
+
+[[records]]
+id = "material.carbonation_scum"
+name = "carbonation scum"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+description = "Filter-press cake of the carbonatation: calcium carbonate and sulphite, the calcium salts and the coagulated matter, with the liquor it holds (FERM2-2)."
+components = []
+
+[[records]]
+id = "material.bone_char"
+name = "bone char"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+description = "Bone-black (animal charcoal) as a bed: new, in use, washed or revivified; the lot keeps what it has taken up (FERM2-2)."
+components = []
+
+[[records]]
+id = "material.food_vapour"
+name = "food vapour"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+description = "Steam and gases that left a sugar or char operation (FERM2-2)."
+components = []
+
+[[records]]
+id = "material.bicarbonate_lot"
+name = "sodium bicarbonate lot"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+description = "A lot of the works product sodium bicarbonate with the sodium carbonate, chloride and moisture it carries (FERM2-2)."
+components = []
+
+[[properties]]
+id = "ferm2b.liming"
+record = "substance.sucrose"
+quantity = "liming_practice"
+unit = "percent on juice, degC, minutes"
+source = "thorpe-1913-v5-beet-sugar"
+locator = "Sugar: beet sugar manufacture, clarification (defecation)"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [0.5, 0.75, 1.0, 1.5, 2.0, 3.0, 75.0, 80.0, 85.0, 90.0, 5.0, 10.0]
+notes = "[lime on the weight of juice: true defecation low, high; with kieselguhr low, high; usual in factories low, high; temperature at least, preferred low, preferred high, not higher than (degC); contact minutes low, high]."
+[properties.validity]
+temperature_k = { min = 278.15, max = 523.15 }
+pressure_pa = { min = 95000.0, max = 2000000.0 }
+
+[[properties]]
+id = "ferm2b.saturation"
+record = "substance.sucrose"
+quantity = "saturation_practice"
+unit = "percent, Brix"
+source = "thorpe-1913-v5-beet-sugar"
+locator = "Sugar: carbonatation, concentration, crystallisation"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [0.1, 0.5, 0.01, 0.04, 12.0, 13.0, 55.0, 60.0, 5.0, 10.0]
+notes = "[first saturation to alkalinity % CaO (not beyond: the impurities re-dissolve); lime added before the second saturation %; final alkalinity % CaO low, high; thin juice Brix low, high; thick juice Brix low, high; water in the massecuite % low, high]."
+[properties.validity]
+temperature_k = { min = 278.15, max = 523.15 }
+pressure_pa = { min = 95000.0, max = 2000000.0 }
+
+[[properties]]
+id = "ferm2b.solubility"
+record = "substance.sucrose"
+quantity = "saturated_solution_15_5c"
+unit = "percent, specific gravity"
+source = "thorpe-1913-v5-beet-sugar"
+locator = "Sugar: properties of sucrose"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [66.0, 1.326]
+notes = "[percent sucrose of a saturated aqueous solution at 15.5 C, its specific gravity]."
+[properties.validity]
+temperature_k = { min = 278.15, max = 523.15 }
+pressure_pa = { min = 95000.0, max = 2000000.0 }
+
+[[properties]]
+id = "ferm2b.after_products"
+record = "substance.sucrose"
+quantity = "after_product_practice"
+unit = "purity, degC, days"
+source = "thorpe-1913-v5-beet-sugar"
+locator = "Sugar: treatment of the centrifugal syrup and after-products"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [70.0, 80.0, 65.0, 70.0, 58.0, 60.0, 85.0, 90.0, 25.0, 40.0, 4.0, 5.0]
+notes = "[green syrup purity low, high; mother syrup of the after-product massecuite low, high; exhausted molasses low, high; crystalliser entry temperature degC low, high; final temperature degC low, high; days of cooling low, high]."
+[properties.validity]
+temperature_k = { min = 278.15, max = 523.15 }
+pressure_pa = { min = 95000.0, max = 2000000.0 }
+
+[[properties]]
+id = "ferm2b.char_adsorption"
+record = "material.bone_char"
+quantity = "adsorption_shares"
+unit = "fraction"
+source = "spencer-meade-1917"
+locator = "Section 53, Action of bone-black on sugar solutions"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [0.8, 0.85, 0.3, 0.4, 0.5, 0.6]
+notes = "[share of the colour taken up low, high; of the mineral matter (ash) low, high; of the organic non-sugars low, high, of the combined on-flowing liquors]. Carbonates, sulphates and phosphates are taken up readily, chlorides and nitrates little; invert sugar much more than sucrose."
+[properties.validity]
+temperature_k = { min = 278.15, max = 523.15 }
+pressure_pa = { min = 95000.0, max = 2000000.0 }
+
+[[properties]]
+id = "ferm2b.char_practice"
+record = "material.bone_char"
+quantity = "filter_practice"
+unit = "mixed"
+source = "spencer-meade-1917"
+locator = "Section 53, Char filtration"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [1.0, 71.1, 65.6, 24.0, 150.0, 20.0, 3.0, 8.0, 10.0, 0.004]
+notes = "[at least pounds of burned bone-black per pound of raw sugar melted; liquor temperature degC (160 F); char to be cooled to at most degC (150 F); hours of a run or longer; liquor rate cubic feet per hour on one filter; moisture % of the washed char entering the driers; leaving the driers; hours of washing low, high; calcium sulphide fraction above which the black is unfit]."
+[properties.validity]
+temperature_k = { min = 278.15, max = 523.15 }
+pressure_pa = { min = 95000.0, max = 2000000.0 }
+
+[[properties]]
+id = "ferm2b.char_composition"
+record = "material.bone_char"
+quantity = "analysis_new_and_used"
+unit = "percent"
+source = "spencer-meade-1917"
+locator = "Section 53, composition of bone-black and its alteration by use"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [9.61, 0.59, 0.16, 0.06, 8.92, 0.06, 80.7, 10.8, 0.67, 0.55, 0.24, 4.48, 0.23, 83.13]
+notes = "[new black: carbon, insoluble silica, calcium sulphate, calcium sulphide, calcium carbonate, iron, undetermined; after six months of use: the same seven (percent by mass)]. The undetermined part (mostly calcium phosphate) is a remainder of the analysis."
+[properties.validity]
+temperature_k = { min = 278.15, max = 523.15 }
+pressure_pa = { min = 95000.0, max = 2000000.0 }
+
+[[properties]]
+id = "ferm2b.liquors"
+record = "material.sugar_liquor"
+quantity = "liquor_classes"
+unit = "purity, degC"
+source = "spencer-meade-1917"
+locator = "Section 54, Crystallization of the sugar: classification of the liquors"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [99.0, 99.5, 90.0, 93.0, 84.0, 87.0, 75.0, 80.0, 82.2, 48.9, 54.4]
+notes = "[first liquor purity low, high; second low, high; third low, high; fourth low, high; pan temperature for hard (granulated) sugar degC (180 F); for soft sugars low, high degC (120-130 F)]."
+[properties.validity]
+temperature_k = { min = 278.15, max = 523.15 }
+pressure_pa = { min = 95000.0, max = 2000000.0 }
+
+[[properties]]
+id = "ferm2b.refinery_balance"
+record = "material.sugar_crystals"
+quantity = "refinery_yield"
+unit = "percent"
+source = "spencer-meade-1917"
+locator = "Section 57, Yield of refined sugar; section 58 (control test of standard granulated)"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [95.0, 92.3, 5.0, 34.0, 1.0, 99.75, 34.0, 22.0, 6.0, 22.0, 16.0]
+notes = "[polarisation of the melt; granulated yield % of the melt; syrup yield %; syrup polarisation; sucrose lost %; standard granulated polarisation; barrel syrup analysis: polarisation, reducing sugars, ash, water, organic non-sugar (percent)]."
+[properties.validity]
+temperature_k = { min = 278.15, max = 523.15 }
+pressure_pa = { min = 95000.0, max = 2000000.0 }
+
+[[properties]]
+id = "ferm2b.raw_and_washed"
+record = "material.raw_sugar"
+quantity = "raw_sugar_figures"
+unit = "mixed"
+source = "spencer-meade-1917"
+locator = "Sections 48-50, Raw sugars and the washing of the raw crystals"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [94.8, 95.7, 98.5, 99.0, 80.0, 14.0, 18.0, 65.0, 70.0]
+notes = "[average polarisation of raw sugars 1908-14 low, high; purity of the washed sugar low, high; purity of the raw-sugar washings; washings % of the weight of raws low, high; Brix of the syrup of the magma low, high]."
+[properties.validity]
+temperature_k = { min = 278.15, max = 523.15 }
+pressure_pa = { min = 95000.0, max = 2000000.0 }
+
+[[properties]]
+id = "ferm2b.refinery_defecation"
+record = "material.sugar_liquor"
+quantity = "refinery_defecation_doses"
+unit = "mixed"
+source = "spencer-meade-1917"
+locator = "Section 51, Defecation"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [1000.0, 500.0, 600.0, 180.0, 54.0, 60.0, 10.0, 12.0]
+notes = "[pounds of lime per million pounds of raw sugar melted; available P2O5 pounds low, high; liquor temperature F; washed-sugar liquor Brix; raw washings Brix; available P2O5 % of the black paste low, high]."
+[properties.validity]
+temperature_k = { min = 278.15, max = 523.15 }
+pressure_pa = { min = 95000.0, max = 2000000.0 }
+
+[[bindings]]
+namespace = "ferm2b"
+key = "sugar_liquor"
+record = "material.sugar_liquor"
+
+[[bindings]]
+namespace = "ferm2b"
+key = "raw_sugar"
+record = "material.raw_sugar"
+
+[[bindings]]
+namespace = "ferm2b"
+key = "sugar_crystals"
+record = "material.sugar_crystals"
+
+[[bindings]]
+namespace = "ferm2b"
+key = "carbonation_scum"
+record = "material.carbonation_scum"
+
+[[bindings]]
+namespace = "ferm2b"
+key = "bone_char"
+record = "material.bone_char"
+
+[[bindings]]
+namespace = "ferm2b"
+key = "food_vapour"
+record = "material.food_vapour"
+
+[[bindings]]
+namespace = "ferm2b"
+key = "bicarbonate_lot"
+record = "material.bicarbonate_lot"

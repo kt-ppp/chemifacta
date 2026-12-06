@@ -1,0 +1,274 @@
+# FERM2-2 provisional settings: stock compositions of the merchants and of the diffusion
+# house, rates and shapes of the side reactions, bench stock, instruments and times.
+# Everything here is [provisional] unless a comment says it is a [simplification] or a
+# [derived] figure; the sourced figures live in food-tables.toml (docs/core/FERM2-2.md).
+schema_version = 1
+classification = "provisional"
+
+[ranges]
+charge_kg = [0.001, 50000.0]
+water_kg = [0.0, 100000.0]
+temperature_k = [273.15, 423.15]
+hours = [0.01, 200.0]
+gas_kg = [0.0, 5000.0]
+
+# Diffusion juice of the sugar root (FERM1 crop: sucrose 14 % of the root). The shares are of the juice;
+# water is the rest. The non-sugar shares are provisional (no source gives a juice analysis).
+[stock.juice]
+sucrose = 0.13
+glucose = 0.0005
+fructose = 0.0005
+nacl = 0.0015
+caso4 = 0.0004
+phosphoric = 0.0005
+oxalic = 0.0003
+organic = 0.010
+colour = 0.0025
+
+# Centrifugal raw sugar of polarisation about 96 (Spencer and Meade: 94.8 to 95.7 average, more
+# above 96 in 1914); the non-sugar shares are provisional. Water is the rest.
+[stock.raw_sugar]
+sucrose = 0.960
+glucose = 0.005
+fructose = 0.005
+nacl = 0.004
+caso4 = 0.003
+phosphoric = 0.0005
+oxalic = 0.0005
+organic = 0.010
+colour = 0.002
+
+# Lime of the works: slaked lime with a little undecomposed limestone.
+[stock.lime]
+hydroxide = 0.96
+
+# Sodium bicarbonate of the works (SALT1 product); water is the rest.
+[stock.bicarbonate_crude]
+carbonate = 0.012
+nacl = 0.004
+water = 0.002
+[stock.bicarbonate_pure]
+carbonate = 0.0002
+nacl = 0.0001
+water = 0.0004
+
+# Composition of the organic lumps (mass percent of C, H, O, N) [simplification: each is one lump].
+[lumps]
+organic = [47.0, 6.4, 43.6, 3.0]
+colour = [55.0, 5.0, 35.0, 5.0]
+# Grey-green colour that the sulphide and the iron of a worn black give to a liquor, per kg (the
+# colour reading counts them with these weights).
+sulphide_weight = 20.0
+iron_weight = 5.0
+
+# Lime defecation.
+[defecation]
+temperature_k = [323.15, 368.15]
+dose = [0.0005, 0.08]
+coag_start_k = 343.15
+coag_full_k = 353.15
+organic_max = 0.85
+organic_scale = 0.004
+colour_max = 0.30
+colour_scale = 0.006
+# Invert sugar resolved by hot lime into lactic acid: share per hour at 353.15 K and factor per 10 K.
+invert_per_h = 14.0
+invert_q10 = 2.5
+# Sucrose turned to caramel above this temperature: share per hour at 10 K above, and factor per 10 K.
+caramel_start_k = 363.15
+caramel_per_h = 0.01
+caramel_q10 = 2.5
+neutralisation_kj_per_mol = 60.0
+
+# Saturation with carbon dioxide or sulphur dioxide and the filter press.
+[carbonation]
+absorption = 0.92
+# Alkalinity (kg CaO per kg liquor) below which the precipitate begins to re-dissolve.
+alkalinity_safe = 0.0005
+redissolve_max = 0.6
+redissolve_scale = 1.0
+bleach_max = 0.5
+bleach_mol_per_kg_colour = 20.0
+# Inversion of sucrose by free acid: share per hour per mmol of acid per kg, at 353.15 K, factor per 10 K.
+inversion_per_mmol_h = 0.002
+inversion_ref_k = 353.15
+inversion_q10 = 3.0
+# Kilograms of liquor that a kilogram of dry cake keeps.
+cake_liquor_per_solid = 1.0
+hours = [0.05, 12.0]
+# Heat released per mole of lime neutralised by carbon dioxide or by sulphur dioxide [derived from the
+# standard formation enthalpies of Ca(OH)2, CaCO3, CaSO3, CO2, SO2 and water; handbook values, not from the cleared sources].
+heat_co2_kj_per_mol = 113.8
+heat_so2_kj_per_mol = 158.9
+
+# Evaporation (multiple effect or single, under vacuum).
+[evaporation]
+temperature_k = [313.15, 383.15]
+brix = [0.20, 0.85]
+entrainment = 0.0003
+# Calcium sulphate that stays in solution, kg per kg of water [provisional handbook value].
+caso4_per_kg_water = 0.0021
+colour_per_h = 0.0002
+colour_ref_k = 358.15
+colour_q10 = 2.5
+latent_kj_per_kg_273 = 2501.0
+latent_kj_per_kg_per_k = 2.3
+
+# Bone-char filter.
+[bed]
+removal_colour = 0.825
+removal_organic = 0.55
+removal_salts = 0.35
+removal_nacl = 0.03
+removal_invert = 0.6
+removal_sucrose = 0.004
+capacity_colour = 0.05
+capacity_organic = 0.05
+capacity_salts = 0.04
+capacity_invert = 0.03
+# Kilograms of liquor per kilogram of char per hour at which the removal falls to a half.
+flow_ref = 1.5
+# Activity of the black: carbon share of a new black, exponent, and the deposit share at which it falls to 1/e.
+carbon_ref = 0.0961
+carbon_exponent = 0.8
+deposit_scale = 0.03
+pore_liquor_per_kg = 0.4
+liquor_k = [300.0, 365.0]
+bed_k = [280.0, 450.0]
+hours = [0.5, 200.0]
+scorch_k = 339.15
+scorch_per_10k = 0.003
+scorch_cap = 0.03
+wetting_kj_per_kg = 12.0
+sulphide_leach = 0.00005
+iron_leach = 0.00002
+leach_cap = 0.2
+iron_ref = 0.002
+
+# Sweetening off with hot water.
+[sweeten]
+temperature_k = [330.0, 375.0]
+displacement = 2.0
+desorb_invert = 0.8
+
+# Drying and burning the black in the kiln and the decarboniser.
+[revivify]
+kiln_k = [500.0, 1100.0]
+hours = [0.2, 12.0]
+char_mid_k = 700.0
+char_width_k = 40.0
+sulphate_per_h = 0.25
+sulphate_ref_k = 1000.0
+sulphate_scale_k = 60.0
+burn_deposit_per_h = 1.5
+burn_deposit_ref_k = 800.0
+burn_deposit_scale_k = 80.0
+burn_constituent_per_h = 0.005
+burn_constituent_ref_k = 800.0
+burn_constituent_scale_k = 50.0
+o2_mass_fraction = 0.2315
+# Enthalpies, kJ per mole [derived from handbook formation enthalpies]: burning carbon (released), reducing
+# calcium sulphate with carbon (taken in), evaporating water (taken in).
+burn_kj_per_mol = 393.5
+sulphate_reduction_kj_per_mol = 165.1
+vaporisation_kj_per_mol = 40.65
+air_kg = [0.0, 100000.0]
+
+# Vacuum pan, crystalliser and centrifugal.
+[crystal]
+pan_k = [303.15, 373.15]
+cool_k = [283.15, 373.15]
+water_fraction = [0.03, 0.20]
+hours = [0.2, 200.0]
+# Sucrose in a saturated solution, percent by mass, a + b t + c t^2 (t in degC) [Herzfeld's form, not read
+# from the cleared sources; the 15.5 C value agrees with the 66 % of Thorpe within 0.5 %].
+solubility_a = 64.18
+solubility_b = 0.1337
+solubility_c = 0.00053
+# Heat released on crystallising a mole of sucrose, kJ (the heat of solution of sucrose is +5.9, taken in on dissolving) [provisional handbook value].
+# Raise of the saturation by the non-sugars: Q = 1 + q * non-sugar / water.
+saturation_q = 0.12
+false_grain_max = 0.15
+false_grain_tau_h = 4.0
+free_cooling_k_per_h = 3.0
+false_grain_per_k_h = 0.01
+film_per_crystal = 0.03
+wash_kappa = 2.0
+wash_saturation = 0.3
+wash_kg_max_per_crystal = 0.5
+crystallisation_kj_per_mol = 5.9
+
+# Drying of sugar (hot air).
+[dry]
+temperature_k = [293.15, 373.15]
+per_h = 0.8
+ref_k = 333.15
+scale_k = 25.0
+
+[tests]
+chloride_mmol_per_kg = 2.0
+# Alkalinity of the lot, kg CaO per kg, above which the phenolphthalein is red; sodium carbonate in a bicarbonate.
+phenolphthalein_mmol_per_kg = 3.0
+sample_g = 1.0
+
+# Granulated sugar as sold [provisional but for the standard polarisation, which is the control test
+# of the refinery in the source].
+[granulated]
+pol_min = 0.9975
+moisture_max = 0.001
+ash_max = 0.0005
+colour_max = 0.0005
+reducing_max = 0.001
+
+[bench]
+juice_kg = 100.0
+raw_sugar_kg = 50.0
+lime_kg = 5.0
+char_kg = 100.0
+bicarbonate_crude_kg = 10.0
+bicarbonate_pure_kg = 10.0
+
+[instruments]
+balance_resolution_kg = 0.001
+balance_random_kg = 0.0005
+thermometer_resolution_k = 0.5
+thermometer_random_k = 0.2
+refractometer_resolution = 0.001
+refractometer_random = 0.0005
+polarimeter_resolution = 0.0005
+polarimeter_random = 0.0003
+burette_resolution_ml = 0.05
+burette_random_ml = 0.03
+colorimeter_resolution = 0.00005
+colorimeter_random = 0.00003
+alkalinity_resolution = 0.00002
+alkalinity_random = 0.00001
+reducing_resolution = 0.00002
+reducing_random = 0.00001
+ash_resolution_fraction = 0.00002
+ash_random_fraction = 0.00001
+moisture_resolution_fraction = 0.0001
+moisture_random_fraction = 0.00005
+char_resolution_fraction = 0.0002
+char_random_fraction = 0.0001
+heat_resolution_kj = 1.0
+heat_random_kj = 0.5
+
+[time]
+setup_s = 900.0
+pour_s = 120.0
+weigh_s = 60.0
+observe_s = 30.0
+brix_s = 120.0
+polarisation_s = 300.0
+alkalinity_s = 300.0
+reducing_s = 900.0
+colour_s = 300.0
+ash_s = 3600.0
+moisture_s = 1800.0
+char_s = 1800.0
+titration_s = 600.0
+ignition_s = 1800.0
+chloride_s = 300.0
+phenolphthalein_s = 120.0
+filter_hour_s = 3600.0

@@ -128,8 +128,8 @@ pub fn instrument_facts(id: &str) -> Option<InstrumentFacts> {
     use chemifacta_lab::{
         ammonia_recovery as ammonia, cellulose, chlor_alkali as salt, coal_gas,
         copper_fire as fire, copper_refining as copper, copper_wet as wet, fermentation as ferm,
-        fertilizer, high_pressure as hp, metallurgy, nitric, organic, pharma, preheater, resin,
-        rubber, soap, sulfuric_acid as acid,
+        fertilizer, food, high_pressure as hp, metallurgy, nitric, organic, pharma, preheater,
+        resin, rubber, soap, sulfuric_acid as acid,
     };
     let mass = || physical("mass", T::Balance);
     let temperature = || physical("temperature", T::Thermometer);
@@ -160,6 +160,7 @@ pub fn instrument_facts(id: &str) -> Option<InstrumentFacts> {
         | cellulose::BALANCE
         | ferm::BALANCE
         | pharma::BALANCE
+        | food::BALANCE
         | "soap-balance" => mass(),
         "client-inspection-mass" => physical("inspected_mass", T::Balance),
         "thermometer"
@@ -173,7 +174,8 @@ pub fn instrument_facts(id: &str) -> Option<InstrumentFacts> {
         | resin::THERMOMETER
         | cellulose::THERMOMETER
         | ferm::THERMOMETER
-        | pharma::THERMOMETER => temperature(),
+        | pharma::THERMOMETER
+        | food::THERMOMETER => temperature(),
         "petroleum-fire-tester" => physical("fire_point", T::Thermometer),
         "ph-meter" | "met-ph" | "recovery-ph" | "sulfuric-ph" => physical("ph", T::PhMeter),
         "volume-meter" | "recovery-volume" | "sulfuric-volume" | "elec-gas-burette" => volume(),
@@ -183,7 +185,8 @@ pub fn instrument_facts(id: &str) -> Option<InstrumentFacts> {
         | nitric::BURETTE
         | soap::BURETTE
         | ferm::BURETTE
-        | pharma::BURETTE => volume(),
+        | pharma::BURETTE
+        | food::BURETTE => volume(),
         "hp-gas-meter" => physical("gas_volume", T::GasMeter),
         "hp-electricity-meter" | cellulose::ELECTRICITY_METER => {
             physical("electricity", T::EnergyMeter)
@@ -203,7 +206,15 @@ pub fn instrument_facts(id: &str) -> Option<InstrumentFacts> {
         ferm::CALORIMETER => physical("fermentation_heat", T::EnergyMeter),
         pharma::MELTING_APPARATUS => physical("melting_point", T::Thermometer),
         pharma::ASH_BALANCE => physical("ash_fraction", T::Balance),
-        pharma::CALORIMETER => physical("reaction_heat", T::EnergyMeter),
+        pharma::CALORIMETER | food::CALORIMETER => physical("reaction_heat", T::EnergyMeter),
+        food::REFRACTOMETER => physical("refractometer_scale", T::ConcentrationMeter),
+        food::POLARIMETER => physical("optical_rotation", T::Polarimetry),
+        food::ALKALINITY => physical("alkalinity_fraction", T::ConcentrationMeter),
+        food::REDUCING => physical("reducing_sugar_fraction", T::ConcentrationMeter),
+        food::COLORIMETER => physical("colour_fraction", T::ConcentrationMeter),
+        food::ASH_BALANCE => physical("ash_fraction", T::Balance),
+        food::MOISTURE_BALANCE => physical("moisture_fraction", T::Balance),
+        food::CHAR_TEST => physical("char_test_fraction", T::ConcentrationMeter),
         // HP1e: the nitric hydrometer reads a density; the strength worked
         // from it and the titrated strengths stay apart.
         nitric::HYDROMETER | resin::DENSITY_METER | cellulose::DENSITY_METER => {

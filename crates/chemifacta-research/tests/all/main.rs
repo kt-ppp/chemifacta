@@ -1,5 +1,6 @@
 mod ammonia_recovery;
 mod ferm1_fermentation;
+mod ferm2_food;
 mod ferm2_pharma;
 mod hp1f2_air_coke;
 mod hp1f_coal;

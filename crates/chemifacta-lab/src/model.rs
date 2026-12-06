@@ -1338,6 +1338,108 @@ pub enum Operation {
     ObservePharma {
         lot: String,
     },
+    /// FERM2-2: sugar refinery and bicarbonate bench operations.
+    PourFood {
+        from: String,
+        to: String,
+        mass_kg: f64,
+    },
+    WeighFood {
+        lot: String,
+    },
+    MeltFood {
+        sugar: String,
+        sugar_kg: f64,
+        water_kg: f64,
+        temperature_k: f64,
+        liquor_to: String,
+    },
+    DefecateFood {
+        juice: String,
+        juice_kg: f64,
+        lime: String,
+        lime_kg: f64,
+        temperature_k: f64,
+        hours: f64,
+        limed_to: String,
+    },
+    CarbonateFood {
+        limed: String,
+        limed_kg: f64,
+        gas: chemifacta_core::food::sugar::Gas,
+        gas_kg: f64,
+        temperature_k: f64,
+        hours: f64,
+        liquor_to: String,
+        scum_to: String,
+        gas_to: Option<String>,
+    },
+    EvaporateFood {
+        liquor: String,
+        liquor_kg: f64,
+        target_brix: f64,
+        temperature_k: f64,
+        hours: f64,
+        syrup_to: String,
+        scale_to: Option<String>,
+        vapour_to: Option<String>,
+    },
+    FilterCharFood {
+        liquor: String,
+        liquor_kg: f64,
+        bed: String,
+        bed_kg: f64,
+        liquor_k: f64,
+        bed_k: f64,
+        hours: f64,
+        filtrate_to: String,
+        spent_to: String,
+        gas_to: Option<String>,
+    },
+    SweetenOffFood {
+        bed: String,
+        bed_kg: f64,
+        water_kg: f64,
+        temperature_k: f64,
+        bed_to: String,
+        sweet_to: String,
+    },
+    RevivifyFood {
+        bed: String,
+        bed_kg: f64,
+        kiln_k: f64,
+        hours: f64,
+        air_kg: f64,
+        revived_to: String,
+        gas_to: Option<String>,
+    },
+    CrystalliseFood {
+        liquor: String,
+        liquor_kg: f64,
+        water_fraction: f64,
+        pan_k: f64,
+        cool_k: f64,
+        hours: f64,
+        wash_kg: f64,
+        crystals_to: String,
+        syrup_to: String,
+        vapour_to: Option<String>,
+    },
+    DryFood {
+        wet: String,
+        wet_kg: f64,
+        temperature_k: f64,
+        hours: f64,
+        dried_to: String,
+        vapour_to: Option<String>,
+    },
+    TestFood {
+        lot: String,
+        test: chemifacta_core::food::view::Test,
+    },
+    ObserveFood {
+        lot: String,
+    },
     /// POLY1d: regenerated-cellulose, pulping & CS2 bench operations.
     PourCellulose {
         from: String,
@@ -2244,6 +2346,8 @@ pub enum ObservationKind {
     Ferm(crate::fermentation::FermObservation),
     /// FERM2: what a medicinal-chemicals trial or look shows (no composition).
     Pharma(crate::pharma::PharmaObservation),
+    /// FERM2-2: what a sugar-house or bicarbonate trial or look shows (no composition).
+    Food(crate::food::FoodObservation),
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -2290,6 +2394,8 @@ pub enum Warning {
     Ferm(Box<crate::fermentation::FermEvaluation>),
     /// FERM2 backend truth (carboxylation, acetylation, ether, chloroform); redacted.
     Pharma(Box<crate::pharma::PharmaEvaluation>),
+    /// FERM2-2: redacted backend truth of a sugar-house or bicarbonate step.
+    Food(Box<crate::food::FoodEvaluation>),
     /// M3c opt-in caloric proxy; physical reaction/solute heat is unevaluated.
     UncalibratedBrineCaloricProxy {
         missing_species: Vec<String>,
