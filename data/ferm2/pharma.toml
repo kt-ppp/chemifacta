@@ -1,0 +1,303 @@
+# FERM2 provisional settings: rates, side-reaction shapes, boiling points and densities
+# (general handbook values, not read from the sources of the ledger), enthalpies, bench stock,
+# instruments and times. Everything here is [provisional] unless a comment says it is a
+# [simplification] or a [derived] figure (docs/core/FERM2-1.md).
+schema_version = 1
+classification = "provisional"
+
+[ranges]
+charge_kg = [0.001, 5000.0]
+water_kg = [0.0, 20000.0]
+temperature_k = [273.15, 523.15]
+hours = [0.05, 100.0]
+pressure_pa = [90000.0, 2000000.0]
+
+# Carboxylation of sodium phenate (Kolbe at atmospheric pressure, Schmitt under CO2 pressure).
+[carboxylation]
+alkali_ratio = [0.5, 1.2]
+schmitt_min_pa = 300000.0
+schmitt_full_pa = 500000.0
+kolbe_max_pa = 150000.0
+schmitt_tau_h = 1.5
+schmitt_ref_k = 398.15
+kolbe_tau_h = 2.5
+kolbe_ref_k = 453.15
+kolbe_min_k = 423.15
+q10 = 2.0
+# Share of the carboxylated phenate that gives the para acid where it becomes the main
+# product (220 C, the source); it rises from the well regulated share (the source, up to
+# 150 C) as the fourth power of the way between the two temperatures [provisional shape].
+para_at_493k = 0.6
+para_exponent = 4.0
+para_per_excess_alkali = 0.5
+# Share of the phenate lost to resinous matter on the way [simplification].
+resin_fraction = 0.005
+
+# Precipitation, crystallisation and washing.
+[crystals]
+# Share of a wet cake's own mass that is mother liquor.
+entrainment = 0.12
+# Share of the resinous matter that stays in the crystals after a hot filtration.
+resin_kept_on_recrystallisation = 0.1
+cold_k = 298.15
+hot_k = 373.15
+ethanol_hot_k = 351.15
+min_cool_k = 273.15
+# Hydrolysis of aspirin in hot water or in damp drying: per hour at 313.15 K and factor per 10 K.
+hydrolysis_per_h = 0.004
+hydrolysis_q10 = 2.2
+# Drying: share of the volatile liquid removed per hour at 333.15 K, and the factor per 25 K.
+dry_per_h = 0.8
+dry_scale_k = 25.0
+dry_max_k = 393.15
+
+[acetanilide]
+open_loss = 0.05
+open_conversion = 0.995
+closed_k = 30.0
+tau_h = 6.0
+tau_ref_k = 423.15
+q10 = 2.0
+min_k = 413.15
+max_k = 483.15
+
+[aspirin]
+catalyst_factor = 10.0
+max_catalyst_fraction = 0.02
+tau_ref_h = 1.17
+tau_ref_k = 323.15
+min_k = 293.15
+max_k = 393.15
+# Salicylosalicylic acid above the limit: share of the aspirin that turns per hour at 20 K above it.
+salsalate_limit_k = 363.15
+salsalate_per_h = 0.3
+salsalate_scale_k = 20.0
+# Iron vessel: share of the salicylic acid that dissolves iron as the violet complex.
+iron_fraction = 0.003
+
+[ester]
+k_eq = 5.0
+tau_h = 200.0
+tau_ref_k = 338.15
+catalyst_gain = 400.0
+q10 = 2.0
+min_k = 323.15
+max_k = 383.15
+max_catalyst_fraction = 0.1
+
+[ether]
+low_k = 403.15
+high_k = 418.15
+full_conversion_k = 403.15
+no_conversion_k = 383.15
+base_ethylene = 0.01
+base_aldehyde = 0.01
+ethylene_per_k = 0.02
+aldehyde_per_k = 0.015
+max_side = 0.9
+acid_capacity_ratio = 25.0
+max_feed_per_acid_h = 1.5
+water_retained = 0.15
+so2_dissolved = 0.3
+evaporation_loss = 0.01
+
+[chloroform]
+cooling_k = 333.15
+loss_start_k = 333.15
+loss_full_k = 353.15
+loss_max = 0.5
+ethanol_yield = 0.55
+acetone_yield = 1.0
+tau_h = 2.0
+tau_ref_k = 313.15
+q10 = 2.0
+min_k = 283.15
+max_k = 363.15
+available_chlorine = 0.35
+# Water carried over with the chloroform in the steam distillation: the vapour pressures 16.5 kPa and
+# 84.6 kPa at 329.2 K [derived], kg water per kg chloroform.
+water_carry = 0.029
+
+[rectify]
+width_k = 3.0
+azeotrope_k = 332.55
+azeotrope_ethanol_fraction = 0.07
+condenser_loss = 0.005
+loss_below_k = 318.15
+min_cut_k = 200.0
+max_cut_k = 650.0
+
+[melting]
+# Depression of the melting point per mole fraction of liquid-soluble impurity [simplification
+# of the ideal solution: R T^2 / heat of fusion for a typical aromatic acid].
+depression_k = 55.0
+pure_c = { "substance.salicylic_acid" = 158.0, "substance.acetanilide" = 114.2, "substance.acetylsalicylic_acid" = 135.0, "substance.p_hydroxybenzoic_acid" = 214.5, "substance.salicylosalicylic_acid" = 148.0 }
+
+[tests]
+# Smallest share of a free ortho-hydroxy acid that the ferric chloride test shows as a faint colour,
+# and as a full violet colour.
+iron_faint = 0.0005
+iron_violet = 0.005
+acid_reaction_mmol_per_kg = 0.5
+aldehyde_mmol_per_kg = 2.0
+chloride_mmol_per_kg = 0.5
+titration_sample_g = 1.0
+
+[bench]
+phenol_kg = 20.0
+aniline_kg = 20.0
+acetic_kg = 20.0
+anhydride_kg = 20.0
+methanol_kg = 20.0
+ethanol_kg = 20.0
+acetone_kg = 20.0
+bleaching_kg = 50.0
+sulfuric_kg = 20.0
+
+[instruments]
+balance_resolution_kg = 0.0001
+balance_random_kg = 0.00005
+thermometer_resolution_k = 0.1
+thermometer_random_k = 0.05
+melting_resolution_k = 0.5
+melting_random_k = 0.3
+burette_resolution_ml = 0.05
+burette_random_ml = 0.03
+hydrometer_resolution = 0.0005
+hydrometer_random = 0.0003
+ash_resolution_fraction = 0.00005
+ash_random_fraction = 0.00003
+heat_resolution_kj = 1.0
+heat_random_kj = 0.5
+
+[time]
+setup_s = 600.0
+pour_s = 60.0
+weigh_s = 60.0
+observe_s = 30.0
+melting_s = 900.0
+iron_s = 120.0
+ash_s = 3600.0
+titration_s = 900.0
+gravity_s = 300.0
+acid_s = 120.0
+chloride_s = 300.0
+aldehyde_s = 300.0
+
+# Densities at 298.15 K of the pure liquids, kg/L (additive volumes are a [simplification]).
+[density]
+"species.legacy_001" = 0.9970
+"substance.ethanol" = 0.7850
+"substance.methanol" = 0.7870
+"substance.acetone" = 0.7840
+"substance.acetic_acid" = 1.0440
+"substance.acetic_anhydride" = 1.0750
+"substance.acetaldehyde" = 0.7800
+"substance.diethyl_ether" = 0.7077
+"substance.chloroform" = 1.4788
+"substance.methyl_salicylate" = 1.1740
+"substance.aniline" = 1.0190
+
+# Boiling points, K. Solids and salts are not listed (they stay in the pot).
+[boiling_point_k]
+"species.legacy_055" = 263.1
+"substance.ethylene" = 169.4
+"substance.acetaldehyde" = 293.3
+"substance.diethyl_ether" = 307.7
+"substance.acetone" = 329.2
+"substance.chloroform" = 334.3
+"substance.methanol" = 337.7
+"substance.ethanol" = 351.4
+"species.legacy_001" = 373.15
+"species.legacy_057" = 381.7
+"substance.acetic_acid" = 391.2
+"substance.acetic_anhydride" = 413.0
+"substance.phenol" = 455.0
+"substance.aniline" = 457.2
+"substance.methyl_salicylate" = 495.2
+
+# Solubility, g of solute per kg of solvent, at 298.15 K and at the hot temperature (373.15 K in
+# water, 351.15 K in ethanol). The sourced ones equal the specifications of the ledger
+# (ferm2.* properties) and are checked against them. Species not listed are miscible (liquids) or
+# taken as fully dissolved (very soluble salts).
+[solubility."substance.salicylic_acid"]
+cold_water = 2.18
+hot_water = 66.9
+cold_ethanol = 420.0
+hot_ethanol = 700.0
+[solubility."substance.p_hydroxybenzoic_acid"]
+cold_water = 5.0
+hot_water = 60.0
+cold_ethanol = 100.0
+hot_ethanol = 250.0
+[solubility."substance.salicylosalicylic_acid"]
+cold_water = 0.1
+hot_water = 1.0
+cold_ethanol = 60.0
+hot_ethanol = 200.0
+[solubility."substance.acetanilide"]
+cold_water = 5.28
+hot_water = 50.1
+cold_ethanol = 300.0
+hot_ethanol = 600.0
+[solubility."substance.acetylsalicylic_acid"]
+cold_water = 2.51
+hot_water = 40.0
+cold_ethanol = 241.0
+hot_ethanol = 430.0
+[solubility."substance.phenol"]
+cold_water = 83.0
+hot_water = 1000.0
+cold_ethanol = 1000.0
+hot_ethanol = 1000.0
+[solubility."substance.aniline"]
+cold_water = 36.0
+hot_water = 60.0
+cold_ethanol = 1000.0
+hot_ethanol = 1000.0
+[solubility."substance.methyl_salicylate"]
+cold_water = 0.7
+hot_water = 1.0
+cold_ethanol = 1000.0
+hot_ethanol = 1000.0
+[solubility."species.legacy_020"]
+cold_water = 360.0
+hot_water = 390.0
+cold_ethanol = 1.5
+hot_ethanol = 2.0
+[solubility."species.legacy_036"]
+cold_water = 280.0
+hot_water = 420.0
+cold_ethanol = 0.0
+hot_ethanol = 0.0
+[solubility."species.legacy_025"]
+cold_water = 1.7
+hot_water = 0.8
+cold_ethanol = 0.0
+hot_ethanol = 0.0
+[solubility."species.legacy_026"]
+cold_water = 750.0
+hot_water = 1590.0
+cold_ethanol = 250.0
+hot_ethanol = 400.0
+
+# Standard reaction enthalpies, kJ per mol of extent, negative = heat released [provisional;
+# the ether one is derived from the formation enthalpies of ethanol, ether and water].
+[enthalpy_kj_per_mol]
+schmitt = -110.0
+kolbe = -45.0
+neutralisation_strong = -57.0
+acetanilide = -42.0
+aspirin = -50.0
+salsalate = -20.0
+hydrolysis_aspirin = 20.0
+hydrolysis_anhydride = -58.0
+ester = -5.0
+ether = -10.1
+ethylene = 44.0
+aldehyde_so2 = 40.0
+chloroform_from_ethanol = -900.0
+chloroform_from_acetone = -700.0
+chloroform_side = -450.0
+hypochlorite_loss = -50.0
+iron = -80.0

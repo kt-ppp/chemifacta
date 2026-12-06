@@ -36,6 +36,7 @@ pub mod nitric;
 pub mod organic;
 pub mod organic_still;
 pub mod petroleum_refining;
+pub mod pharma;
 pub mod pitzer;
 pub mod polymer;
 pub mod power;

@@ -125,6 +125,7 @@ mod copper_refinery;
 mod copper_smelter;
 mod lead_blast;
 mod lead_reverberatory;
+mod silver_refinery;
 mod superphosphate;
 mod wet_copper;
 pub use copper_refinery::{
@@ -138,6 +139,10 @@ pub use copper_smelter::{
 pub use lead_blast::{FluxRatios, IronFlux, LeadBlastRecord, LeadBlastState, LeadSlagCheck};
 pub use lead_reverberatory::{
     LeadReverberatoryRecord, LeadReverberatorySettings, LeadReverberatoryState,
+};
+pub use silver_refinery::{
+    SilverLimit, SilverReference, SilverRefineryRecord, SilverRefinerySettings,
+    SilverRefineryState, silver_refinery_reference,
 };
 pub use superphosphate::{
     SuperphosphateDenBatch, SuperphosphateInput, SuperphosphateRecord, SuperphosphateSettings,
@@ -175,6 +180,15 @@ pub const ORE_ATACAMITE: &str = "material.atacamite_ore_lump";
 /// lead reverberatory works makes (the warehouse's item).
 pub const ORE_GALENA: &str = "material.galena_ore";
 pub const LEAD_BULLION: &str = "lead_bullion";
+/// MET3b-2: the silver refinery's products (the warehouse's items): silver bullion (silver, and
+/// the gold of a slime), litharge, poor lead (the market's lead, with the silver left in it),
+/// rich lead (kept when the works is set not to cupel), the cupel hearth's lead and the skimmings.
+pub const SILVER_BULLION: &str = "silver_bullion";
+pub const LITHARGE: &str = "litharge";
+pub const POOR_LEAD: &str = "poor_lead";
+pub const RICH_LEAD: &str = "rich_lead";
+pub const CUPEL_HEARTH_LEAD: &str = "cupel_hearth_lead";
+pub const LEAD_SKIMMINGS: &str = "lead_skimmings";
 /// MET2b-3: the chalcopyrite ore as the mine lots it is (the dry copper
 /// smelter's ore).
 pub const ORE_CHALCOPYRITE: &str = "material.chalcopyrite_ore";
@@ -282,7 +296,7 @@ pub const REFINED_COPPER: &str = "refined_copper";
 pub const ANODE_SLIME: &str = "anode_slime";
 pub const BLUESTONE: &str = "bluestone";
 pub const NICKEL_VITRIOL: &str = "nickel_vitriol";
-pub const ITEMS: [&str; 81] = [
+pub const ITEMS: [&str; 87] = [
     WOOD,
     WOOD_BROADLEAF,
     WOOD_CONIFER,
@@ -364,6 +378,12 @@ pub const ITEMS: [&str; 81] = [
     ANODE_SLIME,
     BLUESTONE,
     NICKEL_VITRIOL,
+    SILVER_BULLION,
+    LITHARGE,
+    POOR_LEAD,
+    RICH_LEAD,
+    CUPEL_HEARTH_LEAD,
+    LEAD_SKIMMINGS,
 ];
 /// The wood item a lot of wood is kept as: by the forest sample it was cut
 /// from (the unsorted one when it does not say).
@@ -526,6 +546,9 @@ pub struct WorksSettings {
     /// MET2b-3.
     pub copper_smelter_works: KindSettings,
     pub copper_smelter: CopperSmelterSettings,
+    /// MET3b-2.
+    pub silver_refinery_works: KindSettings,
+    pub silver_refinery: SilverRefinerySettings,
     /// ACID2d-2.
     pub coke_scrubber: CokeScrubberSettings,
     pub ammonium_sulfate_works: KindSettings,
@@ -618,6 +641,11 @@ impl WorksSettings {
         self.wet_copper.validate()?;
         self.lead_reverberatory.validate()?;
         self.copper_smelter.validate()?;
+        self.silver_refinery.validate()?;
+        ensure(
+            positive(self.silver_refinery_works.t_per_person_day),
+            "invalid silver refinery crew",
+        )?;
         ensure(
             positive(self.copper_smelter_works.t_per_person_day),
             "invalid copper smelter crew",
@@ -687,6 +715,7 @@ impl WorksSettings {
             WorksKind::LeadReverberatoryWorks => &self.lead_reverberatory_works,
             WorksKind::LeadBlastFurnaceWorks => &self.lead_blast_furnace_works,
             WorksKind::CopperSmelterWorks => &self.copper_smelter_works,
+            WorksKind::SilverRefinery => &self.silver_refinery_works,
             WorksKind::PowerHouse
             | WorksKind::ChlorAlkaliWorks
             | WorksKind::AmmoniaWorks
@@ -900,9 +929,11 @@ pub enum WorksKind {
     ElectrolyticRefinery,
     /// MET2b-3 「銅の製錬所（乾式）」: the roast, the matte furnace and the converter in a day.
     CopperSmelterWorks,
+    /// MET3b-2 「銀の精錬所」: Pattinson steps, the cupel and the boil of the anode slime.
+    SilverRefinery,
 }
 impl WorksKind {
-    pub const ALL: [Self; 38] = [
+    pub const ALL: [Self; 39] = [
         Self::LoggingCamp,
         Self::CharcoalKiln,
         Self::CokeOvens,
@@ -941,6 +972,7 @@ impl WorksKind {
         Self::LeadReverberatoryWorks,
         Self::LeadBlastFurnaceWorks,
         Self::CopperSmelterWorks,
+        Self::SilverRefinery,
     ];
     pub fn code(self) -> &'static str {
         match self {
@@ -982,6 +1014,7 @@ impl WorksKind {
             Self::LeadReverberatoryWorks => "lead_reverberatory_works",
             Self::LeadBlastFurnaceWorks => "lead_blast_furnace_works",
             Self::CopperSmelterWorks => "copper_smelter_works",
+            Self::SilverRefinery => "silver_refinery",
         }
     }
     pub fn from_code(code: &str) -> Option<Self> {
@@ -1135,6 +1168,8 @@ pub enum WorksReason {
     /// or blister for the electrolytic refinery.
     NoCopperCharge,
     NoAnodeCopper,
+    /// MET3b-2: no lead bullion (lead and silver only) for the silver refinery.
+    NoRawLead,
 }
 impl WorksReason {
     pub fn code(self) -> &'static str {
@@ -1209,6 +1244,7 @@ impl WorksReason {
             Self::NoCarbonDisulfide => "no_carbon_disulfide",
             Self::NoCopperCharge => "no_copper_charge",
             Self::NoAnodeCopper => "no_anode_copper",
+            Self::NoRawLead => "no_raw_lead",
         }
     }
 }
@@ -1587,6 +1623,9 @@ pub struct WorksRecord {
     /// MET2b-3: a dry copper smelter's day.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub copper_smelter: Option<CopperSmelterRecord>,
+    /// MET3b-2: a silver refinery's day.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub silver_refinery: Option<SilverRefineryRecord>,
     /// ACID2d-2: an ammonium sulfate works' day.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ammonium_sulfate: Option<AmmoniumSulfateRecord>,
@@ -1662,6 +1701,7 @@ impl WorksRecord {
             lead_reverberatory: None,
             lead_blast: None,
             copper_smelter: None,
+            silver_refinery: None,
             ammonium_sulfate: None,
             soap: None,
             power: None,
@@ -1735,6 +1775,9 @@ pub struct Works {
     /// MET2b-3: a dry copper smelter (its state marks the kind).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub copper_smelter: Option<CopperSmelterState>,
+    /// MET3b-2: a silver refinery's settings.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub silver_refinery: Option<SilverRefineryState>,
     /// ACID2d-2: an ammonium sulfate works' boiler fuel and saturator mother liquor.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ammonium_sulfate: Option<AmmoniumSulfateState>,
@@ -1949,6 +1992,11 @@ pub enum WorksRefusal {
     /// MET3a-2.1: a lead blast furnace's flux setting outside its bounds (or
     /// a works that is not a lead blast furnace).
     InvalidFlux,
+    /// MET3b-2: not a silver refinery, or settings outside the ranges.
+    InvalidSilverRefinery,
+    /// MET3b-2: no silver bullion for the mint; no litharge to sell.
+    NoSilverBullion,
+    NoLitharge,
     /// MET1d-2: no pig iron in the warehouse.
     NoPigIron,
     /// MET1d-2b: no slag in the warehouse to dispose of.
@@ -2105,6 +2153,9 @@ impl WorksRefusal {
             Self::InvalidBlast => "invalid_blast",
             Self::InvalidFurnace => "invalid_furnace",
             Self::InvalidFlux => "invalid_flux",
+            Self::InvalidSilverRefinery => "invalid_silver_refinery",
+            Self::NoSilverBullion => "no_silver_bullion",
+            Self::NoLitharge => "no_litharge",
             Self::NoPigIron => "no_pig_iron",
             Self::InvalidBatch => "invalid_batch",
             Self::InvalidKiln => "invalid_kiln",
@@ -3393,6 +3444,11 @@ impl RegionalIndustry {
             WorksKind::LeadReverberatoryWorks | WorksKind::LeadBlastFurnaceWorks => {
                 account.ensure_ware_market(crate::Ware::Lead)?;
             }
+            // MET3b-2: the lead and litharge markets from the first silver refinery on.
+            WorksKind::SilverRefinery => {
+                account.ensure_ware_market(crate::Ware::Lead)?;
+                account.ensure_ware_market(crate::Ware::Litharge)?;
+            }
             WorksKind::SoapWorks if start_soap_market && !account.soap_market_started() => {
                 let h = next
                     .environment
@@ -3511,6 +3567,8 @@ impl RegionalIndustry {
                     .then(LeadBlastState::default),
                 copper_smelter: (kind == WorksKind::CopperSmelterWorks)
                     .then(CopperSmelterState::default),
+                silver_refinery: (kind == WorksKind::SilverRefinery)
+                    .then(SilverRefineryState::default),
                 superphosphate: quote.superphosphate.map(|sp| SuperphosphateState {
                     feed: sp.feed,
                     curing_days: sp.curing_days,
@@ -4634,6 +4692,7 @@ impl RegionalIndustry {
                     WorksKind::LeadReverberatoryWorks => self.lead_reverberatory_ready()?,
                     WorksKind::LeadBlastFurnaceWorks => self.lead_blast_ready()?,
                     WorksKind::CopperSmelterWorks => self.copper_smelter_ready()?,
+                    WorksKind::SilverRefinery => self.silver_refinery_ready()?,
                     WorksKind::AmmoniumSulfateWorks => {
                         self.ammonium_sulfate_ready(settings, &works)?
                     }
@@ -4736,6 +4795,9 @@ impl RegionalIndustry {
                                     )?,
                                     WorksKind::CopperSmelterWorks => self.copper_smelter_day(
                                         settings, &mut works, next_day, emissions, at,
+                                    )?,
+                                    WorksKind::SilverRefinery => self.silver_refinery_day(
+                                        settings, &works, next_day, emissions, at,
                                     )?,
                                     WorksKind::AmmoniumSulfateWorks => self
                                         .step_ammonium_sulfate_works(
@@ -5140,6 +5202,7 @@ impl RegionalIndustry {
             lead_reverberatory: None,
             lead_blast: None,
             copper_smelter: None,
+            silver_refinery: None,
             ammonium_sulfate: None,
             soap: None,
             power: None,
@@ -5244,6 +5307,7 @@ impl RegionalIndustry {
                 lead_reverberatory: None,
                 lead_blast: None,
                 copper_smelter: None,
+                silver_refinery: None,
                 ammonium_sulfate: None,
                 soap: None,
                 power: None,
@@ -5374,6 +5438,7 @@ impl RegionalIndustry {
             lead_reverberatory: None,
             lead_blast: None,
             copper_smelter: None,
+            silver_refinery: None,
             ammonium_sulfate: None,
             soap: None,
             power: None,
@@ -5711,6 +5776,7 @@ impl RegionalIndustry {
                     && (w.kind == WorksKind::Refinery) == w.refinery.is_some()
                     && (w.kind == WorksKind::ElectrolyticRefinery) == w.electrolytic.is_some()
                     && (w.kind == WorksKind::CopperSmelterWorks) == w.copper_smelter.is_some()
+                    && (w.kind == WorksKind::SilverRefinery) == w.silver_refinery.is_some()
                     && (w.kind == WorksKind::ShaleRetortWorks) == w.shale_retort.is_some()
                     && (w.kind == WorksKind::RubberWorks) == w.rubber.is_some()
                     && (w.kind == WorksKind::PowderMagazine) == w.magazine.is_some()
@@ -6261,6 +6327,7 @@ impl RegionalIndustry {
             lead_reverberatory: None,
             lead_blast: None,
             copper_smelter: None,
+            silver_refinery: None,
             ammonium_sulfate: None,
             soap: None,
             power: None,

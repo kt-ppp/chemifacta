@@ -65,6 +65,8 @@ pub const REFINED_COPPER_WARE: &str = "refined_copper";
 pub const BLUESTONE_WARE: &str = "bluestone";
 /// MET3a-2 「鉛」: lead bullion by weight (its silver is not paid for).
 pub const LEAD_WARE: &str = "lead";
+/// MET3b-2 「リサージ」: litharge (PbO) by weight.
+pub const LITHARGE_WARE: &str = "litharge";
 /// FAT1e: glycerin from outside the city, offered at the price ceiling:
 /// this many times the city's demand, over this width about the ceiling.
 const OUTSIDE_CAPACITY_RATIO: f64 = 1000.0;
@@ -109,10 +111,12 @@ pub enum Ware {
     /// MET3a-2: lead bullion by weight, as pig iron (the silver in it is not
     /// paid for until MET3b).
     Lead,
+    /// MET3b-2: litharge (PbO) by weight, for glass and glazes (the lead's form).
+    Litharge,
 }
 
 impl Ware {
-    pub const ALL: [Self; 21] = [
+    pub const ALL: [Self; 22] = [
         Self::Glass,
         Self::Lime,
         Self::BleachingPowder,
@@ -134,6 +138,7 @@ impl Ware {
         Self::RefinedCopper,
         Self::Bluestone,
         Self::Lead,
+        Self::Litharge,
     ];
     pub fn code(self) -> &'static str {
         match self {
@@ -158,6 +163,7 @@ impl Ware {
             Self::RefinedCopper => REFINED_COPPER_WARE,
             Self::Bluestone => BLUESTONE_WARE,
             Self::Lead => LEAD_WARE,
+            Self::Litharge => LITHARGE_WARE,
         }
     }
 }
@@ -404,6 +410,15 @@ struct CopperRefiningFile {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct LithargeFile {
+    schema_version: u32,
+    #[allow(dead_code)]
+    classification: String,
+    litharge: WareSettings,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct LeadFile {
     schema_version: u32,
     #[allow(dead_code)]
@@ -529,6 +544,13 @@ impl WareSettings {
                 require(file.schema_version == 1, "lead market schema")?;
                 file.lead
             }
+            Ware::Litharge => {
+                let file: LithargeFile =
+                    toml::from_str(include_str!("../../../data/economy/litharge-market.toml"))
+                        .map_err(invalid)?;
+                require(file.schema_version == 1, "litharge market schema")?;
+                file.litharge
+            }
         };
         settings.validate(ware)?;
         Ok(settings)
@@ -560,7 +582,8 @@ impl WareSettings {
                 | Ware::Cellophane
                 | Ware::RefinedCopper
                 | Ware::Bluestone
-                | Ware::Lead,
+                | Ware::Lead
+                | Ware::Litharge,
                 None,
             ) => true,
             _ => false,
@@ -588,7 +611,8 @@ impl WareSettings {
                 | Ware::Cellophane
                 | Ware::RefinedCopper
                 | Ware::Bluestone
-                | Ware::Lead,
+                | Ware::Lead
+                | Ware::Litharge,
                 None,
             ) => true,
             _ => false,
@@ -780,6 +804,7 @@ fn slot(data: &SaveData, ware: Ware) -> Option<&WareMarkets> {
         Ware::RefinedCopper => m.refined_copper.as_ref(),
         Ware::Bluestone => m.bluestone.as_ref(),
         Ware::Lead => m.lead.as_ref(),
+        Ware::Litharge => m.litharge.as_ref(),
     }
 }
 
@@ -807,6 +832,7 @@ fn slot_mut(data: &mut SaveData, ware: Ware) -> Option<&mut WareMarkets> {
         Ware::RefinedCopper => m.refined_copper.as_mut(),
         Ware::Bluestone => m.bluestone.as_mut(),
         Ware::Lead => m.lead.as_mut(),
+        Ware::Litharge => m.litharge.as_mut(),
     }
 }
 
@@ -902,6 +928,7 @@ pub(crate) fn adopt(
         Ware::RefinedCopper => state.refined_copper = markets,
         Ware::Bluestone => state.bluestone = markets,
         Ware::Lead => state.lead = markets,
+        Ware::Litharge => state.litharge = markets,
     }
     Ok(())
 }

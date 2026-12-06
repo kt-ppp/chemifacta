@@ -283,6 +283,8 @@ fn ware_arg(ware: &GString) -> Result<chemifacta_economy::Ware, MineRefusal> {
         "bluestone" => Ok(chemifacta_economy::Ware::Bluestone),
         // MET3a-2.
         "lead" => Ok(chemifacta_economy::Ware::Lead),
+        // MET3b-2.
+        "litharge" => Ok(chemifacta_economy::Ware::Litharge),
         _ => Err(MineRefusal::Other(Refusal::from(err("ware")))),
     }
 }
@@ -526,6 +528,38 @@ fn record_view(w: &Works) -> Value {
             "unmodelled": l.unmodelled,
         });
     }
+    // MET3b-2: the silver refinery's day (numbers; the screen words them).
+    if let Some(l) = &r.silver_refinery {
+        v["silver_refinery"] = json!({
+            "raw_t": l.raw_kg / 1000.0,
+            "silver_in_kg": l.silver_in_kg,
+            "steps_run": l.steps_run,
+            "limit_step": l.limit_step,
+            "poor_lead_t": l.poor_kg / 1000.0,
+            "silver_in_poor_kg": l.silver_in_poor_kg,
+            "rich_t": l.rich_kg / 1000.0,
+            "rich_silver_percent": l.rich_silver_fraction * 100.0,
+            "skimmings_t": l.skimmings_kg / 1000.0,
+            "bullion_kg": l.bullion_kg,
+            "silver_in_bullion_kg": l.silver_in_bullion_kg,
+            "gold_in_bullion_kg": l.gold_in_bullion_kg,
+            "litharge_t": l.litharge_kg / 1000.0,
+            "hearth_lead_t": l.hearth_kg / 1000.0,
+            "reduced_lead_t": l.reduced_lead_kg / 1000.0,
+            "slime_kg": l.slime_kg,
+            "acid_kg": l.acid_kg,
+            "bluestone_kg": l.bluestone_kg,
+            "copper_dissolved_kg": l.copper_dissolved_kg,
+            "dross_kg": l.dross_kg,
+            "fume_kg": l.fume_kg,
+            "coal_t": l.coal_kg / 1000.0,
+            "person_days": l.person_days,
+            "crew_days": l.crew_days,
+            "silver_recovery_percent": l.silver_recovery * 100.0,
+            "limit": l.limit,
+            "unmodelled": l.unmodelled,
+        });
+    }
     if let Some(l) = &r.lead_blast {
         v["lead_blast"] = json!({
             "ore_t": l.ore_kg / 1000.0,
@@ -619,6 +653,17 @@ pub(super) fn works_view(
             },
             "last_slag": l.last_slag.iter().map(slag_check_view).collect::<Vec<_>>(),
         });
+    }
+    if let Some(sr) = &w.silver_refinery {
+        v["silver_refinery"] = json!({"settings": {
+            "pattinson_steps": sr.pattinson_steps,
+            "crystal_share": sr.crystal_share,
+            "cupel": sr.cupel,
+            "reduce_litharge": sr.reduce_litharge,
+            "slime_per_kg_rich_lead": sr.slime_per_kg_rich_lead,
+            "hearth_c": sr.hearth_k - 273.15,
+            "oxygen_ratio": sr.oxygen_ratio,
+        }});
     }
     if w.lead_reverberatory.is_some() {
         v["lead_reverberatory"] = json!({"settings": {
@@ -945,6 +990,80 @@ impl EconomySession {
                     .set_lead_blast_flux(n, id, flux, ratios)
                     .map_err(works_refusal)?;
                 Ok(json!({"works_id": id, "region": n}))
+            })
+        })())
+    }
+
+    /// MET3b-2 a silver refinery's settings, from the next day.
+    #[func]
+    #[allow(clippy::too_many_arguments)] // The form's inputs.
+    fn set_silver_refinery_in(
+        &mut self,
+        world: Gd<WorldSession>,
+        region: i64,
+        works_id: i64,
+        pattinson_steps: i64,
+        crystal_share: f64,
+        cupel: bool,
+        reduce_litharge: bool,
+        slime_per_kg_rich_lead: f64,
+    ) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
+        works_response((|| {
+            let n = region_arg(region)?;
+            let id = id_arg(works_id)?;
+            let state = chemifacta_economy::regional::works::SilverRefineryState {
+                pattinson_steps: u32::try_from(pattinson_steps)
+                    .map_err(|_| MineRefusal::Code(json!({"code": "invalid_silver_refinery"})))?,
+                crystal_share,
+                cupel,
+                reduce_litharge,
+                slime_per_kg_rich_lead,
+                ..Default::default()
+            };
+            self.mine_command(world, |planet| {
+                planet
+                    .set_silver_refinery(n, id, state)
+                    .map_err(works_refusal)?;
+                Ok(json!({"works_id": id, "region": n}))
+            })
+        })())
+    }
+
+    /// MET3b-2: sell up to `kg` of the region's silver bullion to the mint (the rest stays in
+    /// the warehouse).
+    #[func]
+    fn sell_silver_bullion_in(
+        &mut self,
+        world: Gd<WorldSession>,
+        region: i64,
+        kg: f64,
+    ) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
+        works_response((|| {
+            let n = region_arg(region)?;
+            self.mine_command(world, |planet| {
+                let sale = planet.sell_silver_bullion(n, kg).map_err(works_refusal)?;
+                Ok(json!({"region": n, "mass_kg": sale.quote.mass_kg.value, "amount": sale.quote.amount, "settlement_day": sale.settlement_day}))
+            })
+        })())
+    }
+
+    /// MET3b-2: sell the region's poor lead at its city as lead.
+    #[func]
+    fn sell_poor_lead_in(&mut self, world: Gd<WorldSession>, region: i64) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
+        works_response((|| {
+            let n = region_arg(region)?;
+            self.mine_command(world, |planet| {
+                let sale = planet.sell_poor_lead(n).map_err(works_refusal)?;
+                Ok(json!({"region": n, "mass_kg": sale.quote.mass_kg.value, "amount": sale.quote.amount, "settlement_day": sale.settlement_day}))
             })
         })())
     }
@@ -1334,6 +1453,7 @@ impl EconomySession {
                 ("cellophane_market", chemifacta_economy::Ware::Cellophane),
                 // MET3S: the lead market (the warehouse's bullion).
                 ("lead_market", chemifacta_economy::Ware::Lead),
+                ("litharge_market", chemifacta_economy::Ware::Litharge),
                 (
                     "refined_copper_market",
                     chemifacta_economy::Ware::RefinedCopper,
@@ -3030,6 +3150,7 @@ mod tests {
             lead_reverberatory: None,
             lead_blast: None,
             copper_smelter: None,
+            silver_refinery: None,
             ammonium_sulfate: None,
             soap: None,
             power: None,
@@ -3265,6 +3386,7 @@ mod tests {
                 lead_reverberatory: None,
                 lead_blast: None,
                 copper_smelter: None,
+                silver_refinery: None,
                 ammonium_sulfate: None,
                 soap: Some(SoapRecord {
                     fuel: KilnFuel::Wood,
@@ -3317,6 +3439,7 @@ mod tests {
             lead_reverberatory: None,
             lead_blast: None,
             copper_smelter: None,
+            silver_refinery: None,
             ammonium_sulfate: None,
             has_scrubber: false,
             soapworks: None,

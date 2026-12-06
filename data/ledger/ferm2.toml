@@ -1,0 +1,738 @@
+# FERM2 ledger records (2026-12-06): medicinal chemicals (salicylic acid, acetanilide,
+# acetylsalicylic acid, methyl salicylate, ether, chloroform). Sources are US government
+# publications or books published before 1931 (public domain); figures kept in
+# data/ferm2/pharma-tables.toml are checked against these properties by tests
+# (docs/process/FERM2.md, docs/core/FERM2-1.md). Records keep neutral English names;
+# game texts live in ja.csv.
+schema_version = 1
+
+[[sources]]
+id = "usp9-1916"
+citation = "The Pharmacopoeia of the United States of America, Ninth Decennial Revision (official from 1 September 1916), P. Blakiston's Son & Co., Philadelphia; J. B. Lippincott Co., printers."
+url = "https://archive.org/details/pharmacopoeiaofu0000vari"
+retrieved = "2026-12-06"
+revision = "Internet Archive item pharmacopoeiaofu0000vari, djvu text; sha256 is that of pharmacopoeiaofu0000vari_djvu.txt"
+sha256 = "46dabd5ae765a958e61cce66681008abdaaf13200244c9b55c8e415ade115da8"
+permission = "cleared"
+terms_quote = "Published in the United States in 1916 (before 1931): in the public domain in the United States."
+terms_url = "https://archive.org/details/pharmacopoeiaofu0000vari"
+scope = "Used: monographs of salicylic acid, acetanilide, acetphenetidin, ether, chloroform, hydrated chloral, phenol and sodium bicarbonate (melting points, solubilities, ash limits, identity and purity tests, assays). The OCR text has gaps (no monograph of acetylsalicylic acid was found)."
+
+[[sources]]
+id = "thorpe-1912-v1-pharma"
+citation = "Thorpe, T.E. (ed.) (1912), A Dictionary of Applied Chemistry, revised and enlarged edition, vol. I, Longmans, Green and Co., London: 'Acetanilide'"
+url = "https://archive.org/details/dictionaryofappl01thorrich"
+retrieved = "2026-12-06"
+revision = "Internet Archive item dictionaryofappl01thorrich, djvu text; sha256 is that of dictionaryofappl01thorrich_djvu.txt"
+sha256 = "3dfd9fe219bd80eeba80480e14298b1b9b94321c2d19ada7f02022b6a259adbb"
+permission = "cleared"
+terms_quote = "Public domain: published in 1912 (US public domain before 1931); Thorpe died in 1925 (>100 years pma)."
+terms_url = "https://archive.org/details/dictionaryofappl01thorrich"
+scope = "Used: acetanilide from aniline and glacial acetic acid, the Matheson pressure process (1 part aniline, 1.25 parts dilute acid, 150-160 C), melting point 114.2 C, detection reactions."
+
+[[sources]]
+id = "thorpe-1912-v2-pharma"
+citation = "Thorpe, T.E. (ed.) (1912), A Dictionary of Applied Chemistry, revised and enlarged edition, vol. II, Longmans, Green and Co., London: 'Chloroform', 'Chloral', 'Ethyl oxide'"
+url = "https://archive.org/details/dictionaryofappl02thorrich"
+retrieved = "2026-12-06"
+revision = "Internet Archive item dictionaryofappl02thorrich, djvu text; sha256 is that of dictionaryofappl02thorrich_djvu.txt"
+sha256 = "29573a70c39e09ba5e414677242c22470b1531bd853083ac0c634db5a0427ae3"
+permission = "cleared"
+terms_quote = "Public domain: published in 1912 (US public domain before 1931); Thorpe died in 1925 (>100 years pma)."
+terms_url = "https://archive.org/details/dictionaryofappl02thorrich"
+scope = "Used: chloroform from alcohol or acetone and bleaching powder (works charge, temperatures, the haloform equations, purification, decomposition), ether by Boullay's continuous process (130-145 C, sulphur dioxide above that, rectification)."
+
+[[sources]]
+id = "thorpe-1912-v4-pharma"
+citation = "Thorpe, T.E. (ed.) (1912), A Dictionary of Applied Chemistry, revised and enlarged edition, vol. IV, Longmans, Green and Co., London: 'Salicylic acid', 'Phenacetin'"
+url = "https://archive.org/details/dictionaryofappl04thorrich"
+retrieved = "2026-12-06"
+revision = "Internet Archive item dictionaryofappl04thorrich, djvu text; sha256 is that of dictionaryofappl04thorrich_djvu.txt"
+sha256 = "686516c57f8d56c39e455664b2dd1816abba72fe1f1ec9ffebcfdef520966a4a"
+permission = "cleared"
+terms_quote = "Public domain: published in 1912 (US public domain before 1931); Thorpe died in 1925 (>100 years pma)."
+terms_url = "https://archive.org/details/dictionaryofappl04thorrich"
+scope = "Used: Kolbe's and Schmitt's carboxylation of phenate (temperatures, pressure, half of the phenol distilled back in Kolbe's process), p-hydroxybenzoic acid above 150 C, the 0.4 % limit, purification through the calcium salt, tests for cresotic acids and phenol, methyl salicylate."
+
+[[sources]]
+id = "barrowcliff-1921"
+citation = "Barrowcliff, M. and Carr, F.H. (1921), Organic Medicinal Chemicals (Synthetic and Natural), Baillière, Tindall and Cox, London: 'Acetylsalicylic acid (aspirin)'"
+url = "https://archive.org/details/organicmedicinal00barrrich"
+retrieved = "2026-12-06"
+revision = "Internet Archive item organicmedicinal00barrrich, djvu text; sha256 is that of organicmedicinal00barrrich_djvu.txt"
+sha256 = "3573eb574ed90b154dc8f4b83097c5c2214758d626c76b96fab093724262f676"
+permission = "cleared"
+terms_quote = "Published in 1920-1921 (before 1931): in the public domain in the United States."
+terms_url = "https://archive.org/details/organicmedicinal00barrrich"
+scope = "Used: aspirin from salicylic acid and acetic anhydride (Ullmann's charge, 50-90 C), Tsakalotos and Horsch's equilibrium and rate figures, salicylosalicylic acid above 90 C, iron exclusion, melting point 134-135 C, purity tests."
+
+[[records]]
+id = "substance.salicylic_acid"
+name = "salicylic acid"
+aliases = ["2-hydroxybenzoic acid", "o-hydroxybenzoic acid"]
+kind = "molecule"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+formula = "C7H6O3"
+phase = "s"
+description = "Salicylic acid HOC6H4COOH (ortho), melting 156-159 C; made by Kolbe-Schmitt carboxylation of phenate (FERM2). Isomer of p-hydroxybenzoic acid."
+components = []
+
+[[records]]
+id = "substance.p_hydroxybenzoic_acid"
+name = "4-hydroxybenzoic acid"
+aliases = ["p-hydroxybenzoic acid"]
+kind = "molecule"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+formula = "C7H6O3"
+phase = "s"
+description = "4-Hydroxybenzoic acid, the para isomer that forms above 150 C in the carboxylation of phenate (FERM2). Same formula as salicylic acid; a separate identity."
+components = []
+
+[[records]]
+id = "substance.salicylosalicylic_acid"
+name = "salicylosalicylic acid"
+aliases = ["salsalate", "salicylsalicylic acid"]
+kind = "molecule"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+formula = "C14H10O5"
+phase = "s"
+description = "Salicylosalicylic acid, the ester dimer of salicylic acid that aspirin turns into above 90 C with loss of acetic anhydride (FERM2)."
+components = []
+
+[[records]]
+id = "substance.sodium_salicylate"
+name = "sodium salicylate"
+aliases = []
+kind = "molecule"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+formula = "C7H5NaO3"
+phase = "s"
+description = "Sodium salicylate, product of the carboxylation of sodium phenate under pressure at 120-140 C (FERM2)."
+components = []
+
+[[records]]
+id = "substance.sodium_p_hydroxybenzoate"
+name = "sodium 4-hydroxybenzoate"
+aliases = []
+kind = "molecule"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+formula = "C7H5NaO3"
+phase = "s"
+description = "Sodium 4-hydroxybenzoate, the para salt formed when the carboxylation is too hot or the alkali in excess (FERM2). Isomer of sodium salicylate."
+components = []
+
+[[records]]
+id = "substance.disodium_salicylate"
+name = "disodium salicylate"
+aliases = []
+kind = "molecule"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+formula = "C7H4Na2O3"
+phase = "s"
+description = "Disodium salicylate (phenolate and carboxylate), the salt of Kolbe's process: 2 C6H5ONa + CO2 -> C6H4(ONa)COONa + C6H5OH (FERM2)."
+components = []
+
+[[records]]
+id = "substance.acetanilide"
+name = "acetanilide"
+aliases = ["antifebrin", "N-phenylacetamide"]
+kind = "molecule"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+formula = "C8H9NO"
+phase = "s"
+description = "Acetanilide C6H5NHCOCH3, melting 112-114 C, made from aniline and acetic acid (FERM2)."
+components = []
+
+[[records]]
+id = "substance.acetylsalicylic_acid"
+name = "acetylsalicylic acid"
+aliases = ["aspirin", "2-acetoxybenzoic acid"]
+kind = "molecule"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+formula = "C9H8O4"
+phase = "s"
+description = "Acetylsalicylic acid, melting 134-135 C, from salicylic acid and acetic anhydride below 90 C (FERM2)."
+components = []
+
+[[records]]
+id = "substance.methyl_salicylate"
+name = "methyl salicylate"
+aliases = ["oil of wintergreen"]
+kind = "molecule"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+formula = "C8H8O3"
+phase = "l"
+description = "Methyl salicylate, boiling 222 C, from salicylic acid and methanol with sulphuric acid (FERM2)."
+components = []
+
+[[records]]
+id = "substance.diethyl_ether"
+name = "diethyl ether"
+aliases = ["ether", "ethyl oxide", "sulphuric ether"]
+kind = "molecule"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+formula = "C4H10O"
+phase = "l"
+description = "Diethyl ether (C2H5)2O, boiling 35 C, from ethanol and sulphuric acid (Boullay); very volatile and flammable (FERM2)."
+components = []
+
+[[records]]
+id = "substance.chloroform"
+name = "chloroform"
+aliases = ["trichloromethane"]
+kind = "molecule"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+formula = "CHCl3"
+phase = "l"
+description = "Chloroform CHCl3, boiling 61 C, from alcohol or acetone and bleaching powder (FERM2)."
+components = []
+
+[[records]]
+id = "substance.acetic_anhydride"
+name = "acetic anhydride"
+aliases = ["ethanoic anhydride"]
+kind = "molecule"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+formula = "C4H6O3"
+phase = "l"
+description = "Acetic anhydride (CH3CO)2O; a merchant's article at this stage (not made in the game: its manufacture needs acyl chlorides or ketene) (FERM2)."
+components = []
+
+[[records]]
+id = "substance.calcium_formate"
+name = "calcium formate"
+aliases = []
+kind = "molecule"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+formula = "C2H2CaO4"
+phase = "s"
+description = "Calcium formate, the by-product of the cleavage of chloral by lime (FERM2)."
+components = []
+
+[[records]]
+id = "substance.calcium_acetate"
+name = "calcium acetate"
+aliases = []
+kind = "molecule"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+formula = "C4H6CaO4"
+phase = "s"
+description = "Calcium acetate, the by-product of the haloform reaction of acetone with bleaching powder (FERM2)."
+components = []
+
+[[records]]
+id = "material.salicylate_cake"
+name = "salicylate cake"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+description = "Dry cake from carboxylating sodium phenate: sodium salicylate, the para salt, the disodium salt of Kolbe's process, unchanged phenate and alkali, and resinous matter (FERM2)."
+components = []
+
+[[records]]
+id = "material.salicylic_crude"
+name = "crude pharmaceutical crystals"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+description = "Crystals as filtered from a mother liquor, still wet with it: the product, its by-products and the dissolved salts of the liquor (FERM2)."
+components = []
+
+[[records]]
+id = "material.pharma_liquor"
+name = "pharmaceutical liquor"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+description = "A solution left by a precipitation, a crystallisation or an acylation: dissolved product, salts, acids and the solvent (FERM2)."
+components = []
+
+[[records]]
+id = "material.pharma_crystals"
+name = "pharmaceutical crystals"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+description = "Crystals of a medicinal chemical that has been recrystallised or washed (FERM2)."
+components = []
+
+[[records]]
+id = "material.pharma_oil"
+name = "pharmaceutical oil"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+description = "An oily liquid of a medicinal synthesis: an ester, an ether or a chloroform layer (FERM2)."
+components = []
+
+[[records]]
+id = "material.pharma_residue"
+name = "pharmaceutical residue"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+description = "The pot residue or the hot-filtered solid of a medicinal synthesis (FERM2)."
+components = []
+
+[[records]]
+id = "material.pharma_vapour"
+name = "pharmaceutical vapour"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+description = "Vapour or gas driven off a medicinal synthesis: water, ether, ethylene, sulphur dioxide, oxygen (FERM2)."
+components = []
+
+[[records]]
+id = "material.crude_ether"
+name = "crude ether"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+description = "The first distillate of Boullay's ether process: ether with alcohol, water, acetaldehyde and sulphur dioxide (FERM2)."
+components = []
+
+[[records]]
+id = "material.crude_chloroform"
+name = "crude chloroform"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+description = "The distillate of the bleaching powder process: chloroform with alcohol, water and chlorinated organics (FERM2)."
+components = []
+
+[[properties]]
+id = "ferm2.salicylic.spec"
+record = "substance.salicylic_acid"
+quantity = "usp_specification"
+unit = "degC, fraction, mL per g"
+source = "usp9-1916"
+locator = "Acidum Salicylicum"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [156.0, 159.0, 0.993, 0.001, 460.0, 15.0]
+notes = "[melting point min, melting point max, assay min (dry), ash max, mL water per g at 25 C, mL boiling water per g]."
+[properties.validity]
+temperature_k = { min = 278.15, max = 523.15 }
+pressure_pa = { min = 95000.0, max = 2000000.0 }
+
+[[properties]]
+id = "ferm2.salicylic.carboxylation"
+record = "substance.salicylic_acid"
+quantity = "carboxylation_practice"
+unit = "degC, fraction"
+source = "thorpe-1912-v4-pharma"
+locator = "Salicylic acid"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [120.0, 140.0, 150.0, 220.0, 0.004]
+notes = "[Schmitt autoclave temperature low, high, temperature up to which only the salicylate forms, temperature at which the para acid is the main product, share of para and hydroxyisophthalic acids in a well regulated process]."
+[properties.validity]
+temperature_k = { min = 278.15, max = 523.15 }
+pressure_pa = { min = 95000.0, max = 2000000.0 }
+
+[[properties]]
+id = "ferm2.salicylic.kolbe"
+record = "substance.disodium_salicylate"
+quantity = "kolbe_practice"
+unit = "degC, h, fraction"
+source = "thorpe-1912-v4-pharma"
+locator = "Salicylic acid"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [100.0, 180.0, 200.0, 6.0, 8.0, 0.5]
+notes = "[start temperature, temperature after some hours, final temperature, hours low, hours high, share of the phenol that distils back]."
+[properties.validity]
+temperature_k = { min = 278.15, max = 523.15 }
+pressure_pa = { min = 95000.0, max = 2000000.0 }
+
+[[properties]]
+id = "ferm2.acetanilide.spec"
+record = "substance.acetanilide"
+quantity = "usp_specification"
+unit = "degC, fraction, mL per g"
+source = "usp9-1916"
+locator = "Acetanilidum"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [112.0, 114.0, 0.0005, 190.0, 20.0]
+notes = "[melting point min, max, ash max, mL water per g at 25 C, mL boiling water per g]."
+[properties.validity]
+temperature_k = { min = 278.15, max = 523.15 }
+pressure_pa = { min = 95000.0, max = 2000000.0 }
+
+[[properties]]
+id = "ferm2.acetanilide.practice"
+record = "substance.acetanilide"
+quantity = "acetanilide_practice"
+unit = "degC, parts"
+source = "thorpe-1912-v1-pharma"
+locator = "Acetanilide"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [150.0, 160.0, 1.25, 114.2]
+notes = "[Matheson pressure process temperature low, high, parts of dilute acid per part of aniline, Thorpe melting point]."
+[properties.validity]
+temperature_k = { min = 278.15, max = 523.15 }
+pressure_pa = { min = 95000.0, max = 2000000.0 }
+
+[[properties]]
+id = "ferm2.aspirin.spec"
+record = "substance.acetylsalicylic_acid"
+quantity = "british_specification"
+unit = "degC, mL per g"
+source = "barrowcliff-1921"
+locator = "Acetylsalicylic acid"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [134.0, 135.0, 400.0, 5.0]
+notes = "[melting point low, high, mL cold water per g, mL 90 % alcohol per g]."
+[properties.validity]
+temperature_k = { min = 278.15, max = 523.15 }
+pressure_pa = { min = 95000.0, max = 2000000.0 }
+
+[[properties]]
+id = "ferm2.aspirin.charge"
+record = "substance.acetylsalicylic_acid"
+quantity = "ullmann_charge"
+unit = "kg, degC"
+source = "barrowcliff-1921"
+locator = "Acetylsalicylic acid"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [138.0, 120.0, 0.5, 50.0, 60.0, 90.0]
+notes = "[salicylic acid kg, acetic anhydride kg, concentrated sulphuric acid kg, start temperature low, high, final temperature]."
+[properties.validity]
+temperature_k = { min = 278.15, max = 523.15 }
+pressure_pa = { min = 95000.0, max = 2000000.0 }
+
+[[properties]]
+id = "ferm2.aspirin.equilibrium"
+record = "substance.acetylsalicylic_acid"
+quantity = "tsakalotos_horsch"
+unit = "fraction, K, factor"
+source = "barrowcliff-1921"
+locator = "Acetylsalicylic acid"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [0.94, 298.15, 0.86, 323.15, 2.2, 363.15]
+notes = "[conversion at equilibrium at 25 C (24 h), that temperature K, conversion at 50 C (3.5 h), that temperature K, rate factor per 10 K, temperature above which salicylosalicylic acid forms K]."
+[properties.validity]
+temperature_k = { min = 278.15, max = 523.15 }
+pressure_pa = { min = 95000.0, max = 2000000.0 }
+
+[[properties]]
+id = "ferm2.ether.practice"
+record = "substance.diethyl_ether"
+quantity = "boullay_practice"
+unit = "degC, parts, fraction"
+source = "thorpe-1912-v2-pharma"
+locator = "Ethyl oxide"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [130.0, 140.0, 140.0, 145.0, 9.0, 5.0, 0.9]
+notes = "[temperature low, high, best low, best high (above it sulphur dioxide forms), parts sulphuric acid, parts alcohol, alcohol strength]."
+[properties.validity]
+temperature_k = { min = 278.15, max = 523.15 }
+pressure_pa = { min = 95000.0, max = 2000000.0 }
+
+[[properties]]
+id = "ferm2.ether.spec"
+record = "substance.diethyl_ether"
+quantity = "usp_specification"
+unit = "fraction, SG at 25 C, degC"
+source = "usp9-1916"
+locator = "Ether"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [0.955, 0.975, 0.713, 0.716, 35.0]
+notes = "[ether min, ether max, specific gravity min, max at 25 C, boiling point]."
+[properties.validity]
+temperature_k = { min = 278.15, max = 523.15 }
+pressure_pa = { min = 95000.0, max = 2000000.0 }
+
+[[properties]]
+id = "ferm2.chloroform.practice"
+record = "substance.chloroform"
+quantity = "works_charge"
+unit = "parts, fraction, degC"
+source = "thorpe-1912-v2-pharma"
+locator = "Chloroform"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [3.0, 60.0, 12.0, 0.35, 0.85, 40.0, 60.0, 64.0]
+notes = "[parts of 85 % alcohol, parts of water, parts of bleaching powder, available chlorine of the powder (min), alcohol strength, starting temperature, temperature above which the cooling is turned on, highest distillation temperature]."
+[properties.validity]
+temperature_k = { min = 278.15, max = 523.15 }
+pressure_pa = { min = 95000.0, max = 2000000.0 }
+
+[[properties]]
+id = "ferm2.chloroform.spec"
+record = "substance.chloroform"
+quantity = "usp_specification"
+unit = "fraction, SG at 25 C, degC"
+source = "usp9-1916"
+locator = "Chloroformum"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [0.99, 0.994, 0.006, 0.01, 1.474, 1.478, 61.2]
+notes = "[chloroform min, max, alcohol min, max, specific gravity min, max at 25 C, boiling point]."
+[properties.validity]
+temperature_k = { min = 278.15, max = 523.15 }
+pressure_pa = { min = 95000.0, max = 2000000.0 }
+
+[[properties]]
+id = "ferm2.phenol.spec"
+record = "substance.phenol"
+quantity = "usp_specification"
+unit = "fraction, degC"
+source = "usp9-1916"
+locator = "Phenol"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [0.97, 38.0, 0.0005, 0.001568]
+notes = "[phenol min, congealing point min, residue on evaporation max, 0.1 N bromine: g phenol per mL]."
+[properties.validity]
+temperature_k = { min = 278.15, max = 523.15 }
+pressure_pa = { min = 95000.0, max = 2000000.0 }
+
+[[properties]]
+id = "ferm2.bicarbonate.spec"
+record = "species.legacy_028"
+quantity = "usp_specification"
+unit = "fraction, g per mL"
+source = "usp9-1916"
+locator = "Sodium Bicarbonate"
+permission = "cleared"
+classification = "measured"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [0.99, 0.365, 0.08401]
+notes = "[NaHCO3 min (dry), loss on heating at 100 C, g NaHCO3 per mL of N sulphuric acid]."
+[properties.validity]
+temperature_k = { min = 278.15, max = 523.15 }
+pressure_pa = { min = 95000.0, max = 2000000.0 }
+
+[[bindings]]
+namespace = "ferm2"
+key = "salicylic_acid"
+record = "substance.salicylic_acid"
+
+[[bindings]]
+namespace = "ferm2"
+key = "p_hydroxybenzoic_acid"
+record = "substance.p_hydroxybenzoic_acid"
+
+[[bindings]]
+namespace = "ferm2"
+key = "salicylosalicylic_acid"
+record = "substance.salicylosalicylic_acid"
+
+[[bindings]]
+namespace = "ferm2"
+key = "sodium_salicylate"
+record = "substance.sodium_salicylate"
+
+[[bindings]]
+namespace = "ferm2"
+key = "sodium_p_hydroxybenzoate"
+record = "substance.sodium_p_hydroxybenzoate"
+
+[[bindings]]
+namespace = "ferm2"
+key = "disodium_salicylate"
+record = "substance.disodium_salicylate"
+
+[[bindings]]
+namespace = "ferm2"
+key = "acetanilide"
+record = "substance.acetanilide"
+
+[[bindings]]
+namespace = "ferm2"
+key = "acetylsalicylic_acid"
+record = "substance.acetylsalicylic_acid"
+
+[[bindings]]
+namespace = "ferm2"
+key = "methyl_salicylate"
+record = "substance.methyl_salicylate"
+
+[[bindings]]
+namespace = "ferm2"
+key = "diethyl_ether"
+record = "substance.diethyl_ether"
+
+[[bindings]]
+namespace = "ferm2"
+key = "chloroform"
+record = "substance.chloroform"
+
+[[bindings]]
+namespace = "ferm2"
+key = "acetic_anhydride"
+record = "substance.acetic_anhydride"
+
+[[bindings]]
+namespace = "ferm2"
+key = "calcium_formate"
+record = "substance.calcium_formate"
+
+[[bindings]]
+namespace = "ferm2"
+key = "calcium_acetate"
+record = "substance.calcium_acetate"
+
+[[bindings]]
+namespace = "ferm2"
+key = "salicylate_cake"
+record = "material.salicylate_cake"
+
+[[bindings]]
+namespace = "ferm2"
+key = "salicylic_crude"
+record = "material.salicylic_crude"
+
+[[bindings]]
+namespace = "ferm2"
+key = "pharma_liquor"
+record = "material.pharma_liquor"
+
+[[bindings]]
+namespace = "ferm2"
+key = "pharma_crystals"
+record = "material.pharma_crystals"
+
+[[bindings]]
+namespace = "ferm2"
+key = "pharma_oil"
+record = "material.pharma_oil"
+
+[[bindings]]
+namespace = "ferm2"
+key = "pharma_residue"
+record = "material.pharma_residue"
+
+[[bindings]]
+namespace = "ferm2"
+key = "pharma_vapour"
+record = "material.pharma_vapour"
+
+[[bindings]]
+namespace = "ferm2"
+key = "crude_ether"
+record = "material.crude_ether"
+
+[[bindings]]
+namespace = "ferm2"
+key = "crude_chloroform"
+record = "material.crude_chloroform"

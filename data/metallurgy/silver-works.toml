@@ -1,0 +1,25 @@
+# MET3b-2 (docs/process/MET3b-2.md): the values of the silver works' own steps: the boil of the
+# anode slime in sulphuric acid, and the crystallising of the copper it frees. Each value says what
+# it is: [source] a printed figure, [estimate] computed from printed data, [provisional] a game
+# setting with no printed figure, [simplification] a model choice.
+schema_version = 1
+
+[slime_boil]
+# Sulphuric acid of 66 degrees Baume per kg of dry slime, kg: "Sulphuric acid in the proportion of
+# 1500 lb. of acid (66 deg. B.) per ton of slimes is then added and the solution boiled from 10 to
+# 12 hours" (Ulke, Modern Electrolytic Copper Refining, 1903, p.48, Whitehead; OCR read). The ton
+# of an American book is the short ton of 2000 lb: 0.75 kg of acid per kg. [source, OCR]
+acid_kg_per_kg_slime = 0.75
+# The acid of 66 degrees Baume is 93.2 % H2SO4 by mass (Ulke pp.48-49 name the strength; the
+# bench's oil of vitriol, data/elec/copper-refining.toml). [source]
+acid_h2so4_fraction = 0.932
+# The share of the slime's copper (metal and cuprous oxide) the boil dissolves: "the dissolving of
+# most of the copper" (Ulke p.48). [provisional: no figure; the rest stays with the silver]
+copper_dissolved = 0.95
+# The share of the slime's arsenious oxide that dissolves: "66% of the arsenic" (Ulke p.48). The
+# antimony oxide and the lead sulphate stay. [source, OCR]
+arsenic_dissolved = 0.66
+# The share of the dissolved copper the works crystallises as bluestone from the solution (the
+# rest goes on with the liquor); the same as the refinery's bleed (data/elec/copper-refining.toml
+# `[bleed]`: Hofman's Selby works 96.6 %). [estimate]
+bluestone_recovery = 0.95

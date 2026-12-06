@@ -18,8 +18,8 @@ use chemifacta_world::{
     Estimate, Measurement, Property, SurveyArea, SurveyId, SurveyMethod, SurveyReport, SurveyTarget,
 };
 
-const ARID: u32 = 6;
-const HILLS: u32 = 3;
+pub(crate) const ARID: u32 = 6;
+pub(crate) const HILLS: u32 = 3;
 
 /// Regions that hold the plateau's smelting inputs: iron ore (3), river sand (5); the home
 /// region (2) holds coal and limestone.
@@ -99,7 +99,7 @@ fn analyse_all(world: &mut World, n: u32) {
     }
 }
 
-fn planet() -> World {
+pub(crate) fn planet() -> World {
     let mut economy = Economy::new(12).unwrap();
     economy
         .credit(LedgerCategory::Sale, 900_000_000, "MET2b-3.1 test capital")
@@ -133,7 +133,7 @@ fn city_node(world: &World) -> NodeId {
 }
 
 /// The pyrite lead chamber of the plateau, keeping its cinder, run until a cinder source shows.
-fn keep_cinder(world: &mut World) {
+pub(crate) fn keep_cinder(world: &mut World) {
     let chamber = world
         .build_factory_design(
             HILLS,

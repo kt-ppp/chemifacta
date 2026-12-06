@@ -144,6 +144,12 @@ fn complete_names_bindings_permissions_and_unchanged_models() {
                 "thorpe-1912-v2-ferm",
                 "thorpe-1913-v5-sugar",
                 "rogers-1921-ferm",
+                // FERM2: medicinal chemicals.
+                "usp9-1916",
+                "thorpe-1912-v1-pharma",
+                "thorpe-1912-v2-pharma",
+                "thorpe-1912-v4-pharma",
+                "barrowcliff-1921",
             ]
             .contains(&p.source.as_str()),
             "{}",
