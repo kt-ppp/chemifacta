@@ -2545,7 +2545,7 @@ works.error.not_land,この地点には建てられません（陸ではあり�
 works.error.temperature,この温度では計算できません。%d〜%d ℃ で選んでください。
 works.button.remove,撤去する
 works.confirm.remove,%sを撤去します。建設費は戻りません。よろしいですか？
-works.legend,△ 伐採所　□ 炭焼き窯　◆ コークス炉　▲ 高炉　◎ ガラス工房　▽ 石灰窯　○ 石けん工場　◁ 過リン酸石灰工場　▷ 硫安工場　☆ 動力所　❖ 食塩電解工場　◩ アンモニア合成工場　■ 硝酸工場　▤ 頁岩の乾留工場　▦ 製油所　▼ タール蒸留所　✚ アリザリン工場　◇ 木材乾留所　◉ ホルマリン工場　▨ タール酸の抽出所　⊗ 合成フェノール工場　▥ フェノール樹脂工場　⊘ カゼイン樹脂工場　◐ ゴム工場　★ 火薬庫　◧ 前処理所　◨ 蒸留所　◪ 酢の工場　◑ パルプ工場　◒ 二硫化炭素工場　◓ ビスコース工場　▩ 銅アンモニア工場　◔ 鉛の反射炉　◕ 鉛の溶鉱炉　▢ 湿式銅工場　◫ 火の精錬所　⊠ 電解精錬所　◊ 銅の製錬所（乾式）
+works.legend,△ 伐採所　□ 炭焼き窯　◆ コークス炉　▲ 高炉　◎ ガラス工房　▽ 石灰窯　○ 石けん工場　◁ 過リン酸石灰工場　▷ 硫安工場　☆ 動力所　❖ 食塩電解工場　◩ アンモニア合成工場　■ 硝酸工場　▤ 頁岩の乾留工場　▦ 製油所　▼ タール蒸留所　✚ アリザリン工場　◇ 木材乾留所　◉ ホルマリン工場　▨ タール酸の抽出所　⊗ 合成フェノール工場　▥ フェノール樹脂工場　⊘ カゼイン樹脂工場　◐ ゴム工場　★ 火薬庫　◧ 前処理所　◨ 蒸留所　◪ 酢の工場　◑ パルプ工場　◒ 二硫化炭素工場　◓ ビスコース工場　▩ 銅アンモニア工場　◔ 鉛の反射炉　◕ 鉛の溶鉱炉　▢ 湿式銅工場　◫ 火の精錬所　⊠ 電解精錬所　◊ 銅の製錬所（乾式）　▧ 銀の精錬所
 works.note.simplified,窯と炉の収率は、研究室とパイロットの試験の値をそのまま使っています。運賃は数えていますが、運ぶ日数は数えていません。
 works.name.blast_furnace,高炉
 works.furnace.rate,1 日に装入する鉱石の量 %s t
@@ -5789,3 +5789,49 @@ location_study.copper.unestimated_analysis,銅の費用は、鉱石と融剤を�
 location_study.copper.unestimated_wheel,この地点の水車では、直流が足りません。
 location_study.copper.unestimated_no_wheel_site,川の落差と流量のある地点ではありません。
 location_study.copper.unestimated_no_road,道が届いていません。
+works.name.silver_refinery,銀の精錬所
+works.silver.description,銀を含む粗鉛を鍋で冷やして結晶を分け（Pattinson）、銀の多い鉛を灰吹きして銀地金を得ます。電解精錬所の陽極の泥も、硫酸で煮て銅を除いてから灰吹きに足せます。
+works.silver.rate,TODO（1 日に処理する粗鉛の量 %s t）
+works.item.silver_bullion,銀地金
+works.item.litharge,リサージ（酸化鉛）
+works.item.poor_lead,貧鉛（銀の少ない鉛）
+works.item.rich_lead,TODO（富鉛の品目名）
+works.item.cupel_hearth_lead,炉床に吸われた鉛
+works.item.lead_skimmings,鉛の浮き滓
+works.silver.steps,Pattinson の段の数 %d
+works.silver.crystal_share,結晶にする割合 %d %%
+works.silver.cupel,灰吹きをする
+works.silver.reduce_litharge,リサージを鉛に戻す
+works.silver.slime_share,陽極の泥を足す割合 %d %%
+works.silver.boil_slime,泥を硫酸で煮てから足す
+works.silver.raw_silver,粗鉛の銀：未分析
+works.silver.bullion,銀地金 %s kg/日
+works.silver.litharge,リサージ %s t/日
+works.silver.poor_lead,貧鉛 %s t/日
+works.silver.coal,石炭 %s t/日
+works.silver.acid,硫酸 %s kg/日
+works.silver.reason.no_raw_lead,倉庫に粗鉛がないため、止まっています。
+works.silver.reason.no_acid,倉庫に硫酸がないため、泥を煮られません。
+works.silver.reason.no_slime,倉庫に陽極の泥がありません。
+works.silver.reason.limit,銀が 2.25 % に達したので、これ以上の段は進めません。
+works.silver.note_poor_lead,Pattinson の段を重ねても、貧鉛には銀が少し残ります。
+works.silver.note_litharge_price,リサージの値段は、1833 年の製錬所の書簡の、鉛との値段の比によります。
+works.silver.note_slime,泥を硫酸で煮ると、銅は胆礬として倉庫に、ヒ素は液として捨てられます。
+works.silver.error.settings,TODO（銀の精錬所の設定が範囲の外のときの文）
+works.silver.error.no_silver_bullion,TODO（倉庫に銀地金がないときの文）
+works.silver.error.no_litharge,TODO（倉庫にリサージがないときの文）
+works.silver.error.no_poor_lead,TODO（倉庫に貧鉛がないときの文）
+works.market_item.litharge,リサージ
+regional_inventory.litharge_market.incumbents_title,リサージ
+regional_inventory.litharge_market.note_buyers,陶工・ガラス職人・絵具の職人が買います。
+regional_inventory.mint_sale.heading,造幣局に売る
+regional_inventory.mint_sale.note,造幣局は銀を通貨の平価（1 銀＝純銀 0.1392 g）で買います。1 日に買う量には上限があり、超えた分は買いません。
+regional_inventory.mint_sale.room,今日の残り %s kg
+regional_inventory.mint_sale.status,TODO（造幣局に売った後の文）%s %s %s
+location_study.build_controls.silver_bullion,銀地金
+location_study.build_details.silver_button,この場所に銀の精錬所を建てる
+location_study.build_ui.notice_silver,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ 銀地金 1 kg あたり
+location_study.silver_bullion.per_kg,銀地金 1 kg あたり
+location_study.silver_bullion.note,粗鉛は市の鉛の値段で数えています。泥の処理と造幣局の上限は入れていません。
+location_study.silver_bullion.not_assayed,粗鉛の含銀量を分析するまで見積もれません。
+location_study.silver_bullion.no_coal,TODO（石炭の調査報告がないため見積もれないときの文）

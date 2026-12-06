@@ -24,6 +24,8 @@ const PETROLEUM_WARES := {
 	# MET2S-2: the refined copper and bluestone markets (the warehouse's items of the same names).
 	"refined_copper": {"node": "RefinedCopper", "title": "regional_inventory.refined_copper_market.incumbents_title", "market": "works.market_item.refined_copper"},
 	"bluestone": {"node": "Bluestone", "title": "regional_inventory.bluestone_market.incumbents_title", "market": "works.market_item.bluestone"},
+	# MET3S-2: the litharge market (the warehouse's item of the same name).
+	"litharge": {"node": "Litharge", "title": "regional_inventory.litharge_market.incumbents_title", "market": "works.market_item.litharge"},
 }
 ## The market notes of a ware besides the generic two.
 const WARE_NOTE_KEYS := {
@@ -38,6 +40,7 @@ const WARE_NOTE_KEYS := {
 	"rayon_fiber": ["regional_inventory.rayon_fiber_market.note_incumbents"],
 	"cellophane": ["regional_inventory.cellophane_market.note_incumbents"],
 	"lead": ["regional_inventory.lead_market.note_sale"],
+	"litharge": ["regional_inventory.litharge_market.note_buyers"],
 }
 const Bar = preload("res://scripts/sandbox_bar.gd")
 const Formula = preload("res://scripts/formula_display.gd")
@@ -409,6 +412,21 @@ func refresh() -> void:
 			var sell_lead_button := View.button(warehouse_rows, tr("regional_inventory.refresh.button"), sell_petroleum.bind("lead"))
 			sell_lead_button.name = "WarehouseSell_lead_bullion"
 			petroleum_market_rows(works_read, "lead")
+		# MET3S-2: the silver bullion goes to the mint (up to its day's cap); the poor lead sells
+		# as lead.
+		if str(item.item) == "silver_bullion":
+			var mint_heading := View.label(tr("regional_inventory.mint_sale.heading"), "SectionTitle", true)
+			mint_heading.name = "MintSaleHeading"
+			warehouse_rows.add_child(mint_heading)
+			var sell_mint_button := View.button(warehouse_rows, tr("regional_inventory.refresh.button"), sell_silver_bullion.bind(float(item.kg)))
+			sell_mint_button.name = "WarehouseSell_silver_bullion"
+			_market_note("MintSaleNote", "regional_inventory.mint_sale.note")
+			var room := View.label(tr("regional_inventory.mint_sale.room") % Bar.mass_number(float(works_read.get("silver_mint_room_kg", 0.0))), "MonoLabel", true)
+			room.name = "MintSaleRoom"
+			warehouse_rows.add_child(room)
+		if str(item.item) == "poor_lead":
+			var sell_poor_button := View.button(warehouse_rows, tr("regional_inventory.refresh.button"), sell_poor_lead)
+			sell_poor_button.name = "WarehouseSell_poor_lead"
 		# MET2S-2: the cement copper and the blister go to the outside refiners, the anode
 		# slime to the merchant (as much as the day's cap takes).
 		if str(item.item) in COPPER_TRADE:
@@ -987,6 +1005,28 @@ func sell_copper_item(item: String, held: float) -> Dictionary:
 	var sale: Dictionary = SandboxWorkspace.session.call("sell_copper_item_in", RegionWorkspace.session, shown_region(), item, held)
 	if sale.get("ok", false):
 		status.text = tr("regional_inventory.refresh.status_text_2") % [WorksPanel.item_name(item), quantity(float(sale.mass_kg)), Bar.grouped(str(int(sale.amount)))]
+	else:
+		status.text = WorksPanel.error_text(sale)
+	SandboxWorkspace.changed.emit()
+	return sale
+
+
+## MET3S-2 「造幣局に売る」: up to `held` kg of the silver bullion, as much as the day's cap takes.
+func sell_silver_bullion(held: float) -> Dictionary:
+	var sale: Dictionary = SandboxWorkspace.session.call("sell_silver_bullion_in", RegionWorkspace.session, shown_region(), held)
+	if sale.get("ok", false):
+		status.text = tr("regional_inventory.mint_sale.status") % [WorksPanel.item_name("silver_bullion"), quantity(float(sale.mass_kg)), Bar.grouped(str(int(sale.amount)))]
+	else:
+		status.text = WorksPanel.error_text(sale)
+	SandboxWorkspace.changed.emit()
+	return sale
+
+
+## MET3S-2: all the poor lead of the warehouse, sold as lead (by its weight).
+func sell_poor_lead() -> Dictionary:
+	var sale: Dictionary = SandboxWorkspace.session.call("sell_poor_lead_in", RegionWorkspace.session, shown_region())
+	if sale.get("ok", false):
+		status.text = tr("regional_inventory.refresh.status_text_2") % [WorksPanel.item_name("poor_lead"), quantity(float(sale.mass_kg)), Bar.grouped(str(int(sale.amount)))]
 	else:
 		status.text = WorksPanel.error_text(sale)
 	SandboxWorkspace.changed.emit()

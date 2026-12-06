@@ -18,6 +18,9 @@ var _selected_by_region: Dictionary = {}
 ## of the location comparison: the map's 「施設を建てる」 opens on the point with
 ## 「高炉」 and the comparison's conditions. Taken once by the map; never saved.
 var pending_works: Dictionary = {}
+## MET3S-2: the player's assay of the raw lead's silver, g per tonne (negative: not assayed). The
+## silver bullion comparison reads it; nothing fills it from the bench yet [TODO].
+var silver_assay_g_per_t := -1.0
 
 func ensure_data() -> Dictionary:
 	if session == null:
