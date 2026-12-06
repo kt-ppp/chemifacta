@@ -146,8 +146,9 @@ pub use lead_reverberatory::{
     LeadReverberatoryRecord, LeadReverberatorySettings, LeadReverberatoryState,
 };
 pub use nuc1::{
-    Nuc1Settings, NucRecord, NucWorksState, ORE_MONAZITE, ORE_URANINITE, RadioactiveSite,
-    product_item,
+    Nuc1Safety, Nuc1Settings, NucAccident, NucContamination, NucRecord, NucSafeguard, NucSafety,
+    NucStaffing, NucStation, NucWorksState, ORE_MONAZITE, ORE_URANINITE, RadioactiveSite,
+    nuc_accident_rolls, product_item,
 };
 pub use silver_refinery::{
     SilverLimit, SilverReference, SilverRefineryRecord, SilverRefinerySettings,
@@ -1287,6 +1288,8 @@ pub enum WorksReason {
     NoRadioactiveResidue,
     /// NUC1d-2: the radioactive stores are full.
     WasteFull,
+    /// NUC1f: too few of the roster can take the day within the dose limit.
+    DoseLimit,
 }
 impl WorksReason {
     pub fn code(self) -> &'static str {
@@ -1373,6 +1376,7 @@ impl WorksReason {
             Self::NoRawLead => "no_raw_lead",
             Self::NoRadioactiveResidue => "no_radioactive_residue",
             Self::WasteFull => "waste_full",
+            Self::DoseLimit => "dose_limit",
         }
     }
 }
@@ -2135,6 +2139,12 @@ pub enum WorksRefusal {
     InvalidSilverRefinery,
     /// NUC1d-2: air changes outside the range, or a works that is not a NUC1d works.
     InvalidNucVentilation,
+    /// NUC1f.
+    InvalidNucShield,
+    InvalidNucDistance,
+    InvalidNucRoster,
+    InvalidNucSafeguard,
+    NoContamination,
     /// MET3b-2: no silver bullion for the mint; no litharge to sell.
     NoSilverBullion,
     NoLitharge,
@@ -2317,6 +2327,11 @@ impl WorksRefusal {
             Self::InvalidFlux => "invalid_flux",
             Self::InvalidSilverRefinery => "invalid_silver_refinery",
             Self::InvalidNucVentilation => "invalid_nuc_ventilation",
+            Self::InvalidNucShield => "invalid_nuc_shield",
+            Self::InvalidNucDistance => "invalid_nuc_distance",
+            Self::InvalidNucRoster => "invalid_nuc_roster",
+            Self::InvalidNucSafeguard => "invalid_nuc_safeguard",
+            Self::NoContamination => "no_contamination",
             Self::NoSilverBullion => "no_silver_bullion",
             Self::NoLitharge => "no_litharge",
             Self::NoPigIron => "no_pig_iron",
@@ -4944,8 +4959,12 @@ impl RegionalIndustry {
             if !reassembling {
                 works.crew_ready_day = None;
             }
-            let wages = works
-                .crew_count
+            // NUC1f: a nuclear works pays and holds its whole roster.
+            let hands = match &works.nuc {
+                Some(n) => n.staffing(works.crew_count, &settings.nuc1).roster,
+                None => works.crew_count,
+            };
+            let wages = hands
                 .checked_mul(labor_rate)
                 .ok_or_else(|| error("labor overflow"))?;
             let released = self.release_superphosphate_den(&mut works, next_day, emissions)?;
@@ -4957,7 +4976,7 @@ impl RegionalIndustry {
                 works.reason = None;
                 if wages <= *funds {
                     *funds -= wages;
-                    *crews += works.crew_count;
+                    *crews += hands;
                 } else {
                     works.reason = Some(WorksReason::OperatingFunds);
                 }
@@ -5034,7 +5053,7 @@ impl RegionalIndustry {
                     }
                     Ok(()) => {
                         *funds -= wages;
-                        *crews += works.crew_count;
+                        *crews += hands;
                         works.reason = None;
                         if works.kind == WorksKind::PowerHouse {
                             // Its day is recorded after its loads.
@@ -6261,6 +6280,21 @@ impl RegionalIndustry {
                     n.ventilation_per_hour >= nw.ventilation_min_per_hour
                         && n.ventilation_per_hour <= nw.ventilation_max_per_hour,
                     "NUC1 works ventilation",
+                )?;
+                let ns = &WorksSettings::bundled()?.nuc1.safety;
+                ensure(
+                    n.safety
+                        .roster_factor
+                        .is_none_or(|f| (1.0..=ns.roster_max_factor).contains(&f))
+                        && [
+                            (n.safety.feed_distance_m, nw.feed_distance_m),
+                            (n.safety.product_distance_m, nw.product_distance_m),
+                        ]
+                        .iter()
+                        .all(|(d, base)| {
+                            d.is_none_or(|d| (*base..=ns.distance_max_m).contains(&d))
+                        }),
+                    "NUC1 works safety",
                 )?;
             }
             if let Some(hold_up) = w.furnace.as_ref().and_then(|f| f.hold_up.as_ref()) {

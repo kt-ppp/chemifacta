@@ -3390,6 +3390,53 @@ impl World {
         let state = self.region(number)?;
         Ok(state.industry().radioactive_sites(state.region())?)
     }
+    /// NUC1f 「遮へいを置く」 at a station of a nuclear works: the silver paid.
+    pub fn set_nuc_shield(
+        &mut self,
+        number: RegionNumber,
+        works: u64,
+        station: chemifacta_economy::regional::works::NucStation,
+        shield: Option<chemifacta_core::nuclear::dose::Shield>,
+    ) -> Result<u64> {
+        self.with_region(number, |_, industry, economy| {
+            Ok(industry.set_nuc_shield(works, station, shield, economy, ledger_region(number))?)
+        })
+    }
+    /// NUC1f: the working distance of a station, m.
+    pub fn set_nuc_distance(
+        &mut self,
+        number: RegionNumber,
+        works: u64,
+        station: chemifacta_economy::regional::works::NucStation,
+        metres: f64,
+    ) -> Result<()> {
+        self.with_region(number, |_, industry, _| {
+            Ok(industry.set_nuc_distance(works, station, metres)?)
+        })
+    }
+    /// NUC1f: the roster of radiation workers over the hands a day takes.
+    pub fn set_nuc_roster(&mut self, number: RegionNumber, works: u64, factor: f64) -> Result<()> {
+        self.with_region(number, |_, industry, _| {
+            Ok(industry.set_nuc_roster(works, factor)?)
+        })
+    }
+    /// NUC1f: fit a drip tray or a dust enclosure: the silver paid.
+    pub fn add_nuc_safeguard(
+        &mut self,
+        number: RegionNumber,
+        works: u64,
+        safeguard: chemifacta_economy::regional::works::NucSafeguard,
+    ) -> Result<u64> {
+        self.with_region(number, |_, industry, economy| {
+            Ok(industry.add_nuc_safeguard(works, safeguard, economy, ledger_region(number))?)
+        })
+    }
+    /// NUC1f 「床を片づける」: the silver paid.
+    pub fn clean_nuc_floor(&mut self, number: RegionNumber, works: u64) -> Result<u64> {
+        self.with_region(number, |region, industry, economy| {
+            Ok(industry.clean_nuc_floor(region, works, economy, ledger_region(number))?)
+        })
+    }
 
     /// The W3 market settings of `number`'s city: the slot's provisional
     /// multipliers and merchant terms (the bundled slot's for planet saves

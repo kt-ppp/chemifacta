@@ -18,6 +18,7 @@ mod ferm1_works;
 mod loans;
 mod mine1;
 mod nuc1d_works;
+mod nuc1f_safety;
 mod ops1;
 mod perf1;
 mod pilot_balance;

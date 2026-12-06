@@ -1,11 +1,12 @@
 //! NUC1e: the uraninite mined in the hills, the uranium works and the radium room, the yellow and the
 //! radium chloride sold on their city markets, the residue put on the land, every audit balanced, and
 //! the location comparison of the ore works. Comparing and quoting change nothing.
+use chemifacta_core::nuclear::dose::{Shield, ShieldMaterial};
 use chemifacta_economy::{
     Economy, LedgerCategory, Ware,
     regional::{
         mine::MineOutput,
-        works::{self, WorksKind},
+        works::{self, NucSafeguard, NucStation, WorksKind},
     },
 };
 use chemifacta_industry::scenario::fully_surveyed_knowledge;
@@ -185,4 +186,71 @@ fn the_ore_works_comparison_breaks_down_the_cost_and_changes_nothing() {
         .unwrap();
     let est = u.at_deposit.as_ref().or(u.at_city.as_ref()).unwrap();
     assert!(est.feed_kg_per_t > 1000.0, "{}", est.feed_kg_per_t);
+}
+
+/// NUC1f: the safety commands through the planet, then thirty days with every
+/// audit balanced.
+#[test]
+fn a_shielded_uranium_works_runs_thirty_days_with_every_audit_balanced() {
+    let mut world = planet();
+    let id = world
+        .build_mine(HILLS, deposit(&world, Mineral::Uraninite), 12_000_000)
+        .unwrap();
+    world
+        .with_region(HILLS, |_, industry, _| {
+            industry.set_mine_output(id, MineOutput::Lots)?;
+            Ok(())
+        })
+        .unwrap();
+    for _ in 0..4 {
+        world.advance_day().unwrap();
+    }
+    world
+        .with_region(HILLS, |_, industry, _| {
+            if industry.mine_yard(id).is_some() || industry.mine_seam_yard(id).is_some() {
+                industry.move_mine_yard_to_depot(id)?;
+            }
+            Ok(())
+        })
+        .unwrap();
+    let at = city(&world);
+    let u = world
+        .build_works(HILLS, WorksKind::UraniumWorks, at, 1_000_000, None, None)
+        .unwrap();
+    let concrete = Shield {
+        material: ShieldMaterial::Concrete,
+        thickness_cm: 50.0,
+    };
+    assert!(
+        world
+            .set_nuc_shield(HILLS, u, NucStation::Feed, Some(concrete))
+            .unwrap()
+            > 0
+    );
+    world
+        .set_nuc_distance(HILLS, u, NucStation::Product, 2.0)
+        .unwrap();
+    world.set_nuc_roster(HILLS, u, 1.5).unwrap();
+    world
+        .add_nuc_safeguard(HILLS, u, NucSafeguard::DripTray)
+        .unwrap();
+    assert!(world.clean_nuc_floor(HILLS, u).is_err());
+    for _ in 0..30 {
+        world.advance_day().unwrap();
+        audits(&world);
+    }
+    let industry = world.region(HILLS).unwrap().industry();
+    assert!(held(&world, works::URANIUM_YELLOW) > 0.0);
+    assert!(
+        industry
+            .nuc_worker_doses(u)
+            .unwrap()
+            .iter()
+            .all(|d| *d <= 20.0)
+    );
+    let saved = world.save_json().unwrap();
+    assert_eq!(
+        saved,
+        World::load_json(&saved).unwrap().save_json().unwrap()
+    );
 }

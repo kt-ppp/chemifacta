@@ -422,3 +422,39 @@ radium_share_min = 1.0e-9
 silver_per_kg = 0.3
 site_distance_m = 1.0
 emanation = 0.2
+[nuc1.safety]
+# NUC1f [provisional: no source read, but the lead price]. The working distances run from the ones
+# as built to the farthest; each (distance / as built - 1) of a station adds this share of the crew.
+distance_max_m = 10.0
+distance_crew_factor = 0.25
+# The roster of radiation workers over the hands a day takes, at most; all of it is paid.
+roster_max_factor = 5.0
+# The face of the shield before the feed and the product, m2.
+feed_shield_m2 = 12.0
+product_shield_m2 = 4.0
+# The chance of a spill and of a dust release a working day (about 4 % a year each, as ACID2e's),
+# what a drip tray or an enclosure multiplies it by, and their price.
+spill_daily_probability = 0.0001
+dust_daily_probability = 0.0001
+safeguard_factor = 0.5
+drip_tray_silver = 2000
+dust_enclosure_silver = 3000
+# The share of the day's product or liquor spilt, of the feed raised as dust, and of the dust that
+# leaves by the stack.
+spill_fraction = 0.1
+dust_fraction = 0.01
+dust_air_share = 0.3
+# A worker beside a contaminated floor, m and hours a day; the cleaning, silver a kg.
+floor_distance_m = 2.0
+floor_hours = 8.0
+cleanup_silver_per_kg = 3.0
+# Silver a kg of the shield as built. Lead: the ledger's lead (Tooke 1782-99, ECON3). Water in a
+# tank and poured concrete [provisional].
+[nuc1.safety.shield_silver_per_kg]
+lead = 15.7
+water = 0.05
+concrete = 0.4
+[nuc1.safety.shield_max_cm]
+lead = 30.0
+water = 300.0
+concrete = 200.0

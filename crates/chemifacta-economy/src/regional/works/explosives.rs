@@ -579,6 +579,10 @@ pub enum IncidentKind {
     /// FERM2-3: a solvent works' stock of ether.
     SolventWorks,
     Cs2Works,
+    /// NUC1f: radioactive liquid or product spilt in a nuclear works.
+    RadioactiveSpill,
+    /// NUC1f: radioactive dust of the feed.
+    RadioactiveDust,
 }
 
 impl IncidentKind {
@@ -590,6 +594,8 @@ impl IncidentKind {
             Self::Distillery => "distillery",
             Self::SolventWorks => "solvent_works",
             Self::Cs2Works => "cs2_works",
+            Self::RadioactiveSpill => "radioactive_spill",
+            Self::RadioactiveDust => "radioactive_dust",
         }
     }
 }
@@ -605,6 +611,9 @@ pub enum IncidentAdvice {
     BuildBund,
     InstallWaterSealTank,
     InstallVentilationIsolation,
+    /// NUC1f.
+    FitDripTray,
+    EnclosePowders,
 }
 
 impl IncidentAdvice {
@@ -618,6 +627,8 @@ impl IncidentAdvice {
             Self::BuildBund => "bund",
             Self::InstallWaterSealTank => "water_seal_tank",
             Self::InstallVentilationIsolation => "ventilation_isolation",
+            Self::FitDripTray => "drip_tray",
+            Self::EnclosePowders => "dust_enclosure",
         }
     }
 }
@@ -642,6 +653,9 @@ pub struct IncidentRecord {
     pub river_emitted_kg: f64,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub advice: Vec<IncidentAdvice>,
+    /// NUC1f: the activity left on the works' floor, Bq.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub activity_bq: Option<f64>,
 }
 
 /// Pure SplitMix64 finalizer (same constants as chemifacta_world::generation::mix).
@@ -1016,6 +1030,8 @@ impl RegionalIndustry {
                         IncidentAdvice::BuildBund => false,
                         IncidentAdvice::InstallWaterSealTank => false,
                         IncidentAdvice::InstallVentilationIsolation => false,
+                        IncidentAdvice::FitDripTray => false,
+                        IncidentAdvice::EnclosePowders => false,
                     }
                 } else if let Some(r) = &w.refinery {
                     match a {
@@ -1035,6 +1051,12 @@ impl RegionalIndustry {
                         IncidentAdvice::ReduceStock => self
                             .strong_ethanol_kg()
                             .is_ok_and(|kg| kg > s.accidents.refinery_reference_stock_kg),
+                        _ => false,
+                    }
+                } else if let Some(n) = &w.nuc {
+                    match a {
+                        IncidentAdvice::FitDripTray => !n.safety.drip_tray,
+                        IncidentAdvice::EnclosePowders => !n.safety.dust_enclosure,
                         _ => false,
                     }
                 } else if let Some(cs) = &w.cs2_works {
@@ -1573,6 +1595,40 @@ impl RegionalIndustry {
             .position;
         let mut today = Vec::new();
 
+        // NUC1f: the spills and dust of today's nuclear works go on the record.
+        for (&id, w) in &self.works {
+            let Some(r) = w.last.as_ref().filter(|r| r.day == day) else {
+                continue;
+            };
+            for a in r.nuc.iter().flat_map(|n| &n.accidents) {
+                let dust = a.kind == IncidentKind::RadioactiveDust;
+                today.push(IncidentRecord {
+                    day,
+                    kind: a.kind,
+                    facility_id: id,
+                    mineral: None,
+                    cause: if dust {
+                        AccidentCause::EquipmentFailure
+                    } else {
+                        AccidentCause::TransportAccident
+                    },
+                    lost_kg: a.floor_kg + a.air_kg,
+                    damage: DamageLevel::Minor,
+                    nearby_damaged: 0,
+                    city_compensation_silver: 0,
+                    air_emitted_kg: a.air_kg,
+                    land_emitted_kg: a.floor_kg,
+                    river_emitted_kg: 0.0,
+                    advice: vec![if dust {
+                        IncidentAdvice::EnclosePowders
+                    } else {
+                        IncidentAdvice::FitDripTray
+                    }],
+                    activity_bq: Some(a.floor_bq),
+                });
+            }
+        }
+
         let work_ids: Vec<u64> = self.works.keys().copied().collect();
         for id in work_ids {
             let Some(w_snapshot) = self.works.get(&id).cloned() else {
@@ -1731,6 +1787,7 @@ impl RegionalIndustry {
                     land_emitted_kg: land_kg,
                     river_emitted_kg: 0.0,
                     advice,
+                    activity_bq: None,
                 });
             } else if let Some(ref_state) = &w_snapshot.refinery {
                 let (naphtha_kg, lamp_kg, off_spec_kg) = self.refinery_stock_kgs()?;
@@ -1877,6 +1934,7 @@ impl RegionalIndustry {
                     land_emitted_kg: land_kg,
                     river_emitted_kg: 0.0,
                     advice,
+                    activity_bq: None,
                 });
             } else if let Some(f_state) = w_snapshot
                 .ferm
@@ -2042,6 +2100,7 @@ impl RegionalIndustry {
                     land_emitted_kg: land_kg,
                     river_emitted_kg: 0.0,
                     advice,
+                    activity_bq: None,
                 });
             } else if let Some(cs_state) = &w_snapshot.cs2_works {
                 let cs_set = super::cellulose::CelluloseWorksSettings::bundled()?;
@@ -2185,6 +2244,7 @@ impl RegionalIndustry {
                     land_emitted_kg: land_kg,
                     river_emitted_kg: 0.0,
                     advice,
+                    activity_bq: None,
                 });
             }
         }
@@ -2250,6 +2310,7 @@ impl RegionalIndustry {
                 land_emitted_kg: 0.0,
                 river_emitted_kg: 0.0,
                 advice: Vec::new(),
+                activity_bq: None,
             });
         }
         if !today.is_empty() {

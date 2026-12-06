@@ -19,14 +19,14 @@ use chemifacta_environment::{Chemical, Micrograms, Phase, Stock};
 use chemifacta_industry::scenario::fully_surveyed_knowledge;
 use chemifacta_world::Region;
 
-struct Site {
-    region: Region,
-    industry: RegionalIndustry,
-    economy: Economy,
+pub(crate) struct Site {
+    pub(crate) region: Region,
+    pub(crate) industry: RegionalIndustry,
+    pub(crate) economy: Economy,
     at: chemifacta_world::Position,
 }
 
-fn site(seed: u64) -> Site {
+pub(crate) fn site(seed: u64) -> Site {
     let mut region = Region::generate(seed).unwrap();
     for r in fully_surveyed_knowledge(&region).unwrap().reports() {
         region.apply_survey(r.clone()).unwrap();
@@ -72,7 +72,7 @@ fn stock(parts: &[(&str, f64)]) -> Stock {
 }
 
 /// Uraninite ore as a mine lot keeps it: 1 % uraninite, a trace of anglesite, quartz.
-fn uraninite_ore(kg: f64) -> (Stock, Lot) {
+pub(crate) fn uraninite_ore(kg: f64) -> (Stock, Lot) {
     let el = ElementTable::builtin().unwrap();
     let t = NuclideTable::builtin().unwrap();
     let parts = [
@@ -113,7 +113,7 @@ fn monazite_sand(kg: f64) -> (Stock, Lot) {
 }
 
 impl Site {
-    fn build(&mut self, kind: WorksKind, grams: u64) -> u64 {
+    pub(crate) fn build(&mut self, kind: WorksKind, grams: u64) -> u64 {
         self.industry
             .build_works_in(
                 &self.region,
@@ -128,19 +128,19 @@ impl Site {
             )
             .unwrap()
     }
-    fn give(&mut self, key: &str, (stock, lot): (Stock, Lot)) {
+    pub(crate) fn give(&mut self, key: &str, (stock, lot): (Stock, Lot)) {
         self.industry
             .receive_interregion_lot(2, key, &stock, &lot)
             .unwrap();
     }
-    fn day(&mut self) {
+    pub(crate) fn day(&mut self) {
         self.industry
             .advance_day(&mut self.region, &mut self.economy)
             .unwrap();
         let a = self.industry.works_audit().unwrap();
         assert!(a.balanced, "works audit failed: {a:?}");
     }
-    fn kg(&self, item: &str) -> f64 {
+    pub(crate) fn kg(&self, item: &str) -> f64 {
         self.industry.works_item_kg(item).unwrap()
     }
 }
@@ -252,7 +252,7 @@ fn the_same_days_give_the_same_state() {
 // ---- NUC1e: the buyers' standards, the disposal and the sites ----
 
 /// The mass-number sum of every lot with nuclides in the stores and the released lots.
-fn mass_numbers(s: &Site) -> f64 {
+pub(crate) fn mass_numbers(s: &Site) -> f64 {
     let t = NuclideTable::builtin().unwrap();
     let held: f64 = ["radioactive_residue", "radioactive_liquor"]
         .iter()

@@ -23,15 +23,31 @@
 //! the day's release and the air changes (the player's setting); no dose is
 //! made from it.
 //!
+//! NUC1f (docs/process/NUC1f.md): safety. The player puts a flat shield (lead,
+//! water or concrete) before the feed and the product, chooses the working
+//! distances (farther takes more hands) and keeps a roster of radiation workers
+//! larger than the crew. Each worker's dose of the rolling year is kept; the day's
+//! crew is drawn from the least dosed, none who would pass the stated
+//! hypothetical limit; with too few the works stands (`dose_limit`, the roster is
+//! still paid). On a working day a spill (of the product or the liquor) or a dust
+//! release (of the feed) may happen (rolled from the seed, the day and the works'
+//! id); what falls stays on the works' floor with its nuclides, adds to the
+//! workers' dose and lies there until it is cleaned up into the residue store.
+//! No illness is modelled.
+//!
 //! [simplification] A day's batch is instantaneous at the day's end; the step
 //! times of the bench (hours) are carried in the record, not played. The lot is
-//! a point source without shielding or self-absorption. The reagents are the
+//! a point source without self-absorption. The reagents are the
 //! merchants' and carry the freight of the road from the city.
 
+use super::explosives::daily_uniform;
 use super::*;
 use chemifacta_core::nuclear::{
     DecayPropagator, NuclideTable,
-    dose::{gamma_dose_rate_msv_per_h, radon_concentration_bq_per_m3},
+    dose::{
+        Shield, ShieldMaterial, gamma_dose_rate_msv_per_h, radon_concentration_bq_per_m3,
+        shielded_dose_rate_msv_per_h,
+    },
     radiation::RadiationTable,
     radiochem::{RadioSettings, RadiochemError},
     works::{NucBatch, NucFlow, NucMake, Product, run},
@@ -53,7 +69,179 @@ pub struct Nuc1Settings {
     pub spec: Nuc1Spec,
     /// NUC1e: the disposal of the radioactive stores.
     pub disposal: Nuc1Disposal,
+    /// NUC1f: shields, distances, the roster and the handling accidents.
+    pub safety: Nuc1Safety,
 }
+
+/// NUC1f [暫定 but the lead price: data/economy/works.toml].
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Nuc1Safety {
+    pub distance_max_m: f64,
+    /// The extra hands per (distance / default distance - 1) of a station.
+    pub distance_crew_factor: f64,
+    pub roster_max_factor: f64,
+    /// The face of the shield before each station, m2.
+    pub feed_shield_m2: f64,
+    pub product_shield_m2: f64,
+    pub shield_silver_per_kg: BTreeMap<String, f64>,
+    pub shield_max_cm: BTreeMap<String, f64>,
+    pub spill_daily_probability: f64,
+    pub dust_daily_probability: f64,
+    /// What the drip tray (spills) and the enclosure (dust) multiply the chance by.
+    pub safeguard_factor: f64,
+    pub drip_tray_silver: u64,
+    pub dust_enclosure_silver: u64,
+    /// The share of the day's product or liquor a spill drops, and of the feed a
+    /// dust release raises, and of the dust that leaves by the stack.
+    pub spill_fraction: f64,
+    pub dust_fraction: f64,
+    pub dust_air_share: f64,
+    /// A worker's distance to the contaminated floor and hours beside it a day.
+    pub floor_distance_m: f64,
+    pub floor_hours: f64,
+    pub cleanup_silver_per_kg: f64,
+}
+
+impl Nuc1Safety {
+    fn valid(&self, work: &Nuc1Work) -> bool {
+        let share = |x: f64| (0.0..=1.0).contains(&x);
+        let positive = |x: f64| x.is_finite() && x > 0.0;
+        let by_material = |m: &BTreeMap<String, f64>| {
+            m.len() == ShieldMaterial::ALL.len()
+                && ShieldMaterial::ALL
+                    .iter()
+                    .all(|k| m.get(k.code()).is_some_and(|v| positive(*v)))
+        };
+        self.distance_max_m >= work.feed_distance_m
+            && self.distance_max_m >= work.product_distance_m
+            && self.distance_crew_factor.is_finite()
+            && self.distance_crew_factor >= 0.0
+            && self.roster_max_factor >= 1.0
+            && self.roster_max_factor <= 20.0
+            && positive(self.feed_shield_m2)
+            && positive(self.product_shield_m2)
+            && by_material(&self.shield_silver_per_kg)
+            && by_material(&self.shield_max_cm)
+            && share(self.spill_daily_probability)
+            && share(self.dust_daily_probability)
+            && share(self.safeguard_factor)
+            && share(self.spill_fraction)
+            && share(self.dust_fraction)
+            && share(self.dust_air_share)
+            && self.floor_distance_m >= chemifacta_core::nuclear::dose::MIN_DISTANCE_M
+            && self.floor_hours >= 0.0
+            && self.cleanup_silver_per_kg.is_finite()
+            && self.cleanup_silver_per_kg >= 0.0
+    }
+}
+
+/// NUC1f: the two places a worker handles a source at.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NucStation {
+    Feed,
+    Product,
+}
+
+impl NucStation {
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::Feed => "feed",
+            Self::Product => "product",
+        }
+    }
+
+    pub fn from_code(code: &str) -> Option<Self> {
+        [Self::Feed, Self::Product]
+            .into_iter()
+            .find(|s| s.code() == code)
+    }
+}
+
+/// NUC1f: what lowers the chance of a handling accident.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NucSafeguard {
+    DripTray,
+    DustEnclosure,
+}
+
+impl NucSafeguard {
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::DripTray => "drip_tray",
+            Self::DustEnclosure => "dust_enclosure",
+        }
+    }
+
+    pub fn from_code(code: &str) -> Option<Self> {
+        [Self::DripTray, Self::DustEnclosure]
+            .into_iter()
+            .find(|s| s.code() == code)
+    }
+}
+
+/// NUC1f: the player's safety settings of a works; all absent as built.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NucSafety {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub feed_shield: Option<Shield>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub product_shield: Option<Shield>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub feed_distance_m: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub product_distance_m: Option<f64>,
+    /// The roster over the hands the day takes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub roster_factor: Option<f64>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub drip_tray: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub dust_enclosure: bool,
+}
+
+impl NucSafety {
+    fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
+/// NUC1f: the hands a day takes and the roster they are drawn from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NucStaffing {
+    pub needed: u64,
+    pub roster: u64,
+}
+
+/// NUC1f: a spill or a dust release of a day.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NucAccident {
+    pub kind: IncidentKind,
+    pub floor_kg: f64,
+    pub air_kg: f64,
+    /// The activity that fell on the floor, Bq.
+    pub floor_bq: f64,
+}
+
+/// NUC1f: what lies on a works' floor (it stays when the works is demolished).
+#[derive(Debug, Clone, PartialEq)]
+pub struct NucContamination {
+    pub works: u64,
+    pub position: Position,
+    pub kg: f64,
+    pub bq: BTreeMap<String, f64>,
+    /// External gamma dose rate at the workers' distance, mSv/h.
+    pub dose_msv_per_h: f64,
+    pub first_day: u64,
+    pub last_day: u64,
+}
+
+const FLOOR_PORT: &str = "nuc1-floor";
+const SPILL_TAG: u64 = 0x4e55_4331_6601_0001;
+const SPILL_SOURCE_TAG: u64 = 0x4e55_4331_6601_0002;
+const DUST_TAG: u64 = 0x4e55_4331_6601_0003;
 
 /// NUC1e: what the buyers take [暫定: no source of the buyers' standards was read].
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -129,7 +317,8 @@ impl Nuc1Settings {
                 && self.disposal.silver_per_kg.is_finite()
                 && self.disposal.silver_per_kg >= 0.0
                 && self.disposal.site_distance_m >= chemifacta_core::nuclear::dose::MIN_DISTANCE_M
-                && (0.0..=1.0).contains(&self.disposal.emanation),
+                && (0.0..=1.0).contains(&self.disposal.emanation)
+                && self.safety.valid(w),
             "invalid NUC1 works settings",
         )
     }
@@ -151,6 +340,13 @@ pub struct NucWorksState {
     /// (day, mSv a worker) of the days kept; at most the year of the settings.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub dose_days: Vec<(u64, f64)>,
+    /// NUC1f: the player's safety settings.
+    #[serde(default, skip_serializing_if = "NucSafety::is_default")]
+    pub safety: NucSafety,
+    /// NUC1f: who worked each day of `dose_days`, as ranges [from, to) of the
+    /// roster's numbers. A day without them (a record from before) was the crew.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub shifts: BTreeMap<u64, Vec<(u32, u32)>>,
 }
 
 impl NucWorksState {
@@ -158,8 +354,85 @@ impl NucWorksState {
         Self {
             ventilation_per_hour: settings.work.ventilation_per_hour,
             dose_days: Vec::new(),
+            safety: NucSafety::default(),
+            shifts: BTreeMap::new(),
         }
     }
+
+    pub fn distance_m(&self, station: NucStation, work: &Nuc1Work) -> f64 {
+        match station {
+            NucStation::Feed => self.safety.feed_distance_m.unwrap_or(work.feed_distance_m),
+            NucStation::Product => self
+                .safety
+                .product_distance_m
+                .unwrap_or(work.product_distance_m),
+        }
+    }
+
+    pub fn shield(&self, station: NucStation) -> Option<Shield> {
+        match station {
+            NucStation::Feed => self.safety.feed_shield,
+            NucStation::Product => self.safety.product_shield,
+        }
+    }
+
+    /// The hands and the roster of a works whose crew is `crew`.
+    pub fn staffing(&self, crew: u64, settings: &Nuc1Settings) -> NucStaffing {
+        let w = &settings.work;
+        let farther = (self.distance_m(NucStation::Feed, w) / w.feed_distance_m - 1.0)
+            + (self.distance_m(NucStation::Product, w) / w.product_distance_m - 1.0);
+        let up = |x: f64| (x - 1e-9).ceil().max(0.0) as u64;
+        let needed = up(crew as f64 * (1.0 + settings.safety.distance_crew_factor * farther));
+        let roster = up(needed as f64 * self.safety.roster_factor.unwrap_or(1.0));
+        NucStaffing {
+            needed,
+            roster: roster.max(needed),
+        }
+    }
+
+    /// The dose of each of the first `workers` numbers over the days kept from
+    /// `day` back a year, mSv.
+    pub fn worker_year_doses(&self, workers: u64, crew: u64, day: u64, year_days: u64) -> Vec<f64> {
+        let mut out = vec![0.0; workers as usize];
+        let legacy = [(0, u32::try_from(crew).unwrap_or(u32::MAX))];
+        for (d, msv) in &self.dose_days {
+            if *d + year_days <= day {
+                continue;
+            }
+            for (from, to) in self.shifts.get(d).map_or(&legacy[..], Vec::as_slice) {
+                let to = (*to as usize).min(out.len());
+                for dose in out.iter_mut().take(to).skip(*from as usize) {
+                    *dose += msv;
+                }
+            }
+        }
+        out
+    }
+}
+
+/// The least dosed `needed` workers who stay within the limit with `today`, as
+/// ranges of their numbers; None when there are too few.
+fn assign(year: &[f64], needed: u64, today: f64, limit: f64) -> Option<Vec<(u32, u32)>> {
+    let mut free: Vec<(f64, u32)> = year
+        .iter()
+        .enumerate()
+        .filter(|(_, d)| **d + today <= limit)
+        .map(|(i, d)| (*d, i as u32))
+        .collect();
+    if (free.len() as u64) < needed {
+        return None;
+    }
+    free.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+    let mut chosen: Vec<u32> = free.iter().take(needed as usize).map(|x| x.1).collect();
+    chosen.sort_unstable();
+    let mut ranges: Vec<(u32, u32)> = Vec::new();
+    for i in chosen {
+        match ranges.last_mut() {
+            Some(r) if r.1 == i => r.1 += 1,
+            _ => ranges.push((i, i + 1)),
+        }
+    }
+    Some(ranges)
 }
 
 /// What a NUC1d works made and what its workers got on its last working day.
@@ -180,8 +453,9 @@ pub struct NucRecord {
     pub step_hours: f64,
     /// External gamma dose rate of the feed at the work distance, mSv/h.
     pub feed_msv_per_h: f64,
-    /// The dose of a worker today (feed and product), mSv; the rolling year's sum;
-    /// whether it is above the stated hypothetical limit.
+    /// The dose of a worker today (feed, product and floor), mSv; the highest
+    /// rolling year's sum among today's crew; whether any of the roster is above
+    /// the stated hypothetical limit.
     pub dose_msv: f64,
     pub dose_year_msv: f64,
     pub over_limit: bool,
@@ -189,6 +463,25 @@ pub struct NucRecord {
     /// air changes an hour it was computed with.
     pub radon_bq_per_m3: f64,
     pub ventilation_per_hour: f64,
+    /// NUC1f: today's hands and the roster; the floor's part of the dose, mSv;
+    /// the day's accidents.
+    #[serde(default, skip_serializing_if = "is_none_of")]
+    pub needed: u64,
+    #[serde(default, skip_serializing_if = "is_none_of")]
+    pub roster: u64,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub floor_msv: f64,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub accidents: Vec<NucAccident>,
+}
+
+/// A record from before NUC1f has no hands counted.
+fn is_none_of(x: &u64) -> bool {
+    *x == 0
+}
+
+fn is_zero(x: &f64) -> bool {
+    *x == 0.0
 }
 
 struct Tables {
@@ -372,8 +665,77 @@ impl RegionalIndustry {
             return Ok(Err(WorksReason::OperatingFunds));
         }
 
+        // NUC1f: the doses of today from the lots planned and the floor, and who
+        // may take them.
+        let w = &nuc.work;
+        let safety = &nuc.safety;
+        let state = works
+            .nuc
+            .as_mut()
+            .ok_or_else(|| error("NUC1 works without its state"))?;
+        let feed_rate = match preview.nuclides.as_deref() {
+            Some(inv) => shielded_dose_rate_msv_per_h(
+                inv,
+                &t.nuclides,
+                &t.radiation,
+                state.distance_m(NucStation::Feed, w),
+                state.shield(NucStation::Feed),
+            )
+            .map_err(error)?,
+            None => 0.0,
+        };
+        let mut product_rate = 0.0_f64;
+        for (_, lot) in &batch.products {
+            if let Some(inv) = lot.nuclides.as_deref() {
+                product_rate = product_rate.max(
+                    shielded_dose_rate_msv_per_h(
+                        inv,
+                        &t.nuclides,
+                        &t.radiation,
+                        state.distance_m(NucStation::Product, w),
+                        state.shield(NucStation::Product),
+                    )
+                    .map_err(error)?,
+                );
+            }
+        }
+        let floor = match self.works_released.get(&floor_key(works.id)) {
+            Some(r) => match r.lot.nuclides.as_deref() {
+                Some(inv) => {
+                    gamma_dose_rate_msv_per_h(
+                        inv,
+                        &t.nuclides,
+                        &t.radiation,
+                        safety.floor_distance_m,
+                    )
+                    .map_err(error)?
+                        * safety.floor_hours
+                }
+                None => 0.0,
+            },
+            None => 0.0,
+        };
+        let dose = feed_rate * w.feed_hours + product_rate * w.product_hours + floor;
+        let staffing = state.staffing(works.crew_count, nuc);
+        let year = state.worker_year_doses(staffing.roster, works.crew_count, day, w.year_days);
+        let Some(shift) = assign(&year, staffing.needed, dose, w.annual_limit_msv) else {
+            return Ok(Err(WorksReason::DoseLimit));
+        };
+        let highest = shift
+            .iter()
+            .flat_map(|(from, to)| &year[*from as usize..*to as usize])
+            .fold(0.0_f64, |a, b| a.max(*b))
+            + dose;
+        let over_limit = year.iter().any(|d| *d > w.annual_limit_msv);
+        state.dose_days.retain(|(d, _)| *d + w.year_days > day);
+        state.dose_days.push((day, dose));
+        state.shifts.insert(day, shift);
+        state.shifts.retain(|d, _| *d + w.year_days > day);
+        let ventilation = state.ventilation_per_hour;
+        let (drip_tray, dust_enclosure) = (state.safety.drip_tray, state.safety.dust_enclosure);
+
         // Take the feed (the lot of the day is the one the warehouse gives).
-        let taken = match &feed {
+        let mut taken = match &feed {
             Feed::Ore(draw) => {
                 let lot = self
                     .take_draw(draw, 1.0)?
@@ -385,37 +747,57 @@ impl RegionalIndustry {
                 .store_take_parts(RADIOACTIVE_RESIDUE, &plan.parts)?
                 .ok_or_else(|| error("NUC1 works residue"))?,
         };
-        let batch = run(make, &taken, &t.flow, &t.radio, &t.nuclides, e)
-            .map_err(|err| error(err.to_string()))?;
         let feed_kg = kg_of(&taken)?;
-
-        // The doses and the radon, from the lots before they are stored.
-        let w = &nuc.work;
-        let feed_rate = match taken.nuclides.as_deref() {
-            Some(inv) => {
-                gamma_dose_rate_msv_per_h(inv, &t.nuclides, &t.radiation, w.feed_distance_m)
-                    .map_err(error)?
+        let chance = |base: f64, guarded: bool| {
+            if guarded {
+                base * safety.safeguard_factor
+            } else {
+                base
             }
-            None => 0.0,
         };
-        let mut product_rate = 0.0_f64;
-        for (_, lot) in &batch.products {
-            if let Some(inv) = lot.nuclides.as_deref() {
-                product_rate = product_rate.max(
-                    gamma_dose_rate_msv_per_h(inv, &t.nuclides, &t.radiation, w.product_distance_m)
-                        .map_err(error)?,
-                );
-            }
+        let mut accidents = Vec::new();
+        let (spill_roll, dust_roll) = nuc_accident_rolls(self.seed, day, works.id);
+        // A dust release takes its share of the feed before the works.
+        if dust_roll < chance(safety.dust_daily_probability, dust_enclosure) {
+            let (dust, rest) = taken.split(safety.dust_fraction).map_err(error)?;
+            taken = rest;
+            let (up, fallen) = dust.split(safety.dust_air_share).map_err(error)?;
+            let air_kg = kg_of(&up)?;
+            self.release_lot(works.id, "nuc1-dust-stack", ReleaseTo::Air, pos, up, day)?;
+            let mut accident = self.drop_on_floor(works.id, pos, fallen, day)?;
+            accident.kind = IncidentKind::RadioactiveDust;
+            accident.air_kg = air_kg;
+            accidents.push(accident);
         }
-        let dose = feed_rate * w.feed_hours + product_rate * w.product_hours;
-        let state = works
-            .nuc
-            .as_mut()
-            .ok_or_else(|| error("NUC1 works without its state"))?;
-        state.dose_days.retain(|(d, _)| *d + w.year_days > day);
-        state.dose_days.push((day, dose));
-        let year: f64 = state.dose_days.iter().map(|(_, d)| d).sum();
-        let ventilation = state.ventilation_per_hour;
+        let mut batch = run(make, &taken, &t.flow, &t.radio, &t.nuclides, e)
+            .map_err(|err| error(err.to_string()))?;
+        // A spill drops its share of the day's product or liquor.
+        if spill_roll < chance(safety.spill_daily_probability, drip_tray) {
+            let of_products = batch.liquors.is_empty()
+                || (!batch.products.is_empty()
+                    && daily_uniform(self.seed, day, SPILL_SOURCE_TAG, works.id) < 0.5);
+            let lots: Vec<&mut Lot> = if of_products {
+                batch.products.iter_mut().map(|(_, l)| l).collect()
+            } else {
+                batch.liquors.iter_mut().collect()
+            };
+            let mut total = NucAccident {
+                kind: IncidentKind::RadioactiveSpill,
+                floor_kg: 0.0,
+                air_kg: 0.0,
+                floor_bq: 0.0,
+            };
+            for lot in lots {
+                let (spilt, rest) = lot.split(safety.spill_fraction).map_err(error)?;
+                *lot = rest;
+                let fallen = self.drop_on_floor(works.id, pos, spilt, day)?;
+                total.floor_kg += fallen.floor_kg;
+                total.floor_bq += fallen.floor_bq;
+            }
+            accidents.push(total);
+        }
+
+        // The radon, from the day's gases.
         let mut radon = 0.0;
         for id in ["Rn-222", "Rn-220"] {
             let atoms: f64 = batch
@@ -489,10 +871,14 @@ impl RegionalIndustry {
             step_hours: seconds / 3600.0,
             feed_msv_per_h: feed_rate,
             dose_msv: dose,
-            dose_year_msv: year,
-            over_limit: year > w.annual_limit_msv,
+            dose_year_msv: highest,
+            over_limit,
             radon_bq_per_m3: radon,
             ventilation_per_hour: ventilation,
+            needed: staffing.needed,
+            roster: staffing.roster,
+            floor_msv: floor,
+            accidents,
         });
         Ok(Ok((record, freight_silver)))
     }
@@ -514,6 +900,283 @@ impl RegionalIndustry {
             .ok_or_else(|| refusal(WorksRefusal::InvalidNucVentilation))?;
         state.ventilation_per_hour = per_hour;
         Ok(())
+    }
+
+    /// NUC1f: a nuclear works' state.
+    fn nuc_state_mut(&mut self, id: u64, refused: WorksRefusal) -> Result<&mut NucWorksState> {
+        self.works_mut(id)?
+            .nuc
+            .as_mut()
+            .ok_or_else(|| refusal(refused))
+    }
+
+    /// NUC1f: the hands and the roster of a nuclear works.
+    pub fn nuc_staffing(&self, id: u64) -> Result<NucStaffing> {
+        let settings = &WorksSettings::bundled()?.nuc1;
+        let works = self
+            .works
+            .get(&id)
+            .ok_or_else(|| refusal(WorksRefusal::UnknownWorks))?;
+        let state = works
+            .nuc
+            .as_ref()
+            .ok_or_else(|| refusal(WorksRefusal::UnknownWorks))?;
+        Ok(state.staffing(works.crew_count, settings))
+    }
+
+    /// NUC1f: the rolling year's dose of each of the roster, mSv.
+    pub fn nuc_worker_doses(&self, id: u64) -> Result<Vec<f64>> {
+        let year_days = WorksSettings::bundled()?.nuc1.work.year_days;
+        let staffing = self.nuc_staffing(id)?;
+        let works = &self.works[&id];
+        let state = works
+            .nuc
+            .as_ref()
+            .ok_or_else(|| refusal(WorksRefusal::UnknownWorks))?;
+        Ok(state.worker_year_doses(staffing.roster, works.crew_count, self.day + 1, year_days))
+    }
+
+    /// NUC1f 「遮へいを置く」: the silver a shield costs over what stands there
+    /// (a new material is paid whole, a thicker one by the added mass; nothing
+    /// comes back).
+    pub fn quote_nuc_shield(
+        &self,
+        id: u64,
+        station: NucStation,
+        shield: Option<Shield>,
+    ) -> Result<u64> {
+        let settings = &WorksSettings::bundled()?.nuc1;
+        let state = self
+            .works
+            .get(&id)
+            .and_then(|w| w.nuc.as_ref())
+            .ok_or_else(|| refusal(WorksRefusal::InvalidNucShield))?;
+        let Some(new) = shield else {
+            return Ok(0);
+        };
+        let code = new.material.code();
+        let max = settings.safety.shield_max_cm[code];
+        let room = state.distance_m(station, &settings.work) * 100.0;
+        if !(new.thickness_cm.is_finite()
+            && new.thickness_cm > 0.0
+            && new.thickness_cm <= max
+            && new.thickness_cm <= room)
+        {
+            return Err(refusal(WorksRefusal::InvalidNucShield));
+        }
+        let added_cm = match state.shield(station) {
+            Some(old) if old.material == new.material => {
+                (new.thickness_cm - old.thickness_cm).max(0.0)
+            }
+            _ => new.thickness_cm,
+        };
+        let area = match station {
+            NucStation::Feed => settings.safety.feed_shield_m2,
+            NucStation::Product => settings.safety.product_shield_m2,
+        };
+        let kg = area * added_cm / 100.0 * new.material.density_kg_m3().map_err(error)?;
+        charge_value(kg * settings.safety.shield_silver_per_kg[code])
+    }
+
+    /// NUC1f: put (or take away) the shield of a station; the silver paid.
+    pub fn set_nuc_shield(
+        &mut self,
+        id: u64,
+        station: NucStation,
+        shield: Option<Shield>,
+        economy: &mut crate::Economy,
+        ledger_region: crate::LedgerRegion,
+    ) -> Result<u64> {
+        let cost = self.quote_nuc_shield(id, station, shield)?;
+        let mut next = self.clone();
+        let state = next.nuc_state_mut(id, WorksRefusal::InvalidNucShield)?;
+        match station {
+            NucStation::Feed => state.safety.feed_shield = shield,
+            NucStation::Product => state.safety.product_shield = shield,
+        }
+        next.nuc_build(id, cost, economy, ledger_region)?;
+        *self = next;
+        Ok(cost)
+    }
+
+    /// Books a safety fitting's silver as construction of the works.
+    fn nuc_build(
+        &mut self,
+        id: u64,
+        cost: u64,
+        economy: &mut crate::Economy,
+        ledger_region: crate::LedgerRegion,
+    ) -> Result<()> {
+        if cost == 0 {
+            return Ok(());
+        }
+        let works = self.works_mut(id)?;
+        works.construction_silver = works
+            .construction_silver
+            .checked_add(cost)
+            .ok_or_else(|| error("construction overflow"))?;
+        economy.expense_in(
+            LedgerCategory::Construction,
+            cost,
+            crate::saved::LEDGER_CONSTRUCTION,
+            ledger_region,
+        )?;
+        Ok(())
+    }
+
+    /// NUC1f: the working distance of a station, from the distance as built to
+    /// the settings' farthest; it must clear the shield. Counts from the next day.
+    pub fn set_nuc_distance(&mut self, id: u64, station: NucStation, metres: f64) -> Result<()> {
+        let settings = &WorksSettings::bundled()?.nuc1;
+        let state = self.nuc_state_mut(id, WorksRefusal::InvalidNucDistance)?;
+        let base = match station {
+            NucStation::Feed => settings.work.feed_distance_m,
+            NucStation::Product => settings.work.product_distance_m,
+        };
+        let shield_m = state
+            .shield(station)
+            .map_or(0.0, |s| s.thickness_cm / 100.0);
+        if !(metres.is_finite()
+            && metres >= base
+            && metres <= settings.safety.distance_max_m
+            && metres >= shield_m)
+        {
+            return Err(refusal(WorksRefusal::InvalidNucDistance));
+        }
+        let value = (metres != base).then_some(metres);
+        match station {
+            NucStation::Feed => state.safety.feed_distance_m = value,
+            NucStation::Product => state.safety.product_distance_m = value,
+        }
+        Ok(())
+    }
+
+    /// NUC1f: the roster over the hands a day takes, 1 to the settings' most.
+    pub fn set_nuc_roster(&mut self, id: u64, factor: f64) -> Result<()> {
+        let max = WorksSettings::bundled()?.nuc1.safety.roster_max_factor;
+        if !(factor.is_finite() && (1.0..=max).contains(&factor)) {
+            return Err(refusal(WorksRefusal::InvalidNucRoster));
+        }
+        let state = self.nuc_state_mut(id, WorksRefusal::InvalidNucRoster)?;
+        state.safety.roster_factor = (factor != 1.0).then_some(factor);
+        Ok(())
+    }
+
+    /// NUC1f: fit a drip tray or a dust enclosure; the silver paid.
+    pub fn add_nuc_safeguard(
+        &mut self,
+        id: u64,
+        safeguard: NucSafeguard,
+        economy: &mut crate::Economy,
+        ledger_region: crate::LedgerRegion,
+    ) -> Result<u64> {
+        let s = &WorksSettings::bundled()?.nuc1.safety;
+        let mut next = self.clone();
+        let state = next.nuc_state_mut(id, WorksRefusal::InvalidNucSafeguard)?;
+        let (fitted, cost) = match safeguard {
+            NucSafeguard::DripTray => (&mut state.safety.drip_tray, s.drip_tray_silver),
+            NucSafeguard::DustEnclosure => {
+                (&mut state.safety.dust_enclosure, s.dust_enclosure_silver)
+            }
+        };
+        if *fitted {
+            return Err(refusal(WorksRefusal::InvalidNucSafeguard));
+        }
+        *fitted = true;
+        next.nuc_build(id, cost, economy, ledger_region)?;
+        *self = next;
+        Ok(cost)
+    }
+
+    /// Puts a lot on a works' floor, with the account of what fell.
+    fn drop_on_floor(
+        &mut self,
+        works: u64,
+        position: Position,
+        mut lot: Lot,
+        day: u64,
+    ) -> Result<NucAccident> {
+        let t = tables()?;
+        let kg = kg_of(&lot)?;
+        let mut bq = 0.0;
+        if let Some(inv) = lot.nuclides.as_deref() {
+            for (id, _) in inv.iter() {
+                bq += inv.activity_bq(&t.nuclides, id).map_err(error)?;
+            }
+        }
+        lot.material = chemifacta_core::nuclear::works::RESIDUE_MATERIAL.into();
+        self.release_lot(works, FLOOR_PORT, ReleaseTo::Land, position, lot, day)?;
+        Ok(NucAccident {
+            kind: IncidentKind::RadioactiveSpill,
+            floor_kg: kg,
+            air_kg: 0.0,
+            floor_bq: bq,
+        })
+    }
+
+    /// NUC1f: the contaminated floors, from the state.
+    pub fn nuc_contamination(&self) -> Result<Vec<NucContamination>> {
+        let t = tables()?;
+        let distance = WorksSettings::bundled()?.nuc1.safety.floor_distance_m;
+        let mut out = Vec::new();
+        for r in self.works_released.values() {
+            if r.port != FLOOR_PORT {
+                continue;
+            }
+            let mut bq = BTreeMap::new();
+            let mut dose = 0.0;
+            if let Some(inv) = r.lot.nuclides.as_deref() {
+                for (id, _) in inv.iter() {
+                    let a = inv.activity_bq(&t.nuclides, id).map_err(error)?;
+                    if a > 0.0 {
+                        bq.insert(id.to_owned(), a);
+                    }
+                }
+                dose = gamma_dose_rate_msv_per_h(inv, &t.nuclides, &t.radiation, distance)
+                    .map_err(error)?;
+            }
+            out.push(NucContamination {
+                works: r.works,
+                position: r.position,
+                kg: lot_kg(&r.lot)?,
+                bq,
+                dose_msv_per_h: dose,
+                first_day: r.first_day,
+                last_day: r.last_day,
+            });
+        }
+        Ok(out)
+    }
+
+    /// NUC1f 「床を片づける」: what lies on a works' floor goes into the
+    /// radioactive residue store; the silver paid.
+    pub fn clean_nuc_floor(
+        &mut self,
+        region: &Region,
+        works: u64,
+        economy: &mut crate::Economy,
+        ledger_region: crate::LedgerRegion,
+    ) -> Result<u64> {
+        let price = WorksSettings::bundled()?.nuc1.safety.cleanup_silver_per_kg;
+        let mut next = self.clone();
+        let Some(held) = next.works_released.remove(&floor_key(works)) else {
+            return Err(refusal(WorksRefusal::NoContamination));
+        };
+        let cost = charge_value(lot_kg(&held.lot)? * price)?;
+        let mut account = economy.clone();
+        if cost > 0 {
+            account.expense_in(
+                LedgerCategory::Disposal,
+                cost,
+                crate::saved::LEDGER_DISPOSAL,
+                ledger_region,
+            )?;
+        }
+        next.store_add_at(RADIOACTIVE_RESIDUE, held.lot, Some(held.position))?;
+        next.validate(region)?;
+        *self = next;
+        *economy = account;
+        Ok(cost)
     }
 
     /// One day of decay of every lot that has nuclides (the warehouse and the
@@ -557,6 +1220,19 @@ impl RegionalIndustry {
         }
         Ok(())
     }
+}
+
+/// NUC1f: the day's draws of a works' spill and dust (a number below the day's
+/// chance means it happens).
+pub fn nuc_accident_rolls(seed: u64, day: u64, works: u64) -> (f64, f64) {
+    (
+        daily_uniform(seed, day, SPILL_TAG, works),
+        daily_uniform(seed, day, DUST_TAG, works),
+    )
+}
+
+fn floor_key(works: u64) -> String {
+    format!("{works}:{FLOOR_PORT}")
 }
 
 /// Avogadro constant, 1/mol (exact since 2019).
