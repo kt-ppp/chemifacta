@@ -231,6 +231,13 @@ pub const SMELTER_RUN: &str = "TODO(ELEC4-2) aluminium cell run";
 pub const SMELTER_HEATING: &str = "TODO(ELEC4-2) aluminium cell heating";
 pub const SMELTER_BATH_ASSAY: &str = "TODO(ELEC4-2) aluminium bath assay";
 
+/// ELEC4d: the methods of the Bayer bench's records. TODO(ELEC4-4 screens): placeholders; the
+/// stored originals are written with the screens' text.
+pub const BAYER_DIGESTION: &str = "TODO(ELEC4-4) bauxite digestion";
+pub const BAYER_PRECIPITATION: &str = "TODO(ELEC4-4) hydrate precipitation";
+pub const BAYER_CALCINATION: &str = "TODO(ELEC4-4) hydrate calcination";
+pub const BAYER_ASSAY: &str = "TODO(ELEC4-4) Bayer assay";
+
 /// ADV1c: the methods of the photographic bench's records. TODO(ADV1c-screens): placeholders;
 /// the stored originals are written with the screens' text.
 pub const PHOTO_COAT: &str = "TODO(ADV1c-screens) coating a sheet with silver chloride";

@@ -3,12 +3,12 @@
   "economy": "legacy archive schema2",
   "parts": {
     "planet": [
-      24631177,
-      "62e31d21637aa31709249255983a92486092c242082a13e607fab5a393a87288"
+      24631865,
+      "f8f0763d223de7531fd913515518ee421bae5c63a788f275307448652f6f88a2"
     ],
     "planet.config": [
-      6236,
-      "aba55dfde66d1175122145ba662d02bb7e6b7aca7db90c72f1b75d4fe43c7772"
+      6252,
+      "63a9fbf40130b815e52accf201d5672433559875e7ae27a2e9471b5c87e1916a"
     ],
     "planet.config.bases": [
       200,
@@ -67,8 +67,8 @@
       "3bb78535cc9555ff19fe3556aaa41c78a0a45c64d49ba2bc564507648a8e77a1"
     ],
     "planet.config.slots": [
-      5137,
-      "d3f91e0980b67beba4eb4eaf8a42c0ec86168171f110bf888dc6383538cd3d97"
+      5153,
+      "50cac2cca93e72c351611e5c0134aa55578c707406421d0661f558587f9a9e0c"
     ],
     "planet.displayed": [
       1,
@@ -1363,12 +1363,12 @@
       "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     ],
     "planet.knowledge": [
-      1618,
-      "8cad4c1553234117809dc6e7dbe5ebbe316cd8606739fbac5eedd89070717769"
+      1634,
+      "2bfdebff98401496fb9f3b23c38d56cd09ba658d469acd912919b2442c9fb101"
     ],
     "planet.knowledge.regions": [
-      1606,
-      "36c2559f70081e6ff782f82010801336c05c48acd5691526ebd22de3b00cf56a"
+      1622,
+      "f7ad951995fb0a419e648883d713d7249384b17c944d96faf334dd2e909eb5b5"
     ],
     "planet.knowledge.regions.1": [
       23,
@@ -1423,16 +1423,16 @@
       "44627aad0023fb7cff9c3b30d64b42dd30e9a6c598f67caebb1c397608c05caf"
     ],
     "planet.knowledge.regions.3": [
-      349,
-      "c361deca27c14a871986ac63d47f636f60374666b8c06296f9ba8e1bbfe19f80"
+      365,
+      "5ca345e718ad4e3f740290c5c24beb30861b0ca5ad07fa930a4e5536c1b073ab"
     ],
     "planet.knowledge.regions.3.bases": [
       43,
       "ec453ca394e601f078d067d74108b64a3cc3a48fce896814c8c952b65cb81998"
     ],
     "planet.knowledge.regions.3.report": [
-      264,
-      "562eaaf5479c251bc052c892348738920f196008ff9dbd2276ccb1c7838ba5e9"
+      280,
+      "3b295dbd35a870289bb42676730b134dcb326d946c4f9c3a6ca3754bdebbefbd"
     ],
     "planet.knowledge.regions.3.report.annual_precipitation_mm": [
       3,
@@ -1459,8 +1459,8 @@
       "4e07408562bedb8b60ce05c1decfe3ad16b72230967de01f640b7e4729b49fce"
     ],
     "planet.knowledge.regions.3.report.resources": [
-      78,
-      "2a72530c3f0cf2a7c48dc868061b2f9b68c7671a981d6d75d6d13960198e4a9d"
+      94,
+      "08b7ecd4e92a1afc6f58783d28347f123f6c3e98784e926c5d3c336507990c9c"
     ],
     "planet.knowledge.regions.3.stage": [
       13,
@@ -1611,8 +1611,8 @@
       "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
     ],
     "planet.regions": [
-      22884419,
-      "bc9601d5e9670420e9cdfd4b99be83329cfcd20fdd9d78c505d33042d447bf64"
+      22885075,
+      "63da1d6459dd2eb23e2157cfe49672a5ad8d889966ba1bbdfee2a97c5bc804d8"
     ],
     "planet.regions.1": [
       3994251,
@@ -3991,8 +3991,8 @@
       "d4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35"
     ],
     "planet.regions.3": [
-      4071298,
-      "13bfa755e408352cf09a69353788414ad30dcc295cfdebd7103e564a11a5fa13"
+      4071954,
+      "cae02995b3d89c004249f232dac715c6f23d4d0dceef663f8146a729137a6833"
     ],
     "planet.regions.3.number": [
       1,
@@ -4000,11 +4000,11 @@
     ],
     "planet.regions.3.runtime": [
       2908556,
-      "a496c0872933531d787644838fcc4bdcdc2bf66c874f2995e13f31bbed6b0d3a"
+      "3bad4fcbc97032d4d30e634717afe82cc4b6d55594aa2c934d9476cdbbd339e3"
     ],
     "planet.regions.3.runtime.runtime": [
       2908532,
-      "ae3e2b48aa2223eeed3aa068b6c782c8891a459eb4c578ce511fabf1b162d03e"
+      "4cd8ab2848c7a6862e08fa3b55272610a35084ab0de8aa9e7380865d252413de"
     ],
     "planet.regions.3.runtime.runtime.day": [
       3,
@@ -4732,7 +4732,7 @@
     ],
     "planet.regions.3.runtime.runtime.initial_mass": [
       22,
-      "b5a6e0e4b5a2033099274ef7bee365b66fb362b7f64ebeff488dd186b16d4bb5"
+      "464b75f5781043e50a5050aa0512d6c7fdeed79421c946fec94453e06adc9bf9"
     ],
     "planet.regions.3.runtime.runtime.internal_water": [
       1321,
@@ -4963,12 +4963,12 @@
       "4e07408562bedb8b60ce05c1decfe3ad16b72230967de01f640b7e4729b49fce"
     ],
     "planet.regions.3.world": [
-      1162710,
-      "182d6f72106a8678f9672a51d8f95604a620083676342724b7c44043f78c8773"
+      1163366,
+      "215bdfa3f845b69ca20a632274cb120db58d5b9bed8b5347230eb6e464ba2383"
     ],
     "planet.regions.3.world.region": [
-      1162687,
-      "5992e6421ff89c23ef81111954d3c39a0ba8a0781ea4439c36fd1805fd1f817c"
+      1163343,
+      "c830f780cb2afc10821b801c839d293ab002a35c4c2f91fdf7a373eb238e2e2e"
     ],
     "planet.regions.3.world.region.delegated_initial_water": [
       10,
@@ -4979,16 +4979,16 @@
       "fef1f6c3b397067f8c536148add80033868971f9ace1bd437d4e6c0bb9c248e6"
     ],
     "planet.regions.3.world.region.knowledge": [
-      1781,
-      "8d453ce0b2f7c4f8a27a8fd4633f24d92ff30634890784684c9d804d8d821d35"
+      2025,
+      "68ead6909479ee6bca0aa23b717ba64aa3cd02bbfa508ef0f5359aa00dd2093e"
     ],
     "planet.regions.3.world.region.knowledge.reports": [
-      1769,
-      "6f719596803129fbd07079dbd77a6658d4eec5e3bb0e60cd2a11e175eacb07a7"
+      2013,
+      "46084504e039f0000adcb5c4f67088c6c50024138adf0fd6cfe679444b1b3b2a"
     ],
     "planet.regions.3.world.region.truth": [
-      1160817,
-      "bd0509d33219dcffe062a8320c9da17055997d8bfd6f33bf34463f335bb70a65"
+      1161229,
+      "53e3c95652dd4fc642737c02c823e9b788a024d04291b3a43ec3d843ff77d574"
     ],
     "planet.regions.3.world.region.truth.cities": [
       121,
@@ -5019,8 +5019,8 @@
       "c75de23d89df36ba921287616ee8edb4c986e328a78e033e57c1e5e2b59c838e"
     ],
     "planet.regions.3.world.region.truth.deposits": [
-      1674,
-      "50e929bdbeb538c4d15c865f81d495e2564460649e1c1bf942af586fd1f6ff3b"
+      2086,
+      "e2a19fe84f9c8c98ff10bf52e41e7486e741bd117ee0cc4eeaebbba6c2d99e4e"
     ],
     "planet.regions.3.world.region.truth.facilities": [
       166,
@@ -6287,6 +6287,6 @@
       "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b"
     ]
   },
-  "revision": "NUC1d uraninite appended to region 3 and monazite to region 2 (base 8118def, after the MET3a-2 re-pin); 9 parts changed",
+  "revision": "ELEC4d bauxite appended to region 3 (base 68ee446, after the NUC1d re-pin); 5 parts changed",
   "scenario": "W4 six regions; same seed/config,33 measured days"
 }

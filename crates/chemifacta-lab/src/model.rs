@@ -1827,6 +1827,61 @@ pub enum Operation {
         lot: String,
         sample_kg: f64,
     },
+    /// ELEC4d: make up a caustic liquor from a caustic soda solution and water.
+    PrepareBayerLiquor {
+        caustic: String,
+        caustic_kg: f64,
+        water: String,
+        water_kg: f64,
+        into: String,
+    },
+    /// ELEC4d: digest bauxite in a liquor in the autoclave.
+    DigestBauxite {
+        ore: String,
+        ore_kg: f64,
+        liquor: String,
+        liquor_kg: f64,
+        temperature_k: f64,
+        duration_s: f64,
+        liquor_into: String,
+        residue_into: String,
+    },
+    /// ELEC4d: separate the residue from its liquor and wash it `stages` times.
+    WashRedMud {
+        liquor: String,
+        residue: String,
+        stages: u8,
+        liquor_into: String,
+        mud_into: String,
+    },
+    /// ELEC4d: cool a liquor, with seed or without, and let the hydrate grow.
+    PrecipitateHydrate {
+        liquor: String,
+        liquor_kg: f64,
+        seed: Option<(String, f64)>,
+        temperature_k: f64,
+        duration_s: f64,
+        liquor_into: String,
+        hydrate_into: String,
+    },
+    /// ELEC4d: burn the hydrate.
+    CalcineHydrate {
+        lot: String,
+        lot_kg: f64,
+        temperature_k: f64,
+        duration_s: f64,
+        into: String,
+    },
+    /// ELEC4d: assay a solid for alumina, reactive silica and iron oxide.
+    AssayBayerSolid {
+        lot: String,
+        sample_kg: f64,
+    },
+    /// ELEC4d: assay a liquor for its caustic and Al/Na.
+    AssayBayerLiquor {
+        lot: String,
+        sample_kg: f64,
+    },
     /// NUC1b.1: set up a detector on the radiation bench (it was bought or built
     /// elsewhere; no research flag is involved).
     InstallNuclearDetector {

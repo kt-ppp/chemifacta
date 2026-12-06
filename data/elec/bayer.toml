@@ -1,0 +1,123 @@
+# ELEC4d: the Bayer process (docs/process/ELEC4-4.md). Bauxite is digested in caustic soda, the red mud is
+# separated and washed, aluminium hydrate is precipitated on seed and calcined to alumina.
+# Equilibrium constants from USGS PHREEQC (data/brine-phreeqc.dat; PHREEQC-UserRightsNotice.txt), heats from the
+# NBS tables (doi:10.18434/M32124, corrected CSV) and USGS B2131 (corundum, steam: the ledger rows). The rates,
+# the mud, the washing and the plant figures are provisional. Nothing here is fitted to historical results.
+schema_version = 1
+classification = "provisional"
+
+# Al(OH)3(gibbsite) + OH- = Al(OH)4-, as K = [Al(OH)4-]/[OH-] = K_gibbsite * K_aluminate / K_water. Both ions carry one
+# negative charge, so their activity coefficients are taken to cancel [simplification]. The strong liquors and
+# the hot digestion are beyond the data of the database [estimate].
+[solubility]
+# Gibbsite: Al(OH)3 + 3 H+ = Al+3 + 3 H2O (phreeqc.dat PHASES).
+gibbsite_log_k = 8.11
+gibbsite_delta_h_kcal = -22.8
+# Al+3 + 4 H2O = Al(OH)4- + 4 H+ (phreeqc.dat -analytic: A1 + A2 T + A3/T + A4 log10 T).
+aluminate_analytic = [51.578, 0.0, -11168.9, -14.865]
+# H2O = OH- + H+ (phreeqc.dat -analytic: A1 + A2 T + A3/T + A4 log10 T + A5/T^2 + A6 T^2).
+water_analytic = [293.29227, 0.1360833, -10576.913, -123.73158, 0.0, -6.996455e-5]
+
+# Formation enthalpies at 298.15 K, J/mol, NBS tables (CSV records: gibbsite 3586 and boehmite 3584, each printed
+# for two formula units; Al(OH)4- 3592; OH- 35). Water liquid is the table's -285 830.
+[enthalpy]
+gibbsite_j = -1293335.0
+boehmite_j = -990350.0
+aluminate_j = -1502500.0
+hydroxide_j = -229994.0
+water_liquid_j = -285830.0
+
+[validity]
+digestion_min_k = 333.15
+digestion_max_k = 533.15
+precipitation_min_k = 298.15
+precipitation_max_k = 363.15
+calcination_min_k = 573.15
+calcination_max_k = 1573.15
+caustic_min_molal = 0.5
+caustic_max_molal = 20.0
+digestion_max_s = 86400.0
+precipitation_max_s = 1209600.0
+calcination_max_s = 86400.0
+wash_stages_max = 6
+
+# First-order rates: a time constant at a temperature and an activation energy. [provisional: no source gives
+# them. Gibbsite and the clay go in minutes above 400 K, boehmite hardly below 470 K.]
+[kinetics]
+gibbsite = { time_s = 1800.0, at_k = 378.15, activation_j = 90000.0 }
+boehmite = { time_s = 3600.0, at_k = 513.15, activation_j = 130000.0 }
+kaolinite = { time_s = 1800.0, at_k = 378.15, activation_j = 80000.0 }
+# Precipitation: the supersaturation falls with this time constant at the reference seed charge (kg of hydrate
+# per kg of water); twice the seed, half the time; no seed, nothing.
+precipitation = { time_s = 86400.0, at_k = 298.15, activation_j = 60000.0 }
+reference_seed = 0.1
+# Dehydration of the hydrate in the kiln, one step to Al2O3 [simplification].
+calcination = { time_s = 3600.0, at_k = 773.15, activation_j = 100000.0 }
+
+[mud]
+# Liquor held by the settled mud, kg of water per kg of dry solids [provisional].
+held_water_per_kg_solid = 1.0
+# Fresh water of one washing, kg per kg of the held water; each washing is with fresh water [simplification:
+# no counter-current], so a stage more loses less soda and boils more water.
+wash_water_per_held = 1.0
+
+[heat]
+liquor_j_per_kg_k = 3500.0
+solid_j_per_kg_k = 900.0
+water_latent_j_per_kg = 2260000.0
+
+# The works' circuit, run steady [simplification: the liquor and the seed stay in the plant; their first charge
+# is in the construction cost]. Digestion about as Bayer's patent 515,895 (1894: 160-170 C, 3-4 atm, 1.5-2 h),
+# set at 145 C for a gibbsite ore; cold precipitation as his patent 382,505 (1888). All provisional.
+[works]
+digestion_k = 418.15
+digestion_min_k = 373.15
+digestion_max_k = 523.15
+digestion_s = 5400.0
+caustic_molal = 6.0
+# Al/Na of the liquor leaving the digestion, held at or below this share of saturation.
+pregnant_ratio = 0.6
+saturation_approach = 0.9
+precipitation_k = 308.15
+precipitation_s = 259200.0
+seed_per_kg_water = 0.2
+calcination_k = 1373.15
+calcination_s = 3600.0
+wash_stages = 3
+# Share of the heating of the slurry won back from the flashed liquor.
+heat_recovery = 0.6
+# Water boiled per unit of live steam heat (multiple effect).
+evaporation_economy = 2.0
+boiler_efficiency = 0.7
+kiln_efficiency = 0.5
+# Water held by the washed hydrate going to the kiln, kg per kg of dry hydrate.
+cake_moisture = 0.1
+cooling_rise_k = 10.0
+
+# The bench [game setting]: stocks, the time of the handling beyond the reaction itself, and the
+# reading of the wet analyses (resolution and half width; as the other benches' titrations and
+# gravimetric analyses) [provisional].
+[bench]
+bauxite_kg = 2.0
+caustic_soda_kg = 5.0
+water_kg = 20.0
+seed_kg = 2.0
+
+[timing]
+prepare_s = 900.0
+# Heating up and cooling down the autoclave, beyond the digestion time.
+digest_handling_s = 3600.0
+wash_stage_s = 3600.0
+precipitate_handling_s = 900.0
+calcine_handling_s = 1800.0
+assay_s = 7200.0
+
+[assay]
+minimum_sample_kg = 0.001
+maximum_sample_kg = 0.2
+fraction_resolution = 0.001
+fraction_half_width = 0.005
+molal_resolution = 0.01
+molal_half_width = 0.05
+ratio_resolution = 0.005
+ratio_half_width = 0.01

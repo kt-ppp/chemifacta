@@ -92,6 +92,8 @@ pub enum ResourceKind {
     UraniumOre,
     /// NUC1d: the monazite heavy sand of the coast.
     ThoriumOre,
+    /// ELEC4d: the karst bauxite of the carbonate hills.
+    AluminiumOre,
 }
 
 impl ResourceKind {
@@ -111,6 +113,7 @@ impl ResourceKind {
             Mineral::Galena => Self::LeadOre,
             Mineral::Uraninite => Self::UraniumOre,
             Mineral::Monazite => Self::ThoriumOre,
+            Mineral::Bauxite => Self::AluminiumOre,
         }
     }
     /// Resource kinds a generation rule produces: its water body (the sea, or
@@ -470,6 +473,7 @@ impl PlanetConfig {
                 // galena).
                 // NUC1d: likewise for the uraninite (hills) and the monazite
                 // (coast), added after it.
+                // ELEC4d: likewise for the bauxite (hills).
                 let without = |extra: &[(RegionKind, ResourceKind)]| -> Vec<ResourceKind> {
                     resources
                         .iter()
@@ -477,17 +481,22 @@ impl PlanetConfig {
                         .filter(|r| !extra.iter().any(|(k, x)| *k == slot.kind && x == r))
                         .collect()
                 };
+                let before_elec4d =
+                    without(&[(RegionKind::CoalIronHills, ResourceKind::AluminiumOre)]);
                 let before_nuc1d = without(&[
                     (RegionKind::CoalIronHills, ResourceKind::UraniumOre),
                     (RegionKind::CoastalPort, ResourceKind::ThoriumOre),
+                    (RegionKind::CoalIronHills, ResourceKind::AluminiumOre),
                 ]);
                 let before_later_additions = without(&[
                     (RegionKind::CoalIronHills, ResourceKind::LeadOre),
                     (RegionKind::CoalIronHills, ResourceKind::UraniumOre),
                     (RegionKind::CoastalPort, ResourceKind::ThoriumOre),
+                    (RegionKind::CoalIronHills, ResourceKind::AluminiumOre),
                 ]);
                 ensure(
                     resources == slot.resources
+                        || before_elec4d == slot.resources
                         || before_nuc1d == slot.resources
                         || before_later_additions == slot.resources,
                     "slot resources differ from the generation rule",

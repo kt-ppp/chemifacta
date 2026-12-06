@@ -193,6 +193,8 @@ pub enum ElectroObservation {
     SmelterCell(chemifacta_core::electro::aluminium::view::SmelterCellView),
     SmelterLot(chemifacta_core::electro::aluminium::view::SmelterLotView),
     SmelterEvent(crate::aluminium::SmelterEvent),
+    /// ELEC4d: a lot of the Bayer process.
+    BayerLot(chemifacta_core::bayer::view::BayerLotView),
     /// ADV1c: a sheet, a liquid of the photographic bench, or something seen working with them.
     PhotoSheet(chemifacta_core::photo::view::SheetView),
     PhotoLot(chemifacta_core::photo::view::LiquidView),
@@ -271,6 +273,8 @@ pub enum ElectroEvaluation {
     LeadAcid(Box<crate::lead_acid::AccumulatorEvaluation>),
     /// ELEC4b aluminium cell and its analyses.
     Aluminium(Box<crate::aluminium::SmelterEvaluation>),
+    /// ELEC4d Bayer process and its analyses.
+    Bayer(Box<crate::bayer::BayerEvaluation>),
     /// ADV1c photographic silver chloride, silver mirror and silver recovery.
     Photo(Box<crate::photo::PhotoEvaluation>),
     /// ADV1d electric-furnace silicon, its assay, chlorination and rectification.
@@ -294,6 +298,7 @@ impl ElectroEvaluation {
             Self::CopperFire(e) => e.atmosphere_exchange(),
             Self::LeadAcid(e) => e.atmosphere_exchange(),
             Self::Aluminium(e) => e.atmosphere_exchange(),
+            Self::Bayer(e) => e.atmosphere_exchange(),
             Self::Photo(e) => e.atmosphere_exchange(),
             Self::Silicon(e) => e.atmosphere_exchange(),
             _ => BTreeMap::new(),
@@ -1394,6 +1399,8 @@ impl Lab {
         } else if let Some(lot) = b.lots.get(target) {
             if let Some(seen) = crate::silicon::view_silicon_lot(lot)? {
                 ElectroObservation::SiliconLot(seen)
+            } else if let Some(seen) = chemifacta_core::bayer::view::view_lot(lot) {
+                ElectroObservation::BayerLot(seen)
             } else if let Some(seen) = crate::photo::view_photo_lot(lot, elements)? {
                 ElectroObservation::PhotoLot(seen)
             } else {

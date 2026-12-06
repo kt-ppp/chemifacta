@@ -209,12 +209,24 @@ struct DepositRule {
     /// principal mass, sum 1 000 000; the first takes the floor remainder).
     /// Empty for every rule that predates NUC1d.
     principal_parts: &'static [(Substance, u64)],
+    /// ELEC4d: the rest of a deposit with `principal_parts` as several
+    /// substances (ppm of that rest, sum 1 000 000; the first takes the floor
+    /// remainder). Empty: the rest is `gangue`.
+    gangue_parts: &'static [(Substance, u64)],
 }
 
 /// NUC1d rule whose principal is several substances.
 const fn with_parts(rule: DepositRule, parts: &'static [(Substance, u64)]) -> DepositRule {
     DepositRule {
         principal_parts: parts,
+        ..rule
+    }
+}
+
+/// ELEC4d rule with the rest of the deposit in fixed shares.
+const fn with_gangue_parts(rule: DepositRule, parts: &'static [(Substance, u64)]) -> DepositRule {
+    DepositRule {
+        gangue_parts: parts,
         ..rule
     }
 }
@@ -284,6 +296,7 @@ const fn deposit(
         own_stream: false,
         companions: &[],
         principal_parts: &[],
+        gangue_parts: &[],
     }
 }
 
@@ -321,7 +334,7 @@ const SALT_LAKE_DEPOSITS: [DepositRule; 3] = [
 /// gangue is kaolinite, after the low side of the alumina of ordinary
 /// Clinton-type ores (USGS Bulletin 400 pp.27, 34); applies to newly
 /// generated worlds (saved deposits keep their composition).
-const COAL_HILLS_DEPOSITS: [DepositRule; 6] = [
+const COAL_HILLS_DEPOSITS: [DepositRule; 7] = [
     deposit(
         Mineral::Limestone,
         0,
@@ -384,6 +397,39 @@ const COAL_HILLS_DEPOSITS: [DepositRule; 6] = [
         (10_000_000_000, 90_000_000_000),
         (1_000, 19_000),
     )),
+    // ELEC4d (provisional): karst bauxite in the hollows of the carbonate
+    // hills, near the surface, 0.2-2 Mt; the aluminium minerals are 70-80 % of
+    // it. Drawn from the same own stream after the uraninite, so the older
+    // deposits keep their values.
+    own_stream(with_gangue_parts(
+        with_parts(
+            deposit(
+                Mineral::Bauxite,
+                3_000,
+                40,
+                (27000, 24000),
+                (200_000_000_000, 1_800_000_000_000),
+                (700_000, 100_000),
+            ),
+            &BAUXITE_PARTS,
+        ),
+        &BAUXITE_GANGUE_PARTS,
+    )),
+];
+
+/// ELEC4d (provisional): the aluminium minerals of the bauxite, ppm (gibbsite
+/// to boehmite 65 : 10).
+pub const BAUXITE_PARTS: [(Substance, u64); 2] = [
+    (Substance::Gibbsite, 866_667),
+    (Substance::Boehmite, 133_333),
+];
+
+/// ELEC4d (provisional): the rest of the bauxite, ppm (iron oxide, kaolinite
+/// and anatase 18 : 5 : 2).
+pub const BAUXITE_GANGUE_PARTS: [(Substance, u64); 3] = [
+    (Substance::Fe2O3, 720_000),
+    (Substance::Kaolinite, 200_000),
+    (Substance::Anatase, 80_000),
 ];
 
 /// MET1d-2b: kaolinite share of the region 3 ironstone's gangue, ppm.
@@ -1137,7 +1183,20 @@ fn finish(
                 .collect();
             let assigned: u64 = parts.iter().map(|p| p.1.0).sum();
             parts[0].1.0 += principal - assigned;
-            parts.push((rule.gangue, Grams(mass - principal)));
+            let rest = mass - principal;
+            if rule.gangue_parts.is_empty() {
+                parts.push((rule.gangue, Grams(rest)));
+            } else {
+                // ELEC4d: the rest in fixed parts; the first takes the remainder.
+                let mut others: Vec<_> = rule
+                    .gangue_parts
+                    .iter()
+                    .map(|&(s, p)| (s, Grams(rest * p / 1_000_000)))
+                    .collect();
+                let assigned: u64 = others.iter().map(|p| p.1.0).sum();
+                others[0].1.0 += rest - assigned;
+                parts.extend(others);
+            }
             MassInventory::new(parts)?
         } else if mineral == Mineral::Pumice {
             // Fixed oxide composition; the floor remainder goes to SiO2.

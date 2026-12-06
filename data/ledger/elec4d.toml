@@ -1,0 +1,108 @@
+# ELEC4d ledger records (2026-12-07): bauxite and the Bayer process (docs/process/ELEC4-4.md).
+# Identity and molar mass only: the equilibrium constants (USGS PHREEQC) and the formation enthalpies (NBS tables)
+# the model uses are in data/elec/bayer.toml with their rows; corundum and steam are the USGS rows already here.
+schema_version = 1
+
+[[records]]
+id = "substance.gibbsite"
+name = "gibbsite"
+aliases = ["Al(OH)3", "hydrargillite"]
+kind = "crystal"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+formula = "Al(OH)3"
+phase = "s"
+description = "Gibbsite Al(OH)3(s): the aluminium mineral of the karst bauxite and the hydrate the seeded liquor gives back (ELEC4d). Formation enthalpy in data/elec/bayer.toml (NBS tables)."
+components = []
+
+[[records]]
+id = "substance.boehmite"
+name = "boehmite"
+aliases = ["AlO(OH)"]
+kind = "crystal"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+formula = "AlO(OH)"
+phase = "s"
+description = "Boehmite AlO(OH)(s): the monohydrate of the bauxite, dissolving only in a hot digestion (ELEC4d). Formation enthalpy in data/elec/bayer.toml (NBS tables)."
+components = []
+
+[[records]]
+id = "substance.anatase"
+name = "anatase"
+aliases = ["TiO2"]
+kind = "crystal"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+formula = "TiO2"
+phase = "s"
+description = "Anatase TiO2(s): inert in the digestion, left in the red mud (ELEC4d). Molar mass only."
+components = []
+
+[[records]]
+id = "substance.sodalite_dsp"
+name = "sodium aluminosilicate of the digestion"
+aliases = ["desilication product"]
+kind = "crystal"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+formula = "Na8Al6Si6O24(OH)2·2H2O"
+phase = "s"
+description = "Sodalite-type desilication product Na8Al6Si6O24(OH)2.2H2O(s): what the reactive silica of a bauxite becomes in caustic soda, taking alumina and soda into the red mud (ELEC4d; one fixed formula for a family of compositions: simplification). Molar mass only."
+components = []
+
+[[records]]
+id = "material.bauxite"
+name = "bauxite"
+aliases = ["Bauxite ore"]
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "Bauxite as dug: gibbsite and boehmite with hematite, kaolinite clay and anatase in the lot's own amounts (ELEC4d)."
+components = ["substance.gibbsite", "substance.boehmite", "species.legacy_072", "substance.kaolinite", "substance.anatase"]
+
+[[records]]
+id = "material.aluminate_liquor"
+name = "aluminate liquor"
+aliases = ["Bayer liquor"]
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "Sodium hydroxide and aluminate in water, with the salt the caustic brought (ELEC4d)."
+components = ["species.legacy_001", "species.legacy_004", "species.legacy_005", "species.legacy_011", "aqueous.aluminate"]
+
+[[records]]
+id = "material.red_mud"
+name = "red mud"
+aliases = ["bauxite residue"]
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "The washed residue of the digestion: iron and titanium oxides, desilication product, what did not dissolve and the liquor held in the mud (ELEC4d)."
+components = ["species.legacy_072", "substance.anatase", "substance.sodalite_dsp", "substance.gibbsite", "substance.boehmite", "species.legacy_001", "species.legacy_004", "species.legacy_005"]
+
+[[records]]
+id = "material.aluminium_hydrate"
+name = "aluminium hydrate"
+aliases = ["precipitated alumina trihydrate"]
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "The gibbsite precipitated from the seeded liquor, washed (ELEC4d)."
+components = ["substance.gibbsite"]

@@ -126,7 +126,7 @@ const fn named(
 pub fn instrument_facts(id: &str) -> Option<InstrumentFacts> {
     use Technique as T;
     use chemifacta_lab::{
-        aluminium, ammonia_recovery as ammonia, cellulose, chlor_alkali as salt, coal_gas,
+        aluminium, ammonia_recovery as ammonia, bayer, cellulose, chlor_alkali as salt, coal_gas,
         copper_fire as fire, copper_refining as copper, copper_wet as wet, fermentation as ferm,
         fertilizer, food, high_pressure as hp, lead_acid as accumulator, metallurgy, nitric,
         nuclear, organic, pharma, photo, preheater, resin, rubber, silicon, soap,
@@ -357,6 +357,15 @@ pub fn instrument_facts(id: &str) -> Option<InstrumentFacts> {
             named("smelter_bath_alumina_fraction", T::ConcentrationMeter, &[])
         }
         aluminium::ASSAY_RATIO => named("smelter_bath_cryolite_ratio", T::ConcentrationMeter, &[]),
+        // ELEC4d: the wet analyses of the Bayer bench, read as calibrated concentration
+        // instruments [simplification: no blank tests yet].
+        bayer::ASSAY_SOLID_ALUMINA => named("bayer_alumina_fraction", T::ConcentrationMeter, &[]),
+        bayer::ASSAY_SOLID_SILICA => {
+            named("bayer_reactive_silica_fraction", T::ConcentrationMeter, &[])
+        }
+        bayer::ASSAY_SOLID_IRON => named("bayer_iron_oxide_fraction", T::ConcentrationMeter, &[]),
+        bayer::ASSAY_LIQUOR_CAUSTIC => named("bayer_caustic_molality", T::ConcentrationMeter, &[]),
+        bayer::ASSAY_LIQUOR_RATIO => named("bayer_alumina_soda_ratio", T::ConcentrationMeter, &[]),
         // NUC1b.1: the three radiation detectors give a rate (or a current) with its
         // statistical uncertainty; background counts are their own runs [simplification:
         // read as concentration-type instruments, no blank test].

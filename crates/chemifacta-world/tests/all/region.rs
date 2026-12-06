@@ -103,7 +103,7 @@ fn deposits_follow_geology_and_have_finite_compositions() {
                 Geology::Alluvium
             }
             Mineral::Borax => Geology::Evaporite,
-            Mineral::Galena | Mineral::Uraninite => Geology::CarbonateHills,
+            Mineral::Galena | Mineral::Uraninite | Mineral::Bauxite => Geology::CarbonateHills,
         };
         assert_eq!(region.truth().terrain().geology_at(cell), Some(expected));
         assert!(d.grade_ppm().unwrap() > 0);

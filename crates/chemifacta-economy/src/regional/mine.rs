@@ -297,6 +297,7 @@ pub fn lot_supported(mineral: Mineral) -> bool {
             | Mineral::Chalcopyrite
             | Mineral::Uraninite
             | Mineral::Monazite
+            | Mineral::Bauxite
     )
 }
 /// The dug ore as a composition-preserving lot. Coal takes the deposit's
@@ -346,6 +347,9 @@ pub fn ore_lot(
         // their series are added below at secular equilibrium (no deposit age).
         Mineral::Uraninite => "material.uraninite_ore",
         Mineral::Monazite => "material.monazite_sand",
+        // ELEC4d: bauxite as dug (the lump; crushing and grinding are the
+        // alumina works' step) [simplification].
+        Mineral::Bauxite => chemifacta_core::bayer::BAUXITE,
         _ => return Err(error("no composition-preserving lot for this mineral")),
     };
     let mut components = Vec::new();
@@ -372,7 +376,7 @@ pub fn ore_lot(
 /// MET3a-2.1: the substances an ore sample's analysis can report (those the
 /// ore lots carry), in a fixed order. MET2b-2 added the chalcopyrite, after
 /// the eight older ones (the order of an analysis of an older ore is kept).
-const ANALYSED_SUBSTANCES: [chemifacta_world::Substance; 14] = [
+const ANALYSED_SUBSTANCES: [chemifacta_world::Substance; 17] = [
     chemifacta_world::Substance::Fe2O3,
     chemifacta_world::Substance::SiO2,
     chemifacta_world::Substance::Kaolinite,
@@ -388,6 +392,10 @@ const ANALYSED_SUBSTANCES: [chemifacta_world::Substance; 14] = [
     chemifacta_world::Substance::LaPO4,
     chemifacta_world::Substance::NdPO4,
     chemifacta_world::Substance::ThSiO4,
+    // ELEC4d, after the fourteen older ones.
+    chemifacta_world::Substance::Gibbsite,
+    chemifacta_world::Substance::Boehmite,
+    chemifacta_world::Substance::Anatase,
 ];
 /// MET3a-2.1: the composition of a deposit's ore *as analysed*: one kg of the
 /// ore as the surveys' sample analyses report it (each substance's grade, ppm
@@ -508,6 +516,17 @@ fn ore_component(
         chemifacta_world::Substance::ThSiO4 => {
             nuc1d_component("substance.thorite", "ThSiO4", g, elements)?
         }
+        // ELEC4d: the bauxite's minerals, ledger substances (molar masses; the
+        // Bayer model has its own heats).
+        chemifacta_world::Substance::Gibbsite => {
+            nuc1d_component("substance.gibbsite", "Al(OH)3", g, elements)?
+        }
+        chemifacta_world::Substance::Boehmite => {
+            nuc1d_component("substance.boehmite", "AlO(OH)", g, elements)?
+        }
+        chemifacta_world::Substance::Anatase => {
+            nuc1d_component("substance.anatase", "TiO2", g, elements)?
+        }
         chemifacta_world::Substance::FeS2 => Component::Chemical {
             record: "species.legacy_071".into(),
             formula: "FeS2".into(),
@@ -518,7 +537,7 @@ fn ore_component(
         _ => return Err(error("ore component without a lot mapping")),
     })
 }
-/// NUC1d: `kg` of a ledger substance as a solid chemical component.
+/// NUC1d (and ELEC4d): `kg` of a ledger substance as a solid chemical component.
 fn nuc1d_component(
     record: &str,
     formula: &str,
@@ -658,6 +677,8 @@ pub fn lots_only(mineral: Mineral) -> bool {
             | Mineral::Atacamite
             | Mineral::Galena
             | Mineral::Chalcopyrite
+            // ELEC4d: bauxite for the alumina works.
+            | Mineral::Bauxite
     )
 }
 /// The feed material (and freight cargo) of a mineral's principal
@@ -693,7 +714,9 @@ pub fn mining_method(mineral: Mineral) -> Option<MiningMethod> {
         | Mineral::Galena
         // MET2b-2: the chalcopyrite lies under 10 m of the oxidised zone in
         // the volcanic rocks, quarried [provisional].
-        | Mineral::Chalcopyrite => Some(MiningMethod::Open),
+        | Mineral::Chalcopyrite
+        // ELEC4d: the karst bauxite lies at 3 m, quarried [provisional].
+        | Mineral::Bauxite => Some(MiningMethod::Open),
         _ => None,
     }
 }

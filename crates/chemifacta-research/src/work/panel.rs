@@ -308,6 +308,9 @@ pub(super) fn record_method(panel: &str, ops: &[&Operation], details: &[String])
     if panel == "aluminium" {
         return smelter_method(ops);
     }
+    if panel == "bayer" {
+        return bayer_method(ops);
+    }
     if panel == "photo" {
         return photo_method(ops);
     }
@@ -612,6 +615,21 @@ fn smelter_method(ops: &[&Operation]) -> Option<String> {
         Operation::RunSmelter { .. } => Some(saved::SMELTER_RUN.to_owned()),
         Operation::HeatSmelter { .. } => Some(saved::SMELTER_HEATING.to_owned()),
         Operation::AssaySmelterBath { .. } => Some(saved::SMELTER_BATH_ASSAY.to_owned()),
+        _ => None,
+    })
+}
+
+/// ELEC4d: the stored method of a Bayer record: its first digestion, precipitation,
+/// calcination or assay; `None` (the work's name) for mixing, washing, weighing or looking only.
+fn bayer_method(ops: &[&Operation]) -> Option<String> {
+    use crate::saved;
+    ops.iter().find_map(|op| match op {
+        Operation::DigestBauxite { .. } => Some(saved::BAYER_DIGESTION.to_owned()),
+        Operation::PrecipitateHydrate { .. } => Some(saved::BAYER_PRECIPITATION.to_owned()),
+        Operation::CalcineHydrate { .. } => Some(saved::BAYER_CALCINATION.to_owned()),
+        Operation::AssayBayerSolid { .. } | Operation::AssayBayerLiquor { .. } => {
+            Some(saved::BAYER_ASSAY.to_owned())
+        }
         _ => None,
     })
 }

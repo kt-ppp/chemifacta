@@ -23,6 +23,7 @@ mod elec3b_copper_refining;
 mod elec3d_bleed;
 mod elec4b_aluminium;
 mod elec4c_works;
+mod elec4d_bayer;
 mod fat1b_soap;
 mod fat1d_works;
 mod fat1e_recovery;

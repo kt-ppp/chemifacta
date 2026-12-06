@@ -349,6 +349,9 @@ pub enum Mineral {
     /// Monazite heavy sand of the coast, a phosphate of the light rare earths
     /// with thorium as huttonite (NUC1d).
     Monazite,
+    /// Karst bauxite of the carbonate hills: gibbsite with a little boehmite,
+    /// iron oxide, kaolinite clay and anatase (ELEC4d; docs/process/ELEC4-4.md).
+    Bauxite,
 }
 
 impl Mineral {
@@ -368,12 +371,15 @@ impl Mineral {
             Self::Chalcopyrite => Substance::Chalcopyrite,
             Self::Uraninite => Substance::Uraninite,
             Self::Monazite => Substance::CePO4,
+            Self::Bauxite => Substance::Gibbsite,
         }
     }
     /// Host lithology checked on generation and load (fictional geology rule).
     pub fn host_geology(self) -> Geology {
         match self {
-            Self::Limestone | Self::Galena | Self::Uraninite => Geology::CarbonateHills,
+            Self::Limestone | Self::Galena | Self::Uraninite | Self::Bauxite => {
+                Geology::CarbonateHills
+            }
             Self::Coal | Self::Pyrite => Geology::CoalBearingSediments,
             Self::NativeSulfur | Self::Pumice | Self::Atacamite | Self::Chalcopyrite => {
                 Geology::Volcanic

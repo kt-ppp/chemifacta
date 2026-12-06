@@ -82,6 +82,12 @@ fn six_regions_preserve_determinism_and_match_proc5_archive_parts() {
     // Every region produced on every measured day, as in the W1.2 measurement.
     let legacy = parallel.save_json_legacy().unwrap();
     // Explicit developer-only fixture output; normal checks never rewrite it.
+    // ELEC4d re-pin (base 68ee446): the coal-and-iron hills (region 3) gained a
+    // bauxite deposit (id 7, appended on the own random stream after the
+    // uraninite), so every older deposit, the cities, the other regions and the
+    // economy are byte-identical. Five parts changed: the slot table, region
+    // 3's resource-kind list, its deposits, its knowledge reports and its
+    // initial mass inventory.
     // NUC1d re-pin (base 8118def): the coal-and-iron hills (region 3) gained a
     // uraninite deposit (id 6, appended) and the coast (region 2) a monazite
     // deposit (id 2, appended), each on its own random stream, so every older
@@ -98,7 +104,7 @@ fn six_regions_preserve_determinism_and_match_proc5_archive_parts() {
     // mass inventory changed; checked against the base commit's save, and an
     // old save loads and runs 33 days byte for byte (ledger hash aside).
     if let Some(path) = std::env::var_os("PROC5_W4_SNAPSHOT") {
-        let manifest = serde_json::json!({"revision":"NUC1d uraninite appended to region 3 and monazite to region 2 (base 8118def, after the MET3a-2 re-pin); 9 parts changed","scenario":"W4 six regions; same seed/config,33 measured days","economy":"legacy archive schema2","depth":support::archive_parts::DEPTH,"parts":parts(&legacy)});
+        let manifest = serde_json::json!({"revision":"ELEC4d bauxite appended to region 3 (base 68ee446, after the NUC1d re-pin); 5 parts changed","scenario":"W4 six regions; same seed/config,33 measured days","economy":"legacy archive schema2","depth":support::archive_parts::DEPTH,"parts":parts(&legacy)});
         std::fs::write(path, serde_json::to_vec_pretty(&manifest).unwrap()).unwrap();
     }
     assert_same_parts(&expected_parts(), &legacy);
