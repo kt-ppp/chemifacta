@@ -91,7 +91,7 @@ func run() -> void:
 	state = planet()
 	var port := W2.region(state, 2)
 	check(port.stage == "surveyed" and port.report is Dictionary and int(port.report.day) == int(expedition.arrival_day), "report arrived on its day")
-	check(port.report.climate == "humid" and port.report.geology.size() == 2 and port.report.resources == ["seawater", "limestone", "coal"], "report is the planet-layer summary")
+	check(port.report.climate == "humid" and port.report.geology.size() == 2 and port.report.resources == ["seawater", "limestone", "coal", "thorium_ore"], "report is the planet-layer summary")
 	for hidden in ["deposit", "grade", "depth", "reserve", "x_m"]:
 		check(not JSON.stringify(port.report).contains(hidden), "report hides " + hidden)
 	await screen("planet")
