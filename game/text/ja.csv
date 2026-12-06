@@ -2545,7 +2545,7 @@ works.error.not_land,この地点には建てられません（陸ではあり�
 works.error.temperature,この温度では計算できません。%d〜%d ℃ で選んでください。
 works.button.remove,撤去する
 works.confirm.remove,%sを撤去します。建設費は戻りません。よろしいですか？
-works.legend,△ 伐採所　□ 炭焼き窯　◆ コークス炉　▲ 高炉　◎ ガラス工房　▽ 石灰窯　○ 石けん工場　◁ 過リン酸石灰工場　▷ 硫安工場　☆ 動力所　❖ 食塩電解工場　◩ アンモニア合成工場　■ 硝酸工場　▤ 頁岩の乾留工場　▦ 製油所　▼ タール蒸留所　✚ アリザリン工場　◇ 木材乾留所　◉ ホルマリン工場　▨ タール酸の抽出所　⊗ 合成フェノール工場　▥ フェノール樹脂工場　⊘ カゼイン樹脂工場　◐ ゴム工場　★ 火薬庫　◧ 前処理所　◨ 蒸留所　◪ 酢の工場　◑ パルプ工場　◒ 二硫化炭素工場　◓ ビスコース工場　▩ 銅アンモニア工場　◔ 鉛の反射炉　◕ 鉛の溶鉱炉
+works.legend,△ 伐採所　□ 炭焼き窯　◆ コークス炉　▲ 高炉　◎ ガラス工房　▽ 石灰窯　○ 石けん工場　◁ 過リン酸石灰工場　▷ 硫安工場　☆ 動力所　❖ 食塩電解工場　◩ アンモニア合成工場　■ 硝酸工場　▤ 頁岩の乾留工場　▦ 製油所　▼ タール蒸留所　✚ アリザリン工場　◇ 木材乾留所　◉ ホルマリン工場　▨ タール酸の抽出所　⊗ 合成フェノール工場　▥ フェノール樹脂工場　⊘ カゼイン樹脂工場　◐ ゴム工場　★ 火薬庫　◧ 前処理所　◨ 蒸留所　◪ 酢の工場　◑ パルプ工場　◒ 二硫化炭素工場　◓ ビスコース工場　▩ 銅アンモニア工場　◔ 鉛の反射炉　◕ 鉛の溶鉱炉　▢ 湿式銅工場　◫ 火の精錬所　⊠ 電解精錬所　◊ 銅の製錬所（乾式）
 works.note.simplified,窯と炉の収率は、研究室とパイロットの試験の値をそのまま使っています。運賃は数えていますが、運ぶ日数は数えていません。
 works.name.blast_furnace,高炉
 works.furnace.rate,1 日に装入する鉱石の量 %s t
@@ -5692,3 +5692,100 @@ metallurgy_panel.cu.matte.flux_iron_input,鉄の融剤 %s g
 metallurgy_panel.cu.matte.flux_silica_input,珪砂 %s g
 metallurgy_panel.cu.matte.flux_limestone_input,石灰石 %s g
 metallurgy_panel.cu.converter.silica_input,珪砂 %s g
+works.name.wet_copper_works,湿式銅工場
+works.name.fire_refinery,火の精錬所
+works.name.electrolytic_refinery,電解精錬所
+works.name.copper_smelter_works,銅の製錬所（乾式）
+works.copper.description.wet_copper_works,酸化銅の鉱石を薄い硫酸で浸出し、液に鉄くずを入れてセメント銅を沈めます。
+works.copper.description.fire_refinery,セメント銅や粗銅を炉床で溶かして吹き、不純物をスラグにして除き、陽極銅に鋳ます。
+works.copper.description.electrolytic_refinery,陽極銅（または買い入れた粗銅）を硫酸銅の浴で電解し、精製した銅を陰極に得ます。陽極の泥と胆礬も出ます。直流は同じ場所の動力所から取ります。
+works.copper.description.copper_smelter_works,黄銅鉱の鉱石を焙焼し、反射炉でマットに溶かし、転炉で吹いて粗銅を得ます。
+works.copper.rate.wet,1 日に浸出する鉱石 %s t
+works.copper.rate.refine,1 日に精製する銅 %s t
+works.copper.rate.smelter,1 日に処理する鉱石 %s t
+works.copper.buy_blister,陽極銅が足りないときは粗銅を買い入れる
+works.copper.iron_flux,鉄の融剤
+works.copper.flux.iron_ore,鉄鉱石
+works.copper.flux.cinder,焼鉱
+works.copper.roast_air,焙焼の空気
+works.copper.air.calculated,計算で決める
+works.copper.air.fixed,自分で決める
+works.copper.air_ratio,空気の比 %s
+works.copper.gas_roaster,焙焼炉のガスを硫酸の工場へ送る
+works.copper.gas_converter,転炉のガスを硫酸の工場へ送る
+works.copper.wet.cement,セメント銅 %s t/日（銅 %s %%）
+works.copper.wet.acid,硫酸 %s t/日
+works.copper.wet.iron,鉄くず %s t/日
+works.copper.wet.river,川へ出る液の銅 %s kg/日
+works.copper.fire.anode,陽極銅 %s t/日
+works.copper.fire.slag,スラグ %s t/日（銅 %s kg）
+works.copper.fire.coal,石炭 %s t/日
+works.copper.elec.refined,精製した銅 %s t/日
+works.copper.elec.slime,陽極の泥 %s kg/日
+works.copper.elec.bluestone,胆礬 %s kg/日
+works.copper.elec.kwh,直流 %s kWh/日
+works.copper.elec.volts,槽の電圧 %s V
+works.copper.elec.blister,買い入れた粗銅 %s t/日
+works.copper.smelter.blister,粗銅 %s t/日
+works.copper.smelter.matte,マット %s t/日（銅 %s %%）
+works.copper.smelter.slag,スラグ %s t/日
+works.copper.smelter.coal,石炭 %s t/日
+works.copper.smelter.so2,SO₂ %s t/日（硫酸の工場へ %s t・大気へ %s t）
+works.copper.gas.sent,硫酸の工場へ送りました
+works.copper.gas.too_lean,SO₂ が薄いので送れません（%s %%、4 %% 以上が要ります）
+works.copper.gas.no_chamber,同じ場所に硫酸の工場がありません
+works.copper.gas.reverberatory,反射炉のガスは薄いので、大気へ出しています
+works.copper.note_smelter_gas,硫酸の工場へ送れるのは、SO₂ が 4 % 以上の焙焼炉と転炉のガスだけです（Lunge（1903）の記録）。
+works.copper.note_heat,炉の熱は計算していません。燃料は操業の記録の比で使います。
+works.copper.note_slime,陽極の泥の銀と金は、取り出さずに泥のまま売ります。
+works.copper.reason.no_anode_copper,倉庫に陽極銅がないため、止まっています。
+works.copper.reason.power_short,直流が足りないため、精製を減らしています。
+works.copper.reason.no_pig_iron,倉庫に鉄くずがないため、止まっています。
+works.copper.reason.no_sand,倉庫に珪砂がないため、止まっています。
+works.copper.reason.no_copper_charge,TODO（火の精錬所の装入物：セメント銅も粗銅も倉庫にないときの文）
+works.copper.reason.flux_out_of_reach,TODO（銅の製錬所：この鉄の融剤ではスラグを流せる組成にできないときの文）
+works.copper.reason.furnace_out_of_range,TODO（銅の製錬所：この装入が模型の範囲の外のときの文）
+works.copper.reason.slag_out_of_range,TODO（銅の製錬所：スラグの組成が範囲の外のときの文。SiO₂ %s %%・FeO %s %%・CaO %s %%）
+works.copper.error.no_cement_copper,倉庫にセメント銅がありません。
+works.copper.error.no_blister_copper,倉庫に粗銅がありません。
+works.copper.error.no_refined_copper,倉庫に精製した銅がありません。
+works.copper.error.no_bluestone,倉庫に胆礬がありません。
+works.copper.error.no_anode_slime,倉庫に陽極の泥がありません。
+works.copper.error.no_acid_works_here,同じ場所に、ガスを受ける硫酸の工場がありません。
+works.copper.error.invalid_gas_route,反射炉のガスは送れません。
+works.item.cement_copper,セメント銅
+works.item.anode_copper,陽極銅
+works.item.refined_copper,精製した銅
+works.item.anode_slime,陽極の泥
+works.item.bluestone,胆礬（硫酸銅）
+works.item.nickel_vitriol,ニッケル礬（硫酸ニッケル）
+works.market_item.refined_copper,精製した銅
+works.market_item.bluestone,胆礬
+regional_inventory.refined_copper_market.incumbents_title,在来の生産者（精製した銅）
+regional_inventory.bluestone_market.incumbents_title,在来の生産者（胆礬）
+regional_inventory.copper_sale.heading_refiner,外の精錬所に売る
+regional_inventory.copper_sale.note_refiner,含まれる銅から精錬の差し引きを引いた値段で買い取られます。1 日に売れる量には上限があり、多く売るほど値段が下がります。
+regional_inventory.copper_sale.heading_slime,陽極の泥を商人に売る
+regional_inventory.copper_sale.note_slime,含まれる銀と金の値打ちの一部で買い取られます。
+regional_inventory.copper_sale.button,売る
+location_study.build_controls.copper_wet,セメント銅（湿式）
+location_study.build_controls.copper_electrolytic,精製した銅（電解精錬）
+location_study.build_controls.copper_dry,粗銅（乾式）
+location_study.build_details.copper_button_wet,この場所に湿式銅工場を建てる
+location_study.build_details.copper_button_electrolytic,この場所に電解精錬所を建てる
+location_study.build_details.copper_button_dry,この場所に銅の製錬所を建てる
+location_study.build_ui.notice_copper_wet,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ セメント銅 1 t あたり
+location_study.build_ui.notice_copper_electrolytic,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ 精製した銅 1 t あたり
+location_study.build_ui.notice_copper_dry,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ 粗銅 1 t あたり
+location_study.copper.per_t_wet,セメント銅 1 t あたり
+location_study.copper.per_t_electrolytic,精製した銅 1 t あたり
+location_study.copper.per_t_dry,粗銅 1 t あたり
+location_study.wet_copper.note,硫酸と鉄くずは、都市の市場で買ったときの値段で数えています。
+location_study.copper_refinery.note,粗銅は都市から買い入れるとして数えています。電気の費用は総額の小さな割合です。
+location_study.dry_copper.note,鉄の融剤・石灰石・珪砂・石炭は、分析した成分から計算した比で数えています。焼鉱は自分の硫酸の工場から運ぶとして、鉄鉱石の値段を鉄の量で換算しています。
+location_study.dry_copper.cinder_supply_short,自分の硫酸の工場から出る焼鉱が、この工場の 1 日の量に足りません。
+location_study.copper.unestimated_slag,この地点の鉄の融剤では、スラグを流せる組成にできません。
+location_study.copper.unestimated_analysis,銅の費用は、鉱石と融剤を分析するまで見積もれません。
+location_study.copper.unestimated_wheel,この地点の水車では、直流が足りません。
+location_study.copper.unestimated_no_wheel_site,川の落差と流量のある地点ではありません。
+location_study.copper.unestimated_no_road,道が届いていません。

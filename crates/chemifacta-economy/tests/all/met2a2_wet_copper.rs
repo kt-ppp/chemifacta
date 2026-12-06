@@ -135,6 +135,7 @@ fn wet_day_then_sell(sell_kg: f64) -> (String, f64, f64, u64) {
     let w = runtime.works_audit().unwrap();
     assert!(w.balanced, "works element audit failed: {w:?}");
     let record = runtime.works()[&id].last.clone().expect("a working day");
+    crate::met2b3_copper_smelter::dump_record("wet_copper", &record);
     let fingerprint = format!("{record:?}");
     let wet = record.wet_copper.clone().expect("a wet copper day");
     assert!(wet.ore_kg > 0.0, "{wet:?}");

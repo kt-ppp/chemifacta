@@ -21,6 +21,9 @@ const PETROLEUM_WARES := {
 	"cellophane": {"node": "Cellophane", "title": "regional_inventory.cellophane_market.incumbents_title", "market": "works.market_item.cellophane"},
 	# MET3S: the lead market (the warehouse's item is the bullion, 「粗鉛」).
 	"lead": {"node": "Lead", "title": "regional_inventory.lead_market.incumbents_title", "market": "works.market_item.lead", "item": "lead_bullion"},
+	# MET2S-2: the refined copper and bluestone markets (the warehouse's items of the same names).
+	"refined_copper": {"node": "RefinedCopper", "title": "regional_inventory.refined_copper_market.incumbents_title", "market": "works.market_item.refined_copper"},
+	"bluestone": {"node": "Bluestone", "title": "regional_inventory.bluestone_market.incumbents_title", "market": "works.market_item.bluestone"},
 }
 ## The market notes of a ware besides the generic two.
 const WARE_NOTE_KEYS := {
@@ -406,6 +409,16 @@ func refresh() -> void:
 			var sell_lead_button := View.button(warehouse_rows, tr("regional_inventory.refresh.button"), sell_petroleum.bind("lead"))
 			sell_lead_button.name = "WarehouseSell_lead_bullion"
 			petroleum_market_rows(works_read, "lead")
+		# MET2S-2: the cement copper and the blister go to the outside refiners, the anode
+		# slime to the merchant (as much as the day's cap takes).
+		if str(item.item) in COPPER_TRADE:
+			var trade: Dictionary = COPPER_TRADE[str(item.item)]
+			var heading := View.label(tr(str(trade.heading)), "SectionTitle", true)
+			heading.name = "CopperSaleHeading_" + str(item.item)
+			warehouse_rows.add_child(heading)
+			var sell_copper_button := View.button(warehouse_rows, tr("regional_inventory.copper_sale.button"), sell_copper_item.bind(str(item.item), float(item.kg)))
+			sell_copper_button.name = "WarehouseSell_" + str(item.item)
+			_market_note("CopperSaleNote_" + str(item.item), str(trade.note))
 		# ORG1f-2: the alizarin paste sells on the dye market (by its alizarin)
 		# and goes to the dyeing bench.
 		if str(item.item) == "alizarin_paste":
@@ -958,6 +971,26 @@ func set_crop_order(crop: String, spin: SpinBox = null) -> Dictionary:
 	status.text = "" if done.get("ok", false) else WorksPanel.error_text(done)
 	if done.get("ok", false): SandboxWorkspace.changed.emit()
 	return done
+
+
+## MET2S-2: the warehouse items sold to the outside buyers, with their heading and note.
+const COPPER_TRADE := {
+	"cement_copper": {"heading": "regional_inventory.copper_sale.heading_refiner", "note": "regional_inventory.copper_sale.note_refiner"},
+	"blister_copper": {"heading": "regional_inventory.copper_sale.heading_refiner", "note": "regional_inventory.copper_sale.note_refiner"},
+	"anode_slime": {"heading": "regional_inventory.copper_sale.heading_slime", "note": "regional_inventory.copper_sale.note_slime"},
+}
+
+
+## MET2S-2 「外の精錬所に売る」「陽極の泥を商人に売る」: all the warehouse holds, as much as
+## the day's cap takes.
+func sell_copper_item(item: String, held: float) -> Dictionary:
+	var sale: Dictionary = SandboxWorkspace.session.call("sell_copper_item_in", RegionWorkspace.session, shown_region(), item, held)
+	if sale.get("ok", false):
+		status.text = tr("regional_inventory.refresh.status_text_2") % [WorksPanel.item_name(item), quantity(float(sale.mass_kg)), Bar.grouped(str(int(sale.amount)))]
+	else:
+		status.text = WorksPanel.error_text(sale)
+	SandboxWorkspace.changed.emit()
+	return sale
 
 
 ## PET1d 「市場で売る」 of the region's lamp oil, wax or naphtha (all of it);

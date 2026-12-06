@@ -2088,6 +2088,8 @@ pub enum WorksRefusal {
     InvalidGasRoute,
     /// MET2b-3: no blister in the warehouse to sell.
     NoBlisterCopper,
+    /// MET2S-2: no cement copper in the warehouse to sell.
+    NoCementCopper,
 }
 impl WorksRefusal {
     pub fn code(self) -> &'static str {
@@ -2189,6 +2191,7 @@ impl WorksRefusal {
             Self::NoAcidWorksHere => "no_acid_works_here",
             Self::InvalidGasRoute => "invalid_gas_route",
             Self::NoBlisterCopper => "no_blister_copper",
+            Self::NoCementCopper => "no_cement_copper",
         }
     }
 }

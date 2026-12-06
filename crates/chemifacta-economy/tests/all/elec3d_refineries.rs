@@ -150,6 +150,7 @@ fn a_fire_refinery_day_makes_anode_copper_and_balances() {
     audits(&s.runtime, &s.region);
     let w = &s.runtime.works()[&id];
     assert_eq!(w.reason, None, "{:?}", w.reason);
+    crate::met2b3_copper_smelter::dump_record("fire_refinery", w.last.as_ref().unwrap());
     let fire = w
         .last
         .clone()
@@ -228,6 +229,10 @@ fn electrolytic_days(days: u32) -> (String, Setup, u64) {
 #[test]
 fn an_electrolytic_day_makes_refined_copper_slime_and_bluestone() {
     let (_, s, id) = electrolytic_days(1);
+    crate::met2b3_copper_smelter::dump_record(
+        "electrolytic",
+        s.runtime.works()[&id].last.as_ref().unwrap(),
+    );
     let r = s.runtime.works()[&id]
         .last
         .clone()

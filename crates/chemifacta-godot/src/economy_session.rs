@@ -24,6 +24,7 @@ pub(crate) mod acid;
 pub(crate) mod ammonia_works;
 pub(crate) mod background;
 pub(crate) mod cellulose_works;
+pub(crate) mod copper_works;
 pub(crate) mod dyestuff_works;
 pub(crate) mod electro_works;
 pub(crate) mod explosives;

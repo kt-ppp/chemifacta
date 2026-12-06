@@ -201,6 +201,18 @@ pub(crate) fn start_in(mut region: Region, ore_kg: f64, what: &Supply) -> Run {
     }
 }
 
+/// MET2S-2: with `MET2S2_DUMP` set to a directory, writes the day's record there (the screens'
+/// fixture: the records of real days of the works, mapped by the Godot binding's own view).
+pub(crate) fn dump_record(name: &str, record: &chemifacta_economy::regional::works::WorksRecord) {
+    if let Ok(dir) = std::env::var("MET2S2_DUMP") {
+        std::fs::write(
+            format!("{dir}/{name}.json"),
+            serde_json::to_string_pretty(record).unwrap(),
+        )
+        .unwrap();
+    }
+}
+
 pub(crate) fn full() -> Supply {
     Supply {
         ore: 1.0,
@@ -219,6 +231,7 @@ fn a_smelter_day_makes_blister_and_balances() {
     let w = &run.runtime.works()[&run.id];
     assert!(w.reason.is_none(), "{:?}", w.reason);
     let rec = w.last.as_ref().unwrap().copper_smelter.clone().unwrap();
+    dump_record("copper_smelter", w.last.as_ref().unwrap());
     assert!(run.runtime.works_item_kg(BLISTER_COPPER).unwrap() > 0.0);
     assert!((rec.blister_kg - run.runtime.works_item_kg(BLISTER_COPPER).unwrap()).abs() < 1e-6);
     // The ratios were calculated: every printed slag range holds.
@@ -415,6 +428,10 @@ fn the_roaster_and_converter_gas_go_to_the_gas_fed_chamber_and_balance() {
         .advance_day(&mut run.region, &mut run.economy)
         .unwrap();
     audits(&run.runtime, &run.region, "gas day");
+    dump_record(
+        "copper_smelter_gas",
+        run.runtime.works()[&run.id].last.as_ref().unwrap(),
+    );
     let rec = run.runtime.works()[&run.id]
         .last
         .as_ref()
