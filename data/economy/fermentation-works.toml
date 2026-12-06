@@ -38,6 +38,55 @@ t_per_person_day = 1.0
 construction_silver_per_t_per_day = 40_000
 water_kg_per_kg = 6.0
 
+# FERM2-3 (docs/core/FERM2-3.md): the pharmaceutical works (製薬所), the
+# solvent works (溶剤所) and the sugar refinery (精糖所). Sizes are in grams of
+# the main feed a day: the phenol, salicylic acid or acetic acid of the
+# pharmaceutical works, the spirit of the solvent works, the sugar syrup of the
+# refinery. Every figure is [provisional]: no source for the cost of these
+# works was read; they are set between the fermentation works above and the
+# chemical works of the resin chain.
+[pharma_works]
+min_grams_per_day = 50_000
+max_grams_per_day = 10_000_000
+default_grams_per_day = 1_000_000
+min_crew = 2
+t_per_person_day = 0.5
+construction_silver_per_t_per_day = 150_000
+water_kg_per_kg = 40.0
+
+[solvent_works]
+min_grams_per_day = 50_000
+max_grams_per_day = 10_000_000
+default_grams_per_day = 1_000_000
+min_crew = 2
+t_per_person_day = 0.5
+construction_silver_per_t_per_day = 120_000
+water_kg_per_kg = 30.0
+
+[sugar_refinery]
+min_grams_per_day = 1_000_000
+max_grams_per_day = 200_000_000
+default_grams_per_day = 20_000_000
+min_crew = 3
+t_per_person_day = 2.0
+construction_silver_per_t_per_day = 90_000
+water_kg_per_kg = 3.0
+
+# The merchants' chemicals of the three works, silver a kg [provisional]. The
+# sulfuric acid is the resin chain's (data/economy/resin-works.toml). The
+# ethanol 90 % is priced near the ethanol market's reference (18 silver/kg of
+# pure ethanol, data/economy/fermentation-markets.toml).
+[ferm2_merchant]
+sodium_hydroxide = 2.5
+hydrochloric_acid = 0.8
+aniline = 6.0
+acetic_anhydride = 8.0
+bleaching_powder = 1.5
+ethanol_90 = 16.0
+lime = 0.5
+bone_char = 3.0
+carbon_dioxide = 0.1
+
 # The city merchants' chalk (acid saccharification's neutraliser), silver a kg
 # of CaCO3, with the freight added [provisional: the price of slaked lime of
 # data/economy/resin-works.toml].

@@ -1,4 +1,7 @@
-//! FERM2-3: the pharmaceutical and solvent works' chemistry.
+//! FERM2-3: the pharmaceutical, solvent and refinery works' chemistry: every
+//! product meets its standard, a day is the same twice (determinism), the vats
+//! scale linearly, and the elements of a day balance against the merchants'
+//! chemicals (docs/core/FERM2-3.md).
 
 use chemifacta_core::{
     metallurgy::lot::{Component, Lot},
@@ -53,183 +56,134 @@ fn ethanol(kg: f64) -> Lot {
     )
 }
 
-fn show(name: &str, b: &chemifacta_core::works_bridge::Batch, t: &Tables) {
-    println!(
-        "{name}: product {} kg merchants {:?} heat {:.3e} cool {} water {}",
-        b.product.mass_kg(&t.elements).unwrap(),
-        b.merchants,
-        b.heat_j,
-        b.cooling_water_kg,
-        b.kept_water_kg
-    );
-    for o in &b.wastes {
-        println!(
-            "  waste {} {:?} {}",
-            o.port,
-            o.to,
-            o.lot.mass_kg(&t.elements).unwrap()
-        );
-    }
-}
-
-#[test]
-fn explore() {
-    let t = t();
-    for make in PharmaMake::ALL {
-        let feed = match make {
-            PharmaMake::SalicylicKolbe | PharmaMake::SalicylicSchmitt => phenol(100.0),
-            PharmaMake::Acetanilide => acetic(100.0),
-            PharmaMake::Aspirin => {
-                let b = w::run_pharma(PharmaMake::SalicylicSchmitt, &phenol(100.0), &t).unwrap();
-                b.product
-            }
-        };
-        match w::run_pharma(make, &feed, &t) {
-            Ok(b) => {
-                show(make.code(), &b, &t);
-                if make == PharmaMake::Aspirin {
-                    for c in &b.product.components {
-                        println!("ASPIRIN {c:?}");
-                    }
-                }
-                println!(
-                    "fails {:?}",
-                    w::spec_failures(make.product(), &b.product, &t)
-                );
-            }
-            Err(e) => println!("{make:?}: ERR {e}"),
-        }
-    }
-    for make in SolventMake::ALL {
-        match w::run_solvent(make, &ethanol(100.0), &t) {
-            Ok(b) => {
-                show(make.code(), &b, &t);
-                println!(
-                    "fails {:?}",
-                    w::spec_failures(make.product(), &b.product, &t)
-                );
-            }
-            Err(e) => println!("{make:?}: ERR {e}"),
+fn feed_of(make: PharmaMake, kg: f64, t: &Tables) -> Lot {
+    match make {
+        PharmaMake::SalicylicKolbe | PharmaMake::SalicylicSchmitt => phenol(kg),
+        PharmaMake::Acetanilide => acetic(kg),
+        PharmaMake::Aspirin => {
+            w::run_pharma(PharmaMake::SalicylicSchmitt, &phenol(kg * 1.4), t)
+                .unwrap()
+                .product
         }
     }
 }
 
-#[test]
-fn refinery_explore() {
-    use chemifacta_core::food::{self, works as fw};
-    let t = food::Tables::builtin().unwrap();
-    // 1000 kg of syrup of 40 % sucrose in water.
-    let syrup = Lot::new(
+fn syrup(kg: f64) -> Lot {
+    use chemifacta_core::food;
+    Lot::new(
         "material.sugar_syrup",
         "test",
         vec![
-            chem("species.legacy_001", "H2O", "l", 600.0, 0.018_015),
-            chem(food::SUCROSE, "C12H22O11", "aq", 400.0, 0.342_30),
+            chem("species.legacy_001", "H2O", "l", 0.6 * kg, 0.018_015),
+            chem(food::SUCROSE, "C12H22O11", "aq", 0.4 * kg, 0.342_30),
         ],
-    );
-    let b = fw::run_refinery(&syrup, None, &t).unwrap();
-    println!(
-        "refinery: sugar {} kg, sucrose in {} out {}, merchants {:?}, heat {:.3e}, cool {}, water {}",
-        b.batch.product.mass_kg(&t.elements).unwrap(),
-        b.sucrose_in_kg,
-        b.sucrose_out_kg,
-        b.batch.merchants,
-        b.batch.heat_j,
-        b.batch.cooling_water_kg,
-        b.batch.kept_water_kg
-    );
-    for o in &b.batch.wastes {
-        println!(
-            "  waste {} {:?} {}",
-            o.port,
-            o.to,
-            o.lot.mass_kg(&t.elements).unwrap()
+    )
+}
+
+#[test]
+fn every_pharma_and_solvent_product_meets_its_standard() {
+    let t = t();
+    for make in PharmaMake::ALL {
+        let b = w::run_pharma(make, &feed_of(make, 100.0, &t), &t).unwrap();
+        assert!(
+            w::meets_spec(make.product(), &b.product, &t).unwrap(),
+            "{make:?}: {:?}",
+            w::spec_failures(make.product(), &b.product, &t)
         );
     }
-    println!(
-        "meets {:?}",
-        fw::meets_spec(food::view::Product::GranulatedSugar, &b.batch.product, &t)
-    );
-    println!("char back {} kg", b.char_back.mass_kg(&t.elements).unwrap());
-    let b2 = fw::run_refinery(&syrup, Some(&b.char_back), &t).unwrap();
-    println!(
-        "second day: taken {} merchants {:?}",
-        b2.char_taken_kg, b2.batch.merchants
+    for make in SolventMake::ALL {
+        let b = w::run_solvent(make, &ethanol(100.0), &t).unwrap();
+        assert!(
+            w::meets_spec(make.product(), &b.product, &t).unwrap(),
+            "{make:?}: {:?}",
+            w::spec_failures(make.product(), &b.product, &t)
+        );
+    }
+}
+
+#[test]
+fn a_day_is_the_same_twice_and_many_vats_scale_linearly() {
+    let t = t();
+    let one = w::run_pharma(PharmaMake::Acetanilide, &acetic(100.0), &t).unwrap();
+    let again = w::run_pharma(PharmaMake::Acetanilide, &acetic(100.0), &t).unwrap();
+    let kg = |b: &chemifacta_core::works_bridge::Batch| b.product.mass_kg(&t.elements).unwrap();
+    assert_eq!(kg(&one), kg(&again));
+    assert_eq!(one.merchants, again.merchants);
+    // 1000 kg is five vats of 200 kg: ten times the product of 100 kg.
+    let big = w::run_pharma(PharmaMake::Acetanilide, &acetic(1000.0), &t).unwrap();
+    let ratio = kg(&big) / kg(&one);
+    assert!((ratio - 10.0).abs() < 1e-6, "{ratio}");
+    assert!(w::meets_spec(PharmaMake::Acetanilide.product(), &big.product, &t).unwrap());
+}
+
+/// The merchants' chemicals are the only thing a day takes from outside: the
+/// elements of the product, the wastes and the kept water are the feed's, the
+/// merchants' and the river's.
+#[test]
+fn the_elements_of_a_day_balance() {
+    let t = t();
+    let feed = acetic(100.0);
+    let b = w::run_pharma(PharmaMake::Acetanilide, &feed, &t).unwrap();
+    let out = |lot: &Lot| {
+        let mut m = std::collections::BTreeMap::new();
+        for (e, n) in lot.element_mol(&t.elements).unwrap() {
+            *m.entry(e).or_insert(0.0) += n;
+        }
+        m
+    };
+    let mut outputs = out(&b.product);
+    for o in &b.wastes {
+        for (e, n) in out(&o.lot) {
+            *outputs.entry(e).or_insert(0.0) += n;
+        }
+    }
+    let inputs = out(&feed);
+    // Carbon: nothing but the feed and the aniline brings it.
+    let c_in = inputs.get("C").copied().unwrap_or(0.0);
+    let c_out = outputs.get("C").copied().unwrap_or(0.0);
+    let aniline_kg: f64 = b
+        .merchants
+        .iter()
+        .filter(|(c, _)| *c == w::ANILINE_CODE)
+        .map(|(_, k)| k)
+        .sum();
+    let c_aniline = aniline_kg / 0.093_13 * 6.0;
+    assert!(
+        (c_out - (c_in + c_aniline)).abs() / c_out < 1e-4, // the aniline's molar mass is rounded
+        "C out {c_out} in {c_in} + aniline {c_aniline}"
     );
 }
 
 #[test]
-fn tune() {
-    use chemifacta_core::pharma::{
-        Parts, Role, Stock, process,
-        process::Solvent,
-        stock,
-        view::{self, Product},
+fn the_refinery_makes_standard_sugar_and_keeps_its_black() {
+    use chemifacta_core::food::{self, works as fw};
+    let t = food::Tables::builtin().unwrap();
+    let day1 = fw::run_refinery(&syrup(1000.0), None, &t).unwrap();
+    assert!(
+        fw::meets_spec(
+            food::view::Product::GranulatedSugar,
+            &day1.batch.product,
+            &t
+        )
+        .unwrap()
+    );
+    assert!(day1.sucrose_out_kg > 0.4 * day1.sucrose_in_kg);
+    // The black of the first day makes up the second's: less is bought.
+    let day2 = fw::run_refinery(&syrup(1000.0), Some(&day1.char_back), &t).unwrap();
+    let bought = |b: &fw::RefineryBatch| -> f64 {
+        b.batch
+            .merchants
+            .iter()
+            .filter(|(c, _)| *c == fw::FRESH_BONE_CHAR)
+            .map(|(_, k)| k)
+            .sum()
     };
-    let t = t();
-    let phenol = stock(Stock::Phenol, 9.41, &t).unwrap();
-    let cake = process::carboxylate(
-        &phenol,
-        4.0,
-        process::Route::Schmitt,
-        403.15,
-        500_000.0,
-        6.0,
-        &t,
-    )
-    .unwrap()
-    .get(Role::Main)
-    .unwrap()
-    .clone();
-    let c = process::acidify(&cake, process::Acid::Hydrochloric, 3.65, 60.0, 288.15, &t)
-        .unwrap()
-        .get(Role::Main)
-        .unwrap()
-        .clone();
-    let w = process::recrystallise(&c, Solvent::Water, 250.0, 368.15, 278.15, 0.5, &t)
-        .unwrap()
-        .get(Role::Main)
-        .unwrap()
-        .clone();
-    let sa = process::dry(&w, 333.15, 12.0, &t)
-        .unwrap()
-        .get(Role::Main)
-        .unwrap()
-        .clone();
-    let skg = t.mass_kg(&sa).unwrap();
-    let anh = stock(Stock::AceticAnhydride, skg * 120.0 / 138.12 * 1.5, &t).unwrap();
-    let mix = process::acetylate_salicylic(&sa, &anh, 0.003 * skg, false, 323.15, 8.0, &t)
-        .unwrap()
-        .get(Role::Main)
-        .unwrap()
-        .clone();
-    let crude = process::drown(&mix, 25.0 * skg, 278.15, &t)
-        .unwrap()
-        .get(Role::Main)
-        .unwrap()
-        .clone();
-    let free = |l: &chemifacta_core::organic::OrganicLot| {
-        let q = Parts::of(l);
-        q.mol("substance.salicylic_acid") * 0.13812 / t.mass_kg(l).unwrap()
-    };
-    let ck = t.mass_kg(&crude).unwrap();
-    for a1 in [1.5, 2.0, 3.0] {
-        let r1 =
-            process::recrystallise(&crude, Solvent::Ethanol90, a1 * ck, 323.15, 273.15, 1.0, &t)
-                .unwrap();
-        let m1 = r1.get(Role::Main).unwrap().clone();
-        for (k, h) in [(303.15, 16.0), (298.15, 24.0)] {
-            let d = process::dry(&m1, k, h, &t)
-                .unwrap()
-                .get(Role::Main)
-                .unwrap()
-                .clone();
-            println!(
-                "  single {a1} dry {k} {h}: yield {} free {} {:?}",
-                t.mass_kg(&d).unwrap(),
-                free(&d),
-                view::spec_check(Product::Aspirin, &d, &t).unwrap().failed
-            );
-        }
-    }
+    assert!(
+        bought(&day2) < bought(&day1),
+        "{} {}",
+        bought(&day2),
+        bought(&day1)
+    );
+    let again = fw::run_refinery(&syrup(1000.0), Some(&day1.char_back), &t).unwrap();
+    assert_eq!(bought(&day2), bought(&again));
 }

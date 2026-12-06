@@ -13,6 +13,7 @@ mod copper_site;
 mod copper_smelter_site;
 mod dyestuff_site;
 mod elec_site;
+mod ferm2_site;
 mod ferm_site;
 mod fertilizer_site;
 mod iron_site;

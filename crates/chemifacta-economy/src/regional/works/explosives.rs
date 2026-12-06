@@ -564,6 +564,10 @@ impl AccidentCause {
     }
 }
 
+/// FERM2-3: the weight of a kg of ether in the fire stock, against a kg of
+/// ethanol (and of the refinery's lamp oil) [provisional].
+pub const ETHER_FIRE_WEIGHT: f64 = 10.0;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum IncidentKind {
@@ -572,6 +576,8 @@ pub enum IncidentKind {
     Mine,
     /// FERM1-2: a distillery's stock of high-strength ethanol.
     Distillery,
+    /// FERM2-3: a solvent works' stock of ether.
+    SolventWorks,
     Cs2Works,
 }
 
@@ -582,6 +588,7 @@ impl IncidentKind {
             Self::Refinery => "refinery",
             Self::Mine => "mine",
             Self::Distillery => "distillery",
+            Self::SolventWorks => "solvent_works",
             Self::Cs2Works => "cs2_works",
         }
     }
@@ -1871,16 +1878,47 @@ impl RegionalIndustry {
                     river_emitted_kg: 0.0,
                     advice,
                 });
-            } else if let Some(f_state) = w_snapshot.ferm.filter(|f| f.distill.is_some()) {
+            } else if let Some(f_state) = w_snapshot
+                .ferm
+                .filter(|f| f.distill.is_some() || f.solvent.is_some())
+            {
                 // FERM1-2: the warehouse's high-strength ethanol (above the
                 // strength at which water puts the flame out) is the fire
                 // stock, with the refinery's constants (ACID2e): ethanol
                 // weighs like lamp oil [simplification].
-                let strong_kg = self.strong_ethanol_kg()?;
+                //
+                // FERM2-3: a solvent works' fire stock is the warehouse's
+                // ether, which weighs ETHER_FIRE_WEIGHT times a kg of
+                // ethanol [provisional: ether's flash point is far lower; no
+                // source for a weight was read].
+                let solvent = f_state.solvent.is_some();
+                let (strong_kg, weight, fire_item) = if solvent {
+                    (
+                        self.works_item_kg(crate::regional::works::ETHER)?,
+                        ETHER_FIRE_WEIGHT,
+                        crate::regional::works::ETHER,
+                    )
+                } else {
+                    (
+                        self.strong_ethanol_kg()?,
+                        1.0,
+                        crate::regional::works::ETHANOL,
+                    )
+                };
                 if strong_kg <= 1e-6 {
                     continue;
                 }
-                let factor = (strong_kg / s.accidents.refinery_reference_stock_kg)
+                let fire_port = if solvent {
+                    "solvent-fire"
+                } else {
+                    "distillery-fire"
+                };
+                let spill_port = if solvent {
+                    "solvent-fire-spill"
+                } else {
+                    "distillery-fire-spill"
+                };
+                let factor = (strong_kg * weight / s.accidents.refinery_reference_stock_kg)
                     .min(s.accidents.refinery_max_stock_factor);
                 let w0 = (s.accidents.refinery_base_daily_probability / 3.0) * factor;
                 let equip_w = w0;
@@ -1917,9 +1955,7 @@ impl RegionalIndustry {
                 let mut lost_kg = 0.0;
                 let mut air_kg = 0.0;
                 let mut land_kg = 0.0;
-                if let Some(lot) =
-                    self.store_take_even(crate::regional::works::ETHANOL, strong_kg * share)?
-                {
+                if let Some(lot) = self.store_take_even(fire_item, strong_kg * share)? {
                     lost_kg = lot_kg(&lot)?;
                     let (burn_lot, spill_lot) =
                         lot.split(s.accidents.refinery_burn_share).map_err(error)?;
@@ -1934,7 +1970,7 @@ impl RegionalIndustry {
                         emissions.push(self.emission_at(
                             w_snapshot.id,
                             w_snapshot.position,
-                            "distillery-fire",
+                            fire_port,
                             flue_stock,
                             day,
                         )?);
@@ -1942,7 +1978,7 @@ impl RegionalIndustry {
                     land_kg = lot_kg(&spill_lot)?;
                     self.release_lot(
                         id,
-                        "distillery-fire-spill",
+                        spill_port,
                         ReleaseTo::Land,
                         w_snapshot.position,
                         spill_lot,
@@ -1990,7 +2026,11 @@ impl RegionalIndustry {
                 }
                 today.push(IncidentRecord {
                     day,
-                    kind: IncidentKind::Distillery,
+                    kind: if solvent {
+                        IncidentKind::SolventWorks
+                    } else {
+                        IncidentKind::Distillery
+                    },
                     facility_id: id,
                     mineral: None,
                     cause,

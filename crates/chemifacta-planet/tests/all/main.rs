@@ -12,6 +12,7 @@ mod elec3d_refinery_site;
 mod fat1d_soapworks;
 mod fat1e_recovery;
 mod ferm1_works;
+mod ferm2_works;
 mod hp1d_ammonia;
 mod hp1e2_nitric;
 mod hp1f2_coke_oven_ammonia;

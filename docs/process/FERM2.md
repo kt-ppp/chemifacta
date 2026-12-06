@@ -338,3 +338,19 @@ FERM1 に乾燥デンプン（水分 13 %）があり、工業の精製等級の
 ### 10.2 後の案内
 
 答えの後に実装する。古いセーブのバイト一致、30 日の監査、決定論、触った試験、clippy、fmt、`check-ui-text.py`、Godot の w3 を確かめ、文言の鍵の一覧を本書 §11 に追記する。
+
+---
+
+## 11. FERM2-3 の実装と、文言の鍵（利用者に見える文は全て TODO。FERM2-4 で書く）
+
+実装と数値の根拠は `docs/core/FERM2-3.md`。上流のクレートは日本語を持たず、次の鍵を返す。画面の文言は **TODO**（Claude が書く）。
+
+- **工場の種類**（`WorksKind` の鍵）：`pharma_works`（製薬所）、`solvent_works`（溶剤所）、`sugar_refinery`（精糖所）。
+- **倉庫の品**：`salicylic_acid`、`aspirin`、`acetanilide`、`ether`、`chloroform`、`granulated_sugar`、`bone_char`。
+- **市場の品（`Ware`）**：`salicylic_acid`、`aspirin`、`acetanilide`、`ether`、`chloroform`、`granulated_sugar`。買い手の区分（市場 toml の `bands.name`）：`drug_makers_and_dyers`、`druggists_tablet_makers`、`druggists_and_dye_intermediates`、`hospital_and_laboratory_suppliers`、`importing_refiners_and_confectioners`。
+- **止まる理由（`WorksReason`）**：`no_phenol`（既存）、`no_salicylic_acid`、`no_acetic_acid_feed`、`no_spirit`（既存。溶剤所）、`no_sugar_syrup`（既存。精糖所）。
+- **足りない物（`FermLimit`）**：`phenol`、`salicylic_acid`、`acetic_acid`。
+- **出荷の断り（`WorksRefusal`）**：`no_salicylic_acid_stock`、`no_aspirin`、`no_acetanilide`、`no_ether`、`no_chloroform`、`no_granulated_sugar`、`off_specification`（規格に届かない品。薬と溶剤は断り、精糖は粗糖の値段の比で売る）、`invalid_ferm_safeguard`（既存。溶剤所だけ防液堤・避雷針を付けられる）。
+- **事故（`IncidentKind`）**：`solvent_works`。理由・助言は既存の火災の鍵（ACID2e）をそのまま使う。
+- **立地比較の「見積もれない理由」**：`no_phenol_source`（フェノール工場がない）、`no_syrup_source`（糖液を作る前処理工場がない）、既存の `no_coal`。比較の品：`salicylic_acid`、`granulated_sugar`。
+- **規格の売りの印**：精糖の売りの `price_ratio`（1 = 規格に届く、それ以外は粗糖の比）。

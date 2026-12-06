@@ -59,6 +59,9 @@ pub enum ResinUnestimated {
     /// FERM1-2: the shown city's climate gives no grain (or no spirit source).
     NoCropSupply,
     NoSpiritSource,
+    /// FERM2-3: no phenol works / no pre-treatment works of the player's in the shown region.
+    NoPhenolSource,
+    NoSyrupSource,
     /// No road for any point.
     NoRoad,
 }
@@ -73,6 +76,8 @@ impl ResinUnestimated {
             Self::NoMilkSupply => "no_milk_supply",
             Self::NoCropSupply => "no_crop_supply",
             Self::NoSpiritSource => "no_spirit_source",
+            Self::NoPhenolSource => "no_phenol_source",
+            Self::NoSyrupSource => "no_syrup_source",
             Self::NoRoad => "no_road",
         }
     }

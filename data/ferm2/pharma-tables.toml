@@ -43,5 +43,5 @@ spec = [0.99, 0.994, 0.006, 0.01, 1.474, 1.478, 61.2]
 spec = [0.97, 38.0, 0.0005, 0.001568]
 
 [bicarbonate]
-# [NaHCO3 min (dry), loss on heating at 100 C, g NaHCO3 per mL of N sulphuric acid].
+# [NaHCO3 min (dry basis), minimum loss on ignition (NaHCO3 to Na2CO3), g NaHCO3 per mL of N sulphuric acid].
 spec = [0.99, 0.365, 0.08401]

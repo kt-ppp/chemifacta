@@ -71,6 +71,11 @@ pub fn physical_cargo(cargo: &str) -> &str {
         chemifacta_economy::regional::CINDER_CARGO => "coal",
         "ferm_grain" | "malt" | "dried_starch" | "pressed_yeast" => "soda_ash",
         "sugar_syrup" | "ethanol" => "water",
+        // FERM2-3: the powders and crystals of the pharmaceutical works and the
+        // sugar in sacks; the solvents in barrels; the black as bulk solids.
+        "salicylic_acid" | "aspirin" | "acetanilide" | "granulated_sugar" => "soda_ash",
+        "ether" | "chloroform" => "water",
+        "bone_char" => "coal",
         "tallow" | "coconut_oil" | "caustic_liquor" | "caustic_soda" | "crude_glycerin"
         | "liquid_ammonia" | "nitric_acid" | "nitrite_liquor" | "crude_oil"
         | "retort_crude_oil" | "lamp_oil" | "naphtha" | "heavy_oil" | "alizarin_paste" => "water",
