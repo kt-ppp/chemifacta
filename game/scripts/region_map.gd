@@ -690,6 +690,25 @@ func _draw_works_mark(center: Vector2, kind: String) -> void:
 			points = PackedVector2Array([center + Vector2(7, 0), center + Vector2(-6, -6), center + Vector2(-6, 6), center + Vector2(7, 0)])
 		_:
 			points = PackedVector2Array([center + Vector2(0, -7), center + Vector2(7, 0), center + Vector2(0, 7), center + Vector2(-7, 0), center + Vector2(0, -7)])
+	if kind == "accumulator_works" or kind == "chlorosilane_works":
+		# ADV1S: ⊕ accumulator works (a ring and an upright cross), ⊖ chlorosilane works (a
+		# ring and a level bar).
+		draw_circle(center, 8.5, Color("11151B"))
+		draw_arc(center, 6.5, 0.0, TAU, 24, ACCENT, 1.6, true)
+		draw_line(center + Vector2(-6.5, 0), center + Vector2(6.5, 0), ACCENT, 1.4, true)
+		if kind == "accumulator_works": draw_line(center + Vector2(0, -6.5), center + Vector2(0, 6.5), ACCENT, 1.4, true)
+		return
+	if kind == "photo_works":
+		# ADV1S: ▱ photographic paper works (a leaning sheet).
+		draw_colored_polygon(PackedVector2Array([center + Vector2(-6, -8), center + Vector2(11, -8), center + Vector2(6, 8), center + Vector2(-11, 8)]), Color("11151B"))
+		draw_polyline(PackedVector2Array([center + Vector2(-4.5, -6), center + Vector2(8.5, -6), center + Vector2(4.5, 6), center + Vector2(-8.5, 6), center + Vector2(-4.5, -6)]), ACCENT, 1.6, true)
+		return
+	if kind == "silicon_furnace_works":
+		# ADV1S: ▣ silicon furnace (a square with a small one inside).
+		draw_rect(Rect2(center - Vector2(8.5, 8.5), Vector2(17, 17)), Color("11151B"))
+		draw_rect(Rect2(center - Vector2(6.5, 6.5), Vector2(13, 13)), ACCENT, false, 1.6)
+		draw_rect(Rect2(center - Vector2(3.0, 3.0), Vector2(6, 6)), ACCENT)
+		return
 	if kind == "power_house":
 		# ELEC2d: ☆ power house.
 		var star := PackedVector2Array()

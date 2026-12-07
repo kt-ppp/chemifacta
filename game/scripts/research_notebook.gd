@@ -5,6 +5,7 @@ const Graph = preload("res://scripts/notebook_graph.gd")
 const SandboxBar = preload("res://scripts/sandbox_bar.gd")
 const SavedText = preload("res://scripts/saved_text.gd")
 const UncertaintyText = preload("res://scripts/uncertainty_text.gd")
+const AdvText = preload("res://scripts/adv_text.gd")
 ## TXT5: the units whose reading is an amount that can be absent (a heat, a
 ## fraction, a concentration): below twice its uncertainty it shows 「検出されず」.
 const DETECTION_UNITS := ["Joule", "Fraction", "Percent", "KilogramPerCubicMetre", "GramPerKilogramLiquor", "MolPerLitre", "MolPerKilogramWater", "KilogramPerTonne", "MilligramKohPerGram", "KilowattHour", "Coulomb"]
@@ -1037,6 +1038,9 @@ static func quantity_text(reading: Dictionary) -> String:
 	if str(reading.get("instrument", "")) in ["ferm-polarimeter", "ferm-balling-scale", "ferm-refractometer", "ferm-ethanol-fraction", "ferm-acetic-fraction", "ferm-reducing-sugar"]:
 		var ferm: GDScript = load("res://scripts/fermentation_panel.gd")
 		return str(ferm.reading_line(reading, ""))
+	# ADV1S: the field-j benches' analyses, in their panels' words.
+	if AdvText.INSTRUMENTS.has(str(reading.get("instrument", ""))):
+		return AdvText.reading_line(reading)
 	var unit := str(reading.get("unit", ""))
 	var resolution := float(reading.get("resolution", 0.001))
 	var digits := clampi(int(ceil(-log(maxf(resolution, 0.000001)) / log(10.0))), 0, 6)
@@ -1058,6 +1062,8 @@ static func operation_text(operation: Variant) -> String:
 		return str(TranslationServer.translate("research_notebook.operation_text.text"))
 	var kind := str(operation.keys()[0])
 	var data: Dictionary = operation[kind] if operation[kind] is Dictionary else {}
+	var field_j := AdvText.operation_text(kind, data)
+	if not field_j.is_empty(): return field_j
 	match kind:
 		"RunAmmoniaTestTower": return str(TranslationServer.translate("research_notebook.operation_text.text_2"))
 		"RecordAmmoniaFactory": return str(TranslationServer.translate("research_notebook.operation_text.text_3"))
@@ -1586,6 +1592,9 @@ static func elec_cell_lines(cell: Dictionary) -> Array[String]:
 ## ELEC1c: 「%s：%s。」 of a lot, or each side of a Daniell / electrolysis cell.
 static func elec_observation_text(name: String, seen: Dictionary) -> String:
 	if seen.is_empty(): return ""
+	# ADV1S: the field-j benches' looks and events.
+	if AdvText.owns(seen):
+		return " ".join(PackedStringArray(AdvText.observation_lines(name, seen)))
 	# ELEC2c: what is seen at the salt cell.
 	if seen.has("SaltLot") or seen.has("SaltEvent") or seen.has("DiaphragmCell"):
 		return salt_observation_text(name, seen)
@@ -1932,6 +1941,8 @@ static func vessel_name(id: String) -> String:
 	if not ferm2.is_empty(): return ferm2
 	var dyeing := dye_vessel(id)
 	if not dyeing.is_empty(): return dyeing
+	var field_j := AdvText.vessel_name(id)
+	if not field_j.is_empty(): return field_j
 	# CH1c-2: a lead-chamber works' daily readout (「鉛室」).
 	if id.begins_with("acid-factory-") or (id.begins_with("region-") and id.contains("-acid-factory-")):
 		return str(TranslationServer.translate("sulfuric_panel.lead_chamber"))
@@ -2321,6 +2332,7 @@ static func reading_name(id: String, pilot: bool) -> String:
 	return instrument_name(id)
 
 static func instrument_name(id: String) -> String:
+	if AdvText.INSTRUMENTS.has(id): return str(TranslationServer.translate(AdvText.INSTRUMENTS[id]))
 	return str({"test-tower-inlet-concentration": str(TranslationServer.translate("research_notebook.instrument_name.test_tower_inlet_concentration")), "test-tower-outlet-concentration": str(TranslationServer.translate("research_notebook.instrument_name.test_tower_outlet_concentration")), "test-tower-inferred-stage-efficiency": str(TranslationServer.translate("research_notebook.instrument_name.test_tower_inferred_stage_efficiency")), "test-tower-inferred-hetp": str(TranslationServer.translate("research_notebook.instrument_name.test_tower_inferred_hetp")), "test-tower-measured-stripping-recovery": str(TranslationServer.translate("research_notebook.instrument_name.test_tower_measured_stripping_recovery")), "pilot-measured-total-recovery": str(TranslationServer.translate("research_notebook.instrument_name.test_tower_measured_stripping_recovery")), "factory-total-ammonia-recovery": str(TranslationServer.translate("research_notebook.operation_text.text_3")), "factory-limestone-per-t": str(TranslationServer.translate("research_notebook.operation_text.limestone_factory")), "pilot-recovered-concentration": str(TranslationServer.translate("research_notebook.instrument_name.test_tower_outlet_concentration")), "recovery-volume": str(TranslationServer.translate("research_notebook.instrument_name.recovery_volume")), "recovery-ph": str(TranslationServer.translate("research_notebook.instrument_name.recovery_ph")), "recovery-back-titration": str(TranslationServer.translate("research_notebook.instrument_name.test_tower_measured_stripping_recovery")), "client-inspection-mass": str(TranslationServer.translate("research_notebook.instrument_name.client_inspection_mass")), "balance": str(TranslationServer.translate("research_notebook.instrument_name.balance")), "ph-meter": str(TranslationServer.translate("research_notebook.instrument_name.recovery_ph")), "thermometer": str(TranslationServer.translate("research_notebook.instrument_name.thermometer")), "cylinder": str(TranslationServer.translate("research_notebook.instrument_name.cylinder")), "volume-meter": str(TranslationServer.translate("RUST_LAB_INSTRUMENT_VOLUME")),
 		"recovery-ammonia-back-titration": str(TranslationServer.translate("research_notebook.preheater.instrument_ammonia")), "recovery-balance": str(TranslationServer.translate("research_notebook.instrument_name.balance")),
 		"pilot-preheater-co2": str(TranslationServer.translate("research_notebook.preheater.instrument_co2")), "pilot-lime-stage-carbonate": str(TranslationServer.translate("research_notebook.preheater.instrument_carbonate")),

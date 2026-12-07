@@ -2802,6 +2802,18 @@
     "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
   },
   {
+    "file": "game/tests/adv1s_smoke_test.gd",
+    "text": "含量",
+    "category": "test_leak",
+    "reason": "検出用の文字列：分析前の結果に組成・含量の語が出ていないことを確かめる（表示しない）。"
+  },
+  {
+    "file": "game/tests/adv1s_smoke_test.gd",
+    "text": "組成",
+    "category": "test_leak",
+    "reason": "検出用の文字列：分析前の結果に組成・含量の語が出ていないことを確かめる（表示しない）。"
+  },
+  {
     "file": "game/tests/ferm2s_smoke_test.gd",
     "text": "純度",
     "category": "test_leak",
@@ -2824,5 +2836,173 @@
     "text": "サリチル酸ナトリウム",
     "category": "test_leak",
     "reason": "検出用の文字列：画面が組成・純度の語を出していないことを確かめる（表示しない）。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "鉛蓄電池の充電",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "鉛蓄電池の放電",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "電池の酸の滴定",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "電池の酸の比重",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "乾電池の放電",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "乾電池の休止",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "マンガン鉱の分析",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "鉱石の焙焼",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "マットの溶錬",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "マットの吹き",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "死焼き",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "酸化ニッケルの還元",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "水酸化ニッケルの沈殿",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "ニッケル・鉄電池の充電",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "ニッケル・鉄電池の放電",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "ニッケルの分析",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "感光紙の塗布",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "露光",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "現像",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "定着",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "濃度の読み",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "銀鏡",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "銀の回収",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "電気炉でのケイ素の還元",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "ケイ素の分析",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "ケイ素の塩素化",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "塩化物の精留",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "塩化物の分析",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
   }
 ]

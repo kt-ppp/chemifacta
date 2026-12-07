@@ -40,7 +40,13 @@ static var RESOURCES: Dictionary:
 			"river_sand": str(TranslationServer.translate("planet.resource.river_sand")),
 			"nitratine": str(TranslationServer.translate("planet.resource.nitratine")),
 			"borax": str(TranslationServer.translate("planet.resource.borax")),
-			"copper_ore": str(TranslationServer.translate("planet.resource.copper_ore"))}
+			"copper_ore": str(TranslationServer.translate("planet.resource.copper_ore")),
+			"lead_ore": str(TranslationServer.translate("planet.resource.lead_ore")),
+			"uranium_ore": str(TranslationServer.translate("planet.resource.uranium_ore")),
+			"thorium_ore": str(TranslationServer.translate("planet.resource.thorium_ore")),
+			"manganese_ore": str(TranslationServer.translate("planet.resource.manganese_ore")),
+			"nickel_ore": str(TranslationServer.translate("planet.resource.nickel_ore")),
+			"aluminium_ore": str(TranslationServer.translate("planet.resource.aluminium_ore"))}
 static var BASES: Dictionary:
 	get:
 		return {"research_station": [str(TranslationServer.translate("planet.base.research_station")), str(TranslationServer.translate("planet.base.research_station_note"))],

@@ -14,8 +14,8 @@ use chemifacta_core::fermentation::{
 };
 use chemifacta_core::pharma::works::{PharmaMake, SolventMake};
 use chemifacta_economy::regional::works::{
-    ExplosivesSettings, FermRecord, FermState, FermWorksSettings, PreMethod, Works, WorksKind,
-    WorksQuote, WorksRefusal, WorksSettings,
+    AdvMake, ExplosivesSettings, FermRecord, FermState, FermWorksSettings, PreMethod, Works,
+    WorksKind, WorksQuote, WorksRefusal, WorksSettings,
 };
 use chemifacta_economy::{CROP_GRAIN, CROP_ROOT, CROP_TUBER, CropRegionView};
 use chemifacta_planet::World;
@@ -175,6 +175,21 @@ fn solvent_make_from_code(s: &str) -> Result<SolventMake, MineRefusal> {
     }
 }
 
+/// ADV1e: what the four advanced-material works may make.
+fn adv_make_from_code(s: &str) -> Result<AdvMake, MineRefusal> {
+    [
+        AdvMake::Accumulator,
+        AdvMake::PhotoPaper,
+        AdvMake::SiliconMetal,
+        AdvMake::SiliconCarbide,
+        AdvMake::ChlorosilaneHcl,
+        AdvMake::ChlorosilaneChlorine,
+    ]
+    .into_iter()
+    .find(|m| m.code() == s)
+    .ok_or_else(|| code_refusal(WorksRefusal::InvalidFermWorks))
+}
+
 fn state_arg(
     kind: WorksKind,
     arg1: &GString,
@@ -198,6 +213,7 @@ fn state_arg(
         WorksKind::PharmaWorks => Ok(FermState::pharma(pharma_make_from_code(&a1)?)),
         WorksKind::SolventWorks => Ok(FermState::solvent(solvent_make_from_code(&a1)?)),
         WorksKind::SugarRefinery => Ok(FermState::refinery()),
+        k if k.is_adv1() => Ok(FermState::adv(adv_make_from_code(&a1)?)),
         _ => Err(code_refusal(WorksRefusal::InvalidFermWorks)),
     }
 }
@@ -239,6 +255,8 @@ fn state_view(state: &FermState) -> Value {
         })
     } else if state.refinery {
         json!({"kind": "refinery"})
+    } else if let Some(make) = state.adv {
+        json!({"kind": "adv", "make": make.code()})
     } else {
         Value::Null
     }
@@ -303,6 +321,7 @@ fn record_view(r: &FermRecord) -> Value {
         "reagent_silver": r.reagent_silver,
         "strength": r.strength,
         "beer_ethanol_fraction": r.beer_ethanol_fraction,
+        "electric_kwh": r.electric_kwh,
         "limit": r.limit.map(|l| l.code()),
     })
 }

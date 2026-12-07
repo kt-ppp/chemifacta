@@ -218,28 +218,25 @@ pub const COPPER_REFINING: &str = "TODO(ELEC3-2) copper refining run";
 pub const COPPER_BATH_ASSAY: &str = "TODO(ELEC3-2) copper bath assay";
 pub const COPPER_SOLID_ASSAY: &str = "TODO(ELEC3-2) copper solid assay";
 
-/// ADV1b: the methods of the lead-acid bench's records. TODO(ADV1b-screens): placeholders;
-/// the stored originals are written with the screens' text.
-pub const ACCUMULATOR_CHARGE: &str = "TODO(ADV1b-screens) accumulator charge";
-pub const ACCUMULATOR_DISCHARGE: &str = "TODO(ADV1b-screens) accumulator discharge";
-pub const ACCUMULATOR_ACID_ASSAY: &str = "TODO(ADV1b-screens) accumulator acid assay";
-pub const ACCUMULATOR_HYDROMETER: &str = "TODO(ADV1b-screens) accumulator hydrometer reading";
-/// ADV1f: the methods of the dry-cell bench's records. TODO(ADV1f-screens): placeholders; the
-/// coordinator words them with the screen.
-pub const DRY_CELL_DISCHARGE: &str = "TODO(ADV1f-screens) dry cell discharge";
-pub const DRY_CELL_REST: &str = "TODO(ADV1f-screens) dry cell on open circuit";
-pub const DRY_CELL_ORE_ASSAY: &str = "TODO(ADV1f-screens) manganese ore assay";
-/// ADV1f-2: the methods of the nickel bench's records. TODO(ADV1f-screens): placeholders; the
-/// coordinator words them with the screen.
-pub const NICKEL_ROAST: &str = "TODO(ADV1f-screens) nickel ore roast";
-pub const NICKEL_SMELT: &str = "TODO(ADV1f-screens) nickel matte smelting";
-pub const NICKEL_REFINE: &str = "TODO(ADV1f-screens) nickel matte refining";
-pub const NICKEL_DEAD_ROAST: &str = "TODO(ADV1f-screens) nickel matte dead roast";
-pub const NICKEL_REDUCE: &str = "TODO(ADV1f-screens) nickel oxide reduction";
-pub const NICKEL_HYDROXIDE: &str = "TODO(ADV1f-screens) nickel hydroxide preparation";
-pub const NICKEL_IRON_CHARGE: &str = "TODO(ADV1f-screens) nickel-iron cell charge";
-pub const NICKEL_IRON_DISCHARGE: &str = "TODO(ADV1f-screens) nickel-iron cell discharge";
-pub const NICKEL_ASSAY: &str = "TODO(ADV1f-screens) nickel sample assay";
+/// ADV1b: the methods of the lead-acid bench's records (shown through saved_text.gd).
+pub const ACCUMULATOR_CHARGE: &str = "鉛蓄電池の充電";
+pub const ACCUMULATOR_DISCHARGE: &str = "鉛蓄電池の放電";
+pub const ACCUMULATOR_ACID_ASSAY: &str = "電池の酸の滴定";
+pub const ACCUMULATOR_HYDROMETER: &str = "電池の酸の比重";
+/// ADV1f: the methods of the dry-cell bench's records (shown through saved_text.gd).
+pub const DRY_CELL_DISCHARGE: &str = "乾電池の放電";
+pub const DRY_CELL_REST: &str = "乾電池の休止";
+pub const DRY_CELL_ORE_ASSAY: &str = "マンガン鉱の分析";
+/// ADV1f-2: the methods of the nickel bench's records (shown through saved_text.gd).
+pub const NICKEL_ROAST: &str = "鉱石の焙焼";
+pub const NICKEL_SMELT: &str = "マットの溶錬";
+pub const NICKEL_REFINE: &str = "マットの吹き";
+pub const NICKEL_DEAD_ROAST: &str = "死焼き";
+pub const NICKEL_REDUCE: &str = "酸化ニッケルの還元";
+pub const NICKEL_HYDROXIDE: &str = "水酸化ニッケルの沈殿";
+pub const NICKEL_IRON_CHARGE: &str = "ニッケル・鉄電池の充電";
+pub const NICKEL_IRON_DISCHARGE: &str = "ニッケル・鉄電池の放電";
+pub const NICKEL_ASSAY: &str = "ニッケルの分析";
 
 /// ELEC4b: the methods of the aluminium bench's records. TODO(ELEC4-2): placeholders; the stored
 /// originals are written with the screens' text.
@@ -254,23 +251,21 @@ pub const BAYER_PRECIPITATION: &str = "TODO(ELEC4-4) hydrate precipitation";
 pub const BAYER_CALCINATION: &str = "TODO(ELEC4-4) hydrate calcination";
 pub const BAYER_ASSAY: &str = "TODO(ELEC4-4) Bayer assay";
 
-/// ADV1c: the methods of the photographic bench's records. TODO(ADV1c-screens): placeholders;
-/// the stored originals are written with the screens' text.
-pub const PHOTO_COAT: &str = "TODO(ADV1c-screens) coating a sheet with silver chloride";
-pub const PHOTO_EXPOSE: &str = "TODO(ADV1c-screens) exposing a sheet through the step wedge";
-pub const PHOTO_DEVELOP: &str = "TODO(ADV1c-screens) developing a sheet with ferrous sulphate";
-pub const PHOTO_FIX: &str = "TODO(ADV1c-screens) fixing a sheet";
-pub const PHOTO_DENSITY: &str = "TODO(ADV1c-screens) reading the density of a step";
-pub const SILVER_MIRROR: &str = "TODO(ADV1c-screens) silver mirror";
-pub const SILVER_RECOVERY: &str = "TODO(ADV1c-screens) taking silver out with iron";
+/// ADV1c: the methods of the photographic bench's records (shown through saved_text.gd).
+pub const PHOTO_COAT: &str = "感光紙の塗布";
+pub const PHOTO_EXPOSE: &str = "露光";
+pub const PHOTO_DEVELOP: &str = "現像";
+pub const PHOTO_FIX: &str = "定着";
+pub const PHOTO_DENSITY: &str = "濃度の読み";
+pub const SILVER_MIRROR: &str = "銀鏡";
+pub const SILVER_RECOVERY: &str = "銀の回収";
 
-/// ADV1d: the methods of the silicon bench's records. TODO(ADV1d-screens): placeholders; the stored originals are written
-/// with the screens' text.
-pub const SILICON_FURNACE: &str = "TODO(ADV1d-screens) electric furnace run";
-pub const SILICON_ASSAY: &str = "TODO(ADV1d-screens) silicon assay with lye";
-pub const SILICON_CHLORINATION: &str = "TODO(ADV1d-screens) chlorinating silicon";
-pub const SILICON_RECTIFICATION: &str = "TODO(ADV1d-screens) rectifying chlorosilane";
-pub const SILICON_ANALYSIS: &str = "TODO(ADV1d-screens) analysing a chlorosilane cut";
+/// ADV1d: the methods of the silicon bench's records (shown through saved_text.gd).
+pub const SILICON_FURNACE: &str = "電気炉でのケイ素の還元";
+pub const SILICON_ASSAY: &str = "ケイ素の分析";
+pub const SILICON_CHLORINATION: &str = "ケイ素の塩素化";
+pub const SILICON_RECTIFICATION: &str = "塩化物の精留";
+pub const SILICON_ANALYSIS: &str = "塩化物の分析";
 
 /// MET2a: the methods of the wet copper bench's records. TODO(MET2-screens):
 /// placeholders; the stored originals are written with the screens' text.

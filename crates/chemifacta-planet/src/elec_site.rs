@@ -270,8 +270,9 @@ pub(crate) struct Delivered {
 }
 
 pub(crate) struct SiteInputs<'a> {
-    pub(crate) salt: Delivered,
-    pub(crate) salt_price: f64,
+    /// The delivered salt and its price, silver per kg; `None` for a study
+    /// that takes no salt.
+    pub(crate) salt: Option<(Delivered, f64)>,
     pub(crate) lime: Delivered,
     pub(crate) lime_price: f64,
     pub(crate) lime_free_share: f64,
@@ -476,6 +477,18 @@ impl World {
         &self,
         number: RegionNumber,
         mode: PowerMode,
+        estimate: impl FnMut(&SiteInputs<'_>) -> Result<Option<T>>,
+    ) -> Result<(bool, SiteEstimates<T>)> {
+        self.power_site_estimates_with(number, mode, true, estimate)
+    }
+
+    /// As `power_site_estimates`; without `needs_salt` no salt is looked for,
+    /// so a study that takes none does not wait for a salt source.
+    pub(crate) fn power_site_estimates_with<T>(
+        &self,
+        number: RegionNumber,
+        mode: PowerMode,
+        needs_salt: bool,
         mut estimate: impl FnMut(&SiteInputs<'_>) -> Result<Option<T>>,
     ) -> Result<(bool, SiteEstimates<T>)> {
         let shown = self.region(number)?;
@@ -537,8 +550,11 @@ impl World {
                 }
             }
         }
+        if !needs_salt {
+            salts.clear();
+        }
         let unestimated_sources =
-            salts.is_empty() || (mode == PowerMode::Steam && coals.is_empty());
+            (needs_salt && salts.is_empty()) || (mode == PowerMode::Steam && coals.is_empty());
         if unestimated_sources {
             return Ok((
                 true,
@@ -619,7 +635,8 @@ impl World {
                         )
                     })
             };
-            let salt = cheapest(0, i_lime, &|i| salts[i].1);
+            let salt =
+                cheapest(0, i_lime, &|i| salts[i].1).map(|(i, delivered)| (delivered, salts[i].1));
             let lime = (i_lime..i_coal)
                 .filter_map(|i| delivered[i].map(|r| (i, r)))
                 .min_by(|a, b| {
@@ -648,13 +665,13 @@ impl World {
                     ))
                 })
                 .collect();
-            let (Some((salt_i, salt)), Some((lime_free_share, lime))) = (salt, lime) else {
+            let (true, Some((lime_free_share, lime))) = (salt.is_some() || !needs_salt, lime)
+            else {
                 sites.push((site, at, None));
                 continue;
             };
             let inputs = SiteInputs {
                 salt,
-                salt_price: salts[salt_i].1,
                 lime,
                 lime_price,
                 lime_free_share,
@@ -824,13 +841,16 @@ impl World {
                 outgoing,
             });
         };
-        costs.insert("raw:salt".into(), f.salt_kg * at.salt_price * per_t);
+        let Some((salt, salt_price)) = &at.salt else {
+            return Ok(None);
+        };
+        costs.insert("raw:salt".into(), f.salt_kg * salt_price * per_t);
         leg(
             &mut costs,
             "salt",
             f.salt_kg,
-            at.salt.rate,
-            &at.salt.source,
+            salt.rate,
+            &salt.source,
             false,
         );
         let quicklime_kg = f.lime_cao_kg / at.lime_free_share;
