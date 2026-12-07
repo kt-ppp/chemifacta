@@ -864,6 +864,43 @@ pub fn operation_facts(op: &P) -> OperationFacts {
         P::CoatDryPlate {
             plate, emulsion, ..
         } => f(Making).samples([emulsion]).products([plate]),
+        // --- the cuprous oxide bench ---------------------------------------------
+        P::WeighCopperSample { lot } => f(READ).samples([lot]),
+        P::OxidizeCopperPlate { plate, .. } => f(Making).samples([plate]).products([plate]),
+        P::PolishCopperPlate { plate, into } => f(Making).samples([plate]).products([plate, into]),
+        P::ReduceCopperSolution {
+            vitriol,
+            rochelle,
+            lye,
+            sugar,
+            into,
+            ..
+        } => f(Making)
+            .samples([vitriol])
+            .reagents([rochelle, lye, sugar])
+            .products([into]),
+        P::FilterCopperPrecipitate {
+            slurry,
+            water,
+            into,
+            ..
+        } => f(Making)
+            .samples([slurry])
+            .reagents([water])
+            .products([&format!("{into}-solid"), &format!("{into}-filtrate")]),
+        P::TestCopperPowder {
+            sample,
+            reagent,
+            water,
+            into,
+            ..
+        } => f(Making)
+            .samples([sample])
+            .reagents([reagent, water])
+            .products([into]),
+        P::ReduceCopperInHydrogen { sample, into, .. } => {
+            f(Making).samples([sample]).products([into])
+        }
         // --- the silicon bench --------------------------------------------------
         P::RunElectricFurnace {
             quartz,

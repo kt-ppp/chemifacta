@@ -259,15 +259,23 @@ pub const PHOTO_FIX: &str = "定着";
 pub const PHOTO_DENSITY: &str = "濃度の読み";
 pub const SILVER_MIRROR: &str = "銀鏡";
 pub const SILVER_RECOVERY: &str = "銀の回収";
-/// ADV1f-3: the methods of the dry-plate bench's records. TODO(ADV1f-screens): placeholders; the
-/// stored originals are written with the screens' text.
-pub const BROMINE_STRIP: &str = "TODO(ADV1f-screens) bromine from bittern";
-pub const POTASSIUM_BROMIDE: &str = "TODO(ADV1f-screens) potassium bromide";
-pub const BROMIDE_ASSAY: &str = "TODO(ADV1f-screens) bromide analysis";
-pub const EMULSION_MAKE: &str = "TODO(ADV1f-screens) silver bromide emulsion";
-pub const EMULSION_RIPEN: &str = "TODO(ADV1f-screens) emulsion ripening";
-pub const EMULSION_WASH: &str = "TODO(ADV1f-screens) emulsion washing";
-pub const DRY_PLATE_COAT: &str = "TODO(ADV1f-screens) dry plate pouring";
+/// ADV1f-3: the methods of the dry-plate bench's records (shown through saved_text.gd).
+pub const BROMINE_STRIP: &str = "苦汁からの臭素の追い出し";
+pub const POTASSIUM_BROMIDE: &str = "臭化カリの調製";
+pub const BROMIDE_ASSAY: &str = "臭化物の分析";
+pub const EMULSION_MAKE: &str = "乳剤の調製";
+pub const EMULSION_RIPEN: &str = "乳剤の熟成";
+pub const EMULSION_WASH: &str = "乳剤の水洗";
+pub const DRY_PLATE_COAT: &str = "乾板の塗布";
+
+/// ADV1f-4: the methods of the cuprous oxide bench's records. TODO(ADV1f4-screens): placeholders;
+/// the stored originals are written with the screens' text.
+pub const COPPER_PLATE_OXIDATION: &str = "TODO(ADV1f4-screens) copper plate oxidation";
+pub const COPPER_PLATE_POLISH: &str = "TODO(ADV1f4-screens) copper plate polishing";
+pub const COPPER_SUGAR_REDUCTION: &str = "TODO(ADV1f4-screens) sugar reduction of copper";
+pub const COPPER_FILTRATION: &str = "TODO(ADV1f4-screens) copper precipitate filtration";
+pub const COPPER_TUBE_TEST: &str = "TODO(ADV1f4-screens) copper oxide dissolution test";
+pub const COPPER_HYDROGEN_ASSAY: &str = "TODO(ADV1f4-screens) reduction in hydrogen";
 
 /// ADV1d: the methods of the silicon bench's records (shown through saved_text.gd).
 pub const SILICON_FURNACE: &str = "電気炉でのケイ素の還元";

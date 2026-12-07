@@ -1242,3 +1242,223 @@ notes = "298.15 K. Read from the page image."
 [properties.validity]
 temperature_k = { min = 298.15, max = 298.15 }
 pressure_pa = { min = 100000.0, max = 100000.0 }
+
+# --- ADV1f-4 cuprous oxide (2026-12-08) ---
+
+[[records]]
+id = "substance.cuprous_hydroxide"
+name = "hydrated copper(I) oxide"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+formula = "CuOH"
+phase = "s"
+description = "The yellow-red hydrate that a cold alkaline copper solution gives with sugar, counted as CuOH (ADV1f-4; Encyclopaedia Britannica 11th ed., Glucose; simplification: the water content is not fixed)."
+components = []
+
+[[records]]
+id = "substance.nantokite"
+name = "copper(I) chloride"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+formula = "CuCl"
+phase = "s"
+description = "Copper(I) chloride CuCl(s): the white precipitate when a hydrochloric solution of cuprous oxide is diluted (ADV1f-4)."
+components = []
+
+[[records]]
+id = "aqueous.tartrate_2minus"
+name = "tartrate ion"
+aliases = []
+kind = "ion"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+formula = "C4H4O6^2-"
+phase = "aq"
+description = "Tartrate ion of Rochelle salt, which keeps copper(II) dissolved in an alkaline liquid (ADV1f-4)."
+components = []
+
+[[records]]
+id = "aqueous.glucarate_2minus"
+name = "glucarate ion"
+aliases = []
+kind = "ion"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+formula = "C6H8O8^2-"
+phase = "aq"
+description = "Glucarate ion: stands for the further oxidised sugar acids of a Fehling reduction (ADV1f-4; simplification)."
+components = []
+
+[[records]]
+id = "aqueous.cucl2_minus"
+name = "dichlorocuprate(I) ion"
+aliases = []
+kind = "ion"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+formula = "CuCl2-"
+phase = "aq"
+description = "Copper(I) chloride dissolved in strong hydrochloric acid (ADV1f-4)."
+components = []
+
+[[records]]
+id = "aqueous.cu_nh3_2plus"
+name = "diamminecopper(I) ion"
+aliases = []
+kind = "ion"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+formula = "Cu(NH3)2+"
+phase = "aq"
+description = "Colourless copper(I) ammine in ammonia water (ADV1f-4)."
+components = []
+
+[[records]]
+id = "aqueous.cu_nh3_4_2plus"
+name = "tetraamminecopper(II) ion"
+aliases = []
+kind = "ion"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+formula = "Cu(NH3)4^2+"
+phase = "aq"
+description = "Azure copper(II) ammine in ammonia water (ADV1f-4)."
+components = []
+
+[[records]]
+id = "material.cuprous_plate"
+name = "oxidised copper plate"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "A copper plate with the cuprous and cupric oxide layers on it (ADV1f-4)."
+components = ["substance.copper", "substance.cuprite", "substance.tenorite"]
+
+[[records]]
+id = "material.copper_oxide_powder"
+name = "copper oxide powder"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "A dry powder of copper, copper oxides or hydroxides: polishings, a dried precipitate or a reduced sample (ADV1f-4)."
+components = ["substance.copper", "substance.cuprite", "substance.tenorite"]
+
+[[records]]
+id = "material.cuprous_slurry"
+name = "cuprous precipitate in its liquor"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "A sugar-reduced alkaline copper solution with its precipitate (ADV1f-4)."
+components = ["species.legacy_001"]
+
+[[records]]
+id = "material.cuprous_solution"
+name = "copper-bench solution"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "A water solution of the cuprous oxide bench: copper vitriol, Rochelle salt, lye, sugar, acids, ammonia, water and used liquors (ADV1f-4)."
+components = ["species.legacy_001"]
+
+[[properties]]
+id = "usgs.cuprite.formation_enthalpy"
+record = "substance.cuprite"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.189, PDF p.195; CUPRITE Cu2O, cubic crystals 298.15-1500 K; column formation_enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [-170600.0]
+notes = "CUPRITE Cu2O per formula unit. ADV1f-4: rows read from the page image. enthalpy_increment = T x printed (H-H298)/T."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.cuprite.heat_capacity"
+record = "substance.cuprite"
+quantity = "heat_capacity"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.189, PDF p.195; CUPRITE Cu2O, cubic crystals 298.15-1500 K; column heat_capacity"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 62.54, 300.0, 62.59, 400.0, 67.18, 500.0, 71.49, 600.0, 74.27, 700.0, 76.0, 800.0, 77.28, 900.0, 78.6, 1000.0, 80.33, 1100.0, 82.76, 1200.0, 86.1, 1300.0, 90.51, 1400.0, 96.12, 1500.0, 103.03]
+notes = "CUPRITE Cu2O per formula unit. ADV1f-4: rows read from the page image. enthalpy_increment = T x printed (H-H298)/T."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1500.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.cuprite.entropy"
+record = "substance.cuprite"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.189, PDF p.195; CUPRITE Cu2O, cubic crystals 298.15-1500 K; column entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 92.4, 300.0, 92.79, 400.0, 111.37, 500.0, 126.85, 600.0, 140.16, 700.0, 151.74, 800.0, 161.98, 900.0, 171.15, 1000.0, 179.52, 1100.0, 187.29, 1200.0, 194.62, 1300.0, 201.68, 1400.0, 208.59, 1500.0, 215.45]
+notes = "CUPRITE Cu2O per formula unit. ADV1f-4: rows read from the page image. enthalpy_increment = T x printed (H-H298)/T."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1500.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.cuprite.enthalpy_increment"
+record = "substance.cuprite"
+quantity = "enthalpy_increment"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.189, PDF p.195; CUPRITE Cu2O, cubic crystals 298.15-1500 K; column enthalpy_increment"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 0.0, 300.0, 117.0, 400.0, 6588.0, 500.0, 13535.0, 600.0, 20832.0, 700.0, 28350.0, 800.0, 36016.0, 900.0, 43812.0, 1000.0, 51750.0, 1100.0, 59906.0, 1200.0, 68340.0, 1300.0, 77155.0, 1400.0, 86478.0, 1500.0, 96420.0]
+notes = "CUPRITE Cu2O per formula unit. ADV1f-4: rows read from the page image. enthalpy_increment = T x printed (H-H298)/T."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1500.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }

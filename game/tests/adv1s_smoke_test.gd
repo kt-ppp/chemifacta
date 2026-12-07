@@ -37,6 +37,7 @@ func run() -> void:
 	await nickel_flow()
 	await nickel_iron_flow()
 	await photo_flow()
+	await dry_plate_flow()
 	await silicon_flow()
 	save_flow()
 	sandbox.research_time = false
@@ -276,6 +277,94 @@ func photo_flow() -> void:
 	press(view, "Adv_ph_recover")
 	if await work(view, "the silver mirror", 5):
 		await shot("mirror")
+
+
+## ADV1f-3S: bittern to a developed and read dry plate on the photographic tab.
+func dry_plate_flow() -> void:
+	var view := await open_bench("OpenChemistry", "ChemPanel", "TabPhoto")
+	if view == null: return
+	for note in ["dry_plate", "gelatin", "ripening"]:
+		check(met1c_text(view).contains(tr("adv_panel.note." + note)), "ADV1S the dry plate's note " + note)
+	check(met1c_text(view).contains(tr("adv_panel.warning.acid_gas")), "ADV1S the chlorine warning")
+	var supplies := met1c_text(view.container_list)
+	for key in ["adv_panel.name.bittern", "adv_panel.name.potassium_carbonate", "adv_panel.name.potassium_oxalate", "adv_panel.name.gelatin"]:
+		check(supplies.contains(tr(key)), "ADV1S the supply " + key)
+
+	# Silver with oxalate is refused with its own sentence and changes nothing.
+	var before: String = view.session.export_json()
+	choose(view, "AdvPart0", "auto:nitrate")
+	put(view, "AdvPart0Grams", 10)
+	choose(view, "AdvPart1", "dp-oxalate")
+	put(view, "AdvPart1Grams", 50)
+	put(view, "AdvPart2Grams", 0)
+	press(view, "Adv_ph_mix")
+	var refused: Dictionary = view.request_draft()
+	check(not refused.get("ok", false) and view.status.text == tr("adv_panel.refusal.silver_oxalate"), "ADV1S silver with oxalate: " + view.status.text)
+	check(view.session.export_json() == before and PanelWork.pending("photo").is_empty(), "ADV1S the refused mix changed nothing")
+	view.clear_draft()
+
+	press(view, "Adv_dp_strip")
+	press(view, "Adv_dp_salt")
+	if not await work(view, "the bromide", 2): return
+	# Before the analysis the salt is what it looks like.
+	var lines: Array = view.results.find_children("*Reading_*", "Label", true, false).map(func(label: Node): return (label as Label).text)
+	check(lines.all(func(line: String): return not line.begins_with(tr("adv_panel.reading.bromine").split("%")[0])), "ADV1S no bromine before the analysis")
+	press(view, "Adv_dp_assay")
+	if not await work(view, "the bromide analysis", 1): return
+	lines = view.results.find_children("*Reading_*", "Label", true, false).map(func(label: Node): return (label as Label).text)
+	for word in ["bromine", "chlorine"]:
+		check(lines.any(func(line: String): return line.begins_with(tr("adv_panel.reading." + word).split("%")[0])), "ADV1S the analysis reads " + word)
+	put(view, "AdvSilverGrams", 20)
+	put(view, "AdvNitricGrams", 65)
+	press(view, "Adv_ph_dissolve")
+	press(view, "Adv_dp_emulsify")
+	press(view, "Adv_dp_ripen")
+	press(view, "AdvObserveEmulsion")
+	press(view, "Adv_dp_wash")
+	press(view, "Adv_dp_coat")
+	if not await work(view, "the emulsion", 6): return
+	var seen := met1c_text(view.results)
+	check(seen.contains(tr("adv_panel.tint.orange")) or seen.contains(tr("adv_panel.tint.violet")) or seen.contains(tr("adv_panel.tint.green")), "ADV1S the emulsion's colour")
+	await bring(view.find_child("AdvDryPlateDescription", true, false))
+	await shot("dry-plate")
+
+	choose(view, "AdvSheet", "auto:dry-plate")
+	choose(view, "AdvLight", "candle")
+	put(view, "AdvSeconds", 100)
+	press(view, "Adv_ph_expose")
+	choose(view, "AdvPart0", "dp-oxalate")
+	put(view, "AdvPart0Grams", 75)
+	choose(view, "AdvPart1", "ph-copperas")
+	put(view, "AdvPart1Grams", 25)
+	put(view, "AdvPart2Grams", 0)
+	press(view, "Adv_ph_mix")
+	choose(view, "AdvBathSheet", "auto:dry-plate")
+	choose(view, "AdvBath", "auto:mix")
+	put(view, "AdvMinutes", 5)
+	put(view, "AdvTemperature", 18)
+	press(view, "Adv_ph_immerse")
+	choose(view, "AdvPart0", "ph-thiosulfate")
+	put(view, "AdvPart0Grams", 100)
+	choose(view, "AdvPart1", "ph-water")
+	put(view, "AdvPart1Grams", 50)
+	press(view, "Adv_ph_mix")
+	choose(view, "AdvBath", "auto:fix")
+	put(view, "AdvMinutes", 15)
+	press(view, "Adv_ph_immerse")
+	choose(view, "AdvReadSheet", "auto:dry-plate")
+	for step in [1, 5, 10]:
+		put(view, "AdvStep", step)
+		press(view, "Adv_ph_density")
+	if not await work(view, "the dry plate", 8): return
+	check(view.find_child("AdvCurveGamma", true, false) != null, "ADV1S the plate's curve")
+	check(view.find_child("AdvDryPlateSpeedNote", true, false) != null, "ADV1S the plate's speed note")
+	check(met1c_text(view.container_list).contains(tr("adv_panel.name.oxalate_developer")), "ADV1S the developer is named")
+	var methods: Array = view._own_records().map(func(record: Dictionary): return str(record.metadata.method))
+	var saved: GDScript = load("res://scripts/saved_text.gd")
+	for method: String in [saved.BROMINE_STRIP, saved.BROMIDE_ASSAY]:
+		check(method in methods, "ADV1S the record method " + method)
+	await bring(view.find_child("AdvCurveSection", true, false))
+	await shot("dry-plate-curve")
 
 
 func silicon_flow() -> void:

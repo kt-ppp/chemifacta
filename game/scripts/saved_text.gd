@@ -375,6 +375,13 @@ const WORK_ACTIONS := {
 	"ph_mirror": "adv_panel.op.ph_mirror",
 	"ph_read_mirror": "adv_panel.op.ph_read_mirror",
 	"ph_recover": "adv_panel.op.ph_recover",
+	"dp_strip": "adv_panel.op.dp_strip",
+	"dp_salt": "adv_panel.op.dp_salt",
+	"dp_assay": "adv_panel.op.dp_assay",
+	"dp_emulsify": "adv_panel.op.dp_emulsify",
+	"dp_ripen": "adv_panel.op.dp_ripen",
+	"dp_wash": "adv_panel.op.dp_wash",
+	"dp_coat": "adv_panel.op.dp_coat",
 	"si_furnace": "adv_panel.op.si_furnace",
 	"si_assay": "adv_panel.op.si_assay",
 	"si_hcl": "adv_panel.op.si_hcl",
@@ -617,6 +624,13 @@ const PHOTO_FIX := "定着"
 const PHOTO_DENSITY := "濃度の読み"
 const SILVER_MIRROR := "銀鏡"
 const SILVER_RECOVERY := "銀の回収"
+const BROMINE_STRIP := "苦汁からの臭素の追い出し"
+const POTASSIUM_BROMIDE := "臭化カリの調製"
+const BROMIDE_ASSAY := "臭化物の分析"
+const EMULSION_MAKE := "乳剤の調製"
+const EMULSION_RIPEN := "乳剤の熟成"
+const EMULSION_WASH := "乳剤の水洗"
+const DRY_PLATE_COAT := "乾板の塗布"
 const SILICON_FURNACE := "電気炉でのケイ素の還元"
 const SILICON_ASSAY := "ケイ素の分析"
 const SILICON_CHLORINATION := "ケイ素の塩素化"
@@ -684,6 +698,13 @@ const EXACT := {
 	PHOTO_DENSITY: "saved_text.adv.photo_density",
 	SILVER_MIRROR: "saved_text.adv.silver_mirror",
 	SILVER_RECOVERY: "saved_text.adv.silver_recovery",
+	BROMINE_STRIP: "saved_text.adv.bromine_strip",
+	POTASSIUM_BROMIDE: "saved_text.adv.potassium_bromide",
+	BROMIDE_ASSAY: "saved_text.adv.bromide_assay",
+	EMULSION_MAKE: "saved_text.adv.emulsion_make",
+	EMULSION_RIPEN: "saved_text.adv.emulsion_ripen",
+	EMULSION_WASH: "saved_text.adv.emulsion_wash",
+	DRY_PLATE_COAT: "saved_text.adv.dry_plate_coat",
 	SILICON_FURNACE: "saved_text.adv.silicon_furnace",
 	SILICON_ASSAY: "saved_text.adv.silicon_assay",
 	SILICON_CHLORINATION: "saved_text.adv.silicon_chlorination",

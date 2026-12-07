@@ -228,3 +228,146 @@ fn an_archive_of_another_bench_is_refused() {
     assert!(restore(Kind::Silicon, &archive).is_err());
     assert!(restore(Kind::DryCell, &archive).is_ok());
 }
+
+/// ADV1f-3S: bittern to a developed, fixed and read dry plate.
+const DRY_PLATE: &str = r#"[
+  {"kind":"dp_strip","bittern":"dp-bittern","bittern_grams":10000,"chlorine":"dp-chlorine","chlorine_grams":2.5,
+   "water":"ph-water","water_grams":2000,"iron":"ph-iron","iron_grams":6},
+  {"kind":"dp_salt","liquor":"auto:strip-liquor","potash":"dp-potash"},
+  {"kind":"dp_assay","lot":"auto:kbr-salt","grams":0.5},
+  {"kind":"ph_dissolve","silver_grams":20,"acid_grams":65},
+  {"kind":"dp_emulsify","gelatin":"dp-gelatin","gelatin_grams":3,"bromide":"auto:kbr-salt","bromide_grams":3,
+   "silver":"auto:nitrate","silver_grams":10,"water":"ph-water","water_grams":70,"temperature_c":45},
+  {"kind":"dp_ripen","emulsion":"auto:emulsion","temperature_c":100,"hours":0.75},
+  {"kind":"observe","target":"auto:emulsion"},
+  {"kind":"dp_wash","emulsion":"auto:emulsion","water":"ph-water","water_grams":700,"minutes":150},
+  {"kind":"dp_coat","emulsion":"auto:emulsion","grams":2},
+  {"kind":"ph_expose","sheet":"auto:dry-plate","light":"candle","distance_m":1,"seconds":100,"wedge":true},
+  {"kind":"ph_mix","parts":[["dp-oxalate",75],["ph-copperas",25]]},
+  {"kind":"ph_immerse","sheet":"auto:dry-plate","bath":"auto:mix","minutes":5,"temperature_c":18},
+  {"kind":"ph_mix","parts":[["ph-thiosulfate",100],["ph-water",50]]},
+  {"kind":"ph_immerse","sheet":"auto:dry-plate","bath":"auto:fix","minutes":15,"temperature_c":18},
+  {"kind":"ph_density","sheet":"auto:dry-plate","step":1},
+  {"kind":"ph_density","sheet":"auto:dry-plate","step":5},
+  {"kind":"ph_density","sheet":"auto:dry-plate","step":10},
+  {"kind":"observe","target":"dp-bittern"}
+]"#;
+
+#[test]
+fn dry_plate_work_runs_from_bittern_to_the_curve() {
+    let value = state(Kind::Photo, DRY_PLATE);
+    closed(&value);
+    let bench = &value["bench"];
+    assert_eq!(bench["curve"]["dry_plate"], true, "{}", bench["curve"]);
+    let developer = bench["lots"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|l| l["parts"] == json!(["dp-oxalate", "ph-copperas"]));
+    assert!(developer.is_some(), "{}", bench["lots"]);
+    let cells: Vec<&str> = bench["cells"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| c["kind"].as_str().unwrap())
+        .collect();
+    assert!(cells.contains(&"dry-plate") && cells.contains(&"emulsion"));
+    // The salt's bromine and chlorine are named by the analysis only.
+    let entries = bench["batches"][0]["entries"].as_array().unwrap();
+    assert_eq!(entries[2]["readings"].as_array().unwrap().len(), 3);
+    assert_eq!(entries[1]["readings"].as_array().unwrap().len(), 1);
+}
+
+/// The photographic bench of a save from before the dry-plate work.
+fn older_photo_archive() -> String {
+    let mut file = AdvFile::default();
+    let mut live = Some(chemifacta_lab::photo::photo_lab(1).unwrap());
+    file.experiment = live.as_ref().map(Lab::record);
+    for step in parse_steps(PHOTO).unwrap() {
+        run_step(Kind::Photo, &mut file, &mut live, &step).unwrap();
+    }
+    serde_json::to_string(&file).unwrap()
+}
+
+#[test]
+fn an_older_photo_bench_stays_as_it_was_until_the_dry_plate_work_is_used() {
+    let archive = older_photo_archive();
+    let (file, lab) = restore(Kind::Photo, &archive).unwrap();
+    assert_eq!(serde_json::to_string(&file).unwrap(), archive);
+    let lab = lab.unwrap();
+    assert!(!lab.has_dry_plate_work());
+    // The supplies are offered although the bench does not hold them yet.
+    let shown = public_state(Kind::Photo, &file, Some(&lab));
+    assert!(
+        shown["bench"]["lots"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|l| l["id"] == "dp-bittern")
+    );
+    // Paper work leaves it the ADV1c bench.
+    let paper = parse_steps(r#"[{"kind":"observe","target":"auto:paper"}]"#).unwrap();
+    let (_, stages) = work_on(Kind::Photo, file.clone(), Some(lab.clone()), &paper).unwrap();
+    assert!(!stages[0].contains("\"earlier\""));
+
+    let plate = parse_steps(DRY_PLATE).unwrap();
+    let (before, stages) = work_on(Kind::Photo, file, Some(lab), &plate).unwrap();
+    assert_eq!(before, archive);
+    let (after, lab) = restore(Kind::Photo, stages.last().unwrap()).unwrap();
+    assert!(lab.unwrap().has_dry_plate_work());
+    let old: AdvFile = serde_json::from_str(&archive).unwrap();
+    assert_eq!(after.earlier, old.experiment);
+    // The research queue counts the new operations only, stage by stage.
+    let checkpoints = chemifacta_research::work::checkpoints(&before, stages).unwrap();
+    let counts: Vec<usize> = checkpoints.iter().map(|c| c.operations).collect();
+    assert_eq!(counts, (1..=plate.len()).collect::<Vec<_>>());
+}
+
+#[test]
+fn a_new_and_an_older_photo_bench_make_the_same_work_twice() {
+    for start in [String::new(), older_photo_archive()] {
+        let run = || {
+            let (file, lab) = if start.is_empty() {
+                (AdvFile::default(), None)
+            } else {
+                restore(Kind::Photo, &start).unwrap()
+            };
+            work_on(Kind::Photo, file, lab, &parse_steps(DRY_PLATE).unwrap())
+                .unwrap()
+                .1
+        };
+        assert_eq!(run(), run());
+    }
+}
+
+#[test]
+fn dry_plate_refusals_use_the_sentences_of_their_meaning() {
+    let refused = |steps: &str| {
+        let parsed = parse_steps(steps).unwrap();
+        match work_on(Kind::Photo, AdvFile::default(), None, &parsed) {
+            Err(Fail::Code(code)) => code,
+            other => panic!("{other:?}"),
+        }
+    };
+    assert_eq!(
+        refused(
+            r#"[{"kind":"ph_dissolve","silver_grams":20,"acid_grams":65},
+               {"kind":"ph_mix","parts":[["auto:nitrate",10],["dp-oxalate",50]]}]"#
+        ),
+        "silver_oxalate"
+    );
+    assert_eq!(
+        refused(
+            r#"[{"kind":"dp_strip","bittern":"dp-bittern","bittern_grams":10000,"chlorine":"dp-chlorine",
+                "chlorine_grams":2.5,"water":"ph-water","water_grams":2000,"iron":"ph-iron","iron_grams":0.1}]"#
+        ),
+        "short"
+    );
+    assert_eq!(
+        refused(
+            r#"[{"kind":"dp_strip","bittern":"dp-bittern","bittern_grams":100,"chlorine":"dp-chlorine",
+                "chlorine_grams":0.02,"water":"ph-water","water_grams":20,"iron":"ph-iron","iron_grams":1}]"#
+        ),
+        "invalid_setting"
+    );
+}
