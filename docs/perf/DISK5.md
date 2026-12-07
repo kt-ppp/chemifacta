@@ -75,3 +75,6 @@
 - 変更はコメント 1 行だけ。関数の中身や公開の型を変えた場合、上流（core など）を変えた場合は測っていない。
 - 測ったのは `--no-run` の 2 つだけ。全テスト、clippy、Godot のブリッジ、空からの「あり」は測っていない。
 - sccache は試していない。
+
+## 決定（2026-12-07、利用者）
+incremental を切る（`Cargo.toml` の `[profile.dev] incremental = false`）。切り替えの後、作業場所の `target/debug/incremental` は使われないので消した。`cargo clean` はしない（依存のビルドは使い回す）。

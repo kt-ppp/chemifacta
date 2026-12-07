@@ -17,6 +17,9 @@ thiserror = "2.0"
 # file:line in panics and backtraces; dependencies carry no debug info.
 [profile.dev]
 debug = "line-tables-only"
+# DISK5 (docs/perf/DISK5.md, 2026-12-07): a one-line rebuild writes about a third
+# less without the incremental cache, at the same wall time under the disk cap.
+incremental = false
 [profile.dev.package."*"]
 debug = false
 
