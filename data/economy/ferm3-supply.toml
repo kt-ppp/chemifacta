@@ -1,0 +1,27 @@
+# FERM3 (docs/core/FERM3.md): what the region's butchers and rag-and-bone men
+# sell to the glue and preserving works, by a standing daily order up to a cap
+# of the region's population (as the crops of FERM1-2, with no climate tiers
+# [simplification]). Captured into a save at its first order. No animal species
+# is named: they are the planet's livestock.
+#
+# Bones are those of the ACID2 pool: once the fertilizer market is open they
+# come out of its bone ash pool (0.6 kg of ash a kg of dry bone); before that,
+# up to the same 4.0 kg a person and year.
+#
+# Prices, silver a kg: bones at the bone ash's 2.36 x 0.6 [derived]; hide
+# pieces and fresh meat are game settings [provisional]. Caps: game settings
+# [provisional].
+schema_version = 1
+classification = "provisional"
+
+[hide]
+price_silver_per_kg = 0.8
+cap_kg_per_person_year = 0.8
+
+[bone]
+price_silver_per_kg = 1.416
+cap_kg_per_person_year = 4.0
+
+[meat]
+price_silver_per_kg = 20.0
+cap_kg_per_person_year = 20.0

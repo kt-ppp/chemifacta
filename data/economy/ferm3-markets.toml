@@ -1,0 +1,57 @@
+# FERM3 (docs/core/FERM3.md): city markets for glue, edible gelatin, tuber
+# starch and preserved food (ECON1b model A), captured into a save at the first
+# works that makes them. A lot that does not meet its standard is not bought
+# (the shipping inspection). Glue and preserved food fetch a share of the
+# reference price by their quality (data/ferm3/provisions.toml [market]).
+#
+# Prices (silver a kg; wage parity of 1900, $1 = 50 silver, 1 lb = 0.4536 kg):
+# the best glue 18 cents a lb (Kahrs 1898) = 19.84 [derived]. Edible gelatin:
+# about 36 cents a lb of imports in 1914, the table is not checked against the
+# page [provisional]. Tuber starch: 3-4 cents a lb (USDA Chem. Bull. 58)
+# against 45 cents a barrel of 150 lb the factories paid for their tubers, so
+# 11.67 times the tuber of the base era = 32.55 [derived]. Preserved food (the
+# price of salted meat): a game setting [provisional].
+#
+# Per-person demand: every figure is a game setting [provisional].
+schema_version = 1
+classification = "provisional"
+
+[animal_glue]
+reference_price_per_kg = 19.84
+kg_per_person_year = 0.5
+elasticity = 1.0
+[[animal_glue.bands]]
+name = "joiners_and_sizers"
+capacity_ratio = 2.0
+cost_low_ratio = 0.7
+cost_high_ratio = 1.3
+
+[edible_gelatin]
+reference_price_per_kg = 39.68
+kg_per_person_year = 0.05
+elasticity = 1.0
+[[edible_gelatin.bands]]
+name = "cooks_and_confectioners"
+capacity_ratio = 2.0
+cost_low_ratio = 0.7
+cost_high_ratio = 1.3
+
+[starch]
+reference_price_per_kg = 32.55
+kg_per_person_year = 3.0
+elasticity = 1.0
+[[starch.bands]]
+name = "laundries_sizers_and_kitchens"
+capacity_ratio = 2.0
+cost_low_ratio = 0.7
+cost_high_ratio = 1.3
+
+[preserved_food]
+reference_price_per_kg = 40.0
+kg_per_person_year = 15.0
+elasticity = 1.0
+[[preserved_food.bands]]
+name = "provision_merchants_and_ships"
+capacity_ratio = 2.0
+cost_low_ratio = 0.7
+cost_high_ratio = 1.3

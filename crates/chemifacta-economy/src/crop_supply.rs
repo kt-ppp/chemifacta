@@ -174,7 +174,7 @@ fn slot(data: &SaveData) -> Option<&CropSupplyMarkets> {
     data.state.market.as_ref()?.crop_supply.as_ref()
 }
 
-fn population(data: &SaveData, region: u32) -> Result<u64, EconomyError> {
+pub(crate) fn population(data: &SaveData, region: u32) -> Result<u64, EconomyError> {
     if region == 1 {
         data.state
             .market

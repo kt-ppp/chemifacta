@@ -1944,3 +1944,130 @@ applied = false
 pending = 'carbon electrode: a ware of 1880 and later (here half the graphite electrode, no source)'
 reason = 'ECON3c: no base-era datum; the works input stays at its own source until the datum is found (see docs/process/ECON3.md 14)'
 note = ''
+
+[[prices]]
+id = 'animal_glue'
+ware = 'animal glue (best grade)'
+file = 'ferm3-markets.toml'
+key = 'animal_glue.reference_price_per_kg'
+value = 19.84
+previous = 65.23
+unit = 'silver/kg'
+year = 1898
+country = 'US'
+currency = 'dollars'
+class = 'derived'
+tier = 3
+method = 'wage_parity'
+applied = true
+target = 19.84
+note = 'FERM3: 18 cents a lb (Kahrs 1898), wage parity of 1900.'
+
+[[prices]]
+id = 'edible_gelatin'
+ware = 'edible gelatin'
+file = 'ferm3-markets.toml'
+key = 'edible_gelatin.reference_price_per_kg'
+value = 39.68
+unit = 'silver/kg'
+year = 1914
+country = 'US'
+currency = 'dollars'
+class = 'provisional'
+tier = 3
+method = 'pending'
+applied = false
+reason = 'no checked datum yet'
+pending = 'gelatin price of the base era'
+note = 'FERM3 [provisional]: 36 cents a lb of 1914 (table not checked against the page) at the wage parity of 1900.'
+
+[[prices]]
+id = 'tuber_starch'
+ware = 'tuber starch'
+file = 'ferm3-markets.toml'
+key = 'starch.reference_price_per_kg'
+value = 32.55
+unit = 'silver/kg'
+year = 1899
+country = 'US'
+currency = 'dollars'
+class = 'derived'
+tier = 2
+method = 'ratio_parent'
+applied = true
+target = 32.55
+parent = 'crop_tuber'
+ratio = 11.6667
+note = 'FERM3: 3.5 cents a lb of starch against 0.3 cents a lb of factory tubers (USDA Chem. Bull. 58), kept on the tuber of the base era.'
+
+[[prices]]
+id = 'preserved_food'
+ware = 'salted meat (preserved food)'
+file = 'ferm3-markets.toml'
+key = 'preserved_food.reference_price_per_kg'
+value = 40.0
+unit = 'silver/kg'
+year = 1788
+country = 'GB'
+currency = 'silver'
+class = 'provisional'
+tier = 3
+method = 'pending'
+applied = false
+reason = 'no checked datum yet'
+pending = 'salted meat price 1782-94'
+note = 'FERM3 [provisional]: a game setting.'
+
+[[prices]]
+id = 'ferm3_hide'
+ware = 'hide pieces (supply)'
+file = 'ferm3-supply.toml'
+key = 'hide.price_silver_per_kg'
+value = 0.8
+unit = 'silver/kg'
+year = 1788
+country = 'GB'
+currency = 'silver'
+class = 'provisional'
+tier = 3
+method = 'pending'
+applied = false
+reason = 'no checked datum yet'
+pending = 'glue stock price 1782-94'
+note = 'FERM3 [provisional]: a game setting.'
+
+[[prices]]
+id = 'ferm3_bone'
+ware = 'bone (supply)'
+file = 'ferm3-supply.toml'
+key = 'bone.price_silver_per_kg'
+value = 1.416
+unit = 'silver/kg'
+year = 1788
+country = 'GB'
+currency = 'silver'
+class = 'derived'
+tier = 3
+method = 'pending'
+applied = false
+reason = 'no checked datum yet'
+pending = 'bone price 1782-94'
+note = 'FERM3 [derived]: the ACID2 bone ash 2.36 x 0.6 kg of ash a kg of bone.'
+
+[[prices]]
+id = 'ferm3_meat'
+ware = 'fresh meat (supply)'
+file = 'ferm3-supply.toml'
+key = 'meat.price_silver_per_kg'
+value = 20.0
+unit = 'silver/kg'
+year = 1788
+country = 'GB'
+currency = 'silver'
+class = 'provisional'
+tier = 3
+method = 'pending'
+applied = false
+reason = 'no checked datum yet'
+pending = 'meat price 1782-94'
+note = 'FERM3 [provisional]: a game setting.'

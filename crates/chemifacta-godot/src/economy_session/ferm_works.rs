@@ -13,6 +13,7 @@ use chemifacta_core::fermentation::{
     works::{DistillBase, DistillSetting, Saccharify, VinegarSetting},
 };
 use chemifacta_core::pharma::works::{PharmaMake, SolventMake};
+use chemifacta_core::provisions::works::{GlueSetting, PreserveSetting};
 use chemifacta_economy::regional::works::{
     AdvMake, ExplosivesSettings, FermRecord, FermState, FermWorksSettings, PreMethod, Works,
     WorksKind, WorksQuote, WorksRefusal, WorksSettings,
@@ -190,6 +191,11 @@ fn adv_make_from_code(s: &str) -> Result<AdvMake, MineRefusal> {
     .ok_or_else(|| code_refusal(WorksRefusal::InvalidFermWorks))
 }
 
+/// A setting's code as the save writes it.
+fn serde_code<T: serde::de::DeserializeOwned>(s: &str) -> Result<T, MineRefusal> {
+    serde_json::from_value(json!(s)).map_err(|_| code_refusal(WorksRefusal::InvalidFermWorks))
+}
+
 fn state_arg(
     kind: WorksKind,
     arg1: &GString,
@@ -214,6 +220,15 @@ fn state_arg(
         WorksKind::SolventWorks => Ok(FermState::solvent(solvent_make_from_code(&a1)?)),
         WorksKind::SugarRefinery => Ok(FermState::refinery()),
         k if k.is_adv1() => Ok(FermState::adv(adv_make_from_code(&a1)?)),
+        // FERM3 (no screen yet): (raw, target) and (food, method).
+        WorksKind::GlueWorks => Ok(FermState::glue(GlueSetting {
+            raw: serde_code(&a1)?,
+            target: serde_code(&a2)?,
+        })),
+        WorksKind::PreservingWorks => Ok(FermState::preserving(PreserveSetting {
+            food: serde_code(&a1)?,
+            method: serde_code(&a2)?,
+        })),
         _ => Err(code_refusal(WorksRefusal::InvalidFermWorks)),
     }
 }
@@ -257,6 +272,10 @@ fn state_view(state: &FermState) -> Value {
         json!({"kind": "refinery"})
     } else if let Some(make) = state.adv {
         json!({"kind": "adv", "make": make.code()})
+    } else if let Some(glue) = state.glue {
+        json!({"kind": "glue", "raw": glue.raw, "target": glue.target})
+    } else if let Some(preserving) = state.preserving {
+        json!({"kind": "preserving", "food": preserving.food, "method": preserving.method})
     } else {
         Value::Null
     }

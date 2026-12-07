@@ -515,7 +515,7 @@ evaluated = true
 legacy = false
 model = "parameters"
 values = [1.5]
-notes = "[brine-salted fish decomposed 51 % more than dry-salted]."
+notes = "[brine-salted flesh decomposed 51 % more than dry-salted]."
 [properties.validity]
 temperature_k = { min = 273.15, max = 394.15 }
 pressure_pa = { min = 95000.0, max = 300000.0 }
@@ -555,3 +555,15 @@ notes = "[acetic acid below which pickles may spoil (30 grain)]."
 [properties.validity]
 temperature_k = { min = 273.15, max = 394.15 }
 pressure_pa = { min = 95000.0, max = 300000.0 }
+
+[[records]]
+id = "material.preserved_food"
+name = "preserved food"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+description = "Salted meat and salted or pickled roots as the warehouse keeps them (FERM3)."
+components = []

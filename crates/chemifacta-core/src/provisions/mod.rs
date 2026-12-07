@@ -74,6 +74,8 @@ pub const STARCH_MILK_MATERIAL: &str = "material.starch_milk";
 pub const STARCH_CAKE_MATERIAL: &str = "material.starch_cake";
 pub const STARCH_PULP_MATERIAL: &str = "material.starch_pulp";
 pub const MEAT_MATERIAL: &str = "material.animal_meat";
+/// The warehouse's one item of salted meat and preserved roots.
+pub const PRESERVED_FOOD_MATERIAL: &str = "material.preserved_food";
 pub const SALT_MATERIAL: &str = "material.curing_salt";
 pub const VINEGAR_MATERIAL: &str = "material.vinegar_solution";
 pub const PRESERVED_MEAT_MATERIAL: &str = "material.preserved_meat";

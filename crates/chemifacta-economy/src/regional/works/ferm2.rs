@@ -13,6 +13,11 @@
 //! `food::works`; a day's merchants' chemicals are what their lots add (checked
 //! against the elements as at the fermentation works). The works share
 //! `FermState` and `FermRecord` with those of FERM1-2.
+//!
+//! FERM3 adds the glue works (hide pieces or bones; lime, acid and river
+//! water; glue and gelatin) and the preserving works (meat or roots; salt, or
+//! the warehouse's acetic acid let down to a pickling vinegar). Their days are
+//! those of `chemifacta_core::provisions::works`.
 
 use super::ferm::{FermLimit, FermWorksSettings, to_region};
 use super::resin::Medium;
@@ -23,7 +28,14 @@ use chemifacta_core::{
         self,
         works::{self as pharma_works, PharmaMake, SolventMake},
     },
-    works_bridge::{Batch, Waste},
+    provisions::{
+        self, ProvisionError, Stock,
+        works::{
+            self as provision_works, GlueRaw, GlueSetting, GlueTarget, PreserveFood,
+            PreserveMethod, PreserveSetting,
+        },
+    },
+    works_bridge::{Batch, Output, Waste},
 };
 
 /// Heat below which no coal is drawn, J.
@@ -69,6 +81,19 @@ fn main_feed(state: &FermState) -> Result<(&'static str, FermLimit)> {
     if state.refinery {
         return Ok((SUGAR_SYRUP, FermLimit::SugarSyrup));
     }
+    if let Some(glue) = state.glue {
+        return Ok(match glue.raw {
+            GlueRaw::Hide => (HIDE_PIECES, FermLimit::HidePieces),
+            GlueRaw::Bone => (ANIMAL_BONE, FermLimit::AnimalBone),
+        });
+    }
+    if let Some(preserving) = state.preserving {
+        return Ok(match preserving.food {
+            PreserveFood::Meat => (ANIMAL_MEAT, FermLimit::AnimalMeat),
+            PreserveFood::Tuber => (CROP_TUBER, FermLimit::Tuber),
+            PreserveFood::SweetRoot => (CROP_ROOT, FermLimit::SugarRoot),
+        });
+    }
     Err(error("a FERM2 works without its setting"))
 }
 
@@ -91,6 +116,183 @@ fn product_item(state: &FermState) -> Result<&'static str> {
         return Ok(GRANULATED_SUGAR);
     }
     Err(error("a FERM2 works without its setting"))
+}
+
+/// Whether the setting pickles (and so takes the warehouse's acetic acid).
+fn pickles(state: &FermState) -> bool {
+    state
+        .preserving
+        .is_some_and(|s| s.method == PreserveMethod::Vinegar)
+}
+
+/// A day's chemistry: the batch and its product's item, the refinery's
+/// bone-black, and a second product.
+struct Made {
+    batch: Batch,
+    item: &'static str,
+    char_back: Option<Lot>,
+    second: Option<(&'static str, Lot)>,
+}
+
+/// `Ok(Err(()))`: the model refuses the day.
+fn provided<T>(res: std::result::Result<T, ProvisionError>) -> Result<std::result::Result<T, ()>> {
+    match res {
+        Ok(v) => Ok(Ok(v)),
+        Err(ProvisionError::Refused(_)) => Ok(Err(())),
+        Err(e) => Err(error(e)),
+    }
+}
+
+/// A day's wastes by port: a port releases once a day, so its lots are one.
+#[derive(Default)]
+struct Drains(BTreeMap<&'static str, (Option<Waste>, Vec<Lot>)>);
+
+impl Drains {
+    fn add(&mut self, port: &'static str, to: Waste, lot: Lot) {
+        if !lot.components.is_empty() {
+            let drain = self.0.entry(port).or_default();
+            drain.0 = Some(to);
+            drain.1.push(lot);
+        }
+    }
+
+    fn outputs(self) -> std::result::Result<Vec<Output>, ProvisionError> {
+        let mut outputs = Vec::new();
+        for (port, (to, lots)) in self.0 {
+            let Some(to) = to else {
+                continue;
+            };
+            let material = match to {
+                Waste::Air => provisions::VAPOUR_MATERIAL,
+                _ => provisions::WASTE_MATERIAL,
+            };
+            outputs.push(Output {
+                port: port.to_owned(),
+                to,
+                lot: provision_works::pooled(&lots, material, "ferm3:works")?,
+            });
+        }
+        Ok(outputs)
+    }
+}
+
+fn glue_day(setting: GlueSetting, feed: &Lot) -> std::result::Result<Option<Made>, ProvisionError> {
+    let kg = provisions::mass_kg(feed)?;
+    let need = provision_works::glue_need(kg, setting.raw)?;
+    let lime_kg = need.lime_kg;
+    let acid_kg = need.hcl_kg / provisions::settings()?.bench.acid_strength;
+    let lime = provisions::stock(Stock::Lime, lime_kg)?;
+    let acid = provisions::stock(Stock::HydrochloricAcid, acid_kg)?;
+    let water = provisions::stock(Stock::Water, need.water_kg)?;
+    let day = provision_works::run_glue(feed, setting, &lime, &acid, &water)?;
+    let mut products = Vec::new();
+    let mut drains = Drains::default();
+    for p in day.products {
+        let edible = setting.target == GlueTarget::Gelatin
+            && matches!(
+                p.grade,
+                provisions::gelatin::Grade::Photographic | provisions::gelatin::Grade::Edible
+            );
+        match p.grade {
+            provisions::gelatin::Grade::Unsaleable => {
+                drains.add("glue-spoiled", Waste::Land, p.lot);
+            }
+            _ if edible => products.push((EDIBLE_GELATIN, p.lot)),
+            _ => products.push((ANIMAL_GLUE, p.lot)),
+        }
+    }
+    if let Some(lot) = day.phosphate {
+        drains.add("glue-phosphate", Waste::Land, lot);
+    }
+    for lot in day.wastes {
+        let (port, to) = if lot.material == provisions::HIDE_MATERIAL
+            || lot.material == provisions::OSSEIN_MATERIAL
+        {
+            ("glue-spent-stock", Waste::Land)
+        } else if lot.origin == "ferm3:filter_cake" {
+            ("glue-filter-cake", Waste::Land)
+        } else {
+            ("glue-liquor", Waste::River)
+        };
+        drains.add(port, to, lot);
+    }
+    for lot in day.vapour {
+        drains.add("glue-vapour", Waste::Air, lot);
+    }
+    let mut products = products.into_iter();
+    let Some((item, product)) = products.next() else {
+        return Ok(None);
+    };
+    Ok(Some(Made {
+        batch: Batch {
+            product,
+            wastes: drains.outputs()?,
+            merchants: vec![("lime", lime_kg), ("hydrochloric_acid", acid_kg)],
+            kept_water_kg: need.water_kg,
+            cooling_water_kg: 0.0,
+            heat_j: day.heat_j,
+        },
+        item,
+        char_back: None,
+        second: products.next(),
+    }))
+}
+
+fn preserving_day(
+    setting: PreserveSetting,
+    feed: &Lot,
+    acid: Option<&Lot>,
+) -> std::result::Result<Option<Made>, ProvisionError> {
+    let kg = provisions::mass_kg(feed)?;
+    let need = provision_works::preserve_need(kg, setting)?;
+    let salt = (need.salt_kg > 0.0)
+        .then(|| provisions::stock(Stock::CommonSalt, need.salt_kg))
+        .transpose()?;
+    // The river's water makes up what the warehouse's acid does not bring.
+    let brought = match acid {
+        Some(a) => provision_works::water_kg(a)?,
+        None => 0.0,
+    };
+    let water_kg = (need.water_kg - brought).max(0.0) * (1.0 + 1e-6);
+    let water = (water_kg > 0.0)
+        .then(|| provisions::stock(Stock::Water, water_kg))
+        .transpose()?;
+    let liquor = match (setting.method, acid, &water) {
+        (PreserveMethod::Salt, _, water) => water.clone(),
+        (PreserveMethod::Vinegar, Some(acid), Some(water)) => {
+            Some(provision_works::pickling_liquor(acid, water)?)
+        }
+        _ => return Ok(None),
+    };
+    let day = provision_works::run_preserving(feed, setting, salt.as_ref(), liquor.as_ref())?;
+    if !matches!(
+        day.outcome,
+        provisions::preserve::Outcome::KeepsLong | provisions::preserve::Outcome::KeepsShort
+    ) {
+        return Ok(None);
+    }
+    let mut drains = Drains::default();
+    for lot in day.liquors {
+        drains.add("curing-liquor", Waste::River, lot);
+    }
+    let merchants = if need.salt_kg > 0.0 {
+        vec![("salt", need.salt_kg)]
+    } else {
+        Vec::new()
+    };
+    Ok(Some(Made {
+        batch: Batch {
+            product: provision_works::stored_food(&day.product),
+            wastes: drains.outputs()?,
+            merchants,
+            kept_water_kg: water_kg,
+            cooling_water_kg: 0.0,
+            heat_j: 0.0,
+        },
+        item: PRESERVED_FOOD,
+        char_back: None,
+        second: None,
+    }))
 }
 
 fn medium_of(to: Waste) -> Medium {
@@ -128,29 +330,47 @@ fn merchants_silver(prices: &WorksInputPrices, merchants: &[(&'static str, f64)]
     Ok(silver)
 }
 
-/// Run the day's chemistry on lots of the warehouse. `Ok(Err(()))`: the feed
-/// is one the model refuses (the day falls short).
+/// Run the day's chemistry on lots of the warehouse (`second`: the refinery's
+/// bone-black or the pickling acid). `Ok(Err(()))`: the feed is one the model
+/// refuses (the day falls short).
 fn run_batch(
     state: &FermState,
     feed: &Lot,
-    char_stock: Option<&Lot>,
-) -> Result<std::result::Result<(Batch, Option<Lot>), ()>> {
+    second: Option<&Lot>,
+) -> Result<std::result::Result<Made, ()>> {
+    if let Some(setting) = state.glue {
+        return Ok(provided(glue_day(setting, feed))?.and_then(|m| m.ok_or(())));
+    }
+    if let Some(setting) = state.preserving {
+        return Ok(provided(preserving_day(setting, feed, second))?.and_then(|m| m.ok_or(())));
+    }
+    let plain = |batch: Batch| -> Result<Made> {
+        Ok(Made {
+            batch,
+            item: product_item(state)?,
+            char_back: None,
+            second: None,
+        })
+    };
     if let Some(make) = state.pharma {
         return match pharma_works::run_pharma(make, feed, pharma_tables()?) {
-            Ok(b) => Ok(Ok((b, None))),
+            Ok(b) => Ok(Ok(plain(b)?)),
             Err(pharma::PharmaError::Refused(_)) => Ok(Err(())),
             Err(e) => Err(error(e)),
         };
     }
     if let Some(make) = state.solvent {
         return match pharma_works::run_solvent(make, feed, pharma_tables()?) {
-            Ok(b) => Ok(Ok((b, None))),
+            Ok(b) => Ok(Ok(plain(b)?)),
             Err(pharma::PharmaError::Refused(_)) => Ok(Err(())),
             Err(e) => Err(error(e)),
         };
     }
-    match food_works::run_refinery(feed, char_stock, food_tables()?) {
-        Ok(r) => Ok(Ok((r.batch, Some(r.char_back)))),
+    match food_works::run_refinery(feed, second, food_tables()?) {
+        Ok(r) => Ok(Ok(Made {
+            char_back: Some(r.char_back),
+            ..plain(r.batch)?
+        })),
         Err(food::FoodError::Refused(_)) => Ok(Err(())),
         Err(e) => Err(error(e)),
     }
@@ -167,6 +387,9 @@ impl RegionalIndustry {
         let (main, limit) = main_feed(&state)?;
         if self.works_item_kg(main)? <= 0.0 {
             return Ok(Err(limit.reason()));
+        }
+        if pickles(&state) && self.works_item_kg(ACETIC_ACID)? <= 0.0 {
+            return Ok(Err(FermLimit::AceticAcid.reason()));
         }
         Ok(Ok(()))
     }
@@ -196,7 +419,7 @@ impl RegionalIndustry {
             return Ok(Err(limit));
         };
         let mut feeds = vec![(main, plan)];
-        let mut char_preview = None;
+        let mut second_preview = None;
         if state.refinery {
             // The black on hand, up to what the day wears (the rest is bought).
             let s = food_works::sucrose_kg(&preview, food_tables()?).map_err(error)?;
@@ -208,10 +431,32 @@ impl RegionalIndustry {
                     self.preview_feed(BONE_CHAR, take, road, to_region(region), to)?
             {
                 feeds.push((BONE_CHAR, char_plan));
-                char_preview = Some(lot);
+                second_preview = Some(lot);
             }
         }
-        let Ok((batch, _)) = run_batch(&state, &preview, char_preview.as_ref())? else {
+        if let Some(setting) = state.preserving
+            && pickles(&state)
+        {
+            // Enough of the warehouse's acid for the pickling vinegar.
+            let have = self.works_item_kg(ACETIC_ACID)?;
+            let pure = self.acetic_pure_kg()?;
+            let want = provisions::mass_kg(&preview)
+                .and_then(|kg| provision_works::preserve_need(kg, setting))
+                .map_err(error)?
+                .acid_kg;
+            if pure <= 0.0 {
+                return Ok(Err(FermLimit::AceticAcid));
+            }
+            let take = want * have / pure * (1.0 + 1e-6);
+            let Some((acid_plan, lot)) =
+                self.preview_feed(ACETIC_ACID, take, road, to_region(region), to)?
+            else {
+                return Ok(Err(FermLimit::AceticAcid));
+            };
+            feeds.push((ACETIC_ACID, acid_plan));
+            second_preview = Some(lot);
+        }
+        let Ok(Made { batch, .. }) = run_batch(&state, &preview, second_preview.as_ref())? else {
             return Ok(Err(limit));
         };
         Ok(Ok(Need2 {
@@ -328,7 +573,14 @@ impl RegionalIndustry {
             lots.insert(item, lot);
         }
         let (main, _) = main_feed(&state)?;
-        let Ok((batch, char_back)) = run_batch(&state, &lots[main], lots.get(BONE_CHAR))? else {
+        let acid = pickles(&state).then(|| lots.get(ACETIC_ACID)).flatten();
+        let Ok(Made {
+            batch,
+            item: product_item,
+            char_back,
+            second,
+        }) = run_batch(&state, &lots[main], lots.get(BONE_CHAR).or(acid))?
+        else {
             return Err(error("FERM2 works: the feed the plan took is refused"));
         };
         let settings = FermWorksSettings::bundled()?;
@@ -338,7 +590,7 @@ impl RegionalIndustry {
                 .ok_or_else(|| error("FERM2 works settings"))?
                 .water_kg_per_kg;
         let feed_kg = lot_kg(&lots[main])?;
-        let product_item = product_item(&state)?;
+        let acid_kg = acid.map(lot_kg).transpose()?;
 
         // The balance of the day: what the warehouse gave and the water kept,
         // against the product, the wastes and the black; the difference is the
@@ -348,6 +600,9 @@ impl RegionalIndustry {
         outputs.extend(batch.wastes.iter().map(|w| &w.lot));
         if let Some(c) = &char_back {
             outputs.push(c);
+        }
+        if let Some((_, lot)) = &second {
+            outputs.push(lot);
         }
         self.resin_external_inputs(
             &feed_refs,
@@ -374,6 +629,10 @@ impl RegionalIndustry {
         let mut outputs_kg = BTreeMap::new();
         outputs_kg.insert(product_item.to_owned(), lot_kg(&product)?);
         self.store_add_at(product_item, product, Some(pos))?;
+        if let Some((item, lot)) = second {
+            *outputs_kg.entry(item.to_owned()).or_default() += lot_kg(&lot)?;
+            self.store_add_at(item, lot, Some(pos))?;
+        }
         if let Some(c) = char_back {
             self.store_add_at(BONE_CHAR, c, Some(pos))?;
         }
@@ -398,10 +657,13 @@ impl RegionalIndustry {
             day,
             emissions,
         )?;
-        let used_kg: BTreeMap<String, f64> = merchants
+        let mut used_kg: BTreeMap<String, f64> = merchants
             .iter()
             .map(|(c, kg)| ((*c).to_owned(), *kg))
             .collect();
+        if let Some(kg) = acid_kg {
+            used_kg.insert(ACETIC_ACID.to_owned(), kg);
+        }
         let record = FermRecord {
             feed_kg,
             used_kg,
@@ -481,6 +743,44 @@ impl RegionalIndustry {
         } else {
             OFF_SPEC_SUGAR_RATIO
         })
+    }
+
+    /// FERM3: the shipping inspection of glue, edible gelatin, starch or
+    /// preserved food: refused unless the warehouse's lot meets its standard.
+    pub fn inspect_provision_stock(&self, item: &str, empty: WorksRefusal) -> Result<()> {
+        let Some(lot) = self.works_store.get(item) else {
+            return Err(refusal(empty));
+        };
+        if self.works_item_kg(item)? <= 0.0 {
+            return Err(refusal(empty));
+        }
+        let meets = match item {
+            ANIMAL_GLUE => provision_works::glue_meets_spec(lot),
+            EDIBLE_GELATIN => provision_works::edible_meets_spec(lot),
+            DRIED_STARCH => provision_works::starch_meets_spec(lot),
+            PRESERVED_FOOD => provision_works::food_meets_spec(lot),
+            _ => return Err(error("not a FERM3 product")),
+        };
+        if meets.map_err(error)? {
+            Ok(())
+        } else {
+            Err(refusal(WorksRefusal::OffSpecification))
+        }
+    }
+
+    /// FERM3: what the warehouse's glue or preserved food fetches against its
+    /// reference price.
+    pub fn provision_price_ratio(&self, item: &str) -> Result<f64> {
+        let lot = self
+            .works_store
+            .get(item)
+            .ok_or_else(|| error("no stock to price"))?;
+        match item {
+            ANIMAL_GLUE => provision_works::glue_price_ratio(lot),
+            PRESERVED_FOOD => provision_works::food_price_ratio(lot),
+            _ => return Err(error("this ware has one price")),
+        }
+        .map_err(error)
     }
 
     /// Kilograms of an item that is sold whole (the product's mass).

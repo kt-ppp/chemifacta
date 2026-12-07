@@ -64,6 +64,11 @@ pub const ACETANILIDE_WARE: &str = "acetanilide";
 pub const ETHER_WARE: &str = "ether";
 pub const CHLOROFORM_WARE: &str = "chloroform";
 pub const GRANULATED_SUGAR_WARE: &str = "granulated_sugar";
+/// FERM3: glue, edible gelatin, tuber starch and preserved food.
+pub const ANIMAL_GLUE_WARE: &str = "animal_glue";
+pub const EDIBLE_GELATIN_WARE: &str = "edible_gelatin";
+pub const STARCH_WARE: &str = "starch";
+pub const PRESERVED_FOOD_WARE: &str = "preserved_food";
 /// ADV1e 「蓄電池」「感光紙」「金属ケイ素」「炭化ケイ素」「クロロシラン」.
 pub const ACCUMULATOR_WARE: &str = "accumulator";
 pub const PHOTO_PAPER_WARE: &str = "photo_paper";
@@ -156,10 +161,15 @@ pub enum Ware {
     RadiumChloride,
     /// ELEC4-3: aluminium (the ingot), sold only when it meets the buyers' standard.
     Aluminium,
+    /// FERM3: glue, edible gelatin, tuber starch and preserved food.
+    AnimalGlue,
+    EdibleGelatin,
+    Starch,
+    PreservedFood,
 }
 
 impl Ware {
-    pub const ALL: [Self; 38] = [
+    pub const ALL: [Self; 42] = [
         Self::Glass,
         Self::Lime,
         Self::BleachingPowder,
@@ -198,6 +208,10 @@ impl Ware {
         Self::RareEarthOxalate,
         Self::RadiumChloride,
         Self::Aluminium,
+        Self::AnimalGlue,
+        Self::EdibleGelatin,
+        Self::Starch,
+        Self::PreservedFood,
     ];
     pub fn code(self) -> &'static str {
         match self {
@@ -239,6 +253,10 @@ impl Ware {
             Self::RareEarthOxalate => RARE_EARTH_OXALATE_WARE,
             Self::RadiumChloride => RADIUM_CHLORIDE_WARE,
             Self::Aluminium => ALUMINIUM_WARE,
+            Self::AnimalGlue => ANIMAL_GLUE_WARE,
+            Self::EdibleGelatin => EDIBLE_GELATIN_WARE,
+            Self::Starch => STARCH_WARE,
+            Self::PreservedFood => PRESERVED_FOOD_WARE,
         }
     }
 }
@@ -483,6 +501,18 @@ struct Ferm2File {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct Ferm3File {
+    schema_version: u32,
+    #[allow(dead_code)]
+    classification: String,
+    animal_glue: WareSettings,
+    edible_gelatin: WareSettings,
+    starch: WareSettings,
+    preserved_food: WareSettings,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Adv1File {
     schema_version: u32,
     #[allow(dead_code)]
@@ -662,6 +692,18 @@ impl WareSettings {
                     _ => file.granulated_sugar,
                 }
             }
+            Ware::AnimalGlue | Ware::EdibleGelatin | Ware::Starch | Ware::PreservedFood => {
+                let file: Ferm3File =
+                    toml::from_str(include_str!("../../../data/economy/ferm3-markets.toml"))
+                        .map_err(invalid)?;
+                require(file.schema_version == 1, "FERM3 market schema")?;
+                match ware {
+                    Ware::AnimalGlue => file.animal_glue,
+                    Ware::EdibleGelatin => file.edible_gelatin,
+                    Ware::Starch => file.starch,
+                    _ => file.preserved_food,
+                }
+            }
             Ware::RayonFiber | Ware::Cellophane => {
                 let file: CelluloseFile =
                     toml::from_str(include_str!("../../../data/economy/cellulose-market.toml"))
@@ -784,7 +826,11 @@ impl WareSettings {
                 | Ware::ThoriumNitrate
                 | Ware::RareEarthOxalate
                 | Ware::RadiumChloride
-                | Ware::Aluminium,
+                | Ware::Aluminium
+                | Ware::AnimalGlue
+                | Ware::EdibleGelatin
+                | Ware::Starch
+                | Ware::PreservedFood,
                 None,
             ) => true,
             _ => false,
@@ -829,7 +875,11 @@ impl WareSettings {
                 | Ware::ThoriumNitrate
                 | Ware::RareEarthOxalate
                 | Ware::RadiumChloride
-                | Ware::Aluminium,
+                | Ware::Aluminium
+                | Ware::AnimalGlue
+                | Ware::EdibleGelatin
+                | Ware::Starch
+                | Ware::PreservedFood,
                 None,
             ) => true,
             _ => false,
@@ -1038,6 +1088,10 @@ fn slot(data: &SaveData, ware: Ware) -> Option<&WareMarkets> {
         Ware::RareEarthOxalate => m.rare_earth_oxalate.as_ref(),
         Ware::RadiumChloride => m.radium_chloride.as_ref(),
         Ware::Aluminium => m.aluminium.as_ref(),
+        Ware::AnimalGlue => m.animal_glue.as_ref(),
+        Ware::EdibleGelatin => m.edible_gelatin.as_ref(),
+        Ware::Starch => m.starch.as_ref(),
+        Ware::PreservedFood => m.preserved_food.as_ref(),
     }
 }
 
@@ -1082,6 +1136,10 @@ fn slot_mut(data: &mut SaveData, ware: Ware) -> Option<&mut WareMarkets> {
         Ware::RareEarthOxalate => m.rare_earth_oxalate.as_mut(),
         Ware::RadiumChloride => m.radium_chloride.as_mut(),
         Ware::Aluminium => m.aluminium.as_mut(),
+        Ware::AnimalGlue => m.animal_glue.as_mut(),
+        Ware::EdibleGelatin => m.edible_gelatin.as_mut(),
+        Ware::Starch => m.starch.as_mut(),
+        Ware::PreservedFood => m.preserved_food.as_mut(),
     }
 }
 
@@ -1194,6 +1252,10 @@ pub(crate) fn adopt(
         Ware::RareEarthOxalate => state.rare_earth_oxalate = markets,
         Ware::RadiumChloride => state.radium_chloride = markets,
         Ware::Aluminium => state.aluminium = markets,
+        Ware::AnimalGlue => state.animal_glue = markets,
+        Ware::EdibleGelatin => state.edible_gelatin = markets,
+        Ware::Starch => state.starch = markets,
+        Ware::PreservedFood => state.preserved_food = markets,
     }
     Ok(())
 }

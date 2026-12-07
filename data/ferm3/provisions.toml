@@ -32,7 +32,7 @@ starch_ash_max = 0.005
 # it [derived from Taylor 1922: 1 % CaCl2 7 days for 5.5; 4.7 % MgCl2 5 for 3].
 penetration_calcium = 27.0
 penetration_magnesium = 14.0
-# Brine-salted fish decomposed 51 % more than dry-salted (Taylor 1922).
+# Brine-salted flesh decomposed 51 % more than dry-salted (Taylor 1922).
 brine_slowness = 1.5
 # Salt in the water of a brine that stops spoilage at the start, and that
 # keeps for long (USDA Farmers' Bulletin 1438).
@@ -61,8 +61,8 @@ cure_days = [0.5, 180.0]
 thickness_m = [0.005, 0.20]
 
 # Compositions of the raw materials, mass fractions. Water, fat and the glue
-# they give follow Bogue's tables 42 and 43 (salted cattle-hide pieces and dry
-# country bones; no animal is named); the rest is provisional.
+# they give follow Bogue's tables 42 and 43 (salted hide pieces and dry country
+# bones; no animal is named); the rest is provisional.
 [hide]
 water = 0.40
 salt = 0.18
@@ -220,6 +220,17 @@ activity_resolution = 0.005
 activity_random = 0.005
 heat_resolution_j = 1000.0
 heat_random_j = 500.0
+
+[market]
+# What the buyers pay against the reference price (the shipping inspection of
+# the two works). Glue: the cheapest glue fetches 5.5 cents of the best one's 18
+# (Kahrs 1898), in a straight line of the jelly strength between the lowest and
+# highest grade of Bogue's table [derived, the line is a simplification].
+glue_low_ratio = 0.30556
+# Preserved food: roots fetch this share of salted meat's price, a lot of both
+# by its meat protein against this mass fraction [provisional].
+roots_ratio = 0.3
+meat_protein_full = 0.20
 
 [timing]
 wash_s = 7200.0

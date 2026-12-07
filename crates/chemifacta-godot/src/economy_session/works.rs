@@ -304,6 +304,11 @@ fn ware_arg(ware: &GString) -> Result<chemifacta_economy::Ware, MineRefusal> {
         "ether" => Ok(chemifacta_economy::Ware::Ether),
         "chloroform" => Ok(chemifacta_economy::Ware::Chloroform),
         "granulated_sugar" => Ok(chemifacta_economy::Ware::GranulatedSugar),
+        // FERM3.
+        "animal_glue" => Ok(chemifacta_economy::Ware::AnimalGlue),
+        "edible_gelatin" => Ok(chemifacta_economy::Ware::EdibleGelatin),
+        "starch" => Ok(chemifacta_economy::Ware::Starch),
+        "preserved_food" => Ok(chemifacta_economy::Ware::PreservedFood),
         _ => Err(MineRefusal::Other(Refusal::from(err("ware")))),
     }
 }

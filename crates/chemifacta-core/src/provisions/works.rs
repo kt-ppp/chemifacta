@@ -399,3 +399,85 @@ pub fn run_preserving(
         outcome,
     })
 }
+
+// ------------------------------------------------------------------ The warehouse and the buyers
+
+/// Pure acetic acid in a lot, kg (the warehouse's vinegar or wood acid).
+pub fn acetic_kg(lot: &Lot) -> Result<f64, ProvisionError> {
+    Mix::of(lot)?.kg(ACETIC_ACID)
+}
+
+/// Water in a lot, kg.
+pub fn water_kg(lot: &Lot) -> Result<f64, ProvisionError> {
+    Mix::of(lot)?.water_kg()
+}
+
+/// Lots poured into one drain, heap or flue.
+pub fn pooled(lots: &[Lot], material: &str, origin: &str) -> Result<Lot, ProvisionError> {
+    let mut m = Mix::default();
+    for lot in lots {
+        m.merge(&Mix::of(lot)?);
+    }
+    Ok(m.lot(material, origin))
+}
+
+/// The pickling vinegar the works lets down from the warehouse's acid with river water.
+pub fn pickling_liquor(acid: &Lot, water: &Lot) -> Result<Lot, ProvisionError> {
+    let mut m = Mix::of(acid)?;
+    m.merge(&Mix::of(water)?);
+    Ok(m.lot(VINEGAR_MATERIAL, "ferm3:pickling_liquor"))
+}
+
+/// A day's preserved food as the warehouse keeps it: meat and roots are one item.
+pub fn stored_food(product: &Lot) -> Lot {
+    let mut lot = product.clone();
+    lot.material = PRESERVED_FOOD_MATERIAL.to_owned();
+    lot
+}
+
+/// The inspection of edible gelatin before a sale.
+pub fn edible_meets_spec(lot: &Lot) -> Result<bool, ProvisionError> {
+    let grade = gelatin::grade(&gelatin::quality(lot)?)?;
+    Ok(matches!(grade, Grade::Photographic | Grade::Edible))
+}
+
+/// The inspection of glue: it must be dry and set.
+pub fn glue_meets_spec(lot: &Lot) -> Result<bool, ProvisionError> {
+    Ok(gelatin::grade(&gelatin::quality(lot)?)? != Grade::Unsaleable)
+}
+
+/// The inspection of dried starch.
+pub fn starch_meets_spec(lot: &Lot) -> Result<bool, ProvisionError> {
+    starch::passes(&starch::quality(lot)?)
+}
+
+/// The inspection of preserved food: salt and acid together still hold off spoilage. The
+/// warehouse's lot is the two kept side by side, so their shares of what is needed add up
+/// [simplification].
+pub fn food_meets_spec(lot: &Lot) -> Result<bool, ProvisionError> {
+    let s = settings()?;
+    let m = Mix::of(lot)?;
+    let held = preserve::salt_in_water(&m)? / s.sourced.salt_keeps[0]
+        + preserve::acid_in_water(&m)? / s.sourced.acid_keeps;
+    Ok(held >= 1.0)
+}
+
+/// What a glue fetches against the best, by its jelly strength.
+pub fn glue_price_ratio(lot: &Lot) -> Result<f64, ProvisionError> {
+    let s = settings()?;
+    let [low, high] = s.sourced.jelly_grades_g;
+    let share = ((gelatin::quality(lot)?.jelly_g - low) / (high - low)).clamp(0.0, 1.0);
+    Ok(s.market.glue_low_ratio + (1.0 - s.market.glue_low_ratio) * share)
+}
+
+/// What preserved food fetches against salted meat, by its meat protein.
+pub fn food_price_ratio(lot: &Lot) -> Result<f64, ProvisionError> {
+    let s = settings()?;
+    let m = Mix::of(lot)?;
+    let total = m.total_kg()?;
+    if total <= 0.0 {
+        return Ok(s.market.roots_ratio);
+    }
+    let meat = (m.matrix_kg(MEAT_PROTEIN) / total / s.market.meat_protein_full).clamp(0.0, 1.0);
+    Ok(s.market.roots_ratio + (1.0 - s.market.roots_ratio) * meat)
+}

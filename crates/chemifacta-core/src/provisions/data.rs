@@ -27,6 +27,7 @@ pub struct Settings {
     pub cure: Cure,
     pub bench: BenchStock,
     pub instruments: Instruments,
+    pub market: Market,
     pub timing: Timing,
 }
 
@@ -39,6 +40,12 @@ macro_rules! table {
         }
     };
 }
+
+table!(Market {
+    glue_low_ratio: f64,
+    roots_ratio: f64,
+    meat_protein_full: f64,
+});
 
 table!(Sourced {
     gelatin_analysis: [f64; 4],
