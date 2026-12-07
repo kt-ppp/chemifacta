@@ -123,7 +123,9 @@ pub fn omniscient_demo_scenario_with_options(
             | Mineral::Galena
             | Mineral::Chalcopyrite
             | Mineral::Uraninite
-            | Mineral::Monazite => &[],
+            | Mineral::Monazite
+            | Mineral::Pyrolusite
+            | Mineral::Millerite => &[],
         };
         for &material in materials {
             terminals.push(Terminal {

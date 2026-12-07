@@ -25,6 +25,7 @@ pub mod glass;
 pub mod high_pressure;
 pub mod lead;
 pub mod lead_acid;
+pub mod leclanche;
 pub mod lime;
 pub mod pharma;
 pub mod photo;
@@ -143,6 +144,8 @@ pub struct Lab {
     copper_refining_mode: bool,
     /// ADV1b lead-acid accumulator (on the electrochemistry bench).
     lead_acid_mode: bool,
+    /// ADV1f: the Leclanche dry cell.
+    leclanche_mode: bool,
     /// ELEC4b aluminium cell (on the electrochemistry bench).
     aluminium_mode: bool,
     /// NUC1b.1 radiation bench (decay, detectors, counting).
@@ -255,6 +258,7 @@ impl Lab {
             chlor_alkali_mode: false,
             copper_refining_mode: false,
             lead_acid_mode: false,
+            leclanche_mode: false,
             aluminium_mode: false,
             nuclear_mode: false,
             photo_mode: false,
@@ -647,6 +651,13 @@ impl Lab {
             .manifest
             .models
             .iter()
+            .any(|x| x == leclanche::MODEL_TAG)
+        {
+            Self::new_leclanche(record.initial.clone(), record.seed)?
+        } else if record
+            .manifest
+            .models
+            .iter()
             .any(|x| x == aluminium::MODEL_TAG)
         {
             Self::new_aluminium(record.initial.clone(), record.seed)?
@@ -856,6 +867,13 @@ impl Lab {
             .any(|x| x == lead_acid::MODEL_TAG)
         {
             Self::new_lead_acid(record.initial.clone(), record.seed)?
+        } else if record
+            .manifest
+            .models
+            .iter()
+            .any(|x| x == leclanche::MODEL_TAG)
+        {
+            Self::new_leclanche(record.initial.clone(), record.seed)?
         } else if record
             .manifest
             .models
@@ -2509,6 +2527,44 @@ impl Lab {
             }
             Operation::AssayAccumulatorAcid { lot, sample_kg } => {
                 self.assay_accumulator_acid_op(b, lot, *sample_kg, r, rng)?
+            }
+            Operation::PrepareDryCellElectrolyte { parts, into } => {
+                self.prepare_dry_cell_electrolyte_op(b, parts, into, r, rng)?
+            }
+            Operation::AssembleDryCell {
+                id,
+                zinc,
+                ore,
+                carbon,
+                electrolyte,
+            } => self.assemble_dry_cell_op(
+                b,
+                id,
+                (&zinc.0, zinc.1),
+                (&ore.0, ore.1),
+                (&carbon.0, carbon.1),
+                (&electrolyte.0, electrolyte.1),
+                r,
+                rng,
+            )?,
+            Operation::RunDryCell {
+                cell,
+                load_ohm,
+                duration_s,
+                temperature_k,
+                cutoff_v,
+            } => self.run_dry_cell_op(
+                b,
+                cell,
+                *load_ohm,
+                *duration_s,
+                *temperature_k,
+                *cutoff_v,
+                r,
+                rng,
+            )?,
+            Operation::AssayManganeseOre { lot, sample_kg } => {
+                self.assay_manganese_ore_op(b, lot, *sample_kg, r, rng)?
             }
             Operation::InstallNuclearDetector { instrument } => {
                 self.install_nuclear_detector_op(b, instrument)?

@@ -2,7 +2,7 @@
 
 2026-12-07 / Worker（Claude Code）。ブランチ `pet1a-petroleum`（`main` の b72b64a「ADV1f 方針」を取り込み済み）。方針：[adv1-advanced-materials.md](../design/adv1-advanced-materials.md) 末尾「ADV1f」。調査：[ADV1.md](ADV1.md)。先例：[MET3a-2.md](MET3a-2.md)（方鉛鉱）、[NUC1d.md](NUC1d.md)、[ADV1b.md](ADV1b.md)（鉛蓄電池）、[ADV1c.md](ADV1c.md)（写真）。
 
-**この文書の状態：出典の調査と案だけ。コードはまだ書いていない。画面の文言は作らない。**
+**この文書の状態：Q1〜Q7 と段階はすべて A に決定（コーディネーター、2026-12-07）。ADV1f-1（鉱床 2 つ、台帳、ルクランシェ電池の中核・実験台・研究ノート）を実装済み（§5）。f-2〜f-4 は未着手。画面の文言は作っていない。**
 
 区分：**[史料]**・**[評価データ]**・**[現代値]**・**[推算]**・**[暫定]**・**[簡略化]**・**[未確認]**。
 
@@ -129,3 +129,78 @@
   4. **ADV1f-4**：亜酸化銅
   - 工場・市場・立地は、そのあとの段階にする。今回の担当は f-1 まで。
 - B：鉱床と 5 品の中核・実験台を 1 段階にまとめる。確認が 1 回で済むが、範囲が大きく、不具合の切り分けが難しい。
+
+## 5. ADV1f-1 の実装結果（2026-12-07）
+
+### 5.1 入れたもの
+
+| 層 | 内容 |
+|---|---|
+| 台帳 | `data/ledger/adv1f.toml`。MnO₂・Mn₂O₃ の ΔfH・ΔfG・S°（B2131 印刷 p.17 の頁画像）、NiS・ZnCl₂・ZnCl₂·2NH₃ と乾電池の材料の記録 |
+| 世界 | `Mineral::Pyrolusite`（地域 3 の 7 番目）、`Mineral::Millerite`（地域 6 の 5 番目）。値は §2.1 のとおり。鉱石は丸ごとの Lot（`material.manganese_ore`・`material.nickel_sulfide_ore`）。マンガンは露天、ニッケルは坑内 [暫定] |
+| 惑星 | 資源の種類 `manganese_ore`・`nickel_ore`。2 つを持たない古いスロットも認める |
+| 中核 | `chemifacta-core/src/electro/leclanche/`、設定 `data/elec/leclanche.toml` |
+| 実験台 | `Lab::new_leclanche`。液をつくる、電池を詰める、抵抗につなぐ・開路で休ませる、鉱石の分析（MnO₂ と Fe）。秤量・観察・分解は ELEC1b の操作 |
+| 研究ノート | 4 つの操作、測定量 2 つ（`ore_manganese_dioxide_fraction`・`ore_iron_fraction`） |
+
+### 5.2 電池の模型
+
+- 放電：Zn ＋ 2 MnO₂ ＋ 2 NH₄⁺ ＋ 2 Cl⁻ → Mn₂O₃ ＋ H₂O ＋ ZnCl₂·2NH₃(s)。ΔH ＝ −297.3 kJ/mol Zn。ZnCl₂·2NH₃ の ΔfH −165.7 kcal/mol は NBS Circular 500 印刷 p.184（頁画像）。
+- 電圧：B2131 の E° 1.744 V から、のりの pH と Zn²⁺ の濃度で下げる（Q4 A）。表面の還元の度合い、2 つの電極の過電圧、のりと合剤の抵抗を引く。
+- 回復：還元した酸化物は粒の表面にたまり、休むと内側へ広がる。
+- 局部作用：Zn ＋ 2 NH₄⁺ ＋ 2 Cl⁻ → ZnCl₂·2NH₃ ＋ H₂。鉱石の鉄で速くなる [暫定]。水素は部屋へ出る。
+- 熱：温度は指定の値に保ち、熱 ＝ −ΔH − 電気の仕事。
+- 範囲の外は断る：273〜318 K、塩化アンモニウム 0.5〜7.5 mol/kg、塩化亜鉛 3 mol/kg 以下、負荷 0.01〜10 000 Ω。
+
+### 5.3 合わせ込みの有無（大事）
+
+- **電圧と電流は合わせ込んでいない。**
+- **表面の割合 0.1 と回復の時定数 1 日の 2 つだけは、Circular 79 表 11（定電流の放電時間）に近くなるように選んだ**（独立の出典がない。走査は割合 0.05〜0.3、時定数 10 時間〜2 日）。表 11 との一致は検証にならない。
+- 最初の値（0.05・2 時間）では、重い負荷でも軽い負荷でも容量が同じになり、史料の傾向が出なかった。
+
+### 5.4 史料との比較（No.6 大：鉱石 400 g、炭素 80 g、水 200 g、塩化アンモニウム 50 g、塩化亜鉛 20 g）
+
+| 条件 | この模型 | Circular 79 |
+|---|---|---|
+| 開路電圧 | 約 1.45 V | 約 1.5 V |
+| 短絡電流（0.01 Ω） | 50 A | 平均 30 A |
+| 5 Ω、0.75 V まで | 107 h | 85 h |
+| 2 Ω、1.2 V まで | 6.4 h | 2.2 h |
+| 8 Ω、1.2 V まで | 70 h | 44 h |
+| 64 Ω、1.2 V まで | 1097 h | 1056 h |
+| 2 Ω、0.5 V まで | 23 h | 60 h |
+| 4 Ω、0.5 V まで | 91 h | 94 h |
+| 8 Ω、0.5 V まで | 158 h | 260 h |
+| 16 Ω、0.5 V まで | 295 h | 700 h |
+
+抵抗の例も同じ文書の値なので、独立の検証ではない。桁は合うが、最大で 3 倍ほどずれる。
+
+### 5.5 限界
+
+- 固体の塩化アンモニウムの予備を持たないので、軽い負荷の容量は液の塩で頭打ち（約 24 Ah）。8 Ω・16 Ω の長い放電が短くなる主な理由。
+- 銅・ニッケル・コバルトの不純物は、この段階の鉱石に入らないので扱わない。
+- のりの pH・導電率、合剤の抵抗、局部作用の速さは [暫定]。
+- 掘った鉱石を実験台へ持ち込む操作はまだない（中核では掘った鉱石の Lot で電池を組めることを試験で確認）。
+
+### 5.6 確認
+
+- 試験：core の `adv1f_leclanche`（保存：元素・質量・電荷・エネルギー、範囲外、決定論）、lab・research の `adv1f_leclanche`、planet の `adv1f_deposits`。触ったクレートの試験、clippy、fmt、`check-ui-text.py`、`check-ledger.py`。
+- **Godot**：アダプタの単体試験（175 件成功、4 件は除外指定）、スイート `w2`（88 件）と `met3s`（109 件）が成功。ほかのスイートは流していない（全体の確認はコーディネーター）。
+- **古いセーブ**：基点 2ceb0cb の一時の作業ツリー（`/dev/shm`、確認後に削除）で、地域 3 に鉛の工場、地域 6 に拠点を持つセーブを書き、今の版で読んで保存し直し、25 日進めた。**どちらも台帳の内容ハッシュを置き換えるとバイト一致**。
+- **古い実験記録**：基点で書いた鉛蓄電池と電気化学の実験台の記録は、今の版の再実行と**完全にバイト一致**。
+- **鉱床の生成**：5 つの種 × 6 地域で基点と比べ、違いは地域 3・6 の末尾の追加だけ。w4 の固定値は地域 3・6 とスロットの一覧の 8 か所を作り直した。
+
+### 5.7 文言の鍵（コーディネーターが書くもの）
+
+| 鍵 | 今の状態 |
+|---|---|
+| `RUST_WORLD_MINERAL_PYROLUSITE` | `TODO(ADV1f) pyrolusite（MnO₂）`（`game/text/ja.csv`） |
+| `RUST_WORLD_MINERAL_MILLERITE` | `TODO(ADV1f) millerite（NiS）`（同） |
+| `planet.resource.manganese_ore`・`planet.resource.nickel_ore` | 未登録。地域の報告に符号のまま出る（`game/scripts/planet.gd` の `RESOURCES`）。既存の `lead_ore`・`uranium_ore`・`thorium_ore` も同じく未登録 |
+| `saved::DRY_CELL_DISCHARGE`・`DRY_CELL_REST`・`DRY_CELL_ORE_ASSAY` | `TODO(ADV1f-screens) …`（`chemifacta-research/src/saved.rs`） |
+
+画面を作るときに必要になる符号（まだ文はない）：
+
+- 見た目 `DryCellLook`：`ColorlessLiquid`・`WhiteCrystals`・`BlackOre`・`BlackPowder`・`BlackMix`・`CrystallinePaste`・`ClearPaste`
+- 停止 `DryCellStop`：`Exhausted`・`ElectrolyteSpent`・`ZincConsumed`・`VoltageLimit`
+- 断る理由：`chemifacta-core/src/electro/leclanche/` の `Error::Input`・`Error::Range` の英語の符号（鉛蓄電池の実験台と同じ形）

@@ -297,6 +297,8 @@ pub fn lot_supported(mineral: Mineral) -> bool {
             | Mineral::Chalcopyrite
             | Mineral::Uraninite
             | Mineral::Monazite
+            | Mineral::Pyrolusite
+            | Mineral::Millerite
     )
 }
 /// The dug ore as a composition-preserving lot. Coal takes the deposit's
@@ -346,6 +348,9 @@ pub fn ore_lot(
         // their series are added below at secular equilibrium (no deposit age).
         Mineral::Uraninite => "material.uraninite_ore",
         Mineral::Monazite => "material.monazite_sand",
+        // ADV1f: the manganese and nickel ores as dug (no dressing yet).
+        Mineral::Pyrolusite => "material.manganese_ore",
+        Mineral::Millerite => "material.nickel_sulfide_ore",
         _ => return Err(error("no composition-preserving lot for this mineral")),
     };
     let mut components = Vec::new();
@@ -372,7 +377,7 @@ pub fn ore_lot(
 /// MET3a-2.1: the substances an ore sample's analysis can report (those the
 /// ore lots carry), in a fixed order. MET2b-2 added the chalcopyrite, after
 /// the eight older ones (the order of an analysis of an older ore is kept).
-const ANALYSED_SUBSTANCES: [chemifacta_world::Substance; 14] = [
+const ANALYSED_SUBSTANCES: [chemifacta_world::Substance; 16] = [
     chemifacta_world::Substance::Fe2O3,
     chemifacta_world::Substance::SiO2,
     chemifacta_world::Substance::Kaolinite,
@@ -388,6 +393,9 @@ const ANALYSED_SUBSTANCES: [chemifacta_world::Substance; 14] = [
     chemifacta_world::Substance::LaPO4,
     chemifacta_world::Substance::NdPO4,
     chemifacta_world::Substance::ThSiO4,
+    // ADV1f, after the fourteen older ones.
+    chemifacta_world::Substance::Pyrolusite,
+    chemifacta_world::Substance::Millerite,
 ];
 /// MET3a-2.1: the composition of a deposit's ore *as analysed*: one kg of the
 /// ore as the surveys' sample analyses report it (each substance's grade, ppm
@@ -508,6 +516,21 @@ fn ore_component(
         chemifacta_world::Substance::ThSiO4 => {
             nuc1d_component("substance.thorite", "ThSiO4", g, elements)?
         }
+        // ADV1f: pyrolusite (MnO2) and millerite (NiS), ledger substances.
+        chemifacta_world::Substance::Pyrolusite => Component::Chemical {
+            record: "substance.pyrolusite".into(),
+            formula: "MnO2".into(),
+            phase: "s".into(),
+            mol: g / chemifacta_core::metallurgy::lot::species_molar_mass_formula("MnO2", elements)
+                .map_err(error)?,
+        },
+        chemifacta_world::Substance::Millerite => Component::Chemical {
+            record: "substance.millerite".into(),
+            formula: "NiS".into(),
+            phase: "s".into(),
+            mol: g / chemifacta_core::metallurgy::lot::species_molar_mass_formula("NiS", elements)
+                .map_err(error)?,
+        },
         chemifacta_world::Substance::FeS2 => Component::Chemical {
             record: "species.legacy_071".into(),
             formula: "FeS2".into(),
@@ -660,6 +683,8 @@ pub fn lots_only(mineral: Mineral) -> bool {
             | Mineral::Chalcopyrite
             | Mineral::Uraninite
             | Mineral::Monazite
+            | Mineral::Pyrolusite
+            | Mineral::Millerite
     )
 }
 /// The feed material (and freight cargo) of a mineral's principal
@@ -680,9 +705,13 @@ pub fn mining_method(mineral: Mineral) -> Option<MiningMethod> {
     match mineral {
         // NUC1e: the uraninite vein lies about 30 m down (NUC1d), worked underground
         // [provisional].
-        Mineral::Coal | Mineral::Pyrite | Mineral::NativeSulfur | Mineral::Uraninite => {
-            Some(MiningMethod::Underground)
-        }
+        // ADV1f: the nickel ore lies about 40 m down, worked underground
+        // [provisional].
+        Mineral::Coal
+        | Mineral::Pyrite
+        | Mineral::NativeSulfur
+        | Mineral::Uraninite
+        | Mineral::Millerite => Some(MiningMethod::Underground),
         // MET1d-2: the shallow (5 m) hematite ironstone is quarried
         // [provisional].
         // CER1d: the channel sand lies at the surface (depth 0) and is dug
@@ -701,7 +730,9 @@ pub fn mining_method(mineral: Mineral) -> Option<MiningMethod> {
         // the volcanic rocks, quarried [provisional].
         | Mineral::Chalcopyrite
         // NUC1e: the monazite of the shore's heavy sand is dug open [provisional].
-        | Mineral::Monazite => Some(MiningMethod::Open),
+        | Mineral::Monazite
+        // ADV1f: the manganese beds lie at 8 m, quarried [provisional].
+        | Mineral::Pyrolusite => Some(MiningMethod::Open),
         _ => None,
     }
 }

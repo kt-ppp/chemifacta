@@ -203,6 +203,18 @@ fn deposits_and_waters_have_the_documented_compositions() {
                         );
                         assert!(d.stock.amount(Substance::SilverSulfide).0 > 0);
                     }
+                    // ADV1f: nickel sulfide of the arid plateau, 3-8 % of
+                    // the ore, with 20 % pyrite.
+                    Mineral::Millerite => {
+                        assert!((30_000..=80_000).contains(&grade));
+                        assert!(
+                            d.stock
+                                .fraction_ppm(Substance::FeS2)
+                                .unwrap()
+                                .abs_diff(200_000)
+                                <= 1
+                        );
+                    }
                     other => panic!("unexpected {other:?}"),
                 }
             }

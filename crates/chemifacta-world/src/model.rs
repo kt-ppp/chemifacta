@@ -349,6 +349,13 @@ pub enum Mineral {
     /// Monazite heavy sand of the coast, a phosphate of the light rare earths
     /// with thorium as huttonite (NUC1d).
     Monazite,
+    /// Pyrolusite (MnO2) bedded in the sandstone of the coal-and-iron hills,
+    /// with a little hematite (ADV1f; docs/process/ADV1f.md).
+    Pyrolusite,
+    /// Nickel sulfide ore (millerite NiS with pyrite) in the volcanic rocks of
+    /// the arid plateau (ADV1f; a simplification of a pentlandite-pyrrhotite
+    /// ore).
+    Millerite,
 }
 
 impl Mineral {
@@ -368,6 +375,8 @@ impl Mineral {
             Self::Chalcopyrite => Substance::Chalcopyrite,
             Self::Uraninite => Substance::Uraninite,
             Self::Monazite => Substance::CePO4,
+            Self::Pyrolusite => Substance::Pyrolusite,
+            Self::Millerite => Substance::Millerite,
         }
     }
     /// Host lithology checked on generation and load (fictional geology rule).
@@ -375,10 +384,12 @@ impl Mineral {
         match self {
             Self::Limestone | Self::Galena | Self::Uraninite => Geology::CarbonateHills,
             Self::Coal | Self::Pyrite => Geology::CoalBearingSediments,
-            Self::NativeSulfur | Self::Pumice | Self::Atacamite | Self::Chalcopyrite => {
-                Geology::Volcanic
-            }
-            Self::Hematite => Geology::Sandstone,
+            Self::NativeSulfur
+            | Self::Pumice
+            | Self::Atacamite
+            | Self::Chalcopyrite
+            | Self::Millerite => Geology::Volcanic,
+            Self::Hematite | Self::Pyrolusite => Geology::Sandstone,
             Self::Clay | Self::RiverSand | Self::Nitratine | Self::Monazite => Geology::Alluvium,
             Self::Borax => Geology::Evaporite,
         }

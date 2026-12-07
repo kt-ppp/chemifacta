@@ -224,6 +224,11 @@ pub const ACCUMULATOR_CHARGE: &str = "TODO(ADV1b-screens) accumulator charge";
 pub const ACCUMULATOR_DISCHARGE: &str = "TODO(ADV1b-screens) accumulator discharge";
 pub const ACCUMULATOR_ACID_ASSAY: &str = "TODO(ADV1b-screens) accumulator acid assay";
 pub const ACCUMULATOR_HYDROMETER: &str = "TODO(ADV1b-screens) accumulator hydrometer reading";
+/// ADV1f: the methods of the dry-cell bench's records. TODO(ADV1f-screens): placeholders; the
+/// coordinator words them with the screen.
+pub const DRY_CELL_DISCHARGE: &str = "TODO(ADV1f-screens) dry cell discharge";
+pub const DRY_CELL_REST: &str = "TODO(ADV1f-screens) dry cell on open circuit";
+pub const DRY_CELL_ORE_ASSAY: &str = "TODO(ADV1f-screens) manganese ore assay";
 
 /// ELEC4b: the methods of the aluminium bench's records. TODO(ELEC4-2): placeholders; the stored
 /// originals are written with the screens' text.

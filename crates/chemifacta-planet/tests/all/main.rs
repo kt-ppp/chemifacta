@@ -2,6 +2,7 @@ mod acid2d1_fertmarket;
 mod acid2d2_ammsulfate;
 mod acid2e_explosives;
 mod adv1e_site;
+mod adv1f_deposits;
 mod bal3;
 mod bug1_water;
 mod cer1d_glassworks;

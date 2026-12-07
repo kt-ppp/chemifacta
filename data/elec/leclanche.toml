@@ -1,0 +1,112 @@
+# ADV1f-1: the Leclanche cell (1866; dry cells from the 1880s): zinc, sal ammoniac and zinc chloride,
+# manganese dioxide with carbon. Provisional settings; the values read from a source say so and name it.
+# Only the two settings of the slow spread of the reduced oxide are set from historical figures (marked
+# below); the voltage and the currents are not fitted (docs/process/ADV1f.md).
+schema_version = 1
+classification = "provisional"
+
+[validity]
+# Ordinary room and warm-room temperatures [provisional].
+minimum_k = 273.15
+maximum_k = 318.15
+# Sal ammoniac the liquid may hold when a cell is made, mol per kg water. The upper end is near
+# saturation at room temperature [provisional]; solid sal ammoniac in the mix is not modelled.
+minimum_ammonium_molality = 0.5
+maximum_ammonium_molality = 7.5
+maximum_zinc_molality = 3.0
+# A run stops when the ammonium of the paste falls to this [provisional].
+spent_ammonium_molality = 0.2
+# Water the mix and the lining need, kg per kg of dry mix [provisional].
+minimum_water_per_dry_mix = 0.1
+# External resistance of a load, ohm. 0.01 is the resistance of the ammeter and its leads in the
+# short-circuit test: Bureau of Standards Circular 79, 2nd ed. (1923), Part on testing.
+minimum_load_ohm = 0.01
+maximum_load_ohm = 10000.0
+# One run or rest, s (about a year).
+max_run_s = 3.2e7
+max_substep_s = 600.0
+max_steps = 40000
+
+[chemistry]
+# Zn + 2 MnO2 + 2 NH4+ + 2 Cl- -> Mn2O3 + H2O + ZnCl2.2NH3(s).
+# Heat of formation of crystalline ZnCl2.2NH3: -165.7 kcal/mol, NBS Circular 500 (1952), table 31-8,
+# printed p.184, read from the page image; 1 cal = 4.184 J.
+diammine_formation_enthalpy_j_per_mol = -693289.0
+# The voltage is taken from 2 MnO2 + Zn + 2 H+ -> Mn2O3 + Zn2+ + H2O (USGS Bulletin 2131) at the pH of
+# the paste and the molality of its zinc. The pH of a fresh paste at the reference sal ammoniac is
+# provisional, and moves as the square root of the ammonium (hydrolysis of an ammonium salt)
+# [simplification]. The zinc of a liquid without zinc chloride is taken at the floor.
+paste_ph = 5.0
+paste_ph_reference_ammonium_molality = 4.0
+zinc_activity_floor = 0.01
+
+[electrodes]
+# The cell is of the common "No. 6" size (about 6.4 cm across, 15 cm high; Circular 79, table 3):
+# the surface of the zinc can that faces the mix, m2, and the depth of the mix to the carbon rod, m.
+zinc_area_m2 = 0.03
+mix_thickness_m = 0.015
+lining_thickness_m = 0.003
+# Share of the manganese dioxide a discharge can reach [provisional].
+usable_manganese_share = 0.8
+# The reduced oxide builds up at the surface of the grains while current flows and spreads inward at
+# rest (the recovery of a rested cell). The surface holds this share of the usable oxide and evens out
+# with this time constant. CALIBRATED, no independent source: chosen from a coarse scan (shares 0.05 to
+# 0.3; 10 h to 2 days) so that the hours at a fixed current to 0.6 V come near Bureau of Standards
+# Circular 79, table 11 (No. 6 cells at 25 C: 220 h at 0.1 A, 24 h at 0.5 A, 9 h at 1 A).
+surface_share = 0.1
+recovery_time_s = 86400.0
+# Fall of the open-circuit voltage from a fresh grain surface to a wholly reduced one, V
+# [provisional; the solid solution MnO2-MnOOH has no public free energy].
+reduced_surface_drop_v = 0.35
+# Extra fall as the surface runs out, V per e-fold of oxide left, and the share at which a run stops.
+exhaustion_scale_v = 0.05
+exhaustion_limit = 0.995
+# Exchange current densities per square metre of the can [provisional].
+zinc_exchange_current_a_per_m2 = 100.0
+manganese_exchange_current_a_per_m2 = 20.0
+minimum_area_share = 0.05
+# Resistivity of the mix at the reference share of carbon, ohm m. Manganese dioxide is nearly a
+# non-conductor (Circular 79, p.10), so the mix conducts through the carbon: above a threshold share,
+# with a power law [provisional].
+mix_resistivity_ohm_m = 0.02
+carbon_reference_share = 0.15
+carbon_threshold_share = 0.03
+carbon_exponent = 1.5
+# Conductivity of the paste at the reference sal ammoniac, S/m, taken proportional to its molality
+# [provisional].
+paste_conductivity_s_per_m = 25.0
+
+[local_action]
+# Zinc that dissolves without giving current: Zn + 2 NH4+ + 2 Cl- -> ZnCl2.2NH3 + H2. Rate per square
+# metre of zinc, raised by the iron the ore brings (Circular 79, pp.9-11: local action; iron to 1-3 per
+# cent is tolerated). All provisional.
+base_mol_per_m2_s = 6.0e-8
+iron_factor_per_mass_fraction = 70.0
+activation_j_per_mol = 40000.0
+
+[bench]
+water_kg = 5.0
+sal_ammoniac_kg = 1.0
+zinc_chloride_kg = 0.5
+zinc_kg = 2.0
+carbon_kg = 1.0
+# Two ores: a picked one near the dry-cell grade and a ferruginous one [provisional]; the rest is quartz.
+ore_kg = 3.0
+ore_manganese_dioxide = 0.80
+ore_ferric_oxide = 0.02
+ferruginous_ore_kg = 3.0
+ferruginous_manganese_dioxide = 0.65
+ferruginous_ferric_oxide = 0.08
+
+[assay]
+# Manganese dioxide by the oxygen it gives up, iron by titration [provisional resolutions].
+resolution = 0.001
+half_width = 0.005
+minimum_sample_kg = 0.001
+maximum_sample_kg = 0.05
+
+[timing]
+prepare_liquor_s = 900.0
+assemble_s = 1800.0
+run_setup_s = 60.0
+assay_s = 5400.0
