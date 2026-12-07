@@ -428,6 +428,7 @@ pub fn operation_facts(op: &P) -> OperationFacts {
         | P::AssayRefiningSolid { lot, .. }
         | P::AssayAccumulatorAcid { lot, .. }
         | P::AssayManganeseOre { lot, .. }
+        | P::AssayNickelSample { lot, .. }
         | P::AssaySmelterBath { lot, .. }
         | P::AssayBayerSolid { lot, .. }
         | P::AssayBayerLiquor { lot, .. }
@@ -647,6 +648,67 @@ pub fn operation_facts(op: &P) -> OperationFacts {
             .reagents([&zinc.0, &carbon.0, &electrolyte.0])
             .products([cell]),
         P::RunDryCell { cell, .. } => f(Making).samples([cell]).products([cell]),
+        // --- nickel ----------------------------------------------------------
+        P::RoastNickelOre { lot, into, .. } | P::DeadRoastNickelMatte { lot, into, .. } => {
+            f(Making).samples([lot]).products([into])
+        }
+        P::SmeltNickelMatte {
+            calcine,
+            fluxes,
+            matte_out,
+            slag_out,
+            ..
+        } => f(Making)
+            .samples([&calcine.0])
+            .reagents(fluxes.iter().map(|(id, _)| id))
+            .products([matte_out, slag_out]),
+        P::RefineNickelMatte {
+            matte,
+            fluxes,
+            into,
+            slag_out,
+        } => f(Making)
+            .samples([&matte.0])
+            .reagents(fluxes.iter().map(|(id, _)| id))
+            .products([into, slag_out]),
+        P::ReduceNickelOxide {
+            oxide,
+            charcoal,
+            into,
+            ..
+        } => f(Making)
+            .samples([&oxide.0])
+            .reagents([&charcoal.0])
+            .products([into]),
+        P::DissolveNickelOxide {
+            oxide,
+            acid,
+            into,
+            residue_out,
+        } => f(Making)
+            .samples([&oxide.0])
+            .reagents([&acid.0])
+            .products([into, residue_out]),
+        P::PrecipitateNickelHydroxide {
+            liquor,
+            soda,
+            into,
+            filtrate_out,
+        } => f(Making)
+            .samples([&liquor.0])
+            .reagents([&soda.0])
+            .products([into, filtrate_out]),
+        P::AssembleNickelIronCell {
+            cell,
+            hydroxide,
+            conductor,
+            iron,
+            electrolyte,
+        } => f(Making)
+            .samples([&hydroxide.0])
+            .reagents([&conductor.0, &iron.0, &electrolyte.0])
+            .products([cell]),
+        P::RunNickelIronCell { cell, .. } => f(Making).samples([cell]).products([cell]),
         // --- the aluminium cell ----------------------------------------------
         P::PrepareSmelterBath { parts, into } => f(Making)
             .samples(parts.iter().map(|(id, _)| id))

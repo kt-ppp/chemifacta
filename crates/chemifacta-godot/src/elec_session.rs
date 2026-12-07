@@ -454,6 +454,7 @@ fn cell_kind(slot: &ElectroCellSlot) -> &'static str {
         ElectroCellSlot::Photo(_) => "photo",
         // The ADV1f dry cell has no panel yet (its screens are later).
         ElectroCellSlot::DryCell(_) => "dry-cell",
+        ElectroCellSlot::NickelIron(_) => "nickel-iron",
     }
 }
 
@@ -1001,6 +1002,9 @@ fn slice_readings(slice: &[RecordedStep], lab: &Lab) -> Value {
                             ElectroObservation::DryCell(c) => json!({"dry_cell": c}),
                             ElectroObservation::DryCellLot(l) => json!({"dry_cell_lot": l}),
                             ElectroObservation::DryCellEvent(e) => json!({"dry_cell_event": e}),
+                            ElectroObservation::NickelIron(c) => json!({"nickel_iron": c}),
+                            ElectroObservation::NickelLot(l) => json!({"nickel_lot": l}),
+                            ElectroObservation::NickelEvent(e) => json!({"nickel_event": e}),
                         };
                         let material = lab.state().lots.get(target).map(|l| l.material.clone());
                         seen.push(json!({"key": key, "target": target, "material": material, "view": view}));

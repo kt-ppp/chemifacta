@@ -129,8 +129,8 @@ pub fn instrument_facts(id: &str) -> Option<InstrumentFacts> {
         aluminium, ammonia_recovery as ammonia, bayer, cellulose, chlor_alkali as salt, coal_gas,
         copper_fire as fire, copper_refining as copper, copper_wet as wet, fermentation as ferm,
         fertilizer, food, high_pressure as hp, lead_acid as accumulator, leclanche as dry_cell,
-        metallurgy, nitric, nuclear, organic, pharma, photo, preheater, resin, rubber, silicon,
-        soap, sulfuric_acid as acid,
+        metallurgy, nickel, nitric, nuclear, organic, pharma, photo, preheater, resin, rubber,
+        silicon, soap, sulfuric_acid as acid,
     };
     let mass = || physical("mass", T::Balance);
     let temperature = || physical("temperature", T::Thermometer);
@@ -356,6 +356,10 @@ pub fn instrument_facts(id: &str) -> Option<InstrumentFacts> {
             named("ore_manganese_dioxide_fraction", T::ConcentrationMeter, &[])
         }
         dry_cell::IRON_ASSAY => named("ore_iron_fraction", T::ConcentrationMeter, &[]),
+        // ADV1f-2: the analyses of a nickel sample [simplification: no blank tests yet].
+        nickel::NICKEL_ASSAY => named("sample_nickel_fraction", T::ConcentrationMeter, &[]),
+        nickel::IRON_ASSAY => named("sample_iron_fraction", T::ConcentrationMeter, &[]),
+        nickel::SULFUR_ASSAY => named("sample_sulfur_fraction", T::ConcentrationMeter, &[]),
         // ELEC4b: the aluminium bench's two bath analyses are read as calibrated concentration
         // instruments [simplification: no blank tests yet].
         aluminium::ASSAY_ALUMINA => {
