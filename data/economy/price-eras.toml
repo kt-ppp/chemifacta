@@ -1928,6 +1928,25 @@ reason = 'ECON3c: no base-era datum; the works input stays at its own source unt
 note = ''
 
 [[prices]]
+id = 'merchant_fluorspar'
+ware = 'fluorspar (ELEC4-5 merchant)'
+file = 'fermentation-works.toml'
+key = 'ferm2_merchant.fluorspar'
+value = 0.3
+previous = 0.986
+unit = 'silver/kg'
+year = 1900
+country = 'US'
+currency = 'dollars'
+class = 'derived'
+tier = 3
+method = 'wage_parity'
+applied = true
+target = 0.3
+wage_dollars = 2.0
+note = 'ELEC4-5: fluorspar 6 dollars a tonne, the value at the mine of 1900 (USGS Data Series 140, a mine-run average, not the acid grade); 0.99 silver/kg at the gold parity.'
+
+[[prices]]
 id = 'merchant_carbon_anode'
 ware = 'carbon anode (ELEC4-3 merchant)'
 file = 'fermentation-works.toml'

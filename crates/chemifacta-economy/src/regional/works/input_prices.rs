@@ -79,6 +79,11 @@ impl WorksInputPrices {
     /// A FERM2 or ADV1e merchant's chemical (the oil of vitriol is the resin
     /// works' price, as in `FermWorksSettings::ferm2_price`).
     pub fn ferm2_price(&self, code: &str) -> Result<f64> {
+        if code == "soda_ash" {
+            return Ok(ResinWorksSettings::bundled()?
+                .merchant
+                .soda_ash_silver_per_kg);
+        }
         if code == "sulfuric_acid" {
             return Ok(ResinWorksSettings::bundled()?
                 .merchant

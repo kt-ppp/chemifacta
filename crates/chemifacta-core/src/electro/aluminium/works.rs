@@ -313,10 +313,20 @@ pub fn run_potline_with(
     own: OwnGoods,
     e: &ElementTable,
 ) -> Result<PotlineBatch, Error> {
+    run_potline_from(&pot_day(e)?, metal_kg, own, e)
+}
+
+/// `run_potline_with` on a reference pot's day already solved (`pot_day` is a whole day of the
+/// cell, the same every time).
+pub fn run_potline_from(
+    day: &PotDay,
+    metal_kg: f64,
+    own: OwnGoods,
+    e: &ElementTable,
+) -> Result<PotlineBatch, Error> {
     if !(metal_kg.is_finite() && metal_kg > 0.0) {
         return Err(Error::Input("a potline's day makes some metal"));
     }
-    let day = pot_day(e)?;
     let pots = metal_kg / day.metal_kg;
     let mol = |s: Sp, kg: f64| -> Result<f64, Error> { Ok(kg / s.kg_per_mol(e)?) };
     // What the own lots bring.

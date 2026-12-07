@@ -17,6 +17,11 @@
 //! - ELEC4-4: the alumina works takes bauxite from the yards, the warehouse's
 //!   caustic soda first and the merchants' for the rest, and sends the washed
 //!   red mud to the land (docs/process/ELEC4-4.md).
+//! - ELEC4-5: the anode works takes the warehouse's coke and pitch only; the
+//!   fluoride works buys fluorspar and takes the region's own oil of vitriol,
+//!   soda ash and alumina before the merchants'; the potline takes the
+//!   warehouse's anodes, cryolite and aluminium fluoride first
+//!   (docs/process/ELEC4-5.md).
 //!
 //! The batches are the chemistry of `chemifacta_core::adv1_works`; the day's
 //! merchants' chemicals, the air's oxygen and the electrodes' carbon are what
@@ -24,13 +29,19 @@
 //! `resin_external_inputs`). The works share `FermState` and `FermRecord`
 //! with those of FERM2-3.
 
-use super::ferm::{AdvMake, AluminaSetting, FermLimit, FermWorksSettings, to_region};
+use super::ferm::{
+    AdvMake, AluminaSetting, AnodeSetting, FermLimit, FermWorksSettings, FluorideSetting, to_region,
+};
+use super::kilns::{SodaDraw, soda_lot};
 use super::power_house::{PowerPool, SupplyPart, terrain_cell};
 use super::resin::{Medium, molar_kg};
+use super::superphosphate::{AcidDraw, acid_lot_from_stock};
 use super::*;
 use chemifacta_core::adv1_works::{self as adv, AdvBatch, AdvError, ChlorosilaneMake, FurnaceMake};
+use chemifacta_core::anode::{self, works as anode_works};
 use chemifacta_core::bayer::{self, works as bayer_works};
 use chemifacta_core::electro::aluminium::works as alu;
+use chemifacta_core::fluoride::works as fluoride_works;
 use chemifacta_core::works_bridge::{Output, Waste};
 
 /// Heat below which no coal is drawn, J.
@@ -59,6 +70,10 @@ fn main_item(make: AdvMake) -> (Option<&'static str>, FermLimit) {
         AdvMake::Aluminium => (None, FermLimit::Power),
         // ELEC4-4: the bauxite comes from the yards.
         AdvMake::Alumina => (None, FermLimit::Bauxite),
+        AdvMake::AnodePetroleumCoke => (Some(PETROLEUM_COKE), FermLimit::PetroleumCoke),
+        AdvMake::AnodeOvenCoke => (Some(COKE), FermLimit::OvenCoke),
+        // The fluorspar is the merchants': never short.
+        AdvMake::Cryolite | AdvMake::AluminiumFluoride => (None, FermLimit::ReagentRoad),
     }
 }
 
@@ -80,8 +95,13 @@ fn chlorosilane_make(make: AdvMake) -> ChlorosilaneMake {
 fn run_batch(make: AdvMake, main: &Lot, second: Option<&Lot>) -> Result<Option<AdvBatch>> {
     let e = elements()?;
     let r = match make {
-        AdvMake::Aluminium | AdvMake::Alumina => {
-            return Err(error("the potline and the Bayer works have their own days"));
+        AdvMake::Aluminium
+        | AdvMake::Alumina
+        | AdvMake::AnodePetroleumCoke
+        | AdvMake::AnodeOvenCoke
+        | AdvMake::Cryolite
+        | AdvMake::AluminiumFluoride => {
+            return Err(error("this works has its own day"));
         }
         AdvMake::Accumulator => {
             adv::run_accumulator(main, second.ok_or_else(|| error("litharge"))?, e)
@@ -124,10 +144,29 @@ fn chlorine_lot(kg: f64) -> Result<Lot> {
     ))
 }
 
+/// The reference pot's day, solved once (the same every time).
+fn reference_pot() -> Result<&'static alu::PotDay> {
+    static DAY: std::sync::OnceLock<alu::PotDay> = std::sync::OnceLock::new();
+    if let Some(day) = DAY.get() {
+        return Ok(day);
+    }
+    let day = alu::pot_day(elements()?).map_err(error)?;
+    Ok(DAY.get_or_init(|| day))
+}
+
 /// ELEC4-3: the day of the potline that taps `kg` of aluminium, as a batch of the
-/// advanced-materials works.
-fn potline_batch(kg: f64) -> Result<AdvBatch> {
-    let b = alu::run_potline(kg, elements()?).map_err(error)?;
+/// advanced-materials works. ELEC4-5: `own` are the warehouse's anodes and fluorides.
+fn potline_batch(kg: f64, own: &[(&'static str, Lot)]) -> Result<AdvBatch> {
+    let lot = |item: &str| own.iter().find(|(i, _)| *i == item).map(|(_, l)| l);
+    let goods = alu::OwnGoods {
+        anode: lot(CARBON_ANODE),
+        cryolite: lot(CRYOLITE),
+        aluminium_fluoride: lot(ALUMINIUM_FLUORIDE),
+    };
+    let mut b = alu::run_potline_from(reference_pot()?, kg, goods, elements()?).map_err(error)?;
+    if !own.is_empty() {
+        b.merchants.retain(|m| m.1 > MERCHANT_TRACE_KG);
+    }
     Ok(AdvBatch {
         products: b.products,
         wastes: b.wastes,
@@ -186,11 +225,194 @@ fn bayer_batch(
     }))
 }
 
+/// ELEC4-5: the potline's goods of the warehouse, by item and merchants' code.
+const POT_GOODS: [(&str, &str); 3] = [
+    (CARBON_ANODE, alu::CARBON_ANODE_CODE),
+    (CRYOLITE, alu::CRYOLITE_CODE),
+    (ALUMINIUM_FLUORIDE, alu::ALUMINIUM_FLUORIDE_CODE),
+];
+
+/// ELEC4-5: the day of the anode works on `coke` with pitch like `pitch`: the batch and
+/// the pitch it kneads in, kg; `None` when the model refuses the feeds.
+fn anode_batch(
+    coke: &Lot,
+    pitch: &Lot,
+    setting: Option<AnodeSetting>,
+) -> Result<Option<(AdvBatch, f64)>> {
+    let setting = match setting {
+        Some(s) => s.model(),
+        None => anode_works::Setting::standard().map_err(error)?,
+    };
+    let day = match anode_works::run_day(coke, pitch, setting, elements()?) {
+        Ok(day) => day,
+        Err(anode::Error::Material | anode::Error::Input(_) | anode::Error::Range(_)) => {
+            return Ok(None);
+        }
+        Err(e) => return Err(error(e)),
+    };
+    Ok(Some((
+        AdvBatch {
+            products: vec![(CARBON_ANODE, day.anode)],
+            wastes: vec![Output {
+                port: anode_works::FLUE_PORT.into(),
+                to: Waste::Air,
+                lot: day.flue,
+            }],
+            merchants: Vec::new(),
+            kept_water_kg: 0.0,
+            cooling_water_kg: 0.0,
+            heat_j: day.fuel_j,
+            electric_j: 0.0,
+            vats: 1.0,
+        },
+        day.pitch_kg,
+    )))
+}
+
+/// ELEC4-5: the fluoride works' setting.
+fn fluoride_setting(
+    make: AdvMake,
+    setting: Option<FluorideSetting>,
+) -> Result<fluoride_works::Setting> {
+    let product = match make {
+        AdvMake::Cryolite => fluoride_works::Product::Cryolite,
+        _ => fluoride_works::Product::AluminiumFluoride,
+    };
+    let mut model = fluoride_works::Setting::standard(product).map_err(error)?;
+    if let Some(s) = setting {
+        model.tube_k = f64::from(s.tube_celsius) + 273.15;
+    }
+    Ok(model)
+}
+
+/// The region's chamber acid as the fluoride model names it.
+fn fluoride_acid_lot(stock: &Stock) -> Result<Lot> {
+    let mut lot = acid_lot_from_stock(stock)?;
+    for c in &mut lot.components {
+        if let Component::Chemical {
+            record, formula, ..
+        } = c
+        {
+            let name = match formula.as_str() {
+                "H2O" => "species.legacy_001",
+                _ => "species.legacy_047",
+            };
+            *record = name.into();
+        }
+    }
+    Ok(lot)
+}
+
+/// Kilograms of one chemical a lot holds.
+fn chemical_kg(lot: &Lot, wanted: &str) -> Result<f64> {
+    let mol: f64 = lot
+        .components
+        .iter()
+        .map(|c| match c {
+            Component::Chemical { formula, mol, .. } if formula == wanted => *mol,
+            _ => 0.0,
+        })
+        .sum();
+    Ok(mol * molar_kg(wanted)?)
+}
+
+/// ELEC4-5: what the region gave toward a day of the fluoride works.
+struct FluorideOwn<'a> {
+    acid: Option<&'a Lot>,
+    soda: Option<&'a Lot>,
+    alumina: Option<&'a Lot>,
+}
+
+/// ELEC4-5: the day of the fluoride works that decomposes `spar_kg` of fluorspar, the
+/// merchants making up what the region did not give.
+fn fluoride_batch(
+    spar_kg: f64,
+    setting: fluoride_works::Setting,
+    own: &FluorideOwn,
+) -> Result<AdvBatch> {
+    let e = elements()?;
+    let needs = fluoride_works::needs(spar_kg, setting, e).map_err(error)?;
+    let mut merchants = vec![(fluoride_works::FLUORSPAR_CODE, spar_kg)];
+    // The lot of one chemical: the region's, topped up with the merchants'.
+    let mut topped = |held: Option<&Lot>,
+                      formula: &str,
+                      need_kg: f64,
+                      code: &'static str,
+                      bought: fn(
+        f64,
+        &chemifacta_core::element::ElementTable,
+    )
+        -> std::result::Result<Lot, chemifacta_core::fluoride::Error>|
+     -> Result<Lot> {
+        let have = match held {
+            Some(lot) => chemical_kg(lot, formula)?,
+            None => 0.0,
+        };
+        let rest = need_kg - have;
+        let mut lot = held.cloned();
+        if rest > need_kg * 1e-9 {
+            merchants.push((code, rest));
+            let more = bought(rest, e).map_err(error)?;
+            match &mut lot {
+                Some(l) => l.components.extend(more.components),
+                None => lot = Some(more),
+            }
+        }
+        lot.ok_or_else(|| error("fluoride works reagent"))
+    };
+    let acid = topped(
+        own.acid,
+        "H2SO4",
+        needs.sulfuric_acid_kg,
+        "sulfuric_acid",
+        fluoride_works::merchant_acid,
+    )?;
+    let alumina = topped(
+        own.alumina,
+        "Al2O3",
+        needs.alumina_kg,
+        alu::ALUMINA_CODE,
+        fluoride_works::merchant_alumina,
+    )?;
+    let soda = if needs.soda_kg > 0.0 {
+        Some(topped(
+            own.soda,
+            "Na2CO3",
+            needs.soda_kg,
+            "soda_ash",
+            fluoride_works::merchant_soda,
+        )?)
+    } else {
+        None
+    };
+    let day = fluoride_works::run_day(spar_kg, &acid, &alumina, soda.as_ref(), setting, e)
+        .map_err(error)?;
+    let item = if day.item == fluoride_works::CRYOLITE_ITEM {
+        CRYOLITE
+    } else {
+        ALUMINIUM_FLUORIDE
+    };
+    Ok(AdvBatch {
+        products: vec![(item, day.product)],
+        wastes: day.wastes,
+        merchants,
+        // The absorbers' and washing water leaves with the liquor and the vapour.
+        kept_water_kg: day.water_kg,
+        cooling_water_kg: 0.0,
+        heat_j: day.fuel_j,
+        electric_j: 0.0,
+        vats: 1.0,
+    })
+}
+
 /// What a day asks of the works.
 struct Need {
     feeds: Vec<(&'static str, ItemPlan)>,
     /// River sand drawn from the furnace yards, with its freight (silver).
     sand: Option<Draw>,
+    /// ELEC4-5: the region's oil of vitriol and soda ash (the fluoride works).
+    acid: Option<AcidDraw>,
+    soda: Option<SodaDraw>,
     heat_j: f64,
     electric_kwh: f64,
     water_kg: f64,
@@ -201,6 +423,8 @@ struct Plan {
     grams: u64,
     feeds: Vec<(&'static str, ItemPlan)>,
     sand: Option<Draw>,
+    acid: Option<AcidDraw>,
+    soda: Option<SodaDraw>,
     carbon_item: Option<&'static str>,
     coal_kg: f64,
     electric_kwh: f64,
@@ -243,6 +467,45 @@ impl RegionalIndustry {
         *need = (*need - plan.kg).max(0.0);
         merchants.retain(|m| m.1 > MERCHANT_TRACE_KG);
         Ok(vec![(ALUMINA, plan)])
+    }
+
+    /// ELEC4-5: the potline's anodes and fluorides from the warehouse, as far as they go:
+    /// the plans and their lots.
+    #[allow(clippy::type_complexity)]
+    fn own_pot_goods(
+        &self,
+        merchants: &[(&'static str, f64)],
+        road: &mut Haul,
+        region: &Region,
+        to: Position,
+    ) -> Result<(Vec<(&'static str, ItemPlan)>, Vec<(&'static str, Lot)>)> {
+        let (mut plans, mut lots) = (Vec::new(), Vec::new());
+        for (item, code) in POT_GOODS {
+            let Some((_, need)) = merchants.iter().find(|m| m.0 == code) else {
+                continue;
+            };
+            if self.works_item_kg(item)? <= MERCHANT_TRACE_KG {
+                continue;
+            }
+            let held = self
+                .works_store
+                .get(item)
+                .ok_or_else(|| error("potline goods"))?;
+            let share = alu::own_share(code, held, elements()?).map_err(error)?;
+            if share <= 0.0 {
+                continue;
+            }
+            let plan = self.plan_item(road, region, item, need / share, to)?;
+            if plan.kg <= MERCHANT_TRACE_KG {
+                continue;
+            }
+            let Some(lot) = self.dry_store_take(item, plan.kg)? else {
+                continue;
+            };
+            plans.push((item, plan));
+            lots.push((item, lot));
+        }
+        Ok((plans, lots))
     }
 
     /// ELEC4-4: the warehouse's caustic soda toward `need_kg` of NaOH (the solid
@@ -330,6 +593,19 @@ impl RegionalIndustry {
                     return Ok(Err(WorksReason::NoBauxite));
                 }
             }
+            AdvMake::AnodePetroleumCoke | AdvMake::AnodeOvenCoke => {
+                if make == AdvMake::AnodePetroleumCoke && !held(PETROLEUM_COKE)? {
+                    return Ok(Err(WorksReason::NoPetroleumCoke));
+                }
+                if make == AdvMake::AnodeOvenCoke && !held(COKE)? {
+                    return Ok(Err(WorksReason::NoCoke));
+                }
+                if !held(PITCH)? {
+                    return Ok(Err(WorksReason::NoPitch));
+                }
+            }
+            // The fluorspar and what the region lacks are the merchants'.
+            AdvMake::Cryolite | AdvMake::AluminiumFluoride => {}
             AdvMake::SiliconMetal | AdvMake::SiliconCarbide => {
                 if self.furnace_lots(SAND_MATERIAL).is_empty() {
                     return Ok(Err(WorksReason::NoSand));
@@ -377,10 +653,16 @@ impl RegionalIndustry {
         >,
     > {
         let e = elements()?;
-        if matches!(make, AdvMake::Aluminium | AdvMake::Alumina) {
-            return Err(error(
-                "the potline and the Bayer works have no feed previews",
-            ));
+        if !matches!(
+            make,
+            AdvMake::Accumulator
+                | AdvMake::PhotoPaper
+                | AdvMake::SiliconMetal
+                | AdvMake::SiliconCarbide
+                | AdvMake::ChlorosilaneHcl
+                | AdvMake::ChlorosilaneChlorine
+        ) {
+            return Err(error("this works has no feed previews"));
         }
         let (item, limit) = main_item(make);
         let mut feeds = Vec::new();
@@ -486,8 +768,13 @@ impl RegionalIndustry {
                 };
                 return Ok(Ok((main, Some(chlorine_lot(kg2)?), feeds, sand, None)));
             }
-            AdvMake::Aluminium | AdvMake::Alumina => {
-                return Err(error("the potline and the Bayer works have no second feed"));
+            AdvMake::Aluminium
+            | AdvMake::Alumina
+            | AdvMake::AnodePetroleumCoke
+            | AdvMake::AnodeOvenCoke
+            | AdvMake::Cryolite
+            | AdvMake::AluminiumFluoride => {
+                return Err(error("this works has no second feed"));
             }
         };
         let item2 = second_item.ok_or_else(|| error("second feed"))?;
@@ -524,12 +811,18 @@ impl RegionalIndustry {
             .ok_or_else(|| error("ADV1 works without its make"))?;
         let (_, limit) = main_item(make);
         if make == AdvMake::Aluminium {
-            let mut batch = potline_batch(kg)?;
-            let feeds = self.own_alumina(&mut batch.merchants, road, region, to)?;
+            let mut batch = potline_batch(kg, &[])?;
+            let (mut feeds, goods) = self.own_pot_goods(&batch.merchants, road, region, to)?;
+            if !goods.is_empty() {
+                batch = potline_batch(kg, &goods)?;
+            }
+            feeds.extend(self.own_alumina(&mut batch.merchants, road, region, to)?);
             return Ok(Ok((
                 Need {
                     feeds,
                     sand: None,
+                    acid: None,
+                    soda: None,
                     heat_j: batch.heat_j,
                     electric_kwh: batch.electric_j / 3.6e6,
                     water_kg: cooling,
@@ -557,9 +850,88 @@ impl RegionalIndustry {
                 Need {
                     feeds,
                     sand: Some(draw),
+                    acid: None,
+                    soda: None,
                     heat_j: batch.heat_j,
                     electric_kwh: 0.0,
                     water_kg: cooling + batch.cooling_water_kg + batch.kept_water_kg,
+                    merchants: batch.merchants,
+                },
+                None,
+            )));
+        }
+        if matches!(make, AdvMake::AnodePetroleumCoke | AdvMake::AnodeOvenCoke) {
+            let item = main_item(make).0.ok_or_else(|| error("anode coke"))?;
+            let Some((coke_plan, coke)) =
+                self.preview_feed(item, kg, road, to_region(region), to)?
+            else {
+                return Ok(Err(limit));
+            };
+            let Some(sample) = self.works_store.get(PITCH) else {
+                return Ok(Err(FermLimit::Pitch));
+            };
+            let Some((batch, pitch_kg)) = anode_batch(&coke, sample, state.anode)? else {
+                return Ok(Err(limit));
+            };
+            let Some((pitch_plan, _)) =
+                self.preview_feed(PITCH, pitch_kg, road, to_region(region), to)?
+            else {
+                return Ok(Err(FermLimit::Pitch));
+            };
+            return Ok(Ok((
+                Need {
+                    feeds: vec![(item, coke_plan), (PITCH, pitch_plan)],
+                    sand: None,
+                    acid: None,
+                    soda: None,
+                    heat_j: batch.heat_j,
+                    electric_kwh: 0.0,
+                    water_kg: cooling,
+                    merchants: Vec::new(),
+                },
+                None,
+            )));
+        }
+        if matches!(make, AdvMake::Cryolite | AdvMake::AluminiumFluoride) {
+            let setting = fluoride_setting(make, state.fluoride)?;
+            let needs = fluoride_works::needs(kg, setting, elements()?).map_err(error)?;
+            let acid = self.plan_acid_draw(needs.sulfuric_acid_kg, road, region, to)?;
+            let acid_lot = if acid.parts.is_empty() {
+                None
+            } else {
+                Some(fluoride_acid_lot(&self.dry_acid_draw(&acid)?)?)
+            };
+            let soda = if needs.soda_kg > 0.0 {
+                let (draw, _) =
+                    self.soda_draw_by_na2co3(needs.soda_kg, soda_lot, road, region, to)?;
+                Some(draw)
+            } else {
+                None
+            };
+            let mut feeds = Vec::new();
+            let mut alumina = None;
+            if self.works_item_kg(ALUMINA)? > MERCHANT_TRACE_KG {
+                let plan = self.plan_item(road, region, ALUMINA, needs.alumina_kg, to)?;
+                if plan.kg > MERCHANT_TRACE_KG {
+                    alumina = self.dry_store_take(ALUMINA, plan.kg)?;
+                    feeds.push((ALUMINA, plan));
+                }
+            }
+            let own = FluorideOwn {
+                acid: acid_lot.as_ref(),
+                soda: soda.as_ref().and_then(|d| d.lot.as_ref()),
+                alumina: alumina.as_ref(),
+            };
+            let batch = fluoride_batch(kg, setting, &own)?;
+            return Ok(Ok((
+                Need {
+                    feeds,
+                    sand: None,
+                    acid: Some(acid),
+                    soda,
+                    heat_j: batch.heat_j,
+                    electric_kwh: 0.0,
+                    water_kg: cooling + batch.kept_water_kg,
                     merchants: batch.merchants,
                 },
                 None,
@@ -577,6 +949,8 @@ impl RegionalIndustry {
             Need {
                 feeds,
                 sand,
+                acid: None,
+                soda: None,
                 heat_j: batch.heat_j,
                 electric_kwh: batch.electric_j / 3.6e6,
                 water_kg: cooling + batch.cooling_water_kg + batch.kept_water_kg,
@@ -604,6 +978,12 @@ impl RegionalIndustry {
         };
         let mut freight: f64 = need.feeds.iter().map(|(_, p)| p.freight).sum();
         if let Some(d) = &need.sand {
+            freight += d.freight(1.0);
+        }
+        if let Some(d) = &need.acid {
+            freight += d.freight;
+        }
+        if let Some(d) = &need.soda {
             freight += d.freight(1.0);
         }
         let reagent_silver = merchants_silver(&self.input_prices()?, &need.merchants)?;
@@ -679,6 +1059,8 @@ impl RegionalIndustry {
             grams,
             feeds: need.feeds,
             sand: need.sand,
+            acid: need.acid,
+            soda: need.soda,
             carbon_item,
             coal_kg,
             electric_kwh: need.electric_kwh,
@@ -755,17 +1137,32 @@ impl RegionalIndustry {
         // ELEC4: the chemicals the warehouse's stock gave toward the merchants' (pure kg).
         let mut own_kg: BTreeMap<String, f64> = BTreeMap::new();
         let (batch, feed_lots, feed_kg): (AdvBatch, Vec<Lot>, f64) = if make == AdvMake::Aluminium {
-            // Alumina from the warehouse or the merchants; cryolite, aluminium fluoride
-            // and carbon anodes are the merchants' (the balance below counts the
-            // elements the warehouse did not give as the works' external input).
-            let mut batch = potline_batch(plan.grams as f64 / 1000.0)?;
+            // Alumina, cryolite, aluminium fluoride and carbon anodes from the warehouse
+            // or the merchants (the balance below counts the elements the warehouse did
+            // not give as the works' external input).
+            let goods: Vec<(&'static str, Lot)> = lots
+                .iter()
+                .filter(|(item, _)| *item != ALUMINA)
+                .cloned()
+                .collect();
+            let mut batch = potline_batch(plan.grams as f64 / 1000.0, &goods)?;
+            for (item, code) in POT_GOODS {
+                if let Some((_, lot)) = lots.iter().find(|(i, _)| *i == item) {
+                    let share = alu::own_share(code, lot, elements()?).map_err(error)?;
+                    own_kg.insert(code.to_owned(), lot_kg(lot)? * share);
+                }
+            }
             let alumina_kg = batch
                 .merchants
                 .iter()
                 .find(|(code, _)| *code == alu::ALUMINA_CODE)
                 .map_or(0.0, |(_, kg)| *kg);
             let feed_lots: Vec<Lot> = lots.iter().map(|(_, l)| l.clone()).collect();
-            let own: f64 = feed_lots.iter().map(lot_kg).sum::<Result<f64>>()?;
+            let own: f64 = lots
+                .iter()
+                .filter(|(item, _)| *item == ALUMINA)
+                .map(|(_, l)| lot_kg(l))
+                .sum::<Result<f64>>()?;
             if own > 0.0 {
                 own_kg.insert(alu::ALUMINA_CODE.to_owned(), own);
                 for m in &mut batch.merchants {
@@ -776,6 +1173,57 @@ impl RegionalIndustry {
                 batch.merchants.retain(|m| m.1 > MERCHANT_TRACE_KG);
             }
             (batch, feed_lots, alumina_kg)
+        } else if matches!(make, AdvMake::AnodePetroleumCoke | AdvMake::AnodeOvenCoke) {
+            let [(_, coke), (_, pitch)] = lots.as_slice() else {
+                return Err(error("anode works feeds"));
+            };
+            let Some((batch, _)) = anode_batch(coke, pitch, state.anode)? else {
+                return Err(error("anode works: the feed the plan took is refused"));
+            };
+            let feed_kg = lot_kg(coke)?;
+            (batch, vec![coke.clone(), pitch.clone()], feed_kg)
+        } else if matches!(make, AdvMake::Cryolite | AdvMake::AluminiumFluoride) {
+            // The region's factories' acid and soda come into the works' account.
+            let acid = match &plan.acid {
+                Some(d) if !d.parts.is_empty() => {
+                    let lot = fluoride_acid_lot(&self.take_acid_draw(d)?)?;
+                    self.works_account.inputs.add_lot(&lot)?;
+                    Some(lot)
+                }
+                _ => None,
+            };
+            let soda = match &plan.soda {
+                Some(d) if !d.parts.is_empty() => {
+                    let lot = self
+                        .take_soda(d, 1.0)?
+                        .ok_or_else(|| error("fluoride works soda ash"))?;
+                    self.works_account.inputs.add_lot(&lot)?;
+                    Some(lot)
+                }
+                _ => None,
+            };
+            let alumina = lots.first().map(|(_, l)| l.clone());
+            for (code, formula, lot) in [
+                ("sulfuric_acid", "H2SO4", &acid),
+                ("soda_ash", "Na2CO3", &soda),
+                (alu::ALUMINA_CODE, "Al2O3", &alumina),
+            ] {
+                if let Some(lot) = lot {
+                    own_kg.insert(code.to_owned(), chemical_kg(lot, formula)?);
+                }
+            }
+            let spar_kg = plan.grams as f64 / 1000.0;
+            let batch = fluoride_batch(
+                spar_kg,
+                fluoride_setting(make, state.fluoride)?,
+                &FluorideOwn {
+                    acid: acid.as_ref(),
+                    soda: soda.as_ref(),
+                    alumina: alumina.as_ref(),
+                },
+            )?;
+            let feed_lots = [acid, soda, alumina].into_iter().flatten().collect();
+            (batch, feed_lots, spar_kg)
         } else if make == AdvMake::Alumina {
             let draw = plan
                 .sand
@@ -922,7 +1370,10 @@ impl RegionalIndustry {
             .collect();
         // The first warehouse lot is the main feed (`feed_kg`); the potline's
         // alumina is in `own_kg`.
-        if make != AdvMake::Aluminium {
+        if !matches!(
+            make,
+            AdvMake::Aluminium | AdvMake::Cryolite | AdvMake::AluminiumFluoride
+        ) {
             for (item, lot) in lots.iter().skip(usize::from(plan.sand.is_none())) {
                 used_kg.insert((*item).to_owned(), lot_kg(lot)?);
             }

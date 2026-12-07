@@ -2,7 +2,7 @@
 
 2026-12-08 / Worker（Claude Code）。ブランチ `pet1a-petroleum`（`main` の 014967b を取り込み済み）。方針：[elec1-electrochemistry.md の「ELEC4-5」](../design/elec1-electrochemistry.md)。前の段階：[ELEC4-1](ELEC4-1.md)、[ELEC4-3](ELEC4-3.md)、[ELEC4-4](ELEC4-4.md)。
 
-**状態：調査まで。§4 を質問した。答えを待つあいだ、推奨の案 A で中核から作る。**
+**状態：5a〜5c を実装した。画面はまだない（§8 の鍵）。答えは §5、結果は §7、検証は §9。**
 
 区分：**[史料]**・**[評価データ]**・**[推算]**・**[暫定]**・**[簡略化]**・**[未確認]**。
 
@@ -75,3 +75,79 @@ Al₂O₃ + 6HF(g) → 2AlF₃ + 3H₂O(g)：ΔG ≈ −431 + 0.393·T kJ。水�
 **分かっていること**：商人の氷晶石 2.95・AlF₃ 4.43・陽極 3.0 銀/kg に対し、台帳の商人の硫酸は 30.75、炭酸ソーダは 70.74 銀/kg（18 世紀の値）。**自家製の氷晶石は商人の品よりずっと高くなる見込み**（ELEC4-4 と同じ事情）。
 - **A［推奨］**：硫酸と炭酸ソーダは地域の工場の在庫を先に使い、足りない分を商人から買う。アルミナは倉庫の品を先に。骨材とピッチは倉庫の品だけ（なければ陽極工場は止まり、電解所は商人の陽極を買い続ける）。**値段は変えず**、費用の結果を報告する。
 - B：A の流れで、硫酸・炭酸ソーダの値段を時代に合わせて見直す。他の工場の結果が変わるので、経済の段階でまとめて行うほうがよい。
+
+## 5. 答え（2026-12-08）
+
+§4 の 1〜6 と §3 の段階は**すべて案 A**（コーディネーター。`elec1-electrochemistry.md` の末尾にも記録）。
+
+## 6. 作ったもの
+
+### 6.1 中核（5a）
+
+- `core/src/anode/`、`data/elec/anode.toml`：仮焼 → ピッチと練る → 成形 → 焼成。焼成の最高温度で結合材の揮発分の残りが決まり、残ったものは「生焼け」で電解に使えない。灰はそのまま持ち越す。
+- `core/src/fluoride/`、`data/elec/fluoride.toml`：蛍石＋硫酸の発生炉、水への吸収、氷晶石の沈殿（Deville）、熱いアルミナに HF の気体（Brunner、可逆の平衡）。
+- 電解：自家の陽極・氷晶石・フッ化アルミニウムを受ける。陽極の灰の Fe₂O₃・SiO₂・TiO₂ はアルミニウムに還元されて地金に入り、ほかの灰は炉底のかす（陸）、硫黄は SO₂ として電解室の排気へ。自家品がなければ ELEC4-3 と同じ値。
+- 台帳：`data/ledger/elec4e.toml`。
+
+### 6.2 実験台と研究ノート（5b）
+
+`lab/src/potmaterials.rs`（モデル `chemifacta-lab/0.1.0/model-22-potmaterials`）。操作は仮焼・練り・焼成・炭素の分析・ふっ化水素酸づくり・氷晶石の沈殿・アルミナのふっ化・ふっ化物の分析・酸の分析。研究の作業と測定量に配線した。ふっ化水素の危険は警告の鍵だけ。
+
+### 6.3 工場（5c）
+
+| 工場 | 大きさの単位（1 日） | 入る物 | 出る物 | 排出 |
+|---|---|---|---|---|
+| 陽極工場 `anode_works`（骨材を設定で選ぶ：石油コークス／炉のコークス） | 原料のコークス 10 kg〜2 t（初期 100 kg）[暫定] | 倉庫のコークスとピッチだけ、石炭、水 | 倉庫の `carbon_anode` | 煙突 `anode-flue` |
+| ふっ化物工場 `fluoride_works`（作る物を設定で選ぶ：氷晶石／フッ化アルミニウム） | 蛍石 10 kg〜1 t（初期 50 kg）[暫定] | 商人の蛍石。硫酸と炭酸ソーダは地域の工場の在庫が先、アルミナは倉庫が先、足りない分を商人から。石炭、水 | 倉庫の `cryolite`／`aluminium_fluoride` | かす `fluoride-residue`（陸）、廃液 `fluoride-liquor`（川）、`fluoride-vent`・`fluoride-vapour`（大気） |
+
+- 設定：陽極工場はピッチの割合（%）と焼成の温度（℃）、フッ化アルミニウムは管の温度（℃）。範囲の外は断る。
+- 電解所は倉庫の `carbon_anode`・`cryolite`・`aluminium_fluoride` を先に使い、足りない分を商人から買う。
+- 建設費・人員・水は [暫定]（`data/economy/fermentation-works.toml`）。
+- **蛍石の値段**：0.30 銀/kg。1900 年の米国の蛍石の山元の平均 6 ドル/t（USGS Data Series 140 の fluorspar の表）を賃金平価で換算した。酸の品位の値段ではない [推算]。硫酸と炭酸ソーダの値段は樹脂の工場と同じで、変えていない。
+- 電解の基準の槽の 1 日（24 時間の計算）は、経済の層で 1 回だけ解いて使い回すようにした（結果は同じ。前は大きさを探すたびに解き直していた）。
+
+## 7. 結果と費用（値は合わせていない）
+
+蛍石 50 kg の 1 日、試験の地域。銀は商人への支払いで、石炭と運賃は含まない。
+
+| 作る物 | 出来高 | 全部商人から | 1 kg あたり | 商人の完成品 |
+|---|---|---|---|---|
+| 氷晶石 | 40.1 kg | 4,311 銀（硫酸 67.8 kg、炭酸ソーダ 30.0 kg、アルミナ 10.1 kg） | 約 108 銀 | 2.95 銀 |
+| フッ化アルミニウム | 31.9 kg | 2,278 銀（硫酸 67.8 kg、アルミナ 20.3 kg） | 約 71 銀 | 4.43 銀 |
+
+- **自家製は商人の品の 16〜36 倍**になる。原因は硫酸（30.75 銀/kg）と炭酸ソーダ（70.74 銀/kg）が 18 世紀の値で、完成品の値段が 1890 年代の値であること。地域に硫酸と炭酸ソーダの在庫があれば、商人への支払いは蛍石の 15 銀だけになる。経済の段階で時代をそろえるのがよい。
+- 陽極工場：石油コークス 100 kg とピッチ 15.5 kg から陽極 95.3 kg、石炭 75 kg。商人への支払いはない（商人の陽極は 3.0 銀/kg）。
+- 灰の多い炉のコークスの陽極では、地金が売りの基準（Al 99 %）を割る（中核の試験）。石油コークスの陽極では基準を保つ。
+
+## 8. 利用者に見える文章の TODO と鍵の一覧（画面の段階で使う）
+
+- 研究ノートの仮の文（`research/src/saved.rs`、`TODO(ELEC4-5)`）：`ANODE_CALCINATION`、`ANODE_BAKING`、`ANODE_ASSAY`、`HYDROFLUORIC_ACID`、`CRYOLITE_SYNTHESIS`、`ALUMINIUM_FLUORIDE_SYNTHESIS`、`FLUORIDE_ASSAY`。
+- 研究の画面の組：`pot-materials`。
+- 危険の警告：`PlayerNotice::HydrofluoricAcidHazard`（中核の `Warning::HydrofluoricAcidHazard` から）。文はまだ作っていない。
+- 試薬：`potm-petroleum-coke`、`potm-oven-coke`、`potm-pitch`、`potm-fluorspar`、`potm-sulfuric-acid`、`potm-water`、`potm-alumina`、`potm-soda-ash`。
+- 器具：`potm-assay-ash`、`-sulfur`、`-volatile`、`-cryolite`、`-aluminium-fluoride`、`-alumina`、`-hydrofluoric`。
+- 操作：`CalcineCoke`、`MixAnodePaste`、`BakeAnode`、`AssayAnodeCarbon`、`MakeHydrofluoricAcid`、`PrecipitateCryolite`、`FluorinateAlumina`、`AssayFluorideSolid`、`AssayHydrofluoricAcid`。
+- 測定量：`anode_ash_fraction`、`anode_sulfur_fraction`、`anode_volatile_fraction`、`fluoride_cryolite_fraction`、`fluoride_aluminium_fluoride_fraction`、`fluoride_alumina_fraction`、`hydrofluoric_acid_fraction`。
+- 見た目：`RawCoke`、`CalcinedCoke`、`Pitch`、`GreenBlock`、`UnderbakedBlock`、`Anode`／`Fluorspar`、`SulfuricAcid`、`HydrofluoricAcid`、`Residue`、`Liquor`、`Cryolite`、`AluminiumFluoride`。観察の種類 `pot_materials_lot`。
+- 工場：`anode_works`、`fluoride_works`。作る物 `anode_petroleum_coke`、`anode_oven_coke`、`cryolite`、`aluminium_fluoride`。設定 `binder_percent`、`baking_celsius`、`tube_celsius`。
+- 止まる理由：`no_petroleum_coke`、`no_pitch`（新規）、`no_coke`（既存）。減産の理由：`petroleum_coke`、`coke`、`pitch`。
+- 日の記録の品の符号：`fluorspar`、`sulfuric_acid`、`soda_ash`、`alumina`、`carbon_anode`、`cryolite`、`aluminium_fluoride`、`pitch`。排出：`anode-flue`、`fluoride-residue`、`fluoride-liquor`、`fluoride-vent`、`fluoride-vapour`、`pot-sludge`。
+- 倉庫の品：`carbon_anode`、`cryolite`、`aluminium_fluoride`（品名の鍵 `works.item.*` は既にある）。
+
+## 9. 検証
+
+- 保存則：中核の試験（`elec4e_anode_fluoride`）で元素・質量・電荷・熱の収支と、範囲の外の拒否を確かめた。経済の試験（`elec4e_works`）は毎日の工場の監査（`works_audit`）が合うことを確かめる。
+- 決定論：中核は同じ仕込みで同じビット。経済は陽極工場・ふっ化物工場 2 つ・電解所の 30 日を 2 回流してバイト一致。
+- 試験：core（`elec` を含む 74＋単体 1）、economy（`elec4`・`adv1e_works`・`ferm`・`econ3` の 35。蛍石の値段の行を直した後、`econ3` の 10 を流し直した）、planet（`elec4d_bauxite`）。5a と 5b の時点では core・lab・research の全体も通した。
+- clippy（workspace、`-D warnings`）、fmt、`tools/check-ui-text.py`、`tools/check-ledger.py`：通った。
+- Godot：w3（647 項目）と nuc1s（481 項目）が通った。
+- 古いセーブ（基準 main 014967b）：アルミナ工場・発電所・電解所が動いている惑星のセーブ（53 日目）を読み、20 日進めた。台帳の内容のハッシュを置き換えると 1,792,863 バイトが一致した。
+- 実験の記録（基準 main 014967b）：アルミニウムの記録 22,424 バイトと Bayer の記録 22,862 バイトが、読み直しと新しい実行の両方で一致した。
+
+## 10. 残っていることと、判断がほしいこと
+
+- **画面**：2 つの工場は画面からはまだ建てられない（Godot の境界の命令、工場の欄、設定、止まる理由の文）。実験台の画面と文もまだ（§8）。
+- **灰を含む地金**：灰の多い陽極を使い続けると、倉庫の地金全体が Al 99 % を割り、出荷の検査で断られる。分けて置く・処分する手段はない（ほかの先端材料と同じ作り）。電解所は倉庫の陽極を自動で先に使うので、使わせない手段もない。画面の段階で、地金を品位で分けるか、自家の陽極を使うかの設定を足すかを決めてほしい。
+- **値段の時代**：§7 のとおり、自家製のふっ化物は商人の品よりずっと高い。経済の段階で硫酸・炭酸ソーダと完成品の時代をそろえるのがよい。
+- 蛍石の鉱床は後の段階（§4 の 3）。速さ・収率・建設費の [暫定] の値は出典が見つかれば置き換える。
+

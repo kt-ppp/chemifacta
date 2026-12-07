@@ -117,6 +117,26 @@ fn water_lot(kg: f64, e: &ElementTable) -> Result<Lot, Error> {
     Ok(inv.lot("material.water", ""))
 }
 
+/// The merchants' oil of vitriol holding `h2so4_kg`, at the strength the works runs on.
+pub fn merchant_acid(h2so4_kg: f64, e: &ElementTable) -> Result<Lot, Error> {
+    let strength = params()?.works.acid_strength;
+    sulfuric_acid(h2so4_kg / strength, strength, e)
+}
+
+/// The merchants' calcined alumina.
+pub fn merchant_alumina(kg: f64, e: &ElementTable) -> Result<Lot, Error> {
+    let mut inv = Inv::default();
+    inv.add(Sp::Alumina, kg / Sp::Alumina.kg_per_mol(e)?);
+    Ok(inv.lot(super::ALUMINA, "merchant"))
+}
+
+/// The merchants' soda ash, as pure Na2CO3.
+pub fn merchant_soda(na2co3_kg: f64, e: &ElementTable) -> Result<Lot, Error> {
+    let mut inv = Inv::default();
+    inv.add(Sp::SodaAsh, na2co3_kg / Sp::SodaAsh.kg_per_mol(e)?);
+    Ok(inv.lot("material.soda_ash", "merchant"))
+}
+
 fn fluorine_kg(lot: &Lot, e: &ElementTable) -> Result<f64, Error> {
     let f = lot.element_mol(e)?.get("F").copied().unwrap_or_default();
     Ok(f * crate::metallurgy::lot::species_molar_mass_formula("F", e)?)
@@ -144,7 +164,11 @@ pub fn run_day(
         return Err(Error::Input("the works takes sulphuric acid"));
     }
     let keep_kg = h2so4_kg * (1.0 / w.acid_strength - 1.0);
-    let surplus_kg = (liquid.kg_of(Sp::Water, e)? - keep_kg).max(0.0);
+    let mut surplus_kg = liquid.kg_of(Sp::Water, e)? - keep_kg;
+    if surplus_kg <= h2so4_kg * 1e-12 {
+        // Rounding of an acid already at strength is no water to boil off.
+        surplus_kg = 0.0;
+    }
     liquid.add(Sp::Water, -surplus_kg / Sp::Water.kg_per_mol(e)?);
     let strong = liquid.lot("material.sulfuric_acid", "");
     debug_assert!(acid_strength(&strong, e)? > 0.0);
