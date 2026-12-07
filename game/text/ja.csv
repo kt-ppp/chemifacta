@@ -6783,12 +6783,12 @@ adv_panel.op.cx_filter,沈殿をろ過する
 adv_panel.op.cx_test,試験管で溶かしてみる
 adv_panel.op.cx_hydrogen,水素の中で還元する
 adv_panel.input.quench,水で急に冷やす
-adv_panel.input.vitriol_ml,硫酸銅の液 %s mL
-adv_panel.input.rochelle_ml,ロッシェル塩の液 %s mL
-adv_panel.input.lye_ml,苛性ソーダの液 %s mL
-adv_panel.input.sugar_ml,転化糖の液 %s mL
+adv_panel.input.vitriol_ml,硫酸銅の液 %s g
+adv_panel.input.rochelle_ml,ロッシェル塩の液 %s g
+adv_panel.input.lye_ml,苛性ソーダの液 %s g
+adv_panel.input.sugar_ml,転化糖の液 %s g
 adv_panel.input.reagent,試薬
-adv_panel.input.dilution_ml,薄める水 %s mL
+adv_panel.input.dilution_ml,薄める水 %s g
 adv_panel.name.copper_plate,銅板
 adv_panel.name.vitriol_liquor,硫酸銅の液
 adv_panel.name.rochelle_liquor,ロッシェル塩の液
@@ -6825,12 +6825,12 @@ adv_panel.warning.cuprous_vapour,刺激の強い蒸気が出ます。換気し�
 adv_panel.warning.cuprous_lye,皮膚や目を傷めます。
 adv_panel.warning.cuprous_furnace,高温です。
 adv_panel.note.cuprous,整流などの電気の性質は、出典がそろうまで扱いません。
-adv_panel.refusal.copper_no_oxide,TODO(ADV1f4S) no oxide to polish off
-adv_panel.refusal.copper_nothing_to_filter,TODO(ADV1f4S) nothing on the filter
+adv_panel.refusal.copper_no_oxide,磨き落とす黒い皮がありません。
+adv_panel.refusal.copper_nothing_to_filter,ろ過する沈殿がありません。
 saved_text.adv.copper_plate_oxidation,銅板の酸化
 saved_text.adv.copper_plate_polish,黒い皮の研磨
 saved_text.adv.copper_sugar_reduction,フェーリング液の還元
 saved_text.adv.copper_filtration,沈殿のろ過
 saved_text.adv.copper_tube_test,溶け方の試験
 saved_text.adv.copper_hydrogen_assay,水素還元の減量
-location_study.wheel.low_water,この時期は川の水が少なく、水車を回せません。
+location_study.wheel.low_water,川の水が少なく、水車を回せません。
