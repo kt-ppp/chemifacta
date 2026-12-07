@@ -55,6 +55,8 @@ var adv := {}
 ## ELEC4S: the aluminium bench. NUC1S: the radiation bench. Saved only once used.
 var aluminium: RefCounted
 var radiation: RefCounted
+## ELEC4-5S: the bench of the cell's materials.
+var pot_materials: RefCounted
 var challenge: RefCounted
 var intro_page := 0
 var hints_closed := false
@@ -225,6 +227,13 @@ func ensure_aluminium() -> RefCounted:
 	return aluminium
 
 
+func ensure_pot_materials() -> RefCounted:
+	ensure_sessions()
+	if pot_materials == null:
+		pot_materials = ClassDB.instantiate("PotMaterialsSession")
+	return pot_materials
+
+
 func ensure_radiation() -> RefCounted:
 	ensure_sessions()
 	if radiation == null:
@@ -303,6 +312,7 @@ func start_challenge(seed: int = 12345) -> Dictionary:
 	adv = {}
 	aluminium = null
 	radiation = null
+	pot_materials = null
 	record_links = {}
 	active_template = 0
 	active_sample = 0
@@ -344,6 +354,7 @@ func start_free() -> void:
 	adv = {}
 	aluminium = null
 	radiation = null
+	pot_materials = null
 	challenge = null
 	record_links = {}
 	active_template = 0
@@ -513,7 +524,7 @@ func save_workspace(path: String = SAVE_PATH) -> Dictionary:
 		if ferm_json.is_empty() or ferm_json.to_utf8_buffer().size() > 8 * 1024 * 1024:
 			return failure(tr("notebook_workspace.save_workspace.error_2"), "notebook_workspace.save_workspace.error_2")
 		fields["fermentation_json"] = ferm_json
-	for pf: Array in [[pharma, "pharma_json"], [food, "food_json"], [aluminium, "aluminium_json"], [radiation, "radiation_json"]]:
+	for pf: Array in [[pharma, "pharma_json"], [food, "food_json"], [aluminium, "aluminium_json"], [radiation, "radiation_json"], [pot_materials, "pot_materials_json"]]:
 		if pf[0] != null and pf[0].get_state().get("bench") != null:
 			var pf_json: String = pf[0].export_json()
 			if pf_json.is_empty() or pf_json.to_utf8_buffer().size() > 8 * 1024 * 1024:
@@ -758,7 +769,7 @@ func load_workspace(path: String = SAVE_PATH) -> Dictionary:
 	# FERM2-4: saves from before have no pharmaceutical or food bench.
 	var candidate_pf := {}
 	# ELEC4S・NUC1S: nor an aluminium or a radiation bench.
-	var bench_classes := {"pharma": "PharmaFoodLabSession", "food": "PharmaFoodLabSession", "aluminium": "AluminiumSession", "radiation": "NuclearSession"}
+	var bench_classes := {"pharma": "PharmaFoodLabSession", "food": "PharmaFoodLabSession", "aluminium": "AluminiumSession", "radiation": "NuclearSession", "pot_materials": "PotMaterialsSession"}
 	for key: String in bench_classes:
 		if payload.has(key + "_json"):
 			if not payload[key + "_json"] is String: return failure(tr("notebook_workspace.load_workspace.error_16"), "notebook_workspace.load_workspace.error_16")
@@ -817,6 +828,7 @@ func load_workspace(path: String = SAVE_PATH) -> Dictionary:
 	adv = candidate_adv
 	aluminium = candidate_pf.get("aluminium")
 	radiation = candidate_pf.get("radiation")
+	pot_materials = candidate_pf.get("pot_materials")
 	lab = candidate_lab
 	challenge = candidate_challenge
 	intro_page = saved_intro

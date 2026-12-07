@@ -79,6 +79,7 @@ const WORK_PANELS := {
 	"cuprous": "adv_panel.tab.cuprous",
 	# ELEC4S: the aluminium tab's work is the electricity screen's.
 	"aluminium": "elec_panel.title",
+	"pot-materials": "elec_panel.title",
 	# NUC1S 「放射能」.
 	"radiation": "nuc_panel.title",
 }
@@ -411,6 +412,16 @@ const WORK_ACTIONS := {
 	"al_assay_ratio": "al_panel.op.assay_ratio",
 	"al_observe": "ceramics_panel.observe",
 	"al_disassemble": "elec_panel.disassemble",
+	"potm_calcine": "potm_panel.op.calcine",
+	"potm_mix": "potm_panel.op.mix",
+	"potm_bake": "potm_panel.op.bake",
+	"potm_assay_carbon": "potm_panel.op.assay_carbon",
+	"potm_make_acid": "potm_panel.op.make_acid",
+	"potm_precipitate": "potm_panel.op.precipitate",
+	"potm_fluorinate": "potm_panel.op.fluorinate",
+	"potm_assay_solid": "potm_panel.op.assay_solid",
+	"potm_assay_acid": "potm_panel.op.assay_acid",
+	"potm_observe": "ceramics_panel.observe",
 	"nuc_install": "nuc_panel.op.install",
 	"nuc_receive": "nuc_panel.op.receive",
 	"nuc_separate": "nuc_panel.op.separate",
@@ -686,8 +697,24 @@ const RADIATION_BACKGROUND := "背景の測定"
 const RADIATION_SEPARATE := "元素の分離"
 const RADIATION_FIT := "半減期の当てはめ"
 
+## ELEC4-5S: the methods of anode and fluoride records.
+const ANODE_CALCINATION := "コークスの仮焼"
+const ANODE_BAKING := "陽極の焼成"
+const ANODE_ASSAY := "陽極の分析"
+const HYDROFLUORIC_ACID := "ふっ化水素酸の発生"
+const CRYOLITE_SYNTHESIS := "氷晶石の合成"
+const ALUMINIUM_FLUORIDE_SYNTHESIS := "ふっ化アルミニウムの合成"
+const FLUORIDE_ASSAY := "ふっ化物の分析"
+
 ## Stored original -> catalog key.
 const EXACT := {
+	ANODE_CALCINATION: "saved_text.pot_materials.calcination",
+	ANODE_BAKING: "saved_text.pot_materials.baking",
+	ANODE_ASSAY: "saved_text.pot_materials.anode_assay",
+	HYDROFLUORIC_ACID: "saved_text.pot_materials.acid",
+	CRYOLITE_SYNTHESIS: "saved_text.pot_materials.cryolite",
+	ALUMINIUM_FLUORIDE_SYNTHESIS: "saved_text.pot_materials.aluminium_fluoride",
+	FLUORIDE_ASSAY: "saved_text.pot_materials.fluoride_assay",
 	ALUMINIUM_RUN: "saved_text.aluminium.run",
 	ALUMINIUM_HEATING: "saved_text.aluminium.heating",
 	ALUMINIUM_BATH_ASSAY: "saved_text.aluminium.assay",

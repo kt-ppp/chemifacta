@@ -17,11 +17,12 @@ const UncertaintyText = preload("res://scripts/uncertainty_text.gd")
 const SaltView = preload("res://scripts/salt_cell_view.gd")
 const CopperView = preload("res://scripts/elec_copper_view.gd")
 const AluminiumView = preload("res://scripts/aluminium_view.gd")
+const PotMaterialsView = preload("res://scripts/pot_materials_view.gd")
 
-const KEEP := ["CloseElecPanel", "TabBattery", "TabElectrolysis", "TabSalt", "TabCopper", "TabLeadAcid", "TabDryCell", "TabNickelIron", "TabAluminium", "ElecSamplesScroll", "ElecOperationsScroll", "ElecNotebookScroll"]
-const TABS := ["battery", "electrolysis", "salt", "copper", "lead-acid", "dry-cell", "nickel-iron", "aluminium"]
+const KEEP := ["CloseElecPanel", "TabBattery", "TabElectrolysis", "TabSalt", "TabCopper", "TabLeadAcid", "TabDryCell", "TabNickelIron", "TabAluminium", "TabPotMaterials", "ElecSamplesScroll", "ElecOperationsScroll", "ElecNotebookScroll"]
+const TABS := ["battery", "electrolysis", "salt", "copper", "lead-acid", "dry-cell", "nickel-iron", "aluminium", "pot-materials"]
 ## Tabs with columns, a bench and research work of their own (ADV_TABS too).
-const OWN_TABS := ["salt", "aluminium"]
+const OWN_TABS := ["salt", "aluminium", "pot-materials"]
 ## ADV1S: the field-j cells, each a view of its own bench.
 const ADV_TABS := {"lead-acid": ["adv_panel.tab.lead_acid", "TabLeadAcid"], "dry-cell": ["adv_panel.tab.dry_cell", "TabDryCell"],
 	"nickel-iron": ["adv_panel.tab.nickel_iron", "TabNickelIron"]}
@@ -112,6 +113,9 @@ var tab_salt: Button
 var tab_aluminium: Button
 ## ELEC4S: the aluminium tab, made when it is first shown.
 var aluminium: AluminiumView
+## ELEC4-5S: the tab 「電解の材料」, made when it is first shown.
+var tab_pot_materials: Button
+var pot_materials: PotMaterialsView
 ## MET2S-1: the copper items (the tab 「銅」) and their widgets.
 var tab_copper: Button
 var copper: CopperView
@@ -300,6 +304,9 @@ func _ready() -> void:
 	tab_aluminium = View.button(header, tr("al_panel.tab"), select_tab.bind("aluminium"))
 	tab_aluminium.name = "TabAluminium"
 	tab_aluminium.toggle_mode = true
+	tab_pot_materials = View.button(header, tr("potm_panel.tab"), select_tab.bind("pot-materials"))
+	tab_pot_materials.name = "TabPotMaterials"
+	tab_pot_materials.toggle_mode = true
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(spacer)
@@ -349,6 +356,11 @@ func select_tab(which: String) -> void:
 		aluminium.name = "AluminiumView"
 		aluminium.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		_shell.add_child(aluminium)
+	if which == "pot-materials" and pot_materials == null:
+		pot_materials = PotMaterialsView.new()
+		pot_materials.name = "PotMaterialsView"
+		pot_materials.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		_shell.add_child(pot_materials)
 	_sync_tabs()
 	refresh()
 
@@ -360,6 +372,7 @@ func _sync_tabs() -> void:
 	tab_salt.set_pressed_no_signal(active_tab == "salt")
 	tab_copper.set_pressed_no_signal(active_tab == "copper")
 	tab_aluminium.set_pressed_no_signal(active_tab == "aluminium")
+	tab_pot_materials.set_pressed_no_signal(active_tab == "pot-materials")
 	for which: String in tab_adv:
 		tab_adv[which].set_pressed_no_signal(active_tab == which)
 	var own_view := active_tab in OWN_TABS or ADV_TABS.has(active_tab)
@@ -367,6 +380,7 @@ func _sync_tabs() -> void:
 	status.visible = not own_view
 	if salt != null: salt.visible = active_tab == "salt"
 	if aluminium != null: aluminium.visible = active_tab == "aluminium"
+	if pot_materials != null: pot_materials.visible = active_tab == "pot-materials"
 	for which: String in adv_views:
 		adv_views[which].visible = active_tab == which
 	if own_view: return

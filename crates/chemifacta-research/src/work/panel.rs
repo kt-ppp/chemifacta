@@ -16,7 +16,7 @@ use super::{Result, error, materials, time};
 use crate::require;
 
 /// Panels whose sessions can be deferred (their export JSON is opaque here).
-pub const PANELS: [&str; 34] = [
+pub const PANELS: [&str; 35] = [
     "recovery",
     "preheater",
     "sulfuric",
@@ -51,6 +51,8 @@ pub const PANELS: [&str; 34] = [
     "silicon",
     "aluminium",
     "radiation",
+    // ELEC4-5S.
+    "pot-materials",
     // ADV1f-4.
     "cuprous",
 ];
