@@ -7,6 +7,9 @@ use serde::Deserialize;
 use crate::electro::Error;
 
 pub const ALUMINIUM_SOURCE: &str = include_str!("../../../../../data/elec/aluminium.toml");
+/// ELEC4-3: the works' `[works]` table. Kept apart from [`ALUMINIUM_SOURCE`], whose
+/// fingerprint the bench records carry.
+const WORKS_SOURCE: &str = include_str!("../../../../../data/elec/aluminium-works.toml");
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -146,7 +149,7 @@ pub struct Timing {
 pub fn params() -> Result<&'static Params, Error> {
     static P: OnceLock<Result<Params, Error>> = OnceLock::new();
     P.get_or_init(|| {
-        let p: Params = toml::from_str(ALUMINIUM_SOURCE)
+        let p: Params = toml::from_str(&format!("{ALUMINIUM_SOURCE}\n{WORKS_SOURCE}"))
             .map_err(|e| Error::Data(format!("aluminium.toml: {e}")))?;
         if p.schema_version != 1 || p.classification != "provisional" {
             return Err(Error::Data(

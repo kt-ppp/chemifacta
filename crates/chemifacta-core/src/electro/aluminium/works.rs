@@ -1,6 +1,6 @@
 //! ELEC4-3: the chemistry of a day of the aluminium works (docs/process/ELEC4-3.md).
 //!
-//! A potline is `n` equal pots, each the reference pot of `data/elec/aluminium.toml` `[works]`:
+//! A potline is `n` equal pots, each the reference pot of `data/elec/aluminium-works.toml` `[works]`:
 //! the bench cell's model run for a day at the works' current with no furnace. The pot is
 //! steady (its bath and temperature at the end of the day are those of the start, within
 //! `max_drift_k`): the day buys the alumina it used, the fluoride its fume took (as cryolite

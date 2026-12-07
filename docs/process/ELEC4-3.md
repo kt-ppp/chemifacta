@@ -7,7 +7,7 @@
 
 | 層 | 内容 | 場所 |
 |---|---|---|
-| 中核 | 槽の列の 1 日：参照の槽（ELEC4-1 の槽の計算）を 24 時間、1 時間ごとにアルミナ・氷晶石・AlF₃ を補給して回し、槽 n 本分（比例）にする。商人の品の量、金属、ガス、煙のふっ素、直流の量を返す | `crates/chemifacta-core/src/electro/aluminium/works.rs`、`data/elec/aluminium.toml` の `[works]` |
+| 中核 | 槽の列の 1 日：参照の槽（ELEC4-1 の槽の計算）を 24 時間、1 時間ごとにアルミナ・氷晶石・AlF₃ を補給して回し、槽 n 本分（比例）にする。商人の品の量、金属、ガス、煙のふっ素、直流の量を返す | `crates/chemifacta-core/src/electro/aluminium/works.rs`、`data/elec/aluminium-works.toml` の `[works]` |
 | 経済（工場） | 種類 `AluminiumWorks`（`AdvMake::Aluminium`）。倉庫からは何も取らず、直流は同じ地形セルの動力所（複数可、`PowerPool::plan`）、アルミナ・氷晶石・AlF₃・炭素の陽極は商人から買う。日の流れは ADV1e と同じ（二分探索で電力・資金・水の範囲に収める） | `regional/works/adv1.rs`、`ferm.rs`、`works.rs` |
 | 市場 | `Ware::Aluminium`（ECON1b 型の都市の市場。最初の工場を建てた時にセーブへ取り込む）。売る前の検査：アルミニウムの質量分率 0.99 以上 | `aluminium-market.toml`、`ceramics_market.rs`、`market.rs`、`planet/world.rs` |
 | 立地 | `World::compare_aluminium_sites(region, mode)`：金属 1 t の費用を、同じ地点で蒸気機関と水車に分けて比べる（石炭・商人の品とその運賃・人員・維持・建設） | `planet/src/aluminium_site.rs` |

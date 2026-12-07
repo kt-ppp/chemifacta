@@ -1,0 +1,21 @@
+# The aluminium works' settings, in a file of their own: the bench records carry the
+# fingerprint of aluminium.toml, so a change of the works must not change that file.
+# Read together with aluminium.toml (core electro/aluminium/params.rs).
+
+[works]
+# ELEC4-3: the reference pot of a works' potline [provisional: a design of this game, not a historical pot].
+# It is the bench cell (same model, same anode face, same walls) held at its working temperature by its own
+# current: the current is the one at which the Joule heat of a day makes up the heat the pot loses and takes up
+# (the day's drift stays under `max_drift_k`; a test checks it). The pot runs a day, the day's alumina, the
+# fluoride the fume took (as cryolite and aluminium fluoride, so that the ratio stays) and the burnt anode carbon
+# are bought, and the next day starts from the same state [simplification: steady running]. The start-up heat of
+# a pot and its first charge of bath are capital and are in the works' construction cost.
+current_a = 172.5
+gap_m = 0.025
+working_k = 1250.0
+cryolite_kg = 5.0
+aluminium_fluoride_kg = 0.62
+fluorspar_kg = 0.35
+alumina_kg = 0.25
+anode_kg = 2.0
+max_drift_k = 2.0
