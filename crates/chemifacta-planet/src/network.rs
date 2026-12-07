@@ -81,6 +81,10 @@ pub fn physical_cargo(cargo: &str) -> &str {
         // [simplification: M11 has no cargo of its own].
         "accumulator" | "photo_paper" | "silicon_metal" | "silicon_carbide" => "soda_ash",
         "chlorosilane" => "water",
+        // NUC1e: the colourant, the oxalate and the radium salt in sacks and tins; the
+        // thorium nitrate as a solution in closed drums [simplification].
+        "uranium_yellow" | "rare_earth_oxalate" | "radium_chloride" => "soda_ash",
+        "thorium_nitrate" => "water",
         // ELEC4-3: aluminium ingots are carried as refined copper is, in pigs [simplification: M11 has no cargo of its own].
         "aluminium" => "coal",
         "tallow" | "coconut_oil" | "caustic_liquor" | "caustic_soda" | "crude_glycerin"

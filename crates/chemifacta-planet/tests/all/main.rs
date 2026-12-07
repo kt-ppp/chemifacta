@@ -36,6 +36,7 @@ mod met3a2_lead;
 mod met3b2_planet;
 mod migration;
 mod mine1;
+mod nuc1e_market;
 mod ops1;
 mod org1f_dyestuff;
 mod pet1d2_transport;

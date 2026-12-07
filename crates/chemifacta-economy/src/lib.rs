@@ -3595,6 +3595,10 @@ fn ware_quote(
         | Ware::SiliconMetal
         | Ware::SiliconCarbide
         | Ware::Chlorosilane
+        | Ware::UraniumYellow
+        | Ware::ThoriumNitrate
+        | Ware::RareEarthOxalate
+        | Ware::RadiumChloride
         | Ware::Aluminium => {
             require(grades.is_empty(), "this ware has no grades")?;
             (kg, 1.0)

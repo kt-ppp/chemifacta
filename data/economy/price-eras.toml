@@ -1778,6 +1778,78 @@ reason = 'older-save form, never applied (ECON3c: the one price of nitre in the 
 note = 'The price of the lead-chamber pilot plant before ECON2c. A save holds its own copy of config.toml; tests build the older form with it. The 5.80 of data/industry/costs.toml is the producer deposit price, not the merchant.'
 
 [[prices]]
+id = 'uranium_yellow'
+ware = 'uranium yellow (sodium diuranate)'
+file = 'nuc1-markets.toml'
+key = 'uranium_yellow.reference_price_per_kg'
+value = 1800.0
+unit = 'silver/kg'
+year = 0
+country = '-'
+currency = 'silver'
+class = 'provisional'
+tier = 3
+method = 'pending'
+applied = false
+pending = 'no base-era datum: the ware did not exist; a page-read price (US Bureau of Mines Bull. 70, 104 are unread) in a later step'
+reason = 'NUC1e: no base-era datum (uranium 1789, thorium 1828, radium 1898); set from the location study of the works: see docs/process/NUC1e.md 6.1'
+note = 'set at about 2.5 x the cost of a tonne at the hills deposit (compare_nuc_sites), provisional'
+
+[[prices]]
+id = 'thorium_nitrate'
+ware = 'thorium nitrate (gas-mantle)'
+file = 'nuc1-markets.toml'
+key = 'thorium_nitrate.reference_price_per_kg'
+value = 1200.0
+unit = 'silver/kg'
+year = 0
+country = '-'
+currency = 'silver'
+class = 'provisional'
+tier = 3
+method = 'pending'
+applied = false
+pending = 'no base-era datum: the ware did not exist; a page-read price (US Bureau of Mines Bull. 70, 104 are unread) in a later step'
+reason = 'NUC1e: no base-era datum (uranium 1789, thorium 1828, radium 1898); set from the location study of the works: see docs/process/NUC1e.md 6.1'
+note = 'set at about 2.5 x the cost of a tonne at the hills deposit (compare_nuc_sites), provisional'
+
+[[prices]]
+id = 'rare_earth_oxalate'
+ware = 'rare-earth oxalate'
+file = 'nuc1-markets.toml'
+key = 'rare_earth_oxalate.reference_price_per_kg'
+value = 400.0
+unit = 'silver/kg'
+year = 0
+country = '-'
+currency = 'silver'
+class = 'provisional'
+tier = 3
+method = 'pending'
+applied = false
+pending = 'no base-era datum: the ware did not exist; a page-read price (US Bureau of Mines Bull. 70, 104 are unread) in a later step'
+reason = 'NUC1e: no base-era datum (uranium 1789, thorium 1828, radium 1898); set from the location study of the works: see docs/process/NUC1e.md 6.1'
+note = 'set at about 2.5 x the cost of a tonne at the hills deposit (compare_nuc_sites), provisional'
+
+[[prices]]
+id = 'radium_chloride'
+ware = 'radium chloride, by its radium (silver/kg of Ra)'
+file = 'nuc1-markets.toml'
+key = 'radium_chloride.reference_price_per_kg'
+value = 300000000.0
+unit = 'silver/kg'
+year = 0
+country = '-'
+currency = 'silver'
+class = 'provisional'
+tier = 3
+method = 'pending'
+applied = false
+pending = 'no base-era datum: the ware did not exist; a page-read price (US Bureau of Mines Bull. 70, 104 are unread) in a later step'
+reason = 'NUC1e: no base-era datum (uranium 1789, thorium 1828, radium 1898); set from the location study of the works: see docs/process/NUC1e.md 6.1'
+note = 'set at about 2.5 x the cost of a tonne at the hills deposit (compare_nuc_sites), provisional'
+
+[[prices]]
 id = 'aluminium'
 ware = 'aluminium'
 file = 'aluminium-market.toml'

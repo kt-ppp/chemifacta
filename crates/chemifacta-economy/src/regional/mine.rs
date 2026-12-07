@@ -677,6 +677,8 @@ pub fn lots_only(mineral: Mineral) -> bool {
             | Mineral::Atacamite
             | Mineral::Galena
             | Mineral::Chalcopyrite
+            | Mineral::Uraninite
+            | Mineral::Monazite
             // ELEC4d: bauxite for the alumina works.
             | Mineral::Bauxite
     )
@@ -697,7 +699,11 @@ pub fn mineral_material(mineral: Mineral) -> Option<Material> {
 /// (their deposits lie under cover, M10 depth), limestone and caliche open.
 pub fn mining_method(mineral: Mineral) -> Option<MiningMethod> {
     match mineral {
-        Mineral::Coal | Mineral::Pyrite | Mineral::NativeSulfur => Some(MiningMethod::Underground),
+        // NUC1e: the uraninite vein lies about 30 m down (NUC1d), worked underground
+        // [provisional].
+        Mineral::Coal | Mineral::Pyrite | Mineral::NativeSulfur | Mineral::Uraninite => {
+            Some(MiningMethod::Underground)
+        }
         // MET1d-2: the shallow (5 m) hematite ironstone is quarried
         // [provisional].
         // CER1d: the channel sand lies at the surface (depth 0) and is dug
@@ -715,6 +721,8 @@ pub fn mining_method(mineral: Mineral) -> Option<MiningMethod> {
         // MET2b-2: the chalcopyrite lies under 10 m of the oxidised zone in
         // the volcanic rocks, quarried [provisional].
         | Mineral::Chalcopyrite
+        // NUC1e: the monazite of the shore's heavy sand is dug open [provisional].
+        | Mineral::Monazite
         // ELEC4d: the karst bauxite lies at 3 m, quarried [provisional].
         | Mineral::Bauxite => Some(MiningMethod::Open),
         _ => None,

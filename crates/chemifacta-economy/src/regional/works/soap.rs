@@ -1436,6 +1436,7 @@ impl RegionalIndustry {
                 lead_blast: None,
                 copper_smelter: None,
                 silver_refinery: None,
+                nuc: None,
                 ammonium_sulfate: None,
                 soap: Some(soap_rec),
                 power: None,

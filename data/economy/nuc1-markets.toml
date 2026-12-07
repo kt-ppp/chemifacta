@@ -1,0 +1,57 @@
+# NUC1e (docs/process/NUC1e.md): city markets for the radioactive-ore works' products (ECON1b model A),
+# captured into a save at the first works that makes them. A stock that does not meet the buyers'
+# standard (`RegionalIndustry::nuc1_stock_meets_spec`, by its true composition) is not bought.
+#
+# Every price and every demand is [provisional]: the base era (Britain 1782-94) has none of these wares
+# (uranium was found in 1789, thorium in 1828, radium in 1898), so they are tier 3 of ECON3, and no
+# source of their prices or quantities was read in the page (US Bureau of Mines Bull. 70 and 104 are
+# named in NUC1.md but not read). They are set at about 2 to 3 times the cost of the works' own feeds at
+# the ledger's reagent prices and the location study's (`compare_nuc_sites`, seed 0x4348454d, the hills' uraninite: about 0.7 million silver a tonne of yellow at the mine), so that a works on good ore lives and one on poor ore does not.
+# The radium chloride is sold by its radium (kg of Ra; the barium goes with it): about 300 000 silver a
+# gram, which is the cost of the ore step at 1 % uraninite and about 3 mg of radium a tonne of ore
+# [derived from the game's own costs; the real price of 1913-20, read from memory and not checked, was
+# far higher].
+# The demands are game settings: the glaze and glass colourists (uranium yellow), the gas-mantle makers
+# (thorium nitrate and the cerium of the oxalate), the luminous-paint makers and laboratories (radium).
+schema_version = 1
+classification = "provisional"
+
+[uranium_yellow]
+reference_price_per_kg = 1800.0
+kg_per_person_year = 0.002
+elasticity = 1.0
+[[uranium_yellow.bands]]
+name = "glaze_and_glass_colourists"
+capacity_ratio = 2.0
+cost_low_ratio = 0.7
+cost_high_ratio = 1.3
+
+[thorium_nitrate]
+reference_price_per_kg = 1200.0
+kg_per_person_year = 0.004
+elasticity = 1.0
+[[thorium_nitrate.bands]]
+name = "gas_mantle_makers"
+capacity_ratio = 2.0
+cost_low_ratio = 0.7
+cost_high_ratio = 1.3
+
+[rare_earth_oxalate]
+reference_price_per_kg = 400.0
+kg_per_person_year = 0.003
+elasticity = 1.0
+[[rare_earth_oxalate.bands]]
+name = "gas_mantle_and_alloy_makers"
+capacity_ratio = 2.0
+cost_low_ratio = 0.7
+cost_high_ratio = 1.3
+
+[radium_chloride]
+reference_price_per_kg = 3.0e8
+kg_per_person_year = 1.0e-9
+elasticity = 1.0
+[[radium_chloride.bands]]
+name = "luminous_paint_makers_and_laboratories"
+capacity_ratio = 2.0
+cost_low_ratio = 0.7
+cost_high_ratio = 1.3

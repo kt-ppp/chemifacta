@@ -201,6 +201,14 @@ pub(crate) struct MarketState {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) aluminium: Option<crate::ceramics_market::WareMarkets>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) uranium_yellow: Option<crate::ceramics_market::WareMarkets>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) thorium_nitrate: Option<crate::ceramics_market::WareMarkets>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) rare_earth_oxalate: Option<crate::ceramics_market::WareMarkets>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) radium_chloride: Option<crate::ceramics_market::WareMarkets>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) crop_supply: Option<crate::crop_supply::CropSupplyMarkets>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) milk_supply: Option<crate::milk_supply::MilkSupplyMarkets>,
@@ -294,6 +302,10 @@ impl MarketState {
             silicon_metal: None,
             silicon_carbide: None,
             chlorosilane: None,
+            uranium_yellow: None,
+            thorium_nitrate: None,
+            rare_earth_oxalate: None,
+            radium_chloride: None,
             aluminium: None,
             crop_supply: None,
             rayon_fiber: None,

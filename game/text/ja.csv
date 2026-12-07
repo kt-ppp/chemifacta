@@ -5273,6 +5273,7 @@ saved_text.rayon.prediction_wet,予測するぬれた強さ {value} g/d
 saved_text.rayon.prediction_gravity,予測する比重 {value}
 works.name.pulp_mill,パルプ工場
 works.name.carbon_disulfide_works,二硫化炭素工場
+works.name.nuclear_works,TODO 放射性の工場
 works.name.viscose_works,ビスコース工場
 works.name.cuprammonium_works,銅アンモニア工場
 works.cellulose.description.pulp_mill,木を蒸解してパルプをつくります。
@@ -5347,8 +5348,12 @@ regional_inventory.rayon_fiber_market.note_incumbents,在来の品は、在来�
 regional_inventory.cellophane_market.incumbents_title,在来の生産者（セロハン）
 regional_inventory.cellophane_market.note_incumbents,在来の品は、在来の蠟引きの紙と包みの膜です。
 planet.notice.incident_cs2_works,第 %d 日：%s の二硫化炭素工場で事故（%s）。
+planet.notice.incident_radioactive_spill,TODO 第 %d 日：%s（放射性のこぼれ・%s）
+planet.notice.incident_radioactive_dust,TODO 第 %d 日：%s（放射性の粉じん・%s）
 incident_log.advice.water_seal_tank,水封の貯蔵槽にすると、漏れと火災が減ります。
 incident_log.advice.ventilation_isolation,換気と火気を隔離すると、蒸気に火がつく事故が減ります。
+incident_log.advice.drip_tray,TODO 受け皿
+incident_log.advice.dust_enclosure,TODO 粉じんの囲い
 location_study.build_controls.cellulose_viscose_sulfite,レーヨン（ビスコース・亜硫酸法）
 location_study.build_controls.cellulose_viscose_soda,レーヨン（ビスコース・ソーダ法）
 location_study.build_controls.cellulose_cuprammonium_plain,レーヨン（銅アンモニア）

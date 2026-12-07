@@ -487,10 +487,10 @@ pub(super) fn checked_ferm(kind: WorksKind, grams_per_day: u64, state: &FermStat
     if !plant.size.in_range(grams_per_day) {
         return Err(refusal(WorksRefusal::InvalidFermRate));
     }
-    if let Some(setting) = state.alumina {
-        if kind != WorksKind::AluminaWorks || setting.model().check().is_err() {
-            return Err(refusal(WorksRefusal::InvalidFermWorks));
-        }
+    if let Some(setting) = state.alumina
+        && (kind != WorksKind::AluminaWorks || setting.model().check().is_err())
+    {
+        return Err(refusal(WorksRefusal::InvalidFermWorks));
     }
     if kind.is_ferm2() {
         let none = state.pre.is_none() && state.distill.is_none() && state.vinegar.is_none();

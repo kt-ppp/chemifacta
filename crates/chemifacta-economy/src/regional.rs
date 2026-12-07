@@ -1437,7 +1437,7 @@ pub struct LotDispatch {
 }
 /// MET1d-3: the works items that may go to another region (fuel and pig
 /// iron; decision 2).
-pub const SHIPPABLE_WORKS_ITEMS: [&str; 49] = [
+pub const SHIPPABLE_WORKS_ITEMS: [&str; 54] = [
     works::CHARCOAL,
     works::COKE,
     works::PIG_IRON,
@@ -1493,6 +1493,12 @@ pub const SHIPPABLE_WORKS_ITEMS: [&str; 49] = [
     works::CARBON_DISULFIDE,
     works::RAYON_FIBER,
     works::CELLOPHANE,
+    // NUC1d-2: the radiochemical works' products and the residue the radium room works.
+    works::URANIUM_YELLOW,
+    works::THORIUM_NITRATE,
+    works::RARE_EARTH_OXALATE,
+    works::RADIUM_CHLORIDE,
+    works::RADIOACTIVE_RESIDUE,
     // ELEC4-4: the alumina to a potline of another region.
     works::ALUMINA,
 ];
