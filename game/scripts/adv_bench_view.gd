@@ -1,0 +1,1189 @@
+extends VBoxContainer
+## ADV1S: one tab of the field-j benches (鉛蓄電池・乾電池・ニッケル・鉄電池 on
+## the electricity screen; 写真・ケイ素・ニッケル on the chemistry screen).
+## Three columns — materials (left); operations, the draft and the results
+## (centre); the research notebook (right). The native AdvBenchSession owns the
+## bench; this script renders its state and drafts. The nickel furnace and the
+## nickel-iron cell are two tabs of one bench (key "nickel").
+
+const View = preload("res://scripts/research_notebook.gd")
+const StudyColumn = preload("res://scripts/study_column.gd")
+const Work = preload("res://scripts/research_panel_work.gd")
+const SavedText = preload("res://scripts/saved_text.gd")
+const Metallurgy = preload("res://scripts/metallurgy_panel.gd")
+const Words = preload("res://scripts/adv_text.gd")
+const Bar = preload("res://scripts/sandbox_bar.gd")
+
+const KEEP := ["AdvSamplesScroll", "AdvOperationsScroll", "AdvNotebookScroll"]
+const HOME_REGION := 1
+const SHOWN_BATCHES := 3
+## Tab -> [research panel key, tab name key, description key].
+const TABS := {
+	"lead-acid": ["lead-acid", "adv_panel.tab.lead_acid", "adv_panel.description.lead_acid"],
+	"dry-cell": ["dry-cell", "adv_panel.tab.dry_cell", "adv_panel.description.dry_cell"],
+	"nickel-iron": ["nickel", "adv_panel.tab.nickel_iron", "adv_panel.description.nickel_iron"],
+	"photo": ["photo", "adv_panel.tab.photo", "adv_panel.description.photo"],
+	"silicon": ["silicon", "adv_panel.tab.silicon", "adv_panel.description.silicon"],
+	"nickel": ["nickel", "adv_panel.tab.nickel", "adv_panel.description.nickel"],
+}
+## The record methods each bench writes (besides the work's own name).
+const METHODS := {
+	"lead-acid": [SavedText.ACCUMULATOR_CHARGE, SavedText.ACCUMULATOR_DISCHARGE, SavedText.ACCUMULATOR_ACID_ASSAY, SavedText.ACCUMULATOR_HYDROMETER],
+	"dry-cell": [SavedText.DRY_CELL_DISCHARGE, SavedText.DRY_CELL_REST, SavedText.DRY_CELL_ORE_ASSAY],
+	"nickel": [SavedText.NICKEL_ROAST, SavedText.NICKEL_SMELT, SavedText.NICKEL_REFINE, SavedText.NICKEL_DEAD_ROAST, SavedText.NICKEL_REDUCE,
+		SavedText.NICKEL_HYDROXIDE, SavedText.NICKEL_IRON_CHARGE, SavedText.NICKEL_IRON_DISCHARGE, SavedText.NICKEL_ASSAY],
+	"photo": [SavedText.PHOTO_COAT, SavedText.PHOTO_EXPOSE, SavedText.PHOTO_DEVELOP, SavedText.PHOTO_FIX, SavedText.PHOTO_DENSITY,
+		SavedText.SILVER_MIRROR, SavedText.SILVER_RECOVERY],
+	"silicon": [SavedText.SILICON_FURNACE, SavedText.SILICON_ASSAY, SavedText.SILICON_CHLORINATION, SavedText.SILICON_RECTIFICATION, SavedText.SILICON_ANALYSIS],
+}
+const REFUSALS := {
+	"short": "elec_panel.refusal.short",
+	"occupied": "elec_panel.refusal.occupied_or_collector",
+	"current_limit": "elec_panel.refusal.current_limit",
+	"invalid_setting": "elec_panel.refusal.invalid_setting",
+	"no_cell": "elec_panel.refusal.invalid_circuit",
+	"unsupported": "adv_panel.refusal.unsupported",
+	"not_reported": "metallurgy_panel.refusal.not_reported",
+	"already_received": "metallurgy_panel.refusal.already_received",
+	"water": "metallurgy_panel.refusal.water",
+	"nickel_roast_temperature": "adv_panel.refusal.roast_temperature",
+	"nickel_over_roasted": "adv_panel.refusal.over_roasted",
+	"nickel_no_matte": "adv_panel.refusal.no_matte",
+	"nickel_matte_grade": "adv_panel.refusal.matte_grade",
+	"nickel_slag_range": "adv_panel.refusal.slag_range",
+	"nickel_charge_element": "adv_panel.refusal.charge_element",
+	"nickel_refine_grade": "adv_panel.refusal.refine_grade",
+	"nickel_nothing_to_refine": "adv_panel.refusal.nothing_to_refine",
+	"nickel_dead_roast_temperature": "adv_panel.refusal.dead_roast_temperature",
+	"nickel_reduction_temperature": "adv_panel.refusal.reduction_temperature",
+	"nickel_reduction_time": "adv_panel.refusal.reduction_time",
+}
+
+## Set before the node enters the tree.
+var tab := "lead-acid"
+var key := ""
+var session: RefCounted
+var status: Label
+var source_choice: OptionButton
+var container_list: VBoxContainer
+var warehouse_choice: OptionButton
+var warehouse_grams: SpinBox
+var survey_choice: OptionButton
+var draft: Array = []
+var draft_rows: VBoxContainer
+var draft_estimate: Label
+var pending_line: Label
+var results: VBoxContainer
+var curve_box: VBoxContainer
+var records: VBoxContainer
+var study_column: RefCounted
+
+var _operations_scroll: ScrollContainer
+## [dropdown, fixed entries, made tags, grams spin or null]
+var _lot_choices: Array = []
+## [dropdown, cell kinds]
+var _cell_choices: Array = []
+var _bench_lots: Array = []
+var _working := false
+var _preparing: Label
+var _shown_results := ""
+var _estimated := {}
+var _estimating := {}
+var _day := 0
+var _pending_text := ""
+
+
+static func refusal_text(response: Dictionary) -> String:
+	var error: Dictionary = response.get("error", {})
+	var code := str(error.get("code", ""))
+	if str(error.get("kind", "")) == "adv_bench" and REFUSALS.has(code):
+		var text := str(TranslationServer.translate(REFUSALS[code]))
+		if error.has("low_c"):
+			return text % [str(int(error.low_c)), str(int(error.high_c))]
+		return text
+	return Work.ResearchJobs.refusal_text(response)
+
+
+func _ready() -> void:
+	key = str(TABS[tab][0])
+	session = NotebookWorkspace.ensure_adv(key)
+	session.open_bench()
+	add_theme_constant_override("separation", 8)
+	var body := View.row(self)
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", 10)
+	_build_samples(body)
+	_build_operations(body)
+	_build_notebook(body)
+	status = View.label("", "DangerLabel", true)
+	status.name = "AdvStatus"
+	add_child(status)
+	refresh()
+
+
+# --- small controls -----------------------------------------------------------
+
+func _dropdown(parent: Control, node_name: String) -> OptionButton:
+	var control := OptionButton.new()
+	control.name = node_name
+	control.fit_to_longest_item = false
+	control.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	control.clip_text = true
+	control.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	control.custom_minimum_size = Vector2(100, 24)
+	control.item_selected.connect(func(_i: int):
+		control.tooltip_text = control.get_item_text(control.selected) if control.selected >= 0 else "")
+	parent.add_child(control)
+	return control
+
+
+func _spin(parent: Control, node_name: String, minimum: float, maximum: float, step: float, initial: float) -> SpinBox:
+	var control := SpinBox.new()
+	control.name = node_name
+	control.min_value = minimum
+	control.max_value = maximum
+	control.step = step
+	control.value = initial
+	control.custom_minimum_size = Vector2(96, 26)
+	parent.add_child(control)
+	return control
+
+
+func _number(text_key: String, value: float) -> String:
+	var template := tr(text_key)
+	return template % (int(round(value)) if template.contains("%d") else Metallurgy._number_text(value))
+
+
+## A line whose label is the catalog text filled with the spin box's value.
+func _value_row(parent: Control, text_key: String, minimum: float, maximum: float, step: float, initial: float, node_name: String) -> SpinBox:
+	var line := View.row(parent)
+	line.add_theme_constant_override("separation", 6)
+	var text := View.label("", "NoteLabel", true)
+	text.name = node_name + "Label"
+	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line.add_child(text)
+	var control := _spin(line, node_name, minimum, maximum, step, initial)
+	var render := func(v: float): text.text = _number(text_key, v)
+	control.value_changed.connect(render)
+	render.call(initial)
+	return control
+
+
+## A material and how much of it: [dropdown, spin]. `fixed` are stock IDs or
+## `auto:<tag>`; `made` the tags of bench lots also offered.
+func _lot_row(parent: Control, node_name: String, fixed: Array, made: Array, grams: float, maximum: float = 5000.0) -> Array:
+	var line := View.row(parent)
+	line.add_theme_constant_override("separation", 6)
+	var choice := _dropdown(line, node_name)
+	var label := View.label("", "NoteLabel")
+	label.name = node_name + "GramsLabel"
+	line.add_child(label)
+	var spin := _spin(line, node_name + "Grams", 0.0, maximum, 0.1, grams)
+	var render := func(v: float): label.text = _number("soap_panel.weigh_amount", v)
+	spin.value_changed.connect(render)
+	render.call(grams)
+	_lot_choices.append([choice, fixed, made])
+	# A lot already on the bench is offered whole.
+	choice.item_selected.connect(func(_i: int):
+		for lot: Dictionary in _bench_lots:
+			if str(lot.id) == str(View.value(choice)) and not Words.STOCKS.has(str(lot.id)):
+				spin.value = floorf(float(lot.kg) * 10000.0) / 10.0)
+	return [choice, spin]
+
+
+## A material with no amount asked (the whole of it is used).
+func _lot_only(parent: Control, node_name: String, fixed: Array, made: Array) -> OptionButton:
+	var choice := _dropdown(View.row(parent), node_name)
+	_lot_choices.append([choice, fixed, made])
+	return choice
+
+
+func _cell_choice(parent: Control, node_name: String, kinds: Array) -> OptionButton:
+	var choice := _dropdown(View.row(parent), node_name)
+	_cell_choices.append([choice, kinds])
+	return choice
+
+
+func _named_choice(parent: Control, heading_key: String, node_name: String, options: Array) -> OptionButton:
+	var line := View.row(parent)
+	line.add_theme_constant_override("separation", 6)
+	if not heading_key.is_empty():
+		line.add_child(View.label(tr(heading_key), "NoteLabel"))
+	var choice := _dropdown(line, node_name)
+	for option: Array in options:
+		View.add_option(choice, tr(option[1]), option[0])
+	choice.select(0)
+	return choice
+
+
+func _section(parent: Control, heading: String, node_name: String) -> VBoxContainer:
+	parent.add_child(HSeparator.new())
+	var box := View.column(parent)
+	box.name = node_name
+	box.add_theme_constant_override("separation", 5)
+	if not heading.is_empty():
+		box.add_child(View.label(tr(heading), "SectionTitle"))
+	return box
+
+
+func _note(parent: Control, text_key: String, node_name: String, variation: String = "MutedLabel") -> Label:
+	var label := View.label(tr(text_key), variation, true)
+	label.name = node_name
+	parent.add_child(label)
+	return label
+
+
+func _button(parent: Control, action: String, queue: Callable) -> Button:
+	var button := View.button(parent, SavedText.action_name(action), queue)
+	button.name = "Adv_" + action
+	return button
+
+
+## [id, name] chosen in a material or cell dropdown.
+func _chosen(control: OptionButton) -> Array:
+	if control.item_count == 0 or control.selected < 0: return ["", ""]
+	var id := str(View.value(control))
+	for lot: Dictionary in _bench_lots:
+		if str(lot.id) == id: return [id, Words.lot_name(lot)]
+	return [id, control.get_item_text(control.selected)]
+
+
+# --- columns ------------------------------------------------------------------
+
+func _build_samples(parent: Control) -> void:
+	var frame := View.panel(parent, tr("ceramics_panel.column.samples"), 320)
+	var scroll := View.scrollbox(frame)
+	scroll.name = "AdvSamplesScroll"
+	var left := View.column(scroll)
+	left.add_theme_constant_override("separation", 5)
+	var row := View.row(left)
+	row.add_theme_constant_override("separation", 4)
+	source_choice = _dropdown(row, "AdvSources")
+	View.button(row, tr("ceramics_panel.observe"), func(): _queue("observe", {"target": _chosen(source_choice)[0]}, [_chosen(source_choice)[1]])).name = "AdvObserveLot"
+	if key in ["dry-cell", "nickel"]:
+		left.add_child(HSeparator.new())
+		warehouse_choice = _dropdown(View.row(left), "AdvWarehouse")
+		warehouse_grams = _value_row(left, "soap_panel.weigh_amount", 1.0, 100000.0, 1.0, 1000.0, "AdvWarehouseGrams")
+		View.button(left, tr("adv_panel.receive.warehouse"), receive_warehouse).name = "AdvReceiveWarehouse"
+		survey_choice = _dropdown(View.row(left), "AdvSurvey")
+		View.button(left, tr("adv_panel.receive.survey"), receive_survey).name = "AdvReceiveSurvey"
+		_note(left, "adv_panel.receive.note", "AdvReceiveNote")
+	left.add_child(HSeparator.new())
+	container_list = View.column(left)
+	container_list.name = "AdvContainers"
+	container_list.add_theme_constant_override("separation", 1)
+
+
+func _build_operations(parent: Control) -> void:
+	var frame := View.panel(parent, tr("metallurgy_panel.column.operations"), 520)
+	frame.get_parent().size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if tab == "photo":
+		# The danger stays in sight whatever the column scrolls to.
+		_note(frame, "adv_panel.warning.ammoniacal_silver", "AdvAmmoniacalWarning", "DangerLabel")
+	_operations_scroll = View.scrollbox(frame)
+	_operations_scroll.name = "AdvOperationsScroll"
+	var col := View.column(_operations_scroll)
+	col.add_theme_constant_override("separation", 5)
+	_note(col, str(TABS[tab][2]), "AdvDescription", "NoteLabel")
+	match tab:
+		"lead-acid": _build_lead_acid(col)
+		"dry-cell": _build_dry_cell(col)
+		"nickel": _build_nickel(col)
+		"nickel-iron": _build_nickel_iron(col)
+		"photo": _build_photo(col)
+		"silicon": _build_silicon(col)
+
+	col.add_child(HSeparator.new())
+	col.add_child(View.label(tr("research_work.draft.title"), "NoteLabel"))
+	draft_rows = View.column(col)
+	draft_rows.name = "AdvDraftRows"
+	draft_rows.add_theme_constant_override("separation", 2)
+	draft_estimate = View.label("", "MutedLabel", true)
+	draft_estimate.name = "AdvDraftEstimate"
+	col.add_child(draft_estimate)
+	var actions := View.row(col)
+	actions.name = "AdvDraftActions"
+	View.button(actions, tr("research_work.draft.request"), request_draft).name = "AdvDraftRequest"
+	View.button(actions, tr("research_work.draft.clear"), clear_draft).name = "AdvDraftClear"
+
+	col.add_child(HSeparator.new())
+	pending_line = View.label("", "NoteLabel", true)
+	pending_line.name = "AdvPending"
+	col.add_child(pending_line)
+	results = View.column(col)
+	results.name = "AdvResults"
+	results.add_theme_constant_override("separation", 2)
+	match tab:
+		"dry-cell": _note(col, "adv_panel.note.recovery_rate", "AdvNote")
+		"nickel-iron": _note(col, "adv_panel.note.nickel_emf", "AdvNote")
+
+
+func _look_row(parent: Control, cell: bool = true) -> HBoxContainer:
+	var row := View.row(parent)
+	row.add_theme_constant_override("separation", 6)
+	if cell:
+		View.button(row, tr("ceramics_panel.observe"), func(): _queue("observe", {"target": "auto:cell"}, [tr(str(TABS[tab][1]))])).name = "AdvObserveCell"
+		View.button(row, tr("elec_panel.disassemble"), func(): _queue("disassemble", {"cell": "auto:cell"}, [])).name = "AdvDisassemble"
+	return row
+
+
+## 「充電する」「放電する」 with their settings.
+func _run_inputs(box: Control, kind: String, current: float, maximum_a: float, hours: float, voltage: float, voltage_key: String) -> void:
+	var amps := _value_row(box, "salt_panel.input.current", 0.01, maximum_a, 0.01, current, "AdvCurrent")
+	var time := _value_row(box, "salt_panel.input.hours", 0.1, 200.0, 0.1, hours, "AdvHours")
+	var temperature := _value_row(box, "salt_panel.input.temperature", 0, 60, 1, 25, "AdvTemperature")
+	var limit := _value_row(box, "adv_panel.input.cutoff", 0.0, 4.0, 0.01, voltage, "AdvCutoff")
+	var row := View.row(box)
+	row.add_theme_constant_override("separation", 6)
+	for charge: bool in [true, false]:
+		var action := "adv_charge" if charge else "adv_discharge"
+		_button(row, action, func():
+			var step := {"charge": charge, "current_a": snappedf(amps.value, 0.01), "hours": snappedf(time.value, 0.1), "temperature_c": temperature.value}
+			step[voltage_key] = snappedf(limit.value, 0.01)
+			_queue(kind, step, [_number("salt_panel.input.current", amps.value), _number("salt_panel.input.hours", time.value), _number("salt_panel.input.temperature", temperature.value)], action))
+
+
+func _build_lead_acid(col: Control) -> void:
+	var acid := _section(col, "", "AdvAcidSection")
+	var gravity := _value_row(acid, "adv_panel.input.gravity", 1.05, 1.35, 0.01, 1.25, "AdvGravity")
+	var total := _value_row(acid, "soap_panel.weigh_amount", 10.0, 3000.0, 1.0, 900.0, "AdvAcidGrams")
+	_button(acid, "la_acid", func(): _queue("la_acid", {"specific_gravity": snappedf(gravity.value, 0.01), "grams": total.value},
+		[_number("adv_panel.input.gravity", gravity.value), _number("soap_panel.weigh_amount", total.value)]))
+
+	var paste := _section(col, "", "AdvPasteSection")
+	var grid := _lot_row(paste, "AdvGrid", ["la-lead-sheet"], [], 200.0)
+	var litharge := _lot_row(paste, "AdvLitharge", ["la-litharge"], [], 100.0)
+	_button(paste, "la_paste", func(): _queue("la_paste",
+		{"grid": _chosen(grid[0])[0], "grid_grams": grid[1].value, "litharge": _chosen(litharge[0])[0], "litharge_grams": litharge[1].value},
+		[_chosen(grid[0])[1], _chosen(litharge[0])[1]]))
+
+	var assemble := _section(col, "", "AdvAssembleSection")
+	assemble.add_child(View.label(tr("elec_panel.obs.cathode"), "NoteLabel"))
+	var negative := _lot_row(assemble, "AdvNegative", ["auto:plate", "la-lead-sheet"], ["plate", "negative"], 300.0)
+	assemble.add_child(View.label(tr("elec_panel.obs.anode"), "NoteLabel"))
+	var positive := _lot_row(assemble, "AdvPositive", ["auto:plate", "la-lead-sheet"], ["plate", "positive"], 300.0)
+	var liquid := _lot_row(assemble, "AdvAcid", ["auto:acid"], ["acid"], 600.0)
+	var gap := _value_row(assemble, "adv_panel.input.gap", 2.0, 20.0, 0.5, 8.0, "AdvGap")
+	_button(assemble, "adv_assemble", func(): _queue("la_assemble",
+		{"negative": _chosen(negative[0])[0], "negative_grams": negative[1].value, "positive": _chosen(positive[0])[0], "positive_grams": positive[1].value,
+			"acid": _chosen(liquid[0])[0], "acid_grams": liquid[1].value, "gap_mm": gap.value},
+		[_chosen(negative[0])[1], _chosen(positive[0])[1], _chosen(liquid[0])[1]], "adv_assemble"))
+
+	var run := _section(col, "", "AdvRunSection")
+	_run_inputs(run, "la_run", 2.0, 10.0, 20.0, 0.0, "cutoff_v")
+	_look_row(run)
+
+	var test := _section(col, "", "AdvTestSection")
+	var target := _dropdown(View.row(test), "AdvHydrometerTarget")
+	_lot_choices.append([target, ["auto:cell", "auto:acid"], ["acid"]])
+	_button(test, "la_hydrometer", func(): _queue("la_hydrometer", {"target": _chosen(target)[0]}, [_chosen(target)[1]]))
+	_note(test, "adv_panel.note.hydrometer", "AdvHydrometerNote")
+	var titrate := _lot_row(test, "AdvTitrate", ["auto:acid"], ["acid"], 5.0)
+	_button(test, "la_titrate", func(): _queue("la_titrate", {"lot": _chosen(titrate[0])[0], "grams": titrate[1].value}, [_chosen(titrate[0])[1]]))
+
+
+func _build_dry_cell(col: Control) -> void:
+	var liquid := _section(col, "", "AdvLiquidSection")
+	var parts: Array = []
+	for entry: Array in [["lc-water", 200.0], ["lc-sal-ammoniac", 50.0], ["lc-zinc-chloride", 20.0]]:
+		parts.append(_lot_row(liquid, "AdvPart%d" % parts.size(), [entry[0]], [], entry[1]))
+	_button(liquid, "dc_liquid", func(): _queue("dc_liquid", {"parts": _parts(parts)}, _part_names(parts)))
+
+	var assemble := _section(col, "", "AdvAssembleSection")
+	var zinc := _lot_row(assemble, "AdvZinc", ["lc-zinc"], ["can"], 100.0)
+	var ore := _lot_row(assemble, "AdvOre", ["lc-ore", "lc-ore-ferruginous"], ["received", "field", "usedmix"], 400.0)
+	var carbon := _lot_row(assemble, "AdvCarbon", ["lc-carbon"], [], 80.0)
+	var electrolyte := _lot_row(assemble, "AdvElectrolyte", ["auto:liquid"], ["liquid", "paste"], 250.0)
+	_button(assemble, "adv_assemble", func(): _queue("dc_assemble",
+		{"zinc": _chosen(zinc[0])[0], "zinc_grams": zinc[1].value, "ore": _chosen(ore[0])[0], "ore_grams": ore[1].value,
+			"carbon": _chosen(carbon[0])[0], "carbon_grams": carbon[1].value, "liquid": _chosen(electrolyte[0])[0], "liquid_grams": electrolyte[1].value},
+		[_chosen(ore[0])[1], _chosen(electrolyte[0])[1]], "adv_assemble"))
+
+	var run := _section(col, "", "AdvRunSection")
+	var load := _value_row(run, "elec_panel.input.resistance", 0.01, 10000.0, 0.01, 10.0, "AdvLoad")
+	var hours := _value_row(run, "salt_panel.input.hours", 0.1, 200.0, 0.1, 2.0, "AdvHours")
+	var temperature := _value_row(run, "salt_panel.input.temperature", 0, 45, 1, 20, "AdvTemperature")
+	var cutoff := _value_row(run, "adv_panel.input.cutoff", 0.0, 2.0, 0.01, 0.0, "AdvCutoff")
+	_button(run, "adv_discharge", func(): _queue("dc_run",
+		{"load_ohm": snappedf(load.value, 0.01), "hours": snappedf(hours.value, 0.1), "temperature_c": temperature.value, "cutoff_v": snappedf(cutoff.value, 0.01)},
+		[_number("elec_panel.input.resistance", load.value), _number("salt_panel.input.hours", hours.value)], "adv_discharge"))
+	var rest := _value_row(run, "adv_panel.input.rest_hours", 0.1, 200.0, 0.1, 12.0, "AdvRestHours")
+	_button(run, "dc_rest", func(): _queue("dc_rest", {"hours": snappedf(rest.value, 0.1), "temperature_c": temperature.value},
+		[_number("adv_panel.input.rest_hours", rest.value)]))
+	_look_row(run)
+
+	var test := _section(col, "", "AdvTestSection")
+	var sample := _lot_row(test, "AdvAssay", ["lc-ore", "lc-ore-ferruginous"], ["received", "field", "usedmix"], 5.0, 50.0)
+	_button(test, "dc_assay", func(): _queue("dc_assay", {"lot": _chosen(sample[0])[0], "grams": sample[1].value}, [_chosen(sample[0])[1]]))
+
+
+func _parts(rows: Array) -> Array:
+	var parts: Array = []
+	for row: Array in rows:
+		var id := str(_chosen(row[0])[0])
+		if not id.is_empty() and row[1].value > 0.0: parts.append([id, row[1].value])
+	return parts
+
+
+func _part_names(rows: Array) -> Array:
+	var names: Array = []
+	for row: Array in rows:
+		if not str(_chosen(row[0])[0]).is_empty() and row[1].value > 0.0:
+			names.append(str(_chosen(row[0])[1]) + " " + _number("soap_panel.weigh_amount", row[1].value))
+	return names
+
+
+## A furnace roast: [lot row, temperature, air, minutes].
+func _roast_inputs(box: Control, prefix: String, fixed: Array, made: Array, grams: float, celsius: float, low: float, high: float, air: float, minutes: float) -> Array:
+	var lot := _lot_row(box, prefix, fixed, made, grams)
+	var temperature := _value_row(box, "metallurgy_panel.lead.roast_temperature", low, high, 1, celsius, prefix + "Temperature")
+	var blast := _value_row(box, "metallurgy_panel.lead.air", 0, 200, 5, air, prefix + "Air")
+	var hold := _value_row(box, "metallurgy_panel.lead.roast_hold", 1, 1440, 1, minutes, prefix + "Minutes")
+	return [lot, temperature, blast, hold]
+
+
+func _roast_step(inputs: Array) -> Dictionary:
+	return {"lot": _chosen(inputs[0][0])[0], "grams": inputs[0][1].value, "temperature_c": inputs[1].value,
+		"air_percent": inputs[2].value, "minutes": inputs[3].value}
+
+
+func _build_nickel(col: Control) -> void:
+	var roast := _section(col, "", "AdvRoastSection")
+	var roasting := _roast_inputs(roast, "AdvRoast", ["ni-ore"], ["received", "field"], 1000.0, 627.0, 400.0, 900.0, 70.0, 240.0)
+	_button(roast, "ni_roast", func(): _queue("ni_roast", _roast_step(roasting), [_chosen(roasting[0][0])[1], _number("metallurgy_panel.lead.roast_temperature", roasting[1].value)]))
+
+	var smelt := _section(col, "", "AdvSmeltSection")
+	var calcine := _lot_row(smelt, "AdvCalcine", ["auto:calcine"], ["calcine"], 900.0)
+	var fluxes: Array = []
+	for entry: Array in [["ni-iron-ore", 1000.0], ["ni-limestone", 450.0], ["ni-charcoal", 60.0]]:
+		fluxes.append(_lot_row(smelt, "AdvFlux%d" % fluxes.size(), [entry[0], "ni-silica"], [], entry[1]))
+	var hold := _value_row(smelt, "metallurgy_panel.cu.matte.hold", 1, 1440, 1, 120, "AdvSmeltMinutes")
+	_button(smelt, "ni_smelt", func(): _queue("ni_smelt",
+		{"calcine": _chosen(calcine[0])[0], "grams": calcine[1].value, "fluxes": _parts(fluxes), "minutes": hold.value},
+		[_chosen(calcine[0])[1]] + _part_names(fluxes)))
+
+	var refine := _section(col, "", "AdvRefineSection")
+	var matte := _lot_row(refine, "AdvMatte", ["auto:matte"], ["matte"], 100.0)
+	var silica := _lot_row(refine, "AdvSilica", ["ni-silica"], [], 13.0)
+	_button(refine, "ni_refine", func(): _queue("ni_refine",
+		{"matte": _chosen(matte[0])[0], "grams": matte[1].value, "fluxes": _parts([silica])},
+		[_chosen(matte[0])[1]] + _part_names([silica])))
+
+	var dead := _section(col, "", "AdvDeadSection")
+	var dead_roast := _roast_inputs(dead, "AdvDead", ["auto:refined"], ["refined", "matte"], 50.0, 1000.0, 700.0, 1200.0, 150.0, 240.0)
+	_button(dead, "ni_dead_roast", func(): _queue("ni_dead_roast", _roast_step(dead_roast), [_chosen(dead_roast[0][0])[1], _number("metallurgy_panel.lead.roast_temperature", dead_roast[1].value)]))
+
+	var reduce := _section(col, "", "AdvReduceSection")
+	var oxide := _lot_row(reduce, "AdvOxide", ["auto:oxide"], ["oxide"], 30.0)
+	var charcoal := _lot_row(reduce, "AdvCharcoal", ["ni-charcoal"], [], 20.0)
+	var temperature := _value_row(reduce, "salt_panel.input.temperature", 800, 1300, 1, 1150, "AdvReduceTemperature")
+	var minutes := _value_row(reduce, "elec_panel.input.minutes", 1, 1440, 1, 300, "AdvReduceMinutes")
+	_button(reduce, "ni_reduce", func(): _queue("ni_reduce",
+		{"oxide": _chosen(oxide[0])[0], "grams": oxide[1].value, "charcoal": _chosen(charcoal[0])[0], "charcoal_grams": charcoal[1].value,
+			"temperature_c": temperature.value, "minutes": minutes.value},
+		[_chosen(oxide[0])[1], _number("salt_panel.input.temperature", temperature.value)]))
+
+	var wet := _section(col, "", "AdvHydroxideSection")
+	var dissolve := _lot_row(wet, "AdvDissolve", ["auto:oxide"], ["oxide"], 20.0)
+	var acid := _lot_row(wet, "AdvDilute", ["ni-acid"], [], 300.0)
+	var soda := _lot_row(wet, "AdvSoda", ["ni-soda"], [], 300.0)
+	_button(wet, "ni_hydroxide", func(): _queue("ni_hydroxide",
+		{"oxide": _chosen(dissolve[0])[0], "grams": dissolve[1].value, "acid": _chosen(acid[0])[0], "acid_grams": acid[1].value,
+			"soda": _chosen(soda[0])[0], "soda_grams": soda[1].value},
+		[_chosen(dissolve[0])[1]]))
+
+	var test := _section(col, "", "AdvTestSection")
+	var sample := _lot_row(test, "AdvAssay", ["ni-ore", "auto:matte"],
+		["received", "field", "calcine", "matte", "slag", "refined", "rslag", "oxide", "metal", "cake", "residue"], 5.0, 50.0)
+	_button(test, "ni_assay", func(): _queue("ni_assay", {"lot": _chosen(sample[0])[0], "grams": sample[1].value}, [_chosen(sample[0])[1]]))
+
+
+func _build_nickel_iron(col: Control) -> void:
+	var assemble := _section(col, "", "AdvAssembleSection")
+	var hydroxide := _lot_row(assemble, "AdvHydroxide", ["ni-hydroxide", "auto:cake"], ["cake", "positive"], 20.0)
+	var conductor := _lot_row(assemble, "AdvConductor", ["ni-graphite", "ni-flake", "auto:metal"], ["metal"], 5.0)
+	var iron := _lot_row(assemble, "AdvIron", ["ni-iron-powder"], ["negative"], 30.0)
+	var potash := _lot_row(assemble, "AdvPotash", ["ni-potash"], ["potash"], 200.0)
+	_button(assemble, "adv_assemble", func(): _queue("ni_assemble",
+		{"hydroxide": _chosen(hydroxide[0])[0], "hydroxide_grams": hydroxide[1].value, "conductor": _chosen(conductor[0])[0], "conductor_grams": conductor[1].value,
+			"iron": _chosen(iron[0])[0], "iron_grams": iron[1].value, "liquid": _chosen(potash[0])[0], "liquid_grams": potash[1].value},
+		[_chosen(hydroxide[0])[1], _chosen(conductor[0])[1]], "adv_assemble"))
+	var run := _section(col, "", "AdvRunSection")
+	_run_inputs(run, "ni_run", 0.3, 10.0, 20.0, 0.0, "limit_v")
+	_look_row(run)
+
+
+func _build_photo(col: Control) -> void:
+	var mix := _section(col, "", "AdvMixSection")
+	var stocks := ["", "ph-water", "ph-salt", "ph-copperas", "ph-thiosulfate", "ph-ammonia", "ph-lye", "ph-formaldehyde", "ph-sugar", "ph-nitric-acid"]
+	var parts: Array = []
+	for first: String in ["ph-water", "ph-copperas", ""]:
+		var ordered: Array = [first] + stocks.filter(func(s: String): return s != first) + ["auto:nitrate", "auto:mix"]
+		parts.append(_lot_row(mix, "AdvPart%d" % parts.size(), ordered, ["mix", "fix", "nitrate"], 50.0 if not first.is_empty() else 0.0))
+	_button(mix, "ph_mix", func(): _queue("ph_mix", {"parts": _parts(parts)}, _part_names(parts)))
+
+	var dissolve := _section(col, "", "AdvDissolveSection")
+	var silver := _lot_row(dissolve, "AdvSilver", ["ph-silver"], [], 40.0)
+	var nitric := _lot_row(dissolve, "AdvNitric", ["ph-nitric-acid"], [], 125.0)
+	_button(dissolve, "ph_dissolve", func(): _queue("ph_dissolve", {"silver_grams": silver[1].value, "acid_grams": nitric[1].value},
+		_part_names([silver, nitric])))
+
+	var coat := _section(col, "", "AdvCoatSection")
+	var substrate := _named_choice(coat, "", "AdvSubstrate", [["paper", "adv_panel.name.paper"], ["glass", "adv_panel.name.glass_plate"]])
+	var salt := _lot_row(coat, "AdvSalt", ["ph-salt", "auto:mix"], ["mix"], 0.5)
+	var nitrate := _lot_row(coat, "AdvNitrate", ["auto:mix", "auto:nitrate"], ["mix", "nitrate"], 2.0)
+	_button(coat, "ph_coat", func(): _queue("ph_coat",
+		{"substrate": str(View.value(substrate)), "salt": _chosen(salt[0])[0], "salt_grams": salt[1].value,
+			"silver": _chosen(nitrate[0])[0], "silver_grams": nitrate[1].value},
+		[substrate.get_item_text(substrate.selected), _chosen(salt[0])[1], _chosen(nitrate[0])[1]]))
+
+	var expose := _section(col, "", "AdvExposeSection")
+	var sheet := _cell_choice(expose, "AdvSheet", ["paper", "glass"])
+	var light := _named_choice(expose, "adv_panel.input.light", "AdvLight",
+		[["shade", "adv_panel.light.shade"], ["sun", "adv_panel.light.sun"], ["overcast", "adv_panel.light.overcast"], ["candle", "adv_panel.light.candle"]])
+	var distance := _value_row(expose, "adv_panel.input.candle", 0.1, 5.0, 0.1, 1.0, "AdvDistance")
+	var seconds := _value_row(expose, "adv_panel.input.seconds", 0.1, 3600.0, 0.1, 2.0, "AdvSeconds")
+	var wedge := CheckBox.new()
+	wedge.name = "AdvWedge"
+	wedge.text = tr("adv_panel.input.wedge")
+	wedge.button_pressed = true
+	expose.add_child(wedge)
+	var candle := func(_i: int): distance.get_parent().visible = str(View.value(light)) == "candle"
+	light.item_selected.connect(candle)
+	candle.call(0)
+	_button(expose, "ph_expose", func(): _queue("ph_expose",
+		{"sheet": _chosen(sheet)[0], "light": str(View.value(light)), "distance_m": snappedf(distance.value, 0.1),
+			"seconds": snappedf(seconds.value, 0.1), "wedge": wedge.button_pressed},
+		[_chosen(sheet)[1], light.get_item_text(light.selected), _number("adv_panel.input.seconds", seconds.value)]))
+
+	var immerse := _section(col, "", "AdvImmerseSection")
+	var bath_sheet := _cell_choice(immerse, "AdvBathSheet", ["paper", "glass"])
+	var bath_line := View.row(immerse)
+	bath_line.add_child(View.label(tr("adv_panel.input.bath"), "NoteLabel"))
+	var bath := _dropdown(bath_line, "AdvBath")
+	_lot_choices.append([bath, ["auto:mix", "auto:fix", "ph-water", "ph-thiosulfate", "ph-copperas", "ph-salt"], ["mix", "fix"]])
+	var minutes := _value_row(immerse, "elec_panel.input.minutes", 0.1, 600.0, 0.1, 5.0, "AdvMinutes")
+	var temperature := _value_row(immerse, "salt_panel.input.temperature", 0, 60, 1, 20, "AdvTemperature")
+	_button(immerse, "ph_immerse", func(): _queue("ph_immerse",
+		{"sheet": _chosen(bath_sheet)[0], "bath": _chosen(bath)[0], "minutes": snappedf(minutes.value, 0.1), "temperature_c": temperature.value},
+		[_chosen(bath_sheet)[1], _chosen(bath)[1], _number("elec_panel.input.minutes", minutes.value)]))
+
+	var read := _section(col, "", "AdvReadSection")
+	var read_sheet := _cell_choice(read, "AdvReadSheet", ["paper", "glass"])
+	var step := _value_row(read, "adv_panel.input.step", 1, 10, 1, 1, "AdvStep")
+	var read_row := View.row(read)
+	read_row.add_theme_constant_override("separation", 6)
+	_button(read_row, "ph_density", func(): _queue("ph_density", {"sheet": _chosen(read_sheet)[0], "step": int(step.value)},
+		[_chosen(read_sheet)[1], _number("adv_panel.input.step", step.value)]))
+	_button(read_row, "ph_weigh", func(): _queue("ph_weigh", {"sheet": _chosen(read_sheet)[0]}, [_chosen(read_sheet)[1]]))
+	View.button(read_row, tr("ceramics_panel.observe"), func(): _queue("observe", {"target": _chosen(read_sheet)[0]}, [_chosen(read_sheet)[1]])).name = "AdvObserveSheet"
+
+	curve_box = _section(col, "adv_panel.section.curve", "AdvCurveSection")
+	var curve_lines := View.column(curve_box)
+	curve_lines.name = "AdvCurveLines"
+	_note(curve_box, "adv_panel.note.curve", "AdvCurveNote")
+	curve_box = curve_lines
+
+	var mirror := _section(col, "", "AdvMirrorSection")
+	var liquid := _lot_only(mirror, "AdvMirrorLiquid", ["auto:mix"], ["mix"])
+	var reducer := _named_choice(mirror, "", "AdvReducer", [["formaldehyde", "works.item.formalin"], ["sugar", "adv_panel.name.invert_sugar"]])
+	var mirror_minutes := _value_row(mirror, "elec_panel.input.minutes", 0.1, 600.0, 0.1, 15.0, "AdvMirrorMinutes")
+	var mirror_temperature := _value_row(mirror, "salt_panel.input.temperature", 0, 60, 1, 20, "AdvMirrorTemperature")
+	_button(mirror, "ph_mirror", func(): _queue("ph_mirror",
+		{"liquid": _chosen(liquid)[0], "reducer": str(View.value(reducer)), "minutes": snappedf(mirror_minutes.value, 0.1), "temperature_c": mirror_temperature.value},
+		[_chosen(liquid)[1], reducer.get_item_text(reducer.selected)]))
+	var plate := _cell_choice(mirror, "AdvPlate", ["glass"])
+	_button(mirror, "ph_read_mirror", func(): _queue("ph_read_mirror", {"plate": _chosen(plate)[0]}, [_chosen(plate)[1]]))
+	_note(mirror, "adv_panel.note.reflectometer", "AdvReflectometerNote")
+
+	var recover := _section(col, "", "AdvRecoverSection")
+	var used := _lot_only(recover, "AdvRecoverBath", ["auto:fix", "auto:mix"], ["fix", "mix"])
+	var iron := _lot_row(recover, "AdvIron", ["ph-iron"], [], 5.0)
+	var recover_minutes := _value_row(recover, "elec_panel.input.minutes", 0.1, 1440.0, 0.1, 60.0, "AdvRecoverMinutes")
+	_button(recover, "ph_recover", func(): _queue("ph_recover",
+		{"bath": _chosen(used)[0], "iron_grams": iron[1].value, "minutes": snappedf(recover_minutes.value, 0.1), "temperature_c": mirror_temperature.value},
+		[_chosen(used)[1], _number("elec_panel.input.minutes", recover_minutes.value)]))
+
+
+func _build_silicon(col: Control) -> void:
+	var furnace := _section(col, "adv_panel.section.charge", "AdvFurnaceSection")
+	var quartz := _lot_row(furnace, "AdvQuartz", ["si-quartz", "si-sand"], [], 10000.0, 40000.0)
+	var carbon := _lot_row(furnace, "AdvCarbon", ["si-coke", "si-charcoal"], [], 3600.0, 40000.0)
+	var power := _value_row(furnace, "adv_panel.input.power", 5.0, 100.0, 1.0, 60.0, "AdvPower")
+	var hours := _value_row(furnace, "salt_panel.input.hours", 0.1, 24.0, 0.1, 3.0, "AdvHours")
+	var heat := _value_row(furnace, "salt_panel.input.temperature", 1627, 2027, 1, 1977, "AdvFurnaceTemperature")
+	_button(furnace, "si_furnace", func(): _queue("si_furnace",
+		{"quartz": _chosen(quartz[0])[0], "quartz_grams": quartz[1].value, "carbon": _chosen(carbon[0])[0], "carbon_grams": carbon[1].value,
+			"power_kw": power.value, "hours": snappedf(hours.value, 0.1), "temperature_c": heat.value},
+		[_chosen(quartz[0])[1], _chosen(carbon[0])[1], _number("adv_panel.input.power", power.value), _number("salt_panel.input.hours", hours.value)]))
+	_note(furnace, "adv_panel.warning.monoxide", "AdvMonoxideWarning", "DangerLabel")
+
+	var assay := _section(col, "", "AdvAssaySection")
+	var sample := _lot_row(assay, "AdvAssay", ["auto:furnace-metal"], ["furnace-metal", "furnace-carbide"], 5.0)
+	var lye := _lot_row(assay, "AdvLye", ["si-lye"], [], 500.0)
+	var assay_minutes := _value_row(assay, "elec_panel.input.minutes", 1, 1440, 1, 60, "AdvAssayMinutes")
+	var assay_temperature := _value_row(assay, "salt_panel.input.temperature", 25, 99, 1, 90, "AdvAssayTemperature")
+	_button(assay, "si_assay", func(): _queue("si_assay",
+		{"sample": _chosen(sample[0])[0], "grams": sample[1].value, "lye_grams": lye[1].value, "minutes": assay_minutes.value, "temperature_c": assay_temperature.value},
+		[_chosen(sample[0])[1]]))
+	_note(assay, "adv_panel.warning.hydrogen", "AdvHydrogenWarning", "DangerLabel")
+
+	var chlorinate := _section(col, "", "AdvChlorinateSection")
+	var metal := _lot_row(chlorinate, "AdvMetal", ["auto:furnace-metal"], ["furnace-metal", "furnace-carbide"], 600.0)
+	var gas := _value_row(chlorinate, "soap_panel.weigh_amount", 1.0, 20000.0, 1.0, 2400.0, "AdvGasGrams")
+	var reactor := _value_row(chlorinate, "salt_panel.input.temperature", 177, 427, 1, 327, "AdvReactorTemperature")
+	var duration := _value_row(chlorinate, "elec_panel.input.minutes", 1, 1440, 1, 120, "AdvReactorMinutes")
+	var trap := _value_row(chlorinate, "hp_panel.input.cold", -3, 27, 1, 0, "AdvTrapTemperature")
+	var row := View.row(chlorinate)
+	row.add_theme_constant_override("separation", 6)
+	for chlorine: bool in [false, true]:
+		var action := "si_chlorine" if chlorine else "si_hcl"
+		_button(row, action, func(): _queue("si_chlorinate",
+			{"sample": _chosen(metal[0])[0], "grams": metal[1].value, "chlorine": chlorine, "reagent_grams": gas.value,
+				"temperature_c": reactor.value, "minutes": duration.value, "trap_c": trap.value},
+			[_chosen(metal[0])[1], _number("soap_panel.weigh_amount", gas.value), _number("salt_panel.input.temperature", reactor.value)], action))
+	_note(chlorinate, "adv_panel.warning.acid_gas", "AdvAcidGasWarning", "DangerLabel")
+
+	var column := _section(col, "", "AdvRectifySection")
+	var feed := _lot_only(column, "AdvFeed", ["auto:chloride"], ["chloride", "column-cut"])
+	var stages := _value_row(column, "hp_panel.input.column_stages", 2, 60, 1, 15, "AdvStages")
+	var reflux := _value_row(column, "adv_panel.input.reflux", 0.1, 50.0, 0.1, 8.0, "AdvReflux")
+	var heater := _value_row(column, "adv_panel.input.power", 0.05, 5.0, 0.05, 0.6, "AdvHeater")
+	var condenser := _value_row(column, "hp_panel.input.cold", -3, 27, 1, 2, "AdvCondenser")
+	column.add_child(View.label(tr("adv_panel.input.cuts"), "NoteLabel"))
+	var first := _value_row(column, "adv_panel.input.cut", -40.0, 200.0, 0.1, 31.0, "AdvCut1")
+	var second := _value_row(column, "adv_panel.input.cut", -40.0, 200.0, 0.1, 33.0, "AdvCut2")
+	var longest := _value_row(column, "salt_panel.input.hours", 0.1, 48.0, 0.1, 24.0, "AdvColumnHours")
+	_button(column, "si_rectify", func(): _queue("si_rectify",
+		{"feed": _chosen(feed)[0], "stages": int(stages.value), "reflux": snappedf(reflux.value, 0.1), "power_kw": snappedf(heater.value, 0.05),
+			"condenser_c": condenser.value, "head_limits_c": [snappedf(first.value, 0.1), snappedf(second.value, 0.1)], "hours": snappedf(longest.value, 0.1)},
+		[_chosen(feed)[1], _number("hp_panel.input.column_stages", stages.value), _number("adv_panel.input.reflux", reflux.value)]))
+
+	var analyse := _section(col, "", "AdvAnalyseSection")
+	var cut := _lot_row(analyse, "AdvCut", ["auto:column-cut", "auto:chloride"], ["column-cut", "chloride", "column-pot"], 5.0, 100.0)
+	_button(analyse, "si_analyse", func(): _queue("si_analyse", {"lot": _chosen(cut[0])[0], "grams": cut[1].value}, [_chosen(cut[0])[1]]))
+	_note(analyse, "adv_panel.warning.chlorosilane", "AdvChlorosilaneWarning", "DangerLabel")
+
+
+# --- materials and containers -------------------------------------------------
+
+func _bench() -> Dictionary:
+	var bench: Variant = session.get_state().get("bench")
+	return bench if bench is Dictionary else {}
+
+
+## Stocks first (by ID), then what was made, in the order made.
+func _sorted_lots(bench: Dictionary) -> Array:
+	var lots: Array = bench.get("lots", []).duplicate()
+	lots.sort_custom(func(a: Dictionary, b: Dictionary):
+		return [int(a.number), str(a.id)] < [int(b.number), str(b.id)])
+	return lots
+
+
+static func _held_g(kg: float) -> String:
+	return Bar.grouped("%.1f" % (kg * 1000.0))
+
+
+func _item_text(lot: Dictionary) -> String:
+	return tr("metallurgy_panel.item_lot") % [Words.lot_name(lot), _held_g(float(lot.kg))]
+
+
+func _auto_text(entry: String) -> String:
+	var tag := entry.trim_prefix("auto:")
+	if tag == "cell": return tr(str(TABS[tab][1]))
+	return Words.made_name({"lead-acid": "la", "dry-cell": "lc", "nickel": "ni", "photo": "ph", "silicon": "si"}[key], tag)
+
+
+func _fill_lot_choice(control: OptionButton, fixed: Array, made: Array) -> void:
+	var had := control.item_count > 0 and control.selected >= 0
+	var previous := str(View.value(control)) if had else ""
+	control.clear()
+	var listed: Array[String] = []
+	for entry: String in fixed:
+		if entry.is_empty():
+			View.add_option(control, "—", "")
+		elif entry.begins_with("auto:"):
+			View.add_option(control, _auto_text(entry), entry)
+		else:
+			for lot: Dictionary in _bench_lots:
+				if str(lot.id) == entry:
+					View.add_option(control, _item_text(lot), entry)
+					listed.append(entry)
+	for lot: Dictionary in _bench_lots:
+		if int(lot.number) > 0 and str(lot.tag) in made and not str(lot.id) in listed:
+			View.add_option(control, _item_text(lot), str(lot.id))
+	if control.item_count > 0:
+		control.select(0)
+		if had: View.choose(control, previous)
+	control.tooltip_text = control.get_item_text(control.selected) if control.selected >= 0 else ""
+
+
+func _cell_name(cell: Dictionary) -> String:
+	var kind := str(cell.kind)
+	var name := tr({"paper": "adv_panel.name.paper", "glass": "adv_panel.name.glass_plate", "accumulator": "adv_panel.tab.lead_acid",
+		"dry-cell": "adv_panel.tab.dry_cell", "nickel-iron": "adv_panel.tab.nickel_iron"}[kind])
+	return "%s %d" % [name, int(cell.number)]
+
+
+func _render_sources(bench: Dictionary) -> void:
+	var lots := _sorted_lots(bench)
+	var cells: Array = bench.get("cells", [])
+	var snapshot := JSON.stringify([lots, cells])
+	if container_list.get_meta("shown", "") == snapshot: return
+	container_list.set_meta("shown", snapshot)
+	_bench_lots = lots
+	var chosen: Variant = View.value(source_choice) if source_choice.item_count > 0 else null
+	source_choice.clear()
+	for lot: Dictionary in lots:
+		View.add_option(source_choice, _item_text(lot), str(lot.id))
+	if chosen != null: View.choose(source_choice, chosen)
+	if source_choice.selected < 0 and source_choice.item_count > 0: source_choice.select(0)
+	View.clear(container_list)
+	for lot: Dictionary in lots:
+		var line := View.row(container_list)
+		line.add_theme_constant_override("separation", 8)
+		var name := View.label(Words.lot_name(lot), "MutedLabel", true)
+		name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		line.add_child(name)
+		var mass := View.label(_held_g(float(lot.kg)) + " g", "MonoLabel")
+		mass.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		line.add_child(mass)
+	for entry: Array in _lot_choices:
+		_fill_lot_choice(entry[0], entry[1], entry[2])
+	for entry: Array in _cell_choices:
+		var control: OptionButton = entry[0]
+		var previous := str(View.value(control)) if control.item_count > 0 else ""
+		control.clear()
+		var first: String = "auto:" + str(entry[1][0])
+		View.add_option(control, tr("adv_panel.name.paper" if entry[1][0] == "paper" else "adv_panel.name.glass_plate"), first)
+		for cell: Dictionary in cells:
+			if str(cell.kind) in entry[1]: View.add_option(control, _cell_name(cell), str(cell.id))
+		if not previous.is_empty(): View.choose(control, previous)
+		if control.selected < 0: control.select(0)
+
+
+## Ore lying in the warehouse and survey samples not yet taken.
+func _render_ore() -> void:
+	if warehouse_choice == null: return
+	var ore := "material.manganese_ore" if key == "dry-cell" else "material.nickel_sulfide_ore"
+	var name := tr("planet.resource.manganese_ore" if key == "dry-cell" else "planet.resource.nickel_ore")
+	var world: Variant = RegionWorkspace.session
+	warehouse_choice.clear()
+	survey_choice.clear()
+	if SandboxWorkspace.active and SandboxWorkspace.session != null and world != null:
+		var stored: Dictionary = SandboxWorkspace.session.warehouse_lots_in(world, HOME_REGION)
+		for lot: Dictionary in stored.get("lots", []):
+			if str(lot.get("material", "")) == ore:
+				View.add_option(warehouse_choice, tr("metallurgy_panel.sample_warehouse") % [name, Metallurgy._kg_text(float(lot.kg))], str(lot.key))
+	if SandboxWorkspace.active and world != null and world.has_method("metallurgy_samples"):
+		var surveyed: Dictionary = world.metallurgy_samples()
+		for sample: Dictionary in surveyed.get("samples", []):
+			if bool(sample.get("reported", false)) and bool(sample.get("land", false)):
+				View.add_option(survey_choice, tr("metallurgy_panel.sample_survey") % [tr("metallurgy_panel.name.field_sample"), RegionWorkspace.region_name(HOME_REGION), int(sample.day)], str(int(sample.id)))
+	for control: OptionButton in [warehouse_choice, survey_choice]:
+		if control.item_count > 0: control.select(maxi(0, control.selected))
+	var receive_warehouse_button := find_child("AdvReceiveWarehouse", true, false) as Button
+	var receive_survey_button := find_child("AdvReceiveSurvey", true, false) as Button
+	if receive_warehouse_button != null and not _working: receive_warehouse_button.disabled = warehouse_choice.item_count == 0
+	if receive_survey_button != null and not _working: receive_survey_button.disabled = survey_choice.item_count == 0
+
+
+func receive_warehouse() -> Dictionary:
+	if warehouse_choice.selected < 0 or not Work.pending(key).is_empty(): return {"ok": false}
+	var response: Dictionary = session.receive_warehouse_lot(SandboxWorkspace.session, RegionWorkspace.session, HOME_REGION, str(View.value(warehouse_choice)), warehouse_grams.value)
+	_worked(response)
+	return response
+
+
+func receive_survey() -> Dictionary:
+	if survey_choice.selected < 0 or not Work.pending(key).is_empty(): return {"ok": false}
+	var response: Dictionary = session.receive_survey_sample(RegionWorkspace.session, int(str(View.value(survey_choice))))
+	_worked(response)
+	return response
+
+
+# --- the draft ----------------------------------------------------------------
+
+## `parts` are the words of the draft line after the operation's name.
+func _queue(kind: String, fields: Dictionary, parts: Array, action: String = "") -> void:
+	var step := {"kind": kind}
+	step.merge(fields)
+	var shown := action if not action.is_empty() else {"observe": "adv_observe", "disassemble": "adv_disassemble"}.get(kind, kind) as String
+	var words: Array = [SavedText.action_name(shown)] + parts
+	step["name"] = "　".join(PackedStringArray(words.filter(func(w: Variant): return not str(w).is_empty())))
+	add_step(step)
+
+
+func add_step(step: Dictionary) -> void:
+	draft.append(step)
+	_estimated.erase("draft")
+	_render_draft()
+	_refresh_estimates()
+
+
+func remove_step(index: int) -> void:
+	if index < 0 or index >= draft.size(): return
+	draft.remove_at(index)
+	_estimated.erase("draft")
+	_render_draft()
+	_refresh_estimates()
+
+
+func clear_draft() -> void:
+	draft.clear()
+	_estimated.erase("draft")
+	_render_draft()
+	_refresh_estimates()
+
+
+func _draft_steps() -> Array:
+	var steps: Array = []
+	for step: Dictionary in draft:
+		var copy := step.duplicate(true)
+		copy.erase("name")
+		steps.append(copy)
+	return steps
+
+
+## The first run, furnace or analysis names the work (the session does too).
+static func draft_action(steps: Array) -> String:
+	var preparations := ["observe", "disassemble", "la_acid", "la_paste", "la_assemble", "dc_liquid", "dc_assemble", "ni_assemble", "ph_mix", "ph_dissolve", "ph_weigh"]
+	var chosen: Dictionary = steps[0] if not steps.is_empty() else {}
+	for step: Dictionary in steps:
+		if not str(step.kind) in preparations:
+			chosen = step
+			break
+	var kind := str(chosen.get("kind", "observe"))
+	match kind:
+		"observe": return "adv_observe"
+		"disassemble": return "adv_disassemble"
+		"la_assemble", "dc_assemble", "ni_assemble": return "adv_assemble"
+		"la_run", "ni_run": return "adv_charge" if bool(chosen.get("charge", false)) else "adv_discharge"
+		"dc_run": return "adv_discharge"
+		"si_chlorinate": return "si_chlorine" if bool(chosen.get("chlorine", false)) else "si_hcl"
+	return kind
+
+
+func request_draft() -> Dictionary:
+	if draft.is_empty(): return {"ok": false}
+	var steps := _draft_steps()
+	var response := _request(steps, draft_action(steps), find_child("AdvDraftActions", true, false))
+	if response.get("ok", false):
+		draft.clear()
+		_render_draft()
+	return response
+
+
+func _render_draft() -> void:
+	View.clear(draft_rows)
+	for index in draft.size():
+		var line := View.row(draft_rows)
+		line.name = "AdvDraftStep_%d" % (index + 1)
+		var text := View.label(tr("research_work.draft.number") % (index + 1) + " " + str(draft[index].get("name", "")), "MonoLabel", true)
+		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		line.add_child(text)
+		View.button(line, tr("research_work.draft.remove"), remove_step.bind(index)).name = "AdvDraftRemove_%d" % (index + 1)
+
+
+# --- research work & estimates ------------------------------------------------
+
+func _request(steps: Array, action: String, anchor: Control = null) -> Dictionary:
+	var text := JSON.stringify(steps)
+	if not Work.active():
+		var worked: Dictionary = session.work_now(text)
+		if worked.get("ok", false):
+			worked = session.restore_json(str(worked.stages.back()), NotebookWorkspace.notebook)
+		_worked(worked)
+		return worked
+	if SandboxWorkspace.background_compute:
+		var begun := Work.start_request(session, key, "steps", [text], action, 1, func(response: Dictionary) -> void:
+			_working = false
+			if is_instance_valid(_preparing): _preparing.queue_free()
+			_preparing = null
+			if not is_inside_tree(): return
+			Work.lock(self, false, KEEP)
+			_worked(response))
+		if begun.get("ok", false):
+			_working = true
+			Work.lock(self, true, KEEP)
+			_preparing = Work.ResearchJobs.preparing_label(anchor if anchor != null else pending_line)
+		else:
+			status.text = refusal_text(begun)
+		return begun
+	var worked: Dictionary = session.work_now(text)
+	if not worked.get("ok", false):
+		_worked(worked)
+		return worked
+	var requested := SandboxWorkspace.research_request_panel(key, str(worked.before), worked.stages, action)
+	if not requested.get("ok", false):
+		requested["error"] = requested.get("error", {})
+		requested.error["message"] = Work.ResearchJobs.refusal_text(requested)
+	_worked(requested)
+	return requested
+
+
+func _worked(response: Dictionary) -> void:
+	_estimated.clear()
+	refresh()
+	status.text = "" if response.get("ok", false) else refusal_text(response)
+
+
+func _estimate(name: String, steps: Array) -> String:
+	if steps.is_empty():
+		_discard_estimate(name)
+		return ""
+	var stamp := JSON.stringify(steps) + str(session.export_json().length()) + "@" + str(_day)
+	if _estimated.has(name) and _estimated[name][0] == stamp: return _estimated[name][1]
+	if SandboxWorkspace.background_compute and SandboxWorkspace.session != null:
+		if str(_estimating.get(name, {}).get("key", "")) == stamp: return ""
+		_discard_estimate(name)
+		var begun: Dictionary = session.start_estimate(JSON.stringify(steps))
+		if begun.get("ok", false):
+			_estimating[name] = {"key": stamp, "stage": "steps", "ticket": int(begun.ticket)}
+			set_process(true)
+		return ""
+	var text := ""
+	var worked: Dictionary = session.work_now(JSON.stringify(steps))
+	if worked.get("ok", false):
+		text = Work.estimate_text(SandboxWorkspace.research_estimate_panel(key, str(worked.before), worked.stages))
+	_estimated[name] = [stamp, text]
+	return text
+
+
+func _process(_delta: float) -> void:
+	if _estimating.is_empty():
+		set_process(false)
+		return
+	for name: String in _estimating.keys():
+		var running: Dictionary = _estimating[name]
+		if str(running.stage) == "steps":
+			var worked: Dictionary = session.poll_estimate(int(running.ticket))
+			if worked.get("pending", false): continue
+			var begun: Dictionary = SandboxWorkspace.session.start_research_estimate_panel(key, 1, str(worked.get("before", "")), JSON.stringify(worked.get("stages", []))) if worked.get("ok", false) else {}
+			if not begun.get("ok", false):
+				_estimated_done(name, str(running.key), "")
+				continue
+			running["stage"] = "research"
+			running["ticket"] = int(begun.ticket)
+		else:
+			var estimate: Dictionary = SandboxWorkspace.session.poll_research_estimate_panel(int(running.ticket))
+			if estimate.get("pending", false): continue
+			_estimated_done(name, str(running.key), Work.estimate_text(estimate))
+
+
+func _estimated_done(name: String, stamp: String, text: String) -> void:
+	_estimating.erase(name)
+	_estimated[name] = [stamp, text]
+	if name == "draft" and Work.pending(key).is_empty() and not _working:
+		draft_estimate.text = text
+		draft_estimate.visible = not text.is_empty()
+
+
+func _discard_estimate(name: String) -> void:
+	var running: Dictionary = _estimating.get(name, {})
+	if running.is_empty(): return
+	_estimating.erase(name)
+	if str(running.stage) == "steps":
+		session.discard_estimate(int(running.ticket))
+	elif SandboxWorkspace.session != null:
+		SandboxWorkspace.session.discard_research_estimate_panel(int(running.ticket))
+
+
+func _exit_tree() -> void:
+	for name: String in _estimating.keys().duplicate(): _discard_estimate(name)
+
+
+func _refresh_estimates() -> void:
+	if draft_estimate == null: return
+	var shown := Work.active() and Work.pending(key).is_empty() and not _working
+	draft_estimate.text = _estimate("draft", _draft_steps()) if shown else ""
+	draft_estimate.visible = shown and not draft_estimate.text.is_empty()
+
+
+# --- the notebook -------------------------------------------------------------
+
+func _build_notebook(parent: Control) -> void:
+	var frame := View.panel(parent, tr("recovery_panel.ready.label_10"), 280)
+	var scroll := View.scrollbox(frame)
+	scroll.name = "AdvNotebookScroll"
+	var right := View.column(scroll)
+	right.add_theme_constant_override("separation", 5)
+	study_column = StudyColumn.new({
+		"names": {"claim": "AdvClaim", "add": "AdvAddClaim", "predicted": "AdvPredicted", "tolerance": "AdvTolerance", "predict": "AdvPredict", "role": "AdvEvidenceRole", "link": "AdvEvidence", "stage": "AdvStage", "limits": "AdvLimits"},
+		"claim_id": func() -> int:
+			var id: Variant = session.get_state().get("claim")
+			return int(id) if id != null else 0,
+		"set_claim": func(id: int): session.set_claim(id),
+		"result": func(response: Dictionary) -> Dictionary:
+			status.text = "" if response.get("ok", false) else str(response.get("error", {}).get("message", ""))
+			refresh()
+			return response,
+		"own": func(record: Dictionary) -> bool: return record_is(key, record),
+		"source": evidence_source,
+	})
+	study_column.build(right)
+	right.add_child(HSeparator.new())
+	records = View.column(right)
+	records.name = "AdvRecords"
+	records.add_theme_constant_override("separation", 6)
+
+
+static func record_is(bench: String, record: Dictionary) -> bool:
+	var method := str(record.metadata.get("method", ""))
+	return method.begins_with(SavedText.WORK_PANEL_NAME.format({"panel": bench, "action": ""})) or method in METHODS[bench]
+
+
+## The newest own record's last reading other than a weighing, else its last.
+func evidence_source() -> Dictionary:
+	if NotebookWorkspace.notebook == null: return {}
+	var listed: Array = NotebookWorkspace.notebook.get_state().get("records", [])
+	for index in range(listed.size() - 1, -1, -1):
+		var record: Dictionary = listed[index]
+		if not record_is(key, record): continue
+		for analysed: bool in [true, false]:
+			for step_index in range(record.steps.size() - 1, -1, -1):
+				var measured: Array = record.steps[step_index].report.get("measurements", [])
+				for datum in range(measured.size() - 1, -1, -1):
+					if analysed and not Words.INSTRUMENTS.has(str(measured[datum].get("instrument", ""))): continue
+					return {"source": {"record": record.metadata.id, "step": step_index, "datum": {"Measurement": datum}},
+						"rationale": str(record.metadata.get("method", ""))}
+	return {}
+
+
+func _record_dates() -> Dictionary:
+	return SandboxWorkspace.session.research_record_dates() if SandboxWorkspace.active and SandboxWorkspace.session != null and SandboxWorkspace.session.has_method("research_record_dates") else {}
+
+
+func _own_records() -> Array:
+	if NotebookWorkspace.notebook == null: return []
+	return NotebookWorkspace.notebook.get_state().get("records", []).filter(func(record: Dictionary): return record_is(key, record))
+
+
+func _render_records() -> void:
+	View.clear(records)
+	if NotebookWorkspace.notebook == null: return
+	var dates := _record_dates()
+	var listed := _own_records()
+	for index in range(listed.size() - 1, maxi(-1, listed.size() - 7), -1):
+		var record: Dictionary = listed[index]
+		var box := View.column(records)
+		box.add_theme_constant_override("separation", 2)
+		var id := int(record.metadata.id)
+		box.add_child(View.label("#%d  %s" % [id, SavedText.display(record.metadata.get("method", ""))], "NoteLabel", true))
+		var span: Variant = dates.get("records", {}).get(str(id))
+		if span is Dictionary:
+			box.add_child(View.label(tr("research_work.notebook.dates") % [int(span.started_day), int(span.completed_day)], "MutedLabel"))
+		for step: Dictionary in record.steps:
+			var op_line := View.operation_text(step.operation)
+			if not op_line.is_empty(): box.add_child(View.label(op_line, "MutedLabel", true))
+			for reading: Dictionary in step.report.get("measurements", []):
+				box.add_child(View.label(View.quantity_text(reading), "MonoLabel", true))
+			for seen: Dictionary in step.report.get("observations", []):
+				var line := View.observation_text(seen.kind, str(seen.vessel))
+				if not line.is_empty(): box.add_child(View.label(line, "NoteLabel", true))
+	study_column.render()
+
+
+# --- the bench and results ----------------------------------------------------
+
+func refresh() -> void:
+	if session == null or status == null: return
+	if SandboxWorkspace.active: _day = int(SandboxWorkspace.state().get("day", 0))
+	var job := Work.pending(key)
+	Work.lock(self, not job.is_empty() or _working, KEEP)
+	pending_line.text = Work.pending_text(job) if not job.is_empty() else ""
+	pending_line.visible = not pending_line.text.is_empty()
+	if not job.is_empty(): status.text = pending_line.text
+	elif status.text == _pending_text: status.text = ""
+	_pending_text = pending_line.text
+	var bench := _bench()
+	_render_sources(bench)
+	if job.is_empty(): _render_ore()
+	_render_results(bench)
+	_render_curve(bench)
+	var snapshot := JSON.stringify(bench.get("batches"))
+	if snapshot != _shown_results and not _shown_results.is_empty():
+		_scroll_to_results.call_deferred()
+	_shown_results = snapshot
+	_render_records()
+	_refresh_estimates()
+
+
+func _scroll_to_results() -> void:
+	for _i in range(2): await get_tree().process_frame
+	if is_instance_valid(_operations_scroll) and is_instance_valid(results):
+		_operations_scroll.scroll_vertical = maxi(0, int(results.position.y) - 8)
+
+
+func _line(parent: Control, text: String, variation: String, node_name: String) -> void:
+	if text.is_empty(): return
+	var label := View.label(text, variation, true)
+	label.name = node_name
+	parent.add_child(label)
+
+
+## 「%s（第 %d 日）」 with the day the work's record was completed.
+func _batch_heading(batch: Dictionary, own: Array, dates: Dictionary) -> String:
+	var work_name := tr("research_work.job.panel_name") % [tr(str(TABS[tab][1])), SavedText.action_name(str(batch.get("action", "")))]
+	var day := _day
+	var index := int(batch.get("batch_index", -1))
+	var count := int(batch.get("batch_count", 0))
+	if index >= 0 and count > 0 and own.size() >= count:
+		var record: Dictionary = own[own.size() - count + index]
+		var span: Variant = dates.get("records", {}).get(str(int(record.metadata.id)))
+		if span is Dictionary: day = int(span.completed_day)
+	return tr("elec_panel.result_group") % [work_name, day]
+
+
+func _entry_name(entry: Dictionary) -> String:
+	var target := str(entry.get("target", ""))
+	for lot: Dictionary in _bench_lots:
+		if str(lot.id) == target: return Words.lot_name(lot)
+	var name := Words.vessel_name(target)
+	return name if not name.is_empty() else tr(str(TABS[tab][1]))
+
+
+func _render_results(bench: Dictionary) -> void:
+	View.clear(results)
+	var batches: Array = bench.get("batches", [])
+	var own := _own_records()
+	var dates := _record_dates()
+	for index in mini(SHOWN_BATCHES, batches.size()):
+		if index > 0: results.add_child(HSeparator.new())
+		var group := View.column(results)
+		group.name = "AdvBatch_%d" % index
+		group.add_theme_constant_override("separation", 2)
+		_line(group, _batch_heading(batches[index], own, dates), "NoteLabel", "AdvBatchHeading_%d" % index)
+		var number := 0
+		for entry: Dictionary in batches[index].get("entries", []):
+			number += 1
+			var prefix := "Adv%d_%d_" % [index, number]
+			var name := _entry_name(entry)
+			var readings: Array = entry.get("readings", [])
+			var seen: Array = entry.get("seen", [])
+			if readings.is_empty() and seen.is_empty(): continue
+			_line(group, tr("research_work.job.panel_name") % [SavedText.action_name(str(entry.action)), name], "MutedLabel", prefix + "Operation")
+			for reading_index in readings.size():
+				_line(group, Words.reading_line(readings[reading_index]), "MonoLabel", prefix + "Reading_%d" % reading_index)
+			for seen_index in seen.size():
+				var view: Dictionary = seen[seen_index].view
+				var lines := Words.observation_lines(name, view)
+				var warning := view.has("AccumulatorEvent") or view.has("DryCellEvent") or view.has("NickelEvent") or str(view.get("PhotoEvent", "")) == "AmmoniacalSilverStoodLong"
+				for line_index in lines.size():
+					_line(group, lines[line_index], "WarningLabel" if warning else "NoteLabel", prefix + "Seen_%d_%d" % [seen_index, line_index])
+			var ending: Variant = entry.get("ending")
+			if ending != null and Words.ENDINGS.has(str(ending)):
+				_line(group, tr(Words.ENDINGS[str(ending)]), "WarningLabel", prefix + "Ending")
+
+
+## 「特性曲線」: what the readings of the newest wedge sheet give.
+func _render_curve(bench: Dictionary) -> void:
+	if tab != "photo" or curve_box == null: return
+	View.clear(curve_box)
+	var curve: Variant = bench.get("curve")
+	if not curve is Dictionary: return
+	var rows := [["adv_panel.curve.fog", curve.get("fog"), "Fog"], ["adv_panel.curve.maximum", curve.get("d_max"), "Maximum"],
+		["adv_panel.curve.gamma", curve.get("gamma"), "Gamma"], ["adv_panel.curve.speed", curve.get("speed_log_e"), "Speed"]]
+	for row: Array in rows:
+		if row[1] != null:
+			_line(curve_box, tr(row[0]) % ("%.2f" % float(row[1])), "MonoLabel", "AdvCurve" + str(row[2]))

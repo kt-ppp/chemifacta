@@ -16,7 +16,7 @@ use super::{Result, error, materials, time};
 use crate::require;
 
 /// Panels whose sessions can be deferred (their export JSON is opaque here).
-pub const PANELS: [&str; 28] = [
+pub const PANELS: [&str; 33] = [
     "recovery",
     "preheater",
     "sulfuric",
@@ -43,6 +43,12 @@ pub const PANELS: [&str; 28] = [
     "coal-gas",
     "air-separation",
     "coke-oven-gas",
+    // ADV1S: the field-j benches.
+    "lead-acid",
+    "dry-cell",
+    "nickel",
+    "photo",
+    "silicon",
     "aluminium",
     "radiation",
 ];
@@ -648,9 +654,13 @@ fn photo_method(ops: &[&Operation]) -> Option<String> {
     ops.iter().find_map(|op| match op {
         Operation::CoatPhotoSheet { .. } => Some(saved::PHOTO_COAT.to_owned()),
         Operation::ExposePhotoSheet { .. } => Some(saved::PHOTO_EXPOSE.to_owned()),
-        Operation::ImmersePhotoSheet { bath, .. } if bath.contains("fix") => {
+        Operation::ImmersePhotoSheet { bath, .. }
+            if bath.contains("fix") || bath.contains("thiosulfate") =>
+        {
             Some(saved::PHOTO_FIX.to_owned())
         }
+        // Washing in water is neither: the work's name.
+        Operation::ImmersePhotoSheet { bath, .. } if bath.ends_with("-water") => None,
         Operation::ImmersePhotoSheet { .. } => Some(saved::PHOTO_DEVELOP.to_owned()),
         Operation::ReadPhotoDensity { .. } => Some(saved::PHOTO_DENSITY.to_owned()),
         Operation::MakeSilverMirror { .. } | Operation::ReadMirror { .. } => {

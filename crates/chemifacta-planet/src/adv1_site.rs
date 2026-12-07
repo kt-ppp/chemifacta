@@ -12,8 +12,8 @@
 //!
 //! Simplifications: the river sand is dug at the works and costs nothing;
 //! the reducing carbon is bought as coal at 75 % carbon [暫定], not coked; the
-//! power house sources are ELEC2d's (their salt and coal search), so the study
-//! is `unestimated` where those are missing.
+//! power house sources are ELEC2d's search without its salt (the furnace takes
+//! none), so the study is `unestimated` where no coal is known.
 use std::collections::BTreeMap;
 
 use chemifacta_core::{adv1_works, power};
@@ -56,7 +56,7 @@ pub struct SiliconSite {
 #[derive(Debug, Clone, PartialEq)]
 pub struct SiliconComparison {
     pub mode: PowerMode,
-    /// The sources (salt and coal, or a wheel's river) are not yet surveyed.
+    /// The sources (the coal, and a wheel's river) are not yet surveyed.
     pub unestimated: bool,
     /// Cheapest first, then by site; sites without an estimate last.
     pub sites: Vec<SiliconSite>,
@@ -72,20 +72,21 @@ impl World {
         let reference =
             adv1_works::furnace_reference(crate::kiln_site::elements()?).map_err(invalid)?;
         let mut coal_unit: BTreeMap<(usize, u64), f64> = BTreeMap::new();
-        let (unestimated, estimates) = self.power_site_estimates(number, mode, |inputs| {
-            let mut best: Option<SiliconEstimate> = None;
-            for &(engine, _) in mode.sizes() {
-                if let Some(est) =
-                    self.silicon_estimate(engine, &reference, inputs, &mut coal_unit)?
-                    && best
-                        .as_ref()
-                        .is_none_or(|b| est.total_cost_per_t < b.total_cost_per_t)
-                {
-                    best = Some(est);
+        let (unestimated, estimates) =
+            self.power_site_estimates_with(number, mode, false, |inputs| {
+                let mut best: Option<SiliconEstimate> = None;
+                for &(engine, _) in mode.sizes() {
+                    if let Some(est) =
+                        self.silicon_estimate(engine, &reference, inputs, &mut coal_unit)?
+                        && best
+                            .as_ref()
+                            .is_none_or(|b| est.total_cost_per_t < b.total_cost_per_t)
+                    {
+                        best = Some(est);
+                    }
                 }
-            }
-            Ok(best)
-        })?;
+                Ok(best)
+            })?;
         let mut sites: Vec<SiliconSite> = estimates
             .into_iter()
             .map(|(site, position, estimate)| SiliconSite {

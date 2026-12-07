@@ -158,6 +158,22 @@ func request_ferm_build() -> Dictionary:
 	return request
 
 
+## ADV1S: 「金属ケイ素」, its current from a steam power house or a water wheel.
+var silicon_build_button: Button
+func silicon_mode() -> bool:
+	return route != null and str(View.value(route)) == "silicon_metal"
+
+## 「この場所にケイ素の電気炉を建てる」.
+func request_silicon_build() -> Dictionary:
+	var item := selected()
+	if item.is_empty() or not silicon_mode(): return {}
+	var request := {"kind": "silicon_furnace_works"}
+	RegionWorkspace.selected = Vector2(float(item.x_m), float(item.z_m))
+	RegionWorkspace.pending_works = request
+	get_tree().change_scene_to_file("res://scenes/region_map.tscn")
+	return request
+
+
 ## POLY1d-3 「この場所にビスコース工場を建てる」「この場所に銅アンモニア工場を建てる」.
 var cellulose_build_button: Button
 const CELLULOSE_ROUTE_KEYS := {"cellulose_viscose_sulfite": "location_study.build_controls.cellulose_viscose_sulfite", "cellulose_viscose_soda": "location_study.build_controls.cellulose_viscose_soda", "cellulose_cuprammonium_plain": "location_study.build_controls.cellulose_cuprammonium_plain", "cellulose_cuprammonium_vats": "location_study.build_controls.cellulose_cuprammonium_vats"}
@@ -367,6 +383,7 @@ func _build_controls(parent: Node) -> void:
 		for code: String in RESIN_ROUTE_KEYS: View.add_option(route, tr(RESIN_ROUTE_KEYS[code]), code)
 		for code: String in FERM_ROUTE_KEYS: View.add_option(route, tr(FERM_ROUTE_KEYS[code]), code)
 		for code: String in CELLULOSE_ROUTE_KEYS: View.add_option(route, tr(CELLULOSE_ROUTE_KEYS[code]), code)
+		View.add_option(route, tr("location_study.build_controls.silicon_metal"), "silicon_metal")
 		for code: String in NUC_ROUTE_KEYS: View.add_option(route, tr(NUC_ROUTE_KEYS[code]), code)
 		View.add_option(route, tr("works.item.aluminium"), "aluminium")
 	_build_lead_controls(rows)
@@ -675,7 +692,7 @@ func cellulose_mode() -> bool:
 
 ## The works comparisons computed off the main thread (iron, glass, lime, soap, fertilizer, caustic soda, ammonia, nitric acid, petroleum, dye, rubber).
 func works_mode() -> bool:
-	return iron_mode() or kiln_mode() or soap_mode() or fertilizer_mode() or caustic_mode() or ammonia_mode() or nitric_mode() or petroleum_mode() or dyestuff_mode() or rubber_mode() or lead_works_mode() or copper_works_mode() or resin_mode() or ferm_mode() or cellulose_mode() or nuc_mode() or aluminium_mode()
+	return iron_mode() or kiln_mode() or soap_mode() or fertilizer_mode() or caustic_mode() or ammonia_mode() or nitric_mode() or petroleum_mode() or dyestuff_mode() or rubber_mode() or lead_works_mode() or copper_works_mode() or resin_mode() or ferm_mode() or cellulose_mode() or silicon_mode() or nuc_mode() or aluminium_mode()
 
 ## CER1d: 「窯：るつぼ窯」 before research, 「窯：蓄熱式」 after (glass only).
 func _sync_kiln_label() -> void:
@@ -800,16 +817,18 @@ func _sync_route() -> void:
 	var cellulose := cellulose_mode()
 	var nuc := nuc_mode()
 	var aluminium := aluminium_mode()
-	var special := nuc or aluminium or lead or sw or iron or kiln or soap or fert or caustic or ammonia or nitric or oil or dye or rubber or lead_works or copper_works or resin or ferm or cellulose
+	var silicon := silicon_mode()
+	var special := nuc or aluminium or lead or sw or iron or kiln or soap or fert or caustic or ammonia or nitric or oil or dye or rubber or lead_works or copper_works or resin or ferm or cellulose or silicon
 	if lead_controls != null: lead_controls.visible = lead
 	if saltworks_controls != null: saltworks_controls.visible = sw
 	if iron_controls != null: iron_controls.visible = iron
 	if kiln_controls != null: kiln_controls.visible = kiln and str(View.value(route)) == "glass"
 	if soda_controls != null: soda_controls.visible = not special
 	# HP1d: the ammonia comparison takes the same power choice.
-	if elec_controls != null: elec_controls.visible = caustic or ammonia or aluminium or (copper_works and str(View.value(route)) == "electrolytic_refinery")
+	if elec_controls != null: elec_controls.visible = caustic or ammonia or silicon or aluminium or (copper_works and str(View.value(route)) == "electrolytic_refinery")
+	if build_button != null: build_button.visible = not (nuc or aluminium or iron or kiln or soap or fert or caustic or ammonia or nitric or oil or dye or rubber or lead_works or copper_works or resin or ferm or cellulose or silicon)
+	if silicon_build_button != null: silicon_build_button.visible = silicon
 	if aluminium_build_button != null: aluminium_build_button.visible = aluminium
-	if build_button != null: build_button.visible = not (nuc or aluminium or iron or kiln or soap or fert or caustic or ammonia or nitric or oil or dye or rubber or lead_works or copper_works or resin or ferm or cellulose)
 	if dyestuff_build_button != null: dyestuff_build_button.visible = dye
 	if rubber_build_button != null: rubber_build_button.visible = rubber
 	if lead_build_button != null:
@@ -864,6 +883,7 @@ func _sync_route() -> void:
 		if resin: notice.text = tr(RESIN_NOTICE_KEYS[str(View.value(route))])
 		if ferm: notice.text = tr(FERM_NOTICE_KEYS[str(View.value(route))])
 		if cellulose: notice.text = tr(CELLULOSE_NOTICE_KEY)
+		if silicon: notice.text = tr("location_study.build_ui.notice_silicon")
 		if nuc: notice.text = tr("location_study.build_ui.notice_nuc")
 		if aluminium: notice.text = tr("location_study.build_ui.notice_aluminium")
 		if fert: notice.text = tr("location_study.build_ui.notice_superphosphate") if str(View.value(route)) == "superphosphate" else tr("location_study.build_ui.notice_ammonium_sulfate")
@@ -944,6 +964,9 @@ func _build_details(parent: Node) -> void:
 	soap_build_button = View.button(rows, tr("location_study.build_details.soap_button"), request_soap_build)
 	soap_build_button.name = "LocationSoapBuild"
 	soap_build_button.visible = false
+	silicon_build_button = View.button(rows, tr("location_study.build_details.silicon_button"), request_silicon_build)
+	silicon_build_button.name = "LocationSiliconBuild"
+	silicon_build_button.visible = false
 	caustic_build_button = View.button(rows, tr("location_study.build_details.caustic_button"), request_caustic_build)
 	caustic_build_button.name = "LocationCausticBuild"
 	caustic_build_button.visible = false
@@ -1195,6 +1218,7 @@ func _set_computing(on: bool) -> void:
 	if kiln_build_button != null: kiln_build_button.disabled = on or selected().is_empty()
 	if soap_build_button != null: soap_build_button.disabled = on or selected().is_empty()
 	if caustic_build_button != null: caustic_build_button.disabled = on or selected().is_empty()
+	if silicon_build_button != null: silicon_build_button.disabled = on or selected().is_empty()
 	if ammonia_build_button != null: ammonia_build_button.disabled = on or selected().is_empty()
 	if nitric_build_button != null: nitric_build_button.disabled = on or selected().is_empty()
 	if petroleum_build_button != null: petroleum_build_button.disabled = on or selected().is_empty()
@@ -1464,6 +1488,8 @@ func _start_iron(started: int) -> void:
 		begun = SandboxWorkspace.session.call("start_compare_kiln_in", RegionWorkspace.session, RegionWorkspace.region, str(View.value(route)), lab)
 	elif soap_mode():
 		begun = SandboxWorkspace.session.call("start_compare_soap_in", RegionWorkspace.session, RegionWorkspace.region, lab)
+	elif silicon_mode():
+		begun = SandboxWorkspace.session.call("start_compare_silicon_in", RegionWorkspace.session, RegionWorkspace.region, str(View.value(elec_power)))
 	elif caustic_mode():
 		begun = SandboxWorkspace.session.call("start_compare_elec_in", RegionWorkspace.session, RegionWorkspace.region, str(View.value(elec_power)))
 	elif ammonia_mode() and str(View.value(route)) == "ammonia_coke_oven":
@@ -1540,7 +1566,7 @@ func _accept_iron(compared: Dictionary, started: int) -> void:
 	var unestimated := bool(compared.get("unestimated", false))
 	var limits: Variant = compared.get("limits")
 	if limits is Dictionary: iron_limits = limits
-	if not kiln_mode() and not soap_mode() and not fertilizer_mode() and not caustic_mode() and not ammonia_mode() and not nitric_mode() and not petroleum_mode() and not dyestuff_mode() and not rubber_mode() and not lead_works_mode() and not copper_works_mode() and not resin_mode() and not ferm_mode() and not cellulose_mode() and not nuc_mode() and not aluminium_mode(): iron_ambient_c = float(compared.get("before", {}).get("blast_c", iron_ambient_c))
+	if not kiln_mode() and not soap_mode() and not fertilizer_mode() and not caustic_mode() and not ammonia_mode() and not nitric_mode() and not petroleum_mode() and not dyestuff_mode() and not rubber_mode() and not lead_works_mode() and not copper_works_mode() and not resin_mode() and not ferm_mode() and not cellulose_mode() and not silicon_mode() and not nuc_mode() and not aluminium_mode(): iron_ambient_c = float(compared.get("before", {}).get("blast_c", iron_ambient_c))
 	result = {"ok": true, "map": map_data, "before": _with_assay(iron_stage(compared.get("before", {}), code, unestimated), code), "after": _with_assay(iron_stage(compared.get("after", {}), code, unestimated), code), "economics_available": true}
 	if stage_key not in ["before", "after"]: stage_key = "after"
 	_sync_iron_blast()
@@ -1668,7 +1694,7 @@ static func iron_stage(view: Dictionary, code: String, unestimated: bool) -> Dic
 				best = item.id
 				best_item = item
 		candidates.append(item)
-	return {"candidates": candidates, "best_id": best, "best": best_item if best != null else null, "iron": true, "kiln": code in ["glass", "lime"], "soap": code == "soap", "fertilizer": code in ["superphosphate", "ammonium_sulfate"], "caustic": code == "caustic_soda", "ammonia": code in ["ammonia_synthesis", "ammonia_coal", "ammonia_coke_oven"], "ammonia_coal": code == "ammonia_coal", "ammonia_coke_oven": code == "ammonia_coke_oven", "nitric": code.begins_with("nitric_"), "petroleum": code.begins_with("petroleum_"), "dyestuff": dye, "rubber": code == "rubber_goods", "lead_works": code in ["lead_reverberatory_works", "lead_blast_furnace_works", SILVER_ROUTE], "silver": code == SILVER_ROUTE, "lead_works_note": str(view.get("note", "")), "copper_works": code in ["wet_copper_works", "electrolytic_refinery", "copper_smelter_works"], "copper_route": code, "copper_note": str(view.get("note", "")), "copper_reason": str(view.get("unestimated_reason", "")), "resin": code.begins_with("resin_"), "ferm": code.begins_with("ferm_"), "nuc": code.begins_with("nuc_"), "aluminium": code == "aluminium", "cellulose": code.begins_with("cellulose_"), "unestimated_reason": str(view.get("unestimated_reason", "")), "unestimated": unestimated, "blast_c": float(view.get("blast_c", 0.0))}
+	return {"candidates": candidates, "best_id": best, "best": best_item if best != null else null, "iron": true, "kiln": code in ["glass", "lime"], "soap": code == "soap", "fertilizer": code in ["superphosphate", "ammonium_sulfate"], "caustic": code == "caustic_soda", "ammonia": code in ["ammonia_synthesis", "ammonia_coal", "ammonia_coke_oven"], "ammonia_coal": code == "ammonia_coal", "ammonia_coke_oven": code == "ammonia_coke_oven", "nitric": code.begins_with("nitric_"), "petroleum": code.begins_with("petroleum_"), "dyestuff": dye, "rubber": code == "rubber_goods", "lead_works": code in ["lead_reverberatory_works", "lead_blast_furnace_works", SILVER_ROUTE], "silver": code == SILVER_ROUTE, "lead_works_note": str(view.get("note", "")), "copper_works": code in ["wet_copper_works", "electrolytic_refinery", "copper_smelter_works"], "copper_route": code, "copper_note": str(view.get("note", "")), "copper_reason": str(view.get("unestimated_reason", "")), "resin": code.begins_with("resin_"), "ferm": code.begins_with("ferm_"), "cellulose": code.begins_with("cellulose_"), "silicon": code == "silicon_metal", "nuc": code.begins_with("nuc_"), "aluminium": code == "aluminium", "unestimated_reason": str(view.get("unestimated_reason", "")), "unestimated": unestimated, "blast_c": float(view.get("blast_c", 0.0))}
 
 func _best_id(stage: Dictionary) -> int:
 	return int(stage.best_id) if stage.get("best_id") != null else (int(stage.candidates[0].id) if not stage.get("candidates", []).is_empty() else -1)
@@ -1709,6 +1735,7 @@ func _render_stage() -> void:
 	kiln_build_button.disabled = item.is_empty() or computing
 	soap_build_button.disabled = item.is_empty() or computing
 	if caustic_build_button != null: caustic_build_button.disabled = item.is_empty() or computing
+	if silicon_build_button != null: silicon_build_button.disabled = item.is_empty() or computing
 	if ammonia_build_button != null: ammonia_build_button.disabled = item.is_empty() or computing
 	if nitric_build_button != null: nitric_build_button.disabled = item.is_empty() or computing
 	if petroleum_build_button != null: petroleum_build_button.disabled = item.is_empty() or computing
@@ -1756,6 +1783,7 @@ func _render_stage() -> void:
 			elif bool(stage.get("nuc", false)): legend.text = tr("location_study.nuc.unestimated")
 			elif bool(stage.get("aluminium", false)): legend.text = tr("location_study.al.unestimated")
 			elif bool(stage.get("caustic", false)): legend.text = tr("location_study.caustic.unestimated")
+			elif bool(stage.get("silicon", false)): legend.text = tr("location_study.silicon.unestimated")
 			elif bool(stage.get("ammonia", false)): legend.text = ammonia_unestimated_text(stage, item)
 			elif bool(stage.get("nitric", false)): legend.text = tr("location_study.nitric.unestimated")
 			elif bool(stage.get("petroleum", false)): legend.text = petroleum_unestimated_text(stage, item)
@@ -1779,6 +1807,7 @@ func _render_stage() -> void:
 	if bool(stage.get("nuc", false)): energy.text = tr("location_study.nuc.note")
 	elif bool(stage.get("aluminium", false)): energy.text = tr("location_study.al.note")
 	elif bool(stage.get("caustic", false)): energy.text = caustic_design_text(item)
+	elif bool(stage.get("silicon", false)): energy.text = ""
 	elif bool(stage.get("ammonia", false)): energy.text = ammonia_design_text(item)
 	elif bool(stage.get("nitric", false)): energy.text = nitric_design_text(item)
 	elif bool(stage.get("petroleum", false)): energy.text = petroleum_design_text(item)
@@ -2167,6 +2196,12 @@ func _render_recovery_note(stage: Dictionary, item: Dictionary) -> void:
 				recovery_note.text = "\n".join(lines)
 		recovery_note.visible = not recovery_note.text.is_empty()
 		return
+	if bool(stage.get("silicon", false)):
+		# ADV1S: why there is no cost, or what favours a site.
+		if not item.is_empty():
+			recovery_note.text = tr("location_study.silicon.unestimated" if item.get("unestimated", false) else "location_study.silicon.note")
+		recovery_note.visible = not recovery_note.text.is_empty()
+		return
 	if bool(stage.get("resin", false)):
 		# POLY1c-3: why there is no cost.
 		if not item.is_empty() and item.get("unestimated", false):
@@ -2299,6 +2334,7 @@ func _route_name(item: Dictionary) -> String:
 	if code == "lime": return tr("location_study.build_controls.lime")
 	if code == "soap": return tr("location_study.build_controls.soap")
 	if code == "caustic_soda": return tr("location_study.build_controls.caustic_soda")
+	if code == "silicon_metal": return tr("location_study.build_controls.silicon_metal")
 	if code == "ammonia_synthesis": return tr("location_study.build_controls.ammonia_synthesis")
 	if code == "ammonia_coal": return tr("location_study.build_controls.ammonia_coal")
 	if code == "ammonia_coke_oven": return tr("location_study.build_controls.ammonia_coke_oven")
@@ -2381,7 +2417,9 @@ func _material_name(key: String) -> String:
 		"ferm_grain":tr("works.item.ferm_grain"),"ethanol":tr("works.item.ethanol"),"acetic_acid":tr("works.item.acetic_acid"),"chalk":tr("works.item.chalk"),
 		# POLY1d-3: the cellulose comparisons' inputs (the carbon disulfide's sulfur is sulfur).
 		"alumina":tr("works.item.alumina"),"cryolite":tr("works.item.cryolite"),"aluminium_fluoride":tr("works.item.aluminium_fluoride"),"carbon_anode":tr("works.item.carbon_anode"),"aluminium":tr("works.item.aluminium"),
-		"cs2_sulfur":tr("location_study.material_name.sulfur"),"rayon_fiber":tr("works.item.rayon_fiber")}.get(key,key))
+		"cs2_sulfur":tr("location_study.material_name.sulfur"),"rayon_fiber":tr("works.item.rayon_fiber"),
+		# ADV1S: the electric furnace's metal.
+		"silicon_metal":tr("works.item.silicon_metal")}.get(key,key))
 
 ## OPS1: the selected site's water intake choices, quoted for the shown
 ## method, conditions and design factor.

@@ -15,7 +15,12 @@ fn the_aluminium_study_ranks_sites_and_breaks_down_the_cost() {
         let knowledge = chemifacta_industry::scenario::fully_surveyed_knowledge(&fresh).unwrap();
         world
             .with_region(n, |r, industry, _| {
-                for report in knowledge.reports() {
+                // No salt lake is known: the cell takes no salt.
+                for report in knowledge
+                    .reports()
+                    .iter()
+                    .filter(|r| !matches!(r.target, chemifacta_world::SurveyTarget::Lake(_)))
+                {
                     industry.apply_survey(r, report.clone())?;
                 }
                 Ok(())
@@ -31,19 +36,6 @@ fn the_aluminium_study_ranks_sites_and_breaks_down_the_cost() {
         world.establish(n, BaseKind::FactorySite).unwrap();
         survey_all(&mut world, n);
     }
-    let node = crate::support::city_node(&world, HOME_REGION);
-    world
-        .build_factory_design(
-            HOME_REGION,
-            node,
-            chemifacta_economy::regional::FactoryDesign::Saltworks(
-                chemifacta_industry::saltworks::SaltworksConditions::improved(0.85),
-            ),
-            chemifacta_economy::regional::FactorySize::Pilot,
-            1.0,
-            None,
-        )
-        .unwrap();
     let before = world.save_json().unwrap();
     let mut found = 0;
     // The best site of each mode, over the six regions, silver per tonne.

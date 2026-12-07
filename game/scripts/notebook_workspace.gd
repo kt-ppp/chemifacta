@@ -49,6 +49,9 @@ var fermentation: RefCounted
 ## FERM2-4: the pharmaceutical and the food bench. Saved only once used.
 var pharma: RefCounted
 var food: RefCounted
+## ADV1S: the field-j benches by research panel key. Saved only once opened.
+const ADV_BENCHES := ["lead-acid", "dry-cell", "nickel", "photo", "silicon"]
+var adv := {}
 ## ELEC4S: the aluminium bench. NUC1S: the radiation bench. Saved only once used.
 var aluminium: RefCounted
 var radiation: RefCounted
@@ -249,6 +252,19 @@ func ensure_fermentation() -> RefCounted:
 	return fermentation
 
 
+func ensure_adv(key: String) -> RefCounted:
+	ensure_sessions()
+	if adv.get(key) == null:
+		var made: RefCounted = ClassDB.instantiate("AdvBenchSession")
+		made.configure(key)
+		adv[key] = made
+	return adv[key]
+
+
+static func _adv_field(key: String) -> String:
+	return key.replace("-", "_") + "_bench_json"
+
+
 func start_challenge(seed: int = 12345) -> Dictionary:
 	var candidate_lab: RefCounted = ClassDB.instantiate("LabSession")
 	var candidate_challenge: RefCounted = ClassDB.instantiate("ChallengeSession")
@@ -284,6 +300,7 @@ func start_challenge(seed: int = 12345) -> Dictionary:
 	fermentation = null
 	pharma = null
 	food = null
+	adv = {}
 	aluminium = null
 	radiation = null
 	record_links = {}
@@ -324,6 +341,7 @@ func start_free() -> void:
 	fermentation = null
 	pharma = null
 	food = null
+	adv = {}
 	aluminium = null
 	radiation = null
 	challenge = null
@@ -501,6 +519,12 @@ func save_workspace(path: String = SAVE_PATH) -> Dictionary:
 			if pf_json.is_empty() or pf_json.to_utf8_buffer().size() > 8 * 1024 * 1024:
 				return failure(tr("notebook_workspace.save_workspace.error_2"), "notebook_workspace.save_workspace.error_2")
 			fields[pf[1]] = pf_json
+	for key: String in ADV_BENCHES:
+		if adv.get(key) != null and adv[key].get_state().get("bench") != null:
+			var adv_json: String = adv[key].export_json()
+			if adv_json.is_empty() or adv_json.to_utf8_buffer().size() > 8 * 1024 * 1024:
+				return failure(tr("notebook_workspace.save_workspace.error_2"), "notebook_workspace.save_workspace.error_2")
+			fields[_adv_field(key)] = adv_json
 	var payload := JSON.stringify(fields)
 	if payload.to_utf8_buffer().size() > MAX_BYTES:
 		return failure(tr("notebook_workspace.save_workspace.error_2"), "notebook_workspace.save_workspace.error_2")
@@ -742,6 +766,17 @@ func load_workspace(path: String = SAVE_PATH) -> Dictionary:
 			var pf_restored: Dictionary = pf_session.restore_json(payload[key + "_json"], candidate_note)
 			if not pf_restored.get("ok", false): return pf_restored
 			candidate_pf[key] = pf_session
+	# ADV1S: saves from before have no field-j bench.
+	var candidate_adv := {}
+	for key: String in ADV_BENCHES:
+		var field := _adv_field(key)
+		if payload.has(field):
+			if not payload[field] is String: return failure(tr("notebook_workspace.load_workspace.error_16"), "notebook_workspace.load_workspace.error_16")
+			var adv_session: RefCounted = ClassDB.instantiate("AdvBenchSession")
+			adv_session.configure(key)
+			var adv_restored: Dictionary = adv_session.restore_json(payload[field], candidate_note)
+			if not adv_restored.get("ok", false): return adv_restored
+			candidate_adv[key] = adv_session
 	# RT1b-2: the bench shows a specimen in research custody: mark the
 	# restored session as its mirror again (never live material).
 	var lab_specimen := _read_id(payload.get("lab_specimen", 0))
@@ -779,6 +814,7 @@ func load_workspace(path: String = SAVE_PATH) -> Dictionary:
 	fermentation = candidate_fermentation
 	pharma = candidate_pf.get("pharma")
 	food = candidate_pf.get("food")
+	adv = candidate_adv
 	aluminium = candidate_pf.get("aluminium")
 	radiation = candidate_pf.get("radiation")
 	lab = candidate_lab

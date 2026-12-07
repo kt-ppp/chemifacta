@@ -1,13 +1,12 @@
 extends "res://tests/sandbox_smoke_test.gd"
-## NUC1S / ELEC4S (docs/process/NUC1S.md): the radiation bench (opened on its
-## own: the 「化学の実験」 screen takes it as a tab later), the tab
+## NUC1S / ELEC4S (docs/process/NUC1S.md): the radiation bench (the tab
+## 「放射能」 of 「化学の実験」), the tab
 ## 「アルミニウム」 of the electricity screen, the works, markets and location
 ## studies of the nuclear and aluminium industries. Through the screens only.
 ## With a directory as the first argument it saves docs/godot/nuc1s-*.png.
 
 const W2 = preload("res://tests/w2_fixture.gd")
 const W3 = preload("res://tests/w3_fixture.gd")
-const M14 = preload("res://tests/m14_fixture.gd")
 const HILLS := 3
 const COAST := 2
 const HILLS_COAL := Vector2(12500, 30000)
@@ -95,13 +94,16 @@ func refused(view: Control, kind: String, expected: String) -> void:
 
 func radiation_flow() -> void:
 	await navigate("lab_bench")
-	var frame := PanelContainer.new()
-	# Loaded here: a preloaded script cannot name the autoloads.
-	var view: Control = load("res://scripts/nuclear_view.gd").new()
-	view.name = "NuclearView"
-	frame.add_child(view)
-	load("res://scripts/overlay_panel.gd").mount(current_scene, frame)
+	check(BenchMenu.choose(current_scene, "OpenChemistry"), "NUC1S the chemistry screen opens")
 	await frames()
+	var chem: Control = current_scene.find_child("ChemPanel", true, false)
+	check(chem != null and chem.find_child("TabRadiation", true, false) != null, "NUC1S the radiation tab")
+	if chem == null: return
+	(chem.find_child("TabRadiation", true, false) as Button).pressed.emit()
+	await frames()
+	var view: Control = chem.find_child("TabRadiationView", true, false)
+	check(view != null and view.visible, "NUC1S the radiation bench is shown")
+	if view == null: return
 	var screen := met1c_text(view)
 	for key in ["nuc_panel.description", "nuc_panel.note.random", "nuc_panel.note.geiger", "nuc_panel.note.background", "nuc_panel.exposure.title", "nuc_panel.exposure.note"]:
 		check(screen.contains(tr(key)), "NUC1S the radiation bench shows " + key)
@@ -307,20 +309,8 @@ func works_flow() -> void:
 		clean(study, "the study " + route)
 		check(not shown.contains("U3O8") and not shown.contains("Ra-226"), "NUC1S the study names no nuclide")
 	await shot("study-uranium")
-	# The comparison of the electric works waits for a known salt source
-	# (shared with the salt electrolysis): home's salt lake is surveyed.
-	check(regions.set_region(1).get("ok", false), "NUC1S home is shown")
-	check(M14.survey_sources(sandbox, regions, M14.comparison(regions)).get("ok", false), "NUC1S home's sources are surveyed")
-	regions.refresh_view()
-	# Loaded at run time: the screen's script names the autoloads.
-	var conditions: Dictionary = load("res://scripts/location_study.gd").SALTWORKS_TRADITIONAL
-	var salt_sites: Dictionary = sandbox.compare_saltworks_sites(conditions)
-	check(salt_sites.get("ok", false) and not salt_sites.get("sites", []).is_empty(), "NUC1S saltworks sites")
-	check(sandbox.build_saltworks(int(salt_sites.sites[0].candidate_id), conditions).get("ok", false), "NUC1S a saltworks at home")
-	check(regions.set_region(HILLS).get("ok", false), "NUC1S back to the hills")
-	regions.refresh_view()
 	var al_study := await study_of("aluminium")
-	check(al_study.notice.text.ends_with("アルミニウム 1 t あたり"), "NUC1S the aluminium band")
+	check(al_study.notice.text == tr("location_study.build_ui.notice_aluminium"), "NUC1S the aluminium band")
 	check(al_study.aluminium_build_button.visible and al_study.aluminium_build_button.text == tr("location_study.al.button"), "NUC1S the aluminium build button")
 	clean(al_study, "the aluminium study")
 	await shot("study-aluminium")
@@ -339,7 +329,8 @@ func works_flow() -> void:
 		await process_frame
 		if al_study._iron_ticket < 0 and al_study.selected().has("total_cost_per_t"): break
 	await frames()
-	# Without the coast's own surveys the wheel's sites have no cost, and say so.
+	# A wheel's cost follows the river's flow of the day: in a dry spell there
+	# is none, and the study says so.
 	check(al_study.selected().has("total_cost_per_t") or al_study.recovery_note.text == tr("location_study.al.unestimated"), "NUC1S a wheel site's cost or its reason: " + al_study.recovery_note.text)
 	await shot("study-aluminium-water")
 	var smelter_at := Vector2(float(al_study.selected().get("x_m", 0.0)), float(al_study.selected().get("z_m", 0.0)))
@@ -386,7 +377,7 @@ func works_flow() -> void:
 	var aluminium := await build(panel, "aluminium_works")
 	check(aluminium.get("ok", false), "NUC1S the aluminium works: " + panel.quote_error.text)
 	if aluminium.get("ok", false): ids["aluminium_works"] = int(aluminium.works.works_id)
-	for glyph: String in ["▶", "◀", "⊕", "●", "▣"]:
+	for glyph: String in ["▶", "◀", "◌", "☗", "◥"]:
 		check(tr("works.legend").count(glyph) == 1 and map_view.get_theme_default_font().has_char(glyph.unicode_at(0)), "NUC1S the map's mark " + glyph)
 	await shot("works-map")
 	check(sandbox.advance_days(6).get("ok", false), "NUC1S the works run")

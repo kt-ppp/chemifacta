@@ -23,6 +23,12 @@ fn the_silicon_study_ranks_sites_and_breaks_down_the_cost() {
             .unwrap();
     };
     survey_all(&mut world, HOME_REGION);
+    // The furnace takes no salt: with the coal surveyed and no salt source of
+    // the player's own, the study already has costs.
+    let early = world.compare_silicon_sites(HOME_REGION, PowerMode::Steam);
+    assert!(!early.unwrap().unestimated);
+    let caustic = world.compare_elec_sites(HOME_REGION, PowerMode::Steam);
+    assert!(caustic.unwrap().unestimated, "no salt source is known yet");
     for n in 2..=6 {
         world.send_expedition(n).unwrap();
         while world.knowledge().region(n).unwrap().report.is_none() {

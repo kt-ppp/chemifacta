@@ -148,7 +148,9 @@ static func number_text(value: float, digits: int = 3) -> String:
 	if absf(mantissa) >= 9.995:
 		mantissa /= 10.0
 		power += 1
-	const RAISED := {"-": "⁻", "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹"}
+	# No bundled font has the superscript minus.
+	if power < 0: return "%.*f×10^−%d" % [digits - 1, mantissa, -power]
+	const RAISED := {"0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹"}
 	var raised := ""
 	for digit in str(power): raised += str(RAISED[digit])
 	return "%.*f×10%s" % [digits - 1, mantissa, raised]

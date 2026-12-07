@@ -2550,7 +2550,7 @@ works.error.not_land,この地点には建てられません（陸ではあり�
 works.error.temperature,この温度では計算できません。%d〜%d ℃ で選んでください。
 works.button.remove,撤去する
 works.confirm.remove,%sを撤去します。建設費は戻りません。よろしいですか？
-works.legend,△ 伐採所　□ 炭焼き窯　◆ コークス炉　▲ 高炉　◎ ガラス工房　▽ 石灰窯　○ 石けん工場　◁ 過リン酸石灰工場　▷ 硫安工場　☆ 動力所　❖ 食塩電解工場　◩ アンモニア合成工場　■ 硝酸工場　▤ 頁岩の乾留工場　▦ 製油所　▼ タール蒸留所　✚ アリザリン工場　◇ 木材乾留所　◉ ホルマリン工場　▨ タール酸の抽出所　⊗ 合成フェノール工場　▥ フェノール樹脂工場　⊘ カゼイン樹脂工場　◐ ゴム工場　★ 火薬庫　◧ 前処理所　◨ 蒸留所　◪ 酢の工場　◑ パルプ工場　◒ 二硫化炭素工場　◓ ビスコース工場　▩ 銅アンモニア工場　◔ 鉛の反射炉　◕ 鉛の溶鉱炉　▢ 湿式銅工場　◫ 火の精錬所　⊠ 電解精錬所　◊ 銅の製錬所（乾式）　▧ 銀の精錬所　◢ 製薬所　◣ 溶剤所　◤ 精糖所　▶ ウランの工場　◀ モナズ石の工場　⊕ ラジウムの分離室　● アルミニウムの電解所　▣ TODO：アルミナの工場
+works.legend,△ 伐採所　□ 炭焼き窯　◆ コークス炉　▲ 高炉　◎ ガラス工房　▽ 石灰窯　○ 石けん工場　◁ 過リン酸石灰工場　▷ 硫安工場　☆ 動力所　❖ 食塩電解工場　◩ アンモニア合成工場　■ 硝酸工場　▤ 頁岩の乾留工場　▦ 製油所　▼ タール蒸留所　✚ アリザリン工場　◇ 木材乾留所　◉ ホルマリン工場　▨ タール酸の抽出所　⊗ 合成フェノール工場　▥ フェノール樹脂工場　⊘ カゼイン樹脂工場　◐ ゴム工場　★ 火薬庫　◧ 前処理所　◨ 蒸留所　◪ 酢の工場　◑ パルプ工場　◒ 二硫化炭素工場　◓ ビスコース工場　▩ 銅アンモニア工場　◔ 鉛の反射炉　◕ 鉛の溶鉱炉　▢ 湿式銅工場　◫ 火の精錬所　⊠ 電解精錬所　◊ 銅の製錬所（乾式）　▧ 銀の精錬所　◢ 製薬所　◣ 溶剤所　◤ 精糖所　∥ 蓄電池工場　▱ 感光紙工場　⬚ ケイ素の電気炉　⊖ 塩化ケイ素の工場　▶ ウランの工場　◀ モナズ石の工場　◌ ラジウムの分離室　☗ アルミニウムの電解所　◥ TODO：アルミナの工場
 works.note.simplified,窯と炉の収率は、研究室とパイロットの試験の値をそのまま使っています。運賃は数えていますが、運ぶ日数は数えていません。
 works.name.blast_furnace,高炉
 works.furnace.rate,1 日に装入する鉱石の量 %s t
@@ -6187,6 +6187,300 @@ location_study.ferm.unestimated_salicylic,フェノールの工場がないた�
 location_study.ferm.unestimated_sugar,糖液をつくる前処理所がないため、見積もれません。
 location_study.build_ui.notice_ferm_salicylic,△ 価格と費用は、20 世紀初めの史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ サリチル酸 1 t あたり
 location_study.build_ui.notice_ferm_sugar,△ 価格と費用は、20 世紀初めの史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ 精製糖 1 t あたり
+adv_panel.tab.lead_acid,鉛蓄電池
+adv_panel.tab.dry_cell,乾電池
+adv_panel.tab.nickel_iron,ニッケル・鉄電池
+adv_panel.tab.photo,写真
+adv_panel.tab.silicon,ケイ素
+adv_panel.tab.nickel,ニッケル
+adv_panel.description.lead_acid,鉛の板に酸化鉛の練り物を塗り、薄い硫酸に浸して、充電と放電をくり返す電池です（Planté 1859、Faure 1881）。
+adv_panel.description.dry_cell,亜鉛・塩化アンモニウムの液・二酸化マンガンと炭素でつくる電池です（Leclanché 1866）。休ませると、少し電圧が戻ります。
+adv_panel.description.nickel_iron,水酸化ニッケルと鉄を、苛性カリの液に浸した電池です（Edison、Jungner 1901 ごろ）。
+adv_panel.description.photo,銀の塩を紙に塗り、光に当てて像をつくります。現像・定着で像を残し、濃さを量って、感光の性質を調べます。
+adv_panel.description.silicon,石英と炭素を電気炉で強く熱し、ケイ素を取り出します。さらに塩化水素や塩素と反応させて揮発性の塩化物にし、蒸留で分けます。
+adv_panel.description.nickel,針ニッケル鉱を焼いて硫黄を飛ばし、溶かしてマット（硫化物の塊）に集め、吹いて鉄を除き、焼いて酸化ニッケルにしてから炭で還元します（19 世紀の乾式の方法）。
+adv_panel.op.assemble,組み立てる
+adv_panel.op.charge,充電する
+adv_panel.op.discharge,放電する
+adv_panel.op.la_acid,酸をつくる
+adv_panel.op.la_paste,極板に塗る
+adv_panel.op.la_hydrometer,比重を量る
+adv_panel.op.la_titrate,酸を滴定する
+adv_panel.op.dc_rest,休ませる
+adv_panel.op.ni_dead_roast,死焼きする
+adv_panel.op.ni_hydroxide,硫酸に溶かして沈殿させる
+adv_panel.op.ph_mix,液をまぜる
+adv_panel.op.ph_dissolve,銀を硝酸に溶かす
+adv_panel.op.ph_coat,紙に塗る
+adv_panel.op.ph_expose,光に当てる
+adv_panel.op.ph_immerse,液に浸す
+adv_panel.op.ph_density,濃さを読む
+adv_panel.op.ph_weigh,重さを量る
+adv_panel.op.ph_mirror,銀鏡をつくる
+adv_panel.op.ph_read_mirror,鏡を読む
+adv_panel.op.ph_recover,鉄で銀を回収する
+adv_panel.op.si_furnace,炉を熱する
+adv_panel.op.si_assay,ケイ素を分析する
+adv_panel.op.si_hcl,塩化水素を通す
+adv_panel.op.si_chlorine,塩素を通す
+adv_panel.op.si_rectify,精留する
+adv_panel.op.si_analyse,液を分析する
+adv_panel.input.gravity,比重 %s
+adv_panel.input.gap,極板の間隔 %s mm
+adv_panel.input.cutoff,止める電圧 %s V
+adv_panel.input.rest_hours,休ませる時間 %s 時間
+adv_panel.input.light,光源
+adv_panel.input.seconds,時間 %s 秒
+adv_panel.input.wedge,段階の板を重ねる
+adv_panel.input.candle,ろうそくまでの距離 %s m
+adv_panel.input.bath,槽
+adv_panel.input.step,段 %d
+adv_panel.input.power,電力 %s kW
+adv_panel.input.reflux,還流比 %s
+adv_panel.input.cuts,留分を分ける温度
+adv_panel.input.cut,%s ℃ まで
+adv_panel.section.charge,炉に詰める
+adv_panel.section.curve,特性曲線
+adv_panel.light.sun,晴れた日の光
+adv_panel.light.overcast,曇りの日の光
+adv_panel.light.shade,日陰の光
+adv_panel.light.candle,ろうそくの光
+adv_panel.name.sal_ammoniac,塩化アンモニウム（塩安）
+adv_panel.name.zinc_chloride,塩化亜鉛
+adv_panel.name.ferruginous_ore,鉄を含むマンガン鉱
+adv_panel.name.thiosulfate,チオ硫酸ナトリウムの液（ハイポ）
+adv_panel.name.invert_sugar,転化糖の液
+adv_panel.name.silver_nitrate,硝酸銀の液
+adv_panel.name.ammoniacal_silver,アンモニア性の銀の液
+adv_panel.name.quartz,石英の砂
+adv_panel.name.potash_liquor,苛性カリの液
+adv_panel.name.nickel_hydroxide,水酸化ニッケル
+adv_panel.name.nickel_flake,ニッケルの薄片
+adv_panel.name.graphite_powder,黒鉛の粉
+adv_panel.name.battery_acid,電池の酸
+adv_panel.name.paper,紙
+adv_panel.name.glass_plate,ガラス板
+adv_panel.look.grey_lead_sheet,灰色の鉛板
+adv_panel.look.yellow_powder,黄色い粉
+adv_panel.look.pale_pasted_plate,淡い色の塗った板
+adv_panel.look.grey_plate,灰色の極板
+adv_panel.look.dark_brown_plate,暗い褐色の極板
+adv_panel.look.white_coated_plate,白く覆われた極板
+adv_panel.look.colorless_liquid,無色の液
+adv_panel.look.oily_liquid,油のようにとろりとした液
+adv_panel.look.white_crystals,白い結晶
+adv_panel.look.black_ore,黒い鉱石
+adv_panel.look.black_powder,黒い粉
+adv_panel.look.black_mix,黒い練り物
+adv_panel.look.crystalline_paste,結晶のまじった練り物
+adv_panel.look.clear_paste,透きとおった練り物
+adv_panel.look.sulfide_ore,黄色く光る硫化物の鉱石
+adv_panel.look.calcine,焼いた鉱石
+adv_panel.look.matte,金属のように光るマット
+adv_panel.look.slag,ガラス質の鉱滓
+adv_panel.look.green_oxide,緑色の酸化物
+adv_panel.look.grey_metal,灰色の金属
+adv_panel.look.clear_liquid,透明な液
+adv_panel.look.green_liquid,緑色の液
+adv_panel.look.dark_residue,暗い残り
+adv_panel.look.green_cake,緑色の沈殿
+adv_panel.look.black_cake,黒い沈殿
+adv_panel.look.dark_powder,暗い粉
+adv_panel.look.silicon_metal,銀灰色の金属の塊（ケイ素）
+adv_panel.look.carbide_lump,黒く光る結晶の塊（炭化ケイ素）
+adv_panel.look.furnace_residue,炉の残り
+adv_panel.look.fume,白い煙
+adv_panel.look.assay_slurry,濁った分析の液
+adv_panel.look.fuming_liquid,空気中で煙る液
+adv_panel.look.salt_residue,塩の残り
+adv_panel.look.cloudy,濁っている。
+adv_panel.tone.blank,何も見えない
+adv_panel.tone.faint,かすか
+adv_panel.tone.light,薄い
+adv_panel.tone.medium,中くらい
+adv_panel.tone.dark,濃い
+adv_panel.tone.black,真っ黒
+adv_panel.sheet.wet,濡れている
+adv_panel.sheet.pale_salt,白く濁った層が残っている
+adv_panel.sheet.mirror,鏡のように光っている
+adv_panel.cloud.clear,透明
+adv_panel.cloud.brown,褐色の濁り
+adv_panel.cloud.white,白い濁り
+adv_panel.cloud.dark,暗い細かな粒
+adv_panel.event.bubbles,極板から泡が出ています。
+adv_panel.event.ammonia_smell,アンモニアのにおいがします。
+adv_panel.event.sludge,鏡をつくった後の液の底に、銀の泥が溜まっています。
+adv_panel.event.furnace_flame,炉の口で炎が上がっています。
+adv_panel.event.flask_gas,フラスコから気体が出ています。
+adv_panel.event.acid_gas,酸の気体を排気の口へ流しています。
+adv_panel.event.fuming,液が空気中で白く煙っています。
+adv_panel.event.pot_low,釜の液が少なくなりました。
+adv_panel.event.column_dry,塔の液が尽きました。
+adv_panel.event.zinc_eaten,亜鉛の筒が溶けて薄くなっている
+adv_panel.event.dry_cell_gas,泡が出ている
+adv_panel.stop.plates,極板の物質を使い切ったので止めました。
+adv_panel.stop.voltage,止める電圧に達したので止めました。
+adv_panel.stop.acid_range,酸の濃さが計算できる範囲を外れたので止めました。
+adv_panel.stop.manganese,二酸化マンガンを使い切ったので止めました。
+adv_panel.stop.liquid_spent,液が使えなくなったので止めました。
+adv_panel.stop.zinc,亜鉛を使い切ったので止めました。
+adv_panel.stop.liquid_range,液の濃さが計算できる範囲を外れたので止めました。
+adv_panel.ending.not_hot,温度が足りません。
+adv_panel.ending.carbon,炭素を使い切りました。
+adv_panel.ending.quartz,石英を使い切りました。
+adv_panel.ending.energy,決めた電気を使い切りました。
+adv_panel.ending.last_cut,最後の留分まで取りました。
+adv_panel.ending.time,決めた時間になりました。
+adv_panel.warning.ammoniacal_silver,アンモニアを含む銀の液を長く置くと、爆発しやすい沈殿ができることがあります。使い残しはすぐに酸で処理してください。
+adv_panel.warning.monoxide,炉から一酸化炭素が出ます。換気してください。
+adv_panel.warning.hydrogen,気体に水素が含まれます。火を近づけないでください。
+adv_panel.warning.acid_gas,刺激の強い気体です。排気の口で処理してください。
+adv_panel.warning.chlorosilane,この液は空気中の水分と反応して、塩化水素を出します。乾いた容器で扱ってください。
+adv_panel.note.hydrometer,比重計の読みは、そのときの液の温度での値です。比べるときは温度をそろえてください（1 ℃ 上がるごとに、およそ 0.0006 小さく読めます）。
+adv_panel.note.reflectometer,反射計は、透った光の割合と、はね返った光の割合を続けて読みます。
+adv_panel.note.curve,段階の板を重ねて光に当てた紙から、光の量と濃さの関係を描きます。γ が大きいほど、明暗の差が強く出ます。
+adv_panel.note.recovery_rate,回復の速さは、1908 年ごろの測定に合わせた暫定の値です。
+adv_panel.note.nickel_emf,起電力は史料の 1.33 V を使っています。1910 年ごろの測定では、充電の直後は 1.45〜1.52 V を示します。
+adv_panel.refusal.roast_temperature,この温度では焙焼できません（範囲 %s〜%s ℃）。
+adv_panel.refusal.over_roasted,硫黄が残っていないので、マットに集められません。
+adv_panel.refusal.no_matte,吹くマットがありません。
+adv_panel.refusal.matte_grade,このマットの品位では吹けません。
+adv_panel.refusal.slag_range,鉱滓の組成が計算できる範囲を外れています。
+adv_panel.refusal.charge_element,この元素を含む装入物は扱えません。
+adv_panel.refusal.refine_grade,これ以上吹くと、ニッケルも鉱滓へ移ります。
+adv_panel.refusal.nothing_to_refine,吹くものがありません。
+adv_panel.refusal.dead_roast_temperature,この温度では死焼きができません（範囲 %s〜%s ℃）。
+adv_panel.refusal.reduction_temperature,この温度では還元できません（範囲 %s〜%s ℃）。
+adv_panel.refusal.reduction_time,時間が範囲を外れています。
+adv_panel.receive.warehouse,倉庫から鉱石を持ち込む
+adv_panel.receive.survey,調査の試料を持ち込む
+adv_panel.receive.note,持ち込んだ鉱石の組成は、分析するまで分かりません。
+adv_panel.word.manganese_dioxide,二酸化マンガン
+adv_panel.word.sulfur,硫黄
+adv_panel.instrument.densitometer,濃度計
+adv_panel.instrument.reflectometer,反射計
+adv_panel.instrument.energy,炉の電気
+adv_panel.instrument.hydrogen,水素の体積
+adv_panel.instrument.chloride,塩化物の割合
+adv_panel.instrument.head,塔の頂の温度
+adv_panel.reading.density,濃度 %s
+adv_panel.reading.reflectometer,反射計 %s %%
+adv_panel.reading.energy,炉の電気 %s kWh
+adv_panel.reading.hydrogen,水素の体積 %s L
+adv_panel.reading.chloride,塩化物の割合 %s %%
+adv_panel.reading.head,塔の頂の温度 %s ℃
+adv_panel.curve.fog,かぶり %s
+adv_panel.curve.maximum,最大の濃さ %s
+adv_panel.curve.gamma,γ（傾き）%s
+adv_panel.curve.speed,感度 %s
+saved_text.adv.accumulator_charge,鉛蓄電池の充電
+saved_text.adv.accumulator_discharge,鉛蓄電池の放電
+saved_text.adv.accumulator_acid_assay,電池の酸の滴定
+saved_text.adv.accumulator_hydrometer,電池の酸の比重
+saved_text.adv.photo_coat,感光紙の塗布
+saved_text.adv.photo_expose,露光
+saved_text.adv.photo_develop,現像
+saved_text.adv.photo_fix,定着
+saved_text.adv.photo_density,濃度の読み
+saved_text.adv.silver_mirror,銀鏡
+saved_text.adv.silver_recovery,銀の回収
+saved_text.adv.silicon_furnace,電気炉でのケイ素の還元
+saved_text.adv.silicon_assay,ケイ素の分析
+saved_text.adv.silicon_chlorination,ケイ素の塩素化
+saved_text.adv.silicon_rectification,塩化物の精留
+saved_text.adv.silicon_analysis,塩化物の分析
+saved_text.adv.dry_cell_discharge,乾電池の放電
+saved_text.adv.dry_cell_rest,乾電池の休止
+saved_text.adv.dry_cell_ore_assay,マンガン鉱の分析
+saved_text.adv.nickel_roast,鉱石の焙焼
+saved_text.adv.nickel_smelt,マットの溶錬
+saved_text.adv.nickel_refine,マットの吹き
+saved_text.adv.nickel_dead_roast,死焼き
+saved_text.adv.nickel_reduce,酸化ニッケルの還元
+saved_text.adv.nickel_hydroxide,水酸化ニッケルの沈殿
+saved_text.adv.nickel_iron_charge,ニッケル・鉄電池の充電
+saved_text.adv.nickel_iron_discharge,ニッケル・鉄電池の放電
+saved_text.adv.nickel_assay,ニッケルの分析
+planet.resource.lead_ore,方鉛鉱
+planet.resource.uranium_ore,閃ウラン鉱
+planet.resource.thorium_ore,モナズ石
+planet.resource.manganese_ore,軟マンガン鉱
+planet.resource.nickel_ore,針ニッケル鉱
+planet.resource.aluminium_ore,ボーキサイト
+chem_panel.title,化学の実験
+adv_panel.refusal.unsupported,この試料の成分は、この実験では扱えません。
+location_study.build_controls.silicon_metal,金属ケイ素
+location_study.build_details.silicon_button,この場所にケイ素の電気炉を建てる
+location_study.build_ui.notice_silicon,△ 価格と費用は、20 世紀初めの史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ 金属ケイ素 1 t あたり
+location_study.silicon.note,電気炉は電気を多く使うので、燃料や水車の安い場所が有利です。
+location_study.silicon.unestimated,金属ケイ素の費用は、石炭（水車なら川）を調べるまで見積もれません。
+works.name.accumulator_works,蓄電池工場
+works.name.photo_works,感光紙工場
+works.name.silicon_furnace_works,ケイ素の電気炉
+works.name.chlorosilane_works,塩化ケイ素の工場
+works.adv.description.accumulator_works,鉛と酸化鉛と硫酸で、鉛蓄電池をつくります。
+works.adv.description.photo_works,銀を硝酸に溶かし、食塩とともに紙に塗って、感光紙をつくります。
+works.adv.description.silicon_furnace_works,石英の砂と炭素を電気炉で熱して、金属ケイ素と炭化ケイ素をつくります。大量の電気を使います。
+works.adv.description.chlorosilane_works,金属ケイ素を塩化水素か塩素と反応させ、塩化ケイ素をつくって蒸留します。
+works.adv.make.accumulator,鉛蓄電池
+works.adv.make.photo_paper,塩化銀の感光紙
+works.adv.make.silicon_metal,金属ケイ素
+works.adv.make.silicon_carbide,炭化ケイ素
+works.adv.make.chlorosilane_hcl,塩化水素で塩素化
+works.adv.make.chlorosilane_chlorine,塩素で塩素化
+works.item.accumulator,鉛蓄電池
+works.item.photo_paper,感光紙
+works.item.silicon_metal,金属ケイ素
+works.item.silicon_carbide,炭化ケイ素
+works.item.chlorosilane,塩化ケイ素
+works.adv.merchant.salt,食塩
+works.adv.merchant.blank_paper,無地の紙
+works.adv.merchant.graphite_electrode,黒鉛の電極
+works.adv.merchant.chlorine,塩素
+works.adv.reason.no_lead_feed,鉛が届いていません。
+works.adv.reason.no_litharge_feed,酸化鉛が届いていません。
+works.adv.reason.no_silver_feed,銀が届いていません。
+works.adv.reason.no_nitric_acid_feed,硝酸が届いていません。
+works.adv.reason.no_carbon_feed,炭素が届いていません。
+works.adv.reason.no_silicon_metal_feed,金属ケイ素が届いていません。
+works.adv.reason.no_hydrochloric_acid_feed,塩酸が届いていません。
+works.adv.limit,%s が足りないため、減らして動かしています。
+works.adv.limit.lead,鉛
+works.adv.limit.litharge,酸化鉛
+works.adv.limit.silver,銀
+works.adv.limit.nitric_acid,硝酸
+works.adv.limit.sand,砂
+works.adv.limit.carbon,炭素
+works.adv.limit.silicon_metal,金属ケイ素
+works.adv.limit.hydrochloric_acid,塩酸
+works.adv.limit.power,電力
+works.adv.released.accumulator_gas,充電で出た気体
+works.adv.released.lead_dross,鉛のかす
+works.adv.released.litharge_dross,酸化鉛のかす
+works.adv.released.photo_drying,紙を乾かした湯気
+works.adv.released.photo_nitrous_fumes,硝酸の赤褐色のガス
+works.adv.released.silver_dross,銀のかす
+works.adv.released.furnace_gas,炉の排ガス
+works.adv.released.silica_fume,シリカの細かな粉（大気へ）
+works.adv.released.furnace_residue,炉の残り
+works.adv.released.furnace_volatiles,揮発した物
+works.adv.released.feed_ash,原料の灰
+works.adv.released.chlorosilane_forerun,蒸留の初留
+works.adv.released.chlorosilane_pot,蒸留の釜残
+works.adv.released.chlorination_residue,塩素化の残り
+works.adv.released.chlorosilane_vent,塩化ケイ素の排ガス
+works.adv.released.acid_water,酸を含む廃水
+works.adv.error.no_accumulator,鉛蓄電池の在庫がありません。
+works.adv.error.no_photo_paper,感光紙の在庫がありません。
+works.adv.error.no_silicon_metal,金属ケイ素の在庫がありません。
+works.adv.error.no_silicon_carbide,炭化ケイ素の在庫がありません。
+works.adv.error.no_chlorosilane,塩化ケイ素の在庫がありません。
+works.adv.error.off_specification,規格に合わないので、売れません。
+regional_inventory.accumulator_market.incumbents_title,在来の生産者（鉛蓄電池）
+regional_inventory.photo_paper_market.incumbents_title,在来の生産者（感光紙）
+regional_inventory.silicon_metal_market.incumbents_title,在来の生産者（金属ケイ素）
+regional_inventory.silicon_carbide_market.incumbents_title,在来の生産者（炭化ケイ素）
+regional_inventory.chlorosilane_market.incumbents_title,在来の生産者（塩化ケイ素）
 al_panel.tab,アルミニウム
 al_panel.description,氷晶石を溶かした浴にアルミナを溶かし、炭素の陽極で電気を流して、槽の底にアルミニウムを溜めます（Hall–Héroult 法）。浴はおよそ 960 ℃ に保ちます。
 al_panel.op.prepare_bath,浴をつくる
@@ -6429,5 +6723,5 @@ location_study.nuc.cost.disposal,処分
 location_study.nuc.note,放射性の渣の処分と、作業者の線量の限度が、費用と生産の量を決めます。
 location_study.nuc.unestimated,TODO：道がないため、見積もれません。
 location_study.al.note,電気の費用が大きいので、水車や安い燃料のある場所が有利になります。
-location_study.al.unestimated,TODO：アルミニウムの費用は、食塩の出どころと石炭（水車なら川）を調べるまで見積もれません。
+location_study.al.unestimated,アルミニウムの費用は、石炭（水車なら川）を調べるまで見積もれません。
 location_study.al.button,この場所にアルミニウムの電解所を建てる

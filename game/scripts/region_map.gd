@@ -690,6 +690,30 @@ func _draw_works_mark(center: Vector2, kind: String) -> void:
 			points = PackedVector2Array([center + Vector2(7, 0), center + Vector2(-6, -6), center + Vector2(-6, 6), center + Vector2(7, 0)])
 		_:
 			points = PackedVector2Array([center + Vector2(0, -7), center + Vector2(7, 0), center + Vector2(0, 7), center + Vector2(-7, 0), center + Vector2(0, -7)])
+	if kind == "accumulator_works" or kind == "chlorosilane_works":
+		# ADV1S: ∥ accumulator works (two plates), ⊖ chlorosilane works (a ring and a
+		# level bar). ⊕ is the oil well's mark.
+		if kind == "accumulator_works":
+			draw_rect(Rect2(center - Vector2(7.5, 8.5), Vector2(15, 17)), Color("11151B"))
+			for side in [-3.0, 3.0]:
+				draw_line(center + Vector2(side, -6.5), center + Vector2(side, 6.5), ACCENT, 2.2, true)
+			return
+		draw_circle(center, 8.5, Color("11151B"))
+		draw_arc(center, 6.5, 0.0, TAU, 24, ACCENT, 1.6, true)
+		draw_line(center + Vector2(-6.5, 0), center + Vector2(6.5, 0), ACCENT, 1.4, true)
+		return
+	if kind == "photo_works":
+		# ADV1S: ▱ photographic paper works (a leaning sheet).
+		draw_colored_polygon(PackedVector2Array([center + Vector2(-6, -8), center + Vector2(11, -8), center + Vector2(6, 8), center + Vector2(-11, 8)]), Color("11151B"))
+		draw_polyline(PackedVector2Array([center + Vector2(-4.5, -6), center + Vector2(8.5, -6), center + Vector2(4.5, 6), center + Vector2(-8.5, 6), center + Vector2(-4.5, -6)]), ACCENT, 1.6, true)
+		return
+	if kind == "silicon_furnace_works":
+		# ADV1S: ⬚ silicon furnace (a dashed square). ▣ is the oil field's quarry.
+		draw_rect(Rect2(center - Vector2(8.5, 8.5), Vector2(17, 17)), Color("11151B"))
+		var corners := [Vector2(-6.5, -6.5), Vector2(6.5, -6.5), Vector2(6.5, 6.5), Vector2(-6.5, 6.5)]
+		for index in range(4):
+			draw_dashed_line(center + corners[index], center + corners[(index + 1) % 4], ACCENT, 1.8, 3.2)
+		return
 	if kind == "power_house":
 		# ELEC2d: ☆ power house.
 		var star := PackedVector2Array()
@@ -728,7 +752,7 @@ func _draw_works_mark(center: Vector2, kind: String) -> void:
 			draw_line(center + Vector2(-6.5, at), center + Vector2(6.5, at), ACCENT, 1.4, true)
 		return
 	# NUC1S / ELEC4S: ▶ uranium works, ◀ monazite works (filled triangles),
-	# ⊕ radium room (a ring and a cross), ● aluminium works, ▣ alumina works.
+	# ◌ radium room (a dashed ring), ☗ aluminium works, ◥ alumina works.
 	if kind == "uranium_works" or kind == "monazite_works":
 		var side := 1.0 if kind == "uranium_works" else -1.0
 		draw_colored_polygon(PackedVector2Array([center + Vector2(9.5 * side, 0), center + Vector2(-7.5 * side, -9), center + Vector2(-7.5 * side, 9)]), Color("11151B"))
@@ -736,18 +760,16 @@ func _draw_works_mark(center: Vector2, kind: String) -> void:
 		return
 	if kind == "radium_room":
 		draw_circle(center, 8.5, Color("11151B"))
-		draw_arc(center, 6.5, 0.0, TAU, 24, ACCENT, 1.6, true)
-		draw_line(center + Vector2(-6.5, 0), center + Vector2(6.5, 0), ACCENT, 1.4, true)
-		draw_line(center + Vector2(0, -6.5), center + Vector2(0, 6.5), ACCENT, 1.4, true)
+		for index in range(6):
+			draw_arc(center, 6.5, TAU * index / 6.0, TAU * index / 6.0 + TAU / 11.0, 6, ACCENT, 1.8, true)
 		return
 	if kind == "aluminium_works":
-		draw_circle(center, 8.5, Color("11151B"))
-		draw_circle(center, 6.5, ACCENT)
+		draw_colored_polygon(PackedVector2Array([center + Vector2(0, -10.5), center + Vector2(7.5, -5.5), center + Vector2(10, 9), center + Vector2(-10, 9), center + Vector2(-7.5, -5.5)]), Color("11151B"))
+		draw_colored_polygon(PackedVector2Array([center + Vector2(0, -8), center + Vector2(5.5, -4), center + Vector2(7.5, 7), center + Vector2(-7.5, 7), center + Vector2(-5.5, -4)]), ACCENT)
 		return
 	if kind == "alumina_works":
-		draw_rect(Rect2(center - Vector2(8.5, 8.5), Vector2(17, 17)), Color("11151B"))
-		draw_rect(Rect2(center - Vector2(6.5, 6.5), Vector2(13, 13)), ACCENT, false, 1.6)
-		draw_rect(Rect2(center - Vector2(3, 3), Vector2(6, 6)), ACCENT)
+		draw_colored_polygon(PackedVector2Array([center + Vector2(-11, -8.5), center + Vector2(8.5, -8.5), center + Vector2(8.5, 11)]), Color("11151B"))
+		draw_colored_polygon(PackedVector2Array([center + Vector2(-6.5, -6.5), center + Vector2(6.5, -6.5), center + Vector2(6.5, 6.5)]), ACCENT)
 		return
 	# POLY1c-3: the six resin works' marks (all in the bundled font, none used before).
 	if kind == "wood_distillery":

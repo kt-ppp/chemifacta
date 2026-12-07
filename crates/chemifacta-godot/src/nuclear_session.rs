@@ -399,23 +399,18 @@ fn unit_code(unit: Unit) -> &'static str {
 }
 
 /// The newest background of `instrument` among the first `end` steps.
-fn background_before(
-    all: &[RecordedStep],
-    end: usize,
-    instrument: &str,
-) -> Option<(f64, f64)> {
-    all[..end.min(all.len())].iter().rev().find_map(|s| {
-        match &s.operation {
-            Operation::MeasureNuclearBackground {
-                instrument: i, ..
-            } if i == instrument => s
+fn background_before(all: &[RecordedStep], end: usize, instrument: &str) -> Option<(f64, f64)> {
+    all[..end.min(all.len())]
+        .iter()
+        .rev()
+        .find_map(|s| match &s.operation {
+            Operation::MeasureNuclearBackground { instrument: i, .. } if i == instrument => s
                 .result
                 .measurements
                 .first()
                 .map(|m| (m.value, m.standard_uncertainty)),
             _ => None,
-        }
-    })
+        })
 }
 
 /// The count's own figures (counts and counted time) of the `n`-th count.

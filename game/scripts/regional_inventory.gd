@@ -33,6 +33,12 @@ const PETROLEUM_WARES := {
 	"ether": {"node": "Ether", "title": "regional_inventory.ether_market.incumbents_title", "market": "works.item.ether"},
 	"chloroform": {"node": "Chloroform", "title": "regional_inventory.chloroform_market.incumbents_title", "market": "works.item.chloroform"},
 	"granulated_sugar": {"node": "GranulatedSugar", "title": "regional_inventory.granulated_sugar_market.incumbents_title", "market": "works.item.granulated_sugar"},
+	# ADV1S: the field-j works' markets.
+	"accumulator": {"node": "Accumulator", "title": "regional_inventory.accumulator_market.incumbents_title", "market": "works.item.accumulator"},
+	"photo_paper": {"node": "PhotoPaper", "title": "regional_inventory.photo_paper_market.incumbents_title", "market": "works.item.photo_paper"},
+	"silicon_metal": {"node": "SiliconMetal", "title": "regional_inventory.silicon_metal_market.incumbents_title", "market": "works.item.silicon_metal"},
+	"silicon_carbide": {"node": "SiliconCarbide", "title": "regional_inventory.silicon_carbide_market.incumbents_title", "market": "works.item.silicon_carbide"},
+	"chlorosilane": {"node": "Chlorosilane", "title": "regional_inventory.chlorosilane_market.incumbents_title", "market": "works.item.chlorosilane"},
 	# NUC1S / ELEC4S.
 	"uranium_yellow": {"node": "UraniumYellow", "title": "works.item.uranium_yellow", "market": "works.item.uranium_yellow"},
 	"thorium_nitrate": {"node": "ThoriumNitrate", "title": "works.item.thorium_nitrate", "market": "works.item.thorium_nitrate"},
@@ -1066,10 +1072,17 @@ func sell_poor_lead() -> Dictionary:
 func sell_petroleum(ware: String) -> Dictionary:
 	var quote: Dictionary = SandboxWorkspace.session.call("quote_ware_in", RegionWorkspace.session, shown_region(), ware)
 	if not quote.get("ok", false):
-		status.text = WorksPanel.error_text(quote)
+		status.text = ware_error_text(quote, ware)
 		return quote
 	petroleum_sale_dialog(ware, quote)
 	return quote
+
+
+## A refused sale's sentence, which some refusals word by the ware.
+func ware_error_text(reply: Dictionary, ware: String) -> String:
+	var error: Dictionary = reply.get("error", {})
+	error["ware"] = ware
+	return WorksPanel.error_text(reply)
 
 
 func petroleum_sale_dialog(ware: String, quote: Dictionary) -> ConfirmationDialog:
@@ -1106,7 +1119,7 @@ func petroleum_sale_dialog(ware: String, quote: Dictionary) -> ConfirmationDialo
 			if ware == "granulated_sugar" and float(sale.get("quality_coefficient", 1.0)) < 1.0:
 				status.text = tr("regional_inventory.granulated_sugar_market.off_spec") % ("%.2f" % float(sale.quality_coefficient))
 		else:
-			status.text = WorksPanel.error_text(sale)
+			status.text = ware_error_text(sale, ware)
 		SandboxWorkspace.changed.emit()
 		dialog.queue_free())
 	dialog.canceled.connect(dialog.queue_free)
