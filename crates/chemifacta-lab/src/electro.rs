@@ -227,6 +227,8 @@ pub enum ElectroObservation {
     SmelterEvent(crate::aluminium::SmelterEvent),
     /// ELEC4d: a lot of the Bayer process.
     BayerLot(chemifacta_core::bayer::view::BayerLotView),
+    /// ELEC4e: a lot of the anode and fluoride bench.
+    PotMaterialsLot(crate::potmaterials::PotMaterialsView),
     /// ADV1c: a sheet, a liquid of the photographic bench, or something seen working with them.
     PhotoSheet(chemifacta_core::photo::view::SheetView),
     PhotoLot(chemifacta_core::photo::view::LiquidView),
@@ -323,6 +325,8 @@ pub enum ElectroEvaluation {
     Aluminium(Box<crate::aluminium::SmelterEvaluation>),
     /// ELEC4d Bayer process and its analyses.
     Bayer(Box<crate::bayer::BayerEvaluation>),
+    /// ELEC4e carbon anodes, hydrofluoric acid and synthetic fluorides.
+    PotMaterials(Box<crate::potmaterials::PotMaterialsEvaluation>),
     /// ADV1c photographic silver chloride, silver mirror and silver recovery.
     Photo(Box<crate::photo::PhotoEvaluation>),
     /// ADV1f-4 cuprous oxide.
@@ -353,6 +357,7 @@ impl ElectroEvaluation {
             Self::LeadAcid(e) => e.atmosphere_exchange(),
             Self::Aluminium(e) => e.atmosphere_exchange(),
             Self::Bayer(e) => e.atmosphere_exchange(),
+            Self::PotMaterials(e) => e.atmosphere_exchange(),
             Self::Photo(e) => e.atmosphere_exchange(),
             Self::Cuprous(e) => e.atmosphere_exchange(),
             Self::Silicon(e) => e.atmosphere_exchange(),
@@ -1537,7 +1542,13 @@ impl Lab {
             } else {
                 None
             };
-            if let Some(seen) = copper {
+            let pot = self
+                .potmaterials_mode
+                .then(|| crate::potmaterials::view_lot(lot))
+                .flatten();
+            if let Some(seen) = pot {
+                ElectroObservation::PotMaterialsLot(seen)
+            } else if let Some(seen) = copper {
                 ElectroObservation::CuprousLot(seen)
             } else if let Some(seen) = plate_work {
                 ElectroObservation::DryPlateLot(seen)

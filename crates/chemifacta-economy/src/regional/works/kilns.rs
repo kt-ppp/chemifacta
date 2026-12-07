@@ -106,7 +106,7 @@ pub fn grade_code(lot: &Lot) -> String {
 /// A soda-ash stock as a lot for the glass core: its Na2CO3 as soda ash,
 /// anything else as an unresolved mass of its formula (it passes into the
 /// glass as one of its other oxides) [simplification].
-fn soda_lot(stock: &Stock) -> Result<Lot> {
+pub(super) fn soda_lot(stock: &Stock) -> Result<Lot> {
     let e = elements()?;
     // The stock's chemicals carry normalized formulas.
     let soda = Chemical::new(SODA_ASH, Phase::Solid)?;

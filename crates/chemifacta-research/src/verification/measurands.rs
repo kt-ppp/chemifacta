@@ -130,7 +130,7 @@ pub fn instrument_facts(id: &str) -> Option<InstrumentFacts> {
         copper_fire as fire, copper_refining as copper, copper_wet as wet, dry_plate,
         fermentation as ferm, fertilizer, food, high_pressure as hp, lead_acid as accumulator,
         leclanche as dry_cell, metallurgy, nickel, nitric, nuclear, organic, pharma, photo,
-        preheater, resin, rubber, silicon, soap, sulfuric_acid as acid,
+        potmaterials, preheater, resin, rubber, silicon, soap, sulfuric_acid as acid,
     };
     let mass = || physical("mass", T::Balance);
     let temperature = || physical("temperature", T::Thermometer);
@@ -375,6 +375,26 @@ pub fn instrument_facts(id: &str) -> Option<InstrumentFacts> {
         bayer::ASSAY_SOLID_IRON => named("bayer_iron_oxide_fraction", T::ConcentrationMeter, &[]),
         bayer::ASSAY_LIQUOR_CAUSTIC => named("bayer_caustic_molality", T::ConcentrationMeter, &[]),
         bayer::ASSAY_LIQUOR_RATIO => named("bayer_alumina_soda_ratio", T::ConcentrationMeter, &[]),
+        // ELEC4e: the analyses of the anode and fluoride bench, read the same way.
+        potmaterials::ASSAY_ASH => named("anode_ash_fraction", T::ConcentrationMeter, &[]),
+        potmaterials::ASSAY_SULFUR => named("anode_sulfur_fraction", T::ConcentrationMeter, &[]),
+        potmaterials::ASSAY_VOLATILE => {
+            named("anode_volatile_fraction", T::ConcentrationMeter, &[])
+        }
+        potmaterials::ASSAY_CRYOLITE => {
+            named("fluoride_cryolite_fraction", T::ConcentrationMeter, &[])
+        }
+        potmaterials::ASSAY_ALUMINIUM_FLUORIDE => named(
+            "fluoride_aluminium_fluoride_fraction",
+            T::ConcentrationMeter,
+            &[],
+        ),
+        potmaterials::ASSAY_ALUMINA => {
+            named("fluoride_alumina_fraction", T::ConcentrationMeter, &[])
+        }
+        potmaterials::ASSAY_HYDROFLUORIC => {
+            named("hydrofluoric_acid_fraction", T::ConcentrationMeter, &[])
+        }
         // NUC1b.1: the three radiation detectors give a rate (or a current) with its
         // statistical uncertainty; background counts are their own runs [simplification:
         // read as concentration-type instruments, no blank test].

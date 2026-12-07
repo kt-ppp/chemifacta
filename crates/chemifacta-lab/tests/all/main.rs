@@ -17,6 +17,7 @@ mod elec2b_chlor_alkali;
 mod elec3b_copper_refining;
 mod elec4b_aluminium;
 mod elec4d_bayer;
+mod elec4e_potmaterials;
 mod fat1b_soap;
 mod ferm1_fermentation;
 mod ferm2_food;

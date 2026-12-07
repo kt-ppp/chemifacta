@@ -72,6 +72,8 @@ struct RawFile {
     chlorosilane_works: RawPlant,
     aluminium_works: RawPlant,
     alumina_works: RawPlant,
+    anode_works: RawPlant,
+    fluoride_works: RawPlant,
     ferm2_merchant: BTreeMap<String, f64>,
 }
 
@@ -120,6 +122,8 @@ pub struct FermWorksSettings {
     pub aluminium_works: FermPlant,
     /// ELEC4-4: the Bayer works.
     pub alumina_works: FermPlant,
+    pub anode_works: FermPlant,
+    pub fluoride_works: FermPlant,
     pub ferm2_merchant: BTreeMap<String, f64>,
 }
 
@@ -145,6 +149,8 @@ impl FermWorksSettings {
                 chlorosilane_works: raw.chlorosilane_works.into(),
                 aluminium_works: raw.aluminium_works.into(),
                 alumina_works: raw.alumina_works.into(),
+                anode_works: raw.anode_works.into(),
+                fluoride_works: raw.fluoride_works.into(),
                 ferm2_merchant: raw.ferm2_merchant,
             };
             let positive = |x: f64| x.is_finite() && x > 0.0;
@@ -182,12 +188,19 @@ impl FermWorksSettings {
             WorksKind::ChlorosilaneWorks => &self.chlorosilane_works,
             WorksKind::AluminiumWorks => &self.aluminium_works,
             WorksKind::AluminaWorks => &self.alumina_works,
+            WorksKind::AnodeWorks => &self.anode_works,
+            WorksKind::FluorideWorks => &self.fluoride_works,
             _ => return None,
         })
     }
 
     /// FERM2-3: a merchant's chemical, silver a kg.
     pub fn ferm2_price(&self, code: &str) -> Result<f64> {
+        if code == "soda_ash" {
+            return Ok(ResinWorksSettings::bundled()?
+                .merchant
+                .soda_ash_silver_per_kg);
+        }
         if code == "sulfuric_acid" {
             return Ok(ResinWorksSettings::bundled()?
                 .merchant
@@ -223,7 +236,7 @@ impl WorksKind {
     }
     /// FERM2-3: the pharmaceutical works, the solvent works and the sugar
     /// refinery (they share `FermState` and `FermRecord`).
-    pub const FERM2: [Self; 9] = [
+    pub const FERM2: [Self; 11] = [
         Self::PharmaWorks,
         Self::SolventWorks,
         Self::SugarRefinery,
@@ -233,19 +246,23 @@ impl WorksKind {
         Self::ChlorosilaneWorks,
         Self::AluminiumWorks,
         Self::AluminaWorks,
+        Self::AnodeWorks,
+        Self::FluorideWorks,
     ];
     pub fn is_ferm2(self) -> bool {
         Self::FERM2.contains(&self)
     }
     /// ADV1e: the four works of the advanced materials (they share
     /// `FermState` and `FermRecord` with FERM2-3).
-    pub const ADV1: [Self; 6] = [
+    pub const ADV1: [Self; 8] = [
         Self::AccumulatorWorks,
         Self::PhotoWorks,
         Self::SiliconFurnaceWorks,
         Self::ChlorosilaneWorks,
         Self::AluminiumWorks,
         Self::AluminaWorks,
+        Self::AnodeWorks,
+        Self::FluorideWorks,
     ];
     pub fn is_adv1(self) -> bool {
         Self::ADV1.contains(&self)
@@ -337,6 +354,38 @@ pub struct FermState {
     /// ELEC4-4: the alumina works' digestion and washing (none: the standard circuit).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub alumina: Option<AluminaSetting>,
+    /// ELEC4-5: the anode works' paste and baking (none: the standard ones).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub anode: Option<AnodeSetting>,
+    /// ELEC4-5: the fluoride works' tubes (none: the standard temperature).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fluoride: Option<FluorideSetting>,
+}
+
+/// ELEC4-5: what the player sets of the anode works.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AnodeSetting {
+    /// Share of pitch in the paste.
+    pub binder_percent: u8,
+    pub baking_celsius: u16,
+}
+
+impl AnodeSetting {
+    pub fn model(self) -> chemifacta_core::anode::works::Setting {
+        chemifacta_core::anode::works::Setting {
+            binder: f64::from(self.binder_percent) / 100.0,
+            baking_k: f64::from(self.baking_celsius) + 273.15,
+        }
+    }
+}
+
+/// ELEC4-5: what the player sets of the fluoride works.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FluorideSetting {
+    /// The aluminium fluoride tubes.
+    pub tube_celsius: u16,
 }
 
 /// ELEC4-4: what the player sets of the alumina works.
@@ -371,6 +420,12 @@ pub enum AdvMake {
     Aluminium,
     /// ELEC4-4: alumina from bauxite.
     Alumina,
+    /// ELEC4-5: carbon anodes, by the filler.
+    AnodePetroleumCoke,
+    AnodeOvenCoke,
+    /// ELEC4-5: the fluoride works' product.
+    Cryolite,
+    AluminiumFluoride,
 }
 
 impl AdvMake {
@@ -384,6 +439,10 @@ impl AdvMake {
             Self::ChlorosilaneChlorine => "chlorosilane_chlorine",
             Self::Aluminium => "aluminium",
             Self::Alumina => "alumina",
+            Self::AnodePetroleumCoke => "anode_petroleum_coke",
+            Self::AnodeOvenCoke => "anode_oven_coke",
+            Self::Cryolite => "cryolite",
+            Self::AluminiumFluoride => "aluminium_fluoride",
         }
     }
     /// The kind of works the make belongs to.
@@ -395,6 +454,8 @@ impl AdvMake {
             Self::ChlorosilaneHcl | Self::ChlorosilaneChlorine => WorksKind::ChlorosilaneWorks,
             Self::Aluminium => WorksKind::AluminiumWorks,
             Self::Alumina => WorksKind::AluminaWorks,
+            Self::AnodePetroleumCoke | Self::AnodeOvenCoke => WorksKind::AnodeWorks,
+            Self::Cryolite | Self::AluminiumFluoride => WorksKind::FluorideWorks,
         }
     }
 }
@@ -446,6 +507,8 @@ impl FermState {
             refinery: false,
             adv: None,
             alumina: None,
+            anode: None,
+            fluoride: None,
         }
     }
     pub fn distillery(setting: DistillSetting) -> Self {
@@ -460,6 +523,8 @@ impl FermState {
             refinery: false,
             adv: None,
             alumina: None,
+            anode: None,
+            fluoride: None,
         }
     }
     pub fn vinegar(setting: VinegarSetting) -> Self {
@@ -474,6 +539,8 @@ impl FermState {
             refinery: false,
             adv: None,
             alumina: None,
+            anode: None,
+            fluoride: None,
         }
     }
 }
@@ -491,6 +558,20 @@ pub(super) fn checked_ferm(kind: WorksKind, grams_per_day: u64, state: &FermStat
         && (kind != WorksKind::AluminaWorks || setting.model().check().is_err())
     {
         return Err(refusal(WorksRefusal::InvalidFermWorks));
+    }
+    if let Some(setting) = state.anode
+        && (kind != WorksKind::AnodeWorks || setting.model().check().is_err())
+    {
+        return Err(refusal(WorksRefusal::InvalidFermWorks));
+    }
+    if let Some(setting) = state.fluoride {
+        let model = chemifacta_core::fluoride::works::Setting {
+            product: chemifacta_core::fluoride::works::Product::AluminiumFluoride,
+            tube_k: f64::from(setting.tube_celsius) + 273.15,
+        };
+        if state.adv != Some(AdvMake::AluminiumFluoride) || model.check().is_err() {
+            return Err(refusal(WorksRefusal::InvalidFermWorks));
+        }
     }
     if kind.is_ferm2() {
         let none = state.pre.is_none() && state.distill.is_none() && state.vinegar.is_none();
@@ -564,6 +645,10 @@ pub enum FermLimit {
     Power,
     /// ELEC4-4: no bauxite for the alumina works.
     Bauxite,
+    /// ELEC4-5: no coke or pitch for the anode works.
+    PetroleumCoke,
+    OvenCoke,
+    Pitch,
     /// The spirit holds wood spirit (methanol).
     MethanolInSpirit,
     Fuel,
@@ -595,6 +680,9 @@ impl FermLimit {
             Self::NitricAcid => "nitric_acid",
             Self::Sand => "sand",
             Self::Bauxite => "bauxite",
+            Self::PetroleumCoke => "petroleum_coke",
+            Self::OvenCoke => "coke",
+            Self::Pitch => "pitch",
             Self::Carbon => "carbon",
             Self::SiliconMetal => "silicon_metal",
             Self::HydrochloricAcid => "hydrochloric_acid",
@@ -618,6 +706,9 @@ impl FermLimit {
             Self::NitricAcid => WorksReason::NoNitricAcidFeed,
             Self::Sand => WorksReason::NoSand,
             Self::Bauxite => WorksReason::NoBauxite,
+            Self::PetroleumCoke => WorksReason::NoPetroleumCoke,
+            Self::OvenCoke => WorksReason::NoCoke,
+            Self::Pitch => WorksReason::NoPitch,
             Self::Carbon => WorksReason::NoCarbonFeed,
             Self::SiliconMetal => WorksReason::NoSiliconMetalFeed,
             Self::HydrochloricAcid => WorksReason::NoHydrochloricAcidFeed,

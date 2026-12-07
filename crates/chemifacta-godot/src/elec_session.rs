@@ -993,6 +993,10 @@ fn slice_readings(slice: &[RecordedStep], lab: &Lab) -> Value {
                             ElectroObservation::SmelterEvent(e) => json!({"smelter_event": e}),
                             // The ELEC4d Bayer bench is not part of this panel.
                             ElectroObservation::BayerLot(l) => json!({"bayer_lot": l}),
+                            // The ELEC4e anode and fluoride bench is not part of this panel.
+                            ElectroObservation::PotMaterialsLot(l) => {
+                                json!({"pot_materials_lot": l})
+                            }
                             // The ADV1c photographic bench is not part of this panel.
                             ElectroObservation::PhotoSheet(c) => json!({"photo_sheet": c}),
                             ElectroObservation::PhotoLot(l) => json!({"photo_lot": l}),
