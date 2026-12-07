@@ -1,6 +1,7 @@
 //! CER1d: the glassworks and the lime kiln (their fuel from the heat
 //! balance), river sand pits, the glass and lime markets and the soda-ash
 //! demand of the incumbent glassworks (docs/process/CER1d.md).
+use crate::cpu_time::CpuTimer;
 use chemifacta_core::kiln::{self, GlassFurnace};
 use chemifacta_economy::{
     Economy, LedgerCategory, Ware,
@@ -502,7 +503,7 @@ fn the_location_comparison_of_glass_and_lime() {
     let none = std::collections::BTreeSet::new();
     // Region 1 alone surveyed nothing of sand: glass is not estimated there
     // until a sand deposit is known (region 5's is).
-    let started = std::time::Instant::now();
+    let started = CpuTimer::start();
     let glass = world
         .compare_kiln_sites(5, KilnProduct::Glass, &none)
         .unwrap();

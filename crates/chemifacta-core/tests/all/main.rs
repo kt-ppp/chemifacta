@@ -20,6 +20,8 @@ mod cer1b1_glass;
 mod cer1b2_lime;
 mod cer1d_kilns;
 mod conservation;
+#[path = "../../../../tests-common/cpu_time.rs"]
+mod cpu_time;
 mod elec1b_electro;
 mod elec2b_chlor_alkali;
 mod elec2d_works;

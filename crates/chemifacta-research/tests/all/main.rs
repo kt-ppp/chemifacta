@@ -6,6 +6,8 @@ mod adv1f3_dry_plate;
 mod adv1f4_cuprous;
 mod adv1f_leclanche;
 mod ammonia_recovery;
+#[path = "../../../../tests-common/cpu_time.rs"]
+mod cpu_time;
 mod elec4b_aluminium;
 mod elec4d_bayer;
 mod ferm1_fermentation;

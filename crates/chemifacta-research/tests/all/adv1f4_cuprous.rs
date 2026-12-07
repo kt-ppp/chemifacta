@@ -3,7 +3,7 @@
 
 use chemifacta_lab::{Operation, cuprous::cuprous_lab};
 use chemifacta_research::{
-    PlayerOperation,
+    GameDateTime, NotebookRecord, NotebookStep, PlayerOperation, RecordId, RecordMetadata,
     verification::{instrument_facts, operation_facts},
 };
 
@@ -100,4 +100,38 @@ fn the_copper_lots_keep_their_lineage() {
     assert_eq!(facts[4].products, ["red-solid", "red-filtrate"]);
     assert_eq!(facts[5].samples, ["red-solid"]);
     assert_eq!(facts[6].samples, ["red-solid"]);
+}
+
+/// Every operation's readings carry the end of its step, so the notebook takes the record.
+#[test]
+fn the_notebook_takes_a_record_of_every_operation() {
+    let mut lab = cuprous_lab(1).unwrap();
+    for op in operations() {
+        lab.execute(op).unwrap();
+    }
+    let steps = lab
+        .record()
+        .steps
+        .iter()
+        .map(|s| NotebookStep {
+            operation: PlayerOperation::from(&s.operation),
+            report: s.result.player_view(),
+        })
+        .collect();
+    NotebookRecord::from_player_steps(
+        RecordMetadata {
+            id: RecordId(0),
+            date: GameDateTime {
+                day: 1,
+                second_of_day: 0,
+            },
+            purpose: String::new(),
+            method: "cuprous".into(),
+            aliquot: "cuprous".into(),
+            conditions: Default::default(),
+            notes: String::new(),
+        },
+        steps,
+    )
+    .unwrap();
 }

@@ -51,7 +51,7 @@ pub const PANELS: [&str; 34] = [
     "silicon",
     "aluminium",
     "radiation",
-    // ADV1f-4 (no screen yet).
+    // ADV1f-4.
     "cuprous",
 ];
 /// Largest panel export kept in a job (the panels' own save limit).

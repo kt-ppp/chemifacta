@@ -371,3 +371,96 @@ fn dry_plate_refusals_use_the_sentences_of_their_meaning() {
         "invalid_setting"
     );
 }
+
+const COPPER_WET: &str = r#"[
+  {"kind":"cx_reduce","vitriol_ml":50,"rochelle_ml":20,"lye_ml":20,"sugar_ml":10,"temperature_c":95,"minutes":30},
+  {"kind":"cx_filter","slurry":"auto:red"},
+  {"kind":"observe","target":"auto:filter-solid"},
+  {"kind":"cx_test","sample":"auto:filter-solid","reagent":"cx-hydrochloric","water_ml":60},
+  {"kind":"cx_hydrogen","sample":"auto:filter-solid","grams":0.5,"temperature_c":450}
+]"#;
+
+#[test]
+fn the_wet_way_ends_in_a_tube_test_and_a_weight_loss() {
+    let value = state(Kind::Cuprous, COPPER_WET);
+    closed(&value);
+    let batch = &value["bench"]["batches"][0];
+    assert_eq!(batch["action"], "cx_reduce");
+    let entries = batch["entries"].as_array().unwrap();
+    assert_eq!(entries.len(), 5);
+    assert_eq!(entries[2]["seen"][0]["view"]["CuprousLot"]["solid"], "Red");
+    let signs = &entries[3]["seen"][0]["view"]["CopperTest"]["signs"];
+    assert!(
+        signs
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|s| s == "WhiteOnDilution"),
+        "{signs}"
+    );
+    let weights = entries[4]["readings"].as_array().unwrap();
+    let (before, after) = (
+        weights[0]["value"].as_f64().unwrap(),
+        weights[1]["value"].as_f64().unwrap(),
+    );
+    let loss = 1.0 - after / before;
+    assert!((loss - 0.112).abs() < 0.02, "{loss}");
+}
+
+#[test]
+fn the_dry_way_fires_polishes_and_weighs_the_skin() {
+    let value = state(
+        Kind::Cuprous,
+        r#"[{"kind":"cx_oxidize","plate":"cx-plate","temperature_c":1000,"minutes":10,"quench":true},
+            {"kind":"observe","target":"cx-plate"},
+            {"kind":"cx_polish","plate":"cx-plate"},
+            {"kind":"cx_weigh","lot":"auto:skin"}]"#,
+    );
+    closed(&value);
+    let batch = &value["bench"]["batches"][0];
+    assert_eq!(batch["action"], "cx_oxidize");
+    assert_eq!(
+        batch["entries"][1]["seen"][0]["view"]["CuprousLot"]["solid"],
+        "Black"
+    );
+}
+
+#[test]
+fn copper_refusals_name_their_reason() {
+    let refuse = |steps: &str| match work_on(
+        Kind::Cuprous,
+        AdvFile::default(),
+        None,
+        &parse_steps(steps).unwrap(),
+    ) {
+        Err(Fail::Code(code)) => (code, None),
+        Err(Fail::Window(code, low, high)) => (code, Some((low, high))),
+        other => panic!("{:?}", other.map(|_| "worked")),
+    };
+    let fire = |celsius: f64, minutes: f64| {
+        format!(
+            r#"[{{"kind":"cx_oxidize","plate":"cx-plate","temperature_c":{celsius},"minutes":{minutes},"quench":true}}]"#
+        )
+    };
+    assert_eq!(
+        refuse(&fire(400.0, 10.0)),
+        ("copper_temperature", Some((500.0, 1082.0)))
+    );
+    assert_eq!(refuse(&fire(1000.0, 300.0)), ("copper_time", None));
+    assert_eq!(
+        refuse(r#"[{"kind":"cx_polish","plate":"cx-plate"}]"#),
+        ("copper_no_oxide", None)
+    );
+    assert_eq!(
+        refuse(
+            r#"[{"kind":"cx_reduce","vitriol_ml":50,"rochelle_ml":20,"lye_ml":20,"sugar_ml":10,"temperature_c":110,"minutes":10}]"#
+        ),
+        ("copper_temperature", Some((10.0, 100.0)))
+    );
+    assert_eq!(
+        refuse(
+            r#"[{"kind":"cx_reduce","vitriol_ml":0,"rochelle_ml":20,"lye_ml":20,"sugar_ml":10,"temperature_c":80,"minutes":10}]"#
+        ),
+        ("short", None)
+    );
+}

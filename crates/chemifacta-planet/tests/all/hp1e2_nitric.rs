@@ -2,6 +2,7 @@
 //! nitre order, the soda tower and cold water, the gauze, the lead chamber
 //! on ammonia, the nitric acid market, the location comparison, and
 //! conservation, determinism and saves.
+use crate::cpu_time::CpuTimer;
 use crate::elec2d_works::{Chains, audits, item_kg, step, supplies, wet_site, works_of};
 use chemifacta_core::{nitric::plant::NitricMethod, power::Engine};
 use chemifacta_economy::{
@@ -605,7 +606,7 @@ fn the_nitric_study_compares_both_methods() {
     let (world, _) = supplies();
     let before = world.save_json().unwrap();
     for method in NitricMethod::ALL {
-        let started = std::time::Instant::now();
+        let started = CpuTimer::start();
         let mut cheapest: Option<(f64, NitricEstimate, RegionNumber)> = None;
         for n in [HOME_REGION, 2] {
             let c = world.compare_nitric_sites(n, method).unwrap();

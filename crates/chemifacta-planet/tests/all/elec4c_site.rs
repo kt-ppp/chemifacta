@@ -38,6 +38,7 @@ fn the_aluminium_study_ranks_sites_and_breaks_down_the_cost() {
     }
     let before = world.save_json().unwrap();
     let mut found = 0;
+    let mut dry = 0;
     // The best site of each mode, over the six regions, silver per tonne.
     let mut best: std::collections::BTreeMap<&str, f64> = Default::default();
     for mode in [PowerMode::Steam, PowerMode::Water] {
@@ -49,6 +50,20 @@ fn the_aluminium_study_ranks_sites_and_breaks_down_the_cost() {
                 .filter_map(|s| s.estimate.as_ref().map(|e| e.total_cost_per_t))
                 .collect();
             assert!(costs.windows(2).all(|w| w[0] <= w[1]), "cheapest first");
+            // A river too low for the wheel is told apart: only with a wheel,
+            // only where there is no cost.
+            assert!(
+                c.sites
+                    .iter()
+                    .all(|s| !s.low_water || (mode == PowerMode::Water && s.estimate.is_none()))
+            );
+            assert!(!c.low_water || (mode == PowerMode::Water && costs.is_empty()));
+            // With every source surveyed, a wheel study without any cost
+            // lacks only water.
+            if mode == PowerMode::Water && costs.is_empty() {
+                assert!(c.low_water, "region {n}");
+                dry += 1;
+            }
             if let Some(e) = c.sites.first().and_then(|s| s.estimate.clone()) {
                 found += 1;
                 println!(
@@ -78,6 +93,7 @@ fn the_aluminium_study_ranks_sites_and_breaks_down_the_cost() {
         }
     }
     assert!(found > 0, "no site was estimated");
+    assert!(dry > 0, "every river of this seed gave a potline its power");
     println!("best by mode: {best:?}");
     assert_eq!(world.save_json().unwrap(), before);
 }

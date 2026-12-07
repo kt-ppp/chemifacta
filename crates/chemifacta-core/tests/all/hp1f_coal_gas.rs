@@ -2,6 +2,7 @@
 //! reproduced or compared, never fitted, except the copper liquor's two
 //! constants (data/hp/hp1f.toml).
 
+use crate::cpu_time::CpuTimer;
 use std::collections::BTreeMap;
 
 use chemifacta_core::{
@@ -532,7 +533,7 @@ fn the_coal_works_template_closes_and_reports_per_tonne() {
         bed_c,
     };
     for conditions in [at(200, 500), at(100, 450), at(300, 550)] {
-        let started = std::time::Instant::now();
+        let started = CpuTimer::start();
         let t = template(conditions, coke).unwrap();
         let solved = started.elapsed();
         let elements = el();

@@ -1,6 +1,6 @@
 extends "res://tests/sandbox_smoke_test.gd"
 ## ADV1S (docs/process/ADV1S.md): the field-j benches and works through their
-## screens. Each of the six tabs runs its work from its own buttons, as
+## screens. Each of the seven tabs runs its work from its own buttons, as
 ## research that takes days; a refused step changes nothing; the benches
 ## survive a save, and a save without them loads. The four works are built on
 ## the map, the location study compares silicon, and the markets and the
@@ -8,7 +8,7 @@ extends "res://tests/sandbox_smoke_test.gd"
 ## argument it saves docs/godot/adv1s-*.png.
 
 const HOME := 1
-const KEYS := ["lead-acid", "dry-cell", "nickel", "photo", "silicon"]
+const KEYS := ["lead-acid", "dry-cell", "nickel", "photo", "silicon", "cuprous"]
 const KINDS := ["accumulator_works", "photo_works", "silicon_furnace_works", "chlorosilane_works"]
 const WARES := ["accumulator", "photo_paper", "silicon_metal", "silicon_carbide", "chlorosilane"]
 
@@ -39,6 +39,7 @@ func run() -> void:
 	await photo_flow()
 	await dry_plate_flow()
 	await silicon_flow()
+	await cuprous_flow()
 	save_flow()
 	sandbox.research_time = false
 	sentences()
@@ -379,6 +380,61 @@ func silicon_flow() -> void:
 	press(view, "Adv_si_analyse")
 	if await work(view, "the silicon", 5):
 		await shot("silicon")
+
+
+## ADV1f-4: both ways to cuprous oxide on the copper oxide tab.
+func cuprous_flow() -> void:
+	var view := await open_bench("OpenChemistry", "ChemPanel", "TabCuprous")
+	if view == null: return
+	for warning in ["adv_panel.warning.cuprous_furnace", "adv_panel.warning.cuprous_lye", "adv_panel.warning.cuprous_vapour", "adv_panel.warning.cuprous_hydrogen"]:
+		check(met1c_text(view).contains(tr(warning)), "ADV1S the copper warning " + warning)
+	check(met1c_text(view).contains(tr("adv_panel.note.cuprous")), "ADV1S no electrical properties")
+	var supplies := met1c_text(view.container_list)
+	for key in ["adv_panel.name.copper_plate", "adv_panel.name.vitriol_liquor", "adv_panel.name.rochelle_liquor", "works.item.caustic_liquor",
+			"adv_panel.name.invert_sugar", "adv_panel.name.dilute_sulfuric", "adv_panel.name.hydrochloric", "fertilizer_panel.name.ammonia_liquor", "elec_panel.name.water"]:
+		check(supplies.contains(tr(key)), "ADV1S the copper supply " + key)
+
+	# A cold furnace is refused with the model's window and changes nothing.
+	var before: String = view.session.export_json()
+	put(view, "AdvOxidizeTemperature", 400)
+	press(view, "Adv_cx_oxidize")
+	var refused: Dictionary = view.request_draft()
+	check(not refused.get("ok", false) and view.status.text == tr("metallurgy_panel.refusal.temperature_range") % [500, 1082], "ADV1S the cold plate: " + view.status.text)
+	check(view.session.export_json() == before and PanelWork.pending("cuprous").is_empty(), "ADV1S the refused firing changed nothing")
+	view.clear_draft()
+
+	put(view, "AdvOxidizeTemperature", 1000)
+	press(view, "Adv_cx_oxidize")
+	choose(view, "AdvSources", "cx-plate")
+	press(view, "AdvObserveLot")
+	press(view, "Adv_cx_polish")
+	press(view, "Adv_cx_weigh")
+	if not await work(view, "the fired plate", 4): return
+	check(met1c_text(view.results).contains(tr("adv_panel.cuprous.solid.black")), "ADV1S the black skin is seen")
+
+	put(view, "AdvReduceTemperature", 95)
+	put(view, "AdvReduceMinutes", 30)
+	press(view, "Adv_cx_reduce")
+	press(view, "Adv_cx_filter")
+	choose(view, "AdvReagent", "cx-hydrochloric")
+	put(view, "AdvDilution", 60)
+	press(view, "Adv_cx_test")
+	press(view, "Adv_cx_hydrogen")
+	if not await work(view, "the red precipitate", 4): return
+	var shown := met1c_text(view.results)
+	check(shown.contains(tr("adv_panel.cuprous.sign.colourless")) and shown.contains(tr("adv_panel.cuprous.sign.white_on_dilution")), "ADV1S the test tube's signs: " + shown)
+	check(view.results.find_children("*Reading_*", "Label", true, false).size() >= 2, "ADV1S the boat is weighed")
+	for word in ["Cu₂O", "CuO"]:
+		check(not shown.contains(word) and not met1c_text(view.container_list).contains(word), "ADV1S no formula before analysis " + word)
+	var saved: GDScript = load("res://scripts/saved_text.gd")
+	var methods: Array = view._own_records().map(func(record: Dictionary): return str(record.metadata.method))
+	for method: String in [saved.COPPER_PLATE_OXIDATION, saved.COPPER_SUGAR_REDUCTION]:
+		check(method in methods, "ADV1S the record method " + method)
+	clean(view, "the copper oxide bench")
+	await claim(view)
+	await shot("cuprous")
+	await bring(view.find_child("AdvDescription", true, false))
+	await shot("cuprous-operations")
 
 
 func save_flow() -> void:

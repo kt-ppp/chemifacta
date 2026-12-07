@@ -5,6 +5,8 @@ mod adv1e_works;
 mod bal1;
 mod ch1b;
 mod city_markets;
+#[path = "../../../../tests-common/cpu_time.rs"]
+mod cpu_time;
 mod econ1b;
 mod econ2b;
 mod econ3_price_eras;

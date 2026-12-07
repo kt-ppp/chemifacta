@@ -51,6 +51,8 @@ pub struct SiliconSite {
     pub site: u64,
     pub position: chemifacta_world::Position,
     pub estimate: Option<SiliconEstimate>,
+    /// No estimate only because today's river is too low for the wheel.
+    pub low_water: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -60,6 +62,8 @@ pub struct SiliconComparison {
     pub unestimated: bool,
     /// Cheapest first, then by site; sites without an estimate last.
     pub sites: Vec<SiliconSite>,
+    /// The whole study is without one because the river is too low today.
+    pub low_water: bool,
 }
 
 impl World {
@@ -72,7 +76,7 @@ impl World {
         let reference =
             adv1_works::furnace_reference(crate::kiln_site::elements()?).map_err(invalid)?;
         let mut coal_unit: BTreeMap<(usize, u64), f64> = BTreeMap::new();
-        let (unestimated, estimates) =
+        let (unestimated, estimates, low) =
             self.power_site_estimates_with(number, mode, false, |inputs| {
                 let mut best: Option<SiliconEstimate> = None;
                 for &(engine, _) in mode.sizes() {
@@ -93,6 +97,7 @@ impl World {
                 site,
                 position,
                 estimate,
+                low_water: low.sites.contains(&site),
             })
             .collect();
         if !unestimated {
@@ -107,6 +112,7 @@ impl World {
         }
         Ok(SiliconComparison {
             mode,
+            low_water: low.study,
             unestimated: unestimated || sites.iter().all(|s| s.estimate.is_none()),
             sites,
         })

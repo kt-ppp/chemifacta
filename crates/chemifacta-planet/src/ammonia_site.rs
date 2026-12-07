@@ -116,7 +116,7 @@ impl World {
             }
         }
         let mut coal_unit: BTreeMap<(usize, u64), f64> = BTreeMap::new();
-        let (unestimated, estimates) = self.power_site_estimates(number, mode, |inputs| {
+        let (unestimated, estimates, _) = self.power_site_estimates(number, mode, |inputs| {
             let mut best: Option<AmmoniaEstimate> = None;
             for o in &options {
                 for drive in CompressorDrive::ALL {

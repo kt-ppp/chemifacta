@@ -2,6 +2,7 @@
 //! gas in region 3 (coke from its coke ovens, boiler coal from its mine,
 //! soda ash from region 2 and its own quicklime), with conservation, its
 //! stoppages, determinism and saves, and the coal location comparison.
+use crate::cpu_time::CpuTimer;
 use std::collections::BTreeSet;
 
 use crate::elec2d_works::{audits, item_kg, works_of};
@@ -395,7 +396,7 @@ fn the_coal_comparison_favours_the_coalfield_and_needs_the_coke_known() {
             .iter()
             .all(|s| s.estimate.is_none() && s.shortage.is_none())
     );
-    let started = std::time::Instant::now();
+    let started = CpuTimer::start();
     let c = world
         .compare_coal_ammonia_sites(3, PowerMode::Steam, &lab)
         .unwrap();

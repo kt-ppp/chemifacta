@@ -45,6 +45,15 @@ const STOCKS := {
 	"dp-potash": "adv_panel.name.potassium_carbonate",
 	"dp-oxalate": "adv_panel.name.potassium_oxalate",
 	"dp-gelatin": "adv_panel.name.gelatin",
+	"cx-plate": "adv_panel.name.copper_plate",
+	"cx-vitriol": "adv_panel.name.vitriol_liquor",
+	"cx-rochelle": "adv_panel.name.rochelle_liquor",
+	"cx-lye": "works.item.caustic_liquor",
+	"cx-sugar": "adv_panel.name.invert_sugar",
+	"cx-sulfuric": "adv_panel.name.dilute_sulfuric",
+	"cx-hydrochloric": "adv_panel.name.hydrochloric",
+	"cx-ammonia": "fertilizer_panel.name.ammonia_liquor",
+	"cx-water": "elec_panel.name.water",
 	"si-quartz": "adv_panel.name.quartz",
 	"si-sand": "elec_panel.copper.name.sand",
 	"si-coke": "metallurgy_panel.name.coke",
@@ -116,6 +125,20 @@ const CLOUDS := {"Clear": "adv_panel.cloud.clear", "Brown": "adv_panel.cloud.bro
 	"Dark": "adv_panel.cloud.dark"}
 ## The colour of an emulsion held against the light.
 const TINTS := {"Orange": "adv_panel.tint.orange", "Violet": "adv_panel.tint.violet", "Green": "adv_panel.tint.green"}
+## ADV1f-4: the cuprous oxide bench's form, colours, test signs and reagents.
+const CUPROUS_FORMS := {"Plate": "adv_panel.cuprous.form.plate", "Powder": "adv_panel.cuprous.form.powder",
+	"Slurry": "adv_panel.cuprous.form.slurry", "Liquid": "adv_panel.cuprous.form.liquid"}
+const CUPROUS_SOLIDS := {"Copper": "adv_panel.cuprous.solid.copper", "Black": "adv_panel.cuprous.solid.black",
+	"DarkRed": "adv_panel.cuprous.solid.dark_red", "Red": "adv_panel.cuprous.solid.red", "Brown": "adv_panel.cuprous.solid.brown",
+	"YellowRed": "adv_panel.cuprous.solid.yellow_red", "PaleBlue": "adv_panel.cuprous.solid.pale_blue"}
+const CUPROUS_LIQUIDS := {"Colourless": "adv_panel.cuprous.liquid.colourless", "Blue": "adv_panel.cuprous.liquid.blue",
+	"DeepBlue": "adv_panel.cuprous.liquid.deep_blue"}
+const TEST_SIGNS := {"NothingDissolves": "adv_panel.cuprous.sign.nothing_dissolves", "ColourlessSolution": "adv_panel.cuprous.sign.colourless",
+	"BlueSolution": "adv_panel.cuprous.sign.blue", "GreenSolution": "adv_panel.cuprous.sign.green", "BlueInAir": "adv_panel.cuprous.sign.blue_in_air",
+	"WhiteOnDilution": "adv_panel.cuprous.sign.white_on_dilution", "RedMetalLeft": "adv_panel.cuprous.sign.red_metal",
+	"SolidLeft": "adv_panel.cuprous.sign.solid_left"}
+const TEST_REAGENTS := {"SulfuricAcid": "adv_panel.name.dilute_sulfuric", "HydrochloricAcid": "adv_panel.name.hydrochloric",
+	"Ammonia": "fertilizer_panel.name.ammonia_liquor"}
 ## Why a run or furnace ended: [event kind, key] -> sentence.
 const STOPS := {
 	"AccumulatorEvent": {"Exhausted": "adv_panel.stop.plates", "VoltageLimit": "adv_panel.stop.voltage",
@@ -220,6 +243,10 @@ static func made_name(prefix: String, tag: String) -> String:
 		["ph", "emulsion"]: return _t("adv_panel.name.emulsion")
 		["ph", "washings"]: return _t("elec_panel.name.used_liquid")
 		["ph", "dryplate"]: return _t("adv_panel.name.dry_plate")
+		["cx", "skin"], ["cx", "red"], ["cx", "filter-solid"]: return _t("adv_panel.name.cuprous_lot")
+		["cx", "filter-filtrate"]: return _t("adv_panel.cuprous.form.liquid")
+		["cx", "tube"]: return _t("adv_panel.name.copper_test")
+		["cx", "boat"]: return _t("adv_panel.cuprous.form.powder")
 		["si", "furnace"]: return _t("adv_panel.tab.silicon")
 		["si", "furnace-metal"]: return _t("adv_panel.look.silicon_metal")
 		["si", "furnace-carbide"]: return _t("adv_panel.look.carbide_lump")
@@ -261,9 +288,28 @@ static func lot_name(lot: Dictionary) -> String:
 			if STOCKS.has(str(part)): names.append(_t(STOCKS[str(part)]))
 		if not names.is_empty(): return " + ".join(PackedStringArray(names))
 	var look: Variant = lot.get("look")
+	if look is Dictionary and look.has("form"): return cuprous_look(look)
 	if look != null and LOOKS.has(str(look)): return _t(LOOKS[str(look)])
 	var named := vessel_name(id)
 	return named if not named.is_empty() else id
+
+
+## 「板（黒）」, or with a liquid 「泥（固体の色 赤、液の色 無色）」.
+static func cuprous_look(look: Dictionary) -> String:
+	var form := str(look.get("form", ""))
+	if not CUPROUS_FORMS.has(form): return ""
+	var solid := str(look.get("solid", ""))
+	var liquid := str(look.get("liquid", ""))
+	var colours: Array[String] = []
+	if CUPROUS_SOLIDS.has(solid) and CUPROUS_LIQUIDS.has(liquid):
+		colours.append(_t("adv_panel.cuprous.look.solid") % _t(CUPROUS_SOLIDS[solid]))
+		colours.append(_t("adv_panel.cuprous.look.liquid") % _t(CUPROUS_LIQUIDS[liquid]))
+	elif CUPROUS_SOLIDS.has(solid):
+		colours.append(_t(CUPROUS_SOLIDS[solid]))
+	elif CUPROUS_LIQUIDS.has(liquid):
+		colours.append(_t(CUPROUS_LIQUIDS[liquid]))
+	if colours.is_empty(): return _t(CUPROUS_FORMS[form])
+	return "%s（%s）" % [_t(CUPROUS_FORMS[form]), "、".join(PackedStringArray(colours))]
 
 
 static func _look_line(name: String, key: Variant) -> String:
@@ -274,7 +320,7 @@ static func _look_line(name: String, key: Variant) -> String:
 ## Whether an observation payload belongs to the field-j benches.
 static func owns(seen: Dictionary) -> bool:
 	for key: String in ["AccumulatorCell", "AccumulatorLot", "AccumulatorEvent", "PhotoSheet", "PhotoLot", "PhotoEvent",
-			"Emulsion", "DryPlateLot", "SiliconLot", "SiliconEvent", "DryCell", "DryCellLot", "DryCellEvent", "NickelIron", "NickelLot", "NickelEvent"]:
+			"Emulsion", "DryPlateLot", "CuprousLot", "CopperTest", "SiliconLot", "SiliconEvent", "DryCell", "DryCellLot", "DryCellEvent", "NickelIron", "NickelLot", "NickelEvent"]:
 		if seen.has(key): return true
 	return false
 
@@ -307,6 +353,15 @@ static func observation_lines(name: String, seen: Dictionary) -> Array[String]:
 		lines.append(_temperature_line(cell))
 	if seen.has("DryPlateLot"):
 		lines.append(_look_line(name, seen.DryPlateLot))
+	if seen.has("CuprousLot"):
+		lines.append(_t("fertilizer_panel.observation.line") % [name, cuprous_look(seen.CuprousLot)])
+	if seen.has("CopperTest"):
+		var test: Dictionary = seen.CopperTest
+		var reagent := str(test.get("reagent", ""))
+		if TEST_REAGENTS.has(reagent):
+			lines.append(_t("research_work.job.panel_name") % [_t("adv_panel.name.copper_test"), _t(TEST_REAGENTS[reagent])])
+		for sign: Variant in test.get("signs", []):
+			if TEST_SIGNS.has(str(sign)): lines.append(_t(TEST_SIGNS[str(sign)]))
 	if seen.has("Emulsion") and TINTS.has(str(seen.Emulsion.get("tint", ""))):
 		lines.append(_t("fertilizer_panel.observation.line") % [name, _t(TINTS[str(seen.Emulsion.tint)])])
 	if seen.has("PhotoSheet"):
@@ -426,6 +481,13 @@ static func operation_text(kind: String, data: Dictionary) -> String:
 		"RipenEmulsion": return _t("adv_panel.op.dp_ripen")
 		"WashEmulsion": return _t("adv_panel.op.dp_wash")
 		"CoatDryPlate": return _t("adv_panel.op.dp_coat")
+		"WeighCopperSample": return _t("adv_panel.op.cx_weigh")
+		"OxidizeCopperPlate": return _t("adv_panel.op.cx_oxidize")
+		"PolishCopperPlate": return _t("adv_panel.op.cx_polish")
+		"ReduceCopperSolution": return _t("adv_panel.op.cx_reduce")
+		"FilterCopperPrecipitate": return _t("adv_panel.op.cx_filter")
+		"TestCopperPowder": return _t("adv_panel.op.cx_test")
+		"ReduceCopperInHydrogen": return _t("adv_panel.op.cx_hydrogen")
 		"RunElectricFurnace": return _t("adv_panel.op.si_furnace")
 		"AssaySilicon": return _t("adv_panel.op.si_assay")
 		"ChlorinateSilicon": return _t("adv_panel.op.si_chlorine" if str(data.get("reagent", "")) == "si-chlorine" else "adv_panel.op.si_hcl")

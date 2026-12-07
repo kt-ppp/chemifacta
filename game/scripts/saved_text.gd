@@ -76,6 +76,7 @@ const WORK_PANELS := {
 	"nickel": "adv_panel.tab.nickel",
 	"photo": "adv_panel.tab.photo",
 	"silicon": "adv_panel.tab.silicon",
+	"cuprous": "adv_panel.tab.cuprous",
 	# ELEC4S: the aluminium tab's work is the electricity screen's.
 	"aluminium": "elec_panel.title",
 	# NUC1S 「放射能」.
@@ -386,6 +387,13 @@ const WORK_ACTIONS := {
 	"dp_ripen": "adv_panel.op.dp_ripen",
 	"dp_wash": "adv_panel.op.dp_wash",
 	"dp_coat": "adv_panel.op.dp_coat",
+	"cx_weigh": "adv_panel.op.cx_weigh",
+	"cx_oxidize": "adv_panel.op.cx_oxidize",
+	"cx_polish": "adv_panel.op.cx_polish",
+	"cx_reduce": "adv_panel.op.cx_reduce",
+	"cx_filter": "adv_panel.op.cx_filter",
+	"cx_test": "adv_panel.op.cx_test",
+	"cx_hydrogen": "adv_panel.op.cx_hydrogen",
 	"si_furnace": "adv_panel.op.si_furnace",
 	"si_assay": "adv_panel.op.si_assay",
 	"si_hcl": "adv_panel.op.si_hcl",
@@ -653,6 +661,12 @@ const EMULSION_MAKE := "乳剤の調製"
 const EMULSION_RIPEN := "乳剤の熟成"
 const EMULSION_WASH := "乳剤の水洗"
 const DRY_PLATE_COAT := "乾板の塗布"
+const COPPER_PLATE_OXIDATION := "銅板の酸化"
+const COPPER_PLATE_POLISH := "黒い皮の研磨"
+const COPPER_SUGAR_REDUCTION := "フェーリング液の還元"
+const COPPER_FILTRATION := "沈殿のろ過"
+const COPPER_TUBE_TEST := "溶け方の試験"
+const COPPER_HYDROGEN_ASSAY := "水素還元の減量"
 const SILICON_FURNACE := "電気炉でのケイ素の還元"
 const SILICON_ASSAY := "ケイ素の分析"
 const SILICON_CHLORINATION := "ケイ素の塩素化"
@@ -744,6 +758,12 @@ const EXACT := {
 	EMULSION_RIPEN: "saved_text.adv.emulsion_ripen",
 	EMULSION_WASH: "saved_text.adv.emulsion_wash",
 	DRY_PLATE_COAT: "saved_text.adv.dry_plate_coat",
+	COPPER_PLATE_OXIDATION: "saved_text.adv.copper_plate_oxidation",
+	COPPER_PLATE_POLISH: "saved_text.adv.copper_plate_polish",
+	COPPER_SUGAR_REDUCTION: "saved_text.adv.copper_sugar_reduction",
+	COPPER_FILTRATION: "saved_text.adv.copper_filtration",
+	COPPER_TUBE_TEST: "saved_text.adv.copper_tube_test",
+	COPPER_HYDROGEN_ASSAY: "saved_text.adv.copper_hydrogen_assay",
 	SILICON_FURNACE: "saved_text.adv.silicon_furnace",
 	SILICON_ASSAY: "saved_text.adv.silicon_assay",
 	SILICON_CHLORINATION: "saved_text.adv.silicon_chlorination",

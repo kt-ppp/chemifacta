@@ -333,7 +333,13 @@ func works_flow() -> void:
 	await frames()
 	# A wheel's cost follows the river's flow of the day: in a dry spell there
 	# is none, and the study says so.
-	check(al_study.selected().has("total_cost_per_t") or al_study.recovery_note.text == tr("location_study.al.unestimated"), "NUC1S a wheel site's cost or its reason: " + al_study.recovery_note.text)
+	var wheel_key: String = al_study.power_unestimated_key(al_study.selected(), "location_study.al.unestimated")
+	check(al_study.selected().has("total_cost_per_t") or al_study.recovery_note.text == tr(wheel_key), "NUC1S a wheel site's cost or its reason: " + al_study.recovery_note.text)
+	# The river too low today is said apart from a want of survey.
+	var dry := {"unestimated": true, "low_water": true}
+	al_study._render_recovery_note(al_study.result.get(al_study.stage_key, {}), dry)
+	check(al_study.recovery_note.text == tr("location_study.wheel.low_water"), "NUC1S the low river's own words: " + al_study.recovery_note.text)
+	al_study._render_recovery_note(al_study.result.get(al_study.stage_key, {}), al_study.selected())
 	await shot("study-aluminium-water")
 	var smelter_at := Vector2(float(al_study.selected().get("x_m", 0.0)), float(al_study.selected().get("z_m", 0.0)))
 	check(regions.set_region(HILLS).get("ok", false), "NUC1S the hills again")

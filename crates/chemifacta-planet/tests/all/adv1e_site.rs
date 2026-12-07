@@ -61,6 +61,32 @@ fn the_silicon_study_ranks_sites_and_breaks_down_the_cost() {
                 .filter_map(|s| s.estimate.as_ref().map(|e| e.total_cost_per_t))
                 .collect();
             assert!(costs.windows(2).all(|w| w[0] <= w[1]), "cheapest first");
+            // A river too low for the wheel is told apart (silicon and
+            // caustic soda alike): only with a wheel, only without a cost.
+            let wheel = mode == PowerMode::Water;
+            assert!(
+                c.sites
+                    .iter()
+                    .all(|s| !s.low_water || (wheel && s.estimate.is_none()))
+            );
+            assert!(!c.low_water || (wheel && costs.is_empty()));
+            let caustic = world.compare_elec_sites(n, mode).unwrap();
+            assert!(
+                caustic
+                    .sites
+                    .iter()
+                    .all(|s| !s.low_water || (wheel && s.estimate.is_none()))
+            );
+            assert!(
+                !caustic.low_water || (wheel && caustic.sites.iter().all(|s| s.estimate.is_none()))
+            );
+            println!(
+                "{mode:?} region {n}: low river silicon {} ({} points), caustic {} ({} points)",
+                c.low_water,
+                c.sites.iter().filter(|s| s.low_water).count(),
+                caustic.low_water,
+                caustic.sites.iter().filter(|s| s.low_water).count(),
+            );
             if let Some(e) = c.sites.first().and_then(|s| s.estimate.clone()) {
                 found += 1;
                 println!(

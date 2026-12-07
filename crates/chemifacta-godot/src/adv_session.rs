@@ -1,6 +1,6 @@
-//! ADV1S: the Godot boundary (`AdvBenchSession`) of the five field-j benches
+//! ADV1S: the Godot boundary (`AdvBenchSession`) of the six field-j benches
 //! (lead-acid, dry cell, nickel with the nickel-iron cell, photography,
-//! silicon). One class; `configure` says which bench it holds. It works like
+//! silicon, cuprous oxide). One class; `configure` says which bench it holds. It works like
 //! the other experiment panels (`work_now`, `start_work`, estimates, notebook
 //! claim) and returns readings, observation enums, stop keys and container IDs
 //! only. Backend evaluations and compositions stay in the replay-validated
@@ -9,6 +9,7 @@
 use std::{borrow::Cow, sync::OnceLock};
 
 use chemifacta_core::{
+    cuprous::cuprous_params,
     electro::{
         lead_acid::{self, electrolyte::hydrometer_reading},
         nickel_iron::NickelIronDirection,
@@ -50,15 +51,17 @@ enum Kind {
     Nickel,
     Photo,
     Silicon,
+    Cuprous,
 }
 
 impl Kind {
-    const ALL: [Kind; 5] = [
+    const ALL: [Kind; 6] = [
         Kind::LeadAcid,
         Kind::DryCell,
         Kind::Nickel,
         Kind::Photo,
         Kind::Silicon,
+        Kind::Cuprous,
     ];
 
     /// The research panel key.
@@ -69,6 +72,7 @@ impl Kind {
             Kind::Nickel => "nickel",
             Kind::Photo => "photo",
             Kind::Silicon => "silicon",
+            Kind::Cuprous => "cuprous",
         }
     }
 
@@ -80,6 +84,7 @@ impl Kind {
             Kind::Nickel => "ni",
             Kind::Photo => "ph",
             Kind::Silicon => "si",
+            Kind::Cuprous => "cx",
         }
     }
 
@@ -91,6 +96,7 @@ impl Kind {
             // ADV1f-3S: a new photographic bench has the dry-plate supplies.
             Kind::Photo => chemifacta_lab::dry_plate::dry_plate_lab(seed),
             Kind::Silicon => chemifacta_lab::silicon::silicon_lab(seed),
+            Kind::Cuprous => chemifacta_lab::cuprous::cuprous_lab(seed),
         }
     }
 
@@ -235,10 +241,62 @@ fn dry_plate_refusal(message: &str) -> Option<Fail> {
     Some(Fail::Code(code))
 }
 
+/// ADV1f-4: the refusals of the cuprous oxide bench. A temperature outside a
+/// model names its window of whole ℃, rounded inwards.
+fn copper_refusal(message: &str) -> Option<Fail> {
+    let p = cuprous_params().ok()?;
+    let has = |parts: &[&str]| parts.iter().any(|x| message.contains(x));
+    let window = |low_k: f64, high_k: f64| {
+        Fail::Window(
+            "copper_temperature",
+            (low_k - 273.15 - 1e-6).ceil(),
+            (high_k - 273.15 + 1e-6).floor(),
+        )
+    };
+    if has(&["furnace temperature outside the copper oxidation model"]) {
+        return Some(window(p.oxidation.minimum_k, p.oxidation.maximum_k));
+    }
+    if has(&["temperature outside the sugar reduction model"]) {
+        return Some(window(p.reduction.minimum_k, p.reduction.maximum_k));
+    }
+    if has(&["temperature outside the hydrogen reduction model"]) {
+        return Some(window(p.hydrogen.minimum_k, p.hydrogen.maximum_k));
+    }
+    let code = if has(&[
+        "furnace time outside the copper oxidation model",
+        "time outside the sugar reduction model",
+    ]) {
+        "copper_time"
+    } else if has(&["there is no oxide to polish off"]) {
+        "copper_no_oxide"
+    } else if has(&["there is nothing on the filter"]) {
+        "copper_nothing_to_filter"
+    } else if has(&[
+        "no copper is left in the plate",
+        "there is no copper in the solution",
+        "the solution has no lye",
+    ]) {
+        "short"
+    } else if has(&[
+        "not a copper plate",
+        "the test takes a copper powder",
+        "hydrogen reduction takes a copper powder",
+        "not a precipitate in its liquor",
+    ]) {
+        "unsupported"
+    } else {
+        return None;
+    };
+    Some(Fail::Code(code))
+}
+
 /// Map a bench `LabError` to the screen's refusal codes.
 fn classify(error: LabError) -> Fail {
     let m = error.to_string();
-    if let Some(refused) = nickel_refusal(&m).or_else(|| dry_plate_refusal(&m)) {
+    let named = nickel_refusal(&m)
+        .or_else(|| dry_plate_refusal(&m))
+        .or_else(|| copper_refusal(&m));
+    if let Some(refused) = named {
         return refused;
     }
     let has = |parts: &[&str]| parts.iter().any(|p| m.contains(p));
@@ -409,6 +467,10 @@ fn look(kind: Kind, lot: &chemifacta_core::metallurgy::lot::Lot) -> Value {
             .flatten()
             .map(|v| json!(v.kind)),
         Kind::Photo => chemifacta_core::photo::view::view_dry_lot(lot).map(|v| json!(v)),
+        Kind::Cuprous => chemifacta_core::cuprous::view::view_lot(lot)
+            .ok()
+            .flatten()
+            .map(|v| json!(v)),
     }
     .unwrap_or(Value::Null)
 }
@@ -786,7 +848,7 @@ impl AdvBenchSession {
 #[godot_api]
 impl AdvBenchSession {
     /// Choose the bench (`lead-acid`, `dry-cell`, `nickel`, `photo`,
-    /// `silicon`); a fresh, empty session only.
+    /// `silicon`, `cuprous`); a fresh, empty session only.
     #[func]
     fn configure(&mut self, key: GString) -> bool {
         let key = key.to_string();

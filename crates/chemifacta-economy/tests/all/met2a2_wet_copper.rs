@@ -3,6 +3,7 @@
 //! chamber acid is in the depot, the pig iron in the warehouse. The cement
 //! copper goes to the warehouse, the spent liquor to the river, the hydrogen to
 //! the air; the works' element account and the region's mass account balance.
+use crate::cpu_time::CpuTimer;
 use chemifacta_core::metallurgy::{
     blast_furnace::PIG_IRON_RECORD,
     lot::{Component, Lot},
@@ -264,7 +265,7 @@ fn the_wet_copper_day_time_is_reported() {
         runtime
             .receive_interregion("sulfuric_acid", &chamber_acid())
             .unwrap();
-        let start = std::time::Instant::now();
+        let start = CpuTimer::start();
         runtime.advance_day(&mut region, &mut economy).unwrap();
         spent += start.elapsed();
     }

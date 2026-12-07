@@ -1,4 +1,5 @@
 //! RT1b-1: laboratories, benches, researchers and the research work queue.
+use crate::cpu_time::CpuTimer;
 use chemifacta_lab::{
     Bench, Calibration, ChemicalAmount, ExperimentRecord, Heater, Instrument, InstrumentKind, Lab,
     Operation, Phase, Selection, Vessel, VesselSpec,
@@ -1291,13 +1292,13 @@ fn measure_long_standing_work() {
             vec![Operation::Advance { seconds: 86_400.0 }; days],
         ]
         .concat();
-        let started = std::time::Instant::now();
+        let started = CpuTimer::start();
         let job = enqueue(&mut s, &mut purse, draft(1, 1, vec![a], ops));
         let start = started.elapsed();
-        let started = std::time::Instant::now();
+        let started = CpuTimer::start();
         s.validate_deep().unwrap();
         let reload = started.elapsed();
-        let started = std::time::Instant::now();
+        let started = CpuTimer::start();
         run_out(&mut s, &mut purse, job);
         let finish = started.elapsed();
         println!(
@@ -1317,14 +1318,16 @@ fn measure_long_standing_work() {
         ]
         .concat();
         let d = draft(1, 1, vec![b], ops);
-        let started = std::time::Instant::now();
         let (ahead, prepared_draft) = (prepared_state.clone(), d.clone());
-        std::thread::spawn(move || ahead.estimate(&prepared_draft).map(|_| ()))
-            .join()
-            .unwrap()
-            .unwrap();
-        let prepared = started.elapsed();
-        let started = std::time::Instant::now();
+        // The CPU time is the preparing thread's, so it is measured there.
+        let prepared = std::thread::spawn(move || {
+            let started = CpuTimer::start();
+            ahead.estimate(&prepared_draft).map(|_| started.elapsed())
+        })
+        .join()
+        .unwrap()
+        .unwrap();
+        let started = CpuTimer::start();
         enqueue(&mut prepared_state, &mut purse, d);
         let request = started.elapsed();
         println!(

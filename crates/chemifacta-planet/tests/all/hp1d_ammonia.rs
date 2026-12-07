@@ -3,6 +3,7 @@
 //! catalyst, the market, the soda works' makeup from the warehouse, the
 //! ammonium sulfate works on liquid ammonia, and conservation, determinism
 //! and saves.
+use crate::cpu_time::CpuTimer;
 use crate::elec2d_works::{Chains, audits, item_kg, step, supplies, wet_site, works_of};
 use chemifacta_core::power::Engine;
 use chemifacta_economy::{
@@ -515,7 +516,7 @@ fn the_ammonia_study_names_its_cheapest_site_and_why() {
     let before = world.save_json().unwrap();
     let mut best = Vec::new();
     for mode in [PowerMode::Steam, PowerMode::Water] {
-        let started = std::time::Instant::now();
+        let started = CpuTimer::start();
         let mut cheapest: Option<(AmmoniaEstimate, RegionNumber)> = None;
         for n in 1..=6 {
             let c = world.compare_ammonia_sites(n, mode).unwrap();
