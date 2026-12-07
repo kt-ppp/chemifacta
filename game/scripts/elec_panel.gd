@@ -17,8 +17,12 @@ const UncertaintyText = preload("res://scripts/uncertainty_text.gd")
 const SaltView = preload("res://scripts/salt_cell_view.gd")
 const CopperView = preload("res://scripts/elec_copper_view.gd")
 
-const KEEP := ["CloseElecPanel", "TabBattery", "TabElectrolysis", "TabSalt", "TabCopper", "ElecSamplesScroll", "ElecOperationsScroll", "ElecNotebookScroll"]
-const TABS := ["battery", "electrolysis", "salt", "copper"]
+const KEEP := ["CloseElecPanel", "TabBattery", "TabElectrolysis", "TabSalt", "TabCopper", "TabLeadAcid", "TabDryCell", "TabNickelIron", "ElecSamplesScroll", "ElecOperationsScroll", "ElecNotebookScroll"]
+const TABS := ["battery", "electrolysis", "salt", "copper", "lead-acid", "dry-cell", "nickel-iron"]
+## ADV1S: the field-j cells, each a view of its own bench.
+const ADV_TABS := {"lead-acid": ["adv_panel.tab.lead_acid", "TabLeadAcid"], "dry-cell": ["adv_panel.tab.dry_cell", "TabDryCell"],
+	"nickel-iron": ["adv_panel.tab.nickel_iron", "TabNickelIron"]}
+const AdvBenchView = preload("res://scripts/adv_bench_view.gd")
 
 const STOCK_NAMES := {
 	"elec-zinc-plate": "elec_panel.name.zinc_plate",
@@ -111,6 +115,8 @@ var copper_center: VBoxContainer
 var elec_columns: HBoxContainer
 ## ELEC2c: the salt electrolysis tab, made when it is first shown.
 var salt: SaltView
+var tab_adv := {}
+var adv_views := {}
 var _shell: VBoxContainer
 # Left: sources, feeds and instrument calibration
 var _left_scroll: ScrollContainer
@@ -280,6 +286,11 @@ func _ready() -> void:
 	tab_copper = View.button(header, tr("elec_panel.tab.copper"), select_tab.bind("copper"))
 	tab_copper.name = "TabCopper"
 	tab_copper.toggle_mode = true
+	for which: String in ADV_TABS:
+		var button := View.button(header, tr(ADV_TABS[which][0]), select_tab.bind(which))
+		button.name = ADV_TABS[which][1]
+		button.toggle_mode = true
+		tab_adv[which] = button
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(spacer)
@@ -317,6 +328,13 @@ func select_tab(which: String) -> void:
 		salt.name = "SaltCellView"
 		salt.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		_shell.add_child(salt)
+	if ADV_TABS.has(which) and not adv_views.has(which):
+		var view := AdvBenchView.new()
+		view.tab = which
+		view.name = str(ADV_TABS[which][1]) + "View"
+		view.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		adv_views[which] = view
+		_shell.add_child(view)
 	_sync_tabs()
 	refresh()
 
@@ -327,10 +345,15 @@ func _sync_tabs() -> void:
 	tab_electrolysis.set_pressed_no_signal(active_tab == "electrolysis")
 	tab_salt.set_pressed_no_signal(active_tab == "salt")
 	tab_copper.set_pressed_no_signal(active_tab == "copper")
-	elec_columns.visible = active_tab != "salt"
-	status.visible = active_tab != "salt"
+	for which: String in tab_adv:
+		tab_adv[which].set_pressed_no_signal(active_tab == which)
+	var own_view := active_tab == "salt" or ADV_TABS.has(active_tab)
+	elec_columns.visible = not own_view
+	status.visible = not own_view
 	if salt != null: salt.visible = active_tab == "salt"
-	if active_tab == "salt": return
+	for which: String in adv_views:
+		adv_views[which].visible = active_tab == which
+	if own_view: return
 	battery_left.visible = active_tab == "battery"
 	electrolysis_left.visible = active_tab == "electrolysis"
 	battery_center.visible = active_tab == "battery"
@@ -1126,6 +1149,8 @@ func refresh() -> void:
 	if session == null or status == null: return
 	if SandboxWorkspace.active: _day = int(SandboxWorkspace.state().get("day", 0))
 	if salt != null and salt.visible: salt.refresh()
+	for view: Control in adv_views.values():
+		if view.visible: view.refresh()
 	var job := Work.pending(KEY)
 	Work.lock(elec_columns, not job.is_empty() or _working, KEEP)
 	pending_line.text = Work.pending_text(job) if not job.is_empty() else ""

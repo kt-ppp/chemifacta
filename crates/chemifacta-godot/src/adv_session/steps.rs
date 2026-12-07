@@ -1,0 +1,974 @@
+//! The draft steps of the five benches: grams, ℃, hours and minutes as the
+//! screen writes them, turned into laboratory operations.
+
+use super::*;
+use chemifacta_core::electro::lead_acid::Direction;
+use chemifacta_lab::{lead_acid as lead_bench, photo as photo_bench, silicon as silicon_bench};
+
+/// One step of a draft. `auto:<tag>` names the newest container of that tag
+/// (also one the same work makes), `auto:cell` the newest cell.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub(super) enum Step {
+    Observe {
+        target: String,
+    },
+    Disassemble {
+        cell: String,
+    },
+    LaAcid {
+        specific_gravity: f64,
+        grams: f64,
+    },
+    LaPaste {
+        grid: String,
+        grid_grams: f64,
+        litharge: String,
+        litharge_grams: f64,
+    },
+    LaAssemble {
+        negative: String,
+        negative_grams: f64,
+        positive: String,
+        positive_grams: f64,
+        acid: String,
+        acid_grams: f64,
+        gap_mm: f64,
+    },
+    LaRun {
+        charge: bool,
+        current_a: f64,
+        hours: f64,
+        temperature_c: f64,
+        /// 0: no limit.
+        cutoff_v: f64,
+    },
+    LaHydrometer {
+        target: String,
+    },
+    LaTitrate {
+        lot: String,
+        grams: f64,
+    },
+    DcLiquid {
+        parts: Vec<(String, f64)>,
+    },
+    DcAssemble {
+        zinc: String,
+        zinc_grams: f64,
+        ore: String,
+        ore_grams: f64,
+        carbon: String,
+        carbon_grams: f64,
+        liquid: String,
+        liquid_grams: f64,
+    },
+    DcRun {
+        load_ohm: f64,
+        hours: f64,
+        temperature_c: f64,
+        cutoff_v: f64,
+    },
+    DcRest {
+        hours: f64,
+        temperature_c: f64,
+    },
+    DcAssay {
+        lot: String,
+        grams: f64,
+    },
+    NiRoast {
+        lot: String,
+        grams: f64,
+        temperature_c: f64,
+        air_percent: f64,
+        minutes: f64,
+    },
+    NiSmelt {
+        calcine: String,
+        grams: f64,
+        fluxes: Vec<(String, f64)>,
+        minutes: f64,
+    },
+    NiRefine {
+        matte: String,
+        grams: f64,
+        fluxes: Vec<(String, f64)>,
+    },
+    NiDeadRoast {
+        lot: String,
+        grams: f64,
+        temperature_c: f64,
+        air_percent: f64,
+        minutes: f64,
+    },
+    NiReduce {
+        oxide: String,
+        grams: f64,
+        charcoal: String,
+        charcoal_grams: f64,
+        temperature_c: f64,
+        minutes: f64,
+    },
+    NiHydroxide {
+        oxide: String,
+        grams: f64,
+        acid: String,
+        acid_grams: f64,
+        soda: String,
+        soda_grams: f64,
+    },
+    NiAssemble {
+        hydroxide: String,
+        hydroxide_grams: f64,
+        conductor: String,
+        conductor_grams: f64,
+        iron: String,
+        iron_grams: f64,
+        liquid: String,
+        liquid_grams: f64,
+    },
+    NiRun {
+        charge: bool,
+        current_a: f64,
+        hours: f64,
+        temperature_c: f64,
+        limit_v: f64,
+    },
+    NiAssay {
+        lot: String,
+        grams: f64,
+    },
+    PhMix {
+        parts: Vec<(String, f64)>,
+    },
+    PhDissolve {
+        silver_grams: f64,
+        acid_grams: f64,
+    },
+    PhCoat {
+        substrate: String,
+        salt: String,
+        salt_grams: f64,
+        silver: String,
+        silver_grams: f64,
+    },
+    PhExpose {
+        sheet: String,
+        light: String,
+        distance_m: f64,
+        seconds: f64,
+        wedge: bool,
+    },
+    PhImmerse {
+        sheet: String,
+        bath: String,
+        minutes: f64,
+        temperature_c: f64,
+    },
+    PhDensity {
+        sheet: String,
+        /// The step of the wedge, counted from 1.
+        step: u32,
+    },
+    PhWeigh {
+        sheet: String,
+    },
+    PhMirror {
+        liquid: String,
+        reducer: String,
+        minutes: f64,
+        temperature_c: f64,
+    },
+    PhReadMirror {
+        plate: String,
+    },
+    PhRecover {
+        bath: String,
+        iron_grams: f64,
+        minutes: f64,
+        temperature_c: f64,
+    },
+    SiFurnace {
+        quartz: String,
+        quartz_grams: f64,
+        carbon: String,
+        carbon_grams: f64,
+        power_kw: f64,
+        hours: f64,
+        temperature_c: f64,
+    },
+    SiAssay {
+        sample: String,
+        grams: f64,
+        lye_grams: f64,
+        minutes: f64,
+        temperature_c: f64,
+    },
+    SiChlorinate {
+        sample: String,
+        grams: f64,
+        chlorine: bool,
+        reagent_grams: f64,
+        temperature_c: f64,
+        minutes: f64,
+        trap_c: f64,
+    },
+    SiRectify {
+        feed: String,
+        stages: u32,
+        reflux: f64,
+        power_kw: f64,
+        condenser_c: f64,
+        head_limits_c: Vec<f64>,
+        hours: f64,
+    },
+    SiAnalyse {
+        lot: String,
+        grams: f64,
+    },
+}
+
+/// The column stands this long under total reflux before the first cut
+/// (a fixed procedure of the bench, not a player's setting).
+const EQUILIBRATE_S: f64 = 1800.0;
+
+fn kg(grams: f64) -> Result<f64, Fail> {
+    if grams.is_finite() && grams > 0.0 {
+        Ok(grams * 1e-3)
+    } else {
+        Err(Fail::Code("invalid_setting"))
+    }
+}
+
+fn kelvin(celsius: f64) -> f64 {
+    celsius + 273.15
+}
+
+fn above_zero(x: f64) -> Option<f64> {
+    (x > 0.0).then_some(x)
+}
+
+/// The newest non-empty container or cell of `auto:<tag>`; any other name as is.
+fn lot_id(kind: Kind, lab: &Lab, name: &str) -> Result<String, Fail> {
+    let Some(tag) = name.strip_prefix("auto:") else {
+        return Ok(name.to_owned());
+    };
+    lab.state()
+        .lots
+        .iter()
+        .filter(|(id, lot)| {
+            let (t, number) = tag_of(kind, id);
+            number > 0 && t == tag && lot.mass_kg(elements()).is_ok_and(|kg| kg > 0.0)
+        })
+        .max_by_key(|(id, _)| tag_of(kind, id).1)
+        .map(|(id, _)| id.clone())
+        .ok_or(Fail::Code("short"))
+}
+
+/// `auto:cell` (a bench has one kind of cell), `auto:paper`, `auto:glass`.
+fn cell_id(kind: Kind, lab: &Lab, name: &str) -> Result<String, Fail> {
+    let Some(want) = name.strip_prefix("auto:") else {
+        return Ok(name.to_owned());
+    };
+    cells_view(kind, lab)
+        .iter()
+        .rev()
+        .find(|c| want == "cell" || c["kind"] == want)
+        .and_then(|c| c["id"].as_str().map(str::to_owned))
+        .ok_or(Fail::Code("no_cell"))
+}
+
+fn parts_kg(kind: Kind, lab: &Lab, parts: &[(String, f64)]) -> Result<Vec<(String, f64)>, Fail> {
+    parts
+        .iter()
+        .map(|(name, grams)| Ok((lot_id(kind, lab, name)?, kg(*grams)?)))
+        .collect()
+}
+
+/// The stocks of the bench that make up an acid of `specific_gravity`.
+fn acid_parts(specific_gravity: f64, total_kg: f64) -> Result<Vec<(String, f64)>, Fail> {
+    let strongest = lead_acid::params::params()
+        .map_err(reason)?
+        .bench
+        .oil_of_vitriol_h2so4_mass_fraction;
+    let reading = |w: f64| hydrometer_reading(w, 293.15).map_err(reason);
+    // Bisection on the hydrometer table (to 50 % acid, about 1.39).
+    let (mut low, mut high) = (0.0, 0.5);
+    if !(specific_gravity > reading(low)? && specific_gravity < reading(high)?) {
+        return Err(Fail::Code("invalid_setting"));
+    }
+    for _ in 0..60 {
+        let middle = 0.5 * (low + high);
+        if reading(middle)? < specific_gravity {
+            low = middle;
+        } else {
+            high = middle;
+        }
+    }
+    let vitriol = total_kg * low / strongest;
+    Ok(vec![
+        (lead_bench::WATER.to_owned(), total_kg - vitriol),
+        (lead_bench::OIL_OF_VITRIOL_STOCK.to_owned(), vitriol),
+    ])
+}
+
+/// Whether thiosulphate went into this liquid (a fixing bath).
+fn fixes(kind: Kind, file: &AdvFile, parts: &[(String, f64)]) -> bool {
+    let mut stocks = Vec::new();
+    for (id, _) in parts {
+        stocks_in(kind, steps_of(file), id, 0, &mut stocks);
+    }
+    stocks.iter().any(|s| s == photo_bench::THIOSULFATE)
+}
+
+pub(super) fn run_step(
+    kind: Kind,
+    file: &mut AdvFile,
+    live_lab: &mut Option<Lab>,
+    step: &Step,
+) -> Result<(), Fail> {
+    // Several operations make one step: the newest containers are looked up
+    // before each.
+    if let Step::NiHydroxide {
+        oxide,
+        grams,
+        acid,
+        acid_grams,
+        soda,
+        soda_grams,
+    } = step
+    {
+        let lab = ensure_lab(kind, file, live_lab)?;
+        let oxide = lot_id(kind, lab, oxide)?;
+        let acid = lot_id(kind, lab, acid)?;
+        let soda = lot_id(kind, lab, soda)?;
+        let liquor = new_id(kind, file, "liquor");
+        let residue = new_id(kind, file, "residue");
+        execute_on(
+            kind,
+            file,
+            live_lab,
+            Operation::DissolveNickelOxide {
+                oxide: (oxide, kg(*grams)?),
+                acid: (acid, kg(*acid_grams)?),
+                into: liquor.clone(),
+                residue_out: residue,
+            },
+        )?;
+        let lab = ensure_lab(kind, file, live_lab)?;
+        let liquor_kg = lab
+            .state()
+            .lots
+            .get(&liquor)
+            .and_then(|lot| lot.mass_kg(elements()).ok())
+            .ok_or(Fail::Code("short"))?;
+        let into = new_id(kind, file, "cake");
+        let filtrate = new_id(kind, file, "filtrate");
+        return execute_on(
+            kind,
+            file,
+            live_lab,
+            Operation::PrecipitateNickelHydroxide {
+                liquor: (liquor, liquor_kg),
+                soda: (soda, kg(*soda_grams)?),
+                into,
+                filtrate_out: filtrate,
+            },
+        );
+    }
+    let lab = ensure_lab(kind, file, live_lab)?;
+    let op = operation(kind, file, lab, step)?;
+    execute_on(kind, file, live_lab, op)
+}
+
+fn operation(kind: Kind, file: &AdvFile, lab: &Lab, step: &Step) -> Result<Operation, Fail> {
+    let lot = |name: &str| lot_id(kind, lab, name);
+    let cell = |name: &str| cell_id(kind, lab, name);
+    let new = |tag: &str| new_id(kind, file, tag);
+    Ok(match step {
+        Step::Observe { target } => {
+            let target = if lab.state().lots.contains_key(target) {
+                target.clone()
+            } else if matches!(target.as_str(), "auto:cell" | "auto:paper" | "auto:glass")
+                || lab.state().electro_cells.contains_key(target)
+            {
+                cell(target)?
+            } else {
+                lot(target)?
+            };
+            Operation::ObserveElectro { target }
+        }
+        Step::Disassemble { cell: name } => {
+            let id = cell(name)?;
+            let [anode, cathode, liquid] = match kind {
+                Kind::LeadAcid => ["positive", "negative", "acid"],
+                Kind::DryCell => ["can", "usedmix", "paste"],
+                _ => ["positive", "negative", "potash"],
+            };
+            Operation::DisassembleElectroCell {
+                cell: id,
+                anode_out: new(anode),
+                cathode_out: new(cathode),
+                anolyte_out: new(liquid),
+                catholyte_out: None,
+            }
+        }
+        Step::LaAcid {
+            specific_gravity,
+            grams,
+        } => Operation::PrepareAccumulatorAcid {
+            parts: acid_parts(*specific_gravity, kg(*grams)?)?,
+            into: new("acid"),
+        },
+        Step::LaPaste {
+            grid,
+            grid_grams,
+            litharge,
+            litharge_grams,
+        } => Operation::PastePlate {
+            grid: lot(grid)?,
+            grid_kg: kg(*grid_grams)?,
+            litharge: lot(litharge)?,
+            litharge_kg: kg(*litharge_grams)?,
+            into: new("plate"),
+        },
+        Step::LaAssemble {
+            negative,
+            negative_grams,
+            positive,
+            positive_grams,
+            acid,
+            acid_grams,
+            gap_mm,
+        } => {
+            // 「塗った板」 twice: the newest is the positive, the one before
+            // it the negative.
+            let positive = lot(positive)?;
+            let negative = if negative == "auto:plate" && positive.contains("-m-plate-") {
+                let number = tag_of(kind, &positive).1;
+                lab.state()
+                    .lots
+                    .keys()
+                    .filter(|id| {
+                        let (tag, n) = tag_of(kind, id);
+                        tag == "plate" && n < number
+                    })
+                    .max_by_key(|id| tag_of(kind, id).1)
+                    .cloned()
+                    .ok_or(Fail::Code("short"))?
+            } else {
+                lot(negative)?
+            };
+            Operation::AssembleAccumulator {
+                cell: new("cell"),
+                negative,
+                negative_kg: kg(*negative_grams)?,
+                positive,
+                positive_kg: kg(*positive_grams)?,
+                acid: lot(acid)?,
+                acid_kg: kg(*acid_grams)?,
+                gap_m: gap_mm * 1e-3,
+            }
+        }
+        Step::LaRun {
+            charge,
+            current_a,
+            hours,
+            temperature_c,
+            cutoff_v,
+        } => Operation::RunAccumulator {
+            cell: cell("auto:cell")?,
+            direction: if *charge {
+                Direction::Charge
+            } else {
+                Direction::Discharge
+            },
+            current_a: *current_a,
+            duration_s: hours * 3600.0,
+            temperature_k: kelvin(*temperature_c),
+            cutoff_v: above_zero(*cutoff_v),
+        },
+        Step::LaHydrometer { target } => Operation::ReadAccumulatorHydrometer {
+            target: if target == "auto:cell" {
+                cell(target)?
+            } else {
+                lot(target)?
+            },
+        },
+        Step::LaTitrate { lot: name, grams } => Operation::AssayAccumulatorAcid {
+            lot: lot(name)?,
+            sample_kg: kg(*grams)?,
+        },
+        Step::DcLiquid { parts } => Operation::PrepareDryCellElectrolyte {
+            parts: parts_kg(kind, lab, parts)?,
+            into: new("liquid"),
+        },
+        Step::DcAssemble {
+            zinc,
+            zinc_grams,
+            ore,
+            ore_grams,
+            carbon,
+            carbon_grams,
+            liquid,
+            liquid_grams,
+        } => Operation::AssembleDryCell {
+            id: new("cell"),
+            zinc: (lot(zinc)?, kg(*zinc_grams)?),
+            ore: (lot(ore)?, kg(*ore_grams)?),
+            carbon: (lot(carbon)?, kg(*carbon_grams)?),
+            electrolyte: (lot(liquid)?, kg(*liquid_grams)?),
+        },
+        Step::DcRun {
+            load_ohm,
+            hours,
+            temperature_c,
+            cutoff_v,
+        } => Operation::RunDryCell {
+            cell: cell("auto:cell")?,
+            load_ohm: Some(*load_ohm),
+            duration_s: hours * 3600.0,
+            temperature_k: kelvin(*temperature_c),
+            cutoff_v: above_zero(*cutoff_v),
+        },
+        Step::DcRest {
+            hours,
+            temperature_c,
+        } => Operation::RunDryCell {
+            cell: cell("auto:cell")?,
+            load_ohm: None,
+            duration_s: hours * 3600.0,
+            temperature_k: kelvin(*temperature_c),
+            cutoff_v: None,
+        },
+        Step::DcAssay { lot: name, grams } => Operation::AssayManganeseOre {
+            lot: lot(name)?,
+            sample_kg: kg(*grams)?,
+        },
+        Step::NiRoast {
+            lot: name,
+            grams,
+            temperature_c,
+            air_percent,
+            minutes,
+        } => Operation::RoastNickelOre {
+            lot: lot(name)?,
+            mass_kg: kg(*grams)?,
+            temperature_k: kelvin(*temperature_c),
+            air_ratio: air_percent / 100.0,
+            hold_s: minutes * 60.0,
+            into: new("calcine"),
+        },
+        Step::NiSmelt {
+            calcine,
+            grams,
+            fluxes,
+            minutes,
+        } => Operation::SmeltNickelMatte {
+            calcine: (lot(calcine)?, kg(*grams)?),
+            fluxes: parts_kg(kind, lab, fluxes)?,
+            hold_s: minutes * 60.0,
+            matte_out: new("matte"),
+            slag_out: new("slag"),
+        },
+        Step::NiRefine {
+            matte,
+            grams,
+            fluxes,
+        } => Operation::RefineNickelMatte {
+            matte: (lot(matte)?, kg(*grams)?),
+            fluxes: parts_kg(kind, lab, fluxes)?,
+            into: new("refined"),
+            slag_out: new("rslag"),
+        },
+        Step::NiDeadRoast {
+            lot: name,
+            grams,
+            temperature_c,
+            air_percent,
+            minutes,
+        } => Operation::DeadRoastNickelMatte {
+            lot: lot(name)?,
+            mass_kg: kg(*grams)?,
+            temperature_k: kelvin(*temperature_c),
+            air_ratio: air_percent / 100.0,
+            hold_s: minutes * 60.0,
+            into: new("oxide"),
+        },
+        Step::NiReduce {
+            oxide,
+            grams,
+            charcoal,
+            charcoal_grams,
+            temperature_c,
+            minutes,
+        } => Operation::ReduceNickelOxide {
+            oxide: (lot(oxide)?, kg(*grams)?),
+            charcoal: (lot(charcoal)?, kg(*charcoal_grams)?),
+            temperature_k: kelvin(*temperature_c),
+            hold_s: minutes * 60.0,
+            into: new("metal"),
+        },
+        Step::NiHydroxide { .. } => return Err(Fail::Code("invalid_setting")),
+        Step::NiAssemble {
+            hydroxide,
+            hydroxide_grams,
+            conductor,
+            conductor_grams,
+            iron,
+            iron_grams,
+            liquid,
+            liquid_grams,
+        } => Operation::AssembleNickelIronCell {
+            id: new("cell"),
+            hydroxide: (lot(hydroxide)?, kg(*hydroxide_grams)?),
+            conductor: (lot(conductor)?, kg(*conductor_grams)?),
+            iron: (lot(iron)?, kg(*iron_grams)?),
+            electrolyte: (lot(liquid)?, kg(*liquid_grams)?),
+        },
+        Step::NiRun {
+            charge,
+            current_a,
+            hours,
+            temperature_c,
+            limit_v,
+        } => Operation::RunNickelIronCell {
+            cell: cell("auto:cell")?,
+            direction: if *charge {
+                NickelIronDirection::Charge
+            } else {
+                NickelIronDirection::Discharge
+            },
+            current_a: *current_a,
+            duration_s: hours * 3600.0,
+            temperature_k: kelvin(*temperature_c),
+            limit_v: above_zero(*limit_v),
+        },
+        Step::NiAssay { lot: name, grams } => Operation::AssayNickelSample {
+            lot: lot(name)?,
+            sample_kg: kg(*grams)?,
+        },
+        Step::PhMix { parts } => {
+            let parts = parts_kg(kind, lab, parts)?;
+            let tag = if fixes(kind, file, &parts) {
+                "fix"
+            } else {
+                "mix"
+            };
+            Operation::MixPhotoSolutions {
+                into: new(tag),
+                parts,
+            }
+        }
+        Step::PhDissolve {
+            silver_grams,
+            acid_grams,
+        } => Operation::DissolveSilverInAcid {
+            silver: photo_bench::SILVER.to_owned(),
+            silver_kg: kg(*silver_grams)?,
+            acid: photo_bench::NITRIC_ACID.to_owned(),
+            acid_kg: kg(*acid_grams)?,
+            into: new("nitrate"),
+        },
+        Step::PhCoat {
+            substrate,
+            salt,
+            salt_grams,
+            silver,
+            silver_grams,
+        } => Operation::CoatPhotoSheet {
+            sheet: new("sheet"),
+            substrate: match substrate.as_str() {
+                "paper" => Substrate::Paper,
+                "glass" => Substrate::Glass,
+                _ => return Err(Fail::Code("invalid_setting")),
+            },
+            salt: lot(salt)?,
+            salt_kg: kg(*salt_grams)?,
+            silver: lot(silver)?,
+            silver_kg: kg(*silver_grams)?,
+        },
+        Step::PhExpose {
+            sheet,
+            light,
+            distance_m,
+            seconds,
+            wedge,
+        } => Operation::ExposePhotoSheet {
+            sheet: cell(sheet)?,
+            light: match light.as_str() {
+                "sun" => LightSource::Sun,
+                "overcast" => LightSource::Overcast,
+                "shade" => LightSource::Shade,
+                "candle" => LightSource::Candle {
+                    distance_m: *distance_m,
+                },
+                _ => return Err(Fail::Code("invalid_setting")),
+            },
+            duration_s: *seconds,
+            wedge: *wedge,
+        },
+        Step::PhImmerse {
+            sheet,
+            bath,
+            minutes,
+            temperature_c,
+        } => Operation::ImmersePhotoSheet {
+            sheet: cell(sheet)?,
+            bath: lot(bath)?,
+            duration_s: minutes * 60.0,
+            temperature_k: kelvin(*temperature_c),
+        },
+        Step::PhDensity { sheet, step } => Operation::ReadPhotoDensity {
+            sheet: cell(sheet)?,
+            zone: usize::try_from(*step)
+                .ok()
+                .and_then(|s| s.checked_sub(1))
+                .ok_or(Fail::Code("invalid_setting"))?,
+        },
+        Step::PhWeigh { sheet } => Operation::WeighPhotoSheet {
+            sheet: cell(sheet)?,
+        },
+        Step::PhMirror {
+            liquid,
+            reducer,
+            minutes,
+            temperature_c,
+        } => Operation::MakeSilverMirror {
+            plate: new("plate"),
+            liquid: lot(liquid)?,
+            reducer: match reducer.as_str() {
+                "formaldehyde" => Reducer::Formaldehyde,
+                "sugar" => Reducer::InvertSugar,
+                _ => return Err(Fail::Code("invalid_setting")),
+            },
+            duration_s: minutes * 60.0,
+            temperature_k: kelvin(*temperature_c),
+        },
+        Step::PhReadMirror { plate } => Operation::ReadMirror {
+            plate: cell(plate)?,
+        },
+        Step::PhRecover {
+            bath,
+            iron_grams,
+            minutes,
+            temperature_c,
+        } => Operation::RecoverSilverWithIron {
+            bath: lot(bath)?,
+            iron: photo_bench::IRON.to_owned(),
+            iron_kg: kg(*iron_grams)?,
+            duration_s: minutes * 60.0,
+            temperature_k: kelvin(*temperature_c),
+        },
+        Step::SiFurnace {
+            quartz,
+            quartz_grams,
+            carbon,
+            carbon_grams,
+            power_kw,
+            hours,
+            temperature_c,
+        } => Operation::RunElectricFurnace {
+            quartz: lot(quartz)?,
+            quartz_kg: kg(*quartz_grams)?,
+            carbon: lot(carbon)?,
+            carbon_kg: kg(*carbon_grams)?,
+            power_w: power_kw * 1000.0,
+            duration_s: hours * 3600.0,
+            operating_k: kelvin(*temperature_c),
+            into: new("furnace"),
+        },
+        Step::SiAssay {
+            sample,
+            grams,
+            lye_grams,
+            minutes,
+            temperature_c,
+        } => Operation::AssaySilicon {
+            sample: lot(sample)?,
+            sample_kg: kg(*grams)?,
+            lye: silicon_bench::LYE.to_owned(),
+            lye_kg: kg(*lye_grams)?,
+            duration_s: minutes * 60.0,
+            temperature_k: kelvin(*temperature_c),
+            into: new("assay"),
+        },
+        Step::SiChlorinate {
+            sample,
+            grams,
+            chlorine,
+            reagent_grams,
+            temperature_c,
+            minutes,
+            trap_c,
+        } => Operation::ChlorinateSilicon {
+            sample: lot(sample)?,
+            sample_kg: kg(*grams)?,
+            reagent: if *chlorine {
+                silicon_bench::CHLORINE
+            } else {
+                silicon_bench::HYDROGEN_CHLORIDE
+            }
+            .to_owned(),
+            reagent_kg: kg(*reagent_grams)?,
+            reactor_k: kelvin(*temperature_c),
+            duration_s: minutes * 60.0,
+            trap_k: kelvin(*trap_c),
+            into: new("chloride"),
+        },
+        Step::SiRectify {
+            feed,
+            stages,
+            reflux,
+            power_kw,
+            condenser_c,
+            head_limits_c,
+            hours,
+        } => {
+            if head_limits_c.is_empty() || head_limits_c.len() > 6 {
+                return Err(Fail::Code("invalid_setting"));
+            }
+            Operation::RectifyChlorosilane {
+                feed: lot(feed)?,
+                stages: usize::try_from(*stages).map_err(|_| Fail::Code("invalid_setting"))?,
+                reflux_ratio: *reflux,
+                heater_w: power_kw * 1000.0,
+                condenser_k: kelvin(*condenser_c),
+                equilibrate_s: EQUILIBRATE_S,
+                head_limits_k: head_limits_c.iter().map(|c| kelvin(*c)).collect(),
+                max_duration_s: hours * 3600.0,
+                into: new("column"),
+            }
+        }
+        Step::SiAnalyse { lot: name, grams } => Operation::AnalyseChlorosilane {
+            lot: lot(name)?,
+            sample_kg: kg(*grams)?,
+        },
+    })
+}
+
+/// The action key of an operation (the result's heading and the work's name).
+pub(super) fn op_action(op: &Operation) -> &'static str {
+    match op {
+        Operation::ObserveElectro { .. } => "adv_observe",
+        Operation::DisassembleElectroCell { .. } => "adv_disassemble",
+        Operation::ReceiveLot { .. } => "adv_receive",
+        Operation::PrepareAccumulatorAcid { .. } => "la_acid",
+        Operation::PastePlate { .. } => "la_paste",
+        Operation::AssembleAccumulator { .. }
+        | Operation::AssembleDryCell { .. }
+        | Operation::AssembleNickelIronCell { .. } => "adv_assemble",
+        Operation::RunAccumulator {
+            direction: Direction::Charge,
+            ..
+        }
+        | Operation::RunNickelIronCell {
+            direction: NickelIronDirection::Charge,
+            ..
+        } => "adv_charge",
+        Operation::RunAccumulator { .. }
+        | Operation::RunNickelIronCell { .. }
+        | Operation::RunDryCell {
+            load_ohm: Some(_), ..
+        } => "adv_discharge",
+        Operation::RunDryCell { .. } => "dc_rest",
+        Operation::ReadAccumulatorHydrometer { .. } => "la_hydrometer",
+        Operation::AssayAccumulatorAcid { .. } => "la_titrate",
+        Operation::PrepareDryCellElectrolyte { .. } => "dc_liquid",
+        Operation::AssayManganeseOre { .. } => "dc_assay",
+        Operation::RoastNickelOre { .. } => "ni_roast",
+        Operation::SmeltNickelMatte { .. } => "ni_smelt",
+        Operation::RefineNickelMatte { .. } => "ni_refine",
+        Operation::DeadRoastNickelMatte { .. } => "ni_dead_roast",
+        Operation::ReduceNickelOxide { .. } => "ni_reduce",
+        Operation::DissolveNickelOxide { .. } | Operation::PrecipitateNickelHydroxide { .. } => {
+            "ni_hydroxide"
+        }
+        Operation::AssayNickelSample { .. } => "ni_assay",
+        Operation::MixPhotoSolutions { .. } => "ph_mix",
+        Operation::DissolveSilverInAcid { .. } => "ph_dissolve",
+        Operation::CoatPhotoSheet { .. } => "ph_coat",
+        Operation::ExposePhotoSheet { .. } => "ph_expose",
+        Operation::ImmersePhotoSheet { .. } => "ph_immerse",
+        Operation::ReadPhotoDensity { .. } => "ph_density",
+        Operation::WeighPhotoSheet { .. } => "ph_weigh",
+        Operation::MakeSilverMirror { .. } => "ph_mirror",
+        Operation::ReadMirror { .. } => "ph_read_mirror",
+        Operation::RecoverSilverWithIron { .. } => "ph_recover",
+        Operation::RunElectricFurnace { .. } => "si_furnace",
+        Operation::AssaySilicon { .. } => "si_assay",
+        Operation::ChlorinateSilicon { reagent, .. } if reagent == silicon_bench::CHLORINE => {
+            "si_chlorine"
+        }
+        Operation::ChlorinateSilicon { .. } => "si_hcl",
+        Operation::RectifyChlorosilane { .. } => "si_rectify",
+        Operation::AnalyseChlorosilane { .. } => "si_analyse",
+        _ => "adv_observe",
+    }
+}
+
+fn step_action(step: &Step) -> &'static str {
+    match step {
+        Step::Observe { .. } => "adv_observe",
+        Step::Disassemble { .. } => "adv_disassemble",
+        Step::LaAcid { .. } => "la_acid",
+        Step::LaPaste { .. } => "la_paste",
+        Step::LaAssemble { .. } | Step::DcAssemble { .. } | Step::NiAssemble { .. } => {
+            "adv_assemble"
+        }
+        Step::LaRun { charge: true, .. } | Step::NiRun { charge: true, .. } => "adv_charge",
+        Step::LaRun { .. } | Step::NiRun { .. } | Step::DcRun { .. } => "adv_discharge",
+        Step::DcRest { .. } => "dc_rest",
+        Step::LaHydrometer { .. } => "la_hydrometer",
+        Step::LaTitrate { .. } => "la_titrate",
+        Step::DcLiquid { .. } => "dc_liquid",
+        Step::DcAssay { .. } => "dc_assay",
+        Step::NiRoast { .. } => "ni_roast",
+        Step::NiSmelt { .. } => "ni_smelt",
+        Step::NiRefine { .. } => "ni_refine",
+        Step::NiDeadRoast { .. } => "ni_dead_roast",
+        Step::NiReduce { .. } => "ni_reduce",
+        Step::NiHydroxide { .. } => "ni_hydroxide",
+        Step::NiAssay { .. } => "ni_assay",
+        Step::PhMix { .. } => "ph_mix",
+        Step::PhDissolve { .. } => "ph_dissolve",
+        Step::PhCoat { .. } => "ph_coat",
+        Step::PhExpose { .. } => "ph_expose",
+        Step::PhImmerse { .. } => "ph_immerse",
+        Step::PhDensity { .. } => "ph_density",
+        Step::PhWeigh { .. } => "ph_weigh",
+        Step::PhMirror { .. } => "ph_mirror",
+        Step::PhReadMirror { .. } => "ph_read_mirror",
+        Step::PhRecover { .. } => "ph_recover",
+        Step::SiFurnace { .. } => "si_furnace",
+        Step::SiAssay { .. } => "si_assay",
+        Step::SiChlorinate { chlorine: true, .. } => "si_chlorine",
+        Step::SiChlorinate { .. } => "si_hcl",
+        Step::SiRectify { .. } => "si_rectify",
+        Step::SiAnalyse { .. } => "si_analyse",
+    }
+}
+
+/// The actions that make or move things; a draft takes its name from the
+/// first run, furnace or analysis in it, else from its first step.
+const PREPARATIONS: [&str; 9] = [
+    "adv_observe",
+    "adv_disassemble",
+    "adv_assemble",
+    "la_acid",
+    "la_paste",
+    "dc_liquid",
+    "ph_mix",
+    "ph_dissolve",
+    "ph_weigh",
+];
+
+pub(super) fn draft_action(steps: &[Step]) -> &'static str {
+    steps
+        .iter()
+        .map(step_action)
+        .find(|action| !PREPARATIONS.contains(action))
+        .or_else(|| steps.first().map(step_action))
+        .unwrap_or("adv_observe")
+}

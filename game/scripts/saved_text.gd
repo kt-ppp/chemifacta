@@ -70,6 +70,12 @@ const WORK_PANELS := {
 	# FERM2-4 「医薬の実験」「食品の実験」.
 	"pharma": "ferm2_panel.title.pharma",
 	"food": "ferm2_panel.title.food",
+	# ADV1S: the field-j benches, named by their tabs.
+	"lead-acid": "adv_panel.tab.lead_acid",
+	"dry-cell": "adv_panel.tab.dry_cell",
+	"nickel": "adv_panel.tab.nickel",
+	"photo": "adv_panel.tab.photo",
+	"silicon": "adv_panel.tab.silicon",
 }
 const WORK_ACTIONS := {
 	"distill": "recovery_panel.ready.button_3",
@@ -339,6 +345,42 @@ const WORK_ACTIONS := {
 	"food_weigh": "organic_panel.weigh",
 	"food_observe": "ferm2_panel.look",
 	"food_test": "ferm2_panel.tests.run",
+	# ADV1S: the field-j benches' work.
+	"adv_observe": "ceramics_panel.observe",
+	"adv_disassemble": "elec_panel.disassemble",
+	"adv_assemble": "adv_panel.op.assemble",
+	"adv_charge": "adv_panel.op.charge",
+	"adv_discharge": "adv_panel.op.discharge",
+	"la_acid": "adv_panel.op.la_acid",
+	"la_paste": "adv_panel.op.la_paste",
+	"la_hydrometer": "adv_panel.op.la_hydrometer",
+	"la_titrate": "adv_panel.op.la_titrate",
+	"dc_liquid": "elec_panel.prepare_solution",
+	"dc_rest": "adv_panel.op.dc_rest",
+	"dc_assay": "elec_panel.copper.fire.assay",
+	"ni_roast": "metallurgy_panel.cu.roast.button",
+	"ni_smelt": "metallurgy_panel.cu.matte.button",
+	"ni_refine": "metallurgy_panel.cu.converter.button",
+	"ni_dead_roast": "adv_panel.op.ni_dead_roast",
+	"ni_reduce": "metallurgy_panel.reduce.button",
+	"ni_hydroxide": "adv_panel.op.ni_hydroxide",
+	"ni_assay": "elec_panel.copper.fire.assay",
+	"ph_mix": "adv_panel.op.ph_mix",
+	"ph_dissolve": "adv_panel.op.ph_dissolve",
+	"ph_coat": "adv_panel.op.ph_coat",
+	"ph_expose": "adv_panel.op.ph_expose",
+	"ph_immerse": "adv_panel.op.ph_immerse",
+	"ph_density": "adv_panel.op.ph_density",
+	"ph_weigh": "adv_panel.op.ph_weigh",
+	"ph_mirror": "adv_panel.op.ph_mirror",
+	"ph_read_mirror": "adv_panel.op.ph_read_mirror",
+	"ph_recover": "adv_panel.op.ph_recover",
+	"si_furnace": "adv_panel.op.si_furnace",
+	"si_assay": "adv_panel.op.si_assay",
+	"si_hcl": "adv_panel.op.si_hcl",
+	"si_chlorine": "adv_panel.op.si_chlorine",
+	"si_rectify": "adv_panel.op.si_rectify",
+	"si_analyse": "adv_panel.op.si_analyse",
 }
 ## MET1c: the methods of metallurgy records (crates/chemifacta-research/src/saved.rs).
 const METALLURGY_CRUCIBLE := "るつぼ炉（{temperature} ℃、{atmosphere}、{minutes} 分）"
@@ -551,6 +593,35 @@ const FERM_PREDICTION_ETHANOL := "予測するエタノール {value} %"
 const FERM_PREDICTION_ACETIC := "予測する酢酸 {value} %"
 const FERM_SACCHARIFY_METHODS := {"malt": "works.ferm.saccharify.malt", "acid": "works.ferm.saccharify.acid"}
 const FERM_STRAINS := {"brewing_1": "ferm_panel.strain.brewing_1", "brewing_2_cold": "ferm_panel.strain.brewing_2_cold", "wild_monosaccharide": "ferm_panel.strain.wild_monosaccharide", "slow_cask": "ferm_panel.strain.slow_cask", "fast_tower": "ferm_panel.strain.fast_tower"}
+## ADV1S: the field-j benches' record methods (crates/chemifacta-research/src/saved.rs).
+const ACCUMULATOR_CHARGE := "鉛蓄電池の充電"
+const ACCUMULATOR_DISCHARGE := "鉛蓄電池の放電"
+const ACCUMULATOR_ACID_ASSAY := "電池の酸の滴定"
+const ACCUMULATOR_HYDROMETER := "電池の酸の比重"
+const DRY_CELL_DISCHARGE := "乾電池の放電"
+const DRY_CELL_REST := "乾電池の休止"
+const DRY_CELL_ORE_ASSAY := "マンガン鉱の分析"
+const NICKEL_ROAST := "鉱石の焙焼"
+const NICKEL_SMELT := "マットの溶錬"
+const NICKEL_REFINE := "マットの吹き"
+const NICKEL_DEAD_ROAST := "死焼き"
+const NICKEL_REDUCE := "酸化ニッケルの還元"
+const NICKEL_HYDROXIDE := "水酸化ニッケルの沈殿"
+const NICKEL_IRON_CHARGE := "ニッケル・鉄電池の充電"
+const NICKEL_IRON_DISCHARGE := "ニッケル・鉄電池の放電"
+const NICKEL_ASSAY := "ニッケルの分析"
+const PHOTO_COAT := "感光紙の塗布"
+const PHOTO_EXPOSE := "露光"
+const PHOTO_DEVELOP := "現像"
+const PHOTO_FIX := "定着"
+const PHOTO_DENSITY := "濃度の読み"
+const SILVER_MIRROR := "銀鏡"
+const SILVER_RECOVERY := "銀の回収"
+const SILICON_FURNACE := "電気炉でのケイ素の還元"
+const SILICON_ASSAY := "ケイ素の分析"
+const SILICON_CHLORINATION := "ケイ素の塩素化"
+const SILICON_RECTIFICATION := "塩化物の精留"
+const SILICON_ANALYSIS := "塩化物の分析"
 const PROCESS_NOTES := "プレイヤーが表示した工程計算結果。実測ではない。"
 ## Written by the Rust adapter as its own line of process-record notes.
 const PROCESS_ESTIMATE_NOTE := "M9 工程定常計算。実測・校正済み分析ではありません。純度はM6規約の計算推定値です。"
@@ -589,6 +660,35 @@ const EXACT := {
 	"97質量%・提出量・検査精度・報酬はM6の暫定ゲーム設定。依頼主は乾燥物基準のNaCl推定純度・提出量・合否と商人としての品質所見を返す。品質所見の閾値はゲーム上の簡略化。食品としての安全性や規格適合を保証する基準ではない。": "saved_text.challenge.provisional_note",
 	PROCESS_METHOD: "saved_text.process.method",
 	PROCESS_NOTES: "saved_text.process.notes",
+	# ADV1S.
+	ACCUMULATOR_CHARGE: "saved_text.adv.accumulator_charge",
+	ACCUMULATOR_DISCHARGE: "saved_text.adv.accumulator_discharge",
+	ACCUMULATOR_ACID_ASSAY: "saved_text.adv.accumulator_acid_assay",
+	ACCUMULATOR_HYDROMETER: "saved_text.adv.accumulator_hydrometer",
+	DRY_CELL_DISCHARGE: "saved_text.adv.dry_cell_discharge",
+	DRY_CELL_REST: "saved_text.adv.dry_cell_rest",
+	DRY_CELL_ORE_ASSAY: "saved_text.adv.dry_cell_ore_assay",
+	NICKEL_ROAST: "saved_text.adv.nickel_roast",
+	NICKEL_SMELT: "saved_text.adv.nickel_smelt",
+	NICKEL_REFINE: "saved_text.adv.nickel_refine",
+	NICKEL_DEAD_ROAST: "saved_text.adv.nickel_dead_roast",
+	NICKEL_REDUCE: "saved_text.adv.nickel_reduce",
+	NICKEL_HYDROXIDE: "saved_text.adv.nickel_hydroxide",
+	NICKEL_IRON_CHARGE: "saved_text.adv.nickel_iron_charge",
+	NICKEL_IRON_DISCHARGE: "saved_text.adv.nickel_iron_discharge",
+	NICKEL_ASSAY: "saved_text.adv.nickel_assay",
+	PHOTO_COAT: "saved_text.adv.photo_coat",
+	PHOTO_EXPOSE: "saved_text.adv.photo_expose",
+	PHOTO_DEVELOP: "saved_text.adv.photo_develop",
+	PHOTO_FIX: "saved_text.adv.photo_fix",
+	PHOTO_DENSITY: "saved_text.adv.photo_density",
+	SILVER_MIRROR: "saved_text.adv.silver_mirror",
+	SILVER_RECOVERY: "saved_text.adv.silver_recovery",
+	SILICON_FURNACE: "saved_text.adv.silicon_furnace",
+	SILICON_ASSAY: "saved_text.adv.silicon_assay",
+	SILICON_CHLORINATION: "saved_text.adv.silicon_chlorination",
+	SILICON_RECTIFICATION: "saved_text.adv.silicon_rectification",
+	SILICON_ANALYSIS: "saved_text.adv.silicon_analysis",
 	# CER1c.
 	LIME_SLAKE: "saved_text.ceramics.lime_slake",
 	CERAMICS_RATIONALE_GLASS_MASS: "saved_text.ceramics.rationale_glass_mass",

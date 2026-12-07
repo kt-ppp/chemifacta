@@ -259,13 +259,16 @@ impl World {
                 outgoing,
             });
         };
-        costs.insert("raw:salt".into(), f.salt_kg * at.salt_price * per_t);
+        let Some((salt, salt_price)) = &at.salt else {
+            return Ok(None);
+        };
+        costs.insert("raw:salt".into(), f.salt_kg * salt_price * per_t);
         leg(
             &mut costs,
             "salt",
             f.salt_kg,
-            at.salt.rate,
-            &at.salt.source,
+            salt.rate,
+            &salt.source,
             false,
         );
         let quicklime_kg = f.lime_cao_kg / at.lime_free_share;
