@@ -153,6 +153,12 @@ fn complete_names_bindings_permissions_and_unchanged_models() {
                 // FERM2-2: sugar refining.
                 "spencer-meade-1917",
                 "thorpe-1913-v5-root-sugar",
+                // FERM3: glue and gelatin, tuber starch, salting and pickling.
+                "bogue-1922",
+                "usp9-1916",
+                "usda-chem-bull-58",
+                "us-fisheries-1922-salt",
+                "usda-farmers-bull-1438",
             ]
             .contains(&p.source.as_str()),
             "{}",

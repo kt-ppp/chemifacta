@@ -1,0 +1,557 @@
+# FERM3 ledger records (2026-12-08): glue and gelatin from hide pieces and bones, starch
+# washed from the tuber, salting and pickling. Sources are United States government
+# publications or books published in the United States before 1931 (public domain); figures
+# under [sourced] in data/ferm3/provisions.toml are checked against these properties by tests
+# (docs/process/FERM3.md, docs/core/FERM3.md). The pharmacopoeia is the source "usp9-1916" of
+# ferm2.toml.
+schema_version = 1
+
+[[sources]]
+id = "bogue-1922"
+citation = "Bogue, R.H. (1922), The Chemistry and Technology of Gelatin and Glue, McGraw-Hill, New York; chapter VI by R.C. Shuey."
+url = "https://archive.org/details/chemistrytechnol00bogurich"
+retrieved = "2026-12-08"
+revision = "Internet Archive item chemistrytechnol00bogurich, djvu text; sha256 is that of chemistrytechnol00bogurich_djvu.txt"
+sha256 = "77bc19602751346edda7bee1f84a28ee6a851160b2fe2f6234168cc6821ec8c0"
+permission = "cleared"
+terms_quote = "Published in the United States in 1922 (before 1931): in the public domain in the United States."
+terms_url = "https://archive.org/details/chemistrytechnol00bogurich"
+scope = "Used: elementary composition of collagen and gelatin (table 15), yields and water of hide and bone stock (tables 42, 43), liming, deliming, ossein, boiling runs, clarifying, drying, loss of strength on heating (pp. 511-512), jelly strength grades (table 58), glue prices."
+
+[[sources]]
+id = "usda-chem-bull-58"
+citation = "Wiley, H.W. (1900), The Manufacture of Starch from Potatoes and Cassava, U.S. Department of Agriculture, Division of Chemistry, Bulletin No. 58."
+url = "https://archive.org/details/manufactureofsta58wile"
+retrieved = "2026-12-08"
+revision = "Internet Archive item manufactureofsta58wile, djvu text; sha256 is that of manufactureofsta58wile_djvu.txt"
+sha256 = "d138c13887c6458cc58e60a53ef63d1c59403a67109c22caf2ffaaa4fdc27756"
+permission = "cleared"
+terms_quote = "A publication of the United States Government: in the public domain."
+terms_url = "https://archive.org/details/manufactureofsta58wile"
+scope = "Used: rasping, screening, settling, washing and drying of tuber starch; yield and moisture of commercial starch; starch prices of 1899."
+
+[[sources]]
+id = "us-fisheries-1922-salt"
+citation = "Taylor, H.F. (1922), Principles Involved in the Preservation of Fish by Salt, U.S. Department of Commerce, Bureau of Fisheries (Appendix II to the Report of the Commissioner of Fisheries)."
+url = "https://archive.org/details/principlesinvolv00tayl"
+retrieved = "2026-12-08"
+revision = "Internet Archive item principlesinvolv00tayl, djvu text; sha256 is that of principlesinvolv00tayl_djvu.txt"
+sha256 = "745faef5239335b7fa605cea4924f783726608f6cb2b523f62ce13f420e4ecdf"
+permission = "cleared"
+terms_quote = "A publication of the United States Government: in the public domain."
+terms_url = "https://archive.org/details/principlesinvolv00tayl"
+scope = "Used: salt preserves by drawing out water; calcium and magnesium salts slow penetration; dry salt against brine; temperature and spoilage."
+
+[[sources]]
+id = "usda-farmers-bull-1438"
+citation = "U.S. Department of Agriculture (1925), Making Fermented Pickles, Farmers' Bulletin No. 1438."
+url = "https://archive.org/details/CAT31298110"
+retrieved = "2026-12-08"
+revision = "Internet Archive item CAT31298110, djvu text farmbul1438rev1925_djvu.txt; sha256 is that file's"
+sha256 = "26c06ad03dd1b6f46d89abc006aeb7a30022c2f961c072e40999dcf5754b04d4"
+permission = "cleared"
+terms_quote = "A publication of the United States Government: in the public domain."
+terms_url = "https://archive.org/details/CAT31298110"
+scope = "Used: salt strengths of brines that hold off spoilage and keep long; strength of vinegar for pickles and the strength below which they spoil."
+
+[[records]]
+id = "substance.dicalcium_phosphate"
+name = "dicalcium phosphate"
+aliases = []
+kind = "molecule"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+formula = "CaHPO4"
+phase = "s"
+description = "Dicalcium phosphate (anhydrous) thrown down from the acid leach of bones with lime; a manure (FERM3)."
+components = []
+
+[[records]]
+id = "substance.monocalcium_phosphate"
+name = "monocalcium phosphate"
+aliases = []
+kind = "molecule"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+formula = "Ca(H2PO4)2"
+phase = "aq"
+description = "Monocalcium phosphate dissolved in the hydrochloric leach of bones (FERM3)."
+components = []
+
+[[records]]
+id = "material.hide_pieces"
+name = "salted hide pieces"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+description = "Trimmings of animal hides, salted for keeping; the stock of the glue maker (FERM3)."
+components = []
+
+[[records]]
+id = "material.animal_bone"
+name = "dry animal bones"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+description = "Collected, crushed animal bones (FERM3)."
+components = []
+
+[[records]]
+id = "material.ossein"
+name = "ossein"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+description = "The organic frame of bones left when dilute acid has taken the mineral matter (FERM3)."
+components = []
+
+[[records]]
+id = "material.gelatin_liquor"
+name = "gelatin liquor"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+description = "A liquor drawn from a boiling run, or the acid leach of bones (FERM3)."
+components = []
+
+[[records]]
+id = "material.gelatin_jelly"
+name = "gelatin jelly"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+description = "A liquor boiled down so that it sets (FERM3)."
+components = []
+
+[[records]]
+id = "material.animal_gelatin"
+name = "dried gelatin or glue"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+description = "Dried sheets of gelatin or glue; the grade follows the tests (FERM3)."
+components = []
+
+[[records]]
+id = "material.precipitated_phosphate"
+name = "precipitated calcium phosphate"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+description = "Dicalcium phosphate thrown down from the bone leach (FERM3)."
+components = []
+
+[[records]]
+id = "material.glue_waste"
+name = "glue-house waste"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+description = "Wash waters, lime liquors, filter cake and spent stock (FERM3)."
+components = []
+
+[[records]]
+id = "material.starch_milk"
+name = "starch milk"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+description = "Starch washed through the screen of the rasping machine (FERM3)."
+components = []
+
+[[records]]
+id = "material.starch_cake"
+name = "wet starch"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+description = "Settled starch before drying (FERM3)."
+components = []
+
+[[records]]
+id = "material.animal_meat"
+name = "fresh meat"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+description = "Fresh lean meat of livestock; no species is named (FERM3)."
+components = []
+
+[[records]]
+id = "material.curing_salt"
+name = "curing salt"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+description = "Salt for curing, with the calcium and magnesium salts it carries (FERM3)."
+components = []
+
+[[records]]
+id = "material.preserved_meat"
+name = "salted meat"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+description = "Meat that has taken salt (FERM3)."
+components = []
+
+[[records]]
+id = "material.preserved_roots"
+name = "pickled or salted roots"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+description = "Roots that have taken salt or vinegar (FERM3)."
+components = []
+
+[[records]]
+id = "material.spoiled_food"
+name = "spoiled food"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+description = "A piece that decayed before the preservative reached it (FERM3)."
+components = []
+
+[[records]]
+id = "material.curing_liquor"
+name = "curing liquor"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+description = "Brine or vinegar drawn off a cure (FERM3)."
+components = []
+
+[[records]]
+id = "material.dried_starch"
+name = "dried starch"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+description = "Starch dried for storage and sale (FERM1, FERM3)."
+components = []
+
+[[records]]
+id = "material.vinegar_solution"
+name = "vinegar"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+description = "Vinegar, a dilute solution of acetic acid (FERM1, FERM3)."
+components = []
+
+[[records]]
+id = "material.phosphoric_acid"
+name = "phosphoric acid solution"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+description = "Dilute phosphoric acid used to clarify liquors (FERM3)."
+components = []
+
+[[records]]
+id = "material.starch_pulp"
+name = "starch pulp"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "i"
+source = "project-candidates"
+[records.structure]
+description = "The fibre left on the screen when starch is washed out (FERM3)."
+components = []
+
+[[properties]]
+id = "ferm3.gelatin_analysis"
+record = "material.animal_gelatin"
+quantity = "elementary_analysis"
+unit = "percent"
+source = "bogue-1922"
+locator = "Table 15 (C. R. Smith, ash free)"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [50.52, 6.81, 17.53, 25.15]
+notes = "[C, H, N, O with sulphur]."
+[properties.validity]
+temperature_k = { min = 273.15, max = 394.15 }
+pressure_pa = { min = 95000.0, max = 300000.0 }
+
+[[properties]]
+id = "ferm3.liming"
+record = "material.hide_pieces"
+quantity = "liming_practice"
+unit = "mixed"
+source = "bogue-1922"
+locator = "Chapter VI, Liming, p. 281"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [0.1, 30.0, 60.0]
+notes = "[lime per weight of stock; days low, high]."
+[properties.validity]
+temperature_k = { min = 273.15, max = 394.15 }
+pressure_pa = { min = 95000.0, max = 300000.0 }
+
+[[properties]]
+id = "ferm3.boil_runs"
+record = "material.gelatin_liquor"
+quantity = "boiling_runs"
+unit = "K"
+source = "bogue-1922"
+locator = "Chapter VI, The Boiling Process, pp. 284-285"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [333.15, 373.15]
+notes = "[first run 140 F; last run 212 F]."
+[properties.validity]
+temperature_k = { min = 273.15, max = 394.15 }
+pressure_pa = { min = 95000.0, max = 300000.0 }
+
+[[properties]]
+id = "ferm3.degradation"
+record = "material.gelatin_liquor"
+quantity = "strength_loss"
+unit = "mixed"
+source = "bogue-1922"
+locator = "Chapter XI, pp. 511-512"
+permission = "cleared"
+classification = "estimated"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [0.092, 0.024, 353.15, 338.65]
+notes = "[first-order rate 1/h at 353.15 K (67 % lost in 12 h) and at 338.65 K (30-45 % in 20 h, Linder and Frost); the two temperatures, K]."
+[properties.validity]
+temperature_k = { min = 273.15, max = 394.15 }
+pressure_pa = { min = 95000.0, max = 300000.0 }
+
+[[properties]]
+id = "ferm3.ossein_acid"
+record = "material.animal_bone"
+quantity = "leach_acid"
+unit = "fraction"
+source = "bogue-1922"
+locator = "Chapter VI, Ossein, p. 305"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [0.02, 0.05]
+notes = "[hydrochloric acid mass fraction low, high]."
+[properties.validity]
+temperature_k = { min = 273.15, max = 394.15 }
+pressure_pa = { min = 95000.0, max = 300000.0 }
+
+[[properties]]
+id = "ferm3.moisture"
+record = "material.animal_gelatin"
+quantity = "market_moisture"
+unit = "fraction"
+source = "bogue-1922"
+locator = "Chapter VI, Drying, p. 300"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [0.08, 0.16]
+notes = "[water of market glue low, high; the better grades hold more]."
+[properties.validity]
+temperature_k = { min = 273.15, max = 394.15 }
+pressure_pa = { min = 95000.0, max = 300000.0 }
+
+[[properties]]
+id = "ferm3.jelly_grades"
+record = "material.animal_gelatin"
+quantity = "jelly_strength"
+unit = "g"
+source = "bogue-1922"
+locator = "Table 58, Alexander's glue standards"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [1701.0, 7314.0]
+notes = "[jelly strength at 10 C of the lowest and highest grades given in grams]."
+[properties.validity]
+temperature_k = { min = 273.15, max = 394.15 }
+pressure_pa = { min = 95000.0, max = 300000.0 }
+
+[[properties]]
+id = "ferm3.edible_ash"
+record = "material.animal_gelatin"
+quantity = "ash_limit"
+unit = "fraction"
+source = "usp9-1916"
+locator = "Gelatinum"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [0.02]
+notes = "[ash at most]."
+[properties.validity]
+temperature_k = { min = 273.15, max = 394.15 }
+pressure_pa = { min = 95000.0, max = 300000.0 }
+
+[[properties]]
+id = "ferm3.starch_ash"
+record = "material.dried_starch"
+quantity = "ash_limit"
+unit = "fraction"
+source = "usp9-1916"
+locator = "Amylum"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [0.005]
+notes = "[ash at most]."
+[properties.validity]
+temperature_k = { min = 273.15, max = 394.15 }
+pressure_pa = { min = 95000.0, max = 300000.0 }
+
+[[properties]]
+id = "ferm3.penetration"
+record = "material.curing_salt"
+quantity = "penetration_slowing"
+unit = "per mass fraction"
+source = "us-fisheries-1922-salt"
+locator = "How salt preserves"
+permission = "cleared"
+classification = "estimated"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [27.0, 14.0]
+notes = "[slowing of penetration per unit mass fraction of CaCl2 and of MgCl2: 1 % CaCl2 took 7 days for 5.5; 4.7 % MgCl2 5 days for 3]."
+[properties.validity]
+temperature_k = { min = 273.15, max = 394.15 }
+pressure_pa = { min = 95000.0, max = 300000.0 }
+
+[[properties]]
+id = "ferm3.brine_slowness"
+record = "material.curing_salt"
+quantity = "brine_against_dry"
+unit = "ratio"
+source = "us-fisheries-1922-salt"
+locator = "Table of amino acid nitrogen"
+permission = "cleared"
+classification = "estimated"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [1.5]
+notes = "[brine-salted fish decomposed 51 % more than dry-salted]."
+[properties.validity]
+temperature_k = { min = 273.15, max = 394.15 }
+pressure_pa = { min = 95000.0, max = 300000.0 }
+
+[[properties]]
+id = "ferm3.salt_keeps"
+record = "material.curing_liquor"
+quantity = "preserving_strength"
+unit = "fraction"
+source = "usda-farmers-bull-1438"
+locator = "Fermentation in brine"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [0.095, 0.15]
+notes = "[salt in the brine that holds off spoilage at the start; that keeps long]."
+[properties.validity]
+temperature_k = { min = 273.15, max = 394.15 }
+pressure_pa = { min = 95000.0, max = 300000.0 }
+
+[[properties]]
+id = "ferm3.acid_keeps"
+record = "material.vinegar_solution"
+quantity = "preserving_strength"
+unit = "fraction"
+source = "usda-farmers-bull-1438"
+locator = "Sweet pickles"
+permission = "cleared"
+classification = "empirical"
+evaluated = true
+legacy = false
+model = "parameters"
+values = [0.03]
+notes = "[acetic acid below which pickles may spoil (30 grain)]."
+[properties.validity]
+temperature_k = { min = 273.15, max = 394.15 }
+pressure_pa = { min = 95000.0, max = 300000.0 }

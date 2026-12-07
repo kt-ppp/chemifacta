@@ -47,6 +47,7 @@ pub mod pitzer;
 pub mod polymer;
 pub mod power;
 pub mod provenance;
+pub mod provisions;
 pub mod reaction;
 pub mod resin;
 pub mod rubber;
