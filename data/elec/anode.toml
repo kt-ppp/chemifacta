@@ -1,0 +1,87 @@
+# ELEC4-5: carbon anodes for the aluminium cell (docs/process/ELEC4-5.md).
+# Read by core/src/anode/. The bench records carry the fingerprint of this file.
+schema_version = 1
+classification = "provisional"
+
+[validity]
+# Calcining the filler coke, K [provisional: 900 to 1400 C; Allmand 1912 p.428 calcines petroleum coke
+# before grinding].
+calcination_min_k = 1173.15
+calcination_max_k = 1673.15
+calcination_min_s = 3600.0
+calcination_max_s = 86400.0
+# Dry pitch in the paste, mass fraction. 10 to 15 % is Allmand 1912 p.175 (Louis); up to 25 % [provisional].
+binder_min = 0.10
+binder_max = 0.25
+# Baking, K [Allmand p.175: not over 1200 C for 8 to 10 h; p.428: about 1400 C for 5 days]. The bench may
+# also under-bake.
+baking_min_k = 673.15
+baking_max_k = 1673.15
+baking_min_s = 28800.0
+baking_max_s = 432000.0
+
+[binder]
+# Coke left by coal-tar pitch carbonized to the end, mass fraction (Lunge 1909 p.456: 48 to 52 %).
+coke_yield = 0.50
+# The binder's volatiles leave between these temperatures, linearly in the peak temperature [provisional].
+release_from_k = 623.15
+release_to_k = 1273.15
+
+[furnace]
+# Share of the fuel's heat that goes into the charge and its packing [provisional]. The burnt volatiles'
+# heat is not credited [simplification].
+efficiency = 0.30
+# Carbon packing round a green anode in the baking furnace, kg per kg, warmed with it and not consumed
+# [provisional; Thorpe 1912 p.108: the blocks are embedded in carbon].
+packing_kg_per_kg = 1.0
+# Heat lost by the furnace while it holds the peak temperature, W per kg of charge [provisional].
+hold_w_per_kg = 20.0
+# Heat capacity of ash, J/(kg K) [provisional].
+ash_j_per_kg_k = 1000.0
+
+[works]
+binder = 0.15
+binder_max = 0.20
+calcination_k = 1473.15
+baking_k = 1473.15
+baking_min_k = 1273.15
+baking_max_k = 1573.15
+calcination_s = 14400.0
+baking_s = 172800.0
+
+[bench]
+petroleum_coke_kg = 5.0
+oven_coke_kg = 5.0
+pitch_kg = 2.0
+# The oven coke of the bench: ash mass fraction and its oxides, percent of the ash [provisional: a coke
+# of a coal with a tenth of ash].
+oven_coke_ash = 0.10
+oven_coke_carbon = 0.885
+oven_coke_hydrogen = 0.007
+oven_coke_sulfur = 0.008
+ash_silica = 50.0
+ash_alumina = 28.0
+ash_iron_oxide = 16.0
+ash_lime = 5.0
+ash_titania = 1.0
+# The petroleum still coke of PET1 (data/petroleum/refining.toml: C 95, H 5).
+petroleum_coke_carbon = 0.95
+petroleum_coke_hydrogen = 0.05
+# Coal-tar pitch [provisional: a dry hard pitch].
+pitch_carbon = 0.915
+pitch_hydrogen = 0.047
+pitch_oxygen = 0.022
+pitch_nitrogen = 0.010
+pitch_sulfur = 0.006
+
+[timing]
+calcine_handling_s = 3600.0
+mix_s = 3600.0
+bake_handling_s = 7200.0
+assay_s = 3600.0
+
+[assay]
+minimum_sample_kg = 0.001
+maximum_sample_kg = 0.2
+fraction_resolution = 0.001
+fraction_half_width = 0.002

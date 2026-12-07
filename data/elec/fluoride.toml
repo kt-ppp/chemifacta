@@ -1,0 +1,109 @@
+# ELEC4-5: hydrofluoric acid, synthetic cryolite and aluminium fluoride (docs/process/ELEC4-5.md).
+# Read by core/src/fluoride/. The bench records carry the fingerprint of this file.
+schema_version = 1
+classification = "provisional"
+
+[enthalpy]
+# Standard enthalpies of formation at 298.15 K, J/mol: NBS tables (Wagman et al. 1982, erratum 1989,
+# doi 10.18434/M32124), CSV row in the comment.
+fluorite_j = -1219600.0          # 9211
+sulfuric_acid_liquid_j = -813989.0 # 620
+anhydrite_j = -1434110.0         # 9318
+hydrogen_fluoride_gas_j = -271100.0 # 128
+# HF in 10 H2O.
+hydrogen_fluoride_acid_j = -318967.0 # 135
+silica_j = -910940.0             # 2924 (alpha quartz)
+silicon_tetrafluoride_j = -1614940.0 # 2948
+water_liquid_j = -285830.0       # 41
+water_gas_j = -241818.0          # 42
+calcite_j = -1206920.0           # 9452
+carbon_dioxide_j = -393509.0     # 1652
+alumina_j = -1675700.0           # 3578
+sodium_carbonate_j = -1130680.0  # 11429
+cryolite_j = -3301200.0          # 11713
+aluminium_fluoride_j = -1504100.0 # 3596
+# Standard Gibbs energies of formation at 298.15 K, J/mol, for the gas-solid equilibrium
+# Al2O3 + 6 HF(g) = 2 AlF3 + 3 H2O(g) [estimate: enthalpy and entropy held at their 298 K values].
+alumina_g_j = -1582300.0
+aluminium_fluoride_g_j = -1425000.0
+hydrogen_fluoride_gas_g_j = -273200.0
+water_gas_g_j = -228572.0
+
+[validity]
+# Heating fluorspar with strong sulphuric acid (Thorpe 1912, "gently heating") [provisional range].
+generator_min_k = 373.15
+generator_max_k = 573.15
+# Sulphuric acid the generator takes, mass fraction of H2SO4 ("strong sulphuric acid").
+acid_min = 0.90
+# Hydrofluoric acid made by the absorber, mass fraction of HF [provisional upper bound].
+product_acid_max = 0.50
+# Hydrogen fluoride over red-hot alumina (Brunner, Richards 1896 p.170).
+tube_min_k = 673.15
+tube_max_k = 1173.15
+minimum_s = 600.0
+maximum_s = 86400.0
+
+[kinetics]
+# First-order extents: `time_s` at `at_k` [provisional: no usable source].
+generation = { time_s = 3600.0, at_k = 473.15, activation_j = 40000.0 }
+fluorination = { time_s = 7200.0, at_k = 873.15, activation_j = 60000.0 }
+
+[process]
+# Share of the gas's HF the water takes up; the rest goes to the air [provisional].
+absorber_efficiency = 0.95
+# Share of the calcined alumina the acid dissolves in the wet synthesis [provisional].
+alumina_dissolved = 0.95
+# Cryolite and sodium fluoride left in solution, kg per kg of water [provisional].
+cryolite_solubility = 0.0004
+sodium_fluoride_solubility = 0.04
+# Wash water and the moisture of the filtered cake, kg per kg of product [provisional].
+wash_water_per_kg = 3.0
+cake_moisture = 0.2
+
+[fluorspar]
+# The merchants' acid-grade fluorspar, mass fractions [provisional].
+silica = 0.015
+calcite = 0.015
+
+[heat]
+solid_j_per_kg_k = 900.0
+acid_j_per_kg_k = 1500.0
+gas_j_per_kg_k = 1200.0
+water_latent_j_per_kg = 2442000.0
+furnace_efficiency = 0.35
+# Heat lost while a retort or tube is held hot, W per kg of solid charge [provisional].
+hold_w_per_kg = 30.0
+
+[works]
+generator_k = 503.15
+generator_s = 14400.0
+# The works boils the acid it receives up to this strength before the retort [simplification].
+acid_strength = 0.95
+# Sulphuric acid fed over the fluorspar's need [provisional].
+acid_excess = 1.10
+tube_k = 873.15
+tube_min_k = 773.15
+tube_max_k = 1073.15
+tube_s = 28800.0
+# Water of the absorber, kg per kg of fluorspar [provisional].
+absorber_water_per_kg_spar = 3.0
+
+[bench]
+fluorspar_kg = 3.0
+sulfuric_acid_kg = 6.0
+sulfuric_acid_strength = 0.98
+water_kg = 20.0
+alumina_kg = 3.0
+soda_ash_kg = 3.0
+
+[timing]
+generate_handling_s = 3600.0
+precipitate_s = 14400.0
+tube_handling_s = 3600.0
+assay_s = 3600.0
+
+[assay]
+minimum_sample_kg = 0.001
+maximum_sample_kg = 0.2
+fraction_resolution = 0.001
+fraction_half_width = 0.003
