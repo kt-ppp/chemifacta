@@ -1,15 +1,17 @@
 //! ELEC4S: the aluminium works and the alumina works for the screens
 //! (docs/design/elec1-electrochemistry.md 「ELEC4 の画面の文言」): the build
-//! form, the day's readings and the aluminium location comparison. Numbers and
-//! codes only.
+//! form, the day's readings and the aluminium location comparison. ELEC4-5S:
+//! the anode works and the fluoride works too. Numbers and codes only.
 use super::works::{id_arg, position_arg, quote_view, region_arg, works_refusal, works_response};
 use super::*;
 use crate::economy_session::mines::MineRefusal;
+use chemifacta_core::anode::params::params as anode_params;
 use chemifacta_core::bayer::works::{self as bayer_works, Setting};
 use chemifacta_core::electro::aluminium::works as alu;
+use chemifacta_core::fluoride::params::params as fluoride_params;
 use chemifacta_economy::regional::works::{
-    self, AdvMake, AluminaSetting, FermState, FermWorksSettings, Works, WorksKind, WorksRefusal,
-    WorksSettings,
+    self, AdvMake, AluminaSetting, AnodeSetting, FermState, FermWorksSettings, FluorideSetting,
+    Works, WorksKind, WorksRefusal, WorksSettings,
 };
 use chemifacta_planet::{AluminiumComparison, PowerMode, RegionNumber, World};
 
@@ -41,6 +43,40 @@ fn state_arg(
         wash_stages: u8::try_from(wash_stages).map_err(bad)?,
     });
     Ok(state)
+}
+
+/// ELEC4-5: the anode or fluoride works' state from its form: the make, the
+/// paste's pitch (whole percent, anodes only) and the temperature (℃: the
+/// anodes' baking, or the aluminium fluoride tubes; cryolite takes neither).
+fn pot_state_arg(
+    make: &GString,
+    binder_percent: i64,
+    celsius: i64,
+) -> Result<(WorksKind, FermState), MineRefusal> {
+    let bad = |_| code_refusal(WorksRefusal::InvalidFermWorks);
+    let make = match make.to_string().as_str() {
+        "anode_petroleum_coke" => AdvMake::AnodePetroleumCoke,
+        "anode_oven_coke" => AdvMake::AnodeOvenCoke,
+        "cryolite" => AdvMake::Cryolite,
+        "aluminium_fluoride" => AdvMake::AluminiumFluoride,
+        _ => return Err(code_refusal(WorksRefusal::InvalidFermWorks)),
+    };
+    let mut state = FermState::adv(make);
+    match make {
+        AdvMake::AnodePetroleumCoke | AdvMake::AnodeOvenCoke => {
+            state.anode = Some(AnodeSetting {
+                binder_percent: u8::try_from(binder_percent).map_err(bad)?,
+                baking_celsius: u16::try_from(celsius).map_err(bad)?,
+            });
+        }
+        AdvMake::AluminiumFluoride => {
+            state.fluoride = Some(FluorideSetting {
+                tube_celsius: u16::try_from(celsius).map_err(bad)?,
+            });
+        }
+        _ => {}
+    }
+    Ok((make.kind(), state))
 }
 
 fn grams_arg(t_per_day: f64) -> Result<u64, MineRefusal> {
@@ -86,9 +122,24 @@ pub(super) fn limits() -> Value {
             .is_ok()
         })
         .last();
+    let (Ok(anode), Ok(fluoride)) = (anode_params(), fluoride_params()) else {
+        return Value::Null;
+    };
+    let celsius_of = |k: f64| (k - 273.15).round();
     json!({
         "aluminium_works": size(WorksKind::AluminiumWorks),
         "alumina_works": size(WorksKind::AluminaWorks),
+        "anode_works": size(WorksKind::AnodeWorks),
+        "fluoride_works": size(WorksKind::FluorideWorks),
+        "binder_min_percent": (anode.validity.binder_min * 100.0).round(),
+        "binder_max_percent": (anode.works.binder_max * 100.0).round(),
+        "binder_default_percent": (anode.works.binder * 100.0).round(),
+        "baking_min_c": celsius_of(anode.works.baking_min_k),
+        "baking_max_c": celsius_of(anode.works.baking_max_k),
+        "baking_default_c": celsius_of(anode.works.baking_k),
+        "tube_min_c": celsius_of(fluoride.works.tube_min_k),
+        "tube_max_c": celsius_of(fluoride.works.tube_max_k),
+        "tube_default_c": celsius_of(fluoride.works.tube_k),
         "digestion_min_c": celsius.first(),
         "digestion_max_c": celsius.last(),
         "digestion_default_c": (standard.digestion_k - 273.15).round(),
@@ -116,6 +167,7 @@ pub(super) fn record_extras(v: &mut Value, w: &Works) {
                 "alumina_t": used(alu::ALUMINA_CODE) / 1000.0,
                 "anode_t": used(alu::CARBON_ANODE_CODE) / 1000.0,
                 "fume_kg": r.released_kg.get("potroom-fume").copied().unwrap_or(0.0),
+                "sludge_kg": r.released_kg.get(alu::SLUDGE_PORT).copied().unwrap_or(0.0),
             });
         }
         WorksKind::AluminaWorks => {
@@ -130,6 +182,19 @@ pub(super) fn record_extras(v: &mut Value, w: &Works) {
 }
 
 pub(super) fn state_extras(v: &mut Value, w: &Works) {
+    if matches!(w.kind, WorksKind::AnodeWorks | WorksKind::FluorideWorks) {
+        let Some(state) = w.ferm.as_ref() else {
+            return;
+        };
+        let limits = limits();
+        v["pot_setting"] = json!({
+            "make": state.adv.map(AdvMake::code),
+            "binder_percent": state.anode.map_or(limits["binder_default_percent"].clone(), |s| json!(s.binder_percent)),
+            "baking_c": state.anode.map_or(limits["baking_default_c"].clone(), |s| json!(s.baking_celsius)),
+            "tube_c": state.fluoride.map_or(limits["tube_default_c"].clone(), |s| json!(s.tube_celsius)),
+        });
+        return;
+    }
     if w.kind != WorksKind::AluminaWorks {
         return;
     }
@@ -294,6 +359,89 @@ impl EconomySession {
             let n = region_arg(region)?;
             let id = id_arg(works_id)?;
             let state = state_arg(WorksKind::AluminaWorks, digestion_celsius, wash_stages)?;
+            self.mine_command(world, |planet| {
+                planet.set_ferm_works(n, id, state).map_err(works_refusal)?;
+                built_view(planet, n, id)
+            })
+        })())
+    }
+
+    #[func]
+    #[allow(clippy::too_many_arguments)] // The form's inputs.
+    fn quote_pot_works_in(
+        &self,
+        world: Gd<WorldSession>,
+        region: i64,
+        x_m: i64,
+        z_m: i64,
+        t_per_day: f64,
+        make: GString,
+        binder_percent: i64,
+        celsius: i64,
+    ) -> VarDictionary {
+        works_response((|| {
+            let n = region_arg(region)?;
+            let at = position_arg(x_m, z_m)?;
+            let (kind, state) = pot_state_arg(&make, binder_percent, celsius)?;
+            let grams = grams_arg(t_per_day)?;
+            let planet = self.assembled(&world)?;
+            let quote = planet
+                .quote_ferm_works(n, kind, at, grams, state)
+                .map_err(works_refusal)?;
+            let mut v = quote_view(&quote, n);
+            v["ok"] = json!(true);
+            Ok(v)
+        })())
+    }
+
+    #[func]
+    #[allow(clippy::too_many_arguments)] // The form's inputs.
+    fn build_pot_works_in(
+        &mut self,
+        world: Gd<WorldSession>,
+        region: i64,
+        x_m: i64,
+        z_m: i64,
+        t_per_day: f64,
+        make: GString,
+        binder_percent: i64,
+        celsius: i64,
+    ) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
+        works_response((|| -> Result<Value, MineRefusal> {
+            let n = region_arg(region)?;
+            let at = position_arg(x_m, z_m)?;
+            let (kind, state) = pot_state_arg(&make, binder_percent, celsius)?;
+            let grams = grams_arg(t_per_day)?;
+            self.mine_command(world, |planet| {
+                let id = planet
+                    .build_ferm_works(n, kind, at, grams, state)
+                    .map_err(works_refusal)?;
+                built_view(planet, n, id)
+            })
+        })())
+    }
+
+    /// ELEC4-5: the anode or fluoride works' make and setting, from the next day.
+    #[func]
+    fn set_pot_works_in(
+        &mut self,
+        world: Gd<WorldSession>,
+        region: i64,
+        works_id: i64,
+        make: GString,
+        binder_percent: i64,
+        celsius: i64,
+    ) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
+        works_response((|| -> Result<Value, MineRefusal> {
+            let n = region_arg(region)?;
+            let id = id_arg(works_id)?;
+            let (_, state) = pot_state_arg(&make, binder_percent, celsius)?;
             self.mine_command(world, |planet| {
                 planet.set_ferm_works(n, id, state).map_err(works_refusal)?;
                 built_view(planet, n, id)

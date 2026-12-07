@@ -767,6 +767,20 @@ func _draw_works_mark(center: Vector2, kind: String) -> void:
 		draw_colored_polygon(PackedVector2Array([center + Vector2(0, -10.5), center + Vector2(7.5, -5.5), center + Vector2(10, 9), center + Vector2(-10, 9), center + Vector2(-7.5, -5.5)]), Color("11151B"))
 		draw_colored_polygon(PackedVector2Array([center + Vector2(0, -8), center + Vector2(5.5, -4), center + Vector2(7.5, 7), center + Vector2(-7.5, 7), center + Vector2(-5.5, -4)]), ACCENT)
 		return
+	# ELEC4-5S: ⊥ anode works (a stem on a block), ✽ fluoride works (six spokes
+	# with a dot at each end).
+	if kind == "anode_works":
+		draw_rect(Rect2(center - Vector2(9.5, 10), Vector2(19, 20)), Color("11151B"))
+		draw_line(center + Vector2(0, -8), center + Vector2(0, 6), ACCENT, 2.4, true)
+		draw_line(center + Vector2(-7.5, 6.5), center + Vector2(7.5, 6.5), ACCENT, 3.0, true)
+		return
+	if kind == "fluoride_works":
+		draw_circle(center, 9.5, Color("11151B"))
+		for index in range(6):
+			var tip := center + Vector2.from_angle(TAU * index / 6.0 - PI / 2.0) * 6.5
+			draw_line(center, tip, ACCENT, 1.4, true)
+			draw_circle(tip, 2.0, ACCENT)
+		return
 	if kind == "alumina_works":
 		draw_colored_polygon(PackedVector2Array([center + Vector2(-11, -8.5), center + Vector2(8.5, -8.5), center + Vector2(8.5, 11)]), Color("11151B"))
 		draw_colored_polygon(PackedVector2Array([center + Vector2(-6.5, -6.5), center + Vector2(6.5, -6.5), center + Vector2(6.5, 6.5)]), ACCENT)

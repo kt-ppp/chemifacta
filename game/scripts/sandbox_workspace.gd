@@ -53,7 +53,7 @@ signal advancing_changed
 ## A notice was added to `research_notices` without the world changing.
 signal notices_changed
 const ResearchJobs = preload("res://scripts/research_jobs.gd")
-const PANELS := ["recovery", "preheater", "sulfuric", "metallurgy", "ceramics", "fertilizer", "soap", "elec", "organic", "chlor-alkali", "dyeing", "high-pressure", "rubber", "resin", "cellulose", "fermentation", "pharma", "food", "nitric", "petroleum", "coal-gas", "air-separation", "coke-oven-gas", "lead-acid", "dry-cell", "nickel", "photo", "silicon", "aluminium", "radiation", "cuprous"]
+const PANELS := ["recovery", "preheater", "sulfuric", "metallurgy", "ceramics", "fertilizer", "soap", "elec", "organic", "chlor-alkali", "dyeing", "high-pressure", "rubber", "resin", "cellulose", "fermentation", "pharma", "food", "nitric", "petroleum", "coal-gas", "air-separation", "coke-oven-gas", "lead-acid", "dry-cell", "nickel", "photo", "silicon", "aluminium", "radiation", "cuprous", "pot-materials"]
 
 func _ready() -> void:
 	var tree := get_tree()
@@ -773,6 +773,7 @@ func panel_session(panel: String) -> RefCounted:
 		"lead-acid", "dry-cell", "nickel", "photo", "silicon", "cuprous": return NotebookWorkspace.ensure_adv(panel)
 		"aluminium": return NotebookWorkspace.ensure_aluminium()
 		"radiation": return NotebookWorkspace.ensure_radiation()
+		"pot-materials": return NotebookWorkspace.ensure_pot_materials()
 	return null
 
 

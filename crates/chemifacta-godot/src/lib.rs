@@ -32,6 +32,7 @@ mod organic_session;
 mod petroleum_lab_session;
 mod pharma_food_session;
 mod planet_view;
+mod pot_materials_session;
 mod preheater_session;
 mod process_session;
 mod recovery_session;

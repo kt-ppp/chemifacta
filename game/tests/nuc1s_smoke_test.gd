@@ -2,8 +2,11 @@ extends "res://tests/sandbox_smoke_test.gd"
 ## NUC1S / ELEC4S (docs/process/NUC1S.md): the radiation bench (the tab
 ## 「放射能」 of 「化学の実験」), the tab
 ## 「アルミニウム」 of the electricity screen, the works, markets and location
-## studies of the nuclear and aluminium industries. Through the screens only.
-## With a directory as the first argument it saves docs/godot/nuc1s-*.png.
+## studies of the nuclear and aluminium industries. ELEC4-5S
+## (docs/process/ELEC4-5S.md): the tab 「電解の材料」, the anode works, the
+## fluoride works and the potline's notes. Through the screens only.
+## With a directory as the first argument it saves docs/godot/nuc1s-*.png and
+## elec45s-*.png.
 
 const W2 = preload("res://tests/w2_fixture.gd")
 const W3 = preload("res://tests/w3_fixture.gd")
@@ -31,6 +34,7 @@ func run() -> void:
 	sandbox.background_compute = false
 	await radiation_flow()
 	await aluminium_flow()
+	await materials_flow()
 	save_flow()
 	sandbox.research_time = false
 	await works_flow()
@@ -56,12 +60,12 @@ func shot(name: String) -> void:
 	if capture_dir.is_empty() or DisplayServer.get_name() == "headless": return
 	for index in range(6): await process_frame
 	await RenderingServer.frame_post_draw
-	check(root.get_texture().get_image().save_png(capture_dir.path_join("nuc1s-" + name + ".png")) == OK, "NUC1S capture " + name)
+	check(root.get_texture().get_image().save_png(capture_dir.path_join(("" if name.begins_with("elec45s-") else "nuc1s-") + name + ".png")) == OK, "NUC1S capture " + name)
 
 
 func clean(node: Node, where: String) -> void:
 	var text := met1c_text(node)
-	for token in ["al-", "nuc-", "al_panel", "nuc_panel", "saved_text.", "works.nuc", "works.al", "RUST_", "%s", "%d", "{", "null"]:
+	for token in ["al-", "nuc-", "potm-", "potm_panel", "potm_", "works.pot", "TODO", "al_panel", "nuc_panel", "saved_text.", "works.nuc", "works.al", "RUST_", "%s", "%d", "{", "null"]:
 		check(not text.contains(token), "NUC1S %s shows no internal text %s" % [where, token])
 
 
@@ -213,21 +217,104 @@ func aluminium_flow() -> void:
 	await frames()
 
 
+func materials_flow() -> void:
+	await navigate("lab_bench")
+	check(BenchMenu.choose(current_scene, "OpenElectro"), "ELEC4-5S the electricity screen opens")
+	await frames()
+	var panel: Control = current_scene.get_node("ToolPanelLayer").panel
+	panel.select_tab("pot-materials")
+	await frames()
+	var view: Control = panel.pot_materials
+	check(view != null and view.visible and panel.tab_pot_materials.text == tr("potm_panel.tab"), "ELEC4-5S the tab")
+	if view == null: return
+	var screen := met1c_text(view)
+	for key in ["potm_panel.description", "potm_panel.note.underbaked", "potm_panel.note.ash", "potm_panel.warning.hydrofluoric"]:
+		check(screen.contains(tr(key)), "ELEC4-5S the tab shows " + key)
+	for col in ["PotmSamplesScroll", "PotmOperationsScroll", "PotmNotebookScroll"]:
+		var scroll: Control = view.find_child(col, true, false)
+		check(scroll != null and scroll.get_global_rect().end.x <= 1281 and scroll.size.x > 200, "ELEC4-5S column fits: " + col)
+	for reagent in ["petroleum_coke", "oven_coke", "pitch", "fluorspar", "sulfuric_acid", "water", "alumina", "soda_ash"]:
+		check(met1c_text(view.container_list).contains(tr("potm_panel.material." + reagent)), "ELEC4-5S the reagent " + reagent)
+	await shot("elec45s-materials-start")
+	await bring(view, "PotmHazardAcid")
+	await shot("elec45s-materials-warning")
+
+	choose(view, view.coke_choice, "potm-oven-coke")
+	view.inputs.calcine_kg.value = 90.0
+	refused(view, "calcine", tr("elec_panel.refusal.short"))
+	view.inputs.calcine_kg.value = 1.0
+	if not await work(view, "calcine", "pot-materials"): return
+	if not await work(view, "mix", "pot-materials"): return
+	view.inputs.bake_c.value = 600.0
+	if not await work(view, "bake", "pot-materials"): return
+	choose(view, view.look_choice, "potm-anode-1")
+	if not await work(view, "observe", "pot-materials"): return
+	var underbaked := met1c_text(view.results)
+	check(underbaked.contains(tr("potm_panel.look.underbaked_block")) and underbaked.contains(tr("potm_panel.look.underbaked_note")), "ELEC4-5S the under-baked block is said: " + underbaked)
+	choose(view, view.block_choice, "potm-anode-1")
+	view.inputs.bake_c.value = 1200.0
+	if not await work(view, "bake", "pot-materials"): return
+	check(not met1c_text(view.results.get_child(1)).contains("%"), "ELEC4-5S no composition before the analysis")
+	choose(view, view.carbon_choice, "potm-anode-2")
+	if not await work(view, "assay_carbon", "pot-materials"): return
+	var carbon := met1c_text(view.results)
+	for key in ["potm_panel.reading.ash", "potm_panel.reading.sulfur", "potm_panel.reading.volatile"]:
+		check(carbon.contains(tr(key).split("%")[0]), "ELEC4-5S the analysis reads " + key + ": " + carbon)
+	await shot("elec45s-materials-anode")
+
+	var warning := tr("potm_panel.warning.hydrofluoric")
+	if not await work(view, "make_acid", "pot-materials"): return
+	check(met1c_text(view.results).contains(warning), "ELEC4-5S the acid's warning")
+	if not await work(view, "assay_acid", "pot-materials"): return
+	check(met1c_text(view.results).contains(tr("potm_panel.reading.hydrofluoric").split("%")[0]), "ELEC4-5S the acid is analysed")
+	if not await work(view, "precipitate", "pot-materials"): return
+	choose(view, view.solid_choice, "potm-cryolite-1")
+	if not await work(view, "assay_solid", "pot-materials"): return
+	if not await work(view, "fluorinate", "pot-materials"): return
+	choose(view, view.look_choice, "potm-fluoride-1")
+	if not await work(view, "observe", "pot-materials"): return
+	check(met1c_text(view.results).contains(tr("potm_panel.look.aluminium_fluoride")), "ELEC4-5S the white powder is seen")
+	choose(view, view.solid_choice, "potm-fluoride-1")
+	if not await work(view, "assay_solid", "pot-materials"): return
+	var solid := met1c_text(view.results)
+	var absent: String = view.reading_line({"instrument": "potm-assay-cryolite", "value": -0.003, "standard_uncertainty": 0.002})
+	check(absent.begins_with(tr("potm_panel.instrument.cryolite")) and not absent.contains("-0"), "ELEC4-5S nothing found is not a negative share: " + absent)
+	for key in ["potm_panel.reading.cryolite", "potm_panel.reading.aluminium_fluoride", "potm_panel.reading.alumina"]:
+		check(solid.contains(tr(key).split("%")[0]), "ELEC4-5S the analysis reads " + key + ": " + solid)
+	var listed := met1c_text(view.records)
+	for key in ["saved_text.pot_materials.aluminium_fluoride", "saved_text.pot_materials.fluoride_assay"]:
+		check(listed.contains(tr(key)), "ELEC4-5S the notebook names " + key + ": " + listed.left(400))
+	clean(view, "the materials tab")
+	await shot("elec45s-materials-fluoride")
+
+	view.select_target("aluminium_fluoride")
+	view.study_column.claim.text = "elec45s aluminium fluoride"
+	check(view.study_column.create_claim().get("ok", false), "ELEC4-5S the claim: " + view.status.text)
+	view.study_column.role.select(0)
+	check(view.study_column.link_evidence().get("ok", false), "ELEC4-5S the baseline: " + view.status.text)
+	view.study_column.predicted.value = 90.0
+	await frames()
+	check(view.study_column.predict().get("ok", false), "ELEC4-5S the prediction: " + view.status.text)
+	current_scene.get_node("ToolPanelLayer").queue_free()
+	await frames()
+
+
 func save_flow() -> void:
 	var radiation_json: String = workspace.ensure_radiation().export_json()
 	var aluminium_json: String = workspace.ensure_aluminium().export_json()
+	var materials_json: String = workspace.ensure_pot_materials().export_json()
 	check(workspace.save_workspace(SAVE).get("ok", false), "NUC1S the workspace saves")
 	var loaded: Dictionary = workspace.load_workspace(SAVE)
 	check(loaded.get("ok", false), "NUC1S the workspace loads: " + str(loaded.get("error", "")))
-	check(workspace.ensure_radiation().export_json() == radiation_json and workspace.ensure_aluminium().export_json() == aluminium_json, "NUC1S the benches are identical after reload")
+	check(workspace.ensure_radiation().export_json() == radiation_json and workspace.ensure_aluminium().export_json() == aluminium_json and workspace.ensure_pot_materials().export_json() == materials_json, "NUC1S the benches are identical after reload")
 	var decoded: Dictionary = Archive.decode(FileAccess.get_file_as_string(SAVE))
 	var payload: Dictionary = JSON.parse_string(str(decoded.payload)) if decoded.payload is String else decoded.payload
-	check(payload.erase("radiation_json") and payload.erase("aluminium_json"), "NUC1S the save holds both benches")
+	check(payload.erase("radiation_json") and payload.erase("aluminium_json") and payload.erase("pot_materials_json"), "NUC1S the save holds the benches")
 	var older := FileAccess.open(SAVE, FileAccess.WRITE)
 	older.store_string(str(Archive.encode(JSON.stringify(payload)).get("json", "")))
 	older.close()
 	loaded = workspace.load_workspace(SAVE)
-	check(loaded.get("ok", false) and workspace.ensure_radiation().get_state().get("bench") == null, "NUC1S a save without them loads with new benches")
+	check(loaded.get("ok", false) and workspace.ensure_radiation().get_state().get("bench") == null and workspace.ensure_pot_materials().get_state().get("bench") == null, "NUC1S a save without them loads with new benches")
 
 
 # --- the works ---------------------------------------------------------------
@@ -364,6 +451,26 @@ func works_flow() -> void:
 	check(panel.alumina_box.visible and panel.find_child("WorksFormAluminaDigestion", true, false) != null, "NUC1S the alumina works' inputs")
 	await bring(panel, "WorksKindNote")
 	await shot("works-form-alumina")
+	# ELEC4-5S: the anode works and the fluoride works.
+	for kind: String in ["anode_works", "fluoride_works"]:
+		map_view.select_position(HILLS_CITY + Vector2(-4000.0 if kind == "anode_works" else 4000.0, 5000.0))
+		await frames()
+		panel.View.choose(panel.kind_choice, kind)
+		panel.kind_choice.item_selected.emit(panel.kind_choice.selected)
+		await frames()
+		check((panel.pot_boxes[kind] as Control).visible and panel.kind_note.text == tr("works.pot.description." + kind), "ELEC4-5S the form of " + kind)
+		if kind == "fluoride_works":
+			var make: OptionButton = panel.pot_forms[kind].make
+			panel.View.choose(make, "aluminium_fluoride")
+			make.item_selected.emit(make.selected)
+			await frames()
+			check(panel.find_child("WorksFormPot_fluoride_worksTube", true, false).is_visible_in_tree(), "ELEC4-5S the tube's temperature")
+		await bring(panel, "WorksKindNote")
+		await shot("elec45s-form-" + kind.replace("_", "-"))
+		var built: Dictionary = panel.build()
+		check(built.get("ok", false), "ELEC4-5S %s is built: %s" % [kind, panel.quote_error.text])
+		if built.get("ok", false): ids[kind] = int(built.works.works_id)
+	await shot("elec45s-works-map")
 	# The aluminium works and its wheel stand where the study found water.
 	check(regions.set_region(COAST).get("ok", false), "NUC1S the coast again")
 	await navigate("region_map")
@@ -385,7 +492,7 @@ func works_flow() -> void:
 	var aluminium := await build(panel, "aluminium_works")
 	check(aluminium.get("ok", false), "NUC1S the aluminium works: " + panel.quote_error.text)
 	if aluminium.get("ok", false): ids["aluminium_works"] = int(aluminium.works.works_id)
-	for glyph: String in ["▶", "◀", "◌", "☗", "◥"]:
+	for glyph: String in ["▶", "◀", "◌", "☗", "◥", "⊥", "✽"]:
 		check(tr("works.legend").count(glyph) == 1 and map_view.get_theme_default_font().has_char(glyph.unicode_at(0)), "NUC1S the map's mark " + glyph)
 	await shot("works-map")
 	check(sandbox.advance_days(6).get("ok", false), "NUC1S the works run")
@@ -397,6 +504,8 @@ func works_flow() -> void:
 	map_view = current_scene
 	map_view.set_mode("resources")
 	await frames()
+	if ids.has("anode_works"): await anode_details(map_view, int(ids.anode_works))
+	if ids.has("fluoride_works"): await fluoride_details(map_view, int(ids.fluoride_works))
 	if ids.has("uranium_works"): await uranium_details(map_view, int(ids.uranium_works))
 	if ids.has("aluminium_works"):
 		var id := int(ids.aluminium_works)
@@ -409,8 +518,52 @@ func works_flow() -> void:
 		await frames()
 		for node: String in ["WorksAlMetal", "WorksAlPower", "WorksAlAlumina", "WorksAlAnode", "WorksAlFume"]:
 			check(map_view.inventory.find_child("%s_%d" % [node, id], true, false) != null, "NUC1S the aluminium reading " + node)
+		for entry: Array in [["WorksAlNoteOwnGoods", "works.al.note.own_goods"], ["WorksAlNoteAnodeAsh", "works.al.note.anode_ash"]]:
+			var note: Label = map_view.inventory.find_child("%s_%d" % [entry[0], id], true, false)
+			check(note != null and note.text == tr(entry[1]) and not note.text.contains("%%"), "ELEC4-5S the potline's note " + entry[1])
 		await bring(map_view.inventory, "WorksAlMetal_%d" % id)
 		await shot("works-aluminium")
+		await bring(map_view.inventory, "WorksAlNoteOwnGoods_%d" % id)
+		await shot("elec45s-potline-notes")
+
+
+func anode_details(map_view: Control, id: int) -> void:
+	var inventory: Control = map_view.inventory
+	inventory.select_factory(id)
+	await frames()
+	check(met1c_text(inventory).contains(tr("works.pot.reason.no_petroleum_coke")), "ELEC4-5S the anode works waits for coke")
+	(inventory.find_child("WorksPot_%dBinder" % id, true, false) as SpinBox).value = 18.0
+	press(inventory, "WorksPot_%dBinderApply" % id)
+	await frames()
+	check(int(works_of(id).pot_setting.binder_percent) == 18, "ELEC4-5S the pitch is set: " + JSON.stringify(works_of(id).pot_setting))
+	var make: OptionButton = inventory.find_child("WorksPot_%dMake" % id, true, false)
+	inventory.View.choose(make, "anode_oven_coke")
+	make.item_selected.emit(make.selected)
+	await frames()
+	check(str(works_of(id).pot_setting.make) == "anode_oven_coke" and int(works_of(id).pot_setting.binder_percent) == 18, "ELEC4-5S the filler is set")
+	inventory.select_factory(id)
+	await frames()
+	clean(inventory, "the anode works")
+	await bring(inventory, "WorksPot_%dMake" % id)
+	await shot("elec45s-works-anode")
+
+
+func fluoride_details(map_view: Control, id: int) -> void:
+	var inventory: Control = map_view.inventory
+	inventory.select_factory(id)
+	await frames()
+	check(str(works_of(id).pot_setting.make) == "aluminium_fluoride", "ELEC4-5S the works makes the fluoride")
+	for node: String in ["WorksPotFeed", "WorksPotUsed_fluorspar", "WorksPotUsed_sulfuric_acid", "WorksPotUsed_alumina", "WorksPotOut_aluminium_fluoride", "WorksPotReleased_fluoride_residue", "WorksPotReleased_fluoride_vent", "WorksPotSilver"]:
+		check(inventory.find_child("%s_%d" % [node, id], true, false) != null, "ELEC4-5S the fluoride works shows " + node)
+	(inventory.find_child("WorksPot_%dTube" % id, true, false) as SpinBox).value = 650.0
+	press(inventory, "WorksPot_%dTubeApply" % id)
+	await frames()
+	check(int(works_of(id).pot_setting.tube_c) == 650, "ELEC4-5S the tubes are set")
+	inventory.select_factory(id)
+	await frames()
+	clean(inventory, "the fluoride works")
+	await bring(inventory, "WorksPot_%dMake" % id)
+	await shot("elec45s-works-fluoride")
 
 
 func uranium_details(map_view: Control, id: int) -> void:
@@ -484,11 +637,13 @@ func uranium_details(map_view: Control, id: int) -> void:
 
 func sentences() -> void:
 	var script: GDScript = load("res://scripts/works_panel.gd")
-	for entry: Array in [["uranium_works", "dose_limit", "works.nuc.reason.dose_limit"], ["uranium_works", "waste_full", "works.nuc.reason.waste_full"], ["radium_room", "no_radioactive_residue", "works.nuc.reason.no_residue"], ["aluminium_works", "no_reagent_road", "works.al.reason.no_road"], ["alumina_works", "no_bauxite", "works.al.reason.no_bauxite"]]:
+	for entry: Array in [["uranium_works", "dose_limit", "works.nuc.reason.dose_limit"], ["uranium_works", "waste_full", "works.nuc.reason.waste_full"], ["radium_room", "no_radioactive_residue", "works.nuc.reason.no_residue"], ["aluminium_works", "no_reagent_road", "works.al.reason.no_road"], ["alumina_works", "no_bauxite", "works.al.reason.no_bauxite"], ["anode_works", "no_pitch", "works.pot.reason.no_pitch"], ["anode_works", "no_coke", "works.reason.no_coke"], ["anode_works", "no_petroleum_coke", "works.pot.reason.no_petroleum_coke"]]:
 		var lines: Array = script.reason_lines({"kind": entry[0], "status": "stopped", "reason": entry[1]}, 0)
 		check(lines.size() == 1 and str(lines[0][0]) == tr(str(entry[2])), "NUC1S stopped %s %s" % [entry[0], entry[1]])
 	var short: Array = script.reason_lines({"kind": "aluminium_works", "status": "running", "last": {"ferm": {"limit": "power"}}}, 0)
 	check(short.size() == 1 and str(short[0][0]) == tr("works.al.reduced.power"), "NUC1S a day short of current")
+	var pitch: Array = script.reason_lines({"kind": "anode_works", "status": "running", "last": {"ferm": {"limit": "pitch"}}}, 0)
+	check(pitch.size() == 1 and str(pitch[0][0]) == tr("works.adv.limit") % tr("works.pot.limit.pitch"), "ELEC4-5S a day short of pitch")
 	for code: String in ["no_uranium_yellow", "no_thorium_nitrate", "no_rare_earth_oxalate", "no_radium_chloride", "no_radioactive_store", "no_aluminium"]:
 		var said: String = script.error_text({"error": {"kind": "works", "code": code}})
 		check(not said.is_empty() and not said.contains("_"), "NUC1S the refusal " + code + ": " + said)
