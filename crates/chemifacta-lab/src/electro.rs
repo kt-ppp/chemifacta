@@ -97,6 +97,15 @@ pub enum ElectroCellSlot {
     DryCell(Box<chemifacta_core::electro::leclanche::DryCell>),
     /// ADV1f-2: the nickel-iron cell.
     NickelIron(Box<chemifacta_core::electro::nickel_iron::NickelIronCell>),
+    /// ADV1f-3: a batch of silver bromide emulsion in gelatin.
+    Emulsion(Box<chemifacta_core::photo::Emulsion>),
+}
+
+/// ADV1f-3: gelatin has no reported composition; its mass is conserved like an element, as the
+/// unresolved parts of the lots are.
+fn gelatin(out: &mut BTreeMap<String, f64>, kg: f64) {
+    let key = format!("unresolved:{}", chemifacta_core::photo::species::GELATIN);
+    *out.entry(key).or_insert(0.0) += kg;
 }
 
 impl ElectroCellSlot {
@@ -111,9 +120,20 @@ impl ElectroCellSlot {
             Self::CopperFire(c) => return Ok(c.element_mol()),
             Self::Accumulator(c) => return c.element_mol(elements),
             Self::Smelter(c) => return c.element_mol(elements),
-            Self::Photo(c) => return c.total().element_mol(elements),
+            Self::Photo(c) => {
+                let mut out = c.total().element_mol(elements)?;
+                if let Some(layer) = &c.layer {
+                    gelatin(&mut out, layer.gelatin_kg);
+                }
+                return Ok(out);
+            }
             Self::DryCell(c) => return c.element_mol(elements),
             Self::NickelIron(c) => return c.element_mol(elements),
+            Self::Emulsion(c) => {
+                let mut out = c.inv.element_mol(elements)?;
+                gelatin(&mut out, c.gelatin_kg);
+                return Ok(out);
+            }
         };
         for lot in lots {
             for (k, v) in lot.element_mol(elements)? {
@@ -141,6 +161,7 @@ impl ElectroCellSlot {
             Self::Photo(c) => Ok(c.total().net_charge()),
             Self::DryCell(c) => c.charge(elements),
             Self::NickelIron(c) => c.charge(elements),
+            Self::Emulsion(c) => Ok(c.inv.net_charge()),
         }
     }
 
@@ -166,6 +187,7 @@ impl ElectroCellSlot {
             Self::Photo(c) => c.lot().validate(elements)?,
             Self::DryCell(c) => c.validate(elements)?,
             Self::NickelIron(c) => c.validate(elements)?,
+            Self::Emulsion(c) => c.inv.lot("", "").validate(elements)?,
         }
         Ok(())
     }
@@ -222,6 +244,9 @@ pub enum ElectroObservation {
     NickelIron(chemifacta_core::electro::nickel_iron::view::NickelIronView),
     NickelLot(chemifacta_core::electro::nickel_iron::view::NickelLotView),
     NickelEvent(crate::nickel::NickelEvent),
+    /// ADV1f-3: an emulsion, or a lot of the bromine and dry-plate work.
+    Emulsion(chemifacta_core::photo::view::EmulsionView),
+    DryPlateLot(chemifacta_core::photo::view::DryPlateLook),
 }
 
 /// Backend evaluation truth (redacted from `StepResult::player_view`).
@@ -572,6 +597,7 @@ fn remove_and_build_bank(
                 | ElectroCellSlot::Photo(_)
                 | ElectroCellSlot::DryCell(_)
                 | ElectroCellSlot::NickelIron(_)
+                | ElectroCellSlot::Emulsion(_)
                 | ElectroCellSlot::CopperFire(_) => {
                     return Err(LabError::Invalid(format!(
                         "cell {id} is an electrolysis cell, not a Daniell battery cell"
@@ -956,6 +982,7 @@ impl Lab {
             | ElectroCellSlot::Photo(_)
             | ElectroCellSlot::DryCell(_)
             | ElectroCellSlot::NickelIron(_)
+            | ElectroCellSlot::Emulsion(_)
             | ElectroCellSlot::CopperFire(_) => {
                 return Err(LabError::Invalid(
                     "target electrolysis container must be an electrolysis cell".into(),
@@ -1064,6 +1091,7 @@ impl Lab {
             | ElectroCellSlot::Photo(_)
             | ElectroCellSlot::DryCell(_)
             | ElectroCellSlot::NickelIron(_)
+            | ElectroCellSlot::Emulsion(_)
             | ElectroCellSlot::CopperFire(_) => {
                 return Err(LabError::Invalid(
                     "target electrolysis container must be an electrolysis cell".into(),
@@ -1217,6 +1245,11 @@ impl Lab {
                     "a coated sheet has no electrodes to weigh; use WeighPhotoSheet".into(),
                 ));
             }
+            ElectroCellSlot::Emulsion(_) => {
+                return Err(LabError::Invalid(
+                    "an emulsion has no electrodes to weigh".into(),
+                ));
+            }
         };
         let mass_kg = lot.mass_kg(elements).map_err(core)?;
         let duration_s = params().map_err(core)?.timing.weigh_electrode_s;
@@ -1359,6 +1392,11 @@ impl Lab {
                     "a coated sheet is not taken apart as a cell".into(),
                 ));
             }
+            ElectroCellSlot::Emulsion(_) => {
+                return Err(LabError::Invalid(
+                    "an emulsion is not taken apart as a cell".into(),
+                ));
+            }
             ElectroCellSlot::Accumulator(c) => {
                 // Positive plate to the anode container, negative to the cathode container,
                 // the acid to the anolyte container.
@@ -1467,6 +1505,9 @@ impl Lab {
                 ElectroCellSlot::NickelIron(c) => ElectroObservation::NickelIron(
                     chemifacta_core::electro::nickel_iron::view::view_cell(c),
                 ),
+                ElectroCellSlot::Emulsion(c) => ElectroObservation::Emulsion(
+                    chemifacta_core::photo::view::view_emulsion(c).map_err(core)?,
+                ),
             }
         } else if let Some(lot) = b.lots.get(target) {
             // ADV1f: asked first, and only on the dry-cell bench, so the looks of the older
@@ -1481,7 +1522,13 @@ impl Lab {
             } else {
                 None
             };
-            if let Some(seen) = dry {
+            let plate_work = self
+                .dry_plate_mode
+                .then(|| chemifacta_core::photo::view::view_dry_lot(lot))
+                .flatten();
+            if let Some(seen) = plate_work {
+                ElectroObservation::DryPlateLot(seen)
+            } else if let Some(seen) = dry {
                 ElectroObservation::DryCellLot(seen)
             } else if let Some(seen) = nickel {
                 ElectroObservation::NickelLot(seen)

@@ -2,6 +2,7 @@ mod adv1b_lead_acid;
 mod adv1c_photo;
 mod adv1d_silicon;
 mod adv1f2_nickel;
+mod adv1f3_dry_plate;
 mod adv1f_leclanche;
 mod ammonia_recovery;
 mod elec4b_aluminium;

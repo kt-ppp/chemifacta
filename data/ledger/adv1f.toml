@@ -847,3 +847,398 @@ notes = "298.15 K, standard state m = 1. Read from the page image."
 [properties.validity]
 temperature_k = { min = 298.15, max = 298.15 }
 pressure_pa = { min = 100000.0, max = 100000.0 }
+
+# --- ADV1f-3 (2026-12-07): bromine from bittern, potassium bromide and the gelatin dry plate ---
+
+[[records]]
+id = "substance.bromargyrite"
+name = "bromargyrite"
+aliases = ["silver bromide"]
+kind = "crystal"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+formula = "AgBr"
+phase = "s"
+description = "Silver bromide AgBr(s): the light-sensitive salt of the dry plate (ADV1f-3)."
+components = []
+
+[[records]]
+id = "substance.potassium_bromide"
+name = "potassium bromide"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+formula = "KBr"
+phase = "s"
+description = "Potassium bromide KBr(s) (ADV1f-3)."
+components = []
+
+[[records]]
+id = "substance.ferrous_oxalate"
+name = "ferrous oxalate"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+formula = "FeC2O4"
+phase = "s"
+description = "Ferrous oxalate FeC2O4(s), the yellow precipitate of a developer with too little oxalate (ADV1f-3; water of crystallisation left out)."
+components = []
+
+[[records]]
+id = "substance.siderite_precipitate"
+name = "precipitated iron(II) carbonate"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+formula = "FeCO3"
+phase = "s"
+description = "Iron(II) carbonate FeCO3(s) precipitated from ferrous bromide by potash (ADV1f-3)."
+components = []
+
+[[records]]
+id = "aqueous.br_minus"
+name = "bromide ion"
+aliases = []
+kind = "ion"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+formula = "Br-"
+phase = "aq"
+description = "Bromide ion Br-(aq) (ADV1f-3)."
+components = []
+
+[[records]]
+id = "aqueous.br2"
+name = "dissolved bromine"
+aliases = []
+kind = "molecule"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+formula = "Br2"
+phase = "aq"
+description = "Bromine Br2 dissolved in water, which colours spent bittern (ADV1f-3)."
+components = []
+
+[[records]]
+id = "aqueous.oxalate_2minus"
+name = "oxalate ion"
+aliases = []
+kind = "ion"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+formula = "C2O4^2-"
+phase = "aq"
+description = "Oxalate ion C2O4(2-) (ADV1f-3)."
+components = []
+
+[[records]]
+id = "aqueous.fe_oxalate_2_2minus"
+name = "bis(oxalato)ferrate(II) ion"
+aliases = []
+kind = "ion"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+formula = "Fe(C2O4)2^2-"
+phase = "aq"
+description = "Ferrous oxalate dissolved in potassium oxalate: the developer of Carey Lea and Willis, 1877 (ADV1f-3)."
+components = []
+
+[[records]]
+id = "aqueous.fe_oxalate_3_3minus"
+name = "tris(oxalato)ferrate(III) ion"
+aliases = []
+kind = "ion"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+formula = "Fe(C2O4)3^3-"
+phase = "aq"
+description = "The ferric oxalate left in a used ferrous oxalate developer (ADV1f-3)."
+components = []
+
+[[records]]
+id = "material.bittern"
+name = "bittern"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "Mother liquor of a salt works: magnesium chloride and sulphate with sodium and potassium chloride; its trace of bromide is entered when it is used (ADV1f-3)."
+components = ["species.legacy_008", "species.legacy_011", "species.legacy_001"]
+
+[[records]]
+id = "material.spent_bittern"
+name = "spent bittern"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "Bittern after chlorine and steam have taken bromine out (ADV1f-3)."
+components = ["species.legacy_008", "species.legacy_011", "species.legacy_001"]
+
+[[records]]
+id = "material.ferrous_bromide_liquor"
+name = "ferrous bromide liquor"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "What the moist iron borings hold after taking up bromine (and any excess chlorine) (ADV1f-3)."
+components = ["aqueous.fe_2plus", "aqueous.br_minus", "species.legacy_001"]
+
+[[records]]
+id = "material.potassium_bromide_salt"
+name = "potassium bromide salt"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "The dried potassium bromide made from the iron liquor, with any potassium chloride in it (ADV1f-3)."
+components = ["substance.potassium_bromide"]
+
+[[records]]
+id = "material.iron_carbonate_residue"
+name = "iron carbonate residue"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "The iron carbonate filtered off from the potassium bromide, with the iron left over (ADV1f-3)."
+components = ["substance.siderite_precipitate", "substance.iron"]
+
+[[records]]
+id = "material.potash_solution"
+name = "potash solution"
+aliases = ["potassium carbonate solution"]
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "Potassium carbonate in water, of the bench's supply (ADV1f-3)."
+components = ["species.legacy_006", "species.legacy_013", "species.legacy_001"]
+
+[[records]]
+id = "material.chlorine_gas"
+name = "chlorine"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "Chlorine of the bench's supply (ADV1f-3)."
+components = ["substance.chlorine"]
+
+[[records]]
+id = "material.photographic_gelatin"
+name = "photographic gelatin"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "A merchant's gelatin; its elemental composition is not modelled, only its mass (ADV1f-3)."
+components = []
+
+[[properties]]
+id = "usgs.bromide_ion.formation_enthalpy"
+record = "aqueous.br_minus"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.5 (PDF p.11); Br- (aqueous ion), std. state m = 1; column enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+uncertainty = 200.0
+legacy = false
+model = "scalar"
+values = [-121400.0]
+notes = "298.15 K. Read from the page image."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.bromide_ion.gibbs_formation_energy"
+record = "aqueous.br_minus"
+quantity = "gibbs_formation_energy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.5 (PDF p.11); Br- (aqueous ion), std. state m = 1; column free energy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+uncertainty = 200.0
+legacy = false
+model = "scalar"
+values = [-103800.0]
+notes = "298.15 K. Read from the page image."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.bromide_ion.entropy"
+record = "aqueous.br_minus"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.5 (PDF p.11); Br- (aqueous ion), std. state m = 1; column entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+uncertainty = 0.2
+legacy = false
+model = "scalar"
+values = [82.55]
+notes = "298.15 K. Read from the page image."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.bromargyrite.formation_enthalpy"
+record = "substance.bromargyrite"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.23 (PDF p.29); BROMARGYRITE AgBr; column enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+uncertainty = 200.0
+legacy = false
+model = "scalar"
+values = [-100400.0]
+notes = "298.15 K. Read from the page image."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.bromargyrite.gibbs_formation_energy"
+record = "substance.bromargyrite"
+quantity = "gibbs_formation_energy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.23 (PDF p.29); BROMARGYRITE AgBr; column free energy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+uncertainty = 200.0
+legacy = false
+model = "scalar"
+values = [-97000.0]
+notes = "298.15 K. Read from the page image."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.bromargyrite.entropy"
+record = "substance.bromargyrite"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.23 (PDF p.29); BROMARGYRITE AgBr; column entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+uncertainty = 0.4
+legacy = false
+model = "scalar"
+values = [107.1]
+notes = "298.15 K. Read from the page image."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.potassium_bromide.formation_enthalpy"
+record = "substance.potassium_bromide"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.23 (PDF p.29); POTASSIUM BROMIDE KBr; column enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+uncertainty = 200.0
+legacy = false
+model = "scalar"
+values = [-393800.0]
+notes = "298.15 K. Read from the page image."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.potassium_bromide.gibbs_formation_energy"
+record = "substance.potassium_bromide"
+quantity = "gibbs_formation_energy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.23 (PDF p.29); POTASSIUM BROMIDE KBr; column free energy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+uncertainty = 200.0
+legacy = false
+model = "scalar"
+values = [-380400.0]
+notes = "298.15 K. Read from the page image."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.potassium_bromide.entropy"
+record = "substance.potassium_bromide"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.23 (PDF p.29); POTASSIUM BROMIDE KBr; column entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+uncertainty = 0.2
+legacy = false
+model = "scalar"
+values = [95.9]
+notes = "298.15 K. Read from the page image."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }

@@ -4,6 +4,7 @@ mod adv1c_photo;
 mod adv1d_silicon;
 mod adv1e_works;
 mod adv1f2_nickel;
+mod adv1f3_dry_plate;
 mod adv1f_leclanche;
 mod alkali;
 mod ammonia_recovery;

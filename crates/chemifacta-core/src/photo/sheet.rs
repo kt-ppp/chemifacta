@@ -11,6 +11,7 @@ use super::{
         LightSource, arrhenius, density, developable_fraction, development_thermo,
         equilibrate_silver, liquid_volume_l,
     },
+    emulsion::PlateLayer,
     params::{Params, params},
     species::{Inv, Sp},
 };
@@ -44,6 +45,10 @@ pub struct PhotoSheet {
     /// Mean diameter of the silver chloride grains made when the layer was coated, um.
     pub grain_diameter_um: f64,
     pub zones: Vec<Zone>,
+    /// ADV1f-3: the gelatin layer of a dry plate. Omitted when absent, so the sheets of ADV1c
+    /// keep their bytes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub layer: Option<PlateLayer>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -76,7 +81,7 @@ pub struct ImmerseReport {
     pub carried_kg: f64,
 }
 
-fn check_bath(inv: &Inv, elements: &ElementTable, p: &Params) -> Result<f64, Error> {
+pub(super) fn check_bath(inv: &Inv, elements: &ElementTable, p: &Params) -> Result<f64, Error> {
     let liquid = inv.liquid_mass_kg(elements)?;
     if !(liquid.is_finite()
         && (p.validity.minimum_bath_kg..=p.validity.maximum_bath_kg).contains(&liquid))
@@ -108,6 +113,7 @@ impl PhotoSheet {
                 exposure_ls: 0.0,
                 agcl_initial_mol: 0.0,
             }],
+            layer: None,
         }
     }
 
@@ -145,7 +151,8 @@ impl PhotoSheet {
 
     /// Mass of the sheet: the substrate and what is in the layer, kg.
     pub fn mass_kg(&self, elements: &ElementTable, p: &Params) -> Result<f64, Error> {
-        Ok(self.substrate_mass_kg(p) + self.total().mass_kg(elements)?)
+        let gelatin = self.layer.as_ref().map_or(0.0, |l| l.gelatin_kg);
+        Ok(self.substrate_mass_kg(p) + self.total().mass_kg(elements)? + gelatin)
     }
 
     pub fn silver_mol(&self, zone: usize) -> f64 {
@@ -180,6 +187,7 @@ impl PhotoSheet {
             area_m2: p.sheet.area_m2,
             grain_diameter_um: p.coating.grain_diameter_um,
             zones: Vec::new(),
+            layer: None,
         };
         let silver_kg = silver.liquid_mass_kg(elements)?;
         let mut total = salt.clone();
@@ -251,6 +259,12 @@ impl PhotoSheet {
                 e0
             };
             z.exposure_ls += e;
+            // A dry plate only takes the latent image (its printing-out is left out
+            // [simplification]).
+            if self.layer.is_some() {
+                report.exposure_ls.push(e);
+                continue;
+            }
             let agcl = z.inv.get(Sp::AgCl);
             let dn = agcl * (1.0 - (-e / p.photolysis.printing_out_exposure_ls).exp());
             z.inv.add(Sp::AgCl, -dn);
@@ -273,6 +287,9 @@ impl PhotoSheet {
         t_k: f64,
         elements: &ElementTable,
     ) -> Result<ImmerseReport, Error> {
+        if self.layer.is_some() {
+            return self.immerse_plate(bath, seconds, t_k, elements);
+        }
         let p = params()?;
         let v = &p.validity;
         if !(seconds.is_finite() && seconds > 0.0 && seconds <= v.maximum_immersion_s) {
@@ -283,6 +300,11 @@ impl PhotoSheet {
         }
         if bath.0.keys().any(|s| matches!(s, Sp::Hno3 | Sp::Iron)) {
             return Err(Error::Input("not a photographic bath"));
+        }
+        if bath.get(Sp::BrMinus) > 0.0 {
+            return Err(Error::Input(
+                "a bromide bath is outside the model of the chloride layer",
+            ));
         }
         check_bath(bath, elements, p)?;
         // The layer's liquid mixes into the bath.

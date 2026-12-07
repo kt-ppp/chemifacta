@@ -1,0 +1,126 @@
+# ADV1f-3: bromine from bittern (Britannica 11th ed., "Bromine"), potassium bromide, and the gelatin dry plate
+# (Britannica 11th ed., "Photography": Maddox 1871, Bennett 1878; ferrous oxalate developer, Carey Lea and Willis 1877).
+# Everything below is provisional unless a comment names a source. No speed is fitted to a historical value
+# (docs/process/ADV1f.md, section 9). The latent image, the light, the optics, the complexes of silver and the rate of
+# fixing are those of data/photo/photo.toml, which this file does not change.
+schema_version = 1
+classification = "provisional"
+
+[bromide]
+# Q3: bromide in a bittern = its chloride mass times this ratio (seawater, Millero et al. 2008) [provisional for a
+# salt lake]. It is entered when the bittern is used, as magnesium bromide from outside the ledger of salts.
+bromine_per_chlorine_mass = 0.0035
+
+[stripping]
+# Share of the freed bromine the steam carries out of the tower: 1 - exp(-(kg steam / kg bittern) / scale) [provisional].
+# Excess chlorine is more volatile and all goes over [simplification].
+steam_scale_kg_per_kg = 0.10
+maximum_steam_kg_per_kg = 1.0
+minimum_bittern_kg = 0.5
+maximum_bittern_kg = 50.0
+# Chlorine beyond this many times the amount the bromide needs is refused.
+maximum_chlorine_ratio = 3.0
+
+[emulsion]
+# Silver bromide in warm gelatin. The bromide must be in excess of the silver (Britannica: "requisite").
+minimum_k = 303.15
+maximum_k = 373.15
+minimum_gelatin_fraction = 0.005
+maximum_gelatin_fraction = 0.15
+minimum_batch_kg = 0.005
+maximum_batch_kg = 1.0
+maximum_silver_mol_per_kg = 0.8
+maximum_bromide_ratio = 3.0
+# Grain diameter when just precipitated, and how it varies with the silver in the batch [provisional].
+fresh_grain_um = 0.2
+reference_silver_mol_per_kg = 0.2
+grain_silver_exponent = 0.3
+
+[ripening]
+# Time is counted as the time at the reference temperature that would do the same (Arrhenius).
+# CALIBRATED on the order of the times of three recipes in Britannica (a low temperature for up to seven days; 66 C for a
+# few hours; boiling for half an hour to an hour). Not fitted to any speed.
+reference_k = 373.15
+activation_j_per_mol = 75000.0
+maximum_duration_s = 604800.0
+# Ostwald ripening: d^3 grows linearly [provisional].
+grain_growth_um3_per_s = 2.5e-4
+# Ripening sensitisation by the gelatin: the effective exposure is multiplied by
+# 1 + (maximum - 1) (1 - exp(-time/time_constant)) [provisional].
+sensitisation_maximum = 10.0
+sensitisation_time_s = 1500.0
+# Share of the grains that develop without light: fog0 exp(time / fog_time), at most 1 [provisional].
+fog_share = 0.002
+fog_time_s = 1500.0
+
+[washing]
+# The set jelly in threads in running or often changed cold water (Britannica: two or three hours). The share of the
+# soluble salts that leaves is (1 - exp(-wash water / water in the jelly)) (1 - exp(-t/tau)) [provisional].
+time_constant_s = 1800.0
+maximum_duration_s = 86400.0
+
+[plate]
+# Emulsion poured on a plate of the photographic bench's size, kg per m2 [provisional].
+minimum_emulsion_kg_per_m2 = 0.1
+maximum_emulsion_kg_per_m2 = 1.0
+dry_s = 43200.0
+# Soluble bromide left in the layer lowers the speed: exposure divided by 1 + (mol per kg gelatin)/this [provisional].
+desensitising_bromide_mol_per_kg_gelatin = 0.5
+# Soluble salts left in the layer above this crystallise on drying (seen only), mol of ions per kg gelatin [provisional].
+crystal_salts_mol_per_kg_gelatin = 0.3
+# Liquid the wet layer holds when lifted from a bath, kg per m2 [provisional].
+liquid_kg_per_m2 = 0.15
+
+[development]
+# AgBr + Fe(C2O4)2^2- + C2O4^2- -> Ag + Br- + Fe(C2O4)3^3-. Stoichiometry exact; rates provisional; no equilibrium and no
+# heat (no public-domain value for the iron oxalate complexes) [simplification].
+# A developable grain is reduced with first-order rate k [Fe(II) complex] / (1 + [Br-]/restraint).
+rate_l_per_mol_s = 0.06
+activation_j_per_mol = 50000.0
+# Grains without a latent image are reduced this much more slowly (development fog), and bromide holds that back more.
+unexposed_rate_factor = 0.001
+bromide_restraint_molar = 0.10
+fog_bromide_restraint_molar = 0.02
+# Gelatin softens and melts in warmer baths [provisional].
+minimum_k = 278.15
+maximum_k = 298.15
+maximum_immersion_s = 14400.0
+
+[molar_volume]
+# USGS Bulletin 2131, printed p.23 (bromargyrite), read from the page image.
+agbr_m3_per_mol = 28.99e-6
+
+[view]
+# Colour of a thin layer of emulsion by transmitted light, by grain diameter: orange when fresh, green when ripened
+# (Britannica) ; the sizes where it changes are provisional.
+violet_above_um = 0.35
+green_above_um = 0.6
+
+[bench]
+# Bittern, mol per kg of water [provisional composition of a salt works' mother liquor].
+bittern_kg = 20.0
+bittern_mgcl2 = 2.5
+bittern_mgso4 = 0.5
+bittern_nacl = 0.5
+bittern_kcl = 0.2
+chlorine_kg = 0.1
+potash_solution_kg = 0.5
+potash_mol_per_kg = 3.0
+oxalate_solution_kg = 1.0
+oxalate_mol_per_kg = 1.2
+gelatin_kg = 0.2
+
+[assay]
+minimum_sample_kg = 0.0001
+maximum_sample_kg = 0.005
+fraction_resolution = 0.001
+fraction_half_width = 0.003
+
+[timing]
+strip_s = 7200.0
+salt_s = 14400.0
+assay_s = 3600.0
+emulsify_s = 3600.0
+ripen_overhead_s = 600.0
+wash_overhead_s = 3600.0
+coat_overhead_s = 900.0

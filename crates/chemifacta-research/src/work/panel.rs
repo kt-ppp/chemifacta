@@ -662,6 +662,14 @@ fn photo_method(ops: &[&Operation]) -> Option<String> {
             Some(saved::SILVER_MIRROR.to_owned())
         }
         Operation::RecoverSilverWithIron { .. } => Some(saved::SILVER_RECOVERY.to_owned()),
+        // ADV1f-3 (the dry-plate bench shares the photographic panel).
+        Operation::StripBromine { .. } => Some(saved::BROMINE_STRIP.to_owned()),
+        Operation::MakePotassiumBromide { .. } => Some(saved::POTASSIUM_BROMIDE.to_owned()),
+        Operation::AssayBromideSalt { .. } => Some(saved::BROMIDE_ASSAY.to_owned()),
+        Operation::MakeEmulsion { .. } => Some(saved::EMULSION_MAKE.to_owned()),
+        Operation::RipenEmulsion { .. } => Some(saved::EMULSION_RIPEN.to_owned()),
+        Operation::WashEmulsion { .. } => Some(saved::EMULSION_WASH.to_owned()),
+        Operation::CoatDryPlate { .. } => Some(saved::DRY_PLATE_COAT.to_owned()),
         _ => None,
     })
 }

@@ -17,6 +17,7 @@ pub mod copper_fire;
 pub mod copper_panel;
 pub mod copper_refining;
 pub mod copper_wet;
+pub mod dry_plate;
 pub mod dyeing;
 pub mod electro;
 pub mod fermentation;
@@ -158,6 +159,8 @@ pub struct Lab {
     nuclear_mode: bool,
     /// ADV1c photographic bench (on the electrochemistry bench).
     photo_mode: bool,
+    /// ADV1f-3 bromine and dry-plate bench (on the photographic bench).
+    dry_plate_mode: bool,
     silicon_mode: bool,
     /// MET2a wet copper tank and its analyses (on the electrochemistry bench).
     copper_wet_mode: bool,
@@ -270,6 +273,7 @@ impl Lab {
             bayer_mode: false,
             nuclear_mode: false,
             photo_mode: false,
+            dry_plate_mode: false,
             silicon_mode: false,
             copper_wet_mode: false,
             copper_fire_mode: false,
@@ -692,6 +696,14 @@ impl Lab {
             .any(|x| x == silicon::MODEL_TAG)
         {
             Self::new_silicon(record.initial.clone(), record.seed)?
+        } else if record
+            .manifest
+            .models
+            .iter()
+            .any(|x| x == dry_plate::MODEL_TAG)
+        {
+            // Asked before the photographic tag, which this bench carries too.
+            Self::new_dry_plate(record.initial.clone(), record.seed)?
         } else if record.manifest.models.iter().any(|x| x == photo::MODEL_TAG) {
             Self::new_photo(record.initial.clone(), record.seed)?
         } else if record
@@ -921,6 +933,14 @@ impl Lab {
             .any(|x| x == silicon::MODEL_TAG)
         {
             Self::new_silicon(record.initial.clone(), record.seed)?
+        } else if record
+            .manifest
+            .models
+            .iter()
+            .any(|x| x == dry_plate::MODEL_TAG)
+        {
+            // Asked before the photographic tag, which this bench carries too.
+            Self::new_dry_plate(record.initial.clone(), record.seed)?
         } else if record.manifest.models.iter().any(|x| x == photo::MODEL_TAG) {
             Self::new_photo(record.initial.clone(), record.seed)?
         } else if record
@@ -2380,6 +2400,73 @@ impl Lab {
                 self.read_photo_density_op(b, sheet, *zone, r, rng)?
             }
             Operation::WeighPhotoSheet { sheet } => self.weigh_photo_sheet_op(b, sheet, r, rng)?,
+            Operation::StripBromine {
+                bittern,
+                bittern_kg,
+                chlorine,
+                chlorine_kg,
+                water,
+                steam_kg,
+                iron,
+                iron_kg,
+                into,
+            } => self.strip_bromine_op(
+                b,
+                (bittern, *bittern_kg),
+                (chlorine, *chlorine_kg),
+                (water, *steam_kg),
+                (iron, *iron_kg),
+                into,
+                r,
+                rng,
+            )?,
+            Operation::MakePotassiumBromide {
+                liquor,
+                potash,
+                into,
+            } => self.make_potassium_bromide_op(b, liquor, potash, into, r, rng)?,
+            Operation::AssayBromideSalt { lot, sample_kg } => {
+                self.assay_bromide_salt_op(b, lot, *sample_kg, r, rng)?
+            }
+            Operation::MakeEmulsion {
+                gelatin,
+                gelatin_kg,
+                bromide,
+                bromide_kg,
+                silver,
+                silver_kg,
+                water,
+                water_kg,
+                temperature_k,
+                into,
+            } => self.make_emulsion_op(
+                b,
+                (gelatin, *gelatin_kg),
+                (bromide, *bromide_kg),
+                (silver, *silver_kg),
+                (water, *water_kg),
+                *temperature_k,
+                into,
+                r,
+                rng,
+            )?,
+            Operation::RipenEmulsion {
+                emulsion,
+                temperature_k,
+                duration_s,
+            } => self.ripen_emulsion_op(b, emulsion, *temperature_k, *duration_s, r, rng)?,
+            Operation::WashEmulsion {
+                emulsion,
+                water,
+                water_kg,
+                duration_s,
+                into,
+            } => self.wash_emulsion_op(b, emulsion, (water, *water_kg), *duration_s, into, r)?,
+            Operation::CoatDryPlate {
+                plate,
+                emulsion,
+                emulsion_kg,
+            } => self.coat_dry_plate_op(b, plate, (emulsion, *emulsion_kg), r, rng)?,
             Operation::RunElectricFurnace {
                 quartz,
                 quartz_kg,

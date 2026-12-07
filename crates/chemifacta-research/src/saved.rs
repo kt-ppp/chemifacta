@@ -259,6 +259,15 @@ pub const PHOTO_FIX: &str = "定着";
 pub const PHOTO_DENSITY: &str = "濃度の読み";
 pub const SILVER_MIRROR: &str = "銀鏡";
 pub const SILVER_RECOVERY: &str = "銀の回収";
+/// ADV1f-3: the methods of the dry-plate bench's records. TODO(ADV1f-screens): placeholders; the
+/// stored originals are written with the screens' text.
+pub const BROMINE_STRIP: &str = "TODO(ADV1f-screens) bromine from bittern";
+pub const POTASSIUM_BROMIDE: &str = "TODO(ADV1f-screens) potassium bromide";
+pub const BROMIDE_ASSAY: &str = "TODO(ADV1f-screens) bromide analysis";
+pub const EMULSION_MAKE: &str = "TODO(ADV1f-screens) silver bromide emulsion";
+pub const EMULSION_RIPEN: &str = "TODO(ADV1f-screens) emulsion ripening";
+pub const EMULSION_WASH: &str = "TODO(ADV1f-screens) emulsion washing";
+pub const DRY_PLATE_COAT: &str = "TODO(ADV1f-screens) dry plate pouring";
 
 /// ADV1d: the methods of the silicon bench's records (shown through saved_text.gd).
 pub const SILICON_FURNACE: &str = "電気炉でのケイ素の還元";

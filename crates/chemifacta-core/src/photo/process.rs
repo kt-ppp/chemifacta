@@ -48,8 +48,50 @@ pub fn settle(inv: &mut Inv, elements: &ElementTable, p: &Params) -> Result<(), 
     if inv.get(Sp::Nh3) + inv.get(Sp::Nh4) + inv.get(Sp::AgNh3Two) > 0.0 {
         speciate_ammonia(inv, elements, p)?;
     }
+    settle_bromide_and_oxalate(inv)?;
     let v = liquid_volume_l(inv, elements, p)?;
     equilibrate_silver(inv, v, p)
+}
+
+/// ADV1f-3: potassium bromide and chloride dissolve in water, silver bromide settles out, and
+/// ferrous salt dissolves in potassium oxalate as the developer — with too little oxalate the
+/// yellow ferrous oxalate falls [simplification: by the amounts, no solubility equilibrium].
+/// Does nothing to a liquid without these, so the baths of ADV1c settle as before.
+fn settle_bromide_and_oxalate(inv: &mut Inv) -> Result<(), Error> {
+    if inv.get(Sp::Water) > 0.0 {
+        for (salt, anion) in [(Sp::KBr, Sp::BrMinus), (Sp::KCl, Sp::ClMinus)] {
+            let n = inv.get(salt);
+            if n > 0.0 {
+                inv.set(salt, 0.0);
+                inv.add(Sp::KPlus, n);
+                inv.add(anion, n);
+            }
+        }
+    }
+    let x = inv.get(Sp::AgPlus).min(inv.get(Sp::BrMinus));
+    if x > 0.0 {
+        inv.add(Sp::AgPlus, -x);
+        inv.add(Sp::BrMinus, -x);
+        inv.add(Sp::AgBr, x);
+    }
+    if inv.get(Sp::Oxalate) + inv.get(Sp::FeOx2) + inv.get(Sp::FeC2O4) <= 0.0 {
+        return Ok(());
+    }
+    if inv.get(Sp::AgPlus) > 0.0 {
+        return Err(Error::Input("silver with oxalate is outside the model"));
+    }
+    let iron = inv.get(Sp::Fe2) + inv.get(Sp::FeOx2) + inv.get(Sp::FeC2O4);
+    if iron <= 0.0 {
+        return Ok(());
+    }
+    let oxalate = inv.get(Sp::Oxalate) + 2.0 * inv.get(Sp::FeOx2) + inv.get(Sp::FeC2O4);
+    let complex = (oxalate - iron).clamp(0.0, iron);
+    let solid = (iron - complex).min(oxalate - 2.0 * complex).max(0.0);
+    inv.set(Sp::FeOx2, complex);
+    inv.set(Sp::FeC2O4, solid);
+    inv.set(Sp::Fe2, iron - complex - solid);
+    inv.set(Sp::Oxalate, oxalate - 2.0 * complex - solid);
+    Ok(())
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

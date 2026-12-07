@@ -2126,6 +2126,64 @@ pub enum Operation {
         duration_s: f64,
         temperature_k: f64,
     },
+    /// ADV1f-3: chlorine and steam against hot bittern in the tower, the vapour taken up on moist
+    /// iron; the spent bittern goes to `{into}-spent`, the iron liquor to `{into}-liquor`.
+    StripBromine {
+        bittern: String,
+        bittern_kg: f64,
+        chlorine: String,
+        chlorine_kg: f64,
+        water: String,
+        steam_kg: f64,
+        iron: String,
+        iron_kg: f64,
+        into: String,
+    },
+    /// ADV1f-3: throw the iron down from the liquor with potash and boil the filtrate dry; the
+    /// salt goes to `{into}-salt`, the iron carbonate to `{into}-residue`.
+    MakePotassiumBromide {
+        liquor: String,
+        potash: String,
+        into: String,
+    },
+    /// ADV1f-3: bromine and chlorine of a sample of the bromide salt.
+    AssayBromideSalt {
+        lot: String,
+        sample_kg: f64,
+    },
+    /// ADV1f-3: silver bromide in warm gelatin.
+    MakeEmulsion {
+        gelatin: String,
+        gelatin_kg: f64,
+        bromide: String,
+        bromide_kg: f64,
+        silver: String,
+        silver_kg: f64,
+        water: String,
+        water_kg: f64,
+        temperature_k: f64,
+        into: String,
+    },
+    /// ADV1f-3: keep an emulsion warm (it ripens).
+    RipenEmulsion {
+        emulsion: String,
+        temperature_k: f64,
+        duration_s: f64,
+    },
+    /// ADV1f-3: wash the set emulsion in cold water; the washings go to `into`.
+    WashEmulsion {
+        emulsion: String,
+        water: String,
+        water_kg: f64,
+        duration_s: f64,
+        into: String,
+    },
+    /// ADV1f-3: pour emulsion on a glass plate and dry it.
+    CoatDryPlate {
+        plate: String,
+        emulsion: String,
+        emulsion_kg: f64,
+    },
     /// ADV1d: run the electric furnace on a lot of quartz (or sand) and a lot of coke (or charcoal); the products go to
     /// `{into}-metal`, `{into}-carbide`, `{into}-residue` and `{into}-fume` (those that are not empty).
     RunElectricFurnace {
