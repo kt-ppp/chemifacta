@@ -433,6 +433,9 @@ pub fn operation_facts(op: &P) -> OperationFacts {
         | P::AssaySmelterBath { lot, .. }
         | P::AssayBayerSolid { lot, .. }
         | P::AssayBayerLiquor { lot, .. }
+        | P::AssayAnodeCarbon { lot, .. }
+        | P::AssayFluorideSolid { lot, .. }
+        | P::AssayHydrofluoricAcid { lot, .. }
         | P::AssayWetCopperLiquor { lot, .. }
         | P::AssayWetCopperSolid { lot, .. }
         | P::AssayCopperSample { lot, .. } => f(PORTION).samples([lot]),
@@ -763,6 +766,48 @@ pub fn operation_facts(op: &P) -> OperationFacts {
             .reagents(seed.iter().map(|(id, _)| id))
             .products([liquor_into, hydrate_into]),
         P::CalcineHydrate { lot, into, .. } => f(Making).samples([lot]).products([into]),
+        // --- anodes and fluorides ---------------------------------------------
+        P::CalcineCoke { lot, into, .. } => f(Making).samples([lot]).products([into]),
+        P::MixAnodePaste {
+            filler,
+            pitch,
+            into,
+            ..
+        } => f(Making).samples([filler, pitch]).products([into]),
+        P::BakeAnode { lot, into, .. } => f(Making).samples([lot]).products([into]).emptied([lot]),
+        P::MakeHydrofluoricAcid {
+            spar,
+            acid,
+            water,
+            acid_into,
+            residue_into,
+            ..
+        } => f(Making)
+            .samples([spar])
+            .reagents([acid, water])
+            .products([acid_into, residue_into]),
+        P::PrecipitateCryolite {
+            acid,
+            alumina,
+            soda,
+            cryolite_into,
+            liquor_into,
+            ..
+        } => f(Making)
+            .samples([acid, alumina])
+            .reagents([soda])
+            .products([cryolite_into, liquor_into]),
+        P::FluorinateAlumina {
+            spar,
+            acid,
+            alumina,
+            solid_into,
+            residue_into,
+            ..
+        } => f(Making)
+            .samples([spar, alumina])
+            .reagents([acid])
+            .products([solid_into, residue_into]),
         // --- the radiation bench ----------------------------------------------
         P::InstallNuclearDetector { .. } | P::WaitNuclear { .. } => f(Setup),
         P::ReceiveNuclearSample { into, .. } => f(Moving).products([into]),

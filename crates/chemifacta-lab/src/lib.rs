@@ -33,6 +33,7 @@ pub mod lime;
 pub mod nickel;
 pub mod pharma;
 pub mod photo;
+pub mod potmaterials;
 pub mod silicon;
 pub mod silver;
 pub use brine_adapter::*;
@@ -156,6 +157,8 @@ pub struct Lab {
     aluminium_mode: bool,
     /// ELEC4d Bayer process (on the electrochemistry bench).
     bayer_mode: bool,
+    /// ELEC4e anodes and fluorides of the aluminium cell.
+    potmaterials_mode: bool,
     /// NUC1b.1 radiation bench (decay, detectors, counting).
     nuclear_mode: bool,
     /// ADV1c photographic bench (on the electrochemistry bench).
@@ -274,6 +277,7 @@ impl Lab {
             nickel_mode: false,
             aluminium_mode: false,
             bayer_mode: false,
+            potmaterials_mode: false,
             nuclear_mode: false,
             photo_mode: false,
             dry_plate_mode: false,
@@ -690,6 +694,13 @@ impl Lab {
             .manifest
             .models
             .iter()
+            .any(|x| x == potmaterials::MODEL_TAG)
+        {
+            Self::new_potmaterials(record.initial.clone(), record.seed)?
+        } else if record
+            .manifest
+            .models
+            .iter()
             .any(|x| x == nuclear::MODEL_TAG)
         {
             Self::new_nuclear(record.initial.clone(), record.seed)?
@@ -930,6 +941,13 @@ impl Lab {
             Self::new_aluminium(record.initial.clone(), record.seed)?
         } else if record.manifest.models.iter().any(|x| x == bayer::MODEL_TAG) {
             Self::new_bayer(record.initial.clone(), record.seed)?
+        } else if record
+            .manifest
+            .models
+            .iter()
+            .any(|x| x == potmaterials::MODEL_TAG)
+        {
+            Self::new_potmaterials(record.initial.clone(), record.seed)?
         } else if record
             .manifest
             .models
@@ -3068,6 +3086,104 @@ impl Lab {
             }
             Operation::AssayBayerLiquor { lot, sample_kg } => {
                 self.assay_bayer_liquor_op(b, lot, *sample_kg, r, rng)?
+            }
+            Operation::CalcineCoke {
+                lot,
+                lot_kg,
+                temperature_k,
+                duration_s,
+                into,
+            } => {
+                self.calcine_coke_op(b, (lot, *lot_kg), *temperature_k, *duration_s, into, r, rng)?
+            }
+            Operation::MixAnodePaste {
+                filler,
+                filler_kg,
+                pitch,
+                pitch_kg,
+                into,
+            } => {
+                self.mix_anode_paste_op(b, (filler, *filler_kg), (pitch, *pitch_kg), into, r, rng)?
+            }
+            Operation::BakeAnode {
+                lot,
+                temperature_k,
+                duration_s,
+                into,
+            } => self.bake_anode_op(b, lot, *temperature_k, *duration_s, into, r, rng)?,
+            Operation::AssayAnodeCarbon { lot, sample_kg } => {
+                self.assay_anode_carbon_op(b, lot, *sample_kg, r, rng)?
+            }
+            Operation::MakeHydrofluoricAcid {
+                spar,
+                spar_kg,
+                acid,
+                acid_kg,
+                water,
+                water_kg,
+                temperature_k,
+                duration_s,
+                acid_into,
+                residue_into,
+            } => self.make_hydrofluoric_acid_op(
+                b,
+                (spar, *spar_kg),
+                (acid, *acid_kg),
+                (water, *water_kg),
+                *temperature_k,
+                *duration_s,
+                acid_into,
+                residue_into,
+                r,
+                rng,
+            )?,
+            Operation::PrecipitateCryolite {
+                acid,
+                acid_kg,
+                alumina,
+                alumina_kg,
+                soda,
+                soda_kg,
+                cryolite_into,
+                liquor_into,
+            } => self.precipitate_cryolite_op(
+                b,
+                (acid, *acid_kg),
+                (alumina, *alumina_kg),
+                (soda, *soda_kg),
+                cryolite_into,
+                liquor_into,
+                r,
+                rng,
+            )?,
+            Operation::FluorinateAlumina {
+                spar,
+                spar_kg,
+                acid,
+                acid_kg,
+                alumina,
+                alumina_kg,
+                temperature_k,
+                duration_s,
+                solid_into,
+                residue_into,
+            } => self.fluorinate_alumina_op(
+                b,
+                (spar, *spar_kg),
+                (acid, *acid_kg),
+                (alumina, *alumina_kg),
+                *temperature_k,
+                *duration_s,
+                solid_into,
+                residue_into,
+                r,
+                rng,
+            )?,
+            Operation::AssayFluorideSolid { lot, sample_kg } => {
+                self.assay_fluoride_solid_op(b, lot, *sample_kg, r, rng)?
+            }
+            Operation::AssayHydrofluoricAcid { lot, sample_kg } => {
+                self.assay_hydrofluoric_acid_op(b, lot, *sample_kg, r, rng)?
             }
             Operation::CalculateElectrodeMassChange {
                 balance,

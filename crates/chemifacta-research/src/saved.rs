@@ -258,6 +258,16 @@ pub const BAYER_PRECIPITATION: &str = "TODO(ELEC4-4) hydrate precipitation";
 pub const BAYER_CALCINATION: &str = "TODO(ELEC4-4) hydrate calcination";
 pub const BAYER_ASSAY: &str = "TODO(ELEC4-4) Bayer assay";
 
+/// ELEC4e: the methods of the anode and fluoride bench's records. TODO(ELEC4-5 screens):
+/// placeholders; the stored originals are written with the screens' text.
+pub const ANODE_CALCINATION: &str = "TODO(ELEC4-5) coke calcination";
+pub const ANODE_BAKING: &str = "TODO(ELEC4-5) anode baking";
+pub const ANODE_ASSAY: &str = "TODO(ELEC4-5) anode carbon assay";
+pub const HYDROFLUORIC_ACID: &str = "TODO(ELEC4-5) hydrofluoric acid";
+pub const CRYOLITE_SYNTHESIS: &str = "TODO(ELEC4-5) cryolite synthesis";
+pub const ALUMINIUM_FLUORIDE_SYNTHESIS: &str = "TODO(ELEC4-5) aluminium fluoride";
+pub const FLUORIDE_ASSAY: &str = "TODO(ELEC4-5) fluoride assay";
+
 /// ADV1c: the methods of the photographic bench's records (shown through saved_text.gd).
 pub const PHOTO_COAT: &str = "感光紙の塗布";
 pub const PHOTO_EXPOSE: &str = "露光";
