@@ -229,6 +229,17 @@ pub const ACCUMULATOR_HYDROMETER: &str = "TODO(ADV1b-screens) accumulator hydrom
 pub const DRY_CELL_DISCHARGE: &str = "TODO(ADV1f-screens) dry cell discharge";
 pub const DRY_CELL_REST: &str = "TODO(ADV1f-screens) dry cell on open circuit";
 pub const DRY_CELL_ORE_ASSAY: &str = "TODO(ADV1f-screens) manganese ore assay";
+/// ADV1f-2: the methods of the nickel bench's records. TODO(ADV1f-screens): placeholders; the
+/// coordinator words them with the screen.
+pub const NICKEL_ROAST: &str = "TODO(ADV1f-screens) nickel ore roast";
+pub const NICKEL_SMELT: &str = "TODO(ADV1f-screens) nickel matte smelting";
+pub const NICKEL_REFINE: &str = "TODO(ADV1f-screens) nickel matte refining";
+pub const NICKEL_DEAD_ROAST: &str = "TODO(ADV1f-screens) nickel matte dead roast";
+pub const NICKEL_REDUCE: &str = "TODO(ADV1f-screens) nickel oxide reduction";
+pub const NICKEL_HYDROXIDE: &str = "TODO(ADV1f-screens) nickel hydroxide preparation";
+pub const NICKEL_IRON_CHARGE: &str = "TODO(ADV1f-screens) nickel-iron cell charge";
+pub const NICKEL_IRON_DISCHARGE: &str = "TODO(ADV1f-screens) nickel-iron cell discharge";
+pub const NICKEL_ASSAY: &str = "TODO(ADV1f-screens) nickel sample assay";
 
 /// ELEC4b: the methods of the aluminium bench's records. TODO(ELEC4-2): placeholders; the stored
 /// originals are written with the screens' text.

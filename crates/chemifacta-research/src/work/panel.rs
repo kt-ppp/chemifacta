@@ -308,6 +308,9 @@ pub(super) fn record_method(panel: &str, ops: &[&Operation], details: &[String])
     if panel == "dry-cell" {
         return dry_cell_method(ops);
     }
+    if panel == "nickel" {
+        return nickel_method(ops);
+    }
     if panel == "aluminium" {
         return smelter_method(ops);
     }
@@ -597,6 +600,35 @@ fn dry_cell_method(ops: &[&Operation]) -> Option<String> {
         Operation::RunDryCell { load_ohm: None, .. } => Some(saved::DRY_CELL_REST.to_owned()),
         Operation::AssayManganeseOre { .. } => Some(saved::DRY_CELL_ORE_ASSAY.to_owned()),
         _ => None,
+    })
+}
+
+/// ADV1f-2: the stored method of a nickel record: its first furnace step, hydroxide step, cell
+/// run or analysis; `None` (the work's name) for filling, weighing, looking or taking apart only.
+fn nickel_method(ops: &[&Operation]) -> Option<String> {
+    use crate::saved;
+    use chemifacta_core::electro::nickel_iron::NickelIronDirection as Direction;
+    ops.iter().find_map(|op| {
+        let key = match op {
+            Operation::RoastNickelOre { .. } => saved::NICKEL_ROAST,
+            Operation::SmeltNickelMatte { .. } => saved::NICKEL_SMELT,
+            Operation::RefineNickelMatte { .. } => saved::NICKEL_REFINE,
+            Operation::DeadRoastNickelMatte { .. } => saved::NICKEL_DEAD_ROAST,
+            Operation::ReduceNickelOxide { .. } => saved::NICKEL_REDUCE,
+            Operation::DissolveNickelOxide { .. }
+            | Operation::PrecipitateNickelHydroxide { .. } => saved::NICKEL_HYDROXIDE,
+            Operation::RunNickelIronCell {
+                direction: Direction::Charge,
+                ..
+            } => saved::NICKEL_IRON_CHARGE,
+            Operation::RunNickelIronCell {
+                direction: Direction::Discharge,
+                ..
+            } => saved::NICKEL_IRON_DISCHARGE,
+            Operation::AssayNickelSample { .. } => saved::NICKEL_ASSAY,
+            _ => return None,
+        };
+        Some(key.to_owned())
     })
 }
 

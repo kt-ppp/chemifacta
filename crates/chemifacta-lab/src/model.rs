@@ -1804,6 +1804,87 @@ pub enum Operation {
         lot: String,
         sample_kg: f64,
     },
+    /// ADV1f-2: roast a nickel sulfide ore; `air_ratio` is the oxygen over what burns its
+    /// pyrite.
+    RoastNickelOre {
+        lot: String,
+        mass_kg: f64,
+        temperature_k: f64,
+        air_ratio: f64,
+        hold_s: f64,
+        into: String,
+    },
+    /// ADV1f-2: smelt a roasted ore with fluxes and charcoal, each as `(stock, kg)`, to a
+    /// coarse matte and a slag.
+    SmeltNickelMatte {
+        calcine: (String, f64),
+        fluxes: Vec<(String, f64)>,
+        hold_s: f64,
+        matte_out: String,
+        slag_out: String,
+    },
+    /// ADV1f-2: the oxidising fusion of a coarse matte with silica.
+    RefineNickelMatte {
+        matte: (String, f64),
+        fluxes: Vec<(String, f64)>,
+        into: String,
+        slag_out: String,
+    },
+    /// ADV1f-2: dead roast the refined matte to the oxide; `air_ratio` is the oxygen over
+    /// what burns all its sulfides.
+    DeadRoastNickelMatte {
+        lot: String,
+        mass_kg: f64,
+        temperature_k: f64,
+        air_ratio: f64,
+        hold_s: f64,
+        into: String,
+    },
+    /// ADV1f-2: reduce nickel oxide with charcoal.
+    ReduceNickelOxide {
+        oxide: (String, f64),
+        charcoal: (String, f64),
+        temperature_k: f64,
+        hold_s: f64,
+        into: String,
+    },
+    /// ADV1f-2: dissolve nickel oxide in dilute sulfuric acid.
+    DissolveNickelOxide {
+        oxide: (String, f64),
+        acid: (String, f64),
+        into: String,
+        residue_out: String,
+    },
+    /// ADV1f-2: throw the nickel down with caustic soda, filter and wash.
+    PrecipitateNickelHydroxide {
+        liquor: (String, f64),
+        soda: (String, f64),
+        into: String,
+        filtrate_out: String,
+    },
+    /// ADV1f-2: fill a nickel-iron cell.
+    AssembleNickelIronCell {
+        id: String,
+        hydroxide: (String, f64),
+        conductor: (String, f64),
+        iron: (String, f64),
+        electrolyte: (String, f64),
+    },
+    /// ADV1f-2: charge or discharge the cell at a set current, with an optional voltage
+    /// limit.
+    RunNickelIronCell {
+        cell: String,
+        direction: chemifacta_core::electro::nickel_iron::NickelIronDirection,
+        current_a: f64,
+        duration_s: f64,
+        temperature_k: f64,
+        limit_v: Option<f64>,
+    },
+    /// ADV1f-2: the nickel, iron and sulfur of a sample.
+    AssayNickelSample {
+        lot: String,
+        sample_kg: f64,
+    },
     /// ELEC4b: mix the bath of an aluminium cell from stocks (cryolite, aluminium
     /// fluoride, fluorspar, alumina), each as `(stock, kg)`.
     PrepareSmelterBath {

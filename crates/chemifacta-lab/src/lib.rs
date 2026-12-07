@@ -27,6 +27,7 @@ pub mod lead;
 pub mod lead_acid;
 pub mod leclanche;
 pub mod lime;
+pub mod nickel;
 pub mod pharma;
 pub mod photo;
 pub mod silicon;
@@ -146,6 +147,8 @@ pub struct Lab {
     lead_acid_mode: bool,
     /// ADV1f: the Leclanche dry cell.
     leclanche_mode: bool,
+    /// ADV1f-2: the nickel furnaces and the nickel-iron cell.
+    nickel_mode: bool,
     /// ELEC4b aluminium cell (on the electrochemistry bench).
     aluminium_mode: bool,
     /// NUC1b.1 radiation bench (decay, detectors, counting).
@@ -259,6 +262,7 @@ impl Lab {
             copper_refining_mode: false,
             lead_acid_mode: false,
             leclanche_mode: false,
+            nickel_mode: false,
             aluminium_mode: false,
             nuclear_mode: false,
             photo_mode: false,
@@ -658,6 +662,13 @@ impl Lab {
             .manifest
             .models
             .iter()
+            .any(|x| x == nickel::MODEL_TAG)
+        {
+            Self::new_nickel(record.initial.clone(), record.seed)?
+        } else if record
+            .manifest
+            .models
+            .iter()
             .any(|x| x == aluminium::MODEL_TAG)
         {
             Self::new_aluminium(record.initial.clone(), record.seed)?
@@ -874,6 +885,13 @@ impl Lab {
             .any(|x| x == leclanche::MODEL_TAG)
         {
             Self::new_leclanche(record.initial.clone(), record.seed)?
+        } else if record
+            .manifest
+            .models
+            .iter()
+            .any(|x| x == nickel::MODEL_TAG)
+        {
+            Self::new_nickel(record.initial.clone(), record.seed)?
         } else if record
             .manifest
             .models
@@ -2565,6 +2583,116 @@ impl Lab {
             )?,
             Operation::AssayManganeseOre { lot, sample_kg } => {
                 self.assay_manganese_ore_op(b, lot, *sample_kg, r, rng)?
+            }
+            Operation::RoastNickelOre {
+                lot,
+                mass_kg,
+                temperature_k,
+                air_ratio,
+                hold_s,
+                into,
+            } => self.roast_nickel_op(
+                b,
+                false,
+                lot,
+                *mass_kg,
+                chemifacta_core::metallurgy::nickel::RoastSettings {
+                    temperature_k: *temperature_k,
+                    air_ratio: *air_ratio,
+                    hold_s: *hold_s,
+                },
+                into,
+                r,
+                rng,
+            )?,
+            Operation::DeadRoastNickelMatte {
+                lot,
+                mass_kg,
+                temperature_k,
+                air_ratio,
+                hold_s,
+                into,
+            } => self.roast_nickel_op(
+                b,
+                true,
+                lot,
+                *mass_kg,
+                chemifacta_core::metallurgy::nickel::RoastSettings {
+                    temperature_k: *temperature_k,
+                    air_ratio: *air_ratio,
+                    hold_s: *hold_s,
+                },
+                into,
+                r,
+                rng,
+            )?,
+            Operation::SmeltNickelMatte {
+                calcine,
+                fluxes,
+                hold_s,
+                matte_out,
+                slag_out,
+            } => self.smelt_nickel_op(b, calcine, fluxes, *hold_s, matte_out, slag_out, r, rng)?,
+            Operation::RefineNickelMatte {
+                matte,
+                fluxes,
+                into,
+                slag_out,
+            } => self.refine_nickel_op(b, matte, fluxes, into, slag_out, r, rng)?,
+            Operation::ReduceNickelOxide {
+                oxide,
+                charcoal,
+                temperature_k,
+                hold_s,
+                into,
+            } => {
+                self.reduce_nickel_op(b, oxide, charcoal, *temperature_k, *hold_s, into, r, rng)?
+            }
+            Operation::DissolveNickelOxide {
+                oxide,
+                acid,
+                into,
+                residue_out,
+            } => self.dissolve_nickel_op(b, oxide, acid, into, residue_out, r, rng)?,
+            Operation::PrecipitateNickelHydroxide {
+                liquor,
+                soda,
+                into,
+                filtrate_out,
+            } => self.precipitate_nickel_op(b, liquor, soda, into, filtrate_out, r, rng)?,
+            Operation::AssembleNickelIronCell {
+                id,
+                hydroxide,
+                conductor,
+                iron,
+                electrolyte,
+            } => self.assemble_nickel_iron_op(
+                b,
+                id,
+                [hydroxide, conductor, iron, electrolyte],
+                r,
+                rng,
+            )?,
+            Operation::RunNickelIronCell {
+                cell,
+                direction,
+                current_a,
+                duration_s,
+                temperature_k,
+                limit_v,
+            } => self.run_nickel_iron_op(
+                b,
+                cell,
+                *direction,
+                *current_a,
+                *duration_s,
+                *temperature_k,
+                *limit_v,
+                r,
+                rng,
+            )?,
+            Operation::AssayNickelSample { lot, sample_kg } => {
+                self.assay_nickel_op(b, lot, *sample_kg, r, rng)?
             }
             Operation::InstallNuclearDetector { instrument } => {
                 self.install_nuclear_detector_op(b, instrument)?

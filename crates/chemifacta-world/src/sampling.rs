@@ -281,7 +281,8 @@ impl FieldSample {
 
     /// A coal deposit's sample carries the deposit's measured seam mixture;
     /// other samples keep their minerals (hematite, quartz, calcite, pyrite,
-    /// carbon, sulfur). Water samples and other substances are refused.
+    /// carbon, sulfur, pyrolusite, millerite). Water samples and other
+    /// substances are refused.
     pub fn lot(
         &self,
         region: &Region,
@@ -321,6 +322,9 @@ impl FieldSample {
             Some(Mineral::Hematite) => "material.hematite_ore",
             Some(Mineral::Pyrite) => "material.pyrite_ore",
             Some(Mineral::Limestone) => "material.limestone_ore",
+            // ADV1f: the ores the dry-cell and nickel benches take.
+            Some(Mineral::Pyrolusite) => "material.manganese_ore",
+            Some(Mineral::Millerite) => "material.nickel_sulfide_ore",
             _ => "material.field_sample",
         };
         let mut components = Vec::new();
@@ -348,6 +352,8 @@ impl FieldSample {
                 Substance::C => phase(Species::Carbon)?,
                 Substance::FeS2 => chemical("species.legacy_071", "FeS2")?,
                 Substance::S => chemical("species.legacy_063", "S")?,
+                Substance::Pyrolusite => chemical("substance.pyrolusite", "MnO2")?,
+                Substance::Millerite => chemical("substance.millerite", "NiS")?,
                 _ => {
                     return Err(WorldError::Invalid(
                         "sample component without a metallurgy lot mapping".into(),

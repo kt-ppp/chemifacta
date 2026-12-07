@@ -1,7 +1,7 @@
 # ADV1f ledger records (2026-12-07): the Leclanche cell, the manganese ore and the nickel sulfide ore.
 # The manganese oxides' values are rows of USGS Bulletin 2131 read from the page image (printed p.17 =
 # PDF p.23). The heat of formation of zinc chloride diammine (NBS Circular 500) is in data/elec/leclanche.toml.
-# The nickel sulfide has no thermodynamic rows here (they come with the nickel process, ADV1f-2).
+# The nickel rows (ADV1f-2) are USGS Bulletin 2131 tables read from the page images.
 schema_version = 1
 
 [[records]]
@@ -132,6 +132,260 @@ source = "project-candidates"
 description = "The liquid of a used Leclanche cell with the crystals it has laid down (ADV1f)."
 components = ["species.legacy_001", "species.legacy_019", "species.legacy_011", "aqueous.zn_2plus", "substance.zinc_diammine_chloride"]
 
+# ADV1f-2: nickel from the sulfide ore and the nickel-iron cell. The heats of formation of the
+# hydroxides (NBS Circular 500) are in data/elec/nickel-iron.toml.
+[[records]]
+id = "substance.nickel"
+name = "nickel"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+formula = "Ni"
+phase = "s"
+description = "Nickel metal Ni(s) (ADV1f)."
+components = []
+
+[[records]]
+id = "substance.heazlewoodite"
+name = "trinickel disulfide"
+aliases = ["heazlewoodite"]
+kind = "crystal"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+formula = "Ni3S2"
+phase = "s"
+description = "Ni3S2: the nickel of a nickel matte as it sets (ADV1f)."
+components = []
+
+[[records]]
+id = "substance.bunsenite"
+name = "nickel(II) oxide"
+aliases = ["bunsenite"]
+kind = "crystal"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+formula = "NiO"
+phase = "s"
+description = "NiO(s), the product of the dead roast (ADV1f)."
+components = []
+
+[[records]]
+id = "substance.nickel_hydroxide"
+name = "nickel(II) hydroxide"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+formula = "Ni(OH)2"
+phase = "s"
+description = "Ni(OH)2(s): the discharged positive material of the nickel-iron cell (ADV1f)."
+components = []
+
+[[records]]
+id = "substance.nickelic_hydroxide"
+name = "nickel(III) hydroxide"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+formula = "Ni(OH)3"
+phase = "s"
+description = "Ni(OH)3(s): the charged positive material as Bureau of Standards Circulars 500 and 92 write it (NiOOH with water) [simplification] (ADV1f)."
+components = []
+
+[[records]]
+id = "substance.ferrous_hydroxide"
+name = "iron(II) hydroxide"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+formula = "Fe(OH)2"
+phase = "s"
+description = "Fe(OH)2(s): the discharged negative material of the nickel-iron cell (ADV1f)."
+components = []
+
+[[records]]
+id = "material.nickel_calcine"
+name = "roasted nickel ore"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "Nickel sulfide ore after the roast (ADV1f; Schnabel, Handbook of Metallurgy, vol. 2, 1898)."
+components = ["substance.millerite", "substance.bunsenite", "species.legacy_071", "species.legacy_072", "substance.quartz"]
+
+[[records]]
+id = "material.nickel_matte"
+name = "nickel coarse matte"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "The matte of the ore smelting: nickel and iron sulfides (ADV1f)."
+components = ["substance.heazlewoodite", "substance.troilite"]
+
+[[records]]
+id = "material.nickel_matte_slag"
+name = "nickel ore slag"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "The ferrous silicate slag of the ore smelting with the matte it holds (ADV1f)."
+components = ["substance.quartz", "substance.ferrous_oxide", "substance.heazlewoodite"]
+
+[[records]]
+id = "material.nickel_refined_matte"
+name = "nickel refined matte"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "Matte freed from iron by the oxidising fusion (ADV1f)."
+components = ["substance.heazlewoodite", "substance.troilite"]
+
+[[records]]
+id = "material.nickel_refining_slag"
+name = "nickel refining slag"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "The slag of the oxidising fusion of nickel matte, returned to the ore smelting (ADV1f)."
+components = ["substance.quartz", "substance.ferrous_oxide", "substance.heazlewoodite"]
+
+[[records]]
+id = "material.nickel_oxide_roasted"
+name = "dead-roasted nickel oxide"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "The product of the dead roast of the refined matte (ADV1f)."
+components = ["substance.bunsenite", "species.legacy_072"]
+
+[[records]]
+id = "material.crude_nickel"
+name = "crude nickel"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "Sintered nickel reduced from the oxide with charcoal (ADV1f)."
+components = ["substance.nickel"]
+
+[[records]]
+id = "material.nickel_sulfate_liquor"
+name = "nickel sulfate liquor"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "Nickel oxide dissolved in dilute sulfuric acid (ADV1f)."
+components = ["species.legacy_001", "aqueous.ni_2plus", "species.legacy_012", "species.legacy_003"]
+
+[[records]]
+id = "material.nickel_residue"
+name = "nickel dissolution residue"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "What the sulfuric acid left undissolved (ADV1f)."
+components = ["substance.nickel"]
+
+[[records]]
+id = "material.nickel_hydroxide_cake"
+name = "washed nickel hydroxide"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "Nickel hydroxide precipitated with caustic soda, filtered and washed (ADV1f)."
+components = ["substance.nickel_hydroxide"]
+
+[[records]]
+id = "material.nickel_filtrate"
+name = "filtrate of the nickel precipitation"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "The sodium sulfate solution left after the precipitation (ADV1f)."
+components = ["species.legacy_001", "species.legacy_005", "species.legacy_012"]
+
+[[records]]
+id = "material.potash_lye"
+name = "caustic potash solution"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "The electrolyte of the nickel-iron cell (ADV1f)."
+components = ["species.legacy_001", "species.legacy_006", "species.legacy_004"]
+
+[[records]]
+id = "material.nife_positive"
+name = "nickel-iron positive material"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "Nickel hydroxide with a metal or graphite conductor (ADV1f; Bureau of Standards Circular 92)."
+components = ["substance.nickel_hydroxide", "substance.nickelic_hydroxide", "substance.nickel"]
+
+[[records]]
+id = "material.nife_negative"
+name = "nickel-iron negative material"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "Finely divided iron and its hydroxide (ADV1f; Bureau of Standards Circular 92)."
+components = ["substance.iron", "substance.ferrous_hydroxide"]
+
 [[properties]]
 id = "usgs.pyrolusite.formation_enthalpy"
 record = "substance.pyrolusite"
@@ -242,6 +496,354 @@ legacy = false
 model = "scalar"
 values = [113.7]
 notes = "Mn2O3(s) at 298.15 K, 113.7 J/(mol K). Read from the page image."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.nickel.formation_enthalpy"
+record = "substance.nickel"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.99 (PDF p.105); NICKEL (reference state), rows to 1700 K (below melting); column formation_enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [0.0]
+notes = "298.15 K, Rows read from the page image; S - (H-H298)/T agrees with the printed -(G-H298)/T. enthalpy_increment = T x printed (H-H298)/T."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.nickel.heat_capacity"
+record = "substance.nickel"
+quantity = "heat_capacity"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.99 (PDF p.105); NICKEL (reference state), rows to 1700 K (below melting); column heat_capacity"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 25.99, 400.0, 28.38, 500.0, 30.82, 600.0, 34.85, 631.0, 39.83, 700.0, 30.79, 800.0, 31.0, 900.0, 31.59, 1000.0, 32.22, 1100.0, 32.93, 1200.0, 33.68, 1300.0, 34.52, 1400.0, 35.4, 1500.0, 36.32, 1600.0, 37.28, 1700.0, 38.28]
+notes = "Rows read from the page image; S - (H-H298)/T agrees with the printed -(G-H298)/T. enthalpy_increment = T x printed (H-H298)/T."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1700.0 }
+
+[[properties]]
+id = "usgs.nickel.entropy"
+record = "substance.nickel"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.99 (PDF p.105); NICKEL (reference state), rows to 1700 K (below melting); column entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 29.87, 400.0, 37.87, 500.0, 44.45, 600.0, 50.39, 631.0, 52.26, 700.0, 55.58, 800.0, 59.1, 900.0, 63.38, 1000.0, 66.74, 1100.0, 69.85, 1200.0, 72.74, 1300.0, 75.47, 1400.0, 78.06, 1500.0, 80.53, 1600.0, 82.91, 1700.0, 85.2]
+notes = "Rows read from the page image; S - (H-H298)/T agrees with the printed -(G-H298)/T. enthalpy_increment = T x printed (H-H298)/T."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1700.0 }
+
+[[properties]]
+id = "usgs.nickel.enthalpy_increment"
+record = "substance.nickel"
+quantity = "enthalpy_increment"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.99 (PDF p.105); NICKEL (reference state), rows to 1700 K (below melting); column enthalpy_increment"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 0.0, 400.0, 2780.0, 500.0, 5730.0, 600.0, 9000.0, 631.0, 10146.0, 700.0, 12341.0, 800.0, 15432.0, 900.0, 18558.0, 1000.0, 21750.0, 1100.0, 25003.0, 1200.0, 28332.0, 1300.0, 31746.0, 1400.0, 35238.0, 1500.0, 38820.0, 1600.0, 42512.0, 1700.0, 46291.0]
+notes = "Rows read from the page image; S - (H-H298)/T agrees with the printed -(G-H298)/T. enthalpy_increment = T x printed (H-H298)/T."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1700.0 }
+
+[[properties]]
+id = "usgs.millerite.formation_enthalpy"
+record = "substance.millerite"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.137 (PDF p.143); MILLERITE NiS, sulfur reference orthorhombic sulfur; column formation_enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [-91000.0]
+notes = "298.15 K, Rows read from the page image; S - (H-H298)/T agrees with the printed -(G-H298)/T. enthalpy_increment = T x printed (H-H298)/T."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.millerite.heat_capacity"
+record = "substance.millerite"
+quantity = "heat_capacity"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.137 (PDF p.143); MILLERITE NiS, sulfur reference orthorhombic sulfur; column heat_capacity"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 47.11, 400.0, 50.79, 500.0, 53.68, 600.0, 56.27, 700.0, 59.45, 800.0, 62.55, 900.0, 65.65, 1000.0, 68.74, 1100.0, 71.13]
+notes = "Rows read from the page image; S - (H-H298)/T agrees with the printed -(G-H298)/T. enthalpy_increment = T x printed (H-H298)/T."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1100.0 }
+
+[[properties]]
+id = "usgs.millerite.entropy"
+record = "substance.millerite"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.137 (PDF p.143); MILLERITE NiS, sulfur reference orthorhombic sulfur; column entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 52.97, 400.0, 67.36, 500.0, 79.04, 600.0, 89.04, 700.0, 102.68, 800.0, 110.79, 900.0, 118.37, 1000.0, 125.44, 1100.0, 159.58]
+notes = "Rows read from the page image; S - (H-H298)/T agrees with the printed -(G-H298)/T. enthalpy_increment = T x printed (H-H298)/T."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1100.0 }
+
+[[properties]]
+id = "usgs.millerite.enthalpy_increment"
+record = "substance.millerite"
+quantity = "enthalpy_increment"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.137 (PDF p.143); MILLERITE NiS, sulfur reference orthorhombic sulfur; column enthalpy_increment"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 0.0, 400.0, 5020.0, 500.0, 10210.0, 600.0, 15732.0, 700.0, 24437.0, 800.0, 30544.0, 900.0, 36945.0, 1000.0, 43680.0, 1100.0, 80003.0]
+notes = "Rows read from the page image; S - (H-H298)/T agrees with the printed -(G-H298)/T. enthalpy_increment = T x printed (H-H298)/T."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1100.0 }
+
+[[properties]]
+id = "usgs.heazlewoodite.formation_enthalpy"
+record = "substance.heazlewoodite"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.138 (PDF p.144); HEAZLEWOODITE Ni3S2, sulfur reference orthorhombic sulfur; column formation_enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [-216300.0]
+notes = "298.15 K, Rows read from the page image; S - (H-H298)/T agrees with the printed -(G-H298)/T. enthalpy_increment = T x printed (H-H298)/T."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.heazlewoodite.heat_capacity"
+record = "substance.heazlewoodite"
+quantity = "heat_capacity"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.138 (PDF p.144); HEAZLEWOODITE Ni3S2, sulfur reference orthorhombic sulfur; column heat_capacity"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 118.24, 400.0, 129.01, 500.0, 136.05, 600.0, 141.59, 700.0, 148.35, 800.0, 158.39, 900.0, 189.15, 1000.0, 191.81, 1100.0, 189.12, 1200.0, 189.12, 1300.0, 189.12, 1400.0, 189.12]
+notes = "Rows read from the page image; S - (H-H298)/T agrees with the printed -(G-H298)/T. enthalpy_increment = T x printed (H-H298)/T."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1400.0 }
+
+[[properties]]
+id = "usgs.heazlewoodite.entropy"
+record = "substance.heazlewoodite"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.138 (PDF p.144); HEAZLEWOODITE Ni3S2, sulfur reference orthorhombic sulfur; column entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 133.2, 400.0, 169.52, 500.0, 199.12, 600.0, 224.42, 700.0, 246.72, 800.0, 267.14, 900.0, 355.52, 1000.0, 375.52, 1100.0, 411.84, 1200.0, 428.28, 1300.0, 443.42, 1400.0, 457.44]
+notes = "Rows read from the page image; S - (H-H298)/T agrees with the printed -(G-H298)/T. enthalpy_increment = T x printed (H-H298)/T."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1400.0 }
+
+[[properties]]
+id = "usgs.heazlewoodite.enthalpy_increment"
+record = "substance.heazlewoodite"
+quantity = "enthalpy_increment"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.138 (PDF p.144); HEAZLEWOODITE Ni3S2, sulfur reference orthorhombic sulfur; column enthalpy_increment"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 0.0, 400.0, 12616.0, 500.0, 25895.0, 600.0, 39774.0, 700.0, 54257.0, 800.0, 69560.0, 900.0, 143442.0, 1000.0, 162410.0, 1100.0, 200816.0, 1200.0, 219732.0, 1300.0, 238641.0, 1400.0, 257558.0]
+notes = "Rows read from the page image; S - (H-H298)/T agrees with the printed -(G-H298)/T. enthalpy_increment = T x printed (H-H298)/T."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1400.0 }
+
+[[properties]]
+id = "usgs.bunsenite.formation_enthalpy"
+record = "substance.bunsenite"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.207 (PDF p.213); BUNSENITE NiO; column formation_enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [-239300.0]
+notes = "298.15 K, Rows read from the page image; S - (H-H298)/T agrees with the printed -(G-H298)/T. enthalpy_increment = T x printed (H-H298)/T."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.bunsenite.heat_capacity"
+record = "substance.bunsenite"
+quantity = "heat_capacity"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.207 (PDF p.213); BUNSENITE NiO; column heat_capacity"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 44.49, 400.0, 53.0, 500.0, 64.9, 519.0, 69.15, 600.0, 56.01, 700.0, 54.22, 800.0, 53.66, 900.0, 53.83, 1000.0, 54.43, 1100.0, 55.29, 1200.0, 56.29, 1300.0, 57.37, 1400.0, 58.48, 1500.0, 59.57, 1600.0, 60.62, 1700.0, 61.61, 1800.0, 62.52]
+notes = "Rows read from the page image; S - (H-H298)/T agrees with the printed -(G-H298)/T. enthalpy_increment = T x printed (H-H298)/T."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1800.0 }
+
+[[properties]]
+id = "usgs.bunsenite.entropy"
+record = "substance.bunsenite"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.207 (PDF p.213); BUNSENITE NiO; column entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 37.99, 400.0, 52.38, 500.0, 65.25, 519.0, 67.74, 600.0, 76.07, 700.0, 84.55, 800.0, 91.74, 900.0, 98.06, 1000.0, 103.76, 1100.0, 108.99, 1200.0, 113.84, 1300.0, 118.39, 1400.0, 122.68, 1500.0, 126.76, 1600.0, 130.63, 1700.0, 134.34, 1800.0, 137.89]
+notes = "Rows read from the page image; S - (H-H298)/T agrees with the printed -(G-H298)/T. enthalpy_increment = T x printed (H-H298)/T."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1800.0 }
+
+[[properties]]
+id = "usgs.bunsenite.enthalpy_increment"
+record = "substance.bunsenite"
+quantity = "enthalpy_increment"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.207 (PDF p.213); BUNSENITE NiO; column enthalpy_increment"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 0.0, 400.0, 5008.0, 500.0, 10795.0, 519.0, 12067.0, 600.0, 16716.0, 700.0, 22211.0, 800.0, 27600.0, 900.0, 32967.0, 1000.0, 38380.0, 1100.0, 43868.0, 1200.0, 49440.0, 1300.0, 55120.0, 1400.0, 60914.0, 1500.0, 66825.0, 1600.0, 72832.0, 1700.0, 78948.0, 1800.0, 85140.0]
+notes = "Rows read from the page image; S - (H-H298)/T agrees with the printed -(G-H298)/T. enthalpy_increment = T x printed (H-H298)/T."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1800.0 }
+
+[[properties]]
+id = "usgs.millerite.gibbs_formation_energy"
+record = "substance.millerite"
+quantity = "gibbs_formation_energy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.137 (PDF p.143); MILLERITE NiS; column gibbs_formation_energy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [-88300.0]
+notes = "298.15 K. The summary table (p.13) prints -63.9, which does not agree with its own enthalpy and entropy; the high-temperature table prints -88.3."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.ni_2plus_ion.formation_enthalpy"
+record = "aqueous.ni_2plus"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.8 (PDF p.14); Ni2+ (aqueous ion); column formation_enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [-54000.0]
+notes = "298.15 K, standard state m = 1. Read from the page image."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.ni_2plus_ion.gibbs_formation_energy"
+record = "aqueous.ni_2plus"
+quantity = "gibbs_formation_energy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.8 (PDF p.14); Ni2+ (aqueous ion); column gibbs_formation_energy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [-45600.0]
+notes = "298.15 K, standard state m = 1. Read from the page image."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.ni_2plus_ion.entropy"
+record = "aqueous.ni_2plus"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.8 (PDF p.14); Ni2+ (aqueous ion); column entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [-128.9]
+notes = "298.15 K, standard state m = 1. Read from the page image."
 [properties.validity]
 temperature_k = { min = 298.15, max = 298.15 }
 pressure_pa = { min = 100000.0, max = 100000.0 }
