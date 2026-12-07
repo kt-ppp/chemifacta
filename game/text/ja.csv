@@ -6219,6 +6219,13 @@ adv_panel.op.ph_weigh,重さを量る
 adv_panel.op.ph_mirror,銀鏡をつくる
 adv_panel.op.ph_read_mirror,鏡を読む
 adv_panel.op.ph_recover,鉄で銀を回収する
+adv_panel.op.dp_strip,塩素で臭素を追い出す
+adv_panel.op.dp_salt,臭化カリをつくる
+adv_panel.op.dp_assay,臭化物を分析する
+adv_panel.op.dp_emulsify,乳剤をつくる
+adv_panel.op.dp_ripen,熟成させる
+adv_panel.op.dp_wash,乳剤を洗う
+adv_panel.op.dp_coat,ガラス板に塗る
 adv_panel.op.si_furnace,炉を熱する
 adv_panel.op.si_assay,ケイ素を分析する
 adv_panel.op.si_hcl,塩化水素を通す
@@ -6239,6 +6246,8 @@ adv_panel.input.power,電力 %s kW
 adv_panel.input.reflux,還流比 %s
 adv_panel.input.cuts,留分を分ける温度
 adv_panel.input.cut,%s ℃ まで
+adv_panel.input.ripen_hours,時間 %s 時間
+adv_panel.input.celsius,温度 %d ℃
 adv_panel.section.charge,炉に詰める
 adv_panel.section.curve,特性曲線
 adv_panel.light.sun,晴れた日の光
@@ -6260,6 +6269,14 @@ adv_panel.name.graphite_powder,黒鉛の粉
 adv_panel.name.battery_acid,電池の酸
 adv_panel.name.paper,紙
 adv_panel.name.glass_plate,ガラス板
+adv_panel.name.bittern,苦汁
+adv_panel.name.potassium_carbonate,炭酸カリ
+adv_panel.name.potassium_oxalate,シュウ酸カリ
+adv_panel.name.gelatin,ゼラチン
+adv_panel.name.oxalate_developer,シュウ酸第一鉄の現像液
+adv_panel.name.emulsion,乳剤
+adv_panel.name.emulsion_vessel,乳剤の器
+adv_panel.name.dry_plate,乾板
 adv_panel.look.grey_lead_sheet,灰色の鉛板
 adv_panel.look.yellow_powder,黄色い粉
 adv_panel.look.pale_pasted_plate,淡い色の塗った板
@@ -6294,6 +6311,16 @@ adv_panel.look.assay_slurry,濁った分析の液
 adv_panel.look.fuming_liquid,空気中で煙る液
 adv_panel.look.salt_residue,塩の残り
 adv_panel.look.cloudy,濁っている。
+adv_panel.look.spent_liquor,使い終えた液
+adv_panel.look.orange_liquor,橙色の液
+adv_panel.look.pale_green_liquor,淡い緑の液
+adv_panel.look.grey_residue,灰色の残り
+adv_panel.look.yellow_green_gas,黄緑色の気体
+adv_panel.look.gelatin_sheets,ゼラチンの板
+adv_panel.look.red_liquid,赤い液
+adv_panel.look.greenish_liquid,緑がかった液
+adv_panel.look.yellow_precipitate,黄色い沈殿
+adv_panel.look.pale_yellow_precipitate,淡い黄色の沈殿
 adv_panel.tone.blank,何も見えない
 adv_panel.tone.faint,かすか
 adv_panel.tone.light,薄い
@@ -6307,6 +6334,9 @@ adv_panel.cloud.clear,透明
 adv_panel.cloud.brown,褐色の濁り
 adv_panel.cloud.white,白い濁り
 adv_panel.cloud.dark,暗い細かな粒
+adv_panel.tint.orange,橙色に透ける
+adv_panel.tint.violet,紫に透ける
+adv_panel.tint.green,緑に透ける
 adv_panel.event.bubbles,極板から泡が出ています。
 adv_panel.event.ammonia_smell,アンモニアのにおいがします。
 adv_panel.event.sludge,鏡をつくった後の液の底に、銀の泥が溜まっています。
@@ -6318,6 +6348,7 @@ adv_panel.event.pot_low,釜の液が少なくなりました。
 adv_panel.event.column_dry,塔の液が尽きました。
 adv_panel.event.zinc_eaten,亜鉛の筒が溶けて薄くなっている
 adv_panel.event.dry_cell_gas,泡が出ている
+adv_panel.event.crystals_on_plate,板の上に結晶が出ています。
 adv_panel.stop.plates,極板の物質を使い切ったので止めました。
 adv_panel.stop.voltage,止める電圧に達したので止めました。
 adv_panel.stop.acid_range,酸の濃さが計算できる範囲を外れたので止めました。
@@ -6341,6 +6372,10 @@ adv_panel.note.reflectometer,反射計は、透った光の割合と、はね返
 adv_panel.note.curve,段階の板を重ねて光に当てた紙から、光の量と濃さの関係を描きます。γ が大きいほど、明暗の差が強く出ます。
 adv_panel.note.recovery_rate,回復の速さは、1908 年ごろの測定に合わせた暫定の値です。
 adv_panel.note.nickel_emf,起電力は史料の 1.33 V を使っています。1910 年ごろの測定では、充電の直後は 1.45〜1.52 V を示します。
+adv_panel.note.dry_plate,苦汁から臭素を取り、臭化カリにします。ゼラチンの中で臭化銀の粒をつくって熟成させ、ガラス板に塗ると、塩化銀の紙よりずっと感じやすい乾板ができます（Maddox 1871、Bennett 1878）。
+adv_panel.note.gelatin,ゼラチンは、当面は商人から買います。
+adv_panel.note.ripening,熟成が進むと、粒が育って透かした色が変わります。
+adv_panel.note.dry_plate_speed,乾板の感度は、塩化銀の紙と同じ模型から計算しています。史料にある差（150〜2000 倍）より小さく出ます。
 adv_panel.refusal.roast_temperature,この温度では焙焼できません（範囲 %s〜%s ℃）。
 adv_panel.refusal.over_roasted,硫黄が残っていないので、マットに集められません。
 adv_panel.refusal.no_matte,吹くマットがありません。
@@ -6352,6 +6387,8 @@ adv_panel.refusal.nothing_to_refine,吹くものがありません。
 adv_panel.refusal.dead_roast_temperature,この温度では死焼きができません（範囲 %s〜%s ℃）。
 adv_panel.refusal.reduction_temperature,この温度では還元できません（範囲 %s〜%s ℃）。
 adv_panel.refusal.reduction_time,時間が範囲を外れています。
+adv_panel.refusal.silver_oxalate,シュウ酸と銀の組み合わせは、この実験では扱えません。
+adv_panel.refusal.bromide_bath,臭化物の液は、塩化銀の紙の模型では扱えません。乾板の操作を使ってください。
 adv_panel.receive.warehouse,倉庫から鉱石を持ち込む
 adv_panel.receive.survey,調査の試料を持ち込む
 adv_panel.receive.note,持ち込んだ鉱石の組成は、分析するまで分かりません。
@@ -6363,12 +6400,16 @@ adv_panel.instrument.energy,炉の電気
 adv_panel.instrument.hydrogen,水素の体積
 adv_panel.instrument.chloride,塩化物の割合
 adv_panel.instrument.head,塔の頂の温度
+adv_panel.instrument.bromine,臭素の分析
+adv_panel.instrument.chlorine,塩素の分析
 adv_panel.reading.density,濃度 %s
 adv_panel.reading.reflectometer,反射計 %s %%
 adv_panel.reading.energy,炉の電気 %s kWh
 adv_panel.reading.hydrogen,水素の体積 %s L
 adv_panel.reading.chloride,塩化物の割合 %s %%
 adv_panel.reading.head,塔の頂の温度 %s ℃
+adv_panel.reading.bromine,臭素 %s %%
+adv_panel.reading.chlorine,塩素 %s %%
 adv_panel.curve.fog,かぶり %s
 adv_panel.curve.maximum,最大の濃さ %s
 adv_panel.curve.gamma,γ（傾き）%s
@@ -6384,6 +6425,13 @@ saved_text.adv.photo_fix,定着
 saved_text.adv.photo_density,濃度の読み
 saved_text.adv.silver_mirror,銀鏡
 saved_text.adv.silver_recovery,銀の回収
+saved_text.adv.bromine_strip,苦汁からの臭素の追い出し
+saved_text.adv.potassium_bromide,臭化カリの調製
+saved_text.adv.bromide_assay,臭化物の分析
+saved_text.adv.emulsion_make,乳剤の調製
+saved_text.adv.emulsion_ripen,乳剤の熟成
+saved_text.adv.emulsion_wash,乳剤の水洗
+saved_text.adv.dry_plate_coat,乾板の塗布
 saved_text.adv.silicon_furnace,電気炉でのケイ素の還元
 saved_text.adv.silicon_assay,ケイ素の分析
 saved_text.adv.silicon_chlorination,ケイ素の塩素化

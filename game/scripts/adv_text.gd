@@ -40,6 +40,11 @@ const STOCKS := {
 	"ph-nitric-acid": "works.item.nitric_acid",
 	"ph-silver": "elec_panel.copper.word.silver",
 	"ph-iron": "elec_panel.copper.name.iron_pieces",
+	"dp-bittern": "adv_panel.name.bittern",
+	"dp-chlorine": "elec_panel.copper.word.chlorine",
+	"dp-potash": "adv_panel.name.potassium_carbonate",
+	"dp-oxalate": "adv_panel.name.potassium_oxalate",
+	"dp-gelatin": "adv_panel.name.gelatin",
 	"si-quartz": "adv_panel.name.quartz",
 	"si-sand": "elec_panel.copper.name.sand",
 	"si-coke": "metallurgy_panel.name.coke",
@@ -85,6 +90,17 @@ const LOOKS := {
 	"GreenCake": "adv_panel.look.green_cake",
 	"BlackCake": "adv_panel.look.black_cake",
 	"DarkPowder": "adv_panel.look.dark_powder",
+	# dry plate (colourless liquid and white crystals as above)
+	"SpentLiquor": "adv_panel.look.spent_liquor",
+	"OrangeLiquor": "adv_panel.look.orange_liquor",
+	"PaleGreenLiquor": "adv_panel.look.pale_green_liquor",
+	"GreyResidue": "adv_panel.look.grey_residue",
+	"YellowGreenGas": "adv_panel.look.yellow_green_gas",
+	"GelatinSheets": "adv_panel.look.gelatin_sheets",
+	"RedLiquid": "adv_panel.look.red_liquid",
+	"GreenishLiquid": "adv_panel.look.greenish_liquid",
+	"YellowPrecipitate": "adv_panel.look.yellow_precipitate",
+	"PaleYellowPrecipitate": "adv_panel.look.pale_yellow_precipitate",
 	# silicon
 	"SiliconMetal": "adv_panel.look.silicon_metal",
 	"CarbideLump": "adv_panel.look.carbide_lump",
@@ -98,6 +114,8 @@ const TONES := {"Blank": "adv_panel.tone.blank", "Faint": "adv_panel.tone.faint"
 	"Medium": "adv_panel.tone.medium", "Dark": "adv_panel.tone.dark", "Black": "adv_panel.tone.black"}
 const CLOUDS := {"Clear": "adv_panel.cloud.clear", "Brown": "adv_panel.cloud.brown", "White": "adv_panel.cloud.white",
 	"Dark": "adv_panel.cloud.dark"}
+## The colour of an emulsion held against the light.
+const TINTS := {"Orange": "adv_panel.tint.orange", "Violet": "adv_panel.tint.violet", "Green": "adv_panel.tint.green"}
 ## Why a run or furnace ended: [event kind, key] -> sentence.
 const STOPS := {
 	"AccumulatorEvent": {"Exhausted": "adv_panel.stop.plates", "VoltageLimit": "adv_panel.stop.voltage",
@@ -137,12 +155,13 @@ const INSTRUMENTS := {
 	"ni-sulfur-assay": "adv_panel.word.sulfur",
 	"ph-densitometer": "adv_panel.instrument.densitometer",
 	"ph-reflectometer": "adv_panel.instrument.reflectometer",
+	"dp-bromine-assay": "adv_panel.instrument.bromine",
+	"dp-chlorine-assay": "adv_panel.instrument.chlorine",
 	"si-energy-meter": "adv_panel.instrument.energy",
 	"si-gas-burette": "adv_panel.instrument.hydrogen",
 	"si-chloride-titrator": "adv_panel.instrument.chloride",
 	"si-head-thermometer": "adv_panel.instrument.head",
 }
-const PREFIXES := ["la-", "lc-", "ni-", "ph-", "si-"]
 
 
 static func _t(key: String) -> String:
@@ -194,6 +213,13 @@ static func made_name(prefix: String, tag: String) -> String:
 		["ph", "nitrate"]: return _t("adv_panel.name.silver_nitrate")
 		["ph", "sheet"]: return _t("adv_panel.name.paper")
 		["ph", "plate"]: return _t("adv_panel.name.glass_plate")
+		["ph", "strip-spent"]: return _t("adv_panel.look.spent_liquor")
+		["ph", "strip-liquor"]: return _t("adv_panel.look.pale_green_liquor")
+		["ph", "kbr-salt"]: return _t("adv_panel.look.white_crystals")
+		["ph", "kbr-residue"]: return _t("adv_panel.look.grey_residue")
+		["ph", "emulsion"]: return _t("adv_panel.name.emulsion")
+		["ph", "washings"]: return _t("elec_panel.name.used_liquid")
+		["ph", "dryplate"]: return _t("adv_panel.name.dry_plate")
 		["si", "furnace"]: return _t("adv_panel.tab.silicon")
 		["si", "furnace-metal"]: return _t("adv_panel.look.silicon_metal")
 		["si", "furnace-carbide"]: return _t("adv_panel.look.carbide_lump")
@@ -223,6 +249,9 @@ static func lot_name(lot: Dictionary) -> String:
 	if MATERIALS.has(material): return _t(MATERIALS[material])
 	var parts: Array = lot.get("parts", [])
 	if not parts.is_empty():
+		# Green vitriol in potassium oxalate (with water, and bromide to hold the fog back).
+		if "ph-copperas" in parts and "dp-oxalate" in parts and parts.all(func(p: Variant): return str(p) in ["ph-copperas", "dp-oxalate", "ph-water"]):
+			return _t("adv_panel.name.oxalate_developer")
 		# The dissolved silver, diluted or made ammoniacal, keeps its own name.
 		if "silver-nitrate" in parts and parts.all(func(p: Variant): return str(p) in ["silver-nitrate", "ph-water", "ph-ammonia"]):
 			return _t("adv_panel.name.ammoniacal_silver" if "ph-ammonia" in parts else "adv_panel.name.silver_nitrate")
@@ -245,7 +274,7 @@ static func _look_line(name: String, key: Variant) -> String:
 ## Whether an observation payload belongs to the field-j benches.
 static func owns(seen: Dictionary) -> bool:
 	for key: String in ["AccumulatorCell", "AccumulatorLot", "AccumulatorEvent", "PhotoSheet", "PhotoLot", "PhotoEvent",
-			"SiliconLot", "SiliconEvent", "DryCell", "DryCellLot", "DryCellEvent", "NickelIron", "NickelLot", "NickelEvent"]:
+			"Emulsion", "DryPlateLot", "SiliconLot", "SiliconEvent", "DryCell", "DryCellLot", "DryCellEvent", "NickelIron", "NickelLot", "NickelEvent"]:
 		if seen.has(key): return true
 	return false
 
@@ -276,6 +305,10 @@ static func observation_lines(name: String, seen: Dictionary) -> Array[String]:
 		if bool(cell.get("zinc_eaten", false)): lines.append(_t("adv_panel.event.zinc_eaten"))
 		if bool(cell.get("gassing", false)): lines.append(_t("adv_panel.event.dry_cell_gas"))
 		lines.append(_temperature_line(cell))
+	if seen.has("DryPlateLot"):
+		lines.append(_look_line(name, seen.DryPlateLot))
+	if seen.has("Emulsion") and TINTS.has(str(seen.Emulsion.get("tint", ""))):
+		lines.append(_t("fertilizer_panel.observation.line") % [name, _t(TINTS[str(seen.Emulsion.tint)])])
 	if seen.has("PhotoSheet"):
 		lines.append_array(_sheet_lines(name, seen.PhotoSheet))
 	if seen.has("PhotoLot"):
@@ -287,6 +320,7 @@ static func observation_lines(name: String, seen: Dictionary) -> Array[String]:
 		match str(seen.PhotoEvent):
 			"AmmoniacalSilverStoodLong": lines.append(_t("adv_panel.warning.ammoniacal_silver"))
 			"SludgeInLiquid": lines.append(_t("adv_panel.event.sludge"))
+			"CrystalsOnPlate": lines.append(_t("adv_panel.event.crystals_on_plate"))
 	if seen.has("SiliconEvent") and SILICON_EVENTS.has(str(seen.SiliconEvent)):
 		lines.append(_t(SILICON_EVENTS[str(seen.SiliconEvent)]))
 	for kind: String in STOPS:
@@ -334,6 +368,8 @@ static func reading_line(reading: Dictionary) -> String:
 	if ASSAYS.has(instrument):
 		return _t(ASSAYS[instrument]) + " " + _measured(reading, 100.0, 1) + " %"
 	match instrument:
+		"dp-bromine-assay": return _t("adv_panel.reading.bromine") % _measured(reading, 100.0, 1)
+		"dp-chlorine-assay": return _t("adv_panel.reading.chlorine") % _measured(reading, 100.0, 1)
 		"ph-densitometer": return _t("adv_panel.reading.density") % _measured(reading, 1.0, 2)
 		"ph-reflectometer": return _t("adv_panel.reading.reflectometer") % _measured(reading, 100.0, 1)
 		"si-energy-meter": return _t("adv_panel.reading.energy") % _measured(reading, 1.0 / 3.6e6, 1)
@@ -383,6 +419,13 @@ static func operation_text(kind: String, data: Dictionary) -> String:
 		"MakeSilverMirror": return _t("adv_panel.op.ph_mirror")
 		"ReadMirror": return _t("adv_panel.op.ph_read_mirror")
 		"RecoverSilverWithIron": return _t("adv_panel.op.ph_recover")
+		"StripBromine": return _t("adv_panel.op.dp_strip")
+		"MakePotassiumBromide": return _t("adv_panel.op.dp_salt")
+		"AssayBromideSalt": return _t("adv_panel.op.dp_assay")
+		"MakeEmulsion": return _t("adv_panel.op.dp_emulsify")
+		"RipenEmulsion": return _t("adv_panel.op.dp_ripen")
+		"WashEmulsion": return _t("adv_panel.op.dp_wash")
+		"CoatDryPlate": return _t("adv_panel.op.dp_coat")
 		"RunElectricFurnace": return _t("adv_panel.op.si_furnace")
 		"AssaySilicon": return _t("adv_panel.op.si_assay")
 		"ChlorinateSilicon": return _t("adv_panel.op.si_chlorine" if str(data.get("reagent", "")) == "si-chlorine" else "adv_panel.op.si_hcl")

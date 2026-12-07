@@ -181,6 +181,41 @@ impl Lab {
         Ok(lab)
     }
 
+    /// Whether this bench has the bromine tower and the emulsion (ADV1f-3).
+    pub fn has_dry_plate_work(&self) -> bool {
+        self.dry_plate_mode
+    }
+
+    /// ADV1f-3S: a photographic bench of ADV1c gains the dry-plate supplies and analyses. What
+    /// stands on it, and its clock, carry over; its record so far stays the ADV1c bench's own.
+    pub fn with_dry_plate_work(&self, seed: u64) -> Result<Self, LabError> {
+        if !self.photo_mode || self.dry_plate_mode {
+            return Err(LabError::Invalid(
+                "only the photographic bench takes the dry-plate supplies".into(),
+            ));
+        }
+        let fresh = standard_bench()?;
+        let mut bench = self.state.clone();
+        for id in [
+            BITTERN_STOCK,
+            CHLORINE_STOCK,
+            POTASH_STOCK,
+            OXALATE_STOCK,
+            GELATIN_STOCK,
+        ] {
+            check_cell_or_lot_empty(&bench, id)?;
+            if let Some(lot) = fresh.lots.get(id) {
+                bench.lots.insert(id.into(), lot.clone());
+            }
+        }
+        for id in [BROMINE_ASSAY, CHLORINE_ASSAY] {
+            if let Some(instrument) = fresh.instruments.get(id) {
+                bench.instruments.insert(id.into(), instrument.clone());
+            }
+        }
+        Self::new_dry_plate(bench, seed)
+    }
+
     fn dry_plate(&self) -> Result<(), LabError> {
         if self.dry_plate_mode {
             Ok(())

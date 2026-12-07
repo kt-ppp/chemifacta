@@ -2184,6 +2184,62 @@ pub enum Operation {
         emulsion: String,
         emulsion_kg: f64,
     },
+    /// ADV1f-4: weigh a lot of the cuprous oxide bench.
+    WeighCopperSample {
+        lot: String,
+    },
+    /// Hold a copper plate in the air of a furnace and cool it in water or in the air.
+    OxidizeCopperPlate {
+        plate: String,
+        temperature_k: f64,
+        duration_s: f64,
+        water_quench: bool,
+    },
+    /// One polishing with emery cloth; what comes off goes to `into`.
+    PolishCopperPlate {
+        plate: String,
+        into: String,
+    },
+    /// Copper vitriol, Rochelle salt, lye and sugar solutions held warm. A tartrate or sugar
+    /// mass of zero leaves that solution out.
+    ReduceCopperSolution {
+        vitriol: String,
+        vitriol_kg: f64,
+        rochelle: String,
+        rochelle_kg: f64,
+        lye: String,
+        lye_kg: f64,
+        sugar: String,
+        sugar_kg: f64,
+        temperature_k: f64,
+        duration_s: f64,
+        into: String,
+    },
+    /// Filter, wash and dry: `{into}-solid` and `{into}-filtrate`.
+    FilterCopperPrecipitate {
+        slurry: String,
+        water: String,
+        water_kg: f64,
+        into: String,
+    },
+    /// A pinch of powder in sulphuric acid, hydrochloric acid or ammonia, then diluted with
+    /// `water_kg` of water (zero: not diluted).
+    TestCopperPowder {
+        sample: String,
+        sample_kg: f64,
+        reagent: String,
+        reagent_kg: f64,
+        water: String,
+        water_kg: f64,
+        into: String,
+    },
+    /// A weighed powder heated in hydrogen; the boat is weighed before and after.
+    ReduceCopperInHydrogen {
+        sample: String,
+        sample_kg: f64,
+        temperature_k: f64,
+        into: String,
+    },
     /// ADV1d: run the electric furnace on a lot of quartz (or sand) and a lot of coke (or charcoal); the products go to
     /// `{into}-metal`, `{into}-carbide`, `{into}-residue` and `{into}-fume` (those that are not empty).
     RunElectricFurnace {

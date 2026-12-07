@@ -1009,6 +1009,8 @@ fn slice_readings(slice: &[RecordedStep], lab: &Lab) -> Value {
                             ElectroObservation::NickelEvent(e) => json!({"nickel_event": e}),
                             ElectroObservation::Emulsion(c) => json!({"emulsion": c}),
                             ElectroObservation::DryPlateLot(l) => json!({"dry_plate_lot": l}),
+                            ElectroObservation::CuprousLot(l) => json!({"cuprous_lot": l}),
+                            ElectroObservation::CopperTest(t) => json!({"copper_test": t}),
                         };
                         let material = lab.state().lots.get(target).map(|l| l.material.clone());
                         seen.push(json!({"key": key, "target": target, "material": material, "view": view}));

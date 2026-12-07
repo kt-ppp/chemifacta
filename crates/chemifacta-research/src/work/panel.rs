@@ -16,7 +16,7 @@ use super::{Result, error, materials, time};
 use crate::require;
 
 /// Panels whose sessions can be deferred (their export JSON is opaque here).
-pub const PANELS: [&str; 33] = [
+pub const PANELS: [&str; 34] = [
     "recovery",
     "preheater",
     "sulfuric",
@@ -51,6 +51,8 @@ pub const PANELS: [&str; 33] = [
     "silicon",
     "aluminium",
     "radiation",
+    // ADV1f-4 (no screen yet).
+    "cuprous",
 ];
 /// Largest panel export kept in a job (the panels' own save limit).
 pub const MAXIMUM_PANEL_BYTES: usize = 8 * 1024 * 1024;
@@ -333,6 +335,9 @@ pub(super) fn record_method(panel: &str, ops: &[&Operation], details: &[String])
     }
     if panel == "silicon" {
         return silicon_method(ops);
+    }
+    if panel == "cuprous" {
+        return cuprous_method(ops);
     }
     if panel == "copper-wet" {
         return copper_wet_method(ops);
@@ -675,6 +680,21 @@ fn photo_method(ops: &[&Operation]) -> Option<String> {
         Operation::RipenEmulsion { .. } => Some(saved::EMULSION_RIPEN.to_owned()),
         Operation::WashEmulsion { .. } => Some(saved::EMULSION_WASH.to_owned()),
         Operation::CoatDryPlate { .. } => Some(saved::DRY_PLATE_COAT.to_owned()),
+        _ => None,
+    })
+}
+
+/// ADV1f-4: the stored method of a cuprous oxide record: its first making or testing step;
+/// `None` (the work's name) for weighing or looking only.
+fn cuprous_method(ops: &[&Operation]) -> Option<String> {
+    use crate::saved;
+    ops.iter().find_map(|op| match op {
+        Operation::OxidizeCopperPlate { .. } => Some(saved::COPPER_PLATE_OXIDATION.to_owned()),
+        Operation::PolishCopperPlate { .. } => Some(saved::COPPER_PLATE_POLISH.to_owned()),
+        Operation::ReduceCopperSolution { .. } => Some(saved::COPPER_SUGAR_REDUCTION.to_owned()),
+        Operation::FilterCopperPrecipitate { .. } => Some(saved::COPPER_FILTRATION.to_owned()),
+        Operation::TestCopperPowder { .. } => Some(saved::COPPER_TUBE_TEST.to_owned()),
+        Operation::ReduceCopperInHydrogen { .. } => Some(saved::COPPER_HYDROGEN_ASSAY.to_owned()),
         _ => None,
     })
 }

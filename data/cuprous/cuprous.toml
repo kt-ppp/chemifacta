@@ -1,0 +1,94 @@
+# ADV1f-4 cuprous oxide (docs/process/ADV1f.md section 10). Everything here is provisional unless the
+# comment says it is from a source. Sources: Encyclopaedia Britannica 11th ed. ("Copper", "Glucose"),
+# US patent 1,640,335 (Grondahl), USGS Bulletin 2131 (molar volumes).
+schema_version = 1
+classification = "provisional"
+
+[oxidation]
+# Furnace range. The upper end is just under the melting point of copper (B2131: 1357.8 K).
+minimum_k = 773.0
+maximum_k = 1356.0
+maximum_s = 14400.0
+# Oxygen of the room air, bar.
+oxygen_bar = 0.21
+# Parabolic growth of the whole scale (mostly Cu2O): x^2 = k t. [provisional: no public table found]
+scale_k_ref_m2_per_s = 2.0e-11
+scale_activation_j_per_mol = 150000.0
+# Parabolic growth of the black outer CuO. [provisional]
+black_k_ref_m2_per_s = 2.0e-14
+black_activation_j_per_mol = 120000.0
+reference_k = 1273.0
+# Cooling: the black layer grows as at `cooling_k` (or the furnace temperature if lower).
+cooling_k = 973.0
+quench_s = 5.0
+air_cool_s = 300.0
+
+[plate]
+# The stock plate: mass, kg, and thickness, m (sets the area of both faces).
+mass_kg = 0.05
+thickness_m = 5.0e-4
+# B2131: copper 7.113 cm3/mol, cuprite 23.44 cm3/mol, tenorite 12.22 cm3/mol.
+copper_m3_per_mol = 7.113e-6
+cuprite_m3_per_mol = 23.44e-6
+tenorite_m3_per_mol = 12.22e-6
+# Depth one polishing with emery cloth takes off each face, m. [provisional]
+polish_depth_m = 5.0e-6
+# What the eye tells apart. [provisional]
+black_seen_m = 5.0e-8
+red_seen_m = 1.0e-7
+
+[reduction]
+minimum_k = 283.0
+maximum_k = 373.15
+maximum_s = 7200.0
+# Copper(II) one hexose reduces (Britannica "Glucose": 10 cm3 of Fehling's solution to 0.05 g).
+copper_per_hexose = 5.0
+# Share of the sugar that stops at gluconic acid; the rest goes on to glucaric acid. This share
+# gives 5 electrons a hexose. [simplification]
+gluconate_share = 0.25
+# Rate of the reduction, 1/s at 298.15 K ("slowly cold, at once hot"). [provisional]
+rate_298_per_s = 2.0e-4
+activation_j_per_mol = 85000.0
+# Rate at which the hydrates lose water (yellow to red, blue to black). [provisional]
+dehydration_298_per_s = 5.0e-6
+dehydration_activation_j_per_mol = 90000.0
+
+[test]
+maximum_sample_kg = 2.0e-3
+# Water to acid, by mass, from which the diluted cuprous chloride falls out. [provisional]
+dilution_ratio = 2.0
+# Share of the sample's copper a sign needs to be seen. [provisional]
+seen_share = 0.02
+
+[hydrogen]
+minimum_k = 423.0
+maximum_k = 1073.0
+maximum_sample_kg = 5.0e-2
+
+# Bench stocks (mol of solute per kg of water, and kg of solution).
+[bench]
+# Fehling's solution A and B as of the Britannica recipe, made up stronger and apart.
+vitriol_mol_per_kg = 0.28
+vitriol_kg = 0.5
+rochelle_mol_per_kg = 1.6
+rochelle_kg = 0.5
+lye_mol_per_kg = 3.6
+lye_kg = 0.5
+sugar_mol_per_kg = 0.5
+sugar_kg = 0.2
+sulfuric_mol_per_kg = 1.0
+sulfuric_kg = 0.3
+hydrochloric_mol_per_kg = 10.0
+hydrochloric_kg = 0.3
+ammonia_mol_per_kg = 5.0
+ammonia_kg = 0.3
+water_kg = 3.0
+
+[timing]
+weigh_s = 120.0
+furnace_overhead_s = 900.0
+polish_s = 900.0
+reduction_overhead_s = 900.0
+filter_s = 3600.0
+test_s = 900.0
+hydrogen_s = 5400.0

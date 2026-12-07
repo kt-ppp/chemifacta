@@ -33,13 +33,17 @@ const METHODS := {
 	"nickel": [SavedText.NICKEL_ROAST, SavedText.NICKEL_SMELT, SavedText.NICKEL_REFINE, SavedText.NICKEL_DEAD_ROAST, SavedText.NICKEL_REDUCE,
 		SavedText.NICKEL_HYDROXIDE, SavedText.NICKEL_IRON_CHARGE, SavedText.NICKEL_IRON_DISCHARGE, SavedText.NICKEL_ASSAY],
 	"photo": [SavedText.PHOTO_COAT, SavedText.PHOTO_EXPOSE, SavedText.PHOTO_DEVELOP, SavedText.PHOTO_FIX, SavedText.PHOTO_DENSITY,
-		SavedText.SILVER_MIRROR, SavedText.SILVER_RECOVERY],
+		SavedText.SILVER_MIRROR, SavedText.SILVER_RECOVERY, SavedText.BROMINE_STRIP, SavedText.POTASSIUM_BROMIDE, SavedText.BROMIDE_ASSAY,
+		SavedText.EMULSION_MAKE, SavedText.EMULSION_RIPEN, SavedText.EMULSION_WASH, SavedText.DRY_PLATE_COAT],
 	"silicon": [SavedText.SILICON_FURNACE, SavedText.SILICON_ASSAY, SavedText.SILICON_CHLORINATION, SavedText.SILICON_RECTIFICATION, SavedText.SILICON_ANALYSIS],
 }
 const REFUSALS := {
 	"short": "elec_panel.refusal.short",
 	"occupied": "elec_panel.refusal.occupied_or_collector",
 	"current_limit": "elec_panel.refusal.current_limit",
+	"silver_oxalate": "adv_panel.refusal.silver_oxalate",
+	"bromide_bath": "adv_panel.refusal.bromide_bath",
+	"wrong_bath": "elec_panel.refusal.invalid_electrolyte",
 	"invalid_setting": "elec_panel.refusal.invalid_setting",
 	"no_cell": "elec_panel.refusal.invalid_circuit",
 	"unsupported": "adv_panel.refusal.unsupported",
@@ -58,6 +62,10 @@ const REFUSALS := {
 	"nickel_reduction_temperature": "adv_panel.refusal.reduction_temperature",
 	"nickel_reduction_time": "adv_panel.refusal.reduction_time",
 }
+
+## A dropdown's entry for the newest sheet, plate or emulsion.
+const NEWEST := {"paper": "adv_panel.name.paper", "glass": "adv_panel.name.glass_plate",
+	"dry-plate": "adv_panel.name.dry_plate", "emulsion": "adv_panel.name.emulsion"}
 
 ## Set before the node enters the tree.
 var tab := "lead-acid"
@@ -515,11 +523,11 @@ func _build_nickel_iron(col: Control) -> void:
 
 func _build_photo(col: Control) -> void:
 	var mix := _section(col, "", "AdvMixSection")
-	var stocks := ["", "ph-water", "ph-salt", "ph-copperas", "ph-thiosulfate", "ph-ammonia", "ph-lye", "ph-formaldehyde", "ph-sugar", "ph-nitric-acid"]
+	var stocks := ["", "ph-water", "ph-salt", "ph-copperas", "ph-thiosulfate", "ph-ammonia", "ph-lye", "ph-formaldehyde", "ph-sugar", "ph-nitric-acid", "dp-oxalate"]
 	var parts: Array = []
 	for first: String in ["ph-water", "ph-copperas", ""]:
 		var ordered: Array = [first] + stocks.filter(func(s: String): return s != first) + ["auto:nitrate", "auto:mix"]
-		parts.append(_lot_row(mix, "AdvPart%d" % parts.size(), ordered, ["mix", "fix", "nitrate"], 50.0 if not first.is_empty() else 0.0))
+		parts.append(_lot_row(mix, "AdvPart%d" % parts.size(), ordered, ["mix", "fix", "nitrate", "kbr-salt"], 50.0 if not first.is_empty() else 0.0))
 	_button(mix, "ph_mix", func(): _queue("ph_mix", {"parts": _parts(parts)}, _part_names(parts)))
 
 	var dissolve := _section(col, "", "AdvDissolveSection")
@@ -537,8 +545,10 @@ func _build_photo(col: Control) -> void:
 			"silver": _chosen(nitrate[0])[0], "silver_grams": nitrate[1].value},
 		[substrate.get_item_text(substrate.selected), _chosen(salt[0])[1], _chosen(nitrate[0])[1]]))
 
+	_build_dry_plate(col)
+
 	var expose := _section(col, "", "AdvExposeSection")
-	var sheet := _cell_choice(expose, "AdvSheet", ["paper", "glass"])
+	var sheet := _cell_choice(expose, "AdvSheet", ["paper", "glass", "dry-plate"])
 	var light := _named_choice(expose, "adv_panel.input.light", "AdvLight",
 		[["shade", "adv_panel.light.shade"], ["sun", "adv_panel.light.sun"], ["overcast", "adv_panel.light.overcast"], ["candle", "adv_panel.light.candle"]])
 	var distance := _value_row(expose, "adv_panel.input.candle", 0.1, 5.0, 0.1, 1.0, "AdvDistance")
@@ -557,7 +567,7 @@ func _build_photo(col: Control) -> void:
 		[_chosen(sheet)[1], light.get_item_text(light.selected), _number("adv_panel.input.seconds", seconds.value)]))
 
 	var immerse := _section(col, "", "AdvImmerseSection")
-	var bath_sheet := _cell_choice(immerse, "AdvBathSheet", ["paper", "glass"])
+	var bath_sheet := _cell_choice(immerse, "AdvBathSheet", ["paper", "glass", "dry-plate"])
 	var bath_line := View.row(immerse)
 	bath_line.add_child(View.label(tr("adv_panel.input.bath"), "NoteLabel"))
 	var bath := _dropdown(bath_line, "AdvBath")
@@ -569,7 +579,7 @@ func _build_photo(col: Control) -> void:
 		[_chosen(bath_sheet)[1], _chosen(bath)[1], _number("elec_panel.input.minutes", minutes.value)]))
 
 	var read := _section(col, "", "AdvReadSection")
-	var read_sheet := _cell_choice(read, "AdvReadSheet", ["paper", "glass"])
+	var read_sheet := _cell_choice(read, "AdvReadSheet", ["paper", "glass", "dry-plate"])
 	var step := _value_row(read, "adv_panel.input.step", 1, 10, 1, 1, "AdvStep")
 	var read_row := View.row(read)
 	read_row.add_theme_constant_override("separation", 6)
@@ -603,6 +613,64 @@ func _build_photo(col: Control) -> void:
 	_button(recover, "ph_recover", func(): _queue("ph_recover",
 		{"bath": _chosen(used)[0], "iron_grams": iron[1].value, "minutes": snappedf(recover_minutes.value, 0.1), "temperature_c": mirror_temperature.value},
 		[_chosen(used)[1], _number("elec_panel.input.minutes", recover_minutes.value)]))
+
+
+## ADV1f-3S: bromine from bittern, the silver bromide emulsion and the dry
+## plate. The plate is then exposed, developed and read with the sections below.
+func _build_dry_plate(col: Control) -> void:
+	var strip := _section(col, "", "AdvStripSection")
+	_note(strip, "adv_panel.note.dry_plate", "AdvDryPlateDescription", "NoteLabel")
+	var bittern := _lot_row(strip, "AdvBittern", ["dp-bittern"], [], 10000.0, 20000.0)
+	var chlorine := _lot_row(strip, "AdvChlorine", ["dp-chlorine"], [], 2.5, 100.0)
+	var steam := _lot_row(strip, "AdvSteam", ["ph-water"], [], 2000.0, 20000.0)
+	var scrap := _lot_row(strip, "AdvScrap", ["ph-iron"], [], 6.0)
+	_button(strip, "dp_strip", func(): _queue("dp_strip",
+		{"bittern": _chosen(bittern[0])[0], "bittern_grams": bittern[1].value, "chlorine": _chosen(chlorine[0])[0], "chlorine_grams": chlorine[1].value,
+			"water": _chosen(steam[0])[0], "water_grams": steam[1].value, "iron": _chosen(scrap[0])[0], "iron_grams": scrap[1].value},
+		_part_names([bittern, chlorine, steam, scrap])))
+	_note(strip, "adv_panel.warning.acid_gas", "AdvChlorineWarning", "DangerLabel")
+
+	var salt := _section(col, "", "AdvSaltSection")
+	var liquor := _lot_only(salt, "AdvLiquor", ["auto:strip-liquor"], ["strip-liquor"])
+	var potash := _lot_only(salt, "AdvPotashSupply", ["dp-potash"], [])
+	_button(salt, "dp_salt", func(): _queue("dp_salt", {"liquor": _chosen(liquor)[0], "potash": _chosen(potash)[0]},
+		[_chosen(liquor)[1], _chosen(potash)[1]]))
+	var sample := _lot_row(salt, "AdvBromideSample", ["auto:kbr-salt"], ["kbr-salt"], 0.5, 5.0)
+	_button(salt, "dp_assay", func(): _queue("dp_assay", {"lot": _chosen(sample[0])[0], "grams": sample[1].value}, [_chosen(sample[0])[1]]))
+
+	var emulsify := _section(col, "", "AdvEmulsifySection")
+	var gelatin := _lot_row(emulsify, "AdvGelatin", ["dp-gelatin"], [], 3.0, 200.0)
+	_note(emulsify, "adv_panel.note.gelatin", "AdvGelatinNote")
+	var bromide := _lot_row(emulsify, "AdvBromide", ["auto:kbr-salt"], ["kbr-salt"], 3.0)
+	var silver := _lot_row(emulsify, "AdvEmulsionSilver", ["auto:nitrate"], ["nitrate"], 10.0)
+	var water := _lot_row(emulsify, "AdvEmulsionWater", ["ph-water"], [], 70.0)
+	var warmth := _value_row(emulsify, "adv_panel.input.celsius", 0, 100, 1, 45, "AdvEmulsifyTemperature")
+	_button(emulsify, "dp_emulsify", func(): _queue("dp_emulsify",
+		{"gelatin": _chosen(gelatin[0])[0], "gelatin_grams": gelatin[1].value, "bromide": _chosen(bromide[0])[0], "bromide_grams": bromide[1].value,
+			"silver": _chosen(silver[0])[0], "silver_grams": silver[1].value, "water": _chosen(water[0])[0], "water_grams": water[1].value,
+			"temperature_c": warmth.value},
+		_part_names([gelatin, bromide, silver, water]) + [_number("adv_panel.input.celsius", warmth.value)]))
+
+	var ripen := _section(col, "", "AdvRipenSection")
+	var jelly := _cell_choice(ripen, "AdvEmulsion", ["emulsion"])
+	var hours := _value_row(ripen, "adv_panel.input.ripen_hours", 0.1, 168.0, 0.05, 0.75, "AdvRipenHours")
+	var heat := _value_row(ripen, "adv_panel.input.celsius", 0, 100, 1, 100, "AdvRipenTemperature")
+	_button(ripen, "dp_ripen", func(): _queue("dp_ripen",
+		{"emulsion": _chosen(jelly)[0], "temperature_c": heat.value, "hours": snappedf(hours.value, 0.05)},
+		[_chosen(jelly)[1], _number("adv_panel.input.ripen_hours", hours.value), _number("adv_panel.input.celsius", heat.value)]))
+	View.button(ripen, tr("ceramics_panel.observe"), func(): _queue("observe", {"target": _chosen(jelly)[0]}, [_chosen(jelly)[1]])).name = "AdvObserveEmulsion"
+	_note(ripen, "adv_panel.note.ripening", "AdvRipeningNote")
+	var washing := _lot_row(ripen, "AdvWashWater", ["ph-water"], [], 700.0)
+	var minutes := _value_row(ripen, "elec_panel.input.minutes", 1, 1440, 1, 150, "AdvWashMinutes")
+	_button(ripen, "dp_wash", func(): _queue("dp_wash",
+		{"emulsion": _chosen(jelly)[0], "water": _chosen(washing[0])[0], "water_grams": washing[1].value, "minutes": minutes.value},
+		[_chosen(jelly)[1], _number("soap_panel.weigh_amount", washing[1].value), _number("elec_panel.input.minutes", minutes.value)]))
+
+	var pour := _section(col, "", "AdvPourSection")
+	var batch := _cell_choice(pour, "AdvPourEmulsion", ["emulsion"])
+	var grams := _value_row(pour, "soap_panel.weigh_amount", 0.1, 100.0, 0.1, 2.0, "AdvPourGrams")
+	_button(pour, "dp_coat", func(): _queue("dp_coat", {"emulsion": _chosen(batch)[0], "grams": snappedf(grams.value, 0.1)},
+		[_chosen(batch)[1], _number("soap_panel.weigh_amount", grams.value)]))
 
 
 func _build_silicon(col: Control) -> void:
@@ -721,6 +789,7 @@ func _fill_lot_choice(control: OptionButton, fixed: Array, made: Array) -> void:
 func _cell_name(cell: Dictionary) -> String:
 	var kind := str(cell.kind)
 	var name := tr({"paper": "adv_panel.name.paper", "glass": "adv_panel.name.glass_plate", "accumulator": "adv_panel.tab.lead_acid",
+		"emulsion": "adv_panel.name.emulsion_vessel", "dry-plate": "adv_panel.name.dry_plate",
 		"dry-cell": "adv_panel.tab.dry_cell", "nickel-iron": "adv_panel.tab.nickel_iron"}[kind])
 	return "%s %d" % [name, int(cell.number)]
 
@@ -754,8 +823,10 @@ func _render_sources(bench: Dictionary) -> void:
 		var control: OptionButton = entry[0]
 		var previous := str(View.value(control)) if control.item_count > 0 else ""
 		control.clear()
-		var first: String = "auto:" + str(entry[1][0])
-		View.add_option(control, tr("adv_panel.name.paper" if entry[1][0] == "paper" else "adv_panel.name.glass_plate"), first)
+		# The newest of a kind, also one the same work makes.
+		for kind: String in entry[1]:
+			if kind == str(entry[1][0]) or kind == "dry-plate":
+				View.add_option(control, tr(NEWEST[kind]), "auto:" + kind)
 		for cell: Dictionary in cells:
 			if str(cell.kind) in entry[1]: View.add_option(control, _cell_name(cell), str(cell.id))
 		if not previous.is_empty(): View.choose(control, previous)
@@ -1182,6 +1253,10 @@ func _render_curve(bench: Dictionary) -> void:
 	View.clear(curve_box)
 	var curve: Variant = bench.get("curve")
 	if not curve is Dictionary: return
+	if bool(curve.get("dry_plate", false)):
+		var note := View.label(tr("adv_panel.note.dry_plate_speed"), "MutedLabel", true)
+		note.name = "AdvDryPlateSpeedNote"
+		curve_box.add_child(note)
 	var rows := [["adv_panel.curve.fog", curve.get("fog"), "Fog"], ["adv_panel.curve.maximum", curve.get("d_max"), "Maximum"],
 		["adv_panel.curve.gamma", curve.get("gamma"), "Gamma"], ["adv_panel.curve.speed", curve.get("speed_log_e"), "Speed"]]
 	for row: Array in rows:

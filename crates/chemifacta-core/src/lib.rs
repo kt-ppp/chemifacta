@@ -17,6 +17,7 @@ pub mod brine_thermal;
 pub mod cellulose;
 pub mod copper_fire;
 pub mod copper_wet;
+pub mod cuprous;
 pub mod dyeing;
 pub mod electro;
 pub mod element;

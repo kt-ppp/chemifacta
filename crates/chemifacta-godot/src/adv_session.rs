@@ -6,7 +6,7 @@
 //! only. Backend evaluations and compositions stay in the replay-validated
 //! archive.
 
-use std::sync::OnceLock;
+use std::{borrow::Cow, sync::OnceLock};
 
 use chemifacta_core::{
     electro::{
@@ -88,7 +88,8 @@ impl Kind {
             Kind::LeadAcid => chemifacta_lab::lead_acid::lead_acid_lab(seed),
             Kind::DryCell => chemifacta_lab::leclanche::leclanche_lab(seed),
             Kind::Nickel => chemifacta_lab::nickel::nickel_lab(seed),
-            Kind::Photo => chemifacta_lab::photo::photo_lab(seed),
+            // ADV1f-3S: a new photographic bench has the dry-plate supplies.
+            Kind::Photo => chemifacta_lab::dry_plate::dry_plate_lab(seed),
             Kind::Silicon => chemifacta_lab::silicon::silicon_lab(seed),
         }
     }
@@ -115,6 +116,10 @@ struct WorkBatch {
 #[serde(deny_unknown_fields)]
 struct AdvFile {
     serial: u64,
+    /// ADV1f-3S: the record of the ADV1c photographic bench from before it
+    /// gained the dry-plate supplies (`experiment` goes on from its state).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    earlier: Option<ExperimentRecord>,
     experiment: Option<ExperimentRecord>,
     #[serde(default)]
     claim: Option<u64>,
@@ -192,10 +197,48 @@ fn nickel_refusal(message: &str) -> Option<Fail> {
     })
 }
 
+/// ADV1f-3: the refusals of the dry-plate work, each given the existing
+/// sentence of the same meaning. Ranges fall to `invalid_setting`.
+fn dry_plate_refusal(message: &str) -> Option<Fail> {
+    let has = |parts: &[&str]| parts.iter().any(|p| message.contains(p));
+    let code = if has(&["silver with oxalate is outside the model"]) {
+        "silver_oxalate"
+    } else if has(&["a bromide bath is outside the model of the chloride layer"]) {
+        "bromide_bath"
+    } else if has(&[
+        "not enough iron to take up the bromine",
+        "not enough potash for the iron",
+        "more emulsion than there is",
+    ]) {
+        "short"
+    } else if has(&[
+        "not a bittern the tower takes",
+        "the tower takes fresh bittern",
+        "chlorine drives out bromine",
+        "the steam is raised from water",
+        "the vapour is taken up on iron",
+        "the salt is made from the iron liquor",
+        "the iron is thrown down with potash",
+        "only the bromide salt is analysed",
+        "the emulsion is made in gelatin",
+        "the bromide is potassium bromide",
+        "the silver is silver nitrate solution",
+        "the gelatin is swollen in water",
+        "the jelly is washed in water",
+    ]) {
+        "unsupported"
+    } else if has(&["not a bath for a dry plate"]) {
+        "wrong_bath"
+    } else {
+        return None;
+    };
+    Some(Fail::Code(code))
+}
+
 /// Map a bench `LabError` to the screen's refusal codes.
 fn classify(error: LabError) -> Fail {
     let m = error.to_string();
-    if let Some(refused) = nickel_refusal(&m) {
+    if let Some(refused) = nickel_refusal(&m).or_else(|| dry_plate_refusal(&m)) {
         return refused;
     }
     let has = |parts: &[&str]| parts.iter().any(|p| m.contains(p));
@@ -216,8 +259,42 @@ fn classify(error: LabError) -> Fail {
     Fail::Other(m)
 }
 
-fn steps_of(file: &AdvFile) -> &[RecordedStep] {
-    file.experiment.as_ref().map_or(&[], |r| &r.steps)
+/// Every operation of the bench in order, over both records of a bench that
+/// gained the dry-plate supplies.
+fn steps_of(file: &AdvFile) -> Cow<'_, [RecordedStep]> {
+    let now: &[RecordedStep] = file.experiment.as_ref().map_or(&[], |r| &r.steps);
+    match &file.earlier {
+        Some(earlier) => Cow::Owned(earlier.steps.iter().chain(now).cloned().collect()),
+        None => Cow::Borrowed(now),
+    }
+}
+
+/// ADV1f-3S: a photographic bench from before the dry-plate work gains its
+/// supplies when a work first uses them (never on loading, so an old save
+/// stays as it was).
+fn gain_dry_plate_work(
+    kind: Kind,
+    file: &mut AdvFile,
+    live_lab: &mut Option<Lab>,
+    steps: &[Step],
+) -> Result<(), Fail> {
+    if kind != Kind::Photo {
+        return Ok(());
+    }
+    let asked = serde_json::to_string(steps).map_err(reason)?;
+    if !(asked.contains("\"dp_") || asked.contains("\"dp-")) {
+        return Ok(());
+    }
+    let lab = ensure_lab(kind, file, live_lab)?;
+    if lab.has_dry_plate_work() {
+        return Ok(());
+    }
+    // Another seed than the first record's, so its reading errors do not repeat.
+    let next = lab.with_dry_plate_work(2).map_err(classify)?;
+    file.earlier = file.experiment.take();
+    file.experiment = Some(next.record());
+    *live_lab = Some(next);
+    Ok(())
 }
 
 fn ensure_lab<'a>(
@@ -331,15 +408,25 @@ fn look(kind: Kind, lot: &chemifacta_core::metallurgy::lot::Lot) -> Value {
             .ok()
             .flatten()
             .map(|v| json!(v.kind)),
-        Kind::Photo => None,
+        Kind::Photo => chemifacta_core::photo::view::view_dry_lot(lot).map(|v| json!(v)),
     }
     .unwrap_or(Value::Null)
 }
 
 fn lots_view(kind: Kind, lab: &Lab, all: &[RecordedStep]) -> Vec<Value> {
+    // A photographic bench of an older save offers the dry-plate supplies too
+    // (it gains them when a work first uses them).
+    let offered = (kind == Kind::Photo && !lab.has_dry_plate_work())
+        .then(|| chemifacta_lab::dry_plate::standard_bench().ok())
+        .flatten();
+    let supplies = offered
+        .iter()
+        .flat_map(|bench| bench.lots.iter())
+        .filter(|(id, _)| id.starts_with("dp-"));
     lab.state()
         .lots
         .iter()
+        .chain(supplies)
         .filter_map(|(id, lot)| {
             let kg = lot.mass_kg(elements()).ok().filter(|kg| *kg > 0.0)?;
             let (tag, number) = tag_of(kind, id);
@@ -363,10 +450,12 @@ fn cells_view(kind: Kind, lab: &Lab) -> Vec<Value> {
                 ElectroCellSlot::Accumulator(_) => "accumulator",
                 ElectroCellSlot::DryCell(_) => "dry-cell",
                 ElectroCellSlot::NickelIron(_) => "nickel-iron",
+                ElectroCellSlot::Photo(s) if s.layer.is_some() => "dry-plate",
                 ElectroCellSlot::Photo(s) => match s.substrate {
                     Substrate::Paper => "paper",
                     Substrate::Glass => "glass",
                 },
+                ElectroCellSlot::Emulsion(_) => "emulsion",
                 _ => return None,
             };
             let number = tag_of(kind, id).1;
@@ -504,8 +593,11 @@ fn curve(all: &[RecordedStep]) -> Value {
         .filter_map(|(i, d)| Some((e0.log10() - p.sheet.wedge_density_step * i as f64, (*d)?)))
         .collect();
     match chemifacta_core::photo::sheet::characteristic_curve(&points) {
-        Some(fit) => json!({"sheet": sheet, "fog": fit.fog, "d_max": fit.d_max,
-            "gamma": fit.gamma, "speed_log_e": fit.speed_log_e, "points": points}),
+        Some(fit) => {
+            json!({"sheet": sheet, "dry_plate": tag_of(Kind::Photo, sheet).0 == "dryplate",
+            "fog": fit.fog, "d_max": fit.d_max,
+            "gamma": fit.gamma, "speed_log_e": fit.speed_log_e, "points": points})
+        }
         None => Value::Null,
     }
 }
@@ -518,7 +610,7 @@ fn public_state(kind: Kind, file: &AdvFile, lab: Option<&Lab>) -> Value {
     let Some(lab) = lab else {
         return json!({"ok": true, "bench": null, "claim": file.claim});
     };
-    let all = steps_of(file);
+    let all = &steps_of(file)[..];
     let calibrated: serde_json::Map<String, Value> = lab
         .state()
         .instruments
@@ -573,6 +665,7 @@ fn work_on(
 ) -> Result<(String, Vec<String>), Fail> {
     let before = serde_json::to_string(&file).map_err(reason)?;
     let start = steps_of(&file).len();
+    gain_dry_plate_work(kind, &mut file, &mut live_lab, steps)?;
     let action = draft_action(steps);
     let batch = file.works.len();
     let mut stages = Vec::with_capacity(steps.len());
@@ -610,11 +703,23 @@ fn restore(kind: Kind, input: &str) -> Result<(AdvFile, Option<Lab>), Fail> {
         .transpose()
         .map_err(reason)?;
     // The archive must be this bench's, not another bench's valid record.
+    // The photographic panel also holds the ADV1c bench of older saves.
+    let version = |lab: &Lab| lab.record().manifest.model_version;
+    let own = |found: String| -> Result<bool, Fail> {
+        Ok(found == version(&kind.lab(1).map_err(reason)?)
+            || (kind == Kind::Photo
+                && found == version(&chemifacta_lab::photo::photo_lab(1).map_err(reason)?)))
+    };
     if let Some(lab) = &lab
-        && lab.record().manifest.model_version
-            != kind.lab(1).map_err(reason)?.record().manifest.model_version
+        && !own(version(lab))?
     {
         return Err("bench archive of another bench".to_string().into());
+    }
+    if let Some(earlier) = &file.earlier {
+        let earlier = Lab::replay(earlier).map_err(reason)?;
+        if kind != Kind::Photo || !own(version(&earlier))? {
+            return Err("bench archive of another bench".to_string().into());
+        }
     }
     Ok((file, lab))
 }

@@ -189,6 +189,50 @@ pub(super) enum Step {
         minutes: f64,
         temperature_c: f64,
     },
+    DpStrip {
+        bittern: String,
+        bittern_grams: f64,
+        chlorine: String,
+        chlorine_grams: f64,
+        water: String,
+        water_grams: f64,
+        iron: String,
+        iron_grams: f64,
+    },
+    DpSalt {
+        liquor: String,
+        potash: String,
+    },
+    DpAssay {
+        lot: String,
+        grams: f64,
+    },
+    DpEmulsify {
+        gelatin: String,
+        gelatin_grams: f64,
+        bromide: String,
+        bromide_grams: f64,
+        silver: String,
+        silver_grams: f64,
+        water: String,
+        water_grams: f64,
+        temperature_c: f64,
+    },
+    DpRipen {
+        emulsion: String,
+        temperature_c: f64,
+        hours: f64,
+    },
+    DpWash {
+        emulsion: String,
+        water: String,
+        water_grams: f64,
+        minutes: f64,
+    },
+    DpCoat {
+        emulsion: String,
+        grams: f64,
+    },
     SiFurnace {
         quartz: String,
         quartz_grams: f64,
@@ -266,7 +310,8 @@ fn lot_id(kind: Kind, lab: &Lab, name: &str) -> Result<String, Fail> {
         .ok_or(Fail::Code("short"))
 }
 
-/// `auto:cell` (a bench has one kind of cell), `auto:paper`, `auto:glass`.
+/// `auto:cell` (a bench has one kind of cell), `auto:paper`, `auto:glass`,
+/// `auto:emulsion`, `auto:dry-plate`.
 fn cell_id(kind: Kind, lab: &Lab, name: &str) -> Result<String, Fail> {
     let Some(want) = name.strip_prefix("auto:") else {
         return Ok(name.to_owned());
@@ -317,7 +362,7 @@ fn acid_parts(specific_gravity: f64, total_kg: f64) -> Result<Vec<(String, f64)>
 fn fixes(kind: Kind, file: &AdvFile, parts: &[(String, f64)]) -> bool {
     let mut stocks = Vec::new();
     for (id, _) in parts {
-        stocks_in(kind, steps_of(file), id, 0, &mut stocks);
+        stocks_in(kind, &steps_of(file), id, 0, &mut stocks);
     }
     stocks.iter().any(|s| s == photo_bench::THIOSULFATE)
 }
@@ -390,8 +435,10 @@ fn operation(kind: Kind, file: &AdvFile, lab: &Lab, step: &Step) -> Result<Opera
         Step::Observe { target } => {
             let target = if lab.state().lots.contains_key(target) {
                 target.clone()
-            } else if matches!(target.as_str(), "auto:cell" | "auto:paper" | "auto:glass")
-                || lab.state().electro_cells.contains_key(target)
+            } else if matches!(
+                target.as_str(),
+                "auto:cell" | "auto:paper" | "auto:glass" | "auto:emulsion" | "auto:dry-plate"
+            ) || lab.state().electro_cells.contains_key(target)
             {
                 cell(target)?
             } else {
@@ -761,6 +808,83 @@ fn operation(kind: Kind, file: &AdvFile, lab: &Lab, step: &Step) -> Result<Opera
             duration_s: minutes * 60.0,
             temperature_k: kelvin(*temperature_c),
         },
+        Step::DpStrip {
+            bittern,
+            bittern_grams,
+            chlorine,
+            chlorine_grams,
+            water,
+            water_grams,
+            iron,
+            iron_grams,
+        } => Operation::StripBromine {
+            bittern: lot(bittern)?,
+            bittern_kg: kg(*bittern_grams)?,
+            chlorine: lot(chlorine)?,
+            chlorine_kg: kg(*chlorine_grams)?,
+            water: lot(water)?,
+            steam_kg: kg(*water_grams)?,
+            iron: lot(iron)?,
+            iron_kg: kg(*iron_grams)?,
+            into: new("strip"),
+        },
+        Step::DpSalt { liquor, potash } => Operation::MakePotassiumBromide {
+            liquor: lot(liquor)?,
+            potash: lot(potash)?,
+            into: new("kbr"),
+        },
+        Step::DpAssay { lot: name, grams } => Operation::AssayBromideSalt {
+            lot: lot(name)?,
+            sample_kg: kg(*grams)?,
+        },
+        Step::DpEmulsify {
+            gelatin,
+            gelatin_grams,
+            bromide,
+            bromide_grams,
+            silver,
+            silver_grams,
+            water,
+            water_grams,
+            temperature_c,
+        } => Operation::MakeEmulsion {
+            gelatin: lot(gelatin)?,
+            gelatin_kg: kg(*gelatin_grams)?,
+            bromide: lot(bromide)?,
+            bromide_kg: kg(*bromide_grams)?,
+            silver: lot(silver)?,
+            silver_kg: kg(*silver_grams)?,
+            water: lot(water)?,
+            water_kg: kg(*water_grams)?,
+            temperature_k: kelvin(*temperature_c),
+            into: new("emulsion"),
+        },
+        Step::DpRipen {
+            emulsion,
+            temperature_c,
+            hours,
+        } => Operation::RipenEmulsion {
+            emulsion: cell(emulsion)?,
+            temperature_k: kelvin(*temperature_c),
+            duration_s: hours * 3600.0,
+        },
+        Step::DpWash {
+            emulsion,
+            water,
+            water_grams,
+            minutes,
+        } => Operation::WashEmulsion {
+            emulsion: cell(emulsion)?,
+            water: lot(water)?,
+            water_kg: kg(*water_grams)?,
+            duration_s: minutes * 60.0,
+            into: new("washings"),
+        },
+        Step::DpCoat { emulsion, grams } => Operation::CoatDryPlate {
+            plate: new("dryplate"),
+            emulsion: cell(emulsion)?,
+            emulsion_kg: kg(*grams)?,
+        },
         Step::SiFurnace {
             quartz,
             quartz_grams,
@@ -896,6 +1020,13 @@ pub(super) fn op_action(op: &Operation) -> &'static str {
         Operation::MakeSilverMirror { .. } => "ph_mirror",
         Operation::ReadMirror { .. } => "ph_read_mirror",
         Operation::RecoverSilverWithIron { .. } => "ph_recover",
+        Operation::StripBromine { .. } => "dp_strip",
+        Operation::MakePotassiumBromide { .. } => "dp_salt",
+        Operation::AssayBromideSalt { .. } => "dp_assay",
+        Operation::MakeEmulsion { .. } => "dp_emulsify",
+        Operation::RipenEmulsion { .. } => "dp_ripen",
+        Operation::WashEmulsion { .. } => "dp_wash",
+        Operation::CoatDryPlate { .. } => "dp_coat",
         Operation::RunElectricFurnace { .. } => "si_furnace",
         Operation::AssaySilicon { .. } => "si_assay",
         Operation::ChlorinateSilicon { reagent, .. } if reagent == silicon_bench::CHLORINE => {
@@ -941,6 +1072,13 @@ fn step_action(step: &Step) -> &'static str {
         Step::PhMirror { .. } => "ph_mirror",
         Step::PhReadMirror { .. } => "ph_read_mirror",
         Step::PhRecover { .. } => "ph_recover",
+        Step::DpStrip { .. } => "dp_strip",
+        Step::DpSalt { .. } => "dp_salt",
+        Step::DpAssay { .. } => "dp_assay",
+        Step::DpEmulsify { .. } => "dp_emulsify",
+        Step::DpRipen { .. } => "dp_ripen",
+        Step::DpWash { .. } => "dp_wash",
+        Step::DpCoat { .. } => "dp_coat",
         Step::SiFurnace { .. } => "si_furnace",
         Step::SiAssay { .. } => "si_assay",
         Step::SiChlorinate { chlorine: true, .. } => "si_chlorine",

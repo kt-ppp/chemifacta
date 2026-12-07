@@ -231,6 +231,9 @@ pub enum ElectroObservation {
     PhotoSheet(chemifacta_core::photo::view::SheetView),
     PhotoLot(chemifacta_core::photo::view::LiquidView),
     PhotoEvent(crate::photo::PhotoEvent),
+    /// ADV1f-4: a lot of the cuprous oxide bench, or the signs of a test tube.
+    CuprousLot(chemifacta_core::cuprous::view::CuprousLook),
+    CopperTest(crate::cuprous::CopperTestSeen),
     /// ADV1d: a lot of the silicon bench, or something seen working with it.
     SiliconLot(chemifacta_core::silicon::view::SiliconLotView),
     SiliconEvent(crate::silicon::SiliconEvent),
@@ -322,6 +325,8 @@ pub enum ElectroEvaluation {
     Bayer(Box<crate::bayer::BayerEvaluation>),
     /// ADV1c photographic silver chloride, silver mirror and silver recovery.
     Photo(Box<crate::photo::PhotoEvaluation>),
+    /// ADV1f-4 cuprous oxide.
+    Cuprous(Box<crate::cuprous::CuprousEvaluation>),
     /// ADV1d electric-furnace silicon, its assay, chlorination and rectification.
     Silicon(Box<crate::silicon::SiliconEvaluation>),
     /// ADV1f Leclanche dry cell and the ore analysis.
@@ -349,6 +354,7 @@ impl ElectroEvaluation {
             Self::Aluminium(e) => e.atmosphere_exchange(),
             Self::Bayer(e) => e.atmosphere_exchange(),
             Self::Photo(e) => e.atmosphere_exchange(),
+            Self::Cuprous(e) => e.atmosphere_exchange(),
             Self::Silicon(e) => e.atmosphere_exchange(),
             Self::Leclanche(e) => e.atmosphere_exchange(),
             Self::Nickel(e) => e.atmosphere_exchange(),
@@ -1526,7 +1532,14 @@ impl Lab {
                 .dry_plate_mode
                 .then(|| chemifacta_core::photo::view::view_dry_lot(lot))
                 .flatten();
-            if let Some(seen) = plate_work {
+            let copper = if self.cuprous_mode {
+                chemifacta_core::cuprous::view::view_lot(lot).map_err(core)?
+            } else {
+                None
+            };
+            if let Some(seen) = copper {
+                ElectroObservation::CuprousLot(seen)
+            } else if let Some(seen) = plate_work {
                 ElectroObservation::DryPlateLot(seen)
             } else if let Some(seen) = dry {
                 ElectroObservation::DryCellLot(seen)

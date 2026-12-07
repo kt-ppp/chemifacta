@@ -17,6 +17,7 @@ pub mod copper_fire;
 pub mod copper_panel;
 pub mod copper_refining;
 pub mod copper_wet;
+pub mod cuprous;
 pub mod dry_plate;
 pub mod dyeing;
 pub mod electro;
@@ -161,6 +162,8 @@ pub struct Lab {
     photo_mode: bool,
     /// ADV1f-3 bromine and dry-plate bench (on the photographic bench).
     dry_plate_mode: bool,
+    /// ADV1f-4 cuprous oxide bench (on the electrochemistry bench).
+    cuprous_mode: bool,
     silicon_mode: bool,
     /// MET2a wet copper tank and its analyses (on the electrochemistry bench).
     copper_wet_mode: bool,
@@ -274,6 +277,7 @@ impl Lab {
             nuclear_mode: false,
             photo_mode: false,
             dry_plate_mode: false,
+            cuprous_mode: false,
             silicon_mode: false,
             copper_wet_mode: false,
             copper_fire_mode: false,
@@ -700,6 +704,13 @@ impl Lab {
             .manifest
             .models
             .iter()
+            .any(|x| x == cuprous::MODEL_TAG)
+        {
+            Self::new_cuprous(record.initial.clone(), record.seed)?
+        } else if record
+            .manifest
+            .models
+            .iter()
             .any(|x| x == dry_plate::MODEL_TAG)
         {
             // Asked before the photographic tag, which this bench carries too.
@@ -933,6 +944,13 @@ impl Lab {
             .any(|x| x == silicon::MODEL_TAG)
         {
             Self::new_silicon(record.initial.clone(), record.seed)?
+        } else if record
+            .manifest
+            .models
+            .iter()
+            .any(|x| x == cuprous::MODEL_TAG)
+        {
+            Self::new_cuprous(record.initial.clone(), record.seed)?
         } else if record
             .manifest
             .models
@@ -2467,6 +2485,85 @@ impl Lab {
                 emulsion,
                 emulsion_kg,
             } => self.coat_dry_plate_op(b, plate, (emulsion, *emulsion_kg), r, rng)?,
+            Operation::WeighCopperSample { lot } => self.weigh_copper_sample_op(b, lot, r, rng)?,
+            Operation::OxidizeCopperPlate {
+                plate,
+                temperature_k,
+                duration_s,
+                water_quench,
+            } => self.oxidize_copper_plate_op(
+                b,
+                plate,
+                *temperature_k,
+                *duration_s,
+                *water_quench,
+                r,
+            )?,
+            Operation::PolishCopperPlate { plate, into } => {
+                self.polish_copper_plate_op(b, plate, into, r, rng)?
+            }
+            Operation::ReduceCopperSolution {
+                vitriol,
+                vitriol_kg,
+                rochelle,
+                rochelle_kg,
+                lye,
+                lye_kg,
+                sugar,
+                sugar_kg,
+                temperature_k,
+                duration_s,
+                into,
+            } => self.reduce_copper_solution_op(
+                b,
+                [
+                    (vitriol, *vitriol_kg),
+                    (rochelle, *rochelle_kg),
+                    (lye, *lye_kg),
+                    (sugar, *sugar_kg),
+                ],
+                *temperature_k,
+                *duration_s,
+                into,
+                r,
+                rng,
+            )?,
+            Operation::FilterCopperPrecipitate {
+                slurry,
+                water,
+                water_kg,
+                into,
+            } => self.filter_copper_precipitate_op(b, slurry, (water, *water_kg), into, r, rng)?,
+            Operation::TestCopperPowder {
+                sample,
+                sample_kg,
+                reagent,
+                reagent_kg,
+                water,
+                water_kg,
+                into,
+            } => self.test_copper_powder_op(
+                b,
+                (sample, *sample_kg),
+                (reagent, *reagent_kg),
+                (water, *water_kg),
+                into,
+                r,
+                rng,
+            )?,
+            Operation::ReduceCopperInHydrogen {
+                sample,
+                sample_kg,
+                temperature_k,
+                into,
+            } => self.reduce_copper_in_hydrogen_op(
+                b,
+                (sample, *sample_kg),
+                *temperature_k,
+                into,
+                r,
+                rng,
+            )?,
             Operation::RunElectricFurnace {
                 quartz,
                 quartz_kg,
