@@ -3,6 +3,7 @@
 pub mod air_separation;
 pub mod aluminium;
 pub mod ammonia_recovery;
+pub mod bayer;
 pub mod blank;
 mod brine_adapter;
 pub mod brine_purification;
@@ -151,6 +152,8 @@ pub struct Lab {
     nickel_mode: bool,
     /// ELEC4b aluminium cell (on the electrochemistry bench).
     aluminium_mode: bool,
+    /// ELEC4d Bayer process (on the electrochemistry bench).
+    bayer_mode: bool,
     /// NUC1b.1 radiation bench (decay, detectors, counting).
     nuclear_mode: bool,
     /// ADV1c photographic bench (on the electrochemistry bench).
@@ -264,6 +267,7 @@ impl Lab {
             leclanche_mode: false,
             nickel_mode: false,
             aluminium_mode: false,
+            bayer_mode: false,
             nuclear_mode: false,
             photo_mode: false,
             silicon_mode: false,
@@ -672,6 +676,8 @@ impl Lab {
             .any(|x| x == aluminium::MODEL_TAG)
         {
             Self::new_aluminium(record.initial.clone(), record.seed)?
+        } else if record.manifest.models.iter().any(|x| x == bayer::MODEL_TAG) {
+            Self::new_bayer(record.initial.clone(), record.seed)?
         } else if record
             .manifest
             .models
@@ -899,6 +905,8 @@ impl Lab {
             .any(|x| x == aluminium::MODEL_TAG)
         {
             Self::new_aluminium(record.initial.clone(), record.seed)?
+        } else if record.manifest.models.iter().any(|x| x == bayer::MODEL_TAG) {
+            Self::new_bayer(record.initial.clone(), record.seed)?
         } else if record
             .manifest
             .models
@@ -2794,6 +2802,88 @@ impl Lab {
             } => self.sample_smelter_bath_op(b, cell, *sample_kg, into, r, rng)?,
             Operation::AssaySmelterBath { lot, sample_kg } => {
                 self.assay_smelter_bath_op(b, lot, *sample_kg, r, rng)?
+            }
+            Operation::PrepareBayerLiquor {
+                caustic,
+                caustic_kg,
+                water,
+                water_kg,
+                into,
+            } => self.prepare_bayer_liquor_op(
+                b,
+                [(caustic, *caustic_kg), (water, *water_kg)],
+                into,
+                r,
+                rng,
+            )?,
+            Operation::DigestBauxite {
+                ore,
+                ore_kg,
+                liquor,
+                liquor_kg,
+                temperature_k,
+                duration_s,
+                liquor_into,
+                residue_into,
+            } => self.digest_bauxite_op(
+                b,
+                (ore, *ore_kg),
+                (liquor, *liquor_kg),
+                *temperature_k,
+                *duration_s,
+                liquor_into,
+                residue_into,
+                r,
+                rng,
+            )?,
+            Operation::WashRedMud {
+                liquor,
+                residue,
+                stages,
+                liquor_into,
+                mud_into,
+            } => {
+                self.wash_red_mud_op(b, liquor, residue, *stages, liquor_into, mud_into, r, rng)?
+            }
+            Operation::PrecipitateHydrate {
+                liquor,
+                liquor_kg,
+                seed,
+                temperature_k,
+                duration_s,
+                liquor_into,
+                hydrate_into,
+            } => self.precipitate_hydrate_op(
+                b,
+                (liquor, *liquor_kg),
+                seed.as_ref().map(|(id, kg)| (id.as_str(), *kg)),
+                *temperature_k,
+                *duration_s,
+                liquor_into,
+                hydrate_into,
+                r,
+                rng,
+            )?,
+            Operation::CalcineHydrate {
+                lot,
+                lot_kg,
+                temperature_k,
+                duration_s,
+                into,
+            } => self.calcine_hydrate_op(
+                b,
+                (lot, *lot_kg),
+                *temperature_k,
+                *duration_s,
+                into,
+                r,
+                rng,
+            )?,
+            Operation::AssayBayerSolid { lot, sample_kg } => {
+                self.assay_bayer_solid_op(b, lot, *sample_kg, r, rng)?
+            }
+            Operation::AssayBayerLiquor { lot, sample_kg } => {
+                self.assay_bayer_liquor_op(b, lot, *sample_kg, r, rng)?
             }
             Operation::CalculateElectrodeMassChange {
                 balance,

@@ -5,6 +5,7 @@ mod adv1f2_nickel;
 mod adv1f_leclanche;
 mod ammonia_recovery;
 mod elec4b_aluminium;
+mod elec4d_bayer;
 mod ferm1_fermentation;
 mod ferm2_food;
 mod ferm2_pharma;

@@ -85,6 +85,8 @@ pub fn physical_cargo(cargo: &str) -> &str {
         // thorium nitrate as a solution in closed drums [simplification].
         "uranium_yellow" | "rare_earth_oxalate" | "radium_chloride" => "soda_ash",
         "thorium_nitrate" => "water",
+        // ELEC4-3: aluminium ingots are carried as refined copper is, in pigs [simplification: M11 has no cargo of its own].
+        "aluminium" => "coal",
         "tallow" | "coconut_oil" | "caustic_liquor" | "caustic_soda" | "crude_glycerin"
         | "liquid_ammonia" | "nitric_acid" | "nitrite_liquor" | "crude_oil"
         | "retort_crude_oil" | "lamp_oil" | "naphtha" | "heavy_oil" | "alizarin_paste" => "water",

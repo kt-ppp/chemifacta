@@ -114,6 +114,32 @@ t_per_person_day = 0.3
 construction_silver_per_t_per_day = 300_000
 water_kg_per_kg = 30.0
 
+# ELEC4-3: the aluminium works. 1 g of the day's metal is the unit of the size (a pot of the
+# potline makes about a kilogram and a half a day); `construction_silver_per_t_per_day` includes the
+# pots' first charge of bath and their start-up heat (docs/process/ELEC4-3.md 4). Direct current from
+# the power houses of the works' cell (several may stand in one cell). [provisional]
+[aluminium_works]
+min_grams_per_day = 20_000
+max_grams_per_day = 1_000_000
+default_grams_per_day = 200_000
+min_crew = 4
+t_per_person_day = 0.05
+construction_silver_per_t_per_day = 600_000
+water_kg_per_kg = 20.0
+
+# ELEC4-4: the alumina works (Bayer). The size is the bauxite a day. The construction includes
+# the first charge of caustic liquor that stays in the plant (docs/process/ELEC4-4.md 7): about
+# 4 t of NaOH for a tonne of ore a day, at the merchants' 106.69 silver/kg, and the plant itself
+# [provisional]. The cooling and washing water is the model's; `water_kg_per_kg` is the washing-down.
+[alumina_works]
+min_grams_per_day = 100_000
+max_grams_per_day = 5_000_000
+default_grams_per_day = 1_000_000
+min_crew = 4
+t_per_person_day = 0.5
+construction_silver_per_t_per_day = 800_000
+water_kg_per_kg = 1.0
+
 # The merchants' chemicals of the three works, silver a kg [provisional]. The
 # sulfuric acid is the resin chain's (data/economy/resin-works.toml). The
 # ethanol 90 % is 0.9 of the ethanol market's reference a kg of the spirit
@@ -136,6 +162,15 @@ salt = 3.76
 blank_paper = 8.0
 graphite_electrode = 6.0
 chlorine = 3.0
+# ELEC4-3: the aluminium works' four feeds that no merchant of the game's chains sells
+# (ELEC4.md 6: alumina, cryolite, aluminium fluoride, carbon anodes are outside goods for now).
+# Alumina 8 cents a pound (1890) and refined cryolite 60 dollars a long ton are at the ledger's wage
+# parity (1 dollar = 50 coins); the aluminium fluoride (1.5 x the cryolite) and the carbon anode (half
+# the graphite electrode) have no source [provisional].
+alumina = 8.82
+cryolite = 2.95
+aluminium_fluoride = 4.43
+carbon_anode = 3.0
 
 # The city merchants' chalk (acid saccharification's neutraliser), silver a kg
 # of CaCO3, with the freight added [provisional: the price of slaked lime of

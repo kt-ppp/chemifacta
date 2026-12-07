@@ -104,7 +104,8 @@ mod ferm2;
 mod resin;
 mod resin_own;
 pub use ferm::{
-    AdvMake, FermLimit, FermPlant, FermRecord, FermState, FermWorksSettings, PreMethod, ferm_crew,
+    AdvMake, AluminaSetting, FermLimit, FermPlant, FermRecord, FermState, FermWorksSettings,
+    PreMethod, ferm_crew,
 };
 pub use resin::{
     PhenolicSetting, ResinLimit, ResinMerchantSettings, ResinPlant, ResinRecord, ResinState,
@@ -332,7 +333,11 @@ pub const RARE_EARTH_OXALATE: &str = "rare_earth_oxalate";
 pub const RADIUM_CHLORIDE: &str = "radium_chloride";
 pub const RADIOACTIVE_RESIDUE: &str = "radioactive_residue";
 pub const RADIOACTIVE_LIQUOR: &str = "radioactive_liquor";
-pub const ITEMS: [&str; 105] = [
+/// ELEC4-3: the aluminium ingot of the aluminium works.
+pub const ALUMINIUM: &str = chemifacta_core::electro::aluminium::works::ALUMINIUM;
+/// ELEC4-4: the alumina of the Bayer works (the potline takes it before the merchants').
+pub const ALUMINA: &str = chemifacta_core::bayer::works::ALUMINA_ITEM;
+pub const ITEMS: [&str; 107] = [
     WOOD,
     WOOD_BROADLEAF,
     WOOD_CONIFER,
@@ -438,6 +443,8 @@ pub const ITEMS: [&str; 105] = [
     RADIUM_CHLORIDE,
     RADIOACTIVE_RESIDUE,
     RADIOACTIVE_LIQUOR,
+    ALUMINIUM,
+    ALUMINA,
 ];
 /// The wood item a lot of wood is kept as: by the forest sample it was cut
 /// from (the unsorted one when it does not say).
@@ -804,6 +811,8 @@ impl WorksSettings {
             | WorksKind::PhotoWorks
             | WorksKind::SiliconFurnaceWorks
             | WorksKind::ChlorosilaneWorks
+            | WorksKind::AluminiumWorks
+            | WorksKind::AluminaWorks
             | WorksKind::PowderMagazine
             | WorksKind::PulpMill
             | WorksKind::CarbonDisulfideWorks
@@ -1013,9 +1022,13 @@ pub enum WorksKind {
     CopperSmelterWorks,
     /// MET3b-2 「銀の精錬所」: Pattinson steps, the cupel and the boil of the anode slime.
     SilverRefinery,
+    /// ELEC4-3 「アルミニウムの電解所」: a potline on the direct current of the power houses of its cell.
+    AluminiumWorks,
+    /// ELEC4-4 「アルミナ工場」: the Bayer circuit on bauxite (the name is a TODO of the screens).
+    AluminaWorks,
 }
 impl WorksKind {
-    pub const ALL: [Self; 49] = [
+    pub const ALL: [Self; 51] = [
         Self::LoggingCamp,
         Self::CharcoalKiln,
         Self::CokeOvens,
@@ -1065,6 +1078,8 @@ impl WorksKind {
         Self::LeadBlastFurnaceWorks,
         Self::CopperSmelterWorks,
         Self::SilverRefinery,
+        Self::AluminiumWorks,
+        Self::AluminaWorks,
     ];
     pub fn code(self) -> &'static str {
         match self {
@@ -1117,6 +1132,8 @@ impl WorksKind {
             Self::LeadBlastFurnaceWorks => "lead_blast_furnace_works",
             Self::CopperSmelterWorks => "copper_smelter_works",
             Self::SilverRefinery => "silver_refinery",
+            Self::AluminiumWorks => "aluminium_works",
+            Self::AluminaWorks => "alumina_works",
         }
     }
     pub fn from_code(code: &str) -> Option<Self> {
@@ -1290,6 +1307,8 @@ pub enum WorksReason {
     WasteFull,
     /// NUC1f: too few of the roster can take the day within the dose limit.
     DoseLimit,
+    /// ELEC4-4: no bauxite in the yards for the alumina works.
+    NoBauxite,
 }
 impl WorksReason {
     pub fn code(self) -> &'static str {
@@ -1308,6 +1327,7 @@ impl WorksReason {
             Self::SlagOutOfRange => "slag_out_of_range",
             Self::FurnaceOutOfRange => "furnace_out_of_range",
             Self::NoSand => "no_sand",
+            Self::NoBauxite => "no_bauxite",
             Self::NoSodaAsh => "no_soda_ash",
             Self::NotMelting => "not_melting",
             Self::NoPhosphateRock => "no_phosphate_rock",
@@ -2275,6 +2295,8 @@ pub enum WorksRefusal {
     NoRadiumChloride,
     /// NUC1e: no radioactive residue or liquor to dispose.
     NoRadioactiveStore,
+    /// ELEC4-3: no aluminium of the aluminium works to sell.
+    NoAluminium,
     OffSpecification,
     /// ACID2e: magazine siting/capacity/safeguards, refinery safeguards, orders, repair.
     InvalidMagazine,
@@ -2413,6 +2435,7 @@ impl WorksRefusal {
             Self::NoRareEarthOxalate => "no_rare_earth_oxalate",
             Self::NoRadiumChloride => "no_radium_chloride",
             Self::NoRadioactiveStore => "no_radioactive_store",
+            Self::NoAluminium => "no_aluminium",
             Self::OffSpecification => "off_specification",
             Self::InvalidMagazine => "invalid_magazine",
             Self::MagazineTooCloseToCity => "magazine_too_close_to_city",
@@ -3649,6 +3672,9 @@ impl RegionalIndustry {
             }
             WorksKind::PhotoWorks => {
                 account.ensure_ware_market(crate::Ware::PhotoPaper)?;
+            }
+            WorksKind::AluminiumWorks => {
+                account.ensure_ware_market(crate::Ware::Aluminium)?;
             }
             WorksKind::SiliconFurnaceWorks => {
                 account.ensure_ware_market(crate::Ware::SiliconMetal)?;
@@ -5031,9 +5057,9 @@ impl RegionalIndustry {
                     WorksKind::AccumulatorWorks
                     | WorksKind::PhotoWorks
                     | WorksKind::SiliconFurnaceWorks
-                    | WorksKind::ChlorosilaneWorks => {
-                        self.adv1_works_ready(&works, region, &pool)?
-                    }
+                    | WorksKind::ChlorosilaneWorks
+                    | WorksKind::AluminiumWorks
+                    | WorksKind::AluminaWorks => self.adv1_works_ready(&works, region, &pool)?,
                     WorksKind::PulpMill
                     | WorksKind::CarbonDisulfideWorks
                     | WorksKind::ViscoseWorks
@@ -5181,7 +5207,9 @@ impl RegionalIndustry {
                                     WorksKind::AccumulatorWorks
                                     | WorksKind::PhotoWorks
                                     | WorksKind::SiliconFurnaceWorks
-                                    | WorksKind::ChlorosilaneWorks => self.step_adv1_works(
+                                    | WorksKind::ChlorosilaneWorks
+                                    | WorksKind::AluminiumWorks
+                                    | WorksKind::AluminaWorks => self.step_adv1_works(
                                         &works, next_day, emissions, at, &mut pool,
                                     )?,
                                     WorksKind::PulpMill

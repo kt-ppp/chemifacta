@@ -295,6 +295,8 @@ fn ware_arg(ware: &GString) -> Result<chemifacta_economy::Ware, MineRefusal> {
         "thorium_nitrate" => Ok(chemifacta_economy::Ware::ThoriumNitrate),
         "rare_earth_oxalate" => Ok(chemifacta_economy::Ware::RareEarthOxalate),
         "radium_chloride" => Ok(chemifacta_economy::Ware::RadiumChloride),
+        // ELEC4-3.
+        "aluminium" => Ok(chemifacta_economy::Ware::Aluminium),
         // FERM2-4.
         "salicylic_acid" => Ok(chemifacta_economy::Ware::SalicylicAcid),
         "aspirin" => Ok(chemifacta_economy::Ware::Aspirin),
@@ -1516,6 +1518,8 @@ impl EconomySession {
                     "chlorosilane_market",
                     chemifacta_economy::Ware::Chlorosilane,
                 ),
+                // ELEC4-3.
+                ("aluminium_market", chemifacta_economy::Ware::Aluminium),
                 (
                     "uranium_yellow_market",
                     chemifacta_economy::Ware::UraniumYellow,

@@ -7,6 +7,9 @@ use serde::Deserialize;
 use crate::electro::Error;
 
 pub const ALUMINIUM_SOURCE: &str = include_str!("../../../../../data/elec/aluminium.toml");
+/// ELEC4-3: the works' `[works]` table. Kept apart from [`ALUMINIUM_SOURCE`], whose
+/// fingerprint the bench records carry.
+const WORKS_SOURCE: &str = include_str!("../../../../../data/elec/aluminium-works.toml");
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -22,6 +25,7 @@ pub struct Params {
     pub bench: Bench,
     pub assay: Assay,
     pub timing: Timing,
+    pub works: PotWorks,
 }
 
 #[derive(Debug, Clone, Copy, Deserialize)]
@@ -105,6 +109,22 @@ pub struct Bench {
     pub minimum_anode_kg: f64,
 }
 
+/// ELEC4-3: the reference pot of the works' potline (one pot of the many the works runs).
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PotWorks {
+    pub current_a: f64,
+    pub gap_m: f64,
+    pub working_k: f64,
+    pub cryolite_kg: f64,
+    pub aluminium_fluoride_kg: f64,
+    pub fluorspar_kg: f64,
+    pub alumina_kg: f64,
+    pub anode_kg: f64,
+    /// The most the pot's temperature may differ after a day from its working temperature, K.
+    pub max_drift_k: f64,
+}
+
 #[derive(Debug, Clone, Copy, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Assay {
@@ -129,7 +149,7 @@ pub struct Timing {
 pub fn params() -> Result<&'static Params, Error> {
     static P: OnceLock<Result<Params, Error>> = OnceLock::new();
     P.get_or_init(|| {
-        let p: Params = toml::from_str(ALUMINIUM_SOURCE)
+        let p: Params = toml::from_str(&format!("{ALUMINIUM_SOURCE}\n{WORKS_SOURCE}"))
             .map_err(|e| Error::Data(format!("aluminium.toml: {e}")))?;
         if p.schema_version != 1 || p.classification != "provisional" {
             return Err(Error::Data(

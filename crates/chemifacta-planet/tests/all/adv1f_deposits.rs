@@ -1,8 +1,9 @@
 //! ADV1f-1: the manganese ore of the coal-and-iron hills and the nickel sulfide ore of the arid
-//! plateau: placed last (older deposits keep their numbers), on their host rock, as whole-ore lots
-//! that conserve mass, and the mined manganese ore packs a dry cell. A planet saved before them
-//! still loads. The mined ore and a field sample of either deposit go onto the bench and are used
-//! there (ADV1f-2).
+//! plateau: appended after the older deposits (which keep their numbers; the ELEC4d bauxite
+//! follows the manganese ore in region 3), on their host rock, as whole-ore lots that conserve
+//! mass, and the mined manganese ore packs a dry cell. A planet saved before them still loads.
+//! The mined ore and a field sample of either deposit go onto the bench and are used there
+//! (ADV1f-2).
 
 use chemifacta_core::{
     electro::leclanche::{DryCell, lots},
@@ -14,21 +15,21 @@ use chemifacta_planet::*;
 use chemifacta_world::{Grams, Mineral, SurveyTarget, WaterLiters};
 
 #[test]
-fn the_two_new_deposits_are_last_and_make_whole_ore_lots() {
+fn the_two_new_deposits_keep_their_numbers_and_make_whole_ore_lots() {
     let config = PlanetConfig::bundled().unwrap();
     let e = ElementTable::builtin().unwrap();
     for seed in [1, 12, 0x4348_454d, u64::MAX] {
-        for (number, mineral, count, grade) in [
-            (3, Mineral::Pyrolusite, 7, 600_000..=800_000),
-            (6, Mineral::Millerite, 5, 30_000..=80_000),
+        for (number, mineral, nth, count, grade) in [
+            (3, Mineral::Pyrolusite, 7, 8, 600_000..=800_000),
+            (6, Mineral::Millerite, 5, 5, 30_000..=80_000),
         ] {
             let mut region = config.generate_region(seed, number).unwrap();
             assert_eq!(region, config.generate_region(seed, number).unwrap());
             let deposits = region.truth().deposits();
             assert_eq!(deposits.len(), count);
-            let d = deposits.last().unwrap();
-            assert_eq!((d.id.0, d.mineral), (count as u64, mineral));
-            assert!(deposits[..count - 1].iter().all(|d| d.mineral != mineral));
+            let d = &deposits[nth - 1];
+            assert_eq!((d.id.0, d.mineral), (nth as u64, mineral));
+            assert!(deposits[..nth - 1].iter().all(|d| d.mineral != mineral));
             let ppm = u64::from(d.grade_ppm().unwrap());
             assert!(grade.contains(&ppm), "{ppm}");
             let id = d.id;
@@ -48,7 +49,13 @@ fn a_mined_manganese_ore_packs_a_dry_cell() {
     let config = PlanetConfig::bundled().unwrap();
     let e = ElementTable::builtin().unwrap();
     let mut region = config.generate_region(12, 3).unwrap();
-    let id = region.truth().deposits().last().unwrap().id;
+    let id = region
+        .truth()
+        .deposits()
+        .iter()
+        .find(|d| d.mineral == Mineral::Pyrolusite)
+        .unwrap()
+        .id;
     let ore = region.extract_ore(id, Grams(400)).unwrap();
     let ore = ore_lot(&region, id, Mineral::Pyrolusite, &ore).unwrap();
     let liquid = lots::prepare_liquor(
@@ -78,6 +85,12 @@ fn a_planet_whose_slots_predate_the_new_ores_still_validates() {
     let mut config = PlanetConfig::bundled().unwrap();
     let has = |c: &PlanetConfig, r: ResourceKind| c.slots.iter().any(|s| s.resources.contains(&r));
     assert!(has(&config, ResourceKind::ManganeseOre) && has(&config, ResourceKind::NickelOre));
+    // A save of the release with these two ores but before the bauxite (ELEC4d).
+    for slot in &mut config.slots {
+        slot.resources.retain(|r| *r != ResourceKind::AluminiumOre);
+    }
+    config.validate().unwrap();
+    // A save from before these two ores as well.
     for slot in &mut config.slots {
         slot.resources
             .retain(|r| !matches!(r, ResourceKind::ManganeseOre | ResourceKind::NickelOre));
@@ -94,7 +107,13 @@ fn mined_ore_and_field_samples_are_used_on_the_benches() {
         (6, Mineral::Millerite, "material.nickel_sulfide_ore"),
     ] {
         let mut region = config.generate_region(12, number).unwrap();
-        let deposit = region.truth().deposits().last().unwrap().clone();
+        let deposit = region
+            .truth()
+            .deposits()
+            .iter()
+            .find(|d| d.mineral == mineral)
+            .unwrap()
+            .clone();
         assert_eq!(
             region.surface_target(deposit.position).unwrap(),
             SurveyTarget::Deposit(deposit.id)

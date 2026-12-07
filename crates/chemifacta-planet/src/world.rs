@@ -3148,6 +3148,10 @@ impl World {
                 chemifacta_economy::Ware::RadiumChloride => {
                     industry.take_item_for_sale(item, WorksRefusal::NoRadiumChloride)?;
                 }
+                // ELEC4-3: the aluminium ingot, after the buyers' inspection.
+                chemifacta_economy::Ware::Aluminium => {
+                    industry.take_item_for_sale(item, WorksRefusal::NoAluminium)?;
+                }
             }
             Ok(sale)
         })
@@ -4447,6 +4451,7 @@ fn ware_item(ware: chemifacta_economy::Ware) -> &'static str {
         chemifacta_economy::Ware::ThoriumNitrate => works::THORIUM_NITRATE,
         chemifacta_economy::Ware::RareEarthOxalate => works::RARE_EARTH_OXALATE,
         chemifacta_economy::Ware::RadiumChloride => works::RADIUM_CHLORIDE,
+        chemifacta_economy::Ware::Aluminium => works::ALUMINIUM,
     }
 }
 
@@ -4661,6 +4666,13 @@ fn ware_goods(
         chemifacta_economy::Ware::RadiumChloride => {
             industry.inspect_nuc1_stock(item, WorksRefusal::NoRadiumChloride)?;
             (industry.nuc1_sale_kg(item)?, Default::default())
+        }
+        chemifacta_economy::Ware::Aluminium => {
+            industry.inspect_adv1_stock(item, WorksRefusal::NoAluminium)?;
+            (
+                held(industry, item, WorksRefusal::NoAluminium)?,
+                Default::default(),
+            )
         }
     })
 }

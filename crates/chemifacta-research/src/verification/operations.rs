@@ -430,6 +430,8 @@ pub fn operation_facts(op: &P) -> OperationFacts {
         | P::AssayManganeseOre { lot, .. }
         | P::AssayNickelSample { lot, .. }
         | P::AssaySmelterBath { lot, .. }
+        | P::AssayBayerSolid { lot, .. }
+        | P::AssayBayerLiquor { lot, .. }
         | P::AssayWetCopperLiquor { lot, .. }
         | P::AssayWetCopperSolid { lot, .. }
         | P::AssayCopperSample { lot, .. } => f(PORTION).samples([lot]),
@@ -722,6 +724,44 @@ pub fn operation_facts(op: &P) -> OperationFacts {
         }
         P::TapSmelterMetal { cell, into } => f(Making).samples([cell]).products([into]),
         P::SampleSmelterBath { cell, into, .. } => f(PORTION).samples([cell]).products([into]),
+        // --- the Bayer process ------------------------------------------------
+        P::PrepareBayerLiquor {
+            caustic,
+            water,
+            into,
+            ..
+        } => f(Making).samples([caustic, water]).products([into]),
+        P::DigestBauxite {
+            ore,
+            liquor,
+            liquor_into,
+            residue_into,
+            ..
+        } => f(Making)
+            .samples([ore])
+            .reagents([liquor])
+            .products([liquor_into, residue_into]),
+        P::WashRedMud {
+            liquor,
+            residue,
+            liquor_into,
+            mud_into,
+            ..
+        } => f(Making)
+            .samples([liquor, residue])
+            .products([liquor_into, mud_into])
+            .emptied([liquor, residue]),
+        P::PrecipitateHydrate {
+            liquor,
+            seed,
+            liquor_into,
+            hydrate_into,
+            ..
+        } => f(Making)
+            .samples([liquor])
+            .reagents(seed.iter().map(|(id, _)| id))
+            .products([liquor_into, hydrate_into]),
+        P::CalcineHydrate { lot, into, .. } => f(Making).samples([lot]).products([into]),
         // --- the radiation bench ----------------------------------------------
         P::InstallNuclearDetector { .. } | P::WaitNuclear { .. } => f(Setup),
         P::ReceiveNuclearSample { into, .. } => f(Moving).products([into]),

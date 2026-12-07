@@ -82,11 +82,17 @@ pub enum Substance {
     Pyrolusite,
     /// Nickel sulfide NiS (millerite), the nickel of a sulfide ore (ADV1f).
     Millerite,
+    /// Gibbsite Al(OH)3 of the bauxite (ELEC4d).
+    Gibbsite,
+    /// Boehmite AlO(OH) of the bauxite (ELEC4d).
+    Boehmite,
+    /// Anatase TiO2 of the bauxite (ELEC4d).
+    Anatase,
 }
 
 impl Substance {
     /// Every substance in fixed enum order (conservation audits iterate this).
-    pub const ALL: [Self; 29] = [
+    pub const ALL: [Self; 32] = [
         Self::NaCl,
         Self::MgCl2,
         Self::CaCl2,
@@ -116,6 +122,9 @@ impl Substance {
         Self::ThSiO4,
         Self::Pyrolusite,
         Self::Millerite,
+        Self::Gibbsite,
+        Self::Boehmite,
+        Self::Anatase,
     ];
     pub fn formula(self) -> &'static str {
         match self {
@@ -148,6 +157,9 @@ impl Substance {
             Self::ThSiO4 => "ThSiO4",
             Self::Pyrolusite => "MnO2",
             Self::Millerite => "NiS",
+            Self::Gibbsite => "Al(OH)3",
+            Self::Boehmite => "AlO(OH)",
+            Self::Anatase => "TiO2",
         }
     }
     pub fn is_salt(self) -> bool {

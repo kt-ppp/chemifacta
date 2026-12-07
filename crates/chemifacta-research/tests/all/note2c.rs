@@ -658,7 +658,7 @@ fn lineage_is_deterministic_and_renumbers_containers() {
 #[test]
 fn every_instrument_is_in_the_table() {
     use chemifacta_lab::{
-        aluminium, ammonia_recovery as ammonia, chlor_alkali, coal_gas, copper_fire,
+        aluminium, ammonia_recovery as ammonia, bayer, chlor_alkali, coal_gas, copper_fire,
         copper_refining, copper_wet, dyeing, electro, fertilizer, glass, high_pressure, lead_acid,
         leclanche, lime, metallurgy, nickel, nitric, organic, petroleum, photo, preheater, resin,
         rubber, salt_lake, soap, sulfuric_acid as acid,
@@ -680,6 +680,7 @@ fn every_instrument_is_in_the_table() {
         leclanche::leclanche_lab(1).unwrap().record(),
         nickel::nickel_lab(1).unwrap().record(),
         aluminium::aluminium_lab(1).unwrap().record(),
+        bayer::bayer_lab(1).unwrap().record(),
         photo::photo_lab(1).unwrap().record(),
         electro::electro_lab(1).unwrap().record(),
         electro::panel_lab(1).unwrap().record(),

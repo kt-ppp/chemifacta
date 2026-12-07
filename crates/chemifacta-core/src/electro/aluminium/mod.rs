@@ -9,6 +9,7 @@ pub mod params;
 pub mod species;
 pub mod thermo;
 pub mod view;
+pub mod works;
 
 pub use cell::{
     BathTruth, SmelterCell, SmelterHeatReport, SmelterRunReport, SmelterStop, SmelterVoltage,

@@ -75,6 +75,8 @@ pub const URANIUM_YELLOW_WARE: &str = "uranium_yellow";
 pub const THORIUM_NITRATE_WARE: &str = "thorium_nitrate";
 pub const RARE_EARTH_OXALATE_WARE: &str = "rare_earth_oxalate";
 pub const RADIUM_CHLORIDE_WARE: &str = "radium_chloride";
+/// ELEC4-3 「アルミニウム」.
+pub const ALUMINIUM_WARE: &str = "aluminium";
 /// POLY1d-2 「再生セルロースの繊維」「セロハン」.
 pub const RAYON_FIBER_WARE: &str = "rayon_fiber";
 pub const CELLOPHANE_WARE: &str = "cellophane";
@@ -152,10 +154,12 @@ pub enum Ware {
     ThoriumNitrate,
     RareEarthOxalate,
     RadiumChloride,
+    /// ELEC4-3: aluminium (the ingot), sold only when it meets the buyers' standard.
+    Aluminium,
 }
 
 impl Ware {
-    pub const ALL: [Self; 37] = [
+    pub const ALL: [Self; 38] = [
         Self::Glass,
         Self::Lime,
         Self::BleachingPowder,
@@ -193,6 +197,7 @@ impl Ware {
         Self::ThoriumNitrate,
         Self::RareEarthOxalate,
         Self::RadiumChloride,
+        Self::Aluminium,
     ];
     pub fn code(self) -> &'static str {
         match self {
@@ -233,6 +238,7 @@ impl Ware {
             Self::ThoriumNitrate => THORIUM_NITRATE_WARE,
             Self::RareEarthOxalate => RARE_EARTH_OXALATE_WARE,
             Self::RadiumChloride => RADIUM_CHLORIDE_WARE,
+            Self::Aluminium => ALUMINIUM_WARE,
         }
     }
 }
@@ -502,6 +508,15 @@ struct Nuc1File {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct AluminiumFile {
+    schema_version: u32,
+    #[allow(dead_code)]
+    classification: String,
+    aluminium: WareSettings,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct CelluloseFile {
     schema_version: u32,
     #[allow(dead_code)]
@@ -707,6 +722,13 @@ impl WareSettings {
                     _ => file.chlorosilane,
                 }
             }
+            Ware::Aluminium => {
+                let file: AluminiumFile =
+                    toml::from_str(include_str!("../../../data/economy/aluminium-market.toml"))
+                        .map_err(invalid)?;
+                require(file.schema_version == 1, "aluminium market schema")?;
+                file.aluminium
+            }
             Ware::Litharge => {
                 let file: LithargeFile =
                     toml::from_str(include_str!("../../../data/economy/litharge-market.toml"))
@@ -761,7 +783,8 @@ impl WareSettings {
                 | Ware::UraniumYellow
                 | Ware::ThoriumNitrate
                 | Ware::RareEarthOxalate
-                | Ware::RadiumChloride,
+                | Ware::RadiumChloride
+                | Ware::Aluminium,
                 None,
             ) => true,
             _ => false,
@@ -805,7 +828,8 @@ impl WareSettings {
                 | Ware::UraniumYellow
                 | Ware::ThoriumNitrate
                 | Ware::RareEarthOxalate
-                | Ware::RadiumChloride,
+                | Ware::RadiumChloride
+                | Ware::Aluminium,
                 None,
             ) => true,
             _ => false,
@@ -1013,6 +1037,7 @@ fn slot(data: &SaveData, ware: Ware) -> Option<&WareMarkets> {
         Ware::ThoriumNitrate => m.thorium_nitrate.as_ref(),
         Ware::RareEarthOxalate => m.rare_earth_oxalate.as_ref(),
         Ware::RadiumChloride => m.radium_chloride.as_ref(),
+        Ware::Aluminium => m.aluminium.as_ref(),
     }
 }
 
@@ -1056,6 +1081,7 @@ fn slot_mut(data: &mut SaveData, ware: Ware) -> Option<&mut WareMarkets> {
         Ware::ThoriumNitrate => m.thorium_nitrate.as_mut(),
         Ware::RareEarthOxalate => m.rare_earth_oxalate.as_mut(),
         Ware::RadiumChloride => m.radium_chloride.as_mut(),
+        Ware::Aluminium => m.aluminium.as_mut(),
     }
 }
 
@@ -1167,6 +1193,7 @@ pub(crate) fn adopt(
         Ware::ThoriumNitrate => state.thorium_nitrate = markets,
         Ware::RareEarthOxalate => state.rare_earth_oxalate = markets,
         Ware::RadiumChloride => state.radium_chloride = markets,
+        Ware::Aluminium => state.aluminium = markets,
     }
     Ok(())
 }

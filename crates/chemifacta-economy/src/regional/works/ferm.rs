@@ -70,6 +70,8 @@ struct RawFile {
     photo_works: RawPlant,
     silicon_furnace_works: RawPlant,
     chlorosilane_works: RawPlant,
+    aluminium_works: RawPlant,
+    alumina_works: RawPlant,
     ferm2_merchant: BTreeMap<String, f64>,
 }
 
@@ -114,6 +116,10 @@ pub struct FermWorksSettings {
     pub photo_works: FermPlant,
     pub silicon_furnace_works: FermPlant,
     pub chlorosilane_works: FermPlant,
+    /// ELEC4-3: the aluminium works.
+    pub aluminium_works: FermPlant,
+    /// ELEC4-4: the Bayer works.
+    pub alumina_works: FermPlant,
     pub ferm2_merchant: BTreeMap<String, f64>,
 }
 
@@ -137,6 +143,8 @@ impl FermWorksSettings {
                 photo_works: raw.photo_works.into(),
                 silicon_furnace_works: raw.silicon_furnace_works.into(),
                 chlorosilane_works: raw.chlorosilane_works.into(),
+                aluminium_works: raw.aluminium_works.into(),
+                alumina_works: raw.alumina_works.into(),
                 ferm2_merchant: raw.ferm2_merchant,
             };
             let positive = |x: f64| x.is_finite() && x > 0.0;
@@ -172,6 +180,8 @@ impl FermWorksSettings {
             WorksKind::PhotoWorks => &self.photo_works,
             WorksKind::SiliconFurnaceWorks => &self.silicon_furnace_works,
             WorksKind::ChlorosilaneWorks => &self.chlorosilane_works,
+            WorksKind::AluminiumWorks => &self.aluminium_works,
+            WorksKind::AluminaWorks => &self.alumina_works,
             _ => return None,
         })
     }
@@ -213,7 +223,7 @@ impl WorksKind {
     }
     /// FERM2-3: the pharmaceutical works, the solvent works and the sugar
     /// refinery (they share `FermState` and `FermRecord`).
-    pub const FERM2: [Self; 7] = [
+    pub const FERM2: [Self; 9] = [
         Self::PharmaWorks,
         Self::SolventWorks,
         Self::SugarRefinery,
@@ -221,17 +231,21 @@ impl WorksKind {
         Self::PhotoWorks,
         Self::SiliconFurnaceWorks,
         Self::ChlorosilaneWorks,
+        Self::AluminiumWorks,
+        Self::AluminaWorks,
     ];
     pub fn is_ferm2(self) -> bool {
         Self::FERM2.contains(&self)
     }
     /// ADV1e: the four works of the advanced materials (they share
     /// `FermState` and `FermRecord` with FERM2-3).
-    pub const ADV1: [Self; 4] = [
+    pub const ADV1: [Self; 6] = [
         Self::AccumulatorWorks,
         Self::PhotoWorks,
         Self::SiliconFurnaceWorks,
         Self::ChlorosilaneWorks,
+        Self::AluminiumWorks,
+        Self::AluminaWorks,
     ];
     pub fn is_adv1(self) -> bool {
         Self::ADV1.contains(&self)
@@ -320,6 +334,27 @@ pub struct FermState {
     /// chlorosilane works.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub adv: Option<AdvMake>,
+    /// ELEC4-4: the alumina works' digestion and washing (none: the standard circuit).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub alumina: Option<AluminaSetting>,
+}
+
+/// ELEC4-4: what the player sets of the alumina works.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AluminaSetting {
+    pub digestion_celsius: u16,
+    /// Counter-current washings of the red mud.
+    pub wash_stages: u8,
+}
+
+impl AluminaSetting {
+    pub fn model(self) -> chemifacta_core::bayer::works::Setting {
+        chemifacta_core::bayer::works::Setting {
+            digestion_k: f64::from(self.digestion_celsius) + 273.15,
+            wash_stages: self.wash_stages,
+        }
+    }
 }
 
 /// ADV1e: what an advanced-materials works makes.
@@ -332,6 +367,10 @@ pub enum AdvMake {
     SiliconCarbide,
     ChlorosilaneHcl,
     ChlorosilaneChlorine,
+    /// ELEC4-3: the potline.
+    Aluminium,
+    /// ELEC4-4: alumina from bauxite.
+    Alumina,
 }
 
 impl AdvMake {
@@ -343,6 +382,8 @@ impl AdvMake {
             Self::SiliconCarbide => "silicon_carbide",
             Self::ChlorosilaneHcl => "chlorosilane_hcl",
             Self::ChlorosilaneChlorine => "chlorosilane_chlorine",
+            Self::Aluminium => "aluminium",
+            Self::Alumina => "alumina",
         }
     }
     /// The kind of works the make belongs to.
@@ -352,6 +393,8 @@ impl AdvMake {
             Self::PhotoPaper => WorksKind::PhotoWorks,
             Self::SiliconMetal | Self::SiliconCarbide => WorksKind::SiliconFurnaceWorks,
             Self::ChlorosilaneHcl | Self::ChlorosilaneChlorine => WorksKind::ChlorosilaneWorks,
+            Self::Aluminium => WorksKind::AluminiumWorks,
+            Self::Alumina => WorksKind::AluminaWorks,
         }
     }
 }
@@ -402,6 +445,7 @@ impl FermState {
             solvent: None,
             refinery: false,
             adv: None,
+            alumina: None,
         }
     }
     pub fn distillery(setting: DistillSetting) -> Self {
@@ -415,6 +459,7 @@ impl FermState {
             solvent: None,
             refinery: false,
             adv: None,
+            alumina: None,
         }
     }
     pub fn vinegar(setting: VinegarSetting) -> Self {
@@ -428,6 +473,7 @@ impl FermState {
             solvent: None,
             refinery: false,
             adv: None,
+            alumina: None,
         }
     }
 }
@@ -440,6 +486,11 @@ pub(super) fn checked_ferm(kind: WorksKind, grams_per_day: u64, state: &FermStat
         .ok_or_else(|| refusal(WorksRefusal::InvalidFermWorks))?;
     if !plant.size.in_range(grams_per_day) {
         return Err(refusal(WorksRefusal::InvalidFermRate));
+    }
+    if let Some(setting) = state.alumina
+        && (kind != WorksKind::AluminaWorks || setting.model().check().is_err())
+    {
+        return Err(refusal(WorksRefusal::InvalidFermWorks));
     }
     if kind.is_ferm2() {
         let none = state.pre.is_none() && state.distill.is_none() && state.vinegar.is_none();
@@ -511,6 +562,8 @@ pub enum FermLimit {
     SiliconMetal,
     HydrochloricAcid,
     Power,
+    /// ELEC4-4: no bauxite for the alumina works.
+    Bauxite,
     /// The spirit holds wood spirit (methanol).
     MethanolInSpirit,
     Fuel,
@@ -541,6 +594,7 @@ impl FermLimit {
             Self::Silver => "silver",
             Self::NitricAcid => "nitric_acid",
             Self::Sand => "sand",
+            Self::Bauxite => "bauxite",
             Self::Carbon => "carbon",
             Self::SiliconMetal => "silicon_metal",
             Self::HydrochloricAcid => "hydrochloric_acid",
@@ -563,6 +617,7 @@ impl FermLimit {
             Self::Silver => WorksReason::NoSilverFeed,
             Self::NitricAcid => WorksReason::NoNitricAcidFeed,
             Self::Sand => WorksReason::NoSand,
+            Self::Bauxite => WorksReason::NoBauxite,
             Self::Carbon => WorksReason::NoCarbonFeed,
             Self::SiliconMetal => WorksReason::NoSiliconMetalFeed,
             Self::HydrochloricAcid => WorksReason::NoHydrochloricAcidFeed,

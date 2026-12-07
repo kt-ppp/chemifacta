@@ -356,6 +356,9 @@ pub enum Mineral {
     /// the arid plateau (ADV1f; a simplification of a pentlandite-pyrrhotite
     /// ore).
     Millerite,
+    /// Karst bauxite of the carbonate hills: gibbsite with a little boehmite,
+    /// iron oxide, kaolinite clay and anatase (ELEC4d; docs/process/ELEC4-4.md).
+    Bauxite,
 }
 
 impl Mineral {
@@ -377,12 +380,15 @@ impl Mineral {
             Self::Monazite => Substance::CePO4,
             Self::Pyrolusite => Substance::Pyrolusite,
             Self::Millerite => Substance::Millerite,
+            Self::Bauxite => Substance::Gibbsite,
         }
     }
     /// Host lithology checked on generation and load (fictional geology rule).
     pub fn host_geology(self) -> Geology {
         match self {
-            Self::Limestone | Self::Galena | Self::Uraninite => Geology::CarbonateHills,
+            Self::Limestone | Self::Galena | Self::Uraninite | Self::Bauxite => {
+                Geology::CarbonateHills
+            }
             Self::Coal | Self::Pyrite => Geology::CoalBearingSediments,
             Self::NativeSulfur
             | Self::Pumice
