@@ -727,6 +727,28 @@ func _draw_works_mark(center: Vector2, kind: String) -> void:
 			draw_line(center + Vector2(at, -6.5), center + Vector2(at, 6.5), ACCENT, 1.4, true)
 			draw_line(center + Vector2(-6.5, at), center + Vector2(6.5, at), ACCENT, 1.4, true)
 		return
+	# NUC1S / ELEC4S: ▶ uranium works, ◀ monazite works (filled triangles),
+	# ⊕ radium room (a ring and a cross), ● aluminium works, ▣ alumina works.
+	if kind == "uranium_works" or kind == "monazite_works":
+		var side := 1.0 if kind == "uranium_works" else -1.0
+		draw_colored_polygon(PackedVector2Array([center + Vector2(9.5 * side, 0), center + Vector2(-7.5 * side, -9), center + Vector2(-7.5 * side, 9)]), Color("11151B"))
+		draw_colored_polygon(PackedVector2Array([center + Vector2(7 * side, 0), center + Vector2(-6 * side, -6.5), center + Vector2(-6 * side, 6.5)]), ACCENT)
+		return
+	if kind == "radium_room":
+		draw_circle(center, 8.5, Color("11151B"))
+		draw_arc(center, 6.5, 0.0, TAU, 24, ACCENT, 1.6, true)
+		draw_line(center + Vector2(-6.5, 0), center + Vector2(6.5, 0), ACCENT, 1.4, true)
+		draw_line(center + Vector2(0, -6.5), center + Vector2(0, 6.5), ACCENT, 1.4, true)
+		return
+	if kind == "aluminium_works":
+		draw_circle(center, 8.5, Color("11151B"))
+		draw_circle(center, 6.5, ACCENT)
+		return
+	if kind == "alumina_works":
+		draw_rect(Rect2(center - Vector2(8.5, 8.5), Vector2(17, 17)), Color("11151B"))
+		draw_rect(Rect2(center - Vector2(6.5, 6.5), Vector2(13, 13)), ACCENT, false, 1.6)
+		draw_rect(Rect2(center - Vector2(3, 3), Vector2(6, 6)), ACCENT)
+		return
 	# POLY1c-3: the six resin works' marks (all in the bundled font, none used before).
 	if kind == "wood_distillery":
 		# ◇ wood distillery (a diamond outline).

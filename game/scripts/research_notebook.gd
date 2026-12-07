@@ -1028,6 +1028,13 @@ func _shown_series(series: Dictionary, measurement: Variant) -> Dictionary:
 
 
 static func quantity_text(reading: Dictionary) -> String:
+	# NUC1S: a detector's reading is far below the resolution rule's digits.
+	if str(reading.get("instrument", "")).begins_with("nuc-"):
+		var radiation: GDScript = load("res://scripts/nuclear_view.gd")
+		return str(radiation.reading_line(reading))
+	if str(reading.get("instrument", "")).begins_with("al-assay-"):
+		var smelter: GDScript = load("res://scripts/aluminium_view.gd")
+		return str(smelter.reading_line(reading))
 	if str(reading.get("instrument", "")) == "resin-electrometer":
 		var resin: GDScript = load("res://scripts/resin_view.gd")
 		return str(TranslationServer.translate("resin_panel.reading.resistance")) % str(resin._scientific_text(float(reading.get("value", 0))))
@@ -1328,6 +1335,11 @@ static func operation_text(operation: Variant) -> String:
 		"FermentAceticFerm": return str(TranslationServer.translate("ferm_panel.op.ferment_acetic"))
 		"StripBeerFerm": return str(TranslationServer.translate("ferm_panel.op.send_to_still"))
 		"TestFerm": return str(TranslationServer.translate("ferm_panel.op.tests_heading"))
+	# ELEC4S 「アルミニウム」, NUC1S 「放射能」.
+	var smelter: GDScript = load("res://scripts/aluminium_view.gd")
+	if smelter.OPERATIONS.has(kind): return str(TranslationServer.translate(smelter.OPERATIONS[kind]))
+	var radiation: GDScript = load("res://scripts/nuclear_view.gd")
+	if radiation.OPERATIONS.has(kind): return str(TranslationServer.translate(radiation.OPERATIONS[kind]))
 	# FERM2-4 「医薬の実験」「食品の実験」.
 	var ferm2_name := ferm2_operation_name(kind)
 	if not ferm2_name.is_empty(): return ferm2_name
@@ -1586,6 +1598,10 @@ static func elec_cell_lines(cell: Dictionary) -> Array[String]:
 ## ELEC1c: 「%s：%s。」 of a lot, or each side of a Daniell / electrolysis cell.
 static func elec_observation_text(name: String, seen: Dictionary) -> String:
 	if seen.is_empty(): return ""
+	# ELEC4S: what is seen at the aluminium cell.
+	if seen.has("SmelterLot") or seen.has("SmelterCell") or seen.has("SmelterEvent"):
+		var smelter: GDScript = load("res://scripts/aluminium_view.gd")
+		return str(smelter.seen_text(name, seen))
 	# ELEC2c: what is seen at the salt cell.
 	if seen.has("SaltLot") or seen.has("SaltEvent") or seen.has("DiaphragmCell"):
 		return salt_observation_text(name, seen)
@@ -1900,6 +1916,13 @@ static func elec_vessel(id: String) -> String:
 static func vessel_name(id: String) -> String:
 	# NOTE2d: the place a blank test's reading names.
 	if id == "blank": return blank_text("").strip_edges()
+	if id.begins_with("al-"):
+		var smelter: GDScript = load("res://scripts/aluminium_view.gd")
+		return str(smelter.vessel_name(id))
+	if id.begins_with("nuc-"):
+		var radiation: GDScript = load("res://scripts/nuclear_view.gd")
+		var sample := str(radiation.vessel_name(id))
+		if not sample.is_empty(): return sample
 	var metallurgy := metallurgy_vessel(id)
 	if not metallurgy.is_empty(): return metallurgy
 	var ceramics := ceramics_vessel(id)
@@ -2321,6 +2344,10 @@ static func reading_name(id: String, pilot: bool) -> String:
 	return instrument_name(id)
 
 static func instrument_name(id: String) -> String:
+	if id.begins_with("al-assay-"): return str(TranslationServer.translate("al_panel.instrument.alumina" if id == "al-assay-alumina" else "al_panel.instrument.ratio"))
+	if id.begins_with("nuc-"):
+		var radiation: GDScript = load("res://scripts/nuclear_view.gd")
+		return str(radiation.instrument_name(id))
 	return str({"test-tower-inlet-concentration": str(TranslationServer.translate("research_notebook.instrument_name.test_tower_inlet_concentration")), "test-tower-outlet-concentration": str(TranslationServer.translate("research_notebook.instrument_name.test_tower_outlet_concentration")), "test-tower-inferred-stage-efficiency": str(TranslationServer.translate("research_notebook.instrument_name.test_tower_inferred_stage_efficiency")), "test-tower-inferred-hetp": str(TranslationServer.translate("research_notebook.instrument_name.test_tower_inferred_hetp")), "test-tower-measured-stripping-recovery": str(TranslationServer.translate("research_notebook.instrument_name.test_tower_measured_stripping_recovery")), "pilot-measured-total-recovery": str(TranslationServer.translate("research_notebook.instrument_name.test_tower_measured_stripping_recovery")), "factory-total-ammonia-recovery": str(TranslationServer.translate("research_notebook.operation_text.text_3")), "factory-limestone-per-t": str(TranslationServer.translate("research_notebook.operation_text.limestone_factory")), "pilot-recovered-concentration": str(TranslationServer.translate("research_notebook.instrument_name.test_tower_outlet_concentration")), "recovery-volume": str(TranslationServer.translate("research_notebook.instrument_name.recovery_volume")), "recovery-ph": str(TranslationServer.translate("research_notebook.instrument_name.recovery_ph")), "recovery-back-titration": str(TranslationServer.translate("research_notebook.instrument_name.test_tower_measured_stripping_recovery")), "client-inspection-mass": str(TranslationServer.translate("research_notebook.instrument_name.client_inspection_mass")), "balance": str(TranslationServer.translate("research_notebook.instrument_name.balance")), "ph-meter": str(TranslationServer.translate("research_notebook.instrument_name.recovery_ph")), "thermometer": str(TranslationServer.translate("research_notebook.instrument_name.thermometer")), "cylinder": str(TranslationServer.translate("research_notebook.instrument_name.cylinder")), "volume-meter": str(TranslationServer.translate("RUST_LAB_INSTRUMENT_VOLUME")),
 		"recovery-ammonia-back-titration": str(TranslationServer.translate("research_notebook.preheater.instrument_ammonia")), "recovery-balance": str(TranslationServer.translate("research_notebook.instrument_name.balance")),
 		"pilot-preheater-co2": str(TranslationServer.translate("research_notebook.preheater.instrument_co2")), "pilot-lime-stage-carbonate": str(TranslationServer.translate("research_notebook.preheater.instrument_carbonate")),

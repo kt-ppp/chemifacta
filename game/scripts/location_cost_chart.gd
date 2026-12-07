@@ -33,6 +33,20 @@ func _ready() -> void:
 	resized.connect(_relayout)
 
 func set_costs(item: Dictionary) -> void:
+	# NUC1S: a study with its own rows: [code, name key, amount].
+	if item.has("named_groups"):
+		keys = []
+		names = []
+		groups = {}
+		colors = IRON_COLORS.duplicate()
+		colors.append(ANODE_COLOR)
+		for row: Array in item.named_groups:
+			keys.append(row[0])
+			names.append(str(TranslationServer.translate(row[1])))
+			groups[row[0]] = row[2]
+		total = float(item.get("total_cost_per_t", 0.0))
+		_relayout()
+		return
 	var iron := item.has("iron_groups")
 	groups = item.get("iron_groups", {}) if iron else item.get("cost_groups", {})
 	keys = IRON_KEYS if iron else KEYS

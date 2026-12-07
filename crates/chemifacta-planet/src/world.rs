@@ -3418,6 +3418,17 @@ impl World {
             Ok(industry.set_nuc_distance(works, station, metres)?)
         })
     }
+    /// NUC1d: the air changes an hour of a nuclear works' room.
+    pub fn set_nuc_ventilation(
+        &mut self,
+        number: RegionNumber,
+        works: u64,
+        per_hour: f64,
+    ) -> Result<()> {
+        self.with_region(number, |_, industry, _| {
+            Ok(industry.set_nuc_ventilation(works, per_hour)?)
+        })
+    }
     /// NUC1f: the roster of radiation workers over the hands a day takes.
     pub fn set_nuc_roster(&mut self, number: RegionNumber, works: u64, factor: f64) -> Result<()> {
         self.with_region(number, |_, industry, _| {

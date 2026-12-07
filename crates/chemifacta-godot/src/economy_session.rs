@@ -21,6 +21,7 @@ use std::collections::BTreeMap;
 use crate::world_session::SampleLedger;
 
 pub(crate) mod acid;
+pub(crate) mod aluminium_works;
 pub(crate) mod ammonia_works;
 pub(crate) mod background;
 pub(crate) mod cellulose_works;
@@ -33,6 +34,7 @@ pub(crate) mod lead_works;
 pub(crate) mod limestone;
 pub(crate) mod mines;
 pub(crate) mod nitric_works;
+pub(crate) mod nuc_works;
 pub(crate) mod petroleum;
 pub(crate) mod petroleum_works;
 pub(crate) mod purification;

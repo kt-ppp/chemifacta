@@ -6,6 +6,7 @@ use chemifacta_core::{
 };
 use godot::prelude::*;
 
+mod aluminium_session;
 mod background;
 mod blank_view;
 mod cellulose_lab_session;

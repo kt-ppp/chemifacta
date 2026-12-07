@@ -16,9 +16,12 @@ const Metallurgy = preload("res://scripts/metallurgy_panel.gd")
 const UncertaintyText = preload("res://scripts/uncertainty_text.gd")
 const SaltView = preload("res://scripts/salt_cell_view.gd")
 const CopperView = preload("res://scripts/elec_copper_view.gd")
+const AluminiumView = preload("res://scripts/aluminium_view.gd")
 
-const KEEP := ["CloseElecPanel", "TabBattery", "TabElectrolysis", "TabSalt", "TabCopper", "ElecSamplesScroll", "ElecOperationsScroll", "ElecNotebookScroll"]
-const TABS := ["battery", "electrolysis", "salt", "copper"]
+const KEEP := ["CloseElecPanel", "TabBattery", "TabElectrolysis", "TabSalt", "TabCopper", "TabAluminium", "ElecSamplesScroll", "ElecOperationsScroll", "ElecNotebookScroll"]
+const TABS := ["battery", "electrolysis", "salt", "copper", "aluminium"]
+## Tabs with columns, a bench and research work of their own.
+const OWN_TABS := ["salt", "aluminium"]
 
 const STOCK_NAMES := {
 	"elec-zinc-plate": "elec_panel.name.zinc_plate",
@@ -102,6 +105,9 @@ var active_tab := "battery"
 var tab_battery: Button
 var tab_electrolysis: Button
 var tab_salt: Button
+var tab_aluminium: Button
+## ELEC4S: the aluminium tab, made when it is first shown.
+var aluminium: AluminiumView
 ## MET2S-1: the copper items (the tab 「銅」) and their widgets.
 var tab_copper: Button
 var copper: CopperView
@@ -280,6 +286,9 @@ func _ready() -> void:
 	tab_copper = View.button(header, tr("elec_panel.tab.copper"), select_tab.bind("copper"))
 	tab_copper.name = "TabCopper"
 	tab_copper.toggle_mode = true
+	tab_aluminium = View.button(header, tr("al_panel.tab"), select_tab.bind("aluminium"))
+	tab_aluminium.name = "TabAluminium"
+	tab_aluminium.toggle_mode = true
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(spacer)
@@ -317,6 +326,11 @@ func select_tab(which: String) -> void:
 		salt.name = "SaltCellView"
 		salt.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		_shell.add_child(salt)
+	if which == "aluminium" and aluminium == null:
+		aluminium = AluminiumView.new()
+		aluminium.name = "AluminiumView"
+		aluminium.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		_shell.add_child(aluminium)
 	_sync_tabs()
 	refresh()
 
@@ -327,10 +341,12 @@ func _sync_tabs() -> void:
 	tab_electrolysis.set_pressed_no_signal(active_tab == "electrolysis")
 	tab_salt.set_pressed_no_signal(active_tab == "salt")
 	tab_copper.set_pressed_no_signal(active_tab == "copper")
-	elec_columns.visible = active_tab != "salt"
-	status.visible = active_tab != "salt"
+	tab_aluminium.set_pressed_no_signal(active_tab == "aluminium")
+	elec_columns.visible = active_tab not in OWN_TABS
+	status.visible = active_tab not in OWN_TABS
 	if salt != null: salt.visible = active_tab == "salt"
-	if active_tab == "salt": return
+	if aluminium != null: aluminium.visible = active_tab == "aluminium"
+	if active_tab in OWN_TABS: return
 	battery_left.visible = active_tab == "battery"
 	electrolysis_left.visible = active_tab == "electrolysis"
 	battery_center.visible = active_tab == "battery"
@@ -1126,6 +1142,7 @@ func refresh() -> void:
 	if session == null or status == null: return
 	if SandboxWorkspace.active: _day = int(SandboxWorkspace.state().get("day", 0))
 	if salt != null and salt.visible: salt.refresh()
+	if aluminium != null and aluminium.visible: aluminium.refresh()
 	var job := Work.pending(KEY)
 	Work.lock(elec_columns, not job.is_empty() or _working, KEEP)
 	pending_line.text = Work.pending_text(job) if not job.is_empty() else ""

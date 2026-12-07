@@ -2550,7 +2550,7 @@ works.error.not_land,この地点には建てられません（陸ではあり�
 works.error.temperature,この温度では計算できません。%d〜%d ℃ で選んでください。
 works.button.remove,撤去する
 works.confirm.remove,%sを撤去します。建設費は戻りません。よろしいですか？
-works.legend,△ 伐採所　□ 炭焼き窯　◆ コークス炉　▲ 高炉　◎ ガラス工房　▽ 石灰窯　○ 石けん工場　◁ 過リン酸石灰工場　▷ 硫安工場　☆ 動力所　❖ 食塩電解工場　◩ アンモニア合成工場　■ 硝酸工場　▤ 頁岩の乾留工場　▦ 製油所　▼ タール蒸留所　✚ アリザリン工場　◇ 木材乾留所　◉ ホルマリン工場　▨ タール酸の抽出所　⊗ 合成フェノール工場　▥ フェノール樹脂工場　⊘ カゼイン樹脂工場　◐ ゴム工場　★ 火薬庫　◧ 前処理所　◨ 蒸留所　◪ 酢の工場　◑ パルプ工場　◒ 二硫化炭素工場　◓ ビスコース工場　▩ 銅アンモニア工場　◔ 鉛の反射炉　◕ 鉛の溶鉱炉　▢ 湿式銅工場　◫ 火の精錬所　⊠ 電解精錬所　◊ 銅の製錬所（乾式）　▧ 銀の精錬所　◢ 製薬所　◣ 溶剤所　◤ 精糖所
+works.legend,△ 伐採所　□ 炭焼き窯　◆ コークス炉　▲ 高炉　◎ ガラス工房　▽ 石灰窯　○ 石けん工場　◁ 過リン酸石灰工場　▷ 硫安工場　☆ 動力所　❖ 食塩電解工場　◩ アンモニア合成工場　■ 硝酸工場　▤ 頁岩の乾留工場　▦ 製油所　▼ タール蒸留所　✚ アリザリン工場　◇ 木材乾留所　◉ ホルマリン工場　▨ タール酸の抽出所　⊗ 合成フェノール工場　▥ フェノール樹脂工場　⊘ カゼイン樹脂工場　◐ ゴム工場　★ 火薬庫　◧ 前処理所　◨ 蒸留所　◪ 酢の工場　◑ パルプ工場　◒ 二硫化炭素工場　◓ ビスコース工場　▩ 銅アンモニア工場　◔ 鉛の反射炉　◕ 鉛の溶鉱炉　▢ 湿式銅工場　◫ 火の精錬所　⊠ 電解精錬所　◊ 銅の製錬所（乾式）　▧ 銀の精錬所　◢ 製薬所　◣ 溶剤所　◤ 精糖所　▶ ウランの工場　◀ モナズ石の工場　⊕ ラジウムの分離室　● アルミニウムの電解所　▣ TODO：アルミナの工場
 works.note.simplified,窯と炉の収率は、研究室とパイロットの試験の値をそのまま使っています。運賃は数えていますが、運ぶ日数は数えていません。
 works.name.blast_furnace,高炉
 works.furnace.rate,1 日に装入する鉱石の量 %s t
@@ -6187,3 +6187,247 @@ location_study.ferm.unestimated_salicylic,フェノールの工場がないた�
 location_study.ferm.unestimated_sugar,糖液をつくる前処理所がないため、見積もれません。
 location_study.build_ui.notice_ferm_salicylic,△ 価格と費用は、20 世紀初めの史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ サリチル酸 1 t あたり
 location_study.build_ui.notice_ferm_sugar,△ 価格と費用は、20 世紀初めの史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ 精製糖 1 t あたり
+al_panel.tab,アルミニウム
+al_panel.description,氷晶石を溶かした浴にアルミナを溶かし、炭素の陽極で電気を流して、槽の底にアルミニウムを溜めます（Hall–Héroult 法）。浴はおよそ 960 ℃ に保ちます。
+al_panel.op.prepare_bath,浴をつくる
+al_panel.op.assemble,槽を組む
+al_panel.op.heat,加熱する
+al_panel.op.run,電気を流す
+al_panel.op.feed,材料を足す
+al_panel.op.tap,金属を汲み出す
+al_panel.op.sample,試料を採る
+al_panel.op.assay_alumina,アルミナを分析する
+al_panel.op.assay_ratio,氷晶石比を分析する
+al_panel.input.gap,極間距離 %s cm
+al_panel.input.temperature,目標の温度 %d ℃
+al_panel.input.current,電流 %s A
+al_panel.input.hours,時間 %s 時間
+al_panel.input.feed,材料
+al_panel.material.cryolite,氷晶石
+al_panel.material.aluminium_fluoride,フッ化アルミニウム
+al_panel.material.fluorspar,蛍石
+al_panel.material.alumina,アルミナ
+al_panel.material.bath,浴
+al_panel.material.aluminium,アルミニウム
+al_panel.look.white_powder,白い粉
+al_panel.look.pale_glassy_grains,ガラス質の淡い粒
+al_panel.look.black_carbon_block,黒い炭素の塊
+al_panel.look.grey_white_heap,灰白色の山
+al_panel.look.glowing_molten,明るく光る融けた浴
+al_panel.look.silver_metal,銀色の金属
+al_panel.look.bubbling,泡が出ている
+al_panel.look.fuming,白い煙が出ている
+al_panel.look.sparking,火花が出ている（アノード効果）
+al_panel.stop.anode_effect,アノード効果が起きたので止めました。アルミナを足してください。
+al_panel.stop.frozen,浴が固まったので止めました。
+al_panel.stop.too_hot,浴が熱くなりすぎたので止めました。
+al_panel.stop.anode_consumed,陽極の炭素を使い切ったので止めました。
+al_panel.stop.ratio_range,氷晶石比が範囲の外になったので止めました。
+al_panel.reading.alumina,アルミナの割合 %s %%
+al_panel.reading.ratio,氷晶石比 %s
+al_panel.reading.voltage,槽の電圧 %s V
+al_panel.reading.current,電流 %s A
+al_panel.reading.temperature,浴の温度 %d ℃
+al_panel.note.ratio,氷晶石比は、浴の中のフッ化ナトリウムとフッ化アルミニウムの割合です。電流効率と浴の溶けやすさが変わります。
+al_panel.note.anode_effect,アルミナが減ると、電圧が急に上がるアノード効果が起きます。
+al_panel.note.heating,加熱には時間がかかります。材料を足すと浴が冷えます。
+al_panel.note.fume,浴から出るふっ素の煙は記録しています。
+saved_text.aluminium.run,アルミニウムの電解
+saved_text.aluminium.heating,浴の加熱
+saved_text.aluminium.assay,浴の分析
+al_panel.instrument.alumina,アルミナの割合の分析
+al_panel.instrument.ratio,氷晶石比の分析
+nuc_panel.title,放射能
+nuc_panel.description,ウランやトリウムの塩が出す、目に見えない放射を量ります。検電器・電離箱・計数管で読み、時間をおいて量り直すと、量が減る物と増える物があることが分かります。
+nuc_panel.detector.electroscope,金箔の検電器
+nuc_panel.detector.ionization_chamber,電離箱
+nuc_panel.detector.geiger_counter,計数管
+nuc_panel.op.install,器具を据える
+nuc_panel.op.receive,試料を受け取る
+nuc_panel.op.separate,元素ごとに分ける
+nuc_panel.op.measure,量る
+nuc_panel.op.background,背景を量る
+nuc_panel.op.wait,待つ
+nuc_panel.op.fit,半減期を当てはめる
+nuc_panel.input.uranium,ウランの量 %s mol
+nuc_panel.input.thorium,トリウムの量 %s mol
+nuc_panel.input.age,鉱石の年代 %s 年
+nuc_panel.input.seconds,数える時間 %s 秒
+nuc_panel.input.gap,距離 %s cm
+nuc_panel.input.voltage,電圧 %s V
+nuc_panel.input.days,%s 日
+nuc_panel.time.years,%s 年
+nuc_panel.time.hours,%s 時間
+nuc_panel.time.seconds,%s 秒
+nuc_panel.unit.per_second,毎秒の計数
+nuc_panel.unit.volt_per_second,V/秒（検電器の箔の落ちる速さ）
+nuc_panel.unit.ampere,A（電離電流）
+nuc_panel.reading.value,読み %s
+nuc_panel.reading.uncertainty,不確かさ ±%s
+nuc_panel.reading.counts,計数 %d
+nuc_panel.reading.live,実際に数えた時間 %s 秒
+nuc_panel.reading.background,背景 %s
+nuc_panel.reading.net,背景を引いた値 %s ± %s
+nuc_panel.reading.half_life,半減期 %s
+nuc_panel.reading.chi2,当てはまりの良さ（χ²/自由度）%s
+nuc_panel.reading.used,使った点 %d
+nuc_panel.note.random,計数は偶然にばらつきます。数える時間を長くすると、不確かさが小さくなります。
+nuc_panel.note.geiger,計数管は、β 線と γ 線の一部しか数えません。
+nuc_panel.note.background,背景は、試料を置かずに量った値です。差し引いてから比べてください。
+nuc_panel.refusal.not_equipped,この器具はまだ据えていません。
+nuc_panel.refusal.range,%s が量れる範囲を外れています。
+nuc_panel.refusal.discharged,検電器の箔が落ちきっています。充電し直してください。
+nuc_panel.refusal.dead_time,計数が多すぎて、計数管が数えきれません。距離を離してください。
+nuc_panel.refusal.window,数える時間が長すぎます。分けて量ってください。
+nuc_panel.refusal.points,当てはめるには、量った点が足りません。
+nuc_panel.refusal.unknown_sample,その試料はありません。
+nuc_panel.refusal.sample_exists,同じ名前の試料がすでにあります。
+nuc_panel.refusal.out_of_scope,この核種はこのゲームでは扱いません。
+nuc_panel.refusal.amount,量が正しくありません。
+nuc_panel.refusal.insufficient,試料が足りません。
+nuc_panel.refusal.duration,時間が正しくありません。
+nuc_panel.refusal.exposure,被ばくの記録の入力が正しくありません。
+nuc_panel.refusal.input,入力が正しくありません。
+nuc_panel.refusal.material,必要な材料がありません。
+nuc_panel.refusal.data,この組み合わせのデータがありません。
+nuc_panel.range.gap,距離
+nuc_panel.range.absorber,吸収板
+nuc_panel.range.source_fraction,試料の割合
+nuc_panel.range.voltage,電圧
+nuc_panel.range.live_time,数える時間
+nuc_panel.range.alpha_energy,α 線のエネルギー
+nuc_panel.range.absorbers,吸収板の枚数
+nuc_panel.range.count,計数
+nuc_panel.range.gamma_energy,TODO：γ 線のエネルギー
+nuc_panel.range.points,TODO：当てはめる点の数
+saved_text.radiation.measure,放射能の測定
+saved_text.radiation.background,背景の測定
+saved_text.radiation.separate,元素の分離
+saved_text.radiation.fit,半減期の当てはめ
+nuc_panel.exposure.title,被ばくの記録
+nuc_panel.exposure.worker,作業者
+nuc_panel.exposure.place,場所
+nuc_panel.exposure.start,始め
+nuc_panel.exposure.duration,時間
+nuc_panel.exposure.rate,線量率 %s mSv/時
+nuc_panel.exposure.year,直近 1 年の合計 %s mSv
+nuc_panel.exposure.over,限度を超えています
+nuc_panel.exposure.note,年 20 mSv の限度は、このゲームで決めた設定です（今の多くの国の職業被ばくの目安に合わせています）。当時の研究所や工場には、まだこうした決まりはありませんでした。
+nuc_panel.exposure.experimenter,実験の担当者
+nuc_panel.exposure.bench,実験台
+nuc_panel.sample.solid,TODO：沈殿 %d
+nuc_panel.sample.liquid,TODO：液 %d
+nuc_panel.separate.elements,TODO：沈殿に移す元素
+nuc_panel.absorber.paper,TODO：紙
+nuc_panel.absorber.card,TODO：厚紙
+nuc_panel.absorber.aluminium_foil,TODO：アルミ箔
+nuc_panel.fit.floor,TODO：減らない分があるとして当てはめる
+works.name.uranium_works,ウランの工場
+works.name.monazite_works,モナズ石の工場
+works.name.radium_room,ラジウムの分離室
+works.name.aluminium_works,アルミニウムの電解所
+works.name.alumina_works,TODO：アルミナの工場
+works.nuc.description.uranium,閃ウラン鉱を酸に溶かし、ウランを黄色い塩として取り出します。残りの渣には、ラジウムなどの放射性の物が残ります。
+works.nuc.description.monazite,モナズ石の砂を濃い硫酸か苛性ソーダで分解し、トリウムと希土類を分けます。
+works.nuc.description.radium,ウランの工場の渣から、ラジウムを塩化物として少しずつ集めます。
+works.al.description,アルミナを氷晶石の浴で電解して、アルミニウムを得ます。直流は同じ場所の動力所から取ります。大量の電気を使うので、電気の安い場所が有利です。
+works.al.alumina.description,TODO：アルミナの工場の説明
+works.nuc.rate,1 日に扱う原料 %s kg
+works.al.rate,アルミニウム %s t/日
+works.al.alumina.rate,TODO：ボーキサイト %s t/日
+works.al.alumina.digestion,TODO：溶解の温度 %d ℃
+works.al.alumina.stages,TODO：赤泥の洗浄 %d 段
+works.item.uranium_yellow,ウランの黄色い塩
+works.item.thorium_nitrate,硝酸トリウム
+works.item.rare_earth_oxalate,希土類のシュウ酸塩
+works.item.radium_chloride,塩化ラジウム
+works.item.radioactive_residue,放射性の渣
+works.item.radioactive_liquor,放射性の廃液
+works.item.aluminium,アルミニウム
+works.item.alumina,アルミナ
+works.item.cryolite,氷晶石
+works.item.aluminium_fluoride,フッ化アルミニウム
+works.item.carbon_anode,炭素の陽極
+works.nuc.reason.no_residue,放射性の渣が届いていません。
+works.nuc.reason.waste_full,放射性の廃棄物の置き場がいっぱいです。
+works.nuc.reason.dose_limit,作業者全員が年の線量の限度に達したため、止めました。
+works.nuc.error.ventilation,換気の回数が正しくありません。
+works.nuc.error.shield,遮へいの厚さが正しくありません。
+works.nuc.error.distance,作業の距離が正しくありません。
+works.nuc.error.roster,作業者の名簿が正しくありません。
+works.nuc.error.safeguard,対策の組み合わせが正しくありません。
+works.nuc.error.no_contamination,片づける汚染がありません。
+works.nuc.error.no_uranium_yellow,ウランの黄色い塩の在庫がありません。
+works.nuc.error.no_thorium_nitrate,硝酸トリウムの在庫がありません。
+works.nuc.error.no_rare_earth_oxalate,希土類のシュウ酸塩の在庫がありません。
+works.nuc.error.no_radium_chloride,塩化ラジウムの在庫がありません。
+works.nuc.error.no_radioactive_store,放射性の物の置き場がありません。
+works.nuc.row.feed,原料 %s kg
+works.nuc.row.reagent,薬品 %s kg（%s 銀）
+works.nuc.row.residue,渣 %s kg
+works.nuc.row.liquor,廃液 %s kg
+works.nuc.row.gas,気体 %s kg
+works.nuc.row.hours,作業 %s 時間
+works.nuc.row.feed_dose,原料のそばの線量率 %s mSv/時
+works.nuc.row.dose,今日の線量 %s mSv
+works.nuc.row.dose_year,年の線量 %s mSv
+works.nuc.row.radon,ラドン %s Bq/m³
+works.nuc.row.ventilation,換気 %s 回/時
+works.nuc.row.needed,必要な作業者 %d 人
+works.nuc.row.roster,名簿 %d 人
+works.nuc.row.floor,床の線量率 %s mSv/時
+works.nuc.safety.title,放射線の安全
+works.nuc.station.feed,原料のそば
+works.nuc.station.product,製品のそば
+works.nuc.material.lead,鉛
+works.nuc.material.water,水
+works.nuc.material.concrete,コンクリート
+works.nuc.safety.thickness,厚さ %s cm
+works.nuc.safety.distance,作業の距離 %s m
+works.nuc.safety.roster,作業者の名簿 %d 人
+works.nuc.safeguard.drip_tray,受け皿
+works.nuc.safeguard.dust_enclosure,粉じんの囲い
+works.nuc.safety.note,遮へいの係数は Hubbell 1969 による。散乱で増える分は、簡単な式で見積もった暫定の値です。
+works.nuc.floor.title,床の汚染
+works.nuc.floor.clean,汚染を片づける
+works.nuc.record.mass,量 %s kg
+works.nuc.record.activity,放射能 %s Bq
+works.nuc.record.first_day,始まった日
+works.nuc.record.last_day,最後の日
+works.nuc.record.radon,ラドンの放出 %s Bq/秒
+works.nuc.record.distance,倉庫からの距離 %s m
+works.nuc.dispose,TODO：放射性の廃棄物を処分する（地図で選んだ地点へ）
+works.al.row.dc,直流 %s kWh/日
+works.al.row.alumina,アルミナ %s t/日
+works.al.row.anode,陽極の炭素 %s t/日
+works.al.row.fume,ふっ素の煙 %s kg/日（大気へ）
+works.al.row.soda,TODO：苛性ソーダ %s t/日
+works.al.row.red_mud,TODO：赤泥 %s t/日
+works.al.reason.no_road,材料を運ぶ道がないため、止まっています。
+works.al.reason.no_bauxite,TODO：ボーキサイトがないため、止まっています。
+works.al.reduced.power,直流が足りないため、減らして動かしています。
+works.al.error.no_aluminium,倉庫にアルミニウムがありません。
+works.al.error.no_power,同じ場所に動力所がありません。
+works.nuc.buyer.uranium_yellow,釉薬とガラスの色付け職人
+works.nuc.buyer.thorium_nitrate,ガスマントルの製造所
+works.nuc.buyer.rare_earth_oxalate,ガスマントルと合金の製造所
+works.nuc.buyer.radium_chloride,夜光塗料の製造所と研究所
+works.al.market_note,アルミナ・氷晶石・フッ化アルミニウム・炭素の陽極は、当面は商人から買います。
+regional_inventory.market.price_era,値段は、1782〜94 年ごろの英国の相場をもとに、銀の量で換算した目安です（1 ポンド＝800 銀）。史料のない品は、原料と手間から見積もった値です。
+incident_log.type.radioactive_spill,放射性の液のこぼれ
+incident_log.type.radioactive_dust,放射性の粉じん
+location_study.build_ui.notice_nuc,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ 原料 1 t あたり
+location_study.build_ui.notice_aluminium,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ アルミニウム 1 t あたり
+location_study.nuc.cost.reagents,薬品
+location_study.nuc.cost.transport_feed,原料の運賃
+location_study.nuc.cost.transport_reagents,薬品の運賃
+location_study.nuc.cost.transport_product,製品の運賃
+location_study.nuc.cost.wages,賃金
+location_study.nuc.cost.upkeep,維持費
+location_study.nuc.cost.capital,設備費
+location_study.nuc.cost.disposal,処分
+location_study.nuc.note,放射性の渣の処分と、作業者の線量の限度が、費用と生産の量を決めます。
+location_study.nuc.unestimated,TODO：道がないため、見積もれません。
+location_study.al.note,電気の費用が大きいので、水車や安い燃料のある場所が有利になります。
+location_study.al.unestimated,TODO：アルミニウムの費用は、食塩の出どころと石炭（水車なら川）を調べるまで見積もれません。
+location_study.al.button,この場所にアルミニウムの電解所を建てる

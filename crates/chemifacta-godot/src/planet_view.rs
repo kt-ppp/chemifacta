@@ -140,6 +140,15 @@ pub(crate) fn cargo_label(planet: Option<&World>, cargo: &str) -> String {
             | "chloroform"
             | "granulated_sugar"
             | "bone_char"
+            // NUC1S / ELEC4S.
+            | "uranium_yellow"
+            | "thorium_nitrate"
+            | "rare_earth_oxalate"
+            | "radium_chloride"
+            | "radioactive_residue"
+            | "radioactive_liquor"
+            | "aluminium"
+            | "alumina"
     ) {
         return crate::translation::lookup(&format!("works.item.{cargo}"));
     }
