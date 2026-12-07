@@ -78,11 +78,15 @@ pub enum Substance {
     /// Thorium silicate ThSiO4 (huttonite), the thorium of the monazite
     /// (NUC1d): Th4+ and Si4+ replace a rare earth and phosphorus.
     ThSiO4,
+    /// Manganese dioxide MnO2, the pyrolusite of a bedded ore (ADV1f).
+    Pyrolusite,
+    /// Nickel sulfide NiS (millerite), the nickel of a sulfide ore (ADV1f).
+    Millerite,
 }
 
 impl Substance {
     /// Every substance in fixed enum order (conservation audits iterate this).
-    pub const ALL: [Self; 27] = [
+    pub const ALL: [Self; 29] = [
         Self::NaCl,
         Self::MgCl2,
         Self::CaCl2,
@@ -110,6 +114,8 @@ impl Substance {
         Self::LaPO4,
         Self::NdPO4,
         Self::ThSiO4,
+        Self::Pyrolusite,
+        Self::Millerite,
     ];
     pub fn formula(self) -> &'static str {
         match self {
@@ -140,6 +146,8 @@ impl Substance {
             Self::LaPO4 => "LaPO4",
             Self::NdPO4 => "NdPO4",
             Self::ThSiO4 => "ThSiO4",
+            Self::Pyrolusite => "MnO2",
+            Self::Millerite => "NiS",
         }
     }
     pub fn is_salt(self) -> bool {

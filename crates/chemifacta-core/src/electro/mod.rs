@@ -20,6 +20,7 @@ pub mod copper_refining;
 pub mod ict;
 pub mod kinetics;
 pub mod lead_acid;
+pub mod leclanche;
 pub mod lots;
 pub mod params;
 pub mod thermo;

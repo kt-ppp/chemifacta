@@ -1776,6 +1776,34 @@ pub enum Operation {
         lot: String,
         sample_kg: f64,
     },
+    /// ADV1f: the liquid of a dry cell from water, sal ammoniac and zinc
+    /// chloride, each as `(stock, kg)`.
+    PrepareDryCellElectrolyte {
+        parts: Vec<(String, f64)>,
+        into: String,
+    },
+    /// ADV1f: pack a zinc can with manganese ore, carbon and the liquid.
+    AssembleDryCell {
+        id: String,
+        zinc: (String, f64),
+        ore: (String, f64),
+        carbon: (String, f64),
+        electrolyte: (String, f64),
+    },
+    /// ADV1f: close the cell on a resistance (`None`: leave it on open
+    /// circuit) for a time, with an optional cut-off voltage.
+    RunDryCell {
+        cell: String,
+        load_ohm: Option<f64>,
+        duration_s: f64,
+        temperature_k: f64,
+        cutoff_v: Option<f64>,
+    },
+    /// ADV1f: the manganese dioxide and the iron of an ore or a mix.
+    AssayManganeseOre {
+        lot: String,
+        sample_kg: f64,
+    },
     /// ELEC4b: mix the bath of an aluminium cell from stocks (cryolite, aluminium
     /// fluoride, fluorspar, alumina), each as `(stock, kg)`.
     PrepareSmelterBath {

@@ -1,0 +1,247 @@
+# ADV1f ledger records (2026-12-07): the Leclanche cell, the manganese ore and the nickel sulfide ore.
+# The manganese oxides' values are rows of USGS Bulletin 2131 read from the page image (printed p.17 =
+# PDF p.23). The heat of formation of zinc chloride diammine (NBS Circular 500) is in data/elec/leclanche.toml.
+# The nickel sulfide has no thermodynamic rows here (they come with the nickel process, ADV1f-2).
+schema_version = 1
+
+[[records]]
+id = "substance.bixbyite"
+name = "manganese(III) oxide"
+aliases = ["bixbyite"]
+kind = "crystal"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+formula = "Mn2O3"
+phase = "s"
+description = "Manganese(III) oxide Mn2O3(s): what the manganese dioxide of a Leclanche cell is reduced to (ADV1f; Bureau of Standards Circular 79)."
+components = []
+
+[[records]]
+id = "substance.millerite"
+name = "nickel(II) sulfide"
+aliases = ["millerite"]
+kind = "crystal"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+formula = "NiS"
+phase = "s"
+description = "Nickel(II) sulfide NiS(s), millerite: the nickel mineral of the sulfide ore (ADV1f)."
+components = []
+
+[[records]]
+id = "substance.zinc_chloride"
+name = "zinc chloride"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+formula = "ZnCl2"
+phase = "s"
+description = "Anhydrous zinc chloride ZnCl2(s), a salt of the dry cell's liquid (ADV1f)."
+components = []
+
+[[records]]
+id = "substance.zinc_diammine_chloride"
+name = "zinc chloride diammine"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+formula = "ZnCl2·2NH3"
+phase = "s"
+description = "Zinc chloride diammine ZnCl2·2NH3(s): the crystals a discharged Leclanche cell lays down (ADV1f)."
+components = []
+
+[[records]]
+id = "material.manganese_ore"
+name = "manganese ore"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "Pyrolusite ore with a little hematite and quartz, as dug (ADV1f)."
+components = ["substance.pyrolusite", "species.legacy_072", "substance.quartz"]
+
+[[records]]
+id = "material.nickel_sulfide_ore"
+name = "nickel sulfide ore"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "Nickel sulfide ore with pyrite and quartz, as dug (ADV1f)."
+components = ["substance.millerite", "species.legacy_071", "substance.quartz"]
+
+[[records]]
+id = "material.dry_cell_carbon"
+name = "dry cell carbon"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "Ground carbon mixed with the manganese dioxide to make the mix conduct (ADV1f; Bureau of Standards Circular 79, p.10)."
+components = ["species.legacy_056"]
+
+[[records]]
+id = "material.dry_cell_liquor"
+name = "dry cell electrolyte"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "Sal ammoniac and zinc chloride in water (ADV1f)."
+components = ["species.legacy_001", "species.legacy_019", "species.legacy_011", "aqueous.zn_2plus"]
+
+[[records]]
+id = "material.dry_cell_depolarizer"
+name = "depolarizing mixture"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "The positive electrode of a Leclanche cell: manganese ore and carbon (ADV1f)."
+components = ["substance.pyrolusite", "substance.bixbyite", "species.legacy_056", "species.legacy_072", "substance.quartz"]
+
+[[records]]
+id = "material.dry_cell_paste"
+name = "dry cell paste"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "The liquid of a used Leclanche cell with the crystals it has laid down (ADV1f)."
+components = ["species.legacy_001", "species.legacy_019", "species.legacy_011", "aqueous.zn_2plus", "substance.zinc_diammine_chloride"]
+
+[[properties]]
+id = "usgs.pyrolusite.formation_enthalpy"
+record = "substance.pyrolusite"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.17 (PDF p.23); PYROLUSITE MnO2; column formation_enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+uncertainty = 700.0
+legacy = false
+model = "scalar"
+values = [-520000.0]
+notes = "MnO2(s) at 298.15 K, -520.0 kJ/mol. Read from the page image."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.pyrolusite.gibbs_formation_energy"
+record = "substance.pyrolusite"
+quantity = "gibbs_formation_energy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.17 (PDF p.23); PYROLUSITE MnO2; column gibbs_formation_energy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+uncertainty = 700.0
+legacy = false
+model = "scalar"
+values = [-465000.0]
+notes = "MnO2(s) at 298.15 K, -465.0 kJ/mol. Read from the page image."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.pyrolusite.entropy"
+record = "substance.pyrolusite"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.17 (PDF p.23); PYROLUSITE MnO2; column entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+uncertainty = 0.1
+legacy = false
+model = "scalar"
+values = [52.8]
+notes = "MnO2(s) at 298.15 K, 52.8 J/(mol K). Read from the page image."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.bixbyite.formation_enthalpy"
+record = "substance.bixbyite"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.17 (PDF p.23); BIXBYITE Mn2O3; column formation_enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+uncertainty = 1000.0
+legacy = false
+model = "scalar"
+values = [-959000.0]
+notes = "Mn2O3(s) at 298.15 K, -959.0 kJ/mol. Read from the page image."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.bixbyite.gibbs_formation_energy"
+record = "substance.bixbyite"
+quantity = "gibbs_formation_energy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.17 (PDF p.23); BIXBYITE Mn2O3; column gibbs_formation_energy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+uncertainty = 1000.0
+legacy = false
+model = "scalar"
+values = [-882100.0]
+notes = "Mn2O3(s) at 298.15 K, -882.1 kJ/mol. Read from the page image."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.bixbyite.entropy"
+record = "substance.bixbyite"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.17 (PDF p.23); BIXBYITE Mn2O3; column entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+uncertainty = 0.2
+legacy = false
+model = "scalar"
+values = [113.7]
+notes = "Mn2O3(s) at 298.15 K, 113.7 J/(mol K). Read from the page image."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }

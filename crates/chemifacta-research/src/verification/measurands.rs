@@ -128,9 +128,9 @@ pub fn instrument_facts(id: &str) -> Option<InstrumentFacts> {
     use chemifacta_lab::{
         aluminium, ammonia_recovery as ammonia, cellulose, chlor_alkali as salt, coal_gas,
         copper_fire as fire, copper_refining as copper, copper_wet as wet, fermentation as ferm,
-        fertilizer, food, high_pressure as hp, lead_acid as accumulator, metallurgy, nitric,
-        nuclear, organic, pharma, photo, preheater, resin, rubber, silicon, soap,
-        sulfuric_acid as acid,
+        fertilizer, food, high_pressure as hp, lead_acid as accumulator, leclanche as dry_cell,
+        metallurgy, nitric, nuclear, organic, pharma, photo, preheater, resin, rubber, silicon,
+        soap, sulfuric_acid as acid,
     };
     let mass = || physical("mass", T::Balance);
     let temperature = || physical("temperature", T::Thermometer);
@@ -351,6 +351,11 @@ pub fn instrument_facts(id: &str) -> Option<InstrumentFacts> {
         accumulator::ACID_TITRATION => {
             named("accumulator_acid_fraction", T::ConcentrationMeter, &[])
         }
+        // ADV1f: the two analyses of a manganese ore [simplification: no blank tests yet].
+        dry_cell::MANGANESE_ASSAY => {
+            named("ore_manganese_dioxide_fraction", T::ConcentrationMeter, &[])
+        }
+        dry_cell::IRON_ASSAY => named("ore_iron_fraction", T::ConcentrationMeter, &[]),
         // ELEC4b: the aluminium bench's two bath analyses are read as calibrated concentration
         // instruments [simplification: no blank tests yet].
         aluminium::ASSAY_ALUMINA => {

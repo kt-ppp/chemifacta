@@ -797,6 +797,29 @@ pub enum PlayerOperation {
         lot: String,
         sample_kg: f64,
     },
+    /// ADV1f: the dry-cell bench (SI units, as the laboratory operations).
+    PrepareDryCellElectrolyte {
+        parts: Vec<(String, f64)>,
+        into: String,
+    },
+    AssembleDryCell {
+        cell: String,
+        zinc: (String, f64),
+        ore: (String, f64),
+        carbon: (String, f64),
+        electrolyte: (String, f64),
+    },
+    RunDryCell {
+        cell: String,
+        load_ohm: Option<f64>,
+        duration_s: f64,
+        temperature_k: f64,
+        cutoff_v: Option<f64>,
+    },
+    AssayManganeseOre {
+        lot: String,
+        sample_kg: f64,
+    },
     /// ELEC4b: the aluminium bench (SI units, as the laboratory operations).
     PrepareSmelterBath {
         parts: Vec<(String, f64)>,
@@ -3215,6 +3238,42 @@ impl From<&Operation> for PlayerOperation {
                 target: target.clone(),
             },
             Operation::AssayAccumulatorAcid { lot, sample_kg } => Self::AssayAccumulatorAcid {
+                lot: lot.clone(),
+                sample_kg: *sample_kg,
+            },
+            Operation::PrepareDryCellElectrolyte { parts, into } => {
+                Self::PrepareDryCellElectrolyte {
+                    parts: parts.clone(),
+                    into: into.clone(),
+                }
+            }
+            Operation::AssembleDryCell {
+                id,
+                zinc,
+                ore,
+                carbon,
+                electrolyte,
+            } => Self::AssembleDryCell {
+                cell: id.clone(),
+                zinc: zinc.clone(),
+                ore: ore.clone(),
+                carbon: carbon.clone(),
+                electrolyte: electrolyte.clone(),
+            },
+            Operation::RunDryCell {
+                cell,
+                load_ohm,
+                duration_s,
+                temperature_k,
+                cutoff_v,
+            } => Self::RunDryCell {
+                cell: cell.clone(),
+                load_ohm: *load_ohm,
+                duration_s: *duration_s,
+                temperature_k: *temperature_k,
+                cutoff_v: *cutoff_v,
+            },
+            Operation::AssayManganeseOre { lot, sample_kg } => Self::AssayManganeseOre {
                 lot: lot.clone(),
                 sample_kg: *sample_kg,
             },
@@ -6389,6 +6448,42 @@ impl PlayerOperation {
                 target: target.clone(),
             },
             Self::AssayAccumulatorAcid { lot, sample_kg } => Operation::AssayAccumulatorAcid {
+                lot: lot.clone(),
+                sample_kg: *sample_kg,
+            },
+            Self::PrepareDryCellElectrolyte { parts, into } => {
+                Operation::PrepareDryCellElectrolyte {
+                    parts: parts.clone(),
+                    into: into.clone(),
+                }
+            }
+            Self::AssembleDryCell {
+                cell,
+                zinc,
+                ore,
+                carbon,
+                electrolyte,
+            } => Operation::AssembleDryCell {
+                id: cell.clone(),
+                zinc: zinc.clone(),
+                ore: ore.clone(),
+                carbon: carbon.clone(),
+                electrolyte: electrolyte.clone(),
+            },
+            Self::RunDryCell {
+                cell,
+                load_ohm,
+                duration_s,
+                temperature_k,
+                cutoff_v,
+            } => Operation::RunDryCell {
+                cell: cell.clone(),
+                load_ohm: *load_ohm,
+                duration_s: *duration_s,
+                temperature_k: *temperature_k,
+                cutoff_v: *cutoff_v,
+            },
+            Self::AssayManganeseOre { lot, sample_kg } => Operation::AssayManganeseOre {
                 lot: lot.clone(),
                 sample_kg: *sample_kg,
             },
