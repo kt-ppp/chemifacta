@@ -1,9 +1,12 @@
-//! The draft steps of the five benches: grams, ℃, hours and minutes as the
+//! The draft steps of the six benches: grams, mL, ℃, hours and minutes as the
 //! screen writes them, turned into laboratory operations.
 
 use super::*;
 use chemifacta_core::electro::lead_acid::Direction;
-use chemifacta_lab::{lead_acid as lead_bench, photo as photo_bench, silicon as silicon_bench};
+use chemifacta_lab::{
+    cuprous as copper_bench, lead_acid as lead_bench, photo as photo_bench,
+    silicon as silicon_bench,
+};
 
 /// One step of a draft. `auto:<tag>` names the newest container of that tag
 /// (also one the same work makes), `auto:cell` the newest cell.
@@ -271,6 +274,60 @@ pub(super) enum Step {
         lot: String,
         grams: f64,
     },
+    CxWeigh {
+        lot: String,
+    },
+    CxOxidize {
+        plate: String,
+        temperature_c: f64,
+        minutes: f64,
+        quench: bool,
+    },
+    CxPolish {
+        plate: String,
+    },
+    CxReduce {
+        vitriol_ml: f64,
+        /// 0: left out (so is the sugar).
+        rochelle_ml: f64,
+        lye_ml: f64,
+        sugar_ml: f64,
+        temperature_c: f64,
+        minutes: f64,
+    },
+    CxFilter {
+        slurry: String,
+    },
+    CxTest {
+        sample: String,
+        reagent: String,
+        /// 0: not diluted.
+        water_ml: f64,
+    },
+    CxHydrogen {
+        sample: String,
+        grams: f64,
+        temperature_c: f64,
+    },
+}
+
+/// The screen measures the cuprous oxide bench's liquids in mL and the bench
+/// takes them by mass: 1 mL as 1 g [simplification: the solutions are about
+/// 1.0 to 1.15 g/mL and the data has no densities].
+const KG_PER_ML: f64 = 1e-3;
+/// The fixed procedure of the cuprous oxide bench (not a player's setting):
+/// the water a filtered precipitate is washed with, and the pinch and the
+/// reagent of one test tube.
+const WASH_KG: f64 = 0.2;
+const TEST_SAMPLE_KG: f64 = 2.0e-4;
+const TEST_REAGENT_KG: f64 = 0.02;
+
+fn liquid_kg(ml: f64) -> Result<f64, Fail> {
+    if ml.is_finite() && ml >= 0.0 {
+        Ok(ml * KG_PER_ML)
+    } else {
+        Err(Fail::Code("invalid_setting"))
+    }
 }
 
 /// The column stands this long under total reflux before the first cut
@@ -969,6 +1026,71 @@ fn operation(kind: Kind, file: &AdvFile, lab: &Lab, step: &Step) -> Result<Opera
             lot: lot(name)?,
             sample_kg: kg(*grams)?,
         },
+        Step::CxWeigh { lot: name } => Operation::WeighCopperSample { lot: lot(name)? },
+        Step::CxOxidize {
+            plate,
+            temperature_c,
+            minutes,
+            quench,
+        } => Operation::OxidizeCopperPlate {
+            plate: lot(plate)?,
+            temperature_k: kelvin(*temperature_c),
+            duration_s: minutes * 60.0,
+            water_quench: *quench,
+        },
+        Step::CxPolish { plate } => Operation::PolishCopperPlate {
+            plate: lot(plate)?,
+            into: new("skin"),
+        },
+        Step::CxReduce {
+            vitriol_ml,
+            rochelle_ml,
+            lye_ml,
+            sugar_ml,
+            temperature_c,
+            minutes,
+        } => Operation::ReduceCopperSolution {
+            vitriol: copper_bench::VITRIOL_STOCK.to_owned(),
+            vitriol_kg: liquid_kg(*vitriol_ml)?,
+            rochelle: copper_bench::ROCHELLE_STOCK.to_owned(),
+            rochelle_kg: liquid_kg(*rochelle_ml)?,
+            lye: copper_bench::LYE_STOCK.to_owned(),
+            lye_kg: liquid_kg(*lye_ml)?,
+            sugar: copper_bench::SUGAR_STOCK.to_owned(),
+            sugar_kg: liquid_kg(*sugar_ml)?,
+            temperature_k: kelvin(*temperature_c),
+            duration_s: minutes * 60.0,
+            into: new("red"),
+        },
+        Step::CxFilter { slurry } => Operation::FilterCopperPrecipitate {
+            slurry: lot(slurry)?,
+            water: copper_bench::WATER_STOCK.to_owned(),
+            water_kg: WASH_KG,
+            into: new("filter"),
+        },
+        Step::CxTest {
+            sample,
+            reagent,
+            water_ml,
+        } => Operation::TestCopperPowder {
+            sample: lot(sample)?,
+            sample_kg: TEST_SAMPLE_KG,
+            reagent: lot(reagent)?,
+            reagent_kg: TEST_REAGENT_KG,
+            water: copper_bench::WATER_STOCK.to_owned(),
+            water_kg: liquid_kg(*water_ml)?,
+            into: new("tube"),
+        },
+        Step::CxHydrogen {
+            sample,
+            grams,
+            temperature_c,
+        } => Operation::ReduceCopperInHydrogen {
+            sample: lot(sample)?,
+            sample_kg: kg(*grams)?,
+            temperature_k: kelvin(*temperature_c),
+            into: new("boat"),
+        },
     })
 }
 
@@ -1035,6 +1157,13 @@ pub(super) fn op_action(op: &Operation) -> &'static str {
         Operation::ChlorinateSilicon { .. } => "si_hcl",
         Operation::RectifyChlorosilane { .. } => "si_rectify",
         Operation::AnalyseChlorosilane { .. } => "si_analyse",
+        Operation::WeighCopperSample { .. } => "cx_weigh",
+        Operation::OxidizeCopperPlate { .. } => "cx_oxidize",
+        Operation::PolishCopperPlate { .. } => "cx_polish",
+        Operation::ReduceCopperSolution { .. } => "cx_reduce",
+        Operation::FilterCopperPrecipitate { .. } => "cx_filter",
+        Operation::TestCopperPowder { .. } => "cx_test",
+        Operation::ReduceCopperInHydrogen { .. } => "cx_hydrogen",
         _ => "adv_observe",
     }
 }
@@ -1085,12 +1214,19 @@ fn step_action(step: &Step) -> &'static str {
         Step::SiChlorinate { .. } => "si_hcl",
         Step::SiRectify { .. } => "si_rectify",
         Step::SiAnalyse { .. } => "si_analyse",
+        Step::CxWeigh { .. } => "cx_weigh",
+        Step::CxOxidize { .. } => "cx_oxidize",
+        Step::CxPolish { .. } => "cx_polish",
+        Step::CxReduce { .. } => "cx_reduce",
+        Step::CxFilter { .. } => "cx_filter",
+        Step::CxTest { .. } => "cx_test",
+        Step::CxHydrogen { .. } => "cx_hydrogen",
     }
 }
 
 /// The actions that make or move things; a draft takes its name from the
 /// first run, furnace or analysis in it, else from its first step.
-const PREPARATIONS: [&str; 9] = [
+const PREPARATIONS: [&str; 10] = [
     "adv_observe",
     "adv_disassemble",
     "adv_assemble",
@@ -1100,6 +1236,7 @@ const PREPARATIONS: [&str; 9] = [
     "ph_mix",
     "ph_dissolve",
     "ph_weigh",
+    "cx_weigh",
 ];
 
 pub(super) fn draft_action(steps: &[Step]) -> &'static str {

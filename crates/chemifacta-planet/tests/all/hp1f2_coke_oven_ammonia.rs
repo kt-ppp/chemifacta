@@ -5,7 +5,7 @@
 //! - element conservation, range/source refusals, daily step timing, determinism;
 //! - location comparison 「アンモニア（コークス炉ガス）」 favouring coke ovens near coal/river.
 
-use std::time::Instant;
+use crate::cpu_time::CpuTimer;
 
 use crate::{
     elec2d_works::{audits, item_kg, step, supplies, wet_site, works_of},
@@ -183,7 +183,7 @@ fn coke_oven_gas_ammonia_runs_conserves_elements_and_reports_timings() {
     let mut full_record = None;
     let mut step_us = Vec::new();
     for _ in 0..10 {
-        let t0 = Instant::now();
+        let t0 = CpuTimer::start();
         coal_step(&mut world, &chains);
         step_us.push(t0.elapsed().as_micros());
         let w = works_of(&world, 3, plant);
@@ -231,7 +231,7 @@ fn coke_oven_gas_ammonia_runs_conserves_elements_and_reports_timings() {
     // steady day in the same world (debug build; recorded in HP1f-2 §11).
     let mut steady = Vec::new();
     for _ in 0..4 {
-        let t0 = Instant::now();
+        let t0 = CpuTimer::start();
         coal_step(&mut world, &chains);
         steady.push(t0.elapsed().as_micros());
     }
@@ -321,12 +321,12 @@ fn coke_oven_location_comparison_requires_same_cell_ovens_and_favours_near_coal(
         .build_works(3, WorksKind::CokeOvens, far_site, 3_000_000, None, None)
         .unwrap();
 
-    let t0 = Instant::now();
+    let t0 = CpuTimer::start();
     let cmp = world
         .compare_coke_oven_ammonia_sites(3, PowerMode::Steam)
         .unwrap();
     let elapsed = t0.elapsed();
-    let t1 = Instant::now();
+    let t1 = CpuTimer::start();
     let lab: std::collections::BTreeSet<String> = ["coal:usbm-b510-390".to_owned()].into();
     let coal_cmp = world
         .compare_coal_ammonia_sites(3, PowerMode::Steam, &lab)
@@ -357,7 +357,7 @@ fn coke_oven_location_comparison_requires_same_cell_ovens_and_favours_near_coal(
     );
 
     // Determinism (and the cost with the templates already solved).
-    let t2 = Instant::now();
+    let t2 = CpuTimer::start();
     let again = world
         .compare_coke_oven_ammonia_sites(3, PowerMode::Steam)
         .unwrap();

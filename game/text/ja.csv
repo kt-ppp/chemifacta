@@ -6773,3 +6773,64 @@ location_study.nuc.unestimated,原料や製品を運ぶ道がないため、見�
 location_study.al.note,電気の費用が大きいので、水車や安い燃料のある場所が有利になります。
 location_study.al.unestimated,アルミニウムの費用は、石炭（水車なら川）を調べるまで見積もれません。
 location_study.al.button,この場所にアルミニウムの電解所を建てる
+adv_panel.tab.cuprous,銅の酸化物
+adv_panel.description.cuprous,赤い亜酸化銅（Cu₂O）を二つの道でつくります。銅板を焼いて表面を酸化させる道と、フェーリング液を糖で還元して沈殿させる道です。色と溶け方の試験、水素で還元したときの減量で確かめます。
+adv_panel.op.cx_weigh,量る
+adv_panel.op.cx_oxidize,銅板を焼く
+adv_panel.op.cx_polish,黒い皮を磨き落とす
+adv_panel.op.cx_reduce,液を混ぜて温める
+adv_panel.op.cx_filter,沈殿をろ過する
+adv_panel.op.cx_test,試験管で溶かしてみる
+adv_panel.op.cx_hydrogen,水素の中で還元する
+adv_panel.input.quench,水で急に冷やす
+adv_panel.input.vitriol_ml,硫酸銅の液 %s mL
+adv_panel.input.rochelle_ml,ロッシェル塩の液 %s mL
+adv_panel.input.lye_ml,苛性ソーダの液 %s mL
+adv_panel.input.sugar_ml,転化糖の液 %s mL
+adv_panel.input.reagent,試薬
+adv_panel.input.dilution_ml,薄める水 %s mL
+adv_panel.name.copper_plate,銅板
+adv_panel.name.vitriol_liquor,硫酸銅の液
+adv_panel.name.rochelle_liquor,ロッシェル塩の液
+adv_panel.name.dilute_sulfuric,薄い硫酸
+adv_panel.name.hydrochloric,塩酸
+adv_panel.name.cuprous_lot,赤い沈殿・皮
+adv_panel.name.copper_test,溶け方の試験
+adv_panel.cuprous.form.plate,板
+adv_panel.cuprous.form.powder,粉
+adv_panel.cuprous.form.slurry,泥
+adv_panel.cuprous.form.liquid,液
+adv_panel.cuprous.solid.copper,銅色
+adv_panel.cuprous.solid.black,黒
+adv_panel.cuprous.solid.dark_red,暗い赤
+adv_panel.cuprous.solid.red,赤
+adv_panel.cuprous.solid.brown,褐色
+adv_panel.cuprous.solid.yellow_red,黄赤
+adv_panel.cuprous.solid.pale_blue,淡い青
+adv_panel.cuprous.liquid.colourless,無色
+adv_panel.cuprous.liquid.blue,青
+adv_panel.cuprous.liquid.deep_blue,濃い青
+adv_panel.cuprous.look.solid,固体の色 %s
+adv_panel.cuprous.look.liquid,液の色 %s
+adv_panel.cuprous.sign.nothing_dissolves,何も溶けません。
+adv_panel.cuprous.sign.colourless,無色の液になりました。
+adv_panel.cuprous.sign.blue,青い液になりました。
+adv_panel.cuprous.sign.green,緑の液になりました。
+adv_panel.cuprous.sign.blue_in_air,空気に触れると青くなりました。
+adv_panel.cuprous.sign.white_on_dilution,水で薄めると白く濁りました。
+adv_panel.cuprous.sign.red_metal,赤い金属が残りました。
+adv_panel.cuprous.sign.solid_left,固体が残りました。
+adv_panel.warning.cuprous_hydrogen,水素は空気と混ざると爆発します。火を近づけず、管の中の空気を追い出してから熱してください。
+adv_panel.warning.cuprous_vapour,刺激の強い蒸気が出ます。換気してください。
+adv_panel.warning.cuprous_lye,皮膚や目を傷めます。
+adv_panel.warning.cuprous_furnace,高温です。
+adv_panel.note.cuprous,整流などの電気の性質は、出典がそろうまで扱いません。
+adv_panel.refusal.copper_no_oxide,TODO(ADV1f4S) no oxide to polish off
+adv_panel.refusal.copper_nothing_to_filter,TODO(ADV1f4S) nothing on the filter
+saved_text.adv.copper_plate_oxidation,銅板の酸化
+saved_text.adv.copper_plate_polish,黒い皮の研磨
+saved_text.adv.copper_sugar_reduction,フェーリング液の還元
+saved_text.adv.copper_filtration,沈殿のろ過
+saved_text.adv.copper_tube_test,溶け方の試験
+saved_text.adv.copper_hydrogen_assay,水素還元の減量
+location_study.wheel.low_water,この時期は川の水が少なく、水車を回せません。

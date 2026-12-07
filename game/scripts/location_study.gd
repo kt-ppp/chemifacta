@@ -1628,6 +1628,8 @@ static func iron_stage(view: Dictionary, code: String, unestimated: bool) -> Dic
 			# TXT3: the 「？」 total carries the study's unit too (銀/kg for the dye).
 			if per_kg: item["unit_kg"] = true
 			if site.has("unestimated_water"): item["unestimated_water"] = bool(site.unestimated_water)
+			# The river is too low today for the wheel: not a want of survey.
+			if bool(site.get("low_water", false)): item["low_water"] = true
 			# HP1f-1.1: a coal point short of something of its own is a cross
 			# on the map; 「？」 stays for an analysis not yet made.
 			# HP1f-2.1: a coke-oven gas point too, once any coke oven stands.
@@ -1780,6 +1782,7 @@ func _render_stage() -> void:
 			elif sw: legend.text = tr("RUST_INDUSTRY_SALTWORKS_BRINE_UNESTIMATED")
 			# MET1d-3: the ore or the fuel not analysed; CER1d.1: the sand
 			# (glass) or the limestone (lime); FAT1d: unanalyzed site water; ACID2d-2: feedstock/ovens.
+			elif bool(item.get("low_water", false)): legend.text = tr("location_study.wheel.low_water")
 			elif bool(stage.get("nuc", false)): legend.text = tr("location_study.nuc.unestimated")
 			elif bool(stage.get("aluminium", false)): legend.text = tr("location_study.al.unestimated")
 			elif bool(stage.get("caustic", false)): legend.text = tr("location_study.caustic.unestimated")
@@ -2170,6 +2173,12 @@ func _unestimated_legend(stage: Dictionary, text: String) -> String:
 ## LOC1: under the total, the ammonia process's recovery: the recorded
 ## estimate its costs use (「アンモニアの回収率（あなたの記録からの推定）：…」),
 ## or, without one, why it has no cost. Nothing for the sulfate process alone.
+## Why a point of a powered study has no cost: today's river too low for the
+## wheel, or the study's own want of survey.
+static func power_unestimated_key(item: Dictionary, survey_key: String) -> String:
+	return "location_study.wheel.low_water" if bool(item.get("low_water", false)) else survey_key
+
+
 func _render_recovery_note(stage: Dictionary, item: Dictionary) -> void:
 	recovery_note.text = ""
 	limit_note.visible = false
@@ -2181,14 +2190,14 @@ func _render_recovery_note(stage: Dictionary, item: Dictionary) -> void:
 	if bool(stage.get("nuc", false)) or bool(stage.get("aluminium", false)):
 		# NUC1S / ELEC4S: why there is no cost.
 		if not item.is_empty() and item.get("unestimated", false):
-			recovery_note.text = tr("location_study.nuc.unestimated" if bool(stage.get("nuc", false)) else "location_study.al.unestimated")
+			recovery_note.text = tr(power_unestimated_key(item, "location_study.nuc.unestimated" if bool(stage.get("nuc", false)) else "location_study.al.unestimated"))
 		recovery_note.visible = not recovery_note.text.is_empty()
 		return
 	if bool(stage.get("caustic", false)):
 		# ELEC2d: why there is no cost, or the historical direct current.
 		if not item.is_empty():
 			if item.get("unestimated", false):
-				recovery_note.text = tr("location_study.caustic.unestimated")
+				recovery_note.text = tr(power_unestimated_key(item, "location_study.caustic.unestimated"))
 			else:
 				var lines := PackedStringArray([tr("location_study.caustic.note_history")])
 				if item.get("historical_low_per_t") != null and item.get("historical_high_per_t") != null:
@@ -2199,7 +2208,7 @@ func _render_recovery_note(stage: Dictionary, item: Dictionary) -> void:
 	if bool(stage.get("silicon", false)):
 		# ADV1S: why there is no cost, or what favours a site.
 		if not item.is_empty():
-			recovery_note.text = tr("location_study.silicon.unestimated" if item.get("unestimated", false) else "location_study.silicon.note")
+			recovery_note.text = tr(power_unestimated_key(item, "location_study.silicon.unestimated") if item.get("unestimated", false) else "location_study.silicon.note")
 		recovery_note.visible = not recovery_note.text.is_empty()
 		return
 	if bool(stage.get("resin", false)):

@@ -2,6 +2,7 @@
 //! were made or dug, the works pay the cart-road freight from there),
 //! ore, limestone, fuel and pig iron between regions, and the location
 //! comparison of ironmaking (cold and hot blast, charcoal and coke).
+use crate::cpu_time::CpuTimer;
 use std::collections::BTreeSet;
 
 use chemifacta_economy::{
@@ -398,7 +399,7 @@ fn the_iron_comparison_needs_analysed_ore_and_fuel_and_hot_blast_saves_fuel() {
         )
         .unwrap();
     world.advance_day().unwrap();
-    let started = std::time::Instant::now();
+    let started = CpuTimer::start();
     let c = world
         .compare_iron_sites(3, conditions(FurnaceFuel::Coke), &none)
         .unwrap();

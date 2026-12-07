@@ -256,6 +256,7 @@ fn elec_stage_view(c: &ElecComparison) -> Value {
                 "z_m": s.position.z_m,
                 "river_cell": s.site >= RIVER_SITE_BASE,
                 "unestimated": true,
+                "low_water": c.low_water || s.low_water,
             }),
             Some(e) => {
                 let group = |prefix: &str| -> f64 {

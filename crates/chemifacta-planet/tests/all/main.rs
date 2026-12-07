@@ -8,6 +8,8 @@ mod bug1_water;
 mod cer1d_glassworks;
 mod coal_forest;
 mod config;
+#[path = "../../../../tests-common/cpu_time.rs"]
+mod cpu_time;
 mod econ2b;
 mod elec2d_works;
 mod elec3d_refinery_site;

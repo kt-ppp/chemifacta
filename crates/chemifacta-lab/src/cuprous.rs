@@ -196,6 +196,9 @@ pub fn cuprous_lab(seed: u64) -> Result<Lab, LabError> {
     Lab::new_cuprous(standard_bench()?, seed)
 }
 
+/// Portions taken: lot and mass, kg.
+type Portions<'a> = Vec<(&'a str, f64)>;
+
 /// Solids of a lot by formula, for the backend evaluation.
 fn by_formula(a: &Amounts) -> BTreeMap<String, f64> {
     a.0.iter()
@@ -244,14 +247,13 @@ impl Lab {
             ))));
     }
 
-    /// Weigh out portions of solutions; a zero portion is left out.
-    fn cuprous_portions(
+    /// Take portions of solutions; a zero portion is left out. Also returns what was taken, for
+    /// [`Self::weighed_portions`].
+    fn cuprous_portions<'a>(
         &self,
         b: &mut Bench,
-        requests: &[(&str, f64)],
-        r: &mut StepResult,
-        rng: &mut u64,
-    ) -> Result<Amounts, LabError> {
+        requests: &[(&'a str, f64)],
+    ) -> Result<(Amounts, Portions<'a>), LabError> {
         for (id, kg) in requests {
             if !(kg.is_finite() && *kg >= 0.0) {
                 return Err(LabError::Invalid("mass must be finite".into()));
@@ -262,11 +264,25 @@ impl Lab {
         }
         let wanted: Vec<(&str, f64)> = requests.iter().filter(|x| x.1 > 0.0).copied().collect();
         let mut sum = Amounts::default();
-        for (part, (id, kg)) in take_lot_portions(self, b, &wanted)?.iter().zip(&wanted) {
-            sum.merge(&Amounts::from_lot(part).map_err(core)?);
+        for part in take_lot_portions(self, b, &wanted)? {
+            sum.merge(&Amounts::from_lot(&part).map_err(core)?);
+        }
+        Ok((sum, wanted))
+    }
+
+    /// The balance's readings of the portions, stamped like every reading with the end of the
+    /// step (the notebook takes no other time).
+    fn weighed_portions(
+        &self,
+        b: &Bench,
+        portions: &[(&str, f64)],
+        r: &mut StepResult,
+        rng: &mut u64,
+    ) -> Result<(), LabError> {
+        for (id, kg) in portions {
             reading(b, *kg, Unit::Kilogram, id, BALANCE, r, rng)?;
         }
-        Ok(sum)
+        Ok(())
     }
 
     pub(crate) fn weigh_copper_sample_op(
@@ -354,11 +370,12 @@ impl Lab {
     ) -> Result<(), LabError> {
         self.cuprous()?;
         check_cell_or_lot_empty(b, into)?;
-        let mix = self.cuprous_portions(b, &portions, r, rng)?;
+        let (mix, weighed) = self.cuprous_portions(b, &portions)?;
         let (after, report) = cuprous::reduce(&mix, temperature_k, duration_s).map_err(core)?;
         b.lots.insert(into.into(), after.lot(SLURRY, ""));
         let total = cuprous_params().map_err(core)?.timing.reduction_overhead_s + duration_s;
         self.advance(b, total)?;
+        self.weighed_portions(b, &weighed, r, rng)?;
         r.warnings.push(Warning::IdealDispensing);
         self.report_cuprous(
             r,
@@ -384,13 +401,14 @@ impl Lab {
         check_cell_or_lot_empty(b, &solid_id)?;
         check_cell_or_lot_empty(b, &filtrate_id)?;
         let mother = amounts(b, slurry, SLURRY, "not a precipitate in its liquor")?;
-        let wash = self.cuprous_portions(b, &[water], r, rng)?;
+        let (wash, weighed) = self.cuprous_portions(b, &[water])?;
         let (solid, filtrate) = cuprous::filter(&mother, &wash).map_err(core)?;
         b.lots.remove(slurry);
         let mass = solid.mass_kg(&self.chemistry.elements).map_err(core)?;
         b.lots.insert(solid_id.clone(), solid.lot(POWDER, ""));
         b.lots.insert(filtrate_id, filtrate.lot(SOLUTION, ""));
         self.advance(b, cuprous_params().map_err(core)?.timing.filter_s)?;
+        self.weighed_portions(b, &weighed, r, rng)?;
         reading(b, mass, Unit::Kilogram, &solid_id, BALANCE, r, rng)?;
         self.report_cuprous(
             r,
@@ -420,14 +438,15 @@ impl Lab {
         }
         let pinch = take_lot_portions(self, b, &[sample])?;
         let pinch = Amounts::from_lot(&pinch[0]).map_err(core)?;
-        reading(b, sample.1, Unit::Kilogram, sample.0, BALANCE, r, rng)?;
-        let liquid = self.cuprous_portions(b, &[reagent], r, rng)?;
-        let dilution = self.cuprous_portions(b, &[water], r, rng)?;
+        let (liquid, reagent_weighed) = self.cuprous_portions(b, &[reagent])?;
+        let (dilution, water_weighed) = self.cuprous_portions(b, &[water])?;
         let (tube, report) =
             cuprous::dissolution_test(&pinch, &liquid, &dilution, &self.chemistry.elements)
                 .map_err(core)?;
         b.lots.insert(into.into(), tube.lot(SOLUTION, ""));
         self.advance(b, cuprous_params().map_err(core)?.timing.test_s)?;
+        let weighed = [vec![sample], reagent_weighed, water_weighed].concat();
+        self.weighed_portions(b, &weighed, r, rng)?;
         r.observations.push(Observation {
             vessel: into.into(),
             kind: ObservationKind::Electro(ElectroObservation::CopperTest(CopperTestSeen {

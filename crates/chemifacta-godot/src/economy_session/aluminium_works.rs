@@ -167,6 +167,7 @@ fn stage_view(c: &AluminiumComparison) -> Value {
                 "x_m": s.position.x_m,
                 "z_m": s.position.z_m,
                 "unestimated": true,
+                "low_water": c.low_water || s.low_water,
             }),
             Some(e) => {
                 let group = |prefix: &str| -> f64 {

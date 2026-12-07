@@ -1,6 +1,7 @@
 extends VBoxContainer
 ## ADV1S: one tab of the field-j benches (鉛蓄電池・乾電池・ニッケル・鉄電池 on
-## the electricity screen; 写真・ケイ素・ニッケル on the chemistry screen).
+## the electricity screen; 写真・ケイ素・ニッケル・銅の酸化物 on the chemistry
+## screen).
 ## Three columns — materials (left); operations, the draft and the results
 ## (centre); the research notebook (right). The native AdvBenchSession owns the
 ## bench; this script renders its state and drafts. The nickel furnace and the
@@ -25,6 +26,7 @@ const TABS := {
 	"photo": ["photo", "adv_panel.tab.photo", "adv_panel.description.photo"],
 	"silicon": ["silicon", "adv_panel.tab.silicon", "adv_panel.description.silicon"],
 	"nickel": ["nickel", "adv_panel.tab.nickel", "adv_panel.description.nickel"],
+	"cuprous": ["cuprous", "adv_panel.tab.cuprous", "adv_panel.description.cuprous"],
 }
 ## The record methods each bench writes (besides the work's own name).
 const METHODS := {
@@ -36,6 +38,8 @@ const METHODS := {
 		SavedText.SILVER_MIRROR, SavedText.SILVER_RECOVERY, SavedText.BROMINE_STRIP, SavedText.POTASSIUM_BROMIDE, SavedText.BROMIDE_ASSAY,
 		SavedText.EMULSION_MAKE, SavedText.EMULSION_RIPEN, SavedText.EMULSION_WASH, SavedText.DRY_PLATE_COAT],
 	"silicon": [SavedText.SILICON_FURNACE, SavedText.SILICON_ASSAY, SavedText.SILICON_CHLORINATION, SavedText.SILICON_RECTIFICATION, SavedText.SILICON_ANALYSIS],
+	"cuprous": [SavedText.COPPER_PLATE_OXIDATION, SavedText.COPPER_PLATE_POLISH, SavedText.COPPER_SUGAR_REDUCTION, SavedText.COPPER_FILTRATION,
+		SavedText.COPPER_TUBE_TEST, SavedText.COPPER_HYDROGEN_ASSAY],
 }
 const REFUSALS := {
 	"short": "elec_panel.refusal.short",
@@ -61,6 +65,10 @@ const REFUSALS := {
 	"nickel_dead_roast_temperature": "adv_panel.refusal.dead_roast_temperature",
 	"nickel_reduction_temperature": "adv_panel.refusal.reduction_temperature",
 	"nickel_reduction_time": "adv_panel.refusal.reduction_time",
+	"copper_temperature": "metallurgy_panel.refusal.temperature_range",
+	"copper_time": "soap_panel.refusal.time",
+	"copper_no_oxide": "adv_panel.refusal.copper_no_oxide",
+	"copper_nothing_to_filter": "adv_panel.refusal.copper_nothing_to_filter",
 }
 
 ## A dropdown's entry for the newest sheet, plate or emulsion.
@@ -107,7 +115,8 @@ static func refusal_text(response: Dictionary) -> String:
 	if str(error.get("kind", "")) == "adv_bench" and REFUSALS.has(code):
 		var text := str(TranslationServer.translate(REFUSALS[code]))
 		if error.has("low_c"):
-			return text % [str(int(error.low_c)), str(int(error.high_c))]
+			var window := [int(error.low_c), int(error.high_c)]
+			return text % (window if text.contains("%d") else [str(window[0]), str(window[1])])
 		return text
 	return Work.ResearchJobs.refusal_text(response)
 
@@ -300,6 +309,7 @@ func _build_operations(parent: Control) -> void:
 		"nickel-iron": _build_nickel_iron(col)
 		"photo": _build_photo(col)
 		"silicon": _build_silicon(col)
+		"cuprous": _build_cuprous(col)
 
 	col.add_child(HSeparator.new())
 	col.add_child(View.label(tr("research_work.draft.title"), "NoteLabel"))
@@ -324,6 +334,7 @@ func _build_operations(parent: Control) -> void:
 	match tab:
 		"dry-cell": _note(col, "adv_panel.note.recovery_rate", "AdvNote")
 		"nickel-iron": _note(col, "adv_panel.note.nickel_emf", "AdvNote")
+		"cuprous": _note(col, "adv_panel.note.cuprous", "AdvNote")
 
 
 func _look_row(parent: Control, cell: bool = true) -> HBoxContainer:
@@ -733,6 +744,67 @@ func _build_silicon(col: Control) -> void:
 	_note(analyse, "adv_panel.warning.chlorosilane", "AdvChlorosilaneWarning", "DangerLabel")
 
 
+## ADV1f-4: cuprous oxide, by firing a copper plate or by reducing Fehling's
+## solution with sugar, and the tests that tell what was made.
+func _build_cuprous(col: Control) -> void:
+	var made := ["skin", "red", "filter-solid", "filter-filtrate", "tube", "boat"]
+	var powders := ["filter-solid", "skin", "boat"]
+	var weigh := _section(col, "", "AdvWeighSection")
+	var weighed := _lot_only(weigh, "AdvWeighLot", ["cx-plate"], made)
+	_button(weigh, "cx_weigh", func(): _queue("cx_weigh", {"lot": _chosen(weighed)[0]}, [_chosen(weighed)[1]]))
+
+	var fire := _section(col, "", "AdvOxidizeSection")
+	var plate := _lot_only(fire, "AdvCopperPlate", ["cx-plate"], [])
+	var heat := _value_row(fire, "salt_panel.input.temperature", 200, 1100, 1, 1000, "AdvOxidizeTemperature")
+	var minutes := _value_row(fire, "elec_panel.input.minutes", 1, 300, 1, 10, "AdvOxidizeMinutes")
+	var quench := CheckBox.new()
+	quench.name = "AdvQuench"
+	quench.text = tr("adv_panel.input.quench")
+	quench.button_pressed = true
+	fire.add_child(quench)
+	_button(fire, "cx_oxidize", func(): _queue("cx_oxidize",
+		{"plate": _chosen(plate)[0], "temperature_c": heat.value, "minutes": minutes.value, "quench": quench.button_pressed},
+		[_number("salt_panel.input.temperature", heat.value), _number("elec_panel.input.minutes", minutes.value),
+			quench.text if quench.button_pressed else ""]))
+	_note(fire, "adv_panel.warning.cuprous_furnace", "AdvFurnaceWarning", "DangerLabel")
+	_button(fire, "cx_polish", func(): _queue("cx_polish", {"plate": _chosen(plate)[0]}, [_chosen(plate)[1]]))
+
+	var mix := _section(col, "", "AdvReduceSection")
+	var vitriol := _value_row(mix, "adv_panel.input.vitriol_ml", 0, 500, 1, 50, "AdvVitriol")
+	var rochelle := _value_row(mix, "adv_panel.input.rochelle_ml", 0, 500, 1, 20, "AdvRochelle")
+	var lye := _value_row(mix, "adv_panel.input.lye_ml", 0, 500, 1, 20, "AdvLye")
+	var sugar := _value_row(mix, "adv_panel.input.sugar_ml", 0, 200, 1, 10, "AdvSugar")
+	var warmth := _value_row(mix, "salt_panel.input.temperature", 0, 120, 1, 80, "AdvReduceTemperature")
+	var held := _value_row(mix, "elec_panel.input.minutes", 0, 150, 1, 10, "AdvReduceMinutes")
+	_button(mix, "cx_reduce", func(): _queue("cx_reduce",
+		{"vitriol_ml": vitriol.value, "rochelle_ml": rochelle.value, "lye_ml": lye.value, "sugar_ml": sugar.value,
+			"temperature_c": warmth.value, "minutes": held.value},
+		[_number("adv_panel.input.vitriol_ml", vitriol.value), _number("adv_panel.input.sugar_ml", sugar.value),
+			_number("salt_panel.input.temperature", warmth.value), _number("elec_panel.input.minutes", held.value)]))
+	_note(mix, "adv_panel.warning.cuprous_lye", "AdvLyeWarning", "DangerLabel")
+	var slurry := _lot_only(mix, "AdvSlurry", ["auto:red"], ["red"])
+	_button(mix, "cx_filter", func(): _queue("cx_filter", {"slurry": _chosen(slurry)[0]}, [_chosen(slurry)[1]]))
+
+	var tube := _section(col, "", "AdvTubeSection")
+	var pinch := _lot_only(tube, "AdvTestSample", ["auto:filter-solid", "auto:skin"], powders)
+	var reagent := _named_choice(tube, "adv_panel.input.reagent", "AdvReagent",
+		[["cx-sulfuric", "adv_panel.name.dilute_sulfuric"], ["cx-hydrochloric", "adv_panel.name.hydrochloric"],
+			["cx-ammonia", "fertilizer_panel.name.ammonia_liquor"]])
+	var dilution := _value_row(tube, "adv_panel.input.dilution_ml", 0, 500, 1, 0, "AdvDilution")
+	_button(tube, "cx_test", func(): _queue("cx_test",
+		{"sample": _chosen(pinch)[0], "reagent": str(View.value(reagent)), "water_ml": dilution.value},
+		[_chosen(pinch)[1], reagent.get_item_text(reagent.selected), _number("adv_panel.input.dilution_ml", dilution.value)]))
+	_note(tube, "adv_panel.warning.cuprous_vapour", "AdvVapourWarning", "DangerLabel")
+
+	var boat := _section(col, "", "AdvHydrogenSection")
+	var charge := _lot_row(boat, "AdvBoatSample", ["auto:filter-solid", "auto:skin"], powders, 0.5, 50.0)
+	var glow := _value_row(boat, "salt_panel.input.temperature", 100, 900, 1, 450, "AdvHydrogenTemperature")
+	_button(boat, "cx_hydrogen", func(): _queue("cx_hydrogen",
+		{"sample": _chosen(charge[0])[0], "grams": snappedf(charge[1].value, 0.1), "temperature_c": glow.value},
+		[_chosen(charge[0])[1], _number("soap_panel.weigh_amount", charge[1].value), _number("salt_panel.input.temperature", glow.value)]))
+	_note(boat, "adv_panel.warning.cuprous_hydrogen", "AdvHydrogenWarning", "DangerLabel")
+
+
 # --- materials and containers -------------------------------------------------
 
 func _bench() -> Dictionary:
@@ -759,7 +831,12 @@ func _item_text(lot: Dictionary) -> String:
 func _auto_text(entry: String) -> String:
 	var tag := entry.trim_prefix("auto:")
 	if tag == "cell": return tr(str(TABS[tab][1]))
-	return Words.made_name({"lead-acid": "la", "dry-cell": "lc", "nickel": "ni", "photo": "ph", "silicon": "si"}[key], tag)
+	var made := Words.made_name({"lead-acid": "la", "dry-cell": "lc", "nickel": "ni", "photo": "ph", "silicon": "si", "cuprous": "cx"}[key], tag)
+	# The precipitate and the skin share a name: say which work it comes from.
+	var from := {"red": "cx_reduce", "filter-solid": "cx_filter", "skin": "cx_polish"}
+	if key == "cuprous" and from.has(tag):
+		return tr("research_work.job.panel_name") % [SavedText.action_name(from[tag]), made]
+	return made
 
 
 func _fill_lot_choice(control: OptionButton, fixed: Array, made: Array) -> void:
@@ -918,7 +995,7 @@ func _draft_steps() -> Array:
 
 ## The first run, furnace or analysis names the work (the session does too).
 static func draft_action(steps: Array) -> String:
-	var preparations := ["observe", "disassemble", "la_acid", "la_paste", "la_assemble", "dc_liquid", "dc_assemble", "ni_assemble", "ph_mix", "ph_dissolve", "ph_weigh"]
+	var preparations := ["observe", "disassemble", "la_acid", "la_paste", "la_assemble", "dc_liquid", "dc_assemble", "ni_assemble", "ph_mix", "ph_dissolve", "ph_weigh", "cx_weigh"]
 	var chosen: Dictionary = steps[0] if not steps.is_empty() else {}
 	for step: Dictionary in steps:
 		if not str(step.kind) in preparations:

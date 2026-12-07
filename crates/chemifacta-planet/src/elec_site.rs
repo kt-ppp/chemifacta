@@ -149,6 +149,8 @@ pub struct ElecSite {
     pub site: u64,
     pub position: Position,
     pub estimate: Option<ElecEstimate>,
+    /// No estimate only because today's river is too low for the wheel.
+    pub low_water: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -159,6 +161,8 @@ pub struct ElecComparison {
     pub unestimated: bool,
     /// Cheapest first, then by site; sites without an estimate last.
     pub sites: Vec<ElecSite>,
+    /// The whole study is without one because the river is too low today.
+    pub low_water: bool,
 }
 
 pub(crate) struct Candidate {
@@ -393,6 +397,15 @@ impl FreightTable {
 /// Each candidate point's site number, place and estimate.
 pub(crate) type SiteEstimates<T> = Vec<(u64, Position, Option<T>)>;
 
+/// Where today's river is too low for a wheel (the study's other sources
+/// being known): the points that would have an estimate with water enough,
+/// and whether that leaves the whole study without one.
+#[derive(Debug, Default)]
+pub(crate) struct LowWater {
+    pub(crate) sites: BTreeSet<u64>,
+    pub(crate) study: bool,
+}
+
 impl World {
     /// The water wheel `at` could carry and its power, kW.
     pub(crate) fn wheel_at(
@@ -478,7 +491,7 @@ impl World {
         number: RegionNumber,
         mode: PowerMode,
         estimate: impl FnMut(&SiteInputs<'_>) -> Result<Option<T>>,
-    ) -> Result<(bool, SiteEstimates<T>)> {
+    ) -> Result<(bool, SiteEstimates<T>, LowWater)> {
         self.power_site_estimates_with(number, mode, true, estimate)
     }
 
@@ -490,7 +503,7 @@ impl World {
         mode: PowerMode,
         needs_salt: bool,
         mut estimate: impl FnMut(&SiteInputs<'_>) -> Result<Option<T>>,
-    ) -> Result<(bool, SiteEstimates<T>)> {
+    ) -> Result<(bool, SiteEstimates<T>, LowWater)> {
         let shown = self.region(number)?;
         let region = shown.region();
         let env = shown.industry().environment();
@@ -562,6 +575,7 @@ impl World {
                     .into_iter()
                     .map(|(site, position)| (site, position, None))
                     .collect(),
+                LowWater::default(),
             ));
         }
 
@@ -604,6 +618,7 @@ impl World {
         let mut freight = FreightTable::new(self, number, all, city_position)?;
 
         let mut sites = Vec::with_capacity(points.len());
+        let mut low_water = LowWater::default();
         for (site, at) in points {
             let wheel = if mode == PowerMode::Water {
                 self.wheel_at(number, at)?
@@ -670,7 +685,7 @@ impl World {
                 sites.push((site, at, None));
                 continue;
             };
-            let inputs = SiteInputs {
+            let mut inputs = SiteInputs {
                 salt,
                 lime,
                 lime_price,
@@ -680,9 +695,43 @@ impl World {
                 city: city.clone(),
                 wheel,
             };
-            sites.push((site, at, estimate(&inputs)?));
+            let found = estimate(&inputs)?;
+            // Without one: would water enough have given it? Then today's
+            // flow is the reason.
+            if found.is_none()
+                && let Some((wheel_site, _)) = inputs.wheel
+            {
+                inputs.wheel = Some((wheel_site, f64::INFINITY));
+                if estimate(&inputs)?.is_some() {
+                    low_water.sites.insert(site);
+                }
+            }
+            sites.push((site, at, found));
         }
-        Ok((false, sites))
+        if mode == PowerMode::Water && sites.iter().all(|s| s.2.is_none()) {
+            // A river with no water at all adds no point of its own.
+            low_water.study = !low_water.sites.is_empty() || self.river_is_dry(number)?;
+        }
+        Ok((false, sites, low_water))
+    }
+
+    /// The region's rivers have a head somewhere, but today no power at any
+    /// of those cells.
+    fn river_is_dry(&self, number: RegionNumber) -> Result<bool> {
+        let region = self.region(number)?.region();
+        let terrain = region.truth().terrain();
+        let mut head = false;
+        for cell in region.truth().rivers().iter().flat_map(|r| r.path.iter()) {
+            let Some(position) = terrain.position(*cell) else {
+                continue;
+            };
+            match self.wheel_at(number, position)? {
+                Some((_, kw)) if kw > 0.0 => return Ok(false),
+                Some(_) => head = true,
+                None => {}
+            }
+        }
+        Ok(head)
     }
 
     /// ELEC2d: the caustic soda location comparison of region `number`.
@@ -714,7 +763,7 @@ impl World {
         }
 
         let mut coal_unit: BTreeMap<(usize, u64), f64> = BTreeMap::new();
-        let (unestimated, estimates) = self.power_site_estimates(number, mode, |inputs| {
+        let (unestimated, estimates, low) = self.power_site_estimates(number, mode, |inputs| {
             let mut best: Option<(ElecEstimate, usize)> = None;
             for (k, o) in options.iter().enumerate() {
                 if let Some(est) = self.elec_estimate(o, None, inputs, &mut coal_unit)?
@@ -755,6 +804,7 @@ impl World {
                 site,
                 position,
                 estimate,
+                low_water: low.sites.contains(&site),
             })
             .collect();
         if !unestimated {
@@ -769,6 +819,7 @@ impl World {
         }
         Ok(ElecComparison {
             mode,
+            low_water: low.study,
             unestimated: unestimated || sites.iter().all(|s| s.estimate.is_none()),
             sites,
         })

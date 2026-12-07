@@ -2,6 +2,7 @@
 //! tar distillery's cuts and from warehouse feeds put in the region's
 //! warehouse, with the conservation of every element, their refusals, markets
 //! and saves (docs/process/POLY1c.md).
+use crate::cpu_time::CpuTimer;
 use crate::elec2d_works::{audits, item_kg, works_of};
 use crate::hp1f_coal_ammonia::{Chains, coal_supplies, deposit, step, wettest};
 use chemifacta_core::resin::{Tables, works as plant};
@@ -526,7 +527,7 @@ fn resin_works_save_load_and_replay_identically_and_stay_quick() {
     let saved = world.save_json().unwrap();
     let mut copy = World::load_json(&saved).unwrap();
     assert!(copy.save_json().unwrap() == saved, "the round trip differs");
-    let started = std::time::Instant::now();
+    let started = CpuTimer::start();
     for _ in 0..6 {
         step(&mut world, &chains);
         step(&mut copy, &chains);
@@ -573,7 +574,7 @@ fn the_resin_works_add_little_to_a_day() {
         step(&mut world, &chains);
     }
     let time = |world: &mut World, days: u32| {
-        let started = std::time::Instant::now();
+        let started = CpuTimer::start();
         for _ in 0..days {
             step(world, &chains);
         }

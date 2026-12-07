@@ -50,7 +50,7 @@ var fermentation: RefCounted
 var pharma: RefCounted
 var food: RefCounted
 ## ADV1S: the field-j benches by research panel key. Saved only once opened.
-const ADV_BENCHES := ["lead-acid", "dry-cell", "nickel", "photo", "silicon"]
+const ADV_BENCHES := ["lead-acid", "dry-cell", "nickel", "photo", "silicon", "cuprous"]
 var adv := {}
 ## ELEC4S: the aluminium bench. NUC1S: the radiation bench. Saved only once used.
 var aluminium: RefCounted
