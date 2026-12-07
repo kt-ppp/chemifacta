@@ -2550,7 +2550,7 @@ works.error.not_land,この地点には建てられません（陸ではあり�
 works.error.temperature,この温度では計算できません。%d〜%d ℃ で選んでください。
 works.button.remove,撤去する
 works.confirm.remove,%sを撤去します。建設費は戻りません。よろしいですか？
-works.legend,△ 伐採所　□ 炭焼き窯　◆ コークス炉　▲ 高炉　◎ ガラス工房　▽ 石灰窯　○ 石けん工場　◁ 過リン酸石灰工場　▷ 硫安工場　☆ 動力所　❖ 食塩電解工場　◩ アンモニア合成工場　■ 硝酸工場　▤ 頁岩の乾留工場　▦ 製油所　▼ タール蒸留所　✚ アリザリン工場　◇ 木材乾留所　◉ ホルマリン工場　▨ タール酸の抽出所　⊗ 合成フェノール工場　▥ フェノール樹脂工場　⊘ カゼイン樹脂工場　◐ ゴム工場　★ 火薬庫　◧ 前処理所　◨ 蒸留所　◪ 酢の工場　◑ パルプ工場　◒ 二硫化炭素工場　◓ ビスコース工場　▩ 銅アンモニア工場　◔ 鉛の反射炉　◕ 鉛の溶鉱炉　▢ 湿式銅工場　◫ 火の精錬所　⊠ 電解精錬所　◊ 銅の製錬所（乾式）　▧ 銀の精錬所　◢ 製薬所　◣ 溶剤所　◤ 精糖所　∥ 蓄電池工場　▱ 感光紙工場　⬚ ケイ素の電気炉　⊖ 塩化ケイ素の工場　▶ ウランの工場　◀ モナズ石の工場　◌ ラジウムの分離室　☗ アルミニウムの電解所　◥ アルミナの工場　⊥ 陽極工場　✽ ふっ化物工場
+works.legend,△ 伐採所　□ 炭焼き窯　◆ コークス炉　▲ 高炉　◎ ガラス工房　▽ 石灰窯　○ 石けん工場　◁ 過リン酸石灰工場　▷ 硫安工場　☆ 動力所　❖ 食塩電解工場　◩ アンモニア合成工場　■ 硝酸工場　▤ 頁岩の乾留工場　▦ 製油所　▼ タール蒸留所　✚ アリザリン工場　◇ 木材乾留所　◉ ホルマリン工場　▨ タール酸の抽出所　⊗ 合成フェノール工場　▥ フェノール樹脂工場　⊘ カゼイン樹脂工場　◐ ゴム工場　★ 火薬庫　◧ 前処理所　◨ 蒸留所　◪ 酢の工場　◑ パルプ工場　◒ 二硫化炭素工場　◓ ビスコース工場　▩ 銅アンモニア工場　◔ 鉛の反射炉　◕ 鉛の溶鉱炉　▢ 湿式銅工場　◫ 火の精錬所　⊠ 電解精錬所　◊ 銅の製錬所（乾式）　▧ 銀の精錬所　◢ 製薬所　◣ 溶剤所　◤ 精糖所　∥ 蓄電池工場　▱ 感光紙工場　⬚ ケイ素の電気炉　⊖ 塩化ケイ素の工場　▶ ウランの工場　◀ モナズ石の工場　◌ ラジウムの分離室　☗ アルミニウムの電解所　◥ アルミナの工場　⊥ 陽極工場　✽ フッ化物工場
 works.note.simplified,窯と炉の収率は、研究室とパイロットの試験の値をそのまま使っています。運賃は数えていますが、運ぶ日数は数えていません。
 works.name.blast_furnace,高炉
 works.furnace.rate,1 日に装入する鉱石の量 %s t
@@ -2638,9 +2638,9 @@ works.superphosphate.days,熟成の日数 %d 日
 works.superphosphate.output,過リン酸石灰 %s t/日
 works.superphosphate.acid,硫酸 %s t/日
 works.superphosphate.den,熟成中 %s t（%d 日後から倉庫へ）
-works.superphosphate.fluorine_gas,出るガス（ふっ素の化合物） %s kg/日
+works.superphosphate.fluorine_gas,出るガス（フッ素の化合物） %s kg/日
 works.superphosphate.note_power,混ぜるときの動力は数えていません。
-works.superphosphate.note_fluorine,出るふっ素の化合物は大気へ出しています。
+works.superphosphate.note_fluorine,出るフッ素の化合物は大気へ出しています。
 works.reason.no_phosphate_rock,倉庫にリン鉱石がないため、止まっています。
 works.reason.no_bone_ash,倉庫に骨灰がないため、止まっています。
 works.reason.no_sulfuric_acid,倉庫に硫酸がないため、止まっています。
@@ -4134,7 +4134,7 @@ petroleum_lab.material.petroleum_burning_oil,灯油
 petroleum_lab.material.petroleum_middle_oil,中間油
 petroleum_lab.material.petroleum_heavy_distillate,蝋を含む重油
 petroleum_lab.material.petroleum_fuel_residue,燃料の残油
-petroleum_lab.material.petroleum_still_coke,釜のコークス
+petroleum_lab.material.petroleum_still_coke,石油コークス（蒸留釜の残り）
 petroleum_lab.material.petroleum_still_residue,釜の残り
 petroleum_lab.material.petroleum_mixed_distillate,まとめて受けた留分
 petroleum_lab.material.petroleum_still_loss,蒸留のガスと損失
@@ -4385,7 +4385,7 @@ works.refinery.off_spec_line,基準外の灯油 %s kg/日（燃料に回す）
 works.refinery.wax_line,パラフィン蝋 %s kg/日
 works.refinery.naphtha_line,ナフサ %s kg/日
 works.refinery.heavy_line,重油と残油 %s kg/日
-works.refinery.coke_line,釜のコークス %s kg/日
+works.refinery.coke_line,石油コークス %s kg/日
 works.refinery.acid_line,鉛室の酸 %s kg/日
 works.refinery.acid_strength,倉庫の硫酸の濃さ %s %%（74 %% 以上が要ります）
 works.refinery.soda_line,苛性ソーダ %s kg/日
@@ -4423,7 +4423,7 @@ works.item.lamp_oil,灯油
 works.item.paraffin_wax,パラフィン蝋
 works.item.naphtha,ナフサ
 works.item.heavy_oil,重油
-works.item.petroleum_coke,釜のコークス
+works.item.petroleum_coke,石油コークス
 works.item.retort_crude_oil,乾留の粗油
 works.item.sludge_acid,硫酸（酸の泥から）
 works.item.off_spec_lamp_oil,基準外の灯油
@@ -6573,7 +6573,7 @@ al_panel.reading.temperature,浴の温度 %d ℃
 al_panel.note.ratio,氷晶石比は、浴の中のフッ化ナトリウムとフッ化アルミニウムの割合です。電流効率と浴の溶けやすさが変わります。
 al_panel.note.anode_effect,アルミナが減ると、電圧が急に上がるアノード効果が起きます。
 al_panel.note.heating,加熱には時間がかかります。材料を足すと浴が冷えます。
-al_panel.note.fume,浴から出るふっ素の煙は記録しています。
+al_panel.note.fume,浴から出るフッ素の煙は記録しています。
 saved_text.aluminium.run,アルミニウムの電解
 saved_text.aluminium.heating,浴の加熱
 saved_text.aluminium.assay,浴の分析
@@ -6742,7 +6742,7 @@ works.nuc.dispose,放射性の廃棄物を処分する（地図で選んだ地�
 works.al.row.dc,直流 %s kWh/日
 works.al.row.alumina,アルミナ %s t/日
 works.al.row.anode,陽極の炭素 %s t/日
-works.al.row.fume,ふっ素の煙 %s kg/日（大気へ）
+works.al.row.fume,フッ素の煙 %s kg/日（大気へ）
 works.al.row.soda,苛性ソーダ %s t/日
 works.al.row.red_mud,赤泥 %s t/日
 works.al.reason.no_road,材料を運ぶ道がないため、止まっています。
@@ -6754,7 +6754,7 @@ works.nuc.buyer.uranium_yellow,釉薬とガラスの色付け職人
 works.nuc.buyer.thorium_nitrate,ガスマントルの製造所
 works.nuc.buyer.rare_earth_oxalate,ガスマントルと合金の製造所
 works.nuc.buyer.radium_chloride,夜光塗料の製造所と研究所
-works.al.market_note,アルミナ・氷晶石・フッ化アルミニウム・炭素の陽極は、当面は商人から買います。
+works.al.market_note,アルミナ・氷晶石・フッ化アルミニウム・炭素の陽極は、同じ地域の工場の在庫を先に使い、足りない分を商人から買います。
 regional_inventory.market.price_era,値段は、1782〜94 年ごろの英国の相場をもとに、銀の量で換算した目安です（1 ポンド＝800 銀）。史料のない品は、原料と手間から見積もった値です。
 incident_log.type.radioactive_spill,放射性の液のこぼれ
 incident_log.type.radioactive_dust,放射性の粉じん
@@ -6835,16 +6835,16 @@ saved_text.adv.copper_tube_test,溶け方の試験
 saved_text.adv.copper_hydrogen_assay,水素還元の減量
 location_study.wheel.low_water,川の水が少なく、水車を回せません。
 potm_panel.tab,電解の材料
-potm_panel.description,アルミニウムの電解槽に使う材料をつくります。コークスを焼いてピッチと練り固め、焼成して炭素の陽極にします。蛍石と硫酸でふっ化水素酸をつくり、氷晶石とふっ化アルミニウムを合成します。
+potm_panel.description,アルミニウムの電解槽に使う材料をつくります。コークスを焼いてピッチと練り固め、焼成して炭素の陽極にします。蛍石と硫酸でフッ化水素酸をつくり、氷晶石とフッ化アルミニウムを合成します。
 potm_panel.op.calcine,コークスを仮焼する
 potm_panel.op.mix,ピッチと練る
 potm_panel.op.bake,陽極を焼成する
 potm_panel.op.assay_carbon,陽極を分析する
-potm_panel.op.make_acid,ふっ化水素酸をつくる
+potm_panel.op.make_acid,フッ化水素酸をつくる
 potm_panel.op.precipitate,氷晶石を沈殿させる
-potm_panel.op.fluorinate,アルミナにふっ化水素を通す
-potm_panel.op.assay_solid,ふっ化物を分析する
-potm_panel.op.assay_acid,ふっ化水素酸を分析する
+potm_panel.op.fluorinate,アルミナにフッ化水素を通す
+potm_panel.op.assay_solid,フッ化物を分析する
+potm_panel.op.assay_acid,フッ化水素酸を分析する
 potm_panel.input.temperature,温度 %d ℃
 potm_panel.input.hours,時間 %s 時間
 potm_panel.input.binder,ピッチの割合 %s %%
@@ -6858,23 +6858,23 @@ potm_panel.material.sulfuric_acid,硫酸
 potm_panel.material.water,水
 potm_panel.material.alumina,アルミナ
 potm_panel.material.soda_ash,炭酸ソーダ
-potm_panel.material.hydrofluoric_acid,ふっ化水素酸
+potm_panel.material.hydrofluoric_acid,フッ化水素酸
 potm_panel.material.cryolite,氷晶石
-potm_panel.material.aluminium_fluoride,ふっ化アルミニウム
+potm_panel.material.aluminium_fluoride,フッ化アルミニウム
 potm_panel.reading.ash,灰 %s %%
 potm_panel.reading.sulfur,硫黄 %s %%
 potm_panel.reading.volatile,揮発分 %s %%
 potm_panel.reading.cryolite,氷晶石 %s %%
-potm_panel.reading.aluminium_fluoride,ふっ化アルミニウム %s %%
+potm_panel.reading.aluminium_fluoride,フッ化アルミニウム %s %%
 potm_panel.reading.alumina,アルミナ %s %%
-potm_panel.reading.hydrofluoric,ふっ化水素 %s %%
+potm_panel.reading.hydrofluoric,フッ化水素 %s %%
 potm_panel.instrument.ash,灰
 potm_panel.instrument.sulfur,硫黄
 potm_panel.instrument.volatile,揮発分
 potm_panel.instrument.cryolite,氷晶石
-potm_panel.instrument.aluminium_fluoride,ふっ化アルミニウム
+potm_panel.instrument.aluminium_fluoride,フッ化アルミニウム
 potm_panel.instrument.alumina,アルミナ
-potm_panel.instrument.hydrofluoric,ふっ化水素
+potm_panel.instrument.hydrofluoric,フッ化水素
 potm_panel.look.raw_coke,生のコークス
 potm_panel.look.calcined_coke,焼いたコークス
 potm_panel.look.pitch,黒い粘りのあるピッチ
@@ -6888,25 +6888,25 @@ potm_panel.look.hydrofluoric_acid,発煙する液
 potm_panel.look.residue,残りかす
 potm_panel.look.liquor,液
 potm_panel.look.cryolite,白い粉（氷晶石）
-potm_panel.look.aluminium_fluoride,白い粉（ふっ化アルミニウム）
-potm_panel.warning.hydrofluoric,ふっ化水素酸は皮膚から深く入り、骨やからだのカルシウムを奪います。痛みが遅れて出るので、触れたらすぐに大量の水で洗ってください。ガラスを侵すので、鉛か白金の器で扱います。
+potm_panel.look.aluminium_fluoride,白い粉（フッ化アルミニウム）
+potm_panel.warning.hydrofluoric,フッ化水素酸は皮膚から深く入り、骨やからだのカルシウムを奪います。痛みが遅れて出るので、触れたらすぐに大量の水で洗ってください。ガラスを侵すので、鉛か白金の器で扱います。
 potm_panel.note.underbaked,焼きの足りない陽極は、電解に使えません。
 potm_panel.note.ash,灰の多いコークスの陽極を使うと、灰の成分がアルミニウムに入ります。
 saved_text.pot_materials.calcination,コークスの仮焼
 saved_text.pot_materials.baking,陽極の焼成
 saved_text.pot_materials.anode_assay,陽極の分析
-saved_text.pot_materials.acid,ふっ化水素酸の発生
+saved_text.pot_materials.acid,フッ化水素酸の発生
 saved_text.pot_materials.cryolite,氷晶石の合成
-saved_text.pot_materials.aluminium_fluoride,ふっ化アルミニウムの合成
-saved_text.pot_materials.fluoride_assay,ふっ化物の分析
+saved_text.pot_materials.aluminium_fluoride,フッ化アルミニウムの合成
+saved_text.pot_materials.fluoride_assay,フッ化物の分析
 works.name.anode_works,陽極工場
-works.name.fluoride_works,ふっ化物工場
+works.name.fluoride_works,フッ化物工場
 works.pot.description.anode_works,コークスを仮焼してピッチと練り、焼成して電解槽の炭素の陽極をつくります。
-works.pot.description.fluoride_works,蛍石を硫酸で分解してふっ化水素をつくり、氷晶石とふっ化アルミニウムを合成します。
+works.pot.description.fluoride_works,蛍石を硫酸で分解してフッ化水素をつくり、氷晶石とフッ化アルミニウムを合成します。
 works.pot.make.anode_petroleum_coke,石油コークスの陽極
 works.pot.make.anode_oven_coke,炉のコークスの陽極（灰が多い）
 works.pot.make.cryolite,氷晶石
-works.pot.make.aluminium_fluoride,ふっ化アルミニウム
+works.pot.make.aluminium_fluoride,フッ化アルミニウム
 works.pot.setting.binder,ピッチの割合 %s %%
 works.pot.setting.baking,焼成の温度 %d ℃
 works.pot.setting.tube,管の温度 %d ℃
@@ -6921,13 +6921,13 @@ works.pot.item.soda_ash,炭酸ソーダ
 works.pot.item.alumina,アルミナ
 works.pot.item.carbon_anode,炭素の陽極
 works.pot.item.cryolite,氷晶石
-works.pot.item.aluminium_fluoride,ふっ化アルミニウム
+works.pot.item.aluminium_fluoride,フッ化アルミニウム
 works.pot.item.pitch,ピッチ
 works.pot.released.anode_flue,焼成炉の排ガス
 works.pot.released.fluoride_residue,石膏の残り
 works.pot.released.fluoride_liquor,母液
-works.pot.released.fluoride_vent,ふっ化水素の排ガス
-works.pot.released.fluoride_vapour,ふっ化物の蒸気
+works.pot.released.fluoride_vent,フッ化水素の排ガス
+works.pot.released.fluoride_vapour,フッ化物の蒸気
 works.pot.released.pot_sludge,槽の泥
-works.al.note.own_goods,陽極・氷晶石・ふっ化アルミニウムは、同じ地域の工場の在庫があれば先に使い、足りない分を商人から買います。
+works.al.note.own_goods,陽極・氷晶石・フッ化アルミニウムは、同じ地域の工場の在庫があれば先に使い、足りない分を商人から買います。
 works.al.note.anode_ash,陽極の灰が多いと、地金が 99 % を割って売れなくなることがあります。
