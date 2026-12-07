@@ -40,6 +40,22 @@ pub enum Sp {
     // Liquids.
     Water,
     Hno3,
+    // ADV1f-3: bromine, potassium bromide and the dry plate. Added at the end so that the
+    // order, and so the bytes, of older inventories stay as they were.
+    AgBr,
+    KBr,
+    KCl,
+    FeCO3,
+    FeC2O4,
+    BrMinus,
+    Br2,
+    KPlus,
+    MgTwo,
+    Co3,
+    Oxalate,
+    FeOx2,
+    FeOx3,
+    Chlorine,
 }
 
 /// Material names of the lots of this bench (`data/ledger/adv1c.toml`).
@@ -51,9 +67,18 @@ pub const IRON_WIRE: &str = "material.photo_iron";
 pub const SILVER_MATERIAL: &str = "material.photo_silver";
 pub const WATER_MATERIAL: &str = "material.water";
 pub const NITRIC_ACID_MATERIAL: &str = "material.nitric_acid";
+/// ADV1f-3 (`data/ledger/adv1f.toml`).
+pub const BITTERN: &str = "material.bittern";
+pub const SPENT_BITTERN: &str = "material.spent_bittern";
+pub const FERROUS_BROMIDE_LIQUOR: &str = "material.ferrous_bromide_liquor";
+pub const BROMIDE_SALT: &str = "material.potassium_bromide_salt";
+pub const IRON_CARBONATE: &str = "material.iron_carbonate_residue";
+pub const CHLORINE: &str = "material.chlorine_gas";
+pub const GELATIN: &str = "material.photographic_gelatin";
+pub const POTASH: &str = "material.potash_solution";
 
 impl Sp {
-    pub const ALL: [Sp; 25] = [
+    pub const ALL: [Sp; 39] = [
         Sp::Ag,
         Sp::AgCl,
         Sp::Ag2O,
@@ -79,6 +104,20 @@ impl Sp {
         Sp::Gluconate,
         Sp::Water,
         Sp::Hno3,
+        Sp::AgBr,
+        Sp::KBr,
+        Sp::KCl,
+        Sp::FeCO3,
+        Sp::FeC2O4,
+        Sp::BrMinus,
+        Sp::Br2,
+        Sp::KPlus,
+        Sp::MgTwo,
+        Sp::Co3,
+        Sp::Oxalate,
+        Sp::FeOx2,
+        Sp::FeOx3,
+        Sp::Chlorine,
     ];
 
     /// Ledger record, formula and phase code.
@@ -109,6 +148,20 @@ impl Sp {
             Sp::Gluconate => ("aqueous.gluconate", "C6H11O7-", "aq"),
             Sp::Water => ("species.legacy_001", "H2O", "l"),
             Sp::Hno3 => ("species.legacy_069", "HNO3", "l"),
+            Sp::AgBr => ("substance.bromargyrite", "AgBr", "s"),
+            Sp::KBr => ("substance.potassium_bromide", "KBr", "s"),
+            Sp::KCl => ("species.legacy_033", "KCl", "s"),
+            Sp::FeCO3 => ("substance.siderite_precipitate", "FeCO3", "s"),
+            Sp::FeC2O4 => ("substance.ferrous_oxalate", "FeC2O4", "s"),
+            Sp::BrMinus => ("aqueous.br_minus", "Br-", "aq"),
+            Sp::Br2 => ("aqueous.br2", "Br2", "aq"),
+            Sp::KPlus => ("species.legacy_006", "K+", "aq"),
+            Sp::MgTwo => ("species.legacy_008", "Mg^2+", "aq"),
+            Sp::Co3 => ("species.legacy_013", "CO3^2-", "aq"),
+            Sp::Oxalate => ("aqueous.oxalate_2minus", "C2O4^2-", "aq"),
+            Sp::FeOx2 => ("aqueous.fe_oxalate_2_2minus", "Fe(C2O4)2^2-", "aq"),
+            Sp::FeOx3 => ("aqueous.fe_oxalate_3_3minus", "Fe(C2O4)3^3-", "aq"),
+            Sp::Chlorine => ("substance.chlorine", "Cl2", "g"),
         }
     }
 
@@ -122,12 +175,18 @@ impl Sp {
     /// Charge number.
     pub fn charge(self) -> f64 {
         match self {
-            Sp::AgPlus | Sp::NaPlus | Sp::HPlus | Sp::Nh4 | Sp::AgNh3Two => 1.0,
-            Sp::Fe2 => 2.0,
+            Sp::AgPlus | Sp::NaPlus | Sp::HPlus | Sp::Nh4 | Sp::AgNh3Two | Sp::KPlus => 1.0,
+            Sp::Fe2 | Sp::MgTwo => 2.0,
             Sp::Fe3 => 3.0,
-            Sp::No3 | Sp::ClMinus | Sp::OhMinus | Sp::AgCl2 | Sp::Formate | Sp::Gluconate => -1.0,
-            Sp::So4 | Sp::S2O3 => -2.0,
-            Sp::AgS2O3Two => -3.0,
+            Sp::No3
+            | Sp::ClMinus
+            | Sp::OhMinus
+            | Sp::AgCl2
+            | Sp::Formate
+            | Sp::Gluconate
+            | Sp::BrMinus => -1.0,
+            Sp::So4 | Sp::S2O3 | Sp::Co3 | Sp::Oxalate | Sp::FeOx2 => -2.0,
+            Sp::AgS2O3Two | Sp::FeOx3 => -3.0,
             _ => 0.0,
         }
     }
@@ -142,7 +201,7 @@ impl Sp {
 
     /// In the liquid of a bath or a layer (dissolved or the water itself).
     pub fn is_liquid(self) -> bool {
-        !self.is_solid()
+        !self.is_solid() && self.spec().2 != "g"
     }
 }
 

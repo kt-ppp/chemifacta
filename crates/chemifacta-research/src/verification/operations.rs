@@ -429,6 +429,7 @@ pub fn operation_facts(op: &P) -> OperationFacts {
         | P::AssayAccumulatorAcid { lot, .. }
         | P::AssayManganeseOre { lot, .. }
         | P::AssayNickelSample { lot, .. }
+        | P::AssayBromideSalt { lot, .. }
         | P::AssaySmelterBath { lot, .. }
         | P::AssayBayerSolid { lot, .. }
         | P::AssayBayerLiquor { lot, .. }
@@ -819,6 +820,50 @@ pub fn operation_facts(op: &P) -> OperationFacts {
         P::RecoverSilverWithIron { bath, iron, .. } => {
             f(Making).samples([bath]).reagents([iron]).products([bath])
         }
+        // --- the dry-plate bench ------------------------------------------------
+        P::StripBromine {
+            bittern,
+            chlorine,
+            water,
+            iron,
+            into,
+            ..
+        } => f(Making)
+            .samples([bittern])
+            .reagents([chlorine, water, iron])
+            .products([&format!("{into}-liquor"), &format!("{into}-spent")]),
+        P::MakePotassiumBromide {
+            liquor,
+            potash,
+            into,
+        } => f(Making)
+            .samples([liquor])
+            .reagents([potash])
+            .products([&format!("{into}-salt"), &format!("{into}-residue")]),
+        P::MakeEmulsion {
+            gelatin,
+            bromide,
+            silver,
+            water,
+            into,
+            ..
+        } => f(Making)
+            .samples([bromide])
+            .reagents([silver, gelatin, water])
+            .products([into]),
+        P::RipenEmulsion { emulsion, .. } => f(Making).samples([emulsion]).products([emulsion]),
+        P::WashEmulsion {
+            emulsion,
+            water,
+            into,
+            ..
+        } => f(Making)
+            .samples([emulsion])
+            .reagents([water])
+            .products([emulsion, into]),
+        P::CoatDryPlate {
+            plate, emulsion, ..
+        } => f(Making).samples([emulsion]).products([plate]),
         // --- the silicon bench --------------------------------------------------
         P::RunElectricFurnace {
             quartz,

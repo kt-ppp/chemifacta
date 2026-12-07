@@ -21,12 +21,14 @@ use chemifacta_core::{
     metallurgy::lot::Lot,
     photo::{
         LightSource, MirrorReport, Reducer, Substrate,
+        bromine::{SaltReport, StripReport},
+        emulsion::{EmulsionReport, PlateReport, RipenReport, WashReport},
         mirror::thickness_nm,
         params::{PHOTO_SOURCE, params},
         process::{self, DissolveReport, RecoverReport},
         sheet::{CoatReport, ExposeReport, ImmerseReport, PhotoSheet},
         species::{
-            AMMONIACAL_SILVER, IRON_WIRE, Inv, NITRIC_ACID_MATERIAL, SILVER_MATERIAL,
+            AMMONIACAL_SILVER, BROMIDE_SALT, IRON_WIRE, Inv, NITRIC_ACID_MATERIAL, SILVER_MATERIAL,
             SILVER_NITRATE_SOLUTION, SILVER_SLUDGE, SOLUTION, Sp, WATER_MATERIAL,
         },
         view::{self, LiquidView, SheetView},
@@ -60,6 +62,8 @@ pub const SILVER: &str = "ph-silver";
 pub const IRON: &str = "ph-iron";
 pub const DENSITOMETER: &str = "ph-densitometer";
 pub const REFLECTOMETER: &str = "ph-reflectometer";
+/// The thermometer of the electrochemistry bench, which this bench uses.
+pub const THERMOMETER_ID: &str = THERMOMETER;
 
 /// Marker in the origin of an ammoniacal silver lot: the clock when it was made, s.
 const MADE_AT: &str = "ammoniacal_silver@";
@@ -72,6 +76,8 @@ pub enum PhotoEvent {
     AmmoniacalSilverStoodLong,
     /// The clouded liquid left after a mirror: silver that went into the liquid.
     SludgeInLiquid,
+    /// ADV1f-3: the salts left in the jelly crystallised when the plate dried.
+    CrystalsOnPlate,
 }
 
 /// Backend truth (redacted by `player_view` with `Warning::Electro`).
@@ -117,6 +123,37 @@ pub enum PhotoEvaluation {
         report: RecoverReport,
         duration_s: f64,
     },
+    /// ADV1f-3 (the dry-plate bench).
+    Strip {
+        report: StripReport,
+        duration_s: f64,
+    },
+    BromideSalt {
+        report: SaltReport,
+        duration_s: f64,
+    },
+    AssayBromide {
+        bromine: f64,
+        chlorine: f64,
+        drained_mol: BTreeMap<String, f64>,
+        duration_s: f64,
+    },
+    Emulsify {
+        report: EmulsionReport,
+        duration_s: f64,
+    },
+    Ripen {
+        report: RipenReport,
+        duration_s: f64,
+    },
+    WashEmulsion {
+        report: WashReport,
+        duration_s: f64,
+    },
+    CoatPlate {
+        report: PlateReport,
+        duration_s: f64,
+    },
 }
 
 impl PhotoEvaluation {
@@ -139,9 +176,22 @@ impl PhotoEvaluation {
                 }
                 out
             }
+            // The bittern's trace of bromide, entered from outside the ledger of salts.
+            Self::Strip { report, .. } => report.outside_input_mol.clone(),
+            Self::BromideSalt { report, .. } => boiled_off(report.evaporated_water_mol),
+            Self::CoatPlate { report, .. } => boiled_off(report.evaporated_water_mol),
+            Self::AssayBromide { drained_mol, .. } => drained_mol.clone(),
             _ => BTreeMap::new(),
         }
     }
+}
+
+/// Water that leaves the bench as vapour.
+fn boiled_off(water_mol: f64) -> BTreeMap<String, f64> {
+    BTreeMap::from([
+        ("H".to_owned(), -2.0 * water_mol),
+        ("O".to_owned(), -water_mol),
+    ])
 }
 
 /// Time an ADV1c operation needs, s. `None` for other operations.
@@ -185,7 +235,11 @@ fn elements() -> Result<&'static ElementTable, LabError> {
 }
 
 /// A stock solution of total mass `total_kg` with `mol_per_kg` of each solute per kg of water.
-fn stock(solutes: &[(Sp, f64)], total_kg: f64, e: &ElementTable) -> Result<Lot, LabError> {
+pub(crate) fn stock(
+    solutes: &[(Sp, f64)],
+    total_kg: f64,
+    e: &ElementTable,
+) -> Result<Lot, LabError> {
     let solute_kg_per_kg_water: f64 = {
         let mut m = 0.0;
         for (s, n) in solutes {
@@ -346,7 +400,7 @@ pub fn photo_lab(seed: u64) -> Result<Lab, LabError> {
     Lab::new_photo(standard_bench()?, seed)
 }
 
-fn event(r: &mut StepResult, vessel: &str, e: PhotoEvent) {
+pub(crate) fn event(r: &mut StepResult, vessel: &str, e: PhotoEvent) {
     r.observations.push(Observation {
         vessel: vessel.into(),
         kind: ObservationKind::Electro(ElectroObservation::PhotoEvent(e)),
@@ -382,7 +436,7 @@ impl Lab {
         Ok(lab)
     }
 
-    fn photo(&self) -> Result<(), LabError> {
+    pub(crate) fn photo(&self) -> Result<(), LabError> {
         if self.photo_mode {
             Ok(())
         } else {
@@ -392,7 +446,7 @@ impl Lab {
         }
     }
 
-    fn report_photo(&self, r: &mut StepResult, e: PhotoEvaluation) {
+    pub(crate) fn report_photo(&self, r: &mut StepResult, e: PhotoEvaluation) {
         r.warnings
             .push(Warning::Electro(Box::new(ElectroEvaluation::Photo(
                 Box::new(e),
@@ -451,7 +505,9 @@ impl Lab {
         let mut inv = Inv::default();
         let mut oldest: Option<f64> = None;
         for lot in &taken {
+            let bromide = self.dry_plate_mode && lot.material == BROMIDE_SALT;
             if !is_photo_lot(lot)
+                && !bromide
                 && !matches!(
                     lot.material.as_str(),
                     WATER_MATERIAL | NITRIC_ACID_MATERIAL | SILVER_MATERIAL

@@ -127,10 +127,10 @@ pub fn instrument_facts(id: &str) -> Option<InstrumentFacts> {
     use Technique as T;
     use chemifacta_lab::{
         aluminium, ammonia_recovery as ammonia, bayer, cellulose, chlor_alkali as salt, coal_gas,
-        copper_fire as fire, copper_refining as copper, copper_wet as wet, fermentation as ferm,
-        fertilizer, food, high_pressure as hp, lead_acid as accumulator, leclanche as dry_cell,
-        metallurgy, nickel, nitric, nuclear, organic, pharma, photo, preheater, resin, rubber,
-        silicon, soap, sulfuric_acid as acid,
+        copper_fire as fire, copper_refining as copper, copper_wet as wet, dry_plate,
+        fermentation as ferm, fertilizer, food, high_pressure as hp, lead_acid as accumulator,
+        leclanche as dry_cell, metallurgy, nickel, nitric, nuclear, organic, pharma, photo,
+        preheater, resin, rubber, silicon, soap, sulfuric_acid as acid,
     };
     let mass = || physical("mass", T::Balance);
     let temperature = || physical("temperature", T::Thermometer);
@@ -385,6 +385,9 @@ pub fn instrument_facts(id: &str) -> Option<InstrumentFacts> {
         nuclear::GEIGER_COUNTER => named("geiger_count_rate", T::ConcentrationMeter, &[]),
         // ADV1c: the densitometer reads an optical density, the reflectometer the light a film
         // passes and returns [simplification: no blank test yet].
+        // ADV1f-3: the analyses of the bromide salt [simplification: no blank tests yet].
+        dry_plate::BROMINE_ASSAY => named("sample_bromine_fraction", T::ConcentrationMeter, &[]),
+        dry_plate::CHLORINE_ASSAY => named("sample_chlorine_fraction", T::ConcentrationMeter, &[]),
         photo::DENSITOMETER => named("optical_density", T::ConcentrationMeter, &[]),
         photo::REFLECTOMETER => named("film_light_fraction", T::ConcentrationMeter, &[]),
         // ADV1d: the silicon bench's meters [simplification: no blank tests yet].
