@@ -1,0 +1,166 @@
+# ELEC4e ledger records (2026-12-08): carbon anodes, hydrofluoric acid, synthetic cryolite and aluminium
+# fluoride (docs/process/ELEC4-5.md). No property rows: the enthalpies used are NBS rows kept in
+# data/elec/fluoride.toml, and the carbon is graphite (USGS B2131).
+schema_version = 1
+
+[[records]]
+id = "substance.silicon_tetrafluoride"
+name = "silicon tetrafluoride"
+aliases = ["SiF4"]
+kind = "molecule"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+formula = "SiF4"
+phase = "g"
+description = "SiF4(g): what the silica of a fluorspar takes from the hydrogen fluoride (ELEC4e)."
+components = []
+
+[[records]]
+id = "aqueous.hydrofluoric_acid"
+name = "hydrofluoric acid"
+aliases = ["HF(aq)"]
+kind = "molecule"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+formula = "HF"
+phase = "aq"
+description = "HF in water (ELEC4e)."
+components = []
+
+[[records]]
+id = "substance.titanium"
+name = "titanium"
+aliases = ["Ti"]
+kind = "crystal"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+formula = "Ti"
+phase = "s"
+description = "Ti: an impurity of aluminium from the titania of an anode's ash (ELEC4e)."
+components = []
+
+[[records]]
+id = "material.calcined_coke"
+name = "calcined coke"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "Coke with its volatiles driven off, the filler of a carbon anode (ELEC4e)."
+components = []
+
+[[records]]
+id = "material.anode_carbon"
+name = "anode carbon"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "The carbon (with its sulfur) of a calcined filler or a baked anode (ELEC4e)."
+components = []
+
+[[records]]
+id = "material.pitch_binder"
+name = "pitch binder"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "Pitch in an anode paste, or what is left of it in an under-baked block (ELEC4e)."
+components = []
+
+[[records]]
+id = "material.green_anode"
+name = "green anode"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "A pressed block of calcined coke and pitch before baking (ELEC4e)."
+components = []
+
+[[records]]
+id = "material.underbaked_anode"
+name = "under-baked anode"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "A block baked too cold, still holding part of its binder (ELEC4e)."
+components = []
+
+[[records]]
+id = "material.acid_grade_fluorspar"
+name = "acid-grade fluorspar"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "Ground fluorspar with a little silica and calcite, for making hydrofluoric acid (ELEC4e)."
+components = ["substance.fluorite", "substance.quartz"]
+
+[[records]]
+id = "material.hydrofluoric_acid"
+name = "hydrofluoric acid solution"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "Hydrogen fluoride absorbed in water (ELEC4e)."
+components = ["aqueous.hydrofluoric_acid"]
+
+[[records]]
+id = "material.fluoride_residue"
+name = "fluoride retort residue"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "The calcium sulfate cake of the hydrofluoric acid retort (ELEC4e)."
+components = []
+
+[[records]]
+id = "material.fluoride_liquor"
+name = "fluoride mother liquor"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "The mother liquor and washings of the synthetic cryolite (ELEC4e)."
+components = []
+
+[[records]]
+id = "material.fluoride_gas"
+name = "fluoride off-gas"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "e"
+source = "project-candidates"
+[records.structure]
+description = "Gas leaving the retorts, tubes and absorbers of the fluoride works (ELEC4e)."
+components = []

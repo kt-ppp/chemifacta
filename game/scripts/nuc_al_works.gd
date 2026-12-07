@@ -2,14 +2,23 @@ extends RefCounted
 ## NUC1S / ELEC4S: the parts of the works panel that belong to the radioactive-ore
 ## works, the aluminium works and the alumina works (docs/design/nuc1-nuclear.md
 ## 「核の画面の文言」, docs/design/elec1-electrochemistry.md 「ELEC4 の画面の
-## 文言」). The works panel calls these; nothing here knows a true composition,
+## 文言」), and of the anode and fluoride works (「ELEC4-5 の画面の文言」). The
+## works panel calls these; nothing here knows a true composition,
 ## nuclide amount or count rate.
 
 const View = preload("res://scripts/research_notebook.gd")
 const Bar = preload("res://scripts/sandbox_bar.gd")
 
 const NUC_KINDS := ["uranium_works", "monazite_works", "radium_room"]
-const AL_KINDS := ["aluminium_works", "alumina_works"]
+const AL_KINDS := ["aluminium_works", "alumina_works", "anode_works", "fluoride_works"]
+## ELEC4-5S: the two works of the potline's materials, their makes (the first is
+## the form's), the day's goods and outlets.
+const POT_KINDS := ["anode_works", "fluoride_works"]
+const POT_MAKES := {"anode_works": ["anode_petroleum_coke", "anode_oven_coke"], "fluoride_works": ["cryolite", "aluminium_fluoride"]}
+const POT_MAKE_KEYS := {"anode_petroleum_coke": "works.pot.make.anode_petroleum_coke", "anode_oven_coke": "works.pot.make.anode_oven_coke", "cryolite": "works.pot.make.cryolite", "aluminium_fluoride": "works.pot.make.aluminium_fluoride"}
+const POT_ITEM_KEYS := {"fluorspar": "works.pot.item.fluorspar", "sulfuric_acid": "works.pot.item.sulfuric_acid", "soda_ash": "works.pot.item.soda_ash", "alumina": "works.pot.item.alumina", "carbon_anode": "works.pot.item.carbon_anode", "cryolite": "works.pot.item.cryolite", "aluminium_fluoride": "works.pot.item.aluminium_fluoride", "pitch": "works.pot.item.pitch"}
+const POT_RELEASED_KEYS := {"anode-flue": "works.pot.released.anode_flue", "fluoride-residue": "works.pot.released.fluoride_residue", "fluoride-liquor": "works.pot.released.fluoride_liquor", "fluoride-vent": "works.pot.released.fluoride_vent", "fluoride-vapour": "works.pot.released.fluoride_vapour"}
+const POT_SHORT_KEYS := {"petroleum_coke": "works.pot.limit.petroleum_coke", "coke": "works.pot.limit.coke", "pitch": "works.pot.limit.pitch"}
 ## Form defaults of the nuclear works' daily feed, kg.
 const NUC_DEFAULT_KG := {"uranium_works": 1000.0, "monazite_works": 1000.0, "radium_room": 100.0}
 const MATERIALS := ["lead", "water", "concrete"]
@@ -32,6 +41,9 @@ const AL_REASONS := {
 	"no_fuel": ["works.reason.no_fuel", "MutedLabel"],
 	"no_water": ["works.reason.water_short", "MutedLabel"],
 	"no_bauxite": ["works.al.reason.no_bauxite", "MutedLabel"],
+	"no_petroleum_coke": ["works.pot.reason.no_petroleum_coke", "MutedLabel"],
+	"no_coke": ["works.reason.no_coke", "MutedLabel"],
+	"no_pitch": ["works.pot.reason.no_pitch", "MutedLabel"],
 }
 const AL_LIMITS := {
 	"power": "works.al.reduced.power",
@@ -90,6 +102,8 @@ static func reason_lines(item: Dictionary) -> Variant:
 	if AL_REASONS.has(reason): return [[tr_key(AL_REASONS[reason][0]), AL_REASONS[reason][1]]]
 	var last: Variant = item.get("last")
 	var day: Variant = (last as Dictionary).get("ferm") if last is Dictionary else null
+	if str(item.get("status", "")) == "running" and day is Dictionary and POT_SHORT_KEYS.has(str(day.get("limit", ""))):
+		return [[tr_key("works.adv.limit") % tr_key(POT_SHORT_KEYS[str(day.limit)]), "MutedLabel"]]
 	if str(item.get("status", "")) == "running" and day is Dictionary and AL_LIMITS.has(str(day.get("limit", ""))):
 		return [[tr_key(AL_LIMITS[str(day.limit)]), "MutedLabel"]]
 	return null
@@ -258,10 +272,86 @@ static func alumina_inputs(parent: Control, prefix: String, limits: Dictionary, 
 	return inputs
 
 
+## ELEC4-5S: the make and the setting of an anode or fluoride works; `apply` is
+## (make, pitch percent, temperature), or none in the build form. A cryolite
+## works has no setting.
+static func pot_inputs(parent: Control, prefix: String, kind: String, limits: Dictionary, setting: Dictionary, apply: Callable = Callable()) -> Dictionary:
+	var inputs := {}
+	var send := func(_value: Variant):
+		var values := pot_values(kind, inputs)
+		apply.call(values[0], values[1], values[2])
+	var make := View.option(parent, tr_key("works.resin.method"))
+	make.name = prefix + "Make"
+	for code: String in POT_MAKES[kind]: View.add_option(make, tr_key(POT_MAKE_KEYS[code]), code)
+	View.choose(make, str(setting.get("make", POT_MAKES[kind][0])))
+	inputs.make = make
+	var box := View.column(parent)
+	box.name = prefix + "Setting"
+	if kind == "anode_works":
+		inputs.binder = _setting(box, "works.pot.setting.binder", prefix + "Binder",
+			float(setting.get("binder_percent", limits.get("binder_default_percent", 0))), float(limits.get("binder_min_percent", 0)), float(limits.get("binder_max_percent", 100)), 1.0,
+			send if apply.is_valid() else Callable())
+		inputs.celsius = _setting(box, "works.pot.setting.baking", prefix + "Baking",
+			float(setting.get("baking_c", limits.get("baking_default_c", 0))), float(limits.get("baking_min_c", 0)), float(limits.get("baking_max_c", 2000)), 1.0,
+			send if apply.is_valid() else Callable(), true)
+	else:
+		inputs.celsius = _setting(box, "works.pot.setting.tube", prefix + "Tube",
+			float(setting.get("tube_c", limits.get("tube_default_c", 0))), float(limits.get("tube_min_c", 0)), float(limits.get("tube_max_c", 2000)), 1.0,
+			send if apply.is_valid() else Callable(), true)
+		var shown := func(): box.visible = str(View.value(make)) == "aluminium_fluoride"
+		shown.call()
+		make.item_selected.connect(func(_index: int): shown.call())
+	if apply.is_valid():
+		make.item_selected.connect(send)
+	return inputs
+
+
+## [make, pitch percent, temperature] of the form.
+static func pot_values(kind: String, inputs: Dictionary) -> Array:
+	var binder := roundi((inputs.binder as SpinBox).value) if kind == "anode_works" else 0
+	return [str(View.value(inputs.make)), binder, roundi((inputs.celsius as SpinBox).value)]
+
+
+## The last day of an anode or fluoride works: the feed, what it used (the
+## region's and the merchants'), what it made and let out, coal, water and silver.
+static func _add_pot_day(details: VBoxContainer, works: Dictionary) -> void:
+	var id := int(works.works_id)
+	var last: Variant = works.get("last")
+	var day: Variant = (last as Dictionary).get("ferm") if last is Dictionary else null
+	if not day is Dictionary: return
+	_line(details, tr_key("works.ferm.row.used") % Bar.mass_number(float(day.get("feed_kg", 0.0))), "WorksPotFeed_%d" % id)
+	# The fluoride works' own reagents are not among what it bought.
+	var used := {}
+	for source: String in ["used_kg", "own_kg"]:
+		var goods: Dictionary = day.get(source, {})
+		for code: String in goods:
+			used[code] = float(used.get(code, 0.0)) + float(goods[code])
+	for code: String in POT_ITEM_KEYS:
+		if float(used.get(code, 0.0)) > 0.0:
+			_line(details, tr_key("works.ferm.row.item_used") % [tr_key(POT_ITEM_KEYS[code]), Bar.mass_number(float(used[code]))], "WorksPotUsed_%s_%d" % [code, id])
+	var outputs: Dictionary = (last as Dictionary).get("outputs_t", {})
+	for code: String in POT_ITEM_KEYS:
+		if float(outputs.get(code, 0.0)) > 0.0:
+			_line(details, tr_key("works.ferm.row.item_out") % [tr_key(POT_ITEM_KEYS[code]), Bar.mass_number(float(outputs[code]) * 1000.0)], "WorksPotOut_%s_%d" % [code, id])
+	_line(details, tr_key("works.resin.row.coal") % ("%.3f" % float(day.get("coal_t", 0.0))), "WorksPotCoal_%d" % id)
+	_line(details, tr_key("works.resin.row.water") % ("%.3f" % float(day.get("water_t", 0.0))), "WorksPotWater_%d" % id)
+	var released: Dictionary = day.get("released_kg", {})
+	for port: String in POT_RELEASED_KEYS:
+		if float(released.get(port, 0.0)) > 0.0:
+			_line(details, tr_key("works.ferm.row.released") % [Bar.mass_number(float(released[port])), tr_key(POT_RELEASED_KEYS[port])], "WorksPotReleased_%s_%d" % [port.replace("-", "_"), id])
+	if int(day.get("reagent_silver", 0)) > 0:
+		_line(details, tr_key("works.resin.row.merchant_silver") % Bar.grouped(str(int(day.reagent_silver))), "WorksPotSilver_%d" % id)
+
+
 static func add_aluminium_details(details: VBoxContainer, works: Dictionary, read: Dictionary, command: Callable) -> void:
 	var id := int(works.works_id)
 	var kind := str(works.kind)
 	var last: Variant = works.get("last")
+	if kind in POT_KINDS:
+		pot_inputs(details, "WorksPot_%d" % id, kind, read.get("aluminium_limits", {}), works.get("pot_setting", {}),
+			func(make: String, binder: int, celsius: int): command.call("set_pot_works_in", [id, make, binder, celsius]))
+		_add_pot_day(details, works)
+		return
 	if kind == "alumina_works":
 		alumina_inputs(details, "WorksAlumina_%d" % id, read.get("aluminium_limits", {}), works.get("alumina_setting", {}),
 			func(celsius: int, stages: int): command.call("set_alumina_works_in", [id, celsius, stages]))
@@ -282,3 +372,8 @@ static func add_aluminium_details(details: VBoxContainer, works: Dictionary, rea
 		]
 		for entry: Array in rows:
 			_line(details, tr_key(entry[1]) % number(entry[2]), "WorksAl%s_%d" % [entry[0], id])
+		var sludge := float(day.get("sludge_kg", 0.0))
+		if sludge > 0.0:
+			_line(details, tr_key("works.ferm.row.released") % [Bar.mass_number(sludge), tr_key("works.pot.released.pot_sludge")], "WorksAlSludge_%d" % id)
+	for note: Array in [["OwnGoods", "works.al.note.own_goods"], ["AnodeAsh", "works.al.note.anode_ash"]]:
+		_line(details, tr_key(note[1]), "WorksAlNote%s_%d" % [note[0], id], "MutedLabel")

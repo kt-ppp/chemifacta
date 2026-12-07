@@ -132,3 +132,37 @@
 確かめること：元素・質量・エネルギーの保存、範囲の外を断る、決定論、古いセーブと実験の記録のバイト一致、触った試験、clippy、fmt、`check-ui-text.py`。
 
 熱化学は USGS B2131 と公有の NBS の範囲だけ使う。たんぱく質の反応熱は値がないので扱わない [簡略化]。熱の収支は、加熱（顕熱）と蒸発（潜熱）で数える。
+
+---
+
+## 5. 画面で使う鍵の一覧（FERM3 は画面を作っていない）
+
+利用者に見える文は、この段階では書いていない。画面の段階で、次の鍵に文を当てる。保存される文（研究ノートの方法名と帳簿の行）は `TODO(FERM3-screens)` の仮の文のままなので、**画面の段階で必ず置き換える**。
+
+### 5.1 実験台
+
+- パネル：`provisions`。
+- 試薬と原料：`pv-hide` `pv-bone` `pv-lime` `pv-acid` `pv-phosphoric` `pv-water` `pv-tuber` `pv-root` `pv-meat` `pv-common-salt` `pv-pure-salt` `pv-vinegar`。
+- 器具：`pv-jelly-tester` `pv-ash` `pv-moisture` `pv-salt-assay` `pv-acid-assay` `pv-hygrometer`。
+- 操作：`wash` `lime` `delime` `demineralise` `precipitate_phosphate` `boil` `blend` `clarify` `evaporate` `dry_gelatin` `pack_photographic` `rasp` `settle` `dry_starch` `cure` `examine`。
+- 見た目：`salted_hide` `plump_hide` `washed_hide` `crushed_bone` `soft_ossein` `clear_liquid` `cloudy_liquor` `dark_liquor` `pale_liquor` `firm_jelly` `soft_jelly` `cloudy_sheets` `pale_sheets` `amber_sheets` `brown_sheets` `white_precipitate` `starch_milk` `wet_starch` `fibrous_pulp` `grey_starch` `white_starch` `tubers` `roots` `fresh_meat` `salted_meat` `pickled_roots` `spoiled_food` `white_salt` `white_powder` `fuming_liquid` `sharp_liquid` `curing_liquor` `vapour` `waste`。
+- 試験：`look` `jelly_strength` `ash` `moisture` `iodine` `salt_content` `water_activity` `acidity`。判定：`sets` `does_not_set` `iodine_blue` `iodine_no_colour`。
+- 等級：`photographic` `edible` `glue` `unsaleable`。保存の結果：`keeps_long` `keeps_short` `not_cured` `spoiled`。
+- 断る理由（`provisions:<鍵>`）：`acid_out_of_range` `already_dry` `already_that_strong` `charge_out_of_range` `days_out_of_range` `empty_lot` `fineness_out_of_range` `hours_out_of_range` `jelly_melts` `meat_is_salted` `no_collagen` `no_gelatin` `no_phosphate` `no_preservative` `no_starch` `no_water` `not_enough_reagent` `not_enough_water` `not_water` `solids_out_of_range` `spoiled` `starch_pastes` `temperature_out_of_range` `thickness_out_of_range` `washings_out_of_range` `will_not_set` `wrong_material`。
+- ノートに保存される方法名（`research/src/saved.rs`、仮の文）：`GLUE_STOCK_PREPARATION` `BONE_LEACHING` `GLUE_BOILING` `GLUE_FINISHING` `STARCH_WASHING` `FOOD_CURING` `PROVISION_TEST`。
+
+### 5.2 工場・供給・市場
+
+- 工場：`glue_works`（膠・ゼラチン）、`preserving_works`（食品の保存）。
+  - `glue_works` の設定：`raw`＝`hide`／`bone`、`target`＝`gelatin`／`glue`。
+  - `preserving_works` の設定：`food`＝`meat`／`tuber`／`sweet_root`、`method`＝`salt`／`vinegar`（肉は `salt` だけ）。
+  - Godot の `state_arg` は上の鍵を受け、`state_view` は `kind`＝`glue`／`preserving` を返す。GDScript の工場の一覧には足していない。
+- 倉庫の品：`hide_pieces` `animal_bone` `animal_meat` `animal_glue` `edible_gelatin` `preserved_food`（デンプンは既存の `dried_starch`）。
+- 日ごとの注文（地域ごと）：`hide` `bone` `meat`（`World::set_animal_order`・`animal_supply_view`。Godot の呼び出しは未接続）。
+- 市場の品：`animal_glue` `edible_gelatin` `starch` `preserved_food`。
+- 工場が止まる理由：`no_hide_pieces` `no_animal_bone` `no_animal_meat`（ほかは既存の `no_tuber` `no_sugar_root` `no_acetic_acid_feed` など）。日の不足の鍵：`hide_pieces` `animal_bone` `animal_meat`。
+- 販売を断る理由：`no_animal_glue` `no_edible_gelatin` `no_starch_stock` `no_preserved_food`、規格外は既存の `off_specification`。
+- 排出の口：`glue-liquor` `glue-spent-stock` `glue-filter-cake` `glue-phosphate` `glue-spoiled` `glue-vapour` `curing-liquor`。
+- 商人から買う薬品：`lime` `hydrochloric_acid` `salt`（既存の鍵）。
+- 帳簿の行（`economy/src/saved.rs`、仮の文）：`LEDGER_ANIMAL_SUPPLIES`。
+- 値段の比（見積もりの `quality_coefficient`）：膠はゼリー強度、保存食は肉の割合。

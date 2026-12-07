@@ -16,7 +16,7 @@ use super::{Result, error, materials, time};
 use crate::require;
 
 /// Panels whose sessions can be deferred (their export JSON is opaque here).
-pub const PANELS: [&str; 35] = [
+pub const PANELS: [&str; 36] = [
     "recovery",
     "preheater",
     "sulfuric",
@@ -51,6 +51,8 @@ pub const PANELS: [&str; 35] = [
     "silicon",
     "aluminium",
     "radiation",
+    // ELEC4-5S.
+    "pot-materials",
     // ADV1f-4.
     "cuprous",
     // FERM3: glue and gelatin, starch and preserving.
@@ -328,6 +330,9 @@ pub(super) fn record_method(panel: &str, ops: &[&Operation], details: &[String])
     }
     if panel == "bayer" {
         return bayer_method(ops);
+    }
+    if panel == "pot-materials" {
+        return pot_materials_method(ops);
     }
     if panel == "radiation" {
         return radiation_method(ops);
@@ -766,6 +771,27 @@ fn bayer_method(ops: &[&Operation]) -> Option<String> {
             Some(saved::BAYER_ASSAY.to_owned())
         }
         _ => None,
+    })
+}
+
+/// ELEC4e: the stored method of an anode-and-fluoride record: its first synthesis, firing or
+/// assay; `None` (the work's name) for kneading, weighing or looking only.
+fn pot_materials_method(ops: &[&Operation]) -> Option<String> {
+    use crate::saved;
+    ops.iter().find_map(|op| {
+        let method = match op {
+            Operation::CalcineCoke { .. } => saved::ANODE_CALCINATION,
+            Operation::BakeAnode { .. } => saved::ANODE_BAKING,
+            Operation::AssayAnodeCarbon { .. } => saved::ANODE_ASSAY,
+            Operation::MakeHydrofluoricAcid { .. } => saved::HYDROFLUORIC_ACID,
+            Operation::PrecipitateCryolite { .. } => saved::CRYOLITE_SYNTHESIS,
+            Operation::FluorinateAlumina { .. } => saved::ALUMINIUM_FLUORIDE_SYNTHESIS,
+            Operation::AssayFluorideSolid { .. } | Operation::AssayHydrofluoricAcid { .. } => {
+                saved::FLUORIDE_ASSAY
+            }
+            _ => return None,
+        };
+        Some(method.to_owned())
     })
 }
 

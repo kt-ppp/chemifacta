@@ -10,6 +10,7 @@ mod ammonia_recovery;
 mod cpu_time;
 mod elec4b_aluminium;
 mod elec4d_bayer;
+mod elec4e_potmaterials;
 mod ferm1_fermentation;
 mod ferm2_food;
 mod ferm2_pharma;

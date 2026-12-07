@@ -1033,6 +1033,9 @@ static func quantity_text(reading: Dictionary) -> String:
 	if str(reading.get("instrument", "")).begins_with("nuc-"):
 		var radiation: GDScript = load("res://scripts/nuclear_view.gd")
 		return str(radiation.reading_line(reading))
+	if str(reading.get("instrument", "")).begins_with("potm-assay-"):
+		var materials: GDScript = load("res://scripts/pot_materials_view.gd")
+		return str(materials.reading_line(reading))
 	if str(reading.get("instrument", "")).begins_with("al-assay-"):
 		var smelter: GDScript = load("res://scripts/aluminium_view.gd")
 		return str(smelter.reading_line(reading))
@@ -1344,6 +1347,8 @@ static func operation_text(operation: Variant) -> String:
 	# ELEC4S 「アルミニウム」, NUC1S 「放射能」.
 	var smelter: GDScript = load("res://scripts/aluminium_view.gd")
 	if smelter.OPERATIONS.has(kind): return str(TranslationServer.translate(smelter.OPERATIONS[kind]))
+	var materials: GDScript = load("res://scripts/pot_materials_view.gd")
+	if materials.OPERATIONS.has(kind): return str(TranslationServer.translate(materials.OPERATIONS[kind]))
 	var radiation: GDScript = load("res://scripts/nuclear_view.gd")
 	if radiation.OPERATIONS.has(kind): return str(TranslationServer.translate(radiation.OPERATIONS[kind]))
 	# FERM2-4 「医薬の実験」「食品の実験」.
@@ -1608,6 +1613,10 @@ static func elec_observation_text(name: String, seen: Dictionary) -> String:
 	if seen.has("SmelterLot") or seen.has("SmelterCell") or seen.has("SmelterEvent"):
 		var smelter: GDScript = load("res://scripts/aluminium_view.gd")
 		return str(smelter.seen_text(name, seen))
+	# ELEC4-5S: what is seen on the bench of the cell's materials.
+	if seen.has("PotMaterialsLot"):
+		var materials: GDScript = load("res://scripts/pot_materials_view.gd")
+		return str(materials.seen_text(name, seen))
 	# ADV1S: the field-j benches' looks and events.
 	if AdvText.owns(seen):
 		return " ".join(PackedStringArray(AdvText.observation_lines(name, seen)))
@@ -1925,6 +1934,9 @@ static func elec_vessel(id: String) -> String:
 static func vessel_name(id: String) -> String:
 	# NOTE2d: the place a blank test's reading names.
 	if id == "blank": return blank_text("").strip_edges()
+	if id.begins_with("potm-"):
+		var materials: GDScript = load("res://scripts/pot_materials_view.gd")
+		return str(materials.vessel_name(id))
 	if id.begins_with("al-"):
 		var smelter: GDScript = load("res://scripts/aluminium_view.gd")
 		return str(smelter.vessel_name(id))
@@ -2355,6 +2367,9 @@ static func reading_name(id: String, pilot: bool) -> String:
 	return instrument_name(id)
 
 static func instrument_name(id: String) -> String:
+	if id.begins_with("potm-assay-"):
+		var materials: GDScript = load("res://scripts/pot_materials_view.gd")
+		return str(materials.instrument_name(id))
 	if id.begins_with("al-assay-"): return str(TranslationServer.translate("al_panel.instrument.alumina" if id == "al-assay-alumina" else "al_panel.instrument.ratio"))
 	if id.begins_with("nuc-"):
 		var radiation: GDScript = load("res://scripts/nuclear_view.gd")
@@ -2503,7 +2518,7 @@ static func notice_text(notices: Array) -> String:
 	var texts: Array[String] = []
 	for notice: Variant in notices:
 		var key := str(notice.keys()[0]) if notice is Dictionary and not notice.is_empty() else str(notice)
-		texts.append(str({"QuantitativeAcidTrapStrippingRecovery": str(TranslationServer.translate("research_notebook.notice_text.quantitative_acid_trap_stripping_recovery")), "ApproximateModel": str(TranslationServer.translate("research_notebook.notice_text.approximate_model")), "NoKinetics": str(TranslationServer.translate("research_notebook.notice_text.no_kinetics")), "ReactionHeatUnevaluated": str(TranslationServer.translate("research_notebook.notice_text.reaction_heat_unevaluated")), "UncalibratedInstrument": str(TranslationServer.translate("research_notebook.notice_text.uncalibrated_instrument")), "PhUnavailable": str(TranslationServer.translate("research_notebook.notice_text.ph_unavailable")), "EquilibriumUnavailable": str(TranslationServer.translate("research_notebook.notice_text.equilibrium_unavailable")), "IdealFilter": str(TranslationServer.translate("research_notebook.notice_text.ideal_filter")), "ColorModelUnavailable": str(TranslationServer.translate("research_notebook.notice_text.color_model_unavailable")), "IndicatorProbeApproximation": str(TranslationServer.translate("research_notebook.notice_text.indicator_probe_approximation")), "GasReactionsNotModeled": str(TranslationServer.translate("research_notebook.notice_text.gas_reactions_not_modeled")), "DryResidueUnidentified": str(TranslationServer.translate("research_notebook.notice_text.dry_residue_unidentified")), "EvaporationApproximation": str(TranslationServer.translate("research_notebook.notice_text.evaporation_approximation")), "RetainedMotherLiquorApproximation": str(TranslationServer.translate("research_notebook.notice_text.retained_mother_liquor_approximation")), "WashDisplacementApproximation": str(TranslationServer.translate("research_notebook.notice_text.wash_displacement_approximation")), "FlameProbeApproximation": str(TranslationServer.translate("research_notebook.notice_text.flame_probe_approximation")), "ConcentratedSolutionExtrapolation": str(TranslationServer.translate("research_notebook.notice_text.concentrated_solution_extrapolation"))}.get(key, str(TranslationServer.translate("research_notebook.notice_text.text")))))
+		texts.append(str({"HydrofluoricAcidHazard": str(TranslationServer.translate("potm_panel.warning.hydrofluoric")), "QuantitativeAcidTrapStrippingRecovery": str(TranslationServer.translate("research_notebook.notice_text.quantitative_acid_trap_stripping_recovery")), "ApproximateModel": str(TranslationServer.translate("research_notebook.notice_text.approximate_model")), "NoKinetics": str(TranslationServer.translate("research_notebook.notice_text.no_kinetics")), "ReactionHeatUnevaluated": str(TranslationServer.translate("research_notebook.notice_text.reaction_heat_unevaluated")), "UncalibratedInstrument": str(TranslationServer.translate("research_notebook.notice_text.uncalibrated_instrument")), "PhUnavailable": str(TranslationServer.translate("research_notebook.notice_text.ph_unavailable")), "EquilibriumUnavailable": str(TranslationServer.translate("research_notebook.notice_text.equilibrium_unavailable")), "IdealFilter": str(TranslationServer.translate("research_notebook.notice_text.ideal_filter")), "ColorModelUnavailable": str(TranslationServer.translate("research_notebook.notice_text.color_model_unavailable")), "IndicatorProbeApproximation": str(TranslationServer.translate("research_notebook.notice_text.indicator_probe_approximation")), "GasReactionsNotModeled": str(TranslationServer.translate("research_notebook.notice_text.gas_reactions_not_modeled")), "DryResidueUnidentified": str(TranslationServer.translate("research_notebook.notice_text.dry_residue_unidentified")), "EvaporationApproximation": str(TranslationServer.translate("research_notebook.notice_text.evaporation_approximation")), "RetainedMotherLiquorApproximation": str(TranslationServer.translate("research_notebook.notice_text.retained_mother_liquor_approximation")), "WashDisplacementApproximation": str(TranslationServer.translate("research_notebook.notice_text.wash_displacement_approximation")), "FlameProbeApproximation": str(TranslationServer.translate("research_notebook.notice_text.flame_probe_approximation")), "ConcentratedSolutionExtrapolation": str(TranslationServer.translate("research_notebook.notice_text.concentrated_solution_extrapolation"))}.get(key, str(TranslationServer.translate("research_notebook.notice_text.text")))))
 	return "\n".join(texts)
 
 

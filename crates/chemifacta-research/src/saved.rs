@@ -258,6 +258,15 @@ pub const BAYER_PRECIPITATION: &str = "TODO(ELEC4-4) hydrate precipitation";
 pub const BAYER_CALCINATION: &str = "TODO(ELEC4-4) hydrate calcination";
 pub const BAYER_ASSAY: &str = "TODO(ELEC4-4) Bayer assay";
 
+/// ELEC4e: the methods of the anode and fluoride bench's records (shown through saved_text.gd).
+pub const ANODE_CALCINATION: &str = "コークスの仮焼";
+pub const ANODE_BAKING: &str = "陽極の焼成";
+pub const ANODE_ASSAY: &str = "陽極の分析";
+pub const HYDROFLUORIC_ACID: &str = "ふっ化水素酸の発生";
+pub const CRYOLITE_SYNTHESIS: &str = "氷晶石の合成";
+pub const ALUMINIUM_FLUORIDE_SYNTHESIS: &str = "ふっ化アルミニウムの合成";
+pub const FLUORIDE_ASSAY: &str = "ふっ化物の分析";
+
 /// ADV1c: the methods of the photographic bench's records (shown through saved_text.gd).
 pub const PHOTO_COAT: &str = "感光紙の塗布";
 pub const PHOTO_EXPOSE: &str = "露光";

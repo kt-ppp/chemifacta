@@ -1991,6 +1991,81 @@ pub enum Operation {
         lot: String,
         sample_kg: f64,
     },
+    /// ELEC4e: calcine a raw coke.
+    CalcineCoke {
+        lot: String,
+        lot_kg: f64,
+        temperature_k: f64,
+        duration_s: f64,
+        into: String,
+    },
+    /// ELEC4e: knead calcined coke with pitch and press a block.
+    MixAnodePaste {
+        filler: String,
+        filler_kg: f64,
+        pitch: String,
+        pitch_kg: f64,
+        into: String,
+    },
+    /// ELEC4e: bake a block.
+    BakeAnode {
+        lot: String,
+        temperature_k: f64,
+        duration_s: f64,
+        into: String,
+    },
+    /// ELEC4e: assay a coke or a block for ash, sulfur and volatiles.
+    AssayAnodeCarbon {
+        lot: String,
+        sample_kg: f64,
+    },
+    /// ELEC4e: fluorspar and sulphuric acid in the lead retort, the vapour into water.
+    MakeHydrofluoricAcid {
+        spar: String,
+        spar_kg: f64,
+        acid: String,
+        acid_kg: f64,
+        water: String,
+        water_kg: f64,
+        temperature_k: f64,
+        duration_s: f64,
+        acid_into: String,
+        residue_into: String,
+    },
+    /// ELEC4e: cryolite from alumina and soda ash in hydrofluoric acid.
+    PrecipitateCryolite {
+        acid: String,
+        acid_kg: f64,
+        alumina: String,
+        alumina_kg: f64,
+        soda: String,
+        soda_kg: f64,
+        cryolite_into: String,
+        liquor_into: String,
+    },
+    /// ELEC4e: the retort's hydrogen fluoride over hot alumina (temperature and time of the tube).
+    FluorinateAlumina {
+        spar: String,
+        spar_kg: f64,
+        acid: String,
+        acid_kg: f64,
+        alumina: String,
+        alumina_kg: f64,
+        temperature_k: f64,
+        duration_s: f64,
+        solid_into: String,
+        residue_into: String,
+    },
+    /// ELEC4e: assay a fluoride powder.
+    AssayFluorideSolid {
+        lot: String,
+        sample_kg: f64,
+    },
+    /// ELEC4e: titrate a hydrofluoric acid.
+    AssayHydrofluoricAcid {
+        lot: String,
+        sample_kg: f64,
+    },
     /// NUC1b.1: set up a detector on the radiation bench (it was bought or built
     /// elsewhere; no research flag is involved).
     InstallNuclearDetector {
@@ -3011,6 +3086,8 @@ pub enum Warning {
     UncalibratedInstrument,
     IndicatorIsNonPerturbingProbe,
     IndicatorOutsideColorModel,
+    /// ELEC4e: hydrogen fluoride is being made or handled; the player is warned.
+    HydrofluoricAcidHazard,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -3180,6 +3257,8 @@ pub enum PlayerNotice {
     },
     UncalibratedInstrument,
     ColorModelUnavailable,
+    /// ELEC4e: a safety warning for work with hydrogen fluoride.
+    HydrofluoricAcidHazard,
 }
 
 impl StepResult {
@@ -3220,6 +3299,7 @@ impl StepResult {
                 },
                 Warning::UncalibratedInstrument => PlayerNotice::UncalibratedInstrument,
                 Warning::IndicatorOutsideColorModel => PlayerNotice::ColorModelUnavailable,
+                Warning::HydrofluoricAcidHazard => PlayerNotice::HydrofluoricAcidHazard,
                 _ => PlayerNotice::ApproximateModel,
             };
             if !notices.contains(&notice) {

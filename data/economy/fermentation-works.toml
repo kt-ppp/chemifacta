@@ -140,6 +140,29 @@ t_per_person_day = 0.5
 construction_silver_per_t_per_day = 800_000
 water_kg_per_kg = 1.0
 
+# ELEC4-5: the anode works. The size is the raw coke a day; the pitch is the paste's share.
+# The calciner, the press and the baking furnaces [provisional].
+[anode_works]
+min_grams_per_day = 10_000
+max_grams_per_day = 2_000_000
+default_grams_per_day = 100_000
+min_crew = 2
+t_per_person_day = 0.1
+construction_silver_per_t_per_day = 300_000
+water_kg_per_kg = 1.0
+
+# ELEC4-5: the fluoride works. The size is the fluorspar a day. The iron retorts, the lead-lined
+# absorbers and vats and the tubes [provisional]. The process water is the model's;
+# `water_kg_per_kg` is the washing-down.
+[fluoride_works]
+min_grams_per_day = 10_000
+max_grams_per_day = 1_000_000
+default_grams_per_day = 50_000
+min_crew = 2
+t_per_person_day = 0.1
+construction_silver_per_t_per_day = 400_000
+water_kg_per_kg = 1.0
+
 # FERM3 (docs/core/FERM3.md): the glue and gelatin works (the size is the hide
 # pieces or bones a day) and the preserving works (the meat or roots a day).
 # Every figure is [provisional]: no source for the cost of these works was
@@ -194,6 +217,10 @@ alumina = 8.82
 cryolite = 2.95
 aluminium_fluoride = 4.43
 carbon_anode = 3.0
+# ELEC4-5: the fluoride works' spar, the average value at the mine of 1900, 6 dollars a tonne
+# (USGS Data Series 140), at the wage parity. The oil of vitriol and the soda ash it buys when the
+# region has none are the resin chain's prices.
+fluorspar = 0.30
 
 # The city merchants' chalk (acid saccharification's neutraliser), silver a kg
 # of CaCO3, with the freight added [provisional: the price of slaked lime of

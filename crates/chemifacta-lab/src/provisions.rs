@@ -377,7 +377,7 @@ impl Lab {
     pub fn new_provisions(bench: Bench, seed: u64) -> Result<Self, LabError> {
         let mut lab = Self::new_dry_plate(bench, seed)?;
         lab.provisions_mode = true;
-        lab.manifest.model_version = "chemifacta-lab/0.1.0/model-22-provisions".into();
+        lab.manifest.model_version = "chemifacta-lab/0.1.0/model-23-provisions".into();
         lab.manifest.models.push(MODEL_TAG.into());
         lab.manifest.models.push(data_fingerprint());
         Ok(lab)
