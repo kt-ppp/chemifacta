@@ -2184,6 +2184,8 @@ pub enum Operation {
         emulsion: String,
         emulsion_kg: f64,
     },
+    /// FERM3: a step of the provisions bench (glue and gelatin, starch, preserving).
+    Provision(crate::provisions::ProvisionStep),
     /// ADV1f-4: weigh a lot of the cuprous oxide bench.
     WeighCopperSample {
         lot: String,
