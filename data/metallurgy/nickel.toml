@@ -1,0 +1,69 @@
+# ADV1f-2: the operating values of the dry nickel route (roast, ore smelting to a coarse matte,
+# oxidising fusion, dead roast, reduction with charcoal) (docs/process/ADV1f.md, section 7).
+# No equilibrium is computed for the liquid matte and slag: the element destinations are the sources'
+# operating values, as in the copper route (MET2b-2).
+# S = Schnabel, Handbook of Metallurgy, trans. Louis, vol. 2 (1898), page images checked;
+# U = USGS Bulletin 2131 (Robie and Hemingway 1995).
+schema_version = 1
+classification = "provisional"
+
+[roast]
+# The range every species of the roast's heat has printed rows in (pyrite to 1000 K) [U]; the lower
+# bound is the copper roast's [暫定].
+temperature_min_k = 773.15
+temperature_max_k = 1000.0
+# Oxygen supplied as a fraction of what burns the pyrite to Fe2O3 and SO2; above 1 the rest burns
+# the nickel sulfide to NiO. The iron goes first (S pp.512, 556).
+air_ratio_max = 1.5
+heat_up_s = 3600.0
+draw_s = 1800.0
+hold_max_s = 86400.0
+
+[matte]
+# Share of the sulfur of the charge burnt by the furnace's air while it melts [暫定: the copper
+# route's value (Peters); S gives none for nickel].
+sulfur_burnt_share = 0.12
+# Nickel in the slag, mass fraction of the slag (kept as entrained matte) [史料 S p.527, Sudbury].
+slag_nickel_mass_fraction = 0.0045
+# The coarse mattes S reports run from 3.25 to 55 % Ni [史料 S pp.525, 556]; 15 to 25 % is aimed at
+# (p.522). A richer matte means the roast left too little sulfur (p.522).
+matte_grade_range = [0.03, 0.55]
+# Silica of the slag: never above 42 %, the lowest limit 18 %, best 24 to 36 % [史料 S p.522].
+slag_sio2_range = [0.18, 0.42]
+# "Lime may be present in larger quantity" than magnesia and alumina (S p.522); no figures [暫定].
+slag_cao_range = [0.0, 0.30]
+slag_al2o3_range = [0.0, 0.15]
+heat_up_s = 10800.0
+tap_s = 3600.0
+
+[refining]
+# Mattes below 16 % Ni are rarely refined [史料 S p.538]; 73.3 % is Ni3S2 itself.
+matte_grade_range = [0.16, 0.73]
+# Iron left in the refined matte, mass fraction [史料 S pp.537, 556: 0.5 to 0.75 %].
+iron_left_mass_fraction = 0.005
+# Nickel in the refining slag, mass fraction [史料 S p.537: 2 to 2.5 %; it goes back to the ore
+# smelting].
+slag_nickel_mass_fraction = 0.025
+# Silica of the refining slag [暫定: the copper converter's range].
+slag_sio2_range = [0.25, 0.40]
+# Two operations of about 8 hours [史料 S p.537].
+duration_s = 57600.0
+
+[dead_roast]
+# "Bright redness ... finally brought to a white heat to decompose the sulphates" [史料 S p.545];
+# the figures in kelvin are [暫定].
+temperature_min_k = 1073.15
+temperature_max_k = 1373.15
+air_ratio_max = 2.0
+heat_up_s = 3600.0
+draw_s = 1800.0
+hold_max_s = 86400.0
+
+[reduction]
+# "A temperature of 1100-1200 degrees for at the very least 4 hours" [史料 S p.553].
+temperature_min_k = 1373.15
+temperature_max_k = 1473.15
+hold_min_s = 14400.0
+hold_max_s = 86400.0
+heat_up_s = 3600.0
+cool_s = 3600.0

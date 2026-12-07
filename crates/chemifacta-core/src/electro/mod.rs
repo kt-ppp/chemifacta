@@ -22,6 +22,7 @@ pub mod kinetics;
 pub mod lead_acid;
 pub mod leclanche;
 pub mod lots;
+pub mod nickel_iron;
 pub mod params;
 pub mod thermo;
 pub mod view;

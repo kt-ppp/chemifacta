@@ -1,15 +1,17 @@
 //! ADV1f-1: the manganese ore of the coal-and-iron hills and the nickel sulfide ore of the arid
 //! plateau: placed last (older deposits keep their numbers), on their host rock, as whole-ore lots
 //! that conserve mass, and the mined manganese ore packs a dry cell. A planet saved before them
-//! still loads.
+//! still loads. The mined ore and a field sample of either deposit go onto the bench and are used
+//! there (ADV1f-2).
 
 use chemifacta_core::{
     electro::leclanche::{DryCell, lots},
     element::ElementTable,
 };
 use chemifacta_economy::regional::mine::{lot_supported, lots_only, mining_method, ore_lot};
+use chemifacta_lab::{Operation, leclanche, nickel};
 use chemifacta_planet::*;
-use chemifacta_world::{Grams, Mineral};
+use chemifacta_world::{Grams, Mineral, SurveyTarget, WaterLiters};
 
 #[test]
 fn the_two_new_deposits_are_last_and_make_whole_ore_lots() {
@@ -81,4 +83,85 @@ fn a_planet_whose_slots_predate_the_new_ores_still_validates() {
             .retain(|r| !matches!(r, ResourceKind::ManganeseOre | ResourceKind::NickelOre));
     }
     config.validate().unwrap();
+}
+
+#[test]
+fn mined_ore_and_field_samples_are_used_on_the_benches() {
+    let config = PlanetConfig::bundled().unwrap();
+    let e = ElementTable::builtin().unwrap();
+    for (number, mineral, material) in [
+        (3, Mineral::Pyrolusite, "material.manganese_ore"),
+        (6, Mineral::Millerite, "material.nickel_sulfide_ore"),
+    ] {
+        let mut region = config.generate_region(12, number).unwrap();
+        let deposit = region.truth().deposits().last().unwrap().clone();
+        assert_eq!(
+            region.surface_target(deposit.position).unwrap(),
+            SurveyTarget::Deposit(deposit.id)
+        );
+        let sample = region
+            .sample_surface(deposit.position, Grams(1000), WaterLiters(1))
+            .unwrap()
+            .lot(&region)
+            .unwrap();
+        let mined = region.extract_ore(deposit.id, Grams(1000)).unwrap();
+        let mined = ore_lot(&region, deposit.id, mineral, &mined).unwrap();
+        for ore in [sample, mined] {
+            assert_eq!(ore.material, material);
+            ore.validate(&e).unwrap();
+            assert!((ore.mass_kg(&e).unwrap() - 1.0).abs() < 0.01);
+            let mass_kg = 0.5 * ore.mass_kg(&e).unwrap();
+            if mineral == Mineral::Pyrolusite {
+                let mut lab = leclanche::leclanche_lab(1).unwrap();
+                lab.execute(Operation::ReceiveLot {
+                    to: "mine".into(),
+                    lot: ore,
+                })
+                .unwrap();
+                lab.execute(Operation::AssayManganeseOre {
+                    lot: "mine".into(),
+                    sample_kg: 0.01,
+                })
+                .unwrap();
+                lab.execute(Operation::PrepareDryCellElectrolyte {
+                    parts: vec![
+                        (leclanche::WATER.into(), 0.2),
+                        (leclanche::SAL_AMMONIAC_STOCK.into(), 0.05),
+                    ],
+                    into: "liquid".into(),
+                })
+                .unwrap();
+                lab.execute(Operation::AssembleDryCell {
+                    id: "cell".into(),
+                    zinc: (leclanche::ZINC_STOCK.into(), 0.2),
+                    ore: ("mine".into(), 0.4),
+                    carbon: (leclanche::CARBON_STOCK.into(), 0.08),
+                    electrolyte: ("liquid".into(), 0.25),
+                })
+                .unwrap();
+            } else {
+                let mut lab = nickel::nickel_lab(1).unwrap();
+                lab.execute(Operation::ReceiveLot {
+                    to: "mine".into(),
+                    lot: ore,
+                })
+                .unwrap();
+                lab.execute(Operation::AssayNickelSample {
+                    lot: "mine".into(),
+                    sample_kg: 0.01,
+                })
+                .unwrap();
+                lab.execute(Operation::RoastNickelOre {
+                    lot: "mine".into(),
+                    mass_kg: 0.9 * mass_kg,
+                    temperature_k: 900.0,
+                    air_ratio: 0.7,
+                    hold_s: 3600.0,
+                    into: "calcine".into(),
+                })
+                .unwrap();
+            }
+        }
+        assert!(region.conservation_audit().unwrap().is_balanced());
+    }
 }

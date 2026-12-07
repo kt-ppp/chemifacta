@@ -1,0 +1,104 @@
+# ADV1f-2: the nickel-iron cell (Jungner 1899, Edison 1901): nickel hydroxide with a conductor,
+# finely divided iron, caustic potash. Provisional settings; the values read from a source say so.
+# C92 = Bureau of Standards Circular 92, "Operation and care of vehicle-type batteries" (1920);
+# B11 = Encyclopaedia Britannica, 11th ed. "Accumulator";
+# C500 = NBS Circular 500 (1952), page images checked.
+schema_version = 1
+classification = "provisional"
+
+[validity]
+# Below about 5 C a cell discharging at the normal rate gives very little, and above 46 C it is to be
+# taken off charge [史料 C92].
+minimum_k = 278.15
+maximum_k = 319.15
+# Caustic potash of the electrolyte, mass fraction. Specific gravity 1.200 to 1.220 as supplied and
+# renewed at 1.160 (C92), 20 % (B11); the limits around them are [暫定].
+minimum_potash_mass_fraction = 0.15
+maximum_potash_mass_fraction = 0.30
+# Water the plates need, kg per kg of positive solids [暫定].
+minimum_water_per_positive = 0.5
+# Currents in amperes per ampere-hour of capacity. C92 gives discharge voltages up to five times the
+# normal (5 hour) rate [史料]; the charging limit of twice the normal rate is [暫定].
+maximum_discharge_per_hour = 1.0
+maximum_charge_per_hour = 0.4
+max_run_s = 3.6e6
+max_substep_s = 600.0
+
+[chemistry]
+# Discharge Fe + 2 Ni(OH)3 -> Fe(OH)2 + 2 Ni(OH)2 (C92, after Allmand).
+# Electromotive force, V [史料 B11: 1.33 V]. No temperature or concentration dependence is taken
+# [簡略化]. C92 reads 1.45 to 1.52 V on open circuit; that is not fitted (ADV1f.md).
+emf_v = 1.33
+# Heats of formation, J/mol, from C500 (kcal x 4.184): Ni(OH)2 -128.6 and Ni(OH)3 -162.1 kcal
+# (table 45-1, printed p.245), Fe(OH)2 -135.8 kcal (table 47-2, printed p.262).
+nickel_hydroxide_formation_enthalpy_j_per_mol = -538062.0
+nickelic_hydroxide_formation_enthalpy_j_per_mol = -678226.0
+ferrous_hydroxide_formation_enthalpy_j_per_mol = -568187.0
+# Share of the theoretical capacity of the active material used [史料 C92: about 24 % of the nickel
+# and 17 % of the iron at the normal rate].
+usable_nickel_share = 0.24
+usable_iron_share = 0.17
+
+[electrodes]
+# Internal resistance times capacity, ohm ampere-hour [史料 C92: about 0.002 ohm for the A-6 cell of
+# 225 Ah].
+resistance_ohm_ah = 0.45
+# The hydroxide conducts through the metal or graphite mixed with it: the resistance above is taken
+# at the reference share of conductor and grows as a power of the share over a threshold [暫定].
+conductor_reference_share = 0.15
+conductor_threshold_share = 0.03
+conductor_exponent = 1.5
+# Exchange current of each electrode, A per ampere-hour of capacity [暫定, chosen once, not fitted].
+exchange_current_a_per_ah = 0.05
+# Extra fall of the voltage as an electrode runs out, V per e-fold of material left, and the share
+# left at which a discharge stops [暫定].
+exhaustion_scale_v = 0.05
+exhaustion_limit = 0.005
+# Share of the charging current that goes into an electrode's own reaction when it is empty; the
+# rest makes gas, and the share falls as the electrode fills: share x (1 - filled^exponent)
+# ("gassing occurs during the whole period of charge", C92) [暫定].
+charge_share = 0.9
+charge_share_exponent = 4.0
+# Rise of the charging voltage when all the current makes gas, V. CALIBRATED, no independent source:
+# set so that a finished charge stands near the 1.85 V that C92 gives as its sign.
+gassing_rise_v = 0.35
+
+[hydroxide]
+# Nickel oxide dissolved in warm dilute sulfuric acid, the nickel thrown down with caustic soda
+# (B11 "Nickel": the oxide is soluble in acids and the hydroxide is precipitated by caustic alkali).
+# Times [暫定].
+dissolve_s = 14400.0
+precipitate_s = 7200.0
+
+[bench]
+# Supplies of the nickel bench [暫定]. The ore is of the grade of the world's nickel deposits
+# (ADV1f-1).
+ore_kg = 10.0
+ore_millerite = 0.05
+ore_pyrite = 0.20
+iron_flux_kg = 10.0
+limestone_kg = 5.0
+silica_kg = 2.0
+charcoal_kg = 2.0
+acid_water_kg = 4.0
+acid_kg = 1.0
+soda_water_kg = 4.0
+soda_kg = 1.0
+potash_water_kg = 4.0
+potash_kg = 1.0
+iron_kg = 1.0
+hydroxide_kg = 0.5
+graphite_kg = 0.5
+nickel_flake_kg = 0.5
+
+[assay]
+# Wet analysis of a sample for nickel, iron and sulfur [暫定 resolutions].
+resolution = 0.001
+half_width = 0.003
+minimum_sample_kg = 0.001
+maximum_sample_kg = 0.05
+
+[timing]
+assemble_s = 3600.0
+run_setup_s = 60.0
+assay_s = 7200.0
