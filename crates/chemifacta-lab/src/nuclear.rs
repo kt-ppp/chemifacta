@@ -137,6 +137,12 @@ fn unit_of(kind: DetectorKind) -> Unit {
     }
 }
 
+/// The step of an analogue readout or a derived value [provisional]: well
+/// below its own scatter. A notebook reading needs a positive one.
+fn fine_resolution(sigma: f64) -> f64 {
+    (sigma / 10.0).max(f64::MIN_POSITIVE)
+}
+
 impl Lab {
     /// NUC1b.1: the radiation bench.
     pub fn new_nuclear(bench: Bench, seed: u64) -> Result<Self, LabError> {
@@ -302,25 +308,30 @@ impl Lab {
     ) -> Result<(), LabError> {
         let kind = self.detector(instrument)?;
         let t = table()?;
-        let time_s = b.elapsed_s;
         let nb = self.nuclear_bench(b)?;
         let m = match sample {
             Some(s) => nb.measure(t, kind, s, setup, seconds),
             None => nb.measure_background(t, kind, setup, seconds),
         }
         .map_err(nuc)?;
+        // A reading is taken when its count ends, the report's time. The
+        // counter steps by one count over the counting time.
+        self.advance(b, seconds)?;
         r.measurements.push(Measurement {
             vessel: m.sample.clone().unwrap_or_default(),
             instrument: instrument.into(),
-            time_s,
+            time_s: b.elapsed_s,
             value: m.value,
             unit: reading_unit(m.unit),
-            resolution: 0.0,
+            resolution: match kind {
+                measure::DetectorKind::GeigerCounter => 1.0 / seconds,
+                _ => fine_resolution(m.sigma),
+            },
             standard_uncertainty: m.sigma,
             maximum_error: 3.0 * m.sigma,
             calibration: Calibration::Calibrated,
         });
-        self.advance(b, seconds)
+        Ok(())
     }
 
     pub(crate) fn calculate_nuclear_net(
@@ -346,7 +357,7 @@ impl Lab {
             time_s: b.elapsed_s,
             value: net,
             unit: unit_of(kind),
-            resolution: 0.0,
+            resolution: fine_resolution(sigma),
             standard_uncertainty: sigma,
             maximum_error: 3.0 * sigma,
             calibration: Calibration::Calibrated,
@@ -377,7 +388,7 @@ impl Lab {
             time_s: b.elapsed_s,
             value: half,
             unit: Unit::Second,
-            resolution: 0.0,
+            resolution: fine_resolution(sigma),
             standard_uncertainty: sigma,
             maximum_error: 3.0 * sigma,
             calibration: Calibration::Calibrated,

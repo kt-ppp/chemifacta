@@ -389,7 +389,7 @@ func works_flow() -> void:
 	map_view.set_mode("resources")
 	await frames()
 	var legend: String = tr("works.legend")
-	for glyph: String in ["⊕", "▱", "▣", "⊖"]:
+	for glyph: String in ["∥", "▱", "⬚", "⊖"]:
 		check(legend.count(glyph) == 1 and map_view.get_theme_default_font().has_char(glyph.unicode_at(0)), "ADV1S the legend's glyph " + glyph)
 	var at := land_near(Vector2(12000, 12000))
 	check(at != Vector2.INF, "ADV1S a land point")

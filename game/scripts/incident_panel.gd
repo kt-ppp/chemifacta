@@ -4,6 +4,10 @@ extends PanelContainer
 ## presents the 9 columns with only applicable, uninstalled mitigation advice.
 const View = preload("res://scripts/research_notebook.gd")
 const Bar = preload("res://scripts/sandbox_bar.gd")
+const RADIOACTIVE_TYPE_KEYS := {
+	"radioactive_spill": "incident_log.type.radioactive_spill",
+	"radioactive_dust": "incident_log.type.radioactive_dust",
+}
 const CAUSE_KEYS := {
 	"equipment_failure": "incident.cause.equipment_failure",
 	"external_fire": "incident.cause.external_fire",
@@ -122,6 +126,10 @@ static func _facility_label(inc: Dictionary) -> String:
 		name_key = "works.name.solvent_works"
 	elif fkind == "cs2_works":
 		name_key = "works.name.carbon_disulfide_works"
-	elif fkind in ["radioactive_spill", "radioactive_dust"]:
+	elif RADIOACTIVE_TYPE_KEYS.has(fkind):
 		name_key = "works.name.nuclear_works"
-	return str(TranslationServer.translate("incident_log.facility")) % [reg, str(TranslationServer.translate(name_key))]
+	var said := str(TranslationServer.translate("incident_log.facility")) % [reg, str(TranslationServer.translate(name_key))]
+	# NUC1S: which of the two accidents it was.
+	if RADIOACTIVE_TYPE_KEYS.has(fkind):
+		said += "\n" + str(TranslationServer.translate(RADIOACTIVE_TYPE_KEYS[fkind]))
+	return said

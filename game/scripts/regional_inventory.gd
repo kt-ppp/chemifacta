@@ -39,6 +39,12 @@ const PETROLEUM_WARES := {
 	"silicon_metal": {"node": "SiliconMetal", "title": "regional_inventory.silicon_metal_market.incumbents_title", "market": "works.item.silicon_metal"},
 	"silicon_carbide": {"node": "SiliconCarbide", "title": "regional_inventory.silicon_carbide_market.incumbents_title", "market": "works.item.silicon_carbide"},
 	"chlorosilane": {"node": "Chlorosilane", "title": "regional_inventory.chlorosilane_market.incumbents_title", "market": "works.item.chlorosilane"},
+	# NUC1S / ELEC4S.
+	"uranium_yellow": {"node": "UraniumYellow", "title": "works.item.uranium_yellow", "market": "works.item.uranium_yellow"},
+	"thorium_nitrate": {"node": "ThoriumNitrate", "title": "works.item.thorium_nitrate", "market": "works.item.thorium_nitrate"},
+	"rare_earth_oxalate": {"node": "RareEarthOxalate", "title": "works.item.rare_earth_oxalate", "market": "works.item.rare_earth_oxalate"},
+	"radium_chloride": {"node": "RadiumChloride", "title": "works.item.radium_chloride", "market": "works.item.radium_chloride"},
+	"aluminium": {"node": "Aluminium", "title": "works.item.aluminium", "market": "works.item.aluminium"},
 }
 ## The market notes of a ware besides the generic two.
 const WARE_NOTE_KEYS := {
@@ -60,6 +66,11 @@ const WARE_NOTE_KEYS := {
 	"ether": ["regional_inventory.pharma_market.note_spec", "regional_inventory.ether_market.note_buyers"],
 	"chloroform": ["regional_inventory.pharma_market.note_spec", "regional_inventory.chloroform_market.note_buyers"],
 	"granulated_sugar": ["regional_inventory.granulated_sugar_market.note_buyers"],
+	"uranium_yellow": ["works.nuc.buyer.uranium_yellow"],
+	"thorium_nitrate": ["works.nuc.buyer.thorium_nitrate"],
+	"rare_earth_oxalate": ["works.nuc.buyer.rare_earth_oxalate"],
+	"radium_chloride": ["works.nuc.buyer.radium_chloride"],
+	"aluminium": ["works.al.market_note"],
 }
 const Bar = preload("res://scripts/sandbox_bar.gd")
 const Formula = preload("res://scripts/formula_display.gd")
@@ -482,6 +493,9 @@ func refresh() -> void:
 	nitric_market_rows(state)
 	nitre_purchase_rows(works_read)
 	explosive_purchase_rows(works_read)
+	# ECON3: the era of the prices, under any market shown.
+	if not warehouse_rows.find_children("*Incumbents*", "", false, false).is_empty():
+		_market_note("MarketPriceEraNote", "regional_inventory.market.price_era")
 	var receipt: Variant = _latest_sale(false)
 	if receipt is Dictionary and JSON.stringify(receipt) != _market_receipt:
 		_market_receipt = JSON.stringify(receipt)

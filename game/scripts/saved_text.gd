@@ -76,6 +76,10 @@ const WORK_PANELS := {
 	"nickel": "adv_panel.tab.nickel",
 	"photo": "adv_panel.tab.photo",
 	"silicon": "adv_panel.tab.silicon",
+	# ELEC4S: the aluminium tab's work is the electricity screen's.
+	"aluminium": "elec_panel.title",
+	# NUC1S 「放射能」.
+	"radiation": "nuc_panel.title",
 }
 const WORK_ACTIONS := {
 	"distill": "recovery_panel.ready.button_3",
@@ -381,6 +385,24 @@ const WORK_ACTIONS := {
 	"si_chlorine": "adv_panel.op.si_chlorine",
 	"si_rectify": "adv_panel.op.si_rectify",
 	"si_analyse": "adv_panel.op.si_analyse",
+	"al_prepare_bath": "al_panel.op.prepare_bath",
+	"al_assemble": "al_panel.op.assemble",
+	"al_heat": "al_panel.op.heat",
+	"al_run": "al_panel.op.run",
+	"al_feed": "al_panel.op.feed",
+	"al_tap": "al_panel.op.tap",
+	"al_sample": "al_panel.op.sample",
+	"al_assay_alumina": "al_panel.op.assay_alumina",
+	"al_assay_ratio": "al_panel.op.assay_ratio",
+	"al_observe": "ceramics_panel.observe",
+	"al_disassemble": "elec_panel.disassemble",
+	"nuc_install": "nuc_panel.op.install",
+	"nuc_receive": "nuc_panel.op.receive",
+	"nuc_separate": "nuc_panel.op.separate",
+	"nuc_measure": "nuc_panel.op.measure",
+	"nuc_background": "nuc_panel.op.background",
+	"nuc_wait": "nuc_panel.op.wait",
+	"nuc_fit": "nuc_panel.op.fit",
 }
 ## MET1c: the methods of metallurgy records (crates/chemifacta-research/src/saved.rs).
 const METALLURGY_CRUCIBLE := "るつぼ炉（{temperature} ℃、{atmosphere}、{minutes} 分）"
@@ -626,8 +648,25 @@ const PROCESS_NOTES := "プレイヤーが表示した工程計算結果。実�
 ## Written by the Rust adapter as its own line of process-record notes.
 const PROCESS_ESTIMATE_NOTE := "M9 工程定常計算。実測・校正済み分析ではありません。純度はM6規約の計算推定値です。"
 
+## ELEC4S・NUC1S: the methods of aluminium and radiation records
+## (crates/chemifacta-research/src/saved.rs).
+const ALUMINIUM_RUN := "アルミニウムの電解"
+const ALUMINIUM_HEATING := "浴の加熱"
+const ALUMINIUM_BATH_ASSAY := "浴の分析"
+const RADIATION_MEASURE := "放射能の測定"
+const RADIATION_BACKGROUND := "背景の測定"
+const RADIATION_SEPARATE := "元素の分離"
+const RADIATION_FIT := "半減期の当てはめ"
+
 ## Stored original -> catalog key.
 const EXACT := {
+	ALUMINIUM_RUN: "saved_text.aluminium.run",
+	ALUMINIUM_HEATING: "saved_text.aluminium.heating",
+	ALUMINIUM_BATH_ASSAY: "saved_text.aluminium.assay",
+	RADIATION_MEASURE: "saved_text.radiation.measure",
+	RADIATION_BACKGROUND: "saved_text.radiation.background",
+	RADIATION_SEPARATE: "saved_text.radiation.separate",
+	RADIATION_FIT: "saved_text.radiation.fit",
 	"アンモニアの回収": "saved_text.recovery.purpose",
 	"滴定する": "saved_text.recovery.method_titration",
 	"小型の試験塔": "saved_text.recovery.method_test_tower",

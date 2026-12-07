@@ -238,11 +238,18 @@ pub const NICKEL_IRON_CHARGE: &str = "ニッケル・鉄電池の充電";
 pub const NICKEL_IRON_DISCHARGE: &str = "ニッケル・鉄電池の放電";
 pub const NICKEL_ASSAY: &str = "ニッケルの分析";
 
-/// ELEC4b: the methods of the aluminium bench's records. TODO(ELEC4-2): placeholders; the stored
-/// originals are written with the screens' text.
-pub const SMELTER_RUN: &str = "TODO(ELEC4-2) aluminium cell run";
-pub const SMELTER_HEATING: &str = "TODO(ELEC4-2) aluminium cell heating";
-pub const SMELTER_BATH_ASSAY: &str = "TODO(ELEC4-2) aluminium bath assay";
+/// ELEC4b (elec1-electrochemistry.md ELEC4 研究ノート): the methods of the
+/// aluminium bench's records, stored as these originals.
+pub const SMELTER_RUN: &str = "アルミニウムの電解";
+pub const SMELTER_HEATING: &str = "浴の加熱";
+pub const SMELTER_BATH_ASSAY: &str = "浴の分析";
+
+/// NUC1S (nuc1-nuclear.md 研究ノート): the methods of the radiation bench's
+/// records, stored as these originals.
+pub const NUCLEAR_MEASURE: &str = "放射能の測定";
+pub const NUCLEAR_BACKGROUND: &str = "背景の測定";
+pub const NUCLEAR_SEPARATE: &str = "元素の分離";
+pub const NUCLEAR_FIT: &str = "半減期の当てはめ";
 
 /// ELEC4d: the methods of the Bayer bench's records. TODO(ELEC4-4 screens): placeholders; the
 /// stored originals are written with the screens' text.

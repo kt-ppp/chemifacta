@@ -198,7 +198,9 @@ pub(super) fn operation_time(
         Operation::CalculateAmmoniaAmount { .. }
         | Operation::CalculateAmmoniaRecovery { .. }
         | Operation::CalculateSulfateFraction { .. }
-        | Operation::CalculateStillStages { .. } => {}
+        | Operation::CalculateStillStages { .. }
+        | Operation::CalculateNuclearNet { .. }
+        | Operation::FitNuclearHalfLife { .. } => {}
         Operation::Evaporate { .. } | Operation::Dry { .. } => {
             t.handling_seconds = c.handling_seconds;
             t.sources.push(provisional());

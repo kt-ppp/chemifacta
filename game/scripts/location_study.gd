@@ -117,6 +117,30 @@ func request_resin_build() -> Dictionary:
 	return request
 
 
+## NUC1S 「ウランの工場」「モナズ石の工場」「ラジウムの分離室」 and ELEC4S
+## 「アルミニウム」.
+var aluminium_build_button: Button
+const NUC_ROUTE_KEYS := {"nuc_uranium_works": "works.name.uranium_works", "nuc_monazite_works": "works.name.monazite_works", "nuc_radium_room": "works.name.radium_room"}
+## The band's rows of a nuclear works' estimate: [cost code, name key].
+const NUC_COST_ROWS := [["reagents", "location_study.nuc.cost.reagents"], ["transport:feed", "location_study.nuc.cost.transport_feed"], ["transport:reagents", "location_study.nuc.cost.transport_reagents"], ["transport:product", "location_study.nuc.cost.transport_product"], ["wages", "location_study.nuc.cost.wages"], ["upkeep", "location_study.nuc.cost.upkeep"], ["capital", "location_study.nuc.cost.capital"], ["disposal", "location_study.nuc.cost.disposal"]]
+
+func nuc_mode() -> bool:
+	return route != null and str(View.value(route)).begins_with("nuc_")
+
+func aluminium_mode() -> bool:
+	return route != null and str(View.value(route)) == "aluminium"
+
+## 「この場所にアルミニウムの電解所を建てる」.
+func request_aluminium_build() -> Dictionary:
+	var item := selected()
+	if item.is_empty() or not aluminium_mode(): return {}
+	var request := {"kind": "aluminium_works"}
+	RegionWorkspace.selected = Vector2(float(item.x_m), float(item.z_m))
+	RegionWorkspace.pending_works = request
+	get_tree().change_scene_to_file("res://scenes/region_map.tscn")
+	return request
+
+
 ## FERM1-3 「エタノール（蒸留所）」「酢酸（発酵）」.
 var ferm_build_button: Button
 const FERM_ROUTE_KEYS := {"ferm_ethanol": "location_study.build_controls.ferm_ethanol", "ferm_acetic": "location_study.build_controls.ferm_acetic", "ferm_salicylic": "location_study.build_controls.ferm_salicylic", "ferm_sugar": "location_study.build_controls.ferm_sugar"}
@@ -360,6 +384,8 @@ func _build_controls(parent: Node) -> void:
 		for code: String in FERM_ROUTE_KEYS: View.add_option(route, tr(FERM_ROUTE_KEYS[code]), code)
 		for code: String in CELLULOSE_ROUTE_KEYS: View.add_option(route, tr(CELLULOSE_ROUTE_KEYS[code]), code)
 		View.add_option(route, tr("location_study.build_controls.silicon_metal"), "silicon_metal")
+		for code: String in NUC_ROUTE_KEYS: View.add_option(route, tr(NUC_ROUTE_KEYS[code]), code)
+		View.add_option(route, tr("works.item.aluminium"), "aluminium")
 	_build_lead_controls(rows)
 	_build_saltworks_controls(rows)
 	_build_iron_controls(rows)
@@ -666,7 +692,7 @@ func cellulose_mode() -> bool:
 
 ## The works comparisons computed off the main thread (iron, glass, lime, soap, fertilizer, caustic soda, ammonia, nitric acid, petroleum, dye, rubber).
 func works_mode() -> bool:
-	return iron_mode() or kiln_mode() or soap_mode() or fertilizer_mode() or caustic_mode() or ammonia_mode() or nitric_mode() or petroleum_mode() or dyestuff_mode() or rubber_mode() or lead_works_mode() or copper_works_mode() or resin_mode() or ferm_mode() or cellulose_mode() or silicon_mode()
+	return iron_mode() or kiln_mode() or soap_mode() or fertilizer_mode() or caustic_mode() or ammonia_mode() or nitric_mode() or petroleum_mode() or dyestuff_mode() or rubber_mode() or lead_works_mode() or copper_works_mode() or resin_mode() or ferm_mode() or cellulose_mode() or silicon_mode() or nuc_mode() or aluminium_mode()
 
 ## CER1d: 「窯：るつぼ窯」 before research, 「窯：蓄熱式」 after (glass only).
 func _sync_kiln_label() -> void:
@@ -789,17 +815,20 @@ func _sync_route() -> void:
 	var resin := resin_mode()
 	var ferm := ferm_mode()
 	var cellulose := cellulose_mode()
+	var nuc := nuc_mode()
+	var aluminium := aluminium_mode()
 	var silicon := silicon_mode()
-	var special := lead or sw or iron or kiln or soap or fert or caustic or ammonia or nitric or oil or dye or rubber or lead_works or copper_works or resin or ferm or cellulose or silicon
+	var special := nuc or aluminium or lead or sw or iron or kiln or soap or fert or caustic or ammonia or nitric or oil or dye or rubber or lead_works or copper_works or resin or ferm or cellulose or silicon
 	if lead_controls != null: lead_controls.visible = lead
 	if saltworks_controls != null: saltworks_controls.visible = sw
 	if iron_controls != null: iron_controls.visible = iron
 	if kiln_controls != null: kiln_controls.visible = kiln and str(View.value(route)) == "glass"
 	if soda_controls != null: soda_controls.visible = not special
 	# HP1d: the ammonia comparison takes the same power choice.
-	if elec_controls != null: elec_controls.visible = caustic or ammonia or silicon or (copper_works and str(View.value(route)) == "electrolytic_refinery")
-	if build_button != null: build_button.visible = not (iron or kiln or soap or fert or caustic or ammonia or nitric or oil or dye or rubber or lead_works or copper_works or resin or ferm or cellulose or silicon)
+	if elec_controls != null: elec_controls.visible = caustic or ammonia or silicon or aluminium or (copper_works and str(View.value(route)) == "electrolytic_refinery")
+	if build_button != null: build_button.visible = not (nuc or aluminium or iron or kiln or soap or fert or caustic or ammonia or nitric or oil or dye or rubber or lead_works or copper_works or resin or ferm or cellulose or silicon)
 	if silicon_build_button != null: silicon_build_button.visible = silicon
+	if aluminium_build_button != null: aluminium_build_button.visible = aluminium
 	if dyestuff_build_button != null: dyestuff_build_button.visible = dye
 	if rubber_build_button != null: rubber_build_button.visible = rubber
 	if lead_build_button != null:
@@ -855,6 +884,8 @@ func _sync_route() -> void:
 		if ferm: notice.text = tr(FERM_NOTICE_KEYS[str(View.value(route))])
 		if cellulose: notice.text = tr(CELLULOSE_NOTICE_KEY)
 		if silicon: notice.text = tr("location_study.build_ui.notice_silicon")
+		if nuc: notice.text = tr("location_study.build_ui.notice_nuc")
+		if aluminium: notice.text = tr("location_study.build_ui.notice_aluminium")
 		if fert: notice.text = tr("location_study.build_ui.notice_superphosphate") if str(View.value(route)) == "superphosphate" else tr("location_study.build_ui.notice_ammonium_sulfate")
 	if comparison != null: comparison.visible = not (lead or sw)
 	if lead: stage_key = "lead"
@@ -966,6 +997,9 @@ func _build_details(parent: Node) -> void:
 	ferm_build_button = View.button(rows, tr("location_study.build_details.ferm_button_ethanol"), request_ferm_build)
 	ferm_build_button.name = "LocationFermBuild"
 	ferm_build_button.visible = false
+	aluminium_build_button = View.button(rows, tr("location_study.al.button"), request_aluminium_build)
+	aluminium_build_button.name = "LocationAluminiumBuild"
+	aluminium_build_button.visible = false
 	cellulose_build_button = View.button(rows, tr("location_study.build_details.cellulose_button_viscose"), request_cellulose_build)
 	cellulose_build_button.name = "LocationCelluloseBuild"
 	cellulose_build_button.visible = false
@@ -1194,6 +1228,7 @@ func _set_computing(on: bool) -> void:
 	if copper_build_button != null: copper_build_button.disabled = on or selected().is_empty()
 	if resin_build_button != null: resin_build_button.disabled = on or selected().is_empty()
 	if ferm_build_button != null: ferm_build_button.disabled = on or selected().is_empty()
+	if aluminium_build_button != null: aluminium_build_button.disabled = on or selected().is_empty()
 	if cellulose_build_button != null: cellulose_build_button.disabled = on or selected().is_empty()
 	if fertilizer_build_button != null: fertilizer_build_button.disabled = on or selected().is_empty()
 
@@ -1445,7 +1480,11 @@ func _start_iron(started: int) -> void:
 	if NotebookWorkspace.metallurgy != null: lab = NotebookWorkspace.metallurgy.carbonized_samples()
 	var begun: Dictionary
 	# CER1d: the glassworks' or lime kiln's comparison; FAT1d: soap comparison; ACID2d-2: fertilizer comparison.
-	if kiln_mode():
+	if nuc_mode():
+		begun = SandboxWorkspace.session.call("start_compare_nuc_in", RegionWorkspace.session, RegionWorkspace.region, str(View.value(route)).trim_prefix("nuc_"))
+	elif aluminium_mode():
+		begun = SandboxWorkspace.session.call("start_compare_aluminium_in", RegionWorkspace.session, RegionWorkspace.region, str(View.value(elec_power)))
+	elif kiln_mode():
 		begun = SandboxWorkspace.session.call("start_compare_kiln_in", RegionWorkspace.session, RegionWorkspace.region, str(View.value(route)), lab)
 	elif soap_mode():
 		begun = SandboxWorkspace.session.call("start_compare_soap_in", RegionWorkspace.session, RegionWorkspace.region, lab)
@@ -1527,7 +1566,7 @@ func _accept_iron(compared: Dictionary, started: int) -> void:
 	var unestimated := bool(compared.get("unestimated", false))
 	var limits: Variant = compared.get("limits")
 	if limits is Dictionary: iron_limits = limits
-	if not kiln_mode() and not soap_mode() and not fertilizer_mode() and not caustic_mode() and not ammonia_mode() and not nitric_mode() and not petroleum_mode() and not dyestuff_mode() and not rubber_mode() and not lead_works_mode() and not copper_works_mode() and not resin_mode() and not ferm_mode() and not cellulose_mode() and not silicon_mode(): iron_ambient_c = float(compared.get("before", {}).get("blast_c", iron_ambient_c))
+	if not kiln_mode() and not soap_mode() and not fertilizer_mode() and not caustic_mode() and not ammonia_mode() and not nitric_mode() and not petroleum_mode() and not dyestuff_mode() and not rubber_mode() and not lead_works_mode() and not copper_works_mode() and not resin_mode() and not ferm_mode() and not cellulose_mode() and not silicon_mode() and not nuc_mode() and not aluminium_mode(): iron_ambient_c = float(compared.get("before", {}).get("blast_c", iron_ambient_c))
 	result = {"ok": true, "map": map_data, "before": _with_assay(iron_stage(compared.get("before", {}), code, unestimated), code), "after": _with_assay(iron_stage(compared.get("after", {}), code, unestimated), code), "economics_available": true}
 	if stage_key not in ["before", "after"]: stage_key = "after"
 	_sync_iron_blast()
@@ -1634,6 +1673,12 @@ static func iron_stage(view: Dictionary, code: String, unestimated: bool) -> Dic
 			# MET2S-2: the copper works' charge and its notes.
 			if code in ["wet_copper_works", "electrolytic_refinery", "copper_smelter_works"]:
 				item["copper_works"] = site.get("copper")
+			# NUC1S: the band's own rows.
+			if code.begins_with("nuc_"):
+				var rows := []
+				for entry: Array in NUC_COST_ROWS:
+					rows.append([entry[0], entry[1], float((site.get("costs", {}) as Dictionary).get(entry[0], 0.0))])
+				item["named_groups"] = rows
 			# POLY1c-3: the compared works' size.
 			if code.begins_with("resin_") or code.begins_with("ferm_"):
 				item["resin"] = site.get("resin")
@@ -1649,7 +1694,7 @@ static func iron_stage(view: Dictionary, code: String, unestimated: bool) -> Dic
 				best = item.id
 				best_item = item
 		candidates.append(item)
-	return {"candidates": candidates, "best_id": best, "best": best_item if best != null else null, "iron": true, "kiln": code in ["glass", "lime"], "soap": code == "soap", "fertilizer": code in ["superphosphate", "ammonium_sulfate"], "caustic": code == "caustic_soda", "ammonia": code in ["ammonia_synthesis", "ammonia_coal", "ammonia_coke_oven"], "ammonia_coal": code == "ammonia_coal", "ammonia_coke_oven": code == "ammonia_coke_oven", "nitric": code.begins_with("nitric_"), "petroleum": code.begins_with("petroleum_"), "dyestuff": dye, "rubber": code == "rubber_goods", "lead_works": code in ["lead_reverberatory_works", "lead_blast_furnace_works", SILVER_ROUTE], "silver": code == SILVER_ROUTE, "lead_works_note": str(view.get("note", "")), "copper_works": code in ["wet_copper_works", "electrolytic_refinery", "copper_smelter_works"], "copper_route": code, "copper_note": str(view.get("note", "")), "copper_reason": str(view.get("unestimated_reason", "")), "resin": code.begins_with("resin_"), "ferm": code.begins_with("ferm_"), "cellulose": code.begins_with("cellulose_"), "silicon": code == "silicon_metal", "unestimated_reason": str(view.get("unestimated_reason", "")), "unestimated": unestimated, "blast_c": float(view.get("blast_c", 0.0))}
+	return {"candidates": candidates, "best_id": best, "best": best_item if best != null else null, "iron": true, "kiln": code in ["glass", "lime"], "soap": code == "soap", "fertilizer": code in ["superphosphate", "ammonium_sulfate"], "caustic": code == "caustic_soda", "ammonia": code in ["ammonia_synthesis", "ammonia_coal", "ammonia_coke_oven"], "ammonia_coal": code == "ammonia_coal", "ammonia_coke_oven": code == "ammonia_coke_oven", "nitric": code.begins_with("nitric_"), "petroleum": code.begins_with("petroleum_"), "dyestuff": dye, "rubber": code == "rubber_goods", "lead_works": code in ["lead_reverberatory_works", "lead_blast_furnace_works", SILVER_ROUTE], "silver": code == SILVER_ROUTE, "lead_works_note": str(view.get("note", "")), "copper_works": code in ["wet_copper_works", "electrolytic_refinery", "copper_smelter_works"], "copper_route": code, "copper_note": str(view.get("note", "")), "copper_reason": str(view.get("unestimated_reason", "")), "resin": code.begins_with("resin_"), "ferm": code.begins_with("ferm_"), "cellulose": code.begins_with("cellulose_"), "silicon": code == "silicon_metal", "nuc": code.begins_with("nuc_"), "aluminium": code == "aluminium", "unestimated_reason": str(view.get("unestimated_reason", "")), "unestimated": unestimated, "blast_c": float(view.get("blast_c", 0.0))}
 
 func _best_id(stage: Dictionary) -> int:
 	return int(stage.best_id) if stage.get("best_id") != null else (int(stage.candidates[0].id) if not stage.get("candidates", []).is_empty() else -1)
@@ -1700,6 +1745,7 @@ func _render_stage() -> void:
 	if copper_build_button != null: copper_build_button.disabled = item.is_empty() or computing
 	if resin_build_button != null: resin_build_button.disabled = item.is_empty() or computing
 	if ferm_build_button != null: ferm_build_button.disabled = item.is_empty() or computing
+	if aluminium_build_button != null: aluminium_build_button.disabled = item.is_empty() or computing
 	if cellulose_build_button != null: cellulose_build_button.disabled = item.is_empty() or computing
 	if fertilizer_build_button != null: fertilizer_build_button.disabled = item.is_empty() or computing
 	_render_intakes(item)
@@ -1734,6 +1780,8 @@ func _render_stage() -> void:
 			elif sw: legend.text = tr("RUST_INDUSTRY_SALTWORKS_BRINE_UNESTIMATED")
 			# MET1d-3: the ore or the fuel not analysed; CER1d.1: the sand
 			# (glass) or the limestone (lime); FAT1d: unanalyzed site water; ACID2d-2: feedstock/ovens.
+			elif bool(stage.get("nuc", false)): legend.text = tr("location_study.nuc.unestimated")
+			elif bool(stage.get("aluminium", false)): legend.text = tr("location_study.al.unestimated")
 			elif bool(stage.get("caustic", false)): legend.text = tr("location_study.caustic.unestimated")
 			elif bool(stage.get("silicon", false)): legend.text = tr("location_study.silicon.unestimated")
 			elif bool(stage.get("ammonia", false)): legend.text = ammonia_unestimated_text(stage, item)
@@ -1756,7 +1804,9 @@ func _render_stage() -> void:
 	chart.set_costs(item)
 	# The lead chamber's comparison has no energy ledger; saltworks shows its pond area.
 	# MET1d-3: ironmaking shows its slag; FAT1d: soap shows its site water hardness.
-	if bool(stage.get("caustic", false)): energy.text = caustic_design_text(item)
+	if bool(stage.get("nuc", false)): energy.text = tr("location_study.nuc.note")
+	elif bool(stage.get("aluminium", false)): energy.text = tr("location_study.al.note")
+	elif bool(stage.get("caustic", false)): energy.text = caustic_design_text(item)
 	elif bool(stage.get("silicon", false)): energy.text = ""
 	elif bool(stage.get("ammonia", false)): energy.text = ammonia_design_text(item)
 	elif bool(stage.get("nitric", false)): energy.text = nitric_design_text(item)
@@ -2128,6 +2178,12 @@ func _render_recovery_note(stage: Dictionary, item: Dictionary) -> void:
 	var estimate: Variant = stage.get("recovery_estimate_text")
 	var lead := bool(stage.get("lead", false))
 	var sw := bool(stage.get("saltworks", false))
+	if bool(stage.get("nuc", false)) or bool(stage.get("aluminium", false)):
+		# NUC1S / ELEC4S: why there is no cost.
+		if not item.is_empty() and item.get("unestimated", false):
+			recovery_note.text = tr("location_study.nuc.unestimated" if bool(stage.get("nuc", false)) else "location_study.al.unestimated")
+		recovery_note.visible = not recovery_note.text.is_empty()
+		return
 	if bool(stage.get("caustic", false)):
 		# ELEC2d: why there is no cost, or the historical direct current.
 		if not item.is_empty():
@@ -2293,6 +2349,8 @@ func _route_name(item: Dictionary) -> String:
 	if COPPER_WORKS_ROUTE_KEYS.has(code): return tr(COPPER_WORKS_ROUTE_KEYS[code])
 	if RESIN_ROUTE_KEYS.has(code): return tr(RESIN_ROUTE_KEYS[code])
 	if FERM_ROUTE_KEYS.has(code): return tr(FERM_ROUTE_KEYS[code])
+	if NUC_ROUTE_KEYS.has(code): return tr(NUC_ROUTE_KEYS[code])
+	if code == "aluminium": return tr("works.item.aluminium")
 	if CELLULOSE_ROUTE_KEYS.has(code): return tr(CELLULOSE_ROUTE_KEYS[code])
 	if code == "superphosphate": return tr("location_study.build_controls.superphosphate")
 	if code == "ammonium_sulfate": return tr("location_study.build_controls.ammonium_sulfate")
@@ -2358,6 +2416,7 @@ func _material_name(key: String) -> String:
 		# FERM1-3: the fermentation comparisons' grain, ethanol, acetic acid and chalk.
 		"ferm_grain":tr("works.item.ferm_grain"),"ethanol":tr("works.item.ethanol"),"acetic_acid":tr("works.item.acetic_acid"),"chalk":tr("works.item.chalk"),
 		# POLY1d-3: the cellulose comparisons' inputs (the carbon disulfide's sulfur is sulfur).
+		"alumina":tr("works.item.alumina"),"cryolite":tr("works.item.cryolite"),"aluminium_fluoride":tr("works.item.aluminium_fluoride"),"carbon_anode":tr("works.item.carbon_anode"),"aluminium":tr("works.item.aluminium"),
 		"cs2_sulfur":tr("location_study.material_name.sulfur"),"rayon_fiber":tr("works.item.rayon_fiber"),
 		# ADV1S: the electric furnace's metal.
 		"silicon_metal":tr("works.item.silicon_metal")}.get(key,key))

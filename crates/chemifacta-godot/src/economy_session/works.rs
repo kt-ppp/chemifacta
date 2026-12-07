@@ -606,6 +606,8 @@ fn record_view(w: &Works) -> Value {
     super::rubber_works::record_extras(&mut v, w);
     super::resin_works::record_extras(&mut v, w);
     super::ferm_works::record_extras(&mut v, w);
+    super::aluminium_works::record_extras(&mut v, w);
+    super::nuc_works::record_extras(&mut v, w);
     super::cellulose_works::record_extras(&mut v, w);
     v
 }
@@ -780,6 +782,8 @@ pub(super) fn works_view(
     super::rubber_works::state_extras(&mut v, w);
     super::resin_works::state_extras(&mut v, w);
     super::ferm_works::state_extras(&mut v, w);
+    super::aluminium_works::state_extras(&mut v, w);
+    super::nuc_works::state_extras(&mut v, w, industry);
     super::cellulose_works::state_extras(&mut v, w);
     super::explosives::state_extras(&mut v, w, industry);
     if w.kind == WorksKind::CharcoalKiln {
@@ -865,6 +869,7 @@ impl EconomySession {
                 "resin_limits": super::resin_works::limits(),
                 // FERM1-3.
                 "ferm_limits": super::ferm_works::limits(),
+                "aluminium_limits": super::aluminium_works::limits(),
                 // POLY1d-3.
                 "cellulose_limits": super::cellulose_works::limits(),
                 // ACID2e.
@@ -1474,6 +1479,9 @@ impl EconomySession {
             view["milk_order"] = super::resin_works::milk_view(&planet, n);
             // FERM1-3: the three fermentation works, crop standing orders and markets.
             view["ferm_limits"] = super::ferm_works::limits();
+            // NUC1S / ELEC4S.
+            view["radioactive"] = super::nuc_works::stores_view(&planet, industry, n);
+            view["aluminium_limits"] = super::aluminium_works::limits();
             view["crop_order"] = super::ferm_works::crop_view(&planet, n);
             // POLY1d-3: the four cellulose works' sizes and the markets.
             view["cellulose_limits"] = super::cellulose_works::limits();

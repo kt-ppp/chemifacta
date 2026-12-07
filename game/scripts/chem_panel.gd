@@ -1,16 +1,18 @@
 extends PanelContainer
 ## ADV1S: 「化学の実験」 — the chemistry benches that have no screen of their
-## own field (写真・ケイ素・ニッケル), one tab each. A tab is any Control with a
+## own field (写真・ケイ素・ニッケル・放射能), one tab each. A tab is any Control with a
 ## `refresh()`; a new bench adds a line to TABS and a case to `_make_view`.
 
 const View = preload("res://scripts/research_notebook.gd")
 const AdvBenchView = preload("res://scripts/adv_bench_view.gd")
+const NuclearView = preload("res://scripts/nuclear_view.gd")
 
 ## Tab -> [tab name key, button node name].
 const TABS := {
 	"photo": ["adv_panel.tab.photo", "TabPhoto"],
 	"silicon": ["adv_panel.tab.silicon", "TabSilicon"],
 	"nickel": ["adv_panel.tab.nickel", "TabNickel"],
+	"radiation": ["nuc_panel.title", "TabRadiation"],
 }
 
 var active_tab := ""
@@ -54,6 +56,7 @@ func _world_changed() -> void:
 
 
 func _make_view(which: String) -> Control:
+	if which == "radiation": return NuclearView.new()
 	var view := AdvBenchView.new()
 	view.tab = which
 	return view

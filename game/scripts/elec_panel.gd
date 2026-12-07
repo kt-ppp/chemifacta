@@ -16,9 +16,12 @@ const Metallurgy = preload("res://scripts/metallurgy_panel.gd")
 const UncertaintyText = preload("res://scripts/uncertainty_text.gd")
 const SaltView = preload("res://scripts/salt_cell_view.gd")
 const CopperView = preload("res://scripts/elec_copper_view.gd")
+const AluminiumView = preload("res://scripts/aluminium_view.gd")
 
-const KEEP := ["CloseElecPanel", "TabBattery", "TabElectrolysis", "TabSalt", "TabCopper", "TabLeadAcid", "TabDryCell", "TabNickelIron", "ElecSamplesScroll", "ElecOperationsScroll", "ElecNotebookScroll"]
-const TABS := ["battery", "electrolysis", "salt", "copper", "lead-acid", "dry-cell", "nickel-iron"]
+const KEEP := ["CloseElecPanel", "TabBattery", "TabElectrolysis", "TabSalt", "TabCopper", "TabLeadAcid", "TabDryCell", "TabNickelIron", "TabAluminium", "ElecSamplesScroll", "ElecOperationsScroll", "ElecNotebookScroll"]
+const TABS := ["battery", "electrolysis", "salt", "copper", "lead-acid", "dry-cell", "nickel-iron", "aluminium"]
+## Tabs with columns, a bench and research work of their own (ADV_TABS too).
+const OWN_TABS := ["salt", "aluminium"]
 ## ADV1S: the field-j cells, each a view of its own bench.
 const ADV_TABS := {"lead-acid": ["adv_panel.tab.lead_acid", "TabLeadAcid"], "dry-cell": ["adv_panel.tab.dry_cell", "TabDryCell"],
 	"nickel-iron": ["adv_panel.tab.nickel_iron", "TabNickelIron"]}
@@ -106,6 +109,9 @@ var active_tab := "battery"
 var tab_battery: Button
 var tab_electrolysis: Button
 var tab_salt: Button
+var tab_aluminium: Button
+## ELEC4S: the aluminium tab, made when it is first shown.
+var aluminium: AluminiumView
 ## MET2S-1: the copper items (the tab 「銅」) and their widgets.
 var tab_copper: Button
 var copper: CopperView
@@ -291,6 +297,9 @@ func _ready() -> void:
 		button.name = ADV_TABS[which][1]
 		button.toggle_mode = true
 		tab_adv[which] = button
+	tab_aluminium = View.button(header, tr("al_panel.tab"), select_tab.bind("aluminium"))
+	tab_aluminium.name = "TabAluminium"
+	tab_aluminium.toggle_mode = true
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(spacer)
@@ -335,6 +344,11 @@ func select_tab(which: String) -> void:
 		view.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		adv_views[which] = view
 		_shell.add_child(view)
+	if which == "aluminium" and aluminium == null:
+		aluminium = AluminiumView.new()
+		aluminium.name = "AluminiumView"
+		aluminium.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		_shell.add_child(aluminium)
 	_sync_tabs()
 	refresh()
 
@@ -345,12 +359,14 @@ func _sync_tabs() -> void:
 	tab_electrolysis.set_pressed_no_signal(active_tab == "electrolysis")
 	tab_salt.set_pressed_no_signal(active_tab == "salt")
 	tab_copper.set_pressed_no_signal(active_tab == "copper")
+	tab_aluminium.set_pressed_no_signal(active_tab == "aluminium")
 	for which: String in tab_adv:
 		tab_adv[which].set_pressed_no_signal(active_tab == which)
-	var own_view := active_tab == "salt" or ADV_TABS.has(active_tab)
+	var own_view := active_tab in OWN_TABS or ADV_TABS.has(active_tab)
 	elec_columns.visible = not own_view
 	status.visible = not own_view
 	if salt != null: salt.visible = active_tab == "salt"
+	if aluminium != null: aluminium.visible = active_tab == "aluminium"
 	for which: String in adv_views:
 		adv_views[which].visible = active_tab == which
 	if own_view: return
@@ -1149,6 +1165,7 @@ func refresh() -> void:
 	if session == null or status == null: return
 	if SandboxWorkspace.active: _day = int(SandboxWorkspace.state().get("day", 0))
 	if salt != null and salt.visible: salt.refresh()
+	if aluminium != null and aluminium.visible: aluminium.refresh()
 	for view: Control in adv_views.values():
 		if view.visible: view.refresh()
 	var job := Work.pending(KEY)

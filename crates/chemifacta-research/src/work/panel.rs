@@ -16,7 +16,7 @@ use super::{Result, error, materials, time};
 use crate::require;
 
 /// Panels whose sessions can be deferred (their export JSON is opaque here).
-pub const PANELS: [&str; 31] = [
+pub const PANELS: [&str; 33] = [
     "recovery",
     "preheater",
     "sulfuric",
@@ -49,6 +49,8 @@ pub const PANELS: [&str; 31] = [
     "nickel",
     "photo",
     "silicon",
+    "aluminium",
+    "radiation",
 ];
 /// Largest panel export kept in a job (the panels' own save limit).
 pub const MAXIMUM_PANEL_BYTES: usize = 8 * 1024 * 1024;
@@ -322,6 +324,9 @@ pub(super) fn record_method(panel: &str, ops: &[&Operation], details: &[String])
     }
     if panel == "bayer" {
         return bayer_method(ops);
+    }
+    if panel == "radiation" {
+        return radiation_method(ops);
     }
     if panel == "photo" {
         return photo_method(ops);
@@ -683,6 +688,20 @@ fn smelter_method(ops: &[&Operation]) -> Option<String> {
         Operation::RunSmelter { .. } => Some(saved::SMELTER_RUN.to_owned()),
         Operation::HeatSmelter { .. } => Some(saved::SMELTER_HEATING.to_owned()),
         Operation::AssaySmelterBath { .. } => Some(saved::SMELTER_BATH_ASSAY.to_owned()),
+        _ => None,
+    })
+}
+
+/// NUC1S: the stored method of a radiation record: its first count of a
+/// sample, separation, half-life fit or background count; `None` (the work's
+/// name) for setting up, receiving or waiting only.
+fn radiation_method(ops: &[&Operation]) -> Option<String> {
+    use crate::saved;
+    ops.iter().find_map(|op| match op {
+        Operation::MeasureNuclearSample { .. } => Some(saved::NUCLEAR_MEASURE.to_owned()),
+        Operation::SeparateNuclearSample { .. } => Some(saved::NUCLEAR_SEPARATE.to_owned()),
+        Operation::FitNuclearHalfLife { .. } => Some(saved::NUCLEAR_FIT.to_owned()),
+        Operation::MeasureNuclearBackground { .. } => Some(saved::NUCLEAR_BACKGROUND.to_owned()),
         _ => None,
     })
 }
