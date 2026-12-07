@@ -138,6 +138,8 @@ func radiation_flow() -> void:
 	choose(view, view.sample_choice, "nuc-liquid-1")
 	if not await work(view, "fit", "radiation"): return
 	var fitted := met1c_text(view.results)
+	var day_line: String = view.reading_line({"unit": "Second", "value": 4.0 * 86400.0, "standard_uncertainty": 1206.0})
+	check(day_line.ends_with(tr("nuc_panel.input.days") % "0.014"), "NUC1S the half-life and its uncertainty share a unit: " + day_line)
 	for key in ["nuc_panel.reading.half_life", "nuc_panel.reading.chi2", "nuc_panel.reading.used"]:
 		check(fitted.contains(tr(key).split("%")[0]), "NUC1S the fit shows " + key + ": " + fitted)
 	var exposure := met1c_text(view.exposure_box)

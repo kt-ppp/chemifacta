@@ -156,13 +156,14 @@ static func number_text(value: float, digits: int = 3) -> String:
 	return "%.*f×10%s" % [digits - 1, mantissa, raised]
 
 
-## A length of time in the unit that reads best.
-static func time_text(seconds: float) -> String:
-	var magnitude := absf(seconds)
-	if magnitude >= 730.0 * DAY_S: return _t("nuc_panel.time.years") % number_text(seconds / (365.25 * DAY_S))
-	if magnitude >= 2.0 * DAY_S: return _t("nuc_panel.input.days") % number_text(seconds / DAY_S)
-	if magnitude >= 7200.0: return _t("nuc_panel.time.hours") % number_text(seconds / 3600.0)
-	return _t("nuc_panel.time.seconds") % number_text(seconds)
+## A length of time in the unit that reads best for `like` (itself, unless it
+## is another time's uncertainty: both then read in the same unit).
+static func time_text(seconds: float, like: float = NAN, digits: int = 3) -> String:
+	var magnitude := absf(seconds if is_nan(like) else like)
+	if magnitude >= 730.0 * DAY_S: return _t("nuc_panel.time.years") % number_text(seconds / (365.25 * DAY_S), digits)
+	if magnitude >= 2.0 * DAY_S: return _t("nuc_panel.input.days") % number_text(seconds / DAY_S, digits)
+	if magnitude >= 7200.0: return _t("nuc_panel.time.hours") % number_text(seconds / 3600.0, digits)
+	return _t("nuc_panel.time.seconds") % number_text(seconds, digits)
 
 
 static func _with_unit(value: float, unit: String) -> String:
@@ -175,7 +176,7 @@ static func reading_line(reading: Dictionary, _vessel: String = "") -> String:
 	var uncertainty := float(reading.get("standard_uncertainty", reading.get("uncertainty", 0.0)))
 	var unit := str(reading.get("unit", ""))
 	if unit in ["Second", "second"]:
-		return _t("nuc_panel.reading.half_life") % time_text(value) + "　" + _t("nuc_panel.reading.uncertainty") % time_text(uncertainty)
+		return _t("nuc_panel.reading.half_life") % time_text(value) + "　" + _t("nuc_panel.reading.uncertainty") % time_text(uncertainty, value, 2)
 	return _t("nuc_panel.reading.value") % _with_unit(value, unit) + "　" + _t("nuc_panel.reading.uncertainty") % number_text(uncertainty, 2)
 
 
