@@ -2550,7 +2550,7 @@ works.error.not_land,この地点には建てられません（陸ではあり�
 works.error.temperature,この温度では計算できません。%d〜%d ℃ で選んでください。
 works.button.remove,撤去する
 works.confirm.remove,%sを撤去します。建設費は戻りません。よろしいですか？
-works.legend,△ 伐採所　□ 炭焼き窯　◆ コークス炉　▲ 高炉　◎ ガラス工房　▽ 石灰窯　○ 石けん工場　◁ 過リン酸石灰工場　▷ 硫安工場　☆ 動力所　❖ 食塩電解工場　◩ アンモニア合成工場　■ 硝酸工場　▤ 頁岩の乾留工場　▦ 製油所　▼ タール蒸留所　✚ アリザリン工場　◇ 木材乾留所　◉ ホルマリン工場　▨ タール酸の抽出所　⊗ 合成フェノール工場　▥ フェノール樹脂工場　⊘ カゼイン樹脂工場　◐ ゴム工場　★ 火薬庫　◧ 前処理所　◨ 蒸留所　◪ 酢の工場　◑ パルプ工場　◒ 二硫化炭素工場　◓ ビスコース工場　▩ 銅アンモニア工場　◔ 鉛の反射炉　◕ 鉛の溶鉱炉　▢ 湿式銅工場　◫ 火の精錬所　⊠ 電解精錬所　◊ 銅の製錬所（乾式）　▧ 銀の精錬所　◢ 製薬所　◣ 溶剤所　◤ 精糖所　∥ 蓄電池工場　▱ 感光紙工場　⬚ ケイ素の電気炉　⊖ 塩化ケイ素の工場　▶ ウランの工場　◀ モナズ石の工場　◌ ラジウムの分離室　☗ アルミニウムの電解所　◥ TODO：アルミナの工場
+works.legend,△ 伐採所　□ 炭焼き窯　◆ コークス炉　▲ 高炉　◎ ガラス工房　▽ 石灰窯　○ 石けん工場　◁ 過リン酸石灰工場　▷ 硫安工場　☆ 動力所　❖ 食塩電解工場　◩ アンモニア合成工場　■ 硝酸工場　▤ 頁岩の乾留工場　▦ 製油所　▼ タール蒸留所　✚ アリザリン工場　◇ 木材乾留所　◉ ホルマリン工場　▨ タール酸の抽出所　⊗ 合成フェノール工場　▥ フェノール樹脂工場　⊘ カゼイン樹脂工場　◐ ゴム工場　★ 火薬庫　◧ 前処理所　◨ 蒸留所　◪ 酢の工場　◑ パルプ工場　◒ 二硫化炭素工場　◓ ビスコース工場　▩ 銅アンモニア工場　◔ 鉛の反射炉　◕ 鉛の溶鉱炉　▢ 湿式銅工場　◫ 火の精錬所　⊠ 電解精錬所　◊ 銅の製錬所（乾式）　▧ 銀の精錬所　◢ 製薬所　◣ 溶剤所　◤ 精糖所　∥ 蓄電池工場　▱ 感光紙工場　⬚ ケイ素の電気炉　⊖ 塩化ケイ素の工場　▶ ウランの工場　◀ モナズ石の工場　◌ ラジウムの分離室　☗ アルミニウムの電解所　◥ アルミナの工場
 works.note.simplified,窯と炉の収率は、研究室とパイロットの試験の値をそのまま使っています。運賃は数えていますが、運ぶ日数は数えていません。
 works.name.blast_furnace,高炉
 works.furnace.rate,1 日に装入する鉱石の量 %s t
@@ -6592,8 +6592,8 @@ nuc_panel.range.live_time,数える時間
 nuc_panel.range.alpha_energy,α 線のエネルギー
 nuc_panel.range.absorbers,吸収板の枚数
 nuc_panel.range.count,計数
-nuc_panel.range.gamma_energy,TODO：γ 線のエネルギー
-nuc_panel.range.points,TODO：当てはめる点の数
+nuc_panel.range.gamma_energy,γ 線のエネルギー
+nuc_panel.range.points,当てはめる点の数
 saved_text.radiation.measure,放射能の測定
 saved_text.radiation.background,背景の測定
 saved_text.radiation.separate,元素の分離
@@ -6609,28 +6609,28 @@ nuc_panel.exposure.over,限度を超えています
 nuc_panel.exposure.note,年 20 mSv の限度は、このゲームで決めた設定です（今の多くの国の職業被ばくの目安に合わせています）。当時の研究所や工場には、まだこうした決まりはありませんでした。
 nuc_panel.exposure.experimenter,実験の担当者
 nuc_panel.exposure.bench,実験台
-nuc_panel.sample.solid,TODO：沈殿 %d
-nuc_panel.sample.liquid,TODO：液 %d
-nuc_panel.separate.elements,TODO：沈殿に移す元素
-nuc_panel.absorber.paper,TODO：紙
-nuc_panel.absorber.card,TODO：厚紙
-nuc_panel.absorber.aluminium_foil,TODO：アルミ箔
-nuc_panel.fit.floor,TODO：減らない分があるとして当てはめる
+nuc_panel.sample.solid,沈殿 %d
+nuc_panel.sample.liquid,液 %d
+nuc_panel.separate.elements,沈殿に移す元素
+nuc_panel.absorber.paper,紙
+nuc_panel.absorber.card,厚紙
+nuc_panel.absorber.aluminium_foil,アルミ箔
+nuc_panel.fit.floor,減らない分があるとして当てはめる
 works.name.uranium_works,ウランの工場
 works.name.monazite_works,モナズ石の工場
 works.name.radium_room,ラジウムの分離室
 works.name.aluminium_works,アルミニウムの電解所
-works.name.alumina_works,TODO：アルミナの工場
+works.name.alumina_works,アルミナの工場
 works.nuc.description.uranium,閃ウラン鉱を酸に溶かし、ウランを黄色い塩として取り出します。残りの渣には、ラジウムなどの放射性の物が残ります。
 works.nuc.description.monazite,モナズ石の砂を濃い硫酸か苛性ソーダで分解し、トリウムと希土類を分けます。
 works.nuc.description.radium,ウランの工場の渣から、ラジウムを塩化物として少しずつ集めます。
 works.al.description,アルミナを氷晶石の浴で電解して、アルミニウムを得ます。直流は同じ場所の動力所から取ります。大量の電気を使うので、電気の安い場所が有利です。
-works.al.alumina.description,TODO：アルミナの工場の説明
+works.al.alumina.description,ボーキサイトを熱い苛性ソーダの液に溶かし、赤泥を分けてから、水酸化アルミニウムを析出させ、焼いてアルミナにします（Bayer 法）。
 works.nuc.rate,1 日に扱う原料 %s kg
 works.al.rate,アルミニウム %s t/日
-works.al.alumina.rate,TODO：ボーキサイト %s t/日
-works.al.alumina.digestion,TODO：溶解の温度 %d ℃
-works.al.alumina.stages,TODO：赤泥の洗浄 %d 段
+works.al.alumina.rate,ボーキサイト %s t/日
+works.al.alumina.digestion,溶かす温度 %d ℃
+works.al.alumina.stages,赤泥の洗浄 %d 段
 works.item.uranium_yellow,ウランの黄色い塩
 works.item.thorium_nitrate,硝酸トリウム
 works.item.rare_earth_oxalate,希土類のシュウ酸塩
@@ -6690,15 +6690,15 @@ works.nuc.record.first_day,始まった日
 works.nuc.record.last_day,最後の日
 works.nuc.record.radon,ラドンの放出 %s Bq/秒
 works.nuc.record.distance,倉庫からの距離 %s m
-works.nuc.dispose,TODO：放射性の廃棄物を処分する（地図で選んだ地点へ）
+works.nuc.dispose,放射性の廃棄物を処分する（地図で選んだ地点へ）
 works.al.row.dc,直流 %s kWh/日
 works.al.row.alumina,アルミナ %s t/日
 works.al.row.anode,陽極の炭素 %s t/日
 works.al.row.fume,ふっ素の煙 %s kg/日（大気へ）
-works.al.row.soda,TODO：苛性ソーダ %s t/日
-works.al.row.red_mud,TODO：赤泥 %s t/日
+works.al.row.soda,苛性ソーダ %s t/日
+works.al.row.red_mud,赤泥 %s t/日
 works.al.reason.no_road,材料を運ぶ道がないため、止まっています。
-works.al.reason.no_bauxite,TODO：ボーキサイトがないため、止まっています。
+works.al.reason.no_bauxite,ボーキサイトが届いていないため、止まっています。
 works.al.reduced.power,直流が足りないため、減らして動かしています。
 works.al.error.no_aluminium,倉庫にアルミニウムがありません。
 works.al.error.no_power,同じ場所に動力所がありません。
@@ -6721,7 +6721,7 @@ location_study.nuc.cost.upkeep,維持費
 location_study.nuc.cost.capital,設備費
 location_study.nuc.cost.disposal,処分
 location_study.nuc.note,放射性の渣の処分と、作業者の線量の限度が、費用と生産の量を決めます。
-location_study.nuc.unestimated,TODO：道がないため、見積もれません。
+location_study.nuc.unestimated,原料や製品を運ぶ道がないため、見積もれません。
 location_study.al.note,電気の費用が大きいので、水車や安い燃料のある場所が有利になります。
 location_study.al.unestimated,アルミニウムの費用は、石炭（水車なら川）を調べるまで見積もれません。
 location_study.al.button,この場所にアルミニウムの電解所を建てる
