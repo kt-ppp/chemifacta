@@ -305,6 +305,9 @@ pub(super) fn record_method(panel: &str, ops: &[&Operation], details: &[String])
     if panel == "lead-acid" {
         return accumulator_method(ops);
     }
+    if panel == "dry-cell" {
+        return dry_cell_method(ops);
+    }
     if panel == "aluminium" {
         return smelter_method(ops);
     }
@@ -581,6 +584,21 @@ fn accumulator_method(ops: &[&Operation]) -> Option<String> {
         Operation::ReadAccumulatorHydrometer { .. } => {
             Some(saved::ACCUMULATOR_HYDROMETER.to_owned())
         }
+        _ => None,
+    })
+}
+
+/// ADV1f: the stored method of a dry-cell record: its first discharge, rest on open circuit or
+/// ore analysis; `None` (the work's name) for making the liquid, packing, weighing, looking or
+/// taking apart only.
+fn dry_cell_method(ops: &[&Operation]) -> Option<String> {
+    use crate::saved;
+    ops.iter().find_map(|op| match op {
+        Operation::RunDryCell {
+            load_ohm: Some(_), ..
+        } => Some(saved::DRY_CELL_DISCHARGE.to_owned()),
+        Operation::RunDryCell { load_ohm: None, .. } => Some(saved::DRY_CELL_REST.to_owned()),
+        Operation::AssayManganeseOre { .. } => Some(saved::DRY_CELL_ORE_ASSAY.to_owned()),
         _ => None,
     })
 }

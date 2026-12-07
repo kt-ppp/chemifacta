@@ -78,6 +78,10 @@ pub enum Substance {
     /// Thorium silicate ThSiO4 (huttonite), the thorium of the monazite
     /// (NUC1d): Th4+ and Si4+ replace a rare earth and phosphorus.
     ThSiO4,
+    /// Manganese dioxide MnO2, the pyrolusite of a bedded ore (ADV1f).
+    Pyrolusite,
+    /// Nickel sulfide NiS (millerite), the nickel of a sulfide ore (ADV1f).
+    Millerite,
     /// Gibbsite Al(OH)3 of the bauxite (ELEC4d).
     Gibbsite,
     /// Boehmite AlO(OH) of the bauxite (ELEC4d).
@@ -88,7 +92,7 @@ pub enum Substance {
 
 impl Substance {
     /// Every substance in fixed enum order (conservation audits iterate this).
-    pub const ALL: [Self; 30] = [
+    pub const ALL: [Self; 32] = [
         Self::NaCl,
         Self::MgCl2,
         Self::CaCl2,
@@ -116,6 +120,8 @@ impl Substance {
         Self::LaPO4,
         Self::NdPO4,
         Self::ThSiO4,
+        Self::Pyrolusite,
+        Self::Millerite,
         Self::Gibbsite,
         Self::Boehmite,
         Self::Anatase,
@@ -149,6 +155,8 @@ impl Substance {
             Self::LaPO4 => "LaPO4",
             Self::NdPO4 => "NdPO4",
             Self::ThSiO4 => "ThSiO4",
+            Self::Pyrolusite => "MnO2",
+            Self::Millerite => "NiS",
             Self::Gibbsite => "Al(OH)3",
             Self::Boehmite => "AlO(OH)",
             Self::Anatase => "TiO2",

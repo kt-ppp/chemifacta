@@ -93,6 +93,8 @@ pub enum ElectroCellSlot {
     Smelter(Box<chemifacta_core::electro::aluminium::SmelterCell>),
     /// ADV1c: a coated sheet of paper or glass, or a silver mirror plate.
     Photo(Box<chemifacta_core::photo::PhotoSheet>),
+    /// ADV1f: the Leclanche dry cell.
+    DryCell(Box<chemifacta_core::electro::leclanche::DryCell>),
 }
 
 impl ElectroCellSlot {
@@ -108,6 +110,7 @@ impl ElectroCellSlot {
             Self::Accumulator(c) => return c.element_mol(elements),
             Self::Smelter(c) => return c.element_mol(elements),
             Self::Photo(c) => return c.total().element_mol(elements),
+            Self::DryCell(c) => return c.element_mol(elements),
         };
         for lot in lots {
             for (k, v) in lot.element_mol(elements)? {
@@ -133,6 +136,7 @@ impl ElectroCellSlot {
             Self::Accumulator(c) => c.charge(elements),
             Self::Smelter(c) => c.charge(elements),
             Self::Photo(c) => Ok(c.total().net_charge()),
+            Self::DryCell(c) => c.charge(elements),
         }
     }
 
@@ -156,6 +160,7 @@ impl ElectroCellSlot {
             Self::Accumulator(c) => c.validate(elements)?,
             Self::Smelter(c) => c.validate(elements)?,
             Self::Photo(c) => c.lot().validate(elements)?,
+            Self::DryCell(c) => c.validate(elements)?,
         }
         Ok(())
     }
@@ -202,6 +207,11 @@ pub enum ElectroObservation {
     /// ADV1d: a lot of the silicon bench, or something seen working with it.
     SiliconLot(chemifacta_core::silicon::view::SiliconLotView),
     SiliconEvent(crate::silicon::SiliconEvent),
+    /// ADV1f: the dry cell, a lot of its materials, or something seen while
+    /// working with it.
+    DryCell(chemifacta_core::electro::leclanche::view::DryCellView),
+    DryCellLot(chemifacta_core::electro::leclanche::view::DryCellLotView),
+    DryCellEvent(crate::leclanche::DryCellEvent),
 }
 
 /// Backend evaluation truth (redacted from `StepResult::player_view`).
@@ -279,6 +289,8 @@ pub enum ElectroEvaluation {
     Photo(Box<crate::photo::PhotoEvaluation>),
     /// ADV1d electric-furnace silicon, its assay, chlorination and rectification.
     Silicon(Box<crate::silicon::SiliconEvaluation>),
+    /// ADV1f Leclanche dry cell and the ore analysis.
+    Leclanche(Box<crate::leclanche::DryCellEvaluation>),
 }
 
 impl ElectroEvaluation {
@@ -301,6 +313,7 @@ impl ElectroEvaluation {
             Self::Bayer(e) => e.atmosphere_exchange(),
             Self::Photo(e) => e.atmosphere_exchange(),
             Self::Silicon(e) => e.atmosphere_exchange(),
+            Self::Leclanche(e) => e.atmosphere_exchange(),
             _ => BTreeMap::new(),
         }
     }
@@ -544,6 +557,7 @@ fn remove_and_build_bank(
                 | ElectroCellSlot::Accumulator(_)
                 | ElectroCellSlot::Smelter(_)
                 | ElectroCellSlot::Photo(_)
+                | ElectroCellSlot::DryCell(_)
                 | ElectroCellSlot::CopperFire(_) => {
                     return Err(LabError::Invalid(format!(
                         "cell {id} is an electrolysis cell, not a Daniell battery cell"
@@ -926,6 +940,7 @@ impl Lab {
             | ElectroCellSlot::Accumulator(_)
             | ElectroCellSlot::Smelter(_)
             | ElectroCellSlot::Photo(_)
+            | ElectroCellSlot::DryCell(_)
             | ElectroCellSlot::CopperFire(_) => {
                 return Err(LabError::Invalid(
                     "target electrolysis container must be an electrolysis cell".into(),
@@ -1032,6 +1047,7 @@ impl Lab {
             | ElectroCellSlot::Accumulator(_)
             | ElectroCellSlot::Smelter(_)
             | ElectroCellSlot::Photo(_)
+            | ElectroCellSlot::DryCell(_)
             | ElectroCellSlot::CopperFire(_) => {
                 return Err(LabError::Invalid(
                     "target electrolysis container must be an electrolysis cell".into(),
@@ -1157,6 +1173,14 @@ impl Lab {
                 match side {
                     ElectrodeSide::Anode => anode,
                     ElectrodeSide::Cathode => metal,
+                }
+            }
+            ElectroCellSlot::DryCell(c) => {
+                // The zinc can is the anode side, the carbon pole with its mix the cathode side.
+                let [zinc, mix, _] = c.lots();
+                match side {
+                    ElectrodeSide::Anode => zinc,
+                    ElectrodeSide::Cathode => mix,
                 }
             }
             ElectroCellSlot::WetCopper(_) | ElectroCellSlot::CopperFire(_) => {
@@ -1319,6 +1343,16 @@ impl Lab {
                 b.lots.insert(cathode_out.into(), negative);
                 b.lots.insert(anolyte_out.into(), acid);
             }
+            ElectroCellSlot::DryCell(c) => {
+                // The zinc can to the anode container (nothing if it is all gone), the mix to
+                // the cathode container, the paste to the anolyte container.
+                let [zinc, mix, paste] = c.lots();
+                if !zinc.components.is_empty() {
+                    b.lots.insert(anode_out.into(), zinc);
+                }
+                b.lots.insert(cathode_out.into(), mix);
+                b.lots.insert(anolyte_out.into(), paste);
+            }
             ElectroCellSlot::Smelter(c) => {
                 // The carbon anode to the anode container, the metal to the cathode container,
                 // the bath to the anolyte container.
@@ -1395,9 +1429,21 @@ impl Lab {
                 ElectroCellSlot::Photo(c) => {
                     ElectroObservation::PhotoSheet(crate::photo::view_slot(c, elements)?)
                 }
+                ElectroCellSlot::DryCell(c) => ElectroObservation::DryCell(
+                    chemifacta_core::electro::leclanche::view::view_cell(c),
+                ),
             }
         } else if let Some(lot) = b.lots.get(target) {
-            if let Some(seen) = crate::silicon::view_silicon_lot(lot)? {
+            // ADV1f: asked first, and only on the dry-cell bench, so the looks of the older
+            // benches' lots stay as they were.
+            let dry = if self.leclanche_mode {
+                chemifacta_core::electro::leclanche::view::view_lot(lot).map_err(core)?
+            } else {
+                None
+            };
+            if let Some(seen) = dry {
+                ElectroObservation::DryCellLot(seen)
+            } else if let Some(seen) = crate::silicon::view_silicon_lot(lot)? {
                 ElectroObservation::SiliconLot(seen)
             } else if let Some(seen) = chemifacta_core::bayer::view::view_lot(lot) {
                 ElectroObservation::BayerLot(seen)

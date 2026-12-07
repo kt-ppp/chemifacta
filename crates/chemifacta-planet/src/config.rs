@@ -92,6 +92,10 @@ pub enum ResourceKind {
     UraniumOre,
     /// NUC1d: the monazite heavy sand of the coast.
     ThoriumOre,
+    /// ADV1f: the pyrolusite beds of the coal-and-iron hills.
+    ManganeseOre,
+    /// ADV1f: the nickel sulfide ore of the arid plateau.
+    NickelOre,
     /// ELEC4d: the karst bauxite of the carbonate hills.
     AluminiumOre,
 }
@@ -113,6 +117,8 @@ impl ResourceKind {
             Mineral::Galena => Self::LeadOre,
             Mineral::Uraninite => Self::UraniumOre,
             Mineral::Monazite => Self::ThoriumOre,
+            Mineral::Pyrolusite => Self::ManganeseOre,
+            Mineral::Millerite => Self::NickelOre,
             Mineral::Bauxite => Self::AluminiumOre,
         }
     }
@@ -473,7 +479,9 @@ impl PlanetConfig {
                 // galena).
                 // NUC1d: likewise for the uraninite (hills) and the monazite
                 // (coast), added after it.
-                // ELEC4d: likewise for the bauxite (hills).
+                // ADV1f: and for the manganese (hills) and nickel (arid
+                // plateau) ores, added after those.
+                // ELEC4d: and for the bauxite (hills), added after those.
                 let without = |extra: &[(RegionKind, ResourceKind)]| -> Vec<ResourceKind> {
                     resources
                         .iter()
@@ -481,22 +489,25 @@ impl PlanetConfig {
                         .filter(|r| !extra.iter().any(|(k, x)| *k == slot.kind && x == r))
                         .collect()
                 };
-                let before_elec4d =
-                    without(&[(RegionKind::CoalIronHills, ResourceKind::AluminiumOre)]);
-                let before_nuc1d = without(&[
+                let elec4d = [(RegionKind::CoalIronHills, ResourceKind::AluminiumOre)];
+                let adv1f = [
+                    (RegionKind::CoalIronHills, ResourceKind::ManganeseOre),
+                    (RegionKind::AridPlateau, ResourceKind::NickelOre),
+                ];
+                let nuc1d = [
                     (RegionKind::CoalIronHills, ResourceKind::UraniumOre),
                     (RegionKind::CoastalPort, ResourceKind::ThoriumOre),
-                    (RegionKind::CoalIronHills, ResourceKind::AluminiumOre),
-                ]);
-                let before_later_additions = without(&[
-                    (RegionKind::CoalIronHills, ResourceKind::LeadOre),
-                    (RegionKind::CoalIronHills, ResourceKind::UraniumOre),
-                    (RegionKind::CoastalPort, ResourceKind::ThoriumOre),
-                    (RegionKind::CoalIronHills, ResourceKind::AluminiumOre),
-                ]);
+                ];
+                let met3a = [(RegionKind::CoalIronHills, ResourceKind::LeadOre)];
+                let before_elec4d = without(&elec4d);
+                let before_adv1f = without(&[&elec4d[..], &adv1f].concat());
+                let before_nuc1d = without(&[&elec4d[..], &adv1f, &nuc1d].concat());
+                let before_later_additions =
+                    without(&[&elec4d[..], &adv1f, &nuc1d, &met3a].concat());
                 ensure(
                     resources == slot.resources
                         || before_elec4d == slot.resources
+                        || before_adv1f == slot.resources
                         || before_nuc1d == slot.resources
                         || before_later_additions == slot.resources,
                     "slot resources differ from the generation rule",

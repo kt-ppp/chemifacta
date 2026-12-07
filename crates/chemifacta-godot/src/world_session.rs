@@ -913,6 +913,13 @@ fn survey_summary(report: &SurveyReport) -> String {
                 chemifacta_world::Mineral::Monazite => {
                     crate::translation::source("RUST_WORLD_MINERAL_MONAZITE")
                 }
+                // ADV1f: the names are TODO until the coordinator writes them.
+                chemifacta_world::Mineral::Pyrolusite => {
+                    crate::translation::source("RUST_WORLD_MINERAL_PYROLUSITE")
+                }
+                chemifacta_world::Mineral::Millerite => {
+                    crate::translation::source("RUST_WORLD_MINERAL_MILLERITE")
+                }
                 // ELEC4d: the name is a TODO until the coordinator writes it.
                 chemifacta_world::Mineral::Bauxite => {
                     crate::translation::source("RUST_WORLD_MINERAL_BAUXITE")

@@ -175,7 +175,7 @@ position_km = { x = -300, z = 250 }
 population = 28000
 climate_zone = "semi_arid"
 geology = [["CoalBearingSediments", 33], ["Sandstone", 26], ["Alluvium", 26], ["Evaporite", 9], ["CarbonateHills", 6]]
-resources = ["lake_brine", "limestone", "coal", "hematite", "pyrite", "lead_ore", "uranium_ore", "aluminium_ore"]
+resources = ["lake_brine", "limestone", "coal", "hematite", "pyrite", "lead_ore", "uranium_ore", "manganese_ore", "aluminium_ore"]
 [slots.generation]
 floor_elevation_mm = 420000
 ring_slope_mm = 2500
@@ -258,7 +258,7 @@ position_km = { x = -700, z = -600 }
 population = 12000
 climate_zone = "arid"
 geology = [["Sandstone", 45], ["Evaporite", 25], ["Volcanic", 20], ["Alluvium", 10]]
-resources = ["lake_brine", "nitratine", "borax", "copper_ore"]
+resources = ["lake_brine", "nitratine", "borax", "copper_ore", "nickel_ore"]
 [slots.generation]
 floor_elevation_mm = 1800000
 mean_temperature_millikelvin = 284150

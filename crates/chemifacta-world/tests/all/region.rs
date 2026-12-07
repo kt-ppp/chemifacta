@@ -96,9 +96,11 @@ fn deposits_follow_geology_and_have_finite_compositions() {
             Mineral::Limestone => Geology::CarbonateHills,
             Mineral::Coal => Geology::CoalBearingSediments,
             Mineral::NativeSulfur => Geology::Volcanic,
-            Mineral::Hematite => Geology::Sandstone,
+            Mineral::Hematite | Mineral::Pyrolusite => Geology::Sandstone,
             Mineral::Pyrite => Geology::CoalBearingSediments,
-            Mineral::Pumice | Mineral::Atacamite | Mineral::Chalcopyrite => Geology::Volcanic,
+            Mineral::Pumice | Mineral::Atacamite | Mineral::Chalcopyrite | Mineral::Millerite => {
+                Geology::Volcanic
+            }
             Mineral::Clay | Mineral::RiverSand | Mineral::Nitratine | Mineral::Monazite => {
                 Geology::Alluvium
             }

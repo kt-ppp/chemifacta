@@ -452,6 +452,8 @@ fn cell_kind(slot: &ElectroCellSlot) -> &'static str {
         ElectroCellSlot::Smelter(_) => "smelter",
         // The ADV1c photographic bench has no panel yet (its screens are later).
         ElectroCellSlot::Photo(_) => "photo",
+        // The ADV1f dry cell has no panel yet (its screens are later).
+        ElectroCellSlot::DryCell(_) => "dry-cell",
     }
 }
 
@@ -995,6 +997,10 @@ fn slice_readings(slice: &[RecordedStep], lab: &Lab) -> Value {
                             // The ADV1d silicon bench is not part of this panel either.
                             ElectroObservation::SiliconLot(l) => json!({"silicon_lot": l}),
                             ElectroObservation::SiliconEvent(e) => json!({"silicon_event": e}),
+                            // The ADV1f dry cell is not part of this panel either.
+                            ElectroObservation::DryCell(c) => json!({"dry_cell": c}),
+                            ElectroObservation::DryCellLot(l) => json!({"dry_cell_lot": l}),
+                            ElectroObservation::DryCellEvent(e) => json!({"dry_cell_event": e}),
                         };
                         let material = lab.state().lots.get(target).map(|l| l.material.clone());
                         seen.push(json!({"key": key, "target": target, "material": material, "view": view}));

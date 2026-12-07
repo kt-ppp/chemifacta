@@ -427,6 +427,7 @@ pub fn operation_facts(op: &P) -> OperationFacts {
         | P::AssayRefiningBath { lot, .. }
         | P::AssayRefiningSolid { lot, .. }
         | P::AssayAccumulatorAcid { lot, .. }
+        | P::AssayManganeseOre { lot, .. }
         | P::AssaySmelterBath { lot, .. }
         | P::AssayBayerSolid { lot, .. }
         | P::AssayBayerLiquor { lot, .. }
@@ -631,6 +632,21 @@ pub fn operation_facts(op: &P) -> OperationFacts {
             .products([cell]),
         P::RunAccumulator { cell, .. } => f(Making).samples([cell]).products([cell]),
         P::ReadAccumulatorHydrometer { target } => f(READ).samples([target]),
+        // --- the dry cell ----------------------------------------------------
+        P::PrepareDryCellElectrolyte { parts, into } => f(Making)
+            .samples(parts.iter().map(|(id, _)| id))
+            .products([into]),
+        P::AssembleDryCell {
+            cell,
+            zinc,
+            ore,
+            carbon,
+            electrolyte,
+        } => f(Making)
+            .samples([&ore.0])
+            .reagents([&zinc.0, &carbon.0, &electrolyte.0])
+            .products([cell]),
+        P::RunDryCell { cell, .. } => f(Making).samples([cell]).products([cell]),
         // --- the aluminium cell ----------------------------------------------
         P::PrepareSmelterBath { parts, into } => f(Making)
             .samples(parts.iter().map(|(id, _)| id))

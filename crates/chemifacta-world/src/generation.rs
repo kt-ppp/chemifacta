@@ -334,7 +334,7 @@ const SALT_LAKE_DEPOSITS: [DepositRule; 3] = [
 /// gangue is kaolinite, after the low side of the alumina of ordinary
 /// Clinton-type ores (USGS Bulletin 400 pp.27, 34); applies to newly
 /// generated worlds (saved deposits keep their composition).
-const COAL_HILLS_DEPOSITS: [DepositRule; 7] = [
+const COAL_HILLS_DEPOSITS: [DepositRule; 8] = [
     deposit(
         Mineral::Limestone,
         0,
@@ -397,10 +397,24 @@ const COAL_HILLS_DEPOSITS: [DepositRule; 7] = [
         (10_000_000_000, 90_000_000_000),
         (1_000, 19_000),
     )),
+    // ADV1f (provisional): a bedded pyrolusite ore in the northern sandstones
+    // (MnO2 60-80 %, 2 % hematite, 100-400 kt), drawn from the same own stream
+    // after the uraninite so the six older deposits keep their values.
+    own_stream(with_companions(
+        deposit(
+            Mineral::Pyrolusite,
+            8_000,
+            40,
+            (13000, 8000),
+            (100_000_000_000, 300_000_000_000),
+            (600_000, 200_000),
+        ),
+        &PYROLUSITE_COMPANIONS,
+    )),
     // ELEC4d (provisional): karst bauxite in the hollows of the carbonate
     // hills, near the surface, 0.2-2 Mt; the aluminium minerals are 70-80 % of
-    // it. Drawn from the same own stream after the uraninite, so the older
-    // deposits keep their values.
+    // it. Drawn from the same own stream after the pyrolusite (ADV1f), so the
+    // seven older deposits keep their values.
     own_stream(with_gangue_parts(
         with_parts(
             deposit(
@@ -431,6 +445,15 @@ pub const BAUXITE_GANGUE_PARTS: [(Substance, u64); 3] = [
     (Substance::Kaolinite, 200_000),
     (Substance::Anatase, 80_000),
 ];
+
+/// ADV1f (provisional): hematite of the manganese ore, ppm of the deposit
+/// mass. A little iron is what dry-cell makers accepted (Bureau of Standards
+/// Circular 79, 2nd ed., p.11: 1 per cent is not unusual, 2 to 3 in some cases).
+const PYROLUSITE_COMPANIONS: [(Substance, u64); 1] = [(Substance::Fe2O3, 20_000)];
+
+/// ADV1f (provisional): pyrite of the nickel sulfide ore, ppm of the deposit
+/// mass; the quartz gangue is the remainder.
+const MILLERITE_COMPANIONS: [(Substance, u64); 1] = [(Substance::FeS2, 200_000)];
 
 /// MET1d-2b: kaolinite share of the region 3 ironstone's gangue, ppm.
 pub const HEMATITE_CLAY_PPM_OF_GANGUE: u64 = 120_000;
@@ -530,7 +553,7 @@ const PLAIN_DEPOSITS: [DepositRule; 2] = [
 
 /// W1.2 arid plateau (provisional): nitratine caliche in alluvial fill, borax
 /// in the playa evaporites, atacamite in the oxidised zone of volcanic rocks.
-const ARID_DEPOSITS: [DepositRule; 4] = [
+const ARID_DEPOSITS: [DepositRule; 5] = [
     deposit(
         Mineral::Nitratine,
         1_000,
@@ -573,6 +596,19 @@ const ARID_DEPOSITS: [DepositRule; 4] = [
             CHALCOPYRITE_SILVER_PPM_OF_PRINCIPAL,
         ),
         &CHALCOPYRITE_COMPANIONS,
+    )),
+    // ADV1f (provisional): nickel sulfide in the volcanic rocks (NiS 3-8 %,
+    // 20 % pyrite, 500-1500 kt), the same own stream after the chalcopyrite.
+    own_stream(with_companions(
+        deposit(
+            Mineral::Millerite,
+            40_000,
+            100,
+            (14000, 7000),
+            (500_000_000_000, 1_000_000_000_000),
+            (30_000, 50_000),
+        ),
+        &MILLERITE_COMPANIONS,
     )),
 ];
 
@@ -1229,6 +1265,25 @@ fn finish(
                     rule.gangue,
                     Grams(mass - principal - traced - companion_total),
                 ),
+            ];
+            parts.extend(companions.into_iter().map(|(s, g)| (s, Grams(g))));
+            MassInventory::new(parts)?
+        } else if !rule.companions.is_empty() {
+            // ADV1f: companions without a trace; the gangue keeps the rest.
+            let principal = mass * ppm / 1_000_000;
+            let companions: Vec<_> = rule
+                .companions
+                .iter()
+                .map(|&(s, p)| (s, mass * p / 1_000_000))
+                .collect();
+            let companion_total: u64 = companions.iter().map(|c| c.1).sum();
+            require(
+                principal + companion_total <= mass,
+                "deposit companions exceed the mass",
+            )?;
+            let mut parts = vec![
+                (mineral.principal_component(), Grams(principal)),
+                (rule.gangue, Grams(mass - principal - companion_total)),
             ];
             parts.extend(companions.into_iter().map(|(s, g)| (s, Grams(g))));
             MassInventory::new(parts)?

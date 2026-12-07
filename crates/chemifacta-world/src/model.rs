@@ -349,6 +349,13 @@ pub enum Mineral {
     /// Monazite heavy sand of the coast, a phosphate of the light rare earths
     /// with thorium as huttonite (NUC1d).
     Monazite,
+    /// Pyrolusite (MnO2) bedded in the sandstone of the coal-and-iron hills,
+    /// with a little hematite (ADV1f; docs/process/ADV1f.md).
+    Pyrolusite,
+    /// Nickel sulfide ore (millerite NiS with pyrite) in the volcanic rocks of
+    /// the arid plateau (ADV1f; a simplification of a pentlandite-pyrrhotite
+    /// ore).
+    Millerite,
     /// Karst bauxite of the carbonate hills: gibbsite with a little boehmite,
     /// iron oxide, kaolinite clay and anatase (ELEC4d; docs/process/ELEC4-4.md).
     Bauxite,
@@ -371,6 +378,8 @@ impl Mineral {
             Self::Chalcopyrite => Substance::Chalcopyrite,
             Self::Uraninite => Substance::Uraninite,
             Self::Monazite => Substance::CePO4,
+            Self::Pyrolusite => Substance::Pyrolusite,
+            Self::Millerite => Substance::Millerite,
             Self::Bauxite => Substance::Gibbsite,
         }
     }
@@ -381,10 +390,12 @@ impl Mineral {
                 Geology::CarbonateHills
             }
             Self::Coal | Self::Pyrite => Geology::CoalBearingSediments,
-            Self::NativeSulfur | Self::Pumice | Self::Atacamite | Self::Chalcopyrite => {
-                Geology::Volcanic
-            }
-            Self::Hematite => Geology::Sandstone,
+            Self::NativeSulfur
+            | Self::Pumice
+            | Self::Atacamite
+            | Self::Chalcopyrite
+            | Self::Millerite => Geology::Volcanic,
+            Self::Hematite | Self::Pyrolusite => Geology::Sandstone,
             Self::Clay | Self::RiverSand | Self::Nitratine | Self::Monazite => Geology::Alluvium,
             Self::Borax => Geology::Evaporite,
         }
