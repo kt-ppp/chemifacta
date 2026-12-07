@@ -1139,6 +1139,8 @@ pub enum PlayerOperation {
         emulsion: String,
         emulsion_kg: f64,
     },
+    /// FERM3: a step of the provisions bench (SI units; days where the step says so).
+    Provision(chemifacta_lab::provisions::ProvisionStep),
     /// ADV1f-4: the cuprous oxide bench (SI units, as the laboratory operations).
     WeighCopperSample {
         lot: String,
@@ -3914,6 +3916,7 @@ impl From<&Operation> for PlayerOperation {
             Operation::ReadMirror { plate } => Self::ReadMirror {
                 plate: plate.clone(),
             },
+            Operation::Provision(step) => Self::Provision(step.clone()),
             Operation::WeighCopperSample { lot } => Self::WeighCopperSample { lot: lot.clone() },
             Operation::OxidizeCopperPlate {
                 plate,
@@ -7496,6 +7499,7 @@ impl PlayerOperation {
             Self::ReadMirror { plate } => Operation::ReadMirror {
                 plate: plate.clone(),
             },
+            Self::Provision(step) => Operation::Provision(step.clone()),
             Self::WeighCopperSample { lot } => Operation::WeighCopperSample { lot: lot.clone() },
             Self::OxidizeCopperPlate {
                 plate,

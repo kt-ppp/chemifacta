@@ -46,7 +46,10 @@ pub const PURE_SALT_STOCK: &str = "pv-pure-salt";
 pub const VINEGAR_STOCK: &str = "pv-vinegar";
 
 pub const JELLY_TESTER: &str = "pv-jelly-tester";
-pub const ANALYSIS: &str = "pv-analysis";
+pub const ASH_ASSAY: &str = "pv-ash";
+pub const MOISTURE_BALANCE: &str = "pv-moisture";
+pub const SALT_ASSAY: &str = "pv-salt-assay";
+pub const ACID_ASSAY: &str = "pv-acid-assay";
 pub const HYGROMETER: &str = "pv-hygrometer";
 
 /// A step of the provisions bench.
@@ -283,14 +286,17 @@ pub fn standard_bench() -> Result<Bench, LabError> {
         ferm::root_works_lot(b.root_kg, "ferm3:stock", &tables).map_err(crop)?,
     );
     let i = &s.instruments;
-    for (id, resolution, random) in [
+    let fraction = (i.fraction_resolution, i.fraction_random);
+    for (id, (resolution, random)) in [
         (
             JELLY_TESTER,
-            i.jelly_resolution_g * 1e-3,
-            i.jelly_random_g * 1e-3,
+            (i.jelly_resolution_g * 1e-3, i.jelly_random_g * 1e-3),
         ),
-        (ANALYSIS, i.fraction_resolution, i.fraction_random),
-        (HYGROMETER, i.activity_resolution, i.activity_random),
+        (ASH_ASSAY, fraction),
+        (MOISTURE_BALANCE, fraction),
+        (SALT_ASSAY, fraction),
+        (ACID_ASSAY, fraction),
+        (HYGROMETER, (i.activity_resolution, i.activity_random)),
     ] {
         bench.instruments.insert(
             id.into(),
@@ -718,7 +724,10 @@ impl Lab {
                     let (unit, instrument, value) = match test {
                         Test::Jelly => (Unit::Kilogram, JELLY_TESTER, value * 1e-3),
                         Test::WaterActivity => (Unit::Fraction, HYGROMETER, value),
-                        _ => (Unit::Fraction, ANALYSIS, value),
+                        Test::Ash => (Unit::Fraction, ASH_ASSAY, value),
+                        Test::Moisture => (Unit::Fraction, MOISTURE_BALANCE, value),
+                        Test::Salt => (Unit::Fraction, SALT_ASSAY, value),
+                        _ => (Unit::Fraction, ACID_ASSAY, value),
                     };
                     reading(b, value, unit, id, instrument, r, rng)?;
                 }
