@@ -103,3 +103,4 @@
   3. 規格外：「規格に合わないので、売れません。」（汎用の新しい鍵。医薬の既存の文は変えない）
   4. 廃棄の口：accumulator-gas「充電で出た気体」、lead-dross「鉛のかす」、litharge-dross「酸化鉛のかす」、photo-drying「紙を乾かした湯気」、photo-nitrous-fumes「硝酸の赤褐色のガス」、silver-dross「銀のかす」、feed-ash「原料の灰」、chlorosilane-forerun「蒸留の初留」、chlorosilane-pot「蒸留の釜残」、chlorination-residue「塩素化の残り」、chlorosilane-vent「塩化ケイ素の排ガス」、acid-water「酸を含む廃水」。
   5. ケイ素の立地比較の帯：案のとおり「△ 価格と費用は、20 世紀初めの史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ 金属ケイ素 1 t あたり」。
+- **ADV1S の 3 回目の答え（2026-12-07）**：ケイ素の電気炉は食塩を使わないので、立地比較の前提から食塩の調査を外す（石炭と、水車なら川だけ）。文「金属ケイ素の費用は、石炭（水車なら川）を調べるまで見積もれません。」
