@@ -240,6 +240,17 @@ fn base_era_values_follow_their_method() {
                     "{id}: {expected}"
                 );
             }
+            "cost_formula" => {
+                // ECON4: the estimate of this row's formula (econ4_costs recomputes it).
+                let formula = ledger["costs"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .find(|c| c["id"].as_str() == Some(id))
+                    .unwrap_or_else(|| panic!("{id}: no cost formula"));
+                assert_eq!(target, Some(float(formula, "estimate")), "{id}");
+                assert!(float(row, "before_econ4") > 0.0, "{id}");
+            }
             // The cement copper has no series of its own: see the end of the test.
             "tooke" if id == "copper_cement" => {}
             "tooke" | "tooke_ratio" | "tooke_upper" => {

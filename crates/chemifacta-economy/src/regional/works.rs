@@ -6503,7 +6503,12 @@ impl RegionalIndustry {
             y.lot.validate(e).map_err(error)?;
         }
         for r in self.works_released.values() {
-            ensure(r.works == 0 || r.works > WORKS_ID_BASE, "released lot")?;
+            // A mine's blasting releases under the mine's number (ACID2e), which
+            // is under the works' numbers.
+            ensure(
+                r.works == 0 || r.works > super::mine::MINE_ID_BASE,
+                "released lot",
+            )?;
             r.lot.validate(e).map_err(error)?;
         }
         self.validate_glass_grades()?;

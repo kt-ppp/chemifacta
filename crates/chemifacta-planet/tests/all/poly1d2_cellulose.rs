@@ -702,6 +702,28 @@ fn determinism_and_location_comparison_conifer_broadleaf_and_water() {
         .iter()
         .find_map(|s| s.estimate.as_ref())
         .unwrap();
+    // ECON4: the rayon's market price is the study's cheapest cost of region 1
+    // without freight (data/economy/price-eras.toml [[costs]] `rayon`).
+    let freight: f64 = r1_sul_best
+        .costs
+        .iter()
+        .filter(|(k, _)| k.starts_with("transport:"))
+        .map(|(_, v)| v)
+        .sum();
+    let made = (r1_sul_best.total_cost_per_t - freight) / 1000.0;
+    let ledger: toml::Value =
+        toml::from_str(include_str!("../../../../data/economy/price-eras.toml")).unwrap();
+    let rayon = ledger["costs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["id"].as_str() == Some("rayon"))
+        .unwrap();
+    let estimate = rayon["estimate"].as_float().unwrap();
+    assert!(
+        (made - estimate).abs() < 0.01 * estimate,
+        "rayon: {made:.2} against the ledger's {estimate}"
+    );
     assert!(!r1_sul_best.wood_broadleaf, "Region 1 is conifer");
     assert!(
         r1_sul_best.total_cost_per_t < r1_sod_best.total_cost_per_t,

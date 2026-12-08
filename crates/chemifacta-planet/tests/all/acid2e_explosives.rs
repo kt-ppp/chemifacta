@@ -2,10 +2,14 @@
 //! shipping, mine blasting productivity, and planet conservation audit.
 
 use crate::elec2d_works::{audits, step, wet_site, works_of};
+use crate::hp1f_coal_ammonia::{coal_supplies, step as coal_step};
 use crate::pet1d_refinery::{refinery_input, refinery_world};
 use chemifacta_economy::regional::{
     ShipmentSource,
-    works::{self, CrudeSource, ExplosiveKind, ExplosivesSettings, MagazineInput, MagazineSize},
+    works::{
+        self, CrudeSource, ExplosiveChoice, ExplosiveKind, ExplosivesSettings, MagazineInput,
+        MagazineSize,
+    },
 };
 use chemifacta_planet::*;
 use chemifacta_world::Position;
@@ -142,4 +146,58 @@ fn planet_powder_magazine_refinery_safeguards_and_audit() {
         );
     }
     audits(&world);
+}
+
+/// A mine's blasting leaves its releases under the mine's own number, below the
+/// works' numbers: such a world must still load (it did not before ECON4).
+#[test]
+fn a_world_whose_mine_has_blasted_loads_again() {
+    let (mut world, chains) = coal_supplies();
+    let region = 3;
+    let magazine = far_road_land(&world, region);
+    world
+        .build_magazine(
+            region,
+            magazine,
+            MagazineInput {
+                size: MagazineSize::Standard,
+                masonry: true,
+                lightning_conductor: true,
+                earth_mound: true,
+                separate_storage: false,
+            },
+        )
+        .unwrap();
+    let mine = *world
+        .region(region)
+        .unwrap()
+        .industry()
+        .mines()
+        .keys()
+        .next()
+        .unwrap();
+    world
+        .set_mine_explosive(region, mine, ExplosiveChoice::BlackPowder)
+        .unwrap();
+    world
+        .set_explosive_order(region, ExplosiveKind::BlackPowder, 20.0)
+        .unwrap();
+    for _ in 0..5 {
+        coal_step(&mut world, &chains);
+    }
+    assert!(
+        world
+            .region(region)
+            .unwrap()
+            .industry()
+            .works_released()
+            .keys()
+            .any(|k| k.ends_with(":mine-blasting")),
+        "the mine blasted"
+    );
+    let save = world.save_json().unwrap();
+    let mut loaded = World::load_json(&save).unwrap();
+    coal_step(&mut world, &chains);
+    coal_step(&mut loaded, &chains);
+    assert_eq!(world.save_json().unwrap(), loaded.save_json().unwrap());
 }

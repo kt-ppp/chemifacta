@@ -5,6 +5,10 @@
 //! save when the first works is built there; a region that already had works
 //! without a table (an older save) keeps the earlier prices, which are kept
 //! here, so its days replay byte for byte.
+//!
+//! ECON4 (docs/process/ECON4.md) moved the later wares to their cost at the
+//! base era's prices. A table carries its version: one copied before ECON4 (and
+//! the earlier prices) keeps the values of before, also for a code it lacks.
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
@@ -15,6 +19,23 @@ use super::ferm::FermWorksSettings;
 use super::resin_own::{GLYCERIN_REAGENT, SULFUR_REAGENT};
 use super::rubber::RubberWorksSettings;
 use super::*;
+
+/// The version of the table the data's prices make now (ECON4).
+const VERSION: u8 = 1;
+
+/// What the merchants asked before ECON4 for the chemicals it moved.
+const BEFORE_ECON4: [(&str, f64); 6] = [
+    ("acetic_anhydride", 8.0),
+    ("alumina", 8.82),
+    ("aluminium_fluoride", 4.43),
+    ("aniline", 6.0),
+    ("cryolite", 2.95),
+    ("hydrochloric_acid", 0.8),
+];
+
+fn is_zero(version: &u8) -> bool {
+    *version == 0
+}
 
 /// The merchants' prices a region's works use, silver a kg.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -28,6 +49,9 @@ pub struct WorksInputPrices {
     pub cellulose_cuso4: f64,
     /// FERM2 and ADV1e merchants by code (`ferm2_merchant` of the data).
     pub ferm2: BTreeMap<String, f64>,
+    /// 0 for a table copied before ECON4 (absent from its save), 1 now.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub version: u8,
 }
 
 impl WorksInputPrices {
@@ -43,6 +67,7 @@ impl WorksInputPrices {
             cellulose_glycerin: cellulose.price(GLYCERIN_REAGENT),
             cellulose_cuso4: cellulose.price(CUSO4_REAGENT),
             ferm2: FermWorksSettings::bundled()?.ferm2_merchant.clone(),
+            version: VERSION,
         })
     }
 
@@ -51,6 +76,10 @@ impl WorksInputPrices {
     /// what a region with works but no table was running on.
     pub fn earlier() -> Result<Self> {
         let mut prices = Self::current()?;
+        prices.version = 0;
+        for (code, price) in BEFORE_ECON4 {
+            prices.ferm2.insert(code.to_owned(), price);
+        }
         prices.black_powder = 14.4;
         prices.dynamite = 34.8;
         prices.rubber_sulfur = 6.3;
@@ -90,16 +119,29 @@ impl WorksInputPrices {
                 .sulfuric_acid_silver_per_kg);
         }
         // A region that captured its table before a merchant's code existed (ELEC4-3's alumina,
-        // cryolite, aluminium fluoride and carbon anode) reads the data's price for it: only works
-        // built after the code was added use it.
-        match self.ferm2.get(code) {
-            Some(price) => Ok(*price),
+        // cryolite, aluminium fluoride and carbon anode) reads the price of the code when it was
+        // added: the value before ECON4 if the table is older than ECON4, else the data's.
+        let before = || {
+            BEFORE_ECON4
+                .iter()
+                .find(|(c, _)| self.version == 0 && *c == code)
+                .map(|(_, price)| *price)
+        };
+        match self.ferm2.get(code).copied().or_else(before) {
+            Some(price) => Ok(price),
             None => FermWorksSettings::bundled()?
                 .ferm2_merchant
                 .get(code)
                 .copied()
                 .ok_or_else(|| error(format!("no price for the merchant's {code}"))),
         }
+    }
+
+    /// What a kg of a solution holding `content` of the chemical costs against
+    /// the chemical's price. ECON4's prices are of the chemical itself; before,
+    /// the price was asked for the kg as delivered.
+    pub fn content_share(&self, content: f64) -> f64 {
+        if self.version == 0 { 1.0 } else { content }
     }
 
     /// The cellulose works' reagent price: the three that moved come from the
