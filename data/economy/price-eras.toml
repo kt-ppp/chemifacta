@@ -2109,3 +2109,99 @@ applied = false
 reason = 'no checked datum yet'
 pending = 'meat price 1782-94'
 note = 'FERM3 [provisional]: a game setting.'
+
+# ECON4a (docs/process/ECON4.md): the cost of the later wares at the base era's prices, as formulas that
+# crates/chemifacta-economy/tests/all/econ4_costs.rs recomputes. An input's price is the `estimate` of its own
+# formula if it has one, else the base-era value of its row in [[prices]]. `works` is the wages (100 coins a
+# person-day), the upkeep and the capital (construction / 3650 days) a day of the works at its default size over
+# the product it makes a day. Freight is not counted. ECON4d moves the inputs with the basic chemicals' price.
+# `basis`: works_model (consumption measured from the core works model), stoichiometry (no works model: the
+# materials alone, a lower bound), joint_product (two products share one cost), market_ratio (the ratio of the
+# values of 1900 on the base era's price of the other ware: no recipe), site_study (the planet's site comparison).
+
+[[costs]]
+id = 'merchant_alumina'
+basis = 'works_model'
+estimate = 9.81
+inputs = [{ row = 'caustic', kg = 0.07567 }, { row = 'coal', kg = 0.6507 }]
+works = { silver_per_day = 663.01, product_kg_per_day = 416.63 }
+note = 'Bayer works on the reference ore (ELEC4-4); coal at 25.8 MJ/kg. The bauxite is the player’s own mine and has no price: not counted [簡略化].'
+
+[[costs]]
+id = 'merchant_cryolite'
+basis = 'works_model'
+estimate = 113.07
+inputs = [
+    { row = 'h2so4_market', kg = 1.69154 },
+    { row = 'na2co3', kg = 0.74894 },
+    { row = 'merchant_alumina', kg = 0.2528 },
+    { row = 'merchant_fluorspar', kg = 1.24837 },
+    { row = 'coal', kg = 0.27895 },
+]
+works = { silver_per_day = 206.58, product_kg_per_day = 40.052 }
+note = 'The fluoride works (ELEC4-5): synthetic cryolite. The planet has no cryolite deposit, so the natural import price (2.95) is given up (ECON4 Q3).'
+
+[[costs]]
+id = 'merchant_aluminium_fluoride'
+basis = 'works_model'
+estimate = 78.49
+inputs = [
+    { row = 'h2so4_market', kg = 2.12171 },
+    { row = 'merchant_alumina', kg = 0.63418 },
+    { row = 'merchant_fluorspar', kg = 1.56584 },
+    { row = 'coal', kg = 0.41054 },
+]
+works = { silver_per_day = 206.58, product_kg_per_day = 31.932 }
+note = 'The fluoride works (ELEC4-5).'
+
+[[costs]]
+id = 'ferm_hcl'
+basis = 'joint_product'
+estimate = 33.06
+inputs = [{ row = 'h2so4_market', kg = 1.345 }, { row = 'nacl', kg = 1.60293 }]
+joint = { product_dollars = 1020574.0, product_lb = 116848001.0, product_content = 0.40, other_dollars = 512835.0, other_short_tons = 52789.0, other_kg_per_kg = 1.94793 }
+note = 'Leblanc salt-cake step: 2 NaCl + H2SO4 -> Na2SO4 + 2 HCl. The cost of the two materials is shared by the value of the products: share of the acid = its value / (its value + the salt cake’s). US census 1900 vol. X p.537 (muriatic acid 116,848,001 lb, $1,020,574), p.538 (commercial acid about 40 % HCl); vol. IX p.959 (salt cake bought by the glass works, 52,789 short tons, $512,835). Share 0.698. Fuel, labour and plant not counted [簡略化]. Per kg of HCl (100 %).'
+
+[[costs]]
+id = 'ferm_aniline'
+basis = 'stoichiometry'
+estimate = 49.23
+inputs = [{ row = 'nitric', kg = 0.67661 }, { row = 'pig_iron', kg = 1.34922 }]
+note = 'Nitrobenzene reduced by iron: the nitric acid and the iron only (benzene has no price). A lower bound; the nitric acid’s price is itself [暫定].'
+
+[[costs]]
+id = 'ferm_anhydride'
+basis = 'stoichiometry'
+estimate = 46.8
+inputs = [{ row = 'acetic', kg = 1.17646 }]
+note = 'Two acetic acid less one water. A lower bound (the dehydrating agent and the works not counted).'
+
+[[costs]]
+id = 'black_powder'
+basis = 'market_ratio'
+estimate = 14.84
+ratio = { row = 'lead', dollars = 3880910.0, lb = 97744237.0, other_dollars = 3801242.0, other_lb = 90473286.0 }
+note = 'US census 1900: blasting powder 97,744,237 lb, $3,880,910 (vol. X, ACID2e 2.2); soft lead 90,473,286 lb, $3,801,242 (vol. X p.132). The ratio on the base era’s lead, as ECON3’s tier 2. No composition or method of an explosive is used (ACID2e).'
+
+[[costs]]
+id = 'dynamite'
+basis = 'market_ratio'
+estimate = 35.9
+ratio = { row = 'lead', dollars = 8247223.0, lb = 85846456.0, other_dollars = 3801242.0, other_lb = 90473286.0 }
+note = 'As black powder; US census 1900 dynamite 85,846,456 lb, $8,247,223.'
+
+[[costs]]
+id = 'acetanilide'
+basis = 'stoichiometry'
+estimate = 54.69
+inputs = [{ row = 'acetic', kg = 0.48871 }, { row = 'ferm_aniline', kg = 0.689 }]
+works = { silver_per_day = 249.32, product_kg_per_day = 187.14 }
+note = 'The market’s P0 (ECON4 P-1): acetic acid (10 % over, as the works charges) and aniline by the equation, and the pharmaceutical works’ day over what its model makes. The model’s own yield is far lower (docs/process/ECON4.md): not used.'
+
+[[costs]]
+id = 'rayon'
+basis = 'site_study'
+estimate = 154.09
+inputs = [{ row = 'h2so4_market', kg = 2.77047 }, { row = 'caustic', kg = 0.53213 }]
+other_silver_per_kg = 12.12
+note = 'The market’s P0 (ECON4 P-1): the viscose-sulfite site study of region 1, the cheapest site, without freight; other = wood, coal, auxiliaries, sulfur, charcoal, limestone, water, wages, upkeep and capital.'
