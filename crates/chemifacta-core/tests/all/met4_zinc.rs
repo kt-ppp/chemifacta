@@ -11,9 +11,7 @@ use chemifacta_core::{
         lot::{Component, Lot, species_molar_mass_formula},
         silver::{balance_residual, lots_elements},
         thermo::Species,
-        zinc::{
-            self, ZincAmounts, ZincRetortSettings, ZincRoastSettings, ZincThermo, ZincValues,
-        },
+        zinc::{self, ZincAmounts, ZincRetortSettings, ZincRoastSettings, ZincThermo, ZincValues},
     },
 };
 
@@ -69,7 +67,11 @@ fn retort_settings(charge_k: f64, condenser_k: f64) -> ZincRetortSettings {
 fn roasted(sample: &str, kg: f64) -> (Lot, Lot) {
     let (e, t, v) = setup();
     let ore = zinc::ore_lot(sample, kg, &v, &e).unwrap();
-    let kelvin = if sample == "calamine" { 1150.0 } else { 1173.15 };
+    let kelvin = if sample == "calamine" {
+        1150.0
+    } else {
+        1173.15
+    };
     let r = zinc::roast(&ore, &roast_settings(kelvin, 1.3), &v, &t, &e).unwrap();
     let product = r.product_lot("test");
     (ore, product)
@@ -80,7 +82,12 @@ fn printed_rows_give_the_melting_boiling_and_vapour_pressure_of_zinc() {
     let (_, t, _) = setup();
     assert!((t.zinc_melting_k() - 692.7).abs() < 1e-9);
     assert!((t.zinc_boiling_k() - 1180.2).abs() < 1e-9);
-    for (k, bar) in [(700.0, 0.00026), (800.0, 0.0034), (900.0, 0.0245), (1000.0, 0.118)] {
+    for (k, bar) in [
+        (700.0, 0.00026),
+        (800.0, 0.0034),
+        (900.0, 0.0245),
+        (1000.0, 0.118),
+    ] {
         let p = t.vapour_pressure_bar(k).unwrap();
         assert!((p / bar - 1.0).abs() < 0.06, "{k} K: {p} bar");
     }
@@ -97,7 +104,11 @@ fn the_retort_gas_reaches_one_bar_near_the_boiling_point() {
     let (_, t, _) = setup();
     let cold = t.retort_gas(1100.0).unwrap();
     let hot = t.retort_gas(1200.0).unwrap();
-    assert!((cold.total_bar() - 0.279).abs() < 0.02, "{}", cold.total_bar());
+    assert!(
+        (cold.total_bar() - 0.279).abs() < 0.02,
+        "{}",
+        cold.total_bar()
+    );
     assert!((hot.total_bar() - 1.43).abs() < 0.1, "{}", hot.total_bar());
     // Carbon dioxide is a small part of the gas over hot carbon, and the oxygen balances.
     for g in [cold, hot] {
@@ -113,7 +124,11 @@ fn the_roast_closes_and_leaves_the_printed_sulfur() {
     let r = zinc::roast(&ore, &roast_settings(1173.15, 1.3), &v, &t, &e).unwrap();
     let product = r.product_lot("test");
     assert_closed(&[&ore], &[&product], &r.atmosphere_exchange_mol);
-    assert!((r.sulfur_fraction - 0.01).abs() < 1e-6, "{}", r.sulfur_fraction);
+    assert!(
+        (r.sulfur_fraction - 0.01).abs() < 1e-6,
+        "{}",
+        r.sulfur_fraction
+    );
     assert!(r.product.fes2 == 0.0 && r.product.fe2o3 > 0.0);
     assert!(r.zinc_to_oxide > 0.95 && r.zinc_to_oxide < 1.0);
     assert!(r.heat_j.unwrap() < 0.0, "the roast gives heat");
@@ -134,7 +149,11 @@ fn too_little_air_leaves_sulfide_in_the_roasted_ore() {
     assert!(r.zinc_to_oxide < 0.6);
     assert!(r.sulfur_fraction > 0.08);
     assert!(r.o2_out_mol.abs() < 1e-9);
-    assert_closed(&[&ore], &[&r.product_lot("test")], &r.atmosphere_exchange_mol);
+    assert_closed(
+        &[&ore],
+        &[&r.product_lot("test")],
+        &r.atmosphere_exchange_mol,
+    );
 }
 
 #[test]
@@ -147,7 +166,11 @@ fn calamine_calcines_only_where_its_gas_passes_the_atmosphere() {
     let hot = zinc::roast(&ore, &roast_settings(hot_k, 0.0), &v, &t, &e).unwrap();
     assert!(hot.product.znco3 == 0.0 && hot.co2_out_mol > 0.0);
     assert!(hot.heat_j.unwrap() > 0.0, "calcination takes heat");
-    assert_closed(&[&ore], &[&hot.product_lot("test")], &hot.atmosphere_exchange_mol);
+    assert_closed(
+        &[&ore],
+        &[&hot.product_lot("test")],
+        &hot.atmosphere_exchange_mol,
+    );
     let cold = zinc::roast(&ore, &roast_settings(cold_k, 0.0), &v, &t, &e).unwrap();
     if t.smithsonite_co2_bar(cold_k).unwrap() < 1.0 {
         assert!(cold.co2_out_mol == 0.0 && cold.product.znco3 > 0.0);
@@ -176,7 +199,15 @@ fn the_retort_distils_zinc_and_closes() {
     let (e, t, v) = setup();
     let (_, charge) = roasted("blende", 130.0);
     let fuel = carbon(35.0, &e);
-    let r = zinc::retort(&charge, &fuel, &retort_settings(1373.15, 773.15), &v, &t, &e).unwrap();
+    let r = zinc::retort(
+        &charge,
+        &fuel,
+        &retort_settings(1373.15, 773.15),
+        &v,
+        &t,
+        &e,
+    )
+    .unwrap();
     assert!(r.distils && !r.carbon_short);
     assert_closed(
         &[&charge, &fuel],
@@ -225,9 +256,8 @@ fn the_condenser_temperature_decides_where_the_zinc_ends() {
     let (e, t, v) = setup();
     let (_, charge) = roasted("blende", 130.0);
     let fuel = carbon(35.0, &e);
-    let run = |k: f64| {
-        zinc::retort(&charge, &fuel, &retort_settings(1373.15, k), &v, &t, &e).unwrap()
-    };
+    let run =
+        |k: f64| zinc::retort(&charge, &fuel, &retort_settings(1373.15, k), &v, &t, &e).unwrap();
     let good = run(773.15);
     let cold = run(650.0);
     let hot = run(1050.0);
@@ -286,7 +316,15 @@ fn coal_gives_its_fixed_carbon_and_its_volatile_matter_leaves() {
     let fixed = analysis.fixed_carbon * 70.0 / m("C", &e);
     assert!((parts.carbon_mol - fixed).abs() < 1e-9 * fixed);
     let (_, charge) = roasted("blende", 130.0);
-    let r = zinc::retort(&charge, &coal, &retort_settings(1373.15, 773.15), &v, &t, &e).unwrap();
+    let r = zinc::retort(
+        &charge,
+        &coal,
+        &retort_settings(1373.15, 773.15),
+        &v,
+        &t,
+        &e,
+    )
+    .unwrap();
     assert!(r.atmosphere_exchange_mol["H"] < 0.0);
     assert_closed(
         &[&charge, &coal],

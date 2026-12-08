@@ -845,10 +845,7 @@ pub fn retort(
     let (liquid, dust) = if settings.condenser_k < thermo.zinc_melting_k() {
         (0.0, condensed)
     } else {
-        (
-            condensed * (1.0 - v.blue_powder),
-            condensed * v.blue_powder,
-        )
+        (condensed * (1.0 - v.blue_powder), condensed * v.blue_powder)
     };
     let spelter = ZincAmounts {
         zn: liquid,
@@ -894,7 +891,14 @@ pub fn retort(
             + (co_made + 3.0 * iron_oxide) * l.base_enthalpy_of(Species::CarbonMonoxide, t)?
             + co2_made * l.base_enthalpy_of(Species::CarbonDioxide, t)?
             + carbon * l.base_enthalpy_of(Species::Carbon, t)?
-            + solids_heat(&ZincAmounts { zns: 0.0, ..residue }, t, thermo)?;
+            + solids_heat(
+                &ZincAmounts {
+                    zns: 0.0,
+                    ..residue
+                },
+                t,
+                thermo,
+            )?;
         let before = solids_heat(&ZincAmounts { zns: 0.0, ..a }, REFERENCE_K, thermo)?
             + carbon_in * l.base_enthalpy_of(Species::Carbon, REFERENCE_K)?;
         Ok(out - before)

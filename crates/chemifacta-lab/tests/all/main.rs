@@ -34,6 +34,7 @@ mod met2b2_copper_sulfide;
 mod met2b_copper_fire;
 mod met3a_lead;
 mod met3b_silver;
+mod met4_zinc;
 mod metallurgy;
 mod nuc1b1_nuclear;
 mod nuc1d_ore;

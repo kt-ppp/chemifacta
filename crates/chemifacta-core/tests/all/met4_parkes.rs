@@ -146,11 +146,7 @@ fn the_retort_bullion_cupels_with_its_zinc_burning_first() {
         &e,
     )
     .unwrap();
-    let (alloy, litharge, hearth) = (
-        c.alloy_lot("t"),
-        c.litharge_lot("t"),
-        c.hearth_lot("t"),
-    );
+    let (alloy, litharge, hearth) = (c.alloy_lot("t"), c.litharge_lot("t"), c.hearth_lot("t"));
     assert_closed(
         &[&rich],
         &[&alloy, &litharge, &hearth],

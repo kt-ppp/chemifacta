@@ -480,6 +480,57 @@ pub enum Operation {
         skimmings: String,
         settings: chemifacta_core::metallurgy::silver::PattinsonSettings,
     },
+    /// MET4: roast zinc blende in air, or calcine calamine; the roasted ore goes to `product`.
+    RoastZincOre {
+        charge: String,
+        product: String,
+        settings: chemifacta_core::metallurgy::zinc::ZincRoastSettings,
+    },
+    /// MET4: heat roasted zinc ore (or blue powder) with a reducing fuel in the retort; the
+    /// zinc distils into the condenser. A product that is empty is not made.
+    DistilZinc {
+        charge: String,
+        fuel: String,
+        spelter: String,
+        blue_powder: String,
+        residue: String,
+        settings: chemifacta_core::metallurgy::zinc::ZincRetortSettings,
+    },
+    /// MET4: dissolve a sample, precipitate its zinc, ignite it and weigh the ZnO on a
+    /// balance. The sample is used up.
+    AssayZinc {
+        sample: String,
+        instrument: String,
+    },
+    /// MET4: the zinc mass fraction of an assayed sample from the player's weighings only
+    /// (the zinc oxide and the sample).
+    CalculateZincFraction {
+        balance: String,
+        zno_kg: f64,
+        sample_kg: f64,
+    },
+    /// MET4: stir a lot of zinc metal into a molten lead bullion and skim the crust (the
+    /// Parkes process). The zinc is weighed out first (`SampleLot`).
+    ParkesDesilver {
+        bullion: String,
+        zinc: String,
+        crust: String,
+        lead: String,
+    },
+    /// MET4: distil the zinc out of a Parkes crust.
+    DistilZincCrust {
+        crust: String,
+        zinc: String,
+        blue_powder: String,
+        bullion: String,
+        dross: String,
+    },
+    /// MET4: burn the zinc out of desilvered lead and skim it off.
+    DezincLead {
+        lead: String,
+        refined: String,
+        skimmings: String,
+    },
     /// MET1c: weigh a whole lot on a balance (a product after a furnace or
     /// retort run). Only the reading is produced; the lot is unchanged.
     WeighLot {
@@ -3088,6 +3139,14 @@ pub enum Warning {
     IndicatorOutsideColorModel,
     /// ELEC4e: hydrogen fluoride is being made or handled; the player is warned.
     HydrofluoricAcidHazard,
+    /// MET4: zinc vapour or fume escapes (metal fume fever).
+    ZincVapourHazard,
+    /// MET4: the gas of a retort holds carbon monoxide.
+    CarbonMonoxideHazard,
+    /// MET4: molten or oxidising lead gives fume and dust.
+    LeadFumeHazard,
+    /// MET4: a roast gives off sulfur dioxide.
+    SulfurDioxideHazard,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -3259,6 +3318,11 @@ pub enum PlayerNotice {
     ColorModelUnavailable,
     /// ELEC4e: a safety warning for work with hydrogen fluoride.
     HydrofluoricAcidHazard,
+    /// MET4 safety warnings.
+    ZincVapourHazard,
+    CarbonMonoxideHazard,
+    LeadFumeHazard,
+    SulfurDioxideHazard,
 }
 
 impl StepResult {
@@ -3300,6 +3364,10 @@ impl StepResult {
                 Warning::UncalibratedInstrument => PlayerNotice::UncalibratedInstrument,
                 Warning::IndicatorOutsideColorModel => PlayerNotice::ColorModelUnavailable,
                 Warning::HydrofluoricAcidHazard => PlayerNotice::HydrofluoricAcidHazard,
+                Warning::ZincVapourHazard => PlayerNotice::ZincVapourHazard,
+                Warning::CarbonMonoxideHazard => PlayerNotice::CarbonMonoxideHazard,
+                Warning::LeadFumeHazard => PlayerNotice::LeadFumeHazard,
+                Warning::SulfurDioxideHazard => PlayerNotice::SulfurDioxideHazard,
                 _ => PlayerNotice::ApproximateModel,
             };
             if !notices.contains(&notice) {

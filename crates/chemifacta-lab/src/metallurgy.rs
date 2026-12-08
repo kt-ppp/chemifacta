@@ -77,6 +77,8 @@ pub const ANALYSIS: &str = "met-iron-analysis";
 /// player's weighings (MET3S.1).
 pub const LEAD_ANALYSIS: &str = "met-lead-analysis";
 pub const SILVER_ANALYSIS: &str = "met-silver-analysis";
+/// MET4: the "instrument" of a worked-out zinc fraction.
+pub const ZINC_ANALYSIS: &str = "met-zinc-analysis";
 
 /// Initial stocks of the standard bench [provisional scenario settings].
 pub const ORE_STOCK_KG: f64 = 0.05;
@@ -184,6 +186,42 @@ pub enum MetallurgyEvaluation {
         duration_s: f64,
         atmosphere_exchange_mol: BTreeMap<String, f64>,
     },
+    /// MET4: zinc blende roasted or calamine calcined.
+    ZincRoast {
+        result: Box<chemifacta_core::metallurgy::zinc::ZincRoastResult>,
+        duration_s: f64,
+        atmosphere_exchange_mol: BTreeMap<String, f64>,
+    },
+    /// MET4: one distillation of zinc in the retort.
+    ZincRetort {
+        result: Box<chemifacta_core::metallurgy::zinc::ZincRetortResult>,
+        duration_s: f64,
+        atmosphere_exchange_mol: BTreeMap<String, f64>,
+    },
+    /// MET4: the ZnO of a sample weighed; the sample's elements left the bench.
+    ZincAssay {
+        assay: chemifacta_core::metallurgy::zinc::ZincAssay,
+        duration_s: f64,
+        atmosphere_exchange_mol: BTreeMap<String, f64>,
+    },
+    /// MET4: a bullion treated with zinc in the Parkes pot.
+    ParkesKettle {
+        result: Box<chemifacta_core::metallurgy::parkes::DesilverResult>,
+        duration_s: f64,
+        atmosphere_exchange_mol: BTreeMap<String, f64>,
+    },
+    /// MET4: the zinc of a Parkes crust distilled off.
+    ZincCrustRetort {
+        result: Box<chemifacta_core::metallurgy::parkes::CrustRetortResult>,
+        duration_s: f64,
+        atmosphere_exchange_mol: BTreeMap<String, f64>,
+    },
+    /// MET4: the zinc burnt out of desilvered lead.
+    Dezincing {
+        result: Box<chemifacta_core::metallurgy::parkes::DezincResult>,
+        duration_s: f64,
+        atmosphere_exchange_mol: BTreeMap<String, f64>,
+    },
     /// MET2b-2: a copper sulfide charge roasted.
     CopperRoast {
         result: Box<chemifacta_core::metallurgy::copper_sulfide::RoastResult>,
@@ -238,6 +276,30 @@ impl MetallurgyEvaluation {
                 atmosphere_exchange_mol,
                 ..
             }
+            | Self::ZincRoast {
+                atmosphere_exchange_mol,
+                ..
+            }
+            | Self::ZincRetort {
+                atmosphere_exchange_mol,
+                ..
+            }
+            | Self::ZincAssay {
+                atmosphere_exchange_mol,
+                ..
+            }
+            | Self::ParkesKettle {
+                atmosphere_exchange_mol,
+                ..
+            }
+            | Self::ZincCrustRetort {
+                atmosphere_exchange_mol,
+                ..
+            }
+            | Self::Dezincing {
+                atmosphere_exchange_mol,
+                ..
+            }
             | Self::CopperRoast {
                 atmosphere_exchange_mol,
                 ..
@@ -277,6 +339,12 @@ impl MetallurgyEvaluation {
             | Self::Cupellation { duration_s, .. }
             | Self::LithargeReduction { duration_s, .. }
             | Self::Pattinson { duration_s, .. }
+            | Self::ZincRoast { duration_s, .. }
+            | Self::ZincRetort { duration_s, .. }
+            | Self::ZincAssay { duration_s, .. }
+            | Self::ParkesKettle { duration_s, .. }
+            | Self::ZincCrustRetort { duration_s, .. }
+            | Self::Dezincing { duration_s, .. }
             | Self::CopperRoast { duration_s, .. }
             | Self::CopperMatte { duration_s, .. }
             | Self::CopperConverter { duration_s, .. }
@@ -393,7 +461,8 @@ pub fn operation_seconds(op: &Operation) -> Option<f64> {
         Operation::IgnitePrecipitate { seconds, .. } => seconds.max(0.0) + COOLING_S,
         Operation::CalculateIronFraction { .. }
         | Operation::CalculateLeadFraction { .. }
-        | Operation::CalculateSilverFraction { .. } => 0.0,
+        | Operation::CalculateSilverFraction { .. }
+        | Operation::CalculateZincFraction { .. } => 0.0,
         Operation::WeighLot { .. } => 0.0,
         Operation::FireLeadFurnace { .. } | Operation::AssayLead { .. } => {
             return crate::lead::operation_seconds(op);
@@ -402,6 +471,14 @@ pub fn operation_seconds(op: &Operation) -> Option<f64> {
         | Operation::ReduceLitharge { .. }
         | Operation::PattinsonStep { .. } => {
             return crate::silver::operation_seconds(op);
+        }
+        Operation::RoastZincOre { .. }
+        | Operation::DistilZinc { .. }
+        | Operation::AssayZinc { .. }
+        | Operation::ParkesDesilver { .. }
+        | Operation::DistilZincCrust { .. }
+        | Operation::DezincLead { .. } => {
+            return crate::zinc::operation_seconds(op);
         }
         Operation::FireCopperRoast { .. }
         | Operation::FireCopperMatteFurnace { .. }

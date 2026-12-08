@@ -287,8 +287,7 @@ pub fn desilver(
         ));
     }
     let crust_zn_kg = (zn_kg - k.zinc_saturation * pb_kg).max(0.0);
-    let taken =
-        ((per_lead - k.zinc_saturation) / (needed - k.zinc_saturation)).clamp(0.0, 1.0);
+    let taken = ((per_lead - k.zinc_saturation) / (needed - k.zinc_saturation)).clamp(0.0, 1.0);
     let ag_total = b.ag + z.ag;
     let residual = k.residual_silver * pb_kg / m.ag;
     let ag_crust = if crust_zn_kg > 0.0 {
@@ -353,7 +352,8 @@ impl CrustRetortResult {
         self.zinc.lot(super::zinc::SPELTER_RECORD, origin)
     }
     pub fn blue_powder_lot(&self, origin: &str) -> Lot {
-        self.blue_powder.lot(super::zinc::BLUE_POWDER_RECORD, origin)
+        self.blue_powder
+            .lot(super::zinc::BLUE_POWDER_RECORD, origin)
     }
     pub fn bullion_lot(&self, origin: &str) -> Lot {
         self.bullion.lot(RETORT_BULLION_RECORD, origin)
