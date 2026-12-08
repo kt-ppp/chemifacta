@@ -131,9 +131,11 @@ mod copper_smelter;
 mod lead_blast;
 mod lead_reverberatory;
 mod nuc1;
+mod silver_parkes;
 mod silver_refinery;
 mod superphosphate;
 mod wet_copper;
+mod zinc_smelter;
 pub use copper_refinery::{
     ElectrolyticLimit, ElectrolyticRecord, ElectrolyticReference, ElectrolyticRefinerySettings,
     ElectrolyticState, FireRefineryRecord, FireRefinerySettings, electrolytic_reference,
@@ -151,6 +153,7 @@ pub use nuc1::{
     NucStaffing, NucStation, NucWorksState, ORE_MONAZITE, ORE_URANINITE, RadioactiveSite,
     nuc_accident_rolls, product_item,
 };
+pub use silver_parkes::{PARKES_ZINC_MAX, ParkesRecord, ParkesState};
 pub use silver_refinery::{
     SilverLimit, SilverReference, SilverRefineryRecord, SilverRefinerySettings,
     SilverRefineryState, silver_refinery_reference,
@@ -162,6 +165,7 @@ pub use superphosphate::{
 pub use wet_copper::{
     WetCopperRecord, WetCopperReference, WetCopperSettings, WetCopperState, wet_copper_reference,
 };
+pub use zinc_smelter::{ZincSmelterRecord, ZincSmelterSettings, ZincSmelterState};
 
 /// Works ids live apart from factory and mine ids (environmental releases
 /// are keyed by id).
@@ -190,6 +194,11 @@ pub const ORE_ATACAMITE: &str = "material.atacamite_ore_lump";
 /// MET3a-2: the galena ore as the mine lots it is, and the lead bullion the
 /// lead reverberatory works makes (the warehouse's item).
 pub const ORE_GALENA: &str = "material.galena_ore";
+/// MET4: the zinc blende lots of a mine, the smelted zinc and the blue powder kept for the
+/// next charge.
+pub const ORE_SPHALERITE: &str = "material.zinc_blende_ore";
+pub const ZINC: &str = "zinc";
+pub const ZINC_BLUE_POWDER: &str = "zinc_blue_powder";
 pub const LEAD_BULLION: &str = "lead_bullion";
 /// MET3b-2: the silver refinery's products (the warehouse's items): silver bullion (silver, and
 /// the gold of a slime), litharge, poor lead (the market's lead, with the silver left in it),
@@ -350,7 +359,7 @@ pub const ANIMAL_MEAT: &str = "animal_meat";
 pub const ANIMAL_GLUE: &str = "animal_glue";
 pub const EDIBLE_GELATIN: &str = "edible_gelatin";
 pub const PRESERVED_FOOD: &str = "preserved_food";
-pub const ITEMS: [&str; 116] = [
+pub const ITEMS: [&str; 118] = [
     WOOD,
     WOOD_BROADLEAF,
     WOOD_CONIFER,
@@ -467,6 +476,9 @@ pub const ITEMS: [&str; 116] = [
     ANIMAL_GLUE,
     EDIBLE_GELATIN,
     PRESERVED_FOOD,
+    // MET4.
+    ZINC,
+    ZINC_BLUE_POWDER,
 ];
 /// The wood item a lot of wood is kept as: by the forest sample it was cut
 /// from (the unsorted one when it does not say).
@@ -625,6 +637,9 @@ pub struct WorksSettings {
     /// MET3a-2.
     pub lead_reverberatory_works: KindSettings,
     pub lead_reverberatory: LeadReverberatorySettings,
+    /// MET4: the zinc smelter.
+    pub zinc_smelter_works: KindSettings,
+    pub zinc_smelter: ZincSmelterSettings,
     pub lead_blast_furnace_works: KindSettings,
     /// NUC1d-2.
     pub uranium_works: KindSettings,
@@ -728,6 +743,7 @@ impl WorksSettings {
         let positive = |x: f64| x.is_finite() && x > 0.0;
         self.wet_copper.validate()?;
         self.lead_reverberatory.validate()?;
+        self.zinc_smelter.validate()?;
         self.nuc1.validate()?;
         self.copper_smelter.validate()?;
         self.silver_refinery.validate()?;
@@ -802,6 +818,7 @@ impl WorksSettings {
             WorksKind::FireRefinery => &self.fire_refinery_works,
             WorksKind::ElectrolyticRefinery => &self.electrolytic_refinery_works,
             WorksKind::LeadReverberatoryWorks => &self.lead_reverberatory_works,
+            WorksKind::ZincSmelterWorks => &self.zinc_smelter_works,
             WorksKind::UraniumWorks => &self.uranium_works,
             WorksKind::MonaziteWorks => &self.monazite_works,
             WorksKind::RadiumRoom => &self.radium_room,
@@ -1060,9 +1077,11 @@ pub enum WorksKind {
     /// are a TODO of the screens).
     GlueWorks,
     PreservingWorks,
+    /// MET4: the zinc smelter (roasting and Belgian distillation furnaces).
+    ZincSmelterWorks,
 }
 impl WorksKind {
-    pub const ALL: [Self; 55] = [
+    pub const ALL: [Self; 56] = [
         Self::LoggingCamp,
         Self::CharcoalKiln,
         Self::CokeOvens,
@@ -1118,6 +1137,7 @@ impl WorksKind {
         Self::FluorideWorks,
         Self::GlueWorks,
         Self::PreservingWorks,
+        Self::ZincSmelterWorks,
     ];
     pub fn code(self) -> &'static str {
         match self {
@@ -1164,6 +1184,7 @@ impl WorksKind {
             Self::FireRefinery => "fire_refinery",
             Self::ElectrolyticRefinery => "electrolytic_refinery",
             Self::LeadReverberatoryWorks => "lead_reverberatory_works",
+            Self::ZincSmelterWorks => "zinc_smelter_works",
             Self::UraniumWorks => "uranium_works",
             Self::MonaziteWorks => "monazite_works",
             Self::RadiumRoom => "radium_room",
@@ -1347,6 +1368,10 @@ pub enum WorksReason {
     NoAnodeCopper,
     /// MET3b-2: no lead bullion (lead and silver only) for the silver refinery.
     NoRawLead,
+    /// MET4: a Parkes works with no zinc (neither its own nor the merchants'); a bullion
+    /// whose silver is outside the printed table.
+    NoZinc,
+    ParkesSilverRange,
     /// NUC1d-2: the radium room has no radioactive residue to work.
     NoRadioactiveResidue,
     /// NUC1d-2: the radioactive stores are full.
@@ -1448,6 +1473,8 @@ impl WorksReason {
             Self::NoCopperCharge => "no_copper_charge",
             Self::NoAnodeCopper => "no_anode_copper",
             Self::NoRawLead => "no_raw_lead",
+            Self::NoZinc => "no_zinc",
+            Self::ParkesSilverRange => "parkes_silver_range",
             Self::NoRadioactiveResidue => "no_radioactive_residue",
             Self::WasteFull => "waste_full",
             Self::DoseLimit => "dose_limit",
@@ -1826,6 +1853,9 @@ pub struct WorksRecord {
     /// MET3a-2: a lead blast furnace's day.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lead_blast: Option<LeadBlastRecord>,
+    /// MET4: a zinc smelter's day.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub zinc_smelter: Option<ZincSmelterRecord>,
     /// MET2b-3: a dry copper smelter's day.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub copper_smelter: Option<CopperSmelterRecord>,
@@ -1908,6 +1938,7 @@ impl WorksRecord {
             superphosphate: None,
             wet_copper: None,
             lead_reverberatory: None,
+            zinc_smelter: None,
             lead_blast: None,
             copper_smelter: None,
             silver_refinery: None,
@@ -1982,6 +2013,9 @@ pub struct Works {
     /// MET3a-2: a lead blast furnace (its state marks the kind).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lead_blast: Option<LeadBlastState>,
+    /// MET4: a zinc smelter (its state marks the kind).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub zinc_smelter: Option<ZincSmelterState>,
     /// MET2b-3: a dry copper smelter (its state marks the kind).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub copper_smelter: Option<CopperSmelterState>,
@@ -2222,6 +2256,8 @@ pub enum WorksRefusal {
     /// MET3b-2: no silver bullion for the mint; no litharge to sell.
     NoSilverBullion,
     NoLitharge,
+    /// MET4: no zinc in the warehouse to sell.
+    NoZinc,
     /// MET1d-2: no pig iron in the warehouse.
     NoPigIron,
     /// MET1d-2b: no slag in the warehouse to dispose of.
@@ -2415,6 +2451,7 @@ impl WorksRefusal {
             Self::NoContamination => "no_contamination",
             Self::NoSilverBullion => "no_silver_bullion",
             Self::NoLitharge => "no_litharge",
+            Self::NoZinc => "no_zinc",
             Self::NoPigIron => "no_pig_iron",
             Self::InvalidBatch => "invalid_batch",
             Self::InvalidKiln => "invalid_kiln",
@@ -3791,6 +3828,10 @@ impl RegionalIndustry {
             WorksKind::LeadReverberatoryWorks | WorksKind::LeadBlastFurnaceWorks => {
                 account.ensure_ware_market(crate::Ware::Lead)?;
             }
+            // MET4: zinc's market from the first zinc smelter on.
+            WorksKind::ZincSmelterWorks => {
+                account.ensure_ware_market(crate::Ware::Zinc)?;
+            }
             // MET3b-2: the lead and litharge markets from the first silver refinery on.
             WorksKind::SilverRefinery => {
                 account.ensure_ware_market(crate::Ware::Lead)?;
@@ -3929,6 +3970,7 @@ impl RegionalIndustry {
                 wet_copper: (kind == WorksKind::WetCopperWorks).then(WetCopperState::default),
                 lead_reverberatory: (kind == WorksKind::LeadReverberatoryWorks)
                     .then(LeadReverberatoryState::default),
+                zinc_smelter: (kind == WorksKind::ZincSmelterWorks).then(ZincSmelterState::default),
                 lead_blast: (kind == WorksKind::LeadBlastFurnaceWorks)
                     .then(LeadBlastState::default),
                 copper_smelter: (kind == WorksKind::CopperSmelterWorks)
@@ -5094,6 +5136,7 @@ impl RegionalIndustry {
                     }
                     WorksKind::WetCopperWorks => self.wet_copper_ready()?,
                     WorksKind::LeadReverberatoryWorks => self.lead_reverberatory_ready()?,
+                    WorksKind::ZincSmelterWorks => self.zinc_smelter_ready()?,
                     WorksKind::UraniumWorks | WorksKind::MonaziteWorks | WorksKind::RadiumRoom => {
                         self.nuc1_works_ready(&works)?
                     }
@@ -5214,6 +5257,9 @@ impl RegionalIndustry {
                                     | WorksKind::MonaziteWorks
                                     | WorksKind::RadiumRoom => self
                                         .nuc1_day(settings, &mut works, next_day, emissions, at)?,
+                                    WorksKind::ZincSmelterWorks => self.zinc_smelter_day(
+                                        settings, &works, next_day, emissions, at,
+                                    )?,
                                     WorksKind::LeadBlastFurnaceWorks => self.lead_blast_day(
                                         settings, &mut works, next_day, emissions, at,
                                     )?,
@@ -5362,6 +5408,20 @@ impl RegionalIndustry {
                                         LedgerCategory::FuelAndRawMaterial,
                                         r.blister_silver,
                                         crate::saved::LEDGER_BLISTER_COPPER.into(),
+                                    ));
+                                }
+                                // MET4: the zinc a Parkes silver refinery bought.
+                                if let Some(r) = &record.silver_refinery
+                                    && let Some(p) = &r.parkes
+                                    && p.zinc_silver > 0
+                                {
+                                    *funds = funds
+                                        .checked_sub(p.zinc_silver)
+                                        .ok_or_else(|| error("zinc funds"))?;
+                                    charges.push((
+                                        LedgerCategory::FuelAndRawMaterial,
+                                        p.zinc_silver,
+                                        crate::saved::LEDGER_ZINC.into(),
                                     ));
                                 }
                                 // NUC1d-2: the merchants' chemicals of a radiochemical works.
@@ -5654,6 +5714,7 @@ impl RegionalIndustry {
             superphosphate: None,
             wet_copper: None,
             lead_reverberatory: None,
+            zinc_smelter: None,
             lead_blast: None,
             copper_smelter: None,
             silver_refinery: None,
@@ -5760,6 +5821,7 @@ impl RegionalIndustry {
                 superphosphate: None,
                 wet_copper: None,
                 lead_reverberatory: None,
+                zinc_smelter: None,
                 lead_blast: None,
                 copper_smelter: None,
                 silver_refinery: None,
@@ -5892,6 +5954,7 @@ impl RegionalIndustry {
             superphosphate: None,
             wet_copper: None,
             lead_reverberatory: None,
+            zinc_smelter: None,
             lead_blast: None,
             copper_smelter: None,
             silver_refinery: None,
@@ -6811,6 +6874,7 @@ impl RegionalIndustry {
             superphosphate: None,
             wet_copper: None,
             lead_reverberatory: None,
+            zinc_smelter: None,
             lead_blast: None,
             copper_smelter: None,
             silver_refinery: None,

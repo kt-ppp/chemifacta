@@ -156,6 +156,8 @@ pub(crate) fn cargo_label(planet: Option<&World>, cargo: &str) -> String {
             | "radioactive_liquor"
             | "aluminium"
             | "alumina"
+            // MET4 (the name is a TODO).
+            | "zinc"
     ) {
         return crate::translation::lookup(&format!("works.item.{cargo}"));
     }

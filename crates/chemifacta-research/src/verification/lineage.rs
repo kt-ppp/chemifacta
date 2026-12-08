@@ -247,6 +247,9 @@ fn worked_from(op: &PlayerOperation) -> Vec<(Input, f64)> {
         PlayerOperation::CalculateSilverFraction { bead_kg, .. } => {
             vec![(Input::Weighing, *bead_kg)]
         }
+        PlayerOperation::CalculateZincFraction { zno_kg, .. } => {
+            vec![(Input::Weighing, *zno_kg)]
+        }
         PlayerOperation::CalculateElectrodeMassChange {
             before_kg,
             after_kg,

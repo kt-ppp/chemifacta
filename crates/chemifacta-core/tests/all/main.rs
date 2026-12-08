@@ -57,6 +57,8 @@ mod met2b_copper_fire;
 mod met3a_lead;
 mod met3b2_silver_works;
 mod met3b_silver;
+mod met4_parkes;
+mod met4_zinc;
 mod metallurgy;
 mod nuc1a_nuclear;
 mod nuc1b_measure;

@@ -1,0 +1,57 @@
+# MET4 (docs/process/MET4.md): the values of the Parkes process.
+# H = H. O. Hofman, Metallurgy of Lead (1918), archive.org metallurgylead01hofmgoog.
+# [source] a figure read on the page image, [source, OCR] read in the OCR text only,
+# [estimate] computed from printed figures, [provisional] a game setting, [simplification] a
+# model choice. Percentages of zinc are of the weight of the lead.
+schema_version = 1
+
+[kettle]
+# Lead keeps about 0.6 to 0.8 % of zinc in solution before the zinc collects the silver
+# (H p.528). [source]
+zinc_saturation = 0.007
+# The most zinc taken in one treatment. [provisional]
+zinc_max = 0.05
+# Silver left in the desilvered lead, about 0.15 oz per short ton = 5 g/t (H p.532).
+# [source, OCR]
+residual_silver = 0.000005
+# Lead that comes off with the crust, kg per kg of zinc in the crust: the mean of the four
+# crusts of H Table 142 (1.9 to 3.55), p.578. [estimate]
+crust_lead_per_zinc = 2.8
+
+# H p.529, Table 127 (Plattner): the zinc that desilverises a bullion, by its silver
+# (28.09, 111.56, 148.16 and 245.00 oz per short ton). [source] Outside the table's silver
+# the model refuses; between its rows it interpolates linearly, and below the zinc needed it
+# takes the silver in proportion from the saturation up [simplification].
+[[plattner]]
+silver = 0.000963
+zinc = 0.0134
+
+[[plattner]]
+silver = 0.003825
+zinc = 0.0184
+
+[[plattner]]
+silver = 0.005080
+zinc = 0.0196
+
+[[plattner]]
+silver = 0.008400
+zinc = 0.0245
+
+[retort]
+# The crust is distilled at about 1200 C (H p.573). [source, OCR]
+temperature_k = 1473.15
+# Where the zinc of the crust goes (H p.578, Table 142, second crust; "usually 80 %" is
+# recovered as metal): metal, blue powder, retort bullion, dross. [source]
+to_metal = 0.79
+to_blue_powder = 0.10
+to_bullion = 0.05
+to_dross = 0.06
+# Silver carried over with the zinc: ordinarily 4 to 5 oz per ton of collected zinc
+# (H p.574). [source, OCR; 150 g/t]
+silver_in_zinc = 0.00015
+
+[dezincing]
+# The skimmings of the dezincing are about 5 % of the lead and 90 % lead (H p.553): lead
+# taken per zinc burnt, kg/kg, for a lead holding 0.7 % zinc. [estimate from source, OCR]
+lead_per_zinc = 6.4

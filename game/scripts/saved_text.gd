@@ -962,6 +962,7 @@ const LEDGER_EXACT := {
 	"生ゴム（洗う前）": "works.item.crude_rubber",
 	# ELEC3d: the blister the electrolytic refinery buys.
 	"粗銅": "works.item.blister_copper",
+	"亜鉛": "works.item.zinc",
 	"布と配合剤": "saved_text.ledger.rubber_materials",
 	# POLY1c-2: the casein plastic works' milk and the resin works' chemicals.
 	"脱脂乳": "works.item.skim_milk",

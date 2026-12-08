@@ -55,6 +55,7 @@ pub mod salt_lake;
 pub mod samples;
 pub mod soap;
 pub mod sulfuric_acid;
+pub mod zinc;
 
 use chemifacta_core::{
     aqueous::{AqueousInput, SolverOptions, equilibrate},
@@ -1778,6 +1779,42 @@ impl Lab {
                 skimmings,
                 settings,
             } => self.pattinson_op(b, melt, crystals, enriched, skimmings, settings, r)?,
+            Operation::RoastZincOre {
+                charge,
+                product,
+                settings,
+            } => self.roast_zinc_op(b, charge, product, settings, r)?,
+            Operation::DistilZinc {
+                charge,
+                fuel,
+                spelter,
+                blue_powder,
+                residue,
+                settings,
+            } => {
+                self.distil_zinc_op(b, charge, fuel, spelter, blue_powder, residue, settings, r)?
+            }
+            Operation::AssayZinc { sample, instrument } => {
+                self.assay_zinc_op(b, sample, instrument, r, rng)?
+            }
+            Operation::ParkesDesilver {
+                bullion,
+                zinc,
+                crust,
+                lead,
+            } => self.parkes_desilver_op(b, bullion, zinc, crust, lead, r)?,
+            Operation::DistilZincCrust {
+                crust,
+                zinc,
+                blue_powder,
+                bullion,
+                dross,
+            } => self.distil_zinc_crust_op(b, crust, zinc, blue_powder, bullion, dross, r)?,
+            Operation::DezincLead {
+                lead,
+                refined,
+                skimmings,
+            } => self.dezinc_lead_op(b, lead, refined, skimmings, r)?,
             Operation::FireCopperRoast {
                 charge,
                 calcine,
@@ -1938,6 +1975,14 @@ impl Lab {
             } => {
                 r.measurements
                     .push(self.calculate_silver_fraction(b, balance, *bead_kg, *sample_kg)?);
+            }
+            Operation::CalculateZincFraction {
+                balance,
+                zno_kg,
+                sample_kg,
+            } => {
+                r.measurements
+                    .push(self.calculate_zinc_fraction(b, balance, *zno_kg, *sample_kg)?);
             }
             Operation::GenerateHclGas {
                 salt,

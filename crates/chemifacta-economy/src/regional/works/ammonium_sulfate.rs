@@ -746,6 +746,7 @@ impl RegionalIndustry {
                 superphosphate: None,
                 wet_copper: None,
                 lead_reverberatory: None,
+                zinc_smelter: None,
                 lead_blast: None,
                 copper_smelter: None,
                 silver_refinery: None,

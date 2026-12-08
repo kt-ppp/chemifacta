@@ -273,6 +273,44 @@ pub fn operation_facts(op: &P) -> OperationFacts {
         } => f(Making)
             .samples([melt])
             .products([crystals, enriched, skimmings]),
+        P::RoastZincOre {
+            charge, product, ..
+        } => f(Making).samples([charge]).products([product]),
+        P::DistilZinc {
+            charge,
+            fuel,
+            spelter,
+            blue_powder,
+            residue,
+            ..
+        } => f(Making)
+            .samples([charge])
+            .reagents([fuel])
+            .products([spelter, blue_powder, residue]),
+        P::AssayZinc { sample, .. } => f(PORTION).samples([sample]).emptied([sample]),
+        P::ParkesDesilver {
+            bullion,
+            zinc,
+            crust,
+            lead,
+        } => f(Making)
+            .samples([bullion])
+            .reagents([zinc])
+            .products([crust, lead]),
+        P::DistilZincCrust {
+            crust,
+            zinc,
+            blue_powder,
+            bullion,
+            dross,
+        } => f(Making)
+            .samples([crust])
+            .products([zinc, blue_powder, bullion, dross]),
+        P::DezincLead {
+            lead,
+            refined,
+            skimmings,
+        } => f(Making).samples([lead]).products([refined, skimmings]),
         P::FireCopperRoast {
             charge, calcine, ..
         } => f(Making).samples([charge]).products([calcine]),
@@ -325,6 +363,7 @@ pub fn operation_facts(op: &P) -> OperationFacts {
         | P::CalculateIronFraction { .. }
         | P::CalculateLeadFraction { .. }
         | P::CalculateSilverFraction { .. }
+        | P::CalculateZincFraction { .. }
         | P::CalculateElectrodeMassChange { .. }
         | P::CalculateCurrentEfficiency { .. }
         | P::CalculatePhosphorusFraction { .. }

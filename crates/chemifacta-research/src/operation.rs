@@ -275,6 +275,47 @@ pub enum PlayerOperation {
         skimmings: String,
         settings: chemifacta_core::metallurgy::silver::PattinsonSettings,
     },
+    /// MET4 zinc bench and Parkes pots.
+    RoastZincOre {
+        charge: String,
+        product: String,
+        settings: chemifacta_core::metallurgy::zinc::ZincRoastSettings,
+    },
+    DistilZinc {
+        charge: String,
+        fuel: String,
+        spelter: String,
+        blue_powder: String,
+        residue: String,
+        settings: chemifacta_core::metallurgy::zinc::ZincRetortSettings,
+    },
+    AssayZinc {
+        sample: String,
+        instrument: String,
+    },
+    CalculateZincFraction {
+        balance: String,
+        zno_kg: f64,
+        sample_kg: f64,
+    },
+    ParkesDesilver {
+        bullion: String,
+        zinc: String,
+        crust: String,
+        lead: String,
+    },
+    DistilZincCrust {
+        crust: String,
+        zinc: String,
+        blue_powder: String,
+        bullion: String,
+        dross: String,
+    },
+    DezincLead {
+        lead: String,
+        refined: String,
+        skimmings: String,
+    },
     /// MET2b-2 copper sulfide bench.
     FireCopperRoast {
         charge: String,
@@ -2693,6 +2734,76 @@ impl From<&Operation> for PlayerOperation {
                 enriched: enriched.clone(),
                 skimmings: skimmings.clone(),
                 settings: *settings,
+            },
+            Operation::RoastZincOre {
+                charge,
+                product,
+                settings,
+            } => Self::RoastZincOre {
+                charge: charge.clone(),
+                product: product.clone(),
+                settings: *settings,
+            },
+            Operation::DistilZinc {
+                charge,
+                fuel,
+                spelter,
+                blue_powder,
+                residue,
+                settings,
+            } => Self::DistilZinc {
+                charge: charge.clone(),
+                fuel: fuel.clone(),
+                spelter: spelter.clone(),
+                blue_powder: blue_powder.clone(),
+                residue: residue.clone(),
+                settings: *settings,
+            },
+            Operation::AssayZinc { sample, instrument } => Self::AssayZinc {
+                sample: sample.clone(),
+                instrument: instrument.clone(),
+            },
+            Operation::CalculateZincFraction {
+                balance,
+                zno_kg,
+                sample_kg,
+            } => Self::CalculateZincFraction {
+                balance: balance.clone(),
+                zno_kg: *zno_kg,
+                sample_kg: *sample_kg,
+            },
+            Operation::ParkesDesilver {
+                bullion,
+                zinc,
+                crust,
+                lead,
+            } => Self::ParkesDesilver {
+                bullion: bullion.clone(),
+                zinc: zinc.clone(),
+                crust: crust.clone(),
+                lead: lead.clone(),
+            },
+            Operation::DistilZincCrust {
+                crust,
+                zinc,
+                blue_powder,
+                bullion,
+                dross,
+            } => Self::DistilZincCrust {
+                crust: crust.clone(),
+                zinc: zinc.clone(),
+                blue_powder: blue_powder.clone(),
+                bullion: bullion.clone(),
+                dross: dross.clone(),
+            },
+            Operation::DezincLead {
+                lead,
+                refined,
+                skimmings,
+            } => Self::DezincLead {
+                lead: lead.clone(),
+                refined: refined.clone(),
+                skimmings: skimmings.clone(),
             },
             Operation::FireCopperRoast {
                 charge,
@@ -6395,6 +6506,76 @@ impl PlayerOperation {
                 enriched: enriched.clone(),
                 skimmings: skimmings.clone(),
                 settings: *settings,
+            },
+            Self::RoastZincOre {
+                charge,
+                product,
+                settings,
+            } => Operation::RoastZincOre {
+                charge: charge.clone(),
+                product: product.clone(),
+                settings: *settings,
+            },
+            Self::DistilZinc {
+                charge,
+                fuel,
+                spelter,
+                blue_powder,
+                residue,
+                settings,
+            } => Operation::DistilZinc {
+                charge: charge.clone(),
+                fuel: fuel.clone(),
+                spelter: spelter.clone(),
+                blue_powder: blue_powder.clone(),
+                residue: residue.clone(),
+                settings: *settings,
+            },
+            Self::AssayZinc { sample, instrument } => Operation::AssayZinc {
+                sample: sample.clone(),
+                instrument: instrument.clone(),
+            },
+            Self::CalculateZincFraction {
+                balance,
+                zno_kg,
+                sample_kg,
+            } => Operation::CalculateZincFraction {
+                balance: balance.clone(),
+                zno_kg: *zno_kg,
+                sample_kg: *sample_kg,
+            },
+            Self::ParkesDesilver {
+                bullion,
+                zinc,
+                crust,
+                lead,
+            } => Operation::ParkesDesilver {
+                bullion: bullion.clone(),
+                zinc: zinc.clone(),
+                crust: crust.clone(),
+                lead: lead.clone(),
+            },
+            Self::DistilZincCrust {
+                crust,
+                zinc,
+                blue_powder,
+                bullion,
+                dross,
+            } => Operation::DistilZincCrust {
+                crust: crust.clone(),
+                zinc: zinc.clone(),
+                blue_powder: blue_powder.clone(),
+                bullion: bullion.clone(),
+                dross: dross.clone(),
+            },
+            Self::DezincLead {
+                lead,
+                refined,
+                skimmings,
+            } => Operation::DezincLead {
+                lead: lead.clone(),
+                refined: refined.clone(),
+                skimmings: skimmings.clone(),
             },
             Self::FireCopperRoast {
                 charge,

@@ -3658,6 +3658,7 @@ fn ware_quote(
         | Ware::Bluestone
         | Ware::Lead
         | Ware::Litharge
+        | Ware::Zinc
         | Ware::Accumulator
         | Ware::PhotoPaper
         | Ware::SiliconMetal

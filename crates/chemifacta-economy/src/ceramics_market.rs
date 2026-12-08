@@ -92,6 +92,8 @@ pub const BLUESTONE_WARE: &str = "bluestone";
 pub const LEAD_WARE: &str = "lead";
 /// MET3b-2 「リサージ」: litharge (PbO) by weight.
 pub const LITHARGE_WARE: &str = "litharge";
+/// MET4: smelted zinc (spelter) by weight.
+pub const ZINC_WARE: &str = "zinc";
 /// FAT1e: glycerin from outside the city, offered at the price ceiling:
 /// this many times the city's demand, over this width about the ceiling.
 const OUTSIDE_CAPACITY_RATIO: f64 = 1000.0;
@@ -166,10 +168,12 @@ pub enum Ware {
     EdibleGelatin,
     Starch,
     PreservedFood,
+    /// MET4: smelted zinc by weight, as lead.
+    Zinc,
 }
 
 impl Ware {
-    pub const ALL: [Self; 42] = [
+    pub const ALL: [Self; 43] = [
         Self::Glass,
         Self::Lime,
         Self::BleachingPowder,
@@ -212,6 +216,7 @@ impl Ware {
         Self::EdibleGelatin,
         Self::Starch,
         Self::PreservedFood,
+        Self::Zinc,
     ];
     pub fn code(self) -> &'static str {
         match self {
@@ -257,6 +262,7 @@ impl Ware {
             Self::EdibleGelatin => EDIBLE_GELATIN_WARE,
             Self::Starch => STARCH_WARE,
             Self::PreservedFood => PRESERVED_FOOD_WARE,
+            Self::Zinc => ZINC_WARE,
         }
     }
 }
@@ -567,6 +573,15 @@ struct CopperRefiningFile {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct ZincFile {
+    schema_version: u32,
+    #[allow(dead_code)]
+    classification: String,
+    zinc: WareSettings,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct LithargeFile {
     schema_version: u32,
     #[allow(dead_code)]
@@ -778,6 +793,13 @@ impl WareSettings {
                 require(file.schema_version == 1, "litharge market schema")?;
                 file.litharge
             }
+            Ware::Zinc => {
+                let file: ZincFile =
+                    toml::from_str(include_str!("../../../data/economy/zinc-market.toml"))
+                        .map_err(invalid)?;
+                require(file.schema_version == 1, "zinc market schema")?;
+                file.zinc
+            }
         };
         settings.validate(ware)?;
         Ok(settings)
@@ -817,6 +839,7 @@ impl WareSettings {
                 | Ware::Bluestone
                 | Ware::Lead
                 | Ware::Litharge
+                | Ware::Zinc
                 | Ware::Accumulator
                 | Ware::PhotoPaper
                 | Ware::SiliconMetal
@@ -866,6 +889,7 @@ impl WareSettings {
                 | Ware::Bluestone
                 | Ware::Lead
                 | Ware::Litharge
+                | Ware::Zinc
                 | Ware::Accumulator
                 | Ware::PhotoPaper
                 | Ware::SiliconMetal
@@ -1092,6 +1116,7 @@ fn slot(data: &SaveData, ware: Ware) -> Option<&WareMarkets> {
         Ware::EdibleGelatin => m.edible_gelatin.as_ref(),
         Ware::Starch => m.starch.as_ref(),
         Ware::PreservedFood => m.preserved_food.as_ref(),
+        Ware::Zinc => m.zinc.as_ref(),
     }
 }
 
@@ -1140,6 +1165,7 @@ fn slot_mut(data: &mut SaveData, ware: Ware) -> Option<&mut WareMarkets> {
         Ware::EdibleGelatin => m.edible_gelatin.as_mut(),
         Ware::Starch => m.starch.as_mut(),
         Ware::PreservedFood => m.preserved_food.as_mut(),
+        Ware::Zinc => m.zinc.as_mut(),
     }
 }
 
@@ -1256,6 +1282,7 @@ pub(crate) fn adopt(
         Ware::EdibleGelatin => state.edible_gelatin = markets,
         Ware::Starch => state.starch = markets,
         Ware::PreservedFood => state.preserved_food = markets,
+        Ware::Zinc => state.zinc = markets,
     }
     Ok(())
 }

@@ -82,6 +82,11 @@ fn six_regions_preserve_determinism_and_match_proc5_archive_parts() {
     // Every region produced on every measured day, as in the W1.2 measurement.
     let legacy = parallel.save_json_legacy().unwrap();
     // Explicit developer-only fixture output; normal checks never rewrite it.
+    // MET4 re-pin (base main e9f6c78): the coal-and-iron hills (region 3) gained a
+    // zinc blende deposit (id 9, appended on the own random stream after the
+    // bauxite). Five parts changed, all of region 3's deposits, resource kinds,
+    // knowledge and mass inventory, or the slot table; an old save loads and
+    // runs byte for byte (ledger hash aside).
     // ELEC4d re-pin (base main 38cfe5c, after the ADV1f re-pin): the
     // coal-and-iron hills (region 3) gained a bauxite deposit (id 8, appended on
     // the own random stream after the pyrolusite), so every older deposit, the
@@ -108,7 +113,7 @@ fn six_regions_preserve_determinism_and_match_proc5_archive_parts() {
     // mass inventory changed; checked against the base commit's save, and an
     // old save loads and runs 33 days byte for byte (ledger hash aside).
     if let Some(path) = std::env::var_os("PROC5_W4_SNAPSHOT") {
-        let manifest = serde_json::json!({"revision":"ELEC4d bauxite appended to region 3 (base main 38cfe5c, after the ADV1f re-pin); only region 3 and the slot list changed","scenario":"W4 six regions; same seed/config,33 measured days","economy":"legacy archive schema2","depth":support::archive_parts::DEPTH,"parts":parts(&legacy)});
+        let manifest = serde_json::json!({"revision":"MET4 zinc blende appended to region 3 (base main e9f6c78); only region 3 and the slot list changed","scenario":"W4 six regions; same seed/config,33 measured days","economy":"legacy archive schema2","depth":support::archive_parts::DEPTH,"parts":parts(&legacy)});
         std::fs::write(path, serde_json::to_vec_pretty(&manifest).unwrap()).unwrap();
     }
     assert_same_parts(&expected_parts(), &legacy);

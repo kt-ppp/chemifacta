@@ -285,6 +285,8 @@ fn ware_arg(ware: &GString) -> Result<chemifacta_economy::Ware, MineRefusal> {
         "lead" => Ok(chemifacta_economy::Ware::Lead),
         // MET3b-2.
         "litharge" => Ok(chemifacta_economy::Ware::Litharge),
+        // MET4.
+        "zinc" => Ok(chemifacta_economy::Ware::Zinc),
         // ADV1e.
         "accumulator" => Ok(chemifacta_economy::Ware::Accumulator),
         "photo_paper" => Ok(chemifacta_economy::Ware::PhotoPaper),
@@ -538,6 +540,26 @@ fn record_view(w: &Works) -> Value {
         })),
     });
     // MET3S: the lead works' day (numbers and codes; the screen words them).
+    if let Some(z) = &r.zinc_smelter {
+        // MET4: the zinc smelter's day (its screen is not built yet).
+        v["zinc_smelter"] = json!({
+            "ore_kg": z.ore_kg,
+            "zinc_in_kg": z.zinc_in_kg,
+            "roasted_kg": z.roasted_kg,
+            "powder_charged_kg": z.powder_charged_kg,
+            "spelter_kg": z.spelter_kg,
+            "blue_powder_kg": z.blue_powder_kg,
+            "residue_kg": z.residue_kg,
+            "residue_zinc_kg": z.residue_zinc_kg,
+            "so2_kg": z.so2_kg,
+            "co_kg": z.co_kg,
+            "fume_kg": z.fume_kg,
+            "roasting_coal_kg": z.roasting_coal_kg,
+            "reducing_coal_kg": z.reducing_coal_kg,
+            "heating_coal_kg": z.heating_coal_kg,
+            "recovery": z.recovery,
+        });
+    }
     if let Some(l) = &r.lead_reverberatory {
         v["lead_reverberatory"] = json!({
             "ore_t": l.ore_kg / 1000.0,
@@ -583,6 +605,10 @@ fn record_view(w: &Works) -> Value {
             "limit": l.limit,
             "unmodelled": l.unmodelled,
         });
+        // MET4: the Parkes route's day (its screen is not built yet).
+        if let Some(p) = &l.parkes {
+            v["silver_refinery"]["parkes"] = json!(p);
+        }
     }
     if let Some(l) = &r.lead_blast {
         v["lead_blast"] = json!({
@@ -802,6 +828,22 @@ pub(super) fn works_view(
     }
     v
 }
+/// MET4: a silver refinery's settings as they stand.
+fn silver_state(
+    planet: &chemifacta_planet::World,
+    region: u32,
+    works: u64,
+) -> Option<&chemifacta_economy::regional::works::SilverRefineryState> {
+    planet
+        .region(region)
+        .ok()?
+        .industry()
+        .works()
+        .get(&works)?
+        .silver_refinery
+        .as_ref()
+}
+
 /// The works' items in the warehouse (wood, charcoal, coke, tar, ammonia
 /// liquor; screen order), kg.
 fn store_view(industry: &RegionalIndustry) -> Result<Value, String> {
@@ -1053,6 +1095,43 @@ impl EconomySession {
                 ..Default::default()
             };
             self.mine_command(world, |planet| {
+                // MET4: this form does not choose the desilvering route; keep it.
+                let parkes = silver_state(planet, n, id).and_then(|s| s.parkes.clone());
+                let state =
+                    chemifacta_economy::regional::works::SilverRefineryState { parkes, ..state };
+                planet
+                    .set_silver_refinery(n, id, state)
+                    .map_err(works_refusal)?;
+                Ok(json!({"works_id": id, "region": n}))
+            })
+        })())
+    }
+
+    /// MET4: a silver refinery's desilvering route from the next day: the Parkes route with
+    /// this zinc per lead by weight, or the Pattinson chain when it is 0 (no screen yet).
+    #[func]
+    fn set_silver_desilvering_in(
+        &mut self,
+        world: Gd<WorldSession>,
+        region: i64,
+        works_id: i64,
+        parkes_zinc_per_lead: f64,
+    ) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
+        works_response((|| {
+            let n = region_arg(region)?;
+            let id = id_arg(works_id)?;
+            self.mine_command(world, |planet| {
+                let mut state = silver_state(planet, n, id)
+                    .cloned()
+                    .ok_or_else(|| MineRefusal::Code(json!({"code": "invalid_silver_refinery"})))?;
+                state.parkes = (parkes_zinc_per_lead != 0.0).then_some(
+                    chemifacta_economy::regional::works::ParkesState {
+                        zinc_per_lead: parkes_zinc_per_lead,
+                    },
+                );
                 planet
                     .set_silver_refinery(n, id, state)
                     .map_err(works_refusal)?;
@@ -1517,6 +1596,8 @@ impl EconomySession {
                 // MET3S: the lead market (the warehouse's bullion).
                 ("lead_market", chemifacta_economy::Ware::Lead),
                 ("litharge_market", chemifacta_economy::Ware::Litharge),
+                // MET4.
+                ("zinc_market", chemifacta_economy::Ware::Zinc),
                 // ADV1e.
                 ("accumulator_market", chemifacta_economy::Ware::Accumulator),
                 ("photo_paper_market", chemifacta_economy::Ware::PhotoPaper),
@@ -3270,6 +3351,7 @@ mod tests {
             superphosphate: None,
             wet_copper: None,
             lead_reverberatory: None,
+            zinc_smelter: None,
             lead_blast: None,
             copper_smelter: None,
             silver_refinery: None,
@@ -3507,6 +3589,7 @@ mod tests {
                 superphosphate: None,
                 wet_copper: None,
                 lead_reverberatory: None,
+                zinc_smelter: None,
                 lead_blast: None,
                 copper_smelter: None,
                 silver_refinery: None,
@@ -3561,6 +3644,7 @@ mod tests {
             superphosphate: None,
             wet_copper: None,
             lead_reverberatory: None,
+            zinc_smelter: None,
             lead_blast: None,
             copper_smelter: None,
             silver_refinery: None,

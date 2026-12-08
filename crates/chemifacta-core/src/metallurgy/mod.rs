@@ -18,12 +18,14 @@ pub mod lead;
 pub mod lead_smelt;
 pub mod lot;
 pub mod nickel;
+pub mod parkes;
 pub mod reduction;
 pub mod retort;
 pub mod silver;
 pub mod silver_works;
 pub mod slag;
 pub mod thermo;
+pub mod zinc;
 
 use thiserror::Error;
 

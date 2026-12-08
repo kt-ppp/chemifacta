@@ -46,7 +46,8 @@ static var RESOURCES: Dictionary:
 			"thorium_ore": str(TranslationServer.translate("planet.resource.thorium_ore")),
 			"manganese_ore": str(TranslationServer.translate("planet.resource.manganese_ore")),
 			"nickel_ore": str(TranslationServer.translate("planet.resource.nickel_ore")),
-			"aluminium_ore": str(TranslationServer.translate("planet.resource.aluminium_ore"))}
+			"aluminium_ore": str(TranslationServer.translate("planet.resource.aluminium_ore")),
+			"zinc_ore": str(TranslationServer.translate("planet.resource.zinc_ore"))}
 static var BASES: Dictionary:
 	get:
 		return {"research_station": [str(TranslationServer.translate("planet.base.research_station")), str(TranslationServer.translate("planet.base.research_station_note"))],

@@ -240,6 +240,9 @@ pub(crate) struct MarketState {
     /// MET3b-2: litharge.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) litharge: Option<crate::ceramics_market::WareMarkets>,
+    /// MET4: smelted zinc.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) zinc: Option<crate::ceramics_market::WareMarkets>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) fertilizer: Option<crate::fertilizer_market::FertilizerMarkets>,
     /// ECON2b-1: the merchant's sulfuric acid and ammonia in model A, both
@@ -331,6 +334,7 @@ impl MarketState {
             bluestone: None,
             lead: None,
             litharge: None,
+            zinc: None,
             milk_supply: None,
             fertilizer: settings.fertilizer.as_ref().map(|f| {
                 crate::fertilizer_market::new_home(settings.default_population, f)

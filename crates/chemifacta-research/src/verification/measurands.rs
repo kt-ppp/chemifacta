@@ -145,6 +145,7 @@ pub fn instrument_facts(id: &str) -> Option<InstrumentFacts> {
         | "cer-balance"
         | "lime-balance"
         | chemifacta_lab::lead::BALANCE
+        | chemifacta_lab::zinc::BALANCE
         | chemifacta_lab::copper::BALANCE
         | "dye-balance"
         | "elec-balance"
@@ -290,6 +291,7 @@ pub fn instrument_facts(id: &str) -> Option<InstrumentFacts> {
         metallurgy::ANALYSIS => named("iron_fraction", T::Gravimetry, &[metallurgy::ANALYSIS]),
         metallurgy::LEAD_ANALYSIS => named("lead_fraction", T::Gravimetry, &[]),
         metallurgy::SILVER_ANALYSIS => named("silver_fraction", T::Gravimetry, &[]),
+        metallurgy::ZINC_ANALYSIS => named("zinc_fraction", T::Gravimetry, &[]),
         copper::ANODE_LOSS => named("anode_loss", T::Gravimetry, &[]),
         copper::CATHODE_GAIN => named("cathode_gain", T::Gravimetry, &[]),
         copper::CURRENT_EFFICIENCY => named("current_efficiency", T::Gravimetry, &[]),

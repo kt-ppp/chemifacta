@@ -14,6 +14,8 @@
 //! 3. when set to, reduces the litharge to lead with charcoal; the lead (with the silver the
 //!    litharge carried) goes back to the lead bullion of the warehouse, to be refined again.
 //!
+//! MET4: the works may be set to the Parkes route instead of step 1 (`silver_parkes`).
+//!
 //! The products are warehouse items: silver bullion (silver, and the gold of a slime), litharge,
 //! poor lead, rich lead (when the works is set not to cupel), the hearth's lead and the skimmings.
 //! The dross of the slime goes to land, its arsenic fume to the air.
@@ -28,6 +30,7 @@
 //! [estimate from the heat]); no heat is evaluated. The unmodelled list of the core is carried
 //! in the record.
 
+use super::silver_parkes::{ParkesRecord, ParkesRun, ParkesState, ZincSupply, parkes_run};
 use super::superphosphate::acid_lot_from_stock;
 use super::*;
 use chemifacta_core::metallurgy::lot::species_molar_mass_formula;
@@ -69,6 +72,12 @@ pub struct SilverRefinerySettings {
     pub reduction_carbon_ratio: f64,
     /// The reduction furnace's temperature, K (800 to 1000).
     pub reduction_furnace_k: f64,
+    /// MET4, Parkes: coal per t of lead for the kettles and the dezincing (Hofman §254).
+    pub parkes_coal_kg_per_t_lead: f64,
+    /// MET4: coke per t of crust distilled (Hofman p.578).
+    pub parkes_coke_kg_per_t_crust: f64,
+    /// MET4: t of lead per person-day at the kettles and retorts.
+    pub parkes_t_lead_per_person_day: f64,
 }
 
 impl SilverRefinerySettings {
@@ -82,7 +91,10 @@ impl SilverRefinerySettings {
                 && pos(self.cupel_t_per_person_day)
                 && pos(self.boil_water_kg_per_kg_slime)
                 && (1.0..=3.0).contains(&self.reduction_carbon_ratio)
-                && pos(self.reduction_furnace_k),
+                && pos(self.reduction_furnace_k)
+                && pos(self.parkes_coal_kg_per_t_lead)
+                && pos(self.parkes_coke_kg_per_t_crust)
+                && pos(self.parkes_t_lead_per_person_day),
             "invalid silver refinery settings",
         )
     }
@@ -106,6 +118,9 @@ pub struct SilverRefineryState {
     /// PbO (the core's ranges).
     pub hearth_k: f64,
     pub oxygen_ratio: f64,
+    /// MET4: desilver by the Parkes route (None: the Pattinson chain).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parkes: Option<ParkesState>,
 }
 
 impl Default for SilverRefineryState {
@@ -118,6 +133,7 @@ impl Default for SilverRefineryState {
             slime_per_kg_rich_lead: 0.0,
             hearth_k: 1223.15,
             oxygen_ratio: 1.5,
+            parkes: None,
         }
     }
 }
@@ -175,6 +191,9 @@ pub struct SilverRefineryRecord {
     pub silver_recovery: f64,
     pub limit: Option<SilverLimit>,
     pub unmodelled: Vec<String>,
+    /// MET4: the Parkes route's day.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parkes: Option<ParkesRecord>,
 }
 
 fn silver_values() -> Result<&'static SilverValues> {
@@ -207,6 +226,9 @@ impl SilverRefineryState {
             && self.slime_per_kg_rich_lead.is_finite()
             && (0.0..=10.0).contains(&self.slime_per_kg_rich_lead);
         ensure(ok, "invalid silver refinery state")?;
+        if let Some(parkes) = &self.parkes {
+            parkes.validate()?;
+        }
         CupelSettings {
             hearth_k: self.hearth_k,
             oxygen_ratio: self.oxygen_ratio,
@@ -216,7 +238,7 @@ impl SilverRefineryState {
     }
 }
 
-/// The Pattinson chain of the day (pure).
+/// The day's concentration of the silver (pure): the Pattinson chain or the Parkes route.
 struct Chain {
     poor: Option<Lot>,
     skim: Option<Lot>,
@@ -227,6 +249,33 @@ struct Chain {
     t_step: f64,
     /// Oxygen atoms the skimming took from the air, mol.
     air_o_mol: f64,
+    /// Person-days and coal of the concentration.
+    work_days: f64,
+    coal_kg: f64,
+    parkes: Option<ParkesRun>,
+}
+
+fn parkes_concentration(
+    raw: &Lot,
+    zinc: &Lot,
+    settings: &SilverRefinerySettings,
+) -> Result<Option<Chain>> {
+    let Some(run) = parkes_run(raw, zinc)? else {
+        return Ok(None);
+    };
+    let lead_t = element_kg(raw, "Pb")? / 1000.0;
+    Ok(Some(Chain {
+        poor: Some(run.poor.clone()),
+        skim: run.skim.clone(),
+        rich: run.rich.clone(),
+        steps_run: 0,
+        limit_step: None,
+        t_step: 0.0,
+        air_o_mol: run.air_o_mol,
+        work_days: lead_t / settings.parkes_t_lead_per_person_day,
+        coal_kg: lead_t * settings.parkes_coal_kg_per_t_lead,
+        parkes: Some(run),
+    }))
 }
 
 fn merge_opt(a: Option<Lot>, b: Lot) -> Result<Option<Lot>> {
@@ -278,6 +327,9 @@ fn pattinson_chain(
         limit_step: None,
         t_step: 0.0,
         air_o_mol: 0.0,
+        work_days: 0.0,
+        coal_kg: 0.0,
+        parkes: None,
     };
     for step in 1..=state.pattinson_steps {
         if silver_fraction_of(&melt)? >= limit * (1.0 - 1e-9) {
@@ -313,6 +365,8 @@ fn pattinson_chain(
         }
     }
     chain.rich = melt;
+    chain.work_days = chain.t_step / settings.pattinson_t_step_per_person_day;
+    chain.coal_kg = chain.t_step * settings.coal_kg_per_t_step;
     Ok(chain)
 }
 
@@ -410,17 +464,18 @@ impl RegionalIndustry {
         }
         // The chain, scaled to the crew's person-days (the model is linear in the charge).
         let crew_days = works.crew_count as f64;
-        let mut chain = match &raw {
-            Some(lot) => Some(pattinson_chain(lot, &state, s)?),
-            None => None,
-        };
+        let (mut chain, mut zinc) =
+            match self.plan_concentration(raw.as_ref(), &state, s, at.road, at.region, pos)? {
+                Ok(planned) => planned,
+                Err(reason) => return Ok(Err(reason)),
+            };
         let person_days = |chain: &Option<Chain>, rich_extra_kg: f64| -> Result<f64> {
-            let t_step = chain.as_ref().map_or(0.0, |c| c.t_step);
+            let work_days = chain.as_ref().map_or(0.0, |c| c.work_days);
             let rich_kg = chain
                 .as_ref()
                 .map_or(0.0, |c| lot_kg(&c.rich).unwrap_or(0.0))
                 + rich_extra_kg;
-            Ok(t_step / s.pattinson_t_step_per_person_day
+            Ok(work_days
                 + if state.cupel {
                     rich_kg / 1000.0 / s.cupel_t_per_person_day
                 } else {
@@ -432,10 +487,11 @@ impl RegionalIndustry {
             let k = crew_days / needed;
             raw_kg *= k;
             raw = raw_of(self, raw_kg)?;
-            chain = match &raw {
-                Some(lot) => Some(pattinson_chain(lot, &state, s)?),
-                None => None,
-            };
+            (chain, zinc) =
+                match self.plan_concentration(raw.as_ref(), &state, s, at.road, at.region, pos)? {
+                    Ok(planned) => planned,
+                    Err(reason) => return Ok(Err(reason)),
+                };
             needed = person_days(&chain, held_rich_kg * k)?;
             limit = Some(SilverLimit::Crew);
         }
@@ -489,10 +545,24 @@ impl RegionalIndustry {
             .map_or(0.0, |st| st.water_mass().0 as f64 / 1e9);
         let boil_on = boil_on && water_kg + 1.0 <= river_have;
 
+        // MET4: the coke of the crust's retorts.
+        let coke_kg = chain
+            .as_ref()
+            .and_then(|c| c.parkes.as_ref())
+            .map_or(0.0, |p| p.crust_kg / 1000.0 * s.parkes_coke_kg_per_t_crust);
+        let coke_plan = if coke_kg > 0.0 {
+            let plan = self.plan_item(at.road, at.region, COKE, coke_kg, pos)?;
+            if plan.kg < coke_kg * (1.0 - 1e-9) {
+                return Ok(Err(WorksReason::NoCoke));
+            }
+            Some(plan)
+        } else {
+            None
+        };
         // The coal.
         let coal_kg =
             (rich_lead_t * s.coal_kg_per_t_cupelled * if state.cupel { 1.0 } else { 0.0 })
-                + chain.as_ref().map_or(0.0, |c| c.t_step) * s.coal_kg_per_t_step;
+                + chain.as_ref().map_or(0.0, |c| c.coal_kg);
         let coal_draw = if coal_kg > 0.0 {
             let draw = self.fuel_take(KilnFuel::Coal, coal_kg, at.road, at.region, pos)?;
             if let super::kilns::FuelTake::Lots(d) = &draw
@@ -513,9 +583,12 @@ impl RegionalIndustry {
                 .as_ref()
                 .filter(|_| boil_on)
                 .map_or(0.0, |p| p.freight)
-            + coal_draw.as_ref().map_or(0.0, |d| d.freight());
+            + coal_draw.as_ref().map_or(0.0, |d| d.freight())
+            + zinc.as_ref().map_or(0.0, |z| z.own.freight + z.freight)
+            + coke_plan.as_ref().map_or(0.0, |p| p.freight);
         let freight_silver = charge_value(freight)?;
-        if freight_silver > at.available {
+        let zinc_silver = zinc.as_ref().map_or(0, |z| z.price);
+        if freight_silver.saturating_add(zinc_silver) > at.available {
             return Ok(Err(WorksReason::OperatingFunds));
         }
 
@@ -538,9 +611,27 @@ impl RegionalIndustry {
             + extra_rich
                 .as_ref()
                 .map_or(Ok(0.0), |l| element_kg(l, "Ag"))?;
-        let chain = match &raw_lot {
-            Some(lot) => Some(pattinson_chain(lot, &state, s)?),
-            None => None,
+        let mut zinc_own_kg = 0.0;
+        let chain = match (&raw_lot, &zinc) {
+            (Some(lot), Some(z)) => {
+                let own = if z.own.kg > 0.0 {
+                    self.store_take_parts(ZINC, &z.own.parts)?
+                } else {
+                    None
+                };
+                zinc_own_kg = own.as_ref().map_or(Ok(0.0), lot_kg)?;
+                if let Some(bought) = &z.bought {
+                    self.works_account.inputs.add_lot(bought)?;
+                }
+                let added = Self::parkes_zinc_lot(own, z.bought.as_ref())?
+                    .ok_or_else(|| error("silver refinery zinc"))?;
+                Some(
+                    parkes_concentration(lot, &added, s)?
+                        .ok_or_else(|| error("silver refinery Parkes charge"))?,
+                )
+            }
+            (Some(lot), None) => Some(pattinson_chain(lot, &state, s)?),
+            (None, _) => None,
         };
         self.works_account.inputs.add_elements(&BTreeMap::from([(
             "O".to_owned(),
@@ -549,6 +640,27 @@ impl RegionalIndustry {
         let (steps_run, limit_step) = chain
             .as_ref()
             .map_or((0, None), |c| (c.steps_run, c.limit_step));
+        let parkes_run = chain.as_ref().and_then(|c| {
+            c.parkes.as_ref().map(|p| {
+                (
+                    ParkesRecord {
+                        zinc_own_kg,
+                        zinc_bought_kg: zinc.as_ref().map_or(0.0, |z| z.bought_kg),
+                        zinc_silver,
+                        zinc_per_lead: p.zinc_per_lead,
+                        zinc_needed: p.zinc_needed,
+                        silver_to_crust: p.silver_to_crust,
+                        crust_kg: p.crust_kg,
+                        zinc_recovered_kg: 0.0,
+                        blue_powder_kg: 0.0,
+                        coke_kg: 0.0,
+                    },
+                    p.zinc_back.clone(),
+                    p.powder.clone(),
+                    p.unmodelled.clone(),
+                )
+            })
+        });
         let mut poor = chain.as_ref().and_then(|c| c.poor.clone());
         let mut skim = chain.as_ref().and_then(|c| c.skim.clone());
         let mut rich: Option<Lot> = chain.map(|c| c.rich).filter(|l| !l.components.is_empty());
@@ -722,8 +834,51 @@ impl RegionalIndustry {
             None => 0.0,
         };
 
+        // MET4: the coke burns, the recovered zinc and the blue powder go back to the store.
+        let mut parkes_record = None;
+        if let Some((mut done, zinc_back, powder, notes)) = parkes_run {
+            if let Some(plan) = &coke_plan {
+                let coke = self
+                    .store_take_parts(COKE, &plan.parts)?
+                    .ok_or_else(|| error("silver refinery coke"))?;
+                done.coke_kg = lot_kg(&coke)?;
+                let organic = lot_elements(&without_ash(&coke))?;
+                let (flue, air) = combustion(&organic)?;
+                self.works_account.inputs.add_elements(&air);
+                self.emit_flue(works, "silver-refinery-coke-flue", flue, day, emissions)?;
+                self.release_lot(
+                    works.id,
+                    "silver-refinery-coke-ash",
+                    ReleaseTo::Land,
+                    pos,
+                    ash_of(&coke, "material.coke_ash"),
+                    day,
+                )?;
+            }
+            if !zinc_back.components.is_empty() {
+                done.zinc_recovered_kg = lot_kg(&zinc_back)?;
+                self.store_add_at(ZINC, zinc_back, Some(pos))?;
+            }
+            if !powder.components.is_empty() {
+                done.blue_powder_kg = lot_kg(&powder)?;
+                self.store_add_at(ZINC_BLUE_POWDER, powder, Some(pos))?;
+            }
+            unmodelled.extend(notes);
+            parkes_record = Some(done);
+        }
+
         let mut record = WorksRecord::empty(day);
         record.input_kg = raw_actual_kg;
+        if let Some(p) = &parkes_record {
+            for (item, kg) in [
+                (ZINC, p.zinc_recovered_kg),
+                (ZINC_BLUE_POWDER, p.blue_powder_kg),
+            ] {
+                if kg > 0.0 {
+                    record.outputs_kg.insert(item.into(), kg);
+                }
+            }
+        }
         let silver_back = silver_bullion_kg;
         for (item, kg) in [
             (SILVER_BULLION, bullion_kg),
@@ -770,8 +925,43 @@ impl RegionalIndustry {
             },
             limit,
             unmodelled,
+            parkes: parkes_record,
         });
         Ok(Ok((record, freight_silver)))
+    }
+
+    /// The day's concentration planned (nothing leaves the warehouse): the chain and, on the
+    /// Parkes route, where its zinc comes from; or why the day cannot run.
+    #[allow(clippy::type_complexity)]
+    fn plan_concentration(
+        &self,
+        raw: Option<&Lot>,
+        state: &SilverRefineryState,
+        s: &SilverRefinerySettings,
+        road: &mut Haul,
+        region: &Region,
+        pos: Position,
+    ) -> Result<std::result::Result<(Option<Chain>, Option<ZincSupply>), WorksReason>> {
+        let Some(lot) = raw else {
+            return Ok(Ok((None, None)));
+        };
+        let Some(parkes) = &state.parkes else {
+            return Ok(Ok((Some(pattinson_chain(lot, state, s)?), None)));
+        };
+        let lead_kg = element_kg(lot, "Pb")?;
+        let supply = self.plan_parkes_zinc(lead_kg, parkes.zinc_per_lead, road, region, pos)?;
+        let own = if supply.own.kg > 0.0 {
+            self.dry_store_take(ZINC, supply.own.kg)?
+        } else {
+            None
+        };
+        let Some(zinc) = Self::parkes_zinc_lot(own, supply.bought.as_ref())? else {
+            return Ok(Err(WorksReason::NoZinc));
+        };
+        Ok(match parkes_concentration(lot, &zinc, s)? {
+            Some(chain) => Ok((Some(chain), Some(supply))),
+            None => Err(WorksReason::ParkesSilverRange),
+        })
     }
 
     /// Reduce a cupellation's litharge to lead with charcoal (the carbon of the charcoal reduces
@@ -895,6 +1085,10 @@ pub fn silver_refinery_reference(
 ) -> Result<SilverReference> {
     state.validate()?;
     ensure(
+        state.parkes.is_none(),
+        "the silver comparison is of the Pattinson route",
+    )?;
+    ensure(
         silver_g_per_t.is_finite() && (0.0..=20_000.0).contains(&silver_g_per_t),
         "invalid silver content of the lead",
     )?;
@@ -938,9 +1132,8 @@ pub fn silver_refinery_reference(
         litharge_kg: litharge,
         hearth_kg: hearth,
         skimmings_kg: chain.skim.as_ref().map_or(Ok(0.0), lot_kg)?,
-        coal_kg: cupelled_t * s.coal_kg_per_t_cupelled + chain.t_step * s.coal_kg_per_t_step,
-        person_days: chain.t_step / s.pattinson_t_step_per_person_day
-            + cupelled_t / s.cupel_t_per_person_day,
+        coal_kg: cupelled_t * s.coal_kg_per_t_cupelled + chain.coal_kg,
+        person_days: chain.work_days + cupelled_t / s.cupel_t_per_person_day,
     })
 }
 

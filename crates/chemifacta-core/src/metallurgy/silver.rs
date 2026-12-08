@@ -231,12 +231,35 @@ pub fn cupel(
     elements: &ElementTable,
 ) -> Result<CupelResult, Error> {
     settings.validate(values)?;
-    let a = metal_amounts(charge, elements)?;
+    // MET4: the zinc a Parkes retort bullion keeps burns before the lead.
+    let mut zinc = 0.0;
+    let mut rest = charge.clone();
+    rest.components.retain(|c| match c {
+        Component::Chemical { formula, mol, .. } if formula == "Zn" => {
+            zinc += mol;
+            false
+        }
+        _ => true,
+    });
+    if !(zinc.is_finite() && zinc >= 0.0) {
+        return Err(Error::Input("amounts must be nonnegative"));
+    }
+    let a = metal_amounts(&rest, elements)?;
     if a.pb.is_nan() || a.pb <= 0.0 {
         return Err(Error::Input("a cupellation needs lead bullion"));
     }
     let v = &values.cupellation;
-    let oxidised = a.pb * settings.oxygen_ratio.min(1.0);
+    let oxidised = if zinc > 0.0 && settings.oxygen_ratio < 1.0 {
+        let left = (a.pb + zinc) * settings.oxygen_ratio - zinc;
+        if left < 0.0 {
+            return Err(Error::Input(
+                "the air is not enough to burn the zinc off the bullion",
+            ));
+        }
+        left.min(a.pb)
+    } else {
+        a.pb * settings.oxygen_ratio.min(1.0)
+    };
     let silver_drops = a.ag * v.silver_in_litharge * (oxidised / a.pb);
     let absorbed = v.hearth_absorbs_litharge;
     let alloy = Amounts {
@@ -247,11 +270,13 @@ pub fn cupel(
     let litharge = Amounts {
         pbo: oxidised * (1.0 - absorbed),
         ag: silver_drops * (1.0 - absorbed),
+        zno: zinc * (1.0 - absorbed),
         ..Amounts::default()
     };
     let hearth = Amounts {
         pbo: oxidised * absorbed,
         ag: silver_drops * absorbed,
+        zno: zinc * absorbed,
         ..Amounts::default()
     };
     let alloy_kg = alloy.pb * molar_mass("Pb", elements)? + alloy.ag * molar_mass("Ag", elements)?;
@@ -269,7 +294,7 @@ pub fn cupel(
         silver_recovery: if a.ag > 0.0 { alloy.ag / a.ag } else { 1.0 },
         fineness,
         // Pb + 1/2 O2 = PbO: the oxygen atoms of the litharge come from the air.
-        atmosphere_exchange_mol: BTreeMap::from([("O".to_owned(), oxidised)]),
+        atmosphere_exchange_mol: BTreeMap::from([("O".to_owned(), oxidised + zinc)]),
         unmodelled: vec![
             "silver lost by volatilisation at the hearth".into(),
             "the bone-ash or marl of the hearth and its reaction with the litharge".into(),
@@ -365,7 +390,8 @@ pub fn reduce_litharge(
     litharge.validate(elements)?;
     fuel.validate(elements)?;
     let a = Amounts::of_lot(litharge)?;
-    let other = a.pbs + a.pbso4 + a.zns + a.zno + a.fes2 + a.fe2o3 + a.sio2 + a.ag2s;
+    // MET4: zinc oxide in the litharge is not reduced at these temperatures and stays.
+    let other = a.pbs + a.pbso4 + a.zns + a.fes2 + a.fe2o3 + a.sio2 + a.ag2s;
     if other > 0.0 || a.pbo.is_nan() || a.pbo <= 0.0 {
         return Err(Error::Input(
             "the reduction takes litharge (with its lead and silver) only",
@@ -393,6 +419,7 @@ pub fn reduce_litharge(
         pb: new_lead * values.reduction.entrained_metal,
         ag: a.ag * values.reduction.entrained_metal,
         pbo: a.pbo - reduced,
+        zno: a.zno,
         ..Amounts::default()
     };
     leftover.pbo = leftover.pbo.max(0.0);

@@ -88,11 +88,13 @@ pub enum Substance {
     Boehmite,
     /// Anatase TiO2 of the bauxite (ELEC4d).
     Anatase,
+    /// Sphalerite ZnS, the zinc blende of the carbonate hills (MET4).
+    Sphalerite,
 }
 
 impl Substance {
     /// Every substance in fixed enum order (conservation audits iterate this).
-    pub const ALL: [Self; 32] = [
+    pub const ALL: [Self; 33] = [
         Self::NaCl,
         Self::MgCl2,
         Self::CaCl2,
@@ -125,6 +127,7 @@ impl Substance {
         Self::Gibbsite,
         Self::Boehmite,
         Self::Anatase,
+        Self::Sphalerite,
     ];
     pub fn formula(self) -> &'static str {
         match self {
@@ -160,6 +163,7 @@ impl Substance {
             Self::Gibbsite => "Al(OH)3",
             Self::Boehmite => "AlO(OH)",
             Self::Anatase => "TiO2",
+            Self::Sphalerite => "ZnS",
         }
     }
     pub fn is_salt(self) -> bool {
