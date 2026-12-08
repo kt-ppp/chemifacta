@@ -541,7 +541,7 @@ fn record_view(w: &Works) -> Value {
     });
     // MET3S: the lead works' day (numbers and codes; the screen words them).
     if let Some(z) = &r.zinc_smelter {
-        // MET4: the zinc smelter's day (its screen is not built yet).
+        // MET4: the zinc smelter's day (numbers; the screen words them).
         v["zinc_smelter"] = json!({
             "ore_kg": z.ore_kg,
             "zinc_in_kg": z.zinc_in_kg,
@@ -605,7 +605,7 @@ fn record_view(w: &Works) -> Value {
             "limit": l.limit,
             "unmodelled": l.unmodelled,
         });
-        // MET4: the Parkes route's day (its screen is not built yet).
+        // MET4: the Parkes route's day.
         if let Some(p) = &l.parkes {
             v["silver_refinery"]["parkes"] = json!(p);
         }
@@ -715,6 +715,8 @@ pub(super) fn works_view(
             "slime_per_kg_rich_lead": sr.slime_per_kg_rich_lead,
             "hearth_c": sr.hearth_k - 273.15,
             "oxygen_ratio": sr.oxygen_ratio,
+            // MET4S: 0 is the Pattinson chain.
+            "parkes_zinc_per_lead": sr.parkes.as_ref().map_or(0.0, |p| p.zinc_per_lead),
         }});
     }
     if w.lead_reverberatory.is_some() {
@@ -1108,7 +1110,7 @@ impl EconomySession {
     }
 
     /// MET4: a silver refinery's desilvering route from the next day: the Parkes route with
-    /// this zinc per lead by weight, or the Pattinson chain when it is 0 (no screen yet).
+    /// this zinc per lead by weight, or the Pattinson chain when it is 0.
     #[func]
     fn set_silver_desilvering_in(
         &mut self,

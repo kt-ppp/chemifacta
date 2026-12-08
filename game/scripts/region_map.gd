@@ -836,6 +836,13 @@ func _draw_works_mark(center: Vector2, kind: String) -> void:
 			lead_part.append(center + Vector2.from_angle(-PI / 2.0 + (PI / 2.0) * index / 6.0) * 6.5)
 		draw_colored_polygon(lead_part, ACCENT)
 		return
+	if kind == "zinc_smelter_works":
+		# MET4S: ♣ zinc smelter (a club: three discs on a stem).
+		draw_circle(center, 9.5, Color("11151B"))
+		for at: Vector2 in [Vector2(0, -3.8), Vector2(-3.8, 1.4), Vector2(3.8, 1.4)]:
+			draw_circle(center + at, 3.2, ACCENT)
+		draw_line(center + Vector2(0, -1.0), center + Vector2(0, 7.5), ACCENT, 1.8)
+		return
 	if kind == "silver_refinery":
 		# MET3S-2: ▧ silver refinery (a square hatched with diagonal lines).
 		draw_rect(Rect2(center - Vector2(8.5, 8.5), Vector2(17, 17)), Color("11151B"))
