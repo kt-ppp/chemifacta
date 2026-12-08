@@ -13,6 +13,7 @@ use chemifacta_core::{
         MATERIAL_BONE_ASH, MATERIAL_PHOSPHATE_ROCK, MATERIAL_SUPERPHOSPHATE, superphosphate,
     },
     metallurgy::lot::Lot,
+    provisions::{DICALCIUM, PHOSPHATE_MATERIAL},
 };
 use serde::{Deserialize, Serialize};
 
@@ -717,6 +718,32 @@ pub fn lot_nutrients(
         total_p = bd.total_p2o5_fraction;
         effective_p2o5_kg =
             bd.available_p2o5_kg + bd.insoluble_p2o5_kg * settings.insoluble_p2o5_efficacy;
+    }
+
+    // FIX7: the glue works' precipitated phosphate. Its dicalcium phosphate
+    // counts as the citrate-soluble phosphate of a superphosphate does (fully
+    // available) [simplification: the dry, anhydrous salt, without the water
+    // and the dirt of a works' precipitate].
+    if lot.material == PHOSPHATE_MATERIAL {
+        let p2o5_molar = chemifacta_core::formula::Formula::parse("P2O5", elements)
+            .map_err(|e| EconomyError::Invalid(e.to_string()))?
+            .molar_mass(elements)
+            .map_err(|e| EconomyError::Invalid(e.to_string()))?
+            .0;
+        let mol: f64 =
+            lot.components
+                .iter()
+                .map(|c| match c {
+                    chemifacta_core::metallurgy::lot::Component::Chemical {
+                        record, mol, ..
+                    } if record == DICALCIUM.record => *mol,
+                    _ => 0.0,
+                })
+                .sum();
+        effective_p2o5_kg = 0.5 * mol * p2o5_molar;
+        total_p = effective_p2o5_kg / total_mass_kg;
+        citrate_sol = total_p;
+        available_p = total_p;
     }
 
     let k2o_molar = chemifacta_core::formula::Formula::parse("K2O", elements)

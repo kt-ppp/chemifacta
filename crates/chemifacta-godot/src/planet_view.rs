@@ -147,6 +147,8 @@ pub(crate) fn cargo_label(planet: Option<&World>, cargo: &str) -> String {
             | "animal_glue"
             | "edible_gelatin"
             | "preserved_food"
+            // FIX7 (the name is a TODO).
+            | "precipitated_phosphate"
             // NUC1S / ELEC4S.
             | "uranium_yellow"
             | "thorium_nitrate"
