@@ -33,6 +33,11 @@ const PETROLEUM_WARES := {
 	"ether": {"node": "Ether", "title": "regional_inventory.ether_market.incumbents_title", "market": "works.item.ether"},
 	"chloroform": {"node": "Chloroform", "title": "regional_inventory.chloroform_market.incumbents_title", "market": "works.item.chloroform"},
 	"granulated_sugar": {"node": "GranulatedSugar", "title": "regional_inventory.granulated_sugar_market.incumbents_title", "market": "works.item.granulated_sugar"},
+	# FERM3S: the glue, gelatin, starch (the warehouse's dried starch) and preserved food markets.
+	"animal_glue": {"node": "AnimalGlue", "title": "works.item.animal_glue", "market": "works.item.animal_glue"},
+	"edible_gelatin": {"node": "EdibleGelatin", "title": "works.item.edible_gelatin", "market": "works.item.edible_gelatin"},
+	"starch": {"node": "Starch", "title": "works.market_item.starch", "market": "works.market_item.starch", "item": "dried_starch"},
+	"preserved_food": {"node": "PreservedFood", "title": "works.item.preserved_food", "market": "works.item.preserved_food"},
 	# ADV1S: the field-j works' markets.
 	"accumulator": {"node": "Accumulator", "title": "regional_inventory.accumulator_market.incumbents_title", "market": "works.item.accumulator"},
 	"photo_paper": {"node": "PhotoPaper", "title": "regional_inventory.photo_paper_market.incumbents_title", "market": "works.item.photo_paper"},
@@ -66,6 +71,8 @@ const WARE_NOTE_KEYS := {
 	"ether": ["regional_inventory.pharma_market.note_spec", "regional_inventory.ether_market.note_buyers"],
 	"chloroform": ["regional_inventory.pharma_market.note_spec", "regional_inventory.chloroform_market.note_buyers"],
 	"granulated_sugar": ["regional_inventory.granulated_sugar_market.note_buyers"],
+	"animal_glue": ["regional_inventory.animal_glue_market.note_grade"],
+	"preserved_food": ["regional_inventory.preserved_food_market.note_meat"],
 	"uranium_yellow": ["works.nuc.buyer.uranium_yellow"],
 	"thorium_nitrate": ["works.nuc.buyer.thorium_nitrate"],
 	"rare_earth_oxalate": ["works.nuc.buyer.rare_earth_oxalate"],
@@ -436,6 +443,11 @@ func refresh() -> void:
 			var sell_petroleum_button := View.button(warehouse_rows, tr("regional_inventory.refresh.button"), sell_petroleum.bind(str(item.item)))
 			sell_petroleum_button.name = "WarehouseSell_" + str(item.item)
 			petroleum_market_rows(works_read, str(item.item))
+		# FERM3S: the dried starch sells on the starch market.
+		if str(item.item) == "dried_starch":
+			var sell_starch_button := View.button(warehouse_rows, tr("regional_inventory.refresh.button"), sell_petroleum.bind("starch"))
+			sell_starch_button.name = "WarehouseSell_dried_starch"
+			petroleum_market_rows(works_read, "starch")
 		# MET3S: the lead bullion sells on the lead market (by its weight; the
 		# silver in it is not paid for).
 		if str(item.item) == "lead_bullion":
@@ -487,6 +499,7 @@ func refresh() -> void:
 	rubber_import_rows(works_read)
 	milk_order_rows(works_read)
 	crop_order_rows(works_read)
+	animal_order_rows(works_read)
 	for ware: String in PETROLEUM_WARES: petroleum_market_rows(works_read, ware)
 	dye_market_rows(works_read)
 	# HP1e-2: the nitric acid market once it runs, and the nitre order.
@@ -1019,6 +1032,47 @@ func crop_order_rows(works_read: Dictionary) -> void:
 func set_crop_order(crop: String, spin: SpinBox = null) -> Dictionary:
 	var amount := spin.value if spin != null else (float(crop_order_spins[crop].value) if crop_order_spins.has(crop) else 0.0)
 	var done: Dictionary = SandboxWorkspace.session.call("set_crop_order_in", RegionWorkspace.session, shown_region(), crop, amount)
+	status.text = "" if done.get("ok", false) else WorksPanel.error_text(done)
+	if done.get("ok", false): SandboxWorkspace.changed.emit()
+	return done
+
+
+## FERM3S 「獣の皮・骨・肉の注文」: standing daily orders of hide pieces, bones and meat.
+const ANIMAL_ORDER_KEYS := {"hide": "regional_inventory.animal.order_hide", "bone": "regional_inventory.animal.order_bone", "meat": "regional_inventory.animal.order_meat"}
+var animal_order_spins: Dictionary = {}
+
+
+func animal_order_rows(works_read: Dictionary) -> void:
+	if warehouse_rows.find_child("AnimalOrderTitle", false, false) != null: return
+	var supply: Variant = works_read.get("animal_order")
+	if not supply is Dictionary or not bool((supply as Dictionary).get("available", false)): return
+	var title := View.label(tr("regional_inventory.animal.title"), "SectionTitle", true)
+	title.name = "AnimalOrderTitle"
+	warehouse_rows.add_child(title)
+	animal_order_spins.clear()
+	for entry: Dictionary in (supply as Dictionary).get("supplies", []):
+		var code := str(entry.get("supply", ""))
+		if not ANIMAL_ORDER_KEYS.has(code): continue
+		var spin := WorksPanel.value_row(warehouse_rows, ANIMAL_ORDER_KEYS[code], "AnimalOrderKg_" + code, "%s", 0.0, 100000000.0, 1.0)
+		spin.set_value_no_signal(float(entry.get("order_kg_per_day", 0.0)))
+		animal_order_spins[code] = spin
+		View.button(warehouse_rows, tr("mine.rate.apply"), set_animal_order.bind(code, spin)).name = "AnimalOrderApply_" + code
+		for info: Array in [["AnimalPrice_" + code, "regional_inventory.milk.price", "%.2f" % float(entry.get("price_per_kg", 0.0))], ["AnimalCap_" + code, "regional_inventory.milk.cap", Bar.mass_number(float(entry.get("daily_cap_kg", 0.0)))], ["AnimalToday_" + code, "regional_inventory.milk.today", Bar.mass_number(float(entry.get("available_today_kg", 0.0)))]]:
+			var row := View.label(tr(str(info[1])) % str(info[2]), "MonoLabel", true)
+			row.name = str(info[0])
+			warehouse_rows.add_child(row)
+		var last: Variant = entry.get("last_buy")
+		if last is Dictionary and MILK_RESULT_KEYS.has(str(last.get("kind", ""))):
+			var text := tr(str(MILK_RESULT_KEYS[str(last.kind)]))
+			if "%s" in text: text = text % Bar.mass_number(float(last.get("bought_kg", 0.0)))
+			var res := View.label(text, "MutedLabel", true)
+			res.name = "AnimalLastBuy_" + code
+			warehouse_rows.add_child(res)
+
+
+func set_animal_order(code: String, spin: SpinBox = null) -> Dictionary:
+	var amount := spin.value if spin != null else (float(animal_order_spins[code].value) if animal_order_spins.has(code) else 0.0)
+	var done: Dictionary = SandboxWorkspace.session.call("set_animal_order_in", RegionWorkspace.session, shown_region(), code, amount)
 	status.text = "" if done.get("ok", false) else WorksPanel.error_text(done)
 	if done.get("ok", false): SandboxWorkspace.changed.emit()
 	return done

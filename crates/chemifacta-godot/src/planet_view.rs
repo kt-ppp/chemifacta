@@ -140,6 +140,13 @@ pub(crate) fn cargo_label(planet: Option<&World>, cargo: &str) -> String {
             | "chloroform"
             | "granulated_sugar"
             | "bone_char"
+            // FERM3.
+            | "hide_pieces"
+            | "animal_bone"
+            | "animal_meat"
+            | "animal_glue"
+            | "edible_gelatin"
+            | "preserved_food"
             // NUC1S / ELEC4S.
             | "uranium_yellow"
             | "thorium_nitrate"

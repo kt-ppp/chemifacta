@@ -27,6 +27,7 @@ const TABS := {
 	"silicon": ["silicon", "adv_panel.tab.silicon", "adv_panel.description.silicon"],
 	"nickel": ["nickel", "adv_panel.tab.nickel", "adv_panel.description.nickel"],
 	"cuprous": ["cuprous", "adv_panel.tab.cuprous", "adv_panel.description.cuprous"],
+	"provisions": ["provisions", "adv_panel.tab.provisions", "adv_panel.description.provisions"],
 }
 ## The record methods each bench writes (besides the work's own name).
 const METHODS := {
@@ -40,6 +41,8 @@ const METHODS := {
 	"silicon": [SavedText.SILICON_FURNACE, SavedText.SILICON_ASSAY, SavedText.SILICON_CHLORINATION, SavedText.SILICON_RECTIFICATION, SavedText.SILICON_ANALYSIS],
 	"cuprous": [SavedText.COPPER_PLATE_OXIDATION, SavedText.COPPER_PLATE_POLISH, SavedText.COPPER_SUGAR_REDUCTION, SavedText.COPPER_FILTRATION,
 		SavedText.COPPER_TUBE_TEST, SavedText.COPPER_HYDROGEN_ASSAY],
+	"provisions": [SavedText.GLUE_STOCK_PREPARATION, SavedText.BONE_LEACHING, SavedText.GLUE_BOILING, SavedText.GLUE_FINISHING,
+		SavedText.STARCH_WASHING, SavedText.FOOD_CURING, SavedText.PROVISION_TEST],
 }
 const REFUSALS := {
 	"short": "elec_panel.refusal.short",
@@ -69,6 +72,36 @@ const REFUSALS := {
 	"copper_time": "soap_panel.refusal.time",
 	"copper_no_oxide": "adv_panel.refusal.copper_no_oxide",
 	"copper_nothing_to_filter": "adv_panel.refusal.copper_nothing_to_filter",
+	# FERM3S.
+	"pv_wrong_material": "ferm2_panel.refusal.wrong_material",
+	"pv_acid_out_of_range": "adv_panel.refusal.pv_acid_out_of_range",
+	"pv_already_dry": "adv_panel.refusal.pv_already_dry",
+	"pv_already_that_strong": "adv_panel.refusal.pv_already_that_strong",
+	"pv_charge_out_of_range": "adv_panel.refusal.pv_charge_out_of_range",
+	"pv_days_out_of_range": "adv_panel.refusal.pv_days_out_of_range",
+	"pv_empty_lot": "adv_panel.refusal.pv_empty_lot",
+	"pv_fineness_out_of_range": "adv_panel.refusal.pv_fineness_out_of_range",
+	"pv_hours_out_of_range": "adv_panel.refusal.pv_hours_out_of_range",
+	"pv_jelly_melts": "adv_panel.refusal.pv_jelly_melts",
+	"pv_meat_is_salted": "adv_panel.refusal.pv_meat_is_salted",
+	"pv_no_collagen": "adv_panel.refusal.pv_no_collagen",
+	"pv_no_gelatin": "adv_panel.refusal.pv_no_gelatin",
+	"pv_no_phosphate": "adv_panel.refusal.pv_no_phosphate",
+	"pv_no_preservative": "adv_panel.refusal.pv_no_preservative",
+	"pv_no_starch": "adv_panel.refusal.pv_no_starch",
+	"pv_no_water": "adv_panel.refusal.pv_no_water",
+	"pv_not_enough_reagent": "adv_panel.refusal.pv_not_enough_reagent",
+	"pv_not_enough_water": "adv_panel.refusal.pv_not_enough_water",
+	"pv_not_water": "adv_panel.refusal.pv_not_water",
+	"pv_solids_out_of_range": "adv_panel.refusal.pv_solids_out_of_range",
+	"pv_spoiled": "adv_panel.refusal.pv_spoiled",
+	"pv_starch_pastes": "adv_panel.refusal.pv_starch_pastes",
+	"pv_temperature_out_of_range": "adv_panel.refusal.pv_temperature_out_of_range",
+	"pv_thickness_out_of_range": "adv_panel.refusal.pv_thickness_out_of_range",
+	"pv_washings_out_of_range": "adv_panel.refusal.pv_washings_out_of_range",
+	"pv_will_not_set": "adv_panel.refusal.pv_will_not_set",
+	"pv_below_plate_standard": "adv_panel.refusal.pv_below_plate_standard",
+	"pv_same_lot": "adv_panel.refusal.pv_same_lot",
 }
 
 ## A dropdown's entry for the newest sheet, plate or emulsion.
@@ -310,6 +343,7 @@ func _build_operations(parent: Control) -> void:
 		"photo": _build_photo(col)
 		"silicon": _build_silicon(col)
 		"cuprous": _build_cuprous(col)
+		"provisions": _build_provisions(col)
 
 	col.add_child(HSeparator.new())
 	col.add_child(View.label(tr("research_work.draft.title"), "NoteLabel"))
@@ -805,6 +839,142 @@ func _build_cuprous(col: Control) -> void:
 	_note(boat, "adv_panel.warning.cuprous_hydrogen", "AdvHydrogenWarning", "DangerLabel")
 
 
+## FERM3S: glue and gelatin from hide pieces and bones, tuber starch, and
+## salting and pickling. The stock jar of hide pieces or bones is itself the
+## charge; what a step draws off or makes goes into a new container.
+func _build_provisions(col: Control) -> void:
+	var charges := ["pv-hide", "pv-bone"]
+	var stock := _section(col, "", "AdvPvStockSection")
+	var washed := _lot_only(stock, "AdvPvStock", charges, [])
+	var wash_water := _value_row(stock, "adv_panel.input.pv_water", 0, 2000000, 100, 200000, "AdvPvWashWater")
+	_button(stock, "pv_wash", func(): _queue("pv_wash", {"stock": _chosen(washed)[0], "water_grams": wash_water.value},
+		[_chosen(washed)[1], _number("adv_panel.input.pv_water", wash_water.value)]))
+	var lime := _lot_row(stock, "AdvPvLime", ["pv-lime"], [], 2000.0, 10000.0)
+	var lime_water := _value_row(stock, "adv_panel.input.pv_water", 0, 2000000, 100, 60000, "AdvPvLimeWater")
+	var lime_temperature := _value_row(stock, "adv_panel.input.pv_temperature", 0, 100, 1, 10, "AdvPvLimeTemperature")
+	var lime_days := _value_row(stock, "adv_panel.input.pv_days", 0, 200, 1, 60, "AdvPvLimeDays")
+	_button(stock, "pv_lime", func(): _queue("pv_lime",
+		{"stock": _chosen(washed)[0], "lime": _chosen(lime[0])[0], "lime_grams": lime[1].value, "water_grams": lime_water.value,
+			"temperature_c": lime_temperature.value, "days": lime_days.value},
+		[_chosen(washed)[1], _number("adv_panel.input.pv_days", lime_days.value)]))
+	var delime := _lot_row(stock, "AdvPvDelimeAcid", ["pv-acid"], [], 4000.0, 60000.0)
+	var delime_water := _value_row(stock, "adv_panel.input.pv_water", 0, 2000000, 100, 400000, "AdvPvDelimeWater")
+	_button(stock, "pv_delime", func(): _queue("pv_delime",
+		{"stock": _chosen(washed)[0], "acid": _chosen(delime[0])[0], "acid_grams": delime[1].value, "water_grams": delime_water.value},
+		[_chosen(washed)[1]]))
+
+	var bones := _section(col, "", "AdvPvBoneSection")
+	var bone := _lot_only(bones, "AdvPvBone", ["pv-bone"], [])
+	var acid := _lot_row(bones, "AdvPvBoneAcid", ["pv-acid"], [], 21000.0, 60000.0)
+	var acid_water := _value_row(bones, "adv_panel.input.pv_water", 0, 2000000, 100, 130000, "AdvPvBoneWater")
+	var acid_temperature := _value_row(bones, "adv_panel.input.pv_temperature", 0, 100, 1, 15, "AdvPvBoneTemperature")
+	var acid_days := _value_row(bones, "adv_panel.input.pv_days", 0, 200, 1, 21, "AdvPvBoneDays")
+	_button(bones, "pv_demineralise", func(): _queue("pv_demineralise",
+		{"bone": _chosen(bone)[0], "acid": _chosen(acid[0])[0], "acid_grams": acid[1].value, "water_grams": acid_water.value,
+			"temperature_c": acid_temperature.value, "days": acid_days.value},
+		[_chosen(bone)[1], _number("adv_panel.input.pv_days", acid_days.value)]))
+	var leach := _lot_only(bones, "AdvPvLeach", ["auto:leach"], ["leach"])
+	var phosphate_lime := _lot_row(bones, "AdvPvPhosphateLime", ["pv-lime"], [], 3000.0, 10000.0)
+	_button(bones, "pv_phosphate", func(): _queue("pv_phosphate",
+		{"leach": _chosen(leach)[0], "lime": _chosen(phosphate_lime[0])[0], "lime_grams": phosphate_lime[1].value},
+		[_chosen(leach)[1]]))
+
+	var boil := _section(col, "", "AdvPvBoilSection")
+	var boiled := _lot_only(boil, "AdvPvBoilStock", charges, [])
+	var boil_water := _value_row(boil, "adv_panel.input.pv_water", 0, 2000000, 100, 50000, "AdvPvBoilWater")
+	var boil_temperature := _value_row(boil, "adv_panel.input.pv_temperature", 0, 150, 1, 60, "AdvPvBoilTemperature")
+	var boil_hours := _value_row(boil, "adv_panel.input.pv_hours", 0, 60, 0.25, 6, "AdvPvBoilHours")
+	_button(boil, "pv_boil", func(): _queue("pv_boil",
+		{"stock": _chosen(boiled)[0], "water_grams": boil_water.value, "temperature_c": boil_temperature.value, "hours": boil_hours.value},
+		[_chosen(boiled)[1], _number("adv_panel.input.pv_temperature", boil_temperature.value), _number("adv_panel.input.pv_hours", boil_hours.value)]))
+	var first := _lot_only(boil, "AdvPvBlendFirst", ["auto:liquor"], ["liquor"])
+	var second := _lot_only(boil, "AdvPvBlendSecond", [], ["liquor"])
+	_button(boil, "pv_blend", func(): _queue("pv_blend", {"first": _chosen(first)[0], "second": _chosen(second)[0]},
+		[_chosen(first)[1], _chosen(second)[1]]))
+
+	var finish := _section(col, "", "AdvPvFinishSection")
+	var liquor := _lot_only(finish, "AdvPvLiquor", ["auto:liquor"], ["liquor"])
+	var phosphoric := _lot_row(finish, "AdvPvPhosphoric", ["pv-phosphoric"], [], 0.0, 2000.0)
+	_button(finish, "pv_clarify", func(): _queue("pv_clarify",
+		{"liquor": _chosen(liquor)[0], "acid": _chosen(phosphoric[0])[0], "acid_grams": phosphoric[1].value},
+		[_chosen(liquor)[1]]))
+	var solids := _value_row(finish, "adv_panel.input.pv_solids", 0, 100, 1, 30, "AdvPvSolids")
+	var pan := _value_row(finish, "adv_panel.input.pv_temperature", 0, 100, 1, 55, "AdvPvPanTemperature")
+	_button(finish, "pv_evaporate", func(): _queue("pv_evaporate",
+		{"liquor": _chosen(liquor)[0], "solids_percent": solids.value, "temperature_c": pan.value},
+		[_chosen(liquor)[1], _number("adv_panel.input.pv_solids", solids.value)]))
+	var air := _value_row(finish, "adv_panel.input.pv_temperature", 0, 100, 1, 18, "AdvPvAirTemperature")
+	_button(finish, "pv_dry_gelatin", func(): _queue("pv_dry_gelatin", {"jelly": _chosen(liquor)[0], "temperature_c": air.value},
+		[_chosen(liquor)[1], _number("adv_panel.input.pv_temperature", air.value)]))
+	_button(finish, "pv_pack", func(): _queue("pv_pack", {"sheets": _chosen(liquor)[0]}, [_chosen(liquor)[1]]))
+
+	var starch := _section(col, "", "AdvPvStarchSection")
+	var tuber := _lot_row(starch, "AdvPvTuber", ["pv-tuber"], [], 20000.0, 50000.0)
+	var rasp_water := _value_row(starch, "adv_panel.input.pv_water", 0, 2000000, 100, 40000, "AdvPvRaspWater")
+	var fineness := _value_row(starch, "adv_panel.input.pv_fineness", 0, 1, 0.05, 0.7, "AdvPvFineness")
+	_button(starch, "pv_rasp", func(): _queue("pv_rasp",
+		{"tuber": _chosen(tuber[0])[0], "tuber_grams": tuber[1].value, "water_grams": rasp_water.value, "fineness": snappedf(fineness.value, 0.05)},
+		_part_names([tuber])))
+	var milk := _lot_only(starch, "AdvPvMilk", ["auto:rasp-milk"], ["rasp-milk"])
+	var settle_water := _value_row(starch, "adv_panel.input.pv_water", 0, 2000000, 100, 60000, "AdvPvSettleWater")
+	var settle_hours := _value_row(starch, "adv_panel.input.pv_hours", 0, 60, 0.25, 4, "AdvPvSettleHours")
+	var washings := _value_row(starch, "adv_panel.input.pv_washings", 0, 10, 1, 2, "AdvPvWashings")
+	_button(starch, "pv_settle", func(): _queue("pv_settle",
+		{"milk": _chosen(milk)[0], "water_grams": settle_water.value, "hours": settle_hours.value, "washings": int(washings.value)},
+		[_chosen(milk)[1], _number("adv_panel.input.pv_washings", washings.value)]))
+	var starch_air := _value_row(starch, "adv_panel.input.pv_temperature", 0, 100, 1, 40, "AdvPvStarchTemperature")
+	_button(starch, "pv_dry_starch", func(): _queue("pv_dry_starch", {"cake": _chosen(milk)[0], "temperature_c": starch_air.value},
+		[_chosen(milk)[1], _number("adv_panel.input.pv_temperature", starch_air.value)]))
+
+	var cure := _section(col, "", "AdvPvCureSection")
+	var food := _lot_row(cure, "AdvPvFood", ["pv-meat", "pv-tuber", "pv-root"], [], 5000.0, 50000.0)
+	var salt := _poured_row(cure, "AdvPvSalt", [["pv-common-salt", "adv_panel.input.pv_salt"], ["pv-pure-salt", "adv_panel.input.pv_salt"]], 2500.0)
+	var bath := _poured_row(cure, "AdvPvBath", [["pv-vinegar", "adv_panel.input.pv_vinegar"], ["pv-water", "adv_panel.input.pv_water"]], 0.0)
+	var thickness := _value_row(cure, "adv_panel.input.pv_thickness", 1, 300, 1, 50, "AdvPvThickness")
+	var cure_temperature := _value_row(cure, "adv_panel.input.pv_temperature", 0, 100, 1, 15, "AdvPvCureTemperature")
+	var cure_days := _value_row(cure, "adv_panel.input.pv_days", 0, 200, 0.5, 20, "AdvPvCureDays")
+	_button(cure, "pv_cure", func(): _queue("pv_cure",
+		{"food": _chosen(food[0])[0], "food_grams": food[1].value, "salt": str(View.value(salt[0])), "salt_grams": salt[1].value,
+			"liquid": str(View.value(bath[0])), "liquid_grams": bath[1].value, "thickness_mm": thickness.value,
+			"temperature_c": cure_temperature.value, "days": cure_days.value},
+		_part_names([food]) + [_poured_text(salt), _poured_text(bath), _number("adv_panel.input.pv_days", cure_days.value)]))
+	_note(cure, "adv_panel.note.pv_keeping", "AdvPvKeepingNote")
+
+	var test := _section(col, "", "AdvPvTestSection")
+	var sample := _lot_only(test, "AdvPvSample", ["auto:liquor", "auto:cured", "auto:rasp-milk"] + charges,
+		["liquor", "cured", "cured-liquor", "rasp-milk", "rasp-pulp", "leach", "phosphate", "cake", "gelatin", "washings", "limeliquor", "delimed", "settled"])
+	var which := _named_choice(test, "", "AdvPvTest", [["look", "adv_panel.test.pv_look"], ["jelly", "adv_panel.test.pv_jelly"],
+		["ash", "adv_panel.test.pv_ash"], ["moisture", "adv_panel.test.pv_moisture"], ["iodine", "adv_panel.test.pv_iodine"],
+		["salt", "adv_panel.test.pv_salt"], ["water_activity", "adv_panel.test.pv_water_activity"], ["acidity", "adv_panel.test.pv_acidity"]])
+	_button(test, "pv_examine", func(): _queue("pv_examine", {"lot": _chosen(sample)[0], "test": str(View.value(which))},
+		[_chosen(sample)[1], which.get_item_text(which.selected)]))
+	_note(test, "adv_panel.note.pv_grade", "AdvPvGradeNote")
+
+
+## Salt or a liquid for curing: [dropdown, spin, entries]; the line's wording
+## follows the one chosen. Nothing (0 g) leaves it out.
+func _poured_row(parent: Control, node_name: String, entries: Array, grams: float) -> Array:
+	var line := View.row(parent)
+	line.add_theme_constant_override("separation", 6)
+	var choice := _dropdown(line, node_name)
+	for entry: Array in entries:
+		View.add_option(choice, tr(Words.STOCKS[entry[0]]), entry[0])
+	choice.select(0)
+	var label := View.label("", "NoteLabel")
+	line.add_child(label)
+	var spin := _spin(line, node_name + "Grams", 0.0, 100000.0, 100.0, grams)
+	var row := [choice, spin, entries, label]
+	var render := func(_x: Variant): label.text = _poured_text(row)
+	spin.value_changed.connect(render)
+	choice.item_selected.connect(render)
+	render.call(0)
+	return row
+
+
+func _poured_text(row: Array) -> String:
+	return _number(str(row[2][maxi(0, row[0].selected)][1]), row[1].value)
+
+
 # --- materials and containers -------------------------------------------------
 
 func _bench() -> Dictionary:
@@ -831,7 +1001,7 @@ func _item_text(lot: Dictionary) -> String:
 func _auto_text(entry: String) -> String:
 	var tag := entry.trim_prefix("auto:")
 	if tag == "cell": return tr(str(TABS[tab][1]))
-	var made := Words.made_name({"lead-acid": "la", "dry-cell": "lc", "nickel": "ni", "photo": "ph", "silicon": "si", "cuprous": "cx"}[key], tag)
+	var made := Words.made_name({"lead-acid": "la", "dry-cell": "lc", "nickel": "ni", "photo": "ph", "silicon": "si", "cuprous": "cx", "provisions": "pv"}[key], tag)
 	# The precipitate and the skin share a name: say which work it comes from.
 	var from := {"red": "cx_reduce", "filter-solid": "cx_filter", "skin": "cx_polish"}
 	if key == "cuprous" and from.has(tag):
@@ -995,7 +1165,7 @@ func _draft_steps() -> Array:
 
 ## The first run, furnace or analysis names the work (the session does too).
 static func draft_action(steps: Array) -> String:
-	var preparations := ["observe", "disassemble", "la_acid", "la_paste", "la_assemble", "dc_liquid", "dc_assemble", "ni_assemble", "ph_mix", "ph_dissolve", "ph_weigh", "cx_weigh"]
+	var preparations := ["observe", "disassemble", "la_acid", "la_paste", "la_assemble", "dc_liquid", "dc_assemble", "ni_assemble", "ph_mix", "ph_dissolve", "ph_weigh", "cx_weigh", "pv_examine"]
 	var chosen: Dictionary = steps[0] if not steps.is_empty() else {}
 	for step: Dictionary in steps:
 		if not str(step.kind) in preparations:
@@ -1319,6 +1489,9 @@ func _render_results(bench: Dictionary) -> void:
 				var warning := view.has("AccumulatorEvent") or view.has("DryCellEvent") or view.has("NickelEvent") or str(view.get("PhotoEvent", "")) == "AmmoniacalSilverStoodLong"
 				for line_index in lines.size():
 					_line(group, lines[line_index], "WarningLabel" if warning else "NoteLabel", prefix + "Seen_%d_%d" % [seen_index, line_index])
+			var verdict: Variant = entry.get("verdict")
+			if verdict != null:
+				_line(group, Words.verdict_line(name, verdict), "NoteLabel", prefix + "Verdict")
 			var ending: Variant = entry.get("ending")
 			if ending != null and Words.ENDINGS.has(str(ending)):
 				_line(group, tr(Words.ENDINGS[str(ending)]), "WarningLabel", prefix + "Ending")

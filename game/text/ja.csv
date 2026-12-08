@@ -2550,7 +2550,7 @@ works.error.not_land,この地点には建てられません（陸ではあり�
 works.error.temperature,この温度では計算できません。%d〜%d ℃ で選んでください。
 works.button.remove,撤去する
 works.confirm.remove,%sを撤去します。建設費は戻りません。よろしいですか？
-works.legend,△ 伐採所　□ 炭焼き窯　◆ コークス炉　▲ 高炉　◎ ガラス工房　▽ 石灰窯　○ 石けん工場　◁ 過リン酸石灰工場　▷ 硫安工場　☆ 動力所　❖ 食塩電解工場　◩ アンモニア合成工場　■ 硝酸工場　▤ 頁岩の乾留工場　▦ 製油所　▼ タール蒸留所　✚ アリザリン工場　◇ 木材乾留所　◉ ホルマリン工場　▨ タール酸の抽出所　⊗ 合成フェノール工場　▥ フェノール樹脂工場　⊘ カゼイン樹脂工場　◐ ゴム工場　★ 火薬庫　◧ 前処理所　◨ 蒸留所　◪ 酢の工場　◑ パルプ工場　◒ 二硫化炭素工場　◓ ビスコース工場　▩ 銅アンモニア工場　◔ 鉛の反射炉　◕ 鉛の溶鉱炉　▢ 湿式銅工場　◫ 火の精錬所　⊠ 電解精錬所　◊ 銅の製錬所（乾式）　▧ 銀の精錬所　◢ 製薬所　◣ 溶剤所　◤ 精糖所　∥ 蓄電池工場　▱ 感光紙工場　⬚ ケイ素の電気炉　⊖ 塩化ケイ素の工場　▶ ウランの工場　◀ モナズ石の工場　◌ ラジウムの分離室　☗ アルミニウムの電解所　◥ アルミナの工場　⊥ 陽極工場　✽ フッ化物工場
+works.legend,△ 伐採所　□ 炭焼き窯　◆ コークス炉　▲ 高炉　◎ ガラス工房　▽ 石灰窯　○ 石けん工場　◁ 過リン酸石灰工場　▷ 硫安工場　☆ 動力所　❖ 食塩電解工場　◩ アンモニア合成工場　■ 硝酸工場　▤ 頁岩の乾留工場　▦ 製油所　▼ タール蒸留所　✚ アリザリン工場　◇ 木材乾留所　◉ ホルマリン工場　▨ タール酸の抽出所　⊗ 合成フェノール工場　▥ フェノール樹脂工場　⊘ カゼイン樹脂工場　◐ ゴム工場　★ 火薬庫　◧ 前処理所　◨ 蒸留所　◪ 酢の工場　◑ パルプ工場　◒ 二硫化炭素工場　◓ ビスコース工場　▩ 銅アンモニア工場　◔ 鉛の反射炉　◕ 鉛の溶鉱炉　▢ 湿式銅工場　◫ 火の精錬所　⊠ 電解精錬所　◊ 銅の製錬所（乾式）　▧ 銀の精錬所　◢ 製薬所　◣ 溶剤所　◤ 精糖所　∥ 蓄電池工場　▱ 感光紙工場　⬚ ケイ素の電気炉　⊖ 塩化ケイ素の工場　▶ ウランの工場　◀ モナズ石の工場　◌ ラジウムの分離室　☗ アルミニウムの電解所　◥ アルミナの工場　⊥ 陽極工場　✽ フッ化物工場　♨ 膠とゼラチンの工場　⌂ 保存食の工場
 works.note.simplified,窯と炉の収率は、研究室とパイロットの試験の値をそのまま使っています。運賃は数えていますが、運ぶ日数は数えていません。
 works.name.blast_furnace,高炉
 works.furnace.rate,1 日に装入する鉱石の量 %s t
@@ -6931,3 +6931,193 @@ works.pot.released.fluoride_vapour,フッ化物の蒸気
 works.pot.released.pot_sludge,槽の泥
 works.al.note.own_goods,陽極・氷晶石・フッ化アルミニウムは、同じ地域の工場の在庫があれば先に使い、足りない分を商人から買います。
 works.al.note.anode_ash,陽極の灰が多いと、地金が 99 % を割って売れなくなることがあります。
+adv_panel.tab.provisions,膠と保存食
+adv_panel.description.provisions,獣の皮や骨を煮出して膠とゼラチンをつくり、丸芋からデンプンを洗い出します。塩や酢で食べ物を漬け、どれだけ日持ちするかを調べます。
+adv_panel.name.pv_hide,獣皮のくず
+adv_panel.name.pv_bone,獣の骨
+adv_panel.name.pv_lime,石灰
+adv_panel.name.pv_acid,塩酸
+adv_panel.name.pv_phosphoric,リン酸
+adv_panel.name.pv_water,水
+adv_panel.name.pv_tuber,丸芋
+adv_panel.name.pv_root,甘根
+adv_panel.name.pv_meat,獣の肉
+adv_panel.name.pv_common_salt,並の塩
+adv_panel.name.pv_pure_salt,精製した塩
+adv_panel.name.pv_vinegar,酢
+adv_panel.instrument.pv_jelly,ゼリー強さの試験器
+adv_panel.instrument.pv_ash,灰分の炉
+adv_panel.instrument.pv_moisture,水分の乾燥器
+adv_panel.instrument.pv_salt,塩分の滴定
+adv_panel.instrument.pv_acid,酸度の滴定
+adv_panel.instrument.pv_hygrometer,湿度計（水分活性）
+adv_panel.op.pv_wash,洗う
+adv_panel.op.pv_lime,石灰に漬ける
+adv_panel.op.pv_delime,石灰を抜く
+adv_panel.op.pv_demineralise,塩酸で骨の灰を溶かす
+adv_panel.op.pv_phosphate,リン酸カルシウムを沈殿させる
+adv_panel.op.pv_boil,煮出す
+adv_panel.op.pv_blend,煮汁を合わせる
+adv_panel.op.pv_clarify,澄ませる
+adv_panel.op.pv_evaporate,煮詰める
+adv_panel.op.pv_dry_gelatin,板にして乾かす
+adv_panel.op.pv_pack,写真用として包む
+adv_panel.op.pv_rasp,すりおろす
+adv_panel.op.pv_settle,沈ませる
+adv_panel.op.pv_dry_starch,デンプンを乾かす
+adv_panel.op.pv_cure,漬ける
+adv_panel.op.pv_examine,調べる
+adv_panel.look.pv_salted_hide,塩をした皮
+adv_panel.look.pv_plump_hide,ふくらんだ皮
+adv_panel.look.pv_washed_hide,洗った皮
+adv_panel.look.pv_crushed_bone,砕いた骨
+adv_panel.look.pv_soft_ossein,柔らかくなった骨（オセイン）
+adv_panel.look.pv_clear_liquid,澄んだ液
+adv_panel.look.pv_cloudy_liquor,濁った煮汁
+adv_panel.look.pv_dark_liquor,暗い色の煮汁
+adv_panel.look.pv_pale_liquor,淡い色の煮汁
+adv_panel.look.pv_firm_jelly,固いゼリー
+adv_panel.look.pv_soft_jelly,柔らかいゼリー
+adv_panel.look.pv_cloudy_sheets,濁った板
+adv_panel.look.pv_pale_sheets,淡い色の板
+adv_panel.look.pv_amber_sheets,琥珀色の板
+adv_panel.look.pv_brown_sheets,褐色の板
+adv_panel.look.pv_white_precipitate,白い沈殿
+adv_panel.look.pv_starch_milk,デンプンの乳
+adv_panel.look.pv_wet_starch,湿ったデンプン
+adv_panel.look.pv_fibrous_pulp,繊維の多いかす
+adv_panel.look.pv_grey_starch,灰色のデンプン
+adv_panel.look.pv_white_starch,白いデンプン
+adv_panel.look.pv_tubers,丸芋
+adv_panel.look.pv_roots,甘根
+adv_panel.look.pv_fresh_meat,生の肉
+adv_panel.look.pv_salted_meat,塩漬けの肉
+adv_panel.look.pv_pickled_roots,漬けた根菜
+adv_panel.look.pv_spoiled_food,傷んだ食べ物
+adv_panel.look.pv_white_salt,白い塩
+adv_panel.look.pv_white_powder,白い粉
+adv_panel.look.pv_fuming_liquid,煙を出す液
+adv_panel.look.pv_sharp_liquid,つんとする液
+adv_panel.look.pv_curing_liquor,漬け汁
+adv_panel.look.pv_vapour,湯気
+adv_panel.look.pv_waste,くず
+adv_panel.test.pv_look,見る
+adv_panel.test.pv_jelly,ゼリー強さ
+adv_panel.test.pv_ash,灰分
+adv_panel.test.pv_moisture,水分
+adv_panel.test.pv_iodine,ヨウ素で調べる
+adv_panel.test.pv_salt,塩分
+adv_panel.test.pv_water_activity,水分活性
+adv_panel.test.pv_acidity,酸度
+adv_panel.reading.pv_jelly,ゼリー強さ %s
+adv_panel.reading.pv_ash,灰 %s %%
+adv_panel.reading.pv_moisture,水分 %s %%
+adv_panel.reading.pv_salt,塩分 %s %%
+adv_panel.reading.pv_activity,水分活性 %s
+adv_panel.reading.pv_acidity,酸度 %s %%
+adv_panel.verdict.pv_sets,固まりました
+adv_panel.verdict.pv_does_not_set,固まりません
+adv_panel.verdict.pv_iodine_blue,青紫になりました（デンプンがあります）
+adv_panel.verdict.pv_iodine_no_colour,色が変わりません
+adv_panel.verdict.pv_photographic,写真用
+adv_panel.verdict.pv_edible,食用
+adv_panel.verdict.pv_glue,膠
+adv_panel.verdict.pv_unsaleable,売れない品
+adv_panel.verdict.pv_keeps_long,長く持ちます
+adv_panel.verdict.pv_keeps_short,少しの間なら持ちます
+adv_panel.verdict.pv_not_cured,漬かっていません
+adv_panel.verdict.pv_spoiled,傷みました
+adv_panel.note.pv_grade,等級は、ゼリー強さと灰分で決まります。
+adv_panel.note.pv_keeping,塩や酸で水分活性や酸度が下がると、腐りにくくなります。
+adv_panel.input.pv_temperature,温度 %d ℃
+adv_panel.input.pv_hours,時間 %s 時間
+adv_panel.input.pv_days,日数 %s 日
+adv_panel.input.pv_water,水 %s g
+adv_panel.input.pv_washings,洗う回数 %d 回
+adv_panel.input.pv_salt,塩 %s g
+adv_panel.input.pv_vinegar,酢 %s g
+adv_panel.input.pv_solids,TODO(FERM3S) 固形分 %s %%
+adv_panel.input.pv_fineness,TODO(FERM3S) すりおろしの細かさ %s
+adv_panel.input.pv_thickness,TODO(FERM3S) 切り身の厚さ %s mm
+adv_panel.refusal.pv_acid_out_of_range,酸の量が範囲を外れています。
+adv_panel.refusal.pv_already_dry,もう乾いています。
+adv_panel.refusal.pv_already_that_strong,すでにその濃さです。
+adv_panel.refusal.pv_charge_out_of_range,入れる量が範囲を外れています。
+adv_panel.refusal.pv_days_out_of_range,日数が範囲を外れています。
+adv_panel.refusal.pv_empty_lot,中身がありません。
+adv_panel.refusal.pv_fineness_out_of_range,細かさが範囲を外れています。
+adv_panel.refusal.pv_hours_out_of_range,時間が範囲を外れています。
+adv_panel.refusal.pv_jelly_melts,この温度ではゼリーが溶けてしまいます。
+adv_panel.refusal.pv_meat_is_salted,この肉はもう塩漬けです。
+adv_panel.refusal.pv_no_collagen,膠のもと（コラーゲン）がありません。
+adv_panel.refusal.pv_no_gelatin,ゼラチンがありません。
+adv_panel.refusal.pv_no_phosphate,リン酸塩がありません。
+adv_panel.refusal.pv_no_preservative,塩も酢も入っていません。
+adv_panel.refusal.pv_no_starch,デンプンがありません。
+adv_panel.refusal.pv_no_water,水がありません。
+adv_panel.refusal.pv_not_enough_reagent,試薬が足りません。
+adv_panel.refusal.pv_not_enough_water,水が足りません。
+adv_panel.refusal.pv_not_water,これは水ではありません。
+adv_panel.refusal.pv_solids_out_of_range,固形分が範囲を外れています。
+adv_panel.refusal.pv_spoiled,傷んでいるので使えません。
+adv_panel.refusal.pv_starch_pastes,この温度ではデンプンが糊になってしまいます。
+adv_panel.refusal.pv_temperature_out_of_range,温度が範囲を外れています。
+adv_panel.refusal.pv_thickness_out_of_range,厚さが範囲を外れています。
+adv_panel.refusal.pv_washings_out_of_range,洗う回数が範囲を外れています。
+adv_panel.refusal.pv_will_not_set,この濃さでは固まりません。
+adv_panel.refusal.pv_below_plate_standard,TODO(FERM3S) 写真用の規格に届いていません。
+adv_panel.refusal.pv_same_lot,TODO(FERM3S) 同じ煮汁は合わせられません。
+saved_text.adv.glue_stock_preparation,皮と骨の下ごしらえ
+saved_text.adv.bone_leaching,骨の脱灰
+saved_text.adv.glue_boiling,膠の煮出し
+saved_text.adv.glue_finishing,膠の仕上げ
+saved_text.adv.starch_washing,デンプンの洗い出し
+saved_text.adv.food_curing,食べ物の漬け込み
+saved_text.adv.provision_test,膠と保存食の試験
+saved_text.ledger.animal_supplies,獣の皮・骨・肉の買い入れ
+works.name.glue_works,膠とゼラチンの工場
+works.name.preserving_works,保存食の工場
+works.ferm3.description.glue_works,獣の皮のくずや骨を石灰や塩酸で下ごしらえし、煮出して膠とゼラチンをつくります。骨は肥料の骨粉と取り合いになります。
+works.ferm3.description.preserving_works,獣の肉を塩で、丸芋や甘根を塩か酢で漬けて、日持ちする食べ物にします。
+works.ferm3.raw,原料
+works.ferm3.raw.hide,皮のくず
+works.ferm3.raw.bone,骨
+works.ferm3.target,つくる物
+works.ferm3.target.gelatin,ゼラチン
+works.ferm3.target.glue,膠
+works.ferm3.food,食べ物
+works.ferm3.food.meat,肉
+works.ferm3.food.tuber,丸芋
+works.ferm3.food.sweet_root,甘根
+works.ferm3.method,方法
+works.ferm3.method.salt,塩漬け
+works.ferm3.method.vinegar,酢漬け
+works.ferm3.meat_salt_only,肉は塩漬けだけです。
+works.item.hide_pieces,獣皮のくず
+works.item.animal_bone,獣の骨
+works.item.animal_meat,獣の肉
+works.item.animal_glue,膠
+works.item.edible_gelatin,食用ゼラチン
+works.item.preserved_food,保存食
+works.market_item.starch,デンプン
+works.ferm3.reason.no_hide_pieces,獣皮のくずが届いていません。
+works.ferm3.reason.no_animal_bone,獣の骨が届いていません。
+works.ferm3.reason.no_animal_meat,獣の肉が届いていません。
+works.ferm3.error.off_specification,TODO(FERM3S) 規格に合わないので、売れません。
+works.ferm3.error.no_animal_glue,膠の在庫がありません。
+works.ferm3.error.no_edible_gelatin,食用ゼラチンの在庫がありません。
+works.ferm3.error.no_starch,デンプンの在庫がありません。
+works.ferm3.error.no_preserved_food,保存食の在庫がありません。
+works.ferm3.released.glue_liquor,煮汁の残り
+works.ferm3.released.glue_spent_stock,煮がら
+works.ferm3.released.glue_filter_cake,ろ過のかす
+works.ferm3.released.glue_phosphate,リン酸カルシウム
+works.ferm3.released.glue_spoiled,傷んだ原料
+works.ferm3.released.glue_vapour,湯気
+works.ferm3.released.curing_liquor,漬け汁
+regional_inventory.animal.title,獣の皮・骨・肉の注文
+regional_inventory.animal.order_hide,皮のくず %s kg/日
+regional_inventory.animal.order_bone,骨 %s kg/日
+regional_inventory.animal.order_meat,肉 %s kg/日
+regional_inventory.animal_glue_market.note_grade,ゼリー強さが高いほど高く売れます。
+regional_inventory.preserved_food_market.note_meat,肉の割合が高いほど高く売れます。

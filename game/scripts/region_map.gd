@@ -859,6 +859,19 @@ func _draw_works_mark(center: Vector2, kind: String) -> void:
 			draw_line(center + Vector2(-6.5, -6.5), center + Vector2(6.5, 6.5), ACCENT, 1.6)
 			draw_line(center + Vector2(-6.5, 6.5), center + Vector2(6.5, -6.5), ACCENT, 1.6)
 		return
+	if kind == "glue_works":
+		# FERM3S: ♨ glue and gelatin works (steam over a pan).
+		draw_circle(center, 9.5, Color("11151B"))
+		draw_arc(center + Vector2(0, 0.5), 7.0, 0.15, PI - 0.15, 20, ACCENT, 1.8, true)
+		for x: float in [-3.5, 0.0, 3.5]:
+			draw_polyline(PackedVector2Array([center + Vector2(x, 2.5), center + Vector2(x - 1.3, -0.7), center + Vector2(x + 1.3, -3.9), center + Vector2(x, -7.0)]), ACCENT, 1.4, true)
+		return
+	if kind == "preserving_works":
+		# FERM3S: ⌂ preserving works (a store house).
+		var house := PackedVector2Array([center + Vector2(-6.5, 7.0), center + Vector2(-6.5, -1.0), center + Vector2(0, -8.0), center + Vector2(6.5, -1.0), center + Vector2(6.5, 7.0)])
+		draw_rect(Rect2(center - Vector2(8.5, 8.5), Vector2(17, 17)), Color("11151B"))
+		draw_polyline(PackedVector2Array([house[0], house[1], house[2], house[3], house[4], house[0]]), ACCENT, 1.8, true)
+		return
 	if kind == "starch_sugar_works":
 		# FERM1-3: ◧ starch/sugar pre-treatment works (left half filled).
 		draw_rect(Rect2(center - Vector2(8.5, 8.5), Vector2(17, 17)), Color("11151B"))
