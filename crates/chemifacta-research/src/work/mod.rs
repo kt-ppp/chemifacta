@@ -1600,6 +1600,7 @@ impl WorkState {
         let lab = job.draft.laboratory;
         let bench = job.draft.bench;
         let method = job.draft.method.clone();
+        let peer_panel = job.peer.as_ref().map(|p| p.panel.clone());
         let started = job.started_day.ok_or_else(|| error("start day"))?;
         let (first_event, more_events) = (job.start_event, job.more_events.clone());
         // RT1b-3: the observations reach the notebook on the day, like the
@@ -1607,8 +1608,19 @@ impl WorkState {
         // panel's own 「ノートに記録」 adds its study's notes.
         let mut groups: Vec<Group<'_>> = Vec::new();
         for s in &steps[..prefix.min(steps.len())] {
+            let mut operation = PlayerOperation::from(&s.step.operation);
+            // FIX6: a transfer records the bench it left and the one it reached.
+            if let PlayerOperation::HandOverLot {
+                source,
+                destination,
+                ..
+            } = &mut operation
+            {
+                *source = Some(work.panel.clone());
+                destination.clone_from(&peer_panel);
+            }
             let step = NotebookStep {
-                operation: PlayerOperation::from(&s.step.operation),
+                operation,
                 report: s.step.result.player_view(),
             };
             // ELEC2c, ORG1d-2: a salt cell record names the anode it ran

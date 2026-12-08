@@ -7075,6 +7075,7 @@ adv_panel.refusal.pv_below_plate_standard,写真用の規格に届いていま�
 adv_panel.refusal.pv_same_lot,同じ煮汁は合わせられません。
 adv_panel.transfer.button,ほかの実験台へ移す
 adv_panel.transfer.destination,移す先
+adv_panel.transfer.route,%s から %s へ
 saved_text.adv.glue_stock_preparation,皮と骨の下ごしらえ
 saved_text.adv.bone_leaching,骨の脱灰
 saved_text.adv.glue_boiling,膠の煮出し

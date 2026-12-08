@@ -19,7 +19,7 @@
 //! the warehouse's acetic acid let down to a pickling vinegar). Their days are
 //! those of `chemifacta_core::provisions::works`.
 
-use super::ferm::{FermLimit, FermWorksSettings, to_region};
+use super::ferm::{FermLimit, FermWorksSettings, Short, largest_day, to_region};
 use super::resin::Medium;
 use super::*;
 use chemifacta_core::{
@@ -311,24 +311,6 @@ struct Need2 {
     merchants: Vec<(&'static str, f64)>,
 }
 
-/// Why a day of some size cannot run.
-#[derive(Clone, Copy)]
-enum Short {
-    /// Something the works needs is short.
-    Of(FermLimit),
-    /// The model refuses the lot, which includes a charge too small for its
-    /// operations. It names the main feed, but says nothing about a shortage.
-    Refused(FermLimit),
-}
-
-impl Short {
-    fn limit(self) -> FermLimit {
-        match self {
-            Self::Of(limit) | Self::Refused(limit) => limit,
-        }
-    }
-}
-
 struct Plan2 {
     grams: u64,
     feeds: Vec<(&'static str, ItemPlan)>,
@@ -392,48 +374,6 @@ fn run_batch(
         Err(food::FoodError::Refused(_)) => Ok(Err(())),
         Err(e) => Err(error(e)),
     }
-}
-
-/// The largest day of up to `full` grams that runs and what holds it back, or,
-/// if no day runs, what is short.
-fn largest_day(
-    full: u64,
-    mut try_day: impl FnMut(u64) -> Result<std::result::Result<Plan2, Short>>,
-) -> Result<std::result::Result<(Plan2, Option<FermLimit>), FermLimit>> {
-    let mut short = match try_day(full)? {
-        Ok(plan) => return Ok(Ok((plan, None))),
-        Err(short) => short,
-    };
-    // The shortage of the smallest day tried.
-    let mut lacking = match short {
-        Short::Of(limit) => Some(limit),
-        Short::Refused(_) => None,
-    };
-    let (mut low, mut high) = (0, full);
-    let mut best: Option<Plan2> = None;
-    while high - low > (full / 1_000_000).max(1) {
-        let mid = low + (high - low) / 2;
-        match try_day(mid)? {
-            Ok(plan) => {
-                low = plan.grams;
-                best = Some(plan);
-            }
-            Err(s) => {
-                high = mid;
-                short = s;
-                if let Short::Of(limit) = s {
-                    lacking = Some(limit);
-                }
-            }
-        }
-    }
-    Ok(match best {
-        // The failure just above the day that runs holds it back.
-        Some(plan) => Ok((plan, Some(short.limit()))),
-        // No day runs. The smallest ones are refused as too small a charge, so
-        // a shortage says more than that last refusal.
-        None => Err(lacking.unwrap_or(short.limit())),
-    })
 }
 
 impl RegionalIndustry {

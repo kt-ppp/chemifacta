@@ -1445,3 +1445,39 @@ impl RegionalIndustry {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// FIX6: the search for a smaller day goes down to 1 g. The furnaces' and
+    /// the potline's models take it, so their refusal never hides a shortage.
+    #[test]
+    fn fix6_the_furnaces_and_the_potline_take_a_day_of_one_gram() {
+        let one = |record: &str, formula: &str, mol: f64| {
+            Lot::new(
+                "material.test",
+                "fix6",
+                vec![Component::Chemical {
+                    record: record.into(),
+                    formula: formula.into(),
+                    phase: "s".into(),
+                    mol,
+                }],
+            )
+        };
+        let sand = one("substance.quartz", "SiO2", 0.001 / 0.060_084_3);
+        let sample = one("species.legacy_056", "C", 100.0);
+        for make in [AdvMake::SiliconMetal, AdvMake::SiliconCarbide] {
+            let kg =
+                adv::furnace_carbon_kg(&sand, &sample, furnace_make(make), elements().unwrap())
+                    .unwrap();
+            let carbon = one("species.legacy_056", "C", kg / 0.012_011);
+            assert!(
+                run_batch(make, &sand, Some(&carbon)).unwrap().is_some(),
+                "{make:?}"
+            );
+        }
+        potline_batch(0.001, &[]).unwrap();
+    }
+}

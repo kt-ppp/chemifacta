@@ -37,6 +37,7 @@ mod t1b1;
 mod t1c;
 mod w4_economy;
 
+mod fix6_stop_reason;
 mod met2a2_copper_sale;
 mod met2a2_wet_copper;
 mod met2b31_copper_flux;

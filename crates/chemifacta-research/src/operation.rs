@@ -221,6 +221,12 @@ pub enum PlayerOperation {
     /// FIX5: a lot carried to another bench of the laboratory.
     HandOverLot {
         from: String,
+        /// FIX6: the panel keys of the bench the lot left and of the one it
+        /// went to. Records made before have none.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        source: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        destination: Option<String>,
     },
     FireCrucible {
         charge: String,
@@ -2646,7 +2652,12 @@ impl From<&Operation> for PlayerOperation {
                 mass_kg: *mass_kg,
             },
             Operation::ReceiveLot { to, .. } => Self::ReceiveLot { to: to.clone() },
-            Operation::HandOverLot { from } => Self::HandOverLot { from: from.clone() },
+            // The benches are the research job's, not the laboratory's.
+            Operation::HandOverLot { from } => Self::HandOverLot {
+                from: from.clone(),
+                source: None,
+                destination: None,
+            },
             Operation::FireCrucible {
                 charge,
                 pack,
