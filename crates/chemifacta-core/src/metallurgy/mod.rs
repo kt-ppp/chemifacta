@@ -24,6 +24,7 @@ pub mod silver;
 pub mod silver_works;
 pub mod slag;
 pub mod thermo;
+pub mod zinc;
 
 use thiserror::Error;
 

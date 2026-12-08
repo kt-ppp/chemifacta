@@ -1,0 +1,425 @@
+# MET4 ledger records (2026-12-08, docs/process/MET4.md): the zinc materials and the USGS Bulletin 2131 rows of
+# zinc (crystal, liquid, gas) and smithsonite. Sphalerite and zincite are in met3a.toml; C, CO, CO2 in usgs-b2131.toml.
+schema_version = 1
+
+[[records]]
+id = "substance.smithsonite"
+name = "smithsonite (zinc carbonate)"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "ZnCO3"
+phase = "s"
+description = "Rhombohedral ZnCO3 (USGS B2131 printed p.275); the calamine ore of the zinc bench (MET4)."
+components = []
+
+[[records]]
+id = "material.zinc_blende_ore"
+name = "zinc blende ore"
+aliases = []
+kind = "natural_feed"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Ore lot: sphalerite with pyrite and quartz gangue (MET4). The lot carries its own component amounts."
+components = ["substance.sphalerite", "species.legacy_071", "substance.quartz"]
+
+[[records]]
+id = "material.calamine_ore"
+name = "calamine ore"
+aliases = []
+kind = "natural_feed"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Ore lot: zinc carbonate with quartz gangue (MET4, bench only). The lot carries its own component amounts."
+components = ["substance.smithsonite", "substance.quartz"]
+
+[[records]]
+id = "material.roasted_zinc_ore"
+name = "roasted zinc ore"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Roasted blende or calcined calamine (MET4): zinc oxide with the zinc sulfide not roasted, iron oxide and gangue. The lot carries its own component amounts."
+components = ["substance.zincite", "substance.sphalerite", "species.legacy_071", "species.legacy_072", "substance.smithsonite", "substance.quartz"]
+
+[[records]]
+id = "material.spelter"
+name = "spelter (smelted zinc)"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Zinc tapped from a condenser (MET4), with the traces it carried. The lot carries its own component amounts."
+components = ["substance.zinc", "substance.silver"]
+
+[[records]]
+id = "material.zinc_blue_powder"
+name = "zinc blue powder"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Fine zinc droplets coated with oxide from a condenser (MET4); it must be distilled again. The lot carries its own component amounts."
+components = ["substance.zinc", "substance.zincite"]
+
+[[records]]
+id = "material.zinc_retort_residue"
+name = "zinc retort residue"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "What stays in a zinc retort (MET4): unreduced oxide, sulfide, iron, gangue, coal ash and carbon left over. The lot carries its own component amounts."
+components = ["substance.zincite", "substance.sphalerite", "substance.iron", "species.legacy_072", "substance.quartz", "species.legacy_056"]
+
+[[records]]
+id = "material.parkes_zinc_crust"
+name = "zinc-silver-lead crust"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "The crust skimmed off a Parkes kettle (MET4): zinc, the silver it collected and the lead that came with it. The lot carries its own component amounts."
+components = ["substance.zinc", "substance.silver", "substance.lead"]
+
+[[records]]
+id = "material.desilvered_lead"
+name = "desilvered lead"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Lead of a Parkes kettle after the crust is skimmed (MET4): it holds dissolved zinc and a trace of silver. The lot carries its own component amounts."
+components = ["substance.lead", "substance.zinc", "substance.silver"]
+
+[[records]]
+id = "material.parkes_retort_bullion"
+name = "retort bullion"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Lead and silver left in the retort after the zinc of a Parkes crust is distilled off (MET4), with the zinc and the dross that stayed. The lot carries its own component amounts."
+components = ["substance.lead", "substance.silver", "substance.zinc"]
+
+[[records]]
+id = "material.dezincing_skimmings"
+name = "dezincing skimmings"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Oxides skimmed while the zinc is burnt out of desilvered lead (MET4): zinc oxide and lead oxide with a trace of silver. The lot carries its own component amounts."
+components = ["substance.zincite", "substance.lead_oxide", "substance.silver"]
+
+[[properties]]
+id = "usgs.zinc_crystal.formation_enthalpy"
+record = "substance.zinc"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.117, PDF p.123; ZINC (REFERENCE STATE) Zn, hexagonal close-packed crystals 298.15-692.7 K; column formation_enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [0.0]
+notes = "MET4: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1.2 %."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.zinc_crystal.heat_capacity"
+record = "substance.zinc"
+quantity = "heat_capacity"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.117, PDF p.123; ZINC (REFERENCE STATE) Zn, hexagonal close-packed crystals 298.15-692.7 K; column heat_capacity"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 25.39, 300.0, 25.41, 400.0, 26.36, 500.0, 27.39, 600.0, 28.57, 692.7, 29.81]
+notes = "MET4: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1.2 %."
+[properties.validity]
+temperature_k = { min = 298.15, max = 692.7 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.zinc_crystal.entropy"
+record = "substance.zinc"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.117, PDF p.123; ZINC (REFERENCE STATE) Zn, hexagonal close-packed crystals 298.15-692.7 K; column entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 41.63, 300.0, 41.79, 400.0, 49.23, 500.0, 55.22, 600.0, 60.31, 692.7, 64.5]
+notes = "MET4: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1.2 %."
+[properties.validity]
+temperature_k = { min = 298.15, max = 692.7 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.zinc_crystal.enthalpy_increment"
+record = "substance.zinc"
+quantity = "enthalpy_increment"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.117, PDF p.123; ZINC (REFERENCE STATE) Zn, hexagonal close-packed crystals 298.15-692.7 K; column enthalpy_increment"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 0.0, 300.0, 48.0, 400.0, 2636.0, 500.0, 5320.0, 600.0, 8118.0, 692.7, 10820.0]
+notes = "MET4: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1.2 %. enthalpy_increment = T x printed (H-H298)/T."
+[properties.validity]
+temperature_k = { min = 298.15, max = 692.7 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.zinc_liquid.formation_enthalpy"
+record = "substance.zinc"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.117, PDF p.123; ZINC (REFERENCE STATE) Zn, liquid 692.7-1180.2 K; column formation_enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [0.0]
+notes = "MET4: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1.2 %."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.zinc_liquid.heat_capacity"
+record = "substance.zinc"
+quantity = "heat_capacity"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.117, PDF p.123; ZINC (REFERENCE STATE) Zn, liquid 692.7-1180.2 K; column heat_capacity"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [692.7, 31.38, 700.0, 31.38, 800.0, 31.38, 900.0, 31.38, 1000.0, 31.38, 1100.0, 31.38, 1180.2, 31.38]
+notes = "MET4: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1.2 %."
+[properties.validity]
+temperature_k = { min = 692.7, max = 1180.2 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.zinc_liquid.entropy"
+record = "substance.zinc"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.117, PDF p.123; ZINC (REFERENCE STATE) Zn, liquid 692.7-1180.2 K; column entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [692.7, 75.07, 700.0, 75.4, 800.0, 79.59, 900.0, 83.29, 1000.0, 86.59, 1100.0, 89.58, 1180.2, 91.79]
+notes = "MET4: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1.2 %."
+[properties.validity]
+temperature_k = { min = 692.7, max = 1180.2 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.zinc_liquid.enthalpy_increment"
+record = "substance.zinc"
+quantity = "enthalpy_increment"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.117, PDF p.123; ZINC (REFERENCE STATE) Zn, liquid 692.7-1180.2 K; column enthalpy_increment"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [692.7, 18142.0, 700.0, 18368.0, 800.0, 21512.0, 900.0, 24651.0, 1000.0, 27780.0, 1100.0, 30921.0, 1180.2, 33435.0]
+notes = "MET4: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1.2 %. enthalpy_increment = T x printed (H-H298)/T."
+[properties.validity]
+temperature_k = { min = 692.7, max = 1180.2 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.zinc_gas.formation_enthalpy"
+record = "substance.zinc"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.117, PDF p.123; ZINC (REFERENCE STATE) Zn, ideal monatomic gas 1180.2-1800 K; column formation_enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [0.0]
+notes = "MET4: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1.2 %."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.zinc_gas.heat_capacity"
+record = "substance.zinc"
+quantity = "heat_capacity"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.117, PDF p.123; ZINC (REFERENCE STATE) Zn, ideal monatomic gas 1180.2-1800 K; column heat_capacity"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [1180.2, 20.79, 1200.0, 20.79, 1300.0, 20.79, 1400.0, 20.79, 1500.0, 20.79, 1600.0, 20.79, 1700.0, 20.79, 1800.0, 20.79]
+notes = "MET4: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1.2 %."
+[properties.validity]
+temperature_k = { min = 1180.2, max = 1800.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.zinc_gas.entropy"
+record = "substance.zinc"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.117, PDF p.123; ZINC (REFERENCE STATE) Zn, ideal monatomic gas 1180.2-1800 K; column entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [1180.2, 189.5, 1200.0, 189.84, 1300.0, 191.51, 1400.0, 193.05, 1500.0, 194.48, 1600.0, 195.82, 1700.0, 197.08, 1800.0, 198.27]
+notes = "MET4: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1.2 %."
+[properties.validity]
+temperature_k = { min = 1180.2, max = 1800.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.zinc_gas.enthalpy_increment"
+record = "substance.zinc"
+quantity = "enthalpy_increment"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.117, PDF p.123; ZINC (REFERENCE STATE) Zn, ideal monatomic gas 1180.2-1800 K; column enthalpy_increment"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [1180.2, 148752.0, 1200.0, 149148.0, 1300.0, 151229.0, 1400.0, 153314.0, 1500.0, 155385.0, 1600.0, 157456.0, 1700.0, 159545.0, 1800.0, 161622.0]
+notes = "MET4: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1.2 %. enthalpy_increment = T x printed (H-H298)/T."
+[properties.validity]
+temperature_k = { min = 1180.2, max = 1800.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.smithsonite.formation_enthalpy"
+record = "substance.smithsonite"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.275, PDF p.281; SMITHSONITE ZnCO3, rhombohedral crystals 298.15-1200 K; column formation_enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [-817000.0]
+notes = "MET4: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1.2 %."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.smithsonite.heat_capacity"
+record = "substance.smithsonite"
+quantity = "heat_capacity"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.275, PDF p.281; SMITHSONITE ZnCO3, rhombohedral crystals 298.15-1200 K; column heat_capacity"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 80.05, 300.0, 80.29, 400.0, 91.77, 500.0, 101.01, 600.0, 108.79, 700.0, 115.57, 800.0, 121.64, 900.0, 127.19, 1000.0, 132.34, 1100.0, 137.18, 1200.0, 141.77]
+notes = "MET4: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1.2 %."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1200.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.smithsonite.entropy"
+record = "substance.smithsonite"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.275, PDF p.281; SMITHSONITE ZnCO3, rhombohedral crystals 298.15-1200 K; column entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 81.19, 300.0, 81.69, 400.0, 106.42, 500.0, 127.92, 600.0, 147.05, 700.0, 164.34, 800.0, 180.17, 900.0, 194.82, 1000.0, 208.49, 1100.0, 221.34, 1200.0, 233.47]
+notes = "MET4: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1.2 %."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1200.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.smithsonite.enthalpy_increment"
+record = "substance.smithsonite"
+quantity = "enthalpy_increment"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.275, PDF p.281; SMITHSONITE ZnCO3, rhombohedral crystals 298.15-1200 K; column enthalpy_increment"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 0.0, 300.0, 147.0, 400.0, 8772.0, 500.0, 18430.0, 600.0, 28926.0, 700.0, 40152.0, 800.0, 52016.0, 900.0, 64467.0, 1000.0, 77440.0, 1100.0, 90926.0, 1200.0, 104868.0]
+notes = "MET4: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1.2 %. enthalpy_increment = T x printed (H-H298)/T."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1200.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }

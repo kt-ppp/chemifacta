@@ -289,6 +289,16 @@ impl LeadThermo {
         Ok(h - kelvin * s)
     }
 
+    /// MET4: the Gibbs energy at 1 bar of a lead-system species, J/mol.
+    pub(crate) fn gibbs_of(&self, s: LeadSpecies, kelvin: f64) -> Result<f64, Error> {
+        self.gibbs(Sub::Lead(s), kelvin)
+    }
+
+    /// MET4: the Gibbs energy at 1 bar of a MET1 species, J/mol.
+    pub(crate) fn base_gibbs_of(&self, s: Species, kelvin: f64) -> Result<f64, Error> {
+        self.gibbs(Sub::Base(s), kelvin)
+    }
+
     /// Standard Gibbs energy of PbO + SO2 + 1/2 O2 = PbSO4, J/mol (<= 1000 K).
     pub fn sulfate_formation_gibbs(&self, kelvin: f64) -> Result<f64, Error> {
         let g = |s| self.gibbs(s, kelvin);

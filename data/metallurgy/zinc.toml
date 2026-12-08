@@ -1,0 +1,68 @@
+# MET4 (docs/process/MET4.md): the values of the zinc core, the roast of blende (or the
+# calcination of calamine) and the distillation of zinc in a retort of the Belgian kind.
+# Each value says what it is: [source] a printed figure, [estimate] computed from printed data,
+# [provisional] a game setting with no printed figure, [simplification] a model choice.
+# I = W. R. Ingalls, The Metallurgy of Zinc and Cadmium (1903), archive.org
+# metallurgyzinca00ingagoog (OCR read, page images not checked).
+schema_version = 1
+
+[roast]
+# "a temperature of approximately 900 C ... must be attained in the blende roasting furnace to
+# insure the requisite desulphurization" (I, ch. III). The accepted range around it is
+# [provisional]; below it zinc sulfate would form, for which there are no high-temperature rows
+# [simplification]; sphalerite rows end at 1300 K.
+min_k = 1073.15
+max_k = 1273.15
+# Oxygen supplied per oxygen that burns every sulfide of the charge.
+air_ratio_max = 1.5
+# The least sulfur, mass fraction of the roasted ore: good practice roasts "to about 1 % S"
+# (I, ch. III-IV). [source, OCR]
+residual_sulfur = 0.01
+
+[calcine]
+# Calamine alone (no sulfide): the accepted range of the calcination [provisional]; the CO2
+# pressure itself is computed from the USGS rows of smithsonite (to 1200 K).
+min_k = 673.15
+max_k = 1200.0
+
+[retort]
+# The temperature of the charge inside the retort; practice needs about 1300 C in the furnace
+# (I, ch. VI). Whether zinc comes over is computed (gas pressure at least 1 bar); the accepted
+# range is [provisional].
+charge_min_k = 1073.15
+charge_max_k = 1573.15
+# The condenser: practice liquefies the vapour between 415 and 550 C (I, ch. VI). The model
+# computes what a hotter condenser loses (vapour pressure) and makes dust below the melting
+# point; the accepted range is [provisional].
+condenser_min_k = 600.0
+condenser_max_k = 1100.0
+# Share of the zinc oxide that stays unreduced in the residue. Losses are 10 to 25 % of the
+# zinc, about half in the residues and half uncondensed (I, ch. XII p.533). [provisional split]
+unvolatilised = 0.06
+# Share of the zinc vapour lost into the retort walls, through them and through cracks and
+# joints before it reaches the condenser (I, ch. XII). [provisional]
+wall_and_leak = 0.07
+# Share of the condensed zinc that is blue powder: "about 5 to 10 %" (I, p.525). The
+# reoxidation by the carbon dioxide of the gas is computed on top of it. [source, OCR; 7 %]
+blue_powder = 0.07
+
+# The ore samples of the zinc bench, mass fractions; the rest is quartz gangue. [provisional]
+# game values: Belgian works distilled ores of about 40 to 50 % zinc, Silesian ones 20 to 25 %
+# (I, ch. XII).
+[[ore]]
+id = "blende"
+zns = 0.80
+fes2 = 0.05
+znco3 = 0.0
+
+[[ore]]
+id = "blende-poor"
+zns = 0.40
+fes2 = 0.12
+znco3 = 0.0
+
+[[ore]]
+id = "calamine"
+zns = 0.0
+fes2 = 0.0
+znco3 = 0.75
