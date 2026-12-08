@@ -338,11 +338,22 @@ struct Plan2 {
 }
 
 /// Silver of a day's merchants' chemicals (the same codes at the same price).
-fn merchants_silver(prices: &WorksInputPrices, merchants: &[(&'static str, f64)]) -> Result<u64> {
+/// `acid_content` is the HCl in a kg of the hydrochloric acid the works buys
+/// (1 for the pharmaceutical works, which counts the HCl itself).
+fn merchants_silver(
+    prices: &WorksInputPrices,
+    merchants: &[(&'static str, f64)],
+    acid_content: f64,
+) -> Result<u64> {
     let mut silver = 0u64;
     for (code, kg) in merchants {
+        let share = if *code == "hydrochloric_acid" {
+            prices.content_share(acid_content)
+        } else {
+            1.0
+        };
         silver = silver
-            .checked_add(charge_value(kg * prices.ferm2_price(code)?)?)
+            .checked_add(charge_value(kg * share * prices.ferm2_price(code)?)?)
             .ok_or_else(|| error("merchant silver overflow"))?;
     }
     Ok(silver)
@@ -542,7 +553,14 @@ impl RegionalIndustry {
             Err(short) => return Ok(Err(short)),
         };
         let mut freight: f64 = need.feeds.iter().map(|(_, p)| p.freight).sum();
-        let reagent_silver = merchants_silver(&self.input_prices()?, &need.merchants)?;
+        // The glue works buys its hydrochloric acid as the trade's solution.
+        let acid_content = if works.kind == WorksKind::GlueWorks {
+            provisions::settings().map_err(error)?.bench.acid_strength
+        } else {
+            1.0
+        };
+        let reagent_silver =
+            merchants_silver(&self.input_prices()?, &need.merchants, acid_content)?;
         let reagent_kg: f64 = need.merchants.iter().map(|(_, kg)| kg).sum();
         if reagent_kg > 0.0 {
             let city = road.city;

@@ -9,6 +9,8 @@
 # game reads the data files, not this ledger. `applied = false` rows keep the value of the file; `reason` says why.
 # More methods: feed_cost (the producers' cost at the base era's feeds), ratio_parent (the ratio to a ware of the
 # same era kept on the base era's price of that ware), wage_parity with `wage_dollars` (the day's wage of the year).
+# ECON4: cost_formula (the later wares' cost at the base era's feeds, see [[costs]] at the end; `before_econ4` is
+# the value a save from before ECON4 keeps).
 # Tooke II pages are read from the page images (archive.org historyofpriceso02tookuoft, n = page + 9).
 schema_version = 1
 
@@ -538,7 +540,8 @@ id = 'black_powder'
 ware = 'black powder'
 file = 'explosives.toml'
 key = 'trade.black_powder_silver_per_kg'
-value = 4.38
+value = 14.84
+before_econ4 = 4.38
 previous = 14.4
 unit = 'silver/kg'
 year = 1900
@@ -546,19 +549,19 @@ country = 'US'
 currency = 'dollars'
 class = 'derived'
 tier = 2
-method = 'wage_parity'
+method = 'cost_formula'
 applied = true
-target = 4.38
-wage_dollars = 2.0
+target = 14.84
 pending = 'gunpowder price 1782-94 (Government contract prices, Parliamentary papers)'
-note = 'US census 1900 wholesale value. Fallback: wage parity.'
+note = 'ECON4: the formula of this id under [[costs]].'
 
 [[prices]]
 id = 'dynamite'
 ware = 'dynamite'
 file = 'explosives.toml'
 key = 'trade.dynamite_silver_per_kg'
-value = 10.58
+value = 35.9
+before_econ4 = 10.58
 previous = 34.8
 unit = 'silver/kg'
 year = 1900
@@ -566,12 +569,11 @@ country = 'US'
 currency = 'dollars'
 class = 'derived'
 tier = 3
-method = 'wage_parity'
+method = 'cost_formula'
 applied = true
-target = 10.58
-wage_dollars = 2.0
+target = 35.9
 pending = 'incumbent: black powder (previous row)'
-note = 'Invented 1867; incumbent in the base era is black powder. Fallback: wage parity.'
+note = 'ECON4: the formula of this id under [[costs]].'
 
 [[prices]]
 id = 'acetic'
@@ -769,7 +771,8 @@ id = 'acetanilide'
 ware = 'acetanilide'
 file = 'ferm2-markets.toml'
 key = 'acetanilide.reference_price_per_kg'
-value = 29.4
+value = 54.69
+before_econ4 = 29.4
 previous = 174.0
 unit = 'silver/kg'
 year = 1919
@@ -777,11 +780,10 @@ country = 'US'
 currency = 'dollars'
 class = 'derived'
 tier = 3
-method = 'wage_parity'
+method = 'cost_formula'
 applied = true
-target = 29.4
-wage_dollars = 3.6
-note = 'incumbent: bark febrifuges (cinchona). War/post-war year.'
+target = 54.69
+note = 'ECON4: the formula of this id under [[costs]].'
 
 [[prices]]
 id = 'phenolic'
@@ -807,7 +809,8 @@ id = 'rayon'
 ware = 'rayon fibre'
 file = 'cellulose-market.toml'
 key = 'rayon_fiber.reference_price_per_kg'
-value = 69.72
+value = 154.09
+before_econ4 = 69.72
 previous = 510.0
 unit = 'silver/kg'
 year = 1927
@@ -815,11 +818,10 @@ country = 'US'
 currency = 'dollars'
 class = 'derived'
 tier = 3
-method = 'wage_parity'
+method = 'cost_formula'
 applied = true
-target = 69.72
-wage_dollars = 4.45
-note = 'ECON3b [provisional]: wage parity of 1927; 4.45 dollars a day is the NBER common-labour rate of 1927 (0.555 an hour x 8, FRED M08259 from the NBER).'
+target = 154.09
+note = 'ECON4: the formula of this id under [[costs]].'
 
 [[prices]]
 id = 'salicylic'
@@ -1640,54 +1642,54 @@ id = 'ferm_hcl'
 ware = 'hydrochloric acid (FERM2 merchant)'
 file = 'fermentation-works.toml'
 key = 'ferm2_merchant.hydrochloric_acid'
-value = 0.8
+value = 33.06
+before_econ4 = 0.8
 unit = 'silver/kg'
 year = 1900
 country = 'US'
 currency = 'dollars'
 class = 'derived'
 tier = 3
-method = 'pending'
-applied = false
-pending = 'muriatic acid price 1782-94'
-reason = 'ECON3c: no base-era datum; the works input stays at its own source until the datum is found (see docs/process/ECON3.md 14)'
-note = 'The config.toml older form holds 2.0.'
+method = 'cost_formula'
+applied = true
+target = 33.06
+note = 'ECON4: the formula of this id under [[costs]].'
 
 [[prices]]
 id = 'ferm_aniline'
 ware = 'aniline (FERM2 merchant)'
 file = 'fermentation-works.toml'
 key = 'ferm2_merchant.aniline'
-value = 6.0
+value = 49.23
+before_econ4 = 6.0
 unit = 'silver/kg'
 year = 1900
 country = 'US'
 currency = 'dollars'
 class = 'derived'
 tier = 3
-method = 'pending'
-applied = false
-pending = 'aniline (a ware of 1856 and later): wage parity of its first prices'
-reason = 'ECON3c: no base-era datum; the works input stays at its own source until the datum is found (see docs/process/ECON3.md 14)'
-note = ''
+method = 'cost_formula'
+applied = true
+target = 49.23
+note = 'ECON4: the formula of this id under [[costs]].'
 
 [[prices]]
 id = 'ferm_anhydride'
 ware = 'acetic anhydride (FERM2 merchant)'
 file = 'fermentation-works.toml'
 key = 'ferm2_merchant.acetic_anhydride'
-value = 8.0
+value = 46.8
+before_econ4 = 8.0
 unit = 'silver/kg'
 year = 1900
 country = 'US'
 currency = 'dollars'
 class = 'derived'
 tier = 3
-method = 'pending'
-applied = false
-pending = 'acetic anhydride price (a ware of 1852 and later)'
-reason = 'ECON3c: no base-era datum; the works input stays at its own source until the datum is found (see docs/process/ECON3.md 14)'
-note = ''
+method = 'cost_formula'
+applied = true
+target = 46.8
+note = 'ECON4: the formula of this id under [[costs]].'
 
 [[prices]]
 id = 'ferm_bone_char'
@@ -1893,7 +1895,8 @@ id = 'merchant_alumina'
 ware = 'alumina (ELEC4-3 merchant)'
 file = 'fermentation-works.toml'
 key = 'ferm2_merchant.alumina'
-value = 8.82
+value = 9.81
+before_econ4 = 8.82
 previous = 28.99
 unit = 'silver/kg'
 year = 1890
@@ -1901,19 +1904,19 @@ country = 'US'
 currency = 'dollars'
 class = 'derived'
 tier = 3
-method = 'wage_parity'
+method = 'cost_formula'
 applied = true
-target = 8.82
-wage_dollars = 2.0
+target = 9.81
 pending = 'the day wage of 1890 (not read: the 1900 wage of 2 dollars is used)'
-note = 'ELEC4-3: calcined alumina at 8 cents a pound, 1890 (Richards 1896, see ELEC4.md 6); 28.99 silver/kg at the gold parity.'
+note = 'ECON4: the formula of this id under [[costs]].'
 
 [[prices]]
 id = 'merchant_cryolite'
 ware = 'cryolite, refined (ELEC4-3 merchant)'
 file = 'fermentation-works.toml'
 key = 'ferm2_merchant.cryolite'
-value = 2.95
+value = 113.07
+before_econ4 = 2.95
 previous = 9.71
 unit = 'silver/kg'
 year = 1890
@@ -1921,30 +1924,29 @@ country = 'US'
 currency = 'dollars'
 class = 'derived'
 tier = 3
-method = 'wage_parity'
+method = 'cost_formula'
 applied = true
-target = 2.95
-wage_dollars = 2.0
+target = 113.07
 pending = 'the day wage of 1890 (not read: the 1900 wage of 2 dollars is used)'
-note = 'ELEC4-3: refined cryolite 60 dollars a long ton (ELEC4.md 6, the customs value of the crude mineral being 9 dollars a ton); 9.71 silver/kg at the gold parity.'
+note = 'ECON4: the formula of this id under [[costs]].'
 
 [[prices]]
 id = 'merchant_aluminium_fluoride'
 ware = 'aluminium fluoride (ELEC4-3 merchant)'
 file = 'fermentation-works.toml'
 key = 'ferm2_merchant.aluminium_fluoride'
-value = 4.43
+value = 78.49
+before_econ4 = 4.43
 unit = 'silver/kg'
 year = 1900
 country = 'US'
 currency = 'dollars'
 class = 'provisional'
 tier = 3
-method = 'pending'
-applied = false
-pending = 'aluminium fluoride: a ware of 1930 and later (here 1.5 times the cryolite, no source)'
-reason = 'ECON3c: no base-era datum; the works input stays at its own source until the datum is found (see docs/process/ECON3.md 14)'
-note = ''
+method = 'cost_formula'
+applied = true
+target = 78.49
+note = 'ECON4: the formula of this id under [[costs]].'
 
 [[prices]]
 id = 'merchant_fluorspar'

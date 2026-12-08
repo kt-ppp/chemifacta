@@ -193,10 +193,12 @@ water_kg_per_kg = 2.0
 # have a ledger row (caustic soda, lime, bleaching powder, salt, ethanol) are the
 # ledger's; the others stay at their own sources, see data/economy/price-eras.toml.
 [ferm2_merchant]
+# ECON4: hydrochloric_acid (a kg of HCl), aniline, acetic_anhydride, alumina, cryolite and aluminium_fluoride are
+# their cost at the base era's prices (data/economy/price-eras.toml [[costs]], docs/process/ECON4.md).
 sodium_hydroxide = 106.69
-hydrochloric_acid = 0.8
-aniline = 6.0
-acetic_anhydride = 8.0
+hydrochloric_acid = 33.06
+aniline = 49.23
+acetic_anhydride = 46.8
 bleaching_powder = 10.0
 ethanol_90 = 29.3
 lime = 0.65
@@ -213,9 +215,9 @@ chlorine = 3.0
 # Alumina 8 cents a pound (1890) and refined cryolite 60 dollars a long ton are at the ledger's wage
 # parity (1 dollar = 50 coins); the aluminium fluoride (1.5 x the cryolite) and the carbon anode (half
 # the graphite electrode) have no source [provisional].
-alumina = 8.82
-cryolite = 2.95
-aluminium_fluoride = 4.43
+alumina = 9.81
+cryolite = 113.07
+aluminium_fluoride = 78.49
 carbon_anode = 3.0
 # ELEC4-5: the fluoride works' spar, the average value at the mine of 1900, 6 dollars a tonne
 # (USGS Data Series 140), at the wage parity. The oil of vitriol and the soda ash it buys when the

@@ -22,7 +22,7 @@ use std::collections::BTreeMap;
 
 use chemifacta_core::{electro::aluminium::works as alu, power};
 use chemifacta_economy::regional::works::{
-    self, FermWorksSettings, KilnFuel, PowerHouseInput, WorksKind,
+    self, FermWorksSettings, KilnFuel, PowerHouseInput, WorksInputPrices, WorksKind,
 };
 
 use crate::{
@@ -76,16 +76,22 @@ impl World {
         mode: PowerMode,
     ) -> Result<AluminiumComparison> {
         let reference = alu::pot_reference(crate::kiln_site::elements()?).map_err(invalid)?;
+        // The merchants' prices of the shown region (ECON3c.1, ECON4).
+        let prices = self.region(number)?.industry().input_prices()?;
         let mut coal_unit: BTreeMap<(usize, u64), f64> = BTreeMap::new();
         let (unestimated, estimates, low) =
             self.power_site_estimates_with(number, mode, false, |inputs| {
                 let mut best: Option<AluminiumEstimate> = None;
                 for &(engine, _) in mode.sizes() {
-                    if let Some(est) =
-                        self.aluminium_estimate(engine, &reference, inputs, &mut coal_unit)?
-                        && best
-                            .as_ref()
-                            .is_none_or(|b| est.total_cost_per_t < b.total_cost_per_t)
+                    if let Some(est) = self.aluminium_estimate(
+                        engine,
+                        &reference,
+                        &prices,
+                        inputs,
+                        &mut coal_unit,
+                    )? && best
+                        .as_ref()
+                        .is_none_or(|b| est.total_cost_per_t < b.total_cost_per_t)
                     {
                         best = Some(est);
                     }
@@ -123,6 +129,7 @@ impl World {
         &self,
         engine: power::Engine,
         reference: &alu::PotReference,
+        prices: &WorksInputPrices,
         at: &SiteInputs<'_>,
         coal_unit: &mut BTreeMap<(usize, u64), f64>,
     ) -> Result<Option<AluminiumEstimate>> {
@@ -245,11 +252,7 @@ impl World {
         let mut merchants_kg = 0.0;
         let mut merchants_silver = 0.0;
         for (code, kg_per_pot) in merchants {
-            let price = plants
-                .ferm2_merchant
-                .get(code)
-                .copied()
-                .ok_or(crate::PlanetError::Missing("aluminium merchant price"))?;
+            let price = prices.ferm2_price(code)?;
             merchants_kg += vats * kg_per_pot;
             merchants_silver += vats * kg_per_pot * price;
         }

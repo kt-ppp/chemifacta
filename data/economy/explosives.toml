@@ -11,8 +11,10 @@ limitations = "Commercial lots only; no manufacture or formulations. Daily accid
 # ECON3c: the base era's price by wage parity (data/economy/price-eras.toml, rows black_powder and dynamite) [provisional]:
 # the US 1900 Census wholesale values (black blasting powder $0.08753/kg, dynamite $0.2118/kg) as days of an unskilled wage,
 # 1 dollar = 50 silver (the 1900 values at the gold parity were 14.4 and 34.8).
-black_powder_silver_per_kg = 4.38
-dynamite_silver_per_kg = 10.58
+# ECON4: the ratio to lead of 1900 on the base era\'s lead (price-eras.toml [[costs]]). It was 4.38.
+black_powder_silver_per_kg = 14.84
+# ECON4: the ratio to lead of 1900 on the base era\'s lead (price-eras.toml [[costs]]). It was 10.58.
+dynamite_silver_per_kg = 35.9
 max_order_grams_per_day = 500_000_000
 
 [magazine]

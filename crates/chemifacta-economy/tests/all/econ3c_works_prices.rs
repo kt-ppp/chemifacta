@@ -335,6 +335,48 @@ fn the_earlier_and_current_tables_are_the_ledgers_previous_and_base_era_values()
         assert_eq!(earlier, r["previous"].as_float().unwrap(), "{id}: before");
     }
     // Every other price is the same in both.
-    assert_eq!(now.ferm2["aniline"], before.ferm2["aniline"]);
+    assert_eq!(
+        now.ferm2["graphite_electrode"],
+        before.ferm2["graphite_electrode"]
+    );
     assert_ne!(now, before);
+}
+
+/// ECON4: a table copied before it keeps its values, and a code it does not
+/// hold is the price of before, not the data's.
+#[test]
+fn a_table_from_before_econ4_keeps_the_prices_of_then() {
+    use chemifacta_economy::regional::works::WorksInputPrices;
+    let ledger = load("price-eras.toml");
+    let rows = ledger["prices"].as_array().unwrap();
+    let then = |id: &str| {
+        let r = rows.iter().find(|r| r["id"].as_str() == Some(id)).unwrap();
+        r["before_econ4"].as_float().unwrap()
+    };
+    let codes = [
+        ("ferm_hcl", "hydrochloric_acid"),
+        ("ferm_aniline", "aniline"),
+        ("ferm_anhydride", "acetic_anhydride"),
+        ("merchant_alumina", "alumina"),
+        ("merchant_cryolite", "cryolite"),
+        ("merchant_aluminium_fluoride", "aluminium_fluoride"),
+    ];
+    let now = WorksInputPrices::current().unwrap();
+    let mut old = WorksInputPrices::earlier().unwrap();
+    for (id, code) in codes {
+        assert_eq!(old.ferm2_price(code).unwrap(), then(id), "{code}");
+        old.ferm2.remove(code);
+        assert_eq!(old.ferm2_price(code).unwrap(), then(id), "{code} not held");
+        assert!(now.ferm2_price(code).unwrap() > then(id), "{code}");
+    }
+    // The solution was paid by its weight then; by the chemical in it now.
+    assert_eq!(old.content_share(0.3), 1.0);
+    assert_eq!(now.content_share(0.3), 0.3);
+    // A copy from before ECON4 has no version in its save and writes none.
+    let mut copy = serde_json::to_value(&now).unwrap();
+    assert_eq!(copy["version"], 1);
+    copy.as_object_mut().unwrap().remove("version");
+    let read: WorksInputPrices = serde_json::from_value(copy).unwrap();
+    assert_eq!(read.version, 0);
+    assert!(!serde_json::to_string(&read).unwrap().contains("version"));
 }
