@@ -163,6 +163,29 @@ t_per_person_day = 0.1
 construction_silver_per_t_per_day = 400_000
 water_kg_per_kg = 1.0
 
+# FERM3 (docs/core/FERM3.md): the glue and gelatin works (the size is the hide
+# pieces or bones a day) and the preserving works (the meat or roots a day).
+# Every figure is [provisional]: no source for the cost of these works was
+# read. The days a lot lies in the lime or the salt are not counted: a day's
+# lot stands for what the rows of vats turn out each day [simplification].
+[glue_works]
+min_grams_per_day = 100_000
+max_grams_per_day = 50_000_000
+default_grams_per_day = 2_000_000
+min_crew = 3
+t_per_person_day = 0.3
+construction_silver_per_t_per_day = 60_000
+water_kg_per_kg = 1.0
+
+[preserving_works]
+min_grams_per_day = 100_000
+max_grams_per_day = 100_000_000
+default_grams_per_day = 2_000_000
+min_crew = 3
+t_per_person_day = 0.5
+construction_silver_per_t_per_day = 20_000
+water_kg_per_kg = 2.0
+
 # The merchants' chemicals of the three works, silver a kg [provisional]. The
 # sulfuric acid is the resin chain's (data/economy/resin-works.toml). The
 # ethanol 90 % is 0.9 of the ethanol market's reference a kg of the spirit

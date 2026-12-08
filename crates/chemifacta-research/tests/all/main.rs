@@ -14,6 +14,7 @@ mod elec4e_potmaterials;
 mod ferm1_fermentation;
 mod ferm2_food;
 mod ferm2_pharma;
+mod ferm3_provisions;
 mod hp1f2_air_coke;
 mod hp1f_coal;
 mod met2b2_copper_sulfide;

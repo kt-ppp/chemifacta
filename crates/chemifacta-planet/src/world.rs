@@ -1835,6 +1835,25 @@ impl World {
             .economy
             .set_crop_order(number, crop, kg_per_day, &zone)?)
     }
+    /// FERM3: a region's standing daily order of hide pieces, bones or meat,
+    /// kg/day (0 stops).
+    pub fn set_animal_order(
+        &mut self,
+        number: RegionNumber,
+        supply: &str,
+        kg_per_day: f64,
+    ) -> Result<()> {
+        self.config.slot(number)?;
+        Ok(self.economy.set_animal_order(number, supply, kg_per_day)?)
+    }
+    /// FERM3: a region's animal supplies as the order panel reads them.
+    pub fn animal_supply_view(
+        &self,
+        number: RegionNumber,
+    ) -> Result<Option<chemifacta_economy::AnimalRegionView>> {
+        self.config.slot(number)?;
+        Ok(self.economy.animal_supply_view(number)?)
+    }
     /// FERM1-2: a region's crop supply as the order panel reads it.
     pub fn crop_supply_view(
         &self,
@@ -3021,6 +3040,10 @@ impl World {
         self.with_region(number, |region, industry, economy| {
             let freight = industry.item_sale_freight(region, item)?;
             let (kg, grades) = ware_goods(industry, ware, item)?;
+            // FERM3: a starch works older than the starch market sells too.
+            if ware == chemifacta_economy::Ware::Starch {
+                economy.ensure_ware_market(ware)?;
+            }
             let sale = economy.sell_ware_in(ware, number, kg, &grades, 0)?;
             if freight > 0 {
                 economy.expense_in(
@@ -3097,6 +3120,18 @@ impl World {
                 }
                 chemifacta_economy::Ware::GranulatedSugar => {
                     industry.take_item_for_sale(item, WorksRefusal::NoGranulatedSugar)?;
+                }
+                chemifacta_economy::Ware::AnimalGlue => {
+                    industry.take_item_for_sale(item, WorksRefusal::NoAnimalGlue)?;
+                }
+                chemifacta_economy::Ware::EdibleGelatin => {
+                    industry.take_item_for_sale(item, WorksRefusal::NoEdibleGelatin)?;
+                }
+                chemifacta_economy::Ware::Starch => {
+                    industry.take_item_for_sale(item, WorksRefusal::NoStarchStock)?;
+                }
+                chemifacta_economy::Ware::PreservedFood => {
+                    industry.take_item_for_sale(item, WorksRefusal::NoPreservedFood)?;
                 }
                 chemifacta_economy::Ware::RayonFiber => {
                     industry.take_item_for_sale(item, WorksRefusal::NoRayonFiber)?;
@@ -3949,6 +3984,13 @@ impl World {
                 .industry
                 .receive_crop(&d.crop, d.micrograms, today)?;
         }
+        for d in &economy.animal_deliveries {
+            self.regions
+                .get_mut(&d.region)
+                .ok_or(PlanetError::Missing("animal supply region"))?
+                .industry
+                .receive_animal(&d.supply, d.micrograms)?;
+        }
         for d in &economy.milk_deliveries {
             self.regions
                 .get_mut(&d.region)
@@ -4463,6 +4505,10 @@ fn ware_item(ware: chemifacta_economy::Ware) -> &'static str {
         chemifacta_economy::Ware::RareEarthOxalate => works::RARE_EARTH_OXALATE,
         chemifacta_economy::Ware::RadiumChloride => works::RADIUM_CHLORIDE,
         chemifacta_economy::Ware::Aluminium => works::ALUMINIUM,
+        chemifacta_economy::Ware::AnimalGlue => works::ANIMAL_GLUE,
+        chemifacta_economy::Ware::EdibleGelatin => works::EDIBLE_GELATIN,
+        chemifacta_economy::Ware::Starch => works::DRIED_STARCH,
+        chemifacta_economy::Ware::PreservedFood => works::PRESERVED_FOOD,
     }
 }
 
@@ -4595,6 +4641,37 @@ fn ware_goods(
                     chemifacta_economy::SUGAR_PRICE_RATIO.to_owned(),
                     ratio,
                 )]),
+            )
+        }
+        // FERM3: the shipping inspection; glue and preserved food carry their
+        // share of the reference price.
+        chemifacta_economy::Ware::AnimalGlue | chemifacta_economy::Ware::PreservedFood => {
+            let none = if ware == chemifacta_economy::Ware::AnimalGlue {
+                WorksRefusal::NoAnimalGlue
+            } else {
+                WorksRefusal::NoPreservedFood
+            };
+            industry.inspect_provision_stock(item, none)?;
+            (
+                held(industry, item, none)?,
+                std::collections::BTreeMap::from([(
+                    chemifacta_economy::SUGAR_PRICE_RATIO.to_owned(),
+                    industry.provision_price_ratio(item)?,
+                )]),
+            )
+        }
+        chemifacta_economy::Ware::EdibleGelatin => {
+            industry.inspect_provision_stock(item, WorksRefusal::NoEdibleGelatin)?;
+            (
+                held(industry, item, WorksRefusal::NoEdibleGelatin)?,
+                Default::default(),
+            )
+        }
+        chemifacta_economy::Ware::Starch => {
+            industry.inspect_provision_stock(item, WorksRefusal::NoStarchStock)?;
+            (
+                held(industry, item, WorksRefusal::NoStarchStock)?,
+                Default::default(),
             )
         }
         chemifacta_economy::Ware::RayonFiber => (

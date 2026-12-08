@@ -130,7 +130,7 @@ pub fn instrument_facts(id: &str) -> Option<InstrumentFacts> {
         copper_fire as fire, copper_refining as copper, copper_wet as wet, dry_plate,
         fermentation as ferm, fertilizer, food, high_pressure as hp, lead_acid as accumulator,
         leclanche as dry_cell, metallurgy, nickel, nitric, nuclear, organic, pharma, photo,
-        potmaterials, preheater, resin, rubber, silicon, soap, sulfuric_acid as acid,
+        potmaterials, preheater, provisions, resin, rubber, silicon, soap, sulfuric_acid as acid,
     };
     let mass = || physical("mass", T::Balance);
     let temperature = || physical("temperature", T::Thermometer);
@@ -406,6 +406,13 @@ pub fn instrument_facts(id: &str) -> Option<InstrumentFacts> {
         // ADV1c: the densitometer reads an optical density, the reflectometer the light a film
         // passes and returns [simplification: no blank test yet].
         // ADV1f-3: the analyses of the bromide salt [simplification: no blank tests yet].
+        // FERM3: the provisions bench [simplification: no blank tests].
+        provisions::JELLY_TESTER => physical("jelly_strength", T::StrengthTester),
+        provisions::ASH_ASSAY => physical("ash_fraction", T::Balance),
+        provisions::MOISTURE_BALANCE => physical("moisture_fraction", T::Balance),
+        provisions::SALT_ASSAY => physical("salt_in_water_fraction", T::ConcentrationMeter),
+        provisions::ACID_ASSAY => physical("acid_in_water_fraction", T::ConcentrationMeter),
+        provisions::HYGROMETER => physical("water_activity", T::ConcentrationMeter),
         dry_plate::BROMINE_ASSAY => named("sample_bromine_fraction", T::ConcentrationMeter, &[]),
         dry_plate::CHLORINE_ASSAY => named("sample_chlorine_fraction", T::ConcentrationMeter, &[]),
         photo::DENSITOMETER => named("optical_density", T::ConcentrationMeter, &[]),

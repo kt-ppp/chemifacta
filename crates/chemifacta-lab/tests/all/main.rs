@@ -22,6 +22,7 @@ mod fat1b_soap;
 mod ferm1_fermentation;
 mod ferm2_food;
 mod ferm2_pharma;
+mod ferm3_provisions;
 mod hp1b_ammonia;
 mod hp1e_nitric;
 mod hp1f2_air;

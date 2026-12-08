@@ -76,6 +76,10 @@ pub fn physical_cargo(cargo: &str) -> &str {
         "salicylic_acid" | "aspirin" | "acetanilide" | "granulated_sugar" => "soda_ash",
         "ether" | "chloroform" => "water",
         "bone_char" => "coal",
+        // FERM3: hide pieces and bones as bulk solids; meat, preserved food, glue and
+        // gelatin in sacks and casks [simplification: M11 has no cargo of its own].
+        "hide_pieces" | "animal_bone" => "coal",
+        "animal_meat" | "preserved_food" | "animal_glue" | "edible_gelatin" => "soda_ash",
         // ADV1e: the accumulator cells, the photographic paper and the silicon
         // metal and carbide in cases and sacks; the chlorosilane in closed drums
         // [simplification: M11 has no cargo of its own].

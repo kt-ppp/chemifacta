@@ -200,6 +200,18 @@ pub(crate) struct MarketState {
     /// ELEC4-3: the aluminium market.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) aluminium: Option<crate::ceramics_market::WareMarkets>,
+    /// FERM3: glue, edible gelatin, tuber starch and preserved food.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) animal_glue: Option<crate::ceramics_market::WareMarkets>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) edible_gelatin: Option<crate::ceramics_market::WareMarkets>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) starch: Option<crate::ceramics_market::WareMarkets>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) preserved_food: Option<crate::ceramics_market::WareMarkets>,
+    /// FERM3: the supply of hide pieces, bones and meat.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) animal_supply: Option<crate::animal_supply::AnimalSupplyMarkets>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) uranium_yellow: Option<crate::ceramics_market::WareMarkets>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -307,6 +319,11 @@ impl MarketState {
             rare_earth_oxalate: None,
             radium_chloride: None,
             aluminium: None,
+            animal_glue: None,
+            edible_gelatin: None,
+            starch: None,
+            preserved_food: None,
+            animal_supply: None,
             crop_supply: None,
             rayon_fiber: None,
             cellophane: None,

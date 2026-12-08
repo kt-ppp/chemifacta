@@ -31,6 +31,7 @@ use chemifacta_core::fermentation::{
     works::{self as plant, DistillBase, DistillSetting, Saccharify, VinegarSetting},
 };
 use chemifacta_core::pharma::works::{PharmaMake, SolventMake};
+use chemifacta_core::provisions::works::{GlueSetting, PreserveSetting};
 
 /// The merchants' chalk (code of the day's record).
 pub const CHALK: &str = "chalk";
@@ -74,6 +75,8 @@ struct RawFile {
     alumina_works: RawPlant,
     anode_works: RawPlant,
     fluoride_works: RawPlant,
+    glue_works: RawPlant,
+    preserving_works: RawPlant,
     ferm2_merchant: BTreeMap<String, f64>,
 }
 
@@ -124,6 +127,9 @@ pub struct FermWorksSettings {
     pub alumina_works: FermPlant,
     pub anode_works: FermPlant,
     pub fluoride_works: FermPlant,
+    /// FERM3: the glue works and the preserving works.
+    pub glue_works: FermPlant,
+    pub preserving_works: FermPlant,
     pub ferm2_merchant: BTreeMap<String, f64>,
 }
 
@@ -151,6 +157,8 @@ impl FermWorksSettings {
                 alumina_works: raw.alumina_works.into(),
                 anode_works: raw.anode_works.into(),
                 fluoride_works: raw.fluoride_works.into(),
+                glue_works: raw.glue_works.into(),
+                preserving_works: raw.preserving_works.into(),
                 ferm2_merchant: raw.ferm2_merchant,
             };
             let positive = |x: f64| x.is_finite() && x > 0.0;
@@ -190,6 +198,8 @@ impl FermWorksSettings {
             WorksKind::AluminaWorks => &self.alumina_works,
             WorksKind::AnodeWorks => &self.anode_works,
             WorksKind::FluorideWorks => &self.fluoride_works,
+            WorksKind::GlueWorks => &self.glue_works,
+            WorksKind::PreservingWorks => &self.preserving_works,
             _ => return None,
         })
     }
@@ -236,7 +246,7 @@ impl WorksKind {
     }
     /// FERM2-3: the pharmaceutical works, the solvent works and the sugar
     /// refinery (they share `FermState` and `FermRecord`).
-    pub const FERM2: [Self; 11] = [
+    pub const FERM2: [Self; 13] = [
         Self::PharmaWorks,
         Self::SolventWorks,
         Self::SugarRefinery,
@@ -248,6 +258,8 @@ impl WorksKind {
         Self::AluminaWorks,
         Self::AnodeWorks,
         Self::FluorideWorks,
+        Self::GlueWorks,
+        Self::PreservingWorks,
     ];
     pub fn is_ferm2(self) -> bool {
         Self::FERM2.contains(&self)
@@ -360,6 +372,11 @@ pub struct FermState {
     /// ELEC4-5: the fluoride works' tubes (none: the standard temperature).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fluoride: Option<FluorideSetting>,
+    /// FERM3: what the glue works boils and the preserving works lays down.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub glue: Option<GlueSetting>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub preserving: Option<PreserveSetting>,
 }
 
 /// ELEC4-5: what the player sets of the anode works.
@@ -472,6 +489,19 @@ impl FermState {
             ..Self::pre(PreMethod::Malting).without_pre()
         }
     }
+    /// FERM3: the glue works and the preserving works.
+    pub fn glue(setting: GlueSetting) -> Self {
+        Self {
+            glue: Some(setting),
+            ..Self::pre(PreMethod::Malting).without_pre()
+        }
+    }
+    pub fn preserving(setting: PreserveSetting) -> Self {
+        Self {
+            preserving: Some(setting),
+            ..Self::pre(PreMethod::Malting).without_pre()
+        }
+    }
     /// FERM2-3 「製薬所」「溶剤所」「精糖所」.
     pub fn pharma(make: PharmaMake) -> Self {
         Self {
@@ -509,6 +539,8 @@ impl FermState {
             alumina: None,
             anode: None,
             fluoride: None,
+            glue: None,
+            preserving: None,
         }
     }
     pub fn distillery(setting: DistillSetting) -> Self {
@@ -525,6 +557,8 @@ impl FermState {
             alumina: None,
             anode: None,
             fluoride: None,
+            glue: None,
+            preserving: None,
         }
     }
     pub fn vinegar(setting: VinegarSetting) -> Self {
@@ -541,6 +575,8 @@ impl FermState {
             alumina: None,
             anode: None,
             fluoride: None,
+            glue: None,
+            preserving: None,
         }
     }
 }
@@ -573,6 +609,15 @@ pub(super) fn checked_ferm(kind: WorksKind, grams_per_day: u64, state: &FermStat
             return Err(refusal(WorksRefusal::InvalidFermWorks));
         }
     }
+    // Meat is salted, not pickled.
+    if state.glue.is_some() != (kind == WorksKind::GlueWorks)
+        || state.preserving.is_some() != (kind == WorksKind::PreservingWorks)
+        || state
+            .preserving
+            .is_some_and(|s| chemifacta_core::provisions::works::preserve_need(1.0, s).is_err())
+    {
+        return Err(refusal(WorksRefusal::InvalidFermWorks));
+    }
     if kind.is_ferm2() {
         let none = state.pre.is_none() && state.distill.is_none() && state.vinegar.is_none();
         let fits = none
@@ -580,6 +625,9 @@ pub(super) fn checked_ferm(kind: WorksKind, grams_per_day: u64, state: &FermStat
             && state.adv.is_none_or(|m| m.kind() == kind)
             && match kind {
                 k if k.is_adv1() => {
+                    state.pharma.is_none() && state.solvent.is_none() && !state.refinery
+                }
+                WorksKind::GlueWorks | WorksKind::PreservingWorks => {
                     state.pharma.is_none() && state.solvent.is_none() && !state.refinery
                 }
                 WorksKind::PharmaWorks => {
@@ -649,6 +697,10 @@ pub enum FermLimit {
     PetroleumCoke,
     OvenCoke,
     Pitch,
+    /// FERM3: no hide pieces, bones or meat.
+    HidePieces,
+    AnimalBone,
+    AnimalMeat,
     /// The spirit holds wood spirit (methanol).
     MethanolInSpirit,
     Fuel,
@@ -683,6 +735,9 @@ impl FermLimit {
             Self::PetroleumCoke => "petroleum_coke",
             Self::OvenCoke => "coke",
             Self::Pitch => "pitch",
+            Self::HidePieces => "hide_pieces",
+            Self::AnimalBone => "animal_bone",
+            Self::AnimalMeat => "animal_meat",
             Self::Carbon => "carbon",
             Self::SiliconMetal => "silicon_metal",
             Self::HydrochloricAcid => "hydrochloric_acid",
@@ -709,6 +764,9 @@ impl FermLimit {
             Self::PetroleumCoke => WorksReason::NoPetroleumCoke,
             Self::OvenCoke => WorksReason::NoCoke,
             Self::Pitch => WorksReason::NoPitch,
+            Self::HidePieces => WorksReason::NoHidePieces,
+            Self::AnimalBone => WorksReason::NoAnimalBone,
+            Self::AnimalMeat => WorksReason::NoAnimalMeat,
             Self::Carbon => WorksReason::NoCarbonFeed,
             Self::SiliconMetal => WorksReason::NoSiliconMetalFeed,
             Self::HydrochloricAcid => WorksReason::NoHydrochloricAcidFeed,
@@ -861,6 +919,29 @@ impl RegionalIndustry {
             _ => return Err(error("unknown crop")),
         };
         let lot = lot.map_err(error)?;
+        self.works_account.inputs.add_lot(&lot)?;
+        self.store_add_at(item, lot, None)
+    }
+
+    /// FERM3: the day's hide pieces, bones or meat bought in the region arrive
+    /// in the warehouse (its city).
+    pub fn receive_animal(&mut self, supply: &str, micrograms: u128) -> Result<()> {
+        use chemifacta_core::provisions::{Stock, stock};
+        if micrograms == 0 {
+            return Ok(());
+        }
+        let (item, kind) = match supply {
+            crate::SUPPLY_HIDE => (HIDE_PIECES, Stock::Hide),
+            crate::SUPPLY_BONE => (ANIMAL_BONE, Stock::Bone),
+            crate::SUPPLY_MEAT => (ANIMAL_MEAT, Stock::Meat),
+            _ => return Err(error("unknown animal supply")),
+        };
+        let kg = micrograms as f64 / 1e9;
+        // The model's charges start at a gram.
+        if kg < 0.001 {
+            return Ok(());
+        }
+        let lot = stock(kind, kg).map_err(error)?;
         self.works_account.inputs.add_lot(&lot)?;
         self.store_add_at(item, lot, None)
     }

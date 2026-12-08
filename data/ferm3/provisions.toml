@@ -1,0 +1,240 @@
+# FERM3 settings: glue and gelatin, tuber starch, and food preservation
+# (docs/process/FERM3.md). A value under [sourced] repeats a ledger property
+# `ferm3.*` (checked by a test); everything else is [provisional] unless a
+# comment says [derived] or [simplification].
+schema_version = 1
+
+[sourced]
+# Elementary analysis of ash-free gelatin, C H N O(+S), per cent (Bogue 1922,
+# table 15, C. R. Smith). Collagen and the break-down products are taken to
+# have the same composition [simplification].
+gelatin_analysis = [50.52, 6.81, 17.53, 25.15]
+# Lime used on hide stock per kg of stock, and the days it soaks (Bogue p. 281).
+lime_per_stock = 0.10
+liming_days = [30.0, 60.0]
+# First and last boiling runs, degC 60 and 100 (Bogue pp. 284-285).
+boil_runs_k = [333.15, 373.15]
+# Loss of glue strength on heating in solution, 1/h: at 353.15 K (67 % in
+# 12 h) and at 338.65 K (30-45 % in 20 h) [derived from Bogue pp. 511-512].
+degradation_per_hour = [0.092, 0.024]
+degradation_at_k = [353.15, 338.65]
+# Hydrochloric acid used to make ossein, mass fraction (Bogue p. 305).
+ossein_acid = [0.02, 0.05]
+# Water of market glue (Bogue p. 300).
+gelatin_moisture = [0.08, 0.16]
+# Jelly strength on Alexander's tester at 10 degC, g: the lowest and the
+# highest grade of his table (Bogue table 58).
+jelly_grades_g = [1701.0, 7314.0]
+# Ash allowed in the pharmacopoeia's gelatin and starch (USP IX).
+edible_ash_max = 0.02
+starch_ash_max = 0.005
+# Slower penetration of salt per unit mass fraction of CaCl2 and of MgCl2 in
+# it [derived from Taylor 1922: 1 % CaCl2 7 days for 5.5; 4.7 % MgCl2 5 for 3].
+penetration_calcium = 27.0
+penetration_magnesium = 14.0
+# Brine-salted flesh decomposed 51 % more than dry-salted (Taylor 1922).
+brine_slowness = 1.5
+# Salt in the water of a brine that stops spoilage at the start, and that
+# keeps for long (USDA Farmers' Bulletin 1438).
+salt_keeps = [0.095, 0.15]
+# Acetic acid below which pickles spoil (the same bulletin, "30-grain").
+acid_keeps = 0.03
+
+[ranges]
+charge_kg = [0.001, 1.0e7]
+liming_k = [273.15, 303.15]
+liming_days = [1.0, 120.0]
+acid_fraction = [0.01, 0.08]
+demineralise_k = [273.15, 298.15]
+demineralise_days = [1.0, 30.0]
+boil_k = [313.15, 394.15]
+boil_hours = [0.25, 48.0]
+evaporate_k = [313.15, 353.15]
+solids_fraction = [0.05, 0.50]
+air_k = [278.15, 313.15]
+fineness = [0.0, 1.0]
+settle_hours = [0.25, 48.0]
+washings = [0.0, 5.0]
+starch_air_k = [293.15, 353.15]
+cure_k = [273.15, 313.15]
+cure_days = [0.5, 180.0]
+thickness_m = [0.005, 0.20]
+
+# Compositions of the raw materials, mass fractions. Water, fat and the glue
+# they give follow Bogue's tables 42 and 43 (salted hide pieces and dry country
+# bones; no animal is named); the rest is provisional.
+[hide]
+water = 0.40
+salt = 0.18
+collagen = 0.16
+mucin = 0.10
+fat = 0.03
+tissue = 0.13
+
+[bone]
+water = 0.12
+collagen = 0.14
+mucin = 0.03
+fat = 0.03
+tissue = 0.08
+# 60 % mineral, as the ACID2 bone ash (0.6 kg of ash per kg of dry bone).
+calcium_phosphate = 0.53
+calcium_carbonate = 0.07
+
+[meat]
+water = 0.72
+protein = 0.21
+fat = 0.06
+ash = 0.01
+# Elementary analysis of meat protein, C H N O per cent [provisional].
+protein_analysis = [53.0, 7.0, 16.0, 24.0]
+fat_analysis = [76.5, 12.0, 0.0, 11.5]
+
+[liming]
+# Rates at 288.15 K, 1/day, and their rise per 10 K.
+mucin_per_day = 0.08
+collagen_loss_per_day = 0.0015
+q10 = 2.5
+# Salt left in the water of the stock halves the swelling at this fraction.
+salt_half = 0.05
+# With too little lime bacteria eat the stock: extra loss factor.
+weak_lime_loss = 4.0
+# Water the swollen stock holds per kg of its solids (limed stock holds
+# 50-70 % water, Bogue table 42).
+held_water_per_kg = 2.0
+
+[boil]
+# Collagen made soluble at 333.15 K, 1/h, and its activation energy, J/mol.
+extract_per_hour = 0.12
+extract_energy = 70000.0
+# Share of that rate for collagen that was never limed.
+raw_factor = 0.15
+mucin_factor = 0.5
+fat_into_liquor = 0.3
+tissue_into_liquor = 0.05
+held_water_per_kg = 1.5
+liquor_cp = 3800.0
+ambient_k = 288.15
+
+[clarify]
+# Share the pulp filter holds back [provisional].
+fat = 0.90
+tissue = 0.98
+mucin = 0.50
+gelatin_loss = 0.02
+
+[evaporate]
+hours = 2.0
+latent_j_per_kg = 2.35e6
+
+[dry]
+# A jelly sheet melts in air warmer than base + rise x intact share.
+melt_base_k = 293.15
+melt_rise_k = 12.0
+days = 3.0
+
+[grade]
+photographic_jelly_g = 5500.0
+photographic_ash = 0.01
+photographic_impurity = 0.02
+edible_jelly_g = 4000.0
+edible_impurity = 0.04
+# Below this share of intact gelatin in the dry matter nothing sets.
+setting_share = 0.23
+
+[starch]
+# Share of the starch the rasp frees: base + rise x fineness.
+freed_base = 0.60
+freed_rise = 0.30
+# Wash water per kg of tuber that carries through half of the freed starch.
+water_half = 0.10
+# Share of the fibre and protein that passes the screen: base + rise x fineness.
+fibre_base = 0.02
+fibre_rise = 0.12
+# Shares of the crop remainder and its ash that dissolve.
+soluble_remainder = 0.20
+soluble_ash = 0.80
+settle_hours = 1.0
+# Share of the settled fibre that goes down with the starch, and of that
+# still there after each washing; starch lost with each washing's top layer.
+fibre_settles = 0.5
+fibre_left_per_washing = 0.35
+starch_loss_per_washing = 0.01
+wash_water_per_kg_starch = 5.0
+cake_moisture = 0.40
+dried_moisture = 0.18
+# Starch pastes above this temperature (as FERM1's mash begins to).
+paste_k = 330.0
+pulp_water_per_kg = 1.5
+dried_remainder_max = 0.01
+
+[cure]
+# Time for the salt (or acid) to come within 1/e of its end in a piece
+# 0.05 m thick, dry salted with pure salt at 288.15 K, days. With the spoiling
+# times below it reproduces Taylor's table for common salt: at 73 degF brine
+# still keeps, at 80 degF dry salt keeps and brine does not, at 87 degF
+# neither, while pure dry salt still serves at 90 degF [provisional].
+penetration_days = 8.5
+penetration_thickness_m = 0.05
+penetration_q10 = 1.2
+# Share of its water a dry-salted piece gives up.
+dry_extraction = 0.35
+# Days before unprotected meat is spoiled at 299.8 K, its rise per 10 K, and
+# how much longer roots last.
+spoil_days = 5.0
+spoil_at_k = 299.8
+spoil_q10 = 2.5
+roots_factor = 3.0
+saturation = 0.264
+keep_days = [60.0, 365.0]
+
+[bench]
+hide_kg = 20.0
+bone_kg = 20.0
+lime_kg = 10.0
+acid_kg = 60.0
+acid_strength = 0.30
+phosphoric_kg = 2.0
+phosphoric_strength = 0.25
+water_kg = 2000.0
+tuber_kg = 50.0
+root_kg = 50.0
+meat_kg = 20.0
+salt_kg = 40.0
+# Common solar salt: CaCl2 and MgCl2 mass fractions [provisional].
+crude_calcium = 0.003
+crude_magnesium = 0.012
+vinegar_kg = 60.0
+vinegar_acid = 0.06
+
+[instruments]
+balance_resolution_kg = 0.001
+balance_random_kg = 0.0005
+thermometer_resolution_k = 0.5
+thermometer_random_k = 0.5
+jelly_resolution_g = 10.0
+jelly_random_g = 60.0
+fraction_resolution = 0.0005
+fraction_random = 0.0005
+activity_resolution = 0.005
+activity_random = 0.005
+heat_resolution_j = 1000.0
+heat_random_j = 500.0
+
+[market]
+# What the buyers pay against the reference price (the shipping inspection of
+# the two works). Glue: the cheapest glue fetches 5.5 cents of the best one's 18
+# (Kahrs 1898), in a straight line of the jelly strength between the lowest and
+# highest grade of Bogue's table [derived, the line is a simplification].
+glue_low_ratio = 0.30556
+# Preserved food: roots fetch this share of salted meat's price, a lot of both
+# by its meat protein against this mass fraction [provisional].
+roots_ratio = 0.3
+meat_protein_full = 0.20
+
+[timing]
+wash_s = 7200.0
+transfer_s = 1800.0
+filter_s = 3600.0
+test_s = 1800.0
+settle_overhead_s = 3600.0

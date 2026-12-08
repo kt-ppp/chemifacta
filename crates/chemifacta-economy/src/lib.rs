@@ -56,6 +56,11 @@ pub use fertilizer_market::{
 };
 mod rubber_import;
 pub use rubber_import::{RubberDelivery, RubberImport, RubberImportSettings};
+mod animal_supply;
+pub use animal_supply::{
+    ANIMAL_SUPPLIES, AnimalDelivery, AnimalOrderState, AnimalRegionView, AnimalSettings,
+    AnimalSupplyMarkets, AnimalSupplySettings, AnimalView, SUPPLY_BONE, SUPPLY_HIDE, SUPPLY_MEAT,
+};
 mod crop_supply;
 pub use crop_supply::{
     CROP_GRAIN, CROP_ROOT, CROP_TUBER, CROPS, CropClimateTier, CropDelivery, CropRegionState,
@@ -403,6 +408,9 @@ pub struct DayReport {
     /// FERM1-2: the day's crop purchases per region and crop.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub crop_deliveries: Vec<CropDelivery>,
+    /// FERM3: the day's purchases of hide pieces, bones and meat.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub animal_deliveries: Vec<AnimalDelivery>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -699,6 +707,14 @@ enum Command {
         kg_per_day: f64,
         climate_zone: String,
         settings: CropSupplySettings,
+    },
+    /// FERM3: a region's standing daily order of hide pieces, bones or meat,
+    /// kg/day (0 stops); the first order of a save captures the settings.
+    SetAnimalOrder {
+        region: u32,
+        supply: String,
+        kg_per_day: f64,
+        settings: AnimalSupplySettings,
     },
     /// FAT1d: configure daily buying rate (kg/day) of tallow or coconut oil.
     SetSoapFeedOrder {
@@ -1428,6 +1444,31 @@ impl Economy {
         Ok(())
     }
 
+    /// FERM3: hide pieces, bones and meat of a region as the order panel reads
+    /// them.
+    pub fn animal_supply_view(
+        &self,
+        region: u32,
+    ) -> Result<Option<AnimalRegionView>, EconomyError> {
+        animal_supply::view(&self.data, region)
+    }
+
+    /// FERM3: a standing daily order, kg/day (0 stops).
+    pub fn set_animal_order(
+        &mut self,
+        region: u32,
+        supply: &str,
+        kg_per_day: f64,
+    ) -> Result<(), EconomyError> {
+        self.commit(Command::SetAnimalOrder {
+            region,
+            supply: supply.to_owned(),
+            kg_per_day,
+            settings: AnimalSupplySettings::bundled()?,
+        })?;
+        Ok(())
+    }
+
     /// FAT1d: sync city river water hardness (mg/L as CaCO3).
     pub fn update_soap_hardness(
         &mut self,
@@ -2067,7 +2108,8 @@ impl Economy {
             || fertilizer_market::has_active_orders(&self.data)
             || rubber_import::view(&self.data).is_some_and(|r| r.order_kg_per_day > 0.0)
             || milk_supply::has_active_orders(&self.data)
-            || crop_supply::has_active_orders(&self.data);
+            || crop_supply::has_active_orders(&self.data)
+            || animal_supply::has_active_orders(&self.data);
         let cmd = if reserved_silver == 0 || !needs_reserve {
             Command::AdvanceDay { equipment_count }
         } else {
@@ -2344,7 +2386,8 @@ impl Economy {
         soap_market::validate(&self.data)?;
         rubber_import::validate(&self.data)?;
         milk_supply::validate(&self.data)?;
-        crop_supply::validate(&self.data)
+        crop_supply::validate(&self.data)?;
+        animal_supply::validate(&self.data)
     }
 
     /// The log replayed from `base` (or the initial state). Snapshots are
@@ -2793,6 +2836,15 @@ fn apply(data: &mut SaveData, command: &Command) -> Result<ResultData, EconomyEr
             crop_supply::set_order(data, *region, crop, *kg_per_day, climate_zone, settings)?;
             Ok(ResultData::Updated)
         }
+        Command::SetAnimalOrder {
+            region,
+            supply,
+            kg_per_day,
+            settings,
+        } => {
+            animal_supply::set_order(data, *region, supply, *kg_per_day, settings)?;
+            Ok(ResultData::Updated)
+        }
         Command::SetSoapFeedOrder {
             region,
             feedstock,
@@ -3146,6 +3198,21 @@ fn apply_advance_day(
             region,
         )?;
     }
+    let animal_deliveries = animal_supply::advance_day(data, reserved_silver)?;
+    for delivery in &animal_deliveries {
+        let region = LedgerRegion {
+            region: delivery.region,
+            destination: None,
+        };
+        post_in(
+            &mut data.state,
+            LedgerCategory::FuelAndRawMaterial,
+            delivery.spent_silver,
+            saved::LEDGER_ANIMAL_SUPPLIES,
+            false,
+            region,
+        )?;
+    }
     data.state.generator.last_processed_day = day;
     if data.schema_version == SCHEMA {
         // W4: entries older than DETAIL_DAYS join their month's row.
@@ -3165,6 +3232,7 @@ fn apply_advance_day(
         rubber_delivery,
         milk_deliveries,
         crop_deliveries,
+        animal_deliveries,
     }))
 }
 
@@ -3599,14 +3667,17 @@ fn ware_quote(
         | Ware::ThoriumNitrate
         | Ware::RareEarthOxalate
         | Ware::RadiumChloride
-        | Ware::Aluminium => {
+        | Ware::Aluminium
+        | Ware::EdibleGelatin
+        | Ware::Starch => {
             require(grades.is_empty(), "this ware has no grades")?;
             (kg, 1.0)
         }
         Ware::BleachingPowder => ceramics_market::reference_strength_kg(data, kg, grades)?,
         // FERM2-3: sugar that does not meet the standard fetches the raw
         // sugar's share of the price (the ratio comes with the sale).
-        Ware::GranulatedSugar => (
+        // FERM3: glue by its jelly strength, preserved food by its meat.
+        Ware::GranulatedSugar | Ware::AnimalGlue | Ware::PreservedFood => (
             kg,
             grades
                 .get(ceramics_market::SUGAR_PRICE_RATIO)

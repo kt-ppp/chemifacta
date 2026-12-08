@@ -235,6 +235,9 @@ pub enum ElectroObservation {
     PhotoEvent(crate::photo::PhotoEvent),
     /// ADV1f-4: a lot of the cuprous oxide bench, or the signs of a test tube.
     CuprousLot(chemifacta_core::cuprous::view::CuprousLook),
+    /// FERM3: how a lot of the provisions bench looks, and the sign of a test.
+    ProvisionLot(crate::provisions::ProvisionLook),
+    ProvisionSign(crate::provisions::ProvisionSign),
     CopperTest(crate::cuprous::CopperTestSeen),
     /// ADV1d: a lot of the silicon bench, or something seen working with it.
     SiliconLot(chemifacta_core::silicon::view::SiliconLotView),
@@ -257,6 +260,8 @@ pub enum ElectroObservation {
 /// Backend evaluation truth (redacted from `StepResult::player_view`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum ElectroEvaluation {
+    /// FERM3 the provisions bench.
+    Provision(Box<crate::provisions::ProvisionEvaluation>),
     PrepareSolution {
         duration_s: f64,
     },
@@ -360,6 +365,7 @@ impl ElectroEvaluation {
             Self::PotMaterials(e) => e.atmosphere_exchange(),
             Self::Photo(e) => e.atmosphere_exchange(),
             Self::Cuprous(e) => e.atmosphere_exchange(),
+            Self::Provision(e) => e.atmosphere_exchange(),
             Self::Silicon(e) => e.atmosphere_exchange(),
             Self::Leclanche(e) => e.atmosphere_exchange(),
             Self::Nickel(e) => e.atmosphere_exchange(),
@@ -1542,11 +1548,18 @@ impl Lab {
             } else {
                 None
             };
+            let provision = if self.provisions_mode {
+                crate::provisions::view_lot(lot)?
+            } else {
+                None
+            };
             let pot = self
                 .potmaterials_mode
                 .then(|| crate::potmaterials::view_lot(lot))
                 .flatten();
-            if let Some(seen) = pot {
+            if let Some(seen) = provision {
+                ElectroObservation::ProvisionLot(seen)
+            } else if let Some(seen) = pot {
                 ElectroObservation::PotMaterialsLot(seen)
             } else if let Some(seen) = copper {
                 ElectroObservation::CuprousLot(seen)

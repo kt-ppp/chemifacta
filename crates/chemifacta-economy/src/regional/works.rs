@@ -342,7 +342,15 @@ pub const ALUMINA: &str = chemifacta_core::bayer::works::ALUMINA_ITEM;
 pub const CARBON_ANODE: &str = chemifacta_core::anode::works::ANODE_ITEM;
 pub const CRYOLITE: &str = chemifacta_core::fluoride::works::CRYOLITE_ITEM;
 pub const ALUMINIUM_FLUORIDE: &str = chemifacta_core::fluoride::works::ALUMINIUM_FLUORIDE_ITEM;
-pub const ITEMS: [&str; 110] = [
+/// FERM3: the hide pieces, bones and meat the works buy, and what the glue and
+/// preserving works make.
+pub const HIDE_PIECES: &str = "hide_pieces";
+pub const ANIMAL_BONE: &str = "animal_bone";
+pub const ANIMAL_MEAT: &str = "animal_meat";
+pub const ANIMAL_GLUE: &str = "animal_glue";
+pub const EDIBLE_GELATIN: &str = "edible_gelatin";
+pub const PRESERVED_FOOD: &str = "preserved_food";
+pub const ITEMS: [&str; 116] = [
     WOOD,
     WOOD_BROADLEAF,
     WOOD_CONIFER,
@@ -453,6 +461,12 @@ pub const ITEMS: [&str; 110] = [
     CARBON_ANODE,
     CRYOLITE,
     ALUMINIUM_FLUORIDE,
+    HIDE_PIECES,
+    ANIMAL_BONE,
+    ANIMAL_MEAT,
+    ANIMAL_GLUE,
+    EDIBLE_GELATIN,
+    PRESERVED_FOOD,
 ];
 /// The wood item a lot of wood is kept as: by the forest sample it was cut
 /// from (the unsorted one when it does not say).
@@ -823,6 +837,8 @@ impl WorksSettings {
             | WorksKind::AluminaWorks
             | WorksKind::AnodeWorks
             | WorksKind::FluorideWorks
+            | WorksKind::GlueWorks
+            | WorksKind::PreservingWorks
             | WorksKind::PowderMagazine
             | WorksKind::PulpMill
             | WorksKind::CarbonDisulfideWorks
@@ -1040,9 +1056,13 @@ pub enum WorksKind {
     AnodeWorks,
     /// ELEC4-5: cryolite or aluminium fluoride from fluorspar.
     FluorideWorks,
+    /// FERM3: the glue and gelatin works and the preserving works (their names
+    /// are a TODO of the screens).
+    GlueWorks,
+    PreservingWorks,
 }
 impl WorksKind {
-    pub const ALL: [Self; 53] = [
+    pub const ALL: [Self; 55] = [
         Self::LoggingCamp,
         Self::CharcoalKiln,
         Self::CokeOvens,
@@ -1096,6 +1116,8 @@ impl WorksKind {
         Self::AluminaWorks,
         Self::AnodeWorks,
         Self::FluorideWorks,
+        Self::GlueWorks,
+        Self::PreservingWorks,
     ];
     pub fn code(self) -> &'static str {
         match self {
@@ -1152,6 +1174,8 @@ impl WorksKind {
             Self::AluminaWorks => "alumina_works",
             Self::AnodeWorks => "anode_works",
             Self::FluorideWorks => "fluoride_works",
+            Self::GlueWorks => "glue_works",
+            Self::PreservingWorks => "preserving_works",
         }
     }
     pub fn from_code(code: &str) -> Option<Self> {
@@ -1294,6 +1318,10 @@ pub enum WorksReason {
     NoTuber,
     NoMalt,
     NoDriedStarch,
+    /// FERM3: no hide pieces, bones or meat for the glue or preserving works.
+    NoHidePieces,
+    NoAnimalBone,
+    NoAnimalMeat,
     NoSugarSyrup,
     NoSpirit,
     MethanolInSpirit,
@@ -1399,6 +1427,9 @@ impl WorksReason {
             Self::NoTuber => "no_tuber",
             Self::NoMalt => "no_malt",
             Self::NoDriedStarch => "no_dried_starch",
+            Self::NoHidePieces => "no_hide_pieces",
+            Self::NoAnimalBone => "no_animal_bone",
+            Self::NoAnimalMeat => "no_animal_meat",
             Self::NoSugarSyrup => "no_sugar_syrup",
             Self::NoSpirit => "no_spirit",
             Self::MethanolInSpirit => "methanol_in_spirit",
@@ -2305,6 +2336,11 @@ pub enum WorksRefusal {
     NoEther,
     NoChloroform,
     NoGranulatedSugar,
+    /// FERM3: nothing of the ware to sell.
+    NoAnimalGlue,
+    NoEdibleGelatin,
+    NoStarchStock,
+    NoPreservedFood,
     /// ADV1e: nothing of the ware to sell.
     NoAccumulator,
     NoPhotoPaper,
@@ -2448,6 +2484,10 @@ impl WorksRefusal {
             Self::NoEther => "no_ether",
             Self::NoChloroform => "no_chloroform",
             Self::NoGranulatedSugar => "no_granulated_sugar",
+            Self::NoAnimalGlue => "no_animal_glue",
+            Self::NoEdibleGelatin => "no_edible_gelatin",
+            Self::NoStarchStock => "no_starch_stock",
+            Self::NoPreservedFood => "no_preserved_food",
             Self::NoAccumulator => "no_accumulator",
             Self::NoPhotoPaper => "no_photo_paper",
             Self::NoSiliconMetalStock => "no_silicon_metal_stock",
@@ -3671,6 +3711,10 @@ impl RegionalIndustry {
             // FERM1-2: the acetic acid market is the wood acid's and the
             // vinegar's, one ware; ethanol and pressed yeast from the first
             // distillery on (the crop supply is the planet's).
+            // FERM3: the tuber starch's buyers (the works' method may change).
+            WorksKind::StarchSugarWorks => {
+                account.ensure_ware_market(crate::Ware::Starch)?;
+            }
             WorksKind::WoodDistillery | WorksKind::VinegarWorks => {
                 account.ensure_ware_market(crate::Ware::AceticAcid)?;
             }
@@ -3687,6 +3731,14 @@ impl RegionalIndustry {
             }
             WorksKind::SugarRefinery => {
                 account.ensure_ware_market(crate::Ware::GranulatedSugar)?;
+            }
+            // FERM3: the markets from the first works that makes the ware.
+            WorksKind::GlueWorks => {
+                account.ensure_ware_market(crate::Ware::AnimalGlue)?;
+                account.ensure_ware_market(crate::Ware::EdibleGelatin)?;
+            }
+            WorksKind::PreservingWorks => {
+                account.ensure_ware_market(crate::Ware::PreservedFood)?;
             }
             // ADV1e: the buyers of the advanced materials from the first works
             // that makes the ware.
@@ -5074,9 +5126,11 @@ impl RegionalIndustry {
                     WorksKind::StarchSugarWorks
                     | WorksKind::AlcoholDistillery
                     | WorksKind::VinegarWorks => self.ferm_works_ready(&works)?,
-                    WorksKind::PharmaWorks | WorksKind::SolventWorks | WorksKind::SugarRefinery => {
-                        self.ferm2_works_ready(&works)?
-                    }
+                    WorksKind::PharmaWorks
+                    | WorksKind::SolventWorks
+                    | WorksKind::SugarRefinery
+                    | WorksKind::GlueWorks
+                    | WorksKind::PreservingWorks => self.ferm2_works_ready(&works)?,
                     WorksKind::AccumulatorWorks
                     | WorksKind::PhotoWorks
                     | WorksKind::SiliconFurnaceWorks
@@ -5226,7 +5280,9 @@ impl RegionalIndustry {
                                     }
                                     WorksKind::PharmaWorks
                                     | WorksKind::SolventWorks
-                                    | WorksKind::SugarRefinery => {
+                                    | WorksKind::SugarRefinery
+                                    | WorksKind::GlueWorks
+                                    | WorksKind::PreservingWorks => {
                                         self.step_ferm2_works(&works, next_day, emissions, at)?
                                     }
                                     WorksKind::AccumulatorWorks

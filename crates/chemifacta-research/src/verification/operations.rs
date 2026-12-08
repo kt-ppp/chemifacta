@@ -909,6 +909,8 @@ pub fn operation_facts(op: &P) -> OperationFacts {
         P::CoatDryPlate {
             plate, emulsion, ..
         } => f(Making).samples([emulsion]).products([plate]),
+        // --- the provisions bench ------------------------------------------------
+        P::Provision(step) => provision_facts(step),
         // --- the cuprous oxide bench ---------------------------------------------
         P::WeighCopperSample { lot } => f(READ).samples([lot]),
         P::OxidizeCopperPlate { plate, .. } => f(Making).samples([plate]).products([plate]),
@@ -1785,4 +1787,124 @@ fn cloth_stock(fibre: chemifacta_core::dyeing::Fibre) -> String {
         chemifacta_core::dyeing::Fibre::Cotton => "dye-cotton-stock",
     }
     .to_owned()
+}
+
+/// FERM3: a step keeps its charge in place and draws what leaves it into `into`.
+fn provision_facts(step: &chemifacta_lab::provisions::ProvisionStep) -> OperationFacts {
+    use chemifacta_lab::provisions::ProvisionStep as S;
+    match step {
+        S::Wash {
+            stock, water, into, ..
+        } => f(Making)
+            .samples([stock])
+            .reagents([water])
+            .products([stock, into]),
+        S::Lime {
+            stock,
+            lime,
+            water,
+            into,
+            ..
+        } => f(Making)
+            .samples([stock])
+            .reagents([lime, water])
+            .products([stock, into]),
+        S::Delime {
+            stock,
+            acid,
+            water,
+            into,
+            ..
+        } => f(Making)
+            .samples([stock])
+            .reagents([acid, water])
+            .products([stock, into]),
+        S::Demineralise {
+            bone,
+            acid,
+            water,
+            into,
+            ..
+        } => f(Making)
+            .samples([bone])
+            .reagents([acid, water])
+            .products([bone, into]),
+        S::PrecipitatePhosphate {
+            leach, lime, into, ..
+        } => f(Making)
+            .samples([leach])
+            .reagents([lime])
+            .products([leach, into]),
+        S::Boil {
+            stock, water, into, ..
+        } => f(Making)
+            .samples([stock])
+            .reagents([water])
+            .products([stock, into]),
+        S::Blend { first, second } => f(Making)
+            .samples([first, second])
+            .products([first])
+            .emptied([second]),
+        S::Clarify {
+            liquor,
+            acid,
+            acid_kg,
+            into,
+        } => {
+            let facts = f(Making).samples([liquor]).products([liquor, into]);
+            if *acid_kg > 0.0 {
+                facts.reagents([acid])
+            } else {
+                facts
+            }
+        }
+        S::Evaporate { liquor, .. } => f(Making).samples([liquor]).products([liquor]),
+        S::DryGelatin { jelly, .. } => f(Making).samples([jelly]).products([jelly]),
+        S::PackPhotographic { sheets, into } => f(Making)
+            .samples([sheets])
+            .products([into])
+            .emptied([sheets]),
+        S::Rasp {
+            tuber, water, into, ..
+        } => f(Making)
+            .samples([tuber])
+            .reagents([water])
+            .products([&format!("{into}-milk"), &format!("{into}-pulp")]),
+        S::Settle {
+            milk,
+            water,
+            water_kg,
+            into,
+            ..
+        } => {
+            let facts = f(Making).samples([milk]).products([milk, into]);
+            if *water_kg > 0.0 {
+                facts.reagents([water])
+            } else {
+                facts
+            }
+        }
+        S::DryStarch { cake, .. } => f(Making).samples([cake]).products([cake]),
+        S::Cure {
+            food,
+            salt,
+            salt_kg,
+            liquid,
+            liquid_kg,
+            into,
+            ..
+        } => {
+            let mut facts = f(Making)
+                .samples([food])
+                .products([into, &format!("{into}-liquor")]);
+            if *salt_kg > 0.0 {
+                facts = facts.reagents([salt]);
+            }
+            if *liquid_kg > 0.0 {
+                facts = facts.reagents([liquid]);
+            }
+            facts
+        }
+        S::Examine { lot, .. } => f(READ).samples([lot]),
+    }
 }

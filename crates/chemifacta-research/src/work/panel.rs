@@ -16,7 +16,7 @@ use super::{Result, error, materials, time};
 use crate::require;
 
 /// Panels whose sessions can be deferred (their export JSON is opaque here).
-pub const PANELS: [&str; 35] = [
+pub const PANELS: [&str; 36] = [
     "recovery",
     "preheater",
     "sulfuric",
@@ -55,6 +55,8 @@ pub const PANELS: [&str; 35] = [
     "pot-materials",
     // ADV1f-4.
     "cuprous",
+    // FERM3: glue and gelatin, starch and preserving.
+    "provisions",
 ];
 /// Largest panel export kept in a job (the panels' own save limit).
 pub const MAXIMUM_PANEL_BYTES: usize = 8 * 1024 * 1024;
@@ -343,6 +345,9 @@ pub(super) fn record_method(panel: &str, ops: &[&Operation], details: &[String])
     }
     if panel == "cuprous" {
         return cuprous_method(ops);
+    }
+    if panel == "provisions" {
+        return provisions_method(ops);
     }
     if panel == "copper-wet" {
         return copper_wet_method(ops);
@@ -701,6 +706,29 @@ fn cuprous_method(ops: &[&Operation]) -> Option<String> {
         Operation::TestCopperPowder { .. } => Some(saved::COPPER_TUBE_TEST.to_owned()),
         Operation::ReduceCopperInHydrogen { .. } => Some(saved::COPPER_HYDROGEN_ASSAY.to_owned()),
         _ => None,
+    })
+}
+
+/// FERM3: the stored method of a provisions record: its first working step; `None` (the work's
+/// name) for blending, packing or looking only.
+fn provisions_method(ops: &[&Operation]) -> Option<String> {
+    use crate::saved;
+    use chemifacta_lab::provisions::ProvisionStep as S;
+    ops.iter().find_map(|op| {
+        let Operation::Provision(step) = op else {
+            return None;
+        };
+        let method = match step {
+            S::Wash { .. } | S::Lime { .. } | S::Delime { .. } => saved::GLUE_STOCK_PREPARATION,
+            S::Demineralise { .. } | S::PrecipitatePhosphate { .. } => saved::BONE_LEACHING,
+            S::Boil { .. } => saved::GLUE_BOILING,
+            S::Clarify { .. } | S::Evaporate { .. } | S::DryGelatin { .. } => saved::GLUE_FINISHING,
+            S::Rasp { .. } | S::Settle { .. } | S::DryStarch { .. } => saved::STARCH_WASHING,
+            S::Cure { .. } => saved::FOOD_CURING,
+            S::Examine { .. } => saved::PROVISION_TEST,
+            S::Blend { .. } | S::PackPhotographic { .. } => return None,
+        };
+        Some(method.to_owned())
     })
 }
 
