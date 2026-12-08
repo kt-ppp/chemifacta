@@ -292,15 +292,14 @@ pub const COPPER_FILTRATION: &str = "沈殿のろ過";
 pub const COPPER_TUBE_TEST: &str = "溶け方の試験";
 pub const COPPER_HYDROGEN_ASSAY: &str = "水素還元の減量";
 
-/// FERM3: the methods of the provisions bench's records. TODO(FERM3-screens): placeholders;
-/// the stored originals are written with the screens' text.
-pub const GLUE_STOCK_PREPARATION: &str = "TODO(FERM3-screens) glue stock preparation";
-pub const BONE_LEACHING: &str = "TODO(FERM3-screens) bone leaching";
-pub const GLUE_BOILING: &str = "TODO(FERM3-screens) glue boiling run";
-pub const GLUE_FINISHING: &str = "TODO(FERM3-screens) glue finishing";
-pub const STARCH_WASHING: &str = "TODO(FERM3-screens) tuber starch washing";
-pub const FOOD_CURING: &str = "TODO(FERM3-screens) salting or pickling";
-pub const PROVISION_TEST: &str = "TODO(FERM3-screens) provisions test";
+/// FERM3S: the methods of the provisions bench's records.
+pub const GLUE_STOCK_PREPARATION: &str = "皮と骨の下ごしらえ";
+pub const BONE_LEACHING: &str = "骨の脱灰";
+pub const GLUE_BOILING: &str = "膠の煮出し";
+pub const GLUE_FINISHING: &str = "膠の仕上げ";
+pub const STARCH_WASHING: &str = "デンプンの洗い出し";
+pub const FOOD_CURING: &str = "食べ物の漬け込み";
+pub const PROVISION_TEST: &str = "膠と保存食の試験";
 
 /// ADV1d: the methods of the silicon bench's records (shown through saved_text.gd).
 pub const SILICON_FURNACE: &str = "電気炉でのケイ素の還元";

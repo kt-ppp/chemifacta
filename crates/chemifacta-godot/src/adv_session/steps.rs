@@ -1,10 +1,11 @@
-//! The draft steps of the six benches: grams, mL, ℃, hours and minutes as the
+//! The draft steps of the benches: grams, mL, ℃, hours and minutes as the
 //! screen writes them, turned into laboratory operations.
 
 use super::*;
 use chemifacta_core::electro::lead_acid::Direction;
 use chemifacta_lab::{
     cuprous as copper_bench, lead_acid as lead_bench, photo as photo_bench,
+    provisions::{self as pv, ProvisionStep as S},
     silicon as silicon_bench,
 };
 
@@ -309,6 +310,95 @@ pub(super) enum Step {
         grams: f64,
         temperature_c: f64,
     },
+    PvWash {
+        stock: String,
+        water_grams: f64,
+    },
+    PvLime {
+        stock: String,
+        lime: String,
+        lime_grams: f64,
+        water_grams: f64,
+        temperature_c: f64,
+        days: f64,
+    },
+    PvDelime {
+        stock: String,
+        acid: String,
+        acid_grams: f64,
+        water_grams: f64,
+    },
+    PvDemineralise {
+        bone: String,
+        acid: String,
+        acid_grams: f64,
+        water_grams: f64,
+        temperature_c: f64,
+        days: f64,
+    },
+    PvPhosphate {
+        leach: String,
+        lime: String,
+        lime_grams: f64,
+    },
+    PvBoil {
+        stock: String,
+        water_grams: f64,
+        temperature_c: f64,
+        hours: f64,
+    },
+    PvBlend {
+        first: String,
+        second: String,
+    },
+    PvClarify {
+        liquor: String,
+        acid: String,
+        acid_grams: f64,
+    },
+    PvEvaporate {
+        liquor: String,
+        solids_percent: f64,
+        temperature_c: f64,
+    },
+    PvDryGelatin {
+        jelly: String,
+        temperature_c: f64,
+    },
+    PvPack {
+        sheets: String,
+    },
+    PvRasp {
+        tuber: String,
+        tuber_grams: f64,
+        water_grams: f64,
+        fineness: f64,
+    },
+    PvSettle {
+        milk: String,
+        water_grams: f64,
+        hours: f64,
+        washings: u8,
+    },
+    PvDryStarch {
+        cake: String,
+        temperature_c: f64,
+    },
+    PvCure {
+        food: String,
+        food_grams: f64,
+        salt: String,
+        salt_grams: f64,
+        liquid: String,
+        liquid_grams: f64,
+        thickness_mm: f64,
+        temperature_c: f64,
+        days: f64,
+    },
+    PvExamine {
+        lot: String,
+        test: chemifacta_core::provisions::view::Test,
+    },
 }
 
 /// The screen measures the cuprous oxide bench's liquids in mL and the bench
@@ -340,6 +430,19 @@ fn kg(grams: f64) -> Result<f64, Fail> {
     } else {
         Err(Fail::Code("invalid_setting"))
     }
+}
+
+/// A mass that may be nothing (a salt or a liquid left out), kg.
+fn amount(grams: f64) -> Result<f64, Fail> {
+    if grams.is_finite() && grams >= 0.0 {
+        Ok(grams * 1e-3)
+    } else {
+        Err(Fail::Code("invalid_setting"))
+    }
+}
+
+fn provision(step: S) -> Operation {
+    Operation::Provision(step)
 }
 
 fn kelvin(celsius: f64) -> f64 {
@@ -1091,6 +1194,175 @@ fn operation(kind: Kind, file: &AdvFile, lab: &Lab, step: &Step) -> Result<Opera
             temperature_k: kelvin(*temperature_c),
             into: new("boat"),
         },
+        Step::PvWash { stock, water_grams } => provision(S::Wash {
+            stock: lot(stock)?,
+            water: pv::WATER_STOCK.to_owned(),
+            water_kg: amount(*water_grams)?,
+            into: new("washings"),
+        }),
+        Step::PvLime {
+            stock,
+            lime,
+            lime_grams,
+            water_grams,
+            temperature_c,
+            days,
+        } => provision(S::Lime {
+            stock: lot(stock)?,
+            lime: lot(lime)?,
+            lime_kg: amount(*lime_grams)?,
+            water: pv::WATER_STOCK.to_owned(),
+            water_kg: amount(*water_grams)?,
+            temperature_k: kelvin(*temperature_c),
+            days: *days,
+            into: new("limeliquor"),
+        }),
+        Step::PvDelime {
+            stock,
+            acid,
+            acid_grams,
+            water_grams,
+        } => provision(S::Delime {
+            stock: lot(stock)?,
+            acid: lot(acid)?,
+            acid_kg: amount(*acid_grams)?,
+            water: pv::WATER_STOCK.to_owned(),
+            water_kg: amount(*water_grams)?,
+            into: new("delimed"),
+        }),
+        Step::PvDemineralise {
+            bone,
+            acid,
+            acid_grams,
+            water_grams,
+            temperature_c,
+            days,
+        } => provision(S::Demineralise {
+            bone: lot(bone)?,
+            acid: lot(acid)?,
+            acid_kg: amount(*acid_grams)?,
+            water: pv::WATER_STOCK.to_owned(),
+            water_kg: amount(*water_grams)?,
+            temperature_k: kelvin(*temperature_c),
+            days: *days,
+            into: new("leach"),
+        }),
+        Step::PvPhosphate {
+            leach,
+            lime,
+            lime_grams,
+        } => provision(S::PrecipitatePhosphate {
+            leach: lot(leach)?,
+            lime: lot(lime)?,
+            lime_kg: amount(*lime_grams)?,
+            into: new("phosphate"),
+        }),
+        Step::PvBoil {
+            stock,
+            water_grams,
+            temperature_c,
+            hours,
+        } => provision(S::Boil {
+            stock: lot(stock)?,
+            water: pv::WATER_STOCK.to_owned(),
+            water_kg: amount(*water_grams)?,
+            temperature_k: kelvin(*temperature_c),
+            hours: *hours,
+            into: new("liquor"),
+        }),
+        Step::PvBlend { first, second } => provision(S::Blend {
+            first: lot(first)?,
+            second: lot(second)?,
+        }),
+        Step::PvClarify {
+            liquor,
+            acid,
+            acid_grams,
+        } => provision(S::Clarify {
+            liquor: lot(liquor)?,
+            acid: lot(acid)?,
+            acid_kg: amount(*acid_grams)?,
+            into: new("cake"),
+        }),
+        Step::PvEvaporate {
+            liquor,
+            solids_percent,
+            temperature_c,
+        } => provision(S::Evaporate {
+            liquor: lot(liquor)?,
+            solids_fraction: solids_percent / 100.0,
+            temperature_k: kelvin(*temperature_c),
+        }),
+        Step::PvDryGelatin {
+            jelly,
+            temperature_c,
+        } => provision(S::DryGelatin {
+            jelly: lot(jelly)?,
+            air_k: kelvin(*temperature_c),
+        }),
+        Step::PvPack { sheets } => provision(S::PackPhotographic {
+            sheets: lot(sheets)?,
+            into: new("gelatin"),
+        }),
+        Step::PvRasp {
+            tuber,
+            tuber_grams,
+            water_grams,
+            fineness,
+        } => provision(S::Rasp {
+            tuber: lot(tuber)?,
+            tuber_kg: amount(*tuber_grams)?,
+            water: pv::WATER_STOCK.to_owned(),
+            water_kg: amount(*water_grams)?,
+            fineness: *fineness,
+            into: new("rasp"),
+        }),
+        Step::PvSettle {
+            milk,
+            water_grams,
+            hours,
+            washings,
+        } => provision(S::Settle {
+            milk: lot(milk)?,
+            water: pv::WATER_STOCK.to_owned(),
+            water_kg: amount(*water_grams)?,
+            hours: *hours,
+            washings: *washings,
+            into: new("settled"),
+        }),
+        Step::PvDryStarch {
+            cake,
+            temperature_c,
+        } => provision(S::DryStarch {
+            cake: lot(cake)?,
+            air_k: kelvin(*temperature_c),
+        }),
+        Step::PvCure {
+            food,
+            food_grams,
+            salt,
+            salt_grams,
+            liquid,
+            liquid_grams,
+            thickness_mm,
+            temperature_c,
+            days,
+        } => provision(S::Cure {
+            food: lot(food)?,
+            food_kg: amount(*food_grams)?,
+            salt: lot(salt)?,
+            salt_kg: amount(*salt_grams)?,
+            liquid: lot(liquid)?,
+            liquid_kg: amount(*liquid_grams)?,
+            thickness_m: thickness_mm * 1e-3,
+            temperature_k: kelvin(*temperature_c),
+            days: *days,
+            into: new("cured"),
+        }),
+        Step::PvExamine { lot: id, test } => provision(S::Examine {
+            lot: lot(id)?,
+            test: *test,
+        }),
     })
 }
 
@@ -1164,6 +1436,24 @@ pub(super) fn op_action(op: &Operation) -> &'static str {
         Operation::FilterCopperPrecipitate { .. } => "cx_filter",
         Operation::TestCopperPowder { .. } => "cx_test",
         Operation::ReduceCopperInHydrogen { .. } => "cx_hydrogen",
+        Operation::Provision(step) => match step {
+            S::Wash { .. } => "pv_wash",
+            S::Lime { .. } => "pv_lime",
+            S::Delime { .. } => "pv_delime",
+            S::Demineralise { .. } => "pv_demineralise",
+            S::PrecipitatePhosphate { .. } => "pv_phosphate",
+            S::Boil { .. } => "pv_boil",
+            S::Blend { .. } => "pv_blend",
+            S::Clarify { .. } => "pv_clarify",
+            S::Evaporate { .. } => "pv_evaporate",
+            S::DryGelatin { .. } => "pv_dry_gelatin",
+            S::PackPhotographic { .. } => "pv_pack",
+            S::Rasp { .. } => "pv_rasp",
+            S::Settle { .. } => "pv_settle",
+            S::DryStarch { .. } => "pv_dry_starch",
+            S::Cure { .. } => "pv_cure",
+            S::Examine { .. } => "pv_examine",
+        },
         _ => "adv_observe",
     }
 }
@@ -1221,12 +1511,28 @@ fn step_action(step: &Step) -> &'static str {
         Step::CxFilter { .. } => "cx_filter",
         Step::CxTest { .. } => "cx_test",
         Step::CxHydrogen { .. } => "cx_hydrogen",
+        Step::PvWash { .. } => "pv_wash",
+        Step::PvLime { .. } => "pv_lime",
+        Step::PvDelime { .. } => "pv_delime",
+        Step::PvDemineralise { .. } => "pv_demineralise",
+        Step::PvPhosphate { .. } => "pv_phosphate",
+        Step::PvBoil { .. } => "pv_boil",
+        Step::PvBlend { .. } => "pv_blend",
+        Step::PvClarify { .. } => "pv_clarify",
+        Step::PvEvaporate { .. } => "pv_evaporate",
+        Step::PvDryGelatin { .. } => "pv_dry_gelatin",
+        Step::PvPack { .. } => "pv_pack",
+        Step::PvRasp { .. } => "pv_rasp",
+        Step::PvSettle { .. } => "pv_settle",
+        Step::PvDryStarch { .. } => "pv_dry_starch",
+        Step::PvCure { .. } => "pv_cure",
+        Step::PvExamine { .. } => "pv_examine",
     }
 }
 
 /// The actions that make or move things; a draft takes its name from the
 /// first run, furnace or analysis in it, else from its first step.
-const PREPARATIONS: [&str; 10] = [
+const PREPARATIONS: [&str; 11] = [
     "adv_observe",
     "adv_disassemble",
     "adv_assemble",
@@ -1237,6 +1543,7 @@ const PREPARATIONS: [&str; 10] = [
     "ph_dissolve",
     "ph_weigh",
     "cx_weigh",
+    "pv_examine",
 ];
 
 pub(super) fn draft_action(steps: &[Step]) -> &'static str {

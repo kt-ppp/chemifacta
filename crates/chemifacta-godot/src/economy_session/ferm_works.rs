@@ -18,7 +18,7 @@ use chemifacta_economy::regional::works::{
     AdvMake, ExplosivesSettings, FermRecord, FermState, FermWorksSettings, PreMethod, Works,
     WorksKind, WorksQuote, WorksRefusal, WorksSettings,
 };
-use chemifacta_economy::{CROP_GRAIN, CROP_ROOT, CROP_TUBER, CropRegionView};
+use chemifacta_economy::{ANIMAL_SUPPLIES, CROP_GRAIN, CROP_ROOT, CROP_TUBER, CropRegionView};
 use chemifacta_planet::World;
 
 const DISTILL_BASES: [&str; 3] = ["grain", "dried_starch", "syrup"];
@@ -220,7 +220,7 @@ fn state_arg(
         WorksKind::SolventWorks => Ok(FermState::solvent(solvent_make_from_code(&a1)?)),
         WorksKind::SugarRefinery => Ok(FermState::refinery()),
         k if k.is_adv1() => Ok(FermState::adv(adv_make_from_code(&a1)?)),
-        // FERM3 (no screen yet): (raw, target) and (food, method).
+        // FERM3: (raw, target) and (food, method).
         WorksKind::GlueWorks => Ok(FermState::glue(GlueSetting {
             raw: serde_code(&a1)?,
             target: serde_code(&a2)?,
@@ -388,6 +388,29 @@ pub(super) fn crop_view(planet: &World, n: chemifacta_planet::RegionNumber) -> V
         Some(view) => crop_region_json(&view),
         None => json!({"available": false}),
     }
+}
+
+/// FERM3: the region's supply of hide pieces, bones and meat (`hide`, `bone`,
+/// `meat`).
+pub(super) fn animal_view(planet: &World, n: chemifacta_planet::RegionNumber) -> Value {
+    let Some(view) = planet.animal_supply_view(n).ok().flatten() else {
+        return json!({"available": false});
+    };
+    let supplies: Vec<Value> = view
+        .supplies
+        .iter()
+        .map(|s| {
+            json!({
+                "supply": s.supply,
+                "price_per_kg": s.price_silver_per_kg,
+                "daily_cap_kg": s.daily_cap_kg,
+                "available_today_kg": s.available_today_kg,
+                "order_kg_per_day": s.order_kg_per_day,
+                "last_buy": outcome_view(&s.last_buy),
+            })
+        })
+        .collect();
+    json!({"available": true, "started": view.started, "supplies": supplies})
 }
 
 fn built_view(
@@ -582,6 +605,42 @@ impl EconomySession {
         })())
     }
 
+    /// FERM3: a region's daily standing order of hide pieces, bones or meat
+    /// (`hide`, `bone`, `meat`), kg (0 stops).
+    #[func]
+    fn set_animal_order_in(
+        &mut self,
+        world: Gd<WorldSession>,
+        region: i64,
+        supply: GString,
+        kg_per_day: f64,
+    ) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
+        works_response((|| -> Result<Value, MineRefusal> {
+            let n = region_arg(region)?;
+            let supply = supply.to_string();
+            if !ANIMAL_SUPPLIES.contains(&supply.as_str()) {
+                return Err(code_refusal(WorksRefusal::InvalidFermWorks));
+            }
+            if !(kg_per_day.is_finite() && (0.0..1e9).contains(&kg_per_day)) {
+                return Err(code_refusal(WorksRefusal::InvalidFermRate));
+            }
+            self.mine_command(world, |planet| {
+                planet
+                    .set_animal_order(n, &supply, kg_per_day)
+                    .map_err(works_refusal)?;
+                Ok(json!({
+                    "region": n,
+                    "supply": supply,
+                    "kg_per_day": kg_per_day,
+                    "animal_order": animal_view(planet, n),
+                }))
+            })
+        })())
+    }
+
     /// FERM1-3 「エタノール（蒸留所）」「酢酸（発酵）」: location comparison off the main thread.
     #[func]
     fn start_compare_ferm_in(
@@ -637,6 +696,8 @@ mod tests {
         assert!(lim["works"]["starch_sugar_works"]["default"].is_number());
         assert!(lim["works"]["alcohol_distillery"]["default"].is_number());
         assert!(lim["works"]["vinegar_works"]["default"].is_number());
+        assert!(lim["works"]["glue_works"]["default"].is_number());
+        assert!(lim["works"]["preserving_works"]["default"].is_number());
 
         let pre = FermState::pre(PreMethod::Malting);
         assert_eq!(state_view(&pre)["method"], json!("malting"));

@@ -77,6 +77,8 @@ const WORK_PANELS := {
 	"photo": "adv_panel.tab.photo",
 	"silicon": "adv_panel.tab.silicon",
 	"cuprous": "adv_panel.tab.cuprous",
+	# FERM3S.
+	"provisions": "adv_panel.tab.provisions",
 	# ELEC4S: the aluminium tab's work is the electricity screen's.
 	"aluminium": "elec_panel.title",
 	"pot-materials": "elec_panel.title",
@@ -391,6 +393,23 @@ const WORK_ACTIONS := {
 	"cx_weigh": "adv_panel.op.cx_weigh",
 	"cx_oxidize": "adv_panel.op.cx_oxidize",
 	"cx_polish": "adv_panel.op.cx_polish",
+	# FERM3S.
+	"pv_wash": "adv_panel.op.pv_wash",
+	"pv_lime": "adv_panel.op.pv_lime",
+	"pv_delime": "adv_panel.op.pv_delime",
+	"pv_demineralise": "adv_panel.op.pv_demineralise",
+	"pv_phosphate": "adv_panel.op.pv_phosphate",
+	"pv_boil": "adv_panel.op.pv_boil",
+	"pv_blend": "adv_panel.op.pv_blend",
+	"pv_clarify": "adv_panel.op.pv_clarify",
+	"pv_evaporate": "adv_panel.op.pv_evaporate",
+	"pv_dry_gelatin": "adv_panel.op.pv_dry_gelatin",
+	"pv_pack": "adv_panel.op.pv_pack",
+	"pv_rasp": "adv_panel.op.pv_rasp",
+	"pv_settle": "adv_panel.op.pv_settle",
+	"pv_dry_starch": "adv_panel.op.pv_dry_starch",
+	"pv_cure": "adv_panel.op.pv_cure",
+	"pv_examine": "adv_panel.op.pv_examine",
 	"cx_reduce": "adv_panel.op.cx_reduce",
 	"cx_filter": "adv_panel.op.cx_filter",
 	"cx_test": "adv_panel.op.cx_test",
@@ -683,6 +702,14 @@ const SILICON_ASSAY := "ケイ素の分析"
 const SILICON_CHLORINATION := "ケイ素の塩素化"
 const SILICON_RECTIFICATION := "塩化物の精留"
 const SILICON_ANALYSIS := "塩化物の分析"
+## FERM3S: the methods of glue and preserving records.
+const GLUE_STOCK_PREPARATION := "皮と骨の下ごしらえ"
+const BONE_LEACHING := "骨の脱灰"
+const GLUE_BOILING := "膠の煮出し"
+const GLUE_FINISHING := "膠の仕上げ"
+const STARCH_WASHING := "デンプンの洗い出し"
+const FOOD_CURING := "食べ物の漬け込み"
+const PROVISION_TEST := "膠と保存食の試験"
 const PROCESS_NOTES := "プレイヤーが表示した工程計算結果。実測ではない。"
 ## Written by the Rust adapter as its own line of process-record notes.
 const PROCESS_ESTIMATE_NOTE := "M9 工程定常計算。実測・校正済み分析ではありません。純度はM6規約の計算推定値です。"
@@ -791,6 +818,14 @@ const EXACT := {
 	COPPER_FILTRATION: "saved_text.adv.copper_filtration",
 	COPPER_TUBE_TEST: "saved_text.adv.copper_tube_test",
 	COPPER_HYDROGEN_ASSAY: "saved_text.adv.copper_hydrogen_assay",
+	# FERM3S.
+	GLUE_STOCK_PREPARATION: "saved_text.adv.glue_stock_preparation",
+	BONE_LEACHING: "saved_text.adv.bone_leaching",
+	GLUE_BOILING: "saved_text.adv.glue_boiling",
+	GLUE_FINISHING: "saved_text.adv.glue_finishing",
+	STARCH_WASHING: "saved_text.adv.starch_washing",
+	FOOD_CURING: "saved_text.adv.food_curing",
+	PROVISION_TEST: "saved_text.adv.provision_test",
 	SILICON_FURNACE: "saved_text.adv.silicon_furnace",
 	SILICON_ASSAY: "saved_text.adv.silicon_assay",
 	SILICON_CHLORINATION: "saved_text.adv.silicon_chlorination",
@@ -933,6 +968,7 @@ const LEDGER_EXACT := {
 	"薬品代": "saved_text.ledger.merchant_chemicals",
 	# FERM1-2 / FERM1-3: crops bought for fermentation works.
 	"作物（穂実・甘根・丸芋）": "saved_text.ledger.crops",
+	"獣の皮・骨・肉の買い入れ": "saved_text.ledger.animal_supplies",
 	# ACID2e: commercial explosives, repair, and compensation.
 	"黒色火薬": "works.item.black_powder",
 	"ダイナマイト": "works.item.dynamite",

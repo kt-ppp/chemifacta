@@ -61,6 +61,19 @@ const STOCKS := {
 	"si-lye": "works.item.caustic_liquor",
 	"si-hydrogen-chloride": "RUST_REGIONAL_MATERIAL_HYDROGEN_CHLORIDE",
 	"si-chlorine": "elec_panel.copper.word.chlorine",
+	# FERM3S.
+	"pv-hide": "adv_panel.name.pv_hide",
+	"pv-bone": "adv_panel.name.pv_bone",
+	"pv-lime": "adv_panel.name.pv_lime",
+	"pv-acid": "adv_panel.name.pv_acid",
+	"pv-phosphoric": "adv_panel.name.pv_phosphoric",
+	"pv-water": "adv_panel.name.pv_water",
+	"pv-tuber": "adv_panel.name.pv_tuber",
+	"pv-root": "adv_panel.name.pv_root",
+	"pv-meat": "adv_panel.name.pv_meat",
+	"pv-common-salt": "adv_panel.name.pv_common_salt",
+	"pv-pure-salt": "adv_panel.name.pv_pure_salt",
+	"pv-vinegar": "adv_panel.name.pv_vinegar",
 }
 ## Ledger materials with a name of their own (made, brought in or mixed).
 const MATERIALS := {
@@ -118,6 +131,42 @@ const LOOKS := {
 	"AssaySlurry": "adv_panel.look.assay_slurry",
 	"FumingLiquid": "adv_panel.look.fuming_liquid",
 	"SaltResidue": "adv_panel.look.salt_residue",
+	# FERM3S: glue, starch and preserving (the core's own codes).
+	"salted_hide": "adv_panel.look.pv_salted_hide",
+	"plump_hide": "adv_panel.look.pv_plump_hide",
+	"washed_hide": "adv_panel.look.pv_washed_hide",
+	"crushed_bone": "adv_panel.look.pv_crushed_bone",
+	"soft_ossein": "adv_panel.look.pv_soft_ossein",
+	"clear_liquid": "adv_panel.look.pv_clear_liquid",
+	"cloudy_liquor": "adv_panel.look.pv_cloudy_liquor",
+	"dark_liquor": "adv_panel.look.pv_dark_liquor",
+	"pale_liquor": "adv_panel.look.pv_pale_liquor",
+	"firm_jelly": "adv_panel.look.pv_firm_jelly",
+	"soft_jelly": "adv_panel.look.pv_soft_jelly",
+	"cloudy_sheets": "adv_panel.look.pv_cloudy_sheets",
+	"pale_sheets": "adv_panel.look.pv_pale_sheets",
+	"amber_sheets": "adv_panel.look.pv_amber_sheets",
+	"brown_sheets": "adv_panel.look.pv_brown_sheets",
+	"white_precipitate": "adv_panel.look.pv_white_precipitate",
+	"starch_milk": "adv_panel.look.pv_starch_milk",
+	"wet_starch": "adv_panel.look.pv_wet_starch",
+	"fibrous_pulp": "adv_panel.look.pv_fibrous_pulp",
+	"grey_starch": "adv_panel.look.pv_grey_starch",
+	"white_starch": "adv_panel.look.pv_white_starch",
+	"tubers": "adv_panel.look.pv_tubers",
+	"roots": "adv_panel.look.pv_roots",
+	"fresh_meat": "adv_panel.look.pv_fresh_meat",
+	"salted_meat": "adv_panel.look.pv_salted_meat",
+	"pickled_roots": "adv_panel.look.pv_pickled_roots",
+	"spoiled_food": "adv_panel.look.pv_spoiled_food",
+	"white_salt": "adv_panel.look.pv_white_salt",
+	"white_powder": "adv_panel.look.pv_white_powder",
+	"fuming_liquid": "adv_panel.look.pv_fuming_liquid",
+	"sharp_liquid": "adv_panel.look.pv_sharp_liquid",
+	"curing_liquor": "adv_panel.look.pv_curing_liquor",
+	"vapour": "adv_panel.look.pv_vapour",
+	"waste": "adv_panel.look.pv_waste",
+	"photographic_gelatin": "adv_panel.name.gelatin",
 }
 const TONES := {"Blank": "adv_panel.tone.blank", "Faint": "adv_panel.tone.faint", "Light": "adv_panel.tone.light",
 	"Medium": "adv_panel.tone.medium", "Dark": "adv_panel.tone.dark", "Black": "adv_panel.tone.black"}
@@ -184,7 +233,36 @@ const INSTRUMENTS := {
 	"si-gas-burette": "adv_panel.instrument.hydrogen",
 	"si-chloride-titrator": "adv_panel.instrument.chloride",
 	"si-head-thermometer": "adv_panel.instrument.head",
+	"pv-jelly-tester": "adv_panel.instrument.pv_jelly",
+	"pv-ash": "adv_panel.instrument.pv_ash",
+	"pv-moisture": "adv_panel.instrument.pv_moisture",
+	"pv-salt-assay": "adv_panel.instrument.pv_salt",
+	"pv-acid-assay": "adv_panel.instrument.pv_acid",
+	"pv-hygrometer": "adv_panel.instrument.pv_hygrometer",
 }
+## FERM3S: the glue and preserving bench's test signs, grades and keeping.
+const VERDICTS := {
+	"sets": "adv_panel.verdict.pv_sets",
+	"does_not_set": "adv_panel.verdict.pv_does_not_set",
+	"iodine_blue": "adv_panel.verdict.pv_iodine_blue",
+	"iodine_no_colour": "adv_panel.verdict.pv_iodine_no_colour",
+	"photographic": "adv_panel.verdict.pv_photographic",
+	"edible": "adv_panel.verdict.pv_edible",
+	"glue": "adv_panel.verdict.pv_glue",
+	"unsaleable": "adv_panel.verdict.pv_unsaleable",
+	"keeps_long": "adv_panel.verdict.pv_keeps_long",
+	"keeps_short": "adv_panel.verdict.pv_keeps_short",
+	"not_cured": "adv_panel.verdict.pv_not_cured",
+	"spoiled": "adv_panel.verdict.pv_spoiled",
+}
+## The stock jars that are themselves the charge, and how they look untouched.
+const CHARGES := {"pv-hide": "salted_hide", "pv-bone": "crushed_bone"}
+## The recorded steps' names.
+const PROVISION_STEPS := {"Wash": "wash", "Lime": "lime", "Delime": "delime", "Demineralise": "demineralise", "PrecipitatePhosphate": "phosphate", "Boil": "boil", "Blend": "blend", "Clarify": "clarify", "Evaporate": "evaporate", "DryGelatin": "dry_gelatin", "PackPhotographic": "pack", "Rasp": "rasp", "Settle": "settle", "DryStarch": "dry_starch", "Cure": "cure", "Examine": "examine"}
+## What made a container of the glue and preserving bench, by its tag.
+const PROVISION_TAGS := {"washings": "pv_wash", "limeliquor": "pv_lime", "delimed": "pv_delime", "leach": "pv_demineralise",
+	"phosphate": "pv_phosphate", "liquor": "pv_boil", "cake": "pv_clarify", "gelatin": "pv_pack", "rasp-milk": "pv_rasp",
+	"rasp-pulp": "pv_rasp", "settled": "pv_settle", "cured": "pv_cure", "cured-liquor": "pv_cure"}
 
 
 static func _t(key: String) -> String:
@@ -205,6 +283,8 @@ static func tag_of(id: String) -> String:
 ## The names of the made containers that the notebook can tell from the ID
 ## alone (a bench lot also has its material and look).
 static func made_name(prefix: String, tag: String) -> String:
+	if prefix == "pv":
+		return _t("adv_panel.op." + str(PROVISION_TAGS[tag])) if PROVISION_TAGS.has(tag) else ""
 	match [prefix, tag]:
 		["la", "acid"]: return _t("adv_panel.name.battery_acid")
 		["la", "plate"]: return _t("adv_panel.look.pale_pasted_plate")
@@ -271,6 +351,7 @@ static func vessel_name(id: String) -> String:
 ## that waits for an analysis.
 static func lot_name(lot: Dictionary) -> String:
 	var id := str(lot.get("id", ""))
+	if id.begins_with("pv-"): return _provision_name(lot)
 	if STOCKS.has(id): return _t(STOCKS[id])
 	var material := str(lot.get("material", ""))
 	if MATERIALS.has(material): return _t(MATERIALS[material])
@@ -292,6 +373,20 @@ static func lot_name(lot: Dictionary) -> String:
 	if look != null and LOOKS.has(str(look)): return _t(LOOKS[str(look)])
 	var named := vessel_name(id)
 	return named if not named.is_empty() else id
+
+
+## FERM3S: a stock jar by its name (a worked charge also by how it looks), a
+## made lot by its look and number.
+static func _provision_name(lot: Dictionary) -> String:
+	var id := str(lot.get("id", ""))
+	var look := str(lot.get("look", ""))
+	var seen := _t(LOOKS[look]) if LOOKS.has(look) else ""
+	if STOCKS.has(id):
+		if CHARGES.has(id) and CHARGES[id] != look and not seen.is_empty():
+			return "%s（%s）" % [_t(STOCKS[id]), seen]
+		return _t(STOCKS[id])
+	if seen.is_empty(): return vessel_name(id)
+	return "%s %d" % [seen, int(lot.get("number", 0))]
 
 
 ## 「板（黒）」, or with a liquid 「泥（固体の色 赤、液の色 無色）」.
@@ -320,7 +415,7 @@ static func _look_line(name: String, key: Variant) -> String:
 ## Whether an observation payload belongs to the field-j benches.
 static func owns(seen: Dictionary) -> bool:
 	for key: String in ["AccumulatorCell", "AccumulatorLot", "AccumulatorEvent", "PhotoSheet", "PhotoLot", "PhotoEvent",
-			"Emulsion", "DryPlateLot", "CuprousLot", "CopperTest", "SiliconLot", "SiliconEvent", "DryCell", "DryCellLot", "DryCellEvent", "NickelIron", "NickelLot", "NickelEvent"]:
+			"Emulsion", "DryPlateLot", "CuprousLot", "CopperTest", "SiliconLot", "SiliconEvent", "ProvisionLot", "ProvisionSign", "DryCell", "DryCellLot", "DryCellEvent", "NickelIron", "NickelLot", "NickelEvent"]:
 		if seen.has(key): return true
 	return false
 
@@ -351,6 +446,10 @@ static func observation_lines(name: String, seen: Dictionary) -> Array[String]:
 		if bool(cell.get("zinc_eaten", false)): lines.append(_t("adv_panel.event.zinc_eaten"))
 		if bool(cell.get("gassing", false)): lines.append(_t("adv_panel.event.dry_cell_gas"))
 		lines.append(_temperature_line(cell))
+	if seen.has("ProvisionLot"):
+		lines.append(_look_line(name, seen.ProvisionLot.get("look")))
+	if seen.has("ProvisionSign"):
+		lines.append(verdict_line(name, seen.ProvisionSign.get("verdict")))
 	if seen.has("DryPlateLot"):
 		lines.append(_look_line(name, seen.DryPlateLot))
 	if seen.has("CuprousLot"):
@@ -383,6 +482,11 @@ static func observation_lines(name: String, seen: Dictionary) -> Array[String]:
 			var stop := str(seen[kind].get("RunStopped", ""))
 			if STOPS[kind].has(stop): lines.append(_t(STOPS[kind][stop]))
 	return lines.filter(func(line: String): return not line.is_empty())
+
+
+static func verdict_line(name: String, code: Variant) -> String:
+	if not VERDICTS.has(str(code)): return ""
+	return _t("fertilizer_panel.observation.line") % [name, _t(VERDICTS[str(code)])]
 
 
 static func _temperature_line(cell: Dictionary) -> String:
@@ -432,6 +536,12 @@ static func reading_line(reading: Dictionary) -> String:
 		"si-chloride-titrator": return _t("adv_panel.reading.chloride") % _measured(reading, 100.0, 1)
 		"si-head-thermometer": return _t("adv_panel.reading.head") % _measured(reading, 1.0, 1) if str(reading.get("unit", "")) != "Kelvin" else _t("adv_panel.reading.head") % _celsius(reading)
 		"la-hydrometer": return _t("adv_panel.input.gravity") % _measured(reading, 1.0, 3)
+		"pv-jelly-tester": return _t("adv_panel.reading.pv_jelly") % _measured(reading, 1000.0, 0)
+		"pv-ash": return _t("adv_panel.reading.pv_ash") % _measured(reading, 100.0, 2)
+		"pv-moisture": return _t("adv_panel.reading.pv_moisture") % _measured(reading, 100.0, 1)
+		"pv-salt-assay": return _t("adv_panel.reading.pv_salt") % _measured(reading, 100.0, 1)
+		"pv-acid-assay": return _t("adv_panel.reading.pv_acidity") % _measured(reading, 100.0, 2)
+		"pv-hygrometer": return _t("adv_panel.reading.pv_activity") % _measured(reading, 1.0, 3)
 	match str(reading.get("unit", "")):
 		"Kilogram": return _t("elec_panel.reading.balance") % _measured(reading, 1000.0, 2)
 		"Volt": return _t("elec_panel.reading.voltage") % _measured(reading, 1.0, 3)
@@ -446,6 +556,9 @@ static func _celsius(reading: Dictionary) -> String:
 
 ## The notebook's wording of one of these benches' operations, or "".
 static func operation_text(kind: String, data: Dictionary) -> String:
+	if kind == "Provision":
+		var step := str(data.keys()[0]) if not data.is_empty() else ""
+		return _t("adv_panel.op.pv_" + str(PROVISION_STEPS[step])) if PROVISION_STEPS.has(step) else ""
 	match kind:
 		"PrepareAccumulatorAcid": return _t("adv_panel.op.la_acid")
 		"PastePlate": return _t("adv_panel.op.la_paste")

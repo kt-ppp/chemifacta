@@ -1,6 +1,6 @@
 //! ADV1S: the Godot boundary (`AdvBenchSession`) of the six field-j benches
 //! (lead-acid, dry cell, nickel with the nickel-iron cell, photography,
-//! silicon, cuprous oxide). One class; `configure` says which bench it holds. It works like
+//! silicon, cuprous oxide) and, FERM3S, of the glue and preserving bench. One class; `configure` says which bench it holds. It works like
 //! the other experiment panels (`work_now`, `start_work`, estimates, notebook
 //! claim) and returns readings, observation enums, stop keys and container IDs
 //! only. Backend evaluations and compositions stay in the replay-validated
@@ -52,16 +52,19 @@ enum Kind {
     Photo,
     Silicon,
     Cuprous,
+    /// FERM3S: glue and gelatin, starch and preserving.
+    Provisions,
 }
 
 impl Kind {
-    const ALL: [Kind; 6] = [
+    const ALL: [Kind; 7] = [
         Kind::LeadAcid,
         Kind::DryCell,
         Kind::Nickel,
         Kind::Photo,
         Kind::Silicon,
         Kind::Cuprous,
+        Kind::Provisions,
     ];
 
     /// The research panel key.
@@ -73,6 +76,7 @@ impl Kind {
             Kind::Photo => "photo",
             Kind::Silicon => "silicon",
             Kind::Cuprous => "cuprous",
+            Kind::Provisions => "provisions",
         }
     }
 
@@ -85,6 +89,7 @@ impl Kind {
             Kind::Photo => "ph",
             Kind::Silicon => "si",
             Kind::Cuprous => "cx",
+            Kind::Provisions => "pv",
         }
     }
 
@@ -97,6 +102,7 @@ impl Kind {
             Kind::Photo => chemifacta_lab::dry_plate::dry_plate_lab(seed),
             Kind::Silicon => chemifacta_lab::silicon::silicon_lab(seed),
             Kind::Cuprous => chemifacta_lab::cuprous::cuprous_lab(seed),
+            Kind::Provisions => chemifacta_lab::provisions::provisions_lab(seed),
         }
     }
 
@@ -290,12 +296,53 @@ fn copper_refusal(message: &str) -> Option<Fail> {
     Some(Fail::Code(code))
 }
 
+/// FERM3S: the refusals of the glue and preserving bench, by their keys.
+fn provisions_refusal(message: &str) -> Option<Fail> {
+    const CODES: [&str; 29] = [
+        "pv_acid_out_of_range",
+        "pv_already_dry",
+        "pv_already_that_strong",
+        "pv_below_plate_standard",
+        "pv_charge_out_of_range",
+        "pv_days_out_of_range",
+        "pv_empty_lot",
+        "pv_fineness_out_of_range",
+        "pv_hours_out_of_range",
+        "pv_jelly_melts",
+        "pv_meat_is_salted",
+        "pv_no_collagen",
+        "pv_no_gelatin",
+        "pv_no_phosphate",
+        "pv_no_preservative",
+        "pv_no_starch",
+        "pv_no_water",
+        "pv_not_enough_reagent",
+        "pv_not_enough_water",
+        "pv_not_water",
+        "pv_same_lot",
+        "pv_solids_out_of_range",
+        "pv_spoiled",
+        "pv_starch_pastes",
+        "pv_temperature_out_of_range",
+        "pv_thickness_out_of_range",
+        "pv_washings_out_of_range",
+        "pv_will_not_set",
+        "pv_wrong_material",
+    ];
+    let key = message.split("provisions:").nth(1)?;
+    CODES
+        .iter()
+        .find(|code| &code[3..] == key)
+        .map(|code| Fail::Code(code))
+}
+
 /// Map a bench `LabError` to the screen's refusal codes.
 fn classify(error: LabError) -> Fail {
     let m = error.to_string();
     let named = nickel_refusal(&m)
         .or_else(|| dry_plate_refusal(&m))
-        .or_else(|| copper_refusal(&m));
+        .or_else(|| copper_refusal(&m))
+        .or_else(|| provisions_refusal(&m));
     if let Some(refused) = named {
         return refused;
     }
@@ -471,6 +518,13 @@ fn look(kind: Kind, lot: &chemifacta_core::metallurgy::lot::Lot) -> Value {
             .ok()
             .flatten()
             .map(|v| json!(v)),
+        // The packed photographic gelatin is the plate bench's own material.
+        Kind::Provisions if lot.material == chemifacta_core::photo::species::GELATIN => {
+            Some(json!("photographic_gelatin"))
+        }
+        Kind::Provisions => chemifacta_core::provisions::view::appearance(lot)
+            .ok()
+            .map(|v| json!(v)),
     }
     .unwrap_or(Value::Null)
 }
@@ -489,6 +543,8 @@ fn lots_view(kind: Kind, lab: &Lab, all: &[RecordedStep]) -> Vec<Value> {
         .lots
         .iter()
         .chain(supplies)
+        // The glue bench stands on the dry-plate bench: show its own things.
+        .filter(|(id, _)| kind != Kind::Provisions || id.starts_with("pv-"))
         .filter_map(|(id, lot)| {
             let kg = lot.mass_kg(elements()).ok().filter(|kg| *kg > 0.0)?;
             let (tag, number) = tag_of(kind, id);
@@ -573,6 +629,56 @@ fn ending(s: &RecordedStep) -> Value {
     Value::Null
 }
 
+/// FERM3S: the grade of dried sheets once their jelly strength and their ash
+/// have both been tested, and how a cured piece keeps once its salt, water
+/// activity or acidity has been. Neither is told before the analysis.
+fn analysed_verdict(all: &[RecordedStep], at: usize) -> Value {
+    use chemifacta_core::provisions::view::Test;
+    use chemifacta_lab::provisions::ProvisionStep as S;
+    let Some(Operation::Provision(S::Examine { lot, test })) = all.get(at).map(|s| &s.operation)
+    else {
+        return Value::Null;
+    };
+    let evaluation = |s: &RecordedStep| {
+        s.result.warnings.iter().find_map(|w| match w {
+            Warning::Electro(e) => match e.as_ref() {
+                ElectroEvaluation::Provision(p) => Some((**p).clone()),
+                _ => None,
+            },
+            _ => None,
+        })
+    };
+    match test {
+        Test::Jelly | Test::Ash => {
+            let mut tested = [false; 2];
+            for s in all[..=at].iter().rev() {
+                match &s.operation {
+                    Operation::Provision(S::Examine { lot: l, test }) if l == lot => {
+                        tested[0] |= *test == Test::Jelly;
+                        tested[1] |= *test == Test::Ash;
+                    }
+                    Operation::Provision(S::DryGelatin { jelly, .. }) if jelly == lot => {
+                        return match evaluation(s).and_then(|e| e.grade) {
+                            Some(grade) if tested == [true; 2] => json!(grade),
+                            _ => Value::Null,
+                        };
+                    }
+                    _ => {}
+                }
+            }
+            Value::Null
+        }
+        Test::Salt | Test::WaterActivity | Test::Acidity => all[..at]
+            .iter()
+            .rev()
+            .find(|s| matches!(&s.operation, Operation::Provision(S::Cure { into, .. }) if into == lot))
+            .and_then(evaluation)
+            .and_then(|e| e.outcome)
+            .map_or(Value::Null, |outcome| json!(outcome)),
+        _ => Value::Null,
+    }
+}
+
 /// The vessel an operation's result is about (for the heading of its lines).
 fn target_of(s: &RecordedStep) -> Option<&str> {
     s.result
@@ -582,7 +688,8 @@ fn target_of(s: &RecordedStep) -> Option<&str> {
         .or_else(|| s.result.observations.first().map(|o| o.vessel.as_str()))
 }
 
-fn entry(kind: Kind, s: &RecordedStep) -> Value {
+fn entry(kind: Kind, all: &[RecordedStep], at: usize) -> Value {
+    let s = &all[at];
     let target = target_of(s).unwrap_or("");
     let (tag, number) = tag_of(kind, target);
     let seen: Vec<Value> = s
@@ -604,6 +711,7 @@ fn entry(kind: Kind, s: &RecordedStep) -> Value {
         "readings": s.result.measurements.iter().map(reading_json).collect::<Vec<_>>(),
         "seen": seen,
         "ending": ending(s),
+        "verdict": analysed_verdict(all, at),
     })
 }
 
@@ -690,7 +798,9 @@ fn public_state(kind: Kind, file: &AdvFile, lab: Option<&Lab>) -> Value {
             Some(
                 json!({"batch_index": index, "batch_count": file.works.len(),
                 "action": w.action,
-                "entries": slice.iter().map(|s| entry(kind, s)).collect::<Vec<_>>()}),
+                "entries": (w.start..w.start + slice.len())
+                    .map(|at| entry(kind, all, at))
+                    .collect::<Vec<_>>()}),
             )
         })
         .collect();
@@ -848,7 +958,7 @@ impl AdvBenchSession {
 #[godot_api]
 impl AdvBenchSession {
     /// Choose the bench (`lead-acid`, `dry-cell`, `nickel`, `photo`,
-    /// `silicon`, `cuprous`); a fresh, empty session only.
+    /// `silicon`, `cuprous`, `provisions`); a fresh, empty session only.
     #[func]
     fn configure(&mut self, key: GString) -> bool {
         let key = key.to_string();
