@@ -259,6 +259,8 @@ func transfer_flow() -> void:
 		await frames()
 		var noted := met1c_text(shown.records).contains(tr("saved_text.adv.bench_transfer"))
 		check(noted == (tab == "provisions"), "FIX5 the record is the glue bench's: " + tab)
+		if tab == "provisions":
+			check(met1c_text(shown.records).contains(tr("adv_panel.transfer.route") % [tr("adv_panel.tab.provisions"), tr("adv_panel.tab.photo")]), "FIX6 the record names both benches: " + met1c_text(shown.records).replace("\n", " | ").left(300))
 		clean(shown, "the %s bench after carrying" % tab)
 		if tab == "photo" and moved.size() == 1:
 			choose(shown, "AdvGelatin", str(moved[0]))

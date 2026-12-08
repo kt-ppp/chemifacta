@@ -1118,7 +1118,11 @@ static func operation_text(operation: Variant) -> String:
 		# MET1c 「冶金の実験」: the panel's buttons.
 		"SampleLot": return str(TranslationServer.translate("metallurgy_panel.weigh"))
 		"ReceiveLot": return str(TranslationServer.translate("metallurgy_panel.receive"))
-		"HandOverLot": return str(TranslationServer.translate("adv_panel.transfer.button"))
+		"HandOverLot":
+			# FIX6: records name both benches; older ones have no keys.
+			if data.get("source") == null or data.get("destination") == null:
+				return str(TranslationServer.translate("adv_panel.transfer.button"))
+			return str(TranslationServer.translate("adv_panel.transfer.route")) % [SavedText.panel_name(str(data.source)), SavedText.panel_name(str(data.destination))]
 		"FireCrucible": return str(TranslationServer.translate("metallurgy_panel.crucible.fire"))
 		"WeighLot": return str(TranslationServer.translate("metallurgy_panel.assay.weigh"))
 		"CarbonizeInRetort": return str(TranslationServer.translate("metallurgy_panel.retort.run"))

@@ -4205,6 +4205,7 @@ fn rubber_panel_work_names_records() {
 /// for; what arrives is what left, and a stopped job leaves both as they were.
 #[test]
 fn a_lot_is_carried_to_another_bench_or_not_at_all() {
+    use chemifacta_research::PlayerOperation;
     use chemifacta_research::work::{Checkpoint, PanelWork, Peer};
     let mut source = chemifacta_lab::provisions::provisions_lab(1).unwrap();
     let mut destination = chemifacta_lab::dry_plate::dry_plate_lab(1).unwrap();
@@ -4298,6 +4299,19 @@ fn a_lot_is_carried_to_another_bench_or_not_at_all() {
         record.metadata.method,
         chemifacta_research::saved::BENCH_TRANSFER
     );
+    // FIX6: the record says which bench the lot left and which it reached.
+    assert_eq!(
+        record.steps[0].operation,
+        PlayerOperation::HandOverLot {
+            from: "pv-lime".into(),
+            source: Some("provisions".into()),
+            destination: Some("photo".into()),
+        }
+    );
+    // A record made before has no benches and keeps its bytes.
+    let old = r#"{"HandOverLot":{"from":"pv-lime"}}"#;
+    let read: PlayerOperation = serde_json::from_str(old).unwrap();
+    assert_eq!(serde_json::to_string(&read).unwrap(), old);
     s.confirm_delivery(job).unwrap();
     assert!(s.panel_pending("photo").is_none());
     let next = s.enqueue_transfer(1, work, peer, String::new()).unwrap();

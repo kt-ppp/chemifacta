@@ -7,16 +7,14 @@ const W3 = preload("res://tests/w3_fixture.gd")
 const BenchMenu = preload("res://tests/bench_menu.gd")
 const SavedText = preload("res://scripts/saved_text.gd")
 const Bar = preload("res://scripts/sandbox_bar.gd")
-## The hills' galena deposit (test planet, seed 8141).
-## Region seed 3: at the default seed (8141) the zinc blende lies exactly under another
-## deposit and cannot be surveyed (docs/process/MET4S.md).
-const REGION_SEED := 3
-const GALENA := Vector2(28500, 26000)
-const HILLS_COAL := Vector2(12500, 29500)
+## The default seed of a new game; the points are those of its region 3.
+const REGION_SEED := 8141
+const GALENA := Vector2(29750, 22500)
+const HILLS_COAL := Vector2(12500, 30000)
 const HILLS_CITY := Vector2(20000, 30000)
 const SHOTS := 6
-## The hills' zinc blende deposit.
-const BLENDE := Vector2(32750, 18250)
+## The hills' zinc blende deposit (FIX6: 750 m south of the uranium deposit it lay under).
+const BLENDE := Vector2(30000, 20500)
 var checks := 0
 var failures := 0
 var output := ""
@@ -231,6 +229,7 @@ func works_flow() -> void:
 	for at: Vector2 in [GALENA, BLENDE, HILLS_COAL]:
 		var site: Dictionary = session.call("mine_site_in", region.session, 3, int(at.x), int(at.y))
 		if not check(site.get("ok", false), "the deposit at %s %s" % [at, JSON.stringify(site.get("error", {}))]): return
+		if at == BLENDE: check(str(site.get("mineral")) == "sphalerite", "the survey found the zinc blende: " + str(site.get("mineral")))
 		var mine: Dictionary = session.call("build_mine_in", region.session, 3, int(site.deposit_id), 4.0)
 		if not check(mine.get("ok", false), "a mine at %s %s" % [at, JSON.stringify(mine.get("error", {}))]): return
 		mines.append(int(mine.mine_id))
