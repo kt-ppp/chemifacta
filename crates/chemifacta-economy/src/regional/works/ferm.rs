@@ -871,6 +871,66 @@ struct Made {
     beer_ethanol_fraction: f64,
 }
 
+/// Why a day of some size cannot run (FIX5; also the FERM1 works since FIX6).
+#[derive(Clone, Copy)]
+pub(super) enum Short {
+    /// Something the works needs is short.
+    Of(FermLimit),
+    /// The model refuses the lot, which includes a charge too small for its
+    /// operations. It names the main feed, but says nothing about a shortage.
+    Refused(FermLimit),
+}
+
+impl Short {
+    fn limit(self) -> FermLimit {
+        match self {
+            Self::Of(limit) | Self::Refused(limit) => limit,
+        }
+    }
+}
+
+/// The largest day of up to `full` grams that runs and what holds it back, or,
+/// if no day runs, what is short.
+pub(super) fn largest_day<P>(
+    full: u64,
+    mut try_day: impl FnMut(u64) -> Result<std::result::Result<P, Short>>,
+) -> Result<std::result::Result<(P, Option<FermLimit>), FermLimit>> {
+    let mut short = match try_day(full)? {
+        Ok(plan) => return Ok(Ok((plan, None))),
+        Err(short) => short,
+    };
+    // The shortage of the smallest day tried.
+    let mut lacking = match short {
+        Short::Of(limit) => Some(limit),
+        Short::Refused(_) => None,
+    };
+    let (mut low, mut high) = (0, full);
+    let mut best: Option<P> = None;
+    while high - low > (full / 1_000_000).max(1) {
+        let mid = low + (high - low) / 2;
+        match try_day(mid)? {
+            Ok(plan) => {
+                low = mid;
+                best = Some(plan);
+            }
+            Err(s) => {
+                high = mid;
+                short = s;
+                if let Short::Of(limit) = s {
+                    lacking = Some(limit);
+                }
+            }
+        }
+    }
+    Ok(match best {
+        // The failure just above the day that runs holds it back.
+        Some(plan) => Ok((plan, Some(short.limit()))),
+        // No day runs. The smallest ones are refused as too small a charge, so
+        // a shortage says more than that last refusal.
+        None => Err(lacking.unwrap_or(short.limit())),
+    })
+}
+
 /// The main feed of a kind's setting, and the item that holds it.
 fn main_item(state: &FermState) -> Result<&'static str> {
     if let Some(pre) = state.pre {
@@ -1036,7 +1096,7 @@ impl RegionalIndustry {
         grams: u64,
         road: &mut Haul,
         region: &Region,
-    ) -> Result<std::result::Result<FermNeed, FermLimit>> {
+    ) -> Result<std::result::Result<FermNeed, Short>> {
         let t = tables()?;
         let settings = FermWorksSettings::bundled()?;
         let to = works.position;
@@ -1052,22 +1112,22 @@ impl RegionalIndustry {
         let main = main_item(&state)?;
         let Some((plan, preview)) = self.preview_feed(main, kg, road, to_region(region), to)?
         else {
-            return Ok(Err(item_limit(main)));
+            return Ok(Err(Short::Of(item_limit(main))));
         };
         if let Some(method) = state.pre {
             let (heat_j, wash) = match method {
                 PreMethod::Malting => match from_fx(plant::run_malting(&preview, t))? {
                     Ok(b) => (b.heat_j, 0.0),
-                    Err(()) => return Ok(Err(FermLimit::Grain)),
+                    Err(()) => return Ok(Err(Short::Refused(FermLimit::Grain))),
                 },
                 PreMethod::SugarPress => match from_fx(plant::run_sugar_press(&preview, t))? {
                     Ok(b) => (b.heat_j, b.wash_water_kg),
-                    Err(()) => return Ok(Err(FermLimit::SugarRoot)),
+                    Err(()) => return Ok(Err(Short::Refused(FermLimit::SugarRoot))),
                 },
                 PreMethod::StarchExtraction => {
                     match from_fx(plant::run_starch_works(&preview, t))? {
                         Ok(b) => (b.heat_j, b.wash_water_kg),
-                        Err(()) => return Ok(Err(FermLimit::Tuber)),
+                        Err(()) => return Ok(Err(Short::Refused(FermLimit::Tuber))),
                     }
                 }
             };
@@ -1081,7 +1141,7 @@ impl RegionalIndustry {
         if let Some(setting) = state.distill {
             let need = match from_fx(plant::distill_need(&preview, setting, t))? {
                 Ok(n) => n,
-                Err(()) => return Ok(Err(item_limit(main))),
+                Err(()) => return Ok(Err(Short::Refused(item_limit(main)))),
             };
             let mut feeds = vec![(main, plan)];
             let mut malt_preview = None;
@@ -1089,7 +1149,7 @@ impl RegionalIndustry {
                 let Some((malt_plan, malt)) =
                     self.preview_feed(MALT, need.malt_kg, road, to_region(region), to)?
                 else {
-                    return Ok(Err(FermLimit::Malt));
+                    return Ok(Err(Short::Of(FermLimit::Malt)));
                 };
                 feeds.push((MALT, malt_plan));
                 malt_preview = Some(malt);
@@ -1102,7 +1162,7 @@ impl RegionalIndustry {
                 t,
             ))? {
                 Ok(b) => b,
-                Err(()) => return Ok(Err(item_limit(main))),
+                Err(()) => return Ok(Err(Short::Refused(item_limit(main)))),
             };
             let mut reagents = Vec::new();
             if need.h2so4_kg > 0.0 {
@@ -1121,7 +1181,7 @@ impl RegionalIndustry {
             .ok_or_else(|| error("fermentation works without its setting"))?;
         let water = match from_fx(plant::vinegar_water(&preview, setting, t)) {
             Ok(Ok(w)) => w,
-            _ => return Ok(Err(FermLimit::MethanolInSpirit)),
+            _ => return Ok(Err(Short::Refused(FermLimit::MethanolInSpirit))),
         };
         match plant::run_vinegar_works(&preview, water, setting, t) {
             Ok(batch) => Ok(Ok(FermNeed {
@@ -1130,8 +1190,11 @@ impl RegionalIndustry {
                 water_kg: cooling + batch.water_kg,
                 reagents: Vec::new(),
             })),
-            Err(FermError::Refused("methanol_present")) => Ok(Err(FermLimit::MethanolInSpirit)),
-            Err(FermError::Refused(_)) => Ok(Err(FermLimit::Spirit)),
+            // Wood spirit in the stock stops a day of any size.
+            Err(FermError::Refused("methanol_present")) => {
+                Ok(Err(Short::Of(FermLimit::MethanolInSpirit)))
+            }
+            Err(FermError::Refused(_)) => Ok(Err(Short::Refused(FermLimit::Spirit))),
             Err(e) => Err(error(e)),
         }
     }
@@ -1146,12 +1209,12 @@ impl RegionalIndustry {
         region: &Region,
         node: u32,
         available: u64,
-    ) -> Result<std::result::Result<FermPlan, FermLimit>> {
+    ) -> Result<std::result::Result<FermPlan, Short>> {
         let settings = FermWorksSettings::bundled()?;
         let pos = works.position;
         let need = match self.ferm_need(works, grams, road, region)? {
             Ok(need) => need,
-            Err(limit) => return Ok(Err(limit)),
+            Err(short) => return Ok(Err(short)),
         };
         let mut freight: f64 = need.feeds.iter().map(|(_, p)| p.freight).sum();
         let own = self.plan_own_reagents(&need.reagents, road, region, pos)?;
@@ -1162,7 +1225,7 @@ impl RegionalIndustry {
         if reagent_kg > 0.0 {
             let city = road.city;
             let Some(rate) = road.per_kg(region, city, pos)? else {
-                return Ok(Err(FermLimit::ReagentRoad));
+                return Ok(Err(Short::Of(FermLimit::ReagentRoad)));
             };
             freight += reagent_kg * rate;
             for (code, kg) in &merchant {
@@ -1173,11 +1236,11 @@ impl RegionalIndustry {
         if need.heat_j > HEAT_TRACE_J {
             let Some((combustion, reach)) = self.fuel_supply(KilnFuel::Coal, road, region, pos)?
             else {
-                return Ok(Err(FermLimit::Fuel));
+                return Ok(Err(Short::Of(FermLimit::Fuel)));
             };
             coal_kg = need.heat_j / combustion;
             if coal_kg > reach + 1e-6 {
-                return Ok(Err(FermLimit::Fuel));
+                return Ok(Err(Short::Of(FermLimit::Fuel)));
             }
             freight += self
                 .fuel_take(KilnFuel::Coal, coal_kg, road, region, pos)?
@@ -1185,13 +1248,13 @@ impl RegionalIndustry {
         }
         let water_kg = need.water_kg + own.water_kg;
         if water_kg > 0.0 && water_kg + 1.0 > self.river_kg(node) {
-            return Ok(Err(FermLimit::Water));
+            return Ok(Err(Short::Of(FermLimit::Water)));
         }
         if reagent_silver > available {
-            return Ok(Err(FermLimit::ReagentFunds));
+            return Ok(Err(Short::Of(FermLimit::ReagentFunds)));
         }
         if reagent_silver + charge_value(freight)? > available {
-            return Ok(Err(FermLimit::Funds));
+            return Ok(Err(Short::Of(FermLimit::Funds)));
         }
         Ok(Ok(FermPlan {
             grams,
@@ -1216,33 +1279,11 @@ impl RegionalIndustry {
         let pos = works.position;
         let node = self.water_node_at_works(pos)?;
         let full = works.grams_per_day;
-        let (plan, limit) = {
-            let mut try_day =
-                |grams: u64| self.ferm_day(works, grams, at.road, at.region, node, at.available);
-            match try_day(full)? {
-                Ok(plan) => (plan, None),
-                Err(mut short) => {
-                    let (mut low, mut high) = (0, full);
-                    let mut best: Option<FermPlan> = None;
-                    while high - low > (full / 1_000_000).max(1) {
-                        let mid = low + (high - low) / 2;
-                        match try_day(mid)? {
-                            Ok(plan) => {
-                                low = plan.grams;
-                                best = Some(plan);
-                            }
-                            Err(s) => {
-                                high = mid;
-                                short = s;
-                            }
-                        }
-                    }
-                    match best {
-                        Some(plan) => (plan, Some(short)),
-                        None => return Ok(Err(short.reason())),
-                    }
-                }
-            }
+        let (plan, limit) = match largest_day(full, |grams| {
+            self.ferm_day(works, grams, at.road, at.region, node, at.available)
+        })? {
+            Ok(found) => found,
+            Err(limit) => return Ok(Err(limit.reason())),
         };
 
         let mut lots: BTreeMap<&'static str, Lot> = BTreeMap::new();

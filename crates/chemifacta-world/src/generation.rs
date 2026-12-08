@@ -213,6 +213,22 @@ struct DepositRule {
     /// substances (ppm of that rest, sum 1 000 000; the first takes the floor
     /// remainder). Empty: the rest is `gangue`.
     gangue_parts: &'static [(Substance, u64)],
+    /// FIX6: placed at least `DEPOSIT_SPACING_M` from every other deposit and
+    /// off every river channel, so that the map can find it. The random draws
+    /// are those of any rule; only the cell differs.
+    apart: bool,
+}
+
+/// FIX6 (provisional): least distance between the centre of an `apart` deposit
+/// and any other deposit centre, m. Twice the sum of two surface radii.
+const DEPOSIT_SPACING_M: u64 = 500;
+
+/// FIX6 rule kept clear of the other deposits and of the rivers.
+const fn apart(rule: DepositRule) -> DepositRule {
+    DepositRule {
+        apart: true,
+        ..rule
+    }
 }
 
 /// NUC1d rule whose principal is several substances.
@@ -297,6 +313,7 @@ const fn deposit(
         companions: &[],
         principal_parts: &[],
         gangue_parts: &[],
+        apart: false,
     }
 }
 
@@ -432,8 +449,9 @@ const COAL_HILLS_DEPOSITS: [DepositRule; 9] = [
     // MET4 (provisional): zinc blende of the carbonate hills (a lead-zinc ground
     // like the galena's), ZnS 50-70 %, 5 % pyrite, quartz gangue, 0.5-1.5 Mt. Drawn
     // from the same own stream after the bauxite, so the eight older deposits keep
-    // their values.
-    own_stream(with_companions(
+    // their values. FIX6: its target often snaps to the same edge cell of the
+    // hills as an older deposit's, so it takes the nearest cell clear of them.
+    apart(own_stream(with_companions(
         deposit(
             Mineral::Sphalerite,
             5_000,
@@ -443,7 +461,7 @@ const COAL_HILLS_DEPOSITS: [DepositRule; 9] = [
             (500_000, 200_000),
         ),
         &SPHALERITE_COMPANIONS,
-    )),
+    ))),
 ];
 
 /// MET4 (provisional): pyrite of the zinc ore, ppm of the deposit mass.
@@ -1191,6 +1209,9 @@ fn finish(
     // 4. Resources are pre-existing finite stocks, not spawned by surveying.
     let rules = deposit_rules(config.kind);
     let mut deposits = Vec::new();
+    // FIX6: (index in `deposits`, drawn target) of the rules to move apart once
+    // every deposit and river is in place.
+    let mut to_separate = Vec::new();
     let mut own = Random(seed ^ 0x4D45_5433_4C45_4144);
     for (i, rule) in rules.iter().enumerate() {
         let rng = if rule.own_stream { &mut own } else { &mut rng };
@@ -1323,6 +1344,9 @@ fn finish(
                 ])?
             }
         };
+        if rule.apart {
+            to_separate.push((i, target));
+        }
         deposits.push(Deposit {
             id: DepositId(i as u64 + 1),
             position: terrain
@@ -1417,6 +1441,17 @@ fn finish(
             solute_remainders: BTreeMap::new(),
         });
     }
+    for (index, target) in to_separate {
+        separate_deposit(
+            config,
+            &terrain,
+            initial_level,
+            &rivers,
+            &mut deposits,
+            index,
+            target,
+        )?;
+    }
     let city_position = terrain
         .position(city_cell)
         .ok_or(WorldError::Missing("city position"))?;
@@ -1467,6 +1502,47 @@ fn finish(
         ledger: BoundaryLedger::default(),
         forest_cuts: BTreeMap::new(),
     })
+}
+
+/// FIX6: move `deposits[index]` to the host cell nearest its drawn target that
+/// is dry, on no river channel and `DEPOSIT_SPACING_M` from the other deposits.
+fn separate_deposit(
+    config: &GenerationConfig,
+    terrain: &Terrain,
+    initial_level: u32,
+    rivers: &[River],
+    deposits: &mut [Deposit],
+    index: usize,
+    target: Position,
+) -> Result<(), WorldError> {
+    let distance2 = |a: Position, b: Position| {
+        u64::from(a.x_m.abs_diff(b.x_m)).pow(2) + u64::from(a.z_m.abs_diff(b.z_m)).pow(2)
+    };
+    let host = deposits[index].mineral.host_geology();
+    let channels: std::collections::BTreeSet<_> =
+        rivers.iter().flat_map(|r| r.path.iter().copied()).collect();
+    let position = terrain
+        .cells()
+        .filter(|&c| terrain.geology_at(c) == Some(host))
+        .filter(|&c| {
+            config.kind.is_salt_lake_basin()
+                || terrain
+                    .elevation_mm(c)
+                    .is_some_and(|h| h > initial_level + 10_000)
+        })
+        .filter(|c| !channels.contains(c))
+        .filter_map(|c| terrain.position(c))
+        .filter(|&p| {
+            deposits.iter().enumerate().all(|(i, other)| {
+                i == index || distance2(p, other.position) >= DEPOSIT_SPACING_M.pow(2)
+            })
+        })
+        .min_by_key(|&p| distance2(p, target))
+        .ok_or(WorldError::Missing(
+            "mineral host apart from other deposits",
+        ))?;
+    deposits[index].position = position;
+    Ok(())
 }
 
 /// W1 coal-and-iron hills (fictional lithology): a small evaporitic lake floor,
