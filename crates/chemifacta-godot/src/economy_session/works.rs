@@ -1567,6 +1567,7 @@ impl EconomySession {
             view["radioactive"] = super::nuc_works::stores_view(&planet, industry, n);
             view["aluminium_limits"] = super::aluminium_works::limits();
             view["crop_order"] = super::ferm_works::crop_view(&planet, n);
+            view["animal_order"] = super::ferm_works::animal_view(&planet, n);
             // POLY1d-3: the four cellulose works' sizes and the markets.
             view["cellulose_limits"] = super::cellulose_works::limits();
             view["explosive_limits"] = super::explosives::limits();
@@ -1647,6 +1648,17 @@ impl EconomySession {
                 (
                     "granulated_sugar_market",
                     chemifacta_economy::Ware::GranulatedSugar,
+                ),
+                // FERM3.
+                ("animal_glue_market", chemifacta_economy::Ware::AnimalGlue),
+                (
+                    "edible_gelatin_market",
+                    chemifacta_economy::Ware::EdibleGelatin,
+                ),
+                ("starch_market", chemifacta_economy::Ware::Starch),
+                (
+                    "preserved_food_market",
+                    chemifacta_economy::Ware::PreservedFood,
                 ),
             ] {
                 view[key] = json!(ware_view(planet.economy(), ware, n));

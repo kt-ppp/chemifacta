@@ -61,7 +61,7 @@ pub const LEDGER_SKIM_MILK: &str = "脱脂乳";
 /// TODO for FERM1-3).
 pub const LEDGER_CROPS: &str = "作物（穂実・甘根・丸芋）";
 /// FERM3: the ledger line of hide pieces, bones and meat.
-pub const LEDGER_ANIMAL_SUPPLIES: &str = "TODO(FERM3-screens) ledger: animal supplies";
+pub const LEDGER_ANIMAL_SUPPLIES: &str = "獣の皮・骨・肉の買い入れ";
 /// POLY1c-2: the merchants' chemicals of the resin works (the name decided in
 /// POLY1c-2.1).
 pub const LEDGER_MERCHANT_CHEMICALS: &str = "薬品代";
