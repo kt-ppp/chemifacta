@@ -20,7 +20,7 @@ fn the_two_new_deposits_keep_their_numbers_and_make_whole_ore_lots() {
     let e = ElementTable::builtin().unwrap();
     for seed in [1, 12, 0x4348_454d, u64::MAX] {
         for (number, mineral, nth, count, grade) in [
-            (3, Mineral::Pyrolusite, 7, 8, 600_000..=800_000),
+            (3, Mineral::Pyrolusite, 7, 9, 600_000..=800_000),
             (6, Mineral::Millerite, 5, 5, 30_000..=80_000),
         ] {
             let mut region = config.generate_region(seed, number).unwrap();
@@ -85,6 +85,11 @@ fn a_planet_whose_slots_predate_the_new_ores_still_validates() {
     let mut config = PlanetConfig::bundled().unwrap();
     let has = |c: &PlanetConfig, r: ResourceKind| c.slots.iter().any(|s| s.resources.contains(&r));
     assert!(has(&config, ResourceKind::ManganeseOre) && has(&config, ResourceKind::NickelOre));
+    // A save of the release before the zinc blende (MET4).
+    for slot in &mut config.slots {
+        slot.resources.retain(|r| *r != ResourceKind::ZincOre);
+    }
+    config.validate().unwrap();
     // A save of the release with these two ores but before the bauxite (ELEC4d).
     for slot in &mut config.slots {
         slot.resources.retain(|r| *r != ResourceKind::AluminiumOre);

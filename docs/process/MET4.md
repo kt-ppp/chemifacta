@@ -61,7 +61,7 @@
 ### 2.4 市場
 | 値 | 案 | 区分 |
 |---|---|---|
-| 亜鉛の値段 P₀ | 1834 年 4 月 £11 10s/ton ÷ 鉛 1829–32 年の平均 £13.94 ＝ 0.825。基準年代の鉛 15.7 × 0.825 ＝ **13.0 銀/kg** | [推算] M |
+| 亜鉛の値段 P₀ | 1834 年 4 月 £11 10s/ton ÷ 鉛 1829–32 年の平均 £13.94 ＝ 0.825。基準年代の鉛 15.7 × 0.825 ＝ **12.95 銀/kg**（はじめの案では 13.0 に丸めていた。価格の台帳の試験は積と一致することを求めるので 12.95 にした） | [推算] M |
 | 需要 D₀ | 1831–32 年の国内向け 20,526・25,214 cwt（平均 1.16 kt）÷ 1,630 万人 ＝ **0.07 kg/人・年**（国内の製錬の分は含まない下限） | [推算] M |
 
 ## 3. 決めること（案 A・B）
@@ -101,3 +101,59 @@
 
 ## 5. 危険の警告（鍵を作る）
 亜鉛の蒸気（金属熱）、一酸化炭素（レトルトの出口のガス）、鉛の蒸気・粉じん、SO₂。
+
+## 6. 実装の記録（MET4a-1・b-1・a-2・b-2）
+
+### 6.1 作ったもの
+- **中核**：`metallurgy::zinc`（焙焼・煅焼・レトルト蒸留・亜鉛の重量分析）、`metallurgy::parkes`（鍋・地殻の蒸留・脱亜鉛）。灰吹き（`silver::cupel`・`silver_works::cupel_with_slime`）は金属亜鉛を含む鉛を受け、亜鉛が先に燃える。亜鉛を含まない入力の結果は変わらない。
+- **台帳**：`data/ledger/met4.toml`（菱亜鉛鉱、亜鉛まわりの材料、USGS B2131 の行）。値は `data/metallurgy/zinc.toml`・`parkes.toml`。
+- **実験台**：`chemifacta_lab::zinc`（操作 7 つ、危険の警告 4 つ）。研究ノート・再現性の確認に対応。
+- **鉱床**：地域 3 に閃亜鉛鉱（番号 9、列の最後、専用の乱数の流れ）。既存の鉱床は変わらない。
+- **亜鉛の製錬所**（`zinc_smelter_works`）：鉱山の鉱石 → 焙焼 → 前の日の青い粉と還元炭を混ぜて蒸留。亜鉛は倉庫へ、青い粉は次の装入へ。SO₂ とレトルトのガスの燃焼物は大気、蒸留滓と壁に吸われた亜鉛は陸、逃げた亜鉛の蒸気は酸化亜鉛の煙として大気に記録する。
+- **亜鉛の市場**（`Ware::Zinc`）：`data/economy/zinc-market.toml`、出典と換算は `price-eras.toml` の `zinc` の行。亜鉛は地域間で運べる。
+- **銀の精錬所の Parkes の道**：設定 `parkes.zinc_per_lead`（0 より大きく 4.5 % まで。なければ Pattinson で、保存の形は変わらない）。倉庫の亜鉛を先に使い、足りない分を商人から買う。地殻の蒸留はコークス、回収した亜鉛と青い粉は倉庫へ戻す。銀の量が表の外の粗鉛、コークスのない日は始めない。
+
+### 6.2 工場の値
+
+| 値 | 採用 | 区分 |
+|---|---|---|
+| 焙焼の石炭 | 原鉱の 22 %（Oberhausen の 20–23 %） | [史料・OCR] Ingalls 1903 |
+| 還元炭・加熱の石炭 | 焙焼鉱 1 kg あたり 0.538・1.538 kg（Engis：鉱石 1,300 kg に 700 kg・2,000 kg） | [史料・OCR] |
+| 製錬所の人 | 原鉱 0.4 t/人・日（Stolberg の焙焼と、レトルト 224 本の炉の 8 人から） | [推算] |
+| 建設費 | 90,000 銀/(t/日) | [暫定] |
+| Parkes の鍋の石炭 | 粗鉛 1 t に 65 kg（「以前は 130 lb/ton」） | [史料・OCR] Hofman §254 |
+| 地殻の蒸留のコークス | 地殻 1 t に 550 kg | [史料] Hofman p.578 |
+| Parkes の人 | 鉛 10 t/人・日 | [暫定] |
+
+### 6.3 簡略化と限界
+- 蒸留の熱の計算は、焙焼で残った ZnS の熱を含めない（印刷された行が 1,300 K まで）。工場の石炭は熱収支ではなく史料の比。
+- 焙焼の粉じん、割れたレトルト、蒸留滓の再処理は扱わない。
+- Parkes の鍋の平衡は扱わず、必要な亜鉛は Plattner の表（銀 963–8,400 g/t の外は断る）。
+- 商人の亜鉛は市場の基準の値段（12.95 銀/kg）で買う。その日の都市の値段は読まず、購入で市場は動かない。
+- 銀の立地の比較は Pattinson の道だけ。亜鉛の立地の比較は作っていない（決めること 7 の A）。
+
+## 7. 画面の段階に渡す鍵の一覧
+
+画面は作っていない。次の鍵と接続口を使う。
+
+### 7.1 実験台（`chemifacta_lab::zinc::zinc_lab`）
+- 操作：`RoastZincOre`、`DistilZinc`、`AssayZinc`、`CalculateZincFraction`、`ParkesDesilver`、`DistilZincCrust`、`DezincLead`
+- 試料と器具：`zinc-blende`、`zinc-blende-poor`、`zinc-calamine`、`zinc-charcoal`、`zinc-spelter-stock`、`zinc-parkes-bullion`（銀 0.3 %）、`zinc-balance`
+- 生成物：`zinc-roasted`、`zinc-spelter`、`zinc-blue-powder`、`zinc-retort-residue`、`zinc-parkes-zinc`、`zinc-parkes-crust`、`zinc-desilvered-lead`、`zinc-recovered`、`zinc-recovered-powder`、`zinc-retort-bullion`、`zinc-retort-dross`、`zinc-refined-lead`、`zinc-skimmings`
+- 危険の警告（`PlayerNotice`）：`ZincVapourHazard`、`CarbonMonoxideHazard`、`LeadFumeHazard`、`SulfurDioxideHazard`
+- 測定量・分析：`zinc_fraction`、`met-zinc-analysis`
+- 材料の記録：`material.zinc_blende_ore`、`material.calamine_ore`、`material.roasted_zinc_ore`、`material.spelter`、`material.zinc_blue_powder`、`material.zinc_retort_residue`、`material.parkes_zinc_crust`、`material.desilvered_lead`、`material.parkes_retort_bullion`、`material.dezincing_skimmings`、`substance.smithsonite`
+
+### 7.2 世界と工場
+- 鉱物と資源：`sphalerite`、`zinc_ore`
+- 工場の種類：`zinc_smelter_works`（`works_panel.gd` の KINDS には入れていない）
+- 製錬所の 1 日：記録の `zinc_smelter`（`ore_kg`、`zinc_in_kg`、`roasted_kg`、`powder_charged_kg`、`spelter_kg`、`blue_powder_kg`、`residue_kg`、`residue_zinc_kg`、`so2_kg`、`co_kg`、`fume_kg`、`roasting_coal_kg`、`reducing_coal_kg`、`heating_coal_kg`、`recovery`）
+- 倉庫の品目：`zinc`、`zinc_blue_powder`
+- 市場：品目コード `zinc`、読み出し `zinc_market`、断りの鍵 `no_zinc`
+- Parkes の切り替え：`set_silver_desilvering_in(world, region, works_id, parkes_zinc_per_lead)`（0 で Pattinson）。既存の `set_silver_refinery_in` は道の設定を保つ
+- Parkes の 1 日：記録の `silver_refinery.parkes`（`zinc_own_kg`、`zinc_bought_kg`、`zinc_silver`、`zinc_per_lead`、`zinc_needed`、`silver_to_crust`、`crust_kg`、`zinc_recovered_kg`、`blue_powder_kg`、`coke_kg`）
+- 止まった理由：`no_zinc`、`parkes_silver_range`、`no_coke`
+- 帳簿の原文：「亜鉛」（`saved_text.gd` で `works.item.zinc` に対応）
+
+### 7.3 仮の文（TODO。文を決めてほしいもの）
+`planet.resource.zinc_ore`、`RUST_WORLD_MINERAL_SPHALERITE`、`works.item.zinc`、`works.item.zinc_blue_powder`、`works.silver.reason.no_zinc`、`works.silver.reason.parkes_silver_range`

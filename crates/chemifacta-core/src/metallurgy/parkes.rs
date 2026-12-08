@@ -268,10 +268,10 @@ pub fn desilver(
 ) -> Result<DesilverResult, Error> {
     let b = ParkesAmounts::metals(bullion, elements)?;
     let z = ParkesAmounts::metals(zinc, elements)?;
-    if !(b.pb > 0.0) {
+    if b.pb <= 0.0 {
         return Err(Error::Input("the Parkes kettle needs lead bullion"));
     }
-    if !(z.zn > 0.0) || z.pb > 0.0 {
+    if z.zn <= 0.0 || z.pb > 0.0 {
         return Err(Error::Input("the zinc added is zinc metal"));
     }
     let m = masses(elements)?;
@@ -370,7 +370,7 @@ pub fn retort_crust(
     elements: &ElementTable,
 ) -> Result<CrustRetortResult, Error> {
     let c = ParkesAmounts::metals(crust, elements)?;
-    if !(c.zn > 0.0) {
+    if c.zn <= 0.0 {
         return Err(Error::Input("a crust to distil holds zinc"));
     }
     let m = masses(elements)?;

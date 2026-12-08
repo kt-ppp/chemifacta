@@ -1,0 +1,29 @@
+# MET4 (docs/process/MET4.md): smelted zinc (spelter) as a product of ECON1b's model A in every
+# city market, as lead (data/economy/lead-market.toml). Captured into a save by one replayed
+# command when its first zinc smelter is built; later changes here do not alter a save that
+# already has it. All values are [provisional] game settings, never set from a profit target.
+schema_version = 1
+classification = "provisional"
+
+[zinc]
+# P0: zinc against lead, McCulloch, Dictionary of Commerce (1835): zinc in April 1834 at
+# £11 10s a ton (p.1269, page image) over the mean price of lead 1829-32, £13.94 (p.750, page
+# image) = 0.825, on the base era's lead of 15.7 silver/kg: 12.95 silver/kg [推算]. Zinc's own
+# base era (1782-94) has no price read (the metal was hardly made).
+reference_price_per_kg = 12.95
+# D0: the zinc kept for home use in 1831 and 1832, 20,526 and 25,214 cwt (p.1269, page image),
+# mean 1.16 kt, over 16.3 million people: 0.07 kg per person per year (the zinc smelted at home
+# is not given: a lower bound) [推算].
+kg_per_person_year = 0.07
+# As lead [provisional].
+elasticity = 0.5
+[[zinc.bands]]
+name = "local_smelters"
+capacity_ratio = 1.5
+cost_low_ratio = 0.65
+cost_high_ratio = 1.35
+[[zinc.bands]]
+name = "imports"
+capacity_ratio = 0.5
+cost_low_ratio = 0.80
+cost_high_ratio = 1.20

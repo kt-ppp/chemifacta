@@ -51,6 +51,8 @@ pub const LEDGER_CRUDE_RUBBER: &str = "生ゴム（洗う前）";
 pub const LEDGER_SULFUR: &str = "硫黄";
 /// ELEC3d: the blister the electrolytic refinery buys (the item's name).
 pub const LEDGER_BLISTER_COPPER: &str = "粗銅";
+/// MET4: the zinc a Parkes silver refinery buys (the item's name).
+pub const LEDGER_ZINC: &str = "亜鉛";
 pub const LEDGER_RUBBER_MATERIALS: &str = "布と配合剤";
 /// POLY1c-2: the dairy skim milk bought for the casein plastic works.
 pub const LEDGER_SKIM_MILK: &str = "脱脂乳";

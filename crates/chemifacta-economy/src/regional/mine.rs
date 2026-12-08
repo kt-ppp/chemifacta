@@ -300,6 +300,7 @@ pub fn lot_supported(mineral: Mineral) -> bool {
             | Mineral::Pyrolusite
             | Mineral::Millerite
             | Mineral::Bauxite
+            | Mineral::Sphalerite
     )
 }
 /// The dug ore as a composition-preserving lot. Coal takes the deposit's
@@ -355,6 +356,9 @@ pub fn ore_lot(
         // ELEC4d: bauxite as dug (the lump; crushing and grinding are the
         // alumina works' step) [simplification].
         Mineral::Bauxite => chemifacta_core::bayer::BAUXITE,
+        // MET4: the zinc blende as dug (the lump; the roast takes it as it is)
+        // [simplification].
+        Mineral::Sphalerite => chemifacta_core::metallurgy::zinc::BLENDE_RECORD,
         _ => return Err(error("no composition-preserving lot for this mineral")),
     };
     let mut components = Vec::new();
@@ -381,7 +385,7 @@ pub fn ore_lot(
 /// MET3a-2.1: the substances an ore sample's analysis can report (those the
 /// ore lots carry), in a fixed order. MET2b-2 added the chalcopyrite, after
 /// the eight older ones (the order of an analysis of an older ore is kept).
-const ANALYSED_SUBSTANCES: [chemifacta_world::Substance; 19] = [
+const ANALYSED_SUBSTANCES: [chemifacta_world::Substance; 20] = [
     chemifacta_world::Substance::Fe2O3,
     chemifacta_world::Substance::SiO2,
     chemifacta_world::Substance::Kaolinite,
@@ -404,6 +408,8 @@ const ANALYSED_SUBSTANCES: [chemifacta_world::Substance; 19] = [
     chemifacta_world::Substance::Gibbsite,
     chemifacta_world::Substance::Boehmite,
     chemifacta_world::Substance::Anatase,
+    // MET4, after the nineteen older ones.
+    chemifacta_world::Substance::Sphalerite,
 ];
 /// MET3a-2.1: the composition of a deposit's ore *as analysed*: one kg of the
 /// ore as the surveys' sample analyses report it (each substance's grade, ppm
@@ -506,6 +512,14 @@ fn ore_component(
                 "CuFeS2", elements,
             )
             .map_err(error)?,
+        },
+        // MET4: sphalerite (the roast's heat uses its USGS rows).
+        chemifacta_world::Substance::Sphalerite => Component::Chemical {
+            record: "substance.sphalerite".into(),
+            formula: "ZnS".into(),
+            phase: "s".into(),
+            mol: g / chemifacta_core::metallurgy::lot::species_molar_mass_formula("ZnS", elements)
+                .map_err(error)?,
         },
         // NUC1d: uraninite (UO2) and the monazite parts; ledger substances of
         // NUC1d (the molar masses only).
@@ -706,6 +720,8 @@ pub fn lots_only(mineral: Mineral) -> bool {
             | Mineral::Millerite
             // ELEC4d: bauxite for the alumina works.
             | Mineral::Bauxite
+            // MET4: zinc blende for the zinc smelter.
+            | Mineral::Sphalerite
     )
 }
 /// The feed material (and freight cargo) of a mineral's principal
@@ -754,6 +770,9 @@ pub fn mining_method(mineral: Mineral) -> Option<MiningMethod> {
         | Mineral::Monazite
         // ELEC4d: the karst bauxite lies at 3 m, quarried [provisional].
         | Mineral::Bauxite
+        // MET4: the zinc blende lies at 5 m like the galena, quarried
+        // [provisional].
+        | Mineral::Sphalerite
         // ADV1f: the manganese beds lie at 8 m, quarried [provisional].
         | Mineral::Pyrolusite => Some(MiningMethod::Open),
         _ => None,

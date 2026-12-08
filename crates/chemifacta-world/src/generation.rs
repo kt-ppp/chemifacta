@@ -334,7 +334,7 @@ const SALT_LAKE_DEPOSITS: [DepositRule; 3] = [
 /// gangue is kaolinite, after the low side of the alumina of ordinary
 /// Clinton-type ores (USGS Bulletin 400 pp.27, 34); applies to newly
 /// generated worlds (saved deposits keep their composition).
-const COAL_HILLS_DEPOSITS: [DepositRule; 8] = [
+const COAL_HILLS_DEPOSITS: [DepositRule; 9] = [
     deposit(
         Mineral::Limestone,
         0,
@@ -429,7 +429,25 @@ const COAL_HILLS_DEPOSITS: [DepositRule; 8] = [
         ),
         &BAUXITE_GANGUE_PARTS,
     )),
+    // MET4 (provisional): zinc blende of the carbonate hills (a lead-zinc ground
+    // like the galena's), ZnS 50-70 %, 5 % pyrite, quartz gangue, 0.5-1.5 Mt. Drawn
+    // from the same own stream after the bauxite, so the eight older deposits keep
+    // their values.
+    own_stream(with_companions(
+        deposit(
+            Mineral::Sphalerite,
+            5_000,
+            100,
+            (24000, 18000),
+            (500_000_000_000, 1_000_000_000_000),
+            (500_000, 200_000),
+        ),
+        &SPHALERITE_COMPANIONS,
+    )),
 ];
+
+/// MET4 (provisional): pyrite of the zinc ore, ppm of the deposit mass.
+const SPHALERITE_COMPANIONS: [(Substance, u64); 1] = [(Substance::FeS2, 50_000)];
 
 /// ELEC4d (provisional): the aluminium minerals of the bauxite, ppm (gibbsite
 /// to boehmite 65 : 10).

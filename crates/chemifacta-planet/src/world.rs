@@ -3133,6 +3133,10 @@ impl World {
                 chemifacta_economy::Ware::PreservedFood => {
                     industry.take_item_for_sale(item, WorksRefusal::NoPreservedFood)?;
                 }
+                // MET4: smelted zinc by weight.
+                chemifacta_economy::Ware::Zinc => {
+                    industry.take_item_for_sale(item, WorksRefusal::NoZinc)?;
+                }
                 chemifacta_economy::Ware::RayonFiber => {
                     industry.take_item_for_sale(item, WorksRefusal::NoRayonFiber)?;
                 }
@@ -4509,6 +4513,7 @@ fn ware_item(ware: chemifacta_economy::Ware) -> &'static str {
         chemifacta_economy::Ware::EdibleGelatin => works::EDIBLE_GELATIN,
         chemifacta_economy::Ware::Starch => works::DRIED_STARCH,
         chemifacta_economy::Ware::PreservedFood => works::PRESERVED_FOOD,
+        chemifacta_economy::Ware::Zinc => works::ZINC,
     }
 }
 
@@ -4698,6 +4703,10 @@ fn ware_goods(
         ),
         chemifacta_economy::Ware::Litharge => (
             held(industry, item, WorksRefusal::NoLitharge)?,
+            Default::default(),
+        ),
+        chemifacta_economy::Ware::Zinc => (
+            held(industry, item, WorksRefusal::NoZinc)?,
             Default::default(),
         ),
         // ADV1e: sold only when the whole stock meets the buyers' standard

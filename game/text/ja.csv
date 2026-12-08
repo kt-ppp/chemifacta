@@ -1751,6 +1751,7 @@ RUST_WORLD_MINERAL_MONAZITE,モナズ石（CePO₄ ほか）
 RUST_WORLD_MINERAL_PYROLUSITE,軟マンガン鉱（MnO₂）
 RUST_WORLD_MINERAL_MILLERITE,針ニッケル鉱（NiS）
 RUST_WORLD_MINERAL_BAUXITE,ボーキサイト（Al(OH)₃ ほか）
+RUST_WORLD_MINERAL_SPHALERITE,TODO 閃亜鉛鉱（ZnS）
 RUST_WORLD_SURVEY_ORE_SUMMARY,{name}の鉱石を見つけました。主成分 {} {:.2}%（±{:.2}%）。
 RUST_WORLD_GEOLOGY_EVAPORITE,蒸発岩
 RUST_WORLD_GEOLOGY_ALLUVIUM,沖積層
@@ -5804,6 +5805,8 @@ works.silver.description,銀を含む粗鉛を鍋で冷やして結晶を分け�
 works.silver.rate,1 日に処理する粗鉛 %s t
 works.item.silver_bullion,銀地金
 works.item.litharge,リサージ（酸化鉛）
+works.item.zinc,TODO 亜鉛
+works.item.zinc_blue_powder,TODO 青粉（亜鉛の粉）
 works.item.poor_lead,貧鉛（銀の少ない鉛）
 works.item.rich_lead,富鉛（銀の多い鉛）
 works.item.cupel_hearth_lead,炉床に吸われた鉛
@@ -5821,6 +5824,8 @@ works.silver.poor_lead,貧鉛 %s t/日
 works.silver.coal,石炭 %s t/日
 works.silver.acid,硫酸 %s kg/日
 works.silver.reason.no_raw_lead,倉庫に粗鉛がないため、止まっています。
+works.silver.reason.no_zinc,TODO 亜鉛が手に入らないため、止まっています。
+works.silver.reason.parkes_silver_range,TODO 粗鉛の銀の量が Parkes 法の表の範囲の外のため、止まっています。
 works.silver.reason.no_acid,倉庫に硫酸がないため、泥を煮られません。
 works.silver.reason.no_slime,倉庫に陽極の泥がありません。
 works.silver.reason.limit,銀が 2.25 % に達したので、これ以上の段は進めません。
@@ -6455,6 +6460,7 @@ planet.resource.thorium_ore,モナズ石
 planet.resource.manganese_ore,軟マンガン鉱
 planet.resource.nickel_ore,針ニッケル鉱
 planet.resource.aluminium_ore,ボーキサイト
+planet.resource.zinc_ore,TODO 閃亜鉛鉱
 chem_panel.title,化学の実験
 adv_panel.refusal.unsupported,この試料の成分は、この実験では扱えません。
 location_study.build_controls.silicon_metal,金属ケイ素

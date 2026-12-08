@@ -346,8 +346,9 @@ pub fn cupel_with_slime(
     elements: &ElementTable,
 ) -> Result<SlimeCupel, Error> {
     let r = by_formula(rich, elements)?;
-    if r.keys().any(|k| k != "Pb" && k != "Ag") {
-        return Err(Error::Input("the rich lead is lead and silver only"));
+    // MET4: a Parkes retort bullion also keeps some zinc, which burns first.
+    if r.keys().any(|k| k != "Pb" && k != "Ag" && k != "Zn") {
+        return Err(Error::Input("the rich lead is lead, silver and zinc only"));
     }
     let s = by_formula(slime, elements)?;
     for key in s.keys() {
@@ -368,6 +369,12 @@ pub fn cupel_with_slime(
         ..Amounts::default()
     }
     .lot(super::lead::BULLION_RECORD, "");
+    let mut charge = charge;
+    if get(&r, "Zn") > 0.0 {
+        charge
+            .components
+            .push(chem("substance.zinc", "Zn", "s", get(&r, "Zn")));
+    }
     let bench = cupel(&charge, settings, values, elements)?;
     let mut alloy = bench.alloy_lot("");
     let au = get(&s, "Au");

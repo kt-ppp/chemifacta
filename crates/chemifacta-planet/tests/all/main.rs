@@ -38,6 +38,7 @@ mod met2b3_smelter_site;
 mod met2b3_wheel_diagnosis;
 mod met3a2_lead;
 mod met3b2_planet;
+mod met4_zinc_works;
 mod migration;
 mod mine1;
 mod nuc1e_market;

@@ -292,6 +292,29 @@ react_hold_s = 3600.0
 # of the ore charged" (the 1865 Silesian furnace; the source says "fuel", taken as coal).
 coal_kg_per_kg_ore = 0.46
 
+# MET4 (docs/process/MET4.md): the zinc smelter (亜鉛の製錬所), roasting furnaces and Belgian
+# distillation furnaces. People [estimate from OCR figures]: 8 people roast 9 t of blende a day
+# (Stolberg) and 8 work a furnace of 224 retorts, about 4.2 t of charge at Engis's 18.6 kg a retort
+# (Ingalls 1903): about 2.6 person-days to the tonne of raw ore. Construction [provisional].
+[zinc_smelter_works]
+t_per_person_day = 0.4
+plant_silver_per_t_per_day = 90000
+
+# The works' settings, inside the core model's ranges: roast at 900 C with 1.3 of the sulfide
+# oxygen, the charge at 1100 C, the condensers at 500 C (Ingalls; holds [provisional]).
+[zinc_smelter]
+roast_k = 1173.15
+air_ratio = 1.3
+roast_hold_s = 14400.0
+charge_k = 1373.15
+condenser_k = 773.15
+distil_hold_s = 72000.0
+# Coal [史料, OCR; Ingalls 1903]: the roasting furnaces of Oberhausen burn 20 to 23 % of the raw
+# ore; Engis charged 1,300 kg of ore with 700 kg of reducing coal and burnt 2,000 kg of heating coal.
+roasting_coal_kg_per_kg_ore = 0.22
+reducing_coal_kg_per_kg_charge = 0.538
+heating_coal_kg_per_kg_charge = 1.538
+
 # MET3a-2: the lead blast furnace works (溶鉱炉). People: a lead furnace of the
 # source's size takes a charge of 85-100 t a day with 12 people (E), of which
 # about 6/10 is ore, i.e. 5 t of ore per person-day [史料 E から導出]; the
@@ -353,6 +376,13 @@ boil_water_kg_per_kg_slime = 3.0
 # temperature, K (800-1000) [暫定].
 reduction_carbon_ratio = 1.3
 reduction_furnace_k = 900.0
+# MET4, the Parkes route (H. O. Hofman, Metallurgy of Lead 1918). Coal of the kettles: softening,
+# desilverizing and refining "used to be 130 lb per ton of lead bullion" = 65 kg per t (§254)
+# [史料, OCR]. Coke of the crust's retorts: about 550 kg per t of crust (p.578) [史料]. People at the
+# kettles and retorts: t of lead per person-day [暫定].
+parkes_coal_kg_per_t_lead = 65.0
+parkes_coke_kg_per_t_crust = 550.0
+parkes_t_lead_per_person_day = 10.0
 
 # NUC1d-2 (docs/process/NUC1d.md): the uranium works, the monazite works and the radium room.
 # The crew and the construction take the lead reverberatory works' form with provisional values (no

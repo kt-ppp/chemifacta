@@ -98,6 +98,8 @@ pub enum ResourceKind {
     NickelOre,
     /// ELEC4d: the karst bauxite of the carbonate hills.
     AluminiumOre,
+    /// MET4: the zinc blende of the carbonate hills.
+    ZincOre,
 }
 
 impl ResourceKind {
@@ -120,6 +122,7 @@ impl ResourceKind {
             Mineral::Pyrolusite => Self::ManganeseOre,
             Mineral::Millerite => Self::NickelOre,
             Mineral::Bauxite => Self::AluminiumOre,
+            Mineral::Sphalerite => Self::ZincOre,
         }
     }
     /// Resource kinds a generation rule produces: its water body (the sea, or
@@ -482,6 +485,7 @@ impl PlanetConfig {
                 // ADV1f: and for the manganese (hills) and nickel (arid
                 // plateau) ores, added after those.
                 // ELEC4d: and for the bauxite (hills), added after those.
+                // MET4: and for the zinc blende (hills), added after those.
                 let without = |extra: &[(RegionKind, ResourceKind)]| -> Vec<ResourceKind> {
                     resources
                         .iter()
@@ -489,6 +493,7 @@ impl PlanetConfig {
                         .filter(|r| !extra.iter().any(|(k, x)| *k == slot.kind && x == r))
                         .collect()
                 };
+                let met4 = [(RegionKind::CoalIronHills, ResourceKind::ZincOre)];
                 let elec4d = [(RegionKind::CoalIronHills, ResourceKind::AluminiumOre)];
                 let adv1f = [
                     (RegionKind::CoalIronHills, ResourceKind::ManganeseOre),
@@ -499,13 +504,15 @@ impl PlanetConfig {
                     (RegionKind::CoastalPort, ResourceKind::ThoriumOre),
                 ];
                 let met3a = [(RegionKind::CoalIronHills, ResourceKind::LeadOre)];
-                let before_elec4d = without(&elec4d);
-                let before_adv1f = without(&[&elec4d[..], &adv1f].concat());
-                let before_nuc1d = without(&[&elec4d[..], &adv1f, &nuc1d].concat());
+                let before_met4 = without(&met4);
+                let before_elec4d = without(&[&met4[..], &elec4d].concat());
+                let before_adv1f = without(&[&met4[..], &elec4d, &adv1f].concat());
+                let before_nuc1d = without(&[&met4[..], &elec4d, &adv1f, &nuc1d].concat());
                 let before_later_additions =
-                    without(&[&elec4d[..], &adv1f, &nuc1d, &met3a].concat());
+                    without(&[&met4[..], &elec4d, &adv1f, &nuc1d, &met3a].concat());
                 ensure(
                     resources == slot.resources
+                        || before_met4 == slot.resources
                         || before_elec4d == slot.resources
                         || before_adv1f == slot.resources
                         || before_nuc1d == slot.resources

@@ -359,6 +359,9 @@ pub enum Mineral {
     /// Karst bauxite of the carbonate hills: gibbsite with a little boehmite,
     /// iron oxide, kaolinite clay and anatase (ELEC4d; docs/process/ELEC4-4.md).
     Bauxite,
+    /// Zinc blende (sphalerite ZnS) of the carbonate hills, with a little pyrite
+    /// (MET4; docs/process/MET4.md).
+    Sphalerite,
 }
 
 impl Mineral {
@@ -381,12 +384,13 @@ impl Mineral {
             Self::Pyrolusite => Substance::Pyrolusite,
             Self::Millerite => Substance::Millerite,
             Self::Bauxite => Substance::Gibbsite,
+            Self::Sphalerite => Substance::Sphalerite,
         }
     }
     /// Host lithology checked on generation and load (fictional geology rule).
     pub fn host_geology(self) -> Geology {
         match self {
-            Self::Limestone | Self::Galena | Self::Uraninite | Self::Bauxite => {
+            Self::Limestone | Self::Galena | Self::Uraninite | Self::Bauxite | Self::Sphalerite => {
                 Geology::CarbonateHills
             }
             Self::Coal | Self::Pyrite => Geology::CoalBearingSediments,

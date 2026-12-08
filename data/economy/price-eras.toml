@@ -148,6 +148,25 @@ target = 15.7
 note = 'Tooke II p.404 1782-99 median.'
 
 [[prices]]
+id = 'zinc'
+ware = 'zinc (spelter)'
+file = 'zinc-market.toml'
+key = 'zinc.reference_price_per_kg'
+value = 12.95
+unit = 'silver/kg'
+year = 1834
+country = 'GB'
+currency = 'pounds'
+class = 'derived'
+tier = 3
+method = 'ratio_parent'
+applied = true
+target = 12.95
+parent = 'lead'
+ratio = 0.8249641319942611
+note = 'MET4: McCulloch, Dictionary of Commerce (1835): zinc April 1834 GBP 11 10s a ton (p.1269) over the mean price of lead 1829-32, GBP 13.94 (p.750), both read on the page images; the ratio 11.5/13.94 on the base era lead of 15.7. Zinc has no price read in the base era.'
+
+[[prices]]
 id = 'litharge'
 ware = 'litharge'
 file = 'litharge-market.toml'
