@@ -377,6 +377,11 @@ pub struct FermState {
     pub glue: Option<GlueSetting>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub preserving: Option<PreserveSetting>,
+    /// FIX7: how a glue, pharmaceutical or solvent works runs, fixed when it is
+    /// built: 0 (absent from its save) as before FIX7, 1 as now. The caller of
+    /// a quote leaves it 0.
+    #[serde(default, skip_serializing_if = "is_first_practice")]
+    pub practice: u8,
 }
 
 /// ELEC4-5: what the player sets of the anode works.
@@ -481,6 +486,13 @@ fn is_false(b: &bool) -> bool {
     !*b
 }
 
+fn is_first_practice(n: &u8) -> bool {
+    *n == 0
+}
+
+/// The practice a glue, pharmaceutical or solvent works built now runs by.
+pub const FERM_PRACTICE: u8 = 1;
+
 impl FermState {
     /// ADV1e 「蓄電池工場」「感光材料工場」「電気炉工場」「クロロシラン精留所」.
     pub fn adv(make: AdvMake) -> Self {
@@ -541,6 +553,7 @@ impl FermState {
             fluoride: None,
             glue: None,
             preserving: None,
+            practice: 0,
         }
     }
     pub fn distillery(setting: DistillSetting) -> Self {
@@ -559,6 +572,7 @@ impl FermState {
             fluoride: None,
             glue: None,
             preserving: None,
+            practice: 0,
         }
     }
     pub fn vinegar(setting: VinegarSetting) -> Self {
@@ -577,6 +591,7 @@ impl FermState {
             fluoride: None,
             glue: None,
             preserving: None,
+            practice: 0,
         }
     }
 }
@@ -1580,7 +1595,11 @@ impl RegionalIndustry {
             plant.size.crew(grams_per_day),
         )?;
         quote.grams_per_day = grams_per_day;
-        quote.ferm = Some(state);
+        let changed = state.glue.is_some() || state.pharma.is_some() || state.solvent.is_some();
+        quote.ferm = Some(FermState {
+            practice: if changed { FERM_PRACTICE } else { 0 },
+            ..state
+        });
         Ok(quote)
     }
 
@@ -1601,7 +1620,7 @@ impl RegionalIndustry {
     }
 
     /// A fermentation works' method and strains (from the next day); the
-    /// kind and the safeguards stay.
+    /// kind, the safeguards and the practice (FIX7) stay.
     pub fn set_ferm_works(&mut self, id: u64, setting: FermState) -> Result<()> {
         let works = self.works_mut(id)?;
         let old = works
@@ -1610,6 +1629,7 @@ impl RegionalIndustry {
         let next = FermState {
             bund: old.bund,
             lightning_conductor: old.lightning_conductor,
+            practice: old.practice,
             ..setting
         };
         checked_ferm(works.kind, works.grams_per_day, &next)?;

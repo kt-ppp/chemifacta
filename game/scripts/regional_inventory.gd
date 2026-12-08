@@ -420,7 +420,7 @@ func refresh() -> void:
 			var sell_caustic := View.button(warehouse_rows, tr("regional_inventory.refresh.button"), sell_elec_item.bind(str(item.item)))
 			sell_caustic.name = "WarehouseSell_" + str(item.item)
 			elec_market_rows(works_read, "caustic")
-		if str(item.item) in ["superphosphate", "ammonium_sulfate"]:
+		if str(item.item) in ["superphosphate", "ammonium_sulfate", "precipitated_phosphate"]:
 			var fert_item := str(item.item)
 			var sell_fert_button := View.button(warehouse_rows, tr("regional_inventory.refresh.button"), sell_fertilizer_item.bind(fert_item))
 			sell_fert_button.name = "WarehouseSell_" + fert_item

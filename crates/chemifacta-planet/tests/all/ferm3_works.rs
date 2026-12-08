@@ -231,3 +231,72 @@ fn ferm3_works_save_load_and_replay_identically() {
     }
     assert_eq!(world.save_json().unwrap(), loaded.save_json().unwrap());
 }
+
+/// FIX7: the calcium phosphate of the bone leach is a warehouse item that
+/// sells on the fertilizer market.
+#[test]
+fn the_bone_glue_works_sells_its_phosphate_as_a_fertilizer() {
+    let (mut world, chains) = setup();
+    world.set_animal_order(3, SUPPLY_BONE, 400.0).unwrap();
+    let id = build(
+        &mut world,
+        WorksKind::GlueWorks,
+        200_000,
+        glue(GlueRaw::Bone, GlueTarget::Glue),
+    );
+    assert_eq!(works_of(&world, 3, id).ferm.unwrap().practice, 1);
+    let e = world
+        .quote_fertilizer_for(3, works::PRECIPITATED_PHOSPHATE)
+        .unwrap_err();
+    assert!(refused(&e, WorksRefusal::NoPrecipitatedPhosphate), "{e:?}");
+    for _ in 0..10 {
+        deliver_bones(&mut world, 200.0);
+        step(&mut world, &chains);
+        audits(&world);
+    }
+    let kg = item_kg(&world, 3, works::PRECIPITATED_PHOSPHATE);
+    assert!(kg > 0.0);
+    let quote = world
+        .quote_fertilizer_for(3, works::PRECIPITATED_PHOSPHATE)
+        .unwrap();
+    // Dicalcium phosphate holds 52 % of P2O5; a little lime comes with it.
+    let share = quote.effective_p2o5_kg / quote.total_mass_kg;
+    assert!((0.40..0.53).contains(&share), "{share}");
+    assert_eq!(quote.effective_n_kg + quote.effective_k2o_kg, 0.0);
+    assert!(quote.silver > 0);
+    world
+        .sell_fertilizer_for(3, works::PRECIPITATED_PHOSPHATE)
+        .unwrap();
+    assert_eq!(item_kg(&world, 3, works::PRECIPITATED_PHOSPHATE), 0.0);
+    audits(&world);
+}
+
+/// FIX7: a glue works built before keeps dumping its phosphate (its save has
+/// no practice), also after its setting is changed.
+#[test]
+fn an_older_glue_works_goes_on_as_before() {
+    let (mut world, chains) = setup();
+    world.set_animal_order(3, SUPPLY_BONE, 400.0).unwrap();
+    let id = build(
+        &mut world,
+        WorksKind::GlueWorks,
+        200_000,
+        glue(GlueRaw::Bone, GlueTarget::Glue),
+    );
+    let saved = String::from_utf8(world.save_json().unwrap()).unwrap();
+    assert_eq!(saved.matches(",\"practice\":1").count(), 1);
+    let older = saved.replace(",\"practice\":1", "");
+    let mut world = World::load_json(older.as_bytes()).unwrap();
+    world
+        .set_ferm_works(3, id, glue(GlueRaw::Bone, GlueTarget::Gelatin))
+        .unwrap();
+    assert_eq!(works_of(&world, 3, id).ferm.unwrap().practice, 0);
+    for _ in 0..3 {
+        deliver_bones(&mut world, 200.0);
+        step(&mut world, &chains);
+        audits(&world);
+    }
+    assert_eq!(item_kg(&world, 3, works::PRECIPITATED_PHOSPHATE), 0.0);
+    let day = works_of(&world, 3, id).last.unwrap();
+    assert!(day.ferm.unwrap().released_kg.contains_key("glue-phosphate"));
+}

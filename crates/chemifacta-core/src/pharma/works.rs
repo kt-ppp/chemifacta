@@ -8,8 +8,9 @@
 use serde::{Deserialize, Serialize};
 
 use super::{
-    ACETIC, ANILINE, CRYSTALS_MATERIAL, ETHANOL, ETHER, LIQUOR_MATERIAL, NAOH, PHENOL, Parts,
-    PharmaError, Role, Run, SALICYLIC, Stock, Tables, process,
+    ACETANILIDE, ACETIC, ANILINE, ASPIRIN, CHLOROFORM, CRYSTALS_MATERIAL, ETHANOL, ETHER,
+    LIQUOR_MATERIAL, NAOH, PHENOL, Parts, PharmaError, Role, Run, SALICYLIC, Stock, Tables, WATER,
+    process,
     process::{Acid, Route, Solvent},
     stock,
     view::Product,
@@ -22,6 +23,57 @@ use crate::{
 
 /// A day's feed per vat at most, kg of the main chemical's lot.
 pub const VAT_FEED_KG: f64 = 200.0;
+
+/// FIX7: the acetanilide vat is smaller, so that its recrystallising water
+/// stays within one operation's charge.
+const ACETANILIDE_VAT_FEED_KG: f64 = 50.0;
+
+/// How a works runs its vats (docs/process/FIX7.md). A works keeps the way it
+/// was built with, so that an older save goes on as before.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Practice {
+    /// FERM2-3: nothing is returned from one vat to the next.
+    Ferm2,
+    /// FIX7: enough water to recrystallise, and the second crop and the spirit
+    /// go back into the next vat, as the works of the time did.
+    Fix7,
+}
+
+/// Share of the spirit in a spent liquor that its still gets back [derived:
+/// Molinari 1913, pp. 99-100: of 300 kg charged to a chloroform generator,
+/// about 22 kg react (31 kg of chloroform a charge, at the bench's yield) and
+/// 260-265 kg come back]. Used for the alcohol of the aspirin's
+/// recrystallisation too [provisional].
+const SPIRIT_RETURN: f64 = 0.945;
+/// Latent heats of the still's distillate, J/kg (the pot still of FERM1,
+/// data/ferm1/works.toml).
+const ETHANOL_LATENT_J_PER_KG: f64 = 846_000.0;
+const WATER_LATENT_J_PER_KG: f64 = 2_257_000.0;
+/// Where the still's liquor boils, K [simplification: no vapour-liquid curve].
+const STILL_K: f64 = 355.0;
+
+/// A chloroform generator's charge, kg for a kg of ethanol in it [source:
+/// Molinari 1913, p. 99: 300 kg of alcohol, 1300 l of water, 400 kg of
+/// bleaching powder]. The alcohol is in great excess and comes back.
+const CHLOROFORM_POWDER_PER_ETHANOL: f64 = 400.0 / 300.0;
+const CHLOROFORM_WATER_PER_ETHANOL: f64 = 1300.0 / 300.0;
+/// Water that distils with the recovered spirit, kg a kg of ethanol [derived:
+/// Molinari's 500-600 l of distillate holding 260-265 kg of alcohol].
+const CHLOROFORM_DISTILLATE_WATER: f64 = 1.15;
+
+/// Ice water that the cooled acetylation mass is washed with, kg a kg of
+/// salicylic acid charged [provisional; Ullmann washes with ice water].
+const ASPIRIN_WASH_WATER: f64 = 3.0;
+/// Cold water that throws the second crop out of the mother liquor, kg a kg of
+/// the alcohol [provisional; Barrowcliff & Carr throw aspirin out of alcohol
+/// with cold water].
+const ASPIRIN_THROW_OUT_WATER: f64 = 2.0;
+/// Share of the free salicylic and acetic acid in the liquor on the crystals
+/// that a wash with a little cold solvent takes back into the mother liquor
+/// [provisional; Barrowcliff & Carr wash the crystals with a little solvent].
+const ASPIRIN_CAKE_WASHED: f64 = 0.5;
+/// Most vats run to find what the returned second crop settles to.
+const RETURN_PASSES: usize = 120;
 
 /// What a pharmaceutical works makes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -203,6 +255,50 @@ impl<'a> Chain<'a> {
         self.kept_water_kg += kg;
     }
 
+    /// `take`, but the output of `role` is not wasted: it is handed back for
+    /// the vat to treat.
+    fn take_keeping(
+        &mut self,
+        op: &str,
+        mut run: Run,
+        role: Role,
+    ) -> Result<(OrganicLot, OrganicLot), PharmaError> {
+        let at = run
+            .outputs
+            .iter()
+            .position(|(r, _)| *r == role)
+            .ok_or(PharmaError::Refused("empty_lot"))?;
+        let (_, kept) = run.outputs.remove(at);
+        Ok((self.take(op, run)?, kept))
+    }
+
+    /// A port's `material` is the same in every practice: the region adds up
+    /// what its works release by port.
+    fn waste(
+        &mut self,
+        port: &str,
+        to: Waste,
+        material: &str,
+        parts: Parts,
+    ) -> Result<(), PharmaError> {
+        let lot = parts.into_lot(material, &self.origin, self.t)?;
+        let lot = to_works(&lot, &lot.material, &self.origin, self.t)?;
+        if !lot.components.is_empty() {
+            self.wastes.push(Output {
+                port: port.to_owned(),
+                to,
+                lot,
+            });
+        }
+        Ok(())
+    }
+
+    /// The heat of distilling a spirit off a liquor of `liquor_kg`.
+    fn still(&mut self, liquor_kg: f64, ethanol_kg: f64, water_kg: f64) {
+        self.heat(liquor_kg, STILL_K);
+        self.heat_j += ethanol_kg * ETHANOL_LATENT_J_PER_KG + water_kg * WATER_LATENT_J_PER_KG;
+    }
+
     fn finish(self, product: &OrganicLot) -> Result<Batch, PharmaError> {
         let product = to_works(product, &product.material, &self.origin, self.t)?;
         Ok(Batch {
@@ -220,11 +316,12 @@ fn purify_and_dry(
     chain: &mut Chain,
     crude: &OrganicLot,
     solvent_kg: f64,
+    hot_k: f64,
     t: &Tables,
 ) -> Result<OrganicLot, PharmaError> {
-    chain.heat(solvent_kg, 368.15);
+    chain.heat(solvent_kg, hot_k);
     chain.water(solvent_kg);
-    let run = process::recrystallise(crude, Solvent::Water, solvent_kg, 368.15, 278.15, 0.5, t)?;
+    let run = process::recrystallise(crude, Solvent::Water, solvent_kg, hot_k, 278.15, 0.5, t)?;
     let wet = chain.take("recrystallise", run)?;
     let dried = process::dry(&wet, 333.15, 12.0, t)?;
     let mass = t.mass_kg(&wet)?;
@@ -233,10 +330,129 @@ fn purify_and_dry(
 }
 
 /// One vat of a pharmaceutical make; `feed` holds at most `VAT_FEED_KG`.
+/// What the next aspirin vat gets back from this one's mother liquor.
+const SECOND_CROP: [&str; 2] = [ASPIRIN, SALICYLIC];
+
+/// One FIX7 aspirin vat of `feed` with `back`, the second crop of the vat
+/// before. Returns the product and this vat's second crop.
+fn aspirin_pass(
+    chain: &mut Chain,
+    feed: &OrganicLot,
+    back: &Parts,
+    t: &Tables,
+) -> Result<(OrganicLot, Parts), PharmaError> {
+    let mut charge = Parts::of(feed);
+    charge.merge(back.clone());
+    let s_kg = charge.mol(SALICYLIC) * t.molar(SALICYLIC)?;
+    let charge = charge.into_lot(&feed.material, &feed.origin, t)?;
+    // Ullmann's charge: 120 kg of anhydride to 138 kg of the acid.
+    let ullmann = &t.sourced.aspirin.charge;
+    let anh_kg = s_kg * ullmann[1] / ullmann[0];
+    let cat = 0.003 * s_kg;
+    chain.buy(ACETIC_ANHYDRIDE, anh_kg);
+    chain.buy(SULFURIC_ACID, cat);
+    let anh = stock(Stock::AceticAnhydride, anh_kg, t)?;
+    chain.heat(t.mass_kg(&charge)? + anh_kg, 323.15);
+    let run = process::acetylate_salicylic(&charge, &anh, cat, false, 323.15, 8.0, t)?;
+    let mix = chain.take("acetylate", run)?;
+    let wash_kg = ASPIRIN_WASH_WATER * s_kg;
+    chain.water(wash_kg);
+    let run = process::drown(&mix, wash_kg, 278.15, t)?;
+    let crude = chain.take("drown", run)?;
+    let alcohol_kg = 3.0 * t.mass_kg(&crude)?;
+    chain.heat(alcohol_kg, 323.15);
+    let run = process::recrystallise(
+        &crude,
+        Solvent::Ethanol90,
+        alcohol_kg,
+        323.15,
+        273.15,
+        1.0,
+        t,
+    )?;
+    let (wet, mother) = chain.take_keeping("recrystallise", run, Role::Liquor)?;
+    let mut cake = Parts::of(&wet);
+    let mut liquor = Parts::of(&mother);
+    for record in [SALICYLIC, ACETIC] {
+        let mol = cake.take(record, ASPIRIN_CAKE_WASHED * cake.mol(record));
+        liquor.add(record, mol);
+    }
+    let wet = cake.into_lot(&wet.material, &wet.origin, t)?;
+    let mother = liquor.into_lot(&mother.material, &mother.origin, t)?;
+    // Cold water throws the second crop out of the mother liquor.
+    let throw_kg = ASPIRIN_THROW_OUT_WATER * alcohol_kg;
+    chain.water(throw_kg);
+    let (crop, thinned) = {
+        let mut run = process::drown(&mother, throw_kg, 278.15, t)?;
+        let thinned = run
+            .outputs
+            .iter()
+            .position(|(r, _)| *r == Role::Liquor)
+            .map(|i| run.outputs.remove(i).1);
+        (run.outputs.pop().map(|(_, l)| l), thinned)
+    };
+    let mut liquor = thinned.map(|l| Parts::of(&l)).unwrap_or_default();
+    let mut crop = crop.map(|l| Parts::of(&l)).unwrap_or_default();
+    let mut next = Parts::default();
+    for record in SECOND_CROP {
+        let mol = crop.take(record, f64::MAX);
+        next.add(record, mol);
+    }
+    // The liquor that wetted the crop goes to the still with the rest.
+    liquor.merge(crop);
+    // The still gets the alcohol back for the next recrystallisation.
+    let liquor_kg = liquor.mass_kg(t)?;
+    let ethanol = t.molar(ETHANOL)?;
+    let mut back_kg = (SPIRIT_RETURN * liquor.mol(ETHANOL) * ethanol).min(0.9 * alcohol_kg);
+    back_kg = liquor.take(ETHANOL, back_kg / ethanol) * ethanol;
+    let spirit_water_kg = back_kg / 0.9 * 0.1;
+    liquor.take(WATER, spirit_water_kg / t.molar(WATER)?);
+    chain.still(liquor_kg, back_kg, spirit_water_kg);
+    chain.buy(ETHANOL_90, alcohol_kg - back_kg / 0.9);
+    // The still's bottoms leave by the mother liquor's drain.
+    chain.waste(
+        "recrystallise-liquor",
+        Waste::River,
+        LIQUOR_MATERIAL,
+        liquor,
+    )?;
+    // Dried cool and long: warm and damp it hydrolyses back to salicylic acid.
+    let dried = process::dry(&wet, 303.15, 16.0, t)?;
+    chain.heat(t.mass_kg(&wet)?, 303.15);
+    Ok((chain.take("dry", dried)?, next))
+}
+
+/// The FIX7 aspirin vat at its steady state: the second crop it gets is the
+/// one it gives, so neither is counted.
+fn aspirin_vat<'a>(
+    chain: &mut Chain<'a>,
+    feed: &OrganicLot,
+    t: &'a Tables,
+) -> Result<OrganicLot, PharmaError> {
+    let close = 1e-13 * Parts::of(feed).mol(SALICYLIC);
+    let mut back = Parts::default();
+    for _ in 0..RETURN_PASSES {
+        let mut pass = Chain::new(t, &chain.origin);
+        let (product, next) = aspirin_pass(&mut pass, feed, &back, t)?;
+        if SECOND_CROP
+            .iter()
+            .all(|r| (next.mol(r) - back.mol(r)).abs() <= close)
+        {
+            *chain = pass;
+            return Ok(product);
+        }
+        back = next;
+    }
+    Err(PharmaError::Data(
+        "the aspirin vat's second crop does not settle".into(),
+    ))
+}
+
 fn pharma_vat(
     make: PharmaMake,
     feed: &OrganicLot,
     origin: &str,
+    practice: Practice,
     t: &Tables,
 ) -> Result<(Batch, f64), PharmaError> {
     let mut chain = Chain::new(t, origin);
@@ -260,8 +476,9 @@ fn pharma_vat(
             let run = process::acidify(&cake, Acid::Hydrochloric, acid, water, 288.15, t)?;
             let crude = chain.take("acidify", run)?;
             // 250 kg of water for the crude of 9.41 kg of phenol (the bench's).
-            purify_and_dry(&mut chain, &crude, n * 2.5, t)?
+            purify_and_dry(&mut chain, &crude, n * 2.5, 368.15, t)?
         }
+        PharmaMake::Aspirin if practice == Practice::Fix7 => aspirin_vat(&mut chain, feed, t)?,
         PharmaMake::Aspirin => {
             let s_kg = Parts::of(feed).mol(SALICYLIC) * t.molar(SALICYLIC)?;
             let anh_kg = s_kg * 120.0 / 138.12 * 1.5;
@@ -304,7 +521,18 @@ fn pharma_vat(
             chain.heat(aniline_kg + t.mass_kg(feed)?, 433.15);
             let run = process::acetylate_aniline(&aniline, feed, 433.15, 12.0, true, t)?;
             let crude = chain.take("acetylate", run)?;
-            purify_and_dry(&mut chain, &crude, 3.22 * aniline_kg, t)?
+            let (water_kg, hot_k) = match practice {
+                Practice::Ferm2 => (3.22 * aniline_kg, 368.15),
+                // The pharmacopoeia's boiling water for the acetanilide in
+                // the crude (20 ml a gram).
+                Practice::Fix7 => (
+                    t.sourced.acetanilide.spec[4]
+                        * Parts::of(&crude).mol(ACETANILIDE)
+                        * t.molar(ACETANILIDE)?,
+                    373.15,
+                ),
+            };
+            purify_and_dry(&mut chain, &crude, water_kg, hot_k, t)?
         }
     };
     let mass_in = t.mass_kg(feed)?;
@@ -312,14 +540,103 @@ fn pharma_vat(
     Ok((batch, mass_in))
 }
 
+/// The FIX7 chloroform vat (Molinari's generator): the alcohol is in great
+/// excess, so the bleaching powder is used up; what has not reacted is
+/// distilled off for the next charge, and so are the rectification's other
+/// cuts. Returns the batch of the fresh spirit it takes, which is less than
+/// what it is charged with; the second value is that share.
+fn chloroform_vat(
+    chain: &mut Chain,
+    charge: &OrganicLot,
+    t: &Tables,
+) -> Result<(OrganicLot, f64), PharmaError> {
+    let ethanol = t.molar(ETHANOL)?;
+    let fed = Parts::of(charge);
+    let e_kg = fed.mol(ETHANOL) * ethanol;
+    require_positive(e_kg)?;
+    let powder_kg = CHLOROFORM_POWDER_PER_ETHANOL * e_kg;
+    let water_kg = CHLOROFORM_WATER_PER_ETHANOL * e_kg;
+    chain.buy(BLEACHING_POWDER, powder_kg);
+    chain.water(water_kg);
+    let powder = stock(Stock::BleachingPowder, powder_kg, t)?;
+    let charge_kg = t.mass_kg(charge)? + powder_kg + water_kg;
+    chain.heat(charge_kg, 313.15);
+    let run = process::chloroform_run(charge, &powder, water_kg, 313.15, 8.0, t)?;
+    let (crude, residue) = chain.take_keeping("chloroform", run, Role::Residue)?;
+    // The unreacted alcohol leaves the crude and comes back from the still.
+    let mut crude_parts = Parts::of(&crude);
+    let unreacted = crude_parts.take(ETHANOL, f64::MAX);
+    let back = SPIRIT_RETURN * unreacted;
+    let share = back / fed.mol(ETHANOL);
+    let mut lost = Parts::default();
+    lost.add(ETHANOL, unreacted - back);
+    chain.waste("wash-liquor", Waste::River, LIQUOR_MATERIAL, lost)?;
+    // The returned spirit is of the charge's make: its water and what else it
+    // holds leave the generator's residue with it.
+    let material = residue.material.clone();
+    let mut residue = Parts::of(&residue);
+    for record in fed.records() {
+        if record != ETHANOL {
+            residue.take(&record, share * fed.mol(&record));
+        }
+    }
+    chain.waste("chloroform-residue", Waste::Land, &material, residue)?;
+    let back_kg = back * ethanol;
+    chain.still(charge_kg, back_kg, CHLOROFORM_DISTILLATE_WATER * back_kg);
+
+    let crude = crude_parts.into_lot(&crude.material, &crude.origin, t)?;
+    chain.heat(t.mass_kg(&crude)?, 337.0);
+    let mut run = process::rectify(&crude, 330.0, 337.0, t)?;
+    // The chloroform of the forerun and of the pot is distilled again with the
+    // next charge.
+    let mut again = 0.0;
+    for (role, lot) in &mut run.outputs {
+        if matches!(role, Role::Forerun | Role::Residue) {
+            let mut parts = Parts::of(lot);
+            again += parts.take(CHLOROFORM, f64::MAX);
+            *lot = parts.into_lot(&lot.material, &lot.origin, t)?;
+        }
+    }
+    let rectified = chain.take("rectify", run)?;
+    let mut pure = Parts::of(&rectified);
+    pure.add(CHLOROFORM, again);
+    Ok((
+        pure.into_lot(&rectified.material, &rectified.origin, t)?,
+        share,
+    ))
+}
+
+fn require_positive(kg: f64) -> Result<(), PharmaError> {
+    if kg > 0.0 {
+        Ok(())
+    } else {
+        Err(PharmaError::Refused("no_ethanol"))
+    }
+}
+
+/// Stabilised with alcohol (0.6-1.0 %), as the pharmacopoeia describes.
+fn stabilise(chain: &mut Chain, pure: &OrganicLot, t: &Tables) -> Result<OrganicLot, PharmaError> {
+    let have = chemical_kg(pure, ETHANOL, t)?;
+    let blend_kg = ((0.0063 * t.mass_kg(pure)? - have) / (0.9 - 0.0063)).max(0.0);
+    chain.buy(ETHANOL_90, blend_kg);
+    blend(pure, blend_kg, t)
+}
+
 /// One vat of a solvent make.
 fn solvent_vat(
     make: SolventMake,
     feed: &OrganicLot,
     origin: &str,
+    practice: Practice,
     t: &Tables,
 ) -> Result<Batch, PharmaError> {
     let mut chain = Chain::new(t, origin);
+    if make == SolventMake::Chloroform && practice == Practice::Fix7 {
+        let (pure, returned) = chloroform_vat(&mut chain, feed, t)?;
+        let product = stabilise(&mut chain, &pure, t)?;
+        // So many charges take the fresh spirit of one.
+        return Ok(chain.finish(&product)?.scaled(1.0 / (1.0 - returned)));
+    }
     // The bench's strengths: 90 % ethanol by mass (ether: 20 kg of acid for 100 kg
     // of it; chloroform: 100 kg of powder and 300 kg of water for 5 kg).
     let e_kg = Parts::of(feed).mol(ETHANOL) * t.molar(ETHANOL)?;
@@ -355,11 +672,7 @@ fn solvent_vat(
             // The crude from alcohol carries too much alcohol over: it is washed out
             // (a wash of the pharmacopoeia's; not in the bench) [simplification: 90 %].
             let pure = wash_alcohol(&mut chain, &rectified, 0.9, t)?;
-            // Stabilised with alcohol (0.6-1.0 %), as the pharmacopoeia describes.
-            let have = chemical_kg(&pure, ETHANOL, t)?;
-            let blend_kg = ((0.0063 * t.mass_kg(&pure)? - have) / (0.9 - 0.0063)).max(0.0);
-            chain.buy(ETHANOL_90, blend_kg);
-            blend(&pure, blend_kg, t)?
+            stabilise(&mut chain, &pure, t)?
         }
     };
     chain.finish(&product)
@@ -400,35 +713,60 @@ fn wash_alcohol(
     p.into_lot(&lot.material, &lot.origin, t)
 }
 
-fn vats_of(kg: f64) -> f64 {
-    (kg / VAT_FEED_KG).ceil().max(1.0)
+fn vats_of(kg: f64, vat_kg: f64) -> f64 {
+    (kg / vat_kg).ceil().max(1.0)
 }
 
 /// A day of a pharmaceutical works on `feed` (a lot of the warehouse): as many
 /// equal vats as the feed fills, the whole scaled from one.
 pub fn run_pharma(make: PharmaMake, feed: &Lot, t: &Tables) -> Result<Batch, PharmaError> {
+    run_pharma_as(make, feed, Practice::Fix7, t)
+}
+
+/// `run_pharma` of a works that runs its vats as `practice`.
+pub fn run_pharma_as(
+    make: PharmaMake,
+    feed: &Lot,
+    practice: Practice,
+    t: &Tables,
+) -> Result<Batch, PharmaError> {
     let mass = feed
         .mass_kg(&t.elements)
         .map_err(|e| PharmaError::Data(e.to_string()))?;
-    let n = vats_of(mass);
+    let vat_kg = if make == PharmaMake::Acetanilide && practice == Practice::Fix7 {
+        ACETANILIDE_VAT_FEED_KG
+    } else {
+        VAT_FEED_KG
+    };
+    let n = vats_of(mass, vat_kg);
     let material = if make == PharmaMake::Aspirin {
         CRYSTALS_MATERIAL
     } else {
         LIQUOR_MATERIAL
     };
     let one = from_works(&feed.scaled(1.0 / n), material, t)?;
-    let (b, _) = pharma_vat(make, &one, &feed.origin, t)?;
+    let (b, _) = pharma_vat(make, &one, &feed.origin, practice, t)?;
     Ok(b.scaled(n))
 }
 
 /// A day of a solvent works on `feed`.
 pub fn run_solvent(make: SolventMake, feed: &Lot, t: &Tables) -> Result<Batch, PharmaError> {
+    run_solvent_as(make, feed, Practice::Fix7, t)
+}
+
+/// `run_solvent` of a works that runs its vats as `practice`.
+pub fn run_solvent_as(
+    make: SolventMake,
+    feed: &Lot,
+    practice: Practice,
+    t: &Tables,
+) -> Result<Batch, PharmaError> {
     let mass = feed
         .mass_kg(&t.elements)
         .map_err(|e| PharmaError::Data(e.to_string()))?;
-    let n = vats_of(mass);
+    let n = vats_of(mass, VAT_FEED_KG);
     let one = from_works(&feed.scaled(1.0 / n), LIQUOR_MATERIAL, t)?;
-    Ok(solvent_vat(make, &one, &feed.origin, t)?.scaled(n))
+    Ok(solvent_vat(make, &one, &feed.origin, practice, t)?.scaled(n))
 }
 
 /// Whether a lot of the warehouse meets the pharmacopoeia of `product` (the

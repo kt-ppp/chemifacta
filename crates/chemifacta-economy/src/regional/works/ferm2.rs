@@ -26,7 +26,7 @@ use chemifacta_core::{
     food::{self, works as food_works},
     pharma::{
         self,
-        works::{self as pharma_works, PharmaMake, SolventMake},
+        works::{self as pharma_works, PharmaMake, Practice, SolventMake},
     },
     provisions::{
         self, ProvisionError, Stock,
@@ -126,12 +126,22 @@ fn pickles(state: &FermState) -> bool {
 }
 
 /// A day's chemistry: the batch and its product's item, the refinery's
-/// bone-black, and a second product.
+/// bone-black, a second product, and the glue works' phosphate (FIX7).
 struct Made {
     batch: Batch,
     item: &'static str,
     char_back: Option<Lot>,
     second: Option<(&'static str, Lot)>,
+    phosphate: Option<Lot>,
+}
+
+/// The way a works of this practice runs its pharmaceutical or solvent vats.
+fn practice_of(state: &FermState) -> Practice {
+    if state.practice == 0 {
+        Practice::Ferm2
+    } else {
+        Practice::Fix7
+    }
 }
 
 /// `Ok(Err(()))`: the model refuses the day.
@@ -176,7 +186,13 @@ impl Drains {
     }
 }
 
-fn glue_day(setting: GlueSetting, feed: &Lot) -> std::result::Result<Option<Made>, ProvisionError> {
+/// `keep_phosphate` (FIX7): the precipitated phosphate goes to the warehouse
+/// instead of the dump.
+fn glue_day(
+    setting: GlueSetting,
+    feed: &Lot,
+    keep_phosphate: bool,
+) -> std::result::Result<Option<Made>, ProvisionError> {
     let kg = provisions::mass_kg(feed)?;
     let need = provision_works::glue_need(kg, setting.raw)?;
     let lime_kg = need.lime_kg;
@@ -201,8 +217,11 @@ fn glue_day(setting: GlueSetting, feed: &Lot) -> std::result::Result<Option<Made
             _ => products.push((ANIMAL_GLUE, p.lot)),
         }
     }
-    if let Some(lot) = day.phosphate {
-        drains.add("glue-phosphate", Waste::Land, lot);
+    let mut phosphate = None;
+    match day.phosphate {
+        Some(lot) if keep_phosphate => phosphate = Some(lot),
+        Some(lot) => drains.add("glue-phosphate", Waste::Land, lot),
+        None => {}
     }
     for lot in day.wastes {
         let (port, to) = if lot.material == provisions::HIDE_MATERIAL
@@ -235,6 +254,7 @@ fn glue_day(setting: GlueSetting, feed: &Lot) -> std::result::Result<Option<Made
         item,
         char_back: None,
         second: products.next(),
+        phosphate,
     }))
 }
 
@@ -292,6 +312,7 @@ fn preserving_day(
         item: PRESERVED_FOOD,
         char_back: None,
         second: None,
+        phosphate: None,
     }))
 }
 
@@ -350,7 +371,8 @@ fn run_batch(
     second: Option<&Lot>,
 ) -> Result<std::result::Result<Made, ()>> {
     if let Some(setting) = state.glue {
-        return Ok(provided(glue_day(setting, feed))?.and_then(|m| m.ok_or(())));
+        let keep = state.practice > 0;
+        return Ok(provided(glue_day(setting, feed, keep))?.and_then(|m| m.ok_or(())));
     }
     if let Some(setting) = state.preserving {
         return Ok(provided(preserving_day(setting, feed, second))?.and_then(|m| m.ok_or(())));
@@ -361,17 +383,20 @@ fn run_batch(
             item: product_item(state)?,
             char_back: None,
             second: None,
+            phosphate: None,
         })
     };
     if let Some(make) = state.pharma {
-        return match pharma_works::run_pharma(make, feed, pharma_tables()?) {
+        let practice = practice_of(state);
+        return match pharma_works::run_pharma_as(make, feed, practice, pharma_tables()?) {
             Ok(b) => Ok(Ok(plain(b)?)),
             Err(pharma::PharmaError::Refused(_)) => Ok(Err(())),
             Err(e) => Err(error(e)),
         };
     }
     if let Some(make) = state.solvent {
-        return match pharma_works::run_solvent(make, feed, pharma_tables()?) {
+        let practice = practice_of(state);
+        return match pharma_works::run_solvent_as(make, feed, practice, pharma_tables()?) {
             Ok(b) => Ok(Ok(plain(b)?)),
             Err(pharma::PharmaError::Refused(_)) => Ok(Err(())),
             Err(e) => Err(error(e)),
@@ -575,6 +600,7 @@ impl RegionalIndustry {
             item: product_item,
             char_back,
             second,
+            phosphate,
         }) = run_batch(&state, &lots[main], lots.get(BONE_CHAR).or(acid))?
         else {
             return Err(error("FERM2 works: the feed the plan took is refused"));
@@ -598,6 +624,9 @@ impl RegionalIndustry {
             outputs.push(c);
         }
         if let Some((_, lot)) = &second {
+            outputs.push(lot);
+        }
+        if let Some(lot) = &phosphate {
             outputs.push(lot);
         }
         self.resin_external_inputs(
@@ -631,6 +660,10 @@ impl RegionalIndustry {
         }
         if let Some(c) = char_back {
             self.store_add_at(BONE_CHAR, c, Some(pos))?;
+        }
+        if let Some(lot) = phosphate {
+            outputs_kg.insert(PRECIPITATED_PHOSPHATE.to_owned(), lot_kg(&lot)?);
+            self.store_add_at(PRECIPITATED_PHOSPHATE, lot, Some(pos))?;
         }
 
         // The heat the works asked for: coal.
