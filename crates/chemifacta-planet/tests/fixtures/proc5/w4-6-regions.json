@@ -4,7 +4,7 @@
   "parts": {
     "planet": [
       24633375,
-      "9a6e30ff927761b092c98ce1ffc6aaad1a1b8df288718f7c01ad8d12fe888c30"
+      "9b0d846c33cfc35fc0dd3b8eee7b5351067e7919279f179c1bb99ec4a1c8465d"
     ],
     "planet.config": [
       6292,
@@ -1612,7 +1612,7 @@
     ],
     "planet.regions": [
       22886505,
-      "7d4e37368cb7d85eb4667ca3005950569b357b49a111cbf62ae2c9a3eeb47858"
+      "d89bac4c726395428c45c035e762189c7c51ac9d6e695c6a05b24f75b89d8d7f"
     ],
     "planet.regions.1": [
       3994251,
@@ -3992,7 +3992,7 @@
     ],
     "planet.regions.3": [
       4073072,
-      "bce4576ea1ae81f25a26ae1cb6fb9c739f03249bcdf8800c1572f4b0f6fd76d7"
+      "06a8becb003b67262cd725977341394308f66416b5788860cdff80e72fbeb4e5"
     ],
     "planet.regions.3.number": [
       1,
@@ -4964,11 +4964,11 @@
     ],
     "planet.regions.3.world": [
       1164484,
-      "9f027e68f388f637ef4f4e6622be51fa7535f01fc33e5061b8b6afdf40bb9ac6"
+      "60077c8dd6722483423de39d2bf24e0cf2a92023116cc7075a3413a95dad491e"
     ],
     "planet.regions.3.world.region": [
       1164461,
-      "85621941e156f1b125d9d2783e8b9026c751c0dc3458d0ac1ebb703cb74b8d5d"
+      "c86ae9cc8bde3339f24c0cbe6396a9e6205b3fa6cef11a22b723f53afad7d578"
     ],
     "planet.regions.3.world.region.delegated_initial_water": [
       10,
@@ -4980,15 +4980,15 @@
     ],
     "planet.regions.3.world.region.knowledge": [
       2517,
-      "681a770638ad435a6a5f21719c752b8ddffed4311cd9b78dfbb363b0e553431f"
+      "eb89da5f222d449900c481fe668750c57ecfd109fabdb5bd16e9a409b2c53161"
     ],
     "planet.regions.3.world.region.knowledge.reports": [
       2505,
-      "dd34b5cfe0af56cd60256b889a0d959e481beb7c30bc8d9847bdefa9e9df4043"
+      "6dad8256f55280032350035b26f9e5caa4e313fa26114f33fce5a9a20b640157"
     ],
     "planet.regions.3.world.region.truth": [
       1161855,
-      "f6845ac5df03d1881fe7b91827ee7ab4da5b2e944c608e9fdadce8302e1279ce"
+      "3bf76f1f35da7903e13b927cf028c93e25999d934fa944234db724bc07662f76"
     ],
     "planet.regions.3.world.region.truth.cities": [
       121,
@@ -5020,7 +5020,7 @@
     ],
     "planet.regions.3.world.region.truth.deposits": [
       2712,
-      "e83ac94055239b36b923f75da95c93de3d3c9d98924ff38e003f7c0b9ce52527"
+      "4717c7cb3cb509d95bb52e89f93dedea55e1254b53540e49498086753dbb7b63"
     ],
     "planet.regions.3.world.region.truth.facilities": [
       166,
@@ -6287,6 +6287,6 @@
       "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b"
     ]
   },
-  "revision": "FIX6 zinc blende of region 3 placed apart (base main 1a8eb23); only region 3 deposits and reports changed",
+  "revision": "FIX6b hidden galena and bauxite of region 3 moved (base main 1bdf9fb); only region 3 deposits and reports changed",
   "scenario": "W4 six regions; same seed/config,33 measured days"
 }
