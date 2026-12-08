@@ -218,6 +218,10 @@ pub enum PlayerOperation {
     ReceiveLot {
         to: String,
     },
+    /// FIX5: a lot carried to another bench of the laboratory.
+    HandOverLot {
+        from: String,
+    },
     FireCrucible {
         charge: String,
         pack: Option<String>,
@@ -2642,6 +2646,7 @@ impl From<&Operation> for PlayerOperation {
                 mass_kg: *mass_kg,
             },
             Operation::ReceiveLot { to, .. } => Self::ReceiveLot { to: to.clone() },
+            Operation::HandOverLot { from } => Self::HandOverLot { from: from.clone() },
             Operation::FireCrucible {
                 charge,
                 pack,
@@ -9836,6 +9841,11 @@ impl PlayerOperation {
             Self::ReceiveLot { .. } => {
                 return Err(ResearchError::Invalid(
                     "a received lot comes from outside the bench".into(),
+                ));
+            }
+            Self::HandOverLot { .. } => {
+                return Err(ResearchError::Invalid(
+                    "a lot is carried between benches by the bench screens".into(),
                 ));
             }
             Self::ModelConfiguration => {

@@ -13,6 +13,7 @@ const WARES := ["animal_glue", "edible_gelatin", "starch", "preserved_food"]
 const REFUSALS := {"animal_glue": "no_animal_glue", "edible_gelatin": "no_edible_gelatin", "starch": "no_starch", "preserved_food": "no_preserved_food"}
 
 var regions: Node
+var bench_view: Control
 
 
 func run() -> void:
@@ -33,6 +34,7 @@ func run() -> void:
 	sandbox.research_time = true
 	sandbox.background_compute = false
 	await bench_flow()
+	await transfer_flow()
 	save_flow()
 	sandbox.research_time = false
 	sentences()
@@ -138,6 +140,7 @@ func bench_flow() -> void:
 	var view: Control = panel.find_child("TabProvisionsView", true, false)
 	check(view != null and view.visible, "FERM3S the tab's view")
 	if view == null: return
+	bench_view = view
 	check(met1c_text(view).contains(tr("adv_panel.description.provisions")), "FERM3S the description")
 	for col in ["AdvSamplesScroll", "AdvOperationsScroll", "AdvNotebookScroll"]:
 		var scroll: Control = view.find_child(col, true, false)
@@ -160,10 +163,13 @@ func bench_flow() -> void:
 	press(view, "Adv_pv_wash")
 	press(view, "Adv_pv_lime")
 	press(view, "Adv_pv_delime")
+	put(view, "AdvPvWashWater", 400000.0)
+	press(view, "Adv_pv_wash")
 	if not await work(view, "the preparation"): return
 	choose(view, "AdvPvBoilStock", "pv-hide")
 	press(view, "Adv_pv_boil")
 	if not await work(view, "the boil"): return
+	press(view, "Adv_pv_clarify")
 	press(view, "Adv_pv_clarify")
 	if not await work(view, "the clarifying"): return
 	press(view, "Adv_pv_evaporate")
@@ -200,6 +206,63 @@ func bench_flow() -> void:
 	check(verdict_shown(view), "FERM3S the keeping result after the test")
 	await bring(view.results)
 	await shot("curing")
+
+
+## FIX5: the packed photographic gelatin goes to the plate bench, as research
+## work both benches wait for.
+func transfer_flow() -> void:
+	var view := bench_view
+	if view == null: return
+	var sheets := newest(view, "AdvPvSample", "-m-liquor-")
+	choose(view, "AdvPvLiquor", sheets)
+	press(view, "Adv_pv_pack")
+	var response: Dictionary = view.request_draft()
+	check(response.get("ok", false), "FIX5 the gelatin is packed: " + view.status.text)
+	var job: Dictionary = PanelWork.pending("provisions")
+	if not job.is_empty(): sandbox.advance_days(maxi(1, int(job.expected_day) - int(sandbox.state().day)))
+	view.refresh()
+	await frames()
+	var button: Button = view.find_child("AdvTransfer", true, false)
+	check(button != null and button.text == tr("adv_panel.transfer.button"), "FIX5 the button")
+	check(met1c_text(view).contains(tr("adv_panel.transfer.destination")), "FIX5 the destination label")
+	choose(view, "AdvSources", "pv-lime")
+	check(button.disabled, "FIX5 a supply jar stays")
+	var packed := newest(view, "AdvSources", "-m-gelatin-")
+	choose(view, "AdvSources", packed)
+	var photo: RefCounted = workspace.ensure_adv("photo")
+	var before: String = view.session.export_json()
+	choose(view, "AdvDestination", "silicon")
+	press(view, "AdvTransfer")
+	check(view.status.text == tr("adv_panel.refusal.unsupported"), "FIX5 the silicon bench cannot take it: " + view.status.text)
+	check(view.session.export_json() == before and PanelWork.pending("provisions").is_empty(), "FIX5 the refusal changed nothing")
+	choose(view, "AdvDestination", "photo")
+	press(view, "AdvTransfer")
+	job = PanelWork.pending("provisions")
+	check(not job.is_empty() and not PanelWork.pending("photo").is_empty(), "FIX5 both benches wait: " + view.status.text)
+	if job.is_empty(): return
+	check(view.session.export_json() == before and button.disabled, "FIX5 nothing has moved yet")
+	check(workspace.save_workspace(SAVE).get("ok", false), "FIX5 saves while carrying")
+	var loaded: Dictionary = workspace.load_workspace(SAVE)
+	check(loaded.get("ok", false), "FIX5 loads while carrying: " + str(loaded.get("error", "")))
+	check(sandbox.advance_days(maxi(1, int(job.expected_day) - int(sandbox.state().day))).get("ok", false), "FIX5 days pass")
+	check(PanelWork.pending("provisions").is_empty() and PanelWork.pending("photo").is_empty(), "FIX5 it has arrived")
+	var ids := func(panel: String) -> Array:
+		return workspace.ensure_adv(panel).get_state().get("bench", {}).get("lots", []).map(func(lot: Dictionary): return str(lot.id))
+	check(not packed in ids.call("provisions"), "FIX5 the glue bench no longer has it")
+	var moved: Array = ids.call("photo").filter(func(id: String): return id.begins_with("ph-m-moved-"))
+	check(moved.size() == 1, "FIX5 the plate bench has it")
+	var script: GDScript = load("res://scripts/adv_bench_view.gd")
+	for tab: String in ["provisions", "photo"]:
+		var shown: Control = script.new()
+		shown.tab = tab
+		root.add_child(shown)
+		await frames()
+		var noted := met1c_text(shown.records).contains(tr("saved_text.adv.bench_transfer"))
+		check(noted == (tab == "provisions"), "FIX5 the record is the glue bench's: " + tab)
+		clean(shown, "the %s bench after carrying" % tab)
+		if tab == "photo" and moved.size() == 1:
+			choose(shown, "AdvGelatin", str(moved[0]))
+		shown.free()
 
 
 ## The last container offered whose name holds the given tag.

@@ -292,6 +292,9 @@ pub const COPPER_FILTRATION: &str = "沈殿のろ過";
 pub const COPPER_TUBE_TEST: &str = "溶け方の試験";
 pub const COPPER_HYDROGEN_ASSAY: &str = "水素還元の減量";
 
+/// FIX5: the method of the record of a lot carried to another bench.
+pub const BENCH_TRANSFER: &str = "実験台の間の移し替え";
+
 /// FERM3S: the methods of the provisions bench's records.
 pub const GLUE_STOCK_PREPARATION: &str = "皮と骨の下ごしらえ";
 pub const BONE_LEACHING: &str = "骨の脱灰";

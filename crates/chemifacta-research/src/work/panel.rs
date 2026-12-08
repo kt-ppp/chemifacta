@@ -83,6 +83,62 @@ pub struct PanelWork {
     pub action: String,
 }
 
+/// FIX5: the other bench of a transfer. It takes in the lot the panel work
+/// hands over, so the two panels change together or not at all.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Peer {
+    pub panel: String,
+    /// Its export when the work was requested.
+    pub before: String,
+    /// Its export once the lot has arrived.
+    pub after: String,
+}
+
+/// The other bench's side of a [`Delivery`].
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PeerDelivery {
+    pub panel: String,
+    pub before: String,
+    /// `None`: the lot never left (the panel stays as it was).
+    pub after: Option<String>,
+}
+
+/// Work that hands a lot over is one hand-over with a peer that receives that
+/// very lot (the same amounts and composition), and no other work has a peer.
+pub(super) fn check_transfer(panel: &str, steps: &[NewStep], peer: Option<&Peer>) -> Result<()> {
+    let hands_over = steps
+        .iter()
+        .any(|s| matches!(s.step.operation, Operation::HandOverLot { .. }));
+    let Some(peer) = peer else {
+        return require(!hands_over, "a lot handed over to no bench");
+    };
+    require(
+        PANELS.contains(&peer.panel.as_str())
+            && peer.panel != panel
+            && peer.before.len() <= MAXIMUM_PANEL_BYTES
+            && peer.after.len() <= MAXIMUM_PANEL_BYTES,
+        "transfer peer",
+    )?;
+    let received = new_steps(&peer.before, &peer.after)?;
+    let sent = match steps {
+        [s] => match &s.step.operation {
+            Operation::HandOverLot { from } => s.before.lots.get(from),
+            _ => None,
+        },
+        _ => None,
+    };
+    let arrived = match &received[..] {
+        [r] => match &r.step.operation {
+            Operation::ReceiveLot { lot, .. } => Some(lot),
+            _ => None,
+        },
+        _ => None,
+    };
+    require(sent.is_some() && sent == arrived, "transfer of another lot")
+}
+
 /// A finished (or stopped) panel job's result waiting to be handed back.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -94,6 +150,9 @@ pub struct Delivery {
     pub after: Option<String>,
     pub completed_day: u64,
     pub cancelled: bool,
+    /// FIX5: handed back together with the panel's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub peer: Option<PeerDelivery>,
 }
 
 /// One operation the action added.
@@ -310,6 +369,13 @@ pub fn checkpoints(before: &str, afters: Vec<String>) -> Result<Vec<Checkpoint>>
 /// crucible furnace or retort run it contains, else the iron assay; `None`
 /// (the work's name) for weighing only or a self-heated furnace.
 pub(super) fn record_method(panel: &str, ops: &[&Operation], details: &[String]) -> Option<String> {
+    // FIX5: the same method whichever bench the lot leaves.
+    if ops
+        .iter()
+        .any(|op| matches!(op, Operation::HandOverLot { .. }))
+    {
+        return Some(crate::saved::BENCH_TRANSFER.to_owned());
+    }
     if panel == "chlor-alkali" {
         return salt_method(ops, details.first().map(String::as_str));
     }

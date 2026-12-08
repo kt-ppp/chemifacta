@@ -12,7 +12,9 @@ mod materials;
 mod panel;
 mod time;
 pub use materials::{Materials, Meter};
-pub use panel::{Checkpoint, Delivery, MAXIMUM_PANEL_BYTES, PANELS, PanelWork, checkpoints};
+pub use panel::{
+    Checkpoint, Delivery, MAXIMUM_PANEL_BYTES, PANELS, PanelWork, Peer, PeerDelivery, checkpoints,
+};
 pub use time::*;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -345,6 +347,9 @@ pub struct Job {
     /// RT1b-2: work through a tool panel (no specimen of the work state).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     panel: Option<PanelWork>,
+    /// FIX5: the bench a transfer's lot goes to.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    peer: Option<Peer>,
     /// The notebook event reserved when the job started: its records are
     /// ordered there, so a prediction written after the start is never
     /// earlier than the observation (RT1a 4.3).
@@ -947,6 +952,7 @@ impl WorkState {
                 returned: Materials::new(),
                 records: Vec::new(),
                 panel: None,
+                peer: None,
                 start_event: None,
                 more_events: Vec::new(),
             },
@@ -962,6 +968,26 @@ impl WorkState {
         work: PanelWork,
         purpose: String,
     ) -> Result<JobId> {
+        self.enqueue_panel_work(laboratory, work, None, purpose)
+    }
+    /// FIX5: queue carrying a lot from the panel of `work` to the bench of
+    /// `peer`. Both panels wait for it.
+    pub fn enqueue_transfer(
+        &mut self,
+        laboratory: LaboratoryId,
+        work: PanelWork,
+        peer: Peer,
+        purpose: String,
+    ) -> Result<JobId> {
+        self.enqueue_panel_work(laboratory, work, Some(peer), purpose)
+    }
+    fn enqueue_panel_work(
+        &mut self,
+        laboratory: LaboratoryId,
+        work: PanelWork,
+        peer: Option<Peer>,
+        purpose: String,
+    ) -> Result<JobId> {
         require(
             self.laboratories.contains_key(&laboratory),
             "missing laboratory",
@@ -975,7 +1001,13 @@ impl WorkState {
             self.panel_pending(&work.panel).is_none(),
             refusal::PANEL_BUSY,
         )?;
-        work.steps()?;
+        panel::check_transfer(&work.panel, &work.steps()?, peer.as_ref())?;
+        if let Some(peer) = &peer {
+            require(
+                self.panel_pending(&peer.panel).is_none(),
+                refusal::PANEL_BUSY,
+            )?;
+        }
         let draft = JobDraft {
             laboratory,
             bench: 0,
@@ -1015,6 +1047,7 @@ impl WorkState {
                 returned: Materials::new(),
                 records: Vec::new(),
                 panel: Some(work),
+                peer,
                 start_event: None,
                 more_events: Vec::new(),
             },
@@ -1029,13 +1062,14 @@ impl WorkState {
             .values()
             .find(|j| {
                 matches!(j.status, JobStatus::Queued | JobStatus::Running)
-                    && j.panel.as_ref().is_some_and(|w| w.panel == panel)
+                    && (j.panel.as_ref().is_some_and(|w| w.panel == panel)
+                        || j.peer.as_ref().is_some_and(|p| p.panel == panel))
             })
             .map(|j| j.id)
             .or_else(|| {
                 self.deliveries
                     .iter()
-                    .find(|d| d.panel == panel)
+                    .find(|d| d.panel == panel || d.peer.as_ref().is_some_and(|p| p.panel == panel))
                     .map(|d| d.job)
             })
     }
@@ -1649,7 +1683,13 @@ impl WorkState {
                 record: note,
             });
         }
+        let peer = self.jobs[&id].peer.as_ref().map(|p| PeerDelivery {
+            panel: p.panel.clone(),
+            before: p.before.clone(),
+            after: work.reached(prefix).map(|_| p.after.clone()),
+        });
         self.deliveries.push(Delivery {
+            peer,
             job: id,
             panel: work.panel.clone(),
             before: work.before.clone(),
@@ -1961,9 +2001,14 @@ impl WorkState {
                 "research outbox",
             )?;
         }
-        let panels: BTreeSet<_> = self.deliveries.iter().map(|d| &d.panel).collect();
+        let held: Vec<_> = self
+            .deliveries
+            .iter()
+            .flat_map(|d| std::iter::once(&d.panel).chain(d.peer.iter().map(|p| &p.panel)))
+            .collect();
+        let panels: BTreeSet<_> = held.iter().collect();
         require(
-            panels.len() == self.deliveries.len()
+            panels.len() == held.len()
                 && self.deliveries.iter().all(|d| {
                     PANELS.contains(&d.panel.as_str())
                         && d.job < self.next_job
@@ -1972,6 +2017,14 @@ impl WorkState {
                         && d.after
                             .as_ref()
                             .is_none_or(|a| a.len() <= MAXIMUM_PANEL_BYTES)
+                        && d.peer.as_ref().is_none_or(|p| {
+                            PANELS.contains(&p.panel.as_str())
+                                && p.before.len() <= MAXIMUM_PANEL_BYTES
+                                && p.after.is_some() == d.after.is_some()
+                                && p.after
+                                    .as_ref()
+                                    .is_none_or(|a| a.len() <= MAXIMUM_PANEL_BYTES)
+                        })
                 }),
             "panel deliveries",
         )?;
@@ -2147,9 +2200,27 @@ impl WorkState {
                 "running job differs from its fixed inputs",
             )?;
         }
+        // FIX5: what a waiting transfer will hand to its peer, as at enqueue.
+        for j in self
+            .jobs
+            .values()
+            .filter(|j| !matches!(j.status, JobStatus::Completed | JobStatus::Cancelled))
+        {
+            if let Some(work) = &j.panel {
+                panel::check_transfer(&work.panel, &work.steps()?, j.peer.as_ref())?;
+            }
+        }
         for d in &self.deliveries {
             if let Some(after) = &d.after {
                 panel::new_steps(&d.before, after)?;
+            }
+            if let Some(PeerDelivery {
+                before,
+                after: Some(after),
+                ..
+            }) = &d.peer
+            {
+                panel::new_steps(before, after)?;
             }
         }
         Ok(())

@@ -20,6 +20,7 @@ mod fat1e_recovery;
 mod ferm1_works;
 mod ferm2_works;
 mod ferm3_works;
+mod fix5_stop_reason;
 mod hp1d_ammonia;
 mod hp1e2_nitric;
 mod hp1f2_coke_oven_ammonia;

@@ -405,6 +405,7 @@ const WORK_ACTIONS := {
 	"pv_evaporate": "adv_panel.op.pv_evaporate",
 	"pv_dry_gelatin": "adv_panel.op.pv_dry_gelatin",
 	"pv_pack": "adv_panel.op.pv_pack",
+	"bench_transfer": "adv_panel.transfer.button",
 	"pv_rasp": "adv_panel.op.pv_rasp",
 	"pv_settle": "adv_panel.op.pv_settle",
 	"pv_dry_starch": "adv_panel.op.pv_dry_starch",
@@ -702,6 +703,8 @@ const SILICON_ASSAY := "ケイ素の分析"
 const SILICON_CHLORINATION := "ケイ素の塩素化"
 const SILICON_RECTIFICATION := "塩化物の精留"
 const SILICON_ANALYSIS := "塩化物の分析"
+## FIX5: the record of a lot carried to another bench.
+const BENCH_TRANSFER := "実験台の間の移し替え"
 ## FERM3S: the methods of glue and preserving records.
 const GLUE_STOCK_PREPARATION := "皮と骨の下ごしらえ"
 const BONE_LEACHING := "骨の脱灰"
@@ -818,6 +821,7 @@ const EXACT := {
 	COPPER_FILTRATION: "saved_text.adv.copper_filtration",
 	COPPER_TUBE_TEST: "saved_text.adv.copper_tube_test",
 	COPPER_HYDROGEN_ASSAY: "saved_text.adv.copper_hydrogen_assay",
+	BENCH_TRANSFER: "saved_text.adv.bench_transfer",
 	# FERM3S.
 	GLUE_STOCK_PREPARATION: "saved_text.adv.glue_stock_preparation",
 	BONE_LEACHING: "saved_text.adv.bone_leaching",

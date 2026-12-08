@@ -210,6 +210,46 @@ fn parse_draft(input: &GString) -> Result<JobDraft, String> {
         .map_err(|_| crate::translation::source("RUST_ECONOMY_ERROR_PROCEDURE").into())
 }
 
+impl EconomySession {
+    /// The result is in its panels (`peer_current` for a transfer's other
+    /// bench): forget the delivery.
+    fn confirm_delivered(
+        &mut self,
+        job: i64,
+        current: &GString,
+        peer_current: Option<&GString>,
+    ) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
+        research_response((|| {
+            let job = u64::try_from(job).map_err(err)?;
+            let mut next = self.live()?.clone();
+            let research = next.research_mut()?;
+            let d = research
+                .work
+                .deliveries()
+                .iter()
+                .find(|d| d.job == job)
+                .ok_or_else(|| err("delivery"))?;
+            let expected = d.after.as_deref().unwrap_or(&d.before);
+            let peer_expected = d
+                .peer
+                .as_ref()
+                .map(|p| p.after.as_deref().unwrap_or(&p.before));
+            let current = current.to_string();
+            let peer_current = peer_current.map(|c| c.to_string());
+            if current != expected || peer_current.as_deref() != peer_expected {
+                return Err(err("panel state").into());
+            }
+            research.work.confirm_delivery(job)?;
+            next.validate()?;
+            self.state = Some(next);
+            Ok(json!({"ok": true}))
+        })())
+    }
+}
+
 #[godot_api(secondary)]
 impl EconomySession {
     /// Laboratories, benches, researchers, jobs (views), the queue and where
@@ -719,6 +759,45 @@ impl EconomySession {
             )
         })())
     }
+    /// FIX5: request carrying a lot to another bench: `before` and `afters`
+    /// are the panel it leaves, `peer_*` the panel it goes to.
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn research_request_transfer(
+        &mut self,
+        panel: GString,
+        laboratory: i64,
+        before: GString,
+        afters_json: GString,
+        action: GString,
+        peer_panel: GString,
+        peer_before: GString,
+        peer_after: GString,
+    ) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
+        research_response((|| {
+            let lab = u64::try_from(laboratory).map_err(err)?;
+            let work = panel_work(&panel, &before, &afters_json, &action)?;
+            let peer = chemifacta_research::work::Peer {
+                panel: peer_panel.to_string(),
+                before: peer_before.to_string(),
+                after: peer_after.to_string(),
+            };
+            let mut next = self.live()?.clone();
+            next.ensure_research()?;
+            let research = next
+                .research_work
+                .as_mut()
+                .ok_or_else(|| crate::translation::source("RUST_COMMON_ERROR_DATA").to_string())?;
+            let id = research.enqueue_transfer(lab, work, peer, &mut next.economy)?;
+            next.validate()?;
+            let view = research_view(&next)?;
+            self.state = Some(next);
+            Ok(json!({"ok": true, "job": id, "research": view, "state": self.player_view()?}))
+        })())
+    }
     /// The panel's unfinished work (job view) and whether its result arrived.
     #[func]
     fn research_panel_state(&self, panel: GString) -> VarDictionary {
@@ -751,7 +830,9 @@ impl EconomySession {
             match research.work.delivery(&panel.to_string()) {
                 None => Ok(json!({"ok": true, "job": 0})),
                 Some(d) => Ok(json!({"ok": true, "job": d.job, "before": d.before,
-                    "after": d.after, "cancelled": d.cancelled})),
+                    "after": d.after, "cancelled": d.cancelled,
+                    "peer": d.peer.as_ref().map(|p| json!({"panel": p.panel,
+                        "before": p.before, "after": p.after}))})),
             }
         })())
     }
@@ -759,28 +840,18 @@ impl EconomySession {
     /// delivered `after`, or `before` when nothing was done).
     #[func]
     fn research_confirm_delivery(&mut self, job: i64, current: GString) -> VarDictionary {
-        if let Some(refused) = self.refuse_while_busy() {
-            return refused;
-        }
-        research_response((|| {
-            let job = u64::try_from(job).map_err(err)?;
-            let mut next = self.live()?.clone();
-            let research = next.research_mut()?;
-            let d = research
-                .work
-                .deliveries()
-                .iter()
-                .find(|d| d.job == job)
-                .ok_or_else(|| err("delivery"))?;
-            let expected = d.after.as_deref().unwrap_or(&d.before);
-            if current != expected {
-                return Err(err("panel state").into());
-            }
-            research.work.confirm_delivery(job)?;
-            next.validate()?;
-            self.state = Some(next);
-            Ok(json!({"ok": true}))
-        })())
+        self.confirm_delivered(job, &current, None)
+    }
+    /// FIX5: `research_confirm_delivery` of a transfer, with the other
+    /// panel's export now.
+    #[func]
+    fn research_confirm_transfer(
+        &mut self,
+        job: i64,
+        current: GString,
+        peer_current: GString,
+    ) -> VarDictionary {
+        self.confirm_delivered(job, &current, Some(&peer_current))
     }
     /// Notices since the last call (finished work, work that cannot be paid
     /// for), with the laboratory and bench to name. Not saved.

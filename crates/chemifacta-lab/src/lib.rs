@@ -1731,6 +1731,7 @@ impl Lab {
                 self.sample_lot(b, from, to, *mass_kg, r, rng)?
             }
             Operation::ReceiveLot { to, lot } => self.receive_lot(b, to, lot, r)?,
+            Operation::HandOverLot { from } => self.hand_over_lot(b, from, r)?,
             Operation::FireCrucible {
                 charge,
                 pack,
