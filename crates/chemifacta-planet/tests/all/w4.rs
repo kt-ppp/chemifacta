@@ -82,6 +82,9 @@ fn six_regions_preserve_determinism_and_match_proc5_archive_parts() {
     // Every region produced on every measured day, as in the W1.2 measurement.
     let legacy = parallel.save_json_legacy().unwrap();
     // Explicit developer-only fixture output; normal checks never rewrite it.
+    // FIX6b re-pin (base main 1bdf9fb): the galena and the bauxite of region 3 lay
+    // on the limestone's cell (29750,26250) at this seed and are now moved off it
+    // (galena to 30250,25750; bauxite to 29750,26750), so the same two parts differ.
     // FIX6 re-pin (base main 1a8eb23): the zinc blende deposit (id 9 of region 3)
     // is now placed at least 500 m from every other deposit. Only its position
     // changed (this seed: 32000,18250 to 32500,18750), so two parts differ:
@@ -117,7 +120,7 @@ fn six_regions_preserve_determinism_and_match_proc5_archive_parts() {
     // mass inventory changed; checked against the base commit's save, and an
     // old save loads and runs 33 days byte for byte (ledger hash aside).
     if let Some(path) = std::env::var_os("PROC5_W4_SNAPSHOT") {
-        let manifest = serde_json::json!({"revision":"FIX6 zinc blende of region 3 placed apart (base main 1a8eb23); only region 3 deposits and reports changed","scenario":"W4 six regions; same seed/config,33 measured days","economy":"legacy archive schema2","depth":support::archive_parts::DEPTH,"parts":parts(&legacy)});
+        let manifest = serde_json::json!({"revision":"FIX6b hidden galena and bauxite of region 3 moved (base main 1bdf9fb); only region 3 deposits and reports changed","scenario":"W4 six regions; same seed/config,33 measured days","economy":"legacy archive schema2","depth":support::archive_parts::DEPTH,"parts":parts(&legacy)});
         std::fs::write(path, serde_json::to_vec_pretty(&manifest).unwrap()).unwrap();
     }
     assert_same_parts(&expected_parts(), &legacy);

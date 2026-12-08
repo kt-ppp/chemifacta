@@ -213,20 +213,42 @@ struct DepositRule {
     /// substances (ppm of that rest, sum 1 000 000; the first takes the floor
     /// remainder). Empty: the rest is `gangue`.
     gangue_parts: &'static [(Substance, u64)],
-    /// FIX6: placed at least `DEPOSIT_SPACING_M` from every other deposit and
-    /// off every river channel, so that the map can find it. The random draws
-    /// are those of any rule; only the cell differs.
-    apart: bool,
+    /// FIX6: whether the deposit may leave its snapped cell so that the map can
+    /// find it. The random draws are those of any rule; only the cell differs.
+    placement: Placement,
 }
 
-/// FIX6 (provisional): least distance between the centre of an `apart` deposit
-/// and any other deposit centre, m. Twice the sum of two surface radii.
+/// FIX6 / FIX6b: where a deposit goes after snapping to its host. A moved
+/// deposit takes the host cell nearest its target that is dry, off every river
+/// channel and at least `DEPOSIT_SPACING_M` from the deposits placed before it.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Placement {
+    /// The snapped cell, whatever else lies there.
+    Snapped,
+    /// FIX6b: moved only if the snapped cell is on a river channel or its
+    /// surface circle meets that of a deposit placed before it.
+    ClearIfHidden,
+    /// FIX6: always spaced, even when the snapped cell would be visible.
+    Apart,
+}
+
+/// FIX6 (provisional): least distance between the centre of a moved deposit and
+/// the centres of the deposits placed before it, m. Twice the sum of two
+/// surface radii.
 const DEPOSIT_SPACING_M: u64 = 500;
 
 /// FIX6 rule kept clear of the other deposits and of the rivers.
 const fn apart(rule: DepositRule) -> DepositRule {
     DepositRule {
-        apart: true,
+        placement: Placement::Apart,
+        ..rule
+    }
+}
+
+/// FIX6b rule moved only when it would be hidden.
+const fn clear_if_hidden(rule: DepositRule) -> DepositRule {
+    DepositRule {
+        placement: Placement::ClearIfHidden,
         ..rule
     }
 }
@@ -313,7 +335,7 @@ const fn deposit(
         companions: &[],
         principal_parts: &[],
         gangue_parts: &[],
-        apart: false,
+        placement: Placement::Snapped,
     }
 }
 
@@ -390,7 +412,9 @@ const COAL_HILLS_DEPOSITS: [DepositRule; 9] = [
     // MET3a-2 (provisional): galena of the carbonate hills, a trace of silver
     // sulfide (about 0.1 % Ag of the galena; the sources give 0.01-0.3 %),
     // drawn from its own stream after the four rules above.
-    own_stream(with_trace(
+    // FIX6b: its target, like the next two of the carbonate hills (uraninite
+    // and bauxite), can snap to a cell already taken, so it is moved if hidden.
+    clear_if_hidden(own_stream(with_trace(
         deposit(
             Mineral::Galena,
             5_000,
@@ -401,19 +425,19 @@ const COAL_HILLS_DEPOSITS: [DepositRule; 9] = [
         ),
         Substance::SilverSulfide,
         1_150,
-    )),
+    ))),
     // NUC1d (provisional): uraninite in a hydrothermal vein of the carbonate
     // hills beside the galena, low grade (UO2 0.1-2 % of the vein material,
     // vein 10-100 kt), drawn from the same own stream after the galena so the
     // five older deposits keep their values.
-    own_stream(deposit(
+    clear_if_hidden(own_stream(deposit(
         Mineral::Uraninite,
         30_000,
         130,
         (23000, 18000),
         (10_000_000_000, 90_000_000_000),
         (1_000, 19_000),
-    )),
+    ))),
     // ADV1f (provisional): a bedded pyrolusite ore in the northern sandstones
     // (MnO2 60-80 %, 2 % hematite, 100-400 kt), drawn from the same own stream
     // after the uraninite so the six older deposits keep their values.
@@ -432,7 +456,7 @@ const COAL_HILLS_DEPOSITS: [DepositRule; 9] = [
     // hills, near the surface, 0.2-2 Mt; the aluminium minerals are 70-80 % of
     // it. Drawn from the same own stream after the pyrolusite (ADV1f), so the
     // seven older deposits keep their values.
-    own_stream(with_gangue_parts(
+    clear_if_hidden(own_stream(with_gangue_parts(
         with_parts(
             deposit(
                 Mineral::Bauxite,
@@ -445,7 +469,7 @@ const COAL_HILLS_DEPOSITS: [DepositRule; 9] = [
             &BAUXITE_PARTS,
         ),
         &BAUXITE_GANGUE_PARTS,
-    )),
+    ))),
     // MET4 (provisional): zinc blende of the carbonate hills (a lead-zinc ground
     // like the galena's), ZnS 50-70 %, 5 % pyrite, quartz gangue, 0.5-1.5 Mt. Drawn
     // from the same own stream after the bauxite, so the eight older deposits keep
@@ -1209,9 +1233,9 @@ fn finish(
     // 4. Resources are pre-existing finite stocks, not spawned by surveying.
     let rules = deposit_rules(config.kind);
     let mut deposits = Vec::new();
-    // FIX6: (index in `deposits`, drawn target) of the rules to move apart once
-    // every deposit and river is in place.
-    let mut to_separate = Vec::new();
+    // FIX6: (index in `deposits`, drawn target, placement) of the rules that may
+    // move once every deposit and river is in place.
+    let mut movable = Vec::new();
     let mut own = Random(seed ^ 0x4D45_5433_4C45_4144);
     for (i, rule) in rules.iter().enumerate() {
         let rng = if rule.own_stream { &mut own } else { &mut rng };
@@ -1344,8 +1368,8 @@ fn finish(
                 ])?
             }
         };
-        if rule.apart {
-            to_separate.push((i, target));
+        if rule.placement != Placement::Snapped {
+            movable.push((i, target, rule.placement));
         }
         deposits.push(Deposit {
             id: DepositId(i as u64 + 1),
@@ -1441,17 +1465,14 @@ fn finish(
             solute_remainders: BTreeMap::new(),
         });
     }
-    for (index, target) in to_separate {
-        separate_deposit(
-            config,
-            &terrain,
-            initial_level,
-            &rivers,
-            &mut deposits,
-            index,
-            target,
-        )?;
-    }
+    place_clear(
+        config,
+        &terrain,
+        initial_level,
+        &rivers,
+        &mut deposits,
+        &movable,
+    )?;
     let city_position = terrain
         .position(city_cell)
         .ok_or(WorldError::Missing("city position"))?;
@@ -1504,44 +1525,63 @@ fn finish(
     })
 }
 
-/// FIX6: move `deposits[index]` to the host cell nearest its drawn target that
-/// is dry, on no river channel and `DEPOSIT_SPACING_M` from the other deposits.
-fn separate_deposit(
+/// FIX6 / FIX6b: settles the movable deposits in deposit order (`movable`
+/// holds the index, the drawn target and the placement of each). Each one is
+/// compared only with the deposits that never move and the movable ones already
+/// settled, so of two deposits on one cell the earlier keeps it. No random
+/// draw.
+fn place_clear(
     config: &GenerationConfig,
     terrain: &Terrain,
     initial_level: u32,
     rivers: &[River],
     deposits: &mut [Deposit],
-    index: usize,
-    target: Position,
+    movable: &[(usize, Position, Placement)],
 ) -> Result<(), WorldError> {
     let distance2 = |a: Position, b: Position| {
         u64::from(a.x_m.abs_diff(b.x_m)).pow(2) + u64::from(a.z_m.abs_diff(b.z_m)).pow(2)
     };
-    let host = deposits[index].mineral.host_geology();
     let channels: std::collections::BTreeSet<_> =
         rivers.iter().flat_map(|r| r.path.iter().copied()).collect();
-    let position = terrain
-        .cells()
-        .filter(|&c| terrain.geology_at(c) == Some(host))
-        .filter(|&c| {
-            config.kind.is_salt_lake_basin()
-                || terrain
-                    .elevation_mm(c)
-                    .is_some_and(|h| h > initial_level + 10_000)
-        })
-        .filter(|c| !channels.contains(c))
-        .filter_map(|c| terrain.position(c))
-        .filter(|&p| {
-            deposits.iter().enumerate().all(|(i, other)| {
-                i == index || distance2(p, other.position) >= DEPOSIT_SPACING_M.pow(2)
-            })
-        })
-        .min_by_key(|&p| distance2(p, target))
-        .ok_or(WorldError::Missing(
-            "mineral host apart from other deposits",
-        ))?;
-    deposits[index].position = position;
+    let mut settled: Vec<bool> = (0..deposits.len())
+        .map(|i| movable.iter().all(|m| m.0 != i))
+        .collect();
+    for &(index, target, placement) in movable {
+        let current = deposits[index].position;
+        let radius = deposits[index].surface_radius_m;
+        let hidden = terrain
+            .cell_at(current)
+            .is_some_and(|c| channels.contains(&c))
+            || deposits.iter().zip(&settled).any(|(other, &placed)| {
+                placed
+                    && distance2(current, other.position)
+                        <= u64::from(radius + other.surface_radius_m).pow(2)
+            });
+        if placement == Placement::Apart || hidden {
+            let host = deposits[index].mineral.host_geology();
+            deposits[index].position = terrain
+                .cells()
+                .filter(|&c| terrain.geology_at(c) == Some(host))
+                .filter(|&c| {
+                    config.kind.is_salt_lake_basin()
+                        || terrain
+                            .elevation_mm(c)
+                            .is_some_and(|h| h > initial_level + 10_000)
+                })
+                .filter(|c| !channels.contains(c))
+                .filter_map(|c| terrain.position(c))
+                .filter(|&p| {
+                    deposits.iter().zip(&settled).all(|(other, &placed)| {
+                        !placed || distance2(p, other.position) >= DEPOSIT_SPACING_M.pow(2)
+                    })
+                })
+                .min_by_key(|&p| distance2(p, target))
+                .ok_or(WorldError::Missing(
+                    "mineral host apart from other deposits",
+                ))?;
+        }
+        settled[index] = true;
+    }
     Ok(())
 }
 
