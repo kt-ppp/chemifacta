@@ -7036,9 +7036,9 @@ adv_panel.input.pv_water,水 %s g
 adv_panel.input.pv_washings,洗う回数 %d 回
 adv_panel.input.pv_salt,塩 %s g
 adv_panel.input.pv_vinegar,酢 %s g
-adv_panel.input.pv_solids,TODO(FERM3S) 固形分 %s %%
-adv_panel.input.pv_fineness,TODO(FERM3S) すりおろしの細かさ %s
-adv_panel.input.pv_thickness,TODO(FERM3S) 切り身の厚さ %s mm
+adv_panel.input.pv_solids,固形分 %s %%
+adv_panel.input.pv_fineness,すりおろしの細かさ %s
+adv_panel.input.pv_thickness,切り身の厚さ %s mm
 adv_panel.refusal.pv_acid_out_of_range,酸の量が範囲を外れています。
 adv_panel.refusal.pv_already_dry,もう乾いています。
 adv_panel.refusal.pv_already_that_strong,すでにその濃さです。
@@ -7065,8 +7065,8 @@ adv_panel.refusal.pv_temperature_out_of_range,温度が範囲を外れていま�
 adv_panel.refusal.pv_thickness_out_of_range,厚さが範囲を外れています。
 adv_panel.refusal.pv_washings_out_of_range,洗う回数が範囲を外れています。
 adv_panel.refusal.pv_will_not_set,この濃さでは固まりません。
-adv_panel.refusal.pv_below_plate_standard,TODO(FERM3S) 写真用の規格に届いていません。
-adv_panel.refusal.pv_same_lot,TODO(FERM3S) 同じ煮汁は合わせられません。
+adv_panel.refusal.pv_below_plate_standard,写真用の規格に届いていません。
+adv_panel.refusal.pv_same_lot,同じ煮汁は合わせられません。
 saved_text.adv.glue_stock_preparation,皮と骨の下ごしらえ
 saved_text.adv.bone_leaching,骨の脱灰
 saved_text.adv.glue_boiling,膠の煮出し
@@ -7103,7 +7103,7 @@ works.market_item.starch,デンプン
 works.ferm3.reason.no_hide_pieces,獣皮のくずが届いていません。
 works.ferm3.reason.no_animal_bone,獣の骨が届いていません。
 works.ferm3.reason.no_animal_meat,獣の肉が届いていません。
-works.ferm3.error.off_specification,TODO(FERM3S) 規格に合わないので、売れません。
+works.ferm3.error.off_specification,規格に合わないので、売れません。
 works.ferm3.error.no_animal_glue,膠の在庫がありません。
 works.ferm3.error.no_edible_gelatin,食用ゼラチンの在庫がありません。
 works.ferm3.error.no_starch,デンプンの在庫がありません。
