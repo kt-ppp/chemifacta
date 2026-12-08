@@ -19,6 +19,7 @@ use chemifacta_core::metallurgy::{
     retort::RetortSettings,
     silver::{self, CupelSettings, PattinsonSettings, ReduceSettings, SilverValues},
     thermo::{Species, Thermochemistry},
+    zinc::{ZincRetortSettings, ZincRoastSettings, ZincValues},
 };
 use chemifacta_lab::{
     ExperimentRecord, Lab, LabError, Measurement, Operation, Selection, StepResult, Warning,
@@ -49,6 +50,9 @@ const ATM_BAR: f64 = 1.01325;
 /// MET3S: charcoal taken with a litharge to reduce, as a fraction of the
 /// litharge's mass [provisional: about twice the carbon the reduction needs].
 const REDUCTION_CHARCOAL_FRACTION: f64 = 0.05;
+/// MET4S: reducing charcoal taken per mass of the retort charge (the Engis
+/// practice the zinc smelter uses, docs/process/MET4.md 6.2) [historical, OCR].
+const ZINC_RETORT_CHARCOAL_FRACTION: f64 = 0.538;
 /// Ideal-gas molar volume at 0 ℃ and 1 atm, L/mol (gas volumes shown).
 const MOLAR_VOLUME_L: f64 = 22.414;
 
@@ -155,6 +159,28 @@ enum Step {
     ConvertMatte {
         silica_grams: f64,
     },
+    /// MET4S 「鉱石を焙焼する」: the weighed sample (blende or calamine).
+    RoastZinc {
+        furnace_c: f64,
+        air_percent: f64,
+        hold_hours: f64,
+    },
+    /// MET4S 「レトルトで蒸留する」: the weighed sample with charcoal.
+    DistilZinc {
+        charge_c: f64,
+        condenser_c: f64,
+        hold_hours: f64,
+    },
+    /// MET4S 「亜鉛を分析する」: the weighed sample, as zinc oxide.
+    AssayZinc,
+    /// MET4S 「亜鉛で銀を集める」: the weighed bullion with zinc metal.
+    Parkes {
+        zinc_grams: f64,
+    },
+    /// MET4S 「泡から亜鉛を蒸留する」: the weighed crust.
+    DistilCrust,
+    /// MET4S 「鉛から亜鉛を除く」: the weighed lead.
+    Dezinc,
 }
 
 /// A refusal the screen words (`code`), or an internal problem.
@@ -310,6 +336,12 @@ fn classify(error: LabError, step: Option<&Step>) -> Fail {
     if has(&["air ratio must be between", "hold time outside the bench"]) {
         return code("input");
     }
+    // MET4S: the zinc and Parkes steps' refusals.
+    if let Some(step) = step
+        && let Some(refused) = classify_zinc(&m, step)
+    {
+        return refused;
+    }
     // MET3S: the lead and silver steps' refusals (the ranges in ℃ for the screen).
     if let Some(step) = step
         && let Some(refused) = classify_silver_lead(&m, step)
@@ -317,6 +349,63 @@ fn classify(error: LabError, step: Option<&Step>) -> Fail {
         return refused;
     }
     Fail::Other(m)
+}
+
+fn classify_zinc(m: &str, step: &Step) -> Option<Fail> {
+    let has = |parts: &[&str]| parts.iter().any(|p| m.contains(p));
+    let values = || ZincValues::bundled().ok();
+    let window = |low: f64, high: f64| Some(Fail::Code(celsius_window(low, high)));
+    if !matches!(
+        step,
+        Step::RoastZinc { .. }
+            | Step::DistilZinc { .. }
+            | Step::AssayZinc
+            | Step::Parkes { .. }
+            | Step::DistilCrust
+            | Step::Dezinc
+    ) {
+        return None;
+    }
+    if has(&["the calcination is outside"]) {
+        let r = values()?.calcine;
+        return window(r.min_k, r.max_k);
+    }
+    if has(&["the blende roast is outside"]) {
+        let r = values()?.roast;
+        return window(r.min_k, r.max_k);
+    }
+    if has(&["the retort charge is outside"]) {
+        let r = values()?.retort;
+        return window(r.charge_min_k, r.charge_max_k);
+    }
+    if has(&["the condenser is outside"]) {
+        let r = values()?.retort;
+        return window(r.condenser_min_k, r.condenser_max_k);
+    }
+    if has(&["air ratio", "hold times"]) {
+        return Some(code("input"));
+    }
+    if has(&["needs carbon"]) {
+        return Some(code("no_carbon"));
+    }
+    if matches!(step, Step::Parkes { .. }) && has(&["table"]) {
+        return Some(code("parkes_silver_range"));
+    }
+    if has(&["of zinc in one treatment"]) {
+        return Some(code("parkes_zinc_much"));
+    }
+    if has(&[
+        "does not take",
+        "holds no zinc",
+        "holds zinc",
+        "takes metal only",
+        "needs lead bullion",
+        "zinc added is zinc metal",
+        "zinc blende or calamine",
+    ]) {
+        return Some(code("unsupported"));
+    }
+    None
 }
 
 /// ℃ bounds of a K window for the screen (rounded inward).
@@ -505,6 +594,13 @@ fn tag_of(id: &str) -> &str {
         // MET3S: the silver bench's two bullions on the panel's bench.
         chemifacta_lab::silver::BULLION_POOR => "poorlead",
         chemifacta_lab::silver::BULLION_RICH => "richlead",
+        // MET4S: the zinc bench's stocks on the panel's bench.
+        zn_stock::BLENDE
+        | zn_stock::BLENDE_POOR
+        | zn_stock::CALAMINE
+        | zn_stock::CHARCOAL
+        | zn_stock::SPELTER_STOCK
+        | zn_stock::PARKES_BULLION => "zincstock",
         _ => id
             .strip_prefix("met-")
             .and_then(|rest| rest.rsplit_once('-'))
@@ -1387,11 +1483,198 @@ fn run_step(file: &mut MetallurgyFile, live: &mut Option<Lab>, step: &Step) -> R
             }
             result?;
         }
+        Step::RoastZinc {
+            furnace_c,
+            air_percent,
+            hold_hours,
+        } => {
+            if ![furnace_c, air_percent, hold_hours]
+                .iter()
+                .all(|x| x.is_finite())
+            {
+                return Err(code("input"));
+            }
+            let lab = lab_of(file, live)?;
+            let charge = weighed(file, lab).ok_or_else(|| code("sample_short"))?;
+            let product = new_id(file, "zroasted");
+            execute(
+                file,
+                live,
+                Operation::RoastZincOre {
+                    charge,
+                    product: product.clone(),
+                    settings: ZincRoastSettings {
+                        furnace_k: furnace_c + 273.15,
+                        air_ratio: air_percent / 100.0,
+                        hold_s: hold_hours * 3600.0,
+                    },
+                },
+                Some(step),
+            )?;
+            weigh_products(file, live, &[product], step)?;
+        }
+        Step::DistilZinc {
+            charge_c,
+            condenser_c,
+            hold_hours,
+        } => {
+            if ![charge_c, condenser_c, hold_hours]
+                .iter()
+                .all(|x| x.is_finite())
+            {
+                return Err(code("input"));
+            }
+            let lab = lab_of(file, live)?;
+            let charge = weighed(file, lab).ok_or_else(|| code("sample_short"))?;
+            let wanted = lot_kg(lab, &charge).unwrap_or(0.0) * ZINC_RETORT_CHARCOAL_FRACTION;
+            let from = stock_of(lab, "material.charcoal", zn_stock::CHARCOAL)
+                .ok_or_else(|| code("no_carbon"))?;
+            let available = lot_kg(lab, &from).unwrap_or(0.0);
+            // A refusal leaves the bench as it was (the charcoal stays).
+            let (saved_file, saved_live) = (file.experiment.clone(), live.clone());
+            let result = (|| {
+                let fuel =
+                    take_sample(file, live, &from, wanted.min(available) * 1e3, "fuel", step)?;
+                let ids = ["zspelter", "zpowder", "zresidue"].map(|t| new_id(file, t));
+                execute(
+                    file,
+                    live,
+                    Operation::DistilZinc {
+                        charge,
+                        fuel,
+                        spelter: ids[0].clone(),
+                        blue_powder: ids[1].clone(),
+                        residue: ids[2].clone(),
+                        settings: ZincRetortSettings {
+                            charge_k: charge_c + 273.15,
+                            condenser_k: condenser_c + 273.15,
+                            hold_s: hold_hours * 3600.0,
+                        },
+                    },
+                    Some(step),
+                )?;
+                weigh_products(file, live, &ids, step)
+            })();
+            if result.is_err() {
+                file.experiment = saved_file;
+                *live = saved_live;
+            }
+            result?;
+        }
+        Step::AssayZinc => {
+            let lab = lab_of(file, live)?;
+            let sample = weighed(file, lab).ok_or_else(|| code("sample_short"))?;
+            let sample_weighing = weighing_of(file, &sample);
+            let assayed = execute(
+                file,
+                live,
+                Operation::AssayZinc {
+                    sample,
+                    instrument: met::BALANCE.into(),
+                },
+                Some(step),
+            )?;
+            // The zinc fraction from the two weighings, recorded as a reading.
+            if let (Some(zno), Some(sample)) = (assayed.measurements.first(), sample_weighing) {
+                execute(
+                    file,
+                    live,
+                    Operation::CalculateZincFraction {
+                        balance: met::BALANCE.into(),
+                        zno_kg: zno.value,
+                        sample_kg: sample.value,
+                    },
+                    Some(step),
+                )?;
+            }
+        }
+        Step::Parkes { zinc_grams } => {
+            if !positive(*zinc_grams) {
+                return Err(code("input"));
+            }
+            let lab = lab_of(file, live)?;
+            let bullion = weighed(file, lab).ok_or_else(|| code("sample_short"))?;
+            let from = stock_of(lab, "material.spelter", zn_stock::SPELTER_STOCK)
+                .ok_or_else(|| code("sample_short"))?;
+            let (saved_file, saved_live) = (file.experiment.clone(), live.clone());
+            let result = (|| {
+                let zinc = take_sample(file, live, &from, *zinc_grams, "zcharge", step)?;
+                let ids = ["zcrust", "zlead"].map(|t| new_id(file, t));
+                execute(
+                    file,
+                    live,
+                    Operation::ParkesDesilver {
+                        bullion,
+                        zinc,
+                        crust: ids[0].clone(),
+                        lead: ids[1].clone(),
+                    },
+                    Some(step),
+                )?;
+                weigh_products(file, live, &ids, step)
+            })();
+            if result.is_err() {
+                file.experiment = saved_file;
+                *live = saved_live;
+            }
+            result?;
+        }
+        Step::DistilCrust => {
+            let lab = lab_of(file, live)?;
+            let crust = weighed(file, lab).ok_or_else(|| code("sample_short"))?;
+            let ids = ["zrecovered", "zrecpowder", "zbullion", "zdross"].map(|t| new_id(file, t));
+            execute(
+                file,
+                live,
+                Operation::DistilZincCrust {
+                    crust,
+                    zinc: ids[0].clone(),
+                    blue_powder: ids[1].clone(),
+                    bullion: ids[2].clone(),
+                    dross: ids[3].clone(),
+                },
+                Some(step),
+            )?;
+            weigh_products(file, live, &ids, step)?;
+        }
+        Step::Dezinc => {
+            let lab = lab_of(file, live)?;
+            let lead = weighed(file, lab).ok_or_else(|| code("sample_short"))?;
+            let ids = ["zrefined", "zskim"].map(|t| new_id(file, t));
+            execute(
+                file,
+                live,
+                Operation::DezincLead {
+                    lead,
+                    refined: ids[0].clone(),
+                    skimmings: ids[1].clone(),
+                },
+                Some(step),
+            )?;
+            weigh_products(file, live, &ids, step)?;
+        }
     }
     Ok(())
 }
 
+/// MET4S: a lot of `material` on the bench to take from, the zinc bench's own
+/// stock first.
+fn stock_of(lab: &Lab, material: &str, preferred: &str) -> Option<String> {
+    let mut ids: Vec<&String> = lab
+        .state()
+        .lots
+        .iter()
+        .filter(|(_, l)| l.material == material)
+        .map(|(id, _)| id)
+        .collect();
+    ids.sort_by_key(|id| (id.as_str() != preferred, id.as_str().to_owned()));
+    ids.into_iter()
+        .find(|id| lot_kg(lab, id).is_some_and(|kg| kg > 0.0))
+        .cloned()
+}
+
 use chemifacta_lab::copper as cu_stock;
+use chemifacta_lab::zinc as zn_stock;
 
 /// The newest lot of `tag` still on the bench (a product of the run before).
 fn newest_lot(
@@ -1586,6 +1869,11 @@ fn last_run(file: &MetallurgyFile) -> Value {
                 | Operation::FireCopperRoast { .. }
                 | Operation::FireCopperMatteFurnace { .. }
                 | Operation::BlowCopperConverter { .. }
+                | Operation::RoastZincOre { .. }
+                | Operation::DistilZinc { .. }
+                | Operation::ParkesDesilver { .. }
+                | Operation::DistilZincCrust { .. }
+                | Operation::DezincLead { .. }
         )
     }) else {
         return Value::Null;
@@ -1794,8 +2082,55 @@ fn last_run(file: &MetallurgyFile) -> Value {
             Some(MetallurgyEvaluation::CopperConverter { .. }),
         ) => json!({"kind": "copper_converter",
             "products": role_products(&[("blister", blister), ("cslag", slag)], &weighed)}),
+        // MET4S: the zinc and Parkes runs, by role and balance reading only.
+        (Operation::RoastZincOre { product, .. }, _) => json!({"kind": "zinc",
+            "products": role_products(&[("zroasted", product)], &weighed)}),
+        (
+            Operation::DistilZinc {
+                spelter,
+                blue_powder,
+                residue,
+                ..
+            },
+            _,
+        ) => json!({"kind": "zinc", "products": role_products(&[
+            ("zspelter", spelter), ("zpowder", blue_powder), ("zresidue", residue)], &weighed)}),
+        (Operation::ParkesDesilver { crust, lead, .. }, _) => json!({"kind": "zinc",
+            "products": role_products(&[("zcrust", crust), ("zlead", lead)], &weighed)}),
+        (
+            Operation::DistilZincCrust {
+                zinc,
+                blue_powder,
+                bullion,
+                dross,
+                ..
+            },
+            _,
+        ) => json!({"kind": "zinc", "products": role_products(&[
+            ("zrecovered", zinc), ("zrecpowder", blue_powder),
+            ("zbullion", bullion), ("zdross", dross)], &weighed)}),
+        (
+            Operation::DezincLead {
+                refined, skimmings, ..
+            },
+            _,
+        ) => json!({"kind": "zinc",
+            "products": role_products(&[("zrefined", refined), ("zskim", skimmings)], &weighed)}),
         _ => Value::Null,
     }
+}
+
+/// MET4S: the newest zinc assay as the player's readings.
+fn zinc_assay_view(file: &MetallurgyFile) -> Value {
+    steps(file)
+        .iter()
+        .rev()
+        .find_map(|s| match &s.operation {
+            Operation::CalculateZincFraction { .. } => s.result.measurements.first(),
+            _ => None,
+        })
+        .map(|m| json!({"fraction_percent": m.value * 100.0}))
+        .unwrap_or(Value::Null)
 }
 
 /// The products of a lead or silver run that were weighed (those that exist).
@@ -1850,7 +2185,7 @@ fn assay_view(file: &MetallurgyFile) -> Value {
 fn public_state(file: &MetallurgyFile, lab: Option<&Lab>) -> Value {
     let Some(lab) = lab else {
         return json!({"ok": true, "bench": null, "last_run": null, "assay": null,
-            "lead_assay": null,
+            "lead_assay": null, "zinc_assay": null,
             "sets_left": met::ASSAY_SETS, "claim": file.claim});
     };
     let state = lab.state();
@@ -1872,6 +2207,7 @@ fn public_state(file: &MetallurgyFile, lab: Option<&Lab>) -> Value {
         "last_run": last_run(file),
         "assay": assay_view(file),
         "lead_assay": lead_assay_view(file),
+        "zinc_assay": zinc_assay_view(file),
         "sets_left": met::ASSAY_SETS.saturating_sub(used_sets(file).len()),
         "claim": file.claim,
         "ammonia_left_ml": ammonia_left(file) * 1e6,

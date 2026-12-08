@@ -1255,6 +1255,12 @@
   },
   {
     "file": "game/scripts/saved_text.gd",
+    "text": "亜鉛の分析",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
     "text": "予測する鉛の割合 {value}%",
     "category": "saved_gd",
     "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
@@ -1262,6 +1268,12 @@
   {
     "file": "game/scripts/saved_text.gd",
     "text": "予測する銀の割合 {value}%",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "予測する亜鉛の割合 {value}%",
     "category": "saved_gd",
     "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
   },
@@ -3226,5 +3238,293 @@
     "text": "実験台の間の移し替え",
     "category": "saved_gd",
     "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/tests/met4s_smoke_test.gd",
+    "text": "亜鉛",
+    "category": "test_expectation",
+    "reason": "MET4S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met4s_smoke_test.gd",
+    "text": "亜鉛の鉱石を焼いて酸化物にし、炭と一緒にレトルトで熱して",
+    "category": "test_expectation",
+    "reason": "MET4S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met4s_smoke_test.gd",
+    "text": "鉱石を焙焼する",
+    "category": "test_expectation",
+    "reason": "MET4S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met4s_smoke_test.gd",
+    "text": "レトルトで蒸留する",
+    "category": "test_expectation",
+    "reason": "MET4S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met4s_smoke_test.gd",
+    "text": "亜鉛を分析する",
+    "category": "test_expectation",
+    "reason": "MET4S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met4s_smoke_test.gd",
+    "text": "亜鉛で銀を集める",
+    "category": "test_expectation",
+    "reason": "MET4S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met4s_smoke_test.gd",
+    "text": "泡から亜鉛を蒸留する",
+    "category": "test_expectation",
+    "reason": "MET4S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met4s_smoke_test.gd",
+    "text": "鉛から亜鉛を除く",
+    "category": "test_expectation",
+    "reason": "MET4S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met4s_smoke_test.gd",
+    "text": "閃亜鉛鉱",
+    "category": "test_expectation",
+    "reason": "MET4S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met4s_smoke_test.gd",
+    "text": "品位の低い閃亜鉛鉱",
+    "category": "test_expectation",
+    "reason": "MET4S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met4s_smoke_test.gd",
+    "text": "菱亜鉛鉱",
+    "category": "test_expectation",
+    "reason": "MET4S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met4s_smoke_test.gd",
+    "text": "亜鉛の地金",
+    "category": "test_expectation",
+    "reason": "MET4S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met4s_smoke_test.gd",
+    "text": "銀を含む粗鉛",
+    "category": "test_expectation",
+    "reason": "MET4S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met4s_smoke_test.gd",
+    "text": "焙焼した鉱石",
+    "category": "test_expectation",
+    "reason": "MET4S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met4s_smoke_test.gd",
+    "text": "亜鉛の青い粉",
+    "category": "test_expectation",
+    "reason": "MET4S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met4s_smoke_test.gd",
+    "text": "レトルトの残り",
+    "category": "test_expectation",
+    "reason": "MET4S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met4s_smoke_test.gd",
+    "text": "亜鉛の地金（",
+    "category": "test_expectation",
+    "reason": "MET4S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met4s_smoke_test.gd",
+    "text": "亜鉛の割合 ",
+    "category": "test_expectation",
+    "reason": "MET4S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met4s_smoke_test.gd",
+    "text": "銀を含む亜鉛の泡",
+    "category": "test_expectation",
+    "reason": "MET4S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met4s_smoke_test.gd",
+    "text": "銀を除いた鉛",
+    "category": "test_expectation",
+    "reason": "MET4S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met4s_smoke_test.gd",
+    "text": "取り戻した亜鉛",
+    "category": "test_expectation",
+    "reason": "MET4S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met4s_smoke_test.gd",
+    "text": "泡から残った銀と鉛",
+    "category": "test_expectation",
+    "reason": "MET4S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met4s_smoke_test.gd",
+    "text": "精製した鉛",
+    "category": "test_expectation",
+    "reason": "MET4S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met4s_smoke_test.gd",
+    "text": "すくい取ったかす",
+    "category": "test_expectation",
+    "reason": "MET4S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met4s_smoke_test.gd",
+    "text": "亜鉛の製錬所",
+    "category": "test_expectation",
+    "reason": "MET4S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met4s_smoke_test.gd",
+    "text": "♣ 亜鉛の製錬所",
+    "category": "test_expectation",
+    "reason": "MET4S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met4s_smoke_test.gd",
+    "text": "倉庫にコークスがないため、止まっています。",
+    "category": "test_expectation",
+    "reason": "MET4S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met4s_smoke_test.gd",
+    "text": "亜鉛の在庫がありません。",
+    "category": "test_expectation",
+    "reason": "MET4S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met4s_smoke_test.gd",
+    "text": "閃亜鉛鉱を焙焼し",
+    "category": "test_expectation",
+    "reason": "MET4S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met4s_smoke_test.gd",
+    "text": "亜鉛で集める（Parkes 法）",
+    "category": "test_expectation",
+    "reason": "MET4S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met4s_smoke_test.gd",
+    "text": "銀の集め方",
+    "category": "test_expectation",
+    "reason": "MET4S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met4s_smoke_test.gd",
+    "text": "亜鉛（自分の倉庫）",
+    "category": "test_expectation",
+    "reason": "MET4S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met4s_smoke_test.gd",
+    "text": "亜鉛（商人から）",
+    "category": "test_expectation",
+    "reason": "MET4S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met4s_smoke_test.gd",
+    "text": "銀を含む泡 ",
+    "category": "test_expectation",
+    "reason": "MET4S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met4s_smoke_test.gd",
+    "text": "取り戻した亜鉛 ",
+    "category": "test_expectation",
+    "reason": "MET4S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met4s_smoke_test.gd",
+    "text": "コークス ",
+    "category": "test_expectation",
+    "reason": "MET4S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met4s_smoke_test.gd",
+    "text": "亜鉛は、同じ地域の製錬所の在庫を先に使い、足りない分を商人から買います。",
+    "category": "test_expectation",
+    "reason": "MET4S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met4s_smoke_test.gd",
+    "text": "鉱石 ",
+    "category": "test_expectation",
+    "reason": "MET4S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met4s_smoke_test.gd",
+    "text": "亜鉛 ",
+    "category": "test_expectation",
+    "reason": "MET4S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met4s_smoke_test.gd",
+    "text": "青い粉 ",
+    "category": "test_expectation",
+    "reason": "MET4S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met4s_smoke_test.gd",
+    "text": "レトルトの残り ",
+    "category": "test_expectation",
+    "reason": "MET4S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met4s_smoke_test.gd",
+    "text": "焙焼の石炭 ",
+    "category": "test_expectation",
+    "reason": "MET4S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met4s_smoke_test.gd",
+    "text": "還元の石炭 ",
+    "category": "test_expectation",
+    "reason": "MET4S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met4s_smoke_test.gd",
+    "text": "加熱の石炭 ",
+    "category": "test_expectation",
+    "reason": "MET4S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met4s_smoke_test.gd",
+    "text": "二酸化硫黄 ",
+    "category": "test_expectation",
+    "reason": "MET4S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met4s_smoke_test.gd",
+    "text": "一酸化炭素 ",
+    "category": "test_expectation",
+    "reason": "MET4S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met4s_smoke_test.gd",
+    "text": "亜鉛の煙 ",
+    "category": "test_expectation",
+    "reason": "MET4S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met4s_smoke_test.gd",
+    "text": "亜鉛の取れ高 ",
+    "category": "test_expectation",
+    "reason": "MET4S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
   }
 ]

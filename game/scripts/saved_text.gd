@@ -114,6 +114,12 @@ const WORK_ACTIONS := {
 	"cupel": "metallurgy_panel.record.cupel",
 	"reduce_litharge": "metallurgy_panel.record.reduce",
 	"pattinson": "metallurgy_panel.record.pattinson",
+	"roast_zinc": "metallurgy_panel.zn.roast.button",
+	"distil_zinc": "metallurgy_panel.zn.retort.button",
+	"assay_zinc": "metallurgy_panel.zn.assay.button",
+	"parkes": "metallurgy_panel.zn.parkes.button",
+	"distil_crust": "metallurgy_panel.zn.crust.button",
+	"dezinc": "metallurgy_panel.zn.dezinc.button",
 	# CER1c 「窯業の実験」 ("sample" and "weigh" are the metallurgy panel's words).
 	"batch": "ceramics_panel.glass.weigh_batch",
 	"melt": "ceramics_panel.glass.melt",
@@ -457,12 +463,15 @@ const METALLURGY_ASSAY := "重量分析（鉄）"
 ## MET3S.1: the evidence rationales of the lead assay and the silver fire assay.
 const METALLURGY_LEAD_ASSAY := "重量分析（鉛）"
 const METALLURGY_SILVER_ASSAY := "灰吹き試金（銀）"
+## MET4S: the evidence rationale of the zinc assay.
+const METALLURGY_ZINC_ASSAY := "亜鉛の分析"
 ## MET1c-2: the 「研究ノート」 column of 「冶金の実験」: the prediction's
 ## statement ({value}: the predicted iron fraction, %, one decimal) and the
 ## evidence rationales (the assay's is METALLURGY_ASSAY).
 const METALLURGY_PREDICTION := "予測する鉄の割合 {value}%"
 const METALLURGY_PREDICTION_LEAD := "予測する鉛の割合 {value}%"
 const METALLURGY_PREDICTION_SILVER := "予測する銀の割合 {value}%"
+const METALLURGY_PREDICTION_ZINC := "予測する亜鉛の割合 {value}%"
 const METALLURGY_RATIONALE_CRUCIBLE := "るつぼ炉の試験"
 const METALLURGY_RATIONALE_RETORT := "乾留の試験"
 ## CER1c: the methods of ceramics records (crates/chemifacta-research/src/saved.rs).
@@ -1016,6 +1025,7 @@ const QUALITY_FINDINGS := {
 	METALLURGY_ASSAY: "saved_text.metallurgy.assay",
 	METALLURGY_LEAD_ASSAY: "saved_text.metallurgy.assay_lead",
 	METALLURGY_SILVER_ASSAY: "saved_text.metallurgy.assay_silver",
+	METALLURGY_ZINC_ASSAY: "saved_text.metallurgy.assay_zinc",
 	METALLURGY_RATIONALE_CRUCIBLE: "saved_text.metallurgy.rationale_crucible",
 	METALLURGY_RATIONALE_RETORT: "saved_text.metallurgy.rationale_retort",
 }
@@ -1043,6 +1053,7 @@ const TEMPLATES := [
 	[METALLURGY_PREDICTION, "saved_text.metallurgy.prediction", {}],
 	[METALLURGY_PREDICTION_LEAD, "saved_text.metallurgy.prediction_lead", {}],
 	[METALLURGY_PREDICTION_SILVER, "saved_text.metallurgy.prediction_silver", {}],
+	[METALLURGY_PREDICTION_ZINC, "saved_text.metallurgy.prediction_zinc", {}],
 	[GLASS_MELT, "saved_text.ceramics.glass_melt", {"temperature": "integer", "minutes": "integer"}],
 	[GLASS_FORM, "saved_text.ceramics.glass_form", {"temperature": "integer"}],
 	[GLASS_ANNEAL, "saved_text.ceramics.glass_anneal", {"temperature": "integer", "minutes": "integer"}],
@@ -1142,7 +1153,7 @@ static func challenge_procedure_title(attempt: int) -> String:
 ## MET1c-2: the stored statement of an iron-fraction prediction (%); MET3S.1:
 ## of a lead or a silver fraction (`what` "lead", "silver"; else iron).
 static func metallurgy_prediction(percent: float, what: String = "iron") -> String:
-	var template := METALLURGY_PREDICTION_LEAD if what == "lead" else (METALLURGY_PREDICTION_SILVER if what == "silver" else METALLURGY_PREDICTION)
+	var template: String = {"lead": METALLURGY_PREDICTION_LEAD, "silver": METALLURGY_PREDICTION_SILVER, "zinc": METALLURGY_PREDICTION_ZINC}.get(what, METALLURGY_PREDICTION)
 	return template.format({"value": "%.1f" % percent})
 
 

@@ -1133,6 +1133,14 @@ static func operation_text(operation: Variant) -> String:
 		"Cupel": return str(TranslationServer.translate("metallurgy_panel.cupel.button"))
 		"ReduceLitharge": return str(TranslationServer.translate("metallurgy_panel.reduce.button"))
 		"PattinsonStep": return str(TranslationServer.translate("metallurgy_panel.pattinson.button"))
+		# MET4S: the zinc tab.
+		"RoastZincOre": return str(TranslationServer.translate("metallurgy_panel.zn.roast.button"))
+		"DistilZinc": return str(TranslationServer.translate("metallurgy_panel.zn.retort.button"))
+		"AssayZinc": return str(TranslationServer.translate("metallurgy_panel.zn.assay.button"))
+		"CalculateZincFraction": return str(TranslationServer.translate("metallurgy_panel.zn.assay.calculate"))
+		"ParkesDesilver": return str(TranslationServer.translate("metallurgy_panel.zn.parkes.button"))
+		"DistilZincCrust": return str(TranslationServer.translate("metallurgy_panel.zn.crust.button"))
+		"DezincLead": return str(TranslationServer.translate("metallurgy_panel.zn.dezinc.button"))
 		# CER1c 「窯業の実験」: the panel's buttons.
 		"AddToBatch": return str(TranslationServer.translate("ceramics_panel.glass.weigh_batch"))
 		"MeltBatch": return str(TranslationServer.translate("ceramics_panel.glass.melt"))
@@ -1782,6 +1790,26 @@ static func metallurgy_vessel(id: String) -> String:
 		"met-lcrystal": return str(TranslationServer.translate("metallurgy_panel.name.lcrystal"))
 		"met-lenriched": return str(TranslationServer.translate("metallurgy_panel.name.lenriched"))
 		"met-lskim": return str(TranslationServer.translate("metallurgy_panel.name.lskim"))
+		# MET4S: the zinc lots and stocks.
+		"met-zroasted": return str(TranslationServer.translate("metallurgy_panel.zn.name.roasted"))
+		"met-zspelter": return str(TranslationServer.translate("metallurgy_panel.zn.name.spelter"))
+		"met-zpowder": return str(TranslationServer.translate("metallurgy_panel.zn.name.blue_powder"))
+		"met-zresidue": return str(TranslationServer.translate("metallurgy_panel.zn.name.retort_residue"))
+		"met-zcharge": return str(TranslationServer.translate("metallurgy_panel.zn.name.charge"))
+		"met-zcrust": return str(TranslationServer.translate("metallurgy_panel.zn.name.crust"))
+		"met-zlead": return str(TranslationServer.translate("metallurgy_panel.zn.name.desilvered"))
+		"met-zrecovered": return str(TranslationServer.translate("metallurgy_panel.zn.name.recovered"))
+		"met-zrecpowder": return str(TranslationServer.translate("metallurgy_panel.zn.name.recovered_powder"))
+		"met-zbullion": return str(TranslationServer.translate("metallurgy_panel.zn.name.retort_bullion"))
+		"met-zdross": return str(TranslationServer.translate("metallurgy_panel.zn.name.dross"))
+		"met-zrefined": return str(TranslationServer.translate("metallurgy_panel.zn.name.refined"))
+		"met-zskim": return str(TranslationServer.translate("metallurgy_panel.zn.name.skimmings"))
+		"zinc-blende": return str(TranslationServer.translate("metallurgy_panel.zn.name.blende"))
+		"zinc-blende-poor": return str(TranslationServer.translate("metallurgy_panel.zn.name.blende_poor"))
+		"zinc-calamine": return str(TranslationServer.translate("metallurgy_panel.zn.name.calamine"))
+		"zinc-charcoal": return str(TranslationServer.translate("metallurgy_panel.name.charcoal"))
+		"zinc-spelter-stock": return str(TranslationServer.translate("metallurgy_panel.zn.name.spelter"))
+		"zinc-parkes-bullion": return str(TranslationServer.translate("metallurgy_panel.zn.name.parkes_bullion"))
 	return ""
 
 
@@ -1790,6 +1818,7 @@ static func metallurgy_vessel(id: String) -> String:
 static func lead_reading_name(operation: Variant, vessel: String) -> String:
 	if not operation is Dictionary: return ""
 	if operation.has("AssayLead"): return str(TranslationServer.translate("metallurgy_panel.reading.pbso4"))
+	if operation.has("AssayZinc"): return str(TranslationServer.translate("metallurgy_panel.zn.reading.zno"))
 	if operation.has("WeighLot"):
 		var base := vessel.rsplit("-", true, 1)[0] if vessel.begins_with("met-") else vessel
 		if base == "met-lbullion": return str(TranslationServer.translate("metallurgy_panel.reading.bullion"))
@@ -2394,6 +2423,7 @@ static func instrument_name(id: String) -> String:
 		"met-iron-analysis": str(TranslationServer.translate("metallurgy_panel.instrument.iron")),
 		"met-lead-analysis": str(TranslationServer.translate("metallurgy_panel.instrument.lead")),
 		"met-silver-analysis": str(TranslationServer.translate("metallurgy_panel.instrument.silver")),
+		"met-zinc-analysis": str(TranslationServer.translate("metallurgy_panel.zn.instrument")),
 		# CER1c: the ceramics benches' balances.
 		"cer-balance": str(TranslationServer.translate("research_notebook.instrument_name.balance")), "lime-balance": str(TranslationServer.translate("research_notebook.instrument_name.balance")),
 		# ACID2c: the acids and fertilizer bench's instruments.
@@ -2519,7 +2549,7 @@ static func notice_text(notices: Array) -> String:
 	var texts: Array[String] = []
 	for notice: Variant in notices:
 		var key := str(notice.keys()[0]) if notice is Dictionary and not notice.is_empty() else str(notice)
-		texts.append(str({"HydrofluoricAcidHazard": str(TranslationServer.translate("potm_panel.warning.hydrofluoric")), "QuantitativeAcidTrapStrippingRecovery": str(TranslationServer.translate("research_notebook.notice_text.quantitative_acid_trap_stripping_recovery")), "ApproximateModel": str(TranslationServer.translate("research_notebook.notice_text.approximate_model")), "NoKinetics": str(TranslationServer.translate("research_notebook.notice_text.no_kinetics")), "ReactionHeatUnevaluated": str(TranslationServer.translate("research_notebook.notice_text.reaction_heat_unevaluated")), "UncalibratedInstrument": str(TranslationServer.translate("research_notebook.notice_text.uncalibrated_instrument")), "PhUnavailable": str(TranslationServer.translate("research_notebook.notice_text.ph_unavailable")), "EquilibriumUnavailable": str(TranslationServer.translate("research_notebook.notice_text.equilibrium_unavailable")), "IdealFilter": str(TranslationServer.translate("research_notebook.notice_text.ideal_filter")), "ColorModelUnavailable": str(TranslationServer.translate("research_notebook.notice_text.color_model_unavailable")), "IndicatorProbeApproximation": str(TranslationServer.translate("research_notebook.notice_text.indicator_probe_approximation")), "GasReactionsNotModeled": str(TranslationServer.translate("research_notebook.notice_text.gas_reactions_not_modeled")), "DryResidueUnidentified": str(TranslationServer.translate("research_notebook.notice_text.dry_residue_unidentified")), "EvaporationApproximation": str(TranslationServer.translate("research_notebook.notice_text.evaporation_approximation")), "RetainedMotherLiquorApproximation": str(TranslationServer.translate("research_notebook.notice_text.retained_mother_liquor_approximation")), "WashDisplacementApproximation": str(TranslationServer.translate("research_notebook.notice_text.wash_displacement_approximation")), "FlameProbeApproximation": str(TranslationServer.translate("research_notebook.notice_text.flame_probe_approximation")), "ConcentratedSolutionExtrapolation": str(TranslationServer.translate("research_notebook.notice_text.concentrated_solution_extrapolation"))}.get(key, str(TranslationServer.translate("research_notebook.notice_text.text")))))
+		texts.append(str({"HydrofluoricAcidHazard": str(TranslationServer.translate("potm_panel.warning.hydrofluoric")), "ZincVapourHazard": str(TranslationServer.translate("metallurgy_panel.zn.hazard.zinc_vapour")), "CarbonMonoxideHazard": str(TranslationServer.translate("metallurgy_panel.zn.hazard.carbon_monoxide")), "LeadFumeHazard": str(TranslationServer.translate("metallurgy_panel.zn.hazard.lead_fume")), "SulfurDioxideHazard": str(TranslationServer.translate("metallurgy_panel.zn.hazard.sulfur_dioxide")), "QuantitativeAcidTrapStrippingRecovery": str(TranslationServer.translate("research_notebook.notice_text.quantitative_acid_trap_stripping_recovery")), "ApproximateModel": str(TranslationServer.translate("research_notebook.notice_text.approximate_model")), "NoKinetics": str(TranslationServer.translate("research_notebook.notice_text.no_kinetics")), "ReactionHeatUnevaluated": str(TranslationServer.translate("research_notebook.notice_text.reaction_heat_unevaluated")), "UncalibratedInstrument": str(TranslationServer.translate("research_notebook.notice_text.uncalibrated_instrument")), "PhUnavailable": str(TranslationServer.translate("research_notebook.notice_text.ph_unavailable")), "EquilibriumUnavailable": str(TranslationServer.translate("research_notebook.notice_text.equilibrium_unavailable")), "IdealFilter": str(TranslationServer.translate("research_notebook.notice_text.ideal_filter")), "ColorModelUnavailable": str(TranslationServer.translate("research_notebook.notice_text.color_model_unavailable")), "IndicatorProbeApproximation": str(TranslationServer.translate("research_notebook.notice_text.indicator_probe_approximation")), "GasReactionsNotModeled": str(TranslationServer.translate("research_notebook.notice_text.gas_reactions_not_modeled")), "DryResidueUnidentified": str(TranslationServer.translate("research_notebook.notice_text.dry_residue_unidentified")), "EvaporationApproximation": str(TranslationServer.translate("research_notebook.notice_text.evaporation_approximation")), "RetainedMotherLiquorApproximation": str(TranslationServer.translate("research_notebook.notice_text.retained_mother_liquor_approximation")), "WashDisplacementApproximation": str(TranslationServer.translate("research_notebook.notice_text.wash_displacement_approximation")), "FlameProbeApproximation": str(TranslationServer.translate("research_notebook.notice_text.flame_probe_approximation")), "ConcentratedSolutionExtrapolation": str(TranslationServer.translate("research_notebook.notice_text.concentrated_solution_extrapolation"))}.get(key, str(TranslationServer.translate("research_notebook.notice_text.text")))))
 	return "\n".join(texts)
 
 

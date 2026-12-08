@@ -178,6 +178,13 @@ pub fn standard_bench() -> Result<Bench, LabError> {
     Ok(bench)
 }
 
+/// MET4S: the six zinc stocks on another bench (the metallurgy panel's), under
+/// the same container IDs.
+pub fn add_zinc_stock(bench: &mut Bench) -> Result<(), LabError> {
+    bench.lots.extend(standard_bench()?.lots);
+    Ok(())
+}
+
 /// A fresh standard zinc bench.
 pub fn zinc_lab(seed: u64) -> Result<Lab, LabError> {
     Lab::new_metallurgy(standard_bench()?, seed)

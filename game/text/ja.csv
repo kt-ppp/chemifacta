@@ -2551,7 +2551,7 @@ works.error.not_land,この地点には建てられません（陸ではあり�
 works.error.temperature,この温度では計算できません。%d〜%d ℃ で選んでください。
 works.button.remove,撤去する
 works.confirm.remove,%sを撤去します。建設費は戻りません。よろしいですか？
-works.legend,△ 伐採所　□ 炭焼き窯　◆ コークス炉　▲ 高炉　◎ ガラス工房　▽ 石灰窯　○ 石けん工場　◁ 過リン酸石灰工場　▷ 硫安工場　☆ 動力所　❖ 食塩電解工場　◩ アンモニア合成工場　■ 硝酸工場　▤ 頁岩の乾留工場　▦ 製油所　▼ タール蒸留所　✚ アリザリン工場　◇ 木材乾留所　◉ ホルマリン工場　▨ タール酸の抽出所　⊗ 合成フェノール工場　▥ フェノール樹脂工場　⊘ カゼイン樹脂工場　◐ ゴム工場　★ 火薬庫　◧ 前処理所　◨ 蒸留所　◪ 酢の工場　◑ パルプ工場　◒ 二硫化炭素工場　◓ ビスコース工場　▩ 銅アンモニア工場　◔ 鉛の反射炉　◕ 鉛の溶鉱炉　▢ 湿式銅工場　◫ 火の精錬所　⊠ 電解精錬所　◊ 銅の製錬所（乾式）　▧ 銀の精錬所　◢ 製薬所　◣ 溶剤所　◤ 精糖所　∥ 蓄電池工場　▱ 感光紙工場　⬚ ケイ素の電気炉　⊖ 塩化ケイ素の工場　▶ ウランの工場　◀ モナズ石の工場　◌ ラジウムの分離室　☗ アルミニウムの電解所　◥ アルミナの工場　⊥ 陽極工場　✽ フッ化物工場　♨ 膠とゼラチンの工場　⌂ 保存食の工場
+works.legend,△ 伐採所　□ 炭焼き窯　◆ コークス炉　▲ 高炉　◎ ガラス工房　▽ 石灰窯　○ 石けん工場　◁ 過リン酸石灰工場　▷ 硫安工場　☆ 動力所　❖ 食塩電解工場　◩ アンモニア合成工場　■ 硝酸工場　▤ 頁岩の乾留工場　▦ 製油所　▼ タール蒸留所　✚ アリザリン工場　◇ 木材乾留所　◉ ホルマリン工場　▨ タール酸の抽出所　⊗ 合成フェノール工場　▥ フェノール樹脂工場　⊘ カゼイン樹脂工場　◐ ゴム工場　★ 火薬庫　◧ 前処理所　◨ 蒸留所　◪ 酢の工場　◑ パルプ工場　◒ 二硫化炭素工場　◓ ビスコース工場　▩ 銅アンモニア工場　◔ 鉛の反射炉　◕ 鉛の溶鉱炉　▢ 湿式銅工場　◫ 火の精錬所　⊠ 電解精錬所　◊ 銅の製錬所（乾式）　▧ 銀の精錬所　◢ 製薬所　◣ 溶剤所　◤ 精糖所　∥ 蓄電池工場　▱ 感光紙工場　⬚ ケイ素の電気炉　⊖ 塩化ケイ素の工場　▶ ウランの工場　◀ モナズ石の工場　◌ ラジウムの分離室　☗ アルミニウムの電解所　◥ アルミナの工場　⊥ 陽極工場　✽ フッ化物工場　♨ 膠とゼラチンの工場　⌂ 保存食の工場　♣ 亜鉛の製錬所
 works.note.simplified,窯と炉の収率は、研究室とパイロットの試験の値をそのまま使っています。運賃は数えていますが、運ぶ日数は数えていません。
 works.name.blast_furnace,高炉
 works.furnace.rate,1 日に装入する鉱石の量 %s t
@@ -7130,3 +7130,71 @@ regional_inventory.animal.order_bone,骨 %s kg/日
 regional_inventory.animal.order_meat,肉 %s kg/日
 regional_inventory.animal_glue_market.note_grade,ゼリー強さが高いほど高く売れます。
 regional_inventory.preserved_food_market.note_meat,肉の割合が高いほど高く売れます。
+metallurgy_panel.zn.tab,亜鉛
+metallurgy_panel.zn.tab_other,鉄・鉛・銅
+metallurgy_panel.zn.description,亜鉛の鉱石を焼いて酸化物にし、炭と一緒にレトルトで熱して、出てくる亜鉛の蒸気を冷やして集めます。融けた鉛に亜鉛を入れると、銀が亜鉛に移って浮かびます。
+metallurgy_panel.zn.temperature,温度 %d ℃
+metallurgy_panel.zn.hold,時間 %s 時間
+metallurgy_panel.zn.zinc,亜鉛 %s g
+metallurgy_panel.zn.condenser,凝縮器の温度 %d ℃
+metallurgy_panel.zn.roast.button,鉱石を焙焼する
+metallurgy_panel.zn.retort.button,レトルトで蒸留する
+metallurgy_panel.zn.assay.button,亜鉛を分析する
+metallurgy_panel.zn.assay.calculate,亜鉛の割合を計算する
+metallurgy_panel.zn.assay.result,亜鉛の割合 %s %%
+metallurgy_panel.zn.parkes.button,亜鉛で銀を集める
+metallurgy_panel.zn.crust.button,泡から亜鉛を蒸留する
+metallurgy_panel.zn.dezinc.button,鉛から亜鉛を除く
+metallurgy_panel.zn.name.blende,閃亜鉛鉱
+metallurgy_panel.zn.name.blende_poor,品位の低い閃亜鉛鉱
+metallurgy_panel.zn.name.calamine,菱亜鉛鉱
+metallurgy_panel.zn.name.parkes_bullion,銀を含む粗鉛
+metallurgy_panel.zn.name.roasted,焙焼した鉱石
+metallurgy_panel.zn.name.spelter,亜鉛の地金
+metallurgy_panel.zn.name.blue_powder,亜鉛の青い粉
+metallurgy_panel.zn.name.retort_residue,レトルトの残り
+metallurgy_panel.zn.name.charge,加える亜鉛
+metallurgy_panel.zn.name.crust,銀を含む亜鉛の泡
+metallurgy_panel.zn.name.desilvered,銀を除いた鉛
+metallurgy_panel.zn.name.recovered,取り戻した亜鉛
+metallurgy_panel.zn.name.recovered_powder,取り戻した青い粉
+metallurgy_panel.zn.name.retort_bullion,泡から残った銀と鉛
+metallurgy_panel.zn.name.dross,レトルトのかす
+metallurgy_panel.zn.name.refined,精製した鉛
+metallurgy_panel.zn.name.skimmings,すくい取ったかす
+metallurgy_panel.zn.hazard.zinc_vapour,亜鉛の蒸気が空気に触れると燃えて白い煙になります。吸い込むと熱が出ることがあります。
+metallurgy_panel.zn.hazard.carbon_monoxide,レトルトの口から一酸化炭素が出ます。においがなく、吸うと命にかかわります。
+metallurgy_panel.zn.hazard.lead_fume,鉛の煙が出ます。吸い込まないでください。
+metallurgy_panel.zn.hazard.sulfur_dioxide,焙焼で二酸化硫黄が出ます。息が苦しくなる刺激の強いガスです。
+metallurgy_panel.zn.instrument,亜鉛の分析
+metallurgy_panel.zn.predict,予測する亜鉛の割合 %.1f%%
+metallurgy_panel.zn.reading.zno,酸化亜鉛の質量
+metallurgy_panel.zn.refusal.parkes_silver_range,粗鉛の銀の量が、亜鉛で銀を集める方法の表の範囲を外れています。
+metallurgy_panel.zn.refusal.parkes_zinc_much,一度に加える亜鉛が多すぎます。
+saved_text.metallurgy.assay_zinc,亜鉛の分析
+saved_text.metallurgy.prediction_zinc,予測する亜鉛の割合 {value}%
+works.name.zinc_smelter_works,亜鉛の製錬所
+works.zinc.description,閃亜鉛鉱を焙焼し、炭と一緒にレトルトで熱して亜鉛を蒸留します。焙焼で二酸化硫黄が、レトルトで一酸化炭素が出ます。
+works.zinc.ore,鉱石 %s kg/日
+works.zinc.spelter,亜鉛 %s kg/日
+works.zinc.blue_powder,青い粉 %s kg/日
+works.zinc.residue,レトルトの残り %s kg/日（亜鉛 %s kg を含む）
+works.zinc.roasting_coal,焙焼の石炭 %s kg/日
+works.zinc.reducing_coal,還元の石炭 %s kg/日
+works.zinc.heating_coal,加熱の石炭 %s kg/日
+works.zinc.so2,二酸化硫黄 %s kg/日（大気へ）
+works.zinc.co,一酸化炭素 %s kg/日（大気へ）
+works.zinc.fume,亜鉛の煙 %s kg/日（大気へ）
+works.zinc.recovery,亜鉛の取れ高 %s %%
+works.zinc.error.no_zinc,亜鉛の在庫がありません。
+works.silver.route,銀の集め方
+works.silver.route.pattinson,冷やして結晶を分ける（Pattinson 法）
+works.silver.route.parkes,亜鉛で集める（Parkes 法）
+works.silver.zinc_per_lead,鉛 1 t あたりの亜鉛 %s kg
+works.silver.parkes.zinc_own,亜鉛（自分の倉庫）%s kg/日
+works.silver.parkes.zinc_bought,亜鉛（商人から）%s kg/日
+works.silver.parkes.crust,銀を含む泡 %s kg/日
+works.silver.parkes.zinc_recovered,取り戻した亜鉛 %s kg/日
+works.silver.parkes.blue_powder,青い粉 %s kg/日
+works.silver.parkes.coke,コークス %s kg/日
+works.silver.note_parkes_zinc,亜鉛は、同じ地域の製錬所の在庫を先に使い、足りない分を商人から買います。
