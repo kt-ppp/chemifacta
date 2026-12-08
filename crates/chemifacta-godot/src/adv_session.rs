@@ -15,7 +15,10 @@ use chemifacta_core::{
         nickel_iron::NickelIronDirection,
     },
     element::ElementTable,
-    metallurgy::nickel,
+    metallurgy::{
+        lot::{Component, Lot},
+        nickel,
+    },
     photo::{LightSource, Reducer, sheet::Substrate},
     silicon::{furnace::Limit, rectify::Stop},
 };
@@ -858,6 +861,110 @@ fn work_on(
     Ok((before, stages))
 }
 
+/// FIX5: what a component is, whatever its amount.
+fn constituent(component: &Component) -> (u8, String) {
+    match component {
+        Component::Phase { species, .. } => (0, format!("{species:?}")),
+        Component::Chemical {
+            record,
+            formula,
+            phase,
+            ..
+        } => (1, format!("{record} {formula} {phase}")),
+        Component::Matrix { record, .. } => (2, record.clone()),
+        Component::Unresolved { record, .. } => (3, record.clone()),
+    }
+}
+
+/// FIX5: whether the bench's model handles the lot: one of the bench's own
+/// supplies is of the same material and holds every constituent of the lot
+/// [simplification: a lot the model could also take may be refused].
+fn handles(kind: Kind, lot: &Lot) -> Result<bool, Fail> {
+    let supplies = kind.lab(1).map_err(reason)?;
+    Ok(supplies
+        .state()
+        .lots
+        .iter()
+        .filter(|(id, _)| kind != Kind::Provisions || id.starts_with("pv-"))
+        .any(|(_, supply)| {
+            supply.material == lot.material
+                && lot.components.iter().all(|c| {
+                    supply
+                        .components
+                        .iter()
+                        .any(|s| constituent(s) == constituent(c))
+                })
+        }))
+}
+
+/// One side of a transfer: the bench, its archive and its live state.
+type Side<'a> = (Kind, &'a mut AdvFile, &'a mut Option<Lab>);
+
+/// FIX5: the archives of both benches before and after the whole lot `id` is
+/// carried from the first to the second.
+struct Carried {
+    before: String,
+    after: String,
+    peer_before: String,
+    peer_after: String,
+}
+
+/// Neither bench is changed beyond being opened. Only what the bench made or
+/// took in is carried: the supply jars stay where they are.
+fn carry(from: Side<'_>, to: Side<'_>, id: &str) -> Result<Carried, Fail> {
+    let (from_kind, from_file, from_lab) = from;
+    let (to_kind, to_file, to_lab) = to;
+    if from_kind == to_kind || tag_of(from_kind, id).1 == 0 {
+        return Err(Fail::Code("invalid_setting"));
+    }
+    let lot = ensure_lab(from_kind, from_file, from_lab)?
+        .state()
+        .lots
+        .get(id)
+        .cloned()
+        .ok_or(Fail::Code("short"))?;
+    if !handles(to_kind, &lot)? {
+        return Err(Fail::Code("unsupported"));
+    }
+    ensure_lab(to_kind, to_file, to_lab)?;
+    // The bench the lot leaves shows the work as a result group (and writes
+    // its record); the other one just holds the lot, as one from the warehouse.
+    let done = |kind: Kind, file: &AdvFile, lab: &Option<Lab>, op: Operation, shown: bool| {
+        let (mut file, mut lab) = (file.clone(), lab.clone());
+        let start = steps_of(&file).len();
+        execute_on(kind, &mut file, &mut lab, op)?;
+        if shown {
+            file.works.push(WorkBatch {
+                start,
+                end: steps_of(&file).len(),
+                action: "bench_transfer".to_owned(),
+            });
+        }
+        serde_json::to_string(&file).map_err(|e| Fail::Other(e.to_string()))
+    };
+    let into = new_id(to_kind, to_file, "moved");
+    Ok(Carried {
+        before: serde_json::to_string(from_file).map_err(reason)?,
+        peer_before: serde_json::to_string(to_file).map_err(reason)?,
+        after: done(
+            from_kind,
+            from_file,
+            from_lab,
+            Operation::HandOverLot {
+                from: id.to_owned(),
+            },
+            true,
+        )?,
+        peer_after: done(
+            to_kind,
+            to_file,
+            to_lab,
+            Operation::ReceiveLot { to: into, lot },
+            false,
+        )?,
+    })
+}
+
 fn restore(kind: Kind, input: &str) -> Result<(AdvFile, Option<Lab>), Fail> {
     if input.len() > 8 * 1024 * 1024 {
         return Err("bench archive too large".to_string().into());
@@ -1075,6 +1182,31 @@ impl AdvBenchSession {
     #[func]
     fn discard_estimate(&mut self, ticket: i64) {
         self.estimates.discard(ticket);
+    }
+
+    /// FIX5「ほかの実験台へ移す」: both benches' archives before and after the
+    /// lot `id` goes from this bench to `destination`: `{"before", "stages",
+    /// "peer_panel", "peer_before", "peer_after"}`, or the refusal. Neither
+    /// bench is changed.
+    #[func]
+    fn transfer_now(&mut self, id: GString, mut destination: Gd<AdvBenchSession>) -> VarDictionary {
+        if destination.instance_id() == self.base().instance_id() {
+            return respond(Err(Fail::Code("invalid_setting")));
+        }
+        respond((|| {
+            let mut peer = destination.bind_mut();
+            let peer = &mut *peer;
+            let carried = carry(
+                (self.kind, &mut self.file, &mut self.live_lab),
+                (peer.kind, &mut peer.file, &mut peer.live_lab),
+                &id.to_string(),
+            )?;
+            Ok(
+                json!({"ok": true, "before": carried.before, "stages": [carried.after],
+                "peer_panel": peer.kind.key(), "peer_before": carried.peer_before,
+                "peer_after": carried.peer_after}),
+            )
+        })())
     }
 
     /// 「調査の試料を持ち込む」: a reported land sample of the bench's ore.

@@ -5,8 +5,8 @@
 use chemifacta_research::{
     ResearchError,
     work::{
-        Estimate, JobDraft, JobId, LaboratoryId, Materials, PanelWork, WorkAccount, WorkConfig,
-        WorkState,
+        Estimate, JobDraft, JobId, LaboratoryId, Materials, PanelWork, Peer, WorkAccount,
+        WorkConfig, WorkState,
     },
 };
 use serde::{Deserialize, Serialize};
@@ -88,6 +88,21 @@ impl ResearchRuntime {
     ) -> Result<JobId> {
         self.transaction(economy, |state, account| {
             let id = state.enqueue_panel(laboratory, work, String::new())?;
+            state.start_ready(account)?;
+            Ok(id)
+        })
+    }
+    /// FIX5: carry a lot from one bench screen to another, both of which wait
+    /// for it.
+    pub fn enqueue_transfer(
+        &mut self,
+        laboratory: LaboratoryId,
+        work: PanelWork,
+        peer: Peer,
+        economy: &mut Economy,
+    ) -> Result<JobId> {
+        self.transaction(economy, |state, account| {
+            let id = state.enqueue_transfer(laboratory, work, peer, String::new())?;
             state.start_ready(account)?;
             Ok(id)
         })

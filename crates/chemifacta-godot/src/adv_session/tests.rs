@@ -464,3 +464,75 @@ fn copper_refusals_name_their_reason() {
         ("short", None)
     );
 }
+
+/// FIX5: salted hide to packed photographic gelatin on the glue bench.
+const HOME_GELATIN: &str = r#"[
+  {"kind":"pv_wash","stock":"pv-hide","water_grams":200000},
+  {"kind":"pv_lime","stock":"pv-hide","lime":"pv-lime","lime_grams":2000,"water_grams":60000,"temperature_c":10,"days":60},
+  {"kind":"pv_delime","stock":"pv-hide","acid":"pv-acid","acid_grams":4000,"water_grams":400000},
+  {"kind":"pv_wash","stock":"pv-hide","water_grams":400000},
+  {"kind":"pv_boil","stock":"pv-hide","water_grams":50000,"temperature_c":60,"hours":6},
+  {"kind":"pv_clarify","liquor":"auto:liquor","acid":"pv-phosphoric","acid_grams":0},
+  {"kind":"pv_clarify","liquor":"auto:liquor","acid":"pv-phosphoric","acid_grams":0},
+  {"kind":"pv_evaporate","liquor":"auto:liquor","solids_percent":30,"temperature_c":55},
+  {"kind":"pv_dry_gelatin","jelly":"auto:liquor","temperature_c":18},
+  {"kind":"pv_pack","sheets":"auto:liquor"}
+]"#;
+
+#[test]
+fn home_made_gelatin_is_carried_to_the_plate_bench_and_used() {
+    let (mut file, lab) = run(Kind::Provisions, HOME_GELATIN);
+    let mut lab = Some(lab);
+    let id = steps::lot_id(Kind::Provisions, lab.as_ref().unwrap(), "auto:gelatin").unwrap();
+    let lot = lab.as_ref().unwrap().state().lots[&id].clone();
+    let (mut photo, mut photo_lab) = (AdvFile::default(), None);
+    let refused = |result: Result<Carried, Fail>| match result {
+        Err(Fail::Code(code)) => code,
+        _ => panic!("carried"),
+    };
+    // A bench whose model does not have it, and a supply jar.
+    assert_eq!(
+        refused(carry(
+            (Kind::Provisions, &mut file, &mut lab),
+            (Kind::Silicon, &mut AdvFile::default(), &mut None),
+            &id,
+        )),
+        "unsupported"
+    );
+    assert_eq!(
+        refused(carry(
+            (Kind::Provisions, &mut file, &mut lab),
+            (Kind::Photo, &mut photo, &mut photo_lab),
+            "pv-lime",
+        )),
+        "invalid_setting"
+    );
+    let carried = carry(
+        (Kind::Provisions, &mut file, &mut lab),
+        (Kind::Photo, &mut photo, &mut photo_lab),
+        &id,
+    )
+    .unwrap_or_else(|e| panic!("{e:?}"));
+    // Nothing is changed until the work is delivered.
+    assert_eq!(carried.before, serde_json::to_string(&file).unwrap());
+    assert_eq!(carried.peer_before, serde_json::to_string(&photo).unwrap());
+    let (_, gone) = restore(Kind::Provisions, &carried.after).unwrap();
+    assert!(!gone.unwrap().state().lots.contains_key(&id));
+    let (arrived_file, arrived) = restore(Kind::Photo, &carried.peer_after).unwrap();
+    let arrived = arrived.unwrap();
+    let moved = steps::lot_id(Kind::Photo, &arrived, "auto:moved").unwrap();
+    assert_eq!(arrived.state().lots[&moved], lot);
+    // The emulsion is made in it.
+    let emulsion = DRY_PLATE.replace(
+        "\"gelatin\":\"dp-gelatin\"",
+        &format!("\"gelatin\":\"{moved}\""),
+    );
+    let steps = parse_steps(&emulsion).unwrap();
+    let (_, stages) = work_on(Kind::Photo, arrived_file, Some(arrived), &steps[..5])
+        .unwrap_or_else(|e| panic!("{e:?}"));
+    let (_, used) = restore(Kind::Photo, stages.last().unwrap()).unwrap();
+    let used = used.unwrap();
+    let left = used.state().lots[&moved].mass_kg(elements()).unwrap();
+    let whole = lot.mass_kg(elements()).unwrap();
+    assert!((whole - left - 0.003).abs() < 1e-9, "{whole} {left}");
+}

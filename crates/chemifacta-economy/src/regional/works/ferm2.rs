@@ -311,6 +311,24 @@ struct Need2 {
     merchants: Vec<(&'static str, f64)>,
 }
 
+/// Why a day of some size cannot run.
+#[derive(Clone, Copy)]
+enum Short {
+    /// Something the works needs is short.
+    Of(FermLimit),
+    /// The model refuses the lot, which includes a charge too small for its
+    /// operations. It names the main feed, but says nothing about a shortage.
+    Refused(FermLimit),
+}
+
+impl Short {
+    fn limit(self) -> FermLimit {
+        match self {
+            Self::Of(limit) | Self::Refused(limit) => limit,
+        }
+    }
+}
+
 struct Plan2 {
     grams: u64,
     feeds: Vec<(&'static str, ItemPlan)>,
@@ -376,6 +394,48 @@ fn run_batch(
     }
 }
 
+/// The largest day of up to `full` grams that runs and what holds it back, or,
+/// if no day runs, what is short.
+fn largest_day(
+    full: u64,
+    mut try_day: impl FnMut(u64) -> Result<std::result::Result<Plan2, Short>>,
+) -> Result<std::result::Result<(Plan2, Option<FermLimit>), FermLimit>> {
+    let mut short = match try_day(full)? {
+        Ok(plan) => return Ok(Ok((plan, None))),
+        Err(short) => short,
+    };
+    // The shortage of the smallest day tried.
+    let mut lacking = match short {
+        Short::Of(limit) => Some(limit),
+        Short::Refused(_) => None,
+    };
+    let (mut low, mut high) = (0, full);
+    let mut best: Option<Plan2> = None;
+    while high - low > (full / 1_000_000).max(1) {
+        let mid = low + (high - low) / 2;
+        match try_day(mid)? {
+            Ok(plan) => {
+                low = plan.grams;
+                best = Some(plan);
+            }
+            Err(s) => {
+                high = mid;
+                short = s;
+                if let Short::Of(limit) = s {
+                    lacking = Some(limit);
+                }
+            }
+        }
+    }
+    Ok(match best {
+        // The failure just above the day that runs holds it back.
+        Some(plan) => Ok((plan, Some(short.limit()))),
+        // No day runs. The smallest ones are refused as too small a charge, so
+        // a shortage says more than that last refusal.
+        None => Err(lacking.unwrap_or(short.limit())),
+    })
+}
+
 impl RegionalIndustry {
     pub(super) fn ferm2_works_ready(
         &self,
@@ -401,7 +461,7 @@ impl RegionalIndustry {
         grams: u64,
         road: &mut Haul,
         region: &Region,
-    ) -> Result<std::result::Result<Need2, FermLimit>> {
+    ) -> Result<std::result::Result<Need2, Short>> {
         let settings = FermWorksSettings::bundled()?;
         let to = works.position;
         let kg = grams as f64 / 1000.0;
@@ -416,7 +476,7 @@ impl RegionalIndustry {
         let (main, limit) = main_feed(&state)?;
         let Some((plan, preview)) = self.preview_feed(main, kg, road, to_region(region), to)?
         else {
-            return Ok(Err(limit));
+            return Ok(Err(Short::Of(limit)));
         };
         let mut feeds = vec![(main, plan)];
         let mut second_preview = None;
@@ -445,19 +505,19 @@ impl RegionalIndustry {
                 .map_err(error)?
                 .acid_kg;
             if pure <= 0.0 {
-                return Ok(Err(FermLimit::AceticAcid));
+                return Ok(Err(Short::Of(FermLimit::AceticAcid)));
             }
             let take = want * have / pure * (1.0 + 1e-6);
             let Some((acid_plan, lot)) =
                 self.preview_feed(ACETIC_ACID, take, road, to_region(region), to)?
             else {
-                return Ok(Err(FermLimit::AceticAcid));
+                return Ok(Err(Short::Of(FermLimit::AceticAcid)));
             };
             feeds.push((ACETIC_ACID, acid_plan));
             second_preview = Some(lot);
         }
         let Ok(Made { batch, .. }) = run_batch(&state, &preview, second_preview.as_ref())? else {
-            return Ok(Err(limit));
+            return Ok(Err(Short::Refused(limit)));
         };
         Ok(Ok(Need2 {
             feeds,
@@ -475,11 +535,11 @@ impl RegionalIndustry {
         region: &Region,
         node: u32,
         available: u64,
-    ) -> Result<std::result::Result<Plan2, FermLimit>> {
+    ) -> Result<std::result::Result<Plan2, Short>> {
         let pos = works.position;
         let need = match self.ferm2_need(works, grams, road, region)? {
             Ok(need) => need,
-            Err(limit) => return Ok(Err(limit)),
+            Err(short) => return Ok(Err(short)),
         };
         let mut freight: f64 = need.feeds.iter().map(|(_, p)| p.freight).sum();
         let reagent_silver = merchants_silver(&self.input_prices()?, &need.merchants)?;
@@ -487,7 +547,7 @@ impl RegionalIndustry {
         if reagent_kg > 0.0 {
             let city = road.city;
             let Some(rate) = road.per_kg(region, city, pos)? else {
-                return Ok(Err(FermLimit::ReagentRoad));
+                return Ok(Err(Short::Of(FermLimit::ReagentRoad)));
             };
             freight += reagent_kg * rate;
         }
@@ -495,24 +555,24 @@ impl RegionalIndustry {
         if need.heat_j > HEAT_TRACE_J {
             let Some((combustion, reach)) = self.fuel_supply(KilnFuel::Coal, road, region, pos)?
             else {
-                return Ok(Err(FermLimit::Fuel));
+                return Ok(Err(Short::Of(FermLimit::Fuel)));
             };
             coal_kg = need.heat_j / combustion;
             if coal_kg > reach + 1e-6 {
-                return Ok(Err(FermLimit::Fuel));
+                return Ok(Err(Short::Of(FermLimit::Fuel)));
             }
             freight += self
                 .fuel_take(KilnFuel::Coal, coal_kg, road, region, pos)?
                 .freight();
         }
         if need.water_kg > 0.0 && need.water_kg + 1.0 > self.river_kg(node) {
-            return Ok(Err(FermLimit::Water));
+            return Ok(Err(Short::Of(FermLimit::Water)));
         }
         if reagent_silver > available {
-            return Ok(Err(FermLimit::ReagentFunds));
+            return Ok(Err(Short::Of(FermLimit::ReagentFunds)));
         }
         if reagent_silver + charge_value(freight)? > available {
-            return Ok(Err(FermLimit::Funds));
+            return Ok(Err(Short::Of(FermLimit::Funds)));
         }
         Ok(Ok(Plan2 {
             grams,
@@ -534,33 +594,11 @@ impl RegionalIndustry {
         let pos = works.position;
         let node = self.water_node_at_works(pos)?;
         let full = works.grams_per_day;
-        let (plan, limit) = {
-            let mut try_day =
-                |grams: u64| self.ferm2_day(works, grams, at.road, at.region, node, at.available);
-            match try_day(full)? {
-                Ok(plan) => (plan, None),
-                Err(mut short) => {
-                    let (mut low, mut high) = (0, full);
-                    let mut best: Option<Plan2> = None;
-                    while high - low > (full / 1_000_000).max(1) {
-                        let mid = low + (high - low) / 2;
-                        match try_day(mid)? {
-                            Ok(plan) => {
-                                low = plan.grams;
-                                best = Some(plan);
-                            }
-                            Err(s) => {
-                                high = mid;
-                                short = s;
-                            }
-                        }
-                    }
-                    match best {
-                        Some(plan) => (plan, Some(short)),
-                        None => return Ok(Err(short.reason())),
-                    }
-                }
-            }
+        let (plan, limit) = match largest_day(full, |grams| {
+            self.ferm2_day(works, grams, at.road, at.region, node, at.available)
+        })? {
+            Ok(found) => found,
+            Err(limit) => return Ok(Err(limit.reason())),
         };
         let state = works
             .ferm
@@ -786,5 +824,79 @@ impl RegionalIndustry {
     /// Kilograms of an item that is sold whole (the product's mass).
     pub fn ferm2_stock_kg(&self, item: &str) -> Result<f64> {
         self.works_item_kg(item)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn plan(grams: u64) -> Plan2 {
+        Plan2 {
+            grams,
+            feeds: Vec::new(),
+            coal_kg: 0.0,
+            reagent_silver: 0,
+            freight: 0.0,
+        }
+    }
+
+    /// FIX5: what `largest_day` reports for a works of 200 kg whose days of
+    /// each size fail as `short` says (`None`: the day runs).
+    fn reported(short: impl Fn(u64) -> Option<Short>) -> (u64, Option<FermLimit>) {
+        let found = largest_day(200_000, |grams| {
+            Ok(match short(grams) {
+                None => Ok(plan(grams)),
+                Some(s) => Err(s),
+            })
+        })
+        .unwrap();
+        match found {
+            Ok((plan, limit)) => (plan.grams, limit),
+            Err(limit) => (0, Some(limit)),
+        }
+    }
+
+    const TOO_SMALL: Short = Short::Refused(FermLimit::HidePieces);
+
+    #[test]
+    fn fix5_a_charge_too_small_for_the_model_does_not_hide_the_shortage() {
+        let no_coal = |g| {
+            Some(if g < 25 {
+                TOO_SMALL
+            } else {
+                Short::Of(FermLimit::Fuel)
+            })
+        };
+        assert_eq!(reported(no_coal), (0, Some(FermLimit::Fuel)));
+        // Less stock than a full day: coal is still what no day can do without.
+        let little_stock = |g| {
+            Some(if g < 25 {
+                TOO_SMALL
+            } else if g > 20_000 {
+                Short::Of(FermLimit::HidePieces)
+            } else {
+                Short::Of(FermLimit::Fuel)
+            })
+        };
+        assert_eq!(reported(little_stock), (0, Some(FermLimit::Fuel)));
+    }
+
+    #[test]
+    fn fix5_a_lot_refused_at_every_size_names_the_main_feed() {
+        let refused = |_| Some(TOO_SMALL);
+        assert_eq!(reported(refused), (0, Some(FermLimit::HidePieces)));
+    }
+
+    #[test]
+    fn fix5_a_smaller_day_is_held_back_by_the_failure_just_above_it() {
+        let (grams, limit) = reported(|g| match g {
+            0..25 => Some(TOO_SMALL),
+            25..=50_000 => None,
+            _ => Some(Short::Of(FermLimit::Water)),
+        });
+        assert!((49_999..=50_000).contains(&grams), "{grams}");
+        assert_eq!(limit, Some(FermLimit::Water));
+        assert_eq!(reported(|_| None), (200_000, None));
     }
 }

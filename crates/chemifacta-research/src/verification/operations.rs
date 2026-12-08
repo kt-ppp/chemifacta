@@ -222,6 +222,7 @@ pub fn operation_facts(op: &P) -> OperationFacts {
         // --- metallurgy ------------------------------------------------------
         P::SampleLot { from, to, .. } => f(Moving).samples([from]).products([to]),
         P::ReceiveLot { to } => f(Moving).products([to]),
+        P::HandOverLot { from } => f(Moving).samples([from]),
         P::FireCrucible {
             charge,
             pack,

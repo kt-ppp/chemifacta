@@ -793,6 +793,18 @@ func research_request_panel(panel: String, before: String, stages: Array, action
 	return result
 
 
+## FIX5: panel work that carries a lot from `panel` to `peer`.
+func research_request_transfer(panel: String, before: String, stages: Array, action: String, peer: String, peer_before: String, peer_after: String) -> Dictionary:
+	ensure_session()
+	var refused: Dictionary = refuse_while_advancing()
+	if not refused.is_empty(): return refused
+	var result: Dictionary = session.research_request_transfer(panel, 1, before, JSON.stringify(stages), action, peer, peer_before, peer_after)
+	if result.get("ok", false):
+		research_after()
+	changed.emit()
+	return result
+
+
 func research_panel_state(panel: String) -> Dictionary:
 	ensure_session()
 	if session == null or not session.has_method("research_panel_state"): return {"ok": false}
@@ -821,10 +833,19 @@ func research_after() -> Dictionary:
 		var target := panel_session(panel)
 		if str(target.export_json()) != str(delivery.before):
 			return {"ok": false, "error": {"message": str(TranslationServer.translate("sandbox_bar.invoke.message"))}}
+		# FIX5: a transfer changes the bench the lot went to as well.
+		var peer: Variant = delivery.get("peer")
+		var other: RefCounted = panel_session(str(peer.panel)) if peer != null else null
+		if other != null and str(other.export_json()) != str(peer.before):
+			return {"ok": false, "error": {"message": str(TranslationServer.translate("sandbox_bar.invoke.message"))}}
 		if delivery.after != null:
 			var restored: Dictionary = target.restore_json(str(delivery.after), NotebookWorkspace.notebook)
 			if not restored.get("ok", false): return restored
-		var confirmed: Dictionary = session.research_confirm_delivery(int(delivery.job), str(target.export_json()))
+			if other != null:
+				restored = other.restore_json(str(peer.after), NotebookWorkspace.notebook)
+				if not restored.get("ok", false): return restored
+		var confirmed: Dictionary = session.research_confirm_delivery(int(delivery.job), str(target.export_json())) if other == null \
+			else session.research_confirm_transfer(int(delivery.job), str(target.export_json()), str(other.export_json()))
 		if not confirmed.get("ok", false): return confirmed
 	var notices: Dictionary = session.research_notices()
 	if notices.get("ok", false) and not notices.get("notices", []).is_empty():

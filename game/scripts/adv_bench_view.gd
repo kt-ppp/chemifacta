@@ -29,6 +29,10 @@ const TABS := {
 	"cuprous": ["cuprous", "adv_panel.tab.cuprous", "adv_panel.description.cuprous"],
 	"provisions": ["provisions", "adv_panel.tab.provisions", "adv_panel.description.provisions"],
 }
+## Prefix of each bench's container IDs (adv_session.rs).
+const PREFIXES := {"lead-acid": "la", "dry-cell": "lc", "nickel": "ni", "photo": "ph", "silicon": "si", "cuprous": "cx", "provisions": "pv"}
+## FIX5: the benches a lot can be carried to (research panel keys).
+const DESTINATIONS := ["lead-acid", "dry-cell", "nickel", "photo", "silicon", "cuprous", "provisions"]
 ## The record methods each bench writes (besides the work's own name).
 const METHODS := {
 	"lead-acid": [SavedText.ACCUMULATOR_CHARGE, SavedText.ACCUMULATOR_DISCHARGE, SavedText.ACCUMULATOR_ACID_ASSAY, SavedText.ACCUMULATOR_HYDROMETER],
@@ -114,6 +118,8 @@ var key := ""
 var session: RefCounted
 var status: Label
 var source_choice: OptionButton
+var destination_choice: OptionButton
+var transfer_button: Button
 var container_list: VBoxContainer
 var warehouse_choice: OptionButton
 var warehouse_grams: SpinBox
@@ -310,6 +316,16 @@ func _build_samples(parent: Control) -> void:
 	row.add_theme_constant_override("separation", 4)
 	source_choice = _dropdown(row, "AdvSources")
 	View.button(row, tr("ceramics_panel.observe"), func(): _queue("observe", {"target": _chosen(source_choice)[0]}, [_chosen(source_choice)[1]])).name = "AdvObserveLot"
+	var move := View.row(left)
+	move.add_theme_constant_override("separation", 4)
+	move.add_child(View.label(tr("adv_panel.transfer.destination"), "NoteLabel"))
+	destination_choice = _dropdown(move, "AdvDestination")
+	for panel: String in DESTINATIONS:
+		if panel != key: View.add_option(destination_choice, tr(str(TABS[panel][1])), panel)
+	destination_choice.select(0)
+	transfer_button = View.button(left, tr("adv_panel.transfer.button"), transfer)
+	transfer_button.name = "AdvTransfer"
+	source_choice.item_selected.connect(func(_index: int): _enable_transfer())
 	if key in ["dry-cell", "nickel"]:
 		left.add_child(HSeparator.new())
 		warehouse_choice = _dropdown(View.row(left), "AdvWarehouse")
@@ -684,7 +700,7 @@ func _build_dry_plate(col: Control) -> void:
 	_button(salt, "dp_assay", func(): _queue("dp_assay", {"lot": _chosen(sample[0])[0], "grams": sample[1].value}, [_chosen(sample[0])[1]]))
 
 	var emulsify := _section(col, "", "AdvEmulsifySection")
-	var gelatin := _lot_row(emulsify, "AdvGelatin", ["dp-gelatin"], [], 3.0, 200.0)
+	var gelatin := _lot_row(emulsify, "AdvGelatin", ["dp-gelatin"], ["material:material.photographic_gelatin"], 3.0, 200.0)
 	_note(emulsify, "adv_panel.note.gelatin", "AdvGelatinNote")
 	var bromide := _lot_row(emulsify, "AdvBromide", ["auto:kbr-salt"], ["kbr-salt"], 3.0)
 	var silver := _lot_row(emulsify, "AdvEmulsionSilver", ["auto:nitrate"], ["nitrate"], 10.0)
@@ -1001,7 +1017,7 @@ func _item_text(lot: Dictionary) -> String:
 func _auto_text(entry: String) -> String:
 	var tag := entry.trim_prefix("auto:")
 	if tag == "cell": return tr(str(TABS[tab][1]))
-	var made := Words.made_name({"lead-acid": "la", "dry-cell": "lc", "nickel": "ni", "photo": "ph", "silicon": "si", "cuprous": "cx", "provisions": "pv"}[key], tag)
+	var made := Words.made_name(PREFIXES[key], tag)
 	# The precipitate and the skin share a name: say which work it comes from.
 	var from := {"red": "cx_reduce", "filter-solid": "cx_filter", "skin": "cx_polish"}
 	if key == "cuprous" and from.has(tag):
@@ -1025,7 +1041,8 @@ func _fill_lot_choice(control: OptionButton, fixed: Array, made: Array) -> void:
 					View.add_option(control, _item_text(lot), entry)
 					listed.append(entry)
 	for lot: Dictionary in _bench_lots:
-		if int(lot.number) > 0 and str(lot.tag) in made and not str(lot.id) in listed:
+		# "material:..." offers a lot of that material carried from another bench.
+		if int(lot.number) > 0 and (str(lot.tag) in made or (str(lot.tag) == "moved" and "material:" + str(lot.material) in made)) and not str(lot.id) in listed:
 			View.add_option(control, _item_text(lot), str(lot.id))
 	if control.item_count > 0:
 		control.select(0)
@@ -1116,6 +1133,44 @@ func receive_warehouse() -> Dictionary:
 func receive_survey() -> Dictionary:
 	if survey_choice.selected < 0 or not Work.pending(key).is_empty(): return {"ok": false}
 	var response: Dictionary = session.receive_survey_sample(RegionWorkspace.session, int(str(View.value(survey_choice))))
+	_worked(response)
+	return response
+
+
+# --- carrying a lot to another bench ------------------------------------------
+
+## The supply jars stay where they are; what was made or taken in can go.
+func _enable_transfer() -> void:
+	var movable := false
+	for lot: Dictionary in _bench_lots:
+		if str(lot.id) == _chosen(source_choice)[0]: movable = int(lot.number) > 0
+	if not _working and Work.pending(key).is_empty(): transfer_button.disabled = not movable
+
+
+## FIX5: carry the chosen lot to the chosen bench of the laboratory. In the
+## sandbox it is research work that both benches wait for.
+func transfer() -> Dictionary:
+	var panel := str(View.value(destination_choice))
+	var destination: RefCounted = NotebookWorkspace.ensure_adv(panel)
+	if not Work.pending(key).is_empty() or not Work.pending(panel).is_empty():
+		var busy := {"ok": false, "error": {"message": tr("research_work.refusal.panel_busy")}}
+		status.text = str(busy.error.message)
+		return busy
+	var carried: Dictionary = session.transfer_now(str(_chosen(source_choice)[0]), destination)
+	if not carried.get("ok", false):
+		_worked(carried)
+		return carried
+	var response: Dictionary
+	if not Work.active():
+		response = session.restore_json(str(carried.stages.back()), NotebookWorkspace.notebook)
+		if response.get("ok", false):
+			response = destination.restore_json(str(carried.peer_after), NotebookWorkspace.notebook)
+	else:
+		response = SandboxWorkspace.research_request_transfer(key, str(carried.before), carried.stages, "bench_transfer",
+			panel, str(carried.peer_before), str(carried.peer_after))
+		if not response.get("ok", false):
+			response["error"] = response.get("error", {})
+			response.error["message"] = Work.ResearchJobs.refusal_text(response)
 	_worked(response)
 	return response
 
@@ -1348,6 +1403,11 @@ func _build_notebook(parent: Control) -> void:
 
 static func record_is(bench: String, record: Dictionary) -> bool:
 	var method := str(record.metadata.get("method", ""))
+	# FIX5: a transfer belongs to the bench the lot left (its container's ID).
+	if method == SavedText.BENCH_TRANSFER:
+		return record.get("steps", []).any(func(step: Dictionary):
+			var operation: Variant = step.get("operation")
+			return operation is Dictionary and operation.has("HandOverLot") and str(operation.HandOverLot.from).begins_with(str(PREFIXES[bench]) + "-"))
 	return method.begins_with(SavedText.WORK_PANEL_NAME.format({"panel": bench, "action": ""})) or method in METHODS[bench]
 
 
@@ -1416,6 +1476,7 @@ func refresh() -> void:
 	_pending_text = pending_line.text
 	var bench := _bench()
 	_render_sources(bench)
+	_enable_transfer()
 	if job.is_empty(): _render_ore()
 	_render_results(bench)
 	_render_curve(bench)

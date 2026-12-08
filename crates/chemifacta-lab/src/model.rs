@@ -377,6 +377,11 @@ pub enum Operation {
         to: String,
         lot: chemifacta_core::metallurgy::lot::Lot,
     },
+    /// FIX5: the whole lot leaves for another bench of the laboratory, where
+    /// `ReceiveLot` takes it in with the same composition.
+    HandOverLot {
+        from: String,
+    },
     /// MET1b-1 crucible furnace test: equilibrium upper bound of the charge
     /// (and packing carbon) with the air reaching it, at a set temperature
     /// or self-heated by the charge's own carbon.

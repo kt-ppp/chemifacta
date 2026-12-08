@@ -193,7 +193,8 @@ pub(super) fn operation_time(
     }
     let readings = result.measurements.len() as f64;
     match op {
-        Operation::Advance { .. } => {}
+        // FIX5: carrying a lot to another bench is its own clock.
+        Operation::Advance { .. } | Operation::HandOverLot { .. } => {}
         // Calculations from readings already recorded: no new bench work.
         Operation::CalculateAmmoniaAmount { .. }
         | Operation::CalculateAmmoniaRecovery { .. }

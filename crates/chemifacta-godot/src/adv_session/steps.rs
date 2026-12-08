@@ -454,7 +454,7 @@ fn above_zero(x: f64) -> Option<f64> {
 }
 
 /// The newest non-empty container or cell of `auto:<tag>`; any other name as is.
-fn lot_id(kind: Kind, lab: &Lab, name: &str) -> Result<String, Fail> {
+pub(super) fn lot_id(kind: Kind, lab: &Lab, name: &str) -> Result<String, Fail> {
     let Some(tag) = name.strip_prefix("auto:") else {
         return Ok(name.to_owned());
     };
@@ -1371,6 +1371,7 @@ pub(super) fn op_action(op: &Operation) -> &'static str {
     match op {
         Operation::ObserveElectro { .. } => "adv_observe",
         Operation::DisassembleElectroCell { .. } => "adv_disassemble",
+        Operation::HandOverLot { .. } => "bench_transfer",
         Operation::ReceiveLot { .. } => "adv_receive",
         Operation::PrepareAccumulatorAcid { .. } => "la_acid",
         Operation::PastePlate { .. } => "la_paste",

@@ -4200,3 +4200,111 @@ fn rubber_panel_work_names_records() {
         }
     }
 }
+
+/// FIX5: a lot carried from one bench screen to another is one job both wait
+/// for; what arrives is what left, and a stopped job leaves both as they were.
+#[test]
+fn a_lot_is_carried_to_another_bench_or_not_at_all() {
+    use chemifacta_research::work::{Checkpoint, PanelWork, Peer};
+    let mut source = chemifacta_lab::provisions::provisions_lab(1).unwrap();
+    let mut destination = chemifacta_lab::dry_plate::dry_plate_lab(1).unwrap();
+    let (before, peer_before) = (
+        panel_export(&source.record()),
+        panel_export(&destination.record()),
+    );
+    let lot = source.state().lots["pv-lime"].clone();
+    let mut other = lot.clone();
+    other = other.split(0.5).unwrap().0;
+    source
+        .execute(Operation::HandOverLot {
+            from: "pv-lime".into(),
+        })
+        .unwrap();
+    assert!(!source.state().lots.contains_key("pv-lime"));
+    assert_eq!(source.state().elapsed_s, 60.0);
+    let mut short = destination.clone();
+    destination
+        .execute(Operation::ReceiveLot {
+            to: "ph-m-moved-1".into(),
+            lot: lot.clone(),
+        })
+        .unwrap();
+    assert_eq!(destination.state().lots["ph-m-moved-1"], lot);
+    let after = panel_export(&source.record());
+    let work = PanelWork {
+        panel: "provisions".into(),
+        before: before.clone(),
+        checkpoints: vec![Checkpoint {
+            operations: 1,
+            after: after.clone(),
+        }],
+        action: "bench_transfer".into(),
+    };
+    let peer = Peer {
+        panel: "photo".into(),
+        before: peer_before.clone(),
+        after: panel_export(&destination.record()),
+    };
+    let mut s = state();
+    let mut purse = Purse::new(1_000_000);
+    // The lot cannot vanish, nor arrive as anything else.
+    assert!(s.enqueue_panel(1, work.clone(), String::new()).is_err());
+    short
+        .execute(Operation::ReceiveLot {
+            to: "ph-m-moved-1".into(),
+            lot: other,
+        })
+        .unwrap();
+    let wrong = Peer {
+        after: panel_export(&short.record()),
+        ..peer.clone()
+    };
+    assert!(
+        s.enqueue_transfer(1, work.clone(), wrong, String::new())
+            .is_err()
+    );
+    let job = s
+        .enqueue_transfer(1, work.clone(), peer.clone(), String::new())
+        .unwrap();
+    s.start_ready(&mut purse).unwrap();
+    assert_eq!(s.panel_pending("provisions"), Some(job));
+    assert_eq!(s.panel_pending("photo"), Some(job));
+    assert_eq!(
+        s.jobs()[&job].timing.as_ref().unwrap().physical_seconds,
+        60.0
+    );
+    let saved = serde_json::to_vec(&s).unwrap();
+    // A save whose waiting transfer has lost its destination is refused.
+    let mut lost: serde_json::Value = serde_json::from_slice(&saved).unwrap();
+    let held = lost["jobs"][job.to_string()].as_object_mut().unwrap();
+    assert!(held.remove("peer").is_some());
+    let lost: WorkState = serde_json::from_value(lost).unwrap();
+    assert!(lost.validate_deep().is_err());
+    let mut s: WorkState = serde_json::from_slice(&saved).unwrap();
+    s.validate_deep().unwrap();
+    run_out(&mut s, &mut purse, job);
+    let delivery = s.delivery("provisions").unwrap().clone();
+    assert_eq!(delivery.after.as_deref(), Some(after.as_str()));
+    let arrived = delivery.peer.clone().unwrap();
+    assert_eq!(arrived.panel, "photo");
+    assert_eq!(arrived.after.as_deref(), Some(peer.after.as_str()));
+    assert_eq!(s.panel_pending("photo"), Some(job));
+    s.validate_deep().unwrap();
+    let mut notebook = Notebook::default();
+    let ids = s.publish(&mut notebook).unwrap();
+    assert_eq!(ids.len(), 1);
+    let record = notebook.record(ids[0]).unwrap();
+    assert_eq!(
+        record.metadata.method,
+        chemifacta_research::saved::BENCH_TRANSFER
+    );
+    s.confirm_delivery(job).unwrap();
+    assert!(s.panel_pending("photo").is_none());
+    let next = s.enqueue_transfer(1, work, peer, String::new()).unwrap();
+    s.start_ready(&mut purse).unwrap();
+    s.cancel(next).unwrap();
+    let delivery = s.delivery("provisions").unwrap();
+    assert!(delivery.after.is_none());
+    assert!(delivery.peer.as_ref().unwrap().after.is_none());
+    s.validate_deep().unwrap();
+}

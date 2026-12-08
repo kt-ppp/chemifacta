@@ -27,7 +27,7 @@ fn refused(error: &PlanetError, why: WorksRefusal) -> bool {
     matches!(error, PlanetError::Regional(RegionalError::Works(r)) if *r == why)
 }
 
-fn setup() -> (World, Chains) {
+pub(crate) fn setup() -> (World, Chains) {
     let (mut world, chains) = coal_supplies();
     world
         .economy_mut()
@@ -52,7 +52,7 @@ fn tower() -> VinegarSetting {
 }
 
 /// Grain to spirit, vinegar, ether and acetanilide; root to syrup and sugar.
-fn build_all(world: &mut World) -> Vec<u64> {
+pub(crate) fn build_all(world: &mut World) -> Vec<u64> {
     let settings = FermWorksSettings::bundled().unwrap();
     let site = wettest(world, 3).1;
     world.set_crop_order(3, CROP_GRAIN, 4_000.0).unwrap();

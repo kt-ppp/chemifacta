@@ -152,6 +152,13 @@ pub enum MetallurgyEvaluation {
         mass_kg: f64,
         received_mol: BTreeMap<String, f64>,
     },
+    /// FIX5: a lot carried to another bench; `handed_mol` are the elements
+    /// (and `unresolved:<record>` masses, kg) that left, as in `Received`.
+    HandedOver {
+        mass_kg: f64,
+        handed_mol: BTreeMap<String, f64>,
+        duration_s: f64,
+    },
     /// MET3a-1: a lead charge roasted and reacted in the reverberatory test
     /// furnace.
     LeadFurnace {
@@ -262,6 +269,9 @@ impl MetallurgyEvaluation {
             Self::Washed { discarded_mol, .. } => {
                 discarded_mol.iter().map(|(e, n)| (e.clone(), -n)).collect()
             }
+            Self::HandedOver { handed_mol, .. } => {
+                handed_mol.iter().map(|(e, n)| (e.clone(), -n)).collect()
+            }
             _ => BTreeMap::new(),
         }
     }
@@ -282,7 +292,7 @@ impl MetallurgyEvaluation {
             | Self::CopperConverter { duration_s, .. }
             | Self::Ignition { duration_s, .. } => *duration_s,
             Self::Received { .. } => 0.0,
-            Self::Washed { duration_s, .. } => *duration_s,
+            Self::Washed { duration_s, .. } | Self::HandedOver { duration_s, .. } => *duration_s,
         }
     }
 }
@@ -292,6 +302,8 @@ impl MetallurgyEvaluation {
 pub const GLASS_WASH_S: f64 = 100.0;
 /// MET1c-2: wash water per piece of glassware [provisional].
 pub const GLASS_WASH_WATER_KG: f64 = 0.02;
+/// FIX5: carrying a lot to another bench of the laboratory [provisional].
+pub const HAND_OVER_S: f64 = 60.0;
 
 /// MET1c-2: what can be seen of a solid lot: its colour, and whether it
 /// sticks to a magnet (metallic iron or magnetite above 1 % of its mass).
@@ -385,6 +397,7 @@ pub fn operation_seconds(op: &Operation) -> Option<f64> {
         Operation::Blank { of } => return crate::blank::blank_seconds(of),
         Operation::SampleLot { .. } => SAMPLING_S,
         Operation::ReceiveLot { .. } => 0.0,
+        Operation::HandOverLot { .. } => HAND_OVER_S,
         Operation::FireCrucible { settings, .. } => {
             FURNACE_HEAT_UP_S + settings.hold_s.max(0.0) + COOLING_S
         }
@@ -738,6 +751,34 @@ impl Lab {
             MetallurgyEvaluation::Received {
                 mass_kg,
                 received_mol,
+            },
+        )));
+        Ok(())
+    }
+
+    /// FIX5: take the whole lot off the bench for another bench.
+    pub(crate) fn hand_over_lot(
+        &self,
+        b: &mut Bench,
+        from: &str,
+        r: &mut StepResult,
+    ) -> Result<(), LabError> {
+        self.metallurgy()?;
+        let elements = &self.chemistry.elements;
+        let lot = self.take_lot(b, from)?;
+        let mass_kg = lot.mass_kg(elements).map_err(met)?;
+        let mut handed_mol: BTreeMap<String, f64> = lot.element_mol(elements).map_err(met)?;
+        for (record, kg) in lot.unresolved_kg() {
+            *handed_mol
+                .entry(format!("unresolved:{record}"))
+                .or_insert(0.0) += kg;
+        }
+        self.advance(b, HAND_OVER_S)?;
+        r.warnings.push(Warning::Metallurgy(Box::new(
+            MetallurgyEvaluation::HandedOver {
+                mass_kg,
+                handed_mol,
+                duration_s: HAND_OVER_S,
             },
         )));
         Ok(())
