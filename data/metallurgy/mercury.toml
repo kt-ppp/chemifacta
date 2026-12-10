@@ -1,0 +1,46 @@
+# MET5 (docs/process/MET5.md): the values of the mercury core, the roast of cinnabar ore with
+# its condensers, the lime assay and vermilion made in the dry way.
+# [source] a printed figure, [estimate] computed from printed data, [provisional] a game setting
+# with no printed figure, [simplification] a model choice.
+# S = C. Schnabel, Handbook of Metallurgy II (1898), archive.org handbookofmetall02schnuoft (OCR).
+schema_version = 1
+
+[roast]
+# The accepted range of the furnace [provisional]. Mercury boils at 629 K (USGS B2131).
+min_k = 773.15
+max_k = 1073.15
+# The condenser: from where the printed rows begin (298.15 K, USGS B2131) to 473.15 K
+# [provisional]. What it lets through is the vapour pressure of mercury at its temperature.
+condenser_min_k = 298.15
+condenser_max_k = 473.15
+# Oxygen supplied per oxygen that burns every sulfide of the charge.
+air_ratio_max = 1.5
+# Good furnaces lose 6 to 8 % of the mercury, old ones 4.4 to 25 % (S pp.263, 272). The split
+# is [provisional]: left in the burnt ore, lost into the walls and joints, and taken by the
+# soot ("stupp"), of which the working of the soot recovers 80 %.
+residue = 0.01
+walls = 0.05
+soot = 0.10
+soot_recovered = 0.80
+
+[vermilion]
+# "16 parts of sulphur are added to 84 parts of mercury" (S p.344). [source, OCR] The bench
+# does not force the ratio; this is the printed charge.
+mercury_parts = 84.0
+sulfur_parts = 16.0
+# The retort: the accepted range [provisional]; the source prints no temperature.
+min_k = 823.15
+max_k = 973.15
+# Share of the sulfide lost with the broken condensers and hoods [provisional].
+loss = 0.01
+
+# The ore samples of the mercury bench, mass fractions; the rest is quartz. [provisional]
+[[ore]]
+id = "cinnabar-rich"
+hgs = 0.12
+fes2 = 0.02
+
+[[ore]]
+id = "cinnabar-poor"
+hgs = 0.02
+fes2 = 0.02

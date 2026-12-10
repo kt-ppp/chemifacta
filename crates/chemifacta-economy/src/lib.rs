@@ -3659,6 +3659,11 @@ fn ware_quote(
         | Ware::Lead
         | Ware::Litharge
         | Ware::Zinc
+        | Ware::Tin
+        | Ware::Bronze
+        | Ware::Tinplate
+        | Ware::Mercury
+        | Ware::Vermilion
         | Ware::Accumulator
         | Ware::PhotoPaper
         | Ware::SiliconMetal

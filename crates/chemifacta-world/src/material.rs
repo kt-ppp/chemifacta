@@ -90,11 +90,17 @@ pub enum Substance {
     Anatase,
     /// Sphalerite ZnS, the zinc blende of the carbonate hills (MET4).
     Sphalerite,
+    /// Cassiterite SnO2, the tin of the coastal lode (MET5).
+    Cassiterite,
+    /// Arsenopyrite FeAsS of the tin lode (MET5).
+    Arsenopyrite,
+    /// Cinnabar HgS of the volcanic field (MET5).
+    Cinnabar,
 }
 
 impl Substance {
     /// Every substance in fixed enum order (conservation audits iterate this).
-    pub const ALL: [Self; 33] = [
+    pub const ALL: [Self; 36] = [
         Self::NaCl,
         Self::MgCl2,
         Self::CaCl2,
@@ -128,6 +134,9 @@ impl Substance {
         Self::Boehmite,
         Self::Anatase,
         Self::Sphalerite,
+        Self::Cassiterite,
+        Self::Arsenopyrite,
+        Self::Cinnabar,
     ];
     pub fn formula(self) -> &'static str {
         match self {
@@ -164,6 +173,9 @@ impl Substance {
             Self::Boehmite => "AlO(OH)",
             Self::Anatase => "TiO2",
             Self::Sphalerite => "ZnS",
+            Self::Cassiterite => "SnO2",
+            Self::Arsenopyrite => "FeAsS",
+            Self::Cinnabar => "HgS",
         }
     }
     pub fn is_salt(self) -> bool {

@@ -17,6 +17,7 @@ pub mod equilibrium;
 pub mod lead;
 pub mod lead_smelt;
 pub mod lot;
+pub mod mercury;
 pub mod nickel;
 pub mod parkes;
 pub mod reduction;
@@ -25,6 +26,7 @@ pub mod silver;
 pub mod silver_works;
 pub mod slag;
 pub mod thermo;
+pub mod tin;
 pub mod zinc;
 
 use thiserror::Error;

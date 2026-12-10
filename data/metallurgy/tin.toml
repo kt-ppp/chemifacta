@@ -1,0 +1,101 @@
+# MET5 (docs/process/MET5.md): the values of the tin core, from the calcination of a lode
+# concentrate to refined tin, bronze and tinplate.
+# Each value says what it is: [source] a printed figure, [estimate] computed from printed data,
+# [provisional] a game setting with no printed figure, [simplification] a model choice.
+# L = H. Louis, The Metallurgy of Tin (1911), archive.org metallurgyoftin00louiuoft (OCR).
+# W = R. Watson, Chemical Essays IV (1786), p.201 (page image).
+# M = McCulloch, Dictionary of Commerce (1835), p.1159 (page image).
+schema_version = 1
+
+[calcine]
+# The accepted range of the calciner [provisional].
+min_k = 873.15
+max_k = 1073.15
+# Oxygen supplied per oxygen that burns every arsenopyrite grain of the charge.
+air_ratio_max = 1.5
+# Share of the arsenic driven off as As2O3 fume with enough air [provisional]. The rest stays
+# as arsenopyrite [simplification].
+arsenic_to_fume = 0.90
+
+[smelt]
+# "about the melting point of cast iron" (L p.95); the range around it is [provisional].
+min_k = 1423.15
+max_k = 1673.15
+# Of the tin of the charge, 83 % comes down as crude metal and 17 % stays in the rich slag
+# (L pp.123-125). [source, OCR]
+tin_to_slag = 0.17
+# The rich slag holds 20 to 40 % tin (L pp.123-125): a charge with little gangue cannot hold
+# more than this. [source, OCR; the cap is a simplification]
+slag_tin_max = 0.40
+# Crude tin of 99.5 % Sn: the rest counted as iron (L pp.123-125). [source, OCR]
+crude_iron = 0.005
+# Carbon of the charge per carbon that reduces the iron oxide to FeO and the tin that should
+# come down, above which the surplus reduces iron into the metal [provisional]: the practice
+# charge (anthracite 15 to 20 % of the ore, L p.94) stays below it.
+carbon_ratio_free = 1.6
+
+[slag]
+min_k = 1423.15
+max_k = 1673.15
+# Tin recovered from the rich slag, so that about 2 % of the tin of the ore is lost in all
+# (17 % goes to the slag; L pp.123-125). [estimate]
+recovered = 0.88
+# Rough metal of 95.5 % Sn, the rest iron (L p.124). [source, OCR]
+rough_iron = 0.045
+
+[refine]
+# The liquation hearth and the boiling kettle: just above the melting point of tin
+# [provisional].
+min_k = 510.0
+max_k = 700.0
+# Iron left in refined tin (L pp.126-127). [source, OCR]
+refined_iron = 0.0014
+# Tin held by the dross per iron removed, mass: dross of 65 % Sn and 11.5 % Fe (L p.127).
+# [source, OCR]
+dross_tin_per_iron = 5.652
+# Share of the tin of the dross that the boiling has oxidised [provisional].
+dross_oxidised = 0.5
+
+[bronze]
+# Above the melting point of copper (USGS B2131); the upper end [provisional] is where the
+# printed rows of cassiterite end.
+min_k = 1357.8
+max_k = 1500.0
+# The most tin of an alloy this model casts [provisional].
+tin_max = 0.35
+# Share of the tin burnt on the pot [provisional].
+tin_burn = 0.01
+# Names by the tin fraction (W): gunmetal about 9 to 11 %, bell metal about 20 %, speculum
+# metal about 33 %. The edges are [provisional].
+gunmetal = [0.08, 0.12]
+bell_metal = [0.18, 0.23]
+speculum = [0.30, 0.35]
+
+[tinplate]
+# The tin pot under tallow: above the melting point of tin and below where the grease burns
+# [provisional].
+min_k = 513.15
+max_k = 603.15
+# "one pound of tin covers 28 1/3 square feet" of iron (W p.201): 172 g/m2 on each face.
+# [source]
+tin_kg_per_m2_face = 0.172
+# Area of one face per mass of black plate: a box of 225 plates 13 3/4 x 10 in weighing
+# 112 lb with 6.9 kg of tin (M p.1159, W). [estimate]
+plate_m2_per_kg = 0.4547
+# Iron dissolved by the pickle [provisional].
+pickle_loss = 0.01
+
+# The ore samples of the tin bench, mass fractions; the rest is quartz. [provisional]
+# Stream tin is nearly clean cassiterite (L ch. III); the lode concentrate is the dressed ore
+# of a works (SnO2 80 %, MET5.md question 3).
+[[ore]]
+id = "stream-tin"
+sno2 = 0.95
+fe2o3 = 0.02
+feass = 0.0
+
+[[ore]]
+id = "lode-concentrate"
+sno2 = 0.80
+fe2o3 = 0.06
+feass = 0.06

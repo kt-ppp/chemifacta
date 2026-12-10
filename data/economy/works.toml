@@ -488,3 +488,82 @@ concrete = 0.4
 lead = 30.0
 water = 300.0
 concrete = 200.0
+
+# MET5 (docs/process/MET5.md): the tin smelter (スズの製錬所): stamps and washing, calciner,
+# reverberatory and slag furnaces, liquation and boiling. People: the smelting itself takes
+# little (4 furnaces and 16 people for 2 t charges at Penzance, Louis 1911 p.96, OCR); the
+# stamping and washing of the ore make up the rest [provisional]. Construction [provisional].
+[tin_smelter_works]
+t_per_person_day = 1.0
+plant_silver_per_t_per_day = 60000
+
+[tin_smelter]
+# The washing keeps 70 % of the cassiterite in a concentrate of 80 % SnO2 [provisional].
+dressing_recovery = 0.70
+concentrate_sno2 = 0.80
+calcine_k = 973.15
+air_ratio = 1.5
+calcine_hold_s = 14400.0
+smelt_k = 1473.15
+smelt_hold_s = 21600.0
+refine_k = 573.15
+refine_hold_s = 14400.0
+# About a ton of coal to a ton of concentrate, of which anthracite mixed in as the reducer is
+# 15-20 % (Louis pp.94, 96, OCR).
+reducing_coal_kg_per_kg_concentrate = 0.20
+heating_coal_kg_per_kg_concentrate = 0.80
+# Scrap iron 4.7 % of the tin made (Louis pp.123-125, OCR); lime and coal of the slag
+# furnace [provisional].
+scrap_iron_kg_per_kg_metal = 0.047
+lime_kg_per_kg_slag = 0.10
+slag_coal_kg_per_kg_slag = 0.20
+scrap_iron_silver_per_kg = 6.4
+lime_silver_per_kg = 0.65
+
+# MET5: the bronze foundry (青銅の鋳造所), crucibles. People and construction [provisional].
+[bronze_foundry_works]
+t_per_person_day = 0.1
+plant_silver_per_t_per_day = 30000
+
+[bronze_foundry]
+# Gunmetal (about 9-11 % tin, Watson 1786).
+tin_share = 0.10
+melt_k = 1423.15
+hold_s = 3600.0
+coal_kg_per_kg_charge = 0.5
+
+# MET5: the tinplate works (ブリキの工場). People and construction [provisional].
+[tinplate_works]
+t_per_person_day = 0.05
+plant_silver_per_t_per_day = 90000
+
+[tinplate]
+bath_k = 573.15
+hold_s = 3600.0
+# Pickling takes 1 % of the plate (the core's value); acid in excess of it, water, the tallow
+# on the pots and the coal [provisional].
+acid_kg_per_kg_plate = 0.03
+water_kg_per_kg_plate = 0.30
+tallow_kg_per_kg_plate = 0.03
+coal_kg_per_kg_plate = 0.5
+plate_silver_per_kg = 19.2
+acid_silver_per_kg = 30.75
+tallow_silver_per_kg = 33.98
+
+# MET5: the mercury works (水銀の製錬所). People and construction [provisional].
+[mercury_works]
+t_per_person_day = 2.0
+plant_silver_per_t_per_day = 60000
+
+[mercury]
+furnace_k = 973.15
+condenser_k = 298.15
+air_ratio = 1.5
+roast_hold_s = 14400.0
+# Almaden: 18 cwt of coal to 14.5 t of ore (Schnabel II p.272, OCR): 62 kg a tonne.
+coal_kg_per_kg_ore = 0.062
+sublime_k = 873.15
+sublime_hold_s = 7200.0
+# [provisional].
+coal_kg_per_kg_vermilion = 1.0
+sulfur_silver_per_kg = 2.17

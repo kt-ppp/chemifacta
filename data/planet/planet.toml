@@ -148,7 +148,7 @@ position_km = { x = 420, z = 180 }
 population = 42000
 climate_zone = "humid"
 geology = [["Sandstone", 59], ["CoalBearingSediments", 23], ["CarbonateHills", 15], ["Alluvium", 3]]
-resources = ["seawater", "limestone", "coal", "thorium_ore"]
+resources = ["seawater", "limestone", "coal", "thorium_ore", "tin_ore"]
 [slots.generation]
 shelf_depth_mm = 80000
 mean_temperature_millikelvin = 287150
@@ -205,7 +205,7 @@ position_km = { x = 350, z = -400 }
 population = 9000
 climate_zone = "dry_subhumid"
 geology = [["Volcanic", 65], ["Sandstone", 20], ["Alluvium", 15]]
-resources = ["hot_spring_water", "native_sulfur", "pumice"]
+resources = ["hot_spring_water", "native_sulfur", "pumice", "mercury_ore"]
 [slots.generation]
 floor_elevation_mm = 900000
 mean_temperature_millikelvin = 286150

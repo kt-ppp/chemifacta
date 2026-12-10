@@ -191,7 +191,7 @@ pub fn zinc_lab(seed: u64) -> Result<Lab, LabError> {
 }
 
 impl Lab {
-    fn put_made(&self, b: &mut Bench, id: &str, lot: Lot) -> Result<(), LabError> {
+    pub(crate) fn put_made(&self, b: &mut Bench, id: &str, lot: Lot) -> Result<(), LabError> {
         if !lot.components.is_empty() {
             self.put_lot(b, id, lot)?;
         }

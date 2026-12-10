@@ -243,6 +243,17 @@ pub(crate) struct MarketState {
     /// MET4: smelted zinc.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) zinc: Option<crate::ceramics_market::WareMarkets>,
+    /// MET5: tin, gunmetal, tinplate, mercury and vermilion.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) tin: Option<crate::ceramics_market::WareMarkets>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) bronze: Option<crate::ceramics_market::WareMarkets>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) tinplate: Option<crate::ceramics_market::WareMarkets>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) mercury: Option<crate::ceramics_market::WareMarkets>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) vermilion: Option<crate::ceramics_market::WareMarkets>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) fertilizer: Option<crate::fertilizer_market::FertilizerMarkets>,
     /// ECON2b-1: the merchant's sulfuric acid and ammonia in model A, both
@@ -335,6 +346,11 @@ impl MarketState {
             lead: None,
             litharge: None,
             zinc: None,
+            tin: None,
+            bronze: None,
+            tinplate: None,
+            mercury: None,
+            vermilion: None,
             milk_supply: None,
             fertilizer: settings.fertilizer.as_ref().map(|f| {
                 crate::fertilizer_market::new_home(settings.default_population, f)

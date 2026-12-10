@@ -108,6 +108,8 @@ fn deposits_follow_geology_and_have_finite_compositions() {
             Mineral::Galena | Mineral::Uraninite | Mineral::Bauxite | Mineral::Sphalerite => {
                 Geology::CarbonateHills
             }
+            Mineral::Cassiterite => Geology::Sandstone,
+            Mineral::Cinnabar => Geology::Volcanic,
         };
         assert_eq!(region.truth().terrain().geology_at(cell), Some(expected));
         assert!(d.grade_ppm().unwrap() > 0);

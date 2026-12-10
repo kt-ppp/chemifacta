@@ -287,6 +287,12 @@ fn ware_arg(ware: &GString) -> Result<chemifacta_economy::Ware, MineRefusal> {
         "litharge" => Ok(chemifacta_economy::Ware::Litharge),
         // MET4.
         "zinc" => Ok(chemifacta_economy::Ware::Zinc),
+        // MET5.
+        "tin" => Ok(chemifacta_economy::Ware::Tin),
+        "bronze" => Ok(chemifacta_economy::Ware::Bronze),
+        "tinplate" => Ok(chemifacta_economy::Ware::Tinplate),
+        "mercury" => Ok(chemifacta_economy::Ware::Mercury),
+        "vermilion" => Ok(chemifacta_economy::Ware::Vermilion),
         // ADV1e.
         "accumulator" => Ok(chemifacta_economy::Ware::Accumulator),
         "photo_paper" => Ok(chemifacta_economy::Ware::PhotoPaper),
@@ -559,6 +565,20 @@ fn record_view(w: &Works) -> Value {
             "heating_coal_kg": z.heating_coal_kg,
             "recovery": z.recovery,
         });
+    }
+    // MET5: the days of the tin, bronze, tinplate and mercury works (their screens are not
+    // built yet): the records' own numbers.
+    if let Some(t) = &r.tin_smelter {
+        v["tin_smelter"] = json!(t);
+    }
+    if let Some(b) = &r.bronze_foundry {
+        v["bronze_foundry"] = json!(b);
+    }
+    if let Some(t) = &r.tinplate {
+        v["tinplate"] = json!(t);
+    }
+    if let Some(m) = &r.mercury {
+        v["mercury"] = json!(m);
     }
     if let Some(l) = &r.lead_reverberatory {
         v["lead_reverberatory"] = json!({
@@ -1109,6 +1129,35 @@ impl EconomySession {
         })())
     }
 
+    /// MET5: the share of a mercury works' mercury made into vermilion, 0 to 1, from the next
+    /// day (no screen yet).
+    #[func]
+    fn set_mercury_works_in(
+        &mut self,
+        world: Gd<WorldSession>,
+        region: i64,
+        works_id: i64,
+        vermilion_share: f64,
+    ) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
+        works_response((|| {
+            let n = region_arg(region)?;
+            let id = id_arg(works_id)?;
+            self.mine_command(world, |planet| {
+                planet
+                    .set_mercury_works(
+                        n,
+                        id,
+                        chemifacta_economy::regional::works::MercuryWorksState { vermilion_share },
+                    )
+                    .map_err(works_refusal)?;
+                Ok(json!({"works_id": id, "region": n}))
+            })
+        })())
+    }
+
     /// MET4: a silver refinery's desilvering route from the next day: the Parkes route with
     /// this zinc per lead by weight, or the Pattinson chain when it is 0.
     #[func]
@@ -1600,6 +1649,12 @@ impl EconomySession {
                 ("litharge_market", chemifacta_economy::Ware::Litharge),
                 // MET4.
                 ("zinc_market", chemifacta_economy::Ware::Zinc),
+                // MET5.
+                ("tin_market", chemifacta_economy::Ware::Tin),
+                ("bronze_market", chemifacta_economy::Ware::Bronze),
+                ("tinplate_market", chemifacta_economy::Ware::Tinplate),
+                ("mercury_market", chemifacta_economy::Ware::Mercury),
+                ("vermilion_market", chemifacta_economy::Ware::Vermilion),
                 // ADV1e.
                 ("accumulator_market", chemifacta_economy::Ware::Accumulator),
                 ("photo_paper_market", chemifacta_economy::Ware::PhotoPaper),
@@ -3354,6 +3409,10 @@ mod tests {
             wet_copper: None,
             lead_reverberatory: None,
             zinc_smelter: None,
+            tin_smelter: None,
+            bronze_foundry: None,
+            tinplate: None,
+            mercury: None,
             lead_blast: None,
             copper_smelter: None,
             silver_refinery: None,
@@ -3592,6 +3651,10 @@ mod tests {
                 wet_copper: None,
                 lead_reverberatory: None,
                 zinc_smelter: None,
+                tin_smelter: None,
+                bronze_foundry: None,
+                tinplate: None,
+                mercury: None,
                 lead_blast: None,
                 copper_smelter: None,
                 silver_refinery: None,
@@ -3647,6 +3710,7 @@ mod tests {
             wet_copper: None,
             lead_reverberatory: None,
             zinc_smelter: None,
+            mercury: None,
             lead_blast: None,
             copper_smelter: None,
             silver_refinery: None,

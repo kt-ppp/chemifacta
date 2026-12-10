@@ -1,0 +1,100 @@
+# MET5 (docs/process/MET5.md): tin, gunmetal, tinplate, mercury and vermilion as products of
+# ECON1b's model A in every city market, as lead (data/economy/lead-market.toml). Each is
+# captured into a save by one replayed command when the first works that makes it is built.
+# The prices are of the base era (price-eras.toml, which holds the sources); the demands are
+# estimates or [provisional] settings, never set from a profit target.
+schema_version = 1
+classification = "provisional"
+
+# P0: British bar tin 1782-94, median 84s 8d a cwt (Tooke II p.418, page image) [史料].
+# D0: the tin coined in 1826-31 less the exports, mean 2.5 kt, over 16.3 million people
+# (McCulloch 1835 pp.1159-1160, page images) [推算].
+[tin]
+reference_price_per_kg = 66.7
+kg_per_person_year = 0.15
+# As lead [provisional].
+elasticity = 0.5
+[[tin.bands]]
+name = "local_smelters"
+capacity_ratio = 1.5
+cost_low_ratio = 0.65
+cost_high_ratio = 1.35
+[[tin.bands]]
+name = "imports"
+capacity_ratio = 0.5
+cost_low_ratio = 0.80
+cost_high_ratio = 1.20
+
+# P0: the metals of a kg of gunmetal at their base-era prices and the casting [推算].
+# D0 [provisional].
+[bronze]
+reference_price_per_kg = 65.98
+kg_per_person_year = 0.1
+# As lead [provisional].
+elasticity = 0.5
+[[bronze.bands]]
+name = "local_smelters"
+capacity_ratio = 1.5
+cost_low_ratio = 0.65
+cost_high_ratio = 1.35
+[[bronze.bands]]
+name = "imports"
+capacity_ratio = 0.5
+cost_low_ratio = 0.80
+cost_high_ratio = 1.20
+
+# P0: tin's price times that of a box of IC plate over a cwt of bar tin in March 1834,
+# 38s / 77.5s (McCulloch p.1160, page image) [推算]. D0 [provisional].
+[tinplate]
+reference_price_per_kg = 32.7
+kg_per_person_year = 0.3
+# As lead [provisional].
+elasticity = 0.5
+[[tinplate.bands]]
+name = "local_smelters"
+capacity_ratio = 1.5
+cost_low_ratio = 0.65
+cost_high_ratio = 1.35
+[[tinplate.bands]]
+name = "imports"
+capacity_ratio = 0.5
+cost_low_ratio = 0.80
+cost_high_ratio = 1.20
+
+# P0: the price at which the Crown supplied the Almaden mercury to the mines of Mexico from
+# 1777, 41 pesos 2 reales the quintal (Humboldt III p.283): a royal monopoly price, not a
+# market quotation [推算]. D0: the mercury kept for home use in 1831, 192,310 lb
+# (McCulloch p.800, page image), over 16.3 million people [推算].
+[mercury]
+reference_price_per_kg = 157.0
+kg_per_person_year = 0.0054
+# As lead [provisional].
+elasticity = 0.5
+[[mercury.bands]]
+name = "local_smelters"
+capacity_ratio = 1.5
+cost_low_ratio = 0.65
+cost_high_ratio = 1.35
+[[mercury.bands]]
+name = "imports"
+capacity_ratio = 0.5
+cost_low_ratio = 0.80
+cost_high_ratio = 1.20
+
+# P0: the mercury, sulfur and coal of a kg at their prices and the retorts' work [推算].
+# D0 [provisional].
+[vermilion]
+reference_price_per_kg = 142.33
+kg_per_person_year = 0.001
+# As lead [provisional].
+elasticity = 0.5
+[[vermilion.bands]]
+name = "local_smelters"
+capacity_ratio = 1.5
+cost_low_ratio = 0.65
+cost_high_ratio = 1.35
+[[vermilion.bands]]
+name = "imports"
+capacity_ratio = 0.5
+cost_low_ratio = 0.80
+cost_high_ratio = 1.20

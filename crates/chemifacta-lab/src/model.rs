@@ -485,6 +485,98 @@ pub enum Operation {
         skimmings: String,
         settings: chemifacta_core::metallurgy::silver::PattinsonSettings,
     },
+    /// MET5: calcine a tin concentrate to drive off its arsenic.
+    CalcineTinOre {
+        charge: String,
+        product: String,
+        settings: chemifacta_core::metallurgy::tin::TinCalcineSettings,
+    },
+    /// MET5: smelt tin ore (or returned dross) with a reducing fuel.
+    SmeltTin {
+        charge: String,
+        fuel: String,
+        metal: String,
+        slag: String,
+        settings: chemifacta_core::metallurgy::tin::TinSmeltSettings,
+    },
+    /// MET5: smelt the rich slag again with scrap iron, lime (if given) and fuel.
+    SmeltTinSlag {
+        slag: String,
+        scrap: String,
+        lime: Option<String>,
+        fuel: String,
+        metal: String,
+        residue: String,
+        settings: chemifacta_core::metallurgy::tin::TinSmeltSettings,
+    },
+    /// MET5: liquate and pole crude tin.
+    RefineTin {
+        crude: String,
+        refined: String,
+        dross: String,
+        settings: chemifacta_core::metallurgy::tin::TinRefineSettings,
+    },
+    /// MET5: melt copper and stir tin into it.
+    CastBronze {
+        copper: String,
+        tin: String,
+        bronze: String,
+        skimmings: String,
+        settings: chemifacta_core::metallurgy::tin::BronzeSettings,
+    },
+    /// MET5: pickle black plate and dip it in molten tin; the tin left stays in `tin`.
+    DipTinplate {
+        plate: String,
+        pickle: String,
+        tin: String,
+        tinplate: String,
+        liquor: String,
+        settings: chemifacta_core::metallurgy::tin::TinplateSettings,
+    },
+    /// MET5: bring the tin of a sample down as its oxide, ignite it and weigh the SnO2.
+    AssayTin {
+        sample: String,
+        instrument: String,
+    },
+    /// MET5: the tin mass fraction from the player's weighings only.
+    CalculateTinFraction {
+        balance: String,
+        sno2_kg: f64,
+        sample_kg: f64,
+    },
+    /// MET5: roast cinnabar ore and condense the mercury.
+    RoastCinnabar {
+        charge: String,
+        quicksilver: String,
+        soot: String,
+        residue: String,
+        settings: chemifacta_core::metallurgy::mercury::MercuryRoastSettings,
+    },
+    /// MET5: distil a sample with lime and weigh the mercury.
+    AssayMercury {
+        sample: String,
+        instrument: String,
+    },
+    /// MET5: the mercury mass fraction from the player's weighings only.
+    CalculateMercuryFraction {
+        balance: String,
+        hg_kg: f64,
+        sample_kg: f64,
+    },
+    /// MET5: turn mercury and sulfur together until they are black.
+    GrindEthiops {
+        mercury: String,
+        sulfur: String,
+        ethiops: String,
+    },
+    /// MET5: sublime the black mass into red vermilion.
+    SublimeVermilion {
+        ethiops: String,
+        vermilion: String,
+        quicksilver: String,
+        residue: String,
+        settings: chemifacta_core::metallurgy::mercury::SublimeSettings,
+    },
     /// MET4: roast zinc blende in air, or calcine calamine; the roasted ore goes to `product`.
     RoastZincOre {
         charge: String,
@@ -3152,6 +3244,10 @@ pub enum Warning {
     LeadFumeHazard,
     /// MET4: a roast gives off sulfur dioxide.
     SulfurDioxideHazard,
+    /// MET5: fume holding arsenic(III) oxide.
+    ArsenicFumeHazard,
+    /// MET5: mercury vapour, which harms the nerves.
+    MercuryVapourHazard,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -3328,6 +3424,9 @@ pub enum PlayerNotice {
     CarbonMonoxideHazard,
     LeadFumeHazard,
     SulfurDioxideHazard,
+    /// MET5 safety warnings.
+    ArsenicFumeHazard,
+    MercuryVapourHazard,
 }
 
 impl StepResult {
@@ -3373,6 +3472,8 @@ impl StepResult {
                 Warning::CarbonMonoxideHazard => PlayerNotice::CarbonMonoxideHazard,
                 Warning::LeadFumeHazard => PlayerNotice::LeadFumeHazard,
                 Warning::SulfurDioxideHazard => PlayerNotice::SulfurDioxideHazard,
+                Warning::ArsenicFumeHazard => PlayerNotice::ArsenicFumeHazard,
+                Warning::MercuryVapourHazard => PlayerNotice::MercuryVapourHazard,
                 _ => PlayerNotice::ApproximateModel,
             };
             if !notices.contains(&notice) {
