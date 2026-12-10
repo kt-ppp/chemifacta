@@ -1,0 +1,19 @@
+# GEO1d-4: reference prices of the feldspar of the granite massif's pegmatite (docs/process/GEO1d.md).
+# No market reads this file yet (the porcelain kiln, GEO1d-5, is a later stage); it holds the price
+# the ECON ledger (price-eras.toml) names, so the kiln's market takes it from here. All values are
+# silver per kg at the gold parity of dollars (164.39 coins a dollar, the ledger's anchor) [provisional].
+#
+# Source: E. S. Bastin, Economic Geology of the Feldspar Deposits of the United States, USGS
+# Bulletin 420 (1910), p.21, "Prices of feldspar f. o. b. mills" (page image read; public domain):
+#   crude No. 2 ("Standard") Connecticut 3.50-4.00 dollars a long ton (Maine 2.50-3.00);
+#   ground No. 2 ("Standard") Connecticut 5.50-6.50 dollars a short ton.
+# The mid values are used: crude 3.75 / 1016.05 kg x 164.39 = 0.607; ground 6.00 / 907.18 kg x 164.39 = 1.087.
+# The bulletin gives these as "about" prices of the day (about 1909); the year is that of the book. A
+# potash-feldspar pegmatite, the ground spar of pottery (grade No. 1 brings 2-4 dollars a short ton more).
+schema_version = 1
+
+[crude_feldspar]
+reference_price_per_kg = 0.607
+
+[ground_feldspar]
+reference_price_per_kg = 1.087

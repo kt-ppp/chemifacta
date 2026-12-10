@@ -1,7 +1,8 @@
 extends PanelContainer
 ## CER1c 「窯業の実験」 (docs/design/cer1c-screens.md): the samples and the
 ## batch or mortar (left), the operations of the glass and of the lime and
-## binders benches (centre, switched by 「ガラス」「石灰と結合材」 at the top),
+## binders and porcelain benches (centre, switched by 「ガラス」「石灰と結合材」
+## 「磁器」 at the top; GEO1d-3b: the porcelain bench's texts are 「（仮）」),
 ## the research notebook (right). The native CeramicsSession owns both
 ## benches and their chemistry; every operation goes into one draft and is
 ## requested as research work (RT1: the panel stays as it was until the
@@ -21,6 +22,7 @@ const KEY := "ceramics"
 const HOME_REGION := 1
 const GLASS := "glass"
 const LIME := "lime"
+const PORCELAIN := "porcelain"
 ## Refusal codes of each bench -> catalog keys (cer1c-screens.md 断るとき).
 const GLASS_REFUSALS := {
 	"not_melted": "ceramics_panel.glass.refusal.not_melted",
@@ -57,6 +59,17 @@ const LIME_REFUSALS := {
 	"water": "ceramics_panel.lime.refusal.unsupported",
 	"occupied": "ceramics_panel.lime.refusal.occupied",
 }
+const PORCELAIN_REFUSALS := {
+	"no_body": "ceramics_panel.porcelain.refusal.no_body",
+	"no_piece": "ceramics_panel.porcelain.refusal.no_piece",
+	"no_glaze": "ceramics_panel.porcelain.refusal.no_glaze",
+	"kiln_range": "ceramics_panel.porcelain.refusal.kiln_range",
+	"bloats": "ceramics_panel.porcelain.refusal.bloats",
+	"too_much_glaze": "ceramics_panel.porcelain.refusal.too_much_glaze",
+	"not_glazable": "ceramics_panel.porcelain.refusal.not_glazable",
+	"unsupported": "ceramics_panel.porcelain.refusal.unsupported",
+	"occupied": "ceramics_panel.porcelain.refusal.occupied",
+}
 ## Codes both benches word alike (the survey's as the metallurgy panel).
 const COMMON_REFUSALS := {
 	"short": "ceramics_panel.refusal.short",
@@ -71,12 +84,16 @@ const STOCKS := {
 	"lime-limestone": "ceramics_panel.name.limestone", "lime-clayey-limestone": "ceramics_panel.name.clayey_limestone",
 	"lime-quicklime": "ceramics_panel.name.quicklime", "lime-hydrate": "ceramics_panel.name.slaked_lime",
 	"lime-sand": "ceramics_panel.name.lime_sand", "lime-water": "ceramics_panel.name.water",
+	"por-kaolin": "ceramics_panel.name.kaolin", "por-flint": "ceramics_panel.name.flint",
+	"por-potash-feldspar": "ceramics_panel.name.potash_feldspar", "por-soda-feldspar": "ceramics_panel.name.soda_feldspar",
+	"por-mica": "ceramics_panel.name.mica", "por-whiting": "ceramics_panel.name.whiting",
 }
 ## Warehouse and received lots by their ledger material.
 const MATERIALS := {
 	"material.river_sand": "ceramics_panel.name.sand", "material.soda_ash": "ceramics_panel.name.soda_ash",
 	"material.soda_lime_glass": "ceramics_panel.name.cullet", "material.argillaceous_limestone": "ceramics_panel.name.clayey_limestone",
 	"material.quicklime": "ceramics_panel.name.quicklime", "material.slaked_lime": "ceramics_panel.name.slaked_lime",
+	"material.pegmatite_ore": "ceramics_panel.name.pegmatite",
 }
 ## The glass batch's rows: role, input, the stock, warehouse materials, and
 ## whether a land sample of a survey may go in.
@@ -93,6 +110,25 @@ const MORTAR_ROWS := [
 	{"role": "binder", "label": "ceramics_panel.lime.binder", "stocks": ["lime-hydrate"], "tags": ["slaked"], "materials": ["material.slaked_lime"], "land": false, "grams": 30.0},
 	{"role": "sand", "label": "ceramics_panel.lime.sand", "stocks": ["lime-sand"], "materials": ["material.river_sand"], "land": true, "grams": 170.0},
 	{"role": "water", "label": "ceramics_panel.lime.water", "stocks": ["lime-water"], "materials": [], "land": false, "grams": 30.0},
+]
+## GEO1d-3b: the porcelain bench's rows (the body's and the glaze's), by role: the label of
+## the row, its stock, the warehouse materials and whether a land sample may go in, and the
+## grams the row starts with (a hard-paste body of kaolin, flint and potash feldspar 2:1:1;
+## a feldspar and whiting glaze: a starting recipe, not a result of the model).
+const BODY_ROWS := [
+	{"role": "kaolin", "label": "ceramics_panel.porcelain.kaolin", "stocks": ["por-kaolin"], "materials": [], "land": true, "grams": 500.0},
+	{"role": "flint", "label": "ceramics_panel.porcelain.flint", "stocks": ["por-flint"], "materials": ["material.river_sand"], "land": true, "grams": 250.0},
+	{"role": "potash_feldspar", "label": "ceramics_panel.porcelain.potash_feldspar", "stocks": ["por-potash-feldspar"], "materials": ["material.pegmatite_ore"], "land": true, "grams": 250.0},
+	{"role": "soda_feldspar", "label": "ceramics_panel.porcelain.soda_feldspar", "stocks": ["por-soda-feldspar"], "materials": [], "land": false, "grams": 0.0},
+	{"role": "mica", "label": "ceramics_panel.porcelain.mica", "stocks": ["por-mica"], "materials": [], "land": false, "grams": 0.0},
+	{"role": "whiting", "label": "ceramics_panel.porcelain.whiting", "stocks": ["por-whiting"], "materials": [], "land": false, "grams": 0.0},
+]
+const GLAZE_ROWS := [
+	{"role": "potash_feldspar", "label": "ceramics_panel.porcelain.potash_feldspar", "stocks": ["por-potash-feldspar"], "materials": [], "land": false, "grams": 40.0},
+	{"role": "flint", "label": "ceramics_panel.porcelain.flint", "stocks": ["por-flint"], "materials": [], "land": false, "grams": 15.0},
+	{"role": "whiting", "label": "ceramics_panel.porcelain.whiting", "stocks": ["por-whiting"], "materials": [], "land": false, "grams": 8.0},
+	{"role": "soda_feldspar", "label": "ceramics_panel.porcelain.soda_feldspar", "stocks": ["por-soda-feldspar"], "materials": [], "land": false, "grams": 0.0},
+	{"role": "kaolin", "label": "ceramics_panel.porcelain.kaolin", "stocks": ["por-kaolin"], "materials": [], "land": false, "grams": 0.0},
 ]
 ## Lots by their container's role.
 const TAG_NAMES := {
@@ -117,9 +153,16 @@ const STEPS := {
 	"test": ["test", "ceramics_panel.lime.test"],
 	"observe_lime": ["observe", "ceramics_panel.observe"],
 	"weigh_lime": ["weigh", "metallurgy_panel.assay.weigh"],
+	"body": ["body", "ceramics_panel.porcelain.weigh_body"],
+	"glaze_mix": ["glaze_mix", "ceramics_panel.porcelain.weigh_glaze"],
+	"fire_body": ["fire_body", "ceramics_panel.porcelain.fire_body"],
+	"fire_glaze": ["fire_glaze", "ceramics_panel.porcelain.fire_glaze"],
+	"observe_porcelain": ["observe", "ceramics_panel.observe"],
+	"weigh_porcelain": ["weigh", "metallurgy_panel.assay.weigh"],
+	"absorption": ["absorption", "ceramics_panel.porcelain.absorption"],
 }
 ## The work is named by its first of these, else by its first step.
-const MAIN_STEPS := ["melt", "form", "anneal", "cool_in_air", "calcine", "slake", "mould", "cure", "test"]
+const MAIN_STEPS := ["melt", "form", "anneal", "cool_in_air", "calcine", "slake", "mould", "cure", "test", "fire_body", "fire_glaze", "absorption"]
 const SHAPES := [["ceramics_panel.lime.shape.briquette", "briquette"], ["ceramics_panel.lime.shape.prism", "prism"],
 	["ceramics_panel.lime.shape.cylinder", "cylinder"], ["ceramics_panel.lime.shape.slab_one", "slab_one"], ["ceramics_panel.lime.shape.slab_two", "slab_two"]]
 const PLACES := [["ceramics_panel.lime.place.air", "air"], ["ceramics_panel.lime.place.moist", "moist"],
@@ -129,17 +172,25 @@ const GLASS_NOTES := ["ceramics_panel.glass.note.liquidus", "ceramics_panel.glas
 	"ceramics_panel.glass.note.crack", "ceramics_panel.glass.note.color"]
 const LIME_NOTES := ["ceramics_panel.lime.note.decomposition", "ceramics_panel.lime.note.hydraulic", "ceramics_panel.lime.note.slaking",
 	"ceramics_panel.lime.note.carbonation", "ceramics_panel.lime.note.strength"]
+const PORCELAIN_NOTES := ["ceramics_panel.porcelain.note.liquid", "ceramics_panel.porcelain.note.absorption", "ceramics_panel.porcelain.note.glaze",
+	"ceramics_panel.porcelain.note.amount", "ceramics_panel.porcelain.note.heat"]
 ## The controls the lock leaves (closing and switching the view).
-const KEEP := ["CloseCeramicsPanel", "CeramicsTabGlass", "CeramicsTabLime"]
+const KEEP := ["CloseCeramicsPanel", "CeramicsTabGlass", "CeramicsTabLime", "CeramicsTabPorcelain"]
 
 var session: RefCounted
 var side := GLASS
 var status: Label
 var tab_glass: Button
 var tab_lime: Button
+var tab_porcelain: Button
 # 左：試料と配合
 var glass_left: VBoxContainer
 var lime_left: VBoxContainer
+var porcelain_left: VBoxContainer
+var body_rows: Array = []
+var glaze_rows: Array = []
+var body_line: Label
+var glaze_line: Label
 ## Rows of a batch or a mortar: {"spec", "grams": SpinBox, "sources": OptionButton, "items": Array}.
 var batch_rows: Array = []
 var mortar_rows: Array = []
@@ -152,6 +203,11 @@ var draft_estimate: Label
 # 中：操作
 var glass_center: VBoxContainer
 var lime_center: VBoxContainer
+var porcelain_center: VBoxContainer
+var fire_temperature: SpinBox
+var fire_hold: SpinBox
+var glaze_temperature: SpinBox
+var glaze_hold: SpinBox
 var melt_temperature: SpinBox
 var melt_hold: SpinBox
 var form_temperature: SpinBox
@@ -173,6 +229,7 @@ var ship_button: Button
 var pending_line: Label
 var glass_results: VBoxContainer
 var lime_results: VBoxContainer
+var porcelain_results: VBoxContainer
 # 右：研究ノート
 var claim: LineEdit
 var predicted: SpinBox
@@ -210,8 +267,8 @@ static func refusal_text(response: Dictionary) -> String:
 	var kind := str(error.get("kind", ""))
 	var remote := Remote.refusal_text(response)
 	if not remote.is_empty(): return remote
-	var own: Dictionary = GLASS_REFUSALS if kind == GLASS else (LIME_REFUSALS if kind == LIME else {})
-	if kind in [GLASS, LIME]:
+	var own: Dictionary = {GLASS: GLASS_REFUSALS, LIME: LIME_REFUSALS, PORCELAIN: PORCELAIN_REFUSALS}.get(kind, {})
+	if kind in [GLASS, LIME, PORCELAIN]:
 		if own.has(code): return str(TranslationServer.translate(own[code]))
 		if COMMON_REFUSALS.has(code): return str(TranslationServer.translate(COMMON_REFUSALS[code]))
 	return Work.ResearchJobs.refusal_text(response)
@@ -220,6 +277,7 @@ static func refusal_text(response: Dictionary) -> String:
 ## The name of a lot by its container (standard stocks, roles) or material.
 static func lot_name(id: String, tag: String, material: Variant) -> String:
 	if STOCKS.has(id): return str(TranslationServer.translate(STOCKS[id]))
+	if id.begins_with("por-") and tag in ["body", "glaze", "piece"]: return View.ceramics_vessel(id)
 	if tag == "specimen": return View.ceramics_vessel(id)
 	if TAG_NAMES.has(tag): return str(TranslationServer.translate(TAG_NAMES[tag]))
 	var key := str(MATERIALS.get(str(material), ""))
@@ -238,6 +296,7 @@ func _ready() -> void:
 	var group := ButtonGroup.new()
 	tab_glass = _tab(header, tr("ceramics_panel.tab.glass"), GLASS, group, "CeramicsTabGlass")
 	tab_lime = _tab(header, tr("ceramics_panel.tab.lime"), LIME, group, "CeramicsTabLime")
+	tab_porcelain = _tab(header, tr("ceramics_panel.tab.porcelain"), PORCELAIN, group, "CeramicsTabPorcelain")
 	tab_glass.button_pressed = true
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -270,13 +329,15 @@ func _tab(parent: Node, text: String, key: String, group: ButtonGroup, node_name
 	return button
 
 
-## Show the glass or the lime and binders bench (the draft stays).
+## Show the glass, the lime and binders or the porcelain bench (the draft stays).
 func show_side(key: String) -> void:
 	side = key
 	tab_glass.set_pressed_no_signal(key == GLASS)
 	tab_lime.set_pressed_no_signal(key == LIME)
+	tab_porcelain.set_pressed_no_signal(key == PORCELAIN)
 	for node: Control in [glass_left, glass_center, glass_results]: node.visible = key == GLASS
 	for node: Control in [lime_left, lime_center, lime_results]: node.visible = key == LIME
+	for node: Control in [porcelain_left, porcelain_center, porcelain_results]: node.visible = key == PORCELAIN
 	_render_prediction()
 	if status != null and status.text != _pending_text: status.text = ""
 	refresh()
@@ -373,6 +434,22 @@ func _build_samples(left: VBoxContainer) -> void:
 	lime_grams = _number(lime_left, "metallurgy_panel.weigh_amount", 0.01, 2000, 0.01, 50, "LimeSampleGrams")
 	lime_source["grams"] = lime_grams
 	View.button(lime_left, tr("metallurgy_panel.weigh"), func(): sample()).name = "LimeSample"
+	# 磁器：素地と釉の配合
+	porcelain_left = View.column(left)
+	porcelain_left.add_theme_constant_override("separation", 6)
+	porcelain_left.add_child(View.label(tr("ceramics_panel.porcelain.body"), "NoteLabel"))
+	for spec: Dictionary in BODY_ROWS: body_rows.append(_row(porcelain_left, spec, "Body"))
+	View.button(porcelain_left, tr("ceramics_panel.porcelain.weigh_body"), func(): weigh_body()).name = "WeighBody"
+	body_line = View.label("", "MutedLabel", true)
+	body_line.name = "BodyGuide"
+	porcelain_left.add_child(body_line)
+	porcelain_left.add_child(HSeparator.new())
+	porcelain_left.add_child(View.label(tr("ceramics_panel.porcelain.glaze"), "NoteLabel"))
+	for spec: Dictionary in GLAZE_ROWS: glaze_rows.append(_row(porcelain_left, spec, "Glaze"))
+	View.button(porcelain_left, tr("ceramics_panel.porcelain.weigh_glaze"), func(): weigh_glaze()).name = "WeighGlaze"
+	glaze_line = View.label("", "MutedLabel", true)
+	glaze_line.name = "GlazeGuide"
+	porcelain_left.add_child(glaze_line)
 	# The draft: every operation, requested as one work.
 	left.add_child(HSeparator.new())
 	left.add_child(View.label(tr("research_work.draft.title"), "NoteLabel"))
@@ -442,6 +519,21 @@ func _build_operations(center: VBoxContainer) -> void:
 	var lime_looking := View.row(lime_center)
 	View.button(lime_looking, tr("ceramics_panel.observe"), func(): add_step({"kind": "observe_lime"})).name = "ObserveLime"
 	View.button(lime_looking, tr("metallurgy_panel.assay.weigh"), func(): add_step({"kind": "weigh_lime"})).name = "WeighLime"
+	# 磁器
+	porcelain_center = View.column(center)
+	porcelain_center.add_theme_constant_override("separation", 6)
+	fire_temperature = _number(porcelain_center, "metallurgy_panel.crucible.temperature", 25, 1520, 5, 1000, "FireTemperature")
+	fire_hold = _number(porcelain_center, "metallurgy_panel.crucible.hold", 0, 4320, 10, 180, "FireHold")
+	View.button(porcelain_center, tr("ceramics_panel.porcelain.fire_body"), func(): add_step({"kind": "fire_body", "temperature_c": fire_temperature.value, "hold_minutes": fire_hold.value})).name = "FireBody"
+	porcelain_center.add_child(HSeparator.new())
+	glaze_temperature = _number(porcelain_center, "metallurgy_panel.crucible.temperature", 25, 1520, 5, 1300, "GlazeTemperature")
+	glaze_hold = _number(porcelain_center, "metallurgy_panel.crucible.hold", 0, 4320, 10, 120, "GlazeHold")
+	View.button(porcelain_center, tr("ceramics_panel.porcelain.fire_glaze"), func(): add_step({"kind": "fire_glaze", "temperature_c": glaze_temperature.value, "hold_minutes": glaze_hold.value})).name = "FireGlaze"
+	porcelain_center.add_child(HSeparator.new())
+	var porcelain_looking := View.row(porcelain_center)
+	View.button(porcelain_looking, tr("ceramics_panel.observe"), func(): add_step({"kind": "observe_porcelain"})).name = "ObservePorcelain"
+	View.button(porcelain_looking, tr("metallurgy_panel.assay.weigh"), func(): add_step({"kind": "weigh_porcelain"})).name = "WeighPorcelain"
+	View.button(porcelain_center, tr("ceramics_panel.porcelain.absorption"), func(): add_step({"kind": "absorption"})).name = "TestAbsorption"
 	# 調査の試料を受け取る (the land samples chosen on the left).
 	receive_button = View.button(center, tr("metallurgy_panel.receive"), receive)
 	receive_button.name = "ReceiveSurveySample"
@@ -461,6 +553,10 @@ func _build_operations(center: VBoxContainer) -> void:
 	lime_results.name = "LimeResults"
 	lime_results.add_theme_constant_override("separation", 2)
 	center.add_child(lime_results)
+	porcelain_results = VBoxContainer.new()
+	porcelain_results.name = "PorcelainResults"
+	porcelain_results.add_theme_constant_override("separation", 2)
+	center.add_child(porcelain_results)
 
 
 func _build_notebook(right: VBoxContainer) -> void:
@@ -486,10 +582,10 @@ func _study_spec() -> Dictionary:
 		"source": evidence_source,
 		"number": {"spin": {"min": 0, "max": 5000, "step": 0.1, "suffix": "g", "value": 110},
 			"tolerance": {"min": 0.1, "max": 500, "step": 0.1, "suffix": "g", "value": 1},
-			"label": func(v: float): return tr("ceramics_panel.glass.predict") % ("%.1f" % v) if side == GLASS else tr("ceramics_panel.lime.predict") % ("%.2f" % v),
-			"statement": func(v: float): return SavedText.ceramics_prediction_glass_mass(v) if side == GLASS else SavedText.ceramics_prediction_strength(v),
-			"unit": func(): return "Kilogram" if side == GLASS else "Pascal",
-			"scale": func(): return 0.001 if side == GLASS else 1.0e6},
+			"label": func(v: float): return tr("ceramics_panel.lime.predict") % ("%.2f" % v) if side == LIME else tr("ceramics_panel.glass.predict" if side == GLASS else "ceramics_panel.porcelain.predict") % ("%.1f" % v),
+			"statement": func(v: float): return SavedText.ceramics_prediction_strength(v) if side == LIME else (SavedText.ceramics_prediction_glass_mass(v) if side == GLASS else SavedText.ceramics_prediction_porcelain_mass(v)),
+			"unit": func(): return "Pascal" if side == LIME else "Kilogram",
+			"scale": func(): return 1.0e6 if side == LIME else 0.001},
 	}
 
 
@@ -506,13 +602,14 @@ func _alias_study_column() -> void:
 ## The prediction's input for the bench shown: ℃ (whole) or MPa.
 func _render_prediction() -> void:
 	if predicted == null: return
-	var glass := side == GLASS
-	# CER1c-2: the glass's mass, g (the balance reads it), or the strength, MPa.
+	var glass := side != LIME
+	# CER1c-2: the glass's mass, g (the balance reads it), or the strength, MPa
+	# (GEO1d-3b: the fired piece's mass, g, a little under the body's).
 	predicted.min_value = 0
 	predicted.max_value = 5000 if glass else 10
 	predicted.step = 0.1 if glass else 0.01
 	predicted.suffix = "g" if glass else "MPa"
-	predicted.set_value_no_signal(110 if glass else 0.2)
+	predicted.set_value_no_signal((930 if side == PORCELAIN else 110) if glass else 0.2)
 	tolerance.min_value = 0.1 if glass else 0.01
 	tolerance.max_value = 500 if glass else 5
 	tolerance.step = 0.1 if glass else 0.01
@@ -568,14 +665,20 @@ static func bench_item(id: String, tag: String, name: String, kg: float) -> Stri
 
 
 func _all_rows() -> Array:
-	return batch_rows + [lime_source] + mortar_rows
+	return batch_rows + [lime_source] + mortar_rows + body_rows + glaze_rows
+
+
+## The bench a row of the samples belongs to.
+func _bench_of(row: Dictionary) -> String:
+	if row in batch_rows: return GLASS
+	if row in body_rows or row in glaze_rows: return PORCELAIN
+	return LIME
 
 
 func _render_sources() -> void:
 	var listed := ""
 	for row: Dictionary in _all_rows():
-		var key := GLASS if row in batch_rows else LIME
-		var items := _items_for(key, row.spec)
+		var items := _items_for(_bench_of(row), row.spec)
 		listed += JSON.stringify(items)
 		var control: OptionButton = row.sources
 		if JSON.stringify(items) == JSON.stringify(row.items): continue
@@ -630,6 +733,7 @@ func ship() -> Dictionary:
 
 
 func _rows_of(key: String) -> Array:
+	if key == PORCELAIN: return body_rows + glaze_rows
 	return batch_rows if key == GLASS else [lime_source] + mortar_rows
 
 
@@ -703,6 +807,15 @@ func _weigh_rows(rows: Array, key: String, kind: String) -> Dictionary:
 	return {"ok": true, "draft": true}
 
 
+## 「素地を量る」「釉を量る」: the rows with grams into a new body or glaze (into the draft).
+func weigh_body() -> Dictionary:
+	return _weigh_rows(body_rows, PORCELAIN, "body")
+
+
+func weigh_glaze() -> Dictionary:
+	return _weigh_rows(glaze_rows, PORCELAIN, "glaze_mix")
+
+
 ## 「試料を量り取る」 from the lime bench's chosen lot (into the draft).
 func sample() -> Dictionary:
 	var source := _source_lot(lime_source, LIME)
@@ -771,10 +884,10 @@ func _step_text(step: Dictionary) -> String:
 	var kind := str(step.kind)
 	var parts: Array[String] = [tr(str(STEPS[kind][1]))]
 	match kind:
-		"batch", "mortar":
+		"batch", "mortar", "body", "glaze_mix":
 			for weighed: Dictionary in step.rows: parts.append(tr(str(weighed.label)) % Metallurgy._number_text(float(weighed.grams)))
 		"sample": parts.append(tr("metallurgy_panel.product") % [str(step.get("name", "")), Metallurgy._number_text(float(step.grams))])
-		"melt", "calcine":
+		"melt", "calcine", "fire_body", "fire_glaze":
 			parts.append(tr("metallurgy_panel.crucible.temperature") % int(round(float(step.temperature_c))))
 			parts.append(tr("metallurgy_panel.crucible.hold") % int(round(float(step.hold_minutes))))
 			if kind == "calcine": parts.append(tr("ceramics_panel.lime.covered" if bool(step.covered) else "ceramics_panel.lime.furnace_air"))
@@ -981,12 +1094,14 @@ static func record_side(record: Dictionary) -> String:
 	var panel_name := SavedText.WORK_PANEL_NAME.format({"panel": KEY, "action": ""})
 	var ours := method.begins_with(panel_name) or method == SavedText.LIME_SLAKE
 	for template: String in [SavedText.GLASS_MELT, SavedText.GLASS_FORM, SavedText.GLASS_ANNEAL, SavedText.LIME_CALCINE,
-			SavedText.LIME_MOULD, SavedText.LIME_CURE, SavedText.LIME_TEST]:
+			SavedText.LIME_MOULD, SavedText.LIME_CURE, SavedText.LIME_TEST,
+			SavedText.PORCELAIN_FIRE, SavedText.PORCELAIN_GLAZE, SavedText.PORCELAIN_ABSORPTION]:
 		if method.begins_with(template.split("{")[0]): ours = true
 	if not ours: return ""
 	var steps := JSON.stringify(record.get("steps", []))
 	if steps.contains("\"cer-"): return GLASS
 	if steps.contains("\"lime-"): return LIME
+	if steps.contains("\"por-"): return PORCELAIN
 	return ""
 
 
@@ -1012,6 +1127,9 @@ func evidence_source() -> Dictionary:
 			var measured: Array = step.report.get("measurements", [])
 			if side == GLASS and operation.has("WeighLot") and not measured.is_empty():
 				weighed = source.merged({"datum": {"Measurement": 0}})
+			# GEO1d-3b: the piece's mass, from a weighing or the dry reading of the absorption test.
+			if side == PORCELAIN and (operation.has("WeighLot") or operation.has("TestAbsorption")) and not measured.is_empty():
+				weighed = source.merged({"datum": {"Measurement": 0}})
 			if side == LIME and operation.has("TestStrength") and not measured.is_empty():
 				return {"source": source.merged({"datum": {"Measurement": 0}}), "rationale": SavedText.CERAMICS_RATIONALE_STRENGTH}
 			if side == LIME and operation.has("WeighLot") and not measured.is_empty():
@@ -1020,6 +1138,8 @@ func evidence_source() -> Dictionary:
 				seen_burnt = source.merged({"datum": {"Observation": 0}})
 		if side == GLASS and not weighed.is_empty():
 			return {"source": weighed, "rationale": SavedText.CERAMICS_RATIONALE_GLASS_MASS}
+		if side == PORCELAIN and not weighed.is_empty():
+			return {"source": weighed, "rationale": SavedText.CERAMICS_RATIONALE_PORCELAIN_MASS}
 		if side == LIME and burnt:
 			var found := weighed if not weighed.is_empty() else seen_burnt
 			if not found.is_empty(): return {"source": found, "rationale": SavedText.CERAMICS_RATIONALE_CALCINE}
@@ -1070,10 +1190,19 @@ func refresh() -> void:
 	var batch: Variant = glass.get("batch")
 	batch_line.text = tr("ceramics_panel.glass.batch_guide") % [Metallurgy._number_text(snappedf(float(batch.grams), 0.1)), Metallurgy._number_text(snappedf(float(batch.glass_grams), 0.1))] if batch is Dictionary else ""
 	batch_line.visible = not batch_line.text.is_empty()
+	var porcelain := _bench(PORCELAIN)
+	var body: Variant = porcelain.get("body")
+	body_line.text = tr("ceramics_panel.porcelain.body_guide") % Metallurgy._number_text(snappedf(float(body.grams), 0.1)) if body is Dictionary else ""
+	body_line.visible = not body_line.text.is_empty()
+	var glaze_mix: Variant = porcelain.get("glaze")
+	glaze_line.text = tr("ceramics_panel.porcelain.glaze_guide") % Metallurgy._number_text(snappedf(float(glaze_mix.grams), 0.1)) if glaze_mix is Dictionary else ""
+	glaze_line.visible = not glaze_line.text.is_empty()
 	_render_glass_results(glass)
 	_render_lime_results(_bench(LIME))
+	_render_porcelain_results(porcelain)
 	# A result that has just arrived is brought into view.
-	var results := JSON.stringify([glass.get("seen"), glass.get("weighed"), _bench(LIME).get("seen"), _bench(LIME).get("strength"), _bench(LIME).get("weighed")])
+	var results := JSON.stringify([glass.get("seen"), glass.get("weighed"), _bench(LIME).get("seen"), _bench(LIME).get("strength"), _bench(LIME).get("weighed"),
+		porcelain.get("seen"), porcelain.get("weighed"), porcelain.get("absorption")])
 	if results != _shown_results and not _shown_results.is_empty():
 		_scroll_to_results.call_deferred()
 	_shown_results = results
@@ -1135,3 +1264,18 @@ func _render_lime_results(lime: Dictionary) -> void:
 			_result(lime_results, View.front_text(data), "NoteLabel", "LimeFront_%d" % index)
 	_result(lime_results, _weighed_text(lime.get("weighed"), lime.get("current")), "MonoLabel", "LimeWeighed")
 	for key: String in LIME_NOTES: lime_results.add_child(View.label(tr(key), "MutedLabel", true))
+
+
+## 「焼いた素地」: what is seen and heard of the newest piece, the balance's readings of it
+## and the absorption test's two readings with the absorption they give (GEO1d-3b).
+func _render_porcelain_results(porcelain: Dictionary) -> void:
+	View.clear(porcelain_results)
+	var seen: Variant = porcelain.get("seen")
+	if _current(seen, porcelain.get("current")) and seen.get("kind") is Dictionary and seen.kind.get("Porcelain") is Dictionary:
+		_result(porcelain_results, View.porcelain_observation_text(lot_name(str(seen.id), str(seen.tag), null), seen.kind.Porcelain), "NoteLabel", "PorcelainObservation")
+	_result(porcelain_results, _weighed_text(porcelain.get("weighed"), porcelain.get("current")), "MonoLabel", "PorcelainWeighed")
+	var soaked: Variant = porcelain.get("absorption")
+	if soaked is Dictionary and _current(soaked, porcelain.get("current")):
+		_result(porcelain_results, tr("ceramics_panel.porcelain.absorption_result") % [lot_name(str(soaked.id), "piece", null),
+			Metallurgy._grams(soaked.dry), Metallurgy._grams(soaked.wet), "%.2f" % float(soaked.percent)], "MonoLabel", "PorcelainAbsorption")
+	for key: String in PORCELAIN_NOTES: porcelain_results.add_child(View.label(tr(key), "MutedLabel", true))

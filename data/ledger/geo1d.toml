@@ -1,0 +1,143 @@
+# GEO1d ledger records (2026-12-10, docs/process/GEO1d.md): the feldspars, the mica and the mullite of granite and of fired porcelain.
+# Records carry no values; thermochemistry is in usgs-b2131.toml (Robie & Hemingway 1995). The porcelain body's settings are data/porcelain/porcelain.toml and are [provisional].
+schema_version = 1
+
+[[records]]
+id = "substance.microcline"
+name = "microcline"
+aliases = ["potash feldspar", "K-feldspar", "orthoclase"]
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "KAlSi3O8"
+phase = "s"
+description = "Potassium feldspar KAlSi3O8 (microcline, triclinic; USGS B2131 p.366). The feldspar of granite and pegmatite and a flux of the porcelain body (GEO1d)."
+components = []
+
+[[records]]
+id = "substance.albite"
+name = "albite"
+aliases = ["soda feldspar", "Na-feldspar"]
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "NaAlSi3O8"
+phase = "s"
+description = "Sodium feldspar NaAlSi3O8 (albite, triclinic; USGS B2131 p.373). The plagioclase of granite and a flux of the porcelain body (GEO1d)."
+components = []
+
+[[records]]
+id = "substance.muscovite"
+name = "muscovite"
+aliases = ["white mica"]
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "KAl3Si3O12H2"
+phase = "s"
+description = "White mica KAl2[AlSi3O10](OH)2 (muscovite, Al/Si disordered row; USGS B2131 p.386). A mineral of granite and pegmatite (GEO1d)."
+components = []
+
+[[records]]
+id = "substance.mullite"
+name = "mullite"
+aliases = ["3:2 mullite"]
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "Al6Si2O13"
+phase = "s"
+description = "Mullite Al6Si2O13 (USGS B2131 p.307): the needle phase that fired kaolin leaves in porcelain (GEO1d)."
+components = []
+
+[[records]]
+id = "material.porcelain_body"
+name = "porcelain body"
+aliases = ["porcelain clay body", "white-ware body"]
+kind = "formulation"
+priority = "one"
+domain = "b"
+source = "project-candidates"
+[records.structure]
+description = "A shaped, dry body of kaolinite, quartz, potash and soda feldspar, white mica and (as whiting) calcite with some water, in the lot's stated amounts (GEO1d). It is fired in the kiln; its settings are provisional (data/porcelain/porcelain.toml)."
+components = ["substance.kaolinite", "substance.quartz", "substance.microcline", "substance.albite", "substance.muscovite", "species.legacy_023", "species.legacy_001"]
+
+[[records]]
+id = "material.fired_porcelain"
+name = "fired porcelain"
+aliases = ["porcelain", "biscuit"]
+kind = "material"
+priority = "one"
+domain = "b"
+source = "project-candidates"
+[records.structure]
+description = "What the kiln leaves of a body or a glaze (GEO1d): mullite, the free silica of the clay (cristobalite), alumina, quartz, the feldspars and mica that did not melt, lime and a feldspathic glass of K2O, Na2O, CaO, Al2O3 and SiO2 (oxide basis), in the lot's stated amounts. Its pores and look are backend truth, not part of the lot."
+components = ["substance.mullite", "phase.cristobalite", "substance.alumina", "substance.quartz", "substance.microcline", "substance.albite", "substance.muscovite", "species.legacy_024", "substance.potassium_oxide", "substance.sodium_oxide"]
+
+[[records]]
+id = "material.porcelain_glaze"
+name = "porcelain glaze"
+aliases = ["feldspar glaze"]
+kind = "formulation"
+priority = "one"
+domain = "b"
+source = "project-candidates"
+[records.structure]
+description = "A glaze batch of feldspar, quartz, whiting and a little clay in the lot's stated amounts, to be fired on a fired piece (GEO1d)."
+components = ["substance.microcline", "substance.albite", "substance.quartz", "species.legacy_023", "substance.kaolinite"]
+
+[[records]]
+id = "material.porcelain_raw_material"
+name = "porcelain raw material"
+aliases = ["kaolin", "potters' flint", "feldspar powder", "whiting"]
+kind = "natural_feed"
+priority = "one"
+domain = "b"
+source = "project-candidates"
+[records.structure]
+description = "A raw material of the porcelain bench (GEO1d): kaolin (kaolinite), flint (quartz), potash or soda feldspar, white mica, whiting (calcite) or water, each as a pure standard stock. The lot's own components say which."
+components = ["substance.kaolinite", "substance.quartz", "substance.microcline", "substance.albite", "substance.muscovite", "species.legacy_023", "species.legacy_001"]
+
+[[records]]
+id = "material.pegmatite_ore"
+name = "pegmatite ore"
+aliases = ["feldspar ore", "pegmatite"]
+kind = "natural_feed"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Pegmatite of the granite massif as dug (GEO1d-4): potash feldspar with soda feldspar, quartz and white mica in the deposit's own shares. The lot carries its own component amounts."
+components = ["substance.microcline", "substance.albite", "substance.quartz", "substance.muscovite"]
+
+[[sources]]
+id = "nbs-t310-1926"
+citation = "Pressler, E.E. and Shearer, W.L. (1926), Properties of potters' flints and their effects in white-ware bodies, Technologic Papers of the Bureau of Standards No. 310 (Vol. 20), Washington: Government Printing Office"
+url = "https://nvlpubs.nist.gov/nistpubs/nbstechnologic/nbstechnologicpaperT310.pdf"
+retrieved = "2026-12-10"
+revision = "Original NIST PDF (text layer; the Table 8 digits are OCR and not checked against the page image)"
+sha256 = "97f92d4eb68462a6a4ff812a26f741d0c965da1f40cf2c94a261f82c87122019"
+permission = "cleared"
+terms_quote = "Works authored by NIST employees are not subject to Copyright protection within the United States; foreign rights are reserved. To the extent NIST may assert rights outside of the United States, the public is granted the non-exclusive, perpetual, paid-up, royalty-free, worldwide right to reprint works in all formats including print, electronically, and online, and in all subsequent editions, and derivative works."
+terms_url = "https://www.nist.gov/open/copyright-fair-use-and-licensing-statements-srd-data-software-and-technical-series-publications"
+scope = "Comparison only, no value is used by the model: the apparent porosity (water absorption, boiled under vacuum) of vitreous china bodies fired to Orton cones 9, 11 and 12 (Table 8, series 1, 2 and 4 averages 11.8 %, 0.35 %, 0.73 %) and of the semiporcelain bodies at cone 9 (17.9 %); read from the OCR text. The cone temperatures are not in the paper. No NIST endorsement."
+
+[[sources]]
+id = "carnegie-pub31-1905"
+citation = "Day, A.L. and Allen, E.T. (1905), The isomorphism and thermal properties of the feldspars, Part I Thermal study, Carnegie Institution of Washington Publication No. 31, Washington"
+url = "https://www.archive.org/download/carnegieinstitut31carn/carnegieinstitut31carn_bw.pdf"
+retrieved = "2026-12-11"
+revision = "Internet Archive scan of the 1905 printed book (OCR text layer; printed pp. 28, 49-51 and 74 read as text, the digits not checked against the page image)"
+sha256 = "295c5c80df238ed76fffe57d78c8e66be309d13225015c8802c4f86702842f30"
+permission = "cleared"
+terms_quote = "Published in 1905 in the United States, public domain by age; the Internet Archive scan (item carnegieinstitut31carn) is not redistributed."
+terms_url = "https://archive.org/details/carnegieinstitut31carn"
+scope = "Comparison only, no value is used by the model: natural microcline/orthoclase powder sinters from about 1000 C, forms a cake at 1075 C, softens at 1150 C and is a viscous liquid at 1300 C (p.28, no thermal effect seen); albite shows first glass at 1100-1125 C in hours and crystal fragments persist in the melt between about 1200 and 1250 C (pp.49-51); the melting of albite and orthoclase is spread over about 150 K and is slow (p.74). Natural, impure specimens; heating by thermoelement in a platinum crucible, atmospheric pressure. No liquidus of K2O-Al2O3-SiO2 is read."

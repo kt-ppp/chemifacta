@@ -159,7 +159,7 @@ position_km = { x = 420, z = 180 }
 population = 42000
 climate_zone = "humid"
 geology = [["Sandstone", 59], ["CoalBearingSediments", 23], ["CarbonateHills", 15], ["Alluvium", 3]]
-resources = ["seawater", "limestone", "coal", "thorium_ore", "tin_ore"]
+resources = ["seawater", "limestone", "coal", "thorium_ore", "tin_ore", "feldspar_ore"]
 [slots.generation]
 shelf_depth_mm = 80000
 mean_temperature_millikelvin = 287150

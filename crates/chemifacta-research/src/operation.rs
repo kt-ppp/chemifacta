@@ -496,6 +496,33 @@ pub enum PlayerOperation {
     ObserveGlass {
         lot: String,
     },
+    /// GEO1d porcelain bench (SI units, as the laboratory operations).
+    AddToBody {
+        from: String,
+        body: String,
+        mass_kg: f64,
+    },
+    AddToGlaze {
+        from: String,
+        glaze: String,
+        mass_kg: f64,
+    },
+    FireBody {
+        body: String,
+        piece: String,
+        settings: chemifacta_core::porcelain::FireSettings,
+    },
+    GlazePiece {
+        piece: String,
+        glaze: String,
+        settings: chemifacta_core::porcelain::FireSettings,
+    },
+    ObservePorcelain {
+        lot: String,
+    },
+    TestAbsorption {
+        lot: String,
+    },
     CalcineLot {
         charge: String,
         product: String,
@@ -3217,6 +3244,44 @@ impl From<&Operation> for PlayerOperation {
                 cooling: *cooling,
             },
             Operation::ObserveGlass { lot } => Self::ObserveGlass { lot: lot.clone() },
+            Operation::AddToBody {
+                from,
+                body,
+                mass_kg,
+            } => Self::AddToBody {
+                from: from.clone(),
+                body: body.clone(),
+                mass_kg: *mass_kg,
+            },
+            Operation::AddToGlaze {
+                from,
+                glaze,
+                mass_kg,
+            } => Self::AddToGlaze {
+                from: from.clone(),
+                glaze: glaze.clone(),
+                mass_kg: *mass_kg,
+            },
+            Operation::FireBody {
+                body,
+                piece,
+                settings,
+            } => Self::FireBody {
+                body: body.clone(),
+                piece: piece.clone(),
+                settings: *settings,
+            },
+            Operation::GlazePiece {
+                piece,
+                glaze,
+                settings,
+            } => Self::GlazePiece {
+                piece: piece.clone(),
+                glaze: glaze.clone(),
+                settings: *settings,
+            },
+            Operation::ObservePorcelain { lot } => Self::ObservePorcelain { lot: lot.clone() },
+            Operation::TestAbsorption { lot } => Self::TestAbsorption { lot: lot.clone() },
             Operation::CalcineLot {
                 charge,
                 product,
@@ -7158,6 +7223,44 @@ impl PlayerOperation {
                 cooling: *cooling,
             },
             Self::ObserveGlass { lot } => Operation::ObserveGlass { lot: lot.clone() },
+            Self::AddToBody {
+                from,
+                body,
+                mass_kg,
+            } => Operation::AddToBody {
+                from: from.clone(),
+                body: body.clone(),
+                mass_kg: *mass_kg,
+            },
+            Self::AddToGlaze {
+                from,
+                glaze,
+                mass_kg,
+            } => Operation::AddToGlaze {
+                from: from.clone(),
+                glaze: glaze.clone(),
+                mass_kg: *mass_kg,
+            },
+            Self::FireBody {
+                body,
+                piece,
+                settings,
+            } => Operation::FireBody {
+                body: body.clone(),
+                piece: piece.clone(),
+                settings: *settings,
+            },
+            Self::GlazePiece {
+                piece,
+                glaze,
+                settings,
+            } => Operation::GlazePiece {
+                piece: piece.clone(),
+                glaze: glaze.clone(),
+                settings: *settings,
+            },
+            Self::ObservePorcelain { lot } => Operation::ObservePorcelain { lot: lot.clone() },
+            Self::TestAbsorption { lot } => Operation::TestAbsorption { lot: lot.clone() },
             Self::CalcineLot {
                 charge,
                 product,

@@ -306,6 +306,8 @@ pub fn lot_supported(mineral: Mineral) -> bool {
             | Mineral::Cinnabar
             // MET6: silver ore for the patio works.
             | Mineral::Acanthite
+            // GEO1d-4: the pegmatite, for the porcelain bench and kiln.
+            | Mineral::Pegmatite
     )
 }
 /// The dug ore as a composition-preserving lot. Coal takes the deposit's
@@ -375,6 +377,9 @@ pub fn ore_lot(
         // MET6: the silver ore as dug (the patio takes it ground; the stamps and arrastras are the
         // works' step) [simplification].
         Mineral::Acanthite => chemifacta_core::metallurgy::amalgam::ORE_RECORD,
+        // GEO1d-4: the pegmatite as dug (the lump; grinding and washing are the kiln's step)
+        // [simplification].
+        Mineral::Pegmatite => PEGMATITE_RECORD,
         _ => return Err(error("no composition-preserving lot for this mineral")),
     };
     let mut components = Vec::new();
@@ -401,7 +406,7 @@ pub fn ore_lot(
 /// MET3a-2.1: the substances an ore sample's analysis can report (those the
 /// ore lots carry), in a fixed order. MET2b-2 added the chalcopyrite, after
 /// the eight older ones (the order of an analysis of an older ore is kept).
-const ANALYSED_SUBSTANCES: [chemifacta_world::Substance; 24] = [
+const ANALYSED_SUBSTANCES: [chemifacta_world::Substance; 27] = [
     chemifacta_world::Substance::Fe2O3,
     chemifacta_world::Substance::SiO2,
     chemifacta_world::Substance::Kaolinite,
@@ -432,7 +437,13 @@ const ANALYSED_SUBSTANCES: [chemifacta_world::Substance; 24] = [
     chemifacta_world::Substance::Cinnabar,
     // MET6, after the twenty-three older ones.
     chemifacta_world::Substance::Chlorargyrite,
+    // GEO1d-4, after the twenty-four older ones.
+    chemifacta_world::Substance::Microcline,
+    chemifacta_world::Substance::Albite,
+    chemifacta_world::Substance::Muscovite,
 ];
+/// GEO1d-4: the ledger record of the dug pegmatite (data/ledger/geo1d.toml).
+pub const PEGMATITE_RECORD: &str = "material.pegmatite_ore";
 /// MET3a-2.1: the composition of a deposit's ore *as analysed*: one kg of the
 /// ore as the surveys' sample analyses report it (each substance's grade, ppm
 /// of the sample), or None when the deposit was not analysed completely: no
@@ -494,6 +505,10 @@ fn ore_component(
     Ok(match substance {
         chemifacta_world::Substance::Fe2O3 => phase(Species::Hematite)?,
         chemifacta_world::Substance::SiO2 => phase(Species::Quartz)?,
+        // GEO1d-4: the feldspars and the white mica of the pegmatite (USGS B2131 species).
+        chemifacta_world::Substance::Microcline => phase(Species::Microcline)?,
+        chemifacta_world::Substance::Albite => phase(Species::Albite)?,
+        chemifacta_world::Substance::Muscovite => phase(Species::Muscovite)?,
         chemifacta_world::Substance::Kaolinite => phase(Species::Kaolinite)?,
         chemifacta_world::Substance::CaCO3 => phase(Species::Calcite)?,
         // MET2a-2: atacamite, a ledger substance (MET2a-1, no
@@ -769,6 +784,8 @@ pub fn lots_only(mineral: Mineral) -> bool {
             | Mineral::Cassiterite
             | Mineral::CassiteriteSand
             | Mineral::Cinnabar
+            // GEO1d-4: the pegmatite for the porcelain bench.
+            | Mineral::Pegmatite
     )
 }
 /// The feed material (and freight cargo) of a mineral's principal
@@ -825,6 +842,8 @@ pub fn mining_method(mineral: Mineral) -> Option<MiningMethod> {
         // GEO1c: the stream tin lies at the surface, dug open [provisional].
         | Mineral::CassiteriteSand
         | Mineral::Cinnabar
+        // GEO1d-4: the pegmatite at the surface, quarried [provisional].
+        | Mineral::Pegmatite
         // MET6: the silver vein, quarried [provisional].
         | Mineral::Acanthite
         // ADV1f: the manganese beds lie at 8 m, quarried [provisional].

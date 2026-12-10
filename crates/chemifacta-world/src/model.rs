@@ -377,6 +377,9 @@ pub enum Mineral {
     /// Cassiterite stream tin (SnO2) of the coastal plain below the granite massif: the
     /// placer of the lode's weathered debris, washed down the rivers (GEO1c; Louis 1911 pp.12-13).
     CassiteriteSand,
+    /// Pegmatite of the granite massif (GEO1d-4): potash feldspar with some soda feldspar, white
+    /// mica and quartz; the raw material of the porcelain body (USGS B2131 rows; docs/process/GEO1d.md).
+    Pegmatite,
 }
 
 impl Mineral {
@@ -403,6 +406,7 @@ impl Mineral {
             Self::Cassiterite | Self::CassiteriteSand => Substance::Cassiterite,
             Self::Cinnabar => Substance::Cinnabar,
             Self::Acanthite => Substance::SilverSulfide,
+            Self::Pegmatite => Substance::Microcline,
         }
     }
     /// Host lithology checked on generation and load (fictional geology rule).
@@ -422,7 +426,7 @@ impl Mineral {
             Self::Hematite | Self::Pyrolusite => Geology::Sandstone,
             // GEO1b: a newly generated tin lode lies in the granite massif (vein tin; Louis 1911
             // pp.12-13). The lode of an older save lies in sandstone: see `accepts_host`.
-            Self::Cassiterite => Geology::Granite,
+            Self::Cassiterite | Self::Pegmatite => Geology::Granite,
             Self::Clay
             | Self::RiverSand
             | Self::Nitratine

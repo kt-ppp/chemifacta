@@ -154,6 +154,12 @@ const WORK_ACTIONS := {
 	"mould": "ceramics_panel.form",
 	"cure": "ceramics_panel.lime.cure",
 	"test": "ceramics_panel.lime.test",
+	# GEO1d-3b 「磁器」.
+	"body": "ceramics_panel.porcelain.weigh_body",
+	"glaze_mix": "ceramics_panel.porcelain.weigh_glaze",
+	"fire_body": "ceramics_panel.porcelain.fire_body",
+	"fire_glaze": "ceramics_panel.porcelain.fire_glaze",
+	"absorption": "ceramics_panel.porcelain.absorption",
 	# ACID2c 「酸と肥料の実験」.
 	"generate_hcl": "fertilizer_panel.hcl.generate",
 	"absorb_hcl": "fertilizer_panel.hcl.absorb",
@@ -509,12 +515,18 @@ const LIME_SLAKE := "消化"
 const LIME_MOULD := "モルタルの成形（{shape}、{count} 本）"
 const LIME_CURE := "養生（{place}、{days} 日）"
 const LIME_TEST := "強度の試験（{mode}）"
+## GEO1d-3b: the porcelain bench's methods (crates/chemifacta-research/src/saved.rs).
+const PORCELAIN_FIRE := "素地の焼成（{temperature} ℃、{minutes} 分）"
+const PORCELAIN_GLAZE := "釉の焼成（{temperature} ℃、{minutes} 分）"
+const PORCELAIN_ABSORPTION := "磁器の吸水の試験"
 ## CER1c: the 「研究ノート」 column of 「窯業の実験」: the predictions'
 ## statements ({value}: the glass's mass, g, one decimal (CER1c-2: a balance
 ## reading instead of the melting temperature); the strength, MPa, two
 ## decimals) and the evidence rationales.
 const CERAMICS_PREDICTION_GLASS_MASS := "予測するガラスの重さ {value} g"
 const CERAMICS_PREDICTION_STRENGTH := "予測する強さ {value} MPa"
+const CERAMICS_PREDICTION_PORCELAIN_MASS := "予測する焼いた素地の重さ {value} g"
+const CERAMICS_RATIONALE_PORCELAIN_MASS := "焼いた素地の重さの測定"
 const CERAMICS_RATIONALE_GLASS_MASS := "ガラスの重さの測定"
 const CERAMICS_RATIONALE_CALCINE := "焼成の試験"
 const CERAMICS_RATIONALE_STRENGTH := "強度の試験"
@@ -875,6 +887,8 @@ const EXACT := {
 	CERAMICS_RATIONALE_GLASS_MASS: "saved_text.ceramics.rationale_glass_mass",
 	CERAMICS_RATIONALE_CALCINE: "saved_text.ceramics.rationale_calcine",
 	CERAMICS_RATIONALE_STRENGTH: "saved_text.ceramics.rationale_strength",
+	CERAMICS_RATIONALE_PORCELAIN_MASS: "saved_text.ceramics.rationale_porcelain_mass",
+	PORCELAIN_ABSORPTION: "saved_text.ceramics.porcelain_absorption",
 	# ACID2c.
 	FERTILIZER_HCL_ABSORB: "saved_text.fertilizer.hcl_absorb",
 	FERTILIZER_SSP_MIX: "saved_text.fertilizer.ssp_mix",
@@ -1094,6 +1108,9 @@ const TEMPLATES := [
 	[LIME_MOULD, "saved_text.ceramics.lime_mould", {"shape": "shape", "count": "integer"}],
 	[LIME_CURE, "saved_text.ceramics.lime_cure", {"place": "place"}],
 	[LIME_TEST, "saved_text.ceramics.lime_test", {"mode": "strength_mode"}],
+	[PORCELAIN_FIRE, "saved_text.ceramics.porcelain_fire", {"temperature": "integer", "minutes": "integer"}],
+	[PORCELAIN_GLAZE, "saved_text.ceramics.porcelain_glaze", {"temperature": "integer", "minutes": "integer"}],
+	[CERAMICS_PREDICTION_PORCELAIN_MASS, "saved_text.ceramics.prediction_porcelain_mass", {}],
 	[CERAMICS_PREDICTION_GLASS_MASS, "saved_text.ceramics.prediction_glass_mass", {}],
 	[CERAMICS_PREDICTION_STRENGTH, "saved_text.ceramics.prediction_strength", {}],
 	[FERTILIZER_HCL_GENERATE, "saved_text.fertilizer.hcl_generate", {"temperature": "integer"}],
@@ -1197,6 +1214,10 @@ static func ceramics_prediction_glass_mass(grams: float) -> String:
 
 static func ceramics_prediction_strength(megapascals: float) -> String:
 	return CERAMICS_PREDICTION_STRENGTH.format({"value": "%.2f" % megapascals})
+
+
+static func ceramics_prediction_porcelain_mass(grams: float) -> String:
+	return CERAMICS_PREDICTION_PORCELAIN_MASS.format({"value": "%.1f" % grams})
 
 
 ## ACID2c: the stored statement of the acids and fertilizer panel's P2O5 prediction.

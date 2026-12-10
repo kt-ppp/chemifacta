@@ -33,7 +33,12 @@ fn the_new_deposits_are_clear_of_every_other_deposit() {
             let last = truth
                 .deposits()
                 .iter()
-                .rfind(|d| !matches!(d.mineral, Mineral::Acanthite | Mineral::CassiteriteSand))
+                .rfind(|d| {
+                    !matches!(
+                        d.mineral,
+                        Mineral::Acanthite | Mineral::CassiteriteSand | Mineral::Pegmatite
+                    )
+                })
                 .unwrap();
             assert_eq!(last.id, new.id, "appended");
             let cell = truth.terrain().cell_at(new.position).unwrap();
@@ -79,6 +84,7 @@ fn the_older_deposits_of_the_default_seed_stay_where_they_were() {
                     | Mineral::CassiteriteSand
                     | Mineral::Cinnabar
                     | Mineral::Acanthite
+                    | Mineral::Pegmatite
             ) {
                 continue;
             }

@@ -547,7 +547,7 @@ const ACANTHITE_COMPANIONS: [(Substance, u64); 2] =
 
 /// W1 coastal port (provisional): limestone cliffs on the eastern coast and a
 /// small, thinner inland coal measure.
-const COAST_DEPOSITS: [DepositRule; 5] = [
+const COAST_DEPOSITS: [DepositRule; 6] = [
     deposit(
         Mineral::Limestone,
         0,
@@ -608,7 +608,37 @@ const COAST_DEPOSITS: [DepositRule; 5] = [
         ),
         &CASSITERITE_SAND_COMPANIONS,
     ))),
+    // GEO1d-4 (provisional): a pegmatite of the granite massif, feldspar 55-75 % of the rock
+    // (potash feldspar with a quarter of soda feldspar, as the perthite of a pegmatite), the rest
+    // quartz with a quarter of white mica; 0.2-0.6 Mt, quarried at the surface (weathered).
+    // Real pegmatite bodies are small and their mix is irregular; the shares are scenario values
+    // [simplification]. Drawn from the own stream after the stream tin, so the older deposits
+    // keep their values.
+    apart(own_stream(with_gangue_parts(
+        with_parts(
+            deposit(
+                Mineral::Pegmatite,
+                0,
+                100,
+                (14000, 27000),
+                (200_000_000_000, 600_000_000_000),
+                (550_000, 200_000),
+            ),
+            &PEGMATITE_FELDSPARS,
+        ),
+        &PEGMATITE_REST,
+    ))),
 ];
+
+/// GEO1d-4 (provisional): the feldspars of the pegmatite, ppm of the principal (potash feldspar
+/// first, taking the floor remainder).
+const PEGMATITE_FELDSPARS: [(Substance, u64); 2] = [
+    (Substance::Microcline, 750_000),
+    (Substance::Albite, 250_000),
+];
+/// GEO1d-4 (provisional): the rest of the pegmatite, ppm of that rest (quartz first).
+const PEGMATITE_REST: [(Substance, u64); 2] =
+    [(Substance::SiO2, 750_000), (Substance::Muscovite, 250_000)];
 
 /// GEO1c (provisional): iron oxide of the stream tin (the black sand of the washings), ppm of the
 /// deposit mass.

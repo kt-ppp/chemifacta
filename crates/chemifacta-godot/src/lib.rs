@@ -11,6 +11,7 @@ mod aluminium_session;
 mod background;
 mod blank_view;
 mod cellulose_lab_session;
+mod ceramics_porcelain;
 mod ceramics_session;
 mod challenge_session;
 mod chlor_alkali_session;

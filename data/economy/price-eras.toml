@@ -2121,6 +2121,42 @@ note = 'FERM3 [provisional]: a game setting.'
 # materials alone, a lower bound), joint_product (two products share one cost), market_ratio (the ratio of the
 # values of 1900 on the base era's price of the other ware: no recipe), site_study (the planet's site comparison).
 
+[[prices]]
+id = 'crude_feldspar'
+ware = 'crude feldspar (pegmatite spar)'
+file = 'ceramic-raw-markets.toml'
+key = 'crude_feldspar.reference_price_per_kg'
+value = 0.607
+unit = 'silver/kg'
+year = 1910
+country = 'US'
+currency = 'dollars'
+class = 'derived'
+tier = 3
+method = 'pending'
+applied = false
+pending = 'price in the base era of the incumbent ware'
+reason = 'GEO1d-4: no market reads this price yet (the porcelain kiln follows); the value is the 1910 US price at the gold parity: see docs/process/GEO1d.md'
+note = 'Bastin 1910 (USGS Bulletin 420) p.21: Connecticut crude No. 2 3.50-4.00 dollars a long ton, mid 3.75 / 1016.05 kg x 164.39 [推算 mid value, 暫定].'
+
+[[prices]]
+id = 'ground_feldspar'
+ware = 'ground feldspar'
+file = 'ceramic-raw-markets.toml'
+key = 'ground_feldspar.reference_price_per_kg'
+value = 1.087
+unit = 'silver/kg'
+year = 1910
+country = 'US'
+currency = 'dollars'
+class = 'derived'
+tier = 3
+method = 'pending'
+applied = false
+pending = 'price in the base era of the incumbent ware'
+reason = 'GEO1d-4: no market reads this price yet (the porcelain kiln follows); the value is the 1910 US price at the gold parity: see docs/process/GEO1d.md'
+note = 'Bastin 1910 (USGS Bulletin 420) p.21: Connecticut ground No. 2 5.50-6.50 dollars a short ton, mid 6.00 / 907.18 kg x 164.39 [推算 mid value, 暫定].'
+
 [[costs]]
 id = 'merchant_alumina'
 basis = 'works_model'

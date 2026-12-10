@@ -105,6 +105,8 @@ pub enum ResourceKind {
     MercuryOre,
     /// MET6: the silver vein of the volcanic field.
     SilverOre,
+    /// GEO1d-4: the pegmatite of the granite massif (feldspar, white mica and quartz).
+    FeldsparOre,
 }
 
 impl ResourceKind {
@@ -131,6 +133,7 @@ impl ResourceKind {
             Mineral::Cassiterite | Mineral::CassiteriteSand => Self::TinOre,
             Mineral::Cinnabar => Self::MercuryOre,
             Mineral::Acanthite => Self::SilverOre,
+            Mineral::Pegmatite => Self::FeldsparOre,
         }
     }
     /// Resource kinds a generation rule produces: its water body (the sea, or
@@ -515,6 +518,8 @@ impl PlanetConfig {
                         .filter(|r| !extra.iter().any(|(k, x)| *k == slot.kind && x == r))
                         .collect()
                 };
+                // GEO1d-4: and for the feldspar ore (the pegmatite of the coast), added after those.
+                let geo1d = [(RegionKind::CoastalPort, ResourceKind::FeldsparOre)];
                 // MET6: and for the silver ore (volcanic field), added after those.
                 let met6 = [(RegionKind::VolcanicField, ResourceKind::SilverOre)];
                 // MET5: and for the tin (coast) and mercury (volcanic field) ores.
@@ -533,17 +538,33 @@ impl PlanetConfig {
                     (RegionKind::CoastalPort, ResourceKind::ThoriumOre),
                 ];
                 let met3a = [(RegionKind::CoalIronHills, ResourceKind::LeadOre)];
-                let before_met6 = without(&met6);
-                let before_met5 = without(&[&met6[..], &met5].concat());
-                let before_met4 = without(&[&met6[..], &met5, &met4].concat());
-                let before_elec4d = without(&[&met6[..], &met5, &met4, &elec4d].concat());
-                let before_adv1f = without(&[&met6[..], &met5, &met4, &elec4d, &adv1f].concat());
-                let before_nuc1d =
-                    without(&[&met6[..], &met5, &met4, &elec4d, &adv1f, &nuc1d].concat());
-                let before_later_additions =
-                    without(&[&met6[..], &met5, &met4, &elec4d, &adv1f, &nuc1d, &met3a].concat());
+                let before_geo1d = without(&geo1d);
+                let before_met6 = without(&[&geo1d[..], &met6].concat());
+                let before_met5 = without(&[&geo1d[..], &met6[..], &met5].concat());
+                let before_met4 = without(&[&geo1d[..], &met6[..], &met5, &met4].concat());
+                let before_elec4d =
+                    without(&[&geo1d[..], &met6[..], &met5, &met4, &elec4d].concat());
+                let before_adv1f =
+                    without(&[&geo1d[..], &met6[..], &met5, &met4, &elec4d, &adv1f].concat());
+                let before_nuc1d = without(
+                    &[&geo1d[..], &met6[..], &met5, &met4, &elec4d, &adv1f, &nuc1d].concat(),
+                );
+                let before_later_additions = without(
+                    &[
+                        &geo1d[..],
+                        &met6[..],
+                        &met5,
+                        &met4,
+                        &elec4d,
+                        &adv1f,
+                        &nuc1d,
+                        &met3a,
+                    ]
+                    .concat(),
+                );
                 ensure(
                     resources == slot.resources
+                        || before_geo1d == slot.resources
                         || before_met6 == slot.resources
                         || before_met5 == slot.resources
                         || before_met4 == slot.resources
