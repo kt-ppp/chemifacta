@@ -191,6 +191,58 @@ fn the_heat_of_a_clean_reduction_is_the_printed_one() {
     assert!((r.heat_j.unwrap() - expected).abs() < 1e-6 * expected.abs());
 }
 
+/// MET5S2: a dug seam's coal reports its ash resolved (quartz, hematite), not as one unresolved
+/// lump. The furnace must take it, pass it to the slag untouched and close every element.
+#[test]
+fn coal_with_a_resolved_ash_goes_to_the_slag_and_closes() {
+    let (e, t, v) = setup();
+    let n = 10.0;
+    let charge = TinAmounts {
+        sno2: n,
+        ..TinAmounts::default()
+    }
+    .lot(tin::STREAM_RECORD, "test");
+    let mut fuel = carbon(2.0 * n * m("C", &e), &e);
+    fuel.components.push(Component::Phase {
+        species: Species::Quartz,
+        mol: 0.4,
+    });
+    fuel.components.push(Component::Phase {
+        species: Species::Hematite,
+        mol: 0.1,
+    });
+    fuel.components.push(Component::Chemical {
+        record: "substance.alumina".into(),
+        formula: "Al2O3".into(),
+        phase: "s".into(),
+        mol: 0.3,
+    });
+    let r = tin::smelt(&charge, &fuel, &smelt_at(1473.15), &v, &t, &e).unwrap();
+    for species in [Species::Quartz, Species::Hematite] {
+        assert!(
+            r.slag_extra
+                .iter()
+                .any(|c| matches!(c, Component::Phase { species: s, .. } if *s == species)),
+            "{species:?} stays in the slag"
+        );
+    }
+    let metal = r.metal_lot("test");
+    let slag = r.slag_lot("test");
+    assert_closed(
+        &[&charge, &fuel],
+        &[&metal, &slag],
+        &r.atmosphere_exchange_mol,
+    );
+    // The slag, ash and all, goes back into the furnace with scrap iron (the refining of the slag).
+    let (a, inert) = TinAmounts::of_lot(&slag).unwrap();
+    assert!(
+        a.sio2 > 0.0
+            && inert
+                .iter()
+                .any(|c| matches!(c, Component::Chemical { formula, .. } if formula == "Al2O3"))
+    );
+}
+
 #[test]
 fn too_little_and_too_much_coal_both_show() {
     let (e, t, v) = setup();

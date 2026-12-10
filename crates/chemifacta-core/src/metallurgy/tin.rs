@@ -23,7 +23,7 @@ use crate::{element::ElementTable, ledger::Ledger};
 use super::{
     Error,
     lead::{LeadSpecies, LeadThermo},
-    lot::{Component, Lot, molar_mass},
+    lot::{ASH_COMPONENT_OXIDES, Component, Lot, molar_mass},
     thermo::{Data, REFERENCE_K, Species, evaluate_data, load_data},
     zinc::reducing_fuel,
 };
@@ -354,10 +354,18 @@ impl TinAmounts {
                 }
                 Component::Matrix { .. } => return Err(Error::Input(REFUSED)),
             };
-            let item = ITEMS
-                .iter()
-                .find(|(_, f, _, _)| *f == formula)
-                .ok_or(Error::Input(REFUSED))?;
+            let Some(item) = ITEMS.iter().find(|(_, f, _, _)| *f == formula) else {
+                // [simplification] The other oxides of a coal's ash (alumina, magnesia, the
+                // alkalis, ...) take no part in the tin furnace and pass to the slag as they
+                // are. A chemical that is not one of them is refused.
+                if matches!(c, Component::Chemical { .. })
+                    && ASH_COMPONENT_OXIDES.iter().any(|(f, _)| *f == formula)
+                {
+                    inert.push(c.clone());
+                    continue;
+                }
+                return Err(Error::Input(REFUSED));
+            };
             *(item.3)(&mut a) += mol;
         }
         Ok((a, inert))
@@ -416,14 +424,15 @@ fn add(map: &mut BTreeMap<String, f64>, element: &str, mol: f64) {
     }
 }
 
-fn inert_kg(inert: &[Component]) -> f64 {
-    inert
-        .iter()
-        .map(|c| match c {
+fn inert_kg(inert: &[Component], elements: &ElementTable) -> Result<f64, Error> {
+    let mut kg = 0.0;
+    for c in inert {
+        kg += match c {
             Component::Unresolved { mass_kg, .. } => *mass_kg,
-            _ => 0.0,
-        })
-        .sum()
+            other => Lot::new("", "", vec![other.clone()]).mass_kg(elements)?,
+        };
+    }
+    Ok(kg)
 }
 
 fn within(kelvin: f64, lo: f64, hi: f64, what: &'static str) -> Result<(), Error> {
@@ -675,7 +684,7 @@ fn finish(
             - thermo.enthalpy_j(charge, REFERENCE_K)?)
     };
     let m_sn = molar_mass("Sn", elements)?;
-    let slag_kg = slag.mass_kg(elements)? + inert_kg(&slag_extra);
+    let slag_kg = slag.mass_kg(elements)? + inert_kg(&slag_extra, elements)?;
     let metal_kg = metal.mass_kg(elements)?;
     let total_tin = charge.tin_mol();
     Ok(TinSmeltResult {
@@ -734,16 +743,9 @@ pub fn smelt(
         return Err(Error::Input("the charge holds no tin"));
     }
     let fuel = reducing_fuel(fuel, elements)?;
-    for c in &fuel.solids {
-        match c {
-            Component::Unresolved { .. } => extra.push(c.clone()),
-            _ => {
-                return Err(Error::Input(
-                    "the fuel holds a substance this furnace does not take",
-                ));
-            }
-        }
-    }
+    // [simplification] The coal's ash, resolved or not (a dug seam reports its ash analysis),
+    // takes no part in the tin furnace; it passes to the slag as the zinc works' does.
+    extra.extend(fuel.solids.iter().cloned());
     let mut carbon = a.c + fuel.carbon_mol;
     let available = carbon;
     // The iron oxide gives up oxygen first.
@@ -759,7 +761,7 @@ pub fn smelt(
         + fes * molar_mass("FeS", elements)?
         + a.sio2 * molar_mass("SiO2", elements)?
         + a.cao * molar_mass("CaO", elements)?
-        + inert_kg(&extra);
+        + inert_kg(&extra, elements)?;
     let cap = v.slag_tin_max * gangue_kg / (m_sn - v.slag_tin_max * m_sno2);
     let kept = (v.tin_to_slag * a.tin_mol()).min(cap).min(a.sno2);
     let wanted = a.sno2 - kept;
@@ -864,16 +866,9 @@ pub fn smelt_slag(
         return Err(Error::Input(REFUSED));
     }
     let fuel = reducing_fuel(fuel, elements)?;
-    for c in &fuel.solids {
-        match c {
-            Component::Unresolved { .. } => extra.push(c.clone()),
-            _ => {
-                return Err(Error::Input(
-                    "the fuel holds a substance this furnace does not take",
-                ));
-            }
-        }
-    }
+    // [simplification] The coal's ash, resolved or not (a dug seam reports its ash analysis),
+    // takes no part in the tin furnace; it passes to the slag as the zinc works' does.
+    extra.extend(fuel.solids.iter().cloned());
     let m_sn = molar_mass("Sn", elements)?;
     let m_fe = molar_mass("Fe", elements)?;
     let mut carbon = a.c + fuel.carbon_mol;

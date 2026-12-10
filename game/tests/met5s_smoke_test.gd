@@ -17,6 +17,8 @@ var sandbox: Node
 var region: Node
 var workspace: Node
 var PanelWork: GDScript
+var hills_mine := -1
+var coal_arrival := 0
 
 
 func _initialize() -> void:
@@ -132,6 +134,9 @@ func run() -> void:
 	sandbox.background_compute = false
 	sandbox.research_time = true
 	if not check(sandbox.borrow_loan("long").get("ok", false), "a long loan"): finish(); return
+	# MET5S2: the coal's freight from the hills and the running of four works need more capital.
+	check(sandbox.borrow_loan("medium").get("ok", false), "a medium loan")
+	check(sandbox.borrow_loan("small").get("ok", false), "a small loan")
 	await bench_flow()
 	sandbox.research_time = false
 	await works_flow()
@@ -248,7 +253,10 @@ func works_built(number: int, deposit: Vector2, site: Vector2, codes: Array) -> 
 	if number == 2:
 		if not check(W3.survey_parties(sandbox, [4]), "survey parties"): return
 	if not check(W3.finish_expeditions(sandbox, [number]), "the party of region %d arrives" % number): return
+	# MET5S2: neither region has coal of its own, so the fuel comes from the coal hills (region 3)
+	# by road, through the shipment screens' own calls.
 	check(sandbox.establish_base(number, "factory_site").get("ok", false), "factory site in region %d" % number)
+	if not await coal_from_hills(number): return
 	check(region.set_region(number).get("ok", false), "show region %d" % number)
 	var coal := Vector2(-1, -1)
 	for source: Dictionary in W3.source_positions(region):
@@ -287,7 +295,8 @@ func works_built(number: int, deposit: Vector2, site: Vector2, codes: Array) -> 
 		choose(panel.kind_choice, code)
 		panel.kind_choice.item_selected.emit(panel.kind_choice.selected)
 		await settle()
-		(panel._rate_rows[code] as SpinBox).value = 1.0
+		# MET5S2: the works run in kind order, so a small bronze foundry leaves tin for the tinplate works.
+		(panel._rate_rows[code] as SpinBox).value = 0.1 if code == "bronze_foundry" else 1.0
 		await settle()
 		check(not panel.kind_note.text.is_empty() and not panel.quote.is_empty(), "the " + code + " form and estimate " + panel.quote_error.text)
 		var built: Dictionary = panel.build()
@@ -297,8 +306,12 @@ func works_built(number: int, deposit: Vector2, site: Vector2, codes: Array) -> 
 		for w: Dictionary in session.call("works_in", region.session, number).get("works", []):
 			if int(w.works_id) == wanted: return w
 		return {}
+	while int(sandbox.state().day) < coal_arrival + 1:
+		var one: Dictionary = sandbox.advance_days(1)
+		if not check(one.get("ok", false), "a day on the way, day %d" % int(sandbox.state().day)): break
 	for _round in 6:
-		check(sandbox.advance_days(2).get("ok", false), "two days")
+		var step: Dictionary = sandbox.advance_days(2)
+		check(step.get("ok", false), "two days " + JSON.stringify(step.get("error", {})).left(200))
 		for id: int in [int(mine.mine_id), coal_mine]:
 			if id >= 0: session.call("move_mine_yard_in", region.session, number, id)
 	for code: String in codes:
@@ -308,4 +321,69 @@ func works_built(number: int, deposit: Vector2, site: Vector2, codes: Array) -> 
 		await settle()
 		var shown := visible_text(view.inventory)
 		print("MET5S shown ", code, " ", shown.replace("\n", " | ").left(700))
-		await shot("met5s-works-%s.png" % code)
+		var first_line: Control = find_label(view.inventory, tr({"tin_smelter_works": "works.zinc.ore", "bronze_foundry": "works.tin.tin", "tinplate_works": "works.tin.black_plate", "mercury_works": "works.zinc.ore"}[code]).get_slice("%s", 0))
+		if first_line != null: await scroll_top_to(first_line)
+		await shot("met5s2-works-%s.png" % code)
+
+
+## MET5S2: a coal mine in region 3 (the coal hills) and `kg` of its coal shipped to `number`.
+## Returns false when a step failed.
+func coal_from_hills(number: int, kg: float = 30000.0) -> bool:
+	var session: RefCounted = sandbox.session
+	if not check(W3.finish_expeditions(sandbox, [3]), "the party of region 3 arrives"): return false
+	if str(W2.region(sandbox.planet_state(), 3).get("stage", "")) != "established":
+		check(sandbox.establish_base(3, "factory_site").get("ok", false), "factory site in region 3")
+	check(region.set_region(3).get("ok", false), "show region 3")
+	if hills_mine < 0:
+		var coal := Vector2(-1, -1)
+		for source: Dictionary in W3.source_positions(region):
+			if str(source.material) == "fuel_carbon": coal = source.at
+		if not check(coal.x >= 0, "region 3 has coal"): return false
+		var survey: Dictionary = region.survey(coal)
+		if not check(survey.get("ok", false), "survey the coal " + JSON.stringify(survey)): return false
+		check(W2.advance_until(sandbox, int(survey.due_day) + 1), "the coal survey arrives")
+		var site: Dictionary = session.call("mine_site_in", region.session, 3, int(coal.x), int(coal.y))
+		if not check(site.get("ok", false), "the coal site " + JSON.stringify(site.get("error", {}))): return false
+		var dug: Dictionary = session.call("build_mine_in", region.session, 3, int(site.deposit_id), 4.0)
+		if not check(dug.get("ok", false), "a coal mine " + JSON.stringify(dug.get("error", {}))): return false
+		hills_mine = int(dug.mine_id)
+		session.call("set_mine_output_in", region.session, 3, hills_mine, "lots")
+	for _round in 5:
+		check(sandbox.advance_days(2).get("ok", false), "two days of digging")
+		session.call("move_mine_yard_in", region.session, 3, hills_mine)
+	# Region 4 lies beyond region 1 (no road from the hills): the coal goes 3 -> 1 -> 4.
+	var hop := 1 if number == 4 else number
+	var first: Dictionary = ship_coal(3, hop, kg)
+	if first.is_empty(): return false
+	coal_arrival = int(first.arrival_day)
+	if hop != number:
+		while int(sandbox.state().day) < coal_arrival + 1:
+			if not check(sandbox.advance_days(1).get("ok", false), "a day on the way to region %d" % hop): return false
+		var second: Dictionary = ship_coal(hop, number, kg)
+		if second.is_empty(): return false
+		coal_arrival = int(second.arrival_day)
+	print("MET5S coal ", number, " arrives day ", coal_arrival)
+	return true
+
+
+## Ships `kg` of the largest coal lot of region `from` to `to` by road, through the screens' calls.
+## Returns the quote (empty when it failed).
+func ship_coal(from: int, to: int, kg: float) -> Dictionary:
+	var row := {}
+	for item: Dictionary in W2.region(sandbox.planet_state(), from).get("sources", []):
+		if item.cargo == "coal" and float(item.get("kg", 0.0)) > float(row.get("kg", 0.0)): row = item
+	if not check(not row.is_empty(), "coal can be shipped from region %d" % from): return {}
+	var amount := minf(kg, floor(float(row.kg)) - 1.0)
+	var sent: Dictionary = sandbox.send_shipment(from, to, "road", str(row.source), amount)
+	if not check(sent.get("ok", false), "ship the coal %d -> %d: %s" % [from, to, JSON.stringify(sent.get("error", {})).left(300)]): return {}
+	return sent
+
+
+## The first visible label whose text begins with `prefix`.
+func find_label(node: Node, prefix: String) -> Control:
+	if node is CanvasItem and not (node as CanvasItem).visible: return null
+	if node is Label and (node as Label).text.begins_with(prefix): return node as Control
+	for child: Node in node.get_children():
+		var found := find_label(child, prefix)
+		if found != null: return found
+	return null
