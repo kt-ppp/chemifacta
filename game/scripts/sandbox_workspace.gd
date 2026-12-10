@@ -855,6 +855,9 @@ func research_after() -> Dictionary:
 		var confirmed: Dictionary = session.research_confirm_delivery(int(delivery.job), str(target.export_json())) if other == null \
 			else session.research_confirm_transfer(int(delivery.job), str(target.export_json()), str(other.export_json()))
 		if not confirmed.get("ok", false): return confirmed
+	# RES3b: the water bench takes in the analyses that have ended.
+	var water_taken: Dictionary = NotebookWorkspace.ensure_water().take_results(session)
+	if not water_taken.get("ok", false): return water_taken
 	var notices: Dictionary = session.research_notices()
 	if notices.get("ok", false) and not notices.get("notices", []).is_empty():
 		research_notices.append_array(ResearchJobs.notice_lines(notices.notices, research_state()))

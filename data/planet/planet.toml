@@ -18,6 +18,17 @@ sea_level_mm = 100000
 [exports]
 sea_km_beyond_port = 1000
 
+# RES3b [provisional]: the bicarbonates of the rivers (the temporary hardness).
+# Ca(HCO3)2 in runoff: about 30 mg/L on ground without carbonate rock, up to
+# 280 mg/L over limestone (the world's mean river carries 58 mg/L HCO3-,
+# Livingstone 1963, i.e. about 47 mg/L Ca(HCO3)2 if all of it is the calcium
+# salt); Mg(HCO3)2 15 % of it (dolomitic limestone). A game saved before
+# RES3b has no [hard_water] and keeps rivers without bicarbonate.
+[hard_water]
+base_mg_per_liter = 30
+carbonate_mg_per_liter = 250
+magnesium_per_mille = 150
+
 [expedition]
 # A survey party travels the shortest route from region 1 and back.
 base_cost_silver = 400

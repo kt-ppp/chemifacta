@@ -7384,3 +7384,10 @@ water_panel.refusal.short,（仮）水が足りません。
 water_panel.refusal.full,（仮）この水には、これ以上分析を記録できません。
 water_panel.refusal.lot,（仮）分析する水を選んでください。
 water_panel.refusal.input,（仮）入力を受け付けられませんでした。
+water_panel.method.hardness_permanent,（仮）煮沸後の硬度（永久硬度）
+water_panel.result.queued,（仮）水 %d・%s・%s mL：作業の順番を待っています（%s）
+water_panel.result.working,（仮）水 %d・%s・%s mL：作業中、第 %d 日に結果が出ます
+water_panel.hardness.temporary,（仮）一時硬度（全硬度と煮沸後の硬度の差）：%s ± %s %s
+water_panel.estimate.line,（仮）見込み：第 %d 日に結果　試薬と燃料 約 %s 銀
+water_panel.record.operation,（仮）水の分析
+water_panel.refusal.laboratory,（仮）研究所の作業を依頼できません。

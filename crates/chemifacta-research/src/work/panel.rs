@@ -12,11 +12,11 @@ use chemifacta_lab::{
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use super::{Result, error, materials, time};
-use crate::require;
+use super::{Materials, Result, error, materials, time};
+use crate::{NotebookRecord, require};
 
 /// Panels whose sessions can be deferred (their export JSON is opaque here).
-pub const PANELS: [&str; 36] = [
+pub const PANELS: [&str; 37] = [
     "recovery",
     "preheater",
     "sulfuric",
@@ -57,6 +57,8 @@ pub const PANELS: [&str; 36] = [
     "cuprous",
     // FERM3: glue and gelatin, starch and preserving.
     "provisions",
+    // RES3b: the water analysis bench (analysis work, no lab bench).
+    "water",
 ];
 /// Largest panel export kept in a job (the panels' own save limit).
 pub const MAXIMUM_PANEL_BYTES: usize = 8 * 1024 * 1024;
@@ -67,6 +69,24 @@ pub const MAXIMUM_PANEL_BYTES: usize = 8 * 1024 * 1024;
 pub struct Checkpoint {
     pub operations: usize,
     pub after: String,
+}
+
+/// RES3b: what an analysis of a water sample is as research work. It has no
+/// lab operations: the water bench works the analysis out when it is
+/// requested (the readings are drawn from the seed of the lot, the method and
+/// the number of the analysis), and the job holds them, unseen, as the one
+/// checkpoint's `after` until the analysis is done.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AnalysisPlan {
+    /// Seconds of the analysis itself (evaporating, boiling, standing); the
+    /// preparing and putting away are the work model's.
+    pub seconds: f64,
+    /// What it uses: `reagent:<formula>` in mol, `raw:fuel` in kg.
+    pub materials: Materials,
+    /// The notebook record written when the analysis is done (the result is
+    /// in it, so it stays in the job until then).
+    pub record: NotebookRecord,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -81,6 +101,10 @@ pub struct PanelWork {
     /// The action's key (e.g. `distill`), for the work's name.
     #[serde(default)]
     pub action: String,
+    /// RES3b: an analysis of a water sample (`panel` is `water`; there is one
+    /// checkpoint of one operation whose `after` is the hidden result).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub analysis: Option<AnalysisPlan>,
 }
 
 /// FIX5: the other bench of a transfer. It takes in the lot the panel work
@@ -241,6 +265,33 @@ pub(super) fn new_steps(before: &str, after: &str) -> Result<Vec<NewStep>> {
 
 impl PanelWork {
     pub(super) fn validate(&self) -> Result<()> {
+        if let Some(a) = &self.analysis {
+            return require(
+                self.panel == "water"
+                    && !self.action.is_empty()
+                    && self.action.len() <= 32
+                    && self
+                        .action
+                        .chars()
+                        .all(|c| c.is_ascii_lowercase() || c == '_')
+                    && self.before.is_empty()
+                    && self.checkpoints.len() == 1
+                    && self.checkpoints[0].operations == 1
+                    && self.checkpoints[0].after.len() <= 4096
+                    && a.seconds.is_finite()
+                    && a.seconds > 0.0
+                    && a.seconds <= time::MAXIMUM_SECONDS
+                    && a.materials.len() <= 8
+                    && a.materials.iter().all(|(k, v)| {
+                        (k.starts_with("reagent:") || k.starts_with("raw:"))
+                            && v.is_finite()
+                            && *v > 0.0
+                            && *v <= 1e6
+                    })
+                    && a.record.validate().is_ok(),
+                "analysis work",
+            );
+        }
         require(
             PANELS.contains(&self.panel.as_str())
                 && self.action.len() <= 32
@@ -267,6 +318,9 @@ impl PanelWork {
     /// that each checkpoint is the stated prefix.
     pub(super) fn steps(&self) -> Result<Vec<NewStep>> {
         self.validate()?;
+        if self.analysis.is_some() {
+            return Ok(Vec::new());
+        }
         let last = self.checkpoints.last().ok_or_else(|| error("panel work"))?;
         let steps = new_steps(&self.before, &last.after)?;
         require(

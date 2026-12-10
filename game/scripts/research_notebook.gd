@@ -1212,6 +1212,7 @@ static func operation_text(operation: Variant) -> String:
 		"CalculatePhosphorusFraction": return str(TranslationServer.translate("fertilizer_panel.analysis.calculate"))
 		"TitrateFertilizerAcid": return str(TranslationServer.translate("fertilizer_panel.titrate"))
 		"ObserveFertilizer": return str(TranslationServer.translate("fertilizer_panel.observe"))
+		"AnalyzeWater": return str(TranslationServer.translate("water_panel.record.operation"))
 		# FAT1c 「油脂の実験」: the panel's buttons.
 		"AddToSoapPot": return str(TranslationServer.translate("metallurgy_panel.assay.weigh"))
 		"CausticizeLye": return str(TranslationServer.translate("soap_panel.causticize"))

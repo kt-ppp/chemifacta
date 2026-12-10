@@ -35,6 +35,7 @@ const WORK_BENCH_NAME_MANY := "{sample} ほか {others} 試料の実験（{opera
 const WORK_PANEL_NAME := "{panel}：{action}"
 ## Tool panels and their experiment buttons, by the keys research work stores.
 const WORK_PANELS := {
+	"water": "water_panel.title",
 	"recovery": "facility.build_ui.button",
 	"preheater": "facility.build_ui.button",
 	"sulfuric": "sulfuric_panel.title",
@@ -86,6 +87,13 @@ const WORK_PANELS := {
 	"radiation": "nuc_panel.title",
 }
 const WORK_ACTIONS := {
+	# RES3b: the water bench's analyses.
+	"residue": "water_panel.method.residue",
+	"chloride": "water_panel.method.chloride",
+	"hardness": "water_panel.method.hardness",
+	"sulfate": "water_panel.method.sulfate",
+	"density": "water_panel.method.density",
+	"hardness_permanent": "water_panel.method.hardness_permanent",
 	"distill": "recovery_panel.ready.button_3",
 	"test_tower": "recovery_panel.ready.label",
 	"pilot": "recovery_panel.ready.run_pilot",

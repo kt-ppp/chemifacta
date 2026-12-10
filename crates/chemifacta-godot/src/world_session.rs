@@ -220,6 +220,8 @@ impl HeldSample {
             "MgCl2" => Some(Salt::MgCl2),
             "CaCl2" => Some(Salt::CaCl2),
             "Na2SO4" => Some(Salt::Na2SO4),
+            "Ca(HCO3)2" => Some(Salt::CaHco3),
+            "Mg(HCO3)2" => Some(Salt::MgHco3),
             _ => None,
         };
         let mut composition = Composition::default();

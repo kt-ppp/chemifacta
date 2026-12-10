@@ -13,7 +13,8 @@ mod panel;
 mod time;
 pub use materials::{Materials, Meter};
 pub use panel::{
-    Checkpoint, Delivery, MAXIMUM_PANEL_BYTES, PANELS, PanelWork, Peer, PeerDelivery, checkpoints,
+    AnalysisPlan, Checkpoint, Delivery, MAXIMUM_PANEL_BYTES, PANELS, PanelWork, Peer, PeerDelivery,
+    checkpoints,
 };
 pub use time::*;
 
@@ -565,6 +566,18 @@ impl PlanMemo {
     }
 }
 
+/// RES3b: the end of an analysis job, for the water bench to take in: its
+/// readings when it was done (`result`), nothing when it stopped before it
+/// began (the water was never used). Kept until `confirm_analysis`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AnalysisResult {
+    pub job: JobId,
+    pub completed_day: u64,
+    pub cancelled: bool,
+    pub result: Option<String>,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct WorkState {
@@ -583,6 +596,8 @@ pub struct WorkState {
     published: BTreeMap<RecordId, RecordDates>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     deliveries: Vec<Delivery>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    analysis_results: Vec<AnalysisResult>,
     #[serde(skip)]
     notices: Vec<WorkNotice>,
 }
@@ -607,6 +622,7 @@ impl WorkState {
             outbox: Vec::new(),
             published: BTreeMap::new(),
             deliveries: Vec::new(),
+            analysis_results: Vec::new(),
             notices: Vec::new(),
         };
         s.add_laboratory(LaboratoryKind::Central, CENTRAL_REGION, 0)?;
@@ -635,6 +651,32 @@ impl WorkState {
     }
     pub fn deliveries(&self) -> &[Delivery] {
         &self.deliveries
+    }
+    /// RES3b: analyses that have ended, not yet taken in by the water bench.
+    pub fn analysis_results(&self) -> &[AnalysisResult] {
+        &self.analysis_results
+    }
+    /// The water bench has taken in the end of analysis job `job`.
+    pub fn confirm_analysis(&mut self, job: JobId) -> Result<()> {
+        let at = self
+            .analysis_results
+            .iter()
+            .position(|r| r.job == job)
+            .ok_or_else(|| ResearchError::Missing("analysis result".into()))?;
+        self.analysis_results.remove(at);
+        Ok(())
+    }
+    /// Queue an analysis of a water sample (RES3b): research work that takes
+    /// any free bench and a researcher of `laboratory`, like panel work, but
+    /// that does not keep the panel waiting (many analyses can be waiting).
+    pub fn enqueue_analysis(
+        &mut self,
+        laboratory: LaboratoryId,
+        work: PanelWork,
+        purpose: String,
+    ) -> Result<JobId> {
+        require(work.analysis.is_some(), "analysis work")?;
+        self.enqueue_panel_work(laboratory, work, None, purpose)
     }
     /// Notices since the last call (display only, not saved).
     pub fn take_notices(&mut self) -> Vec<WorkNotice> {
@@ -998,7 +1040,7 @@ impl WorkState {
         )?;
         let method = crate::saved::work_panel_name(&work.panel, &work.action);
         require(
-            self.panel_pending(&work.panel).is_none(),
+            work.analysis.is_some() || self.panel_pending(&work.panel).is_none(),
             refusal::PANEL_BUSY,
         )?;
         panel::check_transfer(&work.panel, &work.steps()?, peer.as_ref())?;
@@ -1062,7 +1104,10 @@ impl WorkState {
             .values()
             .find(|j| {
                 matches!(j.status, JobStatus::Queued | JobStatus::Running)
-                    && (j.panel.as_ref().is_some_and(|w| w.panel == panel)
+                    && (j
+                        .panel
+                        .as_ref()
+                        .is_some_and(|w| w.panel == panel && w.analysis.is_none())
                         || j.peer.as_ref().is_some_and(|p| p.panel == panel))
             })
             .map(|j| j.id)
@@ -1411,6 +1456,15 @@ impl WorkState {
             JobStatus::Queued => {
                 self.queue.retain(|&x| x != id);
                 let day = self.day;
+                // RES3b: the water bench is told the water was never used.
+                if j.panel.as_ref().is_some_and(|w| w.analysis.is_some()) {
+                    self.analysis_results.push(AnalysisResult {
+                        job: id,
+                        completed_day: day,
+                        cancelled: true,
+                        result: None,
+                    });
+                }
                 let j = self.job_mut(id)?;
                 j.status = JobStatus::Cancelled;
                 j.completed_day = Some(day);
@@ -1592,6 +1646,9 @@ impl WorkState {
         status: JobStatus,
         reserved: &Materials,
     ) -> Result<()> {
+        if let Some(analysis) = &work.analysis {
+            return self.settle_analysis(id, work, analysis, prefix, status, reserved);
+        }
         let steps = work.steps()?;
         let (consumed, _, _) = panel::usage(&steps, prefix, &self.config)?;
         let returned = materials::subtract(reserved, &consumed);
@@ -1723,6 +1780,70 @@ impl WorkState {
         self.prune_history();
         Ok(())
     }
+    /// RES3b: the end of an analysis job. Done (`prefix` 1): everything it
+    /// reserved is used, the record goes to the outbox and the readings to
+    /// the water bench. Stopped before it began: the reservation goes back
+    /// to the store and the bench is told nothing was used.
+    fn settle_analysis(
+        &mut self,
+        id: JobId,
+        work: &PanelWork,
+        analysis: &AnalysisPlan,
+        prefix: usize,
+        status: JobStatus,
+        reserved: &Materials,
+    ) -> Result<()> {
+        let done = prefix >= 1;
+        let returned = if done {
+            Materials::new()
+        } else {
+            reserved.clone()
+        };
+        let day = self.day;
+        let job = &self.jobs[&id];
+        let lab = job.draft.laboratory;
+        let bench = job.draft.bench;
+        let started = job.started_day.ok_or_else(|| error("start day"))?;
+        if done {
+            let mut record = analysis.record.clone();
+            record.metadata.id = RecordId(0);
+            record.metadata.date = GameDateTime {
+                day: started,
+                second_of_day: 0,
+            };
+            self.outbox.push(Outgoing {
+                job: id,
+                specimen: 0,
+                started_day: started,
+                completed_day: day,
+                cancelled: status == JobStatus::Cancelled,
+                start_event: job.start_event,
+                index: 0,
+                record,
+            });
+        }
+        self.analysis_results.push(AnalysisResult {
+            job: id,
+            completed_day: day,
+            cancelled: status == JobStatus::Cancelled,
+            result: done
+                .then(|| work.reached(prefix).map(|c| c.after.clone()))
+                .flatten(),
+        });
+        let l = self.laboratory_mut(lab)?;
+        materials::add_into(&mut l.store, &returned);
+        if let Some(b) = l.benches.get_mut(&bench) {
+            b.running = None;
+        }
+        let j = self.job_mut(id)?;
+        j.status = status;
+        j.completed_day = Some(day);
+        j.completed_operations = usize::from(done);
+        j.returned = returned;
+        j.plan = None;
+        self.prune_history();
+        Ok(())
+    }
     /// Keep the newest `maximum_history` settled jobs.
     fn prune_history(&mut self) {
         let settled: Vec<_> = self
@@ -1787,6 +1908,35 @@ impl WorkState {
     /// Measurement noise is each specimen's own seeded series and history,
     /// so neither the queue order nor another laboratory changes a result.
     fn plan(&self, draft: &JobDraft, panel: Option<&PanelWork>) -> Result<Planned> {
+        if let Some(work) = panel
+            && let Some(analysis) = &work.analysis
+        {
+            work.validate()?;
+            let part = time::OperationTime {
+                physical_seconds: analysis.seconds,
+                handling_seconds: 0.0,
+                analysis_seconds: 0.0,
+                hidden_seconds: 0.0,
+                pilot_residence_seconds: None,
+                sources: vec![TimeSource {
+                    classification: time::PROVISIONAL.into(),
+                    source: "RES3b: the time of a water analysis (evaporating, boiling, standing, the titration), docs/process/RES3.md".into(),
+                }],
+            };
+            let schedule = time::schedule(&[vec![part]], &self.config.time)?;
+            return Ok(Planned {
+                plan: Plan {
+                    starts: schedule.starts,
+                    ends: schedule.ends,
+                    planned: BTreeMap::new(),
+                },
+                timing: schedule.timing,
+                need: analysis.materials.clone(),
+                known: schedule.known,
+                known_need: analysis.materials.clone(),
+                minimum: false,
+            });
+        }
         if let Some(work) = panel {
             let steps = work.steps()?;
             let (parts, (need, known_need, hidden_heat)) = panel::plan_steps(&steps, &self.config)?;
@@ -2039,6 +2189,15 @@ impl WorkState {
                         })
                 }),
             "panel deliveries",
+        )?;
+        require(
+            self.analysis_results.len() <= self.config.maximum_specimens
+                && self.analysis_results.iter().all(|r| {
+                    r.job < self.next_job
+                        && r.completed_day <= self.day
+                        && r.result.as_ref().is_none_or(|x| x.len() <= 4096)
+                }),
+            "analysis results",
         )?;
         for (id, d) in &self.published {
             require(

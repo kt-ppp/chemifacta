@@ -593,6 +593,15 @@ pub enum PlayerOperation {
     ObserveFertilizer {
         lot: String,
     },
+    /// RES3b: an analysis of a water sample done as research work (the
+    /// water bench: `chemifacta_core::water_analysis`). `method` is the
+    /// method's code, `aliquot_m3` the part of the water taken. Not a lab
+    /// operation: the water bench's analysis is not replayed on a lab bench.
+    AnalyzeWater {
+        lot: String,
+        method: String,
+        aliquot_m3: f64,
+    },
     /// FAT1b soap bench: weigh into pot/kettle/bottle, causticize, saponify,
     /// salt out, take out soap, Clark's hardness dose, titrate, observe.
     AddToSoapPot {
@@ -10210,6 +10219,11 @@ impl PlayerOperation {
             Self::ReceiveLot { .. } => {
                 return Err(ResearchError::Invalid(
                     "a received lot comes from outside the bench".into(),
+                ));
+            }
+            Self::AnalyzeWater { .. } => {
+                return Err(ResearchError::Invalid(
+                    "a water analysis is done on the water bench, not on a lab bench".into(),
                 ));
             }
             Self::HandOverLot { .. } => {
