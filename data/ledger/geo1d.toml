@@ -94,6 +94,18 @@ source = "project-candidates"
 description = "A glaze batch of feldspar, quartz, whiting and a little clay in the lot's stated amounts, to be fired on a fired piece (GEO1d)."
 components = ["substance.microcline", "substance.albite", "substance.quartz", "species.legacy_023", "substance.kaolinite"]
 
+[[records]]
+id = "material.porcelain_raw_material"
+name = "porcelain raw material"
+aliases = ["kaolin", "potters' flint", "feldspar powder", "whiting"]
+kind = "natural_feed"
+priority = "one"
+domain = "b"
+source = "project-candidates"
+[records.structure]
+description = "A raw material of the porcelain bench (GEO1d): kaolin (kaolinite), flint (quartz), potash or soda feldspar, white mica, whiting (calcite) or water, each as a pure standard stock. The lot's own components say which."
+components = ["substance.kaolinite", "substance.quartz", "substance.microcline", "substance.albite", "substance.muscovite", "species.legacy_023", "species.legacy_001"]
+
 [[sources]]
 id = "nbs-t310-1926"
 citation = "Pressler, E.E. and Shearer, W.L. (1926), Properties of potters' flints and their effects in white-ware bodies, Technologic Papers of the Bureau of Standards No. 310 (Vol. 20), Washington: Government Printing Office"

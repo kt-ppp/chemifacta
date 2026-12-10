@@ -692,6 +692,41 @@ pub enum Operation {
     ObserveGlass {
         lot: String,
     },
+    /// GEO1d: weigh part of a stock lot (kaolin, flint, feldspar, mica, whiting, water) into
+    /// the porcelain body; the body is made when empty.
+    AddToBody {
+        from: String,
+        body: String,
+        mass_kg: f64,
+    },
+    /// GEO1d: weigh part of a stock lot into the glaze; the glaze is made when empty.
+    AddToGlaze {
+        from: String,
+        glaze: String,
+        mass_kg: f64,
+    },
+    /// GEO1d: fire the body in the kiln at a set temperature for a hold; steam and carbon
+    /// dioxide leave to the room. The fired piece goes to `piece`.
+    FireBody {
+        body: String,
+        piece: String,
+        settings: chemifacta_core::porcelain::FireSettings,
+    },
+    /// GEO1d: fire a glaze on a fired piece.
+    GlazePiece {
+        piece: String,
+        glaze: String,
+        settings: chemifacta_core::porcelain::FireSettings,
+    },
+    /// GEO1d: look at and tap a fired piece (state, ring, light through it, gloss); no
+    /// composition and no pore numbers.
+    ObservePorcelain {
+        lot: String,
+    },
+    /// GEO1d: boil and soak a fired piece and weigh it dry and wet (two balance readings).
+    TestAbsorption {
+        lot: String,
+    },
     /// CER1b-2: burn a charge (limestone, clayey limestone, a survey
     /// sample, a lime) in a crucible at a set temperature for a hold, open
     /// to the furnace air or lidded; CO2 and steam leave to the room.
@@ -3134,6 +3169,8 @@ pub enum ObservationKind {
     },
     /// CER1b-1: what is seen of a melt or glass (no composition).
     Glass(chemifacta_core::glass::model::Appearance),
+    /// GEO1d: what is seen and heard of a fired porcelain piece.
+    Porcelain(chemifacta_core::porcelain::Appearance),
     /// CER1b-2: what is seen of a lime lot or a broken specimen.
     Lime(crate::lime::LimeObservation),
     /// FAT1b: what is seen at the soap bench.
@@ -3180,6 +3217,8 @@ pub enum Warning {
     Metallurgy(Box<crate::metallurgy::MetallurgyEvaluation>),
     /// CER1b-1 backend truth (batch, melt, forming, annealing); redacted.
     Glass(Box<crate::glass::GlassEvaluation>),
+    /// GEO1d backend truth (body, firing, glaze, absorption); redacted.
+    Porcelain(Box<crate::porcelain::PorcelainEvaluation>),
     /// CER1b-2 backend truth (burn, slaking, mortar, curing, tests);
     /// redacted.
     Lime(Box<crate::lime::LimeEvaluation>),

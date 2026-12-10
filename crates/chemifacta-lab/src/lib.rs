@@ -33,6 +33,7 @@ pub mod lime;
 pub mod nickel;
 pub mod pharma;
 pub mod photo;
+pub mod porcelain;
 pub mod potmaterials;
 pub mod silicon;
 pub mod silver;
@@ -132,6 +133,8 @@ pub struct Lab {
     /// CER1b-2 lime bench (lots as the metallurgy bench, lime operations;
     /// specimens cure with the clock).
     lime_mode: bool,
+    /// GEO1d porcelain bench (lots as the metallurgy bench, porcelain operations).
+    porcelain_mode: bool,
     /// FAT1b soap bench (lots as the metallurgy bench, soap operations).
     soap_mode: bool,
     /// ACID2b acid and fertilizer bench (HCl absorption, superphosphate,
@@ -272,6 +275,7 @@ impl Lab {
             metallurgy_mode: false,
             glass_mode: false,
             lime_mode: false,
+            porcelain_mode: false,
             soap_mode: false,
             fertilizer_mode: false,
             electro_mode: false,
@@ -428,6 +432,12 @@ impl Lab {
             }
             // CER1b-1 melt: CO2 and steam leave to the room.
             if let Warning::Glass(e) = warning {
+                for (element, n) in e.atmosphere_exchange() {
+                    *expected.elements_mol.entry(element.clone()).or_default() += n;
+                }
+            }
+            // GEO1d firing: steam and carbon dioxide leave to the room.
+            if let Warning::Porcelain(e) = warning {
                 for (element, n) in e.atmosphere_exchange() {
                     *expected.elements_mol.entry(element.clone()).or_default() += n;
                 }
@@ -788,6 +798,13 @@ impl Lab {
             .any(|x| x == fertilizer::MODEL_TAG)
         {
             Self::new_fertilizer(record.initial.clone(), record.seed)?
+        } else if record
+            .manifest
+            .models
+            .iter()
+            .any(|x| x == porcelain::MODEL_TAG)
+        {
+            Self::new_porcelain(record.initial.clone(), record.seed)?
         } else if record.manifest.models.iter().any(|x| x == lime::MODEL_TAG) {
             Self::new_lime(record.initial.clone(), record.seed)?
         } else if record.manifest.models.iter().any(|x| x == glass::MODEL_TAG) {
@@ -1047,6 +1064,13 @@ impl Lab {
             .any(|x| x == fertilizer::MODEL_TAG)
         {
             Self::new_fertilizer(record.initial.clone(), record.seed)?
+        } else if record
+            .manifest
+            .models
+            .iter()
+            .any(|x| x == porcelain::MODEL_TAG)
+        {
+            Self::new_porcelain(record.initial.clone(), record.seed)?
         } else if record.manifest.models.iter().any(|x| x == lime::MODEL_TAG) {
             Self::new_lime(record.initial.clone(), record.seed)?
         } else if record.manifest.models.iter().any(|x| x == glass::MODEL_TAG) {
@@ -1135,6 +1159,11 @@ impl Lab {
                         }
                     }
                     if let Warning::Glass(e) = w {
+                        for (element, n) in e.atmosphere_exchange() {
+                            *expected.elements_mol.entry(element.clone()).or_default() += n;
+                        }
+                    }
+                    if let Warning::Porcelain(e) = w {
                         for (element, n) in e.atmosphere_exchange() {
                             *expected.elements_mol.entry(element.clone()).or_default() += n;
                         }
@@ -1965,6 +1994,44 @@ impl Lab {
                 self.anneal_glass(b, piece, *cooling, r)?
             }
             Operation::ObserveGlass { lot } => self.observe_glass(b, lot, r)?,
+            Operation::AddToBody {
+                from,
+                body,
+                mass_kg,
+            } => self.add_to_mix(
+                b,
+                from,
+                body,
+                chemifacta_core::porcelain::MATERIAL_BODY,
+                *mass_kg,
+                r,
+                rng,
+            )?,
+            Operation::AddToGlaze {
+                from,
+                glaze,
+                mass_kg,
+            } => self.add_to_mix(
+                b,
+                from,
+                glaze,
+                chemifacta_core::porcelain::MATERIAL_GLAZE,
+                *mass_kg,
+                r,
+                rng,
+            )?,
+            Operation::FireBody {
+                body,
+                piece,
+                settings,
+            } => self.fire_body(b, body, piece, settings, r)?,
+            Operation::GlazePiece {
+                piece,
+                glaze,
+                settings,
+            } => self.glaze_piece(b, piece, glaze, settings, r)?,
+            Operation::ObservePorcelain { lot } => self.observe_porcelain(b, lot, r)?,
+            Operation::TestAbsorption { lot } => self.test_absorption(b, lot, r, rng)?,
             Operation::CalcineLot {
                 charge,
                 product,

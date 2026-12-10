@@ -269,7 +269,6 @@ struct Reacted {
     melt_share: f64,
     /// kg of every kind of crystal and glass left, with its density: (kg, kg/m3, is_glass).
     parts: Vec<(f64, f64, bool)>,
-    cao_mass_fraction: f64,
 }
 
 fn react(
@@ -411,7 +410,6 @@ fn react(
         mullite_share,
         melt_share,
         parts,
-        cao_mass_fraction,
     })
 }
 
@@ -501,6 +499,7 @@ pub fn fire(body: &Lot, s: &FireSettings, elements: &ElementTable) -> Result<Fir
     lot.origin = body.origin.clone();
     check_balance(body, &lot, &r.released, elements)?;
     let state = state_of(&r, s)?;
+    lot.porcelain = Some(state.clone());
     Ok(FireResult {
         lot,
         state,
@@ -541,10 +540,8 @@ pub fn glaze(
     let r = react(i, s, p.glaze.melt_hold_scale_s, elements)?;
     let mut fired_glaze = Lot::new(MATERIAL_FIRED, "porcelain-glaze", r.components.clone());
     check_balance(glaze, &fired_glaze, &r.released, elements)?;
-    let lot = piece.lot.merged(&{
-        fired_glaze.origin = piece.lot.origin.clone();
-        fired_glaze
-    })?;
+    fired_glaze.origin = piece.lot.origin.clone();
+    let mut lot = piece.lot.merged(&fired_glaze)?;
     let seal = ramp(r.melt_share, p.glaze.seal_start, p.glaze.seal_full)
         * (fraction / p.glaze.minimum_mass_fraction).min(1.0);
     let mut state = piece.state.clone();
@@ -554,7 +551,7 @@ pub fn glaze(
         seal,
         mass_fraction: fraction,
     });
-    let _ = r.cao_mass_fraction;
+    lot.porcelain = Some(state.clone());
     let mut released = piece.released_mol.clone();
     for (f, mol) in r.released {
         *released.entry(f).or_insert(0.0) += mol;
