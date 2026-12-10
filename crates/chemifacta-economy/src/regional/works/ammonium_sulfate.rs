@@ -312,11 +312,13 @@ impl RegionalIndustry {
         self.works_store.get(AMMONIUM_SULFATE)
     }
 
-    /// Reference to any sellable fertilizer lot in `works_store` (`superphosphate` or `ammonium_sulfate`).
+    /// Reference to any sellable fertilizer lot in `works_store` (`superphosphate`, `ammonium_sulfate` or
+    /// `precipitated_phosphate`).
     pub fn fertilizer_lot(&self, item: &str) -> Result<&Lot> {
         let missing = match item {
             SUPERPHOSPHATE => WorksRefusal::NoSuperphosphate,
             AMMONIUM_SULFATE => WorksRefusal::NoAmmoniumSulfate,
+            PRECIPITATED_PHOSPHATE => WorksRefusal::NoPrecipitatedPhosphate,
             _ => return Err(error("unsupported fertilizer warehouse item")),
         };
         self.works_store.get(item).ok_or_else(|| refusal(missing))
@@ -338,6 +340,7 @@ impl RegionalIndustry {
         let missing = match item {
             SUPERPHOSPHATE => WorksRefusal::NoSuperphosphate,
             AMMONIUM_SULFATE => WorksRefusal::NoAmmoniumSulfate,
+            PRECIPITATED_PHOSPHATE => WorksRefusal::NoPrecipitatedPhosphate,
             _ => return Err(error("unsupported fertilizer warehouse item")),
         };
         let lot = self

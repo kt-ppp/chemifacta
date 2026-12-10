@@ -1437,7 +1437,7 @@ pub struct LotDispatch {
 }
 /// MET1d-3: the works items that may go to another region (fuel and pig
 /// iron; decision 2).
-pub const SHIPPABLE_WORKS_ITEMS: [&str; 57] = [
+pub const SHIPPABLE_WORKS_ITEMS: [&str; 58] = [
     works::CHARCOAL,
     works::COKE,
     works::PIG_IRON,
@@ -1457,6 +1457,7 @@ pub const SHIPPABLE_WORKS_ITEMS: [&str; 57] = [
     works::SUPERPHOSPHATE,
     works::HYDROCHLORIC_ACID,
     works::AMMONIUM_SULFATE,
+    works::PRECIPITATED_PHOSPHATE,
     works::CAUSTIC_LIQUOR,
     works::CAUSTIC_SODA,
     works::BLEACHING_POWDER,

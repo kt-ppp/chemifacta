@@ -376,7 +376,12 @@ pub const ANIMAL_MEAT: &str = "animal_meat";
 pub const ANIMAL_GLUE: &str = "animal_glue";
 pub const EDIBLE_GELATIN: &str = "edible_gelatin";
 pub const PRESERVED_FOOD: &str = "preserved_food";
-pub const ITEMS: [&str; 124] = [
+/// FIX7: the calcium phosphate a glue works throws down from the liquor that
+/// softened its bones, sold as a fertilizer [source: Thorpe, Dictionary of
+/// Applied Chemistry II, 1912, p. 542: prepared incidentally to the making of
+/// gelatin from bones; Molinari 1913: 6-7 % hydrochloric acid, then lime].
+pub const PRECIPITATED_PHOSPHATE: &str = "precipitated_phosphate";
+pub const ITEMS: [&str; 125] = [
     WOOD,
     WOOD_BROADLEAF,
     WOOD_CONIFER,
@@ -493,6 +498,7 @@ pub const ITEMS: [&str; 124] = [
     ANIMAL_GLUE,
     EDIBLE_GELATIN,
     PRESERVED_FOOD,
+    PRECIPITATED_PHOSPHATE,
     // MET4.
     ZINC,
     ZINC_BLUE_POWDER,
@@ -2383,6 +2389,7 @@ pub enum WorksRefusal {
     InvalidScrubber,
     InvalidAmmoniumSulfate,
     NoAmmoniumSulfate,
+    NoPrecipitatedPhosphate,
     NoHydrochloricAcid,
     InvalidHclAbsorber,
     /// FAT1d: invalid soap works settings or missing soap / mud-scum.
@@ -2573,6 +2580,7 @@ impl WorksRefusal {
             Self::InvalidScrubber => "invalid_scrubber",
             Self::InvalidAmmoniumSulfate => "invalid_ammonium_sulfate",
             Self::NoAmmoniumSulfate => "no_ammonium_sulfate",
+            Self::NoPrecipitatedPhosphate => "no_precipitated_phosphate",
             Self::NoHydrochloricAcid => "no_hydrochloric_acid",
             Self::InvalidHclAbsorber => "invalid_hcl_absorber",
             Self::InvalidSoap => "invalid_soap",
